@@ -123,9 +123,11 @@ impl Door for Real<'_> {
         }
         let mut screens = self.known.screens.borrow_mut();
         let asked = if question["ask"] == "lesson" { screens.lesson_machines() } else { BTreeSet::new() };
+        // The look that the menus take every few seconds must not be felt: only what it keeps is worked out.
+        let record = question["for"] == "record";
         match question["ask"].as_str() {
             Some("land") => screens.game.land = land(self.client),
-            Some("map" | "factory") => screens.game.around = around(self.client),
+            Some("map" | "factory") if !record => screens.game.around = around(self.client),
             Some("old_machine") => screens.game.old_machine = old_machine(self.client),
             // A lesson points the way to veins and fields.
             Some("lesson") => {
@@ -163,7 +165,7 @@ impl Door for Real<'_> {
             answer["shown"] = question["show"].as_array().into_iter().flatten().map(one).collect();
             answer["held"] = json!(like(self.client.shown_held()));
         }
-        if question["ask"] == "factory" {
+        if question["ask"] == "factory" && !record {
             answer["roots"] = glance::roots(self.client);
         }
         if question["ask"] == "bag" {
