@@ -22,6 +22,10 @@ const SAMPLE_MM: i32 = 200;
 const SLIPPED_MM: u64 = 2000;
 /// Who has the feet so far under water is in it.
 const WADING_MM: i32 = 400;
+/// Between the middle of a body and the near side of a chest that is set down.
+const CLEAR_MM: i32 = 700;
+/// What the hook sets somebody down on is at most so far below.
+const STAND_MM: i32 = 300;
 /// A thing that is carried hangs so far behind its owner.
 const BEHIND_MM: i32 = 700;
 
@@ -250,7 +254,10 @@ impl World {
             (0..=600).step_by(200).find_map(|mm| {
                 let (x, z) = inward(mm);
                 let to = Pos::new(x, at.y.saturating_add(y), z);
-                (to.y >= self.map.height(x, z) && self.is_free(to)).then_some(to)
+                // something to stand on, or the rope would set them down in the air
+                let ground = self.map.height(x, z);
+                let under = to.y - ground <= STAND_MM || !self.is_free(Pos { y: to.y - STAND_MM, ..to });
+                (to.y >= ground && under && self.is_free(to)).then_some(to)
             })
         })
     }
@@ -446,7 +453,10 @@ impl World {
             return Err(Refusal::Busy {});
         }
         let turn = self.players.get(who.id).map_or(0, |p| p.input.turn);
-        let ahead_of = |quarter: u16| ahead(who.pos, turn.wrapping_add(quarter << 14), 1200);
+        // clear of the body of whoever sets it down
+        let size = self.content.machine(kind).map_or(Pos::default(), |m| m.size);
+        let out = size.x.max(size.z) / 2 + CLEAR_MM;
+        let ahead_of = |quarter: u16| ahead(who.pos, turn.wrapping_add(quarter << 14), out);
         let mut why = Err(Refusal::Blocked {});
         for quarter in [0, 1, 3, 2] {
             why = self.stand_chest(who, kind, ahead_of(quarter), &arm.load);
@@ -462,7 +472,8 @@ impl World {
         let size = content.machine(kind).ok_or(Refusal::NoSuchThing {})?.size;
         // on the highest land under it
         let space = ff_api::Box3::standing(at, size, 0);
-        let spots = [space.low, space.high, Pos::new(space.low.x, 0, space.high.z), Pos::new(space.high.x, 0, space.low.z), at];
+        let spots =
+            [space.low, space.high, Pos::new(space.low.x, 0, space.high.z), Pos::new(space.high.x, 0, space.low.z), at];
         let floor = spots.iter().map(|p| self.map.height(p.x, p.z)).max().unwrap_or(at.y).max(at.y);
         let pos = Pos { y: floor, ..at };
         let site = self.map.site_at(pos.x, pos.z);
@@ -546,9 +557,11 @@ impl World {
         if struck || !there || self.building.is_broken(entity) {
             return false;
         }
-        let Some((site, owner, wall)) = self.building.get(entity).map(|b| {
-            (b.site, b.team, matches!(b.shape, Shape::Block { kind: BuildKind::Structure { .. }, .. }))
-        }) else {
+        let Some((site, owner, wall)) = self
+            .building
+            .get(entity)
+            .map(|b| (b.site, b.team, matches!(b.shape, Shape::Block { kind: BuildKind::Structure { .. }, .. })))
+        else {
             return false;
         };
         let turns = self.number("arm_drill_turns", 1);
@@ -623,7 +636,8 @@ impl World {
 
     pub(super) fn arm_step(&mut self) {
         let active = |a: &Arm| a.busy() || a.spent > 0;
-        let all: Vec<PlayerId> = self.fights.kits.of.iter().filter(|(_, k)| active(&k.arm)).map(|(id, _)| *id).collect();
+        let all: Vec<PlayerId> =
+            self.fights.kits.of.iter().filter(|(_, k)| active(&k.arm)).map(|(id, _)| *id).collect();
         for id in all {
             let Some(arm) = self.fights.kit(id).map(|k| k.arm.clone()) else { continue };
             if arm.spent > 0 && !arm.busy() && self.step >= arm.winds {
