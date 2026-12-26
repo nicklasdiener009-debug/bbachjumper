@@ -1059,6 +1059,8 @@ def all_of(data, finished):
                 add(drawn, lambda n, k=kind: line(k, n))
             elif one["id"] not in finished:
                 same[one["id"]] = drawn
+        elif kind == "hound":
+            continue  # it has bones, FFPeople draws it
         elif kind in MOVERS:
             # The first stage has a cart that is pushed, whether the content has a word for it or not.
             pushed = kind == "hand_cart" or one["stage"] == "settlement"

@@ -28,6 +28,7 @@
   {"id": "enamel", "name": "Fired Enamel", "form": "solid", "stage": "voices", "category": "metal", "stack": 100, "value": 8},
   {"id": "clock_dial", "name": "Enamelled Dial", "form": "solid", "stage": "voices", "category": "assembly", "stack": 50, "value": 30},
   {"id": "mechanical_clock", "name": "Mechanical Clock", "form": "solid", "stage": "voices", "category": "assembly", "stack": 50, "value": 270},
+  {"id": "folded_hound", "name": "Folded Hound", "form": "solid", "stage": "voices", "category": "assembly", "stack": 1, "value": 301},
   {"id": "carillon", "name": "Carillon", "form": "solid", "stage": "voices", "category": "assembly", "stack": 50, "value": 921},
   {"id": "blackfire_cake", "name": "Blackfire Cake", "form": "solid", "stage": "voices", "category": "alchemy", "stack": 100, "value": 4},
   {"id": "clinker", "name": "Blackfire Clinker", "form": "solid", "stage": "voices", "category": "by_product", "stack": 100, "value": 1},
