@@ -79,6 +79,8 @@ class Costs(unittest.TestCase):
         self.assertEqual(len({frozenset(t["set"]) for t in plan["trials"]}), 1)
         self.assertEqual(len({tuple(t["set"].values()) for t in plan["trials"]}), len({t["name"] for t in plan["trials"]}))
         self.assertFalse([t["name"] for t in plan["trials"] if "," in t["name"]], "the result is a table with commas")
+        for name, where in ABOUT["places"].items():
+            self.assertFalse([one["name"] for one in where.get("steps", {}).get("sets", []) if "," in one["name"]], name)
         self.assertNotIn("whole", costs.steps(ABOUT, QUALITY)["places"]["brook"])
         own = costs.plan(costs.steps(ABOUT, QUALITY, "factory"), "factory", Path(), True)
         self.assertEqual(own["trials"][1]["name"], ABOUT["places"]["factory"]["steps"]["sets"][1]["name"])
@@ -87,7 +89,8 @@ class Costs(unittest.TestCase):
         row_ = "x ┃ 0 │ 0 │ 0.0% ┊ │ {} ms ┃ 0 │ 9.0% ┊ │ {} ms ┃   {}   ┃"
         log = "\n".join(["LogFFCosts: Display: PARTS yard-front,normal", row_.format("0.000", "9.0", "Frame 91"), row_.format("2.5", "2.5", "Shadows"),
                          row_.format("1.0", "1.0", "Shadows"), row_.format("0.05", "0.05", "Small"), row_.format("5.0", "5.0", "Clouds")])
-        self.assertEqual(costs.parts(log), "yard-front, normal: 8.6 ms on the graphics chip\n     5.00 ms  Clouds\n     3.50 ms  Shadows\n")
+        self.assertEqual(costs.parts(log), "yard-front, normal: 8.6 ms on the graphics chip\n     5.00 ms  Clouds\n     3.50 ms  Shadows\n"
+                         "  with all inside them:\n     9.00 ms    Frame 91\n     2.50 ms    Shadows\n     1.00 ms    Shadows\n     5.00 ms    Clouds\n")
 
     def test_some_views_only(self):
         self.assertEqual([v["name"] for v in costs.plan(ABOUT, "yard", Path(), True, ["yard-hearth"])["views"]], ["yard-hearth"])
