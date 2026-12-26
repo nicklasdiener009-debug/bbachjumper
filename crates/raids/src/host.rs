@@ -283,7 +283,7 @@ impl Raids {
     pub fn room_in_sack(&self, rules: &Rules, player: PlayerId) -> u64 {
         let Some(raid) = self.raids.values().find(|r| r.visitors.contains_key(&player)) else { return 0 };
         let limit = rules.sack_value[usize::from(raid.stage.clamp(1, 5)) - 1];
-        limit.saturating_sub(raid.sacks.get(&player).copied().unwrap_or(0))
+        raid.room_left(limit, player)
     }
 
     /// The raid this player is on as a visitor, while connected.
@@ -474,7 +474,9 @@ impl Raids {
 
     /// Goods from the raided team's stores go into the sack. `value` is what they are worth
     /// together. There is one sackful for each raider and raid, however often they come back,
-    /// and throwing something away doesn't make room. `at_base`: the store belongs to the
+    /// and throwing something away doesn't make room. All raiders together carry off no more
+    /// sacks than the raided team has active members, so a bigger team gains nothing by its size
+    /// from somebody who plays alone. `at_base`: the store belongs to the
     /// base and not to an open mine.
     pub fn fill_sack(
         &mut self,
@@ -490,8 +492,11 @@ impl Raids {
             return Err(Refusal::NotYours {});
         }
         let limit = rules.sack_value[usize::from(raid.stage.clamp(1, 5)) - 1];
+        if value > raid.room_left(limit, player) {
+            return Err(Refusal::NoRoom {});
+        }
         let had = raid.sacks.get(&player).copied().unwrap_or(0);
-        let sum = had.checked_add(value).filter(|s| *s <= limit).ok_or(Refusal::NoRoom {})?;
+        let sum = had.saturating_add(value);
         raid.sacks.insert(player, sum);
         if at_base {
             let had = raid.looted.entry(player).or_default();
@@ -580,8 +585,9 @@ impl Raids {
 
     /// When somebody who died at home may stand up again: late, while their team is raided.
     pub fn back_on_feet(&self, rules: &Rules, now: u64, team: TeamId) -> u64 {
-        let raided = self.raids.values().any(|r| r.team == team && r.side == Side::Raided {});
-        now.saturating_add(if raided { rules.defender_out } else { 0 })
+        let raided = self.raids.values().find(|r| r.team == team && r.side == Side::Raided {});
+        // Whoever has nobody to hold the base meanwhile is back in half the time.
+        now.saturating_add(raided.map_or(0, |r| rules.defender_out / if r.active <= 1 { 2 } else { 1 }))
     }
 
     /// Once every tick, after the commands. `part_in` says which key part is in a machine.
@@ -648,6 +654,13 @@ impl Raids {
 }
 
 impl Raid {
+    /// What still goes into this raider's sack: the room in it, and what the team as a whole may lose.
+    fn room_left(&self, sack: u64, player: PlayerId) -> u64 {
+        let own = sack.saturating_sub(self.sacks.get(&player).copied().unwrap_or(0));
+        let all = self.sacks.values().fold(0u64, |sum, v| sum.saturating_add(*v));
+        own.min(sack.saturating_mul(u64::from(self.active.max(1))).saturating_sub(all))
+    }
+
     /// Counts the time in which enough of the team are there. When this world stood still
     /// for a while, nobody knows who was there, and nobody is blamed.
     fn count(&mut self, now: u64, people: &dyn People) {

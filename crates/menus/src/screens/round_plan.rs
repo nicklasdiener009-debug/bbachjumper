@@ -214,7 +214,7 @@ impl Plan {
         }
         ui.horizontal_wrapped(|ui| {
             for (_, name, item) in all {
-                let kind = if self.stops[n]["only"] == item { Kind::Main } else { Kind::Plain };
+                let kind = if self.stops[n]["only"] == item { Kind::Chosen } else { Kind::Plain };
                 if kit.button(ui, &name, kind, true, vec2(210.0, 34.0)).clicked() {
                     self.stops[n]["only"] = item;
                     self.picking = None;

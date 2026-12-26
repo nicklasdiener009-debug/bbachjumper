@@ -197,8 +197,8 @@ fn what_is_too_dear_stays_in_the_menu() {
 fn the_search_finds_a_building_by_what_it_makes() {
     let mut p = Player::new();
     p.open(Screen::Build);
-    p.mouse(pos2(1010.0, 72.0), true);
-    p.mouse(pos2(1010.0, 72.0), false);
+    p.mouse(pos2(1090.0, 53.0), true);
+    p.mouse(pos2(1090.0, 53.0), false);
     p.frame(vec![Event::Text("steel bar".into())]);
     p.rest();
     assert!(p.menus.place_of("Crucible Furnace").is_some());

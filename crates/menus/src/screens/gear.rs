@@ -378,7 +378,7 @@ impl Gear {
                     pos2(inner.left(), inner.bottom() - 2.0),
                     pos2(inner.right(), inner.bottom() + 2.0),
                 );
-                kit.bar(p, bar, part, if part < 0.25 { BAD } else { GOLD });
+                kit.bar(p, bar, part, if part < 0.25 { BAD } else { SOFT });
             }
         }
     }
@@ -418,7 +418,7 @@ impl Gear {
         let p = ui.painter().clone();
         let words = kit.say(&format!("gear.for.{}", PLACES[self.open]));
         kit.write(&p, head.min, Align2::LEFT_TOP, &words, 18.0, HEAD, Weight::Bold);
-        crate::fine::rod(&p, head.min + vec2(0.0, 24.0), head.width() - 4.0);
+        crate::measured::rule(&p, head.min + vec2(0.0, 24.0), head.width() - 4.0, 1, -4.0, 0.45, false);
         room.min.y += 8.0;
         let count = Self::choices(self.open);
         let (across, down) = if self.open == 0 { (3, 4) } else { (2, 2) };
@@ -596,7 +596,7 @@ impl Gear {
             kit.write_in(p, inner.min, inner.width(), &words, SMALL, TEXT, Weight::Bold);
             let bar = Rect::from_min_max(pos2(inner.left(), inner.bottom() - 5.0), inner.max);
             let part = (num(&w["left"]) / num(&w["full"]).max(1.0)) as f32;
-            kit.bar(p, bar, part, if part < 0.25 { BAD } else { GOLD });
+            kit.bar(p, bar, part, if part < 0.25 { BAD } else { SOFT });
         }
         pressed
     }
@@ -714,7 +714,7 @@ fn row(p: &Painter, kit: &Kit, line: Rect, fact: &Fact) {
     kit.write(p, line.min, Align2::LEFT_TOP, &name, SMALL, SOFT, Weight::Medium);
     kit.write(p, line.right_top(), Align2::RIGHT_TOP, &fact.words, SMALL, ink, Weight::Bold);
     let bar = Rect::from_min_size(line.min + vec2(0.0, 20.0), vec2(line.width(), 6.0));
-    kit.bar(p, bar, fact.part.clamp(0.0, 1.0) as f32, GOLD);
+    kit.bar(p, bar, fact.part.clamp(0.0, 1.0) as f32, SOFT);
     if (fact.now - fact.part).abs() > 0.004 {
         let x = bar.left() + bar.width() * fact.now.clamp(0.0, 1.0) as f32;
         p.line_segment([pos2(x, bar.top() - 3.0), pos2(x, bar.bottom() + 3.0)], Stroke::new(2.0, TEXT));

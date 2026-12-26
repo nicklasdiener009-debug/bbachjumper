@@ -186,7 +186,7 @@ impl Sheet {
         let edge = seen(if on {
             GOLD
         } else if solid {
-            fine::BRASS
+            crate::look::SOFT
         } else {
             CALM.gamma_multiply(0.8)
         });

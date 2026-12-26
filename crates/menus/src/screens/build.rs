@@ -3,6 +3,7 @@
 use crate::fine;
 use crate::kit::*;
 use crate::look::*;
+use crate::measured;
 use crate::{Door, Next, Want};
 use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Ui, Vec2};
 use serde_json::{json, Value};
@@ -127,7 +128,7 @@ impl Build {
             self.search.clear();
             self.chosen = 0;
         }
-        kit.look.plate(ui.painter(), "sunk", field);
+        kit.look.plate(ui.painter(), "field", field);
         fine::lens(ui.painter(), field.left_center() + vec2(18.0, 0.0));
         let empty = self.search.is_empty();
         let edit = egui::TextEdit::singleline(&mut self.search)
@@ -341,8 +342,32 @@ fn about(ui: &mut Ui, kit: &Kit, place: Rect, e: &Value) -> bool {
     let niche = (room.height() - 150.0).clamp(130.0, 208.0);
     scrolled(ui, room, "about", |ui| {
         let (at, _) = ui.allocate_exact_size(vec2(ui.available_width() - 8.0, niche), Sense::hover());
-        let metres = num(&facts["size_cm"][0]) / 100.0;
+        let (metres, deep) = (num(&facts["size_cm"][0]) / 100.0, num(&facts["size_cm"][2]) / 100.0);
         let stands = fine::niche(ui.painter(), at, metres as f32);
+        // The ground it takes: its width on the line under it, its depth on one beside it.
+        if facts["size_cm"].is_array() {
+            let p = ui.painter();
+            let words = |n: f64| w.with("build.metres", &[("n", &w.number(n, 1))]);
+            let foot = pos2(stands.center().x, at.bottom() - 9.0);
+            let side = pos2(foot.x - 103.0f32.min(at.width() / 2.0 - 4.0), foot.y);
+            let long = stands.height() * 0.7;
+            measured::line(p, side, side - vec2(0.0, long), 1.0, measured::faded(measured::BONE, 0.6), false);
+            for y in [0.0, long] {
+                let tick = side - vec2(0.0, y);
+                measured::line(p, tick, tick + vec2(6.0, 0.0), 1.0, measured::faded(measured::BONE, 0.6), false);
+            }
+            kit.write(
+                p,
+                side + vec2(10.0, -long / 2.0),
+                Align2::LEFT_CENTER,
+                &words(deep),
+                SMALL,
+                SOFT,
+                Weight::Regular,
+            );
+            let right = pos2(foot.x + 103.0f32.min(at.width() / 2.0 - 4.0), foot.y - 9.0);
+            kit.write(p, right, Align2::RIGHT_CENTER, &words(metres), SMALL, SOFT, Weight::Regular);
+        }
         fine::glow(ui.painter(), stands.center_bottom(), vec2(62.0, 12.0), Color32::from_black_alpha(110));
         kit.draw_icon(ui.painter(), &icon(e), stands, Color32::WHITE);
         ui.spacing_mut().item_spacing.y = 4.0;

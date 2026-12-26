@@ -43,7 +43,7 @@ impl Chat {
             kit.write_in(p, at + vec2(0.0, y), WIDE - 32.0, &words, SMALL, TEXT, Weight::Regular);
         }
         let row = Rect::from_min_max(pos2(place.left() + 12.0, place.bottom() - 46.0), place.max - vec2(12.0, 10.0));
-        kit.look.plate(ui.painter(), "sunk", row);
+        kit.look.plate(ui.painter(), "field", row);
         let edit = egui::TextEdit::singleline(&mut self.text)
             .id_salt("chat.line")
             .hint_text(egui::RichText::new(kit.say("chat.hint")).color(SOFT))

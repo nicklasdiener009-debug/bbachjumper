@@ -32,7 +32,7 @@ pub fn show(ui: &mut Ui, kit: &Kit, gate: &Value, carried: &BTreeMap<String, f64
                         other => other.to_string(),
                     };
                     let selected = gate["selected"] == i;
-                    let kind = if selected { Kind::Main } else { Kind::Plain };
+                    let kind = if selected { Kind::Chosen } else { Kind::Plain };
                     if kit.button(ui, &label, kind, true, vec2(207.0, 40.0)).clicked() && !selected {
                         next = Next::Wish(json!({"do":"destination", "index":i}));
                     }
@@ -45,7 +45,7 @@ pub fn show(ui: &mut Ui, kit: &Kit, gate: &Value, carried: &BTreeMap<String, f64
             ui.horizontal_wrapped(|ui| {
                 for (n, kind) in kinds.iter().enumerate().map(|(i, kind)| (i + 1, text_of(kind))) {
                     let chosen = gate["wants"] == n;
-                    let look = if chosen { Kind::Main } else { Kind::Plain };
+                    let look = if chosen { Kind::Chosen } else { Kind::Plain };
                     let words = kit.say(&format!("machine.gate.commission.{kind}"));
                     if kit.button(ui, &words, look, true, vec2(207.0, 34.0)).clicked() {
                         next = Next::Wish(json!({"do": "commission", "kind": if chosen { 0 } else { n }}));

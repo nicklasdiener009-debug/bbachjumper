@@ -1,9 +1,9 @@
 //! Which pages have a key of their own, and the tabs of pages that belong together. Every page
-//! opens alone, without a bar to the others, at one place and size from [`Kit::window`].
+//! opens alone, without a bar to the others, as [`Kit::window`] lays it out.
 
 use crate::kit::*;
 use crate::Screen;
-use egui::{vec2, Rect, Ui};
+use egui::{Rect, Ui};
 
 pub struct Entry {
     /// The action whose key opens it, as in `FFKeys.cpp`.
@@ -47,12 +47,6 @@ pub const RAIL: [Entry; 11] = [
     one("help", &[(Screen::Notebook, "")]),
     one("menu", &[(Screen::Settings, "")]),
 ];
-
-/// Where a page with a key of its own stands: every one opens alone, at one size.
-pub fn place(screen: Rect) -> Rect {
-    let all = vec2(1216.0, 672.0).min(screen.size() - vec2(20.0, 26.0));
-    Rect::from_center_size(screen.center() + vec2(0.0, 4.0), all)
-}
 
 /// The entry that a page belongs to. None: it is about one thing in the world and has no bar.
 pub fn entry(of: Screen) -> Option<&'static Entry> {

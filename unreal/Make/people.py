@@ -14,7 +14,7 @@ from graph import Graph
 FOLDER = "/Game/Made/People"
 FROM = os.path.join(MODELS, "people")
 # Bodies, clothes and animals with a list of simpler ones made by Unreal, see `farther`.
-FARTHER = ("beast_", "folk_", "villager", "player_")
+FARTHER = ("beast_", "folk_", "villager", "player_", "armour_")
 # Of one colour each: (colour, roughness, metal). The names are those of the clothes models and the weapons.
 PLAIN = {"linen": ((0.36, 0.30, 0.21), 0.9, 0.0), "quilt": ((0.30, 0.23, 0.14), 0.9, 0.0), "trouser": ((0.10, 0.08, 0.06), 0.9, 0.0),
          "leather": ((0.11, 0.055, 0.025), 0.6, 0.0), "hide": ((0.16, 0.09, 0.045), 0.7, 0.0), "hide_dark": ((0.07, 0.04, 0.022), 0.7, 0.0),
@@ -150,6 +150,49 @@ def steel(name, tex):
     return look.g.done()
 
 
+# Scratches in three directions and broad dents, all more of them the more "Worn" is: `cut`, `high` and `dirt` from 0 to 1.
+DAMAGE = """float3 a = abs(N);
+float2 q = a.z > max(a.x, a.y) ? P.xy : a.x > a.y ? P.yz : P.xz;
+float cut = 0, high = 0, wide = max(length(fwidth(q)), .012);
+for (int i = 0; i < 3; i++)
+{
+    float2 way; sincos(.5 + i * 1.9, way.y, way.x);
+    float2 r = float2(dot(q, way), dot(q, float2(-way.y, way.x))) / float2(5.5, 1.5), c = floor(r), f = r - c - .5;
+    float h = frac(sin(dot(c, float2(127.1, 311.7)) + i * 17) * 43758.5);
+    float off = abs(f.y - (frac(h * 57) - .5) * .5 + f.x * (frac(h * 91) - .5) * .5) * 1.5;
+    cut = max(cut, step(1 - .45 * M, h) * saturate(1.5 - off / wide) * saturate(3 - 6 * abs(f.x)) * saturate(.05 / wide));
+}
+for (int j = 0; j < 2; j++)
+{
+    float2 r = q / 6.5 + j * .5, c = floor(r), f = r - c - .5;
+    float h = frac(sin(dot(c, float2(269.5, 183.3)) + j * 31) * 43758.5);
+    float d = saturate(1 - length(f - (frac(h * float2(37, 71)) - .5) * .4) * (2.8 + 2 * frac(h * 13)));
+    high -= step(1 - .6 * M, h) * d * d * (3 - 2 * d) * .45;
+}
+float dirt = M * saturate(.45 + .4 * sin(q.x * .7 + 2 * sin(q.y * .31)) * sin(q.y * .9 + 1.6 * sin(q.x * .43)) - high);
+"""
+
+
+def worn():
+    """Armour that has been struck. The game sets "Metal", "Rough" and "Shine" as in `steel`, and "Worn" from 0 to 1."""
+    colour, rough, metal = PLAIN["plate"]
+    look = Look("worn", {})
+    look.set(two_sided=True, tangent_space_normal=False)
+    g = look.g
+    ins = {"M": g.scalar("Worn", 1.0), "P": g.of("VertexInterpolator", g.node("PreSkinnedPosition")), "N": g.of("VertexInterpolator", g.node("PreSkinnedNormal"))}
+    painted = g.code(DAMAGE + """rough = lerp(lerp(R, .78, dirt * .8), .3, cut);
+return lerp(C * lerp(1, float3(.62, .52, .44), dirt), max(C, .34), cut * .8);""", ins | {"C": g.vector("Metal", colour), "R": g.scalar("Rough", rough)}, outs=("rough",), name="scratched")
+    g.end(painted, "BASE_COLOR")
+    g.end((painted, "rough"), "ROUGHNESS")
+    g.end(g.scalar("Shine", metal), "METALLIC")
+    normal = g.node("VertexNormalWS")
+    g.end(g.code(DAMAGE + """high -= cut * .02;
+float3 x = ddx(W), y = ddy(W), u = cross(y, V), v = cross(V, x);
+float much = dot(x, u);
+return normalize(abs(much) * V - sign(much) * (ddx(high) * u + ddy(high) * v));""", ins | {"V": normal, "W": g.node("WorldPosition")}, name="dented"), "NORMAL")
+    look.g.done()
+
+
 def team(name, tex):
     """The team's cloth: the game sets "Colour" for each team."""
     look = Look(name, tex)
@@ -272,9 +315,11 @@ def make():
     fresh(FOLDER)
     tex, looks = pictures(), {}
     feather()
+    worn()
 
     def look(slot):
-        name = str(slot.get_editor_property("material_slot_name")).split(".")[0]
+        # What comes off armour has slots of its own, see FFShed.h.
+        name = str(slot.get_editor_property("material_slot_name")).split(".")[0].split("_loose")[0]
         if name not in looks:
             looks[name] = KINDS.get(name, kit)(name, tex)
         return looks[name]

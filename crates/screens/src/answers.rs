@@ -46,7 +46,7 @@ impl Screens {
             "guild" => Some(self.guild()),
             "lesson" => Some(self.lesson()),
             "notebook" => Some(self.notebook()),
-            "factory" => Some(self.factory()),
+            "factory" => Some(self.factory(question["for"] == "record")),
             "body" => Some(self.body()),
             "gear" => Some(json!({"gear": self.game.gear, "armory": self.game.armory, "numbers": self.all.fights,
                 "weapons": self.game.weapons, "goods": self.game.weapon_goods, "held": self.like(0, 0),
