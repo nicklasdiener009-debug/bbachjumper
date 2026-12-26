@@ -26,7 +26,7 @@ pub use client::{
 };
 pub use code::JoinCode;
 pub use doing::{BodyNews, Doing, Worn, EMOTES, LOOK_UP_DEGREES, MOST_LOOK_UP, ONE_ACT_TICKS};
-pub use fight::{Blade, OwnFighter, Swing, SwordDoing, PARTS};
+pub use fight::{wound, Blade, OwnFighter, Swing, SwordDoing, PARTS};
 pub use inbox::{MoveInbox, Stride};
 pub use kinds::{Channel, Kind, Unfit, LARGEST_LOSSY};
 pub use ledger::{

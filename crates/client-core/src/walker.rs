@@ -39,6 +39,21 @@ pub struct Walker {
     offset: [f64; 3],
     /// What the trades and the meal of the player change, as the server told it.
     pub knack: Knack,
+    /// How the legs carry the player, as the server told it.
+    pub limp: Limp,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Limp {
+    /// In percent of the usual speed on foot.
+    pub pct: u32,
+    pub runs: bool,
+}
+
+impl Default for Limp {
+    fn default() -> Self {
+        Self { pct: 100, runs: true }
+    }
 }
 
 /// Everything solid, but not what the body is inside of. That never happens on the server: a
@@ -166,6 +181,9 @@ impl Walker {
 
     /// Goes one step and gives the input that was used for it.
     pub fn step(&mut self, land: Cleared, building: &Building) -> Input {
+        if self.riding.is_none() {
+            self.input.sprint &= self.limp.runs;
+        }
         let used = self.input;
         self.before = self.pos;
         // Trees and rocks belong to the land, exactly as in the world.
@@ -178,7 +196,14 @@ impl Walker {
                 ff_animals::ride(&mut self.pos, &mut r.gait, &reins, &r.limits, land.map, &solids);
             }
             None => {
-                walk(&mut self.pos, &mut self.motion, &used, self.knack.walk_pct, land.map, &solids);
+                walk(
+                    &mut self.pos,
+                    &mut self.motion,
+                    &used,
+                    self.knack.walk_pct * self.limp.pct / 100,
+                    land.map,
+                    &solids,
+                );
             }
         }
         if self.riding.is_some() {

@@ -74,6 +74,7 @@ mod ways;
 mod wharf;
 mod wild;
 mod woods;
+mod wounds;
 
 pub use arrows::Arrow;
 pub use blueprints::Hunt;
@@ -82,7 +83,7 @@ pub use carried::Carried;
 pub use danger::MOST_DANGER;
 pub use deals::{DealView, Deals, Stall};
 pub use ff_factory::{Beginning, Overview, State as MachineState, Survey};
-pub use fights::{Fights, Group, Hurt, Wish};
+pub use fights::{Fights, Group, Hurt, Wish, LEGS};
 pub use finds::{Find, Finds};
 pub use gear::Piece;
 pub use guards::Kind as GuardKind;
@@ -115,6 +116,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 pub use village::{VillageGood, VillageView, Villages};
 pub use wharf::Book;
+pub use wounds::{Gait, Wounds, BLEEDS, BLEEDS_HEAVILY, BROKEN, SPLINTED};
 
 /// What a loaded world can't be: damaged, or made with something that no longer exists.
 pub type LoadError = String;

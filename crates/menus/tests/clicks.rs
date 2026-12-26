@@ -1265,6 +1265,15 @@ fn the_graphics_page_turns_one_thing_at_a_time() {
     assert!(p.menus.place_of("Leave the game").is_some());
 }
 
+/// The page gives a broken limb no health before it is set.
+#[test]
+fn a_broken_arm_is_set_before_it_heals() {
+    let p = Player::new();
+    let arm = p.door.ask(&json!({"ask": "body"}))["parts"][3].clone();
+    let helps: Vec<&str> = arm["treatments"].as_array().unwrap().iter().filter_map(|t| t["item"].as_str()).collect();
+    assert_eq!(helps, ["tourniquet", "splint"], "and no salve");
+}
+
 /// Food is eaten from the bag, and with its key, which takes a drink next while the meal still works.
 #[test]
 fn food_is_eaten_from_the_bag_and_by_its_key() {

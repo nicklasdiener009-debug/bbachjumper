@@ -316,9 +316,16 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             ],
         ),
         (
-            Health { life: 90, parts: vec![100, 0, 1, 2, 3, 4, 5], lies: Some(300) },
+            Health {
+                life: 90,
+                parts: vec![100, 0, 1, 2, 3, 4, 5],
+                lies: Some(300),
+                wounds: vec![32, 1, 0, 6, 0, 20, 24],
+                walk_pct: 60,
+                runs: false,
+            },
             Reliable,
-            vec![31, 90, 7, 100, 0, 1, 2, 3, 4, 5, 1, 172, 2],
+            vec![31, 90, 7, 100, 0, 1, 2, 3, 4, 5, 1, 172, 2, 7, 32, 1, 0, 6, 0, 20, 24, 60, 0],
         ),
         (
             Parcels {
@@ -837,7 +844,14 @@ fn the_largest_values_fit() {
     };
     let list = (0..6).map(|i| Swing { number: u32::MAX - 5 + i, ..s }).collect();
     assert!(ClientMessage::Swings { list }.encode().is_ok());
-    let health = ServerMessage::Health { life: 100, parts: vec![100; PARTS], lies: Some(u64::MAX) };
+    let health = ServerMessage::Health {
+        life: 100,
+        parts: vec![100; PARTS],
+        lies: Some(u64::MAX),
+        wounds: vec![63; PARTS],
+        walk_pct: 100,
+        runs: true,
+    };
     assert!(health.encode().is_ok());
     let hello = ClientMessage::Hello {
         name: "x".repeat(LONGEST_NAME_BYTES),

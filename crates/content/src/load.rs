@@ -1263,6 +1263,9 @@ impl Content {
                 most_pct: e.need("most_pct")?,
                 limbs: e.or("limbs")?,
                 all_parts: e.or("all_parts")?,
+                stops: e.or("stops")?,
+                sets_bone: e.or("sets_bone")?,
+                numbs_s: e.or("numbs_s")?,
             };
             let share = |pct: u32| pct <= 100;
             if !(1..=60).contains(&new.seconds)
@@ -1271,8 +1274,10 @@ impl Content {
                 || !(1..=100).contains(&new.most_pct)
                 || new.life_pct + new.part_pct == 0
                 || new.limbs && new.all_parts
+                || new.stops > 2
+                || new.numbs_s > 600
             {
-                return e.wrong("must heal something, by at most 100 percent, in 1 to 60 seconds");
+                return e.wrong("must heal something, by at most 100 percent, in 1 to 60 seconds, stop bleeding of 0 to 2 and numb for at most 600");
             }
             e.done()?;
             treatments.push(new);

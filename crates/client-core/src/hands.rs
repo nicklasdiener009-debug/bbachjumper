@@ -650,7 +650,8 @@ impl Client {
         } else {
             0.0
         };
-        let step = Step { feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low };
+        let dizzy = self.view.health.dizzy();
+        let step = Step { feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low, dizzy };
         let eyes = &mut self.view.hands.eyes;
         eyes.motion = if motion.is_finite() { motion.clamp(0.0, 1.0) } else { 1.0 };
         eyes.follow(step, if seconds.is_finite() { seconds.clamp(0.0, 1.0) } else { 0.0 });

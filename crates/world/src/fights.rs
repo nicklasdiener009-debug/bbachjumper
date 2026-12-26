@@ -11,6 +11,7 @@ use crate::guards::is_guard;
 use crate::spells::{Cast, MOST_SPELLS};
 use crate::strays::is_stray;
 use crate::watch::is_watch;
+use crate::wounds::{Edge, Wounds, BROKEN};
 use crate::{LoadError, World};
 use ff_api::{Audience, Axis, Event, GearCode, PlayerId, Refusal};
 use ff_base::{wire_struct, Bad, Pos, Reader, Wire, STEPS_PER_SECOND};
@@ -28,6 +29,7 @@ const LOOK_STEPS: u64 = 10;
 pub(crate) const LEG: usize = 5;
 /// The other leg stands for a fall, so that nobody takes one for a trap.
 const FALLEN_ON: usize = 6;
+pub const LEGS: [usize; 2] = [LEG, FALLEN_ON];
 /// A fight reaches this far from its middle when it begins, and goes on until somebody is `FAR_MM` away from there.
 const WIDE_MM: u32 = 120_000;
 const FAR_MM: u32 = 130_000;
@@ -113,9 +115,11 @@ pub struct Fights {
     began: u64,
     pub(crate) groups: Vec<Group>,
     pub(crate) wishes: BTreeMap<PlayerId, Wish>,
-    hurt: BTreeMap<PlayerId, Hurt>,
+    pub(crate) hurt: BTreeMap<PlayerId, Hurt>,
+    /// What bleeds or is broken, only of those who are hurt. Saved in a section of its own.
+    pub(crate) wounds: BTreeMap<PlayerId, Wounds>,
     /// Who lies on the ground, and the step at which they get up.
-    fallen: BTreeMap<PlayerId, u64>,
+    pub(crate) fallen: BTreeMap<PlayerId, u64>,
     /// What each player has chosen, unless it is the longsword in work clothes. Saved in a section of its own.
     pub(crate) gear: BTreeMap<PlayerId, Gear>,
     /// The pieces each player owns, unless none. Saved in a section of its own.
@@ -134,6 +138,7 @@ impl Fights {
             groups: vec![],
             wishes: BTreeMap::new(),
             hurt: BTreeMap::new(),
+            wounds: BTreeMap::new(),
             fallen: BTreeMap::new(),
             gear: BTreeMap::new(),
             pieces: BTreeMap::new(),
@@ -293,6 +298,7 @@ impl Fights {
     pub(crate) fn forget(&mut self, id: PlayerId) {
         self.send_off(id);
         self.hurt.remove(&id);
+        self.wounds.remove(&id);
         self.fallen.remove(&id);
         self.gear.remove(&id);
         self.pieces.remove(&id);
@@ -348,13 +354,15 @@ impl Fights {
         f
     }
 
-    /// Rest closes wounds, but only with the sword put away.
+    /// Rest closes wounds, but only with the sword put away. Out on an expedition nobody rests while they bleed, and no
+    /// bone sets by itself.
     fn heal(
         &mut self,
         step: u64,
         after: u64,
         whole: u64,
         raiders: &BTreeSet<PlayerId>,
+        out: bool,
         pcts: &BTreeMap<PlayerId, u32>,
     ) {
         let life = self.rules.life * 1000;
@@ -372,20 +380,35 @@ impl Fights {
             if !rests || step < hurt.since + after * STEPS_PER_SECOND {
                 continue;
             }
+            let mut wounds = self.wounds.get_mut(id);
+            if out && wounds.as_ref().is_some_and(|w| w.bleeding()) {
+                continue;
+            }
+            if let Some(w) = wounds.as_mut().filter(|_| !out) {
+                w.rest();
+            }
             let pct = i64::from(pcts.get(id).copied().unwrap_or(100));
             hurt.life = (hurt.life + share(life) * pct / 100).min(life);
-            for (i, p) in hurt.parts.iter_mut().enumerate() {
+            let broken = |i: usize| wounds.as_ref().is_some_and(|w| w.bones[i] == BROKEN);
+            for (i, p) in hurt.parts.iter_mut().enumerate().filter(|(i, _)| !broken(*i)) {
                 *p = (*p + share(part(i)) * pct / 100).min(part(i));
+            }
+            if let Some(w) = wounds {
+                w.mend(|i| hurt.parts[i] == part(i));
             }
             if let Some(f) = fighter {
                 f.life = hurt.life;
                 f.health.copy_from_slice(&hurt.parts);
             }
-            if hurt.life == life && hurt.parts.iter().enumerate().all(|(i, p)| *p == part(i)) {
+            let open = self.wounds.get(id).is_some_and(Wounds::open);
+            if !open && hurt.life == life && hurt.parts.iter().enumerate().all(|(i, p)| *p == part(i)) {
                 healed.push(*id);
             }
         }
-        healed.iter().for_each(|id| drop(self.hurt.remove(id)));
+        for id in healed {
+            self.hurt.remove(&id);
+            self.wounds.remove(&id);
+        }
     }
 
     pub(crate) fn write(&self, out: &mut Vec<u8>) {
@@ -399,6 +422,17 @@ impl Fights {
         self.wishes.put(out);
         self.hurt.put(out);
         self.fallen.put(out);
+    }
+
+    pub(crate) fn write_wounds(&self, out: &mut Vec<u8>) {
+        self.wounds.put(out);
+    }
+
+    /// Comes after `read`: only who is hurt has wounds.
+    pub(crate) fn read_wounds(&mut self, step: u64, r: &mut Reader) -> Result<(), Bad> {
+        self.wounds = Wire::get(r)?;
+        let good = |(id, w): (&PlayerId, &Wounds)| self.hurt.contains_key(id) && w.possible(step);
+        (!self.wounds.is_empty() && self.wounds.iter().all(good)).then_some(()).ok_or(Bad::Value)
     }
 
     pub(crate) fn has_gear(&self) -> bool {
@@ -503,6 +537,7 @@ impl Fights {
             groups: vec![],
             wishes: <_>::default(),
             hurt: <_>::default(),
+            wounds: <_>::default(),
             fallen: <_>::default(),
             gear: <_>::default(),
             pieces: <_>::default(),
@@ -720,7 +755,8 @@ impl World {
             let raiders: BTreeSet<PlayerId> =
                 raiders.chain(self.fights.hurt.keys().copied().filter(|id| is_watch(*id))).collect();
             let pcts = self.heal_pcts();
-            self.fights.heal(self.step, after, whole, &raiders, &pcts);
+            self.bleed();
+            self.fights.heal(self.step, after, whole, &raiders, self.expedition.is_some(), &pcts);
         }
     }
 
@@ -814,9 +850,12 @@ impl World {
             let damage = u32::try_from(e.damage).unwrap_or(0);
             let event = match (e.what, who) {
                 (What::Wound, Some(who)) => {
-                    self.fights.note(who, &g.fight.fighters[e.who.unwrap_or(0)], self.step);
+                    let (struck, part) = (e.who.unwrap_or(0), usize::from(e.part.unwrap_or(1) as u8));
+                    let edge = self.fights.edge(self.fights.gear(by).weapon);
+                    self.harm(who, &mut g.fight.fighters[struck], part, damage.into(), edge);
+                    self.fights.note(who, &g.fight.fighters[struck], self.step);
                     if damage > 0 {
-                        blows.wounds.push((by, who, usize::from(e.part.unwrap_or(1) as u8)));
+                        blows.wounds.push((by, who, part));
                         let now = self.tick();
                         if is_guard(who) {
                             self.guard_struck(who, by);
@@ -893,6 +932,7 @@ impl World {
         let damage = (self.fights.rules.life * pct).min((struck.life - 1) / 10).max(0);
         struck.health[LEG] = (struck.health[LEG] - damage).max(0);
         struck.life -= damage * 10;
+        self.harm(who, &mut struck, LEG, damage, Edge::Sharp);
         if let Some((g, i)) = place {
             self.fights.groups[g].fight.fighters[i] = struck;
         }
@@ -944,6 +984,7 @@ impl World {
         for id in ready {
             self.fights.fallen.remove(&id);
             self.fights.hurt.remove(&id);
+            self.fights.wounds.remove(&id);
             self.fights.wishes.remove(&id);
             self.fights.take_out(id);
             if is_stray(id) {
@@ -959,7 +1000,7 @@ impl World {
 
 impl Fights {
     /// How this player would be after that treatment. None: it would not help.
-    pub(crate) fn treated(&self, id: PlayerId, t: &Treatment, part: usize) -> Option<Hurt> {
+    pub(crate) fn treated(&self, id: PlayerId, t: &Treatment, part: usize, step: u64) -> Option<(Hurt, Wounds)> {
         let hurt = self.hurt.get(&id)?;
         let better = |now: i64, whole: i64, pct: u32| {
             let most = whole * i64::from(t.most_pct) / 100;
@@ -967,19 +1008,38 @@ impl Fights {
         };
         let mut new = hurt.clone();
         new.life = better(hurt.life, self.rules.life * 1000, t.life_pct);
-        for (i, p) in new.parts.iter_mut().enumerate().filter(|(i, _)| t.all_parts || *i == part) {
+        let old = self.wounds.get(&id).cloned().unwrap_or_default();
+        let mut wounds = self.dressed(id, t, part, step);
+        // nothing helps a broken limb before the bone is set
+        let good = |i: usize| (t.all_parts || i == part) && wounds.bones[i] != BROKEN;
+        for (i, p) in new.parts.iter_mut().enumerate().filter(|(i, _)| good(*i)) {
             *p = better(*p, self.rules.health[i] * 100, t.part_pct);
         }
-        (new != *hurt).then_some(new)
+        // what takes the pain away is no use to legs that carry their owner well
+        let bad_leg = |i: usize| new.parts[i] < self.rules.health[i] * 100 || wounds.bones[i] > 0;
+        let numbs = t.numbs_s > 0 && old.numb <= step && LEGS.into_iter().any(bad_leg);
+        let helps = new != *hurt || numbs || (&old.bleeds, &old.bones) != (&wounds.bleeds, &wounds.bones);
+        wounds.mend(|i| new.parts[i] == self.rules.health[i] * 100);
+        helps.then_some((new, wounds))
+    }
+
+    /// What a treatment has done.
+    pub(crate) fn set_treated(&mut self, id: PlayerId, (hurt, wounds): (Hurt, Wounds), step: u64) {
+        self.set_wounds(id, wounds, step);
+        self.set_hurt(id, hurt);
     }
 
     /// How much better that treatment would make this player, in thousandths of a whole life and of whole parts of the
-    /// body. None: it would not help.
-    pub(crate) fn gain(&self, id: PlayerId, t: &Treatment, part: usize) -> Option<i64> {
-        let (now, new) = (self.hurt.get(&id)?, self.treated(id, t, part)?);
+    /// body; a wound that stops bleeding (each step of it) or a bone that is set counts as a whole one. None: it would
+    /// not help.
+    pub(crate) fn gain(&self, id: PlayerId, t: &Treatment, part: usize, step: u64) -> Option<i64> {
+        let (now, (new, wounds)) = (self.hurt.get(&id)?, self.treated(id, t, part, step)?);
         let parts = new.parts.iter().zip(&now.parts).zip(&self.rules.health);
         let parts: i64 = parts.map(|((new, now), whole)| (new - now) * 10 / (*whole).max(1)).sum();
-        Some((new.life - now.life) / self.rules.life.max(1) + parts)
+        let old = self.wounds.get(&id).cloned().unwrap_or_default();
+        let stopped: i64 = old.bleeds.iter().zip(&wounds.bleeds).map(|(a, b)| i64::from(a.saturating_sub(*b))).sum();
+        let set = old.bones.iter().zip(&wounds.bones).filter(|(a, b)| **a == BROKEN && **b != BROKEN).count() as i64;
+        Some((new.life - now.life) / self.rules.life.max(1) + parts + (stopped + set) * 1000)
     }
 
     /// Heals somebody, in a fight that goes on around them too.
@@ -990,7 +1050,9 @@ impl Fights {
             f.health.copy_from_slice(&new.parts);
         }
         let part = |(i, p): (usize, &i64)| *p == self.rules.health[i] * 100;
-        if new.life == self.rules.life * 1000 && new.parts.iter().enumerate().all(part) {
+        let open = self.wounds.get(&id).is_some_and(Wounds::open);
+        if !open && new.life == self.rules.life * 1000 && new.parts.iter().enumerate().all(part) {
+            self.wounds.remove(&id);
             self.hurt.remove(&id);
         } else {
             self.hurt.insert(id, new);

@@ -1769,12 +1769,14 @@ mod here {
             }
             g.w.take_events();
             let events = north(&mut g, eve, 60);
-            assert_eq!(life(&g, eve), if planked { 100 } else { 80 });
+            // a fifth of a life at once, and a bleeding leg that has taken a little more by now
+            let hurt = |g: &Game| (life(g, eve), g.w.fights().wounds(eve).map_or(0, |w| w.bleeds[5]));
+            assert_eq!(hurt(&g), if planked { (100, 0) } else { (79, ff_world::BLEEDS) });
             assert_eq!(rang(&events, bed), usize::from(!planked));
             let stung = |e: &Event| matches!(e, Event::Struck { who, damage, .. } if *who == eve && *damage > 0);
             assert_eq!(events.iter().any(stung), !planked);
             g.w = loaded(&g.w, &g.w.sections()).unwrap();
-            assert_eq!(life(&g, eve), if planked { 100 } else { 80 });
+            assert_eq!(hurt(&g), if planked { (100, 0) } else { (79, ff_world::BLEEDS) });
         }
     }
 

@@ -5,15 +5,13 @@
 //! at the end is it used up. A surgeon of the team close by makes it quicker.
 
 use crate::commands::Who;
+use crate::wounds::LIMBS_FROM;
 use crate::World;
 use ff_api::{Event, PlayerId, Refusal};
 use ff_base::{wire_struct, STEPS_PER_SECOND};
 use ff_combat::PARTS_OF_BODY;
 use ff_content::{ItemId, Treatment};
 use std::collections::BTreeMap;
-
-/// The first arm. Before it come head, chest and belly.
-const LIMBS_FROM: usize = 3;
 
 wire_struct! {
     pub struct Tending {
@@ -57,7 +55,7 @@ impl World {
         }
         let player = self.players.get(who.id).ok_or(Refusal::NotInGame {})?;
         player.bag.clone().take(&vec![(item, 1)])?;
-        let better = self.fights.treated(who.id, t, part.into()).is_some();
+        let better = self.fights.treated(who.id, t, part.into(), self.step).is_some();
         let hurt = self.fights.hurt(who.id).filter(|_| better && fits(t, part.into()));
         let blow = hurt.ok_or(Refusal::NotPossibleHere {})?.since;
 
@@ -99,11 +97,11 @@ impl World {
     fn finish_tending(&mut self, id: PlayerId, now: &Tending) {
         let content = std::sync::Arc::clone(&self.content);
         let used = vec![(now.item, 1)];
-        let healed = content.treatment(now.item).and_then(|t| self.fights.treated(id, t, now.part.into()));
+        let healed = content.treatment(now.item).and_then(|t| self.fights.treated(id, t, now.part.into(), self.step));
         // Rest may have healed it by now, or the item may have been put away.
         let taken = healed.filter(|_| self.players.bag_mut(id).is_some_and(|bag| bag.take(&used).is_ok()));
         let Some(healed) = taken else { return self.stop_tending(id) };
-        self.fights.set_hurt(id, healed);
+        self.fights.set_treated(id, healed, self.step);
         self.count(|b| &mut b.used, &used);
         self.tending.remove(&id);
         self.practise(id, crate::skills::DEFENDING, "skill_for_treating");

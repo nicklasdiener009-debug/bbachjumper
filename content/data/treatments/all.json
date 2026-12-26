@@ -1,10 +1,10 @@
 [
-  {"id": "linen_bandage", "seconds": 4, "life_pct": 10, "part_pct": 25, "most_pct": 60},
-  {"id": "tourniquet", "seconds": 2, "life_pct": 10, "part_pct": 0, "most_pct": 50, "limbs": true},
-  {"id": "splint", "seconds": 7, "life_pct": 0, "part_pct": 60, "most_pct": 80, "limbs": true},
-  {"id": "boiled_bandage", "seconds": 4, "life_pct": 18, "part_pct": 35, "most_pct": 80},
+  {"id": "linen_bandage", "seconds": 4, "life_pct": 10, "part_pct": 25, "most_pct": 60, "stops": 1},
+  {"id": "tourniquet", "seconds": 2, "life_pct": 10, "part_pct": 0, "most_pct": 50, "limbs": true, "stops": 2},
+  {"id": "splint", "seconds": 7, "life_pct": 0, "part_pct": 60, "most_pct": 80, "limbs": true, "sets_bone": true},
+  {"id": "boiled_bandage", "seconds": 4, "life_pct": 18, "part_pct": 35, "most_pct": 80, "stops": 1},
   {"id": "herbal_salve", "seconds": 5, "life_pct": 10, "part_pct": 60, "most_pct": 100},
   {"id": "strong_wine", "seconds": 2, "life_pct": 12, "part_pct": 0, "most_pct": 70},
-  {"id": "poppy_brew", "seconds": 3, "life_pct": 30, "part_pct": 0, "most_pct": 90},
-  {"id": "surgeon_kit", "seconds": 12, "life_pct": 100, "part_pct": 100, "most_pct": 100, "all_parts": true}
+  {"id": "poppy_brew", "seconds": 3, "life_pct": 30, "part_pct": 0, "most_pct": 90, "numbs_s": 90},
+  {"id": "surgeon_kit", "seconds": 12, "life_pct": 100, "part_pct": 100, "most_pct": 100, "all_parts": true, "stops": 2, "sets_bone": true}
 ]

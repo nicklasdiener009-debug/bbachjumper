@@ -125,11 +125,13 @@ const DEALS: u32 = 72;
 const DEEDS: u32 = 55;
 /// What teams made and lost, and the contests. Only there once there is something.
 const SEASONS: u32 = 71;
+/// Who bleeds, what is broken, who is dizzy or numb. Only there while somebody is.
+const WOUNDS: u32 = 59;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 54] = [
+const LAYOUTS: [(u32, u16); 55] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -184,6 +186,7 @@ const LAYOUTS: [(u32, u16); 54] = [
     (DAMS, 1),
     (NURSING, 1),
     (DEALS, 1),
+    (WOUNDS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -284,6 +287,7 @@ impl World {
             !self.dams.is_empty(),
             !self.nursing.is_empty(),
             !self.deals.untouched(),
+            !self.fights.wounds.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -323,6 +327,7 @@ impl World {
             HOUNDS => self.hounds.write(out),
             CLOCK_HOUNDS => self.clock_hounds.put(out),
             DEEDS => self.write_deeds(out),
+            WOUNDS => self.fights.write_wounds(out),
             ROUND => self.expedition.as_ref().expect("round section").write(out),
             GUESTS => self.guests.put(out),
             ALARM => self.expedition.as_ref().expect("round section").alarm.put(out),
@@ -411,6 +416,7 @@ impl World {
         let clock_hounds = parts.remove(&(CLOCK_HOUNDS, 0));
         let deeds = parts.remove(&(DEEDS, 0));
         let seasons = parts.remove(&(SEASONS, 0));
+        let wounds = parts.remove(&(WOUNDS, 0));
         let tending = parts.remove(&(TENDING, 0));
         let nursing = parts.remove(&(NURSING, 0));
         let calls = parts.remove(&(CALLS, 0));
@@ -577,6 +583,9 @@ impl World {
         }
         if let Some(bytes) = marks {
             world.marks = read("marks", bytes, None, Wire::get)?;
+        }
+        if let Some(bytes) = wounds {
+            read("wounds", bytes, None, |r| world.fights.read_wounds(step, r))?;
         }
         if let Some(bytes) = tending {
             world.tending = read("treatments", bytes, names, Wire::get)?;

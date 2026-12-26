@@ -79,7 +79,7 @@ impl World {
         for t in self.content.treatments.iter().filter(|t| bag.count(t.item) > 0) {
             carries = true;
             for part in (0..PARTS_OF_BODY.len()).filter(|part| fits(t, *part)) {
-                let Some(gain) = self.fights.gain(mate, t, part) else { continue };
+                let Some(gain) = self.fights.gain(mate, t, part, self.step) else { continue };
                 let worth = gain * 1000 / i64::from(t.seconds.max(1));
                 if best.is_none_or(|(most, _)| worth > most) {
                     best = Some((worth, (t.item, part as u8, t.seconds)));
@@ -124,11 +124,11 @@ impl World {
     fn finish_nursing(&mut self, by: PlayerId, now: &Nursing) {
         let used = vec![(now.item, 1)];
         let treatment = self.content.treatment(now.item);
-        let healed = treatment.and_then(|t| self.fights.treated(now.mate, t, now.part.into()));
+        let healed = treatment.and_then(|t| self.fights.treated(now.mate, t, now.part.into(), self.step));
         // Rest may have healed it by now, or the item may have been put away.
         let taken = healed.filter(|_| self.players.bag_mut(by).is_some_and(|bag| bag.take(&used).is_ok()));
         let Some(healed) = taken else { return self.stop_nursing(by) };
-        self.fights.set_hurt(now.mate, healed);
+        self.fights.set_treated(now.mate, healed, self.step);
         self.count(|b| &mut b.used, &used);
         self.nursing.remove(&by);
         self.practise(by, crate::skills::DEFENDING, "skill_for_treating");

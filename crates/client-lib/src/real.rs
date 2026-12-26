@@ -23,6 +23,7 @@ use ff_content::{
 };
 use ff_menus::relief::{Shape as Relief, Spot};
 use ff_menus::Door;
+use ff_protocol::wound;
 use ff_screens::start::{clean, Invitation};
 use ff_screens::{map, Catalogue, Deeds, Files, Game, Screens, Setup, Standing};
 use serde_json::{json, Value};
@@ -866,17 +867,39 @@ const BODY: [&str; ff_protocol::PARTS] = ["head", "chest", "stomach", "left_arm"
 /// The first arm.
 const LIMBS_FROM: usize = 3;
 
+/// Wounds by the names of the screens.
+const WOUNDS: [(u8, &str); 6] = [
+    (wound::BLEEDS, "bleeding"),
+    (wound::BLEEDS_HEAVILY, "heavy_bleeding"),
+    (wound::BROKEN, "broken"),
+    (wound::SPLINTED, "splinted"),
+    (wound::LIMPS, "limping"),
+    (wound::DIZZY, "dizzy"),
+];
+
+/// The wounds that this treatment ends.
+fn cures(t: &ff_content::Treatment) -> Vec<&'static str> {
+    let all = [
+        (t.stops > 0, "bleeding"),
+        (t.stops > 1, "heavy_bleeding"),
+        (t.sets_bone, "broken"),
+        (t.numbs_s > 0, "limping"),
+    ];
+    all.into_iter().filter(|(does, _)| *does).map(|(_, wound)| wound).collect()
+}
+
 /// How the player is, and what treatments can do.
 fn body(game: &mut Game, client: &Client) {
     let (content, health) = (client.content(), client.health());
     let name = |item: ItemId| content.item(item).map(|i| i.id.clone()).unwrap_or_default();
-    let part = |(id, health): (&&str, &u8)| ff_screens::BodyPart {
+    let part = |((id, part), wounds): ((&&str, &u8), &u8)| ff_screens::BodyPart {
         id: (*id).to_owned(),
-        health: (*health).into(),
+        health: (*part).into(),
         most: 100.0,
+        wounds: WOUNDS.iter().filter(|(bit, _)| wounds & bit > 0).map(|(_, name)| (*name).to_owned()).collect(),
         ..Default::default()
     };
-    game.body = BODY.iter().zip(&health.parts).map(part).collect();
+    game.body = BODY.iter().zip(&health.parts).zip(&health.wounds).map(part).collect();
     game.life = Some(health.life.into());
     // At a mate's wound the player holds still as well.
     let nursing = client.nursing().map(|(_, item, part, left_s)| (item, part, left_s));
@@ -891,8 +914,9 @@ fn body(game: &mut Game, client: &Client) {
         life: t.life_pct.into(),
         most_pct: t.most_pct.into(),
         seconds: t.seconds.into(),
+        cures: cures(t).into_iter().map(str::to_owned).collect(),
+        leaves: if t.sets_bone { ["splinted".to_owned()].into() } else { BTreeSet::new() },
         parts: if t.limbs { BODY[LIMBS_FROM..].iter().map(|p| (*p).to_owned()).collect() } else { BTreeSet::new() },
-        ..Default::default()
     };
     game.treatments = content.treatments.iter().map(treatment).collect();
 }

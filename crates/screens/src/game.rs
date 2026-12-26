@@ -119,7 +119,7 @@ pub struct BodyPart {
     pub id: String,
     pub health: f64,
     pub most: f64,
-    /// `bleeding`, `heavy_bleeding`, `broken`, `ruined`, `splinted`.
+    /// `bleeding`, `heavy_bleeding`, `broken`, `ruined`, `splinted`, `limping`, `dizzy`.
     pub wounds: BTreeSet<String>,
     pub armour: String,
 }

@@ -1,7 +1,9 @@
 //! Arrows in the air: the server flies them, and they stop in what they meet. A shield held towards them stops them.
 
+use crate::beasts::is_beast;
 use crate::guards::is_guard;
 use crate::watch::is_watch;
+use crate::wounds::Edge;
 use crate::World;
 use ff_api::{Audience, Box3, Event, Ground, PlayerId, Solids};
 use ff_base::{wire_struct, Pos, STEPS_PER_SECOND};
@@ -224,10 +226,19 @@ impl World {
     pub(crate) fn blow_done(
         &mut self,
         (by, who, at): (PlayerId, PlayerId, Pos),
-        (place, struck): (Option<(usize, usize)>, Fighter),
+        (place, mut struck): (Option<(usize, usize)>, Fighter),
         (part, damage, died): (usize, i64, bool),
         weapon: Option<u8>,
     ) {
+        // a spell burns, freezes or throws back, and leaves no wound
+        let edge = match weapon {
+            Some(weapon) => Some(self.fights.edge(weapon)),
+            None if by == PlayerId(0) => Some(Edge::Blunt),
+            None => is_beast(by).then_some(Edge::Sharp),
+        };
+        if let Some(edge) = edge {
+            self.harm(who, &mut struck, part, damage, edge);
+        }
         if let Some((g, i)) = place {
             self.fights.groups[g].fight.fighters[i] = struck;
         }
