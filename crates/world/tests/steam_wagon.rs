@@ -33,6 +33,12 @@ fn drive(g: &mut Game, ticks: u32) {
     }
 }
 
+fn halt(g: &mut Game) {
+    let none = Axis::new(0);
+    g.act(PlayerCommand::Move { right: none, forward: none, turn: 0, jump: false, sprint: false });
+    g.run(300);
+}
+
 #[test]
 fn it_goes_only_with_fire_and_burns_it_while_somebody_drives() {
     let (mut g, ben, id) = wagon();
@@ -50,10 +56,26 @@ fn it_goes_only_with_fire_and_burns_it_while_somebody_drives() {
     assert!(g.w.animals().get(id).unwrap().pos.distance(stood) > 3_000, "with fire it drives");
     // One piece lasts 30 s: in 2 minutes four of them, give or take the first.
     drive(&mut g, 6600);
-    assert!((3..=5).contains(&(had - left(&g))), "{had} {}", left(&g));
+    assert_eq!(had - left(&g), 4, "one for each 30 s at the helm");
+    halt(&mut g);
+    g.assert_balanced();
+
+    // Getting off and on again before a piece is used up saves nothing.
+    let before = left(&g);
+    for _ in 0..4 {
+        drive(&mut g, 800);
+        halt(&mut g);
+        g.act(PlayerCommand::Dismount {});
+        g.run(100);
+        g.act(PlayerCommand::Mount { entity: id });
+    }
+    assert!(before - left(&g) >= 1, "{before} {}", left(&g));
     g.assert_balanced();
 
     g.act(PlayerCommand::Dismount {});
+    let saved = g.w.sections();
+    g.w = ff_world::World::from_sections(g.w.content().clone(), g.w.map().clone(), &saved).unwrap();
+    assert_eq!(g.w.sections(), saved, "a world with a fire loads as it was");
     let kept = left(&g);
     g.run(1500);
     assert_eq!(left(&g), kept, "nobody at the helm, no fire");

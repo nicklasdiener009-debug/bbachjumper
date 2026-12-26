@@ -317,7 +317,11 @@ impl Offline {
                 let done = animals.mount(entity, who, &|_| true, &*land, &(&*land, &view.building));
                 if let (Ok(_), Some(m)) = (&done, animals.get(entity)) {
                     view.walker.put(m.pos);
-                    let limits = animals.limits(&c, m.kind).paced(animals.traits(entity).pace);
+                    let mut limits = animals.limits(&c, m.kind).paced(animals.traits(entity).pace);
+                    let carried: Vec<_> = m.luggage.items().collect();
+                    if ff_animals::cold(&c, m.kind, &carried) {
+                        limits = limits.cold();
+                    }
                     view.walker.riding = Some(Riding { entity, gait: m.gait, limits, seat: None });
                 }
                 done.map(|_| ())

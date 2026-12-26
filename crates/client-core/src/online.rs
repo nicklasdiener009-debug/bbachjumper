@@ -1119,7 +1119,7 @@ impl Online {
             // With an empty bunker the server's wagon goes nowhere, so ours doesn't either.
             let carried = self.vehicles.get(&entity).and_then(|v| v.what.luggage.as_deref());
             if carried.is_some_and(|c| ff_animals::cold(&view.content, r.kind, c)) {
-                (limits.fastest, limits.back) = (0, 0);
+                limits = limits.cold();
             }
             let seat = ff_animals::carts::is_cart(&view.content, r.kind).then_some(r.rest.0);
             Riding { entity, gait, limits, seat }
