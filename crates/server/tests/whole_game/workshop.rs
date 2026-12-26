@@ -297,7 +297,11 @@ impl Run {
             .extracts
             .iter()
             .min_by_key(|&&r| {
-                self.map.deposits().filter(|(_, d)| d.resource == r).map(|(_, d)| d.pos.distance(self.yard)).min()
+                self.map
+                    .surface_deposits()
+                    .filter(|(_, d)| d.resource == r)
+                    .map(|(_, d)| d.pos.distance(self.yard))
+                    .min()
             })
             .unwrap();
         self.extract(id, resource);
@@ -315,7 +319,7 @@ impl Run {
         let gen = self.machine(engine);
         let mut deposits: Vec<_> = self
             .map
-            .deposits()
+            .surface_deposits()
             .filter(|(_, d)| d.resource == resource && self.game.world.owner(d.site).is_none_or(|t| t == TEAM))
             .map(|(_, d)| d.pos)
             .collect();

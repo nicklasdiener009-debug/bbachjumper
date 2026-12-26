@@ -187,6 +187,16 @@ impl World {
         })
     }
 
+    /// Where the chests of the round stand from which the last thing was taken, so that their lids can be shown
+    /// open.
+    pub fn emptied_round_chests(&self, near: Pos, within_mm: u64) -> impl Iterator<Item = Pos> + '_ {
+        let spots = self.expedition.iter().flat_map(|e| {
+            let gone = |id| !e.spoils.sealed.contains(&id) && !e.spoils.open.contains_key(&id);
+            all_sealed(&self.map.blocks().spots).filter(move |(id, _)| gone(*id))
+        });
+        spots.map(|(_, s)| s.pos).filter(move |at| at.within(near, within_mm))
+    }
+
     /// `None` for a crate while its wagon drives.
     fn chest_at(&self, id: EntityId) -> Option<Pos> {
         if crate_of(id).is_some() {

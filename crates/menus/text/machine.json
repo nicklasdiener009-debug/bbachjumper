@@ -127,6 +127,7 @@
 	"machine.slot_empty": "Empty, choose one",
 	"machine.slot_locked": "Opens at {tier}",
 	"machine.aid_speed": "{machine} · {n}% faster",
+	"machine.aid_output": "{machine} · {n}% more force up here",
 	"machine.aid_force": "{machine} · {n}% less force",
 	"machine.tier_heading": "Tier",
 	"machine.tier": "Tier {n}",
@@ -199,5 +200,10 @@
 	"machine.take_out": "Take it out",
 	"machine.uptime": "{machine} · up-time {n}%",
 	"machine.by_hand": "Make by hand",
-	"machine.by_itself": "Let it run by itself"
+	"machine.by_itself": "Let it run by itself",
+	"machine.river": "The river gives {n}% here",
+	"machine.river.takes": "Team {team}'s dam upstream holds back {n}%",
+	"machine.river.takes_own": "Your dam upstream holds back {n}%",
+	"machine.river.helps": "It stands in the pond of team {team}'s dam: {n}% more",
+	"machine.river.helps_own": "It stands in the pond of your dam: {n}% more"
 }

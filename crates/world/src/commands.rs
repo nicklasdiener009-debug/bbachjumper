@@ -14,6 +14,7 @@ use ff_content::{
 };
 use ff_players::{body, Bag, Input};
 use ff_progress::{Bonus, Done, Goal};
+use ff_terrain::OrePlace;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -176,6 +177,8 @@ impl World {
         self.settle_crest(team);
         self.events.push((Audience::World {}, Event::Joined { player, name: name.into(), team }));
         self.tell_homecoming(player);
+        self.tell_absence(player, team);
+        self.tell_contest(player);
         Ok(player)
     }
 
@@ -223,6 +226,9 @@ impl World {
             self.tell_sites(team, false);
         }
         self.let_go(player);
+        if let Some(team) = self.players.get(player).map(|p| p.team) {
+            self.note_absence(player, team);
+        }
         self.left.insert(player, self.step);
         self.raider_is_gone(player);
         self.events.push((Audience::World {}, Event::Left { player }));
@@ -254,6 +260,7 @@ impl World {
                 | PlayerCommand::Equip { .. }
                 | PlayerCommand::Mend { .. }
                 | PlayerCommand::Arrange { entity: None, .. }
+                | PlayerCommand::SplitStack { .. }
                 | PlayerCommand::Forge { .. } => {}
                 PlayerCommand::Exit {} => return self.exit(id, who.pos),
                 // The clockwork hound comes along, and needs a free hand as at home.
@@ -440,9 +447,13 @@ impl World {
             PlayerCommand::UseHomingStone {} => self.use_homing_stone(who),
             PlayerCommand::BeatTool { structure, item } => self.beat_tool(who, structure, item),
             PlayerCommand::Cross { raid } => self.cross_over(who, raid),
-            PlayerCommand::Exit {} => self.guest_exit(id),
+            PlayerCommand::Exit {} => self.ride_cage(who).unwrap_or_else(|| self.guest_exit(id)),
+            PlayerCommand::SplitStack { item, stack, amount } => {
+                self.bag_with(who, |bag| bag.split(item, stack, amount)).map(|bag| self.set_bag(who, bag))
+            }
             // Only on an expedition, see above.
-            PlayerCommand::Pocket { .. } | PlayerCommand::DropItems { .. } => Err(Refusal::NotPossibleHere {}),
+            PlayerCommand::Pocket { .. } => Err(Refusal::NotPossibleHere {}),
+            PlayerCommand::DropItems { item, amount } => self.drop_from_bag(who, Stack { item, amount }),
             PlayerCommand::Upgrade { entity } => self.upgrade(who, entity),
             PlayerCommand::Replace { entity, kind } => self.replace(who, entity, kind),
             PlayerCommand::Refit { entity, kind } => self.refit(who, entity, kind),
@@ -456,6 +467,7 @@ impl World {
             PlayerCommand::Dismount {} => self.dismount(who),
             PlayerCommand::CallHorse {} => self.call_horse(who),
             PlayerCommand::Heel { hound } => self.heel(who, hound),
+            PlayerCommand::Sluice { dam, held } => self.set_sluice(who, dam, held),
             PlayerCommand::SetRoute { route, ref stops } => self.set_route(who, route, stops),
             PlayerCommand::AssignCart { route, kind } => self.assign_cart(who, route, kind),
             PlayerCommand::OfferTrade { yard, offer } => self.offer_trade(who, yard, offer),
@@ -529,6 +541,9 @@ impl World {
         self.may_work_vein(who.team, kind, pos)?;
         if !self.map.has_its_river(&content, kind, pos) {
             return Err(Refusal::NotPossibleHere {});
+        }
+        if self.dam_too_near(kind, pos, raised) {
+            return Err(Refusal::NoRoom {});
         }
         // Nobody walls in what everybody may come for.
         if self.find_in_the_way(pos) {
@@ -696,7 +711,8 @@ impl World {
             };
             twice(low.x, high.x, p.x).pow(2) + twice(low.z, high.z, p.z).pow(2)
         };
-        let fitting = self.map.deposits().filter(|(_, d)| under(d.pos) && machine.extracts.contains(&d.resource));
+        let digs = |d: &OrePlace| machine.extracts.contains(&d.resource) && self.map.digs(&self.content, machine, d);
+        let fitting = self.map.deposits().filter(|(_, d)| under(d.pos) && digs(d));
         let (_, ore) = fitting.min_by_key(|(id, d)| (middle(d.pos), *id))?;
         Some(Deposit { item: self.content.resource(ore.resource)?.item, purity_pct: ore.purity_pct })
     }
@@ -962,6 +978,7 @@ impl World {
                 self.change(site, SiteChange::Remove { entity });
             }
             self.building.remove(&content, entity);
+            self.dams.forget(entity);
             self.hours.raiders.broken.remove(&entity);
             self.watch_gone(entity);
             self.bedroll_gone(entity);

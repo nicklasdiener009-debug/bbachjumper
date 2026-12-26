@@ -855,6 +855,8 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			: Hands.use_would == FF_USE_REPAIR ? TEXT("mend")
 			: Hands.use_would == FF_USE_DECOY ? TEXT("put in the false key part")
 			: Hands.use_would == FF_USE_LEAVE ? TEXT("leave from here, or take the stairs  ·  stand still")
+			: Hands.use_would == FF_USE_CAGE_DOWN ? TEXT("ride the cage down")
+			: Hands.use_would == FF_USE_CAGE_UP ? TEXT("ride the cage up")
 			: Hands.use_would == FF_USE_LOOT ? TEXT("take what is in the chest")
 			: Hands.use_would == FF_USE_TAKE ? TEXT("take the goods off the belt")
 			: nullptr;

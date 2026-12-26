@@ -44,3 +44,7 @@
 **2026-12-26, raiders hear how their raid went.** The won or lost cue plays when the raid's report comes in: won if anything came home. A team that was raided in the same hour keeps the defender's cue only.
 
 **2026-12-26, no beeping.** The person heard "weird beeping". Signals made of pure sine tones are now played by the recorded instruments (psaltery, dulcimer, lute, bell), and the whistling birds, which are nearly pure tones too, are quieter and half as frequent until recorded animals replace them.
+
+**2026-12-26, real animals where we have them.** The person allows free, properly licensed recordings. Sheep, lambs, crows, songbirds, dogs and the growl and snarl of wolves are CC0 recordings now; the other animals are made from a model of throat and mouth.
+
+**2026-12-26, public domain.** The person allowed recordings in the public domain beside CC0 and CC-BY, so the licence check accepts "public domain (US government work)". The wolf howl is a recording of the US Fish and Wildlife Service.

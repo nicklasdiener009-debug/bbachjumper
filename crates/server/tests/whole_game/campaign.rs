@@ -105,7 +105,7 @@ impl Run {
         let id = c.resources.iter().position(|r| r.item == item).unwrap();
         let (deposit, at) = self
             .map
-            .deposits()
+            .surface_deposits()
             .filter(|(_, d)| usize::from(d.resource.0) == id)
             .map(|(i, d)| (i, d.pos))
             .min_by_key(|(_, p)| p.distance(self.feet()))

@@ -94,7 +94,7 @@ impl Field {
         let walls = self.walls(solids, &fight.fighters);
         let land = |x: i64, z: i64| {
             let at = self.place(v(x, 0, z));
-            (self.up(ground.height(at.x, at.z)), ground.inside(at.x, at.z))
+            (self.up(ground.floor(Pos { y: self.middle.y, ..at })), ground.inside(at.x, at.z))
         };
         fight.step(rules, &Around { walls: &walls, land: &land, wounds }, input)
     }
@@ -117,7 +117,7 @@ impl Field {
         let walls = self.walls(solids, &near);
         let land = |x: i64, z: i64| {
             let at = self.place(v(x, 0, z));
-            (self.up(ground.height(at.x, at.z)), ground.inside(at.x, at.z))
+            (self.up(ground.floor(Pos { y: self.middle.y, ..at })), ground.inside(at.x, at.z))
         };
         let around = Around { walls: &walls, land: &land, wounds: &|_, _| false };
         let mut out = vec![];

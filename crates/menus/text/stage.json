@@ -6,6 +6,8 @@
 	"stage.delivery": "The great delivery",
 	"stage.clock": "Great Clock: {n} of {of} parts stand. Your team brought {pct}% of it all.",
 	"stage.clock_runs": "The Great Clock runs again. Your team brought {pct}% of it all.",
+	"stage.contest": "Season contest, {time} min: most {item} wins. You {n}, others {best}, at least {bar}.",
+	"stage.contest_alone": "Season contest, {time} min: make {bar} {item}. You have {n}.",
 	"stage.unlocks": "Unlocks of this stage",
 	"stage.complete": "All delivered. Well done.",
 	"stage.no_line": "No line makes this yet",

@@ -15,6 +15,10 @@ const LIST_BYTES: usize = 64 * 1024;
 /// Three of every kind of piece there is.
 const MOST_PIECES: usize = 48;
 const MOST_ENTRIES: usize = 4096;
+/// Mill Dams told at once, wheels that they touch, and dams told of one wheel.
+pub const MOST_DAMS: usize = 64;
+pub const MOST_WHEELS: usize = 256;
+pub const MOST_TOUCHES: usize = 4;
 /// Loads of logs of one team in the rivers: a hundred, and all sorts of the last one.
 pub const MOST_DRIFTS: usize = 256;
 /// Tall buildings in `Skyline`: of one team, and of all.
@@ -193,9 +197,44 @@ messages! {
         /// The tall buildings of all teams, seen from any distance, whenever that changes: which
         /// kind and where it stands, and nothing of its state or what is in it.
         64 Skyline { list: Vec<TallSeen> } Reliable LIST_BYTES;
+        /// The Mill Dams in sight, the own ones, and those that change what the river gives a wheel of the own
+        /// team; and those wheels. Whenever any of it changes. The lists replace the ones before.
+        67 Dams { dams: Vec<DamSeen>, wheels: Vec<WheelSeen> } Reliable 24 * 1024;
         /// What somebody says, as in `ClientMessage::Voice`. `here`: on the same map, so `player` is one of
         /// the bodies there; else it is only a number to tell them apart by. `name` comes with the first ones and then now and again, else it is empty.
         60 Voice { player: PlayerId, here: bool, mate: bool, number: u16, name: String, sound: Vec<u8> } Lossy 320;
+    }
+}
+
+wire_struct! {
+    /// A Mill Dam. `held` is what its sluice holds back, in percent. `forced_until`: the step until which its
+    /// team cannot close it again, 0 when it can.
+    #[derive(Copy)]
+    pub struct DamSeen {
+        pub dam: EntityId,
+        pub team: TeamId,
+        pub held: u8,
+        pub forced_until: u64,
+    }
+}
+
+wire_struct! {
+    /// A wheel of the own team that a dam touches, how much of its river it has, in percent, and by which dams:
+    /// how much each takes, or gives where `helps`.
+    pub struct WheelSeen {
+        pub wheel: EntityId,
+        pub percent: u8,
+        pub by: Vec<DamTouch>,
+    }
+}
+
+wire_struct! {
+    #[derive(Copy)]
+    pub struct DamTouch {
+        pub dam: EntityId,
+        pub team: TeamId,
+        pub helps: bool,
+        pub percent: u8,
     }
 }
 
@@ -995,6 +1034,12 @@ impl ServerMessage {
             }
             Self::Drifts { list } => list.len() <= MOST_DRIFTS,
             Self::Skyline { list } => list.len() <= MOST_TALL && list.iter().all(|t| t.turn < 4),
+            Self::Dams { dams, wheels } => {
+                dams.len() <= MOST_DAMS
+                    && dams.iter().all(|d| d.held <= 100)
+                    && wheels.len() <= MOST_WHEELS
+                    && wheels.iter().all(|w| w.by.len() <= MOST_TOUCHES && w.by.iter().all(|t| t.percent <= 100))
+            }
             Self::TradeOffers { list } => list.len() <= MOST_ENTRIES,
             Self::Rides { list, .. } => list.len() <= MOST_BODIES && list.iter().all(|m| m.health_pct <= 100),
             Self::Events { list } => {

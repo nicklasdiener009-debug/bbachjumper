@@ -9,7 +9,7 @@ use crate::screens::map;
 use crate::screens::news::News;
 use crate::screens::raid_hud::RaidHud;
 use crate::{Door, Play};
-use egui::{pos2, vec2, Align, Color32, Id, Painter, Pos2, Rect, Stroke, Ui, Vec2};
+use egui::{pos2, vec2, Align, Align2, Color32, Id, Painter, Pos2, Rect, Stroke, Ui, Vec2};
 use serde_json::{json, Value};
 use std::f32::consts::{PI, TAU};
 
@@ -36,12 +36,18 @@ const HOME_SHOWN: usize = 8;
 const HOME_STEP: f32 = 60.0;
 /// The engine's view when the player has set none, in degrees.
 const USUAL_WIDE: f64 = 93.8;
+/// So long the words about soft ground stay, and so long on dry land makes the next marsh a new one.
+const TELLS_S: f64 = 7.0;
+const DRY_S: f64 = 300.0;
 
 #[derive(Default)]
 pub struct Hud {
     lesson: Value,
     body: Value,
     old_machine: Value,
+    /// Since when the feet sink into marsh, and when they last did.
+    sinks: Option<f64>,
+    sank: Option<f64>,
     talk: Value,
     /// Where the eye is and looks, and what of the team is marked or pointed at.
     pub sights: Value,
@@ -56,6 +62,8 @@ pub struct Hud {
     finds: Value,
     /// What the last expedition brought, and since when it is shown: only once no page covers it.
     pub home: Option<(Value, Option<f64>)>,
+    /// Told at the same moment: it comes up when the leaf before it has gone.
+    after_home: Option<Value>,
     /// The answer to the plan kept on the screen.
     plan: Value,
     /// What is looked at, or null.
@@ -80,6 +88,14 @@ impl Hud {
         self.lesson = lesson;
         self.body = door.ask(&json!({"ask": "body"}));
         self.old_machine = door.ask(&json!({"ask": "old_machine"}));
+        let soft = yes(&door.ask(&json!({"ask": "soft"})));
+        if soft {
+            // A dry step or two on the way is no new marsh.
+            if self.sank.is_none_or(|last| now - last > DRY_S) {
+                self.sinks = Some(now);
+            }
+            self.sank = Some(now);
+        }
         self.talk = door.ask(&json!({"ask": "talk"}));
         let season = door.ask(&json!({"ask": "season"}));
         if season["season"] != self.season["season"] {
@@ -102,6 +118,11 @@ impl Hud {
             m::fade_down(&p, screen, &[(b - 230.0, 0.0), (b - 90.0, 0.7), (b, 0.86)]);
         }
         self.fight.show(&p, kit, screen, now);
+        if let Some(say) = self.fight.keys_hint(now) {
+            let words = keyed(kit, play, say);
+            let at = pos2(screen.center().x, screen.center().y + 190.0);
+            kit.write(&p, at, Align2::CENTER_CENTER, &words, SMALL, BONE, Weight::Medium);
+        }
         self.compass(&p, kit, screen);
         self.signs(&p, kit, screen, wide.unwrap_or(USUAL_WIDE) as f32);
         self.news.show(&p, kit, &self.talk, self.looked, screen, now);
@@ -120,6 +141,7 @@ impl Hud {
         // It has the same place, and can wait.
         if !raid {
             self.old(&p, kit, screen);
+            self.marsh(&p, kit, screen, now);
         }
         if !self.call(&p, kit, screen) {
             self.find(&p, kit, screen);
@@ -357,6 +379,18 @@ impl Hud {
         }
     }
 
+    /// For the first steps into a marsh: why they are slow, and what helps.
+    fn marsh(&self, p: &Painter, kit: &Kit, screen: Rect, now: f64) {
+        let fresh = self.sinks.is_some_and(|since| now - since < TELLS_S);
+        if !fresh || !text_of(&self.old_machine["kind"]).is_empty() {
+            return;
+        }
+        let at = pos2(screen.center().x, screen.top() + 104.0);
+        m::pool(kit, p, at + vec2(0.0, 24.0), vec2(460.0, 80.0), 0.7);
+        m::words(p, at, Align::Center, &kit.say("hud.marsh"), m::NAME, BONE, Weight::Fell, true);
+        m::words(p, at + vec2(0.0, 32.0), Align::Center, &kit.say("hud.marsh.how"), SMALL, DIM, Weight::Medium, true);
+    }
+
     /// Where an old machine lies close by, and how far the search of it is.
     fn old(&self, p: &Painter, kit: &Kit, screen: Rect) {
         let m_ = &self.old_machine;
@@ -446,12 +480,20 @@ impl Hud {
         }
     }
 
-    /// Home from an expedition: what it was good for.
+    /// Home from an expedition, or back after being away: a leaf of its own.
+    pub fn tell_home(&mut self, news: Value) {
+        match &self.home {
+            Some(_) => self.after_home = Some(news),
+            None => self.home = Some((news, None)),
+        }
+    }
+
+    /// Home from an expedition: what it was good for. Or what happened while away.
     fn home(&mut self, p: &Painter, kit: &Kit, screen: Rect, now: f64) {
         let Some((home, since)) = &mut self.home else { return };
         let age = now - *since.get_or_insert(now);
         if age > HOME_STAYS {
-            self.home = None;
+            self.home = self.after_home.take().map(|news| (news, None));
             return;
         }
         let w = &kit.words;
@@ -462,7 +504,12 @@ impl Hud {
         let row = |n: usize| n as f32 * HOME_STEP;
         let (middle, top) = (screen.center().x, screen.top() + 150.0);
         m::pool(kit, &p, pos2(middle, top + 90.0), vec2(460.0, 190.0), 0.8);
-        m::words(&p, pos2(middle, top), Align::Center, &w.say("hud.home"), 30.0, BONE, Weight::Fell, true);
+        let away = home["what"] == "while_away";
+        let title = match away {
+            true => w.with("hud.away", &[("time", &w.number(num(&home["minutes"]), 0))]),
+            false => w.say("hud.home"),
+        };
+        m::words(&p, pos2(middle, top), Align::Center, &title, 30.0, BONE, Weight::Fell, true);
         let mut y = top + 46.0;
         if shown > 0 {
             let left = middle - row(shown) / 2.0;
@@ -481,6 +528,21 @@ impl Hud {
         let mut lines: Vec<(String, Color32)> = vec![];
         if goods.len() > shown {
             lines.push((w.with("hud.home.more", &[("n", &(goods.len() - shown).to_string())]), DIM));
+        }
+        if away {
+            let lost = list(&home["lost"]).iter().take(4).map(|g| {
+                let item = text_of(&g["item"]);
+                format!("{} {}", w.amount(item, num(&g["amount"])), w.name("item", item))
+            });
+            let lost: Vec<String> = lost.collect();
+            if !lost.is_empty() {
+                lines.push((w.with("hud.away.lost", &[("list", &lost.join(", "))]), BONE));
+            }
+            for (key, n) in [("hud.away.walls", num(&home["walls"])), ("hud.away.pins", num(&home["pins"]))] {
+                if n > 0.0 {
+                    lines.push((w.with(key, &[("n", &w.number(n, 0))]), BONE));
+                }
+            }
         }
         let places = num(&home["places"]);
         if places > 0.0 {
@@ -680,7 +742,12 @@ impl Hud {
 fn keyed(kit: &Kit, play: &Play, say: &str) -> String {
     let gaps: Vec<(String, &str)> = play.keys.iter().map(|(k, v)| (format!("k_{k}"), v.as_str())).collect();
     let gaps: Vec<(&str, &str)> = gaps.iter().map(|(a, b)| (a.as_str(), *b)).collect();
-    kit.words.with(say, &gaps)
+    spaced(kit.words.with(say, &gaps))
+}
+
+/// A controller has one stick where the keyboard has four keys: what stands empty leaves no holes.
+fn spaced(words: String) -> String {
+    words.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
 /// The very next step, with the keys that belong to it.
@@ -702,7 +769,7 @@ fn step(kit: &Kit, play: &Play, p: &Painter, x: f32, y: &mut f32, hint: &Value) 
     }
     gaps.push(("n".to_owned(), w.number(num(&hint["n"]), 0)));
     let gaps: Vec<(&str, &str)> = gaps.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
-    let mut words = w.with(say, &gaps);
+    let mut words = spaced(w.with(say, &gaps));
     if !text_of(&hint["for"]).is_empty() {
         words = w.with("hint.for", &[("for", &w.name("machine", text_of(&hint["for"]))), ("hint", &words)]);
     }

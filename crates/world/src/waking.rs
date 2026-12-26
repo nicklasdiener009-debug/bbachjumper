@@ -76,7 +76,7 @@ impl World {
             let sides = [(BESIDE_MM, 0), (-BESIDE_MM, 0), (0, BESIDE_MM + 400), (0, -BESIDE_MM - 400)];
             let places = sides.map(|(x, z)| {
                 let (x, z) = (bed.x + x, bed.z + z);
-                Pos::new(x, bed.y.max(self.map.height(x, z)), z)
+                Pos::new(x, bed.y.max(self.map.floor(Pos::new(x, bed.y, z))), z)
             });
             let over = Pos::new(0, 1000, 0);
             places.into_iter().find(|at| {

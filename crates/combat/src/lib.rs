@@ -26,7 +26,7 @@ pub use numbers::{
     FITTINGS, GALE, GRIPS, HAFTS, HEADS, LINES, MAKES, METALS, PARTS_OF_BODY, PIECE, SHELLS, SHIELD, WEAPONS, WRAPS,
 };
 pub use place::Field;
-pub use strike::{arrow_damage, burst, covers, faces, guard_pose, spell_damage, wound, LOOSED, LOOSED_LONG};
+pub use strike::{arrow_damage, burst, covers, faces, guard_pose, guarding, spell_damage, wound, LOOSED, LOOSED_LONG};
 pub use walls::Wall;
 
 #[cfg(test)]

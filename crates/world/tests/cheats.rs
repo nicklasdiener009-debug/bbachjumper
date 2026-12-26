@@ -211,7 +211,8 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         71 => C::Release { entity },
         72 => C::WakeAt { bed: yes.then_some(entity) },
         73 => C::Arrange { entity: yes.then_some(entity), order: known.clone() },
-        74 => C::TreatMate { mate: PlayerId(rng.below(8) as u32) },
+        74 => C::Sluice { dam: entity, held: small * 5 },
+        75 => C::TreatMate { mate: PlayerId(rng.below(8) as u32) },
         _ => match small {
             0 => C::AcceptOrder { market: entity, item },
             1 => C::DeliverOrder { market: entity, item, amount },
@@ -224,6 +225,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                 2 => C::Pocket { item, amount, out: yes },
                 _ => C::DropItems { item, amount },
             },
+            5 => C::SplitStack { item, stack: amount.saturating_add(u32::from(small)), amount },
             _ => C::Sheathe {},
         },
     }

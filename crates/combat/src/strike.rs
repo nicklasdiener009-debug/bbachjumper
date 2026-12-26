@@ -31,12 +31,11 @@ pub fn guard_pose(r: &Rules, side: i64) -> [i64; 2] {
 /// The one question of every defence. `strike` is seen from the striker, so it is mirrored for the one who guards.
 pub fn covers(r: &Rules, d: &Fighter, side: i64, stab: bool) -> bool {
     let w = if stab { r.guard.width_stab } else { r.guard.width } * 1000;
-    d.alive
-        && d.phase == FREE
-        && d.guard >= r.guard.up
-        && d.beat <= r.weapon(d).beat_steps
-        && d.stamina > 0
-        && turn(d.guard_side, -side).abs() <= w
+    guarding(r, d) && turn(d.guard_side, -side).abs() <= w
+}
+/// Is a guard up at all, whatever side it is on?
+pub fn guarding(r: &Rules, d: &Fighter) -> bool {
+    d.alive && d.phase == FREE && d.guard >= r.guard.up && d.beat <= r.weapon(d).beat_steps && d.stamina > 0
 }
 /// A guard only helps against somebody in front: whoever is surrounded has to move.
 /// `striker` is where that one stands.

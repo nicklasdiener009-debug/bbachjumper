@@ -55,6 +55,8 @@ const AHEAD_MM: i32 = 60;
 const BEHIND_MM: i32 = 700;
 /// So near in front of a ladder a body has hold of it.
 const GRIP_MM: i32 = 100;
+/// Feet drawn no higher than this above the floor still stand on it.
+const FOOT_MM: i32 = 60;
 
 /// True for a rise of `x` and `z` across twice `SLOPE_MM` that is more than one in one.
 fn too_much(x: i64, z: i64) -> bool {
@@ -99,6 +101,15 @@ impl Ground for Afloat<'_> {
     fn height(&self, x: i32, z: i32) -> i32 {
         self.carries(x, z).unwrap_or_else(|| self.0.height(x, z))
     }
+    fn floor(&self, at: Pos) -> i32 {
+        match self.0.storey(at) {
+            0 => self.height(at.x, at.z),
+            _ => self.0.floor(at),
+        }
+    }
+    fn storey(&self, at: Pos) -> u8 {
+        self.0.storey(at)
+    }
     fn inside(&self, x: i32, z: i32) -> bool {
         self.0.inside(x, z)
     }
@@ -112,10 +123,45 @@ pub fn swims(pos: Pos, ground: &dyn Ground) -> bool {
     Afloat(ground).carries(pos.x, pos.z).is_some_and(|high| pos.y <= high)
 }
 
+/// The ladder that a body holds on to which neither jumps nor falls: the one within its grip, once its feet have left
+/// whatever is under them.
+pub fn on_ladder(pos: Pos, ground: &dyn Ground, solids: &dyn Solids) -> Option<Box3> {
+    let body = body(pos);
+    let (mut low, mut high) = (body.low, body.high);
+    (low.x, low.z) = (low.x.saturating_sub(GRIP_MM), low.z.saturating_sub(GRIP_MM));
+    (high.x, high.z) = (high.x.saturating_add(GRIP_MM), high.z.saturating_add(GRIP_MM));
+    let mut found = None;
+    solids.ladders(&Box3 { low, high }, &mut |b| {
+        let along_x = b.high.x - b.low.x >= b.high.z - b.low.z;
+        let (at, from, to) = if along_x { (pos.x, b.low.x, b.high.x) } else { (pos.z, b.low.z, b.high.z) };
+        if at >= from && at <= to && pos.y < b.high.y && pos.y >= b.low.y {
+            found.get_or_insert(*b);
+        }
+    });
+    found.filter(|_| {
+        // Water carries, too.
+        let ground: &dyn Ground = &Afloat(ground);
+        let mut near = Near { ground, solids: Vec::new(), belts: Vec::new() };
+        near.gather(solids, pos, 0);
+        pos.y.saturating_sub(near.floor(pos)) > FOOT_MM
+    })
+}
+
 /// How much of the usual speed is left in water, in percent.
 fn wades(pos: Pos, ground: &dyn Ground) -> i64 {
     let deep = ground.water(pos.x, pos.z).map_or(0, |w| w.saturating_sub(pos.y)).clamp(WADES_MM, AFLOAT_MM);
     100 - (100 - SWIMS_PCT) * i64::from(deep - WADES_MM) / i64::from(AFLOAT_MM - WADES_MM)
+}
+
+/// How much of the usual speed is left on soft ground, in percent. Who runs sinks in deeper, and who
+/// hops over it gets on no faster.
+fn sinks(pos: Pos, motion: &Motion, input: &Input, ground: &dyn Ground) -> i64 {
+    let feet = if motion.up == 0 { pos } else { Pos { y: ground.floor(pos), ..pos } };
+    match (ground.soft(feet), input.sprint) {
+        (false, _) => 100,
+        (true, false) => 75,
+        (true, true) => 65,
+    }
 }
 
 /// The solids near a body.
@@ -165,7 +211,7 @@ impl Near<'_> {
     /// What carries a body at `pos`: the land or the highest top under its feet.
     fn floor(&self, pos: Pos) -> i32 {
         let tops = self.above_or_below(pos).map(|b| b.high.y).filter(|y| *y <= pos.y);
-        let floor = tops.fold(self.ground.height(pos.x, pos.z), i32::max);
+        let floor = tops.fold(self.ground.floor(pos), i32::max);
         self.belt(pos).map_or(floor, |b| floor.max(b.0))
     }
 
@@ -184,10 +230,7 @@ impl Near<'_> {
 
     /// How much the land rises up to `pos` and on from it, along x and along z.
     fn rises(&self, pos: Pos) -> [[i64; 2]; 2] {
-        let h = |x, z| {
-            let p = pos.plus(Pos::new(x, 0, z));
-            i64::from(self.ground.height(p.x, p.z))
-        };
+        let h = |x, z| i64::from(self.ground.floor(pos.plus(Pos::new(x, 0, z))));
         let (s, here) = (SLOPE_MM, h(0, 0));
         [[here - h(-s, 0), h(s, 0) - here], [here - h(0, -s), h(0, s) - here]]
     }
@@ -198,7 +241,7 @@ impl Near<'_> {
         if !self.ground.inside(to.x, to.z) {
             return None;
         }
-        let land = self.ground.height(to.x, to.z);
+        let land = self.ground.floor(to);
         if land > to.y {
             // In the fold of a gully every way out rises a little at the foot of something
             // steep. Who is caught there may leave by ground that is gentle on one side.
@@ -229,7 +272,7 @@ impl Near<'_> {
         if wish == (0, 0) || !self.ground.inside(to.x, to.z) || self.settle(p, to, standing).is_some() {
             return false;
         }
-        let mut top = Pos { y: p.y.max(self.ground.height(to.x, to.z)), ..to };
+        let mut top = Pos { y: p.y.max(self.ground.floor(Pos { y: p.y, ..to })), ..to };
         while let Some(y) = self.blocked(top).filter(|_| top.y <= highest) {
             top.y = y;
         }
@@ -380,13 +423,13 @@ pub fn step(
     solids: &dyn Solids,
 ) -> u32 {
     let mut landed = 0;
-    let pace = i64::from(pace) * wades(*pos, ground) / 100;
+    let pace = i64::from(pace) * wades(*pos, ground).min(sinks(*pos, motion, input, ground)) / 100;
     let water = Afloat(ground);
     let ground: &dyn Ground = &water;
     let mut near = Near { ground, solids: Vec::new(), belts: Vec::new() };
     let mut p = *pos;
     // The land or a solid may have come to where the body is: up it goes.
-    p.y = p.y.max(ground.height(p.x, p.z));
+    p.y = p.y.max(ground.floor(p));
     let fall = whole(0, i64::from(-motion.up.min(0)) + GRAVITY).0 + 1;
     near.gather(solids, p, fall);
     while let Some(top) = near.blocked(p) {
@@ -400,7 +443,7 @@ pub fn step(
     let mut standing = motion.up <= 0 && motion.y == 0 && p.y == near.floor(p);
     if standing {
         motion.up = 0;
-        let on_land = p.y == ground.height(p.x, p.z);
+        let on_land = p.y == ground.floor(p);
         if input.jump && !(on_land && near.steep(p)) && !swims(p, water.0) {
             motion.up = JUMP as i32;
             standing = false;

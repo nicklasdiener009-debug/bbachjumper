@@ -115,6 +115,9 @@ pub fn craft(content: &Content, id: MachineId, guild: Option<Guild>) -> Option<&
     content.guild(guild?).filter(|g| g.has_machine(id))
 }
 
+/// The pond of a Mill Dam gives a wheel no more than this, in percent of its river.
+pub const MOST_WATER: u8 = 200;
+
 /// What comes from outside the factory: the guild clocks near a machine, and a raid its team went out on.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub struct Aid {
@@ -201,6 +204,8 @@ pub struct Node {
     /// tuned it.
     pub guild: Option<Guild>,
     pub aid: Aid,
+    /// Of a water wheel or mill pond: how much of its water the river gives it, in percent. 100 but for Mill Dams.
+    pub water: u8,
     /// The ground of a bed, and the beds and pens beside a bed or pen, in rising order. See `fields.rs`.
     pub bed: Option<Box<Bed>>,
     pub beside: Vec<EntityId>,
@@ -610,6 +615,11 @@ pub struct Tank {
 }
 
 impl What {
+    /// Machines that work, and wheels and sails: they turn by themselves, better in one place than in another.
+    pub fn takes_aid(&self) -> bool {
+        matches!(self, What::Works(_)) || matches!(self, What::Engine(e) if e.free)
+    }
+
     /// The tank of a cistern, a cross, or a yard for wagons and barges.
     pub fn tank(&self) -> Option<&Tank> {
         match self {
@@ -756,6 +766,7 @@ impl Node {
                 let (speed, power) = self.grade.percent(m);
                 let force = craft(content, id, self.guild).map_or(100, |g| g.force_pct);
                 (e.watts, e.burns) = (percent(percent(m.generates_w, speed), force), power);
+                e.watts = percent(e.watts, 100 + u32::from(self.aid.speed));
                 let inside = self.parts.iter().enumerate();
                 let inside = inside.filter_map(|(slot, i)| content.part((*i)?).filter(|p| fits(p, slot, id).is_some()));
                 for part in inside {
@@ -771,10 +782,13 @@ impl Node {
                 if let Some(driven) = driven {
                     e.watts = percent(e.watts, content.season_pct(season, driven));
                 }
+                if m.source == Some(Source::Water) {
+                    e.watts = percent(e.watts, self.water.into());
+                }
             }
             // A mill pond fills from its river as a wheel turns in it.
             What::Tower(t) if m.source == Some(Source::Water) => {
-                t.inflow = percent(m.generates_w, content.season_pct(season, Yield::Water));
+                t.inflow = percent(percent(m.generates_w, content.season_pct(season, Yield::Water)), self.water.into());
             }
             _ => {}
         }

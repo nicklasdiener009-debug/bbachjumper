@@ -54,6 +54,22 @@ pub struct Blocks {
 }
 
 impl Blocks {
+    /// These and those as one list, for whoever draws them.
+    pub(crate) fn with(&self, more: &Blocks) -> Blocks {
+        let mut kinds = self.kinds.clone();
+        let mut all = self.all.clone();
+        for b in &more.all {
+            let name = &more.kinds[usize::from(b.kind)];
+            let kind = kinds.iter().position(|k| k == name).unwrap_or_else(|| {
+                kinds.push(name.clone());
+                kinds.len() - 1
+            });
+            all.push(Block { kind: kind as u8, ..*b });
+        }
+        let spots = self.spots.iter().chain(&more.spots).cloned().collect();
+        Blocks::new(kinds, all, spots).unwrap_or_else(|_| self.clone())
+    }
+
     pub fn new(kinds: Vec<String>, all: Vec<Block>, spots: Vec<Spot>) -> Result<Self, Bad> {
         let inside = |p: &Pos| [p.x, p.y, p.z].iter().all(|v| (-FAR_MM..=FAR_MM).contains(v));
         let right = |b: &Block| {
