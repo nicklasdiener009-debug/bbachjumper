@@ -1413,7 +1413,7 @@ mod tests {
         let merger = |id| c.transport(c.find_transport(id).unwrap()).unwrap().priority;
         assert_eq!((merger("merger"), merger("priority_merger")), (false, true));
         let first = &c.unlock(c.find_unlock("first_camp").unwrap()).unwrap().tasks;
-        assert_eq!(first[0][0], Condition::Hold { item: c.find_item("oak_log").unwrap(), amount: 20 });
+        assert_eq!(first[0][0], Condition::Hold { item: c.find_item("stone_axe").unwrap(), amount: 1 });
         assert_eq!(first.len(), 2);
         let clock = c.clock(c.find_clock("beacon_clock").unwrap()).unwrap();
         assert_eq!((c.clocks.len(), clock.x, clock.z, clock.reach_mm), (30, -1_169_000, 2_178_000, 350_000));

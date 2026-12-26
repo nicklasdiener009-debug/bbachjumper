@@ -22,12 +22,12 @@
      "text": "unlock.first_camp.task_1",
      "done_when": [
       {
-       "kind": "by_hand",
+       "kind": "hold",
        "item": "stone_axe",
        "amount": 1
       },
       {
-       "kind": "by_hand",
+       "kind": "hold",
        "item": "stone_pick",
        "amount": 1
       }

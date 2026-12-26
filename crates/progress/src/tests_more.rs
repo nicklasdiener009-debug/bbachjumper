@@ -35,8 +35,8 @@ fn a_done_task_stays_done() {
     let task = |i| Done::Task { unlock: camp, task: i };
     assert_eq!(p.look(c, T, |_| false).unwrap(), []);
     // Only the world knows what lies in the chests. Every condition has to hold at once.
-    let logs = |c: &Condition| matches!(c, Condition::Hold { item: i, .. } if *i == item("oak_log"));
-    assert_eq!(p.look(c, T, logs).unwrap(), []);
+    let axe = |c: &Condition| matches!(c, Condition::Hold { item: i, .. } if *i == item("stone_axe"));
+    assert_eq!(p.look(c, T, axe).unwrap(), []);
     assert_eq!(p.look(c, T, |_| true).unwrap(), [task(0)]);
     assert!(p.task_is_done(T, camp, 0) && !p.task_is_done(T, camp, 1) && !p.task_is_done(T, camp, 40));
     assert_eq!(p.look(c, T, |_| true).unwrap(), [], "it is told once");

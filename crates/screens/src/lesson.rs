@@ -190,7 +190,7 @@ mod tests {
     fn screens(deeds: Value, unlocked: Value) -> Screens {
         let content = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
         let game: Game = serde_json::from_value(json!({"stage": "settlement", "unlocked": unlocked, "bag_slots": 32,
-            "bag": [{"item": "oak_log", "amount": 60}, {"item": "iron_ore", "amount": 30}], "deeds": deeds}))
+            "bag": [{"item": "stone_axe", "amount": 1}, {"item": "stone_pick", "amount": 1}], "deeds": deeds}))
         .unwrap();
         Screens::new(Catalogue::load(&content, "en").unwrap(), game)
     }
