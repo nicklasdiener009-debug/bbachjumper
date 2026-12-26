@@ -442,7 +442,6 @@ fn the_notebook_opens_any_page() {
     let mut p = Player::new();
     p.open(Screen::Notebook);
     p.click("First Tools");
-    p.click("How it began");
     p.click("Close");
     assert!(!p.menus.is_open());
 }

@@ -87,7 +87,6 @@ impl Trades {
                 let lines = list(&fare["changes"]).len() + usize::from(tracks);
                 let tall = 62.0 + 19.0 * lines.max(2) as f32;
                 let (on, _) = ui.allocate_exact_size(vec2(ui.available_width() - 14.0, tall), Sense::hover());
-                kit.look.plate(ui.painter(), "sunk", on);
                 let inner = on.shrink(10.0);
                 let icon = Rect::from_min_size(inner.min, Vec2::splat(36.0));
                 kit.draw_icon(ui.painter(), &format!("item.{item}"), icon, Color32::WHITE);
