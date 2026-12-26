@@ -6,6 +6,7 @@ FF_AREAS=brook unreal/make.py assets, then unreal/make.py land --out=FOLDER for 
 """
 import json
 import os
+import sys
 
 import unreal
 
@@ -605,7 +606,12 @@ def plain_water(depth):
     return g.done()
 
 
-def shape(name, fine, use="Shapes"):
+# On Windows Nanite draws the trees too, and turns their leaves into tiny blocks where they get smaller than a point of
+# the picture. Macs keep the steps and flat pictures of `steps`, which were faster there.
+VOXELS = sys.platform == "win32"
+
+
+def shape(name, fine, use="Shapes", voxels=False):
     folder = f"{TO}/{use}/{name}"
     bring(os.path.join(FROM, f"shapes/{name}.glb"), folder)
     meshes = [m for m in (ASSETS.load_asset(p) for p in ASSETS.list_assets(folder, recursive=True)) if isinstance(m, unreal.StaticMesh)]
@@ -621,6 +627,8 @@ def shape(name, fine, use="Shapes"):
     if name.startswith(("oak", "fir", "grass", "turf", "heather", "reed")):
         # Leaves far away grow a little instead of thinning out.
         nanite.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
+    if voxels:
+        nanite.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.VOXELIZE)
     edit.set_nanite_settings(meshes[0], nanite, True)
     return meshes[0]
 
@@ -719,13 +727,14 @@ def make():
     shapes = {}
     # What is cut out by a picture is dear with Nanite, and has few triangles anyway.
     cut_out = lambda name: about["scans"].get(name) in about["cut"] and not about["scans"][name].startswith(numbers.FILLED)
-    lighter = [f"{name}_far{k}" for name, many in about["steps"].items() for k in range(1, len(many))]
+    stepped = {} if VOXELS else about["steps"]
+    lighter = [f"{name}_far{k}" for name, many in stepped.items() for k in range(1, len(many))]
     for name in [*about["shapes"], *lighter, "ground", "far", "water"]:
         # Nanite leaves out what it thinks is out of sight, and an insect is far from the foot of its shape.
         # Loose leaves are what Nanite simplifies worst, so trees with steps of their own go without it.
-        mesh = shapes[name] = dressed(name, shape(name, name not in ("water", *(one for kind in numbers.FLIES for one in about["growth"][kind]), *about["steps"], *lighter) and not cut_out(name)))
+        mesh = shapes[name] = dressed(name, shape(name, name not in ("water", *(one for kind in numbers.FLIES for one in about["growth"][kind]), *stepped, *lighter) and not cut_out(name), voxels=VOXELS and name in about["steps"]))
         unreal.log(f"Brook: {name}, {mesh.get_num_triangles(0)} triangles")
-    for name, many in about["steps"].items():
+    for name, many in stepped.items():
         steps(shapes[name], [shapes[f"{name}_far{k}"] for k in range(1, len(many))], about["from"][:len(many)], name in about["cards"])
     # Nobody sees how a shadow is simplified, and shadows of shapes without Nanite are the dearest.
     shades = {shapes[name]: dressed(name, shape(f"{name}_shade", True, "Shades")) for name in about["steps"]}

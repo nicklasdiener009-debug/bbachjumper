@@ -198,3 +198,8 @@ material (`WATER` in brook.py) carries a picture of ripples along with the brook
 patches, foams where it falls, shows rings of rain, and loses its shine towards the shore, so that no line stands there.
 It costs four looks into one picture. Far water has the same skin over a plain colour. Around the lake the land lay lower
 than the water in five places, where the lake broke off in steps: `build_map.py` puts a low rim there.
+
+**2026-12-26, trees with Nanite on Windows, on trial.** In the wood the PC spent about 6 of 14 ms on trees without Nanite, 3 of them
+on their shadows. On Windows `brook.py` now imports trees and bushes with Nanite and lets it turn far leaves into tiny
+blocks (`VOXELIZE`, `r.Nanite.Foliage` in Config/Windows). Macs keep the steps measured on 2026-12-23. Stays only if the
+measurement in the wood is faster and the picture no worse.
