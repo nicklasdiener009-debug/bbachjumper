@@ -10,6 +10,7 @@
 #include "FFBetween.h"
 #include "FFDoings.h"
 #include "FFPersonPose.h"
+#include "FFShed.h"
 
 using namespace FFPerson;
 
@@ -733,6 +734,41 @@ static int Fought(const Moves& M, float Rate)
 	return 0;
 }
 
+/// What comes off armour starts where it was worn, never jumps, comes to lie flat on the ground, and goes.
+static int PlatesFall(const Moves& M)
+{
+	const auto Wrong = [](const char* What, uint32_t Seed) { std::fprintf(stderr, "a plate %s (%u)\n", What, Seed); return 1; };
+	for (const Loose& One : LoosePlates)
+	{
+		if (One.Bone != std::string("head") && One.Bone != std::string("pelvis") && One.Bone != std::string("spine_03") && M.Find(One.Bone) < 0) { return Wrong("hangs on no bone", 0); }
+	}
+	if (!StillOn(1, 1) || StillOn(1, 2) || !StillOn(2, 2) || StillOn(2, 3)) { return Wrong("goes at the wrong time", 0); }
+	for (uint32_t Seed = 0; Seed < 60; ++Seed)
+	{
+		const Vec Middle{0.2f, 1.45f, -0.05f}, Half{0.12f, Seed % 3 ? 0.10f : 0.03f, Seed % 3 ? 0.03f : 0.14f};
+		const Place Worn{Quat::Round(Up, float(Seed)), {}};
+		const float Floor = float(Seed % 5) * 0.1f - 0.2f;
+		const Shed Falls(Worn, Middle, Half, Vec{1.5f, 1.3f, 0}, Floor, Seed);
+		Vec Last = Worn * Middle;
+		if ((Falls.At(0) * Middle - Last).Length() > 1e-4f) { return Wrong("starts elsewhere", Seed); }
+		for (float T = 0; T < 1.f || !Falls.Lies(T); T += 1 / 60.f)
+		{
+			const Vec Now = Falls.At(T) * Middle;
+			if ((Now - Last).Length() > 0.15f) { return Wrong("jumps", Seed); }
+			if (Now.Y < Floor + 0.029f) { return Wrong("is in the ground", Seed); }
+			if (T > 4) { return Wrong("never comes to lie", Seed); }
+			Last = Now;
+		}
+		const Place Rests = Falls.At(5);
+		const Vec Thin = Rests.R * (Seed % 3 ? Vec{0, 0, 1} : Up);
+		if (std::abs(Thin.Y) < 0.999f || std::abs((Rests * Middle).Y - Floor - 0.03f) > 1e-3f) { return Wrong("does not lie flat", Seed); }
+		if (Falls.Over(10) || !Falls.Over(20)) { return Wrong("stays too long or too short", Seed); }
+	}
+	struct { float yaw, pitch, lift, reach; int doing; int plates; } Told{0, 0, 0, 0, 0, 0b11'01'10};
+	const Fighting F = Held(Told);
+	return F.Plates[0] == 2 && F.Plates[1] == 1 && F.Plates[2] == 3 ? 0 : Wrong("is told wrongly", 0);
+}
+
 int main(int Count, char** Args)
 {
 	if (Count < 4) { return 1; }
@@ -760,6 +796,7 @@ int main(int Count, char** Args)
 	if (!std::strcmp(Args[2], "swim")) { return Swam(M, Rate); }
 	if (!std::strcmp(Args[2], "between")) { return BetweenPoses(M, Rate); }
 	if (!std::strcmp(Args[2], "cost")) { return Cost(M, Rate); }
+	if (!std::strcmp(Args[2], "shed")) { return PlatesFall(M); }
 	if (std::strcmp(Args[2], "doings")) { return 0; }
 	return ToldWell();
 }

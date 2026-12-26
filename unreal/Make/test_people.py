@@ -358,6 +358,10 @@ class People(unittest.TestCase):
     def test_what_is_told_becomes_work(self):
         self.assertEqual(self.ran("doings").returncode, 0)
 
+    def test_plates_come_off_and_lie_flat(self):
+        done = self.ran("shed")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
     def test_broken_files_are_refused(self):
         whole, made = self.file.read_bytes(), clips()
         idle = made["idle"]
