@@ -151,6 +151,14 @@ impl Screens {
                 self.pay(&cost)?;
                 self.standing(entity).ok_or("no_such_thing")?.setup.tier += 1;
             }
+            "eat" => {
+                let fare = self.all.fare.get(&item).ok_or("not_possible_here")?;
+                let drink = fare.drink;
+                self.pay(&[Amount { item: item.clone(), amount: 1.0, by_product: false }])?;
+                let all = &self.all;
+                self.game.fed.retain(|(id, _)| all.fare.get(id).is_some_and(|f| f.drink != drink));
+                self.game.fed.push((item, 30 * 60));
+            }
             "take" => {
                 let have = crate::count(&self.game.machine(entity).ok_or("no_such_thing")?.holds, &item);
                 let moved = self.put_in_bag(&item, amount.min(have));

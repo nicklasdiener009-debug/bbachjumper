@@ -470,6 +470,27 @@ impl Menus {
         }
     }
 
+    /// The eating key, during play: eats or drinks out of the bag, see [`screens::trades::next_fare`].
+    pub fn eat(&mut self, door: &mut dyn Door) {
+        if self.open.is_some() {
+            return;
+        }
+        let about = door.ask(&json!({"ask": "trades"}));
+        let Some(fare) = screens::trades::next_fare(kit::list(&about["fare"])) else {
+            self.notice = (self.kit.say("bag.nothing_to_eat"), self.now + NOTICE);
+            return;
+        };
+        let item = kit::text_of(&fare["item"]);
+        match door.send(&json!({"do": "eat", "item": item}))["refused"].as_str() {
+            Some(why) => self.refuse(why),
+            None => {
+                let key = if kit::yes(&fare["drink"]) { "bag.drank" } else { "bag.ate" };
+                let name = self.kit.words.name("item", item);
+                self.notice = (self.kit.words.with(key, &[("name", &name)]), self.now + NOTICE);
+            }
+        }
+    }
+
     /// Shows the team where the player looks, during play.
     pub fn point(&mut self) {
         self.pointing |= self.open.is_none();

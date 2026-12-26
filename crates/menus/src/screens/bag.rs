@@ -368,6 +368,8 @@ pub struct Bag {
     /// The clock and the safe pocket of an expedition, or null at home.
     trip: Value,
     item: String,
+    /// What can be eaten and drunk.
+    fare: Value,
     /// When the chosen thing was chosen.
     since: f64,
     /// The bench is shown, to make something by hand.
@@ -419,6 +421,9 @@ impl Bag {
         self.bag = door.ask(&json!({"ask": "bag"}));
         self.trip = door.ask(&json!({"ask": "expedition"}));
         self.arrange();
+        if self.chest_id.is_none() {
+            self.fare = door.ask(&json!({"ask": "trades"}))["fare"].take();
+        }
         if let Some(entity) = self.chest_id {
             self.chest = door.ask(&json!({"ask": "chest", "entity": entity}));
             self.parcel |= yes(&self.chest["parcel"]);
@@ -569,6 +574,15 @@ impl Bag {
             let have = kit.words.with("bag.carried", &[("n", &have)]);
             m::words(&p, pos2(x, y), Align::Min, &have, m::ITEM, m::BONE, Weight::Fell, false);
             y += 44.0;
+            // Out there nothing is eaten: the server takes no such wish from a trip.
+            let fare = list(&self.fare).iter().find(|f| f["item"] == self.item.as_str()).filter(|_| !trip);
+            if let Some(fare) = fare {
+                let words = kit.say(if yes(&fare["drink"]) { "trades.drink" } else { "trades.eat" });
+                let place = Rect::from_min_size(pos2(x, y), vec2(m::COLUMN, 52.0));
+                if m::main_button(ui, kit, place, &words, true).clicked() {
+                    next = Next::Wish(json!({"do": "eat", "item": self.item}));
+                }
+            }
         }
         if trip {
             next = self.on_a_trip(ui, kit, pos2(x, y.max(screen.top() + 240.0))).unwrap_or(next);

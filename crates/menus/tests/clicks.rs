@@ -1207,3 +1207,22 @@ fn the_graphics_page_turns_one_thing_at_a_time() {
     p.click("Back");
     assert!(p.menus.place_of("Leave the game").is_some());
 }
+
+/// Food is eaten from the bag, and with its key, which takes a drink next while the meal still works.
+#[test]
+fn food_is_eaten_from_the_bag_and_by_its_key() {
+    let mut p = Player::new();
+    for (item, amount) in [("small_beer", 1), ("barley_bread", 2)] {
+        p.door.0.game.bag.insert(0, ff_screens::Stack { item: item.into(), amount });
+    }
+    let have = |p: &Player, item: &str| p.door.0.game.carries(item);
+    p.open(Screen::Bag);
+    p.click("Eat");
+    assert_eq!((have(&p, "barley_bread"), have(&p, "small_beer")), (1, 1));
+    p.menus.close();
+    p.menus.eat(&mut p.door);
+    assert_eq!((have(&p, "barley_bread"), have(&p, "small_beer")), (1, 0), "the meal runs, so the drink is next");
+    p.menus.eat(&mut p.door);
+    p.menus.eat(&mut p.door);
+    assert_eq!(have(&p, "barley_bread"), 0, "both run: the meal is renewed, and then there is nothing");
+}

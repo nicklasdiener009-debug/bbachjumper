@@ -128,6 +128,17 @@ impl Trades {
     }
 }
 
+/// What the eating key takes out of the bag, of the `fare` of the answer: what has nothing of its
+/// kind (meal or drink) running comes first, then the one that runs out sooner, a meal before a drink,
+/// and of those what is carried the most. None when the bag holds nothing to eat or drink.
+pub fn next_fare(fare: &[Value]) -> Option<&Value> {
+    let left = |drink: bool| {
+        fare.iter().filter(|f| yes(&f["drink"]) == drink).map(|f| num(&f["left"]) as u64).max().unwrap_or(0)
+    };
+    let carried = fare.iter().filter(|f| num(&f["have"]) > 0.0);
+    carried.min_by_key(|f| (left(yes(&f["drink"])), yes(&f["drink"]), std::cmp::Reverse(num(&f["have"]) as u64)))
+}
+
 /// One change in words, and whether it is a gain.
 pub(super) fn said(kit: &Kit, change: &Value) -> (String, bool) {
     let of = text_of(&change["of"]);

@@ -273,6 +273,11 @@ pub unsafe extern "C" fn ffm_show(menus: *mut FfmMenus, screen: *const c_char, a
                 m.menus.point();
                 1
             }
+            // The same: no screen, the menus know what is in the bag.
+            Some(name) if name == "eat" => {
+                m.menus.eat(&mut *m.door);
+                1
+            }
             name => match name.and_then(|name| Screen::named(&name, about)) {
                 Some(screen) => {
                     m.menus.open(screen.of_store(&*m.door));
