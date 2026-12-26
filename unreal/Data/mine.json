@@ -1,0 +1,14 @@
+{
+	"about": "The deep mine under the home, to film: from the start to the shaft, a look at its frame, down in the cage and along the first level. `to` walks to a place, in metres east and north of the start.",
+	"seconds": 32,
+	"do": [
+		{ "at": 1, "for": 10, "to": [16, -14] },
+		{ "at": 11.5, "for": 1.5, "turn": 135, "up": 20 },
+		{ "at": 13.5, "for": 1.5, "up": -30 },
+		{ "at": 15.5, "press": "use" },
+		{ "at": 16.5, "for": 2.4, "turn": -175, "up": 10 },
+		{ "at": 19, "for": 7, "to": [34, -14] },
+		{ "at": 26.5, "for": 2.5, "turn": -70, "up": 8 },
+		{ "at": 29, "for": 3, "turn": 140, "up": -8 }
+	]
+}

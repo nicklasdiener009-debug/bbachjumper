@@ -147,6 +147,7 @@ impl Doing {
             | Fight { .. }
             | StopCrafting {}
             | Arrange { .. }
+            | SplitStack { .. }
             | SetCrest { .. }
             | SetLook { .. }
             | ChooseTrades { .. }

@@ -2699,3 +2699,19 @@ fn a_site_holds_three_defence_tools() {
     }
     assert_eq!(place(&mut g, 3), Err(Refusal::NoRoom {}));
 }
+
+#[test]
+fn nothing_is_laid_down_from_signing_up_on() {
+    let (mut g, [ada, _, _]) = teams();
+    g.conjure(&["plank"]);
+    let item = g.item("plank");
+    let drop = PlayerCommand::DropItems { item, amount: 1 };
+    hour_ahead(&mut g);
+    sign_up(&mut g, ada).unwrap();
+    let had = g.has("plank");
+    assert_eq!(g.attempt(drop.clone()), Err(Refusal::Busy {}));
+    assert_eq!((g.has("plank"), g.w.parcels().len()), (had, 0));
+    g.try_as(ada, PlayerCommand::CancelSignUp {}).unwrap();
+    g.act(drop);
+    assert_eq!(g.w.parcels().len(), 1);
+}

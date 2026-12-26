@@ -41,7 +41,7 @@ impl Stage {
         best.map_or("", |s| text_of(&s["id"])).to_owned()
     }
 
-    pub fn show(&mut self, ui: &mut Ui, kit: &Kit) -> Next {
+    pub fn show(&mut self, ui: &mut Ui, kit: &Kit, contest: &Value) -> Next {
         let w = kit.window(ui, &kit.say("stage.title"), vec2(1230.0, 684.0));
         let mut next = if w.closed { Next::Close } else { Next::Stay };
         let mut room = w.room;
@@ -53,6 +53,7 @@ impl Stage {
         let head = cut_top(&mut strip, 30.0);
         inside(ui, head, "delivery head", |ui| kit.heading(ui, &kit.say("stage.delivery")));
         self.great_clock(ui.painter(), kit, head);
+        season_contest(ui.painter(), kit, head, contest);
         // Side by side, what can be seen at a glance; the rest is in the tip of each.
         let all = list(&self.about["delivery"]);
         let wide = (strip.width() + 10.0) / all.len().max(3) as f32 - 10.0;
@@ -268,6 +269,21 @@ impl Stage {
         p.galley(foot.left_center() - vec2(0.0, galley.size().y / 2.0), galley, SOFT);
         kit.button_at(ui, button, &kit.say("stage.unlock"), Kind::Main, can).clicked()
     }
+}
+
+/// The contest of the season, beside the heading of the delivery, while one runs.
+fn season_contest(p: &Painter, kit: &Kit, head: Rect, contest: &Value) {
+    if contest.is_null() {
+        return;
+    }
+    let n = |key: &str| kit.words.number(num(&contest[key]), 0);
+    let item = kit.words.name("item", text_of(&contest["item"]));
+    let minutes = kit.words.number((num(&contest["left_s"]) / 60.0).ceil(), 0);
+    let key = if contest["best"].is_null() { "stage.contest_alone" } else { "stage.contest" };
+    let args =
+        [("item", item.as_str()), ("time", &minutes), ("n", &n("mine")), ("best", &n("best")), ("bar", &n("bar"))];
+    let at = pos2(head.left() + 190.0, head.top() + 9.0);
+    kit.write(p, at, Align2::LEFT_CENTER, &kit.words.with(key, &args), SMALL, HEAD, Weight::Medium);
 }
 
 /// One product of the great delivery. True when the player hands over what they carry.

@@ -73,7 +73,7 @@ fn follow(s: &mut Stage, paths: [&[Pos]; 2]) {
     for _ in 0..paths[0].len().max(paths[1].len()) * 20 + 120 {
         for ((player, i), path) in s.players.iter_mut().zip(&mut next).zip(paths) {
             let pos = player.client.me().pos;
-            while path.get(*i).is_some_and(|p| (p.x - pos.x).abs().max((p.z - pos.z).abs()) < 400) {
+            while path.get(*i).is_some_and(|p| (p.x - pos.x).abs().max((p.z - pos.z).abs()) < 200) {
                 *i += 1;
             }
             let mut axes = (0, 0);

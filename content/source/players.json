@@ -49,5 +49,8 @@
   {"id": "raise_blows_piece", "value": 1, "unit": "count", "min": 0, "max": 50, "note": "The same for a wall, floor, stair, roof or door."},
   {"id": "raise_crane_metres", "value": 60, "unit": "metres", "min": 0, "max": 1000, "note": "So far around a Raising Crane, what stands already is copied at once."},
   {"id": "raise_most", "value": 100, "unit": "count", "min": 1, "max": 1000, "note": "So many outlines of one team stand at once."},
+  {"id": "away_summary_minutes", "value": 10, "unit": "minutes", "min": 0, "max": 100000, "note": "Who was away at least so long is told on coming back what the team's machines made and lost."},
+  {"id": "contest_bar_worth", "value": 20000, "unit": "coins", "min": 1, "max": 100000000, "note": "A team must make this much of a season contest's good, by its plain value, to be able to win."},
+  {"id": "contest_coins", "value": 5000, "unit": "coins", "min": 0, "max": 100000000, "note": "What a winner of a season contest gets who already has every prize."},
   {"id": "keepsake_worth", "value": 500, "unit": "coins", "min": 1, "max": 1000000, "note": "So much worth of goods becomes one keepsake in a Keepsake House. By the plain value of the goods, whatever the market pays."}
 ]

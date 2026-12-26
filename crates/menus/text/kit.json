@@ -1,4 +1,13 @@
 {
+	"kit.ask_leave": "Leave the game?",
+	"kit.ask_home": "To the main menu?",
+	"kit.ask_calm": "Your factory is kept as it is.",
+	"kit.ask_cut_off_one": "Another player is in your world and will be cut off.",
+	"kit.ask_cut_off": "{n} others are playing in your world and will be cut off.",
+	"kit.stay": "Stay here",
+	"kit.yes_leave": "Yes, leave",
+	"kit.yes_home": "Yes, to the menu",
+	"kit.version": "Version {n}",
 	"number.point": ".",
 	"number.thousands": ",",
 	"number.less_than": "<{n}",
