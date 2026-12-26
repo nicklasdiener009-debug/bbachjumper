@@ -494,6 +494,7 @@ pub unsafe extern "C" fn ffm_frame(menus: *mut FfmMenus, width: u32, height: u32
                     Want::UsualKeys => m.tell(&json!({"usual_keys": true})),
                     Want::Leave => m.tell(&json!({"leave": true})),
                     Want::Home => m.tell(&json!({"home": true})),
+                    Want::Act(action) => m.tell(&json!({"act": action})),
                     Want::Paste => m.tell(&json!({"paste": true})),
                     Want::Copy(text) => m.tell(&json!({"copy": text})),
                     Want::Sound(name) => m.tell(&json!({"sound": name})),

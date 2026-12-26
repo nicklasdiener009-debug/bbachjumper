@@ -24,6 +24,7 @@ pub mod link;
 pub mod machine;
 pub mod map;
 pub mod news;
+pub mod pages;
 pub mod notebook;
 pub mod picture;
 pub mod planner;

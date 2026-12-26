@@ -1226,3 +1226,21 @@ fn food_is_eaten_from_the_bag_and_by_its_key() {
     p.menus.eat(&mut p.door);
     assert_eq!(have(&p, "barley_bread"), 0, "both run: the meal is renewed, and then there is nothing");
 }
+
+/// The list that a controller's View button opens: a page, an action of the engine and eating.
+#[test]
+fn the_list_for_a_controller_leads_everywhere() {
+    let mut p = Player::new();
+    p.door.0.game.bag.insert(0, ff_screens::Stack { item: "barley_bread".into(), amount: 1 });
+    p.open(Screen::Pages);
+    p.click("Factory planner");
+    assert!(p.menus.place_of("Factory planner").is_none() && p.menus.is_open());
+    p.open(Screen::Pages);
+    p.click("Whistle for your horse");
+    assert_eq!(p.wants(), vec![Want::Act("call_horse")]);
+    assert!(!p.menus.is_open());
+    p.open(Screen::Pages);
+    p.click("Eat or drink");
+    assert!(!p.menus.is_open());
+    assert_eq!(p.door.0.game.carries("barley_bread"), 0);
+}

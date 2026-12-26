@@ -95,6 +95,8 @@ pub enum Want {
     Paste,
     /// This goes into the clipboard.
     Copy(String),
+    /// Do what the key of this action of `FFKeys.cpp` does.
+    Act(&'static str),
     /// Something was pressed: play this sound of `crates/sound/data/sounds.json`.
     Sound(&'static str),
 }
@@ -195,6 +197,8 @@ pub enum Screen {
     Team,
     /// The chat of the team.
     Chat,
+    /// Everything with a key of its own, for a controller.
+    Pages,
     /// What one can show with the body.
     Gestures,
     /// The main menu, before any world.
@@ -230,7 +234,7 @@ impl Screen {
             Self::Fallen => "Screen.Fallen",
             Self::WallStore(_) => "Screen.WallStore",
             Self::Chat => "Screen.Chat",
-            Self::Gestures => "Screen.Gestures",
+            Self::Gestures | Self::Pages => "Screen.Gestures",
             Self::Start => "Screen.Start",
         }
     }
@@ -253,6 +257,7 @@ impl Screen {
             "map" => Some(Self::Map),
             "chat" => Some(Self::Chat),
             "gestures" => Some(Self::Gestures),
+            "pages" => Some(Self::Pages),
             "planner" => Some(Self::Planner),
             "blueprints" => Some(Self::Blueprints),
             "settings" => Some(Self::Settings),
@@ -327,6 +332,8 @@ pub struct Menus {
     near: Value,
     /// The player pointed; told with the next frame.
     pointing: bool,
+    /// The player chose to eat from the list of everything; done with the next frame.
+    eating: bool,
     planner: Planner,
     blueprints: Blueprints,
     raid: Raid,
@@ -406,6 +413,7 @@ impl Menus {
             chat: Chat::default(),
             near: Value::Null,
             pointing: false,
+            eating: false,
             later: vec![],
             planner: Planner::default(),
             blueprints: Blueprints::default(),
@@ -458,7 +466,7 @@ impl Menus {
             Screen::Chat => self.chat = Chat::default(),
             Screen::Planner => self.planner.opened(),
             Screen::Blueprints => self.blueprints.opened(),
-            Screen::Settings | Screen::Gestures => {}
+            Screen::Settings | Screen::Gestures | Screen::Pages => {}
             Screen::Friends => self.friends = Friends::default(),
             Screen::Raid => self.raid = Raid::default(),
             Screen::Clocks => self.clocks = Clocks::default(),
@@ -648,6 +656,9 @@ impl Menus {
         let pixels = (size[0] as f32 / 1280.0).min(size[1] as f32 / 720.0).max(0.5) * self.scale;
         self.now = now;
         self.counter.picture(now);
+        if std::mem::take(&mut self.eating) {
+            self.eat(door);
+        }
         if std::mem::take(&mut self.pointing) {
             if let Some(why) = door.send(&json!({"do": "point"}))["refused"].as_str() {
                 self.refuse(why);
@@ -757,6 +768,7 @@ impl Menus {
             Some(Screen::WallStore(_)) => self.wall_store.refresh(door),
             Some(Screen::Start) => self.start.refresh(door),
             Some(Screen::Gestures) => self.near = door.ask(&json!({"ask": "talk"})),
+            Some(Screen::Pages) => {}
             None => self.hud.refresh(door, &self.planner.followed, self.now),
         }
     }
@@ -793,6 +805,15 @@ impl Menus {
             Some(Screen::Map) => self.map.show(ui, &self.kit),
             Some(Screen::Chat) => self.chat.show(ui, &self.kit),
             Some(Screen::Gestures) => screens::gestures::show(ui, &self.kit, &self.near),
+            Some(Screen::Pages) => match screens::pages::show(ui, &self.kit) {
+                (Some(action), _) => {
+                    let does = screens::pages::does(action);
+                    self.pointing |= does == screens::pages::Does::Point;
+                    self.eating |= does == screens::pages::Does::Eat;
+                    screens::pages::next(action)
+                }
+                (None, next) => next,
+            },
             Some(Screen::Planner) => self.planner.show(ui, &self.kit),
             Some(Screen::Blueprints) => self.blueprints.show(ui, &self.kit, &self.play.keys),
             Some(Screen::Raid) => self.raid.show(ui, &self.kit),
@@ -896,7 +917,7 @@ impl Menus {
                     // Another world has another stock of machines, and may know nothing of the plan.
                     self.planner.followed = Value::Null;
                 }
-                if matches!(want, Want::Hold { .. } | Want::Leave | Want::Home) {
+                if matches!(want, Want::Hold { .. } | Want::Leave | Want::Home | Want::Act(_)) {
                     self.close();
                 }
                 if matches!(want, Want::Copy(_)) {

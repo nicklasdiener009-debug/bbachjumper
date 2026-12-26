@@ -457,6 +457,12 @@ void AFFMenus::Hear(const FString& News)
 		OnHome.Broadcast();
 		return;
 	}
+	FString Act;
+	if (Said->TryGetStringField(TEXT("act"), Act))
+	{
+		OnAct.Broadcast(Act);
+		return;
+	}
 	bool bPaste = false;
 	if (Said->TryGetBoolField(TEXT("paste"), bPaste) && bPaste)
 	{
