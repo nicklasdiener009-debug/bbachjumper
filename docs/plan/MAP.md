@@ -59,6 +59,7 @@ commands (`crates/api`), in fixed steps.
 | Own world, invitations, joining from the menu | `crates/client-lib/src/lobby.rs`, `crates/screens/src/start.rs` (the invitation), `crates/client-core/src/online.rs` (`Address`) |
 | Friends while the world runs: who may come in, sending out, the router | `crates/server/src/owner.rs`, `crates/client-lib/src/host.rs`, `router.rs`, page `crates/menus/src/screens/friends.rs`; tests `crates/server/tests/owner.rs`, `crates/client-lib/tests/lobby.rs` |
 | Friends through Steam: the way Steam carries the game, joining from the friends list | `crates/client-core/src/tunnel.rs` (a socket per friend), `ff_tunnel_*` and `ff_start_join` in `crates/client-lib`, the only calls of Steam in `unreal/Source/FFLink/Private/FFSteam.cpp`; app number `[FFSteam]` in `unreal/Config/DefaultGame.ini`; test `crates/client-lib/tests/steam.rs` |
+| Putting the game on Steam (nothing published) | `tools/steam/` |
 | Voices of players and gestures | `crates/voice` (sound to pieces and back), `crates/server/src/voice.rs` (who hears whom), `crates/client-lib/src/sound/voices.rs`, `crates/sound/src/lanes.rs`, `unreal/Source/FFSound/Private/FFMicrophone.cpp`, `crates/protocol/src/doing.rs` (gestures) |
 | Lobby: matching across worlds, `ff-lobby` program | `crates/lobby/src/` (messages `crates/protocol/src/lobby.rs`) |
 | Raids between two servers, the server's side | `crates/server/src/abroad.rs`, `matchmaking.rs`; test `crates/server/tests/other_worlds.rs` |

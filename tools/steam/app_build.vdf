@@ -1,0 +1,26 @@
+// What Steam uploads: the folder of one packaged Windows game. The two numbers come with a Steamworks account.
+// "Preview" "1" uploads nothing and only lists what would go; see README.md.
+"AppBuild"
+{
+	"AppID" "APP_NUMBER"
+	"Desc" "Factory fighter"
+	"Preview" "1"
+	"ContentRoot" "content"
+	"BuildOutput" "output"
+	"Depots"
+	{
+		"DEPOT_NUMBER"
+		{
+			"FileMapping"
+			{
+				"LocalPath" "*"
+				"DepotPath" "."
+				"Recursive" "1"
+			}
+			// Never shipped: the app number of a run without Steam, what a player saved, and symbols.
+			"FileExclusion" "*steam_appid.txt"
+			"FileExclusion" "*\\Saved\\*"
+			"FileExclusion" "*.pdb"
+		}
+	}
+}
