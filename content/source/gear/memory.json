@@ -1,9 +1,9 @@
 {
  "note": "Plates, habits, tools and scars, docs/plan/GEAR.md package B. The other habits are in base.json. Scars are components of the first parts that a mended piece carries: traits only.",
  "patterns": [
-  {"id": "hatchet", "name": "Felling Hatchets", "place": "tool", "goods": ["felling_hatchet"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "cloth", "dye", "flaw"]},
-  {"id": "pick", "name": "Miner's Picks", "place": "tool", "goods": ["miners_pick"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "cloth", "dye", "flaw"]},
-  {"id": "sickle", "name": "Field Sickles", "place": "tool", "goods": ["field_sickle"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "cloth", "dye", "flaw"]}
+  {"id": "hatchet", "name": "Felling Hatchets", "place": "tool", "goods": ["felling_hatchet"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "flaw"]},
+  {"id": "pick", "name": "Miner's Picks", "place": "tool", "goods": ["miners_pick"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "flaw"]},
+  {"id": "sickle", "name": "Field Sickles", "place": "tool", "goods": ["field_sickle"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "flaw"]}
  ],
  "components": [
   {"id": "scar_1", "number": 200, "name": "Scarred", "socket": "base", "stage": 1, "traits": "scarred 1", "description": "Mended, and it shows."},

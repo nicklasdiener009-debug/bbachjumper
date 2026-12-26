@@ -544,13 +544,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             Reliable,
             vec![70, 1, 1, 4, 7, 3, 0],
         ),
-        (
-            GearSight {
-                sight: crate::GearSight::Cloths { of: vec![(TeamId(2), Default::default())], dressed: vec![] },
-            },
-            Reliable,
-            vec![71, 2, 1, 2, 0, 0, 0, 0],
-        ),
+        (GearSight { sight: crate::GearSight::Clouds { list: vec![] } }, Reliable, vec![71, 2, 0]),
     ]
 }
 

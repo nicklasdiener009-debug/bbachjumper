@@ -5,14 +5,12 @@
 
 mod arm;
 mod brew;
-mod cloth;
 mod craft;
 mod keep;
 mod wind;
 
 pub use arm::{ArmAct, ArmSign};
 pub use brew::{BrewAct, BrewSign, Mix, MOST_MIX, MOST_RECIPES};
-pub use cloth::{Cloth, ClothAct, ClothSign, MOST_PATTERNS};
 pub use craft::{CraftAct, CraftSign};
 pub use keep::{KeepAct, KeepSign};
 pub use wind::{WindAct, WindSign};
@@ -27,7 +25,6 @@ wire_enum! {
         3 Wind { act: WindAct },
         4 Arm { act: ArmAct },
         5 Brew { act: BrewAct },
-        6 Cloth { act: ClothAct },
     }
 }
 
@@ -39,7 +36,6 @@ wire_enum! {
         3 Wind { sign: WindSign },
         4 Arm { sign: ArmSign },
         5 Brew { sign: BrewSign },
-        6 Cloth { sign: ClothSign },
     }
 }
 
@@ -49,7 +45,7 @@ impl GearAct {
         match self {
             Self::Wind { .. } | Self::Arm { .. } => true,
             Self::Brew { act } => matches!(act, BrewAct::Throw { .. } | BrewAct::Lay { .. }),
-            Self::Craft { .. } | Self::Keep { .. } | Self::Cloth { .. } => false,
+            Self::Craft { .. } | Self::Keep { .. } => false,
         }
     }
 
@@ -58,7 +54,6 @@ impl GearAct {
         match self {
             Self::Craft { act } => matches!(act, CraftAct::Wear { .. }),
             Self::Keep { act } => matches!(act, KeepAct::Plate { .. }),
-            Self::Cloth { .. } => false,
             _ => self.in_a_fight(),
         }
     }
@@ -78,7 +73,6 @@ mod tests {
         let pos = Pos::new(1, -2, 3);
         let entity = EntityId(300);
         let mix = Mix { parts: vec![301, 310, 311] };
-        let cloth = Cloth { pattern: 2, first: 340, second: 341 };
         let acts = vec![
             GearAct::Craft {
                 act: CraftAct::Make { item: ItemId(4), base: 9, parts: vec![0, 20, 300], work: [1, 2, 3, 4, 5, 6] },
@@ -100,8 +94,6 @@ mod tests {
             GearAct::Brew { act: BrewAct::Fill { vat: entity, amount: 4 } },
             GearAct::Brew { act: BrewAct::Throw { piece: 3, yaw: -5, pitch: 7 } },
             GearAct::Brew { act: BrewAct::Lay { piece: 3 } },
-            GearAct::Cloth { act: ClothAct::Choose { cloth } },
-            GearAct::Cloth { act: ClothAct::Dress { entity, on: true } },
         ];
         for act in acts {
             assert_eq!(GearAct::from_bytes(&act.to_bytes()), Ok(act));
@@ -120,7 +112,6 @@ mod tests {
             GearSign::Arm { sign: ArmSign::LetGo {} },
             GearSign::Brew { sign: BrewSign::Thrown { to: pos } },
             GearSign::Brew { sign: BrewSign::Burst { base: 301, radius_cm: 400 } },
-            GearSign::Cloth { sign: ClothSign::Chosen { cloth } },
         ];
         for sign in signs {
             assert_eq!(GearSign::from_bytes(&sign.to_bytes()), Ok(sign));

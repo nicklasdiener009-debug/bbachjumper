@@ -1,4 +1,4 @@
-# Gear: parts, reactions, springs, brews and cloth
+# Gear: parts, reactions, springs and brews
 
 What a piece of gear is made from, how it was worked, what sits in its heart and what it has been through decide what it
 does. This document is the design and the split of the work. The shared ground is in place: types, data, saves,
@@ -26,7 +26,7 @@ and Second Fire bring `hot`, and with `greasy` and `sparking` the same blade bur
 | | |
 |---|---|
 | Traits (29) | hard keen brittle/supple heavy/light hot/cold ringing/muffled greasy/sticky bright/dark wild/true springy sparking salted layered hollow magnetic porous thirsty pure scarred smoky rough noble |
-| Sockets | origin (where the ore is from), process (how it was worked; a second one by a skill), shape, heart (a mechanism inside), inlay, cloth, dye, flaw |
+| Sockets | origin (where the ore is from), process (how it was worked; a second one by a skill), shape, heart (a mechanism inside), inlay, flaw |
 | Moments of a deed (16) | `WHENS`: hit struck parry block kill dodge shoot wound run_down plate_lost land gather climb throw burst draw |
 | Deeds (19) | `DOES`: breath drain push stagger burn chill haste wind unwind guard edge mark hush light shed mend fray tire rally |
 | Only while ... (14) | `WHILES`: night rain winter wound unwound low_life alone beside_mate own_land away still running bare smoke |
@@ -123,23 +123,19 @@ parcel, chest with goods, sack or fallen mate and slows its owner, *Drill* break
 `arm_drill_*` a second, loud. Never in water, never two things at once. The arm uses turns of its own spring for each.
 
 **Brews (`BrewAct`).** A *Blending Vat* mixes a page of the team's book: base (smoke, glue, oil, powder), up to two reagents, a fuse,
-a flask, a dye. Same traits and reactions as gear, scope `piece`: `greasy + sparking` burns, `sticky + cold` freezes, `ringing + hollow` is a
+a flask. Same traits and reactions as gear, scope `piece`: `greasy + sparking` burns, `sticky + cold` freezes, `ringing + hollow` is a
 decoy that draws guards. Filled flasks are one piece on the belt with `left` throws. Clouds have a radius, last some seconds and act
 on everybody in them, mates too. No flask takes more than a quarter of a life alone.
-
-**Cloth (`ClothAct`).** A team chooses a pattern of eight and two dyes. Whatever has the component `team_cloth` in its cloth
-socket, and each thing with `Dress`, shows it. Dyes give small traits (`dark`, `bright`, `noble`), so the colours of a team are a
-choice, too. Cloth is seen from far.
 
 ## 4. Numbers taken
 
 | What | Number |
 |---|---|
-| Protocol | 177 |
+| Protocol | 191 |
 | Command `Gear {act}` | 99 |
 | Event `Gear {by, pos, sign}` | 118 |
 | Messages `GearNews`, `GearSight` | 70, 71 |
-| Save sections kits, cloths, brews | 64, 65, 66 |
+| Save sections kits, brews | 64, 66 |
 | Kept save | 63, for the last package that is merged |
 | Skills | 51–61 |
 
@@ -156,7 +152,7 @@ if the ground is merged and released before a package, a change to its section r
 | `crates/api/src/gear/` | acts and signs, a file for each area |
 | `crates/combat/src/tuned.rs` | what a fight takes from the sum |
 | `crates/world/src/kit/` | state, tags, `retune`, `happens`, the look at what is so, `Make`, `Wear`, found reactions; stubs for the rest |
-| `crates/world/src/state.rs` | sections 64 to 66 |
+| `crates/world/src/state.rs` | sections 64 and 66 |
 | `crates/protocol/src/gear.rs`, `crates/server/src/gear_news.rs` | every message, already told whenever the state behind it changes |
 | `crates/client-core/src/gear.rs` | `View::kit`, all that was told, and `signs`; `Kit::shown` gives engines `plates`, `arm`, `arm_does`, `arm_at`, `arm_goods` of everybody (`FfMe`, `FfBody`) |
 | `crates/server/src/rounds.rs` | pieces with parts in the lists of the ledger |
@@ -206,22 +202,21 @@ for `Event::Gear` that calls a function in your own file).
   yard in peace; goods balance with the claw; save in the middle of each.
 - **Done** one player climbs a wall by hook and carries a chest home; a duel with gauntlet and crossbow, each with its counter.
 
-### D. Brews and cloth
-- **Owns** `gear/{brews,cloth}.json`, `kit/{brews,cloth}.rs`, new `crates/world/tests/{brews,cloth}.rs`, `content/patterns.json`, screens `vat.rs` and `cloth.rs` in `crates/menus/src/screens/`
-  with texts of their own, clouds and cloth in `unreal/`; machine Blending Vat, its reagents, recipes and unlock in `content/source/` (as a file of its own that
+### D. Brews
+- **Owns** `gear/brews.json`, `kit/brews.rs`, new `crates/world/tests/brews.rs`, screen `vat.rs` in `crates/menus/src/screens/`
+  with texts of its own, clouds in `unreal/`; machine Blending Vat, its reagents, recipes and unlock in `content/source/` (as a file of its own that
   `build.py` reads; one line there).
 - **Does** book, vat (goods in, flasks out, like `tick_keepsakes`), pattern `flask` without a place in a fight, flight as arrows fly, clouds with
-  `in_smoke`, laid flasks, decoys heard by guards, the moments `throw burst`, `fourth_measure long_fuse sure_brew`; team cloth, dressing, dyes.
+  `in_smoke`, laid flasks, decoys heard by guards, the moments `throw burst`, `fourth_measure long_fuse sure_brew`.
 - **Careful** changes to a vat's store go through `change` half a second off the tick of the copies, as keepsakes do; a flask hurts whom `takes_life`
   allows, and nobody's walls in peace.
-- **Tests** a recipe written by one player is filled by the other; goods balance; a cloud acts on both teams and ends; a decoy turns a guard; cloth
-  is told to all and saved.
-- **Done** six different mixes made by the players themselves, each with an answer to it; a team's colours on coat, cart and chest.
+- **Tests** a recipe written by one player is filled by the other; goods balance; a cloud acts on both teams and ends; a decoy turns a guard.
+- **Done** six different mixes made by the players themselves, each with an answer to it.
 
 ### Order and merging
 All start at once. A gives B to D nothing they wait for: `happens` and `sum` work now. Until A's `do_act` is in, deeds do nothing.
 B's `gear.rs` changes and C's weapon 10 are the only ones that touch old fight code: they rebase on each other, B first. The last one merged keeps a
 save (63) with a fitted coat that lacks a plate, a wound gauntlet, a vat with a recipe and a cloud, and a test
-that two players come back into it. It names sections 64 to 66 in `crates/server/tests/old_saves/keep.rs`; until then no test holds their bytes still.
+that two players come back into it. It names sections 64 and 66 in `crates/server/tests/old_saves/keep.rs`; until then no test holds their bytes still.
 
 The pack hound, once a part of this design, is built elsewhere and has no place here.

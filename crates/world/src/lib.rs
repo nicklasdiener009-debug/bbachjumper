@@ -82,7 +82,6 @@ pub use gear::Piece;
 pub use guards::Kind as GuardKind;
 pub use guests::{Guest, Guests};
 pub use kit::brews::{Brews, Cloud, Recipe, Vat};
-pub use kit::cloth::Cloths;
 pub use kit::{Kit, Kits};
 pub use market::{MarketGood, MarketView};
 pub use parcels::Parcel;
@@ -132,8 +131,7 @@ pub struct World {
     wild: ff_animals::Wild,
     beasts: beasts::Beasts,
     hounds: hounds::Hounds,
-    /// The cloth of each team, the flasks and vats, see `kit/`.
-    cloths: kit::cloth::Cloths,
+    /// The flasks and vats, see `kit/`.
     brews: kit::brews::Brews,
     clock_hounds: BTreeMap<EntityId, clockhound::ClockHound>,
     carts: Carts,
@@ -248,7 +246,6 @@ impl World {
             stray_comes: None,
             beasts: Default::default(),
             hounds: Default::default(),
-            cloths: Default::default(),
             brews: Default::default(),
             clock_hounds: Default::default(),
             looks: BTreeMap::new(),

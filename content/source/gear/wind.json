@@ -1,9 +1,9 @@
 {
   "note": "Springs that are wound by hand: Spring Gauntlet, Sprint Greaves, Repeating Crossbow. Package C of docs/plan/GEAR.md.",
   "patterns": [
-    {"id": "gauntlet", "name": "Spring gauntlets", "place": "hands", "plates": 0, "goods": ["spring_gauntlet"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "cloth", "dye", "flaw"]},
-    {"id": "greaves", "name": "Sprint greaves", "place": "feet", "plates": 0, "goods": ["sprint_greaves"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "cloth", "dye", "flaw"]},
-    {"id": "crossbow", "name": "Repeating crossbows", "place": "weapon", "plates": 0, "goods": ["repeating_crossbow"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "cloth", "dye", "flaw"]}
+    {"id": "gauntlet", "name": "Spring gauntlets", "place": "hands", "plates": 0, "goods": ["spring_gauntlet"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "flaw"]},
+    {"id": "greaves", "name": "Sprint greaves", "place": "feet", "plates": 0, "goods": ["sprint_greaves"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "flaw"]},
+    {"id": "crossbow", "name": "Repeating crossbows", "place": "weapon", "plates": 0, "goods": ["repeating_crossbow"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "flaw"]}
   ],
   "balance": [
     {"id": "wind_turn_ms", "value": 900, "unit": "ms", "min": 100, "max": 10000, "note": "Time to wind one turn of a spring by hand."},

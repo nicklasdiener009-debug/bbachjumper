@@ -118,17 +118,15 @@ const CLOCK_HOUNDS: u32 = 68;
 /// What raiders did in other worlds. Only there when there is something to say.
 const DEEDS: u32 = 55;
 /// What players have on beyond their code of gear, and the reactions of gear that teams have had. Only there when there
-/// is something, as the next three.
+/// is something, as the next one.
 const KITS: u32 = 64;
-/// The cloths of the teams.
-const CLOTHS: u32 = 65;
 /// Recipes for flasks, vats and clouds.
 const BREWS: u32 = 66;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 53] = [
+const LAYOUTS: [(u32, u16); 52] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -179,7 +177,6 @@ const LAYOUTS: [(u32, u16); 53] = [
     (HOUNDS, 1),
     (DEEDS, 1),
     (KITS, 1),
-    (CLOTHS, 1),
     (BREWS, 1),
     (CLOCK_HOUNDS, 1),
 ];
@@ -278,7 +275,6 @@ impl World {
             !self.hounds.is_empty(),
             self.has_deeds(),
             !self.fights.kits.is_empty(),
-            self.cloths != Default::default(),
             self.brews != Default::default(),
             !self.clock_hounds.is_empty(),
         ];
@@ -321,7 +317,6 @@ impl World {
             CLOCK_HOUNDS => self.clock_hounds.put(out),
             DEEDS => self.write_deeds(out),
             KITS => self.fights.kits.put(out),
-            CLOTHS => self.cloths.put(out),
             BREWS => self.brews.put(out),
             ROUND => self.expedition.as_ref().expect("round section").write(out),
             GUESTS => self.guests.put(out),
@@ -407,7 +402,6 @@ impl World {
         let clock_hounds = parts.remove(&(CLOCK_HOUNDS, 0));
         let deeds = parts.remove(&(DEEDS, 0));
         let kits = parts.remove(&(KITS, 0));
-        let cloths = parts.remove(&(CLOTHS, 0));
         let brews = parts.remove(&(BREWS, 0));
         let tending = parts.remove(&(TENDING, 0));
         let calls = parts.remove(&(CALLS, 0));
@@ -460,12 +454,6 @@ impl World {
             world.fights.kits = read("kits", bytes, names, Wire::get)?;
             if !world.fights.kits_fit(&c, step) {
                 return Err("kits: not possible".into());
-            }
-        }
-        if let Some(bytes) = cloths {
-            world.cloths = read("cloths", bytes, None, Wire::get)?;
-            if !world.cloths_fit() {
-                return Err("cloths: not possible".into());
             }
         }
         if let Some(bytes) = brews {

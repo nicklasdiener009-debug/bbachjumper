@@ -4,7 +4,7 @@
 use ff_api::{Mix, PlayerId, TeamId, Works};
 use ff_base::Pos;
 use ff_protocol::{
-    ArmSeen, CloudSeen, GearLook, GearNews, GearSight, PieceLook, ServerMessage, VatSeen, MOST_DRESSED, MOST_GEAR_SEEN,
+    ArmSeen, CloudSeen, GearLook, GearNews, GearSight, PieceLook, ServerMessage, VatSeen, MOST_GEAR_SEEN,
 };
 use ff_world::{Kit, World};
 
@@ -95,19 +95,11 @@ fn own(world: &World, player: PlayerId, team: TeamId) -> Vec<GearNews> {
 fn seen(world: &World, me: PlayerId, team: TeamId, sees: impl Fn(TeamId, Pos) -> bool, all: bool) -> Vec<GearSight> {
     let looks = world.bodies().filter(|(id, p)| *id == me || sees(p.team, p.pos));
     let looks = looks.filter(|_| all).filter_map(|(id, _)| look_of(world, id));
-    let dressed = world.cloths().dressed.iter().filter(|id| {
-        let built = world.building().get(**id);
-        built.is_some_and(|b| matches!(&b.shape, ff_building::Shape::Block { pos, .. } if sees(b.team, *pos)))
-    });
     let base = |mix: &Mix| mix.parts.first().copied().unwrap_or(0);
     let clouds = world.brews().clouds.iter();
     let clouds = clouds.filter(|c| (c.state != 1 || c.team == team) && sees(c.team, c.at));
     vec![
         GearSight::Looks { list: looks.take(MOST_GEAR_SEEN).collect() },
-        GearSight::Cloths {
-            of: world.cloths().of.iter().filter(|_| all).map(|(t, c)| (*t, *c)).take(64).collect(),
-            dressed: dressed.copied().take(MOST_DRESSED).collect(),
-        },
         GearSight::Clouds {
             list: clouds
                 .take(MOST_GEAR_SEEN)
@@ -141,15 +133,13 @@ fn look_of(world: &World, id: PlayerId) -> Option<GearLook> {
                 lost,
                 whole: world.wholeness(piece),
                 shape: part("shape"),
-                cloth: part("cloth"),
-                dye: part("dye"),
             }
         })
         .collect();
     let kit = world.fights().kit(id);
     let arm = kit.and_then(|k| k.arm.head);
     let (arm_does, arm_at, arm_goods) = world.arm_shown(id);
-    let special = |p: &PieceLook| p.place > 3 || p.lost > 0 || p.whole < 3 || (p.shape, p.cloth, p.dye) != (0, 0, 0);
+    let special = |p: &PieceLook| p.place > 3 || p.lost > 0 || p.whole < 3 || p.shape != 0;
     (arm.is_some() || pieces.iter().any(special)).then_some(GearLook {
         player: id,
         pieces,

@@ -1,7 +1,7 @@
 //! What the server tells of gear beyond `Gear` and `Pieces`, docs/plan/GEAR.md: to its owner (`GearNews`), and of what
 //! is near or of all teams (`GearSight`). Each entry is told whole, whenever it has changed.
 
-use ff_api::{Cloth, EntityId, Mix, PlayerId, TeamId, MOST_MIX, MOST_PATTERNS, MOST_RECIPES};
+use ff_api::{EntityId, Mix, PlayerId, TeamId, MOST_MIX, MOST_RECIPES};
 use ff_base::{wire_enum, wire_struct, Pos};
 use ff_combat::Tuned;
 use ff_content::{ItemId, DOES, PLACES, WHILES};
@@ -30,10 +30,8 @@ wire_struct! {
         pub lost: u8,
         /// How whole it is: 0 falls apart, 3 like new.
         pub whole: u8,
-        /// Numbers of the components in its sockets `shape`, `cloth` and `dye`, 0 for none.
+        /// The number of the component in its socket `shape`, 0 for none.
         pub shape: u16,
-        pub cloth: u16,
-        pub dye: u16,
     }
 }
 
@@ -55,7 +53,7 @@ wire_struct! {
 wire_struct! {
     pub struct CloudSeen {
         pub team: TeamId,
-        /// The component in the first socket of the flask, and its dye.
+        /// The component in the first socket of the flask.
         pub base: u16,
         pub at: Pos,
         /// In millimetres a second. Only while it flies.
@@ -94,9 +92,7 @@ wire_enum! {
     /// Everything of one kind that this player can see.
     pub enum GearSight {
         1 Looks { list: Vec<GearLook> },
-        /// Of all teams, and what near by has its team's cloth on.
-        2 Cloths { of: Vec<(TeamId, Cloth)>, dressed: Vec<EntityId> },
-        3 Clouds { list: Vec<CloudSeen> },
+        2 Clouds { list: Vec<CloudSeen> },
     }
 }
 
@@ -132,15 +128,7 @@ impl GearSight {
                     |l: &GearLook| l.pieces.len() <= PLACES.len() && l.arm_does <= 3 && l.pieces.iter().all(good);
                 list.len() <= MOST_GEAR_SEEN && list.iter().all(good)
             }
-            Self::Cloths { of, dressed } => {
-                of.len() <= crate::server::MOST_TEAMS_TOLD
-                    && of.iter().all(|(_, c)| c.pattern < MOST_PATTERNS)
-                    && dressed.len() <= MOST_DRESSED
-            }
             Self::Clouds { list } => list.len() <= MOST_GEAR_SEEN && list.iter().all(|c| c.state <= 2),
         }
     }
 }
-
-/// Things with cloth on that are told of at once.
-pub const MOST_DRESSED: usize = 1000;

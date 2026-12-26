@@ -201,7 +201,7 @@ pub fn answer(client: &Client, question: &Value) -> Value {
         .iter()
         .enumerate()
         // flaws come from the work; there is no decoration to choose
-        .filter(|(_, s)| !["flaw", "cloth", "dye"].contains(&s.takes.as_str()))
+        .filter(|(_, s)| !["flaw"].contains(&s.takes.as_str()))
         .map(|(n, socket)| {
             let choices = content.gear.components.iter().filter(|c| c.suits(pattern, socket));
             let open = socket.skill.is_none_or(|a| client.has_ability(a));

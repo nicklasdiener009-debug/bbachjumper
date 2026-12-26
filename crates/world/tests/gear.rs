@@ -556,7 +556,7 @@ fn a_flaw_follows_from_the_work_and_is_saved() {
     let again = loaded(&g.w, &g.w.sections()).unwrap();
     assert!(again.sections() == g.w.sections());
     assert_eq!(again.pieces(g.me), g.w.pieces(g.me));
-    assert!(g.w.pieces(g.me).iter().any(|p| p.works.parts[8] > 0));
+    assert!(g.w.pieces(g.me).iter().any(|p| p.works.parts[6] > 0));
 }
 
 /// The tinkerer changes a part of a finished sword, pays once, and reads what it lacks. Their mate can do neither.

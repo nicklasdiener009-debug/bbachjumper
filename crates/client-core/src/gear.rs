@@ -1,7 +1,7 @@
 //! What the player knows of gear, docs/plan/GEAR.md: as the server told it last, whole. The screens and the engine read
 //! it from `View::kit`; what a piece comes to they work out with `ff_content::Content::sum`.
 
-use ff_api::{Cloth, EntityId, GearSign, Mix, PlayerId, TeamId};
+use ff_api::{GearSign, Mix, PlayerId};
 use ff_base::Pos;
 use ff_content::{Content, ItemId};
 use ff_protocol::{ArmSeen, CloudSeen, GearLook, GearNews, GearSight, VatSeen};
@@ -43,8 +43,6 @@ pub struct Kit {
     pub book: Vec<(u8, (String, Mix))>,
     pub vats: Vec<VatSeen>,
     pub looks: Vec<GearLook>,
-    pub cloths: Vec<(TeamId, Cloth)>,
-    pub dressed: Vec<EntityId>,
     pub clouds: Vec<CloudSeen>,
     /// What happened with gear since somebody last took them.
     pub signs: Vec<(PlayerId, Pos, GearSign)>,
@@ -91,7 +89,6 @@ impl Kit {
     pub(crate) fn see(&mut self, sight: GearSight) {
         match sight {
             GearSight::Looks { list } => self.looks = list,
-            GearSight::Cloths { of, dressed } => (self.cloths, self.dressed) = (of, dressed),
             GearSight::Clouds { list } => self.clouds = list,
         }
     }

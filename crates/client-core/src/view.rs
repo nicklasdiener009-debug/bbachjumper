@@ -370,7 +370,7 @@ pub struct View {
     pub gear: ff_api::GearCode,
     /// The pieces of gear the own player owns.
     pub pieces: Vec<ff_api::Piece>,
-    /// What is fitted to gear, and the clouds and cloths near by.
+    /// What is fitted to gear, and the clouds near by.
     pub kit: crate::Kit,
     /// In steps of 3 degrees, as in `ff_protocol::Move`.
     pub look_up: i8,

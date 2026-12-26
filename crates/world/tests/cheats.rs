@@ -242,7 +242,7 @@ fn gear(w: &World, me: PlayerId, rng: &mut Rng, at: (EntityId, ItemId, Pos), amo
         parts.push(pick(rng, &numbers).unwrap());
     }
     let (small, yes) = (rng.below(12) as u8, rng.below(2) == 0);
-    match rng.below(23) {
+    match rng.below(19) {
         0..=2 => {
             let act = CraftAct::Make { item: pick(rng, &goods).unwrap_or(item), base: 0, parts, work: [100; 6] };
             GearAct::Craft { act }
@@ -264,13 +264,8 @@ fn gear(w: &World, me: PlayerId, rng: &mut Rng, at: (EntityId, ItemId, Pos), amo
         }
         16 => GearAct::Brew { act: BrewAct::Set { vat: entity, page: yes.then_some(small) } },
         17 => GearAct::Brew { act: BrewAct::Fill { vat: entity, amount: amount as u16 } },
-        18 if yes => GearAct::Brew { act: BrewAct::Lay { piece } },
-        18 => GearAct::Brew { act: BrewAct::Throw { piece, yaw: amount as i32, pitch: 0 } },
-        19 if yes => {
-            let cloth = Cloth { pattern: small, first: pick(rng, &numbers).unwrap(), second: 0 };
-            GearAct::Cloth { act: ClothAct::Choose { cloth } }
-        }
-        _ => GearAct::Cloth { act: ClothAct::Dress { entity, on: yes } },
+        _ if yes => GearAct::Brew { act: BrewAct::Lay { piece } },
+        _ => GearAct::Brew { act: BrewAct::Throw { piece, yaw: amount as i32, pitch: 0 } },
     }
 }
 

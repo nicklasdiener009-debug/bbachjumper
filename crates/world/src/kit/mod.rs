@@ -2,8 +2,7 @@
 //! what all of that comes to. See docs/plan/GEAR.md.
 //!
 //! One file for each area, so that they don't meet: `craft.rs` making and fitting, `acts.rs` what acts in a fight and at
-//! work, `keep.rs` plates, wear and habits, `wind.rs` springs, `arm.rs` the tool arm, `brews.rs` flasks and vats,
-//! `cloth.rs` the cloth of a team.
+//! work, `keep.rs` plates, wear and habits, `wind.rs` springs, `arm.rs` the tool arm, `brews.rs` flasks and vats.
 //!
 //! What gear comes to (`Fights::sum`) is never saved: it follows from the pieces, what is on and `Kit::now`. Whatever
 //! changes one of these calls [`World::retune`].
@@ -11,7 +10,6 @@
 mod acts;
 pub(crate) mod arm;
 pub(crate) mod brews;
-pub(crate) mod cloth;
 mod craft;
 pub(crate) use craft::has_chosen_parts;
 mod keep;
@@ -147,7 +145,6 @@ impl World {
             GearAct::Wind { act } => self.wind_act(who, act),
             GearAct::Arm { act } => self.arm_act(who, act),
             GearAct::Brew { act } => self.brew_act(who, act),
-            GearAct::Cloth { act } => self.cloth_act(who, act),
         };
         // whatever else is done with gear takes the hands off the crank
         if done.is_ok() && !matches!(act, GearAct::Wind { .. }) {
@@ -164,7 +161,6 @@ impl World {
 
     /// After every step of the fights, also on an expedition.
     pub(crate) fn kit_step(&mut self) {
-        self.cloth_step();
         self.brew_step();
         if self.fights.kits.of.is_empty() && self.fights.sums.is_empty() {
             return;
