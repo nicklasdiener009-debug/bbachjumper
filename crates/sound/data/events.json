@@ -104,6 +104,7 @@
   },
   "PlayerCommand": {
     "Arrange": {"silent": "stacks are only moved about; the menus are heard"},
+    "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
     "Mark": "menu_press",
     "AskVillage": "part_set",
     "Unmark": "menu_close",
