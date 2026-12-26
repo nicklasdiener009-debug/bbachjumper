@@ -4,7 +4,7 @@
 use crate::belt::LAST_TICK;
 use crate::fields::{Bed, Line, MOST_BESIDE};
 use crate::node::{
-    boosts, fastest, fits, Aid, Feed, Grade, Job, Kind, Node, Part, Slots, What, Works, MOST_RANK, MOST_SHARE,
+    boosts, fastest, fits, Aid, Feed, Grade, Job, Kind, Node, Part, Slots, What, Works, MOST_RANK, MOST_SHARE, MOST_WATER,
     MOST_SPEED, NONE,
 };
 use crate::power::Pin;
@@ -266,8 +266,19 @@ impl Site {
                 (bed.is_some() || !node.beside.is_empty()).then(|| (*entity, node.beside.clone(), bed))
             })
             .collect();
+        // Water wheels and mill ponds that a Mill Dam takes from or helps.
+        let watered: Vec<(EntityId, u8)> = self
+            .built
+            .iter()
+            .filter_map(|(entity, b)| {
+                let Built::Node(n) = b else { return None };
+                let water = self.nodes[*n].water;
+                (water != 100).then_some((*entity, water))
+            })
+            .collect();
         // Each of these lists stands after the ones before it, if need be empty ones.
-        let after_cares = !beds.is_empty();
+        let after_beds = !watered.is_empty();
+        let after_cares = !beds.is_empty() || after_beds;
         let after_tanks = !cared.is_empty() || after_cares;
         let after_aids = !tanks.is_empty() || after_tanks;
         let after_crafts = !aided.is_empty() || after_aids;
@@ -325,6 +336,9 @@ impl Site {
         }
         if after_cares {
             beds.put(out);
+        }
+        if after_beds {
+            watered.put(out);
         }
     }
 
@@ -529,6 +543,9 @@ impl Site {
         if r.left() > 0 {
             site.read_beds(content, r)?;
         }
+        if r.left() > 0 {
+            site.read_water(content, r)?;
+        }
         // Only now is it known which of the slotted machines still give a free run.
         for n in slotted_nodes {
             if let What::Works(w) = &mut site.nodes[n].what {
@@ -707,6 +724,24 @@ impl Site {
         Ok(())
     }
 
+    fn read_water(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
+        let list = Vec::<(EntityId, u8)>::get(r)?;
+        check(!list.is_empty())?;
+        let mut last = None;
+        for (entity, water) in list {
+            rising(&mut last, entity)?;
+            let n = self.node(entity).map_err(|_| Bad::Value)?;
+            check(water != 100 && water <= MOST_WATER)?;
+            // A machine that the content has made into something that no water turns has all of it again.
+            if self.water_of(content, n).is_some() {
+                self.nodes[n].water = water;
+                self.nodes[n].fit(content, self.floor.clock.now);
+                self.repace(n);
+            }
+        }
+        Ok(())
+    }
+
     /// The warmth of ovens, and what lies ready for parts that use something up.
     fn read_cares(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         type Cared = (EntityId, (u8, u32, u64), Vec<(ItemId, u32, u32)>);
@@ -747,7 +782,7 @@ impl Site {
     /// The ground of beds, and what stands beside them.
     fn read_beds(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         let list = Vec::<Bedded>::get(r)?;
-        check(!list.is_empty())?;
+        check(!list.is_empty() || r.left() > 0)?;
         let mut last = None;
         let mut pairs = vec![];
         for (entity, beside, bed) in list {

@@ -49,6 +49,8 @@ struct Node {
     guild: Option<Guild>,
     extras: u32,
     aid: Aid,
+    /// What a Mill Dam leaves a water wheel of its river, in percent.
+    water: u8,
     bed: Bed,
     beside: BTreeSet<EntityId>,
     feeds: Vec<Feed>,
@@ -668,7 +670,12 @@ impl Slow {
     fn gives(&self, n: &Node, m: &Machine) -> u64 {
         let force = self.craft(n).map_or(100, |c| c.force_pct);
         let plain = u64::from((m.generates_w * self.percent(n).0).div_ceil(100) * force).div_ceil(100);
-        self.working_parts(n).into_iter().fold(plain, |w, p| (w * u64::from(p.output_pct)).div_ceil(100))
+        let force = self.working_parts(n).into_iter().fold(plain, |w, p| (w * u64::from(p.output_pct)).div_ceil(100));
+        if m.source == Some(Source::Water) {
+            (force * u64::from(n.water)).div_ceil(100)
+        } else {
+            force
+        }
     }
 
     /// What a new grade or new parts make of the setting and of the count of runs.
@@ -1592,7 +1599,11 @@ impl Slow {
     fn store(&self, n: &Node) -> Option<(u64, u64, i64, i64)> {
         let m = self.machine(n).filter(|m| m.kind == MachineKind::PowerStorage)?;
         let most = i64::from(m.stores_kj) * 1000 * 20;
-        Some((m.max_in_w.into(), m.max_out_w.into(), m.generates_w.into(), most))
+        let inflow = match m.source {
+            Some(Source::Water) => (u64::from(m.generates_w) * u64::from(n.water)).div_ceil(100) as i64,
+            _ => m.generates_w.into(),
+        };
+        Some((m.max_in_w.into(), m.max_out_w.into(), inflow, most))
     }
 
     fn open(&self, e: EntityId) -> bool {
@@ -1881,6 +1892,11 @@ impl Slow {
                     self.machine(n).is_some_and(|m| matches!(m.kind, MachineKind::Extractor | MachineKind::Crafter));
                 works && n.aid != Aid { speed: *speed, force: *force } && *speed <= 90 && *force <= 90
             }
+            SiteChange::Flow { entity, percent } => {
+                let Some(n) = self.nodes.get(entity) else { return false };
+                let turned = self.machine(n).is_some_and(|m| m.source == Some(Source::Water));
+                turned && n.water != *percent && *percent <= 200
+            }
             SiteChange::SetPart { entity, slot, item } => {
                 let Some(n) = self.nodes.get(entity) else { return false };
                 let Some(m) = self.machine(n) else { return false };
@@ -2029,6 +2045,7 @@ impl Slow {
                         guild: n.guild,
                         extras: n.extras,
                         aid: n.aid,
+                        water: n.water,
                         bed: n.bed,
                         beside: n.beside,
                         feeds: n.feeds,
@@ -2075,7 +2092,10 @@ impl Slow {
     pub fn change(&mut self, change: &SiteChange) -> Vec<Stack> {
         let out = self.change_only(change);
         // What had no network and gets none by this fills from its river at once.
-        if let SiteChange::AddMachine { entity, .. } | SiteChange::SetSwitch { entity, .. } = change {
+        if let SiteChange::AddMachine { entity, .. }
+        | SiteChange::SetSwitch { entity, .. }
+        | SiteChange::Flow { entity, .. } = change
+        {
             let shafts = self.shafts.values().map(|(a, b)| [a.entity, b.entity]);
             let lone = shafts.filter(|ends| ends.contains(entity)).all(|ends| ends.iter().any(|e| self.open(*e)));
             let n = &self.nodes[entity];
@@ -2087,7 +2107,7 @@ impl Slow {
     }
 
     fn change_only(&mut self, change: &SiteChange) -> Vec<Stack> {
-        let new = Node { on: true, speed: 100, ..Node::default() };
+        let new = Node { on: true, speed: 100, water: 100, ..Node::default() };
         let mut out = vec![];
         match change.clone() {
             SiteChange::AddMachine { entity, kind, deposit, team } => {
@@ -2254,6 +2274,11 @@ impl Slow {
                 let n = self.nodes.get_mut(&entity).unwrap();
                 (n.guild, n.runs, n.extras) = (guild, 0, 0);
                 self.refit(entity);
+            }
+            SiteChange::Flow { entity, percent } => {
+                self.nodes.get_mut(&entity).unwrap().water = percent;
+                // Its force has changed.
+                self.touched.insert(entity);
             }
             SiteChange::Aid { entity, speed, force } => {
                 self.nodes.get_mut(&entity).unwrap().aid = Aid { speed, force };

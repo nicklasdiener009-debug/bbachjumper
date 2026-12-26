@@ -438,6 +438,7 @@ impl World {
             PlayerCommand::Mount { entity } => self.mount(who, entity),
             PlayerCommand::Dismount {} => self.dismount(who),
             PlayerCommand::CallHorse {} => self.call_horse(who),
+            PlayerCommand::Sluice { dam, held } => self.set_sluice(who, dam, held),
             PlayerCommand::SetRoute { route, ref stops } => self.set_route(who, route, stops),
             PlayerCommand::AssignCart { route, kind } => self.assign_cart(who, route, kind),
             PlayerCommand::OfferTrade { yard, offer } => self.offer_trade(who, yard, offer),
@@ -511,6 +512,9 @@ impl World {
         self.may_work_vein(who.team, kind, pos)?;
         if !self.map.has_its_river(&content, kind, pos) {
             return Err(Refusal::NotPossibleHere {});
+        }
+        if self.dam_too_near(kind, pos, raised) {
+            return Err(Refusal::NoRoom {});
         }
         // Nobody walls in what everybody may come for.
         if self.find_in_the_way(pos) {
@@ -944,6 +948,7 @@ impl World {
                 self.change(site, SiteChange::Remove { entity });
             }
             self.building.remove(&content, entity);
+            self.dams.forget(entity);
             self.hours.raiders.broken.remove(&entity);
             self.watch_gone(entity);
             self.bedroll_gone(entity);

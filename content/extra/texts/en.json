@@ -1544,6 +1544,8 @@
  "structure.log_boom.name": "Log Boom",
  "structure.log_slide.description": "Greased timbers down a river bank. Let go of the logs you carry, and the water takes them to your nearest Log Boom downstream.",
  "structure.log_slide.name": "Log Slide",
+ "structure.mill_dam.description": "Holds a river back. Wheels in its pond turn harder, and every wheel below gets less, yours too. Those who lose water may force it open.",
+ "structure.mill_dam.name": "Mill Dam",
  "structure.mirror_tower.description": "A tall tower with lanterns and mirrors. It shows which of your sites is under attack.",
  "structure.mirror_tower.name": "Mirror Watchtower",
  "structure.name_board.description": "Say what this corner of the factory is, before anybody has to ask.",

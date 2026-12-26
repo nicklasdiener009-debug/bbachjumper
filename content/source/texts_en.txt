@@ -349,6 +349,7 @@ structure.lamp_post.description | Two lanterns on an iron post. Strays stay out 
 structure.raising_crane.description | A treadwheel, a jib and a good rope. What your team has raised by hand once, it sets up near here in one go.
 structure.fire_stack.description | Logs stacked against bare rock, and two buckets of cold water beside them. Light it, wait for the glow, and stand back.
 structure.flood_gate.description | A little dam above soft ground. It fills by itself; open it, and the flood washes the vein out. A gate left alone until it is full gives by far the most.
+structure.mill_dam.description | Holds a river back. Wheels in its pond turn harder, and every wheel below gets less, yours too. Those who lose water may force it open.
 structure.log_slide.description | Greased timbers down a river bank. Let go of the logs you carry, and the water takes them to your nearest Log Boom downstream.
 structure.log_boom.description | Chained logs across the water. What comes down the river from your Log Slides ends here and lies ready for you.
 structure.sounding_stake.description | Drive it in near a vein and listen. It rings back how far the richest rock lies.

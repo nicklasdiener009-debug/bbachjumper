@@ -22,6 +22,7 @@ mod calls;
 mod carried;
 mod carts;
 mod commands;
+mod dams;
 mod crests;
 mod danger;
 mod deeds;
@@ -98,6 +99,7 @@ use ff_factory::Factory;
 use ff_players::{Done, Player, Players};
 use ff_progress::Progress;
 use ff_terrain::Map;
+pub use dams::{DamView, Touch, MILL_DAM, SLUICE_STEP};
 pub use marks::{Mark, TeamMarks};
 pub use orders::OrderView;
 use raids::RaidHours;
@@ -141,6 +143,10 @@ pub struct World {
     veins: veins::Veins,
     /// Logs on their way down a river.
     drifts: Vec<river::Drift>,
+    /// The sluices of the Mill Dams.
+    dams: dams::Dams,
+    /// Which water the dams and wheels stand in. Not part of the state.
+    waters: dams::Waters,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
@@ -246,6 +252,8 @@ impl World {
             woods: Default::default(),
             veins: Default::default(),
             drifts: vec![],
+            dams: Default::default(),
+            waters: Default::default(),
             balance: BTreeMap::new(),
             left: BTreeMap::new(),
             events: vec![],

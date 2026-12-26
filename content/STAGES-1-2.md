@@ -267,6 +267,7 @@ A river gives more force than a horse and eats nothing. But it's where it is, so
 - **To pay in 20 minutes:** 1 Shaping Bench, 1 Joiner's Bench, 1 Draught Kiln, 1 Trip Mill (27 kW)
 - **Machine, Water Wheel:** built from 10 Pegged Frame, 8 Wooden Cog, 4 Iron Axle, 40 Brick; gives 40 kW
 - **Transport, Oak Shaft Coupling:** 2 Wooden Cog, 1 Iron Axle; carries 200 kW
+- **To build, Mill Dam:** 6 Pegged Frame, 20 Dressed Stone, 40 Brick, 4 Iron Axle; 2,000 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
