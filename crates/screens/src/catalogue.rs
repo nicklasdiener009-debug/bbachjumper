@@ -31,6 +31,25 @@ pub struct Item {
     #[serde(default)]
     pub disposable: bool,
     pub value: Option<f64>,
+    /// What this item does as a tool in the bag.
+    pub tool: Option<ItemTool>,
+    /// The tool hands need to get it.
+    pub by_tool: Option<ByTool>,
+}
+
+/// An axe or a pickaxe, of a level.
+#[derive(Clone, Debug, Deserialize)]
+pub struct ItemTool {
+    pub kind: String,
+    pub level: u8,
+}
+
+/// Hands get an item only with such a tool. Without one, `without` comes loose.
+#[derive(Clone, Debug, Deserialize)]
+pub struct ByTool {
+    pub kind: String,
+    pub level: u8,
+    pub without: String,
 }
 
 impl Item {
@@ -116,6 +135,8 @@ pub struct Machine {
     pub power_w: f64,
     #[serde(default)]
     pub generates_w: f64,
+    #[serde(default)]
+    pub high: Option<High>,
     #[serde(default)]
     pub fuels: Vec<Fuel>,
     #[serde(default)]
@@ -413,9 +434,25 @@ pub struct Slot {
     pub from_tier: usize,
 }
 
+/// A windmill turns better from this height on.
+#[derive(Clone, Debug, Deserialize)]
+pub struct High {
+    pub from_m: f64,
+    pub speed_pct: f64,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct Region {
     pub name: String,
+    #[serde(default)]
+    pub favours: Option<Favours>,
+}
+
+/// What goes faster on the ground of a region.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Favours {
+    pub machines: Vec<String>,
+    pub speed_pct: f64,
 }
 
 /// A stopped guild clock.
@@ -448,6 +485,8 @@ pub struct Catalogue {
     pub lessons: Vec<Lesson>,
     /// The balance numbers of fights and gear, for the page that compares weapons and armour, and of keepsakes.
     pub fights: BTreeMap<String, f64>,
+    /// Trees are felled with an axe and rock is broken with a pickaxe.
+    pub tools_needed: bool,
 }
 
 #[derive(Deserialize)]
@@ -541,6 +580,7 @@ impl Catalogue {
         if !numbers.iter().any(|(id, n)| id == "craft_at_bench" && n.value != 0.0) {
             all.recipes.values_mut().for_each(|r| r.hand_at = None);
         }
+        all.tools_needed = numbers.iter().any(|(id, n)| id == "tools_needed" && n.value != 0.0);
         let extra = |name: &str| files.get(name).map(|bytes| read(name, bytes)).transpose();
         let parts = "extra/machine_parts.json";
         if let Some(mut file) = extra(parts)? {

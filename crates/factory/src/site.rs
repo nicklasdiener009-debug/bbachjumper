@@ -820,7 +820,7 @@ impl Site {
             SiteChange::Aid { entity, speed, force } => {
                 let n = self.node(*entity)?;
                 let (node, aid) = (&self.nodes[n], Aid { speed: *speed, force: *force });
-                if !matches!(node.what, What::Works(_)) {
+                if !node.what.takes_aid() {
                     return Err(Refusal::NotPossibleHere {});
                 }
                 if node.aid == aid || !aid.is_possible() {
