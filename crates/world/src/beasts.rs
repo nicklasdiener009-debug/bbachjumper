@@ -14,7 +14,7 @@ use ff_animals::way::{Land, Ways};
 use ff_animals::wild::Seen;
 use ff_api::{Audience, Event, Ground, PlayerId, Stack, BEASTS};
 use ff_base::{cos, sin, wire_struct, Bad, Pos, Reader, Wire, STEPS_PER_SECOND};
-use ff_combat::{maths, wound, SWING};
+use ff_combat::{guarding, maths, wound, SWING};
 use std::collections::BTreeMap;
 
 pub(crate) const BOAR: u8 = 1;
@@ -43,6 +43,11 @@ const CHARGE_STEPS: u64 = 6 * STEPS_PER_SECOND;
 const GONE_MM: u64 = 70_000;
 /// Or after this long, if it is shut in.
 const FLEE_STEPS: u64 = 40 * STEPS_PER_SECOND;
+/// In `Beast::hurt`: it snarls and crouches, and bites at `strikes_at`.
+const WINDING: u8 = 0x80;
+/// A guard that stops teeth or tusks costs this much breath, in thousandths of a point.
+const GUARD_WOLF: i64 = 12_000;
+const GUARD_BOAR: i64 = 30_000;
 
 wire_struct! {
     /// One that is after somebody.
@@ -57,7 +62,8 @@ wire_struct! {
         /// When it came, and when it may strike again.
         pub came: u64,
         pub strikes_at: u64,
-        /// Blows that a wolf has taken. A boar's are counted with the game.
+        /// Blows that a wolf has taken, and `WINDING` while it gathers itself to bite. A boar's blows are
+        /// counted with the game.
         pub hurt: u8,
         /// When a blade last met it.
         pub met: u64,
@@ -308,8 +314,14 @@ impl World {
 
     fn wolf_hurt(&mut self, id: u16, by: PlayerId) {
         let hits = self.number("wolf_hits", 4);
+        let rest = self.number("wolf_bite_every_steps", 90) / 2;
+        let step = self.step;
         let Some(b) = self.beasts.all.get_mut(&id) else { return };
-        b.hurt = b.hurt.saturating_add(1);
+        // A blow in time stops the bite that was coming.
+        if b.hurt & WINDING != 0 {
+            b.strikes_at = step + rest;
+        }
+        b.hurt = (b.hurt & !WINDING).saturating_add(1).min(WINDING - 1);
         b.prey = by;
         if u64::from(b.hurt) < hits {
             return;
@@ -378,15 +390,25 @@ impl World {
         };
         let away = flat(pos, p.pos);
         let lit = kind == WOLF && self.light_at(pos, self.number("stray_light_mm", 14_000)).is_some();
-        // A boar stands and snorts before it comes.
-        if kind == BOAR && self.step < strikes_at {
+        let winding = kind == WOLF && self.beasts.all.get(&id).is_some_and(|b| b.hurt & WINDING != 0);
+        let in_reach = !lit && away <= REACH_MM && p.pos.y.abs_diff(pos.y) <= UP_MM && self.stray_sees(pos, p.pos);
+        // A boar stands and snorts before it comes, a wolf crouches and snarls before it bites.
+        if (kind == BOAR || winding) && self.step < strikes_at && !lit {
             heading = towards(pos, p.pos);
-        } else if !lit
-            && away <= REACH_MM
-            && p.pos.y.abs_diff(pos.y) <= UP_MM
-            && self.step >= strikes_at
-            && self.stray_sees(pos, p.pos)
-        {
+        } else if winding && !in_reach {
+            // Whoever stepped away in time is missed, and it has to gather itself again.
+            let rest = self.number("wolf_bite_every_steps", 90) / 2;
+            if let Some(b) = self.beasts.all.get_mut(&id) {
+                (b.hurt, b.strikes_at) = (b.hurt & !WINDING, self.step + rest);
+            }
+        } else if kind == WOLF && !winding && in_reach && self.step >= strikes_at {
+            let warn = self.number("wolf_warn_steps", 36);
+            heading = towards(pos, p.pos);
+            if let Some(b) = self.beasts.all.get_mut(&id) {
+                (b.hurt, b.strikes_at, b.heading) = (b.hurt | WINDING, self.step + warn, heading);
+            }
+            self.events.push((Audience::Place { pos }, Event::Noticed { by: attacker(WOLF), who: p.id, pos }));
+        } else if in_reach && self.step >= strikes_at {
             let pct = match kind {
                 WOLF => self.number("wolf_bite_pct", 10),
                 _ => self.number("boar_charge_pct", 20),
@@ -395,8 +417,11 @@ impl World {
             if let Some(b) = self.beasts.all.get_mut(&id) {
                 b.strikes_at = self.step + every;
                 b.heading = towards(pos, p.pos);
+                if kind == WOLF {
+                    b.hurt &= !WINDING;
+                }
             }
-            self.mauled(p.id, kind, pct as i64);
+            self.mauled(p.id, kind, pct as i64, pos);
             if kind == BOAR {
                 self.beast_leaves(id);
             }
@@ -488,16 +513,37 @@ impl World {
         self.wild.run_off(land, id, self.step, (b.x, b.z), from, fit);
     }
 
-    /// Teeth or tusks take this much of a whole life, in percent.
-    fn mauled(&mut self, who: PlayerId, kind: u8, pct: i64) {
+    /// Teeth or tusks of one that stands at `from` take this much of a whole life, in percent. A step aside
+    /// gets out from under them, and a guard that faces them stops them.
+    fn mauled(&mut self, who: PlayerId, kind: u8, pct: i64, from: Pos) {
         // The other of the pair may have been first.
         if self.fights.has_fallen(who) {
             return;
         }
         let Some((place, mut struck)) = self.meet(who) else { return };
         let Some(at) = self.players.get(who).map(|p| p.pos) else { return };
+        if struck.dodge > 0 {
+            return;
+        }
+        // Where they meet: half a metre from whoever is bitten, on the side it comes from.
+        let way = towards(at, from);
+        let part = |n: i32| (500 * i64::from(n) / i64::from(cos(0))) as i32;
+        let met = Pos::new(at.x.saturating_add(part(sin(way))), at.y + 700, at.z.saturating_add(part(cos(way))));
+        let front = self.fights.rules.guard.front * 65_536 / 360;
+        let looks = self.fights.stands(who).map(|(_, turn)| turn);
+        let faced = looks.is_some_and(|turn| i64::from(between(way, turn).unsigned_abs()) <= front);
+        if faced && guarding(&self.fights.rules, &struck) {
+            let cost = if kind == BOAR { GUARD_BOAR } else { GUARD_WOLF };
+            struck.stamina = (struck.stamina - cost).max(0);
+            if let Some((g, i)) = place {
+                self.fights.groups[g].fight.fighters[i] = struck;
+            }
+            let by = attacker(kind);
+            self.events.push((Audience::Place { pos: met }, Event::Blocked { by, who, parry: false, pos: met }));
+            return;
+        }
         let damage = self.fights.rules.life * pct.clamp(0, 100);
         let died = wound(&self.fights.rules, &mut struck, LEG, damage, maths::v(0, 0, 1));
-        self.blow_done((attacker(kind), who, at), (place, struck), (LEG, damage, died), None);
+        self.blow_done((attacker(kind), who, met), (place, struck), (LEG, damage, died), None);
     }
 }

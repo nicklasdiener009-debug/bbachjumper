@@ -216,3 +216,4 @@ no longer calls it. This replaces the notes above on seed heads and on scans for
 **2026-12-26, detail where the player looks.** In real pictures the ground was one blur and grass had its colour. Grass now goes
 from dark at the root to light at the tip, turf is denser near by, and clover, moss, and twigs with dry leaves cover the
 ground between, up to 30 m and never higher than a hand. All of it is drawn with Nanite and reads no picture.
+**2026-12-26, laying things down at home.** Dropped goods lie in the team's parcels, which raiders cannot take. So that this is no safe store, a drop is refused when all the team's parcels together would hold more stacks than one bag has slots, and from signing up for a raid hour on. Parcels that a full bag leaves behind are made as before.

@@ -103,6 +103,8 @@
 	"bag.act.uses": "Show what it makes",
 	"bag.act.pocket_one": "Pocket one",
 	"bag.act.pocket_all": "Pocket all",
+	"bag.act.split_half": "Split in half",
+	"bag.act.split_one": "Split off one",
 	"bag.act.drop_one": "Drop one",
 	"bag.act.drop_half": "Drop half",
 	"bag.act.drop_all": "Drop all",
