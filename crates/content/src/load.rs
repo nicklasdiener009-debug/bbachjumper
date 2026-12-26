@@ -842,6 +842,7 @@ impl Content {
                 "lever" => TransportKind::Lever,
                 "sensor" => TransportKind::Sensor,
                 "gate" => TransportKind::Gate,
+                "steam_wagon" => TransportKind::SteamWagon,
                 k => return e.wrong(&format!("kind {k}")),
             };
             let per_min: u32 = e.or("per_min")?;
@@ -872,6 +873,20 @@ impl Content {
                 tank_l: e.or("tank_l")?,
                 slots: e.or("slots")?,
                 priority: e.or("priority")?,
+                fuels: {
+                    #[derive(Deserialize)]
+                    #[serde(deny_unknown_fields)]
+                    struct Burns {
+                        item: String,
+                        duration_ms: u64,
+                    }
+                    let mut fuels = Vec::new();
+                    for f in e.or::<Vec<Burns>>("fuels")? {
+                        let item = ItemId(n.find(&e.at, "items", &f.item)?);
+                        fuels.push(Fuel { item, ticks: ticks(f.duration_ms, &e.at)?, leaves: vec![] });
+                    }
+                    fuels
+                },
                 ports: if own.is_empty() { junction_ports(kind) } else { own },
                 size: match kind {
                     k if k == Post || k.is_signal() => Pos::new(POST_MM, JUNCTION_MM, POST_MM),
@@ -879,6 +894,9 @@ impl Content {
                 },
             };
             let pumps = transport.litres_per_min >= 60 && transport.power_w > 0 && transport.lift_mm > 0;
+            if (kind == TransportKind::SteamWagon) != !transport.fuels.is_empty() {
+                return e.wrong("fuels belong to a steam_wagon, and it needs them");
+            }
             if kind == TransportKind::Pipe && transport.litres_per_min < 60 {
                 return e.wrong("a pipe needs litres_per_min from 60");
             }

@@ -3,17 +3,19 @@
 mod blocks;
 mod flood;
 mod land;
+mod mine;
 mod pack;
 mod test_map;
 
 pub use blocks::{Block, Blocks, Spot};
 pub use flood::{Flood, FloodRules};
 pub use land::{Kind, Land, Thing, ThingKind, CELL_MM, TILE_CELLS, TILE_MM, WATER_CELLS, WATER_MM};
+pub use mine::{Mine, LEVELS, SHAFT_REACH_MM};
 pub use pack::{Pack, PackDeposit, Place, Site};
 
 use ff_api::{Box3, BuildKind, DepositId, Ground, SiteId, Solids, TeamId};
 use ff_base::{Bad, Pos, StateHash};
-use ff_content::{Content, ResourceId};
+use ff_content::{Content, Machine, ResourceId};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// The foundations of the great clock: half the width east and north, the height over the
@@ -82,6 +84,12 @@ impl VeinWork {
 pub struct Map {
     pack: Pack,
     deposits: Vec<OrePlace>,
+    mines: Vec<Mine>,
+    /// Rock and props of the mines, which nothing may be built into, the rest of them, and the frames over the
+    /// shafts, which are only drawn.
+    rock: Blocks,
+    deep: Blocks,
+    frames: Blocks,
 }
 
 impl Map {
@@ -95,7 +103,7 @@ impl Map {
     pub fn new(content: &Content, pack: Pack) -> Result<Self, Bad> {
         let resources: Vec<_> =
             pack.resources.iter().map(|r| content.find_resource(r).ok_or(Bad::Value)).collect::<Result<_, _>>()?;
-        let deposits = pack
+        let mut deposits: Vec<OrePlace> = pack
             .deposits
             .iter()
             .map(|d| OrePlace {
@@ -105,7 +113,14 @@ impl Map {
                 site: SiteId(d.site),
             })
             .collect();
-        Ok(Self { pack, deposits })
+        let mines = mine::mines(&pack);
+        // After the veins of the land, so that those keep their numbers.
+        let below = mine::veins(content, &mines);
+        if deposits.len() + below.len() < usize::from(u16::MAX) {
+            deposits.extend(below);
+        }
+        let [rock, deep, frames] = mine::blocks(&mines);
+        Ok(Self { pack, deposits, mines, rock, deep, frames })
     }
 
     /// Reads a map pack (PACK.md).
@@ -155,6 +170,21 @@ impl Map {
         &self.pack.blocks
     }
 
+    /// The mines under the sites where teams live.
+    pub fn mines(&self) -> &[Mine] {
+        &self.mines
+    }
+
+    /// Whether this machine can dig the vein: what lies deep wants more.
+    pub fn digs(&self, content: &Content, machine: &Machine, vein: &OrePlace) -> bool {
+        mine::digs(content, machine, self.storey(vein.pos))
+    }
+
+    /// Everything that is drawn as standing from the start: the buildings of the land and the mines under it.
+    pub fn drawn_blocks(&self) -> Blocks {
+        self.pack.blocks.with(&self.rock).with(&self.deep).with(&self.frames)
+    }
+
     pub fn sites(&self) -> u16 {
         self.pack.sites.len() as u16
     }
@@ -177,6 +207,9 @@ impl Map {
     /// The vein that such a thing at this place works on: the nearest one near enough that can be worked like that.
     pub fn vein_to_work(&self, content: &Content, work: VeinWork, at: Pos) -> Option<DepositId> {
         let fits = |d: &OrePlace| {
+            if self.storey(d.pos) != self.storey(at) {
+                return false;
+            }
             let resource = content.resource(d.resource);
             resource.is_some_and(|r| content.balance.contains_key(&work.number(&r.id)))
         };
@@ -185,16 +218,73 @@ impl Map {
         near.min_by_key(|(id, d)| (flat(d), *id)).map(|(id, _)| id)
     }
 
-    /// A Log Slide and a Log Boom need water beside them; anything else may stand here.
+    /// A Log Slide, a Log Boom and a Mill Dam need water beside them; anything else may stand here.
     pub fn has_its_river(&self, content: &Content, kind: &BuildKind, at: Pos) -> bool {
         let BuildKind::Structure { id } = *kind else { return true };
-        let works = content.structure(id).is_some_and(|s| ["log_slide", "log_boom"].contains(&s.id.as_str()));
+        let works =
+            content.structure(id).is_some_and(|s| ["log_slide", "log_boom", "mill_dam"].contains(&s.id.as_str()));
         !works || river_points(at).any(|p| self.river_level(p).is_some())
     }
 
     /// How high the water stands at a point of the river grid.
     pub fn river_level(&self, (x, z): (i32, i32)) -> Option<i32> {
         self.pack.land.water(x.checked_mul(RIVER_GRID_MM)?, z.checked_mul(RIVER_GRID_MM)?)
+    }
+
+    /// The point of the river that something at this place stands in: the nearest water, so that a place between two
+    /// streams always means the same one.
+    pub fn water_beside(&self, at: Pos) -> Option<(i32, i32)> {
+        let (x, z) = river_point(at);
+        let wet = river_points(at).filter(|s| self.river_level(*s).is_some());
+        wet.min_by_key(|s| ((s.0 - x).abs() + (s.1 - z).abs(), *s))
+    }
+
+    /// The points of the water within `most_mm` of the river beside `from`, each with how far along the water it
+    /// is: the way the water goes (as `down_river`), or `up` against it.
+    pub fn water_along(&self, from: Pos, most_mm: u64, up: bool) -> BTreeMap<(i32, i32), u64> {
+        let mut known = BTreeMap::new();
+        let Some(start) = self.water_beside(from) else { return known };
+        known.insert(start, 0);
+        // Each with how far it is and the lowest level on the way there, or the highest against the stream.
+        let mut open = VecDeque::from([(start, 0, if up { i32::MIN } else { i32::MAX })]);
+        while let Some((here, far, edge)) = open.pop_front() {
+            let next_far = far + RIVER_GRID_MM as u64;
+            let Some(now) = self.river_level(here).filter(|_| known.len() < MOST_LOOKED) else { continue };
+            let edge = if up { edge.max(now) } else { edge.min(now) };
+            if next_far > most_mm {
+                continue;
+            }
+            for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let next = (here.0 + dx, here.1 + dz);
+                let goes = self.river_level(next).is_some_and(|l| {
+                    if up {
+                        l >= edge.saturating_sub(LEVEL_MM)
+                    } else {
+                        l <= edge.saturating_add(LEVEL_MM)
+                    }
+                });
+                if goes && !known.contains_key(&next) {
+                    known.insert(next, next_far);
+                    open.push_back((next, next_far, edge));
+                }
+            }
+        }
+        known
+    }
+
+    /// How high the river beside this place stands, and how far along it the water first gets lower, or
+    /// `u64::MAX` where it never does. Of two places on water of one level, the one with more of it left is
+    /// upstream.
+    pub fn water_fall(&self, from: Pos) -> Option<(i32, u64)> {
+        let level = self.river_level(self.water_beside(from)?)?;
+        let lower = |p| self.river_level(p).is_some_and(|l| l < level.saturating_sub(LEVEL_MM));
+        let far = self.down_river(from, lower).map_or(u64::MAX, |way| (way.len() as u64 - 1) * RIVER_GRID_MM as u64);
+        Some((level, far))
+    }
+
+    /// Whether two levels of a river are one, as `down_river` sees them.
+    pub fn same_level(a: i32, b: i32) -> bool {
+        a.abs_diff(b) <= LEVEL_MM as u32
     }
 
     /// The way of the water from the river beside this place to the first point that `ends` it, over neighbouring
@@ -226,6 +316,11 @@ impl Map {
             }
         }
         None
+    }
+
+    /// The veins of the land, without those of the mines under it.
+    pub fn surface_deposits(&self) -> impl Iterator<Item = (DepositId, &OrePlace)> {
+        self.deposits().filter(|(_, d)| self.storey(d.pos) == 0)
     }
 
     pub fn deposits(&self) -> impl Iterator<Item = (DepositId, &OrePlace)> {
@@ -284,7 +379,25 @@ impl Ground for Map {
         self.pack.land.water(x, z)
     }
     fn taken(&self, area: &Box3) -> bool {
-        self.great_clock_foundations().is_some_and(|h| h.overlaps(area))
+        let mut rock = false;
+        self.rock.solids(area, &mut |_| rock = true);
+        rock || self.great_clock_foundations().is_some_and(|h| h.overlaps(area))
+    }
+    fn floor(&self, at: Pos) -> i32 {
+        match mine::level_of(&self.mines, &self.pack.land, at) {
+            Some((mine, level)) => mine.floor_of(level),
+            None => self.height(at.x, at.z),
+        }
+    }
+    fn storey(&self, at: Pos) -> u8 {
+        mine::level_of(&self.mines, &self.pack.land, at).map_or(0, |(_, level)| level)
+    }
+    fn hollow(&self, space: &Box3) -> bool {
+        self.mines.iter().any(|m| m.hollow(space))
+    }
+    fn shaft(&self, at: Pos) -> Option<Pos> {
+        let near = |m: &Mine| Some(m.shaft_at(at.y)).filter(|s| s.distance(at) <= SHAFT_REACH_MM);
+        self.mines.iter().find_map(near)
     }
 }
 
@@ -299,6 +412,8 @@ impl Solids for Map {
 impl Map {
     fn stands_from_the_start(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         self.pack.blocks.solids(area, each);
+        self.rock.solids(area, each);
+        self.deep.solids(area, each);
         if let Some(house) = self.great_clock_foundations().filter(|h| h.overlaps(area)) {
             each(&house);
         }

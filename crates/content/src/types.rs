@@ -270,6 +270,8 @@ pub enum TransportKind {
     Sensor,
     /// Makes one signal out of several.
     Gate,
+    /// A wagon that a player drives, moved by a fire that burns what it carries.
+    SteamWagon,
 }
 
 impl Machine {
@@ -324,6 +326,8 @@ pub struct Transport {
     pub slots: u16,
     /// Prefers one of its sides.
     pub priority: bool,
+    /// Of a steam wagon: what it burns, and how long one piece drives it.
+    pub fuels: Vec<Fuel>,
     /// Junctions without ports in the data get the usual ones: see `load.rs`.
     pub ports: Vec<Port>,
     /// Millimetres; only junctions have a body of their own.

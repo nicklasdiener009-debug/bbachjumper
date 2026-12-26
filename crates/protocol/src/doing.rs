@@ -116,7 +116,9 @@ impl Doing {
             | Wire { to: entity, .. }
             | ResetPin { entity } => (Self::Working {}, Some(entity)),
             SetDoor { entity, .. } => (Self::Opening {}, Some(entity)),
-            SetSwitch { entity, .. } | Release { entity } => (Self::Switching {}, Some(entity)),
+            SetSwitch { entity, .. } | Release { entity } | Sluice { dam: entity, .. } => {
+                (Self::Switching {}, Some(entity))
+            }
             Take { entity, .. }
             | Put { entity, .. }
             | Sell { market: entity, .. }
@@ -147,6 +149,7 @@ impl Doing {
             | Fight { .. }
             | StopCrafting {}
             | Arrange { .. }
+            | SplitStack { .. }
             | SetCrest { .. }
             | SetLook { .. }
             | ChooseTrades { .. }

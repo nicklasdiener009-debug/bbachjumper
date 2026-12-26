@@ -141,6 +141,9 @@ wire_enum! {
         85 Quench { fire: EntityId },
         /// Opens an own Flood Gate, or lets the logs in the bag go down an own Log Slide.
         89 Release { entity: EntityId },
+        /// Sets how much a Mill Dam holds back, in percent, in steps of 5. Its own team sets what it likes;
+        /// anybody else may only force it open (0), and only while a wheel of theirs loses water to it.
+        95 Sluice { dam: EntityId, held: u8 },
         /// The next step at an own outline: goods go in, or a blow of the hammer falls.
         88 Raise { outline: EntityId },
         10 CraftByHand { recipe: RecipeId, times: u16 },
@@ -158,6 +161,9 @@ wire_enum! {
         /// Puts the own bag, or a chest of the team, in this order: the items in `order` first,
         /// the rest after them as they lay. It only moves stacks, and lasts.
         94 Arrange { entity: Option<EntityId>, order: Vec<ItemId> },
+        /// Takes `amount` off a stack of `item` in the own bag that has `stack` pieces, and lays it into a free
+        /// slot. It stays a stack of its own; what is picked up later fills it like any other.
+        103 SplitStack { item: ItemId, stack: u32, amount: u32 },
         /// How fast a machine works, in percent. Faster takes more power than it gives.
         16 SetSpeed { entity: EntityId, speed: u8 },
         /// Puts the broken safety pin of a shaft network back, at a generator or gearbox.
@@ -304,8 +310,9 @@ wire_enum! {
         /// On an expedition: from the bag into the safe pocket, whose content comes home also after a death, or back
         /// `out` of it. Not in with a key part, and not within 10 s of a hit.
         81 Pocket { item: ItemId, amount: u32, out: bool },
-        /// On an expedition: lays something out of the bag on the ground at the player's feet. What was found is for
-        /// anybody; what was brought is only for its owner until their trip is over.
+        /// Lays something out of the bag on the ground at the player's feet. At home it is a parcel of the team, and
+        /// whoever of the team takes it has it. On an expedition what was found is for anybody; what was brought is
+        /// only for its owner until their trip is over.
         82 DropItems { item: ItemId, amount: u32 },
         /// A hand on a clockwork hound of the own team, within reach: it is wound up when it has nearly run down, else
         /// it follows, or stays. `CallHorse` sends one that follows for what lies around, or calls it.

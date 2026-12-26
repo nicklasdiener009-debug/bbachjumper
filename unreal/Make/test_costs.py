@@ -25,7 +25,9 @@ class Costs(unittest.TestCase):
             for name in ABOUT["places"]:
                 plan = costs.plan(ABOUT, name, Path(made))
                 self.assertEqual((plan["trials"][0]["name"], plan["trials"][-1]["name"]), (costs.NORMAL, costs.NORMAL))
-                self.assertEqual(sum(t["name"] != costs.NORMAL for t in plan["trials"]), sum(name in t.get("only", [name]) for t in ABOUT["trials"]))
+                # A place of stills is only looked at, with no trial on top of the game's own settings.
+                wanted = 0 if ABOUT["places"][name].get("stills") else sum(name in t.get("only", [name]) for t in ABOUT["trials"])
+                self.assertEqual(sum(t["name"] != costs.NORMAL for t in plan["trials"]), wanted)
                 # The engine writes them into a table with commas and into names of files.
                 for one in (*plan["trials"], *plan["views"]):
                     self.assertRegex(one["name"], r"^[A-Za-z0-9 -]+$")

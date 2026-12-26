@@ -1423,6 +1423,8 @@ impl FfClient {
                 Event::OrderNews { .. } => return,
                 // So is what a fire or a stake at a vein says.
                 Event::Vein { .. } => return,
+                // The screens and news tell of dams.
+                Event::Dam { .. } => return,
                 // And what is heard while something is being raised.
                 Event::Raised { .. } => return,
                 // The picture shows what a hound does.
@@ -1450,7 +1452,12 @@ impl FfClient {
                 Event::Noticed { .. } | Event::Felled { .. } => return,
                 Event::Danger { level, hunted } => (new.what, new.amount, new.item) = (87, level.into(), hunted.into()),
                 // The screens show it.
-                Event::BroughtHome { .. } | Event::WagonsSetOut {} | Event::FloodRises { .. } => return,
+                Event::BroughtHome { .. }
+                | Event::WagonsSetOut {}
+                | Event::FloodRises { .. }
+                | Event::WhileAway { .. }
+                | Event::Contest { .. }
+                | Event::ContestWon { .. } => return,
                 Event::Ranked { branch, rank } => (new.what, new.amount, new.item) = (101, rank.into(), branch.into()),
                 Event::SkillUsed { by, skill, rest, .. } => {
                     (new.what, new.player, new.item, new.amount) = (107, by.0, skill.into(), rest.into())
@@ -1833,7 +1840,7 @@ pub unsafe extern "C" fn ff_tile(client: *mut FfClient, column: u32, row: u32) -
 /// See the header.
 #[no_mangle]
 pub unsafe extern "C" fn ff_buildings(client: *mut FfClient, bytes: *mut u8, room: usize) -> usize {
-    unsafe { with(client, 0, |c| write_list(c.client.land().blocks().write().into_iter(), bytes, room)) }
+    unsafe { with(client, 0, |c| write_list(c.client.land().drawn_blocks().write().into_iter(), bytes, room)) }
 }
 
 /// # Safety

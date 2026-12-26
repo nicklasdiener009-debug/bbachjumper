@@ -241,9 +241,12 @@ tr("clockwork_hound","Clockwork Hound",4,"hound","1 folded_hound",speed_cm_per_s
 tr("cart","Horse Cart",2,"cart","1 goods_cart, 10 rope",speed_cm_per_s=800,slots=40)
 tr("rail_cart","Rail Cart",3,"rail","2 goods_cart, 4 steel_frame, 4 gearbox",speed_cm_per_s=1800,slots=44,tank_l=16000,note="Per wagon.")
 tr("boat","River Barge",4,"boat","10 steel_frame, 40 sealed_canvas, 20 tarred_rope, 40 carved_oak",speed_cm_per_s=1000,slots=120,tank_l=60000)
+tr("steam_wagon","Steam Wagon",2,"steam_wagon","8 steel_plate, 4 gear_pair, 2 bronze_bearing, 2 bellows, 40 plank",speed_cm_per_s=900,slots=64,fuels=[{"item":"charcoal","duration_ms":30000},{"item":"coal","duration_ms":45000},{"item":"coke","duration_ms":60000}],note="Driven by one player, and it carries what no horse can. It needs charcoal, coal or coke in its load to move.")
 
 STRUCT = {  # kind, stage, health, pieces a day from the Wall Store. Building pieces share a 4 m storey and a 50 cm grid.
  "plank_floor": ("Plank Floor","floor",1,(400,20,400),400,"4 plank, 4 peg",{},""),
+ "timber_foundation": ("Timber Foundation","floor",1,(400,100,400),600,"6 plank, 2 timber_beam",{},"A level base. It sinks into rising land."),
+ "timber_foundation_stairs": ("Timber Foundation Steps","stairs",1,(400,100,400),300,"3 plank, 2 peg",{},"Walk up onto a foundation."),
  "timber_stairs": ("Timber Stairs","stairs",1,(400,400,400),400,"6 plank, 2 timber_beam",{},"Rises one storey."),
  "timber_ladder": ("Timber Ladder","ladder",1,(100,400,20),200,"1 timber_beam, 2 peg",{},""),
  "timber_post": ("Timber Post","support",1,(40,400,40),400,"1 timber_beam",{},""),
@@ -256,6 +259,8 @@ STRUCT = {  # kind, stage, health, pieces a day from the Wall Store. Building pi
  "timber_gable": ("Boarded Gable","wall",1,(400,200,20),300,"2 plank, 2 peg",{},"Closes the end of a ridge."),
  "timber_gable_half": ("Boarded Half Gable","wall",1,(400,400,20),300,"3 plank, 2 peg",{},"Closes the side of a roof."),
  "stone_floor": ("Stone Floor","floor",2,(400,20,400),900,"4 cut_stone, 1 mortar",{},""),
+ "stone_foundation": ("Stone Foundation","floor",2,(400,100,400),1500,"6 cut_stone, 2 mortar",{},"A level base. It sinks into rising land."),
+ "stone_foundation_stairs": ("Stone Foundation Steps","stairs",2,(400,100,400),900,"4 cut_stone, 1 mortar",{},"Walk up onto a foundation."),
  "stone_stairs": ("Stone Stairs","stairs",2,(400,400,400),900,"8 cut_stone, 2 mortar",{},"Rises one storey."),
  "stone_post": ("Stone Pillar","support",2,(40,400,40),900,"2 cut_stone, 1 mortar",{},""),
  "stone_wall": ("Workshop Wall","wall",2,(400,400,20),700,"8 brick, 2 mortar",{},"For buildings. Defence needs a thicker wall."),
@@ -306,6 +311,7 @@ STRUCT = {  # kind, stage, health, pieces a day from the Wall Store. Building pi
  "flood_gate": ("Flood Gate","support",1,(440,220,160),200,"10 oak_log, 20 plank, 10 nail",{},"Fills by itself beside clay, sand, tin, gold or amber. Open it, and the flood washes the vein out."),
  "log_slide": ("Log Slide","support",1,(220,160,600),200,"10 oak_log, 10 plank",{},"Lets the logs you carry go down the river."),
  "log_boom": ("Log Boom","support",1,(800,80,120),200,"8 oak_log, 8 nail",{},"Catches the logs that come down the river."),
+ "mill_dam": ("Mill Dam","support",1,(900,350,300),2000,"6 timber_frame, 20 cut_stone, 40 brick, 4 iron_axle",{},"Holds a river back: the wheels in its pond turn harder, everybody's below get less."),
  "sounding_stake": ("Sounding Stake","support",1,(30,150,30),50,"1 plank, 1 peg",{},"Rings how far off the heart of a vein lies."),
  "bench": ("Bench","decoration",1,(180,100,60),100,"3 plank, 4 peg",{},""),
  "trestle_table": ("Trestle Table","decoration",1,(220,110,100),100,"4 plank, 4 peg",{},""),
@@ -323,7 +329,8 @@ def doorway(size, wide, high): w, h, d = size; return [((-w//2, 0, -d//2), (-wid
 # Openings for belts and lifts. Too low for a person to get through a wall: 1.6 m against 1.8 m of body.
 def window(size, wide, low, high): w, h, d = size; return doorway(size, wide, high) + [((-wide//2, 0, -d//2), (wide//2, low, d//2))]
 def pierced(size, wide): w, h, d = size; return [((-w//2, 0, -d//2), (-wide//2, h, d//2)), ((wide//2, 0, -d//2), (w//2, h, d//2)), ((-wide//2, 0, -d//2), (wide//2, h, -wide//2)), ((-wide//2, 0, wide//2), (wide//2, h, d//2))]
-BOXES = {"timber_stairs": steps((400,400,400), 16), "stone_stairs": steps((400,400,400), 16),
+BOXES = {"timber_foundation_stairs": steps((400,100,400), 4), "stone_foundation_stairs": steps((400,100,400), 4),
+ "timber_stairs": steps((400,400,400), 16), "stone_stairs": steps((400,400,400), 16),
  "timber_door": doorway((400,400,60), 120, 250), "stone_door": doorway((400,400,60), 120, 250), "portcullis": doorway((400,500,60), 200, 300), "battlement": battlement((400,180,40), 110, 50)}
 for made_of in ("timber", "stone"):
     BOXES[f"{made_of}_belt_wall"] = window((400,400,20), 120, 60, 220)

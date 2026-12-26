@@ -11,6 +11,7 @@ from scipy.spatial import cKDTree
 
 import pack
 import places_blocks
+import yard_blocks
 from yard_blocks import cart, cask, crate, sack
 
 # How many of each, and how far from its middle each stays level and free of trees, in metres.
@@ -56,8 +57,9 @@ def _moved(t, make, x, z, *more, **also):
     """What builds round the middle, put up beside it."""
     was = t.box
     t.box = lambda kind, x0, z0, x1, z1, y0, y1: was(kind, x0 + x, z0 + z, x1 + x, z1 + z, y0, y1)
+    t.moved = (x, z)
     make(t, *more, **also)
-    del t.box
+    del t.box, t.moved
 
 
 def _logs(t, x, z, long, rows=3, along_x=True):
@@ -319,11 +321,15 @@ def choose(plan, h, water, index, roads, rivers, taken, yard):
     return found
 
 
-def build(found, height):
-    blocks, spots = [], []
+def build(found, height, models=None):
+    blocks, spots, seen = [], [], {}
     for i, p in enumerate(found):
         t = Turned(f"{p['kind']}_{i}", p["x"], p["z"], height, 5000 + i, 1 + (math.hypot(p["x"], p["z"]) > 2600), p["turn"])
-        MAKERS[p["kind"]](t)
+        kind = p["kind"]
+        seen[kind] = seen.get(kind, -1) + 1
+        places_blocks.put_up(t, kind, seen[kind], MAKERS[kind], f"place_{kind}")
+        if models is not None:
+            models += yard_blocks.shift(t.models, len(blocks))
         blocks += t.blocks
         spots += t.spots
     return blocks, spots
@@ -372,7 +378,7 @@ def _bench(t):
 BESIDE = (_milestone, _signpost, _cross, _broken_cart, _load, _timber, _bench)
 
 
-def beside_the_roads(plan, lines, height, fits, every=230):
+def beside_the_roads(plan, lines, height, fits, every=230, models=None):
     """Something small every so often, 5.5 m from the middle of a road. `fits(x, z)` says whether there is room."""
     rng = np.random.default_rng(plan["seed"] + 7100)
     blocks, spots, stood = [], [], []
@@ -389,7 +395,10 @@ def beside_the_roads(plan, lines, height, fits, every=230):
             stood.append((x, z))
             # A cart or a pile lies along the road, or it would stand on it.
             t = Turned(f"wayside_{len(stood)}", x, z, height, 6000 + len(stood), 1, int(abs(b) > abs(a)))
-            make(t)
+            with t.model(f"wayside{make.__name__}"):
+                make(t)
+            if models is not None:
+                models += yard_blocks.shift(t.models, len(blocks))
             blocks += t.blocks
             spots += t.spots
     return blocks, spots, stood

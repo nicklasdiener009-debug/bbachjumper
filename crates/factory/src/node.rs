@@ -115,6 +115,9 @@ pub fn craft(content: &Content, id: MachineId, guild: Option<Guild>) -> Option<&
     content.guild(guild?).filter(|g| g.has_machine(id))
 }
 
+/// The pond of a Mill Dam gives a wheel no more than this, in percent of its river.
+pub const MOST_WATER: u8 = 200;
+
 /// What comes from outside the factory: the guild clocks near a machine, and a raid its team went out on.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub struct Aid {
@@ -201,6 +204,8 @@ pub struct Node {
     /// tuned it.
     pub guild: Option<Guild>,
     pub aid: Aid,
+    /// Of a water wheel or mill pond: how much of its water the river gives it, in percent. 100 but for Mill Dams.
+    pub water: u8,
     /// The ground of a bed, and the beds and pens beside a bed or pen, in rising order. See `fields.rs`.
     pub bed: Option<Box<Bed>>,
     pub beside: Vec<EntityId>,
@@ -775,10 +780,13 @@ impl Node {
                 if let Some(driven) = driven {
                     e.watts = percent(e.watts, content.season_pct(season, driven));
                 }
+                if m.source == Some(Source::Water) {
+                    e.watts = percent(e.watts, self.water.into());
+                }
             }
             // A mill pond fills from its river as a wheel turns in it.
             What::Tower(t) if m.source == Some(Source::Water) => {
-                t.inflow = percent(m.generates_w, content.season_pct(season, Yield::Water));
+                t.inflow = percent(percent(m.generates_w, content.season_pct(season, Yield::Water)), self.water.into());
             }
             _ => {}
         }

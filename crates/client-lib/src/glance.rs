@@ -5,7 +5,7 @@ use crate::real::{metres, standing};
 use ff_api::{BuildKind, EntityId};
 use ff_base::Pos;
 use ff_client_core::{Beginning, Begins, BuiltAt, Client, MachineState, Shape, Stopped, Traces, Why};
-use ff_content::{ItemId, MachineKind, TransportKind};
+use ff_content::{ItemId, MachineKind, Source, TransportKind};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -198,6 +198,10 @@ pub fn overview(client: &Client) -> Value {
 /// What is looked at with empty hands. Null for land, walls and what isn't ours.
 pub fn glance(client: &Client) -> Value {
     let Some(entity) = client.looks_at() else { return Value::Null };
+    // A Mill Dam tells everybody what it holds.
+    if client.is_dam(entity) {
+        return dam(client, entity);
+    }
     if client.building().get(entity).is_none_or(|b| b.team != client.team()) {
         return Value::Null;
     }
@@ -230,6 +234,39 @@ pub fn glance(client: &Client) -> Value {
     }
     answer["why"] = why(client, entity);
     answer
+}
+
+/// Whose dam it is, what it holds, and what the keys would do.
+fn dam(client: &Client, entity: EntityId) -> Value {
+    let Some(seen) = client.dams().get(&entity) else { return Value::Null };
+    let mut answer = place_of_any(client, entity);
+    if answer.is_null() {
+        return answer;
+    }
+    let takes = client.wheels().values().any(|w| w.by.iter().any(|t| t.dam == entity && !t.helps));
+    answer["dam"] = json!({
+        "held": seen.held, "most": client.dam_most(), "team": seen.team.0, "own": seen.team == client.team(),
+        "broken": client.building().is_broken(entity), "forced": seen.forced_until != 0, "takes": takes,
+    });
+    answer
+}
+
+/// What the river gives this water wheel and which dams make it so; null for everything else.
+pub fn river(client: &Client, entity: EntityId) -> Value {
+    let turned = client.building().get(entity).filter(|b| b.team == client.team()).is_some_and(|b| {
+        let Shape::Block { kind: BuildKind::Machine { id }, .. } = b.shape else { return false };
+        client.content().machine(id).is_some_and(|m| m.source == Some(Source::Water))
+    });
+    if !turned {
+        return Value::Null;
+    }
+    let Some(wheel) = client.wheels().get(&entity) else { return json!({"percent": 100, "dams": []}) };
+    let dams: Vec<Value> = wheel
+        .by
+        .iter()
+        .map(|t| json!({"team": t.team.0, "own": t.team == client.team(), "helps": t.helps, "percent": t.percent}))
+        .collect();
+    json!({"percent": wheel.percent, "dams": dams})
 }
 
 /// The goods there is most of.

@@ -3,7 +3,7 @@
 
 use crate::glance::{place_at, place_of_any as place};
 use crate::real::no_raids;
-use ff_api::{Event, HoundSign, PlayerId, RaidSide, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS};
+use ff_api::{DamSign, Event, HoundSign, PlayerId, RaidSide, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS};
 use ff_client_core::Client;
 use ff_content::ItemId;
 use serde_json::{json, Value};
@@ -79,6 +79,22 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             let learnt: Vec<&str> = learnt.iter().filter_map(|u| content.unlock(*u)).map(|u| &*u.id).collect();
             json!({"what": "brought_home", "goods": goods, "learnt": learnt, "places": places})
         }
+        Event::WhileAway { minutes, made, lost, walls, pins } => {
+            let goods = |list: &[(ItemId, u32)]| -> Vec<Value> {
+                list.iter().map(|(id, n)| json!({"item": item(id), "amount": n})).collect()
+            };
+            json!({"what": "while_away", "minutes": minutes, "goods": goods(made), "lost": goods(lost),
+                "walls": walls, "pins": pins})
+        }
+        Event::Contest { item: id, bar, left_s, teams } => {
+            let mine = teams.iter().find(|t| ours(&t.0));
+            let best = teams.iter().filter(|t| !ours(&t.0)).map(|t| t.1).max();
+            json!({"what": "contest", "item": item(id), "bar": bar, "left_s": left_s,
+                "mine": mine.map_or(0, |t| t.1), "won": mine.map_or(0, |t| t.2), "best": best})
+        }
+        Event::ContestWon { team, item: id, .. } => {
+            json!({"what": if ours(team) { "contest_ours" } else { "contest_theirs" }, "item": item(id)})
+        }
         Event::WagonsSetOut {} => json!({"what": "wagons"}),
         Event::FloodRises { part, seconds } => json!({"what": match (*part, *seconds) {
             (0, 0) => "flood",
@@ -92,6 +108,27 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::SkillUsed { by, skill, .. } => {
             let id = &content.skill(*skill)?.id;
             json!({"what": "skill", "skill": id, "player": by.0, "me": Some(*by) == client.player()})
+        }
+        Event::Dam { dam, owner, sign } => {
+            let what = match sign {
+                DamSign::Set { .. } => "dam_set",
+                DamSign::Forced { .. } if ours(owner) => "dam_forced",
+                DamSign::Forced { .. } => "dam_opened",
+                DamSign::Broken {} if ours(owner) => "dam_broken",
+                DamSign::Broken {} => "dam_breached",
+                DamSign::Drier { .. } => "dam_drier",
+            };
+            // Who it is: whose dam, or who forced our own.
+            let team = match sign {
+                DamSign::Forced { by } if ours(owner) => by.0,
+                _ => owner.0,
+            };
+            let n = match sign {
+                DamSign::Set { held } => *held,
+                DamSign::Drier { lost } => *lost,
+                _ => 0,
+            };
+            json!({"what": what, "name": team.to_string(), "n": n, "at": place(client, *dam)})
         }
         Event::Vein { sign, .. } => match sign {
             VeinSign::Lit {} => json!({"what": "vein_lit"}),
@@ -126,6 +163,14 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         }
         Event::Noticed { by, who, .. } if Some(*who) == client.player() && (STRAYS..BASE_GUARDS).contains(&by.0) => {
             json!({"what": "stray"})
+        }
+        // Said again from right beside them, it is the snarl before a bite.
+        Event::Noticed { by, who, pos }
+            if Some(*who) == client.player()
+                && *by == PlayerId(BEASTS + 3)
+                && place_at(client, *pos)["m"].as_f64().is_some_and(|m| m < 4.0) =>
+        {
+            json!({"what": "wolf_snarls"})
         }
         Event::Noticed { by, who, .. } if Some(*who) == client.player() && *by == PlayerId(BEASTS + 3) => {
             json!({"what": "wolf"})

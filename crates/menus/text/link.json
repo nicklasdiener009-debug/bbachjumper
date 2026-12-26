@@ -1,4 +1,9 @@
 {
+	"link.step.0": "Opening your world",
+	"link.step.1": "Looking for the computer",
+	"link.step.2": "Reaching it",
+	"link.step.3": "Signing in",
+	"link.step.4": "Loading what stands around you",
 	"link.looking": "Looking for {name}",
 	"link.a_world": "the world",
 	"link.trying": "One moment.",

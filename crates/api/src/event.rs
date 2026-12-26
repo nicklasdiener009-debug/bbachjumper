@@ -114,6 +114,13 @@ wire_enum! {
         /// A player's trip into a round is over: `out` alive, or else lost. Told only to them,
         /// before they are sent home.
         74 TripOver { out: bool },
+        /// To the player alone, back after so long away: what the team's machines made meanwhile, the most first,
+        /// what raiders took, walls broken, and machines that stand behind a broken pin.
+        126 WhileAway { minutes: u32, made: Vec<(ItemId, u32)>, lost: Vec<(ItemId, u32)>, walls: u32, pins: u32 },
+        /// How the season's contest stands: its good, how many a team must have made to win, how many seconds are left, and for each team its score and the contests it has won before.
+        127 Contest { item: ItemId, bar: u32, left_s: u32, teams: Vec<(TeamId, u32, u32)> },
+        /// A team has won a season's contest. Without a prize it was paid in coins.
+        128 ContestWon { team: TeamId, item: ItemId, prize: Option<UnlockId> },
         /// To the player alone, at home after an expedition: what they came back with and did not take along, and what
         /// old drawings have taught the team, and how many places survey maps have put on its map.
         102 BroughtHome { goods: Vec<(ItemId, u32)>, learnt: Vec<UnlockId>, places: u8 },
@@ -148,6 +155,9 @@ wire_enum! {
         103 Felled { by: PlayerId, pos: Pos, turn: u8 },
         /// To a team: what happens where it works a vein with fire, or looks for its heart.
         104 Vein { entity: EntityId, sign: VeinSign },
+        /// About a Mill Dam: to its team, and to a team it takes water from or that breaks it. `owner` is whose
+        /// it is.
+        115 Dam { dam: EntityId, owner: TeamId, sign: DamSign },
         /// To a team: how the raising of something goes on. `pos` is the middle of its floor.
         108 Raised { entity: EntityId, pos: Pos, sign: RaiseSign },
         /// To a team: a clockwork hound of theirs.
@@ -179,6 +189,20 @@ wire_enum! {
         3 Hammered { left: u8 },
         /// It stands, with the same id.
         4 Stands {},
+    }
+}
+
+wire_enum! {
+    #[derive(Copy)]
+    pub enum DamSign {
+        /// Its team has set it to hold this much.
+        1 Set { held: u8 },
+        /// `by` has forced it open.
+        2 Forced { by: TeamId },
+        /// Raiders have broken it: it holds nothing until it stands again.
+        3 Broken {},
+        /// To a team one of whose wheels has begun to lose more than a tenth: so much, mostly to `owner`.
+        4 Drier { lost: u8 },
     }
 }
 

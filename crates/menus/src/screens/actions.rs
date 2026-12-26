@@ -16,6 +16,8 @@ const MOST_MAKES: usize = 4;
 /// The list that is open, beside the place `by`.
 pub struct Actions {
     pub item: String,
+    /// How many are in the stack that was pressed.
+    stack: u64,
     by: Rect,
     /// Just opened: the first entry takes the keyboard.
     fresh: bool,
@@ -32,6 +34,8 @@ pub enum Act {
     Uses,
     Pocket(u64),
     Drop(u64),
+    /// So many off the pressed stack, which has so many.
+    Split(u64, u64),
 }
 
 /// What the list is put together from, as the core answered.
@@ -42,12 +46,14 @@ pub struct About<'a> {
     pub build: &'a Value,
     /// How much of the thing is carried.
     pub have: u64,
+    /// Whether there is a free slot.
+    pub room: bool,
     /// The player is on an expedition.
     pub trip: bool,
 }
 
 /// The entries for `item`, with their words.
-fn entries(kit: &Kit, item: &str, about: &About) -> Vec<(String, Act)> {
+fn entries(kit: &Kit, item: &str, stack: u64, about: &About) -> Vec<(String, Act)> {
     let w = &kit.words;
     let mut all = vec![];
     // Out there nobody makes, eats or builds.
@@ -94,22 +100,28 @@ fn entries(kit: &Kit, item: &str, about: &About) -> Vec<(String, Act)> {
         for (which, n) in [("one", 1), ("all", have)].into_iter().take(if have > 1 { 2 } else { 1 }) {
             all.push((kit.say(&format!("bag.act.pocket_{which}")), Act::Pocket(n)));
         }
-        // The server takes this only from somebody on an expedition.
-        for (which, n) in amounts {
-            all.push((kit.say(&format!("bag.act.drop_{which}")), Act::Drop(n)));
+    }
+    if stack > 1 && about.room {
+        let mut parts = vec![("half", stack / 2), ("one", 1)];
+        parts.dedup_by_key(|a| a.1);
+        for (which, n) in parts {
+            all.push((kit.say(&format!("bag.act.split_{which}")), Act::Split(n, stack)));
         }
+    }
+    for (which, n) in amounts {
+        all.push((kit.say(&format!("bag.act.drop_{which}")), Act::Drop(n)));
     }
     all
 }
 
 impl Actions {
-    pub fn open(item: &str, by: Rect) -> Self {
-        Self { item: item.to_owned(), by, fresh: true }
+    pub fn open(item: &str, stack: u64, by: Rect) -> Self {
+        Self { item: item.to_owned(), stack, by, fresh: true }
     }
 
     /// Draws the list over the screen. What was chosen, and whether it stays open.
     pub fn show(&mut self, ui: &mut Ui, kit: &Kit, about: &About) -> (Option<Act>, bool) {
-        let all = entries(kit, &self.item, about);
+        let all = entries(kit, &self.item, self.stack, about);
         let screen = ui.ctx().content_rect();
         let size = vec2(WIDE, HEAD + all.len() as f32 * ROW + 10.0);
         let at = pos2(
@@ -207,6 +219,7 @@ pub fn wish(act: &Act, item: &str) -> Option<Value> {
         Act::Wear(gear) => json!({"do": "equip", "gear": gear}),
         Act::Pocket(n) => json!({"do": "pocket", "item": item, "amount": n}),
         Act::Drop(n) => json!({"do": "drop", "item": item, "amount": n}),
+        Act::Split(n, stack) => json!({"do": "split", "item": item, "stack": stack, "amount": n}),
         Act::Make(_) | Act::Treat | Act::Build | Act::Uses => return None,
     })
 }

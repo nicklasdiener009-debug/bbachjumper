@@ -80,5 +80,25 @@ int main()
 	A.Width = FFAdapt::Usual;
 	// Without a measurement nothing happens.
 	for (int i = 0; i < 60; ++i) CHECK(!A.Second(0.f));
+	// A computer that is too slow with everything left away needs another level; a hitch now and then or a place that is
+	// only a little slow doesn't say so.
+	A.Begin(100, 1);
+	for (int i = 0; i < 25; ++i) A.Second(40.f);
+	CHECK(!A.TooMuch());
+	for (int i = 0; i < 40; ++i) A.Second(40.f);
+	CHECK(A.TooMuch());
+	A.Begin(100, 1);
+	CHECK(!A.TooMuch());
+	for (int i = 0; i < 300; ++i)
+	{
+		A.Second(i % 10 ? 40.f : 0.f);
+		CHECK(A.TooMuch() || i < 60);
+	}
+	A.Begin(100, 1);
+	for (int i = 0; i < 300; ++i)
+	{
+		A.Second(i % 10 ? 40.f : 14.f);
+		CHECK(!A.TooMuch());
+	}
 	return 0;
 }

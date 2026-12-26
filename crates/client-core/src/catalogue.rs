@@ -234,6 +234,7 @@ fn transport_sort(kind: TransportKind) -> u32 {
         Lever => 41,
         Sensor => 42,
         Gate => 43,
+        SteamWagon => 30,
     }
 }
 

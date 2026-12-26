@@ -37,13 +37,14 @@ pub use lobby::{Entrant, LobbyAnswer, LobbyNo, LobbyRequest, Matched, Visitor, L
 pub use opening::{NotOurs, Opening, Reply};
 pub use packed::Packed;
 pub use server::{
-    is_place, Answer, Answered, Begins, Blob, Body, BuiltAt, CallSeen, CartSeen, CartTrip, ClockNews, Delivery,
-    DriftSeen, End, FactoryOverview, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood,
-    MarketNews, Mate, Mount, MountPlace, Moving, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed,
-    RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, Ride, RouteSeen, ServerMessage, Shape, ShortSeen, Stopped,
-    TeamCount, TeamNews, TeamShare, TroubleSeen, VillageGood, VillageNews, WallStoreSeen, BUILT_SQUARE_M, FALLEN_MM,
-    LONGEST_WORLD_NAME, MOST_BUILT_SQUARES, MOST_CHESTS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET,
-    MOST_PARTY, MOST_PLACES, MOST_SLOTS, MOST_STORES, MOST_TEAMS_TOLD, MOST_TROUBLES, MOST_WALLS,
+    is_place, Answer, Answered, Begins, Blob, Body, BuiltAt, CallSeen, CartSeen, CartTrip, ClockNews, DamSeen,
+    DamTouch, Delivery, DriftSeen, End, FactoryOverview, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews,
+    MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, Moving, Offer, OfferSeen, OrderNews, OutlineSeen,
+    OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, Ride, RouteSeen, ServerMessage,
+    Shape, ShortSeen, Stopped, TeamCount, TeamNews, TeamShare, TroubleSeen, VillageGood, VillageNews, WallStoreSeen,
+    WheelSeen, BUILT_SQUARE_M, FALLEN_MM, LONGEST_WORLD_NAME, MOST_BUILT_SQUARES, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS,
+    MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_PARTY, MOST_PLACES, MOST_SLOTS, MOST_STORES, MOST_TEAMS_TOLD,
+    MOST_TOUCHES, MOST_TROUBLES, MOST_WALLS, MOST_WHEELS,
 };
 pub use snapshot::{SnapshotError, SnapshotParts, LARGEST_SNAPSHOT, MOST_PARTS, PART_BYTES};
 

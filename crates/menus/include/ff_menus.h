@@ -148,6 +148,10 @@ void ffm_paste(FfmMenus *menus, const char *text);
 uint32_t ffm_pressed(FfmMenus *menus, const char *key);
 /* The settings wait for a key for this action, as after a click on it. 0 when it can't change, or when
  * the settings aren't open. */
+/* 1 when a controller was used last, 0 for keyboard and mouse: the screens write the buttons of the one
+ * that is in use, and with a controller show what its buttons do and letters to point at. Buttons that the
+ * menus handle themselves go to ffm_pressed with Unreal's names, such as "Gamepad_LeftShoulder". */
+void ffm_pad(FfmMenus *menus, uint32_t pad);
 uint32_t ffm_change_key(FfmMenus *menus, const char *action);
 
 void ffm_mouse(FfmMenus *menus, float x, float y);

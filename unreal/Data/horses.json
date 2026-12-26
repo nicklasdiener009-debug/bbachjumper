@@ -1,0 +1,27 @@
+{
+	"about": "Horses as a player meets them, to film: make.py act --script=unreal/Data/horses.json. Horses, a hand cart and a steam wagon stand ready; the player walks up to the first, gets on, walks, gallops, turns, gets off and looks back at it. `yard` is built before the first picture, see ff_prepare in crates/client-lib/include/ff_game.h; `do` is explained in act.json.",
+	"seconds": 22,
+	"yard": {
+		"steps": [
+			{ "build": "riding_horse", "east": 0, "north": 2.6 },
+			{ "build": "riding_horse", "east": 3, "north": 6, "turn": 1 },
+			{ "build": "cargo_rope", "east": -2.5, "north": 5 },
+			{ "build": "steam_wagon", "east": -5.5, "north": 7, "turn": 1 }
+		]
+	},
+	"do": [
+		{ "at": 0, "for": 1.5, "up": -12 },
+		{ "at": 3, "press": "use" },
+		{ "at": 4, "for": 1.5, "up": 4 },
+		{ "at": 5, "for": 3, "forward": 1 },
+		{ "at": 7, "for": 2, "turn": 90 },
+		{ "at": 8, "for": 5, "forward": 1, "sprint": true },
+		{ "at": 10, "for": 2, "turn": -120 },
+		{ "at": 11.5, "for": 1.5, "up": -25 },
+		{ "at": 14.5, "for": 1, "up": 25 },
+		{ "at": 16, "press": "use" },
+		{ "at": 17, "for": 1, "forward": -1 },
+		{ "at": 17, "for": 1.5, "up": -16 },
+		{ "at": 19, "for": 3, "right": 1, "turn": -60 }
+	]
+}

@@ -116,6 +116,20 @@ impl Bag {
         self.slots.iter_mut().for_each(|slot| *slot = filled.next());
     }
 
+    /// Takes `amount` off a stack of `item` that has `stack` pieces, and lays it into the first free slot. Stacks
+    /// are named by what they hold, not by their place, which another command may have changed by now.
+    pub fn split(&mut self, item: ItemId, stack: u32, amount: u32) -> Result<(), Refusal> {
+        if amount == 0 || amount >= stack {
+            return Err(Refusal::Invalid {});
+        }
+        let from = self.slots.iter().position(|s| *s == Some(Stack { item, amount: stack }));
+        let from = from.ok_or(Refusal::NotEnoughItems {})?;
+        let free = self.slots.iter().position(Option::is_none).ok_or(Refusal::NoRoom {})?;
+        self.slots[from] = Some(Stack { item, amount: stack - amount });
+        self.slots[free] = Some(Stack { item, amount });
+        Ok(())
+    }
+
     /// Makes the bag larger or smaller. What lies in a place that goes moves to a free one;
     /// refused when there is none.
     pub fn resize(&mut self, slots: u16) -> Result<(), Refusal> {
