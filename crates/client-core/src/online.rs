@@ -895,6 +895,14 @@ impl Online {
                     self.impossible(view);
                 }
             }
+            ServerMessage::Skyline { list } => {
+                let known =
+                    |t: &ff_protocol::TallSeen| view.content.machine(t.machine).is_some() && view.in_the_world(t.pos);
+                if !list.iter().all(known) {
+                    return self.impossible(view);
+                }
+                view.skyline = list;
+            }
             ServerMessage::Drifts { list } => {
                 let known = |d: &ff_protocol::DriftSeen| {
                     view.content.item(d.item).is_some() && view.in_the_world(d.from) && view.in_the_world(d.to)

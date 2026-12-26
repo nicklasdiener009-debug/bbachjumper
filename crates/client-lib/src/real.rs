@@ -734,7 +734,14 @@ fn around(client: &Client) -> map::Around {
             way: vec![],
         })
     });
+    let at_home = client.land().great_clock().is_some();
+    let shares = client.progress().great_shares.iter().filter(|s| at_home && s.built > 0);
+    let clocks = shares.map(|s| {
+        let home = client.land().start(s.team);
+        map::TeamClock { x: metres(home.x), z: metres(home.z), built: s.built, own: s.team == client.team() }
+    });
     map::Around {
+        clocks: clocks.collect(),
         me: somebody("", me.feet[0], me.feet[2], me.turn),
         team: team.collect(),
         points: client.points().iter().map(|p| somebody(&p.name, p.pos.x.into(), p.pos.z.into(), 0)).collect(),

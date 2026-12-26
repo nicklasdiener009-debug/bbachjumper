@@ -19,7 +19,7 @@ use ff_content::{
 use ff_hands::{Section, What};
 use ff_protocol::{
     BodyNews, CallSeen, CartTrip, End, FindSeen, JoinCode, MarkSeen, Mate, Moving, OfferSeen, RaidReport, RaidSight,
-    Swing, TeamCount, TeamNews, WallStoreSeen, LOOK_UP_DEGREES,
+    Swing, TallSeen, TeamCount, TeamNews, WallStoreSeen, LOOK_UP_DEGREES,
 };
 use ff_terrain::{Cleared, Felled, Map};
 use std::collections::{BTreeMap, BTreeSet};
@@ -389,6 +389,8 @@ pub struct View {
     pub parcels: BTreeMap<EntityId, Parcel>,
     pub outlines: BTreeMap<EntityId, Outline>,
     pub drifts: Vec<Drift>,
+    /// The tall buildings of all teams, however far.
+    pub skyline: Vec<TallSeen>,
     /// On the made-up land without a server, where everything is set up at once.
     pub alone: bool,
     /// The old machines the team has learned from, by x and z.
@@ -482,6 +484,7 @@ impl View {
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
             drifts: vec![],
+            skyline: vec![],
             alone: false,
             searched: BTreeSet::new(),
             searching: None,
@@ -536,6 +539,7 @@ impl View {
         self.parcels = fresh.parcels;
         self.outlines = fresh.outlines;
         self.drifts = fresh.drifts;
+        self.skyline = fresh.skyline;
         (self.unlocks, self.progress) = (fresh.unlocks, fresh.progress);
         (self.party, self.round) = (None, None);
         self.empty_chests.clear();

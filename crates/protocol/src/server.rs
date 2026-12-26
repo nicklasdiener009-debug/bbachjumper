@@ -17,6 +17,9 @@ const MOST_PIECES: usize = 48;
 const MOST_ENTRIES: usize = 4096;
 /// Loads of logs of one team in the rivers: a hundred, and all sorts of the last one.
 pub const MOST_DRIFTS: usize = 256;
+/// Tall buildings in `Skyline`: of one team, and of all.
+pub const MOST_TALL_OF_TEAM: usize = 64;
+pub const MOST_TALL: usize = 512;
 /// More bedrolls than any content lets a team have.
 const MOST_BEDS: usize = 32;
 const MOST_BODIES: usize = 128;
@@ -187,6 +190,9 @@ messages! {
         62 Outlines { list: Vec<OutlineSeen>, gone: Vec<EntityId> } Reliable LIST_BYTES;
         /// All logs of the own team in the rivers, whenever that changes.
         63 Drifts { list: Vec<DriftSeen> } Reliable 16 * 1024;
+        /// The tall buildings of all teams, seen from any distance, whenever that changes: which
+        /// kind and where it stands, and nothing of its state or what is in it.
+        64 Skyline { list: Vec<TallSeen> } Reliable LIST_BYTES;
         /// What somebody says, as in `ClientMessage::Voice`. `here`: on the same map, so `player` is one of
         /// the bodies there; else it is only a number to tell them apart by. `name` comes with the first ones and then now and again, else it is empty.
         60 Voice { player: PlayerId, here: bool, mate: bool, number: u16, name: String, sound: Vec<u8> } Lossy 320;
@@ -469,6 +475,17 @@ wire_struct! {
 }
 
 wire_struct! {
+    #[derive(Copy)]
+    pub struct TallSeen {
+        pub entity: EntityId,
+        pub machine: MachineId,
+        /// The middle of its floor.
+        pub pos: Pos,
+        pub turn: u8,
+    }
+}
+
+wire_struct! {
     pub struct OutlineSeen {
         pub entity: EntityId,
         pub kind: BuildKind,
@@ -640,6 +657,8 @@ wire_struct! {
     pub struct TeamShare {
         pub team: TeamId,
         pub pct: u8,
+        /// Stages it has completed: what stands over its home.
+        pub built: u8,
     }
 }
 
@@ -950,6 +969,7 @@ impl ServerMessage {
                 list.len() + gone.len() <= MOST_ENTRIES && list.iter().all(|o| o.fitted.len() <= MOST_ENTRIES)
             }
             Self::Drifts { list } => list.len() <= MOST_DRIFTS,
+            Self::Skyline { list } => list.len() <= MOST_TALL && list.iter().all(|t| t.turn < 4),
             Self::TradeOffers { list } => list.len() <= MOST_ENTRIES,
             Self::Rides { list, .. } => list.len() <= MOST_BODIES && list.iter().all(|m| m.health_pct <= 100),
             Self::Events { list } => {
