@@ -21,9 +21,11 @@ mod caches;
 mod calls;
 mod carried;
 mod carts;
+mod clockhound;
 mod commands;
 mod crests;
 mod danger;
+mod deeds;
 mod defences;
 mod fights;
 mod finds;
@@ -128,6 +130,7 @@ pub struct World {
     wild: ff_animals::Wild,
     beasts: beasts::Beasts,
     hounds: hounds::Hounds,
+    clock_hounds: BTreeMap<EntityId, clockhound::ClockHound>,
     carts: Carts,
     fights: Fights,
     folk: folk::AllFolk,
@@ -160,6 +163,7 @@ pub struct World {
     guests: guests::Guests,
     carried: std::collections::BTreeMap<ff_api::TripId, carried::Carried>,
     homecomings: std::collections::BTreeMap<PlayerId, travel::Homecoming>,
+    deeds: deeds::DeedBook,
     contracts: orders::Contracts,
     villages: village::AllVillages,
     expedition: Option<round::Expedition>,
@@ -231,6 +235,7 @@ impl World {
             guests: Default::default(),
             carried: Default::default(),
             homecomings: Default::default(),
+            deeds: Default::default(),
             contracts: Default::default(),
             villages: Default::default(),
             expedition: None,
@@ -238,6 +243,7 @@ impl World {
             stray_comes: None,
             beasts: Default::default(),
             hounds: Default::default(),
+            clock_hounds: Default::default(),
             looks: BTreeMap::new(),
             travel: None,
             marks: BTreeMap::new(),
@@ -261,6 +267,7 @@ impl World {
     fn advance_by_one(&mut self) {
         let before = self.expedition.as_ref().map(|_| self.bodies().map(|(id, p)| (id, p.pos)).collect());
         self.set_paces();
+        self.clock_hounds_step();
         let mut carried = self.ride();
         for player in self.fights.held() {
             if let Some(p) = self.players.get(player) {

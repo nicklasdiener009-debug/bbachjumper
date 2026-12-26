@@ -24,30 +24,67 @@ def leaves(x, y, z, r, count, seed, surface="oak_green"):
     finish(raw(points, faces), surface, None, 0)
 
 
-def cloth(x0, x1, z_top, drop, y, surface="linen", swallow=True):
-    """A hanging cloth with a shallow fold, ending in two tails."""
-    n = 10
+def cloth(wide, z_top, straight, point, y, surface="linen"):
+    """A banner's cloth: a shallow shell 1 cm thick that hangs in soft folds, its lower end a pointed arch turned over.
+    Returns its lower line at x and how far the folds carry it forward at a place."""
+    across, down = 20, 10
+    low = lambda x: z_top - straight - point * math.sin(1.25 * (1 - min(1.0, abs(x) / (wide / 2)))) / math.sin(1.25)
+    fold = lambda x, z: y + .022 * math.sin(x / wide * 5 * pi) * min(1.0, (z_top - z) / .7)
     points, faces = [], []
-    for i in range(n + 1):
-        t = i / n
-        x = x0 + (x1 - x0) * t
-        low = z_top - drop + (.22 * (1 - abs(2 * t - 1)) if swallow else 0)
-        fold = .035 * math.sin(3 * pi * t)
-        points += [(x, y + fold * .2, z_top), (x, y + fold, low)]
-    for i in range(n):
-        a = 2 * i
-        faces += [(a, a + 1, a + 3, a + 2), (a + 2, a + 3, a + 1, a)]
+    for side in (-.005, .005):
+        for i in range(across + 1):
+            x = -wide / 2 + wide * i / across
+            for j in range(down + 1):
+                z = z_top + (low(x) - z_top) * j / down
+                points.append((x, fold(x, z) + side, z))
+    n = down + 1
+    half = (across + 1) * n
+    for i in range(across):
+        for j in range(down):
+            a = i * n + j
+            faces.append((a, a + 1, a + n + 1, a + n))
+            faces.append((half + a + n, half + a + n + 1, half + a + 1, half + a))
+    edge = [i * n for i in range(across + 1)] + [across * n + j for j in range(1, down + 1)]
+    edge += [i * n + down for i in range(across - 1, -1, -1)] + [j for j in range(down - 1, 0, -1)]
+    faces += [(a, b, half + b, half + a) for a, b in zip(edge[1:] + edge[:1], edge)]
     finish(raw(points, faces), surface, None, 0)
+    return low, fold
+
+
+def emblem(z, y, s):
+    """The team's mark: a gear under a pointed arch, in leather and bronze, on the side s of the cloth."""
+    off = y + s * .034
+    inner = [(-.21, -.36)] + [(a, b) for a, b in pointed(.42, 0, 10, 1.05)] + [(.21, -.36)]
+    plate("leather", flat(inner), .010, (0, y + s * .026, z), X90, edge=.002)
+    sweep("bronze", [(a, off, b + z) for a, b in flat(inner)], circle(.013, 8), closed=True)
+    gear("brass", 16, .023, .022, (0, off + s * .006, z - .07), X90, spokes=6, bore=.028, hub=.05)
+    rivet((0, off + s * .045, z - .07), towards((0, s, 0)), .030)
 
 
 def banner(x, y):
+    """A banner on its own post: the cloth hangs from a yard in front of the post and ends in a pointed arch."""
     with placed((x, y, 0)):
-        post(0, 0, 0, 3.4, .14, stone=.20)
-        rod("iron_forged", (-.05, 0, 3.25), (.95, 0, 3.25), .022, 8)
-        sweep("iron_forged", bent([(.05, 0, 2.80), (.45, 0, 3.05), (.62, 0, 3.23)], .1, 5), circle(.014, 8))
-        cloth(.14, .90, 3.22, 1.55, -.01)
-        plate("bronze", circle(.15, 24), .012, (.52, -.06, 2.62), X90, holes=[circle(.05, 12)[::-1]], edge=.002)
-        lathe("bronze", [(0, 0), (.06, .05), (.02, .11), (0, .20)], (0, 0, 3.40), sides=10)
+        post(0, .07, 0, 3.40, .12, stone=.20)
+        rod("oak_dark", (-.47, -.035, 3.20), (.47, -.035, 3.20), .032, 14)
+        for s in (-1, 1):
+            lathe("bronze", [(0, 0), (.036, 0), (.040, .022), (.022, .036), (.028, .052), (0, .068)], (s * .455, -.035, 3.20), turned(0, s * pi / 2, 0), sides=12)
+            sweep("iron_forged", bent([(s * .06, -.01, 2.86), (s * .30, -.02, 3.00), (s * .40, -.035, 3.175)], .1, 5), circle(.012, 8))
+        box("iron_forged", (.15, .15, .075), (0, .07, 3.20), edge=.008)
+        low, fold = cloth(.76, 3.12, 1.55, .36, -.075)
+        for px in (-.33, -.11, .11, .33):                # leather loops over the yard
+            sweep("leather", [(px, -.085, 3.09), (px, -.078, 3.205), (px, -.035, 3.245), (px, .006, 3.20), (px, -.06, 3.11)], [(-.026, -.004), (.026, -.004), (.026, .004), (-.026, .004)])
+        for s in (-1, 1):                                # hems sewn along its edges
+            line = [(px, fold(px, z) - .007, z) for px, z in [(s * .348, 3.09 + (low(s * .348) + .045 - 3.09) * j / 10) for j in range(11)]]
+            line += [(px, fold(px, low(px) + .045) - .007, low(px) + .045) for px in (s * .348 * (1 - i / 8) for i in range(1, 9))]
+            sweep("leather", line, circle(.012, 6))
+        line = [(px, fold(px, 3.085) - .007, 3.085) for px in (-.36 + .72 * i / 20 for i in range(21))]
+        sweep("leather", line, circle(.014, 6))
+        emblem(2.36, -.075, -1)
+        lathe("bronze", [(0, -.085), (.030, -.045), (.014, -.018), (.022, 0), (0, .022)], (0, fold(0, low(0)), low(0) - .012), sides=10)
+        with placed((0, .07, 3.40)):                     # the head of the post: a gear and a point
+            lathe("bronze", [(0, 0), (.065, .012), (.022, .045), (0, .048)], (0, 0, 0), sides=12)
+            gear("bronze", 12, .012, .022, (0, 0, .11), X90, spokes=0, bore=.015)
+            lathe("bronze", [(0, .17), (.022, .175), (0, .20)], (0, 0, 0), sides=8)
 
 
 def pennants(x, y):

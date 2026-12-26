@@ -4,10 +4,10 @@
 use crate::fine;
 use crate::kit::*;
 use crate::look::*;
+use crate::measured;
 use crate::{Door, Next, Want};
-use egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Stroke, Ui, Vec2};
+use egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Ui, Vec2};
 use serde_json::{json, Value};
-use std::f32::consts::TAU;
 
 /// A hiccup shorter than this is never mentioned.
 const PATIENCE: f64 = 0.8;
@@ -55,11 +55,11 @@ impl Link {
             let seen = ((now - since - PATIENCE) / 0.3).clamp(0.0, 1.0) as f32;
             let on = plate(&p, screen, vec2(430.0, 78.0), seen);
             let p = faded(&p, seen);
-            searching(&p, on.left_center() + vec2(42.0, 0.0), 17.0, now);
+            searching(&p, on.left_center() + vec2(42.0, 0.0), 22.0, now);
             let left = on.left() + 82.0;
             let before = yes(&self.now["before"]);
             let title = if before { kit.say("link.lost") } else { looking(kit, &self.now) };
-            kit.write(&p, pos2(left, on.top() + 25.0), Align2::LEFT_CENTER, &title, 19.0, fine::NAME, Weight::Bold);
+            kit.write(&p, pos2(left, on.top() + 25.0), Align2::LEFT_CENTER, &title, 19.0, HEAD, Weight::Bold);
             let try_ = trying(kit, &self.now, "link.lost_trying", "link.lost_again");
             let line = if before { format!("{try_} {}", kit.say("link.lost_calm")) } else { try_ };
             kit.write(&p, pos2(left, on.top() + 50.0), Align2::LEFT_CENTER, &line, SMALL, TEXT, Weight::Regular);
@@ -69,7 +69,7 @@ impl Link {
             let p = faded(&p, seen);
             fine::tick(&p, on.left_center() + vec2(30.0, 0.0), 18.0);
             let at = on.left_center() + vec2(54.0, 0.0);
-            kit.write(&p, at, Align2::LEFT_CENTER, &kit.say("link.back"), BODY, fine::NAME, Weight::Bold);
+            kit.write(&p, at, Align2::LEFT_CENTER, &kit.say("link.back"), BODY, HEAD, Weight::Bold);
         }
         None
     }
@@ -80,18 +80,24 @@ impl Link {
 pub fn page(ui: &mut Ui, kit: &Kit, place: Rect, link: &Value, play: bool) -> Option<Next> {
     let ended = link["state"] == "ended";
     let before = yes(&link["before"]);
-    fine::window(ui.painter(), place);
     let p = ui.painter();
     let sign = pos2(place.center().x, place.top() + 74.0);
     let title = if ended {
         fine::seal(p, sign, 44.0);
         kit.say(if before { "link.ended" } else { "link.not_in" })
     } else {
-        searching(p, sign, 30.0, ui.input(|i| i.time));
+        // While it looks, one line across the foot of the screen.
+        let screen = ui.ctx().content_rect();
+        searching(
+            p,
+            pos2(screen.center().x, screen.bottom() - 26.0),
+            screen.width() / 2.0 - 72.0,
+            ui.input(|i| i.time),
+        );
         looking(kit, link)
     };
     let at = pos2(place.center().x, place.top() + 144.0);
-    kit.write(p, at, Align2::CENTER_CENTER, &title, 30.0, HEAD, Weight::Title);
+    kit.write(p, at, Align2::CENTER_CENTER, &title, 34.0, HEAD, Weight::Fell);
     let line = if ended {
         let key = format!("link.why.{}", text_of(&link["why"]));
         match text_of(&link["text"]) {
@@ -145,15 +151,14 @@ fn trying(kit: &Kit, link: &Value, now: &str, later: &str) -> String {
     kit.words.with(later, &[("n", &kit.words.number(wait, 0))])
 }
 
-/// A dial with a light that goes round.
-fn searching(p: &Painter, middle: Pos2, radius: f32, time: f64) {
-    fine::dial(p, middle, radius, radius / 7.5, 0.0, GOLD);
-    let start = (time * 2.4) as f32 % TAU;
-    let way = (0..=16).map(|i| {
-        let a = start + i as f32 / 16.0 * 1.3;
-        middle + vec2(a.sin(), -a.cos()) * radius
-    });
-    p.add(egui::Shape::line(way.collect(), Stroke::new(radius / 7.5, GOLD)));
+/// A measured line, `half` to both sides, with a stroke of chalk that travels along it.
+fn searching(p: &Painter, middle: Pos2, half: f32, time: f64) {
+    let from = middle - vec2(half, 0.0);
+    measured::rule(p, from, 2.0 * half, 12, 4.0, 0.45, false);
+    let long = half * 0.22;
+    let at = (time * 0.45).fract() as f32 * (2.0 * half + long) - long;
+    let ends = |x: f32| from + vec2(x.clamp(0.0, 2.0 * half), 0.0);
+    measured::line(p, ends(at), ends(at + long), measured::STROKE, measured::CHALK, false);
     p.ctx().request_repaint();
 }
 
@@ -167,7 +172,7 @@ fn faded(p: &Painter, seen: f32) -> Painter {
 fn plate(p: &Painter, screen: Rect, size: Vec2, seen: f32) -> Rect {
     let on = Rect::from_min_size(pos2(screen.center().x - size.x / 2.0, screen.top() + 22.0), size);
     let p = faded(p, seen);
-    p.rect(on, 0.0, fine::DEEP.gamma_multiply(0.93), fine::line(&p, 0.8), egui::StrokeKind::Inside);
-    p.rect_stroke(on.shrink(4.0), 0.0, fine::line(&p, 0.35), egui::StrokeKind::Inside);
+    let shadow = egui::epaint::Shadow { offset: [0, 0], blur: 40, spread: 8, color: measured::shade(0.9) };
+    p.add(shadow.as_shape(on, 8.0));
     on
 }

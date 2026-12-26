@@ -244,6 +244,8 @@ wire_struct! {
         /// What the own raiders had in their hands and didn't bring home.
         pub dropped: Vec<RaidLoot>,
         pub walls_broken: u32,
+        /// Pieces of wall that the own team broke at those it raided.
+        pub walls_there: u32,
         /// How much faster the high tiers of the team run now, and for how many more days of play.
         pub bonus_pct: u8,
         pub bonus_days: u8,
@@ -453,6 +455,23 @@ wire_struct! {
         pub traits: (u8, u8, u8),
         /// A foal: nobody rides or loads it yet.
         pub young: bool,
+        /// Only of a clockwork hound.
+        pub hound: Option<HoundSeen>,
+    }
+}
+
+wire_struct! {
+    /// What can be seen of what a clockwork hound has in mind.
+    #[derive(Copy)]
+    pub struct HoundSeen {
+        /// Whom it belongs with.
+        pub minder: Option<PlayerId>,
+        /// 0 it stays, 1 it follows, 2 it fetches.
+        pub order: u8,
+        /// What is left of its spring, in percent. At 0 it stands still.
+        pub wound_pct: u8,
+        /// It stands and growls.
+        pub growls: bool,
     }
 }
 

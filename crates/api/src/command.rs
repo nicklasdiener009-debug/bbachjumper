@@ -1,5 +1,5 @@
 use crate::{Arrival, Barter, DepositId, EntityId, Filter, PlayerId, PortRef, RouteStop, Size, TeamId, TripId};
-use ff_base::{wire_enum, Bad, Pos, Reader, Wire};
+use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, Wire};
 use ff_content::{ClockId, Guild, ItemId, MachineId, RecipeId, StageId, StructureId, Trade, TransportId, UnlockId};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -155,6 +155,9 @@ wire_enum! {
         14 Buy { market: EntityId, item: ItemId, amount: u32 },
         /// Empties the queue of `CraftByHand`. What has been begun is still finished.
         15 StopCrafting {},
+        /// Puts the own bag, or a chest of the team, in this order: the items in `order` first,
+        /// the rest after them as they lay. It only moves stacks, and lasts.
+        94 Arrange { entity: Option<EntityId>, order: Vec<ItemId> },
         /// How fast a machine works, in percent. Faster takes more power than it gives.
         16 SetSpeed { entity: EntityId, speed: u8 },
         /// Puts the broken safety pin of a shaft network back, at a generator or gearbox.
@@ -298,6 +301,9 @@ wire_enum! {
         /// On an expedition: lays something out of the bag on the ground at the player's feet. What was found is for
         /// anybody; what was brought is only for its owner until their trip is over.
         82 DropItems { item: ItemId, amount: u32 },
+        /// A hand on a clockwork hound of the own team, within reach: it is wound up when it has nearly run down, else
+        /// it follows, or stays. `CallHorse` sends one that follows for what lies around, or calls it.
+        100 Heel { hound: EntityId },
     }
 }
 
@@ -353,6 +359,23 @@ wire_enum! {
         /// Told to a round before a group of this team is admitted: the kinds of things that its players have asked
         /// for at the gate, as the loot tables count them, from 1.
         34 TeamWants { team: TeamId, kinds: Vec<u8> },
+        /// What a raider of this world did in the other one, as the ledger has it from there. It comes just before
+        /// `TripEnded`. Heard twice, it counts once.
+        35 RaidedThere { trip: TripId, deeds: Deeds },
+        36 NeverWent { trip: TripId },
+    }
+}
+
+wire_struct! {
+    /// What a raider did on a trip to another world. That world says so when it closes the trip, never a client.
+    #[derive(Copy, Default)]
+    pub struct Deeds {
+        /// They really attacked the base, and did not just stand outside.
+        pub attacked: bool,
+        /// They fell, or their body was taken for lost, while the raid went on: they are out of it.
+        pub fell: bool,
+        /// Pieces of wall that broke under their blow.
+        pub walls: u32,
     }
 }
 

@@ -107,7 +107,7 @@ MACH = {
 "raid_gate": ("Raid Gate",3,"special",(800,900,400),0,0,0,0,0,"4 pumped_heart, 20 steel_frame, 10 vault_rib",G(note="Suggestion: raids start here, at about 30 hours.")),
 "goose_pen": ("Goose Pen",3,"storage",(500,200,500),0,1,0,0,0,"20 timber_frame, 20 iron_wire, 20 fodder",G(slots=1,note="Geese call when a stranger comes near. They eat fodder.")),
 "kennel": ("Guard Kennel",4,"storage",(600,300,600),0,1,0,0,0,"20 carved_oak, 10 iron_grate, 20 leather",G(slots=1,note="Two hounds come out for raiders and hold them. They smell whoever carries a key part, and eat fodder.")),
-"clockwork_guard": ("Clockwork Guard",5,"special",(120,220,120),0,0,0,0,0,"1 guard_body, 4 gilt_brass",{}),
+"clockwork_guard": ("Clockwork Guard",5,"special",(120,220,120),0,0,0,0,0,"1 guard_body, 4 gilt_brass",G(note="Fights raiders who come into its sight, and in peace the strays of the night.")),
 "homing_stone": ("Homing Stone",5,"special",(150,200,150),0,0,0,0,0,"1 homing_core, 2 marble_slab",G(note="Brings a defender home from a raid at once.")),
 "portal": ("World Portal",5,"special",(1800,2000,600),2000000,0,0,0,0,"12 portal_keystone, 40 steel_frame",G(shaft="in")),
 }
@@ -173,6 +173,7 @@ for sec, c, n in rows("recipes.txt"):
     if outs[0]["item"] == i:
         items[i] = {"id":i,"name":name,"form":"liquid" if liq else "solid","stage":SID[st-1],"category":"liquid" if liq else CAT[m]}
         if not liq: items[i]["stack"] = 1 if m=="masters_hall" else 50 if m=="grand_workshop" or i=="goods_cart" else 100
+        if i=="folded_hound": items[i]["stack"] = 1
         if i in TREAT: items[i].update(category="treatment", stack=20)
         if i in FARE: items[i].update(category="food", stack=20)
         if i == "casting_salt": items[i].update(category="reagent")   # used up by spells
@@ -233,6 +234,7 @@ for n,(nm,st,w,cost,gc) in enumerate([("Oak Driveshaft",1,200000,"2 plank, 1 peg
 tr("cargo_rope","Hand Cart",1,"hand_cart","10 plank, 4 peg, 2 iron_strap",speed_cm_per_s=400,slots=24,note="Pushed by a player. A chest on wheels.")
 tr("riding_horse","Riding Horse",1,"mount","4 linen_cloth, 8 rope, 2 iron_strap, 10 fodder",speed_cm_per_s=1400,slots=12,note="One player rides it, and this is its gallop. The places are its saddlebags. Riding costs no fodder.")
 tr("skiff","River Skiff",1,"skiff","20 plank, 8 peg, 4 rope, 2 iron_strap",speed_cm_per_s=700,slots=30,note="Rowed by one player, and set down on water. On land it is only pushed.")
+tr("clockwork_hound","Clockwork Hound",4,"hound","1 folded_hound",speed_cm_per_s=850,slots=8,note="Walks by itself with whoever set it down, carries a little, fetches what lies around and growls at foes.")
 tr("cart","Horse Cart",2,"cart","1 goods_cart, 10 rope",speed_cm_per_s=800,slots=40)
 tr("rail_cart","Rail Cart",3,"rail","2 goods_cart, 4 steel_frame, 4 gearbox",speed_cm_per_s=1800,slots=44,tank_l=16000,note="Per wagon.")
 tr("boat","River Barge",4,"boat","10 steel_frame, 40 sealed_canvas, 20 tarred_rope, 40 carved_oak",speed_cm_per_s=1000,slots=120,tank_l=60000)
@@ -266,8 +268,8 @@ STRUCT = {  # kind, stage, health, pieces a day from the Wall Store. Building pi
  "bound_wall": ("Iron-Bound Wall","wall",3,(400,600,140),2400,"4 brick_panel, 3 steel_plate, 4 cut_stone",{'brick': 12, 'steel_plate': 3},"One 4 m piece."),
  "bastion_wall": ("Bastion Wall","wall",4,(400,800,200),2800,"6 brick_panel, 1 steel_frame, 2 crucible_steel",{'cut_stone': 6, 'crucible_steel': 1},"One 4 m piece."),
  "battlement": ("Battlement","wall",2,(400,180,40),900,"6 cut_stone, 2 mortar",{},"Chest high, with two gaps to shoot through. Makes the top of a tower."),
- "spike_bed": ("Spike Bed","trap",3,(200,10,200),100,"2 plank, 8 nail, 2 iron_strap",{},"Wounds a raider who steps on it. A plank laid over it makes it harmless."),
- "snare": ("Snare","trap",3,(100,10,100),100,"4 rope, 2 iron_strap",{},"Holds a raider where they stand. Wire cutters open it."),
+ "spike_bed": ("Spike Bed","trap",3,(200,10,200),100,"2 plank, 8 nail, 2 iron_strap",{},"Wounds a raider or a stray who steps on it. A plank laid over it makes it harmless."),
+ "snare": ("Snare","trap",3,(100,10,100),100,"4 rope, 2 iron_strap",{},"Holds a raider or a stray where they stand. Wire cutters open it."),
  "gravel_path": ("Gravel Path","floor",3,(400,10,400),500,"12 slag, 4 mortar",{},"Steps on it can be heard."),
  "portcullis": ("Portcullis","gate",4,(400,500,60),2400,"4 iron_grate, 2 gearbox, 6 iron_chain",{'iron_bar': 2},""),
  "tripwire": ("Tripwire with Bells","alarm",3,(400,50,20),50,"1 tripwire_set",{},""),

@@ -7,6 +7,7 @@ mod figure;
 mod fine;
 pub mod kit;
 pub mod look;
+pub mod measured;
 mod record;
 pub mod relief;
 pub mod screens;
@@ -94,6 +95,8 @@ pub enum Want {
     Paste,
     /// This goes into the clipboard.
     Copy(String),
+    /// Do what the key of this action of `FFKeys.cpp` does.
+    Act(&'static str),
     /// Something was pressed: play this sound of `crates/sound/data/sounds.json`.
     Sound(&'static str),
 }
@@ -194,6 +197,8 @@ pub enum Screen {
     Team,
     /// The chat of the team.
     Chat,
+    /// Everything with a key of its own, for a controller.
+    Pages,
     /// What one can show with the body.
     Gestures,
     /// The main menu, before any world.
@@ -230,6 +235,7 @@ impl Screen {
             Self::WallStore(_) => "Screen.WallStore",
             Self::Chat => "Screen.Chat",
             Self::Gestures => "Screen.Gestures",
+            Self::Pages => "Screen.Pages",
             Self::Start => "Screen.Start",
         }
     }
@@ -252,6 +258,7 @@ impl Screen {
             "map" => Some(Self::Map),
             "chat" => Some(Self::Chat),
             "gestures" => Some(Self::Gestures),
+            "pages" => Some(Self::Pages),
             "planner" => Some(Self::Planner),
             "blueprints" => Some(Self::Blueprints),
             "settings" => Some(Self::Settings),
@@ -326,6 +333,8 @@ pub struct Menus {
     near: Value,
     /// The player pointed; told with the next frame.
     pointing: bool,
+    /// The player chose to eat from the list of everything; done with the next frame.
+    eating: bool,
     planner: Planner,
     blueprints: Blueprints,
     raid: Raid,
@@ -370,8 +379,9 @@ impl Menus {
             look: Look::new(&ctx),
             words,
             spoken: Default::default(),
+            making: vec![],
+            use_key: "E".into(),
             clicked: Default::default(),
-            rail: Default::default(),
             top: Default::default(),
         };
         ctx.global_style_mut(style);
@@ -406,6 +416,7 @@ impl Menus {
             chat: Chat::default(),
             near: Value::Null,
             pointing: false,
+            eating: false,
             later: vec![],
             planner: Planner::default(),
             blueprints: Blueprints::default(),
@@ -458,7 +469,7 @@ impl Menus {
             Screen::Chat => self.chat = Chat::default(),
             Screen::Planner => self.planner.opened(),
             Screen::Blueprints => self.blueprints.opened(),
-            Screen::Settings | Screen::Gestures => {}
+            Screen::Settings | Screen::Gestures | Screen::Pages => {}
             Screen::Friends => self.friends = Friends::default(),
             Screen::Raid => self.raid = Raid::default(),
             Screen::Clocks => self.clocks = Clocks::default(),
@@ -467,6 +478,27 @@ impl Menus {
             Screen::WallStore(entity) => self.wall_store = WallStore::about(entity),
             Screen::Bag => self.bag.turn_to(None),
             Screen::Chest(entity) => self.bag.turn_to(Some(entity)),
+        }
+    }
+
+    /// The eating key, during play: eats or drinks out of the bag, see [`screens::trades::next_fare`].
+    pub fn eat(&mut self, door: &mut dyn Door) {
+        if self.open.is_some() {
+            return;
+        }
+        let about = door.ask(&json!({"ask": "trades"}));
+        let Some(fare) = screens::trades::next_fare(kit::list(&about["fare"])) else {
+            self.notice = (self.kit.say("bag.nothing_to_eat"), self.now + NOTICE);
+            return;
+        };
+        let item = kit::text_of(&fare["item"]);
+        match door.send(&json!({"do": "eat", "item": item}))["refused"].as_str() {
+            Some(why) => self.refuse(why),
+            None => {
+                let key = if kit::yes(&fare["drink"]) { "bag.drank" } else { "bag.ate" };
+                let name = self.kit.words.name("item", item);
+                self.notice = (self.kit.words.with(key, &[("name", &name)]), self.now + NOTICE);
+            }
         }
     }
 
@@ -521,13 +553,41 @@ impl Menus {
             self.hud.home = Some((news.clone(), None));
             return;
         }
+        if news["what"] == "crafted" {
+            self.made(news["item"].as_str().unwrap_or_default());
+        }
         let subtitles = self.settings.get("subtitles").and_then(Value::as_f64) == Some(1.0);
-        if !subtitles && news["what"].as_str().is_some_and(|w| w.starts_with("caption_")) {
+        let caption = news["what"].as_str().filter(|w| w.starts_with("caption_"));
+        // Most sounds say nothing that has to be read: they have no words.
+        if caption.is_some_and(|w| !subtitles || !self.kit.words.knows(&format!("news.{w}"))) {
             return;
         }
         let Some(line) = self.hud.news.hear(&self.kit.words, news, self.now) else { return };
         if self.open.is_some() && line.mood == screens::news::Mood::Bad {
             self.notice = (line.words, self.now + NOTICE * 2.0);
+        }
+    }
+
+    /// One run of what is made by hand is done: a bench or a machine tells of nothing else.
+    fn made(&mut self, item: &str) {
+        let words = &self.kit.words;
+        let Some(n) = self.kit.making.iter().position(|m| words.product_of(&m.recipe) == item) else { return };
+        self.kit.making[n].done += 1;
+        if self.kit.making[n].done >= self.kit.making[n].times {
+            self.kit.making.remove(n);
+        }
+    }
+
+    /// Keeps count of what was wished to be made by hand: the server tells only of each run that is done.
+    fn keep_count(&mut self, wish: &Value) {
+        match wish["do"].as_str() {
+            Some("craft_by_hand") => self.kit.making.push(kit::Making {
+                recipe: wish["recipe"].as_str().unwrap_or_default().to_owned(),
+                times: wish["times"].as_u64().unwrap_or(1),
+                done: 0,
+            }),
+            Some("stop_crafting") => self.kit.making.clear(),
+            _ => {}
         }
     }
 
@@ -540,6 +600,7 @@ impl Menus {
     pub fn set(&mut self, settings: serde_json::Map<String, Value>, keys: Keys) {
         self.settings = settings;
         self.play.keys = keys.labels;
+        self.kit.use_key = self.play.keys.get("interact").map_or("E", |k| k).to_owned();
         self.names = keys.names;
         self.taken = keys.taken;
         self.waiting = None;
@@ -627,6 +688,9 @@ impl Menus {
         let pixels = (size[0] as f32 / 1280.0).min(size[1] as f32 / 720.0).max(0.5) * self.scale;
         self.now = now;
         self.counter.picture(now);
+        if std::mem::take(&mut self.eating) {
+            self.eat(door);
+        }
         if std::mem::take(&mut self.pointing) {
             if let Some(why) = door.send(&json!({"do": "point"}))["refused"].as_str() {
                 self.refuse(why);
@@ -701,7 +765,7 @@ impl Menus {
             self.record = Default::default();
         } else if self.now - self.record.at >= record::PACE {
             self.record.at = self.now;
-            self.record.take(&door.ask(&serde_json::json!({"ask": "factory"})));
+            self.record.take(&door.ask(&serde_json::json!({"ask": "factory", "for": "record"})));
             let notebook = door.ask(&serde_json::json!({"ask": "notebook"}));
             if let Some(id) = self.record.earn(&notebook["awards"]) {
                 let name = self.kit.say(&format!("award.{id}"));
@@ -736,6 +800,7 @@ impl Menus {
             Some(Screen::WallStore(_)) => self.wall_store.refresh(door),
             Some(Screen::Start) => self.start.refresh(door),
             Some(Screen::Gestures) => self.near = door.ask(&json!({"ask": "talk"})),
+            Some(Screen::Pages) => {}
             None => self.hud.refresh(door, &self.planner.followed, self.now),
         }
     }
@@ -743,7 +808,6 @@ impl Menus {
     fn show(&mut self, ui: &mut Ui) -> Next {
         // Before the game there is nothing to turn to.
         let page = self.open.filter(|s| !self.before && rail::entry(*s).is_some());
-        self.kit.rail.set(page.is_some());
         self.kit.top.set(None);
         if self.open.is_some() {
             // Never from nothing: the first picture already shows where the page is.
@@ -773,6 +837,15 @@ impl Menus {
             Some(Screen::Map) => self.map.show(ui, &self.kit),
             Some(Screen::Chat) => self.chat.show(ui, &self.kit),
             Some(Screen::Gestures) => screens::gestures::show(ui, &self.kit, &self.near),
+            Some(Screen::Pages) => match screens::pages::show(ui, &self.kit) {
+                (Some(action), _) => {
+                    let does = screens::pages::does(action);
+                    self.pointing |= does == screens::pages::Does::Point;
+                    self.eating |= does == screens::pages::Does::Eat;
+                    screens::pages::next(action)
+                }
+                (None, next) => next,
+            },
             Some(Screen::Planner) => self.planner.show(ui, &self.kit),
             Some(Screen::Blueprints) => self.blueprints.show(ui, &self.kit, &self.play.keys),
             Some(Screen::Raid) => self.raid.show(ui, &self.kit),
@@ -875,8 +948,9 @@ impl Menus {
                 if matches!(want, Want::Leave | Want::Home) {
                     // Another world has another stock of machines, and may know nothing of the plan.
                     self.planner.followed = Value::Null;
+                    self.kit.making.clear();
                 }
-                if matches!(want, Want::Hold { .. } | Want::Leave | Want::Home) {
+                if matches!(want, Want::Hold { .. } | Want::Leave | Want::Home | Want::Act(_)) {
                     self.close();
                 }
                 if matches!(want, Want::Copy(_)) {
@@ -886,8 +960,9 @@ impl Menus {
             }
             Next::Wish(wish) => {
                 let answer = door.send(&wish);
-                if let Some(why) = answer["refused"].as_str() {
-                    self.refuse(why);
+                match answer["refused"].as_str() {
+                    Some(why) => self.refuse(why),
+                    None => self.keep_count(&wish),
                 }
                 self.ask(door);
             }
@@ -901,17 +976,17 @@ fn style(s: &mut egui::Style) {
     s.spacing.scroll = egui::style::ScrollStyle::solid();
     s.spacing.scroll.bar_width = 3.0;
     s.spacing.scroll.bar_inner_margin = 5.0;
-    s.spacing.scroll.fade = egui::style::ScrollFadeStyle { strength: 1.0, size: 30.0 };
+    s.spacing.scroll.fade = egui::style::ScrollFadeStyle { strength: 0.0, size: 0.0 };
     s.spacing.tooltip_width = 320.0;
     let v = &mut s.visuals;
     *v = egui::Visuals::dark();
     v.panel_fill = Color32::TRANSPARENT;
-    v.window_fill = Color32::from_rgb(28, 21, 17);
-    v.window_stroke = egui::Stroke::new(1.0, Color32::from_rgb(150, 105, 50));
+    v.window_fill = measured::shade(0.94);
+    v.window_stroke = egui::Stroke::NONE;
     v.extreme_bg_color = Color32::from_rgb(20, 15, 12);
-    v.selection.bg_fill = Color32::from_rgb(130, 72, 24);
+    v.selection.bg_fill = Color32::from_rgb(122, 48, 32);
     v.selection.stroke = egui::Stroke::new(1.0, look::TEXT);
-    v.text_cursor.stroke = egui::Stroke::new(2.0, look::GOLD);
+    v.text_cursor.stroke = egui::Stroke::new(2.0, look::TEXT);
     // A hint in an empty field has to be read, not guessed.
     v.weak_text_color = Some(look::SOFT);
     for (w, tone) in [
@@ -920,11 +995,11 @@ fn style(s: &mut egui::Style) {
         (&mut v.widgets.active, 190),
         (&mut v.widgets.noninteractive, 60),
     ] {
-        let bar = Color32::from_rgb(tone, (f32::from(tone) * 0.72) as u8, (f32::from(tone) * 0.42) as u8);
+        let bar = measured::BONE.gamma_multiply(tone as f32 / 255.0);
         w.bg_fill = bar;
         w.weak_bg_fill = bar;
         w.fg_stroke = egui::Stroke::new(1.0, bar);
         w.bg_stroke = egui::Stroke::NONE;
-        w.corner_radius = egui::CornerRadius::same(4);
+        w.corner_radius = egui::CornerRadius::ZERO;
     }
 }

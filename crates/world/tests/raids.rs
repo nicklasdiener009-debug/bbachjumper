@@ -464,6 +464,144 @@ mod here {
         }
     }
 
+    fn trip_of_zed(number: u32) -> TripId {
+        TripId { home: 9, epoch: 1, counter: number }
+    }
+
+    /// Zed's own world is not here to see it, so this one writes down what he does, for the ledger.
+    #[test]
+    fn what_a_visitor_does_waits_for_their_own_world() {
+        let hard = |c: &mut Content| {
+            c.balance.insert("raid_base_blows".into(), 8);
+            c.balance.insert("raid_ram_health_1".into(), 10);
+        };
+        let (mut g, all) = at_war_with(&[("Eve", 1)], hard);
+        g.conjure(&["plank", "peg", "rope", "iron_bar", "nail", "timber_beam", "iron_strap"]);
+        let a = home(&g, 0);
+        let wall = g.place("timber_wall", a.x + 5000, a.z, 1);
+        from_outside(&mut g, &all, 700);
+        let blows = |g: &mut Game, zed, times: u32| {
+            for _ in 0..times {
+                g.try_as(zed, PlayerCommand::Damage { structure: wall }).unwrap();
+                seconds(g, 1);
+            }
+        };
+        // Five blows and home: that is no attack yet.
+        let zed = visits(&mut g, 700, 1, 1);
+        go(&mut g, zed, a.x + 8000, a.z);
+        blows(&mut g, zed, 5);
+        walk_home(&mut g, zed);
+        assert_eq!(g.w.deeds(trip_of_zed(1)), Deeds::default());
+        server(&mut g.w, ServerCommand::VisitSettled { trip: trip_of_zed(1) }).unwrap();
+        // Back under another number, also after loading: three more are enough.
+        g.w = loaded(&g.w, &g.w.sections()).unwrap();
+        let again = visits(&mut g, 700, 2, 1);
+        assert_ne!(again, zed);
+        go(&mut g, again, a.x + 8000, a.z);
+        blows(&mut g, again, 2);
+        assert_eq!(g.w.deeds(trip_of_zed(2)), Deeds::default());
+        blows(&mut g, again, 1);
+        let mut deeds = Deeds { attacked: true, ..Deeds::default() };
+        assert_eq!(g.w.deeds(trip_of_zed(2)), deeds);
+        while !g.w.raids().is_broken(wall) {
+            blows(&mut g, again, 1);
+        }
+        deeds.walls = 1;
+        g.w = loaded(&g.w, &g.w.sections()).unwrap();
+        assert_eq!(g.w.deeds(trip_of_zed(2)), deeds);
+        // Ada strikes him down.
+        strike(&mut g, all[0], again, |g| g.w.players().get(again).is_none());
+        assert!(g.w.guests().leaving.contains_key(&trip_of_zed(2)));
+        assert_eq!(g.w.deeds(trip_of_zed(2)), Deeds { fell: true, ..deeds });
+        g.w = loaded(&g.w, &g.w.sections()).unwrap();
+        assert_eq!(g.w.deeds(trip_of_zed(2)), Deeds { fell: true, ..deeds });
+        server(&mut g.w, ServerCommand::VisitSettled { trip: trip_of_zed(2) }).unwrap();
+        assert_eq!(g.w.deeds(trip_of_zed(2)), Deeds::default());
+        // Who is only inside when time is up has not fallen.
+        visits(&mut g, 700, 3, 1);
+        raid_is_over(&mut g);
+        seconds(&mut g, 1);
+        assert_eq!(g.w.deeds(trip_of_zed(3)), Deeds::default());
+        assert!(g.w.sections().iter().all(|s| s.id != 55), "nothing is left to say");
+    }
+
+    /// A raid as the lobby numbers it: the hour is in it.
+    const THEIRS: u64 = (HOUR as u64) << 16 | 700;
+
+    /// Ada crosses to a world far away for so many seconds. The trip is open.
+    fn ada_is_away(g: &mut Game, for_seconds: u32) -> TripId {
+        let ada = g.me;
+        g.act(PlayerCommand::Cross { raid: THEIRS });
+        server(&mut g.w, ServerCommand::Depart { player: ada, home: 1, host: 9 }).unwrap();
+        let trip = g.w.trips().unwrap().away(ada).unwrap().trip;
+        server(&mut g.w, ServerCommand::TripOpened { trip }).unwrap();
+        seconds(g, for_seconds);
+        trip
+    }
+
+    #[test]
+    fn home_learns_what_a_raider_did_far_away() {
+        let ends = |trip| ServerCommand::TripEnded { trip, goods: [].into() };
+        let tells = |trip, deeds| ServerCommand::RaidedThere { trip, deeds };
+        let deeds = Deeds { attacked: true, fell: false, walls: 2 };
+        // (told, only once the raid is over, the bonus)
+        for (deeds, late, pct) in
+            [(Deeds::default(), false, 7), (deeds, false, 10), (Deeds::default(), true, 7), (deeds, true, 10)]
+        {
+            let (mut g, all) = at_war(&[]);
+            hour_ahead(&mut g);
+            all.iter().for_each(|p| sign_up(&mut g, *p).unwrap());
+            seconds(&mut g, 20);
+            server(&mut g.w, opens(THEIRS, 0, RAIDING)).unwrap();
+            let over = |g: &mut Game| {
+                while g.w.raids().is_raiding(TeamId(0)) {
+                    g.run(1);
+                }
+            };
+            let trip = ada_is_away(&mut g, 320);
+            if late {
+                over(&mut g);
+                assert_eq!(g.w.raids().bonus_left(TeamId(0)), Some((7, 3)));
+                g.w = loaded(&g.w, &g.w.sections()).unwrap();
+            }
+            // Of somebody else's trip nothing is kept.
+            let before = g.w.sections();
+            server(&mut g.w, tells(TripId { counter: 99, ..trip }, deeds)).unwrap();
+            assert_eq!(g.w.sections(), before);
+            // The server dies between the two commands, and says both again.
+            server(&mut g.w, tells(trip, deeds)).unwrap();
+            g.w = loaded(&g.w, &g.w.sections()).unwrap();
+            assert_eq!(g.w.walls_broken_there(TeamId(0)), 0);
+            for _ in 0..2 {
+                server(&mut g.w, tells(trip, deeds)).unwrap();
+                server(&mut g.w, ends(trip)).unwrap();
+            }
+            over(&mut g);
+            g.w = loaded(&g.w, &g.w.sections()).unwrap();
+            assert_eq!(g.w.raids().bonus_left(TeamId(0)), Some((pct, 3)), "{deeds:?}, late: {late}");
+            assert_eq!(g.w.walls_broken_there(TeamId(0)), deeds.walls);
+        }
+    }
+
+    #[test]
+    fn who_fell_far_away_is_out_of_the_raid() {
+        let (mut g, all) = at_war(&[]);
+        hour_ahead(&mut g);
+        all.iter().for_each(|p| sign_up(&mut g, *p).unwrap());
+        seconds(&mut g, 20);
+        server(&mut g.w, opens(THEIRS, 0, RAIDING)).unwrap();
+        for fell in [false, true] {
+            let trip = ada_is_away(&mut g, 5);
+            let deeds = Deeds { attacked: true, fell, walls: 0 };
+            server(&mut g.w, ServerCommand::RaidedThere { trip, deeds }).unwrap();
+            server(&mut g.w, ServerCommand::TripEnded { trip, goods: [].into() }).unwrap();
+            g.w.apply(&join("Ada", 0)).unwrap();
+            seconds(&mut g, 31);
+            assert_eq!(g.w.raids().fell_in(ff_raids::RaidId(THEIRS), all[0]), fell);
+        }
+        assert_eq!(g.try_as(all[0], PlayerCommand::Cross { raid: THEIRS }), Err(Refusal::NotPossibleHere {}));
+    }
+
     #[test]
     fn one_who_is_left_inside_leaves_their_things() {
         let (mut g, all) = at_war(&[("Eve", 1)]);
@@ -685,6 +823,7 @@ mod here {
         assert_eq!((of(0).by, of(0).walls_broken, of(0).won), (Some(vec!["Eve".into()]), 1, vec![]));
         assert_eq!((of(1).at, of(1).walls_broken, of(1).lost), (Some(vec!["Ada".into()]), 0, vec![]));
         assert_eq!((of(0).lost, of(1).won), (planks.to_vec(), planks.to_vec()));
+        assert_eq!([0, 1].map(|t| again.walls_broken_there(TeamId(t))), [0, 1]);
     }
 
     /// A chest behind a whole wall is out of a raider's reach, however near it is.
@@ -792,7 +931,8 @@ mod here {
         let a = home(&g, 0);
         go(&mut g, eve, a.x, a.z - 1100);
         strike_down(&mut g, eve, ada);
-        seconds(&mut g, 28);
+        // Ada plays alone, so half of the usual 30 seconds.
+        seconds(&mut g, 13);
         assert!(g.w.fights().has_fallen(ada) && raiders(&g) == [eve]);
         seconds(&mut g, 4);
         assert!(!g.w.fights().has_fallen(ada) && g.w.may_hurt(ada, eve));

@@ -34,26 +34,12 @@ SWEEP = math.hypot(WALK, BEHIND)                # radius of the sweep's hook, 3.
 LAG = math.atan2(BEHIND, WALK)                  # the sweep trails by this angle (the horse goes with the clock)
 SWEEP_AT = STAND + LAG                          # direction of the sweep when T is 0
 
-# the house
-SIDES = 8
-APOTHEM = 3.97                                  # middle of the ring beam on each of the eight sides
-CORNER = APOTHEM / math.cos(pi / 8)             # radius on which the posts stand
-BEAM = (2.62, 2.80)                             # ring beam, under and upper side
+# the frame over the ring: four piers on the diagonals, four great ribs that meet over the wheel, two portals
+PIER = 4.45                                     # radius on which the piers stand
+PORTAL = 4.42                                   # x of the two portals that carry the ties (west: the upright shaft)
 TIE_Y, TIE = .42, (2.80, 2.98)                  # two ties run from west to east over the wheel
-EAVE, BEND, OPEN = 4.74, 3.30, 2.12             # edges of the roof: eaves, where it gets steeper, the ring round its open crown
+HUB = (3.84, 4.04)                              # the drum in which the ribs meet, under and upper side
 
-
-def roof(r):
-    """Height of the upper side of the boards at this distance (square to a side)."""
-    high = lambda q: 2.93 + (APOTHEM - q) * .47
-    return high(r) if r <= BEND else high(BEND) - (r - BEND) * .33
-
-
-# the gablet in the west, over the bevel wheels
-GABLE_RIDGE, GABLE_STEEP, GABLE_FRONT, GABLE_HALF = 3.86, 1.2, -4.86, .74
-CUT = .60                                       # half the opening in the main roof below it
-
-
-def valley(r):
-    """Half the width of the gablet where it meets the main roof."""
-    return (GABLE_RIDGE - roof(r)) / GABLE_STEEP
+# the little thatched gable in the west, over the bevel wheels
+GABLE_RIDGE, GABLE_STEEP, GABLE_FRONT, GABLE_HALF = 4.40, 1.25, -4.86, .80
+GABLE_BACK = -3.72

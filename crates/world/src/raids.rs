@@ -46,9 +46,16 @@ struct Here<'a> {
     seen: &'a Seen,
     /// Whoever was seen at this tick or later still belongs to the active ones.
     since: u64,
+    /// Who is in another world on a raid. They are not here, but nobody misses them.
+    out: BTreeSet<PlayerId>,
 }
 
-impl Here<'_> {
+impl<'a> Here<'a> {
+    fn new(players: &'a Players, seen: &'a Seen, since: u64, raids: &Raids) -> Self {
+        // Not whoever lost the line on a raid inside this world: their body still stands there.
+        let gone = |player: &PlayerId| players.get(*player).is_some_and(|p| p.put_away);
+        Self { players, seen, since, out: raids.all_away().filter(gone).collect() }
+    }
     fn count(&self, team: TeamId, which: impl Fn(PlayerId, bool) -> bool) -> u8 {
         let all = self.players.all().filter(|(id, p)| p.team == team && which(*id, p.here));
         all.count().min(255) as u8
@@ -60,10 +67,10 @@ impl People for Here<'_> {
         self.count(team, |id, here| here || self.seen.get(&id).is_some_and(|at| *at >= self.since))
     }
     fn online(&self, team: TeamId) -> u8 {
-        self.count(team, |_, here| here)
+        self.count(team, |id, here| here || self.out.contains(&id))
     }
     fn is_online(&self, player: PlayerId, team: TeamId) -> bool {
-        self.players.get(player).is_some_and(|p| p.here && p.team == team)
+        self.players.get(player).is_some_and(|p| (p.here || self.out.contains(&player)) && p.team == team)
     }
 }
 
@@ -113,7 +120,8 @@ impl RaidHours {
     /// The rules, the raids and who is here, to ask one thing of them.
     fn ask<'a>(&'a mut self, players: &'a Players, now: u64) -> (&'a Rules, &'a mut Raids, Here<'a>) {
         let since = now.saturating_sub(self.rules.active_days.saturating_mul(DAY));
-        (&self.rules, &mut self.raids, Here { players, seen: &self.seen, since })
+        let here = Here::new(players, &self.seen, since, &self.raids);
+        (&self.rules, &mut self.raids, here)
     }
 }
 
@@ -142,7 +150,7 @@ impl World {
         let hours = &self.hours;
         let (hour, starts) = hours.raids.next_hour().unwrap_or_default();
         let since = self.tick().saturating_sub(hours.rules.active_days.saturating_mul(DAY));
-        let here = Here { players: &self.players, seen: &hours.seen, since };
+        let here = Here::new(&self.players, &hours.seen, since, &hours.raids);
         RaidNews {
             hour,
             starts,
@@ -218,6 +226,10 @@ impl World {
         let stage = self.raid_stage(team)?;
         let (rules, raids, here) = self.hours.ask(&self.players, now);
         raids.open(rules, now, Opening { raid: RaidId(raid), team, side, hour, raiders, stage }, &here)?;
+        // What strays did to the guard in peace is not carried into the raid.
+        if side == (RaidSide::Raided {}) {
+            self.watch_rests(team);
+        }
         self.tell_team(team, Event::RaidStarted { raid, side });
         self.report_begins(team, hour, side == RaidSide::Raided {});
         // The raiders of a raid from another world are a team of their own here.
@@ -291,7 +303,10 @@ impl World {
             let (team, event) = match outcome {
                 Outcome::SignUpClosed { team, hour, enough } => (team, Event::SignUpClosed { hour, enough }),
                 Outcome::NoRaid { team, hour } => (team, Event::NoRaid { hour }),
-                Outcome::RaidEnded { raid, team, counted } => (team, Event::RaidEnded { raid: raid.0, counted }),
+                Outcome::RaidEnded { raid, team, counted } => {
+                    self.deeds.known.retain(|(of, ..), _| *of != raid.0);
+                    (team, Event::RaidEnded { raid: raid.0, counted })
+                }
                 Outcome::SentHome { raid, player } => {
                     self.raider_is_out(raid, player, false);
                     continue;
@@ -302,8 +317,13 @@ impl World {
                     continue;
                 }
                 Outcome::Attacked { raid, player } => {
-                    if let Some(m) = self.hours.raiders.matches.get(&raid.0) {
-                        self.hours.raids.attacked_there(RaidId(m.raiding), player);
+                    match self.hours.raiders.matches.get(&raid.0).map(|m| m.raiding) {
+                        // Their own world hears it when their trip is closed.
+                        Some(0) => self.guest_attacked(player),
+                        Some(raiding) => {
+                            self.hours.raids.attacked_there(&self.hours.rules, RaidId(raiding), player);
+                        }
+                        None => {}
                     }
                     continue;
                 }
@@ -393,7 +413,7 @@ impl World {
         let raids = &self.hours.raids;
         let (hour, _) = raids.next_hour().filter(|_| raids.sign_up_closed())?;
         let since = self.tick().saturating_sub(self.hours.rules.active_days.saturating_mul(DAY));
-        let here = Here { players: &self.players, seen: &self.hours.seen, since };
+        let here = Here::new(&self.players, &self.hours.seen, since, raids);
         let teams = raids.bound_teams().filter_map(|team| {
             Some(Bound {
                 team,

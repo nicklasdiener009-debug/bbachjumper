@@ -473,7 +473,7 @@ impl Play {
                         trips.opened(line.trip);
                         return;
                     }
-                    LineState::Closed { home } => home,
+                    LineState::Closed { home } | LineState::Raided { home, .. } => home,
                     LineState::Cancelled {} => &line.brought,
                     LineState::Void {} => &line.owns,
                 };
@@ -603,7 +603,7 @@ fn sum(goods: &NamedGoods, kind: &str) -> u64 {
 fn back(line: &Line, kind: &str) -> u64 {
     match &line.state {
         LineState::Open {} => panic!("{line:?}"),
-        LineState::Closed { home } => sum(home, kind),
+        LineState::Closed { home } | LineState::Raided { home, .. } => sum(home, kind),
         LineState::Cancelled {} => sum(&line.brought, kind),
         LineState::Void {} => sum(&line.owns, kind),
     }

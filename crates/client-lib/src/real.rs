@@ -121,9 +121,11 @@ impl Door for Real<'_> {
         }
         let mut screens = self.known.screens.borrow_mut();
         let asked = if question["ask"] == "lesson" { screens.lesson_machines() } else { BTreeSet::new() };
+        // The look that the menus take every few seconds must not be felt: only what it keeps is worked out.
+        let record = question["for"] == "record";
         match question["ask"].as_str() {
             Some("land") => screens.game.land = land(self.client),
-            Some("map" | "factory") => screens.game.around = around(self.client),
+            Some("map" | "factory") if !record => screens.game.around = around(self.client),
             Some("old_machine") => screens.game.old_machine = old_machine(self.client),
             // A lesson points the way to veins and fields.
             Some("lesson") => {
@@ -161,7 +163,7 @@ impl Door for Real<'_> {
             answer["shown"] = question["show"].as_array().into_iter().flatten().map(one).collect();
             answer["held"] = json!(like(self.client.shown_held()));
         }
-        if question["ask"] == "factory" {
+        if question["ask"] == "factory" && !record {
             answer["roots"] = glance::roots(self.client);
         }
         if question["ask"] == "machine" {
@@ -651,7 +653,7 @@ fn finds(client: &Client) -> Vec<map::Find> {
     client.finds().iter().filter_map(known).collect()
 }
 
-fn calls(client: &Client) -> Vec<map::Call> {
+pub(crate) fn calls(client: &Client) -> Vec<map::Call> {
     let (tick, part) = client.moment();
     let per_second = (ff_base::STEPS_PER_SECOND / ff_base::STEPS_PER_TICK) as f64;
     let until = |at: u64| ((at.saturating_sub(tick) as f64 - f64::from(part)) / per_second).max(0.0);
@@ -888,7 +890,6 @@ fn body(game: &mut Game, client: &Client) {
         cures: cures(t).into_iter().map(str::to_owned).collect(),
         leaves: if t.sets_bone { ["splinted".to_owned()].into() } else { BTreeSet::new() },
         parts: if t.limbs { BODY[LIMBS_FROM..].iter().map(|p| (*p).to_owned()).collect() } else { BTreeSet::new() },
-        ..Default::default()
     };
     game.treatments = content.treatments.iter().map(treatment).collect();
 }
@@ -966,6 +967,7 @@ fn raid_report(content: &Content, r: &ff_client_core::RaidReport) -> ff_screens:
         won: loot(&r.won),
         dropped: loot(&r.dropped),
         walls_broken: r.walls_broken,
+        walls_there: r.walls_there,
         bonus_pct: r.bonus_pct.into(),
         bonus_days: r.bonus_days.into(),
     }
@@ -1327,9 +1329,12 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
         None if kind.kind == MachineKind::Generator => ("waiting", lacks(kind, inside)),
         None => ("waiting", missing()),
     };
-    // One entry for each slot, as the bag has them.
+    // One entry for each slot, as the bag has them, in the order the players put them in.
     let mut holds = vec![];
-    for s in &view.inside {
+    let order = client.order(entity);
+    let mut inside_: Vec<_> = view.inside.iter().collect();
+    inside_.sort_by_key(|s| order.iter().position(|i| *i == s.item).unwrap_or(order.len()));
+    for s in inside_ {
         let most = content.item(s.item).map_or(1, |i| i.stack.max(1));
         let mut left = s.amount;
         while left > 0 {
@@ -1684,6 +1689,15 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             PlayerCommand::SetSkill { skill: skill.number, on: wish["on"] == true }
         }
         "eat" => PlayerCommand::Eat { item: item()? },
+        "arrange" => {
+            let named = |v: &Value| content.find_item(v.as_str()?);
+            let order = wish["order"].as_array().and_then(|o| o.iter().map(named).collect()).ok_or("invalid")?;
+            let entity = match wish["entity"].as_u64() {
+                Some(_) => Some(entity()?),
+                None => None,
+            };
+            PlayerCommand::Arrange { entity, order }
+        }
         "treat" => {
             let part = BODY.iter().position(|p| *p == text("part")).ok_or("invalid")?;
             PlayerCommand::Treat { item: item()?, part: part as u8 }

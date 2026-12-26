@@ -8,6 +8,7 @@ x east, y north, z up, metres from the middle of the footprint at the floor. Ope
 
 ## Horse Mill, 10 x 10 x 5, stage 1
 Source: a horse that walks a ring. Out: shaft west. In: fodder by belt from the south.
+Redesigned 2026-12-26: no wide roof any more. Four traceried oak ribs with pinnacles cross over the open walk and great wheel, with a small thatch cap, a thatched west gable and a pointed fodder gate. Where the text below differs, `horse_mill/` holds.
 - Open pavilion with eight sides: eight oak posts on carved foot stones just outside the walking ring, half pointed braces, a ring beam, a low cone of shingles with a lantern on top. All below z 5.0.
 - In the middle an upright oak post (0.34) in a stone footstep and a bearing in the tie beams. Under the ties sits the great crown wheel: oak felloes with wooden cogs, radius about 1.9, z about 3.3. The sweep, a long oak beam, leaves the post at z 1.9 to the horse, braced by a rod; swingletree and collar at its end.
 - The crown wheel turns a lantern pinion on a lying shaft at z about 3.5 that runs west above the horse's head, to an upright shaft outside the ring (x about -4.55), and that turns the drive shaft at z 1.5 with a bevel pair of 1 : 1. The horse goes round once in 8 turns.

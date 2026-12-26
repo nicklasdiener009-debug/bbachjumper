@@ -73,6 +73,8 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 		}
 		Arm(ArmsTool, ArmsExtra, Fighter.Fight, In->ArmsPose->Now);
 		Arms->SetWorldLocationAndRotation(FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn));
+		// One's own plates fall before one's feet, too.
+		LosePlates(Link, In->OwnPlates, FFPerson::Held(*Sword), FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn), In->Moves.Rest);
 		return;
 	}
 	if (Before <= 0.f)
@@ -102,7 +104,7 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	}
 	UStaticMesh* Mesh = InHand(Link, Now.InHand);
 	const bool bInBoth = Mesh && Now.bCarries;
-	Mesh = Mesh ? Mesh : In->ArmsPose->HasHammer() ? Hammer.Get() : nullptr;
+	Mesh = Mesh ? Mesh : HandTools[int32(In->ArmsPose->Holds())].Get();
 	if (Mesh && ArmsTool->GetStaticMesh() != Mesh)
 	{
 		ArmsTool->SetStaticMesh(Mesh);

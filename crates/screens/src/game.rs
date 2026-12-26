@@ -360,6 +360,8 @@ pub struct RaidReport {
     /// What we had in our hands abroad and didn't bring home.
     pub dropped: Vec<Loot>,
     pub walls_broken: u32,
+    /// And how many we broke at theirs.
+    pub walls_there: u32,
     pub bonus_pct: f64,
     pub bonus_days: f64,
 }

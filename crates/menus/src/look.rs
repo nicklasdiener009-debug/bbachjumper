@@ -1,4 +1,4 @@
-//! Colours, letters and pictures of all screens. `fine.rs` draws what they stand on. Sizes are in
+//! Colours, letters and pictures of all screens. `measured.rs` and `fine.rs` draw with them. Sizes are in
 //! points; a window is always 720 points high.
 
 use crate::figure::Figure;
@@ -15,18 +15,18 @@ pub const fn rgb(hex: u32) -> Color32 {
 }
 
 pub const TEXT: Color32 = rgb(0xEFE6D3);
-pub const SOFT: Color32 = rgb(0xA99C84);
+pub const SOFT: Color32 = rgb(0xB9AE9B);
 /// Headlines.
-pub const HEAD: Color32 = rgb(0xE6C98F);
-/// What the player can act on, and nothing else.
-pub const GOLD: Color32 = rgb(0xF2A93B);
+pub const HEAD: Color32 = rgb(0xEFE6D3);
+/// What the player can act on, and what is theirs.
+pub const GOLD: Color32 = rgb(0xF6E3BC);
 pub const EMBER: Color32 = rgb(0xFF9440);
-/// Text on gold.
-pub const COAL: Color32 = rgb(0x221707);
+/// Dark rims around signs on the world, and words on the pale button.
+pub const COAL: Color32 = rgb(0x1A1613);
 /// Meanings. Never the only sign: a word, a number or an icon always says the same.
-pub const GOOD: Color32 = rgb(0x9CCB74);
-pub const BAD: Color32 = rgb(0xF08A70);
-pub const CALM: Color32 = rgb(0x86B8D8);
+pub const GOOD: Color32 = rgb(0xAFC48C);
+pub const BAD: Color32 = rgb(0xEC8464);
+pub const CALM: Color32 = rgb(0x9DBBC9);
 
 /// Smallest text that stays readable on a 1280 x 720 window and on a MacBook.
 pub const SMALL: f32 = 15.0;
@@ -40,6 +40,8 @@ pub enum Weight {
     Medium,
     Bold,
     Title,
+    /// The names of the measured line, see `measured.rs`.
+    Fell,
 }
 
 impl Weight {
@@ -49,7 +51,8 @@ impl Weight {
                 Self::Regular => "regular",
                 Self::Medium => "medium",
                 Self::Bold => "bold",
-                Self::Title => "title",
+                // Headlines are cut in the same old face as names.
+                Self::Title | Self::Fell => "fell",
             }
             .into(),
         )
@@ -74,6 +77,11 @@ pub struct Look {
     pub figure: Figure,
     /// The same person from close by.
     pub bust: Figure,
+    /// The stroke of red chalk, and a round soft shade; see `measured.rs`.
+    pub chalk: TextureHandle,
+    pub soft: TextureHandle,
+    bench: OnceCell<TextureHandle>,
+    backdrop: OnceCell<TextureHandle>,
 }
 
 /// Pictures of models on one sheet, read when the first of them is seen.
@@ -96,16 +104,34 @@ impl Look {
             models: MODELS.chunks(SHEET * SHEET).map(|files| Models { files, sheet: OnceCell::new() }).collect(),
             figure: Figure::default(),
             bust: Figure::bust(),
+            chalk: ctx.load_texture("chalk", read_png(include_bytes!("../art/chalk.png")), TextureOptions::LINEAR),
+            soft: ctx.load_texture("soft shade", soft(), TextureOptions::LINEAR),
+            bench: OnceCell::new(),
+            backdrop: OnceCell::new(),
         }
+    }
+
+    /// The painted bench that hand work lies on, read when it is first seen.
+    pub fn bench(&self, ctx: &Context) -> &TextureHandle {
+        self.bench.get_or_init(|| {
+            ctx.load_texture("bench", read_png(include_bytes!("../art/bench.png")), TextureOptions::LINEAR)
+        })
+    }
+
+    /// The picture behind the start screen: one of the great machines, rendered from the game's own models.
+    pub fn backdrop(&self, ctx: &Context) -> &TextureHandle {
+        self.backdrop.get_or_init(|| {
+            ctx.load_texture("backdrop", read_png(include_bytes!("../art/backdrop.png")), TextureOptions::LINEAR)
+        })
     }
 
     pub fn has_icon(&self, key: &str) -> bool {
         self.icons.at.contains_key(key)
     }
 
-    /// A piece of the look, a little smaller than `on`.
+    /// A piece that the screens stand on, by its name: a line, a shade or nothing, never a box.
     pub fn plate(&self, p: &Painter, name: &str, on: Rect) {
-        crate::fine::plate(p, name, on);
+        crate::measured::piece(p, self.chalk.id(), name, on);
     }
 
     pub fn icon(&self, p: &Painter, key: &str, on: Rect, tint: Color32) {
@@ -271,18 +297,35 @@ fn fitted(of: &ColorImage) -> ColorImage {
     ColorImage::new([w, h], pixels)
 }
 
+/// White that fades to nothing at the rim of a circle, to be tinted and stretched.
+fn soft() -> ColorImage {
+    const SIDE: usize = 128;
+    let half = SIDE as f32 / 2.0;
+    let pixels = (0..SIDE * SIDE)
+        .map(|n| {
+            let (x, y) = ((n % SIDE) as f32 + 0.5 - half, (n / SIDE) as f32 + 0.5 - half);
+            let part = (1.0 - x.hypot(y) / half).max(0.0);
+            // Smooth at the middle and at the rim.
+            Color32::from_white_alpha((part * part * (3.0 - 2.0 * part) * 255.0) as u8)
+        })
+        .collect();
+    ColorImage::new([SIDE; 2], pixels)
+}
+
 fn letters(ctx: &Context) {
     let fonts: [(&str, &'static [u8]); 4] = [
+        ("fell", include_bytes!("../art/fell.ttf")),
         ("regular", include_bytes!("../art/text-regular.ttf")),
         ("medium", include_bytes!("../art/text-medium.ttf")),
         ("bold", include_bytes!("../art/text-bold.ttf")),
-        ("title", include_bytes!("../art/title.ttf")),
     ];
     let mut all = FontDefinitions::empty();
     for (name, bytes) in fonts {
         all.font_data.insert(name.to_owned(), FontData::from_static(bytes).into());
         all.families.insert(FontFamily::Name(name.into()), vec![name.to_owned()]);
     }
+    // The old face has no letters beyond the western ones: those come from the game's own.
+    all.families.entry(FontFamily::Name("fell".into())).or_default().push("regular".to_owned());
     for family in [FontFamily::Proportional, FontFamily::Monospace] {
         all.families.insert(family, vec!["regular".to_owned()]);
     }

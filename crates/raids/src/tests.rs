@@ -432,7 +432,7 @@ fn going_out_pays_and_hiding_does_not() {
             }
         }
         // The word of the other world counts for people who went, and only once.
-        (0..attacked).chain(0..attacked).for_each(|i| r.attacked_there(RAID, member(US, i)));
+        (0..attacked).chain(0..attacked).for_each(|i| r.attacked_there(rules(), RAID, member(US, i)));
         play(&mut r, START, END, &all());
         r
     };
@@ -1124,11 +1124,80 @@ fn a_late_word_about_a_short_trip_still_counts() {
     for i in 0..4 {
         r.cross(rules(), START, RAID, member(US, i), US).unwrap();
         r.home_again(rules(), START + 60 * S, member(US, i), true);
-        r.attacked_there(RAID, member(US, i));
+        r.attacked_there(rules(), RAID, member(US, i));
         r.cross(rules(), START + 180 * S, RAID, member(US, i), US).unwrap();
     }
     play(&mut r, START, END, &all());
     assert_eq!(r.speed_pct(rules(), US, 4), 110);
+}
+
+/// All four of a team are over there until the raid is over, and home hears of what they did only when they are back.
+#[test]
+fn news_that_comes_after_the_raid_still_counts() {
+    let over = || {
+        let mut r = signed();
+        r.open(rules(), START, opening(RAID, Side::Raiding {}), &all()).unwrap();
+        (0..4).for_each(|i| r.cross(rules(), START, RAID, member(US, i), US).unwrap());
+        play(&mut r, START, END, &all());
+        assert_eq!((r.bonus_left(US), r.late().len()), (Some((7, 3)), 1));
+        r
+    };
+    let back = |r: &mut Raids, i: u32, attacked: bool| {
+        if attacked {
+            r.attacked_there(rules(), RAID, member(US, i));
+        }
+        r.home_again(rules(), END + 5 * S, member(US, i), true);
+    };
+    let mut r = over();
+    (0..4).for_each(|i| back(&mut r, i, true));
+    assert_eq!(r.bonus_left(US), Some((10, 3)));
+    assert!(r.late().is_empty(), "nobody is left of whom there could be news");
+    // Hearing it again or from a stranger changes nothing.
+    let same = r.clone();
+    r.attacked_there(rules(), RAID, member(US, 0));
+    assert_eq!(r, same);
+    // Nor does it bring anything when they only stood there.
+    let mut r = over();
+    (0..4).for_each(|i| back(&mut r, i, false));
+    assert_eq!((r.bonus_left(US), r.late().len()), (Some((7, 3)), 0));
+
+    // The other server was down for a day of play: the bonus is worth more, but lasts no longer.
+    let mut r = over();
+    r.day_played(US);
+    let mut bytes = Vec::new();
+    r.write(&mut bytes);
+    let mut again = Raids::read(END, &mut Reader::new(&bytes)).unwrap();
+    again.set_late(r.late().clone());
+    assert_eq!(again, r);
+    (0..4).for_each(|i| back(&mut again, i, true));
+    assert_eq!(again.bonus_left(US), Some((10, 2)));
+    // When it is over, it is over.
+    let mut r = over();
+    (0..3).for_each(|_| r.day_played(US));
+    (0..4).for_each(|i| back(&mut r, i, true));
+    assert_eq!(r.bonus_left(US), None);
+}
+
+#[test]
+fn a_visitor_under_a_new_number_goes_on_where_they_were() {
+    let mut r = raided();
+    let strong = WallNow { health: 1_000_000, fed: true, guards: 0 };
+    let blow = |r: &mut Raids, n: u64, who| r.strike_wall(rules(), START + n * S, who, WALL, US, strong).unwrap();
+    r.admit(START, RAID, raider(0)).unwrap();
+    for n in 0..40 {
+        blow(&mut r, n, raider(0));
+    }
+    r.fill_sack(rules(), START, raider(0), US, 4000, false).unwrap();
+    r.leave(rules(), START + 40 * S, raider(0)).unwrap();
+    r.same_raider(RAID, raider(0), raider(1));
+    r.admit(START + 200 * S, RAID, raider(1)).unwrap();
+    assert_eq!(r.room_in_sack(rules(), raider(1)), 5000);
+    for n in 200..219 {
+        blow(&mut r, n, raider(1));
+    }
+    assert!(!r.has_attacked(rules(), RAID, raider(1)));
+    blow(&mut r, 219, raider(1));
+    assert!(r.has_attacked(rules(), RAID, raider(1)) && !r.has_attacked(rules(), RAID, raider(0)));
 }
 
 #[test]
@@ -1225,4 +1294,52 @@ fn no_hour_comes_twice() {
     wrong.over = Some(HOUR + 25);
     assert_eq!(wrong.hour_ahead(late, HOUR, late + S), Ok(vec![]), "a clock that was days ahead");
     assert_eq!(r.hour_ahead(late, HOUR + 1, late + START), Ok(vec![]));
+}
+
+#[test]
+fn whoever_was_never_let_in_over_there_earns_nothing_for_their_team() {
+    let mut r = signed();
+    r.open(rules(), START, opening(RAID, Side::Raiding {}), &all()).unwrap();
+    (0..4).for_each(|i| r.cross(rules(), START, RAID, member(US, i), US).unwrap());
+    play(&mut r, START, END, &all());
+    assert_eq!(r.bonus_left(US), Some((7, 3)));
+    r.never_went(rules(), END + S, member(US, 0));
+    let three = r.bonus_left(US);
+    assert!(three < Some((7, 3)), "{three:?}");
+    r.never_went(rules(), END + S, member(US, 0));
+    assert_eq!(r.bonus_left(US), three, "hearing it again changes nothing");
+    (1..4).for_each(|i| r.never_went(rules(), END + 2 * S, member(US, i)));
+    assert_eq!(r.bonus_left(US), None);
+    assert!(r.late().is_empty());
+}
+
+/// Somebody who plays alone.
+struct Alone;
+impl People for Alone {
+    fn active(&self, _: TeamId) -> u8 {
+        1
+    }
+    fn online(&self, _: TeamId) -> u8 {
+        1
+    }
+    fn is_online(&self, player: PlayerId, team: TeamId) -> bool {
+        member(team, 0) == player
+    }
+}
+
+#[test]
+fn a_bigger_team_carries_no_more_from_somebody_alone_and_they_are_back_sooner() {
+    let mut r = signed();
+    r.open(rules(), START, opening(RAID, Side::Raided {}), &Alone).unwrap();
+    let sack = rules().sack_value[2];
+    r.admit(START, RAID, raider(0)).unwrap();
+    r.fill_sack(rules(), START, raider(0), US, sack - 10, true).unwrap();
+    r.leave(rules(), START, raider(0)).unwrap();
+    // One at a time may be there, so they take turns. Together it is one sackful.
+    r.admit(START, RAID, raider(1)).unwrap();
+    assert_eq!(r.room_in_sack(rules(), raider(1)), 10);
+    assert_eq!(r.fill_sack(rules(), START, raider(1), US, 11, true), Err(Refusal::NoRoom {}));
+    r.fill_sack(rules(), START, raider(1), US, 10, true).unwrap();
+    assert_eq!(r.back_on_feet(rules(), START, US), START + rules().defender_out / 2);
+    assert_eq!(raided().back_on_feet(rules(), START, US), START + rules().defender_out);
 }

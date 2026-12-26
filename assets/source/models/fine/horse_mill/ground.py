@@ -58,7 +58,7 @@ def footstep():
 
 def tub():
     """Water for the horse outside the ring: a coopered tub, with a bucket beside it."""
-    a = pi / 4
+    a = pi * .39
     with placed((4.22 * math.cos(a), 4.22 * math.sin(a), 0), turned(0, 0, a)):
         staves, high = 18, .46
         line = lambda t: .275 + .045 * t
@@ -73,7 +73,7 @@ def tub():
             k = 1 / math.cos(pi / 36)
             r0, r1 = (line((z + d) / high) * k for d in (-.017, .017))
             lathe("iron_forged", [(r0 + .001, z - .017), (r0 + .006, z - .017), (r1 + .006, z + .017), (r1 + .001, z + .017)], sides=36)
-        plate("liquid", circle(.288, 24), .004, (0, 0, .385), edge=0)
+        plate("iron_forged", circle(.288, 24), .004, (0, 0, .385), edge=0)
         with placed((-.06, -.50, 0)):           # the bucket
             n = 12
             for i in range(n):
@@ -90,7 +90,8 @@ def tub():
 
 def make():
     tub()
-    disc("cobble", INNER + KERB - .01, OUTER + .01, FLOOR)
+    r0, r1 = INNER + KERB - .01, OUTER + .01
+    lathe("earth", [(r0, 0), (r1, 0), (r1, FLOOR), (r0, FLOOR), (r0, 0)], sides=96, edge=0)
     kerb(INNER, 28)
     kerb(OUTER, 40)
     paving()

@@ -68,15 +68,60 @@ impl Raids {
                 r.went.insert(player);
             }
         }
+        // Nobody is over there any more of whom there could be news.
+        if !self.away.values().any(|a| a.raid == away.raid) {
+            self.late.remove(&away.raid);
+        }
+        self.people.entry(player).or_default().back = Some(now);
+    }
+
+    /// The raider set off and was never let in over there: they were on no raid. A bonus that was
+    /// given for them already goes down to what it is without them. Repeating it changes nothing.
+    pub fn never_went(&mut self, rules: &Rules, now: u64, player: PlayerId) {
+        let Some(away) = self.away.remove(&player) else { return };
+        if let Some(late) = self.late.get_mut(&away.raid) {
+            let before = late.bonus(rules);
+            if late.went.remove(&player) {
+                let (team, after) = (late.team, late.bonus(rules));
+                self.teams.entry(team).or_default().take_back(before, after);
+            }
+        }
+        if !self.away.values().any(|a| a.raid == away.raid) {
+            self.late.remove(&away.raid);
+        }
         self.people.entry(player).or_default().back = Some(now);
     }
 
     /// The other world says that this raider really attacked the base there. It comes over the
-    /// line between the two servers, also while the raider is still away.
-    pub fn attacked_there(&mut self, raid: RaidId, player: PlayerId) {
+    /// line between the two servers when the trip is closed, often just after the raid here is over: then
+    /// the bonus is what it would have been.
+    pub fn attacked_there(&mut self, rules: &Rules, raid: RaidId, player: PlayerId) {
         // Kept for everybody: `account` counts only those who really went.
         if let Some(r) = self.raids.get_mut(&raid).filter(|r| r.side == Side::Raiding {}) {
             r.attacked.insert(player);
+        }
+        let Some(late) = self.late.get_mut(&raid) else { return };
+        if late.attacked.insert(player) {
+            let (pct, days) = (late.bonus(rules), late.days);
+            self.teams.entry(late.team).or_default().reward_late(pct, days);
+        }
+    }
+
+    /// Whether this raider has done enough in this world to have attacked the base.
+    pub fn has_attacked(&self, rules: &Rules, raid: RaidId, player: PlayerId) -> bool {
+        self.raids.get(&raid).is_some_and(|r| r.has_attacked(rules, player))
+    }
+
+    /// A visitor of this raid is back under another number: what they did before counts on.
+    pub fn same_raider(&mut self, raid: RaidId, before: PlayerId, now: PlayerId) {
+        let Some(r) = self.raids.get_mut(&raid) else { return };
+        for sums in [&mut r.blows, &mut r.sacks, &mut r.looted] {
+            if let Some(n) = sums.remove(&before) {
+                sums.insert(now, n);
+            }
+        }
+        if r.attacked.remove(&before) {
+            r.attacked.insert(now);
         }
     }
 
@@ -172,12 +217,17 @@ impl Raids {
         self.raids.iter_mut().find_map(|(id, r)| r.visitors.get_mut(&player).map(|v| (*id, v)))
     }
 
-    /// Every visitor with the raid and the team they are raiding.
+    /// Everybody of this world who is out on a raid that goes on.
+    pub fn all_away(&self) -> impl Iterator<Item = PlayerId> + '_ {
+        self.away.iter().filter(|(_, a)| self.is_running(a.raid)).map(|(player, _)| *player)
+    }
+
     /// The raid on another world that this player of ours has crossed to.
     pub fn away_in(&self, player: PlayerId) -> Option<RaidId> {
         self.away.get(&player).map(|a| a.raid)
     }
 
+    /// Every visitor with the raid and the team they are raiding.
     pub fn visitors(&self) -> impl Iterator<Item = (PlayerId, RaidId, TeamId)> + '_ {
         self.raids.iter().flat_map(|(id, r)| r.visitors.keys().map(|p| (*p, *id, r.team)))
     }
@@ -233,7 +283,7 @@ impl Raids {
     pub fn room_in_sack(&self, rules: &Rules, player: PlayerId) -> u64 {
         let Some(raid) = self.raids.values().find(|r| r.visitors.contains_key(&player)) else { return 0 };
         let limit = rules.sack_value[usize::from(raid.stage.clamp(1, 5)) - 1];
-        limit.saturating_sub(raid.sacks.get(&player).copied().unwrap_or(0))
+        raid.room_left(limit, player)
     }
 
     /// The raid this player is on as a visitor, while connected.
@@ -424,7 +474,9 @@ impl Raids {
 
     /// Goods from the raided team's stores go into the sack. `value` is what they are worth
     /// together. There is one sackful for each raider and raid, however often they come back,
-    /// and throwing something away doesn't make room. `at_base`: the store belongs to the
+    /// and throwing something away doesn't make room. All raiders together carry off no more
+    /// sacks than the raided team has active members, so a bigger team gains nothing by its size
+    /// from somebody who plays alone. `at_base`: the store belongs to the
     /// base and not to an open mine.
     pub fn fill_sack(
         &mut self,
@@ -440,8 +492,11 @@ impl Raids {
             return Err(Refusal::NotYours {});
         }
         let limit = rules.sack_value[usize::from(raid.stage.clamp(1, 5)) - 1];
+        if value > raid.room_left(limit, player) {
+            return Err(Refusal::NoRoom {});
+        }
         let had = raid.sacks.get(&player).copied().unwrap_or(0);
-        let sum = had.checked_add(value).filter(|s| *s <= limit).ok_or(Refusal::NoRoom {})?;
+        let sum = had.saturating_add(value);
         raid.sacks.insert(player, sum);
         if at_base {
             let had = raid.looted.entry(player).or_default();
@@ -530,8 +585,9 @@ impl Raids {
 
     /// When somebody who died at home may stand up again: late, while their team is raided.
     pub fn back_on_feet(&self, rules: &Rules, now: u64, team: TeamId) -> u64 {
-        let raided = self.raids.values().any(|r| r.team == team && r.side == Side::Raided {});
-        now.saturating_add(if raided { rules.defender_out } else { 0 })
+        let raided = self.raids.values().find(|r| r.team == team && r.side == Side::Raided {});
+        // Whoever has nobody to hold the base meanwhile is back in half the time.
+        now.saturating_add(raided.map_or(0, |r| rules.defender_out / if r.active <= 1 { 2 } else { 1 }))
     }
 
     /// Once every tick, after the commands. `part_in` says which key part is in a machine.
@@ -584,6 +640,7 @@ impl Raids {
 
     fn end(&mut self, rules: &Rules, now: u64, id: RaidId, time: bool, out: &mut Vec<Outcome>) {
         let Some(mut raid) = self.raids.remove(&id) else { return };
+        raid.note_attackers(rules, id, out);
         out.extend(raid.part_back(id));
         while let Some(player) = raid.visitors.keys().next().copied() {
             raid.send_home(id, player, out);
@@ -591,12 +648,19 @@ impl Raids {
         // Whoever is still over there went out too.
         let out_there = self.away.iter().filter(|(_, a)| a.raid == id && since(now, Some(a.since), rules.leave_counts));
         raid.went.extend(out_there.map(|(p, _)| *p));
-        let counted = self.account(rules, &raid, time);
+        let counted = self.account(rules, id, &raid, time);
         out.push(Outcome::RaidEnded { raid: id, team: raid.team, counted });
     }
 }
 
 impl Raid {
+    /// What still goes into this raider's sack: the room in it, and what the team as a whole may lose.
+    fn room_left(&self, sack: u64, player: PlayerId) -> u64 {
+        let own = sack.saturating_sub(self.sacks.get(&player).copied().unwrap_or(0));
+        let all = self.sacks.values().fold(0u64, |sum, v| sum.saturating_add(*v));
+        own.min(sack.saturating_mul(u64::from(self.active.max(1))).saturating_sub(all))
+    }
+
     /// Counts the time in which enough of the team are there. When this world stood still
     /// for a while, nobody knows who was there, and nobody is blamed.
     fn count(&mut self, now: u64, people: &dyn People) {
@@ -674,11 +738,20 @@ impl Raid {
             }
         }
         // Enough blows, or half a sack from the base: whoever did that was not just standing outside.
+        self.note_attackers(rules, id, out);
+    }
+
+    fn has_attacked(&self, rules: &Rules, player: PlayerId) -> bool {
         let sack = rules.sack_value[usize::from(self.stage.clamp(1, 5)) - 1];
-        let blows = self.blows.iter().filter(|(_, n)| **n >= rules.base_blows).map(|(p, _)| *p);
-        let sacks = self.looted.iter().filter(|(_, v)| sack > 0 && **v >= sack / 2).map(|(p, _)| *p);
-        let now_known: Vec<PlayerId> = blows.chain(sacks).filter(|p| !self.attacked.contains(p)).collect();
-        for player in now_known {
+        self.attacked.contains(&player)
+            || self.blows.get(&player).is_some_and(|n| *n >= rules.base_blows)
+            || self.looted.get(&player).is_some_and(|v| sack > 0 && *v >= sack / 2)
+    }
+
+    fn note_attackers(&mut self, rules: &Rules, id: RaidId, out: &mut Vec<Outcome>) {
+        let busy = self.blows.keys().chain(self.looted.keys()).copied();
+        let attackers: Vec<PlayerId> = busy.filter(|p| self.has_attacked(rules, *p)).collect();
+        for player in attackers {
             if self.attacked.insert(player) {
                 out.push(Outcome::Attacked { raid: id, player });
             }

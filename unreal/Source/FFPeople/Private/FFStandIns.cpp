@@ -240,6 +240,8 @@ void AFFStandIns::Tick(float DeltaTime)
 				Left = 55.0;
 				break;
 			}
+			case Does::Chopping:
+			case Does::Mining: Left = Right = 95.0 + 50.0 * FMath::Sin(T * UE_PI * 1.2); break;
 			case Does::TakingAway: Left = Right = 80.0 + 20.0 * FMath::Sin(T * UE_PI * 2.0); break;
 			case Does::Working: Right = 75.0 + 25.0 * FMath::Sin(T * UE_PI * 1.25); Left = 60.0; break;
 			case Does::Carrying: Left = Right = 70.0; break;

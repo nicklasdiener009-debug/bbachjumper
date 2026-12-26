@@ -121,6 +121,9 @@ impl World {
         }
         self.guests.here.insert(player, Guest { trip, raid });
         self.report_guest(m.raided, name);
+        if let Some(before) = self.deeds.known.insert((raid, trip.home, name.into()), player) {
+            self.hours.raids.same_raider(RaidId(raid), before, player);
+        }
         if let Some(carried) = self.carried.remove(&trip) {
             self.unpack_pieces(player, &carried.pieces, &carried.pieces);
         }
@@ -143,12 +146,25 @@ impl World {
     /// The server has had the ledger close the trip.
     pub(crate) fn visit_settled(&mut self, trip: TripId) -> Result<(), Refusal> {
         self.carried.remove(&trip);
+        self.deeds.trips.remove(&trip);
         self.guests.leaving.remove(&trip).map(drop).ok_or(Refusal::NoSuchThing {})
     }
 
     /// A guest goes home. Alive, with what they carry and took. Dead or left inside, with
     /// nothing, and what they brought is the raided team's.
     pub(crate) fn guest_leaves(&mut self, player: PlayerId, alive: bool) {
+        // The last blow may be a moment old, and the raids are looked at once a tick.
+        if let Some(guest) = self.guests.here.get(&player).copied() {
+            let (hours, raid) = (&self.hours, RaidId(guest.raid));
+            let attacked = hours.raids.has_attacked(&hours.rules, raid, player);
+            if attacked {
+                self.guest_attacked(player);
+            }
+            // One who is inside at the end has not fallen: the raid is gone by then.
+            if !alive && self.hours.raids.is_running(raid) {
+                self.deeds.trips.entry(guest.trip).or_default().fell = true;
+            }
+        }
         let Some(guest) = self.guests.here.remove(&player) else { return };
         let Some(p) = self.players.get(player) else { return };
         let (slots, here) = (p.bag.slots().len(), p.here);

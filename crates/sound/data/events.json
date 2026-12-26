@@ -1,4 +1,10 @@
 {
+  "HoundSign": {
+    "Growls": "brass_growl",
+    "Took": "part_set",
+    "Wound": "hound_winds",
+    "RunDown": "hound_runs_down"
+  },
   "RaiseSign": {
     "SetOut": "menu_done",
     "Fitted": "build",
@@ -49,7 +55,7 @@
     "WasReal": {"silent": "no sound yet"},
     "PartDropped": "part_dropped",
     "PartBack": "part_set",
-    "PartLost": "link_lost",
+    "PartLost": "part_toll",
     "AlarmRang": ["alarm_wire", "alarm_geese", "alarm_bell", "alarm_mirror", "alarm_dogs", "portcullis_falls", "alarm_clockwork", "hit_spikes", "hit_snare"],
     "HorseDown": "body_falls",
     "HorseUp": "horse_snorts",
@@ -82,6 +88,7 @@
     "OrderNews": ["paper_stamp", "part_set", "market_coins", "bad_news"],
     "Noticed": ["guard_call", "boar_charge", "wolf_growl"],
     "Raised": {"silent": "heard as the sign: RaiseSign.*"},
+    "Hound": {"silent": "heard as the sign: HoundSign.*"},
     "Vein": {"silent": "heard as the sign: VeinSign.*"},
     "Danger": "ruin_bell",
     "Ranked": "unlock",
@@ -93,6 +100,7 @@
     "Felled": ["tree_falls", "rock_breaks"]
   },
   "PlayerCommand": {
+    "Arrange": {"silent": "stacks are only moved about; the menus are heard"},
     "Mark": "menu_press",
     "AskVillage": "part_set",
     "Unmark": "menu_close",
@@ -140,6 +148,7 @@
     "Exit": "portal_cross",
     "BeatTool": {"silent": "each trick has its own sound: Trick.*"},
     "CallHorse": "whistle",
+    "Heel": {"silent": "winding it is heard as the sign: HoundSign.Wound; its feet say the rest"},
     "Pocket": "pick_up",
     "DropItems": "pick_up",
     "Mount": "saddle",
@@ -175,6 +184,8 @@
     "OpenRound": {"silent": "never reaches a player as it is; what they hear of it is an Event"},
     "Settled": {"silent": "never reaches a player as it is; what they hear of it is an Event"},
     "TripEnded": {"silent": "never reaches a player as it is; what they hear of it is an Event"},
+    "RaidedThere": {"silent": "never reaches a player as it is; what they hear of it is an Event"},
+    "NeverWent": {"silent": "never reaches a player as it is; what they hear of it is an Event"},
     "TripOpened": {"silent": "never reaches a player as it is; what they hear of it is an Event"},
     "TurnAway": {"silent": "never reaches a player as it is; what they hear of it is an Event"},
     "VisitRaid": {"silent": "never reaches a player as it is; what they hear of it is an Event"},
@@ -191,6 +202,7 @@
     "MatchHere": {"silent": "never reaches a player as it is; what they hear of it is an Event"}
   },
   "SiteChange": {
+    "Arrange": {"silent": "only the order in which a chest is shown"},
     "Beside": {"silent": "fields next to each other only share their ground"},
     "Pour": {"silent": "a pump of the yard is heard as its machine"},
     "AddMachine": {"silent": "heard as Event.Placed"},
@@ -356,6 +368,7 @@
     "RaidEnded": {"silent": "heard as Event.RaidEnded"}
   },
   "Screen": {
+    "Pages": "menu_open",
     "Gear": "bag_opens",
     "Build": "menu_open",
     "Machine": "menu_open",
@@ -398,6 +411,7 @@
     "Want": {"silent": "heard as Want.*"}
   },
   "Want": {
+    "Act": "menu_press",
     "Hold": "menu_press",
     "Set": "menu_press",
     "Keys": "menu_press",

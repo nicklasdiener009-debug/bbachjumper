@@ -153,7 +153,7 @@ def sheet(up, step, start, keep, colour):
 
 def places(data, file):
     """things.bin of version 2, see FFThingsFile.h. The old oak's shape is heavy and stands only once."""
-    kinds = {k[2:]: list(data[k]) for k in data.files if k.startswith("s_")}
+    kinds = {k[2:]: list(data[k]) for k in data if k.startswith("s_")}
     for kind, shapes, size in ((k, *numbers.LAND[k][:2]) for k in ("oak", "birch", "pine")):
         for i, (n, e, up, yaw, s) in enumerate(data["t_" + kind]):
             mine = np.hypot(n - data["oak"][0], e - data["oak"][1]) < .1
@@ -380,7 +380,7 @@ def main():
             if scan not in about["cut"] and pictures(scan, OUT / "pictures"):
                 about["cut"].append(scan)
     about["growth"] = plants.SHAPES
-    wanted = {k[2:] for k in data.files if k.startswith("s_")} | {name for many in plants.SHAPES.values() for name in many} - set(grown)
+    wanted = {k[2:] for k in data if k.startswith("s_")} | {name for many in plants.SHAPES.values() for name in many} - set(grown)
     for scan in sorted(json.loads((HERE / "scans.json").read_text("utf-8"))):
         if (SCANS / scan / "colour.jpg").exists():      # a material, no shape
             continue

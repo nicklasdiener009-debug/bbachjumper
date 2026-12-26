@@ -137,7 +137,6 @@ impl Sheet {
         }
         self.hold(room);
 
-        kit.look.plate(ui.painter(), "sunk", room);
         let p = ui.painter().with_clip_rect(room.shrink(1.0));
         fine::dots(&p, room, self.shift, 20.0 * self.zoom);
         let boxes: Vec<Rect> = self.at.iter().map(|at| Rect::from_min_size(self.to(*at), CARD * self.zoom)).collect();
@@ -186,7 +185,7 @@ impl Sheet {
         let edge = seen(if on {
             GOLD
         } else if solid {
-            fine::BRASS
+            crate::look::SOFT
         } else {
             CALM.gamma_multiply(0.8)
         });

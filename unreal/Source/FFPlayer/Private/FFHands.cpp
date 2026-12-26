@@ -725,7 +725,8 @@ void AFFHands::UseSkill(UFFLinkSubsystem& Game)
 FString AFFHands::Digging(UFFLinkSubsystem& Game, const FfFrame& Frame) const
 {
 	const FfCatalogue* All = Game.Library().catalogue(Game.Client());
-	if (Frame.me.doing != FF_GATHERING || !All || Dug < 0 || Dug >= int32(All->item_count))
+	const bool bGathers = Frame.me.doing == FF_GATHERING || Frame.me.doing == FF_CHOPPING || Frame.me.doing == FF_MINING;
+	if (!bGathers || !All || Dug < 0 || Dug >= int32(All->item_count))
 	{
 		return FString();
 	}
@@ -831,6 +832,9 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			: Hands.use_would == FF_USE_GATHER ? TEXT("gather by hand  ·  stand still")
 			: Hands.use_would == FF_USE_GET_ON ? TEXT("get on  ·  click: what it carries")
 			: Hands.use_would == FF_USE_GET_OFF ? TEXT("get off")
+			: Hands.use_would == FF_USE_HEEL ? TEXT("come with me  ·  click: what it carries")
+			: Hands.use_would == FF_USE_STAY ? TEXT("stay here  ·  click: what it carries")
+			: Hands.use_would == FF_USE_WIND ? TEXT("wind it up  ·  click: what it carries")
 			: Hands.use_would == FF_USE_STEAL ? TEXT("take the key part")
 			: Hands.use_would == FF_USE_STRIKE ? TEXT("strike  ·  press again for each blow")
 			: Hands.use_would == FF_USE_DROP ? TEXT("put the key part down")

@@ -69,7 +69,9 @@ impl Guild {
         let id = text_of(&guild["id"]).to_owned();
         let own = id == mine;
         let p = ui.painter().clone();
-        kit.look.plate(&p, if own { "card" } else { "sunk" }, on);
+        if own {
+            kit.look.plate(&p, "card", on);
+        }
         let mut room = on.shrink(12.0);
 
         let head = cut_top(&mut room, 52.0);
@@ -134,7 +136,7 @@ impl Guild {
             (false, true) => "guild.confirm",
         };
         let can = yes(&self.about["open"]) && (first || yes(&guild["can_pay"]));
-        let kind = if first || waits { Kind::Main } else { Kind::Plain };
+        let kind = Kind::Plain;
         let words = kit.say(key);
         let clicked = ui.push_id(&id, |ui| kit.button_at(ui, foot, &words, kind, can).clicked()).inner;
         if !clicked {

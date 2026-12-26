@@ -1,0 +1,102 @@
+step 46803
+state hash 80f1d027829f51981257ede86e209d65
+sections core 1, names 1, players 1, progress 1, building 1, site 1, animals 3, carts 3, raids 3, fights 1, trips 1, finds 1, marks 1, blueprints 1, wild 2, guests 1, calls 1, villages 1, reports 1, skills 1, deeds 1, people 1
+
+# True with every content
+epoch 1
+team 0: stage settlement
+team 0: has find_bloomery_iron
+team 0: has first_camp
+team 1: stage settlement
+team 1: has choice_of_tools
+team 1: has faster_belts
+team 1: has field_dressings
+team 1: has fire_and_iron
+team 1: has first_camp
+team 1: has first_mine
+team 1: has first_tools
+team 1: has flax_and_copper
+team 1: has great_foundations
+team 1: has into_the_saddle
+team 1: has joinery
+team 1: has moving_goods
+team 1: has splitting_and_joining
+team 1: has stone_and_lime
+team 1: has strong_frames
+team 1: has the_first_field
+team 1: has water_wheels
+team 1: has weaving
+player 1: Ada of team 0, at -128000 4990 0
+player 1: here true, put away false
+player 1: 1 commands done, 1 answers
+player 2: Bea of team 0, at -128000 4990 0
+player 2: here false, put away true
+player 2: 2 commands done, 2 answers
+player 3: Cy of team 1, at 128000 -4990 0
+player 3: here true, put away false
+player 3: 135 commands done, 128 answers
+player 4: stays of team 32775, at 2000 170 0
+player 4: here true, put away false
+player 5: goes of team 32775, at 2000 170 0
+player 5: here true, put away false
+goods: belt_roller 12
+goods: brick 400
+goods: plank 10
+building 1: at 131000 -4990 0, turn 0
+building 2: at 125000 -4990 0, turn 0
+buildings: 2 chest
+raid hour ahead: None
+team 0: bound false, raided true
+team 1: bound false, raided false
+raid 7: team 32775 raids team 0 as raid 0
+player 1: seen at tick 15600
+player 2: seen at tick 9600
+player 3: seen at tick 15600
+player 4: seen at tick 15600
+player 5: seen at tick 15600
+team 0: played 15600 ticks
+team 1: played 15600 ticks
+team 32775: played 6000 ticks
+team 0: played today
+team 1: played today
+team 32775: played today
+fights: clock since step 0
+
+# True with the content of that day
+team 0: 0 coins
+team 0: its stage still needs foundation_course 165, braced_frame 330
+team 0: can still buy today nothing
+team 1: 0 coins
+team 1: its stage still needs foundation_course 90, braced_frame 180
+team 1: can still buy today nothing
+player 1: carries nothing
+player 2: carries nothing
+player 3: carries nothing
+player 4: carries plank 5
+player 5: carries plank 5
+in work by hand: nothing
+building 1: chest of team 1 on site 1, on true, recipe None, speed 100, tier 0, part missing false, power 100, with belt_roller 12
+building 2: chest of team 1 on site 1, on true, recipe None, speed 100, tier 0, part missing false, power 100, with brick 400
+belt_roller: made by hand 60, bought 12, delivered 60
+braced_frame: made by hand 140, delivered 140
+brick: made by hand 660, bought 400, delivered 660
+cog_wheel: made by hand 110, delivered 110
+copper_bar: made by hand 60, delivered 60
+cut_stone: made by hand 180, delivered 180
+fodder: made by hand 60, delivered 60
+gear_shaft: made by hand 80, delivered 80
+iron_bar: made by hand 40, delivered 40
+iron_strap: made by hand 430, delivered 430
+linen_cloth: made by hand 160, delivered 160
+linen_thread: made by hand 210, delivered 210
+mortar: made by hand 300, delivered 300
+nail: made by hand 690, delivered 690
+peg: made by hand 20, spent 20
+plank: made by hand 660, spent 20, delivered 640
+pulley: made by hand 60, delivered 60
+rope: made by hand 124, delivered 124
+timber_beam: made by hand 80, delivered 80
+timber_frame: made by hand 130, delivered 130
+wet_brick: made by hand 100, delivered 100
+belt_roller: put in 12
+brick: put in 400

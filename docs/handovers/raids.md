@@ -16,19 +16,24 @@
 
 **A raid on the screen** (`crates/world/src/raid_sight.rs`, message 56): worked out from the raids for each player, in no save. Alarms, struck walls and robbed machines are signs in the world for 25 s (`Talk::alarms` in `crates/client-core/src/view.rs`). When the hour is over, the display says for 25 s what was won and lost.
 
+**The feel of the hour** (client only): a team bound to the hour sees it counted down (`raid::starts_in`), the last minute turns the clock red, and `raid::Moments` in `crates/client-lib/src/raid.rs` gives the sounds that are only heard (bell at one minute, ten ticks, a key part in the hands). All of it is from what the player is told already. The sounds are first versions that nobody has listened to in the game.
+
 **Rare finds and great events on the screen**: news lines, signs over the place while one looks that way, and "fought over" when somebody of another team stands there with the player. All of it is worked out by the client (`finds`, `calls`, `rare_signs` in `crates/client-lib/src/real.rs`) from what the server told already.
 
 **Raid report** (`crates/world/src/reports.rs`): save section 42, message 55.
+
+**News from another world** (`crates/world/src/deeds.rs`, save section 55): what a guest does here waits by trip (`Deeds`: attacked, fell, walls) and goes to the ledger with `CloseRaid`; at home it comes as `RaidedThere` before `TripEnded`. `Late` in `crates/raids/src/state.rs` raises the bonus of a raid that is over already. Start a new lobby before new servers, because an older one doesn't know `CloseRaid`. The report tells how many pieces of wall the own team broke (`walls_there`).
 
 **Parked:** branch `expeditions/server`, a stand-in expedition inside the home world. Do not merge: the separate expedition world is built elsewhere and has the departure and the abbey map. `crates/raids` and `crates/world/src/raids.rs`, `raiders.rs`, `defences.rs` stay ours.
 
 **Next**
 - A false key part is a hollow heart put (`PlacePart`) into an own machine of tier 3 or more whose key part is missing and that is switched off; switching it on gives the heart back. The game control for it (the use key) comes with the hands work. The old `false_heart` machine is gone from the content; the found plan keeps its id `plan_false_heart` and gives the hollow heart.
 - Unreal: the gleam of a key part carrier and the hint for the hook (`FFPeople.cpp`, `FFHands.cpp`) are written but not compiled or seen yet.
-- Traps and the clockwork guard leave strays alone.
+- Traps and the clockwork guard work against strays (decision of 2026-12-26). Not tested: the guard ignoring a stray that is near it while its own team is raided. No person has seen any of it in an engine.
 - The numbers of the guard, the strays and the hook are first guesses that no person has played.
-- For a raid in another world the report can't say whose base it was, nor what was lost on the way.
+- For a raid in another world the report can't say whose base it was, nor what was lost on the way. It says how many walls they broke there.
 - Guests take no armour, guild or trade with them, and cannot eat over there.
-- Across worlds a raider who only broke walls counts 60% of the bonus.
 
 The rules to keep are in `docs/decisions/raids.md`; what the world owes `ff-raids` is in the doc comments of the crate.
+
+**2026-12-26:** traps and the guard against strays, wall breaking on another world counting, raid-hour feedback and a bedroll model are in one pull request. Nothing of it is seen or heard in Unreal yet.

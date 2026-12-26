@@ -1,7 +1,7 @@
 //! What the servers say to the ledger, and what it answers (docs/plan/INTERFACES.md,
 //! sections 8 and 9). Every request can be repeated safely.
 
-use ff_api::TripId;
+use ff_api::{Deeds, TripId};
 use ff_base::{wire_enum, wire_struct};
 use std::collections::BTreeMap;
 
@@ -33,6 +33,8 @@ wire_enum! {
         /// From the host: nobody comes here any more. A round is deleted only after this, or
         /// a trip that is opened late would wait for it for ever.
         8 Shut {},
+        /// `Close` for a raider who did something over there that their home has to know.
+        9 CloseRaid { trip: TripId, home: NamedGoods, deeds: Deeds },
     }
 }
 
@@ -55,6 +57,8 @@ wire_enum! {
         3 Cancelled {},
         /// The host is lost. What the trip still owned comes back.
         4 Void {},
+        /// `Closed`, and what the raider did over there.
+        5 Raided { home: NamedGoods, deeds: Deeds },
     }
 }
 

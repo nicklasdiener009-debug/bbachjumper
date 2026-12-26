@@ -3,7 +3,7 @@
 
 use crate::glance::{place_at, place_of_any as place};
 use crate::real::no_raids;
-use ff_api::{Event, PlayerId, RaidSide, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS};
+use ff_api::{Event, HoundSign, PlayerId, RaidSide, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS};
 use ff_client_core::Client;
 use ff_content::ItemId;
 use serde_json::{json, Value};
@@ -49,7 +49,11 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::RaidStarted { .. } => json!({"what": "raiding"}),
         Event::RaidEnded { counted, .. } => json!({"what": if *counted { "raid_over" } else { "raid_void" }}),
         Event::WallAttacked { structure } => json!({"what": "wall_attacked", "at": place(client, *structure)}),
-        Event::WallBroken { structure } => json!({"what": "wall_broken", "at": place(client, *structure)}),
+        // Raiders are told of the walls they break, too: for them it is the way in.
+        Event::WallBroken { structure } => {
+            let foreign = client.building().get(*structure).is_some_and(|b| !ours(&b.team));
+            json!({"what": if foreign { "breach" } else { "wall_broken" }, "at": place(client, *structure)})
+        }
         Event::WallStands { structure } => json!({"what": "wall_stands", "at": place(client, *structure)}),
         Event::PartStolen { machine, item: id } => {
             json!({"what": "part_stolen", "item": item(id), "at": place(client, *machine)})
@@ -104,6 +108,12 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             }
             VeinSign::Landed { item: id, amount } => json!({"what": "logs_landed", "item": item(id), "n": amount}),
         },
+        Event::Hound { sign, .. } => match sign {
+            HoundSign::Growls { .. } => json!({"what": "hound_growls"}),
+            HoundSign::Took { item: id, amount } => json!({"what": "hound_took", "item": item(id), "n": amount}),
+            HoundSign::Wound {} => return None,
+            HoundSign::RunDown {} => json!({"what": "hound_down"}),
+        },
         Event::Danger { hunted: true, .. } => json!({"what": "hunted"}),
         Event::Danger { level, .. } => json!({"what": if *level > 1 { "danger_high" } else { "danger" }}),
         // The water, which takes the breath and strikes no leg.
@@ -154,6 +164,9 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::Loosed { by, .. } if Some(*by) != client.player() => json!({"what": "caption_arrow"}),
         Event::SpellAimed { by, .. } if Some(*by) != client.player() => json!({"what": "caption_spell"}),
         Event::HorseDown { .. } => json!({"what": "caption_horse"}),
+        // Heard without a place, as their own levers and gears are: so they are told from here.
+        Event::HomingBegun { .. } => json!({"what": "caption_homing"}),
+        Event::HomingBroken { .. } => json!({"what": "caption_homing_broken"}),
         _ => return None,
     })
 }

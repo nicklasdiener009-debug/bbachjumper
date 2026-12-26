@@ -159,6 +159,8 @@ pub struct Vehicle {
     /// What a horse was bred to, and whether it is still a foal.
     pub traits: ff_animals::Traits,
     pub young: bool,
+    /// What a clockwork hound has in mind.
+    pub hound: Option<ff_protocol::HoundSeen>,
     /// `None` when it isn't ours to look into.
     pub luggage: Option<Vec<Stack>>,
 }
@@ -242,8 +244,10 @@ pub struct Alarm {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AlarmKind {
-    /// A wall is struck or broken.
+    /// A wall is struck.
     Wall,
+    /// A wall is broken: there is a way through.
+    Breach,
     /// A defence tool rang.
     Rang,
     /// The key part was pulled out of this machine.
@@ -287,6 +291,10 @@ impl Talk {
 
     pub fn alarm(&mut self, kind: AlarmKind, thing: EntityId, pos: Pos) {
         self.alarms.retain(|a| (a.kind, a.thing) != (kind, thing));
+        // What is broken is no longer only struck.
+        if kind == AlarmKind::Breach {
+            self.alarms.retain(|a| (a.kind, a.thing) != (AlarmKind::Wall, thing));
+        }
         if self.alarms.len() >= MOST_ALARMS {
             self.alarms.remove(0);
         }
@@ -856,6 +864,7 @@ impl View {
     fn use_vehicle(&self, command: &PlayerCommand) -> Option<Result<(), Refusal>> {
         let (entity, reach) = match *command {
             PlayerCommand::Mount { entity } => (entity, 0),
+            PlayerCommand::Heel { hound } => (hound, HAND_REACH_MM),
             PlayerCommand::Remove { entity } => (entity, self.build_reach()),
             PlayerCommand::Take { entity, .. } | PlayerCommand::Put { entity, .. } => (entity, HAND_REACH_MM),
             _ => return None,
@@ -865,7 +874,8 @@ impl View {
             return Some(self.board(cart));
         }
         let Some(v) = self.vehicle(entity) else {
-            return mount.then_some(Err(Refusal::NoSuchThing {}));
+            let bids = mount || matches!(command, PlayerCommand::Heel { .. });
+            return bids.then_some(Err(Refusal::NoSuchThing {}));
         };
         let hands = matches!(command, PlayerCommand::Take { .. } | PlayerCommand::Put { .. });
         let me = self.walker.pos;
@@ -874,7 +884,10 @@ impl View {
         } else {
             ff_animals::body(v.pos).distance(me) > reach
         };
-        Some(if v.team != self.team && !(hands && v.down) {
+        // On an expedition only whoever brought it may, and the server says so.
+        Some(if mount && v.hound.is_some() || v.hound.is_none() && matches!(command, PlayerCommand::Heel { .. }) {
+            Err(Refusal::NotPossibleHere {})
+        } else if v.team != self.team && !(hands && v.down) {
             Err(Refusal::NotYours {})
         } else if far {
             Err(Refusal::TooFar {})
@@ -939,6 +952,15 @@ impl View {
     fn call_horse(&self) -> Result<(), Refusal> {
         if self.walker.riding.is_some() {
             return Err(Refusal::Busy {});
+        }
+        // The own hound may have something to do, too; that only the server knows.
+        if self.vehicles.iter().any(|v| v.hound.is_some_and(|h| h.minder == self.player && h.wound_pct > 0)) {
+            return Ok(());
+        }
+        // A folded one comes out of the bag.
+        let hounds = self.content.transports.iter().filter(|t| t.kind == TransportKind::Hound);
+        if hounds.flat_map(|t| &t.build_cost).any(|(item, n)| self.count(*item) >= *n) {
+            return Ok(());
         }
         let horse = |v: &&Vehicle| self.content.transport(v.kind).is_some_and(|t| t.kind == TransportKind::Mount);
         let own = self
@@ -1407,6 +1429,7 @@ impl View {
             }
             // Answered above.
             PlayerCommand::Mount { .. }
+            | PlayerCommand::Heel { .. }
             | PlayerCommand::SetRoute { .. }
             | PlayerCommand::AssignCart { .. }
             | PlayerCommand::OfferTrade { .. }
@@ -1487,6 +1510,10 @@ impl View {
             | PlayerCommand::AskVillage { store: market, .. } => {
                 self.touch(*market, HAND_REACH_MM)?;
             }
+            PlayerCommand::Arrange { entity: Some(entity), .. } => {
+                self.touch(*entity, HAND_REACH_MM)?;
+            }
+            PlayerCommand::Arrange { entity: None, .. } => {}
             PlayerCommand::Put { entity, item, amount }
             | PlayerCommand::Sell { market: entity, item, amount }
             | PlayerCommand::DeliverOrder { market: entity, item, amount } => {
@@ -1643,6 +1670,16 @@ fn on_deck([x, y, z]: [f64; 3], heading: u16, seat: u32) -> [f64; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_breach_takes_the_place_of_the_sign_at_a_struck_wall() {
+        let mut talk = Talk::default();
+        talk.alarm(AlarmKind::Wall, EntityId(1), Pos::new(0, 0, 0));
+        talk.alarm(AlarmKind::Wall, EntityId(2), Pos::new(0, 0, 0));
+        talk.alarm(AlarmKind::Breach, EntityId(1), Pos::new(0, 0, 0));
+        let shown: Vec<_> = talk.alarms.iter().map(|a| (a.kind, a.thing.0)).collect();
+        assert_eq!(shown, [(AlarmKind::Wall, 2), (AlarmKind::Breach, 1)]);
+    }
 
     /// A server that lies must not make us fill the memory.
     #[test]

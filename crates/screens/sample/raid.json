@@ -137,6 +137,7 @@
 			}
 		],
 		"walls_broken": 2,
+		"walls_there": 3,
 		"bonus_pct": 7.5,
 		"bonus_days": 3,
 		"raided_by": "The Ember Guild",

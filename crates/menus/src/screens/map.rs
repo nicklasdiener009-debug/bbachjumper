@@ -223,7 +223,6 @@ impl Map {
 
     fn sheet(&mut self, ui: &mut Ui, kit: &Kit, room: Rect) -> Option<(Vec2, f32)> {
         let (view, over) = self.look(ui, room);
-        kit.look.plate(ui.painter(), "sunk", room);
         let p = ui.painter().with_clip_rect(room.shrink(1.0));
         self.engrave(ui, &p, &view);
         self.squares(kit, &p, &view);
@@ -481,7 +480,7 @@ impl Map {
         let wide = (on.width() - 2.0 * 6.0) / 3.0;
         for (i, kind) in MARKS.iter().enumerate() {
             let at = Rect::from_min_size(on.min + vec2(i as f32 * (wide + 6.0), 22.0), vec2(wide, 30.0));
-            let look = if i == self.kind { Kind::Main } else { Kind::Plain };
+            let look = if i == self.kind { Kind::Chosen } else { Kind::Plain };
             if kit.button_at(ui, at, &kit.say(&format!("map.mark.{kind}")), look, true).clicked() {
                 self.kind = i;
             }

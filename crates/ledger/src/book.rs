@@ -132,7 +132,10 @@ impl Book {
             LedgerRequest::Close { trip, home } if fits(home) => {
                 self.end(world, *trip, LineState::Closed { home: home.clone() })
             }
-            LedgerRequest::Close { .. } => Err(LedgerNo::Invalid {}),
+            LedgerRequest::CloseRaid { trip, home, deeds } if fits(home) => {
+                self.end(world, *trip, LineState::Raided { home: home.clone(), deeds: *deeds })
+            }
+            LedgerRequest::Close { .. } | LedgerRequest::CloseRaid { .. } => Err(LedgerNo::Invalid {}),
             LedgerRequest::HandOver { name, from, to, goods } => {
                 let last = Last { host: world, name: *name, request: hash32(&request.to_bytes()), yes: false };
                 self.hand_over(last, *from, *to, goods)

@@ -200,3 +200,88 @@ fn a_raider_comes_home_over_a_mobile_line_that_breaks() {
 fn a_raider_comes_home_over_an_awful_line_that_breaks() {
     over_bad_lines(AWFUL, 2);
 }
+
+/// Ada only breaks a wall of Bea's and takes nothing. `stays`: until the raid is over, so that home hears of it when
+/// its own raid is over too. Otherwise both servers die while she is there, and hers once more while the word is on
+/// its way.
+fn only_a_wall(name: &str, stays: bool) {
+    let mut w = Worlds::with(
+        name,
+        &[
+            ("raid_length_seconds", 100),
+            ("raid_leave_counts_seconds", 5),
+            ("raid_base_blows", 3),
+            ("raid_ram_health_1", 400),
+        ],
+    );
+    w.at[0].join("Ada", 0);
+    w.at[1].join("Bea", 0);
+    let (home, raided) = (w.world_of(0).unwrap(), w.world_of(1).unwrap());
+    let bea = &mut w.at[1];
+    bea.conjure(0, &["plank", "peg"]);
+    let at = bea.players[0].client.me().pos;
+    let id = bea.content.find_structure("timber_wall").unwrap();
+    let (kind, pos) = (BuildKind::Structure { id }, at.plus(ff_base::Pos::new(3000, 0, 3000)));
+    let wall = bea.build(0, PlayerCommand::Place { kind, pos, turn: QuarterTurn::default() });
+    w.until("an hour to sign up for", |w| w.at.iter().all(|s| s.players[0].client.progress().raid.hour == HOUR));
+    (0..2).for_each(|p| w.send(p, PlayerCommand::SignUp { hour: HOUR }));
+    w.until("a raid on the other world", |w| w.at[0].players[0].client.progress().raid.away != 0);
+    let raid = w.at[0].players[0].client.progress().raid.away;
+    w.send(0, PlayerCommand::Cross { raid });
+    w.until("the raider over there", |w| w.playing_in(raided));
+    let walks = |w: &mut Worlds, right| {
+        w.at[0].players[0].client.send(walk(right, 0));
+    };
+    walks(&mut w, -127);
+    w.until("the wall", |w| w.at[0].players[0].client.me().pos.x < pos.x + 1000);
+    walks(&mut w, 0);
+    let broken = |w: &Worlds| w.at[1].server().game().world.raids().is_broken(wall);
+    let mut blows = 0;
+    while !broken(&w) || blows < 3 {
+        assert!(!broken(&w), "too soft for this test: {blows} blows");
+        w.send(0, PlayerCommand::Damage { structure: wall });
+        blows += 1;
+        (0..66).for_each(|_| w.frame());
+    }
+    if stays {
+        w.until("the end over there", |w| !w.at[1].server().game().world.raids().is_running(ff_raids::RaidId(raid)));
+    } else {
+        w.kill(1);
+        w.kill(0);
+        w.until("the raider back over there", |w| w.playing_in(raided));
+        walks(&mut w, 127);
+        w.until("a trip to close", |w| !w.at[1].server().game().world.guests().leaving.is_empty());
+        w.kill(0);
+    }
+    w.until("home again", |w| w.playing_in(home) && travellers(&w.at[0]) == 0);
+    w.until("the end", |w| {
+        let report = w.at[0].players[0].client.raid_report();
+        report.is_some_and(|r| r.walls_there == 1) && !w.at[0].server().game().world.raids().is_raiding(TeamId(0))
+    });
+    // The whole bonus, not the 60% of somebody who only stood outside.
+    let report = w.at[0].players[0].client.raid_report().unwrap();
+    assert_eq!((report.bonus_pct, report.walls_broken, report.won.len()), (10, 0, 0));
+    let lines: Vec<_> = w.lobby.1.book().lines().collect();
+    let deeds = Deeds { attacked: true, fell: false, walls: 1 };
+    assert!(
+        matches!(&lines[..], [l] if matches!(l.state, LineState::Raided { deeds: d, .. } if d == deeds)),
+        "{lines:?}"
+    );
+    // All of it is still so after another start of both.
+    w.until("nothing open", |w| w.at[1].server().game().world.guests().leaving.is_empty());
+    (0..120).for_each(|_| w.frame());
+    (0..2).for_each(|at| w.kill(at));
+    let world = &w.at[0].server().game().world;
+    assert_eq!((world.raids().bonus_left(TeamId(0)).unwrap().0, world.walls_broken_there(TeamId(0))), (10, 1));
+    w.at.iter().for_each(|s| assert_eq!(s.server().game().world.imbalance(), []));
+}
+
+#[test]
+fn home_learns_that_a_raider_broke_a_wall_over_there() {
+    only_a_wall("other-wall", false);
+}
+
+#[test]
+fn home_learns_of_a_wall_when_the_raid_is_over_already() {
+    only_a_wall("other-wall-late", true);
+}

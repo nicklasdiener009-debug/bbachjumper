@@ -195,6 +195,7 @@ fn a_raid_inside_the_world() {
     assert_eq!((&hers.lost[..], hers.won), (&planks[..], vec![]));
     assert_eq!((&theirs.won[..], theirs.lost), (&planks[..], vec![]));
     assert_eq!((theirs.by, theirs.walls_broken), (Some(vec!["Ada".into()]), 0));
+    assert_eq!((hers.walls_there, theirs.walls_there), (0, 2));
 }
 
 /// Eve climbs over a wall of Ada's with a hook, and behind it the clockwork guard steps off its post. Both see it.

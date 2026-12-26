@@ -155,10 +155,9 @@ def lantern_arm(foot, way, z, name):
 
 
 def lights():
-    """One beside the manger, one at the gear in the west."""
-    a = -pi / 2 - pi / 8
-    way = V((math.cos(a), math.sin(a), 0))
-    lantern_arm(way * (CORNER + .0925), way, 2.12, "light_1")
+    """One on the gate of the fodder, one at the gear in the west."""
+    way = V((-1, 0, 0))
+    lantern_arm(V((-.77, -4.66, 0)), way, 1.62, "light_1")
     lantern_arm(V((UPRIGHT, -TIE_Y - .0575, 0)), V((0, -1, 0)), 2.36, "light_2")
 
 

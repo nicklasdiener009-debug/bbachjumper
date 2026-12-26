@@ -71,6 +71,9 @@ def wheel():
             plate("oak_dark", flat(shape)[::-1], .062, (0, 0, ARM[1] - .036), edge=.004, rounds=1, grain=1)
     # a forged ring over the arms at the post
     plate("iron_forged", circle(.330, 48), .010, (0, 0, ARM[1] + .005), holes=[eight_sided(HALF - .001)], edge=.002, rounds=1)
+    # two bands of bronze on the rim, before and behind the cogs: they draw the wheel's round from far off
+    for r0, r1 in ((RIM[0] + .006, RIM[0] + .062), (RIM[1] - .062, RIM[1] - .006)):
+        lathe("bronze", [(r0, FELLOE[1] - .004), (r0, FELLOE[1] + .006), (r1, FELLOE[1] + .006), (r1, FELLOE[1] - .004)][::-1], sides=96, edge=0)
     # the rim: two layers of eight felloes, their joints beside each other
     half = (FELLOE[1] - FELLOE[0]) / 2
     for layer, surface in ((0, "oak"), (1, "oak")):

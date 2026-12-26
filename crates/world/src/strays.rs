@@ -2,6 +2,7 @@
 //! walk the land of the factories and come out of the dark at whoever is outside. They dread light: none comes near a
 //! lamp post or a brazier, and one that waits at the edge of the light goes no further. Walls keep them out like
 //! anybody. They touch no building, and whoever they strike down loses nothing but the way back.
+//! The traps of a base catch them and its clockwork guard keeps them off, see `defences.rs` and `watch.rs`.
 //!
 //! Like the other guards of the home world they remember nothing that would have to be saved: a stray always has its
 //! sword drawn, so it is where its fight has it, and one that is in no fight any more is gone. Its number tells when it
@@ -121,6 +122,12 @@ impl World {
         let mut may_search = true;
         for (id, pos, turn) in &out {
             self.stray_acts(*id, (*pos, *turn), &prey, night, &mut may_search);
+            // In a snare it turns and strikes, but goes nowhere.
+            if self.stray_snared(*id) {
+                if let Some(wish) = self.fights.wishes.get_mut(id) {
+                    (wish.forward, wish.right) = (Axis::new(0), Axis::new(0));
+                }
+            }
         }
         if second && night && out.len() < MOST {
             self.stray_appears(&prey, most);
@@ -212,6 +219,15 @@ impl World {
         let old = (self.step / STEPS_PER_SECOND).saturating_sub(came) >= self.number("stray_stays_seconds", 300);
         let Some((away, whom, goal)) = after.filter(|(away, ..)| *away <= LOST_MM) else {
             return self.fights.forget(id);
+        };
+        // A clockwork guard that has come up to it is dealt with first.
+        let guards = self
+            .watch_guards()
+            .filter(|(guard, at, _)| at.y.abs_diff(pos.y) <= UP_MM && self.watch_meets_stray(*guard, id));
+        let guard = guards.map(|(guard, at, _)| (flat(pos, at), guard, at)).min();
+        let (away, whom, goal) = match guard.filter(|g| g.0 <= away.min(2 * STRIKE_MM)) {
+            Some(guard) => guard,
+            None => (away, whom, goal),
         };
         let look = (self.step + u64::from(id.0 % 64) * 7).is_multiple_of(LOOK);
         let near = away <= 2 * STRIKE_MM && goal.y.abs_diff(pos.y) <= UP_MM && self.stray_sees(pos, goal);

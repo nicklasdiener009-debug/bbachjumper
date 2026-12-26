@@ -1,0 +1,23 @@
+{
+	"about": "The second round of redesigned models round the player: make.py act --script=unreal/Data/redesigned_2.json. It looks at the horse mill, team banner, battlement, snare and spike bed in turn (the rail yard finds no flat ground there). `yard` and `do` are explained in factory.json and act.json.",
+	"seconds": 20,
+	"yard": {
+		"ahead": 30,
+		"steps": [
+			{ "go": true, "east": 0, "north": 12 },
+			{ "build": "horse_mill", "east": 0, "north": 26 },
+			{ "go": true, "east": 0, "north": 0 },
+			{ "build": "banner", "east": 8.7, "north": 2.3 },
+			{ "build": "battlement", "east": 8.4, "north": -7.1 },
+			{ "build": "snare", "east": 0, "north": -6 },
+			{ "build": "spike_bed", "east": -4.6, "north": -3.9 }
+		]
+	},
+	"do": [
+		{ "at": 0, "for": 1, "up": 2 },
+		{ "at": 4, "for": 1.5, "turn": 75, "up": -2 },
+		{ "at": 8, "for": 1.5, "turn": 55, "up": -8 },
+		{ "at": 12, "for": 1.5, "turn": 50, "up": -20 },
+		{ "at": 16, "for": 1.5, "turn": 50 }
+	]
+}

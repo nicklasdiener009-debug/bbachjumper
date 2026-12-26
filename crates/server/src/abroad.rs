@@ -13,7 +13,7 @@ use crate::game::{token_hash, visitor_key, Entry};
 use crate::matchmaking::Matchmaking;
 use crate::rounds::{add_pieces, coming_home, named, numbered, Fact};
 use crate::server::{say, Client, Server, Waiting};
-use ff_api::{PlayerId, ServerCommand, TripId};
+use ff_api::{Deeds, PlayerId, ServerCommand, TripId};
 use ff_base::Wire;
 use ff_net::{Channel, Connection, ConnectionId, Event, Fingerprint, Limits};
 use ff_protocol::{
@@ -242,18 +242,22 @@ impl Server {
         if a.due((5, None), PAUSE) {
             a.ask(Asked::Visitors, &LobbyRequest::Visitors {});
         }
-        let leaving: Vec<(TripId, NamedGoods)> = {
+        let leaving: Vec<(TripId, NamedGoods, Deeds)> = {
             let world = &self.home.game.world;
             let goods = |t, g: &BTreeMap<_, u64>| {
                 let mut goods = named(world.content(), g.iter().map(|(i, n)| (*i, *n)));
                 add_pieces(&mut goods, world.content(), world.carried_pieces(t));
                 goods
             };
-            world.guests().leaving.iter().map(|(t, g)| (*t, goods(*t, g))).collect()
+            world.guests().leaving.iter().map(|(t, g)| (*t, goods(*t, g), world.deeds(*t))).collect()
         };
-        for (trip, home) in leaving {
+        for (trip, home, deeds) in leaving {
             if a.due((6, Some(trip)), PAUSE) && self.on_disk(Fact::Ended, trip) {
-                a.ledger(Asked::Close(trip), LedgerRequest::Close { trip, home });
+                let request = match deeds == Deeds::default() {
+                    true => LedgerRequest::Close { trip, home },
+                    false => LedgerRequest::CloseRaid { trip, home, deeds },
+                };
+                a.ledger(Asked::Close(trip), request);
             }
         }
         a.guests.retain(|c, _| self.clients.contains_key(c));
@@ -354,6 +358,7 @@ impl Server {
                     let world = &self.home.game.world;
                     let sent = world.trips().and_then(|t| t.travellers().find(|(_, a)| a.trip == trip));
                     if let Some(goods) = sent.map(|(_, a)| a.goods.clone()) {
+                        self.at_home(ServerCommand::NeverWent { trip })?;
                         self.at_home(ServerCommand::TripEnded { trip, goods })?;
                     }
                 }
@@ -365,7 +370,7 @@ impl Server {
                         self.send_over(a, trip, &line.player, line.host, at_door);
                         return Ok(());
                     }
-                    LineState::Closed { home } => home,
+                    LineState::Closed { home } | LineState::Raided { home, .. } => home,
                     LineState::Cancelled {} => &line.brought,
                     LineState::Void {} => &line.owns,
                 };

@@ -25,14 +25,20 @@ fn record() {
     // Allocate the next numbers in sequence, even with parallel tests.
     save(s, &files);
     save(crate::play::wagons(keep::today()), &files);
-    let open = keep::with_open_raids(files);
-    save(crate::play::guests(Content::from_files(&open).unwrap()), &open);
+    record_guests();
 }
 
 #[test]
 #[ignore = "writes into tests/saves"]
 fn record_woods() {
     save(crate::play::woods(keep::today()), &keep::files_of_today());
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
+fn record_guests() {
+    let open = keep::with_open_raids(keep::files_of_today());
+    save(crate::play::guests(Content::from_files(&open).unwrap()), &open);
 }
 
 fn save(s: Script, files: &std::collections::BTreeMap<String, Vec<u8>>) {

@@ -146,7 +146,7 @@ namespace FFPerson
 		bLands = bSwam && !Mode.bSwims;
 		Mode.bFlying = !W.bOnGround && !Mode.bSwims && !Mode.bRides && !Mode.bClimbs;
 		Mode.bCarries = !Mode.bClimbs && !Mode.bSwims && (W.bCarries || W.What == Does::Carrying);
-		Mode.What = W.What == Does::Carrying || W.What >= Does::Climbing || Mode.bFlying || Mode.bRides || Mode.bSwims ? Does::Nothing : W.What;
+		Mode.What = W.What == Does::Carrying || W.What == Does::Climbing || W.What >= Does::Many || Mode.bFlying || Mode.bRides || Mode.bSwims ? Does::Nothing : W.What;
 		if (Mode.bFlying)
 		{
 			if (!bWasInAir)

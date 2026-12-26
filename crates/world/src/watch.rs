@@ -2,6 +2,10 @@
 //! itself, no further from the post than its leash reaches. Struck down, or with its post wound back by a key, it is out
 //! of order until the raid is over.
 //!
+//! While its team is not raided it keeps the strays of the night off in the same way. Struck down by one, it lies there
+//! for a moment and is at its post again. While its team is raided it has eyes for raiders only, and it and the strays
+//! can't hurt each other, so that no stray ever helps a raider past it.
+//!
 //! Its post is a machine that stands in the way of whoever comes from the front: it looks where it faces, and a raider
 //! behind it is only noticed from near, or in soft boots not at all. So where it stands and what is behind it matters.
 //!
@@ -12,10 +16,12 @@ use crate::defences::SOFT_BOOTS;
 use crate::fights::{Body, Wish};
 use crate::guards::{between, flat, towards, UP_MM};
 use crate::sparring::{Drill, CLOSE_MM, STRIKE_MM};
+use crate::strays::is_stray;
 use crate::World;
 use ff_api::{Audience, Axis, BuildKind, EntityId, Event, Ground, PlayerId, TeamId, BASE_GUARDS};
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::{Kind, Shape};
+use ff_content::MachineId;
 use ff_raids::{Standing, Tool};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -49,8 +55,8 @@ struct Post {
     on: Standing,
 }
 
-/// A raider on the land of a team.
-struct Raider {
+/// Whom a guard may go for: a raider on the land of its team, or else a stray.
+struct Foe {
     id: PlayerId,
     pos: Pos,
     soft: bool,
@@ -115,12 +121,36 @@ impl World {
             })
     }
 
+    /// Whether this is a guard and that one a stray which it keeps off: only while its team is not raided.
+    pub(crate) fn watch_meets_stray(&self, guard: PlayerId, stray: PlayerId) -> bool {
+        is_watch(guard)
+            && is_stray(stray)
+            && self.building.get(post_of(guard)).is_some_and(|b| !self.hours.raids.is_raided(b.team))
+    }
+
+    /// The posts from whose leash one of these can be seen at all.
+    fn posts_near(&self, kind: MachineId, foes: &[Foe], reach: u64) -> Vec<PlayerId> {
+        if foes.is_empty() {
+            return Vec::new();
+        }
+        let near = |at: Pos| foes.iter().any(|f| flat(at, f.pos) <= reach);
+        let posts = self.standing(std::iter::once(Kind::Machine(kind)));
+        posts.filter(|(id, _)| self.block_at(*id).is_some_and(near)).filter_map(|(id, _)| guard_of(id)).collect()
+    }
+
     /// Struck down. It lies there for a moment, see `Fights::fallen`.
     pub(crate) fn watch_fell(&mut self, id: PlayerId) {
         if let Some(post) = self.building.get(post_of(id)) {
             let on = Standing { id: post_of(id), tool: Tool::Clockwork {}, site: post.site, owner: post.team };
             self.hours.raids.struck_down(on);
         }
+    }
+
+    /// Every guard of this team stands whole at its post again.
+    pub(crate) fn watch_rests(&mut self, team: TeamId) {
+        let owned = |id: &PlayerId| is_watch(*id) && self.building.get(post_of(*id)).is_some_and(|b| b.team == team);
+        let guards: Vec<PlayerId> = self.fights.everybody().filter(owned).collect();
+        guards.into_iter().for_each(|id| self.fights.forget(id));
     }
 
     /// Its post was taken down.
@@ -133,23 +163,22 @@ impl World {
     /// What each wants in this step, before the fights.
     pub(crate) fn watch_think(&mut self) {
         let known: BTreeSet<PlayerId> = self.fights.everybody().filter(|id| is_watch(*id)).collect();
-        let mut raiders: BTreeMap<TeamId, Vec<Raider>> = BTreeMap::new();
+        let mut raiders: BTreeMap<TeamId, Vec<Foe>> = BTreeMap::new();
         let boots = self.content.find_item(SOFT_BOOTS);
         for (id, _, team) in self.hours.raids.visitors() {
             let Some(p) = self.players.get(id).filter(|p| !p.put_away && !self.fights.has_fallen(id)) else { continue };
             let soft = boots.is_some_and(|b| p.bag.count(b) > 0);
             let seen = if p.input.crouch { self.number("creep_notice_pct", 55) } else { 100 };
-            raiders.entry(team).or_default().push(Raider { id, pos: p.pos, soft, seen });
+            raiders.entry(team).or_default().push(Foe { id, pos: p.pos, soft, seen });
         }
-        if known.is_empty() && raiders.is_empty() {
+        let out = self.stray_guards().filter(|(id, ..)| !self.fights.has_fallen(*id));
+        let strays: Vec<Foe> = out.map(|(id, pos, _)| Foe { id, pos, soft: false, seen: 100 }).collect();
+        if known.is_empty() && raiders.is_empty() && strays.is_empty() {
             return;
         }
         let Some(kind) = self.content.find_machine(WATCH_POST) else { return };
         let posts = raiders.keys().flat_map(|team| self.building.of_team(*team, Kind::Machine(kind)));
-        let all: BTreeSet<PlayerId> = posts.filter_map(guard_of).chain(known).collect();
-        if all.is_empty() {
-            return;
-        }
+        let mut all: BTreeSet<PlayerId> = posts.filter_map(guard_of).chain(known).collect();
         let n = Numbers {
             notice: self.number("clockwork_guard_notice_mm", 14_000),
             feels: self.number("clockwork_guard_feels_mm", 4500),
@@ -159,19 +188,28 @@ impl World {
                 blocks: self.number("clockwork_guard_blocks_of_ten", 5),
             },
         };
+        all.extend(self.posts_near(kind, &strays, n.leash + n.notice));
         for id in all {
             if self.fights.has_fallen(id) {
                 continue;
             }
-            let post = self
-                .post(id)
-                .filter(|p| self.hours.raids.is_raided(p.on.owner) && self.hours.raids.works(self.tick(), p.on.id));
-            // Out of order, or no raid any more: it is at its post again, and whole.
+            let post = self.post(id).filter(|p| self.hours.raids.works(self.tick(), p.on.id));
+            // Out of order: it is at its post again, and whole.
             let Some(post) = post else {
                 self.fights.forget(id);
                 continue;
             };
-            let there = raiders.get(&post.on.owner).map_or(&[][..], |all| all);
+            let raided = self.hours.raids.is_raided(post.on.owner);
+            let there = match raided {
+                true => raiders.get(&post.on.owner).map_or(&[][..], |all| all),
+                false => &strays[..],
+            };
+            // Nothing to keep off and back at its post: whole again. One that is still out walks back first.
+            let idle = || !there.iter().any(|f| flat(f.pos, post.home) <= n.leash);
+            if !raided && self.fights.stands(id).is_none() && idle() {
+                self.fights.forget(id);
+                continue;
+            }
             self.watch_acts(id, &post, there, &n);
         }
     }
@@ -182,12 +220,12 @@ impl World {
         self.sees(from, to) && !self.building.wall_between(from.plus(eyes), to.plus(eyes), post_of(id))
     }
 
-    fn watch_acts(&mut self, id: PlayerId, post: &Post, raiders: &[Raider], n: &Numbers) {
+    fn watch_acts(&mut self, id: PlayerId, post: &Post, foes: &[Foe], n: &Numbers) {
         let look = (self.step + u64::from(id.0 % 64) * 7).is_multiple_of(LOOK);
         let out = self.fights.stands(id);
         let (pos, looks) = out.unwrap_or((post.home, post.faces));
         // At its post it has to see them; once it is out it follows whoever is near.
-        let notices = |r: &&Raider| {
+        let notices = |r: &&Foe| {
             let away = flat(pos, r.pos);
             let ahead = || between(towards(pos, r.pos), post.faces).unsigned_abs() < SIDEWAYS;
             r.pos.y.abs_diff(pos.y) <= UP_MM
@@ -200,13 +238,13 @@ impl World {
             if !look {
                 return;
             }
-            let Some(r) = raiders.iter().filter(notices).min_by_key(|r| (flat(pos, r.pos), r.id)) else { return };
+            let Some(r) = foes.iter().filter(notices).min_by_key(|r| (flat(pos, r.pos), r.id)) else { return };
             if self.draw_for(id).is_ok() {
                 self.events.push((Audience::Place { pos }, Event::Noticed { by: id, who: r.id, pos }));
             }
             return;
         }
-        let after = raiders.iter().filter(notices).min_by_key(|r| (flat(pos, r.pos), r.id));
+        let after = foes.iter().filter(notices).min_by_key(|r| (flat(pos, r.pos), r.id));
         let goal = after.map_or(post.home, |r| r.pos);
         let away = flat(pos, goal);
         if after.is_none() && away <= 600 {
