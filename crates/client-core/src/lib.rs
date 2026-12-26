@@ -884,7 +884,7 @@ impl Client {
     /// Would this succeed right now, and what would it cost? The server has the last word.
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
         use PlayerCommand::{
-            AssignCart, CallHorse, Draw, DropItems, Equip, Fight, Forge, Gear, Mend, OfferTrade, Pocket, RobCart,
+            AssignCart, CallHorse, Draw, DropItems, Equip, Fight, Forge, Gear, Heel, Mend, OfferTrade, Pocket, RobCart,
             RobStore, SetRoute, Sheathe, UseSkill,
         };
         let needs_server = matches!(
@@ -892,6 +892,7 @@ impl Client {
             SetRoute { .. }
                 | AssignCart { .. }
                 | CallHorse {}
+                | Heel { .. }
                 | Pocket { .. }
                 | DropItems { .. }
                 | UseSkill {}
@@ -1180,6 +1181,11 @@ impl Client {
             });
         }
         sum
+    }
+
+    /// The items that stand first in a chest, as the players arranged it.
+    pub fn order(&self, entity: EntityId) -> &[ItemId] {
+        self.factory(entity).map_or(&[], |(factory, _)| factory.order(entity))
     }
 
     /// How much of the last minute a crafter or extractor has worked, in percent. It counts

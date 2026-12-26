@@ -522,7 +522,6 @@ fn label(ui: &Ui, kit: &Kit, room: &mut Rect, words: &str) {
 /// One line to write in. True when the player ends it with Enter.
 pub(crate) fn field(ui: &mut Ui, kit: &Kit, place: Rect, text: &mut String, hint: &str, most: usize) -> bool {
     let words = kit.say(hint);
-    kit.look.plate(ui.painter(), "sunk", place);
     if text.is_empty() {
         let at = place.left_center() + vec2(12.0, 0.0);
         kit.write(ui.painter(), at, Align2::LEFT_CENTER, &words, BODY, SOFT.gamma_multiply(0.7), Weight::Regular);

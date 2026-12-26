@@ -6,10 +6,6 @@ Made by `guide.py` from the data. Do not edit by hand. All numbers are starting 
 
 ## Stage 3: Windows and Books
 
-*A house needs light, and a craft needs to be written down. The guild did neither, and you've seen how that ended. Give the Clock House windows, and a library that anyone may walk into.*
-
-*When it is done:* *Coloured light falls on the floor and moves along with the day. For the first time in a very long while, something in this house keeps time.*
-
 Target: 18 hours for a team of 4. Ends with delivering 1,200 Leaded Roof Truss, 72 Rose Window, 60 Scribes' Library, 72 Fountain Works, 120 Tracker's Tea.
 
 Delivery made in 2 hours: 36 Grand Workshop, 20 Shaping Bench, 15 Boiling Vat, 13 Crucible Furnace, 13 Draught Kiln, 12 Joiner's Bench, 7 Smelting Hearth, 6 Trip Mill, 4 Weaving Shed, 4 Printing House, 1 Alchemist's Still, 1 Stock Pen, 1 Copper Kitchen. Power 2,774 kW. Raw a minute: 2673 l Water, 324 Oak Log, 273 Lead Ore, 191 l Rock Oil, 189 Iron Ore, 133 Sand, 129 Coal, 94 Flax, 84 Limestone, 77 Copper Ore, 64 Clay, 60 Wool, 35 Madder Root, 27 Woad Leaf, 26 Raw Hide, 24 Tin Ore, 15 Silk Cocoon, 12 Brimstone, 2 Wild Herbs.
@@ -17,8 +13,6 @@ Delivery made in 2 hours: 36 Grand Workshop, 20 Shaping Bench, 15 Boiling Vat, 1
 ### 3.1 Oil Springs
 
 Whatever you boil from rock oil, something else comes with it: lamp oil leaves pitch, and wax leaves heavy oil. Plan a place for both before you light the fire. If there's no seep near you, have the oil brought in barrels.
-
-*"It's always dusk in the Tar Marsh now. When I lived there it had mornings, black and gold ones, with the mist lying on the oil."*
 
 1. Get rock oil into a Boiling Vat, from a well on a seep or in barrels.
 2. Boil rock wax in one vat and lamp oil in another.
@@ -49,8 +43,6 @@ Whatever you boil from rock oil, something else comes with it: lamp oil leaves p
 
 A left-over can be a fuel. An oil engine burns heavy oil or lamp oil and needs no water, so a wax line can help to turn its own machines. The wax itself makes canvas watertight.
 
-*"The Marsh had engines that needed neither river nor horse. They told no one. The other halls thought it was magic, and the Marsh let them."*
-
 1. Build an Oil Fire Engine and pipe your heavy oil to it.
 2. Make waxed canvas and tarred rope.
 
@@ -66,8 +58,6 @@ A left-over can be a fuel. An oil engine burns heavy oil or lamp oil and needs n
 ### 3.3 Pumps and Pistons
 
 A Pumped Heart is built around a Geared Heart, so yesterday's best product is now an ingredient. Fit it to a machine you already have. That often helps more than building another one.
-
-*"You can build a heart around a heart. It beats harder. That was a wonderful discovery, and I wish that nobody had made it."*
 
 1. Build a line for piston pumps.
 2. Make a Pumped Heart and fit it to your slowest important machine.
@@ -93,8 +83,6 @@ A Pumped Heart is built around a Geared Heart, so yesterday's best product is no
 
 Your machines now hold parts that others would like to own. Decide what you can't afford to lose and build your walls around that first. A strong wall needs a full Wall Store, every day.
 
-*"The gates were made for visiting. One step, and you stood in another hall with bread under your arm. Then someone went through at night and came home with something that wasn't bread."*
-
 1. Build a Wall Store and put Iron-Bound Walls around your most valuable machines.
 2. Keep its Wall Store filled with brick and steel plate by belt.
 3. Build a Raid Gate. Press K to see the raid hour and sign your team up.
@@ -107,8 +95,6 @@ Your machines now hold parts that others would like to own. Decide what you can'
 ### 3.5 Hubs and Beds
 
 A Pumped Heart opens one more slot, the hub. You can use it for safety, for less force or for a bigger store. A machine at the edge of town needs something else than one in the middle.
-
-*"After the first theft they put chains around the hearts. Every hall did, on the same day. Not one of them asked who had done it. They only looked at each other."*
 
 1. Fit a Locked Hub to a machine that raiders could reach.
 2. Give a Deep Hopper to a machine that waits for carts.
@@ -135,8 +121,6 @@ A Pumped Heart opens one more slot, the hub. You can use it for safety, for less
 
 A still turns brimstone and water into oil of vitriol, and many later products will ask for it. Not every raw material lies near your home. Trade for it, buy it at the Market Hall or bring it back from an expedition.
 
-*"The alchemists wrote in signs, so that nobody could copy them. After two generations they couldn't read it themselves. I've put it in plain words here."*
-
 1. Find a steady supply of brimstone.
 2. Build an Alchemist's Still and make oil of vitriol.
 3. Boil alum from clay and vitriol, and clean the foul water.
@@ -155,8 +139,6 @@ A still turns brimstone and water into oil of vitriol, and many later products w
 ### 3.7 Wine and Poppy
 
 Three short steps, one after another, and each needs only a little. A small line like this can live on the spare barley of a bigger one. Even its left-over is useful: the mash gives fodder.
-
-*"Strong wine for the wound, and a little for whoever has to look at it. The recipe says so. I haven't changed it."*
 
 1. Boil barley mash and send the fodder to your horses.
 2. Distil strong barley wine, and use some of it for poppy brew.
@@ -179,8 +161,6 @@ Three short steps, one after another, and each needs only a little. A small line
 ### 3.8 Wool and Dyes
 
 Two lines that look the same, one red and one blue. Build the first one well, then build it again. A tapestry takes as much of one colour as of the other, so the slower dye sets the pace.
-
-*"The Meadow has had summer since the day it stopped. It sounds lovely. The dyers told me they'd give all their reds for one cold morning."*
 
 1. Weave fulled wool with alum.
 2. Dye half of it scarlet and half of it azure, each with its own pipe.
@@ -208,8 +188,6 @@ Two lines that look the same, one red and one blue. Build the first one well, th
 
 Far-off places used to be too far. Rail carts carry goods and liquids over long distances at speed, so you can make things where the materials are and send home only the finished part.
 
-*"They laid the rails right up to each other's borders and stopped there, one cart's length apart. You'll find the gaps. Please close them."*
-
 1. Build a Rail Yard at home and one far away. Press E at one to plan the cart's round.
 
 - **Costs:** 140 Steel-Bound Frame, 600 Steel Rod Shaft, 240 Tarred Rope, 120 Scarlet Cloth
@@ -222,8 +200,6 @@ Far-off places used to be too far. Rail carts carry goods and liquids over long 
 ### 3.10 Coloured Glass
 
 Silver comes out of lead ore, and most of what you get is still lead. That's lucky, because a window needs strips of it. Look for left-overs that the same factory can use a few steps later.
-
-*"The old windows showed the five halls hand in hand. A glazier told me they had to model for it separately."*
 
 1. Smelt silver, and shape the lead into lead came.
 2. Melt red glass and blue glass.
@@ -244,8 +220,6 @@ Silver comes out of lead ore, and most of what you get is still lead. That's luc
 ### 3.11 Ink and Type
 
 A press is a big job made of many tiny letters. The letters also wear out while you print, so this line never really finishes. Keep it running after the first press is done.
-
-*"I set my first page at night with borrowed letters. It said how to make a cog. In the morning it was gone, and by evening someone in the kitchen had made a cog."*
 
 1. Cast type metal and cut movable type from it.
 2. Mix printer's ink from lampblack and lamp oil.
@@ -270,8 +244,6 @@ A press is a big job made of many tiny letters. The letters also wear out while 
 
 Printed sheets go straight into books, but some go through the woodcut first. When one product has two destinations, decide who is served first. A Clerk's Sorting Gate and a Toll Merger let you write that rule down.
 
-*"This is what I was punished for, so I'll be proud of it. A book of all five crafts, for anybody. They burnt it. But I had made two, and you're holding the other."*
-
 1. Build a Printing House around your presses. Print sheets, and colour a part of them.
 2. Sew them into book blocks and bind your first books.
 
@@ -291,8 +263,6 @@ Printed sheets go straight into books, but some go through the woodcut first. Wh
 ### 3.13 Silk and Lanterns
 
 A library needs more than books. Purple uses the red and blue you already make, lanterns use your wax and glass. Before you build a new line, see what the old ones have to spare.
-
-*"We read in the cellar by one lantern: a smith, a dyer, a mason, a tar boiler and I. Five halls at one table. It can be done. I've seen it."*
 
 1. Reel silk, weave it and dye it purple.
 2. Make hanging lanterns and build reading desks with them.
@@ -317,8 +287,6 @@ A library needs more than books. Purple uses the red and blue you already make, 
 ### 3.14 The Quiet Watch
 
 These things don't stop anybody. They tell you that somebody is there, and that is often enough. Put them on the ways a thief would choose, not on the ways you use yourself.
-
-*"They put bells on wires and geese at the gates. I slept badly. It wasn't the geese. It was knowing who they were meant for."*
 
 1. Lay a Gravel Path in front of your key machines. It uses up slag, too.
 2. Stretch a Tripwire with Bells across a quiet corner.
@@ -351,8 +319,6 @@ These things don't stop anybody. They tell you that somebody is there, and that 
 
 The third great delivery. Each piece is a very large job, so fill the stores in front of the last machine first. A Weight Tower saves up force for the busy hours.
 
-*"If you've come this far, you have a library. I only ever dreamt of one. Leave the door open, please. That's the whole trick."*
-
 1. Build separate lines for rose windows, libraries and fountain works.
 2. Build a Weight Tower and let it fill while your machines are calm. Pick sails for your windmills that suit the wind there.
 3. Make more roof trusses, then deliver it all to the building site. Press J to see it.
@@ -374,10 +340,6 @@ The third great delivery. Each piece is a very large job, so fill the stores in 
 
 ## Stage 4: Bells and Clocks
 
-*The next pages of the notebook are stained and written in haste. The clock was already failing. Give the tower its voice back, bells first, so that everyone hears it when the time comes.*
-
-*When it is done:* *The bells ring over all five regions. Out in the ruins, the Unwound stop and turn their heads. They have heard that sound before.*
-
 Target: 24 hours for a team of 4. Ends with delivering 4,000 Printed Book, 80 Church Organ, 60 Tower Clock, 60 Choir Screen, 80 Road Hamper.
 
 Delivery made in 2 hours: 127 Grand Workshop, 86 Shaping Bench, 51 Joiner's Bench, 45 Smelting Hearth, 36 Crucible Furnace, 35 Draught Kiln, 31 Boiling Vat, 20 Masters' Hall, 19 Trip Mill, 18 Great Blast Works, 17 Carving Shop, 14 Clockwork Assembler, 6 Alchemist's Still, 6 Printing House, 5 Weaving Shed, 1 Copper Kitchen, 1 Stock Pen, 1 Bedded Field. Power 32,865 kW. Raw a minute: 4966 l Water, 2481 l Rock Oil, 902 Oak Log, 881 Copper Ore, 686 Coal, 639 Lead Ore, 525 Tin Ore, 494 Iron Ore, 399 Flax, 210 Clay, 182 Limestone, 107 Sand, 105 Marble, 87 Calamine, 80 Gold Ore, 70 Raw Hide, 45 Brimstone, 25 Woad Leaf, 25 Wool, 21 Madder Root, 8 Cinnabar, 2 Wild Herbs, 2 Barley.
@@ -385,8 +347,6 @@ Delivery made in 2 hours: 127 Grand Workshop, 86 Shaping Bench, 51 Joiner's Benc
 ### 4.1 Gold Washing
 
 Gold is washed out of its ore with vitriol. Your alum needs vitriol as well, so one line now has two customers. Make it bigger before you add the second, or both will stand still by turns.
-
-*"When a hall begins to gild its doors, look at what's behind them. In the Iron Hills it was an empty cage where their heart had been."*
 
 1. Make more oil of vitriol than your alum line uses.
 2. Wash gold and send the foul water to your settling vats.
@@ -405,8 +365,6 @@ Gold is washed out of its ore with vitriol. Your alum needs vitriol as well, so 
 
 One Great Blast Works needs as much force as a whole street of benches. Build the engines first, then the furnace. If a shaft is overloaded, everything on it suffers.
 
-*"Their hearts were gone, so they built bigger furnaces instead. The mountain shook. In the Clock House a wheel moved by a hair, and only I saw it."*
-
 1. Build a Great Blast Works and make crucible steel. It needs force to spare.
 2. Put a Deep Mine Head on the vein that runs short first.
 
@@ -423,8 +381,6 @@ One Great Blast Works needs as much force as a whole street of benches. Build th
 ### 4.3 Calamine and Brass
 
 One brass bar can become a sheet, a tube or a handful of screws. Everything from here on wants all three, but never equally. Keep the bars in one place and let each bench take what it needs.
-
-*"Clockmakers love brass, because it tells you when it's tired. It goes dull where it rubs. I found a dull place on the great wheel, as long as my arm."*
 
 1. Roast calamine and melt it with copper to make brass.
 2. Lead one brass belt past benches for sheets, tubes and screws.
@@ -444,8 +400,6 @@ One brass bar can become a sheet, a tube or a handful of screws. Everything from
 ### 4.4 Bell Founding
 
 A bell mould is broken when the bell comes out, so each bell needs a new one. Making moulds is part of the job, not a preparation. Set up both lines at the same pace.
-
-*"One winter evening the great bell struck thirteen. People laughed about it. My master didn't. He sat down on the stairs."*
 
 1. Shape bell moulds from clay and rock wax.
 2. Cast bells in a Great Blast Works. Don't forget the water pipe.
@@ -468,8 +422,6 @@ A bell mould is broken when the bell comes out, so each bell needs a new one. Ma
 
 Carving leaves sawdust and varnish leaves heavy oil. You know what to do with both by now. When a new line starts, connect its left-overs to the places that already use them.
 
-*"They gave the clock a coat of gold that year, so that it would look well. I asked if anyone would look inside. They gave me a brush."*
-
 1. Build a Carving Shop, carve oak and send the sawdust to be pressed into fuel.
 2. Distil varnish and lead the heavy oil to an engine or a pitch vat.
 3. Make gilded panels.
@@ -489,8 +441,6 @@ Carving leaves sawdust and varnish leaves heavy oil. You know what to do with bo
 ### 4.6 The Surgeon
 
 Most of this kit exists already, in small lines all over your town. The new work is to bring it together. For small amounts from many places, a cart or a mixed belt is better than a belt for each.
-
-*"A clock can be ill. It runs hot, it shivers, and then it runs too fast and calls that health. A surgeon showed me what to listen for."*
 
 1. Make blades, needles and waxed silk thread.
 2. Bring boiled bandages, herbal salve and poppy brew to the same place.
@@ -512,8 +462,6 @@ Most of this kit exists already, in small lines all over your town. The new work
 
 Gilding gives back a part of the quicksilver it used. Lead it back to the start and use it before the fresh one, or the pipe fills and the gilding stops. The brimstone from the cinnabar is useful as well.
 
-*"The spring came two weeks early, then the autumn did. Snow fell on the hay. The masters said the weather was to blame."*
-
 1. Distil quicksilver from cinnabar.
 2. Gild brass and pipe the returned quicksilver back.
 
@@ -532,8 +480,6 @@ Gilding gives back a part of the quicksilver it used. Lead it back to the start 
 
 A barge is slower than a rail cart, but it holds far more. Send heavy goods in bulk by water, and small or urgent ones by rail. A big store at both docks makes up for the wait.
 
-*"When the river froze in June, the barges stood still with bread for all five halls. For a week they shared it. I thought that it might be enough."*
-
 1. Build two River Docks and send a River Barge with something you need a lot of.
 
 - **Costs:** 200 Gilded Panel, 600 Waxed Canvas, 600 Crucible Steel, 400 Tarred Rope
@@ -548,8 +494,6 @@ A barge is slower than a rail cart, but it holds far more. Send heavy goods in b
 ### 4.9 The Marble Yard
 
 Every cut in marble makes dust. Burn the dust and you have quicklime, and quicklime makes the mortar that columns stand on. This line can feed a part of itself.
-
-*"Stonevale carved a statue of the guild's founder. She holds out an open hand. Some say there was a key in it once. I think that it was always empty, and that this was the point."*
 
 1. Saw marble slabs and burn the dust to quicklime.
 2. Use that lime for the mortar in your columns.
@@ -571,14 +515,13 @@ Every cut in marble makes dust. Burn the dust and you have quicklime, and quickl
 
 A clock movement is small, but its list of parts is long. Few of them take much material. Build it as one compact hall where the little parts travel only a short way, and start from the last bench.
 
-*"Each heart gave the clock one push in turn, five in a circle. With two of them gone it limped. With three gone it ran like something that is being chased."*
-
 1. Cut clock gears and pinions, and join them to clock gearing.
 2. Make the fusee drive and the escapement on their own lines.
 3. Bring all of it together in a clock movement.
 
 - **Costs:** 200 Gilded Panel, 1,000 Crucible Steel, 2,000 Bronze Bar
 - **To pay in 20 minutes:** 7 Crucible Furnace, 4 Smelting Hearth, 4 Draught Kiln, 2 Great Blast Works, 2 Grand Workshop, 2 Boiling Vat, 1 Carving Shop, 1 Shaping Bench, 1 Trip Mill, 1 Alchemist's Still, 1 Joiner's Bench (1,051 kW)
+- **Transport, Clockwork Hound:** 1 Folded Hound; 8.5 m a second, 8 places
 - **To build, Great Orrery:** 250 Keepsake, 20 Crucible Steel, 4 Clock Movement; 1,500 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
@@ -591,12 +534,11 @@ A clock movement is small, but its list of parts is long. Few of them take much 
 | Fusee Drive | Grand Workshop | 2.5 Fusee Chain, 2.5 Mainspring, 5 Brass Tube | 2.5 Fusee Drive |
 | Verge Escapement | Grand Workshop | 5 Clock Gear, 5 Hardened Pinion, 7.5 Silver Wire, 2.5 Coiled Spring | 5 Verge Escapement |
 | Clock Movement | Grand Workshop | 4.5 Clock Gearing, 1.5 Verge Escapement, 3 Fusee Drive, 3 Bronze Bearing | 1.5 Clock Movement |
+| Folded Hound | Grand Workshop | 0.5 Clock Movement, 1 Mainspring, 3 Meshed Gear Pair, 4 Brass Sheet | 0.5 Folded Hound |
 
 ### 4.11 Organ Pipes
 
 An organ is three products: pipes, wind and keys. Build a separate factory for each and finish one before you start the next. Watch the stop actions, because both the wind and the keys need them.
-
-*"The organ covered the noise. They played louder each week. I counted the beats under the music, and there were too many."*
 
 1. Make organ pipes and trumpet pipes, and join them into pipe ranks.
 2. Make stop actions and split them between regulators and keyboards.
@@ -621,8 +563,6 @@ An organ is three products: pipes, wind and keys. Build a separate factory for e
 
 Blackfire gives more force than anything before it, and asks for more care. Cakes and water go in, clinker comes out. Have the clearing line ready before you light the engine.
 
-*"Someone said the clock only needed more force. Of course someone did. They lit the blackfire under it, and the whole tower began to hum."*
-
 1. Press blackfire cakes from coke, brimstone and your spare oils.
 2. Build a line that quenches clinker and uses the slag.
 3. Build a Blackfire Engine and join it to a Line Driveshaft.
@@ -641,8 +581,6 @@ Blackfire gives more force than anything before it, and asks for more care. Cake
 ### 4.13 Dials and Clocks
 
 A clock is four finished products put together: movement, dial, case and striking works. The clock needs one of each, so work out one rate and build all four lines for it.
-
-*"Every guild clock follows the great one. That's why they all show the same minute. You've wondered about that minute, haven't you? I'll tell you. Not yet."*
 
 1. Fire enamel and make clock dials.
 2. Make clock cases and striking works at the same rate.
@@ -671,8 +609,6 @@ A clock is four finished products put together: movement, dial, case and strikin
 
 Many of these are older parts, made better. They do more of what you liked, and also more of what you didn't. Fit them where the drawback costs you nothing.
 
-*"I took the masters' own tools. I'm not sorry. They were hanging on the wall behind glass, and there was work to do."*
-
 1. Put a Master's Cutter where a costly material is used, and add benches to make up for the speed.
 2. Try a Hot Mantle beside a strong engine and a slag line.
 3. Fit Racing Gears to the slowest machine, but only behind good walls.
@@ -695,8 +631,6 @@ Many of these are older parts, made better. They do more of what you liked, and 
 ### 4.15 The Great Alarm
 
 Good defence comes in layers. Something hears them, something shows you where, something slows them down, and then you arrive. Walk in as a thief would, and see which layer is missing.
-
-*"The alarm rang in all five halls that night. Everyone ran to guard their own door. Nobody ran to the clock. That's how I came to be alone with it."*
 
 1. Make alarm works and a brass mirror for a Great Alarm Bell and a Mirror Watchtower.
 2. Make iron grates for a Portcullis at your main entrance.
@@ -727,8 +661,6 @@ Good defence comes in layers. Something hears them, something shows you where, s
 
 The fourth great delivery. A Masters' Hall takes whole products as if they were nails, and one work keeps it busy for a long time. Fill its stores well before you start, and add halls rather than wait.
 
-*"I waited in the Masters' Hall and told them what would happen. They heard me out. Then they asked which of the other halls had sent me."*
-
 1. Build a Masters' Hall with enough force behind it.
 2. Make church organs and tower clocks.
 3. Make printed books, then deliver them with organs, clocks and choir screens.
@@ -745,10 +677,6 @@ The fourth great delivery. A Masters' Hall takes whole products as if they were 
 
 ## Stage 5: The Clock of Heavens
 
-*One page is left, and it's a drawing of the whole sky. Build the Clock of Heavens. This time no part of it is a secret.*
-
-*When it is done:* *Seven minutes later it's noon. The cock crows, late by a lifetime. A warm wind crosses the snow in the Iron Hills, and in the Greatwood the last leaf falls at last.*
-
 Target: 35 hours for a team of 4. Ends with delivering 110 Planetary Gearing, 110 Zodiac Dial, 110 Automaton Procession, 84 Heavens Movement, 170 Infirmary Hamper.
 
 Delivery made in 2 hours: 464 Grand Workshop, 189 Masters' Hall, 181 Shaping Bench, 144 Crucible Furnace, 135 Draught Kiln, 120 Boiling Vat, 111 Great Blast Works, 107 Alchemist's Still, 106 Joiner's Bench, 84 Smelting Hearth, 62 Carving Shop, 39 Trip Mill, 23 Weaving Shed, 15 Clockwork Assembler, 5 Printing House, 2 Copper Kitchen, 2 Bedded Field, 1 Stock Pen. Power 224,250 kW. Raw a minute: 24074 l Water, 10241 l Rock Oil, 3040 Lead Ore, 2520 Copper Ore, 2331 Coal, 2293 Oak Log, 1457 Iron Ore, 1150 Sand, 982 Flax, 858 Clay, 790 Brimstone, 635 Gold Ore, 537 Silk Cocoon, 514 Tin Ore, 483 Limestone, 401 Rough Garnet, 387 Marble, 267 Calamine, 250 Rock Salt, 165 Sky Iron, 146 Raw Amber, 137 Wool, 118 Cinnabar, 100 Madder Root, 95 Woad Leaf, 17 Raw Hide, 3 Wild Herbs, 1 Barley.
@@ -756,8 +684,6 @@ Delivery made in 2 hours: 464 Grand Workshop, 189 Masters' Hall, 181 Shaping Ben
 ### 5.1 Damask Steel
 
 The finest steel needs plain pig iron again, next to your best crucible steel. Old lines come back into fashion now. Look at what your first furnaces can still give before you build new ones.
-
-*"The wheels of the great clock are damask steel. Nothing breaks them, except each other. An hour more, and they would have been filings."*
 
 1. Bring crucible steel and silver to a Great Blast Works.
 2. Pipe in vitriol and make your first damask steel.
@@ -772,8 +698,6 @@ The finest steel needs plain pig iron again, next to your best crucible steel. O
 ### 5.2 King's Water
 
 Here you improve something that was already finished. Gold becomes fine gold, and fine gold with silver becomes electrum. Every step costs acid, so use the finest only where plain gold won't do.
-
-*"I'll write it plainly now. Nobody attacked the clock. Nobody cursed it. I stopped it. I stood inside, and I put my hand on the wheel."*
 
 1. Distil king's water from rock salt, alum and vitriol.
 2. Refine gold bars to fine gold.
@@ -793,8 +717,6 @@ Here you improve something that was already finished. Gold becomes fine gold, an
 ### 5.3 Lens Grinding
 
 Cutting garnets leaves grit, and that grit polishes your lenses. Two lines, and each needs the other. If one stands still, so does its partner, so give both a store in between.
-
-*"It had to be done between two beats. I watched the regulator through a lens until I knew it as well as my own pulse. It was seven minutes to twelve."*
 
 1. Cut garnets and set them as jewel bearings.
 2. Turn the grit into polishing paste and polish ground lenses with it.
@@ -818,8 +740,6 @@ Cutting garnets leaves grit, and that grit polishes your lenses. Two lines, and 
 
 One master belt can do the work of several older ones. Use it for the main road through your factory and keep the side streets as they are. Slow machines don't get faster from a fast belt.
 
-*"You'll want to know if I was afraid. There wasn't time. Afterwards there was nothing but time, and it all stood still."*
-
 1. Gather what a stretch of Master Belt costs, for where several belts carry one thing.
 
 - **Costs:** 1,500 Electrum, 2,500 Damask Steel, 1,500 Leather Belting
@@ -830,8 +750,6 @@ One master belt can do the work of several older ones. Use it for the main road 
 ### 5.5 Sky Iron
 
 Sky iron is hard to come by, but one bar gives a lot of wire and needles. Work out how much you really need before you build. A small, steady supply is worth more than a big pile.
-
-*"The needle in the regulator came from a fallen star. When I let go of the wheel, it still pointed at the same place. I took that as a yes."*
 
 1. Secure a steady supply of sky iron.
 2. Make sky steel in a Great Blast Works.
@@ -850,8 +768,6 @@ Sky iron is hard to come by, but one bar gives a lot of wire and needles. Work o
 
 A sky map uses printed sheets, azure cloth, gold leaf and glue. You make all of them somewhere already. See which old line has something to spare, and add machines only where it doesn't.
 
-*"The leaves stopped falling in mid-air, and then went on falling, and never ran out. Each region kept the season it happened to have. I hadn't thought of that. I'm sorry about the winter."*
-
 1. Take printed sheets and azure cloth from your book factory and print sky maps.
 2. Combine the maps with lenses, electrum and clock gears to make astrolabes.
 
@@ -866,8 +782,6 @@ A sky map uses printed sheets, azure cloth, gold leaf and glue. You make all of 
 ### 5.7 The Observatory
 
 Mirrors and lenses both start as optical glass, and astrolabes want lenses too. One material now feeds the whole department. Give it more room than today's numbers ask for.
-
-*"The sky didn't stop. It's the one clock we didn't build. Look up, set yours by it, and you'll know how long we've all been waiting."*
 
 1. Make silvered mirrors and star tubes from the same glass line.
 2. Make star compasses.
@@ -886,8 +800,6 @@ Mirrors and lenses both start as optical glass, and astrolabes want lenses too. 
 ### 5.8 Wandering Stars
 
 A planet moves in a circle on a circle. For you that means the same few parts, again and again: pinions, jewels and rings. Send them along one shared belt and let every bench take from it.
-
-*"Each hall blamed the others and left. I stayed as long as there was bread. I measured every arm and every ring, so that you wouldn't have to guess."*
 
 1. Make orbit rings and engrave a part of them.
 2. Build planet arms from rings, spheres, pinions and jewels.
@@ -909,8 +821,6 @@ A planet moves in a circle on a circle. For you that means the same few parts, a
 
 Amber oil goes three ways: into varnish, into lamps and later into the great works themselves. A Great Cistern in the middle keeps one of them from drinking the others dry.
 
-*"Amber keeps things as they were. A fly, a leaf. That's all I did, really. I put the clock in amber until somebody came."*
-
 1. Distil amber oil and store it in a Great Cistern.
 2. Make star varnish from amber oil, varnish and fine gold.
 3. Build sun lamps in a Masters' Hall.
@@ -930,8 +840,6 @@ Amber oil goes three ways: into varnish, into lamps and later into the great wor
 
 The last parts are the most extreme. One saves force and wants amber oil without end. The other wastes the least and takes the longest. Know your weakest point, then choose.
 
-*"Somebody asked me once what the most precious part of the clock was. They wanted to hear about the jewels. It's the oil. Someone has to bring it, every day."*
-
 1. Put a Star Grinder where your costliest material is used.
 2. Give a Jewelled Drive to a machine with an amber oil pipe nearby.
 
@@ -949,8 +857,6 @@ The last parts are the most extreme. One saves force and wants amber oil without
 ### 5.11 Seven Lights
 
 Seven lights, and all of them begin as the same plain sphere. Build one good sphere line and let it branch at the end. The large planets take more than one sphere, so don't share them out evenly.
-
-*"There were seven lights and five halls, and they argued for a year about who got two. In the end the children painted the last ones. Those were the best."*
 
 1. Send planet spheres to all seven finishing lines.
 2. Collect sun, moon, Mercury and Venus for the inner heavens.
@@ -975,8 +881,6 @@ Seven lights, and all of them begin as the same plain sphere. Build one good sph
 
 Many different parts, and only a few of each. A separate belt for each would be a waste. Put them on one mixed belt and let sorting gates hand them out, but don't let one product fill it up.
 
-*"The dial shows the feast days as well. On every one of them the five halls ate together. It's in brass, so they can't say that it never happened."*
-
 1. Make month rings, leap cams and feast tables for calendar wheels.
 2. Make moon dials, eclipse works, zodiac tiles and starry vaults.
 
@@ -998,8 +902,6 @@ Many different parts, and only a few of each. A separate belt for each would be 
 ### 5.13 Automata
 
 An automaton brings together silk, wax, steel and music, so almost every trade in your town has a hand in it. When it stops, walk back along the chain and look for the first empty belt. That's where the problem is.
-
-*"About the guardians. I wound them up and said: let nobody in until the clock runs again. It seemed clear enough. They can't have known how long it would take, and neither could I."*
 
 1. Make automaton joints and cam stacks.
 2. Add painted faces and court robes, and build your first figure.
@@ -1024,8 +926,6 @@ An automaton brings together silk, wax, steel and music, so almost every trade i
 
 The last great delivery, and everything you have built takes part in it. Four works make up the clock, so finish a small, complete line for each one first. Then find the slowest, make it bigger, and look again.
 
-*"You don't need five hearts from five proud halls. You need one movement that you understand from end to end, all of you. That's why I wrote everything down. Now let go of the wheel."*
-
 1. Make master regulators and marble clock cabinets.
 2. Make the planetary train and the heavens movement.
 
@@ -1045,8 +945,6 @@ The last great delivery, and everything you have built takes part in it. Four wo
 ### 5.15 Last Defences
 
 You can't guard every door, but you can make a thief choose the wrong one. Mix real guards with false key parts, and leave yourself a quick way home.
-
-*"If you build a guardian, tell it when it may stop. Write it on the inside, where it can read it. I learned that too late."*
 
 1. Put a Hollow Heart where a thief will look first.
 2. Set a Clockwork Guard beside a real one.
@@ -1068,8 +966,6 @@ You can't guard every door, but you can make a thief choose the wrong one. Mix r
 ### 5.16 The Portal
 
 One last project, for those who still have force left over. Every keystone holds a Star Heart, so you choose between a better machine and a piece of the arch. Take your time, the clock is running anyway.
-
-*On the inside of the cover is an arch, and one last line: "Ours wasn't the only valley, and it wasn't the only clock. I've gone to look. Follow me when yours is running."*
 
 1. Make portal keystones in a Masters' Hall.
 2. Save up enough force, then build the World Portal.

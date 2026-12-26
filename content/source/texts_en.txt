@@ -42,9 +42,9 @@ item.cut_stone.description | Limestone with flat sides, so that it finally stack
 item.quicklime.description | Burnt limestone. Keep it dry, and keep your fingers out.
 item.mortar.description | Lime and sand. Goes on wet, stays for centuries.
 item.brick_panel.description | A ready piece of wall. Furnaces, vats and engines stand on these.
-item.foundation_course.description | One layer of the new Clock House, right where the old one stood. Everything else will rest on it.
+item.foundation_course.description | One layer of the Clock House. Everything else will rest on it.
 item.roof_tile.description | Glazed with lead, so the rain takes the short way down.
-item.vault_rib.description | A curved stone arm that carries a ceiling. Lean enough of them together and you get the guild's pointed arch.
+item.vault_rib.description | A curved stone arm that carries a ceiling. Lean enough of them together and you get a pointed arch.
 item.slag.description | What the furnace didn't want. It fills walls and paths, so don't throw it away.
 item.slag_block.description | Slag and clay, melted into a rough block. It costs little and heat doesn't bother it.
 item.sludge.description | Lime mud from the settling tank. Burn it and you have quicklime again.
@@ -80,14 +80,14 @@ item.belt_roller.description | Rolls under a belt, one after another. Dull work,
 item.gear_shaft.description | A cog on an axle. It carries force around corners.
 item.windlass.description | A drum, a rope and a crank. Lifts buckets from deep places.
 item.builders_hoist.description | Lifts stone higher than any ladder. Tower cranes are built from them.
-item.cut_gear.description | A steel gear with clean teeth, twelve or a multiple of it. The guild insisted, and it turns out they had a point.
+item.cut_gear.description | A steel gear with clean teeth, twelve or a multiple of it.
 item.gear_pair.description | Two gears made for each other. Please don't separate them.
 item.bronze_bearing.description | A smooth ring that lets a shaft spin without wearing itself out.
-item.gearbox.description | Gears, bearings and belting in one closed case. Each hall used to build half and blame the other half.
+item.gearbox.description | Gears, bearings and belting in one closed case.
 item.goods_cart.description | Four wheels and a flat floor. Add a horse and a road.
 item.roof_truss.description | A leaded frame that spans a great hall without one pillar in the way.
 item.tower_crane.description | Stands on a tower and builds a taller one. A whole factory's work in one piece.
-item.workshop_heart.description | A key part, warm and faintly glowing, as the guild once made them. A machine runs faster with it. Raiders know this too.
+item.workshop_heart.description | A key part, warm and faintly glowing. A machine runs faster with it. Raiders know this too.
 # ---- steel, bronze, tin and lead
 item.pig_iron.description | Raw iron straight from the crucible. Brittle and full of promise.
 item.steel_bar.description | Iron that learned to be hard and to bend. The next age of your works begins here.
@@ -109,12 +109,12 @@ item.glass_batch.description | Sand and potash, mixed and ready to melt.
 item.glass_pane.description | Clear enough to look through, if you don't mind bubbles.
 item.glass_jar.description | A small jar with a wide mouth. Keeps salve and wine where they belong.
 item.paper_pulp.description | Old linen beaten to porridge. It will be a page one day.
-item.paper.description | Made from rags. The guild kept it under lock and key, because anyone can read it.
+item.paper.description | Made from rags.
 item.axle_grease.description | Pitch and lime, stirred until slippery. Greased gears run faster for the same force.
 # ---- finds
 item.old_drawing.description | A sheet from a chest far from home. Bring it back, and your team learns something from it that nobody can research.
 item.keepsake.description | A small brass wheel with your mark on it. No machine needs it, but the finest things for your yard are paid with it.
-item.survey_map.description | Somebody walked your part of the land long ago and wrote down what they saw. Bring it back, and places you have not been to appear on your team's map.
+item.survey_map.description | Bring it back, and places you have not been to appear on your team's map.
 # ---- wounds
 item.linen_bandage.description | A clean strip of linen. Wrap it tight. Pack a few before you leave home.
 item.splint.description | Two boards and some cloth. Keeps a broken arm or leg straight.
@@ -174,7 +174,7 @@ machine.weaving_shed.description | Turns thread into cloth and belting, row afte
 machine.crucible.description | Melts and mixes up to three things at a heat no hearth can reach. Clear the slag, or it stops.
 machine.boiling_vat.description | Cooks solids and liquids together. Often gives back some foul water, which has to go somewhere.
 machine.cooperage.description | Fills barrels and empties them again. Handy when a pipe can't reach.
-machine.grand_workshop.description | A long hall where up to four products become one, as in the guild's days. Plan its belts before you build it.
+machine.grand_workshop.description | A long hall where up to four products become one. Plan its belts before you build it.
 machine.mine_head_1.description | A timber tower over a vein. It digs day and night while you do something else.
 machine.mine_head_2.description | A stronger winch and deeper buckets. Swap it in when the old one can't keep up.
 machine.foresters_lodge.description | Fells oak and plants new ones. The grove never runs out, but it gives only so much a minute.
@@ -198,7 +198,7 @@ machine.market_hall.description | Buys what you have too much of. Useful for sur
 machine.stud_fold.description | Put 30 bales of fodder in it and leave two grown horses beside it: they have a foal, a little like both.
 machine.keepsake_house.description | Lead your surplus here, any goods at all. Every minute the house weighs what lies in it and gives keepsakes for its worth.
 machine.wall_store.description | Bricks and iron go in, and the walls near it stay strong. When it's empty, they crumble.
-machine.expedition_gate.description | Stand at it and choose Ready to set off into the guild's ruins. What you carry back is yours. What you lose out there is gone.
+machine.expedition_gate.description | Stand at it and choose Ready to set off into the ruins. What you carry back is yours. What you lose out there is gone.
 machine.cart_stop.description | Horse carts load and unload here. Build two, join them with a road, and stop carrying.
 # ---- walls
 structure.palisade.description | Pointed logs in a row. Stops the curious and slows down the determined.

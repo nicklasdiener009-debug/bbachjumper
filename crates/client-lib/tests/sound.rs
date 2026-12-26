@@ -151,3 +151,34 @@ fn stone_and_wood_are_built_with_other_sounds() {
     assert_eq!((placed.len(), removed.len()), (5, 5));
     assert!(placed[0] != placed[1] && placed[1] != placed[2] && removed[0] != removed[1]);
 }
+
+#[test]
+fn a_sound_that_tells_something_is_passed_on_for_subtitles() {
+    let (mut sound, _speaker) = Listening::new().unwrap();
+    for (name, at) in
+        [("wolf_growl", Some([3.0, 0.0, 0.0])), ("wolf_growl", Some([4.0, 0.0, 0.0])), ("heartbeat", None)]
+    {
+        assert!(sound.play(name, at, 1.0));
+    }
+    assert!(sound.play("boar_grunt", Some([5000.0, 0.0, 0.0]), 1.0), "too far off to be heard");
+    assert_eq!(sound.captions(), ["caption_wolf_growl", "caption_own_heartbeat"]);
+    assert!(sound.captions().is_empty());
+}
+
+/// Words that no sound or event asks for would never be read.
+#[test]
+fn every_subtitle_belongs_to_a_sound() {
+    let book = ff_sound::Book::new().unwrap();
+    let words: serde_json::Value = serde_json::from_str(include_str!("../../menus/text/news.json")).unwrap();
+    // These are told from the events, in `news.rs`.
+    let events = ["noticed", "arrow", "spell", "horse", "call", "find", "homing", "homing_broken"];
+    let mut sounds = 0;
+    for key in words.as_object().unwrap().keys().filter_map(|k| k.strip_prefix("news.caption_")) {
+        if !events.contains(&key) {
+            sounds += 1;
+            let name = key.strip_prefix("own_").unwrap_or(key);
+            assert!(book.find(name).is_some(), "there is no sound {name}");
+        }
+    }
+    assert!(sounds > 50, "{sounds}");
+}

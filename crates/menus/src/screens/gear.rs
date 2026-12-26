@@ -364,7 +364,6 @@ impl Gear {
 
     fn figure(&mut self, ui: &Ui, kit: &Kit, room: Rect) {
         let p = ui.painter();
-        kit.look.plate(p, "sunk", room);
         let mut inner = room.shrink2(vec2(6.0, 10.0));
         let foot = cut_bottom(&mut inner, 26.0);
         let slows: f64 = (1..4).map(|place| self.suit_worn(place).map_or(0.0, |s| self.fact(s, "slows"))).sum();

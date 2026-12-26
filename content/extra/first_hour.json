@@ -4,7 +4,6 @@
   {
    "unlock": "first_camp",
    "lesson": "unlock.first_camp.lesson",
-   "story": "unlock.first_camp.story",
    "cost": [],
    "gives": {
     "recipes": [
@@ -50,7 +49,6 @@
   {
    "unlock": "first_tools",
    "lesson": "unlock.first_tools.lesson",
-   "story": "unlock.first_tools.story",
    "cost": [
     {
      "item": "plank",
@@ -151,7 +149,6 @@
   {
    "unlock": "the_first_field",
    "lesson": "unlock.the_first_field.lesson",
-   "story": "unlock.the_first_field.story",
    "cost": [
     {
      "item": "plank",
@@ -210,7 +207,6 @@
   {
    "unlock": "fire_and_iron",
    "lesson": "unlock.fire_and_iron.lesson",
-   "story": "unlock.fire_and_iron.story",
    "cost": [
     {
      "item": "iron_bar",
@@ -270,7 +266,6 @@
   {
    "unlock": "first_mine",
    "lesson": "unlock.first_mine.lesson",
-   "story": "unlock.first_mine.story",
    "cost": [
     {
      "item": "timber_beam",
@@ -332,7 +327,6 @@
   {
    "unlock": "moving_goods",
    "lesson": "unlock.moving_goods.lesson",
-   "story": "unlock.moving_goods.story",
    "cost": [
     {
      "item": "plank",
@@ -393,7 +387,6 @@
   {
    "unlock": "flax_and_copper",
    "lesson": "unlock.flax_and_copper.lesson",
-   "story": "unlock.flax_and_copper.story",
    "cost": [
     {
      "item": "timber_beam",
@@ -451,7 +444,6 @@
   {
    "unlock": "stone_and_lime",
    "lesson": "unlock.stone_and_lime.lesson",
-   "story": "unlock.stone_and_lime.story",
    "cost": [
     {
      "item": "cut_stone",
@@ -517,7 +509,6 @@
   {
    "unlock": "joinery",
    "lesson": "unlock.joinery.lesson",
-   "story": "unlock.joinery.story",
    "cost": [
     {
      "item": "plank",
@@ -582,7 +573,6 @@
   {
    "unlock": "splitting_and_joining",
    "lesson": "unlock.splitting_and_joining.lesson",
-   "story": "unlock.splitting_and_joining.story",
    "cost": [
     {
      "item": "cog_wheel",
@@ -635,7 +625,6 @@
   {
    "unlock": "weaving",
    "lesson": "unlock.weaving.lesson",
-   "story": "unlock.weaving.story",
    "cost": [
     {
      "item": "timber_frame",
@@ -686,7 +675,6 @@
   {
    "unlock": "water_wheels",
    "lesson": "unlock.water_wheels.lesson",
-   "story": "unlock.water_wheels.story",
    "cost": [
     {
      "item": "cog_wheel",
@@ -743,7 +731,6 @@
   {
    "unlock": "into_the_saddle",
    "lesson": "unlock.into_the_saddle.lesson",
-   "story": "unlock.into_the_saddle.story",
    "cost": [
     {
      "item": "linen_cloth",
@@ -783,7 +770,6 @@
   {
    "unlock": "strong_frames",
    "lesson": "unlock.strong_frames.lesson",
-   "story": "unlock.strong_frames.story",
    "cost": [
     {
      "item": "timber_frame",
@@ -820,7 +806,6 @@
   {
    "unlock": "faster_belts",
    "lesson": "unlock.faster_belts.lesson",
-   "story": "unlock.faster_belts.story",
    "cost": [
     {
      "item": "belt_roller",
@@ -857,7 +842,6 @@
   {
    "unlock": "choice_of_tools",
    "lesson": "unlock.choice_of_tools.lesson",
-   "story": "unlock.choice_of_tools.story",
    "cost": [
     {
      "item": "gear_shaft",
@@ -904,7 +888,6 @@
   {
    "unlock": "field_dressings",
    "lesson": "unlock.field_dressings.lesson",
-   "story": "unlock.field_dressings.story",
    "cost": [
     {
      "item": "linen_cloth",
@@ -946,7 +929,6 @@
   {
    "unlock": "great_foundations",
    "lesson": "unlock.great_foundations.lesson",
-   "story": "unlock.great_foundations.story",
    "cost": [
     {
      "item": "braced_frame",
@@ -1032,7 +1014,6 @@
   {
    "unlock": "carts_and_roads",
    "lesson": "unlock.carts_and_roads.lesson",
-   "story": "unlock.carts_and_roads.story",
    "cost": [
     {
      "item": "gear_shaft",
@@ -1090,7 +1071,6 @@
   {
    "unlock": "coal_and_coke",
    "lesson": "unlock.coal_and_coke.lesson",
-   "story": "unlock.coal_and_coke.story",
    "cost": [
     {
      "item": "braced_frame",
@@ -1176,7 +1156,6 @@
   {
    "unlock": "crucible_craft",
    "lesson": "unlock.crucible_craft.lesson",
-   "story": "unlock.crucible_craft.story",
    "cost": [
     {
      "item": "coke",
@@ -1259,7 +1238,6 @@
   {
    "unlock": "steel_shapes",
    "lesson": "unlock.steel_shapes.lesson",
-   "story": "unlock.steel_shapes.story",
    "cost": [
     {
      "item": "steel_bar",
@@ -1329,7 +1307,6 @@
   {
    "unlock": "cooperage",
    "lesson": "unlock.cooperage.lesson",
-   "story": "unlock.cooperage.story",
    "cost": [
     {
      "item": "steel_plate",
@@ -1390,7 +1367,6 @@
   {
    "unlock": "tanning",
    "lesson": "unlock.tanning.lesson",
-   "story": "unlock.tanning.story",
    "cost": [
     {
      "item": "steel_shaft",
@@ -1459,7 +1435,6 @@
   {
    "unlock": "tin_lead_and_bronze",
    "lesson": "unlock.tin_lead_and_bronze.lesson",
-   "story": "unlock.tin_lead_and_bronze.story",
    "cost": [
     {
      "item": "steel_plate",
@@ -1539,7 +1514,6 @@
   {
    "unlock": "glass_and_paper",
    "lesson": "unlock.glass_and_paper.lesson",
-   "story": "unlock.glass_and_paper.story",
    "cost": [
     {
      "item": "barrel",
@@ -1595,7 +1569,6 @@
   {
    "unlock": "herbs_and_clean_cloth",
    "lesson": "unlock.herbs_and_clean_cloth.lesson",
-   "story": "unlock.herbs_and_clean_cloth.story",
    "cost": [
     {
      "item": "glass_pane",
@@ -1644,7 +1617,6 @@
   {
    "unlock": "the_kitchen_garden",
    "lesson": "unlock.the_kitchen_garden.lesson",
-   "story": "unlock.the_kitchen_garden.story",
    "cost": [
     {
      "item": "plank",
@@ -1710,7 +1682,6 @@
   {
    "unlock": "gears_to_choose",
    "lesson": "unlock.gears_to_choose.lesson",
-   "story": "unlock.gears_to_choose.story",
    "cost": [
     {
      "item": "gear_pair",
@@ -1770,7 +1741,6 @@
   {
    "unlock": "the_copper_kitchen",
    "lesson": "unlock.the_copper_kitchen.lesson",
-   "story": "unlock.the_copper_kitchen.story",
    "cost": [
     {
      "item": "leather",
@@ -1826,7 +1796,6 @@
   {
    "unlock": "heavy_frames",
    "lesson": "unlock.heavy_frames.lesson",
-   "story": "unlock.heavy_frames.story",
    "cost": [
     {
      "item": "glass_pane",
@@ -1912,7 +1881,6 @@
   {
    "unlock": "fire_and_sieve",
    "lesson": "unlock.fire_and_sieve.lesson",
-   "story": "unlock.fire_and_sieve.story",
    "cost": [
     {
      "item": "bellows",
@@ -1968,7 +1936,6 @@
   {
    "unlock": "heart_of_the_works",
    "lesson": "unlock.heart_of_the_works.lesson",
-   "story": "unlock.heart_of_the_works.story",
    "cost": [
     {
      "item": "gearbox",
@@ -2018,7 +1985,6 @@
   {
    "unlock": "oil_springs",
    "lesson": "unlock.oil_springs.lesson",
-   "story": "unlock.oil_springs.story",
    "cost": [
     {
      "item": "gearbox",
@@ -2102,7 +2068,6 @@
   {
    "unlock": "oil_engines",
    "lesson": "unlock.oil_engines.lesson",
-   "story": "unlock.oil_engines.story",
    "cost": [
     {
      "item": "rock_wax",
@@ -2162,7 +2127,6 @@
   {
    "unlock": "pumps_and_pistons",
    "lesson": "unlock.pumps_and_pistons.lesson",
-   "story": "unlock.pumps_and_pistons.story",
    "cost": [
     {
      "item": "sealed_canvas",
@@ -2231,7 +2195,6 @@
   {
    "unlock": "the_raid_gate",
    "lesson": "unlock.the_raid_gate.lesson",
-   "story": "unlock.the_raid_gate.story",
    "cost": [
     {
      "item": "pumped_heart",
@@ -2295,7 +2258,6 @@
   {
    "unlock": "hubs_and_beds",
    "lesson": "unlock.hubs_and_beds.lesson",
-   "story": "unlock.hubs_and_beds.story",
    "cost": [
     {
      "item": "steel_spring",
@@ -2355,7 +2317,6 @@
   {
    "unlock": "alchemy",
    "lesson": "unlock.alchemy.lesson",
-   "story": "unlock.alchemy.story",
    "cost": [
     {
      "item": "sealed_canvas",
@@ -2423,7 +2384,6 @@
   {
    "unlock": "wine_and_poppy",
    "lesson": "unlock.wine_and_poppy.lesson",
-   "story": "unlock.wine_and_poppy.story",
    "cost": [
     {
      "item": "glass_jar",
@@ -2485,7 +2445,6 @@
   {
    "unlock": "wool_and_dyes",
    "lesson": "unlock.wool_and_dyes.lesson",
-   "story": "unlock.wool_and_dyes.story",
    "cost": [
     {
      "item": "alum",
@@ -2557,7 +2516,6 @@
   {
    "unlock": "rail_carts",
    "lesson": "unlock.rail_carts.lesson",
-   "story": "unlock.rail_carts.story",
    "cost": [
     {
      "item": "steel_frame",
@@ -2602,7 +2560,6 @@
   {
    "unlock": "coloured_glass",
    "lesson": "unlock.coloured_glass.lesson",
-   "story": "unlock.coloured_glass.story",
    "cost": [
     {
      "item": "blue_cloth",
@@ -2675,7 +2632,6 @@
   {
    "unlock": "ink_and_type",
    "lesson": "unlock.ink_and_type.lesson",
-   "story": "unlock.ink_and_type.story",
    "cost": [
     {
      "item": "stained_panel",
@@ -2749,7 +2705,6 @@
   {
    "unlock": "bookbinding",
    "lesson": "unlock.bookbinding.lesson",
-   "story": "unlock.bookbinding.story",
    "cost": [
     {
      "item": "printing_press",
@@ -2816,7 +2771,6 @@
   {
    "unlock": "silk_and_lanterns",
    "lesson": "unlock.silk_and_lanterns.lesson",
-   "story": "unlock.silk_and_lanterns.story",
    "cost": [
     {
      "item": "printed_sheet",
@@ -2890,7 +2844,6 @@
   {
    "unlock": "the_quiet_watch",
    "lesson": "unlock.the_quiet_watch.lesson",
-   "story": "unlock.the_quiet_watch.story",
    "cost": [
     {
      "item": "bronze_bar",
@@ -2969,7 +2922,6 @@
   {
    "unlock": "windows_and_libraries",
    "lesson": "unlock.windows_and_libraries.lesson",
-   "story": "unlock.windows_and_libraries.story",
    "cost": [
     {
      "item": "piston_pump",
@@ -3046,7 +2998,6 @@
   {
    "unlock": "gold_washing",
    "lesson": "unlock.gold_washing.lesson",
-   "story": "unlock.gold_washing.story",
    "cost": [
     {
      "item": "piston_pump",
@@ -3104,7 +3055,6 @@
   {
    "unlock": "the_blast_works",
    "lesson": "unlock.the_blast_works.lesson",
-   "story": "unlock.the_blast_works.story",
    "cost": [
     {
      "item": "gold_leaf",
@@ -3165,7 +3115,6 @@
   {
    "unlock": "calamine_and_brass",
    "lesson": "unlock.calamine_and_brass.lesson",
-   "story": "unlock.calamine_and_brass.story",
    "cost": [
     {
      "item": "crucible_steel",
@@ -3226,7 +3175,6 @@
   {
    "unlock": "bell_founding",
    "lesson": "unlock.bell_founding.lesson",
-   "story": "unlock.bell_founding.story",
    "cost": [
     {
      "item": "crucible_steel",
@@ -3290,7 +3238,6 @@
   {
    "unlock": "gilding",
    "lesson": "unlock.gilding.lesson",
-   "story": "unlock.gilding.story",
    "cost": [
     {
      "item": "hung_bell",
@@ -3358,7 +3305,6 @@
   {
    "unlock": "the_surgeon",
    "lesson": "unlock.the_surgeon.lesson",
-   "story": "unlock.the_surgeon.story",
    "cost": [
     {
      "item": "gilded_panel",
@@ -3439,7 +3385,6 @@
   {
    "unlock": "quicksilver",
    "lesson": "unlock.quicksilver.lesson",
-   "story": "unlock.quicksilver.story",
    "cost": [
     {
      "item": "gilded_panel",
@@ -3489,7 +3434,6 @@
   {
    "unlock": "river_boats",
    "lesson": "unlock.river_boats.lesson",
-   "story": "unlock.river_boats.story",
    "cost": [
     {
      "item": "gilded_panel",
@@ -3535,7 +3479,6 @@
   {
    "unlock": "the_marble_yard",
    "lesson": "unlock.the_marble_yard.lesson",
-   "story": "unlock.the_marble_yard.story",
    "cost": [
     {
      "item": "gilt_brass",
@@ -3609,7 +3552,6 @@
   {
    "unlock": "clockwork",
    "lesson": "unlock.clockwork.lesson",
-   "story": "unlock.clockwork.story",
    "cost": [
     {
      "item": "gilded_panel",
@@ -3633,7 +3575,11 @@
      "fusee_chain",
      "fusee_drive",
      "escapement",
-     "clock_movement"
+     "clock_movement",
+     "folded_hound"
+    ],
+    "transports": [
+     "clockwork_hound"
     ],
     "structures": [
      "great_orrery"
@@ -3680,7 +3626,6 @@
   {
    "unlock": "organ_pipes",
    "lesson": "unlock.organ_pipes.lesson",
-   "story": "unlock.organ_pipes.story",
    "cost": [
     {
      "item": "clock_movement",
@@ -3754,7 +3699,6 @@
   {
    "unlock": "blackfire",
    "lesson": "unlock.blackfire.lesson",
-   "story": "unlock.blackfire.story",
    "cost": [
     {
      "item": "clock_movement",
@@ -3828,7 +3772,6 @@
   {
    "unlock": "dials_and_clocks",
    "lesson": "unlock.dials_and_clocks.lesson",
-   "story": "unlock.dials_and_clocks.story",
    "cost": [
     {
      "item": "clock_movement",
@@ -3913,7 +3856,6 @@
   {
    "unlock": "masters_tools",
    "lesson": "unlock.masters_tools.lesson",
-   "story": "unlock.masters_tools.story",
    "cost": [
     {
      "item": "brass_screw",
@@ -3972,7 +3914,6 @@
   {
    "unlock": "the_great_alarm",
    "lesson": "unlock.the_great_alarm.lesson",
-   "story": "unlock.the_great_alarm.story",
    "cost": [
     {
      "item": "hung_bell",
@@ -4049,7 +3990,6 @@
   {
    "unlock": "the_masters_hall",
    "lesson": "unlock.the_masters_hall.lesson",
-   "story": "unlock.the_masters_hall.story",
    "cost": [
     {
      "item": "mechanical_clock",
@@ -4119,7 +4059,6 @@
   {
    "unlock": "damask_steel",
    "lesson": "unlock.damask_steel.lesson",
-   "story": "unlock.damask_steel.story",
    "cost": [
     {
      "item": "mechanical_clock",
@@ -4170,7 +4109,6 @@
   {
    "unlock": "kings_water",
    "lesson": "unlock.kings_water.lesson",
-   "story": "unlock.kings_water.story",
    "cost": [
     {
      "item": "damask_steel",
@@ -4230,7 +4168,6 @@
   {
    "unlock": "lens_grinding",
    "lesson": "unlock.lens_grinding.lesson",
-   "story": "unlock.lens_grinding.story",
    "cost": [
     {
      "item": "electrum",
@@ -4294,7 +4231,6 @@
   {
    "unlock": "master_belts",
    "lesson": "unlock.master_belts.lesson",
-   "story": "unlock.master_belts.story",
    "cost": [
     {
      "item": "electrum",
@@ -4341,7 +4277,6 @@
   {
    "unlock": "sky_iron",
    "lesson": "unlock.sky_iron.lesson",
-   "story": "unlock.sky_iron.story",
    "cost": [
     {
      "item": "jewel_bearing",
@@ -4399,7 +4334,6 @@
   {
    "unlock": "star_charts",
    "lesson": "unlock.star_charts.lesson",
-   "story": "unlock.star_charts.story",
    "cost": [
     {
      "item": "jewel_bearing",
@@ -4450,7 +4384,6 @@
   {
    "unlock": "the_observatory",
    "lesson": "unlock.the_observatory.lesson",
-   "story": "unlock.the_observatory.story",
    "cost": [
     {
      "item": "astrolabe",
@@ -4514,7 +4447,6 @@
   {
    "unlock": "wandering_stars",
    "lesson": "unlock.wandering_stars.lesson",
-   "story": "unlock.wandering_stars.story",
    "cost": [
     {
      "item": "astrolabe",
@@ -4580,7 +4512,6 @@
   {
    "unlock": "amber_and_light",
    "lesson": "unlock.amber_and_light.lesson",
-   "story": "unlock.amber_and_light.story",
    "cost": [
     {
      "item": "planet_arm",
@@ -4645,7 +4576,6 @@
   {
    "unlock": "jewelled_works",
    "lesson": "unlock.jewelled_works.lesson",
-   "story": "unlock.jewelled_works.story",
    "cost": [
     {
      "item": "jewel_bearing",
@@ -4692,7 +4622,6 @@
   {
    "unlock": "seven_lights",
    "lesson": "unlock.seven_lights.lesson",
-   "story": "unlock.seven_lights.story",
    "cost": [
     {
      "item": "sun_lamp",
@@ -4756,7 +4685,6 @@
   {
    "unlock": "dials_of_heaven",
    "lesson": "unlock.dials_of_heaven.lesson",
-   "story": "unlock.dials_of_heaven.story",
    "cost": [
     {
      "item": "sun_sphere",
@@ -4829,7 +4757,6 @@
   {
    "unlock": "automata",
    "lesson": "unlock.automata.lesson",
-   "story": "unlock.automata.story",
    "cost": [
     {
      "item": "moon_dial",
@@ -4903,7 +4830,6 @@
   {
    "unlock": "the_great_movement",
    "lesson": "unlock.the_great_movement.lesson",
-   "story": "unlock.the_great_movement.story",
    "cost": [
     {
      "item": "automaton_figure",
@@ -4965,7 +4891,6 @@
   {
    "unlock": "last_defences",
    "lesson": "unlock.last_defences.lesson",
-   "story": "unlock.last_defences.story",
    "cost": [
     {
      "item": "crowing_cock",
@@ -5029,7 +4954,6 @@
   {
    "unlock": "the_portal",
    "lesson": "unlock.the_portal.lesson",
-   "story": "unlock.the_portal.story",
    "cost": [
     {
      "item": "master_regulator",

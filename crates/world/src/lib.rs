@@ -21,6 +21,7 @@ mod caches;
 mod calls;
 mod carried;
 mod carts;
+mod clockhound;
 mod commands;
 mod crests;
 mod danger;
@@ -134,6 +135,7 @@ pub struct World {
     /// The cloth of each team, the flasks and vats, see `kit/`.
     cloths: kit::cloth::Cloths,
     brews: kit::brews::Brews,
+    clock_hounds: BTreeMap<EntityId, clockhound::ClockHound>,
     carts: Carts,
     fights: Fights,
     folk: folk::AllFolk,
@@ -248,6 +250,7 @@ impl World {
             hounds: Default::default(),
             cloths: Default::default(),
             brews: Default::default(),
+            clock_hounds: Default::default(),
             looks: BTreeMap::new(),
             travel: None,
             marks: BTreeMap::new(),
@@ -271,6 +274,7 @@ impl World {
     fn advance_by_one(&mut self) {
         let before = self.expedition.as_ref().map(|_| self.bodies().map(|(id, p)| (id, p.pos)).collect());
         self.set_paces();
+        self.clock_hounds_step();
         let mut carried = self.ride();
         for player in self.fights.held() {
             if let Some(p) = self.players.get(player) {

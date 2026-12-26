@@ -109,6 +109,12 @@ pub enum Use {
     Flood,
     /// Let the logs in the bag go down a Log Slide.
     Drive,
+    /// Tell a clockwork hound to follow.
+    Heel,
+    /// Tell it to stay.
+    Stay,
+    /// Wind it up.
+    Wind,
 }
 
 /// What a click would do.
@@ -801,6 +807,18 @@ fn used(
         return (Use::GetOff, Some(PlayerCommand::Dismount {}));
     }
     if let Some(entity) = vehicle_at(view, eye, direction) {
+        if let Some(hound) = view.vehicle(entity).and_then(|v| v.hound) {
+            let heel = PlayerCommand::Heel { hound: entity };
+            // As the server has it: a spring that is nearly down comes first.
+            let would = if hound.wound_pct <= NEARLY_DOWN_PCT {
+                Use::Wind
+            } else if hound.order == 0 || hound.minder != view.player {
+                Use::Heel
+            } else {
+                Use::Stay
+            };
+            return (if view.can(&heel).is_ok() { would } else { Use::Nothing }, Some(heel));
+        }
         return (Use::GetOn, Some(PlayerCommand::Mount { entity }));
     }
     let lying = view.raid_sight.iter().flat_map(|s| &s.lying).map(|l| l.0);
@@ -878,6 +896,9 @@ fn hook_for(view: &View, shape: &Shape) -> Option<ItemId> {
     let s = view.content.structure(*id)?;
     (against_structure(&s.id).is_none() && s.size.y >= CLIMBED_MM).then(|| carried(view, "grappling_hook")).flatten()
 }
+
+/// Below this the spring of a clockwork hound is wound first.
+const NEARLY_DOWN_PCT: u8 = 25;
 
 /// The horse or cart looked at, if its bags are close enough and may be opened.
 fn bags_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {

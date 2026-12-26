@@ -46,7 +46,7 @@ impl Screens {
             "guild" => Some(self.guild()),
             "lesson" => Some(self.lesson()),
             "notebook" => Some(self.notebook()),
-            "factory" => Some(self.factory()),
+            "factory" => Some(self.factory(question["for"] == "record")),
             "body" => Some(self.body()),
             "gear" => Some(json!({"gear": self.game.gear, "armory": self.game.armory, "numbers": self.all.fights,
                 "weapons": self.game.weapons, "goods": self.game.weapon_goods, "held": self.like(0, 0),
@@ -324,8 +324,8 @@ impl Screens {
         stacks.iter().map(|s| json!({"item": s.item, "amount": s.amount, "stack": most(&s.item)})).collect()
     }
 
-    /// What can be made by hand, with how often what is carried reaches. Without `at`: what needs no
-    /// bench. With it: what one makes standing at that machine.
+    /// What can be made by hand, with how often what is carried reaches. Without `at`: everything,
+    /// and `bench` names where one has to stand for it. With it: what one makes standing at that machine.
     fn hand(&self, at: Option<&str>) -> Vec<Value> {
         let mine = self.game.skills.iter().filter_map(|s| self.all.skills.get(s));
         let skilled: Vec<&String> = mine.flat_map(|s| &s.by_hand).collect();
@@ -339,7 +339,7 @@ impl Screens {
                 // A skill frees the hands of the bench.
                 (r.by_hand || skill)
                     && match (at, &r.hand_at) {
-                        (None, bench) => skill || bench.is_none(),
+                        (None, _) => true,
                         (Some(m), Some(bench)) => m == bench,
                         (Some(m), None) => r.machines.iter().any(|i| i == m),
                     }
@@ -348,7 +348,8 @@ impl Screens {
                 let (inputs, _) = self.price(&r.inputs);
                 let times = r.inputs.iter().map(|i| (f64::from(self.game.carries(&i.item)) / i.amount).floor());
                 let category = r.outputs.first().and_then(|o| self.all.items.get(&o.item)).map(|i| &*i.category);
-                json!({"recipe": r.id, "category": category, "inputs": inputs, "outputs": r.outputs, "seconds": r.duration_ms / 1000.0,
+                let bench = r.hand_at.as_ref().filter(|_| at.is_none() && !skilled.contains(&&r.id));
+                json!({"recipe": r.id, "bench": bench, "category": category, "inputs": inputs, "outputs": r.outputs, "seconds": r.duration_ms / 1000.0,
                     "times": times.fold(f64::INFINITY, f64::min)})
             })
             .collect()

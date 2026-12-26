@@ -382,11 +382,37 @@ void AFFPlayerController::FlyPhoto(const FFFWish& Wish, double Seconds)
 	}
 }
 
+void AFFPlayerController::Do(const FString& Action)
+{
+	if (Action == TEXT("photo"))
+	{
+		SetPhoto(true);
+		return;
+	}
+	UFFLinkSubsystem* Game = Link();
+	if (!Game || !Tool)
+	{
+		return;
+	}
+	if (Action == TEXT("go_home"))
+	{
+		Tool->GoHome(*Game);
+	}
+	else if (Action == TEXT("call_horse"))
+	{
+		Tool->CallHorse(*Game);
+	}
+	else if (Action == TEXT("use_skill"))
+	{
+		Tool->UseSkill(*Game);
+	}
+}
+
 void AFFPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 	if (bInControl && !Held && !bWalking && !bWatching && !bActing
-		&& (WasInputKeyJustPressed(FFKeys::Of(TEXT("photo"))) || (Photo && WasInputKeyJustPressed(EKeys::Escape))))
+		&& (WasInputKeyJustPressed(FFKeys::Of(TEXT("photo"))) || (Photo && (WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Left)))))
 	{
 		SetPhoto(Photo == nullptr);
 		return;
@@ -410,8 +436,25 @@ void AFFPlayerController::PlayerTick(float DeltaTime)
 	}
 	if (bInControl && !Held && !bWalking && !bWatching && !bActing)
 	{
-		// A controller has fewer buttons than there are pages: these four have one.
-		const TPair<FKey, const TCHAR*> Pads[] = {{EKeys::Gamepad_Special_Left, TEXT("bag")},
+		// The View button: a tap opens the bag, holding it the list of everything else.
+		constexpr double Held = 0.35;
+		if (WasInputKeyJustPressed(EKeys::Gamepad_Special_Left))
+		{
+			ViewHeld = 0.0;
+		}
+		else if (ViewHeld >= 0.0)
+		{
+			ViewHeld += DeltaTime;
+		}
+		const bool bViewDown = IsInputKeyDown(EKeys::Gamepad_Special_Left);
+		if (ViewHeld >= 0.0 && (ViewHeld >= Held || !bViewDown))
+		{
+			const bool bList = ViewHeld >= Held;
+			ViewHeld = -1.0;
+			OnScreenWanted.Broadcast(bList ? TEXT("pages") : TEXT("bag"));
+		}
+		// A controller has fewer buttons than there are pages: these have one.
+		const TPair<FKey, const TCHAR*> Pads[] = {
 			{EKeys::Gamepad_Special_Right, TEXT("menu")}, {EKeys::Gamepad_DPad_Up, TEXT("build_menu")},
 			{EKeys::Gamepad_DPad_Down, TEXT("map")}};
 		for (const FFFAction& Action : FFKeys::All())
@@ -427,6 +470,10 @@ void AFFPlayerController::PlayerTick(float DeltaTime)
 				break;
 			}
 		}
+	}
+	else
+	{
+		ViewHeld = -1.0;
 	}
 	const bool bTalksNow = bInControl && !bActing && IsInputKeyDown(FFKeys::Of(TEXT("talk")));
 	if (bTalksNow != bTalks)

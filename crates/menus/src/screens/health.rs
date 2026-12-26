@@ -161,7 +161,6 @@ impl Health {
         } else {
             ("ui.tick", "health.all_well")
         };
-        kit.look.plate(p, "sunk", on);
         let lamp = on.left_center() + vec2(42.0, 0.0);
         kit.draw_icon(p, icon, Rect::from_center_size(lamp, Vec2::splat(42.0)), Color32::WHITE);
         let more = kit.words.with(

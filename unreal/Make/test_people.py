@@ -358,6 +358,10 @@ class People(unittest.TestCase):
     def test_what_is_told_becomes_work(self):
         self.assertEqual(self.ran("doings").returncode, 0)
 
+    def test_plates_come_off_and_lie_flat(self):
+        done = self.ran("shed")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
     def test_broken_files_are_refused(self):
         whole, made = self.file.read_bytes(), clips()
         idle = made["idle"]
@@ -404,7 +408,7 @@ class Beasts(unittest.TestCase):
             ran = [subprocess.run([program, HERE / "people_test/beasts.txt"], capture_output=True, text=True, check=True).stdout for _ in range(2)]
         self.assertEqual(*ran, "not the same every time")
         kinds = json.loads(ran[0])
-        self.assertEqual(len(kinds), 10)
+        self.assertEqual(len(kinds), 11)
         for got in kinds:
             with self.subTest(got["name"]):
                 self.assertLess(got["slides"], 0.001, "a standing foot slides (metres a picture)")
@@ -415,7 +419,7 @@ class Beasts(unittest.TestCase):
                 self.assertGreater(got["stands"], 0.2, "standing still, a foot hangs in the air")
                 self.assertLess(got["head"], 0.8, "grazes without lowering its head")
                 self.assertLess(got["lies"], 0.45, "doesn't lie down")
-        self.assertEqual([got["name"] for got in rests], ["sheep", "dog", "goose"])
+        self.assertEqual([got["name"] for got in rests], ["sheep", "dog", "goose", "clockhound"])
         for got in rests:
             with self.subTest(got["name"], resting=True):
                 self.assertLess(got["off"], 0.05, "a leg doesn't reach its foot (of the height of the hip)")
