@@ -185,3 +185,8 @@ pieces that are more than half empty and presses them to a sixth of their width.
 shapes in plain colours beside scanned stones and ground, and looked like toys. `world/unreal/gear.py` lays them together
 from scanned things (Poly Haven, CC0, in scans.json) and own shapes in scanned wood, cloth and iron; `log_end` draws the
 rings of sawn wood. A shape may wear several scans now: its parts are named `Scan_<scan>`.
+
+**2026-12-26, ground keeps its grain.** `calm.py` paints noise away, which suits machines; on the ground it ran blades and crumbs
+into blotches, and close to the eye the floor looked smeared. Ground, cloth and raw wood lose hardly any now (`LESS`). The
+earth is another scan (`brown_mud_dry`), loose and crumbly, in place of a smooth dark one. Molehills, burrows, the ash
+heap, the ants' heap, roots and the millstone went to gear.py too and wear earth, ash, needles, bark and stone.

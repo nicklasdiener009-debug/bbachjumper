@@ -36,9 +36,9 @@ from preview_views import VIEWS  # noqa: E402
 
 QUARTER = np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]], float)     # x east, y up, z south to x north, y up, z east
 # The layers of the ground, from the meadow up: FFCover.h's, damp left out.
-SOIL = ["forrest_ground_01", "forest_leaves_02", "mud_forest", "ganges_river_pebbles", "rock_face_03", "snow_02"]
+SOIL = ["forrest_ground_01", "forest_leaves_02", "brown_mud_dry", "ganges_river_pebbles", "rock_face_03", "snow_02"]
 # What dry earth looks like, for a scan that is far from it.
-EARTH = {"mud_forest": (.088, .061, .036)}
+EARTH = {"brown_mud_dry": (.088, .061, .036)}
 BARK, PINE, STONE = "jolcham_oak_bark_01", "pine_bark", "mossy_rock"
 BARKS = {"Bark": BARK, "Pine": PINE, "Birch": "birch"}       # the picture of each part that is wood
 # A tree's flat picture: the pixels of one of its views, how much finer it is drawn first, how much light reaches the

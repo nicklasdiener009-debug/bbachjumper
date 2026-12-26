@@ -7,11 +7,12 @@ import trees
 from trees import unit
 
 BOARD, BEAM, CLOTH, IRON, BARK, ENDS, ROCK = "raw_plank_wall", "rough_wood", "hessian_380", "rust_coarse_01", "jolcham_oak_bark_01", "log_end", "mossy_rock"
+EARTH, ASH, NEEDLES = "brown_mud_dry", "burned_ground_01", "forrest_ground_03"
 # Where one board ends and the next begins in the picture of BOARD, from its top.
 ROWS = np.array([24, 79, 128, 185, 243, 358, 409, 464, 515, 566, 620, 676, 729, 779, 832, 886, 940, 991]) / 1024
 ROWS = np.stack([ROWS[:-1], ROWS[1:]], 1)[np.diff(ROWS) < .07]
 # So many metres of wood, bark, cloth or iron are in one picture.
-LONG = {BOARD: 2.0, BEAM: 1.2, CLOTH: .55, IRON: .8, BARK: 1.3, ROCK: 1.6}
+LONG = {BOARD: 2.0, BEAM: 1.2, CLOTH: .55, IRON: .8, BARK: 1.3, ROCK: 1.6, EARTH: 1.1, ASH: 1.3, NEEDLES: .9}
 
 
 def turned(yaw=0.0, tip=0.0, roll=0.0):
@@ -201,6 +202,33 @@ class Heap:
         tie = middle + np.stack([np.linspace(-.008, .008, 40), np.sin(b) * (reach[1] + .004), np.cos(b) * (reach[2] + .004)], 1)
         self.rope(tie @ turn.T + at, .005, light=.55)
 
+    def heap(self, scan, at, wide, height, rough=.06, sides=44, rows=20, stretch=1.0):
+        """Loose stuff on the ground. `height(x, z)` for places in parts of `wide`, 0 at the rim; the rim runs out under the grass."""
+        rng = self.rng
+        a, r = np.linspace(0, 2 * np.pi, sides + 1), np.linspace(0, 1.12, rows) ** .85
+        ragged = 1 + sum(rng.uniform(.03, .08) * np.sin(k * a + rng.uniform(0, 6)) for k in (2, 3, 5, 7))
+        x, z = np.cos(a) * r[:, None] * ragged, np.sin(a) * r[:, None] * ragged
+        turn, off = rng.uniform(0, 6, 3), rng.uniform(0, 99, 3)
+        lumps = sum(much * np.sin((x * np.cos(t) + z * np.sin(t)) * f + o + 1.7 * np.sin((z * np.cos(t) - x * np.sin(t)) * f * .8 + o)) for t, o, f, much in zip(turn, off, (7, 15, 31), (.5, .3, .2)))
+        fine = rng.normal(0, .22, x.shape)
+        fine[0], fine[:, -1] = fine[0, 0], fine[:, 0]
+        inside = np.clip((1.06 - r) * 6, 0, 1)[:, None]
+        y = height(x, z) + (lumps + fine) * rough * inside * wide - .05 * (1 - inside)
+        p = np.stack([x * wide * stretch, y, z * wide], -1)
+        n = np.cross(np.gradient(p, axis=1), np.gradient(p, axis=0))
+        n[:, 0] = n[:, -1] = n[:, 0] + n[:, -1]
+        n = unit((n * np.sign(n[..., 1:2] + 1e-9)).reshape(-1, 3)).reshape(n.shape)
+        n[0] = [0, 1, 0]
+        self.loft(scan, p, n, p[..., 0] / LONG[scan] + rng.random(), p[..., 2] / LONG[scan] + rng.random(), None, at)
+
+    def clod(self, scan, at, size):
+        """A lump of something, uneven, in 32 faces."""
+        a, up = np.linspace(0, 2 * np.pi, 9), np.array([-1, -.5, .15, .72, 1.])
+        out = np.stack([np.cos(a) * np.sqrt(1 - up[:, None] ** 2), np.broadcast_to(up[:, None], (5, 9)), np.sin(a) * np.sqrt(1 - up[:, None] ** 2)], -1)
+        r = self.rng.uniform(.45, 1.25, (5, 9))
+        r[:, -1], r[0], r[-1] = r[:, 0], r[0, 0], r[-1, 0]
+        self.loft(scan, out * r[..., None] * size * [1, .8, 1], out, a / 6.28 * .2 + self.rng.random(), up[:, None] * size / LONG[scan] + self.rng.random(), None, at)
+
     def done(self):
         out = {}
         for scan, some in self.parts.items():
@@ -380,10 +408,92 @@ def chips(h):
         h.bar([rng.uniform(.03, .10), .005, rng.uniform(.015, .045)], [np.cos(a) * d, .005, np.sin(a) * d], rng.uniform(0, 3.1), rng.normal(0, .12), rng.normal(0, .25), worn=.0015, edge=.001, bow=rng.uniform(0, .006), ends=False)
 
 
+def millstone(h):
+    """A worn-out stone that was never carried away: furrows, an eye, a chipped rim."""
+    sides, a = 120, np.linspace(0, 2 * np.pi, 121)
+    r = np.array([.0, .10, .102, .105, .16, .24, .32, .40, .48, .55, .60, .635, .655, .665, .660, .64])
+    y = np.array([.03, .03, .10, .205, .222, .223, .224, .222, .219, .214, .207, .196, .175, .13, .06, -.03])
+    chip = sum(m * np.sin(k * a + h.rng.uniform(0, 6)) for k, m in ((3, .004), (7, .004), (19, .003), (31, .002)))
+    # Ten harps of furrows, that push the meal outwards.
+    way = np.mod(a[None] * 10 / (2 * np.pi) + r[:, None] * 2.6, 1)
+    furrow = np.clip(1 - abs(way - .5) / .10, 0, 1) * ((r > .13) & (r < .61))[:, None]
+    wide = r[:, None] + chip * (r > .5)[:, None]
+    p = np.stack([np.cos(a) * wide, y[:, None] - .016 * furrow + .002 * np.sin(5 * a + 9 * r[:, None]), np.sin(a) * wide], -1)
+    n = np.cross(np.gradient(p, axis=1), np.gradient(p, axis=0))
+    n[:, 0] = n[:, -1] = n[:, 0] + n[:, -1]
+    n = unit((n + [0, 1e-9, 0]).reshape(-1, 3)).reshape(n.shape)
+    n = n if n[6, 5, 1] > 0 else -n
+    h.loft(ROCK, p, n, np.where(r[:, None] < .62, p[..., 0], a * .64) / LONG[ROCK], np.where(r[:, None] < .62, p[..., 2], y[:, None]) / LONG[ROCK], None, [0, 0, 0], turned(0, 0, .04))
+
+
+def embers(h):
+    """Where a smith tipped out the hearth: ash, clinker, burnt ends."""
+    rng = h.rng
+    h.heap(ASH, [0, 0, 0], .42, lambda x, z: .10 * np.clip(1 - x * x - z * z, 0, 1) ** 1.3, .045)
+    for k in range(60):
+        a, d = rng.uniform(0, 6.28), rng.random() ** .7
+        h.clod(ASH, [np.cos(a) * d * .44, .10 * max(1 - d * d, 0) ** 1.3 + .006, np.sin(a) * d * .44], rng.uniform(.010, .030))
+
+
+def molehills(h, many):
+    at = np.zeros(3)
+    for k in range(many):
+        wide, high = h.rng.uniform(.17, .28), h.rng.uniform(.09, .15)
+        h.heap(EARTH, at, wide, lambda x, z: high * np.clip(1 - x * x - z * z, 0, 1) ** 1.1, .07, 36, 16)
+        for j in range(22):
+            a, d = h.rng.uniform(0, 6.28), h.rng.random() ** .5 * 1.05
+            h.clod(EARTH, at + [np.cos(a) * d * wide, high * max(1 - d * d, 0) ** 1.1 + .004, np.sin(a) * d * wide], h.rng.uniform(.008, .022))
+        at = at + [h.rng.uniform(.4, .7), 0, h.rng.normal(0, .3)]
+
+
+def anthill(h):
+    """A wood ants' heap of needles and twigs, knee high."""
+    h.heap(NEEDLES, [0, 0, 0], .56, lambda x, z: .38 * np.clip(1 - np.hypot(x, z), 0, 1) ** .85 * (1 - .12 * np.exp(-(x * x + z * z) * 20)), .022, 56, 26)
+    for k in range(130):
+        a, d = h.rng.uniform(0, 6.28), h.rng.random() ** .6
+        h.bar([h.rng.uniform(.04, .10), .004, .005], [np.cos(a) * d * .54, .37 * (1 - d) ** .85 + .010, np.sin(a) * d * .54], h.rng.uniform(0, 3.1), h.rng.normal(0, .5), 0, BEAM, .0005, .001, ends=False)
+
+
+def burrow(h):
+    """A den: the earth thrown out in a fan before its mouth, which goes in under a lip."""
+    def high(x, z):
+        lip = .30 * np.exp(-((np.hypot(x, z + .25) - .42) / .20) ** 2) * np.clip(.35 - z * 1.6, 0, 1)
+        hole = -.10 * np.exp(-(((x / .24) ** 2 + ((z + .22) / .22) ** 2)) ** 2)
+        fan = .09 * np.exp(-((x / .55) ** 2 + ((z - .45) / .42) ** 2))
+        return (lip + fan) * np.clip((1.06 - np.hypot(x, z)) * 4, 0, 1) + hole + .012
+    h.heap(EARTH, [0, 0, 0], .74, high, .022, 72, 38)
+    for k in range(60):
+        a, d = h.rng.uniform(.3, 2.84), h.rng.random() ** .5 * .8
+        x, z = np.cos(a) * d, .15 + np.sin(a) * d * .8
+        h.clod(EARTH, [x * .74, float(high(np.float64(x), np.float64(z))) + .004, z * .74], h.rng.uniform(.010, .028))
+
+
+def roots(h, many=4):
+    """Roots that the rain has washed bare: gnarled, half in the soil, running off to one side."""
+    rng = h.rng
+
+    def root(start, turn, long, thick):
+        t = np.linspace(0, 1, 40)
+        a = turn + np.cumsum(rng.normal(0, .13, 40))
+        step = long / 39
+        path = np.asarray(start, float) + np.stack([np.cumsum(np.cos(a)) * step, np.zeros(40), np.cumsum(np.sin(a)) * step], 1)
+        path[:, 1] = thick * .5 * (1 - t) + thick * .9 * np.sin(t * rng.uniform(5, 12) + rng.uniform(0, 6)) * (1 - t) - .05 * t
+        knots = 1 + .16 * np.convolve(rng.normal(0, 1, 46), np.ones(7) / 3.5, "valid")
+        h.rope(path, (thick * (1 - t) ** .7 + .004) * np.clip(knots, .7, 1.4), BARK, 14)
+        return path
+
+    for k in range(many):
+        start = [rng.normal(0, .08), 0, (k - many / 2) * .16]
+        main = root(start, (k - (many - 1) / 2) * .38 + rng.normal(0, .15), rng.uniform(.7, 1.5), rng.uniform(.030, .052))
+        for at in (10, 19, 27):
+            root(main[at], rng.choice([-1, 1]) * rng.uniform(.6, 1.3), rng.uniform(.2, .5), rng.uniform(.010, .018))
+
+
 SHAPES = {
     "planks": planks, "crate_1": lambda h: crates(h, False), "crate_2": lambda h: crates(h, True), "sacks_1": lambda h: sacks(h, True), "sacks_2": lambda h: sacks(h, False),
     "woodpile_1": woodpile, "woodpile_2": woodpile, "chopping": chopping, "bucket_1": lambda h: pails(h, False), "bucket_2": lambda h: pails(h, True), "staves_1": lambda h: barrel(h, True),
     "staves_2": lambda h: barrel(h, False), "camp": camp, "wheel": wheel, "rope": coil, "scrap_1": scrap, "scrap_2": scrap, "litter_1": litter, "litter_2": litter, "chips_1": chips, "chips_2": chips,
+    "millstone": millstone, "embers": embers, "molehills_1": lambda h: molehills(h, 4), "molehills_2": lambda h: molehills(h, 3), "anthill": anthill, "burrow": burrow, "roots_1": roots, "roots_2": roots,
 }
 
 

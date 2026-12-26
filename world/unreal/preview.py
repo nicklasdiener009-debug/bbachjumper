@@ -79,7 +79,7 @@ class Nodes:
 
 # name, metres a picture covers, tint
 LAYERS = [("forrest_ground_01", 2.0, (.55, .58, .38, 1)), ("forest_leaves_02", 3.0, (.50, .41, .30, 1)),
-          ("mud_forest", 2.3, (.80, .74, .68, 1)), ("ganges_river_pebbles", 2.2, (.40, .39, .36, 1))]
+          ("brown_mud_dry", 2.3, (.80, .74, .68, 1)), ("ganges_river_pebbles", 2.2, (.40, .39, .36, 1))]
 
 
 def ground_material():

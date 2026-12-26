@@ -54,7 +54,8 @@ MIDDLE = {"grass_medium_01": .107, "grass_medium_02": .297}
 TINT = {"fern_02": (.75, .85, .50), "rock_moss_set_02": (1.20, 1.25, 1.55), "rock_moss_set_01": (1.10, 1.45, 2.40),
         "dead_tree_trunk_02": (1.05, 1.15, 1.45), "tree_stump_01": (1.10, 1.15, 1.40), "bark_debris_01": (1.0, 1.05, 1.15), "dry_branches_medium_01": (1.35, 1.35, 1.30), "nettle_plant": (.60, .66, .45), "celandine_01": (.65, .70, .50), "shrub_02": (.70, .78, .48),
         # Worn by the things of world/unreal/gear.py: weathered boards, used sacks, dark iron.
-        "raw_plank_wall": (.55, .55, .52), "rough_wood": (.85, .74, .60), "hessian_380": (.47, .47, .43), "rust_coarse_01": (.42, .46, .52), "log_end": (.74, .68, .58), "stone_fire_pit": (.8, .78, .74)}
+        "raw_plank_wall": (.55, .55, .52), "rough_wood": (.85, .74, .60), "hessian_380": (.46, .48, .47), "rust_coarse_01": (.42, .46, .52), "log_end": (.74, .68, .58), "mossy_rock": (.80, .78, .74), "brown_mud_dry": (.52, .50, .47), "burned_ground_01": (.7, .7, .72), "forrest_ground_03": (.55, .47, .38),
+        "stone_fire_pit": (.8, .78, .74)}
 # Leaves of our own: colours by the tone of the corner (place, colour), whether leaf.png lies on them,
 # and how much light comes through.
 HERBS = [(.030, .050, .016), (.085, .120, .032), (.300, .235, .095), (.075, .036, .016), (.200, .060, .135), (.420, .270, .020), (.070, .095, .260), (.300, .035, .025), (.560, .520, .420), (.460, .330, .110), (.012, .010, .009), (.150, .140, .125)]

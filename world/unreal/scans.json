@@ -31,6 +31,60 @@
    }
   }
  },
+ "brown_mud_dry": {
+  "source": "https://polyhaven.com/a/brown_mud_dry",
+  "licence": "CC0-1.0",
+  "size": "2k",
+  "files": {
+   "colour.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_dry/brown_mud_dry_diff_2k.jpg",
+    "md5": "7c062619553df423ce2085c48b2ef3c8",
+    "size": 3519711
+   },
+   "normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_dry/brown_mud_dry_nor_dx_2k.jpg",
+    "md5": "c52abf4b8c3c6dec3992a7a5186a04ec",
+    "size": 5197129
+   },
+   "arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_dry/brown_mud_dry_arm_2k.jpg",
+    "md5": "a5fd21eec7310b5d4a5223ce6d7ed4bd",
+    "size": 971719
+   },
+   "height.png": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_mud_dry/brown_mud_dry_disp_2k.png",
+    "md5": "1b7de7b312b279652a8955cd2cad2a44",
+    "size": 8152283
+   }
+  }
+ },
+ "burned_ground_01": {
+  "source": "https://polyhaven.com/a/burned_ground_01",
+  "licence": "CC0-1.0",
+  "size": "1k",
+  "files": {
+   "colour.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/burned_ground_01/burned_ground_01_diff_1k.jpg",
+    "md5": "dade07575754ec311051ff7be8c10af6",
+    "size": 1033112
+   },
+   "normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/burned_ground_01/burned_ground_01_nor_dx_1k.jpg",
+    "md5": "533e62a116677e8c150c00d7c801ff60",
+    "size": 373209
+   },
+   "arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/burned_ground_01/burned_ground_01_arm_1k.jpg",
+    "md5": "f51eef8d020edfd26b85dea6928a3fcb",
+    "size": 227733
+   },
+   "height.png": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/burned_ground_01/burned_ground_01_disp_1k.png",
+    "md5": "588972766c7278dd2062f8470d67de40",
+    "size": 2053884
+   }
+  }
+ },
  "celandine_01": {
   "source": "https://polyhaven.com/a/celandine_01",
   "licence": "CC0-1.0",
@@ -255,6 +309,33 @@
    }
   }
  },
+ "forrest_ground_03": {
+  "source": "https://polyhaven.com/a/forrest_ground_03",
+  "licence": "CC0-1.0",
+  "size": "1k",
+  "files": {
+   "colour.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_03/forrest_ground_03_diff_1k.jpg",
+    "md5": "0a63f012ae0e3663451b5a0e5049975a",
+    "size": 821191
+   },
+   "normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_03/forrest_ground_03_nor_dx_1k.jpg",
+    "md5": "bc782d4a8e0bcef080c9bc93057cb224",
+    "size": 1602670
+   },
+   "arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_03/forrest_ground_03_arm_1k.jpg",
+    "md5": "6f166341687a85219ad54e22aabd2547",
+    "size": 272025
+   },
+   "height.png": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/forrest_ground_03/forrest_ground_03_disp_1k.png",
+    "md5": "37ac660e23cbae8d9074a8cac964f028",
+    "size": 2204691
+   }
+  }
+ },
  "ganges_river_pebbles": {
   "source": "https://polyhaven.com/a/ganges_river_pebbles",
   "licence": "CC0-1.0",
@@ -434,33 +515,6 @@
     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/mossy_rock/mossy_rock_disp_2k.png",
     "md5": "2ec6243afcf5345fd329ee7b3535fd1d",
     "size": 6906485
-   }
-  }
- },
- "mud_forest": {
-  "source": "https://polyhaven.com/a/mud_forest",
-  "licence": "CC0-1.0",
-  "size": "2k",
-  "files": {
-   "colour.jpg": {
-    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mud_forest/mud_forest_diff_2k.jpg",
-    "md5": "e78c6eae192daae3d00a677a588d1739",
-    "size": 3683329
-   },
-   "normal.jpg": {
-    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mud_forest/mud_forest_nor_dx_2k.jpg",
-    "md5": "8f354a00287f16ab8d31d4edad101aad",
-    "size": 5913949
-   },
-   "arm.jpg": {
-    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mud_forest/mud_forest_arm_2k.jpg",
-    "md5": "5e46adb654cda4ca023f1e983a363a71",
-    "size": 3326167
-   },
-   "height.png": {
-    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/mud_forest/mud_forest_disp_2k.png",
-    "md5": "70a9f1e1d2dfd59153a31cb5780bf711",
-    "size": 9369270
    }
   }
  },

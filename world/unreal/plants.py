@@ -231,13 +231,15 @@ def crop(seed, kind, stems, tall, wide):
 def antler(seed):
     """Dropped by a stag: it lies on its tips, about 70 cm long."""
     h, rng = Herb(seed), np.random.default_rng(seed + 1)
-    t = np.linspace(0, 1, 9)
+    t = np.linspace(0, 1, 25)
     beam = np.stack([.62 * t, .035 + .17 * np.sin(t * np.pi) * (1 - .3 * t), .22 * t * t], 1)
-    h.tube(beam, .021 * (1.05 - .8 * t), PALE, .8, 7)
+    h.tube(beam, .021 * (1.05 - .8 * t) * (1 + rng.normal(0, .05, 25)), PALE, np.repeat(np.linspace(.35, .85, 25), 14) * rng.uniform(.8, 1, 350), 14)
     h.lump(beam[0], .034, STRAW, .8)
-    for at, long, up in ((1, .20, -.1), (3, .22, .9), (5, .19, 1.1), (7, .13, .7)):
+    u = np.linspace(0, 1, 9)
+    for at, long, up in ((3, .20, -.1), (9, .22, .9), (15, .19, 1.1), (21, .13, .7)):
         way = np.array([.45, up, -.75]) * long * rng.uniform(.9, 1.1)
-        h.tube([beam[at], beam[at] + way * .5 + [0, .012, 0], beam[at] + way * [1.1, 1, .8] + [0, .035, 0]], [.014, .010, .002], PALE, .85, 6)
+        h.tube(beam[at] + np.outer(u, way) * [1.1, 1, .8] + np.outer(u ** 2, [0, .035, 0]) + np.outer(np.sin(u * np.pi), way[[2, 1, 0]] * [-.12, 0, .12]),
+               .0145 * (1 - u) ** .6 + .0012, PALE, np.repeat(np.linspace(.5, 1, 9), 10), 10)
     return h.done()
 
 
@@ -282,14 +284,27 @@ def straw(seed, stalks=38):
 
 
 def mushroom(seed, many=6):
+    """Toadstools: a stem that swells at the foot, a domed cap with a thin rim, its gills pale below."""
     h, rng = Herb(seed), np.random.default_rng(seed + 1)
     for k in range(many):
         a, d, high = k * 2.39996, .09 * np.sqrt((k + .5) / many), rng.uniform(.035, .09)
         foot = np.array([d * np.cos(a), 0, d * np.sin(a)])
         top = foot + [rng.normal(0, .012), high, rng.normal(0, .012)]
-        h.tube([foot, top], [.008, .006], PALE, .8, 5)
-        wide = high * rng.uniform(.40, .62)
-        h.tube([top - [0, .004, 0], top + [0, wide * .25, 0], top + [0, wide * .5, 0]], [wide, wide * .72, .002], MADDER if rng.random() < .35 else BROWN, rng.uniform(.8, 1.1), 8)
+        t = np.linspace(0, 1, 6)
+        h.tube(foot + t[:, None] * (top - foot) + np.sin(t * np.pi)[:, None] * rng.normal(0, .004, 3) * [1, 0, 1], np.array([.0095, .0085, .0068, .0062, .0062, .0066]), PALE, .75, 10)
+        wide, red = high * rng.uniform(.40, .62), rng.random() < .35
+        up = np.array([0, .10, .24, .38, .50, .57, .60])
+        cap = np.array([1, .985, .90, .72, .46, .22, .01])
+        h.tube(top + np.outer(up * wide, [0, 1, 0]) - [0, .004, 0], cap * wide, MADDER if red else BROWN, rng.uniform(1.2, 1.6), 20)
+        # Its skin turns upwards from the rim to the crown, darker in the middle.
+        r = np.repeat(np.arange(7), 20)
+        h.n[-1] = unit(h.n[-1] * (1 - up[r] / .62)[:, None] + np.array([0, 1, 0]) * (.15 + up[r] * 2.2)[:, None])
+        h.c[-1][:, 1] = np.minimum(h.c[-1][:, 1] * (1.15 - .5 * up[r] / .6), 1)
+        h.tube([top - [0, .004, 0], top + [0, wide * .10, 0]], [wide * .985, .006], PALE, .55, 20)
+        if red:
+            for j in range(9):
+                b, e = rng.uniform(0, 6.28), rng.uniform(.1, .85)
+                h.lump(top + [np.cos(b) * e * wide, wide * .60 * (1 - e ** 2.4) - .003, np.sin(b) * e * wide], .0032, PALE, 1)
     return h.done()
 
 
@@ -307,107 +322,31 @@ def daisy(seed, many=14):
     return h.done()
 
 
-def millstone(seed):
-    """A worn-out stone that was never carried away."""
-    h = Herb(seed)
-    h.tube([[0, 0, 0], [0, .20, 0], [0, .215, 0]], [.66, .63, .52], STONE, .8, 18)
-    h.tube([[0, .215, 0], [0, .217, 0]], [.52, .11], STONE, 1.0, 18)
-    h.tube([[0, .217, 0], [0, .219, 0]], [.11, .001], CHAR, .7, 18)
-    for k in range(12):
-        a = k * np.pi / 6
-        h.tube([[.14 * np.cos(a), .219, .14 * np.sin(a)], [.50 * np.cos(a + .3), .219, .50 * np.sin(a + .3)]], .007, CHAR, 1, 3)
-    return h.done()
-
-
 def rough(h, rng, by, mottle=.45):
     """Makes the part added last uneven in shape and in colour, as bark and earth are."""
     h.p[-1] = h.p[-1] + rng.normal(0, by, h.p[-1].shape)
     h.c[-1][:, 1] *= rng.uniform(1 - mottle, 1, len(h.p[-1]))
 
 
-def roots(seed, many=4):
-    """Roots that the rain has washed bare: gnarled, half in the soil, running off to one side."""
-    h, rng = Herb(seed), np.random.default_rng(seed + 1)
-
-    def root(start, turn, long, thick):
-        t = np.linspace(0, 1, 16)
-        a = turn + np.cumsum(rng.normal(0, .22, 16))
-        step = long / 15
-        path = np.asarray(start, float) + np.stack([np.cumsum(np.cos(a)) * step, np.zeros(16), np.cumsum(np.sin(a)) * step], 1)
-        path[:, 1] = thick * .65 * (1 - t) + thick * .6 * np.sin(t * rng.uniform(5, 12) + rng.uniform(0, 6)) * (1 - t) - .045 * t
-        h.tube(path, thick * (1 - t) ** .7 + .004, BROWN if rng.random() < .5 else CHAR, 1, 6)
-        rough(h, rng, thick * .13, .6)
-        return path
-
-    for k in range(many):
-        start = [rng.normal(0, .08), 0, (k - many / 2) * .16]
-        main = root(start, (k - (many - 1) / 2) * .38 + rng.normal(0, .15), rng.uniform(.6, 1.5), rng.uniform(.028, .050))
-        for at in (4, 9):
-            root(main[at], rng.choice([-1, 1]) * rng.uniform(.6, 1.3), rng.uniform(.2, .45), .013)
-    return h.done()
-
-
-def mound(h, rng, at, wide, high, colour, light, crumbs, size):
-    """A heap of loose earth or needles."""
-    at = np.asarray(at, float)
-    h.tube([at + [0, high * t, 0] for t in (-.2, .15, .45, .75, .92, 1)], [wide * 1.15, wide * .90, wide * .66, wide * .40, wide * .20, .004], colour, light, 13)
-    rough(h, rng, wide * .11, .6)
-    for k in range(crumbs):
-        a, d = rng.uniform(0, 2 * np.pi), rng.random() ** .6
-        h.lump(at + [np.cos(a) * d * wide, high * max(1 - d, 0) * .95 + .008, np.sin(a) * d * wide], rng.uniform(.6, 1.4) * size, colour, light * rng.uniform(.8, 1.5))
-
-
-def molehills(seed, many=4):
-    h, rng = Herb(seed), np.random.default_rng(seed + 1)
-    at = np.zeros(3)
-    for k in range(many):
-        mound(h, rng, at, rng.uniform(.14, .25), rng.uniform(.07, .13), BROWN, .42, 130, .013)
-        at = at + [rng.uniform(.3, .6), 0, rng.normal(0, .3)]
-    return h.done()
-
-
-def anthill(seed):
-    """A wood ants' heap of needles and twigs, knee high."""
-    h, rng = Herb(seed), np.random.default_rng(seed + 1)
-    mound(h, rng, [0, 0, 0], .48, .34, BROWN, 1.0, 420, .026)
-    for k in range(340):
-        a, d = rng.uniform(0, 2 * np.pi), rng.random()
-        at = np.array([np.cos(a) * d * .50, .36 * (1 - d) + .015, np.sin(a) * d * .50])
-        way = unit(rng.normal(0, 1, 3) * [1, .25, 1]) * rng.uniform(.04, .09)
-        h.tube([at - way / 2, at + way / 2], .004, STRAW, rng.uniform(.5, 1), 3)
-    return h.done()
-
-
-def burrow(seed):
-    """A den: the earth thrown out in a fan, and the dark mouth behind it."""
-    h, rng = Herb(seed), np.random.default_rng(seed + 1)
-    a = np.linspace(.25, np.pi - .25, 9)
-    for k in range(9):                                       # the lip of earth over the mouth
-        mound(h, rng, [np.cos(a[k]) * .27, 0, -np.sin(a[k]) * .20], .15, .10 + .13 * np.sin(a[k]), BROWN, .8, 18, .024)
-    h.tube([[0, .002, -.04], [0, .014, -.04], [0, .016, -.04]], [.20, .18, .001], CHAR, .5, 12)
-    mound(h, rng, [0, 0, .28], .36, .07, BROWN, 1.2, 90, .022)
-    return h.done()
-
-
 def bones(seed):
     """What a wolf has left of a deer: ribs on a spine, the skull a little way off, long bones strewn."""
     h, rng = Herb(seed), np.random.default_rng(seed + 1)
     spine = np.array([[x, .05 + .03 * np.sin(x * 4), .03 * np.sin(x * 6)] for x in np.linspace(-.35, .35, 12)])
-    h.tube(spine, .022, PALE, .9, 6)
+    h.tube(spine, .022, PALE, .9, 12)
     for k in range(1, 11, 2):
         h.lump(spine[k] + [0, .015, 0], .030, PALE, .9)
         for s in (-1, 1):
             tall = rng.uniform(.16, .27) * (1 if s > 0 else .6)
             rib = [spine[k] + [.05 * u * u, tall * np.sin(u * 2.3), s * .17 * np.sin(u * 1.8)] for u in np.linspace(0, 1, 7)]
-            h.tube(rib, np.linspace(.013, .004, 7), PALE, rng.uniform(.75, 1), 4)
+            h.tube(rib, np.linspace(.011, .005, 7), PALE, rng.uniform(.75, 1), 9)
     skull = np.array([.62, .07, .24])
-    h.tube([skull, skull + [.07, .012, .02], skull + [.17, -.025, .05], skull + [.25, -.04, .07]], [.055, .085, .036, .018], PALE, 1.0, 8)
+    h.tube([skull, skull + [.07, .012, .02], skull + [.17, -.025, .05], skull + [.25, -.04, .07]], [.055, .085, .036, .018], PALE, 1.0, 16)
     for s in (-1, 1):
         h.lump(skull + [.09, .065, .02 + s * .045], .022, CHAR, .6)
     for k in range(6):
         at, turn = np.array([rng.normal(0, .5), .022, rng.normal(0, .4)]), rng.uniform(0, np.pi)
         way = np.array([np.cos(turn), 0, np.sin(turn)]) * rng.uniform(.12, .30)
-        h.tube([at - way / 2, at + way / 2], .014, PALE, rng.uniform(.7, 1), 5)
+        h.tube([at - way / 2, at + way / 2], .012, PALE, rng.uniform(.7, 1), 10)
         for end in (at - way / 2, at + way / 2):
             h.lump(end, .027, PALE, .9)
     # weathered: stained and uneven
@@ -460,19 +399,6 @@ def box(h, at, size, turn, colour, light=1.0, tip=0.0):
 def ring(h, at, wide, thick, colour, light=1.0, round_=28, from_=0, to=2 * np.pi, sides=6):
     a = np.linspace(from_, to, round_)
     h.tube(np.asarray(at, float) + np.stack([np.cos(a) * wide, np.zeros(round_), np.sin(a) * wide], 1), thick, colour, light, sides)
-
-
-def embers(seed):
-    """Where a smith tipped out the hearth: ash, clinker, and a few pieces still red."""
-    h, rng = Herb(seed), np.random.default_rng(seed + 1)
-    mound(h, rng, [0, 0, 0], .34, .09, STONE, .7, 70, .030)
-    for k in range(150):
-        a, d = rng.uniform(0, 2 * np.pi), rng.random()
-        at = [np.cos(a) * d * .42, .10 * max(1 - d, 0) + .012, np.sin(a) * d * .42]
-        h.lump(at, rng.uniform(.012, .032), CHAR, rng.uniform(.7, 1))
-    for k in range(14):
-        h.lump([rng.normal(0, .08), .09, rng.normal(0, .08)], rng.uniform(.008, .018), MADDER if k % 3 else GOLD, 1.4)
-    return h.done()
 
 
 def hoofprints(seed, steps=7):
@@ -554,10 +480,9 @@ OWN = {
     "silk_1": lambda: silk(45), "silk_2": lambda: silk(46, 20),
     "straw_1": lambda: straw(53), "straw_2": lambda: straw(54, 26),
     "mushroom_1": lambda: mushroom(57), "mushroom_2": lambda: mushroom(58, 4),
-    "daisy_1": lambda: daisy(59), "daisy_2": lambda: daisy(60, 9), "millstone": lambda: millstone(62),
-    "roots_1": lambda: roots(65), "roots_2": lambda: roots(66, 4), "molehills_1": lambda: molehills(69), "molehills_2": lambda: molehills(70, 3), "anthill": lambda: anthill(71), "burrow": lambda: burrow(72),
+    "daisy_1": lambda: daisy(59), "daisy_2": lambda: daisy(60, 9),
     "bones": lambda: bones(73), "feathers_1": lambda: feathers(74), "feathers_2": lambda: feathers(75, 9), "nest": lambda: nest(76),
-    "embers": lambda: embers(99), "hoofprints": lambda: hoofprints(101),
+    "hoofprints": lambda: hoofprints(101),
     "rut_1": lambda: rut(105), "rut_2": lambda: rut(106),
     "butterfly_1": lambda: flyers("Butterfly", [PALE, WELD, PALE]), "butterfly_2": lambda: flyers("Butterfly", [WOAD, GOLD]),
     "dragonfly": lambda: flyers("Dragonfly", [WOAD, GREEN]), "firefly": lambda: flyers("Firefly", [WELD] * 4),
