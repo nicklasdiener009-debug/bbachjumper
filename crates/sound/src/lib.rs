@@ -15,6 +15,7 @@ mod ear;
 mod lanes;
 mod mixer;
 mod music;
+mod recordings;
 mod synth;
 mod tapes;
 mod throat;

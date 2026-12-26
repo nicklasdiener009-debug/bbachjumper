@@ -1,5 +1,6 @@
-//! Makes samples from the text of a sound: struck bodies, ringing, noise, grains, creaking, calls. The only recordings are the notes of instruments.
+//! Makes samples from the text of a sound: struck bodies, ringing, noise, grains, creaking, calls. Recorded are the notes of instruments and some calls of animals.
 
+use crate::recordings::RECORDINGS;
 use crate::throat::{air, throat};
 use crate::{tapes, Dice, RATE};
 use serde_json::Value;
@@ -19,7 +20,7 @@ pub fn make(text: &Value, seed: u64, take: u64) -> Result<Vec<f32>, String> {
     for layer in text["layers"].as_array().ok_or("no layers")? {
         let mut one = vec![0.0; length];
         let start = (number(layer, "at", 0.0) * RATE as f32) as usize % length;
-        let made = draw(layer, if looped { length } else { length - start }, looped, &mut dice, &mut same)?;
+        let made = draw(layer, take, if looped { length } else { length - start }, looped, &mut dice, &mut same)?;
         for (i, x) in made.into_iter().enumerate() {
             one[(start + i) % length] += x;
         }
@@ -61,7 +62,14 @@ fn pair(from: &Value) -> Option<[f32; 2]> {
     Some([from[0].as_f64()? as f32, from[1].as_f64()? as f32])
 }
 
-fn draw(layer: &Value, length: usize, looped: bool, dice: &mut Dice, same: &mut Dice) -> Result<Vec<f32>, String> {
+fn draw(
+    layer: &Value,
+    take: u64,
+    length: usize,
+    looped: bool,
+    dice: &mut Dice,
+    same: &mut Dice,
+) -> Result<Vec<f32>, String> {
     let time = |i: usize| i as f32 / RATE as f32;
     let decay = number(layer, "decay", 0.05);
     let attack = number(layer, "attack", 0.001);
@@ -70,6 +78,9 @@ fn draw(layer: &Value, length: usize, looped: bool, dice: &mut Dice, same: &mut 
     }
     if let Some(notes) = layer["call"].as_array() {
         return call(layer, notes, length, dice);
+    }
+    if let Some(name) = layer["record"].as_str() {
+        return recorded(name, take, length, dice);
     }
     if let Some(notes) = layer["throat"].as_array() {
         return throat(layer, notes, length, dice);
@@ -207,6 +218,25 @@ fn body(layer: &Value, [low, high]: [f32; 2], length: usize, dice: &mut Dice, sa
         }
     }
     out
+}
+
+/// A recorded call, never quite as fast as the time before.
+fn recorded(name: &str, take: u64, length: usize, dice: &mut Dice) -> Result<Vec<f32>, String> {
+    let takes = RECORDINGS.iter().find(|r| r.0 == name).ok_or_else(|| format!("no recording of {name}"))?.1;
+    let bytes = takes[take as usize % takes.len()];
+    let samples =
+        bytes.get(44..).filter(|_| bytes.get(36..40) == Some(b"data")).ok_or("a recording is a plain wave")?;
+    let value = |n: usize| samples.get(2 * n..2 * n + 2).map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0);
+    // Recorded at half the rate of the mixer.
+    let step = 0.5 * f64::from(dice.between(0.97, 1.03));
+    let mut out = vec![0.0; length];
+    for (i, x) in out.iter_mut().enumerate() {
+        let at = i as f64 * step;
+        let (n, share) = (at as usize, at.fract() as f32);
+        let (Some(a), Some(b)) = (value(n), value(n + 1)) else { break };
+        *x = a + (b - a) * share;
+    }
+    Ok(out)
 }
 
 /// An instrument plays `notes`, each `[MIDI number, start, loudness]`, and each dies away after

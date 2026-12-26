@@ -69,9 +69,8 @@ pub(crate) fn throat(layer: &Value, notes: &[Value], length: usize, dice: &mut D
     let size = 1.0 + (whole - 1.0) * 0.6;
     let mut out = vec![0.0; length];
     for note in notes {
-        let part = |n: usize| {
-            note[n].as_f64().map(|v| v as f32).ok_or("a note is [start, seconds, pitch, pitch, loudness]")
-        };
+        let part =
+            |n: usize| note[n].as_f64().map(|v| v as f32).ok_or("a note is [start, seconds, pitch, pitch, loudness]");
         let (start, lasts, first, last, amp) = (part(0)?, part(1)?, part(2)?, part(3)?, part(4)?);
         let middle = note[5].as_f64().map_or((first * last).sqrt(), |v| v as f32);
         let own = whole * dice.between(1.0 - wander, 1.0 + wander);
