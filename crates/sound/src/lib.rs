@@ -16,6 +16,7 @@ mod lanes;
 mod mixer;
 mod music;
 mod synth;
+mod tapes;
 
 pub use book::{value, Book, By, Call, Group, Kind, Land, Sound};
 pub use desk::{desk, Post, Speaker};
