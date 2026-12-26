@@ -711,7 +711,7 @@ impl Menus {
             self.record = Default::default();
         } else if self.now - self.record.at >= record::PACE {
             self.record.at = self.now;
-            self.record.take(&door.ask(&serde_json::json!({"ask": "factory"})));
+            self.record.take(&door.ask(&serde_json::json!({"ask": "factory", "for": "record"})));
             let notebook = door.ask(&serde_json::json!({"ask": "notebook"}));
             if let Some(id) = self.record.earn(&notebook["awards"]) {
                 let name = self.kit.say(&format!("award.{id}"));

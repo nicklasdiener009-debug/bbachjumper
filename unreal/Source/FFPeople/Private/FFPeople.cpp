@@ -174,6 +174,8 @@ bool AFFPeople::Load()
 	Shield = Asset<UStaticMesh>(TEXT("shield"));
 	Arrow = Asset<UStaticMesh>(TEXT("arrow"));
 	Metals = Asset<UMaterialInterface>(TEXT("M_steel"));
+	WornMetals = Asset<UMaterialInterface>(TEXT("M_worn"));
+	FindPlates();
 	Kerchief = Asset<USkeletalMesh>(TEXT("SK_sash"));
 	HipCloth = Asset<USkeletalMesh>(TEXT("SK_sash_hip"));
 	for (const TCHAR* Tier : {TEXT("padded"), TEXT("riveted"), TEXT("plate")})
@@ -327,10 +329,10 @@ namespace FFStuffs
 	template <uint32 N> constexpr uint32 Of(const uint32 (&List)[N], uint32 Which) { return Which < N ? List[Which] : uint32(AsItIs); }
 }
 
-void AFFPeople::Paint(UMeshComponent* On, const UObject* Mesh, uint32 Metal, uint32 Handle, uint32 Cloth)
+void AFFPeople::Paint(UMeshComponent* On, const UObject* Mesh, uint32 Metal, uint32 Handle, uint32 Cloth, uint32 Worn_)
 {
 	TPair<const UObject*, uint32>& Done = In->Painted.FindOrAdd(On);
-	const TPair<const UObject*, uint32> Now(Mesh, Metal | Handle << 8 | Cloth << 16);
+	const TPair<const UObject*, uint32> Now(Mesh, Metal | Handle << 8 | Cloth << 16 | Worn_ << 24);
 	if (Done == Now)
 	{
 		return;
@@ -360,7 +362,8 @@ void AFFPeople::Paint(UMeshComponent* On, const UObject* Mesh, uint32 Metal, uin
 		{{0.20f, 0.21f, 0.25f}, 0.95f, 0.f},  // wool
 		{{0.36f, 0.05f, 0.08f}, 0.38f, 0.f},  // silk
 		{{0.16f, 0.08f, 0.04f}, 0.60f, 0.f}}; // leather
-	if (!Metals || !(Metal | Handle | Cloth))
+	const bool bScratched = Worn_ && WornMetals;
+	if (!Metals || !(Metal | Handle | Cloth | uint32(bScratched)))
 	{
 		return;
 	}
@@ -374,19 +377,33 @@ void AFFPeople::Paint(UMeshComponent* On, const UObject* Mesh, uint32 Metal, uin
 		const uint32 Which = bMail || Is(TEXT("steel")) || Is(TEXT("edge")) || Is(TEXT("plate")) ? Metal
 			: Is(TEXT("wood")) || Is(TEXT("iron_cast")) ? Handle
 			: Is(TEXT("leather")) || Is(TEXT("quilt")) || Is(TEXT("hide_dark")) ? Cloth : 0;
-		if (Which == 0 || Which > UE_ARRAY_COUNT(All))
+		const bool bBlack = Is(TEXT("black")), bPlate = Is(TEXT("plate"));
+		const bool bBare = bScratched && Which == 0 && (bBlack || bPlate || Is(TEXT("steel"))); // as the mesh has it
+		if ((Which == 0 && !bBare) || Which > UE_ARRAY_COUNT(All))
 		{
 			continue;
 		}
-		if (UMaterialInstanceDynamic* With = On->CreateDynamicMaterialInstance(Slot, Metals))
+		if (UMaterialInstanceDynamic* With = On->CreateDynamicMaterialInstance(Slot, bScratched && !bMail ? WornMetals : Metals))
 		{
-			const FStuff& Stuff = All[Which - 1];
+			// As in unreal/Make/people.py.
+			static const FStuff Black = {{0.035f, 0.035f, 0.04f}, 0.35f, 1.f}, Plate = {{0.30f, 0.30f, 0.32f}, 0.4f, 1.f}, Steel = {{0.45f, 0.45f, 0.46f}, 0.42f, 1.f};
+			const FStuff& Stuff = Which ? All[Which - 1] : bBlack ? Black : bPlate ? Plate : Steel;
+			if (bScratched)
+			{
+				With->SetScalarParameterValue(TEXT("Worn"), float(FMath::Min(Worn_, 3u)) / 3.f);
+			}
 			// Between the rings it is dark.
 			With->SetVectorParameterValue(TEXT("Metal"), bMail ? Stuff.Colour * 0.5f : Stuff.Colour);
 			With->SetScalarParameterValue(TEXT("Rough"), bMail ? FMath::Max(Stuff.Rough, 0.5f) : Stuff.Rough);
 			With->SetScalarParameterValue(TEXT("Shine"), Stuff.Shine);
 		}
 	}
+}
+
+void AFFPeople::PaintShell(UMeshComponent* On, const UObject* Mesh, uint32 Tier, uint32 Shell, uint32 State)
+{
+	const bool bCloth = Tier == 1;
+	Paint(On, Mesh, bCloth ? 0 : FFStuffs::Of(FFStuffs::OfShells, Shell), 0, bCloth ? FFStuffs::Of(FFStuffs::OfCloths, Shell) : 0, State);
 }
 
 void AFFPeople::Arm(UStaticMeshComponent* Tool, UStaticMeshComponent* Extra, const FFPerson::Fighting& Is, const std::vector<Place>& Bones)
@@ -465,9 +482,8 @@ void AFFPeople::Dress(FPerson& One, const FfBody& Is, const FFPerson::Fighting* 
 		Put(Piece, Mesh);
 		if (Mesh)
 		{
-			const bool bCloth = Tier(Part) == 1;
-			const uint32 Shell = Wears->Shell[Part];
-			Paint(Piece, Mesh, bCloth ? 0 : FFStuffs::Of(FFStuffs::OfShells, Shell), 0, bCloth ? FFStuffs::Of(FFStuffs::OfCloths, Shell) : 0);
+			PaintShell(Piece, Mesh, Tier(Part), Wears->Shell[Part], Wears->Plates[Part]);
+			ShowPlates(Piece, Mesh, Wears->Plates[Part]);
 		}
 	}
 	USkeletalMeshComponent* Cloth = Sashes[One.Body];
@@ -534,6 +550,7 @@ void AFFPeople::Wear(USkeletalMeshComponent* Piece, int32 Which, uint32 Dye)
 	Done = Now;
 	if (Piece->GetSkeletalMeshAsset() != Mesh)
 	{
+		ShowPlates(Piece, nullptr, 0); // it may have been worn armour
 		Piece->SetSkeletalMeshAsset(Mesh);
 	}
 	Piece->EmptyOverrideMaterials();
@@ -1121,6 +1138,10 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		}
 		else if (!bGuard)
 		{
+			if (Sword && Away < SimplerFrom[1])
+			{
+				LosePlates(Link, One.Plates, Wears, Where, Leans * Stands, Shows.Bones);
+			}
 			Dress(One, Is, Sword ? &Wears : nullptr, Away < SimplerFrom[1]);
 			if (Is.player >= Villagers && Is.player < 0x80000000u)
 			{
@@ -1129,6 +1150,7 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		}
 	}
 	Gleam->SetVisibility(bGleams);
+	MoveFallen(Time);
 	DrawRipples(Frame, From, Time);
 	for (auto One = In->People.CreateIterator(); One; ++One)
 	{

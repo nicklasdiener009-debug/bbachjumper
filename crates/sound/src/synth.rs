@@ -1,6 +1,6 @@
-//! Makes samples from the text of a sound: struck bodies, ringing, noise, grains, creaking, calls. No recordings.
+//! Makes samples from the text of a sound: struck bodies, ringing, noise, grains, creaking, calls. The only recordings are the notes of instruments.
 
-use crate::{Dice, RATE};
+use crate::{tapes, Dice, RATE};
 use serde_json::Value;
 use std::f32::consts::TAU;
 
@@ -65,6 +65,9 @@ fn draw(layer: &Value, length: usize, looped: bool, dice: &mut Dice, same: &mut 
     }
     if let Some(notes) = layer["call"].as_array() {
         return call(layer, notes, length, dice);
+    }
+    if let Some(instrument) = layer["play"].as_str() {
+        return played(layer, instrument, length, dice);
     }
     if let Some(rings) = layer["ring"].as_array() {
         let mut out = vec![0.0; length];
@@ -196,6 +199,26 @@ fn body(layer: &Value, [low, high]: [f32; 2], length: usize, dice: &mut Dice, sa
         }
     }
     out
+}
+
+/// An instrument plays `notes`, each `[MIDI number, start, loudness]`, and each dies away after
+/// `decay` seconds as if a hand were laid on it.
+fn played(layer: &Value, instrument: &str, length: usize, dice: &mut Dice) -> Result<Vec<f32>, String> {
+    let (decay, detune) = (number(layer, "decay", 1.0), number(layer, "detune", 0.002));
+    let mut out = vec![0.0; length];
+    for note in layer["notes"].as_array().ok_or("an instrument needs notes")? {
+        let part = |n: usize| note[n].as_f64().map(|v| v as f32).ok_or("a note is [number, start, loudness]");
+        let (pitch, start, amp) = (part(0)?, part(1)?, part(2)?);
+        let from = ((start * RATE as f32) as usize).min(length);
+        let mut one = vec![0.0; length - from];
+        // A few cents of chance: no two takes are alike.
+        let cents = 12.0 * dice.between(1.0 - detune, 1.0 + detune).log2();
+        tapes::play(instrument, pitch + cents, &mut one)?;
+        for (i, (x, y)) in out[from..].iter_mut().zip(one).enumerate() {
+            *x += amp * y * (-(i as f32 / RATE as f32) / decay).exp();
+        }
+    }
+    Ok(out)
 }
 
 /// A call of an animal, a horn, a whistle in the wind: notes that glide,
