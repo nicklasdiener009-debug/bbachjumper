@@ -70,6 +70,7 @@ bool FFFAct::Load()
 		{
 			Deed.To = FVector2D((*To)[0]->AsNumber(), (*To)[1]->AsNumber());
 		}
+		From->TryGetBoolField(TEXT("to_beast"), Deed.bToBeast);
 		if (FString Screen; From->TryGetStringField(TEXT("screen"), Screen))
 		{
 			Deed.Screen = Screen;
@@ -142,6 +143,11 @@ const FVector2D* FFFAct::WalkTo(double Time) const
 {
 	const FDeed* Deed = Deeds.FindByPredicate([Time](const FDeed& D) { return D.To && Time >= D.At && Time < D.At + D.For; });
 	return Deed ? &*Deed->To : nullptr;
+}
+
+bool FFFAct::ToBeast(double Time) const
+{
+	return Deeds.ContainsByPredicate([Time](const FDeed& D) { return D.bToBeast && Time >= D.At && Time < D.At + D.For; });
 }
 
 const FString* FFFAct::Screen(double From, double To) const

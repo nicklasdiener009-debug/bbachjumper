@@ -61,6 +61,11 @@ pub struct Limits {
 }
 
 impl Limits {
+    /// A wagon without fire goes nowhere, and its front wheels stay as they are.
+    pub fn cold(self) -> Self {
+        Self { fastest: 0, afloat: 0, back: 0, turn_slow: 0, turn_fast: 0, ..self }
+    }
+
     /// The same for a horse with this much of a bought one's speed, on land and in water.
     pub fn paced(self, pct: u8) -> Self {
         let paced = |v: i32| (i64::from(v) * i64::from(pct) / 100).min(i64::from(i32::MAX)) as i32;

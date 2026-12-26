@@ -113,6 +113,7 @@ private:
 	void TakePicture();
 	FFFWish FromAct(double Seconds);
 	/// Adds the steps and turns towards the nearest tree, up to arm's reach of it.
+	void GoToBeast(const FfFrame& Frame, double Seconds, FFFWish& Wish);
 	void GoToTree(const UFFLinkSubsystem& Game, const FfFrame& Frame, double Seconds, FFFWish& Wish);
 	void PutEyes(const FVector& Place, const FRotator& Way);
 	UFFLinkSubsystem* Link() const;

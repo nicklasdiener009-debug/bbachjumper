@@ -22,7 +22,9 @@ except ImportError:      # As where only the rest of prepare.py is tested; clean
 # In parts of the picture's width: how wide what counts as a speck is, and the brush. Then how much of the noise goes.
 SPECK, BRUSH, MUCH = 1 / 512, 1 / 340, .8
 # Woven, laid and grained things live by their fine pattern: they lose less of it.
-LESS = {"rope": .15, "linen": .2, "straw": .45, "thatch": .45, "steel": .5}
+LESS = {"rope": .15, "linen": .2, "straw": .45, "thatch": .45, "steel": .5,
+        # Ground and cloth are seen from a step away: with more of it blades, crumbs and weave run into blotches.
+        "forrest_ground_01": .10, "brown_mud_dry": .10, "forest_leaves_02": .25, "burned_ground_01": .15, "forrest_ground_03": .15, "hessian_380": .1, "raw_plank_wall": .3, "rough_wood": .3}
 # Boards, with the grain upright in the picture: a narrow, long brush.
 GRAIN = ("oak", "oak_dark", "oak_green", "oak_grey", "shingle_laid")
 # These have nothing to take away, or are sheets of many small pictures, where neighbours would run into each other.

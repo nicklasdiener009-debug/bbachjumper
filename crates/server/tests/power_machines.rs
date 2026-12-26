@@ -119,7 +119,7 @@ fn two_players_put_up_every_power_and_water_machine() {
     for (id, who) in [("water_intake", ada), ("oil_well", bob)] {
         let c = s.content.clone();
         let wanted = &c.machine(c.find_machine(id).unwrap()).unwrap().extracts;
-        let spot = s.map.deposits().filter(|(_, d)| wanted.contains(&d.resource)).map(|(_, d)| d.pos);
+        let spot = s.map.surface_deposits().filter(|(_, d)| wanted.contains(&d.resource)).map(|(_, d)| d.pos);
         let spot = spot.min_by_key(|p| p.distance2(at)).unwrap_or_else(|| panic!("no deposit for {id}"));
         walk_to(&mut s, who, spot.x, spot.z - 18_000);
         built.push((id, build_paid(&mut s, who, id, spot.x, spot.z)));

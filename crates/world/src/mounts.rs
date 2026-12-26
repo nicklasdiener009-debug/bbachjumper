@@ -317,6 +317,10 @@ impl World {
                     (entity, Event::HorseDown { entity, thrown: rider.map(|(player, _)| player) })
                 }
                 Outcome::Up { entity } => (entity, Event::HorseUp { entity }),
+                Outcome::Burnt { item, .. } => {
+                    self.count(|b| &mut b.spent, &[(item, 1)]);
+                    continue;
+                }
             };
             if let Some(mount) = self.animals.get(entity) {
                 self.events.push((Audience::Place { pos: mount.pos }, event));

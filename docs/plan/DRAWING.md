@@ -97,8 +97,9 @@ Per thing, for the levels 0 to 3. A level counts from the distance behind it.
 | Trestle under a belt | 800 | 150 | 40 | 12 |
 | End piece of a belt | 3,000 | 500 | 80 | 12 |
 | Machine of the first stages | 60,000 to 80,000, at most 150,000 | 12,000 | 2,000 | 200 |
-| Wall, floor, stairs | 1,500 | 300 | 60 | 12 |
-| Door | 2,500 | 400 | 80 | 12 |
+| Wall, floor, stairs | 4,000 | 300 | 60 | 12 |
+| Door | 5,000 | 400 | 80 | 12 |
+| A building of the map | 70,000 | made by `far.py` | made by `far.py` | made by `far.py` |
 | Post | 400 | 80 | 24 | 12 |
 | Tree | 100,000 | 10,000 from 25 m | 1,500 from 60 m | a flat picture from 150 m |
 

@@ -7,6 +7,7 @@ Inside one thing x goes east, z north and y up from the ground at its middle. Th
 of every place stay clear. Every clock stopped at seven minutes to twelve.
 """
 import math
+import random
 
 import abbey_blocks
 import yard_blocks
@@ -37,11 +38,13 @@ class Thing(yard_blocks.Thing):
         """A chest of wood and iron, and the spot from which its goods are taken. On the ground without `y`."""
         if y is None:
             y = self.ground(self.x + x, self.z + z) - self.floor
+        first = len(self.blocks)
         self.at("floor", x, z, .9, .55, y, y + .42)
         self.at("roof", x, z, .96, .6, y + .42, y + .58)
         for a in (-.3, .3):
             self.at("timber", x + a, z, .08, .62, y, y + .6)
         self.at("pillar", x, z - .32, .14, .06, y + .3, y + .46)
+        self.claimed.update(range(first, len(self.blocks)))
         self.spot("cache", x, z, y)
 
     def lamp(self, x, z, y):
@@ -227,6 +230,11 @@ def visitor_gate(t):
 
 def house(t, x, z, wide, deep, door, high=3.0):
     """Four walls with a door to `door`, windows, a roof in two steps."""
+    with t.model(f"place_house_{wide}x{deep}{door.lower()}_{round(high * 10)}", x, z):
+        _house(t, x, z, wide, deep, door, high)
+
+
+def _house(t, x, z, wide, deep, door, high):
     x0, z0, x1, z1 = x - wide / 2, z - deep / 2, x + wide / 2, z + deep / 2
     middle = {"N": x, "S": x, "E": z, "W": z}
     gaps = {side: [(middle[side], 1.6, 2.3) if side == door else (middle[side], 1.0, 2.0, .9)] for side in "NESW"}
@@ -239,6 +247,11 @@ def house(t, x, z, wide, deep, door, high=3.0):
 
 
 def stall(t, x, z):
+    with t.model("place_stall", x, z):
+        _stall(t, x, z)
+
+
+def _stall(t, x, z):
     for a in (-1.1, 1.1):
         for b in (-.7, .7):
             t.at("timber", x + a, z + b, .14, .14, 0, 2.3)
@@ -250,6 +263,11 @@ def stall(t, x, z):
 
 def clock_tower(t, x, z, high, half):
     """Solid but for the door at its foot, with a clock on every side."""
+    with t.model(f"place_clock_tower_{round(high)}", x, z):
+        _clock_tower(t, x, z, high, half)
+
+
+def _clock_tower(t, x, z, high, half):
     t.room(x - half, z - half, x + half, z + half, 3.2, {"S": [(x, 1.6, 2.4)]}, .5)
     t.solid("wall", x - half, z - half, x + half, z + half, high - 3.2, y=3.2)
     for face, dx, dz in (("N", 0, 1), ("S", 0, -1), ("E", 1, 0), ("W", -1, 0)):
@@ -263,6 +281,11 @@ def clock_tower(t, x, z, high, half):
 
 
 def well(t, x, z):
+    with t.model("place_well", x, z):
+        _well(t, x, z)
+
+
+def _well(t, x, z):
     for a, b, wide, deep in ((0, .8, 1.9, .3), (0, -.8, 1.9, .3), (.8, 0, .3, 1.3), (-.8, 0, .3, 1.3)):
         t.at("stone", x + a, z + b, wide, deep, 0, .9)
     for a in (-.85, .85):
@@ -275,16 +298,18 @@ def village(t):
     for x, z, wide, deep, door in ((-12, 9, 7, 6, "E"), (12, 10, 6, 6, "W"), (-14, -4, 6, 7, "E"),
                                    (13, -5, 7, 7, "W"), (-6, -15, 7, 6, "N"), (7, -15, 6, 6, "N")):
         house(t, x, z, wide, deep, door)
-    before = len(t.blocks)
-    cart(t, True, load="sacks")
-    t.blocks[before:] = [(k, [a[0] + 9000, a[1], a[2] + 2500, a[3] + 9000, a[4], a[5] + 2500]) for k, a in t.blocks[before:]]
+    with t.model("place_village_cart", 9, 2.5):
+        before = len(t.blocks)
+        cart(t, True, load="sacks")
+        t.blocks[before:] = [(k, [a[0] + 9000, a[1], a[2] + 2500, a[3] + 9000, a[4], a[5] + 2500]) for k, a in t.blocks[before:]]
     well(t, -4, -2)
     stall(t, 5, -4)
     for x in (-19, 19):
         for k in range(-4, 4):
             if k != -1:
-                t.solid("fence", x - .08, k * 4, x + .08, k * 4 + 3.4, .15, y=.8)
-                t.at("timber", x, k * 4, .18, .18, 0, 1.1)
+                with t.model("place_fence", x, k * 4):
+                    t.solid("fence", x - .08, k * 4, x + .08, k * 4 + 3.4, .15, y=.8)
+                    t.at("timber", x, k * 4, .18, .18, 0, 1.1)
     t.lamp(-5, 3, 2.8)
     t.lamp(6, 3, 2.8)
     t.cache(-13.5, -4.0)
@@ -303,8 +328,9 @@ def town(t):
         stall(t, x, z)
     well(t, 0, -5)
     for x, z in ((-8, 8), (8, 8), (-18, -4), (18, -4), (0, -18)):
-        t.at("timber", x, z, .2, .2, 0, 3.0)
-        t.at("pillar", x, z, .42, .42, 3.0, 3.35)
+        with t.model("place_lamp_post", x, z):
+            t.at("timber", x, z, .2, .2, 0, 3.0)
+            t.at("pillar", x, z, .42, .42, 3.0, 3.35)
         t.lamp(x, z, 2.9)
     t.cache(1.9, 17.8)
     t.cache(-26.5, -14)
@@ -314,16 +340,35 @@ def town(t):
 MAKERS = {"town": town, "village": village, "ruin": ruin, "cave": caves.cave, "shrine": shrine, "wreck": wreck,
           "watchtower": watchtower, "old_workshop": old_workshop, "raid_camp": raid_camp,
           "visitor_gate": visitor_gate}
+# How many different ones there are of what has stones or stakes drawn by lot. The caves are rock and stay boxes.
+VARIANTS = {"ruin": 3}
+
+
+def put_up(t, kind, number, make, name):
+    """Builds the `number`th thing of its kind, as one of its few variants, so that few models draw them all."""
+    if kind == "cave":
+        make(t)
+        return
+    many = VARIANTS.get(kind, 1)
+    t.rng = random.Random(f"{kind} {number % many}")
+    with t.model(f"{name}_{number % many}" if many > 1 else name):
+        make(t)
+
+
 # How far from its middle each reaches, in metres: trees keep off, and the land is level there.
 REACH = {"town": 40, "village": 22, "cave": caves.REACH}
 
 
-def build(places, height):
-    """`places`: (kind, x, z in metres, tier). `height(x, z)` of the ground. Returns blocks and spots."""
-    blocks, spots = [], []
+def build(places, height, models=None):
+    """`places`: (kind, x, z in metres, tier). `height(x, z)` of the ground. Returns blocks and spots, and
+    adds what draws the blocks to `models` (yard_blocks.build)."""
+    blocks, spots, seen = [], [], {}
     for i, (kind, x, z, tier) in enumerate(places):
         t = Thing(f"{kind}_{i}", x, z, height, 1000 + i, tier)
-        MAKERS[kind](t)
+        seen[kind] = seen.get(kind, -1) + 1
+        put_up(t, kind, seen[kind], MAKERS[kind], f"place_{kind}")
+        if models is not None:
+            models += yard_blocks.shift(t.models, len(blocks))
         blocks += t.blocks
         spots += t.spots
     return blocks, spots
