@@ -219,6 +219,7 @@ transport.gearbox_2.description | Corners and branches for steel shafts.
 transport.cargo_rope.description | Two wheels, two handles, and you. A chest you can take along.
 transport.riding_horse.description | Far faster than running, it swims, and it comes when you whistle. Room for a little luggage.
 transport.skiff.description | Two oars and thirty places. Set it down on water and row: rivers are the straightest roads there are.
+transport.airship.description | Flies over walls, rivers and hills: jump to rise, crouch to sink, never over another team's site. It burns charcoal, coal or coke from its load.
 transport.steam_wagon.description | Sixty-four places on iron wheels. Put charcoal, coal or coke into its load: the fire burns while you sit at the helm.
 transport.cart.description | A horse, a cart and a route. It goes back and forth without being asked.
 # ---- lessons, step by step

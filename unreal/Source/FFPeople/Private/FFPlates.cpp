@@ -4,7 +4,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "FFInside.h"
-#include "FFLink.h"
+#include "FFLibrary.h"
+#include "FFLinkSubsystem.h"
 
 namespace
 {

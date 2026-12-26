@@ -278,6 +278,8 @@ pub enum TransportKind {
     Hound,
     /// A wagon that a player drives, moved by a fire that burns what it carries.
     SteamWagon,
+    /// Flies, on fuel like the steam wagon.
+    Airship,
 }
 
 impl Machine {

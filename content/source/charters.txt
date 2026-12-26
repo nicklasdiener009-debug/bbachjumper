@@ -50,7 +50,7 @@ Rail Carts | 120 steel_frame, 500 steel_shaft, 200 tarred_rope, 100 red_cloth | 
 Coloured Glass | 200 blue_cloth, 500 glass_pane, 400 lead_sheet | silver_bar, red_glass, blue_glass, lead_came, stained_panel | street_clock |
 Ink and Type | 100 stained_panel, 1000 paper, 100 silver_bar | soot, ink, glue, type_metal, movable_type, press_screw, printing_press, barrels:ink | |
 Bookbinding | 20 printing_press, 300 leather, 300 linen_thread | printed_sheet, illustrated_sheet, book_block, printed_book | printing_house | programmable_sorter, priority_merger
-Silk and Lanterns | 300 printed_sheet, 600 wool_cloth, 400 bronze_bar, 40 tapestry | reeled_silk, silk_cloth, purple_dye, purple_cloth, lamp_wick, oil_lantern, embroidered_banner, reading_desk, barrels:purple_dye | |
+Silk and Lanterns | 300 printed_sheet, 600 wool_cloth, 400 bronze_bar, 40 tapestry | reeled_silk, silk_cloth, purple_dye, purple_cloth, lamp_wick, oil_lantern, embroidered_banner, reading_desk, barrels:purple_dye | | airship
 The Quiet Watch | 200 bronze_bar, 300 tarred_rope, 100 steel_spring | iron_wire, hand_bell, tripwire_set, open_hub, wire_cutters, soft_boots, grappling_hook | tripwire, goose_pen, gravel_path, spike_bed, snare |
 Windows and Libraries | 60 piston_pump, 150 stained_panel, 100 tapestry, 100 printed_book | rose_window, scribes_library, ring_of_pumps, storm_sails, reefed_sails | weight_tower |
 ## stage 4

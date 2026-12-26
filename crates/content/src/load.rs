@@ -869,6 +869,7 @@ impl Content {
                 "skiff" => TransportKind::Skiff,
                 "hound" => TransportKind::Hound,
                 "steam_wagon" => TransportKind::SteamWagon,
+                "airship" => TransportKind::Airship,
                 k => return e.wrong(&format!("kind {k}")),
             };
             let per_min: u32 = e.or("per_min")?;
@@ -920,7 +921,7 @@ impl Content {
                 },
             };
             let pumps = transport.litres_per_min >= 60 && transport.power_w > 0 && transport.lift_mm > 0;
-            if (kind == TransportKind::SteamWagon) != !transport.fuels.is_empty() {
+            if matches!(kind, TransportKind::SteamWagon | TransportKind::Airship) != !transport.fuels.is_empty() {
                 return e.wrong("fuels belong to a steam_wagon, and it needs them");
             }
             if kind == TransportKind::Pipe && transport.litres_per_min < 60 {

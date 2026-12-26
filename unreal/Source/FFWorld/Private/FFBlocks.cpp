@@ -700,7 +700,7 @@ void AFFBlocks::PutUp()
 	}
 	// The large maps have no modelled containers. Their chests are put together here in the measures of those of the
 	// big map (world/places_blocks.py), and stand also after somebody has taken the contents. A lid swings when the game
-	// lists its chest among the empty ones, which it does not do for the chests of a round yet.
+	// lists its chest among the empty ones.
 	for (const FFBlocksFile::Spot& Spot : All.Spots)
 	{
 		if (Spot.Kind != "chest" || !Modelled.IsEmpty())
