@@ -1089,7 +1089,7 @@ namespace FFPerson
 			Now[A[Wrist]].R = (Now[A[LowerArm]].R * M.Rest[A[LowerArm]].R.Back() * M.Rest[A[Wrist]].R).Unit();
 			BendArm(Side, At);
 			const Place &FlatFoot = M.Rest[M.Leg[Side][Foot]], &FlatBall = M.Rest[M.Leg[Side][Ball]];
-			const Vec Sole = Limb(0.27f, 1 - Side) + Vec{Out * 0.11f, FlatBall.P.Y, 0};
+			const Vec Sole = Limb(0.36f, 1 - Side) + Vec{Out * 0.11f, FlatBall.P.Y, 0};
 			Goal G;
 			G.Ball = Here * Sole;
 			G.Ankle = Here * (Sole + FlatFoot.P - FlatBall.P);
