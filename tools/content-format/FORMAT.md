@@ -35,6 +35,8 @@ Fields marked * are required.
 
 **machines**: `id* name* stage* kind* size_cm* ports* build_cost*`
 
+Optional `loudness` (whole, at least 1): how far the machine is heard while it works; without it the machine is silent.
+
 | kind | also needs |
 |---|---|
 | extractor | `extracts` (resource ids), `extract_per_min` at 100% purity and speed |
