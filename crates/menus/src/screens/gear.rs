@@ -2,6 +2,7 @@
 //! it does. A change holds at once; the core refuses it while a sword is drawn nearby.
 
 use super::forge::{extras, plies_name, tint, Bench, Making, Suit};
+use super::parts::Fitting;
 use super::smith::{Looks, Pace, Smithing, Step};
 use crate::kit::*;
 use crate::look::*;
@@ -45,6 +46,8 @@ pub struct Gear {
     pub(super) goods: Value,
     /// What is being put together, while the workshop is open.
     making: Option<Making>,
+    /// Components being chosen for what was put together there.
+    fitting: Option<Fitting>,
     /// The piece in the fire or under the hammer.
     smith: Option<(Smithing, Looks)>,
     /// What the core has said that pieces of these parts are like, and those that it shall be asked about.
@@ -96,6 +99,9 @@ impl Gear {
         self.numbers = answer["numbers"].take();
         let answer = door.ask(&json!({"ask": "character"}));
         self.look = std::array::from_fn(|i| answer["look"][i].as_u64().unwrap_or(0) as u8);
+        if let Some(fitting) = &mut self.fitting {
+            fitting.refresh(door);
+        }
     }
 
     /// What the core told of the goods that a choice takes. None: it is free.
@@ -234,10 +240,32 @@ impl Gear {
         }
     }
 
+    /// The goods of what is being put together, if components can be fitted to them.
+    pub(super) fn goods_of(&self, making: Making) -> Option<String> {
+        let (place, choice) = match making {
+            Making::Weapon(way) => (0, way.weapon),
+            Making::Armour(suit) => (suit.place, suit.make),
+        };
+        let item = text_of(&self.of(place, choice)?["item"]);
+        (!item.is_empty()).then(|| item.to_owned())
+    }
+
+    fn fit(&self, kit: &Kit, making: Making) -> Option<Fitting> {
+        let item = self.goods_of(making)?;
+        let base = match making {
+            Making::Weapon(way) => way.parts.unwrap_or_default(),
+            Making::Armour(suit) => suit.plies,
+        };
+        let looks = self.looks(kit, making);
+        let sewn = matches!(making, Making::Armour(suit) if suit.make == 1);
+        Some(Fitting::new(item, base, sewn, looks.name, looks.picture, looks.tint))
+    }
+
     pub fn show(&mut self, ui: &mut Ui, kit: &Kit) -> Next {
         match self.paint(ui, kit) {
             // something was looked at that the core has to be asked about
             Next::Stay if !self.missing.borrow().is_empty() => Next::Ask,
+            Next::Stay if self.fitting.as_ref().is_some_and(Fitting::changed) => Next::Ask,
             next => next,
         }
     }
@@ -263,6 +291,22 @@ impl Gear {
             }
             return next;
         }
+        if let Some(fitting) = &mut self.fitting {
+            kit.write_in(
+                &p,
+                foot.min + vec2(0.0, 8.0),
+                whole,
+                &kit.say("gear.parts.about"),
+                SMALL,
+                SOFT,
+                Weight::Regular,
+            );
+            let (next, back) = fitting.show(ui, kit, room, &self.numbers);
+            if back {
+                self.fitting = None;
+            }
+            return if back { Next::Stay } else { next };
+        }
         if let Some(making) = self.making {
             let detail = cut_right(&mut room, whole * 0.275);
             room.max.x -= 14.0;
@@ -281,6 +325,7 @@ impl Gear {
             match self.bench(ui, kit, detail, making) {
                 Some(Bench::Back) => self.making = None,
                 Some(Bench::Make(smithing)) => self.smith = Some((smithing, self.looks(kit, making))),
+                Some(Bench::Fit) => self.fitting = self.fit(kit, making),
                 None => {}
             }
             return next;

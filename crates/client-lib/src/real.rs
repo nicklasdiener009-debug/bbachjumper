@@ -104,6 +104,9 @@ impl Door for Real<'_> {
         if question["ask"] == "season" {
             return season(self.client);
         }
+        if question["ask"] == "parts" {
+            return crate::workshop::answer(self.client, question);
+        }
         if question["ask"] == "blueprints" {
             return self.known.shelf.borrow_mut().answer(self.client, question["chosen"].as_u64());
         }
@@ -1590,6 +1593,9 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
     let amount = wish["amount"].as_f64().unwrap_or(1.0) as u32;
     let carried = client.bag();
     let carries = |i: ItemId| carried.get(&i).copied().unwrap_or(0);
+    if let Some(one) = crate::workshop::command(client, wish) {
+        return Ok(vec![one?]);
+    }
     let one = match text("do") {
         "look" => {
             let chosen = serde_json::from_value(wish["look"].clone()).ok().and_then(ff_api::Look::of);

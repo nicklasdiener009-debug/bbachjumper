@@ -1889,3 +1889,40 @@ fn what_one_says_is_heard_by_the_other() {
     assert!(!seen && still < quiet + 0.1, "{still}");
     assert_eq!(g.ask(1, json!({"ask": "talk"}))["speakers"][0]["muted"], true);
 }
+
+#[test]
+fn a_blade_fitted_with_parts_is_seen_to_be_another_one() {
+    let mut g = Game::new("fitted-blade");
+    g.run(30);
+    let goods = ["fine_longsword", "clay", "sand", "iron_bar", "plank", "steel_bar", "leather"];
+    g.stage.conjure(0, &goods);
+    g.run(30);
+    g.open(0, Screen::Gear);
+    g.click(0, "Make a weapon");
+    (0..30).for_each(|_| g.run(1));
+    g.click(0, "Fit parts");
+    g.until("the sockets", |g| g.sees(0, "Worked by"));
+    g.click(0, "Worked by");
+    g.run(2);
+    g.click(0, "Water Quench");
+    g.run(10);
+    g.click(0, "Make it");
+    let space = |pressed| Event::Key {
+        key: egui::Key::Space,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers: Default::default(),
+    };
+    for n in 0..600 {
+        g.stage.frame();
+        let events = if n % 17 == 3 { vec![space(true)] } else { vec![space(false)] };
+        g.draw(0, events);
+        g.draw(1, vec![]);
+    }
+    g.until("the new blade", |g| {
+        let pieces = g.stage.players[0].client.own_gear().0;
+        pieces.iter().any(|p| p.works.parts[1] == 20)
+    });
+    assert!(g.desks[0].refused.is_empty(), "{:?}", g.desks[0].refused);
+}
