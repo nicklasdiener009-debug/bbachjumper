@@ -1115,7 +1115,12 @@ impl Online {
         again.knack = view.walker.knack;
         again.riding = you.ride.zip(ride).map(|(r, (entity, gait))| {
             let pace = self.vehicles.get(&entity).map_or(100, |v| v.what.traits.0);
-            let limits = self.rules.limits(&view.content, r.kind).paced(pace);
+            let mut limits = self.rules.limits(&view.content, r.kind).paced(pace);
+            // With an empty bunker the server's wagon goes nowhere, so ours doesn't either.
+            let carried = self.vehicles.get(&entity).and_then(|v| v.what.luggage.as_deref());
+            if carried.is_some_and(|c| ff_animals::cold(&view.content, r.kind, c)) {
+                (limits.fastest, limits.back) = (0, 0);
+            }
             let seat = ff_animals::carts::is_cart(&view.content, r.kind).then_some(r.rest.0);
             Riding { entity, gait, limits, seat }
         });

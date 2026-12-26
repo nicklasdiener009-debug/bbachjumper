@@ -236,6 +236,7 @@ tr("skiff","River Skiff",1,"skiff","20 plank, 8 peg, 4 rope, 2 iron_strap",speed
 tr("cart","Horse Cart",2,"cart","1 goods_cart, 10 rope",speed_cm_per_s=800,slots=40)
 tr("rail_cart","Rail Cart",3,"rail","2 goods_cart, 4 steel_frame, 4 gearbox",speed_cm_per_s=1800,slots=44,tank_l=16000,note="Per wagon.")
 tr("boat","River Barge",4,"boat","10 steel_frame, 40 sealed_canvas, 20 tarred_rope, 40 carved_oak",speed_cm_per_s=1000,slots=120,tank_l=60000)
+tr("steam_wagon","Steam Wagon",2,"steam_wagon","8 steel_plate, 4 gear_pair, 2 bronze_bearing, 2 bellows, 40 plank",speed_cm_per_s=900,slots=64,fuels=[{"item":"charcoal","duration_ms":30000},{"item":"coal","duration_ms":45000},{"item":"coke","duration_ms":60000}],note="Driven by one player, and it carries what no horse can. It needs charcoal, coal or coke in its load to move.")
 
 STRUCT = {  # kind, stage, health, pieces a day from the Wall Store. Building pieces share a 4 m storey and a 50 cm grid.
  "plank_floor": ("Plank Floor","floor",1,(400,20,400),400,"4 plank, 4 peg",{},""),

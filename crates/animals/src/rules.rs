@@ -36,6 +36,8 @@ pub struct Rules {
     horse: Kind,
     cart: Kind,
     skiff: Kind,
+    /// `None` in contents from before there were wagons.
+    wagon: Option<Kind>,
 }
 
 impl Rules {
@@ -90,6 +92,17 @@ impl Rules {
             turn_fast: turn(newer("skiff_turn_fast_deg_per_s", 720, 45)?),
         };
         let steps = STEPS_PER_SECOND as u32;
+        let wagon = match content.balance.get("steam_wagon_health") {
+            None => None,
+            Some(_) => Some(Kind {
+                limits: limits("steam_wagon")?,
+                health: number("steam_wagon_health", 10_000)? * POINT,
+                heals_per_step: number("steam_wagon_heals_per_minute", 60_000)?,
+                down_steps: number("steam_wagon_down_seconds", 3600)? * steps,
+                safe_fall_mm_per_s: number("steam_wagon_safe_fall_mm_per_s", 50_000)?,
+                fall_points_per_m_per_s: number("steam_wagon_fall_points", 1000)?,
+            }),
+        };
         let again = number("mount_again_ms", 60_000)?;
         Ok(Self {
             each_team: number("mounts_each_team", 1000)? as usize,
@@ -104,6 +117,7 @@ impl Rules {
             },
             cart: without_health(limits("hand_cart")?),
             skiff: without_health(skiff),
+            wagon,
         })
     }
 
@@ -112,6 +126,7 @@ impl Rules {
         let mut rules = match transport.map(|t| t.kind) {
             Some(TransportKind::Mount) => self.horse,
             Some(TransportKind::Skiff) => self.skiff,
+            Some(TransportKind::SteamWagon) => self.wagon.unwrap_or(self.cart),
             _ => self.cart,
         };
         let speed = per_step(transport.map_or(0, |t| t.speed_mm_per_s).min(40_000));

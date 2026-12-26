@@ -404,7 +404,7 @@ impl Listening {
     /// Hooves of horses that go, the wheels of carts, carts on rails and barges, and the water
     /// where a skiff is rowed or a horse swims.
     fn riding(&mut self, client: &Client) {
-        use ff_content::TransportKind::{Boat, Cart, HandCart, Mount, Rail, Skiff};
+        use ff_content::TransportKind::{Boat, Cart, HandCart, Mount, Rail, Skiff, SteamWagon};
         let own = client.vehicles().iter().map(|v| (v.entity.0, v.feet, f64::from(v.speed), v.kind));
         // Carts, trains and barges are heard where and while they are seen to go.
         let carts = client.carts().iter().map(|c| {
@@ -431,7 +431,7 @@ impl Listening {
             let rolls = match kind {
                 Some(Rail) => Some("rail_rolls"),
                 Some(Boat) => Some("barge_glides"),
-                Some(Cart | HandCart) => Some("wheel_rolls"),
+                Some(Cart | HandCart | SteamWagon) => Some("wheel_rolls"),
                 _ => None,
             };
             let (mut hoof, mut wheels) = self.rolling.get(&key).copied().unwrap_or((self.now, self.now));

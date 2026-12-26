@@ -22,7 +22,7 @@ GATES = ("raid_gate", "portal")
 # Open ground with a fence, so that the animals in it are seen.
 YARDS = ("pasture", "goose_pen", "kennel", "stud_fold")
 # Horses and carts, which crates/drawing/src/moving.rs moves about.
-MOVERS = ("cart", "hand_cart", "mount", "rail", "boat", "skiff")
+MOVERS = ("cart", "hand_cart", "mount", "rail", "boat", "skiff", "steam_wagon")
 WHEEL = 0.55
 FACING = {"north": (0, 1), "south": (0, -1), "east": (1, 0), "west": (-1, 0)}
 # What lies on belts, by the category of an item.
@@ -908,6 +908,52 @@ def skiff(level):
     return p
 
 
+def steam_wagon(level):
+    """An upright boiler on iron wheels: the chimney in front, the deck where the driver stands with a
+    tiller, and a bed behind with low sides. The driver's feet are 0.9 m up, at the origin."""
+    p = Piece()
+    deck = 0.9
+    p.box("dark_oak", (-0.7, 0.72, -1.75), (0.7, deck, 1.0))
+    if level < 3:
+        p.box("iron", (-0.55, 0.62, -1.6), (0.55, 0.72, 1.6))
+    for side in (-1, 1):
+        for north, radius in ((-1.1, WHEEL), (1.25, 0.42)):
+            middle = (side * 0.82, radius, north)
+            p.part(7, middle, (1.0, 0.0, 0.0), 1.0 if radius == WHEEL else WHEEL / radius)
+            if level < 3:
+                p.rod("iron", (middle[0] - 0.09, radius, north), (middle[0] + 0.09, radius, north), radius, (20, 14, 8)[level])
+            else:
+                p.box("iron", (middle[0] - 0.09, 0.0, north - radius), (middle[0] + 0.09, 2 * radius, north + radius))
+            for across in ((radius - 0.08, 0.05), (0.05, radius - 0.08)) if level < 2 else ():
+                p.box("bronze", (middle[0] - 0.11, radius - across[0], north - across[1]),
+                      (middle[0] + 0.11, radius + across[0], north + across[1]))
+    p.part(0)
+    # The boiler: a drum with bronze bands, its firebox door to the driver, the chimney over the front.
+    p.rod("iron", (0.0, 1.22, 0.45), (0.0, 1.22, 1.65), 0.46, (20, 14, 8, 6)[level])
+    for north in (0.55, 1.05, 1.55) if level < 3 else ():
+        p.rod("bronze", (0.0, 1.22, north - 0.03), (0.0, 1.22, north + 0.03), 0.485, (20, 14, 8, 6)[level])
+    p.rod("iron", (0.0, 1.6, 1.35), (0.0, 2.75, 1.35), 0.13, (14, 10, 8, 4)[level])
+    if level < 3:
+        p.box("brick", (-0.3, deck, 0.38), (0.3, 1.45, 0.5))
+        p.box("iron", (-0.17, 1.0, 0.34), (0.17, 1.28, 0.38))
+        p.rod("bronze", (0.0, 2.68, 1.35), (0.0, 2.82, 1.35), 0.18, (14, 10, 8, 4)[level])
+    if level < 2:
+        p.rod("bronze", (0.0, 1.62, 0.8), (0.0, 1.88, 0.8), 0.14, 10)
+        # The tiller, from the front axle up into the driver's hands.
+        p.rod("iron", (0.28, deck, 0.3), (0.2, 1.85, 0.1), 0.025, 6)
+        p.rod("pale_oak", (0.02, 1.86, 0.1), (0.38, 1.86, 0.1), 0.035, 6)
+    if level < 3:
+        for side in (-1, 1):
+            a, b = sorted((side * 0.7, side * 0.63))
+            p.box("oak", (a, deck, -1.75), (b, 1.35, -0.4))
+        p.box("oak", (-0.63, deck, -1.75), (0.63, 1.35, -1.68))
+    p.part(9, (0.0, deck, -1.0))
+    low = [(e, 1.3, -1.0 + n) for e, n in ((-0.6, -0.65), (0.6, -0.65), (0.6, 0.55), (-0.6, 0.55))]
+    if level < 3:
+        p.solid("white_cloth", low, [(e * 0.6, 1.75, -1.0 + (n + 1.0) * 0.8) for e, _, n in low])
+    return p
+
+
 def horse(level):
     """Only its size and its steps; a real one takes its place."""
     p = Piece()
@@ -1062,7 +1108,7 @@ def all_of(data, finished):
         elif kind in MOVERS:
             # The first stage has a cart that is pushed, whether the content has a word for it or not.
             pushed = kind == "hand_cart" or one["stage"] == "settlement"
-            piece = {"mount": horse, "rail": wagon, "boat": barge, "skiff": skiff}.get(kind)
+            piece = {"mount": horse, "rail": wagon, "boat": barge, "skiff": skiff, "steam_wagon": steam_wagon}.get(kind)
             add(one["id"], piece or (lambda n, by=pushed: cart(n, by)))
         else:
             what = kind if kind in ("gearbox", "pump", "pipe_cross") else "crossing"

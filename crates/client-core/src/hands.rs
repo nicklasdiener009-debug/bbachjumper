@@ -24,6 +24,8 @@ const ORE_MM: u64 = 12_000;
 const MOUNT_MM: f64 = 4000.0;
 /// From the saddle one looks this much higher than on foot, in metres.
 const SADDLE_M: f64 = 0.55;
+/// The driver of a steam wagon stands on its deck.
+const DECK_M: f64 = 0.9;
 /// Who crouches has the eyes so much lower.
 const CROUCH_M: f64 = 0.5;
 /// Farther out there is no land, and whole numbers would overflow.
@@ -594,13 +596,15 @@ impl Client {
     /// player wants to see, `turn` where they look.
     pub fn eyes(&mut self, seconds: f64, motion: f64, turn: u16) -> &Eyes {
         let me = self.view.me();
-        let in_saddle = me
-            .riding
-            .and_then(|e| self.view.vehicle(e))
-            .is_some_and(|v| self.view.content.transport(v.kind).is_some_and(|t| t.kind == TransportKind::Mount));
+        let ridden = me.riding.and_then(|e| self.view.vehicle(e));
+        let raised = match ridden.and_then(|v| self.view.content.transport(v.kind)).map(|t| t.kind) {
+            Some(TransportKind::Mount) => SADDLE_M,
+            Some(TransportKind::SteamWagon) => DECK_M,
+            _ => 0.0,
+        };
         let speed = [me.speed.x, me.speed.y, me.speed.z].map(|v| f64::from(v) / 1000.0);
         let (sin, cos) = (f64::from(turn) / 65536.0 * TAU).sin_cos();
-        let feet = me.feet[1] / 1000.0 + if in_saddle { SADDLE_M } else { 0.0 };
+        let feet = me.feet[1] / 1000.0 + raised;
         let low = if self.view.walker.input.crouch && me.riding.is_none() { CROUCH_M } else { 0.0 };
         let step = Step { feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low };
         let eyes = &mut self.view.hands.eyes;

@@ -76,6 +76,11 @@ pub enum Outcome {
     Up {
         entity: EntityId,
     },
+    /// A wagon's fire took one piece out of its bunker.
+    Burnt {
+        entity: EntityId,
+        item: ItemId,
+    },
 }
 
 wire_struct! {
@@ -131,9 +136,22 @@ pub fn put_down(content: &Content, rules: &Limits, kind: TransportId, pos: Pos, 
 
 /// Can this be ridden, rowed or pushed by a player?
 pub fn is_mount(content: &Content, kind: TransportId) -> bool {
-    content
-        .transport(kind)
-        .is_some_and(|t| matches!(t.kind, TransportKind::Mount | TransportKind::HandCart | TransportKind::Skiff))
+    content.transport(kind).is_some_and(|t| {
+        use TransportKind::{HandCart, Mount, Skiff, SteamWagon};
+        matches!(t.kind, Mount | HandCart | Skiff | SteamWagon)
+    })
+}
+
+/// What a wagon of this kind would burn next out of what it carries. `None` for what needs no
+/// fire, and for a wagon whose bunker is empty (`cold`).
+pub fn fuel(content: &Content, kind: TransportId, carried: &[(ItemId, u32)]) -> Option<ff_content::Fuel> {
+    let fuels = &content.transport(kind)?.fuels;
+    fuels.iter().find(|f| carried.iter().any(|(item, n)| *item == f.item && *n > 0)).cloned()
+}
+
+/// A wagon without fire: it doesn't move under its own force.
+pub fn cold(content: &Content, kind: TransportId, carried: &[(ItemId, u32)]) -> bool {
+    content.transport(kind).is_some_and(|t| !t.fuels.is_empty()) && fuel(content, kind, carried).is_none()
 }
 
 impl Animals {
@@ -453,6 +471,21 @@ impl Animals {
                 mount.health = kind.health.min(mount.health + kind.heals_per_step);
             }
             let mut held = mount.rider.and_then(reins).filter(|_| mount.down == 0);
+            if !content.transport(mount.kind).is_none_or(|t| t.fuels.is_empty()) {
+                // The fire is lit while somebody stands at the helm. A piece goes every so
+                // many steps of the world, so there is nothing about the fire to save.
+                let carried: Vec<_> = mount.luggage.items().collect();
+                match fuel(content, mount.kind, &carried).filter(|_| held.is_some()) {
+                    Some(f) => {
+                        let lasts = u64::from(f.ticks) * ff_base::STEPS_PER_TICK;
+                        let burns = now.wrapping_add(u64::from(entity.0)).is_multiple_of(lasts.max(1));
+                        if burns && mount.luggage.take(&vec![(f.item, 1)]).is_ok() {
+                            outcomes.push(Outcome::Burnt { entity, item: f.item });
+                        }
+                    }
+                    None => held = None,
+                }
+            }
             if let Some(call) = self.calls.get_mut(&entity) {
                 held = follow(call, mount.pos);
                 if held.is_none() {

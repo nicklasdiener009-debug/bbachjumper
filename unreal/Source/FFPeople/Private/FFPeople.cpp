@@ -34,6 +34,8 @@ namespace
 	constexpr float SeenTo = 40000.f;
 	/// Height of a saddle above the ground, in metres.
 	constexpr float Saddle = 1.35f;
+	/// Height of the deck of a steam wagon, in metres.
+	constexpr float WagonDeck = 0.9f;
 	/// Villagers are numbered from here on, above any player and below the guards. Nearer than this a place is peopled.
 	constexpr uint32 Villagers = 0x40000000u;
 	constexpr double Peopled = 90.0; // metres
@@ -655,6 +657,10 @@ void AFFPeople::Learn(const UFFLinkSubsystem& Link)
 		{
 			In->Skiffs.Add(Is.id);
 		}
+		if (Is.list == FF_TRANSPORT && Is.sort == FF_STEAM_WAGON)
+		{
+			In->Wagons.Add(Is.id);
+		}
 		if (Is.extent.x > 0)
 		{
 			In->Sizes.Add(TPair<uint32, int32>(Is.list, Is.id), FIntVector(Is.extent.x, Is.extent.y, Is.extent.z));
@@ -703,6 +709,7 @@ void AFFPeople::OnFrame(const FfFrame& Frame)
 		In->Sizes.Reset();
 		In->Mounts.Reset();
 		In->Skiffs.Reset();
+		In->Wagons.Reset();
 		In->bMountsKnown = false;
 		In->Places.Reset();
 		In->bPlacesKnown = false;
@@ -1046,6 +1053,11 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			What.For = Now.For + Until;
 			What.Gesture = Now.Gesture;
 			What.GestureFor = What.For;
+			// The driver of a steam wagon stands on its deck.
+			if (Ride && In->Wagons.Contains((*Ride)->id))
+			{
+				What.Y += WagonDeck / One.Tall;
+			}
 			What.bRows = Ride && In->Skiffs.Contains((*Ride)->id);
 			What.bCarries = Now.bCarries || (Ride && !What.bRows && !In->Mounts.Contains((*Ride)->id)); // hands on the cart
 			const float* Seat = Ride ? Link.Horses.Seats.Find((*Ride)->entity) : nullptr;

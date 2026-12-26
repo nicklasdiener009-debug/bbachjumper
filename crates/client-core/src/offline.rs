@@ -283,6 +283,7 @@ impl Offline {
         );
         for outcome in outcomes {
             view.notes.push(Note::Event(match outcome {
+                Outcome::Burnt { .. } => continue,
                 Outcome::Down { entity, rider } => {
                     if let Some((_, pos)) = rider {
                         view.walker.put(pos);
