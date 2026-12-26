@@ -41,8 +41,8 @@ EARTH = {"mud_forest": (.088, .061, .036)}
 BARK, PINE, STONE = "jolcham_oak_bark_01", "pine_bark", "mossy_rock"
 BARKS = {"Bark": BARK, "Pine": PINE, "Birch": "birch"}       # the picture of each part that is wood
 # A tree's flat picture: the pixels of one of its views, how much finer it is drawn first, how much light reaches the
-# deepest leaves (the card throws no shadow on itself), and the pixels left free around each view.
-CELL, FINE, SHADED, FREE = 128, 4, .72, 3
+# deepest leaves, and the pixels left free around each view.
+CELL, FINE, SHADED, FREE = 128, 4, .50, 3
 VIEWS_OF_CARD = 4        # a quarter of the sheet each; brook.py shows the one that faces the eye
 CENTRED = ("rock", "bark", "dead", "dry", "tree")
 
@@ -294,17 +294,40 @@ def raster(at, depth, size, on=None, cut=None):
     return shown.reshape(size, size)
 
 
+def facings(corners, colours, seasons):
+    """Which way the light meets each triangle from afar: as on a round crown, and a little as the leaf itself lies."""
+    cross = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    area, at = np.linalg.norm(cross, axis=1), corners.mean(1)
+    much = area * (seasons[:, 3] > 0) if (seasons[:, 3] > 0).any() else area
+    middle = np.average(at, axis=0, weights=much)
+    wide = np.sqrt(np.average((at - middle) ** 2, axis=0, weights=much))
+    crown = trees.unit((at - middle) / np.maximum(wide, .1))
+    leaf = trees.unit(cross) * np.where((cross * crown).sum(1) < 0, -1, 1)[:, None]
+    return trees.unit(crown * .7 + leaf * .55 + trees.UP * .15)
+
+
 def card(parts, pictures):
     """A tree as flat pictures for the far view: its colour with the cut in alpha, the four numbers of the season
-    at every point, and the shape that shows them: crossed quads, a view each, with a face to either side. Only the
-    quad that faces the eye is meant to be seen (brook.far_tree), or the trunk shows several times."""
+    at every point, which way each point faces, and the shape that shows them: crossed quads, a view each, with a face
+    to either side. Only the quad that faces the eye is meant to be seen (brook.far_tree), or the trunk shows several
+    times. What is seen leans out from the foot, as far as the crown reaches; the shadow is thrown by quads of their own on
+    the tree's axis (0 in the corners' second colour). So the edge of the tree's shadow on itself falls where a round crown
+    turns away from the sun, and not as a line down its middle."""
     from scipy.ndimage import distance_transform_edt
     corners, colours, seasons, on, holes = looks(parts, Path(pictures))
+    faces = facings(corners, colours, seasons)
     points = corners.reshape(-1, 3)
     middle = (points.min(0) + points.max(0)) / 2 * [1, 0, 1]
     bottom, top = max(points[:, 1].min(), 0.0), points[:, 1].max()
     colour_sheet, season_sheet = np.zeros((2 * CELL, 2 * CELL, 4), "u1"), np.zeros((2 * CELL, 2 * CELL, 4), "u1")
-    shape = {key: [] for key in ("p", "n", "uv", "i")}
+    facing_sheet = np.zeros((2 * CELL, 2 * CELL, 3), "u1")
+    # How far the tree reaches from its axis, by the height: it leans out where it is widest.
+    reach = np.hypot(*(points - middle)[:, [0, 2]].T)
+    bands = np.linspace(bottom, top, 13)
+    wide = [np.percentile(reach[some], 88) if (some := (points[:, 1] >= a) & (points[:, 1] <= b)).any() else 0 for a, b in zip(bands, bands[1:])]
+    fold = int(np.argmax(wide[2:10])) + 2
+    lean = float(wide[fold]) * min(12 / (fold + .5), 1.6)
+    shape = {key: [] for key in ("p", "n", "uv", "c", "i")}
     inner, size = CELL - 2 * FREE, CELL * FINE
     for view in range(VIEWS_OF_CARD):
         angle = np.pi * view / VIEWS_OF_CARD
@@ -319,8 +342,9 @@ def card(parts, pictures):
         covered = blocks(hit.astype("f4"))[..., 0]
         mean = lambda a: blocks(np.where(hit, a[shown], 0)) / np.maximum(covered, 1)[..., None]
         colour, season = mean(colours), mean(seasons)
+        facing = mean(np.stack([faces @ along, faces[:, 1], faces @ out], 1))
         _, (i, j) = distance_transform_edt(covered == 0, return_indices=True)      # or leaves get a dark rim from afar
-        colour, season, cover = colour[i, j], season[i, j], covered / FINE ** 2
+        colour, season, facing, cover = colour[i, j], season[i, j], facing[i, j], covered / FINE ** 2
         # The material cuts at .4. Choose that cut so that as much of the picture stays as the tree covers.
         full = np.sort(cover.ravel())[::-1]
         cut = max(full[min(int(round(cover.sum())), full.size - 1)], 1 / FINE ** 2)
@@ -330,28 +354,31 @@ def card(parts, pictures):
         srgb = np.where(colour <= .0031308, colour * 12.92, 1.055 * np.maximum(colour, 0) ** (1 / 2.4) - .055)
         colour_sheet[cell] = (np.clip(np.dstack([srgb, alpha]), 0, 1) * 255).round()
         season_sheet[cell] = (np.clip(season, 0, 1) * 255).round()
+        facing_sheet[cell] = (np.clip(trees.unit(facing) * .5 + .5, 0, 1) * 255).round()
         # Unreal's import repaints what is wholly clear; here alpha is a number, so it is never quite 0.
         season_sheet[cell][..., 3] = np.maximum(season_sheet[cell][..., 3], 1)
-        for face in (1, -1):
+        for face, stands in ((1, lean), (-1, lean), (1, 0), (-1, 0)):
             first = len(shape["p"])
             for x, y in ((-1, 0), (1, 0), (1, 1), (-1, 1)):
-                shape["p"].append(middle + along * x * half + [0, bottom + y * (top - bottom), 0])
+                shape["p"].append(middle + along * x * half + out * face * stands * y + [0, bottom + y * (top - bottom), 0])
                 # Lit like a round crown, from either side the same way, and not like a flat board.
                 shape["n"].append(trees.unit(along * x * .6 + out * face * .5 + trees.UP * (.3 + .6 * y)))
                 shape["uv"].append([(col * CELL + FREE + (x + 1) / 2 * inner) / (2 * CELL), (row * CELL + FREE + (1 - y) * inner) / (2 * CELL)])
+                shape["c"].append([face > 0, stands > 0, 1, 1])
             for one in ((0, 1, 2), (0, 2, 3)):
                 shape["i"].append([first + k for k in (one if face > 0 else one[::-1])])
     shape = {key: np.asarray(a) for key, a in shape.items()}
-    shape["c"] = np.ones((len(shape["p"]), 4))
-    return Image.fromarray(colour_sheet, "RGBA"), Image.fromarray(season_sheet, "RGBA"), shape
+    shape["c"] = shape["c"].astype(float)
+    return Image.fromarray(colour_sheet, "RGBA"), Image.fromarray(season_sheet, "RGBA"), Image.fromarray(facing_sheet, "RGB"), shape
 
 
 def write_card(kind, which, name, to, pictures):
-    """The far step of a tree: its shape in `to`, its two pictures card_<name>_*.png in `pictures`."""
+    """The far step of a tree: its shape in `to`, its three pictures card_<name>_*.png in `pictures`."""
     # From the tree as it is seen close by, so that both have the same outline and colours.
-    colour, season, shape = card(grown_tree(kind, which, None if kind == "dead_oak" else 0), pictures)
+    colour, season, facing, shape = card(grown_tree(kind, which, None if kind == "dead_oak" else 0), pictures)
     colour.save(Path(pictures) / f"card_{name}_colour.png")
     season.save(Path(pictures) / f"card_{name}_season.png")
+    facing.save(Path(pictures) / f"card_{name}_facing.png")
     return trees.write({"Card": shape}, to)
 
 

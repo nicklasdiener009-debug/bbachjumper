@@ -128,13 +128,24 @@ class World(unittest.TestCase):
             Image.new("RGB", (8, 8), (112, 100, 86)).save(folder / f"{brook_files.PINE}_colour.jpg")
             parts = brook_files.grown_tree("fir", 1, 0)
             triangles = brook_files.write_card("fir", 1, "fir_2", folder / "fir_2_far3.glb", folder)
-            colour, season, shape = brook_files.card(parts, folder)
+            colour, season, facing, shape = brook_files.card(parts, folder)
             colour, season = np.asarray(colour), np.asarray(season)
             self.assertTrue((colour == np.asarray(Image.open(folder / "card_fir_2_colour.png"))).all(), "the same every time")
             self.assertTrue((season == np.asarray(Image.open(folder / "card_fir_2_season.png"))).all(), "the same every time")
 
         # A few triangles of one material, a view to a quarter of the sheet.
-        self.assertEqual(triangles, 4 * brook_files.VIEWS_OF_CARD)
+        self.assertEqual(triangles, 8 * brook_files.VIEWS_OF_CARD)
+        # What is seen stands on the tree's axis at its foot and leans out of its own shadow; what throws it is upright.
+        self.assertLess(np.ptp(shape["p"][8:12][:, [0, 2]].mean(0) - shape["p"][8:10][:, [0, 2]].mean(0)), 1e-6)
+        self.assertEqual(sorted(set(shape["c"][:, 1])), [0, 1])
+        foot, wide = shape["p"][:2].mean(0), shape["p"][2:4].mean(0)
+        self.assertGreater(np.hypot(*(wide - foot)[[0, 2]]), 1)
+        # The crown is round: its left faces left, its right faces right, and all of it the eye.
+        half = brook_files.CELL // 2
+        ways, there = (np.asarray(facing) / 127.5 - 1)[:2 * half, :2 * half], colour[:2 * half, :2 * half, 3] >= .4 * 255
+        self.assertLess(ways[:, :half][there[:, :half]][:, 0].mean(), -.2)
+        self.assertGreater(ways[:, half:][there[:, half:]][:, 0].mean(), .2)
+        self.assertGreater(ways[there][:, 2].mean(), .2)
         self.assertTrue(((shape["uv"] >= 0) & (shape["uv"] <= 1)).all())
         high = parts["Pine"]["p"][:, 1].max()
         self.assertAlmostEqual(shape["p"][:, 1].max(), max(high, parts["Bough"]["p"][:, 1].max()))

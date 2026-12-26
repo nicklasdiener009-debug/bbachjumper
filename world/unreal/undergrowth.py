@@ -21,8 +21,8 @@ KINDS = {
     "hazel_2": dict(seed=2, part="Bush", tall=1.9, wide=1.45, stems=15, bow=.70, long=0.6),
     "bramble_1": dict(seed=3, part="Bush", tall=.75, wide=1.25, stems=17, bow=1.7, long=0.44),
     "bramble_2": dict(seed=4, part="Bush", tall=.60, wide=.95, stems=14, bow=1.9, long=0.4),
-    "young_oak": dict(seed=5, part="Twig", tall=3.9, wide=1.05, stems=1, bow=.12, long=0.62, from_=.28),
-    "young_birch": dict(seed=6, part="Sprig", tall=4.4, wide=.80, stems=1, bow=.10, long=0.46, from_=.22),
+    "young_oak": dict(seed=5, part="Twig", tall=3.9, wide=1.45, stems=1, bow=.12, long=0.50, from_=.26, limbs=21),
+    "young_birch": dict(seed=6, part="Sprig", tall=4.4, wide=1.05, stems=1, bow=.10, long=0.40, from_=.20, limbs=24),
     "young_fir_1": dict(seed=7, part="Bough", tall=2.8, wide=.95),
     "young_fir_2": dict(seed=8, part="Bough", tall=1.7, wide=.75),
 }
@@ -56,6 +56,30 @@ def wood(stems, step, most):
     return np.concatenate(p), np.concatenate(n), np.concatenate(i)
 
 
+def limbs(one, rng, trunk, t):
+    """The branches of a young tree: each goes its own way, up at first and then out, with leaves on its outer part
+    only, so that one sees the wood and the sky between them. Also where its leaves are and which way they go."""
+    stems, at, way, long = [], [], [], np.linspace(0, 1, 7)
+    for k in range(one["limbs"]):
+        u = one["from_"] + (.97 - one["from_"]) * (k + rng.uniform(.1, .7)) / one["limbs"]
+        turn = 2.399 * k + rng.normal() * .35
+        out = np.array([np.cos(turn), 0, np.sin(turn)])
+        # Longest a third up the crown; the top ends in a point.
+        reach = one["wide"] * (1.14 - u) ** .8 * rng.uniform(.75, 1.2)
+        foot = np.array([np.interp(u, t, trunk[:, j]) for j in range(3)])
+        points = foot + out * (reach * long)[:, None] + UP * (reach * rng.uniform(.45, .85) * (long - .30 * long ** 2))[:, None]
+        points[1:] += np.cumsum(rng.normal(size=(6, 3)) * reach * .03, 0)
+        stems.append((points, .013 * (reach / one["wide"] + .35) * (1.12 - long)))
+        many = int(24 * (reach / one["wide"] + .25))
+        x = rng.uniform(.26, 1, many) ** .85
+        on = np.stack([np.interp(x, long, points[:, j]) for j in range(3)], 1)
+        side = np.cross(out, UP) * rng.choice([-1, 1], many)[:, None] * rng.uniform(.3, 1.5, many)[:, None]
+        go = unit(out * (.35 + .9 * x)[:, None] + side + UP * rng.uniform(-.15, .55, many)[:, None])
+        at.append(on + go * (one["long"] * rng.uniform(.25, .85, many))[:, None]), way.append(go)
+    top = trunk[-1] + rng.normal(size=(14, 3)) * [.09, .16, .09] - UP * .22
+    return stems, np.concatenate([*at, top]), np.concatenate([*way, unit(rng.normal(size=(14, 3)) * [.6, .2, .6] + UP)])
+
+
 def bush(one, step):
     """Stems from one foot that bow outwards, and leaves on all of them; with a single stem a young tree."""
     rng = np.random.default_rng(one["seed"])
@@ -71,11 +95,16 @@ def bush(one, step):
         points = out * (far * t ** (1.0 if one["bow"] > 1 else 1.7))[:, None] + UP * (up - .12 * (t == 0))[:, None]
         points[1:-1] += rng.normal(size=(11, 3)) * [.03, .01, .03]
         stems.append((points, (.017 if many > 1 else .034) * (1.08 - t) * (tall / 2.4) ** .5))
-        twigs = 44 if many > 1 else 420
+        if many == 1:
+            more, a, b = limbs(one, rng, points, t)
+            stems += more
+            at.append(a), way.append(b)
+            break
+        twigs = 44
         u = rng.uniform(one.get("from_", .12), 1, twigs)
         foot = np.stack([np.interp(u, t, points[:, j]) for j in range(3)], 1)
         side = rng.normal(size=(twigs, 3)) * [1, .45, 1] + [0, .25, 0]
-        reach = (.34 if many > 1 else wide * (1.12 - u) ** .7 * .95) * rng.uniform(.25, 1, twigs)
+        reach = .34 * rng.uniform(.25, 1, twigs)
         at.append(foot + unit(side) * reach[:, None] * min(1, tall))
         way.append(unit(side))
     at, way = np.concatenate(at), np.concatenate(way)
@@ -84,14 +113,14 @@ def bush(one, step):
         return single(one, rng, stems, at, way)
     share, more, parts = SPRAYS[step or 0]
     more = min(more, 1.4)
-    p, n, i = wood(stems, step or 0, 300)
-    many = min(len(at), 380 if one["stems"] > 1 else 300)
+    p, n, i = wood(stems[:1] if one["stems"] == 1 and step == 2 else stems, step or 0, 420)
+    many = min(len(at), 380 if one["stems"] > 1 else 470)
     left = int(many * share) if step is not None else SHADE - 20
     pick = rng.permutation(len(at))[:many][:left]
     at, way = at[pick], way[pick]
     middle = np.array([0, tall * .42, 0])
     out = unit((at - middle) / [wide, tall * .6, wide])
-    go = unit(way * .6 + out * .5 + rng.normal(size=at.shape) * .35 + UP * .12)
+    go = unit(way * .6 + out * (.5 if one["stems"] > 1 else .15) + rng.normal(size=at.shape) * .35 + UP * .12)
     up = unit(UP * .8 + out * .5 + rng.normal(size=at.shape) * .5)
     size = one["long"] * rng.uniform(.75, 1.25, len(at)) * more
     if one["stems"] == 1:

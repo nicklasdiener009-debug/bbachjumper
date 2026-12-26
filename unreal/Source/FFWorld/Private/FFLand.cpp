@@ -231,6 +231,10 @@ bool AFFLand::Find()
 	}
 	Tiles = int32(Land->tiles);
 	Corner = Land->corner * 100.0;
+	for (int32 I = FMath::DivideAndRoundUp(Tiles, FFTileShape::Block), One = I * I - 1; One >= 0; --One)
+	{
+		DistantTodo.Emplace(One % I, One / I);
+	}
 	// The expedition packs each have just the great wood region (the fifth share).
 	static constexpr uint8 GreatWood[4] = {};
 	const bool Away = Link->Frame() && Link->Frame()->destination;
@@ -312,7 +316,10 @@ void AFFLand::Tick(float Seconds)
 	}
 	if (Done && InTime())
 	{
-		if (Opening)
+		while (InTime() && DrawFar())
+		{
+		}
+		if (Opening && DistantTodo.IsEmpty())
 		{
 			Opening = false;
 			UE_LOG(LogFFLand, Display, TEXT("All that is near stands."));
@@ -344,6 +351,10 @@ void AFFLand::Clear()
 	Tiles = NextTile = NextOre = 0;
 	Around = OrderedFor = FIntPoint(MIN_int32, MIN_int32);
 	Drawn.Empty();
+	Distant.Empty();
+	DistantTodo.Empty();
+	DistantGround = DistantWater = {};
+	DistantTiles = 0;
 	Floods.Empty();
 	Known.Empty();
 	Near.Empty();
@@ -488,11 +499,12 @@ void AFFLand::Plan(FIntPoint Middle)
 {
 	Around = Middle;
 	const auto Away = [Middle](FIntPoint At) { return FMath::Max(FMath::Abs(At.X - Middle.X), FMath::Abs(At.Y - Middle.Y)); };
+	const auto SquareAway = [Middle](FIntPoint At) { return FMath::Max(FFTileShape::SquareAway(At.X, Middle.X), FFTileShape::SquareAway(At.Y, Middle.Y)); };
 	TArray<FIntPoint> Gone;
 	for (const auto& [At, Tile] : Drawn)
 	{
 		// One tile more than is drawn anew, so that walking to and fro over a border costs nothing.
-		if (!FFTileShape::StepAt(FMath::Max(Away(At) - 1, 0)))
+		if (SquareAway(At) > FFTileShape::Reach + 1)
 		{
 			Gone.Add(At);
 		}
@@ -509,16 +521,17 @@ void AFFLand::Plan(FIntPoint Middle)
 		}
 	}
 	Todo.Reset();
-	int32 Far = 0;
-	while (FFTileShape::StepAt(Far + 1))
+	// Whole squares of the far land, or there would be gaps between it and the tiles.
+	constexpr int32 Reach = FFTileShape::Reach + FFTileShape::Block - 1;
+	for (int32 Row = FMath::Max(Middle.Y - Reach, 0); Row <= FMath::Min(Middle.Y + Reach, Tiles - 1); ++Row)
 	{
-		++Far;
-	}
-	for (int32 Row = FMath::Max(Middle.Y - Far, 0); Row <= FMath::Min(Middle.Y + Far, Tiles - 1); ++Row)
-	{
-		for (int32 Column = FMath::Max(Middle.X - Far, 0); Column <= FMath::Min(Middle.X + Far, Tiles - 1); ++Column)
+		for (int32 Column = FMath::Max(Middle.X - Reach, 0); Column <= FMath::Min(Middle.X + Reach, Tiles - 1); ++Column)
 		{
 			const FIntPoint At(Column, Row);
+			if (SquareAway(At) > FFTileShape::Reach)
+			{
+				continue;
+			}
 			const int32 Step = FFTileShape::StepAt(Away(At));
 			const FTile* Tile = Drawn.Find(At);
 			// What is finer than it has to be may stay until it is one tile further off.
@@ -566,7 +579,7 @@ const AFFLand::FRaw* AFFLand::Read(FIntPoint At)
 	return &Raw;
 }
 
-TSharedPtr<AFFLand::FWhole> AFFLand::Whole(FIntPoint At)
+TSharedPtr<AFFLand::FWhole> AFFLand::Whole(FIntPoint At, int32 Every)
 {
 	constexpr int32 N = FF_HEIGHTS, W = FFCover::Wide, M = FF_WATERS, V = FFCover::WideWaters;
 	if (const TSharedPtr<FWhole>* Found = Near.Find(At))
@@ -648,10 +661,10 @@ TSharedPtr<AFFLand::FWhole> AFFLand::Whole(FIntPoint At)
 	Table.Where = Where;
 	Table.Lodes = Out->Lodes.GetData();
 	Table.LodeCount = size_t(Out->Lodes.Num());
-	Out->Cover = FFCover::Of(Table);
+	Out->Cover = FFCover::Of(Table, Every);
 	Table.Trees = nullptr;
 	Table.TreeCount = 0;
-	if (FMath::Max(FMath::Abs(At.X - Around.X), FMath::Abs(At.Y - Around.Y)) <= 1)
+	if (Every == 1 && FMath::Max(FMath::Abs(At.X - Around.X), FMath::Abs(At.Y - Around.Y)) <= 1)
 	{
 		Near.Add(At, Out);
 	}
@@ -795,14 +808,15 @@ void AFFLand::Spare()
 
 void AFFLand::Draw(FIntPoint At, int32 Step)
 {
-	const TSharedPtr<FWhole> What = Whole(At);
+	const int32 Sampled = Step == FFTileShape::FarStep ? FFTileShape::FarKnown : 1;
+	const TSharedPtr<FWhole> What = Whole(At, Sampled);
 	const FRaw* Own = Read(At);
 	if (!What || !Own)
 	{
 		return;
 	}
 	const TArray<float> Levels = Own->Water;
-	UStaticMeshComponent* Ground = Build(FFTileShape::Ground(What->Heights.GetData(), What->Cover.data(), Step), At, Looks->Ground, TEXT("Ground"));
+	UStaticMeshComponent* Ground = Build(FFTileShape::Ground(What->Heights.GetData(), What->Cover.data(), Step, Sampled), At, Looks->Ground, TEXT("Ground"));
 	Ground->SetCastShadow(Step <= ShadowStep);
 	FTile& Tile = Drawn.FindOrAdd(At);
 	if (UStaticMeshComponent* Old = Tile.Ground.Get())
@@ -821,6 +835,75 @@ void AFFLand::Draw(FIntPoint At, int32 Step)
 		}
 	}
 	Tile.Step = Step;
+	ShowFar(At);
+}
+
+bool AFFLand::DrawFar()
+{
+	using namespace FFTileShape;
+	if (DistantTodo.IsEmpty())
+	{
+		return false;
+	}
+	const FIntPoint One = DistantTodo.Last(), Side(DistantTiles % Block, DistantTiles / Block), At = One * Block + Side;
+	if (const TSharedPtr<FWhole> What = Whole(At, FarKnown))
+	{
+		// Only the outside of the square hangs down.
+		const uint32 Edges = (Side.Y == 0 ? 1 : 0) | (Side.X == Block - 1 ? 2 : 0) | (Side.Y == Block - 1 ? 4 : 0) | (Side.X == 0 ? 8 : 0);
+		const float Broad = Cell * (Points - 1), North = Side.Y * Broad, East = Side.X * Broad;
+		Join(DistantGround, Ground(What->Heights.GetData(), What->Cover.data(), FarStep, FarKnown, Edges), North, East);
+		if (const FRaw* Own = Read(At))
+		{
+			Join(DistantWater, Water(Own->Water.GetData(), FF_DRY + 1.f), North, East);
+		}
+	}
+	if (++DistantTiles < Block * Block)
+	{
+		return true;
+	}
+	FTile& Made = Distant.Add(One);
+	if (!DistantGround.Triangles.empty())
+	{
+		UStaticMeshComponent* Land = Build(DistantGround, One * Block, Looks->Ground, TEXT("Ground"));
+		Land->SetCastShadow(false);
+		Made.Ground = Land;
+	}
+	// From so far nobody sees into the water: the plain skin does.
+	if (UMaterialInterface* Skin = Looks->PlainWater ? Looks->PlainWater : Looks->Water; Skin && !DistantWater.Triangles.empty())
+	{
+		UStaticMeshComponent* Pool = Build(DistantWater, One * Block, Skin, TEXT("Water"));
+		Pool->SetCastShadow(false);
+		Made.Water = Pool;
+	}
+	DistantGround = DistantWater = {};
+	DistantTiles = 0;
+	DistantTodo.Pop(EAllowShrinking::No);
+	ShowFar(One * Block);
+	return true;
+}
+
+void AFFLand::ShowFar(FIntPoint Tile)
+{
+	using namespace FFTileShape;
+	const FIntPoint One = Tile / Block;
+	const FTile* Made = Distant.Find(One);
+	if (!Made)
+	{
+		return;
+	}
+	bool Missing = false;
+	for (int32 I = 0; I < Block * Block && !Missing; ++I)
+	{
+		const FIntPoint At = One * Block + FIntPoint(I % Block, I / Block);
+		Missing = At.X < Tiles && At.Y < Tiles && !Drawn.Contains(At);
+	}
+	for (UStaticMeshComponent* Part : {Made->Ground.Get(), Made->Water.Get()})
+	{
+		if (Part)
+		{
+			Part->SetVisibility(Missing);
+		}
+	}
 }
 
 TOptional<float> AFFLand::HeightAt(double North, double East)
@@ -949,6 +1032,8 @@ bool AFFLand::Find() { return false; }
 void AFFLand::Tick(float Seconds) { Super::Tick(Seconds); TellSeason(Seconds); }
 void AFFLand::Plan(FIntPoint) {}
 void AFFLand::Draw(FIntPoint, int32) {}
+bool AFFLand::DrawFar() { return false; }
+void AFFLand::ShowFar(FIntPoint) {}
 const AFFLand::FRaw* AFFLand::Read(FIntPoint) { return nullptr; }
 bool AFFLand::Plant(const FVector&, double) { return false; }
 void AFFLand::OnFrame(const FfFrame&) {}
@@ -960,7 +1045,7 @@ bool AFFLand::Grow(const FVector&) { return false; }
 double AFFLand::ReachOf(int32) const { return 0.0; }
 UMaterialInterface* AFFLand::WaterLook() const { return nullptr; }
 void AFFLand::Spare() {}
-TSharedPtr<AFFLand::FWhole> AFFLand::Whole(FIntPoint) { return nullptr; }
+TSharedPtr<AFFLand::FWhole> AFFLand::Whole(FIntPoint, int32) { return nullptr; }
 
 #endif
 
@@ -976,6 +1061,7 @@ void AFFLand::Forget(FIntPoint At)
 				One->DestroyComponent();
 			}
 		}
+		ShowFar(At);
 	}
 }
 

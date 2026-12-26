@@ -130,3 +130,34 @@ team has its booms.
 
 
 **2026-12-26, caves to explore.** The small mound at each cave on the planning map is now a hill of great rocks with passages, a chamber, side nooks with things to pick up, two chests and a richer one at the far end (`deepcave` in `content/source/caches.json`: silver, gold ore, garnets). There are twenty, from two plans and their mirror images (`world/caves.py`). The land has one height at a place, so a cave stands on level ground and its hill is built round it: no new rule in the simulation, no change to the map pack or to saves, no new engine code. Rock is a box of the kind `crag`, which `FFBlocks` already draws as one of the land's rocks; a plain stone box inside each closes the gaps between them, and a floor slab just under the ground keeps plants out. Roads stay 34 m away and trees 28 m. Rejected: holes in the land's surface, which would need a rule in `crates/terrain` and `FFLand` and a new map pack. Not seen in Unreal yet: how dark it is inside and what the many rocks cost are unmeasured.
+
+**2026-12-26, mountains are cut by water.** The rim was one smooth rise with noise on it: from the first yard a grey
+bulge, and no picture on it could help. `world/mountains.py` now works out the land that rain would leave: each
+square drains to its lowest neighbour, more water means a flatter bed, and bare rock holds steeper than grass. That
+gives branching valleys, ridges, peaks up to 540 m and walls that break in layers. Roads, rivers and building land
+keep their height; caves, camps and ore get a shelf where they come to lie. Walls split into blocks of 26, 10 and
+5 m, in the land itself, so it costs nothing to draw. Every place is still reached on foot; on such broken ground the
+builder now tells getting in (a little too easily) from getting out (a little too hard), and also takes away trees
+that close the only way to a place.
+Rock has stronger bands and two colours of stone, snow lies on the ledges from about 225 m (in the material, by height
+and slope), and trees end between 225 and 285 m. Only sums, products and square roots, so that the land is the same
+on every computer. Not taken: more noise on the old rise, and large single rocks to hide it.
+
+**2026-12-26, land to the horizon.** `FFLand` drew tiles up to 18 off (2.3 km) and nothing beyond, so the mountains
+around the land were cut off or missing from most places, while the trees on them hung in the air. Now tiles reach 16 off,
+rounded to squares of 4 by 4 tiles (as many as before), and the rest of the map stands in such squares at the coarsest
+step (a point every 16 m). A square is made once, while the game opens, throws no shadow, and is only hidden where its
+tiles stand, so walking costs nothing more. What lies on ground at the coarsest step is worked out for every fourth point
+only (`FFCover::Of`, 0.19 instead of 2.4 ms a tile), near tiles of that step included. Not taken: a finished model of the
+far land from the import, which would fit only one map.
+
+**2026-12-26, far trees are round.** From 150 m on a tree is a flat picture, and it stood on the tree's axis, in the
+tree's own shadow: half of it light, half dark, with a line down the middle, and without any shape of its own. Now a
+third picture (`card_*_facing.png`) says how each point of the crown faces, what is seen leans out of the shadow, and
+upright quads on the axis, which only the light sees, throw the shadow. Its edge then falls where a round crown turns away
+from the sun. 32 triangles instead of 16. Not taken: moving each point to its depth in the shader (`Pixel Depth Offset`),
+which costs more for every pixel of a wood.
+
+**2026-12-26, young trees have branches.** A young oak or birch was a trunk with sprays of leaves all around it, a solid
+column with a black core. Now it has 21 or 24 branches with leaves on their outer part and sky between them
+(`undergrowth.limbs`), a broader crown and smaller leaves, for at most 2600 triangles close by.

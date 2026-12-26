@@ -123,26 +123,34 @@ def rock(k, name, size, tint):
     begin, whole = looks.ROCK_FAR
     away = k.held(k.maths("DIVIDE", k.maths("SUBTRACT", k.add("CameraData").outputs["View Z Depth"], float(begin)), float(whole - begin)))
 
-    def sides(one, size):
+    sine = lambda a: k.maths("SINE", a)
+    times = lambda a, much: k.maths("MULTIPLY", a, much)
+    plus = lambda *a: a[0] if len(a) == 1 else k.maths("ADD", a[0], plus(*a[1:]))
+
+    def sides(one, wider=1):
+        long = size * wider
         seen = []
         for along in (x, y):
             flat = k.add("CombineXYZ")
-            k.join(k.maths("DIVIDE", along, size), flat.inputs[0]), k.join(k.maths("DIVIDE", z, size), flat.inputs[1])
+            a, up = k.maths("ADD", along, n0 if along is y else e0), k.maths("ADD", z, ground0)
+            wave = lambda one, f, other, g, much: times(sine(plus(times(one, f), times(sine(times(other, g)), much))), looks.ROCK_BEND / wider)
+            k.join(plus(k.maths("DIVIDE", a, long), wave(up, .41, a, .23, 1.7)), flat.inputs[0])
+            k.join(plus(k.maths("DIVIDE", up, long), wave(a, .37, up, .19, 1.3)), flat.inputs[1])
             seen.append(k.picture(f"soil_{name}_{one}.jpg", one == "b", flat.outputs[0]).outputs[0])
         return k.mix("MIX", north, seen[1], seen[0])
 
-    wide = k.split(sides("b", size * looks.ROCK_WIDE))
-    sine = lambda a: k.maths("SINE", a)
+    wide = k.split(sides("b", looks.ROCK_WIDE))
     n, e = k.maths("ADD", y, n0), k.maths("ADD", x, e0)
-    times = lambda a, much: k.maths("MULTIPLY", a, much)
-    plus = lambda *a: a[0] if len(a) == 1 else k.maths("ADD", a[0], plus(*a[1:]))
     tier = plus(z, ground0, times(sine(plus(times(n, .013), times(sine(times(e, .017)), 1.3))), 4.0), times(sine(plus(times(e, .051), times(n, .023))), 1.5), times(plus(wide[2], -.5), 9.0))
     down = times(times(sine(plus(times(n, .19), times(sine(times(e, .083)), 2.1))), sine(plus(times(e, .23), times(sine(times(n, .061)), 1.7)))), .10)
     band = plus(1.0, down, *(times(sine(plus(times(tier, 6.2832 / long), times(sine(times(tier, .11)), float(j)))), much) for j, (long, much) in enumerate(looks.BANDS)))
-    far = k.mix("MULTIPLY", 1.0, (*looks.ROCK_MEAN, 1), grey(k, plus(.35, times(wide[2], 1.3))))
-    c = k.mix("MULTIPLY", 1.0, k.mix("MIX", away, sides("a", size), far), (*tint, 1))
-    b = k.split(sides("b", size))
+    far = k.mix("MULTIPLY", 1.0, (*looks.ROCK_MEAN, 1), grey(k, plus(looks.ROCK_DEPTH[0], times(wide[2], looks.ROCK_DEPTH[1]))))
+    b = k.split(sides("b"))
+    near = k.mix("MULTIPLY", 1.0, sides("a"), grey(k, plus(looks.ROCK_CRACKS[0], times(b[2], looks.ROCK_CRACKS[1]))))
+    c = k.mix("MULTIPLY", 1.0, k.mix("MIX", away, near, far), (*tint, 1))
     # The one bump at the end is ten centimetres deep; stone that many times larger is that much deeper.
+    turn = plus(.5, times(sine(plus(times(tier, 6.2832 / looks.STONE_TURN), times(sine(times(tier, .043)), 1.6))), .5))
+    c = k.mix("MULTIPLY", 1.0, c, k.mix("MIX", turn, (*looks.STONE_COLD, 1), (*looks.STONE_WARM, 1)))
     return k.mix("MULTIPLY", 1.0, c, grey(k, band)), [b[0], b[1], k.blend(away, b[2], wide[2])], times(times(wide[2], away), float(looks.ROCK_WIDE))
 
 
@@ -177,6 +185,18 @@ def soil():
     far = k.held(k.maths("DIVIDE", k.maths("SUBTRACT", k.add("CameraData").outputs["View Z Depth"], 30.0), 80.0))
     colour = k.mix("MULTIPLY", k.maths("MULTIPLY", green, far), colour, (*looks.MEADOW, 1))
     colour = k.mix("MULTIPLY", damp, colour, (*looks.DAMP, 1))
+    # The snow of the high mountains, as brook.py lays it.
+    x, y, z = k.apart(place)
+    level = k.apart(k.add("NewGeometry").outputs["Normal"])[2]
+    q, e = k.maths("ADD", y, n0), k.maths("ADD", x, e0)
+    sine, times = lambda a: k.maths("SINE", a), lambda a, much: k.maths("MULTIPLY", a, much)
+    wide = k.maths("ADD", times(sine(k.maths("ADD", times(q, .37), times(sine(times(e, .23)), 2.0))), .25), times(sine(k.maths("ADD", times(e, .41), times(sine(times(q, .19)), 1.7))), .25))
+    rise = k.maths("SUBTRACT", k.maths("DIVIDE", deep, float(looks.ROCK_WIDE)), .5)
+    soft = lambda a: k.maths("MULTIPLY", k.maths("MULTIPLY", k.held(a), k.held(a)), k.maths("SUBTRACT", 3.0, times(k.held(a), 2.0)))
+    low, high_ = looks.SNOWHOLDS
+    up = soft(k.maths("DIVIDE", k.maths("ADD", k.maths("ADD", z, ground0 - looks.SNOWLINE), k.maths("ADD", times(wide, 34.0), times(rise, 60.0))), float(looks.SNOWFULL)))
+    cap = k.maths("MULTIPLY", up, soft(k.maths("DIVIDE", k.maths("SUBTRACT", k.maths("ADD", level, times(rise, .22)), low), high_ - low)))
+    colour = k.mix("MIX", cap, colour, (*looks.SNOW, 1))
     k.join(colour, k.b.inputs["Base Color"])
     k.join(k.maths("SUBTRACT", rough, k.maths("MULTIPLY", damp, .18)), k.b.inputs["Roughness"])
     bump = k.add("Bump")
@@ -336,6 +356,8 @@ def sheet(name, half, every, hole, material, down=0.0):
 
 
 made = {}
+# In the game trees stand to the end of the map. More than so many metres of them are slow here.
+TREES, TREES_KNOWN = 2600, 900
 
 
 def card(name):
@@ -348,9 +370,30 @@ def card(name):
     flat.operation, turn.operation, along.operation = "MULTIPLY", "NORMALIZE", "DOT_PRODUCT"
     flat.inputs[1].default_value = (1, 1, 0)
     k.join(face.outputs["Incoming"], flat.inputs[0]), k.join(flat.outputs[0], turn.inputs[0])
-    k.join(turn.outputs[0], along.inputs[0]), k.join(face.outputs["True Normal"], along.inputs[1])
+    # Leaning or not, only the compass direction of the quad counts.
+    level, upright = k.add("VectorMath"), k.add("VectorMath")
+    level.operation, upright.operation = "MULTIPLY", "NORMALIZE"
+    level.inputs[1].default_value = (1, 1, 0)
+    k.join(face.outputs["True Normal"], level.inputs[0]), k.join(level.outputs[0], upright.inputs[0])
+    k.join(turn.outputs[0], along.inputs[0]), k.join(upright.outputs[0], along.inputs[1])
     faces = k.maths("GREATER_THAN", k.maths("ABSOLUTE", along.outputs["Value"]), .9236)
-    k.join(c, k.b.inputs["Base Color"]), k.join(k.maths("MULTIPLY", faces, k.maths("GREATER_THAN", colour.outputs[1], .4)), k.b.inputs["Alpha"])
+    # Quads of their own throw the shadow.
+    seen_, shade = k.paint()[1], k.add("LightPath").outputs["Is Shadow Ray"]
+    turns = k.maths("ABSOLUTE", k.maths("SUBTRACT", seen_, shade))
+    # And each point faces as its picture says. x is east here, y north.
+    ox, oy, _ = k.apart(face.outputs["True Normal"])
+    away = k.maths("SIGN", along.outputs["Value"])
+    long, side = k.maths("SQRT", k.maths("ADD", k.maths("MULTIPLY", ox, ox), k.maths("MULTIPLY", oy, oy))), k.maths("SUBTRACT", k.maths("MULTIPLY", k.paint()[0], 2.0), 1.0)
+    ox, oy = (k.maths("MULTIPLY", k.maths("DIVIDE", one, long), away) for one in (ox, oy))
+    ax, ay = k.maths("MULTIPLY", k.maths("MULTIPLY", oy, side), -1.0), k.maths("MULTIPLY", ox, side)
+    f = [k.maths("SUBTRACT", k.maths("MULTIPLY", one, 2.0), 1.0) for one in k.split(k.picture(f"card_{name}_facing.png", True).outputs[0])[:3]]
+    lit = k.add("CombineXYZ")
+    for i, (a, o) in enumerate(((ax, ox), (ay, oy))):
+        k.join(k.maths("ADD", k.maths("MULTIPLY", a, f[0]), k.maths("MULTIPLY", o, f[2])), lit.inputs[i])
+    k.join(f[1], lit.inputs[2]), k.join(lit.outputs[0], k.b.inputs["Normal"])
+    k.join(c, k.b.inputs["Base Color"]), k.join(k.maths("MULTIPLY", k.maths("MULTIPLY", faces, turns), k.maths("GREATER_THAN", colour.outputs[1], .4)), k.b.inputs["Alpha"])
+    # As brook.far_tree has them.
+    k.b.inputs["Roughness"].default_value, k.b.inputs["Specular IOR Level"].default_value = .55, .15
     leafy(k, c, .30)
     return k.m
 
@@ -419,6 +462,28 @@ def seen(n, e, more=3.0, behind=1.5):
 dirt = soil()
 sheet("near", 320, 1, 0, dirt)
 sheet("far", 2400, 8, 320, dirt, .8)
+
+
+def horizon(half, down):
+    """The land beyond `half` metres to the end of the map, a point every 16 m, as FFLand has it."""
+    tiles, side = (land.heights.shape[0] - 1) // 64, np.arange(9)
+    p, tri, low, top, tint = [], [], [], [], []
+    q = (np.arange(8)[:, None] * 9 + np.arange(8)).reshape(-1)
+    faces = np.concatenate([np.stack([q, q + 1, q + 10], 1), np.stack([q, q + 10, q + 9], 1)])
+    for r, c in np.ndindex(tiles, tiles):
+        n, e = land.corner + r * 128, land.corner + c * 128
+        if max(abs(n + 64 - n0), abs(e + 64 - e0)) < half - 64 or not seen(np.array([n + 64]), np.array([e + 64]), 200)[0][0]:
+            continue
+        cover = uniform_filter(land.tile(r, c)[1][..., :9], (9, 9, 1), mode="nearest")[::8, ::8].reshape(-1, 9)
+        N, E = np.meshgrid(n + side * 16, e + side * 16, indexing="ij")
+        up = land.heights[r * 64:r * 64 + 65:8, c * 64:c * 64 + 65:8]
+        tri.append(faces + 81 * len(p)), p.append(np.stack([E - e0, N - n0, up - ground0 - down], -1).reshape(-1, 3))
+        low.append(cover[:, :3]), top.append(cover[:, [4, 5, 3]]), tint.append(cover[:, 6:9])
+    if p:
+        mesh("horizon", np.concatenate(p), np.concatenate(tri), 3, dirt, {"low": np.concatenate(low), "top": np.concatenate(top), "tint": np.concatenate(tint)})
+
+
+horizon(2400, 2.0)
 wet = 1600
 r0, c0 = (int((v - wet - land.corner) // 8) for v in (n0, e0))
 levels = land._cut(land.levels, r0, c0, wet // 4 + 1)
@@ -464,13 +529,16 @@ for kind, (names, size, sunk, follows) in looks.LAND.items():
         continue
     a = land.things[kind]
     ok, far = seen(a[:, 0], a[:, 1], 14, 12)
-    ok &= far < 900
+    ok &= far < TREES
     for row, away in zip(a[ok], far[ok]):
         name = names[int(row[0] * 7 + row[1] * 13) % len(names)]
         own = size * min(float(row[4]), 1.7)
         steps = about["steps"].get(name)
         k = sum(away > start * version["foliage.LODDistanceScale"] for start in about["from"][1:]) if steps else 0
-        where = cover[int((row[0] - n) / 2), int((row[1] - e) / 2)][-5:]
+        if away < TREES_KNOWN:
+            where = cover[int((row[0] - n) / 2), int((row[1] - e) / 2)][-5:]
+        else:
+            where = land.tile(int((row[0] - land.corner) // 128), int((row[1] - land.corner) // 128))[1][32, 32][-5:]
         tint = sum(w * land.looks[r][follows] for r, w in enumerate(where)) if follows else np.ones(3)
         put(name + (f"_far{k}" if k else ""), (row[0], row[1], float(land.height(row[0], row[1])) - sunk * own / 100), (row[3], 0, 0), own, tint * (.88 + .24 * ((row[0] * 3.7) % 1)))
 
@@ -549,10 +617,10 @@ scene.collection.objects.link(cam)
 scene.camera = cam
 a, b = Vector(to(*eye)), Vector(to(*aim))
 cam.location, cam.rotation_euler = a, (b - a).to_track_quat("-Z", "Y").to_euler()
-cam.data.lens, cam.data.clip_end, cam.data.clip_start = lens, 5000, .05
+cam.data.lens, cam.data.clip_end, cam.data.clip_start = lens, 12000, .05
 r, c = scene.render, scene.cycles
 r.engine = "CYCLES"
-c.device, c.samples, c.use_denoising, c.max_bounces, c.transparent_max_bounces = "CPU", samples, True, 8, 96
+c.device, c.samples, c.use_denoising, c.max_bounces, c.transparent_max_bounces = "CPU", samples, True, 8, 400
 c.use_adaptive_sampling, c.adaptive_threshold, c.caustics_reflective, c.caustics_refractive = True, .04, False, False
 r.resolution_x, r.resolution_y = width, width * 9 // 16
 scene.view_settings.view_transform, scene.view_settings.look, scene.view_settings.exposure = "AgX", "AgX - Medium High Contrast", .95 + under

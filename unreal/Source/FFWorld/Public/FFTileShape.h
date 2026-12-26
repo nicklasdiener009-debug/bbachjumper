@@ -6,6 +6,7 @@
 // north-east corner. With `Step` 1 these are drawn exactly, or feet sink in or hover.
 #include "FFCover.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -18,6 +19,8 @@ namespace FFTileShape
 	constexpr float Cell = 200.f, WaterCell = 800.f;
 	/// With one more row on every side, for the light at the edge. The corners don't count.
 	constexpr int Wide = Points + 2;
+	/// The coarsest step, and how many points of the cover are left out for it.
+	constexpr int FarStep = 8, FarKnown = 4;
 
 	/// X north, Y east, from the tile's south-west corner; Z up from the map's zero; in cm.
 	struct Corner
@@ -43,8 +46,9 @@ namespace FFTileShape
 
 	/// `Heights` is Wide * Wide metres, rows from south to north; `Cover` is Points * Points.
 	/// `Step` is 1, 2, 4 or 8: every how many points one is taken. Around the tile hangs an edge
-	/// that hides the gap to a neighbour with another step.
-	inline Shape Ground(const float* Heights, const FFCover::Point* Cover, int Step)
+	/// that hides the gap to a neighbour with another step. `Known`: only each so many-th point of the
+	/// cover is worked out, see FFCover::Of. `Edges`: which sides hang, a bit each: south, east, north, west.
+	inline Shape Ground(const float* Heights, const FFCover::Point* Cover, int Step, int Known = 1, unsigned Edges = 15)
 	{
 		Shape Out;
 		const int Side = (Points - 1) / Step + 1;
@@ -62,7 +66,7 @@ namespace FFTileShape
 				Corner One = {Row * Cell, Column * Cell, At(Row, Column) * 100, -North / Long, -East / Long, 1 / Long, {}, {}};
 				// Far off a point stands for all around it, or the hills would be speckled by chance.
 				int Many = 0;
-				const int Half = Step / 2, Every = std::max(1, Half / 2);
+				const int Half = Step / 2, Every = std::max({1, Half / 2, Known});
 				for (int Y = std::max(0, Row - Half); Y <= std::min(Points - 1, Row + Half); Y += Every)
 				{
 					for (int X = std::max(0, Column - Half); X <= std::min(Points - 1, Column + Half); X += Every, ++Many)
@@ -89,6 +93,7 @@ namespace FFTileShape
 		const float Hang = 100.f * (1 + Step);
 		for (int Edge = 0; Edge < 4; ++Edge)
 		{
+			if (!(Edges >> Edge & 1)) continue;
 			const uint32_t First = uint32_t(Out.Corners.size());
 			for (int I = 0; I < Side; ++I)
 			{
@@ -142,9 +147,32 @@ namespace FFTileShape
 		return Out;
 	}
 
-	/// Every how many points one is drawn for a tile that lies `Away` tiles off, or 0 for not at all.
+	/// Every how many points one is drawn for a tile that lies `Away` tiles off.
 	inline int StepAt(int Away)
 	{
-		return Away <= 2 ? 1 : Away <= 5 ? 2 : Away <= 10 ? 4 : Away <= 18 ? 8 : 0;
+		return Away <= 2 ? 1 : Away <= 5 ? 2 : Away <= 10 ? 4 : FarStep;
+	}
+
+	/// So many tiles around the eyes are put up one by one and change their step. The land beyond, to the end of
+	/// the map, stands in squares of `Square` by `Square` tiles that are made once and only hidden where tiles stand.
+	constexpr int Reach = 16, Block = 4;
+
+	/// Along one side of the map: how many tiles from `Middle` the nearest tile of the square lies that `At` is in.
+	inline int SquareAway(int At, int Middle)
+	{
+		const int Low = At / Block * Block;
+		return std::max({Low - Middle, Middle - (Low + Block - 1), 0});
+	}
+
+	/// Puts one shape to another, moved by so many cm.
+	inline void Join(Shape& All, const Shape& One, float North, float East)
+	{
+		const uint32_t First = uint32_t(All.Corners.size());
+		for (Corner Each : One.Corners)
+		{
+			Each.X += North, Each.Y += East;
+			All.Corners.push_back(Each);
+		}
+		for (const uint32_t Each : One.Triangles) All.Triangles.push_back(First + Each);
 	}
 }

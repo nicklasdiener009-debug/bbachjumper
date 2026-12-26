@@ -115,6 +115,38 @@ int main()
 	for (float& One : Levels) One = -100000.f;
 	CHECK(Water(Levels.data(), -99999.f).Triangles.empty());
 
-	CHECK(StepAt(0) == 1 && StepAt(2) == 1 && StepAt(18) == 8 && StepAt(19) == 0);
+	CHECK(StepAt(0) == 1 && StepAt(2) == 1 && StepAt(Reach) == FarStep);
+
+	// A square of far land, joined from its tiles: whole inside, and it hangs down only around itself.
+	{
+		Shape All;
+		for (int R = 0; R < Block; ++R)
+		{
+			for (int C = 0; C < Block; ++C)
+			{
+				const unsigned Edges = (R == 0 ? 1 : 0) | (C == Block - 1 ? 2 : 0) | (R == Block - 1 ? 4 : 0) | (C == 0 ? 8 : 0);
+				Join(All, Ground(Heights(R * (Points - 1), C * (Points - 1)).data(), Cover.data(), FarStep, FarKnown, Edges), R * 12800.f, C * 12800.f);
+			}
+		}
+		const size_t Side = (Points - 1) / FarStep;
+		CHECK(All.Triangles.size() == 6 * Side * Side * Block * Block + 6 * Side * Block * 4);
+		for (int I = 0; I < 300; ++I)
+		{
+			CHECK(Drawn(All, std::rand() % 51190 + 3.7, std::rand() % 51190 + 5.3) > 0);
+		}
+	}
+	// The square a tile is in, seen from 9: tiles 8 to 11 are one square.
+	CHECK(SquareAway(8, 9) == 0 && SquareAway(11, 9) == 0 && SquareAway(12, 9) == 3 && SquareAway(15, 9) == 3 && SquareAway(7, 9) == 2 && SquareAway(0, 9) == 6);
+	// What is worked out for far land is what near land has at the same points.
+	{
+		std::vector<uint8_t> Kinds(FFCover::Wide * FFCover::Wide, 3);
+		std::vector<float> Dry(FFCover::WideWaters * FFCover::WideWaters, -100000.f);
+		FFCover::Tile T{};
+		T.Heights = Here.data(), T.Kinds = Kinds.data(), T.Levels = Dry.data(), T.Dry = -99999.f;
+		const std::vector<FFCover::Point> Full = FFCover::Of(T), Few = FFCover::Of(T, FarKnown);
+		for (int R = 0; R < Points; R += FarKnown)
+			for (int C = 0; C < Points; C += FarKnown)
+				for (int K = 0; K < 3; ++K) CHECK(Full[R * Points + C].Tint[K] == Few[R * Points + C].Tint[K]);
+	}
 	return 0;
 }

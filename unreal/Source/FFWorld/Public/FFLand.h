@@ -67,11 +67,15 @@ private:
 	bool Find();
 	void Plan(FIntPoint Middle);
 	void Draw(FIntPoint At, int32 Step);
+	/// Works on the land beyond the tiles, one tile's worth. False when it stands to the end of the map.
+	bool DrawFar();
+	/// Hides a square of the far land where all its tiles stand, and shows it where one is missing. By any of its tiles.
+	void ShowFar(FIntPoint Tile);
 	void Forget(FIntPoint At);
 	/// What ff_tile says, kept for a while: every tile also needs the heights next to it.
 	const FRaw* Read(FIntPoint At);
-	/// The tile and all that lies on it, or nothing outside the map.
-	TSharedPtr<FWhole> Whole(FIntPoint At);
+	/// The tile and all that lies on it, or nothing outside the map. `Every`: see FFCover::Of.
+	TSharedPtr<FWhole> Whole(FIntPoint At, int32 Every = 1);
 	/// Lets one more square of plants grow, or takes one away. False when all is as it should be.
 	bool Grow(const FVector& Eyes);
 	UStaticMeshComponent* Build(const FFTileShape::Shape& Shape, FIntPoint At, UMaterialInterface* Material, const TCHAR* Slot);
@@ -107,6 +111,11 @@ private:
 	uint32 Stood = 0;
 	double Corner = 0.0;
 	TMap<FIntPoint, FTile> Drawn;
+	/// The land beyond, by the square, see FFTileShape::Block; the squares still to be made; and what the last of them has so far.
+	TMap<FIntPoint, FTile> Distant;
+	TArray<FIntPoint> DistantTodo;
+	FFTileShape::Shape DistantGround, DistantWater;
+	int32 DistantTiles = 0;
 	/// The water in the halls that flood, in the order of ff_floods.
 	TArray<TWeakObjectPtr<UStaticMeshComponent>> Floods;
 	TMap<FIntPoint, FRaw> Known;
