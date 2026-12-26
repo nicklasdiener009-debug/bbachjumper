@@ -100,6 +100,7 @@
     "Felled": ["tree_falls", "rock_breaks"]
   },
   "PlayerCommand": {
+    "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
     "Arrange": {"silent": "stacks are only moved about; the menus are heard"},
     "Mark": "menu_press",
     "AskVillage": "part_set",
@@ -399,6 +400,7 @@
   },
   "Next": {
     "Stay": {"silent": "nothing happens"},
+    "Sure": "menu_over",
     "Close": "menu_close",
     "Wish": {"silent": "what becomes of the wish is heard"},
     "Wishes": {"silent": "what becomes of the wishes is heard"},
