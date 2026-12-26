@@ -1,6 +1,7 @@
 //! The instruments, and the notes that sound on them.
 
 use super::PART;
+use crate::tapes::{tapes, Tape, LIST};
 use crate::RATE;
 use serde_json::Value;
 use std::f32::consts::TAU;
@@ -41,39 +42,6 @@ pub(super) struct Instrument {
     vibrato: [f32; 3],
 }
 
-pub(super) struct Tape {
-    pub name: &'static str,
-    pub samples: Vec<f32>,
-    pub rate: f32,
-}
-
-macro_rules! tapes {
-    ($($name:literal),*) => { [$(($name, include_bytes!(concat!("../../data/instruments/", $name, ".wav")) as &[u8])),*] };
-}
-const TAPES: [(&str, &[u8]); 12] = tapes!(
-    "bell",
-    "dulcimer",
-    "fiddle",
-    "frame_drum",
-    "great_drum",
-    "lute",
-    "pipe",
-    "psaltery",
-    "recorder",
-    "strings",
-    "viol",
-    "voices"
-);
-
-/// The samples of a plain wave file with one channel, and their rate.
-fn wave(name: &'static str, bytes: &[u8]) -> Result<Tape, String> {
-    let number = |at: usize| bytes.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
-    let sound = bytes.get(44..).filter(|_| bytes.get(36..40) == Some(b"data") && number(20) == Some(0x1_0001));
-    let sound = sound.ok_or_else(|| format!("{name}.wav: not 16 bits, one channel"))?;
-    let samples = sound.chunks_exact(2).map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0).collect();
-    Ok(Tape { name, samples, rate: number(24).unwrap_or(1) as f32 })
-}
-
 #[derive(Clone, Copy)]
 struct Voice {
     layer: Layer,
@@ -96,7 +64,7 @@ struct Voice {
 }
 
 pub struct Player {
-    pub(super) tapes: Vec<Tape>,
+    pub(super) tapes: &'static [Tape],
     pub(super) instruments: Vec<Instrument>,
     voices: [Option<Voice>; VOICES],
     /// Four filters one after the other for each side: the raid leaves room for footsteps.
@@ -107,9 +75,8 @@ pub struct Player {
 impl Player {
     pub fn new() -> Result<Self, String> {
         let score: Value = serde_json::from_str(super::score::TEXT).map_err(|e| format!("music: {e}"))?;
-        let list = include_str!("../../data/instruments/list.json");
-        let list: Value = serde_json::from_str(list).map_err(|e| format!("instruments: {e}"))?;
-        let tapes = TAPES.into_iter().map(|(name, bytes)| wave(name, bytes)).collect::<Result<Vec<_>, _>>()?;
+        let list: Value = serde_json::from_str(LIST).map_err(|e| format!("instruments: {e}"))?;
+        let tapes = tapes()?;
         let mut instruments = vec![];
         for (name, i) in score["instruments"].as_object().ok_or("music: no instruments")? {
             let number = |key: &str| i[key].as_f64().map(|n| n as f32).ok_or_else(|| format!("{name}: no {key}"));

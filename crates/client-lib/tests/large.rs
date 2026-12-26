@@ -143,6 +143,15 @@ fn a_picture_of_a_large_factory() {
             times.take(|| known.door(&mut client).ask(&json!({"ask": ask})));
         }
         let middle = times.say();
+        if ask == "factory" {
+            // What the menus ask every few seconds while somebody plays.
+            let mut record = Times("factory, for the record", vec![]);
+            for _ in 0..20 {
+                client.update(FRAME);
+                record.take(|| known.door(&mut client).ask(&json!({"ask": ask, "for": "record"})));
+            }
+            assert!(record.say() < 12.0);
+        }
         // Far above what they are, because computers differ: 1 ms each, and 6 for "factory".
         assert!(middle < if ask == "factory" { 24.0 } else { 4.0 }, "{ask} takes {middle:.1} ms");
     }
