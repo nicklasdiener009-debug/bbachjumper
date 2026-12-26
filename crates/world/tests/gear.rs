@@ -596,7 +596,7 @@ fn a_part_is_swapped_and_the_grain_is_read() {
 
     // a good mistake is chosen, and is there however well the work was done
     let flaw = g.w.content().gear.component_named("warp").unwrap().number;
-    assert_eq!(made(&mut g, PERFECT, &[0, 0, 0, 0, 0, 0, 0, 0, flaw]), flaw);
-    assert_eq!(g.attempt(swap(tag(&g.w, me, 1), 8, 0)), Err(Refusal::Invalid {}), "a flaw is not taken out");
+    assert_eq!(made(&mut g, PERFECT, &[0, 0, 0, 0, 0, 0, flaw]), flaw);
+    assert_eq!(g.attempt(swap(tag(&g.w, me, 1), 6, 0)), Err(Refusal::Invalid {}), "a flaw is not taken out");
     assert!(loaded(&g.w, &g.w.sections()).unwrap().sections() == g.w.sections());
 }
