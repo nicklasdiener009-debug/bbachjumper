@@ -239,3 +239,5 @@ recipe and the machine's page says where it works. Each good replaces a plain ma
 less, and works everywhere, so a team can do without all of them and has a reason to trade for the other countries'.
 The content check proves both: nothing the game needs may come from a country alone. Teams of two get a few more goods
 from the villages (72 instead of 70 a hundred goals), because one charter more had made playing alone the quicker way.
+What lies in the yard's beds is a state of its model named after the recipe. For models with states `make.py` and `far.py`
+no longer let the parts of one state shade, hide or paint those of another.
