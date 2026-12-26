@@ -551,7 +551,7 @@ impl Bag {
                 self.since = now;
                 self.uses = None;
             }
-            self.actions = Some(Actions::open(item, touched.at));
+            self.actions = Some(Actions::open(item, num(&stacks[i]["amount"]) as u64, touched.at));
             next = Next::Ask;
         }
         if let Some(order) = touched.moved.and_then(|(from, to)| moved(&stacks, from, to)) {
@@ -628,6 +628,7 @@ impl Bag {
                 gear: &self.gear,
                 build: &self.build,
                 have: total(&stacks, &menu.item) as u64,
+                room: (stacks.len() as f64) < num(&self.bag["slots"]),
                 trip,
             };
             let (chosen, stays) = menu.show(ui, kit, &about);
