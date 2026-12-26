@@ -394,3 +394,5 @@ item.game_pasties.description | Keep your footing and walk faster. Wounds take l
 item.road_hamper.description | Pie and tea for the road crews building the walls.
 item.ward_hamper.description | Bowls and sweet whey wrapped in linen for the infirmary.
 item.snare_lure.description | Sweet enough to draw hares. Supply a Stock Pen to run a trap line while you hunt.
+item.flask.description | An empty stoneware flask. A Blending Vat fills it with a mix of your own.
+machine.blending_vat.description | Belts bring the ingredients of a recipe and empty flasks. It mixes one flask at a time and holds them ready.

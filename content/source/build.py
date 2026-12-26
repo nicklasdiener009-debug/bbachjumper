@@ -111,6 +111,9 @@ MACH = {
 "homing_stone": ("Homing Stone",5,"special",(150,200,150),0,0,0,0,0,"1 homing_core, 2 marble_slab",G(note="Brings a defender home from a raid at once.")),
 "portal": ("World Portal",5,"special",(1800,2000,600),2000000,0,0,0,0,"12 portal_keystone, 40 steel_frame",G(shaft="in")),
 }
+# flasks and the vat that fills them: one file, read here
+BREWS = json.loads((H/"brews.json").read_text())
+MACH |= {i: (v["name"], v["stage"], "storage", tuple(v["size_cm"]), 0, v["belts_in"], 0, 0, 0, v["cost"], G(**v["more"])) for i, v in BREWS["machines"].items()}
 CURVE = [[25,20],[50,44],[100,100],[150,165],[200,240],[250,330]]
 def ports(size, si, li, so, lo, shaft):
     x, y, z = size; out = []
@@ -205,6 +208,9 @@ items["survey_map"] = {"id":"survey_map","name":"Survey Map","form":"solid","sta
 items["old_drawing"] = {"id":"old_drawing","name":"Old Drawing","form":"solid","stage":SID[0],"category":"find","stack":5}
 # Only the Keepsake House gives these, for the worth of any goods.
 items["keepsake"] = {"id":"keepsake","name":"Keepsake","form":"solid","stage":SID[0],"category":"find","stack":100}
+for i, v in BREWS["goods"].items():
+    items[i] = {"id":i,"name":v["name"],"form":"solid","stage":SID[v["stage"]-1],"category":"gear","stack":v["stack"]}
+    recipe(i,v["name"],v["stage"],v["machines"],v["seconds"],parts(v["inputs"]),[{"item":i,"amount":v["amount"]}])
 found = []
 for sec, c, n in rows("alternates.txt"):
     name, mt, a, b = c; m, t = mt.split(); m, _, kw = m.partition("@"); ins, outs = parts(a), parts(b)
@@ -348,6 +354,9 @@ for sec,c,n in rows("charters.txt"):
     if sec!="start": order[st]=order.get(st,0)+1; u["order"]=order[st]; u["cost"]=scaled(parts(cost),SCALE["unlocks"][st-1])
     if name in LESSON: u["note"]=LESSON[name]
     prev=u["id"]; unlocks.append(u)
+for u in unlocks:
+    if u["id"] == BREWS["unlock"]:
+        u["gives"].setdefault("machines", []).extend(BREWS["machines"]); u["gives"].setdefault("recipes", []).extend(BREWS["goods"])
 giver = {}
 for u in unlocks:
     for k in ("recipes", "machines"):

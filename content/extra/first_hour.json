@@ -1117,7 +1117,8 @@
      "mud_settling",
      "slag_crushing",
      "tar_rendering",
-     "small_beer"
+     "small_beer",
+     "flask"
     ],
     "machines": [
      "boiling_vat",
@@ -1126,7 +1127,8 @@
      "cistern",
      "ore_washer",
      "rendering_vat",
-     "millpond_wheel"
+     "millpond_wheel",
+     "blending_vat"
     ],
     "transports": [
      "pipe_1",

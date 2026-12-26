@@ -214,7 +214,7 @@ impl World {
         self.events.push((Audience::Place { pos: at }, event));
     }
 
-    fn walled(&self, from: Pos, to: Pos) -> bool {
+    pub(crate) fn walled(&self, from: Pos, to: Pos) -> bool {
         let low = Pos::new(from.x.min(to.x), from.y.min(to.y), from.z.min(to.z));
         let high = Pos::new(from.x.max(to.x), from.y.max(to.y), from.z.max(to.z));
         let mut walled = false;

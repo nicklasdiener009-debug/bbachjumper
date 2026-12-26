@@ -87,6 +87,7 @@ alt_iron_toothed_cog | fit | Planks are joined into a round, and bent iron strap
 alt_nailed_frame | fit | Beams are laid in a square, and long nails are hammered through the corners.
 alt_riveted_fitting | fit | Straps are crossed, small rolls of copper are pushed through and hammered to rivets.
 ## stage 2
+flask | spin | A lump of clay turns on the wheel, is drawn up into a narrow neck and comes off as two empty flasks.
 coke | bake | Coal glows behind closed doors, tar drips into the pipe below and grey coke is pushed out.
 pitch | stir | Tar bubbles in the vat until it is thick, and black lumps are ladled out.
 pig_iron | melt | Ore, coke and pale stone go in at the top, white-hot iron runs out below and slag flows off the side.

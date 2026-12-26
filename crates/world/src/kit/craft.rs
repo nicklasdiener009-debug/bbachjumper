@@ -23,7 +23,7 @@ impl World {
     }
 
     /// Whether this player may use these components on such a piece, and what they cost.
-    fn chosen(&self, who: Who, item: ItemId, parts: &[u16]) -> Result<(Works, Vec<(ItemId, u32)>), Refusal> {
+    pub(super) fn chosen(&self, who: Who, item: ItemId, parts: &[u16]) -> Result<(Works, Vec<(ItemId, u32)>), Refusal> {
         let rules = &self.content.gear;
         let pattern = rules.pattern(item).ok_or(Refusal::NotPossibleHere {})?;
         let mut works = Works::default();

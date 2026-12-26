@@ -3279,5 +3279,42 @@
   ],
   "tiers": [],
   "slots": []
+ },
+ {
+  "id": "blending_vat",
+  "name": "Blending Vat",
+  "kind": "storage",
+  "stage": "walls",
+  "size_cm": [
+   700,
+   900,
+   700
+  ],
+  "ports": [
+   {
+    "id": "belt_in_1",
+    "kind": "belt",
+    "flow": "in",
+    "pos_cm": [
+     -200,
+     100,
+     -350
+    ],
+    "facing": "south"
+   },
+   {
+    "id": "belt_in_2",
+    "kind": "belt",
+    "flow": "in",
+    "pos_cm": [
+     200,
+     100,
+     -350
+    ],
+    "facing": "south"
+   }
+  ],
+  "tiers": [],
+  "slots": []
  }
 ]
