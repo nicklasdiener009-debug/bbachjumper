@@ -73,6 +73,7 @@ commands (`crates/api`), in fixed steps.
 | C interface for engines | `crates/client-core/include/ff_client.h`, `src/c.rs` |
 | Everything with a key, for a controller (hold View) | `crates/menus/src/screens/pages.rs`, the holding in `AFFPlayerController::PlayerTick` |
 | Which pages have keys, and their tabs | `crates/menus/src/screens/rail.rs` |
+| What can be done with a thing in the bag, what is being made by hand | `crates/menus/src/screens/actions.rs`, `making` in `screens/bag.rs` (counted in `lib.rs` from the `crafted` news; the server tells no queue) |
 | Recipe book: what makes and uses a thing | `crates/menus/src/screens/book.rs`, a tab of the planner; answered by `book` in `crates/screens/src/answers.rs` |
 | Up-time, force graph; achievements | `crates/menus/src/record.rs`, `crates/screens/src/awards.rs`, both shown in the notebook |
 | Photo mode | `SetPhoto` in `unreal/Source/FFPlayer/Private/FFPlayerController.cpp` |

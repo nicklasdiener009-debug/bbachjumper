@@ -379,6 +379,8 @@ impl Menus {
             look: Look::new(&ctx),
             words,
             spoken: Default::default(),
+            making: vec![],
+            use_key: "E".into(),
             clicked: Default::default(),
             top: Default::default(),
         };
@@ -551,6 +553,9 @@ impl Menus {
             self.hud.home = Some((news.clone(), None));
             return;
         }
+        if news["what"] == "crafted" {
+            self.made(news["item"].as_str().unwrap_or_default());
+        }
         let subtitles = self.settings.get("subtitles").and_then(Value::as_f64) == Some(1.0);
         let caption = news["what"].as_str().filter(|w| w.starts_with("caption_"));
         // Most sounds say nothing that has to be read: they have no words.
@@ -563,6 +568,29 @@ impl Menus {
         }
     }
 
+    /// One run of what is made by hand is done: a bench or a machine tells of nothing else.
+    fn made(&mut self, item: &str) {
+        let words = &self.kit.words;
+        let Some(n) = self.kit.making.iter().position(|m| words.product_of(&m.recipe) == item) else { return };
+        self.kit.making[n].done += 1;
+        if self.kit.making[n].done >= self.kit.making[n].times {
+            self.kit.making.remove(n);
+        }
+    }
+
+    /// Keeps count of what was wished to be made by hand: the server tells only of each run that is done.
+    fn keep_count(&mut self, wish: &Value) {
+        match wish["do"].as_str() {
+            Some("craft_by_hand") => self.kit.making.push(kit::Making {
+                recipe: wish["recipe"].as_str().unwrap_or_default().to_owned(),
+                times: wish["times"].as_u64().unwrap_or(1),
+                done: 0,
+            }),
+            Some("stop_crafting") => self.kit.making.clear(),
+            _ => {}
+        }
+    }
+
     /// Where in points the first thing lies that can be pressed and begins with these words.
     pub fn place_of(&self, words: &str) -> Option<Rect> {
         self.kit.spoken.borrow().iter().find(|(w, _, on)| *on && w.starts_with(words)).map(|(_, r, _)| *r)
@@ -572,6 +600,7 @@ impl Menus {
     pub fn set(&mut self, settings: serde_json::Map<String, Value>, keys: Keys) {
         self.settings = settings;
         self.play.keys = keys.labels;
+        self.kit.use_key = self.play.keys.get("interact").map_or("E", |k| k).to_owned();
         self.names = keys.names;
         self.taken = keys.taken;
         self.waiting = None;
@@ -919,6 +948,7 @@ impl Menus {
                 if matches!(want, Want::Leave | Want::Home) {
                     // Another world has another stock of machines, and may know nothing of the plan.
                     self.planner.followed = Value::Null;
+                    self.kit.making.clear();
                 }
                 if matches!(want, Want::Hold { .. } | Want::Leave | Want::Home | Want::Act(_)) {
                     self.close();
@@ -930,8 +960,9 @@ impl Menus {
             }
             Next::Wish(wish) => {
                 let answer = door.send(&wish);
-                if let Some(why) = answer["refused"].as_str() {
-                    self.refuse(why);
+                match answer["refused"].as_str() {
+                    Some(why) => self.refuse(why),
+                    None => self.keep_count(&wish),
                 }
                 self.ask(door);
             }

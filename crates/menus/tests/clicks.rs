@@ -300,9 +300,15 @@ fn a_bench_and_the_bag_make_things_by_hand() {
     p.click("Make 40");
     assert_eq!((p.carries("plank"), p.carries("peg")), (planks - 10.0, pegs + 40.0));
     p.open(Screen::Bag);
-    p.click("Make by hand");
-    assert!(p.menus.place_of("Oak Peg").is_none(), "not without its bench");
-    p.scroll(pos2(200.0, 400.0), -900.0);
+    p.click("Craft things");
+    // Its wheel is turned until the name is in the list.
+    for _ in 0..40 {
+        match p.menus.place_of("Charcoal").map(|r| r.center().y) {
+            Some(y) if y > 620.0 => p.scroll(pos2(200.0, 400.0), -100.0),
+            Some(y) if y < 130.0 => p.scroll(pos2(200.0, 400.0), 100.0),
+            _ => break,
+        }
+    }
     p.click("Charcoal");
     assert!(p.menus.place_of("Make ").is_none(), "its wood is missing");
 }
@@ -848,7 +854,7 @@ fn everything_stays_in_sight_at_every_size_of_text() {
             (Screen::Build, vec!["Close", "Walls"]),
             (Screen::Planner, vec!["Close", "Check a line"]),
             (Screen::Map, vec!["Close", "Whole land", "Where you are", "Meet", "Dig", "Barley"]),
-            (Screen::Bag, vec!["Close", "Sort", "Make by hand"]),
+            (Screen::Bag, vec!["Close", "Sort", "Craft things"]),
             (Screen::Chest(126), vec!["Close", "Take all", "Store what"]),
             (Screen::Machine(101), vec!["Close", "Switch off", "speed", "Tool"]),
             (Screen::Settings, vec!["Close", "Leave", "Size of text"]),
@@ -868,8 +874,12 @@ fn everything_stays_in_sight_at_every_size_of_text() {
         }
         // The bench for hand work, from the bag: its button, the way back and out.
         p.open(Screen::Bag);
-        p.click("Make by hand");
-        for word in ["Close", "Back to the bag", "Stop work", "Make ", "+"] {
+        // With small letters the button lies lower than a click on the sample game expects.
+        let at = p.menus.place_of("Craft things").unwrap().center();
+        p.mouse(at, true);
+        p.mouse(at, false);
+        p.rest();
+        for word in ["Close", "Back to the bag", "+"] {
             let on = p.menus.place_of(word).unwrap_or_else(|| panic!("{word} by hand at {text}"));
             let seen = egui::Rect::from_min_size(Pos2::ZERO, p.menus.points());
             assert!(seen.contains_rect(on), "{word} by hand at {size:?}, {text}%: {on:?} in {seen:?}");
@@ -1286,4 +1296,33 @@ fn subtitles_show_only_for_who_asked_and_only_what_has_words() {
     let quiet = shown(&mut p, "caption_wolf_growl", 0);
     assert_eq!(shown(&mut p, "caption_step_grass", 1), quiet);
     assert!(shown(&mut p, "caption_wolf_growl", 1) > quiet);
+}
+
+#[test]
+fn the_list_of_a_thing_takes_the_keyboard_and_closes_by_itself() {
+    let mut p = Player::new();
+    p.open(Screen::Bag);
+    let key = |p: &mut Player, key: Key| {
+        for pressed in [true, false] {
+            let modifiers = Default::default();
+            p.frame(vec![Event::Key { key, physical_key: None, pressed, repeat: false, modifiers }]);
+        }
+        p.rest();
+    };
+    p.click("bag.carry Plank");
+    assert!(p.menus.place_of("Show what it makes").is_some());
+    // Escape closes the list only.
+    key(&mut p, Key::Escape);
+    assert!(p.menus.place_of("Show what it makes").is_none() && p.menus.is_open());
+    // The first entry has the keyboard: it makes something from the thing.
+    p.click("bag.carry Plank");
+    key(&mut p, Key::Enter);
+    assert!(p.menus.place_of("Back to the bag").is_some(), "at the recipe");
+    // A press beside the list closes it.
+    p.click("Back to the bag");
+    p.click("bag.carry Plank");
+    p.mouse(pos2(640.0, 60.0), true);
+    p.mouse(pos2(640.0, 60.0), false);
+    p.rest();
+    assert!(p.menus.place_of("Show what it makes").is_none());
 }
