@@ -15,6 +15,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "RHIStats.h"
+#include "RenderCore.h"
 #include "UnrealClient.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogFFQuality, Log, All);
@@ -39,6 +40,9 @@ namespace
 	/// The longest picture of this second, in seconds. After a longer one than this the second tells nothing.
 	float Longest = 0.f;
 	constexpr float Hitch = .2f;
+	/// What the longest one took on the game's and on the drawing thread, and from how long on a player feels it as a stop.
+	float LongestGame = 0.f, LongestRender = 0.f;
+	constexpr float Felt = .05f;
 	/// Where the settings of the player keep which level the game found for this computer.
 	const TCHAR* const Found = TEXT("FactoryFighter.Quality");
 
@@ -263,13 +267,23 @@ static bool Watch(float Took)
 		Settle();
 	}
 	const double Now = FPlatformTime::Seconds();
-	Longest = FMath::Max(Longest, Took);
+	if (Took > Longest)
+	{
+		Longest = Took;
+		LongestGame = FPlatformTime::ToMilliseconds(GGameThreadTime);
+		LongestRender = FPlatformTime::ToMilliseconds(GRenderThreadTime);
+	}
 	Chip.Add(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()));
 	if (Now - Since < 1.0)
 	{
 		return true;
 	}
 	Since = Now;
+	if (Longest > Felt)
+	{
+		// One line a second at most: the log of a played game then says where it stopped.
+		UE_LOG(LogFFQuality, Display, TEXT("A picture took %.0f ms (game %.0f, drawing %.0f)"), Longest * 1000.f, LongestGame, LongestRender);
+	}
 	// The middle one, so that a single hitch while land is loading changes nothing.
 	Chip.Sort();
 	float Middle = Longest < Hitch ? Chip[Chip.Num() / 2] : 0.f;
