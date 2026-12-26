@@ -4,6 +4,7 @@ mod common;
 
 use common::*;
 use ff_api::*;
+use ff_base::Section;
 use ff_base::{Pos, Rng, Wire};
 use std::collections::BTreeMap;
 
@@ -136,7 +137,9 @@ fn a_full_bag_loses_nothing_and_the_order_does_not_matter() {
         }
         emptied += 1;
         assert!(g.w.parcels().is_empty());
-        assert_eq!(g.w.sections().len(), saved.len() - 1, "without parcels it is a save as before");
+        // What is heard of the factory (section 62) has its own time to fall silent.
+        let count = |sections: &[Section]| sections.iter().filter(|s| s.id != 62).count();
+        assert_eq!(count(&g.w.sections()), count(&saved) - 1, "without parcels it is a save as before");
         assert_eq!(g.attempt(take(id, item, 1)), Err(Refusal::NoSuchThing {}));
     }
     assert!(emptied > 3, "{emptied}");

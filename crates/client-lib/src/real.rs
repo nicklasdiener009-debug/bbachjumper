@@ -1360,9 +1360,8 @@ fn noise(client: &Client, entity: EntityId) -> Option<ff_screens::Noise> {
     let site = sites.iter().find(|s| s.iter().any(|(e, _)| *e == entity));
     let sum: u64 = site.map_or(0, |s| s.iter().map(|(_, n)| n).sum());
     let own = site.and_then(|s| s.iter().find(|(e, _)| *e == entity)).map_or(0, |(_, n)| *n);
-    let stack = |(item, amount): (ItemId, u32)| {
-        Some(ff_screens::Stack { item: content.item(item)?.id.clone(), amount })
-    };
+    let stack =
+        |(item, amount): (ItemId, u32)| Some(ff_screens::Stack { item: content.item(item)?.id.clone(), amount });
     Some(ff_screens::Noise {
         muffled,
         heard_m: content.heard_metres(loud),

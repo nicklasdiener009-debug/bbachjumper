@@ -529,6 +529,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             Reliable,
             vec![63, 1, 2, 1, 4, 2, 0, 0, 3, 50, 200, 1],
         ),
+        (Noises { list: vec![crate::NoiseSeen { way: 6, strength: 3 }] }, Reliable, vec![68, 1, 6, 3]),
         (
             Voice { player: PlayerId(4), here: true, mate: false, number: 2, name: "a".into(), sound: vec![9] },
             Lossy,

@@ -962,9 +962,7 @@ impl Client {
     pub fn own_noises(&self) -> Vec<Vec<(EntityId, u64)>> {
         let mine = self.view.building.all().filter(|(_, b)| b.team == self.view.team);
         let sites: BTreeMap<SiteId, EntityId> = mine.map(|(entity, b)| (b.site, entity)).collect();
-        let noises = |(site, any): (SiteId, EntityId)| {
-            Some(self.factory(any)?.0.noises(&self.view.content, site))
-        };
+        let noises = |(site, any): (SiteId, EntityId)| Some(self.factory(any)?.0.noises(&self.view.content, site));
         sites.into_iter().filter_map(noises).collect()
     }
 

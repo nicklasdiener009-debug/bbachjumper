@@ -171,6 +171,8 @@ impl World {
     }
 
     pub(crate) fn noises_fit(&self) -> bool {
-        self.noises.iter().all(|(site, n)| site.0 < self.map.sites() && n.told <= MOST_LEVEL && (n.sum > 0 || n.told > 0))
+        self.noises
+            .iter()
+            .all(|(site, n)| site.0 < self.map.sites() && n.told <= MOST_LEVEL && (n.sum > 0 || n.told > 0))
     }
 }

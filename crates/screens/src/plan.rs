@@ -33,7 +33,15 @@ pub struct Setup {
 
 impl Default for Setup {
     fn default() -> Self {
-        Self { speed: 100.0, tier: 0, parts: Vec::new(), craft: String::new(), aid_speed: 0.0, aid_force: 0.0, muffle_pct: 100.0 }
+        Self {
+            speed: 100.0,
+            tier: 0,
+            parts: Vec::new(),
+            craft: String::new(),
+            aid_speed: 0.0,
+            aid_force: 0.0,
+            muffle_pct: 100.0,
+        }
     }
 }
 
