@@ -15,7 +15,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "RHIStats.h"
-#include "RenderCore.h"
+#include "RenderTimer.h"
 #include "UnrealClient.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogFFQuality, Log, All);
