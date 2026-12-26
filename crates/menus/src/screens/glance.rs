@@ -4,6 +4,7 @@
 use crate::kit::*;
 use crate::look::*;
 use crate::measured as m;
+use crate::words::Words;
 use egui::{pos2, vec2, Align, Color32, Painter, Rect};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -142,6 +143,31 @@ fn own_lines(kit: &Kit, a: &Value) -> Vec<(String, Color32)> {
     all
 }
 
+/// What a Mill Dam holds, whose it is, and what the keys do to it.
+fn dam(w: &Words, dam: &Value, keys: &BTreeMap<String, String>) -> Vec<(String, Color32)> {
+    let key = |name: &str| keys.get(name).cloned().unwrap_or_default();
+    let (up, down) = (key("build_raise"), key("build_lower"));
+    let held = w.number(num(&dam["held"]), 0);
+    let team = num(&dam["team"]).to_string();
+    let own = dam["own"] == true;
+    let whose = if own { w.say("glance.dam.own") } else { w.with("glance.dam.theirs", &[("team", &team)]) };
+    let mut all = vec![(whose, TEXT)];
+    if dam["broken"] == true {
+        all.push((w.say("glance.dam.broken"), BAD));
+        return all;
+    }
+    all.push((w.with("glance.dam.held", &[("n", &held), ("of", &w.number(num(&dam["most"]), 0))]), TEXT));
+    if dam["forced"] == true {
+        all.push((w.say("glance.dam.forced"), BAD));
+    }
+    if own {
+        all.push((w.with("glance.dam.keys", &[("up", &up), ("down", &down)]), SOFT));
+    } else if dam["takes"] == true && num(&dam["held"]) > 0.0 {
+        all.push((w.with("glance.dam.force", &[("down", &down)]), SOFT));
+    }
+    all
+}
+
 /// Beside the middle of the sight: the name of what is looked at and what it does, with the
 /// key that opens a machine.
 pub fn show(p: &Painter, kit: &Kit, a: &Value, keys: &BTreeMap<String, String>, screen: Rect) {
@@ -149,7 +175,8 @@ pub fn show(p: &Painter, kit: &Kit, a: &Value, keys: &BTreeMap<String, String>, 
         return;
     }
     let (kind, id) = (text_of(&a["kind"]), text_of(&a["id"]));
-    let lines: Vec<_> = lines(kit, a)
+    let lines = if a["dam"].is_null() { lines(kit, a) } else { dam(&kit.words, &a["dam"], keys) };
+    let lines: Vec<_> = lines
         .into_iter()
         .map(|(words, colour)| {
             // Red for what stands, gold for one's own mark, the rest quiet.
@@ -177,5 +204,29 @@ pub fn show(p: &Painter, kit: &Kit, a: &Value, keys: &BTreeMap<String, String>, 
     for (words, colour) in lines {
         let on = m::wrapped(p, pos2(left, y), WIDE, &words, 16.0, colour, Weight::Medium, true);
         y += on.height() + 3.0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dam;
+    use crate::words::Words;
+    use serde_json::json;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn a_dam_tells_what_the_keys_do() {
+        let w = Words::new(json!({"texts": {}}));
+        let keys = BTreeMap::from([("build_raise".into(), "R".into()), ("build_lower".into(), "F".into())]);
+        let said = |d| dam(&w, &d, &keys).into_iter().map(|l| l.0).collect::<Vec<_>>();
+        let own = json!({"held": 40, "most": 75, "team": 0, "own": true, "broken": false, "forced": false});
+        assert_eq!(
+            said(own),
+            ["Your dam", "Holds back 40% of the river, 75% at most", "R: hold back more · F: let more through"]
+        );
+        let theirs = json!({"held": 40, "most": 75, "team": 1, "own": false, "broken": false, "takes": true});
+        assert_eq!(said(theirs)[2], "Your wheels lose by it. F: force it open");
+        let broken = json!({"held": 40, "team": 1, "own": false, "broken": true});
+        assert_eq!(said(broken), ["Team 1's dam", "Broken: it holds nothing until it stands again"]);
     }
 }

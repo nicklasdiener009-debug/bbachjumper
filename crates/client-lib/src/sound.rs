@@ -6,8 +6,8 @@ mod voices;
 use crate::draw::{state, Drawing, SHAFT};
 use alive::{toward, Alive};
 use ff_api::{
-    Box3, BuildKind, EntityId, Event, GearCode, HoundSign, PlayerCommand, PlayerId, RaiseSign, Solids, SpiderEnd,
-    VeinSign,
+    Box3, BuildKind, DamSign, EntityId, Event, GearCode, HoundSign, PlayerCommand, PlayerId, RaiseSign, Solids,
+    SpiderEnd, VeinSign,
 };
 use ff_base::Pos;
 use ff_client_core::c::{FfBlow, FfDoor, FfNote};
@@ -413,7 +413,7 @@ impl Listening {
     /// Hooves of horses that go, the wheels of carts, carts on rails and barges, and the water
     /// where a skiff is rowed or a horse swims.
     fn riding(&mut self, client: &Client) {
-        use ff_content::TransportKind::{Boat, Cart, HandCart, Hound, Mount, Rail, Skiff};
+        use ff_content::TransportKind::{Boat, Cart, HandCart, Hound, Mount, Rail, Skiff, SteamWagon};
         let own = client.vehicles().iter().map(|v| (v.entity.0, v.feet, f64::from(v.speed), v.kind));
         // Carts, trains and barges are heard where and while they are seen to go.
         let carts = client.carts().iter().map(|c| {
@@ -440,7 +440,7 @@ impl Listening {
             let rolls = match kind {
                 Some(Rail) => Some("rail_rolls"),
                 Some(Boat) => Some("barge_glides"),
-                Some(Cart | HandCart) => Some("wheel_rolls"),
+                Some(Cart | HandCart | SteamWagon) => Some("wheel_rolls"),
                 _ => None,
             };
             let (mut hoof, mut wheels) = self.rolling.get(&key).copied().unwrap_or((self.now, self.now));
@@ -965,6 +965,15 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                         RaiseSign::Stands {} => "Stands",
                     };
                     return Some((format!("RaiseSign.{sign}"), 0, Some(metres(&pos))));
+                }
+                Event::Dam { dam, sign, .. } => {
+                    let sign = match sign {
+                        DamSign::Set { .. } => "Set",
+                        DamSign::Forced { .. } => "Forced",
+                        DamSign::Broken {} => "Broken",
+                        DamSign::Drier { .. } => "Drier",
+                    };
+                    return Some((format!("DamSign.{sign}"), 0, place(client, dam)));
                 }
                 Event::Vein { entity, sign } => {
                     let sign = match sign {

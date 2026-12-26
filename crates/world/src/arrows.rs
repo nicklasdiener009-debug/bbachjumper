@@ -159,7 +159,7 @@ impl World {
         }
         let at = match first {
             Some(part) => along(from, to, part),
-            None if to.y <= self.map.height(to.x, to.z) => to,
+            None if to.y <= self.map.floor(to) => to,
             None => return false,
         };
         if let Some(id) = game {

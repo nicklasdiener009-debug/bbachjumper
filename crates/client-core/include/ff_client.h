@@ -874,6 +874,7 @@ enum {
     FF_BELT = 11, FF_LIFT = 12, FF_SPLITTER = 13, FF_MERGER = 14, FF_SORTER = 15, FF_PIPE = 16, FF_PUMP = 17,
     FF_SHAFT = 18, FF_GEARBOX = 19, FF_CART = 20, FF_RAIL = 21, FF_BOAT = 22, FF_MOUNT = 23, FF_HAND_CART = 24,
     FF_PIPE_CROSS = 25, FF_POST = 26, FF_CLUTCH = 27, FF_SKIFF = 28, FF_HOUND = 29,
+    FF_STEAM_WAGON = 30,
     FF_WALLS_AND_FLOORS = 31
 };
 
@@ -1093,13 +1094,15 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_HEEL = 23, /* a clockwork hound follows */
        FF_USE_STAY = 24, /* it stays */
        FF_USE_WIND = 25, /* its spring is wound up */
-       FF_USE_KNOCK = 26, /* on another team's floor: hollow means a cellar, whose goods go into the sack */
-       FF_USE_DIG = 27, /* a cellar under an own floor, while crouching */
-       FF_USE_WIND_GUARD = 28, /* an own clockwork guard, with the winding key in the bag */
-       FF_USE_LET_GO = 29, /* while steering a clockwork spider: it waits, and one is back in the own body */
-       FF_USE_CATCH = 30, /* another team's clockwork spider that runs */
-       FF_USE_TAKE_APART = 31, /* one that has stopped */
-       FF_USE_PICK_UP_SPIDER = 32 /* one of the own team, into the bag */ };
+       FF_USE_CAGE_DOWN = 26, /* rides the cage of a mine down a level */
+       FF_USE_CAGE_UP = 27, /* rides it up */
+       FF_USE_KNOCK = 28, /* on another team's floor: hollow means a cellar, whose goods go into the sack */
+       FF_USE_DIG = 29, /* a cellar under an own floor, while crouching */
+       FF_USE_WIND_GUARD = 30, /* an own clockwork guard, with the winding key in the bag */
+       FF_USE_LET_GO = 31, /* while steering a clockwork spider: it waits, and one is back in the own body */
+       FF_USE_CATCH = 32, /* another team's clockwork spider that runs */
+       FF_USE_TAKE_APART = 33, /* one that has stopped */
+       FF_USE_PICK_UP_SPIDER = 34 /* one of the own team, into the bag */ };
 
 typedef struct FfHands {
     uint32_t size;

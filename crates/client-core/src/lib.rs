@@ -45,9 +45,9 @@ pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Run, Section, Setting, Unread,
 };
 pub use ff_protocol::{
-    BodyNews, CallSeen, Delivery, Doing, FindSeen, MarkSeen, MarketGood, MarketNews, Mate, Moving, Offer, RaidAttack,
-    RaidLoot, RaidReport, RaidSight, RaidTaker, SignSeen, SignSold, SpiderSeen, SwordDoing, TeamNews, TeamShare,
-    VillageNews, WallStoreSeen, BUILT_SQUARE_M,
+    BodyNews, CallSeen, DamSeen, DamTouch, Delivery, Doing, FindSeen, MarkSeen, MarketGood, MarketNews, Mate, Moving,
+    Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, RaidTaker, SignSeen, SignSold, SpiderSeen, SwordDoing,
+    TeamNews, TeamShare, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M,
 };
 pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
@@ -916,6 +916,21 @@ impl Client {
     /// What the own team is raising, in sight. `PlayerCommand::Raise` goes on with it.
     pub fn outlines(&self) -> &BTreeMap<EntityId, Outline> {
         &self.view.outlines
+    }
+    /// The Mill Dams it knows of, and the own wheels that they touch.
+    pub fn dams(&self) -> &BTreeMap<EntityId, DamSeen> {
+        &self.view.dams
+    }
+    pub fn wheels(&self) -> &BTreeMap<EntityId, WheelSeen> {
+        &self.view.wheels
+    }
+    /// So much a Mill Dam can hold back, in percent.
+    pub fn dam_most(&self) -> u8 {
+        self.view.dam_most()
+    }
+    /// Whether this is a Mill Dam.
+    pub fn is_dam(&self, entity: EntityId) -> bool {
+        self.view.is_dam(entity)
     }
     /// Whether machines and parts of houses are raised by hand here, so that nobody has to pay before placing.
     pub fn raises(&self) -> bool {

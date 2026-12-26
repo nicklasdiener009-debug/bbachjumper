@@ -40,7 +40,7 @@ fn one_builds_the_fire_and_the_other_throws_the_water() {
     let start = s.players[ada].client.me().pos;
     let content = s.content.clone();
     let ore = |d: &ff_terrain::OrePlace| content.resource(d.resource).unwrap().item == iron;
-    let places = s.map.deposits().filter(|(_, d)| ore(d)).map(|(_, d)| d.pos);
+    let places = s.map.surface_deposits().filter(|(_, d)| ore(d)).map(|(_, d)| d.pos);
     let vein = places.min_by_key(|p| p.distance2(start)).unwrap();
 
     s.conjure(ada, &["oak_log", "plank"]);
@@ -110,7 +110,7 @@ fn water_works_for_two() {
     let clay = s.players[ada].item("clay");
     let found = s.content.clone();
     let of_clay = |d: &ff_terrain::OrePlace| found.resource(d.resource).unwrap().item == clay;
-    let places = s.map.deposits().filter(|(_, d)| of_clay(d)).map(|(_, d)| d.pos);
+    let places = s.map.surface_deposits().filter(|(_, d)| of_clay(d)).map(|(_, d)| d.pos);
     let vein = places.min_by_key(|p| p.distance2(start)).unwrap();
     for who in [ada, bob] {
         walk_to(&mut s, who, vein.plus(Pos::new(0, 0, -5000)));

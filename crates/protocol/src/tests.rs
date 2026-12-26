@@ -565,6 +565,18 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             vec![63, 1, 2, 1, 4, 2, 0, 0, 3, 50, 200, 1],
         ),
         (
+            Dams {
+                dams: vec![DamSeen { dam: EntityId(3), team: TeamId(1), held: 75, forced_until: 200 }],
+                wheels: vec![WheelSeen {
+                    wheel: EntityId(4),
+                    percent: 30,
+                    by: vec![DamTouch { dam: EntityId(3), team: TeamId(1), helps: false, percent: 70 }],
+                }],
+            },
+            Reliable,
+            vec![67, 1, 3, 1, 75, 200, 1, 1, 4, 30, 1, 3, 1, 0, 70],
+        ),
+        (
             Voice { player: PlayerId(4), here: true, mate: false, number: 2, name: "a".into(), sound: vec![9] },
             Lossy,
             vec![60, 4, 1, 0, 2, 1, 97, 1, 9],

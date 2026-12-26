@@ -26,5 +26,12 @@
 	"sign.unknown": "the mark of another team",
 	"notebook.roots": "Where the trouble begins",
 	"notebook.root": "{root}: {state}",
-	"notebook.root_holds": "{line}. Holds up {n} more"
+	"notebook.root_holds": "{line}. Holds up {n} more",
+	"glance.dam.own": "Your dam",
+	"glance.dam.theirs": "Team {team}'s dam",
+	"glance.dam.held": "Holds back {n}% of the river, {of}% at most",
+	"glance.dam.broken": "Broken: it holds nothing until it stands again",
+	"glance.dam.forced": "Forced open: it cannot be closed for a while",
+	"glance.dam.keys": "{up}: hold back more · {down}: let more through",
+	"glance.dam.force": "Your wheels lose by it. {down}: force it open"
 }

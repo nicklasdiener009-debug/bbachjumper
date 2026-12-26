@@ -118,7 +118,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
     // Now and then the hour that is really coming.
     let hour = w.raids().next_hour().filter(|_| yes).map_or(amount, |h| h.0);
     let clock = ClockId(rng.below(4) as u16);
-    match rng.below(78) {
+    match rng.below(79) {
         0 => C::Place {
             kind: BuildKind::Machine { id: MachineId(any(rng, c.machines.len())) },
             pos,
@@ -215,6 +215,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         74 => C::SteerSpider { on: yes && rng.below(3) == 0 },
         75 => C::TakeSpider { spider: PlayerId(SPIDERS + rng.below(6) as u32) },
         76 => C::Arrange { entity: yes.then_some(entity), order: known.clone() },
+        77 => C::Sluice { dam: entity, held: small * 5 },
         _ => match small {
             0 => C::AcceptOrder { market: entity, item },
             1 => C::DeliverOrder { market: entity, item, amount },

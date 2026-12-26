@@ -86,6 +86,9 @@ fn mood(what: &str) -> Mood {
         | "flood_higher"
         | "drowning"
         | "wall_broken"
+        | "dam_forced"
+        | "dam_broken"
+        | "dam_drier"
         | "sign_stored"
         | "sign_carried"
         | "sign_worn"
@@ -101,7 +104,7 @@ fn mood(what: &str) -> Mood {
         | "trip_home" | "find_foretold" | "find_fell" | "find_ours" | "call_foretold" | "call_began" | "call_ours"
         | "vein_glows" | "vein_cracked" | "vein_heart" | "flood_full" | "flood_done" | "logs_landed" | "skill"
         | "breach" | "floor_hollow" | "guard_rises" | "sign_back" | "spider_here" | "spider_learned"
-        | "contest_ours" => Mood::Good,
+        | "contest_ours" | "dam_opened" | "dam_breached" => Mood::Good,
         _ if what.starts_with("ranked_") => Mood::Good,
         _ => Mood::Plain,
     }

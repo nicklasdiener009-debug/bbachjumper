@@ -521,7 +521,7 @@ impl World {
         if let Some(stone) = self.homing_stone(team) {
             let beside = [(0, BESIDE_MM), (BESIDE_MM, 0), (0, -BESIDE_MM), (-BESIDE_MM, 0)].map(|(x, z)| {
                 let (x, z) = (stone.x + x, stone.z + z);
-                Pos::new(x, stone.y.max(self.map.height(x, z)), z)
+                Pos::new(x, stone.y.max(self.map.floor(Pos::new(x, stone.y, z))), z)
             });
             let free = beside.into_iter().find(|pos| self.is_free(*pos));
             self.players.put(player, free.unwrap_or(beside[0]));

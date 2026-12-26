@@ -181,6 +181,7 @@ impl Door for Real<'_> {
             }
             answer["wound"] = json!(entity(question).is_some_and(|e| self.client.wound().contains(&e)));
             answer["why"] = entity(question).map_or(Value::Null, |e| glance::why(self.client, e));
+            answer["river"] = entity(question).map_or(Value::Null, |e| glance::river(self.client, e));
             fit_to_this_world(&mut answer, self.client, entity(question));
             if answer["machine"] == GATE {
                 answer["gate"] = gate(self.client);
@@ -586,7 +587,9 @@ pub(crate) fn screens(language: &str) -> Result<Screens, String> {
 /// What never moves on the map.
 fn land(client: &Client) -> map::Land {
     let (content, land) = (client.content(), client.land());
-    let ore = land.deposits().filter_map(|(_, d)| {
+    // The veins of the mines lie under the sites and are not on the map.
+    let above = |p: ff_base::Pos| ff_api::Ground::storey(&**land, p) == 0;
+    let ore = land.deposits().filter(|(_, d)| above(d.pos)).filter_map(|(_, d)| {
         let item = content.item(content.resource(d.resource)?.item)?.id.clone();
         Some(map::Ore { item, purity: d.purity_pct.into(), x: metres(d.pos.x), z: metres(d.pos.z) })
     });
@@ -596,7 +599,7 @@ fn land(client: &Client) -> map::Land {
     let regions = land.regions().iter().zip(1u8..).filter_map(|(id, number)| {
         let home = (0..land.sites()).filter_map(|i| land.site(SiteId(i))).find(|s| s.region == number)?;
         // What is dug in this region and not in every other.
-        let own = land.deposits().filter_map(|(_, d)| {
+        let own = land.deposits().filter(|(_, d)| above(d.pos)).filter_map(|(_, d)| {
             let site = land.site(land.site_at(d.pos.x, d.pos.z))?;
             let resource = content.resource(d.resource).filter(|r| !r.basic && site.region == number)?;
             Some(content.item(resource.item)?.id.clone())
@@ -1588,7 +1591,9 @@ fn vehicle(client: &Client, cart: &ff_client_core::Cart) -> Value {
 
 /// How rich the vein under a machine is that digs; 100 for every other.
 fn richness(client: &Client, machine: &Machine, pos: ff_base::Pos) -> f64 {
-    let fits = client.land().deposits().filter(|(_, d)| machine.extracts.contains(&d.resource));
+    let level = |p: ff_base::Pos| ff_api::Ground::storey(&**client.land(), p);
+    let fits =
+        client.land().deposits().filter(|(_, d)| machine.extracts.contains(&d.resource) && level(d.pos) == level(pos));
     let flat = ff_base::Pos { y: 0, ..pos };
     let near = fits.min_by_key(|(id, d)| (ff_base::Pos { y: 0, ..d.pos }.distance2(flat), *id));
     near.map_or(100.0, |(_, d)| d.purity_pct.into())

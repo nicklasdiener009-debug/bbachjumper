@@ -56,6 +56,8 @@ const VEINS: u32 = 49;
 const OUTLINES: u32 = 51;
 /// Logs on their way down a river. Only there when there are some.
 const DRIFTS: u32 = 53;
+/// The sluices of the Mill Dams. Only there when one holds water back, or a team was told of one.
+const DAMS: u32 = 61;
 const TRIPS: u32 = 12;
 const ROUND: u32 = 14;
 const GUESTS: u32 = 30;
@@ -129,7 +131,7 @@ const SPIDERS: u32 = 70;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 54] = [
+const LAYOUTS: [(u32, u16); 55] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -181,6 +183,7 @@ const LAYOUTS: [(u32, u16); 54] = [
     (DEEDS, 1),
     (CLOCK_HOUNDS, 1),
     (SEASONS, 1),
+    (DAMS, 1),
     (HIDDEN, 1),
     (SIGNS, 1),
     (SPIDERS, 1),
@@ -281,6 +284,7 @@ impl World {
             self.has_deeds(),
             !self.clock_hounds.is_empty(),
             !self.seasons.is_empty(),
+            !self.dams.is_empty(),
             !self.wound.is_empty() || !self.cellars.is_empty() || !self.takers.is_empty(),
             !self.signs.is_empty(),
             !self.spiders.is_empty(),
@@ -363,6 +367,7 @@ impl World {
             VEINS => self.veins.put(out),
             OUTLINES => self.outlines.put(out),
             DRIFTS => self.drifts.put(out),
+            DAMS => self.dams.put(out),
             WAKING => self.waking.put(out),
             _ => self.factory.write_site(SiteId(site), out),
         }
@@ -426,6 +431,7 @@ impl World {
         let veins = parts.remove(&(VEINS, 0));
         let outlines = parts.remove(&(OUTLINES, 0));
         let drifts = parts.remove(&(DRIFTS, 0));
+        let dams = parts.remove(&(DAMS, 0));
         let waking = parts.remove(&(WAKING, 0));
         let mut part =
             |id: u32, instance: u32| parts.remove(&(id, instance)).ok_or(format!("section {id}/{instance} is missing"));
@@ -635,6 +641,12 @@ impl World {
             world.drifts = read("drifts", bytes, names, Wire::get)?;
             if !world.drifts_fit() {
                 return Err("drifts: not possible".into());
+            }
+        }
+        if let Some(bytes) = dams {
+            world.dams = read("dams", bytes, names, Wire::get)?;
+            if world.dams.is_empty() || !world.dams_fit() {
+                return Err("dams: not possible".into());
             }
         }
         if let Some(bytes) = veins {

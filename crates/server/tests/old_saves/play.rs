@@ -451,7 +451,7 @@ impl Weak {
 fn saw_mill(s: &mut Script, who: PlayerId) -> (DepositId, (i32, i32)) {
     let log = s.item("oak_log");
     let here = s.pos(who);
-    let groves = s.map.deposits().filter(|(_, d)| s.content.resource(d.resource).unwrap().item == log);
+    let groves = s.map.surface_deposits().filter(|(_, d)| s.content.resource(d.resource).unwrap().item == log);
     let (deposit, grove) = groves.map(|(id, d)| (id, d.pos)).min_by_key(|(_, p)| p.distance2(here)).unwrap();
     let (x, z) = (grove.x, grove.z - 4 * M);
     s.walk(who, x + 9 * M, z + 8 * M);
