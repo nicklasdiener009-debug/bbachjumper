@@ -368,7 +368,7 @@ pub fn piece(p: &Painter, powder: egui::TextureId, name: &str, on: Rect) {
         "field" => under(0.45),
         "card_hot" => chalked(on.bottom() - 3.0),
         "slot_hot" => chalked(on.bottom() - 2.0),
-        "slot" | "slot_empty" | "slot_bad" | "track" => {
+        "slot" | "slot_empty" | "slot_bad" => {
             let strength = if name == "slot_empty" { 0.25 } else { 0.55 };
             let y = on.bottom() - 1.0;
             let colour = faded(if name == "slot_bad" { rgb(0xEC8464) } else { BONE }, strength);
@@ -377,7 +377,6 @@ pub fn piece(p: &Painter, powder: egui::TextureId, name: &str, on: Rect) {
                 line(p, pos2(x, y - 5.0), pos2(x, y + 1.0), 1.0, colour, false);
             }
         }
-        "sunk" => {}
         "leaf" => soft(0.82),
         "ribbon_bad" => {
             soft(0.9);

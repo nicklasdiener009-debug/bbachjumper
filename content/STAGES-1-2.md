@@ -6,8 +6,6 @@ Made by `guide.py` from the data. Do not edit by hand. All numbers are starting 
 
 ## Stage 1: Settlement
 
-*Set up your first works and deliver the foundations of the Clock House.*
-
 Target: 10 hours for a team of 4. Ends with delivering 300 Foundation Course, 600 Braced Frame.
 
 Delivery made in 2 hours: 3 Joiner's Bench, 2 Shaping Bench, 1 Smelting Hearth, 1 Draught Kiln. Power 53 kW. Raw a minute: 22 Oak Log, 16 Iron Ore, 9 Limestone, 9 Clay, 5 Sand.
@@ -359,8 +357,6 @@ The first great delivery. Don't make it by hand. Work out what it needs a minute
 | Builder's Hoist | Joiner's Bench | 1.5 Windlass, 3 Braced Frame | 1.5 Builder's Hoist |
 
 ## Stage 2: Walls and Workshops
-
-*Raise the walls and vaults of the Clock House.*
 
 Target: 13 hours for a team of 4. Ends with delivering 2,000 Foundation Course, 1,600 Vault Rib, 800 Leaded Roof Truss, 240 Tower Crane.
 

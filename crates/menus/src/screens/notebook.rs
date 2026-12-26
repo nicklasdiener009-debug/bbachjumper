@@ -1,15 +1,14 @@
-//! The notebook: one page with the lesson of each step taken, what each stage is for, the
-//! factory as it stands and the achievements.
+//! The notebook: a page with the rule for each step taken, the achievements, and the factory as
+//! it stands.
 
 use crate::kit::*;
 use crate::look::*;
+use crate::measured;
 use crate::record::{Record, KEPT};
 use crate::{Door, Next};
-use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Stroke, Ui, Vec2};
+use egui::{vec2, Align2, Color32, Rect, Sense, Stroke, Ui, Vec2};
 use serde_json::{json, Value};
 
-/// How the page is found that tells what a stage is for.
-const STAGE: &str = "stage:";
 /// The page about the factory as it stands.
 const FACTORY: &str = "factory";
 const AWARDS: &str = "awards";
@@ -43,12 +42,10 @@ impl Notebook {
     pub fn show(&mut self, ui: &mut Ui, kit: &Kit, record: &Record) -> Next {
         let w = kit.window(ui, &kit.say("notebook.title"), vec2(1080.0, 664.0));
         let mut room = w.room;
-        let left = cut_left(&mut room, 288.0);
+        // The second column of the menus starts 376 to the right of the first.
+        let left = cut_left(&mut room, 300.0);
         self.contents(ui, kit, left);
-        let x = room.left() + 2.0;
-        ui.painter().vline(x, room.y_range(), Stroke::new(1.0, SOFT.gamma_multiply(0.3)));
-        room.min.x += 34.0;
-        room.max.x -= 24.0;
+        room.min.x = left.left() + 376.0;
         self.page(ui, kit, record, room);
         if w.closed {
             Next::Close
@@ -74,7 +71,6 @@ impl Notebook {
                     ui.add_space(4.0);
                     kit.heading(ui, &kit.words.name("stage", stage));
                     ui.spacing_mut().item_spacing.y = 2.0;
-                    self.row(ui, kit, &format!("{STAGE}{stage}"), &kit.say("notebook.beginning"), &mut chosen);
                 }
                 let id = text_of(&page["unlock"]);
                 self.row(ui, kit, id, &kit.words.name("unlock", id), &mut chosen);
@@ -87,19 +83,12 @@ impl Notebook {
     }
 
     fn row(&self, ui: &mut Ui, kit: &Kit, id: &str, words: &str, chosen: &mut Option<String>) {
-        let (on, r) = ui.allocate_exact_size(vec2(ui.available_width() - 6.0, 31.0), Sense::click());
+        let (on, _) = ui.allocate_exact_size(vec2(ui.available_width() - 6.0, 31.0), Sense::hover());
         let hot = id == self.chosen;
-        let near = r.hovered() || r.has_focus();
-        let p = ui.painter();
-        if hot || near {
-            p.rect_filled(on, 3.0, GOLD.gamma_multiply(if hot { 0.17 } else { 0.07 }));
-        }
-        if hot {
-            p.rect_filled(Rect::from_min_size(on.min, vec2(3.0, on.height())), 1.0, GOLD);
-        }
-        let weight = if hot { Weight::Bold } else { Weight::Regular };
-        kit.write_in(p, on.min + vec2(13.0, 5.0), on.width() - 18.0, words, BODY, TEXT, weight);
-        kit.speak(&r, words, true);
+        let kind = if hot { Card::Chosen } else { Card::Plain };
+        let r = kit.entry(ui, on, ui.scope_id().with(id), words, kind);
+        let (weight, ink) = if hot { (Weight::Bold, measured::BONE) } else { (Weight::Regular, measured::DIM) };
+        kit.write_in(ui.painter(), on.min + vec2(13.0, 5.0), on.width() - 18.0, words, BODY, ink, weight);
         if hot && !self.seen && id != FACTORY && id != AWARDS {
             r.scroll_to_me(Some(egui::Align::Center));
         }
@@ -123,25 +112,12 @@ impl Notebook {
                 kit.text(ui, kit.say("notebook.empty"), BODY, SOFT, Weight::Regular);
                 return;
             }
-            let headline = |ui: &mut Ui, words: &str| {
-                let (on, _) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::hover());
-                let p = ui.painter();
-                kit.write(p, on.left_center(), Align2::LEFT_CENTER, words, 38.0, HEAD, Weight::Title);
-                p.hline(on.x_range(), on.bottom(), Stroke::new(1.0, HEAD.gamma_multiply(0.35)));
-                ui.add_space(8.0);
-            };
-            if let Some(stage) = self.chosen.strip_prefix(STAGE) {
-                headline(ui, &kit.words.name("stage", stage));
-                kit.text(ui, kit.words.text("stage", stage, "goal"), BODY, TEXT, Weight::Regular);
-                return;
-            }
-            headline(ui, &kit.words.name("unlock", &self.chosen));
-            let lesson = kit.words.text("unlock", &self.chosen, "lesson").to_owned();
-            let wide = ui.available_width() - 6.0;
-            let galley = ui.painter().layout(lesson, Weight::Regular.font(19.0), TEXT, wide - 40.0);
-            let (on, _) = ui.allocate_exact_size(vec2(wide, galley.size().y + 30.0), Sense::hover());
-            kit.look.plate(ui.painter(), "sunk", on);
-            ui.painter().galley(pos2(on.left() + 20.0, on.top() + 14.0), galley, TEXT);
+            let name = kit.words.name("unlock", &self.chosen);
+            kit.text(ui, name, measured::PLACE, HEAD, Weight::Fell);
+            ui.add_space(8.0);
+            let lesson = kit.words.text("unlock", &self.chosen, "lesson");
+            ui.set_max_width(ui.available_width().min(560.0));
+            kit.text(ui, lesson, BIG, TEXT, Weight::Regular);
         });
     }
 
@@ -156,22 +132,24 @@ impl Notebook {
         for a in all {
             let id = text_of(&a["id"]);
             let done = a["have"] == a["need"];
-            let (on, r) = ui.allocate_exact_size(vec2(ui.available_width() - 8.0, 58.0), Sense::hover());
+            let (on, r) = ui.allocate_exact_size(vec2(ui.available_width() - 14.0, 66.0), Sense::hover());
             let p = ui.painter();
-            kit.look.plate(p, if done { "card_hot" } else { "card_off" }, on.shrink(2.0));
-            let under = if done { GOLD } else { SOFT.gamma_multiply(0.5) };
-            crate::fine::gear(p, on.left_center() + vec2(30.0, 0.0), 15.0, under, crate::fine::PLATE);
             let name = kit.say(&format!("award.{id}"));
-            let x = on.left() + 62.0;
             let colour = if done { HEAD } else { SOFT };
-            kit.write_in(p, pos2(x, on.top() + 8.0), on.width() - 160.0, &name, BODY, colour, Weight::Bold);
+            kit.write_in(p, on.min, on.width() - 110.0, &name, measured::ITEM, colour, Weight::Fell);
             let about = kit.say(&format!("award.{id}.about"));
-            kit.write_in(p, pos2(x, on.top() + 32.0), on.width() - 160.0, &about, SMALL, SOFT, Weight::Regular);
+            kit.write_in(p, on.min + vec2(0.0, 27.0), on.width(), &about, SMALL, SOFT, Weight::Regular);
             if !done {
                 let n = kit.words.have_of_need(num(&a["have"]), num(&a["need"]));
-                let at = on.right_center() - vec2(16.0, 0.0);
-                kit.write(p, at, Align2::RIGHT_CENTER, &n, BODY, SOFT, Weight::Medium);
+                kit.write(p, on.right_top(), Align2::RIGHT_TOP, &n, BODY, SOFT, Weight::Medium);
             }
+            // A tick for every one it takes, as long as they can be told apart.
+            let need = num(&a["need"]).max(1.0);
+            let parts = if need <= 30.0 { need as usize } else { 1 };
+            let from = on.left_top() + vec2(0.0, 52.0);
+            measured::rule(p, from, on.width(), parts, 5.0, 0.45, false);
+            let part = (num(&a["have"]) / need).clamp(0.0, 1.0) as f32;
+            measured::chalk(kit, p, from, from + vec2(on.width() * part, 0.0), measured::STROKE, 1.0);
             kit.speak(&r, &name, true);
         }
     }
@@ -280,8 +258,9 @@ fn force_graph(ui: &mut Ui, kit: &Kit, record: &Record) {
     kit.text(ui, words.clone(), BODY, if used > given { BAD } else { TEXT }, Weight::Medium);
     let (on, r) = ui.allocate_exact_size(vec2(ui.available_width() - 8.0, 120.0), Sense::hover());
     kit.speak(&r, &words, true);
-    kit.look.plate(ui.painter(), "sunk", on);
-    let inner = on.shrink2(vec2(10.0, 10.0));
+    let inner = on.shrink2(vec2(0.0, 10.0));
+    // A tick for every minute.
+    measured::rule(ui.painter(), inner.left_bottom(), inner.width(), 10, 5.0, 0.45, false);
     let top = record.force.iter().fold(1.0f32, |top, (u, g)| top.max(*u).max(*g));
     // The newest stands at the right; an empty left is time not seen yet.
     let line = |of: fn(&(f32, f32)) -> f32, colour| {

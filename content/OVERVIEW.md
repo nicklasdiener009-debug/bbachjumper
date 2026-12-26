@@ -80,9 +80,9 @@ Each tier is paid in the materials it shows:
 
 Bronze and not brass for the third tier, because brass is first made in stage 4.
 
-## Texts
+## No story
 
-The game tells no story. Every unlock of the path has a lesson and tasks, and every stage one plain line saying what it is for; `extras.py` fails when one is missing or too long.
+The game tells no story: no story pages, no stage introductions or endings, and descriptions say only what a thing is for. `extras.py` wants a lesson and tasks for every unlock of the path.
 
 ## Machine parts you choose (details not confirmed)
 
@@ -180,5 +180,5 @@ Floor, stairs, post, wall and door in timber from the first unlock and in stone 
 
 - Playtime: `source/scale.json`.
 - Regions and trade: `source/regions.json`.
-- Machine parts: `source/parts.txt`. Expedition rewards: `source/loot.json`. Guild clocks: `source/guild_clocks.json` and `source/guild_clocks.txt`. Small teams: `source/team_sizes.json`. English texts: `source/texts_en.txt`, `source/texts_en_3_5.txt` and `source/story_en.txt`.
+- Machine parts: `source/parts.txt`. Expedition rewards: `source/loot.json`. Guild clocks: `source/guild_clocks.json` and `source/guild_clocks.txt`. Small teams: `source/team_sizes.json`. English texts: `source/texts_en.txt` and `source/texts_en_3_5.txt`.
 - After a change, run `check_all.sh` (builds and checks everything in about 25 seconds) and `guide.py`. Never edit `data/` by hand; the tables in `source/` are the original.

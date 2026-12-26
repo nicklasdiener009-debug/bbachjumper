@@ -1,5 +1,5 @@
 extends UiWindow
-## The notebook: one page with the lesson of each step taken, and what each stage is for.
+## The notebook: a page with the rule for each step taken.
 
 var _pages: Array = []
 var _chosen := ""
@@ -42,7 +42,6 @@ func refresh() -> void:
 		if p["stage"] != stage:
 			stage = p["stage"]
 			_list.add_child(Kit.heading(Words.name_of("stage", stage)))
-			_list.add_child(_row("stage:" + stage, Words.say("notebook.beginning")))
 		var row := _row(p["unlock"], Words.name_of("unlock", p["unlock"]))
 		_list.add_child(row)
 		if p["unlock"] == _chosen:
@@ -65,11 +64,6 @@ func _row(id: String, words: String) -> Button:
 
 func _write() -> void:
 	Kit.clear(_page)
-	if _chosen.begins_with("stage:"):
-		var stage := _chosen.trim_prefix("stage:")
-		_page.add_child(_headline(Words.name_of("stage", stage)))
-		_page.add_child(Kit.text(Words.text_of("stage", stage, "goal"), 19))
-		return
 	if _chosen.is_empty():
 		_page.add_child(Kit.text(Words.say("notebook.empty"), Look.BODY, Look.INK_SOFT))
 		return

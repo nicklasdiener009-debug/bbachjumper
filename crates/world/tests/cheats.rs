@@ -117,7 +117,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
     // Now and then the hour that is really coming.
     let hour = w.raids().next_hour().filter(|_| yes).map_or(amount, |h| h.0);
     let clock = ClockId(rng.below(4) as u16);
-    match rng.below(75) {
+    match rng.below(76) {
         0 => C::Place {
             kind: BuildKind::Machine { id: MachineId(any(rng, c.machines.len())) },
             pos,
@@ -197,7 +197,8 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         62 => C::Mend { item },
         63 | 64 => C::RobStore { store: entity },
         65 => C::SetLook { look: Look::from_bytes([small, rng.below(256) as u8, small]).unwrap_or_default() },
-        66 => C::CallHorse {},
+        66 if yes => C::CallHorse {},
+        66 => C::Heel { hound: entity },
         67 => {
             let (mut feet, reach) = (vec![], Pos::new(4000, 4000, 4000));
             let low = me.pos.plus(Pos::new(-4000, -4000, -4000));
@@ -208,8 +209,9 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         69 => C::Quench { fire: entity },
         70 => C::Raise { outline: entity },
         71 => C::Release { entity },
-        73 => C::TreatMate { mate: PlayerId(rng.below(8) as u32) },
         72 => C::WakeAt { bed: yes.then_some(entity) },
+        73 => C::Arrange { entity: yes.then_some(entity), order: known.clone() },
+        74 => C::TreatMate { mate: PlayerId(rng.below(8) as u32) },
         _ => match small {
             0 => C::AcceptOrder { market: entity, item },
             1 => C::DeliverOrder { market: entity, item, amount },

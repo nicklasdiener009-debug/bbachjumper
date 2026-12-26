@@ -6,8 +6,6 @@ Made by `guide.py` from the data. Do not edit by hand. All numbers are starting 
 
 ## Stage 3: Windows and Books
 
-*Give the Clock House its windows and a library.*
-
 Target: 18 hours for a team of 4. Ends with delivering 1,200 Leaded Roof Truss, 72 Rose Window, 60 Scribes' Library, 72 Fountain Works, 120 Tracker's Tea.
 
 Delivery made in 2 hours: 36 Grand Workshop, 20 Shaping Bench, 15 Boiling Vat, 13 Crucible Furnace, 13 Draught Kiln, 12 Joiner's Bench, 7 Smelting Hearth, 6 Trip Mill, 4 Weaving Shed, 4 Printing House, 1 Alchemist's Still, 1 Stock Pen, 1 Copper Kitchen. Power 2,774 kW. Raw a minute: 2673 l Water, 324 Oak Log, 273 Lead Ore, 191 l Rock Oil, 189 Iron Ore, 133 Sand, 129 Coal, 94 Flax, 84 Limestone, 77 Copper Ore, 64 Clay, 60 Wool, 35 Madder Root, 27 Woad Leaf, 26 Raw Hide, 24 Tin Ore, 15 Silk Cocoon, 12 Brimstone, 2 Wild Herbs.
@@ -336,8 +334,6 @@ The third great delivery. Each piece is a very large job, so fill the stores in 
 
 ## Stage 4: Bells and Clocks
 
-*Make the bells and clockwork for the clock tower.*
-
 Target: 24 hours for a team of 4. Ends with delivering 4,000 Printed Book, 80 Church Organ, 60 Tower Clock, 60 Choir Screen, 80 Road Hamper.
 
 Delivery made in 2 hours: 127 Grand Workshop, 86 Shaping Bench, 51 Joiner's Bench, 45 Smelting Hearth, 36 Crucible Furnace, 35 Draught Kiln, 31 Boiling Vat, 20 Masters' Hall, 19 Trip Mill, 18 Great Blast Works, 17 Carving Shop, 14 Clockwork Assembler, 6 Alchemist's Still, 6 Printing House, 5 Weaving Shed, 1 Copper Kitchen, 1 Stock Pen, 1 Bedded Field. Power 32,865 kW. Raw a minute: 4966 l Water, 2481 l Rock Oil, 902 Oak Log, 881 Copper Ore, 686 Coal, 639 Lead Ore, 525 Tin Ore, 494 Iron Ore, 399 Flax, 210 Clay, 182 Limestone, 107 Sand, 105 Marble, 87 Calamine, 80 Gold Ore, 70 Raw Hide, 45 Brimstone, 25 Woad Leaf, 25 Wool, 21 Madder Root, 8 Cinnabar, 2 Wild Herbs, 2 Barley.
@@ -519,6 +515,7 @@ A clock movement is small, but its list of parts is long. Few of them take much 
 
 - **Costs:** 200 Gilded Panel, 1,000 Crucible Steel, 2,000 Bronze Bar
 - **To pay in 20 minutes:** 7 Crucible Furnace, 4 Smelting Hearth, 4 Draught Kiln, 2 Great Blast Works, 2 Grand Workshop, 2 Boiling Vat, 1 Carving Shop, 1 Shaping Bench, 1 Trip Mill, 1 Alchemist's Still, 1 Joiner's Bench (1,051 kW)
+- **Transport, Clockwork Hound:** 1 Folded Hound; 8.5 m a second, 8 places
 - **To build, Great Orrery:** 250 Keepsake, 20 Crucible Steel, 4 Clock Movement; 1,500 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
@@ -531,6 +528,7 @@ A clock movement is small, but its list of parts is long. Few of them take much 
 | Fusee Drive | Grand Workshop | 2.5 Fusee Chain, 2.5 Mainspring, 5 Brass Tube | 2.5 Fusee Drive |
 | Verge Escapement | Grand Workshop | 5 Clock Gear, 5 Hardened Pinion, 7.5 Silver Wire, 2.5 Coiled Spring | 5 Verge Escapement |
 | Clock Movement | Grand Workshop | 4.5 Clock Gearing, 1.5 Verge Escapement, 3 Fusee Drive, 3 Bronze Bearing | 1.5 Clock Movement |
+| Folded Hound | Grand Workshop | 0.5 Clock Movement, 1 Mainspring, 3 Meshed Gear Pair, 4 Brass Sheet | 0.5 Folded Hound |
 
 ### 4.11 Organ Pipes
 
@@ -672,8 +670,6 @@ The fourth great delivery. A Masters' Hall takes whole products as if they were 
 | Striking Heart | Grand Workshop | 0.6 Pumped Heart, 1.2 Clock Movement, 6 Crucible Steel, 1.2 Gilded Panel | 0.6 Striking Heart |
 
 ## Stage 5: The Clock of Heavens
-
-*Build the Clock of Heavens to finish the game.*
 
 Target: 35 hours for a team of 4. Ends with delivering 110 Planetary Gearing, 110 Zodiac Dial, 110 Automaton Procession, 84 Heavens Movement, 170 Infirmary Hamper.
 

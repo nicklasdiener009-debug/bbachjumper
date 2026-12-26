@@ -1,5 +1,5 @@
 [
-  {"id": "clockmakers_chest", "name": "The Clockmaker's Chest", "parts": 4, "drawings": 3, "stays_minutes": 60, "description": "A lost chest, full of drawings."},
+  {"id": "clockmakers_chest", "name": "The Clockmaker's Chest", "parts": 4, "drawings": 3, "stays_minutes": 60, "description": "A chest full of drawings."},
   {"id": "fallen_star", "name": "The Fallen Star", "parts": 10, "drawings": 1, "stays_minutes": 45, "description": "Iron from the sky, and rare parts forged from it."},
   {"id": "lost_caravan", "name": "The Lost Caravan", "parts": 14, "drawings": 1, "stays_minutes": 60, "description": "Wagons that never arrived, still loaded."}
 ]

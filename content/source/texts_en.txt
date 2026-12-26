@@ -83,7 +83,7 @@ item.builders_hoist.description | Lifts stone higher than any ladder. Tower cran
 item.cut_gear.description | A steel gear with clean teeth, twelve or a multiple of it.
 item.gear_pair.description | Two gears made for each other. Please don't separate them.
 item.bronze_bearing.description | A smooth ring that lets a shaft spin without wearing itself out.
-item.gearbox.description | Gears, bearings and belting in one closed case. Each hall used to build half and blame the other half.
+item.gearbox.description | Gears, bearings and belting in one closed case.
 item.goods_cart.description | Four wheels and a flat floor. Add a horse and a road.
 item.roof_truss.description | A leaded frame that spans a great hall without one pillar in the way.
 item.tower_crane.description | Stands on a tower and builds a taller one. A whole factory's work in one piece.
@@ -109,12 +109,12 @@ item.glass_batch.description | Sand and potash, mixed and ready to melt.
 item.glass_pane.description | Clear enough to look through, if you don't mind bubbles.
 item.glass_jar.description | A small jar with a wide mouth. Keeps salve and wine where they belong.
 item.paper_pulp.description | Old linen beaten to porridge. It will be a page one day.
-item.paper.description | Made from rags. Anyone can read what is written on it.
+item.paper.description | Made from rags.
 item.axle_grease.description | Pitch and lime, stirred until slippery. Greased gears run faster for the same force.
 # ---- finds
 item.old_drawing.description | A sheet from a chest far from home. Bring it back, and your team learns something from it that nobody can research.
 item.keepsake.description | A small brass wheel with your mark on it. No machine needs it, but the finest things for your yard are paid with it.
-item.survey_map.description | Somebody walked your part of the land long ago and wrote down what they saw. Bring it back, and places you have not been to appear on your team's map.
+item.survey_map.description | Bring it back, and places you have not been to appear on your team's map.
 # ---- wounds
 item.linen_bandage.description | A clean strip of linen. Wrap it tight. Pack a few before you leave home.
 item.splint.description | Two boards and some cloth. Keeps a broken arm or leg straight.
@@ -394,9 +394,3 @@ item.game_pasties.description | Keep your footing and walk faster. Wounds take l
 item.road_hamper.description | Pie and tea for the road crews building the walls.
 item.ward_hamper.description | Bowls and sweet whey wrapped in linen for the infirmary.
 item.snare_lure.description | Sweet enough to draw hares. Supply a Stock Pen to run a trap line while you hunt.
-# ==== what each stage is for (shown in the notebook)
-stage.settlement.goal | Set up your first works and deliver the foundations of the Clock House.
-stage.walls.goal | Raise the walls and vaults of the Clock House.
-stage.windows.goal | Give the Clock House its windows and a library.
-stage.voices.goal | Make the bells and clockwork for the clock tower.
-stage.heavens.goal | Build the Clock of Heavens to finish the game.
