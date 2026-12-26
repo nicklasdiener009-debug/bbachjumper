@@ -11,6 +11,7 @@
 #include "FFDoings.h"
 #include "FFPersonPose.h"
 #include "FFShed.h"
+#include "FFToolArm.h"
 
 using namespace FFPerson;
 
@@ -867,6 +868,80 @@ static int PlatesFall(const Moves& M)
 	return F.Plates[0] == 2 && F.Plates[1] == 1 && F.Plates[2] == 3 ? 0 : Wrong("is told wrongly", 0);
 }
 
+/// How near two pieces of line come to each other.
+static float Apart(Vec A, Vec B, Vec C, Vec D)
+{
+	float Least = 9;
+	for (int I = 0; I <= 24; ++I)
+	{
+		const Vec P = A.To(B, I / 24.f), Along = D - C;
+		Least = std::min(Least, (P - C - Along * Clamp((P - C).Dot(Along) / Along.Dot(Along), 0, 1)).Length());
+	}
+	return Least;
+}
+
+/// The arm on the back: its links hold together, nothing jumps, no link goes through the head, and it gets where it should.
+static int ArmReaches()
+{
+	const auto Wrong = [](const char* What, int Tool, int Target, float By) { std::fprintf(stderr, "the tool arm %s (tool %d, target %d, %f)\n", What, Tool, Target, By); return 1; };
+	const Vec Targets[] = {{0, 1.2f, 0.5f}, {-0.4f, 1.0f, 0.4f}, {0.3f, 1.4f, 0.6f}, {-0.2f, 1.9f, 0.5f}, {-0.6f, 1.5f, 0.2f}, {0, 2.1f, 0.3f}};
+	for (const float Rate : {24.f, 60.f, 144.f})
+	{
+		for (int Tool = 1; Tool < int(ArmTool::Many); ++Tool)
+		{
+			for (int Which = 0; Which < 6; ++Which)
+			{
+				const bool bHook = Tool == int(ArmTool::Hook);
+				const Vec Target = bHook ? ToolArm::Shoulder + (Targets[Which] - ToolArm::Shoulder).Unit() * 9 : Targets[Which];
+				ToolArm Arm;
+				Place Was[ToolArm::Pieces];
+				float Nearest = 9;
+				for (int I = 0; I < int(5 * Rate); ++I)
+				{
+					const float T = I / Rate;
+					const ArmDoes Does = T < 0.3f ? ArmDoes::Rests : T < 1.3f ? ArmDoes::Reaches : T < 2.4f ? ArmDoes::Holds : ArmDoes::ComesBack;
+					const Place Back{Yawed(0.4f * T), {0.3f * T, 0, 1.0f * T}}; // they turn and walk meanwhile
+					const Vec There = Back * Target;
+					Arm.Step(Back, ArmTool(Tool), Does, There, I == 0, false, 1 / Rate);
+					const Vec Elbow = Arm.At[ToolArm::Upper] * (Up * ToolArm::UpperLong), Wrist = Arm.At[ToolArm::Fore] * (Up * ToolArm::ForeLong);
+					if ((Elbow - Arm.At[ToolArm::Fore].P).Length() > 2e-3f) { return Wrong("comes apart at the elbow", Tool, Which, T); }
+					const Vec End = bHook ? Arm.At[ToolArm::Moving].P : Arm.At[ToolArm::Tip].P;
+					if ((Wrist - End).Length() > 0.014f) { return Wrong("comes apart at the wrist", Tool, Which, T); }
+					if ((Back * ToolArm::Shoulder - Arm.At[ToolArm::Upper].P).Length() > 1e-3f) { return Wrong("comes off its frame", Tool, Which, T); }
+					if (I)
+					{
+						for (int P = 0; P < ToolArm::Tip; ++P)
+						{
+							const float Turned = Between(Arm.At[P].R, Was[P].R) * Rate;
+							if (Turned > 36) { return Wrong("whips round (radians a second)", Tool, Which, Turned); }
+						}
+					}
+					std::copy(std::begin(Arm.At), std::end(Arm.At), Was);
+					const Vec Neck = Back * Vec{0, 1.60f, 0.0f}, Crown = Back * Vec{0, 1.72f, 0.02f};
+					for (const auto& [A, B] : {std::pair{Arm.At[ToolArm::Upper].P, Elbow}, std::pair{Elbow, Wrist}, std::pair{Wrist, Arm.At[ToolArm::Tip] * (Up * (bHook ? 0.f : 0.12f))}})
+					{
+						Nearest = std::min(Nearest, Apart(A, B, Neck, Crown));
+					}
+					if (T > 1.2f && T < 1.3f && !bHook && Target.X < 0.1f) // on the left it only points at it
+					{
+						const float Off = (Arm.At[ToolArm::Tip] * (Up * (Tool == int(ArmTool::Claw) ? 0.125f : 0.24f)) - There).Length();
+						const float Least = std::max(0.f, (Target - ToolArm::Shoulder).Length() - ToolArm::Longest - (Tool == int(ArmTool::Claw) ? 0.125f : 0.24f));
+						if (Off > Least + 0.02f) { return Wrong("misses (metres)", Tool, Which, Off - Least); }
+					}
+					if (T > 2.2f && T < 2.4f && bHook && (Arm.At[ToolArm::Tip].P - There).Length() > 0.05f) { return Wrong("doesn't bring the hook there", Tool, Which, (Arm.At[ToolArm::Tip].P - There).Length()); }
+				}
+				if (Nearest < 0.145f) { return Wrong("goes through the head", Tool, Which, Nearest); }
+				if (Arm.Out > 0.01f || Arm.Cable > 0) { return Wrong("isn't folded again", Tool, Which, Arm.Out); }
+			}
+		}
+	}
+	// What the library says, or an older one doesn't.
+	struct { uint8_t arm = 2, arm_does = 1; FfPos arm_at{1500, 2500, -500}; int32_t arm_carries = 7; } Told;
+	struct { int player = 0; } Older;
+	const ArmWork Now = ArmOf(Told);
+	return Now.Tool == ArmTool::Claw && Now.Does == ArmDoes::Reaches && Now.At[0] == 1.5 && Now.At[2] == -0.5 && Now.Carries == 7 && ArmOf(Older).Tool == ArmTool::None ? 0 : Wrong("is told wrongly", 0, 0, 0);
+}
+
 int main(int Count, char** Args)
 {
 	if (Count < 4) { return 1; }
@@ -896,6 +971,7 @@ int main(int Count, char** Args)
 	if (!std::strcmp(Args[2], "between")) { return BetweenPoses(M, Rate); }
 	if (!std::strcmp(Args[2], "cost")) { return Cost(M, Rate); }
 	if (!std::strcmp(Args[2], "shed")) { return PlatesFall(M); }
+	if (!std::strcmp(Args[2], "arm")) { return ArmReaches(); }
 	if (std::strcmp(Args[2], "doings")) { return 0; }
 	return ToldWell();
 }

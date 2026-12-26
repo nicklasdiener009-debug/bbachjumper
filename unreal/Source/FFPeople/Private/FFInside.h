@@ -6,6 +6,7 @@
 #include "FFPersonBody.h"
 #include "FFPersonPose.h"
 #include "FFShed.h"
+#include "FFToolArm.h"
 #include "FFVillagers.h"
 
 DECLARE_LOG_CATEGORY_EXTERN(LogFFPeople, Log, All);
@@ -18,6 +19,15 @@ struct FFPlates
 {
 	uint32 Tier[3] = {}, State[3] = {};
 	bool bKnown = false;
+};
+
+/// A tool arm that somebody wears: how it stands, and which set of pieces shows it.
+struct FFWornArm
+{
+	FFPerson::ToolArm Arm;
+	int32 Set = INDEX_NONE;
+	/// Where the library last said that its head is.
+	FVector At = FVector::ZeroVector;
 };
 
 struct AFFPeople::FPerson
@@ -46,6 +56,7 @@ struct AFFPeople::FPerson
 	uint32 Team = MAX_uint32;
 	/// For plates that come off.
 	FFPlates Plates;
+	FFWornArm ToolArm;
 	/// Seconds since the pose was worked out, and since the person came.
 	float Waited = 0.f;
 	float Here = 0.f;
@@ -73,6 +84,9 @@ struct AFFPeople::FInside
 	TArray<FFallen> Fallen;
 	uint32 Fell = 0;
 	FFPlates OwnPlates;
+	FFWornArm OwnToolArm;
+	/// Which sets of `AFFPeople::ArmPieces` somebody wears.
+	TArray<bool> ArmSets;
 	/// Everything that stands in sight, for hands that work at it. In the space of the poses, metres. Kept only if the library
 	/// says what somebody works at.
 	struct FThing { double Low[3], High[3]; };
