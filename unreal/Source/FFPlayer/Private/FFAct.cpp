@@ -67,6 +67,10 @@ bool FFFAct::Load()
 		From->TryGetBoolField(TEXT("face"), Deed.bFace);
 		From->TryGetBoolField(TEXT("to_tree"), Deed.bToTree);
 		From->TryGetBoolField(TEXT("to_beast"), Deed.bToBeast);
+		if (const TArray<TSharedPtr<FJsonValue>>* To = nullptr; From->TryGetArrayField(TEXT("to"), To) && To->Num() == 2)
+		{
+			Deed.To = FVector2D((*To)[0]->AsNumber(), (*To)[1]->AsNumber());
+		}
 		if (FString Screen; From->TryGetStringField(TEXT("screen"), Screen))
 		{
 			Deed.Screen = Screen;
@@ -138,6 +142,12 @@ bool FFFAct::ToTree(double Time) const
 bool FFFAct::ToBeast(double Time) const
 {
 	return Deeds.ContainsByPredicate([Time](const FDeed& D) { return D.bToBeast && Time >= D.At && Time < D.At + D.For; });
+}
+
+const FVector2D* FFFAct::WalkTo(double Time) const
+{
+	const FDeed* Deed = Deeds.FindByPredicate([Time](const FDeed& D) { return D.To && Time >= D.At && Time < D.At + D.For; });
+	return Deed ? &*Deed->To : nullptr;
 }
 
 const FString* FFFAct::Screen(double From, double To) const

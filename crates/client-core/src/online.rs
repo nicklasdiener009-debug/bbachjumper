@@ -429,6 +429,17 @@ impl Online {
         self.world
     }
 
+    /// How far coming in has got, by what really happened: 0 the computer is looked for, 1 it is
+    /// being reached, 2 it answers and we sign in, 3 we are in and what stands around us comes.
+    pub fn stage(&self) -> u8 {
+        match (&self.line, self.greeted_us, &self.phase) {
+            (None, ..) => 0,
+            (_, None, _) => 1,
+            (_, _, Phase::Opening | Phase::Hello) => 2,
+            (_, _, Phase::Playing) => 3,
+        }
+    }
+
     /// Seconds until the next try to connect. `None` while one runs or the line stands.
     pub fn wait_s(&self) -> Option<f32> {
         let left = self.try_at_us.checked_sub(self.now_us).filter(|left| *left > 0 && self.line.is_none());

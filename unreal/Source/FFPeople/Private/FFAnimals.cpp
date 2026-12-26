@@ -25,6 +25,8 @@ namespace
 	constexpr double Seen = 9000.0;
 	/// So near, in centimetres, an animal that stands lifts its head and looks at who comes.
 	constexpr double Notices = 2200.0;
+	/// So near a wolf that stops is about to bite.
+	constexpr double Bites = 210.0;
 	/// Game that is gone while it was nearer than this was shot; further off it only left our sight (80 m).
 	constexpr double Shot = 6500.0;
 	/// Seconds that it lies there, and of these the last ones in which it sinks away.
@@ -462,10 +464,35 @@ void AFFAnimals::DrawWild(const FfFrame& Frame, const FVector& Eyes, float Time)
 		{
 			One.Yaw += FMath::FindDeltaAngleDegrees(One.Yaw, Yaw(One.Speed)) * (1.0 - FMath::Exp(-7.0 * Time));
 		}
+		// A wolf that stops before somebody is about to bite (crates/world/src/beasts.rs): it crouches and looks at them.
+		bool bLeaps = false;
+		if (Is.kind == 3 && Moved.Size() < 60.0 * Time)
+		{
+			FVector2D Prey(Bites, 0.0);
+			const auto Nears = [&Prey, &At](const FfPoint& Feet)
+			{
+				const FFPlace::Cm P = FFPlace::FromMetres(Feet.x, Feet.y, Feet.z);
+				const FVector2D To(P.X - At.X, P.Y - At.Y);
+				Prey = FMath::Abs(P.Z - At.Z) < Bites && To.Size() < Prey.Size() ? To : Prey;
+			};
+			if (Frame.me.player >= 0)
+			{
+				Nears(Frame.me.feet);
+			}
+			for (size_t K = 0; K < Frame.body_count; ++K)
+			{
+				Nears(Frame.bodies[K].feet);
+			}
+			bLeaps = Prey.Size() < Bites;
+			if (bLeaps)
+			{
+				One.Yaw += FMath::FindDeltaAngleDegrees(One.Yaw, Yaw(Prey)) * (1.0 - FMath::Exp(-12.0 * Time));
+			}
+		}
 		const double Away = FVector::Dist(At, Eyes);
-		One.bAlert = !bMoves && Away < Notices * (One.bAlert ? 1.15 : 1.0);
+		One.bAlert = !bLeaps && !bMoves && Away < Notices * (One.bAlert ? 1.15 : 1.0);
 		// Whoever hunts does not graze.
-		Move(One.Beast, At, One.Yaw, Time, bMoves || Is.fleeing || Is.kind >= 3 ? 0.f : 1.f, One.bAlert, Yaw(FVector2D(Eyes - At)), false, true);
+		Move(One.Beast, At, One.Yaw, Time, bMoves || Is.fleeing || Is.kind >= 3 ? 0.f : 1.f, One.bAlert, Yaw(FVector2D(Eyes - At)), false, true, 0.f, bLeaps ? 1.f : 0.f);
 	}
 	for (auto One = In->Wild.CreateIterator(); One; ++One)
 	{

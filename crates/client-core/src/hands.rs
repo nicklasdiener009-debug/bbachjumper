@@ -26,6 +26,8 @@ const MOUNT_MM: f64 = 4000.0;
 const SADDLE_M: f64 = 0.55;
 /// The driver of a steam wagon stands on its deck.
 const DECK_M: f64 = 0.9;
+/// So far the head comes down for whoever lies on the ground.
+const LIES_M: f64 = 1.3;
 /// Who crouches has the eyes so much lower.
 const CROUCH_M: f64 = 0.5;
 /// Farther out there is no land, and whole numbers would overflow.
@@ -611,7 +613,14 @@ impl Client {
         let speed = [me.speed.x, me.speed.y, me.speed.z].map(|v| f64::from(v) / 1000.0);
         let (sin, cos) = (f64::from(turn) / 65536.0 * TAU).sin_cos();
         let feet = me.feet[1] / 1000.0 + raised;
-        let low = if self.view.walker.input.crouch && me.riding.is_none() { CROUCH_M } else { 0.0 };
+        // Whoever was struck down sees the world from the ground until they stand again.
+        let low = if self.view.lies() {
+            LIES_M
+        } else if self.view.walker.input.crouch && me.riding.is_none() {
+            CROUCH_M
+        } else {
+            0.0
+        };
         let step = Step { feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low };
         let eyes = &mut self.view.hands.eyes;
         eyes.motion = if motion.is_finite() { motion.clamp(0.0, 1.0) } else { 1.0 };
