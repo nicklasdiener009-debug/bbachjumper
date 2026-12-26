@@ -17,7 +17,7 @@ namespace FFBeast
 	using FFPerson::Quat;
 	using FFPerson::Vec;
 
-	enum class Kind { Stag, Hind, Boar, Hare, Sheep, Dog, Goose, RidingHorse, CartHorse, Wolf, Many };
+	enum class Kind { Stag, Hind, Boar, Hare, Sheep, Dog, Goose, RidingHorse, CartHorse, Wolf, Clockhound, Many };
 	/// The model of each, `SK_beast_...`.
 	extern const char* const Names[int(Kind::Many)];
 
@@ -26,7 +26,7 @@ namespace FFBeast
 	/// Whether a bone is one of ours; an import may add others.
 	bool Knows(const std::string& Name);
 
-	enum Trunk { Root, Body, Chest, Neck1, Neck2, Head, Tail1, Tail2, EarL, EarR, Trunks };
+	enum Trunk { Root, Body, Chest, Neck1, Neck2, Head, Tail1, Tail2, EarL, EarR, Key, Trunks };
 
 	/// The bones of one model, once for all animals that have it.
 	struct Frame
@@ -50,6 +50,8 @@ namespace FFBeast
 		float LookAt = 0;           // the way there, beside its own
 		bool bFalls = false;        // it lies on its side, or is falling
 		float Rest = 0;             // 1: it lies down on its legs, 0.5: halfway, which for a dog is to sit
+		float Growls = 0;           // 1: head low before a foe, ears back
+		bool bWound = true;         // the key of a clockwork turns
 	};
 
 	using Ground = std::function<float(double X, double Z)>;
@@ -102,6 +104,7 @@ namespace FFBeast
 		bool bStarted = false, bMoves = false;
 		float Clock = 0, Phase = 0, LastYaw = 0, Turning = 0;
 		float Trot = 0, Gallop = 0, Go = 0, Down = 0, Low = 0, Rest = 0, Shake = 0;
-		FFPerson::Follow<float> Grazes, Wakes, Looks, Slope, Level;
+		FFPerson::Follow<float> Grazes, Wakes, Looks, Slope, Level, Threat;
+		float Wound = 0;            // how far the key has turned, radians
 	};
 }

@@ -155,6 +155,11 @@ impl Offline {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::SetSwitch { entity, on })
             }
+            PlayerCommand::Arrange { entity: Some(entity), order } => {
+                let (site, entity) = one(view, entity)?;
+                (site, SiteChange::Arrange { entity, order })
+            }
+            PlayerCommand::Arrange { entity: None, .. } => return Ok(()),
             PlayerCommand::SetRank { entity, rank } => {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::SetRank { entity, rank })
@@ -253,6 +258,7 @@ impl Offline {
             | PlayerCommand::Dismount {}
             // Nothing walks by itself without a server.
             | PlayerCommand::CallHorse {}
+            | PlayerCommand::Heel { .. }
             | PlayerCommand::UseSkill {}
             // Nor is there an expedition.
             | PlayerCommand::Pocket { .. }
@@ -363,6 +369,8 @@ impl Offline {
                 down: m.down > 0,
                 traits: animals.traits(entity),
                 young: animals.is_young(entity),
+                // Nothing walks by itself without a server.
+                hound: None,
                 luggage: Some(m.luggage.items().map(|(item, amount)| Stack { item, amount }).collect()),
             });
         }

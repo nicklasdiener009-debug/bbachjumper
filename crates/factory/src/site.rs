@@ -12,7 +12,7 @@ use crate::pipes::Main;
 use crate::power::{Net, Pin};
 use crate::share::Share;
 use crate::slab::Slab;
-use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, SiteChange, Stack, TeamId};
+use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, SiteChange, Stack, TeamId, MOST_ARRANGED};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
     Content, Flow, Form, Guild, ItemId, Machine, MachineId, MachineKind, Port, PortKind, RecipeId, Source, Transport,
@@ -77,6 +77,7 @@ pub struct Site {
 
 /// A change that has been checked completely and can't fail any more.
 pub enum Plan {
+    Arrange(u32, Vec<ItemId>),
     Node(EntityId, Box<Node>),
     Part(u32, Slots, Box<What>),
     Belt {
@@ -319,7 +320,7 @@ fn storage(m: &Machine) -> What {
         slots => {
             let later = STORES_SINCE.contains(&m.id.as_str());
             let tank = Tank { litres: m.tank_l, ..Tank::default() };
-            What::Store(Store { slots, items: vec![], later, draw: m.power_w, tank })
+            What::Store(Store { slots, items: vec![], later, draw: m.power_w, tank, order: vec![] })
         }
     }
 }
@@ -732,6 +733,17 @@ impl Site {
                     _ => Err(Refusal::NotPossibleHere {}),
                 }
             }
+            SiteChange::Arrange { entity, order } => {
+                let n = self.node(*entity)?;
+                if !matches!(self.nodes[n].what, What::Store(_)) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                let twice = |(i, item): (usize, &ItemId)| order[..i].contains(item) || content.item(*item).is_none();
+                if order.len() > MOST_ARRANGED || order.iter().enumerate().any(twice) {
+                    return Err(Refusal::Invalid {});
+                }
+                Ok(Plan::Arrange(n, order.clone()))
+            }
             SiteChange::SetRank { entity, rank } => {
                 let n = self.node(*entity)?;
                 match self.nodes[n].what {
@@ -961,6 +973,14 @@ impl Site {
         }
     }
 
+    pub(crate) fn order(&self, entity: EntityId) -> &[ItemId] {
+        let Some(Built::Node(n)) = self.built.get(&entity) else { return &[] };
+        match &self.nodes[*n].what {
+            What::Store(s) => &s.order,
+            _ => &[],
+        }
+    }
+
     fn machine_at<'a>(&self, content: &'a Content, n: u32) -> Result<&'a Machine, Refusal> {
         match self.nodes[n].kind {
             Kind::Machine(id) => content.machine(id).ok_or(Refusal::NoSuchThing {}),
@@ -1130,6 +1150,12 @@ impl Site {
                 self.repace(n);
                 self.floor.clock.call(n, next);
                 out
+            }
+            Plan::Arrange(n, order) => {
+                if let What::Store(s) = &mut self.nodes[n].what {
+                    s.order = order;
+                }
+                vec![]
             }
             Plan::Rank(n, rank) => {
                 if let What::Clutch(c) = &mut self.nodes[n].what {

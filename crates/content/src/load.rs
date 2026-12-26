@@ -838,6 +838,7 @@ impl Content {
                 "pipe_cross" => TransportKind::PipeCross,
                 "post" => TransportKind::Post,
                 "skiff" => TransportKind::Skiff,
+                "hound" => TransportKind::Hound,
                 "steam_wagon" => TransportKind::SteamWagon,
                 k => return e.wrong(&format!("kind {k}")),
             };

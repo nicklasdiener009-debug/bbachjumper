@@ -106,6 +106,8 @@ pub struct Animals {
     aboard: BTreeMap<PlayerId, EntityId>,
     /// What sets a horse apart from a bought one that never bred. Most have no entry.
     blood: BTreeMap<EntityId, Blood>,
+    /// Where those that walk by themselves want to go in the next step. Empty between steps.
+    led: BTreeMap<EntityId, Reins>,
     /// Steps that a wagon has been at the helm with the piece that burns now. The piece stays
     /// in the bunker until it is used up.
     fires: BTreeMap<EntityId, u32>,
@@ -137,12 +139,15 @@ pub fn put_down(content: &Content, rules: &Limits, kind: TransportId, pos: Pos, 
     Some(Pos { y: water.carries(pos.x, pos.z)?, ..pos })
 }
 
-/// Can this be ridden, rowed or pushed by a player?
+/// Is this set down whole and then moves about: what a player rides, rows or pushes, and the clockwork hound?
 pub fn is_mount(content: &Content, kind: TransportId) -> bool {
-    content.transport(kind).is_some_and(|t| {
-        use TransportKind::{HandCart, Mount, Skiff, SteamWagon};
-        matches!(t.kind, Mount | HandCart | Skiff | SteamWagon)
-    })
+    use TransportKind::{HandCart, Hound, Mount, Skiff, SteamWagon};
+    content.transport(kind).is_some_and(|t| matches!(t.kind, Mount | HandCart | Skiff | SteamWagon | Hound))
+}
+
+/// Does it walk by itself, so that nobody rides it?
+pub fn is_hound(content: &Content, kind: TransportId) -> bool {
+    content.transport(kind).is_some_and(|t| t.kind == TransportKind::Hound)
 }
 
 /// What a wagon of this kind would burn next out of what it carries. `None` for what needs no
@@ -166,6 +171,7 @@ impl Animals {
             calls: BTreeMap::new(),
             aboard: BTreeMap::new(),
             blood: BTreeMap::new(),
+            led: BTreeMap::new(),
             fires: BTreeMap::new(),
         }
     }
@@ -224,6 +230,11 @@ impl Animals {
     /// Whether any horse is on its way to who called it.
     pub fn is_calling(&self) -> bool {
         !self.calls.is_empty()
+    }
+
+    /// What one that walks by itself does in the next step.
+    pub fn lead(&mut self, entity: EntityId, reins: Reins) {
+        self.led.insert(entity, reins);
     }
 
     /// Takes a seat on a cart. The caller has checked whose it is and how far.
@@ -475,7 +486,8 @@ impl Animals {
             } else if mount.health < kind.health {
                 mount.health = kind.health.min(mount.health + kind.heals_per_step);
             }
-            let mut held = mount.rider.and_then(reins).filter(|_| mount.down == 0);
+            let led = self.led.get(&entity).copied();
+            let mut held = mount.rider.and_then(reins).or(led).filter(|_| mount.down == 0);
             let mut limits = kind.limits;
             if !content.transport(mount.kind).is_none_or(|t| t.fuels.is_empty()) {
                 // The fire is lit while somebody stands at the helm.
@@ -510,6 +522,7 @@ impl Animals {
                 falls.push((entity, hard.saturating_mul(kind.fall_points_per_m_per_s).div_ceil(1000)));
             }
         }
+        self.led.clear();
         for (entity, points) in falls {
             outcomes.extend(self.hurt(content, entity, points, ground, solids));
         }

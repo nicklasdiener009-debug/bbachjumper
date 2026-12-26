@@ -80,6 +80,8 @@ public:
 	const FFFLooking& HowLooking() const { return Looking; }
 
 	FFFOnScreenWanted OnScreenWanted;
+	/// What the key of this action of FFKeys does, for whoever chose it in the menus.
+	void Do(const FString& Action);
 	/// Photo mode began or ended: whatever lies over the picture goes or comes back.
 	FFFOnPhoto OnPhoto;
 	/// The key to talk went down or up.
@@ -95,6 +97,8 @@ private:
 	FFFFingers FingersFromKeys() const;
 	/// The quick slot last chosen on a controller, whose pad goes from one to the next.
 	mutable int32 PadSlot = 0;
+	/// How long the View button of a controller has been down, or less than 0.
+	double ViewHeld = -1.0;
 	/// Eyes and hands, where the library says they are now.
 	void FollowBody(UFFLinkSubsystem& Game, const FFFFingers& Fingers, double Seconds);
 	/// Blows that concern the own player move the view.

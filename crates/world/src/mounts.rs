@@ -4,7 +4,7 @@
 use crate::commands::{Who, BUILD_REACH_MM, HAND_REACH_MM};
 use crate::{stacks, World};
 use ff_animals::way::{free_near_where, Land, Ways};
-use ff_animals::{Luggage, Mount, Outcome, Reins, BOARD_MM, DECK_MM, SEAT_MM};
+use ff_animals::{is_hound, Luggage, Mount, Outcome, Reins, BOARD_MM, DECK_MM, SEAT_MM};
 use ff_api::{Audience, Box3, EntityId, Event, PlayerId, Refusal, Solids, Stack, TeamId};
 use ff_base::Pos;
 use ff_content::{Amounts, TransportId};
@@ -50,7 +50,13 @@ impl World {
         if ff_animals::body(pos).distance(who.pos) > BUILD_REACH_MM {
             return Err(Refusal::TooFar {});
         }
-        if !self.progress.team(who.team).is_some_and(|t| t.may_build_transport(kind)) {
+        let hound = is_hound(&content, kind);
+        if hound {
+            self.may_set_hound(who)?;
+        }
+        // A hound out of the bag stands anywhere on an expedition: whoever has one was able to make it.
+        let known = hound && self.expedition.is_some();
+        if !known && !self.progress.team(who.team).is_some_and(|t| t.may_build_transport(kind)) {
             return Err(Refusal::NotUnlocked {});
         }
         let limits = self.animals.limits(&content, kind);
@@ -66,6 +72,11 @@ impl World {
         if !ff_animals::free_way(who.pos, pos, &(&self.woods.cleared(&self.map), &self.building)) {
             return Err(Refusal::Blocked {}); // not over a wall
         }
+        if self.expedition.is_some() {
+            // The chests of the map have the first numbers there, see `spoils.rs`.
+            let spots = self.map.blocks().spots.len() as u32;
+            self.next_entity = self.next_entity.max(spots + 1);
+        }
         let (entity, next) = self.new_entity()?;
         let bag = self.bag_with(who, |bag| bag.take(cost))?;
 
@@ -73,6 +84,9 @@ impl World {
         self.count(|b| &mut b.spent, cost);
         self.next_entity = next;
         self.animals.add(&content, entity, kind, who.team, pos, u16::from(turn) << 14);
+        if hound {
+            self.hound_is_set(who.id, entity);
+        }
         self.mark_vehicle(who.id, entity);
         let site = self.map.site_at(pos.x, pos.z);
         self.events.push((Audience::Place { pos }, Event::Placed { entity, site, by: who.id }));
@@ -95,6 +109,7 @@ impl World {
     /// What was paid for it and what is in it, if this player may give it back.
     pub(crate) fn mount_back(&self, who: Who, entity: EntityId) -> Result<(Amounts, Vec<Stack>), Refusal> {
         let mount = self.animals.check_remove(&self.content, entity, who.team)?;
+        self.minds(who.id, entity)?;
         if ff_animals::body(mount.pos).distance(who.pos) > self.build_reach(who.id) {
             return Err(Refusal::TooFar {});
         }
@@ -108,6 +123,7 @@ impl World {
     pub(crate) fn give_mount_back(&mut self, who: Who, entity: EntityId) {
         let Some(pos) = self.animals.remove(entity).map(|m| m.pos) else { return };
         self.guilds.roomy.remove(&entity);
+        self.clock_hounds.remove(&entity);
         let site = self.map.site_at(pos.x, pos.z);
         self.events.push((Audience::Place { pos }, Event::Removed { entity, site, by: who.id }));
     }
@@ -115,6 +131,7 @@ impl World {
     /// Its luggage, for somebody who may open it and stands close enough.
     fn luggage(&self, who: Who, entity: EntityId) -> Result<Luggage, Refusal> {
         self.animals.may_open(entity, who.team)?;
+        self.minds(who.id, entity)?;
         let mount = self.animals.get(entity).ok_or(Refusal::NoSuchThing {})?;
         if ff_animals::body(mount.pos).distance(who.pos) > HAND_REACH_MM {
             return Err(Refusal::TooFar {});
@@ -209,6 +226,9 @@ impl World {
     }
 
     pub(crate) fn call_horse(&mut self, who: Who) -> Result<(), Refusal> {
+        if self.whistle_hound(who) {
+            return Ok(());
+        }
         if self.animals.carries(who.id) {
             return Err(Refusal::Busy {});
         }
@@ -240,6 +260,9 @@ impl World {
     pub(crate) fn mount(&mut self, who: Who, entity: EntityId) -> Result<(), Refusal> {
         if self.carts.get(entity).is_some() {
             return self.board(who, entity);
+        }
+        if self.clock_hounds.contains_key(&entity) {
+            return Err(Refusal::NotPossibleHere {}); // nobody rides that
         }
         let here = |p: PlayerId| self.players.get(p).is_some_and(|p| p.here);
         let before = self.animals.mount(
