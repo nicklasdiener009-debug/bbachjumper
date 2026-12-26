@@ -175,6 +175,9 @@
     "Replace": {"silent": "heard as SiteChange.Relay"},
     "Refit": {"silent": "heard as SiteChange.Refit"},
     "OfferTrade": "quill_word",
+    "DealOffer": "quill_word",
+    "DealAgree": "quill_word",
+    "DealEnd": {"silent": "the news says that the trade is off"},
     "RobCart": {"silent": "heard as Event.InSack and CartRobbed"},
     "RobStore": {"silent": "heard as Event.InSack"}
   },
@@ -298,6 +301,7 @@
     "WallStores": {"silent": "state for a screen"},
     "RaidSight": {"silent": "state for the screen; what happens in a raid is heard as its own Event"},
     "Waking": {"silent": "state for a screen"},
+    "Deals": {"silent": "state for a screen; news and the goods that arrive are heard"},
     "RaidReport": {"silent": "state for a screen; the end is heard as Event.RaidEnded"}
   },
   "End": {

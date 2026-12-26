@@ -8,7 +8,7 @@
 
 use crate::commands::{Who, HAND_REACH_MM, MARKET};
 use crate::{stacks, World};
-use ff_api::{Event, PlayerId, Refusal, TeamId, DEAL_STRUCK, DEAL_ASKED, DEAL_OFF, MOST_DEALT};
+use ff_api::{Event, PlayerId, Refusal, TeamId, DEAL_ASKED, DEAL_OFF, DEAL_STRUCK, MOST_DEALT};
 use ff_base::wire_struct;
 use ff_content::{Amounts, Form, ItemId};
 use ff_players::Bag;
@@ -103,9 +103,7 @@ impl World {
         if [one, other].iter().any(|p| self.fights.has_fallen(*p) || self.fights.is_armed(*p)) {
             return Err(Refusal::Busy {});
         }
-        let both = |hall| {
-            self.building.distance(&self.content, hall, b.pos).is_some_and(|far| far <= HAND_REACH_MM)
-        };
+        let both = |hall| self.building.distance(&self.content, hall, b.pos).is_some_and(|far| far <= HAND_REACH_MM);
         if a.pos.distance(b.pos) > FACE_REACH_MM || !self.halls_near(a.pos).any(both) {
             return Err(Refusal::TooFar {});
         }
