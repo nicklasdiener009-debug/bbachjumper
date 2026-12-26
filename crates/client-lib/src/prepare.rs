@@ -97,7 +97,10 @@ impl Work<'_> {
         } else {
             return Err("it is no build, line, recipe, put, go, hold, stand, outline or logs".into());
         };
+        let before: Vec<EntityId> = self.client.vehicles().iter().map(|v| v.entity).collect();
         let built = self.send(command)?;
+        // What moves about is no building, so nothing is told of it: it is the one that is new.
+        let built = built.or_else(|| self.client.vehicles().iter().map(|v| v.entity).find(|e| !before.contains(e)));
         if let (Some(name), Some(entity)) = (step["as"].as_str(), built) {
             self.names.insert(name.to_owned(), entity);
         }
@@ -129,7 +132,13 @@ impl Work<'_> {
         let machine = content.find_machine(id).map(|id| BuildKind::Machine { id });
         let structure = || content.find_structure(id).map(|id| BuildKind::Structure { id });
         // A horse, a skiff or a hand cart stands there afterwards, to be got on with the use key.
-        let mounts = [TransportKind::Mount, TransportKind::Skiff, TransportKind::HandCart, TransportKind::SteamWagon];
+        let mounts = [
+            TransportKind::Mount,
+            TransportKind::Skiff,
+            TransportKind::HandCart,
+            TransportKind::SteamWagon,
+            TransportKind::Airship,
+        ];
         let mount =
             || content.find_transport(id).filter(|&id| content.transport(id).is_some_and(|t| mounts.contains(&t.kind)));
         let found = machine.or_else(structure).or_else(|| mount().map(|id| BuildKind::Vehicle { id }));
