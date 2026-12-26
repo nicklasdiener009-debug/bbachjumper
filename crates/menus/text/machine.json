@@ -127,6 +127,7 @@
 	"machine.slot_empty": "Empty, choose one",
 	"machine.slot_locked": "Opens at {tier}",
 	"machine.aid_speed": "{machine} · {n}% faster",
+	"machine.aid_output": "{machine} · {n}% more force up here",
 	"machine.aid_force": "{machine} · {n}% less force",
 	"machine.tier_heading": "Tier",
 	"machine.tier": "Tier {n}",

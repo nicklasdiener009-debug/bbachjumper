@@ -466,11 +466,20 @@ fn fact_table(kit: &Kit, facts: &Value) -> Vec<(&'static str, String)> {
     let n = |what: &str| num(&facts[what]);
     let some = |what: &str, value: String| (n(what) > 0.0).then_some(value);
     let digs = list(&facts["digs"]).first();
+    let ground = Some(&facts["good_ground"]).filter(|g| !g.is_null()).map(|g| {
+        let region = w.name("region", text_of(&g["region"]));
+        w.with("build.ground_value", &[("region", &region), ("n", &w.number(num(&g["pct"]), 0))])
+    });
+    let high = Some(&facts["high"]).filter(|h| !h.is_null()).map(|h| {
+        let [m, n] = ["m", "pct"].map(|k| w.number(num(&h[k]), 0));
+        w.with("build.high_value", &[("m", &m), ("n", &n)])
+    });
     [
         ("build.digs", digs.map(|d| w.per_min(text_of(d), n("per_min")))),
         ("build.carries", if digs.is_none() { carries(kit, facts) } else { None }),
         ("build.uses", some("power_kw", w.force(n("power_kw")))),
         ("build.gives", some("gives_kw", w.force(n("gives_kw")))),
+        ("build.ground", ground.or(high)),
         ("build.speed", some("speed_m_s", w.with("build.speed_value", &[("n", &w.number(n("speed_m_s"), 1))]))),
         ("build.slots", some("slots", w.number(n("slots"), 0))),
         ("build.tank", some("tank_l", w.with("number.litres", &[("n", &w.number(n("tank_l"), 0))]))),
