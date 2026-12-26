@@ -54,7 +54,13 @@ fn client_messages() -> Vec<(ClientMessage, Channel, Vec<u8>)> {
         (Emote { kind: 8 }, Reliable, vec![12, 8]),
         (Voice { number: 300, sound: vec![9, 8] }, Lossy, vec![13, 172, 2, 2, 9, 8]),
         (Hears { team: true, others: false }, Reliable, vec![14, 1, 0]),
+        (LookOver {}, Reliable, vec![15]),
     ]
+}
+
+fn built_at(entity: u32) -> crate::BuiltAt {
+    let kind = BuildKind::Machine { id: MachineId(4) };
+    crate::BuiltAt { entity: EntityId(entity), kind, pos: Pos::new(1, -1, 2) }
 }
 
 fn blade() -> Blade {
@@ -531,6 +537,24 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             },
             Reliable,
             vec![63, 1, 2, 1, 4, 2, 0, 0, 3, 50, 200, 1],
+        ),
+        (
+            Overview {
+                overview: crate::FactoryOverview {
+                    machines: 9,
+                    working: 4,
+                    short: vec![crate::ShortSeen { item: ItemId(3), waiting: 2, stored: 50, from: built_at(7) }],
+                    stuck: vec![crate::TroubleSeen {
+                        at: built_at(7),
+                        state: crate::Stopped::Waits {},
+                        about: Some(ItemId(3)),
+                        begins: crate::Begins::TooLittle { from: built_at(8) },
+                        holds: 5,
+                    }],
+                },
+            },
+            Reliable,
+            vec![75, 9, 4, 1, 3, 2, 50, 7, 1, 4, 2, 1, 4, 1, 7, 1, 4, 2, 1, 4, 1, 1, 3, 3, 8, 1, 4, 2, 1, 4, 5],
         ),
         (
             Voice { player: PlayerId(4), here: true, mate: false, number: 2, name: "a".into(), sound: vec![9] },

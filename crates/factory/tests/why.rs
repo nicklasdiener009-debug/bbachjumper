@@ -263,3 +263,34 @@ fn a_loaded_site_counts_from_the_beginning() {
     assert!(l.f.worked(IT).unwrap() < 60);
     assert_eq!(bytes(&g, 0), bytes(&l.f, 0));
 }
+
+/// Runs a survey of team 0 to its end, so many looks at a time, and says how many ticks it took.
+fn overview(l: &Lab, looks: usize) -> (ff_factory::Overview, u32) {
+    let mut survey = ff_factory::Survey::new(TeamId(0));
+    (1..).find_map(|n| survey.go_on(&l.f, &l.c, looks, 8).map(|o| (o, n))).unwrap()
+}
+
+#[test]
+fn an_overview_names_what_is_short_and_where_that_begins() {
+    let mut l = Lab::hearth("horse_mill");
+    l.put(1, "iron_ore", 30).unwrap();
+    l.run(1300);
+    let (all, _) = overview(&l, usize::MAX);
+    assert_eq!((all.machines, all.working, all.stuck.len()), (2, 0, 1));
+    // The hearth has no force because the mill has nothing to feed the horse.
+    let root = &all.stuck[0];
+    assert_eq!((root.at.entity, root.at.state, root.holds), (EntityId(2), State::NoFuel, 1));
+    assert_eq!(root.beginning, ff_factory::Beginning::NobodyBrings);
+    assert_eq!(all.short.len(), 1);
+    assert_eq!((all.short[0].waiting, all.short[0].stored, all.short[0].root), (1, 0, EntityId(2)));
+
+    // In small steps it says the same, and it takes several.
+    let (again, steps) = overview(&l, 1);
+    assert_eq!(again, all);
+    assert!(steps > 2, "{steps}");
+    // Another team has nothing here, and what is switched off on purpose is no trouble.
+    let mut other = ff_factory::Survey::new(TeamId(1));
+    assert_eq!(other.go_on(&l.f, &l.c, 1000, 8), Some(ff_factory::Overview::default()));
+    l.switch(1, false);
+    assert_eq!(overview(&l, usize::MAX).0.stuck[0].holds, 0);
+}

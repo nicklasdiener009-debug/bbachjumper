@@ -36,6 +36,7 @@ use screens::{
     machine::Machine,
     map::Map,
     notebook::Notebook,
+    overview::Overview,
     planner::Planner,
     raid::{Raid, Report},
     rail,
@@ -181,6 +182,8 @@ pub enum Screen {
     /// What the player has learned by doing.
     Skills,
     Notebook,
+    /// The whole factory: what is short, what stands still and why.
+    Overview,
     Map,
     Planner,
     Blueprints,
@@ -222,6 +225,7 @@ impl Screen {
             Self::Trades => "Screen.Trades",
             Self::Skills => "Screen.Skills",
             Self::Notebook => "Screen.Notebook",
+            Self::Overview => "Screen.Overview",
             Self::Map => "Screen.Map",
             Self::Planner => "Screen.Planner",
             Self::Friends => "Screen.Friends",
@@ -255,6 +259,7 @@ impl Screen {
             "trades" => Some(Self::Trades),
             "skills" => Some(Self::Skills),
             "notebook" => Some(Self::Notebook),
+            "overview" => Some(Self::Overview),
             "map" => Some(Self::Map),
             "chat" => Some(Self::Chat),
             "gestures" => Some(Self::Gestures),
@@ -326,6 +331,7 @@ pub struct Menus {
     trades: Trades,
     skills: Skills,
     notebook: Notebook,
+    overview: Overview,
     record: record::Record,
     map: Map,
     chat: Chat,
@@ -412,6 +418,7 @@ impl Menus {
             trades: Trades::default(),
             skills: Skills::default(),
             notebook: Notebook::default(),
+            overview: Overview::default(),
             map: Map::default(),
             chat: Chat::default(),
             near: Value::Null,
@@ -465,6 +472,7 @@ impl Menus {
             Screen::Trades => self.trades = Trades::default(),
             Screen::Skills => self.skills = Skills::default(),
             Screen::Notebook => self.notebook = Notebook::default(),
+            Screen::Overview => self.overview = Overview::default(),
             Screen::Map => self.map.opened(),
             Screen::Chat => self.chat = Chat::default(),
             Screen::Planner => self.planner.opened(),
@@ -512,7 +520,9 @@ impl Menus {
             // Closing it changes nothing.
             None | Some(Screen::Start) => {}
             Some(Screen::Chest(_)) => self.wants.push(Want::Sound("chest_shuts")),
-            Some(Screen::Notebook | Screen::Guild | Screen::Clocks | Screen::Trades | Screen::Skills) => {
+            Some(
+                Screen::Notebook | Screen::Overview | Screen::Guild | Screen::Clocks | Screen::Trades | Screen::Skills,
+            ) => {
                 self.wants.push(Want::Sound("book_shuts"));
             }
             Some(_) => self.wants.push(Want::Sound("menu_close")),
@@ -787,6 +797,7 @@ impl Menus {
             Some(Screen::Trades) => self.trades.refresh(door),
             Some(Screen::Skills) => self.skills.refresh(door),
             Some(Screen::Notebook) => self.notebook.refresh(door),
+            Some(Screen::Overview) => self.overview.refresh(door),
             Some(Screen::Map) => self.map.refresh(door),
             Some(Screen::Chat) => self.chat.refresh(door),
             Some(Screen::Planner) => self.planner.refresh(door, &self.kit),
@@ -834,6 +845,7 @@ impl Menus {
                 self.skills.show(ui, &self.kit, key)
             }
             Some(Screen::Notebook) => self.notebook.show(ui, &self.kit, &self.record),
+            Some(Screen::Overview) => self.overview.show(ui, &self.kit),
             Some(Screen::Map) => self.map.show(ui, &self.kit),
             Some(Screen::Chat) => self.chat.show(ui, &self.kit),
             Some(Screen::Gestures) => screens::gestures::show(ui, &self.kit, &self.near),

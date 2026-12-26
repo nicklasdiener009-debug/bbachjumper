@@ -98,6 +98,9 @@ impl Door for Real<'_> {
         if question["ask"] == "glance" {
             return glance::glance(self.client);
         }
+        if question["ask"] == "overview" {
+            return glance::overview(self.client);
+        }
         if question["ask"] == "village" {
             return entity(question).map_or(Value::Null, |e| village::answer(self.client, e));
         }

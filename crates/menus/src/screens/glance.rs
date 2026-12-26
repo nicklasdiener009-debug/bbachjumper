@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 const WIDE: f32 = 320.0;
 
 /// "Steam engine, 40 m north".
-fn placed(kit: &Kit, thing: &Value) -> String {
+pub fn placed(kit: &Kit, thing: &Value) -> String {
     let name = kit.words.name(text_of(&thing["kind"]), text_of(&thing["id"]));
     if thing["m"].is_null() {
         return name;
@@ -21,7 +21,7 @@ fn placed(kit: &Kit, thing: &Value) -> String {
 }
 
 /// The state of a thing in a few words.
-fn state(kit: &Kit, thing: &Value) -> String {
+pub fn state(kit: &Kit, thing: &Value) -> String {
     let (state, about) = (text_of(&thing["state"]), text_of(&thing["about"]));
     let any = if about.is_empty() && matches!(state, "waiting" | "blocked") { ".any" } else { "" };
     let key =
@@ -30,7 +30,7 @@ fn state(kit: &Kit, thing: &Value) -> String {
 }
 
 /// What lies behind the last thing of the chain. Empty when its state says it all.
-fn beginning(kit: &Kit, why: &Value) -> String {
+pub fn beginning(kit: &Kit, why: &Value) -> String {
     let (key, about) = (text_of(&why["beginning"]), text_of(&why["about"]));
     if key.is_empty() {
         return String::new();

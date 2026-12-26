@@ -20,6 +20,18 @@ fn hills() -> Shape {
 
 impl Door for Sample {
     fn ask(&self, q: &Value) -> Value {
+        if q["ask"] == "overview" {
+            let mill = json!({"entity": 4, "kind": "machine", "id": "horse_mill", "m": 212.0, "eighth": 2});
+            let mut stuck = mill.clone();
+            stuck.as_object_mut().unwrap().extend([
+                ("state".into(), json!("waiting")),
+                ("about".into(), json!("barley")),
+                ("beginning".into(), json!("nobody_brings")),
+                ("others".into(), json!(5)),
+            ]);
+            return json!({"machines": 12, "working": 6, "stuck": vec![stuck; 12],
+                "short": vec![json!({"item": "iron_ore", "waiting": 3, "stored": 40, "from": mill}); 12]});
+        }
         self.0.ask(q)
     }
     fn land(&self) -> Option<Arc<Shape>> {
@@ -863,6 +875,7 @@ fn everything_stays_in_sight_at_every_size_of_text() {
             (Screen::Gear, vec!["Close", "Longsword", "Fists", "Ember Staff", "Arms and legs"]),
             (Screen::Team, vec!["Close", "Maker's mark 12"]),
             (Screen::Notebook, vec!["Close"]),
+            (Screen::Overview, vec!["Close", "Iron Ore", "Horse Mill"]),
         ] {
             p.open(screen);
             let points = p.menus.points();

@@ -895,6 +895,7 @@ impl Online {
                     self.impossible(view);
                 }
             }
+            ServerMessage::Overview { overview } => view.overview = Some(overview),
             ServerMessage::Drifts { list } => {
                 let known = |d: &ff_protocol::DriftSeen| {
                     view.content.item(d.item).is_some() && view.in_the_world(d.from) && view.in_the_world(d.to)
@@ -1038,6 +1039,7 @@ impl Online {
         view.parcels.clear();
         view.outlines.clear();
         view.drifts.clear();
+        view.overview = None;
         view.finds.clear();
         view.searched.clear();
         view.searching = None;

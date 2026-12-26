@@ -187,9 +187,79 @@ messages! {
         62 Outlines { list: Vec<OutlineSeen>, gone: Vec<EntityId> } Reliable LIST_BYTES;
         /// All logs of the own team in the rivers, whenever that changes.
         63 Drifts { list: Vec<DriftSeen> } Reliable 16 * 1024;
+        /// The answer to `LookOver`, a few seconds old at most.
+        75 Overview { overview: FactoryOverview } Reliable 4096;
         /// What somebody says, as in `ClientMessage::Voice`. `here`: on the same map, so `player` is one of
         /// the bodies there; else it is only a number to tell them apart by. `name` comes with the first ones and then now and again, else it is empty.
         60 Voice { player: PlayerId, here: bool, mate: bool, number: u16, name: String, sound: Vec<u8> } Lossy 320;
+    }
+}
+
+/// `FactoryOverview` holds no more lines in each of its lists.
+pub const MOST_TROUBLES: usize = 12;
+
+wire_struct! {
+    /// A machine or junction of the own team, wherever it stands: it may be out of sight.
+    pub struct BuiltAt { pub entity: EntityId, pub kind: BuildKind, pub pos: Pos }
+}
+
+wire_enum! {
+    /// Why something stands still.
+    #[derive(Copy)]
+    pub enum Stopped {
+        /// For goods or fuel.
+        1 Waits {},
+        /// Has no room for what it made.
+        2 Full {},
+        3 NoForce {},
+        4 Off {},
+        5 NoRecipe {},
+        6 PinBroken {},
+        /// Of a sorter: no exit is for what has come.
+        7 NoExit {},
+    }
+}
+
+wire_enum! {
+    /// What lies behind the last thing that stands.
+    pub enum Begins {
+        /// Its own state says all.
+        1 Itself {},
+        2 NobodyBrings {},
+        3 TooLittle { from: BuiltAt },
+        4 NobodyTakes {},
+        5 TakesTooLittle { by: BuiltAt },
+        6 FullStore { store: BuiltAt },
+        7 WrongGoods { item: ItemId },
+    }
+}
+
+wire_struct! {
+    /// A place where trouble begins, and how many machines stand still for it besides itself.
+    pub struct TroubleSeen {
+        pub at: BuiltAt,
+        pub state: Stopped,
+        pub about: Option<ItemId>,
+        pub begins: Begins,
+        pub holds: u32,
+    }
+}
+
+wire_struct! {
+    /// Goods that so many machines wait for, how much of them lies in the stores of the team, and where
+    /// the want begins for most.
+    pub struct ShortSeen { pub item: ItemId, pub waiting: u32, pub stored: u64, pub from: BuiltAt }
+}
+
+wire_struct! {
+    /// The whole factory of the own team. In both lists stands first what holds up most.
+    #[derive(Default)]
+    pub struct FactoryOverview {
+        /// All but stores, and those that work now.
+        pub machines: u32,
+        pub working: u32,
+        pub short: Vec<ShortSeen>,
+        pub stuck: Vec<TroubleSeen>,
     }
 }
 
@@ -966,6 +1036,7 @@ impl ServerMessage {
             Self::Outlines { list, gone } => {
                 list.len() + gone.len() <= MOST_ENTRIES && list.iter().all(|o| o.fitted.len() <= MOST_ENTRIES)
             }
+            Self::Overview { overview: o } => o.short.len() <= MOST_TROUBLES && o.stuck.len() <= MOST_TROUBLES,
             Self::Drifts { list } => list.len() <= MOST_DRIFTS,
             Self::TradeOffers { list } => list.len() <= MOST_ENTRIES,
             Self::Rides { list, .. } => list.len() <= MOST_BODIES && list.iter().all(|m| m.health_pct <= 100),

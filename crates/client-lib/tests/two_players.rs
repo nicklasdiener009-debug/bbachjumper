@@ -1450,6 +1450,24 @@ fn both_read_where_the_trouble_begins() {
         let roots = g.ask(who, json!({"ask": "factory"}))["roots"].clone();
         assert_eq!((roots.as_array().unwrap().len(), &roots[0]["others"]), (1, &json!(1)), "{roots}");
     }
+    // The page of the whole factory comes from the server: both read the same there.
+    let over = |g: &mut Game, who| g.ask(who, json!({"ask": "overview"}));
+    g.until("the overview of the factory", |g| {
+        (0..2).all(|who| over(g, who)["stuck"][0]["state"] == "off" && over(g, who)["short"][0]["item"] == "plank")
+    });
+    for who in 0..2 {
+        let o = over(&mut g, who);
+        let (stuck, short) = (&o["stuck"][0], &o["short"][0]);
+        assert_eq!((&stuck["entity"], &stuck["others"]), (&json!(saw.0), &json!(1)), "{o}");
+        assert_eq!((&short["waiting"], &short["from"]["entity"]), (&json!(1), &json!(saw.0)), "{o}");
+        assert_eq!((&o["machines"], &o["working"]), (&json!(2), &json!(0)), "{o}");
+        assert!(stuck["m"].as_f64().unwrap() < 100.0, "{o}");
+        g.open(who, Screen::Overview);
+        g.run(30);
+        assert!(
+            g.desks[who].menus.place_of("Plank").is_some() && g.desks[who].menus.place_of("Shaping Bench").is_some()
+        );
+    }
     g.open(1, Screen::Machine(u64::from(bench.0)));
     assert!(g.desks[1].menus.place_of("Switch off").is_some());
 

@@ -47,11 +47,13 @@ mod sharing;
 mod site;
 mod slab;
 mod state;
+mod why;
 
 pub use fields::{BedView, Line, STRENGTHS};
 pub use look::{Goods, MachineLook, Seen, State, Store, NO_PORT};
 
 pub use site::takes;
+pub use why::{Beginning, Overview, Root, Short, Stands, Survey, Traces, Why};
 
 use ff_api::{EntityId, Filter, PortRef, Refusal, SiteChange, SiteId, Stack};
 use ff_base::{Bad, Reader};
