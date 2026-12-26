@@ -147,7 +147,7 @@ fn look_of(world: &World, id: PlayerId) -> Option<GearLook> {
     let arm = kit.and_then(|k| k.arm.head);
     let (arm_does, arm_at, arm_goods) = world.arm_shown(id);
     let special = |p: &PieceLook| p.place > 3 || p.lost > 0 || p.whole < 3 || (p.shape, p.cloth, p.dye) != (0, 0, 0);
-    (arm.is_some() || pieces.iter().any(special)).then(|| GearLook {
+    (arm.is_some() || pieces.iter().any(special)).then_some(GearLook {
         player: id,
         pieces,
         arm,
