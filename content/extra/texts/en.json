@@ -1691,6 +1691,8 @@
  "transport.sorter.name": "Sorting Gate",
  "transport.splitter.description": "One belt in, up to three out, each getting its turn.",
  "transport.splitter.name": "Goods Splitter",
+ "transport.steam_wagon.description": "Sixty-four places on iron wheels. Put charcoal, coal or coke into its load: the fire burns while you sit at the helm.",
+ "transport.steam_wagon.name": "Steam Wagon",
  "unlock.alchemy.lesson": "A still turns brimstone and water into oil of vitriol, and many later products will ask for it. Not every raw material lies near your home. Trade for it, buy it at the Market Hall or bring it back from an expedition.",
  "unlock.alchemy.name": "Alchemy",
  "unlock.alchemy.task_1": "Find a steady supply of brimstone.",

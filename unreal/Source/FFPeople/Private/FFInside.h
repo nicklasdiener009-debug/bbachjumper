@@ -98,6 +98,7 @@ struct AFFPeople::FInside
 	TSet<int32> Mounts;
 	/// Rowing boats: their rider sits in them.
 	TSet<int32> Skiffs;
+	TSet<int32> Wagons;
 	bool bMountsKnown = false;
 	/// The villages and the town, where villagers walk.
 	TArray<FfSettlement> Places;

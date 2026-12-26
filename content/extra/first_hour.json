@@ -1467,7 +1467,8 @@
      "windmill"
     ],
     "transports": [
-     "sorter"
+     "sorter",
+     "steam_wagon"
     ],
     "structures": [
      "weather_vane",

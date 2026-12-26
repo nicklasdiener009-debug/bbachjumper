@@ -526,6 +526,7 @@ Bronze wants a lot of copper and only a little tin. When several products share 
 - **To pay in 20 minutes:** 4 Crucible Furnace, 4 Draught Kiln, 3 Joiner's Bench, 2 Shaping Bench, 1 Trip Mill (168 kW)
 - **Machine, Windmill:** built from 12 Linen Cloth, 6 Meshed Gear Pair, 20 Dressed Stone, 10 Braced Frame; gives 60 kW (20 to 100 with the wind)
 - **Transport, Sorting Gate:** 2 Meshed Gear Pair, 4 Steel Plate, 1 Bronze Bearing; 1,200 a minute
+- **Transport, Steam Wagon:** 8 Steel Plate, 4 Meshed Gear Pair, 2 Bronze Bearing, 2 Forge Bellows, 40 Plank; 9 m a second, 64 places
 - **To build, Weather Vane:** 15 Keepsake, 4 Dressed Stone, 2 Bronze Bar; 300 health
 - **To build, Wheel Fountain:** 40 Keepsake, 24 Dressed Stone, 4 Meshed Gear Pair; 900 health
 - **To build, Tiled Roof:** 8 Glazed Roof Tile, 3 Plank, 2 Timber Beam; 600 health

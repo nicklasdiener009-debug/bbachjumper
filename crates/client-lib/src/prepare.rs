@@ -4,6 +4,7 @@
 use ff_api::{Axis, BuildKind, EntityId, Ground, PlayerCommand, PortRef, QuarterTurn};
 use ff_base::Pos;
 use ff_client_core::{Client, Note, Outline, Shape, State};
+use ff_content::TransportKind;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -104,7 +105,12 @@ impl Work<'_> {
         let content = self.client.content();
         let machine = content.find_machine(id).map(|id| BuildKind::Machine { id });
         let structure = || content.find_structure(id).map(|id| BuildKind::Structure { id });
-        machine.or_else(structure).ok_or_else(|| format!("there is no {id}"))
+        // A horse, a skiff or a hand cart stands there afterwards, to be got on with the use key.
+        let mounts = [TransportKind::Mount, TransportKind::Skiff, TransportKind::HandCart, TransportKind::SteamWagon];
+        let mount =
+            || content.find_transport(id).filter(|&id| content.transport(id).is_some_and(|t| mounts.contains(&t.kind)));
+        let found = machine.or_else(structure).or_else(|| mount().map(|id| BuildKind::Vehicle { id }));
+        found.ok_or_else(|| format!("there is no {id}"))
     }
 
     fn place(&self, at: &Value) -> Pos {

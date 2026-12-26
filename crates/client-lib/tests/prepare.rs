@@ -1,7 +1,7 @@
 //! The factory that builds itself for a film, and the film's way past it.
 
 use ff_api::{Axis, PlayerCommand};
-use ff_client_core::{content, Client};
+use ff_client_core::{content, key, Client, Fingers};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -190,4 +190,35 @@ fn the_film_of_the_logs_can_be_prepared() {
     }
     let after = first(&client);
     assert!((after[0] - before[0]).hypot(after[2] - before[2]) > 5.0, "{before:?} {after:?}");
+}
+
+/// The film of the horses: they can be put there, the use key gets on the first one, it goes, and the key gets off again.
+#[test]
+fn the_film_of_the_horses_gets_on_rides_and_gets_off() {
+    const HORSES: &str = include_str!("../../../unreal/Data/horses.json");
+    let mut client = game();
+    ff_game::prepare(&mut client, HORSES).unwrap();
+    let file: Value = serde_json::from_str(HORSES).unwrap();
+    let deeds = file["do"].as_array().unwrap().clone();
+    let mut film = Film { client, deeds: deeds.clone(), now: 0.0, yaw: 0.0, pitch: 0.0 };
+    let start = film.client.me().feet;
+    let (mut ridden, mut furthest, mut got_off) = (false, 0.0f64, false);
+    while film.now < file["seconds"].as_f64().unwrap() {
+        let before = film.now;
+        film.picture();
+        let me = film.client.me();
+        if deeds.iter().any(|d| d["press"] == "use" && (before..film.now).contains(&d["at"].as_f64().unwrap())) {
+            let (yaw, pitch) = (film.yaw.to_radians(), film.pitch.to_radians());
+            let way = [yaw.sin() * pitch.cos(), pitch.sin(), yaw.cos() * pitch.cos()];
+            let eye = [me.feet[0], me.feet[1] + if ridden { 2210.0 } else { 1660.0 }, me.feet[2]];
+            let fingers = Fingers { held: key::USE, pressed: key::USE, raise: 0 };
+            film.client.handle(eye, way, Some(fingers), 0.0);
+        }
+        let riding = film.client.me().riding.is_some();
+        got_off |= ridden && !riding;
+        ridden |= riding;
+        furthest = furthest.max((me.feet[0] - start[0]).hypot(me.feet[2] - start[2]));
+    }
+    assert!(ridden && got_off, "ridden {ridden}, got off {got_off}");
+    assert!(furthest > 15_000.0, "{furthest}");
 }
