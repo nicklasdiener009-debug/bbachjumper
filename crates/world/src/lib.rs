@@ -24,6 +24,7 @@ mod carts;
 mod clockhound;
 mod commands;
 mod crests;
+mod dams;
 mod danger;
 mod deeds;
 mod defences;
@@ -40,6 +41,7 @@ mod keepsakes;
 mod lessons;
 mod market;
 mod marks;
+mod mines;
 mod mounts;
 mod orders;
 mod parcels;
@@ -91,6 +93,7 @@ pub use reports::{RaidReport, Taken, MOST_LINES as MOST_REPORT_LINES, MOST_NAMES
 pub use state::{Balance, SITE};
 pub use walls::StoreLook;
 
+pub use dams::{DamView, Touch};
 use ff_animals::{Animals, Carts};
 use ff_api::{Audience, EntityId, Event, Look, PlayerId, SiteChange, SiteId, Stack, TeamId};
 use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK};
@@ -144,6 +147,10 @@ pub struct World {
     veins: veins::Veins,
     /// Logs on their way down a river.
     drifts: Vec<river::Drift>,
+    /// The sluices of the Mill Dams.
+    dams: dams::Dams,
+    /// Which water the dams and wheels stand in. Not part of the state.
+    waters: dams::Waters,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
@@ -253,6 +260,8 @@ impl World {
             woods: Default::default(),
             veins: Default::default(),
             drifts: vec![],
+            dams: Default::default(),
+            waters: Default::default(),
             balance: BTreeMap::new(),
             left: BTreeMap::new(),
             events: vec![],

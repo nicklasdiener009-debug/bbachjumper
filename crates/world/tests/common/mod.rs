@@ -286,11 +286,12 @@ impl Game {
         panic!("stuck at {:?} on the way to {x}, {z}", self.pos());
     }
 
-    /// The nearest place in the ground with this item.
+    /// The nearest place in the ground with this item, not counting the mines.
     pub fn deposit(&self, item: ItemId) -> Option<(DepositId, Pos)> {
         let c = self.w.content();
         let fits = |r: ResourceId| c.resource(r).unwrap().item == item;
-        let all = self.w.map().deposits().filter(|(_, d)| fits(d.resource)).map(|(id, d)| (id, d.pos));
+        let above = |p: Pos| ff_api::Ground::storey(&**self.w.map(), p) == 0;
+        let all = self.w.map().deposits().filter(|(_, d)| fits(d.resource) && above(d.pos)).map(|(id, d)| (id, d.pos));
         all.min_by_key(|(_, pos)| pos.distance2(self.pos()))
     }
 

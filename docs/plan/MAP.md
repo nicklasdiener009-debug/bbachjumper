@@ -17,12 +17,15 @@ commands (`crates/api`), in fixed steps.
 | Commands and what they do | `crates/api/src/command.rs`, `crates/world/src/commands.rs` |
 | Gear: weapons made by hand (`forge`), owned pieces, wear, loot, mending; crossing to other worlds | `crates/world/src/gear.rs`, `carried.rs`; lists for the ledger in `crates/server/src/rounds.rs` |
 | Market prices and automatic Hall belt sales | `crates/economy` (numbers: `market.json`), `crates/world/src/market.rs` |
+| How a piece snaps to what stands (foundations, walls, roofs, stairs) | `crates/hands/src/snap.rs`, tests `crates/hands/tests/hands.rs`, two players `crates/server/tests/snapping.rs` |
 | Raising machines and houses by hand, the Raising Crane | `crates/world/src/raising.rs`, `crates/building/src/outline.rs`, the hand in `crates/client-core/src/hands.rs`, numbers `raise_*` in `content/source/players.json` |
 | The clockwork hound (follows, carries, fetches, growls) | rules `crates/world/src/clockhound.rs`, how it runs `crates/animals`, numbers `clock_hound_*` in animals.json, drawn by `DrawClockworks` in `FFAnimals.cpp` on the bones of `beast_clockhound.glb` (pack `people-1`) |
 | Surplus goods become keepsakes (Keepsake House) | `crates/world/src/keepsakes.rs`, number `keepsake_worth`, field `gives_for_worth` of a machine |
+| Mines under the homes: levels, shaft, veins, what can dig where; the cage | `crates/terrain/src/mine.rs`, `crates/world/src/mines.rs`, lines through the shaft `by_the_shaft` in `crates/building/src/lib.rs`, two players in `crates/world/tests/mines.rs` |
 | Working a vein by hand: fire and water, the heart of a vein | `crates/world/src/veins.rs`, numbers `crack_*`, `fire_*`, `pocket_*` in `content/source/players.json` |
 | Flood Gate (washing out soft veins) | `crates/world/src/veins.rs` (`flood`), numbers `wash_*`, `flood_*` |
 | Log Slide and Log Boom (logs down a river) | `crates/world/src/river.rs`, the way of the water `down_river` in `crates/terrain/src/lib.rs`, floating logs `crates/client-core/src/floating.rs`, numbers `drift_*`, save section 53 |
+| Mill Dam (one river for all its wheels) | `crates/world/src/dams.rs`, what a wheel gets `SiteChange::Flow` in `crates/factory`, ways of the water in `crates/terrain/src/lib.rs`, message 67, tests `crates/world/tests/dams.rs` and `crates/server/tests/dams.rs` |
 | Felling trees and breaking rocks | `crates/world/src/woods.rs`, pieces per tree in `FELLED` and `WOODS` of `content/source/build.py`, numbers `felled_*` in `content/source/players.json`; how they fall: `unreal/Source/FFWorld/Public/FFFall.h`, drawn by `FFFelled.cpp` |
 | Bandages and other treatments | `crates/world/src/tend.rs`, `content/source/treatments.json` |
 | What guild clocks, raids and hot neighbours give machines | `crates/world/src/aid.rs`, `crates/progress/src/clocks.rs` |
@@ -36,6 +39,7 @@ commands (`crates/api`), in fixed steps.
 
 | What stands at the places of the big map, and their chests | `world/places_blocks.py`, `crates/world/src/caches.rs`, `content/source/caches.json`; drawn, lids too, by `unreal/Source/FFWorld/Private/FFBlocks.cpp` |
 | The caves of the big map: plans of their passages, their rock and what is inside | `world/caves.py`; two players walk them in `crates/world/tests/caves.rs` |
+| Models that stand in place of the boxes of places and yard | `world/specs.py` (what each must fit), `assets/source/models/fine/places/`; placed by `as_models` in `world/yard_blocks.py`, drawn by `FFBlocks.cpp` |
 | Smaller places, things beside the roads, small finds ("forage") | `world/small_places.py`, goods in `content/source/caches.json`, taken in `crates/world/src/caches.rs`, drawn by `FFBlocks.cpp` |
 | Villagers by the hour, animals of the villages, birds | `unreal/Source/FFPeople/Private/`: `FFVillagers.h`, `FFAnimals.cpp` (`Settle`), `FFFlocks.h`; tests `unreal/Make/test_people.py` |
 | Chests on expeditions, what guards leave, old drawings | `crates/world/src/spoils.rs`, tables `crates/content/src/loot.rs`, numbers `content/source/loot.json`; spots `world/build_abbey.py` |

@@ -36,7 +36,9 @@ impl Client {
     pub fn gathers_with(&self, feet: [f64; 3]) -> Gathers {
         let at = whole(feet);
         let flat = |p: &Pos| Pos::new(p.x, at.y, p.z).distance(at);
-        let nearest = self.land().deposits().min_by_key(|(_, ore)| flat(&ore.pos));
+        let level = ff_api::Ground::storey(&**self.land(), at);
+        let here = |p: Pos| ff_api::Ground::storey(&**self.land(), p) == level;
+        let nearest = self.land().deposits().filter(|(_, ore)| here(ore.pos)).min_by_key(|(_, ore)| flat(&ore.pos));
         let within = nearest.filter(|(_, ore)| flat(&ore.pos) <= GATHER_REACH_MM);
         let is = within.and_then(|(_, ore)| self.content().resources.get(usize::from(ore.resource.0)));
         is.map(|r| tool_for(&r.id)).or_else(|| self.tool_for_standing(at)).unwrap_or(Gathers::Axe)

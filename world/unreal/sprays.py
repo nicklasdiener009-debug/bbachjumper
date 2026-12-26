@@ -120,7 +120,7 @@ def leafy(d, rng, k, leaf, size, twigs, bunch, wide, droop=0.0):
 OAK = [(.0, .0), (.06, .12), (.17, .20), (.12, .28), (.27, .42), (.17, .50), (.31, .64), (.20, .72), (.20, .84), (.09, .94), (0, 1.0)]
 BIRCH = [(0, 0), (.10, .10), (.30, .22), (.33, .34), (.22, .58), (.10, .82), (0, 1.0)]
 HAZEL = [(0, 0), (.20, .08), (.36, .28), (.41, .50), (.33, .74), (.12, .92), (0, 1.0)]
-KINDS = {"fir": fir, "oak": lambda d, rng, k: leafy(d, rng, k, OAK, .145, 13, (4, 8), .33),
+KINDS = {"fir": fir, "oak": lambda d, rng, k: leafy(d, rng, k, OAK, .092, 19, (6, 10), .35),
          "birch": lambda d, rng, k: leafy(d, rng, k, BIRCH, .08, 17, (5, 9), .36, .25),
          "hazel": lambda d, rng, k: leafy(d, rng, k, HAZEL, .10, 16, (4, 7), .34)}
 

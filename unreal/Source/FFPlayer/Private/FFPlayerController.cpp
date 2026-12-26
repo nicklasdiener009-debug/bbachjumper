@@ -710,10 +710,6 @@ FFFWish AFFPlayerController::FromAct(double Seconds)
 	{
 		GoToTree(*Game, *Frame, Seconds, Wish);
 	}
-	if (Script.ToBeast(From))
-	{
-		GoToBeast(*Frame, Seconds, Wish);
-	}
 	if (const FVector2D* To = Script.WalkTo(From))
 	{
 		const FfPoint& Feet = Frame->me.feet;
@@ -728,6 +724,10 @@ FFFWish AFFPlayerController::FromAct(double Seconds)
 			Wish.TurnRight += FMath::Clamp(Off, -Most, Most);
 			Wish.Forward = FMath::Abs(Off) < 30.0 ? 1.0 : 0.0;
 		}
+	}
+	if (Script.ToBeast(From))
+	{
+		GoToBeast(*Frame, Seconds, Wish);
 	}
 	const FfSword* Own = OwnSword(Frame);
 	if (!Own || !Script.Faces(From))
