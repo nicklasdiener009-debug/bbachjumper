@@ -26,6 +26,42 @@ pub struct Item {
     pub felled: BTreeMap<String, u16>,
     /// What the market pays for one piece; 0 = it doesn't take this.
     pub value: u32,
+    pub tool: Option<Tool>,
+    pub by_tool: Option<ByTool>,
+}
+
+/// What hands fell trees or break rock with.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ToolKind {
+    Axe,
+    Pick,
+}
+
+/// An item that hands gather with. The best one in the bag is used by itself.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Tool {
+    pub kind: ToolKind,
+    pub level: u8,
+    pub pace_pct: u32,
+}
+
+/// Hands get an item only with a tool of this kind and at least this level. Otherwise `without` comes loose.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ByTool {
+    pub kind: ToolKind,
+    pub level: u8,
+    pub without: ItemId,
+}
+
+/// What somebody's hands get where an item is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ByHand {
+    pub item: ItemId,
+    /// The tool they use.
+    pub tool: Option<ItemId>,
+    pub pace_pct: u32,
+    /// The simplest tool that would get what is really here, if they have none that does.
+    pub lacks: Option<ItemId>,
 }
 
 #[derive(Clone, Debug)]
@@ -629,6 +665,22 @@ impl Content {
     pub fn felled(&self, sort: &str) -> Option<(ItemId, u16)> {
         let logs = self.items.iter().enumerate().find_map(|(n, i)| i.felled.get(sort).map(|f| (ItemId(n as u16), *f)));
         logs.or_else(|| self.resources.iter().find_map(|r| r.felled.get(sort).map(|f| (r.item, *f))))
+    }
+
+    /// What hands get where `item` is, with what is in the bag.
+    pub fn by_hand(&self, item: ItemId, in_bag: impl Fn(ItemId) -> u32) -> ByHand {
+        let plain = ByHand { item, tool: None, pace_pct: 100, lacks: None };
+        let switched_on = self.balance.get("tools_needed").is_some_and(|n| *n > 0);
+        let Some(needs) = self.item(item).and_then(|i| i.by_tool).filter(|_| switched_on) else { return plain };
+        let tools = self.items.iter().enumerate().filter_map(|(n, i)| Some((ItemId(n as u16), i.tool?)));
+        let good = || tools.clone().filter(|(_, t)| t.kind == needs.kind && t.level >= needs.level);
+        match good().filter(|(i, _)| in_bag(*i) > 0).max_by_key(|(_, t)| (t.pace_pct, t.level)) {
+            Some((tool, t)) => ByHand { item, tool: Some(tool), pace_pct: t.pace_pct, lacks: None },
+            None => {
+                let lacks = good().min_by_key(|(_, t)| t.level).map(|(i, _)| i);
+                ByHand { item: needs.without, tool: None, pace_pct: 100, lacks }
+            }
+        }
     }
 
     pub fn trade(&self, trade: Trade) -> Option<&Knack> {

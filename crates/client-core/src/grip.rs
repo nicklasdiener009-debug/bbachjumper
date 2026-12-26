@@ -45,6 +45,8 @@ c_structs! {
         pub use_would: u32,
         /// The item that `use_would` 2 gathers, -1 for none.
         pub gathers: i32,
+        /// The tool that what is there needs and the bag lacks, -1 for none: then `gathers` is only what comes loose.
+        pub lacks_tool: i32,
     }
 
     pub struct FfEyes {
@@ -94,6 +96,7 @@ impl Default for Hands {
             left_why: 0,
             use_would: 0,
             gathers: -1,
+            lacks_tool: -1,
         };
         Self { felt: vec![], left: Pieces::default(), going: vec![], face }
     }
@@ -138,6 +141,7 @@ impl Hands {
             left_why: left.why.as_ref().map_or(0, code),
             use_would: sight.use_would as u32,
             gathers: sight.gathers.map_or(-1, |i| i.0.into()),
+            lacks_tool: sight.lacks_tool.map_or(-1, |i| i.0.into()),
             ..self.face
         };
         &self.face

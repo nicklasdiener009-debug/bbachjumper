@@ -15,6 +15,8 @@ use std::collections::{BTreeMap, VecDeque};
 pub const BAG_SLOTS: u16 = 40;
 /// Steps to gather one item by hand: a second (starting value).
 const MINE_STEPS: u8 = STEPS_PER_SECOND as u8;
+/// With the slowest tool it takes longer, but never this long.
+const SLOWEST_STEPS: u8 = 240;
 const MOST_TIMES: u16 = 100;
 const MOST_QUEUED: usize = 10;
 /// Whoever comes down slower has only jumped.
@@ -170,7 +172,8 @@ impl Who {
             self.mining = None;
             return None;
         }
-        if (u64::from(spent) + 1) * u64::from(self.pace.gather) < u64::from(MINE_STEPS) * 100 {
+        let done = (u64::from(spent) + 1) * u64::from(self.pace.gather) >= u64::from(MINE_STEPS) * 100;
+        if !done && spent + 1 < SLOWEST_STEPS {
             self.mining = Some((item, spent + 1));
             return None;
         }
@@ -247,7 +250,7 @@ impl Who {
             working: Wire::get(r)?,
             pace: Pace::default(),
         };
-        let mining = new.mining.is_none_or(|(i, n)| content.item(i).is_some() && n < MINE_STEPS);
+        let mining = new.mining.is_none_or(|(i, n)| content.item(i).is_some() && n < SLOWEST_STEPS);
         let away = if here { !put_away } else { input == Input::default() && new.mining.is_none() };
         let times = |(r, n): &(RecipeId, u16)| content.recipe(*r).is_some() && (1..=MOST_TIMES).contains(n);
         let queue = new.queue.len() <= MOST_QUEUED && new.queue.iter().all(times);
@@ -364,6 +367,11 @@ impl Players {
             who.mining = Some((item, 0));
         }
         Ok(())
+    }
+
+    /// Who gathers by hand, and what.
+    pub fn miners(&self) -> impl Iterator<Item = (PlayerId, ItemId)> + '_ {
+        self.all.iter().filter_map(|(id, who)| Some((*id, who.mining?.0)))
     }
 
     /// For the world, when the player does something else with their hands.

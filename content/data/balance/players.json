@@ -44,6 +44,7 @@
   {"id": "pocket_with_rough_garnet", "value": 2, "unit": "items", "min": 0, "max": 100, "note": "What lies in them, by the name of the item."},
   {"id": "pocket_rests_minutes", "value": 20, "unit": "minutes", "min": 0, "max": 1440, "note": "So long after a find there is no new heart in that vein."},
   {"id": "craft_at_bench", "value": 1, "unit": "switch", "min": 0, "max": 1, "note": "1: what a recipe puts at a bench is made by hand only near one."},
+  {"id": "tools_needed", "value": 1, "unit": "yes_no", "min": 0, "max": 1, "note": "1: trees are felled with an axe and rock is broken with a pickaxe; hands alone get sticks and loose stones. 0: hands get everything."},
   {"id": "raise_by_hand", "value": 1, "unit": "yes_no", "min": 0, "max": 1, "note": "1: machines and houses are raised by hand from an outline. 0: placing sets them up at once."},
   {"id": "raise_blows_machine", "value": 3, "unit": "count", "min": 0, "max": 50, "note": "Blows of the hammer after a machine has all its goods."},
   {"id": "raise_blows_piece", "value": 1, "unit": "count", "min": 0, "max": 50, "note": "The same for a wall, floor, stair, roof or door."},

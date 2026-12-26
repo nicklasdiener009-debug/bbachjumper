@@ -120,7 +120,7 @@ class Stubborn(Partner):
 def play(line=None, drop=0, kill=0, faster=60, seed=1, say=print, until="great_foundations", stage=True):
     with tempfile.TemporaryDirectory() as folder:
         more = ["--folder", Path(folder) / "world", "--faster", faster, "--drop", drop, "--kill", kill, "--seed", seed,
-                "--balance", "raise_by_hand=0"]       # it tries the network and the saves
+                "--balance", "raise_by_hand=0", "--balance", "tools_needed=0"]       # it tries the network and the saves
         world = Alone(build(), program="ff-stage", more=[*more, *(["--line", line] if line else [])])
         try:
             turns, plan, data = Turns(world), Plan(), tables(ROOT / "content/data")

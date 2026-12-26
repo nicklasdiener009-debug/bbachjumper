@@ -1438,6 +1438,7 @@ mod tests {
         c.machines.iter_mut().for_each(|m| m.build_cost.clear());
         c.structures.iter_mut().for_each(|s| s.build_cost.clear());
         c.balance.insert("raise_by_hand".into(), 0);
+        c.balance.insert("tools_needed".into(), 0);
         let kinds = [
             BuildKind::Machine { id: c.find_machine("chest").unwrap() },
             BuildKind::Structure { id: c.find_structure("timber_wall").unwrap() },
@@ -1638,6 +1639,7 @@ mod tests {
         let yard = c.find_machine(ff_animals::carts::YARD).unwrap();
         let cart = c.find_transport("cart").unwrap();
         c.balance.insert("raise_by_hand".into(), 0);
+        c.balance.insert("tools_needed".into(), 0);
         let c = Arc::new(c);
         let mut game = Game::new(c.clone(), Arc::new(ff_terrain::Map::test_map(&c)), 1).unwrap();
         let mut ids = vec![];

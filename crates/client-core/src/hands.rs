@@ -65,8 +65,10 @@ pub struct Sight {
     pub ghost: Option<Planned>,
     /// What the use key would do with empty hands, for a hint.
     pub use_would: Use,
-    /// What the use key would gather by hand.
+    /// What the use key, or a click, would gather by hand.
     pub gathers: Option<ItemId>,
+    /// The simplest tool that would get what is really there, if the bag has none that does.
+    pub lacks_tool: Option<ItemId>,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
@@ -255,8 +257,8 @@ impl Client {
             (None, None) => self.used(&look, eye, direction, ore),
         };
         let use_would = if self.view.hands.grip.choice().is_none() { would } else { Use::Nothing };
-        let gathers = gathered(&self.view, command.as_ref()).filter(|_| use_would == Use::Gather);
-        Sight { hit: look.hit, ore, ghost, use_would, gathers }
+        let (gathers, lacks_tool) = gathered(&self.view, command.as_ref().filter(|_| use_would == Use::Gather));
+        Sight { hit: look.hit, ore, ghost, use_would, gathers, lacks_tool }
     }
 
     /// One frame of building, instead of `rotate`, `raise`, `fine_grid`, `back`, `look` and
@@ -373,11 +375,13 @@ impl Client {
             }
         }
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
-        let gathers = gathered(&self.view, command.as_ref()).filter(|_| would == Use::Gather);
+        let gathers = gathered(&self.view, command.as_ref().filter(|_| would == Use::Gather));
+        // A click with nothing in hand gathers like the use key: that is what everybody tries first.
+        let gather_click = empty && would == Use::Gather && fingers.pressed & key::PLACE != 0;
         // A click with empty hands on a horse or cart opens what it carries.
         let clicked = empty && fingers.pressed & key::PLACE != 0 && look.hit.and_then(|h| h.entity).is_none();
         let bags = clicked.then(|| bags_at(&self.view, eye, direction)).flatten();
-        if let Some(command) = command.filter(|_| fingers.pressed & key::USE != 0) {
+        if let Some(command) = command.filter(|_| fingers.pressed & key::USE != 0 || gather_click) {
             // One press empties the chest of an expedition, as far as the bag has room.
             let more = if would == Use::Loot { self.view.loot_near() } else { vec![] };
             let all = if more.is_empty() { vec![command] } else { more };
@@ -429,10 +433,10 @@ impl Client {
             _ => true,
         });
         felt.extend(bags.map(Felt::Uses));
-        let gathers = gathers.filter(|_| use_would == Use::Gather);
+        let (gathers, lacks_tool) = if use_would == Use::Gather { gathers } else { (None, None) };
         let ghost = plan.filter(|_| shown.proposal.is_some());
         let ghost = outline.filter(|_| empty).and_then(|e| shown_outline(&self.view, e)).or(ghost);
-        (Sight { hit: look.hit, ore, ghost, use_would, gathers }, felt)
+        (Sight { hit: look.hit, ore, ghost, use_would, gathers, lacks_tool }, felt)
     }
 
     /// What to take out of the chest looked at for what is in hand: all of a plan and of what is
@@ -1140,8 +1144,15 @@ fn moved(view: &View, p: &Proposal, section: &Section, moving: &Moving) -> Plann
 }
 
 /// What `command` would put into the bag.
-fn gathered(view: &View, command: Option<&PlayerCommand>) -> Option<ItemId> {
-    match command? {
+fn gathered(view: &View, command: Option<&PlayerCommand>) -> (Option<ItemId>, Option<ItemId>) {
+    let Some(item) = command.and_then(|c| stands_there(view, c)) else { return (None, None) };
+    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum();
+    let by = view.content.by_hand(item, in_bag);
+    (Some(by.item), by.lacks)
+}
+
+fn stands_there(view: &View, command: &PlayerCommand) -> Option<ItemId> {
+    match command {
         PlayerCommand::Mine { deposit } => Some(view.content.resource(view.land.deposit(*deposit)?.resource)?.item),
         PlayerCommand::Chop { at } => {
             let mut item = None;

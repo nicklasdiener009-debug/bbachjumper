@@ -488,7 +488,7 @@ impl World {
             return Err(Refusal::TooFar {});
         }
         let item = self.content.resource(ore.resource).ok_or(Refusal::NoSuchThing {})?.item;
-        self.gather(who, item)?;
+        self.gather(who, self.by_hand(who.id, item).item)?;
         self.chops(who.id, None);
         Ok(())
     }
@@ -498,8 +498,10 @@ impl World {
         if !who.pos.within(at, HAND_REACH_MM) {
             return Err(Refusal::TooFar {});
         }
-        self.gather(who, item)?;
-        self.chops(who.id, Some(at));
+        // Breaking off sticks takes nothing from the tree.
+        let gets = self.by_hand(who.id, item).item;
+        self.gather(who, gets)?;
+        self.chops(who.id, (gets == item).then_some(at));
         Ok(())
     }
 

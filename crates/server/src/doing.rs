@@ -188,6 +188,7 @@ impl Doings {
             } else if outfit.carries {
                 (Doing::Carrying {}, None)
             } else if one.gathers.is_some() {
+                in_hand = world.tool_used(player);
                 (Doing::Gathering {}, None)
             } else if one.crafts.is_some_and(|(_, until)| tick <= until) {
                 (Doing::Crafting {}, None)

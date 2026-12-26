@@ -1,9 +1,9 @@
 # Unlocks per stage, in order. Name | cost | recipes | machines | transports
 # "barrels:x" gives filling and emptying barrels of liquid x.
 ## start
-First Camp | | iron_bar, plank, timber_beam, peg | |
+First Camp | | stick, loose_stone, stone_axe, stone_pick, iron_bar, plank, timber_beam, peg | |
 ## stage 1
-First Tools | 20 plank, 10 iron_bar | nail | shaping_bench, horse_mill, plank_floor, timber_foundation, timber_foundation_stairs, timber_stairs, timber_ladder, timber_post, timber_wall, timber_door, timber_belt_wall, plank_belt_floor, shingle_roof, shingle_ridge, timber_gable, timber_gable_half, name_board, fingerpost, raising_crane, fire_stack, sounding_stake, flood_gate, log_slide, log_boom, lamp_post, rail_fence, hedge, flower_box, bench, trestle_table, boardwalk | shaft_1
+First Tools | 20 plank, 10 iron_bar | nail, iron_axe, iron_pick | shaping_bench, horse_mill, plank_floor, timber_foundation, timber_foundation_stairs, timber_stairs, timber_ladder, timber_post, timber_wall, timber_door, timber_belt_wall, plank_belt_floor, shingle_roof, shingle_ridge, timber_gable, timber_gable_half, name_board, fingerpost, raising_crane, fire_stack, sounding_stake, flood_gate, log_slide, log_boom, lamp_post, rail_fence, hedge, flower_box, bench, trestle_table, boardwalk | shaft_1
 The First Field | 40 plank, 30 nail | birch_plank, pine_plank | farmstead, chest |
 Fire and Iron | 30 iron_bar, 20 timber_beam | iron_strap, flax_fibre, linen_thread, rope | hearth, bedroll, brazier, rain_barrel |
 First Mine | 20 timber_beam, 60 nail, 8 rope | charcoal, birch_charcoal, pine_charcoal | mine_head_1, foresters_lodge | cargo_rope
@@ -24,7 +24,7 @@ Great Foundations | 100 braced_frame, 300 mortar, 400 brick, 40 gear_shaft | bri
 Carts and Roads | 100 gear_shaft, 120 braced_frame, 40 windlass | cart_wheel, goods_cart | cart_stop | cart
 Coal and Coke | 100 braced_frame, 60 brick_panel, 40 windlass, 200 copper_foil | coke, pitch, washed_iron_ore, washed_copper_ore, washed_iron_bar, washed_copper_bar, mud_settling, slag_crushing, tar_rendering, small_beer | boiling_vat, water_intake, coal_engine, cistern, ore_washer, rendering_vat, millpond_wheel | pipe_1, pipe_cross, clutch
 Crucible Craft | 200 coke, 150 brick_panel, 100 braced_frame | pig_iron, slag_block, steel_bar, oven_brick, oven_quicklime, oven_coke | crucible, tunnel_oven, mine_head_2, brick_wall, stone_floor, stone_foundation, stone_foundation_stairs, stone_stairs, stone_post, stone_wall, stone_door, stone_belt_wall, stone_belt_floor, iron_railing |
-Steel Shapes | 250 steel_bar, 100 gear_shaft, 200 cut_stone | steel_plate, steel_shaft, cut_gear, gear_pair, heat_nail, heat_strap, heat_axle, heat_shaft | waste_heat_forge | belt_3, lift_3
+Steel Shapes | 250 steel_bar, 100 gear_shaft, 200 cut_stone | steel_axe, steel_pick, steel_plate, steel_shaft, cut_gear, gear_pair, heat_nail, heat_strap, heat_axle, heat_shaft | waste_heat_forge | belt_3, lift_3
 Cooperage | 120 steel_plate, 400 plank, 60 pitch | barrel_stave, barrel, barrels:water, barrels:coal_tar | cooperage |
 Tanning | 100 steel_shaft, 100 steel_plate, 300 cut_stone | oak_bark, tannin, leather, settled_water, lime_reburning, sawdust_briquette, leather_belting, bellows, raw_meat, smoked_meat, egg | pasture, stock_pen | pump_1
 Tin, Lead and Bronze | 250 steel_plate, 100 gear_pair, 200 brick_panel | tin_bar, lead_bar, bronze_bar, bronze_bearing, lead_sheet, roof_tile, oven_roof_tile, plate_helm, plate_breast, plate_legs, fine_longsword, fine_axe, fine_mace, fine_dagger, fine_bow, fine_shield | windmill, weather_vane, fountain, tile_roof, tile_ridge, stone_gable, stone_gable_half | sorter, steam_wagon
