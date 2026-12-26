@@ -552,7 +552,9 @@ impl Menus {
             return;
         }
         let subtitles = self.settings.get("subtitles").and_then(Value::as_f64) == Some(1.0);
-        if !subtitles && news["what"].as_str().is_some_and(|w| w.starts_with("caption_")) {
+        let caption = news["what"].as_str().filter(|w| w.starts_with("caption_"));
+        // Most sounds say nothing that has to be read: they have no words.
+        if caption.is_some_and(|w| !subtitles || !self.kit.words.knows(&format!("news.{w}"))) {
             return;
         }
         let Some(line) = self.hud.news.hear(&self.kit.words, news, self.now) else { return };

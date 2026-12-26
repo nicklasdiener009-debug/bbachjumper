@@ -1272,3 +1272,19 @@ fn a_sorted_bag_and_chest_stay_sorted() {
     now.sort();
     assert_eq!(all, now);
 }
+
+#[test]
+fn subtitles_show_only_for_who_asked_and_only_what_has_words() {
+    let mut p = Player::new();
+    p.rest();
+    let shown = |p: &mut Player, what: &str, on: u8| {
+        p.menus.settings.insert("subtitles".into(), json!(f64::from(on)));
+        p.menus.hear(&json!({ "what": what }));
+        p.open(Screen::Pages);
+        p.menus.close();
+        p.frame(vec![])
+    };
+    let quiet = shown(&mut p, "caption_wolf_growl", 0);
+    assert_eq!(shown(&mut p, "caption_step_grass", 1), quiet);
+    assert!(shown(&mut p, "caption_wolf_growl", 1) > quiet);
+}
