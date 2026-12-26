@@ -958,6 +958,13 @@ impl Client {
         self.factory(entity)?.0.muffling(&self.view.content, entity)
     }
 
+    /// How loud each working machine of the site of `entity` is, in hundredths.
+    pub fn site_noises(&self, entity: EntityId) -> Vec<(EntityId, u64)> {
+        let site = self.view.site_of(entity);
+        let noises = |(f, _): (&Factory, f32)| Some(f.noises(&self.view.content, site?));
+        self.factory(entity).and_then(noises).unwrap_or_default()
+    }
+
     /// For each own site, how loud each of its working machines is, in hundredths.
     pub fn own_noises(&self) -> Vec<Vec<(EntityId, u64)>> {
         let mine = self.view.building.all().filter(|(_, b)| b.team == self.view.team);

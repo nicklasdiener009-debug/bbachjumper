@@ -1136,7 +1136,11 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     };
     game.parcels = client.parcels().iter().map(parcel).collect();
     game.machines = match question["ask"].as_str().unwrap_or_default() {
-        "machine" => entity(question).and_then(|e| standing(client, e)).into_iter().collect(),
+        // Only this page tells of noise: summing up a site for each of thousands of machines takes too long.
+        "machine" => {
+            let shown = |e| standing(client, e).map(|s| Standing { noise: noise(client, e), ..s });
+            entity(question).and_then(shown).into_iter().collect()
+        }
         "wall_store" => {
             game.wall_stores = entity(question).and_then(|e| wall_store(client, e)).into_iter().collect();
             entity(question).and_then(|e| standing(client, e)).into_iter().collect()
@@ -1345,7 +1349,7 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
         worked: client.worked(entity),
         holds,
         horse: None,
-        noise: noise(client, entity),
+        noise: None,
     })
 }
 
@@ -1356,10 +1360,9 @@ fn noise(client: &Client, entity: EntityId) -> Option<ff_screens::Noise> {
     let Shape::Block { kind: BuildKind::Machine { id }, .. } = client.building().get(entity)?.shape else {
         return None;
     };
-    let sites = client.own_noises();
-    let site = sites.iter().find(|s| s.iter().any(|(e, _)| *e == entity));
-    let sum: u64 = site.map_or(0, |s| s.iter().map(|(_, n)| n).sum());
-    let own = site.and_then(|s| s.iter().find(|(e, _)| *e == entity)).map_or(0, |(_, n)| *n);
+    let site = client.site_noises(entity);
+    let sum: u64 = site.iter().map(|(_, n)| n).sum();
+    let own = site.iter().find(|(e, _)| *e == entity).map_or(0, |(_, n)| *n);
     let stack =
         |(item, amount): (ItemId, u32)| Some(ff_screens::Stack { item: content.item(item)?.id.clone(), amount });
     Some(ff_screens::Noise {
