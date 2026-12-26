@@ -234,7 +234,8 @@ impl Screen {
             Self::Fallen => "Screen.Fallen",
             Self::WallStore(_) => "Screen.WallStore",
             Self::Chat => "Screen.Chat",
-            Self::Gestures | Self::Pages => "Screen.Gestures",
+            Self::Gestures => "Screen.Gestures",
+            Self::Pages => "Screen.Pages",
             Self::Start => "Screen.Start",
         }
     }

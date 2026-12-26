@@ -1174,6 +1174,11 @@ impl Client {
         sum
     }
 
+    /// The items that stand first in a chest, as the players arranged it.
+    pub fn order(&self, entity: EntityId) -> &[ItemId] {
+        self.factory(entity).map_or(&[], |(factory, _)| factory.order(entity))
+    }
+
     /// How much of the last minute a crafter or extractor has worked, in percent. It counts
     /// from when its site was last sent, so it is less than a minute at first.
     pub fn worked(&self, entity: EntityId) -> Option<u8> {

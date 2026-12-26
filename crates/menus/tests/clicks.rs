@@ -1244,3 +1244,31 @@ fn the_list_for_a_controller_leads_everywhere() {
     assert!(!p.menus.is_open());
     assert_eq!(p.door.0.game.carries("barley_bread"), 0);
 }
+
+/// Sorting is asked of the game, so the order is still there when the bag is opened again.
+#[test]
+fn a_sorted_bag_and_chest_stay_sorted() {
+    let mut p = Player::new();
+    let names = |stacks: &Value| -> Vec<String> {
+        stacks["stacks"].as_array().unwrap().iter().map(|s| s["item"].to_string()).collect()
+    };
+    let bag = |p: &Player| names(&p.door.ask(&json!({"ask": "bag"})));
+    let before = bag(&p);
+    p.open(Screen::Bag);
+    p.click("Sort");
+    let after = bag(&p);
+    assert_ne!(before, after);
+    assert_eq!(after.len(), before.len());
+    p.menus.close();
+    p.open(Screen::Bag);
+    assert_eq!(bag(&p), after);
+    let chest = |p: &Player| names(&p.door.ask(&json!({"ask": "chest", "entity": 126})));
+    let before = chest(&p);
+    p.open(Screen::Chest(126));
+    p.click("Sort");
+    let (mut now, mut all) = (chest(&p), before.clone());
+    assert_ne!(before, now);
+    all.sort();
+    now.sort();
+    assert_eq!(all, now);
+}

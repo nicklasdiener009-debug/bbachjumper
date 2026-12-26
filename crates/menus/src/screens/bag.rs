@@ -386,41 +386,17 @@ pub struct Bag {
     /// What the villages make is shown instead of the chest, with what is searched for there.
     village: Option<String>,
     villages: Value,
-    /// The order the player has put their things in, for as long as the game runs.
-    order: Vec<String>,
 }
 
 impl Bag {
-    /// Opens on a chest or on the bag alone; the player's own order of things stays.
+    /// Opens on a chest or on the bag alone.
     pub fn turn_to(&mut self, chest_id: Option<u64>) {
-        let order = std::mem::take(&mut self.order);
-        *self = Self { chest_id, order, ..Self::default() };
-    }
-
-    /// Puts the stacks as the player wants them. What is new stands at the end.
-    fn arrange(&mut self) {
-        let order = &self.order;
-        if let Some(stacks) = self.bag["stacks"].as_array_mut() {
-            stacks.sort_by_key(|s| order.iter().position(|i| s["item"] == i.as_str()).unwrap_or(usize::MAX));
-        }
-    }
-
-    /// Moves a thing onto the place of another, or to the end.
-    fn move_item(&mut self, item: &str, to: Option<&str>) {
-        let stacks = list(&self.bag["stacks"]);
-        let mut order: Vec<String> = items(stacks).into_iter().map(str::to_owned).collect();
-        let Some(from) = order.iter().position(|i| i == item) else { return };
-        let at = to.and_then(|to| order.iter().position(|i| i == to)).unwrap_or(order.len() - 1);
-        let moved = order.remove(from);
-        order.insert(at.min(order.len()), moved);
-        self.order = order;
-        self.arrange();
+        *self = Self { chest_id, ..Self::default() };
     }
 
     pub fn refresh(&mut self, door: &dyn Door) {
         self.bag = door.ask(&json!({"ask": "bag"}));
         self.trip = door.ask(&json!({"ask": "expedition"}));
-        self.arrange();
         if self.chest_id.is_none() {
             self.fare = door.ask(&json!({"ask": "trades"}))["fare"].take();
         }
@@ -501,12 +477,6 @@ impl Bag {
         m::words(&p, pos2(left, screen.top() + 44.0), Align::Min, &title, m::PLACE, m::BONE, Weight::Fell, false);
         let at = pos2(left, screen.top() + 94.0);
         let sort = m::word_button(ui, kit, at, &kit.say("bag.sort"), m::ITEM, false, true);
-        if sort.clicked() {
-            let mut all: Vec<String> = items(&stacks).into_iter().map(str::to_owned).collect();
-            all.sort_by_key(|i| kit.words.name("item", i));
-            self.order = all;
-            self.arrange();
-        }
         if !trip {
             let at = pos2(sort.rect.right() + 24.0, screen.top() + 94.0);
             if m::word_button(ui, kit, at, &kit.say("bag.by_hand"), m::ITEM, false, true).clicked() {
@@ -515,6 +485,9 @@ impl Bag {
         }
         let close = m::leave(ui, kit, pos2(left, screen.bottom() - 66.0), &kit.say("kit.close")).clicked();
         let mut next = if close { Next::Close } else { Next::Stay };
+        if sort.clicked() {
+            next = arrange(None, sorted(kit, &stacks));
+        }
 
         // The shelf.
         let shelf_at = Rect::from_min_max(
@@ -536,11 +509,8 @@ impl Bag {
                 self.since = now;
             }
         }
-        if let Some((from, to)) = touched.moved {
-            let item = |n: usize| stacks.get(n).map(|s| text_of(&s["item"]).to_owned());
-            if let Some(from) = item(from) {
-                self.move_item(&from, item(to).as_deref());
-            }
+        if let Some(order) = touched.moved.and_then(|(from, to)| moved(&stacks, from, to)) {
+            next = arrange(None, order);
         }
 
         // How full, one line at the foot.
@@ -716,12 +686,31 @@ impl Bag {
         let mut inside_ = cut_left(&mut room, columns as f32 * STEP + 6.0);
         room = cut_right(&mut room, (both - columns) as f32 * STEP + 6.0);
 
-        let inside_foot = cut_bottom(&mut inside_, 36.0);
-        let bag_foot = cut_bottom(&mut room, 36.0);
+        let mut inside_foot = cut_bottom(&mut inside_, 36.0);
+        let mut bag_foot = cut_bottom(&mut room, 36.0);
+        // What a parcel or a horse carries lies as it was put in.
+        let arranges = !self.parcel && !vehicle;
+        for (foot, place, answer) in [(&mut inside_foot, self.chest_id, &self.chest), (&mut bag_foot, None, &self.bag)]
+        {
+            if !arranges && place.is_some() {
+                continue;
+            }
+            let button = cut_right(foot, 74.0);
+            foot.max.x -= 6.0;
+            let stacks = list(&answer["stacks"]);
+            let id = ui.scope_id().with(("sort", place));
+            if ui.push_id(id, |ui| kit.button_at(ui, button, &kit.say("bag.sort"), Kind::Plain, true)).inner.clicked() {
+                next = arrange(place, sorted(kit, stacks));
+            }
+        }
         for (way, title, place, answer, columns) in
             [("take", "bag.inside", inside_, &self.chest, columns), ("put", "bag.bag", room, &self.bag, both - columns)]
         {
-            let touched = slots(ui, kit, place, title, answer, columns, None, false);
+            let movable = way == "put" || arranges;
+            let touched = slots(ui, kit, place, title, answer, columns, None, movable);
+            if let Some(order) = touched.moved.and_then(|(from, to)| moved(list(&answer["stacks"]), from, to)) {
+                next = arrange(self.chest_id.filter(|_| way == "take"), order);
+            }
             // Nothing can be put into a parcel.
             if let Some((i, half)) = touched.pressed.filter(|_| !(self.parcel && way == "put")) {
                 let stack = &answer["stacks"][i];
@@ -802,6 +791,31 @@ impl Bag {
             Next::Stay
         }
     }
+}
+
+/// The server puts the bag, or the chest `entity`, in this order of items.
+fn arrange(entity: Option<u64>, order: Vec<String>) -> Next {
+    Next::Wish(json!({"do": "arrange", "entity": entity, "order": order}))
+}
+
+/// The items by their names.
+fn sorted(kit: &Kit, stacks: &[Value]) -> Vec<String> {
+    let mut all: Vec<String> = items(stacks).into_iter().map(str::to_owned).collect();
+    all.sort_by_key(|i| kit.words.name("item", i));
+    all
+}
+
+/// The order once the stack in place `from` was dragged onto the one in `to`, or behind the
+/// last. None when nothing changes.
+fn moved(stacks: &[Value], from: usize, to: usize) -> Option<Vec<String>> {
+    let item = |n: usize| stacks.get(n).map(|s| text_of(&s["item"]));
+    let (from, to) = (item(from)?, item(to));
+    let mut order: Vec<String> = items(stacks).into_iter().map(str::to_owned).collect();
+    let at = to.and_then(|to| order.iter().position(|i| i == to)).unwrap_or(order.len() - 1);
+    let had = order.iter().position(|i| i == from)?;
+    let taken = order.remove(had);
+    order.insert(at.min(order.len()), taken);
+    (had != at).then_some(order)
 }
 
 /// Which filled slot the pointer is over, and which was pressed: with Shift or the right
