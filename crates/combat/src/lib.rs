@@ -22,9 +22,10 @@ pub use fighter::{
     blend, side_of, Fighter, Gear, Input, Parts, Plies, Pose, BRACE, DODGE, FREE, OPEN, POWER, RECOVER, SWING, WIND,
 };
 pub use numbers::{
-    armour_item, armour_of, fine_item, forge_cost, full_wear, good_work, make_of, mend_cost, most_wear, part_goods, scarred_full, scarred_mend_cost,
-    plies_of, weapon_of, worn_as, Rules, Shown, Smithed, Spell, BLOWS, BOW, CLASSES, CLOTHS, DEEP, FINE, FISTS,
-    FITTINGS, GALE, GRIPS, HAFTS, HEADS, LINES, MAKES, METALS, PARTS_OF_BODY, PIECE, SHELLS, SHIELD, WEAPONS, WRAPS,
+    armour_item, armour_of, fine_item, forge_cost, full_wear, good_work, make_of, mend_cost, most_wear, part_goods,
+    plies_of, scarred_full, scarred_mend_cost, weapon_of, worn_as, Rules, Shown, Smithed, Spell, BLOWS, BOW, CLASSES,
+    CLOTHS, DEEP, FINE, FISTS, FITTINGS, GALE, GRIPS, HAFTS, HEADS, LINES, MAKES, METALS, PARTS_OF_BODY, PIECE, SHELLS,
+    SHIELD, WEAPONS, WRAPS,
 };
 pub use place::Field;
 pub use strike::{arrow_damage, burst, covers, faces, guard_pose, spell_damage, wound, LOOSED, LOOSED_LONG};

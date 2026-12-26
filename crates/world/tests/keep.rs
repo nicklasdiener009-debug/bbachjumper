@@ -91,7 +91,7 @@ fn strike(g: &mut Game, bo: PlayerId) -> Vec<(Audience, Event)> {
 fn plates_lost(events: &[(Audience, Event)]) -> Vec<(Audience, u8, u8)> {
     let lost = |(to, e): &(Audience, Event)| match e {
         Event::Gear { sign: GearSign::Keep { sign: KeepSign::PlateLost { part, plate } }, .. } => {
-            Some((*to, *part, *plate))
+            Some((to.clone(), *part, *plate))
         }
         _ => None,
     };

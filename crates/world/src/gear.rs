@@ -19,8 +19,8 @@ use crate::World;
 pub use ff_api::Piece;
 use ff_api::{GearCode, PlayerId, Refusal, OWN_MAKER};
 use ff_combat::{
-    armour_item, armour_of, fine_item, good_work, make_of, most_wear, plies_of, scarred_full, scarred_mend_cost, weapon_of, worn_as, Gear,
-    Parts, Smithed, Tuned, FISTS, MAKES, PIECE, WEAPONS,
+    armour_item, armour_of, fine_item, good_work, make_of, most_wear, plies_of, scarred_full, scarred_mend_cost,
+    weapon_of, worn_as, Gear, Parts, Smithed, Tuned, FISTS, MAKES, PIECE, WEAPONS,
 };
 use ff_content::{Content, ItemId, Stat, Works, MOST_SOCKETS};
 use ff_players::Bag;
