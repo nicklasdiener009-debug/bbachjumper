@@ -216,7 +216,7 @@ impl World {
         for (team, _, _) in scores.into_iter().filter(|s| s.1 == best) {
             *self.seasons.wins.entry(team).or_default() += 1;
             let content = std::sync::Arc::clone(&self.content);
-            let prize = self.next_prize(team).filter(|u| self.progress.find(&content, team, *u).is_ok());
+            let prize = self.next_prize(team).filter(|u| self.progress.award(&content, team, *u).is_ok());
             if prize.is_none() {
                 let coins = self.number("contest_coins", 5_000);
                 self.progress.reward(team, coins);
@@ -233,9 +233,12 @@ impl World {
         let Some(ticks) = self.contest_ticks() else { return };
         let tick = self.tick();
         let season = tick / ticks;
-        if self.seasons.contest.as_ref().is_some_and(|c| c.season < season) {
+        if self.seasons.contest.as_ref().is_some_and(|c| c.season != season) {
             let over = self.seasons.contest.take().expect("just seen");
-            self.settle_contest(&over);
+            // From a later season: the length of the seasons has changed, and nobody has won it.
+            if over.season < season {
+                self.settle_contest(&over);
+            }
         }
         // A contest begins with a season, so that all have the same time.
         if tick.is_multiple_of(ticks) && self.seasons.contest.is_none() && self.clock_runs() {

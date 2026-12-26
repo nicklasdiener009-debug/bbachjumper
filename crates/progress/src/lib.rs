@@ -217,6 +217,17 @@ impl Progress {
         Ok(Done::Unlocked(unlock))
     }
 
+    /// A prize that was won: it is theirs whatever stage the team has reached.
+    pub fn award(&mut self, content: &Content, team: TeamId, unlock: UnlockId) -> Result<(), Refusal> {
+        content.unlock(unlock).filter(|u| u.id.starts_with("prize_")).ok_or(Refusal::NoSuchThing {})?;
+        let team = self.change(team)?;
+        if team.unlocked().contains(&unlock) {
+            return Err(Refusal::Invalid {});
+        }
+        team.grant(content, unlock);
+        Ok(())
+    }
+
     /// Coins that come as a prize.
     pub fn reward(&mut self, team: TeamId, coins: u64) {
         if let Ok(t) = self.change(team) {

@@ -114,8 +114,6 @@ wire_enum! {
         /// A player's trip into a round is over: `out` alive, or else lost. Told only to them,
         /// before they are sent home.
         74 TripOver { out: bool },
-        /// To the player alone, at home after an expedition: what they came back with and did not take along, and what
-        /// old drawings have taught the team, and how many places survey maps have put on its map.
         /// To the player alone, back after so long away: what the team's machines made meanwhile, the most first,
         /// what raiders took, walls broken, and machines that stand behind a broken pin.
         126 WhileAway { minutes: u32, made: Vec<(ItemId, u32)>, lost: Vec<(ItemId, u32)>, walls: u32, pins: u32 },
@@ -123,6 +121,8 @@ wire_enum! {
         127 Contest { item: ItemId, bar: u32, left_s: u32, teams: Vec<(TeamId, u32, u32)> },
         /// A team has won a season's contest. Without a prize it was paid in coins.
         128 ContestWon { team: TeamId, item: ItemId, prize: Option<UnlockId> },
+        /// To the player alone, at home after an expedition: what they came back with and did not take along, and what
+        /// old drawings have taught the team, and how many places survey maps have put on its map.
         102 BroughtHome { goods: Vec<(ItemId, u32)>, learnt: Vec<UnlockId>, places: u8 },
         /// The king's wagons drive in on this expedition.
         105 WagonsSetOut {},
