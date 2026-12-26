@@ -10,6 +10,7 @@ struct Land {
     height: fn(i32, i32) -> i32,
     solids: Vec<Box3>,
     water: Option<i32>,
+    soft: bool,
 }
 
 impl Ground for Land {
@@ -18,6 +19,9 @@ impl Ground for Land {
     }
     fn inside(&self, x: i32, z: i32) -> bool {
         x.abs() <= 200_000 && z.abs() <= 200_000
+    }
+    fn soft(&self, _: Pos) -> bool {
+        self.soft
     }
     fn water(&self, x: i32, z: i32) -> Option<i32> {
         self.water.filter(|w| self.height(x, z) < *w)
@@ -41,7 +45,7 @@ fn river(_: i32, z: i32) -> i32 {
 }
 
 fn flat(solids: Vec<Box3>) -> Land {
-    Land { height: |_, _| 0, solids, water: None }
+    Land { height: |_, _| 0, solids, water: None, soft: false }
 }
 
 fn wall(low: (i32, i32, i32), high: (i32, i32, i32)) -> Box3 {
@@ -132,6 +136,15 @@ fn gallops_trots_and_stops() {
 }
 
 #[test]
+fn a_marsh_halves_a_gallop() {
+    let mut g = Game::ridden(Land { soft: true, ..flat(vec![]) });
+    g.run(240, GALLOP);
+    let before = g.horse().pos;
+    g.run(60, GALLOP);
+    assert!((g.horse().pos.z - before.z - 7000).abs() <= 10);
+}
+
+#[test]
 fn turns_wider_the_faster_it_goes() {
     let width = |reins: Reins| {
         let mut g = Game::ridden(flat(vec![]));
@@ -170,10 +183,10 @@ fn nothing_thin_is_jumped_over_and_stairs_are_too_high() {
 
 #[test]
 fn steep_land_stops_it() {
-    let mut g = Game::ridden(Land { height: |_, z| (z - 20_000).max(0) * 2, solids: vec![], water: None });
+    let mut g = Game::ridden(Land { height: |_, z| (z - 20_000).max(0) * 2, solids: vec![], water: None, soft: false });
     g.run(600, GALLOP);
     assert!(g.horse().pos.z < 21_000, "{:?}", g.horse().pos);
-    let mut g = Game::ridden(Land { height: |_, z| (z - 20_000).max(0) / 2, solids: vec![], water: None });
+    let mut g = Game::ridden(Land { height: |_, z| (z - 20_000).max(0) / 2, solids: vec![], water: None, soft: false });
     g.run(600, GALLOP);
     assert!(g.horse().pos.z > 60_000, "{:?}", g.horse().pos);
 }
@@ -254,7 +267,7 @@ fn a_hurt_horse_lies_down_and_gets_up() {
 #[test]
 fn a_deep_fall_throws_the_rider() {
     let ledge = |deep: i32| wall((-5000, -deep, -5000), (5000, 0, 5000));
-    let mut g = Game::new(Land { height: |_, _| -3000, solids: vec![ledge(3000)], water: None });
+    let mut g = Game::new(Land { height: |_, _| -3000, solids: vec![ledge(3000)], water: None, soft: false });
     // Starts on the ledge and not on the land below it.
     let on = |g: &mut Game| {
         g.a.remove(HORSE);
@@ -264,7 +277,7 @@ fn a_deep_fall_throws_the_rider() {
     on(&mut g);
     assert_eq!(g.run(600, GALLOP), []);
     assert_eq!((g.horse().pos.y, g.horse().health), (-3000, 150 * POINT));
-    let mut g = Game::new(Land { height: |_, _| -30_000, solids: vec![ledge(30_000)], water: None });
+    let mut g = Game::new(Land { height: |_, _| -30_000, solids: vec![ledge(30_000)], water: None, soft: false });
     on(&mut g);
     let outcomes = g.run(600, GALLOP);
     assert!(matches!(outcomes[..], [Outcome::Down { rider: Some((ANN, _)), .. }]), "{outcomes:?}");
@@ -272,7 +285,7 @@ fn a_deep_fall_throws_the_rider() {
 
 #[test]
 fn a_horse_swims_and_a_cart_walks_on_the_bed() {
-    let mut g = Game::new(Land { height: river, solids: vec![], water: Some(WATER) });
+    let mut g = Game::new(Land { height: river, solids: vec![], water: Some(WATER), soft: false });
     g.mount(HORSE, ANN, RED, g.a.get(HORSE).unwrap().pos).unwrap();
     g.mount(CART, BEN, RED, g.a.get(CART).unwrap().pos).unwrap();
     let (mut swam, mut deepest, mut fastest) = (0, 0, 0);
@@ -293,7 +306,7 @@ fn a_horse_swims_and_a_cart_walks_on_the_bed() {
 
 #[test]
 fn a_skiff_is_rowed_on_water_and_pushed_on_land() {
-    let mut g = Game::new(Land { height: river, solids: vec![], water: Some(WATER) });
+    let mut g = Game::new(Land { height: river, solids: vec![], water: Some(WATER), soft: false });
     let (skiff, id) = (kind(&g.c, "skiff"), EntityId(9));
     let limits = g.a.limits(&g.c, skiff);
     let put = |z| ff_animals::put_down(&g.c, &limits, skiff, Pos::new(-50_000, -5500, z), &g.land);
@@ -415,7 +428,7 @@ fn wild(rng: &mut Rng) -> Land {
     }
     let starts = [body(Pos::default()), body(Pos::new(5000, 0, 0))];
     solids.retain(|b| starts.iter().all(|s| !b.overlaps(s)));
-    Land { height, solids, water: None }
+    Land { height, solids, water: None, soft: false }
 }
 
 /// After every step nothing stands in a solid or below the land, and a save in between

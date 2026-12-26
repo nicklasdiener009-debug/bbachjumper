@@ -134,6 +134,7 @@
 	"machine.muffled": "Muffled: heard half as far, {n}% slower",
 	"machine.muffle": "Muffle",
 	"machine.unmuffle": "Take off muffling",
+	"machine.aid_output": "{machine} · {n}% more force up here",
 	"machine.aid_force": "{machine} · {n}% less force",
 	"machine.tier_heading": "Tier",
 	"machine.tier": "Tier {n}",

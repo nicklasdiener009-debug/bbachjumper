@@ -48,6 +48,10 @@ pub trait Ground {
     fn water(&self, _x: i32, _z: i32) -> Option<i32> {
         None
     }
+    /// Feet at `at` sink in: marsh, with no road, floor or boards under them.
+    fn soft(&self, _at: Pos) -> bool {
+        false
+    }
     /// Something that stands from the start fills this space, so nothing may be built into it.
     fn taken(&self, _area: &Box3) -> bool {
         false

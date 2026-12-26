@@ -101,6 +101,9 @@ fn factors(all: &Catalogue, machine: &Machine, setup: &Setup) -> Factors {
         f.supply.extend(e.supply.iter().cloned());
     }
     f.speed *= 1.0 + setup.aid_speed / 100.0;
+    if machine.kind == "generator" {
+        f.output *= 1.0 + setup.aid_speed / 100.0;
+    }
     f.power *= 1.0 - setup.aid_force / 100.0;
     if machine.kind == "generator" {
         f.output *= setup.muffle_pct / 100.0;

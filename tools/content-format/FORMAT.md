@@ -41,7 +41,7 @@ Optional `loudness` (whole, at least 1): how far the machine is heard while it w
 |---|---|
 | extractor | `extracts` (resource ids), `extract_per_min` at 100% purity and speed |
 | crafter | `power_w` |
-| generator | `generates_w`, `source` (fuel, water, wind, animal); with fuel also `fuels: [{"item", "duration_ms"}]` for one piece or litre. `generates_w` is the average |
+| generator | `generates_w`, `source` (fuel, water, wind, animal); with fuel also `fuels: [{"item", "duration_ms"}]` for one piece or litre. `generates_w` is the average. With wind also `high: {"from_m", "speed_pct"}`: so much more force from that height on |
 | power_storage | `stores_kj` (kilojoules: 1 kJ gives 1000 W for 1 second), `max_in_w`, `max_out_w` |
 | storage | `slots` or `tank_l`; `gives_for_worth` (a solid item): once a minute the goods in it become this, one for every `keepsake_worth` of their value |
 | special | nothing (core, market, bell, portal) |
@@ -73,7 +73,7 @@ Optional: `cost_per_cm` (one `build_cost` per this many centimetres of length), 
 
 **resources**: `id* name* item* basic* purity_pct*` (the richness levels that occur), `falls_after` (sorts of trees and rocks on the map that give the item by hand, each with after how many pieces it falls). Every region must have every basic resource.
 
-**regions**: `id* name* resources*` as `[{"resource", "share_pct"}]` (its share of the whole world's supply), `special*` (its rich one).
+**regions**: `id* name* resources*` as `[{"resource", "share_pct"}]` (its share of the whole world's supply), `special*` (its rich one), `favours` as `{"machines", "speed_pct"}`: crafters and extractors that run so much faster in this country.
 
 **stages**: `id* name* order* planned_hours* delivery*` (the big delivery that ends the stage).
 

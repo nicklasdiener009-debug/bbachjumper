@@ -617,6 +617,11 @@ pub struct Tank {
 }
 
 impl What {
+    /// Machines that work, and wheels and sails: they turn by themselves, better in one place than in another.
+    pub fn takes_aid(&self) -> bool {
+        matches!(self, What::Works(_)) || matches!(self, What::Engine(e) if e.free)
+    }
+
     /// The tank of a cistern, a cross, or a yard for wagons and barges.
     pub fn tank(&self) -> Option<&Tank> {
         match self {
@@ -764,6 +769,7 @@ impl Node {
                 let (speed, power) = self.grade.percent(m);
                 let force = craft(content, id, self.guild).map_or(100, |g| g.force_pct);
                 (e.watts, e.burns) = (percent(percent(m.generates_w, speed), force), power);
+                e.watts = percent(e.watts, 100 + u32::from(self.aid.speed));
                 let inside = self.parts.iter().enumerate();
                 let inside = inside.filter_map(|(slot, i)| content.part((*i)?).filter(|p| fits(p, slot, id).is_some()));
                 for part in inside {

@@ -21,6 +21,8 @@
 	"hud.old.near": "{distance} to the {way}. An old machine may lie there.",
 	"hud.old.search": "Stay and work out how it was built: {n} %",
 	"hud.old.not_yet": "You can't make sense of it yet. Come back when your team knows more.",
+	"hud.marsh": "Soft ground",
+	"hud.marsh.how": "The marsh holds feet and hooves. Boards and floors carry you.",
 	"hud.notebook": "{key}: open the notebook",
 	"hud.next": "Next: {name}. Unlock it with {key}.",
 	"hint.for": "For the {for}: {hint}",

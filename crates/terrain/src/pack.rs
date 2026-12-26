@@ -126,6 +126,7 @@ impl Pack {
             heights: vec![0; points * points],
             ground: vec![0; points * points],
             home: vec![0; (side * HOME_CELLS).pow(2)],
+            country: vec![],
             water: vec![0; (side * WATER_CELLS).pow(2)],
             kinds: kinds.into_iter().map(|(name, half_mm, height_mm)| ThingKind { name, half_mm, height_mm }).collect(),
             things: vec![vec![]; side * side],
@@ -136,6 +137,7 @@ impl Pack {
                 read_tile(&mut land, column, row, regions.len(), r.bytes(length)?)?;
             }
         }
+        land.grow_countries();
         let blocks = Blocks::after(r)?;
 
         // Ids are 16 bits, and one number stays free so that counting never runs over.
