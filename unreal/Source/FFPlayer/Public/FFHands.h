@@ -59,6 +59,8 @@ public:
 	void CallHorse(UFFLinkSubsystem& Game);
 	/** A throw, a war cry, bracing the walls and so on: the server knows which. */
 	void UseSkill(UFFLinkSubsystem& Game);
+	/** How: 0 throws the chosen flask, 1 lays it, 2 chooses the next one. */
+	void Flask(UFFLinkSubsystem& Game, uint32 How);
 
 	/// Takes something in hand, with the words of the menus: "machine", "junction", "structure",
 	/// "line" or "remove", and the id. Anything else empties the hands.

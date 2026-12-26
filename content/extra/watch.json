@@ -2671,6 +2671,19 @@
     "barrel"
    ]
   },
+  "flask": {
+   "machines": [
+    "shaping_bench"
+   ],
+   "motion": "spin",
+   "line": "A lump of clay turns on the wheel, is drawn up into a narrow neck and comes off as two empty flasks.",
+   "in": [
+    "clay"
+   ],
+   "out": [
+    "flask"
+   ]
+  },
   "alt_slag_fed_iron": {
    "machines": [
     "crucible"

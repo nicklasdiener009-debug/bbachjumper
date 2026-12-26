@@ -15,6 +15,7 @@ mod catalogue;
 mod doings;
 mod feel;
 mod fights;
+mod flasks;
 mod floating;
 mod gathers;
 mod gear;

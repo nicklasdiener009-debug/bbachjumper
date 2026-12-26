@@ -1,0 +1,8 @@
+[
+  {"id": "wildfire", "number": 300, "name": "Wildfire", "scope": "piece", "needs": {"greasy": 1, "hot": 1}, "description": "The ground itself burns.", "stats": {"loud": 5}, "acts": [{"when": "burst", "does": "burn", "amount": 12, "rest_s": 2}]},
+  {"id": "tar_pit", "number": 301, "name": "Tar Pit", "scope": "piece", "needs": {"sticky": 2}, "description": "Whoever walks in wades out slowly.", "stats": {"lasting": 10, "radius": -8}, "acts": [{"when": "burst", "does": "chill", "amount": 15, "seconds": 3, "rest_s": 2}]},
+  {"id": "rime", "number": 302, "name": "Rime", "scope": "piece", "needs": {"sticky": 1, "cold": 1}, "description": "Everything it touches stiffens.", "stats": {"lasting": -10}, "acts": [{"when": "burst", "does": "stagger", "amount": 12, "rest_s": 3}]},
+  {"id": "thunder_clap", "number": 303, "name": "Thunder Clap", "scope": "piece", "needs": {"sparking": 1, "salted": 1}, "description": "Throws back whoever stands close.", "stats": {"loud": 8}, "acts": [{"when": "burst", "does": "push", "amount": 200, "rest_s": 30}]},
+  {"id": "choking_cloud", "number": 304, "name": "Choking Cloud", "scope": "piece", "needs": {"smoky": 2, "salted": 1}, "description": "It takes the breath away.", "stats": {"radius": -4}, "acts": [{"when": "burst", "does": "drain", "amount": 10, "rest_s": 2}]},
+  {"id": "chime_lure", "number": 305, "name": "Chime Lure", "scope": "piece", "needs": {"ringing": 2, "hollow": 1}, "without": ["muffled"], "description": "It goes on ringing, and guards come to look.", "stats": {"lasting": 20, "loud": 12}}
+]

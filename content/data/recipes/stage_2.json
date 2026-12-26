@@ -111,5 +111,6 @@
   {"id": "fill_coal_tar", "name": "Fill Coal Tar", "stage": "walls", "machines": ["cooperage"], "inputs": [{"item": "barrel", "amount": 2}, {"item": "coal_tar", "amount": 40}], "outputs": [{"item": "barrel_of_coal_tar", "amount": 2}], "duration_ms": 4000},
   {"id": "empty_coal_tar", "name": "Empty Coal Tar", "stage": "walls", "machines": ["cooperage"], "inputs": [{"item": "barrel_of_coal_tar", "amount": 2}], "outputs": [{"item": "coal_tar", "amount": 40}, {"item": "barrel", "amount": 2, "by_product": true}], "duration_ms": 3000},
   {"id": "fill_tannin", "name": "Fill Tannin", "stage": "walls", "machines": ["cooperage"], "inputs": [{"item": "barrel", "amount": 2}, {"item": "tannin", "amount": 40}], "outputs": [{"item": "barrel_of_tannin", "amount": 2}], "duration_ms": 4000},
-  {"id": "empty_tannin", "name": "Empty Tannin", "stage": "walls", "machines": ["cooperage"], "inputs": [{"item": "barrel_of_tannin", "amount": 2}], "outputs": [{"item": "tannin", "amount": 40}, {"item": "barrel", "amount": 2, "by_product": true}], "duration_ms": 3000}
+  {"id": "empty_tannin", "name": "Empty Tannin", "stage": "walls", "machines": ["cooperage"], "inputs": [{"item": "barrel_of_tannin", "amount": 2}], "outputs": [{"item": "tannin", "amount": 40}, {"item": "barrel", "amount": 2, "by_product": true}], "duration_ms": 3000},
+  {"id": "flask", "name": "Flask", "stage": "walls", "machines": ["shaping_bench"], "inputs": [{"item": "clay", "amount": 2}], "outputs": [{"item": "flask", "amount": 2}], "duration_ms": 4000}
 ]

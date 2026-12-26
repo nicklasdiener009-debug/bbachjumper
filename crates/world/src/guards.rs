@@ -423,6 +423,7 @@ impl World {
                 && away <= far
                 && (mine || ahead || away <= FEEL_MM * p.seen / 100)
                 && !enough(p)
+                && (away <= FEEL_MM || !self.in_smoke(p.pos))
                 && self.sees(g.pos, p.pos)
         };
         // the nearest, but not all after the same one, and nobody changes their mind for a step or two

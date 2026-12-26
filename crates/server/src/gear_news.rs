@@ -38,7 +38,9 @@ impl Told {
     ) -> Vec<ServerMessage> {
         let news = changed(&mut self.news, own(world, player, team), nothing());
         let mut out: Vec<_> = news.into_iter().map(|news| ServerMessage::GearNews { news }).collect();
-        if self.sights.is_empty() || (tick + u64::from(player.0)).is_multiple_of(SIGHT_EVERY_TICKS) {
+        // a flask in the air is gone before the next look, so it is followed closely
+        let flies = world.brews().clouds.iter().any(|c| c.state == 0);
+        if self.sights.is_empty() || flies || (tick + u64::from(player.0)).is_multiple_of(SIGHT_EVERY_TICKS) {
             let empty = seen(world, player, team, |_, _| false, false);
             let sights = changed(&mut self.sights, seen(world, player, team, sees, true), empty);
             out.extend(sights.into_iter().map(|sight| ServerMessage::GearSight { sight }));
@@ -116,6 +118,7 @@ fn seen(world: &World, me: PlayerId, team: TeamId, sees: impl Fn(TeamId, Pos) ->
                     speed: c.speed,
                     state: c.state,
                     until: c.until,
+                    radius_mm: c.radius,
                 })
                 .collect(),
         },

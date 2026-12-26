@@ -363,6 +363,7 @@ impl World {
             self.tick_orders();
             self.tick_villages();
             self.tick_keepsakes();
+            self.tick_vats();
             self.watch_sites();
             self.learn();
             self.tick_raids();

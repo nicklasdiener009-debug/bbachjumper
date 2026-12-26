@@ -162,6 +162,9 @@ impl World {
         if self.expedition.is_some() {
             return Err(Refusal::NotPossibleHere {});
         }
+        if self.is_flask(item) {
+            return Err(Refusal::NotPossibleHere {});
+        }
         let pieces = self.pieces(who.id);
         // the one that is worn or held, else the most worn of its kind
         let gear = self.fights.gear(who.id);
@@ -215,11 +218,18 @@ impl World {
         Ok(())
     }
 
+    fn is_flask(&self, item: ItemId) -> bool {
+        self.content.find_item("flask") == Some(item)
+    }
+
     /// The pieces a player has on: those they take to another world. The maker is told as [`OWN_MAKER`] when it is
     /// their own team.
     pub fn worn_pieces(&self, player: PlayerId) -> Vec<Piece> {
         let pieces = self.pieces(player);
-        self.marked_own(player, self.worn_places(player).into_iter().map(|(_, n)| pieces[n]))
+        // flasks are worn in no place, but hang on the belt
+        let flasks = pieces.iter().filter(|p| self.is_flask(p.item));
+        let worn = self.worn_places(player).into_iter().map(|(_, n)| &pieces[n]);
+        self.marked_own(player, worn.chain(flasks).copied())
     }
 
     fn marked_own(&self, player: PlayerId, pieces: impl Iterator<Item = Piece>) -> Vec<Piece> {

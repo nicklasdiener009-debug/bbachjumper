@@ -1,0 +1,6 @@
+{
+ "note": "The Blending Vat and the empty flask (docs/plan/GEAR.md, package D). What goes into a flask is in gear/brews.json.",
+ "unlock": "coal_and_coke",
+ "machines": {"blending_vat": {"name": "Blending Vat", "stage": 2, "size_cm": [700, 900, 700], "belts_in": 2, "cost": "10 braced_frame, 20 copper_foil, 10 brick_panel", "more": {"slots": 12, "note": "Fill it with what a recipe asks for and empty flasks. It makes a flask at a time, which players fill into their own."}}},
+ "goods": {"flask": {"name": "Flask", "stage": 2, "stack": 50, "machines": ["shaping_bench"], "seconds": 4, "inputs": "2 clay", "amount": 2}}
+}

@@ -118,6 +118,8 @@ enum {
     FF_REFIT = 45,        /* entity (a machine that digs), id (the machine to set there instead) */
     FF_CALL_HORSE = 77,   /* the nearest free horse of the team comes */
     FF_USE_SKILL = 86,    /* the skill that fits what the player is doing; the server chooses */
+    FF_FLASK = 99,        /* the chosen flask: on 0 throws it where the player looks, 1 lays it at the feet,
+                           * 2 chooses the next one */
     FF_LOOK = 58,         /* amount (as FfMe.look): how to look from now on */
     FF_TREAT = 60         /* id (item: a bandage and the like), amount (the part of the body: 0 head, chest, belly,
                            * left arm, right arm, left leg, 6 right leg). A step, a blow or a drawn sword ends it */
@@ -523,7 +525,7 @@ typedef struct FfArrow {
 /* The mark of a spell that has not burst yet. */
 typedef struct FfSpell {
     uint32_t by;
-    uint32_t spell; /* 0 gale, 1 frost, 2 ember */
+    uint32_t spell; /* 0 gale, 1 frost, 2 ember, 3 a flask that lies or has burst */
     FfPoint at;     /* the middle of the mark */
     float radius;   /* in metres */
     float left;     /* seconds until it bursts */

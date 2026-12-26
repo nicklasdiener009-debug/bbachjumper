@@ -4468,6 +4468,34 @@
   ]
  },
  {
+  "id": "plan_flask",
+  "name": "Plan: Flask",
+  "stage": "walls",
+  "makes": "flask",
+  "per_min": 90.0,
+  "slowest_supply_busy_pct": 100,
+  "machines": [
+   {
+    "recipe": "flask",
+    "count": 3
+   },
+   {
+    "recipe": "mud_settling",
+    "count": 5
+   }
+  ],
+  "needs": [
+   {
+    "item": "ore_mud",
+    "per_min": 120.0
+   },
+   {
+    "item": "water",
+    "per_min": 600.0
+   }
+  ]
+ },
+ {
   "id": "plan_flax",
   "name": "Plan: Flax",
   "stage": "windows",

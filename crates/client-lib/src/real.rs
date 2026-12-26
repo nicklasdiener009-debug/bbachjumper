@@ -101,6 +101,9 @@ impl Door for Real<'_> {
         if question["ask"] == "village" {
             return entity(question).map_or(Value::Null, |e| village::answer(self.client, e));
         }
+        if question["ask"] == "vat" {
+            return entity(question).map_or(Value::Null, |e| crate::vat::answer(self.client, e, &question["draft"]));
+        }
         if question["ask"] == "season" {
             return season(self.client);
         }
@@ -154,6 +157,7 @@ impl Door for Real<'_> {
         }
         if let (Some("chest"), Some(here)) = (question["ask"].as_str(), entity(question)) {
             answer["village"] = json!(village::open_here(self.client, here));
+            answer["vat"] = json!(self.client.is_vat(here));
         }
         if question["ask"] == "gear" {
             let one = |asked: &Value| {
@@ -205,6 +209,10 @@ impl Door for Real<'_> {
             }
             Some("mute") => {
                 self.client.mute(wish["name"].as_str().unwrap_or_default(), wish["yes"] == true);
+                Some(true)
+            }
+            Some("brew_pick") => {
+                self.client.pick_flask(wish["tag"].as_u64().and_then(|n| u16::try_from(n).ok()).unwrap_or(0));
                 Some(true)
             }
             _ => None,
@@ -1585,6 +1593,9 @@ fn route(wish: &Value) -> Result<EntityId, &'static str> {
 }
 
 fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'static str> {
+    if let Some(command) = crate::vat::command(client, wish) {
+        return Ok(vec![command]);
+    }
     let content: &Content = client.content();
     let text = |key: &str| wish[key].as_str().unwrap_or_default();
     let entity = || entity(wish).ok_or("no_such_thing");

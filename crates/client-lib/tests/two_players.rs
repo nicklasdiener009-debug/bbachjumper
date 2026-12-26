@@ -1926,3 +1926,44 @@ fn a_blade_fitted_with_parts_is_seen_to_be_another_one() {
     });
     assert!(g.desks[0].refused.is_empty(), "{:?}", g.desks[0].refused);
 }
+
+/// One writes a flask's recipe on the vat's screen, the other has it mixed, fills and throws one.
+#[test]
+fn two_players_brew_a_flask_and_throw_it() {
+    let mut content = easy_content();
+    let first = content.find_stage("settlement").unwrap();
+    content.gear.components.iter_mut().for_each(|c| c.stage = first);
+    let mut g = Game::on(Stage::with("menus-vat", FAST, content));
+    g.stage.conjure(0, &["braced_frame", "copper_foil", "brick_panel", "charcoal", "sawdust", "linen_thread"]);
+    g.stage.conjure(0, &["clay", "flask"]);
+    let vat = g.put_up("blending_vat", 0);
+    for (item, n) in [("charcoal", 4), ("sawdust", 4), ("linen_thread", 2), ("clay", 2), ("flask", 2)] {
+        let put = g.stage.players[0].put(vat, item, n);
+        g.stage.act(0, put);
+    }
+    g.run(30);
+    (0..2).for_each(|who| g.open(who, Screen::Chest(u64::from(vat.0))));
+    g.until("the recipes of the vat", |g| (0..2).all(|who| g.sees(who, "Recipes")));
+    (0..2).for_each(|who| g.click(who, "Recipes"));
+    g.run(10);
+    for part in ["Smoke", "Quick Match", "Clay Pot", "Write into the book"] {
+        g.click(0, part);
+        g.run(10);
+    }
+    g.until("Ada's recipe for Bob", |g| g.sees(1, "Mix this"));
+    g.click(1, "Mix this");
+    let ready = |g: &mut Game| g.ask(1, json!({"ask": "vat", "entity": vat.0}))["made"].as_u64();
+    g.until("two flasks in the vat", |g| ready(g) == Some(2));
+    // the screen asks anew a few times a second
+    g.run(90);
+    g.click(1, "Fill your flasks");
+    g.until("Bob's flasks", |g| g.stage.players[1].client.flasks().any(|f| f.left == 2));
+
+    let piece = g.stage.players[1].client.flask().unwrap().works.tag;
+    let throw = ff_api::BrewAct::Throw { piece, yaw: 0, pitch: -40_000 };
+    g.stage.act(1, PlayerCommand::Gear { act: ff_api::GearAct::Brew { act: throw } });
+    g.until("the cloud on Ada's screen", |g| {
+        g.run(1);
+        g.stage.players[0].client.clouds().iter().any(|c| c.state == 2 && c.radius_mm > 0)
+    });
+}
