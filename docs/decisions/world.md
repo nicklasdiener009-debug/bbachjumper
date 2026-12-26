@@ -130,3 +130,89 @@ team has its booms.
 
 
 **2026-12-26, caves to explore.** The small mound at each cave on the planning map is now a hill of great rocks with passages, a chamber, side nooks with things to pick up, two chests and a richer one at the far end (`deepcave` in `content/source/caches.json`: silver, gold ore, garnets). There are twenty, from two plans and their mirror images (`world/caves.py`). The land has one height at a place, so a cave stands on level ground and its hill is built round it: no new rule in the simulation, no change to the map pack or to saves, no new engine code. Rock is a box of the kind `crag`, which `FFBlocks` already draws as one of the land's rocks; a plain stone box inside each closes the gaps between them, and a floor slab just under the ground keeps plants out. Roads stay 34 m away and trees 28 m. Rejected: holes in the land's surface, which would need a rule in `crates/terrain` and `FFLand` and a new map pack. Not seen in Unreal yet: how dark it is inside and what the many rocks cost are unmeasured.
+
+**2026-12-26, mountains are cut by water.** The rim was one smooth rise with noise on it: from the first yard a grey
+bulge, and no picture on it could help. `world/mountains.py` now works out the land that rain would leave: each
+square drains to its lowest neighbour, more water means a flatter bed, and bare rock holds steeper than grass. That
+gives branching valleys, ridges, peaks up to 540 m and walls that break in layers. Roads, rivers and building land
+keep their height; caves, camps and ore get a shelf where they come to lie. Walls split into blocks of 26, 10 and
+5 m, in the land itself, so it costs nothing to draw. Every place is still reached on foot; on such broken ground the
+builder now tells getting in (a little too easily) from getting out (a little too hard), and also takes away trees
+that close the only way to a place.
+Rock has stronger bands and two colours of stone, snow lies on the ledges from about 225 m (in the material, by height
+and slope), and trees end between 225 and 285 m. Only sums, products and square roots, so that the land is the same
+on every computer. Not taken: more noise on the old rise, and large single rocks to hide it.
+
+**2026-12-26, land to the horizon.** `FFLand` drew tiles up to 18 off (2.3 km) and nothing beyond, so the mountains
+around the land were cut off or missing from most places, while the trees on them hung in the air. Now tiles reach 16 off,
+rounded to squares of 4 by 4 tiles (as many as before), and the rest of the map stands in such squares at the coarsest
+step (a point every 16 m). A square is made once, while the game opens, throws no shadow, and is only hidden where its
+tiles stand, so walking costs nothing more. What lies on ground at the coarsest step is worked out for every fourth point
+only (`FFCover::Of`, 0.19 instead of 2.4 ms a tile), near tiles of that step included. Not taken: a finished model of the
+far land from the import, which would fit only one map.
+
+**2026-12-26, far trees are round.** From 150 m on a tree is a flat picture, and it stood on the tree's axis, in the
+tree's own shadow: half of it light, half dark, with a line down the middle, and without any shape of its own. Now a
+third picture (`card_*_facing.png`) says how each point of the crown faces, what is seen leans out of the shadow, and
+upright quads on the axis, which only the light sees, throw the shadow. Its edge then falls where a round crown turns away
+from the sun. 32 triangles instead of 16. Not taken: moving each point to its depth in the shader (`Pixel Depth Offset`),
+which costs more for every pixel of a wood.
+
+**2026-12-26, young trees have branches.** A young oak or birch was a trunk with sprays of leaves all around it, a solid
+column with a black core. Now it has 21 or 24 branches with leaves on their outer part and sky between them
+(`undergrowth.limbs`), a broader crown and smaller leaves, for at most 2600 triangles close by.
+
+**2026-12-26, ground without stripes, leaves without sheen.** The first real pictures of Unreal showed three faults that
+the test pictures hide. Rock has its picture from the side, so level rocky ground was drawn out into stripes: from a slope
+of about 33 degrees down it now wears to earth and gravel, laid from above (`ROCK_WORN`). The ground is made while playing, so
+the engine did not know how fine its pictures must be: they no longer stream. And leaves and needles mirrored the sky: a
+crown is lit as one round thing, so that sheen lay over all of it, mint in the light and white against the sun
+(`LEAF_SHINE`, `THROUGH`). Rock also keeps its cracks from afar (`ROCK_CRISP`).
+
+**2026-12-26, the ground is trodden around what is built.** Machines and walls stood on an untouched meadow, and grass grew
+through belts. `AFFLand` now paints a small picture of where something stands (512 x 512 points of 50 cm around the
+eyes, only when something changed or the eyes went 12 m), and M_Soil lays bare earth and gravel there, dark at the feet,
+with a ragged edge. One more picture read for each point of the ground, whatever stands there. Grass is thinner and
+shorter towards it, and now and then a stone, straw or a chip lies in its place. Not taken: a decal for each machine, which
+costs more with each machine, and laying the ground anew, which stops the game whenever somebody builds.
+
+**2026-12-26, seed heads of grass are spikes.** The game draws scanned grass whole, without cutting what its picture leaves out,
+because that costs half. A seed head is a flat piece that is nearly all cut, so over every meadow stood pale rags. The test
+pictures cut them and hid it; now they draw like the game (`FILLED` in land_numbers.py). `brook_files.slender` finds the
+pieces that are more than half empty and presses them to a sixth of their width.
+
+**2026-12-26, what lies about is made of something.** Crates, pails, sacks, boards, logs, rope, the cart wheel and the camp were
+shapes in plain colours beside scanned stones and ground, and looked like toys. `world/unreal/gear.py` lays them together
+from scanned things (Poly Haven, CC0, in scans.json) and own shapes in scanned wood, cloth and iron; `log_end` draws the
+rings of sawn wood. A shape may wear several scans now: its parts are named `Scan_<scan>`.
+
+**2026-12-26, ground keeps its grain.** `calm.py` paints noise away, which suits machines; on the ground it ran blades and crumbs
+into blotches, and close to the eye the floor looked smeared. Ground, cloth and raw wood lose hardly any now (`LESS`). The
+earth is another scan (`brown_mud_dry`), loose and crumbly, in place of a smooth dark one. Molehills, burrows, the ash
+heap, the ants' heap, roots and the millstone went to gear.py too and wear earth, ash, needles, bark and stone.
+
+**2026-12-26, water runs, and ends in a soft shore.** Water was one flat sheet in squares of 8 m with the same waves in the same
+direction everywhere, as shiny at the shore as in the middle. `FFTileShape::Water` now gives it the ground's own points
+wherever it is shallow, and tells at each corner how deep it is and how fast it runs, from the fall of its level. The
+material (`WATER` in brook.py) carries a picture of ripples along with the brook, lets the wind roughen open water in
+patches, foams where it falls, shows rings of rain, and loses its shine towards the shore, so that no line stands there.
+It costs four looks into one picture. Far water has the same skin over a plain colour. Around the lake the land lay lower
+than the water in five places, where the lake broke off in steps: `build_map.py` puts a low rim there.
+
+**2026-12-26, trees with Nanite on Windows, on trial.** In the wood the PC spent about 6 of 14 ms on trees without Nanite, 3 of them
+on their shadows. On Windows `brook.py` now imports trees and bushes with Nanite and lets it turn far leaves into tiny
+blocks (`VOXELIZE`, `r.Nanite.Foliage` in Config/Windows). Macs keep the steps measured on 2026-12-23. Stays only if the
+measurement in the wood is faster and the picture no worse.
+
+**2026-12-26, everything in the world is of our own design.** The scans (Poly Haven) are gone: next to machines and trees
+of our own they looked like photographs, each lit by another sun. `surfaces.py` paints six grounds and ten materials with
+numpy, all without seams and with one hand: large soft shapes, calm colours, relief that is cut and not noise. Each
+keeps the mean colour that the land's tints were set for. `rocks.py` makes a stone from some fifteen broken faces with worn
+edges, `wild.py` stumps, trunks, branches and bark, `gear.py` crates, a basket, pails, a barrel and an axe, `plants.py` turf,
+ferns, nettles and celandine. A piece of meadow is 430 blades in 3,000 triangles where 27 scanned tufts had 25,000, and
+its material reads no picture at all. `scans.py` stays with an empty list only until the PC's round (`tools/unreal/watch.py`)
+no longer calls it. This replaces the notes above on seed heads and on scans for what lies about.
+
+**2026-12-26, detail where the player looks.** In real pictures the ground was one blur and grass had its colour. Grass now goes
+from dark at the root to light at the tip, turf is denser near by, and clover, moss, and twigs with dry leaves cover the
+ground between, up to 30 m and never higher than a hand. All of it is drawn with Nanite and reads no picture.

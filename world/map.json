@@ -1,14 +1,14 @@
 {
- "bytes": 22721268,
- "sha256": "dab535e53b1a1ae635b9c483cb783a0176bf2e1ebccfd8b05a6b1e11f84c8427",
+ "bytes": 23511380,
+ "sha256": "c71b57904d39fef39fe1c5cbada4172ba3a9fb9cbc2ff2a4294482ec5ab6818e",
  "lowest_cm": -4681,
- "highest_cm": 53747,
+ "highest_cm": 54401,
  "props": {
-  "oak": 89839,
-  "pine": 126691,
-  "birch": 29816,
-  "dead_tree": 21617,
-  "boulder": 9290,
-  "stone": 17409
+  "oak": 93358,
+  "pine": 124119,
+  "birch": 30895,
+  "dead_tree": 23590,
+  "boulder": 10171,
+  "stone": 19095
  }
 }
