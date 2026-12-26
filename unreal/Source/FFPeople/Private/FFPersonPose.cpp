@@ -89,7 +89,8 @@ namespace FFPerson
 		Here = {Yawed(W.Yaw), {float(W.X - AnchorX), float(W.Y), float(W.Z - AnchorZ)}};
 
 		Vec Pushed;
-		if (bStarted && W.Seat <= 0 && !W.bRows)
+		// Into the saddle or out of it somebody is put at once: that is no speed.
+		if (bStarted && W.Seat <= 0 && !W.bRows && Before.Seat <= 0)
 		{
 			const Vec Was = Velocity;
 			Velocity = Velocity.To(Moved * (1 / Time), Ease(16, Time));
@@ -115,7 +116,10 @@ namespace FFPerson
 		Blend(Time);
 		Lean(Time, Turned, Pushed);
 		Trunk();
+		if (Mode.bRides && !Mode.bRows) { Saddled = W.Seat; Afoot = 0; }
+		else if ((Afoot += Time) > 1.5f) { Saddled = 0; } // whoever leaves a boat or cart later didn't sit in it
 		if (Mode.bSwims) { Swim(); FeetInAir(); }
+		else if (Swings()) { FeetInAir(); Swung(); }
 		else if (Mode.bRides) { FeetInAir(); Mode.bRows ? Row() : Sit(); }
 		else if (Mode.bClimbs) { Climb(); FeetInAir(); }
 		else if (Mode.bFlying) { FeetInAir(); }
@@ -125,8 +129,9 @@ namespace FFPerson
 		SwingArms();
 		ReachOut(Time);
 		Gesture(Time);
-		Wield();
+		Unsheathe();
 		Wait();
+		OffTheFace();
 		Aprons();
 		bStarted = true;
 	}
@@ -146,7 +151,8 @@ namespace FFPerson
 		bLands = bSwam && !Mode.bSwims;
 		Mode.bFlying = !W.bOnGround && !Mode.bSwims && !Mode.bRides && !Mode.bClimbs;
 		Mode.bCarries = !Mode.bClimbs && !Mode.bSwims && (W.bCarries || W.What == Does::Carrying);
-		Mode.What = W.What == Does::Carrying || W.What == Does::Climbing || W.What >= Does::Many || Mode.bFlying || Mode.bRides || Mode.bSwims ? Does::Nothing : W.What;
+		const bool bBusyElse = Mode.bFlying || (Mode.bRides && (Mode.bRows || W.What != Does::Mounting)) || Mode.bSwims;
+		Mode.What = W.What == Does::Carrying || W.What == Does::Climbing || W.What >= Does::Many || bBusyElse ? Does::Nothing : W.What;
 		if (Mode.bFlying)
 		{
 			if (!bWasInAir)
@@ -344,7 +350,7 @@ namespace FFPerson
 		Extra[Head] = Yawed(-Against * 0.5f) * Extra[Head];
 
 		// Bent low: the hips go down and back over bent knees, the back leans over them, the eyes stay ahead.
-		const bool bLow = W.bCrouches && !Mode.bFlying && !Mode.bRides && !Mode.bClimbs && !Mode.bSwims && Mode.What != Does::Gathering;
+		const bool bLow = W.bCrouches && !Mode.bFlying && !Mode.bRides && !Mode.bClimbs && !Mode.bSwims && Mode.What != Does::Gathering && Mode.What != Does::Stooping;
 		Crouched += ((bLow ? 1.f : 0.f) - Crouched) * (bStarted ? Ease(9, Time) : 1);
 		Hang += ((bLow && Mode.What == Does::Nothing && !Mode.bCarries && !W.Fight.bHeld ? 1.f : 0.f) - Hang) * (bStarted ? Ease(9, Time) : 1);
 		const auto Bow = [this](int Bone, float Much) { Extra[Bone] = Quat::Round({1, 0, 0}, Crouched * Much) * Extra[Bone]; };
@@ -1064,6 +1070,7 @@ namespace FFPerson
 	void PersonPose::Climb()
 	{
 		const float High = float(W.Y - W.RungsFrom);
+		MoveAll({0, 0, 0.09f}); // close to the ladder, or they would sit in the air
 		// Left and right take turns; a hand goes together with the foot of the other side.
 		const auto Limb = [&](float Above, int Odd)
 		{
@@ -1074,9 +1081,16 @@ namespace FFPerson
 		for (int Side = 0; Side < 2; ++Side)
 		{
 			const float Out = Side == 0 ? 1.f : -1.f;
-			BendArm(Side, Limb(1.68f, Side) + Vec{Out * 0.17f, -0.06f, -0.07f});
+			// Fists at the rungs; to the own eyes a little further off and closer together, or they would fill the picture.
+			// The fist goes on from the forearm: bending the arm a second time closes and turns it where it is.
+			const Vec At = Limb(1.68f, Side) + Vec{Out * (W.bOwn ? 0.13f : 0.17f), -0.06f, W.bOwn ? 0.08f : -0.07f};
+			const auto& A = M.Arm[Side];
+			CloseHand(Side);
+			BendArm(Side, At);
+			Now[A[Wrist]].R = (Now[A[LowerArm]].R * M.Rest[A[LowerArm]].R.Back() * M.Rest[A[Wrist]].R).Unit();
+			BendArm(Side, At);
 			const Place &FlatFoot = M.Rest[M.Leg[Side][Foot]], &FlatBall = M.Rest[M.Leg[Side][Ball]];
-			const Vec Sole = Limb(0.45f, 1 - Side) + Vec{Out * 0.11f, FlatBall.P.Y, 0};
+			const Vec Sole = Limb(0.36f, 1 - Side) + Vec{Out * 0.11f, FlatBall.P.Y, 0};
 			Goal G;
 			G.Ball = Here * Sole;
 			G.Ankle = Here * (Sole + FlatFoot.P - FlatBall.P);
@@ -1099,6 +1113,96 @@ namespace FFPerson
 			G.Toe = Here.R * FlatBall.R;
 			G.Ball = G.Ankle + Here.R * (FlatBall.P - FlatFoot.P);
 			BendLeg(Side, G, W.Seconds);
+		}
+	}
+
+	/// Getting on or off a horse, as long as that takes.
+	bool PersonPose::Swings() const
+	{
+		const bool bGetsOn = Mode.What == Does::Mounting && Mode.bRides && !Mode.bRows;
+		const bool bGetsOff = Mode.What == Does::Dismounting && !Mode.bRides && !Mode.bFlying && Saddled > 0;
+		return (bGetsOn || bGetsOff) && W.For < Takes(Mode.What);
+	}
+
+	/// Up into the saddle: both hands to it, the near foot into the stirrup, the other leg over the back. Down is the same
+	/// backwards. The server has put them there already, so the way there is only shown.
+	void PersonPose::Swung()
+	{
+		const bool bGetsOn = Mode.What == Does::Mounting;
+		const float Done = Clamp(float(W.For) / Takes(Mode.What), 0, 1), Up_ = bGetsOn ? Done : 1 - Done, Seat = bGetsOn ? W.Seat : Saddled;
+		Vec Off = Yawed(W.Yaw).Back() * Vec{float(W.FromX), float(W.FromY), float(W.FromZ)};
+		if (Off.Flat() < 0.05f || Off.Flat() > 4) { Off = {bGetsOn ? 0.6f : -0.6f, 0, 0}; }
+		else { const float Long = Off.Flat(), Is = Clamp(Long, 0.45f, 1.1f) / Long; Off = {Off.X * Is, Clamp(Off.Y, -0.5f, 0.5f), Off.Z * Is}; }
+		const Vec Stand = bGetsOn ? Off : Vec{}, Sat = bGetsOn ? Vec{} : Off;
+		const float Side = Stand.X >= Sat.X ? 1.f : -1.f; // the side of the horse they are on, x to the left
+		Vec Hips = Stand.To(Sat, Smooth(0.2f, 0.85f, Up_));
+		// Knees give first, then up and a little over the saddle.
+		Hips.Y = Mix(Stand.Y + M.Rest[M.KeyBone[Pelvis]].P.Y - 0.04f, Sat.Y + Seat, Smooth(0.15f, 0.75f, Up_))
+			+ 0.13f * std::sin(Pi * Smooth(0.3f, 1, Up_)) - 0.10f * std::sin(Pi * Clamp(Up_ / 0.3f, 0, 1));
+		MoveAll(Hips - Now[M.KeyBone[Pelvis]].P);
+		for (int Leg_ = 0; Leg_ < 2; ++Leg_)
+		{
+			const float Out = Leg_ == 0 ? 1.f : -1.f;
+			const Place &FlatFoot = M.Rest[M.Leg[Leg_][Foot]], &FlatBall = M.Rest[M.Leg[Leg_][Ball]];
+			const Vec Ground_ = Stand + Vec{Out * 0.12f, FlatFoot.P.Y, 0}, Stirrup = Sat + Vec{Out * 0.42f, Seat - 0.68f, 0.12f};
+			Vec Ankle;
+			if (Out == Side)
+			{
+				const float To = Smooth(0.12f, 0.5f, Up_);
+				Ankle = Ground_.To(Stirrup, To) + Vec{0, 0.10f * std::sin(Pi * To), 0};
+			}
+			else
+			{
+				// Over the back behind the saddle.
+				const float To = Smooth(0.35f, 0.92f, Up_);
+				const Vec Over = Sat + Vec{0, Seat + 0.40f, -0.75f};
+				Ankle = Ground_.To(Over, To).To(Over.To(Stirrup, To), To);
+			}
+			Feet[Leg_].bLocked = false;
+			Goal G;
+			G.Ankle = Here * Ankle;
+			G.Foot = Here.R * FlatFoot.R;
+			G.Toe = Here.R * FlatBall.R;
+			G.Ball = G.Ankle + Here.R * (FlatBall.P - FlatFoot.P);
+			BendLeg(Leg_, G, W.Seconds);
+		}
+		const float Holds = Smooth(0, 0.4f, Up_) * (1 - Smooth(0.7f, 1, Up_));
+		for (int Arm_ = 0; Arm_ < 2; ++Arm_)
+		{
+			const float Out = Arm_ == 0 ? 1.f : -1.f;
+			BendArm(Arm_, Now[M.Arm[Arm_][Wrist]].P.To(Sat + Vec{Out * 0.10f, Seat + 0.16f, 0.28f}, Holds));
+		}
+	}
+
+	/// Out of a drawn weapon's movement, the arms go on to where the rules have it.
+	void PersonPose::Unsheathe()
+	{
+		const float Over = Takes(Does::Unsheathing);
+		if (!W.Fight.bHeld || W.What != Does::Unsheathing || W.For >= Over)
+		{
+			Wield();
+			return;
+		}
+		std::vector<Place> Was = Now;
+		Wield();
+		const float Gone = Smooth(0.4f, 1, float(W.For) / Over);
+		for (int Side = 0; Side < 2; ++Side)
+		{
+			for (const int B : M.OnArm[Side]) { Now[B] = {Was[B].R.To(Now[B].R, Gone), Was[B].P.To(Now[B].P, Gone)}; }
+		}
+	}
+
+	/// What goes to the mouth would fill the whole picture before the own eyes: there it stays a little further off and lower.
+	void PersonPose::OffTheFace()
+	{
+		if (!W.bOwn || (Mode.What != Does::Eating && Mode.What != Does::Drinking && Mode.What != Does::Whistling)) { return; }
+		const Vec Eyes = Now[M.KeyBone[Head]].P + EyesAt;
+		for (int Side = 0; Side < 2; ++Side)
+		{
+			const Vec Hand = Now[M.Arm[Side][Wrist]].P;
+			const float Near = 1 - Smooth(0.2f, 0.55f, (Hand - Eyes).Length());
+			if (Near <= 0.001f) { continue; }
+			BendArm(Side, Hand + Vec{-0.02f, -0.06f, 0.17f} * Near);
 		}
 	}
 

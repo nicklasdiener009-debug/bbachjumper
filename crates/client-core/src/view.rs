@@ -618,7 +618,8 @@ impl View {
             speed: Pos::new(speed(w.before.x, w.pos.x), speed(w.before.y, w.pos.y), speed(w.before.z, w.pos.z)),
             on_ground: match &w.riding {
                 Some(r) => r.gait.up == 0 && r.gait.y == 0,
-                None => w.motion.up == 0 && w.motion.y == 0,
+                // Whoever grabbed a ladder in a jump keeps a part of a millimetre of it.
+                None => w.motion.up == 0,
             },
             turn: w.input.turn,
             riding: w.riding.map(|r| r.entity),
@@ -1613,8 +1614,10 @@ impl View {
                     self.room(&[Stack { item: *item, amount: *amount }])?;
                 }
             }
-            PlayerCommand::DropItems { item, amount } => {
-                self.round.as_ref().ok_or(Refusal::NotPossibleHere {})?;
+            // How many parcels lie around, and a coming raid, the server knows.
+            PlayerCommand::DropItems { item, amount } => self.hold(*item, *amount)?,
+            // Which stack it is, the server looks up.
+            PlayerCommand::SplitStack { item, amount, .. } => {
                 self.hold(*item, *amount)?;
             }
             // Not part of the world yet.

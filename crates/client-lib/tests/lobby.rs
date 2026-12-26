@@ -124,7 +124,17 @@ fn friends_play_in_a_world_of_our_own() {
     let (mut ada, mut bob) = (Home::new(&folder, "Ada"), Home::new(&folder, "Bob"));
     assert_eq!(ada.send(new_world("Mill valley", false)), json!({"ok": true}));
     assert_eq!((ada.link()["state"].clone(), ada.link()["name"].clone()), (json!("connecting"), json!("Mill valley")));
-    until(&mut [&mut ada], "Ada plays", |h| h[0].game.is_some());
+    // The way in tells each step it has really got to, never one back, and none once in.
+    let steps = std::cell::RefCell::new(vec![ada.link()["step"].as_u64().expect("a step while coming in")]);
+    until(&mut [&mut ada], "Ada plays", |h| {
+        // Once the game has the world, the lobby is asked no more.
+        if h[0].game.is_none() {
+            steps.borrow_mut().extend(h[0].link()["step"].as_u64());
+        }
+        h[0].game.is_some()
+    });
+    let steps = steps.into_inner();
+    assert!(steps.windows(2).all(|two| two[0] <= two[1]) && steps.iter().all(|s| *s <= 4), "{steps:?}");
     until(&mut [&mut ada], "a code", |h| h[0].game().join_code().is_some());
 
     let line = ada.invitation();

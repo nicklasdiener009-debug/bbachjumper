@@ -136,3 +136,5 @@ The working machines of a site add up, and the factory is heard 14 m times the r
 muffle a machine to a quarter of the noise at four fifths of the speed, so it is loud and fast or hidden. Noise draws more
 strays at night, puts a team earlier in the raid matching among equals, shows raiders the way to the loudest site, and lets
 neighbours hear a direction and a strength, never a place. In a ring of raids every team still raids once and is raided once.
+
+**2026-12-26, laying things down at home.** Dropped goods lie in the team's parcels, which raiders cannot take. So that this is no safe store, a drop is refused when all the team's parcels together would hold more stacks than one bag has slots, and from signing up for a raid hour on. Parcels that a full bag leaves behind are made as before.

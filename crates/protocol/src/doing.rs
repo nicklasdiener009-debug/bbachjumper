@@ -28,12 +28,21 @@ wire_enum! {
         0 Idle {},
         1 Building {},
         2 TakingAway {},
-        /// Uses a machine, chest, door or horse.
+        /// Sets a machine: a recipe, a speed, a pin put back.
         3 Working {},
         4 Carrying {},
         5 Gathering {},
         6 Crafting {},
-        /// From here on gestures, as somebody chose them. Hands that work go first.
+        // 7 to 10 are the library's and the drawing's own: mends, climbs, chops, mines.
+        /// A door or gate.
+        11 Opening {},
+        /// A lever, a switch or a gate of the water.
+        12 Switching {},
+        /// Takes out of or puts into a chest, machine, cart or stall.
+        13 Handling {},
+        14 Eating {},
+        15 Drinking {},
+        /// From here to 24 gestures, as somebody chose them. Hands that work go first.
         16 Waves {},
         17 Beckons {},
         18 Cheers {},
@@ -45,6 +54,21 @@ wire_enum! {
         23 Dances {},
         /// Ahead of them. Comes with `ClientMessage::Point` and can't be chosen by itself.
         24 Points {},
+        /// A wound, on the left forearm.
+        25 Treating {},
+        /// Into the saddle, onto a cart or into a boat.
+        26 Mounting {},
+        27 Dismounting {},
+        /// Picks something up from the ground or lays it down.
+        28 Stooping {},
+        /// Puts on, or changes what is carried.
+        29 Dressing {},
+        30 Unsheathing {},
+        31 Sheathing {},
+        /// Calls a horse with two fingers.
+        32 Whistling {},
+        /// Smiths or mends a piece with the hammer.
+        33 Smithing {},
     }
 }
 
@@ -68,90 +92,102 @@ impl Default for Doing {
 
 impl Doing {
     /// What others see when this command is carried out, and at what. `None`: nothing.
-    /// `Place` can't say yet what it will be at.
+    /// `Place` can't say yet what it will be at. The world may say more: what is eaten may be drunk, and what is
+    /// taken may lie on the ground.
     pub fn of(command: &PlayerCommand) -> Option<(Self, Option<EntityId>)> {
         use PlayerCommand::*;
         Some(match *command {
             Place { .. } | PlaceLine { .. } => (Self::Building {}, None),
-            // Mending is the hammer blow of building.
-            Repair { structure } => (Self::Building {}, Some(structure)),
-            Remove { entity } => (Self::TakingAway {}, Some(entity)),
-            RemoveMany { .. } => (Self::TakingAway {}, None),
-            SetRecipe { entity, .. }
-            | SetSwitch { entity, .. }
-            | SetSpeed { entity, .. }
-            | SetRank { entity, .. }
-            | SetFilter { entity, .. }
-            | SetDoor { entity, .. }
-            | ResetPin { entity }
+            // Mending, raising and fitting are the hammer blows of building.
+            Repair { structure } | Damage { structure } => (Self::Building {}, Some(structure)),
+            Raise { outline: entity }
             | Upgrade { entity }
             | Replace { entity, .. }
             | Refit { entity, .. }
-            | Take { entity, .. }
+            | PlacePart { machine: entity, .. }
+            | SetPart { machine: entity, .. }
+            | Muffle { machine: entity, .. } => (Self::Building {}, Some(entity)),
+            Remove { entity } | Steal { machine: entity } => (Self::TakingAway {}, Some(entity)),
+            RemoveMany { .. } => (Self::TakingAway {}, None),
+            SetRecipe { entity, .. }
+            | SetSpeed { entity, .. }
+            | SetRank { entity, .. }
+            | SetFilter { entity, .. }
+            | ResetPin { entity } => (Self::Working {}, Some(entity)),
+            SetDoor { entity, .. } => (Self::Opening {}, Some(entity)),
+            SetSwitch { entity, .. } | Release { entity } => (Self::Switching {}, Some(entity)),
+            Take { entity, .. }
             | Put { entity, .. }
             | Sell { market: entity, .. }
             | Buy { market: entity, .. }
-            | AcceptOrder { market: entity, .. }
             | DeliverOrder { market: entity, .. }
-            | AskVillage { store: entity, .. }
-            | PlacePart { machine: entity, .. }
-            | SetPart { machine: entity, .. }
-            | Muffle { machine: entity, .. }
-            | OfferTrade { yard: entity, .. }
             | RobCart { cart: entity }
-            | Quench { fire: entity }
-            | Release { entity }
-            | Raise { outline: entity }
-            | RobStore { store: entity } => (Self::Working {}, Some(entity)),
+            | RobStore { store: entity }
+            | Quench { fire: entity } => (Self::Handling {}, Some(entity)),
+            GiveForClock { .. } => (Self::Handling {}, None),
             Mine { .. } | Chop { .. } => (Self::Gathering {}, None),
             CraftByHand { .. } => (Self::Crafting {}, None),
-            // Made with a word or on paper, or seen by itself, as walking and riding are.
+            Eat { .. } => (Self::Eating {}, None),
+            Treat { .. } => (Self::Treating {}, None),
+            Mount { entity } => (Self::Mounting {}, Some(entity)),
+            Dismount {} => (Self::Dismounting {}, None),
+            CallHorse {} => (Self::Whistling {}, None),
+            // It is wound up by hand.
+            Heel { hound } => (Self::Working {}, Some(hound)),
+            DropItems { .. } | DropPart {} | PickUpPart {} => (Self::Stooping {}, None),
+            Equip { .. } | Pocket { .. } => (Self::Dressing {}, None),
+            Draw {} => (Self::Unsheathing {}, None),
+            Sheathe {} => (Self::Sheathing {}, None),
+            Forge { .. } | Mend { .. } => (Self::Smithing {}, None),
+            BeatTool { structure, .. } => (Self::Smithing {}, Some(structure)),
+            // Done with a word or on paper, or seen by itself, as walking, riding and fighting are.
             Move { .. }
             | Creep { .. }
+            | Fight { .. }
             | StopCrafting {}
             | Arrange { .. }
+            | SplitStack { .. }
             | SetCrest { .. }
+            | SetLook { .. }
             | ChooseTrades { .. }
+            | ChooseGuild { .. }
             | SetSkill { .. }
-            | Eat { .. }
-            | Treat { .. }
+            | UseSkill {}
             | GiveForUnlock { .. }
             | GiveForStage { .. }
-            | GiveForClock { .. }
             | KeepDrawing { .. }
             | SetRoute { .. }
             | AssignCart { .. }
+            | OfferTrade { .. }
+            | AcceptOrder { .. }
+            | AskVillage { .. }
             | Mark { .. }
             | Unmark { .. }
-            | Mount { .. }
-            | Dismount {}
-            | CallHorse {}
-            | Heel { .. }
-            | Pocket { .. }
-            | DropItems { .. }
-            | UseSkill {}
-            | ChooseGuild { .. }
-            // Fighters are told apart, with their swords.
-            | Draw {}
-            | SetLook { .. }
-            | Sheathe {}
-            | Equip { .. }
-            | Mend { .. }
-            | Forge { .. }
-            | Fight { .. } => return None,
-            // No world carries these out yet. What they look like comes with the raids.
-            SignUp { .. }
+            | SignUp { .. }
             | CancelSignUp {}
             | WakeAt { .. }
-            | Damage { .. }
-            | Steal { .. }
-            | DropPart {}
-            | PickUpPart {}
+            | UseHomingStone {}
             | Cross { .. }
-            | Exit {}
-            | BeatTool { .. }
-            | UseHomingStone {} => return None,
+            | Exit {} => return None,
         })
+    }
+
+    /// For how many ticks a single act shows: as long as its movement takes.
+    pub fn takes(self) -> u64 {
+        match self {
+            Self::Opening {} | Self::Switching {} | Self::Dismounting {} => 22,
+            Self::Mounting {} => 24,
+            // The same for both: which of them it is, only the world knows.
+            Self::Eating {} | Self::Drinking {} => 56,
+            // The world says how long a wound takes; this is for where there is none.
+            Self::Treating {} => 80,
+            Self::Stooping {} => 30,
+            Self::Dressing {} | Self::Smithing {} => 36,
+            Self::Unsheathing {} => 16,
+            Self::Sheathing {} => 22,
+            Self::Whistling {} => 26,
+            _ => ONE_ACT_TICKS,
+        }
     }
 
     /// For how many ticks a gesture shows. `None`: it is none, or lasts until something ends it.
