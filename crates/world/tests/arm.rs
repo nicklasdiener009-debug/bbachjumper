@@ -1,0 +1,184 @@
+//! The tool arm on the back, docs/plan/GEAR.md: hook and claw at home. The drill is tried in `raids.rs`.
+
+mod common;
+
+use common::*;
+use ff_api::*;
+use ff_base::{Pos, STEPS_PER_SECOND};
+
+fn arm(act: ArmAct) -> PlayerCommand {
+    PlayerCommand::Gear { act: GearAct::Arm { act } }
+}
+
+/// Ada wears the arm with this head, Bo of the same team looks on.
+fn armed(head: &str) -> (Game, PlayerId) {
+    let mut g = Game::new(easy_content(true));
+    let bo = g.join("Bo", 0);
+    g.conjure(&[head]);
+    let item = g.item(head);
+    g.act(arm(ArmAct::Head { head: Some(item) }));
+    assert!(g.has(head) < g.w.content().item(item).unwrap().stack, "the head is on the arm, not in the bag");
+    (g, bo)
+}
+
+/// A world that was saved now goes on like this one.
+fn saved(g: &mut Game) {
+    let mut again = loaded(&g.w, &g.w.sections()).unwrap();
+    assert!(again.sections() == g.w.sections());
+    g.run(120);
+    (0..120).for_each(|_| again.advance());
+    assert!(again.sections() == g.w.sections(), "a loaded world goes on like the one that was saved");
+}
+
+#[test]
+fn the_hook_gets_onto_a_wall_and_not_through_it() {
+    let (mut g, _) = armed("arm_hook");
+    let start = g.pos();
+    g.conjure(&["plank", "peg"]);
+    let wall = g.place("timber_wall", start.x, start.z + 5000, 0);
+    let foot =
+        floor(&g.w, size(g.w.content(), &kind(g.w.content(), "timber_wall")).unwrap(), start.x, start.z + 5000, 0);
+    assert!(g.w.building().get(wall).is_some());
+
+    let behind = Pos::new(start.x, start.y, start.z + 8000);
+    assert_eq!(g.attempt(arm(ArmAct::Hook { at: behind })), Err(Refusal::Blocked {}));
+    let far = Pos::new(start.x, start.y, start.z - 30_000);
+    assert_eq!(g.attempt(arm(ArmAct::Hook { at: far })), Err(Refusal::TooFar {}));
+
+    let top = Pos::new(start.x, foot.y + 3000, start.z + 4900);
+    g.act(arm(ArmAct::Hook { at: top }));
+    assert_eq!(g.w.arm_shown(g.me).0, 1, "others see it reach out");
+    assert_eq!(g.attempt(arm(ArmAct::Head { head: None })), Err(Refusal::Busy {}), "never two things at once");
+    g.run(30);
+    assert_eq!(g.w.arm_shown(g.me).0, 2);
+    saved(&mut g);
+    g.run(3 * STEPS_PER_SECOND as u32);
+    assert!(g.pos().y >= foot.y + 3900, "on top of the wall: {:?}", g.pos());
+    assert_eq!(g.w.arm_shown(g.me).0, 0);
+    g.assert_balanced();
+}
+
+#[test]
+fn the_spring_of_the_arm_runs_out_and_comes_back() {
+    let (mut g, _) = armed("arm_hook");
+    let start = g.pos();
+    let shoot = |g: &mut Game| {
+        let to = Pos::new(start.x, g.pos().y, g.pos().z.max(start.z - 2000) - 1000);
+        let answer = g.attempt(arm(ArmAct::Hook { at: to }));
+        g.run(2 * STEPS_PER_SECOND as u32 / 3);
+        answer
+    };
+    for n in 0..6 {
+        assert_eq!(shoot(&mut g), Ok(()), "shot {n}");
+    }
+    assert_eq!(shoot(&mut g), Err(Refusal::Busy {}));
+    g.run(10 * STEPS_PER_SECOND as u32);
+    assert_eq!(shoot(&mut g), Ok(()));
+}
+
+#[test]
+fn nobody_swings_onto_the_land_of_another_team() {
+    let (mut g, _) = armed("arm_hook");
+    g.join("Eve", 1);
+    let theirs = g.w.map().start(TeamId(1));
+    g.walk(theirs.x, theirs.z);
+    let at = Pos::new(theirs.x + 2000, g.pos().y, theirs.z);
+    assert_eq!(g.attempt(arm(ArmAct::Hook { at })), Err(Refusal::NotYours {}));
+}
+
+#[test]
+fn the_claw_carries_a_chest_home_and_nothing_is_lost() {
+    let (mut g, bo) = armed("arm_claw");
+    let start = g.pos();
+    g.conjure(&["plank", "peg"]);
+    let chest = g.place("chest", start.x, start.z + 3500, 0);
+    g.conjure(&["nail"]);
+    g.act(PlayerCommand::Put { entity: chest, item: g.item("nail"), amount: 30 });
+    let walked = |g: &mut Game| {
+        let from = g.pos();
+        let step = PlayerCommand::Move {
+            right: Axis::new(-127),
+            forward: Axis::default(),
+            turn: 0,
+            jump: false,
+            sprint: false,
+        };
+        g.act(step);
+        g.run(60);
+        g.act(stand());
+        g.run(1);
+        from.distance(g.pos())
+    };
+    let free = walked(&mut g);
+    g.walk(start.x, start.z);
+
+    let take = arm(ArmAct::Claw { entity: chest });
+    g.act(take.clone());
+    assert!(g.w.building().get(chest).is_none(), "taken down");
+    assert_eq!(g.try_as(bo, take), Err(Refusal::NotPossibleHere {}), "Bo has no arm");
+    let (does, _, goods) = g.w.arm_shown(g.me);
+    assert_eq!((does, goods), (1, Some(g.item("nail"))));
+    g.assert_balanced();
+    saved(&mut g);
+    assert!(walked(&mut g) < free * 4 / 5, "slower with a chest");
+    let mut again = loaded(&g.w, &g.w.sections()).unwrap();
+    assert!(again.sections() == g.w.sections());
+    g.walk(start.x - 4000, start.z);
+
+    g.act(arm(ArmAct::LetGo {}));
+    let stood = g.newest();
+    assert_eq!(g.inside(stood, "nail"), 30);
+    assert_eq!(g.w.arm_shown(g.me).2, None);
+    g.assert_balanced();
+    again = loaded(&g.w, &g.w.sections()).unwrap();
+    assert!(again.sections() == g.w.sections());
+}
+
+#[test]
+fn a_parcel_in_the_claw_comes_along_and_falls_when_its_carrier_leaves() {
+    let (mut g, bo) = armed("arm_claw");
+    let start = g.pos();
+    g.conjure(&["plank", "peg"]);
+    let chest = g.place("chest", start.x, start.z + 3500, 0);
+    g.conjure(&["nail"]);
+    g.act(PlayerCommand::Put { entity: chest, item: g.item("nail"), amount: g.has("nail") });
+    while g.w.players().get(g.me).unwrap().bag.slots().iter().any(Option::is_none) {
+        g.conjure(&["cut_stone"]);
+    }
+    g.act(PlayerCommand::RemoveMany { entities: Marked::new(&[chest]).unwrap() });
+    let parcel = *g.w.parcels().keys().next().expect("what no bag could hold");
+    let lay = g.w.parcels()[&parcel].pos;
+    g.walk(lay.x, lay.z - 1000);
+    g.act(arm(ArmAct::Claw { entity: parcel }));
+    g.run(30);
+    g.walk(start.x - 6000, start.z);
+    g.run(1);
+    assert!(g.w.parcels()[&parcel].pos.distance(g.pos()) < 1500, "it hangs behind");
+    g.assert_balanced();
+    saved(&mut g);
+    let me = g.me;
+    act(&mut g.w, &leave(me)).unwrap();
+    g.run(1);
+    assert_eq!(g.w.arm_shown(me).2, None);
+    assert!(g.w.parcels().contains_key(&parcel), "it stays where its carrier left");
+    assert!(g.w.players().get(bo).is_some());
+    g.assert_balanced();
+}
+
+#[test]
+fn a_second_head_changes_only_for_those_with_two_heads() {
+    let mut c = easy_content(true);
+    skilled(&mut c);
+    let mut g = Game::new(c);
+    let me = g.me;
+    learns(&mut g.w, me, &["read_the_grain", "quick_ratchet", "two_heads"]);
+    g.conjure(&["arm_hook", "arm_claw"]);
+    let (hook, claw) = (g.item("arm_hook"), g.item("arm_claw"));
+    g.act(arm(ArmAct::Head { head: Some(hook) }));
+    g.act(arm(ArmAct::Head { head: Some(claw) }));
+    g.act(PlayerCommand::Draw {});
+    g.act(arm(ArmAct::Head { head: Some(hook) }));
+    assert_eq!(g.attempt(arm(ArmAct::Head { head: None })), Err(Refusal::Busy {}), "armed");
+    g.assert_balanced();
+    saved(&mut g);
+}

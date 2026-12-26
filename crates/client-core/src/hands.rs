@@ -628,7 +628,7 @@ impl Client {
 }
 
 /// Where a line of sight of the unit length `way` enters a box, if that is within `far`.
-fn enters(low: Pos, high: Pos, eye: [f64; 3], way: [f64; 3], far: f64) -> Option<f64> {
+pub(crate) fn enters(low: Pos, high: Pos, eye: [f64; 3], way: [f64; 3], far: f64) -> Option<f64> {
     let (low, high) = ([low.x, low.y, low.z], [high.x, high.y, high.z]);
     // Where the line of sight enters the box, and where it has left it again.
     let (mut enters, mut leaves) = (0.0_f64, far);
@@ -680,7 +680,7 @@ fn shown_outline(view: &View, outline: EntityId) -> Option<Planned> {
 }
 
 /// The parcel looked at, unless what the look met (`met`, its distance) is well in front of it.
-fn parcel_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<f64>) -> Option<EntityId> {
+pub(crate) fn parcel_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<f64>) -> Option<EntityId> {
     let way = unit(direction);
     let far = met.map_or(HAND_REACH_MM as f64, |m| (m + PARCEL_MM as f64).min(HAND_REACH_MM as f64));
     let near = view.parcels.iter().filter_map(|(&entity, p)| {

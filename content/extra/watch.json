@@ -4306,6 +4306,48 @@
     "grappling_hook"
    ]
   },
+  "arm_hook": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "A grappling claw is set on a jointed arm, its line wound onto a drum that two gears drive.",
+   "in": [
+    "grappling_hook",
+    "gear_pair"
+   ],
+   "out": [
+    "arm_hook"
+   ]
+  },
+  "arm_claw": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "Four steel fingers are hinged to a wrist, and a short chain pulls them shut.",
+   "in": [
+    "steel_bar",
+    "gear_pair"
+   ],
+   "out": [
+    "arm_claw"
+   ]
+  },
+  "arm_drill": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "A twisted steel bit is seated in a geared collar and a spring is wound tight behind it.",
+   "in": [
+    "steel_bar",
+    "steel_spring"
+   ],
+   "out": [
+    "arm_drill"
+   ]
+  },
   "shear": {
    "machines": [
     "stock_pen"

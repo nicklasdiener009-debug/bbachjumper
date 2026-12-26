@@ -160,7 +160,7 @@ HAND = "seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre line
 # Basics are made anywhere; these by hand only near their bench.
 AT = {i: "shaping_bench" for i in "peg nail iron_strap linen_thread rope linen_cloth linen_bandage".split()}
 AT.update(cog_wheel="joiner_bench", splint="joiner_bench")
-GEAR = ("padded_", "riveted_", "plate_helm", "plate_breast", "plate_legs", "fine_longsword", "fine_axe", "fine_mace", "fine_dagger", "fine_bow", "fine_shield", "repeating_crossbow", "spring_gauntlet", "sprint_greaves", "gale_staff", "frost_staff", "ember_staff", "felling_hatchet", "miners_pick", "field_sickle")
+GEAR = ("padded_", "riveted_", "plate_helm", "plate_breast", "plate_legs", "fine_longsword", "fine_axe", "fine_mace", "fine_dagger", "fine_bow", "fine_shield", "repeating_crossbow", "spring_gauntlet", "sprint_greaves", "gale_staff", "frost_staff", "ember_staff", "felling_hatchet", "miners_pick", "field_sickle", "arm_")
 CAT = {"hearth":"metal","crucible":"metal","blast_works":"metal","shaping_bench":"part","joiner_bench":"part","mill":"material","kiln":"material","weaving_shed":"textile","boiling_vat":"material","still":"alchemy","fractionating_tower":"alchemy","pattern_loom":"textile","clockwork_assembler":"assembly","grand_workshop":"assembly","masters_hall":"masterwork","printing_house":"material","carving_shop":"part","ore_washer":"material","rendering_vat":"material","stock_pen":"material","seed_field":"crop","kitchen":"material","charcoal_clamp":"material","tunnel_oven":"material","waste_heat_forge":"part","glasshouse":"crop"}
 for sec, c, n in rows("recipes.txt"):
     st = int(sec.split()[1])

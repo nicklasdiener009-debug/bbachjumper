@@ -2911,7 +2911,10 @@
      "open_hub",
      "wire_cutters",
      "soft_boots",
-     "grappling_hook"
+     "grappling_hook",
+     "arm_hook",
+     "arm_claw",
+     "arm_drill"
     ],
     "machines": [
      "goose_pen"

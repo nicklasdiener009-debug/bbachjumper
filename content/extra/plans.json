@@ -7156,6 +7156,118 @@
   ]
  },
  {
+  "id": "plan_arm_hook",
+  "name": "Plan: Arm Hook",
+  "stage": "windows",
+  "makes": "arm_hook",
+  "per_min": 14.0,
+  "slowest_supply_busy_pct": 82,
+  "machines": [
+   {
+    "recipe": "arm_hook",
+    "count": 7
+   },
+   {
+    "recipe": "grappling_hook",
+    "count": 4
+   },
+   {
+    "recipe": "gear_pair",
+    "count": 3
+   }
+  ],
+  "needs": [
+   {
+    "item": "steel_bar",
+    "per_min": 42.0
+   },
+   {
+    "item": "tarred_rope",
+    "per_min": 28.0
+   },
+   {
+    "item": "cut_gear",
+    "per_min": 56.0
+   },
+   {
+    "item": "steel_shaft",
+    "per_min": 14.0
+   }
+  ]
+ },
+ {
+  "id": "plan_arm_claw",
+  "name": "Plan: Arm Claw",
+  "stage": "windows",
+  "makes": "arm_claw",
+  "per_min": 10.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "arm_claw",
+    "count": 5
+   },
+   {
+    "recipe": "steel_bar",
+    "count": 2
+   },
+   {
+    "recipe": "gear_pair",
+    "count": 2
+   }
+  ],
+  "needs": [
+   {
+    "item": "pig_iron",
+    "per_min": 53.33
+   },
+   {
+    "item": "charcoal",
+    "per_min": 26.67
+   },
+   {
+    "item": "cut_gear",
+    "per_min": 40.0
+   },
+   {
+    "item": "steel_shaft",
+    "per_min": 10.0
+   }
+  ]
+ },
+ {
+  "id": "plan_arm_drill",
+  "name": "Plan: Arm Drill",
+  "stage": "windows",
+  "makes": "arm_drill",
+  "per_min": 7.5,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "arm_drill",
+    "count": 5
+   },
+   {
+    "recipe": "steel_bar",
+    "count": 3
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "pig_iron",
+    "per_min": 80.0
+   },
+   {
+    "item": "charcoal",
+    "per_min": 40.0
+   }
+  ]
+ },
+ {
   "id": "plan_wool",
   "name": "Plan: Wool",
   "stage": "windows",

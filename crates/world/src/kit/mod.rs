@@ -117,6 +117,7 @@ impl Fights {
             *kit != Kit::default()
                 && kit.now >> WHILES.len() == 0
                 && kit.walked <= step
+                && kit.arm.sound(longest)
                 && kit.rests.values().all(|until| *until <= longest)
                 && kit.winds.is_none_or(|w| w.next <= longest)
                 && kit.springs.iter().all(|(tag, at)| *tag > 0 && *at <= step + 4 * 3600 * STEPS_PER_SECOND)

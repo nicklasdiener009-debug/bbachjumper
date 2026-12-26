@@ -123,7 +123,7 @@ impl World {
 
     pub(crate) fn set_pace_of(&mut self, player: PlayerId) {
         let k = self.knack(player);
-        let walk = k.walk_pct * self.gear_pace_pct(player) / 100;
+        let walk = k.walk_pct * self.gear_pace_pct(player) / 100 * self.claw_walk_pct(player) / 100;
         let gather = self.tool_pace(player, k.gather_pct);
         self.players.set_pace(player, Pace { walk, hand: k.hand_pct, gather });
     }

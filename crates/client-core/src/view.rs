@@ -703,7 +703,17 @@ impl View {
     }
 
     /// What the trades, the meal and the drink of the own player change.
-    fn own_knack(&self) -> Knack {
+    pub(crate) fn own_knack(&self) -> Knack {
+        let mut knack = self.folk_knack();
+        if self.kit.arm.holds.is_some() {
+            // as the world has it: slower with something in the claw
+            let pct = self.content.balance.get("arm_claw_walk_pct").map_or(100, |v| (*v).clamp(0, 100) as u32);
+            knack.walk_pct = knack.walk_pct * pct / 100;
+        }
+        knack
+    }
+
+    fn folk_knack(&self) -> Knack {
         let folk = self.player.and_then(|p| self.progress.folk.iter().find(|f| f.player == p));
         let Some(folk) = folk else { return Knack::default() };
         let trades = folk.trades.iter().filter_map(|t| self.content.trade(*t));
