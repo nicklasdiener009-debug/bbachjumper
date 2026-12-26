@@ -95,6 +95,8 @@ impl Parts {
 /// What was pressed beside the workshop.
 pub(super) enum Bench {
     Back,
+    /// On to the components.
+    Fit,
     Make(Smithing),
 }
 
@@ -448,6 +450,12 @@ impl Gear {
         let (left, right) = (foot.with_max_x(foot.left() + foot.width() * 0.36), foot);
         if kit.button_at(ui, left, &kit.say("gear.make.back"), Kind::Plain, true).clicked() {
             pressed = Some(Bench::Back);
+        }
+        if self.goods_of(making).is_some() {
+            let line = cut_bottom(&mut room, 34.0);
+            if kit.button_at(ui, line, &kit.say("gear.parts.fit"), Kind::Plain, true).clicked() {
+                pressed = Some(Bench::Fit);
+            }
         }
         let cost = self.cost(making);
         let short = cost.iter().any(|(_, need, have)| have < need);

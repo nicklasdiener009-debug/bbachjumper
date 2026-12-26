@@ -24,6 +24,7 @@ mod sound;
 mod twice;
 mod village;
 mod weather;
+mod workshop;
 
 pub use cover::{cover, FfCover};
 pub use draw::Drawing;

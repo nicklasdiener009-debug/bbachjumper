@@ -40,7 +40,7 @@ mod work;
 pub use ff_animals::{Traits, DECK_MM};
 pub use ff_api::Guild;
 pub use ff_building::{Building, Built, Kind as BuiltKind, Shape};
-pub use ff_combat::{Shown, FINE};
+pub use ff_combat::{base_names, Shown, FINE};
 pub use ff_factory::{BeltView, Power, State as MachineState, View as MachineView, STRENGTHS};
 pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Run, Section, Setting, Unread,

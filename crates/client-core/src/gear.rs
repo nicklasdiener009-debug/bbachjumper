@@ -93,3 +93,30 @@ impl Kit {
         }
     }
 }
+
+/// What the workshop for components asks of the client.
+impl crate::Client {
+    /// The pieces the own player owns, and what is told of their gear.
+    pub fn own_gear(&self) -> (&[ff_api::Piece], &Kit) {
+        (&self.view.pieces, &self.view.kit)
+    }
+
+    /// Whether the own player has a skill that gives this.
+    pub fn has_ability(&self, ability: ff_content::Ability) -> bool {
+        self.view.able(ability)
+    }
+
+    /// What the first parts of a new piece of these goods cost, as the world asks for them.
+    pub fn first_cost(&self, item: ItemId, parts: u32) -> Vec<(ItemId, u32)> {
+        let content = &self.view.content;
+        let armour = || {
+            let armour = ff_combat::armour_of(content, item);
+            armour.map(|(part, make)| ff_combat::Smithed::Armour { part, make })
+        };
+        let what = ff_combat::weapon_of(content, item).map(ff_combat::Smithed::Weapon).or_else(armour);
+        match what.filter(|w| w.has(parts)) {
+            Some(what) => what.cost(content, parts).unwrap_or_default(),
+            None => vec![(item, 1)],
+        }
+    }
+}
