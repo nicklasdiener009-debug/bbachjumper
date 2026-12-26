@@ -4,6 +4,7 @@
 #include <type_traits>
 
 #include "FFPersonPose.h"
+#include "FFToolArm.h"
 #include "ff_client.h"
 
 namespace FFPerson
@@ -29,7 +30,7 @@ namespace FFPerson
 	template <class Body> Work Told(const Body& Is, double Time)
 	{
 		Work Now;
-		Now.What = uint32_t(Is.doing) < uint32_t(Does::Many) ? Does(uint32_t(Is.doing)) : Does::Nothing;
+		Now.What = DoesOf(uint32_t(Is.doing));
 		if (uint32_t(Is.doing) >= uint32_t(Shows::Waves) && uint32_t(Is.doing) < uint32_t(Shows::End)) { Now.Gesture = Shows(uint32_t(Is.doing)); }
 		Now.For = std::max(0.0, Time - double(Is.doing_since) * 0.05);
 		Now.bCarries = Now.What == Does::Carrying;
@@ -76,6 +77,22 @@ namespace FFPerson
 			for (int I = 0; I < 3; ++I) { F.Shell[I] = uint32_t(Is.shell[I]); }
 		}
 		return F;
+	}
+
+	/// The tool arm on somebody's back. Older libraries know none.
+	template <class Body> ArmWork ArmOf(const Body& Is)
+	{
+		ArmWork Now;
+		if constexpr (requires { Is.arm_does; Is.arm_at; Is.arm_carries; })
+		{
+			Now.Tool = uint32_t(Is.arm) < uint32_t(ArmTool::Many) ? ArmTool(Is.arm) : ArmTool::None;
+			Now.Does = uint32_t(Is.arm_does) < uint32_t(ArmDoes::Many) ? ArmDoes(Is.arm_does) : ArmDoes::Rests;
+			Now.At[0] = Is.arm_at.x / 1000.0;
+			Now.At[1] = Is.arm_at.y / 1000.0;
+			Now.At[2] = Is.arm_at.z / 1000.0;
+			Now.Carries = int32_t(Is.arm_carries);
+		}
+		return Now;
 	}
 
 	/// The sword of a player, or null.
