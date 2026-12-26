@@ -86,6 +86,7 @@
 	"raid.over.won": "Brought home: {goods}",
 	"raid.over.won_none": "You brought nothing home",
 	"raid.over.lost": "Stolen from you: {goods}",
+	"raid.over.by": "Raided by {names}",
 	"raid.over.lost_none": "Nobody took anything from you",
 	"raid.over.more": "{goods} and {n} more",
 	"raid.over.dropped": "Lost on the way: {goods}",

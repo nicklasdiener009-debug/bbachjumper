@@ -1,27 +1,21 @@
-//! The new look: a clockmaker's instrument. Calm dark plates, hairlines of old brass exactly one
-//! screen pixel wide, pointed arches at the corners of the window and around the chosen thing, a
-//! graduated rod under headings, and a dial wherever something fills or runs. Amber is what is
-//! chosen or runs, red wax what is missing or stands still. Everything is drawn as lines and
-//! surfaces, so it is sharp on every screen. The models are the only thing with colour and light.
+//! The small drawings of the menus in the measured line (`measured.rs`): signs, soft light, and
+//! scales that fill. Fine lines on the bench in shadow, bone for what is there and red chalk for
+//! what is done. The models are the only other thing with colour and light.
 
 use crate::look::*;
-use egui::epaint::{PathShape, Shadow};
+use crate::measured;
+use egui::epaint::PathShape;
 use egui::{pos2, vec2, Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2};
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
-pub const DEEP: Color32 = rgb(0x100F0D);
-/// The middle tone of the windows' plates.
-pub const PLATE: Color32 = rgb(0x201A14);
-/// Old brass: every line that isn't lit.
-pub const BRASS: Color32 = rgb(0xB59666);
+pub const DEEP: Color32 = rgb(0x110E0B);
+/// Under everything, where something scrolls away.
+pub const PLATE: Color32 = rgb(0x15110D);
 /// Names, brighter than text.
-pub const NAME: Color32 = rgb(0xF6E7C8);
-/// The open tab and the chosen half of a switch.
-pub const OPEN: Color32 = rgb(0xFFF3DC);
-pub const WAX: Color32 = rgb(0xB8321F);
-/// The part of a dial that isn't filled.
-pub const EMPTY: Color32 = rgb(0x3A3228);
-const DARK_BRASS: Color32 = rgb(0x8A6630);
+pub const NAME: Color32 = rgb(0xF6EEDC);
+/// What the pointer is on.
+pub const OPEN: Color32 = rgb(0xFFF8E8);
+pub const WAX: Color32 = rgb(0xC4472B);
 
 /// One pixel of the screen, in points.
 pub fn hair(p: &Painter) -> f32 {
@@ -29,14 +23,7 @@ pub fn hair(p: &Painter) -> f32 {
 }
 
 pub fn line(p: &Painter, strength: f32) -> Stroke {
-    Stroke::new(hair(p), BRASS.gamma_multiply(strength))
-}
-
-/// On whole pixels, or a hairline would be smeared over two.
-fn snap(p: &Painter, on: Rect) -> Rect {
-    let px = hair(p);
-    let to = |v: f32| (v / px).round() * px;
-    Rect::from_min_max(pos2(to(on.left()), to(on.top())), pos2(to(on.right()), to(on.bottom())))
+    Stroke::new(hair(p), TEXT.gamma_multiply(strength * 0.7))
 }
 
 /// The middle of the pixel that lies here.
@@ -68,163 +55,26 @@ pub fn glow(p: &Painter, middle: Pos2, radius: Vec2, colour: Color32) {
     p.add(Shape::mesh(mesh));
 }
 
-/// How far a painted piece of the old look reaches beyond what is seen: these have no such rim.
-fn rim(name: &str) -> f32 {
-    match name {
-        "card_hot" => 5.5,
-        "slot_hot" => 4.0,
-        "sunk" | "slot" | "slot_empty" | "slot_bad" | "track" => 0.0,
-        _ => 3.0,
-    }
-}
-
-/// The pieces of the menus by their names.
-pub fn plate(p: &Painter, name: &str, on: Rect) {
-    let on = snap(p, on.shrink(rim(name)));
-    let (top, bottom, edge) = match name {
-        "card" => (rgb(0x372D23), rgb(0x2B231B), line(p, 0.25)),
-        "card_over" => (rgb(0x43372A), rgb(0x352B21), line(p, 0.8)),
-        "card_off" => (rgb(0x231E18), rgb(0x1E1914), line(p, 0.15)),
-        "button" => (rgb(0x3A2F24), rgb(0x30271E), line(p, 0.35)),
-        "button_over" => (rgb(0x4A3C2C), rgb(0x3C3124), line(p, 0.9)),
-        "button_off" => (rgb(0x221D17), rgb(0x221D17), line(p, 0.18)),
-        "card_hot" => (rgb(0x4A371F), rgb(0x33271A), Stroke::new(1.5, GOLD)),
-        "slot_hot" => (rgb(0x4A371F), rgb(0x33271A), Stroke::new(2.0, GOLD)),
-        "button_down" => (rgb(0x3A2C18), rgb(0x241C12), line(p, 0.6)),
-        "sunk" | "track" => (DEEP, DEEP, line(p, 0.28)),
-        "slot" => (rgb(0x3A2F24), rgb(0x2B231B), line(p, 0.38)),
-        "slot_empty" => (rgb(0x110D0A), rgb(0x18130F), line(p, 0.14)),
-        "slot_bad" => (rgb(0x3B150E), rgb(0x2A100B), Stroke::new(hair(p), BAD)),
-        "button_gold" => (rgb(0xF8C065), rgb(0xDA8B28), Stroke::NONE),
-        "button_gold_over" => (rgb(0xFFD280), rgb(0xE89C39), Stroke::NONE),
-        // On the world itself, which shines through a little.
-        "leaf" => (rgb(0x261F18).gamma_multiply(0.92), rgb(0x19140F).gamma_multiply(0.92), line(p, 0.5)),
-        "ribbon_bad" => (rgb(0x3B150E), rgb(0x2A100B), Stroke::new(hair(p), BAD)),
-        _ => unreachable!("there is no piece {name}"),
-    };
-    // Where things lie, the top is a pointed arch, as on the guild's gates.
-    let way = match name {
-        "slot" | "slot_empty" | "slot_hot" | "slot_bad" if on.width() > 30.0 => arch(on),
-        "button_gold" | "button_gold_over" => round(on, on.height() / 2.0),
-        "track" => round(on, 3.0),
-        _ => round(on, (on.height() * 0.3).min(12.0)),
-    };
-    filled(p, way, on, top, bottom, edge);
-}
-
-/// A shape with its colours from the top to the bottom and a smooth rim.
-fn filled(p: &Painter, way: Vec<Pos2>, on: Rect, top: Color32, bottom: Color32, edge: Stroke) {
-    let at = |y: f32| top.lerp_to_gamma(bottom, ((y - on.top()) / on.height().max(1.0)).clamp(0.0, 1.0));
-    let mut mesh = Mesh::default();
-    mesh.colored_vertex(on.center(), at(on.center().y));
-    for q in &way {
-        mesh.colored_vertex(*q, at(q.y));
-    }
-    let n = way.len() as u32;
-    for i in 0..n {
-        mesh.add_triangle(0, 1 + i, 1 + (i + 1) % n);
-    }
-    p.add(Shape::mesh(mesh));
-    // The rim also hides the steps of the mesh's own.
-    let edge = if edge.is_empty() { Stroke::new(hair(p), top.lerp_to_gamma(bottom, 0.5)) } else { edge };
-    p.add(Shape::closed_line(way, edge));
-}
-
-/// The points of a quarter circle around `middle`, from the angle `from`.
-fn quarter(middle: Pos2, radius: f32, from: f32) -> impl Iterator<Item = Pos2> {
-    (0..=6).map(move |i| middle + Vec2::angled(from + TAU / 4.0 * i as f32 / 6.0) * radius)
-}
-
-/// A rectangle with round corners, clockwise.
-fn round(on: Rect, radius: f32) -> Vec<Pos2> {
-    let r = radius.min(on.width() / 2.0).min(on.height() / 2.0);
-    let inner = on.shrink(r);
-    quarter(inner.left_top(), r, PI)
-        .chain(quarter(inner.right_top(), r, 1.5 * PI))
-        .chain(quarter(inner.right_bottom(), r, 0.0))
-        .chain(quarter(inner.left_bottom(), r, 0.5 * PI))
-        .collect()
-}
-
-/// A pointed arch over round lower corners, clockwise.
-pub fn arch(on: Rect) -> Vec<Pos2> {
-    let (w, h) = (on.width(), on.height());
-    let r = (h * 0.14).min(12.0);
-    let at = |x: f32, y: f32| on.min + vec2(x * w, y * h);
-    let bend = |a: Pos2, b: Pos2, c: Pos2, d: Pos2| {
-        (0..=8).map(move |i| {
-            let t = i as f32 / 8.0;
-            let u = 1.0 - t;
-            (a.to_vec2() * u * u * u
-                + b.to_vec2() * 3.0 * u * u * t
-                + c.to_vec2() * 3.0 * u * t * t
-                + d.to_vec2() * t * t * t)
-                .to_pos2()
-        })
-    };
-    let inner = on.shrink(r);
-    bend(at(0.0, 0.26), at(0.0, 0.09), at(0.26, 0.05), at(0.5, 0.0))
-        .chain(bend(at(0.5, 0.0), at(0.74, 0.05), at(1.0, 0.09), at(1.0, 0.26)).skip(1))
-        .chain(quarter(pos2(on.right() - r, inner.bottom()), r, 0.0))
-        .chain(quarter(pos2(on.left() + r, inner.bottom()), r, 0.5 * PI))
-        .collect()
-}
-
-/// The corners of a toothed wheel between two angles.
-fn teeth(middle: Pos2, radius: f32, count: usize, from: f32, part: f32) -> Vec<Pos2> {
-    let steps = (count as f32 * 4.0 * part).round() as usize;
-    (0..=steps)
+/// The corners of a toothed wheel.
+fn teeth(middle: Pos2, radius: f32, count: usize) -> Vec<Pos2> {
+    (0..=count * 4)
         .map(|i| {
             let far = if i % 4 < 2 { radius } else { radius * 0.78 };
-            middle + Vec2::angled(from + TAU * i as f32 / (count * 4) as f32) * far
+            middle + Vec2::angled(TAU * i as f32 / (count * 4) as f32) * far
         })
         .collect()
-}
-
-fn fan(p: &Painter, middle: Pos2, rim: Vec<Pos2>, colour: Color32) {
-    let mut mesh = Mesh::default();
-    mesh.colored_vertex(middle, colour);
-    for q in &rim {
-        mesh.colored_vertex(*q, colour);
-    }
-    for i in 1..rim.len() as u32 {
-        mesh.add_triangle(0, i, i + 1);
-    }
-    p.add(Shape::mesh(mesh));
-    p.add(Shape::line(rim, Stroke::new(hair(p), colour)));
 }
 
 /// The guild's sign: a gear wheel with a hole in the colour of what lies under it.
 pub fn gear(p: &Painter, middle: Pos2, radius: f32, colour: Color32, under: Color32) {
-    fan(p, middle, teeth(middle, radius, 10, 0.0, 1.0), colour);
+    let rim = teeth(middle, radius, 10);
+    let mut mesh = Mesh::default();
+    mesh.colored_vertex(middle, colour);
+    rim.iter().for_each(|q| mesh.colored_vertex(*q, colour));
+    (1..rim.len() as u32).for_each(|i| mesh.add_triangle(0, i, i + 1));
+    p.add(Shape::mesh(mesh));
+    p.add(Shape::line(rim, Stroke::new(hair(p), colour)));
     p.circle_filled(middle, radius * 0.34, under);
-}
-
-/// The window: a rounded plate with a brass rim and a quarter of a gear wheel in every corner.
-pub fn window(p: &Painter, on: Rect) {
-    let on = snap(p, on);
-    panel(p, on);
-    p.add(Shape::closed_line(round(on.shrink(6.0), 13.0), line(p, 0.18)));
-    let inner = on.shrink(5.0);
-    for (corner, from) in
-        [(inner.left_top(), 0.0), (inner.right_top(), 0.25), (inner.right_bottom(), 0.5), (inner.left_bottom(), 0.75)]
-    {
-        let from = from * TAU;
-        let middle = corner + Vec2::angled(from + TAU / 8.0) * 4.0;
-        fan(p, middle, teeth(middle, 21.0, 16, from, 0.25), rgb(0xA9813F));
-        let hub: Vec<Pos2> = quarter(middle, 11.0, from).collect();
-        fan(p, middle, hub, rgb(0x221B15));
-        p.circle_filled(middle + Vec2::angled(from + TAU / 8.0) * 6.0, 2.0, HEAD);
-    }
-}
-
-/// A smaller plate beside the window, of the same make.
-pub fn panel(p: &Painter, on: Rect) {
-    let on = snap(p, on);
-    let shadow = Shadow { offset: [0, 14], blur: 46, spread: 2, color: Color32::from_black_alpha(160) };
-    p.add(shadow.as_shape(on, 18.0));
-    let edge = line(p, 0.6);
-    filled(p, round(on, 18.0), on, rgb(0x261F18), rgb(0x19140F), edge);
 }
 
 /// Points of a circle's arc from one point to another, clockwise on the screen.
@@ -253,165 +103,77 @@ pub fn marks(p: &Painter, from: Pos2, wide: f32, step: f32, major: usize) {
     }
 }
 
-/// The rod under titles and headings.
-pub fn rod(p: &Painter, from: Pos2, wide: f32) {
-    // One hairline with a small mark at each end: the measuring rod at its quietest.
-    let y = mid(p, from.y);
-    p.line_segment([pos2(from.x, y), pos2(from.x + wide, y)], line(p, 0.45));
-    for x in [from.x, from.x + wide] {
-        let x = mid(p, x);
-        p.line_segment([pos2(x, y), pos2(x, y + 4.0)], line(p, 0.45));
-    }
-}
-
-/// The amber slider on the rod, under the open tab.
-pub fn slider(p: &Painter, y: f32, from: f32, to: f32) {
-    p.rect_filled(Rect::from_min_max(pos2(from, y - 1.0), pos2(to, y + 1.5)), 0.0, GOLD);
-    let x = (from + to) / 2.0;
-    let half = arc((-6.0, 0.0), (0.0, -8.5), 12.0);
-    let mut all: Vec<Pos2> = half.iter().map(|(a, b)| pos2(x + a, y - 1.0 + b)).collect();
-    all.extend(half.iter().rev().map(|(a, b)| pos2(x - a, y - 1.0 + b)));
-    // A fan from the foot: with its point it isn't convex enough for one polygon.
-    let mut mesh = Mesh::default();
-    mesh.colored_vertex(pos2(x, y - 1.0), GOLD);
-    all.iter().for_each(|q| mesh.colored_vertex(*q, GOLD));
-    (1..all.len() as u32).for_each(|i| mesh.add_triangle(0, i, i + 1));
-    p.add(Shape::mesh(mesh));
-}
-
-/// The niche for the chosen thing: a pointed arch on a measuring rod with a long mark every metre
-/// of the thing's real width. Returns where its picture stands.
+/// The ground the chosen thing will stand on: a soft shadow, and under it a measured line as wide
+/// as the thing really is, with a tick every metre. Returns where its picture stands.
 pub fn niche(p: &Painter, room: Rect, metres: f32) -> Rect {
-    let (x, foot) = (room.center().x, room.bottom() - 7.0);
-    // An arch this wide rises by 0.78 of that, and needs a little wall below.
-    let wide = 206.0f32.min(room.width()).min((foot - room.top() - 12.0) / 0.78);
-    let outline = |inset: f32| -> Vec<Pos2> {
-        let w = wide - 2.0 * inset;
-        let radius = w * 0.86;
-        let rise = (radius * radius - (radius - w / 2.0) * (radius - w / 2.0)).sqrt();
-        let top = room.top() + inset * 1.15;
-        let half = arc((-w / 2.0, top + rise), (0.0, top), radius);
-        let mut all = vec![pos2(x - w / 2.0, foot)];
-        all.extend(half.iter().map(|(a, y)| pos2(x + a, *y)));
-        all.extend(half.iter().rev().skip(1).map(|(a, y)| pos2(x - a, *y)));
-        all.push(pos2(x + w / 2.0, foot));
-        all
-    };
-    let edge = outline(0.0);
-    // Lit from the middle, where the thing stands.
-    let light = pos2(x, foot - (foot - room.top()) * 0.40);
-    let mut mesh = Mesh::default();
-    mesh.colored_vertex(light, rgb(0x66533A));
-    for part in [0.55, 1.0] {
-        let colour = if part < 1.0 { rgb(0x352B1E) } else { rgb(0x1A1612) };
-        edge.iter().for_each(|q| mesh.colored_vertex(light.lerp(*q, part), colour));
-    }
-    let n = edge.len() as u32;
-    for i in 0..n {
-        let next = (i + 1) % n;
-        mesh.add_triangle(0, 1 + i, 1 + next);
-        mesh.add_triangle(1 + i, 1 + next, 1 + n + i);
-        mesh.add_triangle(1 + next, 1 + n + i, 1 + n + next);
-    }
-    p.add(Shape::mesh(mesh));
-    p.add(Shape::line(edge, Stroke::new(1.0, BRASS)));
-    p.add(Shape::line(outline(5.0), line(p, 0.6)));
+    let (x, foot) = (room.center().x, room.bottom() - 9.0);
+    let wide = 206.0f32.min(room.width() - 8.0);
+    let size = 142.0f32.min(wide * 0.69).min(foot - room.top() - 6.0);
+    glow(p, pos2(x, foot - 16.0), vec2(wide * 0.55, 30.0), Color32::from_black_alpha(150));
     if metres > 0.0 {
         // Small things in half metres, great ones in whole metres only.
         let halves = if metres <= 16.0 { 2 } else { 1 };
         marks(p, pos2(x - wide / 2.0, foot), wide, wide / (metres * halves as f32), halves);
     }
-    let size = 142.0f32.min(wide * 0.69);
-    Rect::from_min_size(pos2(x - size / 2.0, foot - 5.0 - size), Vec2::splat(size))
+    Rect::from_min_size(pos2(x - size / 2.0, foot - 6.0 - size), Vec2::splat(size))
 }
 
-/// The seal of what is missing or stands still: red wax with a cross.
+/// What is missing or stands still: a cross of red chalk.
 pub fn seal(p: &Painter, middle: Pos2, size: f32) {
-    let r = size / 2.0;
-    let rim = (0..24).map(|i| {
-        let a = i as f32 / 24.0 * TAU;
-        middle + Vec2::angled(a) * r * (0.93 + 0.055 * (a * 5.0).sin() + 0.03 * (a * 3.0 + 1.0).cos())
-    });
-    p.add(Shape::Path(PathShape::convex_polygon(rim.collect(), WAX, Stroke::NONE)));
-    let stroke = Stroke::new(size * 0.107, rgb(0xFFE3D6));
+    let r = size * 0.32;
+    let stroke = Stroke::new((size * 0.16).max(2.0), WAX);
     for way in [vec2(1.0, 1.0), vec2(1.0, -1.0)] {
-        p.line_segment([middle - way * r * 0.34, middle + way * r * 0.34], stroke);
+        p.line_segment([middle - way * r, middle + way * r], stroke);
     }
 }
 
-/// The amber sign that something is there or chosen.
+/// That something is there.
 pub fn tick(p: &Painter, middle: Pos2, size: f32) {
     let at = |x: f32, y: f32| middle + vec2(x - 7.0, y - 7.0) * size / 14.0;
     let way = vec![at(2.0, 7.5), at(5.2, 10.8), at(12.0, 3.2)];
-    p.add(Shape::line(way, Stroke::new(size / 7.0, GOLD)));
+    p.add(Shape::line(way, Stroke::new((size / 9.0).max(1.2), TEXT)));
 }
 
 pub fn lens(p: &Painter, middle: Pos2) {
-    let stroke = Stroke::new(1.3, rgb(0xCDB283));
+    let stroke = Stroke::new(1.2, SOFT);
     p.circle_stroke(middle - vec2(2.0, 2.0), 5.0, stroke);
     p.line_segment([middle + vec2(1.7, 1.7), middle + vec2(6.7, 6.7)], stroke);
 }
 
-/// A ring that fills clockwise from the top, with 60 marks around it as on a clock. `radius` is
-/// that of the ring, `thick` how thick it is.
+/// How far something has come: a measured line with a tick at every quarter, filled from the left.
+/// It lies under `middle`, `radius` to both sides, so that a number can stand above it.
 pub fn dial(p: &Painter, middle: Pos2, radius: f32, thick: f32, part: f32, colour: Color32) {
-    let z = thick / 4.0;
-    p.circle(middle, radius + 4.0 * z, rgb(0x1D1A16), line(p, 0.8));
-    p.circle_stroke(middle, radius, Stroke::new(thick, EMPTY));
-    let at = |a: f32, r: f32| middle + vec2(a.sin(), -a.cos()) * r;
-    let part = part.clamp(0.0, 1.0);
-    if part >= 0.999 {
-        p.circle_stroke(middle, radius, Stroke::new(thick, colour));
-    } else if part > 0.002 {
-        let n = (part * 64.0).ceil().max(2.0) as usize;
-        let way = (0..=n).map(|i| at(part * TAU * i as f32 / n as f32, radius)).collect();
-        p.add(Shape::line(way, Stroke::new(thick, colour)));
-    }
-    for i in 0..60 {
-        let a = i as f32 / 60.0 * TAU;
-        let long = if i % 5 == 0 { 9.0 } else { 6.0 };
-        p.line_segment([at(a, radius + 4.0 * z), at(a, radius + long * z)], line(p, 0.75));
-    }
+    let y = middle.y + radius * 0.72;
+    let from = pos2(middle.x - radius, y);
+    measured::rule(p, from, 2.0 * radius, 4, 4.0, 0.55, false);
+    let to = from + vec2(2.0 * radius * part.clamp(0.0, 1.0), 0.0);
+    measured::line(p, from, to, thick.min(measured::STROKE), colour, false);
 }
 
-/// A half dial with a hand: amber up to `now`, dark brass up to `peak`, with a light mark there.
-/// All three are parts of the scale.
+/// Force over time: filled up to `now`, with a tall tick at `peak`.
 pub fn gauge(p: &Painter, middle: Pos2, radius: f32, now: f32, peak: f32) {
-    let angle = |v: f32| PI * 1.24 * (v.clamp(0.0, 1.0) - 0.5);
-    let at = |v: f32, r: f32| middle + vec2(angle(v).sin(), -angle(v).cos()) * r;
-    for (to, colour) in [(1.0, EMPTY), (peak, DARK_BRASS), (now, GOLD)] {
-        if to > 0.004 {
-            let way = (0..=40).map(|i| at(to * i as f32 / 40.0, radius)).collect();
-            p.add(Shape::line(way, Stroke::new(4.0, colour)));
-        }
-    }
-    for i in 0..=30 {
-        let v = i as f32 / 30.0;
-        let long = if i % 5 == 0 { 9.0 } else { 6.0 };
-        p.line_segment([at(v, radius + 4.0), at(v, radius + long)], line(p, 0.8));
-    }
-    p.line_segment([middle, at(now, radius - 7.0)], Stroke::new(1.5, TEXT));
-    p.circle_filled(middle, 3.5, BRASS);
-    p.line_segment([at(peak, radius - 3.0), at(peak, radius + 10.0)], Stroke::new(1.5, TEXT));
+    let from = pos2(middle.x - radius, middle.y);
+    let at = |v: f32| from + vec2(2.0 * radius * v.clamp(0.0, 1.0), 0.0);
+    measured::rule(p, from, 2.0 * radius, 10, 4.0, 0.55, false);
+    measured::line(p, from, at(now), measured::STROKE, WAX, false);
+    measured::line(p, at(peak), at(peak) - vec2(0.0, 14.0), 2.0, TEXT, false);
 }
 
-/// A straight scale with a pointer for something the player sets: amber up to the pointer, and red
-/// where it lies beyond `usual`.
+/// A scale with a mark for something the player sets: filled up to the mark, brighter red where it
+/// lies beyond `usual`.
 pub fn lever(p: &Painter, rail: Rect, part: f32, usual: f32, near: bool) {
     let y = rail.center().y;
     let x_of = |part: f32| rail.left() + rail.width() * part.clamp(0.0, 1.0);
     let x = x_of(part);
-    for (from, to, colour) in [(0.0, 1.0, EMPTY), (0.0, part.min(usual), GOLD), (usual, part, BAD)] {
+    measured::rule(p, pos2(rail.left(), y), rail.width(), 10, 4.0, 0.55, false);
+    for (from, to, colour) in [(0.0, part.min(usual), WAX), (usual, part, BAD)] {
         if to > from {
-            let on = Rect::from_min_max(pos2(x_of(from), y - 1.5), pos2(x_of(to), y + 1.5));
-            p.rect_filled(on, 0.0, colour);
+            measured::line(p, pos2(x_of(from), y), pos2(x_of(to), y), measured::STROKE, colour, false);
         }
     }
-    let colour = if near { OPEN } else { rgb(0xE6C98F) };
-    let body = [vec2(-5.0, -10.0), vec2(5.0, -10.0), vec2(5.0, 4.0), vec2(0.0, 10.0), vec2(-5.0, 4.0)];
-    let body: Vec<Pos2> = body.iter().map(|v| pos2(x, y) + *v).collect();
-    p.add(Shape::Path(PathShape::convex_polygon(body, colour, Stroke::new(1.0, DEEP))));
-    p.line_segment([pos2(x, y - 7.0), pos2(x, y + 5.0)], Stroke::new(1.0, rgb(0x5A4526)));
+    let high = if near { 11.0 } else { 9.0 };
+    let on = Rect::from_center_size(pos2(x, y - 1.0), vec2(3.0, 2.0 * high));
+    p.rect_filled(on, 0.0, TEXT);
 }
 
 /// Faint dots that move with what lies on them.
@@ -423,7 +185,7 @@ pub fn dots(p: &Painter, room: Rect, shift: Vec2, step: f32) {
     while y < room.bottom() {
         let mut x = first(room.left(), shift.x);
         while x < room.right() {
-            mesh.add_colored_rect(Rect::from_center_size(pos2(x, y), size), BRASS.gamma_multiply(0.3));
+            mesh.add_colored_rect(Rect::from_center_size(pos2(x, y), size), TEXT.gamma_multiply(0.14));
             x += step;
         }
         y += step;
@@ -478,7 +240,7 @@ pub fn sign(p: &Painter, name: &str, on: Rect, tint: Color32) -> bool {
     let (middle, size) = (on.center(), on.width());
     let seen = f32::from(tint.a()) / 255.0;
     let at = |x: f32, y: f32| middle + vec2(x, y) * size;
-    let brass = HEAD.gamma_multiply(seen);
+    let brass = TEXT.gamma_multiply(seen);
     let stroke = Stroke::new((size * 0.075).max(1.3), brass);
     let way = |points: &[(f32, f32)], stroke: Stroke| {
         p.add(Shape::line(points.iter().map(|(x, y)| at(*x, *y)).collect(), stroke));

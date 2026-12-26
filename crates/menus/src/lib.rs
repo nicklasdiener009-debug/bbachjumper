@@ -372,7 +372,6 @@ impl Menus {
             words,
             spoken: Default::default(),
             clicked: Default::default(),
-            rail: Default::default(),
             top: Default::default(),
         };
         ctx.global_style_mut(style);
@@ -744,7 +743,6 @@ impl Menus {
     fn show(&mut self, ui: &mut Ui) -> Next {
         // Before the game there is nothing to turn to.
         let page = self.open.filter(|s| !self.before && rail::entry(*s).is_some());
-        self.kit.rail.set(page.is_some());
         self.kit.top.set(None);
         if self.open.is_some() {
             // Never from nothing: the first picture already shows where the page is.
@@ -797,7 +795,6 @@ impl Menus {
                 Next::Stay
             }
         };
-        self.kit.look.lined.set(false);
         if let (Some(page), Some(top), Next::Stay) = (page, self.kit.top.get(), &next) {
             next = rail::show(ui, &self.kit, page, top).map_or(Next::Stay, Next::Open);
         }
@@ -903,17 +900,17 @@ fn style(s: &mut egui::Style) {
     s.spacing.scroll = egui::style::ScrollStyle::solid();
     s.spacing.scroll.bar_width = 3.0;
     s.spacing.scroll.bar_inner_margin = 5.0;
-    s.spacing.scroll.fade = egui::style::ScrollFadeStyle { strength: 1.0, size: 30.0 };
+    s.spacing.scroll.fade = egui::style::ScrollFadeStyle { strength: 0.0, size: 0.0 };
     s.spacing.tooltip_width = 320.0;
     let v = &mut s.visuals;
     *v = egui::Visuals::dark();
     v.panel_fill = Color32::TRANSPARENT;
-    v.window_fill = Color32::from_rgb(28, 21, 17);
-    v.window_stroke = egui::Stroke::new(1.0, Color32::from_rgb(150, 105, 50));
+    v.window_fill = measured::shade(0.94);
+    v.window_stroke = egui::Stroke::NONE;
     v.extreme_bg_color = Color32::from_rgb(20, 15, 12);
-    v.selection.bg_fill = Color32::from_rgb(130, 72, 24);
+    v.selection.bg_fill = Color32::from_rgb(122, 48, 32);
     v.selection.stroke = egui::Stroke::new(1.0, look::TEXT);
-    v.text_cursor.stroke = egui::Stroke::new(2.0, look::GOLD);
+    v.text_cursor.stroke = egui::Stroke::new(2.0, look::TEXT);
     // A hint in an empty field has to be read, not guessed.
     v.weak_text_color = Some(look::SOFT);
     for (w, tone) in [
@@ -922,11 +919,11 @@ fn style(s: &mut egui::Style) {
         (&mut v.widgets.active, 190),
         (&mut v.widgets.noninteractive, 60),
     ] {
-        let bar = Color32::from_rgb(tone, (f32::from(tone) * 0.72) as u8, (f32::from(tone) * 0.42) as u8);
+        let bar = measured::BONE.gamma_multiply(tone as f32 / 255.0);
         w.bg_fill = bar;
         w.weak_bg_fill = bar;
         w.fg_stroke = egui::Stroke::new(1.0, bar);
         w.bg_stroke = egui::Stroke::NONE;
-        w.corner_radius = egui::CornerRadius::same(4);
+        w.corner_radius = egui::CornerRadius::ZERO;
     }
 }

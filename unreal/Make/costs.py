@@ -156,25 +156,30 @@ def table(rows):
 
 def parts(log, least=0.15):
     """What the engine wrote about each part of a picture, from the longest: ProfileGPU's table, in which every part
-    has its own time and that of all inside it. Only its own is kept, so that they add up."""
-    text, title, took, whole = [], None, {}, 0.0
+    has its own time and that of all inside it. First its own, so that they add up; then the long ones with all inside them."""
+    text, title, took, whole, tree = [], None, {}, 0.0, []
 
     def close():
         if took:
             text.append(f"{title}: {whole:.1f} ms on the graphics chip")
             text.extend(f"  {ms:7.2f} ms  {name}" for name, ms in sorted(took.items(), key=lambda t: -t[1]) if ms >= least)
+            text.append("  with all inside them:")
+            text.extend(tree)
             text.append("")
 
     for line in log.splitlines():
         if found := re.search(r"PARTS (.+)", line):
             close()
-            title, took, whole = found[1].replace(",", ", "), {}, 0.0
+            title, took, whole, tree = found[1].replace(",", ", "), {}, 0.0, []
             continue
         cells = line.split("┃")
         own, name = re.search(r"([\d.]+) ms", cells[1]) if len(cells) > 4 else None, cells[3].strip() if len(cells) > 4 else ""
         if title and own and name:
             took[name] = took.get(name, 0.0) + float(own[1])
             whole += float(own[1])
+            inside = re.search(r"([\d.]+) ms", cells[2])
+            if inside and float(inside[1]) >= 2 * least:
+                tree.append(f"  {float(inside[1]):7.2f} ms {cells[3].rstrip()}")
     close()
     return "\n".join(text)
 

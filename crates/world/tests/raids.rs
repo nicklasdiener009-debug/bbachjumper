@@ -931,7 +931,8 @@ mod here {
         let a = home(&g, 0);
         go(&mut g, eve, a.x, a.z - 1100);
         strike_down(&mut g, eve, ada);
-        seconds(&mut g, 28);
+        // Ada plays alone, so half of the usual 30 seconds.
+        seconds(&mut g, 13);
         assert!(g.w.fights().has_fallen(ada) && raiders(&g) == [eve]);
         seconds(&mut g, 4);
         assert!(!g.w.fights().has_fallen(ada) && g.w.may_hurt(ada, eve));

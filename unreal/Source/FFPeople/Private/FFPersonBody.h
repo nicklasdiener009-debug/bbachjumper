@@ -2,9 +2,11 @@
 #include "Animation/AnimInstance.h"
 #include "CoreMinimal.h"
 #include "FFMoves.h"
+#include <string>
 #include "FFPersonBody.generated.h"
 
 class USkeletalMesh;
+struct FReferenceSkeleton;
 
 /// From the space of a body in our models (x left, y up, z forward, metres) to Unreal's import of it, which faces +Y.
 namespace FFPersonSpace
@@ -29,6 +31,10 @@ public:
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
 };
+
+/// A bone's name in small letters, as all of ours are written. The packaged game keeps one spelling per name for
+/// everybody: our "head" comes back as the engine's "Head".
+std::string FFBoneName(const FReferenceSkeleton& Skeleton, int32 Bone);
 
 /// How the bones of one mesh belong to those of the movements.
 struct FFFPersonSuit

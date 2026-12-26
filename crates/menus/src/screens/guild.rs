@@ -134,7 +134,7 @@ impl Guild {
             (false, true) => "guild.confirm",
         };
         let can = yes(&self.about["open"]) && (first || yes(&guild["can_pay"]));
-        let kind = if first || waits { Kind::Main } else { Kind::Plain };
+        let kind = Kind::Plain;
         let words = kit.say(key);
         let clicked = ui.push_id(&id, |ui| kit.button_at(ui, foot, &words, kind, can).clicked()).inner;
         if !clicked {

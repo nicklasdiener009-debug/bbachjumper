@@ -536,6 +536,16 @@ class Files(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "worker_1.*root"):
                 people_files.make(pack, target)
 
+    def test_bones_are_known_however_the_engine_spells_them(self):
+        """A packaged game keeps one spelling of a name for everybody: "head" is "Head" there."""
+        beasts = (SOURCE / "FFBeast.cpp").read_text()
+        names = re.findall(r'"(\w+)"', re.search(r"TrunkNames\[Trunks\] = \{(.*?)\}", beasts)[1])
+        self.assertIn("head", names)
+        self.assertEqual([n for n in names + NAMES if n != n.lower()], [])
+        raw = [f"{file.name}: {line.strip()}" for file in (UNREAL / "Source").rglob("*.cpp") for line in file.read_text(encoding="utf-8").splitlines()
+               if re.search(r"GetBoneName\([^;]*ToString\(\)(?!\.ToLower)", line)]
+        self.assertEqual(raw, [])
+
 
 if __name__ == "__main__":
     unittest.main()

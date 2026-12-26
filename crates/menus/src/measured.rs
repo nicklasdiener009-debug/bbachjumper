@@ -91,6 +91,10 @@ pub fn rule(p: &Painter, from: Pos2, long: f32, parts: usize, tick: f32, strengt
 /// A stroke of red chalk from `a` towards `b`, `wide` points across. `drawn` is how much of it
 /// is there, 0 to 1.
 pub fn chalk(kit: &Kit, p: &Painter, a: Pos2, b: Pos2, wide: f32, drawn: f32) {
+    stroke(kit.look.chalk.id(), p, a, b, wide, drawn);
+}
+
+fn stroke(powder: egui::TextureId, p: &Painter, a: Pos2, b: Pos2, wide: f32, drawn: f32) {
     let b = a.lerp(b, drawn.clamp(0.0, 1.0));
     let along = b - a;
     let long = along.length();
@@ -100,7 +104,7 @@ pub fn chalk(kit: &Kit, p: &Painter, a: Pos2, b: Pos2, wide: f32, drawn: f32) {
     // The picture is 16 high for 8 points: the powder at its edge lies outside of the stroke.
     let across = vec2(-along.y, along.x) / long * wide;
     let part = (long / 256.0).min(1.0);
-    let mut mesh = Mesh::with_texture(kit.look.chalk.id());
+    let mut mesh = Mesh::with_texture(powder);
     for (at, u, v) in [(a - across, 0.0, 0.0), (b - across, part, 0.0), (b + across, part, 1.0), (a + across, 0.0, 1.0)]
     {
         mesh.vertices.push(egui::epaint::Vertex { pos: at, uv: pos2(u, v), color: Color32::WHITE });
@@ -307,7 +311,8 @@ pub fn leave(ui: &Ui, kit: &Kit, at: Pos2, text: &str) -> Response {
     let wide = key(ui.painter(), at + vec2(0.0, 11.0), "Esc", BONE, false);
     let r = word_button(ui, kit, at + vec2(wide + 10.0, 1.0), text, SENTENCE, false, true);
     let both = Rect::from_min_size(at, vec2(wide, 22.0));
-    let k = ui.interact(both, ui.scope_id().with("leave key"), Sense::click());
+    // The words take the focus of the keyboard; the key beside them is for the pointer only.
+    let k = ui.interact(both, ui.scope_id().with("leave key"), Sense::CLICK);
     r | k
 }
 
@@ -341,48 +346,44 @@ pub fn lit(kit: &Kit, p: &Painter, key: &str, on: Rect, more: u8) {
     kit.draw_icon(p, key, on, Color32::from_rgba_premultiplied(more, more, more, 0));
 }
 
-/// A piece of the old look by its name, as this one draws it: no box, only the line that
-/// belongs to it. So a page keeps all it has while it changes over.
-pub fn piece(p: &Painter, name: &str, on: Rect) {
+/// What a screen stands things on, by the name of the piece: a fine line under it, chalk for the
+/// chosen one, a shade without an edge on the world. Never a box around it.
+pub fn piece(p: &Painter, powder: egui::TextureId, name: &str, on: Rect) {
     let under = |strength: f32| {
         let y = on.bottom() - 2.0;
         line(p, pos2(on.left() + 3.0, y), pos2(on.right() - 3.0, y), 1.0, faded(BONE, strength), false);
     };
-    let outline = |strength: f32| {
-        p.rect_stroke(on.shrink(3.0), 0.0, Stroke::new(1.0, faded(BONE, strength)), StrokeKind::Inside);
+    let chalked = |y: f32| stroke(powder, p, pos2(on.left() + 3.0, y), pos2(on.right() - 3.0, y), STROKE, 1.0);
+    // A shade that runs out softly on every side.
+    let soft = |strength: f32| {
+        let shadow = egui::epaint::Shadow { offset: [0, 0], blur: 36, spread: 4, color: shade(strength) };
+        p.add(shadow.as_shape(on, 8.0));
     };
     match name {
         "card" => under(0.22),
+        "button" => under(0.4),
+        "button_over" => under(0.95),
         "card_over" => under(0.8),
         "card_off" => under(0.1),
-        "card_hot" | "slot_hot" => {
-            let y = on.bottom() - 4.0;
-            line(p, pos2(on.left() + 3.0, y), pos2(on.right() - 3.0, y), STROKE, CHALK, false);
-        }
-        "button" => outline(0.4),
-        "button_over" => outline(0.95),
-        "button_off" => outline(0.15),
-        "button_down" => {
-            p.rect_filled(on.shrink(3.0), 0.0, shade(0.5));
-            outline(0.95);
-        }
-        "button_gold" | "button_gold_over" => {
-            let colour = if name == "button_gold" { BONE } else { rgb(0xFFF8E8) };
-            p.rect_filled(on.shrink(3.0), 0.0, colour);
-        }
+        "field" => under(0.45),
+        "card_hot" => chalked(on.bottom() - 3.0),
+        "slot_hot" => chalked(on.bottom() - 2.0),
         "slot" | "slot_empty" | "slot_bad" | "track" => {
             let strength = if name == "slot_empty" { 0.25 } else { 0.55 };
             let y = on.bottom() - 1.0;
-            let colour = faded(if name == "slot_bad" { rgb(0xF08A70) } else { BONE }, strength);
+            let colour = faded(if name == "slot_bad" { rgb(0xEC8464) } else { BONE }, strength);
             line(p, pos2(on.left(), y), pos2(on.right(), y), 1.0, colour, false);
             for x in [on.left() + 0.5, on.right() - 0.5] {
                 line(p, pos2(x, y - 5.0), pos2(x, y + 1.0), 1.0, colour, false);
             }
         }
         "sunk" => {}
-        _ => {
-            p.rect_filled(on.shrink(3.0), 0.0, shade(0.75));
+        "leaf" => soft(0.82),
+        "ribbon_bad" => {
+            soft(0.9);
+            chalked(on.bottom() - 4.0);
         }
+        _ => unreachable!("there is no piece {name}"),
     }
 }
 

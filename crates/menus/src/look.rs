@@ -1,4 +1,4 @@
-//! Colours, letters and pictures of all screens. `fine.rs` draws what they stand on. Sizes are in
+//! Colours, letters and pictures of all screens. `measured.rs` and `fine.rs` draw with them. Sizes are in
 //! points; a window is always 720 points high.
 
 use crate::figure::Figure;
@@ -7,7 +7,7 @@ use egui::{
     pos2, vec2, Color32, ColorImage, Context, FontFamily, FontId, Painter, Rect, TextureHandle, TextureOptions, Vec2,
 };
 use serde_json::Value;
-use std::cell::{Cell, OnceCell};
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 pub const fn rgb(hex: u32) -> Color32 {
@@ -15,18 +15,18 @@ pub const fn rgb(hex: u32) -> Color32 {
 }
 
 pub const TEXT: Color32 = rgb(0xEFE6D3);
-pub const SOFT: Color32 = rgb(0xA99C84);
+pub const SOFT: Color32 = rgb(0xB9AE9B);
 /// Headlines.
-pub const HEAD: Color32 = rgb(0xE6C98F);
-/// What the player can act on, and nothing else.
-pub const GOLD: Color32 = rgb(0xF2A93B);
+pub const HEAD: Color32 = rgb(0xEFE6D3);
+/// What the player can act on, and what is theirs.
+pub const GOLD: Color32 = rgb(0xF6E3BC);
 pub const EMBER: Color32 = rgb(0xFF9440);
-/// Text on gold.
-pub const COAL: Color32 = rgb(0x221707);
+/// Dark rims around signs on the world, and words on the pale button.
+pub const COAL: Color32 = rgb(0x1A1613);
 /// Meanings. Never the only sign: a word, a number or an icon always says the same.
-pub const GOOD: Color32 = rgb(0x9CCB74);
-pub const BAD: Color32 = rgb(0xF08A70);
-pub const CALM: Color32 = rgb(0x86B8D8);
+pub const GOOD: Color32 = rgb(0xAFC48C);
+pub const BAD: Color32 = rgb(0xEC8464);
+pub const CALM: Color32 = rgb(0x9DBBC9);
 
 /// Smallest text that stays readable on a 1280 x 720 window and on a MacBook.
 pub const SMALL: f32 = 15.0;
@@ -51,8 +51,8 @@ impl Weight {
                 Self::Regular => "regular",
                 Self::Medium => "medium",
                 Self::Bold => "bold",
-                Self::Title => "title",
-                Self::Fell => "fell",
+                // Headlines are cut in the same old face as names.
+                Self::Title | Self::Fell => "fell",
             }
             .into(),
         )
@@ -81,9 +81,7 @@ pub struct Look {
     pub chalk: TextureHandle,
     pub soft: TextureHandle,
     bench: OnceCell<TextureHandle>,
-    /// The page that is being drawn is in the look of `measured.rs`: the pieces of the old look
-    /// come out as lines. Cleared after every page.
-    pub lined: Cell<bool>,
+    backdrop: OnceCell<TextureHandle>,
 }
 
 /// Pictures of models on one sheet, read when the first of them is seen.
@@ -109,7 +107,7 @@ impl Look {
             chalk: ctx.load_texture("chalk", read_png(include_bytes!("../art/chalk.png")), TextureOptions::LINEAR),
             soft: ctx.load_texture("soft shade", soft(), TextureOptions::LINEAR),
             bench: OnceCell::new(),
-            lined: Cell::new(false),
+            backdrop: OnceCell::new(),
         }
     }
 
@@ -120,17 +118,20 @@ impl Look {
         })
     }
 
+    /// The picture behind the start screen: one of the great machines, rendered from the game's own models.
+    pub fn backdrop(&self, ctx: &Context) -> &TextureHandle {
+        self.backdrop.get_or_init(|| {
+            ctx.load_texture("backdrop", read_png(include_bytes!("../art/backdrop.png")), TextureOptions::LINEAR)
+        })
+    }
+
     pub fn has_icon(&self, key: &str) -> bool {
         self.icons.at.contains_key(key)
     }
 
-    /// A piece of the look, a little smaller than `on`.
+    /// A piece that the screens stand on, by its name: a line, a shade or nothing, never a box.
     pub fn plate(&self, p: &Painter, name: &str, on: Rect) {
-        if self.lined.get() {
-            crate::measured::piece(p, name, on);
-        } else {
-            crate::fine::plate(p, name, on);
-        }
+        crate::measured::piece(p, self.chalk.id(), name, on);
     }
 
     pub fn icon(&self, p: &Painter, key: &str, on: Rect, tint: Color32) {
@@ -312,12 +313,11 @@ fn soft() -> ColorImage {
 }
 
 fn letters(ctx: &Context) {
-    let fonts: [(&str, &'static [u8]); 5] = [
+    let fonts: [(&str, &'static [u8]); 4] = [
         ("fell", include_bytes!("../art/fell.ttf")),
         ("regular", include_bytes!("../art/text-regular.ttf")),
         ("medium", include_bytes!("../art/text-medium.ttf")),
         ("bold", include_bytes!("../art/text-bold.ttf")),
-        ("title", include_bytes!("../art/title.ttf")),
     ];
     let mut all = FontDefinitions::empty();
     for (name, bytes) in fonts {

@@ -700,8 +700,12 @@ fn arrow(p: &Painter, at: Pos2, turn: f32) {
 fn counts(kit: &Kit, p: &Painter, x: f32, y: &mut f32, of: impl Iterator<Item = (String, f64, f64)>) {
     const LONG: f32 = 200.0;
     for (icon, have, need) in of {
-        kit.draw_icon(p, &icon, Rect::from_min_size(pos2(x, *y), Vec2::splat(24.0)), Color32::WHITE);
-        let from = pos2(x + 32.0, *y + 17.0);
+        // A thing without a picture of its own gets none: the sign of its kind looked like a stray.
+        let pictured = kit.icon_key(&icon) == icon;
+        if pictured {
+            kit.draw_icon(p, &icon, Rect::from_min_size(pos2(x, *y), Vec2::splat(24.0)), Color32::WHITE);
+        }
+        let from = pos2(x + if pictured { 32.0 } else { 0.0 }, *y + 17.0);
         // Too many to count by eye: then only the ends.
         let parts = if need > 20.0 { 1 } else { (need as usize).max(1) };
         m::rule(p, from, LONG, parts, 5.0, 0.9, true);

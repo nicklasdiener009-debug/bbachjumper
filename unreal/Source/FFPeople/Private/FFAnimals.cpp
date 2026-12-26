@@ -266,7 +266,7 @@ void AFFAnimals::Load()
 				{
 					Whole[I] = Whole[I] * Whole[Above];
 				}
-				const std::string Bone = TCHAR_TO_UTF8(*Skeleton.GetBoneName(I).ToString());
+				const std::string Bone = FFBoneName(Skeleton, I);
 				Ours.Add(INDEX_NONE);
 				if (FFBeast::Knows(Bone))
 				{
