@@ -146,19 +146,18 @@
 			{ "name": "pc-woods", "eye": [-304.1, 44.1, -2169.0], "on": [-271.1, 43.9, -2141.0] },
 			{ "name": "pc-start", "eye": [1792.0, 115.9, -2040.0], "on": [1800.0, 113.5, -2012.0] }
 		], "steps": {
-			"from": "high", "also": { "r.ViewTextureMipBias.Offset": -0.3 },
+			"from": "high", "also": {},
 			"sets": [
 				{ "name": "as it is", "set": {} },
-				{ "name": "sharpened a little", "set": { "r.Tonemapper.Sharpen": 0.5 } },
-				{ "name": "sharpened", "set": { "r.Tonemapper.Sharpen": 0.8 } },
-				{ "name": "sharpened much", "set": { "r.Tonemapper.Sharpen": 1.2 } },
-				{ "name": "finer pictures on surfaces", "set": { "r.ViewTextureMipBias.Offset": -0.7 } },
-				{ "name": "sharpened and finer pictures", "set": { "r.Tonemapper.Sharpen": 0.8, "r.ViewTextureMipBias.Offset": -0.7 } },
-				{ "name": "smoothing that remembers twice as fine", "set": { "sg.AntiAliasingQuality": 3 } },
-				{ "name": "all of these", "set": { "r.Tonemapper.Sharpen": 0.8, "r.ViewTextureMipBias.Offset": -0.7, "sg.AntiAliasingQuality": 3 } },
-				{ "name": "all of these at 85% of the pixels", "set": { "r.Tonemapper.Sharpen": 0.8, "r.ViewTextureMipBias.Offset": -0.7, "sg.AntiAliasingQuality": 3, "r.ScreenPercentage": 85 } },
-				{ "name": "all of these at 75% of the pixels", "set": { "r.Tonemapper.Sharpen": 0.8, "r.ViewTextureMipBias.Offset": -0.7, "sg.AntiAliasingQuality": 3, "r.ScreenPercentage": 75 } },
-				{ "name": "all of these at 85% and simpler tree shadows", "set": { "r.Tonemapper.Sharpen": 0.8, "r.ViewTextureMipBias.Offset": -0.7, "sg.AntiAliasingQuality": 3, "r.ScreenPercentage": 85, "ff.Land.SimpleShades": 1 } }
+				{ "name": "every pixel", "set": { "r.ScreenPercentage": 100 } },
+				{ "name": "fewer pixels", "set": { "r.ScreenPercentage": 75 } },
+				{ "name": "smoothing of the middle level", "set": { "sg.AntiAliasingQuality": 2 } },
+				{ "name": "sharpened more", "set": { "r.Tonemapper.Sharpen": 1.2 } },
+				{ "name": "bounced light and reflections of the middle level", "set": { "sg.GlobalIlluminationQuality": 1, "sg.ReflectionQuality": 1 } },
+				{ "name": "shadows of the low level", "set": { "sg.ShadowQuality": 1 } },
+				{ "name": "plants end sooner", "set": { "ff.Land.Reach": 0.7 } },
+				{ "name": "plants stand still", "set": { "ff.Land.Wind": 0 } },
+				{ "name": "after-effects and effects lower", "set": { "sg.PostProcessQuality": 2, "sg.EffectsQuality": 1 } }
 			]
 		} }
 	}
