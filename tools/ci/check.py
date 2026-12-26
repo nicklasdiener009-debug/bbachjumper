@@ -234,7 +234,7 @@ def check_secrets(root=ROOT):
 def check_assets(root=ROOT):
     """Every asset has a source and an allowed licence. OFL-1.1 is for fonts only: it lets us share the files, with its text.
     MIT lets us share and sell too, as long as its notice goes along: `notice` names that file in this repository."""
-    allowed = {"own", "CC0-1.0", "CC-BY-4.0"}
+    allowed = {"own", "CC0-1.0", "CC-BY-4.0", "public domain (US government work)"}
     problems = []
     for entry in json.loads((root / "assets/assets.json").read_text("utf-8"))["files"]:
         for field in ("path", "sha256", "size", "pack", "source", "author", "licence"):
