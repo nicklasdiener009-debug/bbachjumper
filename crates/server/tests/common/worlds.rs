@@ -32,6 +32,11 @@ pub struct Worlds {
 
 impl Worlds {
     pub fn new(name: &str) -> Self {
+        Self::with(name, &[])
+    }
+
+    /// `balance`: numbers that are other ones than usual.
+    pub fn with(name: &str, balance: &[(&str, i64)]) -> Self {
         let folder = Folder::new(&format!("{name}-lobby"));
         let identity = Identity::new().unwrap();
         let listener = Listener::open("127.0.0.1:0".parse().unwrap(), &identity, Limits::server()).unwrap();
@@ -47,6 +52,7 @@ impl Worlds {
         ] {
             content.balance.insert(id.into(), value);
         }
+        content.balance.extend(balance.iter().map(|(id, value)| ((*id).into(), *value)));
         NOW.set(u64::from(HOUR) * 3_600_000 - 150_000);
         let start = |name: &str, content| {
             // Not FAST: over two minutes a client would pass the server's limit of messages a second.

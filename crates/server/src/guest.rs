@@ -329,6 +329,7 @@ fn raid_report(world: &World, team: TeamId) -> Option<RaidReport> {
         won: loot(&r.won),
         dropped: loot(&r.dropped),
         walls_broken: r.walls_broken,
+        walls_there: world.walls_broken_there(team),
         bonus_pct,
         bonus_days,
     })

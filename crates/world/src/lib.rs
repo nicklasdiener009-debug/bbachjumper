@@ -24,6 +24,7 @@ mod carts;
 mod commands;
 mod crests;
 mod danger;
+mod deeds;
 mod defences;
 mod fights;
 mod finds;
@@ -158,6 +159,7 @@ pub struct World {
     guests: guests::Guests,
     carried: std::collections::BTreeMap<ff_api::TripId, carried::Carried>,
     homecomings: std::collections::BTreeMap<PlayerId, travel::Homecoming>,
+    deeds: deeds::DeedBook,
     contracts: orders::Contracts,
     villages: village::AllVillages,
     expedition: Option<round::Expedition>,
@@ -229,6 +231,7 @@ impl World {
             guests: Default::default(),
             carried: Default::default(),
             homecomings: Default::default(),
+            deeds: Default::default(),
             contracts: Default::default(),
             villages: Default::default(),
             expedition: None,

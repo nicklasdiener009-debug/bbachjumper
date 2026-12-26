@@ -97,8 +97,17 @@ namespace FFPerson
 		std::vector<Place> Now;
 		/// Where the thing in the right hand is: handle along x, striking face along y.
 		Place Tool() const { return M.Held(Now); }
-		/// Whether that hand holds the hammer.
-		bool HasHammer() const { return Mode.What == Does::Building || Mode.What == Does::Repairing || W.Own.Hammers(); }
+		/// What that hand holds for its work.
+		HandTool Holds() const
+		{
+			switch (Mode.What)
+			{
+			case Does::Building: case Does::Repairing: return HandTool::Hammer;
+			case Does::Chopping: return HandTool::Axe;
+			case Does::Mining: return HandTool::Pick;
+			default: return W.Own.Hammers() ? HandTool::Hammer : HandTool::None;
+			}
+		}
 		/// The blow of the clip landed in this step, or the grip closed.
 		bool bStruck = false;
 		/// 0 the left foot lands, 0.5 the right one.

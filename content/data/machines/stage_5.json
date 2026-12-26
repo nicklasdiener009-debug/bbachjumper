@@ -1,5 +1,5 @@
 [
-  {"id": "clockwork_guard", "name": "Clockwork Guard", "stage": "heavens", "kind": "special", "size_cm": [120, 220, 120], "ports": [], "build_cost": [{"item": "guard_body", "amount": 1}, {"item": "gilt_brass", "amount": 4}]},
+  {"id": "clockwork_guard", "name": "Clockwork Guard", "stage": "heavens", "kind": "special", "size_cm": [120, 220, 120], "ports": [], "build_cost": [{"item": "guard_body", "amount": 1}, {"item": "gilt_brass", "amount": 4}], "note": "Fights raiders who come into its sight, and in peace the strays of the night."},
   {"id": "homing_stone", "name": "Homing Stone", "stage": "heavens", "kind": "special", "size_cm": [150, 200, 150], "ports": [], "build_cost": [{"item": "homing_core", "amount": 1}, {"item": "marble_slab", "amount": 2}], "note": "Brings a defender home from a raid at once."},
   {"id": "portal", "name": "World Portal", "stage": "heavens", "kind": "special", "size_cm": [1800, 2000, 600], "ports": [{"id": "drive", "kind": "shaft", "flow": "in", "pos_cm": [-900, 150, 0], "facing": "west"}, {"id": "drive_2", "kind": "shaft", "flow": "in", "pos_cm": [900, 150, 0], "facing": "east"}], "build_cost": [{"item": "portal_keystone", "amount": 12}, {"item": "steel_frame", "amount": 40}], "power_w": 2000000}
 ]

@@ -674,6 +674,7 @@ impl World {
             self.look_around(None);
         }
         let chanting = self.chanting();
+        let strays: Vec<(PlayerId, Pos, u16)> = self.stray_guards().collect();
         let mut fights = std::mem::take(&mut self.fights.groups);
         let began = self.fights.began;
         let mut fell = Vec::new();
@@ -707,6 +708,7 @@ impl World {
             }
         }
         blows.landed.into_iter().for_each(|(who, speed)| self.lands(who, speed));
+        self.strays_tread(&strays);
         self.put_away_in_water();
         self.fly();
         self.burst_spells();
@@ -868,7 +870,8 @@ impl World {
             return by != who && inside && !r.same_group(by, who) && !(is_guard(by) && is_guard(who));
         }
         if is_watch(by) || is_watch(who) {
-            return self.watch_against(by, who) || self.watch_against(who, by);
+            let raid = self.watch_against(by, who) || self.watch_against(who, by);
+            return raid || self.watch_meets_stray(by, who) || self.watch_meets_stray(who, by);
         }
         if is_stray(by) || is_stray(who) {
             return !(is_guard(by) && is_guard(who));
@@ -915,7 +918,7 @@ impl World {
 
     /// Tells those near that a trap has hurt or caught somebody: a blow by nobody.
     pub(crate) fn stung(&mut self, who: PlayerId, damage: u32) {
-        let Some(pos) = self.players.get(who).map(|p| p.pos) else { return };
+        let Some(pos) = self.body_of(who).map(|b| b.pos) else { return };
         let event = Event::Struck { by: PlayerId(0), who, part: LEG as u8, damage, pos };
         self.events.push((Audience::Place { pos }, event));
     }

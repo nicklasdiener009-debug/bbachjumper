@@ -650,7 +650,7 @@ fn finds(client: &Client) -> Vec<map::Find> {
     client.finds().iter().filter_map(known).collect()
 }
 
-fn calls(client: &Client) -> Vec<map::Call> {
+pub(crate) fn calls(client: &Client) -> Vec<map::Call> {
     let (tick, part) = client.moment();
     let per_second = (ff_base::STEPS_PER_SECOND / ff_base::STEPS_PER_TICK) as f64;
     let until = |at: u64| ((at.saturating_sub(tick) as f64 - f64::from(part)) / per_second).max(0.0);
@@ -941,6 +941,7 @@ fn raid_report(content: &Content, r: &ff_client_core::RaidReport) -> ff_screens:
         won: loot(&r.won),
         dropped: loot(&r.dropped),
         walls_broken: r.walls_broken,
+        walls_there: r.walls_there,
         bonus_pct: r.bonus_pct.into(),
         bonus_days: r.bonus_days.into(),
     }

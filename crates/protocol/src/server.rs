@@ -240,6 +240,8 @@ wire_struct! {
         /// What the own raiders had in their hands and didn't bring home.
         pub dropped: Vec<RaidLoot>,
         pub walls_broken: u32,
+        /// Pieces of wall that the own team broke at those it raided.
+        pub walls_there: u32,
         /// How much faster the high tiers of the team run now, and for how many more days of play.
         pub bonus_pct: u8,
         pub bonus_days: u8,

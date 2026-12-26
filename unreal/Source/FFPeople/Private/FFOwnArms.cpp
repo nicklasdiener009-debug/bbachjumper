@@ -102,7 +102,7 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	}
 	UStaticMesh* Mesh = InHand(Link, Now.InHand);
 	const bool bInBoth = Mesh && Now.bCarries;
-	Mesh = Mesh ? Mesh : In->ArmsPose->HasHammer() ? Hammer.Get() : nullptr;
+	Mesh = Mesh ? Mesh : HandTools[int32(In->ArmsPose->Holds())].Get();
 	if (Mesh && ArmsTool->GetStaticMesh() != Mesh)
 	{
 		ArmsTool->SetStaticMesh(Mesh);

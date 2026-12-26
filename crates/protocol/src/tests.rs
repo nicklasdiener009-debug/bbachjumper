@@ -456,12 +456,13 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
                     won: vec![RaidLoot { item: ItemId(4), amount: 300, part: false, from: None }],
                     dropped: vec![],
                     walls_broken: 2,
+                    walls_there: 3,
                     bonus_pct: 10,
                     bonus_days: 7,
                 },
             },
             Reliable,
-            vec![55, 1, 1, 1, 97, 1, 0, 1, 1, 1, 1, 1, 2, 3, 1, 4, 172, 2, 0, 0, 0, 2, 10, 7],
+            vec![55, 1, 1, 1, 97, 1, 0, 1, 1, 1, 1, 1, 2, 3, 1, 4, 172, 2, 0, 0, 0, 2, 3, 10, 7],
         ),
         (
             RaidSight {

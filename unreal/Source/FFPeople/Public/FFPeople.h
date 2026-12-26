@@ -91,7 +91,7 @@ private:
 
 	/// Near, farther, far.
 	UPROPERTY() TArray<TObjectPtr<USkeletalMesh>> Meshes;
-	UPROPERTY() TObjectPtr<UStaticMesh> Hammer;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> HandTools;
 	/// Longsword, axe, mace, dagger, none for fists, bow, the sword beside a shield, gale, frost and ember staff.
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Weapons;
 	/// Counterweight, heavy, broad.

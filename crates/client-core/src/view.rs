@@ -242,8 +242,10 @@ pub struct Alarm {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AlarmKind {
-    /// A wall is struck or broken.
+    /// A wall is struck.
     Wall,
+    /// A wall is broken: there is a way through.
+    Breach,
     /// A defence tool rang.
     Rang,
     /// The key part was pulled out of this machine.
@@ -287,6 +289,10 @@ impl Talk {
 
     pub fn alarm(&mut self, kind: AlarmKind, thing: EntityId, pos: Pos) {
         self.alarms.retain(|a| (a.kind, a.thing) != (kind, thing));
+        // What is broken is no longer only struck.
+        if kind == AlarmKind::Breach {
+            self.alarms.retain(|a| (a.kind, a.thing) != (AlarmKind::Wall, thing));
+        }
         if self.alarms.len() >= MOST_ALARMS {
             self.alarms.remove(0);
         }
@@ -1643,6 +1649,16 @@ fn on_deck([x, y, z]: [f64; 3], heading: u16, seat: u32) -> [f64; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_breach_takes_the_place_of_the_sign_at_a_struck_wall() {
+        let mut talk = Talk::default();
+        talk.alarm(AlarmKind::Wall, EntityId(1), Pos::new(0, 0, 0));
+        talk.alarm(AlarmKind::Wall, EntityId(2), Pos::new(0, 0, 0));
+        talk.alarm(AlarmKind::Breach, EntityId(1), Pos::new(0, 0, 0));
+        let shown: Vec<_> = talk.alarms.iter().map(|a| (a.kind, a.thing.0)).collect();
+        assert_eq!(shown, [(AlarmKind::Wall, 2), (AlarmKind::Breach, 1)]);
+    }
 
     /// A server that lies must not make us fill the memory.
     #[test]

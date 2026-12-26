@@ -201,7 +201,8 @@ static void Settle()
 static void QualityChanged(IConsoleVariable*)
 {
 	bAgain = true;
-	if (!bWatching)
+	// At the start the menus set one part after the other: the first picture carries all of it out at once.
+	if (!bWatching && !IsPlayed())
 	{
 		Settle();
 	}

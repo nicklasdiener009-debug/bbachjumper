@@ -8,7 +8,7 @@ use crate::World;
 use ff_api::{
     Audience, Box3, BuildKind, EntityId, Event, Ground, PlayerId, Refusal, SiteChange, SiteId, Solids, TeamId,
 };
-use ff_base::{Pos, TICKS_PER_SECOND};
+use ff_base::{Pos, STEPS_PER_SECOND, TICKS_PER_SECOND};
 use ff_building::{Built, Kind, Shape};
 use ff_content::{ItemId, MachineId, StructureId};
 use ff_players::body;
@@ -284,6 +284,11 @@ impl World {
 
     /// Whether the player's feet are on the trap. Who jumps it or rides over it is not.
     fn steps_on(&self, player: PlayerId, trap: EntityId) -> bool {
+        !self.is_mounted(player) && self.players.get(player).is_some_and(|p| self.on_trap(p.pos, trap))
+    }
+
+    /// Whether feet at this place are on the trap.
+    fn on_trap(&self, at: Pos, trap: EntityId) -> bool {
         let Some(Shape::Block { kind: BuildKind::Structure { id }, pos, turn, .. }) =
             self.building.get(trap).map(|b| &b.shape)
         else {
@@ -291,14 +296,55 @@ impl World {
         };
         let Some(size) = self.content.structure(*id).map(|s| s.size) else { return false };
         let space = Box3::standing(*pos, size, *turn);
-        let mounted = self.is_mounted(player);
-        self.players.get(player).is_some_and(|p| {
-            let at = p.pos;
-            !mounted
-                && (space.low.x..=space.high.x).contains(&at.x)
-                && (space.low.z..=space.high.z).contains(&at.z)
-                && (space.low.y - TREAD_MM..=space.high.y + TREAD_MM).contains(&at.y)
-        })
+        (space.low.x..=space.high.x).contains(&at.x)
+            && (space.low.z..=space.high.z).contains(&at.z)
+            && (space.low.y - TREAD_MM..=space.high.y + TREAD_MM).contains(&at.y)
+    }
+
+    /// The working trap under these feet, whoever's it is: whole, and not made harmless by raiders.
+    fn trap_under(&self, at: Pos) -> Option<(EntityId, Tool)> {
+        let around = Pos::new(TREAD_MM, TREAD_MM, TREAD_MM);
+        let area = Box3 { low: at.plus(Pos::new(-around.x, -around.y, -around.z)), high: at.plus(around) };
+        let traps = self.building.blocks_near(&area).filter_map(|id| {
+            let Shape::Block { kind: BuildKind::Structure { id: kind }, .. } = self.building.get(id)?.shape else {
+                return None;
+            };
+            let tool = structure_tool(&self.content.structure(kind)?.id)?;
+            let trap = matches!(tool, Tool::SpikeBed {} | Tool::Snare {});
+            let works = trap && !self.building.is_broken(id) && self.hours.raids.works(self.tick(), id);
+            (works && self.on_trap(at, id)).then_some((id, tool))
+        });
+        traps.min_by_key(|(id, _)| *id)
+    }
+
+    /// Strays are caught by traps like raiders, as they step onto one: `before` is where each stood before this
+    /// step, so nothing has to be remembered. No alarm rings for them.
+    pub(crate) fn strays_tread(&mut self, before: &[(PlayerId, Pos, u16)]) {
+        for &(id, from, _) in before {
+            let Some((at, _)) = self.fights.stands(id).filter(|_| !self.fights.has_fallen(id)) else { continue };
+            let Some((trap, tool)) = self.trap_under(at) else { continue };
+            if self.on_trap(from, trap) {
+                continue;
+            }
+            match tool {
+                Tool::SpikeBed {} => self.spiked(id),
+                // The moment it was caught is that of its latest hurt, which is saved with the fights.
+                _ => {
+                    if let Some(f) = self.fights.fighter(id).copied() {
+                        self.fights.note(id, &f, self.step);
+                        self.stung(id, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Whether a snare has this stray by the leg now. A blow against one that still stands in it draws it tight again.
+    pub(crate) fn stray_snared(&self, id: PlayerId) -> bool {
+        let lasts = self.number("snare_hold_seconds", 5) * STEPS_PER_SECOND;
+        let fresh = self.fights.hurt(id).is_some_and(|h| h.since + lasts > self.step);
+        let at = self.fights.stands(id);
+        fresh && at.is_some_and(|(at, _)| matches!(self.trap_under(at), Some((_, Tool::Snare {}))))
     }
 
     /// What a trap does to the raider who set it off.

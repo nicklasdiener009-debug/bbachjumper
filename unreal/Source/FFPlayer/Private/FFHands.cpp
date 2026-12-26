@@ -725,7 +725,8 @@ void AFFHands::UseSkill(UFFLinkSubsystem& Game)
 FString AFFHands::Digging(UFFLinkSubsystem& Game, const FfFrame& Frame) const
 {
 	const FfCatalogue* All = Game.Library().catalogue(Game.Client());
-	if (Frame.me.doing != FF_GATHERING || !All || Dug < 0 || Dug >= int32(All->item_count))
+	const bool bGathers = Frame.me.doing == FF_GATHERING || Frame.me.doing == FF_CHOPPING || Frame.me.doing == FF_MINING;
+	if (!bGathers || !All || Dug < 0 || Dug >= int32(All->item_count))
 	{
 		return FString();
 	}

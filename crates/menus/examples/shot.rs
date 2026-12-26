@@ -7,8 +7,9 @@
 //! `fight=1` is a moment of a fight: winding up from the right,
 //! struck from the left, out of breath. `fight=2`: the guard holds a strike, another one comes from behind.
 //! `fight=3`: in the mark of a spell, with time to answer a parry, while bare hands grab.
+//! `clean=1`: without the frame counter. `life=0.82`: hurt, with no fight on.
 //! `down=1`: struck down, with two bedrolls to wake beside (screen `none`).
-//! `raid=0` to `raid=4` are moments of a raid, `raid=over` the one after it (with `game=crates/screens/sample/raid.json`).
+//! `raid=0` to `raid=7` are moments of a raid, `raid=over` the one after it (with `game=crates/screens/sample/raid.json`).
 
 use egui::{pos2, Event, PointerButton, Pos2, TextureId};
 use ff_menus::relief::{Shape, Spot};
@@ -248,6 +249,10 @@ fn main() {
             },
         });
     }
+    if let Some(life) = option("life=") {
+        let life = life.parse().expect("0 to 1");
+        door.4 = Some(Fight { life, breath: 0.66, ..Fight::default() });
+    }
     if let Some(season) = option("season=") {
         door.3 = serde_json::from_str(season).expect("a season");
     }
@@ -313,7 +318,8 @@ fn main() {
         menus.settings.insert(what.into(), to.into());
     }
     for what in ["ease", "vsync", "counter"] {
-        menus.settings.insert(what.into(), true.into());
+        // With `clean=1` the picture is without the frame counter.
+        menus.settings.insert(what.into(), (what != "counter" || option("clean=").is_none()).into());
     }
     menus.settings.insert("text".into(), option("text=").map_or(100.0, |n| n.parse().expect("a percentage")).into());
     let keys = ff_menus::Keys { labels: menus.play.keys.clone(), names: menus.play.keys.clone(), taken: vec![] };

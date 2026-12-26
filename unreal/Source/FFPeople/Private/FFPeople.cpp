@@ -162,7 +162,8 @@ bool AFFPeople::Load()
 		UE_LOG(LogFFPeople, Warning, TEXT("No guards' body: SK_guard has other bones than motion.bin"));
 		Guard = nullptr;
 	}
-	Hammer = Asset<UStaticMesh>(TEXT("hammer"));
+	// In the order of HandTool.
+	HandTools = {nullptr, Asset<UStaticMesh>(TEXT("hammer")), Asset<UStaticMesh>(TEXT("tool_axe")), Asset<UStaticMesh>(TEXT("tool_pick"))};
 	MakeRipples();
 	// The longsword comes with the fighters' pack, if not with ours.
 	UStaticMesh* Long = Asset<UStaticMesh>(TEXT("longsword"));
@@ -188,7 +189,8 @@ bool AFFPeople::Load()
 		for (uint32 I = 0; I < uint32(Does::Many); ++I)
 		{
 			// On a ladder the hands are before the eyes already.
-			New->Below[I] = Does(I) == Does::Climbing ? 0.f : FMath::RadiansToDegrees(New->Moves.Below(Does(I)));
+			// A swing goes from behind the head to the feet, so what counts is where the blow lands: a little below the middle.
+			New->Below[I] = Does(I) == Does::Climbing ? 0.f : Does(I) == Does::Chopping ? 59.f : Does(I) == Does::Mining ? 66.f : FMath::RadiansToDegrees(New->Moves.Below(Does(I)));
 		}
 		Arms = NewBody(Mesh);
 		ArmsTool = NewTool();
@@ -233,7 +235,7 @@ UStaticMeshComponent* AFFPeople::NewTool()
 {
 	UStaticMeshComponent* Tool = NewObject<UStaticMeshComponent>(this);
 	Tool->SetMobility(EComponentMobility::Movable);
-	Tool->SetStaticMesh(Hammer);
+	Tool->SetStaticMesh(HandTools[int32(HandTool::Hammer)]);
 	Tool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Tool->SetVisibility(false);
 	Tool->SetupAttachment(RootComponent);
@@ -811,7 +813,7 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 	static constexpr FFLook::Choices Looks[] = {
 		{0, 0, 0, 0, 0, 0, 0, false}, {1, 2, 1, 1, 4, 2, 0, true}, {3, 3, 0, 2, 1, 1, 2, true}, {0, 5, 4, 0, 3, 4, 0, true}, {2, 1, 2, 0, 0, 4, 3, true},
 		{4, 4, 1, 0, 2, 1, 0, true}, {1, 1, 3, 2, 1, 3, 1, true}, {2, 3, 4, 2, 2, 0, 0, false}, {0, 2, 3, 1, 3, 2, 2, false}, {3, 0, 1, 1, 0, 3, 0, false}};
-	static constexpr uint32 Doings[] = {FF_IDLE, FF_IDLE, FF_BUILDING, FF_IDLE, FF_WORKING, FF_IDLE, FF_CRAFTING, FF_IDLE, FF_GATHERING, FF_IDLE};
+	static constexpr uint32 Doings[] = {FF_IDLE, FF_IDLE, FF_BUILDING, FF_IDLE, FF_WORKING, FF_IDLE, FF_CRAFTING, FF_CHOPPING, FF_GATHERING, FF_MINING};
 	static_assert(UE_ARRAY_COUNT(Looks) == UE_ARRAY_COUNT(Doings));
 	for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Looks)); ++I)
 	{
@@ -1071,7 +1073,7 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 
 			UStaticMesh* Mesh = Sword ? nullptr : InHand(Link, Now.InHand);
 			One.bInBoth = Mesh && Now.bCarries;
-			Mesh = Mesh ? Mesh : One.Pose->HasHammer() ? Hammer.Get() : nullptr;
+			Mesh = Mesh ? Mesh : HandTools[int32(One.Pose->Holds())].Get();
 			if (!Sword)
 			{
 				if (Mesh && Tool->GetStaticMesh() != Mesh)

@@ -113,11 +113,13 @@ const WANTS: u32 = 46;
 /// The wagons on the road of a round. Only there while there are some.
 const WAGONS: u32 = 50;
 const HOUNDS: u32 = 54;
+/// What raiders did in other worlds. Only there when there is something to say.
+const DEEDS: u32 = 55;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 48] = [
+const LAYOUTS: [(u32, u16); 49] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -166,6 +168,7 @@ const LAYOUTS: [(u32, u16); 48] = [
     (WAKING, 1),
     (BEASTS, 1),
     (HOUNDS, 1),
+    (DEEDS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -260,6 +263,7 @@ impl World {
             !self.waking.is_empty(),
             !self.beasts.is_empty(),
             !self.hounds.is_empty(),
+            self.has_deeds(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -297,6 +301,7 @@ impl World {
             WILD => self.wild.write(out),
             BEASTS => self.beasts.write(out),
             HOUNDS => self.hounds.write(out),
+            DEEDS => self.write_deeds(out),
             ROUND => self.expedition.as_ref().expect("round section").write(out),
             GUESTS => self.guests.put(out),
             ALARM => self.expedition.as_ref().expect("round section").alarm.put(out),
@@ -378,6 +383,7 @@ impl World {
         let wild = parts.remove(&(WILD, 0));
         let beasts = parts.remove(&(BEASTS, 0));
         let hounds = parts.remove(&(HOUNDS, 0));
+        let deeds = parts.remove(&(DEEDS, 0));
         let tending = parts.remove(&(TENDING, 0));
         let calls = parts.remove(&(CALLS, 0));
         let wharf = parts.remove(&(WHARF, 0));
@@ -472,6 +478,9 @@ impl World {
         }
         if let Some(bytes) = guests {
             world.guests = read("guests", bytes, names, |r| crate::guests::Guests::read(&world, r))?;
+        }
+        if let Some(bytes) = deeds {
+            read("deeds", bytes, None, |r| world.read_deeds(r))?;
         }
         if let Some(bytes) = carried {
             world.carried = read("carried", bytes, names, Wire::get)?;

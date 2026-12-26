@@ -8,8 +8,8 @@ mod space;
 mod trip;
 
 pub use command::{
-    crest_of, Axis, BuildKind, Command, GearCode, Look, Marked, Piece, PlayerCommand, QuarterTurn, RaidSide, Refusal,
-    ServerCommand, CRESTS, MARK_KINDS, MOST_MARKS, OWN_MAKER,
+    crest_of, Axis, BuildKind, Command, Deeds, GearCode, Look, Marked, Piece, PlayerCommand, QuarterTurn, RaidSide,
+    Refusal, ServerCommand, CRESTS, MARK_KINDS, MOST_MARKS, OWN_MAKER,
 };
 pub use event::{Audience, Event, RaiseSign, VeinSign};
 pub use ff_content::{Guild, Trade};
@@ -293,8 +293,13 @@ mod tests {
                 ServerCommand::TeamAhead { team: TeamId(1), stage: StageId(2), makes: vec![ItemId(3)] },
                 &[33, 1, 2, 1, 3],
             ),
+            (
+                ServerCommand::RaidedThere { trip, deeds: Deeds { attacked: true, fell: false, walls: 300 } },
+                &[35, 1, 2, 3, 1, 0, 172, 2],
+            ),
+            (ServerCommand::NeverWent { trip }, &[36, 1, 2, 3]),
         ]);
-        tags_with::<ServerCommand>(3, &[(10, 14), (20, 26), (30, 34)]);
+        tags_with::<ServerCommand>(3, &[(10, 14), (20, 26), (30, 36)]);
         golden(vec![
             (BuildKind::Machine { id: MachineId(3) }, &[1, 3]),
             (BuildKind::Junction { id: TransportId(200) }, &[2, 200, 1]),

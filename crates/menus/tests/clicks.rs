@@ -197,8 +197,8 @@ fn what_is_too_dear_stays_in_the_menu() {
 fn the_search_finds_a_building_by_what_it_makes() {
     let mut p = Player::new();
     p.open(Screen::Build);
-    p.mouse(pos2(1010.0, 72.0), true);
-    p.mouse(pos2(1010.0, 72.0), false);
+    p.mouse(pos2(1090.0, 53.0), true);
+    p.mouse(pos2(1090.0, 53.0), false);
     p.frame(vec![Event::Text("steel bar".into())]);
     p.rest();
     assert!(p.menus.place_of("Crucible Furnace").is_some());
@@ -253,7 +253,10 @@ fn every_machine_of_the_sample_has_a_window_and_the_display_shows() {
     let empty = p.frame(vec![]);
     for entity in 101..=129 {
         p.open(Screen::Machine(entity));
-        assert!(p.frame(vec![]) > empty, "machine {entity}");
+        let drawn = p.frame(vec![]);
+        // A bench opens on hand work, which has no window: its two sides show instead.
+        let bench = p.menus.place_of("Let it run by itself").is_some() && p.menus.place_of("Close").is_some();
+        assert!(bench || drawn > empty, "machine {entity}");
     }
     p.open(Screen::Machine(9999));
     p.click("Close");
@@ -293,13 +296,15 @@ fn a_bench_and_the_bag_make_things_by_hand() {
     for _ in 0..4 {
         p.click("+");
     }
-    p.click("Make 5");
+    // The button names how many come of it: five times eight pegs.
+    p.click("Make 40");
     assert_eq!((p.carries("plank"), p.carries("peg")), (planks - 10.0, pegs + 40.0));
     p.open(Screen::Bag);
+    p.click("Make by hand");
     assert!(p.menus.place_of("Oak Peg").is_none(), "not without its bench");
-    p.scroll(pos2(680.0, 500.0), -500.0);
+    p.scroll(pos2(200.0, 400.0), -900.0);
     p.click("Charcoal");
-    assert!(p.menus.place_of("Make once").is_none(), "its wood is missing");
+    assert!(p.menus.place_of("Make ").is_none(), "its wood is missing");
 }
 
 #[test]
@@ -844,7 +849,7 @@ fn everything_stays_in_sight_at_every_size_of_text() {
             (Screen::Build, vec!["Close", "Walls"]),
             (Screen::Planner, vec!["Close", "Check a line"]),
             (Screen::Map, vec!["Close", "Whole land", "Where you are", "Meet", "Dig", "Barley"]),
-            (Screen::Bag, vec!["Close", "Make once"]),
+            (Screen::Bag, vec!["Close", "Sort", "Make by hand"]),
             (Screen::Chest(126), vec!["Close", "Take all", "Store what"]),
             (Screen::Machine(101), vec!["Close", "Switch off", "speed", "Tool"]),
             (Screen::Settings, vec!["Close", "Leave", "Size of text"]),
@@ -861,6 +866,14 @@ fn everything_stays_in_sight_at_every_size_of_text() {
                 let on = p.menus.place_of(word).unwrap_or_else(|| panic!("{word} on {screen:?} at {text}"));
                 assert!(seen.contains_rect(on), "{word} on {screen:?} at {size:?}, {text}%: {on:?} in {points:?}");
             }
+        }
+        // The bench for hand work, from the bag: its button, the way back and out.
+        p.open(Screen::Bag);
+        p.click("Make by hand");
+        for word in ["Close", "Back to the bag", "Stop work", "Make ", "+"] {
+            let on = p.menus.place_of(word).unwrap_or_else(|| panic!("{word} by hand at {text}"));
+            let seen = egui::Rect::from_min_size(Pos2::ZERO, p.menus.points());
+            assert!(seen.contains_rect(on), "{word} by hand at {size:?}, {text}%: {on:?} in {seen:?}");
         }
     }
 }

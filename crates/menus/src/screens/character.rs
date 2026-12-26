@@ -3,8 +3,9 @@
 use crate::figure::{BEARDED, DYE, HAIR, SKIN};
 use crate::kit::*;
 use crate::look::*;
+use crate::measured;
 use crate::{Door, Next};
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
+use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
 use serde_json::{json, Value};
 
 /// Room for the name of a row, before its choices.
@@ -129,12 +130,12 @@ impl Row<'_> {
         let r = self.ui.interact(on, self.ui.scope_id().with((label, choice)), Sense::click());
         self.kit.speak(&r, &format!("{label} {}", choice + 1), true);
         paint(self, on);
-        let line = if self.look[field] == choice {
-            Stroke::new(3.0, GOLD)
-        } else {
-            Stroke::new(1.0, if r.hovered() { TEXT } else { Color32::BLACK })
-        };
-        self.p.rect_stroke(on, CornerRadius::same(8), line, StrokeKind::Outside);
+        if self.look[field] == choice {
+            let y = on.bottom() + 5.0;
+            measured::chalk(self.kit, &self.p, pos2(on.left(), y), pos2(on.right(), y), measured::STROKE, 1.0);
+        } else if r.hovered() {
+            self.p.rect_stroke(on, 0.0, Stroke::new(1.0, TEXT), StrokeKind::Outside);
+        }
         if r.clicked() {
             let mut look = self.with(field, choice);
             if field == 5 {
@@ -151,7 +152,7 @@ impl Row<'_> {
         for (i, colour) in (0..).zip(colours) {
             let on = Rect::from_min_size(from + vec2(f32::from(i) * step, 0.0), Vec2::splat(size));
             self.square(on, &label, field, i, |row, on| {
-                row.p.rect_filled(on, CornerRadius::same(8), rgb(*colour));
+                row.p.rect_filled(on, 0.0, rgb(*colour));
             });
         }
     }
@@ -171,7 +172,7 @@ impl Row<'_> {
                 let place = whole.translate(
                     on.min - whole.min - vec2(HEAD_AT.min.x * whole.width(), HEAD_AT.min.y * whole.height()),
                 );
-                row.p.rect_filled(on, CornerRadius::same(8), Color32::from_black_alpha(110));
+                row.p.rect_filled(on, 0.0, Color32::from_black_alpha(110));
                 bust.paint(&row.p.with_clip_rect(on.intersect(row.p.clip_rect())), place, look, [0; 3], 1.0);
             });
         }
@@ -182,7 +183,7 @@ impl Row<'_> {
         let (_, from) = self.begin(name, 32.0);
         for (n, (words, choice)) in choices.iter().enumerate() {
             let on = Rect::from_min_size(from + vec2(n as f32 * step, 0.0), vec2(step - 8.0, 32.0));
-            let kind = if self.look[field] == *choice { Kind::Main } else { Kind::Plain };
+            let kind = if self.look[field] == *choice { Kind::Chosen } else { Kind::Plain };
             if self.kit.button_at(self.ui, on, &self.kit.say(words), kind, true).clicked() {
                 self.chosen = Some(self.with(field, *choice));
             }

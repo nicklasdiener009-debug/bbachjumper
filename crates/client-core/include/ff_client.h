@@ -205,8 +205,11 @@ enum {
     FF_TAKING_AWAY = 2,
     FF_WORKING = 3,   /* used a machine, chest, door or horse */
     FF_CARRYING = 4,  /* something large, with both hands. Not before there are raids */
-    FF_GATHERING = 5, /* by hand, at an ore place */
+    FF_GATHERING = 5, /* by hand: plants, wool, water and the like */
     FF_CRAFTING = 6,  /* by hand */
+    /* Gathering, told apart by what is nearest. 7 and 8 are the drawing's own (it mends and climbs). */
+    FF_CHOPPING = 9,  /* a tree or a grove, with an axe */
+    FF_MINING = 10,   /* a vein or a rock, with a pickaxe */
     /* From here on gestures. Each lasts as long as it lasts, dancing until they walk off. */
     FF_WAVES = 16,
     FF_BECKONS = 17,

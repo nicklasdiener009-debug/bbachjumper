@@ -10,7 +10,11 @@
       "attack": {"to": {"dx": 0, "dz": 0}, "inside": true, "fell": false, "from_s": 0, "sack_pct": 100, "pull_s": null, "carries": "pumped_heart"}},
     {"ends_s": 1920, "foes": "Rowan, Hazel", "raided": true, "stolen": "", "lies_s": null, "wall": null,
       "defence": {"kind": "structure", "id": "tripwire", "helps": "wire_cutters", "have": false},
-      "attack": {"to": {"dx": 0, "dz": 0}, "inside": true, "fell": false, "from_s": 0, "sack_pct": 20, "pull_s": null, "carries": ""}}
+      "attack": {"to": {"dx": 0, "dz": 0}, "inside": true, "fell": false, "from_s": 0, "sack_pct": 20, "pull_s": null, "carries": ""}},
+    {"starts_s": 252},
+    {"ends_s": 47, "foes": "Rowan, Hazel", "raided": true, "stolen": "pumped_heart", "lies_s": 21, "wall": null,
+      "attack": {"to": {"dx": 0, "dz": 0}, "inside": true, "fell": false, "from_s": 0, "sack_pct": 70, "pull_s": null, "carries": ""}},
+    {"ends_s": 1500, "foes": "", "raided": true, "stolen": "", "lies_s": null, "wall": {"id": "palisade", "pct": 31}, "attack": null}
   ],
   "sights": {"eye": [0, 90, 0], "way": [0, -0.1, 0.995], "items": [
     {"kind": "raid_part", "at": [-14, 87, 60]},

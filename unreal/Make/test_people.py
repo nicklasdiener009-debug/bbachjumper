@@ -117,7 +117,7 @@ def clips():
     made = {name: (walk(speed, seconds, 1.0 if name == "carry" else 0.0), 1, speed, -1, 0) for name, (speed, seconds) in WALKS.items()}
     made |= {"idle": (stand(4, lambda t: (0.05 * beat(t), 0)), 1, 0, -1, 0), "hold": (stand(2, lambda t: (1.4, 0.7)), 1, 0, -1, 0),
              "air": (stand(1, lambda t: (0.5, 0.3), 0.86, True), 1, 0, -1, 0)}
-    for name, seconds, mark in (("build", 1.0, 0.45), ("take", 1.2, 0.5), ("crank", 1.5, -1), ("gather", 1.4, 0.7), ("craft", 1.2, 0.3)):
+    for name, seconds, mark in (("build", 1.0, 0.45), ("take", 1.2, 0.5), ("crank", 1.5, -1), ("gather", 1.4, 0.7), ("chop", 1.5, 0.66), ("mine", 1.7, 0.78), ("craft", 1.2, 0.3)):
         made[name] = (stand(seconds, lambda t: (1.2 + 1.2 * beat(t + 0.1), 0.6), 0.90), 1, 0, mark, 1)
     return made
 

@@ -123,6 +123,14 @@ impl World {
                 self.carry_pieces(*trip, pieces);
                 Ok(None)
             }
+            ServerCommand::NeverWent { trip } => {
+                self.never_went(*trip);
+                Ok(None)
+            }
+            ServerCommand::RaidedThere { trip, deeds } => {
+                self.raided_there(*trip, *deeds);
+                Ok(None)
+            }
             ServerCommand::TeamWants { team, kinds } => self.team_wants(*team, kinds).map(|()| None),
             ServerCommand::TeamAhead { team, stage, makes } => self.team_ahead(*team, *stage, makes).map(|()| None),
             ServerCommand::VisitSettled { trip } => self.visit_settled(*trip).map(|()| None),

@@ -76,6 +76,10 @@ impl World {
         self.reports.get_mut(&team)
     }
 
+    pub(crate) fn report_hour(&self, team: TeamId) -> Option<u32> {
+        self.reports.get(&team).map(|r| r.hour)
+    }
+
     /// A raid begins for this team. The first of an hour puts away the report of the one before.
     pub(crate) fn report_begins(&mut self, team: TeamId, hour: u32, raided: bool) {
         if team.0 >= OWN_TEAMS {
@@ -84,6 +88,7 @@ impl World {
         let report = self.reports.entry(team).or_default();
         if report.hour != hour {
             *report = RaidReport { hour, ..RaidReport::default() };
+            self.deeds.walls.remove(&team);
         }
         *(if raided { &mut report.by } else { &mut report.at }) = Some(vec![]);
     }

@@ -815,7 +815,7 @@ fn item_or_none(item: Option<ItemId>) -> i32 {
     item.map_or(-1, |i| i.0.into())
 }
 
-fn me(me: &Me) -> FfMe {
+fn me(client: &Client, me: &Me) -> FfMe {
     FfMe {
         player: me.player.map_or(-1, |p| p.0.into()),
         feet: metres(me.feet),
@@ -824,7 +824,7 @@ fn me(me: &Me) -> FfMe {
         turn: me.turn.into(),
         on_ground: me.on_ground.into(),
         look_up: me.look_up,
-        doing: me.does.doing.number().into(),
+        doing: client.doing_shown(me.does.doing, me.feet),
         doing_since: me.does.since,
         at: me.does.at.map_or(0, |e| e.0),
         in_hand: item_or_none(me.does.in_hand),
@@ -1079,7 +1079,7 @@ impl FfClient {
             size: size_of::<FfFrame>() as u32,
             state: 0,
             ended: null(),
-            me: me(&client.me()),
+            me: me(&client, &client.me()),
             bodies: null(),
             body_count: 0,
             built: null(),
@@ -1205,7 +1205,7 @@ impl FfClient {
             team: o.team.0.into(),
             feet: metres(o.feet),
             look_up: o.look_up,
-            doing: o.does.doing.number().into(),
+            doing: self.client.doing_shown(o.does.doing, o.feet),
             doing_since: o.does.since,
             at: o.does.at.map_or(0, |e| e.0),
             in_hand: item_or_none(o.does.in_hand),
@@ -1319,7 +1319,7 @@ impl FfClient {
 
         let now = self.client.me();
         let f = &mut self.frame;
-        f.me = me(&now);
+        f.me = me(&self.client, &now);
         (f.state, f.ended) = match self.client.state() {
             State::Connecting => (0, null()),
             State::Playing => (1, null()),

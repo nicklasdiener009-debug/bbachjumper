@@ -5,13 +5,10 @@ mod voices;
 
 use crate::draw::{state, Drawing, SHAFT};
 use alive::{toward, Alive};
-use ff_api::{
-    Box3, BuildKind, EntityId, Event, GearCode, PlayerCommand, PlayerId, RaidSide, RaiseSign, Solids, VeinSign,
-    GATHER_REACH_MM,
-};
+use ff_api::{Box3, BuildKind, EntityId, Event, GearCode, PlayerCommand, PlayerId, RaiseSign, Solids, VeinSign};
 use ff_base::Pos;
 use ff_client_core::c::{FfBlow, FfDoor, FfNote};
-use ff_client_core::{Client, Happened, Moving, NearMachine, RaidReport, Shape, SwordDoing};
+use ff_client_core::{Client, Gathers, Happened, Moving, NearMachine, RaidReport, Shape, SwordDoing};
 use ff_content::{ItemId, StructureId};
 use ff_drawing::wrapped;
 use ff_protocol::{BodyNews, Doing};
@@ -136,11 +133,10 @@ pub struct Listening {
     events: Vec<String>,
     /// When the next hoof or stroke falls and the wheels roll on, by horse, cart or boat.
     rolling: BTreeMap<u32, (f64, f64)>,
-    /// Machines of the own team whose key part raiders pulled in the raid that is on.
-    robbed: Vec<EntityId>,
-    defends: bool,
-    /// The own team went raiding, and this was the last report then.
+    /// A raid of the own team has begun or ended and its report is not in yet: this was the
+    /// last one before it.
     went: Option<Option<RaidReport>>,
+    moments: crate::raid::Moments,
     /// The player carries something out of another team's stores.
     haul: bool,
     alive: Alive,
@@ -171,9 +167,8 @@ impl Listening {
             armed: BTreeMap::new(),
             events: vec![],
             rolling: BTreeMap::new(),
-            robbed: vec![],
-            defends: false,
             went: None,
+            moments: Default::default(),
             haul: false,
             alive: Alive::default(),
             voices: Default::default(),
@@ -357,11 +352,12 @@ impl Listening {
             Happened::Did(PlayerCommand::Exit {}) if std::mem::take(&mut self.haul) => return self.ask(4),
             Happened::Did(_) => return,
         };
-        self.raid(e);
-        if matches!(e, Event::RaidStarted { side: RaidSide::Raiding {}, .. }) {
-            self.went = Some(client.raid_report().cloned());
-        }
         match *e {
+            // How it went is in the report, which only comes once the hour is over.
+            Event::RaidStarted { .. } if self.went.is_none() => self.went = Some(client.raid_report().cloned()),
+            Event::RaidEnded { counted: false, .. } => self.went = None,
+            // Heard by the whole team, wherever its people are.
+            Event::PartStolen { .. } => drop(self.play("part_toll", None, 1.0)),
             Event::StageReached { .. } => self.ask(1),
             Event::Finished {} => self.ask(6),
             Event::TripOver { out } => self.ask(if out { 4 } else { 5 }),
@@ -380,7 +376,7 @@ impl Listening {
         self.cue = (cue, self.now + CUE);
     }
 
-    /// Who went raiding hears how it went as soon as the report of it is in.
+    /// The team hears how the hour went as soon as the report of it is in.
     fn raided(&mut self, report: Option<&RaidReport>) {
         let Some((before, now)) = self.went.as_ref().zip(report) else { return };
         if before.as_ref() == Some(now) {
@@ -392,23 +388,16 @@ impl Listening {
         self.went = None;
     }
 
-    /// Who was raided hears at the end whether something is gone.
-    fn raid(&mut self, e: &Event) {
-        match *e {
-            Event::RaidStarted { side, .. } => {
-                self.defends = matches!(side, RaidSide::Raided {});
-                self.robbed.clear();
+    /// The count down, the last minute and a key part that comes into the hands.
+    fn moments(&mut self, client: &Client) {
+        let sight = client.raid_sight();
+        let now = client.moment().0;
+        let left = sight.map(|s| s.ends.saturating_sub(now) as f64 * TICK);
+        let carries = sight.and_then(|s| s.attack).is_some_and(|a| a.carries.is_some());
+        for name in self.moments.look(crate::raid::starts_in(client), left, carries) {
+            if self.play(name, None, 1.0) {
+                self.events.push(name.into());
             }
-            Event::PartStolen { machine, .. } => self.robbed.push(machine),
-            Event::PartBack { machine } => self.robbed.retain(|m| *m != machine),
-            Event::RaidEnded { counted, .. } => {
-                if std::mem::take(&mut self.defends) && counted {
-                    let lost = !self.robbed.is_empty();
-                    self.ask(if lost { 3 } else { 2 });
-                }
-                self.robbed.clear();
-            }
-            _ => {}
         }
     }
 
@@ -481,7 +470,10 @@ impl Listening {
             let mut next = self.working.get(&key).filter(|w| w.0 == does.doing).map_or(self.now, |w| w.1);
             if self.now >= next {
                 let which = match does.doing {
-                    Doing::Gathering {} => tool(client, at.unwrap_or(me.feet.map(|mm| (mm / 1000.0) as f32))),
+                    Doing::Gathering {} => {
+                        let feet = at.map_or(me.feet, |m| m.map(|m| f64::from(m) * 1000.0));
+                        client.gathers_with(feet) as usize
+                    }
                     _ => 0,
                 };
                 self.event(name, which, at);
@@ -574,6 +566,7 @@ impl Listening {
 
         self.happened(client, client.happened());
         self.raided(client.raid_report());
+        self.moments(client);
         self.workers(client);
         self.swords(client);
         self.riding(client);
@@ -722,10 +715,20 @@ impl Listening {
     }
 }
 
-/// The cue for who went raiding: won with something brought home, else lost. A team that was raided
-/// too has had its cue when the raid ended.
+/// The cue for how the hour went: 2 won, 3 lost. A key part decides first. Else it is lost by
+/// whoever had goods taken, and by raiders who bring nothing home.
 fn raid_cue(report: &RaidReport) -> Option<u8> {
-    (report.at.is_some() && report.by.is_none()).then_some(if report.won.is_empty() { 3 } else { 2 })
+    if report.by.is_none() && report.at.is_none() {
+        return None;
+    }
+    let part = |loot: &[ff_client_core::RaidLoot]| loot.iter().any(|l| l.part);
+    let lost = match () {
+        () if part(&report.lost) => true,
+        () if part(&report.won) => false,
+        () if !report.lost.is_empty() => true,
+        () => report.by.is_none() && report.won.is_empty(),
+    };
+    Some(if lost { 3 } else { 2 })
 }
 
 /// Places in the lists of `Event.Placed` and `Event.Removed`: wood, stone, iron, a machine, a line.
@@ -781,48 +784,6 @@ fn made_of(client: &Client, entity: EntityId) -> usize {
             }
         }
         Some(Shape::Line { .. }) => LINE,
-        _ => 0,
-    }
-}
-
-/// Which tool somebody gathers with, as its place in the list of `PlayerCommand.Mine`: by the
-/// nearest deposit.
-fn tool(client: &Client, at: Place) -> usize {
-    let near = |p: &Pos| {
-        let p = metres(p);
-        (p[0] - at[0]).powi(2) + (p[2] - at[2]).powi(2)
-    };
-    let nearest = client.land().deposits().min_by(|a, b| near(&a.1.pos).total_cmp(&near(&b.1.pos)));
-    let is = nearest.and_then(|(_, ore)| client.content().resources.get(usize::from(ore.resource.0)));
-    let on = nearest.is_some_and(|(_, ore)| f64::from(near(&ore.pos)) <= (GATHER_REACH_MM as f64 / 1000.0).powi(2));
-    // Away from every patch, what is gathered is a tree or a rock.
-    is.filter(|_| on).map(|r| tool_for(&r.id)).or_else(|| standing_at(client, at)).unwrap_or(1)
-}
-
-/// The tool for the tree or rock nearest to this place, within arm's reach.
-fn standing_at(client: &Client, at: Place) -> Option<usize> {
-    let [x, y, z] = at.map(|m| (m * 1000.0) as i32);
-    let far = |d: i32| Pos::new(x + d, y + d, z + d);
-    let mut nearest: Option<(u64, usize)> = None;
-    client.land().land().standing(&Box3 { low: far(-3000), high: far(3000) }, &mut |kind, foot, _| {
-        let away = foot.distance(Pos::new(x, y, z));
-        let gives = client.content().felled(&kind.name).map(|(item, _)| item);
-        if let Some(item) = gives.filter(|_| nearest.is_none_or(|(n, _)| away < n)) {
-            // What is only ever felled comes from no grove or vein, and is wood.
-            let from = client.content().resources.iter().find(|r| r.item == item);
-            nearest = Some((away, from.map_or(1, |r| tool_for(&r.id))));
-        }
-    });
-    nearest.map(|(_, tool)| tool)
-}
-
-fn tool_for(resource: &str) -> usize {
-    match resource {
-        _ if resource.ends_with("_grove") => 1,
-        "clay_vein" | "sand_vein" => 2,
-        _ if resource.ends_with("_field") => 3,
-        _ if resource.ends_with("_pasture") => 4,
-        "water_spring" | "rock_oil_seep" => 5,
         _ => 0,
     }
 }
@@ -924,7 +885,7 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                     return Some((format!("Event.{}", variant(e)), 0, (!own).then(|| metres(&pos))));
                 }
                 Event::Felled { pos, .. } => {
-                    let tree = standing_at(client, metres(&pos)).is_none_or(|tool| tool == 1);
+                    let tree = client.tool_for_standing(pos).is_none_or(|tool| tool == Gathers::Axe);
                     return Some(("Event.Felled".into(), usize::from(!tree), Some(metres(&pos))));
                 }
                 Event::CartRobbed { pos, .. } => return Some(("Event.CartRobbed".into(), 0, Some(far(&pos)))),
@@ -1000,7 +961,9 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                     Some(tool)
                 }
                 Event::WallBroken { structure } | Event::WallStands { structure } => Some(structure),
-                Event::PartStolen { machine, .. } | Event::PartBack { machine } | Event::PartLost { machine, .. } => {
+                // Gone for good: the team hears the bell wherever it is.
+                Event::PartLost { .. } => None,
+                Event::PartStolen { machine, .. } | Event::PartBack { machine } => {
                     Some(machine)
                 }
                 _ => None,
@@ -1317,18 +1280,21 @@ mod tests {
     #[test]
     fn a_raid_of_the_own_team_ends_with_its_cue() {
         use ff_client_core::{RaidLoot, RaidReport};
-        let went = |won: usize, by: Option<Vec<String>>| {
-            let loot = RaidLoot { item: ff_content::ItemId(1), amount: 1, part: false, from: None };
-            super::raid_cue(&RaidReport { at: Some(vec![]), by, won: vec![loot; won], ..RaidReport::default() })
+        let loot = |part| vec![RaidLoot { item: ff_content::ItemId(1), amount: 1, part, from: None }];
+        let cue = |by: bool, at: bool, lost: Vec<RaidLoot>, won: Vec<RaidLoot>| {
+            let side = |was: bool| was.then(Vec::new);
+            super::raid_cue(&RaidReport { by: side(by), at: side(at), lost, won, ..RaidReport::default() })
         };
-        assert_eq!([went(1, None), went(0, None), went(1, Some(vec![]))], [Some(2), Some(3), None]);
+        // Raided: won when the walls kept everything, lost when a sack of goods got away.
+        assert_eq!(cue(true, false, vec![], vec![]), Some(2));
+        assert_eq!(cue(true, false, loot(false), vec![]), Some(3));
+        // Raiding: something brought home, or nothing.
+        assert_eq!(cue(false, true, vec![], loot(false)), Some(2));
+        assert_eq!(cue(false, true, vec![], vec![]), Some(3));
+        // Both: the key part counts for more than sacks.
+        assert_eq!(cue(true, true, loot(false), loot(true)), Some(2));
+        assert_eq!(cue(true, true, loot(true), loot(true)), Some(3));
         assert_eq!(super::raid_cue(&RaidReport::default()), None);
-    }
-
-    #[test]
-    fn everything_gathered_has_its_tool() {
-        let of = ["iron_ore_vein", "oak_log_grove", "sand_vein", "flax_field", "wool_pasture", "water_spring"];
-        assert_eq!(of.map(super::tool_for), [0, 1, 2, 3, 4, 5]);
     }
 
     #[test]

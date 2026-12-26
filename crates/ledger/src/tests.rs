@@ -1,6 +1,6 @@
 use crate::{Asker, Ledger, OpenError, Repaired};
 use ff_base::{Rng, Wire};
-use ff_protocol::{HandOverName, LedgerAnswer, LedgerNo, LedgerRequest, Line, LineState, NamedGoods, TripId};
+use ff_protocol::{Deeds, HandOverName, LedgerAnswer, LedgerNo, LedgerRequest, Line, LineState, NamedGoods, TripId};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -142,6 +142,48 @@ fn a_trip_opens_and_ends_once() {
     assert_eq!(desk.no(HOST, &close(t, &[("bread", 4)])), LedgerNo::Different {});
     assert_eq!(desk.no(HOST, &LedgerRequest::Cancel { trip: t }), LedgerNo::Different {});
     assert_eq!(desk.line(HOME, &open(t, &[("sword", 1)])), closed, "a late copy of the opening shows the end");
+}
+
+/// The host says once what the raider did, and only the host. It is still known after a start from the disks.
+#[test]
+fn what_a_raider_did_is_kept_with_the_trip() {
+    let disks = Disks::made();
+    let (home, host) = (Asker::World { id: HOME }, Asker::World { id: HOST });
+    let (mut ledger, _) = disks.open().unwrap();
+    let id = trip(HOME, 1);
+    ledger.handle(home, &open(id, &[("axe", 1)])).unwrap();
+    let deeds = Deeds { attacked: true, fell: false, walls: 3 };
+    let told = |deeds| LedgerRequest::CloseRaid { trip: id, home: goods(&[("axe", 1)]), deeds };
+    for no in [home, Asker::World { id: OTHER_HOME }, Asker::Operator {}] {
+        assert_eq!(ledger.handle(no, &told(deeds)).unwrap(), LedgerAnswer::No { why: LedgerNo::NotYours {} });
+    }
+    let answer = ledger.handle(host, &told(deeds)).unwrap();
+    let LedgerAnswer::Now { line } = &answer else { panic!("{answer:?}") };
+    assert_eq!(line.state, LineState::Raided { home: goods(&[("axe", 1)]), deeds });
+    drop(ledger);
+    let (mut ledger, _) = disks.open().unwrap();
+    assert_eq!(ledger.handle(host, &told(deeds)).unwrap(), answer);
+    assert_eq!(ledger.handle(home, &LedgerRequest::Get { trip: id }).unwrap(), answer);
+    for other in [told(Deeds { walls: 4, ..deeds }), close(id, &[("axe", 1)]), LedgerRequest::Cancel { trip: id }] {
+        assert_eq!(ledger.handle(host, &other).unwrap(), LedgerAnswer::No { why: LedgerNo::Different {} });
+    }
+}
+
+/// Lines in the ledgers of today must be readable for ever.
+#[test]
+fn a_trip_ends_in_the_same_bytes_as_ever() {
+    let bytes = |state: LineState| {
+        assert_eq!(LineState::from_bytes(&state.to_bytes()), Ok(state.clone()));
+        state.to_bytes()
+    };
+    assert_eq!(bytes(LineState::Open {}), [1]);
+    assert_eq!(bytes(LineState::Closed { home: goods(&[("a", 2)]) }), [2, 1, 1, 97, 2]);
+    assert_eq!(bytes(LineState::Cancelled {}), [3]);
+    assert_eq!(bytes(LineState::Void {}), [4]);
+    let deeds = Deeds { attacked: true, fell: false, walls: 3 };
+    assert_eq!(bytes(LineState::Raided { home: goods(&[("a", 2)]), deeds }), [5, 1, 1, 97, 2, 1, 0, 3]);
+    let request = LedgerRequest::CloseRaid { trip: trip(1, 2), home: goods(&[]), deeds };
+    assert_eq!(request.to_bytes(), [9, 1, 1, 2, 0, 1, 0, 3]);
 }
 
 #[test]

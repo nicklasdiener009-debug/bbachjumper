@@ -90,7 +90,7 @@ fn offer_here(ui: &mut Ui, kit: &Kit, yard: u64, rounds: &Value, stacks: &Value,
         kit.text(ui, kit.say(title), BODY, SOFT, Weight::Regular);
         ui.horizontal_wrapped(|ui| {
             for id in all {
-                let kind = if chosen == id { Kind::Main } else { Kind::Plain };
+                let kind = if chosen == id { Kind::Chosen } else { Kind::Plain };
                 if kit.button(ui, &item(id), kind, true, vec2(170.0, 30.0)).clicked() {
                     *chosen = id.to_string();
                 }
@@ -98,7 +98,7 @@ fn offer_here(ui: &mut Ui, kit: &Kit, yard: u64, rounds: &Value, stacks: &Value,
         });
         ui.horizontal(|ui| {
             for (n, size) in LOTS.iter().enumerate() {
-                let kind = if *lot == n { Kind::Main } else { Kind::Plain };
+                let kind = if *lot == n { Kind::Chosen } else { Kind::Plain };
                 if kit.button(ui, &size.to_string(), kind, true, vec2(56.0, 30.0)).clicked() {
                     *lot = n;
                 }

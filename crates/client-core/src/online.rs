@@ -1439,7 +1439,8 @@ fn between<T: Moves + Copy>(places: &VecDeque<(u64, T)>, now: f64) -> Option<Dra
 fn alarm(event: &ff_api::Event) -> Option<(AlarmKind, EntityId)> {
     use ff_api::Event::{AlarmRang, PartStolen, WallAttacked, WallBroken};
     Some(match *event {
-        WallAttacked { structure } | WallBroken { structure } => (AlarmKind::Wall, structure),
+        WallAttacked { structure } => (AlarmKind::Wall, structure),
+        WallBroken { structure } => (AlarmKind::Breach, structure),
         AlarmRang { tool, .. } => (AlarmKind::Rang, tool),
         PartStolen { machine, .. } => (AlarmKind::Stolen, machine),
         _ => return None,

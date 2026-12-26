@@ -1,11 +1,11 @@
-//! What happened a moment ago, in one list with what the team says, low on the left.
-//! Each line has a colour at its edge: gold for good news, red for what can't wait.
+//! What happened a moment ago, in one list with what the team says, low on the right.
+//! What can't wait is said in red.
 
-use crate::fine;
 use crate::kit::*;
 use crate::look::*;
+use crate::measured as m;
 use crate::words::Words;
-use egui::{pos2, vec2, Align2, Color32, Painter, Rect, Vec2};
+use egui::{pos2, vec2, Align, Color32, Painter, Rect, Vec2};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -16,7 +16,6 @@ const BAD_STAYS: f64 = 20.0;
 const FADES: f64 = 0.6;
 const SHOWN: usize = 6;
 const WIDE: f32 = 420.0;
-const EDGE: f32 = 3.0;
 /// The moment of something new: seconds it stays and takes to come, its width, and the most pictures.
 const MOMENT: f64 = 7.0;
 const COMES: f64 = 0.3;
@@ -34,6 +33,8 @@ pub enum Mood {
 pub struct Line {
     pub words: String,
     pub mood: Mood,
+    /// The goods it is about, or empty.
+    item: String,
     /// The same news again takes the place of the line before.
     same: String,
     n: f64,
@@ -61,12 +62,12 @@ fn mood(what: &str) -> Mood {
     match what {
         "raiders" | "wall_attacked" | "part_stolen" | "part_lost" | "alarm" | "alarm_seen" | "was_false"
         | "alarm_by" | "spiked" | "fell_hard" | "snared" | "stray" | "wolf" | "boar" | "hounds" | "hound_holds"
-        | "cart_robbed" | "trip_lost" | "hunted" | "danger_high" | "flood" | "flood_higher" | "drowning" => Mood::Bad,
+        | "cart_robbed" | "trip_lost" | "hunted" | "danger_high" | "flood" | "flood_higher" | "drowning"
+        | "wall_broken" => Mood::Bad,
         "unlocked" | "stage" | "finished" | "foal" | "raid_on" | "raiding" | "part_back" | "wall_stands"
         | "trip_home" | "find_foretold" | "find_fell" | "find_ours" | "call_foretold" | "call_began" | "call_ours"
-        | "vein_glows" | "vein_cracked" | "vein_heart" | "flood_full" | "flood_done" | "logs_landed" | "skill" => {
-            Mood::Good
-        }
+        | "vein_glows" | "vein_cracked" | "vein_heart" | "flood_full" | "flood_done" | "logs_landed" | "skill"
+        | "breach" => Mood::Good,
         _ if what.starts_with("ranked_") => Mood::Good,
         _ => Mood::Plain,
     }
@@ -113,7 +114,8 @@ impl News {
             let name = w.name("unlock", text_of(&news["unlock"]));
             self.moment = Some(Moment { title: "news.moment.unlocked", name, gets, at: now });
         }
-        let line = Line { words: said(w, what, &news, n), mood: mood(what), same, n, at: now };
+        let item = text_of(&news["item"]).to_owned();
+        let line = Line { words: said(w, what, &news, n), mood: mood(what), item, same, n, at: now };
         self.lines.push(line.clone());
         // More than enough for a busy raid.
         let old = self.lines.len().saturating_sub(4 * SHOWN);
@@ -121,25 +123,23 @@ impl News {
         Some(line)
     }
 
-    /// The large plate high in the middle. `key` leads to the path's page.
+    /// Something new, large and high in the middle. `key` leads to the path's page.
     pub fn show_moment(&self, p: &Painter, kit: &Kit, key: Option<&str>, screen: Rect, now: f64) {
-        let Some(m) = self.moment.as_ref().filter(|m| now - m.at < MOMENT) else { return };
-        let age = now - m.at;
+        let Some(m_) = self.moment.as_ref().filter(|m_| now - m_.at < MOMENT) else { return };
+        let age = now - m_.at;
         let seen = (age / COMES).min((MOMENT - age) / FADES).clamp(0.0, 1.0) as f32;
         let mut p = p.clone();
         p.multiply_opacity(seen);
-        let gets = &m.gets[..m.gets.len().min(PICTURES)];
-        let tall = 104.0 + if gets.is_empty() { 0.0 } else { 56.0 } + if key.is_some() { 24.0 } else { 0.0 };
+        let gets = &m_.gets[..m_.gets.len().min(PICTURES)];
         // It settles from a little above.
         let top = screen.top() + screen.height() * 0.13 - (1.0 - seen) * 12.0;
-        let on = Rect::from_min_size(pos2(screen.center().x - MOMENT_WIDE / 2.0, top), vec2(MOMENT_WIDE, tall));
-        fine::panel(&p, on);
-        let mid = on.center().x;
-        let title = kit.say(m.title);
-        kit.write(&p, pos2(mid, on.top() + 24.0), Align2::CENTER_CENTER, &title, BODY, GOLD, Weight::Bold);
-        kit.write(&p, pos2(mid, on.top() + 58.0), Align2::CENTER_CENTER, &m.name, 34.0, HEAD, Weight::Title);
-        fine::rod(&p, pos2(on.left() + 40.0, on.top() + 86.0), on.width() - 80.0);
-        let mut y = on.top() + 98.0;
+        let mid = screen.center().x;
+        m::pool(kit, &p, pos2(mid, top + 90.0), vec2(520.0, 190.0), 0.85);
+        let title = kit.say(m_.title);
+        m::words(&p, pos2(mid, top + 12.0), Align::Center, &title, m::SENTENCE, m::DIM, Weight::Bold, true);
+        m::words(&p, pos2(mid, top + 38.0), Align::Center, &m_.name, m::PLACE, m::BONE, Weight::Fell, true);
+        m::rule(&p, pos2(mid - MOMENT_WIDE / 2.0 + 40.0, top + 86.0), MOMENT_WIDE - 80.0, 1, 6.0, 0.9, true);
+        let mut y = top + 98.0;
         if !gets.is_empty() {
             let mut x = mid - (gets.len() as f32 * 52.0 - 8.0) / 2.0;
             for (kind, id) in gets {
@@ -155,37 +155,53 @@ impl News {
         }
         if let Some(key) = key {
             let words = kit.words.with("news.moment.see", &[("key", key)]);
-            kit.write(&p, pos2(mid, y + 10.0), Align2::CENTER_CENTER, &words, SMALL, SOFT, Weight::Regular);
+            m::words(&p, pos2(mid, y), Align::Center, &words, SMALL, m::DIM, Weight::Regular, true);
         }
     }
 
-    /// `talk` is what the team said, each with its `age`; `looked` is when that was asked.
-    pub fn show(&self, p: &Painter, talk: &Value, looked: f64, screen: Rect, now: f64) {
+    /// Low on the right: what happened, newest at the foot, with the picture of the goods it is
+    /// about. `talk` is what the team said, each with its `age`; `looked` is when that was asked.
+    pub fn show(&self, p: &Painter, kit: &Kit, talk: &Value, looked: f64, screen: Rect, now: f64) {
         let news = self.lines.iter().rev().map(|l| {
             let (colour, stays) = match l.mood {
-                Mood::Plain => (SOFT, STAYS),
-                Mood::Good => (GOLD, STAYS),
+                Mood::Plain => (m::DIM, STAYS),
+                Mood::Good => (m::BONE, STAYS),
                 Mood::Bad => (BAD, BAD_STAYS),
             };
-            (now - l.at, l.words.clone(), colour, stays)
+            (now - l.at, l.words.clone(), colour, stays, l.item.clone())
         });
         let said = list(&talk["lines"]).iter().map(|l| {
             let words = format!("{}: {}", text_of(&l["name"]), text_of(&l["text"]));
-            (num(&l["age"]) + now - looked, words, CALM, STAYS)
+            (num(&l["age"]) + now - looked, words, CALM, STAYS, String::new())
         });
-        let mut all: Vec<(f64, String, Color32, f64)> = news.chain(said).filter(|l| l.0 < l.3).collect();
+        let mut all: Vec<(f64, String, Color32, f64, String)> = news.chain(said).filter(|l| l.0 < l.3).collect();
         all.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut foot = screen.bottom() - 150.0;
-        for (age, words, colour, stays) in all.into_iter().take(SHOWN) {
+        let right = screen.right() - 56.0;
+        // Above the line of the hands, which may reach this far.
+        let mut foot = screen.bottom() - 146.0;
+        for (n, (age, words, colour, stays, item)) in all.into_iter().take(SHOWN).enumerate() {
             let mut p = p.clone();
             p.multiply_opacity(((stays - age) / FADES).clamp(0.0, 1.0) as f32);
-            let galley = p.layout(words, Weight::Medium.font(SMALL), TEXT, WIDE);
-            let size = galley.size() + vec2(18.0 + EDGE, 8.0);
-            let on = Rect::from_min_size(pos2(screen.left() + 16.0, foot - size.y), size);
-            p.rect_filled(on, 0.0, fine::DEEP.gamma_multiply(0.8));
-            p.rect_filled(Rect::from_min_size(on.min, vec2(EDGE, size.y)), 0.0, colour);
-            p.galley(on.min + vec2(9.0 + EDGE, 4.0), galley, TEXT);
-            foot = on.top() - 5.0;
+            let (size, weight) = if n == 0 { (m::ITEM, Weight::Fell) } else { (SMALL, Weight::Medium) };
+            let galley = p.layout(words.clone(), weight.font(size), colour, WIDE);
+            let long = galley.size();
+            let picture = if item.is_empty() {
+                0.0
+            } else if n == 0 {
+                46.0
+            } else {
+                26.0
+            };
+            let tall = long.y.max(picture) + 6.0;
+            let middle = foot - tall / 2.0;
+            m::pool(kit, &p, pos2(right - long.x / 2.0, middle), vec2(long.x * 0.7 + 70.0, tall), 0.6);
+            let at = pos2(right - long.x, middle - long.y / 2.0);
+            m::wrapped(&p, at, long.x + 1.0, &words, size, colour, weight, true);
+            if picture > 0.0 {
+                let on = Rect::from_center_size(pos2(at.x - 8.0 - picture / 2.0, middle), Vec2::splat(picture));
+                kit.draw_icon(&p, &format!("item.{item}"), on, Color32::WHITE);
+            }
+            foot -= tall + 2.0;
         }
     }
 }

@@ -365,7 +365,7 @@ impl Planner {
             let at = pos2(x - 116.0, on.center().y);
             kit.write(&p, at, Align2::RIGHT_CENTER, &words, BODY, SOFT, Weight::Regular);
         }
-        kit.look.plate(&p, "sunk", field);
+        kit.look.plate(&p, "field", field);
         let edit = egui::TextEdit::singleline(&mut self.amount)
             .font(Weight::Bold.font(BODY))
             .text_color(TEXT)
@@ -487,7 +487,7 @@ impl Planner {
                 next = self.change();
             }
         }
-        kit.look.plate(ui.painter(), "sunk", top);
+        kit.look.plate(ui.painter(), "field", top);
         fine::lens(ui.painter(), top.left_center() + vec2(18.0, 0.0));
         if self.search.is_empty() {
             let at = top.left_center() + vec2(36.0, 0.0);

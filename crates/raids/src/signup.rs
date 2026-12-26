@@ -1,4 +1,4 @@
-use crate::state::{Hour, Raid, Team, LONGEST_AHEAD};
+use crate::state::{Away, Hour, Late, Raid, Team, LONGEST_AHEAD};
 use crate::{Outcome, People, RaidId, Raids, Rules, Side};
 use ff_api::{PlayerId, Refusal, TeamId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -284,15 +284,17 @@ impl Raids {
     }
 
     /// The team played on one more day.
-    pub fn day_played(&mut self, team: TeamId) {
-        if let Some(team) = self.teams.get_mut(&team) {
+    pub fn day_played(&mut self, team_id: TeamId) {
+        if let Some(team) = self.teams.get_mut(&team_id) {
             team.bonus_days = team.bonus_days.saturating_sub(1);
         }
+        self.late.values_mut().filter(|l| l.team == team_id).for_each(|l| l.days = l.days.saturating_sub(1));
+        self.late.retain(|_, l| l.days > 0);
     }
 
     /// Ends a raid for this side's team. `time` is false when it was called off: then it was
     /// as if there had been none.
-    pub(crate) fn account(&mut self, rules: &Rules, raid: &Raid, time: bool) -> bool {
+    pub(crate) fn account(&mut self, rules: &Rules, id: RaidId, raid: &Raid, time: bool) -> bool {
         let raiding = raid.side == Side::Raiding {};
         let also_out = self.raids.values().any(|r| r.team == raid.team && r.side == Side::Raiding {});
         let Some(team) = self.teams.get_mut(&raid.team) else { return false };
@@ -305,8 +307,16 @@ impl Raids {
         if counted {
             // Who stayed at home the whole hour earns nothing, unless there was nobody to raid.
             if raiding {
-                let attacked = raid.went.intersection(&raid.attacked).count() as u64;
-                team.reward(rules, rules.bonus(raid.active, raid.went.len() as u64, attacked));
+                let (went, attacked) = (raid.went.clone(), raid.attacked.clone());
+                let days = rules.leave_bonus_days.min(255) as u8;
+                let all = Late { team: raid.team, active: raid.active, went, attacked, days };
+                team.reward(rules, all.bonus(rules));
+                // Whoever is still over there may have attacked, and nobody here knows yet.
+                let open =
+                    |(p, a): (&PlayerId, &Away)| a.raid == id && all.went.contains(p) && !all.attacked.contains(p);
+                if days > 0 && self.away.iter().any(open) {
+                    self.late.insert(id, all);
+                }
             } else if !also_out && team.went_out != raid.hour {
                 team.reward(rules, rules.leave_bonus_pct);
             }
@@ -318,7 +328,36 @@ impl Raids {
     }
 }
 
+impl Late {
+    pub(crate) fn bonus(&self, rules: &Rules) -> u64 {
+        rules.bonus(self.active, self.went.len() as u64, self.went.intersection(&self.attacked).count() as u64)
+    }
+}
+
 impl Team {
+    /// The bonus of a raid that was over `Rules::leave_bonus_days - days` played days ago turns out bigger.
+    pub(crate) fn reward_late(&mut self, pct: u64, days: u8) {
+        let pct = pct.min(255) as u8;
+        if pct == 0 {
+            return;
+        }
+        if pct > self.bonus_pct || self.bonus_days == 0 {
+            (self.bonus_pct, self.bonus_days) = (pct, days);
+        } else if pct == self.bonus_pct {
+            self.bonus_days = self.bonus_days.max(days);
+        }
+    }
+
+    /// A bonus of `before` per cent was given that should have been `after`.
+    pub(crate) fn take_back(&mut self, before: u64, after: u64) {
+        if u64::from(self.bonus_pct) == before.min(255) {
+            self.bonus_pct = after.min(255) as u8;
+            if self.bonus_pct == 0 {
+                self.bonus_days = 0;
+            }
+        }
+    }
+
     /// A smaller bonus never prolongs a bigger one.
     fn reward(&mut self, rules: &Rules, pct: u64) {
         let pct = pct.min(255) as u8;

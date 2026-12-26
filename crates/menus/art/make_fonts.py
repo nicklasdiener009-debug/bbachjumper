@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Makes the letters of the menus from the ones in client/ui/fonts: figures of equal height and
-width where the font has them as a choice, one weight of the title font, and only the signs
-that European languages need. Both are under the OFL, which stays beside them.
+width where the font has them as a choice, and only the signs that European languages need. It is
+under the OFL, which stays beside them. The letters of the names are made by `make_fell.py`.
 
     python3 crates/menus/art/make_fonts.py      needs fonttools"""
 from pathlib import Path
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
-from fontTools.varLib import instancer
 
 HERE = Path(__file__).parent
 FROM = HERE / "../../../client/ui/fonts"
@@ -44,6 +43,4 @@ def save(font, name):
 
 for weight in ("Regular", "Medium", "Bold"):
     save(figures(TTFont(FROM / f"AlegreyaSans-{weight}.ttf")), f"text-{weight.lower()}.ttf")
-save(instancer.instantiateVariableFont(TTFont(FROM / "GrenzeGotisch.ttf"), {"wght": 560}), "title.ttf")
-for licence in ("AlegreyaSans-OFL.txt", "GrenzeGotisch-OFL.txt"):
-    (HERE / licence).write_bytes((FROM / licence).read_bytes())
+(HERE / "AlegreyaSans-OFL.txt").write_bytes((FROM / "AlegreyaSans-OFL.txt").read_bytes())

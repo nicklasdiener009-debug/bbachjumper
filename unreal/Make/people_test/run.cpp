@@ -177,6 +177,10 @@ static int ToldWell()
 	if (Now.What != Does::Repairing || std::abs(Now.For - 0.25) > 1e-9 || std::abs(Now.LookUp - Pi / 6) > 1e-5f || Now.InHand != 12 || Now.At != 99) { return 21; }
 	Is.doing = 4;
 	if (!Told(Is, 5.25).bCarries || Told(Is, 4).For != 0) { return 22; }
+	Is.doing = FF_CHOPPING;
+	const Does Chops = Told(Is, 5.25).What;
+	Is.doing = FF_MINING;
+	if (Chops != Does::Chopping || Told(Is, 5.25).What != Does::Mining) { return 25; }
 	Is.doing = 1000;
 	if (Told(Is, 5.25).What != Does::Nothing) { return 23; }
 	return std::abs(LooksUp(-45.0f) + Pi / 4) < 1e-5f ? 0 : 24;
@@ -522,7 +526,7 @@ static int Owned(const Moves& M, float Rate)
 			Hands_.Go(S.Seconds, bWaits, Speed, bJumps && T < 0.8f ? 4 - 10 * T : 0, !(bJumps && T < 0.8f) && !bSwimming, bSwimming);
 			S.Own = Hands_;
 			Body.Step(S);
-			Hammers |= int(Body.HasHammer()) << (bSwimming && T > 1 ? 1 : 0);
+			Hammers |= int(Body.Holds() == HandTool::Hammer) << (bSwimming && T > 1 ? 1 : 0);
 			for (int K = 0; K < 2; ++K)
 			{
 				const auto& A = M.Arm[K];

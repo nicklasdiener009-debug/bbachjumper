@@ -266,6 +266,18 @@ impl Raid {
     }
 }
 
+wire_struct! {
+    /// A raid of ours that is over and has brought its bonus, while raiders are still on the way home.
+    pub struct Late {
+        pub team: TeamId,
+        pub active: u8,
+        pub went: BTreeSet<PlayerId>,
+        pub attacked: BTreeSet<PlayerId>,
+        /// Played days for which its bonus still lasts.
+        pub days: u8,
+    }
+}
+
 /// All raids of this world and what teams remember of them.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Raids {
@@ -280,6 +292,8 @@ pub struct Raids {
     pub(crate) away: BTreeMap<PlayerId, Away>,
     /// Stolen parts that can't be given away yet, and until when.
     pub(crate) bound: BTreeMap<u64, u64>,
+    /// Not in `write`: the world keeps it beside the trips, see [`Raids::late`].
+    pub(crate) late: BTreeMap<RaidId, Late>,
 }
 
 impl Raids {
@@ -310,12 +324,24 @@ impl Raids {
             opened: Wire::get(r)?,
             away: Wire::get(r)?,
             bound: Wire::get(r)?,
+            late: BTreeMap::new(),
         };
         if raids.sound(now) {
             Ok(raids)
         } else {
             Err(Bad::Value)
         }
+    }
+
+    /// Raids that are over while some of their raiders are not back yet.
+    pub fn late(&self) -> &BTreeMap<RaidId, Late> {
+        &self.late
+    }
+
+    /// After `read`. What can't be is left out.
+    pub fn set_late(&mut self, mut late: BTreeMap<RaidId, Late>) {
+        late.retain(|_, l| l.days > 0 && self.teams.contains_key(&l.team));
+        self.late = late;
     }
 
     pub(crate) fn sound(&self, now: u64) -> bool {

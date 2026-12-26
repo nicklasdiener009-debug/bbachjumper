@@ -1,5 +1,5 @@
 use crate::{Arrival, Barter, DepositId, EntityId, Filter, PlayerId, PortRef, RouteStop, Size, TeamId, TripId};
-use ff_base::{wire_enum, Bad, Pos, Reader, Wire};
+use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, Wire};
 use ff_content::{ClockId, Guild, ItemId, MachineId, RecipeId, StageId, StructureId, Trade, TransportId, UnlockId};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -353,6 +353,23 @@ wire_enum! {
         /// Told to a round before a group of this team is admitted: the kinds of things that its players have asked
         /// for at the gate, as the loot tables count them, from 1.
         34 TeamWants { team: TeamId, kinds: Vec<u8> },
+        /// What a raider of this world did in the other one, as the ledger has it from there. It comes just before
+        /// `TripEnded`. Heard twice, it counts once.
+        35 RaidedThere { trip: TripId, deeds: Deeds },
+        36 NeverWent { trip: TripId },
+    }
+}
+
+wire_struct! {
+    /// What a raider did on a trip to another world. That world says so when it closes the trip, never a client.
+    #[derive(Copy, Default)]
+    pub struct Deeds {
+        /// They really attacked the base, and did not just stand outside.
+        pub attacked: bool,
+        /// They fell, or their body was taken for lost, while the raid went on: they are out of it.
+        pub fell: bool,
+        /// Pieces of wall that broke under their blow.
+        pub walls: u32,
     }
 }
 

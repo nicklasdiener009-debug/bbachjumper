@@ -852,7 +852,8 @@ pub fn woods(content: Content) -> Script {
     s
 }
 
-/// A raid from another world with its raider in it. The content lets a new team raid.
+/// A raid from another world with its raider in it, and one of this world who is still on the way back from a raid
+/// that is over. The content lets a new team raid.
 pub fn guests(content: Content) -> Script {
     use ff_api::{RaidSide, TripId};
     let mut s = Script::new(content.clone());
@@ -876,6 +877,18 @@ pub fn guests(content: Content) -> Script {
         s.server(ServerCommand::VisitRaid { raid: 7, name: name.into(), trip, goods });
     }
     assert_eq!(s.game.world.guests().here.len(), 2);
+    // Bea raids a third world, and home has just heard what she did there.
+    let side = RaidSide::Raiding {};
+    s.server(ServerCommand::RaidOpens { raid: 8, hour: 500_000, team: TeamId(0), side, raiders });
+    s.act(bea, PlayerCommand::Cross { raid: 8 });
+    s.server(ServerCommand::Depart { player: bea, home: 1, host: 3 });
+    let trip = s.game.world.trips().unwrap().away(bea).unwrap().trip;
+    s.server(ServerCommand::TripOpened { trip });
+    s.run(300 * STEPS_PER_SECOND);
+    s.server(ServerCommand::RaidCloses { raid: 8, called_off: false });
+    let deeds = ff_api::Deeds { attacked: true, fell: false, walls: 3 };
+    s.server(ServerCommand::RaidedThere { trip, deeds });
+    assert_eq!(s.game.world.raids().late().len(), 1);
     let help = s.game.world.village_view(TeamId(1));
     assert!(help.goods.iter().any(|g| g.begun) && !help.rest.is_empty(), "goods made for a small team");
     s.run(3);

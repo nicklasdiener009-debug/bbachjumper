@@ -21,7 +21,7 @@ pub use alarms::{Alarm, Beating, Sign, Standing, Tool, Trick};
 pub use host::{Blow, Visit, WallNow};
 pub use rules::Rules;
 pub use signup::{Asking, Opening};
-pub use state::{KeyPart, Outcome, RaidId, Raids, HOURS_PER_DAY};
+pub use state::{KeyPart, Late, Outcome, RaidId, Raids, HOURS_PER_DAY};
 pub use walls::Walls;
 
 pub use ff_api::RaidSide as Side;

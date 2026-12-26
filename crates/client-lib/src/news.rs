@@ -49,7 +49,11 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::RaidStarted { .. } => json!({"what": "raiding"}),
         Event::RaidEnded { counted, .. } => json!({"what": if *counted { "raid_over" } else { "raid_void" }}),
         Event::WallAttacked { structure } => json!({"what": "wall_attacked", "at": place(client, *structure)}),
-        Event::WallBroken { structure } => json!({"what": "wall_broken", "at": place(client, *structure)}),
+        // Raiders are told of the walls they break, too: for them it is the way in.
+        Event::WallBroken { structure } => {
+            let foreign = client.building().get(*structure).is_some_and(|b| !ours(&b.team));
+            json!({"what": if foreign { "breach" } else { "wall_broken" }, "at": place(client, *structure)})
+        }
         Event::WallStands { structure } => json!({"what": "wall_stands", "at": place(client, *structure)}),
         Event::PartStolen { machine, item: id } => {
             json!({"what": "part_stolen", "item": item(id), "at": place(client, *machine)})

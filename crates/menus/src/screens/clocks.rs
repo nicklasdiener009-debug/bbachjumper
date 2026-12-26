@@ -132,7 +132,7 @@ fn bonuses(ui: &mut Ui, kit: &Kit, c: &Value) -> Option<usize> {
     for (n, key) in (1..).zip(["deep_strike", "light_hour", "road_hour", "long_watch"]) {
         let does = kit.words.with(&format!("clocks.bonus.{key}"), &[("n", &number("strength_pct"))]);
         let wide = vec2(ui.available_width() - 14.0, 34.0);
-        let kind = if n == now { Kind::Main } else { Kind::Plain };
+        let kind = if n == now { Kind::Chosen } else { Kind::Plain };
         if ui.push_id(key, |ui| kit.button(ui, &does, kind, here && pays && n != now, wide).clicked()).inner {
             chosen = Some(n);
         }

@@ -6,7 +6,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 |---|---|---|---|
 | Content data | project structure now, content data later | [content-format/](../../tools/content-format/FORMAT.md) | 1 |
 | Commands, events, letters | simulation core | `crates/api/` | 2 |
-| Messages | networking and server | `crates/protocol/` | 163 |
+| Messages | networking and server | `crates/protocol/` | 168 |
 | Save file and action log | saving and loading | `crates/save/` | 1 |
 | Trips and ledger | raiding and defence | `crates/trips/`, `crates/ledger/` | 1 |
 | Lobby | networking and server | `crates/lobby/` | 1 |
@@ -39,7 +39,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 |---|---|
 | Session | Started {epoch}, Join {name, team}, Leave {player} |
 | Clock | HourAhead {hour, in ticks}, RaidOpens {raid, hour, team, side, raiders}, NoRaid {team, hour}, RaidCloses {raid, called off}, MatchHere {hour}, RoundEnds |
-| Trips | Depart {player, home, host}, TripOpened {trip}, TripEnded {trip, goods}, OpenRound {size}, Admit {group}, TurnAway {trip}, Settled {trip}, CarryPieces {trip, pieces} |
+| Trips | Depart {player, home, host}, TripOpened {trip}, TripEnded {trip, goods}, OpenRound {size}, Admit {group}, TurnAway {trip}, Settled {trip}, CarryPieces {trip, pieces}, RaidedThere {trip, what the raider did in the other world} |
 
 `Started` carries only the epoch: build and content hash stand in the heads of save and log. A name has 1 to 24 characters. Player number 0 is never given out: in the log it stands for the server.
 
@@ -249,6 +249,7 @@ The ledger keeps one line per trip and never forgets what was brought:
 
     open ──► closed      with the items that come home
          ├─► cancelled   the host never let the player in; everything comes back
+         ├─► raided      closed by a raided world, with what the raider did there as well
          └─► void        the host is lost for good; what the trip still owns comes back
 
 A line leaves `open` once and never changes again. A known id with other contents is refused, and so is a known hand-over number.
@@ -317,7 +318,7 @@ Decided by the person: each team decides for itself. It signs up for the next fu
 
 **If the lobby is down**, running raids and rounds go on. Only new matches wait. Trips between two servers wait too: the lobby keeps their ledger.
 
-**Raids between servers** (`ff-server --lobby ADDRESS#FINGERPRINT`, `ff-lobby DIR`; the server prints its line for `DIR/worlds`). The raider's `Cross` in the home world, then `Depart`. The home server tells the lobby who crosses (`Cross {trip, raid, name, ticket hash}`), opens the trip in the lobby's ledger (`Ledger {request}`), and gives the raider at its door the message `Abroad {address, ticket}`. The other server asks `Visitors`, lets in who shows the ticket (log entry `Visit`, with the ledger's goods), and closes the trip when they leave; home then takes what the ledger says. The address handed on is where the server listens, or what `--found-at` says: needed when it listens on 0.0.0.0 or behind a router. A visitor who can't come in any more has the trip cancelled. A raider whom the other server never gets comes home when that raid is over.
+**Raids between servers** (`ff-server --lobby ADDRESS#FINGERPRINT`, `ff-lobby DIR`; the server prints its line for `DIR/worlds`). The raider's `Cross` in the home world, then `Depart`. The home server tells the lobby who crosses (`Cross {trip, raid, name, ticket hash}`), opens the trip in the lobby's ledger (`Ledger {request}`), and gives the raider at its door the message `Abroad {address, ticket}`. The other server asks `Visitors`, lets in who shows the ticket (log entry `Visit`, with the ledger's goods), and closes the trip when they leave; home then takes what the ledger says. When they attacked, fell or broke a wall, it closes it with `CloseRaid` instead, and home hears of that in `RaidedThere` just before `TripEnded`. Update the lobby before the servers. The address handed on is where the server listens, or what `--found-at` says: needed when it listens on 0.0.0.0 or behind a router. A visitor who can't come in any more has the trip cancelled. A raider whom the other server never gets comes home when that raid is over.
 
 **Stolen part.** `Steal` takes the key part out of a machine's highest tier. The machine keeps running one tier lower from the next tick on, and what it had inside stays inside. At most one part per machine is missing at a time*. `PlacePart` restores the tier.
 
@@ -327,7 +328,7 @@ Decided by the person: each team decides for itself. It signs up for the next fu
 
 | To | Message | Answer |
 |---|---|---|
-| ledger | Open {trip, player, host, items, content hash}, Cancel {trip}, HandOver {epoch, number, from, to or host, items}, Close {trip, items}, Shut {} (nobody comes here any more), Void {host} (operator) | the line as it now stands, or for a hand-over yes or no; a refusal: unknown, not yours, ended otherwise or other contents, too old, invalid, host lost (`crates/protocol/src/ledger.rs`) |
+| ledger | Open {trip, player, host, items, content hash}, Cancel {trip}, HandOver {epoch, number, from, to or host, items}, Close {trip, items}, CloseRaid {trip, items, attacked, fell, walls broken}, Shut {} (nobody comes here any more), Void {host} (operator) | the line as it now stands, or for a hand-over yes or no; a refusal: unknown, not yours, ended otherwise or other contents, too old, invalid, host lost (`crates/protocol/src/ledger.rs`) |
 | ledger | Get {trip}, ListFor {world, since} | lines |
 | lobby | Teams {hour, list}, Confirm {match}, Queue {size, group, content hash}, Unqueue | match, round address, or "nobody found" |
 

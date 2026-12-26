@@ -5,13 +5,9 @@
 
 DEFINE_LOG_CATEGORY(LogFFMenus);
 
-FFFMenusLibrary::~FFFMenusLibrary()
-{
-	if (Handle)
-	{
-		FPlatformProcess::FreeDllHandle(Handle);
-	}
-}
+// Never freed, not even when it doesn't fit: it is the same library that FFLink plays with, and on Windows one
+// free here took it away under the running game, which then crashed as it closed.
+FFFMenusLibrary::~FFFMenusLibrary() = default;
 
 FString FFFMenusLibrary::Load()
 {
@@ -49,7 +45,6 @@ FString FFFMenusLibrary::Load()
 	}
 	if (!Wrong.IsEmpty())
 	{
-		FPlatformProcess::FreeDllHandle(Opened);
 		return TEXT("The game's library doesn't fit the menus: ") + Wrong;
 	}
 	Handle = Opened;
