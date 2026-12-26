@@ -51,6 +51,7 @@ namespace
 			{TEXT("go_home"), EKeys::Period},
 			{TEXT("weapon"), EKeys::F},
 			{TEXT("call_horse"), EKeys::N},
+			{TEXT("eat"), EKeys::F2, TEXT("eat")},
 			{TEXT("use_skill"), EKeys::I},
 			{TEXT("photo"), EKeys::F9},
 		};

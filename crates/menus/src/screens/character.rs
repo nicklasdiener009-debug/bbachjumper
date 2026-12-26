@@ -40,7 +40,6 @@ impl Character {
         let figure = cut_left(&mut room, whole * 0.36);
         room.min.x += 24.0;
         let side = cut_right(&mut room, whole * 0.24);
-        kit.look.plate(ui.painter(), "sunk", figure);
         let on = kit.look.bust.place(figure.shrink(6.0));
         crate::fine::glow(ui.painter(), on.center(), on.size() * 0.62, GOLD.gamma_multiply(0.16));
         kit.look.bust.paint(ui.painter(), on, self.look, [0; 3], 1.0);
