@@ -1,6 +1,6 @@
 //! Turns a question into an answer. `README.md` lists them.
 
-use crate::catalogue::{Knack, BRANCHES};
+use crate::catalogue::{Knack, Region, BRANCHES};
 use crate::start::Start;
 use crate::{
     count, line, plan, process, Amount, Catalogue, Clock, ClockState, Game, Open, Setup, Standing, Transport, Wish,
@@ -185,7 +185,10 @@ impl Screens {
             let digs: Vec<_> =
                 digs.into_iter().filter(|i| self.all.stage_order(&self.all.items[*i].stage) <= last).collect();
             let burns: Vec<_> = m.fuels.iter().map(|f| &f.item).collect();
-            let facts = json!({"size_cm": m.size_cm, "power_kw": m.power_w / 1000.0, "gives_kw": m.generates_w / 1000.0,
+            let favours = |r: &Region| r.favours.as_ref().filter(|f| f.machines.contains(&m.id)).map(|f| f.speed_pct);
+            let good =
+                self.all.regions.iter().find_map(|(id, r)| favours(r).map(|pct| json!({"region": id, "pct": pct})));
+            let facts = json!({"good_ground": good, "high": m.high.as_ref().map(|h| json!({"m": h.from_m, "pct": h.speed_pct})), "size_cm": m.size_cm, "power_kw": m.power_w / 1000.0, "gives_kw": m.generates_w / 1000.0,
                 "per_min": m.extract_per_min, "slots": m.slots, "tank_l": m.tank_l, "makes": makes, "digs": digs, "burns": burns});
             add(group, "machine", "machine", &m.id, open.machines.contains(&m.id), &m.build_cost, facts);
         }

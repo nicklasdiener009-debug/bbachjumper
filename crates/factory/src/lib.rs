@@ -56,7 +56,7 @@ pub use site::takes;
 use ff_api::{EntityId, Filter, PortRef, Refusal, SiteChange, SiteId, Stack};
 use ff_base::{Bad, Reader};
 use ff_content::{Amounts, Content, Guild, ItemId, Machine, MachineId, RecipeId, Tier};
-pub use node::Aid;
+pub use node::{Aid, MOST_WATER};
 use node::{Grade, Kind, Slots};
 use site::{Built, Site};
 use std::collections::BTreeMap;
@@ -349,13 +349,19 @@ impl Factory {
         }
     }
 
-    /// What a machine that works gets from outside; `None` for everything else.
+    /// What a machine that works, or one that the wind or a river drives, gets from outside; `None` for everything else.
     pub fn aid(&self, entity: EntityId) -> Option<Aid> {
         let site = self.site_of(entity)?;
         match site.built.get(&entity)? {
-            Built::Node(n) if matches!(site.nodes[*n].what, node::What::Works(_)) => Some(site.nodes[*n].aid),
+            Built::Node(n) if site.nodes[*n].what.takes_aid() => Some(site.nodes[*n].aid),
             _ => None,
         }
+    }
+
+    /// How much of its water the river gives a water wheel or mill pond, in percent; `None` for all else.
+    pub fn water(&self, content: &Content, entity: EntityId) -> Option<u8> {
+        let site = self.site_of(entity)?;
+        site.water_of(content, site.node(entity).ok()?)
     }
 
     /// What is in the slots of a machine: tool, drive, mount, then three for speed parts.

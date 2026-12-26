@@ -778,6 +778,8 @@ fn worlds_are_played_again_and_only_those_of_friends_forgotten() {
     p.click("Close");
     assert!(p.menus.place_of("The old mill").is_some());
     p.click("Leave");
+    assert_eq!(p.wants(), vec![], "asked first");
+    p.click("Yes, leave");
     assert_eq!(p.wants(), vec![Want::Leave]);
     assert!(p.menus.is_open());
 }
@@ -944,6 +946,7 @@ fn settings_change_at_once_and_show_only_what_works() {
     assert_eq!(p.wants(), vec![Want::Set { what: "view".into(), to: json!(119.0) }]);
 
     p.click("Leave the game");
+    p.click("Yes, leave");
     assert_eq!(p.wants(), vec![Want::Leave]);
 }
 
@@ -1343,4 +1346,83 @@ fn the_list_of_a_thing_takes_the_keyboard_and_closes_by_itself() {
     p.mouse(pos2(640.0, 60.0), false);
     p.rest();
     assert!(p.menus.place_of("Show what it makes").is_none());
+}
+
+/// What the start screen and the settings show: players name it when something is wrong.
+#[test]
+fn the_version_has_words() {
+    let p = Player::new();
+    let words = ff_menus::words::Words::new(p.door.ask(&json!({"ask": "catalogue"})));
+    assert!(words.with("kit.version", &[("n", "1.2.3")]).ends_with("1.2.3"));
+}
+
+#[test]
+fn leaving_waits_for_a_yes() {
+    let mut p = Player::new();
+    p.open(Screen::Settings);
+    // Escape and the button say no, and the settings are still there.
+    p.click("Leave the game");
+    assert!(p.menus.place_of("Stay here").is_some());
+    p.frame(vec![escape()]);
+    p.rest();
+    assert!(p.menus.place_of("Stay here").is_none());
+    p.click("Leave the game");
+    p.click("Stay here");
+    assert_eq!(p.wants(), vec![]);
+    // What lies under the question takes nothing.
+    p.click("Leave the game");
+    p.click("Credits");
+    assert!(p.menus.place_of("Back").is_none());
+    p.click("Yes, leave");
+    assert_eq!(p.wants(), vec![Want::Leave]);
+}
+
+#[test]
+fn a_controller_turns_tabs_and_closes_pages() {
+    let mut p = Player::new();
+    p.open(Screen::Health);
+    p.menus.wants();
+    for (button, page) in [("Gamepad_RightShoulder", "Screen.Gear"), ("Gamepad_LeftShoulder", "Screen.Health")] {
+        assert!(p.menus.pressed(button));
+        assert!(p.menus.wants().contains(&Want::Sound(page)), "{button}");
+        p.rest();
+    }
+    assert!(p.menus.pressed("Gamepad_Special_Right"));
+    assert!(!p.menus.is_open());
+    // During play nothing of it is for the menus.
+    assert!(!p.menus.pressed("Gamepad_RightShoulder"));
+}
+
+#[test]
+fn a_controller_writes_with_letters_to_point_at() {
+    let mut p = at_the_start(false);
+    p.menus.set_pad(true);
+    p.click("Start a world");
+    assert!(p.menus.place_of("Capitals").is_none());
+    p.click("Such as Copper Valley");
+    assert!(p.menus.place_of("Capitals").is_some(), "a press on a field brings them up");
+    for letter in ["Capitals", "M", "I", "L", "X", "Delete", "Space"] {
+        p.click(letter);
+    }
+    // Another field takes them along.
+    p.click("How friends see you");
+    p.click("A");
+    // Back puts only the letters away.
+    p.frame(vec![escape()]);
+    p.rest();
+    assert!(p.menus.place_of("Capitals").is_none());
+    assert!(p.menus.place_of("Begin").is_some(), "the page is still there");
+    p.click("Begin");
+    assert_eq!(p.door.0.start.book.worlds.first().map(|w| w.name.clone()).as_deref(), Some("MIL"));
+}
+
+#[test]
+fn no_key_moves_onto_the_controller() {
+    let mut p = Player::new();
+    p.menus.set(Default::default(), some_keys());
+    p.open(Screen::Settings);
+    assert!(p.menus.change_key("jump"));
+    assert!(p.menus.pressed("Gamepad_FaceButton_Left"));
+    p.rest();
+    assert_eq!(p.wants(), vec![]);
 }

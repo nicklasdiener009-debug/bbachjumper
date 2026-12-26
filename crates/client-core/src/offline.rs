@@ -93,9 +93,18 @@ impl Offline {
         for _ in 0..view.walker.steps(microseconds) {
             while let Some((number, command)) = self.waiting.pop_front() {
                 let act = Doing::of(&command);
-                let done = self.run(view, command);
+                let done = self.run(view, command.clone());
                 if let (Ok(()), Some((doing, at))) = (&done, act) {
+                    let drinks = |item| view.content.fare(item).is_some_and(|f| f.drink);
+                    let doing = match command {
+                        PlayerCommand::Eat { item } if drinks(item) => Doing::Drinking {},
+                        _ => doing,
+                    };
                     self.show_act(view, doing, at);
+                    view.does.in_hand = match command {
+                        PlayerCommand::Eat { item } | PlayerCommand::Treat { item, .. } => Some(item),
+                        _ => None,
+                    };
                 }
                 view.notes.push(done.map_or_else(|why| Note::Refused { number, why }, |()| Note::Done { number }));
             }
@@ -120,9 +129,13 @@ impl Offline {
     fn show_act(&mut self, view: &mut View, doing: Doing, at: Option<EntityId>) {
         let tick = self.step / STEPS_PER_TICK;
         let newest = (doing == Doing::Building {}).then(|| EntityId(self.next_entity - 1));
-        let since = if view.does.doing == doing && tick < self.act_ends { view.does.since } else { tick };
+        let since = if view.does.doing == doing && tick < self.act_ends && doing.takes() == ONE_ACT_TICKS {
+            view.does.since
+        } else {
+            tick
+        };
         view.does = BodyNews { doing, since, at: at.or(newest), ..view.does };
-        self.act_ends = tick + ONE_ACT_TICKS;
+        self.act_ends = tick + doing.takes();
     }
 
     fn run(&mut self, view: &mut View, command: PlayerCommand) -> Result<(), Refusal> {
@@ -159,7 +172,7 @@ impl Offline {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::Arrange { entity, order })
             }
-            PlayerCommand::Arrange { entity: None, .. } => return Ok(()),
+            PlayerCommand::Arrange { entity: None, .. } | PlayerCommand::SplitStack { .. } => return Ok(()),
             PlayerCommand::SetRank { entity, rank } => {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::SetRank { entity, rank })
@@ -244,6 +257,7 @@ impl Offline {
             | PlayerCommand::Repair { .. }
             | PlayerCommand::Quench { .. }
             | PlayerCommand::Release { .. }
+            | PlayerCommand::Sluice { .. }
             | PlayerCommand::Raise { .. }
             | PlayerCommand::UseHomingStone {}
             // Nor is there anybody to fight.
@@ -293,6 +307,7 @@ impl Offline {
         );
         for outcome in outcomes {
             view.notes.push(Note::Event(match outcome {
+                Outcome::Burnt { .. } => continue,
                 Outcome::Down { entity, rider } => {
                     if let Some((_, pos)) = rider {
                         view.walker.put(pos);
@@ -326,12 +341,19 @@ impl Offline {
                 let done = animals.mount(entity, who, &|_| true, &*land, &(&*land, &view.building));
                 if let (Ok(_), Some(m)) = (&done, animals.get(entity)) {
                     view.walker.put(m.pos);
-                    let limits = animals.limits(&c, m.kind).paced(animals.traits(entity).pace);
+                    let mut limits = animals.limits(&c, m.kind).paced(animals.traits(entity).pace);
+                    let carried: Vec<_> = m.luggage.items().collect();
+                    if ff_animals::cold(&c, m.kind, &carried) {
+                        limits = limits.cold();
+                    }
                     view.walker.riding = Some(Riding { entity, gait: m.gait, limits, seat: None });
                 }
                 done.map(|_| ())
             }
             PlayerCommand::Dismount {} => {
+                if animals.aloft(&c, me, &*land, &(&*land, &view.building)) {
+                    return Some(Err(Refusal::NotPossibleHere {}));
+                }
                 animals.dismount(me, &*land, &(&*land, &view.building)).map(|pos| view.walker.put(pos))
             }
             PlayerCommand::Take { entity, item, amount } => {

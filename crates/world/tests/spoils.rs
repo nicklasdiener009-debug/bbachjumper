@@ -111,6 +111,20 @@ fn no_chest_holds_goods_that_the_team_has_yet_to_learn() {
 }
 
 #[test]
+fn a_chest_with_nothing_left_is_told_as_open() {
+    let (mut w, [ada, _]) = round(7, ["settlement", "windows"], |_, _| true);
+    let (chest, at, _) = w.chests(ada, u64::MAX).next().unwrap();
+    let open = |w: &World| w.emptied_round_chests(at, 100).collect::<Vec<_>>();
+    assert!(open(&w).is_empty(), "sealed");
+    let inside = seen(&w, ada)[&chest].clone();
+    for (n, stack) in inside.iter().enumerate() {
+        take(&mut w, ada, chest, *stack).unwrap();
+        assert_eq!(open(&w).is_empty(), n + 1 < inside.len(), "shut while something is left");
+    }
+    assert_eq!(open(&checked(&w)), [at]);
+}
+
+#[test]
 fn another_round_holds_other_things() {
     let what = |seed| {
         let (w, [ada, _]) = round(seed, ["walls", "walls"], |_, _| true);

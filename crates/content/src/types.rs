@@ -155,6 +155,14 @@ pub struct Warmth {
     pub hot_pct: u32,
 }
 
+/// A windmill that turns better up on the hills.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct High {
+    pub from_mm: i32,
+    /// So much more force from there on up.
+    pub speed_pct: u32,
+}
+
 /// A machine that is faster beside others that are at work.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Neighbours {
@@ -214,6 +222,7 @@ pub struct Machine {
     pub floods: Option<Flood>,
     pub warms: Option<Warmth>,
     pub neighbours: Option<Neighbours>,
+    pub high: Option<High>,
     /// Speed and the power it takes, both in percent and rising, with 100 and 100 among
     /// them. In between it goes in straight lines. Empty: it has only one speed.
     pub speed_curve: Vec<(u32, u32)>,
@@ -264,6 +273,10 @@ pub enum TransportKind {
     Skiff,
     /// A clockwork hound: it walks by itself and carries a little.
     Hound,
+    /// A wagon that a player drives, moved by a fire that burns what it carries.
+    SteamWagon,
+    /// Flies, on fuel like the steam wagon.
+    Airship,
 }
 
 impl Machine {
@@ -313,6 +326,8 @@ pub struct Transport {
     pub slots: u16,
     /// Prefers one of its sides.
     pub priority: bool,
+    /// Of a steam wagon: what it burns, and how long one piece drives it.
+    pub fuels: Vec<Fuel>,
     /// Junctions without ports in the data get the usual ones: see `load.rs`.
     pub ports: Vec<Port>,
     /// Millimetres; only junctions have a body of their own.
@@ -429,6 +444,14 @@ pub enum Condition {
         machine: MachineId,
         item: ItemId,
     },
+}
+
+/// A country of the world. The machines that go well on its ground run faster there.
+#[derive(Clone, Debug)]
+pub struct Region {
+    pub id: String,
+    pub favours: Vec<MachineId>,
+    pub speed_pct: u32,
 }
 
 /// A stopped guild clock in the world. A team mends it with `goods`; then it helps
@@ -567,6 +590,7 @@ pub struct Content {
     pub stages: Vec<Stage>,
     pub unlocks: Vec<Unlock>,
     pub clocks: Vec<Clock>,
+    pub regions: Vec<Region>,
     pub finds: Vec<FindKind>,
     pub calls: Vec<CallKind>,
     /// What a player can put into the slots of a machine, by item.

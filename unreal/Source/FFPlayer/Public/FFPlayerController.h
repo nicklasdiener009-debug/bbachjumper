@@ -113,6 +113,7 @@ private:
 	void TakePicture();
 	FFFWish FromAct(double Seconds);
 	/// Adds the steps and turns towards the nearest tree, up to arm's reach of it.
+	void GoToBeast(const FfFrame& Frame, double Seconds, FFFWish& Wish);
 	void GoToTree(const UFFLinkSubsystem& Game, const FfFrame& Frame, double Seconds, FFFWish& Wish);
 	void PutEyes(const FVector& Place, const FRotator& Way);
 	UFFLinkSubsystem* Link() const;
@@ -153,6 +154,8 @@ private:
 	bool bTalks = false;
 	FFFAct Script;
 	double ActTime = 0.0;
+	/// Where the script's first walk to a place began, in metres: east, north.
+	TOptional<FVector2D> ActFrom;
 	/// The foot of the tree the script goes to, in metres: east, up, north. And how thick it is.
 	TOptional<FVector> Tree;
 	double TreeWide = 0.0;

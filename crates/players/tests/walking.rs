@@ -332,6 +332,13 @@ fn up_and_down_a_ladder() {
     assert_eq!((foot.z, foot.y > 0), (700, true), "{foot:?}");
     let higher = go(&built, 127, 120);
     assert_eq!((higher.y - foot.y, higher.z), (2400, 700));
+    // Whoever hangs there holds this ladder, for the picture; a step beside it, none.
+    assert_eq!(ff_players::on_ladder(higher, &Slope(0), &built), Some(ladder));
+    assert_eq!(ff_players::on_ladder(Pos::new(900, higher.y, 700), &Slope(0), &built), None);
+    assert_eq!(ff_players::on_ladder(Pos::new(0, higher.y, 0), &Slope(0), &built), None);
+    assert_eq!(ff_players::on_ladder(Pos::new(0, 4200, 1600), &Slope(0), &built), None);
+    // Who only stands at its foot doesn't hold it.
+    assert_eq!(ff_players::on_ladder(Pos::new(0, 0, 700), &Slope(0), &built), None);
     // Who lets go of the keys hangs there; who steps back goes down to the ground.
     assert_eq!(go(&built, 0, 60), higher);
     assert_eq!(go(&built, -127, 60), Pos::new(0, higher.y - 1200, 700));
@@ -476,4 +483,36 @@ fn nobody_is_caught_for_good_in_the_fold_of_a_gully() {
         p.distance(Pos::new(0, p.y, 0))
     });
     assert!(farthest.max().unwrap() > 3000);
+}
+
+/// Marsh on level ground, deep enough to sink in.
+struct Bog;
+impl Ground for Bog {
+    fn height(&self, _: i32, _: i32) -> i32 {
+        0
+    }
+    fn inside(&self, _: i32, _: i32) -> bool {
+        true
+    }
+    fn soft(&self, at: Pos) -> bool {
+        at.y < 60
+    }
+}
+
+#[test]
+fn a_marsh_slows_feet_and_boards_carry_them() {
+    let far =
+        |input, ground: &dyn Ground, solids: &dyn Solids, high| One::at(0, high, 0).go(input, 300, ground, solids).x;
+    let run = Input { sprint: true, ..EAST };
+    let hop = Input { jump: true, ..EAST };
+    let (none, boards) = (boxes(&[]), boxes(&[solid(-1000, 0, -1000, 80_000, 200, 2000)]));
+    // In percent, to the nearest one.
+    let part = |input| {
+        let plain = far(input, &Slope(0), &none, 0);
+        (far(input, &Bog, &none, 0) * 100 + plain / 2) / plain
+    };
+    assert_eq!([EAST, run].map(part), [75, 65]);
+    // Hopping is no way round it, and on a boardwalk nobody sinks.
+    assert!(part(hop) <= 76, "{}", part(hop));
+    assert_eq!(far(EAST, &Bog, &boards, 200), far(EAST, &Slope(0), &boards, 200));
 }

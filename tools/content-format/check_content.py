@@ -208,6 +208,7 @@ FIELDS = {
          "warms": record({"seconds": integer(1, 3600), "cold_pct": integer(10, 400), "hot_pct": integer(10, 400)}),
          "neighbours": record({"kinds": list_of(identifier, 1, unique=str), "speed_pct": integer(1, 90),
                                "most": integer(1, 4), "reach_cm": integer(0, 2000)}),
+         "high": record({"from_m": integer(1, 2000), "speed_pct": integer(1, 50)}),
          "generates_w": integer(1), "source": one_of("fuel", "water", "wind", "animal"),
          "fuels": list_of(record({"item": identifier, "duration_ms": duration},
                                  {"leaves": leftovers}), 1, unique=lambda f: f["item"]),
@@ -231,8 +232,8 @@ FIELDS = {
     "transports": record(
         {"id": identifier, "name": text, "stage": identifier,
          "kind": one_of("belt", "lift", "splitter", "merger", "sorter", "pipe",
-                        "pump", "shaft", "gearbox", "clutch", "cart", "rail", "boat", "mount", "hand_cart", "skiff", "hound",
-                        "pipe_cross", "post"),
+                        "pump", "shaft", "gearbox", "clutch", "cart", "rail", "boat", "mount", "hand_cart", "skiff",
+                        "pipe_cross", "post", "hound", "steam_wagon", "airship"),
          "build_cost": stacks},
         {**COMMON_OPT, "description": text,
          "cost_per_cm": integer(1), "per_min": integer(1),
@@ -240,6 +241,7 @@ FIELDS = {
          "max_length_cm": integer(1), "max_slope_pct": integer(0, 1000),
          "power_w": integer(1), "ports": ports, "slots": integer(1, 1000),
          "tank_l": integer(1), "speed_cm_per_s": integer(1),
+         "fuels": list_of(record({"item": identifier, "duration_ms": duration}), 1, unique=lambda f: f["item"]),
          "lift_cm": integer(1), "rules_per_exit": integer(1, 100), "priority": boolean}),
     "resources": record(
         {"id": identifier, "name": text, "item": identifier, "basic": boolean,
@@ -249,7 +251,8 @@ FIELDS = {
          "resources": list_of(record({"resource": identifier,
                                       "share_pct": integer(1, 100)}), 1,
                               unique=lambda r: r["resource"]),
-         "special": identifier}, COMMON_OPT),
+         "special": identifier},
+        {**COMMON_OPT, "favours": record({"machines": list_of(identifier, 1, unique=str), "speed_pct": integer(1, 50)})}),
     "stages": record(
         {"id": identifier, "name": text, "order": integer(1, 100),
          "planned_hours": integer(1, 1000), "delivery": stacks},
@@ -508,6 +511,8 @@ def check_links(data, problems):
         for field in ("warms", "neighbours"):
             if field in m and m["kind"] != "crafter":
                 problems.append(f"{where}: {field} is only for a crafter")
+        if "high" in m and m.get("source") != "wind":
+            problems.append(f"{where}: high is only for what the wind drives")
         if "warms" in m and m["warms"]["cold_pct"] >= m["warms"]["hot_pct"]:
             problems.append(f"{where}: warms needs cold_pct below hot_pct")
         for kind in m.get("neighbours", {}).get("kinds", ()):
@@ -571,11 +576,16 @@ def check_links(data, problems):
                     "merger": "per_min", "sorter": "per_min", "pipe": "litres_per_min",
                     "pump": "litres_per_min", "shaft": "max_power_w", "gearbox": "max_power_w", "clutch": "max_power_w",
                     "cart": "speed_cm_per_s", "rail": "speed_cm_per_s", "boat": "speed_cm_per_s",
-                    "mount": "speed_cm_per_s", "hand_cart": "speed_cm_per_s", "hound": "speed_cm_per_s"}
+                    "mount": "speed_cm_per_s", "hand_cart": "speed_cm_per_s",
+                    "hound": "speed_cm_per_s", "steam_wagon": "speed_cm_per_s", "airship": "speed_cm_per_s"}
     for t in data["transports"].values():
         where = f"transports/{t['id']}"
         if t["kind"] in need_by_kind and need_by_kind[t["kind"]] not in t:
             problems.append(f"{where}: a {t['kind']} needs {need_by_kind[t['kind']]}")
+        if (t["kind"] in ("steam_wagon", "airship")) != ("fuels" in t):
+            problems.append(f"{where}: fuels belong to a steam_wagon or airship, and they need them")
+        for fuel in t.get("fuels", ()):
+            ref(f"{where}.fuels", "items", fuel["item"])
         if t["kind"] == "pump" and not (t.get("litres_per_min", 0) >= 60 and "power_w" in t and "lift_cm" in t):
             problems.append(f"{where}: a pump needs litres_per_min from 60, power_w and lift_cm")
         if "per_min" in t and TICKS_PER_MIN % t["per_min"]:
@@ -612,6 +622,10 @@ def check_links(data, problems):
             ref(where, "resources", resource)
         if region["special"] not in have:
             problems.append(f"{where}: special {region['special']!r} is not among its resources")
+        for kind in region.get("favours", {}).get("machines", ()):
+            m = ref(f"{where}.favours", "machines", kind)
+            if m and m["kind"] not in ("crafter", "extractor"):
+                problems.append(f"{where}: favours only crafters and extractors, not {kind}")
         for missing in sorted(basics - have):
             problems.append(f"{where}: lacks the basic resource {missing}")
 

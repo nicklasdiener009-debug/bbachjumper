@@ -37,6 +37,7 @@ fn golden_values() {
     assert_eq!(land.ground(100_000, 0), Kind::Grass);
     assert_eq!(land.home_of(-100_000, 0), Some(0));
     assert_eq!(land.home_of(100_000, 0), None);
+    assert_eq!(land.country_of(100_000, 0), Some(0));
     let ore = map.deposits().next().unwrap().1;
     assert_eq!(content().resource(ore.resource).unwrap().id, "iron_ore_vein");
     assert_eq!(ore.pos.y, land.height(ore.pos.x, ore.pos.z));

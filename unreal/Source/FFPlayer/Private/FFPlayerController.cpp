@@ -437,7 +437,7 @@ void AFFPlayerController::PlayerTick(float DeltaTime)
 	if (bInControl && !Held && !bWalking && !bWatching && !bActing)
 	{
 		// The View button: a tap opens the bag, holding it the list of everything else.
-		constexpr double Held = 0.35;
+		constexpr double LongPress = 0.35;
 		if (WasInputKeyJustPressed(EKeys::Gamepad_Special_Left))
 		{
 			ViewHeld = 0.0;
@@ -447,9 +447,9 @@ void AFFPlayerController::PlayerTick(float DeltaTime)
 			ViewHeld += DeltaTime;
 		}
 		const bool bViewDown = IsInputKeyDown(EKeys::Gamepad_Special_Left);
-		if (ViewHeld >= 0.0 && (ViewHeld >= Held || !bViewDown))
+		if (ViewHeld >= 0.0 && (ViewHeld >= LongPress || !bViewDown))
 		{
-			const bool bList = ViewHeld >= Held;
+			const bool bList = ViewHeld >= LongPress;
 			ViewHeld = -1.0;
 			OnScreenWanted.Broadcast(bList ? TEXT("pages") : TEXT("bag"));
 		}
@@ -710,6 +710,25 @@ FFFWish AFFPlayerController::FromAct(double Seconds)
 	{
 		GoToTree(*Game, *Frame, Seconds, Wish);
 	}
+	if (const FVector2D* To = Script.WalkTo(From))
+	{
+		const FfPoint& Feet = Frame->me.feet;
+		if (!ActFrom)
+		{
+			ActFrom = FVector2D(Feet.x, Feet.z);
+		}
+		const double East = ActFrom->X + To->X - Feet.x, North = ActFrom->Y + To->Y - Feet.z;
+		if (East * East + North * North > 0.25)
+		{
+			const double Off = FRotator::NormalizeAxis(FMath::RadiansToDegrees(FMath::Atan2(East, North)) - ViewYaw), Most = FaceSpeed * Seconds;
+			Wish.TurnRight += FMath::Clamp(Off, -Most, Most);
+			Wish.Forward = FMath::Abs(Off) < 30.0 ? 1.0 : 0.0;
+		}
+	}
+	if (Script.ToBeast(From))
+	{
+		GoToBeast(*Frame, Seconds, Wish);
+	}
 	const FfSword* Own = OwnSword(Frame);
 	if (!Own || !Script.Faces(From))
 	{
@@ -780,6 +799,33 @@ void AFFPlayerController::GoToTree(const UFFLinkSubsystem& Game, const FfFrame& 
 	Wish.TurnRight += FMath::Clamp(Off, -Most, Most);
 	Wish.TurnUp += FMath::Clamp(Up - ViewPitch, -Most, Most);
 	Wish.Forward = FMath::Abs(Off) < 30.0 && Away > TreeWide + TreeWithin ? 1.0 : 0.0;
+}
+
+/// The animals move, so the nearest one is looked for anew each time. So near it comes into the middle of the picture, and no nearer.
+void AFFPlayerController::GoToBeast(const FfFrame& Frame, double Seconds, FFFWish& Wish)
+{
+	const FfPoint& Feet = Frame.me.feet;
+	const FfAnimal* Nearest = nullptr;
+	double Best = TNumericLimits<double>::Max();
+	for (const FfAnimal& One : MakeArrayView(Frame.animals, Frame.animal_count))
+	{
+		const double Away = FMath::Square(One.feet.x - Feet.x) + FMath::Square(One.feet.z - Feet.z);
+		if (Away < Best)
+		{
+			Best = Away;
+			Nearest = &One;
+		}
+	}
+	if (!Nearest)
+	{
+		return;
+	}
+	const double East = Nearest->feet.x - Feet.x, North = Nearest->feet.z - Feet.z, Away = FMath::Sqrt(Best);
+	const double Up = FMath::RadiansToDegrees(FMath::Atan2(Nearest->feet.y + 0.6 - Feet.y - EyesUp / 100.0, Away));
+	const double Off = FRotator::NormalizeAxis(FMath::RadiansToDegrees(FMath::Atan2(East, North)) - ViewYaw), Most = FaceSpeed * Seconds;
+	Wish.TurnRight += FMath::Clamp(Off, -Most, Most);
+	Wish.TurnUp += FMath::Clamp(Up - ViewPitch, -Most, Most);
+	Wish.Forward = FMath::Abs(Off) < 30.0 && Away > 7.0 ? 1.0 : 0.0;
 }
 
 void AFFPlayerController::TakePicture()
