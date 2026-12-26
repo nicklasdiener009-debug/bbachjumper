@@ -1,9 +1,7 @@
 extends UiWindow
-## The notebook found in the ruins: one page for each step taken. The lesson of a page comes
-## first, because it holds the rule; the old builder's words under it hold the story.
+## The notebook: one page with the lesson of each step taken, and what each stage is for.
 
 var _pages: Array = []
-var _stage := ""
 var _chosen := ""
 var _list := VBoxContainer.new()
 var _page := VBoxContainer.new()
@@ -14,7 +12,6 @@ func show_about(about: Variant) -> void:
 	setup(Words.say("notebook.title"), "ui.planner", Vector2(1040, 640))
 	var answer := door.ask({"ask": "notebook"})
 	_pages = answer.get("pages", [])
-	_stage = answer.get("stage", "")
 	_chosen = str(door.ask({"ask": "lesson"}).get("unlock", ""))
 	if about is String:
 		_chosen = about
@@ -71,9 +68,7 @@ func _write() -> void:
 	if _chosen.begins_with("stage:"):
 		var stage := _chosen.trim_prefix("stage:")
 		_page.add_child(_headline(Words.name_of("stage", stage)))
-		_page.add_child(_story(Words.text_of("stage", stage, "goal")))
-		if stage != _stage:
-			_page.add_child(_story(Words.text_of("stage", stage, "done")))
+		_page.add_child(Kit.text(Words.text_of("stage", stage, "goal"), 19))
 		return
 	if _chosen.is_empty():
 		_page.add_child(Kit.text(Words.say("notebook.empty"), Look.BODY, Look.INK_SOFT))
@@ -83,16 +78,7 @@ func _write() -> void:
 	lesson.theme_type_variation = "Inset"
 	lesson.add_child(Kit.text(Words.text_of("unlock", _chosen, "lesson"), 19))
 	_page.add_child(lesson)
-	_page.add_child(_story(Words.text_of("unlock", _chosen, "story")))
 
 
 func _headline(words: String) -> Control:
 	return Kit.label(words, 40, Look.RUBRIC, "title")
-
-
-## Old writing, larger and with room to breathe.
-func _story(words: String) -> Control:
-	var l := Kit.text(words, 27)
-	l.add_theme_font_override("font", Look.font("title"))
-	l.add_theme_constant_override("line_spacing", -6)
-	return l

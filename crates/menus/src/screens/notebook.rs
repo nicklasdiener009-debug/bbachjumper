@@ -1,5 +1,5 @@
-//! The notebook found in the ruins: one page for each step taken. The lesson of a page comes
-//! first, because it holds the rule; the old builder's words under it hold the story.
+//! The notebook: one page with the lesson of each step taken, what each stage is for, the
+//! factory as it stands and the achievements.
 
 use crate::kit::*;
 use crate::look::*;
@@ -8,9 +8,9 @@ use crate::{Door, Next};
 use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Stroke, Ui, Vec2};
 use serde_json::{json, Value};
 
-/// How the page is found that tells how a stage began.
+/// How the page is found that tells what a stage is for.
 const STAGE: &str = "stage:";
-/// The page that the builder of today writes: the factory as it stands.
+/// The page about the factory as it stands.
 const FACTORY: &str = "factory";
 const AWARDS: &str = "awards";
 
@@ -18,7 +18,6 @@ const AWARDS: &str = "awards";
 pub struct Notebook {
     pages: Value,
     factory: Value,
-    stage: String,
     chosen: String,
     awards: Value,
     seen: bool,
@@ -27,7 +26,6 @@ pub struct Notebook {
 impl Notebook {
     pub fn refresh(&mut self, door: &dyn Door) {
         let mut answer = door.ask(&json!({"ask": "notebook"}));
-        self.stage = text_of(&answer["stage"]).to_owned();
         self.pages = answer["pages"].take();
         self.awards = answer["awards"].take();
         if self.chosen.is_empty() {
@@ -132,17 +130,9 @@ impl Notebook {
                 p.hline(on.x_range(), on.bottom(), Stroke::new(1.0, HEAD.gamma_multiply(0.35)));
                 ui.add_space(8.0);
             };
-            // Old writing, larger and with room to breathe.
-            let story = |ui: &mut Ui, words: &str| {
-                kit.text(ui, words, 23.0, TEXT.gamma_multiply(0.92), Weight::Title);
-                ui.add_space(8.0);
-            };
             if let Some(stage) = self.chosen.strip_prefix(STAGE) {
                 headline(ui, &kit.words.name("stage", stage));
-                story(ui, kit.words.text("stage", stage, "goal"));
-                if stage != self.stage {
-                    story(ui, kit.words.text("stage", stage, "done"));
-                }
+                kit.text(ui, kit.words.text("stage", stage, "goal"), BODY, TEXT, Weight::Regular);
                 return;
             }
             headline(ui, &kit.words.name("unlock", &self.chosen));
@@ -152,8 +142,6 @@ impl Notebook {
             let (on, _) = ui.allocate_exact_size(vec2(wide, galley.size().y + 30.0), Sense::hover());
             kit.look.plate(ui.painter(), "sunk", on);
             ui.painter().galley(pos2(on.left() + 20.0, on.top() + 14.0), galley, TEXT);
-            ui.add_space(12.0);
-            story(ui, kit.words.text("unlock", &self.chosen, "story"));
         });
     }
 

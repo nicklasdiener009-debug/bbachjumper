@@ -99,7 +99,7 @@ for u in steps:
             if not ok[c["kind"]](): bad.append(f"first hour, {u['name']} task {n}: {c} can't be done yet")
         tasks.append({"text": f"unlock.{u['id']}.task_{n}", "done_when": cs})
     if first: stage_1 = {k: set(v) for k, v in owned.items()}; stage_1_raw = set(seen_raw)
-    hour.append({"unlock": u["id"], "lesson": f"unlock.{u['id']}.lesson", "story": f"unlock.{u['id']}.story", "cost": u.get("cost", []), "gives": u["gives"], "tasks": tasks})
+    hour.append({"unlock": u["id"], "lesson": f"unlock.{u['id']}.lesson", "cost": u.get("cost", []), "gives": u["gives"], "tasks": tasks})
 owned, seen_raw = stage_1, stage_1_raw
 used = sorted({p["item"] for r in owned["recipes"] for p in R[r]["inputs"]+R[r]["outputs"]} | seen_raw | {p["item"] for k, T_ in (("machines", M), ("transports", T), ("structures", ST)) for m in owned[k] for p in T_[m]["build_cost"]} | {f["item"] for m in owned["machines"] for f in M[m].get("fuels", []) if f["item"] != "fodder"})
 put("first_hour.json", {"note": "Made from source/first_hour.txt and data/. The lessons of the path, in order. needs and near_the_camp are for stage 1. The numbers in done_when are starting values.",
@@ -165,21 +165,21 @@ txt = {}
 for kind, t in (("item", I), ("recipe", R), ("machine", M), ("transport", T), ("structure", ST), ("stage", S), ("unlock", U)):
     for k, e in t.items(): txt[f"{kind}.{k}.name"] = e["name"]
 src = {}
-for l in "".join((H/"source"/f).read_text() for f in ("texts_en.txt", "texts_en_3_5.txt", "story_en.txt")).splitlines():
+for l in "".join((H/"source"/f).read_text() for f in ("texts_en.txt", "texts_en_3_5.txt")).splitlines():
     if l and not l.startswith("#"):
         k, v = l.split(" | ", 1)
         if k in src: bad.append(f"text {k} appears twice")
         src[k] = v
 keys = {f"{kind}.{k}.description": e for kind, t in (("item", I), ("machine", M), ("transport", T), ("structure", ST)) for k, e in t.items()}
 want = {k for k in keys if not k.startswith("item.barrel_of_")}
-want |= {f"unlock.{k}.{w}" for k, u in U.items() if u["how"] != "found" for w in ("lesson", "story", "task_1")} | {f"stage.{k}.{w}" for k in S for w in ("goal", "done")}
+want |= {f"unlock.{k}.{w}" for k, u in U.items() if u["how"] != "found" for w in ("lesson", "task_1")} | {f"stage.{k}.goal" for k in S}
 for k in sorted(want-set(src)): bad.append(f"text missing: {k}")
 for k, u in U.items():  # the screen shows one text for each thing that ticks off
     if "tasks" in u and sum(f"unlock.{k}.task_{n}" in src for n in range(1, 10)) != len(u["tasks"]): bad.append(f"lesson {k}: {len(u['tasks'])} task texts wanted")
 for k, v in src.items():
     if k in keys: 
         if len(v) > 160: bad.append(f"text too long ({len(v)}): {k}")
-    elif k.split(".")[-1] in ("story", "goal", "done") and len(v) > 260: bad.append(f"text too long ({len(v)}): {k}")
+    elif k.split(".")[-1] == "goal" and len(v) > 260: bad.append(f"text too long ({len(v)}): {k}")
     if k not in keys and k.split(".")[1] not in {"unlock": U, "stage": S}.get(k.split(".")[0], ()): bad.append(f"text for something that doesn't exist: {k}")
 txt.update({f"item.{i}.price": p["price"] for i, p in PARTS.items()}); txt.update(src); put("texts/en.json", dict(sorted(txt.items())))
 print(f"{len(loot)} crate types, {len(plans)} plans, {len(txt)} texts ({len(src)} written)")

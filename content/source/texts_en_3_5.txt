@@ -50,9 +50,9 @@ item.printing_press.description | It does in an hour what a scribe does in a yea
 item.printed_sheet.description | Paper with something to say. Fold it into books, colour it, or draw the stars on it.
 item.illustrated_sheet.description | A printed page with a red woodcut picture. Everybody turns to these first.
 item.book_block.description | Pages and pictures, sewn and glued. A book without its coat.
-item.printed_book.description | A craft written down for anyone to read, in leather and azure cloth. The guild would have been furious.
+item.printed_book.description | A craft written down for anyone to read, in leather and azure cloth.
 item.reading_desk.description | A sloped oak desk with its own lantern. Made for long evenings and stiff necks.
-item.scribes_library.description | Books, presses, banners and desks for the Clock House. No locks on the doors. Silence not included.
+item.scribes_library.description | Books, presses, banners and desks for the Clock House. Silence not included.
 # ---- pumps and springs
 item.steel_spring.description | Push it down and it comes back up. Pumps, gates and clocks all make use of this stubbornness.
 item.bronze_valve.description | A small door that opens only one way. Pumps need it, and later organs do too.
@@ -81,7 +81,7 @@ machine.oil_engine.description | Burns lamp oil or heavy oil and needs no water.
 machine.great_cistern.description | A lead-lined tank with room for a whole district's water, or oil. One liquid at a time.
 machine.weight_tower.description | Lifts a great weight when there is force to spare and lets it sink when there isn't.
 machine.rail_station.description | Rail carts load and unload here. Build one at each end, and leave room for the belts.
-machine.raid_gate.description | The halls once used these to visit each other. Raids begin here now. See to your own walls before you look at someone else's.
+machine.raid_gate.description | A way into other teams' homes. Raids begin here. See to your own walls before you look at someone else's.
 machine.goose_pen.description | Geese call when a stranger comes near. They work for fodder and trust nobody.
 # ---- walls and alarms
 structure.bound_wall.description | Brick and stone held with steel. Its Wall Store has to supply brick and steel plate, or it crumbles.
@@ -188,7 +188,7 @@ item.bell_mould.description | Clay around a bell made of wax. The wax runs out, 
 item.bronze_bell.description | Fresh from the mould and still warm. It can't ring yet, but it's thinking about it.
 item.bell_clapper.description | An iron tongue on a woven strap. The bell has a voice, and this gives it something to say.
 item.bell_headstock.description | The strong beam a bell swings from. Skip the bearings and the whole town hears the squeak.
-item.hung_bell.description | Bell, clapper, beam and rope, ready for a tower. The old ones out in the ruins hang dead still.
+item.hung_bell.description | Bell, clapper, beam and rope, ready for a tower.
 item.carillon.description | A row of bells that plays by itself. The neighbours will know the tune by heart.
 # ---- surgery
 item.surgeon_blade.description | Short, thin and very sharp. The oak handle keeps it steady.
@@ -218,8 +218,8 @@ item.strike_train.description | The part of a clock that makes noise. Wheels cou
 item.enamel.description | Blue glass, silver and a line of soot, melted into a hard, bright skin. It never fades.
 item.clock_dial.description | A round enamel face behind glass. Finally, the clock can tell you what it knows.
 item.clock_case.description | Carved oak with gilt corners. Keeps dust out and makes the clock look rich.
-item.mechanical_clock.description | It ticks, it strikes, and it doesn't say seven minutes to twelve. People come from far away just to look at it.
-item.bell_tower_clock.description | Clocks and carillons for a whole tower. The first new guild clock in a lifetime, only without the guild.
+item.mechanical_clock.description | It ticks and it strikes. People come from far away just to look at it.
+item.bell_tower_clock.description | Clocks and carillons for a whole tower.
 # ---- organs
 item.organ_metal.description | Tin and lead in the right mix. Pipes made of it have a warm, clear tone.
 item.organ_pipe.description | A metal pipe that gives one note for as long as it gets wind.
@@ -247,7 +247,7 @@ item.racing_gears.description | The fastest gears for the greediest machines. Ra
 item.hub_bell.description | A bell in the hub that rings when somebody goes for the key part. It costs a little extra force.
 # ---- machines
 machine.blast_works.description | A furnace as big as a barn. It makes the metals no crucible can, and needs force to match.
-machine.masters_hall.description | The greatest works are made here, slowly. The old masters met behind closed doors. Yours has big windows.
+machine.masters_hall.description | The greatest works are made here, slowly. It has big windows.
 machine.mine_head_3.description | Digs deeper and faster than any winch. For the veins you can't get enough from.
 machine.great_engine.description | Burns blackfire, drinks a small river and turns half a town. Keep the clinker moving out.
 machine.river_dock.description | Barges load and unload here. Build one at each end of the water.
@@ -395,15 +395,15 @@ item.chime_drum.description | A barrel full of pegs. As it turns, each peg strik
 # ---- the great movement
 item.balance_rod.description | Steel and brass that answer heat and cold in turn. Summer or winter, it swings the same.
 item.even_force_drive.description | It gives the clock the same small push every time, however the spring feels today.
-item.master_regulator.description | The clock that all other clocks follow. When the old one stopped, so did every other. Treat it with respect.
+item.master_regulator.description | The clock that all other clocks follow. Treat it with respect.
 item.clock_cabinet.description | A house of marble, mirrors and statues for the greatest clock. It needs a strong floor.
 item.planetary_train.description | All seven lights on their arms and gears. Turn one wheel and the whole sky follows.
 item.zodiac_dial.description | Calendar, stars and signs on one great face. People will travel for days to read it.
 item.automaton_procession.description | Figures, bells and a rooster come out and go round. Bring the children, and get there early.
-item.heavens_movement.description | The engine of the Clock of Heavens. One movement instead of five jealous hearts, and no part of it is a secret.
+item.heavens_movement.description | The engine of the Clock of Heavens. One movement drives the whole of it.
 # ---- key parts, last defences and the portal
 item.star_heart.description | The last key part, with every earlier heart somewhere inside it. It glows like a small dawn. Guard it well.
-item.guard_body.description | Damask steel on jewelled joints, with a Geared Heart in its chest. This one has been told when it may stop.
+item.guard_body.description | Damask steel on jewelled joints, with a Geared Heart in its chest.
 item.homing_core.description | Needles and amber that remember one place. Set it in marble and that place is home.
 item.hollow_heart.description | Looks like a key part and does nothing. Put it in a switched-off machine of yours whose key part is out.
 item.portal_keystone.description | A stone rib around a Star Heart. A full arch of them opens the way to another valley.

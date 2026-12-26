@@ -225,7 +225,7 @@ impl Stage {
                 });
             }
             gives(ui, kit, &step["gives"]);
-            // The story of it comes after what one can act on.
+            // The lesson comes after what one can act on.
             let lesson = kit.words.text("unlock", id, "lesson").to_owned();
             if !lesson.is_empty() {
                 ui.add_space(6.0);

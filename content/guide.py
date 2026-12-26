@@ -41,9 +41,9 @@ def write(first, last, file):
   for u in us:
       st = S[u["stage"]]
       if st["order"] != cur:
-          cur = st["order"]; o += ["", f"## Stage {cur}: {st['name']}", "", f"*{TXT['stage.'+st['id']+'.goal']}*", "", f"*When it is done:* *{TXT['stage.'+st['id']+'.done']}*", "", f"Target: {st['planned_hours']} hours for a team of 4. Ends with delivering {plist(st['delivery'])}."]
+          cur = st["order"]; o += ["", f"## Stage {cur}: {st['name']}", "", f"*{TXT['stage.'+st['id']+'.goal']}*", "", f"Target: {st['planned_hours']} hours for a team of 4. Ends with delivering {plist(st['delivery'])}."]
           m, raw = line(st["delivery"], 120); o += ["", "Delivery made in 2 hours: " + ", ".join(f"{math.ceil(n-1e-9)} {M[k]['name']}" for k, n in m.most_common()) + f". Power {sum(math.ceil(n-1e-9)*M[k]['power_w'] for k,n in m.items())//1000:,} kW. Raw a minute: " + ", ".join(f"{math.ceil(v)} {'l ' if I[i]['form']=='liquid' else ''}{nm(i)}" for i, v in raw.most_common()) + "."]
-      o += ["", f"### {'Start' if u['how']=='start' else str(cur)+'.'+str(u['order'])} {u['name']}", "", TXT[f"unlock.{u['id']}.lesson"], "", f"*{TXT['unlock.'+u['id']+'.story']}*", ""] + [f"{n}. {TXT[k]}" for n in range(1, 4) if (k := f"unlock.{u['id']}.task_{n}") in TXT]
+      o += ["", f"### {'Start' if u['how']=='start' else str(cur)+'.'+str(u['order'])} {u['name']}", "", TXT[f"unlock.{u['id']}.lesson"], ""] + [f"{n}. {TXT[k]}" for n in range(1, 4) if (k := f"unlock.{u['id']}.task_{n}") in TXT]
       if u.get("cost"):
           o += ["", f"- **Costs:** {plist(u['cost'])}"]; h = hand(u["cost"]); m, raw = line(u["cost"], 20)
           if h and u["order"] <= 6 and cur == 1: o += [f"- **By hand:** about {h[0]:.0f} minutes of making and {h[1]} raw pieces to gather, for one player"]
