@@ -80,9 +80,9 @@ Each tier is paid in the materials it shows:
 
 Bronze and not brass for the third tier, because brass is first made in stage 4.
 
-## The story
+## Texts
 
-The Great Clock of an old guild kept the seasons turning, and it stands still at seven minutes to twelve. Every unlock shows one page from an apprentice's notebook, and every stage has a goal and an ending. Only the last stage tells why the clock stopped. The whole story and its texts are in `source/story_en.txt`; `extras.py` fails when a page is missing or too long.
+The game tells no story. Every unlock of the path has a lesson and tasks, and every stage one plain line saying what it is for; `extras.py` fails when one is missing or too long.
 
 ## Machine parts you choose (details not confirmed)
 
