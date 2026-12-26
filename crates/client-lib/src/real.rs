@@ -1010,6 +1010,30 @@ fn market(client: &Client) -> Option<EntityId> {
     near.min().map(|(_, entity)| entity)
 }
 
+/// Who of other teams stands at the same Market Hall, as the server tells it.
+fn deals(client: &Client) -> Vec<ff_screens::Deal> {
+    let lot = |l: &Option<Vec<(ItemId, u32)>>| {
+        let stack = |(item, n): &(ItemId, u32)| {
+            Some(ff_screens::Stack { item: client.content().item(*item)?.id.clone(), amount: *n })
+        };
+        l.as_ref().map(|l| l.iter().filter_map(stack).collect())
+    };
+    let one = |d: &ff_protocol::DealSeen| ff_screens::Deal {
+        with: d.with.0,
+        name: clean(&d.name, LONGEST_NAME),
+        mine: lot(&d.mine),
+        theirs: lot(&d.theirs),
+        their_number: d.their_number,
+        agreed: d.agreed,
+        they_agreed: d.they_agreed,
+    };
+    client.deals().iter().map(one).collect()
+}
+
+fn deal_with(wish: &Value) -> Result<PlayerId, &'static str> {
+    wish["with"].as_u64().and_then(|n| u32::try_from(n).ok()).map(PlayerId).ok_or("invalid")
+}
+
 fn contract(client: &Client) -> ff_screens::Contract {
     let Some(news) = &client.progress().order else { return Default::default() };
     let seconds = |tick: u64| tick.saturating_sub(client.moment().0) as f64 / ff_base::TICKS_PER_SECOND as f64;
@@ -1094,6 +1118,7 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     game.village_waits = team.village.most > 0 && team.village.goods.is_empty();
     game.raid = raid(client);
     game.contract = contract(client);
+    game.deals = deals(client);
     game.raid_report = client.raid_report().map(|r| raid_report(content, r));
     if question["ask"] == "body" {
         body(game, client);
@@ -1636,6 +1661,25 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
                 amount: u32::try_from(amount).map_err(|_| "invalid")?,
             }
         }
+        "deal_offer" => {
+            let stack = |s: &Value| {
+                let id = content.find_item(s["item"].as_str()?)?;
+                Some((id, u32::try_from(s["amount"].as_u64()?).ok()?))
+            };
+            let goods = wish["goods"].as_array().ok_or("invalid")?.iter().map(stack).collect::<Option<_>>();
+            PlayerCommand::DealOffer { with: deal_with(wish)?, goods: goods.ok_or("invalid")? }
+        }
+        // Takes what was on the screen: the number that stood there, not the one of now.
+        "deal_agree" => {
+            let with = deal_with(wish)?;
+            let agree = PlayerCommand::DealAgree { with, seen: wish["seen"].as_u64().ok_or("invalid")? };
+            // Whoever only takes has to lay out an empty lot first.
+            if client.deals().iter().any(|d| d.with == with && d.mine.is_none()) {
+                return Ok(vec![PlayerCommand::DealOffer { with, goods: Default::default() }, agree]);
+            }
+            agree
+        }
+        "deal_end" => PlayerCommand::DealEnd { with: deal_with(wish)? },
         "reset_pin" => PlayerCommand::ResetPin { entity: entity()? },
         "set_rank" => PlayerCommand::SetRank { entity: entity()?, rank: wish["rank"].as_u64().ok_or("invalid")? as u8 },
         "stop_crafting" => PlayerCommand::StopCrafting {},

@@ -1414,6 +1414,8 @@ impl FfClient {
                 Event::Raised { .. } => return,
                 // The picture shows what a hound does.
                 Event::Hound { .. } => return,
+                // The menus show the trade and say what became of it.
+                Event::Deal { .. } => return,
                 Event::ClockChanged { clock } => (new.what, new.item) = (13, clock.0.into()),
                 // It is in `doors`, for everybody who sees it.
                 Event::DoorMoved { .. } => return,

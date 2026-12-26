@@ -225,6 +225,7 @@ impl World {
         self.let_go(player);
         self.left.insert(player, self.step);
         self.raider_is_gone(player);
+        self.watch_deals();
         self.events.push((Audience::World {}, Event::Left { player }));
         Ok(())
     }
@@ -295,7 +296,8 @@ impl World {
             | CancelSignUp {}
             | PlayerCommand::WakeAt { .. }
             | SetCrest { .. }
-            | SetLook { .. } => false,
+            | SetLook { .. }
+            | PlayerCommand::DealEnd { .. } => false,
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => false,
             // some skills are for whoever has a weapon in the hand
             Draw {} | Sheathe {} | PlayerCommand::UseSkill {} => self.fights.has_fallen(id),
@@ -424,6 +426,9 @@ impl World {
             PlayerCommand::KeepDrawing { clock, unlock } => self.keep_drawing(who, clock, unlock),
             PlayerCommand::Sell { market, item, amount } => self.sell(who, market, Stack { item, amount }),
             PlayerCommand::Buy { market, item, amount } => self.buy(who, market, Stack { item, amount }),
+            PlayerCommand::DealOffer { with, ref goods } => self.lay_out(who, with, goods),
+            PlayerCommand::DealAgree { with, seen } => self.agree(who, with, seen),
+            PlayerCommand::DealEnd { with } => self.call_off(id, with),
             PlayerCommand::AcceptOrder { market, item } => self.accept_order(who, market, item),
             PlayerCommand::AskVillage { store, item } => self.ask_village(who, store, item),
             PlayerCommand::DeliverOrder { market, item, amount } => {

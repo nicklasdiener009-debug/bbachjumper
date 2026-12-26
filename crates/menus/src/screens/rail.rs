@@ -41,7 +41,7 @@ pub const RAIL: [Entry; 11] = [
             (Screen::Contract, "rail.contract"),
         ],
     ),
-    one("team", &[(Screen::Team, "rail.here"), (Screen::Friends, "rail.friends")]),
+    one("team", &[(Screen::Team, "rail.here"), (Screen::Friends, "rail.friends"), (Screen::Deals, "rail.deals")]),
     // The report is the other side of the same page.
     one("raid", &[(Screen::Raid, ""), (Screen::RaidReport, "")]),
     one("help", &[(Screen::Notebook, "")]),

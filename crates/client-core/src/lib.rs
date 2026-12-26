@@ -402,6 +402,11 @@ impl Client {
     }
 
     /// The bedroll this player wakes beside, and all of the own team with their places.
+    /// The players of other teams at the same Market Hall, and what is laid out between them and this one.
+    pub fn deals(&self) -> &[ff_protocol::DealSeen] {
+        &self.view.deals
+    }
+
     pub fn waking(&self) -> &(Option<EntityId>, Vec<(EntityId, Pos)>) {
         &self.view.waking
     }
@@ -880,6 +885,7 @@ impl Client {
             AssignCart, CallHorse, Draw, DropItems, Equip, Fight, Forge, Heel, Mend, OfferTrade, Pocket, RobCart,
             RobStore, SetRoute, Sheathe, UseSkill,
         };
+        use PlayerCommand::{DealAgree, DealEnd, DealOffer};
         let needs_server = matches!(
             command,
             SetRoute { .. }
@@ -890,6 +896,9 @@ impl Client {
                 | DropItems { .. }
                 | UseSkill {}
                 | OfferTrade { .. }
+                | DealOffer { .. }
+                | DealAgree { .. }
+                | DealEnd { .. }
                 | RobCart { .. }
                 | RobStore { .. }
                 | Draw {}

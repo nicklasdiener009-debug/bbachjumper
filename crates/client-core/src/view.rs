@@ -446,6 +446,7 @@ pub struct View {
     pub raid_sight: Option<RaidSight>,
     /// The bedroll this player wakes beside, and all of the own team.
     pub waking: (Option<EntityId>, Vec<(EntityId, Pos)>),
+    pub deals: Vec<ff_protocol::DealSeen>,
     /// Who struck this player down the last time.
     pub fell_by: Option<PlayerId>,
     pub notes: Vec<Note>,
@@ -516,6 +517,7 @@ impl View {
             raid_report: None,
             raid_sight: None,
             waking: Default::default(),
+            deals: Vec::new(),
             fell_by: None,
             notes: vec![],
             asked: BTreeMap::new(),
@@ -1433,6 +1435,9 @@ impl View {
             | PlayerCommand::SetRoute { .. }
             | PlayerCommand::AssignCart { .. }
             | PlayerCommand::OfferTrade { .. }
+            | PlayerCommand::DealOffer { .. }
+            | PlayerCommand::DealAgree { .. }
+            | PlayerCommand::DealEnd { .. }
             | PlayerCommand::RobCart { .. }
             | PlayerCommand::RobStore { .. } => {
                 return Err(Refusal::NoSuchThing {});

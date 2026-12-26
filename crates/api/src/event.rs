@@ -152,6 +152,8 @@ wire_enum! {
         108 Raised { entity: EntityId, pos: Pos, sign: RaiseSign },
         /// To a team: a clockwork hound of theirs.
         119 Hound { entity: EntityId, sign: HoundSign },
+        /// To one player: the trade with `with`, face to face. `sign` is one of `DEAL_ASKED`, `DEAL_STRUCK` and `DEAL_OFF`.
+        129 Deal { with: PlayerId, sign: u8 },
     }
 }
 

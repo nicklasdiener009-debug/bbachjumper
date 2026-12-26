@@ -270,6 +270,10 @@ impl Offline {
             | PlayerCommand::Mark { .. }
             | PlayerCommand::Unmark { .. }
             | PlayerCommand::OfferTrade { .. }
+            // There is nobody to trade with.
+            | PlayerCommand::DealOffer { .. }
+            | PlayerCommand::DealAgree { .. }
+            | PlayerCommand::DealEnd { .. }
             | PlayerCommand::RobCart { .. }
             | PlayerCommand::RobStore { .. } => return Err(Refusal::NotPossibleHere {}),
             PlayerCommand::Move { .. } | PlayerCommand::Creep { .. } => return Err(Refusal::Invalid {}),

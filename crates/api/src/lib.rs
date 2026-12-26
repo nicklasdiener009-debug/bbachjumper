@@ -9,7 +9,7 @@ mod trip;
 
 pub use command::{
     crest_of, Axis, BuildKind, Command, Deeds, GearCode, Look, Marked, Piece, PlayerCommand, QuarterTurn, RaidSide,
-    Refusal, ServerCommand, CRESTS, MARK_KINDS, MOST_MARKS, OWN_MAKER,
+    Refusal, ServerCommand, CRESTS, DEAL_ASKED, DEAL_OFF, DEAL_STRUCK, MARK_KINDS, MOST_DEALT, MOST_MARKS, OWN_MAKER,
 };
 pub use event::{Audience, Event, HoundSign, RaiseSign, VeinSign};
 pub use ff_content::{Guild, Trade};

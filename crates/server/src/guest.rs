@@ -11,7 +11,7 @@ use ff_building::Built;
 use ff_content::ItemId;
 use ff_players::Player;
 use ff_protocol::{
-    Answer, Answered, Body, BodyNews, CallSeen, CartSeen, ClockNews, Delivery, DriftSeen, Fallen, FindSeen, FolkNews,
+    Answer, Answered, Body, BodyNews, CallSeen, CartSeen, ClockNews, DealSeen, Delivery, DriftSeen, Fallen, FindSeen, FolkNews,
     GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving,
     Numbered, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews,
     RaidReport, RaidSight, Ride, RouteSeen, ServerMessage, Shape, TeamNews, TeamShare, VillageGood, VillageNews,
@@ -231,6 +231,8 @@ pub struct Guest {
     raid_sight: Option<RaidSight>,
     /// The bedroll they wake beside, and all of their team, as they were last told.
     waking: (Option<EntityId>, Vec<(EntityId, Pos)>),
+    /// What it was last told about trading face to face.
+    deals: Vec<DealSeen>,
     unlocks: usize,
     told: Option<TeamNews>,
     /// The finds, as it was told.
@@ -316,6 +318,22 @@ fn stores_for(world: &World, team: TeamId) -> Vec<WallStoreSeen> {
 }
 
 /// How the last raid hour went, but not while one goes on: what is in a sack may still come back.
+fn deals_for(world: &World, player: PlayerId) -> Vec<DealSeen> {
+    let lot = |l: Option<BTreeMap<ItemId, u32>>| l.map(|l| l.into_iter().collect());
+    let all = world.deals_for(player).into_iter().take(ff_protocol::MOST_DEALS);
+    all.map(|d| DealSeen {
+        with: d.with,
+        team: d.team,
+        name: d.name,
+        mine: lot(d.mine),
+        theirs: lot(d.theirs),
+        their_number: d.their_number,
+        agreed: d.agreed,
+        they_agreed: d.they_agreed,
+    })
+    .collect()
+}
+
 fn raid_report(world: &World, team: TeamId) -> Option<RaidReport> {
     let raids = world.raids();
     let r = world.raid_report(team).filter(|_| !raids.is_raided(team) && !raids.is_raiding(team))?;
@@ -562,6 +580,7 @@ impl Guest {
             raid_report: None,
             raid_sight: None,
             waking: Default::default(),
+            deals: Vec::new(),
             unlocks: 0,
             told: None,
             old_machines: old_machines(None, None),
@@ -732,6 +751,11 @@ impl Guest {
         if self.waking != waking {
             self.waking.clone_from(&waking);
             out.push(ServerMessage::Waking { bed: waking.0, beds: waking.1 });
+        }
+        let deals = deals_for(world, self.player);
+        if self.deals != deals {
+            self.deals.clone_from(&deals);
+            out.push(ServerMessage::Deals { list: deals });
         }
         out.extend(ServerMessage::answers(std::mem::take(&mut self.answers)));
         let events = news.events.iter().filter(|(to, event)| self.may_know(game, me, to, event));

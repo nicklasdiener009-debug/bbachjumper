@@ -73,6 +73,14 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::WasFalse { .. } => json!({"what": "was_false"}),
         Event::WasReal { .. } => json!({"what": "was_real"}),
         Event::CartRobbed { .. } => json!({"what": "cart_robbed"}),
+        Event::Deal { with, sign } => {
+            let who = client.deals().iter().find(|d| d.with == *with);
+            match *sign {
+                ff_api::DEAL_ASKED => json!({"what": "deal_asked", "name": who.map_or("", |d| &*d.name)}),
+                ff_api::DEAL_STRUCK => json!({"what": "deal_struck"}),
+                _ => json!({"what": "deal_off"}),
+            }
+        }
         Event::TripOver { out } => json!({"what": if *out { "trip_home" } else { "trip_lost" }}),
         Event::BroughtHome { goods, learnt, places } => {
             let goods: Vec<Value> = goods.iter().map(|(id, n)| json!({"item": item(id), "amount": n})).collect();

@@ -115,13 +115,15 @@ const WAGONS: u32 = 50;
 const HOUNDS: u32 = 54;
 /// What clockwork hounds have in mind. Only there while one stands somewhere.
 const CLOCK_HOUNDS: u32 = 68;
+/// Lots laid out face to face, and the number of the latest. Only there once somebody has.
+const DEALS: u32 = 72;
 /// What raiders did in other worlds. Only there when there is something to say.
 const DEEDS: u32 = 55;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 50] = [
+const LAYOUTS: [(u32, u16); 51] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -172,6 +174,7 @@ const LAYOUTS: [(u32, u16); 50] = [
     (HOUNDS, 1),
     (DEEDS, 1),
     (CLOCK_HOUNDS, 1),
+    (DEALS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -268,6 +271,7 @@ impl World {
             !self.hounds.is_empty(),
             self.has_deeds(),
             !self.clock_hounds.is_empty(),
+            !self.deals.untouched(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -340,6 +344,7 @@ impl World {
             OUTLINES => self.outlines.put(out),
             DRIFTS => self.drifts.put(out),
             WAKING => self.waking.put(out),
+            DEALS => self.deals.put(out),
             _ => self.factory.write_site(SiteId(site), out),
         }
         Section { id, instance: site.into(), version, bytes }
@@ -399,6 +404,7 @@ impl World {
         let outlines = parts.remove(&(OUTLINES, 0));
         let drifts = parts.remove(&(DRIFTS, 0));
         let waking = parts.remove(&(WAKING, 0));
+        let deals = parts.remove(&(DEALS, 0));
         let mut part =
             |id: u32, instance: u32| parts.remove(&(id, instance)).ok_or(format!("section {id}/{instance} is missing"));
 
@@ -584,6 +590,12 @@ impl World {
             world.waking = read("waking", bytes, names, Wire::get)?;
             if world.waking.is_empty() || !world.waking_fits() {
                 return Err("waking: a player or bedroll is unknown".into());
+            }
+        }
+        if let Some(bytes) = deals {
+            world.deals = read("deals", bytes, names, Wire::get)?;
+            if world.deals.untouched() || !world.deals_fit() {
+                return Err("deals: they don't fit to the rest".into());
             }
         }
         if let Some(bytes) = reports {

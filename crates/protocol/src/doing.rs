@@ -126,6 +126,9 @@ impl Doing {
             | Dismount {}
             | CallHorse {}
             | Heel { .. }
+            | DealOffer { .. }
+            | DealAgree { .. }
+            | DealEnd { .. }
             | Pocket { .. }
             | DropItems { .. }
             | UseSkill {}
