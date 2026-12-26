@@ -40,6 +40,8 @@ def mesh(surface, points, faces, out=None, fine=False, grain=None):
             way = out[i] if isinstance(out, list) else out
             if _newell([points[k] for k in f]).dot(way) < 0:
                 f.reverse()
+    if surface == "brick_laid" and grain is None:
+        grain = 2                                   # courses lie level: the picture's upright runs up
     thing = finish(raw(points, faces), surface, None, 0, grain=grain)
     if not fine:
         thing["coarse"] = True
@@ -1189,8 +1191,11 @@ def clock_tower(name):
     course = .46 if big else .4
     for w in walls:
         door = w.side == "S"
+        # At the corners the north and south walls' stones run through and the others' stop against them: two faces
+        # in one plane flicker.
+        end = half + .09 if w.side in "SN" else half - .03
         # plinth
-        spans = [(-half - .09, -1.12), (1.12, half + .09)] if door else [(-half - .09, half + .09)]
+        spans = [(-end, -1.12), (1.12, end)] if door else [(-end, end)]
         for u0, u1 in spans:
             courses_of_stones(w, "stone_cut", [(u0, u1)], .12, .78, .09, .33, (.7, 1.2), .045, seed=seed + ord(w.side))
             courses_of_stones(w, "stone_cut", [(u0, u1)], FOOT, .12, .1, .66, (.8, 1.3), .045, seed=seed + 1)
@@ -1201,12 +1206,20 @@ def clock_tower(name):
             if b - a < .1:
                 continue
             if door and a < 2.4:
-                courses_of_stones(w, "stone_cut", [(-half, -1.06), (1.06, half)], a, 2.62, 0, course, (.55, 1.2), .026, seed=seed + ord(w.side) + k)
+                courses_of_stones(w, "stone_cut", [(-half, -1.06), (1.06, half)], a, b, 0, course, (.55, 1.2), .026, seed=seed + ord(w.side) + k)
                 courses_of_stones(w, "stone_cut", [(-1.06, 1.06)], 2.62, b, 0, course, (.55, 1.0), .026, seed=seed + 40)
             else:
                 courses_of_stones(w, "stone_cut", [(-half, half)], a, b, 0, course, (.55, 1.2), .026, seed=seed + ord(w.side) + k * 7)
+        # behind everything, so that no gap between two stones looks into the dark
+        for u0, u1, a, b in ([(-half, -.8, FOOT, high), (.8, half, FOOT, high), (-.8, .8, 2.4, high)] if door
+                             else [(-half, half, FOOT, high)]):
+            w.rect("stone_cut", u0, u1, a, b, -.03)
         for k, (a, b) in enumerate(bands):
             band_course(w, half, a, b, .11 if k else .08, seed)
+            if w.side in "SN":                  # the corner stone of the band
+                for s in (-1, 1):
+                    u0, u1 = sorted((s * (half - .1), s * (half + (.125 if k else .095))))
+                    w.block("lime", u0, u1, a - .005, b + .005, .125 if k else .095, .02, -.05)
         # corner pilasters: dressed stones long and short by turns
         for a, b in zip([.78] + [b for _, b in bands], [a for a, _ in bands] + [high]):
             n = max(1, round((b - a) / (course * 1.0)))
@@ -1214,8 +1227,11 @@ def clock_tower(name):
                 v0, v1 = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
                 long = (.78 if i % 2 else .5) * (1 if big else .72)
                 for s in (-1, 1):
-                    u0, u1 = sorted((s * (half + .09), s * (half - long)))
+                    u0, u1 = sorted((s * end, s * (half - long)))
                     w.block("lime", u0, u1, v0, v1, .09, .028, -.03)
+            for s in (-1, 1):       # behind the joints, and closing the corner with the next wall's
+                u0, u1 = sorted((s * (half + .06), s * (half - .3)))
+                w.rect("lime", u0, u1, a, b, .06)
         # the dial, under a pointed hood of stone
         dial(w, clock_v, r)
         arch_stones(w, "lime", 0, 2 * r * 1.16, clock_v + r * .3, r * 1.2, r * .11, .2, .0, 7, .02)

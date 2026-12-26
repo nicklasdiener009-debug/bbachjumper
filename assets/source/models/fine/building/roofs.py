@@ -314,8 +314,9 @@ def ridge(tile, seed):
                 courses(2, tile, d, sides=not tile)
                 closing(2, tile)
                 frame(2)
-        trusses()
-        (tile_cap if tile else shingle_cap)()
+        from kit import placed
+        with placed((0, 0, -.08 if tile else -.04)):       # it stays under what content lets stand there
+            (tile_cap if tile else shingle_cap)()
     return make
 
 
