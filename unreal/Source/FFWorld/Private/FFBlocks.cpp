@@ -307,10 +307,12 @@ namespace
 		return {};
 	}
 
-	/// The modelled buildings (world/abbey/gamemodels.py): each shape and where
-	/// its copies stand. Gives the ground that they cover, in metres east and north; the plain boxes there are
-	/// not drawn. Without the file, or if a shape was never imported, nothing is put up and nothing is covered.
-	TArray<FBox2D> PutUpModels(AActor* Owner, const FString& Path)
+	/// The modelled buildings: each shape and where its copies stand. A shape is one of the abbey's
+	/// (world/abbey/gamemodels.py) by its bare name, or a mesh of the factory's by its whole path
+	/// (world/yard_blocks.py, as_models). Gives the ground that the abbey's cover, in metres east and north, and
+	/// puts into `Hidden` the boxes that the factory's draw, by their number; neither kind of box is drawn.
+	/// Without the file nothing is put up, and a box stays when its shape was never imported.
+	TArray<FBox2D> PutUpModels(AActor* Owner, const FString& Path, TSet<int32>& Hidden)
 	{
 		FString Text;
 		TSharedPtr<FJsonObject> File;
@@ -330,7 +332,14 @@ namespace
 		for (const TSharedPtr<FJsonValue>& Name : *Names)
 		{
 			const FString One = Name->AsString();
-			Shapes.Add(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Made/Abbey/Meshes/%s.%s"), *One, *One), nullptr, LOAD_NoWarn));
+			const bool bWhole = One.StartsWith(TEXT("/"));
+			const FString Asset = bWhole ? One : TEXT("/Game/Made/Abbey/Meshes/") + One;
+			Shapes.Add(LoadObject<UStaticMesh>(nullptr, *(Asset + TEXT(".") + FPaths::GetBaseFilename(Asset)), nullptr, LOAD_NoWarn));
+			if (!Shapes.Last() && bWhole)
+			{
+				UE_LOG(LogFFBlocks, Warning, TEXT("No shape %s: its boxes stand bare"), *One);
+				continue;
+			}
 			if (!Shapes.Last())
 			{
 				UE_LOG(LogFFBlocks, Error, TEXT("No shape %s: run unreal/make.py assets with the abbey's models in Data/Made/abbey"), *One);
@@ -350,8 +359,14 @@ namespace
 				continue;
 			}
 			const FFPlace::Cm At = FFPlace::FromMetres(Of[1]->AsNumber(), Of[2]->AsNumber(), Of[3]->AsNumber());
-			// Unrotated, a model's east lies along its X and its south along its Y, so a quarter turn sets it on the map.
-			Copies[Shape].Places.Emplace(FRotator(0, 90 - Of[4]->AsNumber(), 0), FVector(At.X, At.Y, At.Z),
+			if (!Shapes[Shape])
+			{
+				continue;
+			}
+			// Unrotated, a model of the abbey has its east along X and its south along Y, so a quarter turn sets it on the
+			// map. The factory's have their north along X and their east along Y already (unreal/Make/factory_parts/bake.py).
+			const bool bFactory = (*Names)[Shape]->AsString().StartsWith(TEXT("/"));
+			Copies[Shape].Places.Emplace(FRotator(0, (bFactory ? 0 : 90) - Of[4]->AsNumber(), 0), FVector(At.X, At.Y, At.Z),
 				FVector(Of[5]->AsNumber(), Of[6]->AsNumber(), Of[7]->AsNumber()));
 			++Stand;
 		}
@@ -372,7 +387,21 @@ namespace
 				Covered.Emplace(FVector2D(Of[1]->AsNumber(), Of[2]->AsNumber()), FVector2D(Of[3]->AsNumber(), Of[4]->AsNumber()));
 			}
 		}
-		UE_LOG(LogFFBlocks, Display, TEXT("%d models stand."), Stand);
+		// Each is a box's number and the shape that draws it.
+		const TArray<TSharedPtr<FJsonValue>>* Drawn = nullptr;
+		if (File->TryGetArrayField(TEXT("hidden"), Drawn))
+		{
+			for (const TSharedPtr<FJsonValue>& Row : *Drawn)
+			{
+				const TArray<TSharedPtr<FJsonValue>>& Of = Row->AsArray();
+				const int32 Shape = Of.Num() == 2 ? int32(Of[1]->AsNumber()) : -1;
+				if (Shapes.IsValidIndex(Shape) && Shapes[Shape])
+				{
+					Hidden.Add(int32(Of[0]->AsNumber()));
+				}
+			}
+		}
+		UE_LOG(LogFFBlocks, Display, TEXT("%d models stand, in place of %d boxes."), Stand, Hidden.Num());
 		return Covered;
 	}
 }
@@ -581,7 +610,17 @@ void AFFBlocks::PutUp()
 		UE_LOG(LogFFBlocks, Error, TEXT("No looks: run unreal/make.py models assets"));
 		return;
 	}
-	const TArray<FBox2D> Modelled = PutUpModels(this, ModelsFor(Bytes));
+	TSet<int32> Hidden;
+	const TArray<FBox2D> Modelled = PutUpModels(this, ModelsFor(Bytes), Hidden);
+	// The boxes that no model of the factory's draws.
+	std::vector<FFBlocksFile::Block> Shown;
+	for (size_t i = 0; i < All.Blocks.size(); ++i)
+	{
+		if (!Hidden.Contains(int32(i)))
+		{
+			Shown.push_back(All.Blocks[i]);
+		}
+	}
 	TArray<TPair<FString, FIntVector>> Lying;
 	for (const FFBlocksFile::Spot& Spot : All.Spots)
 	{
@@ -602,9 +641,9 @@ void AFFBlocks::PutUp()
 	FThings Things;
 	const FFFGrowthLook* Rock = Made->Growth.Find(TEXT("crag"));
 	const FFFGrowthLook* Shrub = Made->Growth.Find(TEXT("shrub"));
-	for (size_t Next = 0, Row = 1; Next < All.Blocks.size(); Next += Row)
+	for (size_t Next = 0, Row = 1; Next < Shown.size(); Next += Row)
 	{
-		FFBlocksFile::Block One = All.Blocks[Next];
+		FFBlocksFile::Block One = Shown[Next];
 		Row = 1;
 		// A box that a model covers is not drawn. It still stops a body; the simulation has it.
 		const FVector2D West(One.Low.X / 1000.0, One.Low.Z / 1000.0), East(One.High.X / 1000.0, One.High.Z / 1000.0);
@@ -613,7 +652,7 @@ void AFFBlocks::PutUp()
 			continue;
 		}
 		const FString Kind = UTF8_TO_TCHAR(All.Kinds[One.Kind].c_str());
-		Row = Modelled.IsEmpty() ? PutUpThing(Things, Kind, All.Blocks, Next, Rock, Shrub) : 0;
+		Row = Modelled.IsEmpty() ? PutUpThing(Things, Kind, Shown, Next, Rock, Shrub) : 0;
 		if (Row)
 		{
 			continue;
