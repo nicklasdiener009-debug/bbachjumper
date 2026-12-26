@@ -75,6 +75,11 @@
 		]
 	},
 	"places": {
+		"buildings": { "map": "client/world/maps/world.ffmap", "stills": true, "settle": 30, "measure": 5, "views": [
+			{ "name": "town", "eye": [0, 25.97, 24], "on": [0, 29, -16] },
+			{ "name": "village", "eye": [-1604, 30.3, -1185], "on": [-1604, 32.5, -1214] },
+			{ "name": "ruin", "eye": [304, 8.4, -3675], "on": [310, 8, -3692] },
+			{ "name": "start-yard", "eye": [1756, 115.8, -2032], "on": [1734, 118, -2021] } ] },
 		"caves": {
 			"map": "client/world/maps/world.ffmap",
 			"prepare": "factory.json",
