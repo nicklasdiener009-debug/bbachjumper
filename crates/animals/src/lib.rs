@@ -447,7 +447,7 @@ impl Animals {
         self.all.values().any(|m| {
             let limits = self.limits(content, m.kind);
             let ground = &gait::Afloat { ground, draught: limits.draught };
-            m.rider == Some(player) && limits.flies() && !gait::carried(m.pos, ground, solids)
+            m.rider == Some(player) && limits.flies() && !gait::landed(m.pos, &limits, ground, solids)
         })
     }
 

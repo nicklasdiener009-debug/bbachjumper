@@ -654,3 +654,30 @@ fn an_airship_passes_over_walls_but_not_into_closed_air() {
     low.run(1800, GALLOP);
     assert!(low.a.get(ship).unwrap().pos.z < 20_000);
 }
+
+#[test]
+fn an_airship_rests_only_where_one_may_get_off_and_building_near_it_does_not_throw_it() {
+    // A block that only its envelope reaches: it comes down on it, and one gets off there.
+    let block = wall((1200, 0, -500), (1500, 3000, 500));
+    let mut g = Game::new(flat(vec![]));
+    let ship = EntityId(9);
+    g.a.remove(HORSE);
+    g.a.remove(CART);
+    g.a.add(&g.c, ship, kind(&g.c, "airship"), RED, Pos::new(0, 0, 0), 0);
+    assert_eq!(g.mount(ship, ANN, RED, Pos::new(0, 0, 0)), Ok(None));
+    // Built beside it while it lies on the ground: it stays where it is, and can leave.
+    g.land.solids.push(block);
+    g.run(60, Reins::default());
+    assert_eq!(g.a.get(ship).unwrap().pos, Pos::new(0, 0, 0));
+    assert!(!g.a.aloft(&g.c, ANN, &g.land, &g.land));
+    let item = g.c.find_item("charcoal").unwrap();
+    let mut load = Luggage::new(16);
+    load.put(&g.c, &vec![(item, 20)]).unwrap();
+    g.a.set_luggage(ship, load);
+    g.run(600, Reins { climb: 1, ..Reins::default() });
+    assert!(g.a.get(ship).unwrap().pos.y > 10_000);
+    assert!(g.a.aloft(&g.c, ANN, &g.land, &g.land));
+    g.run(1200, Reins { climb: -1, ..Reins::default() });
+    assert_eq!(g.a.get(ship).unwrap().pos.y, 3000, "on the block");
+    assert!(!g.a.aloft(&g.c, ANN, &g.land, &g.land), "what it rests on, one gets off at");
+}

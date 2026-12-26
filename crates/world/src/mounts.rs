@@ -331,10 +331,16 @@ impl World {
                 pct,
             })
         };
-        // Nobody flies over another team's site. Within the site it is on already, it may move.
+        // Nobody flies over another team's site. Where a site was claimed under an airship, it
+        // may only draw away from the middle of it, so that waiting there is no way further in.
         let barred = |team: TeamId, from: Pos, (x, z): (i32, i32)| {
             let site = self.map.site_at(x, z);
-            site != self.map.site_at(from.x, from.z) && owners.get(&site).is_some_and(|o| *o != team)
+            if owners.get(&site).is_none_or(|o| *o == team) {
+                return false;
+            }
+            let Some(middle) = self.map.site(site).map(|s| Pos::new(s.x, 0, s.z)) else { return true };
+            let out = |x, z| Pos::new(x, 0, z).distance2(middle);
+            site != self.map.site_at(from.x, from.z) || out(x, z) < out(from.x, from.z)
         };
         let outcomes = self.animals.step_fenced(
             &self.content,

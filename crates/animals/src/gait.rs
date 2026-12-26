@@ -182,6 +182,8 @@ pub(crate) fn carried(pos: Pos, ground: &dyn Ground, solids: &dyn Solids) -> boo
     sides.iter().any(|x| sides.iter().any(|z| land(*x, *z))) || !free(&under, solids)
 }
 
+/// So far above its ceiling it may stay before it is brought down.
+const CEILING_PLAY_MM: i32 = 3000;
 /// The room that an airship takes, envelope and all, when it moves.
 const AIR_WIDE_MM: i32 = 3200;
 const AIR_TALL_MM: i32 = 6000;
@@ -197,6 +199,16 @@ pub(crate) fn space(pos: Pos, limits: &Limits) -> Box3 {
 /// Whether what flies has room here.
 pub(crate) fn clear(pos: Pos, limits: &Limits, solids: &dyn Solids) -> bool {
     free(&space(pos, limits), solids)
+}
+
+/// Whether what flies has come to rest: on the land, the water or something that any part of
+/// it can stand on, as it does when it sinks.
+pub(crate) fn landed(pos: Pos, limits: &Limits, ground: &dyn Ground, solids: &dyn Solids) -> bool {
+    let room = space(pos, limits);
+    let (half, tall) = ((room.high.x - room.low.x) / 2, room.high.y - room.low.y);
+    let mut near = Near { ground, solids: Vec::new(), half, tall };
+    near.gather(solids, pos, 0, 0);
+    pos.y.saturating_sub(near.floor(pos)) <= STAIR_MM
 }
 
 /// The nearest place above, or this one, where no solid is in the way.
@@ -247,8 +259,11 @@ impl Near<'_> {
     }
 
     fn blocked(&self, pos: Pos) -> Option<i32> {
-        let body = self.body(pos);
-        self.solids.iter().filter(|b| b.overlaps(&body)).map(|b| b.high.y).max()
+        self.blocked_in(&self.body(pos))
+    }
+
+    fn blocked_in(&self, body: &Box3) -> Option<i32> {
+        self.solids.iter().filter(|b| b.overlaps(body)).map(|b| b.high.y).max()
     }
 
     /// What carries a body at `pos`: the land, or the highest top under its feet.
@@ -319,14 +334,22 @@ fn wish(reins: &Reins, heading: u16, limits: &Limits) -> (i32, u16) {
 
 /// The rest of a step of what flies. It stops at whatever it meets, and never hits the
 /// ground hard.
-fn fly(near: &Near, p: &mut Pos, gait: &mut Gait, reins: &Reins, limits: &Limits) {
+fn fly(near: &mut Near, p: &mut Pos, gait: &mut Gait, reins: &Reins, limits: &Limits) {
+    // What already reaches into the envelope doesn't hold it: else it could never leave.
+    let all = near.solids.clone();
+    let there = near.body(*p);
+    near.solids.retain(|b| !b.overlaps(&there));
+    let near = &*near;
     let mut want = match reins.climb.signum() {
         _ if limits.climb == 0 => -limits.sink, // no fire: down
         1 => limits.climb,
         -1 => -limits.sink,
         _ => 0,
     };
-    if want > 0 && p.y.saturating_sub(near.floor(*p)) >= limits.ceiling {
+    let over = p.y.saturating_sub(near.floor(*p));
+    if limits.climb > 0 && over > limits.ceiling.saturating_add(CEILING_PLAY_MM) {
+        want = -limits.sink; // the land fell away under it
+    } else if want > 0 && over >= limits.ceiling {
         want = 0;
     }
     gait.up += (want - gait.up).clamp(-limits.gain, limits.gain);
@@ -339,7 +362,8 @@ fn fly(near: &Near, p: &mut Pos, gait: &mut Gait, reins: &Reins, limits: &Limits
     let longest = dx.abs().max(dz.abs()).max(dy.abs());
     let pieces = (longest + PIECE_MM - 1).max(PIECE_MM) / PIECE_MM;
     let part = |all: i32, k: i32| all * (k + 1) / pieces - all * k / pieces;
-    let room = |to: Pos| near.ground.inside(to.x, to.z) && near.blocked(to).is_none();
+    let gondola = |to: Pos| all.iter().all(|b| !b.overlaps(&body(to)));
+    let room = |to: Pos| near.ground.inside(to.x, to.z) && near.blocked(to).is_none() && gondola(to);
     let mut hits = 0;
     for k in 0..pieces {
         for way in [Pos::new(part(dx, k), 0, 0), Pos::new(0, 0, part(dz, k))] {
@@ -364,7 +388,7 @@ fn fly(near: &Near, p: &mut Pos, gait: &mut Gait, reins: &Reins, limits: &Limits
             p.y = floor;
             (gait.y, gait.up) = (0, 0);
         } else if dy != 0 {
-            if near.blocked(to).is_none() {
+            if near.blocked(to).is_none() && gondola(to) {
                 *p = to;
             } else {
                 (gait.y, gait.up) = (0, 0);
@@ -419,7 +443,13 @@ pub fn ride(
     let far = gait.speed.abs() / PARTS + 2;
     let fall = gait.up.abs() / PARTS + 2;
     near.gather(solids, p, far, fall);
-    while let Some(top) = near.blocked(p) {
+    // What flies is only lifted out of what its gondola is in: whatever is built into the
+    // room of its envelope leaves it where it is.
+    let lift = |near: &Near, p: Pos| match limits.flies() {
+        true => near.blocked_in(&body(p)),
+        false => near.blocked(p),
+    };
+    while let Some(top) = lift(&near, p) {
         p.y = top;
         near.gather(solids, p, far, fall);
     }
@@ -427,7 +457,7 @@ pub fn ride(
         (gait.y, gait.up) = (0, 0);
     }
     if limits.flies() {
-        fly(&near, &mut p, gait, reins, limits);
+        fly(&mut near, &mut p, gait, reins, limits);
         *pos = p;
         return 0;
     }

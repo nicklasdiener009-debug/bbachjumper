@@ -70,7 +70,7 @@ fn it_flies_on_fire_and_lands_before_anybody_gets_off() {
     g.w = ff_world::World::from_sections(g.w.content().clone(), g.w.map().clone(), &saved).unwrap();
     assert_eq!(g.w.sections(), saved);
 
-    hold(&mut g, 0, false, 100);
+    hold(&mut g, 0, false, 500);
     let hovers = high(&g, id);
     g.run(200);
     assert_eq!(high(&g, id), hovers, "it hovers");
