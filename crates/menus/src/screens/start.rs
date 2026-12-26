@@ -1,23 +1,23 @@
-//! Before the game: a large dial whose hand points to what the player looks at, and beside it the
-//! worlds they know, a new one, or the invitation of a friend.
+//! Before the game: a great machine standing still, the name large at the left, a few words under it
+//! with one stroke of chalk beside the chosen one, and next to them the worlds the player knows, a
+//! new one, or the invitation of a friend.
 
 use crate::fine;
 use crate::kit::*;
 use crate::look::*;
+use crate::measured;
 use crate::screens::link;
 use crate::{Door, Next, Screen, Want};
-use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Stroke, Ui, Vec2};
+use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Ui};
 use serde_json::{json, Value};
 
 /// The longest name that can be typed, in letters.
 const LONGEST: usize = 24;
 /// An invitation is about 100 letters; a whole message of a friend may come along.
 const LONGEST_MESSAGE: usize = 2000;
-/// The dial, and where its middle lies left of the edge of the screen.
-const DIAL: f32 = 296.0;
-const HUB: f32 = -64.0;
-/// Between two things on the dial, in radians.
-const STEP: f32 = 0.235;
+/// Where the words and the page beside them start.
+const WORDS: f32 = 72.0;
+const BESIDE: f32 = 420.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 enum Page {
@@ -91,24 +91,22 @@ impl Start {
         ours
     }
 
-    /// Escape goes back to the dial alone.
+    /// Escape goes back to the words alone.
     pub fn back(&mut self) {
         self.page = Page::None;
     }
 
     pub fn show(&mut self, ui: &mut Ui, kit: &Kit) -> Next {
         let screen = ui.ctx().content_rect();
-        shade(ui, screen);
-        let busy = text_of(&self.link["state"]);
-        let busy = matches!(busy, "connecting" | "ended");
-        let mut next = self.dial(ui, kit, screen, !busy);
-        let left = HUB + DIAL + 268.0;
-        let right = (screen.right() - 48.0).min(left + 660.0);
-        let place = Rect::from_min_max(pos2(left, screen.top() + 104.0), pos2(right, screen.bottom() - 48.0));
+        let busy = matches!(text_of(&self.link["state"]), "connecting" | "ended");
+        backdrop(ui, kit, screen, busy || self.page != Page::None);
+        let mut next = self.words(ui, kit, screen, !busy);
+        let left = screen.left() + BESIDE.min(screen.width() * 0.36);
+        let right = (screen.right() - 48.0).min(left + 620.0);
+        let place = Rect::from_min_max(pos2(left, screen.top() + 66.0), pos2(right, screen.bottom() - 40.0));
         if busy {
-            let middle = pos2(place.center().x, screen.center().y + 26.0);
             let high = if yes(&self.link["mend"]) { 380.0 } else { 330.0 };
-            let tall = Rect::from_center_size(middle, vec2(place.width(), high));
+            let tall = Rect::from_center_size(place.center(), vec2(place.width(), high));
             return link::page(ui, kit, tall, &self.link, false).unwrap_or(next);
         }
         if self.page == Page::None {
@@ -121,9 +119,8 @@ impl Start {
             Page::Begin => 516.0,
             _ => 482.0,
         };
-        let middle = pos2(place.center().x, screen.center().y + 26.0);
-        let place = Rect::from_center_size(middle, vec2(place.width(), tall.min(place.height()))).intersect(place);
-        fine::window(ui.painter(), place);
+        // From the height of the title down.
+        let place = Rect::from_min_size(place.min, vec2(place.width(), tall.min(place.height())));
         let room = place.shrink2(vec2(34.0, 26.0));
         let acted = match self.page {
             Page::None => Next::Stay,
@@ -139,26 +136,10 @@ impl Start {
         next
     }
 
-    /// Name and choices around a large dial that reaches out of the left edge.
-    fn dial(&mut self, ui: &mut Ui, kit: &Kit, screen: Rect, on: bool) -> Next {
+    /// The name and the choices at the left.
+    fn words(&mut self, ui: &mut Ui, kit: &Kit, screen: Rect, on: bool) -> Next {
         let p = ui.painter().clone();
-        let hub = pos2(screen.left() + HUB, screen.center().y + 26.0);
-        let at = |a: f32, r: f32| hub + vec2(a.cos(), a.sin()) * r;
-        // In a low window the dial reaches up beside the title, which then makes room.
-        let up = hub.y - screen.top() - 92.0;
-        let rim = hub.x + ((DIAL + 14.0).powi(2) - up * up).max(0.0).sqrt() + 18.0;
-        let title = rim.max(screen.left() + 48.0);
-        kit.write(
-            &p,
-            pos2(title, screen.top() + 58.0),
-            Align2::LEFT_CENTER,
-            &kit.say("start.title"),
-            54.0,
-            HEAD,
-            Weight::Title,
-        );
-        fine::rod(&p, pos2(title, screen.top() + 92.0), 330.0);
-
+        let left = screen.left() + WORDS;
         let last = list(&self.about["worlds"]).iter().find(|w| w["days"].is_number() && w["deleted"].is_null());
         let mut items: Vec<(&str, Option<Page>)> = vec![
             ("worlds", Some(Page::Worlds)),
@@ -170,25 +151,24 @@ impl Start {
         if last.is_some() {
             items.insert(0, ("play_on", None));
         }
-        let middle = (items.len() - 1) as f32 / 2.0;
-        let mut next = Next::Stay;
+        let title = pos2(left, screen.top() + 88.0);
+        let wide = BESIDE.min(screen.width() * 0.36) - WORDS - 24.0;
+        measured::fitted(&p, title, wide, &kit.say("start.title"), measured::THING, measured::BONE, Weight::Fell);
         // Those two are reached from the worlds.
         let shown = if matches!(self.page, Page::Manage | Page::Older) { Page::Worlds } else { self.page };
-        let mut aim = items.iter().position(|(_, page)| page.is_some_and(|page| page == shown));
-        let mut rows = vec![];
+        let mut next = Next::Stay;
+        let mut y = screen.top() + 236.0;
+        let mut aim = None;
+        let mut near_one = None;
         for (i, (id, page)) in items.iter().enumerate() {
-            let a = (i as f32 - middle) * STEP;
-            let from = at(a, DIAL + 34.0);
             let words = kit.say(&format!("start.{id}"));
-            let big = p.layout_no_wrap(words.clone(), Weight::Medium.font(25.0), Color32::PLACEHOLDER);
-            let place = Rect::from_min_size(from - vec2(8.0, 25.0), vec2(big.size().x.max(150.0) + 20.0, 50.0));
+            let long =
+                p.layout_no_wrap(words.clone(), Weight::Fell.font(measured::NAME), Color32::PLACEHOLDER).size().x;
+            let place = Rect::from_min_size(pos2(left - 8.0, y - 6.0), vec2(long.max(150.0) + 20.0, 44.0));
             let sense = if on { Sense::click() } else { Sense::hover() };
             let r = ui.interact(place, ui.scope_id().with(*id), sense);
             kit.speak(&r, &words, on);
             let near = on && (r.hovered() || r.has_focus());
-            if near {
-                aim = Some(i);
-            }
             if on && r.clicked() {
                 match (page, *id) {
                     (Some(page), _) => {
@@ -201,24 +181,33 @@ impl Start {
                 }
             }
             let here = page.is_some_and(|page| page == shown);
-            rows.push((from, big, near || here));
-        }
-        let aim = aim.unwrap_or(0);
-        let hand = ui.ctx().animate_value_with_time(ui.scope_id().with("hand"), (aim as f32 - middle) * STEP, 0.22);
-        face(&p, hub, hand, middle * STEP + 0.12, on);
-        for (from, words, lit) in rows {
-            let colour = match (on, lit) {
-                (false, _) => SOFT.gamma_multiply(0.5),
-                (_, true) => fine::OPEN,
-                _ => TEXT,
+            if here || i == 0 && aim.is_none() {
+                aim = Some((y, place.height()));
+            }
+            if near {
+                near_one = Some((y, place.height()));
+            }
+            let colour = match (on, here || near) {
+                (false, _) => measured::OFF,
+                (_, true) => measured::BONE,
+                _ => measured::DIM,
             };
-            p.galley(from - vec2(0.0, words.size().y / 2.0), words, colour);
+            measured::words(&p, pos2(left, y), egui::Align::Min, &words, measured::NAME, colour, Weight::Fell, false);
+            if *id == "play_on" {
+                if let Some(w) = last {
+                    let below = pos2(left, y + 30.0);
+                    let name = name_of(kit, w);
+                    kit.write_in(&p, below, 260.0, &name, SMALL, SOFT, Weight::Regular);
+                    y += 22.0;
+                }
+            }
+            y += 46.0;
         }
-        if let Some(w) = last {
-            let a = -middle * STEP;
-            let below = at(a, DIAL + 34.0) + vec2(1.0, 21.0);
-            let name = name_of(kit, w);
-            kit.write_in(&p, below - vec2(0.0, 7.0), 200.0, &name, SMALL, SOFT, Weight::Regular);
+        // One stroke of chalk, beside what the player looks at.
+        if let Some((y, _)) = near_one.or(aim).filter(|_| on) {
+            let y = ui.ctx().animate_value_with_time(ui.scope_id().with("stroke"), y, 0.12);
+            let x = left - 20.0;
+            measured::chalk(kit, &p, pos2(x, y + 1.0), pos2(x, y + 29.0), 5.0, 1.0);
         }
         next
     }
@@ -251,7 +240,7 @@ impl Start {
                 }
                 let p = ui.painter();
                 let wide = on.width() - 190.0;
-                kit.write_in(p, on.min + vec2(18.0, 8.0), wide, &name, 19.0, fine::NAME, Weight::Bold);
+                kit.write_in(p, on.min + vec2(18.0, 8.0), wide, &name, 19.0, HEAD, Weight::Bold);
                 let place = match left {
                     Some(1) => kit.say("start.deleted_last"),
                     Some(n) => kit.words.with("start.deleted", &[("n", &n.to_string())]),
@@ -381,7 +370,7 @@ impl Start {
                 }
                 let p = ui.painter();
                 let at = on.left_center() + vec2(18.0, 0.0);
-                kit.write(p, at, Align2::LEFT_CENTER, &ago, BODY, fine::NAME, Weight::Bold);
+                kit.write(p, at, Align2::LEFT_CENTER, &ago, BODY, HEAD, Weight::Bold);
                 let day = match m["days"].as_u64() {
                     Some(0) | None => kit.say("start.written_today"),
                     Some(1) => kit.say("start.written_yesterday"),
@@ -493,59 +482,28 @@ impl Start {
     }
 }
 
-/// The world behind stays in sight on the right.
-fn shade(ui: &Ui, screen: Rect) {
-    let mut mesh = egui::Mesh::default();
-    let dark = |a: u8| Color32::from_rgba_unmultiplied(7, 6, 6, a);
-    for (part, a) in [(0.0, 235), (0.3, 190), (0.62, 90), (1.0, 60)] {
-        let x = screen.left() + screen.width() * part;
-        mesh.colored_vertex(pos2(x, screen.top()), dark(a));
-        mesh.colored_vertex(pos2(x, screen.bottom()), dark(a));
+/// The picture over the whole screen, dark at the left for the words, and darker all over
+/// when a page stands on it.
+fn backdrop(ui: &Ui, kit: &Kit, screen: Rect, page: bool) {
+    let p = ui.painter();
+    let texture = kit.look.backdrop(ui.ctx());
+    let size = texture.resolution_vec2();
+    let scale = (screen.width() / size.x).max(screen.height() / size.y);
+    let part = screen.size() / (size * scale);
+    let uv = Rect::from_center_size(pos2(0.5, 0.5), part);
+    p.image(texture.id(), screen, uv, Color32::WHITE);
+    let (l, r) = (screen.left(), screen.right());
+    measured::fade_across(p, screen, &[(l, 0.9), (l + 260.0, 0.72), (l + 640.0, 0.0), (r, 0.0)]);
+    if page {
+        measured::fade_across(p, screen, &[(l, 0.35), (l + 360.0, 0.72), (l + 1000.0, 0.72), (r, 0.3)]);
     }
-    for i in 0..3 {
-        mesh.add_triangle(2 * i, 2 * i + 1, 2 * i + 2);
-        mesh.add_triangle(2 * i + 1, 2 * i + 2, 2 * i + 3);
-    }
-    ui.painter().add(egui::Shape::mesh(mesh));
-}
-
-/// Rings, marks and the hand. `reach`: how far the scale goes to both sides.
-fn face(p: &egui::Painter, hub: Pos2, hand: f32, reach: f32, on: bool) {
-    let at = |a: f32, r: f32| hub + vec2(a.cos(), a.sin()) * r;
-    p.circle(hub, DIAL + 14.0, Color32::from_rgba_unmultiplied(18, 16, 14, 225), fine::line(p, 0.7));
-    p.circle_stroke(hub, DIAL - 22.0, fine::line(p, 0.35));
-    p.circle_stroke(hub, 176.0, fine::line(p, 0.35));
-    // Behind it a slow wheel, as in a tower clock.
-    let turn = p.ctx().input(|i| i.time) as f32 * 0.02;
-    for i in 0..24 {
-        let a = turn + i as f32 / 24.0 * std::f32::consts::TAU;
-        p.line_segment([at(a, 176.0), at(a, 186.0)], Stroke::new(5.0, fine::BRASS.gamma_multiply(0.22)));
-        if i % 4 == 0 {
-            p.line_segment([at(a, 70.0), at(a, 176.0)], Stroke::new(3.0, fine::BRASS.gamma_multiply(0.14)));
-        }
-    }
-    let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=48).map(|i| at(from + (to - from) * i as f32 / 48.0, DIAL)).collect()
-    };
-    p.add(egui::Shape::line(arc(-reach, reach), Stroke::new(4.0, fine::EMPTY)));
-    for i in -60..=60 {
-        let a = i as f32 * STEP / 10.0;
-        let long = if i % 5 == 0 { 9.0 } else { 5.0 };
-        p.line_segment([at(a, DIAL + 14.0 - long), at(a, DIAL + 14.0)], fine::line(p, 0.8));
-    }
-    let light = if on { GOLD } else { SOFT.gamma_multiply(0.5) };
-    p.add(egui::Shape::line(arc(hand - 0.07, hand + 0.07), Stroke::new(4.0, light)));
-    let side = vec2(-hand.sin(), hand.cos()) * 3.5;
-    let root = at(hand, 60.0);
-    p.add(egui::Shape::convex_polygon(vec![root - side, at(hand, DIAL - 9.0), root + side], light, Stroke::NONE));
-    fine::glow(p, at(hand, DIAL), Vec2::splat(46.0), light.gamma_multiply(0.25));
 }
 
 fn head(ui: &Ui, kit: &Kit, room: &mut Rect, words: &str) {
     let on = cut_top(room, 34.0);
     let p = ui.painter();
-    kit.write(p, on.left_center(), Align2::LEFT_CENTER, &kit.say(words), 30.0, HEAD, Weight::Title);
-    fine::rod(p, pos2(on.left(), on.bottom() + 6.0), on.width());
+    kit.write(p, on.left_center(), Align2::LEFT_CENTER, &kit.say(words), measured::PLACE, HEAD, Weight::Fell);
+    measured::rule(p, pos2(on.left(), on.bottom() + 8.0), on.width(), 1, -4.0, 0.45, false);
     room.min.y += 26.0;
 }
 
@@ -578,10 +536,9 @@ pub(crate) fn field(ui: &mut Ui, kit: &Kit, place: Rect, text: &mut String, hint
         .align(Align2::LEFT_CENTER);
     let r = ui.put(place.shrink2(vec2(11.0, 4.0)), edit);
     kit.spoken.borrow_mut().push((words, place, true));
-    if r.has_focus() {
-        let line = Stroke::new(1.5, GOLD);
-        ui.painter().line_segment([place.left_bottom(), place.right_bottom()], line);
-    }
+    let strength = if r.has_focus() { 1.0 } else { 0.45 };
+    let colour = crate::measured::faded(TEXT, strength);
+    crate::measured::line(ui.painter(), place.left_bottom(), place.right_bottom(), 1.0, colour, false);
     r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
 }
 

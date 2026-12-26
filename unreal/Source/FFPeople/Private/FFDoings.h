@@ -66,6 +66,10 @@ namespace FFPerson
 			for (int I = 0; I < 3; ++I) { F.Armour[I] = uint32_t(Is.armour[I]); }
 			F.Drawn = F.Weapon == 5 && Is.doing == FF_WINDS_UP ? Clamp(Is.since / std::max(Is.length, 0.05f), 0, 1) : 0;
 		}
+		if constexpr (requires { Is.plates; })
+		{
+			for (int I = 0; I < 3; ++I) { F.Plates[I] = uint32_t(Is.plates) >> (2 * I) & 3; }
+		}
 		if constexpr (requires { Is.made; })
 		{
 			for (int I = 0; I < 6; ++I) { F.Made[I] = uint32_t(Is.made[I]); }

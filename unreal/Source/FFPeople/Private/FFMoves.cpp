@@ -5,7 +5,7 @@
 namespace FFPerson
 {
 	const char* const ClipNames[ClipCount] = {"idle", "walk_slow", "walk", "walk_fast", "jog", "run", "air", "carry", "hold", "build",
-	                                          "take", "crank", "gather", "craft"};
+	                                          "take", "crank", "gather", "craft", "chop", "mine"};
 
 	namespace
 	{
@@ -65,7 +65,7 @@ namespace FFPerson
 
 	int Moves::ClipOf(Does What)
 	{
-		constexpr int Of[int(Does::Many)] = {Idle, Build, Take, Crank, Hold, Gather, Craft, Build, Idle}; // the pose climbs by itself
+		constexpr int Of[int(Does::Many)] = {Idle, Build, Take, Crank, Hold, Gather, Craft, Build, Idle, Chop, Mine}; // the pose climbs by itself
 		return What < Does::Many ? Of[int(What)] : Idle;
 	}
 

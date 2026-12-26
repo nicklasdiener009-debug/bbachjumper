@@ -5,6 +5,7 @@
 use crate::fine;
 use crate::kit::*;
 use crate::look::*;
+use crate::measured;
 use crate::screens::picture;
 use crate::{Next, Play, Screen, Want, ESCAPE};
 use egui::{pos2, vec2, Align2, Key, Rect, Sense, Ui};
@@ -67,7 +68,7 @@ const CREDITS: [(&str, &str); 4] = [
     ("settings.credits.music", include_str!("../../../sound/data/instruments/NOTICE.txt")),
     ("settings.credits.voices", include_str!("../../../voice/NOTICE.txt")),
     ("settings.credits.text", include_str!("../../art/AlegreyaSans-OFL.txt")),
-    ("settings.credits.title", include_str!("../../art/GrenzeGotisch-OFL.txt")),
+    ("settings.credits.title", include_str!("../../art/IM-Fell-OFL.txt")),
 ];
 
 fn credits(ui: &mut Ui, kit: &Kit, open: egui::Id) -> Next {
@@ -163,56 +164,53 @@ pub fn show(
     if ui.data(|d| d.get_temp(graphics)) == Some(true) {
         return picture::show(ui, kit, values, graphics);
     }
-    let w = kit.window(ui, &kit.say("settings.title"), vec2(1040.0, 690.0));
+    let w = kit.window(ui, &kit.say("settings.title"), vec2(1212.0, 690.0));
     let mut room = w.room;
-    // Three columns, so that nothing to set is below the edge: looks and picture, sound, keys.
-    let part = (room.width() - 2.0 * 24.0) / 3.0;
-    let mut left = cut_left(&mut room, 2.0 * part + 24.0);
-    room.min.x += 24.0;
-    let mut foot = cut_bottom(&mut left, 38.0);
-    let row = if online { cut_bottom(&mut left, 38.0) } else { Rect::NOTHING };
-    foot.max.x = foot.min.x + part;
-    let first = cut_left(&mut left, part);
-    left.min.x += 24.0;
+    // Two columns, a name and its line: on the left all there is to set, on the right the keys.
+    let part = (room.width() - 88.0) / 2.0;
+    let foot = cut_bottom(&mut room, 32.0);
+    let mut left = cut_left(&mut room, part);
+    room.min.x += 74.0;
+    left.min.y += 4.0;
     let mut next = if w.closed { Next::Close } else { Next::Stay };
-    scrolled(ui, first, "knobs", |ui| {
-        if picture::has(values) {
-            if kit.button(ui, &kit.say("settings.graphics"), Kind::Plain, true, vec2(190.0, 34.0)).clicked() {
-                ui.data_mut(|d| d.insert_temp(graphics, true));
-            }
-            ui.add_space(6.0);
-        }
-        for group in [0, 2] {
+    scrolled(ui, left, "knobs", |ui| {
+        for group in [0, 2, 1] {
             knob_group(ui, kit, &KNOBS[group], values, &mut next);
         }
     });
-    scrolled(ui, left, "sound", |ui| {
-        knob_group(ui, kit, &KNOBS[1], values, &mut next);
-        if kit.button(ui, &kit.say("settings.credits"), Kind::Plain, true, vec2(190.0, 34.0)).clicked() {
-            ui.data_mut(|d| d.insert_temp(open, true));
-        }
-    });
-    if kit.button_at(ui, foot, &kit.say("settings.leave"), Kind::Plain, true).clicked() {
+    // Along the foot, what leads elsewhere.
+    let mut x = foot.left();
+    let mut word = |ui: &mut Ui, key: &str| {
+        let words = kit.say(key);
+        let r = measured::word_button(ui, kit, pos2(x, foot.top() + 4.0), &words, measured::SENTENCE, false, true);
+        x = r.rect.right() + 22.0;
+        r.clicked()
+    };
+    if picture::has(values) && word(ui, "settings.graphics") {
+        ui.data_mut(|d| d.insert_temp(graphics, true));
+    }
+    if online && word(ui, "friends.title") {
+        next = Next::Open(Screen::Friends);
+    }
+    if word(ui, "settings.credits") {
+        ui.data_mut(|d| d.insert_temp(open, true));
+    }
+    if online && word(ui, "settings.home") {
+        next = Next::Want(Want::Home);
+    }
+    if word(ui, "settings.leave") {
         next = Next::Want(Want::Leave);
     }
-    if online {
-        let home = Rect::from_min_max(pos2(foot.right() + 24.0, foot.top()), pos2(row.right(), foot.bottom()));
-        if kit.button_at(ui, home, &kit.say("settings.home"), Kind::Plain, true).clicked() {
-            next = Next::Want(Want::Home);
-        }
-        if kit.button_at(ui, row, &kit.say("friends.title"), Kind::Plain, true).clicked() {
-            next = Next::Open(Screen::Friends);
-        }
-    }
     if !names.is_empty() {
-        let usual = cut_bottom(&mut room, 38.0);
+        let under = cut_bottom(&mut room, 24.0);
+        let usual = Rect::from_min_size(pos2(room.left(), foot.top()), vec2(130.0, foot.height()));
         let hint = kit.say(if waiting.is_some() { "settings.keep_key" } else { "settings.change_key" });
-        let under = cut_bottom(&mut room, 28.0);
         kit.write_in(ui.painter(), under.min + vec2(0.0, 6.0), under.width(), &hint, SMALL, SOFT, Weight::Regular);
         if kit.button_at(ui, usual, &kit.say("settings.usual_keys"), Kind::Plain, true).clicked() {
             next = Next::Want(Want::UsualKeys);
         }
     }
+    room.min.y += 4.0;
     scrolled(ui, room, "keys", |ui| {
         for (headline, actions) in KEYS {
             if !actions.iter().any(|a| play.keys.contains_key(*a)) {
@@ -254,23 +252,21 @@ fn knob_group(ui: &mut Ui, kit: &Kit, group: &(&str, &[Knob]), values: &mut Map<
 fn key_row(ui: &mut Ui, kit: &Kit, action: &str, key: &str, waiting: bool, can_change: bool) -> bool {
     let words = kit.say(&format!("settings.key.{action}"));
     let sense = if can_change { Sense::click() } else { Sense::hover() };
-    let (on, r) = ui.allocate_exact_size(vec2(ui.available_width() - 14.0, 33.0), sense);
+    let (on, r) = ui.allocate_exact_size(vec2(ui.available_width() - 14.0, 29.0), sense);
     let near = can_change && (r.hovered() || r.has_focus());
     let p = ui.painter();
-    let colour = if near || waiting { fine::OPEN } else { TEXT };
+    let colour = if near || waiting { measured::BONE } else { measured::DIM };
     kit.write(p, on.left_center(), Align2::LEFT_CENTER, &words, BODY, colour, Weight::Regular);
     let press = kit.say("settings.press_key");
-    let (label, ink) = if waiting { (press.as_str(), GOLD) } else { (key, HEAD) };
-    let galley = p.layout_no_wrap(label.to_owned(), Weight::Bold.font(BODY), ink);
-    let cap = vec2((galley.size().x + 22.0).max(40.0), 27.0);
-    let cap = Rect::from_center_size(on.right_center() - vec2(cap.x / 2.0, 0.0), cap);
-    let plate = match (waiting, near) {
-        (true, _) => "slot_hot",
-        (_, true) => "button_over",
-        _ => "button",
-    };
-    kit.look.plate(p, plate, cap.expand(if waiting { 4.0 } else { 3.0 }));
-    p.galley(cap.center() - galley.size() / 2.0 + vec2(0.0, 1.5), galley, ink);
+    let (label, ink) = if waiting { (press.as_str(), measured::BONE) } else { (key, HEAD) };
+    let wide = kit.write(p, on.right_center(), Align2::RIGHT_CENTER, label, BODY, ink, Weight::Bold);
+    // Chalk under the one that waits for its key, a fine line under the one the pointer is on.
+    let (from, to) = (on.right_bottom() - vec2(wide.max(30.0), 3.0), on.right_bottom() - vec2(0.0, 3.0));
+    if waiting {
+        measured::chalk(kit, p, from, to, measured::STROKE, 1.0);
+    } else {
+        measured::line(p, from, to, 1.0, measured::faded(measured::BONE, if near { 0.9 } else { 0.2 }), false);
+    }
     if can_change {
         kit.speak(&r, &words, true);
     }
@@ -289,10 +285,10 @@ fn turn(ui: &mut Ui, kit: &Kit, knob: &Knob, now: &mut Value) -> bool {
         return clicked;
     };
     let old = num(now);
-    let (on, r) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::click_and_drag());
-    let track = Rect::from_min_max(on.left_bottom() - vec2(0.0, 22.0), on.right_bottom() - vec2(0.0, 12.0));
-    // The middle of the grip stays on the track.
-    let rail = track.shrink2(vec2(9.0, 0.0));
+    let (on, r) = ui.allocate_exact_size(vec2(ui.available_width() - 14.0, 29.0), Sense::click_and_drag());
+    // The name at the left, the amount rule beside it, the number at the right.
+    let track = Rect::from_min_max(pos2(on.left() + on.width() * 0.56, on.top()), pos2(on.right() - 70.0, on.bottom()));
+    let rail = track.shrink2(vec2(2.0, 0.0));
     let mut new = old;
     if let Some(at) = r.interact_pointer_pos().filter(|_| r.is_pointer_button_down_on()) {
         let part = f64::from(((at.x - rail.left()) / rail.width()).clamp(0.0, 1.0));
@@ -309,7 +305,9 @@ fn turn(ui: &mut Ui, kit: &Kit, knob: &Knob, now: &mut Value) -> bool {
     }
     let p = ui.painter();
     let near = r.hovered() || r.has_focus() || r.is_pointer_button_down_on();
-    kit.write(p, on.min + vec2(0.0, 12.0), Align2::LEFT_CENTER, &words, BODY, TEXT, Weight::Regular);
+    let ink = if near { measured::BONE } else { measured::DIM };
+    let at = on.left_center();
+    kit.write_in(p, at - vec2(0.0, 11.0), track.left() - at.x - 10.0, &words, BODY, ink, Weight::Regular);
     // Numbers with a name of their own, such as the kinds of quality.
     let named = format!("{}.{}", range.unit, new as i64);
     let number = if kit.words.knows(&named) {
@@ -317,7 +315,7 @@ fn turn(ui: &mut Ui, kit: &Kit, knob: &Knob, now: &mut Value) -> bool {
     } else {
         kit.words.with(range.unit, &[("n", &kit.words.number(new, 0))])
     };
-    kit.write(p, on.right_top() + vec2(0.0, 12.0), Align2::RIGHT_CENTER, &number, BODY, HEAD, Weight::Bold);
+    kit.write(p, on.right_center(), Align2::RIGHT_CENTER, &number, BODY, HEAD, Weight::Bold);
     let part = (((new - range.low) / (range.high - range.low)) as f32).clamp(0.0, 1.0);
     fine::lever(p, rail, part, 1.0, near);
     kit.speak(&r, &words, true);

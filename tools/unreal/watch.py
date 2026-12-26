@@ -276,6 +276,8 @@ class Watch:
             # The single pictures are gigabytes; the film and its sheet say the same.
             for picture in target.glob("[0-9]*.*"):
                 picture.unlink()
+            # And the ones from before the walk began, which the engine leaves where it drew them.
+            shutil.rmtree(self.code / "unreal/Saved/Screenshots", ignore_errors=True)
         return problem
 
     def map_is_right(self):

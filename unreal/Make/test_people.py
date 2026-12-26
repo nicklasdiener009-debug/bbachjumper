@@ -117,7 +117,7 @@ def clips():
     made = {name: (walk(speed, seconds, 1.0 if name == "carry" else 0.0), 1, speed, -1, 0) for name, (speed, seconds) in WALKS.items()}
     made |= {"idle": (stand(4, lambda t: (0.05 * beat(t), 0)), 1, 0, -1, 0), "hold": (stand(2, lambda t: (1.4, 0.7)), 1, 0, -1, 0),
              "air": (stand(1, lambda t: (0.5, 0.3), 0.86, True), 1, 0, -1, 0)}
-    for name, seconds, mark in (("build", 1.0, 0.45), ("take", 1.2, 0.5), ("crank", 1.5, -1), ("gather", 1.4, 0.7), ("craft", 1.2, 0.3)):
+    for name, seconds, mark in (("build", 1.0, 0.45), ("take", 1.2, 0.5), ("crank", 1.5, -1), ("gather", 1.4, 0.7), ("chop", 1.5, 0.66), ("mine", 1.7, 0.78), ("craft", 1.2, 0.3)):
         made[name] = (stand(seconds, lambda t: (1.2 + 1.2 * beat(t + 0.1), 0.6), 0.90), 1, 0, mark, 1)
     return made
 
@@ -358,6 +358,10 @@ class People(unittest.TestCase):
     def test_what_is_told_becomes_work(self):
         self.assertEqual(self.ran("doings").returncode, 0)
 
+    def test_plates_come_off_and_lie_flat(self):
+        done = self.ran("shed")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
     def test_broken_files_are_refused(self):
         whole, made = self.file.read_bytes(), clips()
         idle = made["idle"]
@@ -535,6 +539,16 @@ class Files(unittest.TestCase):
             turn.write(pack / "worker_1.glb", {"nodes": [{"name": n} for n in NAMES[1:]], "skins": [{"joints": list(range(len(NAMES) - 1))}]}, b"")
             with self.assertRaisesRegex(ValueError, "worker_1.*root"):
                 people_files.make(pack, target)
+
+    def test_bones_are_known_however_the_engine_spells_them(self):
+        """A packaged game keeps one spelling of a name for everybody: "head" is "Head" there."""
+        beasts = (SOURCE / "FFBeast.cpp").read_text()
+        names = re.findall(r'"(\w+)"', re.search(r"TrunkNames\[Trunks\] = \{(.*?)\}", beasts)[1])
+        self.assertIn("head", names)
+        self.assertEqual([n for n in names + NAMES if n != n.lower()], [])
+        raw = [f"{file.name}: {line.strip()}" for file in (UNREAL / "Source").rglob("*.cpp") for line in file.read_text(encoding="utf-8").splitlines()
+               if re.search(r"GetBoneName\([^;]*ToString\(\)(?!\.ToLower)", line)]
+        self.assertEqual(raw, [])
 
 
 if __name__ == "__main__":

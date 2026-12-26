@@ -2,9 +2,10 @@
 //! tier. Extractors and engines use the same window without the parts they don't have.
 
 use super::{gate, glance};
-use crate::fine::{self, BRASS, NAME};
+use crate::fine::{self, NAME};
 use crate::kit::*;
 use crate::look::*;
+use crate::measured as m;
 use crate::record::Record;
 use crate::{Door, Next};
 use egui::{pos2, vec2, Align2, Color32, Rect, Response, Sense, Ui, Vec2};
@@ -39,13 +40,13 @@ pub struct Machine {
 /// The sign and the colour of a state; the words are in machine.json.
 fn sign(state: &str) -> (&'static str, Color32) {
     match state {
-        "waiting" | "pump_waiting" => ("ui.clock", BRASS),
-        "pump_slowed" => ("ui.power", BRASS),
+        "waiting" | "pump_waiting" => ("ui.clock", SOFT),
+        "pump_slowed" => ("ui.power", SOFT),
         "blocked" | "pump_blocked" => ("ui.warning", BAD),
         "no_power" => ("ui.power", BAD),
         "pin_broken" => ("ui.warning", BAD),
         "off" => ("ui.minus", SOFT),
-        "no_recipe" => ("ui.hammer", BRASS),
+        "no_recipe" => ("ui.hammer", SOFT),
         _ => ("ui.tick", GOLD),
     }
 }
@@ -116,30 +117,34 @@ impl Machine {
         if let Some(share) = record.uptime([self.entity]) {
             title = kit.words.with("machine.uptime", &[("machine", &title), ("n", &share.to_string())]);
         }
-        let w = kit.window(ui, &title, size);
-        let mut next = if w.closed { Next::Close } else { Next::Stay };
-        let mut room = w.room;
+        // A station one can work at has two sides: one's own hands, and the machine that goes by itself.
+        let hand = list(&a["by_hand"]);
+        let names = [kit.say("machine.by_hand"), kit.say("machine.by_itself")];
+        let by_hand = self.hand.unwrap_or(text_of(&a["work"]).is_empty());
+        if !hand.is_empty() && by_hand {
+            let done = self.crafting.show(ui, kit, &title, Some((0, names)), hand);
+            if let Some(n) = done.side {
+                self.hand = Some(n == 0);
+            }
+            return done.next.unwrap_or(if done.close { Next::Close } else { Next::Stay });
+        }
+        // A station keeps the look of its bench on both sides.
+        let (mut room, closed) = if hand.is_empty() {
+            let w = kit.window(ui, &title, size);
+            (w.room, w.closed)
+        } else {
+            let (room, closed, side) = m::page(ui, kit, &title, 1, &names);
+            if let Some(n) = side {
+                self.hand = Some(n == 0);
+            }
+            (room, closed)
+        };
+        let mut next = if closed { Next::Close } else { Next::Stay };
         let mut say = |n: Next| {
             if n != Next::Stay {
                 next = n;
             }
         };
-        // A station one can work at has two sides: one's own hands, and the machine that goes by itself.
-        let hand = list(&a["by_hand"]);
-        if !hand.is_empty() {
-            let tabs = cut_top(&mut room, 44.0);
-            let names = [kit.say("machine.by_hand"), kit.say("machine.by_itself")];
-            let by_hand = self.hand.unwrap_or(text_of(&a["work"]).is_empty());
-            if let Some(n) = kit.tabs(ui, tabs, &names, Some(usize::from(!by_hand))) {
-                self.hand = Some(n == 0);
-            }
-            if self.hand.unwrap_or(by_hand) {
-                if let Some(n) = self.crafting.show(ui, kit, hand, room) {
-                    say(n);
-                }
-                return next;
-            }
-        }
         say(self.state(ui, kit, &a, cut_top(&mut room, 74.0)));
         if let Some(slot) = self.picking.clone() {
             say(self.picker(ui, kit, &a, &slot, room));
@@ -176,8 +181,7 @@ impl Machine {
         kit.look.plate(&p, "card", place.expand(3.0));
         let lamp = place.left_center() + vec2(44.0, 0.0);
         fine::glow(&p, lamp, Vec2::splat(54.0), tint.gamma_multiply(0.22));
-        fine::dial(&p, lamp, 23.0, 3.0, 1.0, tint);
-        kit.draw_icon(&p, icon, Rect::from_center_size(lamp, Vec2::splat(24.0)), Color32::WHITE);
+        kit.draw_icon(&p, icon, Rect::from_center_size(lamp, Vec2::splat(30.0)), Color32::WHITE);
         let item = text_of(&a["about"]);
         let any = if item.is_empty() && matches!(state, "waiting" | "blocked") { ".any" } else { "" };
         let name = kit.words.name("item", item);
@@ -286,7 +290,12 @@ impl Machine {
 
     fn recipes(&mut self, ui: &mut Ui, kit: &Kit, a: &Value, mut place: Rect) -> Next {
         let head = cut_top(&mut place, 30.0);
-        inside(ui, head, "recipes head", |ui| kit.heading(ui, &kit.say("machine.recipes")));
+        // The name makes room for the words beside it.
+        let p = ui.painter();
+        let words = kit.say("machine.recipes");
+        m::fitted(p, head.min, head.width() - 100.0, &words, m::ITEM, m::BONE, Weight::Fell);
+        let under = head.left_bottom() - vec2(0.0, 2.0);
+        m::rule(p, under, head.width() - 8.0, 1, -4.0, 0.45, false);
         let mut next = Next::Stay;
         // A loom holds several, in turn: choosing one of them again takes it out.
         let turns = a["turns"].as_u64().unwrap_or(0);
@@ -747,7 +756,7 @@ impl Machine {
         let row = cut_top(&mut room, 44.0);
         for n in 0..=3u64 {
             let place = Rect::from_min_size(pos2(row.left() + n as f32 * 150.0, row.top()), vec2(140.0, 40.0));
-            let kind = if n == rank { Kind::Main } else { Kind::Plain };
+            let kind = if n == rank { Kind::Chosen } else { Kind::Plain };
             if kit.button_at(ui, place, &kit.say(&format!("machine.clutch.rank_{n}")), kind, true).clicked()
                 && n != rank
             {
@@ -811,7 +820,7 @@ impl Machine {
                 ui.horizontal_wrapped(|ui| {
                     for item in list(&gate["choices"]).iter().map(text_of) {
                         let on = named.contains(&item);
-                        let kind = if on { Kind::Main } else { Kind::Plain };
+                        let kind = if on { Kind::Chosen } else { Kind::Plain };
                         let name = kit.words.name("item", item);
                         // One rule takes the place of another when there is room for only one.
                         let can = on || most == 1 || named.len() < most;
@@ -846,7 +855,7 @@ impl Machine {
                 ui.push_id(n, |ui| {
                     ui.horizontal(|ui| {
                         for choice in ["items", "anything", "unnamed", "overflow", "nothing"] {
-                            let kind = if choice == rule { Kind::Main } else { Kind::Plain };
+                            let kind = if choice == rule { Kind::Chosen } else { Kind::Plain };
                             let label = kit.say(&format!("machine.sorter.set_{choice}"));
                             let button = kit.button(ui, &label, kind, true, vec2(180.0, 34.0));
                             kit.speak(&button, &format!("{number}: {label}"), true);
@@ -1314,7 +1323,7 @@ fn ground(ui: &mut Ui, kit: &Kit, f: &Value) {
         let (place, _) = ui.allocate_exact_size(vec2(ui.available_width() - 12.0, 40.0), Sense::hover());
         let (p, part) = (ui.painter(), num(part));
         let (sign, tint) = match () {
-            () if f["draws"] == *strength => ("field.draws", BRASS),
+            () if f["draws"] == *strength => ("field.draws", SOFT),
             () if f["gives"] == *strength => ("field.gives", GOOD),
             () => ("", SOFT),
         };

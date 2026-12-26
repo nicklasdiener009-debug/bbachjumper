@@ -78,7 +78,7 @@ struct Numbers {
 }
 
 impl World {
-    pub(crate) fn is_watch_post(&self, kind: &BuildKind) -> bool {
+    pub fn is_watch_post(&self, kind: &BuildKind) -> bool {
         matches!(*kind, BuildKind::Machine { id } if self.content.find_machine(WATCH_POST) == Some(id))
     }
 

@@ -7,11 +7,10 @@ use crate::draw::{state, Drawing, SHAFT};
 use alive::{toward, Alive};
 use ff_api::{
     Box3, BuildKind, EntityId, Event, GearCode, PlayerCommand, PlayerId, RaiseSign, Solids, SpiderEnd, VeinSign,
-    GATHER_REACH_MM,
 };
 use ff_base::Pos;
 use ff_client_core::c::{FfBlow, FfDoor, FfNote};
-use ff_client_core::{Client, Happened, Moving, NearMachine, RaidReport, Shape, SwordDoing};
+use ff_client_core::{Client, Gathers, Happened, Moving, NearMachine, RaidReport, Shape, SwordDoing};
 use ff_content::{ItemId, StructureId};
 use ff_drawing::wrapped;
 use ff_protocol::{BodyNews, Doing};
@@ -479,7 +478,10 @@ impl Listening {
             let mut next = self.working.get(&key).filter(|w| w.0 == does.doing).map_or(self.now, |w| w.1);
             if self.now >= next {
                 let which = match does.doing {
-                    Doing::Gathering {} => tool(client, at.unwrap_or(me.feet.map(|mm| (mm / 1000.0) as f32))),
+                    Doing::Gathering {} => {
+                        let feet = at.map_or(me.feet, |m| m.map(|m| f64::from(m) * 1000.0));
+                        client.gathers_with(feet) as usize
+                    }
                     _ => 0,
                 };
                 self.event(name, which, at);
@@ -811,48 +813,6 @@ fn made_of(client: &Client, entity: EntityId) -> usize {
     }
 }
 
-/// Which tool somebody gathers with, as its place in the list of `PlayerCommand.Mine`: by the
-/// nearest deposit.
-fn tool(client: &Client, at: Place) -> usize {
-    let near = |p: &Pos| {
-        let p = metres(p);
-        (p[0] - at[0]).powi(2) + (p[2] - at[2]).powi(2)
-    };
-    let nearest = client.land().deposits().min_by(|a, b| near(&a.1.pos).total_cmp(&near(&b.1.pos)));
-    let is = nearest.and_then(|(_, ore)| client.content().resources.get(usize::from(ore.resource.0)));
-    let on = nearest.is_some_and(|(_, ore)| f64::from(near(&ore.pos)) <= (GATHER_REACH_MM as f64 / 1000.0).powi(2));
-    // Away from every patch, what is gathered is a tree or a rock.
-    is.filter(|_| on).map(|r| tool_for(&r.id)).or_else(|| standing_at(client, at)).unwrap_or(1)
-}
-
-/// The tool for the tree or rock nearest to this place, within arm's reach.
-fn standing_at(client: &Client, at: Place) -> Option<usize> {
-    let [x, y, z] = at.map(|m| (m * 1000.0) as i32);
-    let far = |d: i32| Pos::new(x + d, y + d, z + d);
-    let mut nearest: Option<(u64, usize)> = None;
-    client.land().land().standing(&Box3 { low: far(-3000), high: far(3000) }, &mut |kind, foot, _| {
-        let away = foot.distance(Pos::new(x, y, z));
-        let gives = client.content().felled(&kind.name).map(|(item, _)| item);
-        if let Some(item) = gives.filter(|_| nearest.is_none_or(|(n, _)| away < n)) {
-            // What is only ever felled comes from no grove or vein, and is wood.
-            let from = client.content().resources.iter().find(|r| r.item == item);
-            nearest = Some((away, from.map_or(1, |r| tool_for(&r.id))));
-        }
-    });
-    nearest.map(|(_, tool)| tool)
-}
-
-fn tool_for(resource: &str) -> usize {
-    match resource {
-        _ if resource.ends_with("_grove") => 1,
-        "clay_vein" | "sand_vein" => 2,
-        _ if resource.ends_with("_field") => 3,
-        _ if resource.ends_with("_pasture") => 4,
-        "water_spring" | "rock_oil_seep" => 5,
-        _ => 0,
-    }
-}
-
 fn metres(p: &ff_base::Pos) -> Place {
     [p.x, p.y, p.z].map(|mm| (f64::from(mm) / 1000.0) as f32)
 }
@@ -950,7 +910,7 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                     return Some((format!("Event.{}", variant(e)), 0, (!own).then(|| metres(&pos))));
                 }
                 Event::Felled { pos, .. } => {
-                    let tree = standing_at(client, metres(&pos)).is_none_or(|tool| tool == 1);
+                    let tree = client.tool_for_standing(pos).is_none_or(|tool| tool == Gathers::Axe);
                     return Some(("Event.Felled".into(), usize::from(!tree), Some(metres(&pos))));
                 }
                 // The own one is heard where one listens, that of others where it lies.
@@ -1378,12 +1338,6 @@ mod tests {
         assert_eq!(cue(true, true, loot(false), loot(true)), Some(2));
         assert_eq!(cue(true, true, loot(true), loot(true)), Some(3));
         assert_eq!(super::raid_cue(&RaidReport::default()), None);
-    }
-
-    #[test]
-    fn everything_gathered_has_its_tool() {
-        let of = ["iron_ore_vein", "oak_log_grove", "sand_vein", "flax_field", "wool_pasture", "water_spring"];
-        assert_eq!(of.map(super::tool_for), [0, 1, 2, 3, 4, 5]);
     }
 
     #[test]

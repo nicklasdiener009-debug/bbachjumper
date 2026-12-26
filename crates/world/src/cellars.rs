@@ -160,6 +160,6 @@ impl World {
             block(floor)
                 && self.factory.view(&self.content, *floor).is_none()
                 && goods.iter().all(|(i, n)| solid(i) && *n > 0)
-        }) && self.cellars.knocked.keys().all(|p| self.players.get(*p).is_some())
+        })
     }
 }

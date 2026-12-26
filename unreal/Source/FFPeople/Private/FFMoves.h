@@ -16,12 +16,15 @@
 
 namespace FFPerson
 {
-	/// What somebody does with their hands. The same numbers as the server's.
-	enum class Does : uint32_t { Nothing, Building, TakingAway, Working, Carrying, Gathering, Crafting, Repairing, Climbing, Many };
+	/// What somebody does with their hands. The same numbers as the library's (FF_BUILDING and so on).
+	enum class Does : uint32_t { Nothing, Building, TakingAway, Working, Carrying, Gathering, Crafting, Repairing, Climbing, Chopping, Mining, Many };
+
+	/// What the right hand holds for its work.
+	enum class HandTool : uint8_t { None, Hammer, Axe, Pick, Many };
 
 	enum Clips
 	{
-		Idle, WalkSlow, Walk, WalkFast, Jog, Run, Air, Carry, Hold, Build, Take, Crank, Gather, Craft, ClipCount
+		Idle, WalkSlow, Walk, WalkFast, Jog, Run, Air, Carry, Hold, Build, Take, Crank, Gather, Craft, Chop, Mine, ClipCount
 	};
 	extern const char* const ClipNames[ClipCount];
 

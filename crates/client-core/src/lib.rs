@@ -16,6 +16,7 @@ mod doings;
 mod feel;
 mod fights;
 mod floating;
+mod gathers;
 mod grip;
 mod hands;
 mod land;
@@ -50,6 +51,7 @@ pub use ff_protocol::{
 };
 pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
+pub use gathers::Gathers;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore};
 pub use view::{

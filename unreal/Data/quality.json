@@ -44,14 +44,13 @@
 			"name": "high",
 			"for": "an RTX 4060",
 			"set": {
-				"sg.GlobalIlluminationQuality": 2, "sg.ReflectionQuality": 2, "sg.ShadowQuality": 3, "sg.AntiAliasingQuality": 2, "sg.PostProcessQuality": 3,
+				"sg.GlobalIlluminationQuality": 2, "sg.ReflectionQuality": 2, "sg.ShadowQuality": 2, "sg.AntiAliasingQuality": 2, "sg.PostProcessQuality": 3,
 				"sg.EffectsQuality": 2, "sg.FoliageQuality": 3, "sg.ShadingQuality": 3, "sg.ViewDistanceQuality": 3, "sg.TextureQuality": 3,
-				"r.ScreenPercentage": 75, "r.Tonemapper.Sharpen": 0, "r.AntiAliasingMethod": 4, "r.TemporalAA.Upsampling": 0, "r.Nanite.MaxPixelsPerEdge": 1,
+				"r.ScreenPercentage": 100, "r.Tonemapper.Sharpen": 0, "r.AntiAliasingMethod": 4, "r.TemporalAA.Upsampling": 0, "r.Nanite.MaxPixelsPerEdge": 1,
 				"r.DistanceFieldShadowing": 1, "r.StaticMeshLODDistanceScale": 0.8,
 				"r.Shadow.Virtual.MarkCoarsePagesDirectional": 0, "foliage.LODDistanceScale": 1, "ff.Land.SimpleShades": 0, "ff.Land.Plants": 1, "ff.Land.Reach": 1, "ff.Land.PlantShadows": 1, "ff.Land.PlainWater": 0, "ff.Land.Wind": 1, "ff.Factory.MovingShadows": 80, "ff.Factory.GoodsShadows": 40
 			},
 			"ease": [
-				{ "r.StaticMeshLODDistanceScale": 1, "r.Nanite.MaxPixelsPerEdge": 1, "sg.ShadowQuality": 2 },
 				{ "r.StaticMeshLODDistanceScale": 1.4, "r.Nanite.MaxPixelsPerEdge": 1.5, "sg.ShadowQuality": 2 }
 			]
 		}

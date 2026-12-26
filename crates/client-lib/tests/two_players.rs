@@ -271,6 +271,8 @@ fn two_players_look_at_the_same_machine() {
 
     // A bench opens on making by hand; its own running is the other side.
     (0..2).for_each(|who| g.click(who, "Let it run by itself"));
+    // The other side comes with the next picture.
+    g.run(1);
 
     // Ada chooses in her window, and Bob's shows it.
     g.click(0, &plank);
@@ -691,7 +693,7 @@ fn things_made_by_hand_in_the_bag() {
     for _ in 0..4 {
         g.click(0, "+");
     }
-    g.click(0, "Make 5");
+    g.click(0, "Make 40");
     g.stage.until(60, "pegs", |s| s.players[0].has("peg") >= pegs + 40);
     g.run(60);
     let (left, made) = (g.stage.players[0].has("plank"), g.stage.players[0].has("peg"));

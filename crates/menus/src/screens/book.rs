@@ -39,7 +39,7 @@ impl Book {
         let mut left = cut_left(&mut room, LIST);
         room.min.x += 18.0;
         let field = cut_top(&mut left, 34.0);
-        kit.look.plate(ui.painter(), "sunk", field);
+        kit.look.plate(ui.painter(), "field", field);
         fine::lens(ui.painter(), field.left_center() + vec2(18.0, 0.0));
         if self.search.is_empty() {
             let at = field.left_center() + vec2(36.0, 0.0);

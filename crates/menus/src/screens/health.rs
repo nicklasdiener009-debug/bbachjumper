@@ -1,6 +1,5 @@
 //! The body of the player: seven parts, their wounds, and what carried treatments do for them.
 
-use crate::fine;
 use crate::kit::*;
 use crate::look::*;
 use crate::{Door, Next};
@@ -237,7 +236,7 @@ fn condition(part: &Value) -> Condition {
 
 fn colour(part: &Value) -> Color32 {
     match condition(part) {
-        Condition::Well => fine::BRASS,
+        Condition::Well => crate::look::SOFT,
         Condition::Hurt => GOLD,
         Condition::Bad => BAD,
         Condition::Gone => rgb(0x7A6C60),
@@ -352,7 +351,7 @@ fn card(ui: &Ui, kit: &Kit, part: &Value, id: &str, on: Rect, hot: bool) -> bool
         kit.draw_icon(p, sign(text_of(w)), Rect::from_center_size(at, Vec2::splat(21.0)), Color32::WHITE);
     }
     let bar = Rect::from_min_size(room.min + vec2(0.0, 25.0), vec2(room.width(), 10.0));
-    kit.bar(p, bar, share(part), colour(part));
+    kit.bar(p, bar, share(part), if colour(part) == BAD { BAD } else { crate::look::SOFT });
     let y = room.bottom() + 1.0;
     let words = condition_words(kit, part);
     kit.write(p, pos2(room.left(), y), Align2::LEFT_BOTTOM, &words, SMALL, SOFT, Weight::Regular);
@@ -371,7 +370,7 @@ fn detail(ui: &mut Ui, kit: &Kit, part: &Value, place: Rect, free: bool) -> Opti
     let points = kit.words.with("health.points", &[("count", &count(kit, part))]);
     kit.write(&p, head.right_top() + vec2(0.0, 9.0), Align2::RIGHT_TOP, &points, BODY, TEXT, Weight::Bold);
     let bar = Rect::from_min_size(head.min + vec2(0.0, 37.0), vec2(head.width(), 14.0));
-    kit.bar(&p, bar, share(part), colour(part));
+    kit.bar(&p, bar, share(part), if colour(part) == BAD { BAD } else { crate::look::SOFT });
     let worn = match text_of(&part["armour"]) {
         "" => kit.say("health.no_armour"),
         armour => kit.words.with("health.armour", &[("name", &kit.words.name("item", armour))]),
@@ -472,6 +471,6 @@ fn treatment(ui: &mut Ui, kit: &Kit, t: &Value, free: bool) -> bool {
     if !about.is_empty() {
         kit.tip(r, about);
     }
-    ui.push_id(item, |ui| kit.button_at(ui, use_, &kit.say("health.use"), Kind::Main, free && have >= 1.0).clicked())
+    ui.push_id(item, |ui| kit.button_at(ui, use_, &kit.say("health.use"), Kind::Plain, free && have >= 1.0).clicked())
         .inner
 }

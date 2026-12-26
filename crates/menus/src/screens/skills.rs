@@ -3,8 +3,9 @@
 use super::trades::said;
 use crate::kit::*;
 use crate::look::*;
+use crate::measured;
 use crate::{Door, Next};
-use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Pos2, Rect, Ui};
 use serde_json::{json, Value};
 
 const GAP: f32 = 10.0;
@@ -65,18 +66,23 @@ impl Skills {
         let (id, rank, open) = (text_of(&branch["id"]), num(&branch["rank"]), num(&branch["open"]));
         let name = kit.say(&format!("skills.{id}"));
         let kind = if here { Card::Chosen } else { Card::Plain };
-        let card = kit.card(ui, on, ui.scope_id().with(("branch", id)), &name, kind);
-        let on = on.shrink2(vec2(12.0, 9.0));
+        let card = kit.entry(ui, on, ui.scope_id().with(("branch", id)), &name, kind);
+        let on = on.shrink2(vec2(14.0, 9.0));
         let p = ui.painter();
-        kit.write_in(p, on.min, on.width(), &name, BIG, if here { GOLD } else { HEAD }, Weight::Bold);
+        let ink = if here { measured::BONE } else { measured::DIM };
+        kit.write_in(p, on.min - vec2(0.0, 2.0), on.width(), &name, measured::ITEM, ink, Weight::Fell);
         let last = rank >= TOP_RANK;
         let words = kit.words.with(if last { "skills.top" } else { "skills.rank" }, &[("n", &rank.to_string())]);
         let words = if open > 0.0 { kit.words.with("skills.open", &[("n", &open.to_string())]) } else { words };
         let ink = if open > 0.0 { GOLD } else { SOFT };
         let right = pos2(on.right(), on.top() + 4.0);
         kit.write(p, right, Align2::RIGHT_TOP, &words, SMALL, ink, Weight::Medium);
-        let bar = Rect::from_min_size(on.min + vec2(0.0, 30.0), vec2(on.width(), 9.0));
-        kit.bar(p, bar, if last { 1.0 } else { num(&branch["tenths"]) as f32 / 10.0 }, GOLD);
+        // One line for the trade, a tick for every rank, and chalk as far as it is learned.
+        let from = on.min + vec2(0.0, 34.0);
+        measured::rule(p, from, on.width(), TOP_RANK as usize, 5.0, 0.55, false);
+        let tenths = if last { 0.0 } else { num(&branch["tenths"]) / 10.0 };
+        let part = ((rank + tenths) / TOP_RANK).clamp(0.0, 1.0) as f32;
+        measured::chalk(kit, p, from, from + vec2(on.width() * part, 0.0), measured::STROKE, 1.0);
         let by = kit.say(&format!("skills.by.{id}"));
         let by = p.layout(by, Weight::Regular.font(SMALL), SOFT, on.width());
         p.galley(on.min + vec2(0.0, 44.0), by, SOFT);
@@ -121,7 +127,7 @@ fn tree(ui: &Ui, kit: &Kit, room: Rect, all: &[Value], key: &str) -> Option<Valu
             (false, "") => Card::Plain,
             _ => Card::Off,
         };
-        let card = kit.card(ui, *on, ui.scope_id().with(id), name, kind);
+        let card = kit.entry(ui, *on, ui.scope_id().with(id), name, kind);
         let p = ui.painter().with_clip_rect(on.shrink(3.0));
         let ink = match (mine, why) {
             (true, _) => GOLD,
@@ -166,8 +172,9 @@ fn tree(ui: &Ui, kit: &Kit, room: Rect, all: &[Value], key: &str) -> Option<Valu
 /// The way from a skill to the one behind it, bright once it is open.
 fn way(ui: &Ui, from: Pos2, to: Pos2, open: bool) {
     let middle = (from.x + to.x) / 2.0;
-    let points = vec![from, pos2(middle, from.y), pos2(middle, to.y), to];
-    let ink: Color32 = if open { HEAD } else { SOFT.gamma_multiply(0.35) };
-    ui.painter().line(points.clone(), Stroke::new(5.0, COAL));
-    ui.painter().line(points, Stroke::new(2.0, ink));
+    let points = [from, pos2(middle, from.y), pos2(middle, to.y), to - vec2(6.0, 0.0)];
+    let ink = measured::faded(measured::BONE, if open { 0.85 } else { 0.25 });
+    for two in points.windows(2) {
+        measured::line(ui.painter(), two[0], two[1], 1.0, ink, false);
+    }
 }
