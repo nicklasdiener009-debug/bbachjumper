@@ -6,8 +6,9 @@ use crate::commands::Who;
 use crate::gear::{smithed, whole_wear, MOST_OF_A_KIND};
 use crate::Piece;
 use ff_api::{Audience, CraftAct, CraftSign, GearSign, PlayerId, Refusal};
+use ff_base::Rng;
 use ff_combat::{good_work, worn_as, Parts, Smithed};
-use ff_content::{Ability, ItemId, Works, MOST_SOCKETS};
+use ff_content::{Ability, Component, Content, ItemId, Socket, Works, MOST_SOCKETS};
 
 /// Nobody chooses these: smithing leaves them.
 const FLAW: &str = "flaw";
@@ -16,8 +17,7 @@ impl World {
     pub(super) fn craft_act(&mut self, who: Who, act: &CraftAct) -> Result<(), Refusal> {
         match act {
             CraftAct::Make { item, base, parts, work } => self.make_piece(who, (*item, *base), parts, *work),
-            // package A
-            CraftAct::Swap { .. } => Err(Refusal::NotPossibleHere {}),
+            CraftAct::Swap { piece, socket, part } => self.swap_part(who, *piece, *socket, *part),
             CraftAct::Wear { piece, on } => self.wear_piece(who, *piece, *on),
         }
     }
@@ -34,21 +34,103 @@ impl World {
         if !rules.fits(item, &works) {
             return Err(Refusal::Invalid {});
         }
-        let order = |stage| self.content.stage(stage).map_or(1, |s| s.order);
-        let reached = self.progress.team(who.team).map_or(1, |t| order(t.stage()));
-        let can = |skill: Option<Ability>| skill.is_none_or(|a| self.able(who.id, a));
         let mut cost: Vec<(ItemId, u32)> = vec![];
         for (socket, number) in pattern.sockets.iter().zip(parts).filter(|(_, n)| **n > 0) {
-            let part = rules.component(*number).ok_or(Refusal::Invalid {})?;
-            if socket.takes == FLAW {
-                return Err(Refusal::Invalid {});
-            }
-            if !can(socket.skill) || !can(part.skill) || order(part.stage) > reached {
-                return Err(Refusal::NotUnlocked {});
-            }
+            let part = self.may_fit(who, socket, *number)?;
             part.cost.iter().for_each(|(item, n)| add(&mut cost, *item, *n));
         }
         Ok((works, cost))
+    }
+
+    /// The component of this number, if this player may put it into such a socket.
+    fn may_fit(&self, who: Who, socket: &Socket, number: u16) -> Result<&Component, Refusal> {
+        let part = self.content.gear.component(number).ok_or(Refusal::Invalid {})?;
+        // smithing leaves flaws; only a good mistake is one that is chosen
+        if socket.takes == FLAW && !self.able(who.id, Ability::KeepFlaw) {
+            return Err(Refusal::Invalid {});
+        }
+        let order = |stage| self.content.stage(stage).map_or(1, |s| s.order);
+        let reached = self.progress.team(who.team).map_or(1, |t| order(t.stage()));
+        let can = |skill: Option<Ability>| skill.is_none_or(|a| self.able(who.id, a));
+        if !can(socket.skill) || !can(part.skill) || order(part.stage) > reached {
+            return Err(Refusal::NotUnlocked {});
+        }
+        Ok(part)
+    }
+
+    /// Takes one component out and puts another in, or none. The old one is lost, what the piece has got used to stays.
+    fn swap_part(&mut self, who: Who, tag: u16, socket: u8, number: u16) -> Result<(), Refusal> {
+        self.may_change_gear(who.id)?;
+        if self.expedition.is_some() || self.is_guest(who.id) {
+            return Err(Refusal::NotPossibleHere {});
+        }
+        if !self.able(who.id, Ability::Recast) {
+            return Err(Refusal::NotUnlocked {});
+        }
+        let n = self.fights.tagged(who.id, tag).ok_or(Refusal::NoSuchThing {})?;
+        let mut piece = self.pieces(who.id)[n];
+        let pattern = self.content.gear.pattern(piece.item).ok_or(Refusal::NotPossibleHere {})?;
+        let into = pattern.sockets.get(usize::from(socket)).ok_or(Refusal::Invalid {})?;
+        let old = piece.works.parts[usize::from(socket)];
+        // a flaw can be turned into another one, not away
+        if old == number || number == 0 && into.takes == FLAW {
+            return Err(Refusal::Invalid {});
+        }
+        let mut cost = vec![];
+        if number > 0 {
+            cost.clone_from(&self.may_fit(who, into, number)?.cost);
+        }
+        piece.works.parts[usize::from(socket)] = number;
+        if !self.content.gear.fits(piece.item, &piece.works) {
+            return Err(Refusal::Invalid {});
+        }
+        let player = self.players.get(who.id).ok_or(Refusal::NotInGame {})?;
+        let mut bag = player.bag.clone();
+        bag.take(&cost)?;
+        self.count(|b| &mut b.used, &cost);
+        self.set_bag(who, bag);
+        piece.left = piece.left.min(whole_wear(self, &piece, 100));
+        if let Some(pieces) = self.fights.pieces.get_mut(&who.id) {
+            pieces[n] = piece;
+        }
+        self.retune(who.id);
+        self.practise(who.id, crate::skills::TINKERING, "skill_for_fitting");
+        self.discover(who);
+        Ok(())
+    }
+
+    /// The flaw that the work leaves in the piece with this tag, 0 for none. The worse the heat and the five beats, the
+    /// likelier, and which one follows from what went wrong.
+    fn flaw_of(&self, who: PlayerId, tag: u16, work: [u8; 6]) -> u16 {
+        let bad = 100u32.saturating_sub(good_work(&self.content, work));
+        let over = bad.saturating_sub(self.number("gear_flaw_grace", 10) as u32);
+        let chance = u64::from(over) * self.number("gear_flaw_pct", 100) / 100;
+        let mine = (u64::from(who.0) << 16 | u64::from(tag)) ^ self.step << 32;
+        if u64::from(Rng::new(self.seed ^ mine, "flaw").below(100)) >= chance {
+            return 0;
+        }
+        self.content.gear.component_named(went_wrong(&self.content, work)).map_or(0, |c| c.number)
+    }
+
+    /// What the piece with this tag lacks: each reaction of a single piece that is one trait short, as the number of the
+    /// reaction, the trait and how much of it is missing. Only for whoever can read the grain; empty for others.
+    pub fn lacking(&self, player: PlayerId, tag: u16) -> Vec<(u16, u8, i32)> {
+        let Some(n) = self.fights.tagged(player, tag) else { return vec![] };
+        if !self.able(player, Ability::ReadTraits) {
+            return vec![];
+        }
+        let now = self.fights.kit(player).map_or(0, |k| k.now);
+        let sum = self.content.sum(&[self.as_worn(&self.pieces(player)[n])], now);
+        let has = |t: u8| sum.traits[usize::from(t)];
+        let open = self.content.gear.reactions.iter().filter(|r| {
+            !r.worn && !sum.reactions.iter().any(|(n, _)| *n == r.number) && r.without.iter().all(|t| has(*t) == 0)
+        });
+        let short = open.filter_map(|r| {
+            let mut missing = r.needs.iter().filter(|(t, n)| has(*t) < *n);
+            let (t, n) = missing.next()?;
+            missing.next().is_none().then(|| (r.number, *t, n - has(*t)))
+        });
+        short.collect()
     }
 
     fn make_piece(
@@ -74,7 +156,7 @@ impl World {
         }
         // nothing that was made with care goes to make room
         let of_a_kind = self.pieces(who.id).iter().filter(|p| p.item == item);
-        if of_a_kind.filter(|p| p.works.parts != [0; MOST_SOCKETS]).count() >= MOST_OF_A_KIND {
+        if of_a_kind.filter(|p| has_chosen_parts(&self.content, p)).count() >= MOST_OF_A_KIND {
             return Err(Refusal::NoRoom {});
         }
         let player = self.players.get(who.id).ok_or(Refusal::NotInGame {})?;
@@ -83,15 +165,32 @@ impl World {
         self.count(|b| &mut b.used, &cost);
         self.set_bag(who, bag);
         let mut piece = Piece { item, maker, left: 1, parts: base, works };
-        piece.left = whole_wear(self, &piece, good_work(&self.content, work));
+        let good = good_work(&self.content, work);
+        piece.left = whole_wear(self, &piece, good);
         self.fights.pieces.entry(who.id).or_default().push(piece);
         self.leave_the_best(who.id, item, true);
         self.tag_pieces(who.id);
         let tag = self.pieces(who.id).last().map_or(0, |p| p.works.tag);
+        let socket = self.content.gear.pattern(item).and_then(|p| p.sockets.iter().position(|s| s.takes == FLAW));
+        let flaw = match socket {
+            // whoever chose one gets that one
+            Some(n) if piece.works.parts[n] > 0 => piece.works.parts[n],
+            Some(n) => {
+                let flaw = self.flaw_of(who.id, tag, work);
+                piece.works.tag = tag;
+                piece.works.parts[n] = flaw;
+                piece.left = whole_wear(self, &piece, good);
+                if let Some(last) = self.fights.pieces.get_mut(&who.id).and_then(|all| all.last_mut()) {
+                    *last = piece;
+                }
+                flaw
+            }
+            None => 0,
+        };
         self.put_on(who.id, tag);
         self.practise(who.id, crate::skills::TINKERING, "skill_for_fitting");
         self.discover(who);
-        let sign = GearSign::Craft { sign: CraftSign::Made { piece: tag, flaw: 0 } };
+        let sign = GearSign::Craft { sign: CraftSign::Made { piece: tag, flaw } };
         self.gear_sign(Some(Audience::Player { player: who.id }), who.id, sign);
         Ok(())
     }
@@ -154,6 +253,40 @@ impl World {
             let sign = GearSign::Craft { sign: CraftSign::Found { reaction } };
             self.gear_sign(Some(Audience::Team { team: who.team }), who.id, sign);
         }
+    }
+}
+
+/// Whether somebody has put something into it: a flaw alone is not that.
+pub(crate) fn has_chosen_parts(content: &Content, piece: &Piece) -> bool {
+    let sockets = content.gear.pattern(piece.item).map_or(&[][..], |p| &p.sockets);
+    let flaw = |n: usize| sockets.get(n).is_some_and(|s| s.takes == FLAW);
+    piece.works.parts.iter().enumerate().any(|(n, part)| *part > 0 && !flaw(n))
+}
+
+/// Which flaw bad work leaves: too hot burns the edge, too cold shuts it, uneven beats warp, and so on.
+fn went_wrong(content: &Content, work: [u8; 6]) -> &'static str {
+    let of = |id: &str, else_: i64| content.balance.get(id).copied().unwrap_or(else_);
+    let [heat, blows @ ..] = work;
+    let off = i64::from(heat) - of("smith_heat_pct", 85);
+    let heat = (off.abs() - of("smith_heat_near_pct", 8)).max(0) * 4;
+    let (near, wide) = (of("smith_beat_near_steps", 4), of("smith_beat_wide_steps", 16).max(1));
+    let leans = blows.map(|b| i64::from(b) - 128);
+    let beats = leans.iter().map(|l| (l.abs() - near).clamp(0, wide) * 100 / wide).sum::<i64>() / leans.len() as i64;
+    let missed: Vec<i64> = leans.into_iter().filter(|l| l.abs() > near).collect();
+    if heat > beats {
+        return match () {
+            () if off > 0 && beats > 0 => "overworked",
+            () if off > 0 => "burnt_edge",
+            // never hot enough to let the dirt out
+            () if heat >= 100 => "trapped_slag",
+            () => "cold_shut",
+        };
+    }
+    match () {
+        () if missed.len() == 1 => "loose_rivet",
+        () if missed.iter().all(|l| *l < 0) => "hairline_crack",
+        () if missed.iter().all(|l| *l > 0) => "soft_spot",
+        () => "warp",
     }
 }
 

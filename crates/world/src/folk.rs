@@ -108,10 +108,15 @@ impl World {
     /// Before the players move: everybody who has a trade or has eaten walks and works at
     /// their own pace.
     pub(crate) fn set_paces(&mut self) {
-        let paces: Vec<_> = self.knacked().into_iter().map(|p| (p, self.knack(p))).collect();
-        for (player, k) in paces {
-            self.players.set_pace(player, Pace { walk: k.walk_pct, hand: k.hand_pct, gather: k.gather_pct });
-        }
+        let mut all = self.knacked();
+        all.extend(self.hurried());
+        all.into_iter().for_each(|p| self.set_pace_of(p));
+    }
+
+    pub(crate) fn set_pace_of(&mut self, player: PlayerId) {
+        let k = self.knack(player);
+        let walk = k.walk_pct * self.gear_pace_pct(player) / 100;
+        self.players.set_pace(player, Pace { walk, hand: k.hand_pct, gather: k.gather_pct });
     }
 
     /// The players here who tend others faster than usual, by how much.

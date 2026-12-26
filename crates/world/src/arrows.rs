@@ -57,6 +57,7 @@ impl World {
             }
             if f.gear.weapon >= GALE {
                 self.cast(by, field, f, yaw, pitch);
+                self.happens(by, ff_content::When::Shoot, None, 0);
                 continue;
             }
             let speed = self.sent(&f, yaw, pitch, self.fights.rules.arrow_speed(&f));
@@ -68,6 +69,7 @@ impl World {
                 self.count(|b| &mut b.used, &[(item, 1)]);
             }
             self.let_fly(by, field, &f, speed);
+            self.happens(by, ff_content::When::Shoot, None, 0);
         }
     }
 

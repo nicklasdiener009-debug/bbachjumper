@@ -10,7 +10,7 @@ use ff_content::{Content, ItemId};
 use ff_players::Players;
 use ff_progress::Progress;
 use ff_terrain::Map;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 struct Foundations<'a>(&'a Map);
@@ -661,7 +661,8 @@ impl World {
             let chosen: Vec<PlayerId> = world.fights.gear.keys().copied().collect();
             chosen.into_iter().for_each(|id| world.take_off_missing(id));
         }
-        let owners: Vec<PlayerId> = world.fights.pieces.keys().copied().collect();
+        let mut owners: BTreeSet<PlayerId> = world.fights.pieces.keys().copied().collect();
+        owners.extend(world.fights.kits.of.keys());
         owners.into_iter().for_each(|id| world.retune(id));
         world.fights.arm_all();
         if world.expedition.is_some() && !world.imbalance().is_empty() {

@@ -13,6 +13,7 @@ pub(crate) mod arm;
 pub(crate) mod brews;
 pub(crate) mod cloth;
 mod craft;
+pub(crate) use craft::has_chosen_parts;
 mod keep;
 pub(crate) mod wind;
 
@@ -24,7 +25,7 @@ use crate::{Fights, Piece, World};
 use ff_api::{Audience, Event, GearAct, GearSign, PlayerId, Refusal, TeamId};
 use ff_base::{wire_struct, STEPS_PER_SECOND};
 use ff_combat::{armour_item, base_names, fine_item, make_of, plies_of, Gear, Tuned};
-use ff_content::{Content, Does, ItemId, Season, Stat, Sum, When, While, Worn, PLACES, WHILES};
+use ff_content::{Content, Does, ItemId, Season, Stat, Sum, When, While, Worn, PLACES, STAT_COUNT, WHILES};
 use std::collections::BTreeMap;
 
 /// The world looks so often at what is so with everybody, in steps.
@@ -262,13 +263,16 @@ impl World {
         }
         let worn = self.worn_places(id);
         let before = self.fights.tuned(id);
-        if worn.is_empty() {
+        let under = self.lasting(id);
+        if worn.is_empty() && under.is_empty() {
             self.fights.sums.remove(&id);
         } else {
             let list: Vec<Worn> = worn.iter().map(|(_, n)| self.as_worn(&self.pieces(id)[*n])).collect();
             let sum = self.content.sum(&list, self.fights.kit(id).map_or(0, |k| k.now));
-            let of = |place: usize| worn.iter().position(|(p, _)| *p == place).map(|n| &sum.each[n]);
-            let tuned = Tuned::new(&sum.stats, [of(1), of(2), of(3)]);
+            let of = |place: usize| worn.iter().position(|(p, _)| *p == place).map(|n| sum.each[n]);
+            let (mut whole, mut armour) = (sum.stats, [1, 2, 3].map(|place| of(place).unwrap_or([0; STAT_COUNT])));
+            acts::lasting_on(&under, &mut whole, &mut armour);
+            let tuned = Tuned::new(&whole, [Some(&armour[0]), Some(&armour[1]), Some(&armour[2])]);
             self.fights.sums.insert(id, (sum, tuned));
         }
         if self.fights.tuned(id) != before {
@@ -294,6 +298,7 @@ impl World {
     /// A blow, arrow or spell of `by` has taken life from `who`.
     pub(crate) fn gear_hit(&mut self, by: PlayerId, who: PlayerId, harm: u32) {
         if by != PlayerId(0) && by != who {
+            self.spend_edge(by);
             self.happens(by, When::Hit, Some(who), harm);
         }
         self.happens(who, When::Struck, Some(by), harm);
