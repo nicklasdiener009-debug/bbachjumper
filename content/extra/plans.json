@@ -8016,6 +8016,74 @@
   ]
  },
  {
+  "id": "plan_folded_hound",
+  "name": "Plan: Folded Hound",
+  "stage": "voices",
+  "makes": "folded_hound",
+  "per_min": 3.5,
+  "slowest_supply_busy_pct": 29,
+  "machines": [
+   {
+    "recipe": "folded_hound",
+    "count": 7
+   },
+   {
+    "recipe": "clock_movement",
+    "count": 3
+   },
+   {
+    "recipe": "mainspring",
+    "count": 1
+   },
+   {
+    "recipe": "gear_pair",
+    "count": 3
+   },
+   {
+    "recipe": "brass_sheet",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "gear_train",
+    "per_min": 10.5
+   },
+   {
+    "item": "escapement",
+    "per_min": 3.5
+   },
+   {
+    "item": "fusee_drive",
+    "per_min": 7.0
+   },
+   {
+    "item": "bronze_bearing",
+    "per_min": 7.0
+   },
+   {
+    "item": "crucible_steel",
+    "per_min": 3.5
+   },
+   {
+    "item": "lamp_oil",
+    "per_min": 35.0
+   },
+   {
+    "item": "cut_gear",
+    "per_min": 42.0
+   },
+   {
+    "item": "steel_shaft",
+    "per_min": 10.5
+   },
+   {
+    "item": "brass_bar",
+    "per_min": 28.0
+   }
+  ]
+ },
+ {
   "id": "plan_strike_train",
   "name": "Plan: Striking Works",
   "stage": "voices",

@@ -41,7 +41,7 @@ namespace
 		{{150.0, 45.0, 130.0}, {.32f, .17f, .06f}}, {{150.0, 45.0, 120.0}, {.32f, .17f, .06f}}, {{120.0, 45.0, 80.0}, {.08f, .05f, .035f}}, {{45.0, 18.0, 28.0}, {.45f, .36f, .24f}},
 		{{110.0, 50.0, 80.0}, {.62f, .58f, .48f}}, {{100.0, 32.0, 65.0}, {.30f, .18f, .08f}}, {{55.0, 26.0, 50.0}, {.40f, .37f, .33f}},
 		{{230.0, 65.0, 160.0}, {.13f, .05f, .02f}}, {{230.0, 70.0, 160.0}, {.05f, .025f, .015f}},
-		{{140.0, 36.0, 90.0}, {.20f, .19f, .17f}}};
+		{{140.0, 36.0, 90.0}, {.20f, .19f, .17f}}, {{105.0, 28.0, 90.0}, {.30f, .20f, .09f}}};
 	static_assert(UE_ARRAY_COUNT(Plain) == int32(FFBeast::Kind::Many));
 
 	int32 InYard(Kind What) { return int32(What == Kind::Sheep ? FFBeast::Kind::Sheep : What == Kind::Goose ? FFBeast::Kind::Goose : FFBeast::Kind::Dog); }
@@ -55,6 +55,9 @@ struct AFFAnimals::FBeast
 	int32 Kind = 0;
 	double Size = 1.0;
 	float Here = 0.f, Waited = 0.f;
+	/// The eyes of a clockwork, which its body keeps. They go out with its spring.
+	UMaterialInstanceDynamic* Lamps = nullptr;
+	bool bDark = false;
 };
 
 struct AFFAnimals::FWild
@@ -94,6 +97,7 @@ struct AFFAnimals::FInside
 	TMap<uint32, FWild> Wild;               // by the number of the animal
 	TArray<FWild> Shot;
 	TMap<uint32, FBeast> Horses;            // by entity, of the horse or its cart
+	TMap<uint32, FBeast> Clockworks;        // by entity
 	/// Of each kind; the animals keep pointing at the frames, so these never move.
 	FFBeast::Frame Frames[int32(FFBeast::Kind::Many)];
 	FFFPersonSuit Suits[int32(FFBeast::Kind::Many)];
@@ -342,7 +346,7 @@ void AFFAnimals::Remove(FBeast& Beast)
 	}
 }
 
-void AFFAnimals::Move(FBeast& Beast, const FVector& At, double Yaw, float Time, float Graze, bool bAlert, double LookAt, bool bFalls, bool bOnLand, float Rest)
+void AFFAnimals::Move(FBeast& Beast, const FVector& At, double Yaw, float Time, float Graze, bool bAlert, double LookAt, bool bFalls, bool bOnLand, float Rest, float Growls, bool bWound)
 {
 	if (!Beast.Moves)
 	{
@@ -370,6 +374,8 @@ void AFFAnimals::Move(FBeast& Beast, const FVector& At, double Yaw, float Time, 
 	Now.LookAt = FFPerson::Wrap(float(FMath::DegreesToRadians(Yaw - LookAt)));
 	Now.bFalls = bFalls;
 	Now.Rest = Rest;
+	Now.Growls = Growls;
+	Now.bWound = bWound;
 	Beast.Waited = 0.f;
 	const UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>();
 	const auto Land = [Link, Size](double North, double East)
@@ -543,6 +549,49 @@ void AFFAnimals::DrawHorses(UFFLinkSubsystem& Link, const FfFrame& Frame, const 
 	}
 }
 
+/// The clockwork hounds. FFFactory leaves them out: they have bones at every distance at which they are seen.
+void AFFAnimals::DrawClockworks(const FfFrame& Frame, const FVector& Eyes, float Time)
+{
+	TSet<uint32> There;
+	for (size_t I = 0; I < Frame.vehicle_count; ++I)
+	{
+		const FfVehicle& Is = Frame.vehicles[I];
+		const FFPlace::Cm P = FFPlace::FromMetres(Is.feet.x, Is.feet.y, Is.feet.z);
+		const FVector At(P.X, P.Y, P.Z), Way = Eyes - At;
+		if (Is.hound == 0 || Way.Size() > HorsesWithin)
+		{
+			continue;
+		}
+		There.Add(Is.entity);
+		FBeast& Beast = In->Clockworks.FindOrAdd(Is.entity);
+		if (!Beast.Body)
+		{
+			Make(Beast, int32(FFBeast::Kind::Clockhound), Is.entity, 1.0);
+			const int32 Lamps = Beast.Moves ? CastChecked<USkeletalMeshComponent>(Beast.Body)->GetMaterialIndex(TEXT("beast_lamp")) : INDEX_NONE;
+			Beast.Lamps = Lamps != INDEX_NONE ? Beast.Body->CreateAndSetMaterialInstanceDynamic(Lamps) : nullptr;
+		}
+		// Told to stay it sits; run down it lies there with its head on its paws.
+		const bool bRunsOut = Is.wound == 0, bGrowls = Is.growls != 0 && !bRunsOut;
+		if (Beast.Lamps && Beast.bDark != (bRunsOut || Is.down != 0))
+		{
+			Beast.bDark = !Beast.bDark;
+			Beast.Lamps->SetScalarParameterValue(TEXT("Glow"), Beast.bDark ? 0.f : 1.f);
+		}
+		const float Rest = bRunsOut ? 1.f : Is.hound == 1 && !bGrowls ? 0.5f : 0.f;
+		const bool bAlert = !bRunsOut && (bGrowls || Way.Size() < 700.0);
+		const double Yaw = double(Is.heading) * 360.0 / 65536.0;
+		Move(Beast, At, Yaw, Time, bRunsOut ? 0.75f : 0.f, bAlert, bGrowls ? Yaw : FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)), Is.down != 0, true, Rest, bGrowls ? 1.f : 0.f, !bRunsOut);
+	}
+	for (auto One = In->Clockworks.CreateIterator(); One; ++One)
+	{
+		if (!There.Contains(One.Key()))
+		{
+			Remove(One.Value());
+			One.RemoveCurrent();
+		}
+	}
+}
+
 void AFFAnimals::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -556,6 +605,7 @@ void AFFAnimals::Tick(float DeltaTime)
 	const FVector Eyes = Camera ? Camera->GetCameraLocation() : FVector::ZeroVector;
 	DrawWild(*Frame, Eyes, DeltaTime);
 	DrawHorses(*Link, *Frame, Eyes, DeltaTime);
+	DrawClockworks(*Frame, Eyes, DeltaTime);
 	const double Time = (double(Frame->tick) + Frame->tick_part) * 0.05;
 	TMap<uint32, int32> Out;
 	for (const TPair<uint32, FWild>& One : In->Wild)
