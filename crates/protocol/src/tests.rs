@@ -116,7 +116,9 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         down: false,
     };
     let luggage = Some(vec![(ItemId(3), 50)]);
-    let mount = Mount { kind: TransportId(3), team: TeamId(1), place, luggage, traits: (100, 110, 120), young: true };
+    let hound = Some(HoundSeen { minder: Some(PlayerId(4)), order: 2, wound_pct: 50, growls: true });
+    let traits = (100, 110, 120);
+    let mount = Mount { kind: TransportId(3), team: TeamId(1), place, luggage, traits, young: true, hound };
     let place_bytes = vec![200, 1, 2, 1, 4, 172, 2, 1, 1, 4, 1, 90, 0];
     let body = Body {
         player: PlayerId(4),
@@ -258,7 +260,8 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         (
             Mounts { step: 300, list: vec![mount], gone: vec![EntityId(6)] },
             Reliable,
-            [&[20, 172, 2, 1, 3, 1][..], &place_bytes, &[1, 1, 3, 50, 100, 110, 120, 1, 1, 6]].concat(),
+            [&[20, 172, 2, 1, 3, 1][..], &place_bytes, &[1, 1, 3, 50, 100, 110, 120, 1, 1, 1, 4, 2, 50, 1, 1, 6]]
+                .concat(),
         ),
         (Rides { step: 300, list: vec![place] }, Lossy, [&[21, 172, 2, 1][..], &place_bytes].concat()),
         (
@@ -876,7 +879,8 @@ fn long_lists_are_split() {
     };
     let luggage = Some(vec![(ItemId(u16::MAX), u32::MAX); 256]);
     let kind = TransportId(u16::MAX);
-    let mount = Mount { kind, team: TeamId(u16::MAX), place, luggage, traits: (200, 200, 200), young: true };
+    let hound = Some(HoundSeen { minder: Some(PlayerId(u32::MAX)), order: 2, wound_pct: 100, growls: true });
+    let mount = Mount { kind, team: TeamId(u16::MAX), place, luggage, traits: (200, 200, 200), young: true, hound };
     let gone: Vec<_> = (0..5000).map(EntityId).collect();
     let (mut places, mut mounts, mut left) = (0, 0, 0);
     let all = ServerMessage::rides(u64::MAX, vec![place; 300]);

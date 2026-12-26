@@ -407,8 +407,38 @@ def keepsake():
         sweep("linen", [(0, .001 * s, .146), (s * .012, .002 * s, .172), (s * .032, .002 * s, .190), (s * .036, .001, .214)], rect(.013, .002), edge=0)
 
 
+def folded_hound():
+    """The clockwork hound as it is carried: legs drawn in, head laid along the side, the key on top."""
+    ribs = [(0, -.17), (.05, -.165), (.082, -.13), (.095, -.05), (.10, .03), (.090, .11), (.055, .155), (0, .165)]
+    with placed((0, 0, .118), turned(0, pi / 2, 0)):
+        lathe("brass", ribs, sides=36)
+        for z, r in ((-.09, .094), (-.01, .104), (.07, .102)):
+            tube("steel", (0, 0, z - .008), (0, 0, z + .008), r, r - .012, 36)
+    for s in (-1, 1):
+        for x in (-.115, .105):
+            gear("brass", 18, .0052, .010, (x, s * .104, .125), turned(pi / 2, 0, 0), spokes=6, bore=.010)
+            rod("steel", (x, s * .104, .125), (x + .075, s * .112, .055), .013, 12)
+            rod("iron_forged", (x + .075, s * .112, .055), (x - .055, s * .116, .030), .009, 10)
+            lathe("brass", [(0, 0), (.022, 0), (.024, .010), (.014, .022), (0, .024)], (x - .06, s * .116, .008), sides=16)
+        box("leather", (.105, .036, .085), (-.005, s * .118, .125), edge=.010)
+        box("oak_dark", (.110, .012, .040), (-.005, s * .136, .152), edge=.004)
+    for i in range(5):
+        lathe("steel", [(0, -.016), (.040 - .002 * i, -.012), (.042 - .002 * i, .010), (0, .016)], (.165 + .016 * math.sin(i * .6), -.02 * i, .150 + .018 * i), turned(.5 + .35 * i, .5, 0), sides=22)
+    with placed((.150, -.135, .215), turned(0, .25, 2.75)):
+        sweep("brass", [(0, 0, .010), (.045, 0, .012), (.100, 0, .002), (.150, 0, -.006)], .030, edge=0)
+        box("iron_forged", (.120, .030, .012), (.085, 0, -.026), edge=.004)
+        for s in (-1, 1):
+            lathe("bronze", [(0, 0), (.011, 0), (.007, .006), (0, .008)], (.040, s * .027, .020), turned(-s * pi / 2, 0, 0), sides=14)
+            box("brass", (.050, .004, .024), (-.030, s * .024, .034), turned(0, .5, 0), edge=.001)
+    rod("steel", (-.02, 0, .21), (-.02, 0, .262), .007, 12)
+    for s in (-1, 1):
+        sweep("brass", [(-.02 + s * (.022 - .020 * math.cos(a)), 0, .272 + .017 * math.sin(a)) for a in (2 * pi * i / 18 for i in range(18))], .0052, closed=True)
+    for x in (-.060, .052):
+        sweep("leather", [(x, .108 * math.cos(a), .118 + .108 * math.sin(a)) for a in (2 * pi * i / 24 for i in range(24))], rect(.018, .005), closed=True, edge=0)
+
+
 GOODS = {
-    "keepsake": (keepsake, 0, True),"washed_iron_ore": plain(ore, "6e3020", 3), "washed_copper_ore": plain(ore, "2c6a58", 4), "ore_mud": plain(mud), "casting_salt": plain(salt),
+    "keepsake": (keepsake, 0, True), "folded_hound": plain(folded_hound), "washed_iron_ore": plain(ore, "6e3020", 3), "washed_copper_ore": plain(ore, "2c6a58", 4), "ore_mud": plain(mud), "casting_salt": plain(salt),
          "barley_bread": plain(bread), "barley_pottage": plain(bowl), "small_beer": plain(tankard, "c98a2c", .22), "strong_ale": plain(tankard, "5a2c12", .28),
          "raw_meat": plain(ham, "701a20", "e8c9b4", False), "smoked_meat": plain(ham, "42180e", "a8643a", True), "speed_spring": plain(spring),
          "wild_mushroom": plain(mushrooms), "blackberries": plain(blackberries), "hazelnuts": plain(hazelnuts), "bird_eggs": plain(bird_eggs),

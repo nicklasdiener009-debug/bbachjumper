@@ -1331,6 +1331,7 @@ impl Online {
                     ff_animals::Traits { pace, hardy, load }
                 },
                 young: what.young,
+                hound: what.hound,
                 luggage: what.luggage.is_some().then(|| luggage.collect()),
             });
         }

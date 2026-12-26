@@ -234,7 +234,8 @@ class StandIns(unittest.TestCase):
         drawn = {*self.pieces, *self.same, "hearth"}
         for folder in ("machines", "structures", "transports"):
             for one in standin.read(self.data, folder):
-                self.assertIn(one["id"], drawn)
+                if one.get("kind") != "hound":  # drawn on its bones
+                    self.assertIn(one["id"], drawn)
         self.assertTrue(set(self.same.values()) | set(self.goods.values()) <= set(self.pieces))
         self.assertEqual((self.goods["iron_bar"], "iron_ore" in self.goods, "water" in self.goods), ("item_any_bar", False, False))
         self.assertNotIn("hearth", self.pieces)
