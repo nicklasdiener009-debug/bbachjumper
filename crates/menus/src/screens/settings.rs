@@ -218,6 +218,8 @@ pub fn show(
     if word(ui, "settings.leave") {
         next = Next::Want(Want::Leave);
     }
+    let corner = foot.right_center();
+    kit.write(ui.painter(), corner, Align2::RIGHT_CENTER, &kit.version(), SMALL, SOFT, Weight::Regular);
     if !names.is_empty() {
         let under = cut_bottom(&mut room, 24.0);
         let usual = Rect::from_min_size(pos2(room.left(), foot.top()), vec2(130.0, foot.height()));

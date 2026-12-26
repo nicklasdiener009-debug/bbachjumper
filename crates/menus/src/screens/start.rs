@@ -203,6 +203,8 @@ impl Start {
             }
             y += 46.0;
         }
+        let foot = pos2(left, screen.bottom() - 28.0);
+        kit.write(&p, foot, Align2::LEFT_BOTTOM, &kit.version(), SMALL, measured::FAINT, Weight::Regular);
         // One stroke of chalk, beside what the player looks at.
         if let Some((y, _)) = near_one.or(aim).filter(|_| on) {
             let y = ui.ctx().animate_value_with_time(ui.scope_id().with("stroke"), y, 0.12);

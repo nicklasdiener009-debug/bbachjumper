@@ -1,4 +1,5 @@
 {
+	"kit.version": "Version {n}",
 	"number.point": ".",
 	"number.thousands": ",",
 	"number.less_than": "<{n}",

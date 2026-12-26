@@ -1326,3 +1326,11 @@ fn the_list_of_a_thing_takes_the_keyboard_and_closes_by_itself() {
     p.rest();
     assert!(p.menus.place_of("Show what it makes").is_none());
 }
+
+/// What the start screen and the settings show: players name it when something is wrong.
+#[test]
+fn the_version_has_words() {
+    let p = Player::new();
+    let words = ff_menus::words::Words::new(p.door.ask(&json!({"ask": "catalogue"})));
+    assert!(words.with("kit.version", &[("n", "1.2.3")]).ends_with("1.2.3"));
+}

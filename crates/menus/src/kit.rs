@@ -115,6 +115,11 @@ impl Kit {
 
     // Words
 
+    /// "Version 0.1.0": the number that players name when something is wrong.
+    pub fn version(&self) -> String {
+        self.words.with("kit.version", &[("n", env!("CARGO_PKG_VERSION"))])
+    }
+
     /// Words that wrap at the edge.
     pub fn text(&self, ui: &mut Ui, words: impl Into<String>, size: f32, colour: Color32, weight: Weight) -> Response {
         ui.add(egui::Label::new(rich(words, size, colour, weight)).wrap().selectable(false))
