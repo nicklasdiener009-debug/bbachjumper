@@ -11,7 +11,7 @@ use ff_api::{ArmAct, ArmSign, Audience, BuildKind, EntityId, Event, GearSign, Pl
 use ff_api::{CARRIED_MATES, PILES};
 use ff_base::{cos, sin, wire_struct, Pos, STEPS_PER_SECOND, UNIT};
 use ff_building::Shape;
-use ff_content::{Ability, ItemId, MachineId, When};
+use ff_content::{Ability, Habit, ItemId, MachineId, When};
 
 /// The goods that are heads of the arm.
 pub const ARM_HEADS: [&str; 3] = ["arm_hook", "arm_claw", "arm_drill"];
@@ -441,6 +441,7 @@ impl World {
         if chest.is_none() {
             self.move_held(who, entity, self.behind(who));
         }
+        self.gear_worked(who.id, Habit::Hauling);
         Ok(())
     }
 
@@ -574,6 +575,7 @@ impl World {
                 return false;
             }
             self.arm_spend(who.id, turns);
+            self.gear_worked(who.id, Habit::Drilling);
             if self.building.is_broken(entity) {
                 self.gear_sign(None, who.id, GearSign::Arm { sign: ArmSign::Broke { entity } });
                 return false;
@@ -586,6 +588,7 @@ impl World {
                 return false;
             }
             self.arm_spend(who.id, turns);
+            self.gear_worked(who.id, Habit::Drilling);
             // loud
             self.bells_ring(who.id, owner, site);
         }
@@ -616,6 +619,7 @@ impl World {
             return true;
         }
         self.happens(who.id, When::Climb, None, 0);
+        self.gear_worked(who.id, Habit::Climbing);
         false
     }
 

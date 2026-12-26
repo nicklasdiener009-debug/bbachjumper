@@ -12,7 +12,7 @@ use ff_api::{
 };
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::{Building, Built, Plan, Shape};
-use ff_content::{Ability, Knack};
+use ff_content::{Ability, Does, Knack};
 use ff_content::{
     Amounts, Content, ItemId, MachineId, MachineKind, Source, TransportId, TransportKind, Unlock, UnlockId,
 };
@@ -712,6 +712,10 @@ impl View {
             let pct = self.content.balance.get("arm_claw_walk_pct").map_or(100, |v| (*v).clamp(0, 100) as u32);
             knack.walk_pct = knack.walk_pct * pct / 100;
         }
+        // haste and chill as the world counts them, for as long as it says they last
+        let under = |does: Does| self.kit.under.iter().find(|u| u.0 == does as u8).map_or(0, |u| u.1);
+        let paced = (100 + under(Does::Haste).min(100)).saturating_sub(under(Does::Chill).min(80));
+        knack.walk_pct = knack.walk_pct * paced / 100;
         knack
     }
 

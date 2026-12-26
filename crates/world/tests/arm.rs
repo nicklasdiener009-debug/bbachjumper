@@ -5,6 +5,7 @@ mod common;
 use common::*;
 use ff_api::*;
 use ff_base::{Pos, STEPS_PER_SECOND};
+use ff_content::Habit;
 
 fn arm(act: ArmAct) -> PlayerCommand {
     PlayerCommand::Gear { act: GearAct::Arm { act } }
@@ -36,6 +37,8 @@ fn the_hook_gets_onto_a_wall_and_not_through_it() {
     let start = g.pos();
     g.conjure(&["plank", "peg"]);
     let wall = g.place("timber_wall", start.x, start.z + 5000, 0);
+    g.conjure(&["riveted_shirt"]);
+    g.act(PlayerCommand::Equip { gear: GearCode([0, 0, 2, 0, 0]) });
     let foot =
         floor(&g.w, size(g.w.content(), &kind(g.w.content(), "timber_wall")).unwrap(), start.x, start.z + 5000, 0);
     assert!(g.w.building().get(wall).is_some());
@@ -55,6 +58,8 @@ fn the_hook_gets_onto_a_wall_and_not_through_it() {
     g.run(3 * STEPS_PER_SECOND as u32);
     assert!(g.pos().y >= foot.y + 3900, "on top of the wall: {:?}", g.pos());
     assert_eq!(g.w.arm_shown(g.me).0, 0);
+    let habits = g.w.pieces(g.me)[0].works.past.habits;
+    assert!(habits.contains(&(Habit::Climbing as u8, 1)), "the shirt has been up a wall: {habits:?}");
     g.assert_balanced();
 }
 

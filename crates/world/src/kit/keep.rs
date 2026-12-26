@@ -8,7 +8,10 @@ use ff_api::{Audience, GearSign, KeepAct, KeepSign, PlayerId, Refusal};
 use ff_combat::{armour_item, fine_item, make_of, mend_cost, plies_of, Fighter, PIECE};
 use ff_content::{Ability, Habit, ItemId, Past, Stat, Stats, When};
 
-/// The place of tools, see [`ff_content::PLACES`].
+/// Places of gear, see [`ff_content::PLACES`].
+const BODY: usize = 2;
+const LIMBS: usize = 3;
+const HANDS: usize = 4;
 const TOOL: usize = 8;
 
 /// Whoever takes a piece gets half of what it has learned, since hands differ.
@@ -152,6 +155,19 @@ impl World {
     pub(crate) fn gear_travelled(&mut self, id: PlayerId) {
         for (_, n) in self.worn_places(id) {
             self.gear_used(id, n, Habit::Travelling, 1);
+        }
+    }
+
+    /// Climbing, hauling and drilling are learned by the piece that feels it: the first of these places that has one.
+    pub(super) fn gear_worked(&mut self, id: PlayerId, habit: Habit) {
+        let places: [usize; 3] = match habit {
+            Habit::Climbing => [HANDS, LIMBS, BODY],
+            Habit::Hauling => [BODY, LIMBS, HANDS],
+            _ => [HANDS, BODY, LIMBS],
+        };
+        let worn = self.worn_places(id);
+        if let Some(&(_, n)) = places.iter().find_map(|p| worn.iter().find(|w| w.0 == *p)) {
+            self.gear_used(id, n, habit, 1);
         }
     }
 

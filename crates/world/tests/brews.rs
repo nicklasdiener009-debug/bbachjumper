@@ -277,3 +277,21 @@ fn a_ringing_flask_draws_a_guard() {
     let far = |a: Pos| (i64::from(a.x - lured.x).pow(2) + i64::from(a.z - lured.z).pow(2)).isqrt();
     assert!(far(now) + 4000 < far(spot), "from {} to {}", far(spot), far(now));
 }
+
+#[test]
+fn a_cloud_chills_somebody_who_wears_no_gear() {
+    let mut y = yard(easy_content(true));
+    let bo = y.g.join("Bo", 0);
+    let me = y.g.me;
+    let tag = y.filled(me, &TAR, 1);
+    throw(&mut y.g, tag);
+    until_burst(&mut y.g);
+    y.g.run(STEPS_PER_SECOND as u32);
+    assert!(y.g.w.pieces(bo).is_empty());
+    let chilled =
+        |w: &World| w.fights().kit(bo).is_some_and(|k| k.under.iter().any(|u| u.does == ff_content::Does::Chill as u8));
+    assert!(chilled(&y.g.w));
+    assert!(loaded(&y.g.w, &y.g.w.sections()).unwrap().sections() == y.g.w.sections());
+    y.g.run(20 * STEPS_PER_SECOND as u32);
+    assert!(!chilled(&y.g.w), "and it passes");
+}

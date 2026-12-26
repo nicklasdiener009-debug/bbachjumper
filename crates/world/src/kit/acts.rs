@@ -162,7 +162,7 @@ impl World {
     }
 
     /// Puts something on somebody for a time, and works out what that changes.
-    fn lay_on(&mut self, id: PlayerId, does: Does, amount: u32, seconds: u32) -> bool {
+    pub(super) fn lay_on(&mut self, id: PlayerId, does: Does, amount: u32, seconds: u32) -> bool {
         if amount == 0 && does != Does::Mark {
             return false;
         }
@@ -218,7 +218,7 @@ impl World {
     }
 
     /// Tells a team where one is whom it has marked.
-    fn show_marked(&mut self, who: PlayerId, team: TeamId) {
+    pub(super) fn show_marked(&mut self, who: PlayerId, team: TeamId) {
         let sign = CraftSign::Acted { reaction: 0, does: Does::Mark as u8 };
         self.gear_sign(Some(Audience::Team { team }), who, GearSign::Craft { sign });
     }

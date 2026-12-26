@@ -6,7 +6,7 @@
 //! cloud, again after each rest, and three words say what kind of cloud it is: `smoky` hides, `ringing` with `hollow`
 //! draws guards, `muffled` makes no sound.
 
-use super::{Under, World};
+use super::World;
 use crate::arrows::{along, UP_MM};
 use crate::commands::{Who, HAND_REACH_MM};
 use crate::Piece;
@@ -505,14 +505,16 @@ impl World {
             return;
         }
         for (does, amount, seconds) in lasting {
-            let until = self.step + u64::from(seconds) * STEPS_PER_SECOND;
-            let under = &mut self.fights.kit_mut(who).under;
-            match under.iter_mut().find(|u| u.does == does as u8) {
-                Some(u) => (u.amount, u.until) = (u.amount.max(amount), u.until.max(until)),
-                None => under.push(Under { does: does as u8, amount, until }),
+            // a mark is of the thrower's team and is only laid on others
+            if does == Does::Mark {
+                let theirs = self.players.get(who).is_some_and(|p| p.team != cloud.team);
+                if theirs && self.lay_on(who, does, cloud.team.0.into(), seconds) {
+                    self.show_marked(who, cloud.team);
+                }
+            } else {
+                self.lay_on(who, does, amount, seconds);
             }
         }
-        self.retune(who);
     }
 
     /// Whether somebody there stands in smoke.
