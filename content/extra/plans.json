@@ -5196,6 +5196,98 @@
   ]
  },
  {
+  "id": "plan_repeating_crossbow",
+  "name": "Plan: Repeating Crossbow",
+  "stage": "windows",
+  "makes": "repeating_crossbow",
+  "per_min": 4.5,
+  "slowest_supply_busy_pct": 90,
+  "machines": [
+   {
+    "recipe": "repeating_crossbow",
+    "count": 3
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "oak_log",
+    "per_min": 13.5
+   },
+   {
+    "item": "steel_bar",
+    "per_min": 13.5
+   }
+  ]
+ },
+ {
+  "id": "plan_spring_gauntlet",
+  "name": "Plan: Spring Gauntlet",
+  "stage": "windows",
+  "makes": "spring_gauntlet",
+  "per_min": 9.38,
+  "slowest_supply_busy_pct": 83,
+  "machines": [
+   {
+    "recipe": "spring_gauntlet",
+    "count": 5
+   },
+   {
+    "recipe": "steel_plate",
+    "count": 1
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 2
+   }
+  ],
+  "needs": [
+   {
+    "item": "steel_bar",
+    "per_min": 53.12
+   }
+  ]
+ },
+ {
+  "id": "plan_sprint_greaves",
+  "name": "Plan: Sprint Greaves",
+  "stage": "windows",
+  "makes": "sprint_greaves",
+  "per_min": 7.5,
+  "slowest_supply_busy_pct": 75,
+  "machines": [
+   {
+    "recipe": "sprint_greaves",
+    "count": 4
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 1
+   },
+   {
+    "recipe": "leather",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "steel_bar",
+    "per_min": 15.0
+   },
+   {
+    "item": "hide",
+    "per_min": 11.25
+   },
+   {
+    "item": "tannin",
+    "per_min": 112.5
+   }
+  ]
+ },
+ {
   "id": "plan_press_screw",
   "name": "Plan: Press Screw",
   "stage": "windows",

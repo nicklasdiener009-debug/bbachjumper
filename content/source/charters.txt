@@ -27,7 +27,7 @@ Crucible Craft | 200 coke, 150 brick_panel, 100 braced_frame | pig_iron, slag_bl
 Steel Shapes | 250 steel_bar, 100 gear_shaft, 200 cut_stone | steel_plate, steel_shaft, cut_gear, gear_pair, heat_nail, heat_strap, heat_axle, heat_shaft | waste_heat_forge | belt_3, lift_3
 Cooperage | 120 steel_plate, 400 plank, 60 pitch | barrel_stave, barrel, barrels:water, barrels:coal_tar | cooperage |
 Tanning | 100 steel_shaft, 100 steel_plate, 300 cut_stone | oak_bark, tannin, leather, settled_water, lime_reburning, sawdust_briquette, leather_belting, bellows, raw_meat, smoked_meat, egg | pasture, stock_pen | pump_1
-Tin, Lead and Bronze | 250 steel_plate, 100 gear_pair, 200 brick_panel | tin_bar, lead_bar, bronze_bar, bronze_bearing, lead_sheet, roof_tile, oven_roof_tile, plate_helm, plate_breast, plate_legs, fine_longsword, fine_axe, fine_mace, fine_dagger, fine_bow, fine_shield, repeating_crossbow, spring_gauntlet, sprint_greaves | windmill, weather_vane, fountain, tile_roof, tile_ridge, stone_gable, stone_gable_half | sorter
+Tin, Lead and Bronze | 250 steel_plate, 100 gear_pair, 200 brick_panel | tin_bar, lead_bar, bronze_bar, bronze_bearing, lead_sheet, roof_tile, oven_roof_tile, plate_helm, plate_breast, plate_legs, fine_longsword, fine_axe, fine_mace, fine_dagger, fine_bow, fine_shield | windmill, weather_vane, fountain, tile_roof, tile_ridge, stone_gable, stone_gable_half | sorter
 Glass and Paper | 60 barrel, 200 steel_plate, 300 linen_cloth | wood_ash, potash, glass_batch, glass_pane, paper_pulp, paper | |
 Herbs and Clean Cloth | 200 glass_pane, 100 potash, 100 linen_bandage | boiled_bandage, herb_paste, glass_jar, herbal_salve | |
 The Kitchen Garden | 200 plank, 40 leather, 60 copper_foil | seed_tray, compost, pea, squash, turnip, mulch_pea, mulch_squash, mulch_turnip, rain_pea, pea_feed, milk, honey, trout | seed_field |
@@ -39,7 +39,7 @@ Heart of the Works | 80 gearbox, 60 steel_frame, 200 glass_pane, 60 bellows | wo
 ## stage 3
 Oil Springs | 100 gearbox, 100 steel_frame, 300 lead_sheet, 100 barrel | lamp_oil, rock_wax, heavy_oil_boil, tower_lamp_oil, tower_heavy_oil, tower_pitch, barrels:rock_oil, barrels:lamp_oil, barrels:heavy_oil | oil_well, fractionating_tower | pipe_2
 Oil Engines | 200 rock_wax, 120 gearbox, 400 bronze_bar | tarred_rope, sealed_canvas | oil_engine |
-Pumps and Pistons | 200 sealed_canvas, 600 bronze_bar, 100 steel_frame | steel_spring, bronze_valve, piston_pump, pumped_heart | great_cistern, deep_shaft | pump_2
+Pumps and Pistons | 200 sealed_canvas, 600 bronze_bar, 100 steel_frame | steel_spring, bronze_valve, piston_pump, pumped_heart, repeating_crossbow, spring_gauntlet, sprint_greaves | great_cistern, deep_shaft | pump_2
 The Raid Gate | 40 pumped_heart, 150 piston_pump, 100 steel_frame | | raid_gate, bound_wall |
 Hubs and Beds | 200 steel_spring, 60 vault_rib, 60 bronze_valve | catch_tray, lean_tray, stone_bed, locked_hub, deep_hopper | |
 Alchemy | 200 sealed_canvas, 400 glass_pane, 200 lead_sheet | vitriol, alum, barrels:vitriol | still |
