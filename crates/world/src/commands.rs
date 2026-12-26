@@ -4,7 +4,7 @@
 use crate::{stacks, World};
 use ff_api::{
     Audience, Box3, BuildKind, Command, Deposit, DepositId, EntityId, Event, Look, PlayerCommand, PlayerId, PortRef,
-    Refusal, ServerCommand, SiteChange, SiteId, Solids, Stack, TeamId, GATHER_REACH_MM,
+    Refusal, ServerCommand, SiteChange, SiteId, Solids, Stack, TeamId, GATHER_REACH_MM, MOST_ARRANGED,
 };
 use ff_base::Pos;
 use ff_building::Shape;
@@ -258,8 +258,20 @@ impl World {
                 | Sheathe {}
                 | PlayerCommand::Equip { .. }
                 | PlayerCommand::Mend { .. }
+                | PlayerCommand::Arrange { entity: None, .. }
                 | PlayerCommand::Forge { .. } => {}
                 PlayerCommand::Exit {} => return self.exit(id, who.pos),
+                // The clockwork hound comes along, and needs a free hand as at home.
+                PlayerCommand::Place { kind: BuildKind::Vehicle { id }, .. }
+                    if ff_animals::is_hound(&self.content, *id) => {}
+                PlayerCommand::Heel { .. } => {}
+                PlayerCommand::CallHorse {} if !self.fights.has_fallen(id) => {
+                    return self.whistle_hound(who).then_some(()).ok_or(Refusal::NoSuchThing {});
+                }
+                PlayerCommand::Take { entity, .. }
+                | PlayerCommand::Put { entity, .. }
+                | PlayerCommand::Remove { entity }
+                    if self.clock_hounds.contains_key(entity) => {}
                 PlayerCommand::Take { entity, item, amount } if !self.fights.is_armed(id) => {
                     let stack = Stack { item: *item, amount: *amount };
                     if self.dropped().any(|(pile, _)| pile == *entity) {
@@ -377,6 +389,10 @@ impl World {
             }
             PlayerCommand::SetSwitch { entity, on } => self.set(who, entity, SiteChange::SetSwitch { entity, on }),
             PlayerCommand::SetRank { entity, rank } => self.set(who, entity, SiteChange::SetRank { entity, rank }),
+            PlayerCommand::Arrange { entity: Some(entity), ref order } => {
+                self.set(who, entity, SiteChange::Arrange { entity, order: order.clone() })
+            }
+            PlayerCommand::Arrange { entity: None, ref order } => self.arrange_bag(who, order),
             // Speed and exit rules are part of a copy, like the recipe: as far as building goes.
             PlayerCommand::SetSpeed { entity, speed } => {
                 self.set_from(who, entity, SiteChange::SetSpeed { entity, speed }, self.build_reach(who.id))
@@ -443,6 +459,7 @@ impl World {
             PlayerCommand::Mount { entity } => self.mount(who, entity),
             PlayerCommand::Dismount {} => self.dismount(who),
             PlayerCommand::CallHorse {} => self.call_horse(who),
+            PlayerCommand::Heel { hound } => self.heel(who, hound),
             PlayerCommand::SetRoute { route, ref stops } => self.set_route(who, route, stops),
             PlayerCommand::AssignCart { route, kind } => self.assign_cart(who, route, kind),
             PlayerCommand::OfferTrade { yard, offer } => self.offer_trade(who, yard, offer),
@@ -1339,6 +1356,16 @@ impl World {
         let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
         change(&mut bag)?;
         Ok(bag)
+    }
+
+    fn arrange_bag(&mut self, who: Who, order: &[ItemId]) -> Result<(), Refusal> {
+        if order.len() > MOST_ARRANGED {
+            return Err(Refusal::Invalid {});
+        }
+        let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
+        bag.arrange(order);
+        self.set_bag(who, bag);
+        Ok(())
     }
 
     pub(crate) fn set_bag(&mut self, who: Who, new: Bag) {

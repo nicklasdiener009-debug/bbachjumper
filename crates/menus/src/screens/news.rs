@@ -62,8 +62,8 @@ fn mood(what: &str) -> Mood {
     match what {
         "raiders" | "wall_attacked" | "part_stolen" | "part_lost" | "alarm" | "alarm_seen" | "was_false"
         | "alarm_by" | "spiked" | "fell_hard" | "snared" | "stray" | "wolf" | "boar" | "hounds" | "hound_holds"
-        | "cart_robbed" | "trip_lost" | "hunted" | "danger_high" | "flood" | "flood_higher" | "drowning"
-        | "wall_broken" => Mood::Bad,
+        | "hound_growls" | "cart_robbed" | "trip_lost" | "hunted" | "danger_high" | "flood" | "flood_higher"
+        | "drowning" | "wall_broken" => Mood::Bad,
         "unlocked" | "stage" | "finished" | "foal" | "raid_on" | "raiding" | "part_back" | "wall_stands"
         | "trip_home" | "find_foretold" | "find_fell" | "find_ours" | "call_foretold" | "call_began" | "call_ours"
         | "vein_glows" | "vein_cracked" | "vein_heart" | "flood_full" | "flood_done" | "logs_landed" | "skill"

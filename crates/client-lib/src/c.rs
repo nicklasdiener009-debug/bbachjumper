@@ -302,6 +302,9 @@ pub unsafe extern "C" fn ff_sound_hear(sound: *mut FfSound, client: *mut FfClien
             sound.0.hear(&c.client, kept.map(|g| &g.drawing), &built, &gone, &hears);
             sound.0.told(&c.client, notes, doors, &built);
             sound.0.fought(&c.client, blows);
+            c.captions.extend(sound.0.captions());
+            // Where no menus read them, they don't pile up.
+            c.captions.drain(..c.captions.len().saturating_sub(64));
             0
         })
     }
@@ -508,7 +511,12 @@ impl Door for GameDoor {
         let mut told = vec![];
         // SAFETY: as in `open`.
         unsafe {
-            with(self.client, (), |c| told.extend(c.events.iter().filter_map(|e| crate::news(&c.client, e))));
+            with(self.client, (), |c| {
+                told.extend(c.events.iter().filter_map(|e| crate::news(&c.client, e)));
+                told.extend(
+                    std::mem::take(&mut c.captions).into_iter().map(|what| serde_json::json!({ "what": what })),
+                );
+            });
         }
         told
     }

@@ -20,6 +20,9 @@ wire_struct! {
     pub struct Deposit { pub item: ItemId, pub purity_pct: u16 }
 }
 
+/// The most items that an order of a bag or chest can name.
+pub const MOST_ARRANGED: usize = 256;
+
 /// The longest time that a stop of a round can ask a cart to wait, in seconds.
 pub const LONGEST_WAIT: u16 = 3600;
 /// A cart leaves this stop only when nothing more fits.
@@ -95,6 +98,8 @@ wire_enum! {
         11 SetSpeed { entity: EntityId, speed: u8 },
         /// Puts the broken safety pin of a shaft network back, at a generator or gearbox.
         12 ResetPin { entity: EntityId },
+        /// The order in which the goods of a store are shown: see `PlayerCommand::Arrange`.
+        30 Arrange { entity: EntityId, order: Vec<ItemId> },
         /// Somebody of the team is in the game now, or nobody any more. Every site gets it.
         /// Refused when it is so already.
         13 Online { team: TeamId, online: bool },
