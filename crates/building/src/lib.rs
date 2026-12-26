@@ -324,6 +324,9 @@ fn foundation(id: &str) -> bool {
     id.ends_with("_foundation")
 }
 
+/// The bastion wall. What is long and thicker than this, a dam or a slide, reaches no farther in.
+const THICKEST_WALL_MM: i64 = 2000;
+
 /// Walls stand on the edges between squares, so where two of them meet, or one meets a roof,
 /// each reaches half its thickness into the other. That far, and no farther, they may.
 fn joined(a: &Box3, b: &Box3) -> bool {
@@ -334,6 +337,7 @@ fn joined(a: &Box3, b: &Box3) -> bool {
         (x.min(z) * 2 <= x.max(z)).then_some(x.min(z))
     };
     let Some(thick) = [a, b].into_iter().filter_map(wall).min() else { return false };
+    let thick = thick.min(THICKEST_WALL_MM);
     let shared = [
         i64::from(a.high.x.min(b.high.x)) - i64::from(a.low.x.max(b.low.x)),
         i64::from(a.high.z.min(b.high.z)) - i64::from(a.low.z.max(b.low.z)),
