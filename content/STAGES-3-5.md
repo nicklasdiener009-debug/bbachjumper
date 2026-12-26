@@ -267,6 +267,7 @@ A library needs more than books. Purple uses the red and blue you already make, 
 
 - **Costs:** 360 Printed Sheet, 720 Fulled Wool, 480 Bronze Bar, 48 Hall Tapestry
 - **To pay in 20 minutes:** 3 Weaving Shed, 3 Boiling Vat, 2 Shaping Bench, 1 Smelting Hearth, 1 Draught Kiln, 1 Crucible Furnace, 1 Alchemist's Still, 1 Printing House, 1 Trip Mill (239 kW)
+- **Transport, Airship:** 40 Silk Cloth, 20 Waxed Canvas, 20 Tarred Rope, 6 Forge Bellows, 6 Meshed Gear Pair, 4 Bronze Bearing, 10 Steel Plate, 60 Plank; 8 m a second, 16 places
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|

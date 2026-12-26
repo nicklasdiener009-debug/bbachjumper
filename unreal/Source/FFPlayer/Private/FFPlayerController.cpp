@@ -437,7 +437,7 @@ void AFFPlayerController::PlayerTick(float DeltaTime)
 	if (bInControl && !Held && !bWalking && !bWatching && !bActing)
 	{
 		// The View button: a tap opens the bag, holding it the list of everything else.
-		constexpr double Held = 0.35;
+		constexpr double LongPress = 0.35;
 		if (WasInputKeyJustPressed(EKeys::Gamepad_Special_Left))
 		{
 			ViewHeld = 0.0;
@@ -447,9 +447,9 @@ void AFFPlayerController::PlayerTick(float DeltaTime)
 			ViewHeld += DeltaTime;
 		}
 		const bool bViewDown = IsInputKeyDown(EKeys::Gamepad_Special_Left);
-		if (ViewHeld >= 0.0 && (ViewHeld >= Held || !bViewDown))
+		if (ViewHeld >= 0.0 && (ViewHeld >= LongPress || !bViewDown))
 		{
-			const bool bList = ViewHeld >= Held;
+			const bool bList = ViewHeld >= LongPress;
 			ViewHeld = -1.0;
 			OnScreenWanted.Broadcast(bList ? TEXT("pages") : TEXT("bag"));
 		}

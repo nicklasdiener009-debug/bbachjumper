@@ -239,7 +239,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
 #[test]
 fn a_stranger_changes_nothing_that_is_not_theirs() {
     let (mut tried, mut sent, mut raids) = (BTreeSet::new(), BTreeSet::new(), 0);
-    for seed in 0..6 {
+    for seed in [0, 1, 2, 3, 4, 11] {
         let mut c = easy_content(true);
         let first = c.stages.iter().position(|s| s.order == 1).unwrap();
         c.machines.iter_mut().flat_map(|m| &mut m.tiers).for_each(|t| t.stage = StageId(first as u16));

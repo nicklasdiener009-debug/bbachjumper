@@ -5,9 +5,9 @@ use crate::commands::{Who, BUILD_REACH_MM, HAND_REACH_MM};
 use crate::{stacks, World};
 use ff_animals::way::{free_near_where, Land, Ways};
 use ff_animals::{is_hound, Luggage, Mount, Outcome, Reins, BOARD_MM, DECK_MM, SEAT_MM};
-use ff_api::{Audience, Box3, EntityId, Event, PlayerId, Refusal, Solids, Stack, TeamId};
+use ff_api::{Audience, Box3, EntityId, Event, PlayerId, Refusal, SiteId, Solids, Stack, TeamId};
 use ff_base::Pos;
-use ff_content::{Amounts, TransportId};
+use ff_content::{Amounts, TransportId, TransportKind};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -60,6 +60,15 @@ impl World {
             return Err(Refusal::NotUnlocked {});
         }
         let limits = self.animals.limits(&content, kind);
+        if limits.flies() {
+            // Never on an expedition, and never from inside another team's site.
+            if self.expedition.is_some() {
+                return Err(Refusal::NotPossibleHere {});
+            }
+            if self.owner(self.map.site_at(pos.x, pos.z)).is_some_and(|o| o != who.team) {
+                return Err(Refusal::NotYours {});
+            }
+        }
         let pos = ff_animals::put_down(&content, &limits, kind, pos, &*self.map).ok_or(Refusal::NotPossibleHere {})?;
         self.animals.check_add(
             &content,
@@ -290,6 +299,10 @@ impl World {
             self.get_off(who.id);
             return Ok(());
         }
+        let solids = (&self.woods.cleared(&self.map), &self.building);
+        if self.animals.aloft(&self.content, who.id, &*self.map, &solids) {
+            return Err(Refusal::NotPossibleHere {}); // land first
+        }
         let pos = self.animals.dismount(who.id, &*self.map, &(&self.woods.cleared(&self.map), &self.building))?;
         self.players.carry_to(who.id, pos);
         Ok(())
@@ -299,17 +312,46 @@ impl World {
     /// who ride along on a cart.
     pub(crate) fn ride(&mut self) -> BTreeMap<PlayerId, Pos> {
         let pcts: BTreeMap<PlayerId, u32> = self.knacked().into_iter().map(|p| (p, self.knack(p).ride_pct)).collect();
+        // Only worked out while something that flies is about.
+        let flying = self
+            .animals
+            .all()
+            .any(|(_, m)| self.content.transport(m.kind).is_some_and(|t| t.kind == TransportKind::Airship));
+        let owners: BTreeMap<SiteId, TeamId> = if flying {
+            (0..self.map.starts()).flat_map(|t| self.sites_of(TeamId(t)).map(move |s| (s, TeamId(t)))).collect()
+        } else {
+            BTreeMap::new()
+        };
         let reins = |player: PlayerId| {
             let i = self.players.get(player).filter(|p| p.here)?.input;
             let pct = pcts.get(&player).copied().unwrap_or(100);
-            Some(Reins { right: i.right, forward: i.forward, turn: i.turn, sprint: i.sprint, pct })
+            Some(Reins {
+                right: i.right,
+                forward: i.forward,
+                turn: i.turn,
+                sprint: i.sprint,
+                climb: i8::from(i.jump) - i8::from(i.crouch),
+                pct,
+            })
         };
-        let outcomes = self.animals.step(
+        // Nobody flies over another team's site. Where a site was claimed under an airship, it
+        // may only draw away from the middle of it, so that waiting there is no way further in.
+        let barred = |team: TeamId, from: Pos, (x, z): (i32, i32)| {
+            let site = self.map.site_at(x, z);
+            if owners.get(&site).is_none_or(|o| *o == team) {
+                return false;
+            }
+            let Some(middle) = self.map.site(site).map(|s| Pos::new(s.x, 0, s.z)) else { return true };
+            let out = |x, z| Pos::new(x, 0, z).distance2(middle);
+            site != self.map.site_at(from.x, from.z) || out(x, z) < out(from.x, from.z)
+        };
+        let outcomes = self.animals.step_fenced(
             &self.content,
             self.step,
             &reins,
             &*self.map,
             &(&self.woods.cleared(&self.map), &self.building),
+            &barred,
         );
         for outcome in outcomes {
             let (entity, event) = match outcome {

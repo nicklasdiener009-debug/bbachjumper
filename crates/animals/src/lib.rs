@@ -36,6 +36,26 @@ pub const SEATS: usize = 4;
 pub const BOARD_MM: u64 = 4000;
 pub const DECK_MM: i32 = 1000;
 pub const SEAT_MM: i32 = 900;
+/// The land with the places that are closed to one team's airship.
+struct Fenced<'a> {
+    ground: &'a dyn Ground,
+    team: TeamId,
+    from: Pos,
+    barred: &'a dyn Fn(TeamId, Pos, (i32, i32)) -> bool,
+}
+
+impl Ground for Fenced<'_> {
+    fn height(&self, x: i32, z: i32) -> i32 {
+        self.ground.height(x, z)
+    }
+    fn inside(&self, x: i32, z: i32) -> bool {
+        self.ground.inside(x, z) && !(self.barred)(self.team, self.from, (x, z))
+    }
+    fn water(&self, x: i32, z: i32) -> Option<i32> {
+        self.ground.water(x, z)
+    }
+}
+
 /// So far a horse hears a call where the contents don't say.
 pub const CALL_MM: u64 = 200_000;
 /// How long a horse tries to come, in steps.
@@ -116,7 +136,7 @@ pub struct Animals {
 /// Can a new one be put here? Others of its kind don't count.
 pub fn fits(pos: Pos, limits: &Limits, ground: &dyn Ground, solids: &dyn Solids) -> bool {
     let ground = &gait::Afloat { ground, draught: limits.draught };
-    gait::fits(pos, ground, solids) && gait::carried(pos, ground, solids)
+    gait::fits(pos, ground, solids) && gait::carried(pos, ground, solids) && gait::clear(pos, limits, solids)
 }
 
 /// Whether a player here can take hold of what stands there. What floats is reached from the
@@ -141,8 +161,8 @@ pub fn put_down(content: &Content, rules: &Limits, kind: TransportId, pos: Pos, 
 
 /// Is this set down whole and then moves about: what a player rides, rows or pushes, and the clockwork hound?
 pub fn is_mount(content: &Content, kind: TransportId) -> bool {
-    use TransportKind::{HandCart, Hound, Mount, Skiff, SteamWagon};
-    content.transport(kind).is_some_and(|t| matches!(t.kind, Mount | HandCart | Skiff | SteamWagon | Hound))
+    use TransportKind::{Airship, HandCart, Hound, Mount, Skiff, SteamWagon};
+    content.transport(kind).is_some_and(|t| matches!(t.kind, Mount | HandCart | Skiff | SteamWagon | Airship | Hound))
 }
 
 /// Does it walk by itself, so that nobody rides it?
@@ -422,6 +442,15 @@ impl Animals {
         Ok(before.map(|p| (p, beside(mount, ground, solids))))
     }
 
+    /// Whether this player is up in the air, where nobody gets off.
+    pub fn aloft(&self, content: &Content, player: PlayerId, ground: &dyn Ground, solids: &dyn Solids) -> bool {
+        self.all.values().any(|m| {
+            let limits = self.limits(content, m.kind);
+            let ground = &gait::Afloat { ground, draught: limits.draught };
+            m.rider == Some(player) && limits.flies() && !gait::landed(m.pos, &limits, ground, solids)
+        })
+    }
+
     /// Off the horse, or away from the handles. Gives where the player then stands. Also
     /// for a rider who dies. A horse at full speed runs out by itself.
     pub fn dismount(&mut self, player: PlayerId, ground: &dyn Ground, solids: &dyn Solids) -> Result<Pos, Refusal> {
@@ -466,6 +495,20 @@ impl Animals {
         reins: &dyn Fn(PlayerId) -> Option<Reins>,
         ground: &dyn Ground,
         solids: &dyn Solids,
+    ) -> Vec<Outcome> {
+        self.step_fenced(content, now, reins, ground, solids, &|_, _, _| false)
+    }
+
+    /// The same where `barred` says that what flies for a team, coming from a place, may not
+    /// go over a point: the air over another team's site.
+    pub fn step_fenced(
+        &mut self,
+        content: &Content,
+        now: u64,
+        reins: &dyn Fn(PlayerId) -> Option<Reins>,
+        ground: &dyn Ground,
+        solids: &dyn Solids,
+        barred: &dyn Fn(TeamId, Pos, (i32, i32)) -> bool,
     ) -> Vec<Outcome> {
         self.waits.retain(|_, steps| {
             *steps -= 1;
@@ -512,10 +555,16 @@ impl Animals {
                     self.calls.remove(&entity);
                 }
             }
+            // Left alone or without fire, what flies comes straight down.
+            if limits.flies() && held.is_none() {
+                limits = limits.cold();
+            }
             let look = now.wrapping_add(u64::from(entity.0)).is_multiple_of(LOOK_EVERY);
-            if held.is_none() && mount.gait.rests() && !look {
+            if held.is_none() && mount.gait.rests() && !look && !limits.flies() {
                 continue;
             }
+            let fenced = Fenced { ground, team: mount.team, from: mount.pos, barred };
+            let ground: &dyn Ground = if limits.flies() { &fenced } else { ground };
             let landed = ride(&mut mount.pos, &mut mount.gait, &held.unwrap_or_default(), &limits, ground, solids);
             let hard = landed.saturating_sub(kind.safe_fall_mm_per_s);
             if hard > 0 && kind.fall_points_per_m_per_s > 0 {

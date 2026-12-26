@@ -2801,6 +2801,9 @@
      "reading_desk",
      "fill_purple_dye",
      "empty_purple_dye"
+    ],
+    "transports": [
+     "airship"
     ]
    },
    "tasks": [
