@@ -800,7 +800,7 @@ impl Site {
     /// How stores are arranged. What the content no longer knows drops out.
     fn read_orders(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         let list = Vec::<(EntityId, Vec<ItemId>)>::get(r)?;
-        check(!list.is_empty())?;
+        check(!list.is_empty() || r.left() > 0)?;
         let mut last = None;
         for (entity, mut order) in list {
             rising(&mut last, entity)?;
