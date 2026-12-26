@@ -257,7 +257,10 @@ mod tests {
             (PlayerCommand::ChooseGuild { guild: Guild::Alchemists {} }, &[46, 5]),
         ];
         golden(cases);
-        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (94, 94), (100, 100)]);
+        tags_with::<PlayerCommand>(
+            18,
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (94, 94), (100, 100), (107, 108)],
+        );
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },
@@ -549,8 +552,9 @@ mod tests {
                 &[21, 172, 2, 4, 5, 0, 1, 6, 7, 8, 9],
             ),
         ]);
-        tags_with::<SiteChange>(23, &[(28, 30)]);
+        tags_with::<SiteChange>(23, &[(28, 30), (33, 34)]);
         tags::<Filter>(6);
+        tags::<Signal>(7);
     }
 
     /// What the server says about raids, and for what clients hear of them.
