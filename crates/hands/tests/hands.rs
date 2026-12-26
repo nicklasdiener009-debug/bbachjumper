@@ -511,3 +511,65 @@ fn a_better_mine_in_hand_goes_over_the_one_looked_at() {
     let p = tool.propose(&c, &Flat, &scene, &at).unwrap();
     assert!(matches!(p.command(), Some(PlayerCommand::Place { .. })));
 }
+
+/// Where `held` goes when somebody looks at `at` from `eye`, with these pieces standing.
+fn snapped(c: &Content, standing: &[(&str, Pos, u8)], held: &str, eye: [f64; 3], at: [f64; 3]) -> (Pos, u8) {
+    let mut scene = Scene::default();
+    for (n, (id, pos, turn)) in standing.iter().enumerate() {
+        let what = What::Block { kind: structure(c, id), pos: *pos, turn: *turn };
+        scene.add(c, EntityId(n as u32 + 1), what);
+    }
+    let mut tool = Tool::default();
+    tool.choose(Some(Choice::Block(structure(c, held))));
+    let proposal = tool.propose(c, &Flat, &scene, &look(&scene, eye, at)).unwrap();
+    match proposal.command() {
+        Some(PlayerCommand::Place { pos, turn, .. }) => (*pos, turn.get()),
+        _ => panic!("no place"),
+    }
+}
+
+#[test]
+fn foundations_go_on_level_and_floors_lie_flush() {
+    let c = real_content();
+    let base = [("stone_foundation", Pos::new(300, 700, 0), 0)];
+    let eye = [0.0, 6.0, -6.0];
+    // At its top near the east edge, at its side, and at the ground just beside it.
+    for at in [[2.1, 1.7, 0.0], [2.3, 1.2, 0.0], [3.4, 0.0, 0.3]] {
+        let eye = if at[1] == 1.2 { [8.0, 3.0, 0.0] } else { eye };
+        assert_eq!(snapped(&c, &base, "timber_foundation", eye, at).0, Pos::new(4300, 700, 0), "{at:?}");
+        assert_eq!(snapped(&c, &base, "plank_floor", eye, at).0, Pos::new(4300, 1500, 0), "{at:?}");
+    }
+    // Far from every floor the grid decides, and a foundation sits half in the land.
+    assert_eq!(snapped(&c, &base, "stone_foundation", [0.0, 6.0, -6.0], [9.0, 0.0, 0.0]).0, Pos::new(9000, -500, 0));
+}
+
+#[test]
+fn walls_take_the_edges_of_floors_and_stand_on_each_other() {
+    let c = real_content();
+    let base = [("stone_foundation", Pos::new(0, 0, 0), 0)];
+    let eye = [-1.0, 8.0, -7.0];
+    let wall = |at| snapped(&c, &base, "timber_wall", eye, at);
+    assert_eq!(wall([0.3, 1.0, 1.7]), (Pos::new(0, 1000, 2000), 0));
+    assert_eq!(wall([1.7, 1.0, 0.3]), (Pos::new(2000, 1000, 0), 1));
+    assert_eq!(wall([-1.7, 1.0, 0.3]), (Pos::new(-2000, 1000, 0), 1));
+    // Looking at the ground just outside gives the same edge.
+    assert_eq!(wall([3.0, 0.0, 0.0]), (Pos::new(2000, 1000, 0), 1));
+    // On a wall: its end carries the row on, its middle goes up a storey.
+    let standing = [("timber_wall", Pos::new(2000, 0, 0), 1)];
+    let at = |z| snapped(&c, &standing, "timber_wall", [-6.0, 1.7, 0.0], [1.9, 1.5, z]);
+    assert_eq!(at(1.6), (Pos::new(2000, 0, 4000), 1));
+    assert_eq!(at(-1.6), (Pos::new(2000, 0, -4000), 1));
+    assert_eq!(at(0.2), (Pos::new(2000, 4000, 0), 1));
+}
+
+#[test]
+fn steps_turn_to_the_foundation_and_roofs_climb() {
+    let c = real_content();
+    let base = [("stone_foundation", Pos::new(0, 0, 0), 0)];
+    let (pos, turn) = snapped(&c, &base, "stone_foundation_stairs", [7.0, 2.0, 0.0], [2.0, 0.5, 0.0]);
+    assert_eq!((pos, turn), (Pos::new(4000, 0, 0), 3));
+    let roof = [("shingle_roof", Pos::new(0, 0, 0), 0)];
+    // Its upper half: the next course. Its lower half: along the eaves.
+    assert_eq!(snapped(&c, &roof, "shingle_roof", [0.0, 9.0, -6.0], [0.0, 3.0, 0.8]).0, Pos::new(0, 4000, 4000));
+    assert_eq!(snapped(&c, &roof, "shingle_roof", [0.0, 9.0, -6.0], [0.6, 1.0, -1.2]).0, Pos::new(4000, 0, 0));
+}

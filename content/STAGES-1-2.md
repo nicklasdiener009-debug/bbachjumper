@@ -46,6 +46,8 @@ A machine works for you as long as it has turning force. A horse mill gives that
 - **Machine, Horse Mill:** built from 30 Plank, 20 Oak Peg; gives 20 kW; burns 10 Barley a minute; burns 15 Chaff a minute; burns 3 Fodder Bale a minute
 - **Transport, Oak Driveshaft:** 2 Plank, 1 Oak Peg per 4 m; carries 200 kW
 - **To build, Plank Floor:** 4 Plank, 4 Oak Peg; 400 health
+- **To build, Timber Foundation:** 6 Plank, 2 Timber Beam; 600 health
+- **To build, Timber Foundation Steps:** 3 Plank, 2 Oak Peg; 300 health
 - **To build, Timber Stairs:** 6 Plank, 2 Timber Beam; 400 health
 - **To build, Timber Ladder:** 1 Timber Beam, 2 Oak Peg; 200 health
 - **To build, Timber Post:** 1 Timber Beam; 400 health
@@ -477,6 +479,8 @@ Steel takes two melts: ore to pig iron, then pig iron to steel. Slag comes out a
 - **Machine, Winch Mine Head:** built from 10 Braced Frame, 10 Steel Bar, 6 Windlass; uses 11 kW; 110 a minute on a normal vein
 - **To build, Mortared Wall:** 2 Brick Panel, 2 Iron Strap; 1,500 health; eats 6 Brick, 2 Iron Strap a day
 - **To build, Stone Floor:** 4 Dressed Stone, 1 Lime Mortar; 900 health
+- **To build, Stone Foundation:** 6 Dressed Stone, 2 Lime Mortar; 1,500 health
+- **To build, Stone Foundation Steps:** 4 Dressed Stone, 1 Lime Mortar; 900 health
 - **To build, Stone Stairs:** 8 Dressed Stone, 2 Lime Mortar; 900 health
 - **To build, Stone Pillar:** 2 Dressed Stone, 1 Lime Mortar; 900 health
 - **To build, Workshop Wall:** 8 Brick, 2 Lime Mortar; 700 health

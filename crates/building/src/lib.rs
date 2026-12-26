@@ -294,7 +294,12 @@ fn speed(kind: &Transport) -> u32 {
 /// A flat and broad structure, to walk on. Read from the shape, like the hands do.
 fn floor(content: &Content, kind: &BuildKind) -> bool {
     let BuildKind::Structure { id } = kind else { return false };
-    content.structure(*id).is_some_and(|s| s.size.y <= 500 && s.size.x.min(s.size.z) >= 1000)
+    content.structure(*id).is_some_and(|s| foundation(&s.id) || s.size.y <= 500 && s.size.x.min(s.size.z) >= 1000)
+}
+
+/// A foundation is a floor that may sink into the land, up to its own top.
+fn foundation(id: &str) -> bool {
+    id.ends_with("_foundation")
 }
 
 /// Walls stand on the edges between squares, so where two of them meet, or one meets a roof,
@@ -413,7 +418,12 @@ impl Building {
         if above[0] > HIGHEST_MM {
             return Err(Refusal::NotPossibleHere {});
         }
-        if above.iter().any(|a| *a < -MOST_UNDER_MM) {
+        let sinks = match kind {
+            BuildKind::Structure { id } => content.structure(*id).is_some_and(|s| foundation(&s.id)),
+            _ => false,
+        };
+        let most_under = if sinks { i64::from(size.y) } else { MOST_UNDER_MM };
+        if above.iter().any(|a| *a < -most_under) {
             return Err(Refusal::TooSteep {});
         }
         let held = || carried || self.on_a_block(&solid, but) || self.beside_a_floor(content, kind, &solid.whole, but);
