@@ -14,7 +14,7 @@ mod common;
 mod shops;
 
 use common::*;
-use ff_api::{Axis, BuildKind, EntityId, Ground, PlayerCommand};
+use ff_api::{Axis, BuildKind, EntityId, Ground, PlayerCommand, Refusal};
 use ff_base::Pos;
 use ff_client_core::{key, Choice, Felt, Fingers, Shape, Sight, State, Use};
 use ff_content::{ItemId, PortKind};
@@ -30,10 +30,21 @@ struct Two {
     home: Pos,
     /// The machine and its mill that the two make each sort of thing in.
     shops: std::collections::BTreeMap<String, shops::Shop>,
+    /// The benches that things are made at by hand.
+    benches: std::collections::BTreeMap<String, EntityId>,
 }
 
 fn root() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The real content, without what comes out of the dark: these are about building, and who stands about here for
+/// hours would be struck down over and over. Strays and wolves have tests of their own.
+fn quiet_nights() -> ff_content::Content {
+    let mut c = ff_client_core::content().unwrap();
+    c.balance.insert("stray_most_per_player".into(), 0);
+    c.balance.insert("wolf_every_seconds".into(), 0);
+    c
 }
 
 fn pack(name: &str) -> Vec<u8> {
@@ -52,7 +63,7 @@ impl Two {
             s.join(who, 0);
         }
         let home = s.players[0].client.me().pos;
-        Self { s, put: Default::default(), home, shops: Default::default() }
+        Self { s, put: Default::default(), home, shops: Default::default(), benches: Default::default() }
     }
 
     fn feet(&self, who: usize) -> Pos {
@@ -181,10 +192,30 @@ impl Two {
         };
         let times = (amount - had).div_ceil(recipe.outputs[0].1);
         self.hold(who, recipe.inputs.iter().map(|(input, n)| (*input, n * times)));
+        if let Some(kind) = recipe.hand_at {
+            self.walk_to_bench(who, &c.machine(kind).unwrap().id);
+            self.hold(who, recipe.inputs.iter().map(|(input, n)| (*input, n * times)));
+            self.walk_to_bench(who, &c.machine(kind).unwrap().id);
+        }
         let recipe = c.find_recipe(&recipe.id).unwrap();
         self.s.act(who, PlayerCommand::CraftByHand { recipe, times: times as u16 });
         self.s.until(3600, item, |s| s.players[who].has(item) >= amount);
         println!("{who}: made {amount} {item}, tick {}", self.s.server().game().world.tick());
+    }
+
+    /// Some things are made only near their bench: the team's first one of a kind, put up when first needed.
+    fn walk_to_bench(&mut self, who: usize, kind: &str) {
+        let bench = match self.benches.get(kind) {
+            Some(bench) => *bench,
+            None => {
+                self.pay_for(who, kind);
+                self.go(who, self.home, 3000);
+                let bench = self.put(who, kind);
+                self.benches.insert(kind.into(), bench);
+                bench
+            }
+        };
+        self.go(who, self.stands(bench), 5000);
     }
 
     /// All of these at once: making one can use up another that was already there.
@@ -236,6 +267,44 @@ impl Two {
         self.put_where(who, id, |_| true)
     }
 
+    /// A machine is set out first: whoever put it down walks up to it and raises it by hand.
+    fn raise(&mut self, who: usize) {
+        let newest = |s: &Stage| s.server().game().world.outlines().last_key_value().map(|(e, o)| (*e, o.pos));
+        let Some((outline, at)) = newest(&self.s) else { return };
+        self.go(who, at, 6000);
+        let mut aside = 0;
+        for _ in 0..600 {
+            if newest(&self.s).is_none_or(|(e, _)| e != outline) {
+                return;
+            }
+            let raise = PlayerCommand::Raise { outline };
+            match self.s.attempt(who, raise) {
+                Ok(()) | Err(Refusal::Busy {}) => {}
+                // Somebody stands where it is to go: they step aside.
+                Err(Refusal::Blocked {}) => {
+                    for (other, feet) in [0, 1].map(|p| (p, self.s.players.get(p).map(|p| p.client.me().pos))) {
+                        if feet.is_some_and(|f| f.distance(at) < 9000) {
+                            let (x, z) = [(10_000, 0), (-10_000, 0), (0, 10_000), (0, -10_000)][(aside + other) % 4];
+                            self.go(other, at.plus(Pos::new(x, 0, z)), 1500);
+                        }
+                    }
+                    aside += 1;
+                    let (x, z) = [(0, -1), (1, 0), (0, 1), (-1, 0)][aside % 4];
+                    let far = 9000 + 1000 * (aside as i32 / 4).min(3);
+                    self.go(who, at.plus(Pos::new(x * far, 0, z * far)), 1500);
+                }
+                Err(why) => panic!("raising at {at:?} from {:?}: {why:?}", self.feet(who)),
+            }
+            self.s.run(10);
+        }
+        let left = self.s.server().game().world.outlines().get(&outline).cloned();
+        panic!(
+            "it does not get raised: {left:?} from {:?}, {:?}",
+            self.feet(who),
+            self.s.attempt(who, PlayerCommand::Raise { outline })
+        );
+    }
+
     fn put_where(&mut self, who: usize, id: &str, fits: impl Fn(Pos) -> bool) -> EntityId {
         let c = self.s.content.clone();
         let kind = BuildKind::Machine { id: c.find_machine(id).unwrap() };
@@ -261,6 +330,7 @@ impl Two {
                 self.press(who, at, key::PLACE);
                 self.press(who, at, 0);
                 self.s.run(60);
+                self.raise(who);
                 let world = &self.s.server().game().world;
                 let (now, last) = (world.building().all().count(), world.building().all().last().map(|b| b.0));
                 if now > before {
@@ -404,7 +474,7 @@ impl Two {
 #[test]
 #[ignore = "needs the map that world/build_map.py makes; see above"]
 fn one_player_alone_gets_to_a_mine_that_feeds_a_hearth() {
-    let mut t = Two::new("alone", ff_client_core::content().unwrap(), &["Ada"]);
+    let mut t = Two::new("alone", quiet_nights(), &["Ada"]);
     let home = t.feet(0);
     t.pay(0, "first_tools");
     let bench = t.driven(0, "shaping_bench", home);
@@ -435,7 +505,7 @@ fn one_player_alone_gets_to_a_mine_that_feeds_a_hearth() {
 #[test]
 #[ignore = "needs the map that world/build_map.py makes; see above"]
 fn two_players_get_from_the_first_ore_past_the_first_mine() {
-    let mut t = Two::new("whole-game", ff_client_core::content().unwrap(), &["Ada", "Bob"]);
+    let mut t = Two::new("whole-game", quiet_nights(), &["Ada", "Bob"]);
     let home = t.feet(0);
     t.pay_both("first_tools");
     // Bob's bench and Ada's mill.

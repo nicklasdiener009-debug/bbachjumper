@@ -1,10 +1,12 @@
 //! Play the server's numbered action log directly, so a long walk or a long
-//! recipe only costs simulation steps. No edits to content or progress.
+//! recipe only costs simulation steps. No edits to progress. In the content, nights are quiet and a fall wounds
+//! nobody, because the walker here doesn't know how to climb down a mountain.
 use ff_api::{
     Axis, Box3, BuildKind, EntityId, Event, Ground, PlayerCommand as Cmd, PlayerId, PortRef, QuarterTurn, Refusal,
     Stack, TeamId,
 };
 use ff_base::Pos;
+use ff_building::Shape;
 use ff_content::{Content, Flow, Form, ItemId, MachineId, MachineKind, PortKind, RecipeId, Source, UnlockId};
 use ff_protocol::Answer;
 use ff_save::State;
@@ -35,7 +37,9 @@ struct Run {
 
 impl Run {
     fn new(size: usize) -> Self {
-        let c = Arc::new(ff_client_core::content().unwrap());
+        let mut c = super::quiet_nights();
+        c.balance.insert("fall_wound_pct".into(), 0);
+        let c = Arc::new(c);
         let map = Arc::new(Map::from_pack(&c, &super::pack("FF_MAP")).unwrap());
         let mut game = Game::new(c.clone(), map.clone(), 7).unwrap();
         for name in ["Ada", "Bob"].into_iter().take(size) {
@@ -60,7 +64,17 @@ impl Run {
 
     #[track_caller]
     fn act(&mut self, command: Cmd) {
-        self.send(self.player, command.clone()).unwrap_or_else(|e| panic!("{command:?}: {e:?}"));
+        let mut done = self.send(self.player, command.clone());
+        // What was put down at the end of the reach for building is taken up from nearer.
+        if let (Cmd::Remove { entity }, Err(Refusal::TooFar {})) = (&command, &done) {
+            if let Some(Shape::Block { pos, .. }) = self.game.world.building().get(*entity).map(|b| &b.shape) {
+                let (at, came) = (*pos, self.feet());
+                self.walk(at, 6000);
+                done = self.send(self.player, command.clone());
+                self.walk(came, 500);
+            }
+        }
+        done.unwrap_or_else(|e| panic!("{command:?}: {e:?}"));
     }
 
     fn step(&mut self, n: u64) {
@@ -105,9 +119,38 @@ impl Run {
         self.made.insert(item);
     }
 
+    /// Wood that no machine digs: from the nearest tree of its kind.
+    fn chop(&mut self, item: ItemId) {
+        let c = self.c.clone();
+        let feet = self.feet();
+        let around =
+            Box3 { low: feet.plus(Pos::new(-600_000, 0, -600_000)), high: feet.plus(Pos::new(600_000, 0, 600_000)) };
+        let area = Box3 {
+            low: Pos::new(around.low.x, -100_000, around.low.z),
+            high: Pos::new(around.high.x, 1_000_000, around.high.z),
+        };
+        let mut trees = vec![];
+        self.map.land().standing(&area, &mut |kind, foot, _| {
+            if c.felled(&kind.name).is_some_and(|(gives, _)| gives == item) {
+                trees.push(foot);
+            }
+        });
+        trees.sort_by_key(|t| t.distance(feet));
+        let name = &c.item(item).unwrap().id;
+        let tree = trees.into_iter().take(40).find(|&t| self.try_walk(t, 2500)).unwrap_or_else(|| panic!("no {name}"));
+        println!("fell {name} at {tree:?}");
+        self.stock(self.player, &[]);
+        self.act(Cmd::Chop { at: tree });
+        self.step(120);
+        assert!(self.game.world.players().get(self.player).unwrap().bag.count(item) > 0, "no {name}");
+        self.made.insert(item);
+    }
+
     fn hand(&mut self, id: RecipeId) {
         let c = self.c.clone();
         let r = c.recipe(id).unwrap();
+        // Some things are made only near their bench: one is put down beside the feet and taken up again.
+        let bench = r.hand_at.map(|kind| self.bench(kind));
         self.stock(self.player, &r.inputs);
         self.act(Cmd::CraftByHand { recipe: id, times: 1 });
         self.step((u64::from(r.ticks) + 1) * ff_base::STEPS_PER_TICK);
@@ -115,6 +158,67 @@ impl Run {
             assert!(self.game.world.players().get(self.player).unwrap().bag.count(item) >= n, "{}", r.id);
             self.made.insert(item);
         }
+        if let Some(entity) = bench {
+            self.act(Cmd::Remove { entity });
+        }
+    }
+
+    /// What was just put down, standing: a machine is set out first and raised by hand.
+    fn raised(&mut self) -> EntityId {
+        let Some((&outline, set_out)) = self.game.world.outlines().last_key_value() else {
+            return self.game.world.building().all().last().unwrap().0;
+        };
+        let (at, came) = (set_out.pos, self.feet());
+        let mut aside = 0;
+        for _ in 0..600 {
+            if !self.game.world.outlines().contains_key(&outline) {
+                if self.feet().distance(came) > 500 {
+                    self.walk(came, 500);
+                }
+                return outline;
+            }
+            match self.send(self.player, Cmd::Raise { outline }) {
+                // The hammer reaches less far than a thing can be put down.
+                Err(Refusal::TooFar {}) => self.walk(at, 5000),
+                // The one who raises it stands where it is to go.
+                Err(Refusal::Blocked {}) => {
+                    let far = 8000 + 4000 * (aside as i32 / 4);
+                    let (x, z) = [(1, 0), (-1, 0), (0, 1), (0, -1)][aside % 4];
+                    let (x, z) = (x * far, z * far);
+                    aside += 1;
+                    self.try_walk(at.plus(Pos::new(x, 0, z)), 1500);
+                }
+                Err(why) => assert!(matches!(why, Refusal::Busy {}), "raising: {why:?}"),
+                Ok(()) => {}
+            }
+            self.step(10);
+        }
+        let left = self.game.world.outlines().get(&outline).cloned();
+        let bag = self.game.world.players().get(self.player).unwrap().bag.clone();
+        panic!(
+            "it does not get raised: {left:?} at {:?}, bag {bag:?}, {:?}",
+            self.feet(),
+            self.send(self.player, Cmd::Raise { outline })
+        );
+    }
+
+    fn bench(&mut self, id: MachineId) -> EntityId {
+        let c = self.c.clone();
+        let m = c.machine(id).unwrap();
+        assert!(self.game.world.progress().team(TEAM).unwrap().may_build_machine(id), "no {} yet", m.id);
+        self.stock(self.player, &m.build_cost);
+        let feet = self.feet();
+        let mut said = vec![];
+        let around = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)];
+        for (dx, dz) in [3000, 4000, 5000].into_iter().flat_map(|far| around.map(|(x, z)| (x * far, z * far))) {
+            let pos = self.floor(feet.x + dx, feet.z + dz, m.size);
+            match self.send(self.player, Cmd::Place { kind: BuildKind::Machine { id }, pos, turn: QuarterTurn::new(0) })
+            {
+                Ok(()) => return self.raised(),
+                Err(why) => said.push(why),
+            }
+        }
+        panic!("no room for a {} at {feet:?}: {said:?}", m.id);
     }
 
     fn pay(&mut self, unlock: Option<UnlockId>, items: &[(ItemId, u32)]) {
@@ -160,7 +264,8 @@ impl Run {
             for (i, r) in c.recipes.iter().enumerate() {
                 let id = RecipeId(i as u16);
                 let team = self.game.world.progress().team(TEAM).unwrap();
-                if self.ran.contains(&id) || !team.may_make(id) || !self.available(&r.inputs) {
+                let no_bench = r.hand_at.is_some_and(|m| !team.may_build_machine(m));
+                if self.ran.contains(&id) || no_bench || !team.may_make(id) || !self.available(&r.inputs) {
                     continue;
                 }
                 if let Some(&m) = r
@@ -211,7 +316,7 @@ impl Run {
             self.stock(self.player, &bell.build_cost);
             let pos = self.floor(self.yard.x - 10000, self.yard.z, bell.size);
             self.act(Cmd::Place { kind: BuildKind::Structure { id }, pos, turn: QuarterTurn::default() });
-            let entity = self.game.world.building().all().last().unwrap().0;
+            let entity = self.raised();
             self.act(Cmd::Remove { entity });
         }
     }
@@ -233,12 +338,18 @@ impl Run {
                     self.gather(raw.item);
                 }
             }
+            for (i, item) in c.items.iter().enumerate() {
+                if item.stage == stage && !item.felled.is_empty() {
+                    self.chop(ItemId(i as u16));
+                }
+            }
             let mut steps: Vec<_> = c
                 .unlocks
                 .iter()
                 .filter(|u| u.stage == stage && (u.is_bought() || u.how == ff_content::How::Start))
                 .collect();
             steps.sort_by_key(|u| u.order);
+            let mut hand = vec![];
             for u in steps {
                 let id = c.find_unlock(&u.id).unwrap();
                 println!("unlock {}", u.id);
@@ -246,8 +357,13 @@ impl Run {
                     self.pay(Some(id), &u.cost);
                 }
                 assert!(self.game.world.progress().team(TEAM).unwrap().unlocked().contains(&id));
-                let mut hand: Vec<_> = u.recipes.iter().copied().filter(|&i| c.recipe(i).unwrap().by_hand).collect();
-                while let Some(at) = hand.iter().position(|&i| self.available(&c.recipe(i).unwrap().inputs)) {
+                hand.extend(u.recipes.iter().copied().filter(|&i| c.recipe(i).unwrap().by_hand));
+                // What needs a bench waits here until the team may put one up.
+                while let Some(at) = hand.iter().position(|&i| {
+                    let r = c.recipe(i).unwrap();
+                    let team = self.game.world.progress().team(TEAM).unwrap();
+                    r.hand_at.is_none_or(|m| team.may_build_machine(m)) && self.available(&r.inputs)
+                }) {
                     self.hand(hand.remove(at));
                 }
                 self.work();

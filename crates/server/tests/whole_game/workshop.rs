@@ -33,9 +33,9 @@ impl Run {
         self.stock(self.player, &m.build_cost);
         let pos = self.floor(x, z, m.size);
         let cmd = Cmd::Place { kind: BuildKind::Machine { id }, pos, turn: QuarterTurn::new(turn) };
-        self.send(self.player, cmd)
-            .unwrap_or_else(|e| panic!("placing {} at {pos:?} from {:?}: {e:?}", m.id, self.feet()));
-        let entity = self.game.world.building().all().last().unwrap().0;
+        println!("placing {} at {pos:?} from {:?}", m.id, self.feet());
+        self.act(cmd);
+        let entity = self.raised();
         self.built.insert(id);
         Block { entity, id, pos, turn }
     }

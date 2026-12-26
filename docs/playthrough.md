@@ -13,6 +13,8 @@ The connected-client tests then stopped at the first workshop and a mine feeding
 
 Run again on 2026-12-26, after the content grew, both teams still finish and every unlock and recipe is reached. Two things had to be put right. The test expected an engine at every workshop, which a charcoal clamp has not. A player could be caught for good in the fold of a gully, which the walking rules now allow a way out of.
 
+Run again on 2026-12-26 after benches, raising by hand and felled wood came in: alone and as a pair every stage and the ending are still reached. No dead end. The test now puts up the bench before making what needs one, raises each machine and fells birch and pine. Its nights are quiet and a fall wounds nobody, so it says nothing about how dangerous the way is. The nightly run now plays it, so that it can't go stale unnoticed again.
+
 ## Stage results
 
 The table shows elapsed simulation ticks between deliveries at 20 ticks per second. Counts are cumulative. Both runs took the same number of ticks because bulk stock and payment commands take no simulated time. These times measure the shortened route. They cannot validate the planned hours of normal play.
