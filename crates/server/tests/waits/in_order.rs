@@ -106,7 +106,8 @@ fn stop_and_gather_at_once() {
         let solid =
             |r| s.content.resource(r).is_some_and(|r| s.content.item(r.item).unwrap().form == ff_content::Form::Solid);
         let land = s.players[0].client.land().clone();
-        let all = land.deposits().filter(|(_, d)| solid(d.resource)).map(|(id, d)| (id, d.pos)).collect::<Vec<_>>();
+        let all =
+            land.surface_deposits().filter(|(_, d)| solid(d.resource)).map(|(id, d)| (id, d.pos)).collect::<Vec<_>>();
         all.into_iter().min_by_key(|(_, p)| p.distance2(start)).unwrap()
     };
     let (deposit, at) = ore(&s);

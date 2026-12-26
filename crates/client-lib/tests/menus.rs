@@ -161,7 +161,9 @@ fn the_map_shows_the_running_game() {
     let mut g = Game::new();
     let land = g.ask(json!({"ask": "land"}));
     let map = g.client.land().clone();
-    assert_eq!(land["ore"].as_array().unwrap().len(), map.deposits().count());
+    // The veins of the mines lie under the sites and are not on the map.
+    let above = map.deposits().filter(|(_, d)| ff_api::Ground::storey(&*map, d.pos) == 0);
+    assert_eq!(land["ore"].as_array().unwrap().len(), above.count());
     // What is there to be discovered is kept from the player.
     let hidden = ["cave", "old_workshop", "ruin", "shrine", "watchtower", "wreck"];
     assert!(land["places"].as_array().unwrap().iter().all(|p| !hidden.contains(&p["kind"].as_str().unwrap())));

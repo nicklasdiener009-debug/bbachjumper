@@ -200,5 +200,10 @@
 	"machine.take_out": "Take it out",
 	"machine.uptime": "{machine} · up-time {n}%",
 	"machine.by_hand": "Make by hand",
-	"machine.by_itself": "Let it run by itself"
+	"machine.by_itself": "Let it run by itself",
+	"machine.river": "The river gives {n}% here",
+	"machine.river.takes": "Team {team}'s dam upstream holds back {n}%",
+	"machine.river.takes_own": "Your dam upstream holds back {n}%",
+	"machine.river.helps": "It stands in the pond of team {team}'s dam: {n}% more",
+	"machine.river.helps_own": "It stands in the pond of your dam: {n}% more"
 }

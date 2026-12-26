@@ -17,6 +17,8 @@ struct FFAdapt
 	static constexpr int Calm = 6, Patience = 60, Longest = 960;
 	/// Even seconds at the start in which the world is still loading, and how many slow ones in a row count: one alone is a hitch.
 	static constexpr int Loading = 10, Sure = 2;
+	/// Slow seconds in a row with nothing left to leave away, after which the whole level is too much for this computer.
+	static constexpr int Hopeless = 20;
 
 	float Wanted = 100.f, Now = 100.f;
 	/// Of the screen or window, in pixels.
@@ -34,7 +36,7 @@ struct FFAdapt
 		Wanted = Now = Share();
 		Eased = 0;
 		Most = Steps;
-		Quiet = SlowFor = 0;
+		Quiet = SlowFor = Lost = 0;
 		Wait = Calm;
 		Failed = Patience;
 		Start = Loading;
@@ -71,6 +73,7 @@ struct FFAdapt
 		}
 		const float Low = bKept ? Wanted : std::min(Wanted, Whole * Least * std::min(1.f, Usual / std::max(Width, 1.f)));
 		SlowFor = Chip > Slow ? SlowFor + 1 : 0;
+		Lost = Chip > Slow && Eased == Most && Now <= Low ? Lost + 1 : 0;
 		if (SlowFor >= Sure && (Eased < Most || Now > Low))
 		{
 			// What was just tried was too much: don't swing to and fro.
@@ -118,10 +121,13 @@ struct FFAdapt
 		return false;
 	}
 
+	/// Everything was left away and it was still too slow for long.
+	bool TooMuch() const { return Lost >= Hopeless; }
+
 private:
 	float Share() const { return Drawn > 0.f && Width >= Fine ? std::min(Whole, 100.f * Drawn / Width) : Whole; }
 
 	float Whole = 100.f, Drawn = 0.f;
-	int Most = 0, Quiet = 0, Wait = Calm, Failed = Patience, Start = 0, SlowFor = 0;
+	int Most = 0, Quiet = 0, Wait = Calm, Failed = Patience, Start = 0, SlowFor = 0, Lost = 0;
 	bool bRaised = false, bKept = false;
 };

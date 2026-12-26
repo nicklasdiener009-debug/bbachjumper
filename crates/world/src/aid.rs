@@ -74,6 +74,10 @@ impl World {
             }
         }
         look_at.extend(fresh);
+        // Mill Dams take from the wheels down their river and help those in their pond.
+        self.look_at_waters();
+        self.tell_the_parched();
+        look_at.extend(self.water_wheels().into_iter().map(|(id, ..)| id));
         // Furnaces start and stop all the time.
         let warmed = self.content.machines.iter().enumerate().filter(|(_, m)| m.neighbours.is_some());
         look_at.extend(self.building.of_kinds(warmed.map(|(n, _)| Kind::Machine(MachineId(n as u16)))));
@@ -90,6 +94,12 @@ impl World {
     fn aid_machine(&mut self, entity: EntityId, fields: [Option<MachineId>; 2]) {
         self.set_beside(entity, fields);
         let Some(site) = self.building.get(entity).map(|b| b.site) else { return };
+        if let Some(had) = self.factory.water(&self.content, entity) {
+            let percent = self.water_at(entity);
+            if had != percent {
+                self.change(site, SiteChange::Flow { entity, percent });
+            }
+        }
         let Some((had, gets)) = self.factory.aid(entity).zip(self.earned_by(entity)) else { return };
         if had != gets {
             self.change(site, SiteChange::Aid { entity, speed: gets.speed, force: gets.force });

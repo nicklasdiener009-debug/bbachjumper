@@ -725,6 +725,10 @@ FFFWish AFFPlayerController::FromAct(double Seconds)
 			Wish.Forward = FMath::Abs(Off) < 30.0 ? 1.0 : 0.0;
 		}
 	}
+	if (Script.ToBeast(From))
+	{
+		GoToBeast(*Frame, Seconds, Wish);
+	}
 	const FfSword* Own = OwnSword(Frame);
 	if (!Own || !Script.Faces(From))
 	{
@@ -795,6 +799,33 @@ void AFFPlayerController::GoToTree(const UFFLinkSubsystem& Game, const FfFrame& 
 	Wish.TurnRight += FMath::Clamp(Off, -Most, Most);
 	Wish.TurnUp += FMath::Clamp(Up - ViewPitch, -Most, Most);
 	Wish.Forward = FMath::Abs(Off) < 30.0 && Away > TreeWide + TreeWithin ? 1.0 : 0.0;
+}
+
+/// The animals move, so the nearest one is looked for anew each time. So near it comes into the middle of the picture, and no nearer.
+void AFFPlayerController::GoToBeast(const FfFrame& Frame, double Seconds, FFFWish& Wish)
+{
+	const FfPoint& Feet = Frame.me.feet;
+	const FfAnimal* Nearest = nullptr;
+	double Best = TNumericLimits<double>::Max();
+	for (const FfAnimal& One : MakeArrayView(Frame.animals, Frame.animal_count))
+	{
+		const double Away = FMath::Square(One.feet.x - Feet.x) + FMath::Square(One.feet.z - Feet.z);
+		if (Away < Best)
+		{
+			Best = Away;
+			Nearest = &One;
+		}
+	}
+	if (!Nearest)
+	{
+		return;
+	}
+	const double East = Nearest->feet.x - Feet.x, North = Nearest->feet.z - Feet.z, Away = FMath::Sqrt(Best);
+	const double Up = FMath::RadiansToDegrees(FMath::Atan2(Nearest->feet.y + 0.6 - Feet.y - EyesUp / 100.0, Away));
+	const double Off = FRotator::NormalizeAxis(FMath::RadiansToDegrees(FMath::Atan2(East, North)) - ViewYaw), Most = FaceSpeed * Seconds;
+	Wish.TurnRight += FMath::Clamp(Off, -Most, Most);
+	Wish.TurnUp += FMath::Clamp(Up - ViewPitch, -Most, Most);
+	Wish.Forward = FMath::Abs(Off) < 30.0 && Away > 7.0 ? 1.0 : 0.0;
 }
 
 void AFFPlayerController::TakePicture()

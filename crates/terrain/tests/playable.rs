@@ -203,7 +203,11 @@ fn faults(content: &Content, map: &Map) -> Vec<String> {
     let mut goals: Vec<(String, i32, i32)> = vec![];
     goals.extend((0..map.starts()).map(|t| map.start(TeamId(t as _))).map(|p| ("start".into(), p.x, p.z)));
     goals.extend((0..map.sites()).filter_map(|i| map.site(SiteId(i))).map(|s| (s.id.clone(), s.x, s.z)));
-    goals.extend(map.deposits().map(|(_, d)| (content.resource(d.resource).unwrap().id.clone(), d.pos.x, d.pos.z)));
+    goals.extend(
+        map.deposits()
+            .filter(|(_, d)| map.storey(d.pos) == 0)
+            .map(|(_, d)| (content.resource(d.resource).unwrap().id.clone(), d.pos.x, d.pos.z)),
+    );
     goals.extend(map.places().iter().map(|p| (p.kind.clone(), p.x, p.z)));
     for (what, x, z) in goals {
         let at = walks.near(x, z);
@@ -213,7 +217,7 @@ fn faults(content: &Content, map: &Map) -> Vec<String> {
     }
 
     // On every ore place fits what digs or harvests there, whichever way it is turned.
-    for (_, d) in map.deposits() {
+    for (_, d) in map.deposits().filter(|(_, d)| map.storey(d.pos) == 0) {
         let machines = content.machines.iter().filter(|m| m.extracts.contains(&d.resource));
         let Some(long) = machines.map(|m| m.size.x.max(m.size.z)).max() else { continue };
         if room(map, d.pos.x, d.pos.z, long / 2).is_none_or(|r| r > FLOOR_ROOM_CM) {
@@ -253,7 +257,7 @@ fn lacks(content: &Content, map: &Map) -> Vec<String> {
         let site = map.site_at(start.x, start.z);
         let Site { id, radius_m, .. } = map.site(site).unwrap();
         for need in &needed {
-            let ore = map.deposits().filter(|(_, d)| d.site == site && d.resource == *need);
+            let ore = map.deposits().filter(|(_, d)| map.storey(d.pos) == 0 && d.site == site && d.resource == *need);
             let purity: u32 = ore.map(|(_, d)| u32::from(d.purity_pct)).sum();
             if purity < 100 {
                 lacks.push(format!("{id} has {purity}% of {}", content.resource(*need).unwrap().id));
@@ -305,7 +309,8 @@ fn far_first_places(content: &Content, map: &Map) -> Vec<String> {
             for id in resources {
                 let resource = content.find_resource(id).unwrap();
                 let flat = |p: Pos| Pos::new(p.x, 0, p.z).distance2(Pos::new(start.x, 0, start.z));
-                let ore = map.deposits().filter(|(_, d)| d.site == site && d.resource == resource);
+                let ore =
+                    map.deposits().filter(|(_, d)| map.storey(d.pos) == 0 && d.site == site && d.resource == resource);
                 let Some((_, ore)) = ore.min_by_key(|(_, d)| flat(d.pos)) else {
                     wrong.push(format!("{name} has no {id}"));
                     continue;
@@ -544,7 +549,11 @@ fn a_poor_start_is_found() {
     // Pipes can be tried there: every site has a spring and an oil seep.
     for id in ["water_spring", "rock_oil_seep"] {
         let resource = content.find_resource(id).unwrap();
-        let sites: BTreeSet<_> = map.deposits().filter(|(_, d)| d.resource == resource).map(|(_, d)| d.site).collect();
+        let sites: BTreeSet<_> = map
+            .deposits()
+            .filter(|(_, d)| map.storey(d.pos) == 0 && d.resource == resource)
+            .map(|(_, d)| d.site)
+            .collect();
         assert_eq!(sites.len(), usize::from(map.sites()), "{id}");
     }
     // The little map is dry; its ground and its ore are enough.

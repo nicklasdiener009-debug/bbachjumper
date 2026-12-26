@@ -1184,7 +1184,7 @@ impl Game {
         let client = &self.stage.players[who].client;
         let at = client.me().pos;
         let gives = |r| content.resource(r).is_some_and(|r| r.item == wanted);
-        let places = client.land().deposits().filter(|(_, d)| gives(d.resource));
+        let places = client.land().surface_deposits().filter(|(_, d)| gives(d.resource));
         let (deposit, _) = places.min_by_key(|(_, d)| d.pos.distance2(at)).unwrap();
         self.stage.act(who, PlayerCommand::Mine { deposit });
         self.stage.until(60, item, |s| s.players[who].has(item) >= amount);
