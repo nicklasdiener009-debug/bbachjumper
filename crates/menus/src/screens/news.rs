@@ -160,7 +160,8 @@ impl News {
     }
 
     /// `talk` is what the team said, each with its `age`; `looked` is when that was asked.
-    pub fn show(&self, p: &Painter, talk: &Value, looked: f64, screen: Rect, now: f64) {
+    /// `foot` is how much is kept free below, where wounds are told.
+    pub fn show(&self, p: &Painter, talk: &Value, looked: f64, screen: Rect, foot: f32, now: f64) {
         let news = self.lines.iter().rev().map(|l| {
             let (colour, stays) = match l.mood {
                 Mood::Plain => (SOFT, STAYS),
@@ -175,7 +176,7 @@ impl News {
         });
         let mut all: Vec<(f64, String, Color32, f64)> = news.chain(said).filter(|l| l.0 < l.3).collect();
         all.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut foot = screen.bottom() - 150.0;
+        let mut foot = screen.bottom() - 150.0 - foot;
         for (age, words, colour, stays) in all.into_iter().take(SHOWN) {
             let mut p = p.clone();
             p.multiply_opacity(((stays - age) / FADES).clamp(0.0, 1.0) as f32);

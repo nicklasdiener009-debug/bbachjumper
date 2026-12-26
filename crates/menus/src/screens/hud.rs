@@ -26,6 +26,8 @@ const COMPASS_SEES: f32 = 1.4;
 const PEG: f32 = 54.0;
 /// The worst parts of the body that are named.
 const WOUNDS: usize = 3;
+/// A line that says what ends a wound.
+const NEED_TALL: f32 = 22.0;
 /// Seconds that the leaf of an expedition stays, how many kinds it shows, and how wide each is.
 const HOME_STAYS: f64 = 14.0;
 const HOME_SHOWN: usize = 8;
@@ -106,7 +108,8 @@ impl Hud {
         self.fight.show(&p, kit, screen, now);
         self.compass(&p, kit, screen);
         self.signs(&p, kit, screen, wide.unwrap_or(USUAL_WIDE) as f32);
-        self.news.show(&p, &self.talk, self.looked, screen, now);
+        let foot = self.needed().len() as f32 * NEED_TALL;
+        self.news.show(&p, &self.talk, self.looked, screen, foot, now);
         self.leaf(&p, kit, play, screen, now);
         self.voices(&p, kit, screen, now);
         self.season(&p, kit, screen, now);
@@ -686,7 +689,7 @@ impl Hud {
         hurt.sort_by(|a, b| open(b).cmp(&open(a)).then(share(a).total_cmp(&share(b))));
         hurt.truncate(WOUNDS);
         let needed = self.needed();
-        let tall = hurt.len() as f32 * 26.0 + needed.len() as f32 * 22.0 + 40.0;
+        let tall = hurt.len() as f32 * 26.0 + needed.len() as f32 * NEED_TALL + 40.0;
         let place = Rect::from_min_size(pos2(screen.left() + 16.0, screen.bottom() - 16.0 - tall), vec2(252.0, tall));
         kit.look.plate(p, "leaf", place.expand(4.0));
         let mut at = place.min + vec2(14.0, 8.0);
@@ -727,7 +730,7 @@ impl Hud {
             let words = kit.words.with(key, &gaps.each_ref().map(|(k, v)| (*k, v.as_str())));
             let colour = if have >= 1.0 { TEXT } else { BAD };
             kit.write_in(p, at + vec2(0.0, 2.0), place.width() - 24.0, &words, SMALL, colour, Weight::Medium);
-            at.y += 22.0;
+            at.y += NEED_TALL;
         }
         let key = play.keys.get("health").map_or("", String::as_str);
         kit.write(
