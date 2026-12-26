@@ -68,7 +68,10 @@ impl World {
             let points = self.number(kind, 0).min(1000) * minutes / whole;
             self.practise_points(player, branch, points as u32);
         }
-        self.gear_travelled(player);
+        // whoever was turned away at the gate has not been far
+        if minutes > 0 {
+            self.gear_travelled(player);
+        }
     }
 
     fn practise_points(&mut self, player: PlayerId, branch: usize, points: u32) {

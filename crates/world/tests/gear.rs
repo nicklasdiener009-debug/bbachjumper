@@ -105,8 +105,13 @@ fn fitted_gear_travels_and_comes_home() {
     let took = g.w.taken_pieces(trip).to_vec();
     assert_eq!(took[0].works, before[0].works);
     server(&mut g.w, ServerCommand::CarryPieces { trip, pieces: took });
+    // long enough to have been far
+    g.run(3600);
     server(&mut g.w, ServerCommand::TripEnded { trip, goods });
-    assert_eq!((g.w.pieces(me), g.w.fights().gear(me).tuned), (&before[..], tuned));
+    // it has been far now, which a piece remembers
+    let mut home = before.clone();
+    home[0].works.past.used(ff_content::Habit::Travelling, 1);
+    assert_eq!((g.w.pieces(me), g.w.fights().gear(me).tuned), (&home[..], tuned));
     assert!(loaded(&g.w, &g.w.sections()).unwrap().sections() == g.w.sections());
 }
 

@@ -968,7 +968,8 @@ fn gear_is_mended_and_travels() {
         craft(&mut d, who, &format!("~{name}"));
     }
     d.act(d.a, PlayerCommand::Mend { item: sword }).unwrap();
-    assert_eq!(d.w.pieces(d.a)[0].left, 60);
+    // a scar stays: never quite as whole again
+    assert_eq!(d.w.pieces(d.a)[0].left, 57);
     assert!(d.w.imbalance().is_empty());
 
     // away with it: the pieces leave with the trip, and what comes back is added once, also when heard twice
@@ -979,7 +980,7 @@ fn gear_is_mended_and_travels() {
     assert!(d.w.pieces(d.a).is_empty());
     let trip = d.w.trips().unwrap().away(d.a).unwrap().trip;
     let took = d.w.taken_pieces(trip).to_vec();
-    assert_eq!(took.iter().map(|p| (p.maker, p.left)).collect::<Vec<_>>(), [(ff_api::OWN_MAKER, 60)]);
+    assert_eq!(took.iter().map(|p| (p.maker, p.left)).collect::<Vec<_>>(), [(ff_api::OWN_MAKER, 57)]);
     let goods = d.w.trips().unwrap().away(d.a).unwrap().goods.clone();
     let back = vec![ff_api::Piece { left: 41, ..took[0] }];
     for _ in 0..2 {
