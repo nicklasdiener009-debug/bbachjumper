@@ -45,7 +45,8 @@ pub use ff_hands::{
 };
 pub use ff_protocol::{
     BodyNews, CallSeen, Delivery, Doing, FindSeen, MarkSeen, MarketGood, MarketNews, Mate, Moving, Offer, RaidAttack,
-    RaidLoot, RaidReport, RaidSight, SwordDoing, TeamNews, TeamShare, VillageNews, WallStoreSeen, BUILT_SQUARE_M,
+    RaidLoot, RaidReport, RaidSight, SwordDoing, TallSeen, TeamNews, TeamShare, VillageNews, WallStoreSeen,
+    BUILT_SQUARE_M,
 };
 pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
@@ -955,6 +956,11 @@ impl Client {
     /// The others of the own team, wherever they are, as of about a second ago.
     pub fn mates(&self) -> &[Mate] {
         &self.view.mates
+    }
+
+    /// The tall buildings of all teams, however far: only the kind and the place of each.
+    pub fn skyline(&self) -> &[TallSeen] {
+        &self.view.skyline
     }
 
     /// Marks, found places and buildings of the own team.

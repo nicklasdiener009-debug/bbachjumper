@@ -10,6 +10,7 @@ mod clock;
 mod cover;
 mod draw;
 mod fallen;
+mod far;
 mod glance;
 mod host;
 mod lobby;
