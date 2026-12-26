@@ -86,6 +86,8 @@ pub fn command(content: &Content, what: &str, from: &Value) -> Read<PlayerComman
             PlayerCommand::SetFilter { entity: entity()?, port: number(from, "port")?, filter }
         }
         "Upgrade" => PlayerCommand::Upgrade { entity: entity()? },
+        "Muffle" => PlayerCommand::Muffle { machine: entity()?, on: true },
+        "Unmuffle" => PlayerCommand::Muffle { machine: entity()?, on: false },
         "Replace" => PlayerCommand::Replace { entity: entity()?, kind: id!(find_transport "transport") },
         "PlacePart" => PlayerCommand::PlacePart { machine: entity()?, item: id!(find_item "item") },
         "ResetPin" => PlayerCommand::ResetPin { entity: entity()? },

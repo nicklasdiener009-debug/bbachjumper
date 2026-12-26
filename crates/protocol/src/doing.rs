@@ -105,7 +105,8 @@ impl Doing {
             | Replace { entity, .. }
             | Refit { entity, .. }
             | PlacePart { machine: entity, .. }
-            | SetPart { machine: entity, .. } => (Self::Building {}, Some(entity)),
+            | SetPart { machine: entity, .. }
+            | Muffle { machine: entity, .. } => (Self::Building {}, Some(entity)),
             Remove { entity } | Steal { machine: entity } => (Self::TakingAway {}, Some(entity)),
             RemoveMany { .. } => (Self::TakingAway {}, None),
             SetRecipe { entity, .. }

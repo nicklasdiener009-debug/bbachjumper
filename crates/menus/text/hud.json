@@ -79,6 +79,8 @@
 	"notebook.group": "{machine}: {working} of {all} running",
 	"notebook.group_makes": "{group}, {made} of {item}",
 	"notebook.force": "Force: {used} used, {given} given",
+	"notebook.heard": "Your factory is heard {m} m off",
+	"notebook.loud": "{machine}: heard {m} m off",
 	"notebook.build_more": "Build {count} more: {machine}",
 	"notebook.nearest": "{trouble}. Nearest {m} m {way}",
 	"notebook.way.0": "north",

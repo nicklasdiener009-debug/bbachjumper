@@ -890,6 +890,12 @@ impl Machine {
                 kit.heading(ui, &kit.say("machine.tier_heading"));
                 next = self.tier(ui, kit, a);
             }
+            if !a["noise"].is_null() {
+                let muffled = self.noise(ui, kit, &a["noise"]);
+                if muffled != Next::Stay {
+                    next = muffled;
+                }
+            }
         });
         next
     }
@@ -953,6 +959,33 @@ impl Machine {
                 self.picking = Some(id.to_owned());
             }
         }
+    }
+
+    /// How far it is heard, and the wool and grease that make it quieter.
+    fn noise(&self, ui: &mut Ui, kit: &Kit, n: &Value) -> Next {
+        let w = &kit.words;
+        let muffled = yes(&n["muffled"]);
+        kit.heading(ui, &kit.say("machine.noise_heading"));
+        let number = |key: &str| w.number(num(&n[key]), 0);
+        let heard = w.with("machine.heard", &[("m", &number("heard_m"))]);
+        kit.text(ui, heard, BODY, TEXT, Weight::Bold);
+        let share = w.with("machine.heard_share", &[("n", &number("share_pct")), ("m", &number("site_m"))]);
+        kit.text(ui, share, SMALL, SOFT, Weight::Regular);
+        let key = if muffled { "machine.muffled" } else { "machine.muffle_loses" };
+        kit.text(ui, w.with(key, &[("n", &number("slower_pct"))]), SMALL, SOFT, Weight::Regular);
+        if !muffled {
+            for c in list(&n["cost"]) {
+                kit.price_line(ui, c);
+            }
+        }
+        ui.add_space(2.0);
+        let wide = ui.available_width() - 8.0;
+        let words = kit.say(if muffled { "machine.unmuffle" } else { "machine.muffle" });
+        let can = muffled || yes(&n["can_pay"]);
+        if kit.button(ui, &words, Kind::Plain, can, vec2(wide, 38.0)).clicked() {
+            return self.wish(json!({"do": "muffle", "on": !muffled}));
+        }
+        Next::Stay
     }
 
     fn tier(&self, ui: &mut Ui, kit: &Kit, a: &Value) -> Next {

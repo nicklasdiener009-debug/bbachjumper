@@ -212,6 +212,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         72 => C::WakeAt { bed: yes.then_some(entity) },
         73 => C::Arrange { entity: yes.then_some(entity), order: known.clone() },
         74 => C::Sluice { dam: entity, held: small * 5 },
+        75 => C::Muffle { machine: entity, on: rng.below(2) == 0 },
         76 => C::PickUpFind { at: pos },
         _ => match small {
             0 => C::AcceptOrder { market: entity, item },
