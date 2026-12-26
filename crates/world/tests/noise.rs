@@ -178,6 +178,8 @@ fn others_hear_from_which_way_and_how_strongly_and_nothing_else() {
     assert_eq!(g.w.noises_heard(bea), []);
     g.me = eve;
     let at = g.w.noise(site(&g, entity)).unwrap().at;
+    // Round the dip between the two.
+    g.walk(at.x + 30_000, at.z + 40_000);
     g.walk(at.x, at.z - 30_000);
     assert_eq!(g.w.noises_heard(eve), [(0, 3)], "north of her, and loud");
     g.assert_balanced();
