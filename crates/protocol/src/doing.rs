@@ -100,6 +100,7 @@ impl Doing {
             | RobCart { cart: entity }
             | Quench { fire: entity }
             | Release { entity }
+            | Sluice { dam: entity, .. }
             | Raise { outline: entity }
             | RobStore { store: entity } => (Self::Working {}, Some(entity)),
             Mine { .. } | Chop { .. } => (Self::Gathering {}, None),

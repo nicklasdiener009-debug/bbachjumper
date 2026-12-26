@@ -6,7 +6,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 |---|---|---|---|
 | Content data | project structure now, content data later | [content-format/](../../tools/content-format/FORMAT.md) | 1 |
 | Commands, events, letters | simulation core | `crates/api/` | 2 |
-| Messages | networking and server | `crates/protocol/` | 168 |
+| Messages | networking and server | `crates/protocol/` | 176 |
 | Save file and action log | saving and loading | `crates/save/` | 1 |
 | Trips and ledger | raiding and defence | `crates/trips/`, `crates/ledger/` | 1 |
 | Lobby | networking and server | `crates/lobby/` | 1 |
@@ -25,7 +25,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 |---|---|
 | Movement | Move {right, forward, turn, jump, sprint}, one per step; right and forward from -127 to 127 |
 | Building | Place {kind, position, 0 to 3 quarter turns}, PlaceLine {kind, from, to, path}, Replace {a belt or lift, another kind}: the goods stay on it, the old price comes back; Remove, RemoveMany {1 to 50 things}: all or none, and what the bag can't hold waits in a parcel, which Take empties; Upgrade, PlaceMany (blueprint) |
-| Machines | SetRecipe, SetSpeed {entity, percent}, SetFilter {entity, exit, filter}, SetSwitch, SetRank {clutch, 0 to 3}, ResetPin {generator or gearbox}, Upgrade {entity}, PlacePart {machine, item} |
+| Machines | Sluice {mill dam, percent held, in steps of 5; others than its team only 0}, SetRecipe, SetSpeed {entity, percent}, SetFilter {entity, exit, filter}, SetSwitch, SetRank {clutch, 0 to 3}, ResetPin {generator or gearbox}, Upgrade {entity}, PlacePart {machine, item} |
 | Things | Take {from, slot, amount}, Put, Drop, PickUp, CraftByHand, StopCrafting, Mine |
 | Routes | SetRoute {route or a new one, stops: yard, load or unload, only this item, points of the road}, AssignCart {route, cart}. OfferTrade {cart yard, give and want, or none}, RobCart {cart, by a raider}. RobStore {chest or machine, by a raider: the world chooses what fits the sack}. Remove takes away a cart or a route without carts |
 | Progress | GiveForUnlock {unlock, item, amount}, GiveForStage {item, amount}, Sell {market, item, amount}, Buy, ChooseGuild {guild}, AskVillage {store, item or nothing} (a small team only) |
@@ -77,6 +77,7 @@ First message each way, never changed in any version: `magic "FFNW", protocol u1
 | server | WallStores (54) | reliable | what each wall store of the own team feeds and eats, how strong its walls are, the key parts and defence tools it guards; the list replaces the one before; when it changes, at most every 10 s |
 | server | RaidReport (55) | reliable | how the last raid hour went for the own team: names of the other team, lost, won, left behind, walls broken, bonus; once the raid is over |
 | server | RaidSight (56) | reliable | the raid of the own team while it goes on, for one player: when it ends, whom it raids and where their nearest land is, whether one is inside, fell or has to wait, the sack, the pull at a key part, what was stolen, where a part lies, damaged walls within 30 m. `None` when it is over. Never where raiders are or what guards a base; when it changes |
+| server | Dams (67) | reliable | the Mill Dams in sight, the own ones and those that touch a wheel of the own team, with whose they are and what they hold; and for those wheels how much of its river each has and by which dam; the lists replace the ones before; when it changes. A team learns nothing of the wheels of another |
 | server | Voice (60) | lossy | a piece of somebody's voice: to their team wherever it is on this server, and to others within 40 m on the same map if both sides let others in. At most 5 speakers at once, others only while fewer than 3 speak. The name comes with the first 3 pieces and then once a second |
 | client | RequestSite | reliable | "my copy differs"; at most once per 10 s per site |
 | client | Say (10), Point (11) | reliable | a line of chat for the own team (at most 480 bytes), or a place to show them (at most 500 m away). Five at once, then one a second, else dropped. No command: in no log and no save |

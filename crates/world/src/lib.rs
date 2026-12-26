@@ -22,8 +22,8 @@ mod calls;
 mod carried;
 mod carts;
 mod commands;
-mod dams;
 mod crests;
+mod dams;
 mod danger;
 mod deeds;
 mod defences;
@@ -90,6 +90,7 @@ pub use reports::{RaidReport, Taken, MOST_LINES as MOST_REPORT_LINES, MOST_NAMES
 pub use state::{Balance, SITE};
 pub use walls::StoreLook;
 
+pub use dams::{DamView, Touch};
 use ff_animals::{Animals, Carts};
 use ff_api::{Audience, EntityId, Event, Look, PlayerId, SiteChange, SiteId, Stack, TeamId};
 use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK};
@@ -99,7 +100,6 @@ use ff_factory::Factory;
 use ff_players::{Done, Player, Players};
 use ff_progress::Progress;
 use ff_terrain::Map;
-pub use dams::{DamView, Touch, MILL_DAM, SLUICE_STEP};
 pub use marks::{Mark, TeamMarks};
 pub use orders::OrderView;
 use raids::RaidHours;

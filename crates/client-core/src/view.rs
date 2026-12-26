@@ -8,7 +8,7 @@ use crate::walker::Walker;
 use ff_animals::carts::{self, Built as _};
 use ff_api::{
     Box3, BuildKind, Deposit, EntityId, Event, Guild, PlayerCommand, PlayerId, PortRef, Refusal, RouteStop, SiteId,
-    Solids as _, Stack, TeamId, GATHER_REACH_MM,
+    Solids as _, Stack, TeamId, GATHER_REACH_MM, MILL_DAM, SLUICE_STEP,
 };
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::{Building, Built, Plan, Shape};
@@ -18,8 +18,8 @@ use ff_content::{
 };
 use ff_hands::{Section, What};
 use ff_protocol::{
-    BodyNews, CallSeen, CartTrip, End, FindSeen, JoinCode, MarkSeen, Mate, Moving, OfferSeen, RaidReport, RaidSight,
-    Swing, TeamCount, TeamNews, WallStoreSeen, LOOK_UP_DEGREES,
+    BodyNews, CallSeen, CartTrip, DamSeen, End, FindSeen, JoinCode, MarkSeen, Mate, Moving, OfferSeen, RaidReport,
+    RaidSight, Swing, TeamCount, TeamNews, WallStoreSeen, WheelSeen, LOOK_UP_DEGREES,
 };
 use ff_terrain::{Cleared, Felled, Map};
 use std::collections::{BTreeMap, BTreeSet};
@@ -389,6 +389,9 @@ pub struct View {
     pub parcels: BTreeMap<EntityId, Parcel>,
     pub outlines: BTreeMap<EntityId, Outline>,
     pub drifts: Vec<Drift>,
+    /// The Mill Dams it knows of, and the own wheels that dams touch.
+    pub dams: BTreeMap<EntityId, DamSeen>,
+    pub wheels: BTreeMap<EntityId, WheelSeen>,
     /// On the made-up land without a server, where everything is set up at once.
     pub alone: bool,
     /// The old machines the team has learned from, by x and z.
@@ -482,6 +485,8 @@ impl View {
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
             drifts: vec![],
+            dams: BTreeMap::new(),
+            wheels: BTreeMap::new(),
             alone: false,
             searched: BTreeSet::new(),
             searching: None,
@@ -746,6 +751,61 @@ impl View {
             Some(far) if far <= reach_mm => Ok(built),
             _ => Err(Refusal::TooFar {}),
         }
+    }
+
+    pub(crate) fn is_dam(&self, entity: EntityId) -> bool {
+        self.building.get(entity).is_some_and(|b| {
+            let Shape::Block { kind: BuildKind::Structure { id }, .. } = b.shape else { return false };
+            self.content.structure(id).is_some_and(|s| s.id == MILL_DAM)
+        })
+    }
+
+    /// So much a Mill Dam can hold back, in percent.
+    pub(crate) fn dam_most(&self) -> u8 {
+        self.content.balance.get("dam_most_pct").map_or(75, |n| (*n).clamp(0, 100) as u8)
+    }
+
+    /// What one press of a key asks of the sluice of this dam: a step up or down, and of another team's dam, down
+    /// means all the way open.
+    pub(crate) fn sluice_step(&self, dam: EntityId, up: bool) -> PlayerCommand {
+        let held = self.dams.get(&dam).map_or(0, |d| d.held);
+        let most = self.dam_most();
+        let own = self.building.get(dam).is_some_and(|b| b.team == self.team);
+        let held = match up {
+            true => held.saturating_add(SLUICE_STEP).min(most),
+            false if own => held.saturating_sub(SLUICE_STEP),
+            false => 0,
+        };
+        PlayerCommand::Sluice { dam, held }
+    }
+
+    /// As in the world, but for what only the server knows: whose land it stands on.
+    fn sluice(&self, dam: EntityId, held: u8) -> Result<(), Refusal> {
+        let built = self.building.get(dam).filter(|_| self.is_dam(dam)).ok_or(Refusal::NoSuchThing {})?;
+        if self.building.distance(&self.content, dam, self.walker.pos).is_none_or(|far| far > HAND_REACH_MM) {
+            return Err(Refusal::TooFar {});
+        }
+        if held > self.dam_most() || held % SLUICE_STEP != 0 {
+            return Err(Refusal::Invalid {});
+        }
+        if self.building.is_broken(dam) {
+            return Err(Refusal::NotPossibleHere {});
+        }
+        let seen = self.dams.get(&dam).ok_or(Refusal::NoSuchThing {})?;
+        if seen.held == held {
+            return Err(Refusal::Invalid {});
+        }
+        if built.team == self.team {
+            if held > seen.held && (seen.forced_until != 0 || self.progress.raid.raided) {
+                return Err(Refusal::Busy {});
+            }
+            return Ok(());
+        }
+        if held != 0 {
+            return Err(Refusal::NotYours {});
+        }
+        let takes = |w: &WheelSeen| w.by.iter().any(|t| t.dam == dam && !t.helps);
+        self.wheels.values().any(takes).then_some(()).ok_or(Refusal::NotPossibleHere {})
     }
 
     fn size(&self, kind: &BuildKind) -> Result<Pos, Refusal> {
@@ -1484,6 +1544,7 @@ impl View {
                     self.hold(*item, 1)?;
                 }
             }
+            PlayerCommand::Sluice { dam, held } => self.sluice(*dam, *held)?,
             PlayerCommand::SetDoor { entity, shut } => {
                 self.touch(*entity, HAND_REACH_MM)?;
                 self.building.may_set_door(*entity, *shut, &self.bodies())?;

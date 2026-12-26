@@ -130,3 +130,11 @@ team has its booms.
 
 
 **2026-12-26, caves to explore.** The small mound at each cave on the planning map is now a hill of great rocks with passages, a chamber, side nooks with things to pick up, two chests and a richer one at the far end (`deepcave` in `content/source/caches.json`: silver, gold ore, garnets). There are twenty, from two plans and their mirror images (`world/caves.py`). The land has one height at a place, so a cave stands on level ground and its hill is built round it: no new rule in the simulation, no change to the map pack or to saves, no new engine code. Rock is a box of the kind `crag`, which `FFBlocks` already draws as one of the land's rocks; a plain stone box inside each closes the gaps between them, and a floor slab just under the ground keeps plants out. Roads stay 34 m away and trees 28 m. Rejected: holes in the land's surface, which would need a rule in `crates/terrain` and `FFLand` and a new map pack. Not seen in Unreal yet: how dark it is inside and what the many rocks cost are unmeasured.
+
+**2026-12-26. Rivers are shared: the Mill Dam.** A dam holds back up to 75 percent of its river. Every team's water wheels
+below get that much less, fading to nothing 2500 m down as brooks flow in, and wheels within 250 m above it get more for
+the still pond. Which way is "down" comes from the fall of the water's surface, so flat water has no below. Another team
+may only open a dam to nothing, only while one of its own wheels loses by it, and then it stays open for 10 minutes;
+raiders can also break it. While the walls of the dam's team may not be changed because of a raid, the owner can't raise
+it, but opening is always allowed. A broken dam holds nothing and keeps its setting until it is repaired. It is set with
+the keys that raise and lower what is in the hand, looked at with empty hands, so that no engine code was needed.

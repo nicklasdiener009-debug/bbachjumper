@@ -239,6 +239,7 @@ impl Offline {
             | PlayerCommand::Repair { .. }
             | PlayerCommand::Quench { .. }
             | PlayerCommand::Release { .. }
+            | PlayerCommand::Sluice { .. }
             | PlayerCommand::Raise { .. }
             | PlayerCommand::UseHomingStone {}
             // Nor is there anybody to fight.

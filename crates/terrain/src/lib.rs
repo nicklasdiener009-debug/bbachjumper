@@ -188,7 +188,8 @@ impl Map {
     /// A Log Slide, a Log Boom and a Mill Dam need water beside them; anything else may stand here.
     pub fn has_its_river(&self, content: &Content, kind: &BuildKind, at: Pos) -> bool {
         let BuildKind::Structure { id } = *kind else { return true };
-        let works = content.structure(id).is_some_and(|s| ["log_slide", "log_boom", "mill_dam"].contains(&s.id.as_str()));
+        let works =
+            content.structure(id).is_some_and(|s| ["log_slide", "log_boom", "mill_dam"].contains(&s.id.as_str()));
         !works || river_points(at).any(|p| self.river_level(p).is_some())
     }
 

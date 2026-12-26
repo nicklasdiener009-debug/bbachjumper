@@ -5,17 +5,13 @@
 
 use crate::commands::Who;
 use crate::World;
-use ff_api::{Audience, BuildKind, DamSign, EntityId, Event, Refusal, TeamId};
+use ff_api::{Audience, BuildKind, DamSign, EntityId, Event, Refusal, TeamId, MILL_DAM, SLUICE_STEP};
 use ff_base::{wire_struct, Pos, STEPS_PER_SECOND};
 use ff_building::{Kind, Shape};
 use ff_content::{MachineId, Source, StructureId};
 use ff_terrain::Map;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
-
-pub const MILL_DAM: &str = "mill_dam";
-/// A sluice is set in steps of this many percent.
-pub const SLUICE_STEP: u8 = 5;
 
 wire_struct! {
     /// A sluice that is not as new ones are.
@@ -88,6 +84,7 @@ pub struct DamView {
     pub team: TeamId,
     pub pos: Pos,
     pub held: u8,
+    /// The step until which its team cannot close it again, 0 when it can.
     pub forced_until: u64,
 }
 
@@ -193,12 +190,24 @@ impl World {
         u8::try_from(left * (100 + gain) / 10_000).unwrap_or(u8::MAX).min(ff_factory::MOST_WATER)
     }
 
-    /// All dams as they are.
+    /// The wheels of this team that a dam touches, how much of its river each has, and by which dams.
+    #[allow(clippy::type_complexity)]
+    pub fn touched_wheels(&self, team: TeamId) -> Vec<(EntityId, u8, Vec<(EntityId, TeamId, Touch)>)> {
+        let wheels = self.water_wheels().into_iter().filter(|w| w.1 == team);
+        let touched = |(wheel, _, _): (EntityId, TeamId, Pos)| {
+            let on = self.dams_on(wheel);
+            (!on.is_empty()).then(|| (wheel, self.water_at(wheel), on))
+        };
+        wheels.filter_map(touched).collect()
+    }
+
+    /// All dams as they are, the broken ones too.
     pub fn dam_views(&self) -> Vec<DamView> {
         let view = |(dam, team, pos)| {
             let forced_until = self.dams.set.get(&dam).map_or(0, |s| s.forced_until);
             let held = self.dams.set.get(&dam).map_or(0, |s| s.held);
-            DamView { dam, team, pos, held, forced_until: forced_until.max(self.step) - self.step }
+            let forced_until = if forced_until > self.step { forced_until } else { 0 };
+            DamView { dam, team, pos, held, forced_until }
         };
         self.standing_dams().map(view).collect()
     }
@@ -258,10 +267,8 @@ impl World {
     pub(crate) fn dam_broken(&mut self, wall: EntityId, owner: TeamId, raiders: TeamId) {
         if self.standing_dams().any(|(id, ..)| id == wall) {
             for told in [owner, raiders] {
-                self.events.push((
-                    Audience::Team { team: told },
-                    Event::Dam { dam: wall, owner, sign: DamSign::Broken {} },
-                ));
+                self.events
+                    .push((Audience::Team { team: told }, Event::Dam { dam: wall, owner, sign: DamSign::Broken {} }));
             }
         }
     }
@@ -295,9 +302,8 @@ impl World {
     /// Whether another dam stands, or is being raised, so near that none may come here. `but`: the outline that
     /// this one was.
     pub(crate) fn dam_too_near(&self, kind: &BuildKind, at: Pos, but: Option<EntityId>) -> bool {
-        let dam = |kind: &BuildKind| {
-            matches!(kind, BuildKind::Structure { id } if self.structure_of(MILL_DAM) == Some(*id))
-        };
+        let dam =
+            |kind: &BuildKind| matches!(kind, BuildKind::Structure { id } if self.structure_of(MILL_DAM) == Some(*id));
         if !dam(kind) {
             return false;
         }

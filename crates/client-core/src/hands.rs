@@ -345,6 +345,19 @@ impl Client {
                     | PlayerCommand::PlacePart { .. }
             )
         };
+        // The keys that raise and lower what is in the hand set the sluice of a Mill Dam looked at with none.
+        let dam = look.hit.and_then(|h| h.entity).filter(|e| empty && self.view.is_dam(*e));
+        for (key, up) in [(key::RAISE, true), (key::LOWER, false)] {
+            let Some(dam) = dam.filter(|_| fingers.pressed & key != 0) else { continue };
+            let command = self.view.sluice_step(dam, up);
+            match self.view.can(&command) {
+                Ok(_) => {
+                    self.send(command);
+                    shown.felt.push(Felt::Ticks);
+                }
+                Err(why) => shown.felt.push(Felt::Refuses(Some(why))),
+            }
+        }
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
         let gathers = gathered(&self.view, command.as_ref()).filter(|_| would == Use::Gather);
         // A click with empty hands on a horse or cart opens what it carries.

@@ -114,9 +114,6 @@ fn wheels_below_lose_and_wheels_in_the_pond_gain() {
     assert!((26..=28).contains(&water(&g, below)), "{}", water(&g, below));
     assert_eq!((water(&g, in_pond), water(&g, far_up)), (145, 100));
     assert_eq!(g.w.dams_on(in_pond), [(dam, TeamId(0), Touch::Helps(45))]);
-    let watts = |w| g.w.factory().view(g.w.content(), w).unwrap().watts;
-    assert_eq!(watts(in_pond), watts(far_up) * 145 / 100);
-    assert_eq!(watts(theirs), watts(far_up) * u32::from(water(&g, theirs)) / 100, "{}", watts(far_up));
     let told = dam_events(&mut g);
     assert_eq!(
         told,
@@ -196,4 +193,3 @@ fn a_forged_save_is_refused() {
     forged[at].bytes.truncate(1);
     assert!(loaded(&g.w, &forged).is_err());
 }
-

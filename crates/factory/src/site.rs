@@ -5,8 +5,8 @@ use crate::fields;
 use crate::look::rules;
 use crate::node::{
     boosts, craft, effects, fastest, fits, needed, Aid, Clutch, Engine, Feed, Floor, Grade, Job, Junction, Kind,
-    Leaving, Node, Part, Pump, Run, Slots, Store, Tank, Tower, Turn, What, Works, MOST_EXITS, MOST_RANK, MOST_SHARE, MOST_WATER,
-    MOST_SPEED, NONE,
+    Leaving, Node, Part, Pump, Run, Slots, Store, Tank, Tower, Turn, What, Works, MOST_EXITS, MOST_RANK, MOST_SHARE,
+    MOST_SPEED, MOST_WATER, NONE,
 };
 use crate::pipes::Main;
 use crate::power::{Net, Pin};

@@ -4,8 +4,8 @@
 use crate::belt::LAST_TICK;
 use crate::fields::{Bed, Line, MOST_BESIDE};
 use crate::node::{
-    boosts, fastest, fits, Aid, Feed, Grade, Job, Kind, Node, Part, Slots, What, Works, MOST_RANK, MOST_SHARE, MOST_WATER,
-    MOST_SPEED, NONE,
+    boosts, fastest, fits, Aid, Feed, Grade, Job, Kind, Node, Part, Slots, What, Works, MOST_RANK, MOST_SHARE,
+    MOST_SPEED, MOST_WATER, NONE,
 };
 use crate::power::Pin;
 use crate::site::{

@@ -11,6 +11,11 @@ pub use command::{
     crest_of, Axis, BuildKind, Command, Deeds, GearCode, Look, Marked, Piece, PlayerCommand, QuarterTurn, RaidSide,
     Refusal, ServerCommand, CRESTS, MARK_KINDS, MOST_MARKS, OWN_MAKER,
 };
+/// The structure that holds a river back, see `PlayerCommand::Sluice`; its sluice is set in steps of so many
+/// percent.
+pub const MILL_DAM: &str = "mill_dam";
+pub const SLUICE_STEP: u8 = 5;
+
 pub use event::{Audience, DamSign, Event, RaiseSign, VeinSign};
 pub use ff_content::{Guild, Trade};
 pub use site::{Barter, Deposit, Filter, PortRef, RouteStop, SiteChange, Stack, LONGEST_WAIT, TILL_FULL};
@@ -414,10 +419,7 @@ mod tests {
             (Event::WagonsSetOut {}, &[105]),
             (Event::FloodRises { part: 1, seconds: 60 }, &[109, 1, 60]),
             (Event::Vein { entity, sign: VeinSign::Rings { metres: 7 } }, &[104, 172, 2, 5, 7]),
-            (
-                Event::Dam { dam: entity, owner: TeamId(3), sign: DamSign::Drier { lost: 30 } },
-                &[115, 172, 2, 3, 4, 30],
-            ),
+            (Event::Dam { dam: entity, owner: TeamId(3), sign: DamSign::Drier { lost: 30 } }, &[115, 172, 2, 3, 4, 30]),
             (Event::Danger { level: 2, hunted: true }, &[87, 2, 1]),
             (Event::Ranked { branch: 1, rank: 2 }, &[101, 1, 2]),
             (
