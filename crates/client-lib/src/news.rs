@@ -79,6 +79,22 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             let learnt: Vec<&str> = learnt.iter().filter_map(|u| content.unlock(*u)).map(|u| &*u.id).collect();
             json!({"what": "brought_home", "goods": goods, "learnt": learnt, "places": places})
         }
+        Event::WhileAway { minutes, made, lost, walls, pins } => {
+            let goods = |list: &[(ItemId, u32)]| -> Vec<Value> {
+                list.iter().map(|(id, n)| json!({"item": item(id), "amount": n})).collect()
+            };
+            json!({"what": "while_away", "minutes": minutes, "goods": goods(made), "lost": goods(lost),
+                "walls": walls, "pins": pins})
+        }
+        Event::Contest { item: id, bar, left_s, teams } => {
+            let mine = teams.iter().find(|t| ours(&t.0));
+            let best = teams.iter().filter(|t| !ours(&t.0)).map(|t| t.1).max();
+            json!({"what": "contest", "item": item(id), "bar": bar, "left_s": left_s,
+                "mine": mine.map_or(0, |t| t.1), "won": mine.map_or(0, |t| t.2), "best": best})
+        }
+        Event::ContestWon { team, item: id, .. } => {
+            json!({"what": if ours(team) { "contest_ours" } else { "contest_theirs" }, "item": item(id)})
+        }
         Event::WagonsSetOut {} => json!({"what": "wagons"}),
         Event::FloodRises { part, seconds } => json!({"what": match (*part, *seconds) {
             (0, 0) => "flood",

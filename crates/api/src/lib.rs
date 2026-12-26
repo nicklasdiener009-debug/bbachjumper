@@ -423,6 +423,15 @@ mod tests {
                 &[119, 172, 2, 2, 5, 200, 1],
             ),
             (Event::WagonsSetOut {}, &[105]),
+            (
+                Event::WhileAway { minutes: 4, made: vec![(ItemId(5), 6)], lost: vec![], walls: 2, pins: 1 },
+                &[126, 4, 1, 5, 6, 0, 2, 1],
+            ),
+            (
+                Event::Contest { item: ItemId(3), bar: 9, left_s: 60, teams: vec![(TeamId(1), 5, 2)] },
+                &[127, 3, 9, 60, 1, 1, 5, 2],
+            ),
+            (Event::ContestWon { team: TeamId(3), item: ItemId(3), prize: Some(UnlockId(7)) }, &[128, 3, 3, 1, 7]),
             (Event::FloodRises { part: 1, seconds: 60 }, &[109, 1, 60]),
             (Event::Vein { entity, sign: VeinSign::Rings { metres: 7 } }, &[104, 172, 2, 5, 7]),
             (Event::Danger { level: 2, hunted: true }, &[87, 2, 1]),
@@ -445,7 +454,7 @@ mod tests {
             (Event::CallAnswered { kind: 1, team: TeamId(3) }, &[82, 1, 3]),
             (Event::CallOver { kind: 1 }, &[83, 1]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (119, 119)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (119, 119), (126, 128)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<RaiseSign>(4);
