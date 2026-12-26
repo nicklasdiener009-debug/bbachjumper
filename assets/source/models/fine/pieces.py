@@ -368,6 +368,8 @@ def raising_crane():
 
 
 PIECES = {
+    **importlib.import_module("building").PIECES,
+    **importlib.import_module("places").PIECES,
     **{name: _defence(name) for name in ("battlement", "snare", "spike_bed")},
     "raising_crane": raising_crane,
     "flood_gate": flood_gate, "log_slide": log_slide, "log_boom": log_boom,
@@ -393,7 +395,7 @@ PIECES = {
 # level 1, which such a small piece reaches after a few metres, they may move five times that.
 CLOSE = {"bedroll": .0003}
 # How far the surface of a part may move near by, as a share of what auto_far allows.
-FINER = {"banner": .3, "battlement": .08, "snare": .15, "spike_bed": .3}
+FINER = {**importlib.import_module("building").FINER, **importlib.import_module("places").FINER, "banner": .3, "battlement": .08, "snare": .15, "spike_bed": .3}
 # The content lays the boardwalk along x.
 TURNED = {"boardwalk": pi / 2}
 
@@ -473,6 +475,9 @@ def one(work, to, name, coarse):
             near = lambda *a: (error := auto_far.near(*a)) and error * FINER[name]
         if name in CLOSE:
             near = lambda *a: auto_far.near(*a) and CLOSE[name]
+        if name.startswith(("place_", "yard_", "wayside_")):
+            # Walked round and into, so level 0 keeps every part: thinned or left out where no ray found it, walls get holes.
+            near = lambda *a: .001
         shapes.__dict__.update(SIZE=1024 if name in ("bound_wall", "gravel_path", "stock_pen", "keepsake_house", "great_orrery", "fountain", "founders_statue", *CLOCK) else 512, GRID=.5, OWN={}, INSIDE={}, POINTS={}, MARKS=Marks(), near=near,
                                LEVELS=auto_far.levels())
         if name == "battlement":        # thinned, its single stones leave holes: from far off it is its four blocks
@@ -527,7 +532,7 @@ def main():
             with open(log, "w", encoding="utf-8") as file:
                 good = subprocess.run([sys.executable, __file__, "--one", str(work / name), str(to), name, str(coarse)], cwd=HERE,
                                       stdout=file, stderr=subprocess.STDOUT, env=os.environ).returncode == 0
-            if not good or game.near_triangles(to / name / f"{name}.glb") <= (120_000 if name in CLOCK or name in ("stock_pen", "keepsake_house") else 30_000):
+            if not good or game.near_triangles(to / name / f"{name}.glb") <= (120_000 if name in CLOCK or name in ("stock_pen", "keepsake_house") else 150_000 if name.startswith(("place_", "yard_", "wayside_")) else 30_000):
                 break
         print(name, "ok" if good else f"FAILED, see {log}", flush=True)
         failed += [] if good else [name]

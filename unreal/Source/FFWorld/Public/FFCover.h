@@ -167,8 +167,8 @@ namespace FFCover
 		return Table[Kind < Kinds ? Kind : 0];
 	}
 
-	/// Points * Points of them, rows from south to north.
-	inline std::vector<Point> Of(const Tile& T)
+	/// Points * Points of them, rows from south to north. With `Every` only each so many-th is worked out, for land far off.
+	inline std::vector<Point> Of(const Tile& T, int Every = 1)
 	{
 		std::vector<Point> Out(Points * Points);
 		std::vector<float> Shade(Points * Points, 0.f);
@@ -190,9 +190,9 @@ namespace FFCover
 			}
 		}
 		const auto Height = [&T](int R, int C) { return T.Heights[(R + 1) * Wide + C + 1]; };
-		for (int R = 0; R < Points; ++R)
+		for (int R = 0; R < Points; R += Every)
 		{
-			for (int C = 0; C < Points; ++C)
+			for (int C = 0; C < Points; C += Every)
 			{
 				Point& P = Out[R * Points + C];
 				const double North = T.North + R * Cell, East = T.East + C * Cell;
