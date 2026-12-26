@@ -824,6 +824,153 @@ mod here {
         assert_eq!((of(1).at, of(1).walls_broken, of(1).lost), (Some(vec!["Ada".into()]), 0, vec![]));
         assert_eq!((of(0).lost, of(1).won), (planks.to_vec(), planks.to_vec()));
         assert_eq!([0, 1].map(|t| again.walls_broken_there(TeamId(t))), [0, 1]);
+        // Those who were raided read who took what. Those who did it know.
+        let eves = [ff_world::Taker { name: "Eve".into(), goods: planks.to_vec() }];
+        assert_eq!((again.raid_takers(TeamId(0)), again.raid_takers(TeamId(1))), (&eves[..], &[][..]));
+    }
+
+    /// Two plain floors, and a cellar with goods under the first.
+    fn with_a_cellar(g: &mut Game) -> [EntityId; 2] {
+        g.conjure(&["plank", "peg", "plank", "peg", "plank", "peg"]);
+        let a = home(g, 0);
+        let floors = [-5000, 5000].map(|x| g.place("plank_floor", a.x + x, a.z, 0));
+        g.act(PlayerCommand::DigCellar { floor: floors[0] });
+        floors
+    }
+
+    #[test]
+    fn a_cellar_is_a_chest_that_only_its_team_knows() {
+        let (mut g, all) = at_war(&[("Bea", 0), ("Eve", 1)]);
+        let (bea, eve) = (all[1], all[2]);
+        g.conjure(&["plank", "peg", "plank", "peg", "plank", "peg", "nail"]);
+        let a = home(&g, 0);
+        let [floor, other] = [-5000, 5000].map(|x| g.place("plank_floor", a.x + x, a.z, 0));
+        let chest = g.place("chest", a.x, a.z + 6000, 0);
+        let top = |s: &ff_building::Shape| match *s {
+            ff_building::Shape::Block { pos, .. } => pos.plus(Pos::new(0, 3000, 0)),
+            _ => unreachable!(),
+        };
+        let pos = top(&g.w.building().get(chest).unwrap().shape);
+        let kind = kind(g.w.content(), "plank_floor");
+        g.act(PlayerCommand::Place { kind, pos, turn: QuarterTurn::new(0) });
+        let high = g.newest();
+        let dig = |floor| PlayerCommand::DigCellar { floor };
+        let (plank, peg) = (count(&g, all[0], "plank"), count(&g, all[0], "peg"));
+        let seen = |g: &Game| -> Vec<_> { g.w.sections().into_iter().filter(|s| matches!(s.id, 5 | 6)).collect() };
+        g.w.take_events();
+        let before = seen(&g);
+        assert_eq!(g.attempt(dig(chest)), Err(Refusal::NotPossibleHere {}));
+        assert_eq!(g.attempt(dig(high)), Err(Refusal::NotPossibleHere {}), "too high above the land");
+        assert_eq!(g.try_as(eve, dig(floor)), Err(Refusal::NotYours {}));
+        g.act(dig(floor));
+        assert_eq!((count(&g, all[0], "plank"), count(&g, all[0], "peg")), (plank - 40, peg - 40));
+        assert_eq!(g.attempt(dig(floor)), Err(Refusal::NotPossibleHere {}), "there is one");
+        assert_eq!(g.try_as(bea, dig(other)), Err(Refusal::NoRoom {}), "one for each team");
+
+        let (item, nail) = (g.item("plank"), g.item("nail"));
+        let put = |entity, item, amount| PlayerCommand::Put { entity, item, amount };
+        let take = |entity, item, amount| PlayerCommand::Take { entity, item, amount };
+        g.act(put(floor, item, 30));
+        g.act(put(floor, nail, 7));
+        assert_eq!(g.attempt(put(floor, item, 0)), Err(Refusal::Invalid {}));
+        assert_eq!(g.attempt(take(floor, item, 31)), Err(Refusal::NotEnoughItems {}));
+        // No event and no change of a factory gives it away, and to anybody else it is like the other floor.
+        assert!(g.w.take_events().iter().all(|e| matches!(e, Event::Crafted { .. })), "somebody was told");
+        assert!(before == seen(&g), "the building or a factory shows it");
+        for one in [floor, other] {
+            assert_eq!(g.try_as(eve, take(one, item, 1)), Err(Refusal::NotYours {}));
+            assert_eq!(g.try_as(eve, put(one, item, 1)), Err(Refusal::NotYours {}));
+        }
+        g.w = loaded(&g.w, &g.w.sections()).unwrap();
+        g.try_as(bea, take(floor, item, 10)).unwrap();
+        assert_eq!(g.w.cellar(floor).unwrap().clone(), [(item, 20), (nail, 7)].into());
+        assert_eq!((g.w.cellars_of(TeamId(0)).count(), g.w.cellars_of(TeamId(1)).count()), (1, 0));
+        g.assert_balanced();
+        // It holds as much as a chest does.
+        let stack = g.w.content().item(item).unwrap().stack;
+        let mut puts = 0;
+        while g.attempt(put(floor, item, stack)).is_ok() {
+            (0..3).for_each(|_| g.conjure(&["plank"]));
+            puts += 1;
+        }
+        assert!((15..20).contains(&puts), "{puts} stacks");
+        // Taken down it gives everything back, or nothing goes.
+        let there = g.w.cellar(floor).unwrap()[&item];
+        g.act(PlayerCommand::RemoveMany { entities: Marked::new(&[floor]).unwrap() });
+        assert_eq!(g.w.cellars_of(TeamId(0)).count(), 0);
+        assert!(there > 20 && g.w.imbalance().is_empty(), "{:?}", g.w.imbalance());
+        loaded(&g.w, &g.w.sections()).unwrap();
+    }
+
+    #[test]
+    fn raiders_find_a_cellar_only_by_knocking() {
+        let (mut g, all) = at_war(&[("Eve", 1)]);
+        let (ada, eve) = (all[0], all[1]);
+        let [floor, other] = with_a_cellar(&mut g);
+        let item = g.item("plank");
+        let knock = |store| PlayerCommand::RobStore { store };
+        g.act(PlayerCommand::Put { entity: floor, item, amount: 30 });
+        assert_eq!(g.try_as(eve, knock(floor)), Err(Refusal::NotPossibleHere {}), "no raid yet");
+        begin(&mut g, &all);
+        assert_eq!(g.try_as(ada, PlayerCommand::DigCellar { floor: other }), Err(Refusal::Busy {}), "not in a raid");
+        let a = home(&g, 0);
+        go(&mut g, eve, a.x, a.z + 5000);
+        go(&mut g, eve, a.x, a.z);
+        seconds(&mut g, 1);
+        // All else that a raider may ask gives the same answer at both.
+        for one in [floor, other] {
+            let take = PlayerCommand::Take { entity: one, item, amount: 1 };
+            assert_eq!(g.try_as(eve, take), Err(Refusal::NoSuchThing {}));
+            assert_eq!(g.try_as(eve, PlayerCommand::DigCellar { floor: one }), Err(Refusal::NotYours {}));
+        }
+        g.w.take_events();
+        g.try_as(eve, knock(other)).unwrap();
+        assert_eq!(g.w.take_events(), [Event::FloorTried { floor: other, hollow: false }]);
+        for one in [floor, other] {
+            assert_eq!(g.try_as(eve, knock(one)), Err(Refusal::Busy {}), "each knock takes its time");
+        }
+        g.w = loaded(&g.w, &g.w.sections()).unwrap();
+        seconds(&mut g, 3);
+        g.w.take_events();
+        g.try_as(eve, knock(floor)).unwrap();
+        let heard = g.w.take_events_with_audience();
+        assert!(heard.iter().all(|(to, _)| *to == Audience::Player { player: eve }), "{heard:?}");
+        let found = Event::FloorTried { floor, hollow: true };
+        assert!(heard[0].1 == found && matches!(heard[1].1, Event::InSack { amount: 30, .. }), "{heard:?}");
+        assert!(g.w.cellar(floor).unwrap().is_empty());
+        g.assert_balanced();
+        // An empty one sounds like any floor.
+        seconds(&mut g, 3);
+        g.w.take_events();
+        g.try_as(eve, knock(floor)).unwrap();
+        assert_eq!(g.w.take_events(), [Event::FloorTried { floor, hollow: false }]);
+        let b = home(&g, 1);
+        go(&mut g, eve, b.x, b.z);
+        seconds(&mut g, 2);
+        assert_eq!(count(&g, eve, "plank"), 30);
+        assert_eq!(g.w.raid_takers(TeamId(0))[0].name, "Eve");
+        g.assert_balanced();
+    }
+
+    /// Whoever comes from another world has a name too.
+    #[test]
+    fn it_is_told_who_of_another_world_took_what() {
+        let (mut g, all) = at_war(&[("Eve", 1)]);
+        let [floor, _] = with_a_cellar(&mut g);
+        let item = g.item("plank");
+        g.act(PlayerCommand::Put { entity: floor, item, amount: 30 });
+        from_outside(&mut g, &all, 700);
+        let zed = visits(&mut g, 700, 1, 5);
+        let a = home(&g, 0);
+        go(&mut g, zed, a.x, a.z);
+        seconds(&mut g, 1);
+        g.try_as(zed, PlayerCommand::RobStore { store: floor }).unwrap();
+        walk_home(&mut g, zed);
+        let planks = ff_world::Taken { item, amount: 30, part: false, from: None };
+        assert_eq!(g.w.raid_takers(TeamId(0)), [ff_world::Taker { name: "Zed".into(), goods: vec![planks] }]);
+        g.w = loaded(&g.w, &g.w.sections()).unwrap();
+        assert_eq!(g.w.raid_takers(TeamId(0)).len(), 1);
+        g.assert_balanced();
     }
 
     /// A chest behind a whole wall is out of a raider's reach, however near it is.
@@ -870,7 +1017,9 @@ mod here {
     /// `by` strikes at `who`, who does nothing, until `enough`.
     fn strike(g: &mut Game, by: PlayerId, who: PlayerId, enough: impl Fn(&Game) -> bool) {
         let me = std::mem::replace(&mut g.me, by);
-        g.act(PlayerCommand::Draw {});
+        if !g.w.fights().is_armed(by) {
+            g.act(PlayerCommand::Draw {});
+        }
         for n in 0..6000 {
             if enough(g) {
                 break;
@@ -2366,6 +2515,87 @@ mod here {
         raid_is_over(&mut g);
         assert!(g.w.raids().works(g.w.tick(), post));
         g.try_as(ada, PlayerCommand::Remove { entity: post }).unwrap();
+        g.assert_balanced();
+    }
+
+    /// Whoever plays alone has wound it up: once it comes again, and then it is as with any other.
+    #[test]
+    fn a_wound_up_guard_gets_up_once_for_who_plays_alone() {
+        let (mut g, all) = at_war_with(&[("Eve", 1)], |c| {
+            c.balance.insert("clockwork_guard_strike_every_steps".into(), 1_000_000);
+            c.balance.insert("clockwork_guard_blocks_of_ten".into(), 0);
+        });
+        let (ada, eve) = (all[0], all[1]);
+        g.conjure(&["guard_body", "gilt_brass"]);
+        let a = home(&g, 0);
+        let (post, at) = (g.place("clockwork_guard", a.x, a.z + 8000, 0), Pos::new(a.x, 0, a.z + 8000));
+        let key = g.item("winding_key");
+        let wind = PlayerCommand::PlacePart { machine: post, item: key };
+        go(&mut g, ada, at.x + 3000, at.z);
+        assert_eq!(g.attempt(wind.clone()), Err(Refusal::NotEnoughItems {}));
+        g.conjure(&["winding_key"]);
+        let had = count(&g, ada, "winding_key");
+        g.act(wind.clone());
+        assert_eq!((count(&g, ada, "winding_key"), g.w.wound_up(TeamId(0)).count()), (had - 1, 1));
+        assert_eq!(g.attempt(wind.clone()), Err(Refusal::NotPossibleHere {}), "it is wound up");
+        // Taken down it gives the key back.
+        g.act(PlayerCommand::Remove { entity: post });
+        assert_eq!(count(&g, ada, "winding_key"), had);
+        let post = g.place("clockwork_guard", a.x, a.z + 8000, 0);
+        let wind = PlayerCommand::PlacePart { machine: post, item: key };
+        g.act(wind.clone());
+        g.assert_balanced();
+
+        go(&mut g, ada, a.x, a.z);
+        begin(&mut g, &all);
+        assert!(g.attempt(wind).is_err(), "not in a raid");
+        go(&mut g, eve, at.x, at.z + 8000);
+        seconds(&mut g, 3);
+        let guard = out(&g)[0].0;
+        g.w.take_events();
+        strike(&mut g, eve, guard, |g| g.w.fights().has_fallen(guard));
+        assert!(told(&mut g).contains(&(0, Event::GuardRises { post })));
+        assert!(g.w.raids().works(g.w.tick(), post) && g.w.wound_up(TeamId(0)).count() == 0);
+        g.w = loaded(&g.w, &g.w.sections()).unwrap();
+        while g.w.fights().has_fallen(guard) || out(&g).is_empty() {
+            assert!(g.w.raids().is_raided(TeamId(0)), "it never comes again");
+            seconds(&mut g, 1);
+        }
+        strike(&mut g, eve, guard, |g| !g.w.raids().works(g.w.tick(), post));
+        seconds(&mut g, 40);
+        assert_eq!(out(&g), [], "once, and not for ever");
+        g.assert_balanced();
+    }
+
+    #[test]
+    fn a_guard_is_wound_up_by_nobody_who_has_mates() {
+        let (mut g, _) = at_war(&[("Bea", 0), ("Eve", 1)]);
+        g.conjure(&["guard_body", "gilt_brass", "winding_key"]);
+        let a = home(&g, 0);
+        let post = g.place("clockwork_guard", a.x, a.z + 3000, 0);
+        let wind = PlayerCommand::PlacePart { machine: post, item: g.item("winding_key") };
+        assert_eq!(g.attempt(wind), Err(Refusal::NotPossibleHere {}));
+    }
+
+    /// A raider's key winds back all of it, so it stays the short way.
+    #[test]
+    fn a_key_beats_a_wound_up_guard_at_once() {
+        let (mut g, all) = at_war(&[("Eve", 1)]);
+        g.conjure(&["guard_body", "gilt_brass", "winding_key"]);
+        let a = home(&g, 0);
+        let post = g.place("clockwork_guard", a.x, a.z + 3000, 0);
+        let key = g.item("winding_key");
+        g.act(PlayerCommand::PlacePart { machine: post, item: key });
+        for id in ["winding_key", "soft_boots"] {
+            give(&mut g, all[1], id);
+        }
+        begin(&mut g, &all);
+        go(&mut g, all[1], a.x + 20_000, a.z - 11_000);
+        go(&mut g, all[1], a.x, a.z - 11_000);
+        go(&mut g, all[1], a.x + 1500, a.z + 1000);
+        g.try_as(all[1], PlayerCommand::BeatTool { structure: post, item: key }).unwrap();
+        seconds(&mut g, 5);
+        assert!(!g.w.raids().works(g.w.tick(), post) && g.w.wound_up(TeamId(0)).count() == 0);
         g.assert_balanced();
     }
 

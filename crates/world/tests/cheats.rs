@@ -71,6 +71,7 @@ fn belongings(w: &World, team: TeamId) -> String {
     for (id, o) in w.outlines().iter().filter(|(_, o)| o.team == team) {
         add(&(id, o));
     }
+    add(&(w.cellars_of(team).collect::<Vec<_>>(), w.wound_up(team).collect::<Vec<_>>()));
     let t = w.progress().team(team).unwrap();
     add(&(t.coins(), t.unlocked(), t.begun(c), t.delivery(c), w.trade_offers().filter(|o| o.1.team == team).count()));
     add(&w.crests().find(|(t, _)| *t == team));
@@ -117,7 +118,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
     // Now and then the hour that is really coming.
     let hour = w.raids().next_hour().filter(|_| yes).map_or(amount, |h| h.0);
     let clock = ClockId(rng.below(4) as u16);
-    match rng.below(74) {
+    match rng.below(75) {
         0 => C::Place {
             kind: BuildKind::Machine { id: MachineId(any(rng, c.machines.len())) },
             pos,
@@ -209,6 +210,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         70 => C::Raise { outline: entity },
         71 => C::Release { entity },
         72 => C::WakeAt { bed: yes.then_some(entity) },
+        73 => C::DigCellar { floor: entity },
         _ => match small {
             0 => C::AcceptOrder { market: entity, item },
             1 => C::DeliverOrder { market: entity, item, amount },
@@ -259,6 +261,7 @@ fn a_stranger_changes_nothing_that_is_not_theirs() {
             ("timber_wall", 0, -6),
             ("cart_stop", 15, 12),
             ("bedroll", -8, 3),
+            ("plank_floor", -4, -6),
         ];
         g.conjure(&["plank", "peg", "nail", "rope", "iron_bar", "timber_beam", "iron_strap", "steel_frame"]);
         g.conjure(&["brick_panel", "workshop_heart", "hollow_heart", "cut_stone", "cut_stone"]);
@@ -273,6 +276,9 @@ fn a_stranger_changes_nothing_that_is_not_theirs() {
         g.act(PlayerCommand::PlacePart { machine: false_one, item: g.item("hollow_heart") });
         let plank = g.item("plank");
         g.act(PlayerCommand::Put { entity: built[0], item: plank, amount: 40 });
+        g.conjure(&["plank", "peg"]);
+        g.act(PlayerCommand::DigCellar { floor: built[7] });
+        g.act(PlayerCommand::Put { entity: built[7], item: plank, amount: 10 });
         let stop = |yard, load| RouteStop { yard, load, only: None, via: vec![], wait: None };
         g.walk(home.x + 6000, home.z);
         g.conjure(&["plank"]);

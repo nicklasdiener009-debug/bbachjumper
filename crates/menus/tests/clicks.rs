@@ -956,6 +956,15 @@ fn walls_are_fed_from_the_bag() {
 }
 
 #[test]
+fn a_cellar_opens_as_a_chest() {
+    let mut p = Player::in_game("raid");
+    p.open(Screen::Chest(401));
+    assert!(["Take all", "Store what the chest already has"].iter().all(|words| p.menus.place_of(words).is_some()));
+    p.click("Close");
+    assert!(!p.menus.is_open());
+}
+
+#[test]
 fn without_a_server_nobody_can_be_invited() {
     let mut p = at_the_start(true);
     p.open(Screen::Settings);

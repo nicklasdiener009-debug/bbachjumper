@@ -87,6 +87,7 @@
 	"machine.one_run": "One run: {n} s",
 	"machine.season": "{season}: works at {pct} of its usual pace.",
 	"machine.hungry": "No {item} left: the part that uses it up only slows the machine until more comes.",
+	"machine.wound": "Wound up: when raiders strike it down, it gets up once again.",
 	"machine.warm": "The fire is {n} hot. Kept fed it works faster and faster; idle it cools.",
 	"field.ground": "The ground",
 	"field.leaf": "Leaf strength",

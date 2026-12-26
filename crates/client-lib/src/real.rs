@@ -164,6 +164,7 @@ impl Door for Real<'_> {
             answer["roots"] = glance::roots(self.client);
         }
         if question["ask"] == "machine" {
+            answer["wound"] = json!(entity(question).is_some_and(|e| self.client.wound().contains(&e)));
             answer["why"] = entity(question).map_or(Value::Null, |e| glance::why(self.client, e));
             fit_to_this_world(&mut answer, self.client, entity(question));
             if answer["machine"] == GATE {
@@ -940,6 +941,7 @@ fn raid_report(content: &Content, r: &ff_client_core::RaidReport) -> ff_screens:
         lost: loot(&r.lost),
         won: loot(&r.won),
         dropped: loot(&r.dropped),
+        takers: r.takers.iter().map(|t| ff_screens::Taker { name: t.name.clone(), goods: loot(&t.goods) }).collect(),
         walls_broken: r.walls_broken,
         walls_there: r.walls_there,
         bonus_pct: r.bonus_pct.into(),
@@ -1130,6 +1132,11 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
         ff_screens::Parcel { entity: entity.0.into(), holds }
     };
     game.parcels = client.parcels().iter().map(parcel).collect();
+    let cellar = |(entity, goods): (&EntityId, &Vec<(ItemId, u32)>)| {
+        let holds = goods.iter().filter_map(|&(item, amount)| stack(&Stack { item, amount })).collect();
+        ff_screens::Parcel { entity: entity.0.into(), holds }
+    };
+    game.cellars = client.cellars().iter().map(cellar).collect();
     game.machines = match question["ask"].as_str().unwrap_or_default() {
         "machine" => entity(question).and_then(|e| standing(client, e)).into_iter().collect(),
         "wall_store" => {

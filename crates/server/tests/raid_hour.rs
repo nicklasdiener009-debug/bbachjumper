@@ -7,7 +7,7 @@ mod common;
 use common::*;
 use ff_api::*;
 use ff_base::Pos;
-use ff_client_core::{Note, RaidLoot, Use};
+use ff_client_core::{key, Felt, Fingers, Note, RaidLoot, RaidTaker, Use};
 use ff_server::Options;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -345,4 +345,115 @@ fn stone_until(s: &mut Stage, what: &str, so: impl Fn(&Stage) -> bool) {
 static HOOK_NOW: AtomicU64 = AtomicU64::new(0);
 fn hook_clock() -> Duration {
     Duration::from_millis(HOOK_NOW.load(Ordering::Relaxed))
+}
+
+static CELLAR_NOW: AtomicU64 = AtomicU64::new(0);
+fn cellar_clock() -> Duration {
+    Duration::from_millis(CELLAR_NOW.load(Ordering::Relaxed))
+}
+
+/// Presses the use key while looking at the middle of this. Gives what the key was said to do.
+fn press_at(s: &mut Stage, who: usize, at: Pos) -> (Use, Vec<Felt>) {
+    let client = &mut s.players[who].client;
+    let me = client.me().pos;
+    let eye = [f64::from(me.x), f64::from(me.y) + 1600.0, f64::from(me.z)];
+    let way = [f64::from(at.x) - eye[0], f64::from(at.y) - eye[1], f64::from(at.z) - eye[2]];
+    let fingers = Fingers { held: key::USE, pressed: key::USE, raise: 0 };
+    let (sight, felt) = client.handle(eye, way, Some(fingers), 0.05);
+    (sight.use_would, felt)
+}
+
+/// All with the use key: Ada, who plays alone, digs a cellar and winds her guard up. Eve is told of neither, knocks on
+/// one floor after the other, and Ada reads who took what.
+#[test]
+fn a_hidden_cellar_and_a_wound_guard() {
+    let until = |s: &mut Stage, what: &str, so: &dyn Fn(&Stage) -> bool| until_by(&CELLAR_NOW, s, what, so);
+    let mut content = easy_content();
+    for (id, value) in [
+        ("raid_first_stage", 1),
+        ("raid_first_played_hours", 0),
+        ("raid_sign_up_closes_seconds", 5),
+        ("raid_length_seconds", 90),
+        ("raid_present_seconds", 30),
+        ("raid_sack_value_stage_1", 1_000_000),
+        ("cellar_costs_floors", 1),
+    ] {
+        content.balance.insert(id.into(), value);
+    }
+    let mut s = Stage::with("raid-cellar", FAST, content);
+    s.server.take();
+    CELLAR_NOW.store(u64::from(HOUR) * 3_600_000 - 60_000, Ordering::Relaxed);
+    s.start(Options { clock: cellar_clock, ..open() });
+    let (ada, eve) = (s.join("Ada", 0), s.join("Eve", 1));
+    until(&mut s, "hour ahead", &|s| s.server().game().world.raids().next_hour().is_some());
+    s.conjure(ada, &["plank", "peg", "guard_body", "gilt_brass", "winding_key"]);
+    let at = s.players[ada].client.me().pos;
+    let spots = [Pos::new(at.x + 3000, at.y, at.z), Pos::new(at.x + 3000, at.y, at.z + 4000)];
+    let [solid, hollow] = spots.map(|p| {
+        let floor = structure(&s, ada, "plank_floor", p.x, p.z);
+        s.build(ada, floor)
+    });
+    let id = s.content.find_machine("clockwork_guard").unwrap();
+    let post_at = Pos::new(at.x - 3000, at.y, at.z);
+    let turn = QuarterTurn::new(1);
+    let post = s.build(ada, PlayerCommand::Place { kind: BuildKind::Machine { id }, pos: post_at, turn });
+    s.run(30);
+
+    // Standing, the key does nothing at a floor. Crouching, it digs, once and for as much as it costs.
+    let bed = Pos::new(0, 100, 0);
+    assert_eq!(press_at(&mut s, ada, spots[1].plus(bed)).0, Use::Nothing);
+    let creep = |forward| PlayerCommand::Creep { right: Axis::new(0), forward: Axis::new(forward), turn: 0 };
+    s.players[ada].client.send(creep(0));
+    let planks = s.players[ada].has("plank");
+    assert_eq!(press_at(&mut s, ada, spots[1].plus(bed)), (Use::Dig, vec![]));
+    until(&mut s, "cellar", &|s| s.players[ada].client.cellars().contains_key(&hollow));
+    assert!(s.players[ada].has("plank") < planks);
+    assert_eq!(press_at(&mut s, ada, spots[0].plus(bed)).0, Use::Nothing, "a team has one");
+    s.players[ada].client.send(walk(0, 0));
+    assert_eq!(press_at(&mut s, ada, spots[1].plus(bed)), (Use::Open, vec![Felt::Uses(hollow)]));
+    let item = s.content.find_item("plank").unwrap();
+    s.conjure(ada, &["plank"]);
+    s.act(ada, PlayerCommand::Put { entity: hollow, item, amount: 20 });
+    s.run(30);
+    assert_eq!(s.players[ada].client.cellars()[&hollow], [(item, 20)]);
+
+    let keys = s.players[ada].has("winding_key");
+    assert_eq!(press_at(&mut s, ada, post_at.plus(Pos::new(0, 600, 0))), (Use::Wind, vec![]));
+    until(&mut s, "a wound guard", &|s| s.players[ada].client.wound().contains(&post));
+    assert_eq!(s.players[ada].has("winding_key"), keys - 1);
+    assert_eq!(press_at(&mut s, ada, post_at.plus(Pos::new(0, 600, 0))).0, Use::Open);
+
+    [ada, eve].into_iter().for_each(|p| s.act(p, PlayerCommand::SignUp { hour: HOUR }));
+    until(&mut s, "raid", &|s| s.server().game().world.raids().is_raided(TeamId(0)));
+    s.players[eve].client.send(walk(-127, 0));
+    until(&mut s, "way there", &|s| s.players[eve].client.me().pos.x < at.x + 6500);
+    s.players[eve].client.send(walk(0, 0));
+    s.run(30);
+    // Her client knows both floors, and nothing by which to tell them apart.
+    let told = &s.players[eve].client;
+    assert!([solid, hollow].iter().all(|floor| told.building().get(*floor).is_some()));
+    assert!(told.cellars().is_empty() && told.wound().is_empty());
+    let look = |at: Pos| at.plus(bed).plus(Pos::new(1000, 0, 0));
+    let heard =
+        |s: &Stage, floor, hollow| s.players[eve].notes.contains(&Note::Event(Event::FloorTried { floor, hollow }));
+    assert_eq!(press_at(&mut s, eve, look(spots[0])).0, Use::Knock);
+    until(&mut s, "a solid floor", &|s| heard(s, solid, false));
+    let next = CELLAR_NOW.load(Ordering::Relaxed) + 3200;
+    until(&mut s, "the next knock", &|_| CELLAR_NOW.load(Ordering::Relaxed) >= next);
+    assert_eq!(press_at(&mut s, eve, look(spots[1])).0, Use::Knock);
+    until(&mut s, "a hollow floor", &|s| heard(s, hollow, true));
+    until(&mut s, "an empty cellar", &|s| s.players[ada].client.cellars()[&hollow].is_empty());
+    // What sounded solid is only a floor to break from now on.
+    assert_eq!(press_at(&mut s, eve, look(spots[0])).0, Use::Strike);
+    let of_eve = |n: &Note| matches!(n, Note::Event(Event::FloorTried { .. }));
+    assert!(!s.players[ada].notes.iter().any(of_eve), "whose floor it is hears nothing of it");
+
+    s.players[eve].client.send(walk(127, 0));
+    until(&mut s, "the sack at home", &|s| s.players[eve].has("plank") == 20);
+    s.players[eve].client.send(walk(0, 0));
+    until(&mut s, "end", &|s| s.players[ada].client.raid_report().is_some());
+    let report = s.players[ada].client.raid_report().unwrap();
+    let planks = vec![RaidLoot { item, amount: 20, part: false, from: None }];
+    assert_eq!(report.takers, [RaidTaker { name: "Eve".into(), goods: planks }]);
+    assert!(s.players[eve].client.raid_report().is_none_or(|r| r.takers.is_empty()));
 }

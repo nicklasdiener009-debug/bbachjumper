@@ -34,6 +34,11 @@ const MOST_FOUND: usize = 1024;
 pub const MOST_STORES: usize = 64;
 const MOST_LOOT: usize = 256;
 const MOST_FOES: usize = 8;
+const MOST_TAKERS: usize = 16;
+const MOST_TAKEN: usize = 32;
+/// Of the own team in `Hidden`; more are not told.
+pub const MOST_CELLARS: usize = 8;
+pub const MOST_WOUND: usize = 64;
 /// Bytes.
 pub const LONGEST_WORLD_NAME: usize = 120;
 pub const MOST_TEAMS_TOLD: usize = 64;
@@ -173,9 +178,12 @@ messages! {
         /// replaces the one before.
         54 WallStores { list: Vec<WallStoreSeen> } Reliable 32 * 1024;
         /// How the last raid hour went for the own team, once it is over.
-        55 RaidReport { report: RaidReport } Reliable 16 * 1024;
+        55 RaidReport { report: RaidReport } Reliable 32 * 1024;
         /// The raid of the own team as this player sees it, whenever that changes, and `None` once it is over.
         56 RaidSight { sight: Option<RaidSight> } Reliable 2048;
+        /// What only the own team knows of its base, whenever that changes: the floors with a cellar under them and what
+        /// lies there, and the clockwork guards that are wound up. Each list replaces the one before.
+        66 Hidden { cellars: Vec<(EntityId, Vec<(ItemId, u32)>)>, wound: Vec<EntityId> } Reliable 16 * 1024;
         /// The bedrolls of the own team, and the one this player wakes beside when struck down: `None` for
         /// where the team began. Whenever that changes, and after `Welcome` unless there are none.
         58 Waking { bed: Option<EntityId>, beds: Vec<(EntityId, Pos)> } Reliable 512;
@@ -228,6 +236,11 @@ wire_struct! {
 }
 
 wire_struct! {
+    /// A raider, and what they got home with.
+    pub struct RaidTaker { pub name: String, pub goods: Vec<RaidLoot> }
+}
+
+wire_struct! {
     #[derive(Default)]
     pub struct RaidReport {
         /// The names of those who raided this team, `None` when nobody did; empty when they never came from their
@@ -239,6 +252,8 @@ wire_struct! {
         pub won: Vec<RaidLoot>,
         /// What the own raiders had in their hands and didn't bring home.
         pub dropped: Vec<RaidLoot>,
+        /// Who of the raiders took what of `lost`.
+        pub takers: Vec<RaidTaker>,
         pub walls_broken: u32,
         /// Pieces of wall that the own team broke at those it raided.
         pub walls_there: u32,
@@ -1012,11 +1027,16 @@ impl ServerMessage {
                 let lists = |s: &WallStoreSeen| s.walls.len().max(s.eats.len()).max(s.parts.len()).max(s.tools.len());
                 list.len() <= MOST_STORES && list.iter().all(|s| s.health_pct <= 100 && lists(s) <= MOST_WANTED)
             }
+            Self::Hidden { cellars, wound } => {
+                cellars.len() <= MOST_CELLARS && cellars.iter().all(|c| c.1.len() <= 256) && wound.len() <= MOST_WOUND
+            }
             Self::Waking { beds, .. } => beds.len() <= MOST_BEDS,
             Self::RaidReport { report: r } => {
                 let names = |n: &Vec<String>| n.len() <= MOST_FOES && n.iter().all(|n| n.len() <= LONGEST_NAME_BYTES);
                 [&r.lost, &r.won, &r.dropped].iter().all(|l| l.len() <= MOST_LOOT)
                     && r.by.iter().chain(&r.at).all(names)
+                    && r.takers.len() <= MOST_TAKERS
+                    && r.takers.iter().all(|t| t.name.len() <= LONGEST_NAME_BYTES && t.goods.len() <= MOST_TAKEN)
             }
             Self::RaidSight { sight } => sight.as_ref().is_none_or(|s| {
                 s.foes.len() <= MOST_FOES

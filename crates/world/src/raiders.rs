@@ -210,6 +210,7 @@ impl World {
         }
         self.let_in_and_out(now);
         self.send_guests_home();
+        self.knocks_fade();
         self.ring_alarms();
         self.work_gates();
         if now.is_multiple_of(TICKS_PER_SECOND) {
@@ -286,7 +287,8 @@ impl World {
             self.tell_team(team, Event::PartLost { machine: EntityId(part.number as u32), item: part.item });
         }
         if let (Some(raided), Some(p)) = (raided, self.players.get(player)) {
-            self.report_loot(p.team, raided, &sack, part);
+            let name = p.name.clone();
+            self.report_loot((p.team, name), raided, &sack, part);
         }
         // Off the raided land is home.
         self.guest_leaves(player, true);
@@ -601,6 +603,13 @@ impl World {
         }
         let change = SiteChange::Take { entity, item: stack.item, amount: stack.amount };
         self.factory.check(&self.content, site, &change)?;
+        self.pack_sack(who, owner, stack)?;
+        self.change(site, change);
+        Ok(())
+    }
+
+    /// The sack takes these goods of the raided team, if it has room. The caller takes them from where they were.
+    pub(crate) fn pack_sack(&mut self, who: Who, owner: TeamId, stack: Stack) -> Result<(), Refusal> {
         let value = self.worth_to_raiders(stack.item).saturating_mul(stack.amount.into());
         let now = self.tick();
         let hours = &mut self.hours;
@@ -608,7 +617,6 @@ impl World {
         let room = hours.raids.room_in_sack(&hours.rules, who.id);
         let sack = hours.raiders.sacks.entry(who.id).or_default();
         add(sack, Goods::from([(stack.item, stack.amount.into())]));
-        self.change(site, change);
         self.tell(who.id, Event::InSack { item: stack.item, amount: stack.amount, room });
         Ok(())
     }
@@ -624,6 +632,9 @@ impl World {
         let built = self.building.get(store).ok_or(Refusal::NoSuchThing {})?;
         if matches!(built.shape, Shape::Line { .. }) || self.is_animal_home(&built.shape) {
             return Err(Refusal::NotPossibleHere {});
+        }
+        if matches!(built.shape, Shape::Block { kind: BuildKind::Structure { .. }, .. }) {
+            return self.knock(who, store);
         }
         let mut there: BTreeMap<ItemId, u32> = BTreeMap::new();
         // Not what a run has already taken in: nobody can get that out of a working machine.

@@ -21,6 +21,7 @@ mod caches;
 mod calls;
 mod carried;
 mod carts;
+mod cellars;
 mod commands;
 mod crests;
 mod danger;
@@ -85,7 +86,7 @@ pub use raid_sight::{RaidAttack, RaidSight, MOST_WALLS as MOST_DAMAGED_WALLS};
 pub use raiders::{Match, Raiders};
 pub use raids::{Bound, RaidNews};
 pub use raising::Outline;
-pub use reports::{RaidReport, Taken, MOST_LINES as MOST_REPORT_LINES, MOST_NAMES as MOST_REPORT_NAMES};
+pub use reports::{RaidReport, Taken, Taker, MOST_LINES as MOST_REPORT_LINES, MOST_NAMES as MOST_REPORT_NAMES};
 pub use state::{Balance, SITE};
 pub use walls::StoreLook;
 
@@ -160,6 +161,11 @@ pub struct World {
     carried: std::collections::BTreeMap<ff_api::TripId, carried::Carried>,
     homecomings: std::collections::BTreeMap<PlayerId, travel::Homecoming>,
     deeds: deeds::DeedBook,
+    cellars: cellars::Cellars,
+    /// Guard posts that were wound up, see `watch.rs`.
+    wound: BTreeSet<EntityId>,
+    /// Beside `reports`: what each raider took home from the raided team.
+    takers: BTreeMap<TeamId, Vec<Taker>>,
     contracts: orders::Contracts,
     villages: village::AllVillages,
     expedition: Option<round::Expedition>,
@@ -232,6 +238,9 @@ impl World {
             carried: Default::default(),
             homecomings: Default::default(),
             deeds: Default::default(),
+            cellars: Default::default(),
+            wound: BTreeSet::new(),
+            takers: BTreeMap::new(),
             contracts: Default::default(),
             villages: Default::default(),
             expedition: None,

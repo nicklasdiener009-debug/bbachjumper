@@ -45,7 +45,8 @@ pub use ff_hands::{
 };
 pub use ff_protocol::{
     BodyNews, CallSeen, Delivery, Doing, FindSeen, MarkSeen, MarketGood, MarketNews, Mate, Moving, Offer, RaidAttack,
-    RaidLoot, RaidReport, RaidSight, SwordDoing, TeamNews, TeamShare, VillageNews, WallStoreSeen, BUILT_SQUARE_M,
+    RaidLoot, RaidReport, RaidSight, RaidTaker, SwordDoing, TeamNews, TeamShare, VillageNews, WallStoreSeen,
+    BUILT_SQUARE_M,
 };
 pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
@@ -397,6 +398,16 @@ impl Client {
     /// What the wall stores of the own team feed and guard, as the server told.
     pub fn wall_stores(&self) -> &[WallStoreSeen] {
         &self.view.wall_stores
+    }
+
+    /// What lies in the cellars of the own team, by the floor above. Nobody is told of the cellars of others.
+    pub fn cellars(&self) -> &BTreeMap<EntityId, Vec<(ItemId, u32)>> {
+        &self.view.cellars
+    }
+
+    /// The own guard posts that are wound up: each gets up once again when raiders strike it down.
+    pub fn wound(&self) -> &BTreeSet<EntityId> {
+        &self.view.wound
     }
 
     /// The bedroll this player wakes beside, and all of the own team with their places.
@@ -875,14 +886,15 @@ impl Client {
     /// Would this succeed right now, and what would it cost? The server has the last word.
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
         use PlayerCommand::{
-            AssignCart, CallHorse, Draw, DropItems, Equip, Fight, Forge, Mend, OfferTrade, Pocket, RobCart, RobStore,
-            SetRoute, Sheathe, UseSkill,
+            AssignCart, CallHorse, DigCellar, Draw, DropItems, Equip, Fight, Forge, Mend, OfferTrade, Pocket, RobCart,
+            RobStore, SetRoute, Sheathe, UseSkill,
         };
         let needs_server = matches!(
             command,
             SetRoute { .. }
                 | AssignCart { .. }
                 | CallHorse {}
+                | DigCellar { .. }
                 | Pocket { .. }
                 | DropItems { .. }
                 | UseSkill {}
@@ -912,6 +924,11 @@ impl Client {
                     return Err(Refusal::NotPossibleHere {});
                 }
                 Ok(item.map(|i| (i, 1)).into_iter().collect())
+            }
+            PlayerCommand::PlacePart { machine, item }
+                if hands::winds(&self.view, machine).as_ref() == Some(command) =>
+            {
+                Ok(vec![(item, 1)])
             }
             PlayerCommand::PlacePart { machine, item } => {
                 let view = self.machine(machine).ok_or(Refusal::NoSuchThing {})?;

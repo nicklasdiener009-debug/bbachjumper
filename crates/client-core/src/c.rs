@@ -955,6 +955,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         35 => PlayerCommand::Upgrade { entity },
         51 => PlayerCommand::RobCart { cart: entity },
         61 => PlayerCommand::RobStore { store: entity },
+        93 => PlayerCommand::DigCellar { floor: entity },
         41 => PlayerCommand::Replace { entity, kind: TransportId(id.ok()?) },
         45 => PlayerCommand::Refit { entity, kind: MachineId(id.ok()?) },
         // `id` is the guild: 1 smiths, 2 weavers, 3 millwrights, 4 carters, 5 alchemists.
@@ -1457,6 +1458,10 @@ impl FfClient {
                 Event::ToolBeaten { tool } => (new.what, new.entity) = (59, tool.0),
                 Event::WasFalse { machine } => (new.what, new.entity) = (60, machine.0),
                 Event::WasReal { machine } => (new.what, new.entity) = (61, machine.0),
+                Event::FloorTried { floor, hollow } => {
+                    (new.what, new.entity, new.amount) = (113, floor.0, hollow.into())
+                }
+                Event::GuardRises { post } => (new.what, new.entity) = (114, post.0),
                 Event::HomingBegun { ticks } => {
                     (new.what, new.amount) = (74, u64::from(ticks).div_ceil(ff_base::TICKS_PER_SECOND) as u32);
                 }

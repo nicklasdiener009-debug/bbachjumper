@@ -140,6 +140,8 @@ impl Doing {
             SignUp { .. }
             | CancelSignUp {}
             | WakeAt { .. }
+            // Nobody shall see where somebody digs.
+            | DigCellar { .. }
             | Damage { .. }
             | Steal { .. }
             | DropPart {}

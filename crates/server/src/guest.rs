@@ -14,9 +14,9 @@ use ff_protocol::{
     Answer, Answered, Body, BodyNews, CallSeen, CartSeen, ClockNews, Delivery, DriftSeen, Fallen, FindSeen, FolkNews,
     GameSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, Numbered,
     Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport,
-    RaidSight, Ride, RouteSeen, ServerMessage, Shape, TeamNews, TeamShare, VillageGood, VillageNews, WallStoreSeen,
-    BUILT_SQUARE_M, FALLEN_MM, MOST_BUILT_SQUARES, MOST_CHESTS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET,
-    MOST_STORES,
+    RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, TeamNews, TeamShare, VillageGood, VillageNews,
+    WallStoreSeen, BUILT_SQUARE_M, FALLEN_MM, MOST_BUILT_SQUARES, MOST_CELLARS, MOST_CHESTS, MOST_DRIFTS, MOST_FALLEN,
+    MOST_GAME, MOST_IN_POCKET, MOST_STORES, MOST_WOUND,
 };
 use ff_world::World;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -226,6 +226,7 @@ pub struct Guest {
     /// The wall stores of the team and its last raid hour, as last told.
     wall_stores: Vec<WallStoreSeen>,
     raid_report: Option<RaidReport>,
+    hidden: Hidden,
     /// The raid that goes on, as last told.
     raid_sight: Option<RaidSight>,
     /// The bedroll they wake beside, and all of their team, as they were last told.
@@ -314,6 +315,14 @@ fn stores_for(world: &World, team: TeamId) -> Vec<WallStoreSeen> {
     world.store_looks(team).take(MOST_STORES).map(seen).collect()
 }
 
+/// What only its own team is told of a base.
+type Hidden = (Vec<(EntityId, Vec<(ItemId, u32)>)>, Vec<EntityId>);
+
+fn hidden(world: &World, team: TeamId) -> Hidden {
+    let cellars = world.cellars_of(team).map(|(floor, goods)| (floor, goods.iter().map(|(i, n)| (*i, *n)).collect()));
+    (cellars.take(MOST_CELLARS).collect(), world.wound_up(team).take(MOST_WOUND).collect())
+}
+
 /// How the last raid hour went, but not while one goes on: what is in a sack may still come back.
 fn raid_report(world: &World, team: TeamId) -> Option<RaidReport> {
     let raids = world.raids();
@@ -321,6 +330,7 @@ fn raid_report(world: &World, team: TeamId) -> Option<RaidReport> {
     let loot = |list: &[ff_world::Taken]| {
         list.iter().map(|t| RaidLoot { item: t.item, amount: t.amount, part: t.part, from: t.from }).collect()
     };
+    let takers = world.raid_takers(team).iter();
     let (bonus_pct, bonus_days) = raids.bonus_left(team).unwrap_or((0, 0));
     Some(RaidReport {
         by: r.by.clone(),
@@ -328,6 +338,7 @@ fn raid_report(world: &World, team: TeamId) -> Option<RaidReport> {
         lost: loot(&r.lost),
         won: loot(&r.won),
         dropped: loot(&r.dropped),
+        takers: takers.map(|t| RaidTaker { name: t.name.clone(), goods: loot(&t.goods) }).collect(),
         walls_broken: r.walls_broken,
         walls_there: world.walls_broken_there(team),
         bonus_pct,
@@ -558,6 +569,7 @@ impl Guest {
             empty_chests: Vec::new(),
             fallen: FallenTold::default(),
             wall_stores: Vec::new(),
+            hidden: Hidden::default(),
             raid_report: None,
             raid_sight: None,
             waking: Default::default(),
@@ -715,6 +727,11 @@ impl Guest {
         if self.wall_stores != stores {
             self.wall_stores.clone_from(&stores);
             out.push(ServerMessage::WallStores { list: stores });
+        }
+        let hidden = hidden(world, self.team);
+        if self.hidden != hidden {
+            self.hidden.clone_from(&hidden);
+            out.push(ServerMessage::Hidden { cellars: hidden.0, wound: hidden.1 });
         }
         let report = raid_report(world, self.team).filter(|r| self.raid_report.as_ref() != Some(r));
         if let Some(report) = report {

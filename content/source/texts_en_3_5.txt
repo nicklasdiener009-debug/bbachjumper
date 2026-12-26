@@ -484,7 +484,7 @@ item.clapper_felt.description | Wrapped round a clapper, it turns a great bell i
 item.smoke_pot.description | Light it below a mirror tower and the watchman sees nothing but grey.
 item.drowsy_bait.description | Guard dogs like it. A minute later they like lying down.
 item.iron_wedge.description | Keeps a portcullis from coming down behind you. It won't open one for you.
-item.winding_key.description | Turn it backwards and a clockwork guard forgets its orders for a while.
+item.winding_key.description | Turn it backwards and a clockwork guard forgets its orders. Playing alone, turn it forwards in your own: struck down, it gets up once again.
 item.touchstone.description | Rub a key part on it. A false one leaves no mark.
 machine.fractionating_tower.description | A tall column over a fire. One tap for each product, and you choose which one runs strongest.
 machine.clockwork_assembler.description | Puts many parts together at once. It waits for whichever arrives last.

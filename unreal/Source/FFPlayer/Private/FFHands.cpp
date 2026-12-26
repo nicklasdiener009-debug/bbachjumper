@@ -633,6 +633,11 @@ void AFFHands::Feel(const FfHands& Hands)
 					bScreenCame = false;
 					OnUse.Broadcast(Kind->sort == FF_STORAGE ? TEXT("chest") : TEXT("machine"), Felt.entity);
 				}
+				// Under this floor is a cellar of the own team. No hand reaches out: that would tell who looks on.
+				else if (One->List == FF_STRUCTURE && Hands.use_would == FF_USE_OPEN)
+				{
+					OnUse.Broadcast(TEXT("chest"), Felt.entity);
+				}
 			}
 			else
 			{
@@ -848,6 +853,9 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			: Hands.use_would == FF_USE_LEAVE ? TEXT("leave from here, or take the stairs  ·  stand still")
 			: Hands.use_would == FF_USE_LOOT ? TEXT("take what is in the chest")
 			: Hands.use_would == FF_USE_TAKE ? TEXT("take the goods off the belt")
+			: Hands.use_would == FF_USE_KNOCK ? TEXT("knock on the floor  ·  a hollow one has a cellar")
+			: Hands.use_would == FF_USE_DIG ? TEXT("dig a hidden cellar under this floor")
+			: Hands.use_would == FF_USE_WIND ? TEXT("wind it up  ·  struck down by raiders, it gets up once again")
 			: nullptr;
 		if (Use)
 		{

@@ -1,6 +1,7 @@
 //! What commands do. Each one checks everything first and only then changes anything, so a
 //! refused command leaves no trace.
 
+use crate::watch::WINDING_KEY;
 use crate::{stacks, World};
 use ff_api::{
     Audience, Box3, BuildKind, Command, Deposit, DepositId, EntityId, Event, Look, PlayerCommand, PlayerId, PortRef,
@@ -443,6 +444,7 @@ impl World {
             PlayerCommand::OfferTrade { yard, offer } => self.offer_trade(who, yard, offer),
             PlayerCommand::RobCart { cart } => self.rob_cart(who, cart),
             PlayerCommand::RobStore { store } => self.rob_store(who, store),
+            PlayerCommand::DigCellar { floor } => self.dig_cellar(who, floor),
         }?;
         self.mark_craft(id, command, built);
         self.practise_by(id, command);
@@ -922,8 +924,13 @@ impl World {
             let mut built: Amounts = self.factory.built_in(&self.content, entity).into_iter().collect();
             self.swap_heart(entity, &mut built);
             costs.extend(built);
+            costs.extend(self.wound_with(entity).map(|key| (key, 1)));
         }
         let mut inside = self.fitted_into(going);
+        for (&floor, goods) in self.cellars.all.iter().filter(|(floor, _)| going.blocks.contains(floor)) {
+            costs.extend(self.cellar_price(floor));
+            inside.extend(goods.iter().map(|(&item, &amount)| Stack { item, amount }));
+        }
         inside.extend(all().flat_map(|e| self.factory.contents(&self.content, *e)));
         (costs, inside)
     }
@@ -949,6 +956,8 @@ impl World {
             self.bedroll_gone(entity);
             self.carts.set_offer(entity, None);
             self.hours.decoys.remove(&entity);
+            self.cellars.all.remove(&entity);
+            self.wound.remove(&entity);
             self.sites.remove(entity, site);
             self.events.push((Audience::Place { pos }, Event::Removed { entity, site, by: who.id }));
         }
@@ -1066,6 +1075,9 @@ impl World {
         if self.content.find_item(HOLLOW_HEART) == Some(item) {
             return self.put_heart_in(who, entity, item);
         }
+        if self.content.find_item(WINDING_KEY) == Some(item) {
+            return self.wind_up(who, entity, item);
+        }
         if self.factory.key_part(&self.content, entity) != Some(item) {
             return Err(Refusal::NotPossibleHere {});
         }
@@ -1179,6 +1191,9 @@ impl World {
             return self.take_from_parcel(who, entity, stack);
         }
         let site = self.own(who, entity, HAND_REACH_MM)?;
+        if self.cellar(entity).is_some() {
+            return self.empty_cellar(who, entity, stack);
+        }
         let mut stack = stack;
         // A belt moves while the wish is on its way: what is still on it comes, if not all.
         if self.building.get(entity).is_some_and(|b| matches!(b.shape, Shape::Line { .. })) {
@@ -1207,6 +1222,9 @@ impl World {
             return self.load(who, entity, stack);
         }
         let site = self.own(who, entity, HAND_REACH_MM)?;
+        if self.cellar(entity).is_some() {
+            return self.fill_cellar(who, entity, stack);
+        }
         let change = SiteChange::Put { entity, item: stack.item, amount: stack.amount };
         self.factory.check(&self.content, site, &change)?;
         let bag = self.bag_with(who, |bag| bag.take(&vec![(stack.item, stack.amount)]))?;

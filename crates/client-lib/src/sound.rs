@@ -1001,6 +1001,11 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                     which = alarm(client, tool);
                     Some(tool)
                 }
+                Event::FloorTried { floor, hollow } => {
+                    which = hollow.into();
+                    Some(floor)
+                }
+                Event::GuardRises { post } => Some(post),
                 Event::WallBroken { structure } | Event::WallStands { structure } => Some(structure),
                 // Gone for good: the team hears the bell wherever it is.
                 Event::PartLost { .. } => None,
@@ -1031,6 +1036,13 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 PlayerCommand::Replace { entity, .. } => {
                     return Some(("SiteChange.Relay".into(), 0, place(client, entity)));
                 }
+                // The key goes into an own guard as it goes into one of others.
+                PlayerCommand::PlacePart { machine, item }
+                    if client.content().find_item("winding_key") == Some(item) =>
+                {
+                    return Some(("Trick.Key".into(), 0, place(client, machine)));
+                }
+                PlayerCommand::DigCellar { floor } => ("PlayerCommand", Some(floor)),
                 PlayerCommand::Eat { item } => {
                     let drink = client.content().fare.iter().any(|f| f.item == item && f.drink);
                     return Some(("PlayerCommand.Eat".into(), drink.into(), None));

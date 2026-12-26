@@ -44,6 +44,10 @@ const LAND_MM: usize = 2000;
 /// This close to its port a line may touch the block it hangs on.
 const NEAR_PORT_MM: u64 = 1500;
 
+/// A cellar needs a floor this broad, and no higher above the land than that.
+const CELLAR_MM: i32 = 3000;
+const CELLAR_ABOVE_MM: i64 = 1000;
+
 /// Something built, as others may see it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Shape {
@@ -295,6 +299,17 @@ fn speed(kind: &Transport) -> u32 {
 fn floor(content: &Content, kind: &BuildKind) -> bool {
     let BuildKind::Structure { id } = kind else { return false };
     content.structure(*id).is_some_and(|s| s.size.y <= 500 && s.size.x.min(s.size.z) >= 1000)
+}
+
+/// Whether a cellar could lie under this: a whole floor, as broad as a square of the grid, close above the land.
+/// Everybody can see that, so it says nothing about whether there is one.
+pub fn may_hide_cellar(content: &Content, ground: &dyn Ground, shape: &Shape) -> bool {
+    let Shape::Block { kind: kind @ BuildKind::Structure { id }, pos, .. } = shape else { return false };
+    let whole = content.structure(*id).is_some_and(|s| {
+        let trap = s.id == "spike_bed" || s.id == "snare";
+        !trap && s.boxes.is_empty() && s.size.x.min(s.size.z) >= CELLAR_MM
+    });
+    whole && floor(content, kind) && i64::from(pos.y) - i64::from(ground.height(pos.x, pos.z)) <= CELLAR_ABOVE_MM
 }
 
 /// Walls stand on the edges between squares, so where two of them meet, or one meets a roof,

@@ -278,6 +278,9 @@ wire_enum! {
         /// A raider takes from a chest or machine of the raided team what the sack still holds.
         /// The raider's client never learns what is in there, so the world chooses.
         61 RobStore { store: EntityId },
+        /// Digs a cellar under an own floor: a store that no other team is told of. From then on `Put` and `Take` at that
+        /// floor fill and empty it. Raiders find it only by knocking on the floor, which is `RobStore` too.
+        93 DigCellar { floor: EntityId },
         /// Takes the order the wharf posted to the team, at its Market Hall.
         52 AcceptOrder { market: EntityId, item: ItemId },
         /// Hands goods from the bag over for that order.

@@ -800,7 +800,7 @@
  "item.wind_chest.name": "Wind Chest",
  "item.wind_regulator.description": "Bellows with a weight on top. The wind stays even, however hard the bellows work.",
  "item.wind_regulator.name": "Wind Regulator",
- "item.winding_key.description": "Turn it backwards and a clockwork guard forgets its orders for a while.",
+ "item.winding_key.description": "Turn it backwards and a clockwork guard forgets its orders. Playing alone, turn it forwards in your own: struck down, it gets up once again.",
  "item.winding_key.name": "Winding Key",
  "item.windlass.description": "A drum, a rope and a crank. Lifts buckets from deep places.",
  "item.windlass.name": "Windlass",

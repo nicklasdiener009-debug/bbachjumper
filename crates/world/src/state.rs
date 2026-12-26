@@ -115,11 +115,13 @@ const WAGONS: u32 = 50;
 const HOUNDS: u32 = 54;
 /// What raiders did in other worlds. Only there when there is something to say.
 const DEEDS: u32 = 55;
+/// Guard posts that were wound up, cellars, and what each raider took home. Only there when there is some of it.
+const HIDDEN: u32 = 60;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 49] = [
+const LAYOUTS: [(u32, u16); 50] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -169,6 +171,7 @@ const LAYOUTS: [(u32, u16); 49] = [
     (BEASTS, 1),
     (HOUNDS, 1),
     (DEEDS, 1),
+    (HIDDEN, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -264,6 +267,7 @@ impl World {
             !self.beasts.is_empty(),
             !self.hounds.is_empty(),
             self.has_deeds(),
+            !self.wound.is_empty() || !self.cellars.is_empty() || !self.takers.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -302,6 +306,11 @@ impl World {
             BEASTS => self.beasts.write(out),
             HOUNDS => self.hounds.write(out),
             DEEDS => self.write_deeds(out),
+            HIDDEN => {
+                self.wound.put(out);
+                self.cellars.put(out);
+                self.takers.put(out);
+            }
             ROUND => self.expedition.as_ref().expect("round section").write(out),
             GUESTS => self.guests.put(out),
             ALARM => self.expedition.as_ref().expect("round section").alarm.put(out),
@@ -384,6 +393,7 @@ impl World {
         let beasts = parts.remove(&(BEASTS, 0));
         let hounds = parts.remove(&(HOUNDS, 0));
         let deeds = parts.remove(&(DEEDS, 0));
+        let hidden = parts.remove(&(HIDDEN, 0));
         let tending = parts.remove(&(TENDING, 0));
         let calls = parts.remove(&(CALLS, 0));
         let wharf = parts.remove(&(WHARF, 0));
@@ -582,8 +592,12 @@ impl World {
         }
         if let Some(bytes) = reports {
             world.reports = read("reports", bytes, names, Wire::get)?;
-            world.forget_unknown_reports();
         }
+        if let Some(bytes) = hidden {
+            (world.wound, world.cellars, world.takers) =
+                read("hidden", bytes, names, |r| Ok((Wire::get(r)?, Wire::get(r)?, Wire::get(r)?)))?;
+        }
+        world.forget_unknown_reports();
         if let Some(bytes) = outlines {
             world.outlines = read("outlines", bytes, names, Wire::get)?;
         }
@@ -679,6 +693,9 @@ impl World {
             return Err(format!("cart {}: its number is taken", id.0));
         }
         self.parcels_fit()?;
+        if !self.cellars_fit() || !self.wound_fits() {
+            return Err("hidden: a cellar or a guard post doesn't fit to the rest".into());
+        }
         self.outlines_fit()?;
         if !self.marks_fit() {
             return Err("marks: they don't fit to the rest".into());
@@ -727,6 +744,7 @@ impl World {
         self.animals.inside().into_iter().for_each(|(item, n)| add(item, n, &[], &[]));
         self.carts.inside().into_iter().for_each(|(item, n)| add(item, n, &[], &[]));
         self.parcels.values().flat_map(|p| &p.items).for_each(|(item, n)| add(*item, (*n).into(), &[], &[]));
+        self.cellars.all.values().flatten().for_each(|(item, n)| add(*item, (*n).into(), &[], &[]));
         self.drifts.iter().for_each(|d| add(d.item, d.amount.into(), &[], &[]));
         self.outlines.values().flat_map(|o| &o.fitted).for_each(|(item, n)| add(*item, (*n).into(), &[], &[]));
         self.factory.inside().into_iter().for_each(|(item, n)| add(item, n, &[], &[]));

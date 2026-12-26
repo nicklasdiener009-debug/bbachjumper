@@ -72,6 +72,10 @@ wire_enum! {
         44 WallStands { structure: EntityId },
         /// Taken from the raided team's stores. `room` is what the sack still holds, in value.
         45 InSack { item: ItemId, amount: u32, room: u64 },
+        /// To the raider alone: they knocked on a floor of the raided team. `hollow`: goods lie under it.
+        113 FloorTried { floor: EntityId, hollow: bool },
+        /// To the raided team: its clockwork guard was struck down, and gets up again because it was wound up.
+        114 GuardRises { post: EntityId },
         /// A blade hurt somebody. `part`: 0 head, 1 chest, 2 stomach, 3 and 4 the left and right
         /// arm, 5 and 6 the left and right leg. `damage` in hundredths of a point; a whole life
         /// is 100 points. 0 where nobody can be wounded: then it was only a push.

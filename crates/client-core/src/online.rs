@@ -693,6 +693,15 @@ impl Online {
                         }
                     }
                     match *event {
+                        ff_api::Event::FloorTried { floor, hollow } => {
+                            if hollow {
+                                view.solid.remove(&floor)
+                            } else {
+                                view.solid.insert(floor)
+                            };
+                        }
+                        // Since the last raid somebody may have dug.
+                        ff_api::Event::RaidStarted { .. } => view.solid.clear(),
                         ff_api::Event::PartDropped { pos } => view.part_lies = Some(pos),
                         ff_api::Event::PartBack { .. } | ff_api::Event::PartLost { .. } => view.part_lies = None,
                         ff_api::Event::Treating { item, part, until } => {
@@ -808,6 +817,10 @@ impl Online {
                 }
             }
             ServerMessage::WallStores { list } => view.wall_stores = list,
+            ServerMessage::Hidden { cellars, wound } => {
+                view.cellars = cellars.into_iter().collect();
+                view.wound = wound.into_iter().collect();
+            }
             ServerMessage::RaidReport { report } => view.raid_report = Some(report),
             ServerMessage::RaidSight { sight } => view.raid_sight = sight,
             ServerMessage::Waking { bed, beds } => view.waking = (bed, beds),
@@ -1019,6 +1032,7 @@ impl Online {
         view.empty_chests.clear();
         view.stand_again();
         view.wall_stores.clear();
+        view.forget_hidden();
         (view.raid_report, view.raid_sight) = (None, None);
         (view.waking, view.fell_by) = Default::default();
         self.times.start(step);

@@ -141,7 +141,13 @@ impl Doings {
         self.all.retain(|player, _| world.players().get(*player).is_some_and(|p| !p.put_away));
         for (player, body) in world.bodies() {
             let one = self.one(player);
-            one.act = one.act.filter(|(_, _, until)| tick < *until);
+            // Hands at a cellar would tell whoever stands by which floor has one.
+            let own_floor = |at: Option<EntityId>| {
+                at.and_then(|e| world.building().get(e)).is_some_and(|b| {
+                    b.team == body.team && ff_building::may_hide_cellar(world.content(), &**world.map(), &b.shape)
+                })
+            };
+            one.act = one.act.filter(|(_, at, until)| tick < *until && !own_floor(*at));
             one.gathers = one.gathers.filter(|until| step <= *until);
             one.gesture = one.gesture.filter(|(_, _, until)| tick < *until);
             let queue = queue(world, player).filter(|_| body.here);

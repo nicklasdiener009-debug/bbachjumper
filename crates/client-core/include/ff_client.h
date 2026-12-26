@@ -360,6 +360,8 @@ enum {
     FF_TOOL_BEATEN = 59,    /* entity */
     FF_WAS_FALSE = 60,      /* entity */
     FF_WAS_REAL = 61,       /* entity */
+    FF_FLOOR_TRIED = 113,   /* entity: the floor this player knocked on; amount is 1 when it was hollow */
+    FF_GUARD_RISES = 114,   /* entity: the own post, wound up before, whose guard gets up again */
     /* A very rare find, wherever it is. item: its kind, a place among the finds of the content. */
     FF_FIND_FORETOLD = 64, /* item: it will come down soon; where: FfFrame.finds */
     FF_FIND_FELL = 65,     /* item */
@@ -1040,7 +1042,10 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_FIT = 19, /* the next goods into the outline of something that is being raised */
        FF_USE_HAMMER = 20, /* everything is in it: a blow of the hammer */
        FF_USE_FLOOD = 21, /* opens a Flood Gate: the fuller it is, the more it washes out */
-       FF_USE_DRIVE = 22 /* lets the logs in the bag go down a Log Slide */ };
+       FF_USE_DRIVE = 22, /* lets the logs in the bag go down a Log Slide */
+       FF_USE_KNOCK = 23, /* on another team's floor: hollow means a cellar, whose goods go into the sack */
+       FF_USE_DIG = 24, /* a cellar under an own floor, while crouching */
+       FF_USE_WIND = 25 /* an own clockwork guard, with the winding key in the bag */ };
 
 typedef struct FfHands {
     uint32_t size;

@@ -109,6 +109,12 @@ pub enum Use {
     Flood,
     /// Let the logs in the bag go down a Log Slide.
     Drive,
+    /// Knock on another team's floor: a hollow one has a cellar, and its goods go into the sack.
+    Knock,
+    /// Dig a cellar under an own floor.
+    Dig,
+    /// Wind up an own clockwork guard with the winding key in the bag.
+    Wind,
 }
 
 /// What a click would do.
@@ -343,6 +349,7 @@ impl Client {
                     | PlayerCommand::Quench { .. }
                     | PlayerCommand::Release { .. }
                     | PlayerCommand::PlacePart { .. }
+                    | PlayerCommand::DigCellar { .. }
             )
         };
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
@@ -382,7 +389,7 @@ impl Client {
         let mut felt = shown.felt;
         felt.retain(|f| match f {
             // The false part goes in instead of the screen opening.
-            Felt::Uses(_) if empty && would == Use::Decoy => false,
+            Felt::Uses(_) if empty && matches!(would, Use::Decoy | Use::Dig | Use::Wind) => false,
             // Another team's things have no screen: the wish went out above.
             Felt::Uses(entity) if self.view.building.get(*entity).is_some_and(|b| b.team != self.view.team) => false,
             // Nor has a belt: its goods are taken by hand.
@@ -752,6 +759,10 @@ fn used(
                 Shape::Block { kind: BuildKind::Machine { .. }, .. } => {
                     (Use::Steal, PlayerCommand::Steal { machine: entity })
                 }
+                // Once it has sounded solid, the next press is a blow.
+                Shape::Block { .. } if view.could_hide(&built.shape) && !view.solid.contains(&entity) => {
+                    (Use::Knock, PlayerCommand::RobStore { store: entity })
+                }
                 Shape::Block { kind: BuildKind::Structure { .. }, .. } => {
                     (Use::Strike, PlayerCommand::Damage { structure: entity })
                 }
@@ -769,6 +780,18 @@ fn used(
         if view.progress.raid.raided && built.is_some_and(|b| mends(view, &b.shape, entity)) {
             let repair = PlayerCommand::Repair { structure: entity };
             return (if reach { Use::Repair } else { Use::Nothing }, Some(repair));
+        }
+        if view.cellars.contains_key(&entity) {
+            return (if reach { Use::Open } else { Use::Nothing }, None);
+        }
+        // Only on one's knees, or every press beside a floor would offer to dig.
+        let room = view.cellars.len() < view.most("cellars_per_team");
+        if view.walker.input.crouch && room && built.is_some_and(|b| view.could_hide(&b.shape)) {
+            let dig = PlayerCommand::DigCellar { floor: entity };
+            return (if reach { Use::Dig } else { Use::Nothing }, Some(dig));
+        }
+        if let Some(wind) = winds(view, entity).filter(|_| reach) {
+            return (Use::Wind, Some(wind));
         }
         let fire = |k: &BuildKind| ff_terrain::VeinWork::of(&view.content, k) == Some(ff_terrain::VeinWork::Fire);
         if built.is_some_and(|b| matches!(&b.shape, Shape::Block { kind, .. } if fire(kind))) {
@@ -818,6 +841,18 @@ fn used(
     let Some(deposit) = ore else { return (Use::Nothing, None) };
     let reach = view.land.deposit(deposit).is_some_and(|o| view.walker.pos.within(o.pos, GATHER_REACH_MM));
     (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Mine { deposit }))
+}
+
+/// Winding this up, when it is an own clockwork guard that isn't yet, the key is in the bag, no raid is on and the
+/// player has nobody to stand guard with. As many have to agree to a raid as `needed`: one only where one plays alone.
+pub(crate) fn winds(view: &View, post: EntityId) -> Option<PlayerCommand> {
+    let raid = &view.progress.raid;
+    if view.wound.contains(&post) || raid.raided || raid.needed > 1 {
+        return None;
+    }
+    let shape = &view.building.get(post).filter(|b| b.team == view.team)?.shape;
+    let item = view.content.find_item(against(&view.content, shape).filter(|tool| *tool == "winding_key")?)?;
+    (view.count(item) > 0).then_some(PlayerCommand::PlacePart { machine: post, item })
 }
 
 fn takes_key_part(view: &View, machine: MachineId) -> bool {

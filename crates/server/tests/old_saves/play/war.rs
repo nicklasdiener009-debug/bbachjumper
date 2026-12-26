@@ -31,6 +31,9 @@ pub fn with_early_raids(mut c: Content) -> Content {
     for (id, value) in numbers {
         assert!(c.balance.insert(id.into(), value).is_some(), "{id} is not in the balance files");
     }
+    // Nobody in these games gets as far as to a guard, so it comes with the first chest.
+    let [chest, guard] = ["chest", "clockwork_guard"].map(|id| c.find_machine(id).unwrap());
+    c.unlocks.iter_mut().filter(|u| u.machines.contains(&chest)).for_each(|u| u.machines.push(guard));
     c
 }
 
@@ -93,15 +96,7 @@ pub fn begin(s: &mut Script, blue: Near, callers: &[PlayerId]) -> War {
     s.fill_sack(gil, blue, chest, 20);
     let back = blue(-330, 0);
     s.walk(gil, back.0, back.1);
-    let home = s.game.world.map().start(TeamId(0));
-    while s.game.world.raids().visitors().any(|(who, ..)| who == gil) {
-        let at = s.pos(gil);
-        let (dx, dz) = (home.x - at.x, home.z - at.z);
-        let most = dx.abs().max(dz.abs());
-        let part = |d: i32| (i64::from(d) * 127 / i64::from(most)) as i8;
-        s.steer(gil, part(dx), part(dz), false);
-        s.run(1);
-    }
+    s.goes_home(gil, 0);
     s.server(ServerCommand::Leave { player: gil });
 
     // Hal strikes Kim down, who defends and so lies long. Then Jo strikes Hal down, and what
@@ -149,7 +144,58 @@ impl War {
     }
 }
 
+/// Ada plays alone. She has a cellar with something in it, and a guard that is wound up. Eve has robbed her.
+pub fn hidden(content: Content) -> Script {
+    let mut s = Script::new(content.clone());
+    s.server(ServerCommand::Started { epoch: 1 });
+    let (ada, eve) = (s.join("Ada", 0), s.join("Eve", 1));
+    s.buy_unlocks(ada, 0, None);
+    let start = s.map.start(TeamId(0));
+    let red = |x: i32, z: i32| (start.x + x * 100, start.z + z * 100);
+    let floor = s.structure(ada, "plank_floor", red(-40, 0), 0);
+    let price = s.game.world.building().cost(&s.content, floor).unwrap();
+    s.get_all(ada, &price.into_iter().map(|(item, n)| (item, n * 10)).collect());
+    s.act(ada, PlayerCommand::DigCellar { floor });
+    s.put(ada, floor, "nail", 30);
+    let chest = s.machine(ada, "chest", red(0, -45), 0);
+    s.put(ada, chest, "plank", 100);
+    let post = s.machine(ada, "clockwork_guard", red(0, 45), 0);
+    let item = s.item("winding_key");
+    s.get(ada, item, 1);
+    s.act(ada, PlayerCommand::PlacePart { machine: post, item });
+
+    s.server(ServerCommand::HourAhead { hour: HOUR, in_ticks: (20 * TICKS_PER_SECOND) as u32 });
+    [ada, eve].iter().for_each(|who| s.act(*who, PlayerCommand::SignUp { hour: HOUR }));
+    s.until(60, "raid hour", |s| s.game.world.raids().needs_match(s.game.world.tick()) == Some(HOUR));
+    s.server(ServerCommand::MatchHere { hour: HOUR });
+    s.visit(eve, &red, 0, -20);
+    s.act(eve, PlayerCommand::Take { entity: chest, item: s.item("plank"), amount: 20 });
+    s.goes_home(eve, 1);
+    s.go_on_with(content);
+    s.run(100);
+    while !s.game.world.step().is_multiple_of(STEPS_PER_TICK) {
+        s.run(1);
+    }
+    let w = &s.game.world;
+    assert!(w.cellars_of(TeamId(0)).any(|(_, goods)| !goods.is_empty()));
+    assert_eq!((w.wound_up(TeamId(0)).count(), w.raid_takers(TeamId(0)).len()), (1, 1));
+    s
+}
+
 impl Script {
+    /// A raider walks to the own land, until they are no guest any more.
+    fn goes_home(&mut self, who: PlayerId, team: u16) {
+        let home = self.game.world.map().start(TeamId(team));
+        while self.game.world.raids().visitors().any(|(raider, ..)| raider == who) {
+            let at = self.pos(who);
+            let (dx, dz) = (home.x - at.x, home.z - at.z);
+            let most = dx.abs().max(dz.abs()).max(1);
+            let part = |d: i32| (i64::from(d) * 127 / i64::from(most)) as i8;
+            self.steer(who, part(dx), part(dz), false);
+            self.run(1);
+        }
+    }
+
     /// A bow held up and drawn, or let go.
     fn bow(&self, drawn: bool) -> PlayerCommand {
         PlayerCommand::Fight {

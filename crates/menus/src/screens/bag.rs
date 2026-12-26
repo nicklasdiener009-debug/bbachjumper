@@ -167,7 +167,7 @@ impl Bag {
         if self.parcel && !yes(&self.chest["parcel"]) {
             return Next::Close;
         }
-        if self.chest["machine"].is_null() && !self.parcel {
+        if self.chest["machine"].is_null() && !self.parcel && !yes(&self.chest["cellar"]) {
             if self.gave {
                 return Next::Close;
             }
@@ -318,6 +318,7 @@ impl Bag {
         let of = if vehicle { "transport" } else { "machine" };
         let title = match self.parcel {
             true => kit.say("parcel.title"),
+            _ if yes(&self.chest["cellar"]) => kit.say("cellar.title"),
             false => kit.words.name(of, text_of(&self.chest["machine"])),
         };
         let w = kit.window(ui, &title, size);
@@ -349,6 +350,7 @@ impl Bag {
         let gives = &self.chest["gives"];
         let words = match (self.parcel, gives.is_null()) {
             (true, _) => kit.say("parcel.hint"),
+            _ if yes(&self.chest["cellar"]) => kit.say("cellar.hint"),
             (_, true) => kit.say("bag.hint"),
             _ => {
                 let (worth, each) = (num(&gives["worth"]), num(&gives["each"]).max(1.0));

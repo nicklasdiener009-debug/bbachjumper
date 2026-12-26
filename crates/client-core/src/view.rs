@@ -438,6 +438,12 @@ pub struct View {
     pub felled: Felled,
     /// What the wall stores of the own team feed and guard.
     pub wall_stores: Vec<WallStoreSeen>,
+    /// What lies in the cellars of the own team, by the floor above. Of others nobody is told.
+    pub cellars: BTreeMap<EntityId, Vec<(ItemId, u32)>>,
+    /// The own guard posts that are wound up.
+    pub wound: BTreeSet<EntityId>,
+    /// Floors of others that sounded solid, or were emptied, in the raid that goes on.
+    pub solid: BTreeSet<EntityId>,
     /// How the last raid hour went, once there has been one.
     pub raid_report: Option<RaidReport>,
     /// The raid that goes on now, as this player sees it.
@@ -511,6 +517,9 @@ impl View {
             fallen: BTreeMap::new(),
             felled: Felled::new(),
             wall_stores: Vec::new(),
+            cellars: BTreeMap::new(),
+            wound: BTreeSet::new(),
+            solid: BTreeSet::new(),
             raid_report: None,
             raid_sight: None,
             waking: Default::default(),
@@ -541,6 +550,7 @@ impl View {
         self.empty_chests.clear();
         self.stand_again();
         self.wall_stores.clear();
+        self.forget_hidden();
         (self.raid_report, self.raid_sight) = (None, None);
         (self.waking, self.fell_by) = Default::default();
         self.talk.alarms.clear();
@@ -550,6 +560,18 @@ impl View {
     /// The land without what is felled.
     pub fn cleared(&self) -> Cleared<'_> {
         Cleared { map: &self.land, felled: &self.felled }
+    }
+
+    /// The server tells anew what is hidden.
+    pub fn forget_hidden(&mut self) {
+        self.cellars.clear();
+        self.wound.clear();
+        self.solid.clear();
+    }
+
+    /// Whether a cellar could lie under this, as everybody can see.
+    pub(crate) fn could_hide(&self, shape: &Shape) -> bool {
+        ff_building::may_hide_cellar(&self.content, &*self.land, shape)
     }
 
     /// Nothing is known to be down any more.
@@ -746,6 +768,13 @@ impl View {
             Some(far) if far <= reach_mm => Ok(built),
             _ => Err(Refusal::TooFar {}),
         }
+    }
+
+    /// As the world has it: so many floors' worth of what the floor is made of.
+    fn cellar_price(&self, floor: EntityId) -> Amounts {
+        let times = self.most("cellar_costs_floors") as u32;
+        let floor = self.building.cost(&self.content, floor).unwrap_or_default();
+        floor.into_iter().map(|(item, n)| (item, n.saturating_mul(times))).collect()
     }
 
     fn size(&self, kind: &BuildKind) -> Result<Pos, Refusal> {
@@ -1070,7 +1099,7 @@ impl View {
     }
 
     /// A limit from the balance.
-    fn most(&self, id: &str) -> usize {
+    pub(crate) fn most(&self, id: &str) -> usize {
         self.content.balance.get(id).map_or(0, |n| *n as usize)
     }
 
@@ -1560,6 +1589,18 @@ impl View {
                     return Err(Refusal::Busy {});
                 }
                 self.hold(*item, 1)?;
+            }
+            PlayerCommand::DigCellar { floor } => {
+                let built = self.touch(*floor, HAND_REACH_MM)?;
+                if !self.could_hide(&built.shape) || self.cellars.contains_key(floor) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if self.cellars.len() >= self.most("cellars_per_team") {
+                    return Err(Refusal::NoRoom {});
+                }
+                let cost = self.cellar_price(*floor);
+                cost.iter().try_for_each(|(item, n)| self.hold(*item, *n))?;
+                return Ok(cost);
             }
             // Whether a raid is on, and what stands above a wall, the server knows.
             PlayerCommand::BeatTool { item, .. } => self.hold(*item, 1)?,

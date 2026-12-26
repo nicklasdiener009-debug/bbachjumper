@@ -108,6 +108,8 @@
 	"bag.gone": "This chest is not there any more.",
 	"bag.give_back": "Give back",
 	"parcel.title": "Left on the ground",
+	"cellar.title": "Hidden cellar",
+	"cellar.hint": "Only your team knows of it. Raiders have to knock on this very floor to find it.",
 	"parcel.hint": "Click a stack to take it. Shift-click or right-click takes half. Others can take from it too.",
 	"parcel.stayed": "Your bag is full. The rest stays on the ground."
 }

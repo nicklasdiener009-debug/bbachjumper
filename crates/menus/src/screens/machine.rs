@@ -208,6 +208,7 @@ impl Machine {
                 _ if bred.is_some() => bred.unwrap_or_default(),
                 // Where the trouble begins says more than that there is some.
                 _ if !because.is_empty() => because,
+                _ if yes(&a["wound"]) => kit.say("machine.wound"),
                 _ if state == "working" && care.is_some() => care.unwrap_or_default(),
                 // While all is well, what the season does is the thing to know.
                 season if state == "working" && !season.is_empty() => {

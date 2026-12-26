@@ -72,6 +72,8 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::ToolBeaten { tool } => json!({"what": "tool_beaten", "at": place(client, *tool)}),
         Event::WasFalse { .. } => json!({"what": "was_false"}),
         Event::WasReal { .. } => json!({"what": "was_real"}),
+        Event::FloorTried { hollow, .. } => json!({"what": if *hollow { "floor_hollow" } else { "floor_solid" }}),
+        Event::GuardRises { post } => json!({"what": "guard_rises", "at": place(client, *post)}),
         Event::CartRobbed { .. } => json!({"what": "cart_robbed"}),
         Event::TripOver { out } => json!({"what": if *out { "trip_home" } else { "trip_lost" }}),
         Event::BroughtHome { goods, learnt, places } => {

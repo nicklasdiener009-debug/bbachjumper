@@ -84,7 +84,12 @@ pub fn always(game: &Game) -> Vec<String> {
     let bags = w.players().all().flat_map(|(_, p)| p.bag.slots().iter().flatten());
     let bags = bags.map(|s| (s.item, u64::from(s.amount)));
     let parcels = w.parcels().values().flat_map(|p| &p.items).map(|(i, n)| (*i, u64::from(*n)));
-    for (i, n) in bags.chain(parcels).chain(w.animals().inside()).chain(w.carts().inside()).chain(w.loot()) {
+    let teams = (0..w.map().starts()).map(ff_api::TeamId);
+    let cellars: Vec<_> = teams.clone().flat_map(|team| w.cellars_of(team)).collect();
+    let hidden = cellars.iter().flat_map(|(_, goods)| goods.iter()).map(|(i, n)| (*i, u64::from(*n)));
+    for (i, n) in
+        bags.chain(parcels).chain(hidden).chain(w.animals().inside()).chain(w.carts().inside()).chain(w.loot())
+    {
         *goods.entry(i).or_default() += n;
     }
     let solid = goods.into_iter().filter(|(i, n)| *n > 0 && c.item(*i).unwrap().form == Form::Solid);
@@ -97,6 +102,10 @@ pub fn always(game: &Game) -> Vec<String> {
         }
     }
     lines.extend(kinds.iter().map(|(kind, n)| format!("buildings: {n} {kind}")));
+    for (floor, goods) in cellars {
+        lines.push(format!("cellar under {}: {}", floor.0, amounts(c, goods.iter().map(|(i, n)| (*i, *n)))));
+    }
+    lines.extend(teams.flat_map(|team| w.wound_up(team)).map(|post| format!("wound up: {}", post.0)));
     for (id, p) in w.parcels() {
         let items = amounts(c, p.items.iter().map(|(i, n)| (*i, *n)));
         lines.push(format!("parcel {}: of team {}, {}, with {items}", id.0, p.team.0, at(p.pos)));
