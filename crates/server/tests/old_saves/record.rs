@@ -34,6 +34,13 @@ fn record_woods() {
     save(crate::play::woods(keep::today()), &keep::files_of_today());
 }
 
+/// Kept as number 63, which was set aside for it (docs/plan/GEAR.md).
+#[test]
+#[ignore = "writes into tests/saves"]
+fn record_gear() {
+    save_as(63, crate::play::gear(keep::today()), &keep::files_of_today());
+}
+
 #[test]
 #[ignore = "writes into tests/saves"]
 fn record_guests() {
@@ -42,6 +49,11 @@ fn record_guests() {
 }
 
 fn save(s: Script, files: &std::collections::BTreeMap<String, Vec<u8>>) {
+    let number = keep::all().last().map_or(1, |k| k.number + 1);
+    save_as(number, s, files);
+}
+
+fn save_as(number: u32, s: Script, files: &std::collections::BTreeMap<String, Vec<u8>>) {
     let content = Content::from_files(files).unwrap();
 
     // The power of a network that the next tick weighs anew is not saved, so its last number
@@ -51,7 +63,6 @@ fn save(s: Script, files: &std::collections::BTreeMap<String, Vec<u8>>) {
     assert_eq!(summary::hash(&loaded), summary::hash(&s.game));
     let sections = s.game.sections();
     let head = Head::new(s.game.step(), 1, content.hash, &sections);
-    let number = keep::all().last().map_or(1, |k| k.number + 1);
     let mut kept = Kept { number, bytes: ff_save::encode(&head, &sections), text: String::new(), content: vec![] };
     kept.text = summary::write(&kept, &head, &loaded);
     let content = keep::pack(files);
