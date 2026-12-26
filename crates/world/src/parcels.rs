@@ -7,7 +7,7 @@ use crate::{stacks, LoadError, World};
 use ff_api::{Box3, EntityId, Ground, Marked, Refusal, Solids, Stack, TeamId};
 use ff_base::{wire_struct, Pos};
 use ff_content::{Amounts, Form, ItemId};
-use ff_players::body;
+use ff_players::{body, BAG_SLOTS};
 use std::collections::BTreeMap;
 
 /// So many parcels of one team can lie around (starting value).
@@ -74,7 +74,9 @@ impl World {
         Ok(())
     }
 
-    /// Out of the bag onto the ground at the feet: onto a parcel of the team within reach, or a new one.
+    /// Out of the bag onto the ground at the feet: onto a parcel of the team within reach, or a new one. What lies
+    /// in parcels is out of raiders' reach, so no team lays down more than one bag holds: all its parcels count,
+    /// however they came about.
     pub(crate) fn drop_from_bag(&mut self, who: Who, stack: Stack) -> Result<(), Refusal> {
         if stack.amount == 0 {
             return Err(Refusal::Invalid {});
@@ -83,6 +85,9 @@ impl World {
         // As in `remove_many`: nothing is put out of raiders' reach.
         if self.raids().parts_locked(who.team) {
             return Err(Refusal::Busy {});
+        }
+        if self.parcel_stacks(who.team, stack) > u64::from(BAG_SLOTS) {
+            return Err(Refusal::NoRoom {});
         }
         let near = self.parcels.iter().filter(|(_, p)| p.team == who.team && p.pos.within(who.pos, HAND_REACH_MM));
         let near = near.min_by_key(|(id, p)| (p.pos.distance(who.pos), **id)).map(|(id, _)| *id);
@@ -100,6 +105,16 @@ impl World {
         // Laid down in a jump, it falls to the floor.
         self.drop_parcels();
         Ok(())
+    }
+
+    /// How many stacks all that lies in the team's parcels would make, with `more` added.
+    fn parcel_stacks(&self, team: TeamId, more: Stack) -> u64 {
+        let mut sum = BTreeMap::from([(more.item, u64::from(more.amount))]);
+        for (&item, &n) in self.parcels.values().filter(|p| p.team == team).flat_map(|p| &p.items) {
+            *sum.entry(item).or_default() += u64::from(n);
+        }
+        let size = |item| self.content.item(item).map_or(1, |i| u64::from(i.stack.max(1)));
+        sum.into_iter().map(|(item, n)| n.div_ceil(size(item))).sum()
     }
 
     /// The id for one more parcel, and the one after it.

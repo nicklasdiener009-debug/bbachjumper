@@ -424,3 +424,46 @@ fn what_is_dropped_at_home_is_there_once_for_the_team() {
     assert_eq!(g.attempt(drop(plank, 1)), Err(Refusal::NoRoom {}));
     assert_eq!(g.has("plank"), had);
 }
+
+#[test]
+fn a_team_lays_down_no_more_than_one_bag_holds() {
+    let mut g = Game::new(easy_content(true));
+    let (bob, eve) = (g.join("Bob", 0), g.join("Eve", 1));
+    let stone = g.item("cut_stone");
+    let size = g.w.content().item(stone).unwrap().stack;
+    let slots = g.w.players().get(g.me).unwrap().bag.slots().len() as u32;
+    let drop = |amount| PlayerCommand::DropItems { item: stone, amount };
+    let more = |g: &mut Game, n| {
+        while g.has("cut_stone") < n {
+            g.conjure(&["cut_stone"]);
+        }
+    };
+    for _ in 0..slots {
+        more(&mut g, size);
+        g.act(drop(size));
+    }
+    more(&mut g, 1);
+    // Neither on the same spot nor on another one.
+    assert_eq!(g.attempt(drop(1)), Err(Refusal::NoRoom {}));
+    let (x, z) = (g.pos().x, g.pos().z);
+    g.walk(x, z + 12_000);
+    assert_eq!(g.attempt(drop(1)), Err(Refusal::NoRoom {}));
+    assert_eq!(g.w.parcels().len(), 1);
+    g.walk(x, z);
+    // The other team has a bag of its own.
+    let me = g.me;
+    g.me = eve;
+    g.conjure(&["cut_stone"]);
+    g.act(drop(1));
+    g.me = me;
+    // What a full bag cannot hold still waits in a parcel.
+    fill(&mut g);
+    g.me = bob;
+    let chest = build(&mut g, "chest", x, z + 4500);
+    g.me = me;
+    g.act(many(&[chest]));
+    // With a stack picked up again there is room for as much.
+    let id = *g.w.parcels().keys().next().unwrap();
+    assert_eq!(g.try_as(bob, take(id, stone, size)), Ok(()));
+    g.assert_balanced();
+}
