@@ -1,5 +1,6 @@
 use ff_api::Box3;
 use ff_base::Pos;
+use std::collections::VecDeque;
 
 /// One square of the height map.
 pub const CELL_MM: i32 = 2000;
@@ -79,6 +80,8 @@ pub struct Land {
     pub(crate) ground: Vec<u8>,
     /// 0 is wild land, others are a region's place in the list plus 1. One every 16 m.
     pub(crate) home: Vec<u8>,
+    /// Like `home`, but the wild lands take after the nearest home land. Not in the file: see `grow_countries`.
+    pub(crate) country: Vec<u8>,
     /// 0 is dry, others are centimetres above `base_cm` plus 1. One every 8 m.
     pub(crate) water: Vec<u16>,
     pub(crate) kinds: Vec<ThingKind>,
@@ -110,6 +113,7 @@ impl Land {
             heights: all.iter().map(|h| u16::try_from(h - base_cm).expect("heights within 655 m")).collect(),
             ground: vec![0; n * n],
             home: vec![0; (side * HOME_CELLS).pow(2)],
+            country: vec![0; (side * HOME_CELLS).pow(2)],
             water: vec![0; (side * WATER_CELLS).pow(2)],
             kinds: vec![],
             things: vec![vec![]; side * side],
@@ -239,12 +243,46 @@ impl Land {
 
     /// The region whose home land this is, by its place in the list. `None` in the wild.
     pub fn home_of(&self, x: i32, z: i32) -> Option<usize> {
+        usize::from(self.home[self.home_cell(x, z)]).checked_sub(1)
+    }
+
+    /// The region this place takes after, by its place in the list: in the wild the nearest home land's.
+    /// `None` only on maps without home lands.
+    pub fn country_of(&self, x: i32, z: i32) -> Option<usize> {
+        usize::from(self.country[self.home_cell(x, z)]).checked_sub(1)
+    }
+
+    fn home_cell(&self, x: i32, z: i32) -> usize {
         let n = self.side * HOME_CELLS;
         let find = |v: i32| {
             let v = i64::from(v) - i64::from(self.corner_mm());
             (v / i64::from(TILE_MM / HOME_CELLS as i32)).clamp(0, n as i64 - 1) as usize
         };
-        usize::from(self.home[find(z) * n + find(x)]).checked_sub(1)
+        find(z) * n + find(x)
+    }
+
+    /// Home lands grow outwards, a ring at a time, until they meet.
+    pub(crate) fn grow_countries(&mut self) {
+        let n = self.side * HOME_CELLS;
+        self.country.clone_from(&self.home);
+        let mut edge: VecDeque<usize> = (0..n * n).filter(|&i| self.home[i] > 0).collect();
+        while let Some(i) = edge.pop_front() {
+            let (r, c) = (i / n, i % n);
+            for (r, c) in [(r + 1, c), (r.wrapping_sub(1), c), (r, c + 1), (r, c.wrapping_sub(1))] {
+                if r < n && c < n && self.country[r * n + c] == 0 {
+                    self.country[r * n + c] = self.country[i];
+                    edge.push_back(r * n + c);
+                }
+            }
+        }
+    }
+
+    /// For made-up maps: a home land of one region everywhere west of `x`, of another east of it.
+    pub fn split_countries(&mut self, x: i32, west: u8, east: u8) {
+        let n = self.side * HOME_CELLS;
+        let from = self.home_cell(x, 0) % n;
+        self.home = (0..n * n).map(|i| 1 + if i % n < from { west } else { east }).collect();
+        self.grow_countries();
     }
 
     pub fn on_ground(&self, x: i32, z: i32) -> Pos {

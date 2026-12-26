@@ -668,6 +668,7 @@ impl Slow {
     fn gives(&self, n: &Node, m: &Machine) -> u64 {
         let force = self.craft(n).map_or(100, |c| c.force_pct);
         let plain = u64::from((m.generates_w * self.percent(n).0).div_ceil(100) * force).div_ceil(100);
+        let plain = (plain * (100 + u64::from(n.aid.speed))).div_ceil(100);
         self.working_parts(n).into_iter().fold(plain, |w, p| (w * u64::from(p.output_pct)).div_ceil(100))
     }
 
@@ -1879,9 +1880,12 @@ impl Slow {
             }
             SiteChange::Aid { entity, speed, force } => {
                 let Some(n) = self.nodes.get(entity) else { return false };
-                let works =
-                    self.machine(n).is_some_and(|m| matches!(m.kind, MachineKind::Extractor | MachineKind::Crafter));
-                works && n.aid != Aid { speed: *speed, force: *force } && *speed <= 90 && *force <= 90
+                let takes = self.machine(n).is_some_and(|m| match m.kind {
+                    MachineKind::Extractor | MachineKind::Crafter => true,
+                    MachineKind::Generator => matches!(m.source, Some(Source::Water | Source::Wind)),
+                    _ => false,
+                });
+                takes && n.aid != Aid { speed: *speed, force: *force } && *speed <= 90 && *force <= 90
             }
             SiteChange::SetPart { entity, slot, item } => {
                 let Some(n) = self.nodes.get(entity) else { return false };

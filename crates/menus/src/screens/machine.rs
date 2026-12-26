@@ -109,7 +109,8 @@ impl Machine {
             let guild = kit.words.name("guild", craft);
             title = kit.words.with("guild.craft", &[("machine", &title), ("guild", &guild)]);
         }
-        for (key, words) in [("aid_speed", "machine.aid_speed"), ("aid_force", "machine.aid_force")] {
+        let more = if text_of(&a["kind"]) == "generator" { "machine.aid_output" } else { "machine.aid_speed" };
+        for (key, words) in [("aid_speed", more), ("aid_force", "machine.aid_force")] {
             if num(&a[key]) > 0.0 {
                 title = kit.words.with(words, &[("machine", &title), ("n", &kit.words.number(num(&a[key]), 0))]);
             }

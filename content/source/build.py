@@ -86,7 +86,7 @@ MACH = {
 "oil_well": ("Rock Oil Well",3,"extractor",(1000,2000,1200),32000,0,0,0,1,"10 steel_frame, 10 gearbox, 20 lead_sheet",G(extracts=GROUP["seep"],extract_per_min=900)),
 "horse_mill": ("Horse Mill",1,"generator",(1000,500,1000),0,1,0,0,0,"30 plank, 20 peg",G(source="fuel",generates_w=20000,fuels=[("barley",6000),("chaff",4000),("fodder",20000)])),
 "water_wheel": ("Water Wheel",1,"generator",(300,900,900),0,0,0,0,0,"10 timber_frame, 8 cog_wheel, 4 iron_axle, 40 brick",G(source="water",generates_w=40000)),
-"windmill": ("Windmill",2,"generator",(1200,2600,1200),0,0,0,0,0,"12 linen_cloth, 6 gear_pair, 20 cut_stone, 10 braced_frame",G(source="wind",generates_w=60000,min_w=20000,max_w=100000)),
+"windmill": ("Windmill",2,"generator",(1200,2600,1200),0,0,0,0,0,"12 linen_cloth, 6 gear_pair, 20 cut_stone, 10 braced_frame",G(source="wind",generates_w=60000,min_w=20000,max_w=100000,high={"from_m":200,"speed_pct":25})),
 "coal_engine": ("Coal Fire Engine",2,"generator",(1000,1800,2400),0,1,1,0,0,"12 brick_panel, 10 braced_frame, 30 copper_foil",G(source="fuel",generates_w=140000,fuels=[("coal",4000),("coke",5500),("charcoal",3000)],needs=[{"item":"water","per_min":300}])),
 "oil_engine": ("Oil Fire Engine",3,"generator",(1800,2000,1800),0,0,1,0,0,"15 gearbox, 10 steel_frame, 30 bronze_bar, 20 lead_sheet",G(source="fuel",generates_w=320000,fuels=[("lamp_oil",200),("heavy_oil",100)])),
 "great_engine": ("Blackfire Engine",4,"generator",(3000,4000,4200),0,1,1,1,0,"100 steel_frame, 60 piston_pump, 200 crucible_steel, 20 clock_movement",G(source="fuel",generates_w=1800000,fuels=[("blackfire_cake",3000)],needs=[{"item":"water","per_min":1000}])),
@@ -404,7 +404,7 @@ for i, v in REG["regions"].items():
         if it in basic: share = 20 if not rich else 40 if i in rich else 15
         else: share = (100 if TRADE else 60) if owner[it] == i else 0 if TRADE else 10
         if share: rr.append({"resource": r["id"], "share_pct": share})
-    regions.append({"id": i, "name": v["name"], "special": next(r["id"] for r in resources if r["item"] == v["special"]), "resources": rr, "note": "Suggestion, not confirmed."})
+    regions.append({"id": i, "name": v["name"], "special": next(r["id"] for r in resources if r["item"] == v["special"]), "resources": rr, "favours": {"machines": v["favours"], "speed_pct": REG["favours_pct"]}, "note": "Suggestion, not confirmed."})
 stages=[{"id":r[0],"name":r[1],"order":n,"planned_hours":int(r[2]),"delivery":scaled(parts(r[3]),SCALE["delivery"][n-1])} for n,r in enumerate(STAGES,1)]
 
 # Sale value: raw and machine time put into a product, from its standard recipe.

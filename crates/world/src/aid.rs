@@ -1,5 +1,6 @@
 //! What machines feel from outside their own factory: the bonus of a guild clock nearby, the faster high tiers after
-//! its team went out on raids, and the heat of furnaces at work beside a forge that lives on it. The factory gets it as a change like any other, so copies of a site
+//! its team went out on raids, the heat of furnaces at work beside a forge that lives on it, and the
+//! country it stands in. The factory gets it as a change like any other, so copies of a site
 //! stay equal to it.
 
 use crate::World;
@@ -140,6 +141,13 @@ impl World {
         u64::from(from.speed_pct) * hot.take(from.most as usize).count() as u64
     }
 
+    /// What the country gives a machine of this kind that stands here, in percent.
+    fn good_ground(&self, id: MachineId, at: Pos) -> u64 {
+        let country = self.map.land().country_of(at.x, at.z).and_then(|r| self.map.regions().get(r));
+        let region = country.and_then(|name| self.content.regions.iter().find(|r| r.id == *name));
+        region.filter(|r| r.favours.contains(&id)).map_or(0, |r| r.speed_pct.into())
+    }
+
     fn earned_by(&self, entity: EntityId) -> Option<Aid> {
         let built = self.building.get(entity)?;
         let Shape::Block { kind: BuildKind::Machine { id }, pos, .. } = built.shape else { return None };
@@ -147,7 +155,12 @@ impl World {
         let brings_up = self.content.machine(id)?.kind == MachineKind::Extractor;
         let strike = if brings_up { self.clock_help(built.team, Bonus::DeepStrike, pos).into() } else { 0 };
         let heat = self.content.machine(id)?.neighbours.as_ref().map_or(0, |n| self.heat_beside(entity, n));
-        let speed = strike + self.raid_pct(built.team, view.shown_tier()) + heat;
+        // The wind asks for no guild and no raid.
+        if let Some(high) = &self.content.machine(id)?.high {
+            let speed = if pos.y >= high.from_mm { high.speed_pct as u8 } else { 0 };
+            return Some(Aid { speed, force: 0 });
+        }
+        let speed = strike + self.raid_pct(built.team, view.shown_tier()) + heat + self.good_ground(id, pos);
         let force = self.clock_help(built.team, Bonus::LightHour, pos).into();
         let most = |pct: u64| pct.min(Aid::MOST.into()) as u8;
         Some(Aid { speed: most(speed), force: most(force) })

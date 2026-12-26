@@ -208,6 +208,7 @@ FIELDS = {
          "warms": record({"seconds": integer(1, 3600), "cold_pct": integer(10, 400), "hot_pct": integer(10, 400)}),
          "neighbours": record({"kinds": list_of(identifier, 1, unique=str), "speed_pct": integer(1, 90),
                                "most": integer(1, 4), "reach_cm": integer(0, 2000)}),
+         "high": record({"from_m": integer(1, 2000), "speed_pct": integer(1, 50)}),
          "generates_w": integer(1), "source": one_of("fuel", "water", "wind", "animal"),
          "fuels": list_of(record({"item": identifier, "duration_ms": duration},
                                  {"leaves": leftovers}), 1, unique=lambda f: f["item"]),
@@ -249,7 +250,8 @@ FIELDS = {
          "resources": list_of(record({"resource": identifier,
                                       "share_pct": integer(1, 100)}), 1,
                               unique=lambda r: r["resource"]),
-         "special": identifier}, COMMON_OPT),
+         "special": identifier},
+        {**COMMON_OPT, "favours": record({"machines": list_of(identifier, 1, unique=str), "speed_pct": integer(1, 50)})}),
     "stages": record(
         {"id": identifier, "name": text, "order": integer(1, 100),
          "planned_hours": integer(1, 1000), "delivery": stacks},
@@ -508,6 +510,8 @@ def check_links(data, problems):
         for field in ("warms", "neighbours"):
             if field in m and m["kind"] != "crafter":
                 problems.append(f"{where}: {field} is only for a crafter")
+        if "high" in m and m.get("source") != "wind":
+            problems.append(f"{where}: high is only for what the wind drives")
         if "warms" in m and m["warms"]["cold_pct"] >= m["warms"]["hot_pct"]:
             problems.append(f"{where}: warms needs cold_pct below hot_pct")
         for kind in m.get("neighbours", {}).get("kinds", ()):
@@ -612,6 +616,10 @@ def check_links(data, problems):
             ref(where, "resources", resource)
         if region["special"] not in have:
             problems.append(f"{where}: special {region['special']!r} is not among its resources")
+        for kind in region.get("favours", {}).get("machines", ()):
+            m = ref(f"{where}.favours", "machines", kind)
+            if m and m["kind"] not in ("crafter", "extractor"):
+                problems.append(f"{where}: favours only crafters and extractors, not {kind}")
         for missing in sorted(basics - have):
             problems.append(f"{where}: lacks the basic resource {missing}")
 
