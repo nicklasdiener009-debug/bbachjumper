@@ -1,4 +1,10 @@
 {
+  "HoundSign": {
+    "Growls": "brass_growl",
+    "Took": "part_set",
+    "Wound": "hound_winds",
+    "RunDown": "hound_runs_down"
+  },
   "RaiseSign": {
     "SetOut": "menu_done",
     "Fitted": "build",
@@ -82,6 +88,7 @@
     "OrderNews": ["paper_stamp", "part_set", "market_coins", "bad_news"],
     "Noticed": ["guard_call", "boar_charge", "wolf_growl"],
     "Raised": {"silent": "heard as the sign: RaiseSign.*"},
+    "Hound": {"silent": "heard as the sign: HoundSign.*"},
     "Vein": {"silent": "heard as the sign: VeinSign.*"},
     "Danger": "ruin_bell",
     "Ranked": "unlock",
@@ -141,6 +148,7 @@
     "Exit": "portal_cross",
     "BeatTool": {"silent": "each trick has its own sound: Trick.*"},
     "CallHorse": "whistle",
+    "Heel": {"silent": "winding it is heard as the sign: HoundSign.Wound; its feet say the rest"},
     "Pocket": "pick_up",
     "DropItems": "pick_up",
     "Mount": "saddle",

@@ -3,7 +3,7 @@
 
 use crate::glance::{place_at, place_of_any as place};
 use crate::real::no_raids;
-use ff_api::{Event, PlayerId, RaidSide, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS};
+use ff_api::{Event, HoundSign, PlayerId, RaidSide, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS};
 use ff_client_core::Client;
 use ff_content::ItemId;
 use serde_json::{json, Value};
@@ -107,6 +107,12 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
                 json!({"what": "logs_adrift", "item": item(id), "n": amount, "seconds": seconds})
             }
             VeinSign::Landed { item: id, amount } => json!({"what": "logs_landed", "item": item(id), "n": amount}),
+        },
+        Event::Hound { sign, .. } => match sign {
+            HoundSign::Growls { .. } => json!({"what": "hound_growls"}),
+            HoundSign::Took { item: id, amount } => json!({"what": "hound_took", "item": item(id), "n": amount}),
+            HoundSign::Wound {} => return None,
+            HoundSign::RunDown {} => json!({"what": "hound_down"}),
         },
         Event::Danger { hunted: true, .. } => json!({"what": "hunted"}),
         Event::Danger { level, .. } => json!({"what": if *level > 1 { "danger_high" } else { "danger" }}),

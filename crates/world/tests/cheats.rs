@@ -197,7 +197,8 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         62 => C::Mend { item },
         63 | 64 => C::RobStore { store: entity },
         65 => C::SetLook { look: Look::from_bytes([small, rng.below(256) as u8, small]).unwrap_or_default() },
-        66 => C::CallHorse {},
+        66 if yes => C::CallHorse {},
+        66 => C::Heel { hound: entity },
         67 => {
             let (mut feet, reach) = (vec![], Pos::new(4000, 4000, 4000));
             let low = me.pos.plus(Pos::new(-4000, -4000, -4000));

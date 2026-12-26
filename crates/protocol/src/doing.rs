@@ -125,6 +125,7 @@ impl Doing {
             | Mount { .. }
             | Dismount {}
             | CallHorse {}
+            | Heel { .. }
             | Pocket { .. }
             | DropItems { .. }
             | UseSkill {}

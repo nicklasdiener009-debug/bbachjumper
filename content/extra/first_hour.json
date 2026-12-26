@@ -3564,7 +3564,11 @@
      "fusee_chain",
      "fusee_drive",
      "escapement",
-     "clock_movement"
+     "clock_movement",
+     "folded_hound"
+    ],
+    "transports": [
+     "clockwork_hound"
     ],
     "structures": [
      "great_orrery"

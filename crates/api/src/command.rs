@@ -301,6 +301,9 @@ wire_enum! {
         /// On an expedition: lays something out of the bag on the ground at the player's feet. What was found is for
         /// anybody; what was brought is only for its owner until their trip is over.
         82 DropItems { item: ItemId, amount: u32 },
+        /// A hand on a clockwork hound of the own team, within reach: it is wound up when it has nearly run down, else
+        /// it follows, or stays. `CallHorse` sends one that follows for what lies around, or calls it.
+        100 Heel { hound: EntityId },
     }
 }
 

@@ -515,6 +515,7 @@ A clock movement is small, but its list of parts is long. Few of them take much 
 
 - **Costs:** 200 Gilded Panel, 1,000 Crucible Steel, 2,000 Bronze Bar
 - **To pay in 20 minutes:** 7 Crucible Furnace, 4 Smelting Hearth, 4 Draught Kiln, 2 Great Blast Works, 2 Grand Workshop, 2 Boiling Vat, 1 Carving Shop, 1 Shaping Bench, 1 Trip Mill, 1 Alchemist's Still, 1 Joiner's Bench (1,051 kW)
+- **Transport, Clockwork Hound:** 1 Folded Hound; 8.5 m a second, 8 places
 - **To build, Great Orrery:** 250 Keepsake, 20 Crucible Steel, 4 Clock Movement; 1,500 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
@@ -527,6 +528,7 @@ A clock movement is small, but its list of parts is long. Few of them take much 
 | Fusee Drive | Grand Workshop | 2.5 Fusee Chain, 2.5 Mainspring, 5 Brass Tube | 2.5 Fusee Drive |
 | Verge Escapement | Grand Workshop | 5 Clock Gear, 5 Hardened Pinion, 7.5 Silver Wire, 2.5 Coiled Spring | 5 Verge Escapement |
 | Clock Movement | Grand Workshop | 4.5 Clock Gearing, 1.5 Verge Escapement, 3 Fusee Drive, 3 Bronze Bearing | 1.5 Clock Movement |
+| Folded Hound | Grand Workshop | 0.5 Clock Movement, 1 Mainspring, 3 Meshed Gear Pair, 4 Brass Sheet | 0.5 Folded Hound |
 
 ### 4.11 Organ Pipes
 

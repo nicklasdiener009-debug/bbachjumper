@@ -877,14 +877,15 @@ impl Client {
     /// Would this succeed right now, and what would it cost? The server has the last word.
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
         use PlayerCommand::{
-            AssignCart, CallHorse, Draw, DropItems, Equip, Fight, Forge, Mend, OfferTrade, Pocket, RobCart, RobStore,
-            SetRoute, Sheathe, UseSkill,
+            AssignCart, CallHorse, Draw, DropItems, Equip, Fight, Forge, Heel, Mend, OfferTrade, Pocket, RobCart,
+            RobStore, SetRoute, Sheathe, UseSkill,
         };
         let needs_server = matches!(
             command,
             SetRoute { .. }
                 | AssignCart { .. }
                 | CallHorse {}
+                | Heel { .. }
                 | Pocket { .. }
                 | DropItems { .. }
                 | UseSkill {}

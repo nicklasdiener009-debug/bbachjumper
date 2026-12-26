@@ -256,6 +256,17 @@ impl World {
                 | PlayerCommand::Arrange { entity: None, .. }
                 | PlayerCommand::Forge { .. } => {}
                 PlayerCommand::Exit {} => return self.exit(id, who.pos),
+                // The clockwork hound comes along, and needs a free hand as at home.
+                PlayerCommand::Place { kind: BuildKind::Vehicle { id }, .. }
+                    if ff_animals::is_hound(&self.content, *id) => {}
+                PlayerCommand::Heel { .. } => {}
+                PlayerCommand::CallHorse {} if !self.fights.has_fallen(id) => {
+                    return self.whistle_hound(who).then_some(()).ok_or(Refusal::NoSuchThing {});
+                }
+                PlayerCommand::Take { entity, .. }
+                | PlayerCommand::Put { entity, .. }
+                | PlayerCommand::Remove { entity }
+                    if self.clock_hounds.contains_key(entity) => {}
                 PlayerCommand::Take { entity, item, amount } if !self.fights.is_armed(id) => {
                     let stack = Stack { item: *item, amount: *amount };
                     if self.dropped().any(|(pile, _)| pile == *entity) {
@@ -443,6 +454,7 @@ impl World {
             PlayerCommand::Mount { entity } => self.mount(who, entity),
             PlayerCommand::Dismount {} => self.dismount(who),
             PlayerCommand::CallHorse {} => self.call_horse(who),
+            PlayerCommand::Heel { hound } => self.heel(who, hound),
             PlayerCommand::SetRoute { route, ref stops } => self.set_route(who, route, stops),
             PlayerCommand::AssignCart { route, kind } => self.assign_cart(who, route, kind),
             PlayerCommand::OfferTrade { yard, offer } => self.offer_trade(who, yard, offer),

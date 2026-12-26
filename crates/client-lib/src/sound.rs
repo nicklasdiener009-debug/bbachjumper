@@ -5,7 +5,9 @@ mod voices;
 
 use crate::draw::{state, Drawing, SHAFT};
 use alive::{toward, Alive};
-use ff_api::{Box3, BuildKind, EntityId, Event, GearCode, PlayerCommand, PlayerId, RaiseSign, Solids, VeinSign};
+use ff_api::{
+    Box3, BuildKind, EntityId, Event, GearCode, HoundSign, PlayerCommand, PlayerId, RaiseSign, Solids, VeinSign,
+};
 use ff_base::Pos;
 use ff_client_core::c::{FfBlow, FfDoor, FfNote};
 use ff_client_core::{Client, Gathers, Happened, Moving, NearMachine, RaidReport, Shape, SwordDoing};
@@ -404,7 +406,7 @@ impl Listening {
     /// Hooves of horses that go, the wheels of carts, carts on rails and barges, and the water
     /// where a skiff is rowed or a horse swims.
     fn riding(&mut self, client: &Client) {
-        use ff_content::TransportKind::{Boat, Cart, HandCart, Mount, Rail, Skiff};
+        use ff_content::TransportKind::{Boat, Cart, HandCart, Hound, Mount, Rail, Skiff};
         let own = client.vehicles().iter().map(|v| (v.entity.0, v.feet, f64::from(v.speed), v.kind));
         // Carts, trains and barges are heard where and while they are seen to go.
         let carts = client.carts().iter().map(|c| {
@@ -423,7 +425,7 @@ impl Listening {
             // A horse that swims is a metre and a half deep in it.
             let swims = match kind {
                 Some(Skiff) => true,
-                Some(Mount) => water.is_some_and(|w| f64::from(w) > feet[1] + 1200.0),
+                Some(Mount | Hound) => water.is_some_and(|w| f64::from(w) > feet[1] + 1200.0),
                 _ => false,
             };
             // Nothing goes before a hand cart.
@@ -442,6 +444,10 @@ impl Listening {
             if hoofs && self.now >= hoof {
                 self.play("hoof", Some(at), 1.0);
                 hoof = self.now + (HOOF_EVERY / speed).clamp(0.14, 0.6);
+            }
+            if kind == Some(Hound) && self.now >= hoof {
+                self.play("brass_paw", Some(at), 1.0);
+                hoof = self.now + (HOOF_EVERY / 2.0 / speed).clamp(0.09, 0.35);
             }
             if let Some(name) = rolls.filter(|_| self.now >= wheels) {
                 self.play(name, Some(at), 1.0);
@@ -909,6 +915,17 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 }
                 Event::OrderNews { news, .. } => {
                     return Some(("Event.OrderNews".into(), usize::from(news.saturating_sub(1)), None));
+                }
+                Event::Hound { entity, sign } => {
+                    let sign = match sign {
+                        HoundSign::Growls { .. } => "Growls",
+                        HoundSign::Took { .. } => "Took",
+                        HoundSign::Wound {} => "Wound",
+                        HoundSign::RunDown {} => "RunDown",
+                    };
+                    let v = client.vehicles().iter().find(|v| v.entity == entity);
+                    let at = v.map(|v| v.feet.map(|mm| (mm / 1000.0) as f32));
+                    return Some((format!("HoundSign.{sign}"), 0, at));
                 }
                 Event::Raised { pos, sign, .. } => {
                     let sign = match sign {

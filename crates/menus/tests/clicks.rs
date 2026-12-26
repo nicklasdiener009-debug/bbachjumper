@@ -1245,7 +1245,7 @@ fn the_list_for_a_controller_leads_everywhere() {
     p.click("Factory planner");
     assert!(p.menus.place_of("Factory planner").is_none() && p.menus.is_open());
     p.open(Screen::Pages);
-    p.click("Whistle for your horse");
+    p.click("Whistle: horse or hound");
     assert_eq!(p.wants(), vec![Want::Act("call_horse")]);
     assert!(!p.menus.is_open());
     p.open(Screen::Pages);

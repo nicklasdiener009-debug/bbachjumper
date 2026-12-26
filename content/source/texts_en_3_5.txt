@@ -206,6 +206,8 @@ item.choir_screen.description | Columns, statues, gold and lanterns in one long 
 item.clock_gear.description | A small bronze wheel with neat teeth. Drop one and you'll find it next spring.
 item.pinion.description | A tiny steel gear that does most of the turning. Hardened, because the big wheels never let go.
 item.gear_train.description | Wheels and pinions that turn a fast little spin into a slow, honest hour.
+item.folded_hound.description | A hound of brass and springs, folded up small. Whistle and it gets up: it follows, carries, fetches and growls at strangers.
+transport.clockwork_hound.description | It follows whoever set it down and has eight places on its back. Whistle, and it brings what lies around. Wind it up when it slows down.
 item.mainspring.description | A long steel band, hardened in oil and wound up tight. All of a clock's strength is in here.
 item.fusee_chain.description | A chain so fine it looks like thread. It pulls evenly while the spring runs down.
 item.fusee_drive.description | Spring, chain and cone. It keeps a tired spring pulling as hard as a fresh one.

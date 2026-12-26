@@ -258,6 +258,7 @@ impl Offline {
             | PlayerCommand::Dismount {}
             // Nothing walks by itself without a server.
             | PlayerCommand::CallHorse {}
+            | PlayerCommand::Heel { .. }
             | PlayerCommand::UseSkill {}
             // Nor is there an expedition.
             | PlayerCommand::Pocket { .. }
@@ -363,6 +364,8 @@ impl Offline {
                 down: m.down > 0,
                 traits: animals.traits(entity),
                 young: animals.is_young(entity),
+                // Nothing walks by itself without a server.
+                hound: None,
                 luggage: Some(m.luggage.items().map(|(item, amount)| Stack { item, amount }).collect()),
             });
         }
