@@ -77,6 +77,7 @@ commands (`crates/api`), in fixed steps.
 | What can be done with a thing in the bag, what is being made by hand | `crates/menus/src/screens/actions.rs`, `making` in `screens/bag.rs` (counted in `lib.rs` from the `crafted` news; the server tells no queue) |
 | Recipe book: what makes and uses a thing | `crates/menus/src/screens/book.rs`, a tab of the planner; answered by `book` in `crates/screens/src/answers.rs` |
 | Up-time, force graph; achievements | `crates/menus/src/record.rs`, `crates/screens/src/awards.rs`, both shown in the notebook |
+| Credits | `crates/menus/src/screens/settings.rs` (`CREDITS`); the code of others and free assets in `crates/menus/text/third_party.txt`, written by `tools/credits/third_party.py` (run it after `Cargo.lock` or an asset list changes) |
 | Photo mode | `SetPhoto` in `unreal/Source/FFPlayer/Private/FFPlayerController.cpp` |
 | Made only at a bench | `at_its_bench` in `crates/world/src/abbey.rs`, `AT` in `content/source/build.py` |
 | Order of the bag and chests | `Arrange` in `crates/world/src/commands.rs`, `Bag::arrange`, `SiteChange::Arrange` in `crates/factory`; test `crates/server/tests/chests.rs` |

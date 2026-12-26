@@ -1,6 +1,6 @@
 //! One picture of one screen, without an engine and without a graphics card.
 //!
-//!     cargo run -p ff-menus --example shot -- 1280x720 out.png build_menu 0 [click=Words type=Words over=Words wait=1 map=world.ffmap behind=yard.png game=file.json link=json new=1 answers=json]
+//!     cargo run -p ff-menus --example shot -- 1280x720 out.png build_menu 0 [click=Words type=Words over=Words wait=1 wheel=300 map=world.ffmap behind=yard.png game=file.json link=json new=1 answers=json]
 //!
 //! The answers come from the sample game of `ff-screens`. `link` is how the line to the world is doing,
 //! and with `new` the player has never played. `answers` are answers to questions, by their names.
@@ -379,6 +379,17 @@ fn main() {
                 step(&mut menus, &mut door, vec![Event::PointerMoved(mouse)]);
                 step(&mut menus, &mut door, vec![button(mouse, true)]);
                 step(&mut menus, &mut door, vec![button(mouse, false)]);
+            }
+            "wheel" => {
+                let delta = egui::vec2(0.0, -on.parse::<f32>().expect("points"));
+                let scroll = Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta,
+                    phase: egui::TouchPhase::Move,
+                    source: egui::MouseWheelSource::Unknown,
+                    modifiers: Default::default(),
+                };
+                step(&mut menus, &mut door, vec![Event::PointerMoved(mouse), scroll]);
             }
             "paste" => menus.paste(on),
             "type" => drop(step(&mut menus, &mut door, vec![Event::Text(on.to_owned())])),

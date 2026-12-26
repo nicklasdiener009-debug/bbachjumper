@@ -63,13 +63,17 @@ const KNOBS: [(&str, &[Knob]); 3] = [
     ),
 ];
 
-/// Whose work is in the game, with the words their licences ask for.
-const CREDITS: [(&str, &str); 4] = [
+/// Whose work is in the game, with the words their licences ask for. First the engine, in the words that
+/// its own licence asks for (`settings.credits.unreal*`), then these, then everything that
+/// `tools/credits/third_party.py` finds.
+const CREDITS: [(&str, &str); 5] = [
     ("settings.credits.music", include_str!("../../../sound/data/instruments/NOTICE.txt")),
     ("settings.credits.voices", include_str!("../../../voice/NOTICE.txt")),
     ("settings.credits.text", include_str!("../../art/AlegreyaSans-OFL.txt")),
     ("settings.credits.title", include_str!("../../art/IM-Fell-OFL.txt")),
+    ("settings.credits.figures", include_str!("../../art/Alegreya-OFL.txt")),
 ];
+const THIRD_PARTY: &str = include_str!("../../text/third_party.txt");
 
 fn credits(ui: &mut Ui, kit: &Kit, open: egui::Id) -> Next {
     let w = kit.window(ui, &kit.say("settings.credits"), vec2(760.0, 640.0));
@@ -79,10 +83,22 @@ fn credits(ui: &mut Ui, kit: &Kit, open: egui::Id) -> Next {
         ui.data_mut(|d| d.insert_temp(open, false));
     }
     scrolled(ui, room, "credits", |ui| {
+        kit.heading(ui, &kit.say("settings.credits.engine"));
+        kit.text(ui, kit.say("settings.credits.unreal"), SMALL, TEXT, Weight::Regular);
+        kit.text(ui, kit.say("settings.credits.unreal_copyright"), SMALL, TEXT, Weight::Regular);
+        ui.add_space(12.0);
         for (headline, words) in CREDITS {
             kit.heading(ui, &kit.say(headline));
             kit.text(ui, words, SMALL, TEXT, Weight::Regular);
             ui.add_space(12.0);
+        }
+        // Line by line: one label of all of it would be a great thing to lay out.
+        for line in THIRD_PARTY.lines() {
+            match line {
+                "Surfaces and plants" | "Code of others" => kit.heading(ui, line),
+                "" => ui.add_space(8.0),
+                _ => drop(kit.text(ui, line, SMALL, TEXT, Weight::Regular)),
+            }
         }
     });
     Next::Stay
@@ -328,7 +344,22 @@ fn turn(ui: &mut Ui, kit: &Kit, knob: &Knob, now: &mut Value) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::KEYS;
+    use super::{KEYS, THIRD_PARTY};
+
+    /// Epic's licence gives the words.
+    #[test]
+    fn the_engine_is_named_as_its_licence_asks() {
+        let words: serde_json::Value = serde_json::from_str(include_str!("../../text/settings.json")).unwrap();
+        let notice = words["settings.credits.unreal"].as_str().unwrap();
+        assert!(notice.starts_with("Factory fighter uses Unreal® Engine. Unreal® is a trademark or registered"));
+        assert!(notice.ends_with("Epic Games, Inc. in the United States of America and elsewhere."));
+        let copyright = words["settings.credits.unreal_copyright"].as_str().unwrap();
+        assert!(copyright.starts_with("Unreal® Engine, Copyright 1998 – 20"));
+        assert!(copyright.ends_with(", Epic Games, Inc. All rights reserved."));
+        for needed in ["egui ", "rustls ", "Licence: MIT", "Licence: Apache-2.0", "zstd"] {
+            assert!(THIRD_PARTY.contains(needed), "{needed} is missing: run tools/credits/third_party.py");
+        }
+    }
 
     /// An action of the engine that has no row can't be given another key, and it still moves
     /// when another action takes its key.
