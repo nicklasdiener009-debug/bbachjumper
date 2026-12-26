@@ -42,3 +42,5 @@
 **2026-12-24, every defence rings its own alarm.** Geese, dogs and the clockwork guard had rung the hub bell, and spike bed, snare and portcullis a tripwire. Each is now told apart by what stands there, another's bare hands are heard winding up, and rain that falls as snow is silent.
 
 **2026-12-26, raiders hear how their raid went.** The won or lost cue plays when the raid's report comes in: won if anything came home. A team that was raided in the same hour keeps the defender's cue only.
+
+**2026-12-26, no beeping.** The person heard "weird beeping". Signals made of pure sine tones are now played by the recorded instruments (psaltery, dulcimer, lute, bell), and the whistling birds, which are nearly pure tones too, are quieter and half as frequent until recorded animals replace them.

@@ -203,6 +203,10 @@ impl RaidHud {
             if text_of(&r[side]).is_empty() && !yes(&r[far]) {
                 continue;
             }
+            // Who it was, before what they took.
+            if key == "lost" && !text_of(&r[side]).is_empty() {
+                lines.push((w.with("raid.over.by", &[("names", text_of(&r[side]))]), TEXT));
+            }
             let goods = goods(kit, &r[key]);
             lines.push(match goods.is_empty() {
                 true => (w.say(&format!("raid.over.{key}_none")), if key == "lost" { GOLD } else { SOFT }),

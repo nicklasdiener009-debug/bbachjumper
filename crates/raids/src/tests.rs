@@ -1312,3 +1312,34 @@ fn whoever_was_never_let_in_over_there_earns_nothing_for_their_team() {
     assert_eq!(r.bonus_left(US), None);
     assert!(r.late().is_empty());
 }
+
+/// Somebody who plays alone.
+struct Alone;
+impl People for Alone {
+    fn active(&self, _: TeamId) -> u8 {
+        1
+    }
+    fn online(&self, _: TeamId) -> u8 {
+        1
+    }
+    fn is_online(&self, player: PlayerId, team: TeamId) -> bool {
+        member(team, 0) == player
+    }
+}
+
+#[test]
+fn a_bigger_team_carries_no_more_from_somebody_alone_and_they_are_back_sooner() {
+    let mut r = signed();
+    r.open(rules(), START, opening(RAID, Side::Raided {}), &Alone).unwrap();
+    let sack = rules().sack_value[2];
+    r.admit(START, RAID, raider(0)).unwrap();
+    r.fill_sack(rules(), START, raider(0), US, sack - 10, true).unwrap();
+    r.leave(rules(), START, raider(0)).unwrap();
+    // One at a time may be there, so they take turns. Together it is one sackful.
+    r.admit(START, RAID, raider(1)).unwrap();
+    assert_eq!(r.room_in_sack(rules(), raider(1)), 10);
+    assert_eq!(r.fill_sack(rules(), START, raider(1), US, 11, true), Err(Refusal::NoRoom {}));
+    r.fill_sack(rules(), START, raider(1), US, 10, true).unwrap();
+    assert_eq!(r.back_on_feet(rules(), START, US), START + rules().defender_out / 2);
+    assert_eq!(raided().back_on_feet(rules(), START, US), START + rules().defender_out);
+}

@@ -1,4 +1,5 @@
-//! The land as an engraved plate: hills lit from the north-west, contour lines of brass, dark water.
+//! The land as a surveyor's drawing: hills lit from the north-west, fine contour lines on dark
+//! ground, darker water.
 //! It is painted in a thread of its own, so the game goes on while a new part is made.
 
 use egui::{Color32, ColorImage};
@@ -7,25 +8,27 @@ use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-/// What the ground is made of, by the numbers of the map pack.
+/// What the ground is made of, by the numbers of the map pack. All of it dark and quiet: the lines
+/// draw the land.
 const GROUND: [[f32; 3]; 12] = [
-    [58.0, 56.0, 38.0],    // grass
-    [45.0, 49.0, 35.0],    // forest
-    [66.0, 54.0, 42.0],    // heath
-    [68.0, 64.0, 58.0],    // rock
-    [84.0, 74.0, 54.0],    // sand
-    [142.0, 114.0, 72.0],  // road
-    [34.0, 44.0, 47.0],    // bed
-    [42.0, 45.0, 38.0],    // marsh
-    [70.0, 58.0, 44.0],    // flowers
-    [92.0, 88.0, 78.0],    // pale rock
-    [73.0, 55.0, 43.0],    // red rock
-    [128.0, 128.0, 122.0], // snow
+    [34.0, 33.0, 25.0],   // grass
+    [27.0, 30.0, 23.0],   // forest
+    [40.0, 33.0, 27.0],   // heath
+    [44.0, 42.0, 38.0],   // rock
+    [55.0, 49.0, 37.0],   // sand
+    [116.0, 100.0, 74.0], // road
+    [24.0, 30.0, 32.0],   // bed
+    [29.0, 31.0, 26.0],   // marsh
+    [43.0, 36.0, 29.0],   // flowers
+    [62.0, 59.0, 52.0],   // pale rock
+    [47.0, 35.0, 29.0],   // red rock
+    [98.0, 98.0, 94.0],   // snow
 ];
-const WATER: [f32; 3] = [23.0, 36.0, 42.0];
-const LINE: [f32; 3] = [181.0, 150.0, 102.0];
+const WATER: [f32; 3] = [15.0, 23.0, 27.0];
+/// Contour lines and shores, as with a fine pen.
+const LINE: [f32; 3] = [208.0, 196.0, 170.0];
 /// Beyond the edge.
-const NOTHING: Color32 = Color32::from_rgb(16, 15, 13);
+const NOTHING: Color32 = Color32::from_rgb(17, 14, 11);
 
 /// One point of the land.
 #[derive(Clone, Copy, Debug, Default)]
@@ -111,7 +114,7 @@ fn colour(spot: &Spot, around: [Spot; 4], pixel: f32, every: f32, steep: f32) ->
     let away = (spot.height - near * every).abs() / slope / pixel;
     // On flat land and where lines would run together there are none.
     let clear = ((every / slope / pixel - 2.5) / 4.0).clamp(0.0, 1.0) * (slope / 0.02).min(1.0);
-    let strong = if near.rem_euclid(5.0) == 0.0 { 0.5 } else { 0.27 };
+    let strong = if near.rem_euclid(5.0) == 0.0 { 0.55 } else { 0.3 };
     mix(ground, LINE, (1.1 - away).clamp(0.0, 1.0) * clear * strong)
 }
 

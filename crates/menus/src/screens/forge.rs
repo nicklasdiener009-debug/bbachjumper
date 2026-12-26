@@ -165,7 +165,7 @@ fn split(line: Rect, n: usize, of: usize) -> Rect {
 fn title(ui: &Ui, kit: &Kit, room: &mut Rect, key: &str) {
     let head = cut_top(room, 20.0);
     kit.write(ui.painter(), head.min, Align2::LEFT_TOP, &kit.say(key), 17.0, HEAD, Weight::Bold);
-    crate::fine::rod(ui.painter(), head.min + vec2(0.0, 22.0), head.width() - 4.0);
+    crate::measured::rule(ui.painter(), head.min + vec2(0.0, 22.0), head.width() - 4.0, 1, -4.0, 0.45, false);
 }
 
 /// A line of cards that say what they take, or only their name. Says which was pressed and which the pointer is on.

@@ -120,10 +120,12 @@ impl Door for Real<'_> {
         }
         let mut screens = self.known.screens.borrow_mut();
         let asked = if question["ask"] == "lesson" { screens.lesson_machines() } else { BTreeSet::new() };
+        // The look that the menus take every few seconds must not be felt: only what it keeps is worked out.
+        let record = question["for"] == "record";
         match question["ask"].as_str() {
             Some("land") => screens.game.land = land(self.client),
-            Some("map") => screens.game.around = around(self.client),
-            Some("factory") => {
+            Some("map") if !record => screens.game.around = around(self.client),
+            Some("factory") if !record => {
                 screens.game.around = around(self.client);
                 screens.game.noise = factory_noise(self.client);
             }
@@ -164,7 +166,7 @@ impl Door for Real<'_> {
             answer["shown"] = question["show"].as_array().into_iter().flatten().map(one).collect();
             answer["held"] = json!(like(self.client.shown_held()));
         }
-        if question["ask"] == "factory" {
+        if question["ask"] == "factory" && !record {
             answer["roots"] = glance::roots(self.client);
         }
         if question["ask"] == "machine" {

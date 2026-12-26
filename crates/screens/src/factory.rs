@@ -42,7 +42,8 @@ fn way(from: (f64, f64), to: [f64; 2]) -> (f64, u8) {
 }
 
 impl Screens {
-    pub(crate) fn factory(&self) -> Value {
+    /// `record`: only what the menus keep count of, without the page.
+    pub(crate) fn factory(&self, record: bool) -> Value {
         let mut flows = BTreeMap::<String, Flow>::new();
         let mut troubles = BTreeMap::<_, Trouble>::new();
         let mut groups = BTreeMap::<(&str, &str), Group>::new();
@@ -103,6 +104,9 @@ impl Screens {
                 flow.could_use += input.per_min;
                 flow.used += if runs { input.per_min } else { 0.0 };
             }
+        }
+        if record {
+            return json!({"each": each, "force_used_kw": force_used, "force_given_kw": force_given});
         }
         // What is missing most comes first. Something that is only used comes from elsewhere.
         let short = |f: &Flow| if f.could_make > 0.0 { (f.could_use - f.could_make).max(0.0) } else { 0.0 };

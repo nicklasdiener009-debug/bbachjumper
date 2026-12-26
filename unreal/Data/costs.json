@@ -138,6 +138,29 @@
 				{"name": "next shape from half as far", "set": {"r.StaticMeshLODDistanceScale": 2}},
 				{"name": "only the farthest shapes", "set": {"r.ForceLOD": 3}}
 			]
+		} },
+		"pc": { "map": "client/world/maps/world.ffmap", "prepare": "factory.json", "settle": 20, "measure": 20, "views": [
+			{ "name": "pc-hearth", "player": true, "eye": [1, 1, -1], "on": [6, 1, -9] },
+			{ "name": "pc-wood", "eye": [1802, 117, -2030], "on": [1780, 116, -2060] },
+			{ "name": "pc-meadow", "eye": [-137.0, 43.9, -2413.0], "on": [-110.0, 44.0, -2395.0] },
+			{ "name": "pc-woods", "eye": [-304.1, 44.1, -2169.0], "on": [-271.1, 43.9, -2141.0] },
+			{ "name": "pc-start", "eye": [1792.0, 115.9, -2040.0], "on": [1800.0, 113.5, -2012.0] }
+		], "steps": {
+			"from": "high", "also": {},
+			"sets": [
+				{ "name": "as it is", "set": {} },
+				{ "name": "fewer pixels", "set": { "r.ScreenPercentage": 85 } },
+				{ "name": "simpler smoothing of edges", "set": { "sg.AntiAliasingQuality": 1 } },
+				{ "name": "bounced light and reflections of the middle level", "set": { "sg.GlobalIlluminationQuality": 1, "sg.ReflectionQuality": 1 } },
+				{ "name": "shadows of the low level", "set": { "sg.ShadowQuality": 1 } },
+				{ "name": "effects lower", "set": { "sg.EffectsQuality": 1 } },
+				{ "name": "after-effects lower", "set": { "sg.PostProcessQuality": 2 } },
+				{ "name": "plants stand still", "set": { "ff.Land.Wind": 0 } },
+				{ "name": "small plants without shadows", "set": { "ff.Land.PlantShadows": 0 } },
+				{ "name": "plants end sooner", "set": { "ff.Land.Reach": 0.7 } },
+				{ "name": "fewer plants", "set": { "ff.Land.Plants": 0.7 } },
+				{ "name": "plants simpler sooner", "set": { "foliage.LODDistanceScale": 0.67 } }
+			]
 		} }
 	}
 }

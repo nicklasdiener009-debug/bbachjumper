@@ -121,8 +121,13 @@ impl Raid {
         };
         // One turn is an hour, as on a clock.
         let left = num(&r[if phase == "running" { "ends_s" } else { "starts_s" }]) / 3600.0;
-        fine::dial(p, on.left_center() + vec2(38.0, 0.0), 17.0, 3.5, left as f32, GOLD);
-        kit.write(p, on.left_center() + vec2(78.0, 0.0), Align2::LEFT_CENTER, &big, BIG, HEAD, Weight::Bold);
+        // Without an hour that is coming there is nothing to measure.
+        let mut from = 18.0;
+        if num(&r["starts_s"]) > 0.0 || phase == "running" {
+            fine::dial(p, on.left_center() + vec2(38.0, -8.0), 22.0, 3.5, left as f32, GOLD);
+            from = 78.0;
+        }
+        kit.write(p, on.left_center() + vec2(from, 0.0), Align2::LEFT_CENTER, &big, BIG, HEAD, Weight::Bold);
         let signed = matches!(phase, "signed" | "running");
         let at = on.right_center() - vec2(18.0, 0.0);
         let wide = kit.write(p, at, Align2::RIGHT_CENTER, &small, BODY, TEXT, Weight::Medium);

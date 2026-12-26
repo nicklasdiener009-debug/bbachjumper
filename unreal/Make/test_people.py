@@ -358,6 +358,10 @@ class People(unittest.TestCase):
     def test_what_is_told_becomes_work(self):
         self.assertEqual(self.ran("doings").returncode, 0)
 
+    def test_plates_come_off_and_lie_flat(self):
+        done = self.ran("shed")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
     def test_broken_files_are_refused(self):
         whole, made = self.file.read_bytes(), clips()
         idle = made["idle"]
@@ -535,6 +539,16 @@ class Files(unittest.TestCase):
             turn.write(pack / "worker_1.glb", {"nodes": [{"name": n} for n in NAMES[1:]], "skins": [{"joints": list(range(len(NAMES) - 1))}]}, b"")
             with self.assertRaisesRegex(ValueError, "worker_1.*root"):
                 people_files.make(pack, target)
+
+    def test_bones_are_known_however_the_engine_spells_them(self):
+        """A packaged game keeps one spelling of a name for everybody: "head" is "Head" there."""
+        beasts = (SOURCE / "FFBeast.cpp").read_text()
+        names = re.findall(r'"(\w+)"', re.search(r"TrunkNames\[Trunks\] = \{(.*?)\}", beasts)[1])
+        self.assertIn("head", names)
+        self.assertEqual([n for n in names + NAMES if n != n.lower()], [])
+        raw = [f"{file.name}: {line.strip()}" for file in (UNREAL / "Source").rglob("*.cpp") for line in file.read_text(encoding="utf-8").splitlines()
+               if re.search(r"GetBoneName\([^;]*ToString\(\)(?!\.ToLower)", line)]
+        self.assertEqual(raw, [])
 
 
 if __name__ == "__main__":
