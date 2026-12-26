@@ -223,7 +223,7 @@ impl World {
             return Err(Refusal::NoSuchThing {});
         }
         self.within_grasp(who, dam)?;
-        if u64::from(held) > self.number("dam_most_pct", 75) || held % SLUICE_STEP != 0 {
+        if u64::from(held) > self.number("dam_most_pct", 75) || !held.is_multiple_of(SLUICE_STEP) {
             return Err(Refusal::Invalid {});
         }
         if self.building.is_broken(dam) {

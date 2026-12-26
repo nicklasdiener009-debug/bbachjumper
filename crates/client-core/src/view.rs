@@ -785,7 +785,7 @@ impl View {
         if self.building.distance(&self.content, dam, self.walker.pos).is_none_or(|far| far > HAND_REACH_MM) {
             return Err(Refusal::TooFar {});
         }
-        if held > self.dam_most() || held % SLUICE_STEP != 0 {
+        if held > self.dam_most() || !held.is_multiple_of(SLUICE_STEP) {
             return Err(Refusal::Invalid {});
         }
         if self.building.is_broken(dam) {
