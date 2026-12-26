@@ -6,7 +6,8 @@ mod voices;
 use crate::draw::{state, Drawing, SHAFT};
 use alive::{toward, Alive};
 use ff_api::{
-    Box3, BuildKind, EntityId, Event, GearCode, HoundSign, PlayerCommand, PlayerId, RaiseSign, Solids, VeinSign,
+    Box3, BuildKind, DamSign, EntityId, Event, GearCode, HoundSign, PlayerCommand, PlayerId, RaiseSign, Solids,
+    VeinSign,
 };
 use ff_base::Pos;
 use ff_client_core::c::{FfBlow, FfDoor, FfNote};
@@ -935,6 +936,15 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                         RaiseSign::Stands {} => "Stands",
                     };
                     return Some((format!("RaiseSign.{sign}"), 0, Some(metres(&pos))));
+                }
+                Event::Dam { dam, sign, .. } => {
+                    let sign = match sign {
+                        DamSign::Set { .. } => "Set",
+                        DamSign::Forced { .. } => "Forced",
+                        DamSign::Broken {} => "Broken",
+                        DamSign::Drier { .. } => "Drier",
+                    };
+                    return Some((format!("DamSign.{sign}"), 0, place(client, dam)));
                 }
                 Event::Vein { entity, sign } => {
                     let sign = match sign {

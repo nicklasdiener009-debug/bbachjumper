@@ -304,6 +304,7 @@ STRUCT = {  # kind, stage, health, pieces a day from the Wall Store. Building pi
  "flood_gate": ("Flood Gate","support",1,(440,220,160),200,"10 oak_log, 20 plank, 10 nail",{},"Fills by itself beside clay, sand, tin, gold or amber. Open it, and the flood washes the vein out."),
  "log_slide": ("Log Slide","support",1,(220,160,600),200,"10 oak_log, 10 plank",{},"Lets the logs you carry go down the river."),
  "log_boom": ("Log Boom","support",1,(800,80,120),200,"8 oak_log, 8 nail",{},"Catches the logs that come down the river."),
+ "mill_dam": ("Mill Dam","support",1,(900,350,300),2000,"6 timber_frame, 20 cut_stone, 40 brick, 4 iron_axle",{},"Holds a river back: the wheels in its pond turn harder, everybody's below get less."),
  "sounding_stake": ("Sounding Stake","support",1,(30,150,30),50,"1 plank, 1 peg",{},"Rings how far off the heart of a vein lies."),
  "bench": ("Bench","decoration",1,(180,100,60),100,"3 plank, 4 peg",{},""),
  "trestle_table": ("Trestle Table","decoration",1,(220,110,100),100,"4 plank, 4 peg",{},""),

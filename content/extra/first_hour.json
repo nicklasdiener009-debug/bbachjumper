@@ -703,6 +703,9 @@
     ],
     "transports": [
      "gearbox_1"
+    ],
+    "structures": [
+     "mill_dam"
     ]
    },
    "tasks": [
@@ -5105,6 +5108,7 @@
    "lamp_post",
    "log_boom",
    "log_slide",
+   "mill_dam",
    "name_board",
    "palisade",
    "pennant_line",

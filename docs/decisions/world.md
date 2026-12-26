@@ -220,3 +220,11 @@ from dark at the root to light at the tip, turf is denser near by, and clover, m
 ground between, up to 30 m and never higher than a hand. All of it is drawn with Nanite and reads no picture.
 
 2026-12-26, mines under the homes. Each home site has a mine truly below it: three levels of 60 by 44 m, 30, 56 and 82 m down, joined by one shaft (`crates/terrain/src/mine.rs`). Fixed galleries, no free digging. The land stays a height map; `Ground::floor`, `storey`, `hollow` and `shaft` tell walking, building, fights and the preview that somebody is below it. The use key at the shaft rides the cage (the `Exit` command, so no new message): from the land or the east half down, from the west half up. Nothing new is needed to carry things: a bucket elevator, shaft or pipe whose two ports stand at the shaft on different levels runs straight through it, at any depth up to 200 m; belts can't. Veins are balance data (`mine_vein_<level>_<resource>`): 150, 200 and 300 percent; level 2 wants a machine of at least `mine_level_2_rate` a minute, level 3 one that lifts its water (the Deep Shaft, so pumps). The veins come after those of the map pack, so old saves keep their numbers. Left out: air and bellows, a chore without a choice. Anybody can ride down, so raiders can too.
+
+**2026-12-26. Rivers are shared: the Mill Dam.** A dam holds back up to 75 percent of its river. Every team's water wheels
+below get that much less, fading to nothing 2500 m down as brooks flow in, and wheels within 250 m above it get more for
+the still pond. Which way is "down" comes from the fall of the water's surface, so flat water has no below. Another team
+may only open a dam to nothing, only while one of its own wheels loses by it, and then it stays open for 10 minutes;
+raiders can also break it. While the walls of the dam's team may not be changed because of a raid, the owner can't raise
+it, but opening is always allowed. A broken dam holds nothing and keeps its setting until it is repaired. It is set with
+the keys that raise and lower what is in the hand, looked at with empty hands, so that no engine code was needed.

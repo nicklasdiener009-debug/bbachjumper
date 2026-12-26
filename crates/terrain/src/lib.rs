@@ -218,16 +218,73 @@ impl Map {
         near.min_by_key(|(id, d)| (flat(d), *id)).map(|(id, _)| id)
     }
 
-    /// A Log Slide and a Log Boom need water beside them; anything else may stand here.
+    /// A Log Slide, a Log Boom and a Mill Dam need water beside them; anything else may stand here.
     pub fn has_its_river(&self, content: &Content, kind: &BuildKind, at: Pos) -> bool {
         let BuildKind::Structure { id } = *kind else { return true };
-        let works = content.structure(id).is_some_and(|s| ["log_slide", "log_boom"].contains(&s.id.as_str()));
+        let works =
+            content.structure(id).is_some_and(|s| ["log_slide", "log_boom", "mill_dam"].contains(&s.id.as_str()));
         !works || river_points(at).any(|p| self.river_level(p).is_some())
     }
 
     /// How high the water stands at a point of the river grid.
     pub fn river_level(&self, (x, z): (i32, i32)) -> Option<i32> {
         self.pack.land.water(x.checked_mul(RIVER_GRID_MM)?, z.checked_mul(RIVER_GRID_MM)?)
+    }
+
+    /// The point of the river that something at this place stands in: the nearest water, so that a place between two
+    /// streams always means the same one.
+    pub fn water_beside(&self, at: Pos) -> Option<(i32, i32)> {
+        let (x, z) = river_point(at);
+        let wet = river_points(at).filter(|s| self.river_level(*s).is_some());
+        wet.min_by_key(|s| ((s.0 - x).abs() + (s.1 - z).abs(), *s))
+    }
+
+    /// The points of the water within `most_mm` of the river beside `from`, each with how far along the water it
+    /// is: the way the water goes (as `down_river`), or `up` against it.
+    pub fn water_along(&self, from: Pos, most_mm: u64, up: bool) -> BTreeMap<(i32, i32), u64> {
+        let mut known = BTreeMap::new();
+        let Some(start) = self.water_beside(from) else { return known };
+        known.insert(start, 0);
+        // Each with how far it is and the lowest level on the way there, or the highest against the stream.
+        let mut open = VecDeque::from([(start, 0, if up { i32::MIN } else { i32::MAX })]);
+        while let Some((here, far, edge)) = open.pop_front() {
+            let next_far = far + RIVER_GRID_MM as u64;
+            let Some(now) = self.river_level(here).filter(|_| known.len() < MOST_LOOKED) else { continue };
+            let edge = if up { edge.max(now) } else { edge.min(now) };
+            if next_far > most_mm {
+                continue;
+            }
+            for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let next = (here.0 + dx, here.1 + dz);
+                let goes = self.river_level(next).is_some_and(|l| {
+                    if up {
+                        l >= edge.saturating_sub(LEVEL_MM)
+                    } else {
+                        l <= edge.saturating_add(LEVEL_MM)
+                    }
+                });
+                if goes && !known.contains_key(&next) {
+                    known.insert(next, next_far);
+                    open.push_back((next, next_far, edge));
+                }
+            }
+        }
+        known
+    }
+
+    /// How high the river beside this place stands, and how far along it the water first gets lower, or
+    /// `u64::MAX` where it never does. Of two places on water of one level, the one with more of it left is
+    /// upstream.
+    pub fn water_fall(&self, from: Pos) -> Option<(i32, u64)> {
+        let level = self.river_level(self.water_beside(from)?)?;
+        let lower = |p| self.river_level(p).is_some_and(|l| l < level.saturating_sub(LEVEL_MM));
+        let far = self.down_river(from, lower).map_or(u64::MAX, |way| (way.len() as u64 - 1) * RIVER_GRID_MM as u64);
+        Some((level, far))
+    }
+
+    /// Whether two levels of a river are one, as `down_river` sees them.
+    pub fn same_level(a: i32, b: i32) -> bool {
+        a.abs_diff(b) <= LEVEL_MM as u32
     }
 
     /// The way of the water from the river beside this place to the first point that `ends` it, over neighbouring

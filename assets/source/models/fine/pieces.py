@@ -336,6 +336,61 @@ def log_boom():
         rod("oak_dark", (-1.7 + y, y, .15), (1.3 + y, y * 1.05, .15), .14, 14)
 
 
+def mill_dam():
+    """A dam across a river: ends of cut stone, a wall of planks between heavy posts, three gates that racks and wheels
+    lift, and a plank way with a rail over all of it."""
+    from kit import box, lathe, rod
+    from mathutils import Matrix
+    rng = random.Random(7)
+    for side in (-1, 1):                                                          # the ends, in courses that step in
+        for row in range(7):
+            low, deep, long = row * .40, 2.72 - row * .13, .98 - row * .02
+            joint = -.22 + .44 * rng.random() + (.15 if row % 2 else 0)
+            for a, b in ((-deep / 2, joint - .012), (joint + .012, deep / 2)):
+                box("stone_cut", (long, b - a, .385), (side * (4.48 - long / 2), (a + b) / 2, low + .195), edge=.03)
+        box("stone_cut", (1.12, 2.02, .14), (side * 3.93, 0, 2.87), edge=.03)
+    posts = (-3.36, -2.24, -.80, .80, 2.24, 3.36)
+    for x in posts:
+        box("oak_dark", (.26, .30, 3.02), (x, 0, 1.51), edge=.025)
+        rod("oak_dark", (x, 1.32, .10), (x, .12, 1.95), .085, 12)                 # struts on both sides: it stands in any stream
+        rod("oak_dark", (x, -1.32, .10), (x, -.12, 1.60), .085, 12)
+        for z in (.55, 2.05):
+            box("iron_forged", (.285, .325, .07), (x, 0, z), edge=.006)
+    for y in (-1.30, 0, 1.30):                                                    # sills
+        box("oak_dark", (7.0, .22, .18), (0, y, .09), edge=.02)
+    gates = ((-1.52, .30), (0, .52), (1.52, .20))                                 # where, and how far it is lifted
+    for x, wide in ((-2.80, .86), (2.80, .86)):                                   # planks that stay
+        for k in range(8):
+            box("oak", (wide, .085, .262), (x, .01 * (k % 2), .31 + k * .27), edge=.010)
+    for x, up in gates:
+        for k in range(6):
+            box("oak", (1.16, .080, .262), (x, -.03, .20 + up + k * .27), edge=.010)
+        for q in (-.36, .36):
+            box("iron_forged", (.09, .025, 1.56), (x + q, .025, .20 + up + .68), edge=.005)
+        box("iron_forged", (.09, .07, 1.60), (x, -.03, 2.32 + up), edge=.005)     # the rack, and its teeth
+        for k in range(14):
+            box("iron_forged", (.045, .055, .045), (x + .06, -.03, 1.66 + up + k * .105), edge=.004)
+        # The wheel that lifts it, on an axle over the way.
+        rod("iron_forged", (x + .13, -.42, 2.92), (x + .13, .16, 2.92), .030, 12)
+        for k in range(3):
+            a = k * math.pi / 3 + x
+            rod("oak", (x + .13 - .27 * math.cos(a), -.40, 2.92 - .27 * math.sin(a)), (x + .13 + .27 * math.cos(a), -.40, 2.92 + .27 * math.sin(a)), .020, 8)
+        lathe("iron_forged", [(.235, -.022), (.265, -.022), (.265, .022), (.235, .022)], (x + .13, -.40, 2.92),
+              Matrix.Rotation(pi / 2, 4, "X"), 26)
+    box("oak_dark", (6.9, .20, .22), (0, 0, 2.60), edge=.02)                      # the beam over the gates
+    for k in range(27):                                                           # the way
+        box("oak", (.245, .84, .05), (-3.38 + k * .26, .56, 2.62 + .004 * (k % 3)), edge=.007)
+    for x in posts:
+        box("oak_dark", (.10, .98, .12), (x, .50, 2.53), edge=.012)
+        rod("oak", (x, .92, 2.60), (x, .92, 3.42), .042, 10)
+    rod("oak", (-3.5, .92, 3.40), (3.5, .92, 3.40), .044, 12)
+    rod("rope", (-3.4, .92, 3.05), (3.4, .92, 3.05), .018, 8)
+    for x, _ in gates:                                                            # aprons for the fall, one a side
+        for k in range(5):
+            for y in (.72, -.72):
+                box("oak", (.22, .98, .05), (x - .47 + k * .235, y, .205), edge=.006)
+
+
 def raising_crane():
     """A mast on crossed sills with a treadwheel at its foot, a jib with a stay, and a rope with a hook."""
     import math
@@ -372,7 +427,7 @@ PIECES = {
     **importlib.import_module("places").PIECES,
     **{name: _defence(name) for name in ("battlement", "snare", "spike_bed")},
     "raising_crane": raising_crane,
-    "flood_gate": flood_gate, "log_slide": log_slide, "log_boom": log_boom,
+    "flood_gate": flood_gate, "log_slide": log_slide, "log_boom": log_boom, "mill_dam": mill_dam,
     **{name: _clock(name.removeprefix("great_clock_")) for name in CLOCK},
     "rail_track": rail_track, "stock_pen": lambda: importlib.import_module("stock_pen.body").make(),
     **{name: _keepsake(name) for name in ("keepsake_house", "fountain", "street_clock", "founders_statue", "great_orrery")},

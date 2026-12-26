@@ -167,6 +167,7 @@ impl Door for Real<'_> {
         }
         if question["ask"] == "machine" {
             answer["why"] = entity(question).map_or(Value::Null, |e| glance::why(self.client, e));
+            answer["river"] = entity(question).map_or(Value::Null, |e| glance::river(self.client, e));
             fit_to_this_world(&mut answer, self.client, entity(question));
             if answer["machine"] == GATE {
                 answer["gate"] = gate(self.client);

@@ -155,6 +155,9 @@ wire_enum! {
         103 Felled { by: PlayerId, pos: Pos, turn: u8 },
         /// To a team: what happens where it works a vein with fire, or looks for its heart.
         104 Vein { entity: EntityId, sign: VeinSign },
+        /// About a Mill Dam: to its team, and to a team it takes water from or that breaks it. `owner` is whose
+        /// it is.
+        115 Dam { dam: EntityId, owner: TeamId, sign: DamSign },
         /// To a team: how the raising of something goes on. `pos` is the middle of its floor.
         108 Raised { entity: EntityId, pos: Pos, sign: RaiseSign },
         /// To a team: a clockwork hound of theirs.
@@ -186,6 +189,20 @@ wire_enum! {
         3 Hammered { left: u8 },
         /// It stands, with the same id.
         4 Stands {},
+    }
+}
+
+wire_enum! {
+    #[derive(Copy)]
+    pub enum DamSign {
+        /// Its team has set it to hold this much.
+        1 Set { held: u8 },
+        /// `by` has forced it open.
+        2 Forced { by: TeamId },
+        /// Raiders have broken it: it holds nothing until it stands again.
+        3 Broken {},
+        /// To a team one of whose wheels has begun to lose more than a tenth: so much, mostly to `owner`.
+        4 Drier { lost: u8 },
     }
 }
 

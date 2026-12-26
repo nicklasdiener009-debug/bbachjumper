@@ -1423,6 +1423,8 @@ impl FfClient {
                 Event::OrderNews { .. } => return,
                 // So is what a fire or a stake at a vein says.
                 Event::Vein { .. } => return,
+                // The screens and news tell of dams.
+                Event::Dam { .. } => return,
                 // And what is heard while something is being raised.
                 Event::Raised { .. } => return,
                 // The picture shows what a hound does.

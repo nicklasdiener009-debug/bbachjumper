@@ -13,7 +13,7 @@ Stone and Lime | 120 cut_stone, 100 wet_brick, 100 plank | quicklime, brick, cla
 Joinery | 200 plank, 200 nail, 60 brick | mortar, cog_wheel, pulley, timber_frame | joiner_bench |
 Splitting and Joining | 50 cog_wheel, 100 iron_strap, 100 plank | | storehouse | splitter, merger, lift_1
 Weaving | 50 timber_frame, 150 linen_thread, 60 copper_bar | linen_cloth, woven_belting, copper_foil | weaving_shed, banner, pennant_line |
-Water Wheels | 60 cog_wheel, 60 pulley, 200 brick | iron_axle, gear_shaft, belt_roller, fodder, barley_bread, barley_pottage | water_wheel | gearbox_1
+Water Wheels | 60 cog_wheel, 60 pulley, 200 brick | iron_axle, gear_shaft, belt_roller, fodder, barley_bread, barley_pottage | water_wheel, mill_dam | gearbox_1
 Into the Saddle | 40 linen_cloth, 60 rope, 60 fodder | | stud_fold | riding_horse, skiff
 Strong Frames | 80 timber_frame, 400 nail, 200 iron_strap | iron_fitting, braced_frame | |
 Faster Belts | 60 belt_roller, 60 linen_cloth, 40 braced_frame | | | belt_2, lift_2
