@@ -1636,8 +1636,19 @@ pub unsafe extern "C" fn ff_close(client: *mut FfClient) {
 #[no_mangle]
 pub unsafe extern "C" fn ff_send(client: *mut FfClient, wish: *const FfWish) -> u32 {
     unsafe {
-        // choosing another flask changes nothing in the world, so it is no command
-        let next = read_sized(wish, offset_of!(FfWish, items)).is_some_and(|w| (w.what, w.on) == (99, 2));
+        // choosing another flask changes nothing in the world, so it is no command; what a gear key asks for follows
+        // from what is worn and looked at
+        let small = read_sized(wish, offset_of!(FfWish, items)).map(|w| (w.what, w.on));
+        let next = small == Some((99, 2));
+        if let Some((101, on)) = small {
+            return with(client, 0, |c| match on {
+                0 => c.client.wind_key(),
+                1 => c.client.loose_key(),
+                2 => c.client.arm_key(),
+                3 => c.client.arm_next_head(),
+                _ => 0,
+            });
+        }
         with(client, 0, |c| match command(&c.client, wish).filter(|_| !next) {
             None if next => {
                 c.client.next_flask();
@@ -1647,19 +1658,6 @@ pub unsafe extern "C" fn ff_send(client: *mut FfClient, wish: *const FfWish) -> 
             Some(command) if c.feel.take(&command) => 0,
             Some(command) => c.client.send(command),
             None => 0,
-        })
-    }
-}
-
-/// # Safety
-/// See the header.
-#[no_mangle]
-pub unsafe extern "C" fn ff_gear_key(client: *mut FfClient, key: i32) -> u32 {
-    unsafe {
-        with(client, 0, |c| match key {
-            0 => c.client.wind_key(),
-            1 => c.client.loose_key(),
-            _ => 0,
         })
     }
 }

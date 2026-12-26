@@ -61,6 +61,8 @@ public:
 	void UseSkill(UFFLinkSubsystem& Game);
 	/** How: 0 throws the chosen flask, 1 lays it, 2 chooses the next one. */
 	void Flask(UFFLinkSubsystem& Game, uint32 How);
+	/** Which: 0 winds, 1 lets the spring go, 2 is the tool arm, 3 changes its head. */
+	void GearKey(UFFLinkSubsystem& Game, uint32 Which);
 
 	/// Takes something in hand, with the words of the menus: "machine", "junction", "structure",
 	/// "line" or "remove", and the id. Anything else empties the hands.

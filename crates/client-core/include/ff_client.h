@@ -120,6 +120,9 @@ enum {
     FF_USE_SKILL = 86,    /* the skill that fits what the player is doing; the server chooses */
     FF_FLASK = 99,        /* the chosen flask: on 0 throws it where the player looks, 1 lays it at the feet,
                            * 2 chooses the next one */
+    FF_GEAR_KEY = 101,    /* a key of gear: on 0 winds the worn spring that needs it most or stops winding, 1 lets
+                           * go of the gauntlet, else of the greaves, 2 is what the head of the tool arm does with what
+                           * is looked at, or lets go, 3 changes the head */
     FF_LOOK = 58,         /* amount (as FfMe.look): how to look from now on */
     FF_TREAT = 60         /* id (item: a bandage and the like), amount (the part of the body: 0 head, chest, belly,
                            * left arm, right arm, left leg, 6 right leg). A step, a blow or a drawn sword ends it */
@@ -1115,9 +1118,6 @@ uint32_t ff_send(FfClient *client, const FfWish *wish);
  * it when it changes; it holds until the next one. Beyond 90 it counts as 90. Gives 0 and changes
  * nothing when it is no number or endless, else 1. */
 int32_t ff_look_up(FfClient *client, float degrees);
-/* A key of gear: 0 winds the worn spring that needs it most, or stops winding; 1 lets go of the
- * gauntlet, else of the greaves. Gives the number of the wish as ff_send does, or 0 for nothing. */
-uint32_t ff_gear_key(FfClient *client, int32_t key);
 /* Would it succeed right now? Writes up to `room` parts of the cost and their number. For
  * something to build the cost is also there when it is refused, if it is known. */
 int32_t ff_can(FfClient *client, const FfWish *wish, FfStack *cost, size_t room, size_t *count);

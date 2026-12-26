@@ -54,6 +54,8 @@ namespace
 			{TEXT("eat"), EKeys::F2, TEXT("eat")},
 			{TEXT("use_skill"), EKeys::I},
 			{TEXT("throw_flask"), EKeys::Semicolon},
+			{TEXT("wind_spring"), EKeys::Apostrophe},
+			{TEXT("tool_arm"), EKeys::Backslash},
 			{TEXT("photo"), EKeys::F9},
 		};
 	}
