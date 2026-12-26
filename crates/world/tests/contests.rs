@@ -13,8 +13,8 @@ fn a_contest_is_won_and_who_was_away_hears_of_it() {
     let mut c = easy_content(true);
     let log = c.find_item("oak_log").unwrap();
     c.stages.iter_mut().for_each(|s| s.delivery = vec![(log, 1)]);
-    // The easy content gives every unlock from the start: the prizes are to be won here.
-    c.unlocks.iter_mut().filter(|u| u.id.starts_with("prize_")).for_each(|u| u.how = How::Found);
+    // The easy content gives every unlock from the start: the drawings are to be won here.
+    c.unlocks.iter_mut().filter(|u| u.id.starts_with("find_")).for_each(|u| u.how = How::Found);
     c.machines.iter_mut().for_each(|m| m.power_w = 0);
     c.balance.insert("season_minutes".into(), 1);
     c.balance.insert("contest_bar_worth".into(), 1);
@@ -74,8 +74,12 @@ fn a_contest_is_won_and_who_was_away_hears_of_it() {
         events.extend(g.w.take_events());
         assert!(g.w.tick() < 1_000_000, "the season never ended");
     }
-    let prize = g.unlock("prize_champions_banner");
-    assert!(events.contains(&Event::ContestWon { team, item: plank, prize: Some(prize) }), "{events:?}");
+    let won = events.iter().find_map(|e| match e {
+        Event::ContestWon { team: t, item, prize } if (*t, *item) == (team, plank) => *prize,
+        _ => None,
+    });
+    let prize = won.expect("a drawing for the winner");
+    assert!(g.w.content().unlock(prize).unwrap().id.starts_with("find_"));
     assert!(g.w.progress().team(team).unwrap().unlocked().contains(&prize));
     assert!(!g.w.progress().team(TeamId(1)).unwrap().unlocked().contains(&prize));
     assert_eq!((g.w.contests_won(team), g.w.contests_won(TeamId(1))), (1, 0));

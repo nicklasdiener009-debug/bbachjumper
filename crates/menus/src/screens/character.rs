@@ -19,8 +19,6 @@ pub struct Character {
     /// Chosen here and not yet heard back, so that a quick second choice keeps the first.
     wished: Option<[u8; 8]>,
     parts: Value,
-    /// The team has won a season contest, so its players may wear gold.
-    champion: bool,
 }
 
 impl Character {
@@ -34,8 +32,7 @@ impl Character {
         self.parts = door.ask(&json!({"ask": "body"}))["parts"].take();
     }
 
-    pub fn show(&mut self, ui: &mut Ui, kit: &Kit, champion: bool) -> Next {
-        self.champion = champion;
+    pub fn show(&mut self, ui: &mut Ui, kit: &Kit) -> Next {
         let w = kit.window(ui, &kit.say("character.title"), vec2(1140.0, 676.0));
         let mut next = if w.closed { Next::Close } else { Next::Stay };
         let mut room = w.room;
@@ -73,9 +70,7 @@ impl Character {
         if BEARDED.contains(&self.look[3]) {
             row.faces("beard", 7, 0..4);
         }
-        // The champion's gold, the last of the dyes, shows once a season contest was won.
-        let gold = self.champion || self.look[2] as usize == DYE.len() - 1;
-        row.colours("dye", 2, &DYE[..DYE.len() - usize::from(!gold)]);
+        row.colours("dye", 2, &DYE);
         row.chosen
     }
 
@@ -151,7 +146,7 @@ impl Row<'_> {
     }
 
     fn colours(&mut self, name: &str, field: usize, colours: &[u32]) {
-        let step = ((self.wide - NAMES) / colours.len().max(6) as f32).min(48.0);
+        let step = ((self.wide - NAMES) / 6.0).min(48.0);
         let size = step - 12.0;
         let (label, from) = self.begin(name, size);
         for (i, colour) in (0..).zip(colours) {

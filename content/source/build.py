@@ -294,10 +294,6 @@ STRUCT = {  # kind, stage, health, pieces a day from the Wall Store. Building pi
  "street_clock": ("Street Clock","decoration",3,(120,420,120),600,"60 keepsake, 6 steel_frame, 2 gearbox",{},""),
  "founders_statue": ("Founder's Statue","decoration",4,(260,480,260),1500,"100 keepsake, 1 marble_statue, 24 cut_stone",{},""),
  "great_orrery": ("Great Orrery","decoration",4,(520,560,520),1500,"250 keepsake, 20 crucible_steel, 4 clock_movement",{},""),
- # Only won, in the season contests after the great clock runs: crates/world/src/seasons.rs.
- "champions_banner": ("Champion's Banner","decoration",5,(160,520,60),200,"2 timber_beam, 3 linen_cloth, 4 bronze_bar",{},""),
- "laurel_arch": ("Laurel Arch","decoration",5,(520,480,100),900,"40 cut_stone, 12 bronze_bar",{},""),
- "victory_column": ("Victory Column","decoration",5,(220,760,220),1500,"60 cut_stone, 20 bronze_bar, 1 marble_statue",{},""),
  # Copies what stands: crates/world/src/raising.rs.
  "raising_crane": ("Raising Crane","support",1,(300,600,300),500,"12 oak_log, 20 plank, 20 nail",{},"Sets up at once, near it, what the team has already raised by hand."),
  # Work a vein by hand, or a river: crates/world/src/veins.rs, river.rs.
@@ -392,9 +388,6 @@ for m, st in FINDS:
     unlocks.append({"id": "plan_"+m, "name": "Plan: "+MB[m]["name"], "stage": SID[st-1], "how": "found", "gives": g, "note": "Found on expeditions, before the milestone that also gives it. The factory still has to make the parts."})
 # The id is from when the hollow heart still built a machine of its own; saves and loot name it.
 unlocks.append({"id": "plan_false_heart", "name": "Plan: "+items["hollow_heart"]["name"], "stage": SID[4], "how": "found", "gives": {"recipes": ["hollow_heart"]}, "note": "Found on expeditions, before the milestone that also gives it. The factory makes it."})
-# In the order in which a team wins them.
-for p in ["champions_banner", "laurel_arch", "victory_column"]:
-    unlocks.append({"id": "prize_"+p, "name": "Prize: "+MB[p]["name"], "stage": SID[4], "how": "found", "gives": {"structures": [p]}, "note": "Won in a season contest after the great clock runs. Nothing else gives it."})
 for i,name,st in found: unlocks.append({"id":"find_"+i,"name":name,"stage":SID[st-1],"how":"found","gives":{"recipes":["alt_"+i]}})
 
 # Regions: a suggestion, not confirmed. regions.json has the switch and the deal.

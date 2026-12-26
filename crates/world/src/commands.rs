@@ -50,9 +50,6 @@ pub(crate) struct Going {
 
 const HOLLOW_HEART: &str = "hollow_heart";
 
-/// The place of the champion's gold among the dyes of a `Look`.
-const CHAMPIONS_DYE: u8 = 6;
-
 impl World {
     /// Carries out one command at the start of a step, or changes nothing. Gives the new player's number for `Join`.
     pub fn apply(&mut self, command: &Command) -> Result<Option<PlayerId>, Refusal> {
@@ -983,11 +980,6 @@ impl World {
     fn set_look(&mut self, player: PlayerId, look: Look) -> Result<(), Refusal> {
         if Look::from_bytes(look.bytes()).is_none() {
             return Err(Refusal::Invalid {});
-        }
-        // The champion's gold is worn only by a team that has won a season contest.
-        let team = self.players.get(player).map(|p| p.team);
-        if look.choices()[2] == CHAMPIONS_DYE && team.is_none_or(|t| self.contests_won(t) == 0) {
-            return Err(Refusal::NotUnlocked {});
         }
         match look == Look::default() {
             true => self.looks.remove(&player),

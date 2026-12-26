@@ -10,8 +10,7 @@ use std::collections::BTreeMap;
 /// The colours to choose from, in the order of `ff_api::Look`. `FFPeople` in the engine paints
 /// with the same ones; the first of each list is the model as it was painted.
 pub const SKIN: [u32; 5] = [0xC08A68, 0xD9A98A, 0xA8704C, 0x7E4F35, 0x57372A];
-/// The last one is the champion's gold: only for a team that has won a season contest.
-pub const DYE: [u32; 7] = [0x8A7A5C, 0x6E2A22, 0x2E4A63, 0x3F5A34, 0x8C6A24, 0x4A3550, 0xD9A82C];
+pub const DYE: [u32; 6] = [0x8A7A5C, 0x6E2A22, 0x2E4A63, 0x3F5A34, 0x8C6A24, 0x4A3550];
 pub const HAIR: [u32; 5] = [0x553C27, 0x27211D, 0x865530, 0xA2865D, 0x959390];
 /// The colours in which the pictures of hair and cloth were made, without a hue, so that all others can be laid over them.
 const PALE: u32 = 0x898989;

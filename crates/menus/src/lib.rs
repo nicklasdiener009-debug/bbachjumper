@@ -772,7 +772,7 @@ impl Menus {
             Some(Screen::Guild) => self.guild.show(ui, &self.kit),
             Some(Screen::Health) => self.health.show(ui, &self.kit),
             Some(Screen::Gear) => self.gear.show(ui, &self.kit),
-            Some(Screen::Character) => self.character.show(ui, &self.kit, self.contest["won"].as_u64() > Some(0)),
+            Some(Screen::Character) => self.character.show(ui, &self.kit),
             Some(Screen::Trades) => self.trades.show(ui, &self.kit),
             Some(Screen::Skills) => {
                 let key = self.names.get("use_skill").map_or("I", |k| k);

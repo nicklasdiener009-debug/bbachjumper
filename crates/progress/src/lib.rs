@@ -217,17 +217,6 @@ impl Progress {
         Ok(Done::Unlocked(unlock))
     }
 
-    /// A prize that was won: it is theirs whatever stage the team has reached.
-    pub fn award(&mut self, content: &Content, team: TeamId, unlock: UnlockId) -> Result<(), Refusal> {
-        content.unlock(unlock).filter(|u| u.id.starts_with("prize_")).ok_or(Refusal::NoSuchThing {})?;
-        let team = self.change(team)?;
-        if team.unlocked().contains(&unlock) {
-            return Err(Refusal::Invalid {});
-        }
-        team.grant(content, unlock);
-        Ok(())
-    }
-
     /// Coins that come as a prize.
     pub fn reward(&mut self, team: TeamId, coins: u64) {
         if let Ok(t) = self.change(team) {
@@ -240,9 +229,7 @@ impl Progress {
     pub fn could_find<'a>(&'a self, content: &'a Content, team: TeamId) -> impl Iterator<Item = UnlockId> + 'a {
         let known = self.teams.get(&team);
         let ids = (0..content.unlocks.len()).map(|i| UnlockId(i as u16));
-        // The prizes of the season contests are won, never found.
-        let found =
-            ids.filter(|u| content.unlock(*u).is_some_and(|u| u.how == How::Found && !u.id.starts_with("prize_")));
+        let found = ids.filter(|u| content.unlock(*u).is_some_and(|u| u.how == How::Found));
         found.filter(move |u| known.is_some_and(|t| t.may_get(content, *u).is_ok()))
     }
 

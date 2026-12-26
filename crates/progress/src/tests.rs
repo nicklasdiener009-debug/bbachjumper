@@ -658,16 +658,3 @@ fn a_day_to_come_does_not_close_the_market() {
     assert_eq!(q.buy(c, T, 2 * DAY, wool, 1), Err(Refusal::Busy {}));
     q.buy(c, T, 3 * DAY, wool, 1).unwrap();
 }
-
-#[test]
-fn a_prize_is_won_at_any_stage_once_and_nothing_else_is_given_so() {
-    let (c, mut p) = (content(), start());
-    let id = |name: &str| (0..).map(UnlockId).zip(&c.unlocks).find(|(_, u)| u.id == name).unwrap().0;
-    let prize = id("prize_champions_banner");
-    assert!(p.could_find(c, T).all(|u| u != prize), "never found");
-    assert_eq!(p.find(c, T, prize), Err(Refusal::NotUnlocked {}), "its stage is the last");
-    assert_eq!(p.award(c, T, prize), Ok(()));
-    assert!(p.team(T).unwrap().unlocked().contains(&prize));
-    assert_eq!(p.award(c, T, prize), Err(Refusal::Invalid {}));
-    assert_eq!(p.award(c, T, id("plan_false_heart")), Err(Refusal::NoSuchThing {}));
-}

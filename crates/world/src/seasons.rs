@@ -5,8 +5,8 @@
 //! when they come back.
 //!
 //! Once the great clock runs, every season of the year is a contest: who makes the most of one good of
-//! the market. Who reaches the bar and stands first wins a building piece that nothing else gives, and
-//! when a team has them all, coins. The bar lets a team alone in its world win too. A smaller team is
+//! the market. Who reaches the bar and stands first wins the drawing of a better recipe for something,
+//! and coins when there is none the team could use yet. Nothing of it helps in a fight. The bar lets a team alone in its world win too. A smaller team is
 //! counted up by the same measure that makes its deliveries smaller.
 //!
 //! Numbers: `contest_*` and `away_summary_minutes` in the balance data; seasons last `season_minutes`.
@@ -201,12 +201,10 @@ impl World {
         Some(Event::Contest { item: contest.item, bar, left_s, teams: self.scores(contest) })
     }
 
-    /// The first prize of the contests that the team hasn't got.
+    /// The next drawing the team could use: a better way to make something, found nowhere twice.
     fn next_prize(&self, team: TeamId) -> Option<UnlockId> {
-        let has = self.progress.team(team)?;
-        let ids = (0..self.content.unlocks.len()).map(|i| UnlockId(i as u16));
-        let prizes = ids.filter(|u| self.content.unlock(*u).is_some_and(|u| u.id.starts_with("prize_")));
-        prizes.filter(|u| !has.unlocked().contains(u)).min_by_key(|u| self.content.unlock(*u).map_or(0, |u| u.order))
+        let ways = |u: &UnlockId| self.content.unlock(*u).is_some_and(|u| u.id.starts_with("find_"));
+        self.progress.could_find(&self.content, team).find(ways)
     }
 
     fn settle_contest(&mut self, contest: &Contest) {
@@ -216,7 +214,7 @@ impl World {
         for (team, _, _) in scores.into_iter().filter(|s| s.1 == best) {
             *self.seasons.wins.entry(team).or_default() += 1;
             let content = std::sync::Arc::clone(&self.content);
-            let prize = self.next_prize(team).filter(|u| self.progress.award(&content, team, *u).is_ok());
+            let prize = self.next_prize(team).filter(|u| self.progress.find(&content, team, *u).is_ok());
             if prize.is_none() {
                 let coins = self.number("contest_coins", 5_000);
                 self.progress.reward(team, coins);
