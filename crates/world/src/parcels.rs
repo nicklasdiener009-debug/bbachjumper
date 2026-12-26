@@ -74,6 +74,34 @@ impl World {
         Ok(())
     }
 
+    /// Out of the bag onto the ground at the feet: onto a parcel of the team within reach, or a new one.
+    pub(crate) fn drop_from_bag(&mut self, who: Who, stack: Stack) -> Result<(), Refusal> {
+        if stack.amount == 0 {
+            return Err(Refusal::Invalid {});
+        }
+        let bag = self.bag_with(who, |bag| bag.take(&vec![(stack.item, stack.amount)]))?;
+        // As in `remove_many`: nothing is put out of raiders' reach.
+        if self.raids().parts_locked(who.team) {
+            return Err(Refusal::Busy {});
+        }
+        let near = self.parcels.iter().filter(|(_, p)| p.team == who.team && p.pos.within(who.pos, HAND_REACH_MM));
+        let near = near.min_by_key(|(id, p)| (p.pos.distance(who.pos), **id)).map(|(id, _)| *id);
+        let (id, next) = match near {
+            Some(id) => (id, self.next_entity),
+            None => self.room_for_parcel(who.team)?,
+        };
+        let there = self.parcels.get(&id).and_then(|p| p.items.get(&stack.item)).copied().unwrap_or(0);
+        let all = there.checked_add(stack.amount).ok_or(Refusal::NoRoom {})?;
+
+        self.set_bag(who, bag);
+        self.next_entity = next;
+        let parcel = self.parcels.entry(id).or_insert(Parcel { team: who.team, pos: who.pos, items: BTreeMap::new() });
+        parcel.items.insert(stack.item, all);
+        // Laid down in a jump, it falls to the floor.
+        self.drop_parcels();
+        Ok(())
+    }
+
     /// The id for one more parcel, and the one after it.
     pub(crate) fn room_for_parcel(&self, team: TeamId) -> Result<(EntityId, u32), Refusal> {
         if self.parcels.values().filter(|p| p.team == team).count() >= MOST_PARCELS {

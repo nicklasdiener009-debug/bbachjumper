@@ -714,7 +714,6 @@ fn a_thing_in_the_bag_lists_what_can_be_done_with_it() {
     let log = carried(&mut g, "oak_log");
     g.click(0, &log);
     g.run(6);
-    assert!(!g.sees(0, "Drop one"), "at home nothing can be laid down");
     g.click(0, &format!("Make {plank}"));
     g.run(6);
     assert!(!g.sees(0, "Stop work"), "nothing is being made yet");
@@ -734,6 +733,40 @@ fn a_thing_in_the_bag_lists_what_can_be_done_with_it() {
     g.click(0, &peg);
     g.run(6);
     assert!(!g.sees(0, "Make 8") && !g.sees(0, "Made at a"), "the button does not work away from the bench");
+}
+
+#[test]
+fn a_stack_is_split_and_dropped_and_the_other_picks_it_up() {
+    let mut g = Game::new("menus-split");
+    g.stage.conjure(0, &["plank"]);
+    g.run(30);
+    let had = g.stage.players[0].has("plank");
+    assert!(had > 3, "{had}");
+    let item = g.stage.content.find_item("plank").unwrap();
+    let held = |s: &Stage, who: usize| -> Vec<u32> {
+        s.players[who].client.slots().iter().flatten().filter(|s| s.item == item).map(|s| s.amount).collect()
+    };
+    g.open(0, Screen::Bag);
+    let planks = format!("bag.carry {}", g.desks[0].known.name("item", "plank"));
+    g.click(0, &planks);
+    g.run(6);
+    g.click(0, "Split in half");
+    g.stage.until(30, "two stacks", |s| held(s, 0) == [had - had / 2, had / 2]);
+    g.run(30);
+    g.click(0, &planks);
+    g.run(6);
+    g.click(0, "Drop all");
+    g.stage.until(30, "the parcel at both", |s| held(s, 0).is_empty() && !s.players[1].client.parcels().is_empty());
+    let (entity, there) = {
+        let parcel = g.stage.players[1].client.parcels().iter().next().unwrap();
+        (*parcel.0, parcel.1.items.clone())
+    };
+    assert_eq!(there, [(item, had)]);
+    let before = held(&g.stage, 1).iter().sum::<u32>();
+    g.stage.act(1, PlayerCommand::Take { entity, item, amount: had });
+    g.stage.until(30, "picked up", |s| {
+        held(s, 1).iter().sum::<u32>() == before + had && s.players.iter().all(|p| p.client.parcels().is_empty())
+    });
 }
 
 #[test]

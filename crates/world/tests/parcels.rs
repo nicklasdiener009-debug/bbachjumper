@@ -339,3 +339,88 @@ fn forged_parcels_are_refused() {
     }
     assert!(survived > 50, "{survived}");
 }
+
+fn stacks(g: &Game, item: &str) -> Vec<u32> {
+    let item = g.item(item);
+    let bag = &g.w.players().get(g.me).unwrap().bag;
+    bag.slots().iter().flatten().filter(|s| s.item == item).map(|s| s.amount).collect()
+}
+
+#[test]
+fn a_split_stack_stays_split_and_nothing_is_made() {
+    let mut g = Game::new(easy_content(true));
+    g.conjure(&["plank", "nail"]);
+    let (plank, all) = (g.item("plank"), stacks(&g, "plank")[0]);
+    assert!(all > 4, "{all}");
+    let split = |stack, amount| PlayerCommand::SplitStack { item: plank, stack, amount };
+    for (command, why) in [
+        (split(all, 0), Refusal::Invalid {}),
+        (split(all, all), Refusal::Invalid {}),
+        (split(all, u32::MAX), Refusal::Invalid {}),
+        (split(all + 1, 1), Refusal::NotEnoughItems {}),
+    ] {
+        assert_eq!(g.attempt(command), Err(why));
+    }
+    g.act(split(all, 2));
+    assert_eq!(stacks(&g, "plank"), [all - 2, 2]);
+    g.assert_balanced();
+    // Sorted and dragged, the stacks stay two.
+    let nail = g.item("nail");
+    g.act(PlayerCommand::Arrange { entity: None, order: vec![nail, plank] });
+    assert_eq!(stacks(&g, "plank"), [all - 2, 2]);
+    // What is picked up later fills them; it does not join them.
+    g.act(PlayerCommand::DropItems { item: plank, amount: 1 });
+    let id = *g.w.parcels().keys().next().unwrap();
+    g.act(take(id, plank, 1));
+    assert_eq!(stacks(&g, "plank").len(), 2);
+    assert_eq!(stacks(&g, "plank").iter().sum::<u32>(), all);
+    // And the save keeps them so.
+    let saved = g.w.sections();
+    g.w = loaded(&g.w, &saved).unwrap();
+    assert_eq!(stacks(&g, "plank").len(), 2);
+    // With no free slot there is nowhere to put a second stack.
+    fill(&mut g);
+    let first = stacks(&g, "plank")[0];
+    assert_eq!(g.attempt(split(first, 1)), Err(Refusal::NoRoom {}));
+}
+
+#[test]
+fn what_is_dropped_at_home_is_there_once_for_the_team() {
+    let mut g = Game::new(easy_content(true));
+    let (bob, eve) = (g.join("Bob", 0), g.join("Eve", 1));
+    g.conjure(&["plank", "nail"]);
+    let (plank, nail) = (g.item("plank"), g.item("nail"));
+    let had = g.has("plank");
+    let drop = |item, amount| PlayerCommand::DropItems { item, amount };
+    assert_eq!(g.attempt(drop(plank, 0)), Err(Refusal::Invalid {}));
+    assert_eq!(g.attempt(drop(plank, had + 1)), Err(Refusal::NotEnoughItems {}));
+    assert_eq!(g.attempt(drop(plank, u32::MAX)), Err(Refusal::NotEnoughItems {}));
+    g.act(drop(plank, 1));
+    g.act(drop(plank, 2));
+    g.act(drop(nail, 1));
+    // One spot, one parcel.
+    assert_eq!(g.w.parcels().len(), 1);
+    let (id, parcel) = g.w.parcels().iter().next().map(|(id, p)| (*id, p.clone())).unwrap();
+    assert_eq!((parcel.team, parcel.items.get(&plank)), (TeamId(0), Some(&3)));
+    assert_eq!(g.has("plank"), had - 3);
+    g.assert_balanced();
+    let saved = g.w.sections();
+    g.w = loaded(&g.w, &saved).unwrap();
+    assert!(g.w.sections() == saved);
+    assert_eq!(g.try_as(eve, take(id, plank, 1)), Err(Refusal::NotYours {}));
+    assert_eq!(g.try_as(bob, take(id, plank, 4)), Err(Refusal::NotEnoughItems {}));
+    assert_eq!(g.try_as(bob, take(id, plank, 3)), Ok(()));
+    assert_eq!(g.try_as(bob, take(id, plank, 1)), Err(Refusal::NotEnoughItems {}));
+    g.assert_balanced();
+    // Twenty spots and no more: then nothing leaves the bag.
+    let (x, z) = (g.pos().x, g.pos().z);
+    for n in 1..20 {
+        g.walk(x + 8000 * n, z);
+        g.act(drop(plank, 1));
+    }
+    assert_eq!(g.w.parcels().len(), 20);
+    g.walk(x, z + 12_000);
+    let had = g.has("plank");
+    assert_eq!(g.attempt(drop(plank, 1)), Err(Refusal::NoRoom {}));
+    assert_eq!(g.has("plank"), had);
+}

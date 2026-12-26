@@ -1665,6 +1665,10 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             PlayerCommand::SetSkill { skill: skill.number, on: wish["on"] == true }
         }
         "eat" => PlayerCommand::Eat { item: item()? },
+        "split" => {
+            let stack = wish["stack"].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or("invalid")?;
+            PlayerCommand::SplitStack { item: item()?, stack, amount }
+        }
         "arrange" => {
             let named = |v: &Value| content.find_item(v.as_str()?);
             let order = wish["order"].as_array().and_then(|o| o.iter().map(named).collect()).ok_or("invalid")?;

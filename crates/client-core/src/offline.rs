@@ -159,7 +159,7 @@ impl Offline {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::Arrange { entity, order })
             }
-            PlayerCommand::Arrange { entity: None, .. } => return Ok(()),
+            PlayerCommand::Arrange { entity: None, .. } | PlayerCommand::SplitStack { .. } => return Ok(()),
             PlayerCommand::SetRank { entity, rank } => {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::SetRank { entity, rank })

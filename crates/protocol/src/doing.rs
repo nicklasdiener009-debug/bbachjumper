@@ -109,6 +109,7 @@ impl Doing {
             | Creep { .. }
             | StopCrafting {}
             | Arrange { .. }
+            | SplitStack { .. }
             | SetCrest { .. }
             | ChooseTrades { .. }
             | SetSkill { .. }
