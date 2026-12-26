@@ -297,7 +297,7 @@ impl Listening {
     /// Somebody else puts a hand into a chest.
     fn reaching(&mut self, client: &Client) {
         let mut uses = BTreeMap::new();
-        for o in client.others().iter().filter(|o| matches!(o.does.doing, Doing::Working {})) {
+        for o in client.others().iter().filter(|o| matches!(o.does.doing, Doing::Handling {})) {
             let new = self.alive.uses.get(&o.player.0) != Some(&o.does.since);
             uses.insert(o.player.0, o.does.since);
             let Some(chest) = o.does.at.filter(|_| new && self.now > 1.0) else { continue };

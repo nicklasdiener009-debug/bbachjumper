@@ -332,6 +332,11 @@ fn up_and_down_a_ladder() {
     assert_eq!((foot.z, foot.y > 0), (700, true), "{foot:?}");
     let higher = go(&built, 127, 120);
     assert_eq!((higher.y - foot.y, higher.z), (2400, 700));
+    // Whoever hangs there holds this ladder, for the picture; a step beside it, none.
+    assert_eq!(ff_players::on_ladder(higher, &built), Some(ladder));
+    assert_eq!(ff_players::on_ladder(Pos::new(900, higher.y, 700), &built), None);
+    assert_eq!(ff_players::on_ladder(Pos::new(0, higher.y, 0), &built), None);
+    assert_eq!(ff_players::on_ladder(Pos::new(0, 4200, 1600), &built), None);
     // Who lets go of the keys hangs there; who steps back goes down to the ground.
     assert_eq!(go(&built, 0, 60), higher);
     assert_eq!(go(&built, -127, 60), Pos::new(0, higher.y - 1200, 700));

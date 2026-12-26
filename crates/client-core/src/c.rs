@@ -30,7 +30,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
 
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 6;
 const BAD_CALL: i32 = -1;
 /// `FF_TURNS_BACK` and `FF_REMOVER`.
 pub(crate) const TURNS_BACK: i32 = 100;
@@ -815,6 +815,18 @@ fn item_or_none(item: Option<ItemId>) -> i32 {
     item.map_or(-1, |i| i.0.into())
 }
 
+/// `FF_CLIMBING` of the header.
+const CLIMBING: u32 = 8;
+
+/// The ladder that somebody holds on to who stands on nothing.
+fn on_ladder(building: &ff_building::Building, [x, y, z]: [f64; 3], on_ground: bool) -> Option<EntityId> {
+    if on_ground {
+        return None;
+    }
+    let at = ff_players::on_ladder(Pos::new(x as i32, y as i32, z as i32), building)?;
+    building.blocks_near(&at).find(|e| building.solid(*e) == Some(at))
+}
+
 fn me(client: &Client, me: &Me) -> FfMe {
     FfMe {
         player: me.player.map_or(-1, |p| p.0.into()),
@@ -1197,20 +1209,29 @@ impl FfClient {
         }
         let map: &Map = self.client.land();
         let swims = |[x, y, z]: [f64; 3]| ff_players::swims(Pos::new(x as i32, y as i32 - 30, z as i32), map);
-        let other = |o: &crate::Other| FfBody {
-            player: o.player.0,
-            turn: o.turn.into(),
-            // the header has the numbers
-            moving: u32::from(o.moving.to_bytes().first().copied().unwrap_or(0)) | if swims(o.feet) { 16 } else { 0 },
-            team: o.team.0.into(),
-            feet: metres(o.feet),
-            look_up: o.look_up,
-            doing: self.client.doing_shown(o.does.doing, o.feet),
-            doing_since: o.does.since,
-            at: o.does.at.map_or(0, |e| e.0),
-            in_hand: item_or_none(o.does.in_hand),
-            worn: o.does.worn.0.map(item_or_none),
-            look: o.does.look.packed(),
+        let building = self.client.building();
+        let ladder = |feet, in_air: bool| on_ladder(building, feet, !in_air);
+        let other = |o: &crate::Other| {
+            let moving = u32::from(o.moving.to_bytes().first().copied().unwrap_or(0));
+            let mut body = FfBody {
+                player: o.player.0,
+                turn: o.turn.into(),
+                // the header has the numbers
+                moving: moving | if swims(o.feet) { 16 } else { 0 },
+                team: o.team.0.into(),
+                feet: metres(o.feet),
+                look_up: o.look_up,
+                doing: self.client.doing_shown(o.does.doing, o.feet),
+                doing_since: o.does.since,
+                at: o.does.at.map_or(0, |e| e.0),
+                in_hand: item_or_none(o.does.in_hand),
+                worn: o.does.worn.0.map(item_or_none),
+                look: o.does.look.packed(),
+            };
+            if let Some(on) = ladder(o.feet, moving & 4 != 0) {
+                (body.doing, body.at) = (CLIMBING, on.0);
+            }
+            body
         };
         self.bodies = self.client.others().iter().map(other).collect();
         let empty = FfStack { item: -1, amount: 0 };
@@ -1320,6 +1341,10 @@ impl FfClient {
         let now = self.client.me();
         let f = &mut self.frame;
         f.me = me(&self.client, &now);
+        let building = self.client.building();
+        if let Some(on) = now.riding.is_none().then(|| on_ladder(building, now.feet, now.on_ground)).flatten() {
+            (f.me.doing, f.me.at) = (CLIMBING, on.0);
+        }
         (f.state, f.ended) = match self.client.state() {
             State::Connecting => (0, null()),
             State::Playing => (1, null()),

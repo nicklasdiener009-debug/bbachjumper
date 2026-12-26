@@ -163,7 +163,8 @@ bool AFFPeople::Load()
 		Guard = nullptr;
 	}
 	// In the order of HandTool.
-	HandTools = {nullptr, Asset<UStaticMesh>(TEXT("hammer")), Asset<UStaticMesh>(TEXT("tool_axe")), Asset<UStaticMesh>(TEXT("tool_pick"))};
+	HandTools = {nullptr, Asset<UStaticMesh>(TEXT("hammer")), Asset<UStaticMesh>(TEXT("tool_axe")), Asset<UStaticMesh>(TEXT("tool_pick")),
+		Asset<UStaticMesh>(TEXT("food_bread")), Asset<UStaticMesh>(TEXT("food_mug")), Asset<UStaticMesh>(TEXT("bandage_roll"))};
 	MakeRipples();
 	// The longsword comes with the fighters' pack, if not with ours.
 	UStaticMesh* Long = Asset<UStaticMesh>(TEXT("longsword"));
@@ -190,9 +191,9 @@ bool AFFPeople::Load()
 		New->ArmsPose = MakeUnique<PersonPose>(New->Moves, 0);
 		for (uint32 I = 0; I < uint32(Does::Many); ++I)
 		{
-			// On a ladder the hands are before the eyes already.
+			// On a ladder the hands hold the rungs a little under the eyes: of somebody who looks level they are lifted into the picture.
 			// A swing goes from behind the head to the feet, so what counts is where the blow lands: a little below the middle.
-			New->Below[I] = Does(I) == Does::Climbing ? 0.f : Does(I) == Does::Chopping ? 59.f : Does(I) == Does::Mining ? 66.f : FMath::RadiansToDegrees(New->Moves.Below(Does(I)));
+			New->Below[I] = I >= uint32(Does::Opening) ? ActBelow(Does(I)) : Does(I) == Does::Climbing ? 52.f : Does(I) == Does::Chopping ? 59.f : Does(I) == Does::Mining ? 66.f : FMath::RadiansToDegrees(New->Moves.Below(Does(I)));
 		}
 		Arms = NewBody(Mesh);
 		ArmsTool = NewTool();
@@ -947,6 +948,7 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		const FfVehicle* const* Ride = Rides.Find(Is.player);
 		const FfPoint& Feet = Ride ? (*Ride)->feet : Is.feet;
 		const FVector At = FFPlace::Vector(Feet);
+		(Ride ? One.Rode : One.Stood) = At;
 		const double Away = FVector::Dist(At, From);
 		// One light for the nearest carrier: a raid has only one key part out at a time.
 		if (Away < GleamAway && FFPerson::Of(Is, Frame).bCarries)
@@ -1057,8 +1059,13 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			What.bCrouches = Is.moving & FF_CROUCHES;
 			What.bSwims = !Ride && Is.moving & FF_SWIMS;
 			What.LookUp = Now.LookUp;
-			What.What = Sword ? Does::Nothing : Now.What;
+			// A weapon takes the hands, but drawing it is seen.
+			What.What = Sword && Now.What != Does::Unsheathing ? Does::Nothing : Now.What;
 			What.Fight = Fight;
+			const FVector Came = (Ride ? One.Stood : One.Rode) - At;
+			What.FromX = Came.Y / Metre;
+			What.FromY = Came.Z / High;
+			What.FromZ = Came.X / Metre;
 			// This pose is reached so much later, and then the blow has to be there.
 			What.For = Now.For + Until;
 			What.Gesture = Now.Gesture;
@@ -1088,6 +1095,15 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			// Not everybody in the same picture.
 			One.Waited = bNew ? Every * float(Is.player % 7) / 7.f : 0.f;
 
+			if (Sword)
+			{
+				One.Weapon = Fight;
+				One.Weapon.Drawn = 0.f;
+				One.bArmed = true;
+			}
+			// The weapon stays in the hand on its way back over the shoulder.
+			One.bStows = !Sword && One.bArmed && Now.What == Does::Sheathing && What.For < 0.6;
+			One.bDraws = Sword && Now.What == Does::Unsheathing && What.For < DrawnAfter;
 			UStaticMesh* Mesh = Sword ? nullptr : InHand(Link, Now.InHand);
 			One.bInBoth = Mesh && Now.bCarries;
 			Mesh = Mesh ? Mesh : HandTools[int32(One.Pose->Holds())].Get();
@@ -1125,6 +1141,16 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		if (Sword)
 		{
 			Arm(Tool, Extras[One.Body], FFPerson::Held(*Sword), Shows.Bones);
+			// Nothing is in the hand before it has reached over the shoulder for it.
+			if (One.bDraws)
+			{
+				Tool->SetVisibility(false);
+				Extras[One.Body]->SetVisibility(false);
+			}
+		}
+		else if (One.bStows)
+		{
+			Arm(Tool, Extras[One.Body], One.Weapon, Shows.Bones);
 		}
 		else
 		{

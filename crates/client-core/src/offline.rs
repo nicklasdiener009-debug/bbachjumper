@@ -9,7 +9,7 @@ use ff_base::{Pos, STEPS_PER_TICK};
 use ff_building::Shape;
 use ff_content::{Content, Form, MachineId, TransportId, TransportKind};
 use ff_factory::Factory;
-use ff_protocol::{BodyNews, Doing, ONE_ACT_TICKS};
+use ff_protocol::{BodyNews, Doing};
 use ff_terrain::Cleared;
 use std::collections::VecDeque;
 
@@ -93,9 +93,13 @@ impl Offline {
         for _ in 0..view.walker.steps(microseconds) {
             while let Some((number, command)) = self.waiting.pop_front() {
                 let act = Doing::of(&command);
-                let done = self.run(view, command);
+                let done = self.run(view, command.clone());
                 if let (Ok(()), Some((doing, at))) = (&done, act) {
                     self.show_act(view, doing, at);
+                    view.does.in_hand = match command {
+                        PlayerCommand::Eat { item } => Some(item),
+                        _ => None,
+                    };
                 }
                 view.notes.push(done.map_or_else(|why| Note::Refused { number, why }, |()| Note::Done { number }));
             }
@@ -122,7 +126,7 @@ impl Offline {
         let newest = (doing == Doing::Building {}).then(|| EntityId(self.next_entity - 1));
         let since = if view.does.doing == doing && tick < self.act_ends { view.does.since } else { tick };
         view.does = BodyNews { doing, since, at: at.or(newest), ..view.does };
-        self.act_ends = tick + ONE_ACT_TICKS;
+        self.act_ends = tick + doing.takes();
     }
 
     fn run(&mut self, view: &mut View, command: PlayerCommand) -> Result<(), Refusal> {

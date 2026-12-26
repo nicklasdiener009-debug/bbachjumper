@@ -29,7 +29,7 @@ namespace FFPerson
 	template <class Body> Work Told(const Body& Is, double Time)
 	{
 		Work Now;
-		Now.What = uint32_t(Is.doing) < uint32_t(Does::Many) ? Does(uint32_t(Is.doing)) : Does::Nothing;
+		Now.What = DoesOf(uint32_t(Is.doing));
 		if (uint32_t(Is.doing) >= uint32_t(Shows::Waves) && uint32_t(Is.doing) < uint32_t(Shows::End)) { Now.Gesture = Shows(uint32_t(Is.doing)); }
 		Now.For = std::max(0.0, Time - double(Is.doing_since) * 0.05);
 		Now.bCarries = Now.What == Does::Carrying;

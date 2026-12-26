@@ -112,6 +112,11 @@ def stand(seconds, hands, hip=0.94, still=False):
     return pictures
 
 
+# The clips of the single acts, with the seconds that each takes.
+SINGLE_ACTS = {"door": 1.1, "lever": 1.1, "handle": 1.0, "drink": 2.8, "bandage": 1.6, "mount": 1.2, "stoop": 1.5,
+               "dress": 1.8, "draw": 0.8, "stow": 1.1, "whistle": 1.3, "smith": 1.8, "eat": 2.8}
+
+
 def clips():
     beat = lambda t: 0.5 - 0.5 * math.cos(2 * math.pi * t)  # noqa: E731
     made = {name: (walk(speed, seconds, 1.0 if name == "carry" else 0.0), 1, speed, -1, 0) for name, (speed, seconds) in WALKS.items()}
@@ -119,6 +124,8 @@ def clips():
              "air": (stand(1, lambda t: (0.5, 0.3), 0.86, True), 1, 0, -1, 0)}
     for name, seconds, mark in (("build", 1.0, 0.45), ("take", 1.2, 0.5), ("crank", 1.5, -1), ("gather", 1.4, 0.7), ("chop", 1.5, 0.66), ("mine", 1.7, 0.78), ("craft", 1.2, 0.3)):
         made[name] = (stand(seconds, lambda t: (1.2 + 1.2 * beat(t + 0.1), 0.6), 0.90), 1, 0, mark, 1)
+    for name, seconds in SINGLE_ACTS.items():
+        made[name] = (stand(seconds, lambda t: (1.2 * beat(t), 0.6 * beat(t))), 1, 0, -1, 1)
     return made
 
 
@@ -184,6 +191,26 @@ class People(unittest.TestCase):
                 self.assertLess(got["turn_99"], 14, "bones turn too fast (radians a second)")
                 self.assertLess(got["turn_worst"], 40, "a bone jumps")
                 self.assertGreater(got["apron"], 0.09, "the apron is inside the thigh, which is this thick (metres)")
+
+    def test_every_single_act(self):
+        for rate in (30, 144):
+            with self.subTest(rate=rate):
+                got = self.measured("acts", rate)
+                self.assertLess(got["slide"], 0.02, "standing feet slide (metres a second)")
+                self.assertLess(got["limbs"], 0.001, "a leg is stretched")
+                self.assertGreater(got["knees"], -0.001, "a knee bends the wrong way")
+                self.assertLess(got["fast"], 7, "a hand jumps (metres a second)")
+                self.assertGreater(got["stepping"], 0.4, "who eats on the way stops walking")
+                self.assertLess(got["starts"], 0.15, "who gets on a horse does not start beside it (metres)")
+                self.assertLess(got["sits"], 0.12, "not in the saddle at the end (metres)")
+                self.assertGreater(got["raised"], 1.35, "no swing over the saddle")
+                self.assertGreater(got["still"], 1.15, "getting off does not start in the saddle")
+                self.assertLess(got["down"], 1.0, "not on the ground again")
+
+    def test_an_older_file_still_moves_everybody(self):
+        older = Path(self.folder.name) / "older.bin"
+        older.write_bytes(written({k: v for k, v in clips().items() if k not in SINGLE_ACTS}))
+        self.assertEqual(self.ran("acts", file=older).returncode, 0)
 
     def test_feet_stand_as_long_as_in_the_clips(self):
         """A foot that may let go whenever it likes would never slide, so it is measured how long they stand, too."""

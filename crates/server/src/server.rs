@@ -497,10 +497,15 @@ impl Server {
             let step = place.game.step();
             let Some((number, command)) = guest.next_command(step, walked) else { return Ok(()) };
             let (player, name) = (guest.player, guest.name.clone());
+            // Before it is carried out: an emptied parcel is gone afterwards.
+            let floor = matches!(command, PlayerCommand::Take { entity, .. } if place.game.world.parcels().contains_key(&entity));
             let _ = place.carry_out(&Entry::Act { player, number, command: command.clone() })?;
             let answer = place.game.person(&name).and_then(|p| p.answer(number)).cloned();
             if answer.as_ref().is_some_and(|a| a.answer == Answer::Done {}) {
                 place.news.doings.did(player, &command, step);
+                if floor {
+                    place.news.doings.stooped(player);
+                }
             }
             if let (Some(answer), Some(Client::Playing(guest))) = (answer, self.clients.get_mut(&id)) {
                 guest.answered(answer);

@@ -28,6 +28,12 @@ struct AFFPeople::FPerson
 	/// What is drawn, on the way from pose to pose.
 	FFPerson::InBetween Shown;
 	bool bRode = false;
+	/// Where they last stood and last rode, for the way up to a horse and down from it.
+	FVector Stood = FVector::ZeroVector, Rode = FVector::ZeroVector;
+	/// What they last fought with, and whether it is on its way back over the shoulder.
+	FFPerson::Fighting Weapon;
+	bool bArmed = false, bStows = false;
+	bool bDraws = false;    // reaching for the weapon, which is not in the hand yet
 	/// They hold what they hold in both arms.
 	bool bInBoth = false;
 	/// How far they have fallen, 0 standing to 1 lying, and reel back.
@@ -90,6 +96,9 @@ struct AFFPeople::FInside
 	FFFPersonSuit GuardSuit;
 	TUniquePtr<FFPerson::PersonPose> ArmsPose;
 	FFPerson::HitStop ArmsStop;
+	/// The own weapon, as it was last held, for putting it away.
+	FFPerson::Fighting OwnWeapon;
+	bool bOwnArmed = false;
 	/// How far the arms are up in the picture, 0 to 1, and how far they are lifted into view, in degrees.
 	float ArmsUp = 0.f;
 	float ArmsLift = 0.f;
