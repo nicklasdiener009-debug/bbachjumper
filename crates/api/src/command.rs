@@ -144,6 +144,9 @@ wire_enum! {
         /// Sets how much a Mill Dam holds back, in percent, in steps of 5. Its own team sets what it likes;
         /// anybody else may only force it open (0), and only while a wheel of theirs loses water to it.
         95 Sluice { dam: EntityId, held: u8 },
+        /// Takes a small find that lies or grows here, or what is in a chest of the land. Walking over it does the
+        /// same. `NoRoom` when the bag is full.
+        109 PickUpFind { at: Pos },
         /// The next step at an own outline: goods go in, or a blow of the hammer falls.
         88 Raise { outline: EntityId },
         10 CraftByHand { recipe: RecipeId, times: u16 },

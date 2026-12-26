@@ -722,6 +722,21 @@ void AFFHands::UseSkill(UFFLinkSubsystem& Game)
 	Game.Send(Wish);
 }
 
+FString AFFHands::Gathering(UFFLinkSubsystem& Game, const FfHands& Hands) const
+{
+	const FfCatalogue* All = Game.Library().catalogue(Game.Client());
+	const auto Name = [All](int32 Item)
+	{
+		return All && Item >= 0 && Item < int32(All->item_count) ? FString(UTF8_TO_TCHAR(All->items[Item].name)) : FString();
+	};
+	const FString Press = FString::Printf(TEXT("%s or %s"), *Key(TEXT("build_place")), *Key(TEXT("interact")));
+	const FString Gets = Name(Hands.gathers);
+	const FString Lacks = Name(Hands.lacks_tool);
+	// Without the right tool only sticks or loose stones come off: say which tool is missing, not only what one gets.
+	return Lacks.IsEmpty() ? FString::Printf(TEXT("%s  gather %s  ·  stand still"), *Press, *Gets)
+		: FString::Printf(TEXT("%s  break off %s  ·  for more you need: %s"), *Press, *Gets, *Lacks);
+}
+
 FString AFFHands::Digging(UFFLinkSubsystem& Game, const FfFrame& Frame) const
 {
 	const FfCatalogue* All = Game.Library().catalogue(Game.Client());
@@ -828,8 +843,17 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			Now.bHintIsBad = true;
 			return;
 		}
+		if (Hands.use_would == FF_USE_GATHER)
+		{
+			Now.Hint = Gathering(Game, Hands);
+			return;
+		}
+		if (Hands.use_would == FF_USE_PICK_FIND)
+		{
+			Now.Hint = FString::Printf(TEXT("%s or %s  pick it up"), *Key(TEXT("build_place")), *Key(TEXT("interact")));
+			return;
+		}
 		const TCHAR* Use = Hands.use_would == FF_USE_OPEN ? TEXT("open")
-			: Hands.use_would == FF_USE_GATHER ? TEXT("gather by hand  ·  stand still")
 			: Hands.use_would == FF_USE_GET_ON ? TEXT("get on  ·  click: what it carries")
 			: Hands.use_would == FF_USE_GET_OFF ? TEXT("get off")
 			: Hands.use_would == FF_USE_HEEL ? TEXT("come with me  ·  click: what it carries")

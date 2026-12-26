@@ -137,6 +137,7 @@ mod tests {
             (PlayerCommand::Mine { deposit: DepositId(4) }, &[9, 4]),
             (PlayerCommand::Quench { fire: EntityId(5) }, &[85, 5]),
             (PlayerCommand::Sluice { dam: EntityId(5), held: 75 }, &[95, 5, 75]),
+            (PlayerCommand::PickUpFind { at: Pos::new(1, -1, 2) }, &[109, 2, 1, 4]),
             (PlayerCommand::Raise { outline: EntityId(5) }, &[88, 5]),
             (PlayerCommand::Chop { at: Pos::new(1, 0, -1) }, &[83, 2, 0, 1]),
             (PlayerCommand::CraftByHand { recipe: RecipeId(4), times: 5 }, &[10, 4, 5]),
@@ -263,7 +264,7 @@ mod tests {
         golden(cases);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (94, 95), (100, 100), (103, 103)],
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (94, 95), (100, 100), (103, 103), (109, 109)],
         );
         golden(vec![
             (

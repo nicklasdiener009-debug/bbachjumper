@@ -467,6 +467,7 @@ impl World {
             PlayerCommand::CallHorse {} => self.call_horse(who),
             PlayerCommand::Heel { hound } => self.heel(who, hound),
             PlayerCommand::Sluice { dam, held } => self.set_sluice(who, dam, held),
+            PlayerCommand::PickUpFind { at } => self.pick_up_find(who, at),
             PlayerCommand::SetRoute { route, ref stops } => self.set_route(who, route, stops),
             PlayerCommand::AssignCart { route, kind } => self.assign_cart(who, route, kind),
             PlayerCommand::OfferTrade { yard, offer } => self.offer_trade(who, yard, offer),

@@ -258,6 +258,7 @@ impl Offline {
             | PlayerCommand::Quench { .. }
             | PlayerCommand::Release { .. }
             | PlayerCommand::Sluice { .. }
+            | PlayerCommand::PickUpFind { .. }
             | PlayerCommand::Raise { .. }
             | PlayerCommand::UseHomingStone {}
             // Nor is there anybody to fight.

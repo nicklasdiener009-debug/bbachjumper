@@ -1069,7 +1069,8 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_STAY = 24, /* it stays */
        FF_USE_WIND = 25, /* its spring is wound up */
        FF_USE_CAGE_DOWN = 26, /* rides the cage of a mine down a level */
-       FF_USE_CAGE_UP = 27 /* rides it up */ };
+       FF_USE_CAGE_UP = 27, /* rides it up */
+       FF_USE_PICK_FIND = 28 /* picks up a small find, or empties a chest of the land; FF_KEY_PLACE does too */ };
 
 typedef struct FfHands {
     uint32_t size;

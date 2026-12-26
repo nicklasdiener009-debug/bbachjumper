@@ -132,6 +132,7 @@
     "Quench": "splash",
     "Release": "splash",
     "Sluice": {"silent": "heard as the sign: DamSign.*"},
+    "PickUpFind": {"silent": "heard as GotItems"},
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},
     "CraftByHand": "tool_hammer",

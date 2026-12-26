@@ -125,6 +125,8 @@ pub enum Use {
     CageDown,
     /// Ride the cage of a mine up.
     CageUp,
+    /// Pick up a small find, or empty a chest of the land.
+    PickFind,
 }
 
 /// What a click would do.
@@ -377,7 +379,7 @@ impl Client {
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
         let gathers = gathered(&self.view, command.as_ref().filter(|_| would == Use::Gather));
         // A click with nothing in hand gathers like the use key: that is what everybody tries first.
-        let gather_click = empty && would == Use::Gather && fingers.pressed & key::PLACE != 0;
+        let gather_click = empty && matches!(would, Use::Gather | Use::PickFind) && fingers.pressed & key::PLACE != 0;
         // A click with empty hands on a horse or cart opens what it carries.
         let clicked = empty && fingers.pressed & key::PLACE != 0 && look.hit.and_then(|h| h.entity).is_none();
         let bags = clicked.then(|| bags_at(&self.view, eye, direction)).flatten();
@@ -874,6 +876,9 @@ fn used(
     if let Some(cart) = cart_at(view, eye, direction, false) {
         return (Use::Rob, Some(PlayerCommand::RobCart { cart }));
     }
+    if let Some(at) = find_at(view, eye, direction) {
+        return (Use::PickFind, Some(PlayerCommand::PickUpFind { at }));
+    }
     if let Some(at) = tree_at(view, eye, direction, look) {
         let reach = view.walker.pos.within(at, HAND_REACH_MM);
         return (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Chop { at }));
@@ -1163,6 +1168,23 @@ fn stands_there(view: &View, command: &PlayerCommand) -> Option<ItemId> {
         }
         _ => None,
     }
+}
+
+/// The small find or chest of the land within reach that the look meets, or passes closely.
+fn find_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<Pos> {
+    let way = unit(direction);
+    let beside = |at: Pos| {
+        // Its middle is a little above the ground.
+        let to = [f64::from(at.x) - eye[0], f64::from(at.y) + 200.0 - eye[1], f64::from(at.z) - eye[2]];
+        let along = (0..3).map(|k| to[k] * way[k]).sum::<f64>().max(0.0);
+        (0..3).map(|k| (to[k] - way[k] * along).powi(2)).sum::<f64>().sqrt()
+    };
+    let near = view.land.blocks().finds_near(view.walker.pos, HAND_REACH_MM as u32).map(|s| s.pos);
+    near.filter(|at| view.walker.pos.within(*at, HAND_REACH_MM) && !view.empty_chests.contains(at))
+        .map(|at| (beside(at), at))
+        .filter(|(off, _)| *off < 700.0)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, at)| at)
 }
 
 /// The foot of the tree within reach that the look meets first, before the land behind it.

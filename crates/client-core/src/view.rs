@@ -1566,6 +1566,11 @@ impl View {
                 }
             }
             PlayerCommand::Sluice { dam, held } => self.sluice(*dam, *held)?,
+            PlayerCommand::PickUpFind { at } => {
+                if !self.walker.pos.within(*at, HAND_REACH_MM) {
+                    return Err(Refusal::TooFar {});
+                }
+            }
             PlayerCommand::SetDoor { entity, shut } => {
                 self.touch(*entity, HAND_REACH_MM)?;
                 self.building.may_set_door(*entity, *shut, &self.bodies())?;
