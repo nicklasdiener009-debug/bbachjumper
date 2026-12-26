@@ -6,7 +6,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 |---|---|---|---|
 | Content data | project structure now, content data later | [content-format/](../../tools/content-format/FORMAT.md) | 1 |
 | Commands, events, letters | simulation core | `crates/api/` | 2 |
-| Messages | networking and server | `crates/protocol/` | 178 |
+| Messages | networking and server | `crates/protocol/` | 183 |
 | Save file and action log | saving and loading | `crates/save/` | 1 |
 | Trips and ledger | raiding and defence | `crates/trips/`, `crates/ledger/` | 1 |
 | Lobby | networking and server | `crates/lobby/` | 1 |
@@ -90,7 +90,7 @@ First message each way, never changed in any version: `magic "FFNW", protocol u1
 | server | SiteLeft | reliable | this site is no longer sent: out of sight, or no longer the team's |
 | server | SiteView | reliable | only what is visible, for people who are not in the owning team |
 | server | Bodies | lossy | step, last own movement used, own body with its exact motion and that of the horse it rides, then visible players: whose team, position, turn, how they move, how far up they look. In a list each body is told after the one before it (protocol 91). A guard that only turns is told every other tick |
-| server | Doing (24) | reliable | what the players in Bodies do, the own one too: idle, building, taking away, working, carrying, gathering or crafting, since which tick, at which thing, what is in the hand and what is worn. Once when a body comes into sight, also again, and once for each change; see below |
+| server | Doing (24) | reliable | what the players in Bodies do, the own one too: idle, building, taking away, working, carrying, gathering, crafting, a gesture or one of the single acts (11-15 and 25-33: a door, a lever, taking and putting, eating, drinking, treating a wound, mounting, dismounting, stooping, dressing, drawing and stowing a weapon, whistling, smithing), since which tick, at which thing, what is in the hand and what is worn. Once when a body comes into sight, also again, and once for each change; see below |
 | server | Fighters | lossy | every tick while there is a drawn sword in sight and a second longer: the own fighter with everything the fight knows of it, and of the others what can be seen: place, blade and its speed, what they do and since when. Never how tired or hurt they are. A guard whose blade is at rest and who has not just changed is told every other tick, and the program carries a walking one on for up to 6 steps; speeds in whole degrees a second (protocol 91) |
 | server | Gear | reliable | what the player has chosen to fight with and wear; when it is not the plain sword and clothes, and on every change. The high bit of the weapon says it is a fine one |
 | server | Pieces | reliable | the pieces of gear the own player owns: goods, maker's team, blows left and what a weapon is put together from; on every change |

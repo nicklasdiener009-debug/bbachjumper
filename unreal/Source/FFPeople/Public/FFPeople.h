@@ -7,6 +7,7 @@
 
 class UCameraComponent;
 class UMaterialInterface;
+class USceneComponent;
 class USkeletalMesh;
 class USkeletalMeshComponent;
 class UStaticMesh;
@@ -15,10 +16,12 @@ class UStaticMeshComponent;
 class UPointLightComponent;
 class UFFLinkSubsystem;
 struct FFPlates;
+struct FFWornArm;
 struct FfBody;
 struct FfFrame;
 namespace FFPerson
 {
+	struct ArmWork;
 	struct Fighting;
 	struct Place;
 }
@@ -80,6 +83,13 @@ private:
 	/// Lets fall what came off since `Known`.
 	void LosePlates(const UFFLinkSubsystem& Link, FFPlates& Known, const FFPerson::Fighting& Wears, const FVector& Feet, const FQuat& Stands, const std::vector<FFPerson::Place>& Bones);
 	void MoveFallen(float Time);
+	/// The models of the tool arm.
+	void FindToolArm();
+	/// Shows the tool arm of somebody who stands at `Stands` in the world: attached to their body `On`, or, without one,
+	/// before the own eyes. `Back` takes the worker at rest to where the upper back is.
+	void DrawToolArm(const UFFLinkSubsystem& Link, FFWornArm& Worn, const FFPerson::ArmWork& Is, const FFPerson::Place& Back, const FTransform& Stands, USceneComponent* On, float Time);
+	void DrawOwnToolArm(const UFFLinkSubsystem& Link, const FfFrame& Frame, const UCameraComponent* Camera, float Time);
+	void DropToolArm(FFWornArm& Worn);
 	/// The team's cloth, and the armour that somebody who fights wears.
 	void Dress(FPerson& One, const FfBody& Is, const FFPerson::Fighting* Wears, bool bNear);
 	/// The body with its cap or without it, and the colours of skin and clothes.
@@ -115,6 +125,10 @@ private:
 	/// In the order of `FFPerson::LoosePlates`, null when the pack is older; and those that fell off somebody.
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> LoosePlates;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Fallen;
+	/// The tool arm: frame, upper, fore, hook, cable, claw, finger, drill, bit, null when the pack is older; and the pieces of
+	/// all who wear one, in sets.
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> ArmModels;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ArmPieces;
 	/// The team's cloth: the kerchief of work clothes, and on the left hip over armour.
 	UPROPERTY() TArray<TObjectPtr<USkeletalMeshComponent>> Sashes;
 	UPROPERTY() TObjectPtr<USkeletalMesh> Kerchief;
