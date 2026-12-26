@@ -57,14 +57,14 @@ TAR = ((.006, .005, .004), .12, .24)
 WELL = ((.020, .028, .022), .06, .30)
 # Grass: its colour at the root and at the tip, the tip's height in cm, how much of the picture's light and dark and
 # how much of its own hue is left. Then how light each picture is on the whole.
-GRASS = ((.062, .078, .020), (.150, .185, .040), 38, .45)
+GRASS = ((.026, .038, .010), (.170, .212, .046), 34, .70)
 # What world/unreal/surfaces.py paints has its colours already; a saw's cut is pale, and in the open it greys.
 TINT = {"log_end": (.74, .68, .58)}
 # Leaves of our own: colours by the tone of the corner (place, colour), whether leaf.png lies on them,
 # and how much light comes through.
 HERBS = [(.030, .050, .016), (.085, .120, .032), (.300, .235, .095), (.075, .036, .016), (.200, .060, .135), (.420, .270, .020), (.070, .095, .260), (.300, .035, .025), (.560, .520, .420), (.460, .330, .110), (.012, .010, .009), (.150, .140, .125)]
 TONES = {
-    "Leaf": ([(0, (.052, .080, .017)), (.80, (.098, .136, .026)), (.95, (.24, .19, .035)), (1, (.34, .15, .03))], True, .34),
+    "Leaf": ([(0, (.056, .086, .018)), (.80, (.112, .152, .030)), (.95, (.24, .19, .035)), (1, (.34, .15, .03))], True, .34),
     "Gold": ([(0, (.14, .13, .020)), (.45, (.36, .24, .025)), (1, (.52, .33, .035))], True, .50),
     "Needle": ([(0, (.034, .062, .020)), (1, (.074, .122, .036))], False, .40),
     "Beard": ([(0, (.07, .085, .06)), (1, (.17, .19, .13))], False, .30),
@@ -87,7 +87,7 @@ STIFF = {"M_Grass": .55, "M_Herb": .30}
 # Up to how many metres things and plants are seen to move; what isn't named stands still and costs nothing more.
 SWAY = {"oak": 45, "birch": 45, "pine": 45, "sapling": 40, "hazel": 40, "bramble": 26, "young_tree": 45, "turf": 26, "turf_high": 32, "tuft": 22, "weed": 26, "fern": 26, "nettle": 26, "celandine": 16,
         "blossom": 26, "heather": 22, "reed": 45, "spring_reed": 45, "shrub": 32, "barley": 45, "flax": 40, "herbs": 26, "poppy": 32, "woad": 32,
-        "madder": 32, "daisy": 16, "butterfly": 40, "dragonfly": 40, "firefly": 40}
+        "madder": 32, "daisy": 16, "clover": 12, "butterfly": 40, "dragonfly": 40, "firefly": 40}
 # Plants of FFGrowth.h that are animals in the air, and their materials.
 FLIES = {"butterfly": "Butterfly", "dragonfly": "Dragonfly", "firefly": "Firefly"}
 # How light the shaded corners of a leaf are.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the piece by the brook for Unreal: shapes, pictures, places, fine ground, water, views.
 
-    python3 world/unreal/brook_files.py      after make_files.py and scans.py; about ten seconds
+    python3 world/unreal/brook_files.py      after make_files.py; about five minutes
 
 Into unreal/Data/Made/brook, which stays out of git. unreal/Make/brook.py builds the level from it.
 Shapes are written x north, y up, z east, in metres, so that Unreal reads them as X, Y, Z in cm.

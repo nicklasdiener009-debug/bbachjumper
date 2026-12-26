@@ -198,3 +198,21 @@ material (`WATER` in brook.py) carries a picture of ripples along with the brook
 patches, foams where it falls, shows rings of rain, and loses its shine towards the shore, so that no line stands there.
 It costs four looks into one picture. Far water has the same skin over a plain colour. Around the lake the land lay lower
 than the water in five places, where the lake broke off in steps: `build_map.py` puts a low rim there.
+
+**2026-12-26, trees with Nanite on Windows, on trial.** In the wood the PC spent about 6 of 14 ms on trees without Nanite, 3 of them
+on their shadows. On Windows `brook.py` now imports trees and bushes with Nanite and lets it turn far leaves into tiny
+blocks (`VOXELIZE`, `r.Nanite.Foliage` in Config/Windows). Macs keep the steps measured on 2026-12-23. Stays only if the
+measurement in the wood is faster and the picture no worse.
+
+**2026-12-26, everything in the world is of our own design.** The scans (Poly Haven) are gone: next to machines and trees
+of our own they looked like photographs, each lit by another sun. `surfaces.py` paints six grounds and ten materials with
+numpy, all without seams and with one hand: large soft shapes, calm colours, relief that is cut and not noise. Each
+keeps the mean colour that the land's tints were set for. `rocks.py` makes a stone from some fifteen broken faces with worn
+edges, `wild.py` stumps, trunks, branches and bark, `gear.py` crates, a basket, pails, a barrel and an axe, `plants.py` turf,
+ferns, nettles and celandine. A piece of meadow is 430 blades in 3,000 triangles where 27 scanned tufts had 25,000, and
+its material reads no picture at all. `scans.py` stays with an empty list only until the PC's round (`tools/unreal/watch.py`)
+no longer calls it. This replaces the notes above on seed heads and on scans for what lies about.
+
+**2026-12-26, detail where the player looks.** In real pictures the ground was one blur and grass had its colour. Grass now goes
+from dark at the root to light at the tip, turf is denser near by, and clover, moss, and twigs with dry leaves cover the
+ground between, up to 30 m and never higher than a hand. All of it is drawn with Nanite and reads no picture.

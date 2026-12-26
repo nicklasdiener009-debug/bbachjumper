@@ -124,7 +124,7 @@
 				{ "name": "game-river", "eye": [-1862.3, 28.6, -875.4], "on": [-1835, 25.3, -900] },
 				{ "name": "game-lake", "eye": [-377.8, 14.7, -769], "on": [-372, 11.5, -830] },
 				{ "name": "game-brook", "eye": [1877.7, 65.3, -1788.4], "on": [1884, 61.5, -1772] },
-				{ "name": "game-rush", "eye": [1884, 105.1, -1934], "on": [1877, 101, -1922] },
+				{ "name": "game-rush", "eye": [1884, 106.9, -1934], "on": [1877, 101, -1922] },
 				{ "name": "game-far-low", "eye": [-820.0, 12.7, 220.0], "on": [-691.0, 5.0, 67.0] }
 		] },
 		"stage": { "job": true, "bare": true, "views": "stage/stage.json", "light": "stage/light.json" },

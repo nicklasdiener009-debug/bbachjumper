@@ -56,9 +56,16 @@ def turf(seed, blades, wide, tall, broad, heads=0):
         # A stalk above the others with a slender head.
         top, bow = tall[1] * rng.uniform(1.0, 1.3), rng.uniform(.05, .28)
         at = lambda u: np.array([foot[q, 0] + out[q, 0] * bow * top * u ** 2, top * u, foot[q, 1] + out[q, 1] * bow * top * u ** 2])
-        u = np.array([0, .4, .74, .80, .90, 1])
-        body, normal, faces = undergrowth.stem(np.array([at(v) for v in u]), np.array([.0014, .0013, .0012, .0060, .0052, .0008]))
-        parts.append((body, normal, faces, np.tile([1.0, 0], (len(body), 1)) + np.repeat(np.clip((u - .3) * 2, 0, 1), 3)[:, None] * [0, 1]))
+        u = np.array([0, .4, .74, .82, .92, 1])
+        body, normal, faces = undergrowth.stem(np.array([at(v) for v in u]), np.array([0.0013, .0011, .0009, .0011, .0009, .0003]))
+        parts.append((body, normal, faces, np.tile([1.0, 0], (len(body), 1)) + np.repeat(np.clip((u - .3) * 1.4, 0, .85), 3)[:, None] * [0, 1]))
+        # Its grains sit left and right in two rows, each a slip with a pointed end.
+        v, own = np.linspace(.76, .99, 16), rng.uniform(0, 6.3)
+        across = np.where(np.arange(16) % 2, 1, -1)[:, None] * np.array([np.cos(own), 0, np.sin(own)])
+        base = np.array([at(x) for x in v])
+        long = .024 * (1.15 - .5 * np.linspace(0, 1, 16))[:, None]
+        grain = np.stack([base, base + across * .0042 + [0, .35, 0] * long, base + across * .0034 + [0, 1, 0] * long], 1).reshape(-1, 3)
+        parts.append((grain, np.tile([0., 1, 0], (48, 1)), np.arange(48).reshape(-1, 3), np.tile([1.0, .72], (48, 1))))
     first = np.cumsum([0] + [len(part[0]) for part in parts[:-1]])
     p = np.concatenate([part[0] for part in parts])
     c = np.concatenate([part[3] for part in parts])
@@ -247,6 +254,78 @@ def celandine(seed, leaves=13, flowers=5):
         for q in range(8):
             h.leaf(top, turn + q * np.pi / 4, .32, .021, .0095, WELD, rng.uniform(.9, 1))
         h.lump(top + [0, .003, 0], .0045, GOLD, .9)
+    return h.done()
+
+
+def clover(seed, many=64, wide=.26):
+    """A mat of clover: three round leaves on each stalk, a pale fold across them, and a few heads in bloom."""
+    h, rng = Herb(seed), np.random.default_rng(seed + 1)
+    for k in range(many):
+        turn, far = k * 2.39996 + rng.normal(0, .3), wide * np.sqrt((k + .5) / many) * rng.uniform(.85, 1.15)
+        top = np.array([far * np.cos(turn), rng.uniform(.025, .065) * (1.15 - .5 * far / wide), far * np.sin(turn)])
+        size, own, light = rng.uniform(.013, .021), rng.uniform(0, 6.3), rng.uniform(.6, 1)
+        for q in range(3):
+            a = own + q * 2 * np.pi / 3
+            way, side = np.array([np.cos(a), .18, np.sin(a)]), np.array([-np.sin(a), 0, np.cos(a)])
+            p = top + size * np.array([0 * way, way * .55 - side * .46, way * 1.02 - side * .30, way * 1.02 + side * .30, way * .55 + side * .46])
+            h.add(p, np.tile([way[0] * .2, 1, way[2] * .2], (5, 1)), np.array([(0, 2, 1), (0, 3, 2), (0, 4, 3)]), GREEN, light * np.array([.45, 1, .85, .85, 1]))
+        if k % 13 == 5:
+            h.tube([top * [1, 0, 1], top + [0, .035, 0]], .0012, GREEN, .7, 3)
+            for _ in range(5):
+                h.lump(top + [0, .042, 0] + rng.normal(0, .003, 3), .0062, PALE, 1)
+    return h.done()
+
+
+def moss(seed, many=5):
+    """Cushions of moss, close together, each a soft dome with small dents."""
+    h, rng = Herb(seed), np.random.default_rng(seed + 1)
+    rings, round_ = np.linspace(0, 1, 6), 14
+    a = np.arange(round_) * 2 * np.pi / round_
+    for k in range(many):
+        size = rng.uniform(.05, .13)
+        at = np.array([rng.normal(0, .10), 0, rng.normal(0, .10)])
+        r = rings[1:, None] * (1 + .10 * np.sin(3 * a + rng.uniform(0, 6)) + .06 * np.sin(5 * a + rng.uniform(0, 6)))
+        up = .40 * np.sqrt(np.clip(1.02 - rings[1:, None] ** 2, 0, 1)) + rng.normal(0, .022, (5, round_)) - .06
+        p = np.concatenate([[[0, .35, 0]], np.stack([np.cos(a) * r, up, np.sin(a) * r], -1).reshape(-1, 3)])
+        n = unit(p * [1, 1.7, 1] + [0, .12, 0])
+        s, q = np.arange(round_), (np.arange(round_) + 1) % round_
+        tri = [np.stack([0 * s, 1 + q, 1 + s], 1)]
+        for ring in range(4):
+            f = 1 + ring * round_
+            tri += [np.stack([f + s, f + q, f + round_ + s], 1), np.stack([f + q, f + round_ + q, f + round_ + s], 1)]
+        light = np.concatenate([[1.0], (rng.uniform(.62, 1.05, (5, round_)) * (1 - .45 * rings[1:, None] ** 2)).ravel()])
+        h.add(at + p * size, n, np.concatenate(tri), DEEP, light)
+        # Its stars: small, all over it, lighter towards the top.
+        for _ in range(int(9000 * size ** 2)):
+            b, far = rng.uniform(0, 6.3), np.sqrt(rng.random()) * .93
+            foot = np.array([np.cos(b) * far, .40 * np.sqrt(1.02 - far ** 2) - .065, np.sin(b) * far])
+            h.leaf(at + foot * size, rng.uniform(0, 6.3), rng.uniform(.5, 1.3), rng.uniform(.013, .022), .007, GREEN, rng.uniform(.55, 1.1) * (1 - .4 * far * far))
+    return h.done()
+
+
+def twigs(seed, sticks=7, leaves=7):
+    """What a wood drops: thin sticks, some forked, and dry leaves that curl."""
+    h, rng = Herb(seed), np.random.default_rng(seed + 1)
+    for _ in range(sticks):
+        a, long, thick = rng.uniform(0, 6.3), rng.uniform(.10, .34), rng.uniform(.003, .007)
+        way, foot = np.array([np.cos(a), 0, np.sin(a)]), np.array([rng.normal(0, .17), thick, rng.normal(0, .17)])
+        side = np.array([-way[2], 0, way[0]])
+        line = [foot + way * long * t + side * long * .07 * np.sin(t * 4) + [0, .010 * np.sin(t * 5), 0] for t in (0, .35, .7, 1)]
+        tone = rng.uniform(.7, 1.3)
+        h.tube(line, [thick, thick * .9, thick * .7, thick * .4], BROWN if rng.random() < .6 else STONE, tone, 5)
+        if rng.random() < .6:
+            h.tube([line[1], line[1] + (way * .6 + side) * long * .3 + [0, .012, 0]], [thick * .6, thick * .3], BROWN, tone, 4)
+    for _ in range(leaves):
+        a, long = rng.uniform(0, 6.3), rng.uniform(.035, .065)
+        way, side = np.array([np.cos(a), 0, np.sin(a)]), np.array([-np.sin(a), 0, np.cos(a)])
+        at, curl = np.array([rng.normal(0, .2), .006, rng.normal(0, .2)]), rng.uniform(.10, .35)
+        u, wide = np.array([0, .25, .6, 1]), np.array([.03, .26, .24, .01]) * long
+        line = at + way * (u * long)[:, None] + np.array([0, 1, 0]) * (curl * long * (2 * u - 1) ** 2)[:, None]
+        p = np.concatenate([line - side * wide[:, None] + [0, .12 * long, 0], line, line + side * wide[:, None] + [0, .12 * long, 0]])
+        n = np.concatenate([np.tile(np.array([0, 1, 0]) + side * .4, (4, 1)), np.tile([0, 1., 0], (4, 1)), np.tile(np.array([0, 1, 0]) - side * .4, (4, 1))])
+        r = np.arange(3)
+        tri = np.concatenate([np.stack(z, 1) for o in (0, 4) for z in ((r + o, r + o + 4, r + o + 1), (r + o + 1, r + o + 4, r + o + 5))])
+        h.add(p, n, tri, (STRAW, GOLD, BROWN)[rng.integers(3)], np.tile([.7, .9, 1, .8], 3) * rng.uniform(.5, .9))
     return h.done()
 
 
@@ -565,9 +644,11 @@ def flyers(kind, colours):
 
 OWN = {
     "turf_1": lambda: turf(40, 430, .62, (.13, .33), .013), "turf_2": lambda: turf(41, 460, .66, (.12, .36), .012), "turf_3": lambda: turf(42, 420, .60, (.10, .30), .014),
-    "turf_high_1": lambda: turf(43, 330, .52, (.30, .62), .011, 22), "turf_high_2": lambda: turf(44, 360, .60, (.26, .56), .012, 16),
+    "turf_high_1": lambda: turf(43, 330, .52, (.22, .46), .010, 14), "turf_high_2": lambda: turf(44, 360, .60, (.20, .42), .011, 10),
     "fern_1": lambda: fern(151, 11, .52), "fern_2": lambda: fern(152, 9, .44), "fern_3": lambda: fern(153, 7, .33),
     "nettle_1": lambda: nettle(155), "nettle_2": lambda: nettle(156, 4, .75),
+    "clover_1": lambda: clover(161), "clover_2": lambda: clover(162, 48), "moss_1": lambda: moss(163), "moss_2": lambda: moss(164, 3),
+    "twigs_1": lambda: twigs(165), "twigs_2": lambda: twigs(166, 5, 11), "twigs_3": lambda: twigs(167, 9, 4),
     "celandine_1": lambda: celandine(158), "celandine_2": lambda: celandine(159, 16, 3), "celandine_3": lambda: celandine(160, 10, 7),
     "reed_1": lambda: reed(3), "reed_2": lambda: reed(4, 2, 58, 1.45), "heather_1": lambda: heather(5), "heather_2": lambda: heather(6, 105, .5),
     "weld": lambda: dyer(7, WELD), "woad": lambda: dyer(8, WOAD), "madder": lambda: dyer(9, MADDER),
@@ -600,7 +681,7 @@ SHAPES = {
     "barley": ["barley_1", "barley_2"], "flax": ["flax_1", "flax_2"], "herbs": ["herbs_1", "herbs_2", "herbs_3"], "poppy": ["poppy_1", "poppy_2"],
     "woad": ["woad"], "madder": ["madder"], "antler": ["antler_1", "antler_2"], "wool": ["wool_1", "wool_2"], "silk": ["silk_1", "silk_2"],
     "tuft": ["turf_1", "turf_2"], "grit": rocks.ROCKS, "straw": ["straw_1", "straw_2"], "chips": ["chips_1", "chips_2"],
-    "mushroom": ["mushroom_1", "mushroom_2"], "daisy": ["daisy_1", "daisy_2"],
+    "mushroom": ["mushroom_1", "mushroom_2"], "daisy": ["daisy_1", "daisy_2"], "clover": ["clover_1", "clover_2"], "twigs": ["twigs_1", "twigs_2", "twigs_3"], "moss": ["moss_1", "moss_2"],
     "camp": ["camp"], "millstone": ["millstone"], "planks": ["planks"],
     "stones": FLAT_ROCKS, "roots": ["roots_1", "roots_2"], "deadwood": ["branch_2", "branch_3"], "molehill": ["molehills_1", "molehills_2"],
     "weed": ["turf_high_1", "turf_high_2"],
