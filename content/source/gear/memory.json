@@ -1,0 +1,39 @@
+{
+ "note": "Plates, habits, tools and scars, docs/plan/GEAR.md package B. The other habits are in base.json. Scars are components of the first parts that a mended piece carries: traits only.",
+ "patterns": [
+  {"id": "hatchet", "name": "Felling Hatchets", "place": "tool", "goods": ["felling_hatchet"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "cloth", "dye", "flaw"]},
+  {"id": "pick", "name": "Miner's Picks", "place": "tool", "goods": ["miners_pick"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "cloth", "dye", "flaw"]},
+  {"id": "sickle", "name": "Field Sickles", "place": "tool", "goods": ["field_sickle"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "cloth", "dye", "flaw"]}
+ ],
+ "components": [
+  {"id": "scar_1", "number": 200, "name": "Scarred", "socket": "base", "stage": 1, "traits": "scarred 1", "description": "Mended, and it shows."},
+  {"id": "scar_2", "number": 201, "name": "Much Scarred", "socket": "base", "stage": 1, "traits": "scarred 2", "description": "Mended again and again."},
+  {"id": "scar_3", "number": 202, "name": "More Seam Than Steel", "socket": "base", "stage": 1, "traits": "scarred 3", "description": "Held together by what was done to it."}
+ ],
+ "habits": [
+  {"id": "stabbing", "name": "Stabbing", "description": "The point finds the gap.", "levels": [{"at": 80, "stats": "harm 2, wear -3"}, {"at": 300, "stats": "pace -2, wear -5", "traits": "keen 1"}, {"at": 900, "stats": "pace -3, harm 1, wear -8", "traits": "keen 1"}]},
+  {"id": "casting", "name": "Casting", "description": "The wood has learned the call.", "levels": [{"at": 60, "stats": "breath -3, regain -2"}, {"at": 250, "stats": "breath -6, wear -4", "traits": "ringing 1"}, {"at": 700, "stats": "breath -8, pace -2, wear -8", "traits": "ringing 1"}]},
+  {"id": "reaping", "name": "Reaping", "description": "It swings at the height of the stalks.", "levels": [{"at": 100, "stats": "gather 5, harm -1"}, {"at": 400, "stats": "gather 10, harm -2", "traits": "keen 1"}, {"at": 1200, "stats": "gather 16, harm -4", "traits": "keen 1"}]},
+  {"id": "climbing", "name": "Climbing", "description": "It knows where to catch.", "levels": [{"at": 100, "stats": "climb 6, step -1"}, {"at": 400, "stats": "climb 10, step -2", "traits": "rough 1"}, {"at": 1200, "stats": "climb 15, step -3", "traits": "rough 1"}]},
+  {"id": "hauling", "name": "Hauling", "description": "Bent to the shape of loads.", "levels": [{"at": 100, "stats": "haul 8, run -1"}, {"at": 400, "stats": "haul 12, run -2", "traits": "heavy 1"}, {"at": 1200, "stats": "haul 17, run -3", "traits": "heavy 1"}]},
+  {"id": "drilling", "name": "Drilling", "description": "The bit has worn to a better point.", "levels": [{"at": 100, "stats": "drill 8, loud 3"}, {"at": 400, "stats": "drill 12, loud 6", "traits": "hard 1"}, {"at": 1200, "stats": "drill 18, loud 10", "traits": "hard 1"}]},
+  {"id": "winding", "name": "Winding", "description": "The ratchet runs smooth.", "levels": [{"at": 60, "stats": "wind -4, keep -2"}, {"at": 250, "stats": "wind -7, keep -4", "traits": "springy 1"}, {"at": 700, "stats": "wind -10, keep -6", "traits": "springy 1"}]},
+  {"id": "throwing", "name": "Throwing", "description": "The weight sits where the hand wants it.", "levels": [{"at": 40, "stats": "throw 5, breath 2"}, {"at": 160, "stats": "throw 9, breath 3", "traits": "light 1"}, {"at": 500, "stats": "throw 13, breath 5", "traits": "light 1"}]},
+  {"id": "fetching", "name": "Fetching", "description": "It is quick to hand.", "levels": [{"at": 60, "stats": "step 1, wear -2"}, {"at": 250, "stats": "step 2, wear -4", "traits": "light 1"}, {"at": 700, "stats": "step 3, wear -7", "traits": "light 1"}]},
+  {"id": "travelling", "name": "Travelling", "description": "It has been far and sits easy.", "levels": [{"at": 10, "stats": "run 1, wear -2"}, {"at": 40, "stats": "run 2, wear -4", "traits": "muffled 1"}, {"at": 120, "stats": "run 3, wear -6", "traits": "muffled 1"}]}
+ ],
+ "balance": [
+  {"id": "gear_plate_tears_pct", "value": 14, "unit": "percent", "min": 1, "max": 100, "note": "A blow that takes more than this share of a life on a part tears a plate off the piece there."},
+  {"id": "gear_plate_tears_every", "value": 12, "unit": "count", "min": 2, "max": 500, "note": "Every so manieth blow a piece takes, or parry and block of a shield, tears a plate off, however light."},
+  {"id": "gear_bare_more_pct", "value": 25, "unit": "percent", "min": 0, "max": 60, "note": "What more a piece lets through with all its plates gone; with some, its share."},
+  {"id": "gear_bare_weight", "value": 3, "unit": "points", "min": 0, "max": 10, "note": "How many points of weight a piece loses with all its plates gone."},
+  {"id": "gear_tool_gather_pct", "value": 25, "unit": "percent", "min": 0, "max": 100, "note": "How much faster hands are with the right tool on."},
+  {"id": "gear_tool_gathers_per_wear", "value": 5, "unit": "count", "min": 1, "max": 100, "note": "A tool is a blow older after so many pieces gathered with it."},
+  {"id": "gear_wear_hatchet", "value": 400, "unit": "blows", "min": 5, "max": 500, "note": "Wear of a felling hatchet."},
+  {"id": "gear_wear_pick", "value": 400, "unit": "blows", "min": 5, "max": 500, "note": "Wear of a miner's pick."},
+  {"id": "gear_wear_sickle", "value": 400, "unit": "blows", "min": 5, "max": 500, "note": "Wear of a field sickle."},
+  {"id": "gear_scar_wear_pct", "value": 4, "unit": "percent", "min": 0, "max": 10, "note": "What each mending takes off the full wear of a piece."},
+  {"id": "gear_scar_cheaper_pct", "value": 6, "unit": "percent", "min": 0, "max": 10, "note": "What each mending takes off the cost of the next."},
+  {"id": "gear_scar_most", "value": 5, "unit": "count", "min": 0, "max": 9, "note": "Scars beyond so many change nothing more."}
+ ]
+}

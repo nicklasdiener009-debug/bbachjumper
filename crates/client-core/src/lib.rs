@@ -715,7 +715,10 @@ impl Client {
         let kind = || self.view.pieces.iter().filter(|p| p.item == item);
         let worst = kind().min_by_key(|p| p.left)?;
         let used = kind().filter(held).min_by_key(|p| p.left).unwrap_or(worst);
-        ff_combat::mend_cost(&self.view.content, item, used.parts, used.left)
+        let (content, mends) = (&self.view.content, used.works.past.mends);
+        let whole = ff_combat::most_wear(content, item, used.parts, 0);
+        let full = ff_combat::scarred_full(content, whole, mends);
+        ff_combat::scarred_mend_cost(content, item, used.parts, used.left, full, mends)
     }
 
     /// How fast an arrow sinks.

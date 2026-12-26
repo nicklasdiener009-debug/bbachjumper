@@ -211,6 +211,48 @@
     "riveted_hose"
    ]
   },
+  "felling_hatchet": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "A head is forged and wedged onto its haft.",
+   "in": [
+    "iron_bar",
+    "plank"
+   ],
+   "out": [
+    "felling_hatchet"
+   ]
+  },
+  "miners_pick": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Two points are drawn out and fitted to a haft.",
+   "in": [
+    "iron_bar",
+    "plank"
+   ],
+   "out": [
+    "miners_pick"
+   ]
+  },
+  "field_sickle": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "A curved blade is drawn thin and set in its grip.",
+   "in": [
+    "iron_bar",
+    "peg"
+   ],
+   "out": [
+    "field_sickle"
+   ]
+  },
   "iron_bar": {
    "machines": [
     "hearth"

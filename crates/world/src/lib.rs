@@ -312,6 +312,7 @@ impl World {
                         self.armful(player, item);
                     }
                     self.chopped(player, item);
+                    self.gear_gathered(player, item);
                     self.happens(player, ff_content::When::Gather, None, amount);
                 }
                 Done::Crafted { player, recipe, used, made } => {

@@ -525,6 +525,12 @@ const MOST_BLOWS: i64 = 500;
 /// The blows that a new piece made of these goods takes or gives. `parts` as `Piece::parts`.
 pub fn full_wear(content: &Content, item: ItemId, parts: u32) -> u16 {
     let of = |id: String| content.balance.get(&format!("fight_{id}_wear_pct")).copied().unwrap_or(100);
+    // tools, and whatever else has no first parts of its own
+    let plain = armour_of(content, item).is_none() && weapon_of(content, item).is_none();
+    if let Some(kind) = content.gear.pattern(item).filter(|_| plain) {
+        let blows = content.balance.get(&format!("gear_wear_{}", kind.id)).copied().unwrap_or(60);
+        return blows.clamp(1, MOST_BLOWS) as u16;
+    }
     let (blows, pct, tier) = match armour_of(content, item) {
         Some((_, make)) => {
             let shell = shell_name(make, Plies::from_packed(make, parts).unwrap_or_default());
@@ -635,6 +641,34 @@ pub fn mend_cost(content: &Content, item: ItemId, parts: u32, left: u16) -> Opti
     let part = |n: u32| (u64::from(n) * share * worn).div_ceil(100 * full).max(1) as u32;
     Some(whole.into_iter().map(|(i, n)| (i, part(n))).collect())
 }
+/// A share taken off for every mending, up to so many of them.
+fn scars(content: &Content, id: &str, mends: u8) -> u64 {
+    let of = |id: &str| content.balance.get(id).copied().unwrap_or(0).max(0) as u64;
+    (u64::from(mends).min(of("gear_scar_most")) * of(id)).min(90)
+}
+
+/// How whole a piece can still be that was mended so often.
+pub fn scarred_full(content: &Content, full: u16, mends: u8) -> u16 {
+    ((u64::from(full) * (100 - scars(content, "gear_scar_wear_pct", mends)) / 100) as u16).max(1)
+}
+
+/// [`mend_cost`] for a piece with a past: only what is worn off `full`, its scarred whole, is paid for, and whoever has
+/// mended it before has it easier.
+pub fn scarred_mend_cost(
+    content: &Content,
+    item: ItemId,
+    parts: u32,
+    left: u16,
+    full: u16,
+    mends: u8,
+) -> Option<Vec<(ItemId, u32)>> {
+    let worn = full.checked_sub(left).filter(|n| *n > 0)?;
+    let whole = most_wear(content, item, parts, 0);
+    let cost = mend_cost(content, item, parts, whole.saturating_sub(worn))?;
+    let pay = 100 - scars(content, "gear_scar_cheaper_pct", mends);
+    Some(cost.into_iter().map(|(i, n)| (i, (u64::from(n) * pay).div_ceil(100) as u32)).collect())
+}
+
 /// The piece that covers each part of the body: head, body or limbs.
 pub const PIECE: [usize; 7] = [0, 1, 1, 2, 2, 2, 2];
 

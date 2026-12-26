@@ -15,6 +15,8 @@ const HEAD_WIDE: f32 = 252.0;
 const REACH: f32 = 34.0;
 /// Cards are no taller than this, however few there are.
 const TALLEST: f32 = 158.0;
+/// From this height on a card has room to say all that it knows.
+const ROOMY: f32 = 110.0;
 /// No branch goes further.
 const TOP_RANK: f64 = 5.0;
 
@@ -140,16 +142,25 @@ fn tree(ui: &Ui, kit: &Kit, room: Rect, all: &[Value], key: &str) -> Option<Valu
         let rests = num(&skill["rests"]);
         let short: Vec<String> = list(&skill["changes"]).iter().map(|c| said(kit, c).0).collect();
         let foot = match () {
-            () if rests > 0.0 => kit.words.with("skills.rests", &[("n", &kit.words.number(rests, 0))]),
-            () if yes(&skill["key"]) => kit.words.with("skills.key", &[("key", key)]),
-            () if yes(&skill["new"]) => kit.say("skills.always"),
-            () => short.join(", "),
+            () if rests > 0.0 => Some(kit.words.with("skills.rests", &[("n", &kit.words.number(rests, 0))])),
+            () if yes(&skill["key"]) => Some(kit.words.with("skills.key", &[("key", key)])),
+            // that needs no words where the cards are small: it is the usual
+            () if yes(&skill["new"]) => Some(kit.say("skills.always")).filter(|_| on.height() >= ROOMY),
+            () => Some(short.join(", ")),
         };
-        let line = cut_bottom(&mut inner, 19.0);
-        let ink = if rests > 0.0 || kind == Card::Off { SOFT } else { GOOD };
-        kit.write_in(&p, line.min, line.width(), &foot, SMALL, ink, Weight::Medium);
+        if let Some(foot) = foot {
+            let line = cut_bottom(&mut inner, 19.0);
+            inner.max.y += 8.0;
+            let ink = if rests > 0.0 || kind == Card::Off { SOFT } else { GOOD };
+            kit.write_in(&p, line.min, line.width(), &foot, SMALL, ink, Weight::Medium);
+        }
+        // As many lines of what it does as there is room for, never over the foot. All of it is in the tip.
         let ink = if kind == Card::Off { SOFT } else { TEXT };
-        let about = p.layout(text_of(&skill["description"]).into(), Weight::Regular.font(SMALL), ink, inner.width());
+        let words = text_of(&skill["description"]).to_string();
+        let mut job = egui::text::LayoutJob::simple(words, Weight::Regular.font(SMALL), ink, inner.width());
+        let line = p.layout_no_wrap("A".into(), Weight::Regular.font(SMALL), ink).size().y;
+        job.wrap.max_rows = ((inner.height() - 18.0) / line).max(1.0) as usize;
+        let about = p.layout_job(job);
         p.galley(inner.min + vec2(0.0, 24.0), about, ink);
         let state = match (mine, why) {
             (true, "") => kit.say("skills.give"),

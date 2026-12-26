@@ -14,6 +14,7 @@ pub(crate) mod brews;
 pub(crate) mod cloth;
 mod craft;
 mod keep;
+pub(crate) use keep::halve;
 pub(crate) mod wind;
 
 pub(crate) use acts::Under;
@@ -245,6 +246,11 @@ impl World {
         if base.is_empty() {
             base.extend(self.content.item(piece.item).map(|i| format!("base_{}", i.id)));
         }
+        // a mended piece is scarred, more with every few times
+        let mends = u64::from(piece.works.past.mends).min(self.number("gear_scar_most", 5));
+        if mends > 0 {
+            base.push(format!("scar_{}", mends.div_ceil(2).min(3)));
+        }
         Worn { item: piece.item, base, works: piece.works }
     }
 
@@ -267,8 +273,13 @@ impl World {
         } else {
             let list: Vec<Worn> = worn.iter().map(|(_, n)| self.as_worn(&self.pieces(id)[*n])).collect();
             let sum = self.content.sum(&list, self.fights.kit(id).map_or(0, |k| k.now));
-            let of = |place: usize| worn.iter().position(|(p, _)| *p == place).map(|n| &sum.each[n]);
-            let tuned = Tuned::new(&sum.stats, [of(1), of(2), of(3)]);
+            // missing plates are not a part of the sum, only of what the fight gets
+            let (mut each, mut whole) = (sum.each.clone(), sum.stats);
+            for (i, (place, n)) in worn.iter().enumerate() {
+                self.bare(&self.pieces(id)[*n], *place, &mut each[i], &mut whole);
+            }
+            let of = |place: usize| worn.iter().position(|(p, _)| *p == place).map(|n| &each[n]);
+            let tuned = Tuned::new(&whole, [of(1), of(2), of(3)]);
             self.fights.sums.insert(id, (sum, tuned));
         }
         if self.fights.tuned(id) != before {

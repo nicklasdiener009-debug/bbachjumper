@@ -224,7 +224,7 @@ impl World {
     pub(crate) fn blow_done(
         &mut self,
         (by, who, at): (PlayerId, PlayerId, Pos),
-        (place, struck): (Option<(usize, usize)>, Fighter),
+        (place, mut struck): (Option<(usize, usize)>, Fighter),
         (part, damage, died): (usize, i64, bool),
         weapon: Option<u8>,
     ) {
@@ -240,7 +240,12 @@ impl World {
             Event::Struck { by, who, part: part as u8, damage: damage_u32, pos: at },
         ));
         if damage > 0 {
-            self.worn(by, who, part, weapon);
+            if self.worn(by, who, part, weapon, damage_u32) && !died {
+                self.give_back(&mut struck, part, damage_u32);
+                if let Some((g, i)) = place {
+                    self.fights.groups[g].fight.fighters[i] = struck;
+                }
+            }
             self.practise_blow(by, who);
             self.gear_hit(by, who, damage_u32);
             self.fights.note(who, &struck, self.step);

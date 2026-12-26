@@ -236,6 +236,102 @@
   ]
  },
  {
+  "id": "plan_felling_hatchet",
+  "name": "Plan: Felling Hatchet",
+  "stage": "settlement",
+  "makes": "felling_hatchet",
+  "per_min": 42.0,
+  "slowest_supply_busy_pct": 93,
+  "machines": [
+   {
+    "recipe": "felling_hatchet",
+    "count": 7
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 3
+   },
+   {
+    "recipe": "plank",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 126.0
+   },
+   {
+    "item": "oak_log",
+    "per_min": 28.0
+   }
+  ]
+ },
+ {
+  "id": "plan_miners_pick",
+  "name": "Plan: Miner's Pick",
+  "stage": "settlement",
+  "makes": "miners_pick",
+  "per_min": 40.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "miners_pick",
+    "count": 8
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 4
+   },
+   {
+    "recipe": "plank",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 180.0
+   },
+   {
+    "item": "oak_log",
+    "per_min": 26.67
+   }
+  ]
+ },
+ {
+  "id": "plan_field_sickle",
+  "name": "Plan: Field Sickle",
+  "stage": "settlement",
+  "makes": "field_sickle",
+  "per_min": 37.5,
+  "slowest_supply_busy_pct": 83,
+  "machines": [
+   {
+    "recipe": "field_sickle",
+    "count": 5
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 3
+   },
+   {
+    "recipe": "peg",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 112.5
+   },
+   {
+    "item": "plank",
+    "per_min": 18.75
+   }
+  ]
+ },
+ {
   "id": "plan_peg",
   "name": "Plan: Oak Peg",
   "stage": "settlement",

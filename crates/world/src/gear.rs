@@ -19,7 +19,7 @@ use crate::World;
 pub use ff_api::Piece;
 use ff_api::{GearCode, PlayerId, Refusal, OWN_MAKER};
 use ff_combat::{
-    armour_item, armour_of, fine_item, good_work, make_of, mend_cost, most_wear, plies_of, weapon_of, worn_as, Gear,
+    armour_item, armour_of, fine_item, good_work, make_of, most_wear, plies_of, scarred_full, scarred_mend_cost, weapon_of, worn_as, Gear,
     Parts, Smithed, Tuned, FISTS, MAKES, PIECE, WEAPONS,
 };
 use ff_content::{Content, ItemId, Stat, Works, MOST_SOCKETS};
@@ -58,7 +58,8 @@ pub(crate) fn whole_wear(world: &World, piece: &Piece, good: u32) -> u16 {
     };
     // a plain one is as it always was
     let more = if piece.works.parts == Works::default().parts { 0 } else { world.own_number(piece, Stat::Wear) };
-    (blows as i64 * (100 + more) / 100).clamp(1, 500) as u16
+    let whole = (blows as i64 * (100 + more) / 100).clamp(1, 500) as u16;
+    scarred_full(&world.content, whole, piece.works.past.mends)
 }
 
 /// Is this put together from parts that there are?
@@ -172,16 +173,29 @@ impl World {
         let held = armour.or(weapon.then_some(gear.parts.packed())).and_then(|parts| in_use(pieces, on, item, parts));
         let worst = (0..pieces.len()).filter(|n| pieces[*n].item == item).min_by_key(|n| pieces[*n].left);
         let n = held.or(worst).ok_or(Refusal::NoSuchThing {})?;
-        let parts = pieces[n].parts;
-        let full = whole_wear(self, &pieces[n], 0);
-        let cost = mend_cost(&self.content, item, parts, pieces[n].left).filter(|_| pieces[n].left < full);
+        self.mend_piece(who, n)
+    }
+
+    /// Mends the own piece at `n`. It costs what is worn off, and leaves a scar: the piece is never quite as whole
+    /// again, and easier to mend.
+    pub(crate) fn mend_piece(&mut self, who: Who, n: usize) -> Result<(), Refusal> {
+        // out on an expedition there is no workshop
+        if self.expedition.is_some() {
+            return Err(Refusal::NotPossibleHere {});
+        }
+        let piece = *self.pieces(who.id).get(n).ok_or(Refusal::NoSuchThing {})?;
+        let full = whole_wear(self, &piece, 0);
+        let mends = piece.works.past.mends;
+        let cost = scarred_mend_cost(&self.content, piece.item, piece.parts, piece.left, full, mends);
         let cost = cost.ok_or(Refusal::NotPossibleHere {})?;
         let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
         bag.take(&cost)?;
         self.count(|b| &mut b.used, &cost);
+        let mut new = piece;
+        new.works.past.mends = mends.saturating_add(1);
+        new.left = whole_wear(self, &new, 0);
         if let Some(pieces) = self.fights.pieces.get_mut(&who.id) {
-            pieces[n].left = full;
-            pieces[n].works.past.mends = pieces[n].works.past.mends.saturating_add(1);
+            pieces[n] = new;
         }
         self.retune(who.id);
         self.set_bag(who, bag);
@@ -366,15 +380,21 @@ impl World {
 
     /// A blow or arrow of `by` has taken life from `who` on this part. The armour there and the fine weapon of `by` are
     /// a blow older. `weapon` is what struck, if it can wear out.
-    pub(crate) fn worn(&mut self, by: PlayerId, who: PlayerId, part: usize, weapon: Option<u8>) {
+    /// True when a plate that was torn off took the whole blow with it.
+    pub(crate) fn worn(&mut self, by: PlayerId, who: PlayerId, part: usize, weapon: Option<u8>, harm: u32) -> bool {
+        let caught = self.armour_struck(who, part, harm);
+        if let Some(weapon) = weapon {
+            self.weapon_struck(by, weapon);
+        }
         let worn = self.fights.gear(who);
         let piece = PIECE.get(part).and_then(|&p| armour_item(p, make_of(worn.armour[p])));
         self.wear(who, piece, PIECE.get(part).map_or(0, |&p| plies_of(worn.armour[p])));
         let held = self.fights.gear(by);
         self.wear(by, weapon.filter(|w| held.fine && *w == held.weapon).and_then(fine_item), held.parts.packed());
+        caught
     }
 
-    fn wear(&mut self, id: PlayerId, item: Option<&str>, parts: u32) {
+    pub(crate) fn wear(&mut self, id: PlayerId, item: Option<&str>, parts: u32) {
         let Some(item) = item.and_then(|name| self.content.find_item(name)) else { return };
         let on = crate::kit::place_of(&self.content, item).and_then(|place| self.fights.kits.on(id, place));
         let Some(pieces) = self.fights.pieces.get_mut(&id) else { return };
@@ -408,6 +428,7 @@ impl World {
             let Some(pieces) = self.fights.pieces.get_mut(&who) else { break };
             let mut piece = pieces.remove(n);
             piece.works.past.hands = piece.works.past.hands.saturating_add(1);
+            crate::kit::halve(&mut piece.works.past);
             if pieces.is_empty() {
                 self.fights.pieces.remove(&who);
             }

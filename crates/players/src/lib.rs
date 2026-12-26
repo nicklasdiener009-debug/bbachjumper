@@ -367,6 +367,11 @@ impl Players {
     }
 
     /// For the world, when the player does something else with their hands.
+    /// What a player gathers by hand at the moment.
+    pub fn gathering(&self, player: PlayerId) -> Option<ItemId> {
+        Some(self.all.get(&player)?.mining?.0)
+    }
+
     pub fn stop_mining(&mut self, player: PlayerId) {
         if let Some(who) = self.all.get_mut(&player) {
             who.mining = None;

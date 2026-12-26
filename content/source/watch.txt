@@ -60,6 +60,9 @@ padded_hose | weave | Long strips of linen are quilted for arms and legs.
 riveted_coif | hammer | Small iron pieces are riveted onto a hood.
 riveted_shirt | hammer | Iron pieces are riveted row by row onto a shirt.
 riveted_hose | hammer | Sleeves and leggings are laid out and riveted.
+felling_hatchet | hammer | A head is forged and wedged onto its haft.
+miners_pick | hammer | Two points are drawn out and fitted to a haft.
+field_sickle | hammer | A curved blade is drawn thin and set in its grip.
 plate_helm | hammer | A plate is beaten into a helm and lined with leather.
 plate_breast | hammer | Two plates are beaten round and strapped together.
 plate_legs | hammer | Narrow plates are bent and hinged for arms and legs.

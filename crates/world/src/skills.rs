@@ -68,6 +68,7 @@ impl World {
             let points = self.number(kind, 0).min(1000) * minutes / whole;
             self.practise_points(player, branch, points as u32);
         }
+        self.gear_travelled(player);
     }
 
     fn practise_points(&mut self, player: PlayerId, branch: usize, points: u32) {
@@ -124,11 +125,15 @@ impl World {
         }
     }
 
+    pub(crate) fn is_crop(&self, item: ItemId) -> bool {
+        let content = &self.content;
+        let gives = |r: &ff_content::ResourceId| content.resource(*r).is_some_and(|r| r.item == item);
+        content.machines.iter().any(|m| m.farm && m.extracts.iter().any(gives))
+    }
+
     /// Whether it was a crop.
     pub(crate) fn practise_gathering(&mut self, player: PlayerId, item: ItemId) -> bool {
-        let content = std::sync::Arc::clone(&self.content);
-        let gives = |r: &ff_content::ResourceId| content.resource(*r).is_some_and(|r| r.item == item);
-        let crop = content.machines.iter().any(|m| m.farm && m.extracts.iter().any(gives));
+        let crop = self.is_crop(item);
         if crop {
             self.practise(player, FARMING, "skill_for_gathering");
         }

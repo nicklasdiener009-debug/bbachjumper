@@ -17,7 +17,7 @@ Water Wheels | 60 cog_wheel, 60 pulley, 200 brick | iron_axle, gear_shaft, belt_
 Into the Saddle | 40 linen_cloth, 60 rope, 60 fodder | | stud_fold | riding_horse, skiff
 Strong Frames | 80 timber_frame, 400 nail, 200 iron_strap | iron_fitting, braced_frame | |
 Faster Belts | 60 belt_roller, 60 linen_cloth, 40 braced_frame | | | belt_2, lift_2
-Choice of Tools | 40 gear_shaft, 80 iron_strap, 60 cut_stone | broad_cutter, fine_cutter, arrow, padded_cap, padded_jack, padded_hose, riveted_coif, riveted_shirt, riveted_hose | |
+Choice of Tools | 40 gear_shaft, 80 iron_strap, 60 cut_stone | broad_cutter, fine_cutter, arrow, padded_cap, padded_jack, padded_hose, riveted_coif, riveted_shirt, riveted_hose, felling_hatchet, miners_pick, field_sickle | |
 Field Dressings | 60 linen_cloth, 40 rope, 100 plank | linen_bandage, splint, tourniquet, casting_salt, gale_staff, frost_staff, ember_staff | |
 Great Foundations | 100 braced_frame, 300 mortar, 400 brick, 40 gear_shaft | brick_panel, foundation_course, windlass, builders_hoist | market_hall, keepsake_house, expedition_gate, palisade, wall_store, battlement, hand_cart, vine_trellis, sundial |
 ## stage 2

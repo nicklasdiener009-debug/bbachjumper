@@ -708,10 +708,15 @@ impl World {
         }
         for (by, who, part, harm) in blows.wounds {
             let weapon = self.fights.gear(by).weapon;
-            self.worn(by, who, part, Some(weapon));
+            if self.worn(by, who, part, Some(weapon), harm) {
+                self.plate_took(who, part, harm);
+            }
             self.gear_hit(by, who, harm);
         }
-        blows.held.into_iter().for_each(|(who, when, by)| self.happens(who, when, Some(by), 0));
+        for (who, when, by) in blows.held {
+            self.gear_held(who);
+            self.happens(who, when, Some(by), 0);
+        }
         for (by, who) in blows.deaths {
             self.happens(by, When::Kill, Some(who), 0);
             self.looted(by, who);

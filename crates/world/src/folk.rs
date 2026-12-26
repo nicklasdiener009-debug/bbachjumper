@@ -108,9 +108,12 @@ impl World {
     /// Before the players move: everybody who has a trade or has eaten walks and works at
     /// their own pace.
     pub(crate) fn set_paces(&mut self) {
-        let paces: Vec<_> = self.knacked().into_iter().map(|p| (p, self.knack(p))).collect();
-        for (player, k) in paces {
-            self.players.set_pace(player, Pace { walk: k.walk_pct, hand: k.hand_pct, gather: k.gather_pct });
+        // everybody, since whoever takes a tool off has to be slow again
+        let all: Vec<PlayerId> = self.players.all().map(|(id, _)| id).collect();
+        for player in all {
+            let k = self.knack(player);
+            let gather = self.tool_pace(player, k.gather_pct);
+            self.players.set_pace(player, Pace { walk: k.walk_pct, hand: k.hand_pct, gather });
         }
     }
 

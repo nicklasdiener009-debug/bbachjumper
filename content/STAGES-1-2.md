@@ -342,6 +342,9 @@ Machines have a slot for a tool, and you choose what goes in. Nothing is best ev
 | Riveted Coif | Joiner's Bench | 15 Iron Strap, 5 Linen Cloth | 5 Riveted Coif |
 | Riveted Shirt | Joiner's Bench | 22.5 Iron Strap, 5 Linen Cloth | 2.5 Riveted Shirt |
 | Riveted Sleeves and Chausses | Joiner's Bench | 20 Iron Strap, 6.667 Linen Cloth | 3.333 Riveted Sleeves and Chausses |
+| Felling Hatchet | Joiner's Bench | 12 Iron Bar, 6 Plank | 6 Felling Hatchet |
+| Miner's Pick | Joiner's Bench | 15 Iron Bar, 5 Plank | 5 Miner's Pick |
+| Field Sickle | Joiner's Bench | 15 Iron Bar, 15 Oak Peg | 7.5 Field Sickle |
 
 - **Part, Broad Cutter** (tool slot): A wide blade for benches and mills. Works faster, and uses more force for each piece.
 - **Part, Fine Cutter** (tool slot): A thin blade that wastes nothing. Every so often a run costs no materials, but it is slow.
