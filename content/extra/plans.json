@@ -6968,6 +6968,62 @@
   ]
  },
  {
+  "id": "plan_clockwork_spider",
+  "name": "Plan: Clockwork Spider",
+  "stage": "windows",
+  "makes": "clockwork_spider",
+  "per_min": 7.5,
+  "slowest_supply_busy_pct": 67,
+  "machines": [
+   {
+    "recipe": "clockwork_spider",
+    "count": 5
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 1
+   },
+   {
+    "recipe": "gear_pair",
+    "count": 3
+   },
+   {
+    "recipe": "iron_wire",
+    "count": 1
+   },
+   {
+    "recipe": "glass_pane",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "steel_bar",
+    "per_min": 11.25
+   },
+   {
+    "item": "cut_gear",
+    "per_min": 60.0
+   },
+   {
+    "item": "steel_shaft",
+    "per_min": 15.0
+   },
+   {
+    "item": "iron_bar",
+    "per_min": 13.33
+   },
+   {
+    "item": "glass_batch",
+    "per_min": 15.0
+   },
+   {
+    "item": "charcoal",
+    "per_min": 5.0
+   }
+  ]
+ },
+ {
   "id": "plan_wool",
   "name": "Plan: Wool",
   "stage": "windows",

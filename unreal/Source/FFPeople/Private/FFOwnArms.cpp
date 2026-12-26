@@ -28,7 +28,8 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
 	const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
 	UCameraComponent* Camera = Pawn && Player->GetViewTarget() == Pawn ? Pawn->FindComponentByClass<UCameraComponent>() : nullptr;
-	const bool bOwnEyes = Camera && Frame.me.player >= 0 && FVector::Dist(Camera->GetComponentLocation(), FFPlace::Vector(Frame.me.feet)) < EyesNear;
+	// Through the lens of a clockwork spider nobody sees the own hands.
+	const bool bOwnEyes = Camera && Frame.me.player >= 0 && !Frame.steers && FVector::Dist(Camera->GetComponentLocation(), FFPlace::Vector(Frame.me.feet)) < EyesNear;
 	const FfSword* Sword = bOwnEyes ? FFPerson::SwordOf(Frame, uint32(Frame.me.player)) : nullptr;
 	const Work Now = bOwnEyes && !Sword ? FFPerson::Own(Frame) : Work{};
 	const bool bShows = Now.Gesture != Shows::Nothing && Now.Gesture != Shows::Nods && Now.Gesture != Shows::ShakesHead;

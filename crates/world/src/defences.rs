@@ -302,7 +302,7 @@ impl World {
     }
 
     /// The working trap under these feet, whoever's it is: whole, and not made harmless by raiders.
-    fn trap_under(&self, at: Pos) -> Option<(EntityId, Tool)> {
+    pub(crate) fn trap_under(&self, at: Pos) -> Option<(EntityId, Tool)> {
         let around = Pos::new(TREAD_MM, TREAD_MM, TREAD_MM);
         let area = Box3 { low: at.plus(Pos::new(-around.x, -around.y, -around.z)), high: at.plus(around) };
         let traps = self.building.blocks_near(&area).filter_map(|id| {

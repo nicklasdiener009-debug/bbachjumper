@@ -149,7 +149,7 @@ for i,(name,st,kind,size,w,si,li,so,lo,cost,x) in MACH.items():
 MST = {m["id"]: SID.index(m["stage"])+1 for m in machines}
 
 PARTS = {c[0]: c for _, c, _ in rows("parts.txt")} | {"speed_spring": None}   # parts for machine slots; extras.py adds the speed part
-RAID = "wire_cutters soft_boots grappling_hook clapper_felt smoke_pot drowsy_bait iron_wedge winding_key touchstone hollow_heart".split()   # used by hand in raids, see the raid rules
+RAID = "wire_cutters soft_boots grappling_hook clockwork_spider clapper_felt smoke_pot drowsy_bait iron_wedge winding_key touchstone hollow_heart".split()   # used by hand in raids, see the raid rules
 TREAT = "linen_bandage splint tourniquet boiled_bandage herbal_salve strong_wine poppy_brew surgeon_kit".split()   # what each heals is the combat area's data
 FARE = [f["id"] for f in json.loads((H/"trades.json").read_text())["fare"]]   # eaten and drunk, see trades.json
 recipes = []
@@ -386,6 +386,7 @@ for m, st in FINDS:
     g = {"structures" if m in STRUCT else "machines": [m]}
     if m in PLAN: g["recipes"] = PLAN[m]
     unlocks.append({"id": "plan_"+m, "name": "Plan: "+MB[m]["name"], "stage": SID[st-1], "how": "found", "gives": g, "note": "Found on expeditions, before the milestone that also gives it. The factory still has to make the parts."})
+unlocks.append({"id": "plan_clockwork_spider", "name": "Plan: "+items["clockwork_spider"]["name"], "stage": SID[2], "how": "found", "gives": {"recipes": ["clockwork_spider", "iron_wire"]}, "note": "Also learned from a spider that was caught. The factory makes it."})
 # The id is from when the hollow heart still built a machine of its own; saves and loot name it.
 unlocks.append({"id": "plan_false_heart", "name": "Plan: "+items["hollow_heart"]["name"], "stage": SID[4], "how": "found", "gives": {"recipes": ["hollow_heart"]}, "note": "Found on expeditions, before the milestone that also gives it. The factory makes it."})
 for i,name,st in found: unlocks.append({"id":"find_"+i,"name":name,"stage":SID[st-1],"how":"found","gives":{"recipes":["alt_"+i]}})

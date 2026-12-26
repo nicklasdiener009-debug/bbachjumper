@@ -12,6 +12,8 @@
 	"hud.old.wreck": "A wreck",
 	"hud.old.ruin": "A ruin",
 	"hud.old.near": "{distance} to the {way}. An old machine may lie there.",
+	"hud.spider": "Clockwork spider  {time}",
+	"hud.spider.body": "Your body: {distance} to the {way}",
 	"hud.old.search": "Stay and work out how it was built: {n} %",
 	"hud.old.not_yet": "You can't make sense of it yet. Come back when your team knows more.",
 	"hud.notebook": "{key}: open the notebook",

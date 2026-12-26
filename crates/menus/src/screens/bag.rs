@@ -103,6 +103,8 @@ pub struct Bag {
     chest: Value,
     /// The clock and the safe pocket of an expedition, or null at home.
     trip: Value,
+    /// The clockwork spider that can be set down or steered on, or null.
+    spider: Value,
     item: String,
     crafting: Crafting,
     all: Option<All>,
@@ -150,6 +152,7 @@ impl Bag {
     pub fn refresh(&mut self, door: &dyn Door) {
         self.bag = door.ask(&json!({"ask": "bag"}));
         self.trip = door.ask(&json!({"ask": "expedition"}));
+        self.spider = door.ask(&json!({"ask": "spider"}));
         self.arrange();
         if let Some(entity) = self.chest_id {
             self.chest = door.ask(&json!({"ask": "chest", "entity": entity}));
@@ -225,7 +228,12 @@ impl Bag {
             self.order = all;
             self.arrange();
         }
-        let grid = Rect::from_min_max(pos2(left.left() + 24.0, head.bottom() + 14.0), left.max - vec2(14.0, 18.0));
+        let mut grid = Rect::from_min_max(pos2(left.left() + 24.0, head.bottom() + 14.0), left.max - vec2(14.0, 18.0));
+        if self.spider["waits"].is_boolean() && self.trip["pocket"].is_null() {
+            let mut on = cut_bottom(&mut grid, 44.0);
+            on = Rect::from_min_max(on.min + vec2(0.0, 8.0), on.max - vec2(10.0, 0.0));
+            next = super::spider::button(ui, kit, &self.spider, on).unwrap_or(next);
+        }
         let mut moved = None;
         scrolled(ui, grid, "bag slots", |ui| {
             let touched = grid_of(ui, kit, "bag.carry", &self.bag, BAG_COLUMNS, BIG_SIDE, Some(&self.item), true);
@@ -540,14 +548,24 @@ fn grid_of(
             touched.near = Some(i);
         }
         kit.draw_icon(p, &format!("item.{item}"), on.shrink(side * 0.1), Color32::WHITE);
+        // The marks of others on what was stolen from them.
+        let marked = || list(&answer["signs"]).iter().filter(|s| s["item"] == stack["item"] && !yes(&s["worn"]));
+        let small = (side * 0.3).round();
+        for (n, sign) in marked().take(3).enumerate() {
+            let middle = on.min + Vec2::splat(small * 0.5 + 3.0) + vec2(n as f32 * (small + 2.0), 0.0);
+            super::signs::draw(p, middle, sign, small);
+        }
         kit.count(p, on.right_bottom() - vec2(6.0, 3.0), &kit.words.amount(item, num(&stack["amount"])));
         let name = kit.words.name("item", item);
-        kit.speak(&r, &format!("{title} {name}"), true);
+        let marks: Vec<String> = marked().map(|s| super::signs::words(kit, "sign.goods", s)).collect();
+        kit.speak(&r, &[&[format!("{title} {name}")][..], &marks].concat().join(", "), true);
         if r.clicked() || r.secondary_clicked() {
             touched.pressed = Some((i, r.secondary_clicked() || ui.input(|i| i.modifiers.shift)));
         }
         let about = kit.words.text("item", item, "description");
-        kit.tip(r, &if about.is_empty() { name } else { format!("{name}. {about}") });
+        let mut tip = if about.is_empty() { name } else { format!("{name}. {about}") };
+        marks.iter().for_each(|mark| tip = format!("{tip}\n{mark}"));
+        kit.tip(r, &tip);
     }
     touched
 }

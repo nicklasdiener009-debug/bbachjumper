@@ -50,10 +50,12 @@ mod raising;
 mod reports;
 mod river;
 mod round;
+mod signs;
 mod sites;
 mod skills;
 mod sparring;
 mod spells;
+mod spiders;
 mod spoils;
 mod state;
 mod strays;
@@ -87,6 +89,8 @@ pub use raiders::{Match, Raiders};
 pub use raids::{Bound, RaidNews};
 pub use raising::Outline;
 pub use reports::{RaidReport, Taken, Taker, MOST_LINES as MOST_REPORT_LINES, MOST_NAMES as MOST_REPORT_NAMES};
+pub use signs::{Keeper, SignSeen, Signs, Sold, MOST_SIGNS, MOST_SOLD};
+pub use spiders::Spider;
 pub use state::{Balance, SITE};
 pub use walls::StoreLook;
 
@@ -162,6 +166,9 @@ pub struct World {
     homecomings: std::collections::BTreeMap<PlayerId, travel::Homecoming>,
     deeds: deeds::DeedBook,
     cellars: cellars::Cellars,
+    spiders: spiders::Spiders,
+    /// Whose sign is on what was stolen.
+    signs: signs::Signs,
     /// Guard posts that were wound up, see `watch.rs`.
     wound: BTreeSet<EntityId>,
     /// Beside `reports`: what each raider took home from the raided team.
@@ -239,6 +246,8 @@ impl World {
             homecomings: Default::default(),
             deeds: Default::default(),
             cellars: Default::default(),
+            spiders: Default::default(),
+            signs: Default::default(),
             wound: BTreeSet::new(),
             takers: BTreeMap::new(),
             contracts: Default::default(),
@@ -364,6 +373,7 @@ impl World {
             self.learn();
             self.tick_raids();
             self.tick_raiders();
+            self.tick_signs();
             self.tick_finds();
             self.tick_calls();
         }
@@ -372,6 +382,7 @@ impl World {
         self.beasts_step();
         self.blades_meet_hounds();
         self.hounds_step();
+        self.spiders_step();
         self.breed();
     }
 

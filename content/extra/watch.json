@@ -4222,6 +4222,22 @@
     "grappling_hook"
    ]
   },
+  "clockwork_spider": {
+   "machines": [
+    "grand_workshop"
+   ],
+   "motion": "fit",
+   "line": "Springs and gear pairs go into a small body, eight wire legs are hooked in and two glass eyes pressed home.",
+   "in": [
+    "steel_spring",
+    "gear_pair",
+    "iron_wire",
+    "glass_pane"
+   ],
+   "out": [
+    "clockwork_spider"
+   ]
+  },
   "shear": {
    "machines": [
     "stock_pen"

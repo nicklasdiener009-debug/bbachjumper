@@ -5,7 +5,7 @@ use crate::snapshot::{MOST_PARTS, PART_BYTES};
 use crate::{Blade, BodyNews, JoinCode, OwnFighter, LARGEST_LOSSY, LONGEST_NAME_BYTES, MOST_COMMANDS, MOST_POINTS};
 use ff_api::{
     Barter, BuildKind, EntityId, Event, GearCode, Guild, Piece, PlayerId, PortRef, QuarterTurn, Refusal, RouteStop,
-    SiteChange, SiteId, Stack, TeamId, Trade,
+    SignedOn, SiteChange, SiteId, Stack, TeamId, Trade,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, StateHash, Wire};
 use ff_content::{ClockId, ItemId, MachineId, StageId, StructureId, TransportId, UnlockId};
@@ -39,6 +39,10 @@ const MOST_TAKEN: usize = 32;
 /// Of the own team in `Hidden`; more are not told.
 pub const MOST_CELLARS: usize = 8;
 pub const MOST_WOUND: usize = 64;
+/// Signs of other teams that one player is told of at once, sales on the board of the halls, and teams with their people.
+pub const MOST_SIGNS: usize = 64;
+pub const MOST_SOLD: usize = 8;
+pub const MOST_MAKERS: usize = 16;
 /// Bytes.
 pub const LONGEST_WORLD_NAME: usize = 120;
 pub const MOST_TEAMS_TOLD: usize = 64;
@@ -184,6 +188,13 @@ messages! {
         /// What only the own team knows of its base, whenever that changes: the floors with a cellar under them and what
         /// lies there, and the clockwork guards that are wound up. Each list replaces the one before.
         66 Hidden { cellars: Vec<(EntityId, Vec<(ItemId, u32)>)>, wound: Vec<EntityId> } Reliable 16 * 1024;
+        /// The signs of other teams on goods and gear that were stolen from them, as far as this player sees them just
+        /// now; the last such goods that were sold at a Market Hall, the newest first; and who the people of each team
+        /// in either list are. Whenever that changes. Each list replaces the one before.
+        72 Signs { seen: Vec<SignSeen>, sold: Vec<SignSold>, makers: Vec<(TeamId, Vec<String>)> } Reliable 8 * 1024;
+        /// The clockwork spider of this player that runs or waits for them, whenever that changes; not each time it
+        /// moves. `None`: it is gone, or lies there.
+        73 Spider { own: Option<SpiderSeen> } Reliable 64;
         /// The bedrolls of the own team, and the one this player wakes beside when struck down: `None` for
         /// where the team began. Whenever that changes, and after `Welcome` unless there are none.
         58 Waking { bed: Option<EntityId>, beds: Vec<(EntityId, Pos)> } Reliable 512;
@@ -199,6 +210,16 @@ messages! {
         /// the bodies there; else it is only a number to tell them apart by. `name` comes with the first ones and then now and again, else it is empty.
         60 Voice { player: PlayerId, here: bool, mate: bool, number: u16, name: String, sound: Vec<u8> } Lossy 320;
     }
+}
+
+wire_struct! {
+    #[derive(Copy)]
+    pub struct SignSeen { pub on: SignedOn, pub item: ItemId, pub amount: u32, pub maker: TeamId }
+}
+
+wire_struct! {
+    /// `tick`: when the last of them was sold.
+    pub struct SignSold { pub item: ItemId, pub amount: u64, pub maker: TeamId, pub by: String, pub tick: u64 }
 }
 
 wire_struct! {
@@ -438,6 +459,22 @@ wire_struct! {
         pub up: i32,
         /// On a horse or at a hand cart. `pos` is then its place, and it is what moves.
         pub ride: Option<Ride>,
+        /// `pos` is that of the clockwork spider they steer, and it is what moves. The body stands at `SpiderSeen::pos`.
+        pub crawls: bool,
+    }
+}
+
+wire_struct! {
+    /// The clockwork spider of a player while its spring holds.
+    pub struct SpiderSeen {
+        /// Its number among the bodies.
+        pub spider: PlayerId,
+        /// The step in which the spring runs down, as long as it is steered. `None`: it waits.
+        pub until: Option<u64>,
+        /// How many steps of its spring are left. 0 while it is steered.
+        pub left: u32,
+        /// Where the own body stands while it is steered, else where the spider waits.
+        pub pos: Pos,
     }
 }
 
@@ -792,6 +829,8 @@ impl Moving {
     pub const SPRINTS: Self = Self(2);
     pub const IN_AIR: Self = Self(4);
     pub const CROUCHES: Self = Self(8);
+    /// A clockwork spider that has stopped for good.
+    pub const LIES: Self = Self(16);
 
     pub fn and(self, other: Self) -> Self {
         Self(self.0 | other.0)
@@ -808,7 +847,7 @@ impl Wire for Moving {
     }
     fn get(r: &mut Reader) -> Result<Self, Bad> {
         let flags = r.byte()?;
-        if flags < 16 {
+        if flags < 32 {
             Ok(Self(flags))
         } else {
             Err(Bad::Value)
@@ -1030,6 +1069,14 @@ impl ServerMessage {
             Self::Hidden { cellars, wound } => {
                 cellars.len() <= MOST_CELLARS && cellars.iter().all(|c| c.1.len() <= 256) && wound.len() <= MOST_WOUND
             }
+            Self::Signs { seen, sold, makers } => {
+                let name = |n: &String| n.len() <= LONGEST_NAME_BYTES;
+                seen.len() <= MOST_SIGNS
+                    && sold.len() <= MOST_SOLD
+                    && sold.iter().all(|s| name(&s.by))
+                    && makers.len() <= MOST_MAKERS
+                    && makers.iter().all(|(_, people)| people.len() <= MOST_FOES && people.iter().all(name))
+            }
             Self::Waking { beds, .. } => beds.len() <= MOST_BEDS,
             Self::RaidReport { report: r } => {
                 let names = |n: &Vec<String>| n.len() <= MOST_FOES && n.iter().all(|n| n.len() <= LONGEST_NAME_BYTES);
@@ -1048,7 +1095,7 @@ impl ServerMessage {
             Self::Voice { name, sound, .. } => {
                 name.len() <= LONGEST_NAME_BYTES && sound.len() <= crate::MOST_VOICE_BYTES
             }
-            Self::SiteHash { .. } | Self::Pong { .. } | Self::SiteLeft { .. } => true,
+            Self::SiteHash { .. } | Self::Pong { .. } | Self::SiteLeft { .. } | Self::Spider { .. } => true,
         }
     }
 }

@@ -480,6 +480,7 @@ machine.carving_shop.description | Chisels, saws and grinding wheels on one shaf
 item.wire_cutters.description | Quiet hands cut a tripwire before it rings. Good for one night's work.
 item.soft_boots.description | Wool under leather. Geese hear a lot, but not these. Nor does a clockwork guard, from behind.
 item.grappling_hook.description | Over the wall instead of through it, and no bell rings. Good for one climb of up to nine metres, with empty arms.
+item.clockwork_spider.description | Set it down and see through its eyes. It climbs walls and slips through any gap, but whoever catches one can take it apart and learn how its owners build.
 item.clapper_felt.description | Wrapped round a clapper, it turns a great bell into a dull thud.
 item.smoke_pot.description | Light it below a mirror tower and the watchman sees nothing but grey.
 item.drowsy_bait.description | Guard dogs like it. A minute later they like lying down.

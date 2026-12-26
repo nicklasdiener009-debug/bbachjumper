@@ -19,7 +19,7 @@ use ff_content::{
 use ff_hands::{Section, What};
 use ff_protocol::{
     BodyNews, CallSeen, CartTrip, End, FindSeen, JoinCode, MarkSeen, Mate, Moving, OfferSeen, RaidReport, RaidSight,
-    Swing, TeamCount, TeamNews, WallStoreSeen, LOOK_UP_DEGREES,
+    SignSeen, SignSold, SpiderSeen, Swing, TeamCount, TeamNews, WallStoreSeen, LOOK_UP_DEGREES,
 };
 use ff_terrain::{Cleared, Felled, Map};
 use std::collections::{BTreeMap, BTreeSet};
@@ -202,6 +202,13 @@ pub struct Other {
     pub look_up: f32,
     /// What they do, hold and wear. `since` is a tick, never later than that of `Client::moment`.
     pub does: BodyNews,
+}
+
+impl Other {
+    /// Where they are, in whole millimetres.
+    pub(crate) fn spot(&self) -> Pos {
+        Pos::new(self.feet[0] as i32, self.feet[1] as i32, self.feet[2] as i32)
+    }
 }
 
 /// A line of chat of the own team. `serial` rises with each one.
@@ -440,8 +447,18 @@ pub struct View {
     pub wall_stores: Vec<WallStoreSeen>,
     /// What lies in the cellars of the own team, by the floor above. Of others nobody is told.
     pub cellars: BTreeMap<EntityId, Vec<(ItemId, u32)>>,
+    /// The clockwork spider that runs or waits for this player.
+    pub spider: Option<SpiderSeen>,
+    /// The other spiders in sight.
+    pub spiders: Vec<Other>,
     /// The own guard posts that are wound up.
     pub wound: BTreeSet<EntityId>,
+    /// The signs of other teams that this player sees on what was stolen.
+    pub signs: Vec<SignSeen>,
+    /// The last signed goods that were sold at a Market Hall, the newest first.
+    pub signs_sold: Vec<SignSold>,
+    /// The people of the teams whose signs those are.
+    pub makers: BTreeMap<TeamId, Vec<String>>,
     /// Floors of others that sounded solid, or were emptied, in the raid that goes on.
     pub solid: BTreeSet<EntityId>,
     /// How the last raid hour went, once there has been one.
@@ -518,8 +535,13 @@ impl View {
             felled: Felled::new(),
             wall_stores: Vec::new(),
             cellars: BTreeMap::new(),
+            spider: None,
+            spiders: Vec::new(),
             wound: BTreeSet::new(),
             solid: BTreeSet::new(),
+            signs: Vec::new(),
+            signs_sold: Vec::new(),
+            makers: BTreeMap::new(),
             raid_report: None,
             raid_sight: None,
             waking: Default::default(),
@@ -565,8 +587,13 @@ impl View {
     /// The server tells anew what is hidden.
     pub fn forget_hidden(&mut self) {
         self.cellars.clear();
+        (self.spider, self.walker.crawls) = (None, None);
+        self.spiders.clear();
         self.wound.clear();
         self.solid.clear();
+        self.signs.clear();
+        self.signs_sold.clear();
+        self.makers.clear();
     }
 
     /// Whether a cellar could lie under this, as everybody can see.
@@ -1099,6 +1126,18 @@ impl View {
     }
 
     /// A limit from the balance.
+    /// In percent of how fast people walk.
+    pub(crate) fn spider_pace(&self) -> u32 {
+        self.most("spider_pace_pct").min(400) as u32
+    }
+
+    /// The spider that this player let go of, if it is near enough to be steered again.
+    pub(crate) fn waiting_spider(&self) -> Option<&SpiderSeen> {
+        let (me, range) = (self.walker.pos, self.most("spider_range_mm") as u64);
+        let near = |s: &&SpiderSeen| Pos::new(s.pos.x, me.y, s.pos.z).within(me, range);
+        self.spider.as_ref().filter(|s| s.until.is_none()).filter(near)
+    }
+
     pub(crate) fn most(&self, id: &str) -> usize {
         self.content.balance.get(id).map_or(0, |n| *n as usize)
     }
@@ -1396,6 +1435,12 @@ impl View {
 
     /// Are the hands free for this? The same rule as in the world; only the middle of a blow is not known here.
     fn hands_free(&self, command: &PlayerCommand) -> bool {
+        // Who steers a spider has eyes and hands for nothing else.
+        if self.walker.crawls.is_some() {
+            use PlayerCommand::{CancelSignUp, Creep, Mark, Move, SignUp, SteerSpider, Unmark};
+            return matches!(command, Move { .. } | Creep { .. } | SteerSpider { on: false })
+                || matches!(command, Mark { .. } | Unmark { .. } | SignUp { .. } | CancelSignUp {});
+        }
         use PlayerCommand::{CancelSignUp, Creep, Draw, Fight, Move, SetCrest, SetLook, Sheathe, SignUp, StopCrafting};
         match command {
             Move { .. }
@@ -1589,6 +1634,26 @@ impl View {
                     return Err(Refusal::Busy {});
                 }
                 self.hold(*item, 1)?;
+            }
+            PlayerCommand::SteerSpider { on } => {
+                if !on {
+                    return self.walker.crawls.map(|_| vec![]).ok_or(Refusal::NotPossibleHere {});
+                }
+                if self.round.is_some() {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if self.walker.riding.is_some() || ff_players::swims(self.walker.pos, &*self.land) {
+                    return Err(Refusal::Busy {});
+                }
+                if self.waiting_spider().is_none() {
+                    self.hold(self.content.find_item("clockwork_spider").ok_or(Refusal::NoSuchThing {})?, 1)?;
+                }
+            }
+            PlayerCommand::TakeSpider { spider } => {
+                let there = self.spiders.iter().find(|s| s.player == *spider).ok_or(Refusal::NoSuchThing {})?;
+                if !self.walker.pos.within(there.spot(), HAND_REACH_MM) {
+                    return Err(Refusal::TooFar {});
+                }
             }
             PlayerCommand::DigCellar { floor } => {
                 let built = self.touch(*floor, HAND_REACH_MM)?;

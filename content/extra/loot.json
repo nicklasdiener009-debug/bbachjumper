@@ -980,6 +980,7 @@
    },
    "plan": {
     "unlocks": [
+     "plan_clockwork_spider",
      "plan_goose_pen",
      "plan_open_hub",
      "plan_reefed_sails",
@@ -1069,6 +1070,7 @@
    },
    "plan": {
     "unlocks": [
+     "plan_clockwork_spider",
      "plan_goose_pen",
      "plan_open_hub",
      "plan_reefed_sails",
@@ -1163,6 +1165,7 @@
    },
    "plan": {
     "unlocks": [
+     "plan_clockwork_spider",
      "plan_goose_pen",
      "plan_open_hub",
      "plan_reefed_sails",

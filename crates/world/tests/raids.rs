@@ -829,6 +829,271 @@ mod here {
         assert_eq!((again.raid_takers(TeamId(0)), again.raid_takers(TeamId(1))), (&eves[..], &[][..]));
     }
 
+    /// What this player sees of the signs of others: on what, how many, whose.
+    fn signs(g: &Game, player: PlayerId) -> Vec<(SignedOn, u32, u16)> {
+        g.w.signs_in_sight(player).into_iter().map(|s| (s.on, s.amount, s.maker.0)).collect()
+    }
+    /// A chest of this team, 5 m south of its start, with so many planks of its own.
+    fn chest_with(g: &mut Game, player: PlayerId, team: u16, planks: u32) -> EntityId {
+        let at = home(g, team);
+        as_player(g, player, |g| {
+            g.walk(at.x, at.z);
+            g.conjure(&["plank", "peg", "nail", "iron_strap", "plank"]);
+            let chest = g.place("chest", at.x, at.z - 5000, 0);
+            if planks > 0 {
+                let item = g.item("plank");
+                g.act(PlayerCommand::Put { entity: chest, item, amount: planks });
+            }
+            chest
+        })
+    }
+    /// Eve takes all that fits into her sack from there, and walks home with it.
+    fn robbed(g: &mut Game, eve: PlayerId, team: u16, chest: EntityId, amount: u32) {
+        let (a, b) = (home(g, team), home(g, 1));
+        go(g, eve, a.x, a.z);
+        seconds(g, 1);
+        take(g, eve, chest, amount).unwrap();
+        go(g, eve, b.x, b.z);
+        seconds(g, 2);
+        assert!(raiders(g).is_empty());
+    }
+
+    #[test]
+    fn stolen_goods_keep_the_sign_of_their_makers() {
+        let (mut g, all) = at_war(&[("Eve", 1), ("Cid", 2)]);
+        let (ada, eve, cid) = (all[0], all[1], all[2]);
+        let (a, b, plank) = (home(&g, 0), home(&g, 1), g.item("plank"));
+        let (hers, eves) = (chest_with(&mut g, ada, 0, 60), chest_with(&mut g, eve, 1, 30));
+        as_player(&mut g, eve, |g| {
+            g.conjure(&["plank", "peg", "rope", "iron_bar", "nail", "timber_beam"]);
+            // Behind the chest, seen from her start.
+            g.place("timber_wall", b.x, b.z - 7500, 0);
+        });
+        begin(&mut g, &all[..2]);
+        assert!(g.w.signs().lots.is_empty() && !g.w.sections().iter().any(|s| s.id == 69), "nothing is stolen yet");
+        let had = count(&g, eve, "plank");
+        robbed(&mut g, eve, 0, hers, 40);
+        assert_eq!(count(&g, eve, "plank"), had + 40);
+        assert!(g.w.sections().iter().any(|s| s.id == 69));
+        let bag = SignedOn::Bag { player: eve };
+        assert_eq!((signs(&g, eve), signs(&g, ada)), (vec![(bag, 40, 0)], vec![]), "far away nobody sees it");
+
+        // Into her chest and out again: her own planks are counted as going first, so a sign can't be mixed away.
+        let put = |entity, amount| PlayerCommand::Put { entity, item: plank, amount };
+        g.try_as(eve, put(eves, had)).unwrap();
+        assert_eq!(signs(&g, eve), [(bag, 40, 0)]);
+        g.try_as(eve, put(eves, 40)).unwrap();
+        let chest = SignedOn::Thing { entity: eves };
+        assert_eq!(signs(&g, eve), [(chest, 40, 0)]);
+        take(&mut g, eve, eves, had + 30).unwrap();
+        assert_eq!(signs(&g, eve), [(chest, 40, 0)]);
+        take(&mut g, eve, eves, 15).unwrap();
+        assert_eq!(signs(&g, eve), [(chest, 25, 0), (bag, 15, 0)]);
+        g.try_as(eve, put(eves, 5)).unwrap();
+        g.w = loaded(&g.w, &g.w.sections()).unwrap();
+        assert_eq!(signs(&g, eve), [(chest, 25, 0), (bag, 15, 0)]);
+
+        // Whoever comes by sees them, a third team too, and nobody through a wall.
+        go(&mut g, cid, b.x - 1000, b.z);
+        assert!(signs(&g, cid).contains(&(chest, 25, 0)) && signs(&g, cid).contains(&(bag, 15, 0)));
+        go(&mut g, cid, b.x + 9000, b.z - 9500);
+        go(&mut g, cid, b.x, b.z - 9500);
+        assert_eq!(signs(&g, cid), []);
+
+        // Ada in turn finds her own among them, first of all, and at home they are only planks.
+        go(&mut g, ada, b.x, b.z);
+        seconds(&mut g, 1);
+        assert_eq!(raiders(&g), [ada]);
+        assert_eq!(signs(&g, ada), [(chest, 25, 0), (bag, 15, 0)]);
+        g.w.take_events();
+        take(&mut g, ada, eves, 10).unwrap();
+        assert!(g.w.take_events().contains(&Event::SignBack { item: plank, amount: 10 }));
+        assert_eq!(signs(&g, eve), [(chest, 15, 0), (bag, 15, 0)]);
+        take(&mut g, ada, eves, 20).unwrap();
+        assert!(g.w.take_events().contains(&Event::SignBack { item: plank, amount: 15 }));
+        g.w = loaded(&g.w, &g.w.sections()).unwrap();
+        go(&mut g, ada, a.x, a.z);
+        seconds(&mut g, 2);
+        // Five of the thirty were Eve's own.
+        assert_eq!(signs(&g, ada), [(SignedOn::Bag { player: ada }, 5, 1)]);
+        g.assert_balanced();
+    }
+
+    /// Who doesn't get home takes no sign home, and the goods come back without any.
+    #[test]
+    fn nothing_is_signed_before_it_is_stolen() {
+        let (mut g, all) = at_war(&[("Eve", 1)]);
+        let hers = chest_with(&mut g, all[0], 0, 60);
+        begin(&mut g, &all);
+        let a = home(&g, 0);
+        go(&mut g, all[1], a.x, a.z);
+        seconds(&mut g, 1);
+        take(&mut g, all[1], hers, 20).unwrap();
+        assert!(g.w.signs().lots.is_empty());
+        raid_is_over(&mut g);
+        seconds(&mut g, 2);
+        assert!(g.w.signs().lots.is_empty());
+
+        // Nor do raiders from another world leave numbers behind that mean somebody else there.
+        let (mut g, all) = at_war(&[("Eve", 1)]);
+        let hers = chest_with(&mut g, all[0], 0, 60);
+        from_outside(&mut g, &all, 700);
+        let zed = visits(&mut g, 700, 1, 1);
+        go(&mut g, zed, a.x, a.z);
+        seconds(&mut g, 1);
+        take(&mut g, zed, hers, 20).unwrap();
+        walk_home(&mut g, zed);
+        assert!(g.w.signs().lots.is_empty() && g.w.imbalance().is_empty());
+        loaded(&g.w, &g.w.sections()).unwrap();
+    }
+
+    /// Sold at a hall, everybody with a hall reads whose they were, and the makers hear of it at once.
+    #[test]
+    fn signed_goods_at_the_market_are_on_its_board() {
+        let (mut g, all) = at_war_with(&[("Eve", 1)], |c| {
+            c.machines.iter_mut().filter(|m| m.id == "market_hall").for_each(|m| m.build_cost.clear());
+        });
+        let (eve, plank, b) = (all[1], g.item("plank"), home(&g, 1));
+        let hers = chest_with(&mut g, all[0], 0, 60);
+        let hall = as_player(&mut g, eve, |g| g.place("market_hall", b.x, b.z + 12_000, 0));
+        begin(&mut g, &all);
+        robbed(&mut g, eve, 0, hers, 40);
+        let had = count(&g, eve, "plank") - 40;
+        go(&mut g, eve, b.x, b.z + 4500);
+        g.w.take_events();
+        let sell = |g: &mut Game, amount| {
+            g.try_as(eve, PlayerCommand::Sell { market: hall, item: plank, amount }).unwrap();
+            let all = g.w.take_events_with_audience();
+            all.into_iter().filter(|(_, e)| matches!(e, Event::SignSold { .. })).collect::<Vec<_>>()
+        };
+        if had > 0 {
+            assert_eq!(sell(&mut g, had), [], "her own");
+        }
+        let heard = |amount| [(Audience::Team { team: TeamId(0) }, Event::SignSold { item: plank, amount, by: eve })];
+        assert_eq!(sell(&mut g, 25), heard(25));
+        assert_eq!(sell(&mut g, 15), heard(15));
+        for w in [&g.w, &loaded(&g.w, &g.w.sections()).unwrap()] {
+            let sold = &w.signs().sold;
+            assert_eq!(sold.len(), 1);
+            assert_eq!((sold[0].item, sold[0].amount, sold[0].maker, sold[0].by), (plank, 40, TeamId(0), eve));
+            assert!(w.signs().lots.is_empty());
+        }
+    }
+
+    /// Goods that Eve stole from Ada and barters away reach Cid's yard with Ada's sign on them.
+    #[test]
+    fn a_caravan_carries_the_sign_to_a_third_team() {
+        let (mut g, all) = at_war(&[("Eve", 1), ("Cid", 2)]);
+        let (ada, eve, cid) = (all[0], all[1], all[2]);
+        let hers = chest_with(&mut g, ada, 0, 60);
+        begin(&mut g, &all[..2]);
+        robbed(&mut g, eve, 0, hers, 40);
+        raid_is_over(&mut g);
+        let (b, c) = (home(&g, 1), home(&g, 2));
+        let theirs = yard_at(&mut g, eve, b.x, b.z + 14_000);
+        let mine = yard_at(&mut g, cid, c.x + 14_000, c.z);
+        store(&mut g, cid, mine, "iron_ore", 40);
+        let (plank, ore) = (g.item("plank"), g.item("iron_ore"));
+        as_player(&mut g, eve, |g| {
+            // Only what is Ada's: the rest goes first.
+            let own = g.has("plank") - 40;
+            if own > 0 {
+                g.act(PlayerCommand::Put { entity: theirs, item: plank, amount: own });
+                g.act(PlayerCommand::Take { entity: theirs, item: plank, amount: own });
+            }
+            g.act(PlayerCommand::Put { entity: theirs, item: plank, amount: g.has("plank") });
+        });
+        let all_of_it = g.inside(theirs, "plank");
+        let barter = Barter { give: Stack { item: plank, amount: all_of_it }, want: Stack { item: ore, amount: 40 } };
+        g.try_as(eve, PlayerCommand::OfferTrade { yard: theirs, offer: Some(barter) }).unwrap();
+        let stop = |yard, load, only| RouteStop { yard, load, only, via: vec![], wait: None };
+        let stops = vec![stop(mine, true, Some(ore)), stop(theirs, false, None), stop(mine, false, Some(plank))];
+        let kind = g.line("cart");
+        as_player(&mut g, cid, |g| {
+            g.act(PlayerCommand::SetRoute { route: None, stops });
+            let route = g.w.carts().routes().next().unwrap().0;
+            for (item, n) in g.w.content().transport(kind).unwrap().build_cost.clone() {
+                let id = g.w.content().item(item).unwrap().id.clone();
+                while g.has(&id) < n {
+                    g.conjure(&[&id]);
+                }
+            }
+            g.act(PlayerCommand::AssignCart { route, kind });
+        });
+        let cart = g.w.carts().all().next().unwrap().0;
+        let of = |g: &Game, entity| {
+            let lots = g.w.signs().lots.get(&ff_world::Keeper::Thing { entity }).cloned().unwrap_or_default();
+            lots.values().sum::<u64>()
+        };
+        until(&mut g, 20_000, "no planks on the cart", |g| of(g, cart) == 40);
+        assert_eq!(of(&g, theirs), 0);
+        until(&mut g, 20_000, "no planks come home", |g| of(g, mine) == 40);
+        assert_eq!(of(&g, cart), 0);
+        loaded(&g.w, &g.w.sections()).unwrap();
+        assert!(signs(&g, cid).contains(&(SignedOn::Thing { entity: mine }, 40, 0)));
+    }
+
+    /// A stolen key part shows its sign until it is built in: from outside nobody may learn which part is a real one.
+    #[test]
+    fn a_key_part_shows_its_sign_only_outside_of_machines() {
+        let mut eves = EntityId::default();
+        let (mut g, all, bench, item, _) = with_a_part_and(|g, _| {
+            let (b, eve) = (home(g, 1), PlayerId(g.me.0 + 1));
+            eves = as_player(g, eve, |g| {
+                g.walk(b.x, b.z);
+                g.conjure(&["plank", "iron_bar", "steel_frame", "iron_strap", "brick_panel"]);
+                let bench = g.place("shaping_bench", b.x, b.z - 5000, 0);
+                g.act(PlayerCommand::Upgrade { entity: bench });
+                bench
+            });
+        });
+        let (ada, eve, b) = (all[0], all[1], home(&g, 1));
+        pull(&mut g, eve, bench);
+        go(&mut g, eve, b.x, b.z);
+        seconds(&mut g, 2);
+        assert_eq!(held(&g, eve, item), 1);
+        raid_is_over(&mut g);
+        go(&mut g, ada, b.x - 1000, b.z);
+        assert_eq!(signs(&g, ada), [(SignedOn::Bag { player: eve }, 1, 0)]);
+        g.try_as(eve, PlayerCommand::PlacePart { machine: eves, item }).unwrap();
+        seconds(&mut g, 1);
+        assert_eq!(signs(&g, ada), []);
+        assert_eq!(signs(&g, eve), [(SignedOn::Thing { entity: eves }, 1, 0)]);
+        // Taken down it comes out again, sign and all.
+        g.try_as(eve, PlayerCommand::Remove { entity: eves }).unwrap();
+        seconds(&mut g, 1);
+        assert_eq!(signs(&g, ada), [(SignedOn::Bag { player: eve }, 1, 0)]);
+        g.assert_balanced();
+    }
+
+    /// Armour from a stolen crate keeps its makers' mark on the body of the thief.
+    #[test]
+    fn stolen_gear_is_known_on_the_body() {
+        let (mut g, all) = at_war_with(&[("Eve", 1)], |c| {
+            c.balance.insert("raid_sack_value_stage_1".into(), 1_000_000);
+        });
+        let (ada, eve) = (all[0], all[1]);
+        let hers = chest_with(&mut g, ada, 0, 0);
+        let id = ff_combat::armour_item(1, 2).unwrap();
+        g.conjure(&[id]);
+        let item = g.item(id);
+        g.act(PlayerCommand::Put { entity: hers, item, amount: 1 });
+        begin(&mut g, &all);
+        let (a, b) = (home(&g, 0), home(&g, 1));
+        go(&mut g, eve, a.x, a.z);
+        seconds(&mut g, 1);
+        g.try_as(eve, PlayerCommand::Take { entity: hers, item, amount: 1 }).unwrap();
+        go(&mut g, eve, b.x, b.z);
+        seconds(&mut g, 2);
+        g.try_as(eve, PlayerCommand::Equip { gear: [0, 0, 2, 0].into() }).unwrap();
+        assert_eq!(g.w.pieces(eve)[0].maker, TeamId(0));
+        seconds(&mut g, 1);
+        assert_eq!(signs(&g, eve), [], "it is no goods any more");
+        go(&mut g, ada, b.x + 2000, b.z);
+        assert_eq!(signs(&g, ada), [(SignedOn::Worn { player: eve }, 1, 0)]);
+        g.assert_balanced();
+    }
+
     /// Two plain floors, and a cellar with goods under the first.
     fn with_a_cellar(g: &mut Game) -> [EntityId; 2] {
         g.conjure(&["plank", "peg", "plank", "peg", "plank", "peg"]);

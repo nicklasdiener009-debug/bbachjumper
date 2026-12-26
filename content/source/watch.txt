@@ -485,6 +485,7 @@ machine.weight_tower | drive | Spare force winds a huge stone up the tower, and 
 wire_cutters | fit | Two steel jaws are laid crosswise, a pin goes through and a spring pushes them open.
 soft_boots | cut | Leather is cut to a sole, wool goes round it and a needle runs along the edge.
 grappling_hook | fit | Three steel bars are bent to claws and bound into one shank, and a tarred rope is knotted through its eye.
+clockwork_spider | fit | Springs and gear pairs go into a small body, eight wire legs are hooked in and two glass eyes pressed home.
 clapper_felt | stir | Loose wool turns in hot water until it clings together, and thick grey felt is lifted out.
 smoke_pot | fit | Pitch and lampblack are poured into a jar, a cloth is tied over it and a wick pushed through.
 drowsy_bait | dip | Strips of hide are lowered into poppy brew and come out dark and dripping.

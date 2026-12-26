@@ -102,6 +102,7 @@ impl Doing {
             | Release { entity }
             | Raise { outline: entity }
             | RobStore { store: entity } => (Self::Working {}, Some(entity)),
+            TakeSpider { .. } => (Self::Working {}, None),
             Mine { .. } | Chop { .. } => (Self::Gathering {}, None),
             CraftByHand { .. } => (Self::Crafting {}, None),
             // Made with a word or on paper, or seen by itself, as walking and riding are.
@@ -140,7 +141,8 @@ impl Doing {
             SignUp { .. }
             | CancelSignUp {}
             | WakeAt { .. }
-            // Nobody shall see where somebody digs.
+            // Nobody shall see where somebody digs, nor who steers one of these.
+            | SteerSpider { .. }
             | DigCellar { .. }
             | Damage { .. }
             | Steal { .. }

@@ -3,7 +3,7 @@
 
 use crate::glance::{place_at, place_of_any as place};
 use crate::real::no_raids;
-use ff_api::{Event, PlayerId, RaidSide, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS};
+use ff_api::{Event, PlayerId, RaidSide, SignedOn, SpiderEnd, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS};
 use ff_client_core::Client;
 use ff_content::ItemId;
 use serde_json::{json, Value};
@@ -74,6 +74,42 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::WasReal { .. } => json!({"what": "was_real"}),
         Event::FloorTried { hollow, .. } => json!({"what": if *hollow { "floor_hollow" } else { "floor_solid" }}),
         Event::GuardRises { post } => json!({"what": "guard_rises", "at": place(client, *post)}),
+        Event::SignSeen { item: id, amount, on } => match on {
+            SignedOn::Thing { entity } => {
+                json!({"what": "sign_stored", "item": item(id), "n": amount, "at": place(client, *entity)})
+            }
+            SignedOn::Bag { .. } => json!({"what": "sign_carried", "item": item(id), "n": amount}),
+            SignedOn::Worn { .. } => json!({"what": "sign_worn", "item": item(id)}),
+        },
+        Event::SignBack { item: id, amount } => json!({"what": "sign_back", "item": item(id), "n": amount}),
+        Event::SignSold { item: id, amount, .. } => {
+            // The newest of the board is this one, and only there the name stands.
+            let by = client.signs_sold().iter().find(|s| s.item == *id && s.maker == client.team());
+            let by = by.map_or("", |s| &s.by);
+            let what = if by.is_empty() { "sign_sold_away" } else { "sign_sold" };
+            json!({"what": what, "item": item(id), "n": amount, "by": by})
+        }
+        Event::SpiderStopped { team, pos, .. } if !ours(team) => {
+            json!({"what": "spider_here", "at": place_at(client, *pos)})
+        }
+        Event::SpiderStopped { why, .. } => json!({"what": match why {
+            SpiderEnd::Caught { .. } => "spider_caught",
+            SpiderEnd::Trapped {} => "spider_trapped",
+            SpiderEnd::Crushed {} => "spider_crushed",
+            SpiderEnd::Drowned {} => "spider_drowned",
+            SpiderEnd::Spent {} => "spider_spent",
+            SpiderEnd::Far {} => "spider_far",
+            SpiderEnd::Hurt {} => "spider_hurt",
+        }}),
+        Event::SpiderApart { team, learned, .. } => {
+            let what = match (ours(team), learned) {
+                (true, Some(_)) => "spider_lost_learned",
+                (true, None) => "spider_lost",
+                (false, Some(_)) => "spider_learned",
+                (false, None) => "spider_apart",
+            };
+            json!({"what": what, "unlock": learned.and_then(|u| content.unlock(u)).map_or("", |u| &*u.id)})
+        }
         Event::CartRobbed { .. } => json!({"what": "cart_robbed"}),
         Event::TripOver { out } => json!({"what": if *out { "trip_home" } else { "trip_lost" }}),
         Event::BroughtHome { goods, learnt, places } => {

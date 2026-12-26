@@ -6,7 +6,8 @@ mod voices;
 use crate::draw::{state, Drawing, SHAFT};
 use alive::{toward, Alive};
 use ff_api::{
-    Box3, BuildKind, EntityId, Event, GearCode, PlayerCommand, PlayerId, RaiseSign, Solids, VeinSign, GATHER_REACH_MM,
+    Box3, BuildKind, EntityId, Event, GearCode, PlayerCommand, PlayerId, RaiseSign, Solids, SpiderEnd, VeinSign,
+    GATHER_REACH_MM,
 };
 use ff_base::Pos;
 use ff_client_core::c::{FfBlow, FfDoor, FfNote};
@@ -59,6 +60,9 @@ const ABBEY: usize = 6;
 const STROKE_EVERY: f64 = 1.5;
 /// The snow of a season covers the ground from this share of 1000.
 const SNOWED: u16 = 500;
+
+/// Seconds between two ticks of a clockwork spider that runs.
+const SPIDER_TICKS: f64 = 0.28;
 
 /// What only the engine knows.
 #[derive(Clone, Copy, Debug, Default)]
@@ -122,6 +126,8 @@ pub struct Listening {
     later: Later,
     /// When the sound of the fair, plague or siege is over.
     next_bed: f64,
+    /// When the works of the spiders that run are heard next.
+    next_tick: f64,
     land: Land,
     /// Whether walls or a roof close the player in, looked at with the machines.
     room: Room,
@@ -161,6 +167,7 @@ impl Listening {
             next_far: 0.0,
             later: Later::default(),
             next_bed: 0.0,
+            next_tick: 0.0,
             land: Land::default(),
             room: Room::Open,
             working: BTreeMap::new(),
@@ -483,6 +490,22 @@ impl Listening {
         self.working = working;
     }
 
+    /// The works of clockwork spiders that run, the one the player steers too. Who creeps with one is not heard.
+    fn spiders(&mut self, client: &Client) {
+        if self.now < self.next_tick {
+            return;
+        }
+        self.next_tick = self.now + SPIDER_TICKS;
+        let me = client.me();
+        let own = (client.steers() && me.speed != ff_base::Pos::default()).then_some(me.feet);
+        let runs = |o: &&ff_client_core::Other| {
+            o.moving.has(Moving::WALKS) && !o.moving.has(Moving::CROUCHES) && !o.moving.has(Moving::LIES)
+        };
+        for feet in own.into_iter().chain(client.spiders().iter().filter(runs).map(|o| o.feet)) {
+            self.play("tick", Some(feet.map(|mm| (mm / 1000.0) as f32)), 1.0);
+        }
+    }
+
     /// The great fair, plague or siege can be heard from its place while it is on.
     fn beds(&mut self, client: &Client) {
         if self.now < self.next_bed {
@@ -567,6 +590,7 @@ impl Listening {
         self.raided(client.raid_report());
         self.moments(client);
         self.workers(client);
+        self.spiders(client);
         self.swords(client);
         self.riding(client);
         self.beds(client);
@@ -928,6 +952,12 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 Event::Felled { pos, .. } => {
                     let tree = standing_at(client, metres(&pos)).is_none_or(|tool| tool == 1);
                     return Some(("Event.Felled".into(), usize::from(!tree), Some(metres(&pos))));
+                }
+                // The own one is heard where one listens, that of others where it lies.
+                Event::SpiderStopped { team, pos, why, .. } => {
+                    let waits = matches!(why, SpiderEnd::Spent {} | SpiderEnd::Far {} | SpiderEnd::Hurt {});
+                    let at = (team != client.team()).then(|| metres(&pos));
+                    return Some(("Event.SpiderStopped".into(), waits.into(), at));
                 }
                 Event::CartRobbed { pos, .. } => return Some(("Event.CartRobbed".into(), 0, Some(far(&pos)))),
                 Event::CallForetold { kind, .. } => {

@@ -6,7 +6,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 |---|---|---|---|
 | Content data | project structure now, content data later | [content-format/](../../tools/content-format/FORMAT.md) | 1 |
 | Commands, events, letters | simulation core | `crates/api/` | 2 |
-| Messages | networking and server | `crates/protocol/` | 174 |
+| Messages | networking and server | `crates/protocol/` | 180 |
 | Save file and action log | saving and loading | `crates/save/` | 1 |
 | Trips and ledger | raiding and defence | `crates/trips/`, `crates/ledger/` | 1 |
 | Lobby | networking and server | `crates/lobby/` | 1 |
@@ -77,6 +77,8 @@ First message each way, never changed in any version: `magic "FFNW", protocol u1
 | server | WallStores (54) | reliable | what each wall store of the own team feeds and eats, how strong its walls are, the key parts and defence tools it guards; the list replaces the one before; when it changes, at most every 10 s |
 | server | RaidReport (55) | reliable | how the last raid hour went for the own team: names of the other team, lost, won, left behind, who of the raiders took what, walls broken, bonus; once the raid is over |
 | server | Hidden (66) | reliable | the cellars of the own team with what is in them, and its guard posts that are wound up; no other team is ever told |
+| server | Signs (72) | reliable | the maker's marks on stolen goods and gear that this player sees from where they stand, the last marked goods sold at the Market Halls and by whom, and the people of those teams |
+| server | Spider (73) | reliable | the clockwork spider that runs or waits for this player: its number among the bodies, when its spring runs down or how much is left, and where the own body stands while it is steered. While one is steered, everything else is told as if the player stood where it is, `OwnBody.crawls` is set, and the own body is among the others |
 | server | RaidSight (56) | reliable | the raid of the own team while it goes on, for one player: when it ends, whom it raids and where their nearest land is, whether one is inside, fell or has to wait, the sack, the pull at a key part, what was stolen, where a part lies, damaged walls within 30 m. `None` when it is over. Never where raiders are or what guards a base; when it changes |
 | server | Voice (60) | lossy | a piece of somebody's voice: to their team wherever it is on this server, and to others within 40 m on the same map if both sides let others in. At most 5 speakers at once, others only while fewer than 3 speak. The name comes with the first 3 pieces and then once a second |
 | client | RequestSite | reliable | "my copy differs"; at most once per 10 s per site |

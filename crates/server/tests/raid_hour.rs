@@ -7,7 +7,8 @@ mod common;
 use common::*;
 use ff_api::*;
 use ff_base::Pos;
-use ff_client_core::{key, Felt, Fingers, Note, RaidLoot, RaidTaker, Use};
+use ff_client_core::{key, Felt, Fingers, Note, RaidLoot, RaidTaker, SignSeen, Use};
+use ff_content::ItemId;
 use ff_server::Options;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -456,4 +457,73 @@ fn a_hidden_cellar_and_a_wound_guard() {
     let planks = vec![RaidLoot { item, amount: 20, part: false, from: None }];
     assert_eq!(report.takers, [RaidTaker { name: "Eve".into(), goods: planks }]);
     assert!(s.players[eve].client.raid_report().is_none_or(|r| r.takers.is_empty()));
+    known_by_their_mark(&mut s, [ada, eve], (item, 20));
+}
+
+/// What Eve took from Ada bears Ada's mark: in Eve's bag and chest for whoever stands near, and on the board of the
+/// Market Halls once it is sold.
+fn known_by_their_mark(s: &mut Stage, [ada, eve]: [usize; 2], (item, amount): (ItemId, u32)) {
+    let until = |s: &mut Stage, what: &str, so: &dyn Fn(&Stage) -> bool| until_by(&CELLAR_NOW, s, what, so);
+    let robber = s.players[eve].client.player().unwrap();
+    let seen = |on, amount| SignSeen { on, item, amount, maker: TeamId(0) };
+    let told = |s: &Stage, who: usize| s.players[who].client.signs().to_vec();
+    let bag = SignedOn::Bag { player: robber };
+    until(s, "the marks in her own bag", &|s| told(s, eve) == [seen(bag, amount)]);
+    assert_eq!(s.players[eve].client.people_of(TeamId(0)), ["Ada"]);
+    assert!(told(s, ada).is_empty(), "too far off to see");
+
+    let marked = |s: &Stage, on, amount| {
+        let news = Note::Event(Event::SignSeen { item, amount, on });
+        s.players[ada].notes.iter().filter(|n| **n == news).count()
+    };
+    // Eve stands where she got home, and the great clock may be between them.
+    // Faster than this, such a long way is more on the line than one second may bring.
+    s.pace = REAL / 2;
+    let there = s.players[eve].client.me().pos;
+    let gap = move |s: &Stage| there.x - s.players[ada].client.me().pos.x;
+    type Far = Box<dyn Fn(&Stage) -> bool>;
+    let mut ways: Vec<(_, Far)> = vec![(walk(127, 0), Box::new(move |s| gap(s) < 4000))];
+    if there.x > -8000 {
+        let z = move |s: &Stage| s.players[ada].client.me().pos.z;
+        ways.insert(0, (walk(127, 0), Box::new(move |s| s.players[ada].client.me().pos.x > -10_000)));
+        ways.insert(1, (walk(0, 127), Box::new(move |s| z(s) > 9000)));
+        ways.push((walk(0, -127), Box::new(move |s| z(s) < 5000)));
+    }
+    for (way, far) in ways {
+        s.players[ada].client.send(way);
+        until(s, "Ada beside her", &*far);
+    }
+    s.pace = FAST;
+    s.players[ada].client.send(walk(0, 0));
+    until(s, "the mark in the bag of the thief", &|s| told(s, ada) == [seen(bag, amount)]);
+    assert_eq!(marked(s, bag, amount), 1);
+
+    s.conjure(eve, &["plank", "peg", "nail", "iron_strap"]);
+    let at = s.players[eve].client.me().pos;
+    let place = s.players[eve].placing("chest", at.x, at.z + 3000);
+    let chest = s.build(eve, place);
+    let planks = s.players[eve].has("plank");
+    s.act(eve, PlayerCommand::Put { entity: chest, item, amount: planks });
+    let stored = SignedOn::Thing { entity: chest };
+    until(s, "the mark in the chest of the thief", &|s| told(s, ada) == [seen(stored, amount)]);
+    assert_eq!(marked(s, stored, amount), 1);
+
+    // A sale is told at once, with the name of who sold it.
+    s.act(eve, PlayerCommand::Take { entity: chest, item, amount: planks });
+    let hall = s.content.find_machine("market_hall").unwrap();
+    let cost: Vec<ItemId> = s.content.machine(hall).unwrap().build_cost.iter().map(|c| c.0).collect();
+    let cost: Vec<String> = cost.into_iter().map(|i| s.content.item(i).unwrap().id.clone()).collect();
+    s.conjure(eve, &cost.iter().map(String::as_str).collect::<Vec<_>>());
+    let place = s.players[eve].placing("market_hall", at.x, at.z - 9000);
+    let market = s.build(eve, place);
+    let planks = s.players[eve].has("plank");
+    s.act(eve, PlayerCommand::Sell { market, item, amount: planks });
+    let sold = Note::Event(Event::SignSold { item, amount, by: robber });
+    until(s, "the sale", &|s| s.players[ada].notes.contains(&sold));
+    until(s, "nothing marked is left", &|s| told(s, ada).is_empty() && told(s, eve).is_empty());
+    let board = |who: usize| {
+        let lines = s.players[who].client.signs_sold().iter();
+        lines.map(|l| (l.item, l.amount, l.maker, l.by.clone())).collect::<Vec<_>>()
+    };
+    assert_eq!([board(ada), board(eve)], [(); 2].map(|()| vec![(item, amount.into(), TeamId(0), "Eve".to_owned())]));
 }

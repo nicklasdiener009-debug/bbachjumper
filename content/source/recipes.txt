@@ -223,6 +223,7 @@ poppy_brew | Poppy Brew | still 16 | 5 poppy, 2 strong_wine | 2 poppy_brew
 wire_cutters | Wire Cutters | joiner_bench 12 | 2 steel_bar, 1 steel_spring | 1 wire_cutters
 soft_boots | Soft Boots | grand_workshop 20 | 2 leather, 1 wool_cloth, 2 linen_thread | 1 soft_boots
 grappling_hook | Grappling Hook | joiner_bench 14 | 3 steel_bar, 2 tarred_rope | 1 grappling_hook
+clockwork_spider | Clockwork Spider | grand_workshop 40 | 3 steel_spring, 4 gear_pair, 8 iron_wire, 2 glass_pane | 1 clockwork_spider
 ## stage 4
 gold_bar | Gold Bar | boiling_vat 8 | 5 gold_ore, 2 ~vitriol | 2 gold_bar, 2 ~dirty_water
 gold_leaf | Gold Leaf | mill 8 | 1 gold_bar | 6 gold_leaf

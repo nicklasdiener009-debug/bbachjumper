@@ -11,7 +11,7 @@ pub use command::{
     crest_of, Axis, BuildKind, Command, Deeds, GearCode, Look, Marked, Piece, PlayerCommand, QuarterTurn, RaidSide,
     Refusal, ServerCommand, CRESTS, MARK_KINDS, MOST_MARKS, OWN_MAKER,
 };
-pub use event::{Audience, Event, RaiseSign, VeinSign};
+pub use event::{Audience, Event, RaiseSign, SignedOn, SpiderEnd, VeinSign};
 pub use ff_content::{Guild, Trade};
 pub use site::{Barter, Deposit, Filter, PortRef, RouteStop, SiteChange, Stack, LONGEST_WAIT, TILL_FULL};
 pub use space::{Box3, Ground, Solids};
@@ -26,6 +26,8 @@ pub const LONGEST_NAME: usize = 24;
 pub const BASE_GUARDS: u32 = 3 << 30;
 /// From here up to `BASE_GUARDS` are the strays: clockwork guards that walk the home world at night.
 pub const STRAYS: u32 = 5 << 29;
+/// A clockwork spider is told of as a body with this number plus its own. They end where the guards of an expedition begin.
+pub const SPIDERS: u32 = 3 << 29;
 /// Who struck or came, when it was a wild beast: this plus its kind (1 a boar, 3 a wolf).
 pub const BEASTS: u32 = 1 << 30;
 
@@ -237,6 +239,8 @@ mod tests {
             (PlayerCommand::RobCart { cart: EntityId(7) }, &[51, 7]),
             (PlayerCommand::RobStore { store: EntityId(7) }, &[61, 7]),
             (PlayerCommand::DigCellar { floor: EntityId(7) }, &[93, 7]),
+            (PlayerCommand::SteerSpider { on: true }, &[101, 1]),
+            (PlayerCommand::TakeSpider { spider: PlayerId(300) }, &[102, 172, 2]),
             (PlayerCommand::SetLook { look: crate::Look::of([1, 1, 3, 0, 0, 0, 0, 0]).unwrap() }, &[58, 1, 1, 3]),
             (PlayerCommand::CallHorse {}, &[77]),
             (
@@ -251,7 +255,7 @@ mod tests {
             (PlayerCommand::ChooseGuild { guild: Guild::Alchemists {} }, &[46, 5]),
         ];
         golden(cases);
-        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (93, 93)]);
+        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (93, 93), (101, 102)]);
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },
@@ -397,6 +401,23 @@ mod tests {
             (Event::InSack { item: ItemId(3), amount: 4, room: 300 }, &[45, 3, 4, 172, 2]),
             (Event::FloorTried { floor: entity, hollow: true }, &[113, 172, 2, 1]),
             (Event::GuardRises { post: entity }, &[114, 172, 2]),
+            (Event::SignSeen { item: ItemId(3), amount: 4, on: SignedOn::Thing { entity } }, &[120, 3, 4, 1, 172, 2]),
+            (Event::SignSeen { item: ItemId(3), amount: 1, on: SignedOn::Worn { player: by } }, &[120, 3, 1, 3, 4]),
+            (Event::SignBack { item: ItemId(3), amount: 4 }, &[121, 3, 4]),
+            (Event::SignSold { item: ItemId(3), amount: 4, by }, &[124, 3, 4, 4]),
+            (
+                Event::SpiderStopped {
+                    spider: PlayerId(1),
+                    team: TeamId(2),
+                    pos: Pos::new(1, -1, 0),
+                    why: SpiderEnd::Caught { by: PlayerId(3) },
+                },
+                &[122, 1, 2, 2, 1, 0, 1, 3],
+            ),
+            (
+                Event::SpiderApart { by: PlayerId(3), team: TeamId(2), learned: Some(ff_content::UnlockId(4)) },
+                &[123, 3, 2, 1, 4],
+            ),
             (Event::Struck { by, who, part: 6, damage: 300, pos }, &[50, 4, 5, 6, 172, 2, 2, 1, 4]),
             (Event::Blocked { by, who, parry: true, pos }, &[51, 4, 5, 1, 2, 1, 4]),
             (Event::Clashed { by, pos }, &[52, 4, 2, 1, 4]),
@@ -436,10 +457,11 @@ mod tests {
             (Event::CallAnswered { kind: 1, team: TeamId(3) }, &[82, 1, 3]),
             (Event::CallOver { kind: 1 }, &[83, 1]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (113, 114)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (113, 114), (120, 124)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<RaiseSign>(4);
+        tags::<SignedOn>(3);
         golden(vec![
             (Audience::Player { player: by }, &[1, 4]),
             (Audience::Team { team: TeamId(200) }, &[2, 200, 1]),

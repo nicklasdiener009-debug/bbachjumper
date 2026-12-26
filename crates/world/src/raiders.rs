@@ -3,6 +3,7 @@
 //! they took is in their sack, which belongs to nobody yet.
 
 use crate::commands::{Who, HAND_REACH_MM};
+use crate::signs::Keeper;
 use crate::World;
 use ff_api::{Audience, Box3, BuildKind, EntityId, Event, PlayerId, RaidSide, Refusal, SiteChange, Stack, TeamId};
 use ff_base::{wire_struct, Pos, STEPS_PER_TICK, TICKS_PER_SECOND};
@@ -289,6 +290,7 @@ impl World {
         if let (Some(raided), Some(p)) = (raided, self.players.get(player)) {
             let name = p.name.clone();
             self.report_loot((p.team, name), raided, &sack, part);
+            self.signs_home(player, raided, &sack, part.map(|p| (EntityId(p.number as u32), p.item)));
         }
         // Off the raided land is home.
         self.guest_leaves(player, true);
@@ -301,6 +303,7 @@ impl World {
         let sack = self.hours.raiders.sacks.get(&player).cloned().unwrap_or_default();
         self.report_dropped(m.raiders, &sack);
         self.hours.raiders.sack_to_team(m.raided, player);
+        self.signs_return(player, m.raided);
         let hours = &mut self.hours;
         hours.raids.home_again(&hours.rules, now, player, alive);
         if self.is_guest(player) {
@@ -377,8 +380,9 @@ impl World {
                 Some(team) => raiders.returned.get(&team),
                 None => raiders.brought.get(&player),
             };
+            let goods = goods.cloned().unwrap_or_default();
             let (mut bag, mut left, mut got) = (p.bag.clone(), Goods::new(), Vec::new());
-            for (item, n) in goods.into_iter().flatten() {
+            for (item, n) in &goods {
                 let fits = as_much_as_fits(&self.content, &mut bag, *item, *n);
                 if fits > 0 {
                     got.push(Stack { item: *item, amount: fits });
@@ -397,6 +401,11 @@ impl World {
             if !got.is_empty() {
                 self.set_bag(who, bag);
                 self.got(who, &got);
+                let from = team.map_or(Keeper::Brought { player }, |team| Keeper::Returned { team });
+                for s in got {
+                    let had = goods.get(&s.item).copied().unwrap_or(0);
+                    self.signs_go(from, Some(Keeper::Bag { player }), (s.item, s.amount.into(), had), None);
+                }
             }
         }
     }
@@ -443,6 +452,11 @@ impl World {
     /// Within reach, and no wall is in the way of hand and eye. A client that says otherwise lies.
     pub(crate) fn within_grasp(&self, who: Who, entity: EntityId) -> Result<(), Refusal> {
         self.within_reach(who, entity)?;
+        self.nothing_between(who, entity)
+    }
+
+    /// No wall is between their eyes and this.
+    pub(crate) fn nothing_between(&self, who: Who, entity: EntityId) -> Result<(), Refusal> {
         let Some(Shape::Block { kind, pos, turn }) = self.building.get(entity).map(|b| &b.shape) else {
             return Ok(());
         };
@@ -604,6 +618,7 @@ impl World {
         let change = SiteChange::Take { entity, item: stack.item, amount: stack.amount };
         self.factory.check(&self.content, site, &change)?;
         self.pack_sack(who, owner, stack)?;
+        self.signs_to_sack(who, entity, stack.item, stack.amount);
         self.change(site, change);
         Ok(())
     }

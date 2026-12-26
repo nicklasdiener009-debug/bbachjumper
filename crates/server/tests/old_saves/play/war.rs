@@ -179,6 +179,38 @@ pub fn hidden(content: Content) -> Script {
     let w = &s.game.world;
     assert!(w.cellars_of(TeamId(0)).any(|(_, goods)| !goods.is_empty()));
     assert_eq!((w.wound_up(TeamId(0)).count(), w.raid_takers(TeamId(0)).len()), (1, 1));
+    assert!(!w.signs().lots.is_empty(), "what she took bears a mark");
+    s
+}
+
+/// Ada has left one clockwork spider behind and steers another; Eve has let go of hers.
+pub fn spiders(content: Content) -> Script {
+    let mut s = Script::new(content.clone());
+    s.server(ServerCommand::Started { epoch: 1 });
+    let (ada, eve) = (s.join("Ada", 0), s.join("Eve", 1));
+    let [on, off] = [true, false].map(|on| PlayerCommand::SteerSpider { on });
+    let item = s.item("clockwork_spider");
+    let ahead = |forward| PlayerCommand::Creep { right: Axis::new(20), forward: Axis::new(forward), turn: 9000 };
+    for (who, team) in [(ada, 0), (eve, 1)] {
+        s.buy_unlocks(who, team, None);
+        s.get(who, item, 2);
+        s.act(who, on.clone());
+        s.act(who, ahead(100));
+        s.run(200);
+        s.act(who, off.clone());
+    }
+    // Beyond its range, whoever sets down another one gives the first up.
+    let start = s.map.start(TeamId(0));
+    s.walk(ada, start.x, start.z - 255_000);
+    s.act(ada, on);
+    s.act(ada, ahead(-90));
+    s.go_on_with(content);
+    s.run(100);
+    while !s.game.world.step().is_multiple_of(STEPS_PER_TICK) {
+        s.run(1);
+    }
+    let all: Vec<_> = s.game.world.spiders().map(|(_, x)| (x.owner, x.lies(), x.steered)).collect();
+    assert_eq!(all, [(ada, true, false), (eve, false, false), (ada, false, true)]);
     s
 }
 

@@ -2905,7 +2905,8 @@
      "open_hub",
      "wire_cutters",
      "soft_boots",
-     "grappling_hook"
+     "grappling_hook",
+     "clockwork_spider"
     ],
     "machines": [
      "goose_pen"

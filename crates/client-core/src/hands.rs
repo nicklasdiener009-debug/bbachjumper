@@ -5,7 +5,7 @@ use crate::view::{Outline, View, HAND_REACH_MM};
 use crate::work::Game;
 use crate::work::{section_of, Left, Work};
 use crate::{Client, Shape, Source};
-use ff_api::{Box3, BuildKind, DepositId, EntityId, Marked, PlayerCommand, Refusal, Stack, GATHER_REACH_MM};
+use ff_api::{Box3, BuildKind, DepositId, EntityId, Marked, PlayerCommand, Refusal, SignedOn, Stack, GATHER_REACH_MM};
 use ff_base::Pos;
 use ff_content::{Amounts, ItemId, MachineId, MachineKind, TransportId, TransportKind};
 use ff_hands::{
@@ -22,10 +22,16 @@ use std::sync::Arc;
 const ORE_MM: u64 = 12_000;
 /// How far off a horse or cart may be looked at to get on; the server says if it is too far.
 const MOUNT_MM: f64 = 4000.0;
+/// The server says which signs are seen; from so far one can at most tell on whom.
+const SIGNS_MM: f64 = 30_000.0;
 /// From the saddle one looks this much higher than on foot, in metres.
 const SADDLE_M: f64 = 0.55;
 /// Who crouches has the eyes so much lower.
 const CROUCH_M: f64 = 0.5;
+/// The lens of a clockwork spider is so much lower than the eyes of somebody who stands.
+const SPIDER_M: f64 = 1.3;
+/// So much beside it a look still means the spider: it is small, and it runs.
+const BESIDE_MM: i32 = 200;
 /// Farther out there is no land, and whole numbers would overflow.
 const FARTHEST_MM: f64 = 100_000_000.0;
 /// While the key is held, each step of raising something comes so many seconds after the last.
@@ -115,6 +121,14 @@ pub enum Use {
     Dig,
     /// Wind up an own clockwork guard with the winding key in the bag.
     Wind,
+    /// Let go of the clockwork spider: it waits there, and one is back in the own body.
+    LetGo,
+    /// Lay a hand on another team's clockwork spider, and it stops.
+    Catch,
+    /// Take another team's clockwork spider apart that lies there.
+    TakeApart,
+    /// Take a clockwork spider of the own team back into the bag.
+    PickUpSpider,
 }
 
 /// What a click would do.
@@ -271,6 +285,10 @@ impl Client {
             view.hands.grip.rest();
             return Default::default();
         };
+        if view.walker.crawls.is_some() {
+            // A spider has no hands.
+            view.hands.grip.choose(None);
+        }
         let empty = view.hands.grip.choice().is_none();
         view.hands.seen = look.hit.and_then(|h| h.entity).filter(|_| empty);
         let mut grip = std::mem::take(&mut view.hands.grip);
@@ -390,6 +408,7 @@ impl Client {
         felt.retain(|f| match f {
             // The false part goes in instead of the screen opening.
             Felt::Uses(_) if empty && matches!(would, Use::Decoy | Use::Dig | Use::Wind) => false,
+            Felt::Uses(_) if matches!(would, Use::LetGo | Use::Catch | Use::TakeApart | Use::PickUpSpider) => false,
             // Another team's things have no screen: the wish went out above.
             Felt::Uses(entity) if self.view.building.get(*entity).is_some_and(|b| b.team != self.view.team) => false,
             // Nor has a belt: its goods are taken by hand.
@@ -608,7 +627,12 @@ impl Client {
         let speed = [me.speed.x, me.speed.y, me.speed.z].map(|v| f64::from(v) / 1000.0);
         let (sin, cos) = (f64::from(turn) / 65536.0 * TAU).sin_cos();
         let feet = me.feet[1] / 1000.0 + if in_saddle { SADDLE_M } else { 0.0 };
-        let low = if self.view.walker.input.crouch && me.riding.is_none() { CROUCH_M } else { 0.0 };
+        let walker = &self.view.walker;
+        let low = match walker.crawls {
+            Some(_) => SPIDER_M,
+            None if walker.input.crouch && me.riding.is_none() => CROUCH_M,
+            None => 0.0,
+        };
         let step = Step { feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low };
         let eyes = &mut self.view.hands.eyes;
         eyes.motion = if motion.is_finite() { motion.clamp(0.0, 1.0) } else { 1.0 };
@@ -711,6 +735,9 @@ fn used(
     ore: Option<DepositId>,
 ) -> (Use, Option<PlayerCommand>) {
     let near = |distance: u64| distance <= HAND_REACH_MM;
+    if view.walker.crawls.is_some() {
+        return (Use::LetGo, Some(PlayerCommand::SteerSpider { on: false }));
+    }
     // With a key part in both arms the hands can do nothing else.
     if view.does.doing == (Doing::Carrying {}) {
         return (Use::Drop, Some(PlayerCommand::DropPart {}));
@@ -731,6 +758,9 @@ fn used(
     // On a cart the key gets off: what goes by is out of reach in a moment.
     if view.walker.riding.is_some_and(|r| r.seat.is_some()) {
         return (Use::GetOff, Some(PlayerCommand::Dismount {}));
+    }
+    if let Some(found) = spider_at(view, eye, direction, look.hit.map(|h| h.distance)) {
+        return found;
     }
     let hit = look.hit.and_then(|h| h.entity);
     // An own cart, unless something stands before it. Around one in a yard is only the yard.
@@ -934,6 +964,59 @@ fn cart_at(view: &View, eye: [f64; 3], direction: [f64; 3], own: bool) -> Option
     // Where it is seen, a little behind its news, or where the news has it.
     let places = all.flat_map(|c| [view.cart_drawn(c).0, c.feet].map(|f| (c.entity, f)));
     looked_at(places.map(|(e, f)| (e, Pos::new(f[0] as i32, f[1] as i32, f[2] as i32))), eye, direction)
+}
+
+/// Whether they are on that horse, in that chest or with that player: see [`Client::signs_ahead`].
+pub(crate) fn signs_ahead(view: &View) -> Option<SignedOn> {
+    if view.signs.is_empty() || view.hands.grip.choice().is_some() {
+        return None;
+    }
+    if let Some(entity) = view.hands.seen {
+        let on = SignedOn::Thing { entity };
+        return view.signs.iter().any(|s| s.on == on).then_some(on);
+    }
+    let (eye, way) = view.hands.looking?;
+    let near = view.signs.iter().filter_map(|s| {
+        let (on, feet) = match s.on {
+            SignedOn::Thing { entity } => {
+                let vehicle = view.vehicles.iter().find(|v| v.entity == entity).map(|v| v.feet);
+                (s.on, vehicle.or_else(|| view.carts.iter().find(|c| c.entity == entity).map(|c| c.feet))?)
+            }
+            SignedOn::Bag { player } | SignedOn::Worn { player } => {
+                (SignedOn::Bag { player }, view.others.iter().find(|o| o.player == player)?.feet)
+            }
+        };
+        let [x, y, z] = feet.map(|mm| mm as i32);
+        let body = ff_animals::body(Pos::new(x, y, z));
+        Some((enters(body.low, body.high, eye, way, SIGNS_MM)?, on))
+    });
+    near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, on)| on)
+}
+
+/// The clockwork spider that is looked at within reach, and not through something, with what the use key does to it.
+fn spider_at(
+    view: &View,
+    eye: [f64; 3],
+    direction: [f64; 3],
+    met: Option<f64>,
+) -> Option<(Use, Option<PlayerCommand>)> {
+    let way = unit(direction);
+    // The land and the floor under it end the look, too, a little behind it.
+    let far = met.map_or(MOUNT_MM, |m| m + f64::from(BESIDE_MM)).min(MOUNT_MM);
+    let near = view.spiders.iter().filter_map(|s| {
+        let space = ff_players::spider(s.spot());
+        let more = Pos::new(BESIDE_MM, BESIDE_MM, BESIDE_MM);
+        let at =
+            enters(space.low.plus(Pos::new(-BESIDE_MM, -BESIDE_MM, -BESIDE_MM)), space.high.plus(more), eye, way, far)?;
+        view.walker.pos.within(s.spot(), HAND_REACH_MM).then_some((at, s))
+    });
+    let (_, s) = near.min_by(|a, b| a.0.total_cmp(&b.0))?;
+    let would = match (s.team == view.team, s.moving.has(ff_protocol::Moving::LIES)) {
+        (true, _) => Use::PickUpSpider,
+        (false, true) => Use::TakeApart,
+        (false, false) => Use::Catch,
+    };
+    Some((would, Some(PlayerCommand::TakeSpider { spider: s.player })))
 }
 
 fn looked_at(all: impl Iterator<Item = (EntityId, Pos)>, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {

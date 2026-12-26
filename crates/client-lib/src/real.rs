@@ -5,11 +5,11 @@
 //! expeditions. Such a wish is refused, and the server has the last word on all others.
 
 use crate::fallen;
-use crate::glance;
 use crate::host::{Host, Open};
 use crate::raid;
 use crate::shelf::Shelf;
 use crate::village;
+use crate::{glance, signs, spider};
 use ff_api::{Barter, BuildKind, EntityId, Filter, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId, Stack};
 use ff_client_core::carts::{yard_kind, YARDS};
 use ff_client_core::{
@@ -101,6 +101,9 @@ impl Door for Real<'_> {
         if question["ask"] == "village" {
             return entity(question).map_or(Value::Null, |e| village::answer(self.client, e));
         }
+        if question["ask"] == "spider" {
+            return spider::spider(self.client);
+        }
         if question["ask"] == "season" {
             return season(self.client);
         }
@@ -163,7 +166,17 @@ impl Door for Real<'_> {
         if question["ask"] == "factory" {
             answer["roots"] = glance::roots(self.client);
         }
+        if question["ask"] == "bag" {
+            answer["signs"] = signs::in_bag(self.client);
+        }
+        if question["ask"] == "chest" && !answer.is_null() {
+            answer["signs"] = entity(question)
+                .map_or(Value::Null, |entity| signs::on(self.client, ff_api::SignedOn::Thing { entity }));
+        }
         if question["ask"] == "machine" {
+            if !answer["market"].is_null() {
+                answer["market"]["signs"] = signs::sold(self.client);
+            }
             answer["wound"] = json!(entity(question).is_some_and(|e| self.client.wound().contains(&e)));
             answer["why"] = entity(question).map_or(Value::Null, |e| glance::why(self.client, e));
             fit_to_this_world(&mut answer, self.client, entity(question));
@@ -1666,6 +1679,7 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             let skill = content.skills.iter().find(|s| s.id == text("skill")).ok_or("invalid")?;
             PlayerCommand::SetSkill { skill: skill.number, on: wish["on"] == true }
         }
+        "steer_spider" => PlayerCommand::SteerSpider { on: wish["on"] != false },
         "eat" => PlayerCommand::Eat { item: item()? },
         "treat" => {
             let part = BODY.iter().position(|p| *p == text("part")).ok_or("invalid")?;

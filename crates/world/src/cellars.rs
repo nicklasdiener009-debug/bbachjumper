@@ -84,6 +84,7 @@ impl World {
         let places = self.number("cellar_slots", 20).min(200) as u16;
         Bag::new(places).add(&self.content, &goods.collect::<Vec<_>>())?;
 
+        self.signs_from_bag(who, Some(floor), stack.item, stack.amount);
         self.set_bag(who, bag);
         let sum = self.cellars.all.entry(floor).or_default().entry(stack.item).or_default();
         *sum = sum.saturating_add(stack.amount);
@@ -99,6 +100,7 @@ impl World {
             return Err(Refusal::NotEnoughItems {});
         }
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &[stack]))?;
+        self.signs_to_bag(who, floor, stack.item, stack.amount);
         self.set_bag(who, bag);
         self.less_in_cellar(floor, stack);
         self.got(who, &[stack]);
@@ -137,6 +139,7 @@ impl World {
         for (item, amount) in self.fits_in_sack(who, &load).0 {
             let stack = Stack { item, amount };
             if self.pack_sack(who, owner, stack).is_ok() {
+                self.signs_to_sack(who, floor, item, amount);
                 self.less_in_cellar(floor, stack);
             }
         }

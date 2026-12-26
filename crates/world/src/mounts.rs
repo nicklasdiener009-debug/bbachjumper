@@ -85,6 +85,7 @@ impl World {
         back.extend(stacks(&cost));
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &back))?;
 
+        self.signs_all_to_bag(who, entity);
         self.set_bag(who, bag);
         self.count(|b| &mut b.refunded, &cost);
         self.give_mount_back(who, entity);
@@ -130,6 +131,7 @@ impl World {
         luggage.take(&vec![(stack.item, stack.amount)])?;
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &[stack]))?;
 
+        self.signs_to_bag(who, entity, stack.item, stack.amount);
         self.set_bag(who, bag);
         self.animals.set_luggage(entity, luggage);
         self.got(who, &[stack]);
@@ -148,6 +150,7 @@ impl World {
         luggage.put(&self.content, &items)?;
         let bag = self.bag_with(who, |bag| bag.take(&items))?;
 
+        self.signs_from_bag(who, Some(entity), stack.item, stack.amount);
         self.set_bag(who, bag);
         self.animals.set_luggage(entity, luggage);
         Ok(())

@@ -9,6 +9,8 @@ use serde_json::Value;
 const WIDE: f32 = 320.0;
 /// From the middle of the screen, so that the card never covers what is looked at.
 const ASIDE: Vec2 = vec2(56.0, 26.0);
+/// The most lines about marks.
+const SIGNS: usize = 5;
 
 /// "Steam engine, 40 m north".
 fn placed(kit: &Kit, thing: &Value) -> String {
@@ -74,6 +76,24 @@ pub fn root(kit: &Kit, why: &Value) -> String {
 
 /// The lines under the name, each with its colour.
 fn lines(kit: &Kit, a: &Value) -> Vec<(String, Color32)> {
+    // One's own first: those one looks for.
+    let mut signs: Vec<&Value> = list(&a["signs"]).iter().collect();
+    signs.sort_by_key(|s| !yes(&s["own"]));
+    let more = signs.len().saturating_sub(SIGNS);
+    let marked = signs.into_iter().take(SIGNS).map(|s| {
+        let key = if yes(&s["worn"]) { "sign.worn" } else { "sign.goods" };
+        (super::signs::words(kit, key, s), super::signs::colour(s))
+    });
+    // What others have is a closed book, but for the marks on it.
+    let mut all = if yes(&a["theirs"]) { vec![] } else { own_lines(kit, a) };
+    all.extend(marked);
+    if more > 0 {
+        all.push((kit.words.with("sign.more", &[("n", &more.to_string())]), SOFT));
+    }
+    all
+}
+
+fn own_lines(kit: &Kit, a: &Value) -> Vec<(String, Color32)> {
     let w = &kit.words;
     let belt = &a["belt"];
     if !belt.is_null() {
@@ -135,8 +155,13 @@ pub fn show(p: &Painter, kit: &Kit, a: &Value, screen: Rect) {
     kit.look.plate(p, "leaf", on.expand(4.0));
     let (kind, id) = (text_of(&a["kind"]), text_of(&a["id"]));
     let icon = Rect::from_min_size(on.min + vec2(12.0, 8.0), Vec2::splat(24.0));
-    kit.draw_icon(p, &super::hud::icon_of(kind, id), icon, Color32::WHITE);
-    let name = kit.words.name(kind, id);
+    let name = if kind == "person" {
+        super::signs::draw(p, icon.center(), &a["signs"][0], 24.0);
+        kit.say("glance.person")
+    } else {
+        kit.draw_icon(p, &super::hud::icon_of(kind, id), icon, Color32::WHITE);
+        kit.words.name(kind, id)
+    };
     kit.write_in(p, pos2(on.left() + 44.0, on.top() + 9.0), WIDE - 58.0, &name, BODY, HEAD, Weight::Bold);
     let mut y = on.top() + 38.0;
     for (galley, colour) in lines {

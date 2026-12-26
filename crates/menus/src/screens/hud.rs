@@ -39,6 +39,8 @@ pub struct Hud {
     body: Value,
     old_machine: Value,
     talk: Value,
+    /// The clockwork spider of the player, or null.
+    spider: Value,
     /// Where the eye is and looks, and what of the team is marked or pointed at.
     pub sights: Value,
     /// Who speaks right now.
@@ -85,6 +87,7 @@ impl Hud {
         self.body = door.ask(&json!({"ask": "body"}));
         self.old_machine = door.ask(&json!({"ask": "old_machine"}));
         self.talk = door.ask(&json!({"ask": "talk"}));
+        self.spider = door.ask(&json!({"ask": "spider"}));
         let season = door.ask(&json!({"ask": "season"}));
         if season["season"] != self.season["season"] {
             self.turned = now;
@@ -112,7 +115,10 @@ impl Hud {
         let raid = self.raid.show(&p, kit, play, screen, now);
         self.plan(&p, kit, screen);
         super::glance::show(&p, kit, &self.glance, screen);
-        hands(&p, kit, play, screen, |foot| self.fight.bars(&p, screen, foot, now));
+        hands(&p, kit, play, screen, |foot| {
+            let foot = self.fight.bars(&p, screen, foot, now);
+            super::spider::strip(&p, kit, &self.spider, screen, foot, now - self.looked)
+        });
         self.wounds(&p, kit, play, screen);
         // It has the same place, and can wait.
         if !raid {

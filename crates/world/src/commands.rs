@@ -224,6 +224,7 @@ impl World {
             self.tell_sites(team, false);
         }
         self.let_go(player);
+        self.let_spider_go(player);
         self.left.insert(player, self.step);
         self.raider_is_gone(player);
         self.events.push((Audience::World {}, Event::Left { player }));
@@ -274,6 +275,24 @@ impl World {
                 }
                 _ => return Err(Refusal::NotPossibleHere {}),
             }
+        }
+        // Who steers a spider has eyes and hands for nothing else.
+        if self.steers(id).is_some() {
+            let (right, forward, turn, crouch) = match *command {
+                Move { right, forward, turn, .. } => (right, forward, turn, false),
+                Creep { right, forward, turn } => (right, forward, turn, true),
+                PlayerCommand::SteerSpider { on: false } => return self.steer_spider(who, false),
+                PlayerCommand::Mark { x, z, kind } => return self.set_mark(who.team, x, z, kind),
+                PlayerCommand::Unmark { mark } => return self.unmark(who.team, mark),
+                PlayerCommand::SignUp { hour } => return self.sign_up(who, hour),
+                PlayerCommand::CancelSignUp {} => return self.cancel_sign_up(who),
+                _ => return Err(Refusal::Busy {}),
+            };
+            self.spider_goes(
+                id,
+                Input { right: right.get(), forward: forward.get(), turn, crouch, ..Input::default() },
+            );
+            return Ok(());
         }
         let needs_hands = match command {
             Move { .. }
@@ -445,6 +464,8 @@ impl World {
             PlayerCommand::RobCart { cart } => self.rob_cart(who, cart),
             PlayerCommand::RobStore { store } => self.rob_store(who, store),
             PlayerCommand::DigCellar { floor } => self.dig_cellar(who, floor),
+            PlayerCommand::SteerSpider { on } => self.steer_spider(who, on),
+            PlayerCommand::TakeSpider { spider } => self.take_spider(who, spider),
         }?;
         self.mark_craft(id, command, built);
         self.practise_by(id, command);
@@ -883,6 +904,7 @@ impl World {
         back.extend(stacks(&costs));
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &back))?;
 
+        self.signs_of_going(who, &going);
         self.set_bag(who, bag);
         self.count(|b| &mut b.refunded, &costs);
         self.take_down(who, going);
@@ -933,6 +955,11 @@ impl World {
         }
         inside.extend(all().flat_map(|e| self.factory.contents(&self.content, *e)));
         (costs, inside)
+    }
+
+    /// The signs on what is inside go along into the bag.
+    pub(crate) fn signs_of_going(&mut self, who: Who, going: &Going) {
+        going.blocks.iter().for_each(|entity| self.signs_all_to_bag(who, *entity));
     }
 
     /// Everything about it has been checked, and the goods are somewhere else already.
@@ -1090,6 +1117,7 @@ impl World {
         let part = vec![(item, 1)];
         let bag = self.bag_with(who, |bag| bag.take(&part))?;
 
+        self.sign_of_part(who, entity, item);
         self.set_bag(who, bag);
         self.count(|b| &mut b.spent, &part);
         self.change(site, change);
@@ -1211,6 +1239,7 @@ impl World {
         self.factory.check(&self.content, site, &change)?;
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &[stack]))?;
 
+        self.signs_to_bag(who, entity, stack.item, stack.amount);
         self.set_bag(who, bag);
         self.change(site, change);
         self.got(who, &[stack]);
@@ -1229,6 +1258,7 @@ impl World {
         self.factory.check(&self.content, site, &change)?;
         let bag = self.bag_with(who, |bag| bag.take(&vec![(stack.item, stack.amount)]))?;
 
+        self.signs_from_bag(who, Some(entity), stack.item, stack.amount);
         self.set_bag(who, bag);
         self.change(site, change);
         Ok(())
@@ -1292,6 +1322,7 @@ impl World {
         let bag = self.bag_with(who, |bag| bag.take(&items))?;
         self.sell_at_market(who.team, &items)?;
 
+        self.signs_sold(who, stack.item, stack.amount);
         self.set_bag(who, bag);
         self.count(|b| &mut b.sold, &items);
         Ok(())
