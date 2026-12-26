@@ -263,7 +263,7 @@ fn a_ringing_flask_draws_a_guard() {
     let pieces = vec![Piece { item: flask, maker: OWN_MAKER, left: 2, parts: 0, works }];
     w.apply(&server(ServerCommand::CarryPieces { trip, pieces })).unwrap();
     w.apply(&server(ServerCommand::Admit { group })).unwrap();
-        let tag = w.pieces(ada)[0].works.tag;
+    let tag = w.pieces(ada)[0].works.tag;
     let command = brew(BrewAct::Throw { piece: tag, yaw: 0, pitch: -20_000 });
     w.apply(&Command::Player { player: ada, command }).unwrap();
     let mut lured = None;

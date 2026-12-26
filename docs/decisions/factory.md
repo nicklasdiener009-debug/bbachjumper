@@ -114,3 +114,8 @@ is worth less than one keepsake waits. It is a store like any other, so it needs
 save. For a raider's sack a keepsake weighs what was given for it; at its price of 1 a single raider would have carried
 off a full house. A site's houses work half a second away from the tick in which players compare their copy of that site.
 The help that machines get from their neighbours had the same fault on every twentieth site and now waits one tick there.
+
+2026-12-26, brewed flasks and bombs: a recipe is the team's own list of parts, not a list we wrote, so the Blending Vat
+takes one ready flask and the parts' costs from its store and makes what the page says. A full flask is one piece with a
+few throws left. It is not worn and no workshop mends it. A cloud acts on both teams, and only the Sure Brew skill spares
+mates. One flask takes at most a quarter of a life from each person it meets.

@@ -40,5 +40,6 @@ pub mod stage;
 pub mod start;
 pub mod team;
 pub mod trades;
+mod vat;
 mod village;
 pub mod wall_store;

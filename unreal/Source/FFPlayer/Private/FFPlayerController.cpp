@@ -449,6 +449,10 @@ void AFFPlayerController::PlayerTick(float DeltaTime)
 		{
 			Tool->UseSkill(*Game);
 		}
+		if (WasInputKeyJustPressed(FFKeys::Of(TEXT("throw_flask"))))
+		{
+			Tool->Flask(*Game, IsInputKeyDown(EKeys::LeftShift) ? 2 : IsInputKeyDown(EKeys::LeftAlt) ? 1 : 0);
+		}
 	}
 	if (Game)
 	{

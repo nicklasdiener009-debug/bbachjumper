@@ -22,6 +22,7 @@ mod router;
 mod shelf;
 mod sound;
 mod twice;
+mod vat;
 mod village;
 mod weather;
 

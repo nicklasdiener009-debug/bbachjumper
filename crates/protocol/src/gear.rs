@@ -63,6 +63,8 @@ wire_struct! {
         /// 0 flies, 1 lies in wait and only its own team sees it, 2 is a cloud.
         pub state: u8,
         pub until: u64,
+        /// How far the cloud reaches.
+        pub radius_mm: u32,
     }
 }
 

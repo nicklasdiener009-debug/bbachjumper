@@ -14,8 +14,8 @@ use ff_api::{
     Audience, BrewAct, BrewSign, BuildKind, EntityId, Event, GearSign, Ground, Mix, PlayerId, Refusal, SiteChange,
     SiteId, TeamId, MOST_MIX, MOST_RECIPES,
 };
-use ff_building::Shape;
 use ff_base::{wire_struct, Pos, STEPS_PER_SECOND, TICKS_PER_SECOND};
+use ff_building::Shape;
 use ff_combat::{burst, maths, Fighter, Spell, FREE, GALE};
 use ff_content::{Ability, Act, Amounts, Content, Does, ItemId, Stat, Sum, When, Works, Worn, MOST_SOCKETS};
 use std::collections::BTreeMap;
@@ -402,8 +402,7 @@ impl World {
         cloud.until = self.step + scaled(&sum, Stat::Lasting, lasting);
         cloud.radius = scaled(&sum, Stat::Radius, self.number("brew_radius_mm", 3000)).min(20_000) as u32;
         let is = |word| has(&self.content, &sum, word);
-        cloud.kind =
-            u8::from(is("smoky")) * HIDES + u8::from(is("ringing") && is("hollow")) * CALLS;
+        cloud.kind = u8::from(is("smoky")) * HIDES + u8::from(is("ringing") && is("hollow")) * CALLS;
         if !is("muffled") {
             let heard = scaled(&sum, Stat::Loud, self.number("brew_heard_mm", 12_000));
             self.alert(cloud.at, cloud.at, heard, 2, false);

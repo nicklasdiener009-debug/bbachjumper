@@ -947,6 +947,8 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         81 => PlayerCommand::Pocket { item: item(w.id)?, amount: w.amount, out: w.on != 0 },
         82 => PlayerCommand::DropItems { item: item(w.id)?, amount: w.amount },
         86 => PlayerCommand::UseSkill {},
+        // of gear only flasks have keys here: `on` 1 lays, 0 throws
+        99 => client.flask_command(w.on == 1)?,
         32 => {
             if w.stop_count > carts::MOST_STOPS || (w.stops.is_null() && w.stop_count > 0) {
                 return None;
@@ -1620,7 +1622,13 @@ pub unsafe extern "C" fn ff_close(client: *mut FfClient) {
 #[no_mangle]
 pub unsafe extern "C" fn ff_send(client: *mut FfClient, wish: *const FfWish) -> u32 {
     unsafe {
-        with(client, 0, |c| match command(&c.client, wish) {
+        // choosing another flask changes nothing in the world, so it is no command
+        let next = read_sized(wish, offset_of!(FfWish, items)).is_some_and(|w| (w.what, w.on) == (99, 2));
+        with(client, 0, |c| match command(&c.client, wish).filter(|_| !next) {
+            None if next => {
+                c.client.next_flask();
+                0
+            }
             // Walking and fighting go out with the next update, see `Feel`.
             Some(command) if c.feel.take(&command) => 0,
             Some(command) => c.client.send(command),

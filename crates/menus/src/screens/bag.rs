@@ -384,6 +384,9 @@ pub struct Bag {
     /// What the villages make is shown instead of the chest, with what is searched for there.
     village: Option<String>,
     villages: Value,
+    /// The recipes of a Blending Vat are shown instead of its goods, with the one being put together.
+    vat: Option<super::vat::Draft>,
+    vats: Value,
     /// The order the player has put their things in, for as long as the game runs.
     order: Vec<String>,
 }
@@ -425,6 +428,9 @@ impl Bag {
             if self.village.is_some() {
                 self.villages = door.ask(&json!({"ask": "village", "entity": entity}));
             }
+            if let Some(draft) = &self.vat {
+                self.vats = door.ask(&json!({"ask": "vat", "entity": entity, "draft": draft.parts}));
+            }
         }
     }
 
@@ -455,6 +461,14 @@ impl Bag {
             let (next, back) = super::village::show(ui, kit, chest, &self.villages, search);
             if back {
                 self.village = None;
+            }
+            return next;
+        }
+        if let Some(draft) = self.vat.as_mut().filter(|_| yes(&self.chest["vat"])) {
+            let chest = self.chest_id.unwrap_or_default();
+            let (next, back) = super::vat::show(ui, kit, chest, &self.vats, draft);
+            if back {
+                self.vat = None;
             }
             return next;
         }
@@ -676,6 +690,12 @@ impl Bag {
             let place = Rect::from_min_size(hint.right_top() - vec2(170.0, 8.0), vec2(170.0, 28.0));
             if kit.button_at(ui, place, &kit.say("village.open"), Kind::Plain, true).clicked() {
                 self.village = Some(String::new());
+            }
+        }
+        if yes(&self.chest["vat"]) {
+            let place = Rect::from_min_size(hint.right_top() - vec2(170.0, 8.0), vec2(170.0, 28.0));
+            if kit.button_at(ui, place, &kit.say("vat.open"), Kind::Plain, true).clicked() {
+                self.vat = Some(Default::default());
             }
         }
         if vehicle {

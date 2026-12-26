@@ -27,6 +27,8 @@ pub struct Shown {
 
 #[derive(Default)]
 pub struct Kit {
+    /// The tag of the flask that the throw key takes, as chosen here.
+    pub flask: u16,
     /// The tag of the piece that is on in each place.
     pub on: Vec<(u8, u16)>,
     /// The bits of `ff_content::WHILES` that are so.
