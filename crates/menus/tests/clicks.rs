@@ -1109,6 +1109,24 @@ fn a_trade_contract_is_taken_and_handed_over() {
 }
 
 #[test]
+fn a_trade_with_another_team_is_laid_out_and_agreed_to() {
+    let mut p = Player::new();
+    p.door.0.game.bag = serde_json::from_value(json!([{"item": "plank", "amount": 30}])).unwrap();
+    p.door.0.game.deals = serde_json::from_value(json!([{
+        "with": 2, "name": "Bo", "theirs": [{"item": "peg", "amount": 5}], "their_number": 7,
+    }]))
+    .unwrap();
+    p.open(Screen::Deals);
+    p.click("Adding 1 each time");
+    assert!(p.menus.place_of("Adding 10 each time").is_some());
+    p.click("Add Plank");
+    p.click("Agree and swap");
+    p.click("Call off");
+    p.click("Close");
+    assert!(!p.menus.is_open());
+}
+
+#[test]
 fn full_screen_and_picture_quality_stand_on_the_graphics_page() {
     let mut p = Player::new();
     p.menus.settings.insert("quality".into(), json!(-1));

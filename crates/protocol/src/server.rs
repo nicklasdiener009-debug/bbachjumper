@@ -26,6 +26,8 @@ pub const MOST_TALL_OF_TEAM: usize = 64;
 pub const MOST_TALL: usize = 512;
 /// More bedrolls than any content lets a team have.
 const MOST_BEDS: usize = 32;
+/// So many of other teams can stand at one hall and be told about.
+pub const MOST_DEALS: usize = 32;
 const MOST_BODIES: usize = 128;
 /// A road has at most 16 points between two yards.
 const MOST_WAY: usize = 18;
@@ -186,6 +188,8 @@ messages! {
         /// The bedrolls of the own team, and the one this player wakes beside when struck down: `None` for
         /// where the team began. Whenever that changes, and after `Welcome` unless there are none.
         58 Waking { bed: Option<EntityId>, beds: Vec<(EntityId, Pos)> } Reliable 512;
+        /// The players of other teams who stand at the same Market Hall, and what is laid out between them and you.
+        74 Deals { list: Vec<DealSeen> } Reliable 16 * 1024;
         /// Trees and rocks within `FALLEN_MM` that are down: those that fell or came into that reach, and those that
         /// stand again or are out of it. One that is near when it is told for the first time falls just now.
         59 Fallen { list: Vec<Fallen>, up: Vec<Pos> } Reliable LIST_BYTES;
@@ -674,6 +678,21 @@ wire_struct! {
 wire_struct! {
     #[derive(Copy)]
     pub struct OfferSeen { pub yard: EntityId, pub team: TeamId, pub pos: Pos, pub barter: Barter }
+}
+
+wire_struct! {
+    pub struct DealSeen {
+        pub with: PlayerId,
+        pub team: TeamId,
+        pub name: String,
+        /// What the client has laid out for them. `None`: nothing yet.
+        pub mine: Option<Vec<(ItemId, u32)>>,
+        pub theirs: Option<Vec<(ItemId, u32)>>,
+        /// To be named when agreeing.
+        pub their_number: u64,
+        pub agreed: bool,
+        pub they_agreed: bool,
+    }
 }
 
 wire_struct! {
@@ -1176,6 +1195,11 @@ impl ServerMessage {
                 list.len() <= MOST_STORES && list.iter().all(|s| s.health_pct <= 100 && lists(s) <= MOST_WANTED)
             }
             Self::Waking { beds, .. } => beds.len() <= MOST_BEDS,
+            Self::Deals { list } => {
+                let lot = |l: &Option<Vec<(ItemId, u32)>>| l.as_ref().is_none_or(|l| l.len() <= ff_api::MOST_DEALT);
+                list.len() <= MOST_DEALS
+                    && list.iter().all(|d| d.name.len() <= LONGEST_NAME_BYTES && lot(&d.mine) && lot(&d.theirs))
+            }
             Self::RaidReport { report: r } => {
                 let names = |n: &Vec<String>| n.len() <= MOST_FOES && n.iter().all(|n| n.len() <= LONGEST_NAME_BYTES);
                 [&r.lost, &r.won, &r.dropped].iter().all(|l| l.len() <= MOST_LOOT)

@@ -139,8 +139,19 @@ fn every_screen_draws_with_the_running_game() {
     let (bench, chest) = (g.put_up("shaping_bench", 4000), g.put_up("chest", -3000));
     let mut menus = Menus::new(&g.known.door(&mut g.client));
     let about = |e: EntityId| u64::from(e.0);
-    let names =
-        ["build_menu", "bag", "stage", "health", "notebook", "map", "planner", "settings", "raid", "raid_report"];
+    let names = [
+        "build_menu",
+        "bag",
+        "stage",
+        "deals",
+        "health",
+        "notebook",
+        "map",
+        "planner",
+        "settings",
+        "raid",
+        "raid_report",
+    ];
     let screens = names.map(|n| (n, 0)).into_iter().chain([("machine", about(bench)), ("chest", about(chest))]);
     let mut now = 0.0;
     for (name, about) in screens {

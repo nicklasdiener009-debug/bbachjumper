@@ -507,6 +507,22 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             vec![58, 1, 7, 1, 7, 2, 1, 4],
         ),
         (
+            Deals {
+                list: vec![crate::DealSeen {
+                    with: PlayerId(2),
+                    team: TeamId(1),
+                    name: "Bo".into(),
+                    mine: Some(vec![(ItemId(3), 4)]),
+                    theirs: None,
+                    their_number: 5,
+                    agreed: true,
+                    they_agreed: false,
+                }],
+            },
+            Reliable,
+            vec![74, 1, 2, 1, 2, 66, 111, 1, 1, 3, 4, 0, 5, 1, 0],
+        ),
+        (
             Fallen { list: vec![crate::Fallen { at: Pos::new(1, -1, 2), turn: 64 }], up: vec![Pos::new(-1, 0, 1)] },
             Reliable,
             vec![59, 1, 2, 1, 4, 64, 1, 1, 0, 2],

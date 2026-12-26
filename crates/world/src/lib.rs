@@ -26,6 +26,7 @@ mod commands;
 mod crests;
 mod dams;
 mod danger;
+mod deals;
 mod deeds;
 mod defences;
 mod fights;
@@ -79,6 +80,7 @@ pub use blueprints::Hunt;
 pub use calls::{Call, Calls, Share};
 pub use carried::Carried;
 pub use danger::MOST_DANGER;
+pub use deals::{DealView, Deals, Stall};
 pub use ff_factory::{Beginning, Overview, State as MachineState, Survey};
 pub use fights::{Fights, Group, Hurt, Wish};
 pub use finds::{Find, Finds};
@@ -150,6 +152,8 @@ pub struct World {
     veins: veins::Veins,
     /// Logs on their way down a river.
     drifts: Vec<river::Drift>,
+    /// What players lay out for each other, face to face.
+    deals: deals::Deals,
     /// The sluices of the Mill Dams.
     dams: dams::Dams,
     /// Which water the dams and wheels stand in. Not part of the state.
@@ -233,6 +237,7 @@ impl World {
             aided: Default::default(),
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
+            deals: Default::default(),
             market,
             crests: BTreeMap::new(),
             finds: Finds::default(),
@@ -351,6 +356,7 @@ impl World {
         }
         self.collect_returns();
         self.step += 1;
+        self.watch_deals();
         self.find_places();
         self.open_caches();
         self.work_veins();

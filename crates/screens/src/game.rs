@@ -296,6 +296,21 @@ pub struct Raid {
     pub bonus_days: f64,
 }
 
+/// Somebody of another team at the same Market Hall, and what is laid out between them and the player.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Deal {
+    pub with: u32,
+    pub name: String,
+    /// What the player has laid out for them. `None`: nothing yet.
+    pub mine: Option<Vec<Stack>>,
+    pub theirs: Option<Vec<Stack>>,
+    /// To be named when agreeing.
+    pub their_number: u64,
+    pub agreed: bool,
+    pub they_agreed: bool,
+}
+
 /// The trade contract of this bell. The rules fill it; the screens only show it.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
@@ -489,6 +504,7 @@ pub struct Game {
     /// The villages would make goods for this small team, and it has asked for none yet.
     pub village_waits: bool,
     pub contract: Contract,
+    pub deals: Vec<Deal>,
     pub clocks: Vec<ClockState>,
     pub old_machine: Option<crate::map::OldMachine>,
     /// None before the first raid hour.

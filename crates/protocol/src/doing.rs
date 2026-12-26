@@ -163,6 +163,9 @@ impl Doing {
             | SetRoute { .. }
             | AssignCart { .. }
             | OfferTrade { .. }
+            | DealOffer { .. }
+            | DealAgree { .. }
+            | DealEnd { .. }
             | AcceptOrder { .. }
             | AskVillage { .. }
             | Mark { .. }

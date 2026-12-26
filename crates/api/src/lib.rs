@@ -9,7 +9,7 @@ mod trip;
 
 pub use command::{
     crest_of, Axis, BuildKind, Command, Deeds, GearCode, Look, Marked, Piece, PlayerCommand, QuarterTurn, RaidSide,
-    Refusal, ServerCommand, CRESTS, MARK_KINDS, MOST_MARKS, OWN_MAKER,
+    Refusal, ServerCommand, CRESTS, DEAL_ASKED, DEAL_OFF, DEAL_STRUCK, MARK_KINDS, MOST_DEALT, MOST_MARKS, OWN_MAKER,
 };
 /// The structure that holds a river back, see `PlayerCommand::Sluice`; its sluice is set in steps of so many
 /// percent.
@@ -263,11 +263,14 @@ mod tests {
             (PlayerCommand::Treat { item: ItemId(300), part: 6 }, &[60, 172, 2, 6]),
             (PlayerCommand::TreatMate { mate: PlayerId(5) }, &[92, 5]),
             (PlayerCommand::ChooseGuild { guild: Guild::Alchemists {} }, &[46, 5]),
+            (PlayerCommand::DealOffer { with: PlayerId(300), goods: [(ItemId(3), 4)].into() }, &[104, 172, 2, 1, 3, 4]),
+            (PlayerCommand::DealAgree { with: PlayerId(5), seen: 300 }, &[105, 5, 172, 2]),
+            (PlayerCommand::DealEnd { with: PlayerId(5) }, &[106, 5]),
         ];
         golden(cases);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 92), (94, 95), (100, 100), (103, 103), (107, 108)],
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 92), (94, 95), (100, 100), (103, 108)],
         );
         golden(vec![
             (
@@ -432,6 +435,7 @@ mod tests {
                 Event::Hound { entity, sign: HoundSign::Took { item: ItemId(5), amount: 200 } },
                 &[119, 172, 2, 2, 5, 200, 1],
             ),
+            (Event::Deal { with: by, sign: crate::DEAL_STRUCK }, &[129, 4, 1]),
             (Event::WagonsSetOut {}, &[105]),
             (
                 Event::WhileAway { minutes: 4, made: vec![(ItemId(5), 6)], lost: vec![], walls: 2, pins: 1 },
@@ -474,7 +478,7 @@ mod tests {
             (Event::CallOver { kind: 1 }, &[83, 1]),
         ]);
         let more =
-            [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 112), (115, 115), (119, 119), (126, 128)];
+            [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 112), (115, 115), (119, 119), (126, 129)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);

@@ -321,6 +321,14 @@ wire_enum! {
         /// A hand on a clockwork hound of the own team, within reach: it is wound up when it has nearly run down, else
         /// it follows, or stays. `CallHorse` sends one that follows for what lies around, or calls it.
         100 Heel { hound: EntityId },
+        /// Lays goods from the bag out for a player of another team who stands at the same Market Hall, or changes
+        /// the lot, which takes back both agreements. An empty lot asks for a gift. At most [`MOST_DEALT`] kinds.
+        104 DealOffer { with: PlayerId, goods: BTreeMap<ItemId, u32> },
+        /// Agrees to the lot of theirs with the number `seen`; `Invalid` when it has changed since. When both have
+        /// agreed, the two lots change bags at once, or nothing does.
+        105 DealAgree { with: PlayerId, seen: u64 },
+        /// Takes the own lot back, or turns theirs down. Nothing moves.
+        106 DealEnd { with: PlayerId },
     }
 }
 
@@ -454,6 +462,13 @@ impl Wire for Axis {
         Some(i8::get(r)?).filter(|n| *n != i8::MIN).map(Self).ok_or(Bad::Value)
     }
 }
+
+/// So many kinds of goods fit into one lot of a trade.
+pub const MOST_DEALT: usize = 8;
+/// What `Event::Deal` says: somebody lays out goods for you, the goods have changed bags, it is off.
+pub const DEAL_ASKED: u8 = 0;
+pub const DEAL_STRUCK: u8 = 1;
+pub const DEAL_OFF: u8 = 2;
 
 /// Kinds of marks on the map: 0 meet here, 1 danger, 2 dig here.
 pub const MARK_KINDS: u8 = 3;
