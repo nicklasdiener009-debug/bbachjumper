@@ -197,22 +197,33 @@ mod tests {
 
     #[test]
     fn a_task_needs_all_its_conditions() {
-        let half = screens(json!({"by_hand": {"plank": 20, "iron_bar": 9}}), json!(["first_camp"])).lesson();
+        let half = screens(
+            json!({"by_hand": {"stone_axe": 1, "stone_pick": 1, "plank": 20, "iron_bar": 9}}),
+            json!(["first_camp"]),
+        )
+        .lesson();
         assert_eq!(half["tasks"][0]["done"], true);
         assert_eq!(half["tasks"][1]["done"], false);
         assert_eq!(half["done"], false);
-        let all = screens(json!({"by_hand": {"plank": 20, "iron_bar": 10}}), json!(["first_camp"])).lesson();
+        let all = screens(
+            json!({"by_hand": {"stone_axe": 1, "stone_pick": 1, "plank": 20, "iron_bar": 10}}),
+            json!(["first_camp"]),
+        )
+        .lesson();
         assert_eq!(all["done"], true);
         assert_eq!(all["next"]["unlock"], "first_tools");
     }
 
     #[test]
     fn a_done_task_stays_done_when_the_goods_are_spent() {
-        let mut s = screens(json!({}), json!(["first_camp"]));
+        let mut s = screens(json!({}), json!(["first_camp", "first_tools", "the_first_field"]));
+        s.game.machines = serde_json::from_value(json!([{"entity": 1, "machine": "chest"}])).unwrap();
+        s.game.bag = serde_json::from_value(json!([{"item": "barley", "amount": 40}])).unwrap();
         s.tick();
         s.game.bag.clear();
-        assert_eq!(s.lesson()["tasks"][0]["done"], true);
-        assert_eq!(s.lesson()["tasks"][1]["done"], false);
+        assert_eq!(s.lesson()["unlock"], "the_first_field");
+        assert_eq!(s.lesson()["tasks"][1]["done"], true);
+        assert_eq!(s.lesson()["tasks"][0]["done"], false);
     }
 
     #[test]

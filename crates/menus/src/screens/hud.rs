@@ -773,6 +773,10 @@ fn step(kit: &Kit, play: &Play, p: &Painter, x: f32, y: &mut f32, hint: &Value) 
     if !text_of(&hint["for"]).is_empty() {
         words = w.with("hint.for", &[("for", &w.name("machine", text_of(&hint["for"]))), ("hint", &words)]);
     }
+    // Why a tool is being made: what cannot be had without it.
+    if !text_of(&hint["for_item"]).is_empty() {
+        words = w.with("hint.for", &[("for", &w.name("item", text_of(&hint["for_item"]))), ("hint", &words)]);
+    }
     *y += 3.0;
     let on = m::wrapped(p, pos2(x, *y), LEAF, &words, SMALL, BONE, Weight::Medium, true);
     *y += on.height();
@@ -805,6 +809,13 @@ fn counts(kit: &Kit, p: &Painter, x: f32, y: &mut f32, of: impl Iterator<Item = 
     for (icon, have, need) in of {
         // A thing without a picture of its own gets none: the sign of its kind looked like a stray.
         let pictured = kit.icon_key(&icon) == icon;
+        // Then its name says what the line counts: a bare line told a new player nothing.
+        if let (false, Some(item)) = (pictured, icon.strip_prefix("item.")) {
+            let words = format!("{}  {}", kit.words.name("item", item), kit.words.have_of_need(have, need));
+            m::words(p, pos2(x, *y + 4.0), Align::Min, &words, SMALL, BONE, Weight::Bold, true);
+            *y += 28.0;
+            continue;
+        }
         if pictured {
             kit.draw_icon(p, &icon, Rect::from_min_size(pos2(x, *y), Vec2::splat(24.0)), Color32::WHITE);
         }
