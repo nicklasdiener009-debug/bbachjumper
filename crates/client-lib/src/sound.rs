@@ -479,7 +479,7 @@ impl Listening {
                 let which = match does.doing {
                     Doing::Gathering {} => {
                         let feet = at.map_or(me.feet, |m| m.map(|m| f64::from(m) * 1000.0));
-                        client.gathers_with(feet) as usize
+                        client.heard_gathering(feet, does.in_hand) as usize
                     }
                     _ => 0,
                 };

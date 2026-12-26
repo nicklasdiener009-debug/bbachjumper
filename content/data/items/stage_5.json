@@ -1,8 +1,8 @@
 [
-  {"id": "rough_garnet", "name": "Rough Garnet", "form": "solid", "stage": "heavens", "category": "ore", "raw": true, "value": 1, "stack": 100},
-  {"id": "amber", "name": "Raw Amber", "form": "solid", "stage": "heavens", "category": "ore", "raw": true, "value": 1, "stack": 100},
-  {"id": "sky_iron", "name": "Sky Iron", "form": "solid", "stage": "heavens", "category": "ore", "raw": true, "value": 1, "stack": 100},
-  {"id": "rock_salt", "name": "Rock Salt", "form": "solid", "stage": "heavens", "category": "ore", "raw": true, "value": 1, "stack": 100},
+  {"id": "rough_garnet", "name": "Rough Garnet", "form": "solid", "stage": "heavens", "category": "ore", "raw": true, "value": 1, "stack": 100, "by_tool": {"kind": "pick", "level": 3, "without": "loose_stone"}},
+  {"id": "amber", "name": "Raw Amber", "form": "solid", "stage": "heavens", "category": "ore", "raw": true, "value": 1, "stack": 100, "by_tool": {"kind": "pick", "level": 3, "without": "loose_stone"}},
+  {"id": "sky_iron", "name": "Sky Iron", "form": "solid", "stage": "heavens", "category": "ore", "raw": true, "value": 1, "stack": 100, "by_tool": {"kind": "pick", "level": 3, "without": "loose_stone"}},
+  {"id": "rock_salt", "name": "Rock Salt", "form": "solid", "stage": "heavens", "category": "ore", "raw": true, "value": 1, "stack": 100, "by_tool": {"kind": "pick", "level": 3, "without": "loose_stone"}},
   {"id": "damask_steel", "name": "Damask Steel", "form": "solid", "stage": "heavens", "category": "metal", "stack": 100, "value": 18},
   {"id": "kings_water", "name": "King's Water", "form": "liquid", "stage": "heavens", "category": "liquid", "color": "#c98a1c"},
   {"id": "fine_gold", "name": "Fine Gold", "form": "solid", "stage": "heavens", "category": "alchemy", "stack": 100, "value": 11},

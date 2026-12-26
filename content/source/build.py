@@ -35,6 +35,12 @@ for i, name in FORAGE.items():
 WOODS = {"birch_log": ("Birch Log", {"birch": 6}), "pine_log": ("Pine Log", {"pine": 8})}
 for i, (name, trees) in WOODS.items():
     items[i] = {"id": i, "name": name, "form": "solid", "stage": SID[0], "category": "wood", "raw": True, "value": 1, "stack": 100, "falls_after": trees}
+# What hands alone can't get: which kind of tool, of which level at least, and what comes loose without it.
+HARD = {i: ("pick", 1) for i in "iron_ore copper_ore limestone".split()} | {i: ("pick", 2) for i in "coal tin_ore lead_ore brimstone".split()} | {i: ("pick", 3) for i in "gold_ore calamine cinnabar marble rough_garnet amber sky_iron rock_salt".split()}
+HARD |= {i: ("axe", 1) for i in ("oak_log", *WOODS)}
+LOOSE = {"axe": "stick", "pick": "loose_stone"}
+# The best one in the bag is used by itself: kind, level, and how fast it is.
+TOOLS = {"stone_axe": ("axe", 1, 60), "iron_axe": ("axe", 2, 100), "steel_axe": ("axe", 3, 160), "stone_pick": ("pick", 1, 60), "iron_pick": ("pick", 2, 100), "steel_pick": ("pick", 3, 160)}
 for r in RAW.split(";"):
     head, st, cat, place = r.split(","); i, name = head.split(" ", 1); st = int(st)
     e = {"id": i, "name": name, "form": "liquid" if cat == "liquid" else "solid", "stage": SID[st-1], "category": cat, "raw": True, "value": 1}
@@ -156,10 +162,10 @@ recipes = []
 def recipe(i, name, st, mach, t, ins, outs, **k):
     e = {"id":i,"name":name,"stage":SID[st-1],"machines":mach,"inputs":ins,"outputs":[dict(o, **({"by_product":True} if n else {})) for n,o in enumerate(outs)],"duration_ms":t*1000}
     e.update(k); recipes.append(e)
-HAND = "seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre linen_thread rope copper_bar charcoal wet_brick cut_stone linen_cloth cog_wheel linen_bandage splint".split()
+HAND = "stick loose_stone stone_axe stone_pick iron_axe iron_pick steel_axe steel_pick seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre linen_thread rope copper_bar charcoal wet_brick cut_stone linen_cloth cog_wheel linen_bandage splint".split()
 # Basics are made anywhere; these by hand only near their bench.
-AT = {i: "shaping_bench" for i in "peg nail iron_strap linen_thread rope linen_cloth linen_bandage".split()}
-AT.update(cog_wheel="joiner_bench", splint="joiner_bench")
+AT = {i: "shaping_bench" for i in "iron_axe iron_pick peg nail iron_strap linen_thread rope linen_cloth linen_bandage".split()}
+AT.update(cog_wheel="joiner_bench", splint="joiner_bench", steel_axe="joiner_bench", steel_pick="joiner_bench")
 GEAR = ("padded_", "riveted_", "plate_helm", "plate_breast", "plate_legs", "fine_longsword", "fine_axe", "fine_mace", "fine_dagger", "fine_bow", "fine_shield", "gale_staff", "frost_staff", "ember_staff")
 CAT = {"hearth":"metal","crucible":"metal","blast_works":"metal","shaping_bench":"part","joiner_bench":"part","mill":"material","kiln":"material","weaving_shed":"textile","boiling_vat":"material","still":"alchemy","fractionating_tower":"alchemy","pattern_loom":"textile","clockwork_assembler":"assembly","grand_workshop":"assembly","masters_hall":"masterwork","printing_house":"material","carving_shop":"part","ore_washer":"material","rendering_vat":"material","stock_pen":"material","seed_field":"crop","kitchen":"material","charcoal_clamp":"material","tunnel_oven":"material","waste_heat_forge":"part","glasshouse":"crop"}
 for sec, c, n in rows("recipes.txt"):
@@ -175,6 +181,7 @@ for sec, c, n in rows("recipes.txt"):
         if not liq: items[i]["stack"] = 1 if m=="masters_hall" else 50 if m=="grand_workshop" or i=="goods_cart" else 100
         if i=="folded_hound": items[i]["stack"] = 1
         if i in TREAT: items[i].update(category="treatment", stack=20)
+        if i in TOOLS: items[i].update(category="tool", stack=5, tool=dict(zip(("kind", "level", "pace_pct"), TOOLS[i])))
         if i in FARE: items[i].update(category="food", stack=20)
         if i == "casting_salt": items[i].update(category="reagent")   # used up by spells
         if i == "arrow": items[i].update(category="ammunition")   # used up by bows
@@ -206,6 +213,7 @@ items["survey_map"] = {"id":"survey_map","name":"Survey Map","form":"solid","sta
 items["old_drawing"] = {"id":"old_drawing","name":"Old Drawing","form":"solid","stage":SID[0],"category":"find","stack":5}
 # Only the Keepsake House gives these, for the worth of any goods.
 items["keepsake"] = {"id":"keepsake","name":"Keepsake","form":"solid","stage":SID[0],"category":"find","stack":100}
+for i, (kind, level) in HARD.items(): items[i]["by_tool"] = {"kind": kind, "level": level, "without": LOOSE[kind]}
 found = []
 for sec, c, n in rows("alternates.txt"):
     name, mt, a, b = c; m, t = mt.split(); m, _, kw = m.partition("@"); ins, outs = parts(a), parts(b)

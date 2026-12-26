@@ -61,6 +61,7 @@ mod spoils;
 mod state;
 mod strays;
 mod tend;
+mod tools;
 mod travel;
 mod veins;
 mod village;
@@ -278,6 +279,7 @@ impl World {
     fn advance_by_one(&mut self) {
         let before = self.expedition.as_ref().map(|_| self.bodies().map(|(id, p)| (id, p.pos)).collect());
         self.set_paces();
+        self.set_tool_paces();
         self.clock_hounds_step();
         let mut carried = self.ride();
         for player in self.fights.held() {
