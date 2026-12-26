@@ -47,7 +47,7 @@ fn frame(s: &mut Stage, engines: &[Engine]) {
 
 #[test]
 fn a_tap_that_comes_too_early_still_strikes_the_other() {
-    let mut s = Stage::clocked("feels");
+    let mut s = Stage::clocked("feels").with_its_own_day();
     let engines = [("Ada", 0), ("Bob", 2)].map(|(name, team)| {
         let address = s.invitation();
         let client = s.client(&address, name, team);
@@ -114,7 +114,7 @@ struct Felt {
 }
 
 fn fencers(name: &str, line: Profile, seed: u64) -> Felt {
-    let mut s = Stage::clocked(name);
+    let mut s = Stage::clocked(name).with_its_own_day();
     let relay = Relay::start(s.server().address(), line, seed);
     let whole = s.invitation();
     let (_, secret) = whole.split_once('#').unwrap();
