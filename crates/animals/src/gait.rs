@@ -36,6 +36,8 @@ pub struct Reins {
     pub forward: i8,
     pub turn: u16,
     pub sprint: bool,
+    /// Up (1) or down (-1), for what flies: jump and crouch.
+    pub climb: i8,
     /// Speed that this rider gets out of the horse, in percent. 0 as 100.
     pub pct: u32,
 }
@@ -58,12 +60,23 @@ pub struct Limits {
     pub turn_slow: i32,
     /// At its fastest.
     pub turn_fast: i32,
+    /// The rest only for what flies, in parts of a millimetre in one step.
+    pub climb: i32,
+    /// 0 for all that stays on the ground. What flies comes down this fast when left alone.
+    pub sink: i32,
+    /// No higher than this above what is under it, in millimetres.
+    pub ceiling: i32,
 }
 
 impl Limits {
-    /// A wagon without fire goes nowhere, and its front wheels stay as they are.
+    /// A wagon without fire goes nowhere, and its front wheels stay as they are. An airship
+    /// without fire only comes down.
     pub fn cold(self) -> Self {
-        Self { fastest: 0, afloat: 0, back: 0, turn_slow: 0, turn_fast: 0, ..self }
+        Self { fastest: 0, afloat: 0, back: 0, turn_slow: 0, turn_fast: 0, climb: 0, ..self }
+    }
+
+    pub fn flies(&self) -> bool {
+        self.sink > 0
     }
 
     /// The same for a horse with this much of a bought one's speed, on land and in water.
@@ -85,7 +98,7 @@ wire_struct! {
         pub x: u16,
         pub y: u16,
         pub z: u16,
-        /// Speed upwards. It never jumps, so at most 0.
+        /// Speed upwards. Above 0 only for what flies.
         pub up: i32,
     }
 }
@@ -95,7 +108,7 @@ impl Gait {
         (i64::from(self.speed) * STEPS_PER_SECOND as i64 / i64::from(PARTS)) as i32
     }
     pub fn possible(&self) -> bool {
-        (-FASTEST..=FASTEST).contains(&self.speed) && (-FASTEST_FALL..=0).contains(&self.up)
+        (-FASTEST..=FASTEST).contains(&self.speed) && (-FASTEST_FALL..=FASTEST).contains(&self.up)
     }
     pub(crate) fn rests(&self) -> bool {
         self.speed == 0 && self.up == 0 && self.y == 0
@@ -169,6 +182,23 @@ pub(crate) fn carried(pos: Pos, ground: &dyn Ground, solids: &dyn Solids) -> boo
     sides.iter().any(|x| sides.iter().any(|z| land(*x, *z))) || !free(&under, solids)
 }
 
+/// The room that an airship takes, envelope and all, when it moves.
+const AIR_WIDE_MM: i32 = 3200;
+const AIR_TALL_MM: i32 = 6000;
+
+/// The room that one of these needs.
+pub(crate) fn space(pos: Pos, limits: &Limits) -> Box3 {
+    match limits.flies() {
+        true => Box3::standing(pos, Pos::new(AIR_WIDE_MM, AIR_TALL_MM, AIR_WIDE_MM), 0),
+        false => body(pos),
+    }
+}
+
+/// Whether what flies has room here.
+pub(crate) fn clear(pos: Pos, limits: &Limits, solids: &dyn Solids) -> bool {
+    free(&space(pos, limits), solids)
+}
+
 /// The nearest place above, or this one, where no solid is in the way.
 pub(crate) fn raised(mut pos: Pos, solids: &dyn Solids) -> Pos {
     loop {
@@ -196,28 +226,34 @@ pub fn free_way(from: Pos, to: Pos, solids: &dyn Solids) -> bool {
 struct Near<'a> {
     ground: &'a dyn Ground,
     solids: Vec<Box3>,
+    half: i32,
+    tall: i32,
 }
 
 impl Near<'_> {
     /// Everything that a step of `far` can reach: each piece goes down by at most a stair,
     /// and up by at most one for each of its two directions.
     fn gather(&mut self, solids: &dyn Solids, pos: Pos, far: i32, fall: i32) {
-        let side = HALF_MM + far + 1;
+        let side = self.half + far + 1;
         let stairs = (far / PIECE_MM + 1) * STAIR_MM;
         let low = Pos::new(-side, -fall - stairs - 2, -side);
-        let high = Pos::new(side, TALL_MM + 2 * stairs, side);
+        let high = Pos::new(side, self.tall + 2 * stairs, side);
         self.solids.clear();
         solids.solids(&Box3 { low: pos.plus(low), high: pos.plus(high) }, &mut |b| self.solids.push(*b));
     }
 
+    fn body(&self, pos: Pos) -> Box3 {
+        Box3::standing(pos, Pos::new(2 * self.half, self.tall, 2 * self.half), 0)
+    }
+
     fn blocked(&self, pos: Pos) -> Option<i32> {
-        let body = body(pos);
+        let body = self.body(pos);
         self.solids.iter().filter(|b| b.overlaps(&body)).map(|b| b.high.y).max()
     }
 
     /// What carries a body at `pos`: the land, or the highest top under its feet.
     fn floor(&self, pos: Pos) -> i32 {
-        let mut column = body(pos);
+        let mut column = self.body(pos);
         (column.low.y, column.high.y) = (i32::MIN, i32::MAX);
         let tops = self.solids.iter().filter(|b| b.overlaps(&column)).map(|b| b.high.y).filter(|y| *y <= pos.y);
         tops.fold(self.ground.height(pos.x, pos.z), i32::max)
@@ -281,6 +317,65 @@ fn wish(reins: &Reins, heading: u16, limits: &Limits) -> (i32, u16) {
     ((i64::from(limits.fastest) * asked / i64::from(FULL * 100)) as i32, way)
 }
 
+/// The rest of a step of what flies. It stops at whatever it meets, and never hits the
+/// ground hard.
+fn fly(near: &Near, p: &mut Pos, gait: &mut Gait, reins: &Reins, limits: &Limits) {
+    let mut want = match reins.climb.signum() {
+        _ if limits.climb == 0 => -limits.sink, // no fire: down
+        1 => limits.climb,
+        -1 => -limits.sink,
+        _ => 0,
+    };
+    if want > 0 && p.y.saturating_sub(near.floor(*p)) >= limits.ceiling {
+        want = 0;
+    }
+    gait.up += (want - gait.up).clamp(-limits.gain, limits.gain);
+
+    let along = |v: i32| i64::from(gait.speed) * i64::from(v) / i64::from(UNIT);
+    let (dx, x) = whole(gait.x, along(sin(gait.heading)));
+    let (dz, z) = whole(gait.z, along(cos(gait.heading)));
+    let (dy, y) = whole(gait.y, i64::from(gait.up));
+    (gait.x, gait.y, gait.z) = (x, y, z);
+    let longest = dx.abs().max(dz.abs()).max(dy.abs());
+    let pieces = (longest + PIECE_MM - 1).max(PIECE_MM) / PIECE_MM;
+    let part = |all: i32, k: i32| all * (k + 1) / pieces - all * k / pieces;
+    let room = |to: Pos| near.ground.inside(to.x, to.z) && near.blocked(to).is_none();
+    let mut hits = 0;
+    for k in 0..pieces {
+        for way in [Pos::new(part(dx, k), 0, 0), Pos::new(0, 0, part(dz, k))] {
+            if way == Pos::default() {
+                continue;
+            }
+            let mut to = p.plus(way);
+            let land = near.ground.height(to.x, to.z);
+            // A gentle rise lifts it, a wall or a hillside stops it.
+            if land > to.y && land - to.y <= STAIR_MM {
+                to.y = land;
+            }
+            if land <= to.y && room(to) {
+                *p = to;
+            } else {
+                hits += 1;
+            }
+        }
+        let to = Pos { y: p.y.saturating_add(part(dy, k)), ..*p };
+        let floor = near.floor(*p);
+        if dy < 0 && to.y <= floor {
+            p.y = floor;
+            (gait.y, gait.up) = (0, 0);
+        } else if dy != 0 {
+            if near.blocked(to).is_none() {
+                *p = to;
+            } else {
+                (gait.y, gait.up) = (0, 0);
+            }
+        }
+    }
+    if hits > 0 {
+        gait.speed = if hits >= pieces { 0 } else { gait.speed - gait.speed / 8 };
+    }
+}
+
 /// One step of one body. Gives the speed in mm/s at which it has just hit the ground, 0
 /// otherwise. Clients use it, too, to show their own steps without waiting.
 pub fn ride(
@@ -316,12 +411,13 @@ pub fn ride(
     let change = if slower { limits.brake } else { limits.gain };
     gait.speed += (asked - gait.speed).clamp(-change, change);
 
-    let mut near = Near { ground, solids: Vec::new() };
+    let (half, tall) = if limits.flies() { (AIR_WIDE_MM / 2, AIR_TALL_MM) } else { (HALF_MM, TALL_MM) };
+    let mut near = Near { ground, solids: Vec::new(), half, tall };
     let mut p = *pos;
     // The land or a solid may have come to where the body is: up it goes.
     p.y = p.y.max(ground.height(p.x, p.z));
     let far = gait.speed.abs() / PARTS + 2;
-    let fall = -gait.up / PARTS + 2;
+    let fall = gait.up.abs() / PARTS + 2;
     near.gather(solids, p, far, fall);
     while let Some(top) = near.blocked(p) {
         p.y = top;
@@ -329,6 +425,11 @@ pub fn ride(
     }
     if p.y != pos.y {
         (gait.y, gait.up) = (0, 0);
+    }
+    if limits.flies() {
+        fly(&near, &mut p, gait, reins, limits);
+        *pos = p;
+        return 0;
     }
     let mut standing = gait.up == 0 && gait.y == 0 && p.y == near.floor(p);
 
