@@ -205,7 +205,7 @@ def soil():
     rise = k.maths("SUBTRACT", k.maths("DIVIDE", deep, float(looks.ROCK_WIDE)), .5)
     soft = lambda a: k.maths("MULTIPLY", k.maths("MULTIPLY", k.held(a), k.held(a)), k.maths("SUBTRACT", 3.0, times(k.held(a), 2.0)))
     low, high_ = looks.SNOWHOLDS
-    up = soft(k.maths("DIVIDE", k.maths("ADD", k.maths("ADD", z, ground0 - looks.SNOWLINE), k.maths("ADD", times(wide, 34.0), times(rise, 60.0))), float(looks.SNOWFULL)))
+    up = soft(k.maths("DIVIDE", k.maths("ADD", k.maths("ADD", z, ground0 - looks.SNOWLINE), k.maths("ADD", times(wide, 34.0), times(rise, 30.0))), float(looks.SNOWFULL)))
     cap = k.maths("MULTIPLY", up, soft(k.maths("DIVIDE", k.maths("SUBTRACT", k.maths("ADD", level, times(rise, .22)), low), high_ - low)))
     colour = k.mix("MIX", cap, colour, (*looks.SNOW, 1))
     k.join(colour, k.b.inputs["Base Color"])

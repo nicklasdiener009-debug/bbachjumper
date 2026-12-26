@@ -216,3 +216,12 @@ no longer calls it. This replaces the notes above on seed heads and on scans for
 **2026-12-26, detail where the player looks.** In real pictures the ground was one blur and grass had its colour. Grass now goes
 from dark at the root to light at the tip, turf is denser near by, and clover, moss, and twigs with dry leaves cover the
 ground between, up to 30 m and never higher than a hand. All of it is drawn with Nanite and reads no picture.
+
+**2026-12-26, mountains are broad, grey and white.** Seen in the real game they were needles and level walls of sand with
+splinters of snow. The cause of the needles: how steep the rock was hung on its height, so what was steep got higher and
+steeper still. Now it hangs on how far the gentle land is (`BARE` in `world/mountains.py`). Rock is cut into planes of 64
+and 22 m that lean each a little their own way, like a chisel's work, instead of blocks; a crest may not stand up thin
+(`no_teeth`). About places up there slopes are easier, so that a path leads to them. The building land at the edge stood
+up to 170 m high like tables and now lies among the mountains. The stone is grey with little banding, and snow lies in
+closed fields by the lie of the whole slope (ground kind snow above about 262 m), no longer on each ledge by itself.
+Not taken: more noise, and rock models set on the slopes.

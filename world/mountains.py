@@ -15,10 +15,13 @@ from scipy.spatial import cKDTree
 import pack
 
 FROM = 2560             # metres from the middle where the mountains begin, more or less
-FOOT, WALL = .70, 1.0  # how steep a slope is below, and how much more it is where the rock is bare
-BARE = 125, 290         # heights between which grass slopes turn into rock
-RAIN = 6000             # square metres from which on water cuts the slope down
-BLOCKS = (26, 3.8), (10, 1.6), (5, .6)     # how large the blocks of broken rock are, and how far they stand out
+FOOT, WALL = .64, .82   # how steep a slope is below, and how much more it is where the rock is bare
+BARE = 60, 330          # metres from the gentle land between which grass slopes turn into rock
+CROWN, REST = 430, .75  # above this height a mountain grows only by this part: broad heads that hold the snow
+RAIN = 5000             # square metres from which on water cuts the slope down
+PLANES = (64, 8, 1.0), (22, 4, .8)        # how large the planes are that rock splits along, how much smaller things they leave out, and how much they count
+TILT = .26              # how much such a plane leans its own way
+BLOCKS = ((7, .5),)     # how large the blocks of broken rock are, and how far they stand out
 SHELF = {"place": 30, "vein": 18}
 
 
@@ -52,7 +55,9 @@ def carve(h, fixed, base, cell, turns, hard, ribs, gentle, pick):
     here = np.arange(h.size).reshape(h.shape)
     round_ = [(a, b, cell * (1.0 if a == 0 or b == 0 else 2 ** .5)) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]
     away = distance_transform_edt(~fixed) * cell
-    foot = (.42 + .58 * smooth(0, 170, away)) * np.clip(hard, .7, 1.25) * np.clip(1 + ribs, .45, 1.7) * gentle
+    foot = (.42 + .58 * smooth(0, 170, away)) * np.clip(hard, .68, 1.45) * np.clip(1 + ribs, .65, 1.35) * gentle
+    # Never by the height itself: what is steep gets high and so steeper still, and ends as a needle.
+    steady = foot * (FOOT + WALL * smooth(*BARE, away + 160 * (hard - 1)))
     for turn in range(turns):
         steepest, way, far = np.zeros(h.shape), here.copy(), np.zeros(h.shape)
         wide, names = np.pad(h, 1, constant_values=1e9), np.pad(here, 1)
@@ -64,7 +69,7 @@ def carve(h, fixed, base, cell, turns, hard, ribs, gentle, pick):
         way[fixed] = here[fixed]
         way = way.ravel()
         rain = rain_on(way).reshape(h.shape) * cell * cell
-        steep = foot * (FOOT + WALL * smooth(*BARE, h + 100 * (hard - 1))) / np.sqrt(1 + rain / (RAIN * hard))
+        steep = steady / np.sqrt(1 + rain / (RAIN * hard))
         new = up_from(way, (steep * far).ravel(), np.where(fixed, base, h).ravel()).reshape(h.shape)
         if turn % 3 == 0:                            # what is sharper than a square crumbles
             new = np.where(fixed, new, pack.gaussian_filter(new, .6))
@@ -88,7 +93,7 @@ def raise_up(h, r, calm, shelves, noise, resample, cell=2):
     fixed = (calm < cell) | (h <= 1) | (r < FROM + 95 * noise(600))
     away, (i, j) = distance_transform_edt(~fixed, return_indices=True)
     away *= cell
-    hard = np.clip(1.06 + .30 * noise(640) + .14 * noise(180), .55, 1.75)
+    hard = np.clip(1.08 + .27 * noise(760) + .16 * noise(210), .6, 1.75)
     ribs = .17 * noise(120), .13 * noise(40)
     draw = [np.clip(1 + .2 * noise(cell), .5, 1.6)[::2, ::2] for _ in range(8)]
     base, land = np.maximum(h, 0).astype(float), None
@@ -101,7 +106,8 @@ def raise_up(h, r, calm, shelves, noise, resample, cell=2):
         else:
             n = len(h) // step
             land = resample(land, np.arange(n) / 2, np.arange(n) / 2).astype(float)
-        gentle = .06 + .94 * smooth(0, 26, shelves[part])
+        # Whoever has a place up there has an easier slope about it, so that it lies lower and a path leads to it.
+        gentle = (.06 + .94 * smooth(0, 26, shelves[part])) * (.55 + .45 * smooth(40, 210, shelves[part]))
         land = carve(np.where(still, base[part], land), still, base[part], cell * step, turns, hard[part].astype(float),
                      (ribs[0] + (ribs[1] if step < 8 else 0))[part].astype(float), gentle,
                      [d[:len(h) // step, :len(h) // step] for d in draw])
@@ -113,37 +119,69 @@ def raise_up(h, r, calm, shelves, noise, resample, cell=2):
     is_mountain = smooth(0, 40, away).astype(np.float32)
     land = between(pack.gaussian_filter(land, .7).astype(np.float32), rows, cols)
     # High building land stands on a spur, not on a table, and the water has cut that as it cut the rest.
-    fall = (.44 + .12 * noise(300)) * away + smooth(0, 60, away) * 12
+    fall = (.34 + .10 * noise(300)) * away + smooth(0, 60, away) * 12
     cut = land - pack.gaussian_filter(land[::4, ::4], 7).repeat(4, 0).repeat(4, 1)
     spur = pack.gaussian_filter(h[i, j], 12) - fall + .9 * smooth(0, 70, away) * pack.gaussian_filter(cut, 1.5)
     apart = np.clip(.5 + (land - spur) / 24, 0, 1)
     land = land * apart + spur * (1 - apart) + 12 * apart * (1 - apart)
+    land = np.where(land > CROWN, CROWN + (land - CROWN) * REST, land)
     out = h * (1 - is_mountain) + land * is_mountain
-    return layers(out, is_mountain * smooth(0, 14, shelves), noise, cell).astype(np.float32), is_mountain
+    out = layers(out, is_mountain * smooth(0, 14, shelves), noise, cell)
+    return (out * (1 - is_mountain) + no_teeth(out, cell) * is_mountain).astype(np.float32), is_mountain
+
+
+def no_teeth(h, cell):
+    """Takes most off whatever stands thin and high over all about it: from afar a crest of such looks like a saw."""
+    over = h - pack.gaussian_filter(h, 14 / cell)
+    return np.where(over > 6, h - (over - 6) * .6, h)
 
 
 def layers(h, where, noise, cell):
-    """Bare rock breaks in layers: walls with ledges between them, tall ones and low ones."""
-    gz, gx = np.gradient(pack.gaussian_filter(h, 3), cell)
-    rock = smooth(.62, 1.0, pack.hypot(gx, gz)) * where
-    h = h + rock * (7 * (1 - 1.7 * np.abs(noise(130))) + 3.2 * (1 - 1.7 * np.abs(noise(54))) + 1.0 * (1 - 1.7 * np.abs(noise(20))))
+    """Bare rock splits along planes, large ones and small ones on them, and here and there breaks in ledges."""
+    gz, gx = np.gradient(pack.gaussian_filter(h, 5), cell)
+    rock = smooth(.52, .80, pack.hypot(gx, gz)) * where
+    h = h + rock * (6 * (1 - 1.7 * np.abs(noise(130))) + 2.6 * (1 - 1.7 * np.abs(noise(54))))
+    for size, over, part in PLANES:
+        h = h + (planes(h, size, over, rock, noise.rng, cell) - h) * rock * part
     lean = noise(240)
-    for tall, part in ((30, .55), (11, .7), (4, .5)):
+    for tall, part in ((26, .14), (9, .26)):
         at = h / tall + (.5 * lean + .2 * noise(80) + .1 * noise(20)) * min(1, tall / 16)
         whole = np.floor(at)
-        h = h + (smooth(.45, .95, at - whole) - (at - whole)) * tall * rock * part * smooth(-.8, .4, noise(140))
+        h = h + (smooth(.45, .95, at - whole) - (at - whole)) * tall * rock * part * smooth(-.2, .9, noise(140))
     h = h + where * (.25 * noise(28) + .10 * noise(10))
-    gz, gx = np.gradient(pack.gaussian_filter(h, 2), cell)
-    rock = smooth(.7, 1.05, pack.hypot(gx, gz)) * where
     for size, out in BLOCKS:
         h = broken(h, size, out, rock, noise.rng, cell)
     return h
 
 
+def middles(size, rng, cell, many):
+    """One place in each square of so many metres, somewhere in it."""
+    many = many * cell // size + 2
+    return (np.stack(np.meshgrid(np.arange(many), np.arange(many), indexing="ij"), -1) + rng.uniform(.05, .95, (many, many, 2))).reshape(-1, 2) * size
+
+
+def planes(h, size, over, rock, rng, cell):
+    """The land as if cut with a chisel: round each middle lies the plane that touches it there, and two of them meet in an edge."""
+    middle = middles(size, rng, cell, len(h))
+    calm = pack.gaussian_filter(h, over / cell)
+    spot = np.clip((middle / cell).astype(int), 1, len(h) - 2)
+    i, j = spot.T
+    up, lean = calm[i, j], np.stack([calm[i + 1, j] - calm[i - 1, j], calm[i, j + 1] - calm[i, j - 1]], 1) / (2 * cell)
+    lean = lean + rng.uniform(-TILT, TILT, lean.shape)             # each a little its own way, or they would run together to a curtain
+    squares = np.flatnonzero(rock > .02)
+    at = np.stack(np.divmod(squares, len(h)), 1) * float(cell)
+    far, near = cKDTree(middle).query(at, k=2)
+    on = [up[k] + ((at - spot[k] * float(cell)) * lean[k]).sum(1) for k in near.T]
+    own = .5 + .5 * smooth(0, .16 * size, far[:, 1] - far[:, 0])
+    out = h.ravel().copy()
+    off = on[0] * own + on[1] * (1 - own) - out[squares]
+    out[squares] += off / (1 + np.abs(off) / (size * .34))         # where the land bends sharply, planes would stand up as walls
+    return out.reshape(h.shape)
+
+
 def broken(h, size, out, rock, rng, cell):
     """Rock splits along cracks: each block stands a little higher or lower than the next, and leans its own way."""
-    many = len(h) * cell // size + 2
-    middle = (np.stack(np.meshgrid(np.arange(many), np.arange(many), indexing="ij"), -1) + rng.uniform(.05, .95, (many, many, 2))).reshape(-1, 2) * size
+    middle = middles(size, rng, cell, len(h))
     up, lean = rng.uniform(-out, out, len(middle)), rng.uniform(-.35, .35, (len(middle), 2))
     squares = np.flatnonzero(rock > .02)
     at = np.stack(np.divmod(squares, len(h)), 1) * float(cell)

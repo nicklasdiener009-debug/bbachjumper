@@ -3,7 +3,7 @@ world/unreal/valley.py for test pictures, so that both show the same land."""
 
 # For each layer of the ground: metres that its picture covers, its tint, its turn, how rough it is.
 SOIL = [(2.0, (.64, .92, .44), 0.0, .92), (3.0, (.36, .32, .25), .7, .90), (2.3, (.80, .74, .68), 1.4, .86), (2.2, (.42, .41, .38), 2.1, .72),
-        (5.4, (.40, .52, .72), .4, .80), (3.6, (.92, .96, 1.04), 1.1, .60)]
+        (5.4, (.76, .77, .81), .4, .80), (3.6, (1.02, 1.04, 1.08), 1.1, .60)]
 # Bare rock is seen on whole mountains. From here on (metres, all of it at the second) its picture gives way to the
 # same relief so many times larger, or it would repeat all over the slope. And there are bands of harder and softer stone, which show at any distance:
 # each a wave along the height with its length in metres and its strength.
@@ -20,13 +20,13 @@ FEET, FEET_FAR = 25600, (9000, 11000)
 ROCK_WORN = .84, .95
 # From afar the hollows of that relief are as dark as the first number and its humps so much lighter.
 ROCK_DEPTH = .05, 1.9
-ROCK, ROCK_MEAN, ROCK_FAR, ROCK_WIDE = 4, (.202, .126, .073), (18, 130), 14
-BANDS = ((38.0, .17), (12.5, .15), (4.3, .09))
+ROCK, ROCK_MEAN, ROCK_FAR, ROCK_WIDE = 4, (.150, .141, .133), (18, 130), 14
+BANDS = ((38.0, .07), (12.5, .07), (4.3, .05))
 # The bands differ in colour too: a cold grey stone and a warm one, by turns over so many metres of height.
-STONE_COLD, STONE_WARM, STONE_TURN = (.93, .97, 1.03), (1.12, 1.01, .90), 27.0
+STONE_COLD, STONE_WARM, STONE_TURN = (.94, .98, 1.04), (1.06, 1.00, .93), 64.0
 # On the mountains snow lies all year: from this height on, all of it so many metres higher, where the ground is no
 # steeper than between these two (1 is level, 0 a wall).
-SNOWLINE, SNOWFULL, SNOWHOLDS = 225, 60, (.52, .66)
+SNOWLINE, SNOWFULL, SNOWHOLDS = 240, 60, (.46, .60)
 DAMP = (.42, .40, .38)
 # The seasons on the land. What dried and turned green looks like, as parts of its own lightness, and snow.
 DRY = (1.60, 1.12, .42)

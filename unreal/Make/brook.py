@@ -86,7 +86,7 @@ float grey = dot(c, float3(.3, .6, .1));
 c = lerp(c, grey * float3(DRY), Dry * green * (.55 + .45 * wide));
 c = lerp(c, grey * float3(TURNED), Turned * green * .55);
 // The snow of the high mountains, which never melts: on ledges and in gullies, not on the walls.
-float cap = Full * smoothstep(0, 1, (P.z / 100 - SNOWLINE + 34 * (wide - .5) + 60 * rise.y) / SNOWFULL) * smoothstep(SNOWLOW, SNOWHIGH, Level.z + .22 * rise.y);
+float cap = Full * smoothstep(0, 1, (P.z / 100 - SNOWLINE + 34 * (wide - .5) + 30 * rise.y) / SNOWFULL) * smoothstep(SNOWLOW, SNOWHIGH, Level.z + .22 * rise.y);
 c = lerp(c, float3(SNOW), cap);
 Rough = lerp(Rough, .62, cap);
 float lying = saturate(Snow * 1.6 - (1 - wide) * .6) * smoothstep(.55, .85, Level.z) * (1 - damp * .7);

@@ -263,7 +263,7 @@ def rock(luck):
     broken = soft(-.35, .45, seams)
     high = 150 * large + 38 * small * broken + 7 * clouds(luck, 20) * broken
     s.high = gaussian_filter(high.astype("f4"), 2.2, mode="wrap")
-    tones = np.stack([light(c) for c in ((132, 122, 110), (118, 110, 102), (146, 134, 116), (124, 112, 96))])
+    tones = np.stack([light(c) for c in ((126, 124, 121), (112, 112, 113), (142, 137, 129), (120, 116, 110))])
     tone = tones[luck.integers(0, 4, 60)][who] * luck.uniform(.88, 1.12, 60)[who][..., None]
     tone = tone * (1 + (luck.uniform(-.11, .11, 700)[which] * broken))[..., None]
     s.colour = np.stack([gaussian_filter(tone[..., k].astype("f4"), 2.5, mode="wrap") for k in range(3)], -1) * (1 + .10 * seams)[..., None]
@@ -278,7 +278,7 @@ def snow(luck):
 
 # The layers of the ground in their order, each with the mean colour (as light) that the land's tints were chosen for.
 SOIL = {"turf": (turf, (.1092, .0923, .0485)), "leaves": (leaves, (.140, .094, .041)), "earth": (earth, (.088, .061, .036)),
-        "gravel": (gravel, (.1658, .1398, .1112)), "rock": (rock, (.2017, .1263, .0727)), "snow": (snow, (.1577, .1577, .1585))}
+        "gravel": (gravel, (.1658, .1398, .1112)), "rock": (rock, (.150, .141, .133)), "snow": (snow, (.66, .69, .74))}
 
 
 def finished(s, relief, deep, edge=.16):
