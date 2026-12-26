@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""The shapes for unreal/Source/FFWorld/Public/FFGrowth.h: turf laid together from scanned tufts,
-and our own reeds, heather and dye plants.
+"""The plants for unreal/Source/FFWorld/Public/FFGrowth.h: turf, ferns, reeds, heather, dye plants and what flies about them.
 
-    python3 world/unreal/plants.py <folder>      after scans.py; writes <shape>.glb
+    python3 world/unreal/plants.py <folder>      writes <shape>.glb
 
 One piece of turf stands for more than twenty tufts, so a meadow is a few thousand copies instead of a hundred
-thousand. Written x north, y up, z east, in metres. Our own plants have one material, Herb: red
+thousand. Written x north, y up, z east, in metres. Turf has the material Grass, all others Herb: red
 at a corner picks a colour of HERBS, green how light it is.
 """
 import json
@@ -14,42 +13,58 @@ from pathlib import Path
 
 import numpy as np
 
+import rocks
 import trees
+import undergrowth
 from trees import unit
 
 # The places in HERBS of unreal/Make/land_numbers.py.
 DEEP, GREEN, STRAW, BROWN, HEATHER, WELD, WOAD, MADDER, PALE, GOLD, CHAR, STONE = range(12)
 
-# Which tufts, how many, over what radius, and how much smaller they get at the rim.
-TURF = {
-    "turf_1": ("grass_medium_01", {"mid_b": 9, "small_a": 7, "small_b": 6, "tall_c": 5}, .62),
-    "turf_2": ("grass_medium_01", {"mid_b": 11, "small_a": 6, "small_b": 5, "tall_a": 5}, .66),
-    "turf_3": ("grass_medium_01", {"mid_b": 6, "mid_c": 4, "small_b": 9, "tall_a": 4, "tall_b": 5}, .60),
-    "turf_high_1": ("grass_medium_02", {"d": 3, "e": 7, "c": 7, "a": 4}, .52),
-    "turf_high_2": ("grass_medium_02", {"e": 9, "c": 6, "a": 6}, .60),
-}
 
 
-def turf(tufts, many, wide, seed):
-    """Several tufts in one shape, tight in the middle and loose at the rim, so that pieces run into each other."""
-    rng, parts = np.random.default_rng(seed), []
-    names = [name for name, k in many.items() for _ in range(k)]
-    rng.shuffle(names)
-    for k, name in enumerate(names):
-        p, n, uv, i = tufts[name]
-        # A sunflower's spacing: even, but in no rows.
-        far, turn = wide * np.sqrt((k + .5) / len(names)) * rng.uniform(.85, 1.12), k * 2.39996 + rng.normal(0, .25)
-        own, size = rng.uniform(0, 2 * np.pi), rng.uniform(1.0, 1.75) * (1.12 - .35 * far / wide)
-        c, s = np.cos(own), np.sin(own)
-        turned = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
-        tilt = rng.normal(0, .10, 2)
-        q = p @ turned.T * size
-        q[:, 1] += q[:, 0] * tilt[0] + q[:, 2] * tilt[1]
-        parts.append((q + [far * np.cos(turn), -.012, far * np.sin(turn)], n @ turned.T, uv, i, np.full(len(p), rng.uniform(.8, 1))))
+def turf(seed, blades, wide, tall, broad, heads=0):
+    """A piece of meadow: soft broad blades, tight in the middle and loose at the rim, so that pieces run into each other.
+    Red at a corner is how light a blade is, green how far it has gone to straw."""
+    rng = np.random.default_rng(seed)
+    k = np.arange(blades)
+    # A sunflower's spacing: even, but in no rows; and then drawn together in tufts.
+    far, a = wide * np.sqrt((k + .5) / blades) * rng.uniform(.8, 1.15, blades), k * 2.39996 + rng.normal(0, .3, blades)
+    foot = np.stack([far * np.cos(a), far * np.sin(a)], 1)
+    tufts = rng.normal(0, wide * .52, (blades // 14, 2))
+    near = tufts[np.argmin(((foot[:, None] - tufts) ** 2).sum(-1), 1)]
+    foot += (near - foot) * rng.uniform(.1, .6, (blades, 1))
+    away = foot - near
+    turn = np.arctan2(away[:, 1], away[:, 0]) + rng.normal(0, .8, blades)
+    high = rng.uniform(*tall, blades) * (1.1 - .35 * np.hypot(*foot.T) / wide)
+    lean = rng.uniform(.25, 1.15, blades)
+    t = np.array([0, .3, .6, .85, 1.0])
+    out = np.stack([np.cos(turn), np.sin(turn)], 1)
+    twist = turn[:, None] + np.pi / 2 + rng.uniform(-.9, .9, (blades, 1)) * t
+    half = broad * rng.uniform(.7, 1.25, (blades, 1)) / 2 * np.array([.75, 1, .85, .5])
+    along = lean[:, None] * t ** 1.8
+    middle = np.concatenate([foot[:, None] + out[:, None] * (high[:, None] * t * np.sin(along))[..., None], (high[:, None] * t * np.cos(along * .9))[..., None]], -1)[..., [0, 2, 1]]
+    middle[..., 1] -= .015 * (1 - t)
+    side = np.stack([np.cos(twist), 0 * twist, np.sin(twist)], -1)[:, :4] * half[..., None]
+    p = np.concatenate([middle[:, :4] - side, middle[:, :4] + side, middle[:, 4:]], 1)
+    n = unit(np.concatenate([out, np.full((blades, 1), 1.5)], 1)[:, [0, 2, 1]])
+    tri = np.array([q for r in range(3) for q in ((r, r + 4, r + 1), (r + 1, r + 4, r + 5))] + [(3, 7, 8)])
+    light = rng.uniform(.80, 1.12, blades)
+    dry = np.where(rng.random(blades) < .10, rng.uniform(.3, .8, blades), 0)
+    parts = [(p.reshape(-1, 3), np.repeat(n, 9, 0), (tri + 9 * k[:, None, None]).reshape(-1, 3), np.repeat(np.stack([light, dry], 1), 9, 0))]
+    for q in rng.choice(blades, heads, replace=False):
+        # A stalk above the others with a slender head.
+        top, bow = tall[1] * rng.uniform(1.0, 1.3), rng.uniform(.05, .28)
+        at = lambda u: np.array([foot[q, 0] + out[q, 0] * bow * top * u ** 2, top * u, foot[q, 1] + out[q, 1] * bow * top * u ** 2])
+        u = np.array([0, .4, .74, .80, .90, 1])
+        body, normal, faces = undergrowth.stem(np.array([at(v) for v in u]), np.array([.0014, .0013, .0012, .0060, .0052, .0008]))
+        parts.append((body, normal, faces, np.tile([1.0, 0], (len(body), 1)) + np.repeat(np.clip((u - .3) * 2, 0, 1), 3)[:, None] * [0, 1]))
     first = np.cumsum([0] + [len(part[0]) for part in parts[:-1]])
-    shade = np.concatenate([part[4] for part in parts])
-    return {"Scan": dict(p=np.concatenate([a[0] for a in parts]), n=unit(np.concatenate([a[1] for a in parts])), uv=np.concatenate([a[2] for a in parts]),
-                         i=np.concatenate([a[3] + f for a, f in zip(parts, first)]), c=np.stack([shade, shade, shade, np.ones_like(shade)], 1))}
+    p = np.concatenate([part[0] for part in parts])
+    c = np.concatenate([part[3] for part in parts])
+    c[:, 0] *= .8
+    return {"Grass": dict(p=p, n=np.concatenate([part[1] for part in parts]), uv=p[:, [0, 1]], i=np.concatenate([part[2] + f for part, f in zip(parts, first)]),
+                          c=np.concatenate([c, np.tile([0., 1], (len(p), 1))], 1))}
 
 
 class Herb:
@@ -152,6 +167,86 @@ def heather(seed, sprigs=85, blooming=.75):
                     h.lump(at(t) + rng.normal(0, .006, 3), rng.uniform(.005, .0085), HEATHER, .55 + .6 * t)
                 else:
                     h.leaf(at(t), a, rng.uniform(.2, .9), rng.uniform(.014, .026), .005, DEEP if t < .5 else GREEN, .5 + .5 * t)
+    return h.done()
+
+
+def fern(seed, fronds, long):
+    """Fronds in a ring that rise and bow over, each with its feathers, the longest a third of the way out."""
+    h, rng = Herb(seed), np.random.default_rng(seed + 1)
+    for k in range(fronds):
+        turn, reach = k * 2 * np.pi / fronds + rng.normal(0, .16), long * rng.uniform(.75, 1.1)
+        out, bow = np.array([np.cos(turn), 0, np.sin(turn)]), rng.uniform(.75, 1.05)
+        side = np.array([-out[2], 0, out[0]])
+        at = lambda t: out * reach * t * (.55 + .45 * t) + np.array([0, reach * (1.15 * t - bow * t * t), 0])
+        light = rng.uniform(.75, 1)
+        h.tube([at(t) for t in (0, .3, .6, 1)], [.005, .004, .003, .001], GREEN, .6, 3)
+        for t in np.linspace(.14, .985, 19):
+            wide = reach * .30 * np.clip(t / .32, .25, 1) ** .8 * (1.04 - t) ** .75 * 1.25
+            for s in (-1, 1):
+                # Each feather leans towards the tip and hangs a little.
+                way = unit((side * s + out * .45 - np.array([0, .30, 0]))[None])[0]
+                face = unit(np.cross(way, out * s)[None])[0]
+                face = unit((face * np.sign(face[1]) + np.array([0, .9, 0]))[None])[0]
+                foot, across = at(t), out * reach * .029
+                p = np.array([foot - across * .8, foot + across * .8, foot + way * wide * .55 + across * .9, foot + way * wide, foot + way * wide * .55 - across * .7])
+                tri = np.array([(0, 1, 2), (0, 2, 4), (4, 2, 3)])
+                h.add(p, np.tile(face, (5, 1)), tri if np.cross(p[1] - p[0], p[2] - p[0]) @ face > 0 else tri[:, ::-1], GREEN if t > .25 else DEEP, light * np.array([.55, .55, .85, 1, .85]))
+    return h.done()
+
+
+def nettle(seed, stalks=3, tall=.85):
+    """Straight stalks with leaves in crossed pairs, and at the top their small green tassels. As large as life, and then made as small
+    as FFGrowth.h counts it."""
+    h, rng = Herb(seed), np.random.default_rng(seed + 1)
+    for k in range(stalks):
+        turn, high = k * 2.4 + rng.uniform(0, 1), tall * rng.uniform(.72, 1.0)
+        foot = np.array([np.cos(turn), 0, np.sin(turn)]) * .055
+        at = lambda t: foot * (1 + 1.5 * t) + np.array([0, high * t, 0])
+        h.tube([at(t) for t in (0, .5, 1)], [.006, .005, .002], GREEN, .55, 4)
+        for q, t in enumerate(np.linspace(.18, .98, 9)):
+            for s in (0, np.pi):
+                a, long = turn + q * np.pi / 2 + s + rng.normal(0, .15), .135 * (1.15 - .75 * t) * rng.uniform(.9, 1.15)
+                way = np.array([np.cos(a), 0, np.sin(a)])
+                side = np.array([-way[2], 0, way[0]])
+                # Broad at the stem, drawn out to its tip, folded along the middle.
+                u, wide = np.array([.10, .28, .55, .80, 1]), np.array([.10, .34, .27, .13, 0]) * long
+                line = at(t) + way * (u * long)[:, None] + np.array([0, 1, 0]) * (long * (.30 * u - .62 * u ** 2))[:, None]
+                fold = np.array([0, .10, 0]) * wide[:, None]
+                p = np.concatenate([line - side * wide[:, None] + fold, line, line + side * wide[:, None] + fold])
+                n = np.concatenate([np.tile([0, 1, 0] + side * .35, (5, 1)), np.tile([0, 1., 0], (5, 1)), np.tile([0, 1, 0] - side * .35, (5, 1))])
+                r = np.arange(4)
+                tri = np.concatenate([np.stack(z, 1) for o in (0, 5) for z in ((r + o, r + o + 5, r + o + 1), (r + o + 1, r + o + 5, r + o + 6))])
+                h.add(p, n, tri, DEEP if t < .45 else GREEN, np.tile([.5, .7, .85, .95, 1], 3) * (.55 + .45 * t))
+            if t > .6:
+                for _ in range(4):
+                    h.lump(at(t) + rng.normal(0, .016, 3) - [0, .015, 0], .007, STRAW, .6)
+    for p in h.p:
+        p *= .24
+    return h.done()
+
+
+def celandine(seed, leaves=13, flowers=5):
+    """A low cushion of round leaves and yellow stars above it."""
+    h, rng = Herb(seed), np.random.default_rng(seed + 1)
+    ring = np.linspace(.35, 2 * np.pi - .35, 9)
+    for k in range(leaves):
+        turn, far, size = k * 2.4, .125 * np.sqrt((k + .6) / leaves), rng.uniform(.022, .034)
+        middle = np.array([far * np.cos(turn), rng.uniform(.03, .07), far * np.sin(turn)])
+        h.tube([[0, 0, 0], middle * [.6, .8, .6], middle], .0016, GREEN, .5, 3)
+        a = ring + turn + np.pi
+        # A heart: notched where the stalk meets it, a little hollow.
+        p = np.concatenate([[middle], middle + np.stack([np.cos(a), .16 + 0 * a, np.sin(a)], 1) * size])
+        tilt = p - middle
+        p[:, 1] -= .35 * (tilt[:, 0] * np.cos(turn) + tilt[:, 2] * np.sin(turn))
+        q = np.arange(1, 9)
+        h.add(p, np.tile([.25 * np.cos(turn), 1, .25 * np.sin(turn)], (10, 1)), np.stack([0 * q, q + 1, q], 1), DEEP if k % 3 else GREEN, np.r_[.6, np.full(9, .95)] * rng.uniform(.8, 1.05))
+    for k in range(flowers):
+        turn, far = rng.uniform(0, 6.3), rng.uniform(.02, .10)
+        top = np.array([far * np.cos(turn), rng.uniform(.09, .135), far * np.sin(turn)])
+        h.tube([top * [.2, 0, .2], top * [.7, .6, .7], top], .0013, GREEN, .8, 3)
+        for q in range(8):
+            h.leaf(top, turn + q * np.pi / 4, .32, .021, .0095, WELD, rng.uniform(.9, 1))
+        h.lump(top + [0, .003, 0], .0045, GOLD, .9)
     return h.done()
 
 
@@ -469,6 +564,11 @@ def flyers(kind, colours):
 
 
 OWN = {
+    "turf_1": lambda: turf(40, 430, .62, (.13, .33), .013), "turf_2": lambda: turf(41, 460, .66, (.12, .36), .012), "turf_3": lambda: turf(42, 420, .60, (.10, .30), .014),
+    "turf_high_1": lambda: turf(43, 330, .52, (.30, .62), .011, 22), "turf_high_2": lambda: turf(44, 360, .60, (.26, .56), .012, 16),
+    "fern_1": lambda: fern(151, 11, .52), "fern_2": lambda: fern(152, 9, .44), "fern_3": lambda: fern(153, 7, .33),
+    "nettle_1": lambda: nettle(155), "nettle_2": lambda: nettle(156, 4, .75),
+    "celandine_1": lambda: celandine(158), "celandine_2": lambda: celandine(159, 16, 3), "celandine_3": lambda: celandine(160, 10, 7),
     "reed_1": lambda: reed(3), "reed_2": lambda: reed(4, 2, 58, 1.45), "heather_1": lambda: heather(5), "heather_2": lambda: heather(6, 105, .5),
     "weld": lambda: dyer(7, WELD), "woad": lambda: dyer(8, WOAD), "madder": lambda: dyer(9, MADDER),
     "tar_1": lambda: pool(21), "tar_2": lambda: pool(22), "spring_1": lambda: pool(23, of="Well"), "spring_2": lambda: pool(24, of="Well"),
@@ -488,25 +588,21 @@ OWN = {
     "dragonfly": lambda: flyers("Dragonfly", [WOAD, GREEN]), "firefly": lambda: flyers("Firefly", [WELD] * 4),
 }
 
-# The old trunk lies on three points of its own shape at this roll and this rise.
-LIES = (.714, .114)
-
-SMALL_ROCKS = [f"rock_moss_set_02_rock{k:02}" for k in range(7, 14)]
-FLAT_ROCKS = [f"rock_moss_set_02_rock{k:02}" for k in (7, 8, 9, 10, 12)]
-# For each plant of FFGrowth.h its shapes. What isn't made here comes from a scan or from trees.py.
+FLAT_ROCKS = [f"rock_{k}" for k in (1, 2, 3, 5, 7)]
+# For each plant of FFGrowth.h its shapes. What isn't made here is made in wild.py, gear.py, undergrowth.py or trees.py.
 SHAPES = {
-    "turf": ["turf_1", "turf_2", "turf_3"], "turf_high": ["turf_high_1", "turf_high_2"], "fern": [f"fern_02_{k}" for k in "abcd"],
-    "nettle": ["nettle_plant_tall_a", "nettle_plant_tall_b", "nettle_plant_medium_a"], "celandine": [f"celandine_01_{k}" for k in "abcde"],
-    "blossom": ["weld", "woad", "weld", "madder"], "heather": ["heather_1", "heather_2"], "reed": ["reed_1", "reed_2"], "shrub": ["shrub_02_a", "shrub_02_c", "shrub_02_d"],
-    "sapling": ["young_fir_1", "young_fir_2"], "hazel": ["hazel_1", "hazel_2"], "bramble": ["bramble_1", "bramble_2"], "young_tree": ["young_oak", "young_birch", "young_oak"], "pebble": SMALL_ROCKS, "rock": SMALL_ROCKS, "crag": [f"rock_moss_set_01_rock{k:02}" for k in range(1, 7)],
-    "branches": [f"dry_branches_medium_01_{k}" for k in "abc"], "log": ["log"], "tar": ["tar_1", "tar_2"], "stump": ["tree_stump_01"],
+    "turf": ["turf_1", "turf_2", "turf_3"], "turf_high": ["turf_high_1", "turf_high_2"], "fern": ["fern_1", "fern_2", "fern_3"],
+    "nettle": ["nettle_1", "nettle_2"], "celandine": ["celandine_1", "celandine_2", "celandine_3"],
+    "blossom": ["weld", "woad", "weld", "madder"], "heather": ["heather_1", "heather_2"], "reed": ["reed_1", "reed_2"], "shrub": ["shrub_1", "shrub_2", "shrub_3"],
+    "sapling": ["young_fir_1", "young_fir_2"], "hazel": ["hazel_1", "hazel_2"], "bramble": ["bramble_1", "bramble_2"], "young_tree": ["young_oak", "young_birch", "young_oak"], "pebble": rocks.ROCKS, "rock": rocks.ROCKS, "crag": rocks.CRAGS,
+    "branches": ["branch_1", "branch_2", "branch_3"], "log": ["log"], "tar": ["tar_1", "tar_2"], "stump": ["stump"],
     # Only in fields, on pastures and at springs.
     "barley": ["barley_1", "barley_2"], "flax": ["flax_1", "flax_2"], "herbs": ["herbs_1", "herbs_2", "herbs_3"], "poppy": ["poppy_1", "poppy_2"],
     "woad": ["woad"], "madder": ["madder"], "antler": ["antler_1", "antler_2"], "wool": ["wool_1", "wool_2"], "silk": ["silk_1", "silk_2"],
-    "tuft": ["turf_1", "turf_2"], "grit": SMALL_ROCKS, "straw": ["straw_1", "straw_2"], "chips": ["chips_1", "chips_2"],
+    "tuft": ["turf_1", "turf_2"], "grit": rocks.ROCKS, "straw": ["straw_1", "straw_2"], "chips": ["chips_1", "chips_2"],
     "mushroom": ["mushroom_1", "mushroom_2"], "daisy": ["daisy_1", "daisy_2"],
     "camp": ["camp"], "millstone": ["millstone"], "planks": ["planks"],
-    "stones": FLAT_ROCKS, "roots": ["roots_1", "roots_2"], "deadwood": [f"dry_branches_medium_01_{k}" for k in "bc"], "molehill": ["molehills_1", "molehills_2"],
+    "stones": FLAT_ROCKS, "roots": ["roots_1", "roots_2"], "deadwood": ["branch_2", "branch_3"], "molehill": ["molehills_1", "molehills_2"],
     "weed": ["turf_high_1", "turf_high_2"],
     "wheel": ["wheel"], "sacks": ["sacks_1", "sacks_2"], "crate": ["crate_1", "crate_2"], "woodpile": ["woodpile_1", "woodpile_2"], "chopping": ["chopping"], "bucket": ["bucket_1", "bucket_2"], "rope": ["rope"], "staves": ["staves_1", "staves_2"], "scrap": ["scrap_1", "scrap_2"], "embers": ["embers"], "hoofprints": ["hoofprints"], "litter": ["litter_1", "litter_2"],
     "anthill": ["anthill"], "burrow": ["burrow"], "bones": ["bones"], "feathers": ["feathers_1", "feathers_2"], "nest": ["nest"],
@@ -515,45 +611,12 @@ SHAPES = {
 }
 
 
-def log(part):
-    """The fallen trunk as it comes to rest, so that it only has to follow the slope."""
-    p, n, uv, i = part
-    (roll, up), (long, rise) = ((np.cos(t), np.sin(t)) for t in LIES[:2])
-    # First along its length, about north; then it rolls about east; as patch.py lays it.
-    turn = np.array([[roll, -up, 0], [up, roll, 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, long, -rise], [0, rise, long]])
-    p, n = p @ turn.T, n @ turn.T
-    low = np.sort(p[:, 1])[len(p) // 200]
-    return {"Scan": dict(p=p - [p[:, 0].mean(), low + .10, p[:, 2].mean()], n=n, uv=uv, i=i, c=np.ones((len(p), 4)))}
-
-
-def ledge(part, seed, high=.31):
-    """A rock pressed flat, with ore along its cracks: red at a corner says how much."""
-    p, n, uv, i = part
-    q = p * 2.1 + seed
-    # Thin sheets through the rock where two soft fields cross zero, wider in some places than in others.
-    near = np.minimum(abs(trees.wobble(q, seed)), abs(trees.wobble(q * 1.7, seed + 1)) * 1.3)
-    much = np.clip(1.5 - near / (.035 + .065 * np.clip(trees.wobble(p, seed + 2) + .5, 0, 1)), 0, 1)
-    p, n = p * [1.15, high / p[:, 1].max(), 1.15], unit(n * [1, 1.8, 1])
-    return {"Ore": dict(p=p, n=n, uv=uv, i=i, c=np.stack([much, np.ones(len(p)), np.ones(len(p)), np.ones(len(p))], 1))}
-
-
-def main(to, scanned):
-    """`scanned(name)` gives the parts of a scan. Returns {shape: (triangles, scan or None)}."""
-    made = {}
-    for k, (name, (scan, many, wide)) in enumerate(TURF.items()):
-        tufts = {part[len(scan) + 1:]: value for part, value in scanned(scan).items()}
-        made[name] = trees.write(turf(tufts, many, wide, 40 + k), to / f"{name}.glb"), scan
-    for name, make in OWN.items():
-        made[name] = trees.write(make(), to / f"{name}.glb"), None
-    made["log"] = trees.write(log(scanned("dead_tree_trunk_02")["dead_tree_trunk_02"]), to / "log.glb"), "dead_tree_trunk_02"
-    rocks = scanned("rock_moss_set_02")
-    for k, name in enumerate(("rock07", "rock12", "rock10"), 1):
-        made[f"ore_{k}"] = trees.write(ledge(rocks[f"rock_moss_set_02_{name}"], 50 + k), to / f"ore_{k}.glb"), "rock_moss_set_02"
-    return made
+def main(to):
+    """Returns {shape: triangles}."""
+    return {name: trees.write(make(), to / f"{name}.glb") for name, make in OWN.items()}
 
 
 if __name__ == "__main__":
-    import brook_files
     folder = Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=True)
-    print(json.dumps(main(folder, brook_files.scanned)))
+    print(json.dumps(main(folder)))

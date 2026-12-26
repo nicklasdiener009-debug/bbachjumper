@@ -20,8 +20,8 @@ LEVEL = TO + "/L_Brook"
 KINDS = unreal.MaterialSamplerType
 SHARED = unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS
 # Up to how many metres small growth is drawn.
-REACH = {"grass_medium_01": 60, "grass_medium_02": 110, "fern_02": 90, "celandine_01": 30, "nettle_plant": 40, "fallen_leaf": 25, "bark_debris_01": 40}
-SHADOWLESS = ("grass", "celandine", "fallen_leaf", "bark_debris")
+REACH = {"turf_high": 110, "turf": 60, "fern": 90, "celandine": 30, "nettle": 40, "fallen_leaf": 25, "bark": 40}
+SHADOWLESS = ("turf", "celandine", "fallen_leaf", "bark")
 # The same for the plants of FFGrowth.h.
 UNSHADED = ("turf", "turf_high", "celandine", "blossom", "pebble", "wool", "spring", "seep", "tuft", "grit", "straw", "chips", "mushroom", "daisy", "molehill", "feathers", "nest", "roots", "rope", "scrap", "hoofprints", "litter", "weed", "rut", *numbers.FLIES)
 # Which layer shows: the higher one wins, so that stones stand out of mud instead of fading.
@@ -215,14 +215,11 @@ def kept(picture_):
     return picture_
 
 
-def pictures(name, cut=False):
+def pictures(name):
     at, to = os.path.join(FROM, "pictures"), TO + "/Pictures"
     colour = next(os.path.join(at, f"{name}_colour.{end}") for end in ("png", "jpg") if os.path.exists(os.path.join(at, f"{name}_colour.{end}")))
-    got = {"colour": picture(colour, to), "normal": picture(os.path.join(at, f"{name}_normal.jpg"), to, "normal"),
-           "arm": picture(os.path.join(at, f"{name}_arm.jpg"), to, "data")}
-    if cut:
-        kept(got["colour"])
-    return got
+    return {"colour": picture(colour, to), "normal": picture(os.path.join(at, f"{name}_normal.jpg"), to, "normal"),
+            "arm": picture(os.path.join(at, f"{name}_arm.jpg"), to, "data")}
 
 
 def sample(g, name, texture, kind, at=None):
@@ -238,9 +235,8 @@ def paint(g):
     return g.of("AppendVector", corner, (corner, "A"))
 
 
-def scan(name, start, plant, cut):
-    """Everything scanned: its pictures, a tint, and for plants the light that comes through. `cut` leaves
-    out what the picture calls empty, which costs Nanite dearly."""
+def scan(name, start):
+    """Everything that wears a picture, like stone, bark and boards: its pictures and a tint."""
     g = Graph(name, TO)
     m = g.owner
     m.set_editor_property("used_with_instanced_static_meshes", True)
@@ -249,27 +245,18 @@ def scan(name, start, plant, cut):
     arm = sample(g, "arm", start["arm"], KINDS.SAMPLERTYPE_MASKS)
     own = g.node("PerInstanceCustomData3Vector", data_index=0, const_default_value=unreal.LinearColor(1, 1, 1, 1))
     c = g.of("Multiply", g.of("Multiply", (colour, "RGB"), g.vector("Tint", (1, 1, 1))), own)
-    kind = "turf" if name == "M_Blade" else "plant" if plant else "solid"
-    c = turning(g, c, kind)
-    # Blades stand upright, so snow must lie on steeper faces than on rock.
-    g.end(snowed(g, c, kind, *((-.5, .8) if plant else (.45, .85))), "BASE_COLOR")
+    g.end(snowed(g, turning(g, c, "solid"), "solid"), "BASE_COLOR")
     g.end((sample(g, "normal", start["normal"], KINDS.SAMPLERTYPE_NORMAL), "RGB"), "NORMAL")
     g.end((arm, "G"), "ROUGHNESS")
     g.end((arm, "R"), "AMBIENT_OCCLUSION")
-    g.end(g.node("Constant", r=numbers.LEAF_SHINE if plant else .3), "SPECULAR")
-    if cut:
-        m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
-        m.set_editor_property("opacity_mask_clip_value", .4)
-        g.end((colour, "A"), "OPACITY_MASK")
-    if plant:
-        leafy(g, c, .5)
-        windy(g, breeze.bend(numbers.STIFF[name]), 40)
+    g.end(g.node("Constant", r=.3), "SPECULAR")
     return g.done()
 
 
-def grass(start):
+def grass():
     """Blades that belong to the ground they stand on: at the root its colour, lighter at the tip, and lit as the meadow
-    is and not each blade by itself, so that a meadow is one soft thing and doesn't glitter. One picture instead of three."""
+    is and not each blade by itself, so that a meadow is one soft thing and doesn't glitter. No picture: a corner says how light
+    its blade is and how far it has gone to straw."""
     g = Graph("M_Grass", TO)
     m = g.owner
     m.set_editor_property("used_with_instanced_static_meshes", True)
@@ -277,13 +264,12 @@ def grass(start):
     m.set_editor_property("tangent_space_normal", False)
     own = g.node("PerInstanceCustomData3Vector", data_index=0, const_default_value=unreal.LinearColor(1, 1, 1, 1))
     place = g.node("LocalPosition", included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS, local_origin=unreal.LocalPositionOrigin.INSTANCE)
-    root, tip, high, much, hue = numbers.GRASS
-    c = g.code(f"""float grey = dot(C, float3(.3, .6, .1)) / Middle;
-float3 own = lerp(float3(1, 1, 1), C / max(dot(C, float3(.3, .6, .1)), .01), {hue});
-float up = smoothstep(0, {high}, L.z);
+    root, tip, high, much = numbers.GRASS
+    c = g.code(f"""float up = smoothstep(0, {high}, L.z);
+float3 c = lerp(lerp(float3{root}, float3{tip}, up), float3{numbers.HERBS[2]} * (.6 + .5 * up), Paint.g);
 {breeze.GUST}// Where a gust lays it down, a meadow shows the pale side of its blades.
-return lerp(float3{root}, float3{tip}, up) * own * lerp(1, min(grey, 2), {much}) * Own * (1 + {breeze.SHEEN} * (.3 + .7 * up) * blows * (gust - .4));""",
-               {"P": g.node("WorldPosition"), **year(g, "Blow"), "C": (sample(g, "colour", start["colour"], KINDS.SAMPLERTYPE_COLOR), "RGB"), "L": place, "Own": own, "Middle": g.scalar("Middle", .11)}, name="grass")
+return c * lerp(1, Paint.r * 1.25, {much}) * Own * (1 + {breeze.SHEEN} * (.3 + .7 * up) * blows * (gust - .4));""",
+               {"P": g.node("WorldPosition"), **year(g, "Blow"), "Paint": paint(g), "L": place, "Own": own}, name="grass")
     c = turning(g, c, "turf")
     g.end(snowed(g, c, "turf", -.5, .8), "BASE_COLOR")
     g.end(g.code("return normalize(N * .35 + float3(0, 0, 1));", {"N": g.node("VertexNormalWS")}, name="as the meadow"), "NORMAL")
@@ -676,19 +662,17 @@ def make():
     fresh(TO)
 
     parents, looks, taken = {}, {}, {}
-    for name in sorted(set(about["scans"].values())):
-        plant = name in about["cut"]
-        kind = "M_Scan" if not plant else "M_Grass" if name in numbers.MIDDLE else "M_Blade" if name.startswith(numbers.FILLED) else "M_Plant"
-        got = taken[name] = pictures(name, plant)
-        if kind not in parents:
-            parents[kind] = grass(got) if kind == "M_Grass" else scan(kind, got, plant, kind == "M_Plant")
-        if kind == "M_Grass":
-            looks[name] = variant("MI_" + name, TO, parents[kind], numbers={"Middle": numbers.MIDDLE[name]}, pictures={"colour": got["colour"]})
-            continue
-        looks[name] = variant("MI_" + name, TO, parents[kind], colours={"Tint": (*numbers.TINT.get(name, (.8, .8, .8)), 1)}, pictures=got)
+    # What world/unreal/gear.py and wild.py wear: one part of a shape for each, called Scan_<material>.
+    wears = sorted({one for many in about["wears"].values() for one in many})
+    for name in wears:
+        got = taken[name] = pictures(name)
+        if not parents:
+            parents["M_Scan"] = scan("M_Scan", got)
+        looks[name] = variant("MI_" + name, TO, parents["M_Scan"], colours={"Tint": (*numbers.TINT.get(name, (1, 1, 1)), 1)}, pictures=got)
     for part, name in about["bark"].items():
         looks[part] = variant("MI_" + part, TO, parents["M_Scan"], colours={"Tint": (*numbers.BARK[part], 1)}, pictures=taken.setdefault(name, pictures(name)))
-    looks["Tar"], looks["Well"], looks["Ore"] = still("M_Tar", numbers.TAR), still("M_Well", numbers.WELL), ore(taken[about["scans"]["ore_1"]])
+    looks["Tar"], looks["Well"], looks["Ore"] = still("M_Tar", numbers.TAR), still("M_Well", numbers.WELL), ore(taken[about["stone"]])
+    looks["Grass"] = grass()
     leaf = picture(FROM + "/pictures/leaf.png", TO + "/Pictures")
     for part, name in {"Leaf": "M_OakLeaf", "Gold": "M_BirchLeaf", "Needle": "M_Needle", "Beard": "M_Beard", "Dead": "M_DeadLeaf", "Herb": "M_Herb"}.items():
         looks[part] = tones(name, part, leaf)
@@ -708,22 +692,17 @@ def make():
     def dressed(name, mesh):
         for i, slot in enumerate(mesh.get_editor_property("static_materials")):
             called = f"{slot.get_editor_property('material_slot_name')} {slot.get_editor_property('imported_material_slot_name')}"
-            part = next((p for p in ("Card", "Scan", *numbers.SPRAYS, "Bark", "Pine", "Birch", "Gold", "Tar", "Well", "Ore", "Leaf", "Needle", "Beard", "Herb", "Guild", "Dead", "Soil", "Water", *numbers.FLIES.values()) if p in called), None) or fail(f"{name}: unknown part {called}")
+            part = next((p for p in ("Card", "Scan", "Grass", *numbers.SPRAYS, "Bark", "Pine", "Birch", "Gold", "Tar", "Well", "Ore", "Leaf", "Needle", "Beard", "Herb", "Guild", "Dead", "Soil", "Water", *numbers.FLIES.values()) if p in called), None) or fail(f"{name}: unknown part {called}")
             tree = name.rsplit("_far", 1)[0]
-            if "Scan_" in called:      # things of several scans, see world/unreal/gear.py
-                mesh.set_material(i, looks[max((scan for scan in set(about["scans"].values()) if f"Scan_{scan}" in called), key=len)])
-                continue
-            mesh.set_material(i, cards[tree] if part == "Card" else looks[about["scans"][name] if part == "Scan" else part])
+            mesh.set_material(i, cards[tree] if part == "Card" else looks[max((one for one in wears if f"Scan_{one}" in called), key=len) if part == "Scan" else part])
         return mesh
 
     shapes = {}
-    # What is cut out by a picture is dear with Nanite, and has few triangles anyway.
-    cut_out = lambda name: about["scans"].get(name) in about["cut"] and not about["scans"][name].startswith(numbers.FILLED)
     lighter = [f"{name}_far{k}" for name, many in about["steps"].items() for k in range(1, len(many))]
     for name in [*about["shapes"], *lighter, "ground", "far", "water"]:
         # Nanite leaves out what it thinks is out of sight, and an insect is far from the foot of its shape.
         # Loose leaves are what Nanite simplifies worst, so trees with steps of their own go without it.
-        mesh = shapes[name] = dressed(name, shape(name, name not in ("water", *(one for kind in numbers.FLIES for one in about["growth"][kind]), *about["steps"], *lighter) and not cut_out(name)))
+        mesh = shapes[name] = dressed(name, shape(name, name not in ("water", *(one for kind in numbers.FLIES for one in about["growth"][kind]), *about["steps"], *lighter)))
         unreal.log(f"Brook: {name}, {mesh.get_num_triangles(0)} triangles")
     for name, many in about["steps"].items():
         steps(shapes[name], [shapes[f"{name}_far{k}"] for k in range(1, len(many))], about["from"][:len(many)], name in about["cards"])
@@ -753,7 +732,7 @@ def make():
     things.set_editor_property("plain_water", plain)
     things.set_editor_property("shades", shades)
     things.set_editor_property("shapes", {name: shapes[name] for name in about["things"]})
-    things.set_editor_property("reach", {name: 100.0 * far for name in about["things"] for start, far in REACH.items() if name.startswith(start)})
+    things.set_editor_property("reach", {name: 100.0 * REACH[start] for name in about["things"] if (start := next((s for s in REACH if name.startswith(s)), None))})
     things.set_editor_property("shadowless", [name for name in about["things"] if name.startswith(SHADOWLESS)])
     levels.save_current_level() or fail(f"{LEVEL} can't be saved")
     save()

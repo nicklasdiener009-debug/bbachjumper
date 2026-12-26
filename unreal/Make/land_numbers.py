@@ -50,27 +50,21 @@ FOAM = (.62, .64, .60)
 # metres a second, metres wide.
 WAVE = 3.6
 WAVES = {"C": (.4, .55, 6.1), "D": (-1.1, .34, 2.7)}
-BARK = {"Bark": (.62, .56, .50), "Pine": (.60, .50, .44), "Birch": (.80, .78, .74)}
+BARK = {"Bark": (1, 1, 1), "Pine": (1, 1, 1), "Birch": (.80, .78, .74)}
 # Tar in its pools: colour, how rough, how much it mirrors.
 TAR = ((.006, .005, .004), .12, .24)
 # The water of a spring, that nobody can look into.
 WELL = ((.020, .028, .022), .06, .30)
 # Grass: its colour at the root and at the tip, the tip's height in cm, how much of the picture's light and dark and
 # how much of its own hue is left. Then how light each picture is on the whole.
-GRASS = ((.062, .078, .020), (.150, .185, .040), 38, .45, .25)
-MIDDLE = {"grass_medium_01": .107, "grass_medium_02": .297}
-# The scans were lit by another sun than ours; these bring them together. Stone ends at 12 to 15 of a hundred, dead wood at 10
-# to 15: darker, and their shaded side is black on a sunny day.
-TINT = {"fern_02": (.75, .85, .50), "rock_moss_set_02": (1.20, 1.25, 1.55), "rock_moss_set_01": (1.10, 1.45, 2.40),
-        "dead_tree_trunk_02": (1.05, 1.15, 1.45), "tree_stump_01": (1.10, 1.15, 1.40), "bark_debris_01": (1.0, 1.05, 1.15), "dry_branches_medium_01": (1.35, 1.35, 1.30), "nettle_plant": (.60, .66, .45), "celandine_01": (.65, .70, .50), "shrub_02": (.70, .78, .48),
-        # Worn by the things of world/unreal/gear.py: weathered boards, used sacks, dark iron.
-        "raw_plank_wall": (.55, .55, .52), "rough_wood": (.85, .74, .60), "hessian_380": (.46, .48, .47), "rust_coarse_01": (.42, .46, .52), "log_end": (.74, .68, .58), "mossy_rock": (.80, .78, .74), "brown_mud_dry": (.52, .50, .47), "burned_ground_01": (.7, .7, .72), "forrest_ground_03": (.55, .47, .38),
-        "stone_fire_pit": (.8, .78, .74)}
+GRASS = ((.062, .078, .020), (.150, .185, .040), 38, .45)
+# What world/unreal/surfaces.py paints has its colours already; a saw's cut is pale, and in the open it greys.
+TINT = {"log_end": (.74, .68, .58)}
 # Leaves of our own: colours by the tone of the corner (place, colour), whether leaf.png lies on them,
 # and how much light comes through.
 HERBS = [(.030, .050, .016), (.085, .120, .032), (.300, .235, .095), (.075, .036, .016), (.200, .060, .135), (.420, .270, .020), (.070, .095, .260), (.300, .035, .025), (.560, .520, .420), (.460, .330, .110), (.012, .010, .009), (.150, .140, .125)]
 TONES = {
-    "Leaf": ([(0, (.075, .10, .022)), (.72, (.135, .168, .036)), (.93, (.30, .22, .04)), (1, (.40, .16, .03))], True, .45),
+    "Leaf": ([(0, (.052, .080, .017)), (.80, (.098, .136, .026)), (.95, (.24, .19, .035)), (1, (.34, .15, .03))], True, .34),
     "Gold": ([(0, (.14, .13, .020)), (.45, (.36, .24, .025)), (1, (.52, .33, .035))], True, .50),
     "Needle": ([(0, (.034, .062, .020)), (1, (.074, .122, .036))], False, .40),
     "Beard": ([(0, (.07, .085, .06)), (1, (.17, .19, .13))], False, .30),
@@ -82,9 +76,6 @@ TONES = {
 LEAF_DULL, LEAF_SHINE = .8, .03
 # The colour of the light that comes through a leaf, as parts of its own.
 THROUGH = (1.2, 1.3, .6)
-# The shapes of these scans follow every blade, so they are drawn whole and what their picture leaves out is not cut: about
-# a fifth. Seed heads, which are nearly all cut, brook_files.py presses to spikes.
-FILLED = ("grass", "celandine", "nettle")
 # Leafy branches (world/unreal/sprays.py): whose colours they have, and which picture. Then what evens out that the
 # picture is not white, and how light the inside of a crown is.
 SPRAYS = {"Twig": ("Leaf", "oak"), "Sprig": ("Gold", "birch"), "Bough": ("Needle", "fir"), "Bush": ("Leaf", "hazel")}
@@ -92,7 +83,7 @@ SPRAY_LIGHT, SPRAY_LOW = 2.4, .62
 # The wind before the game says anything, see Blow in breeze.py: a light breeze to the east-north-east.
 BLOW = (.18, .30, 0, 0)
 # How much stalks give way: by the material.
-STIFF = {"M_Grass": .55, "M_Blade": .35, "M_Plant": .16, "M_Herb": .30}
+STIFF = {"M_Grass": .55, "M_Herb": .30}
 # Up to how many metres things and plants are seen to move; what isn't named stands still and costs nothing more.
 SWAY = {"oak": 45, "birch": 45, "pine": 45, "sapling": 40, "hazel": 40, "bramble": 26, "young_tree": 45, "turf": 26, "turf_high": 32, "tuft": 22, "weed": 26, "fern": 26, "nettle": 26, "celandine": 16,
         "blossom": 26, "heather": 22, "reed": 45, "spring_reed": 45, "shrub": 32, "barley": 45, "flax": 40, "herbs": 26, "poppy": 32, "woad": 32,
@@ -104,7 +95,7 @@ LOW = {"Herb": .25}
 # What stands for each sort of thing in the map, wherever the game draws its own land: shapes, the size
 # for a thing of size 1, how many cm are in the ground, and what of the region it takes its colour from.
 # The boxes that stop a body are in world/pack.py.
-ROCKS = [f"rock_moss_set_02_rock{k:02}" for k in range(7, 14)]
+ROCKS = [f"rock_{k}" for k in range(1, 8)]
 LAND = {"oak": (["oak_2", "oak_3", "oak_4", "oak_5"], .66, 15, "leaf"), "birch": (["birch_1", "birch_2"], .85, 15, "leaf"), "pine": (["fir_1", "fir_2", "fir_3"], .8, 15, "needle"),
         "dead_tree": (["dead_oak_1", "dead_oak_2"], .75, 15, None), "ore": (["ore_1", "ore_2", "ore_3"], 1.0, 9, None),
         "boulder": (ROCKS, 1.45, 14, "rock"), "stone": (ROCKS, .68, 14, "rock")}

@@ -1,18 +1,20 @@
-"""What people leave lying about: crates, pails, sacks, boards, logs, tools. Laid together from scanned things and from own
-shapes that wear a scanned wood, cloth or iron. Everything here is lower than a step or it would stop nobody and look wrong;
-see FFGrowth.h. In metres, y up; each part is named Scan_<scan>, whose pictures it wears."""
+"""What people leave lying about: crates, pails, sacks, boards, logs, tools. Shapes of our own
+that wear the wood, cloth and iron of surfaces.py. Everything here is lower than a step or it would stop nobody and look wrong;
+see FFGrowth.h. In metres, y up; each part is named Scan_<material>, whose pictures it wears."""
 import numpy as np
 
+import rocks
+import surfaces
 import trees
 from trees import unit
 
-BOARD, BEAM, CLOTH, IRON, BARK, ENDS, ROCK = "raw_plank_wall", "rough_wood", "hessian_380", "rust_coarse_01", "jolcham_oak_bark_01", "log_end", "mossy_rock"
-EARTH, ASH, NEEDLES = "brown_mud_dry", "burned_ground_01", "forrest_ground_03"
+BOARD, BEAM, CLOTH, IRON, BARK, ENDS, ROCK = "boards", "beam", "cloth", "iron", "oak_bark", "log_end", "stonework"
+EARTH, ASH, NEEDLES = "earth_heap", "ash", "needles"
 # Where one board ends and the next begins in the picture of BOARD, from its top.
-ROWS = np.array([24, 79, 128, 185, 243, 358, 409, 464, 515, 566, 620, 676, 729, 779, 832, 886, 940, 991]) / 1024
-ROWS = np.stack([ROWS[:-1], ROWS[1:]], 1)[np.diff(ROWS) < .07]
+ROWS = np.arange(surfaces.BOARDS + 1) / surfaces.BOARDS
+ROWS = np.stack([ROWS[:-1], ROWS[1:]], 1)
 # So many metres of wood, bark, cloth or iron are in one picture.
-LONG = {BOARD: 2.0, BEAM: 1.2, CLOTH: .55, IRON: .8, BARK: 1.3, ROCK: 1.6, EARTH: 1.1, ASH: 1.3, NEEDLES: .9}
+LONG = {BOARD: 2.0, BEAM: 1.2, CLOTH: .55, IRON: .8, BARK: 1.3, ROCK: rocks.METRES, EARTH: 1.1, ASH: 1.3, NEEDLES: .9}
 
 
 def turned(yaw=0.0, tip=0.0, roll=0.0):
@@ -22,8 +24,8 @@ def turned(yaw=0.0, tip=0.0, roll=0.0):
 
 
 class Heap:
-    def __init__(self, seed, whole):
-        self.rng, self.whole, self.parts = np.random.default_rng(seed), whole, {}
+    def __init__(self, seed):
+        self.rng, self.parts = np.random.default_rng(seed), {}
 
     def add(self, scan, p, n, uv, i, at=(0, 0, 0), turn=None, size=1.0, light=1.0):
         if turn is not None:
@@ -31,15 +33,53 @@ class Heap:
         some = self.parts.setdefault(scan, [])
         some.append((p * size + at, unit(n), uv, np.asarray(i), np.full(len(p), light)))
 
-    def scan(self, name, at=(0, 0, 0), turn=None, size=1.0, only=None):
-        """A scanned thing, its foot at `at`; `only` some of its pieces, each around its own middle if it is one alone."""
-        pieces = {key: one for key, one in self.whole(name).items() if only is None or key in only}
-        assert pieces, f"{name} has no {only}"
-        for p, n, uv, i in pieces.values():
-            if only and len(only) == 1:
-                p = p - [*((p.min(0) + p.max(0)) / 2)]
-                p = p - [0, p[:, 1].min(), 0]
-            self.add(name, p, n, uv, i, at, turn, size)
+    def stone(self, at, size, turn=0.0):
+        """One of the land's rocks, `size` times as large."""
+        self.add(ROCK, *rocks.stone(f"rock_{self.rng.integers(1, 8)}"), at, turned(turn), size)
+
+    def bough(self, start, turn, long, thick, rise=0.0, bend=.12, sides=9, lies=True):
+        """A piece of branch with its bark, crooked at its knots, thin at one end. Returns its middle line."""
+        rng, many = self.rng, max(6, int(long / .05))
+        t = np.linspace(0, 1, many)
+        a = turn + np.cumsum(rng.normal(0, bend, many)) * .5
+        b = rise + np.cumsum(rng.normal(0, bend, many)) * .25
+        step = long / (many - 1)
+        path = np.asarray(start, float) + np.stack([np.cumsum(np.cos(a) * np.cos(b)), np.cumsum(np.sin(b)), np.cumsum(np.sin(a) * np.cos(b))], 1) * step
+        wide = thick * (1 - .62 * t) * (1 + .10 * np.sin(t * rng.uniform(9, 15) + rng.uniform(0, 6)))
+        if lies:
+            path[:, 1] = np.maximum(path[:, 1], wide * .7)
+        self.rope(path, wide, BARK, sides, rng.uniform(.8, 1))
+        return path
+
+    def cask(self, at, high, radii, staves, turn=None, thick=.016, floor=.03, some=None, light=None):
+        """Staves in a ring, wide as `radii` say from foot to rim: a pail or a barrel. `some`: only these staves."""
+        many = 9
+        t = np.linspace(0, 1, many)
+        r = np.interp(t, np.linspace(0, 1, len(radii)), radii)
+        r = r if len(radii) < 3 else radii[0] + (max(radii) - radii[0]) * np.sin(np.pi * t)
+        for k in range(staves) if some is None else some:
+            low, top = ROWS[self.rng.integers(len(ROWS))]
+            a = np.linspace(k + .02, k + .98, 5) * 2 * np.pi / staves
+            out = np.stack([np.cos(a), 0 * a, np.sin(a)], 1)
+            rim = high + self.rng.normal(0, .003)
+            tone = light or self.rng.uniform(.74, 1)
+            up = np.stack([0 * t, t * rim, 0 * t], 1)[:, None]
+            skin = [up + out * (r - inner)[:, None, None] for inner in (0, thick)]
+            u, v = (t * high / LONG[BOARD])[:, None] + self.rng.random(), np.linspace(low + .008, top - .008, 5)
+            for rings, way in zip(skin, (1, -1)):
+                self.loft(BOARD, rings, np.broadcast_to(out * way, rings.shape), u, v, None, at, turn, tone)
+            for end, way in ((0, -1.), (-1, 1.)):
+                self.loft(BOARD, np.stack([skin[0][end], skin[1][end]]), np.broadcast_to([0, way, 0], (2, 5, 3)), np.array([[0], [thick / LONG[BOARD]]]), v, None, at, turn, tone)
+            if some is not None:
+                for side, way in ((0, -1), (-1, 1)):
+                    n = np.array([-np.sin(a[side]), 0, np.cos(a[side])]) * way
+                    self.loft(BOARD, np.stack([skin[0][:, side], skin[1][:, side]], 1), np.broadcast_to(n, (many, 2, 3)), u, v[:2], None, at, turn, tone)
+        if some is None:        # its floor, of boards
+            a, wide = np.linspace(0, 2 * np.pi, 33), np.interp(floor / high, t, r) - thick * .6
+            q = np.stack([np.cos(a) * wide, np.full(33, floor), np.sin(a) * wide], 1)
+            for way in (1, -1):
+                fan = np.stack([np.zeros(32, int), 1 + np.arange(32), 2 + np.arange(32)], 1)[:, ::-way]
+                self.add(BOARD, np.concatenate([[[0, floor, 0]], q]), np.tile([0., way, 0], (34, 1)), np.concatenate([[[0, 0]], q[:, [0, 2]]]) / LONG[BOARD] + .5, fan, at, turn, light=.7)
 
     def loft(self, scan, rings, normals, u, v, ends=None, at=(0, 0, 0), turn=None, light=1.0):
         """A skin over rings of points (many, round, 3), closed by the last point of each ring lying on the first."""
@@ -159,7 +199,7 @@ class Heap:
         thick = np.broadcast_to(thick, len(points))
         self.loft(scan, points[:, None] + out * (thick[:, None] * swell)[..., None], out, a / (2 * np.pi) * .12, far[:, None] / LONG[scan] / .9, None, light=light)
 
-    def hoop(self, at, wide, high, thick=.004, yaw=0.0, tip=0.0, from_=0.0, to=2 * np.pi):
+    def hoop(self, at, wide, high, thick=.004, yaw=0.0, tip=0.0, from_=0.0, to=2 * np.pi, turn=None):
         """A flat band of iron, bent round."""
         a = np.linspace(from_, to, 36)
         wave = wide * (1 + self.rng.normal(0, .006, 36))
@@ -168,7 +208,7 @@ class Heap:
         for way in (1, -1):
             out = np.stack([np.cos(a), np.zeros(36), np.sin(a)], 1)
             rings = np.stack([out * (wave + way * thick / 2)[:, None] + [0, y, 0] for y in (0, high)], 1)
-            self.loft(IRON, rings, np.broadcast_to(out[:, None] * way, rings.shape), (a * wide / LONG[IRON])[:, None], np.array([0, high / LONG[IRON]]), None, at, turned(yaw, tip), .8)
+            self.loft(IRON, rings, np.broadcast_to(out[:, None] * way, rings.shape), (a * wide / LONG[IRON])[:, None], np.array([0, high / LONG[IRON]]), None, at, turned(yaw, tip) if turn is None else turn, .8)
 
     def sack(self, at, yaw, long=.70, wide=.42, high=.24, empty=False):
         """A tied sack, lying: heavy at its foot, folds running to its neck."""
@@ -281,7 +321,7 @@ def chopping(h):
     rng = h.rng
     h.round([0, -.02, 0], [0, .37, 0], .20, 28, 0)
     # The axe stands on its edge, the handle rising.
-    h.scan("wooden_axe", [.10, .345, .02], turned(.7, .42) @ np.array([[0, 1, 0], [0, 0, 1], [1, 0, 0]], float) @ np.diag([1., 1, 1]), 1.0)
+    axe(h, [.02, .47, .02], turned(.7) @ np.array([[0, np.cos(.42), np.sin(.42)], [0, np.sin(.42), -np.cos(.42)], [-1, 0, 0]]))
     for k in range(11):
         a, d = rng.uniform(0, 2 * np.pi), rng.uniform(.38, .80)
         h.split([np.cos(a) * d, .045, np.sin(a) * d], rng.uniform(.30, .40), rng.uniform(.07, .10), rng.uniform(0, np.pi), rng.normal(0, .05), rng.uniform(0, 6))
@@ -297,42 +337,132 @@ def sacks(h, burst):
         h.sack([.78, 0, -.16], 2.2, .60, .38, .15)
 
 
+def crate(h, at, yaw, size, lid=True):
+    """A goods box: posts in the corners, boards between them with a hand's edge of shadow, a lid of its own."""
+    rng, (long, high, wide) = h.rng, size
+    turn = turned(yaw)
+    put = lambda size, x, y, z, more=0.0, **how: h.bar(size, np.array([x, y, z]) @ turn.T + at, yaw + more, **how)
+    post, thick, rows = .050, .018, max(2, round(high / .13))
+    tall = (high - .02) / rows
+    for x in (-1, 1):
+        for z in (-1, 1):
+            h.bar([high, post, post], np.array([x * (long / 2 - post / 2 - thick), high / 2, z * (wide / 2 - post / 2 - thick)]) @ turn.T + at, yaw, np.pi / 2, scan=BEAM, edge=.006)
+    for k in range(rows):
+        y = .012 + tall * (k + .5)
+        for s in (-1, 1):
+            put([long - .004, tall - .006, thick], 0, y, s * (wide / 2 - thick / 2))
+            put([wide - 2 * thick, tall - .006, thick], s * (long / 2 - thick / 2), y, 0, np.pi / 2, ends=False)
+    many = max(3, round(wide / .13))
+    for k in range(many):
+        z = (k - (many - 1) / 2) * (wide + .02) / many
+        put([long - 2 * thick, .016, wide / many - .004], 0, .026, z, ends=False)
+        if lid:
+            put([long + .03, .018, (wide + .02) / many - .005], rng.normal(0, .003), high + .010, z)
+    for x in (-.32, .32) if lid else ():
+        put([wide + .01, .022, .06], x * long, high + .030, 0, np.pi / 2, scan=BEAM)
+    # Iron round its corners, where it is set down hard.
+    for x in (-1, 1):
+        for z in (-1, 1):
+            for y in (.035, high - .035):
+                put([.10, .040, .004], x * (long / 2 - .048), y, z * (wide / 2 + .001), scan=IRON, worn=.0005, edge=.001, light=.8)
+                put([.10, .040, .004], x * (long / 2 + .001), y, z * (wide / 2 - .048), np.pi / 2, scan=IRON, worn=.0005, edge=.001, light=.8)
+
+
+def basket(h, at, wide, high):
+    """Willow woven round stakes: every row passes them on the other side than the row below."""
+    rng, stakes, rows = h.rng, 22, 11
+    a = np.linspace(0, 2 * np.pi, stakes * 6 + 1)
+    out = np.stack([np.cos(a), 0 * a, np.sin(a)], 1)
+    reach = lambda t: wide * (.74 + .26 * np.sin(np.clip(t, 0, 1) * 1.9))
+    for k in range(rows):
+        t = (k + .5) / rows
+        r = reach(t) + .007 * np.cos(a * stakes / 2 + np.pi * k)
+        path = out * r[:, None] + np.array([0, 1, 0]) * (t * high + .003 * np.sin(a * 5 + k))[:, None] + at
+        h.rope(path, high / rows * .56, BEAM, 6, rng.uniform(.85, 1.1))
+    for k in range(stakes):
+        b = (2 * k + .0) * np.pi / stakes
+        t = np.linspace(0, 1, 6)
+        h.rope(np.stack([np.cos(b) * reach(t), t * high * 1.02, np.sin(b) * reach(t)], 1) + at, .0065, BEAM, 5, .8)
+    for k in range(3):          # its rim is a plait
+        h.rope(out * (reach(1) + .008 * np.cos(9 * a + k * 2.094))[:, None] + np.array([0, 1, 0]) * (high + .008 * np.sin(9 * a + k * 2.094))[:, None] + at, .0085, BEAM, 6, 1)
+    b = np.linspace(0, np.pi, 30)
+    for k in range(2):          # and its handle two rods wound about each other
+        h.rope(np.stack([np.cos(b) * reach(1) + .008 * np.cos(b * 9 + k * np.pi), high + np.sin(b) * wide * 1.15, .009 * np.sin(b * 9 + k * np.pi)], 1) + at, .009, BEAM, 6, .95)
+    h.heap(EARTH, [at[0], at[1] + high * .30, at[2]], wide * .80, lambda x, z: .02 - .01 * (x * x + z * z), .02, 24, 8)
+
+
+def axe(h, at, turn):
+    """A felling axe: a handle of ash that swells at its end, a head that runs out to a bright edge. The head lies about `at`,
+    its edge towards z, the handle towards y."""
+    t, a = np.linspace(0, 1, 16), np.linspace(0, 2 * np.pi, 13)
+    wide = np.interp(t, [0, .1, .5, .88, .95, 1], [.022, .021, .017, .019, .026, .020])
+    mid = np.stack([0 * t, -.05 + .72 * t, .018 * np.sin(t * 5.2) * t], 1)
+    out = np.stack([.62 * np.cos(a), 0 * a, np.sin(a)], 1)
+    h.loft(BEAM, mid[:, None] + out * wide[:, None, None], np.broadcast_to(unit(out * [2.6, 1, 1]), (16, 13, 3)), a / 6.28 * .1 + .3, t[:, None] * .7 / LONG[BEAM], "sawn", at, turn, 1.0)
+    # From the poll behind the handle to the edge before it: how far out, how thick, and from where to where it is high.
+    z = np.array([-.045, -.040, .0, .045, .085, .125, .150, .152])
+    thick = np.array([.012, .015, .019, .013, .008, .0045, .0008, .0004])
+    top = np.array([.030, .034, .032, .024, .030, .044, .056, .056])
+    low = np.array([-.030, -.034, -.034, -.032, -.044, -.066, -.090, -.090])
+    for s in (1, -1):
+        skin = np.stack([np.stack([thick * s, low + (top - low) * u, z], 1) for u in np.linspace(0, 1, 5)], 1)
+        n = np.broadcast_to(unit(np.stack([np.full(8, 1. * s), 0 * z, .12 + 0 * z], 1))[:, None], skin.shape)
+        h.loft(IRON, skin, n, z[:, None] / LONG[IRON], skin[..., 1] / LONG[IRON], None, at, turn, np.where(1, .95, 1))
+    for edge, way in ((top, 1.), (low, -1.)):
+        h.loft(IRON, np.stack([np.stack([s * thick, edge, z], 1) for s in (-1, 1)], 1), np.broadcast_to([0, way, 0], (8, 2, 3)), z[:, None] / LONG[IRON], np.array([0, .04]), None, at, turn, .9)
+    h.loft(IRON, np.array([[[s * .012, y, -.045] for s in (-1, 1)] for y in (-.030, .030)]), np.broadcast_to([0, 0, -1.], (2, 2, 3)), np.array([[0], [.07]]), np.array([0, .03]), None, at, turn, .9)
+
+
 def crates(h, second):
     """Goods boxes, one of them pried open."""
-    rng = h.rng
-    h.scan("wooden_crate_02", [0, 0, 0], turned(.15), .82)
+    crate(h, [0, 0, 0], .15 + np.pi / 2, (.92, .36, .46))
     if second:
-        h.scan("wicker_basket_01", [.62, .0, .22], turned(.9), 1.25)
+        basket(h, np.array([.62, 0., .22]), .20, .17)
     else:
-        h.scan("wooden_crate_01", [.60, 0, .20], turned(1.1), .95)
+        crate(h, [.62, 0, .20], 1.1, (.70, .30, .40), False)
     h.bar([.62, .018, .09], [.42, .012, -.42], 2.0, .02), h.bar([.55, .018, .09], [.50, .030, -.38], 1.3, .0)
 
 
+def pail(h, at, turn=None):
+    """Of oak staves, with two hoops and a rope to carry it by."""
+    at, turn = np.asarray(at, float), turned() if turn is None else turn
+    h.cask(at, .30, (.120, .155), 13, turn, .013)
+    for y, r in ((.045, .127), (.225, .148)):
+        h.hoop([0, y, 0] @ turn.T + at, r, .024, .004, turn=turn)
+    b = np.linspace(-.12, np.pi + .12, 24)
+    h.rope(np.stack([np.cos(b) * .152, .27 + np.sin(b) * .13, 0 * b], 1) @ turn.T + at, .008)
+
+
 def pails(h, both):
-    h.scan("wooden_bucket_02" if both else "wooden_bucket_01", [0, 0, 0], turned(.5))
+    pail(h, [0, 0, 0], turned(.5))
     if both:
-        h.scan("wooden_bucket_01", [.62, .165, .12], turned(.6, -np.pi / 2 + .06), only=["wooden_bucket_01"])
+        pail(h, [.50, .152, .12], turned(.6, -np.pi / 2 + .10))
 
 
 def barrel(h, many):
     """What is left of a barrel: staves fallen apart and a hoop or two."""
-    rng, name = h.rng, "wooden_barrels_01"
-    h.scan(name, [0, 0, 0], turned(rng.uniform(0, 6)), only=[f"{name}_piece{'01' if many else '02'}"])
-    for k in range(3, 18):
-        if k in (8, 9, 1) or rng.random() < .25:
-            continue
-        a, d = k * 2.4 + rng.normal(0, .2), .42 + .33 * rng.random()
-        h.scan(name, [np.cos(a) * d, .0, np.sin(a) * d], turned(rng.uniform(0, 6)), only=[f"{name}_piece{k:02}"])
-    h.hoop([.30, .004, -.25], .33, .035, tip=.03)
+    rng = h.rng
+    # Some still stand in the lowest hoop.
+    h.cask([0, 0, 0], .36 if many else .30, (.250, .272), 16, thick=.022, some=range(12) if many else range(9))
+    h.hoop([0, .05, 0], .259, .035)
+    for k in range(9 if many else 6):
+        a, d = k * 2.4 + rng.normal(0, .2), .46 + .30 * rng.random()
+        h.bar([rng.uniform(.55, .74), .020, .098], [np.cos(a) * d, .030, np.sin(a) * d], rng.uniform(0, 6), rng.normal(0, .03), rng.normal(0, .06), bow=-.035, edge=.006)
+    h.hoop([.30, .004, -.25], .30, .035, tip=.03)
 
 
 def camp(h):
     """A fire that somebody has left: a ring of stones, burnt ends, a log to sit on."""
-    h.scan("stone_fire_pit", [0, -.06, 0], None, .80)
+    for k in range(11):
+        a, d = k * 2 * np.pi / 11 + h.rng.normal(0, .06), .47 + h.rng.normal(0, .02)
+        h.stone([np.cos(a) * d, -.035, np.sin(a) * d], h.rng.uniform(.17, .215), h.rng.uniform(0, 6))
+    h.heap(ASH, [0, .0, 0], .42, lambda x, z: .05 * np.exp(-3 * (x * x + z * z)), .03, 36, 12)
     for k in range(5):
         a = k * 1.257 + h.rng.normal(0, .2)
-        h.scan("dry_branches_medium_01", [.10 * np.cos(a), .12, .10 * np.sin(a)], turned(-a, .22), h.rng.uniform(.42, .5), [f"dry_branches_medium_01_{'bc'[k % 2]}"])
-    h.scan("dead_tree_trunk", [0, 0, 1.05], turned(.08), .72)
+        foot, top = np.array([np.cos(a) * .36, .045, np.sin(a) * .36]), np.array([np.cos(a + 2.7) * .07, .17 + .02 * k, np.sin(a + 2.7) * .07])
+        h.round(foot, top, h.rng.uniform(.026, .036), 12)
+    h.round([-.95, .135, 1.0], [.92, .125, 1.12], .15, 26, .012)
+    h.round([.42, .20, 1.08], [.56, .36, 1.22], .045, 12)
 
 
 def wheel(h, spokes=10):
@@ -387,7 +517,7 @@ def scrap(h):
         h.bar([rng.uniform(.08, .34), rng.uniform(.012, .022), rng.uniform(.018, .045)], [rng.normal(0, .22), .012, rng.normal(0, .22)], rng.uniform(0, np.pi), rng.normal(0, .03), rng.uniform(0, 1), scan=IRON, worn=.001, edge=.003)
     h.hoop([.1, .0, -.1], .24, .030, tip=.04, from_=.2, to=3.6), h.hoop([-.18, .0, .12], .075, .020, .010, 1.0, 0, .6, 5.6)
     for k in range(3):
-        h.scan("rock_moss_set_02", [rng.normal(0, .2), .0, rng.normal(0, .2)], turned(rng.uniform(0, 6)), .035, [f"rock_moss_set_02_rock{rng.integers(10, 14)}"])
+        h.stone([rng.normal(0, .2), .0, rng.normal(0, .2)], .035, rng.uniform(0, 6))
 
 
 def litter(h):
@@ -396,7 +526,7 @@ def litter(h):
     for k in range(26):
         h.bar([rng.uniform(.04, .16), .007, rng.uniform(.012, .035)], [rng.normal(0, .3), .006, rng.normal(0, .3)], rng.uniform(0, np.pi), rng.normal(0, .06), rng.normal(0, .2), worn=.001, edge=.002, ends=False)
     for k in range(3):
-        h.scan("rock_moss_set_02", [rng.normal(0, .3), -.004, rng.normal(0, .3)], turned(rng.uniform(0, 6)), rng.uniform(.012, .035), [f"rock_moss_set_02_rock{rng.integers(10, 14)}"])
+        h.stone([rng.normal(0, .3), -.004, rng.normal(0, .3)], rng.uniform(.012, .035), rng.uniform(0, 6))
     h.bar([.26, .032, .09], [rng.normal(0, .2), .016, rng.normal(0, .2)], rng.uniform(0, 3))
 
 
@@ -497,11 +627,11 @@ SHAPES = {
 }
 
 
-def main(to, whole):
-    """`whole(name)` gives the pieces of a scan, each in its place. Returns {shape: (triangles, [scans])}."""
+def main(to):
+    """Returns {shape: (triangles, [materials])}."""
     made = {}
     for k, (name, make) in enumerate(SHAPES.items()):
-        heap = Heap(300 + k, whole)
+        heap = Heap(300 + k)
         make(heap)
         made[name] = trees.write(heap.done(), to / f"{name}.glb"), list(heap.parts)
     return made
@@ -519,7 +649,6 @@ def log_end(folder, size=512):
     k = np.clip(np.searchsorted(step, bent), 1, 59)
     part = (bent - step[k - 1]) / (step[k] - step[k - 1])
     late = np.clip(part, 0, 1) ** 3
-    fine = rng.normal(0, 1, (size, size))
     rays = np.interp(np.mod(a, 2 * np.pi), np.linspace(0, 2 * np.pi, 700), rng.normal(0, 1, 700))
     crack = np.zeros_like(r)
     for turn, long, wide in ((.5, .85, .022), (2.3, .6, .014), (3.9, .72, .016), (5.4, .4, .010)):
@@ -527,10 +656,10 @@ def log_end(folder, size=512):
         crack = np.maximum(crack, np.clip(1 - off / (wide * np.clip(r * 1.4, .1, 1) * (r < long) + 1e-4), 0, 1))
     heart = np.clip(1 - bent / .55, 0, 1) ** .5
     saw = .5 + .5 * np.sin((x * .9 + y * .3) * 130 + 3 * np.sin(y * 4))
-    light = .80 - .22 * late - .16 * heart + .025 * rays + .018 * fine - .03 * saw
+    light = .80 - .22 * late - .16 * heart + .025 * rays - .03 * saw
     light = light * (1 - .82 * crack) * (1 - .6 * np.clip((bent - .93) / .05, 0, 1))
     colour = np.clip(light[..., None] * np.array([.80, .64, .45]) + heart[..., None] * np.array([.05, .0, -.02]), .02, 1)
-    high = 1 - .25 * late - crack - .12 * saw + .02 * fine
+    high = 1 - .25 * late - crack - .12 * saw
     gy, gx = np.gradient(high)
     n = np.stack([-gx * 2.2, gy * 2.2, np.ones_like(gx)], -1)      # green up, as with the models
     n /= np.linalg.norm(n, axis=-1, keepdims=True)

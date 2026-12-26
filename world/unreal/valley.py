@@ -221,16 +221,11 @@ def scanned(name):
     k = Nodes(f"scan {name}")
     end = "png" if (MADE / f"pictures/{name}_colour.png").exists() else "jpg"
     colour = k.picture(f"{name}_colour.{end}")
-    c = k.mix("MULTIPLY", 1.0, k.mix("MULTIPLY", 1.0, colour.outputs[0], (*looks.TINT.get(name, (.8, .8, .8)), 1)), k.own())
+    c = k.mix("MULTIPLY", 1.0, k.mix("MULTIPLY", 1.0, colour.outputs[0], (*looks.TINT.get(name, (1, 1, 1)), 1)), k.own())
     k.join(c, k.b.inputs["Base Color"])
     k.join(k.split(k.picture(f"{name}_arm.jpg", True).outputs[0])[1], k.b.inputs["Roughness"])
     relief = k.add("NormalMap")
     k.join(k.picture(f"{name}_normal.jpg", True).outputs[0], relief.inputs["Color"]), k.join(relief.outputs[0], k.b.inputs["Normal"])
-    if name.startswith(looks.FILLED):
-        leafy(k, c, .30)
-    elif name in about["cut"]:
-        k.join(colour.outputs[1], k.b.inputs["Alpha"])
-        leafy(k, c, .30)
     return k.m
 
 
@@ -266,11 +261,28 @@ def still(name, numbers):
     return k.m
 
 
-def ore(shape):
+def grass():
+    """As brook.grass: by how high a point is above the root, and what its corner says."""
+    k = Nodes("Grass")
+    root, tip, high, much = looks.GRASS
+    paint, z = k.paint(), k.apart(k.add("NewGeometry").outputs["Position"])[2]
+    ground = k.apart(k.add("ObjectInfo").outputs["Location"])[2]
+    up = k.held(k.maths("DIVIDE", k.maths("SUBTRACT", z, ground), high / 100))
+    dry = tuple(looks.HERBS[2])
+    c = k.mix("MIX", paint[1], k.mix("MIX", up, (*root, 1), (*tip, 1)), (*dry, 1))
+    light = k.maths("ADD", 1 - much, k.maths("MULTIPLY", paint[0], much * 1.25))
+    c = k.mix("MULTIPLY", 1.0, k.mix("MULTIPLY", 1.0, c, k.own()), light)
+    k.join(c, k.b.inputs["Base Color"])
+    k.b.inputs["Roughness"].default_value, k.b.inputs["Specular IOR Level"].default_value = .8, .03
+    leafy(k, c, .30)
+    return k.m
+
+
+def ore():
     """Grey rock, with the colour of the copy where the corners say so."""
     k = Nodes("Ore")
-    name = about["scans"][shape]
-    scan, much = k.picture(f"{name}_colour.png").outputs[0], k.paint()[0]
+    name = about["stone"]
+    scan, much = k.picture(f"{name}_colour.jpg").outputs[0], k.paint()[0]
     rock, vein = k.mix("MULTIPLY", 1.0, scan, (*looks.ORE[0], 1)), k.mix("MULTIPLY", 1.0, k.own(), k.mix("ADD", 1.0, scan, (.45, .45, .45, 1)))
     k.join(k.mix("MIX", much, rock, vein), k.b.inputs["Base Color"])
     k.join(k.blend(much, .85, looks.ORE[1]), k.b.inputs["Roughness"])
@@ -457,9 +469,9 @@ def look(part, shape):
         if name not in made:
             made[name] = scanned(name[5:])
         return made[name]
-    key = name if name != "Scan" else f"scan {about['scans'][shape]}"
+    key = name
     if key not in made:
-        made[key] = scanned(about["scans"][shape]) if name == "Scan" else bark(name) if name in about["bark"] else still(name, looks.TAR) if name == "Tar" else still(name, looks.WELL) if name == "Well" else ore(shape) if name == "Ore" else tones(name)
+        made[key] = grass() if name == "Grass" else bark(name) if name in about["bark"] else still(name, looks.TAR) if name == "Tar" else still(name, looks.WELL) if name == "Well" else ore() if name == "Ore" else tones(name)
     return made[key]
 
 

@@ -22,133 +22,27 @@ import guild
 import patch
 import plants
 import sprays
+import surfaces
 import trees
 import undergrowth
+import wild
 
 HERE = Path(__file__).resolve().parent
-SCANS = HERE / "scans"
 OUT = HERE.parents[1] / "unreal/Data/Made/brook"
 sys.path.insert(0, str(HERE.parents[1] / "unreal/Make"))
-import calm  # noqa: E402
 import land_numbers as numbers  # noqa: E402
 import stage  # noqa: E402  the reader of glTF tables, of the shared Unreal project
 from preview_views import VIEWS  # noqa: E402
 
 QUARTER = np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]], float)     # x east, y up, z south to x north, y up, z east
 # The layers of the ground, from the meadow up: FFCover.h's, damp left out.
-SOIL = ["forrest_ground_01", "forest_leaves_02", "brown_mud_dry", "ganges_river_pebbles", "rock_face_03", "snow_02"]
-# What dry earth looks like, for a scan that is far from it.
-EARTH = {"brown_mud_dry": (.088, .061, .036)}
-BARK, PINE, STONE = "jolcham_oak_bark_01", "pine_bark", "mossy_rock"
+SOIL = list(surfaces.SOIL)
+BARK, PINE, STONE = "oak_bark", "pine_bark", "stonework"
 BARKS = {"Bark": BARK, "Pine": PINE, "Birch": "birch"}       # the picture of each part that is wood
 # A tree's flat picture: the pixels of one of its views, how much finer it is drawn first, how much light reaches the
 # deepest leaves, and the pixels left free around each view.
 CELL, FINE, SHADED, FREE = 128, 4, .50, 3
 VIEWS_OF_CARD = 4        # a quarter of the sheet each; brook.py shows the one that faces the eye
-CENTRED = ("rock", "bark", "dead", "dry", "tree")
-SPIKE = .16        # how wide a seed head of grass stays
-
-
-def slender(p, uv, i, mask):
-    """The points of a scanned grass with its seed heads pressed to spikes. A head is one flat piece with a picture of itself, and
-    mostly empty; the game draws blades filled, for speed, and then heads are pale rags over the whole meadow."""
-    _, same = np.unique(p.round(5), axis=0, return_inverse=True)
-    same = same.ravel()
-    # Which points hang together: each takes the lowest number among its neighbours until nothing changes.
-    part, before = np.arange(same.max() + 1), None
-    while before is None or (part != before).any():
-        before = part.copy()
-        low = part[same[i]].min(1)
-        for k in range(3):
-            np.minimum.at(part, same[i[:, k]], low)
-    part = part[same]
-    inside = np.random.default_rng(1).dirichlet((1, 1, 1), 24)
-    at = np.mod(np.einsum("sk,tkc->tsc", inside, uv[i]), 1)
-    high, wide = mask.shape
-    full = (mask[np.minimum((at[..., 1] * high).astype(int), high - 1), np.minimum((at[..., 0] * wide).astype(int), wide - 1)] > 100).mean(1)
-    area = np.linalg.norm(np.cross(p[i[:, 1]] - p[i[:, 0]], p[i[:, 2]] - p[i[:, 0]]), axis=1)
-    p = p.copy()
-    for one in np.unique(part[i[:, 0]]):
-        its = part[i[:, 0]] == one
-        if (area[its] * full[its]).sum() >= .5 * area[its].sum():
-            continue
-        points = np.unique(i[its])
-        middle = p[points].mean(0)
-        along = np.linalg.svd(p[points] - middle, full_matrices=False)[2][0]
-        away = p[points] - middle
-        length = np.outer(away @ along, along)
-        p[points] = middle + length + (away - length) * SPIKE
-    return p
-
-
-def scanned(name):
-    """The parts of a scan, each around its own foot: {part: (points, normals, uv, triangles)}."""
-    file = next((SCANS / name).glob("*.gltf"))
-    head = json.loads(file.read_text("utf-8"))
-    body = (file.parent / head["buffers"][0]["uri"]).read_bytes()
-    out = {}
-    for node in head["nodes"]:
-        if "mesh" not in node:
-            continue
-        turn = QUARTER @ stage.matrix(node)[:3, :3]
-        part = head["meshes"][node["mesh"]]["primitives"][0]
-        p, n, uv = (stage.table(head, body, part["attributes"][k]).astype(float) for k in ("POSITION", "NORMAL", "TEXCOORD_0"))
-        p, n = p @ turn.T, n @ np.linalg.inv(turn)
-        if name.startswith(CENTRED):
-            p = p - [p[:, 0].mean(), p[:, 1].min(), p[:, 2].mean()]
-        i = stage.table(head, body, part["indices"]).reshape(-1, 3).astype(int)
-        if name.startswith("grass"):
-            p = slender(p, uv, i, np.asarray(Image.open(SCANS / name / "textures/alpha.png")).astype("f4") / 257)
-        out[node["name"].replace("_LOD0", "")] = (p, trees.unit(n), uv, i)
-    return out
-
-
-@lru_cache(maxsize=None)
-def whole(name):
-    """The pieces of a scanned thing where they belong, about the foot of all of it: {piece: (points, normals, uv, triangles)}."""
-    file = next((SCANS / name).glob("*.gltf"))
-    head = json.loads(file.read_text("utf-8"))
-    body = (file.parent / head["buffers"][0]["uri"]).read_bytes()
-    # Of several materials only the last has its pictures here, see scans.json.
-    last, out = len(head["materials"]) - 1, {}
-    for node in head["nodes"]:
-        part = head["meshes"][node["mesh"]]["primitives"][0] if "mesh" in node else {}
-        if part.get("material") == last:
-            place = stage.matrix(node)
-            p, n, uv = (stage.table(head, body, part["attributes"][k]).astype(float) for k in ("POSITION", "NORMAL", "TEXCOORD_0"))
-            out[node["name"]] = (p @ place[:3, :3].T + place[:3, 3], n @ np.linalg.inv(place[:3, :3]), uv, stage.table(head, body, part["indices"]).reshape(-1, 3).astype(int))
-    return out
-
-
-def as_earth(colour, mean):
-    """The picture (0 to 255) with `mean` as its colour on the whole, as parts of the light: each spot keeps how light
-    it is beside the others and a third of its own hue. A tint can't do it: this scan is of wet soil, almost black."""
-    part = np.maximum(colour / 255, 1e-3) ** 2.2
-    light = part @ np.array([.3, .6, .1], "f4")
-    hue = part / light[..., None]
-    hue = 1 + (hue / hue.mean((0, 1)) - 1) / 3
-    level = (light / light.mean()) ** .75
-    made = np.asarray(mean, "f4") * hue * (level / level.mean())[..., None]
-    return np.clip(made, 0, 1) ** (1 / 2.2) * 255
-
-
-def soil_pictures(name, to):
-    """Two pictures instead of four, or the ground reads two dozen at every point: the colour with
-    its hollows darkened, and the relief's two directions with the height."""
-    folder = SCANS / name
-    open_ = lambda file: np.asarray(Image.open(folder / file))
-    colour, normal, arm = calm.calm(name, *(open_(f"{kind}.jpg") for kind in ("colour", "normal", "arm")))
-    colour, normal, arm, high = (a.astype("f4") for a in (colour, normal, arm, open_("height.png")))
-    high = high if high.ndim == 2 else high[..., 0]
-    low, top = np.percentile(high, (.5, 99.5))
-    high = np.clip((high - low) / (top - low), 0, 1) * 255
-    if name == "snow_02":                   # Its few dark cracks would show where the picture repeats.
-        colour = np.maximum(colour, np.median(colour) * .96)
-    shade = colour * (.25 + .75 * arm[..., :1] / 255)
-    if name in EARTH:
-        shade = as_earth(shade, EARTH[name])
-    for kind, a in (("a", shade), ("b", np.dstack([normal[..., :2], high]))):
-        Image.fromarray(a.round().astype("u1")).save(to / f"soil_{name}_{kind}.jpg", quality=92, subsampling=0)
 
 
 def ripples(to, side=512):
@@ -170,46 +64,6 @@ def ripples(to, side=512):
     up = np.argsort(np.argsort(up, axis=None)).reshape(up.shape) / up.size
     look = np.stack([.5 + .5 * np.clip(north / wide, -1, 1), .5 + .5 * np.clip(east / wide, -1, 1), up], 2)
     Image.fromarray(np.round(look * 255).astype(np.uint8)).save(to)
-
-
-def pictures(name, to):
-    """colour, normal, orm of a scan; where leaves are cut out, the cut goes in the colour's alpha."""
-    folder = SCANS / name
-    if (folder / "colour.jpg").exists():
-        colour, normal, arm = calm.calm(name, *(np.asarray(Image.open(folder / f"{kind}.jpg").convert("RGB")) for kind in ("colour", "normal", "arm")))
-        for kind, a in (("colour", colour), ("arm", arm)):
-            Image.fromarray(a).save(to / f"{name}_{kind}.jpg", quality=93, subsampling=0)
-        # These come with green down, those of the models with green up; Unreal is told that all are green up.
-        red, green, blue = Image.fromarray(normal).split()
-        Image.merge("RGB", (red, green.point(lambda v: 255 - v), blue)).save(to / f"{name}_normal.jpg", quality=93, subsampling=0)
-        # 16 bits are more than the blend of two layers needs.
-        high = np.asarray(Image.open(folder / "height.png")).astype("f4")
-        high = (high - high.min()) / (high.max() - high.min())
-        Image.fromarray((high * 255).astype("u1")).save(to / f"{name}_height.png")
-        return False
-    find = lambda *ends: next(f for end in ends for f in (folder / "textures").glob(f"*_{end}_*.jpg"))
-    colour, cut = Image.open(find("diff")).convert("RGB"), folder / "textures/alpha.png"
-    if cut.exists():
-        mask = Image.fromarray((np.asarray(Image.open(cut)).astype("f4") / 257).astype("u1"))
-        colour = spread(colour, np.asarray(mask))
-        colour.putalpha(mask)
-    colour.save(to / f"{name}_colour.png")
-    shutil.copyfile(find("nor_gl"), to / f"{name}_normal.jpg")
-    rough = find("arm", "rough")
-    if "_arm_" in rough.name:
-        shutil.copyfile(rough, to / f"{name}_arm.jpg")
-    else:
-        grey = Image.open(rough).convert("L")
-        Image.merge("RGB", (Image.new("L", grey.size, 255), grey, Image.new("L", grey.size, 0))).save(to / f"{name}_arm.jpg", quality=95)
-    return cut.exists()
-
-
-def spread(colour, mask):
-    """Fills what is cut away with the colour next to it, or leaves get a dark rim from afar."""
-    from scipy.ndimage import distance_transform_edt
-    a = np.asarray(colour)
-    _, (i, j) = distance_transform_edt(mask < 200, return_indices=True)
-    return Image.fromarray(a[i, j])
 
 
 def sheet(up, step, start, keep, colour):
@@ -465,43 +319,22 @@ def main():
     patch.main(OUT)
     with np.load(OUT / "patch.npz") as packed:          # Windows can't delete a file that is still open
         data = dict(packed)
-    about = {"scans": {}, "shapes": {}, "cut": [], "steps": {}, "cards": [], "from": trees.FROM}
-    for name in (BARK, PINE, STONE):
-        pictures(name, OUT / "pictures")
-    for name in SOIL:
-        soil_pictures(name, OUT / "pictures")
+    about = {"wears": {}, "shapes": {}, "steps": {}, "cards": [], "from": trees.FROM}
+    for name in surfaces.WORN:
+        surfaces.worn(name, OUT / "pictures")
+    for name, (_, tint, _, _) in zip(SOIL, numbers.SOIL):
+        surfaces.soil(name, OUT / "pictures", tint)
     trees.make_leaf(OUT / "pictures/leaf.png")
     ripples(OUT / "pictures/ripples.png")
     trees.make_birch(OUT / "pictures")
     for _, kind in numbers.SPRAYS.values():
         sprays.sheet(kind).save(OUT / f"pictures/spray_{kind}.png")
-    grown = plants.main(OUT / "shapes", scanned)
-    for name, (many, scan) in grown.items():
-        about["shapes"][name] = many
-        if scan:
-            about["scans"][name] = scan
-            if scan not in about["cut"] and pictures(scan, OUT / "pictures"):
-                about["cut"].append(scan)
+    about["shapes"].update(plants.main(OUT / "shapes"))
     gear.log_end(OUT / "pictures")
-    for name, (many, scans) in gear.main(OUT / "shapes", whole).items():
-        about["shapes"][name] = many
-        for scan in scans:
-            about["scans"][f"{name}/{scan}"] = scan
-            if scan != gear.ENDS and not list((OUT / "pictures").glob(f"{scan}_colour.*")) and pictures(scan, OUT / "pictures"):
-                about["cut"].append(scan)
+    for name, (many, worn) in {**gear.main(OUT / "shapes"), **wild.main(OUT / "shapes")}.items():
+        about["shapes"][name], about["wears"][name] = many, worn
     about["growth"] = plants.SHAPES
-    wanted = {k[2:] for k in data if k.startswith("s_")} | {name for many in plants.SHAPES.values() for name in many} - set(grown) - set(gear.SHAPES)
-    for scan in sorted(json.loads((HERE / "scans.json").read_text("utf-8"))):
-        if (SCANS / scan / "colour.jpg").exists():      # a material, no shape
-            continue
-        parts = {name: part for name, part in scanned(scan).items() if name in wanted}
-        for name, (p, n, uv, i) in parts.items():
-            c = np.ones((len(p), 4))
-            about["shapes"][name] = trees.write({"Scan": dict(p=p, n=n, uv=uv, i=i, c=c)}, OUT / f"shapes/{name}.glb")
-            about["scans"][name] = scan
-            wanted.discard(name)
-        if parts and scan not in about["cut"] and pictures(scan, OUT / "pictures"):
-            about["cut"].append(scan)
+    wanted = {k[2:] for k in data if k.startswith("s_")} | {name for many in plants.SHAPES.values() for name in many}
     leaf, uv, tri = trees.leaf_shape()
     about["shapes"]["fallen_leaf"] = trees.write({"Dead": dict(p=leaf, n=np.tile([0., 1, 0], (len(leaf), 1)), uv=uv, i=tri, c=np.ones((len(leaf), 4)))},
                                                  OUT / "shapes/fallen_leaf.glb")
