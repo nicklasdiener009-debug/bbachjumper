@@ -1702,8 +1702,10 @@ impl View {
                     self.room(&[Stack { item: *item, amount: *amount }])?;
                 }
             }
-            PlayerCommand::DropItems { item, amount } => {
-                self.round.as_ref().ok_or(Refusal::NotPossibleHere {})?;
+            // How many parcels lie around, and a coming raid, the server knows.
+            PlayerCommand::DropItems { item, amount } => self.hold(*item, *amount)?,
+            // Which stack it is, the server looks up.
+            PlayerCommand::SplitStack { item, amount, .. } => {
                 self.hold(*item, *amount)?;
             }
             // Not part of the world yet.

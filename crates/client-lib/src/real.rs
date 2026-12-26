@@ -542,7 +542,12 @@ pub(crate) fn link(client: &Client) -> Value {
     };
     let why = client.end().map_or("", why);
     let wait = client.next_try_s().unwrap_or(0.0);
-    json!({"state": state, "before": client.came_in(), "why": why, "text": clean(text, LONGEST_TEXT), "wait_s": wait})
+    let mut link = json!({"state": state, "before": client.came_in(), "why": why, "text": clean(text, LONGEST_TEXT), "wait_s": wait});
+    // Only while coming in: a world that is silent for a moment has no steps.
+    if *client.state() == State::Connecting {
+        link["step"] = json!(client.coming_in() + 1);
+    }
+    link
 }
 
 /// By the words of `link.why.*` in the menus. "": the server's own words say more.
@@ -1686,6 +1691,10 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
         }
         "steer_spider" => PlayerCommand::SteerSpider { on: wish["on"] != false },
         "eat" => PlayerCommand::Eat { item: item()? },
+        "split" => {
+            let stack = wish["stack"].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or("invalid")?;
+            PlayerCommand::SplitStack { item: item()?, stack, amount }
+        }
         "arrange" => {
             let named = |v: &Value| content.find_item(v.as_str()?);
             let order = wish["order"].as_array().and_then(|o| o.iter().map(named).collect()).ok_or("invalid")?;

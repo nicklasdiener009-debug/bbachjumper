@@ -227,6 +227,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                 2 => C::Pocket { item, amount, out: yes },
                 _ => C::DropItems { item, amount },
             },
+            5 => C::SplitStack { item, stack: amount.saturating_add(u32::from(small)), amount },
             _ => C::Sheathe {},
         },
     }

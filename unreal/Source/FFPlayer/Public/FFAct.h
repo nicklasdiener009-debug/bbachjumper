@@ -14,6 +14,8 @@ struct FFPLAYER_API FFFAct
 
 	/// The body goes to the nearest tree and looks at its trunk.
 	bool ToTree(double Time) const;
+	/// Where to walk to now (`to`): metres east and north of where the first such walk began.
+	const FVector2D* WalkTo(double Time) const;
 	/// The screen to open between two moments; empty text closes it, null leaves all as it is.
 	const FString* Screen(double From, double To) const;
 
@@ -40,6 +42,7 @@ private:
 		bool bWeapon = false;
 		bool bFace = false;
 		bool bToTree = false;
+		TOptional<FVector2D> To;
 		TOptional<FString> Screen;
 	};
 	TArray<FDeed> Deeds;

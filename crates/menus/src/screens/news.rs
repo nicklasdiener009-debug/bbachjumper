@@ -73,6 +73,7 @@ fn mood(what: &str) -> Mood {
         | "snared"
         | "stray"
         | "wolf"
+        | "wolf_snarls"
         | "boar"
         | "hounds"
         | "hound_holds"
@@ -99,7 +100,8 @@ fn mood(what: &str) -> Mood {
         "unlocked" | "stage" | "finished" | "foal" | "raid_on" | "raiding" | "part_back" | "wall_stands"
         | "trip_home" | "find_foretold" | "find_fell" | "find_ours" | "call_foretold" | "call_began" | "call_ours"
         | "vein_glows" | "vein_cracked" | "vein_heart" | "flood_full" | "flood_done" | "logs_landed" | "skill"
-        | "breach" | "floor_hollow" | "guard_rises" | "sign_back" | "spider_here" | "spider_learned" => Mood::Good,
+        | "breach" | "floor_hollow" | "guard_rises" | "sign_back" | "spider_here" | "spider_learned"
+        | "contest_ours" => Mood::Good,
         _ if what.starts_with("ranked_") => Mood::Good,
         _ => Mood::Plain,
     }

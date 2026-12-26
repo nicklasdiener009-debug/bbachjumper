@@ -13,6 +13,8 @@ use serde_json::{json, Value};
 const PATIENCE: f64 = 0.8;
 /// Seconds that "connected again" stays.
 const BACK: f64 = 3.0;
+/// Of coming into a world, `link.step.1` to this.
+const STEPS: u64 = 4;
 
 /// Watches the line during play.
 #[derive(Default)]
@@ -86,16 +88,40 @@ pub fn page(ui: &mut Ui, kit: &Kit, place: Rect, link: &Value, play: bool) -> Op
         fine::seal(p, sign, 44.0);
         kit.say(if before { "link.ended" } else { "link.not_in" })
     } else {
-        // While it looks, one line across the foot of the screen.
-        let screen = ui.ctx().content_rect();
-        searching(
-            p,
-            pos2(screen.center().x, screen.bottom() - 26.0),
-            screen.width() / 2.0 - 72.0,
-            ui.input(|i| i.time),
-        );
+        // While it looks without steps to show, one line across the foot of the screen.
+        if link["step"].is_null() {
+            let screen = ui.ctx().content_rect();
+            searching(
+                p,
+                pos2(screen.center().x, screen.bottom() - 26.0),
+                screen.width() / 2.0 - 72.0,
+                ui.input(|i| i.time),
+            );
+        }
         looking(kit, link)
     };
+    // How far it has really got: a part of the line for each step done, and the name of this one.
+    if let Some(step) = link["step"].as_u64().filter(|_| !ended) {
+        let step = step.min(STEPS) as usize;
+        let (wide, y) = (320.0, place.bottom() - 112.0);
+        let from = pos2(place.center().x - wide / 2.0, y);
+        measured::rule(p, from, wide, STEPS as usize, 6.0, 0.5, false);
+        let done = wide * step.saturating_sub(1) as f32 / STEPS as f32;
+        if done > 0.0 {
+            measured::chalk(kit, p, from, from + vec2(done, 0.0), measured::STROKE, 1.0);
+        }
+        // A small mark runs along the step under way: it is waited for, not stuck.
+        if step > 0 {
+            let part = wide / STEPS as f32;
+            let time = ui.input(|i| i.time);
+            let along = (time * 0.9).fract() as f32 * (part - 12.0);
+            let at = from + vec2(done + along, 0.0);
+            measured::line(p, at, at + vec2(12.0, 0.0), measured::STROKE, measured::BONE, false);
+            ui.ctx().request_repaint();
+        }
+        let words = kit.say(&format!("link.step.{step}"));
+        kit.write(p, pos2(place.center().x, y - 20.0), Align2::CENTER_CENTER, &words, SMALL, SOFT, Weight::Regular);
+    }
     let at = pos2(place.center().x, place.top() + 144.0);
     kit.write(p, at, Align2::CENTER_CENTER, &title, 34.0, HEAD, Weight::Fell);
     let line = if ended {

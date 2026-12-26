@@ -51,6 +51,7 @@ mod raising;
 mod reports;
 mod river;
 mod round;
+mod seasons;
 mod signs;
 mod sites;
 mod skills;
@@ -157,6 +158,8 @@ pub struct World {
     calls: Calls,
     /// How the last raid hour went for each team.
     reports: BTreeMap<TeamId, RaidReport>,
+    /// What teams made and lost, who is away since when, and the season's contest.
+    seasons: seasons::Seasons,
     /// The bedroll each player wakes beside who has one.
     waking: BTreeMap<PlayerId, ff_api::EntityId>,
     /// What the wall stores feed and guard. Worked out anew after loading.
@@ -239,6 +242,7 @@ impl World {
             guilds: guilds::Guilds::default(),
             calls: Calls::default(),
             reports: BTreeMap::new(),
+            seasons: Default::default(),
             waking: BTreeMap::new(),
             store_looks: Vec::new(),
             sites,
@@ -370,6 +374,8 @@ impl World {
         if self.step.is_multiple_of(STEPS_PER_TICK) {
             self.factory.tick(&self.content);
             self.tick_market();
+            self.tally_made();
+            self.tick_contest();
             self.tick_orders();
             self.tick_villages();
             self.tick_keepsakes();

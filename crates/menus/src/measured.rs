@@ -308,7 +308,7 @@ pub fn word_button(ui: &Ui, kit: &Kit, at: Pos2, text: &str, size: f32, chosen: 
 
 /// The key that leads out, with its word, at the foot on the left. Says whether it was pressed.
 pub fn leave(ui: &Ui, kit: &Kit, at: Pos2, text: &str) -> Response {
-    let wide = key(ui.painter(), at + vec2(0.0, 11.0), "Esc", BONE, false);
+    let wide = key(ui.painter(), at + vec2(0.0, 11.0), if kit.pad { "B" } else { "Esc" }, BONE, false);
     let r = word_button(ui, kit, at + vec2(wide + 10.0, 1.0), text, SENTENCE, false, true);
     let both = Rect::from_min_size(at, vec2(wide, 22.0));
     // The words take the focus of the keyboard; the key beside them is for the pointer only.

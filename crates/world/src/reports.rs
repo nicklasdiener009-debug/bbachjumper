@@ -128,6 +128,7 @@ impl World {
     }
 
     pub(crate) fn report_wall(&mut self, raided: TeamId) {
+        self.tally_wall(raided);
         self.report(raided).into_iter().for_each(|r| r.walls_broken = r.walls_broken.saturating_add(1));
     }
 
@@ -157,6 +158,10 @@ impl World {
                 note_goods(&mut taker.goods, sack);
                 taker.goods.truncate(MOST_TAKEN);
             }
+        }
+        sack.iter().for_each(|(&item, &n)| self.tally_lost(raided, item, n));
+        if let Some(p) = part {
+            self.tally_lost(raided, p.item, 1);
         }
         if let Some(r) = self.report(raided) {
             part.into_iter().for_each(|p| note(&mut r.lost, one_part(p.item, from)));

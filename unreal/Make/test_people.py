@@ -435,6 +435,8 @@ class Beasts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             program = Path(folder) / "beasts"
             subprocess.run(["c++", "-std=c++20", "-O2", "-Wall", "-Wextra", "-Wshadow", "-Werror", f"-I{SOURCE}", HERE / "people_test/beasts.cpp", SOURCE / "FFBeast.cpp", "-o", program], check=True)
+            leaps = subprocess.run([program, HERE / "people_test/beasts.txt", "leaps"], capture_output=True, text=True)
+            self.assertEqual(leaps.returncode, 0, leaps.stderr)
             rests = json.loads(subprocess.run([program, HERE / "people_test/beasts.txt", "rest"], capture_output=True, text=True, check=True).stdout)
             ran = [subprocess.run([program, HERE / "people_test/beasts.txt"], capture_output=True, text=True, check=True).stdout for _ in range(2)]
         self.assertEqual(*ran, "not the same every time")

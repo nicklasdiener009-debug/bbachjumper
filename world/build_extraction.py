@@ -1202,6 +1202,34 @@ def packed_ground(h, water, solid, start):
     return nearest_ground
 
 
+# Guards at a place by its tier. Of the places of tier 2 only every other one has one.
+GUARDS_AT = {2: 1, 3: 2, 4: 3, 5: 4}
+# No guard stands this near to a way in or out: further than its leash (40 m), so a player alone gets past.
+GUARD_CLEAR = 55
+
+
+def guard_posts(d, loot, stand):
+    """Where the guards stand: one in the middle of a place, the others by its chests, well apart."""
+    ways = [(p["x"], p["z"]) for p in d["starts"]] + [stand(p["x"], p["z"]) for p in d["exits"]]
+    clear = lambda at: all(math.dist(at, way) >= GUARD_CLEAR for way in ways)
+    posts, second = [], [p["name"] for p in d["places"] if p["tier"] == 2][::2]
+    for p in d["places"]:
+        if p["tier"] == 2 and p["name"] not in second:
+            continue
+        open_to = [stand(*p.get("goal", (p["x"], p["z"])))]
+        open_to += [stand(x + 2.5, z) for x, z, _, name in loot if name == p["name"]]
+        open_to = [at for at in open_to if clear(at)]
+        chosen = open_to[:1]
+        while chosen and len(chosen) < GUARDS_AT.get(p["tier"], 0):
+            apart = lambda at: min(math.dist(at, other) for other in chosen)
+            best = max(open_to, key=apart)
+            if apart(best) < 10:
+                break
+            chosen.append(best)
+        posts += [(p["name"], p["tier"], x, z) for x, z in chosen]
+    return posts
+
+
 def add_mine(places, blocks, spots, spot):
     """The three halls side by side south of the rim. Each adit doubles as a way
     back to daylight. Keep the two lists of stair ends in matching order."""
@@ -1267,10 +1295,8 @@ def map_pack(key, m):
     for x, z, tier, name in m["loot"]:
         x, z = stand(x, z)
         spots.append(("chest", name, tier, [mm(x), mm(height(x, z)), mm(z)]))
-    for p in d["places"]:
-        if p["tier"] >= 3:
-            x, z = stand(*p.get("goal", (p["x"], p["z"])))
-            spots.append(("guard", p["name"], p["tier"], [mm(x), mm(height(x, z)), mm(z)]))
+    for name, tier, x, z in guard_posts(d, m["loot"], stand):
+        spots.append(("guard", name, tier, [mm(x), mm(height(x, z)), mm(z)]))
 
     slug = lambda s: s.lower().replace("'", "").replace(" ", "_")
     places = [("entrance", mm(p["x"]), mm(p["z"])) for p in d["starts"]]

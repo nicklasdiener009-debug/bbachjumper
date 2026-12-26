@@ -26,6 +26,8 @@ const MOUNT_MM: f64 = 4000.0;
 const SIGNS_MM: f64 = 30_000.0;
 /// From the saddle one looks this much higher than on foot, in metres.
 const SADDLE_M: f64 = 0.55;
+/// So far the head comes down for whoever lies on the ground.
+const LIES_M: f64 = 1.3;
 /// Who crouches has the eyes so much lower.
 const CROUCH_M: f64 = 0.5;
 /// The lens of a clockwork spider is so much lower than the eyes of somebody who stands.
@@ -633,9 +635,11 @@ impl Client {
         let speed = [me.speed.x, me.speed.y, me.speed.z].map(|v| f64::from(v) / 1000.0);
         let (sin, cos) = (f64::from(turn) / 65536.0 * TAU).sin_cos();
         let feet = me.feet[1] / 1000.0 + if in_saddle { SADDLE_M } else { 0.0 };
+        // Whoever was struck down sees the world from the ground until they stand again.
         let walker = &self.view.walker;
         let low = match walker.crawls {
             Some(_) => SPIDER_M,
+            None if self.view.lies() => LIES_M,
             None if walker.input.crouch && me.riding.is_none() => CROUCH_M,
             None => 0.0,
         };
