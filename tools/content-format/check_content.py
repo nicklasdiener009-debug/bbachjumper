@@ -166,7 +166,7 @@ ABILITIES = ("answer", "cry", "hurl", "last_chance", "up_again", "armful", "shar
              "long_arm", "raise_wall", "all_pins", "quick_study", "sense_raiders", "more_traps", "mend_round",
              "hold_walls", "steady_treating", "sense_chests", "long_whistle", "scan", "homing", "thorough",
              "read_traits", "second_process", "keep_flaw", "recast", "overwind", "quick_wind",
-             "twin_heads", "fourth_measure", "long_fuse", "sure_brew", "catch_plate", "hound_master")
+             "twin_heads", "fourth_measure", "long_fuse", "sure_brew", "catch_plate")
 KNACK = {f"{n}_pct": integer(50, 300) for n in ("walk", "breath", "knock", "heal", "tend", "hand", "ride", "wall", "gather", "fare", "game")}
 KNACK["bag_pct"] = integer(100, 250)
 

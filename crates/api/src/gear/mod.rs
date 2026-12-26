@@ -7,7 +7,6 @@ mod arm;
 mod brew;
 mod cloth;
 mod craft;
-mod hound;
 mod keep;
 mod wind;
 
@@ -15,7 +14,6 @@ pub use arm::{ArmAct, ArmSign};
 pub use brew::{BrewAct, BrewSign, Mix, MOST_MIX, MOST_RECIPES};
 pub use cloth::{Cloth, ClothAct, ClothSign, MOST_PATTERNS};
 pub use craft::{CraftAct, CraftSign};
-pub use hound::{HoundAct, HoundSign, Order};
 pub use keep::{KeepAct, KeepSign};
 pub use wind::{WindAct, WindSign};
 
@@ -30,7 +28,6 @@ wire_enum! {
         4 Arm { act: ArmAct },
         5 Brew { act: BrewAct },
         6 Cloth { act: ClothAct },
-        7 Hound { act: HoundAct },
     }
 }
 
@@ -43,7 +40,6 @@ wire_enum! {
         4 Arm { sign: ArmSign },
         5 Brew { sign: BrewSign },
         6 Cloth { sign: ClothSign },
-        7 Hound { sign: HoundSign },
     }
 }
 
@@ -53,7 +49,6 @@ impl GearAct {
         match self {
             Self::Wind { .. } | Self::Arm { .. } => true,
             Self::Brew { act } => matches!(act, BrewAct::Throw { .. } | BrewAct::Lay { .. }),
-            Self::Hound { act } => matches!(act, HoundAct::Tell { .. }),
             Self::Craft { .. } | Self::Keep { .. } | Self::Cloth { .. } => false,
         }
     }
@@ -107,9 +102,6 @@ mod tests {
             GearAct::Brew { act: BrewAct::Lay { piece: 3 } },
             GearAct::Cloth { act: ClothAct::Choose { cloth } },
             GearAct::Cloth { act: ClothAct::Dress { entity, on: true } },
-            GearAct::Hound { act: HoundAct::Wake { piece: 3 } },
-            GearAct::Hound { act: HoundAct::Tell { order: Order::Fetch { entity } } },
-            GearAct::Hound { act: HoundAct::Pack { item: ItemId(3), amount: 300, out: false } },
         ];
         for act in acts {
             assert_eq!(GearAct::from_bytes(&act.to_bytes()), Ok(act));
@@ -129,9 +121,6 @@ mod tests {
             GearSign::Brew { sign: BrewSign::Thrown { to: pos } },
             GearSign::Brew { sign: BrewSign::Burst { base: 301, radius_cm: 400 } },
             GearSign::Cloth { sign: ClothSign::Chosen { cloth } },
-            GearSign::Hound { sign: HoundSign::Warns { at: pos } },
-            GearSign::Hound { sign: HoundSign::Brought { item: ItemId(3), amount: 2 } },
-            GearSign::Hound { sign: HoundSign::RanDown {} },
         ];
         for sign in signs {
             assert_eq!(GearSign::from_bytes(&sign.to_bytes()), Ok(sign));

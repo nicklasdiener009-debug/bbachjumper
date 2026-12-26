@@ -1,8 +1,8 @@
-# Gear: parts, reactions, springs, brews, cloth and the pack hound
+# Gear: parts, reactions, springs, brews and cloth
 
 What a piece of gear is made from, how it was worked, what sits in its heart and what it has been through decide what it
 does. This document is the design and the split of the work. The shared ground is in place: types, data, saves,
-commands, events and messages. Packages A to E at the end fill it in, side by side.
+commands, events and messages. Packages A to D at the end fill it in, side by side.
 
 ## 1. The model
 
@@ -80,7 +80,7 @@ what is on, or `Kit::now` calls `World::retune`. The server tells `tuned` to its
 ## 2. The skill branch Tinkering
 
 Practice: fitting a piece 3, a reaction that is new to the team 15, winding a spring 1, a flask that hits 1, a plate put back
-2 (`skill_for_*`). Five ranks and ten skills in all, as in every branch: nobody has all twelve, and each path fights its
+2 (`skill_for_*`). Five ranks and ten skills in all, as in every branch: nobody has all eleven, and each path fights its
 own way.
 
 | Path | Skills, each needs the one before | What it opens |
@@ -89,7 +89,7 @@ own way.
 | Maker | Recasting (`recast`) → Double Work (`second_process`) → A Good Mistake (`keep_flaw`) | swaps a part and keeps the habits; two processes; chooses the flaw |
 | Springs | Quick Ratchet (`quick_wind`) → Past the Stop (`overwind`), or → Two Heads (`twin_heads`) | parries wind; more than full, at a risk; two arm heads |
 | Mixer | One More Spoon (`fourth_measure`) → Long Fuse (`long_fuse`), or → Sure Brew (`sure_brew`) | one more ingredient; laid flasks; clouds spare mates |
-| Keeper | Give a Plate (`catch_plate`) → Hound Master (`hound_master`) | a lost plate takes the whole blow; the hound fetches and winds |
+| Keeper | Give a Plate (`catch_plate`) | a lost plate takes the whole blow |
 
 The skills and the abilities exist and can be learned. Until its package is in, an ability does nothing except
 `second_process`, which already opens its socket. Shape, inlay, heart and process components may ask for a skill
@@ -131,10 +131,6 @@ on everybody in them, mates too. No flask takes more than a quarter of a life al
 socket, and each thing with `Dress`, shows it. Dyes give small traits (`dark`, `bright`, `noble`), so the colours of a team are a
 choice, too. Cloth is seen from far.
 
-**Pack hound (`HoundAct`).** A machine with a spring, one for each player, never bites. `Wake` sets it down or folds it. It follows, watches (warns the
-team, sees by `senses`), fetches, delivers. Its pack is luggage: whoever breaks it takes it. Heavy packs wind it down sooner.
-It is not one of the kennel's guard hounds (`hounds.rs`).
-
 ## 4. Numbers taken
 
 | What | Number |
@@ -143,9 +139,9 @@ It is not one of the kennel's guard hounds (`hounds.rs`).
 | Command `Gear {act}` | 99 |
 | Event `Gear {by, pos, sign}` | 118 |
 | Messages `GearNews`, `GearSight` | 70, 71 |
-| Save sections kits, cloths, brews, pack hounds | 64, 65, 66, 67 |
+| Save sections kits, cloths, brews | 64, 65, 66 |
 | Kept save | 63, for the last package that is merged |
-| Skills | 51–62 |
+| Skills | 51–61 |
 
 Nobody needs another one: acts, signs, news and sights are enums of their own, in a file for each area. A new
 variant there goes at the end. As long as none of this has been in a release, layouts may change without a new version;
@@ -160,9 +156,9 @@ if the ground is merged and released before a package, a change to its section r
 | `crates/api/src/gear/` | acts and signs, a file for each area |
 | `crates/combat/src/tuned.rs` | what a fight takes from the sum |
 | `crates/world/src/kit/` | state, tags, `retune`, `happens`, the look at what is so, `Make`, `Wear`, found reactions; stubs for the rest |
-| `crates/world/src/state.rs` | sections 64 to 67 |
+| `crates/world/src/state.rs` | sections 64 to 66 |
 | `crates/protocol/src/gear.rs`, `crates/server/src/gear_news.rs` | every message, already told whenever the state behind it changes |
-| `crates/client-core/src/gear.rs` | `View::kit`, all that was told, and `signs` |
+| `crates/client-core/src/gear.rs` | `View::kit`, all that was told, and `signs`; `Kit::shown` gives engines `plates`, `arm`, `arm_does`, `arm_at`, `arm_goods` of everybody (`FfMe`, `FfBody`) |
 | `crates/server/src/rounds.rs` | pieces with parts in the lists of the ledger |
 
 Moments that already call `happens`: hit, struck, parry, block, kill, land, draw, gather. `do_act` in `kit/acts.rs` does nothing yet.
@@ -191,7 +187,7 @@ for `Event::Gear` that calls a function in your own file).
 ### B. Memory and plates
 - **Owns** `gear/memory.json`, `kit/keep.rs`, new `crates/world/tests/keep.rs`, in `gear.rs` the functions `wear`, `mend`, `looted`; the look of
   worn gear in `unreal/` (plates, wear, shape; read `GearSight::Looks`), its model scripts.
-- **Does** plates, habits and their uses at every hook, tools as pieces with patterns `hatchet pick sickle` at place `tool` and the numbers
+- **Does** the skills page fits six branches (`skills.json` rows 51–61, `crates/menus/src/screens/skills.rs`), plates, habits and their uses at every hook, tools as pieces with patterns `hatchet pick sickle` at place `tool` and the numbers
   `gather`, mending by tag, scars, half the habits for whoever takes a piece, `catch_plate`, habits of climbing, hauling and drilling for C.
 - **May append to** `crates/players` one hook for the speed of gathering; `lib.rs` where something was mined.
 - **Tests** a plate falls, is seen by the other player, is put back, survives a save; a habit grows, is told and loses to a stronger one; an old
@@ -202,7 +198,8 @@ for `Event::Gear` that calls a function in your own file).
 - **Owns** `gear/wind.json`, `kit/{wind,arm}.rs`, new `crates/world/tests/{wind,arm}.rs`, weapon 10 in `crates/combat` (new file `crossbow.rs`; append to
   `WEAPONS`, `fine_item`, `Rules::weapons`), keys for winding and the arm in `crates/client-core/src/gear_hands.rs`, their models and moves in `unreal/`.
 - **Does** `has_spring`, winding by hand and running down, gauntlet, greaves, crossbow, arm with three heads, `quick_wind overwind twin_heads`,
-  the moments `wound run_down climb`.
+  the moments `wound run_down climb`; the arm heads are the goods `arm_hook`, `arm_claw`, `arm_drill` (engines know them by these names), and
+  `look_of` in `gear_news.rs` is told `arm_does`, `arm_at` and `arm_goods` (so far only a held hook says anything).
 - **Careful** the hook moves a body: through `Players`, never into land, building or water; the drill goes through the same check as
   `Damage` in raids; what the claw holds is counted in `imbalance`; prediction in `client-core` for greaves, else running stutters.
 - **Tests** strong while wound and weak after, for both players; a blow breaks off winding; nobody hooks through a wall or into a closed
@@ -221,18 +218,10 @@ for `Event::Gear` that calls a function in your own file).
   is told to all and saved.
 - **Done** six different mixes made by the players themselves, each with an answer to it; a team's colours on coat, cart and chest.
 
-### E. Pack hound and the page of Tinkering
-- **Owns** `gear/hound.json`, `kit/hound.rs`, new `crates/world/tests/pack_hound.rs`, `skills.json` rows 51–62, `crates/menus/src/screens/skills.rs` (six branches fit on the page),
-  model, moves and sound of the hound in `unreal/`, orders in `crates/client-core/src/hound_hands.rs`.
-- **Does** item and recipe, following over land and bridges, watching, fetching, delivering, its pack, its spring, being broken and mended, frames and
-  hearts for it as patterns `hound` (runner, packer, warden) with parts of its own, `hound_master`.
-- **Careful** its pack counts in `imbalance` (`state.rs`, one line); it is no body in `Players`; pathfinding as beasts do it, few looks a second; one for
-  each player and none on an expedition at first.
-- **Tests** carries and balances; warns both of a team and nobody else; an own chest only; what it carries lies there when it is broken; save on the way.
-- **Done** it brings a parcel from the woods while its owner fights, and the mate hears it warn.
-
 ### Order and merging
-All start at once. A gives B to E nothing they wait for: `happens` and `sum` work now. Until A's `do_act` is in, deeds do nothing.
+All start at once. A gives B to D nothing they wait for: `happens` and `sum` work now. Until A's `do_act` is in, deeds do nothing.
 B's `gear.rs` changes and C's weapon 10 are the only ones that touch old fight code: they rebase on each other, B first. The last one merged keeps a
-save (63) with a fitted coat that lacks a plate, a wound gauntlet, a vat with a recipe, a cloud and a hound with goods, and a test
-that two players come back into it. It names sections 64 to 67 in `crates/server/tests/old_saves/keep.rs`; until then no test holds their bytes still.
+save (63) with a fitted coat that lacks a plate, a wound gauntlet, a vat with a recipe and a cloud, and a test
+that two players come back into it. It names sections 64 to 66 in `crates/server/tests/old_saves/keep.rs`; until then no test holds their bytes still.
+
+The pack hound, once a part of this design, is built elsewhere and has no place here.

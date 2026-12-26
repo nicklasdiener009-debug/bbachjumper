@@ -3,7 +3,7 @@
 //!
 //! One file for each area, so that they don't meet: `craft.rs` making and fitting, `acts.rs` what acts in a fight and at
 //! work, `keep.rs` plates, wear and habits, `wind.rs` springs, `arm.rs` the tool arm, `brews.rs` flasks and vats,
-//! `cloth.rs` the cloth of a team, `hound.rs` the pack hound.
+//! `cloth.rs` the cloth of a team.
 //!
 //! What gear comes to (`Fights::sum`) is never saved: it follows from the pieces, what is on and `Kit::now`. Whatever
 //! changes one of these calls [`World::retune`].
@@ -13,7 +13,6 @@ pub(crate) mod arm;
 pub(crate) mod brews;
 pub(crate) mod cloth;
 mod craft;
-pub(crate) mod hound;
 mod keep;
 pub(crate) mod wind;
 
@@ -140,7 +139,6 @@ impl World {
             GearAct::Arm { act } => self.arm_act(who, act),
             GearAct::Brew { act } => self.brew_act(who, act),
             GearAct::Cloth { act } => self.cloth_act(who, act),
-            GearAct::Hound { act } => self.hound_act(who, act),
         }
     }
 
@@ -154,7 +152,6 @@ impl World {
     pub(crate) fn kit_step(&mut self) {
         self.cloth_step();
         self.brew_step();
-        self.hound_step();
         if self.fights.kits.of.is_empty() && self.fights.sums.is_empty() {
             return;
         }

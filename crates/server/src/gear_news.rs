@@ -4,8 +4,7 @@
 use ff_api::{Mix, PlayerId, TeamId, Works};
 use ff_base::Pos;
 use ff_protocol::{
-    ArmSeen, CloudSeen, GearLook, GearNews, GearSight, PackHoundSeen, PieceLook, ServerMessage, VatSeen, MOST_DRESSED,
-    MOST_GEAR_SEEN,
+    ArmSeen, CloudSeen, GearLook, GearNews, GearSight, PieceLook, ServerMessage, VatSeen, MOST_DRESSED, MOST_GEAR_SEEN,
 };
 use ff_world::{Kit, World};
 
@@ -57,7 +56,6 @@ fn nothing() -> Vec<GearNews> {
         GearNews::Winding { piece: None },
         GearNews::Arm { arm: ArmSeen::default() },
         GearNews::Recipes { book: vec![], vats: vec![] },
-        GearNews::Hound { hound: None, pack: vec![] },
     ]
 }
 
@@ -67,7 +65,6 @@ fn own(world: &World, player: PlayerId, team: TeamId) -> Vec<GearNews> {
     let brews = world.brews();
     let book = brews.books.get(&team).into_iter().flatten();
     let vats = brews.vats.iter().filter(|(id, _)| world.building().get(**id).is_some_and(|b| b.team == team));
-    let hound = world.pack_hounds().get(&player);
     vec![
         GearNews::Kit {
             on: kit.on.iter().map(|(place, tag)| (*place, *tag)).collect(),
@@ -89,10 +86,6 @@ fn own(world: &World, player: PlayerId, team: TeamId) -> Vec<GearNews> {
             book: book.map(|(page, r)| (*page, (r.name.clone(), r.mix.clone()))).collect(),
             vats: vats.take(MOST_GEAR_SEEN).map(|(id, v)| VatSeen { vat: *id, page: v.page, made: v.made }).collect(),
         },
-        GearNews::Hound {
-            hound: hound.map(|h| (h.piece, h.order.clone(), h.runs_until)),
-            pack: hound.map_or(vec![], |h| h.pack.clone()),
-        },
     ]
 }
 
@@ -107,8 +100,6 @@ fn seen(world: &World, me: PlayerId, team: TeamId, sees: impl Fn(TeamId, Pos) ->
     let base = |mix: &Mix| mix.parts.first().copied().unwrap_or(0);
     let clouds = world.brews().clouds.iter();
     let clouds = clouds.filter(|c| (c.state != 1 || c.team == team) && sees(c.team, c.at));
-    let hounds = world.pack_hounds().iter();
-    let hounds = hounds.filter(|(id, h)| sees(world.players().get(**id).map_or(team, |p| p.team), h.pos));
     vec![
         GearSight::Looks { list: looks.take(MOST_GEAR_SEEN).collect() },
         GearSight::Cloths {
@@ -125,17 +116,6 @@ fn seen(world: &World, me: PlayerId, team: TeamId, sees: impl Fn(TeamId, Pos) ->
                     speed: c.speed,
                     state: c.state,
                     until: c.until,
-                })
-                .collect(),
-        },
-        GearSight::PackHounds {
-            list: hounds
-                .take(MOST_GEAR_SEEN)
-                .map(|(id, h)| PackHoundSeen {
-                    owner: *id,
-                    pos: h.pos,
-                    turn: h.turn,
-                    runs: h.runs_until > world.step(),
                 })
                 .collect(),
         },
@@ -163,7 +143,17 @@ fn look_of(world: &World, id: PlayerId) -> Option<GearLook> {
             }
         })
         .collect();
-    let arm = world.fights().kit(id).and_then(|k| k.arm.head);
+    let kit = world.fights().kit(id);
+    let arm = kit.and_then(|k| k.arm.head);
+    // only the hook says by itself where it is; the rest is for `kit/arm.rs` to tell
+    let hook = kit.and_then(|k| k.arm.hook);
     let special = |p: &PieceLook| p.place > 3 || p.lost > 0 || p.whole < 3 || (p.shape, p.cloth, p.dye) != (0, 0, 0);
-    (arm.is_some() || pieces.iter().any(special)).then_some(GearLook { player: id, pieces, arm })
+    (arm.is_some() || pieces.iter().any(special)).then(|| GearLook {
+        player: id,
+        pieces,
+        arm,
+        arm_does: if hook.is_some() { 2 } else { 0 },
+        arm_at: hook.unwrap_or_default(),
+        arm_goods: None,
+    })
 }

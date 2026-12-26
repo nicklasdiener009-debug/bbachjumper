@@ -44,6 +44,5 @@
   {"id": "one_more_spoon", "number": 58, "name": "One More Spoon", "description": "There is room for another ingredient in your mixes.", "branch": "tinkering", "stage": "settlement", "needs": "read_the_grain", "ability": "fourth_measure"},
   {"id": "long_fuse", "number": 59, "name": "Long Fuse", "description": "You lay a flask on the ground, and it waits for whoever comes.", "branch": "tinkering", "stage": "walls", "needs": "one_more_spoon", "ability": "long_fuse"},
   {"id": "sure_brew", "number": 60, "name": "Sure Brew", "description": "Your clouds trouble your own team less.", "branch": "tinkering", "stage": "walls", "needs": "one_more_spoon", "ability": "sure_brew"},
-  {"id": "give_a_plate", "number": 61, "name": "Give a Plate", "description": "A plate that is torn off takes the whole blow with it.", "branch": "tinkering", "stage": "settlement", "needs": "read_the_grain", "ability": "catch_plate"},
-  {"id": "hound_master", "number": 62, "name": "Hound Master", "description": "Your pack hound brings back what fell and turns your springs.", "branch": "tinkering", "stage": "walls", "needs": "give_a_plate", "ability": "hound_master"}
+  {"id": "give_a_plate", "number": 61, "name": "Give a Plate", "description": "A plate that is torn off takes the whole blow with it.", "branch": "tinkering", "stage": "settlement", "needs": "read_the_grain", "ability": "catch_plate"}
 ]

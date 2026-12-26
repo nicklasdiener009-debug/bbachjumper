@@ -1,12 +1,29 @@
 //! What the player knows of gear, docs/plan/GEAR.md: as the server told it last, whole. The screens and the engine read
 //! it from `View::kit`; what a piece comes to they work out with `ff_content::Content::sum`.
 
-use ff_api::{Cloth, EntityId, GearSign, Mix, Order, PlayerId, Stack, TeamId};
+use ff_api::{Cloth, EntityId, GearSign, Mix, PlayerId, TeamId};
 use ff_base::Pos;
-use ff_protocol::{ArmSeen, CloudSeen, GearLook, GearNews, GearSight, PackHoundSeen, VatSeen};
+use ff_content::{Content, ItemId};
+use ff_protocol::{ArmSeen, CloudSeen, GearLook, GearNews, GearSight, VatSeen};
 
 /// Signs that nobody has taken are forgotten from so many on.
 const MOST_SIGNS: usize = 100;
+
+/// The goods that are heads of the tool arm, in the order of `Shown::arm`, from 1.
+const ARM_HEADS: [&str; 3] = ["arm_hook", "arm_claw", "arm_drill"];
+
+/// What everybody sees of somebody's gear, as the engine gets it (`ff_client.h`).
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct Shown {
+    /// Two bits each for head, body and limbs: 0 whole, 1 dented, 2 some plates gone, 3 most gone.
+    pub plates: u8,
+    /// 0 none, 1 hook, 2 claw, 3 drill.
+    pub arm: u8,
+    /// 0 rests, 1 reaches out, 2 holds on or works, 3 comes back.
+    pub arm_does: u8,
+    pub arm_at: Pos,
+    pub arm_goods: Option<ItemId>,
+}
 
 #[derive(Default)]
 pub struct Kit {
@@ -21,13 +38,10 @@ pub struct Kit {
     pub arm: ArmSeen,
     pub book: Vec<(u8, (String, Mix))>,
     pub vats: Vec<VatSeen>,
-    pub hound: Option<(u16, Order, u64)>,
-    pub pack: Vec<Stack>,
     pub looks: Vec<GearLook>,
     pub cloths: Vec<(TeamId, Cloth)>,
     pub dressed: Vec<EntityId>,
     pub clouds: Vec<CloudSeen>,
-    pub hounds: Vec<PackHoundSeen>,
     /// What happened with gear since somebody last took them.
     pub signs: Vec<(PlayerId, Pos, GearSign)>,
 }
@@ -42,8 +56,27 @@ impl Kit {
             GearNews::Winding { piece } => self.winding = piece,
             GearNews::Arm { arm } => self.arm = arm,
             GearNews::Recipes { book, vats } => (self.book, self.vats) = (book, vats),
-            GearNews::Hound { hound, pack } => (self.hound, self.pack) = (hound, pack),
         }
+    }
+
+    pub fn shown(&self, content: &Content, player: PlayerId) -> Shown {
+        let Some(look) = self.looks.iter().find(|l| l.player == player) else { return Shown::default() };
+        let mut plates = 0;
+        // places 1 to 3 are head, body and limbs
+        for piece in look.pieces.iter().filter(|p| (1..=3).contains(&p.place)) {
+            let all = content.gear.pattern(piece.item).map_or(0, |p| u32::from(p.plates));
+            let gone = piece.lost.count_ones();
+            let level = match () {
+                () if gone * 2 > all => 3,
+                () if gone > 0 => 2,
+                () if piece.whole < 3 => 1,
+                () => 0,
+            };
+            plates |= level << (2 * (piece.place - 1));
+        }
+        let head = look.arm.and_then(|item| content.item(item));
+        let arm = head.and_then(|h| ARM_HEADS.iter().position(|n| h.id == *n)).map_or(0, |n| n as u8 + 1);
+        Shown { plates, arm, arm_does: look.arm_does, arm_at: look.arm_at, arm_goods: look.arm_goods }
     }
 
     pub(crate) fn see(&mut self, sight: GearSight) {
@@ -51,7 +84,6 @@ impl Kit {
             GearSight::Looks { list } => self.looks = list,
             GearSight::Cloths { of, dressed } => (self.cloths, self.dressed) = (of, dressed),
             GearSight::Clouds { list } => self.clouds = list,
-            GearSight::PackHounds { list } => self.hounds = list,
         }
     }
 

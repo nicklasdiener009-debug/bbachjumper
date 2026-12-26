@@ -29,8 +29,8 @@ pub use code::JoinCode;
 pub use doing::{BodyNews, Doing, Worn, EMOTES, LOOK_UP_DEGREES, MOST_LOOK_UP, ONE_ACT_TICKS};
 pub use fight::{Blade, OwnFighter, Swing, SwordDoing, PARTS};
 pub use gear::{
-    ArmSeen, CloudSeen, GearLook, GearNews, GearSight, PackHoundSeen, PieceLook, VatSeen, LONGEST_RECIPE_NAME,
-    MOST_DRESSED, MOST_GEAR_SEEN,
+    ArmSeen, CloudSeen, GearLook, GearNews, GearSight, PieceLook, VatSeen, LONGEST_RECIPE_NAME, MOST_DRESSED,
+    MOST_GEAR_SEEN,
 };
 pub use inbox::{MoveInbox, Stride};
 pub use kinds::{Channel, Kind, Unfit, LARGEST_LOSSY};

@@ -268,13 +268,7 @@ fn gear(w: &World, me: PlayerId, rng: &mut Rng, at: (EntityId, ItemId, Pos), amo
             let cloth = Cloth { pattern: small, first: pick(rng, &numbers).unwrap(), second: 0 };
             GearAct::Cloth { act: ClothAct::Choose { cloth } }
         }
-        19 => GearAct::Cloth { act: ClothAct::Dress { entity, on: yes } },
-        20 => GearAct::Hound { act: HoundAct::Wake { piece } },
-        21 => {
-            let order = if yes { Order::Fetch { entity } } else { Order::Deliver { store: entity } };
-            GearAct::Hound { act: HoundAct::Tell { order } }
-        }
-        _ => GearAct::Hound { act: HoundAct::Pack { item, amount, out: yes } },
+        _ => GearAct::Cloth { act: ClothAct::Dress { entity, on: yes } },
     }
 }
 

@@ -30,7 +30,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
 
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 const BAD_CALL: i32 = -1;
 /// `FF_TURNS_BACK` and `FF_REMOVER`.
 pub(crate) const TURNS_BACK: i32 = 100;
@@ -225,6 +225,12 @@ c_structs! {
         pub in_hand: i32,
         pub worn: [i32; 7],
         pub look: u32,
+        pub arm_at: FfPos,
+        pub arm_goods: i32,
+        pub plates: u8,
+        pub arm: u8,
+        pub arm_does: u8,
+        pub arm_reserved: u8,
     }
 
     pub struct FfBody {
@@ -240,6 +246,12 @@ c_structs! {
         pub in_hand: i32,
         pub worn: [i32; 7],
         pub look: u32,
+        pub arm_at: FfPos,
+        pub arm_goods: i32,
+        pub plates: u8,
+        pub arm: u8,
+        pub arm_does: u8,
+        pub arm_reserved: u8,
     }
 
     pub struct FfBuilt {
@@ -816,7 +828,14 @@ fn item_or_none(item: Option<ItemId>) -> i32 {
 }
 
 fn me(client: &Client, me: &Me) -> FfMe {
+    let gear = me.player.map_or_else(Default::default, |p| client.view.kit.shown(&client.view.content, p));
     FfMe {
+        arm_at: (&gear.arm_at).into(),
+        arm_goods: item_or_none(gear.arm_goods),
+        plates: gear.plates,
+        arm: gear.arm,
+        arm_does: gear.arm_does,
+        arm_reserved: 0,
         player: me.player.map_or(-1, |p| p.0.into()),
         feet: metres(me.feet),
         speed: metres([me.speed.x.into(), me.speed.y.into(), me.speed.z.into()]),
@@ -1197,20 +1216,32 @@ impl FfClient {
         }
         let map: &Map = self.client.land();
         let swims = |[x, y, z]: [f64; 3]| ff_players::swims(Pos::new(x as i32, y as i32 - 30, z as i32), map);
-        let other = |o: &crate::Other| FfBody {
-            player: o.player.0,
-            turn: o.turn.into(),
-            // the header has the numbers
-            moving: u32::from(o.moving.to_bytes().first().copied().unwrap_or(0)) | if swims(o.feet) { 16 } else { 0 },
-            team: o.team.0.into(),
-            feet: metres(o.feet),
-            look_up: o.look_up,
-            doing: self.client.doing_shown(o.does.doing, o.feet),
-            doing_since: o.does.since,
-            at: o.does.at.map_or(0, |e| e.0),
-            in_hand: item_or_none(o.does.in_hand),
-            worn: o.does.worn.0.map(item_or_none),
-            look: o.does.look.packed(),
+        let view = &self.client.view;
+        let shown = |p| view.kit.shown(&view.content, p);
+        let other = |o: &crate::Other| {
+            let gear = shown(o.player);
+            FfBody {
+                arm_at: (&gear.arm_at).into(),
+                arm_goods: item_or_none(gear.arm_goods),
+                plates: gear.plates,
+                arm: gear.arm,
+                arm_does: gear.arm_does,
+                arm_reserved: 0,
+                player: o.player.0,
+                turn: o.turn.into(),
+                // the header has the numbers
+                moving: u32::from(o.moving.to_bytes().first().copied().unwrap_or(0))
+                    | if swims(o.feet) { 16 } else { 0 },
+                team: o.team.0.into(),
+                feet: metres(o.feet),
+                look_up: o.look_up,
+                doing: self.client.doing_shown(o.does.doing, o.feet),
+                doing_since: o.does.since,
+                at: o.does.at.map_or(0, |e| e.0),
+                in_hand: item_or_none(o.does.in_hand),
+                worn: o.does.worn.0.map(item_or_none),
+                look: o.does.look.packed(),
+            }
         };
         self.bodies = self.client.others().iter().map(other).collect();
         let empty = FfStack { item: -1, amount: 0 };

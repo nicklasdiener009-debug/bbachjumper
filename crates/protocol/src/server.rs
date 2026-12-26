@@ -195,7 +195,7 @@ messages! {
         60 Voice { player: PlayerId, here: bool, mate: bool, number: u16, name: String, sound: Vec<u8> } Lossy 320;
         /// What is new about the own gear, docs/plan/GEAR.md.
         70 GearNews { news: GearNews } Reliable 8 * 1024;
-        /// The gear of others near by, cloth, clouds and pack hounds, whenever one of them changes.
+        /// The gear of others near by, cloth and clouds, whenever one of them changes.
         71 GearSight { sight: GearSight } Reliable 32 * 1024;
     }
 }

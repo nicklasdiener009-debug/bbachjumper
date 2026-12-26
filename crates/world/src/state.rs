@@ -122,13 +122,11 @@ const KITS: u32 = 64;
 const CLOTHS: u32 = 65;
 /// Recipes for flasks, vats and clouds.
 const BREWS: u32 = 66;
-/// Pack hounds that stand in the world.
-const PACK_HOUNDS: u32 = 67;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 53] = [
+const LAYOUTS: [(u32, u16); 52] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -181,7 +179,6 @@ const LAYOUTS: [(u32, u16); 53] = [
     (KITS, 1),
     (CLOTHS, 1),
     (BREWS, 1),
-    (PACK_HOUNDS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -280,7 +277,6 @@ impl World {
             !self.fights.kits.is_empty(),
             self.cloths != Default::default(),
             self.brews != Default::default(),
-            !self.pack_hounds.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -322,7 +318,6 @@ impl World {
             KITS => self.fights.kits.put(out),
             CLOTHS => self.cloths.put(out),
             BREWS => self.brews.put(out),
-            PACK_HOUNDS => self.pack_hounds.put(out),
             ROUND => self.expedition.as_ref().expect("round section").write(out),
             GUESTS => self.guests.put(out),
             ALARM => self.expedition.as_ref().expect("round section").alarm.put(out),
@@ -408,7 +403,6 @@ impl World {
         let kits = parts.remove(&(KITS, 0));
         let cloths = parts.remove(&(CLOTHS, 0));
         let brews = parts.remove(&(BREWS, 0));
-        let pack_hounds = parts.remove(&(PACK_HOUNDS, 0));
         let tending = parts.remove(&(TENDING, 0));
         let calls = parts.remove(&(CALLS, 0));
         let wharf = parts.remove(&(WHARF, 0));
@@ -472,12 +466,6 @@ impl World {
             world.brews = read("brews", bytes, names, Wire::get)?;
             if !world.brews_fit() {
                 return Err("brews: not possible".into());
-            }
-        }
-        if let Some(bytes) = pack_hounds {
-            world.pack_hounds = read("pack hounds", bytes, names, Wire::get)?;
-            if !world.pack_hounds_fit() {
-                return Err("pack hounds: not possible".into());
             }
         }
         if let Some(bytes) = wild {

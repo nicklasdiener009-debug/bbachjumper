@@ -931,13 +931,11 @@ pub enum Ability {
     SureBrew,
     /// A plate that falls off takes the whole blow with it.
     CatchPlate,
-    /// The pack hound brings a fallen plate or a hurled weapon, and turns the springs of its owner.
-    HoundMaster,
 }
 
 impl Ability {
     /// How the content calls them.
-    pub const ALL: [(&'static str, Self); 35] = [
+    pub const ALL: [(&'static str, Self); 34] = [
         ("answer", Self::Answer),
         ("cry", Self::Cry),
         ("hurl", Self::Hurl),
@@ -972,7 +970,6 @@ impl Ability {
         ("long_fuse", Self::LongFuse),
         ("sure_brew", Self::SureBrew),
         ("catch_plate", Self::CatchPlate),
-        ("hound_master", Self::HoundMaster),
     ];
 }
 

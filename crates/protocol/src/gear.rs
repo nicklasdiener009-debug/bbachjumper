@@ -1,7 +1,7 @@
 //! What the server tells of gear beyond `Gear` and `Pieces`, docs/plan/GEAR.md: to its owner (`GearNews`), and of what
 //! is near or of all teams (`GearSight`). Each entry is told whole, whenever it has changed.
 
-use ff_api::{Cloth, EntityId, Mix, Order, PlayerId, Stack, TeamId, MOST_MIX, MOST_PATTERNS, MOST_RECIPES};
+use ff_api::{Cloth, EntityId, Mix, PlayerId, TeamId, MOST_MIX, MOST_PATTERNS, MOST_RECIPES};
 use ff_base::{wire_enum, wire_struct, Pos};
 use ff_combat::Tuned;
 use ff_content::{ItemId, DOES, PLACES, WHILES};
@@ -38,7 +38,18 @@ wire_struct! {
 }
 
 wire_struct! {
-    pub struct GearLook { pub player: PlayerId, pub pieces: Vec<PieceLook>, pub arm: Option<ItemId> }
+    pub struct GearLook {
+        pub player: PlayerId,
+        pub pieces: Vec<PieceLook>,
+        /// The head of the tool arm.
+        pub arm: Option<ItemId>,
+        /// 0 rests, 1 reaches out, 2 holds on or works, 3 comes back.
+        pub arm_does: u8,
+        /// Where the head is or goes, unless it rests.
+        pub arm_at: Pos,
+        /// What the claw carries.
+        pub arm_goods: Option<ItemId>,
+    }
 }
 
 wire_struct! {
@@ -53,11 +64,6 @@ wire_struct! {
         pub state: u8,
         pub until: u64,
     }
-}
-
-wire_struct! {
-    #[derive(Copy)]
-    pub struct PackHoundSeen { pub owner: PlayerId, pub pos: Pos, pub turn: u16, pub runs: bool }
 }
 
 wire_struct! {
@@ -79,8 +85,6 @@ wire_enum! {
         5 Arm { arm: ArmSeen },
         /// The team's recipes by their pages, and its vats.
         6 Recipes { book: Vec<(u8, (String, Mix))>, vats: Vec<VatSeen> },
-        /// The own pack hound: which piece it is, what it does and carries, and until which step it runs.
-        7 Hound { hound: Option<(u16, Order, u64)>, pack: Vec<Stack> },
     }
 }
 
@@ -91,7 +95,6 @@ wire_enum! {
         /// Of all teams, and what near by has its team's cloth on.
         2 Cloths { of: Vec<(TeamId, Cloth)>, dressed: Vec<EntityId> },
         3 Clouds { list: Vec<CloudSeen> },
-        4 PackHounds { list: Vec<PackHoundSeen> },
     }
 }
 
@@ -114,7 +117,6 @@ impl GearNews {
                 };
                 book.iter().all(good) && book.windows(2).all(|w| w[0].0 < w[1].0) && vats.len() <= MOST_GEAR_SEEN
             }
-            Self::Hound { pack, .. } => pack.len() <= crate::server::MOST_SLOTS,
         }
     }
 }
@@ -124,7 +126,8 @@ impl GearSight {
         match self {
             Self::Looks { list } => {
                 let good = |p: &PieceLook| usize::from(p.place) < PLACES.len() && p.whole <= 3;
-                let good = |l: &GearLook| l.pieces.len() <= PLACES.len() && l.pieces.iter().all(good);
+                let good =
+                    |l: &GearLook| l.pieces.len() <= PLACES.len() && l.arm_does <= 3 && l.pieces.iter().all(good);
                 list.len() <= MOST_GEAR_SEEN && list.iter().all(good)
             }
             Self::Cloths { of, dressed } => {
@@ -133,7 +136,6 @@ impl GearSight {
                     && dressed.len() <= MOST_DRESSED
             }
             Self::Clouds { list } => list.len() <= MOST_GEAR_SEEN && list.iter().all(|c| c.state <= 2),
-            Self::PackHounds { list } => list.len() <= MOST_GEAR_SEEN,
         }
     }
 }
