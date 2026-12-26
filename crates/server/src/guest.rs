@@ -706,7 +706,8 @@ impl Guest {
             .filter(|(_, p)| !p.put_away)
             .map(|(player, p)| {
                 let turn = p.input.turn;
-                Mate { player, name: p.name.clone(), x: p.pos.x, z: p.pos.z, turn }
+                let well = fights::well(world, player);
+                Mate { player, name: p.name.clone(), x: p.pos.x, z: p.pos.z, turn, well }
             })
             .collect();
         // One empty list more says that nobody is there any more.

@@ -14,6 +14,14 @@ pub fn is_raised(content: &Content, kind: &BuildKind) -> bool {
     }
 }
 
+/// Whether this is too heavy for a few blows of the hammer: a machine of at least so many cubic metres.
+pub fn is_heavy(content: &Content, kind: &BuildKind, from_m3: u64) -> bool {
+    const MM3: u128 = 1_000_000_000;
+    let Ok((size, ..)) = crate::block(content, kind) else { return false };
+    let room: u128 = [size.x, size.y, size.z].map(|mm| u128::from(mm.unsigned_abs())).iter().product();
+    matches!(kind, BuildKind::Machine { .. }) && room >= u128::from(from_m3) * MM3
+}
+
 /// The space it will take. `None` for something this content doesn't have.
 pub fn outline_space(content: &Content, kind: &BuildKind, pos: Pos, turn: u8) -> Option<Box3> {
     let (size, ..) = crate::block(content, kind).ok()?;

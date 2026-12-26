@@ -3,7 +3,15 @@
     "SetOut": "menu_done",
     "Fitted": "build",
     "Hammered": "tool_hammer",
+    "Heaved": "build_machine",
     "Stands": {"silent": "heard as Event.Placed"}
+  },
+  "Help": {
+    "Nobody": {"silent": "heard as RaiseSign.Heaved"},
+    "Beast": {"silent": "heard as RaiseSign.Heaved"},
+    "Crane": {"silent": "heard as RaiseSign.Heaved"},
+    "Mate": {"silent": "heard as RaiseSign.Heaved"},
+    "CraneAndMate": {"silent": "heard as RaiseSign.Heaved"}
   },
   "VeinSign": {
     "Lit": "bellows",
@@ -31,6 +39,7 @@
     "GuildChosen": "unlock",
     "Treating": "bandage",
     "Treated": "menu_done",
+    "TreatingMate": ["bandage", "menu_done"],
     "Finished": {"silent": "the music plays its longest cue"},
     "DoorMoved": ["door_opens", "door_shuts", "gate_opens", "gate_shuts"],
     "SignedUp": "sign_up",
@@ -154,6 +163,7 @@
     "SetSkill": {"silent": "the press in the menu is heard"},
     "Eat": ["eat", "drink"],
     "Treat": {"silent": "heard as Event.Treating"},
+    "TreatMate": {"silent": "heard as Event.TreatingMate"},
     "ChooseGuild": {"silent": "heard as Event.GuildChosen"},
     "Draw": "sword_draw",
     "Sheathe": "sword_sheathe",

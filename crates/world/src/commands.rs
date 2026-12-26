@@ -356,6 +356,7 @@ impl World {
             PlayerCommand::SetSkill { skill, on } => self.set_skill(who, skill, on),
             PlayerCommand::UseSkill {} => self.use_skill(who),
             PlayerCommand::Treat { item, part } => self.treat(who, item, part),
+            PlayerCommand::TreatMate { mate } => self.treat_mate(who, mate),
             // Nor builds.
             // Nor rides, or nobody could catch them.
             PlayerCommand::Mount { .. } if self.hours.raids.carries(id).is_some() => Err(Refusal::Busy {}),
@@ -447,7 +448,7 @@ impl World {
         self.mark_craft(id, command, built);
         self.practise_by(id, command);
         self.players.stop_mining(id);
-        if !matches!(command, PlayerCommand::Treat { .. }) {
+        if !matches!(command, PlayerCommand::Treat { .. } | PlayerCommand::TreatMate { .. }) {
             self.stop_tending(id); // the hands do something else now
         }
         Ok(())
@@ -1403,6 +1404,7 @@ fn guests_may(command: &PlayerCommand) -> bool {
             | C::RobStore { .. }
             | C::Equip { .. }
             | C::Treat { .. }
+            | C::TreatMate { .. }
             | C::Exit {}
     )
 }

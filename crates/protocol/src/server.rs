@@ -319,7 +319,15 @@ pub fn is_place(text: &str) -> bool {
 pub const MOST_GAME: usize = 48;
 
 wire_struct! {
-    pub struct Mate { pub player: PlayerId, pub name: String, pub x: i32, pub z: i32, pub turn: u16 }
+    pub struct Mate {
+        pub player: PlayerId,
+        pub name: String,
+        pub x: i32,
+        pub z: i32,
+        pub turn: u16,
+        /// How whole they are, in percent: their life or the worst part of their body, whichever is less.
+        pub well: u8,
+    }
 }
 
 wire_struct! {
@@ -987,7 +995,9 @@ impl ServerMessage {
             Self::OldMachines { searched, percent, .. } => searched.len() <= MOST_ENTRIES && *percent <= 100,
             Self::Said { name, text, .. } => name.len() <= LONGEST_NAME_BYTES && text.len() <= crate::MOST_SAID_BYTES,
             Self::Pointed { name, .. } => name.len() <= LONGEST_NAME_BYTES,
-            Self::Mates { list } => list.len() <= MOST_MATES && list.iter().all(|m| m.name.len() <= LONGEST_NAME_BYTES),
+            Self::Mates { list } => {
+                list.len() <= MOST_MATES && list.iter().all(|m| m.name.len() <= LONGEST_NAME_BYTES && m.well <= 100)
+            }
             Self::TeamMap { marks, found, built } => {
                 marks.len() <= ff_api::MOST_MARKS
                     && marks.iter().all(|m| m.kind < ff_api::MARK_KINDS)

@@ -34,6 +34,20 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         }
         Event::StageReached { stage } => json!({"what": "stage", "stage": content.stage(*stage)?.id}),
         Event::Finished {} => json!({"what": "finished"}),
+        Event::TreatingMate { by, mate, until, worked, .. } => {
+            let mine = Some(*by) == client.player();
+            let other = if mine { mate } else { by };
+            let name = client.mates().iter().find(|m| m.player == *other).map_or("", |m| &*m.name);
+            let left = client.nursing().map_or(0.0, |n| n.3.ceil());
+            let what = match (*until > 0, mine, worked) {
+                (true, true, _) => "treat_mate",
+                (true, false, _) => "treated_by",
+                (false, true, true) => "treat_mate_done",
+                (false, false, true) => "treated_by_done",
+                (false, _, false) => "treat_mate_ended",
+            };
+            json!({"what": what, "name": name, "n": left})
+        }
         Event::Foaled { .. } => json!({"what": "foal"}),
         Event::SignedUp { hour, agreed, needed } => {
             json!({"what": "signed_up", "hour": hour, "n": agreed, "of": needed})

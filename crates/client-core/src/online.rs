@@ -699,6 +699,12 @@ impl Online {
                             view.treating = (until > 0).then_some((item, part, until));
                         }
                         ff_api::Event::Treated { .. } => view.treating = None,
+                        ff_api::Event::TreatingMate { by, mate, item, part, until, .. } if view.player == Some(by) => {
+                            view.nursing = (until > 0).then_some((mate, item, part, until));
+                        }
+                        ff_api::Event::Raised { entity, sign: ff_api::RaiseSign::Heaved { help, .. }, .. } => {
+                            view.heaved = Some((entity, help));
+                        }
                         ff_api::Event::SkillUsed { by, skill, pos, rest } if view.player == Some(by) => {
                             view.skill_used(skill, pos, rest);
                         }
@@ -1022,7 +1028,7 @@ impl Online {
         view.gear = <_>::default();
         view.pieces.clear();
         // The server broke it off, and its word was lost with the line.
-        view.treating = None;
+        (view.treating, view.nursing) = (None, None);
         (view.party, view.round) = (None, None);
         view.empty_chests.clear();
         view.stand_again();

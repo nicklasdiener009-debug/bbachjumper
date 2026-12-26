@@ -17,7 +17,7 @@ use ff_base::{Bad, Pos, Reader, Wire};
 use ff_content::{Amounts, Content, Flow, MachineId, Port, PortKind, Transport, TransportId, TransportKind};
 use grid::Grid;
 pub use marks::MARK_M;
-pub use outline::{is_raised, outline_space, outlines_clash, still_missing};
+pub use outline::{is_heavy, is_raised, outline_space, outlines_clash, still_missing};
 pub use patch::Patch;
 use patch::Patches;
 use record::Record;

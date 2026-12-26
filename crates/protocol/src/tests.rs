@@ -326,9 +326,9 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             vec![43, 1, 3, 2, 158, 36],
         ),
         (
-            Mates { list: vec![crate::Mate { player: PlayerId(1), name: "a".into(), x: 1, z: -1, turn: 2 }] },
+            Mates { list: vec![crate::Mate { player: PlayerId(1), name: "a".into(), x: 1, z: -1, turn: 2, well: 90 }] },
             Reliable,
-            vec![35, 1, 1, 1, 97, 2, 1, 2],
+            vec![35, 1, 1, 1, 97, 2, 1, 2, 90],
         ),
         (
             TeamMap {
