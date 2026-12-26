@@ -71,6 +71,8 @@ const AHEAD_MM: i32 = 60;
 const BEHIND_MM: i32 = 700;
 /// So near in front of a ladder a body has hold of it.
 const GRIP_MM: i32 = 100;
+/// Feet drawn no higher than this above the floor still stand on it.
+const FOOT_MM: i32 = 60;
 
 /// True for a rise of `x` and `z` across twice `SLOPE_MM` that is more than one in one.
 fn too_much(x: i64, z: i64) -> bool {
@@ -126,6 +128,30 @@ impl Ground for Afloat<'_> {
 /// Does the water carry a body here? Then its hands are busy.
 pub fn swims(pos: Pos, ground: &dyn Ground) -> bool {
     Afloat(ground).carries(pos.x, pos.z).is_some_and(|high| pos.y <= high)
+}
+
+/// The ladder that a body holds on to which neither jumps nor falls: the one within its grip, once its feet have left
+/// whatever is under them.
+pub fn on_ladder(pos: Pos, ground: &dyn Ground, solids: &dyn Solids) -> Option<Box3> {
+    let body = PERSON.at(pos);
+    let (mut low, mut high) = (body.low, body.high);
+    (low.x, low.z) = (low.x.saturating_sub(GRIP_MM), low.z.saturating_sub(GRIP_MM));
+    (high.x, high.z) = (high.x.saturating_add(GRIP_MM), high.z.saturating_add(GRIP_MM));
+    let mut found = None;
+    solids.ladders(&Box3 { low, high }, &mut |b| {
+        let along_x = b.high.x - b.low.x >= b.high.z - b.low.z;
+        let (at, from, to) = if along_x { (pos.x, b.low.x, b.high.x) } else { (pos.z, b.low.z, b.high.z) };
+        if at >= from && at <= to && pos.y < b.high.y && pos.y >= b.low.y {
+            found.get_or_insert(*b);
+        }
+    });
+    found.filter(|_| {
+        // Water carries, too.
+        let ground: &dyn Ground = &Afloat(ground);
+        let mut near = Near { frame: PERSON, ground, solids: Vec::new(), belts: Vec::new() };
+        near.gather(solids, pos, 0);
+        pos.y.saturating_sub(near.floor(pos)) > FOOT_MM
+    })
 }
 
 /// How much of the usual speed is left in water, in percent.

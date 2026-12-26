@@ -1,5 +1,5 @@
 // Lets the bodies of Source/FFPeople walk and work without the engine, and says how well they do. See test_people.py.
-//     run motion.bin read|walk|works|doings|steady|speeds|apron|idle|meets|talks|reach|climb|between|cost|fight PICTURES_A_SECOND
+//     run motion.bin read|walk|acts|works|doings|steady|speeds|apron|idle|meets|talks|reach|climb|between|cost|fight PICTURES_A_SECOND
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -11,6 +11,7 @@
 #include "FFDoings.h"
 #include "FFPersonPose.h"
 #include "FFShed.h"
+#include "FFToolArm.h"
 
 using namespace FFPerson;
 
@@ -125,6 +126,92 @@ static int Walked(const Moves& M, float Rate)
 	return 0;
 }
 
+/// Every single act, standing and while walking, and up onto a horse and down again: nothing jumps, legs walk on.
+static int Acted(const Moves& M, float Rate)
+{
+	Watch One(M, 7, Rate);
+	float Fast = 0, Seat = 1.3f, Hips = 9, Raised = 0;
+	int Walking = 0, Stepping = 0;
+	std::vector<Vec> Was;
+	// Hands in the world, where a jump would be seen.
+	const auto Hands_ = [&]
+	{
+		const Place Here{Yawed(One.S.Yaw), {float(One.S.X - 1769.6), float(One.S.Y), float(One.S.Z - 2040)}};
+		std::vector<Vec> At;
+		for (int Side = 0; Side < 2; ++Side) { At.push_back(Here * One.Body.Now[M.Arm[Side][Wrist]].P); }
+		return At;
+	};
+	const auto Jumps = [&]
+	{
+		const std::vector<Vec> At = Hands_();
+		for (size_t Side = 0; !Was.empty() && Side < 2; ++Side) { Fast = std::max(Fast, (At[Side] - Was[Side]).Length() / One.S.Seconds); }
+		Was = At;
+	};
+	const auto Go = [&](float Seconds, float Forward)
+	{
+		for (float T = 0; T < Seconds - 1e-4f; T += One.S.Seconds)
+		{
+			One.S.For += One.S.What == Does::Nothing ? 0 : One.S.Seconds;
+			One.Go(Forward);
+			// Walking, the body moves on by itself.
+			if (Forward == 0) { Jumps(); }
+			else { Was.clear(); }
+			if (Forward > 0 && One.S.What != Does::Nothing) { ++Walking; Stepping += !One.Body.Planted(0) || !One.Body.Planted(1); }
+		}
+	};
+	One.S.X = 1769.6;
+	One.S.Z = 2040;
+	Go(1, 0);
+	for (uint32_t I = uint32_t(Does::Opening); I < uint32_t(Does::Many); ++I)
+	{
+		const Does What = Does(I);
+		if (What == Does::Mounting || What == Does::Dismounting) { continue; }
+		for (const float Speed : {0.f, 1.4f})
+		{
+			One.S.What = What;
+			One.S.For = 0;
+			Go(Takes(What), Speed);
+			One.S.What = Does::Nothing;
+			Go(0.7f, Speed);
+			Go(0.8f, 0);
+		}
+	}
+	const float Slides = Watch::At(One.Slides, 1), Limbs = One.Limbs, Knees = One.Knees;
+	// Onto a horse that stands 0.8 m to the right, and off it again.
+	One.S.X -= 0.8;
+	One.S.FromX = 0.8;
+	One.S.Seat = Seat;
+	One.S.What = Does::Mounting;
+	One.S.For = 0;
+	const int Pelvic = M.KeyBone[Pelvis];
+	One.Go(0);
+	const float Starts = std::abs(One.Body.Now[Pelvic].P.X - 0.8f);
+	Was.clear(); // on the way there the pose is put anew
+	for (float T = 0; T < Takes(Does::Mounting) + 0.3f; T += One.S.Seconds)
+	{
+		One.S.For += One.S.Seconds;
+		One.Go(0);
+		Jumps();
+		Hips = std::min(Hips, One.Body.Now[Pelvic].P.Y);
+		Raised = std::max(Raised, One.Body.Now[Pelvic].P.Y);
+	}
+	const float Sits = std::abs(One.Body.Now[Pelvic].P.Y - Seat) + std::abs(One.Body.Now[Pelvic].P.X);
+	One.S.What = Does::Nothing;
+	Go(0.5f, 0);
+	One.S.Seat = 0;
+	One.S.X += 0.8;
+	One.S.FromX = -0.8;
+	One.S.What = Does::Dismounting;
+	One.S.For = 0;
+	One.Go(0);
+	Jumps();
+	const float Still = One.Body.Now[Pelvic].P.Y;
+	Go(Takes(Does::Dismounting) + 0.5f, 0);
+	std::printf("{\"slide\": %f, \"limbs\": %f, \"knees\": %f, \"fast\": %f, \"stepping\": %f, \"starts\": %f, \"low\": %f, \"raised\": %f, \"sits\": %f, \"still\": %f, \"down\": %f}\n",
+		Slides, Limbs, Knees, Fast, float(Stepping) / float(Walking), Starts, Hips, Raised, Sits, Still, One.Body.Now[Pelvic].P.Y);
+	return 0;
+}
+
 /// Two people watch the same blows with different picture rates, and one of them came late.
 static int Worked(const Moves& M, float Rate)
 {
@@ -182,6 +269,18 @@ static int ToldWell()
 	const Does Chops = Told(Is, 5.25).What;
 	Is.doing = FF_MINING;
 	if (Chops != Does::Chopping || Told(Is, 5.25).What != Does::Mining) { return 25; }
+	const std::pair<uint32_t, Does> Said[] = {{FF_CLIMBING, Does::Climbing}, {FF_OPENING, Does::Opening}, {FF_SWITCHING, Does::Switching},
+		{FF_HANDLING, Does::Handling}, {FF_EATING, Does::Eating}, {FF_DRINKING, Does::Drinking}, {FF_TENDING, Does::Treating},
+		{FF_MOUNTING, Does::Mounting}, {FF_DISMOUNTING, Does::Dismounting}, {FF_STOOPING, Does::Stooping}, {FF_DRESSING, Does::Dressing},
+		{FF_UNSHEATHING, Does::Unsheathing}, {FF_SHEATHING, Does::Sheathing}, {FF_WHISTLING, Does::Whistling}, {FF_SMITHING, Does::Smithing}};
+	for (const auto& [Number, Means] : Said)
+	{
+		Is.doing = Number;
+		const Work Read_ = Told(Is, 5.25);
+		if (Read_.What != Means || Read_.Gesture != Shows::Nothing) { return 26; }
+	}
+	Is.doing = FF_POINTS;
+	if (Told(Is, 5.25).What != Does::Nothing || Told(Is, 5.25).Gesture != Shows::Points) { return 27; }
 	Is.doing = 1000;
 	if (Told(Is, 5.25).What != Does::Nothing) { return 23; }
 	return std::abs(LooksUp(-45.0f) + Pi / 4) < 1e-5f ? 0 : 24;
@@ -769,6 +868,80 @@ static int PlatesFall(const Moves& M)
 	return F.Plates[0] == 2 && F.Plates[1] == 1 && F.Plates[2] == 3 ? 0 : Wrong("is told wrongly", 0);
 }
 
+/// How near two pieces of line come to each other.
+static float Apart(Vec A, Vec B, Vec C, Vec D)
+{
+	float Least = 9;
+	for (int I = 0; I <= 24; ++I)
+	{
+		const Vec P = A.To(B, I / 24.f), Along = D - C;
+		Least = std::min(Least, (P - C - Along * Clamp((P - C).Dot(Along) / Along.Dot(Along), 0, 1)).Length());
+	}
+	return Least;
+}
+
+/// The arm on the back: its links hold together, nothing jumps, no link goes through the head, and it gets where it should.
+static int ArmReaches()
+{
+	const auto Wrong = [](const char* What, int Tool, int Target, float By) { std::fprintf(stderr, "the tool arm %s (tool %d, target %d, %f)\n", What, Tool, Target, By); return 1; };
+	const Vec Targets[] = {{0, 1.2f, 0.5f}, {-0.4f, 1.0f, 0.4f}, {0.3f, 1.4f, 0.6f}, {-0.2f, 1.9f, 0.5f}, {-0.6f, 1.5f, 0.2f}, {0, 2.1f, 0.3f}};
+	for (const float Rate : {24.f, 60.f, 144.f})
+	{
+		for (int Tool = 1; Tool < int(ArmTool::Many); ++Tool)
+		{
+			for (int Which = 0; Which < 6; ++Which)
+			{
+				const bool bHook = Tool == int(ArmTool::Hook);
+				const Vec Target = bHook ? ToolArm::Shoulder + (Targets[Which] - ToolArm::Shoulder).Unit() * 9 : Targets[Which];
+				ToolArm Arm;
+				Place Was[ToolArm::Pieces];
+				float Nearest = 9;
+				for (int I = 0; I < int(5 * Rate); ++I)
+				{
+					const float T = I / Rate;
+					const ArmDoes Does = T < 0.3f ? ArmDoes::Rests : T < 1.3f ? ArmDoes::Reaches : T < 2.4f ? ArmDoes::Holds : ArmDoes::ComesBack;
+					const Place Back{Yawed(0.4f * T), {0.3f * T, 0, 1.0f * T}}; // they turn and walk meanwhile
+					const Vec There = Back * Target;
+					Arm.Step(Back, ArmTool(Tool), Does, There, I == 0, false, 1 / Rate);
+					const Vec Elbow = Arm.At[ToolArm::Upper] * (Up * ToolArm::UpperLong), Wrist = Arm.At[ToolArm::Fore] * (Up * ToolArm::ForeLong);
+					if ((Elbow - Arm.At[ToolArm::Fore].P).Length() > 2e-3f) { return Wrong("comes apart at the elbow", Tool, Which, T); }
+					const Vec End = bHook ? Arm.At[ToolArm::Moving].P : Arm.At[ToolArm::Tip].P;
+					if ((Wrist - End).Length() > 0.014f) { return Wrong("comes apart at the wrist", Tool, Which, T); }
+					if ((Back * ToolArm::Shoulder - Arm.At[ToolArm::Upper].P).Length() > 1e-3f) { return Wrong("comes off its frame", Tool, Which, T); }
+					if (I)
+					{
+						for (int P = 0; P < ToolArm::Tip; ++P)
+						{
+							const float Turned = Between(Arm.At[P].R, Was[P].R) * Rate;
+							if (Turned > 36) { return Wrong("whips round (radians a second)", Tool, Which, Turned); }
+						}
+					}
+					std::copy(std::begin(Arm.At), std::end(Arm.At), Was);
+					const Vec Neck = Back * Vec{0, 1.60f, 0.0f}, Crown = Back * Vec{0, 1.72f, 0.02f};
+					for (const auto& [A, B] : {std::pair{Arm.At[ToolArm::Upper].P, Elbow}, std::pair{Elbow, Wrist}, std::pair{Wrist, Arm.At[ToolArm::Tip] * (Up * (bHook ? 0.f : 0.12f))}})
+					{
+						Nearest = std::min(Nearest, Apart(A, B, Neck, Crown));
+					}
+					if (T > 1.2f && T < 1.3f && !bHook && Target.X < 0.1f) // on the left it only points at it
+					{
+						const float Off = (Arm.At[ToolArm::Tip] * (Up * (Tool == int(ArmTool::Claw) ? 0.125f : 0.24f)) - There).Length();
+						const float Least = std::max(0.f, (Target - ToolArm::Shoulder).Length() - ToolArm::Longest - (Tool == int(ArmTool::Claw) ? 0.125f : 0.24f));
+						if (Off > Least + 0.02f) { return Wrong("misses (metres)", Tool, Which, Off - Least); }
+					}
+					if (T > 2.2f && T < 2.4f && bHook && (Arm.At[ToolArm::Tip].P - There).Length() > 0.05f) { return Wrong("doesn't bring the hook there", Tool, Which, (Arm.At[ToolArm::Tip].P - There).Length()); }
+				}
+				if (Nearest < 0.145f) { return Wrong("goes through the head", Tool, Which, Nearest); }
+				if (Arm.Out > 0.01f || Arm.Cable > 0) { return Wrong("isn't folded again", Tool, Which, Arm.Out); }
+			}
+		}
+	}
+	// What the library says, or an older one doesn't.
+	struct { uint8_t arm = 2, arm_does = 1; FfPos arm_at{1500, 2500, -500}; int32_t arm_carries = 7; } Told;
+	struct { int player = 0; } Older;
+	const ArmWork Now = ArmOf(Told);
+	return Now.Tool == ArmTool::Claw && Now.Does == ArmDoes::Reaches && Now.At[0] == 1.5 && Now.At[2] == -0.5 && Now.Carries == 7 && ArmOf(Older).Tool == ArmTool::None ? 0 : Wrong("is told wrongly", 0, 0, 0);
+}
+
 int main(int Count, char** Args)
 {
 	if (Count < 4) { return 1; }
@@ -780,6 +953,7 @@ int main(int Count, char** Args)
 	const float Rate = float(std::atof(Args[3]));
 	if (!std::strcmp(Args[2], "fight")) { return Fought(M, Rate); }
 	if (!std::strcmp(Args[2], "walk")) { return Walked(M, Rate); }
+	if (!std::strcmp(Args[2], "acts")) { return Acted(M, Rate); }
 	if (!std::strcmp(Args[2], "works")) { return Worked(M, Rate); }
 	if (!std::strcmp(Args[2], "steady")) { return Steady(M, Rate); }
 	if (!std::strcmp(Args[2], "speeds")) { return Sped(M, Rate); }
@@ -797,6 +971,7 @@ int main(int Count, char** Args)
 	if (!std::strcmp(Args[2], "between")) { return BetweenPoses(M, Rate); }
 	if (!std::strcmp(Args[2], "cost")) { return Cost(M, Rate); }
 	if (!std::strcmp(Args[2], "shed")) { return PlatesFall(M); }
+	if (!std::strcmp(Args[2], "arm")) { return ArmReaches(); }
 	if (std::strcmp(Args[2], "doings")) { return 0; }
 	return ToldWell();
 }

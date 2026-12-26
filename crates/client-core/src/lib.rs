@@ -665,6 +665,28 @@ impl Client {
         self.view.me()
     }
 
+    /// The ladder that we hold on to.
+    pub fn own_ladder(&self) -> Option<EntityId> {
+        let me = self.me();
+        (me.riding.is_none() && me.on_ground).then(|| self.ladder(me.pos))?
+    }
+
+    /// The ladder that somebody else holds on to.
+    pub fn ladder_of(&self, other: &Other) -> Option<EntityId> {
+        let [x, y, z] = other.feet;
+        let rides = || self.vehicles().iter().any(|v| v.rider == Some(other.player));
+        (!other.moving.has(Moving::IN_AIR))
+            .then(|| self.ladder(Pos::new(x as i32, y as i32, z as i32)))
+            .flatten()
+            .filter(|_| !rides())
+    }
+
+    fn ladder(&self, pos: Pos) -> Option<EntityId> {
+        let (building, land): (_, &Map) = (self.building(), self.land());
+        let at = ff_players::on_ladder(pos, land, building)?;
+        building.blocks_near(&at).find(|e| building.solid(*e) == Some(at))
+    }
+
     /// The other bodies in sight, a moment ago, so that they move smoothly.
     pub fn others(&self) -> &[Other] {
         &self.view.others
