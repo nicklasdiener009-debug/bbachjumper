@@ -1,5 +1,6 @@
 //! Makes samples from the text of a sound: struck bodies, ringing, noise, grains, creaking, calls. The only recordings are the notes of instruments.
 
+use crate::throat::{air, throat};
 use crate::{tapes, Dice, RATE};
 use serde_json::Value;
 use std::f32::consts::TAU;
@@ -27,6 +28,10 @@ pub fn make(text: &Value, seed: u64, take: u64) -> Result<Vec<f32>, String> {
         all.iter_mut().zip(one).for_each(|(a, x)| *a += x * amp);
     }
     if !looped {
+        let wet = number(text, "air", 0.0);
+        if wet > 0.0 {
+            air(&mut all, wet, &mut same);
+        }
         let end = (RATE / 80).min(length);
         for i in 0..end {
             all[length - 1 - i] *= i as f32 / end as f32;
@@ -65,6 +70,9 @@ fn draw(layer: &Value, length: usize, looped: bool, dice: &mut Dice, same: &mut 
     }
     if let Some(notes) = layer["call"].as_array() {
         return call(layer, notes, length, dice);
+    }
+    if let Some(notes) = layer["throat"].as_array() {
+        return throat(layer, notes, length, dice);
     }
     if let Some(instrument) = layer["play"].as_str() {
         return played(layer, instrument, length, dice);
@@ -230,6 +238,8 @@ fn call(layer: &Value, notes: &[Value], length: usize, dice: &mut Dice) -> Resul
     let (rough, shake) = (number(layer, "rough", 0.0), pair(&layer["shake"]).unwrap_or([0.0, 0.0]));
     let detune = number(layer, "detune", 0.03);
     let (skip, wander) = (number(layer, "skip", 0.0), number(layer, "wander", 0.0));
+    // A bird's note rolls and rattles, each in its own way: `[slowest, fastest, share of the pitch]`.
+    let trill = [0, 1, 2].map(|n| layer["trill"][n].as_f64().unwrap_or(0.0) as f32);
     let whole = dice.between(1.0 - detune, 1.0 + detune);
     let mut out = vec![0.0; length];
     for note in notes {
@@ -241,19 +251,27 @@ fn call(layer: &Value, notes: &[Value], length: usize, dice: &mut Dice) -> Resul
             continue;
         }
         let (mut turn, mut breath) = (0.0, 0.0);
+        // Some notes stay clear.
+        let rolls = if trill[2] > 0.0 && dice.share() < 0.75 {
+            [dice.between(trill[0], trill[1]), trill[2] * dice.between(0.4, 1.0)]
+        } else {
+            [0.0, 0.0]
+        };
         let from = (start * RATE as f32) as usize;
         for (i, x) in out.iter_mut().skip(from).enumerate().take((lasts * RATE as f32) as usize) {
             let t = i as f32 / RATE as f32;
             let share = t / lasts;
             breath += (dice.bell() - breath) * 0.02;
-            let wave = 1.0 + shake[1] * (TAU * shake[0] * t).sin() + rough * breath;
+            let roll = (TAU * rolls[0] * t).sin();
+            let wave = 1.0 + shake[1] * (TAU * shake[0] * t).sin() + rough * breath + rolls[1] * roll;
             turn = (turn + first * (last / first).powf(share) * own * wave / RATE as f32).fract();
             let shape = (share / 0.15).min(1.0) * ((1.0 - share) / 0.35).min(1.0);
             let mut y = (TAU * turn).sin();
             for (n, v) in voice.iter().enumerate() {
                 y += v * (TAU * turn * (n + 2) as f32).sin();
             }
-            *x += amp * shape * shape * y * (1.0 + rough * 4.0 * breath);
+            let pulse = 1.0 - 4.0 * rolls[1].min(0.15) * (1.0 + roll);
+            *x += amp * shape * shape * pulse * y * (1.0 + rough * 4.0 * breath);
         }
     }
     Ok(out)
