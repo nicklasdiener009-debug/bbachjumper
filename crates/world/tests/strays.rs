@@ -262,6 +262,8 @@ fn it_is_back_at_its_post_and_whole_when_the_morning_has_come() {
 fn a_guard_that_strays_have_wounded_starts_a_raid_whole() {
     let (mut g, bo) = night(&[
         ("stray_every_seconds", 1),
+        // Wolves have their own tests, and would take turns with the stray here.
+        ("wolf_every_seconds", 0),
         ("stray_life_pct", 100),
         ("stray_blocks_of_ten", 10),
         ("stray_strike_every_steps", 30),

@@ -206,6 +206,7 @@ impl World {
         self.left.remove(&player);
         self.hours.seen.remove(&player);
         self.players.forget(player);
+        self.seasons.away.remove(&player);
         self.guests.leaving.insert(guest.trip, home);
     }
 

@@ -124,6 +124,7 @@ const WINDS_UP: u32 = 1;
 const STRIKES: u32 = 2;
 const FISTS: u32 = 4;
 const BOW: u32 = 5;
+const KEYS_SECONDS: f64 = 15.0;
 const STAVES: std::ops::RangeInclusive<u32> = 7..=9;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -169,6 +170,8 @@ pub struct FightHud {
     pub calm: bool,
     /// The life before the last blow, and when it came.
     lost: Option<(f32, f64)>,
+    /// Since when a weapon has been out, while it is.
+    armed_since: Option<f64>,
 }
 
 /// What is left of something that is shown for `life` seconds: 1 at first, then down to 0.
@@ -243,7 +246,16 @@ impl FightHud {
             let from = self.lost.filter(|(_, when)| now - when < 1.0).map_or(self.fight.life, |(life, _)| life);
             self.lost = Some((from, now));
         }
+        self.armed_since = fight.armed.then(|| self.armed_since.unwrap_or(now));
         self.fight = fight;
+    }
+
+    /// Which words say the keys, for a while after a weapon was drawn.
+    pub fn keys_hint(&self, now: f64) -> Option<&'static str> {
+        let since = self.armed_since.filter(|since| now - since < KEYS_SECONDS && !self.fight.lies)?;
+        // Bows and staves are told of by the tips.
+        let blade = self.fight.weapon != BOW && !STAVES.contains(&self.fight.weapon);
+        (blade && since <= now).then_some("fight.keys")
     }
 
     pub fn lies(&self) -> bool {

@@ -132,6 +132,8 @@ int main(int argc, char **argv) {
     CHECK((news = ffm_news(m)) != NULL && strstr(news, "menu_press") != NULL && ffm_news(m) == NULL);
     CHECK(ffm_pressed(m, "Escape") == 0 && ffm_pressed(m, NULL) == 0);
     CHECK(ffm_pressed(m, "LeftShift") == 1 && ffm_pressed(m, "LeftShift") == 0);
+    ffm_pad(m, 1);
+    ffm_pad(m, 0);
     CHECK(ffm_change_key(m, "bag") == 1 && ffm_change_key(m, "jump") == 0);
     CHECK(rest(m) != NULL);
     news = ffm_news(m);

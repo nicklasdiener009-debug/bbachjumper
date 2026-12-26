@@ -20,6 +20,12 @@ without it. `FfFrame.moving` says how the own player moves. Reins, oars and lyin
 Crouching: `PlayerCommand::Creep` (left Alt, or the right stick pressed), `Input::crouch`, `FF_CROUCHES` in `FfBody.moving`,
 `Seen::bCrouches` for the pose, `CROUCH_M` for the own eyes. A crouched body is as tall as before for walls and blows.
 
+Acts: every single act has its own clip (`ACTS` in `characters/person/src/moves.py`, `motion.py` writes them); how long each
+takes and how far the own arms are lifted stands in `FFMoves.h` (`Takes`, `ActBelow`), as `Doing::takes` of the protocol.
+Getting on and off a horse is made by `PersonPose::Swung`, not by a clip. `people_test/run.cpp` in mode `acts` measures feet,
+knees and jumps of the hands. Not yet seen in Unreal. Open: the own camera still jumps on getting on and off; bread and mug
+stand for all food and drink; there is no anvil of its own.
+
 Horses: `horse.py` makes both models. `FFHorses.h` in `FFLink` passes their places from `FFFactory` to `FFAnimals` and the
 height of the saddle on to the rider in `FFPeople`.
 

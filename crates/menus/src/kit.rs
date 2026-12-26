@@ -47,6 +47,8 @@ pub struct Kit {
     pub clicked: std::cell::Cell<bool>,
     /// What the player asked to have made by hand and has not got yet, the one under work first.
     pub making: Vec<Making>,
+    /// A controller is in use: its button is shown where a key would be.
+    pub pad: bool,
     /// What is written on the key that uses things.
     pub use_key: String,
     /// The room beside the title of the last window, for the tabs.
@@ -114,6 +116,11 @@ impl Kit {
     }
 
     // Words
+
+    /// "Version 0.1.0": the number that players name when something is wrong.
+    pub fn version(&self) -> String {
+        self.words.with("kit.version", &[("n", env!("CARGO_PKG_VERSION"))])
+    }
 
     /// Words that wrap at the edge.
     pub fn text(&self, ui: &mut Ui, words: impl Into<String>, size: f32, colour: Color32, weight: Weight) -> Response {

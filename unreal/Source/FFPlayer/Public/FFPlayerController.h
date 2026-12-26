@@ -153,6 +153,8 @@ private:
 	bool bTalks = false;
 	FFFAct Script;
 	double ActTime = 0.0;
+	/// Where the script's first walk to a place began, in metres: east, north.
+	TOptional<FVector2D> ActFrom;
 	/// The foot of the tree the script goes to, in metres: east, up, north. And how thick it is.
 	TOptional<FVector> Tree;
 	double TreeWide = 0.0;
