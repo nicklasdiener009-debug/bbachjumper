@@ -115,11 +115,13 @@ const WAGONS: u32 = 50;
 const HOUNDS: u32 = 54;
 /// What raiders did in other worlds. Only there when there is something to say.
 const DEEDS: u32 = 55;
+/// What teams made and lost, and the contests. Only there once there is something.
+const SEASONS: u32 = 71;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 49] = [
+const LAYOUTS: [(u32, u16); 50] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -169,6 +171,7 @@ const LAYOUTS: [(u32, u16); 49] = [
     (BEASTS, 1),
     (HOUNDS, 1),
     (DEEDS, 1),
+    (SEASONS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -264,6 +267,7 @@ impl World {
             !self.beasts.is_empty(),
             !self.hounds.is_empty(),
             self.has_deeds(),
+            !self.seasons.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -324,6 +328,7 @@ impl World {
             WANTS => self.expedition.as_ref().expect("round section").wants.put(out),
             WAGONS => self.expedition.as_ref().expect("round section").wagons.put(out),
             HOMECOMINGS => self.homecomings.put(out),
+            SEASONS => self.seasons.put(out),
             CALLS => self.calls.put(out),
             WHARF => {
                 self.contracts.books.put(out);
@@ -384,6 +389,7 @@ impl World {
         let beasts = parts.remove(&(BEASTS, 0));
         let hounds = parts.remove(&(HOUNDS, 0));
         let deeds = parts.remove(&(DEEDS, 0));
+        let seasons = parts.remove(&(SEASONS, 0));
         let tending = parts.remove(&(TENDING, 0));
         let calls = parts.remove(&(CALLS, 0));
         let wharf = parts.remove(&(WHARF, 0));
@@ -495,6 +501,9 @@ impl World {
         if let Some(bytes) = wants {
             let wants = read("commissions", bytes, names, Wire::get)?;
             world.expedition.as_mut().ok_or("commissions without a round")?.wants = wants;
+        }
+        if let Some(bytes) = seasons {
+            world.seasons = read("seasons", bytes, names, Wire::get)?;
         }
         if let Some(bytes) = homecomings {
             world.homecomings = read("homecomings", bytes, names, Wire::get)?;
@@ -684,6 +693,7 @@ impl World {
             return Err("marks: they don't fit to the rest".into());
         }
         self.finds_fit()?;
+        self.seasons_fit()?;
         self.hunts_fit()?;
         self.calls_fit()?;
         let standing = self.players.all().filter(|(_, p)| !p.here && !p.put_away).map(|(id, _)| id);

@@ -521,7 +521,7 @@ const PLACES: [(usize, u8, u8); 8] =
 
 impl Look {
     /// How long each list of choices is: skin, without the cap, dye of the clothes, face, build, hair, its colour, beard.
-    pub const CHOICES: [u8; 8] = [5, 2, 6, 5, 3, 5, 5, 4];
+    pub const CHOICES: [u8; 8] = [5, 2, 7, 5, 3, 5, 5, 4];
 
     /// Each a place in its list, in the order of `CHOICES`.
     pub fn choices(self) -> [u8; 8] {

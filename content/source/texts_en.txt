@@ -359,6 +359,9 @@ structure.weather_vane.description | A wheel and an arrow that always look for t
 structure.fountain.description | Water that turns no wheel and drives nothing. That is the point of it.
 structure.brazier.description | A basket of embers to stand around. Strays stay out of its light at night.
 structure.bedroll.description | Whoever is struck down can wake beside it, instead of where the team began. Lay it where you work.
+structure.champions_banner.description | Gold thread on dark cloth. It hangs only where a season was won.
+structure.laurel_arch.description | Walk under it, and remember the season your wheels turned fastest.
+structure.victory_column.description | The tallest thing a team can raise without needing it for anything.
 structure.banner.description | Your colours, where visitors can see them.
 structure.pennant_line.description | Small flags on a rope. Nobody needs it, and everybody likes it.
 structure.rail_fence.description | Keeps paths apart from places where things swing.

@@ -376,6 +376,7 @@ PIECES = {
     **{name: _keepsake(name) for name in ("keepsake_house", "fountain", "street_clock", "founders_statue", "great_orrery")},
     "hand_cart": _decor("more", "hand_cart"), "vine_trellis": _decor("more", "vine_trellis"), "sundial": _decor("more", "sundial"),
     "weather_vane": _decor("more", "weather_vane"),
+    **{name: _decor("more", name) for name in ("champions_banner", "laurel_arch", "victory_column")},
     "fire_stack": fire_stack, "sounding_stake": sounding_stake,
     "stone_belt_wall": _wall_belt_stone, "timber_belt_wall": _wall_belt_timber,
     "stone_belt_floor": lambda: _floor(True), "plank_belt_floor": lambda: _floor(False),

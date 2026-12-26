@@ -1423,7 +1423,12 @@ impl FfClient {
                 Event::Noticed { .. } | Event::Felled { .. } => return,
                 Event::Danger { level, hunted } => (new.what, new.amount, new.item) = (87, level.into(), hunted.into()),
                 // The screens show it.
-                Event::BroughtHome { .. } | Event::WagonsSetOut {} | Event::FloodRises { .. } => return,
+                Event::BroughtHome { .. }
+                | Event::WagonsSetOut {}
+                | Event::FloodRises { .. }
+                | Event::WhileAway { .. }
+                | Event::Contest { .. }
+                | Event::ContestWon { .. } => return,
                 Event::Ranked { branch, rank } => (new.what, new.amount, new.item) = (101, rank.into(), branch.into()),
                 Event::SkillUsed { by, skill, rest, .. } => {
                     (new.what, new.player, new.item, new.amount) = (107, by.0, skill.into(), rest.into())

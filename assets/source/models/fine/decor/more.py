@@ -253,6 +253,53 @@ def hand_cart(x, y):
         sack((.12, -.06, .58), .38, -.3, "linen", seed=5)
 
 
+# The three prizes of the season contests: seen nowhere else, so each shows brass where the others have bronze.
+
+def champions_banner(x, y):
+    """Two posts and between them a long dark cloth with a gold hem and the team's mark, under a row of gears."""
+    with placed((x, y, 0)):
+        for s in (-1, 1):
+            post(s * .66, 0, 0, 4.7, .14, stone=.24)
+            lathe("brass", [(0, 0), (.09, .02), (.05, .10), (.09, .18), (0, .34)], (s * .66, 0, 4.7), sides=12)
+        rod("oak_dark", (-.72, -.05, 4.45), (.72, -.05, 4.45), .045, 14)
+        low, fold = cloth(1.0, 4.36, 2.6, .55, -.09, "leather")
+        for s in (-1, 1):                                # gold hems
+            line = [(px, fold(px, z) - .008, z) for px, z in [(s * .46, 4.32 + (low(s * .46) + .06 - 4.32) * j / 12) for j in range(13)]]
+            line += [(px, fold(px, low(px) + .06) - .008, low(px) + .06) for px in (s * .46 * (1 - i / 8) for i in range(1, 9))]
+            sweep("brass", line, circle(.016, 6))
+        emblem(3.25, -.095, -1)
+        for i, size in enumerate((.11, .17, .11)):
+            gear("brass", 14, size - .02, size, ((i - 1) * .34, -.05, 4.66), X90, spokes=5, bore=.02)
+
+
+def laurel_arch(x, y):
+    """A round arch of cut stone wound with leaves, wide enough to walk through, with a brass gear at its crown."""
+    with placed((x, y, 0)):
+        for s in (-1, 1):
+            box("stone_cut", (.62, .80, .30), (s * 2.14, 0, .15), edge=.03)
+            box("stone_cut", (.44, .60, 2.5), (s * 2.14, 0, 1.55), edge=.025)
+            box("stone_cut", (.56, .74, .18), (s * 2.14, 0, 2.89), edge=.02)
+        arc = [(2.14 * math.cos(pi * i / 24), 0, 2.95 + 1.45 * math.sin(pi * i / 24)) for i in range(25)]
+        sweep("stone_cut", arc, [(-.18, -.26), (.18, -.26), (.18, .26), (-.18, .26)])
+        for n, (px, _, pz) in enumerate(arc[1:-1]):
+            leaves(px, -.24, pz + .06, .19, 70, n)
+            leaves(px, .24, pz + .06, .19, 70, n + 40)
+        gear("brass", 24, .30, .36, (0, -.34, 4.38), X90, spokes=8, bore=.06, hub=.11)
+
+
+def victory_column(x, y):
+    """A tall eight-sided column on three steps, ringed with leaves in brass, a great gear and a point at its head."""
+    with placed((x, y, 0)):
+        for n, wide in enumerate((1.08, .86, .64)):
+            lathe("stone_cut", [(0, n * .22), (wide, n * .22), (wide, n * .22 + .22), (0, n * .22 + .22)], sides=8, edge=.02)
+        lathe("stone_cut", [(0, .66), (.46, .66), (.40, 1.20), (.34, 1.30), (.26, 5.80), (.34, 5.95), (.46, 6.10), (.46, 6.30), (0, 6.30)], sides=8, edge=.016)
+        for z, r in ((1.55, .34), (3.5, .30), (5.45, .27)):
+            lathe("brass", [(r, z - .07), (r + .06, z), (r, z + .07)], sides=32)
+        lathe("brass", [(0, 6.30), (.24, 6.30), (.10, 6.55), (.07, 6.75), (0, 6.75)], sides=16)
+        gear("brass", 32, .48, .56, (0, 0, 7.00), X90, spokes=8, bore=.07, hub=.14)
+        lathe("brass", [(0, 7.45), (.07, 7.47), (0, 7.60)], sides=12)
+
+
 def make():
     for f, x in zip((banner, pennants, weather_vane, sundial), (-4.8, -1.9, 1.3, 3.8)):
         f(x, 3.6)

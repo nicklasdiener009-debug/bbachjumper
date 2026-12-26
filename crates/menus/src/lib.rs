@@ -311,6 +311,8 @@ pub struct Menus {
     machine: Machine,
     bag: Bag,
     stage: Stage,
+    /// How the season's contest stands, as last heard; null while none runs.
+    contest: Value,
     contract: Contract,
     guild: Guild,
     team: Team,
@@ -393,6 +395,7 @@ impl Menus {
             machine: Machine::default(),
             bag: Bag::default(),
             stage: Stage::default(),
+            contest: Value::Null,
             contract: Contract::default(),
             guild: Guild::default(),
             team: Team::default(),
@@ -517,9 +520,16 @@ impl Menus {
     /// Something happened. It stands in the list during play, and what can't wait also shows over an open page.
     pub fn hear(&mut self, news: &Value) {
         // More than a line can say: it has a leaf of its own.
-        if news["what"] == "brought_home" {
-            self.hud.home = Some((news.clone(), None));
+        if news["what"] == "brought_home" || news["what"] == "while_away" {
+            self.hud.tell_home(news.clone());
             return;
+        }
+        if news["what"] == "contest" {
+            self.contest = news.clone();
+            return;
+        }
+        if news["what"].as_str().is_some_and(|w| w.starts_with("contest_")) {
+            self.contest = Value::Null;
         }
         let subtitles = self.settings.get("subtitles").and_then(Value::as_f64) == Some(1.0);
         if !subtitles && news["what"].as_str().is_some_and(|w| w.starts_with("caption_")) {
@@ -756,13 +766,13 @@ impl Menus {
             Some(Screen::Build) => self.build.show(ui, &self.kit),
             Some(Screen::Machine(_)) => self.machine.show(ui, &self.kit, &self.record),
             Some(Screen::Bag | Screen::Chest(_)) => self.bag.show(ui, &self.kit),
-            Some(Screen::Stage) => self.stage.show(ui, &self.kit),
+            Some(Screen::Stage) => self.stage.show(ui, &self.kit, &self.contest),
             Some(Screen::Contract) => self.contract.show(ui, &self.kit),
             Some(Screen::Team) => self.team.show(ui, &self.kit),
             Some(Screen::Guild) => self.guild.show(ui, &self.kit),
             Some(Screen::Health) => self.health.show(ui, &self.kit),
             Some(Screen::Gear) => self.gear.show(ui, &self.kit),
-            Some(Screen::Character) => self.character.show(ui, &self.kit),
+            Some(Screen::Character) => self.character.show(ui, &self.kit, self.contest["won"].as_u64() > Some(0)),
             Some(Screen::Trades) => self.trades.show(ui, &self.kit),
             Some(Screen::Skills) => {
                 let key = self.names.get("use_skill").map_or("I", |k| k);

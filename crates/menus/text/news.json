@@ -5,6 +5,8 @@
 	"news.joined": "{name} joined",
 	"news.left": "{name} left",
 	"news.crafted": "Made {n} × {name}",
+	"news.contest_ours": "Your team won the season's contest.",
+	"news.contest_theirs": "Another team won the season's contest.",
 	"news.unlocked": "Discovered: {name}",
 	"news.stage": "New stage: {name}",
 	"news.finished": "Seven minutes later it's noon. The great clock runs.",

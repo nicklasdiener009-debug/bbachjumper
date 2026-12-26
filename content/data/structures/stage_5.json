@@ -1,0 +1,5 @@
+[
+  {"id": "champions_banner", "name": "Champion's Banner", "stage": "heavens", "kind": "decoration", "size_cm": [160, 520, 60], "build_cost": [{"item": "timber_beam", "amount": 2}, {"item": "linen_cloth", "amount": 3}, {"item": "bronze_bar", "amount": 4}], "health": 200},
+  {"id": "laurel_arch", "name": "Laurel Arch", "stage": "heavens", "kind": "decoration", "size_cm": [520, 480, 100], "build_cost": [{"item": "cut_stone", "amount": 40}, {"item": "bronze_bar", "amount": 12}], "health": 900},
+  {"id": "victory_column", "name": "Victory Column", "stage": "heavens", "kind": "decoration", "size_cm": [220, 760, 220], "build_cost": [{"item": "cut_stone", "amount": 60}, {"item": "bronze_bar", "amount": 20}, {"item": "marble_statue", "amount": 1}], "health": 1500}
+]
