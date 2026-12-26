@@ -69,6 +69,9 @@ fine_mace | hammer | Steel flanges are fitted round the head.
 fine_dagger | hammer | A short blade is forged and gripped in leather.
 fine_bow | cut | A stave is shaved to shape, gripped and strung.
 fine_shield | fit | Boards are glued, faced with leather and bound with steel.
+repeating_crossbow | fit | A stock takes a steel bow, a coiled spring and a little ratchet.
+spring_gauntlet | fit | Springs are seated along the arm of a steel glove.
+sprint_greaves | fit | Springs are set behind the heels of two steel greaves.
 gale_staff | fit | A beam is shaved into a staff and its head filled with casting salt.
 frost_staff | fit | Copper is bent into a cold crown and filled with casting salt.
 ember_staff | fit | An iron basket is set on the staff and filled with casting salt.

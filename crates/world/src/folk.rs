@@ -43,12 +43,20 @@ impl World {
         let fare = folk.into_iter().flat_map(|f| [f.meal, f.drink]).filter(|f| self.fare_left(*f) > 0).flatten();
         let fare = fare.filter_map(|(item, _)| Some(&self.content.fare(item)?.knack));
         let skills = self.skills_of(player).map(|s| &s.knack);
-        trades.chain(fare).chain(skills).fold(Knack::default(), |all, one| all.and(one))
+        let mut all = trades.chain(fare).chain(skills).fold(Knack::default(), |all, one| all.and(one));
+        all.walk_pct = all.walk_pct * self.feet_pct(player) / 100;
+        all
+    }
+
+    /// What is on their feet makes somebody walk faster, in percent.
+    fn feet_pct(&self, player: PlayerId) -> u32 {
+        let piece = self.fights.kits.on(player, 5).and_then(|tag| self.fights.tagged(player, tag));
+        piece.map_or(100, |n| self.content.spring_run_pct(&self.as_worn(&self.pieces(player)[n])))
     }
 
     /// Everybody whose knack may differ from the usual.
     pub(crate) fn knacked(&self) -> BTreeSet<PlayerId> {
-        self.folk.keys().chain(self.learners.keys()).copied().collect()
+        self.folk.keys().chain(self.learners.keys()).chain(self.fights.kits.of.keys()).copied().collect()
     }
 
     /// Makes the bag as large as these trades and skills say.
@@ -112,6 +120,11 @@ impl World {
         for (player, k) in paces {
             self.players.set_pace(player, Pace { walk: k.walk_pct, hand: k.hand_pct, gather: k.gather_pct });
         }
+    }
+
+    pub(crate) fn set_pace(&mut self, player: PlayerId) {
+        let k = self.knack(player);
+        self.players.set_pace(player, Pace { walk: k.walk_pct, hand: k.hand_pct, gather: k.gather_pct });
     }
 
     /// The players here who tend others faster than usual, by how much.

@@ -24,7 +24,7 @@ use crate::{Fights, Piece, World};
 use ff_api::{Audience, Event, GearAct, GearSign, PlayerId, Refusal, TeamId};
 use ff_base::{wire_struct, STEPS_PER_SECOND};
 use ff_combat::{armour_item, base_names, fine_item, make_of, plies_of, Gear, Tuned};
-use ff_content::{Content, Does, ItemId, Season, Stat, Sum, When, While, Worn, PLACES, WHILES};
+use ff_content::{Ability, Content, Does, ItemId, Season, Sprung, Stat, Sum, When, While, Worn, PLACES, WHILES};
 use std::collections::BTreeMap;
 
 /// The world looks so often at what is so with everybody, in steps.
@@ -49,6 +49,8 @@ wire_struct! {
         pub rests: BTreeMap<(u8, u8), u64>,
         pub winds: Option<wind::Winding>,
         pub arm: arm::Arm,
+        /// The step at which each wound spring loses its next turn, by the tag of its piece.
+        pub springs: BTreeMap<u16, u64>,
     }
 }
 
@@ -114,6 +116,8 @@ impl Fights {
                 && kit.now >> WHILES.len() == 0
                 && kit.walked <= step
                 && kit.rests.values().all(|until| *until <= longest)
+                && kit.winds.is_none_or(|w| w.next <= longest)
+                && kit.springs.iter().all(|(tag, at)| *tag > 0 && *at <= step + 4 * 3600 * STEPS_PER_SECOND)
                 && kit.under.iter().all(|u| u.until <= longest && Does::from_number(u.does).is_some())
                 && kit.on.iter().all(|(place, tag)| {
                     let piece = self.tagged(*id, *tag).map(|n| &self.pieces[id][n]);
@@ -132,14 +136,19 @@ impl World {
     }
 
     pub(crate) fn gear_act(&mut self, who: Who, act: &GearAct) -> Result<(), Refusal> {
-        match act {
+        let done = match act {
             GearAct::Craft { act } => self.craft_act(who, act),
             GearAct::Keep { act } => self.keep_act(who, act),
             GearAct::Wind { act } => self.wind_act(who, act),
             GearAct::Arm { act } => self.arm_act(who, act),
             GearAct::Brew { act } => self.brew_act(who, act),
             GearAct::Cloth { act } => self.cloth_act(who, act),
+        };
+        // whatever else is done with gear takes the hands off the crank
+        if done.is_ok() && !matches!(act, GearAct::Wind { .. }) {
+            self.stop_winding(who.id);
         }
+        done
     }
 
     /// Tells what happened with somebody's gear.
@@ -268,9 +277,17 @@ impl World {
             let list: Vec<Worn> = worn.iter().map(|(_, n)| self.as_worn(&self.pieces(id)[*n])).collect();
             let sum = self.content.sum(&list, self.fights.kit(id).map_or(0, |k| k.now));
             let of = |place: usize| worn.iter().position(|(p, _)| *p == place).map(|n| &sum.each[n]);
-            let tuned = Tuned::new(&sum.stats, [of(1), of(2), of(3)]);
+            let mut tuned = Tuned::new(&sum.stats, [of(1), of(2), of(3)]);
+            // a fight has to know whether the crossbow in the hand is wound
+            if let Some((_, n)) = worn.iter().find(|(place, _)| *place == 0) {
+                if self.content.sprung(&list[0]) == Some(Sprung::Crossbow) {
+                    tuned = tuned.with_turns(self.pieces(id)[*n].works.charge);
+                }
+            }
             self.fights.sums.insert(id, (sum, tuned));
         }
+        // greaves change how fast somebody walks
+        self.set_pace(id);
         if self.fights.tuned(id) != before {
             if let Some((g, i)) = self.fights.place(id) {
                 let gear = self.fights.gear(id);
@@ -296,11 +313,16 @@ impl World {
         if by != PlayerId(0) && by != who {
             self.happens(by, When::Hit, Some(who), harm);
         }
+        // a blow breaks off winding
+        self.stop_winding(who);
         self.happens(who, When::Struck, Some(by), harm);
     }
 
     /// Something has happened that gear may act on. `other` is who struck or was struck, `harm` the life it took.
     pub(crate) fn happens(&mut self, id: PlayerId, when: When, other: Option<PlayerId>, harm: u32) {
+        if when == When::Parry && self.able(id, Ability::QuickWind) {
+            self.parry_winds(id);
+        }
         let Some((sum, _)) = self.fights.sums.get(&id) else { return };
         if sum.acts.iter().any(|(_, a)| a.when == when) {
             self.act(id, when, other, harm);

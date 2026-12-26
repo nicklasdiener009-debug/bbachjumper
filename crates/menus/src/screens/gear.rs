@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 /// The four places in the order of the core, with their names in `text/gear.json`.
 pub(super) const PLACES: [&str; 4] = ["weapon", "head", "body", "limbs"];
 /// As `ff-combat` counts them: the name here, and the one in the balance data.
-pub(super) const WEAPONS: [(&str, &str); 10] = [
+pub(super) const WEAPONS: [(&str, &str); 11] = [
     ("longsword", "weapon"),
     ("axe", "axe"),
     ("mace", "mace"),
@@ -23,6 +23,7 @@ pub(super) const WEAPONS: [(&str, &str); 10] = [
     ("gale", "gale"),
     ("frost", "frost"),
     ("ember", "ember"),
+    ("crossbow", "crossbow"),
 ];
 pub(super) const MAKES: [&str; 4] = ["work", "padded", "riveted", "plate"];
 /// What there is without making it.
@@ -128,7 +129,7 @@ impl Gear {
 
     /// "Oak Hatchet", or only "Axe" for a plain one.
     pub(super) fn name_of(&self, kit: &Kit, way: Way) -> String {
-        let weapon = WEAPONS[way.weapon as usize % 10].0;
+        let weapon = WEAPONS[way.weapon as usize % 11].0;
         let Some(parts) = way.parts else { return kit.say(&format!("gear.{weapon}")) };
         let weapon = match self.kind(way.weapon, parts).0 {
             0 => kit.say(&format!("gear.light.{weapon}")),
@@ -213,7 +214,7 @@ impl Gear {
     }
 
     fn short(kit: &Kit, place: usize, choice: u64) -> String {
-        let name = if place == 0 { WEAPONS[choice as usize % 10].0 } else { MAKES[choice as usize % 4] };
+        let name = if place == 0 { WEAPONS[choice as usize % 11].0 } else { MAKES[choice as usize % 4] };
         kit.say(&format!("gear.{name}"))
     }
 
@@ -228,7 +229,7 @@ impl Gear {
     pub(super) fn picture(&self, place: usize, choice: u64) -> String {
         match self.of(place, choice).filter(|_| place != 0 || self.made(place, choice).is_some()) {
             Some(of) => format!("item.{}", text_of(&of["item"])),
-            None if place == 0 => format!("arms.{}", WEAPONS[choice as usize % 10].0),
+            None if place == 0 => format!("arms.{}", WEAPONS[choice as usize % 11].0),
             None => FREE[place].to_owned(),
         }
     }
@@ -361,7 +362,7 @@ impl Gear {
                 Rect::from_center_size(pos2(on.center().x, inner.top() + 20.0 + size / 2.0), Vec2::splat(size));
             let plain = i == 0 && !self.fine;
             let key = if plain {
-                format!("arms.{}", WEAPONS[self.worn[0] as usize % 10].0)
+                format!("arms.{}", WEAPONS[self.worn[0] as usize % 11].0)
             } else {
                 self.picture(i, self.worn[i])
             };
@@ -540,12 +541,12 @@ impl Gear {
 
     pub(super) fn picture_of(&self, way: Way) -> String {
         let made = way.parts.and_then(|_| self.of(0, way.weapon)).map(|of| format!("item.{}", text_of(&of["item"])));
-        made.unwrap_or_else(|| format!("arms.{}", WEAPONS[way.weapon as usize % 10].0))
+        made.unwrap_or_else(|| format!("arms.{}", WEAPONS[way.weapon as usize % 11].0))
     }
 
     /// A weapon and what it does, beside what is in the hand.
     pub(super) fn describe(&self, ui: &Ui, kit: &Kit, room: Rect, way: Way, holds: Option<String>) {
-        let kind = WEAPONS[way.weapon as usize % 10].0;
+        let kind = WEAPONS[way.weapon as usize % 11].0;
         let picture = (self.picture_of(way), tint(way));
         let words = kit.say(&format!("gear.how.{kind}"));
         let of = way.parts.map(|parts| extras(kit, parts));

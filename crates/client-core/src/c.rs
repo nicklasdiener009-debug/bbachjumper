@@ -1632,6 +1632,19 @@ pub unsafe extern "C" fn ff_send(client: *mut FfClient, wish: *const FfWish) -> 
 /// # Safety
 /// See the header.
 #[no_mangle]
+pub unsafe extern "C" fn ff_gear_key(client: *mut FfClient, key: i32) -> u32 {
+    unsafe {
+        with(client, 0, |c| match key {
+            0 => c.client.wind_key(),
+            1 => c.client.loose_key(),
+            _ => 0,
+        })
+    }
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
 pub unsafe extern "C" fn ff_look_up(client: *mut FfClient, degrees: f32) -> i32 {
     unsafe { with(client, 0, |c| c.client.look_up(degrees).into()) }
 }

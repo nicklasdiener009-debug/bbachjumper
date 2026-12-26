@@ -9,11 +9,13 @@ mod caches;
 mod load;
 mod loot;
 mod season;
+mod springs;
 mod types;
 mod works;
 
 pub use loot::{Crate, Loot, Rare, Wagon, DRAWING, SURVEY_MAP};
 pub use season::{Season, Yield};
+pub use springs::{Spring, Sprung};
 pub use types::*;
 pub use works::*;
 

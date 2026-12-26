@@ -70,6 +70,9 @@ fine_mace | Fine Mace | joiner_bench 32 | 4 steel_bar, 1 timber_beam | 1 fine_ma
 fine_dagger | Fine Dagger | joiner_bench 20 | 2 steel_bar, 1 leather | 1 fine_dagger
 fine_bow | Fine Bow | joiner_bench 32 | 3 oak_log, 1 leather | 1 fine_bow
 fine_shield | Fine Shield | joiner_bench 32 | 2 steel_plate, 1 leather | 1 fine_shield
+repeating_crossbow | Repeating Crossbow | joiner_bench 40 | 3 oak_log, 6 steel_spring | 1 repeating_crossbow
+spring_gauntlet | Spring Gauntlet | joiner_bench 32 | 2 steel_plate, 6 steel_spring | 1 spring_gauntlet
+sprint_greaves | Sprint Greaves | joiner_bench 32 | 4 steel_spring, 2 leather | 1 sprint_greaves
 coke | Hard Coke | kiln 6 | 4 coal | 3 coke, 1 ~coal_tar
 = ~coal_tar | Coal Tar
 pitch | Black Pitch | boiling_vat 8 | 5 ~coal_tar | 4 pitch
