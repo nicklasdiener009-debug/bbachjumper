@@ -324,8 +324,11 @@ fn parries_wind_and_past_the_stop_may_snap() {
     t.act(b, PlayerCommand::Draw {}).unwrap();
     t.act(a, PlayerCommand::Draw {}).unwrap();
     t.run(60);
+    let ready = t.w.sections();
     let mut wound = 0;
-    for when in 0..40 {
+    // the blade is beaten away at another moment each time, until it is the right one
+    for when in (22..100).step_by(3) {
+        t.w = loaded(&t.w, &ready).unwrap();
         for n in 0..110 {
             let strikes = if n < 20 { POWER } else { 0 };
             let command = |turn, hand: (i32, i32), buttons, step| PlayerCommand::Fight {
@@ -349,5 +352,9 @@ fn parries_wind_and_past_the_stop_may_snap() {
             break;
         }
     }
-    assert!(wound > 0, "no parry wound the spring: {:?}", t.events.iter().filter(|e| matches!(e, Event::Blocked { .. })).count());
+    assert!(
+        wound > 0,
+        "no parry wound the spring: {:?}",
+        t.events.iter().filter(|e| matches!(e, Event::Blocked { .. })).count()
+    );
 }

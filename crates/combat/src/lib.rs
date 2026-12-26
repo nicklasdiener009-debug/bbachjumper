@@ -17,6 +17,7 @@ mod tuned;
 mod walls;
 
 pub use contact::{reached, step, Contact, Ghost, Kind, Pairs};
+pub use crossbow::{is_stave, Crossbow, CROSSBOW};
 pub use feet::Around;
 pub use fight::{Event, Fight, What, MOST_FIGHTERS};
 pub use fighter::{
@@ -28,8 +29,9 @@ pub use numbers::{
     FITTINGS, GALE, GRIPS, HAFTS, HEADS, LINES, MAKES, METALS, PARTS_OF_BODY, PIECE, SHELLS, SHIELD, WEAPONS, WRAPS,
 };
 pub use place::Field;
-pub use crossbow::{is_stave, Crossbow, CROSSBOW};
-pub use strike::{arrow_damage, burst, punch, covers, faces, guard_pose, spell_damage, lunge, wound, LOOSED, LOOSED_LONG};
+pub use strike::{
+    arrow_damage, burst, covers, faces, guard_pose, lunge, punch, spell_damage, wound, LOOSED, LOOSED_LONG,
+};
 pub use tuned::{base_names, worn_parts, Tuned};
 pub use walls::Wall;
 

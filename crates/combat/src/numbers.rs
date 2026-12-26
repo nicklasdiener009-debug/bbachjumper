@@ -1,6 +1,6 @@
 //! Every number of a fight, read from the balance data. Nothing is written in the code.
-use crate::fighter::{Fighter, Gear, Parts, Plies, WIND};
 use crate::crossbow::{is_stave, Crossbow, CROSSBOW};
+use crate::fighter::{Fighter, Gear, Parts, Plies, WIND};
 use crate::strike::{LOOSED_LONG, LOOSED_QUICK};
 use ff_content::{Content, ItemId, Stat};
 use std::borrow::Cow;
@@ -1162,7 +1162,12 @@ impl Rules {
     }
     /// How much of a blow of `by` gets through to this part of `struck`, in percent.
     pub(crate) fn lets(&self, by: &Fighter, struck: &Fighter, part: usize) -> i64 {
-        self.keeps_out(struck, PIECE[part], &self.weapons[usize::from(by.gear.weapon).min(self.weapons.len() - 1)], by.stab)
+        self.keeps_out(
+            struck,
+            PIECE[part],
+            &self.weapons[usize::from(by.gear.weapon).min(self.weapons.len() - 1)],
+            by.stab,
+        )
     }
     fn keeps_out(&self, struck: &Fighter, piece: usize, weapon: &Weapon, stab: bool) -> i64 {
         let (line, shell) = self.plies(struck, piece);

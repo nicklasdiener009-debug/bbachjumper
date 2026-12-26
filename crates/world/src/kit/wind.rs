@@ -59,11 +59,12 @@ impl World {
 
     /// Nobody winds while they strike, run or lie on the ground.
     fn keeps_from_winding(&self, id: PlayerId) -> bool {
-        let runs =
-            self.players.get(id).is_some_and(|p| p.input.sprint && (p.input.right, p.input.forward) != (0, 0));
-        let strikes = self.fights.fighter(id).filter(|f| !f.bare).is_some_and(|f| {
-            f.phase != FREE || self.fights.wishes.get(&id).is_some_and(|w| w.buttons != 0)
-        });
+        let runs = self.players.get(id).is_some_and(|p| p.input.sprint && (p.input.right, p.input.forward) != (0, 0));
+        let strikes = self
+            .fights
+            .fighter(id)
+            .filter(|f| !f.bare)
+            .is_some_and(|f| f.phase != FREE || self.fights.wishes.get(&id).is_some_and(|w| w.buttons != 0));
         self.fights.has_fallen(id) || runs || strikes
     }
 
