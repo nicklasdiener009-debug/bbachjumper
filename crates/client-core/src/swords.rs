@@ -34,6 +34,7 @@ c_structs! {
         pub armour: [u32; 3],
         pub made: [u32; 6],
         pub shell: [u32; 3],
+        pub plates: u32,
     }
 
     #[derive(Clone, Copy)]
@@ -177,7 +178,7 @@ impl Default for Swords {
     }
 }
 
-fn sword(s: &crate::Sword, me: Option<ff_api::PlayerId>) -> FfSword {
+fn sword(s: &crate::Sword, me: Option<ff_api::PlayerId>, plates: u8) -> FfSword {
     let (doing, stab, spent, length) = match s.doing {
         SwordDoing::Nothing {} => (0, false, false, 0),
         SwordDoing::WindsUp { stab, steps } => (1, stab, false, steps),
@@ -210,6 +211,7 @@ fn sword(s: &crate::Sword, me: Option<ff_api::PlayerId>) -> FfSword {
         made: ff_combat::Parts::from_packed(s.gear.0[4])
             .map_or([0; 6], |p| [p.head, p.grip, p.fitting, p.haft, p.wrap, p.metal].map(u32::from)),
         shell: [1, 2, 3].map(|n| ff_combat::plies_of(s.gear.0[n] as u16) >> 3),
+        plates: plates.into(),
     }
 }
 
@@ -298,7 +300,9 @@ impl Swords {
 
     pub fn fill(&mut self, client: &Client) {
         let me = client.view.player;
-        self.swords = client.swords().iter().map(|s| sword(s, me)).collect();
+        let view = &client.view;
+        let plates = |p| view.kit.shown(&view.content, p).plates;
+        self.swords = client.swords().iter().map(|s| sword(s, me, plates(s.player))).collect();
         let (health, f) = (client.health(), &mut self.face);
         f.armed = self.swords.iter().any(|s| s.own != 0).into();
         (f.breath, f.strike_breath) = client.breath();

@@ -226,7 +226,7 @@ c_structs! {
         pub worn: [i32; 7],
         pub look: u32,
         pub arm_at: FfPos,
-        pub arm_goods: i32,
+        pub arm_carries: i32,
         pub plates: u8,
         pub arm: u8,
         pub arm_does: u8,
@@ -247,7 +247,7 @@ c_structs! {
         pub worn: [i32; 7],
         pub look: u32,
         pub arm_at: FfPos,
-        pub arm_goods: i32,
+        pub arm_carries: i32,
         pub plates: u8,
         pub arm: u8,
         pub arm_does: u8,
@@ -831,7 +831,7 @@ fn me(client: &Client, me: &Me) -> FfMe {
     let gear = me.player.map_or_else(Default::default, |p| client.view.kit.shown(&client.view.content, p));
     FfMe {
         arm_at: (&gear.arm_at).into(),
-        arm_goods: item_or_none(gear.arm_goods),
+        arm_carries: item_or_none(gear.arm_goods),
         plates: gear.plates,
         arm: gear.arm,
         arm_does: gear.arm_does,
@@ -1222,7 +1222,7 @@ impl FfClient {
             let gear = shown(o.player);
             FfBody {
                 arm_at: (&gear.arm_at).into(),
-                arm_goods: item_or_none(gear.arm_goods),
+                arm_carries: item_or_none(gear.arm_goods),
                 plates: gear.plates,
                 arm: gear.arm,
                 arm_does: gear.arm_does,

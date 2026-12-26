@@ -240,7 +240,7 @@ typedef struct FfMe {
     uint32_t look;        /* as chosen, several choices in it: PLACES in crates/api/src/command.rs; 0: never chose */
     /* Gear, as in FfBody. */
     FfPos arm_at;
-    int32_t arm_goods;
+    int32_t arm_carries;
     uint8_t plates, arm, arm_does, arm_reserved;
 } FfMe;
 
@@ -261,7 +261,7 @@ typedef struct FfBody {
     uint32_t look;        /* as chosen, several choices in it: PLACES in crates/api/src/command.rs; 0: never chose */
     /* What everybody sees of their gear. */
     FfPos arm_at;         /* where the head of the tool arm is or goes, in mm; only while arm_does is not 0 */
-    int32_t arm_goods;    /* the item that the claw carries, or -1 */
+    int32_t arm_carries;    /* the item that the claw carries, or -1 */
     uint8_t plates;       /* two bits each for head (bits 0-1), body (2-3) and limbs (4-5): 0 whole, 1 dented,
                            * 2 some plates gone, 3 most gone */
     uint8_t arm;          /* tool arm: 0 none, 1 hook, 2 claw, 3 drill */
@@ -481,6 +481,8 @@ typedef struct FfSword {
                          * wire. The fitting's metal: 0 iron, 1 lead, 2 copper, 3 bronze, 4 brass, 5 steel, 6 silver, 7 gold */
     uint32_t shell[3];  /* what the armour is of. Rings and plate: 0 steel, 1 iron, 2 bronze, 3 crucible steel, 4 damask,
                          * 5 sky steel, 6 copper, 7 brass, 8 silver, 9 gold. Padded: 0 linen, 1 wool, 2 silk, 3 leather */
+    uint32_t plates;    /* two bits each for head (bits 0-1), body (2-3) and limbs (4-5): 0 whole, 1 dented,
+                         * 2 some plates gone, 3 most gone */
 } FfSword;
 
 enum {
