@@ -33,6 +33,12 @@ FRIENDS FROM OUTSIDE
      network (such as Tailscale) and use the address that gives.
 Only people with the line can come in. Send it to nobody else.
 
+SENDING SOMEBODY AWAY
+While the server runs, make a file send_out.txt beside settings.txt with their name in it (a name a
+line, exactly as they are called in the game). After a moment the server takes the file and sends
+them out, and writes sent_out.txt. Their team gets a new code, without which they don't come back.
+sent_out.txt names it: keep it if they were the last of their team.
+
 COPIES
 Once a day, when nobody plays, the world is copied to the folder copies. The newest 7 are kept.
 To go back to one: stop the server (never while it runs), move the folder world away, copy the one you want in its
