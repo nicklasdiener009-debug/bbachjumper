@@ -12,7 +12,10 @@ use std::collections::BTreeMap;
 /// The hounds of a kennel, as the server counts the kinds of animals.
 const HOUND: u8 = 4;
 const WOLF: u8 = 3;
-const SCARED: [&str; 3] = ["deer_snort", "boar_squeal", "scurry"];
+/// By kind: deer, boar, hare, wolf, hound. A wolf that runs off yelps.
+const SCARED: [&str; 5] = ["deer_snort", "boar_squeal", "scurry", "hound_yelp", "hound_yelp"];
+/// How loud their steps and falls are, by kind.
+const HEAVY: [f32; 5] = [1.0, 1.0, 0.4, 0.7, 0.6];
 const WEAK: u8 = 35;
 /// Seconds between two rummages of somebody who searches an old machine.
 const RUMMAGE_EVERY: f64 = 1.1;
@@ -170,14 +173,13 @@ impl Listening {
                 // Somebody who is suddenly elsewhere didn't walk there.
                 if new.went < STRIDE * 4.0 {
                     let strength = if fleeing { 1.0 } else { 0.5 };
-                    self.play("game_step", Some(at), strength * [1.0, 1.0, 0.4][usize::from(kind.min(2))]);
+                    self.play("game_step", Some(at), strength * HEAVY[usize::from(kind.min(4))]);
                 }
                 new.went = 0.0;
             }
             if fleeing && !old.fleeing {
                 // One that runs home yelps.
-                let name = if kind == HOUND { "hound_yelp" } else { SCARED[usize::from(kind.min(2))] };
-                self.play(name, Some(at), 1.0);
+                self.play(SCARED[usize::from(kind.min(4))], Some(at), 1.0);
             } else if !fleeing && now >= old.calls {
                 new.calls = now + rest;
                 // Hares are silent.
@@ -196,7 +198,7 @@ impl Listening {
         }
         for old in before.into_values() {
             if old.kind != HOUND && self.alive.ends.iter().any(|e| apart(e.1, old.at) < HIT_M) {
-                self.play("game_falls", Some(old.at), if old.kind > 1 { 0.4 } else { 1.0 });
+                self.play("game_falls", Some(old.at), HEAVY[usize::from(old.kind.min(4))]);
             }
         }
         self.alive.game = seen;
