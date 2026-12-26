@@ -16,9 +16,11 @@ pub use command::{
 pub const MILL_DAM: &str = "mill_dam";
 pub const SLUICE_STEP: u8 = 5;
 
-pub use event::{Audience, DamSign, Event, RaiseSign, VeinSign};
+pub use event::{Audience, DamSign, Event, HoundSign, RaiseSign, VeinSign};
 pub use ff_content::{Guild, Trade};
-pub use site::{Barter, Deposit, Filter, PortRef, RouteStop, SiteChange, Stack, LONGEST_WAIT, TILL_FULL};
+pub use site::{
+    Barter, Deposit, Filter, PortRef, RouteStop, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, TILL_FULL,
+};
 pub use space::{Box3, Ground, Solids};
 
 /// How near to the middle of an ore patch or grove a player gathers from it: all over it.
@@ -148,6 +150,7 @@ mod tests {
             (PlayerCommand::Sell { market: EntityId(1), item: ItemId(2), amount: 3 }, &[13, 1, 2, 3]),
             (PlayerCommand::Buy { market: EntityId(1), item: ItemId(2), amount: 3 }, &[14, 1, 2, 3]),
             (PlayerCommand::StopCrafting {}, &[15]),
+            (PlayerCommand::Arrange { entity: Some(EntityId(300)), order: vec![ItemId(2)] }, &[94, 1, 172, 2, 1, 2]),
             (PlayerCommand::SetSpeed { entity: EntityId(1), speed: 200 }, &[16, 1, 200, 1]),
             (PlayerCommand::ResetPin { entity: EntityId(200) }, &[17, 200, 1]),
             (PlayerCommand::SetFilter { entity: EntityId(1), port: 2, filter: Filter::Overflow {} }, &[18, 1, 2, 5]),
@@ -244,6 +247,7 @@ mod tests {
             (PlayerCommand::RobStore { store: EntityId(7) }, &[61, 7]),
             (PlayerCommand::SetLook { look: crate::Look::of([1, 1, 3, 0, 0, 0, 0, 0]).unwrap() }, &[58, 1, 1, 3]),
             (PlayerCommand::CallHorse {}, &[77]),
+            (PlayerCommand::Heel { hound: EntityId(300) }, &[100, 172, 2]),
             (
                 PlayerCommand::Creep { right: Axis::new(-1), forward: Axis::new(127), turn: 300 },
                 &[90, 1, 254, 1, 172, 2],
@@ -256,7 +260,7 @@ mod tests {
             (PlayerCommand::ChooseGuild { guild: Guild::Alchemists {} }, &[46, 5]),
         ];
         golden(cases);
-        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (95, 95)]);
+        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (94, 95), (100, 100)]);
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },
@@ -416,6 +420,10 @@ mod tests {
                 Event::BroughtHome { goods: vec![(ItemId(5), 200)], learnt: vec![UnlockId(7)], places: 4 },
                 &[102, 1, 5, 200, 1, 1, 7, 4],
             ),
+            (
+                Event::Hound { entity, sign: HoundSign::Took { item: ItemId(5), amount: 200 } },
+                &[119, 172, 2, 2, 5, 200, 1],
+            ),
             (Event::WagonsSetOut {}, &[105]),
             (Event::FloodRises { part: 1, seconds: 60 }, &[109, 1, 60]),
             (Event::Vein { entity, sign: VeinSign::Rings { metres: 7 } }, &[104, 172, 2, 5, 7]),
@@ -440,11 +448,12 @@ mod tests {
             (Event::CallAnswered { kind: 1, team: TeamId(3) }, &[82, 1, 3]),
             (Event::CallOver { kind: 1 }, &[83, 1]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (115, 115)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (115, 115), (119, 119)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);
         tags::<RaiseSign>(4);
+        tags::<HoundSign>(4);
         golden(vec![
             (Audience::Player { player: by }, &[1, 4]),
             (Audience::Team { team: TeamId(200) }, &[2, 200, 1]),
@@ -492,6 +501,7 @@ mod tests {
             (SiteChange::Take { entity, item: ItemId(2), amount: 3 }, &[8, 172, 2, 2, 3]),
             (SiteChange::Put { entity, item: ItemId(2), amount: 3 }, &[9, 172, 2, 2, 3]),
             (SiteChange::Beside { entity, others: vec![EntityId(1), EntityId(2)] }, &[29, 172, 2, 2, 1, 2]),
+            (SiteChange::Arrange { entity, order: vec![ItemId(2)] }, &[30, 172, 2, 1, 2]),
             (SiteChange::Pour { entity, item: ItemId(2), litres: 3, out: true }, &[28, 172, 2, 2, 3, 1]),
             (
                 SiteChange::AddPipe {
@@ -540,7 +550,7 @@ mod tests {
                 &[21, 172, 2, 4, 5, 0, 1, 6, 7, 8, 9],
             ),
         ]);
-        tags_with::<SiteChange>(23, &[(28, 29), (31, 31)]);
+        tags_with::<SiteChange>(23, &[(28, 31)]);
         tags::<Filter>(6);
     }
 

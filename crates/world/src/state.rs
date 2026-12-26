@@ -115,13 +115,15 @@ const WANTS: u32 = 46;
 /// The wagons on the road of a round. Only there while there are some.
 const WAGONS: u32 = 50;
 const HOUNDS: u32 = 54;
+/// What clockwork hounds have in mind. Only there while one stands somewhere.
+const CLOCK_HOUNDS: u32 = 68;
 /// What raiders did in other worlds. Only there when there is something to say.
 const DEEDS: u32 = 55;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 50] = [
+const LAYOUTS: [(u32, u16); 51] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -171,6 +173,7 @@ const LAYOUTS: [(u32, u16); 50] = [
     (BEASTS, 1),
     (HOUNDS, 1),
     (DEEDS, 1),
+    (CLOCK_HOUNDS, 1),
     (DAMS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
@@ -267,6 +270,7 @@ impl World {
             !self.beasts.is_empty(),
             !self.hounds.is_empty(),
             self.has_deeds(),
+            !self.clock_hounds.is_empty(),
             !self.dams.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
@@ -305,6 +309,7 @@ impl World {
             WILD => self.wild.write(out),
             BEASTS => self.beasts.write(out),
             HOUNDS => self.hounds.write(out),
+            CLOCK_HOUNDS => self.clock_hounds.put(out),
             DEEDS => self.write_deeds(out),
             ROUND => self.expedition.as_ref().expect("round section").write(out),
             GUESTS => self.guests.put(out),
@@ -388,6 +393,7 @@ impl World {
         let wild = parts.remove(&(WILD, 0));
         let beasts = parts.remove(&(BEASTS, 0));
         let hounds = parts.remove(&(HOUNDS, 0));
+        let clock_hounds = parts.remove(&(CLOCK_HOUNDS, 0));
         let deeds = parts.remove(&(DEEDS, 0));
         let tending = parts.remove(&(TENDING, 0));
         let calls = parts.remove(&(CALLS, 0));
@@ -628,6 +634,12 @@ impl World {
         }
         if !world.sites.read(&world.building) {
             return Err("building: two teams on one site".into());
+        }
+        if let Some(bytes) = clock_hounds {
+            world.clock_hounds = read("clockwork hounds", bytes, None, Wire::get)?;
+        }
+        if !world.clock_hounds_fit() {
+            return Err("clockwork hounds: they don't fit to the rest".into());
         }
         world.fits_together()?;
         // Gear chosen before it took goods is left off. On an expedition it may be worn from the pocket, and is looked at

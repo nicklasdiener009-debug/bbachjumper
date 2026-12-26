@@ -104,7 +104,6 @@ impl Raid {
         let r = &self.raid;
         let p = ui.painter();
         let on = Rect::from_min_max(on.min, on.max - vec2(0.0, 14.0));
-        kit.look.plate(p, "sunk", on);
         let time = |key: &str, of: &str| kit.words.with(key, &[("time", &clock(kit, num(&r[of])))]);
         let closes = num(&r["closes_s"]) > 0.0;
         let (big, small) = match phase {

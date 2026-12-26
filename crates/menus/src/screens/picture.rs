@@ -152,7 +152,6 @@ fn turn(ui: &mut Ui, kit: &Kit, row: &Row, given: Option<&Value>, now: &mut Valu
     let field = Rect::from_min_max(pos2(on.right() - 236.0, on.top() + 2.0), on.max - vec2(0.0, 2.0));
     let ink = if near { fine::OPEN } else { TEXT };
     kit.write(ui.painter(), on.left_center(), Align2::LEFT_CENTER, &words, BODY, ink, Weight::Regular);
-    kit.look.plate(ui.painter(), "sunk", field);
     for (way, can) in [(-1i64, here > 0), (1, here + 1 < all.len())] {
         let x = if way < 0 { field.left() } else { field.right() - 34.0 };
         let place = Rect::from_min_size(pos2(x, field.top()), vec2(34.0, field.height()));

@@ -305,6 +305,7 @@ church_organ | fit | Wind chests form the foot, pipes rise in ranks, golden pane
 clock_gear | cut | A bronze disc turns one step at a time, and a fine cutter takes out tooth after tooth.
 pinion | cut | A thin steel rod is grooved along its length and cut into tiny gears.
 gear_train | fit | Large gears and small ones are set on their pins until each one drives the next.
+folded_hound | fit | A movement goes into a brass body, four legs are pinned on, and it shakes itself from nose to tail.
 mainspring | dip | A long steel band glows, drops into oil with a hiss and coils up.
 escapement | fit | A toothed wheel is set under a small anchor on silver wire, and it begins to tick.
 clock_movement | fit | Gears, drives and escapement are set between two plates, and it begins to tick.

@@ -157,7 +157,7 @@ impl Screens {
             .unlocks
             .values()
             .filter(|u| {
-                self.game.unlocked.contains(&u.id) && !self.all.text(&format!("unlock.{}.story", u.id)).is_empty()
+                self.game.unlocked.contains(&u.id) && !self.all.text(&format!("unlock.{}.lesson", u.id)).is_empty()
             })
             .collect();
         pages.sort_by_key(|u| (self.all.stage_order(&u.stage), u.how == "found", u.order, &u.id));

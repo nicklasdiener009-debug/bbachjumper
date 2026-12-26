@@ -12,7 +12,7 @@ use crate::site::{
     flows_or_lies, idle_machine, is_solid, junction, machine, new_node, pattern, works, Built, Plan, Site,
 };
 use crate::Flows;
-use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, SiteChange, TeamId};
+use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, SiteChange, TeamId, MOST_ARRANGED};
 use ff_base::{Bad, Reader, Wire};
 use ff_content::{
     Content, Guild, ItemId, MachineId, MachineKind, RecipeId, TransportId, TransportKind, BOOST_SLOTS, PART_SLOTS,
@@ -266,6 +266,16 @@ impl Site {
                 (bed.is_some() || !node.beside.is_empty()).then(|| (*entity, node.beside.clone(), bed))
             })
             .collect();
+        // Stores that the players have arranged.
+        let orders: Vec<_> = self
+            .built
+            .iter()
+            .filter_map(|(entity, b)| {
+                let Built::Node(n) = b else { return None };
+                let What::Store(s) = &self.nodes[*n].what else { return None };
+                (!s.order.is_empty()).then(|| (*entity, s.order.clone()))
+            })
+            .collect();
         // Water wheels and mill ponds that a Mill Dam takes from or helps.
         let watered: Vec<(EntityId, u8)> = self
             .built
@@ -277,7 +287,8 @@ impl Site {
             })
             .collect();
         // Each of these lists stands after the ones before it, if need be empty ones.
-        let after_beds = !watered.is_empty();
+        let after_orders = !watered.is_empty();
+        let after_beds = !orders.is_empty() || after_orders;
         let after_cares = !beds.is_empty() || after_beds;
         let after_tanks = !cared.is_empty() || after_cares;
         let after_aids = !tanks.is_empty() || after_tanks;
@@ -338,6 +349,9 @@ impl Site {
             beds.put(out);
         }
         if after_beds {
+            orders.put(out);
+        }
+        if after_orders {
             watered.put(out);
         }
     }
@@ -542,6 +556,9 @@ impl Site {
         }
         if r.left() > 0 {
             site.read_beds(content, r)?;
+        }
+        if r.left() > 0 {
+            site.read_orders(content, r)?;
         }
         if r.left() > 0 {
             site.read_water(content, r)?;
@@ -780,6 +797,23 @@ impl Site {
     }
 
     /// The ground of beds, and what stands beside them.
+    /// How stores are arranged. What the content no longer knows drops out.
+    fn read_orders(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
+        let list = Vec::<(EntityId, Vec<ItemId>)>::get(r)?;
+        check(!list.is_empty())?;
+        let mut last = None;
+        for (entity, mut order) in list {
+            rising(&mut last, entity)?;
+            let n = self.node(entity).map_err(|_| Bad::Value)?;
+            check(!order.is_empty() && order.len() <= MOST_ARRANGED)?;
+            order.retain(|i| content.item(*i).is_some());
+            if let What::Store(s) = &mut self.nodes[n].what {
+                s.order = order;
+            }
+        }
+        Ok(())
+    }
+
     fn read_beds(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         let list = Vec::<Bedded>::get(r)?;
         check(!list.is_empty() || r.left() > 0)?;

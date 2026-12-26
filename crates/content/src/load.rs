@@ -838,6 +838,7 @@ impl Content {
                 "pipe_cross" => TransportKind::PipeCross,
                 "post" => TransportKind::Post,
                 "skiff" => TransportKind::Skiff,
+                "hound" => TransportKind::Hound,
                 k => return e.wrong(&format!("kind {k}")),
             };
             let per_min: u32 = e.or("per_min")?;
