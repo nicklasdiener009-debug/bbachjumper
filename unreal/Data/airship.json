@@ -1,0 +1,25 @@
+{
+	"about": "The airship as a player meets it, to film: make.py act --script=unreal/Data/airship.json. It stands fuelled; the player gets on, holds jump until it is high above the yard, flies, turns and looks down, holds crouch until it rests and gets off. `yard` is built before the first picture, see ff_prepare in crates/client-lib/include/ff_game.h; `do` is explained in act.json.",
+	"seconds": 46,
+	"yard": {
+		"steps": [
+			{ "build": "airship", "east": 0, "north": 2.8, "as": "ship" },
+			{ "put": "charcoal", "amount": 6, "in": "ship" }
+		]
+	},
+	"do": [
+		{ "at": 0, "for": 1.5, "up": -12 },
+		{ "at": 3, "press": "use" },
+		{ "at": 4, "for": 1.5, "up": 8 },
+		{ "at": 5, "for": 10, "jump": true },
+		{ "at": 12, "for": 8, "forward": 1, "sprint": true },
+		{ "at": 15, "for": 2, "up": -30 },
+		{ "at": 17, "for": 4, "turn": 90 },
+		{ "at": 24, "for": 2, "up": 20 },
+		{ "at": 24, "for": 16, "crouch": true },
+		{ "at": 41, "press": "use" },
+		{ "at": 42, "for": 1, "forward": -1 },
+		{ "at": 42, "for": 1.5, "up": 10 },
+		{ "at": 43, "for": 3, "right": 1, "turn": -40 }
+	]
+}

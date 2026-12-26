@@ -232,7 +232,7 @@ FIELDS = {
         {"id": identifier, "name": text, "stage": identifier,
          "kind": one_of("belt", "lift", "splitter", "merger", "sorter", "pipe",
                         "pump", "shaft", "gearbox", "clutch", "cart", "rail", "boat", "mount", "hand_cart", "skiff",
-                        "pipe_cross", "post", "hound", "steam_wagon"),
+                        "pipe_cross", "post", "hound", "steam_wagon", "airship"),
          "build_cost": stacks},
         {**COMMON_OPT, "description": text,
          "cost_per_cm": integer(1), "per_min": integer(1),
@@ -573,13 +573,13 @@ def check_links(data, problems):
                     "pump": "litres_per_min", "shaft": "max_power_w", "gearbox": "max_power_w", "clutch": "max_power_w",
                     "cart": "speed_cm_per_s", "rail": "speed_cm_per_s", "boat": "speed_cm_per_s",
                     "mount": "speed_cm_per_s", "hand_cart": "speed_cm_per_s",
-                    "hound": "speed_cm_per_s", "steam_wagon": "speed_cm_per_s"}
+                    "hound": "speed_cm_per_s", "steam_wagon": "speed_cm_per_s", "airship": "speed_cm_per_s"}
     for t in data["transports"].values():
         where = f"transports/{t['id']}"
         if t["kind"] in need_by_kind and need_by_kind[t["kind"]] not in t:
             problems.append(f"{where}: a {t['kind']} needs {need_by_kind[t['kind']]}")
-        if (t["kind"] == "steam_wagon") != ("fuels" in t):
-            problems.append(f"{where}: fuels belong to a steam_wagon, and it needs them")
+        if (t["kind"] in ("steam_wagon", "airship")) != ("fuels" in t):
+            problems.append(f"{where}: fuels belong to a steam_wagon or airship, and they need them")
         for fuel in t.get("fuels", ()):
             ref(f"{where}.fuels", "items", fuel["item"])
         if t["kind"] == "pump" and not (t.get("litres_per_min", 0) >= 60 and "power_w" in t and "lift_cm" in t):

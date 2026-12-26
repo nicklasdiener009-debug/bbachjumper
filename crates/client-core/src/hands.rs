@@ -624,7 +624,7 @@ impl Client {
         let ridden = me.riding.and_then(|e| self.view.vehicle(e));
         let raised = match ridden.and_then(|v| self.view.content.transport(v.kind)).map(|t| t.kind) {
             Some(TransportKind::Mount) => SADDLE_M,
-            Some(TransportKind::SteamWagon) => DECK_M,
+            Some(TransportKind::SteamWagon | TransportKind::Airship) => DECK_M,
             _ => 0.0,
         };
         let speed = [me.speed.x, me.speed.y, me.speed.z].map(|v| f64::from(v) / 1000.0);

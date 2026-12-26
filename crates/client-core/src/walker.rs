@@ -25,6 +25,8 @@ pub struct Riding {
 
 #[derive(Default)]
 pub struct Walker {
+    /// Whether jump is down right now.
+    down: bool,
     pub pos: Pos,
     /// One step earlier, to draw in between.
     pub before: Pos,
@@ -87,7 +89,19 @@ pub fn fade(offset: &mut [f64], microseconds: u64) {
 }
 
 pub fn reins(input: &Input) -> Reins {
-    Reins { right: input.right, forward: input.forward, turn: input.turn, sprint: input.sprint, pct: 100 }
+    Reins {
+        right: input.right,
+        forward: input.forward,
+        turn: input.turn,
+        sprint: input.sprint,
+        climb: climb(input),
+        pct: 100,
+    }
+}
+
+/// Jump goes up, crouch goes down: only what flies heeds it.
+fn climb(input: &Input) -> i8 {
+    i8::from(input.jump) - i8::from(input.crouch)
 }
 
 impl Walker {
@@ -97,6 +111,7 @@ impl Walker {
 
     /// What the player holds down now. A short tap on jump doesn't get lost between steps.
     pub fn hold(&mut self, input: Input) {
+        self.down = input.jump;
         self.input = Input { jump: input.jump || self.input.jump, ..input };
     }
 
@@ -169,7 +184,8 @@ impl Walker {
         if self.riding.is_some() {
             self.climb();
         }
-        self.input.jump = false;
+        // At the helm of what flies, jump counts for as long as it is held, not once.
+        self.input.jump = self.down && self.riding.is_some_and(|r| r.limits.flies());
         used
     }
 }
