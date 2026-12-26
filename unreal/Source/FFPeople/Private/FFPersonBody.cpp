@@ -3,6 +3,7 @@
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimNodeBase.h"
 #include "Engine/SkeletalMesh.h"
+#include "FFInside.h"
 
 namespace
 {
@@ -46,6 +47,11 @@ FAnimInstanceProxy* UFFPersonBody::CreateAnimInstanceProxy()
 	return new FPersonProxy(this);
 }
 
+std::string FFBoneName(const FReferenceSkeleton& Skeleton, int32 Bone)
+{
+	return TCHAR_TO_UTF8(*Skeleton.GetBoneName(Bone).ToString().ToLower());
+}
+
 bool FFFPersonSuit::Load(const FFPerson::Moves& Moves, const USkeletalMesh& Mesh)
 {
 	const FReferenceSkeleton& Skeleton = Mesh.GetRefSkeleton();
@@ -59,10 +65,17 @@ bool FFFPersonSuit::Load(const FFPerson::Moves& Moves, const USkeletalMesh& Mesh
 		{
 			Whole[I] = Rest[I] * Whole[Above[I]];
 		}
-		From.Add(Moves.Find(TCHAR_TO_UTF8(*Skeleton.GetBoneName(I).ToString())));
+		From.Add(Moves.Find(FFBoneName(Skeleton, I)));
 		// However the import turned the bones: only what changes against the rest is handed on.
 		Between.Add(From[I] < 0 ? FTransform::Identity : Whole[I] * FFPersonSpace::To(Moves.Rest[From[I]]).Inverse());
 		Known += From[I] >= 0;
+	}
+	for (size_t I = 0; I < Moves.Bones.size(); ++I)
+	{
+		if (!From.Contains(int32(I)))
+		{
+			UE_LOG(LogFFPeople, Warning, TEXT("%s has no bone %s"), *Mesh.GetName(), UTF8_TO_TCHAR(Moves.Bones[I].Name.c_str()));
+		}
 	}
 	return Known == int32(Moves.Bones.size());
 }

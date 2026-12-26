@@ -73,6 +73,8 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 		}
 		Arm(ArmsTool, ArmsExtra, Fighter.Fight, In->ArmsPose->Now);
 		Arms->SetWorldLocationAndRotation(FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn));
+		// One's own plates fall before one's feet, too.
+		LosePlates(Link, In->OwnPlates, FFPerson::Held(*Sword), FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn), In->Moves.Rest);
 		return;
 	}
 	if (Before <= 0.f)

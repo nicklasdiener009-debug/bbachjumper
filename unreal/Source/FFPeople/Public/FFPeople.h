@@ -14,6 +14,7 @@ class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
 class UPointLightComponent;
 class UFFLinkSubsystem;
+struct FFPlates;
 struct FfBody;
 struct FfFrame;
 namespace FFPerson
@@ -69,7 +70,16 @@ private:
 	void Arm(UStaticMeshComponent* Tool, UStaticMeshComponent* Extra, const FFPerson::Fighting& Is, const std::vector<FFPerson::Place>& Bones);
 	/// Gives metal, handle and wrap of a weapon, or shell and cloth of armour, the colours of what they are made of: places in
 	/// the list of `Paint`, 0 is as the mesh has it. `Mesh` is what the component shows now.
-	void Paint(UMeshComponent* On, const UObject* Mesh, uint32 Metal, uint32 Handle = 0, uint32 Cloth = 0);
+	void Paint(UMeshComponent* On, const UObject* Mesh, uint32 Metal, uint32 Handle = 0, uint32 Cloth = 0, uint32 Worn = 0);
+	/// The same for a piece of armour of this tier. `State` is how worn it is, see `FFPerson::Fighting::Plates`.
+	void PaintShell(UMeshComponent* On, const UObject* Mesh, uint32 Tier, uint32 Shell, uint32 State);
+	/// The models of what falls off armour.
+	void FindPlates();
+	/// Hides what is gone of a piece of armour. Without a mesh the component shows everything again, for what isn't armour.
+	void ShowPlates(USkeletalMeshComponent* Piece, const USkeletalMesh* Mesh, uint32 State);
+	/// Lets fall what came off since `Known`.
+	void LosePlates(const UFFLinkSubsystem& Link, FFPlates& Known, const FFPerson::Fighting& Wears, const FVector& Feet, const FQuat& Stands, const std::vector<FFPerson::Place>& Bones);
+	void MoveFallen(float Time);
 	/// The team's cloth, and the armour that somebody who fights wears.
 	void Dress(FPerson& One, const FfBody& Is, const FFPerson::Fighting* Wears, bool bNear);
 	/// The body with its cap or without it, and the colours of skin and clothes.
@@ -100,6 +110,11 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMesh> Arrow;
 	/// Takes the colour of a metal. Null when the pack is older.
 	UPROPERTY() TObjectPtr<UMaterialInterface> Metals;
+	/// The same with scratches, dents and dirt, for armour. Null when the pack is older.
+	UPROPERTY() TObjectPtr<UMaterialInterface> WornMetals;
+	/// In the order of `FFPerson::LoosePlates`, null when the pack is older; and those that fell off somebody.
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> LoosePlates;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Fallen;
 	/// The team's cloth: the kerchief of work clothes, and on the left hip over armour.
 	UPROPERTY() TArray<TObjectPtr<USkeletalMeshComponent>> Sashes;
 	UPROPERTY() TObjectPtr<USkeletalMesh> Kerchief;
