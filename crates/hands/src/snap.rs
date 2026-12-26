@@ -220,12 +220,7 @@ pub(crate) fn snap(
             Some((Pos::new(middle.x, of.high.y, middle.z), turn))
         }
         // Steps no higher than the floor lead up to it, whichever way they were turned.
-        (Form::Stairs, Form::Slab) if side.y == 0 && size.y <= of.high.y - of.low.y => {
-            let toward = Pos::new(-level.x, 0, -level.z);
-            let turn = (0..4).find(|t| Pos::new(0, 0, 1).quarter_turns(*t) == toward)?;
-            let held = Held { turn, ..held };
-            Some((held.beside(&of, level, of.high.y - size.y), turn))
-        }
+        (Form::Stairs, Form::Slab) if side.y == 0 && size.y <= of.high.y - of.low.y => steps_to(&of, level, held),
         // The flight goes on.
         (Form::Stairs, Form::Stairs) if side.y > 0 => {
             let held = Held { turn: of.turn, ..held };
@@ -256,6 +251,14 @@ fn on_slope(of: &Piece, look: &Look) -> Option<Pos> {
     (falls.abs() > 0.01 && far > 0.0).then(|| Pos::new(point(0), point(1), point(2)))
 }
 
+/// Low steps beside a floor, on the side `way`, rising to it.
+fn steps_to(of: &Piece, way: Pos, held: Held) -> Option<(Pos, u8)> {
+    let toward = Pos::new(-way.x, 0, -way.z);
+    let turn = (0..4).find(|t| Pos::new(0, 0, 1).quarter_turns(*t) == toward)?;
+    let held = Held { turn, ..held };
+    Some((held.beside(of, way, of.high.y - held.size.y), turn))
+}
+
 /// A wall on the edge of a floor.
 fn on_edge(of: &Piece, way: Pos, floor: i32, held: Held) -> (Pos, u8) {
     let middle = of.middle();
@@ -266,7 +269,8 @@ fn on_edge(of: &Piece, way: Pos, floor: i32, held: Held) -> (Pos, u8) {
 
 /// Looking at the land just beside a floor carries it on, level, whatever the land does.
 fn on_land(content: &Content, scene: &Scene, point: Pos, held: Held) -> Option<(Pos, u8)> {
-    if !matches!(held.form, Form::Slab | Form::Wall) {
+    // Of stairs, only steps low enough to lead up to a foundation.
+    if !matches!(held.form, Form::Slab | Form::Wall) && !(held.form == Form::Stairs && held.size.y <= 1000) {
         return None;
     }
     let around = Box3 {
@@ -283,12 +287,14 @@ fn on_land(content: &Content, scene: &Scene, point: Pos, held: Held) -> Option<(
         .into_iter()
         .filter_map(|e| Piece::of(content, scene.get(e)?))
         .filter(|p| p.form == Form::Slab && p.low.y < around.high.y && p.high.y > around.low.y)
+        .filter(|p| held.form != Form::Stairs || p.high.y - p.low.y >= held.size.y)
         // Under a floor that stands high, the land is meant.
         .filter(|p| off(p).0 > 0 && off(p).0 <= i64::from(BESIDE) * i64::from(BESIDE))
         .min_by_key(off)?;
     let way = towards(&of, point);
     Some(match held.form {
         Form::Wall => on_edge(&of, way, of.high.y, held),
+        Form::Stairs => return steps_to(&of, way, held),
         _ => (held.beside(&of, way, of.high.y - held.size.y), held.turn),
     })
 }
