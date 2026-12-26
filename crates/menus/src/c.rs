@@ -273,6 +273,11 @@ pub unsafe extern "C" fn ffm_show(menus: *mut FfmMenus, screen: *const c_char, a
                 m.menus.point();
                 1
             }
+            // The same: no screen, the menus know what is in the bag.
+            Some(name) if name == "eat" => {
+                m.menus.eat(&mut *m.door);
+                1
+            }
             name => match name.and_then(|name| Screen::named(&name, about)) {
                 Some(screen) => {
                     m.menus.open(screen.of_store(&*m.door));
@@ -489,6 +494,7 @@ pub unsafe extern "C" fn ffm_frame(menus: *mut FfmMenus, width: u32, height: u32
                     Want::UsualKeys => m.tell(&json!({"usual_keys": true})),
                     Want::Leave => m.tell(&json!({"leave": true})),
                     Want::Home => m.tell(&json!({"home": true})),
+                    Want::Act(action) => m.tell(&json!({"act": action})),
                     Want::Paste => m.tell(&json!({"paste": true})),
                     Want::Copy(text) => m.tell(&json!({"copy": text})),
                     Want::Sound(name) => m.tell(&json!({"sound": name})),
