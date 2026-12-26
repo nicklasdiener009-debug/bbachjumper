@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-#define FF_CLIENT_VERSION 4
+#define FF_CLIENT_VERSION 6
 
 typedef struct FfClient FfClient;
 
@@ -196,20 +196,27 @@ enum {
 /* FfBody.moving is a sum of these. */
 enum { FF_WALKS = 1, FF_SPRINTS = 2, FF_IN_AIR = 4, FF_CROUCHES = 8, FF_SWIMS = 16 };
 
-/* FfBody.doing and FfMe.doing. A single act, such as building something, shows for a second,
- * and as long as the same is done again within that time. The others last as long as they last.
+/* FfBody.doing and FfMe.doing. A single act, such as building something, shows for as long as its movement takes,
+ * about a second, and on while the same is done again within that time. The others last as long as they last.
  * What was refused never shows. */
 enum {
     FF_IDLE = 0,
     FF_BUILDING = 1,
     FF_TAKING_AWAY = 2,
-    FF_WORKING = 3,   /* used a machine, chest, door or horse */
+    FF_WORKING = 3,   /* set a machine */
     FF_CARRYING = 4,  /* something large, with both hands. Not before there are raids */
     FF_GATHERING = 5, /* by hand: plants, wool, water and the like */
     FF_CRAFTING = 6,  /* by hand */
-    /* Gathering, told apart by what is nearest. 7 and 8 are the drawing's own (it mends and climbs). */
+    /* 7 is the drawing's own (it mends). On a ladder: `at` is the ladder. */
+    FF_CLIMBING = 8,
+    /* Gathering, told apart by what is nearest. */
     FF_CHOPPING = 9,  /* a tree or a grove, with an axe */
     FF_MINING = 10,   /* a vein or a rock, with a pickaxe */
+    FF_OPENING = 11,  /* a door or gate */
+    FF_SWITCHING = 12, /* a lever, a switch or a gate of the water */
+    FF_HANDLING = 13, /* takes or puts, at a chest, machine, cart or stall */
+    FF_EATING = 14,   /* what it is, is in `in_hand`, and so for the next two */
+    FF_DRINKING = 15,
     /* From here on gestures. Each lasts as long as it lasts, dancing until they walk off. */
     FF_WAVES = 16,
     FF_BECKONS = 17,
@@ -219,7 +226,16 @@ enum {
     FF_SHAKES_HEAD = 21,
     FF_BOWS = 22,
     FF_DANCES = 23,
-    FF_POINTS = 24    /* ahead of them, and up or down with `look_up` */
+    FF_POINTS = 24,   /* ahead of them, and up or down with `look_up` */
+    FF_TENDING = 25,  /* a wound, as long as it takes */
+    FF_MOUNTING = 26,
+    FF_DISMOUNTING = 27,
+    FF_STOOPING = 28, /* picks up from the ground or lays down */
+    FF_DRESSING = 29, /* puts on, or changes what is carried */
+    FF_UNSHEATHING = 30,
+    FF_SHEATHING = 31,
+    FF_WHISTLING = 32, /* calls a horse */
+    FF_SMITHING = 33
 };
 
 typedef struct FfMe {
@@ -280,6 +296,10 @@ typedef struct FfVehicle {
     FfPoint feet;        /* where to draw it now; its rider is drawn at the same place */
     FfPos pos;
     uint32_t young;      /* 1: a foal, drawn small */
+    uint32_t hound;      /* 0: no clockwork hound; 1 it stays, 2 it follows, 3 it fetches */
+    uint32_t wound;      /* what is left of its spring, in percent; at 0 it stands still */
+    uint32_t growls;     /* 1: it stands and growls at whoever is before it */
+    int64_t minder;      /* the player it belongs with, or -1 */
 } FfVehicle;
 
 /* A horse cart that drives a route by itself. ff_machine gives its load. */
@@ -827,7 +847,8 @@ enum {
     FF_EXTRACTOR = 1, FF_CRAFTER = 2, FF_GENERATOR = 3, FF_STORAGE = 4, FF_POWER_STORAGE = 5, FF_SPECIAL = 6,
     FF_BELT = 11, FF_LIFT = 12, FF_SPLITTER = 13, FF_MERGER = 14, FF_SORTER = 15, FF_PIPE = 16, FF_PUMP = 17,
     FF_SHAFT = 18, FF_GEARBOX = 19, FF_CART = 20, FF_RAIL = 21, FF_BOAT = 22, FF_MOUNT = 23, FF_HAND_CART = 24,
-    FF_PIPE_CROSS = 25, FF_POST = 26, FF_CLUTCH = 27, FF_SKIFF = 28,
+    FF_PIPE_CROSS = 25, FF_POST = 26, FF_CLUTCH = 27, FF_SKIFF = 28, FF_HOUND = 29,
+    FF_STEAM_WAGON = 30,
     FF_WALLS_AND_FLOORS = 31
 };
 
@@ -1043,7 +1064,12 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_FIT = 19, /* the next goods into the outline of something that is being raised */
        FF_USE_HAMMER = 20, /* everything is in it: a blow of the hammer */
        FF_USE_FLOOD = 21, /* opens a Flood Gate: the fuller it is, the more it washes out */
-       FF_USE_DRIVE = 22 /* lets the logs in the bag go down a Log Slide */ };
+       FF_USE_DRIVE = 22, /* lets the logs in the bag go down a Log Slide */
+       FF_USE_HEEL = 23, /* a clockwork hound follows */
+       FF_USE_STAY = 24, /* it stays */
+       FF_USE_WIND = 25, /* its spring is wound up */
+       FF_USE_CAGE_DOWN = 26, /* rides the cage of a mine down a level */
+       FF_USE_CAGE_UP = 27 /* rides it up */ };
 
 typedef struct FfHands {
     uint32_t size;

@@ -56,7 +56,7 @@ pub use site::takes;
 use ff_api::{EntityId, Filter, PortRef, Refusal, SiteChange, SiteId, Stack};
 use ff_base::{Bad, Reader};
 use ff_content::{Amounts, Content, Guild, ItemId, Machine, MachineId, RecipeId, Tier};
-pub use node::Aid;
+pub use node::{Aid, MOST_WATER};
 use node::{Grade, Kind, Slots};
 use site::{Built, Site};
 use std::collections::BTreeMap;
@@ -261,6 +261,12 @@ impl Factory {
         self.site_of(entity)?.worked(entity)
     }
 
+    /// The items that stand first when the goods of a store are shown, as the players arranged
+    /// them; empty for everything else.
+    pub fn order(&self, entity: EntityId) -> &[ItemId] {
+        self.site_of(entity).map_or(&[], |s| s.order(entity))
+    }
+
     /// Whether a station that works by force has all of it. True for a plain store.
     pub fn powered(&self, entity: EntityId) -> bool {
         self.site_of(entity).is_some_and(|s| s.powered(entity))
@@ -350,6 +356,12 @@ impl Factory {
             Built::Node(n) if matches!(site.nodes[*n].what, node::What::Works(_)) => Some(site.nodes[*n].aid),
             _ => None,
         }
+    }
+
+    /// How much of its water the river gives a water wheel or mill pond, in percent; `None` for all else.
+    pub fn water(&self, content: &Content, entity: EntityId) -> Option<u8> {
+        let site = self.site_of(entity)?;
+        site.water_of(content, site.node(entity).ok()?)
     }
 
     /// What is in the slots of a machine: tool, drive, mount, then three for speed parts.

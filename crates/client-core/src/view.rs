@@ -8,7 +8,7 @@ use crate::walker::Walker;
 use ff_animals::carts::{self, Built as _};
 use ff_api::{
     Box3, BuildKind, Deposit, EntityId, Event, Guild, PlayerCommand, PlayerId, PortRef, Refusal, RouteStop, SiteId,
-    Solids as _, Stack, TeamId, GATHER_REACH_MM,
+    Solids as _, Stack, TeamId, GATHER_REACH_MM, MILL_DAM, SLUICE_STEP,
 };
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::{Building, Built, Plan, Shape};
@@ -18,8 +18,8 @@ use ff_content::{
 };
 use ff_hands::{Section, What};
 use ff_protocol::{
-    BodyNews, CallSeen, CartTrip, End, FindSeen, JoinCode, MarkSeen, Mate, Moving, OfferSeen, RaidReport, RaidSight,
-    Swing, TeamCount, TeamNews, WallStoreSeen, LOOK_UP_DEGREES,
+    BodyNews, CallSeen, CartTrip, DamSeen, End, FindSeen, JoinCode, MarkSeen, Mate, Moving, OfferSeen, RaidReport,
+    RaidSight, Swing, TeamCount, TeamNews, WallStoreSeen, WheelSeen, LOOK_UP_DEGREES,
 };
 use ff_terrain::{Cleared, Felled, Map};
 use std::collections::{BTreeMap, BTreeSet};
@@ -159,6 +159,8 @@ pub struct Vehicle {
     /// What a horse was bred to, and whether it is still a foal.
     pub traits: ff_animals::Traits,
     pub young: bool,
+    /// What a clockwork hound has in mind.
+    pub hound: Option<ff_protocol::HoundSeen>,
     /// `None` when it isn't ours to look into.
     pub luggage: Option<Vec<Stack>>,
 }
@@ -389,6 +391,9 @@ pub struct View {
     pub parcels: BTreeMap<EntityId, Parcel>,
     pub outlines: BTreeMap<EntityId, Outline>,
     pub drifts: Vec<Drift>,
+    /// The Mill Dams it knows of, and the own wheels that dams touch.
+    pub dams: BTreeMap<EntityId, DamSeen>,
+    pub wheels: BTreeMap<EntityId, WheelSeen>,
     /// On the made-up land without a server, where everything is set up at once.
     pub alone: bool,
     /// The old machines the team has learned from, by x and z.
@@ -482,6 +487,8 @@ impl View {
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
             drifts: vec![],
+            dams: BTreeMap::new(),
+            wheels: BTreeMap::new(),
             alone: false,
             searched: BTreeSet::new(),
             searching: None,
@@ -613,7 +620,8 @@ impl View {
             speed: Pos::new(speed(w.before.x, w.pos.x), speed(w.before.y, w.pos.y), speed(w.before.z, w.pos.z)),
             on_ground: match &w.riding {
                 Some(r) => r.gait.up == 0 && r.gait.y == 0,
-                None => w.motion.up == 0 && w.motion.y == 0,
+                // Whoever grabbed a ladder in a jump keeps a part of a millimetre of it.
+                None => w.motion.up == 0,
             },
             turn: w.input.turn,
             riding: w.riding.map(|r| r.entity),
@@ -748,6 +756,61 @@ impl View {
         }
     }
 
+    pub(crate) fn is_dam(&self, entity: EntityId) -> bool {
+        self.building.get(entity).is_some_and(|b| {
+            let Shape::Block { kind: BuildKind::Structure { id }, .. } = b.shape else { return false };
+            self.content.structure(id).is_some_and(|s| s.id == MILL_DAM)
+        })
+    }
+
+    /// So much a Mill Dam can hold back, in percent.
+    pub(crate) fn dam_most(&self) -> u8 {
+        self.content.balance.get("dam_most_pct").map_or(75, |n| (*n).clamp(0, 100) as u8)
+    }
+
+    /// What one press of a key asks of the sluice of this dam: a step up or down, and of another team's dam, down
+    /// means all the way open.
+    pub(crate) fn sluice_step(&self, dam: EntityId, up: bool) -> PlayerCommand {
+        let held = self.dams.get(&dam).map_or(0, |d| d.held);
+        let most = self.dam_most();
+        let own = self.building.get(dam).is_some_and(|b| b.team == self.team);
+        let held = match up {
+            true => held.saturating_add(SLUICE_STEP).min(most),
+            false if own => held.saturating_sub(SLUICE_STEP),
+            false => 0,
+        };
+        PlayerCommand::Sluice { dam, held }
+    }
+
+    /// As in the world, but for what only the server knows: whose land it stands on.
+    fn sluice(&self, dam: EntityId, held: u8) -> Result<(), Refusal> {
+        let built = self.building.get(dam).filter(|_| self.is_dam(dam)).ok_or(Refusal::NoSuchThing {})?;
+        if self.building.distance(&self.content, dam, self.walker.pos).is_none_or(|far| far > HAND_REACH_MM) {
+            return Err(Refusal::TooFar {});
+        }
+        if held > self.dam_most() || !held.is_multiple_of(SLUICE_STEP) {
+            return Err(Refusal::Invalid {});
+        }
+        if self.building.is_broken(dam) {
+            return Err(Refusal::NotPossibleHere {});
+        }
+        let seen = self.dams.get(&dam).ok_or(Refusal::NoSuchThing {})?;
+        if seen.held == held {
+            return Err(Refusal::Invalid {});
+        }
+        if built.team == self.team {
+            if held > seen.held && (seen.forced_until != 0 || self.progress.raid.raided) {
+                return Err(Refusal::Busy {});
+            }
+            return Ok(());
+        }
+        if held != 0 {
+            return Err(Refusal::NotYours {});
+        }
+        let takes = |w: &WheelSeen| w.by.iter().any(|t| t.dam == dam && !t.helps);
+        self.wheels.values().any(takes).then_some(()).ok_or(Refusal::NotPossibleHere {})
+    }
+
     fn size(&self, kind: &BuildKind) -> Result<Pos, Refusal> {
         let c = &self.content;
         let size = match *kind {
@@ -862,6 +925,7 @@ impl View {
     fn use_vehicle(&self, command: &PlayerCommand) -> Option<Result<(), Refusal>> {
         let (entity, reach) = match *command {
             PlayerCommand::Mount { entity } => (entity, 0),
+            PlayerCommand::Heel { hound } => (hound, HAND_REACH_MM),
             PlayerCommand::Remove { entity } => (entity, self.build_reach()),
             PlayerCommand::Take { entity, .. } | PlayerCommand::Put { entity, .. } => (entity, HAND_REACH_MM),
             _ => return None,
@@ -871,7 +935,8 @@ impl View {
             return Some(self.board(cart));
         }
         let Some(v) = self.vehicle(entity) else {
-            return mount.then_some(Err(Refusal::NoSuchThing {}));
+            let bids = mount || matches!(command, PlayerCommand::Heel { .. });
+            return bids.then_some(Err(Refusal::NoSuchThing {}));
         };
         let hands = matches!(command, PlayerCommand::Take { .. } | PlayerCommand::Put { .. });
         let me = self.walker.pos;
@@ -880,7 +945,10 @@ impl View {
         } else {
             ff_animals::body(v.pos).distance(me) > reach
         };
-        Some(if v.team != self.team && !(hands && v.down) {
+        // On an expedition only whoever brought it may, and the server says so.
+        Some(if mount && v.hound.is_some() || v.hound.is_none() && matches!(command, PlayerCommand::Heel { .. }) {
+            Err(Refusal::NotPossibleHere {})
+        } else if v.team != self.team && !(hands && v.down) {
             Err(Refusal::NotYours {})
         } else if far {
             Err(Refusal::TooFar {})
@@ -945,6 +1013,15 @@ impl View {
     fn call_horse(&self) -> Result<(), Refusal> {
         if self.walker.riding.is_some() {
             return Err(Refusal::Busy {});
+        }
+        // The own hound may have something to do, too; that only the server knows.
+        if self.vehicles.iter().any(|v| v.hound.is_some_and(|h| h.minder == self.player && h.wound_pct > 0)) {
+            return Ok(());
+        }
+        // A folded one comes out of the bag.
+        let hounds = self.content.transports.iter().filter(|t| t.kind == TransportKind::Hound);
+        if hounds.flat_map(|t| &t.build_cost).any(|(item, n)| self.count(*item) >= *n) {
+            return Ok(());
         }
         let horse = |v: &&Vehicle| self.content.transport(v.kind).is_some_and(|t| t.kind == TransportKind::Mount);
         let own = self
@@ -1185,7 +1262,10 @@ impl View {
             (low.x..high.x).contains(&p.x) && (low.z..high.z).contains(&p.z) && p.y.abs_diff(low.y) <= DEPOSIT_DEPTH_MM
         };
         let middle = Pos::new(low.x + (high.x - low.x) / 2, 0, low.z + (high.z - low.z) / 2);
-        let fitting = self.land.deposits().filter(|(_, d)| under(d.pos) && machine.extracts.contains(&d.resource));
+        let digs = |d: &ff_terrain::OrePlace| {
+            machine.extracts.contains(&d.resource) && self.land.digs(&self.content, machine, d)
+        };
+        let fitting = self.land.deposits().filter(|(_, d)| under(d.pos) && digs(d));
         let near = fitting.min_by_key(|(id, d)| (Pos { y: 0, ..d.pos }.distance2(middle), *id));
         let (_, ore) = near.ok_or(Refusal::NotPossibleHere {})?;
         let item = self.content.resource(ore.resource).ok_or(Refusal::NoSuchThing {})?.item;
@@ -1413,6 +1493,7 @@ impl View {
             }
             // Answered above.
             PlayerCommand::Mount { .. }
+            | PlayerCommand::Heel { .. }
             | PlayerCommand::SetRoute { .. }
             | PlayerCommand::AssignCart { .. }
             | PlayerCommand::OfferTrade { .. }
@@ -1484,6 +1565,7 @@ impl View {
                     self.hold(*item, 1)?;
                 }
             }
+            PlayerCommand::Sluice { dam, held } => self.sluice(*dam, *held)?,
             PlayerCommand::SetDoor { entity, shut } => {
                 self.touch(*entity, HAND_REACH_MM)?;
                 self.building.may_set_door(*entity, *shut, &self.bodies())?;
@@ -1493,6 +1575,10 @@ impl View {
             | PlayerCommand::AskVillage { store: market, .. } => {
                 self.touch(*market, HAND_REACH_MM)?;
             }
+            PlayerCommand::Arrange { entity: Some(entity), .. } => {
+                self.touch(*entity, HAND_REACH_MM)?;
+            }
+            PlayerCommand::Arrange { entity: None, .. } => {}
             PlayerCommand::Put { entity, item, amount }
             | PlayerCommand::Sell { market: entity, item, amount }
             | PlayerCommand::DeliverOrder { market: entity, item, amount } => {
@@ -1574,8 +1660,10 @@ impl View {
                     self.room(&[Stack { item: *item, amount: *amount }])?;
                 }
             }
-            PlayerCommand::DropItems { item, amount } => {
-                self.round.as_ref().ok_or(Refusal::NotPossibleHere {})?;
+            // How many parcels lie around, and a coming raid, the server knows.
+            PlayerCommand::DropItems { item, amount } => self.hold(*item, *amount)?,
+            // Which stack it is, the server looks up.
+            PlayerCommand::SplitStack { item, amount, .. } => {
                 self.hold(*item, *amount)?;
             }
             // Not part of the world yet.

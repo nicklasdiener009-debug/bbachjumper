@@ -6,6 +6,8 @@ Everything stands round the edge of the yard's level ground, which stays free fo
 Places are metres east and SOUTH of the yard's middle, as in shaped.json; inside one thing x goes
 east, z north and y up from the ground under it.
 """
+import contextlib
+import json
 import random
 
 import numpy as np
@@ -21,11 +23,30 @@ ROOT = .3
 
 class Thing(abbey_blocks.Place):
     kinds = KINDS
+    # A thing turned by quarters (small_places.py), and where one built beside the middle stands.
+    turn, moved = 0, (0.0, 0.0)
 
     def __init__(self, x, z, floor, seed):
         self.x, self.z, self.floor = x, z, floor
         self.blocks, self.spots = [], []
         self.rng = random.Random(seed)
+        self.models, self.claimed = [], set()
+
+    def _at(self, x, z):
+        return x, z
+
+    @contextlib.contextmanager
+    def model(self, name, x=0.0, z=0.0):
+        """The boxes made inside are drawn as the model `name`, whose origin stands at x, z of the thing on
+        its floor and which is turned as the thing is. The boxes still stop bodies. What a model inside has
+        taken, and chests, whose lids swing, are left to them."""
+        first = len(self.blocks)
+        yield
+        mine = [k for k in range(first, len(self.blocks)) if k not in self.claimed]
+        if mine:
+            self.claimed.update(mine)
+            a, b = self._at(x + self.moved[0], z + self.moved[1])
+            self.models.append((name, self.x + a, self.floor, self.z + b, -90 * self.turn, mine))
 
     def at(self, kind, x, z, wide, deep, y0, y1):
         """A box by its middle; what starts on the ground is rooted in it."""
@@ -483,6 +504,8 @@ THINGS = [
     (lambda t: gate_tower(t, 1), -3.55, 53.0), (lambda t: gate_tower(t, -1), 3.2, 53.0),
     (banner, -33.4, 1.0), (banner, -33.4, 31.0), (banner, 38.5, -12.0), (banner, 38.5, 22.0), (banner, 30.5, -25.2),
 ]
+# The models of those made by a lambda, by their number in THINGS.
+NAMES = {12: "cart_casks", 18: "cart_sacks", 28: "gate_tower_east", 29: "gate_tower_west", 30: "gate_tower_east", 31: "gate_tower_west"}
 # Rail fences: from and to, east and south; along one of the two axes each.
 FENCES = [
     (-39.6, -20, -39.6, -2), (-39.6, 20, -39.6, 33), (-39.6, 35, -39.6, 50),
@@ -512,21 +535,49 @@ def fence(t, dx, dz, long):
                   x1 + .04 * abs(dz), z1 + .04 * abs(dx), y, y + .12)
 
 
-def build(yard, height):
-    """`height(x, z)` of the ground in metres of the world. Returns the blocks, as abbey_blocks keeps them."""
+def shift(models, by):
+    """The models of one thing, their blocks counted from `by` further on."""
+    return [(*one, [by + k for k in mine]) for *one, mine in models]
+
+
+def as_models(models):
+    """The .ffmodels file the game draws the blocks by (FFBlocks.cpp): the factory's meshes by name, where each
+    stands (metres east, up, north; degrees from east towards north), and which blocks it hides."""
+    names = list(dict.fromkeys(one[0] for one in models))
+    copies, hidden = [], []
+    for name, x, y, z, turn, mine in models:
+        row = names.index(name)
+        copies.append([row, round(x, 3), round(y, 3), round(z, 3), turn, 1, 1, 1])
+        hidden += [[k, row] for k in mine]
+    return json.dumps({"meshes": [f"/Game/Made/Factory/Models/{name}" for name in names], "copies": copies, "over": [],
+                       "hidden": sorted(hidden)}, separators=(",", ":"))
+
+
+def build(yard, height, models=None):
+    """`height(x, z)` of the ground in metres of the world. Returns the blocks, as abbey_blocks keeps them.
+    What draws them is added to `models`: (name, x, y, z, turn, which blocks)."""
     place = lambda e, s: (yard["x"] + e, yard["z"] - s)
     blocks = []
     for i, (make, e, s) in enumerate(THINGS):
         x, z = place(e, s)
         t = Thing(x, z, height(x, z), 100 + i)
-        make(t)
+        name = f"yard_{NAMES.get(i, make.__name__)}"
+        t.rng = random.Random(name)                           # things of one name are alike: one model draws them
+        with t.model(name):
+            make(t)
+        if models is not None:
+            models += shift(t.models, len(blocks))
         blocks += t.blocks
     for i, (e0, s0, e1, s1) in enumerate(FENCES):
         (x0, z0), (x1, z1) = place(e0, s0), place(e1, s1)
         long = abs(x1 - x0) + abs(z1 - z0)
         dx, dz = (x1 - x0) / long, (z1 - z0) / long
         t = Thing(x0, z0, 0, 500 + i)
+        name = f"yard_fence_{'ew' if dx else 'ns'}_{round(long)}"
+        t.rng = random.Random(name)
         fence(t, dx, dz, long)
+        if models is not None:
+            models.append((name, x0, height(x0, z0), z0, 0, list(range(len(blocks), len(blocks) + len(t.blocks)))))
         # A fence follows the ground, every piece by the height under its middle.
         for kind, at in t.blocks:
             up = height((at[0] + at[3]) / 2000, (at[2] + at[5]) / 2000)

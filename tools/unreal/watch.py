@@ -288,6 +288,10 @@ class Watch:
         place = self.code / "client/world/maps/world.ffmap"
         place.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(self.map, place)
+        # Its boxes and the models that draw them lie beside it.
+        for suffix in (".ffblocks", ".ffmodels"):
+            if self.map.with_suffix(suffix).exists():
+                shutil.copyfile(self.map.with_suffix(suffix), place.with_suffix(suffix))
         return True
 
     def film(self, target, log):

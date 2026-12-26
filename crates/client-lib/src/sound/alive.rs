@@ -100,6 +100,15 @@ fn counted(before: f64, left: f64) -> bool {
 }
 
 impl Listening {
+    /// What was heard since the last call, as news of the menus: `caption_<sound>`, and
+    /// `caption_own_<sound>` where it has no place. They show those that have words in `news.json`.
+    pub fn captions(&mut self) -> Vec<String> {
+        let key = |(name, placeless): (String, bool)| format!("caption_{}{name}", if placeless { "own_" } else { "" });
+        self.ear.take_heard().into_iter().map(key).collect()
+    }
+}
+
+impl Listening {
     pub(super) fn alive(&mut self, client: &Client, menu: bool) {
         let now = self.now;
         let (due, later) = std::mem::take(&mut self.alive.later).into_iter().partition(|l| l.0 <= now);
@@ -299,7 +308,7 @@ impl Listening {
     /// Somebody else puts a hand into a chest.
     fn reaching(&mut self, client: &Client) {
         let mut uses = BTreeMap::new();
-        for o in client.others().iter().filter(|o| matches!(o.does.doing, Doing::Working {})) {
+        for o in client.others().iter().filter(|o| matches!(o.does.doing, Doing::Handling {})) {
             let new = self.alive.uses.get(&o.player.0) != Some(&o.does.since);
             uses.insert(o.player.0, o.does.since);
             let Some(chest) = o.does.at.filter(|_| new && self.now > 1.0) else { continue };

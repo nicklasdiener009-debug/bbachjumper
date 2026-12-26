@@ -31,6 +31,12 @@
   {"id": "flood_fills_seconds", "value": 240, "unit": "seconds", "min": 10, "max": 3600, "note": "So long a Flood Gate fills. Half full it gives a quarter, below a quarter it stays shut."},
   {"id": "flood_most", "value": 4, "unit": "count", "min": 1, "max": 20, "note": "So many Flood Gates of one team fill at once."},
   {"id": "drift_mm_s", "value": 2500, "unit": "mm_per_second", "min": 100, "max": 20000, "note": "How fast logs go down a river."},
+  {"id": "dam_apart_metres", "value": 60, "unit": "metres", "min": 10, "max": 1000, "note": "No two Mill Dams stand nearer to each other."},
+  {"id": "dam_most_pct", "value": 75, "unit": "percent", "min": 5, "max": 95, "note": "So much of the river a Mill Dam can hold back."},
+  {"id": "dam_pond_gain_pct", "value": 60, "unit": "percent", "min": 0, "max": 100, "note": "A wheel in the pond of a dam gains this share of what the dam holds back."},
+  {"id": "dam_pond_metres", "value": 250, "unit": "metres", "min": 10, "max": 2000, "note": "So far up the river from a dam its pond reaches."},
+  {"id": "dam_reach_metres", "value": 2500, "unit": "metres", "min": 100, "max": 20000, "note": "So far down the river the loss below a dam fades to nothing, because brooks flow in."},
+  {"id": "dam_forced_minutes", "value": 10, "unit": "minutes", "min": 0, "max": 1000, "note": "So long a dam that was forced open cannot be closed again."},
   {"id": "drift_most", "value": 12, "unit": "count", "min": 1, "max": 100, "note": "So many loads of logs of one team are on their way at once."},
   {"id": "stake_seconds", "value": 2, "unit": "seconds", "min": 0, "max": 60, "note": "So long a Sounding Stake rings before it answers."},
   {"id": "pocket_pct", "value": 250, "unit": "percent", "min": 50, "max": 2000, "note": "What the heart of a vein holds, compared with one good fire."},
@@ -43,5 +49,8 @@
   {"id": "raise_blows_piece", "value": 1, "unit": "count", "min": 0, "max": 50, "note": "The same for a wall, floor, stair, roof or door."},
   {"id": "raise_crane_metres", "value": 60, "unit": "metres", "min": 0, "max": 1000, "note": "So far around a Raising Crane, what stands already is copied at once."},
   {"id": "raise_most", "value": 100, "unit": "count", "min": 1, "max": 1000, "note": "So many outlines of one team stand at once."},
+  {"id": "away_summary_minutes", "value": 10, "unit": "minutes", "min": 0, "max": 100000, "note": "Who was away at least so long is told on coming back what the team's machines made and lost."},
+  {"id": "contest_bar_worth", "value": 20000, "unit": "coins", "min": 1, "max": 100000000, "note": "A team must make this much of a season contest's good, by its plain value, to be able to win."},
+  {"id": "contest_coins", "value": 5000, "unit": "coins", "min": 0, "max": 100000000, "note": "What a winner of a season contest gets who already has every prize."},
   {"id": "keepsake_worth", "value": 500, "unit": "coins", "min": 1, "max": 1000000, "note": "So much worth of goods becomes one keepsake in a Keepsake House. By the plain value of the goods, whatever the market pays."}
 ]

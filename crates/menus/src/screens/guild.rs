@@ -69,7 +69,9 @@ impl Guild {
         let id = text_of(&guild["id"]).to_owned();
         let own = id == mine;
         let p = ui.painter().clone();
-        kit.look.plate(&p, if own { "card" } else { "sunk" }, on);
+        if own {
+            kit.look.plate(&p, "card", on);
+        }
         let mut room = on.shrink(12.0);
 
         let head = cut_top(&mut room, 52.0);

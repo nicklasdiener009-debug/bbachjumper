@@ -75,6 +75,11 @@
 		]
 	},
 	"places": {
+		"buildings": { "map": "client/world/maps/world.ffmap", "stills": true, "settle": 30, "measure": 5, "views": [
+			{ "name": "town", "eye": [0, 25.97, 24], "on": [0, 29, -16] },
+			{ "name": "village", "eye": [-1604, 30.3, -1185], "on": [-1604, 32.5, -1214] },
+			{ "name": "ruin", "eye": [304, 8.4, -3675], "on": [310, 8, -3692] },
+			{ "name": "start-yard", "eye": [1756, 115.8, -2032], "on": [1734, 118, -2021] } ] },
 		"caves": {
 			"map": "client/world/maps/world.ffmap",
 			"prepare": "factory.json",
@@ -159,17 +164,15 @@
 			"from": "high", "also": {},
 			"sets": [
 				{ "name": "as it is", "set": {} },
-				{ "name": "fewer pixels", "set": { "r.ScreenPercentage": 85 } },
-				{ "name": "simpler smoothing of edges", "set": { "sg.AntiAliasingQuality": 1 } },
+				{ "name": "every pixel", "set": { "r.ScreenPercentage": 100 } },
+				{ "name": "fewer pixels", "set": { "r.ScreenPercentage": 75 } },
+				{ "name": "smoothing of the middle level", "set": { "sg.AntiAliasingQuality": 2 } },
+				{ "name": "sharpened more", "set": { "r.Tonemapper.Sharpen": 1.2 } },
 				{ "name": "bounced light and reflections of the middle level", "set": { "sg.GlobalIlluminationQuality": 1, "sg.ReflectionQuality": 1 } },
 				{ "name": "shadows of the low level", "set": { "sg.ShadowQuality": 1 } },
-				{ "name": "effects lower", "set": { "sg.EffectsQuality": 1 } },
-				{ "name": "after-effects lower", "set": { "sg.PostProcessQuality": 2 } },
-				{ "name": "plants stand still", "set": { "ff.Land.Wind": 0 } },
-				{ "name": "small plants without shadows", "set": { "ff.Land.PlantShadows": 0 } },
 				{ "name": "plants end sooner", "set": { "ff.Land.Reach": 0.7 } },
-				{ "name": "fewer plants", "set": { "ff.Land.Plants": 0.7 } },
-				{ "name": "plants simpler sooner", "set": { "foliage.LODDistanceScale": 0.67 } }
+				{ "name": "plants stand still", "set": { "ff.Land.Wind": 0 } },
+				{ "name": "after-effects and effects lower", "set": { "sg.PostProcessQuality": 2, "sg.EffectsQuality": 1 } }
 			]
 		} }
 	}

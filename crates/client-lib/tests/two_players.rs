@@ -701,6 +701,120 @@ fn things_made_by_hand_in_the_bag() {
 }
 
 #[test]
+fn a_thing_in_the_bag_lists_what_can_be_done_with_it() {
+    let mut g = Game::new("menus-actions");
+    g.stage.conjure(0, &["oak_log", "plank"]);
+    g.run(30);
+    g.open(0, Screen::Bag);
+    let carried = |g: &mut Game, item: &str| format!("bag.carry {}", g.desks[0].known.name("item", item));
+    let (plank, peg) = (g.desks[0].known.name("recipe", "plank"), g.desks[0].known.name("recipe", "peg"));
+
+    // From the log to the planks: its list leads to the recipe, the button makes them.
+    let had = g.stage.players[0].has("plank");
+    let log = carried(&mut g, "oak_log");
+    g.click(0, &log);
+    g.run(6);
+    g.click(0, &format!("Make {plank}"));
+    g.run(6);
+    assert!(!g.sees(0, "Stop work"), "nothing is being made yet");
+    g.click(0, "Make 3");
+    g.until("work under way", |g| g.sees(0, "Stop work"));
+    g.stage.until(60, "planks", |s| s.players[0].has("plank") >= had + 3);
+    g.until("work done", |g| !g.sees(0, "Stop work"));
+
+    // What needs a bench is shown, says where, and can't be made from here.
+    g.click(0, "Back to the bag");
+    g.run(6);
+    let planks = carried(&mut g, "plank");
+    g.click(0, &planks);
+    g.run(6);
+    g.click(0, "Show what it makes");
+    g.until("the book", |g| g.sees(0, "Back to the thing"));
+    g.click(0, &peg);
+    g.run(6);
+    assert!(!g.sees(0, "Make 8") && !g.sees(0, "Made at a"), "the button does not work away from the bench");
+}
+
+#[test]
+fn a_stack_is_split_and_dropped_and_the_other_picks_it_up() {
+    let mut g = Game::new("menus-split");
+    g.stage.conjure(0, &["plank"]);
+    g.run(30);
+    let had = g.stage.players[0].has("plank");
+    assert!(had > 3, "{had}");
+    let item = g.stage.content.find_item("plank").unwrap();
+    let held = |s: &Stage, who: usize| -> Vec<u32> {
+        s.players[who].client.slots().iter().flatten().filter(|s| s.item == item).map(|s| s.amount).collect()
+    };
+    g.open(0, Screen::Bag);
+    let planks = format!("bag.carry {}", g.desks[0].known.name("item", "plank"));
+    g.click(0, &planks);
+    g.run(6);
+    g.click(0, "Split in half");
+    g.stage.until(30, "two stacks", |s| held(s, 0) == [had - had / 2, had / 2]);
+    g.run(30);
+    g.click(0, &planks);
+    g.run(6);
+    g.click(0, "Drop all");
+    g.stage.until(30, "the parcel at both", |s| held(s, 0).is_empty() && !s.players[1].client.parcels().is_empty());
+    let (entity, there) = {
+        let parcel = g.stage.players[1].client.parcels().iter().next().unwrap();
+        (*parcel.0, parcel.1.items.clone())
+    };
+    assert_eq!(there, [(item, had)]);
+    let before = held(&g.stage, 1).iter().sum::<u32>();
+    g.stage.act(1, PlayerCommand::Take { entity, item, amount: had });
+    g.stage.until(30, "picked up", |s| {
+        held(s, 1).iter().sum::<u32>() == before + had && s.players.iter().all(|p| p.client.parcels().is_empty())
+    });
+}
+
+#[test]
+fn what_is_dropped_from_the_bag_on_an_expedition_lies_there() {
+    let mut s = Stage::new("menus-drop", FAST);
+    let at = s.map.start(ff_api::TeamId(0));
+    let mut pack = ff_terrain::Pack::read(&s.map.to_pack()).unwrap();
+    let place = |kind: &str, x| ff_terrain::Place { kind: kind.into(), x: at.x + x, z: at.z };
+    pack.places.extend([place("entrance", 0), place("entrance", 3000), place("exit", 3000)]);
+    let round = std::sync::Arc::new(ff_terrain::Map::from_pack(&s.content, &pack.write()).unwrap());
+    s.server.take().unwrap().stop().unwrap();
+    s.start(ff_server::Options { round_maps: vec![round.clone()], ..open() });
+    let mut desks = vec![];
+    for name in ["Ada", "Bob"] {
+        let address = s.invitation();
+        let client = s.client(&address, name, 0).with_round_land(round.clone());
+        s.players.push(Player { client, notes: vec![] });
+        let n = s.players.len() - 1;
+        s.until(30, "a bag", |s| !s.players[n].client.slots().is_empty());
+        let mut known = Known::new("en").unwrap();
+        let menus = Menus::new(&known.door(&mut s.players[n].client));
+        desks.push(Desk { menus, known, now: 0.0, refused: vec![], told: vec![], heard: 0 });
+    }
+    let mut g = Game { stage: s, desks };
+    g.stage.conjure(0, &["plank"]);
+    g.run(30);
+    let home = g.stage.players[0].client.world_id();
+    (0..2).for_each(|n| g.stage.players[n].client.ready(true));
+    let away = |c: &ff_client_core::Client| c.world_id() != home && !c.slots().is_empty();
+    g.stage.until(30, "the round", |s| s.players.iter().all(|p| away(&p.client)));
+    g.run(60);
+    g.desks.iter_mut().for_each(|d| d.heard = 0);
+    g.open(0, Screen::Bag);
+    let had = g.stage.players[0].has("plank");
+    assert!(had > 1, "the planks came along: {had}");
+    let planks = format!("bag.carry {}", g.desks[0].known.name("item", "plank"));
+    g.click(0, &planks);
+    g.run(6);
+    g.click(0, "Drop one");
+    g.stage.until(30, "one less", |s| s.players[0].has("plank") == had - 1);
+    g.run(30);
+    g.click(0, &planks);
+    g.run(6);
+    g.click(0, "Drop all");
+    g.stage.until(30, "none left", |s| s.players[0].has("plank") == 0);
+}
+
+#[test]
 fn a_machine_says_what_it_waits_for() {
     let mut g = Game::new("menus-states");
     g.stage.conjure(0, &GOODS);
@@ -788,6 +902,9 @@ fn the_settings_copy_an_invitation() {
     assert_eq!(Some(line.code.as_str()), g.stage.players[0].client.join_code());
     g.open(1, Screen::Settings);
     g.click(1, "Main menu");
+    assert_eq!(g.wants(1), vec![], "asked first");
+    (0..3).for_each(|_| g.draw(1, vec![]));
+    g.click(1, "Yes, to the menu");
     assert_eq!(g.wants(1), vec![Want::Home]);
 }
 
@@ -1067,7 +1184,7 @@ impl Game {
         let client = &self.stage.players[who].client;
         let at = client.me().pos;
         let gives = |r| content.resource(r).is_some_and(|r| r.item == wanted);
-        let places = client.land().deposits().filter(|(_, d)| gives(d.resource));
+        let places = client.land().surface_deposits().filter(|(_, d)| gives(d.resource));
         let (deposit, _) = places.min_by_key(|(_, d)| d.pos.distance2(at)).unwrap();
         self.stage.act(who, PlayerCommand::Mine { deposit });
         self.stage.until(60, item, |s| s.players[who].has(item) >= amount);

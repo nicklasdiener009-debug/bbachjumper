@@ -1,10 +1,10 @@
-//! Where the team stands: the stages, the great delivery of this one, and its unlocks as cards.
+//! Where the team stands: the stages on one line, the great delivery of this one, and its unlocks.
 
-use crate::fine;
 use crate::kit::*;
 use crate::look::*;
+use crate::measured;
 use crate::{Door, Next};
-use egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Sense, Stroke, Ui, Vec2};
+use egui::{pos2, vec2, Align2, Color32, Painter, Rect, Sense, Ui, Vec2};
 use serde_json::{json, Value};
 
 const DELIVERY: f32 = 76.0;
@@ -41,7 +41,7 @@ impl Stage {
         best.map_or("", |s| text_of(&s["id"])).to_owned()
     }
 
-    pub fn show(&mut self, ui: &mut Ui, kit: &Kit) -> Next {
+    pub fn show(&mut self, ui: &mut Ui, kit: &Kit, contest: &Value) -> Next {
         let w = kit.window(ui, &kit.say("stage.title"), vec2(1230.0, 684.0));
         let mut next = if w.closed { Next::Close } else { Next::Stay };
         let mut room = w.room;
@@ -53,6 +53,7 @@ impl Stage {
         let head = cut_top(&mut strip, 30.0);
         inside(ui, head, "delivery head", |ui| kit.heading(ui, &kit.say("stage.delivery")));
         self.great_clock(ui.painter(), kit, head);
+        season_contest(ui.painter(), kit, head, contest);
         // Side by side, what can be seen at a glance; the rest is in the tip of each.
         let all = list(&self.about["delivery"]);
         let wide = (strip.width() + 10.0) / all.len().max(3) as f32 - 10.0;
@@ -98,38 +99,42 @@ impl Stage {
         );
     }
 
+    /// One line with a part for every stage, and chalk as far as the team has come.
     fn stages(&self, p: &Painter, kit: &Kit, on: Rect) {
         let all = list(&kit.words.catalogue()["stages"]);
         let now = num(&self.about["order"]) as usize;
-        kit.look.plate(p, "sunk", on);
-        let wide = on.width() / all.len().max(1) as f32;
+        let count = all.len().max(1);
+        let from = on.left_top() + vec2(0.0, 10.0);
+        measured::rule(p, from, on.width(), count, 6.0, 0.55, false);
+        let delivery = list(&self.about["delivery"]);
+        let share = |d: &Value| (num(&d["done"]) / num(&d["need"]).max(1.0)).min(1.0);
+        let here = delivery.iter().map(share).sum::<f64>() / delivery.len().max(1) as f64;
+        let come = if yes(&self.about["finished"]) { count as f64 } else { now.saturating_sub(1) as f64 + here };
+        let long = on.width() * (come / count as f64).clamp(0.0, 1.0) as f32;
+        measured::chalk(kit, p, from, from + vec2(long, 0.0), measured::STROKE, 1.0);
+        let wide = on.width() / count as f32;
         for (i, id) in all.iter().enumerate() {
-            let middle = pos2(on.left() + (i as f32 + 0.5) * wide, on.top() + 16.0);
+            let middle = pos2(on.left() + (i as f32 + 0.5) * wide, from.y);
             let state = match (i + 1).cmp(&now) {
                 std::cmp::Ordering::Less => "done",
                 std::cmp::Ordering::Equal => "open",
                 std::cmp::Ordering::Greater => "locked",
             };
-            if i > 0 {
-                let from = middle - vec2(wide - 13.0, 0.0);
-                road(p, from, middle - vec2(13.0, 0.0), i < now);
-            }
-            mark(kit, p, middle, state);
             let words = kit.words.name("stage", text_of(id));
-            let (colour, weight) = match state {
-                "open" => (HEAD, Weight::Bold),
-                "done" => (TEXT, Weight::Medium),
-                _ => (SOFT, Weight::Regular),
+            let colour = match state {
+                "open" => HEAD,
+                "done" => measured::DIM,
+                _ => SOFT,
             };
-            kit.write(p, middle + vec2(0.0, 23.0), Align2::CENTER_CENTER, &words, BODY, colour, weight);
+            kit.write(p, middle + vec2(0.0, 21.0), Align2::CENTER_CENTER, &words, measured::ITEM, colour, Weight::Fell);
             let state = kit
                 .words
                 .with(&format!("stage.is_{state}"), &[("n", &(i + 1).to_string()), ("of", &all.len().to_string())]);
-            kit.write(p, middle + vec2(0.0, 42.0), Align2::CENTER_CENTER, &state, SMALL, SOFT, Weight::Regular);
+            kit.write(p, middle + vec2(0.0, 43.0), Align2::CENTER_CENTER, &state, SMALL, SOFT, Weight::Regular);
         }
     }
 
-    /// The unlocks of the stage as cards, each with its state and pictures of what it opens.
+    /// The unlocks of the stage side by side, each with its state and pictures of what it opens.
     fn path(&mut self, ui: &mut Ui, kit: &Kit, place: Rect) {
         let mut chosen = None;
         scrolled(ui, place, "path", |ui| {
@@ -146,7 +151,7 @@ impl Stage {
                 let hot = id == self.chosen;
                 let name = kit.words.name("unlock", id);
                 let kind = if hot { Card::Chosen } else { Card::Plain };
-                let card = kit.card(ui, on, ui.scope_id().with(id), &name, kind);
+                let card = kit.entry(ui, on, ui.scope_id().with(id), &name, kind);
                 if hot && !self.seen {
                     card.scroll_to_me(Some(egui::Align::Center));
                 }
@@ -160,7 +165,12 @@ impl Stage {
                     "open" => (HEAD, Weight::Bold),
                     _ => (TEXT, Weight::Medium),
                 };
-                mark(kit, p, on.right_top() + vec2(-17.0, 17.0), state);
+                let sign = Rect::from_center_size(on.right_top() + vec2(-17.0, 17.0), Vec2::splat(16.0));
+                match state {
+                    "done" => kit.draw_icon(p, "ui.tick", sign, Color32::WHITE),
+                    "locked" => kit.draw_icon(p, "ui.lock", sign, Color32::from_white_alpha(170)),
+                    _ => {}
+                }
                 kit.write_in(p, on.min + vec2(11.0, 8.0), size.x - 46.0, &name, BODY, colour, weight);
                 let tint = if state == "locked" { Color32::from_white_alpha(80) } else { Color32::WHITE };
                 for (n, (kind, id)) in unlocks(&step["gives"]).take(PICTURES).enumerate() {
@@ -187,17 +197,10 @@ impl Stage {
         let (id, state) = (text_of(&step["id"]), text_of(&step["state"]));
         let head = cut_top(&mut room, 34.0);
         let p = ui.painter().clone();
-        let icon = match state {
-            "done" => "ui.tick",
-            "locked" => "ui.lock",
-            _ => "ui.hammer",
-        };
-        let at = Rect::from_center_size(head.left_center() + vec2(15.0, 0.0), Vec2::splat(30.0));
-        kit.draw_icon(&p, icon, at, Color32::WHITE);
         let words = kit.say(&format!("stage.detail.{state}"));
         let wide = kit.write(&p, head.right_center(), Align2::RIGHT_CENTER, &words, BODY, SOFT, Weight::Medium);
         let name = kit.words.name("unlock", id);
-        kit.write_in(&p, head.min + vec2(40.0, 1.0), head.width() - wide - 54.0, &name, 27.0, HEAD, Weight::Title);
+        kit.write_in(&p, head.min + vec2(0.0, 1.0), head.width() - wide - 14.0, &name, 27.0, HEAD, Weight::Title);
 
         let mut bought = false;
         if state != "done" {
@@ -225,7 +228,7 @@ impl Stage {
                 });
             }
             gives(ui, kit, &step["gives"]);
-            // The story of it comes after what one can act on.
+            // The rule behind it comes after what one can act on.
             let lesson = kit.words.text("unlock", id, "lesson").to_owned();
             if !lesson.is_empty() {
                 ui.add_space(6.0);
@@ -268,30 +271,19 @@ impl Stage {
     }
 }
 
-/// A piece of the way between two marks.
-fn road(p: &Painter, from: Pos2, to: Pos2, walked: bool) {
-    p.line_segment([from, to], Stroke::new(5.0, COAL));
-    p.line_segment([from, to], Stroke::new(2.0, if walked { HEAD } else { SOFT.gamma_multiply(0.35) }));
-}
-
-/// Done, open or locked, by its picture as well as its colour.
-fn mark(kit: &Kit, p: &Painter, at: Pos2, state: &str) {
-    if state == "open" {
-        fine::glow(p, at, Vec2::splat(24.0), EMBER.gamma_multiply(0.4));
+/// The contest of the season, beside the heading of the delivery, while one runs.
+fn season_contest(p: &Painter, kit: &Kit, head: Rect, contest: &Value) {
+    if contest.is_null() {
+        return;
     }
-    p.circle_filled(at, 12.0, COAL);
-    let rim = match state {
-        "done" => HEAD,
-        "open" => GOLD,
-        _ => SOFT.gamma_multiply(0.5),
-    };
-    p.circle_stroke(at, 11.0, Stroke::new(2.0, rim));
-    let on = |size: f32| Rect::from_center_size(at, Vec2::splat(size));
-    match state {
-        "done" => kit.draw_icon(p, "ui.tick", on(16.0), Color32::WHITE),
-        "open" => drop(p.circle_filled(at, 5.0, GOLD)),
-        _ => kit.draw_icon(p, "ui.lock", on(13.0), Color32::from_white_alpha(170)),
-    }
+    let n = |key: &str| kit.words.number(num(&contest[key]), 0);
+    let item = kit.words.name("item", text_of(&contest["item"]));
+    let minutes = kit.words.number((num(&contest["left_s"]) / 60.0).ceil(), 0);
+    let key = if contest["best"].is_null() { "stage.contest_alone" } else { "stage.contest" };
+    let args =
+        [("item", item.as_str()), ("time", &minutes), ("n", &n("mine")), ("best", &n("best")), ("bar", &n("bar"))];
+    let at = pos2(head.left() + 190.0, head.top() + 9.0);
+    kit.write(p, at, Align2::LEFT_CENTER, &kit.words.with(key, &args), SMALL, HEAD, Weight::Medium);
 }
 
 /// One product of the great delivery. True when the player hands over what they carry.
@@ -300,7 +292,6 @@ fn delivery(ui: &mut Ui, kit: &Kit, d: &Value, on: Rect) -> bool {
     let (need, done, carried) = (num(&d["need"]), num(&d["done"]), num(&d["carried"]));
     let response = ui.interact(on, ui.scope_id().with(("delivery", item)), Sense::hover());
     let p = ui.painter().clone();
-    kit.look.plate(&p, "card", on);
     let picture = Rect::from_min_size(on.min + vec2(8.0, 8.0), Vec2::splat(40.0));
     kit.draw_icon(&p, &format!("item.{item}"), picture, Color32::WHITE);
     let (left, right) = (picture.right() + 8.0, on.right() - 10.0);

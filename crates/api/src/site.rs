@@ -20,6 +20,9 @@ wire_struct! {
     pub struct Deposit { pub item: ItemId, pub purity_pct: u16 }
 }
 
+/// The most items that an order of a bag or chest can name.
+pub const MOST_ARRANGED: usize = 256;
+
 /// The longest time that a stop of a round can ask a cart to wait, in seconds.
 pub const LONGEST_WAIT: u16 = 3600;
 /// A cart leaves this stop only when nothing more fits.
@@ -95,6 +98,8 @@ wire_enum! {
         11 SetSpeed { entity: EntityId, speed: u8 },
         /// Puts the broken safety pin of a shaft network back, at a generator or gearbox.
         12 ResetPin { entity: EntityId },
+        /// The order in which the goods of a store are shown: see `PlayerCommand::Arrange`.
+        30 Arrange { entity: EntityId, order: Vec<ItemId> },
         /// Somebody of the team is in the game now, or nobody any more. Every site gets it.
         /// Refused when it is so already.
         13 Online { team: TeamId, online: bool },
@@ -118,6 +123,9 @@ wire_enum! {
         /// What guild clocks nearby and a raid that its team went out on give a machine that works: so many percent
         /// more speed and less force.
         23 Aid { entity: EntityId, speed: u8, force: u8 },
+        /// How much of its water the river gives a water wheel or mill pond, in percent of its own: less below
+        /// the Mill Dams upstream, more in the pond of one.
+        31 Flow { entity: EntityId, percent: u8 },
         /// Liquid out of the tank of a yard into a wagon or barge (`out`), or the other way.
         28 Pour { entity: EntityId, item: ItemId, litres: u32, out: bool },
         /// Beds and animal pens that stand beside `entity`, itself a bed or pen: their ground mixes from now on.

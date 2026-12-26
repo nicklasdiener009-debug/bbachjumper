@@ -30,7 +30,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
 
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 6;
 const BAD_CALL: i32 = -1;
 /// `FF_TURNS_BACK` and `FF_REMOVER`.
 pub(crate) const TURNS_BACK: i32 = 100;
@@ -122,6 +122,10 @@ c_structs! {
         pub pos: FfPos,
         /// 1 for a foal, drawn small.
         pub young: u32,
+        pub hound: u32,
+        pub wound: u32,
+        pub growls: u32,
+        pub minder: i64,
     }
 
     pub struct FfAnimal {
@@ -489,6 +493,8 @@ pub struct FfClient {
     notes: Vec<FfNote>,
     /// What happened since the last update, for whoever shares this library and wants more than a note.
     pub events: Vec<Event>,
+    /// What was heard, for the subtitles of the menus, until they take it.
+    pub captions: Vec<String>,
     texts: Vec<CString>,
     slots: Vec<FfStack>,
     near: Near,
@@ -815,6 +821,9 @@ fn item_or_none(item: Option<ItemId>) -> i32 {
     item.map_or(-1, |i| i.0.into())
 }
 
+/// `FF_CLIMBING` of the header.
+const CLIMBING: u32 = 8;
+
 fn me(client: &Client, me: &Me) -> FfMe {
     FfMe {
         player: me.player.map_or(-1, |p| p.0.into()),
@@ -925,6 +934,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         30 => PlayerCommand::Mount { entity },
         31 => PlayerCommand::Dismount {},
         77 => PlayerCommand::CallHorse {},
+        100 => PlayerCommand::Heel { hound: entity },
         81 => PlayerCommand::Pocket { item: item(w.id)?, amount: w.amount, out: w.on != 0 },
         82 => PlayerCommand::DropItems { item: item(w.id)?, amount: w.amount },
         86 => PlayerCommand::UseSkill {},
@@ -1136,6 +1146,7 @@ impl FfClient {
             feel: Feel::default(),
             notes: vec![],
             events: vec![],
+            captions: vec![],
             texts: vec![],
             slots: vec![],
             near: Near::default(),
@@ -1197,20 +1208,27 @@ impl FfClient {
         }
         let map: &Map = self.client.land();
         let swims = |[x, y, z]: [f64; 3]| ff_players::swims(Pos::new(x as i32, y as i32 - 30, z as i32), map);
-        let other = |o: &crate::Other| FfBody {
-            player: o.player.0,
-            turn: o.turn.into(),
-            // the header has the numbers
-            moving: u32::from(o.moving.to_bytes().first().copied().unwrap_or(0)) | if swims(o.feet) { 16 } else { 0 },
-            team: o.team.0.into(),
-            feet: metres(o.feet),
-            look_up: o.look_up,
-            doing: self.client.doing_shown(o.does.doing, o.feet),
-            doing_since: o.does.since,
-            at: o.does.at.map_or(0, |e| e.0),
-            in_hand: item_or_none(o.does.in_hand),
-            worn: o.does.worn.0.map(item_or_none),
-            look: o.does.look.packed(),
+        let other = |o: &crate::Other| {
+            let moving = u32::from(o.moving.to_bytes().first().copied().unwrap_or(0));
+            let mut body = FfBody {
+                player: o.player.0,
+                turn: o.turn.into(),
+                // the header has the numbers
+                moving: moving | if swims(o.feet) { 16 } else { 0 },
+                team: o.team.0.into(),
+                feet: metres(o.feet),
+                look_up: o.look_up,
+                doing: self.client.doing_shown(o.does.doing, o.feet),
+                doing_since: o.does.since,
+                at: o.does.at.map_or(0, |e| e.0),
+                in_hand: item_or_none(o.does.in_hand),
+                worn: o.does.worn.0.map(item_or_none),
+                look: o.does.look.packed(),
+            };
+            if let Some(on) = self.client.ladder_of(o) {
+                (body.doing, body.at) = (CLIMBING, on.0);
+            }
+            body
         };
         self.bodies = self.client.others().iter().map(other).collect();
         let empty = FfStack { item: -1, amount: 0 };
@@ -1229,6 +1247,10 @@ impl FfClient {
             feet: metres(v.feet),
             pos: (&v.pos).into(),
             young: v.young.into(),
+            hound: v.hound.map_or(0, |h| u32::from(h.order) + 1),
+            wound: v.hound.map_or(0, |h| h.wound_pct.into()),
+            growls: v.hound.is_some_and(|h| h.growls).into(),
+            minder: v.hound.and_then(|h| h.minder).map_or(-1, |p| p.0.into()),
         };
         self.vehicles = self.client.vehicles().iter().map(vehicle).collect();
 
@@ -1320,6 +1342,9 @@ impl FfClient {
         let now = self.client.me();
         let f = &mut self.frame;
         f.me = me(&self.client, &now);
+        if let Some(on) = self.client.own_ladder() {
+            (f.me.doing, f.me.at) = (CLIMBING, on.0);
+        }
         (f.state, f.ended) = match self.client.state() {
             State::Connecting => (0, null()),
             State::Playing => (1, null()),
@@ -1398,8 +1423,12 @@ impl FfClient {
                 Event::OrderNews { .. } => return,
                 // So is what a fire or a stake at a vein says.
                 Event::Vein { .. } => return,
+                // The screens and news tell of dams.
+                Event::Dam { .. } => return,
                 // And what is heard while something is being raised.
                 Event::Raised { .. } => return,
+                // The picture shows what a hound does.
+                Event::Hound { .. } => return,
                 Event::ClockChanged { clock } => (new.what, new.item) = (13, clock.0.into()),
                 // It is in `doors`, for everybody who sees it.
                 Event::DoorMoved { .. } => return,
@@ -1423,7 +1452,12 @@ impl FfClient {
                 Event::Noticed { .. } | Event::Felled { .. } => return,
                 Event::Danger { level, hunted } => (new.what, new.amount, new.item) = (87, level.into(), hunted.into()),
                 // The screens show it.
-                Event::BroughtHome { .. } | Event::WagonsSetOut {} | Event::FloodRises { .. } => return,
+                Event::BroughtHome { .. }
+                | Event::WagonsSetOut {}
+                | Event::FloodRises { .. }
+                | Event::WhileAway { .. }
+                | Event::Contest { .. }
+                | Event::ContestWon { .. } => return,
                 Event::Ranked { branch, rank } => (new.what, new.amount, new.item) = (101, rank.into(), branch.into()),
                 Event::SkillUsed { by, skill, rest, .. } => {
                     (new.what, new.player, new.item, new.amount) = (107, by.0, skill.into(), rest.into())
@@ -1806,7 +1840,7 @@ pub unsafe extern "C" fn ff_tile(client: *mut FfClient, column: u32, row: u32) -
 /// See the header.
 #[no_mangle]
 pub unsafe extern "C" fn ff_buildings(client: *mut FfClient, bytes: *mut u8, room: usize) -> usize {
-    unsafe { with(client, 0, |c| write_list(c.client.land().blocks().write().into_iter(), bytes, room)) }
+    unsafe { with(client, 0, |c| write_list(c.client.land().drawn_blocks().write().into_iter(), bytes, room)) }
 }
 
 /// # Safety

@@ -307,10 +307,12 @@ namespace
 		return {};
 	}
 
-	/// The modelled buildings (world/abbey/gamemodels.py): each shape and where
-	/// its copies stand. Gives the ground that they cover, in metres east and north; the plain boxes there are
-	/// not drawn. Without the file, or if a shape was never imported, nothing is put up and nothing is covered.
-	TArray<FBox2D> PutUpModels(AActor* Owner, const FString& Path)
+	/// The modelled buildings: each shape and where its copies stand. A shape is one of the abbey's
+	/// (world/abbey/gamemodels.py) by its bare name, or a mesh of the factory's by its whole path
+	/// (world/yard_blocks.py, as_models). Gives the ground that the abbey's cover, in metres east and north, and
+	/// puts into `Hidden` the boxes that the factory's draw, by their number; neither kind of box is drawn.
+	/// Without the file nothing is put up, and a box stays when its shape was never imported.
+	TArray<FBox2D> PutUpModels(AActor* Owner, const FString& Path, TSet<int32>& Hidden)
 	{
 		FString Text;
 		TSharedPtr<FJsonObject> File;
@@ -330,7 +332,14 @@ namespace
 		for (const TSharedPtr<FJsonValue>& Name : *Names)
 		{
 			const FString One = Name->AsString();
-			Shapes.Add(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Made/Abbey/Meshes/%s.%s"), *One, *One), nullptr, LOAD_NoWarn));
+			const bool bWhole = One.StartsWith(TEXT("/"));
+			const FString Asset = bWhole ? One : TEXT("/Game/Made/Abbey/Meshes/") + One;
+			Shapes.Add(LoadObject<UStaticMesh>(nullptr, *(Asset + TEXT(".") + FPaths::GetBaseFilename(Asset)), nullptr, LOAD_NoWarn));
+			if (!Shapes.Last() && bWhole)
+			{
+				UE_LOG(LogFFBlocks, Warning, TEXT("No shape %s: its boxes stand bare"), *One);
+				continue;
+			}
 			if (!Shapes.Last())
 			{
 				UE_LOG(LogFFBlocks, Error, TEXT("No shape %s: run unreal/make.py assets with the abbey's models in Data/Made/abbey"), *One);
@@ -350,8 +359,14 @@ namespace
 				continue;
 			}
 			const FFPlace::Cm At = FFPlace::FromMetres(Of[1]->AsNumber(), Of[2]->AsNumber(), Of[3]->AsNumber());
-			// Unrotated, a model's east lies along its X and its south along its Y, so a quarter turn sets it on the map.
-			Copies[Shape].Places.Emplace(FRotator(0, 90 - Of[4]->AsNumber(), 0), FVector(At.X, At.Y, At.Z),
+			if (!Shapes[Shape])
+			{
+				continue;
+			}
+			// Unrotated, a model of the abbey has its east along X and its south along Y, so a quarter turn sets it on the
+			// map. The factory's have their north along X and their east along Y already (unreal/Make/factory_parts/bake.py).
+			const bool bFactory = (*Names)[Shape]->AsString().StartsWith(TEXT("/"));
+			Copies[Shape].Places.Emplace(FRotator(0, (bFactory ? 0 : 90) - Of[4]->AsNumber(), 0), FVector(At.X, At.Y, At.Z),
 				FVector(Of[5]->AsNumber(), Of[6]->AsNumber(), Of[7]->AsNumber()));
 			++Stand;
 		}
@@ -372,7 +387,21 @@ namespace
 				Covered.Emplace(FVector2D(Of[1]->AsNumber(), Of[2]->AsNumber()), FVector2D(Of[3]->AsNumber(), Of[4]->AsNumber()));
 			}
 		}
-		UE_LOG(LogFFBlocks, Display, TEXT("%d models stand."), Stand);
+		// Each is a box's number and the shape that draws it.
+		const TArray<TSharedPtr<FJsonValue>>* Drawn = nullptr;
+		if (File->TryGetArrayField(TEXT("hidden"), Drawn))
+		{
+			for (const TSharedPtr<FJsonValue>& Row : *Drawn)
+			{
+				const TArray<TSharedPtr<FJsonValue>>& Of = Row->AsArray();
+				const int32 Shape = Of.Num() == 2 ? int32(Of[1]->AsNumber()) : -1;
+				if (Shapes.IsValidIndex(Shape) && Shapes[Shape])
+				{
+					Hidden.Add(int32(Of[0]->AsNumber()));
+				}
+			}
+		}
+		UE_LOG(LogFFBlocks, Display, TEXT("%d models stand, in place of %d boxes."), Stand, Hidden.Num());
 		return Covered;
 	}
 }
@@ -581,7 +610,17 @@ void AFFBlocks::PutUp()
 		UE_LOG(LogFFBlocks, Error, TEXT("No looks: run unreal/make.py models assets"));
 		return;
 	}
-	const TArray<FBox2D> Modelled = PutUpModels(this, ModelsFor(Bytes));
+	TSet<int32> Hidden;
+	const TArray<FBox2D> Modelled = PutUpModels(this, ModelsFor(Bytes), Hidden);
+	// The boxes that no model of the factory's draws.
+	std::vector<FFBlocksFile::Block> Shown;
+	for (size_t i = 0; i < All.Blocks.size(); ++i)
+	{
+		if (!Hidden.Contains(int32(i)))
+		{
+			Shown.push_back(All.Blocks[i]);
+		}
+	}
 	TArray<TPair<FString, FIntVector>> Lying;
 	for (const FFBlocksFile::Spot& Spot : All.Spots)
 	{
@@ -602,9 +641,9 @@ void AFFBlocks::PutUp()
 	FThings Things;
 	const FFFGrowthLook* Rock = Made->Growth.Find(TEXT("crag"));
 	const FFFGrowthLook* Shrub = Made->Growth.Find(TEXT("shrub"));
-	for (size_t Next = 0, Row = 1; Next < All.Blocks.size(); Next += Row)
+	for (size_t Next = 0, Row = 1; Next < Shown.size(); Next += Row)
 	{
-		FFBlocksFile::Block One = All.Blocks[Next];
+		FFBlocksFile::Block One = Shown[Next];
 		Row = 1;
 		// A box that a model covers is not drawn. It still stops a body; the simulation has it.
 		const FVector2D West(One.Low.X / 1000.0, One.Low.Z / 1000.0), East(One.High.X / 1000.0, One.High.Z / 1000.0);
@@ -613,7 +652,7 @@ void AFFBlocks::PutUp()
 			continue;
 		}
 		const FString Kind = UTF8_TO_TCHAR(All.Kinds[One.Kind].c_str());
-		Row = Modelled.IsEmpty() ? PutUpThing(Things, Kind, All.Blocks, Next, Rock, Shrub) : 0;
+		Row = Modelled.IsEmpty() ? PutUpThing(Things, Kind, Shown, Next, Rock, Shrub) : 0;
 		if (Row)
 		{
 			continue;
@@ -659,16 +698,41 @@ void AFFBlocks::PutUp()
 			Dress(Copies[0], Copies[1], FBox(TArray<FVector>{From, To}), bTower, Look->Tint);
 		}
 	}
-	// The large maps have no modelled containers. Show where a chest stands
-	// even after somebody has taken its contents.
+	// The large maps have no modelled containers. Their chests are put together here in the measures of those of the
+	// big map (world/places_blocks.py), and stand also after somebody has taken the contents. A lid swings when the game
+	// lists its chest among the empty ones, which it does not do for the chests of a round yet.
 	for (const FFBlocksFile::Spot& Spot : All.Spots)
 	{
-		if (Spot.Kind == "chest" && Modelled.IsEmpty())
+		if (Spot.Kind != "chest" || !Modelled.IsEmpty())
 		{
-			const FFPlace::Cm At = ToCm(Spot.At);
-			Copies[1].Places.Emplace(FRotator::ZeroRotator, FVector(At.X, At.Y, At.Z + 30), FVector(.65, 1, .6));
-			Copies[1].Tints.Add(FVector3f(1.35f, .9f, .4f));
+			continue;
 		}
+		// A box about a middle beside the spot, from one height above it to another, in mm.
+		const auto Box = [&Spot](int32 East, int32 North, int32 Wide, int32 Deep, int32 Bottom, int32 Top)
+		{
+			const FFPlace::Cm Low = ToCm({Spot.At.X + East - Wide / 2, Spot.At.Y + Bottom, Spot.At.Z + North - Deep / 2});
+			const FFPlace::Cm High = ToCm({Spot.At.X + East + Wide / 2, Spot.At.Y + Top, Spot.At.Z + North + Deep / 2});
+			return FBox(TArray<FVector>{FVector(Low.X, Low.Y, Low.Z), FVector(High.X, High.Y, High.Z)});
+		};
+		const auto Stand = [&Copies](int32 Timber, const FBox& Of, const FVector3f& Tint)
+		{
+			Copies[Timber].Places.Emplace(FRotator::ZeroRotator, Of.GetCenter(), Of.GetSize() / 100);
+			Copies[Timber].Tints.Add(Tint);
+		};
+		FChest& Chest = Chests.AddDefaulted_GetRef();
+		Chest.At = FIntVector(Spot.At.X, Spot.At.Y, Spot.At.Z);
+		Chest.Hinge = Box(0, 300, 0, 0, 420, 420).GetCenter();
+		const auto Swings = [&Chest](const FBox& Of) { Chest.Parts.Add({Of.GetCenter(), Of.GetSize() / 100, false}); };
+		const FVector3f Iron(.22f, .22f, .24f);
+		Stand(1, Box(0, 0, 900, 550, 0, 420), FVector3f(.80f, .72f, .62f));
+		Swings(Box(0, 0, 960, 600, 420, 580));
+		for (const int32 East : {-300, 300})
+		{
+			Stand(0, Box(East, 0, 70, 620, 0, 420), Iron);
+			Swings(Box(East, 0, 70, 620, 420, 600));
+		}
+		// The lock, on the south side.
+		Stand(0, Box(0, -320, 140, 60, 300, 460), Iron);
 	}
 	for (const FFFCopies* Mine : {&Things.Stone, &Things.Timber})
 	{
@@ -705,8 +769,9 @@ void AFFBlocks::PutUp()
 		for (const FLidPart& Part : Chest.Parts)
 		{
 			Swinging.Places.Add(Lie(Chest, Part));
-			// The straps and the lid are darker than the inside is black.
-			Swinging.Tints.Add(Part.Inside ? FVector3f(.06f, .045f, .03f) : FVector3f(.55f, .47f, .38f));
+			// The straps and the lid are darker than the inside is black. The narrow straps of the large maps are iron.
+			const bool Iron = Part.Size.GetMin() < .075;
+			Swinging.Tints.Add(Part.Inside ? FVector3f(.06f, .045f, .03f) : Iron ? FVector3f(.22f, .22f, .24f) : FVector3f(.55f, .47f, .38f));
 		}
 	}
 	if (Swinging.Places.Num())

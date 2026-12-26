@@ -6,13 +6,13 @@ use crate::look::rules;
 use crate::node::{
     boosts, craft, effects, fastest, fits, needed, Aid, Clutch, Engine, Feed, Floor, Grade, Job, Junction, Kind,
     Leaving, Node, Part, Pump, Run, Slots, Store, Tank, Tower, Turn, What, Works, MOST_EXITS, MOST_RANK, MOST_SHARE,
-    MOST_SPEED, NONE,
+    MOST_SPEED, MOST_WATER, NONE,
 };
 use crate::pipes::Main;
 use crate::power::{Net, Pin};
 use crate::share::Share;
 use crate::slab::Slab;
-use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, SiteChange, Stack, TeamId};
+use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, SiteChange, Stack, TeamId, MOST_ARRANGED};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
     Content, Flow, Form, Guild, ItemId, Machine, MachineId, MachineKind, Port, PortKind, RecipeId, Source, Transport,
@@ -77,6 +77,7 @@ pub struct Site {
 
 /// A change that has been checked completely and can't fail any more.
 pub enum Plan {
+    Arrange(u32, Vec<ItemId>),
     Node(EntityId, Box<Node>),
     Part(u32, Slots, Box<What>),
     Belt {
@@ -118,6 +119,7 @@ pub enum Plan {
     Speed(u32, Box<Works>),
     Grade(u32, Grade, Box<What>),
     Aid(u32, Aid, Box<What>),
+    Water(u32, u8),
     Craft(u32, Option<Guild>, Box<What>),
     Pin(u32),
     Online(TeamId, bool),
@@ -319,7 +321,7 @@ fn storage(m: &Machine) -> What {
         slots => {
             let later = STORES_SINCE.contains(&m.id.as_str());
             let tank = Tank { litres: m.tank_l, ..Tank::default() };
-            What::Store(Store { slots, items: vec![], later, draw: m.power_w, tank })
+            What::Store(Store { slots, items: vec![], later, draw: m.power_w, tank, order: vec![] })
         }
     }
 }
@@ -485,6 +487,14 @@ impl Site {
             }
             self.floor.clock.call(n, next);
         }
+    }
+
+    /// How much of its water the river gives this node; `None` for all that no water turns.
+    pub(crate) fn water_of(&self, content: &Content, n: u32) -> Option<u8> {
+        let node = &self.nodes[n];
+        let Kind::Machine(id) = node.kind else { return None };
+        let turned = content.machine(id).is_some_and(|m| m.source == Some(Source::Water));
+        (turned && matches!(node.what, What::Engine(_) | What::Tower(_))).then_some(node.water)
     }
 
     pub(crate) fn room(&self, content: &Content, entity: EntityId, item: ItemId) -> Option<u32> {
@@ -732,6 +742,17 @@ impl Site {
                     _ => Err(Refusal::NotPossibleHere {}),
                 }
             }
+            SiteChange::Arrange { entity, order } => {
+                let n = self.node(*entity)?;
+                if !matches!(self.nodes[n].what, What::Store(_)) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                let twice = |(i, item): (usize, &ItemId)| order[..i].contains(item) || content.item(*item).is_none();
+                if order.len() > MOST_ARRANGED || order.iter().enumerate().any(twice) {
+                    return Err(Refusal::Invalid {});
+                }
+                Ok(Plan::Arrange(n, order.clone()))
+            }
             SiteChange::SetRank { entity, rank } => {
                 let n = self.node(*entity)?;
                 match self.nodes[n].what {
@@ -808,6 +829,14 @@ impl Site {
                 let mut new = Node { aid, ..node.clone() };
                 new.fit(content, self.floor.clock.now);
                 Ok(Plan::Aid(n, aid, Box::new(new.what)))
+            }
+            SiteChange::Flow { entity, percent } => {
+                let n = self.node(*entity)?;
+                let water = self.water_of(content, n).ok_or(Refusal::NotPossibleHere {})?;
+                if water == *percent || *percent > MOST_WATER {
+                    return Err(Refusal::Invalid {});
+                }
+                Ok(Plan::Water(n, *percent))
             }
             SiteChange::SetPart { entity, slot, item } => {
                 let n = self.node(*entity)?;
@@ -958,6 +987,14 @@ impl Site {
                 }
                 Ok(Plan::Pour(n, Stack { item: *item, amount: *litres }, *out))
             }
+        }
+    }
+
+    pub(crate) fn order(&self, entity: EntityId) -> &[ItemId] {
+        let Some(Built::Node(n)) = self.built.get(&entity) else { return &[] };
+        match &self.nodes[*n].what {
+            What::Store(s) => &s.order,
+            _ => &[],
         }
     }
 
@@ -1131,6 +1168,12 @@ impl Site {
                 self.floor.clock.call(n, next);
                 out
             }
+            Plan::Arrange(n, order) => {
+                if let What::Store(s) = &mut self.nodes[n].what {
+                    s.order = order;
+                }
+                vec![]
+            }
             Plan::Rank(n, rank) => {
                 if let What::Clutch(c) = &mut self.nodes[n].what {
                     c.rank = rank;
@@ -1180,6 +1223,18 @@ impl Site {
             Plan::Aid(n, aid, what) => {
                 (self.nodes[n].aid, self.nodes[n].what) = (aid, *what);
                 self.repace(n);
+                self.floor.clock.call(n, next);
+                vec![]
+            }
+            Plan::Water(n, percent) => {
+                self.nodes[n].water = percent;
+                self.nodes[n].fit(content, next);
+                self.repace(n);
+                // Its force has changed: the network is weighed again.
+                let net = self.nodes[n].net;
+                if net != NONE {
+                    self.touch(net);
+                }
                 self.floor.clock.call(n, next);
                 vec![]
             }
@@ -1334,6 +1389,7 @@ pub fn new_node(content: &Content, entity: EntityId, kind: Kind, team: TeamId, w
     let count = |flow| ports_of(content, kind).iter().filter(|p| p.kind == PortKind::Belt && p.flow == flow).count();
     Node {
         aid: Aid::default(),
+        water: 100,
         bed: fields::is_bed(content, kind).then(Box::default),
         beside: vec![],
         grade: Grade::default(),

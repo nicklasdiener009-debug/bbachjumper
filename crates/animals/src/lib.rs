@@ -76,6 +76,11 @@ pub enum Outcome {
     Up {
         entity: EntityId,
     },
+    /// A wagon's fire took one piece out of its bunker.
+    Burnt {
+        entity: EntityId,
+        item: ItemId,
+    },
 }
 
 wire_struct! {
@@ -101,6 +106,11 @@ pub struct Animals {
     aboard: BTreeMap<PlayerId, EntityId>,
     /// What sets a horse apart from a bought one that never bred. Most have no entry.
     blood: BTreeMap<EntityId, Blood>,
+    /// Where those that walk by themselves want to go in the next step. Empty between steps.
+    led: BTreeMap<EntityId, Reins>,
+    /// Steps that a wagon has been at the helm with the piece that burns now. The piece stays
+    /// in the bunker until it is used up.
+    fires: BTreeMap<EntityId, u32>,
 }
 
 /// Can a new one be put here? Others of its kind don't count.
@@ -129,11 +139,27 @@ pub fn put_down(content: &Content, rules: &Limits, kind: TransportId, pos: Pos, 
     Some(Pos { y: water.carries(pos.x, pos.z)?, ..pos })
 }
 
-/// Can this be ridden, rowed or pushed by a player?
+/// Is this set down whole and then moves about: what a player rides, rows or pushes, and the clockwork hound?
 pub fn is_mount(content: &Content, kind: TransportId) -> bool {
-    content
-        .transport(kind)
-        .is_some_and(|t| matches!(t.kind, TransportKind::Mount | TransportKind::HandCart | TransportKind::Skiff))
+    use TransportKind::{HandCart, Hound, Mount, Skiff, SteamWagon};
+    content.transport(kind).is_some_and(|t| matches!(t.kind, Mount | HandCart | Skiff | SteamWagon | Hound))
+}
+
+/// Does it walk by itself, so that nobody rides it?
+pub fn is_hound(content: &Content, kind: TransportId) -> bool {
+    content.transport(kind).is_some_and(|t| t.kind == TransportKind::Hound)
+}
+
+/// What a wagon of this kind would burn next out of what it carries. `None` for what needs no
+/// fire, and for a wagon whose bunker is empty (`cold`).
+pub fn fuel(content: &Content, kind: TransportId, carried: &[(ItemId, u32)]) -> Option<ff_content::Fuel> {
+    let fuels = &content.transport(kind)?.fuels;
+    fuels.iter().find(|f| carried.iter().any(|(item, n)| *item == f.item && *n > 0)).cloned()
+}
+
+/// A wagon without fire: it doesn't move under its own force.
+pub fn cold(content: &Content, kind: TransportId, carried: &[(ItemId, u32)]) -> bool {
+    content.transport(kind).is_some_and(|t| !t.fuels.is_empty()) && fuel(content, kind, carried).is_none()
 }
 
 impl Animals {
@@ -145,6 +171,8 @@ impl Animals {
             calls: BTreeMap::new(),
             aboard: BTreeMap::new(),
             blood: BTreeMap::new(),
+            led: BTreeMap::new(),
+            fires: BTreeMap::new(),
         }
     }
 
@@ -202,6 +230,11 @@ impl Animals {
     /// Whether any horse is on its way to who called it.
     pub fn is_calling(&self) -> bool {
         !self.calls.is_empty()
+    }
+
+    /// What one that walks by itself does in the next step.
+    pub fn lead(&mut self, entity: EntityId, reins: Reins) {
+        self.led.insert(entity, reins);
     }
 
     /// Takes a seat on a cart. The caller has checked whose it is and how far.
@@ -333,6 +366,7 @@ impl Animals {
     pub fn remove(&mut self, entity: EntityId) -> Option<Mount> {
         self.calls.remove(&entity);
         self.blood.remove(&entity);
+        self.fires.remove(&entity);
         self.all.remove(&entity)
     }
 
@@ -452,7 +486,26 @@ impl Animals {
             } else if mount.health < kind.health {
                 mount.health = kind.health.min(mount.health + kind.heals_per_step);
             }
-            let mut held = mount.rider.and_then(reins).filter(|_| mount.down == 0);
+            let led = self.led.get(&entity).copied();
+            let mut held = mount.rider.and_then(reins).or(led).filter(|_| mount.down == 0);
+            let mut limits = kind.limits;
+            if !content.transport(mount.kind).is_none_or(|t| t.fuels.is_empty()) {
+                // The fire is lit while somebody stands at the helm.
+                let carried: Vec<_> = mount.luggage.items().collect();
+                match fuel(content, mount.kind, &carried) {
+                    Some(f) if held.is_some() => {
+                        let driven = self.fires.entry(entity).or_default();
+                        *driven += 1;
+                        let lasts = u64::from(f.ticks) * ff_base::STEPS_PER_TICK;
+                        if u64::from(*driven) >= lasts && mount.luggage.take(&vec![(f.item, 1)]).is_ok() {
+                            self.fires.remove(&entity);
+                            outcomes.push(Outcome::Burnt { entity, item: f.item });
+                        }
+                    }
+                    Some(_) => {}
+                    None => (held, limits) = (None, limits.cold()),
+                }
+            }
             if let Some(call) = self.calls.get_mut(&entity) {
                 held = follow(call, mount.pos);
                 if held.is_none() {
@@ -463,12 +516,13 @@ impl Animals {
             if held.is_none() && mount.gait.rests() && !look {
                 continue;
             }
-            let landed = ride(&mut mount.pos, &mut mount.gait, &held.unwrap_or_default(), &kind.limits, ground, solids);
+            let landed = ride(&mut mount.pos, &mut mount.gait, &held.unwrap_or_default(), &limits, ground, solids);
             let hard = landed.saturating_sub(kind.safe_fall_mm_per_s);
             if hard > 0 && kind.fall_points_per_m_per_s > 0 {
                 falls.push((entity, hard.saturating_mul(kind.fall_points_per_m_per_s).div_ceil(1000)));
             }
         }
+        self.led.clear();
         for (entity, points) in falls {
             outcomes.extend(self.hurt(content, entity, points, ground, solids));
         }
@@ -496,6 +550,10 @@ impl Animals {
         self.calls.put(out);
         self.aboard.put(out);
         self.blood.put(out);
+        // Only where there is something to say, so that worlds without wagons are written as before.
+        if !self.fires.is_empty() {
+            self.fires.put(out);
+        }
     }
 
     /// Bytes may come from a damaged file: they are checked and never cause a panic. `next`
@@ -528,6 +586,15 @@ impl Animals {
         new.waits.values_mut().for_each(|steps| *steps = (*steps).min(most));
         (new.calls, new.aboard) = Wire::get(r)?;
         new.read_blood(content, r)?;
+        if r.left() > 0 {
+            new.fires = Wire::get(r)?;
+            let wagon = |id: &EntityId| {
+                new.all.get(id).and_then(|m| content.transport(m.kind)).is_some_and(|t| !t.fuels.is_empty())
+            };
+            if new.fires.is_empty() || !new.fires.keys().all(wagon) {
+                return Err(Bad::Value);
+            }
+        }
         let comes = |(id, c): (&EntityId, &Call)| {
             let free = new.all.get(id).is_some_and(|m| m.rider.is_none() && m.down == 0);
             free && c.left > 0 && c.left <= CALL_STEPS && !c.way.is_empty()

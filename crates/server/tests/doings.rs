@@ -67,7 +67,7 @@ const IDLE: (Doing, Option<EntityId>) = (Doing::Idle {}, None);
 fn to_ore(s: &mut Stage, who: usize) -> DepositId {
     let solid = |r| s.content.item(s.content.resource(r).unwrap().item).unwrap().form == Form::Solid;
     let at = s.players[who].client.me().pos;
-    let ores = s.map.deposits().filter(|(_, d)| solid(d.resource));
+    let ores = s.map.surface_deposits().filter(|(_, d)| solid(d.resource));
     let (ore, to) = ores.map(|(id, d)| (id, d.pos)).min_by_key(|(_, p)| p.distance2(at)).unwrap();
     for _ in 0..3600 {
         let me = s.players[who].client.me().pos;
@@ -117,12 +117,12 @@ fn bob_sees_what_ada_does() {
         seen.extend(film(&mut s, bob, ada, 40));
     }
     seen.extend(film(&mut s, bob, ada, 120));
-    let mut works: Vec<BodyNews> = seen.iter().map(|(n, _)| *n).filter(|n| n.doing == Doing::Working {}).collect();
+    let mut works: Vec<BodyNews> = seen.iter().map(|(n, _)| *n).filter(|n| n.doing == Doing::Handling {}).collect();
     works.dedup();
     assert_eq!(works.iter().map(|n| n.at.unwrap()).collect::<Vec<_>>(), [chest, second, chest]);
     assert!(works.iter().all(|n| n.since == works[0].since), "{works:?}");
     assert_eq!(doings(&seen).last(), Some(&IDLE));
-    let frames: u32 = seen.iter().filter(|(n, _)| n.doing == Doing::Working {}).map(|n| n.1).sum();
+    let frames: u32 = seen.iter().filter(|(n, _)| n.doing == Doing::Handling {}).map(|n| n.1).sum();
     assert!((130..=150).contains(&frames), "{frames} frames");
 
     // She takes one away. Nobody else can still know it, but Bob did.
@@ -139,7 +139,7 @@ fn bob_sees_what_ada_does() {
     seen.extend(film(&mut s, bob, ada, 600));
     let mut kinds: Vec<Doing> = seen.iter().map(|(n, _)| n.doing).collect();
     kinds.dedup();
-    let (crafts, works, rests) = (Doing::Crafting {}, Doing::Working {}, Doing::Idle {});
+    let (crafts, works, rests) = (Doing::Crafting {}, Doing::Handling {}, Doing::Idle {});
     assert_eq!(kinds, [rests, crafts, works, crafts, rests]);
     let busy: u32 = seen.iter().filter(|(n, _)| n.doing != rests).map(|n| n.1).sum();
     assert!((590..=610).contains(&busy), "{busy} frames");
@@ -471,4 +471,85 @@ fn voices_reach_those_who_want_them() {
     s.run(60);
     let got = s.players[bob].client.voices().len();
     assert!((20..=60).contains(&got), "{got}");
+}
+
+/// Who climbs a ladder is seen holding it, by herself and by others, also after grabbing it in a jump; who stands at its
+/// foot or jumps there is not.
+#[test]
+fn bob_sees_ada_climb_a_ladder() {
+    let mut s = Stage::with("doings-ladder", FAST, slow_content()).on_the_clock();
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    s.conjure(ada, &["timber_beam", "peg"]);
+    let at = s.players[ada].client.me().pos;
+    let ladder = s.players[ada].placing("timber_ladder", at.x, at.z + 1500);
+    let ladder = s.build(ada, ladder);
+    let go = |s: &mut Stage, forward, jump| {
+        let PlayerCommand::Move { right, turn, sprint, .. } = walk(0, 0) else { unreachable!() };
+        let forward = match walk(0, forward) {
+            PlayerCommand::Move { forward, .. } => forward,
+            _ => unreachable!(),
+        };
+        s.players[ada].client.send(PlayerCommand::Move { right, forward, turn, jump, sprint });
+    };
+    let holds = |s: &Stage| {
+        let other = sees(s, bob, ada).expect("in sight");
+        (s.players[ada].client.own_ladder(), s.players[bob].client.ladder_of(&other))
+    };
+    s.run(60);
+    assert_eq!(holds(&s), (None, None), "stands in front of it");
+    for jumps in [false, true] {
+        let floor = s.players[ada].client.me().pos.y;
+        go(&mut s, 127, jumps);
+        s.run(10);
+        go(&mut s, 127, false);
+        s.run(110);
+        assert_eq!(holds(&s), (Some(ladder), Some(ladder)), "climbs, jumps: {jumps}");
+        go(&mut s, 0, false);
+        s.run(60);
+        assert_eq!(holds(&s), (Some(ladder), Some(ladder)), "hangs, jumps: {jumps}");
+        go(&mut s, -127, false);
+        s.until(20, "she is down", |s| s.players[ada].client.me().pos.y <= floor);
+        go(&mut s, 0, false);
+        s.run(60);
+        assert_eq!(holds(&s), (None, None), "is down again, jumps: {jumps}");
+    }
+    go(&mut s, 0, true);
+    for _ in 0..80 {
+        s.run(1);
+        assert_eq!(holds(&s), (None, None), "only jumps");
+    }
+}
+
+/// What she eats and drinks shows in her hand, and a door is opened, each for as long as its movement takes.
+#[test]
+fn bob_sees_ada_eat_drink_and_open_a_door() {
+    let mut s = Stage::with("doings-acts", FAST, slow_content()).on_the_clock();
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    s.conjure(ada, &["barley_bread", "small_beer", "plank", "peg", "iron_bar"]);
+    let at = s.players[ada].client.me().pos;
+    let door = s.players[ada].placing("timber_door", at.x, at.z + 3000);
+    let door = s.build(ada, door);
+    s.run(120);
+    let item = |s: &Stage, id: &str| s.content.find_item(id).unwrap();
+    let (bread, beer) = (item(&s, "barley_bread"), item(&s, "small_beer"));
+    for (command, doing, held, thing) in [
+        (PlayerCommand::Eat { item: bread }, Doing::Eating {}, Some(bread), None),
+        (PlayerCommand::Eat { item: beer }, Doing::Drinking {}, Some(beer), None),
+        (PlayerCommand::SetDoor { entity: door, shut: true }, Doing::Opening {}, None, Some(door)),
+    ] {
+        s.players[ada].client.send(command);
+        let seen = film(&mut s, bob, ada, 240);
+        assert_eq!(doings(&seen), [IDLE, (doing, thing), IDLE], "{doing:?}");
+        assert_eq!(seen[1].0.in_hand, held, "{doing:?}");
+        let frames = doing.takes() as u32 * 3;
+        assert!(seen[1].1.abs_diff(frames) <= 3, "{doing:?}: {} frames", seen[1].1);
+        assert_eq!(seen[2].0.in_hand, None, "the hands are empty again");
+    }
+    // Opened and shut again at once: the second movement begins anew.
+    s.players[ada].client.send(PlayerCommand::SetDoor { entity: door, shut: false });
+    s.run(30);
+    s.players[ada].client.send(PlayerCommand::SetDoor { entity: door, shut: true });
+    let seen = film(&mut s, bob, ada, 240);
+    let opens: Vec<u64> = seen.iter().filter(|(n, _)| n.doing == Doing::Opening {}).map(|(n, _)| n.since).collect();
+    assert!(opens.len() == 2 && opens[0] < opens[1], "{opens:?}");
 }

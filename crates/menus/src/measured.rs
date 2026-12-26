@@ -308,7 +308,7 @@ pub fn word_button(ui: &Ui, kit: &Kit, at: Pos2, text: &str, size: f32, chosen: 
 
 /// The key that leads out, with its word, at the foot on the left. Says whether it was pressed.
 pub fn leave(ui: &Ui, kit: &Kit, at: Pos2, text: &str) -> Response {
-    let wide = key(ui.painter(), at + vec2(0.0, 11.0), "Esc", BONE, false);
+    let wide = key(ui.painter(), at + vec2(0.0, 11.0), if kit.pad { "B" } else { "Esc" }, BONE, false);
     let r = word_button(ui, kit, at + vec2(wide + 10.0, 1.0), text, SENTENCE, false, true);
     let both = Rect::from_min_size(at, vec2(wide, 22.0));
     // The words take the focus of the keyboard; the key beside them is for the pointer only.
@@ -368,7 +368,7 @@ pub fn piece(p: &Painter, powder: egui::TextureId, name: &str, on: Rect) {
         "field" => under(0.45),
         "card_hot" => chalked(on.bottom() - 3.0),
         "slot_hot" => chalked(on.bottom() - 2.0),
-        "slot" | "slot_empty" | "slot_bad" | "track" => {
+        "slot" | "slot_empty" | "slot_bad" => {
             let strength = if name == "slot_empty" { 0.25 } else { 0.55 };
             let y = on.bottom() - 1.0;
             let colour = faded(if name == "slot_bad" { rgb(0xEC8464) } else { BONE }, strength);
@@ -377,7 +377,6 @@ pub fn piece(p: &Painter, powder: egui::TextureId, name: &str, on: Rect) {
                 line(p, pos2(x, y - 5.0), pos2(x, y + 1.0), 1.0, colour, false);
             }
         }
-        "sunk" => {}
         "leaf" => soft(0.82),
         "ribbon_bad" => {
             soft(0.9);

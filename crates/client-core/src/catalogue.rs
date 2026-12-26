@@ -230,6 +230,8 @@ fn transport_sort(kind: TransportKind) -> u32 {
         Post => 26,
         Clutch => 27,
         Skiff => 28,
+        Hound => 29,
+        SteamWagon => 30,
     }
 }
 

@@ -131,6 +131,8 @@ team has its booms.
 
 **2026-12-26, caves to explore.** The small mound at each cave on the planning map is now a hill of great rocks with passages, a chamber, side nooks with things to pick up, two chests and a richer one at the far end (`deepcave` in `content/source/caches.json`: silver, gold ore, garnets). There are twenty, from two plans and their mirror images (`world/caves.py`). The land has one height at a place, so a cave stands on level ground and its hill is built round it: no new rule in the simulation, no change to the map pack or to saves, no new engine code. Rock is a box of the kind `crag`, which `FFBlocks` already draws as one of the land's rocks; a plain stone box inside each closes the gaps between them, and a floor slab just under the ground keeps plants out. Roads stay 34 m away and trees 28 m. Rejected: holes in the land's surface, which would need a rule in `crates/terrain` and `FFLand` and a new map pack. Not seen in Unreal yet: how dark it is inside and what the many rocks cost are unmeasured.
 
+**2026-12-26, laying things down at home.** Dropped goods lie in the team's parcels, which raiders cannot take. So that this is no safe store, a drop is refused when all the team's parcels together would hold more stacks than one bag has slots, and from signing up for a raid hour on. Parcels that a full bag leaves behind are made as before.
+
 **2026-12-26, mountains are cut by water.** The rim was one smooth rise with noise on it: from the first yard a grey
 bulge, and no picture on it could help. `world/mountains.py` now works out the land that rain would leave: each
 square drains to its lowest neighbour, more water means a flatter bed, and bare rock holds steeper than grass. That
@@ -216,6 +218,16 @@ no longer calls it. This replaces the notes above on seed heads and on scans for
 **2026-12-26, detail where the player looks.** In real pictures the ground was one blur and grass had its colour. Grass now goes
 from dark at the root to light at the tip, turf is denser near by, and clover, moss, and twigs with dry leaves cover the
 ground between, up to 30 m and never higher than a hand. All of it is drawn with Nanite and reads no picture.
+
+2026-12-26, mines under the homes. Each home site has a mine truly below it: three levels of 60 by 44 m, 30, 56 and 82 m down, joined by one shaft (`crates/terrain/src/mine.rs`). Fixed galleries, no free digging. The land stays a height map; `Ground::floor`, `storey`, `hollow` and `shaft` tell walking, building, fights and the preview that somebody is below it. The use key at the shaft rides the cage (the `Exit` command, so no new message): from the land or the east half down, from the west half up. Nothing new is needed to carry things: a bucket elevator, shaft or pipe whose two ports stand at the shaft on different levels runs straight through it, at any depth up to 200 m; belts can't. Veins are balance data (`mine_vein_<level>_<resource>`): 150, 200 and 300 percent; level 2 wants a machine of at least `mine_level_2_rate` a minute, level 3 one that lifts its water (the Deep Shaft, so pumps). The veins come after those of the map pack, so old saves keep their numbers. Left out: air and bellows, a chore without a choice. Anybody can ride down, so raiders can too.
+
+**2026-12-26. Rivers are shared: the Mill Dam.** A dam holds back up to 75 percent of its river. Every team's water wheels
+below get that much less, fading to nothing 2500 m down as brooks flow in, and wheels within 250 m above it get more for
+the still pond. Which way is "down" comes from the fall of the water's surface, so flat water has no below. Another team
+may only open a dam to nothing, only while one of its own wheels loses by it, and then it stays open for 10 minutes;
+raiders can also break it. While the walls of the dam's team may not be changed because of a raid, the owner can't raise
+it, but opening is always allowed. A broken dam holds nothing and keeps its setting until it is repaired. It is set with
+the keys that raise and lower what is in the hand, looked at with empty hands, so that no engine code was needed.
 
 **2026-12-26, mountains are broad, grey and white.** Seen in the real game they were needles and level walls of sand with
 splinters of snow. The cause of the needles: how steep the rock was hung on its height, so what was steep got higher and

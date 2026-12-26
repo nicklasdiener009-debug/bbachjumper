@@ -24,7 +24,7 @@ PLAIN = {"linen": ((0.36, 0.30, 0.21), 0.9, 0.0), "quilt": ((0.30, 0.23, 0.14), 
          "stone_gale": ((0.55, 0.75, 0.78), 0.15, 0.0), "stone_frost": ((0.30, 0.58, 0.90), 0.12, 0.0), "stone_ember": ((0.75, 0.16, 0.02), 0.5, 0.0)}
 # The stones of the staves shine a little by themselves.
 SHINES = {"stone_gale": (0.25, 0.5, 0.55), "stone_frost": (0.1, 0.5, 1.3), "stone_ember": (3.0, 0.55, 0.04)}
-SHINE = {"beast_eye": 0.06, "beast_horn": 0.45}  # how rough, the colours are on the points
+SHINE = {"beast_eye": (0.06, 0.0), "beast_horn": (0.45, 0.0), "beast_brass": (0.34, 1.0), "beast_iron": (0.5, 1.0), "beast_leather": (0.62, 0.0)}  # how rough and how much of a metal, the colours are on the points
 SAMPLES = {"colour": "COLOR", "normal": "NORMAL", "orm": "MASKS"}
 
 
@@ -259,7 +259,18 @@ def coat(name, tex):
 def shine(name, tex):
     look = Look(name, tex)
     look.g.end(look.g.node("VertexColor"), "BASE_COLOR")
-    look.number(SHINE[name], "ROUGHNESS")
+    rough, metal = SHINE[name]
+    look.number(rough, "ROUGHNESS")
+    look.number(metal, "METALLIC")
+    return look.g.done()
+
+
+def lamp(name, tex):
+    """The eyes of a clockwork: the game sets "Glow" to 0 when its spring has run down."""
+    look = Look(name, tex)
+    look.g.end(look.g.node("Constant3Vector", constant=unreal.LinearColor(0.35, 0.16, 0.04, 0.0)), "BASE_COLOR")
+    look.number(0.2, "ROUGHNESS")
+    look.g.end(look.g.of("Multiply", look.g.node("Constant3Vector", constant=unreal.LinearColor(3.2, 1.05, 0.14, 0.0)), look.g.scalar("Glow", 1.0)), "EMISSIVE_COLOR")
     return look.g.done()
 
 
@@ -278,7 +289,7 @@ def feather():
     return look.g.done()
 
 
-KINDS = {**{name: plain for name in PLAIN}, **{name: shine for name in SHINE}, "steel": steel, "team": team, "coat": coat, "folk": folk, "folk_hair": folk, "head": skin, "head_soft": skin, "head_old": skin, "head_round": skin, "head_matron": skin, "hand": skin, "eye": eye, "hair": hair, "lash": hair, "cloth": cloth, "glass": glass}
+KINDS = {**{name: plain for name in PLAIN}, **{name: shine for name in SHINE}, "steel": steel, "team": team, "coat": coat, "beast_lamp": lamp, "folk": folk, "folk_hair": folk, "head": skin, "head_soft": skin, "head_old": skin, "head_round": skin, "head_matron": skin, "hand": skin, "eye": eye, "hair": hair, "lash": hair, "cloth": cloth, "glass": glass}
 
 
 def farther(name, mesh):

@@ -45,8 +45,9 @@ pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Run, Section, Setting, Unread,
 };
 pub use ff_protocol::{
-    BodyNews, CallSeen, Delivery, Doing, FindSeen, MarkSeen, MarketGood, MarketNews, Mate, Moving, Offer, RaidAttack,
-    RaidLoot, RaidReport, RaidSight, SwordDoing, TeamNews, TeamShare, VillageNews, WallStoreSeen, BUILT_SQUARE_M,
+    BodyNews, CallSeen, DamSeen, DamTouch, Delivery, Doing, FindSeen, MarkSeen, MarketGood, MarketNews, Mate, Moving,
+    Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, SwordDoing, TeamNews, TeamShare, VillageNews, WallStoreSeen,
+    WheelSeen, BUILT_SQUARE_M,
 };
 pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
@@ -501,6 +502,14 @@ impl Client {
         }
     }
 
+    /// How far coming into the world has got, 0 to 3, as `Online::stage` says.
+    pub fn coming_in(&self) -> u8 {
+        match &self.source {
+            Source::Offline(_) => 3,
+            Source::Online(s) => s.stage(),
+        }
+    }
+
     /// Eight letters that let others into the own team. `None` without a server, and until
     /// it has let us in.
     pub fn join_code(&self) -> Option<&str> {
@@ -608,6 +617,28 @@ impl Client {
     /// The own body, already where the player wants it to be.
     pub fn me(&self) -> Me {
         self.view.me()
+    }
+
+    /// The ladder that we hold on to.
+    pub fn own_ladder(&self) -> Option<EntityId> {
+        let me = self.me();
+        (me.riding.is_none() && me.on_ground).then(|| self.ladder(me.pos))?
+    }
+
+    /// The ladder that somebody else holds on to.
+    pub fn ladder_of(&self, other: &Other) -> Option<EntityId> {
+        let [x, y, z] = other.feet;
+        let rides = || self.vehicles().iter().any(|v| v.rider == Some(other.player));
+        (!other.moving.has(Moving::IN_AIR))
+            .then(|| self.ladder(Pos::new(x as i32, y as i32, z as i32)))
+            .flatten()
+            .filter(|_| !rides())
+    }
+
+    fn ladder(&self, pos: Pos) -> Option<EntityId> {
+        let (building, land): (_, &Map) = (self.building(), self.land());
+        let at = ff_players::on_ladder(pos, land, building)?;
+        building.blocks_near(&at).find(|e| building.solid(*e) == Some(at))
     }
 
     /// The other bodies in sight, a moment ago, so that they move smoothly.
@@ -832,6 +863,21 @@ impl Client {
     pub fn outlines(&self) -> &BTreeMap<EntityId, Outline> {
         &self.view.outlines
     }
+    /// The Mill Dams it knows of, and the own wheels that they touch.
+    pub fn dams(&self) -> &BTreeMap<EntityId, DamSeen> {
+        &self.view.dams
+    }
+    pub fn wheels(&self) -> &BTreeMap<EntityId, WheelSeen> {
+        &self.view.wheels
+    }
+    /// So much a Mill Dam can hold back, in percent.
+    pub fn dam_most(&self) -> u8 {
+        self.view.dam_most()
+    }
+    /// Whether this is a Mill Dam.
+    pub fn is_dam(&self, entity: EntityId) -> bool {
+        self.view.is_dam(entity)
+    }
     /// Whether machines and parts of houses are raised by hand here, so that nobody has to pay before placing.
     pub fn raises(&self) -> bool {
         self.view.by_hand()
@@ -877,14 +923,15 @@ impl Client {
     /// Would this succeed right now, and what would it cost? The server has the last word.
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
         use PlayerCommand::{
-            AssignCart, CallHorse, Draw, DropItems, Equip, Fight, Forge, Mend, OfferTrade, Pocket, RobCart, RobStore,
-            SetRoute, Sheathe, UseSkill,
+            AssignCart, CallHorse, Draw, DropItems, Equip, Fight, Forge, Heel, Mend, OfferTrade, Pocket, RobCart,
+            RobStore, SetRoute, Sheathe, UseSkill,
         };
         let needs_server = matches!(
             command,
             SetRoute { .. }
                 | AssignCart { .. }
                 | CallHorse {}
+                | Heel { .. }
                 | Pocket { .. }
                 | DropItems { .. }
                 | UseSkill {}
@@ -1172,6 +1219,11 @@ impl Client {
             });
         }
         sum
+    }
+
+    /// The items that stand first in a chest, as the players arranged it.
+    pub fn order(&self, entity: EntityId) -> &[ItemId] {
+        self.factory(entity).map_or(&[], |(factory, _)| factory.order(entity))
     }
 
     /// How much of the last minute a crafter or extractor has worked, in percent. It counts

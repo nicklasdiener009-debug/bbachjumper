@@ -6,7 +6,7 @@ mod common;
 use common::*;
 use ff_api::*;
 use ff_base::{Pos, STEPS_PER_SECOND};
-use ff_combat::{maths, Field, BOW, POWER};
+use ff_combat::{maths, Field, BOW, BRACE, POWER};
 
 const WOLF: u8 = 3;
 const BOAR: u8 = 1;
@@ -111,6 +111,53 @@ fn a_blade_kills_a_wolf_and_it_leaves_a_hide() {
     assert!(g.w.beasts().get(first).is_none(), "it still stands: {:?}", g.w.beasts());
     assert_eq!(g.has("hide"), before + 2);
     assert_eq!(hits, 4, "one word for each of the four hits");
+    g.assert_balanced();
+}
+
+#[test]
+fn a_wolf_crouches_before_it_bites_and_a_guard_that_faces_it_stops_it() {
+    let (mut g, _) = night(&[("wolf_pack", 1)]);
+    until(&mut g, 30, "none comes", |g| !seen(g, g.me, WOLF).is_empty());
+    let id = seen(&g, g.me, WOLF)[0].0;
+    g.w.take_events();
+    let wolf = PlayerId(BEASTS + u32::from(WOLF));
+    let me = g.me;
+    let (mut snarled, mut stopped) = (None, 0);
+    g.act(PlayerCommand::Draw {});
+    for step in 0..60 * STEPS_PER_SECOND {
+        let Some(at) = seen(&g, me, WOLF).into_iter().find(|(w, _)| *w == id).map(|(_, at)| at) else { break };
+        let (x, z) = (i64::from(at.x - g.pos().x), i64::from(at.z - g.pos().z));
+        let _ = g.attempt(PlayerCommand::Fight {
+            seen: g.w.step() + 1,
+            yaw: 0,
+            pitch: 0,
+            turn: Field::looks(maths::atan2(-x, z)),
+            reach: 0,
+            buttons: BRACE,
+            right: Axis::new(0),
+            forward: Axis::new(0),
+        });
+        g.run(1);
+        for e in g.w.take_events() {
+            match e {
+                Event::Noticed { by, pos, .. } if by == wolf && flat(pos, g.pos()) < 4000.0 => {
+                    snarled.get_or_insert(step);
+                }
+                Event::Blocked { by, who, .. } if by == wolf && who == me => {
+                    let since = step - snarled.expect("bitten without a snarl first");
+                    assert!(since >= 30, "only {since} steps of warning");
+                    stopped += 1;
+                }
+                _ => {}
+            }
+        }
+        if stopped >= 3 {
+            break;
+        }
+    }
+    assert!(stopped >= 3, "{stopped} bites stopped: {:?}", g.w.beasts());
+    assert!(g.w.fights().hurt(me).is_none_or(|h| h.life == g.w.fights().rules().life * 1000), "bitten through a guard");
+    same_after_loading(&mut g, 120);
     g.assert_balanced();
 }
 

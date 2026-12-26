@@ -103,7 +103,6 @@ impl WallStore {
     fn lasts(&self, ui: &Ui, kit: &Kit, on: Rect) {
         let p = ui.painter();
         let on = Rect::from_min_max(on.min, on.max - vec2(0.0, 14.0));
-        kit.look.plate(p, "sunk", on);
         let left = self.store["lasts_h"].as_f64();
         let hungry = left.is_some_and(|h| h <= 0.0);
         let (icon, words, colour) = match left {

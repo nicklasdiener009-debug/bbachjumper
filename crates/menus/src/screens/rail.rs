@@ -63,6 +63,14 @@ pub fn by_key(action: &str, open: Screen) -> Option<Option<Screen>> {
     Some((to.action != here.action).then_some(to.pages[0].0))
 }
 
+/// The tab to the right or left of this one, around the ends. None: the page has no tabs.
+pub fn beside(of: Screen, right: bool) -> Option<Screen> {
+    let pages = entry(of).filter(|e| e.pages.iter().all(|(_, name)| !name.is_empty()))?.pages;
+    let now = pages.iter().position(|(page, _)| *page == of)?;
+    let step = if right { 1 } else { pages.len() - 1 };
+    Some(pages[(now + step) % pages.len()].0)
+}
+
 /// Draws the tabs of pages that belong together into `top`. Says which other one was pressed.
 pub fn show(ui: &mut Ui, kit: &Kit, open: Screen, top: Rect) -> Option<Screen> {
     let here = entry(open)?;
@@ -85,6 +93,15 @@ mod tests {
         for e in &RAIL {
             assert!(engine.contains(&format!("{{TEXT(\"{}\")", e.action)), "the engine has no action {}", e.action);
         }
+    }
+
+    #[test]
+    fn the_shoulder_buttons_turn_the_tabs() {
+        assert_eq!(beside(Screen::Health, true), Some(Screen::Gear));
+        assert_eq!(beside(Screen::Health, false), Some(Screen::Character));
+        assert_eq!(beside(Screen::Team, true), Some(Screen::Friends));
+        assert_eq!(beside(Screen::Map, true), None);
+        assert_eq!(beside(Screen::Raid, true), None);
     }
 
     #[test]

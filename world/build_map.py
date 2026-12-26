@@ -812,7 +812,9 @@ def build(plan_dir):
             for i, (a, b) in enumerate(yard["oaks"])]
     props = np.concatenate([props, np.array(oaks, np.int64)])
 
-    standing = yard_blocks.build(yard, lambda a, b: float(heights_at(h, a, b)))
+    # What draws the blocks, their places counted in `standing`.
+    models = []
+    standing = yard_blocks.build(yard, lambda a, b: float(heights_at(h, a, b)), models)
     # No tree or rock grows into what stands about the yard.
     at = np.array([b for _, b in standing]) / 1000
     mid = (at[:, [0, 2]] + at[:, [3, 5]]) / 2
@@ -823,18 +825,24 @@ def build(plan_dir):
               + [(p["kind"].replace(" ", "_"), p["x"], p["z"], min(5, p["danger"] + 1)) for p in plan["places"]]
               + [("raid_camp", c["x"], c["z"], 3) for c in plan["raid_camps"]]
               + [("visitor_gate", g["x"], g["z"], 1) for g in plan["lands"]["visitor_gates"]])
-    built, spots = places_blocks.build(stands, ground_at)
+    drawn = []
+    built, spots = places_blocks.build(stands, ground_at, drawn)
+    models += yard_blocks.shift(drawn, len(standing))
     # Beside every start a guard to practise with (crates/world/src/guards.rs), off the middle, where a factory begins.
     spots += [("sparring", s["id"], 1, [round(v * 1000) for v in (a, ground_at(a, b), b)])
               for s in plan["sites"] if s["kind"] == "home" for a, b in [(s["x"] + SPARRING[0], s["z"] + SPARRING[1])]]
     standing += built
-    more, more_spots = small_places.build(small, ground_at)
+    drawn = []
+    more, more_spots = small_places.build(small, ground_at, drawn)
+    models += yard_blocks.shift(drawn, len(standing))
     # Beside the roads, where nothing else is: off the water, the ore, the building land and the places.
     clear = ~(wet | pad | (river_d < 26) & inland | (brook_d < 8) | (slope > .35))
     clear &= ~discs(veins, 18) & ~discs([(p["x"], p["z"]) for p in plan["places"] + plan["raid_camps"] + small + villages], 40)
     clear &= ~discs([(town_at["x"], town_at["z"])], 120)
+    drawn = []
     beside, lamps, stood = small_places.beside_the_roads(
-        plan, lines, ground_at, lambda a, b: clear[tuple(index((a, b)))] and 1000 < math.hypot(a, b) < 3900)
+        plan, lines, ground_at, lambda a, b: clear[tuple(index((a, b)))] and 1000 < math.hypot(a, b) < 3900, models=drawn)
+    models += yard_blocks.shift(drawn, len(standing) + len(more))
     standing += more + beside
     spots += more_spots + lamps
     props = props[cKDTree(stood).query(props[:, 1:3] / 100 - SIZE / 2)[0] > 3.5]
@@ -868,7 +876,7 @@ def build(plan_dir):
     }
     cm = np.round(h * 100).astype(np.int32)
     water = np.where(np.isfinite(level[::4, ::4]), np.round(np.nan_to_num(level[::4, ::4]) * 100), pack.DRY).astype(np.int32)
-    return head, cm, ground, up[::8, ::8], water, props, (standing, spots)
+    return head, cm, ground, up[::8, ::8], water, props, (standing, spots), models
 
 
 def discs_grow(mask, metres):
@@ -887,11 +895,12 @@ def main():
             subprocess.run([sys.executable, tools / "mapgen.py", tools / "map_config_walls_and_wild.json",
                             ROOT / "content/data", plan], check=True)
         parts = build(plan)
-    *parts, standing = parts
+    *parts, standing, models = parts
     boxes = yard_blocks.encode(*standing)
     data = pack.write(*parts) + boxes
     args.out.write_bytes(data)
     args.out.with_suffix(".ffblocks").write_bytes(boxes)
+    args.out.with_suffix(".ffmodels").write_text(yard_blocks.as_models(models), "utf-8")
     props = parts[5]
     print(json.dumps({"bytes": len(data), "sha256": pack.sha256(data), "lowest_cm": int(parts[1].min()), "highest_cm": int(parts[1].max()),
                       "props": {name: int((props[:, 0] == i).sum()) for i, (name, _, _) in enumerate(pack.PROPS)}}))
