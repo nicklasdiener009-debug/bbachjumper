@@ -863,6 +863,9 @@ impl Content {
                 "post" => TransportKind::Post,
                 "skiff" => TransportKind::Skiff,
                 "hound" => TransportKind::Hound,
+                "lever" => TransportKind::Lever,
+                "sensor" => TransportKind::Sensor,
+                "gate" => TransportKind::Gate,
                 "steam_wagon" => TransportKind::SteamWagon,
                 "airship" => TransportKind::Airship,
                 k => return e.wrong(&format!("kind {k}")),
@@ -911,7 +914,7 @@ impl Content {
                 },
                 ports: if own.is_empty() { junction_ports(kind) } else { own },
                 size: match kind {
-                    Post => Pos::new(POST_MM, JUNCTION_MM, POST_MM),
+                    k if k == Post || k.is_signal() => Pos::new(POST_MM, JUNCTION_MM, POST_MM),
                     _ => Pos::new(JUNCTION_MM, JUNCTION_MM, JUNCTION_MM),
                 },
             };
@@ -1321,6 +1324,9 @@ impl Content {
             e.skip(&["unit"]);
             e.done()?;
             balance.insert(id, value);
+        }
+        if transports.iter().any(|t| t.kind.is_signal()) && !balance.contains_key("signal_reach") {
+            return Err("balance: signals need signal_reach".into());
         }
         for name in ["pipe_push_cm", "pump_suck_cm"] {
             if transports.iter().any(|t| t.kind == TransportKind::Pump) && !balance.contains_key(name) {

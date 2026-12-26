@@ -1,4 +1,4 @@
-use crate::{Arrival, Barter, DepositId, EntityId, Filter, PlayerId, PortRef, RouteStop, Size, TeamId, TripId};
+use crate::{Arrival, Barter, DepositId, EntityId, Filter, PlayerId, PortRef, RouteStop, Signal, Size, TeamId, TripId};
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, Wire};
 use ff_content::{ClockId, Guild, ItemId, MachineId, RecipeId, StageId, StructureId, Trade, TransportId, UnlockId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -172,6 +172,12 @@ wire_enum! {
         18 SetFilter { entity: EntityId, port: u8, filter: Filter },
         /// When a clutch of a shaft line opens by itself: 1 first, up to 3, and 0 never.
         49 SetRank { entity: EntityId, rank: u8 },
+        /// Ties a signal rope between two things of the team, or cuts it. From a store, tank, belt or machine to a
+        /// watcher it says what is watched, in place of what was watched before. From a lever, watcher or signal gate
+        /// it goes to a gate, or to something with a switch, which is on only while all that is tied to it is on.
+        107 Wire { from: EntityId, to: EntityId, on: bool },
+        /// When a watcher or signal gate says yes.
+        108 SetSignal { entity: EntityId, signal: Signal },
         /// Raiders whose team has a homing stone standing at home: back there, without loot.
         /// The server finishes it; moving or a hit stops it. Once in a raid.
         19 UseHomingStone {},

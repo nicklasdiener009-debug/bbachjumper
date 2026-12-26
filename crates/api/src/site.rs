@@ -73,6 +73,29 @@ wire_enum! {
 }
 
 wire_enum! {
+    /// When a watcher or a signal gate says yes.
+    #[derive(Copy, PartialOrd, Ord)]
+    pub enum Signal {
+        /// Of a watcher: no place is left in the store or tank, the belt is backed up to its start, or what the
+        /// machine makes has no room.
+        1 Full {},
+        /// Nothing is in it, or the machine waits for goods.
+        2 Empty {},
+        /// This lies in it or on it; `None` is anything.
+        3 Carries { item: Option<ItemId> },
+        /// The machine is at work.
+        4 Works {},
+        /// Of a gate: when all of its inputs are on, any of them, or none.
+        5 All {},
+        6 Any {},
+        7 Neither {},
+    }
+}
+
+/// So many signals can come together at one thing.
+pub const MOST_INPUTS: usize = 8;
+
+wire_enum! {
     /// The only way to change a factory from outside. The world checks and applies it;
     /// the server sends the applied ones to clients that mirror the site. The same
     /// changes at the same ticks give the same site, so a mirror needs nothing else.
@@ -130,6 +153,10 @@ wire_enum! {
         28 Pour { entity: EntityId, item: ItemId, litres: u32, out: bool },
         /// Beds and animal pens that stand beside `entity`, itself a bed or pen: their ground mixes from now on.
         29 Beside { entity: EntityId, others: Vec<EntityId> },
+        /// Ties or cuts a signal rope: see `PlayerCommand::Wire`.
+        33 Wire { from: EntityId, to: EntityId, on: bool },
+        /// Of a watcher or signal gate.
+        34 SetSignal { entity: EntityId, signal: Signal },
         /// A junction goes onto the belt `entity`: the belt `first` ends at its port `inlet`
         /// and `second` starts at its port `outlet`. The goods stay where they are.
         21 Split { entity: EntityId, junction: EntityId, kind: TransportId, inlet: u8, outlet: u8,

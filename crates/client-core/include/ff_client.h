@@ -852,7 +852,8 @@ enum {
     FF_SHAFT = 18, FF_GEARBOX = 19, FF_CART = 20, FF_RAIL = 21, FF_BOAT = 22, FF_MOUNT = 23, FF_HAND_CART = 24,
     FF_PIPE_CROSS = 25, FF_POST = 26, FF_CLUTCH = 27, FF_SKIFF = 28, FF_HOUND = 29,
     FF_STEAM_WAGON = 30, FF_AIRSHIP = 31,
-    FF_WALLS_AND_FLOORS = 32
+    FF_WALLS_AND_FLOORS = 32,
+    FF_SIGNAL_LEVER = 41, FF_SIGNAL_SENSOR = 42, FF_SIGNAL_GATE = 43
 };
 
 /* A machine, transport or structure. What doesn't apply is 0. */

@@ -19,7 +19,8 @@ pub const SLUICE_STEP: u8 = 5;
 pub use event::{Audience, DamSign, Event, Help, HoundSign, RaiseSign, VeinSign};
 pub use ff_content::{Guild, Trade};
 pub use site::{
-    Barter, Deposit, Filter, PortRef, RouteStop, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, TILL_FULL,
+    Barter, Deposit, Filter, PortRef, RouteStop, Signal, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, MOST_INPUTS,
+    TILL_FULL,
 };
 pub use space::{Box3, Ground, Solids};
 
@@ -132,6 +133,8 @@ mod tests {
             (PlayerCommand::SetRecipe { entity: EntityId(1), recipe: Some(RecipeId(9)) }, &[5, 1, 1, 9]),
             (PlayerCommand::SetSwitch { entity: EntityId(1), on: false }, &[6, 1, 0]),
             (PlayerCommand::SetRank { entity: EntityId(1), rank: 2 }, &[49, 1, 2]),
+            (PlayerCommand::Wire { from: EntityId(1), to: EntityId(2), on: true }, &[107, 1, 2, 1]),
+            (PlayerCommand::SetSignal { entity: EntityId(1), signal: Signal::Neither {} }, &[108, 1, 7]),
             (PlayerCommand::Take { entity: EntityId(1), item: ItemId(2), amount: 3 }, &[7, 1, 2, 3]),
             (PlayerCommand::Put { entity: EntityId(1), item: ItemId(2), amount: 3 }, &[8, 1, 2, 3]),
             (PlayerCommand::Mine { deposit: DepositId(4) }, &[9, 4]),
@@ -264,7 +267,7 @@ mod tests {
         golden(cases);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 92), (94, 95), (100, 100), (103, 103)],
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 92), (94, 95), (100, 100), (103, 103), (107, 108)],
         );
         golden(vec![
             (
@@ -522,6 +525,11 @@ mod tests {
             (SiteChange::SetRecipe { entity, recipe: None }, &[6, 172, 2, 0]),
             (SiteChange::SetSwitch { entity, on: true }, &[7, 172, 2, 1]),
             (SiteChange::SetRank { entity, rank: 2 }, &[22, 172, 2, 2]),
+            (SiteChange::Wire { from: EntityId(1), to: entity, on: false }, &[33, 1, 172, 2, 0]),
+            (
+                SiteChange::SetSignal { entity, signal: Signal::Carries { item: Some(ItemId(2)) } },
+                &[34, 172, 2, 3, 1, 2],
+            ),
             (SiteChange::Take { entity, item: ItemId(2), amount: 3 }, &[8, 172, 2, 2, 3]),
             (SiteChange::Put { entity, item: ItemId(2), amount: 3 }, &[9, 172, 2, 2, 3]),
             (SiteChange::Beside { entity, others: vec![EntityId(1), EntityId(2)] }, &[29, 172, 2, 2, 1, 2]),
@@ -574,8 +582,9 @@ mod tests {
                 &[21, 172, 2, 4, 5, 0, 1, 6, 7, 8, 9],
             ),
         ]);
-        tags_with::<SiteChange>(23, &[(28, 31)]);
+        tags_with::<SiteChange>(23, &[(28, 31), (33, 34)]);
         tags::<Filter>(6);
+        tags::<Signal>(7);
     }
 
     /// What the server says about raids, and for what clients hear of them.

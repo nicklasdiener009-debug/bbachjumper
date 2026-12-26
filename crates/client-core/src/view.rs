@@ -18,8 +18,8 @@ use ff_content::{
 };
 use ff_hands::{Section, What};
 use ff_protocol::{
-    BodyNews, CallSeen, CartTrip, DamSeen, End, FindSeen, JoinCode, MarkSeen, Mate, Moving, OfferSeen, RaidReport,
-    RaidSight, Swing, TallSeen, TeamCount, TeamNews, WallStoreSeen, WheelSeen, LOOK_UP_DEGREES,
+    BodyNews, CallSeen, CartTrip, DamSeen, End, FactoryOverview, FindSeen, JoinCode, MarkSeen, Mate, Moving, OfferSeen,
+    RaidReport, RaidSight, Swing, TallSeen, TeamCount, TeamNews, WallStoreSeen, WheelSeen, LOOK_UP_DEGREES,
 };
 use ff_terrain::{Cleared, Felled, Map};
 use std::collections::{BTreeMap, BTreeSet};
@@ -393,6 +393,7 @@ pub struct View {
     pub drifts: Vec<Drift>,
     /// The tall buildings of all teams, however far.
     pub skyline: Vec<TallSeen>,
+    pub overview: Option<FactoryOverview>,
     /// The Mill Dams it knows of, and the own wheels that dams touch.
     pub dams: BTreeMap<EntityId, DamSeen>,
     pub wheels: BTreeMap<EntityId, WheelSeen>,
@@ -494,6 +495,7 @@ impl View {
             outlines: BTreeMap::new(),
             drifts: vec![],
             skyline: vec![],
+            overview: None,
             dams: BTreeMap::new(),
             wheels: BTreeMap::new(),
             alone: false,
@@ -553,6 +555,7 @@ impl View {
         self.outlines = fresh.outlines;
         self.drifts = fresh.drifts;
         self.skyline = fresh.skyline;
+        self.overview = None;
         (self.unlocks, self.progress) = (fresh.unlocks, fresh.progress);
         (self.party, self.round) = (None, None);
         self.empty_chests.clear();
@@ -755,6 +758,11 @@ impl View {
     }
 
     /// Something of the own team, close enough to touch.
+    /// How far a signal rope reaches, in millimetres.
+    pub fn signal_reach(&self) -> u64 {
+        self.content.balance.get("signal_reach").map_or(40, |n| (*n).max(0) as u64) * 1000
+    }
+
     fn touch(&self, entity: EntityId, reach_mm: u64) -> Result<&Built, Refusal> {
         let built = self.building.get(entity).ok_or(Refusal::NoSuchThing {})?;
         if built.team != self.team {
@@ -1561,9 +1569,19 @@ impl View {
             PlayerCommand::SetSwitch { entity, .. }
             | PlayerCommand::ResetPin { entity }
             | PlayerCommand::SetRank { entity, .. }
+            | PlayerCommand::SetSignal { entity, .. }
             | PlayerCommand::Take { entity, .. }
             | PlayerCommand::Upgrade { entity } => {
                 self.touch(*entity, HAND_REACH_MM)?;
+            }
+            PlayerCommand::Wire { from, to, on } => {
+                self.touch(*from, u64::MAX)?;
+                self.touch(*to, u64::MAX)?;
+                self.touch(*from, HAND_REACH_MM).or_else(|_| self.touch(*to, HAND_REACH_MM))?;
+                let reach = self.signal_reach();
+                if *on && self.building.apart(&self.content, *from, *to).is_none_or(|far| far > reach) {
+                    return Err(Refusal::TooFar {});
+                }
             }
             PlayerCommand::Replace { entity, kind } => {
                 self.touch(*entity, self.build_reach())?;

@@ -1020,6 +1020,8 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 | PlayerCommand::Put { entity, .. }
                 | PlayerCommand::ResetPin { entity }
                 | PlayerCommand::SetFilter { entity, .. }
+                | PlayerCommand::Wire { to: entity, .. }
+                | PlayerCommand::SetSignal { entity, .. }
                 | PlayerCommand::Refit { entity, .. } => ("SiteChange", Some(entity)),
                 PlayerCommand::Replace { entity, .. } => {
                     return Some(("SiteChange.Relay".into(), 0, place(client, entity)));

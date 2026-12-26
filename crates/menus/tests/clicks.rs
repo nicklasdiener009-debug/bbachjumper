@@ -20,6 +20,29 @@ fn hills() -> Shape {
 
 impl Door for Sample {
     fn ask(&self, q: &Value) -> Value {
+        if q["ask"] == "overview" {
+            let mill = json!({"entity": 4, "kind": "machine", "id": "horse_mill", "m": 212.0, "eighth": 2});
+            let mut stuck = mill.clone();
+            stuck.as_object_mut().unwrap().extend([
+                ("state".into(), json!("waiting")),
+                ("about".into(), json!("barley")),
+                ("beginning".into(), json!("nobody_brings")),
+                ("others".into(), json!(5)),
+            ]);
+            return json!({"machines": 12, "working": 6, "stuck": vec![stuck; 12],
+                "short": vec![json!({"item": "iron_ore", "waiting": 3, "stored": 40, "from": mill}); 12]});
+        }
+        if q["ask"] == "machine" && (900..903).contains(&q["entity"].as_u64().unwrap_or(0)) {
+            let near = |tied: bool| json!({"entity": 4, "kind": "machine", "id": "chest", "m": 3.0, "eighth": 2, "tied": tied});
+            let rows = vec![near(true), near(false), near(false)];
+            let (id, set, sets) = match q["entity"].as_u64() {
+                Some(900) => ("signal_lever", "", vec![]),
+                Some(901) => ("signal_sensor", "carries", vec!["full", "empty", "carries", "works"]),
+                _ => ("signal_gate", "all", vec!["all", "any", "neither"]),
+            };
+            return json!({"machine": id, "signal": {"on": true, "set": set, "sets": sets, "item": "iron_ore",
+                "choices": ["iron_ore", "plank"], "inputs": rows, "outputs": rows}});
+        }
         self.0.ask(q)
     }
     fn land(&self) -> Option<Arc<Shape>> {
@@ -859,12 +882,16 @@ fn everything_stays_in_sight_at_every_size_of_text() {
             (Screen::Bag, vec!["Close", "Sort", "Craft things"]),
             (Screen::Chest(126), vec!["Close", "Take all", "Store what"]),
             (Screen::Machine(101), vec!["Close", "Switch off", "speed", "Tool"]),
+            (Screen::Machine(900), vec!["Close", "Switch off", "Cut the rope", "Tie a rope"]),
+            (Screen::Machine(901), vec!["Close", "On while it works", "Any goods", "Cut the rope", "Tie a rope"]),
+            (Screen::Machine(902), vec!["Close", "On when none is on", "Cut the rope", "Tie a rope"]),
             (Screen::Settings, vec!["Close", "Leave", "Size of text"]),
             (Screen::Stage, vec!["Close"]),
             (Screen::Health, vec!["Close", "Weapons"]),
             (Screen::Gear, vec!["Close", "Longsword", "Fists", "Ember Staff", "Arms and legs"]),
             (Screen::Team, vec!["Close", "Maker's mark 12"]),
             (Screen::Notebook, vec!["Close"]),
+            (Screen::Overview, vec!["Close", "Iron Ore", "Horse Mill"]),
         ] {
             p.open(screen);
             let points = p.menus.points();

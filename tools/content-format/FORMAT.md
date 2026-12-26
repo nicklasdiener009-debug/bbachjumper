@@ -58,6 +58,7 @@ Fields marked * are required.
 | pipe | `litres_per_min` |
 | pump (in at the south, out at the north, force goes in at the west and on at the east) | `litres_per_min` from 60, `power_w`, `lift_cm`; the balance needs `pipe_push_cm` and `pump_suck_cm` |
 | pipe_cross (joins up to four pipes, either way) | nothing |
+| lever, sensor, gate (signals that switch machines; no ports) | nothing |
 | post (one belt in, one out; carries a line further) | `per_min` |
 | shaft, gearbox, clutch | `max_power_w` |
 | cart, rail, boat, mount (an animal that a player rides), hand_cart (a player pushes it) | `speed_cm_per_s` |

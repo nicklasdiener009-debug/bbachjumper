@@ -11,8 +11,9 @@ use crate::node::{
 use crate::pipes::Main;
 use crate::power::{Net, Pin};
 use crate::share::Share;
+use crate::signals;
 use crate::slab::Slab;
-use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, SiteChange, Stack, TeamId, MOST_ARRANGED};
+use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, Signal, SiteChange, Stack, TeamId, MOST_ARRANGED};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
     Content, Flow, Form, Guild, ItemId, Machine, MachineId, MachineKind, Port, PortKind, RecipeId, Source, Transport,
@@ -71,6 +72,9 @@ pub struct Site {
     pub floor: Floor,
     /// Runs that ended in the last tick. News, not part of the state.
     pub finished: BTreeMap<(MachineId, RecipeId), u32>,
+    /// What each thing on a signal rope hangs on, or a watcher watches. Never an empty set.
+    pub ropes: BTreeMap<EntityId, BTreeSet<EntityId>>,
+    pub wiring: Option<signals::Wiring>,
     /// Teams with somebody in the game.
     pub online: BTreeSet<TeamId>,
 }
@@ -115,6 +119,9 @@ pub enum Plan {
     Refit(u32, Box<Node>, Vec<Stack>),
     Recipe(u32, Box<Works>),
     Switch(u32, bool),
+    /// From, to, and whether it is tied.
+    Wire(EntityId, EntityId, bool),
+    Signal(u32, Signal),
     Rank(u32, u8),
     Speed(u32, Box<Works>),
     Grade(u32, Grade, Box<What>),
@@ -345,6 +352,9 @@ pub fn junction(t: &Transport) -> Option<What> {
         }
         // Like a tank without any room.
         TransportKind::PipeCross => Some(What::Tank(Tank::default())),
+        TransportKind::Lever => Some(What::Lever),
+        TransportKind::Sensor => Some(What::Watcher(Signal::Full {})),
+        TransportKind::Gate => Some(What::Gate(Signal::All {})),
         _ => None,
     }
 }
@@ -446,6 +456,9 @@ impl Site {
         self.turn_season(content);
         self.field_day(content);
         self.settle(content);
+        if self.step_signals(content) {
+            self.settle(content);
+        }
         let list = self.floor.clock.begin();
         for &n in &list {
             if self.floor.clock.due(n) {
@@ -735,12 +748,29 @@ impl Site {
             }
             SiteChange::SetSwitch { entity, on } => {
                 let n = self.node(*entity)?;
-                match self.nodes[n].what {
-                    What::Works(_) | What::Engine(_) | What::Tower(_) | What::Clutch(_) | What::Pump(_) => {
-                        Ok(Plan::Switch(n, *on))
-                    }
+                match &self.nodes[n].what {
+                    What::Lever => Ok(Plan::Switch(n, *on)),
+                    what if what.has_switch() => Ok(Plan::Switch(n, *on)),
                     _ => Err(Refusal::NotPossibleHere {}),
                 }
+            }
+            SiteChange::Wire { from, to, on } => {
+                self.may_wire(*from, *to, *on)?;
+                Ok(Plan::Wire(*from, *to, *on))
+            }
+            SiteChange::SetSignal { entity, signal } => {
+                let n = self.node(*entity)?;
+                let what = &self.nodes[n].what;
+                if !signals::fits(what, *signal) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if let Signal::Carries { item: Some(item) } = signal {
+                    content.item(*item).ok_or(Refusal::NoSuchThing {})?;
+                }
+                if matches!(what, What::Watcher(s) | What::Gate(s) if s == signal) {
+                    return Err(Refusal::Invalid {});
+                }
+                Ok(Plan::Signal(n, *signal))
             }
             SiteChange::Arrange { entity, order } => {
                 let n = self.node(*entity)?;
@@ -1105,6 +1135,7 @@ impl Site {
                     self.floor.belts[at].retime(travel, gap, self.floor.clock.now);
                     let ends = [self.floor.belts[at].from, self.floor.belts[at].to];
                     self.built.insert(new, Built::Belt { at, kind, from, to });
+                    self.untie(old, Some(new));
                     self.ports.insert(from, new);
                     self.ports.insert(to, new);
                     ends.into_iter().for_each(|n| self.floor.clock.call(n, next));
@@ -1127,6 +1158,8 @@ impl Site {
                     list.iter().position(|b| *b == at).unwrap_or(0)
                 };
                 let (out_slot, in_slot) = (slot_of(&self.nodes[ends[0]], true), slot_of(&self.nodes[ends[1]], false));
+                // Whoever watched it watches its end now.
+                self.untie(old, Some(second));
                 self.remove(old);
                 let n = self.nodes.insert(*node);
                 self.built.insert(into.entity, Built::Node(n));
@@ -1201,6 +1234,16 @@ impl Site {
                     self.touch(net);
                 }
                 self.floor.clock.call(n, next);
+                vec![]
+            }
+            Plan::Wire(from, to, on) => {
+                self.wire(from, to, on);
+                vec![]
+            }
+            Plan::Signal(n, new) => {
+                if let What::Watcher(s) | What::Gate(s) = &mut self.nodes[n].what {
+                    *s = new;
+                }
                 vec![]
             }
             Plan::Speed(n, works) => {
@@ -1325,6 +1368,7 @@ impl Site {
 
     fn remove(&mut self, entity: EntityId) {
         let next = self.floor.clock.now + 1;
+        self.untie(entity, None);
         match self.built.remove(&entity) {
             None => {}
             Some(Built::Node(n)) => {
@@ -1400,7 +1444,8 @@ pub fn new_node(content: &Content, entity: EntityId, kind: Kind, team: TeamId, w
         team,
         net: NONE,
         pin: Pin::default(),
-        on: true,
+        // What hangs on no rope says nothing.
+        on: !matches!(what, What::Watcher(_) | What::Gate(_)),
         ins: vec![NONE; count(Flow::In)],
         outs: vec![NONE; count(Flow::Out)],
         links: vec![],
@@ -1450,6 +1495,7 @@ pub fn each_held(node: &Node, all: bool, each: &mut impl FnMut(ItemId, u32)) {
         What::Junction(j) => j.held.iter().flatten().for_each(|i| add(*i, 1)),
         What::Tank(t) => add(t.item, t.have),
         What::Nothing | What::Tower(_) | What::Clutch(_) | What::Pump(_) => {}
+        What::Lever | What::Watcher(_) | What::Gate(_) => {}
     }
 }
 
@@ -1486,6 +1532,7 @@ fn take(node: &mut Node, stack: Stack) {
             }
         }
         What::Nothing | What::Tank(_) | What::Tower(_) | What::Clutch(_) | What::Pump(_) => {}
+        What::Lever | What::Watcher(_) | What::Gate(_) => {}
     }
 }
 
@@ -1505,5 +1552,6 @@ fn put(node: &mut Node, s: Stack) {
         What::Engine(e) => e.parts_mut().filter(|p| p.item == s.item).for_each(|p| p.have += s.amount),
         What::Store(store) => store.add(s.item, s.amount),
         What::Nothing | What::Tank(_) | What::Junction(_) | What::Tower(_) | What::Clutch(_) | What::Pump(_) => {}
+        What::Lever | What::Watcher(_) | What::Gate(_) => {}
     }
 }

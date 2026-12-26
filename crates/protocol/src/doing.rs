@@ -112,6 +112,8 @@ impl Doing {
             | SetSpeed { entity, .. }
             | SetRank { entity, .. }
             | SetFilter { entity, .. }
+            | SetSignal { entity, .. }
+            | Wire { to: entity, .. }
             | ResetPin { entity } => (Self::Working {}, Some(entity)),
             SetDoor { entity, .. } => (Self::Opening {}, Some(entity)),
             SetSwitch { entity, .. } | Release { entity } | Sluice { dam: entity, .. } => {

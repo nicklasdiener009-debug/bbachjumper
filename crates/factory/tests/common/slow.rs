@@ -1777,6 +1777,7 @@ impl Slow {
                 use TransportKind::*;
                 let known = |t: &Transport| {
                     matches!(t.kind, Splitter | Merger | Sorter | Post | Gearbox | Clutch | PipeCross | Pump)
+                        || t.kind.is_signal()
                 };
                 new(entity) && c.transport(*kind).is_some_and(known)
             }
@@ -1833,10 +1834,14 @@ impl Slow {
                 let kind = self.nodes.get(entity).and_then(|n| self.machine(n)).map(|m| m.kind);
                 let clutch = self.nodes.get(entity).and_then(|n| c.transport(n.transport?));
                 matches!(kind, Some(Extractor | Crafter | Generator | PowerStorage))
-                    || clutch.is_some_and(|t| matches!(t.kind, TransportKind::Clutch | TransportKind::Pump))
+                    || clutch.is_some_and(|t| {
+                        matches!(t.kind, TransportKind::Clutch | TransportKind::Pump | TransportKind::Lever)
+                    })
             }
             // Only for showing: the two are never compared with it.
             SiteChange::Arrange { .. } => unreachable!("no run makes it"),
+            // Ropes have a test of their own.
+            SiteChange::Wire { .. } | SiteChange::SetSignal { .. } => unreachable!("no run makes it"),
             SiteChange::SetRank { entity, rank } => {
                 let n = self.nodes.get(entity);
                 let clutch = n.and_then(|n| c.transport(n.transport?)).is_some_and(|t| t.kind == TransportKind::Clutch);
@@ -2130,6 +2135,7 @@ impl Slow {
                     held: vec![None; exits],
                     post: t.kind == TransportKind::Post,
                     filters: vec![Filter::Anything {}; filters],
+                    on: !matches!(t.kind, TransportKind::Sensor | TransportKind::Gate),
                     ..new
                 };
                 self.nodes.insert(entity, Node { transport: Some(kind), team, ..junction });
@@ -2213,6 +2219,8 @@ impl Slow {
             }
             // Only for showing: the two are never compared with it.
             SiteChange::Arrange { .. } => unreachable!("no run makes it"),
+            // Ropes have a test of their own.
+            SiteChange::Wire { .. } | SiteChange::SetSignal { .. } => unreachable!("no run makes it"),
             SiteChange::SetRank { entity, rank } => {
                 self.nodes.get_mut(&entity).unwrap().rank = rank;
                 self.touched.insert(entity);
@@ -2564,7 +2572,8 @@ impl Slow {
             };
         }
         let Some(m) = self.machine(n) else {
-            let clutch = n.transport.map(|t| self.content.transport(t).unwrap().kind) == Some(TransportKind::Clutch);
+            let kind = n.transport.map(|t| self.content.transport(t).unwrap().kind);
+            let clutch = kind.is_some_and(|k| k == TransportKind::Clutch || k.is_signal());
             return (if clutch && !n.on { State::SwitchedOff } else { rests }, None);
         };
         let busy = n.left.is_some() || n.blocked;

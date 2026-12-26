@@ -19,6 +19,7 @@ mod guest;
 mod hours;
 mod keep;
 mod matchmaking;
+mod overview;
 mod owner;
 mod place;
 pub mod program;

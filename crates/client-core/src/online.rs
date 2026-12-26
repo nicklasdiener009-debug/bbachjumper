@@ -912,6 +912,7 @@ impl Online {
                     self.impossible(view);
                 }
             }
+            ServerMessage::Overview { overview } => view.overview = Some(overview),
             ServerMessage::Skyline { list } => {
                 let known =
                     |t: &ff_protocol::TallSeen| view.content.machine(t.machine).is_some() && view.in_the_world(t.pos);
@@ -1067,6 +1068,7 @@ impl Online {
         view.parcels.clear();
         view.outlines.clear();
         view.drifts.clear();
+        view.overview = None;
         view.dams.clear();
         view.wheels.clear();
         view.finds.clear();

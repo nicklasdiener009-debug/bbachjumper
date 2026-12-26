@@ -392,6 +392,10 @@ impl World {
             }
             PlayerCommand::SetSwitch { entity, on } => self.set(who, entity, SiteChange::SetSwitch { entity, on }),
             PlayerCommand::SetRank { entity, rank } => self.set(who, entity, SiteChange::SetRank { entity, rank }),
+            PlayerCommand::Wire { from, to, on } => self.wire(who, from, to, on),
+            PlayerCommand::SetSignal { entity, signal } => {
+                self.set(who, entity, SiteChange::SetSignal { entity, signal })
+            }
             PlayerCommand::Arrange { entity: Some(entity), ref order } => {
                 self.set(who, entity, SiteChange::Arrange { entity, order: order.clone() })
             }
@@ -1060,6 +1064,21 @@ impl World {
     fn set_from(&mut self, who: Who, entity: EntityId, change: SiteChange, reach_mm: u64) -> Result<(), Refusal> {
         let site = self.own(who, entity, reach_mm)?;
         self.factory.check(&self.content, site, &change)?;
+        self.change(site, change);
+        Ok(())
+    }
+
+    /// A signal rope between two things of the team: the player stands at one of them, and it reaches the other.
+    fn wire(&mut self, who: Who, from: EntityId, to: EntityId, on: bool) -> Result<(), Refusal> {
+        let site = self.own(who, from, u64::MAX)?;
+        let same = self.own(who, to, u64::MAX)? == site;
+        self.own(who, from, HAND_REACH_MM).or_else(|_| self.own(who, to, HAND_REACH_MM))?;
+        let change = SiteChange::Wire { from, to, on };
+        self.factory.check(&self.content, site, &change)?;
+        let reach = self.number("signal_reach", 40) * 1000;
+        if on && !(same && self.building.apart(&self.content, from, to).is_some_and(|far| far <= reach)) {
+            return Err(Refusal::TooFar {});
+        }
         self.change(site, change);
         Ok(())
     }

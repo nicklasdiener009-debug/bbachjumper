@@ -79,6 +79,7 @@ pub use blueprints::Hunt;
 pub use calls::{Call, Calls, Share};
 pub use carried::Carried;
 pub use danger::MOST_DANGER;
+pub use ff_factory::{Beginning, Overview, State as MachineState, Survey};
 pub use fights::{Fights, Group, Hurt, Wish};
 pub use finds::{Find, Finds};
 pub use gear::Piece;
@@ -449,7 +450,7 @@ impl World {
         self.number("team_most_players", 4) as usize
     }
     /// From the balance files. The other number is for a content that lacks it.
-    fn number(&self, id: &str, else_: u64) -> u64 {
+    pub(crate) fn number(&self, id: &str, else_: u64) -> u64 {
         self.content.balance.get(id).map_or(else_, |v| (*v).clamp(0, 1 << 32) as u64)
     }
     pub fn progress(&self) -> &Progress {
