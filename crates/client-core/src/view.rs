@@ -615,7 +615,8 @@ impl View {
             speed: Pos::new(speed(w.before.x, w.pos.x), speed(w.before.y, w.pos.y), speed(w.before.z, w.pos.z)),
             on_ground: match &w.riding {
                 Some(r) => r.gait.up == 0 && r.gait.y == 0,
-                None => w.motion.up == 0 && w.motion.y == 0,
+                // Whoever grabbed a ladder in a jump keeps a part of a millimetre of it.
+                None => w.motion.up == 0,
             },
             turn: w.input.turn,
             riding: w.riding.map(|r| r.entity),
