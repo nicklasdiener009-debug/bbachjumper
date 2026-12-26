@@ -40,6 +40,16 @@ YEAR = {"Leaf": (.25, 1.0, .65), "Gold": (.25, .80, .65), "Needle": (0, .10, .75
 MEADOW = (1.38, 1.36, 1.22)
 # What stands for the bed under water that nobody can look into.
 POOL = (.030, .027, .014)
+# The same water where it is hardly deeper than a hand, seen from far.
+SHALLOW = (.062, .054, .030)
+# What water takes from the light and what it throws back, for each cm: clear over the stones of a brook, green and
+# then dark where a lake gets deep.
+ABSORBS, SCATTERS = (.0054, .0031, .0044), (.00022, .00036, .00019)
+FOAM = (.62, .64, .60)
+# How wide the picture of ripples is that a brook carries along. Then those the wind drives over the water: turned by,
+# metres a second, metres wide.
+WAVE = 3.6
+WAVES = {"C": (.4, .55, 6.1), "D": (-1.1, .34, 2.7)}
 BARK = {"Bark": (.62, .56, .50), "Pine": (.60, .50, .44), "Birch": (.80, .78, .74)}
 # Tar in its pools: colour, how rough, how much it mirrors.
 TAR = ((.006, .005, .004), .12, .24)

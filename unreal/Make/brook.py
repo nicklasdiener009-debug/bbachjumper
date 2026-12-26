@@ -103,19 +103,55 @@ Up = now.y;
 return c * lerp(float3(1, 1, 1), float3(DAMP), damp * (1 - lying));
 """
 
-RIPPLES = """
-float2 q = P.xy / 100;
-float2 slope = 0;
-float2 way = normalize(float2(-1, .35));
-for (int i = 0; i < 7; i++)
+# Where the picture of the ripples is looked up. The brook carries it along: two of it start anew by turns, and each is
+# faded out before it has been drawn too long. The wind drives two others over it, on still water the only ones.
+DRIFT = """float2 q = P.xy / 100;
+float2 run = Mask.r > .5 ? float2(0, 0) : float2(Way.y, East.x);
+float t = frac(Time / 3 + PART);
+return float3((q - run * (t - .5) * 3 * 1.1) / LONG + PART * float2(.37, .71), 0);"""
+DRIVEN = """float2 q = P.xy / 100;
+float s, c;
+sincos(TURN, s, c);
+return float3((float2(c * q.x - s * q.y, s * q.x + c * q.y) - float2(PACE, .31 * PACE) * Time) / WIDE, 0);"""
+
+# The skin of the water: gives which way it faces. Deep: metres down to the ground. White: foam. Shine: 0 where the
+# shore begins, so that no hard line stands there.
+WATER = """GUSTfloat deep = Mask.r > .5 ? .5 : Way.x;
+float speed = Mask.r > .5 ? 0 : length(float2(Way.y, East.x));
+float still = Far / 100;
+float t = frac(Time / 3);
+float turn = abs(2 * t - 1);
+float3 run = lerp(A, B, turn);
+// Ripples of running water stand higher where it is shallow and stones lie close beneath.
+float2 slope = (run.xy - .5) * saturate(speed) * lerp(.62, .26, saturate(deep / .6));
+// The wind roughens open water in patches; between them it lies like glass.
+float open = smoothstep(.05, .9, deep);
+float blown = (.05 + blows * (.10 + .75 * gust)) * lerp(.25, 1, open);
+slope += ((C.xy - .5) * .75 + (D.xy - .5) * .55) * blown;
+// Rain: each drop leaves a ring that widens and dies.
+if (Rain > .02 && still < 40)
 {
-	float a = i * 2.4 + 1;
-	float k = 2.1 * pow(1.55, i);
-	float2 d = normalize(way + 1.3 * float2(cos(a), sin(a)));
-	float bend = sin(dot(q, float2(-d.y, d.x)) * k * .6 + a * 3);
-	slope += d * cos(dot(q, d) * k + bend * 1.6 - Time * sqrt(k) * 1.7 + a) * .020;
+	for (int i = 0; i < 3; i++)
+	{
+		float2 cell = P.xy / 22 + i * float2(3.7, 1.9);
+		float2 home = floor(cell);
+		float3 luck = frac(sin(float3(dot(home, float2(127.1, 311.7)), dot(home, float2(269.5, 183.3)), dot(home, float2(419.2, 371.9))) + i * 17.0) * 43758.5);
+		float age = frac(Time * 1.3 + luck.z);
+		float2 off = cell - home - .25 - .5 * luck.xy;
+		float far = length(off);
+		float ring = far - age * .42;
+		slope += off / max(far, .01) * sin(ring * 60) * exp(-ring * ring * 500) * (1 - age) * .55 * Rain * step(luck.x, .35 + .65 * Rain) * (1 - still / 40);
+	}
 }
-return normalize(float3(-slope * saturate(1.2 - Far / 6000), 1));
+float edge = smoothstep(0, .10, deep + (C.z - .5) * .05);
+// White water where it falls, and a little that gathers in lines along the bank of a quick brook.
+float rush = smoothstep(1.15, 2.1, speed) + .32 * smoothstep(.35, .9, speed) * (1 - smoothstep(.04, .22, deep));
+White = saturate((run.z * .5 + D.z * .5 - 1 + rush * .52) * 2.2) * edge * .8;
+Shine = edge * (1 - White);
+Rough = lerp(lerp(.035, .16, smoothstep(12, 160, still)) + .05 * blown, .7, White);
+Deep = deep;
+slope *= lerp(1, .45, smoothstep(25, 220, still)) * lerp(.35, 1, edge);
+return normalize(float3(-slope, 1));
 """
 
 
@@ -522,34 +558,50 @@ return lerp(Scan * float3{bare}, Own * (Scan + .45), Paint.r);""",
     return g.done()
 
 
+def skin(g):
+    """The moving skin of water, near and far alike: WATER above with all it looks at."""
+    g.owner.set_editor_property("tangent_space_normal", False)
+    waves = picture(FROM + "/pictures/ripples.png", TO + "/Pictures", "data")
+    waves.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
+    waves.set_editor_property("never_stream", True)
+    place, time = g.node("WorldPosition"), g.node("Time")
+    says = {"Mask": paint(g), "Way": g.coordinate(2), "East": g.coordinate(3)}
+    drift = DRIFT.replace("LONG", str(numbers.WAVE))
+    ways = {"A": (drift.replace("PART", "0.0"), says), "B": (drift.replace("PART", "0.5"), says)}
+    for pin, (turn, pace, wide) in numbers.WAVES.items():
+        ways[pin] = (DRIVEN.replace("TURN", str(turn)).replace("PACE", str(pace)).replace("WIDE", str(wide)), {})
+    seen = {pin: (sample(g, "ripples" + pin, waves, KINDS.SAMPLERTYPE_LINEAR_COLOR, g.mask(g.code(text, {"P": place, "Time": time, **more}, name="drift"), "rg")), "RGB")
+            for pin, (text, more) in ways.items()}
+    look = g.code(WATER.replace("GUST", breeze.GUST, 1), {"P": place, "Time": time, "Far": g.node("PixelDepth"), **says, **seen, **year(g, "Blow", "Rain")},
+                  outs=("White", "Shine", "Rough", "Deep"), name="water")
+    g.end(look, "NORMAL")
+    g.end((look, "Rough"), "ROUGHNESS")
+    g.end(g.of("Multiply", (look, "Shine"), g.node("Constant", r=.255)), "SPECULAR")
+    return look
+
+
 def water():
     g = Graph("M_BrookWater", TO)
     m = g.owner
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_SINGLE_LAYER_WATER)
-    m.set_editor_property("tangent_space_normal", False)
-    g.end(g.node("Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 1)), "BASE_COLOR")
-    g.end(g.node("Constant", r=.06), "ROUGHNESS")
-    g.end(g.node("Constant", r=.25), "SPECULAR")
-    # Left out, it is 1: light never gets into the water, and it is black.
-    g.end(g.node("Constant", r=0.0), "OPACITY")
-    g.end(g.code(RIPPLES, {"P": g.node("WorldPosition"), "Time": g.node("Time"), "Far": g.node("PixelDepth")}, name="ripples"), "NORMAL")
+    look = skin(g)
+    g.end(g.node("Constant3Vector", constant=unreal.LinearColor(*numbers.FOAM, 1)), "BASE_COLOR")
+    # Only foam is a skin of its own. Left out, it is 1: light never gets into the water, and it is black.
+    g.end((look, "White"), "OPACITY")
     inside = g.node("SingleLayerWaterMaterialOutput")
-    # Per cm: a clear brook, brown-green from the peat it comes through.
     pins = [str(n) for n in unreal.MaterialEditingLibrary.get_material_expression_input_names(inside)]
-    for want, value in (("scatter", (.0011, .0015, .0011)), ("absor", (.0022, .0015, .0034))):
+    for want, value in (("scatter", numbers.SCATTERS), ("absor", numbers.ABSORBS)):
         pin = next((n for n in pins if want in n.lower()), None) or fail(f"water has only {pins}")
         g.link(g.node("Constant3Vector", constant=unreal.LinearColor(*value, 1)), inside, pin)
     return g.done()
 
 
 def plain_water(depth):
-    """For slower computers: a dark skin with the same ripples, drawn like any ground. Its bed is only a colour."""
+    """For slower computers and far away: the same skin over a colour that darkens as the water gets deeper."""
     g = Graph("M_BrookPlain", TO)
-    g.owner.set_editor_property("tangent_space_normal", False)
-    g.end(g.node("Constant3Vector", constant=unreal.LinearColor(*depth, 1)), "BASE_COLOR")
-    g.end(g.node("Constant", r=.08), "ROUGHNESS")
-    g.end(g.node("Constant", r=.25), "SPECULAR")
-    g.end(g.code(RIPPLES, {"P": g.node("WorldPosition"), "Time": g.node("Time"), "Far": g.node("PixelDepth")}, name="ripples"), "NORMAL")
+    look = skin(g)
+    g.end(g.code(f"return lerp(lerp(float3{numbers.SHALLOW}, float3{tuple(depth)}, 1 - exp(-1.6 * max(Deep, 0))), float3{numbers.FOAM}, White);",
+                 {"Deep": (look, "Deep"), "White": (look, "White")}, name="depth"), "BASE_COLOR")
     return g.done()
 
 

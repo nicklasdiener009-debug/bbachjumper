@@ -316,21 +316,55 @@ def grey(k, a):
 
 
 def water():
+    """As brook.py has it: ripples that the brook carries and the wind drives, foam where it falls, no line at the
+    shore. How deep it is and how fast it runs come with the corners."""
     k = Nodes("Water")
-    k.b.inputs["Base Color"].default_value = (.30, .36, .27, 1)
-    k.b.inputs["Roughness"].default_value, k.b.inputs["IOR"].default_value, k.b.inputs["Transmission Weight"].default_value = .03, 1.33, 1
-    if version["ff.Land.PlainWater"]:
-        k.b.inputs["Base Color"].default_value, k.b.inputs["Transmission Weight"].default_value = (*looks.POOL, 1), 0
-    n = k.add("TexNoise")
-    n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = 3.2, 5
-    k.join(k.add("NewGeometry").outputs["Position"], n.inputs[0])
-    bump = k.add("Bump")
-    bump.inputs["Distance"].default_value, bump.inputs["Strength"].default_value = .03, .55
-    k.join(n.outputs[0], bump.inputs["Height"]), k.join(bump.outputs[0], k.b.inputs["Normal"])
-    clear, both = k.add("BsdfTransparent"), k.add("MixShader")
-    clear.inputs[0].default_value = (.62, .68, .55, 1)
-    k.join(k.add("LightPath").outputs["Is Shadow Ray"], both.inputs[0])
-    k.join(k.b.outputs[0], both.inputs[1]), k.join(clear.outputs[0], both.inputs[2]), k.join(both.outputs[0], k.o.inputs[0])
+    says = k.split(k.add("VertexColor", layer_name="deep").outputs[0])
+    deep, speed = says[0], says[1]
+    place = k.add("NewGeometry").outputs["Position"]
+    times, plus = lambda a, b: k.maths("MULTIPLY", a, b), lambda a, b: k.maths("ADD", a, b)
+
+    def waves(wide, turn=0.0):
+        at = k.add("Mapping")
+        at.inputs["Scale"].default_value, at.inputs["Rotation"].default_value = (1 / wide,) * 3, (0, 0, turn)
+        k.join(place, at.inputs[0])
+        return k.split(k.picture("ripples.png", True, at.outputs[0]).outputs[0])
+
+    run, (c, d) = waves(looks.WAVE), (waves(wide, turn) for turn, _, wide in looks.WAVES.values())
+    shallow = k.held(k.maths("DIVIDE", deep, .6))
+    carried = times(k.held(speed), k.blend(shallow, .62, .26))
+    # A light breeze, half way between a gust and a lull.
+    blown = times(.05 + math.hypot(*looks.BLOW[:2]) * .45, k.blend(k.held(k.maths("DIVIDE", deep, .9)), .25, 1.0))
+    edge = k.held(k.maths("DIVIDE", deep, .10))
+    lean = []
+    for i in range(2):
+        own = [k.maths("SUBTRACT", one[i], .5) for one in (run, c, d)]
+        lean.append(times(times(plus(times(own[0], carried), times(plus(times(own[1], .75), times(own[2], .55)), blown)), k.blend(edge, .35, 1.0)), -1.0))
+    up, turned = k.add("CombineXYZ"), k.add("VectorMath", operation="NORMALIZE")
+    k.join(lean[1], up.inputs[0]), k.join(lean[0], up.inputs[1])
+    up.inputs[2].default_value = 1
+    k.join(up.outputs[0], turned.inputs[0]), k.join(turned.outputs[0], k.b.inputs["Normal"])
+    step = lambda a, low, high: k.held(k.maths("DIVIDE", k.maths("SUBTRACT", a, low), high - low))
+    rush = plus(step(speed, 1.15, 2.1), times(times(step(speed, .35, .9), k.maths("SUBTRACT", 1.0, step(deep, .04, .22))), .32))
+    white = times(times(k.held(times(plus(plus(k.blend(.5, run[2], d[2]), -1.0), times(rush, .52)), 2.2)), edge), .8)
+    # Light goes down and comes back up: what is left of it, and the colour that the water itself throws back.
+    through, thrown = k.add("CombineColor"), []
+    for i, (takes, throws) in enumerate(zip(looks.ABSORBS, looks.SCATTERS)):
+        k.join(k.maths("EXPONENT", times(deep, -220 * (takes + throws))), through.inputs[i])
+        thrown.append(throws / (takes + throws))
+    left = k.maths("EXPONENT", times(deep, -220 * (looks.ABSORBS[1] + looks.SCATTERS[1])))
+    clear, own, foam, first, second = k.add("BsdfTransparent"), k.add("BsdfDiffuse"), k.add("BsdfDiffuse"), k.add("AddShader"), k.add("MixShader")
+    k.join(through.outputs[0], clear.inputs[0])
+    k.join(k.mix("MULTIPLY", 1.0, (*(.6 * one for one in thrown), 1), grey(k, k.maths("SUBTRACT", 1.0, left))), own.inputs[0])
+    k.join(clear.outputs[0], first.inputs[0]), k.join(own.outputs[0], first.inputs[1])
+    foam.inputs[0].default_value = (*looks.FOAM, 1)
+    k.join(white, second.inputs[0]), k.join(first.outputs[0], second.inputs[1]), k.join(foam.outputs[0], second.inputs[2])
+    # The sky in it.
+    shine, bent, mirror = k.add("BsdfGlossy"), k.add("Fresnel"), k.add("MixShader")
+    shine.inputs["Roughness"].default_value, bent.inputs["IOR"].default_value = .05, 1.33
+    k.join(turned.outputs[0], shine.inputs["Normal"]), k.join(turned.outputs[0], bent.inputs["Normal"])
+    k.join(times(times(bent.outputs[0], edge), k.maths("SUBTRACT", 1.0, white)), mirror.inputs[0])
+    k.join(second.outputs[0], mirror.inputs[1]), k.join(shine.outputs[0], mirror.inputs[2]), k.join(mirror.outputs[0], k.o.inputs[0])
     return k.m
 
 
@@ -502,16 +536,40 @@ def horizon(half, down):
 
 
 horizon(2400, 2.0)
-wet = 1600
-r0, c0 = (int((v - wet - land.corner) // 8) for v in (n0, e0))
-levels = land._cut(land.levels, r0, c0, wet // 4 + 1)
-ok = np.minimum.reduce([levels[:-1, :-1], levels[1:, :-1], levels[:-1, 1:], levels[1:, 1:]]) > -9e4
-if ok.any():
-    many = levels.shape[1]
-    N, E = np.meshgrid(land.corner + (r0 + np.arange(many)) * 8.0, land.corner + (c0 + np.arange(many)) * 8.0, indexing="ij")
-    q = (np.arange(many - 1)[:, None] * many + np.arange(many - 1))[ok]
-    p = np.stack([E - e0, N - n0, np.where(levels > -9e4, levels, 0) - ground0], -1).reshape(-1, 3)
-    mesh("water", p, np.concatenate([np.stack([q, q + 1, q + many + 1], 1), np.stack([q, q + many + 1, q + many], 1)]), 3, water())
+
+
+def ponds(wet, fine, hole=0):
+    """The water within `wet` metres, with the ground's own points where `fine`, as FFTileShape.h does it."""
+    r0, c0 = (int((v - wet - land.corner) // 8) for v in (n0, e0))
+    many = wet // 4 + 1
+    levels, step = land._cut(land.levels, r0, c0, many).astype(float), 4 if fine else 1
+    ok = np.minimum.reduce([levels[:-1, :-1], levels[1:, :-1], levels[:-1, 1:], levels[1:, 1:]]) > -9e4
+    if not ok.any():
+        return
+    # Dry points only lend their square a number; it isn't drawn.
+    levels = np.where(levels > -9e4, levels, np.median(levels[levels > -9e4]))
+    fall = np.gradient(levels, 8)
+    speed = np.minimum(2, np.sqrt(np.hypot(*fall) / .02))
+    side = (many - 1) * step + 1
+    at = np.arange(side) / step
+    i = np.minimum(at.astype(int), many - 2)
+    v, u = (at - i)[:, None], (at - i)[None, :]
+    a = lambda t: t[np.ix_(i, i)] * (1 - v) * (1 - u) + t[np.ix_(i, i + 1)] * (1 - v) * u + t[np.ix_(i + 1, i)] * v * (1 - u) + t[np.ix_(i + 1, i + 1)] * v * u
+    up, speed = a(levels), a(speed)
+    deep = up - land._cut(land.heights, r0 * 4, c0 * 4, (many - 1) * 4 + 1)[::4 // step, ::4 // step]
+    ok = np.kron(ok, np.ones((step, step), bool)) & (np.maximum.reduce([deep[:-1, :-1], deep[1:, :-1], deep[:-1, 1:], deep[1:, 1:]]) > -.5)
+    N, E = (land.corner + (one + at) * 8.0 for one in (r0, c0))
+    if hole:
+        ok &= ~((np.abs(N[:-1] + 4 - n0) < hole)[:, None] & (np.abs(E[:-1] + 4 - e0) < hole)[None, :])
+    q = (np.arange(side - 1)[:, None] * side + np.arange(side - 1))[ok]
+    N, E = np.meshgrid(N, E, indexing="ij")
+    p = np.stack([E - e0, N - n0, up - ground0], -1).reshape(-1, 3)
+    mesh("water", p, np.concatenate([np.stack([q, q + 1, q + side + 1], 1), np.stack([q, q + side + 1, q + side], 1)]), 3, water(),
+         {"deep": np.stack([np.maximum(deep, 0), speed, speed * 0], -1)})
+
+
+ponds(200, True)
+ponds(1600, False, 192)
 
 grown = land.sprouts(n0, e0, version["ff.Land.Reach"])
 near, far = seen(grown["at"][:, 0], grown["at"][:, 1])

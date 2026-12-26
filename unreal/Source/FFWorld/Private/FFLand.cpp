@@ -964,12 +964,10 @@ void AFFLand::Draw(FIntPoint At, int32 Step)
 {
 	const int32 Sampled = Step == FFTileShape::FarStep ? FFTileShape::FarKnown : 1;
 	const TSharedPtr<FWhole> What = Whole(At, Sampled);
-	const FRaw* Own = Read(At);
-	if (!What || !Own)
+	if (!What)
 	{
 		return;
 	}
-	const TArray<float> Levels = Own->Water;
 	UStaticMeshComponent* Ground = Build(FFTileShape::Ground(What->Heights.GetData(), What->Cover.data(), Step, Sampled), At, Soil ? Soil.Get() : Looks->Ground.Get(), TEXT("Ground"));
 	Ground->SetCastShadow(Step <= ShadowStep);
 	FTile& Tile = Drawn.FindOrAdd(At);
@@ -980,7 +978,7 @@ void AFFLand::Draw(FIntPoint At, int32 Step)
 	Tile.Ground = Ground;
 	if (!Tile.Step && Looks->Water)
 	{
-		const FFTileShape::Shape Water = FFTileShape::Water(Levels.GetData(), FF_DRY + 1.f);
+		const FFTileShape::Shape Water = FFTileShape::Water(What->Levels.GetData(), What->Heights.GetData(), FF_DRY + 1.f, true);
 		if (!Water.Triangles.empty())
 		{
 			UStaticMeshComponent* Pool = Build(Water, At, WaterLook(), TEXT("Water"));
@@ -1006,10 +1004,7 @@ bool AFFLand::DrawFar()
 		const uint32 Edges = (Side.Y == 0 ? 1 : 0) | (Side.X == Block - 1 ? 2 : 0) | (Side.Y == Block - 1 ? 4 : 0) | (Side.X == 0 ? 8 : 0);
 		const float Broad = Cell * (Points - 1), North = Side.Y * Broad, East = Side.X * Broad;
 		Join(DistantGround, Ground(What->Heights.GetData(), What->Cover.data(), FarStep, FarKnown, Edges), North, East);
-		if (const FRaw* Own = Read(At))
-		{
-			Join(DistantWater, Water(Own->Water.GetData(), FF_DRY + 1.f), North, East);
-		}
+		Join(DistantWater, Water(What->Levels.GetData(), What->Heights.GetData(), FF_DRY + 1.f, false), North, East);
 	}
 	if (++DistantTiles < Block * Block)
 	{

@@ -567,6 +567,10 @@ def build(plan_dir):
         cut = (whole + smooth(.62, .93, step - whole) - step) * tall
         h += cut * hill * hard * (1 - calm) * (1 - peaks) * part
 
+    # The lake ends in a shore all round. Where the land lay lower than its water, the water broke off in steps.
+    rim = np.abs(r - 975) / 45
+    h = np.where(rim < 1, np.maximum(h, LAKE + 1.3 + .4 * medium - 6 * rim ** 2), h)
+
     # Rivers. The level runs down with the water; the banks always stand above it.
     points, levels, outlet = [], [], len(plan["rivers"]) - 1
     for i, river in enumerate(plan["rivers"]):

@@ -151,6 +151,27 @@ def soil_pictures(name, to):
         Image.fromarray(a.round().astype("u1")).save(to / f"soil_{name}_{kind}.jpg", quality=92, subsampling=0)
 
 
+def ripples(to, side=512):
+    """Water's skin from above, without seams: red and green how it leans north and east, blue how high it stands,
+    0 to 1 and every height as often. Three sizes of waves with narrow crests that meet and cross."""
+    luck = np.random.default_rng(5)
+    f = np.fft.fftfreq(side, 1 / side)
+    fy, fx = np.meshgrid(f, f, indexing="ij")
+    k = np.hypot(fy, fx)
+    up = np.zeros((side, side))
+    for middle, high in ((6, 1.0), (12, .42), (25, .16)):
+        band = np.exp(-((k - middle) / (.33 * middle)) ** 2)
+        one = np.real(np.fft.ifft2(band * np.exp(2j * np.pi * luck.random((side, side)))))
+        up += high * -np.sqrt((one / one.std()) ** 2 + .12)
+    up = np.real(np.fft.ifft2(np.fft.fft2(up) * np.exp(-(k / 75) ** 2)))
+    # The picture is looked up with north to the right.
+    north, east = (np.roll(up, -1, a) - np.roll(up, 1, a) for a in (1, 0))
+    wide = 3.0 * max(north.std(), east.std())
+    up = np.argsort(np.argsort(up, axis=None)).reshape(up.shape) / up.size
+    look = np.stack([.5 + .5 * np.clip(north / wide, -1, 1), .5 + .5 * np.clip(east / wide, -1, 1), up], 2)
+    Image.fromarray(np.round(look * 255).astype(np.uint8)).save(to)
+
+
 def pictures(name, to):
     """colour, normal, orm of a scan; where leaves are cut out, the cut goes in the colour's alpha."""
     folder = SCANS / name
@@ -450,6 +471,7 @@ def main():
     for name in SOIL:
         soil_pictures(name, OUT / "pictures")
     trees.make_leaf(OUT / "pictures/leaf.png")
+    ripples(OUT / "pictures/ripples.png")
     trees.make_birch(OUT / "pictures")
     for _, kind in numbers.SPRAYS.values():
         sprays.sheet(kind).save(OUT / f"pictures/spray_{kind}.png")

@@ -106,14 +106,31 @@ int main()
 	}
 
 	// Water: one dry corner takes its squares away.
-	std::vector<float> Levels(Waters * Waters, 3.5f);
-	CHECK(Water(Levels.data(), -99999.f).Triangles.size() == 16 * 16 * 6);
-	Levels[5 * Waters + 5] = -100000.f;
-	const Shape Pool = Water(Levels.data(), -99999.f);
+	constexpr int V = FFCover::WideWaters;
+	std::vector<float> Levels(V * V, 3.5f), Bed(Wide * Wide, 0.f);
+	const auto Pond = [&](bool Finely) { return Water(Levels.data(), Bed.data(), -99999.f, Finely); };
+	CHECK(Pond(true).Triangles.size() == 16 * 16 * 6);
+	Levels[6 * V + 6] = -100000.f;
+	const Shape Pool = Pond(true);
 	CHECK(Pool.Triangles.size() == (16 * 16 - 4) * 6 && Pool.Corners.size() == Waters * Waters - 1);
 	CHECK(std::abs(Drawn(Pool, 100, 130) - 350) < 1e-3 && Drawn(Pool, 4100, 4130) < 0);
-	for (float& One : Levels) One = -100000.f;
-	CHECK(Water(Levels.data(), -99999.f).Triangles.empty());
+	for (const Corner& One : Pool.Corners) CHECK(One.Tint[0] == 3.5f && One.Tint[1] == 0 && One.Tint[2] == 0);
+	// A bed that rises to the east: the shore has the ground's own points, deep water keeps its large squares, dry land has none.
+	Levels.assign(V * V, 3.5f);
+	for (int R = 0; R < Wide; ++R)
+		for (int C = 0; C < Wide; ++C) Bed[R * Wide + C] = (C - 1) * .1f;
+	const Shape Beach = Pond(true);
+	CHECK(Drawn(Beach, 6401, 129) > 0 && Drawn(Beach, 6401, 3.45 / .1 * Cell) > 0 && Drawn(Beach, 6401, 4.3 / .1 * Cell) < 0);
+	CHECK(Beach.Triangles.size() > 3000 && Beach.Triangles.size() < Pond(false).Triangles.size() * 16);
+	for (const Corner& One : Beach.Corners) CHECK(std::abs(One.Tint[0] - (3.5f - One.Y / Cell * .1f)) < 1e-4);
+	// It runs down, north here, and as fast on both sides of a tile's edge.
+	for (int R = 0; R < V; ++R)
+		for (int C = 0; C < V; ++C) Levels[R * V + C] = 20.f - R * .16f;
+	const Shape Brook = Pond(true);
+	CHECK(!Brook.Corners.empty());
+	for (const Corner& One : Brook.Corners) CHECK(std::abs(One.Tint[1] - 1) < 1e-3 && std::abs(One.Tint[2]) < 1e-3);
+	Levels.assign(V * V, -100000.f);
+	CHECK(Pond(true).Triangles.empty());
 
 	CHECK(StepAt(0) == 1 && StepAt(2) == 1 && StepAt(Reach) == FarStep);
 

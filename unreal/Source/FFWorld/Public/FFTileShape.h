@@ -112,19 +112,51 @@ namespace FFTileShape
 		return Out;
 	}
 
-	/// `Levels` is Waters * Waters metres; what lies below `Dry` metres is no water. A square with
-	/// a dry corner has none. Without any water the shape is empty.
-	inline Shape Water(const float* Levels, float Dry)
+	/// Water no deeper than this many metres is drawn as finely as the ground, so that its shore is as smooth.
+	constexpr float Shallow = 1.2f;
+	/// How far under the ground, in metres, water ends: farther off the ground is drawn more coarsely.
+	constexpr float Buried = .5f;
+	/// Metres of fall for each metre at which water runs at speed 1.
+	constexpr float Runs = .02f;
+
+	/// `Levels` is FFCover::WideWaters squared, `Heights` is Wide * Wide, both metres with one more row on every side; what
+	/// lies below `Dry` is no water. A square with a dry corner has none. Without any water the shape is empty. Tint says
+	/// how deep it is in metres and how fast it runs north and east. `Fine`: the shore gets the ground's own points.
+	inline Shape Water(const float* Levels, const float* Heights, float Dry, bool Fine)
 	{
+		constexpr int V = FFCover::WideWaters, Each = int(WaterCell / Cell);
 		Shape Out;
-		std::vector<int64_t> Known(Waters * Waters, -1);
+		std::vector<int64_t> Known(Points * Points, -1);
+		const auto Level = [Levels](int Row, int Column) { return Levels[(Row + 1) * V + Column + 1]; };
+		// Between two points as the simulation reads it: two flat triangles a square.
+		const auto Between = [](float A, float B, float D, float E, float North, float East)
+		{
+			return East >= North ? A + (B - A) * East + (E - B) * North : A + (D - A) * North + (E - D) * East;
+		};
+		// Where it runs to, from the points beside; it is the same on both sides of a tile's edge.
+		const auto Fall = [&](int Row, int Column, bool North)
+		{
+			const float Here = Level(Row, Column), Before = Level(Row - North, Column - !North), After = Level(Row + North, Column + !North);
+			const bool One = Before > Dry, Two = After > Dry;
+			return One || Two ? ((One ? Before : Here) - (Two ? After : Here)) / ((One + Two) * WaterCell / 100) : 0.f;
+		};
 		const auto Take = [&](int Row, int Column)
 		{
-			int64_t& Number = Known[Row * Waters + Column];
+			int64_t& Number = Known[Row * Points + Column];
 			if (Number < 0)
 			{
 				Number = int64_t(Out.Corners.size());
-				Out.Corners.push_back({Row * WaterCell, Column * WaterCell, Levels[Row * Waters + Column] * 100, 0, 0, 1, {}, {1, 1, 1}});
+				const int R = std::min(Row / Each, Waters - 2), C = std::min(Column / Each, Waters - 2);
+				const float North = float(Row - R * Each) / Each, East = float(Column - C * Each) / Each;
+				const float Up = Between(Level(R, C), Level(R, C + 1), Level(R + 1, C), Level(R + 1, C + 1), North, East);
+				float Way[2];
+				for (int K = 0; K < 2; ++K)
+				{
+					Way[K] = Between(Fall(R, C, !K), Fall(R, C + 1, !K), Fall(R + 1, C, !K), Fall(R + 1, C + 1, !K), North, East);
+				}
+				const float Steep = std::hypot(Way[0], Way[1]);
+				const float Much = Steep > 1e-5f ? std::min(2.f, std::sqrt(Steep / Runs)) / Steep : 0.f;
+				Out.Corners.push_back({Row * Cell, Column * Cell, Up * 100, 0, 0, 1, {}, {Up - Heights[(Row + 1) * Wide + Column + 1], Way[0] * Much, Way[1] * Much}});
 			}
 			return uint32_t(Number);
 		};
@@ -132,15 +164,28 @@ namespace FFTileShape
 		{
 			for (int C = 0; C + 1 < Waters; ++C)
 			{
-				bool Wet = true;
-				for (const int I : {R * Waters + C, R * Waters + C + 1, (R + 1) * Waters + C, (R + 1) * Waters + C + 1})
+				const float A = Level(R, C), B = Level(R, C + 1), D = Level(R + 1, C), E = Level(R + 1, C + 1);
+				if (std::min({A, B, D, E}) <= Dry) continue;
+				float Deep[Each + 1][Each + 1], Least = 1e9f, Most = -1e9f;
+				for (int Y = 0; Y <= Each; ++Y)
 				{
-					Wet = Wet && Levels[I] > Dry;
+					for (int X = 0; X <= Each; ++X)
+					{
+						Deep[Y][X] = Between(A, B, D, E, float(Y) / Each, float(X) / Each) - Heights[(R * Each + Y + 1) * Wide + C * Each + X + 1];
+						Least = std::min(Least, Deep[Y][X]), Most = std::max(Most, Deep[Y][X]);
+					}
 				}
-				if (Wet)
+				if (Most < -Buried) continue;
+				const int Step = Fine && Least < Shallow ? 1 : Each;
+				for (int Y = 0; Y < Each; Y += Step)
 				{
-					const uint32_t A = Take(R, C), B = Take(R, C + 1), D = Take(R + 1, C), E = Take(R + 1, C + 1);
-					Square(Out.Triangles, A, B, D, E);
+					for (int X = 0; X < Each; X += Step)
+					{
+						if (Step == 1 && std::max({Deep[Y][X], Deep[Y][X + 1], Deep[Y + 1][X], Deep[Y + 1][X + 1]}) < -Buried) continue;
+						const int Row = R * Each + Y, Column = C * Each + X;
+						const uint32_t P = Take(Row, Column), Q = Take(Row, Column + Step), S = Take(Row + Step, Column), T = Take(Row + Step, Column + Step);
+						Square(Out.Triangles, P, Q, S, T);
+					}
 				}
 			}
 		}

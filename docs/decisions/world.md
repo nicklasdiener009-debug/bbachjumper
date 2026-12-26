@@ -190,3 +190,11 @@ rings of sawn wood. A shape may wear several scans now: its parts are named `Sca
 into blotches, and close to the eye the floor looked smeared. Ground, cloth and raw wood lose hardly any now (`LESS`). The
 earth is another scan (`brown_mud_dry`), loose and crumbly, in place of a smooth dark one. Molehills, burrows, the ash
 heap, the ants' heap, roots and the millstone went to gear.py too and wear earth, ash, needles, bark and stone.
+
+**2026-12-26, water runs, and ends in a soft shore.** Water was one flat sheet in squares of 8 m with the same waves in the same
+direction everywhere, as shiny at the shore as in the middle. `FFTileShape::Water` now gives it the ground's own points
+wherever it is shallow, and tells at each corner how deep it is and how fast it runs, from the fall of its level. The
+material (`WATER` in brook.py) carries a picture of ripples along with the brook, lets the wind roughen open water in
+patches, foams where it falls, shows rings of rain, and loses its shine towards the shore, so that no line stands there.
+It costs four looks into one picture. Far water has the same skin over a plain colour. Around the lake the land lay lower
+than the water in five places, where the lake broke off in steps: `build_map.py` puts a low rim there.
