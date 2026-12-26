@@ -8,6 +8,7 @@
 #include "FFAdapt.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/DelayedAutoRegister.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -38,6 +39,8 @@ namespace
 	/// The longest picture of this second, in seconds. After a longer one than this the second tells nothing.
 	float Longest = 0.f;
 	constexpr float Hitch = .2f;
+	/// Where the settings of the player keep which level the game found for this computer.
+	const TCHAR* const Found = TEXT("FactoryFighter.Quality");
 
 	/// Films, pictures and measurements say themselves what they are drawn with.
 	bool IsPlayed()
@@ -54,7 +57,33 @@ static int32 Usual()
 #else
 	FTextureMemoryStats Memory;
 	RHIGetTextureMemoryStats(Memory);
-	return Memory.DedicatedVideoMemory >= int64(7) << 30 ? 2 : 1;
+	const int32 First = Memory.DedicatedVideoMemory >= int64(7) << 30 ? 2 : 1;
+	// This card was too slow for a level before.
+	int32 Before = First;
+	FString Card;
+	if (GConfig->GetString(Found, TEXT("card"), Card, GGameUserSettingsIni) && Card == GRHIAdapterName)
+	{
+		GConfig->GetInt(Found, TEXT("level"), Before, GGameUserSettingsIni);
+	}
+	return FMath::Clamp(Before, 0, First);
+#endif
+}
+
+/// Memory alone doesn't say how fast a card is. Whoever left the choice to the game gets the next lower level when the
+/// one that is on stays too slow with everything left away, and keeps it. A Mac only gets warm, and cools down again.
+static bool StepDown(int32 From)
+{
+#if PLATFORM_MAC
+	return false;
+#else
+	if (From <= 0)
+	{
+		return false;
+	}
+	GConfig->SetString(Found, TEXT("card"), *GRHIAdapterName, GGameUserSettingsIni);
+	GConfig->SetInt(Found, TEXT("level"), From - 1, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+	return true;
 #endif
 }
 
@@ -67,10 +96,10 @@ static FString PartVariable(const TCHAR* Part)
 
 static void Put(const FString& Name, const FString& To)
 {
-	if (IConsoleVariable* Found = IConsoleManager::Get().FindConsoleVariable(*Name))
+	if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(*Name))
 	{
 		// Above Config/DefaultEngine.ini, below the command line and the console.
-		Found->Set(*To, ECVF_SetByGameOverride);
+		Variable->Set(*To, ECVF_SetByGameOverride);
 	}
 	else
 	{
@@ -190,6 +219,11 @@ static void Settle()
 	bAgain = false;
 	if (const int32 Level = Quality.GetValueOnGameThread(); Level >= 0)
 	{
+		if (IsPlayed())
+		{
+			// Who chooses a level and then the automatic one again has it found anew.
+			GConfig->RemoveKey(Found, TEXT("level"), GGameUserSettingsIni);
+		}
 		Apply(Level);
 	}
 	else if (IsPlayed())
@@ -261,6 +295,14 @@ static bool Watch(float Took)
 		Ease();
 		Put(TEXT("r.ScreenPercentage"), FString::SanitizeFloat(Pixels.Now));
 		UE_LOG(LogFFQuality, Display, TEXT("%.1f ms on the graphics chip: %d steps lighter, drawn at %.0f%%"), Middle, Pixels.Eased, Pixels.Now);
+	}
+	if (bChosen && Quality.GetValueOnGameThread() < 0 && Adapt.GetValueOnGameThread() && Pixels.TooMuch())
+	{
+		if (const int32 From = Usual(); StepDown(From))
+		{
+			UE_LOG(LogFFQuality, Display, TEXT("%.1f ms on the graphics chip with everything left away: from level %d to %d"), Middle, From, From - 1);
+			Apply(From - 1);
+		}
 	}
 	return true;
 }
