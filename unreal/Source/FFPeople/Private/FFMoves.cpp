@@ -5,11 +5,14 @@
 namespace FFPerson
 {
 	const char* const ClipNames[ClipCount] = {"idle", "walk_slow", "walk", "walk_fast", "jog", "run", "air", "carry", "hold", "build",
-	                                          "take", "crank", "gather", "craft", "chop", "mine"};
+	                                          "take", "crank", "gather", "craft", "chop", "mine", "door", "lever", "handle", "eat",
+	                                          "drink", "bandage", "mount", "stoop", "dress", "draw", "stow", "whistle", "smith"};
 
 	namespace
 	{
 		constexpr uint32_t MostBones = 250, MostClips = 100, MostPictures = 20000;
+		/// What stands in for the clips from `Door` on.
+		constexpr Clips Instead[ClipCount - Door] = {Take, Take, Take, Craft, Craft, Craft, Take, Gather, Craft, Take, Take, Craft, Build};
 		const char* const KeyNames[Keys] = {"pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "hand_r", "hand_l"};
 		const char* const LegNames[LegBones] = {"thigh", "calf", "foot", "ball"};
 		const char* const ArmNames[ArmBones] = {"upperarm", "lowerarm", "hand"};
@@ -65,7 +68,8 @@ namespace FFPerson
 
 	int Moves::ClipOf(Does What)
 	{
-		constexpr int Of[int(Does::Many)] = {Idle, Build, Take, Crank, Hold, Gather, Craft, Build, Idle, Chop, Mine}; // the pose climbs by itself
+		constexpr int Of[int(Does::Many)] = {Idle, Build, Take, Crank, Hold, Gather, Craft, Build, Idle, Chop, Mine, // the pose climbs by itself
+			Door, Lever, Handle, Eat, Drink, Bandage, Mount, Mount, Stoop, Dress, Draw, Stow, Whistle, Smith};
 		return What < Does::Many ? Of[int(What)] : Idle;
 	}
 
@@ -120,6 +124,10 @@ namespace FFPerson
 		}
 		if (!In.bGood || In.Left) { return No("the file is cut off or too long"); }
 
+		for (int K = Door; K < ClipCount; ++K)
+		{
+			if (Clips[K].Pictures == 0) { Clips[K] = Clips[Instead[K - Door]]; }
+		}
 		for (int K = 0; K < ClipCount; ++K)
 		{
 			if (Clips[K].Pictures == 0) { return No(std::string("clip ") + ClipNames[K] + " is missing"); }

@@ -2,7 +2,7 @@
 mod common;
 
 use common::{boxes, solid, Boxes};
-use ff_api::Ground;
+use ff_api::{Box3, Ground, Solids};
 use ff_base::{Pos, Rng};
 use ff_players::{swims, walk, Input, Motion};
 
@@ -137,4 +137,23 @@ fn random_swims_stay_out_of_everything() {
             }
         }
     }
+}
+
+/// A ladder down into deep water: beside it one swims, and only above the water one holds it.
+struct Dock(Box3);
+impl Solids for Dock {
+    fn solids(&self, _: &Box3, each: &mut dyn FnMut(&Box3)) {
+        each(&self.0);
+    }
+    fn ladders(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
+        Some(&self.0).filter(|b| b.overlaps(area)).into_iter().for_each(each);
+    }
+}
+
+#[test]
+fn a_swimmer_holds_no_ladder() {
+    let ladder = Box3 { low: Pos::new(-500, -3000, 25_000), high: Pos::new(500, 1000, 25_200) };
+    let (river, dock) = (River { bank: 90 }, Dock(ladder));
+    let at = |y| ff_players::on_ladder(Pos::new(0, y, 24_700), &river, &dock);
+    assert_eq!((at(-1400), at(-1000)), (None, Some(ladder)));
 }

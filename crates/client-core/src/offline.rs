@@ -93,9 +93,18 @@ impl Offline {
         for _ in 0..view.walker.steps(microseconds) {
             while let Some((number, command)) = self.waiting.pop_front() {
                 let act = Doing::of(&command);
-                let done = self.run(view, command);
+                let done = self.run(view, command.clone());
                 if let (Ok(()), Some((doing, at))) = (&done, act) {
+                    let drinks = |item| view.content.fare(item).is_some_and(|f| f.drink);
+                    let doing = match command {
+                        PlayerCommand::Eat { item } if drinks(item) => Doing::Drinking {},
+                        _ => doing,
+                    };
                     self.show_act(view, doing, at);
+                    view.does.in_hand = match command {
+                        PlayerCommand::Eat { item } | PlayerCommand::Treat { item, .. } => Some(item),
+                        _ => None,
+                    };
                 }
                 view.notes.push(done.map_or_else(|why| Note::Refused { number, why }, |()| Note::Done { number }));
             }
@@ -120,9 +129,13 @@ impl Offline {
     fn show_act(&mut self, view: &mut View, doing: Doing, at: Option<EntityId>) {
         let tick = self.step / STEPS_PER_TICK;
         let newest = (doing == Doing::Building {}).then(|| EntityId(self.next_entity - 1));
-        let since = if view.does.doing == doing && tick < self.act_ends { view.does.since } else { tick };
+        let since = if view.does.doing == doing && tick < self.act_ends && doing.takes() == ONE_ACT_TICKS {
+            view.does.since
+        } else {
+            tick
+        };
         view.does = BodyNews { doing, since, at: at.or(newest), ..view.does };
-        self.act_ends = tick + ONE_ACT_TICKS;
+        self.act_ends = tick + doing.takes();
     }
 
     fn run(&mut self, view: &mut View, command: PlayerCommand) -> Result<(), Refusal> {
