@@ -14,11 +14,9 @@ use std::sync::Arc;
 fn country(id: &str, height_cm: impl Fn(i32, i32) -> i32) -> (Game, [PlayerId; 3]) {
     let mut c = easy_content(true);
     c.transports.iter_mut().filter(|t| t.max_length_mm > 0).for_each(|t| t.max_length_mm = 200_000);
-    for (number, value) in [
-        ("windfall_from_wind", 600),
-        ("windfall_chance_pct", 1_000_000),
-        ("rockfall_chance_pct", 100),
-    ] {
+    for (number, value) in
+        [("windfall_from_wind", 600), ("windfall_chance_pct", 1_000_000), ("rockfall_chance_pct", 100)]
+    {
         c.balance.insert(number.into(), value);
     }
     let place = c.regions.iter().position(|r| r.id == id).unwrap() as u8;
@@ -27,7 +25,8 @@ fn country(id: &str, height_cm: impl Fn(i32, i32) -> i32) -> (Game, [PlayerId; 3
     let mut pack = Pack::bare(land);
     pack.regions = c.regions.iter().map(|r| r.id.clone()).collect();
     pack.site_kinds = vec!["ore".into()];
-    let site = |i: i32| Site { id: format!("s{i}"), kind: 0, region: 0, x: 60_000, z: i * 120_000 - 60_000, radius_m: 40 };
+    let site =
+        |i: i32| Site { id: format!("s{i}"), kind: 0, region: 0, x: 60_000, z: i * 120_000 - 60_000, radius_m: 40 };
     pack.sites = (0..2).map(site).collect();
     pack.starts = vec![0, 1];
     let mut map = Map::new(&c, pack).unwrap();
@@ -117,7 +116,8 @@ fn a_tree_creaks_and_falls_on_who_stays_and_on_the_shafts() {
     mirror.start(&g.w);
     g.w.take_changes();
     assert_eq!(next_fall(&mut g, 6), Some((0, foot, top)));
-    g.run(1);
+    assert_eq!(life(&g, bob), 100, "it takes a moment until it is down");
+    g.run(60 * 2);
     assert_eq!((life(&g, ada), life(&g, bob)), (100, 75));
     assert_eq!(g.w.felled_around(foot, 1000).count(), 1);
     // The network stands still for the whole team until one of them puts the pin back.

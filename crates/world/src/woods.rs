@@ -63,6 +63,11 @@ impl Woods {
         Cleared { map, felled: &self.felled }
     }
 
+    /// Whether this one is down, and comes back at just this step.
+    pub fn went_down(&self, foot: &Foot, back: u64) -> bool {
+        self.hurt.get(foot).is_some_and(|h| h.down && h.back == back)
+    }
+
     pub fn set(&mut self, foot: Foot, hurt: Option<Hurt>) {
         let down = hurt.is_some_and(|h| h.down);
         let changed = if down { self.felled.insert(foot) } else { self.felled.remove(&foot) };

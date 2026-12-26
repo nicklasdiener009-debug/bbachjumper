@@ -26,6 +26,8 @@ const ROCKS_NEAR: i64 = 200_000;
 /// Seconds from the first creak, and from the first pebbles.
 const CREAKS: u64 = 5;
 const PEBBLES: u64 = 20;
+/// Seconds until the crown meets the ground, once the tree goes over.
+const LANDS: u64 = 2;
 /// A tree is only blown down if it is this tall, and this far to its sides it still hits.
 const TALL_MM: i32 = 5_000;
 const TREE_WIDE_MM: i64 = 1_200;
@@ -34,6 +36,14 @@ const ROCKS_MM_PER_TICK: i64 = 16_000 / (STEPS_PER_SECOND / STEPS_PER_TICK) as i
 const ROCKS_WIDE_MM: i64 = 6_000;
 /// So far above or below somebody can be and still be hit.
 const HIGH_MM: u32 = 4_000;
+
+/// A tree that the wind takes.
+#[derive(Clone, Copy, PartialEq)]
+enum Over {
+    Creaks,
+    Goes,
+    Lands,
+}
 
 /// What a tree can fall on, or rocks can meet.
 struct Way {
@@ -114,31 +124,37 @@ impl World {
     fn trees(&mut self) {
         let second = self.step / STEPS_PER_SECOND;
         // the weather changes slowly: still air now is no gale in five seconds
-        if self.wind_takes(second).0 == 0 && self.wind_takes(second + CREAKS).0 == 0 {
+        if [second.saturating_sub(LANDS), second, second + CREAKS].iter().all(|s| self.wind_takes(*s).0 == 0) {
             return;
         }
         let near: BTreeSet<(i32, i32)> = self
             .bodies()
             .flat_map(|(_, p)| {
-                let of = |v: i32| v.saturating_sub(TREE_NEAR).div_euclid(SQUARE_MM)..=v.saturating_add(TREE_NEAR).div_euclid(SQUARE_MM);
+                let of = |v: i32| {
+                    v.saturating_sub(TREE_NEAR).div_euclid(SQUARE_MM)
+                        ..=v.saturating_add(TREE_NEAR).div_euclid(SQUARE_MM)
+                };
                 of(p.pos.z).flat_map(move |z| of(p.pos.x).map(move |x| (x, z)))
             })
             .collect();
         for (x, z) in near {
-            for ahead in [CREAKS, 0] {
-                let (chance, wind_to) = self.wind_takes(second + ahead);
+            for (when, over) in
+                [(second + CREAKS, Over::Creaks), (second, Over::Goes), (second.saturating_sub(LANDS), Over::Lands)]
+            {
+                let (chance, wind_to) = self.wind_takes(when);
                 let place = (u64::from(x as u32) << 32) | u64::from(z as u32);
-                let turn = self.turn("windfall", place, second + ahead, (TREE_EVERY, 0), chance);
-                let Some((_, mut dice)) = turn.filter(|(at, _)| *at == second + ahead) else { continue };
+                let turn = self.turn("windfall", place, when, (TREE_EVERY, 0), chance);
+                let Some((_, mut dice)) = turn.filter(|(at, _)| *at == when) else { continue };
                 // not all quite the same way
-                let turn = ((i64::from(wind_to) * 65536 / (360 * i64::from(ff_weather::DEGREE))) as u16).wrapping_add(dice.below(8192) as u16 - 4096);
-                self.tree_falls((x, z), dice, turn, ahead);
+                let turn = ((i64::from(wind_to) * 65536 / (360 * i64::from(ff_weather::DEGREE))) as u16)
+                    .wrapping_add(dice.below(8192) as u16 - 4096);
+                self.tree_falls((x, z), dice, turn, over);
             }
         }
     }
 
-    /// One of the tall trees of a square creaks, or falls. What stands under it decides whether it may.
-    fn tree_falls(&mut self, (x, z): (i32, i32), mut dice: Rng, turn: u16, ahead: u64) {
+    /// One of the tall trees of a square creaks, goes over or lands. What stands under it decides whether it may.
+    fn tree_falls(&mut self, (x, z): (i32, i32), mut dice: Rng, turn: u16, over: Over) {
         let (west, south) = (x.saturating_mul(SQUARE_MM), z.saturating_mul(SQUARE_MM));
         let area = Box3 {
             low: Pos::new(west, i32::MIN, south),
@@ -157,7 +173,13 @@ impl World {
         }
         let (foot, high) = tall[dice.below(tall.len() as u64) as usize];
         let key = (foot.x, foot.y, foot.z);
-        if self.map.country(foot.x, foot.z) != Some(WOOD) || self.cleared().felled.contains(&key) {
+        let falls = Hurt { taken: 0, down: true, turn: (turn >> 8) as u8, back: self.back_at() };
+        // what lands is what went over just now
+        let due = match over {
+            Over::Lands => self.woods.went_down(&key, falls.back - LANDS * STEPS_PER_SECOND),
+            _ => !self.cleared().felled.contains(&key),
+        };
+        if !due || self.map.country(foot.x, foot.z) != Some(WOOD) {
             return;
         }
         let out = |part: i32| (i64::from(part) * i64::from(high) / i64::from(ff_base::UNIT)) as i32;
@@ -167,15 +189,16 @@ impl World {
         if hit.iter().any(|e| self.is_away(*e)) {
             return;
         }
-        let event = Event::Falls { pos: foot, to: top, rocks: false, seconds: ahead as u8 };
-        self.events.push((Audience::Place { pos: foot }, event));
-        if ahead > 0 {
+        if over != Over::Lands {
+            let seconds = if over == Over::Creaks { CREAKS as u8 } else { 0 };
+            self.events
+                .push((Audience::Place { pos: foot }, Event::Falls { pos: foot, to: top, rocks: false, seconds }));
+            if over == Over::Goes {
+                self.woods.set(key, Some(falls));
+                self.stop_chopping(key);
+            }
             return;
         }
-        // whole, for whoever cuts it up
-        let gone = Hurt { taken: 0, down: true, turn: (turn >> 8) as u8, back: self.back_at() };
-        self.woods.set(key, Some(gone));
-        self.stop_chopping(key);
         hit.into_iter().for_each(|e| self.knock_pin(e));
         let pct = self.number("windfall_hurt_pct", 25);
         for (who, pos) in self.on_the_way(&way, 0, i64::MAX) {
@@ -225,7 +248,8 @@ impl World {
     fn rocks_end(&self, way: &Way) -> (i64, Pos) {
         let strong = self.number("rockfall_stopped_by_health", 700);
         let holds = |e: &EntityId| {
-            let Some(Shape::Block { kind: ff_api::BuildKind::Structure { id }, .. }) = self.building.get(*e).map(|b| &b.shape)
+            let Some(Shape::Block { kind: ff_api::BuildKind::Structure { id }, .. }) =
+                self.building.get(*e).map(|b| &b.shape)
             else {
                 return false;
             };
@@ -284,7 +308,9 @@ impl World {
 
     fn on_the_way(&self, way: &Way, from: i64, to: i64) -> Vec<(PlayerId, Pos)> {
         let here = self.bodies().filter(|(id, p)| p.here && !self.fights.has_fallen(*id));
-        here.filter(|(_, p)| way.along(p.pos).is_some_and(|at| (from..to).contains(&at))).map(|(id, p)| (id, p.pos)).collect()
+        here.filter(|(_, p)| way.along(p.pos).is_some_and(|at| (from..to).contains(&at)))
+            .map(|(id, p)| (id, p.pos))
+            .collect()
     }
 
     fn is_away(&self, entity: EntityId) -> bool {
@@ -321,7 +347,8 @@ fn first_met(way: &Way, solid: &Box3) -> Option<i64> {
         for at in (0..=long).step_by(1000) {
             let part = |a: i32, b: i32| a + (i64::from(b - a) * at / long.max(1)) as i32;
             let (x, y, z) = (part(p[0].x, p[1].x), part(p[0].y, p[1].y), part(p[0].z, p[1].z));
-            let area = Box3 { low: Pos::new(x - wide, y - 1000, z - wide), high: Pos::new(x + wide, y + 3000, z + wide) };
+            let area =
+                Box3 { low: Pos::new(x - wide, y - 1000, z - wide), high: Pos::new(x + wide, y + 3000, z + wide) };
             if solid.overlaps(&area) {
                 return Some(before + at);
             }

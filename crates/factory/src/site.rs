@@ -877,7 +877,10 @@ impl Site {
             }
             SiteChange::BreakPin { entity } => {
                 let n = self.node(*entity)?;
-                if self.nodes[n].net == NONE || self.pin_is_broken(n) || !self.joined(n).iter().any(|n| self.holds_pin(*n)) {
+                if self.nodes[n].net == NONE
+                    || self.pin_is_broken(n)
+                    || !self.joined(n).iter().any(|n| self.holds_pin(*n))
+                {
                     return Err(Refusal::NotPossibleHere {});
                 }
                 Ok(Plan::BreakPin(n))
