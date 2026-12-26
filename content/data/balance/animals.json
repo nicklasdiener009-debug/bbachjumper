@@ -77,6 +77,7 @@
   {"id": "wolf_run_mm_per_s", "value": 5500, "unit": "mm_per_second", "min": 500, "max": 20000},
   {"id": "wolf_hits", "value": 4, "unit": "count", "min": 1, "max": 50, "note": "Arrows or blows it takes."},
   {"id": "wolf_bite_pct", "value": 10, "unit": "percent", "min": 0, "max": 100, "note": "Of a whole life."},
+  {"id": "wolf_warn_steps", "value": 36, "unit": "count", "min": 0, "max": 600, "note": "It crouches and snarls before it bites."},
   {"id": "wolf_bite_every_steps", "value": 90, "unit": "count", "min": 1, "max": 3600},
   {"id": "wolf_stays_seconds", "value": 240, "unit": "seconds", "min": 1, "max": 36000},
   {"id": "wolf_hide", "value": 2, "unit": "items", "min": 0, "max": 100},
