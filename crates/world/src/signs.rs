@@ -324,8 +324,12 @@ impl World {
         let Some(me) = self.players.get(player).filter(|_| self.expedition.is_none() && !self.is_guest(player)) else {
             return vec![];
         };
-        // Also through the eyes of a clockwork spider.
-        let who = Who { id: player, team: me.team, pos: self.eyes_of(player).unwrap_or(me.pos) };
+        // Also through the eyes of a clockwork spider, which are low: sight starts `EYES_MM` above `pos`.
+        let low = |p: ff_base::Pos| {
+            let down = crate::spiders::MIDDLE_UP_MM - crate::raiders::EYES_MM;
+            p.plus(ff_base::Pos::new(0, down, 0))
+        };
+        let who = Who { id: player, team: me.team, pos: self.eyes_of(player).map_or(me.pos, low) };
         let reach = self.number("sign_seen_mm", 8000);
         let mut seen: Vec<(u64, SignSeen)> = vec![];
         for (&keeper, lots) in &self.signs.lots {

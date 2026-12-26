@@ -191,7 +191,7 @@ messages! {
         /// The signs of other teams on goods and gear that were stolen from them, as far as this player sees them just
         /// now; the last such goods that were sold at a Market Hall, the newest first; and who the people of each team
         /// in either list are. Whenever that changes. Each list replaces the one before.
-        72 Signs { seen: Vec<SignSeen>, sold: Vec<SignSold>, makers: Vec<(TeamId, Vec<String>)> } Reliable 8 * 1024;
+        72 Signs { seen: Vec<SignSeen>, sold: Vec<SignSold>, makers: Vec<(TeamId, Vec<String>)> } Reliable 16 * 1024;
         /// The clockwork spider of this player that runs or waits for them, whenever that changes; not each time it
         /// moves. `None`: it is gone, or lies there.
         73 Spider { own: Option<SpiderSeen> } Reliable 64;

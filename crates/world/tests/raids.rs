@@ -1833,6 +1833,20 @@ mod here {
         }
     }
 
+    /// Looking through a spider takes hands and eyes away from the pull.
+    #[test]
+    fn whoever_sets_off_a_spider_lets_go_of_the_part() {
+        let (mut g, all, bench, _, _) = with_a_part();
+        let eve = all[1];
+        let me = std::mem::replace(&mut g.me, eve);
+        g.conjure(&["clockwork_spider"]);
+        g.me = me;
+        g.try_as(eve, PlayerCommand::Steal { machine: bench }).unwrap();
+        g.try_as(eve, PlayerCommand::SteerSpider { on: true }).unwrap();
+        seconds(&mut g, 8);
+        assert!(has_part(&g, bench));
+    }
+
     #[test]
     fn a_key_part_is_carried_home() {
         let (mut g, all, bench, item, _) = with_a_part();

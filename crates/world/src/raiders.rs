@@ -24,7 +24,7 @@ const GUARD_MM: u64 = 5000;
 const AMBUSH_MM: u64 = 30_000;
 const AWAY_MM: u64 = 120_000;
 /// Eyes above the ground.
-const EYES_MM: i32 = 1600;
+pub(crate) const EYES_MM: i32 = 1600;
 /// After the raid a broken wall waits this long for people to step out of it.
 const STEP_OUT: u64 = 60 * TICKS_PER_SECOND;
 

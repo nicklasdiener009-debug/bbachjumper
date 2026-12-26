@@ -22,6 +22,8 @@ use ff_players::{crawl, spider as space, Input, Motion};
 use std::collections::BTreeMap;
 
 pub(crate) const SPIDER: &str = "clockwork_spider";
+/// Half the height of its body.
+pub(crate) const MIDDLE_UP_MM: i32 = 200;
 const PLAN: &str = "plan_clockwork_spider";
 /// Of one player lie at most so many. The one that has lain longest goes.
 const MOST_OF_ONE: usize = 3;
@@ -159,6 +161,8 @@ impl World {
                 self.spiders.all.remove(&oldest);
             }
         }
+        // Nobody pulls at a key part while they look through another eye.
+        self.hours.raids.stop_pulling(who.id);
         // The body only turns its head from now on.
         self.players.set_input(who.id, Input { turn: input.turn, ..Input::default() })
     }
@@ -281,7 +285,9 @@ impl World {
         if !who.pos.within(s.pos, HAND_REACH_MM) {
             return Err(Refusal::TooFar {});
         }
-        self.sees_there(who, s.pos)?;
+        // At the spider itself: a point higher up would reach through the floor it clings under.
+        let at = s.pos.plus(Pos::new(0, MIDDLE_UP_MM, 0));
+        self.not_behind_a_wall(who, &[at], ff_api::EntityId::default())?;
         if s.team == who.team {
             if s.steered {
                 return Err(Refusal::Busy {});

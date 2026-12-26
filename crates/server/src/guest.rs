@@ -663,6 +663,8 @@ impl Guest {
             PlayerCommand::SetRoute { .. } => ROUTE_COUNTS_AS,
             // So does what looks for the way of a river.
             PlayerCommand::CallHorse {} | PlayerCommand::Release { .. } => CALL_COUNTS_AS,
+            // It moves the place one looks from by as much as 250 m.
+            PlayerCommand::SteerSpider { .. } => CALL_COUNTS_AS,
             // Each thing counts. More than the allowance ever holds could never be done.
             PlayerCommand::RemoveMany { entities } => (entities.iter().count() as u64).min(MOST_AT_ONCE),
             _ => 1,
