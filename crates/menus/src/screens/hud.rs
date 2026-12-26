@@ -28,6 +28,8 @@ const SLOT: f32 = 58.8;
 const HOTBAR: f32 = 68.0;
 /// The worst parts of the body that are named.
 const WOUNDS: usize = 3;
+/// Through which lesson of the path the keys stay on the screen.
+const FIRST_LESSONS: f64 = 2.0;
 /// Seconds that the leaf of an expedition stays, how many kinds it shows, and how wide each is.
 const HOME_STAYS: f64 = 14.0;
 const HOME_SHOWN: usize = 8;
@@ -104,6 +106,7 @@ impl Hud {
         self.signs(&p, kit, screen, wide.unwrap_or(USUAL_WIDE) as f32);
         self.news.show(&p, kit, &self.talk, self.looked, screen, now);
         self.leaf(&p, kit, play, screen, now);
+        self.first_keys(&p, kit, play, screen);
         self.voices(&p, kit, screen, now);
         self.season(&p, kit, screen, now);
         self.expedition(&p, kit, screen);
@@ -283,6 +286,12 @@ impl Hud {
         let title = w.name("unlock", unlock);
         m::fitted(&p, at, LEAF, &title, 27.0, BONE, Weight::Fell);
         let mut y = at.y + 36.0;
+        // A new player is told what all of this is for, until the first lesson is over.
+        if num(&l["order"]) == 1.0 {
+            let goal = w.say("hud.goal");
+            let on = m::wrapped(&p, pos2(at.x, y), LEAF, &goal, SMALL, BONE, Weight::Regular, true);
+            y += on.height() + 12.0;
+        }
         let open = list(&l["tasks"]).iter().enumerate().find(|(_, t)| !yes(&t["done"]));
         if let Some((n, task)) = open {
             let words = w.text("unlock", unlock, &format!("task_{}", n + 1));
@@ -318,6 +327,33 @@ impl Hud {
                 .map(|c| (format!("item.{}", text_of(&c["item"])), num(&c["have"]), num(&c["need"])));
             counts(kit, &p, at.x, &mut y, cost);
             step(kit, play, &p, at.x, &mut y, &l["hint"]);
+        }
+    }
+
+    /// The keys a new player needs, at the top left, through the first lessons.
+    fn first_keys(&self, p: &Painter, kit: &Kit, play: &Play, screen: Rect) {
+        let order = num(&self.lesson["order"]);
+        if text_of(&self.lesson["unlock"]).is_empty() || order > FIRST_LESSONS || num(&self.expedition["ends_s"]) > 0.0
+        {
+            return;
+        }
+        let key = |what: &str| play.keys.get(what).map_or("", String::as_str);
+        let walk = ["move_forward", "move_left", "move_back", "move_right"].map(key).join(" ");
+        let rows = [
+            (walk.as_str(), "hud.keys.walk"),
+            (key("interact"), "hud.keys.use"),
+            (key("bag"), "hud.keys.bag"),
+            (key("build_menu"), "hud.keys.build"),
+            (key("help"), "hud.keys.help"),
+            (key("menu"), "hud.keys.menu"),
+        ];
+        let mut at = pos2(screen.left() + 56.0, screen.top() + 56.0);
+        let tall = rows.len() as f32 * 28.0;
+        m::pool(kit, p, at + vec2(150.0, tall / 2.0), vec2(420.0, tall + 60.0), 0.6);
+        for (name, does) in rows.into_iter().filter(|(name, _)| !name.is_empty()) {
+            m::words(p, at, Align::Min, name, SMALL, BONE, Weight::Bold, true);
+            m::words(p, at + vec2(96.0, 0.0), Align::Min, &kit.say(does), SMALL, DIM, Weight::Medium, true);
+            at.y += 28.0;
         }
     }
 
