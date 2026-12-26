@@ -47,6 +47,8 @@ pub struct Kit {
     pub clicked: std::cell::Cell<bool>,
     /// What the player asked to have made by hand and has not got yet, the one under work first.
     pub making: Vec<Making>,
+    /// A controller is in use: its button is shown where a key would be.
+    pub pad: bool,
     /// What is written on the key that uses things.
     pub use_key: String,
     /// The room beside the title of the last window, for the tabs.

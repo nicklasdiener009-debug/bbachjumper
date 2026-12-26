@@ -1358,3 +1358,53 @@ fn leaving_waits_for_a_yes() {
     p.click("Yes, leave");
     assert_eq!(p.wants(), vec![Want::Leave]);
 }
+
+#[test]
+fn a_controller_turns_tabs_and_closes_pages() {
+    let mut p = Player::new();
+    p.open(Screen::Health);
+    p.menus.wants();
+    for (button, page) in [("Gamepad_RightShoulder", "Screen.Gear"), ("Gamepad_LeftShoulder", "Screen.Health")] {
+        assert!(p.menus.pressed(button));
+        assert!(p.menus.wants().contains(&Want::Sound(page)), "{button}");
+        p.rest();
+    }
+    assert!(p.menus.pressed("Gamepad_Special_Right"));
+    assert!(!p.menus.is_open());
+    // During play nothing of it is for the menus.
+    assert!(!p.menus.pressed("Gamepad_RightShoulder"));
+}
+
+#[test]
+fn a_controller_writes_with_letters_to_point_at() {
+    let mut p = at_the_start(false);
+    p.menus.set_pad(true);
+    p.click("Start a world");
+    assert!(p.menus.place_of("Capitals").is_none());
+    p.click("Such as Copper Valley");
+    assert!(p.menus.place_of("Capitals").is_some(), "a press on a field brings them up");
+    for letter in ["Capitals", "M", "I", "L", "X", "Delete", "Space"] {
+        p.click(letter);
+    }
+    // Another field takes them along.
+    p.click("How friends see you");
+    p.click("A");
+    // Back puts only the letters away.
+    p.frame(vec![escape()]);
+    p.rest();
+    assert!(p.menus.place_of("Capitals").is_none());
+    assert!(p.menus.place_of("Begin").is_some(), "the page is still there");
+    p.click("Begin");
+    assert_eq!(p.door.0.start.book.worlds.first().map(|w| w.name.clone()).as_deref(), Some("MIL"));
+}
+
+#[test]
+fn no_key_moves_onto_the_controller() {
+    let mut p = Player::new();
+    p.menus.set(Default::default(), some_keys());
+    p.open(Screen::Settings);
+    assert!(p.menus.change_key("jump"));
+    assert!(p.menus.pressed("Gamepad_FaceButton_Left"));
+    p.rest();
+    assert_eq!(p.wants(), vec![]);
+}

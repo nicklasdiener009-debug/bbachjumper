@@ -6,8 +6,8 @@ use crate::fine;
 use crate::kit::*;
 use crate::look::*;
 use crate::measured;
-use crate::screens::picture;
-use crate::{Next, Play, Screen, Want, ESCAPE};
+use crate::screens::{pad, picture};
+use crate::{Next, Screen, Want, ESCAPE};
 use egui::{pos2, vec2, Align2, Key, Rect, Sense, Ui};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -168,7 +168,8 @@ pub fn show(
     ui: &mut Ui,
     kit: &Kit,
     values: &mut Map<String, Value>,
-    play: &Play,
+    keys: &BTreeMap<String, String>,
+    pad: bool,
     names: &BTreeMap<String, String>,
     waiting: &mut Option<String>,
     online: bool,
@@ -231,14 +232,17 @@ pub fn show(
     }
     room.min.y += 4.0;
     scrolled(ui, room, "keys", |ui| {
+        if pad {
+            controller(ui, kit);
+        }
         for (headline, actions) in KEYS {
-            if !actions.iter().any(|a| play.keys.contains_key(*a)) {
+            if !actions.iter().any(|a| keys.contains_key(*a)) {
                 continue;
             }
             kit.heading(ui, &kit.say(headline));
             ui.spacing_mut().item_spacing.y = 0.0;
             for action in actions {
-                let Some(key) = play.keys.get(*action) else { continue };
+                let Some(key) = keys.get(*action) else { continue };
                 let here = waiting.as_deref() == Some(*action);
                 if key_row(ui, kit, action, key, here, names.get(*action).is_some_and(|key| key != ESCAPE)) {
                     *waiting = Some((*action).to_owned());
@@ -248,6 +252,28 @@ pub fn show(
         }
     });
     next
+}
+
+/// What the buttons of a controller do, to be read: they can't be changed.
+fn controller(ui: &mut Ui, kit: &Kit) {
+    kit.heading(ui, &kit.say("settings.controller"));
+    kit.text(ui, kit.say("settings.controller_fixed"), SMALL, SOFT, Weight::Regular);
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let row = |ui: &mut Ui, what: &str, button: &str| {
+        let (on, _) = ui.allocate_exact_size(vec2(ui.available_width() - 14.0, 29.0), Sense::hover());
+        let p = ui.painter();
+        kit.write(p, on.left_center(), Align2::LEFT_CENTER, &kit.say(what), BODY, measured::DIM, Weight::Regular);
+        kit.write(p, on.right_center(), Align2::RIGHT_CENTER, button, BODY, HEAD, Weight::Bold);
+    };
+    row(ui, "settings.pad_walk", "Left stick");
+    row(ui, "settings.pad_look", "Right stick");
+    // Walking has its row, and picking the same is only for a weapon.
+    for (action, button) in pad::BUTTONS.iter().filter(|(a, _)| !["move_forward", "build_pick"].contains(a)) {
+        row(ui, &format!("settings.key.{action}"), button);
+    }
+    row(ui, "settings.pad_things", "D-pad left and right");
+    row(ui, "rail.pages", "hold View");
+    ui.add_space(10.0);
 }
 
 /// A headline with its knobs, or nothing if none of them is passed in.
