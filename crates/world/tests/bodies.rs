@@ -259,7 +259,9 @@ fn nobody_gets_up_the_steep_hill() {
 
 #[test]
 fn hands_can_stop() {
-    let mut g = Game::new(real_content());
+    let mut content = real_content();
+    content.balance.insert("tools_needed".into(), 0);
+    let mut g = Game::new(content);
     let (item, plank) = (g.item("oak_log"), g.recipe("plank"));
     // Logs are gathered at the nearest grove.
     let (deposit, at) = g.deposit(item).unwrap();

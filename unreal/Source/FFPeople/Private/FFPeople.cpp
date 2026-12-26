@@ -648,6 +648,8 @@ UStaticMesh* AFFPeople::InHand(const UFFLinkSubsystem& Link, int32 Item)
 	char Name[64] = {};
 	Link.Library().name(Link.Client(), FF_ITEM, Item, Name, sizeof(Name));
 	UStaticMesh* Mesh = Name[0] ? Asset<UStaticMesh>(UTF8_TO_TCHAR(Name)) : nullptr;
+	// Tools of the hands have a model of their own for it: the other one lies on belts.
+	Mesh = Mesh || !Name[0] ? Mesh : Asset<UStaticMesh>(*FString::Printf(TEXT("tool_%s"), UTF8_TO_TCHAR(Name)));
 	Held.Add(Item, Mesh);
 	return Mesh;
 }

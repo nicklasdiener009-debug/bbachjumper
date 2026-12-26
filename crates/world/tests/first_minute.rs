@@ -45,8 +45,8 @@ fn two_players_of_every_team_get_their_first_ore_and_wood_within_a_minute() {
     let map = Arc::new(Map::from_pack(&content, &std::fs::read(file).unwrap()).unwrap());
     let mut w = World::new(content.clone(), map.clone(), 7).unwrap();
     w.apply(&started(1)).unwrap();
-    // Who goes where, for what, and how much of it the first lesson asks for.
-    let tasks = [("Ada", "iron_ore_vein", "iron_ore", 15), ("Bo", "oak_log_grove", "oak_log", 20)];
+    // Who goes where, for what, and how much the first tools take.
+    let tasks = [("Ada", "iron_ore_vein", "loose_stone", 13), ("Bo", "oak_log_grove", "stick", 10)];
 
     for team in 0..map.starts() {
         let mut players = vec![];
