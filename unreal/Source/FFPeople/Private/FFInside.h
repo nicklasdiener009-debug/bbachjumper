@@ -6,6 +6,7 @@
 #include "FFPersonBody.h"
 #include "FFPersonPose.h"
 #include "FFShed.h"
+#include "FFToolArm.h"
 #include "FFVillagers.h"
 
 DECLARE_LOG_CATEGORY_EXTERN(LogFFPeople, Log, All);
@@ -20,6 +21,15 @@ struct FFPlates
 	bool bKnown = false;
 };
 
+/// A tool arm that somebody wears: how it stands, and which set of pieces shows it.
+struct FFWornArm
+{
+	FFPerson::ToolArm Arm;
+	int32 Set = INDEX_NONE;
+	/// Where the library last said that its head is.
+	FVector At = FVector::ZeroVector;
+};
+
 struct AFFPeople::FPerson
 {
 	TUniquePtr<FFPerson::PersonPose> Pose;
@@ -28,6 +38,12 @@ struct AFFPeople::FPerson
 	/// What is drawn, on the way from pose to pose.
 	FFPerson::InBetween Shown;
 	bool bRode = false;
+	/// Where they last stood and last rode, for the way up to a horse and down from it.
+	FVector Stood = FVector::ZeroVector, Rode = FVector::ZeroVector;
+	/// What they last fought with, and whether it is on its way back over the shoulder.
+	FFPerson::Fighting Weapon;
+	bool bArmed = false, bStows = false;
+	bool bDraws = false;    // reaching for the weapon, which is not in the hand yet
 	/// They hold what they hold in both arms.
 	bool bInBoth = false;
 	/// How far they have fallen, 0 standing to 1 lying, and reel back.
@@ -40,6 +56,7 @@ struct AFFPeople::FPerson
 	uint32 Team = MAX_uint32;
 	/// For plates that come off.
 	FFPlates Plates;
+	FFWornArm ToolArm;
 	/// Seconds since the pose was worked out, and since the person came.
 	float Waited = 0.f;
 	float Here = 0.f;
@@ -67,6 +84,9 @@ struct AFFPeople::FInside
 	TArray<FFallen> Fallen;
 	uint32 Fell = 0;
 	FFPlates OwnPlates;
+	FFWornArm OwnToolArm;
+	/// Which sets of `AFFPeople::ArmPieces` somebody wears.
+	TArray<bool> ArmSets;
 	/// Everything that stands in sight, for hands that work at it. In the space of the poses, metres. Kept only if the library
 	/// says what somebody works at.
 	struct FThing { double Low[3], High[3]; };
@@ -91,6 +111,9 @@ struct AFFPeople::FInside
 	FFFPersonSuit GuardSuit;
 	TUniquePtr<FFPerson::PersonPose> ArmsPose;
 	FFPerson::HitStop ArmsStop;
+	/// The own weapon, as it was last held, for putting it away.
+	FFPerson::Fighting OwnWeapon;
+	bool bOwnArmed = false;
 	/// How far the arms are up in the picture, 0 to 1, and how far they are lifted into view, in degrees.
 	float ArmsUp = 0.f;
 	float ArmsLift = 0.f;

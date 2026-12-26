@@ -79,6 +79,9 @@
     "CartRobbed": "blade_clash",
     "TripOver": {"silent": "the music tells how it went"},
     "BroughtHome": ["unlock", "menu_done"],
+    "WhileAway": "menu_done",
+    "Contest": {"silent": "a standing told every few seconds"},
+    "ContestWon": "unlock",
     "WagonsSetOut": "wagon_far",
     "FloodRises": "flood_gulp",
     "FindForetold": "sign_up",
@@ -100,7 +103,9 @@
     "Felled": ["tree_falls", "rock_breaks"]
   },
   "PlayerCommand": {
+    "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
     "Arrange": {"silent": "stacks are only moved about; the menus are heard"},
+    "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
     "Mark": "menu_press",
     "AskVillage": "part_set",
     "Unmark": "menu_close",
@@ -399,6 +404,7 @@
   },
   "Next": {
     "Stay": {"silent": "nothing happens"},
+    "Sure": "menu_over",
     "Close": "menu_close",
     "Wish": {"silent": "what becomes of the wish is heard"},
     "Wishes": {"silent": "what becomes of the wishes is heard"},
