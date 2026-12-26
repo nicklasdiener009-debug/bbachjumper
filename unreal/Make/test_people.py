@@ -389,6 +389,10 @@ class People(unittest.TestCase):
         done = self.ran("shed")
         self.assertEqual(done.returncode, 0, done.stderr)
 
+    def test_the_tool_arm_reaches_and_folds(self):
+        done = self.ran("arm")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
     def test_broken_files_are_refused(self):
         whole, made = self.file.read_bytes(), clips()
         idle = made["idle"]

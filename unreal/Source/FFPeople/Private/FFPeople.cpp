@@ -177,6 +177,7 @@ bool AFFPeople::Load()
 	Metals = Asset<UMaterialInterface>(TEXT("M_steel"));
 	WornMetals = Asset<UMaterialInterface>(TEXT("M_worn"));
 	FindPlates();
+	FindToolArm();
 	Kerchief = Asset<USkeletalMesh>(TEXT("SK_sash"));
 	HipCloth = Asset<USkeletalMesh>(TEXT("SK_sash_hip"));
 	for (const TCHAR* Tier : {TEXT("padded"), TEXT("riveted"), TEXT("plate")})
@@ -296,6 +297,7 @@ USkeletalMeshComponent* AFFPeople::NewWorn(USkeletalMeshComponent* Body)
 
 void AFFPeople::Leave(FPerson& One)
 {
+	DropToolArm(One.ToolArm);
 	if (One.Body != INDEX_NONE)
 	{
 		Bodies[One.Body]->SetVisibility(false);
@@ -1137,6 +1139,11 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		if (UFFPersonBody* Drawn = Cast<UFFPersonBody>(Body->GetAnimInstance()))
 		{
 			(bGuard ? In->GuardSuit : In->Suits[Level]).Fill(Shows.Bones, Drawn->Bones);
+		}
+		{
+			const ArmWork Wields = Away < 6000.0 && !One.Wears && !bGuard ? ArmOf(Is) : ArmWork{};
+			const int32 Chest = Wields.Tool != ArmTool::None ? In->Moves.Find("spine_03") : -1;
+			DrawToolArm(Link, One.ToolArm, Wields, Chest >= 0 ? Shows.Bones[Chest] * In->Moves.Rest[Chest].Back() : FFPerson::Place{}, Body->GetComponentTransform(), Body, Time);
 		}
 		if (Sword)
 		{
