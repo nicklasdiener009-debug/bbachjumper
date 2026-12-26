@@ -115,12 +115,18 @@ pub enum Use {
     Flood,
     /// Let the logs in the bag go down a Log Slide.
     Drive,
+    /// Tell a clockwork hound to follow.
+    Heel,
+    /// Tell it to stay.
+    Stay,
+    /// Wind it up.
+    Wind,
     /// Knock on another team's floor: a hollow one has a cellar, and its goods go into the sack.
     Knock,
     /// Dig a cellar under an own floor.
     Dig,
     /// Wind up an own clockwork guard with the winding key in the bag.
-    Wind,
+    WindGuard,
     /// Let go of the clockwork spider: it waits there, and one is back in the own body.
     LetGo,
     /// Lay a hand on another team's clockwork spider, and it stops.
@@ -407,7 +413,7 @@ impl Client {
         let mut felt = shown.felt;
         felt.retain(|f| match f {
             // The false part goes in instead of the screen opening.
-            Felt::Uses(_) if empty && matches!(would, Use::Decoy | Use::Dig | Use::Wind) => false,
+            Felt::Uses(_) if empty && matches!(would, Use::Decoy | Use::Dig | Use::WindGuard) => false,
             Felt::Uses(_) if matches!(would, Use::LetGo | Use::Catch | Use::TakeApart | Use::PickUpSpider) => false,
             // Another team's things have no screen: the wish went out above.
             Felt::Uses(entity) if self.view.building.get(*entity).is_some_and(|b| b.team != self.view.team) => false,
@@ -821,7 +827,7 @@ fn used(
             return (if reach { Use::Dig } else { Use::Nothing }, Some(dig));
         }
         if let Some(wind) = winds(view, entity).filter(|_| reach) {
-            return (Use::Wind, Some(wind));
+            return (Use::WindGuard, Some(wind));
         }
         let fire = |k: &BuildKind| ff_terrain::VeinWork::of(&view.content, k) == Some(ff_terrain::VeinWork::Fire);
         if built.is_some_and(|b| matches!(&b.shape, Shape::Block { kind, .. } if fire(kind))) {
@@ -854,6 +860,18 @@ fn used(
         return (Use::GetOff, Some(PlayerCommand::Dismount {}));
     }
     if let Some(entity) = vehicle_at(view, eye, direction) {
+        if let Some(hound) = view.vehicle(entity).and_then(|v| v.hound) {
+            let heel = PlayerCommand::Heel { hound: entity };
+            // As the server has it: a spring that is nearly down comes first.
+            let would = if hound.wound_pct <= NEARLY_DOWN_PCT {
+                Use::Wind
+            } else if hound.order == 0 || hound.minder != view.player {
+                Use::Heel
+            } else {
+                Use::Stay
+            };
+            return (if view.can(&heel).is_ok() { would } else { Use::Nothing }, Some(heel));
+        }
         return (Use::GetOn, Some(PlayerCommand::Mount { entity }));
     }
     let lying = view.raid_sight.iter().flat_map(|s| &s.lying).map(|l| l.0);
@@ -943,6 +961,9 @@ fn hook_for(view: &View, shape: &Shape) -> Option<ItemId> {
     let s = view.content.structure(*id)?;
     (against_structure(&s.id).is_none() && s.size.y >= CLIMBED_MM).then(|| carried(view, "grappling_hook")).flatten()
 }
+
+/// Below this the spring of a clockwork hound is wound first.
+const NEARLY_DOWN_PCT: u8 = 25;
 
 /// The horse or cart looked at, if its bags are close enough and may be opened.
 fn bags_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {

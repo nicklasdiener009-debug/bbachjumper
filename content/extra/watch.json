@@ -5270,6 +5270,22 @@
     "mechanical_clock"
    ]
   },
+  "folded_hound": {
+   "machines": [
+    "grand_workshop"
+   ],
+   "motion": "fit",
+   "line": "A movement goes into a brass body, four legs are pinned on, and it shakes itself from nose to tail.",
+   "in": [
+    "clock_movement",
+    "mainspring",
+    "gear_pair",
+    "brass_sheet"
+   ],
+   "out": [
+    "folded_hound"
+   ]
+  },
   "asm_clock_movement": {
    "machines": [
     "clockwork_assembler"
@@ -7412,16 +7428,15 @@
   },
   "guard_body": {
    "machines": [
-    "masters_hall"
+    "grand_workshop"
    ],
    "motion": "fit",
-   "line": "Joints and steel plates are hung on a glowing heart, two springs are wound, and the guard stands up.",
+   "line": "Valve joints and steel plates are hung on a glowing heart, two springs are wound, and the guard stands up.",
    "in": [
-    "automaton_joint",
-    "damask_steel",
-    "mainspring",
-    "workshop_heart",
-    "amber_oil"
+    "steel_plate",
+    "bronze_valve",
+    "steel_spring",
+    "workshop_heart"
    ],
    "out": [
     "guard_body"
@@ -7496,8 +7511,8 @@
    "motion": "fit",
    "line": "Two brass tubes are pushed together, a toothed end is set in and the key turns once to try it.",
    "in": [
-    "damask_pinion",
-    "brass_tube"
+    "gear_pair",
+    "bronze_bar"
    ],
    "out": [
     "winding_key"

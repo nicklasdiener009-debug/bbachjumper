@@ -2722,7 +2722,7 @@ mod here {
                 c.balance.insert("clockwork_guard_blocks_of_ten".into(), 0);
             }
         });
-        g.conjure(&["guard_body", "gilt_brass"]);
+        g.conjure(&["guard_body", "bronze_bar"]);
         let a = home(&g, 0);
         let post = g.place("clockwork_guard", a.x, a.z + 8000, 0);
         begin(&mut g, &all);
@@ -2805,7 +2805,7 @@ mod here {
             c.balance.insert("clockwork_guard_blocks_of_ten".into(), 0);
         });
         let (ada, eve) = (all[0], all[1]);
-        g.conjure(&["guard_body", "gilt_brass"]);
+        g.conjure(&["guard_body", "bronze_bar"]);
         let a = home(&g, 0);
         let (post, at) = (g.place("clockwork_guard", a.x, a.z + 8000, 0), Pos::new(a.x, 0, a.z + 8000));
         let key = g.item("winding_key");
@@ -2849,7 +2849,7 @@ mod here {
     #[test]
     fn a_guard_is_wound_up_by_nobody_who_has_mates() {
         let (mut g, _) = at_war(&[("Bea", 0), ("Eve", 1)]);
-        g.conjure(&["guard_body", "gilt_brass", "winding_key"]);
+        g.conjure(&["guard_body", "bronze_bar", "winding_key"]);
         let a = home(&g, 0);
         let post = g.place("clockwork_guard", a.x, a.z + 3000, 0);
         let wind = PlayerCommand::PlacePart { machine: post, item: g.item("winding_key") };
@@ -2860,7 +2860,7 @@ mod here {
     #[test]
     fn a_key_beats_a_wound_up_guard_at_once() {
         let (mut g, all) = at_war(&[("Eve", 1)]);
-        g.conjure(&["guard_body", "gilt_brass", "winding_key"]);
+        g.conjure(&["guard_body", "bronze_bar", "winding_key"]);
         let a = home(&g, 0);
         let post = g.place("clockwork_guard", a.x, a.z + 3000, 0);
         let key = g.item("winding_key");

@@ -38,10 +38,10 @@ pub use opening::{NotOurs, Opening, Reply};
 pub use packed::Packed;
 pub use server::{
     is_place, Answer, Answered, Blob, Body, CallSeen, CartSeen, CartTrip, ClockNews, Delivery, DriftSeen, End, Fallen,
-    FindSeen, FolkNews, GameSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, Moving, Offer,
-    OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport,
-    RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TeamCount, TeamNews,
-    TeamShare, VillageGood, VillageNews, WallStoreSeen, BUILT_SQUARE_M, FALLEN_MM, LONGEST_WORLD_NAME,
+    FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace,
+    Moving, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews,
+    RaidReport, RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TeamCount,
+    TeamNews, TeamShare, VillageGood, VillageNews, WallStoreSeen, BUILT_SQUARE_M, FALLEN_MM, LONGEST_WORLD_NAME,
     MOST_BUILT_SQUARES, MOST_CELLARS, MOST_CHESTS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_MAKERS,
     MOST_PARTY, MOST_PLACES, MOST_SIGNS, MOST_SLOTS, MOST_SOLD, MOST_STORES, MOST_TEAMS_TOLD, MOST_WALLS, MOST_WOUND,
 };

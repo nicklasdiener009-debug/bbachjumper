@@ -305,6 +305,7 @@ church_organ | fit | Wind chests form the foot, pipes rise in ranks, golden pane
 clock_gear | cut | A bronze disc turns one step at a time, and a fine cutter takes out tooth after tooth.
 pinion | cut | A thin steel rod is grooved along its length and cut into tiny gears.
 gear_train | fit | Large gears and small ones are set on their pins until each one drives the next.
+folded_hound | fit | A movement goes into a brass body, four legs are pinned on, and it shakes itself from nose to tail.
 mainspring | dip | A long steel band glows, drops into oil with a hiss and coils up.
 escapement | fit | A toothed wheel is set under a small anchor on silver wire, and it begins to tick.
 clock_movement | fit | Gears, drives and escapement are set between two plates, and it begins to tick.
@@ -440,7 +441,7 @@ automaton_procession | fit | Figures are set on a long track, drum and bells sta
 heavens_movement | fit | Regulators are set in their cabinets, bells and star tubes join them, and one tick runs through all.
 star_heart | fit | A striking heart is closed in patterned steel and pale gold, and it beats with the light of a star.
 portal_keystone | fit | Stone ribs are bent to an arch, a star heart is set at the top, and acid lights the signs along it.
-guard_body | fit | Joints and steel plates are hung on a glowing heart, two springs are wound, and the guard stands up.
+guard_body | fit | Valve joints and steel plates are hung on a glowing heart, two springs are wound, and the guard stands up.
 homing_core | fit | Six needles are set around amber in pale gold, and all of them turn to point home.
 hollow_heart | fit | A brass shell is closed over red glass and one gear, and it glows but does not beat.
 star_grinder | fit | Hard steel edges are set with red grit on stone bearings, and it spins without a sound.

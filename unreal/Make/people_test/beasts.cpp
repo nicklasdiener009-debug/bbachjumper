@@ -54,7 +54,7 @@ namespace
 			S.Rest = Clock < 1 ? 0.f : Clock < 6 ? 1.f : Clock < 8 ? 0.5f : Clock < 10 ? 1.f : 0.f;
 			S.bAlert = Clock > 6 && Clock < 8;
 			S.LookAt = 0.7f;
-			S.Graze = What == Kind::Dog && Clock > 3 && Clock < 6 ? 0.75f : 0.f; // it sleeps with its head down
+			S.Graze = (What == Kind::Dog || What == Kind::Clockhound) && Clock > 3 && Clock < 6 ? 0.75f : 0.f; // it sleeps with its head down
 			B.Step(S, Land);
 			if (bFilm)
 			{
@@ -99,7 +99,7 @@ int main(int Count, char** Args)
 	if (Count > 2 && !std::strcmp(Args[2], "rest"))
 	{
 		if (Count < 4) { std::printf("["); }
-		for (const Kind One : {Kind::Sheep, Kind::Dog, Kind::Goose})
+		for (const Kind One : {Kind::Sheep, Kind::Dog, Kind::Goose, Kind::Clockhound})
 		{
 			if (Count < 4 || !std::strcmp(Args[3], Names[int(One)])) { Rest(Frames[int(One)], One, Count > 3, One == Kind::Sheep); }
 		}

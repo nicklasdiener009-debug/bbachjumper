@@ -107,7 +107,7 @@ MACH = {
 "raid_gate": ("Raid Gate",3,"special",(800,900,400),0,0,0,0,0,"4 pumped_heart, 20 steel_frame, 10 vault_rib",G(note="Suggestion: raids start here, at about 30 hours.")),
 "goose_pen": ("Goose Pen",3,"storage",(500,200,500),0,1,0,0,0,"20 timber_frame, 20 iron_wire, 20 fodder",G(slots=1,note="Geese call when a stranger comes near. They eat fodder.")),
 "kennel": ("Guard Kennel",4,"storage",(600,300,600),0,1,0,0,0,"20 carved_oak, 10 iron_grate, 20 leather",G(slots=1,note="Two hounds come out for raiders and hold them. They smell whoever carries a key part, and eat fodder.")),
-"clockwork_guard": ("Clockwork Guard",5,"special",(120,220,120),0,0,0,0,0,"1 guard_body, 4 gilt_brass",G(note="Fights raiders who come into its sight, and in peace the strays of the night.")),
+"clockwork_guard": ("Clockwork Guard",3,"special",(120,220,120),0,0,0,0,0,"1 guard_body, 4 bronze_bar",G(note="Fights raiders who come into its sight, and in peace the strays of the night.")),
 "homing_stone": ("Homing Stone",5,"special",(150,200,150),0,0,0,0,0,"1 homing_core, 2 marble_slab",G(note="Brings a defender home from a raid at once.")),
 "portal": ("World Portal",5,"special",(1800,2000,600),2000000,0,0,0,0,"12 portal_keystone, 40 steel_frame",G(shaft="in")),
 }
@@ -173,6 +173,7 @@ for sec, c, n in rows("recipes.txt"):
     if outs[0]["item"] == i:
         items[i] = {"id":i,"name":name,"form":"liquid" if liq else "solid","stage":SID[st-1],"category":"liquid" if liq else CAT[m]}
         if not liq: items[i]["stack"] = 1 if m=="masters_hall" else 50 if m=="grand_workshop" or i=="goods_cart" else 100
+        if i=="folded_hound": items[i]["stack"] = 1
         if i in TREAT: items[i].update(category="treatment", stack=20)
         if i in FARE: items[i].update(category="food", stack=20)
         if i == "casting_salt": items[i].update(category="reagent")   # used up by spells
@@ -233,6 +234,7 @@ for n,(nm,st,w,cost,gc) in enumerate([("Oak Driveshaft",1,200000,"2 plank, 1 peg
 tr("cargo_rope","Hand Cart",1,"hand_cart","10 plank, 4 peg, 2 iron_strap",speed_cm_per_s=400,slots=24,note="Pushed by a player. A chest on wheels.")
 tr("riding_horse","Riding Horse",1,"mount","4 linen_cloth, 8 rope, 2 iron_strap, 10 fodder",speed_cm_per_s=1400,slots=12,note="One player rides it, and this is its gallop. The places are its saddlebags. Riding costs no fodder.")
 tr("skiff","River Skiff",1,"skiff","20 plank, 8 peg, 4 rope, 2 iron_strap",speed_cm_per_s=700,slots=30,note="Rowed by one player, and set down on water. On land it is only pushed.")
+tr("clockwork_hound","Clockwork Hound",4,"hound","1 folded_hound",speed_cm_per_s=850,slots=8,note="Walks by itself with whoever set it down, carries a little, fetches what lies around and growls at foes.")
 tr("cart","Horse Cart",2,"cart","1 goods_cart, 10 rope",speed_cm_per_s=800,slots=40)
 tr("rail_cart","Rail Cart",3,"rail","2 goods_cart, 4 steel_frame, 4 gearbox",speed_cm_per_s=1800,slots=44,tank_l=16000,note="Per wagon.")
 tr("boat","River Barge",4,"boat","10 steel_frame, 40 sealed_canvas, 20 tarred_rope, 40 carved_oak",speed_cm_per_s=1000,slots=120,tank_l=60000)
@@ -378,7 +380,7 @@ for u in unlocks:
     if u["id"] in EARLY - {"first_camp"}: d = {unlocks[pos[u["id"]]-1]["id"]}   # the first steps are one path
     closure[u["id"]] = set().union(d, *(closure[x] for x in d))
     u["needs"] = sorted((x for x in d if not any(x in closure[y] for y in d if y != x)), key=pos.get)
-FINDS = [("tripwire",3),("goose_pen",3),("alarm_bell",4),("mirror_tower",4),("portcullis",4),("kennel",4),("clockwork_guard",5),("homing_stone",5)]
+FINDS = [("tripwire",3),("goose_pen",3),("alarm_bell",4),("mirror_tower",4),("portcullis",4),("kennel",4),("clockwork_guard",3),("homing_stone",5)]
 PLAN = {"tripwire":["iron_wire","hand_bell","tripwire_set"],"alarm_bell":["alarm_works"],"mirror_tower":["brass_mirror"],"portcullis":["iron_grate"],"kennel":["iron_grate"],"clockwork_guard":["guard_body"],"homing_stone":["homing_core"]}
 PART_FINDS = ["open_hub", "storm_sails", "reefed_sails", "racing_gears", "hub_bell"]   # expeditions bring these plans long before the milestone does
 for i in PART_FINDS: unlocks.append({"id": "plan_"+i, "name": "Plan: "+items[i]["name"], "stage": items[i]["stage"], "how": "found", "gives": {"recipes": [i]}, "note": "A part for a machine slot. Found on expeditions, before the milestone that also gives it. The factory makes it."})

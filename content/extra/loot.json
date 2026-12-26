@@ -980,6 +980,7 @@
    },
    "plan": {
     "unlocks": [
+     "plan_clockwork_guard",
      "plan_clockwork_spider",
      "plan_goose_pen",
      "plan_open_hub",
@@ -1070,6 +1071,7 @@
    },
    "plan": {
     "unlocks": [
+     "plan_clockwork_guard",
      "plan_clockwork_spider",
      "plan_goose_pen",
      "plan_open_hub",
@@ -1165,6 +1167,7 @@
    },
    "plan": {
     "unlocks": [
+     "plan_clockwork_guard",
      "plan_clockwork_spider",
      "plan_goose_pen",
      "plan_open_hub",
@@ -1804,7 +1807,6 @@
    },
    "plan": {
     "unlocks": [
-     "plan_clockwork_guard",
      "plan_false_heart",
      "plan_homing_stone"
     ],
@@ -1893,7 +1895,6 @@
    },
    "plan": {
     "unlocks": [
-     "plan_clockwork_guard",
      "plan_false_heart",
      "plan_homing_stone"
     ],
@@ -1987,7 +1988,6 @@
    },
    "plan": {
     "unlocks": [
-     "plan_clockwork_guard",
      "plan_false_heart",
      "plan_homing_stone"
     ],

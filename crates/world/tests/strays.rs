@@ -228,7 +228,7 @@ fn a_snare_holds_a_stray_for_a_moment() {
 #[test]
 fn a_clockwork_guard_keeps_strays_off_and_goes_back_to_its_post() {
     let (mut g, _) = night(&[("stray_every_seconds", 1)]);
-    g.conjure(&["guard_body", "gilt_brass"]);
+    g.conjure(&["guard_body", "bronze_bar"]);
     let at = g.pos();
     let post = g.place("clockwork_guard", at.x + 2000, at.z, 0);
     let out = |g: &Game| g.w.guards().filter(|(id, ..)| id.0 >= BASE_GUARDS).count();
@@ -248,7 +248,7 @@ fn a_clockwork_guard_keeps_strays_off_and_goes_back_to_its_post() {
 fn it_is_back_at_its_post_and_whole_when_the_morning_has_come() {
     // Strays that stay only a moment, so there is a time without any.
     let (mut g, _) = night(&[("stray_stays_seconds", 45), ("stray_every_seconds", 60)]);
-    g.conjure(&["guard_body", "gilt_brass"]);
+    g.conjure(&["guard_body", "bronze_bar"]);
     let at = g.pos();
     let post = g.place("clockwork_guard", at.x + 2000, at.z, 0);
     let out = |g: &Game| g.w.guards().filter(|(id, ..)| id.0 >= BASE_GUARDS).count();
@@ -270,7 +270,7 @@ fn a_guard_that_strays_have_wounded_starts_a_raid_whole() {
         ("raid_sign_up_closes_seconds", 10),
         ("raid_opens_within_seconds", 5),
     ]);
-    g.conjure(&["guard_body", "gilt_brass"]);
+    g.conjure(&["guard_body", "bronze_bar"]);
     let at = g.pos();
     let post = g.place("clockwork_guard", at.x + 2000, at.z, 0);
     let guard = PlayerId(BASE_GUARDS + post.0);

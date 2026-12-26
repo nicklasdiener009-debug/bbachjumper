@@ -109,6 +109,7 @@ impl Doing {
             Move { .. }
             | Creep { .. }
             | StopCrafting {}
+            | Arrange { .. }
             | SetCrest { .. }
             | ChooseTrades { .. }
             | SetSkill { .. }
@@ -125,6 +126,7 @@ impl Doing {
             | Mount { .. }
             | Dismount {}
             | CallHorse {}
+            | Heel { .. }
             | Pocket { .. }
             | DropItems { .. }
             | UseSkill {}

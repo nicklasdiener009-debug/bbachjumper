@@ -8072,6 +8072,74 @@
   ]
  },
  {
+  "id": "plan_folded_hound",
+  "name": "Plan: Folded Hound",
+  "stage": "voices",
+  "makes": "folded_hound",
+  "per_min": 3.5,
+  "slowest_supply_busy_pct": 29,
+  "machines": [
+   {
+    "recipe": "folded_hound",
+    "count": 7
+   },
+   {
+    "recipe": "clock_movement",
+    "count": 3
+   },
+   {
+    "recipe": "mainspring",
+    "count": 1
+   },
+   {
+    "recipe": "gear_pair",
+    "count": 3
+   },
+   {
+    "recipe": "brass_sheet",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "gear_train",
+    "per_min": 10.5
+   },
+   {
+    "item": "escapement",
+    "per_min": 3.5
+   },
+   {
+    "item": "fusee_drive",
+    "per_min": 7.0
+   },
+   {
+    "item": "bronze_bearing",
+    "per_min": 7.0
+   },
+   {
+    "item": "crucible_steel",
+    "per_min": 3.5
+   },
+   {
+    "item": "lamp_oil",
+    "per_min": 35.0
+   },
+   {
+    "item": "cut_gear",
+    "per_min": 42.0
+   },
+   {
+    "item": "steel_shaft",
+    "per_min": 10.5
+   },
+   {
+    "item": "brass_bar",
+    "per_min": 28.0
+   }
+  ]
+ },
+ {
   "id": "plan_strike_train",
   "name": "Plan: Striking Works",
   "stage": "voices",
@@ -12844,6 +12912,62 @@
   ]
  },
  {
+  "id": "plan_guard_body",
+  "name": "Plan: Guard Body",
+  "stage": "heavens",
+  "makes": "guard_body",
+  "per_min": 6.0,
+  "slowest_supply_busy_pct": 53,
+  "machines": [
+   {
+    "recipe": "guard_body",
+    "count": 4
+   },
+   {
+    "recipe": "steel_plate",
+    "count": 2
+   },
+   {
+    "recipe": "bronze_valve",
+    "count": 2
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 1
+   },
+   {
+    "recipe": "workshop_heart",
+    "count": 6
+   }
+  ],
+  "needs": [
+   {
+    "item": "steel_bar",
+    "per_min": 44.0
+   },
+   {
+    "item": "bronze_bar",
+    "per_min": 18.0
+   },
+   {
+    "item": "gearbox",
+    "per_min": 24.0
+   },
+   {
+    "item": "steel_frame",
+    "per_min": 12.0
+   },
+   {
+    "item": "glass_pane",
+    "per_min": 24.0
+   },
+   {
+    "item": "bellows",
+    "per_min": 12.0
+   }
+  ]
+ },
+ {
   "id": "plan_homing_core",
   "name": "Plan: Homing Core",
   "stage": "heavens",
@@ -13068,22 +13192,30 @@
     "count": 8
    },
    {
-    "recipe": "damask_pinion",
-    "count": 1
+    "recipe": "gear_pair",
+    "count": 2
    },
    {
-    "recipe": "brass_tube",
-    "count": 3
+    "recipe": "bronze_bar",
+    "count": 1
    }
   ],
   "needs": [
    {
-    "item": "damask_steel",
-    "per_min": 5.0
+    "item": "cut_gear",
+    "per_min": 40.0
    },
    {
-    "item": "brass_bar",
+    "item": "steel_shaft",
+    "per_min": 10.0
+   },
+   {
+    "item": "copper_bar",
     "per_min": 40.0
+   },
+   {
+    "item": "tin_bar",
+    "per_min": 6.67
    }
   ]
  },

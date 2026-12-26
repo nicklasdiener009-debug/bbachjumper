@@ -4,11 +4,11 @@ namespace FFBeast
 {
 	using namespace FFPerson;
 
-	const char* const Names[int(Kind::Many)] = {"stag", "hind", "boar", "hare", "sheep", "dog", "goose", "ride_horse", "cart_horse", "wolf"};
+	const char* const Names[int(Kind::Many)] = {"stag", "hind", "boar", "hare", "sheep", "dog", "goose", "ride_horse", "cart_horse", "wolf", "clockhound"};
 
 	namespace
 	{
-		const char* const TrunkNames[Trunks] = {"root", "body", "chest", "neck_1", "neck_2", "head", "tail_1", "tail_2", "ear_l", "ear_r"};
+		const char* const TrunkNames[Trunks] = {"root", "body", "chest", "neck_1", "neck_2", "head", "tail_1", "tail_2", "ear_l", "ear_r", "key"};
 
 		struct Nature
 		{
@@ -30,6 +30,7 @@ namespace FFBeast
 			case Kind::Sheep: return {0.95f, 0.06f, 0.08f, {1.55f, 0.45f, -0.85f}, 0.15f, 0.40f, false};
 			case Kind::Dog: return {1.05f, 0.18f, 0.12f, {1.35f, 0.50f, -0.80f}, 0.15f, 0.24f, false};
 			case Kind::Wolf: return {1.10f, 0.20f, 0.11f, {1.35f, 0.50f, -0.80f}, 0.10f, 0.22f, false};
+			case Kind::Clockhound: return {1.10f, 0.10f, 0.12f, {1.35f, 0.50f, -0.80f}, 0.12f, 0.22f, false};
 			case Kind::RidingHorse: case Kind::CartHorse: return {What == Kind::CartHorse ? 0.92f : 1.f, 0.05f, 0.11f, {1.30f, 0.30f, -0.75f}, 0.14f, 0.27f, false};
 			default: return {0.95f, 0.f, 0.16f, {1.20f, 1.10f, -0.35f}, 0.12f, 0.42f, false};
 			}
@@ -43,6 +44,7 @@ namespace FFBeast
 			switch (What)
 			{
 			case Kind::Dog: case Kind::Wolf: return {{0.0f, 0.36f, {0.075f, 0, 0.10f, 0}, {0.24f, 0, 1.45f, 0}, 1.45f}, {0.30f, 0.33f, {0.235f, -0.02f, 1.50f, 0}, {0.13f, 0, 1.50f, 0}, 0.95f}, 1.8f};
+			case Kind::Clockhound: return {{0.0f, 0.31f, {0.075f, 0, 0.10f, 0}, {0.24f, 0, 1.45f, 0}, 1.45f}, {0.30f, 0.33f, {0.235f, -0.02f, 1.50f, 0}, {0.13f, 0, 1.50f, 0}, 0.95f}, 1.8f};
 			case Kind::Goose: return {{0.08f, 0.08f, {}, {0.01f, 0, 0.7f, 0}, 0}, {0.178f, 0.178f, {}, {0.02f, 0, 1.45f, 0}, 0}, 1.3f};
 			default: return {{0.26f, 0.05f, {-0.065f, -0.015f, -1.50f, 1.4f}, {0, 0, 0.1f, 0}, 0}, {0.27f, 0.27f, {-0.065f, -0.015f, -1.50f, 1.4f}, {0.155f, 0, 1.45f, 0}, 0.2f}, 2.4f};
 			}
@@ -168,7 +170,7 @@ namespace FFBeast
 			Grazes = {W.Graze, 0};
 			Rest = W.Rest;
 			Shake = 0;
-			Wakes = Looks = {};
+			Wakes = Looks = Threat = {};
 		}
 		Here = {float(W.X - AnchorX), float(W.Y), float(W.Z - AnchorZ)};
 		Facing = Yawed(W.Yaw);
@@ -322,7 +324,12 @@ namespace FFBeast
 		Grazes.Go(bMoves || W.bAlert || Down > 0 ? 0.f : W.Graze, 3.2f, Time);
 		Wakes.Go((W.bAlert && !bMoves) || Gallop > 0.5f ? 1.f : 0.f, 6, Time);
 		const float Glance = Wander(1, 3.1f) * 0.55f * (1 - Go) * (1 - Grazes.At);
-		Looks.Go(Down > 0 ? 0 : W.bAlert ? Clamp(Wrap(W.LookAt), -1.9f, 1.9f) : Glance + Clamp(Turning * 0.25f, -0.4f, 0.4f), 5, Time);
+		Threat.Go(Down > 0 || Rest > 0 ? 0.f : W.Growls, 5, Time);
+		const bool bWorks = K == Kind::Clockhound;
+		// A clockwork looks about from tooth to tooth.
+		const auto Teeth = [bWorks](float Angle) { return bWorks ? std::round(Angle / 0.14f) * 0.14f : Angle; };
+		const float Aim = Down > 0 ? 0 : W.bAlert ? Clamp(Wrap(W.LookAt), -1.9f, 1.9f) : Glance + Clamp(Turning * 0.25f, -0.4f, 0.4f);
+		Looks.Go(Teeth(Aim), bWorks ? 11.f : 5.f, Time);
 		const float Breath = std::sin(Clock * (1.6f + 2.5f * Gallop) / std::sqrt(std::max(F.Hip, 0.15f)));
 		const float Crouch = N.bHops ? (1 - Go) * 0.02f * F.Hip : 0;
 
@@ -387,9 +394,9 @@ namespace FFBeast
 		const float Limp = Smooth(0.3f, 1, Down), Chews = std::max(Grazes.At, K == Kind::Sheep ? Rest : 0.f) * (0.035f * std::sin(Clock * 6) * Smooth(-0.2f, 0.4f, Wander(5, 1.7f)));
 		const float Steady = (Rock + Slope.At * 0.7f + Arch * 0.5f) * (1 - Limp);
 		const float Pitch[3] = {
-			N.Feed[0] * Grazes.At - N.Wake * Wakes.At * (1 - Gallop) + 0.45f * Gallop * (N.bHops ? 0.4f : 1.f) + 0.012f * Breath + Nods + Steady * 0.6f + 0.25f * Limp - 0.45f * Tips,
-			N.Feed[1] * Grazes.At + 0.06f * Wander(2, 4.3f) * (1 - Go) + Steady * 0.4f + 0.15f * Limp,
-			N.Feed[2] * Grazes.At + N.Wake * 0.8f * Wakes.At * (1 - Gallop) - 0.40f * Gallop * (N.bHops ? 0.4f : 1.f) - Nods * 0.6f + Chews + 0.2f * Limp - 0.45f * Tips - (K == Kind::Dog ? 0.75f * Rest * Grazes.At : 0.f)}; // chin on its paws
+			N.Feed[0] * Grazes.At - N.Wake * Wakes.At * (1 - Gallop) + 0.45f * Gallop * (N.bHops ? 0.4f : 1.f) + 0.012f * Breath + Nods + Steady * 0.6f + 0.25f * Limp - 0.45f * Tips + 0.62f * Threat.At,
+			N.Feed[1] * Grazes.At + 0.06f * Wander(2, 4.3f) * (1 - Go) + Steady * 0.4f + 0.15f * Limp + 0.10f * Threat.At,
+			N.Feed[2] * Grazes.At + N.Wake * 0.8f * Wakes.At * (1 - Gallop) - 0.40f * Gallop * (N.bHops ? 0.4f : 1.f) - Nods * 0.6f + Chews + 0.2f * Limp - 0.45f * Tips - 0.62f * Threat.At + 0.012f * Threat.At * std::sin(Clock * 47) - (K == Kind::Dog || bWorks ? 0.75f * Rest * Grazes.At : 0.f)}; // chin on its paws
 		const float Turns[3] = {0.30f, 0.30f, 0.40f};
 		int Above = F.Is[Trunk::Chest];
 		for (int I = 0; I < 3; ++I)
@@ -406,18 +413,27 @@ namespace FFBeast
 			// Now and then an ear turns; both stand up when it listens and lie back when it runs.
 			const float Flick = std::pow(std::max(0.f, Wander(10 + uint32_t(S), 0.9f)), 6.f) * std::sin(Clock * 38);
 			const float Out = S ? -1.f : 1.f;
-			Now[B] = Now[Above] * Place{Quat::Round({0, 0, 1}, Out * (0.22f * Wakes.At * (1 - Gallop) + 0.25f * Flick)) * Nod(-0.55f * Gallop + 0.20f * Wakes.At * (1 - Gallop) + 0.15f * Wander(12 + uint32_t(S), 2.2f)),
+			Now[B] = Now[Above] * Place{Quat::Round({0, 0, 1}, Out * (0.22f * Wakes.At * (1 - Gallop) + 0.25f * Flick)) * Nod(-0.55f * std::max(Gallop, Threat.At) + 0.20f * Wakes.At * (1 - Gallop) + 0.15f * Wander(12 + uint32_t(S), 2.2f)),
 			                            F.Bones[B].At - F.Bones[Above].At};
 		}
 		if (const int B = F.Is[Trunk::Tail1]; B >= 0)
 		{
 			const bool bDog = K == Kind::Dog, bDeer = K == Kind::Stag || K == Kind::Hind;
-			const float Wag = bDog ? (W.bAlert ? 0.55f : 0.16f) * std::sin(Clock * 13) : 0.45f * std::pow(std::max(0.f, Wander(20, 1.6f)), 3.f) * std::sin(Clock * 17);
-			const float Lifts = bDeer ? 1.2f * std::max(Gallop, Wakes.At * 0.6f) : bDog ? 0.55f * std::max(Go, Wakes.At) : K == Kind::Wolf ? 0.35f * Go + 0.35f * Gallop : K == Kind::Boar ? 1.3f * Gallop : K == Kind::RidingHorse || K == Kind::CartHorse ? 0.10f * Go + 0.55f * Gallop : 0.15f * Gallop;
+			// The tail of a clockwork beats like a pendulum, two beats a second.
+			const float Wag = bWorks ? 0.20f * (1 - Rest) * float(W.bWound) * Clamp(2.2f * std::sin(Clock * Whole), -1, 1) : bDog ? (W.bAlert ? 0.55f : 0.16f) * std::sin(Clock * 13) : 0.45f * std::pow(std::max(0.f, Wander(20, 1.6f)), 3.f) * std::sin(Clock * 17);
+			const float Lifts = bDeer ? 1.2f * std::max(Gallop, Wakes.At * 0.6f) : bDog ? 0.55f * std::max(Go, Wakes.At) : K == Kind::Wolf || bWorks ? 0.35f * Go + 0.35f * Gallop + 0.5f * Threat.At : K == Kind::Boar ? 1.3f * Gallop : K == Kind::RidingHorse || K == Kind::CartHorse ? 0.10f * Go + 0.55f * Gallop : 0.15f * Gallop;
 			const Quat Swings = Yawed(Wag * (1 - Limp)) * Nod(Lifts * (1 - Limp) * (1 - 0.6f * std::min(1.f, Rest * 2)) + Rested(0, Rests.Half.Tail, Rests.Low.Tail));
 			const int P = F.Bones[B].Parent;
 			Now[B] = Now[P] * Place{Swings, F.Bones[B].At - F.Bones[P].At};
 			if (const int C = F.Is[Trunk::Tail2]; C >= 0) { Now[C] = Now[B] * Place{Yawed(Wag * 0.8f * (1 - Limp)) * Nod(0.5f * Lifts * (1 - Limp)), F.Bones[C].At - F.Bones[B].At}; }
+		}
+		if (const int B = F.Is[Trunk::Key]; B >= 0)
+		{
+			// It runs down slowly while the hound stands and faster while it runs, a tooth at a time.
+			Wound += W.bWound && Down <= 0 ? Time * (0.5f + 0.35f * Velocity.Length()) : 0.f;
+			const float Tooth = Wound / 0.26f, Full = std::floor(Tooth);
+			const int P = F.Bones[B].Parent;
+			Now[B] = Now[P] * Place{Yawed(-0.26f * (Full + Smooth(0.55f, 1, Tooth - Full))), F.Bones[B].At - F.Bones[P].At};
 		}
 	}
 

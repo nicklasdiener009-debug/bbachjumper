@@ -219,7 +219,7 @@ fn a_hook_and_a_clockwork_guard() {
     s.start(Options { clock: hook_clock, ..open() });
     let (ada, eve) = (s.join("Ada", 0), s.join("Eve", 1));
     until_by(&HOOK_NOW, &mut s, "hour ahead", |s| s.server().game().world.raids().next_hour().is_some());
-    s.conjure(ada, &["timber_beam", "iron_strap", "guard_body", "gilt_brass"]);
+    s.conjure(ada, &["timber_beam", "iron_strap", "guard_body", "bronze_bar"]);
     s.conjure(eve, &["grappling_hook"]);
     let at = s.players[ada].client.me().pos;
     // Across the way from Eve's land.
@@ -387,7 +387,7 @@ fn a_hidden_cellar_and_a_wound_guard() {
     s.start(Options { clock: cellar_clock, ..open() });
     let (ada, eve) = (s.join("Ada", 0), s.join("Eve", 1));
     until(&mut s, "hour ahead", &|s| s.server().game().world.raids().next_hour().is_some());
-    s.conjure(ada, &["plank", "peg", "guard_body", "gilt_brass", "winding_key"]);
+    s.conjure(ada, &["plank", "peg", "guard_body", "bronze_bar", "winding_key"]);
     let at = s.players[ada].client.me().pos;
     let spots = [Pos::new(at.x + 3000, at.y, at.z), Pos::new(at.x + 3000, at.y, at.z + 4000)];
     let [solid, hollow] = spots.map(|p| {
@@ -419,7 +419,7 @@ fn a_hidden_cellar_and_a_wound_guard() {
     assert_eq!(s.players[ada].client.cellars()[&hollow], [(item, 20)]);
 
     let keys = s.players[ada].has("winding_key");
-    assert_eq!(press_at(&mut s, ada, post_at.plus(Pos::new(0, 600, 0))), (Use::Wind, vec![]));
+    assert_eq!(press_at(&mut s, ada, post_at.plus(Pos::new(0, 600, 0))), (Use::WindGuard, vec![]));
     until(&mut s, "a wound guard", &|s| s.players[ada].client.wound().contains(&post));
     assert_eq!(s.players[ada].has("winding_key"), keys - 1);
     assert_eq!(press_at(&mut s, ada, post_at.plus(Pos::new(0, 600, 0))).0, Use::Open);

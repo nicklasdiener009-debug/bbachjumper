@@ -362,7 +362,7 @@ fn a_base_catches_it_by_itself() {
     let e = g.w.players().get(eve).unwrap().pos;
     let mut post = EntityId(0);
     as_her(&mut g, eve, |g| {
-        g.conjure(&["guard_body", "gilt_brass"]);
+        g.conjure(&["guard_body", "bronze_bar"]);
         stock(g, &["snare"]);
         g.place("snare", e.x + 10_000, e.z, 0);
         post = g.place("clockwork_guard", e.x, e.z + 10_000, 0);
@@ -409,7 +409,7 @@ fn the_own_base_lets_it_pass_and_mates_pick_it_up() {
     let (mut g, _) = two(true, |_| {});
     let bo = g.join("Bo", 0);
     let a = g.pos();
-    g.conjure(&["guard_body", "gilt_brass"]);
+    g.conjure(&["guard_body", "bronze_bar"]);
     g.place("clockwork_guard", a.x + 3000, a.z + 3000, 0);
     g.act(ON);
     assert!(steer(&mut g, a.x + 1000, a.z + 3000, 10));
