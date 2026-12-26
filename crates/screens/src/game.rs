@@ -37,6 +37,9 @@ pub struct Standing {
     pub key_part_gone: bool,
     /// The guild whose craft it carries; empty for none.
     pub craft: String,
+    /// The region it stands in; empty where that isn't known.
+    pub country: String,
+    pub height_m: f64,
     /// How rich its vein is; 100 for everything that isn't an extractor.
     pub richness_pct: f64,
     pub on: bool,
@@ -66,6 +69,8 @@ impl Default for Standing {
             setup: Setup::default(),
             key_part_gone: false,
             craft: String::new(),
+            country: String::new(),
+            height_m: 0.0,
             richness_pct: 100.0,
             on: true,
             state: "working".to_owned(),

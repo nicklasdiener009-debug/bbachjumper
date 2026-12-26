@@ -76,6 +76,8 @@
 	"machine.paste": "Paste",
 	"machine.worked": "worked {n} of the last minute",
 	"machine.recipes": "Recipes, amounts a minute",
+	"machine.only_in": "Only in {region}",
+	"machine.only_above": "Only above {m} m",
 	"machine.turns": "Up to three in turn. Click one again to take it out.",
 	"machine.chosen": "Chosen",
 	"machine.recipe_tip": "Takes {inputs}.\nMakes {outputs}.",

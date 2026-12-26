@@ -400,3 +400,12 @@ item.game_pasties.description | Keep your footing and walk faster. Wounds take l
 item.road_hamper.description | Pie and tea for the road crews building the walls.
 item.ward_hamper.description | Bowls and sweet whey wrapped in linen for the infirmary.
 item.snare_lure.description | Sweet enough to draw hares. Supply a Stock Pen to run a trap line while you hunt.
+machine.weathering_yard.description | Racks, pits and pans where goods lie in the open until the land has done its work. Needs no force, but each good turns out right only in its own country.
+item.bog_oak.description | Oak that slept in the Tar Marsh. Black, and too stubborn to wear out.
+item.hone_stone.description | A fine-grained slab from the Iron Hills. Gears cut with it waste less steel.
+item.fullers_earth.description | Soft pale clay from Stonevale. It cleans and closes wool without alum.
+item.sun_linen.description | Linen bleached on the grass of Dyers' Meadow. It pulps almost by itself.
+item.knee_timber.description | Oak grown and set in a bend, as only the Greatwood has it. One piece does the work of three.
+item.cold_set_steel.description | Steel chilled in mountain water, 200 m up or higher. It bends far and always comes back.
+unlock.the_weathering_yard.lesson | A Weathering Yard needs no force, only the right place. Bog Oak ripens in the Tar Marsh, Hone Stone in the Iron Hills, Fuller's Earth in Stonevale, Sun Linen in Dyers' Meadow, Knee Timber in the Greatwood, and Cold-Set Steel above 200 m. What your land can't make, others can sell you.
+unlock.the_weathering_yard.task_1 | Build a Weathering Yard and choose a good that ripens where it stands.
