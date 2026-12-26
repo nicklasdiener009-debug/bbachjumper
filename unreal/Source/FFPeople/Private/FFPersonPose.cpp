@@ -1069,6 +1069,7 @@ namespace FFPerson
 	void PersonPose::Climb()
 	{
 		const float High = float(W.Y - W.RungsFrom);
+		MoveAll({0, 0, 0.09f}); // close to the ladder, or they would sit in the air
 		// Left and right take turns; a hand goes together with the foot of the other side.
 		const auto Limb = [&](float Above, int Odd)
 		{
@@ -1088,7 +1089,7 @@ namespace FFPerson
 			Now[A[Wrist]].R = (Now[A[LowerArm]].R * M.Rest[A[LowerArm]].R.Back() * M.Rest[A[Wrist]].R).Unit();
 			BendArm(Side, At);
 			const Place &FlatFoot = M.Rest[M.Leg[Side][Foot]], &FlatBall = M.Rest[M.Leg[Side][Ball]];
-			const Vec Sole = Limb(0.45f, 1 - Side) + Vec{Out * 0.11f, FlatBall.P.Y, 0};
+			const Vec Sole = Limb(0.27f, 1 - Side) + Vec{Out * 0.11f, FlatBall.P.Y, 0};
 			Goal G;
 			G.Ball = Here * Sole;
 			G.Ankle = Here * (Sole + FlatFoot.P - FlatBall.P);
