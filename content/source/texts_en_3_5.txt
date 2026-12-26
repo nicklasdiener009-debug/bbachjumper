@@ -477,6 +477,9 @@ unlock.the_portal.task_2 | Save up enough force, then build the World Portal.
 # ---- machines that came later
 machine.printing_house.description | Two presses under one roof. Paper, type and ink go in, and a great many words come out.
 machine.carving_shop.description | Chisels, saws and grinding wheels on one shaft. Cuts oak, marble, garnets and glass, and leaves dust.
+item.arm_hook.description | A head for the tool arm on your back. It throws a line and hauls you up after it.
+item.arm_claw.description | A head for the tool arm. It takes up a parcel, a chest, a sack or a friend who is down, and you walk slower with it.
+item.arm_drill.description | A head for the tool arm. In a raid it chews through doors, walls and chests, and everybody hears it.
 item.wire_cutters.description | Quiet hands cut a tripwire before it rings. Good for one night's work.
 item.soft_boots.description | Wool under leather. Geese hear a lot, but not these. Nor does a clockwork guard, from behind.
 item.grappling_hook.description | Over the wall instead of through it, and no bell rings. Good for one climb of up to nine metres, with empty arms.

@@ -48,6 +48,13 @@ pub(crate) struct Going {
     pub(crate) outlines: BTreeSet<EntityId>,
 }
 
+impl Going {
+    /// One building, with nothing joined to it.
+    pub(crate) fn only_one_block(&self) -> bool {
+        self.lines.is_empty() && self.blocks.len() == 1
+    }
+}
+
 const HOLLOW_HEART: &str = "hollow_heart";
 
 impl World {

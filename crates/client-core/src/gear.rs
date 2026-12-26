@@ -36,6 +36,8 @@ pub struct Kit {
     pub under: Vec<(u8, u32, u64)>,
     pub winding: Option<(u16, u64)>,
     pub arm: ArmSeen,
+    /// The head that was on the arm before this one.
+    pub arm_before: Option<ItemId>,
     pub book: Vec<(u8, (String, Mix))>,
     pub vats: Vec<VatSeen>,
     pub looks: Vec<GearLook>,
@@ -54,7 +56,12 @@ impl Kit {
             GearNews::Found { reactions } => self.found = reactions,
             GearNews::Under { list } => self.under = list,
             GearNews::Winding { piece } => self.winding = piece,
-            GearNews::Arm { arm } => self.arm = arm,
+            GearNews::Arm { arm } => {
+                if arm.head != self.arm.head {
+                    self.arm_before = self.arm.head;
+                }
+                self.arm = arm;
+            }
             GearNews::Recipes { book, vats } => (self.book, self.vats) = (book, vats),
         }
     }

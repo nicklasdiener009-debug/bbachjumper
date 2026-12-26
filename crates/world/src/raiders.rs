@@ -483,6 +483,11 @@ impl World {
 
     /// One blow against a wall, floor, door or gate of the raided team.
     pub(crate) fn strike_wall(&mut self, who: Who, wall: EntityId) -> Result<(), Refusal> {
+        self.strike_wall_with(who, wall, 100)
+    }
+
+    /// The same with a blow of `pct` percent of the harm, as the drill of the tool arm does it.
+    pub(crate) fn strike_wall_with(&mut self, who: Who, wall: EntityId, pct: u64) -> Result<(), Refusal> {
         let built = self.building.get(wall).ok_or(Refusal::NoSuchThing {})?;
         let owner = built.team;
         let Shape::Block { kind: BuildKind::Structure { id }, .. } = built.shape else {
@@ -499,7 +504,9 @@ impl World {
         let state = self.wall_state(wall, owner, id).ok_or(Refusal::NoSuchThing {})?;
         let now = self.tick();
         let hours = &mut self.hours;
-        let blow = hours.raids.strike_wall(&hours.rules, now, who.id, wall, owner, state)?;
+        let mut rules = hours.rules.clone();
+        rules.ram = rules.ram.map(|harm| harm * pct / 100);
+        let blow = hours.raids.strike_wall(&rules, now, who.id, wall, owner, state)?;
         if blow.first {
             self.tell_team(owner, Event::WallAttacked { structure: wall });
         }

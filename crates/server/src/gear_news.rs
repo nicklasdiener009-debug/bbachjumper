@@ -145,15 +145,14 @@ fn look_of(world: &World, id: PlayerId) -> Option<GearLook> {
         .collect();
     let kit = world.fights().kit(id);
     let arm = kit.and_then(|k| k.arm.head);
-    // only the hook says by itself where it is; the rest is for `kit/arm.rs` to tell
-    let hook = kit.and_then(|k| k.arm.hook);
+    let (arm_does, arm_at, arm_goods) = world.arm_shown(id);
     let special = |p: &PieceLook| p.place > 3 || p.lost > 0 || p.whole < 3 || (p.shape, p.cloth, p.dye) != (0, 0, 0);
     (arm.is_some() || pieces.iter().any(special)).then(|| GearLook {
         player: id,
         pieces,
         arm,
-        arm_does: if hook.is_some() { 2 } else { 0 },
-        arm_at: hook.unwrap_or_default(),
-        arm_goods: None,
+        arm_does,
+        arm_at,
+        arm_goods,
     })
 }

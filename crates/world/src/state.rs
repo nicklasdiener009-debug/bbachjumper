@@ -768,6 +768,8 @@ impl World {
         self.carts.inside().into_iter().for_each(|(item, n)| add(item, n, &[], &[]));
         self.parcels.values().flat_map(|p| &p.items).for_each(|(item, n)| add(*item, (*n).into(), &[], &[]));
         self.drifts.iter().for_each(|d| add(d.item, d.amount.into(), &[], &[]));
+        let arms = self.fights.kits.of.values().flat_map(|k| k.arm.goods());
+        arms.for_each(|(item, n)| add(item, n, &[], &[]));
         self.outlines.values().flat_map(|o| &o.fitted).for_each(|(item, n)| add(*item, (*n).into(), &[], &[]));
         self.factory.inside().into_iter().for_each(|(item, n)| add(item, n, &[], &[]));
         self.loot().for_each(|(item, n)| add(item, n, &[], &[]));

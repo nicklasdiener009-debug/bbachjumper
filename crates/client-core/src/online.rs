@@ -801,6 +801,7 @@ impl Online {
                     self.fights.tune(*tuned);
                 }
                 view.kit.hear(news);
+                view.walker.knack = view.own_knack();
             }
             ServerMessage::GearSight { sight } => view.kit.see(sight),
             ServerMessage::Party { ready, why, open } => view.party = Some(Party { ready, why, open }),

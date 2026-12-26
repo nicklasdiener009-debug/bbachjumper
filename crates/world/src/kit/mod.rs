@@ -113,6 +113,7 @@ impl Fights {
             *kit != Kit::default()
                 && kit.now >> WHILES.len() == 0
                 && kit.walked <= step
+                && kit.arm.sound(longest)
                 && kit.rests.values().all(|until| *until <= longest)
                 && kit.under.iter().all(|u| u.until <= longest && Does::from_number(u.does).is_some())
                 && kit.on.iter().all(|(place, tag)| {

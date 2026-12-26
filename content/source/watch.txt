@@ -484,6 +484,9 @@ machine.millpond_wheel | drive | The pond rises behind its gate. When force runs
 machine.weight_tower | drive | Spare force winds a huge stone up the tower, and it sinks again when force is short.
 wire_cutters | fit | Two steel jaws are laid crosswise, a pin goes through and a spring pushes them open.
 soft_boots | cut | Leather is cut to a sole, wool goes round it and a needle runs along the edge.
+arm_hook | fit | A grappling claw is set on a jointed arm, its line wound onto a drum that two gears drive.
+arm_claw | fit | Four steel fingers are hinged to a wrist, and a short chain pulls them shut.
+arm_drill | fit | A twisted steel bit is seated in a geared collar and a spring is wound tight behind it.
 grappling_hook | fit | Three steel bars are bent to claws and bound into one shank, and a tarred rope is knotted through its eye.
 clapper_felt | stir | Loose wool turns in hot water until it clings together, and thick grey felt is lifted out.
 smoke_pot | fit | Pitch and lampblack are poured into a jar, a cloth is tied over it and a wick pushed through.

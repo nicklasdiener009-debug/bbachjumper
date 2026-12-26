@@ -112,6 +112,7 @@ impl World {
         for (player, k) in paces {
             self.players.set_pace(player, Pace { walk: k.walk_pct, hand: k.hand_pct, gather: k.gather_pct });
         }
+        self.claw_holders().into_iter().for_each(|player| self.arm_pace(player));
     }
 
     /// The players here who tend others faster than usual, by how much.

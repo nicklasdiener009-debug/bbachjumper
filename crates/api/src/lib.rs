@@ -26,6 +26,10 @@ pub use trip::{Arrival, Size, TripId};
 pub const LONGEST_NAME: usize = 24;
 /// The clockwork guard of a base that has stepped off is told of as a player with this number plus that of its post.
 pub const BASE_GUARDS: u32 = 3 << 30;
+/// What the claw of the tool arm carries is named by this plus its player, when it is a fallen mate.
+pub const CARRIED_MATES: u32 = 1 << 28;
+/// What lies dropped on an expedition is numbered from here on.
+pub const PILES: u32 = 1 << 31;
 /// From here up to `BASE_GUARDS` are the strays: clockwork guards that walk the home world at night.
 pub const STRAYS: u32 = 5 << 29;
 /// Who struck or came, when it was a wild beast: this plus its kind (1 a boar, 3 a wolf).
