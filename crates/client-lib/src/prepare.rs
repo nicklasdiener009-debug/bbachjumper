@@ -94,7 +94,10 @@ impl Work<'_> {
         } else {
             return Err("it is no build, line, recipe, put, go, stand, outline or logs".into());
         };
+        let before: Vec<EntityId> = self.client.vehicles().iter().map(|v| v.entity).collect();
         let built = self.send(command)?;
+        // What moves about is no building, so nothing is told of it: it is the one that is new.
+        let built = built.or_else(|| self.client.vehicles().iter().map(|v| v.entity).find(|e| !before.contains(e)));
         if let (Some(name), Some(entity)) = (step["as"].as_str(), built) {
             self.names.insert(name.to_owned(), entity);
         }
