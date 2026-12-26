@@ -316,9 +316,20 @@ mod here {
         at_war_with(names, |_| {})
     }
     fn at_war_with(names: &[(&str, u16)], more: impl FnOnce(&mut Content)) -> (Game, Vec<PlayerId>) {
-        at_war_on(names, more, with_a_third_home)
+        at_war_on(names, more, |_| {})
     }
     fn at_war_on(
+        names: &[(&str, u16)],
+        more: impl FnOnce(&mut Content),
+        land: impl FnOnce(&mut Pack),
+    ) -> (Game, Vec<PlayerId>) {
+        at_war_over(names, more, |c| {
+            let mut pack = Pack::read(&with_a_third_home(c).to_pack()).unwrap();
+            land(&mut pack);
+            Map::new(c, pack).unwrap()
+        })
+    }
+    fn at_war_over(
         names: &[(&str, u16)],
         more: impl FnOnce(&mut Content),
         map: impl FnOnce(&Content) -> Map,
@@ -436,7 +447,7 @@ mod here {
             c.recipes[usize::from(recipe.0)].ticks = 40_000;
             c.balance.insert("noise_every_seconds".into(), 1);
         };
-        at_war_on(&[("Eve", 1), ("Cid", 2)], loud, with_free_land)
+        at_war_over(&[("Eve", 1), ("Cid", 2)], loud, with_free_land)
     }
     /// The player builds a clamp there and sets it to work.
     fn noisy_clamp(g: &mut Game, player: PlayerId, x: i32, z: i32) {
@@ -826,6 +837,62 @@ mod here {
         assert_eq!(count(&g, zed, "plank"), stack * 45);
         loaded(&g.w, &g.w.sections()).unwrap();
         g.assert_balanced();
+    }
+
+    /// A broken Mill Dam holds nothing until it stands again, and both teams hear of it. While its team is raided
+    /// it can be opened but not closed further.
+    #[test]
+    fn a_raider_breaks_a_mill_dam() {
+        let river = |pack: &mut Pack| {
+            let c = easy_content(true);
+            let a = Map::new(&c, pack.clone()).unwrap().start(TeamId(0));
+            let level = a.y / 10 + 100;
+            pack.land
+                .set_water(|x, z| ((z - a.z - 10_000).abs() <= 10_000 && (x - a.x).abs() <= 30_000).then_some(level));
+        };
+        let (mut g, all) = at_war_on(&[("Eve", 1)], |_| {}, river);
+        let eve = all[1];
+        g.conjure(&["timber_frame", "cog_wheel", "iron_axle", "brick", "cut_stone"]);
+        let a = home(&g, 0);
+        let dam = g.place("mill_dam", a.x - 6000, a.z + 8000, 0);
+        let wheel = g.place("water_wheel", a.x + 4000, a.z + 8000, 0);
+        let at = g.pos().x;
+        g.walk(at, a.z);
+        g.walk(a.x - 6000, a.z);
+        g.walk(a.x - 6000, a.z + 3000);
+        g.act(PlayerCommand::Sluice { dam, held: 50 });
+        let water = |g: &Game| g.w.factory().water(g.w.content(), wheel).unwrap();
+        seconds(&mut g, 2);
+        assert_eq!(water(&g), 130, "in its pond");
+
+        begin(&mut g, &all);
+        let set = |held| PlayerCommand::Sluice { dam, held };
+        assert_eq!(g.attempt(set(75)), Err(Refusal::Busy {}), "not closed while raided");
+        g.act(set(40));
+        go(&mut g, eve, a.x - 6000, a.z + 3000);
+        g.w.take_events();
+        let mut heard = vec![];
+        for _ in 0..500 {
+            if g.w.raids().is_broken(dam) {
+                break;
+            }
+            g.try_as(eve, PlayerCommand::Damage { structure: dam }).unwrap();
+            heard.extend(told(&mut g));
+            seconds(&mut g, 1);
+        }
+        let broken = Event::Dam { dam, owner: TeamId(0), sign: DamSign::Broken {} };
+        assert_eq!(heard.iter().filter(|e| e.1 == broken).map(|e| e.0).collect::<Vec<_>>(), [0, 1]);
+        seconds(&mut g, 2);
+        assert_eq!((water(&g), g.w.dam_holds(dam)), (100, 0));
+        assert_eq!(g.attempt(set(20)), Err(Refusal::NotPossibleHere {}), "broken");
+        g.assert_balanced();
+        g.w = loaded(&g.w, &g.w.sections()).unwrap();
+        seconds(&mut g, 2);
+        assert_eq!(water(&g), 100);
+        let b = home(&g, 1);
+        go(&mut g, eve, b.x, b.z);
+        seconds(&mut g, 700);
+        assert_eq!((water(&g), g.w.dam_holds(dam)), (124, 40), "it stands again and holds what it held");
     }
 
     /// Eve breaks a wall, fills her sack and walks home with it.

@@ -11,7 +11,12 @@ pub use command::{
     crest_of, Axis, BuildKind, Command, Deeds, GearCode, Look, Marked, Piece, PlayerCommand, QuarterTurn, RaidSide,
     Refusal, ServerCommand, CRESTS, MARK_KINDS, MOST_MARKS, OWN_MAKER,
 };
-pub use event::{Audience, Event, HoundSign, RaiseSign, VeinSign};
+/// The structure that holds a river back, see `PlayerCommand::Sluice`; its sluice is set in steps of so many
+/// percent.
+pub const MILL_DAM: &str = "mill_dam";
+pub const SLUICE_STEP: u8 = 5;
+
+pub use event::{Audience, DamSign, Event, HoundSign, RaiseSign, VeinSign};
 pub use ff_content::{Guild, Trade};
 pub use site::{
     Barter, Deposit, Filter, PortRef, RouteStop, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, TILL_FULL,
@@ -131,6 +136,7 @@ mod tests {
             (PlayerCommand::Put { entity: EntityId(1), item: ItemId(2), amount: 3 }, &[8, 1, 2, 3]),
             (PlayerCommand::Mine { deposit: DepositId(4) }, &[9, 4]),
             (PlayerCommand::Quench { fire: EntityId(5) }, &[85, 5]),
+            (PlayerCommand::Sluice { dam: EntityId(5), held: 75 }, &[95, 5, 75]),
             (PlayerCommand::Raise { outline: EntityId(5) }, &[88, 5]),
             (PlayerCommand::Chop { at: Pos::new(1, 0, -1) }, &[83, 2, 0, 1]),
             (PlayerCommand::CraftByHand { recipe: RecipeId(4), times: 5 }, &[10, 4, 5]),
@@ -258,7 +264,7 @@ mod tests {
         golden(cases);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (94, 94), (96, 96), (100, 100), (103, 103)],
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (94, 96), (100, 100), (103, 103)],
         );
         golden(vec![
             (
@@ -435,6 +441,7 @@ mod tests {
             (Event::ContestWon { team: TeamId(3), item: ItemId(3), prize: Some(UnlockId(7)) }, &[128, 3, 3, 1, 7]),
             (Event::FloodRises { part: 1, seconds: 60 }, &[109, 1, 60]),
             (Event::Vein { entity, sign: VeinSign::Rings { metres: 7 } }, &[104, 172, 2, 5, 7]),
+            (Event::Dam { dam: entity, owner: TeamId(3), sign: DamSign::Drier { lost: 30 } }, &[115, 172, 2, 3, 4, 30]),
             (Event::Danger { level: 2, hunted: true }, &[87, 2, 1]),
             (Event::Ranked { branch: 1, rank: 2 }, &[101, 1, 2]),
             (
@@ -456,9 +463,10 @@ mod tests {
             (Event::CallAnswered { kind: 1, team: TeamId(3) }, &[82, 1, 3]),
             (Event::CallOver { kind: 1 }, &[83, 1]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (116, 116), (119, 119), (126, 128)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (115, 116), (119, 119), (126, 128)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
+        tags::<DamSign>(4);
         tags::<RaiseSign>(4);
         tags::<HoundSign>(4);
         golden(vec![
@@ -542,6 +550,7 @@ mod tests {
             (SiteChange::Refit { entity, kind: MachineId(5) }, &[19, 172, 2, 5]),
             (SiteChange::Craft { entity, guild: Some(Guild::Weavers {}) }, &[20, 172, 2, 1, 2]),
             (SiteChange::Aid { entity, speed: 10, force: 0 }, &[23, 172, 2, 10, 0]),
+            (SiteChange::Flow { entity, percent: 145 }, &[31, 172, 2, 145, 1]),
             (
                 SiteChange::Split {
                     entity,
@@ -557,7 +566,7 @@ mod tests {
                 &[21, 172, 2, 4, 5, 0, 1, 6, 7, 8, 9],
             ),
         ]);
-        tags_with::<SiteChange>(23, &[(28, 30), (32, 32)]);
+        tags_with::<SiteChange>(23, &[(28, 32)]);
         tags::<Filter>(6);
     }
 

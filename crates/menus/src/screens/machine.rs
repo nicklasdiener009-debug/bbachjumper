@@ -146,6 +146,14 @@ impl Machine {
             }
         };
         say(self.state(ui, kit, &a, cut_top(&mut room, 74.0)));
+        if !a["river"].is_null() {
+            let lines = river(&kit.words, &a["river"]);
+            let place = cut_top(&mut room, 24.0 * lines.len() as f32 + 8.0);
+            for (n, (words, colour)) in lines.iter().enumerate() {
+                let at = place.min + vec2(0.0, 24.0 * n as f32);
+                kit.write_in(ui.painter(), at, place.width(), words, BODY, *colour, Weight::Regular);
+            }
+        }
         if let Some(slot) = self.picking.clone() {
             say(self.picker(ui, kit, &a, &slot, room));
             return next;
@@ -1125,6 +1133,21 @@ impl Machine {
 }
 
 /// One line of the market with its two buttons. Returns how much to sell or buy.
+/// What the river gives a water wheel, and by whose dams.
+fn river(w: &crate::words::Words, river: &Value) -> Vec<(String, Color32)> {
+    let n = |v: &Value| w.number(num(v), 0);
+    let percent = num(&river["percent"]);
+    let colour = if percent < 90.0 { BAD } else { TEXT };
+    let mut all = vec![(w.with("machine.river", &[("n", &n(&river["percent"]))]), colour)];
+    for dam in list(&river["dams"]) {
+        let kind = if dam["helps"] == true { "machine.river.helps" } else { "machine.river.takes" };
+        let key = if dam["own"] == true { format!("{kind}_own") } else { kind.to_owned() };
+        let team = num(&dam["team"]).to_string();
+        all.push((w.with(&key, &[("team", &team), ("n", &n(&dam["percent"]))]), SOFT));
+    }
+    all
+}
+
 fn deal(ui: &mut Ui, kit: &Kit, side: &str, row: &Value, coins: f64) -> Option<f64> {
     let item = text_of(&row["item"]);
     let name = kit.words.name("item", item);
@@ -1410,4 +1433,27 @@ fn effects(kit: &Kit, effects: &Value) -> (Vec<String>, Vec<String>) {
         good.push(gift);
     }
     (good, bad)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::river;
+    use crate::words::Words;
+    use serde_json::json;
+
+    #[test]
+    fn a_wheel_tells_what_the_river_gives_it_and_why() {
+        let w = Words::new(json!({"texts": {}}));
+        let said = |v| river(&w, &v).into_iter().map(|l| l.0).collect::<Vec<_>>();
+        assert_eq!(said(json!({"percent": 100, "dams": []})), ["The river gives 100% here"]);
+        let dams = json!([{"team": 1, "own": false, "helps": false, "percent": 60}, {"team": 0, "own": true, "helps": true, "percent": 30}]);
+        assert_eq!(
+            said(json!({"percent": 52, "dams": dams})),
+            [
+                "The river gives 52% here",
+                "Team 1's dam upstream holds back 60%",
+                "It stands in the pond of your dam: 30% more"
+            ]
+        );
+    }
 }

@@ -4,6 +4,7 @@ use crate::onto;
 use crate::route::{route, End, Route};
 use crate::scene::{body_of, mm, real};
 use crate::section::{End as RunEnd, Part, Run, Section, Setting, MOST_PIECES};
+use crate::snap::{form, foundation, snap, Form};
 use crate::{Hit, Scene, Socket, Thing, What};
 use ff_api::{Box3, BuildKind, EntityId, Ground, PlayerCommand, PortRef, QuarterTurn};
 use ff_base::Pos;
@@ -124,30 +125,6 @@ pub struct Look {
     pub way: [f64; 3],
     /// `None` when there is only sky.
     pub hit: Option<Hit>,
-}
-
-/// How a building piece joins others.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Form {
-    Slab,
-    Wall,
-    Stairs,
-    Other,
-}
-
-/// Read from the shape, because the loaded content does not keep the kind of a structure.
-fn form(content: &Content, kind: &BuildKind) -> Option<Form> {
-    let BuildKind::Structure { id } = kind else { return None };
-    let s = content.structure(*id)?;
-    Some(if s.id.contains("stairs") {
-        Form::Stairs
-    } else if s.size.y <= 500 && s.size.x.min(s.size.z) >= 1000 {
-        Form::Slab
-    } else if s.size.y.min(s.size.x.max(s.size.z)) >= 2 * s.size.x.min(s.size.z) {
-        Form::Wall
-    } else {
-        Form::Other
-    })
 }
 
 #[derive(Default)]
@@ -349,7 +326,9 @@ impl Tool {
             self.row = look.hit.map(|h| (*pos, h.point));
             return self.row.is_some();
         }
-        if let Ghost::Block { kind, places, .. } = &proposal.ghost {
+        if let Ghost::Block { kind, places, turn, .. } = &proposal.ghost {
+            // A row goes on the way its first piece was turned by what it joined.
+            self.turn = *turn;
             if matches!(kind, BuildKind::Vehicle { .. }) {
                 return false;
             }
@@ -559,7 +538,8 @@ impl Tool {
                             let (l, h) = (b.low, b.high);
                             [(l.x, l.z), (l.x, h.z), (h.x, l.z), (h.x, h.z), (middle.x, middle.z)]
                         });
-                        self.on_land(corners.map(|(x, z)| ground.height(x, z)).max()?)
+                        let y = hit.point[1] as i32;
+                        self.on_land(corners.map(|(x, z)| ground.floor(Pos::new(x, y, z))).max()?)
                     }
                 };
                 Pos::new(x, floor + self.lift_mm, z)
@@ -796,9 +776,12 @@ impl Tool {
                 }
             }
         }
-        if let Some(place) = self.joined(content, look, &hit, target, kind, size) {
+        // With the fine grid the player places by hand, and nothing pulls the piece away.
+        if let Some((place, turn)) = (!self.fine).then(|| snap(content, scene, look, &hit, kind, self.turn)).flatten() {
             let pos = place.plus(Pos::new(0, self.lift_mm, 0));
-            return Some(self.placed(kind, vec![pos], size));
+            let mut new = self.placed(kind, vec![pos], size);
+            new.turned(turn);
+            return Some(new);
         }
         let x = exact[0].unwrap_or_else(|| self.snap_middle(at[0], wide));
         let z = exact[1].unwrap_or_else(|| self.snap_middle(at[2], deep));
@@ -806,10 +789,13 @@ impl Tool {
             let mut top = i32::MIN;
             for i in 0..=4 {
                 for k in 0..=4 {
-                    top = top.max(ground.height(x - wide / 2 + wide / 4 * i, z - deep / 2 + deep / 4 * k));
+                    let at = Pos::new(x - wide / 2 + wide / 4 * i, hit.point[1] as i32, z - deep / 2 + deep / 4 * k);
+                    top = top.max(ground.floor(at));
                 }
             }
-            self.on_land(top)
+            // A foundation sits half in the land, so that the next ones reach into a rise.
+            let sunk = if foundation(content, kind) { size.y / 2 } else { 0 };
+            self.on_land(top) - sunk
         });
         let pos = Pos::new(x, floor + self.lift_mm, z);
         Some(self.placed(kind, vec![pos], size))
@@ -821,57 +807,6 @@ impl Tool {
         let commands = places.iter().map(place).collect();
         let ghost = Ghost::Block { kind: kind.clone(), places, turn: self.turn, size };
         Proposal { set: self.like.clone(), ..Proposal::new(ghost, commands) }
-    }
-
-    /// Floors join what carries them: the top of stairs, the top of a wall, or the edge of
-    /// another floor that is closest to the look. So a storey needs no counting of heights.
-    fn joined(
-        &self,
-        content: &Content,
-        look: &Look,
-        hit: &Hit,
-        target: Option<&Thing>,
-        kind: &BuildKind,
-        size: Pos,
-    ) -> Option<Pos> {
-        let Some(Thing { what: What::Block { kind: other, pos, turn }, bounds, .. }) = target else { return None };
-        if form(content, kind)? != Form::Slab {
-            return None;
-        }
-        let (wide, deep) = if self.turn.is_multiple_of(2) { (size.x, size.z) } else { (size.z, size.x) };
-        let (side, point) = (hit.side, mm(hit.point));
-        let (low, high) = (bounds.low, bounds.high);
-        match form(content, other)? {
-            Form::Stairs => {
-                let (theirs, _) = body_of(content, other)?;
-                let up = Pos::new(0, 0, 1).quarter_turns(*turn);
-                let far = theirs.z / 2 + if up.x == 0 { deep } else { wide } / 2;
-                Some(pos.plus(Pos::new(up.x * far, theirs.y, up.z * far)))
-            }
-            // It rests on the wall and reaches to the side the player looks from.
-            Form::Wall if side.y > 0 || point.y > low.y + (high.y - low.y) / 2 => {
-                let middle = Pos::new(low.x + (high.x - low.x) / 2, high.y, low.z + (high.z - low.z) / 2);
-                let toward = |from: f64, to: i32| if from < f64::from(to) { -1 } else { 1 };
-                Some(if high.x - low.x < high.z - low.z {
-                    let s = toward(look.eye[0], middle.x);
-                    Pos { x: middle.x - s * (high.x - low.x) / 2 + s * wide / 2, ..middle }
-                } else {
-                    let s = toward(look.eye[2], middle.z);
-                    Pos { z: middle.z - s * (high.z - low.z) / 2 + s * deep / 2, ..middle }
-                })
-            }
-            Form::Slab if side.y != 0 => {
-                let (x, z) = (point.x - pos.x, point.z - pos.z);
-                let (half_x, half_z) = ((high.x - low.x) / 2, (high.z - low.z) / 2);
-                let along_x = i64::from(x.abs()) * i64::from(half_z) > i64::from(z.abs()) * i64::from(half_x);
-                Some(if along_x {
-                    pos.plus(Pos::new(x.signum() * (half_x + wide / 2), 0, 0))
-                } else {
-                    pos.plus(Pos::new(0, 0, if z < 0 { -1 } else { 1 } * (half_z + deep / 2)))
-                })
-            }
-            _ => None,
-        }
     }
 
     fn line(&self, content: &Content, scene: &Scene, look: &Look, kind: TransportId) -> Option<Proposal> {

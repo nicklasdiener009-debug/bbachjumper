@@ -46,7 +46,7 @@ fn forty_riders_under_a_quarter_of_a_millisecond() {
     let steps = 3000;
     for step in 0..steps {
         let turn = (step * 50) as u16;
-        let reins = Reins { right: 0, forward: 127, turn, sprint: true, pct: 100 };
+        let reins = Reins { right: 0, forward: 127, turn, sprint: true, climb: 0, pct: 100 };
         animals.step(&c, step, &|_| Some(reins), &land, &land);
     }
     let each = start.elapsed() / steps as u32;

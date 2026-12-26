@@ -261,6 +261,7 @@ impl Offline {
             | PlayerCommand::Repair { .. }
             | PlayerCommand::Quench { .. }
             | PlayerCommand::Release { .. }
+            | PlayerCommand::Sluice { .. }
             | PlayerCommand::Raise { .. }
             | PlayerCommand::UseHomingStone {}
             // Nor is there anybody to fight.
@@ -306,6 +307,7 @@ impl Offline {
         );
         for outcome in outcomes {
             view.notes.push(Note::Event(match outcome {
+                Outcome::Burnt { .. } => continue,
                 Outcome::Down { entity, rider } => {
                     if let Some((_, pos)) = rider {
                         view.walker.put(pos);
@@ -339,12 +341,19 @@ impl Offline {
                 let done = animals.mount(entity, who, &|_| true, &*land, &(&*land, &view.building));
                 if let (Ok(_), Some(m)) = (&done, animals.get(entity)) {
                     view.walker.put(m.pos);
-                    let limits = animals.limits(&c, m.kind).paced(animals.traits(entity).pace);
+                    let mut limits = animals.limits(&c, m.kind).paced(animals.traits(entity).pace);
+                    let carried: Vec<_> = m.luggage.items().collect();
+                    if ff_animals::cold(&c, m.kind, &carried) {
+                        limits = limits.cold();
+                    }
                     view.walker.riding = Some(Riding { entity, gait: m.gait, limits, seat: None });
                 }
                 done.map(|_| ())
             }
             PlayerCommand::Dismount {} => {
+                if animals.aloft(&c, me, &*land, &(&*land, &view.building)) {
+                    return Some(Err(Refusal::NotPossibleHere {}));
+                }
                 animals.dismount(me, &*land, &(&*land, &view.building)).map(|pos| view.walker.put(pos))
             }
             PlayerCommand::Take { entity, item, amount } => {

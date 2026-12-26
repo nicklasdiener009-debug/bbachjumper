@@ -112,7 +112,7 @@ impl World {
         for n in 1..=long / 250 {
             let part = n * 250 * (1 << 20) / long;
             let p = along(eye, far, part);
-            if p.y <= self.map.height(p.x, p.z) {
+            if p.y <= self.map.floor(p) {
                 met = Some(met.map_or(part, |m| m.min(part)));
                 break;
             }
@@ -120,7 +120,7 @@ impl World {
         let end = met.map_or(1 << 20, |m| (m - BACK_MM * (1 << 20) / long).max(0));
         let at = along(eye, far, end);
         // from there straight down to what is under it
-        let ground = self.map.height(at.x, at.z);
+        let ground = self.map.floor(at);
         let low = Pos::new(at.x, ground.min(at.y), at.z);
         let (floor, _) = self.first_met(by, at, low);
         floor.map_or(low, |part| along(at, low, part))

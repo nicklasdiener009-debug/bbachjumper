@@ -11,13 +11,15 @@ use ff_building::Built;
 use ff_content::ItemId;
 use ff_players::Player;
 use ff_protocol::{
-    Answer, Answered, Body, BodyNews, CallSeen, CartSeen, ClockNews, Delivery, DriftSeen, Fallen, FindSeen, FolkNews,
-    GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving,
-    NoiseSeen, Numbered, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot,
-    RaidNews, RaidReport, RaidSight, Ride, RouteSeen, ServerMessage, Shape, TeamNews, TeamShare, VillageGood,
-    VillageNews, WallStoreSeen, BUILT_SQUARE_M, FALLEN_MM, MOST_BUILT_SQUARES, MOST_CHESTS, MOST_DRIFTS, MOST_FALLEN,
-    MOST_GAME, MOST_IN_POCKET, MOST_NOISES, MOST_STORES,
+    Answer, Answered, Body, BodyNews, CallSeen, CartSeen, ClockNews, DamSeen, DamTouch, Delivery, DriftSeen, Fallen,
+    FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace,
+    MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed,
+    RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, Ride, RouteSeen, ServerMessage, Shape, TeamNews, TeamShare,
+    VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, FALLEN_MM, MOST_BUILT_SQUARES, MOST_CHESTS,
+    MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_NOISES, MOST_STORES, MOST_TOUCHES,
+    MOST_WHEELS,
 };
+use ff_world::Touch;
 use ff_world::World;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -211,6 +213,8 @@ pub struct Guest {
     outlines: BTreeMap<EntityId, OutlineSeen>,
     /// The logs of its team in the rivers, as it was told.
     drifts: Vec<DriftSeen>,
+    /// The Mill Dams and the wheels they touch, as it was told.
+    dams: (Vec<DamSeen>, Vec<WheelSeen>),
     noises: Vec<NoiseSeen>,
     /// Its team's carts and routes have been told, so from now on only what is new.
     knows_carts: bool,
@@ -551,6 +555,7 @@ impl Guest {
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
             drifts: Vec::new(),
+            dams: Default::default(),
             noises: Vec::new(),
             knows_carts: false,
             offers: Vec::new(),
@@ -614,7 +619,9 @@ impl Guest {
         let counts = match &self.waiting.front()?.1.command {
             PlayerCommand::SetRoute { .. } => ROUTE_COUNTS_AS,
             // So does what looks for the way of a river.
-            PlayerCommand::CallHorse {} | PlayerCommand::Release { .. } => CALL_COUNTS_AS,
+            PlayerCommand::CallHorse {} | PlayerCommand::Release { .. } | PlayerCommand::Sluice { .. } => {
+                CALL_COUNTS_AS
+            }
             // Each thing counts. More than the allowance ever holds could never be done.
             PlayerCommand::RemoveMany { entities } => (entities.iter().count() as u64).min(MOST_AT_ONCE),
             _ => 1,
@@ -756,6 +763,7 @@ impl Guest {
         self.look_at_parcels(game, me, &mut out);
         self.look_at_outlines(game, me, &mut out);
         self.look_at_drifts(game, &mut out);
+        self.look_at_dams(game, me, turn, &mut out);
         self.look_at_noises(game, &mut out);
         self.look_at_carts(game, me, news, tick, &mut out);
         self.look_at_offers(game, &mut out);
@@ -1146,6 +1154,44 @@ impl Guest {
         if own != self.drifts {
             out.push(ServerMessage::Drifts { list: own.clone() });
             self.drifts = own;
+        }
+    }
+
+    /// The Mill Dams it may know of, and what they do to the wheels of its team. Never anything of the wheels of
+    /// another team. The wheels are looked at again when a dam changes, and now and then.
+    fn look_at_dams(&mut self, game: &Game, me: &Player, turn: bool, out: &mut Vec<ServerMessage>) {
+        let world = &game.world;
+        let all = world.dam_views();
+        if all.is_empty() && self.dams == Default::default() {
+            return;
+        }
+        let touched: BTreeSet<EntityId> = self.dams.1.iter().flat_map(|w| w.by.iter().map(|t| t.dam)).collect();
+        let seen =
+            |d: &&ff_world::DamView| d.team == self.team || touched.contains(&d.dam) || self.sees(me, d.team, d.pos, 0);
+        let dams: Vec<DamSeen> = all
+            .iter()
+            .filter(seen)
+            .take(MOST_DAMS)
+            .map(|d| DamSeen { dam: d.dam, team: d.team, held: d.held, forced_until: d.forced_until })
+            .collect();
+        let wheels = if turn || dams != self.dams.0 {
+            let wheel = |(wheel, percent, on): (EntityId, u8, Vec<(EntityId, TeamId, Touch)>)| {
+                let touch = |(dam, team, touch): (EntityId, TeamId, Touch)| match touch {
+                    Touch::Takes(percent) => DamTouch { dam, team, helps: false, percent },
+                    Touch::Helps(percent) => DamTouch { dam, team, helps: true, percent },
+                };
+                let mut by: Vec<DamTouch> = on.into_iter().map(touch).collect();
+                by.sort_by_key(|t| (std::cmp::Reverse(t.percent), t.dam));
+                by.truncate(MOST_TOUCHES);
+                WheelSeen { wheel, percent, by }
+            };
+            world.touched_wheels(self.team).into_iter().take(MOST_WHEELS).map(wheel).collect()
+        } else {
+            self.dams.1.clone()
+        };
+        if (&dams, &wheels) != (&self.dams.0, &self.dams.1) {
+            out.push(ServerMessage::Dams { dams: dams.clone(), wheels: wheels.clone() });
+            self.dams = (dams, wheels);
         }
     }
 
@@ -1822,7 +1868,7 @@ mod tests {
         let (mut rng, mut news) = (ff_base::Rng::new(9, "doings"), News::default());
         let start = game.world.map().start(TeamId(0));
         let solid = |r| c.item(c.resource(r).unwrap().item).unwrap().form == ff_content::Form::Solid;
-        let ores = game.world.map().deposits().filter(|(_, d)| solid(d.resource)).map(|(id, d)| (id, d.pos));
+        let ores = game.world.map().surface_deposits().filter(|(_, d)| solid(d.resource)).map(|(id, d)| (id, d.pos));
         let ore = ores.min_by_key(|(_, p)| p.distance2(start)).unwrap();
         // Teams 0 and 2 start at the same site.
         let names = [("Ada", 0), ("Bob", 0), ("Cat", 0), ("Eve", 2), ("Fay", 2), ("Gus", 2)];

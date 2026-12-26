@@ -263,7 +263,7 @@ class StandIns(unittest.TestCase):
 
     def test_horses_and_carts_have_moving_parts(self):
         movers = standin.movers(self.data)
-        self.assertEqual({"riding_horse", "cargo_rope", "cart", "rail_cart", "boat", "skiff"}, set(movers))
+        self.assertEqual({"riding_horse", "cargo_rope", "cart", "rail_cart", "boat", "skiff", "steam_wagon", "airship"}, set(movers))
         for name in ("riding_horse", "cargo_rope", "cart"):
             for level in self.pieces[name][0]:
                 kinds = {int(uv[1]) for m in level.values() for uv in m["uv"][4]}

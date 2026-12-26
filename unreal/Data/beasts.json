@@ -1,0 +1,7 @@
+{
+	"about": "The wild animals as a player meets them, to film in the game itself: make.py play --script=unreal/Data/beasts.json --out=FOLDER --screens. Walks up to the nearest one, again and again.",
+	"seconds": 62,
+	"do": [
+		{ "at": 1, "for": 58, "to_beast": true }
+	]
+}

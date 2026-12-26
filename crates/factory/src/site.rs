@@ -6,7 +6,7 @@ use crate::look::rules;
 use crate::node::{
     boosts, craft, effects, fastest, fits, needed, Aid, Clutch, Engine, Feed, Floor, Grade, Job, Junction, Kind,
     Leaving, Node, Part, Pump, Run, Slots, Store, Tank, Tower, Turn, What, Works, MOST_EXITS, MOST_RANK, MOST_SHARE,
-    MOST_SPEED, NONE,
+    MOST_SPEED, MOST_WATER, NONE,
 };
 use crate::pipes::Main;
 use crate::power::{Net, Pin};
@@ -119,6 +119,7 @@ pub enum Plan {
     Speed(u32, Box<Works>),
     Grade(u32, Grade, Box<What>),
     Aid(u32, Aid, Box<What>),
+    Water(u32, u8),
     Muffle(u32, bool, Box<What>),
     Craft(u32, Option<Guild>, Box<What>),
     Pin(u32),
@@ -489,6 +490,14 @@ impl Site {
         }
     }
 
+    /// How much of its water the river gives this node; `None` for all that no water turns.
+    pub(crate) fn water_of(&self, content: &Content, n: u32) -> Option<u8> {
+        let node = &self.nodes[n];
+        let Kind::Machine(id) = node.kind else { return None };
+        let turned = content.machine(id).is_some_and(|m| m.source == Some(Source::Water));
+        (turned && matches!(node.what, What::Engine(_) | What::Tower(_))).then_some(node.water)
+    }
+
     pub(crate) fn room(&self, content: &Content, entity: EntityId, item: ItemId) -> Option<u32> {
         match &self.nodes[self.node(entity).ok()?].what {
             What::Store(s) => Some(s.room(content, item)),
@@ -838,6 +847,14 @@ impl Site {
                 let mut new = Node { aid, ..node.clone() };
                 new.fit(content, self.floor.clock.now);
                 Ok(Plan::Aid(n, aid, Box::new(new.what)))
+            }
+            SiteChange::Flow { entity, percent } => {
+                let n = self.node(*entity)?;
+                let water = self.water_of(content, n).ok_or(Refusal::NotPossibleHere {})?;
+                if water == *percent || *percent > MOST_WATER {
+                    return Err(Refusal::Invalid {});
+                }
+                Ok(Plan::Water(n, *percent))
             }
             SiteChange::SetPart { entity, slot, item } => {
                 let n = self.node(*entity)?;
@@ -1229,6 +1246,18 @@ impl Site {
                 self.floor.clock.call(n, next);
                 vec![]
             }
+            Plan::Water(n, percent) => {
+                self.nodes[n].water = percent;
+                self.nodes[n].fit(content, next);
+                self.repace(n);
+                // Its force has changed: the network is weighed again.
+                let net = self.nodes[n].net;
+                if net != NONE {
+                    self.touch(net);
+                }
+                self.floor.clock.call(n, next);
+                vec![]
+            }
             Plan::Muffle(n, on, what) => {
                 (self.nodes[n].muffled, self.nodes[n].what) = (on, *what);
                 self.repace(n);
@@ -1386,6 +1415,7 @@ pub fn new_node(content: &Content, entity: EntityId, kind: Kind, team: TeamId, w
     let count = |flow| ports_of(content, kind).iter().filter(|p| p.kind == PortKind::Belt && p.flow == flow).count();
     Node {
         aid: Aid::default(),
+        water: 100,
         muffled: false,
         bed: fields::is_bed(content, kind).then(Box::default),
         beside: vec![],

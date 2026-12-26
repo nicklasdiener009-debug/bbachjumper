@@ -848,7 +848,8 @@ enum {
     FF_BELT = 11, FF_LIFT = 12, FF_SPLITTER = 13, FF_MERGER = 14, FF_SORTER = 15, FF_PIPE = 16, FF_PUMP = 17,
     FF_SHAFT = 18, FF_GEARBOX = 19, FF_CART = 20, FF_RAIL = 21, FF_BOAT = 22, FF_MOUNT = 23, FF_HAND_CART = 24,
     FF_PIPE_CROSS = 25, FF_POST = 26, FF_CLUTCH = 27, FF_SKIFF = 28, FF_HOUND = 29,
-    FF_WALLS_AND_FLOORS = 31
+    FF_STEAM_WAGON = 30, FF_AIRSHIP = 31,
+    FF_WALLS_AND_FLOORS = 32
 };
 
 /* A machine, transport or structure. What doesn't apply is 0. */
@@ -1066,7 +1067,9 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_DRIVE = 22, /* lets the logs in the bag go down a Log Slide */
        FF_USE_HEEL = 23, /* a clockwork hound follows */
        FF_USE_STAY = 24, /* it stays */
-       FF_USE_WIND = 25 /* its spring is wound up */ };
+       FF_USE_WIND = 25, /* its spring is wound up */
+       FF_USE_CAGE_DOWN = 26, /* rides the cage of a mine down a level */
+       FF_USE_CAGE_UP = 27 /* rides it up */ };
 
 typedef struct FfHands {
     uint32_t size;

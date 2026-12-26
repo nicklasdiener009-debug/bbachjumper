@@ -916,6 +916,10 @@ impl Online {
                 let before = std::mem::take(&mut view.drifts);
                 view.drifts = Drift::all(list, &before, &view.land);
             }
+            ServerMessage::Dams { dams, wheels } => {
+                view.dams = dams.into_iter().map(|d| (d.dam, d)).collect();
+                view.wheels = wheels.into_iter().map(|w| (w.wheel, w)).collect();
+            }
             ServerMessage::Noises { list } => view.noises = list,
             ServerMessage::Game { step, list } => {
                 // It doesn't wait for the others and can be here before `Welcome`.
@@ -1050,6 +1054,8 @@ impl Online {
         view.parcels.clear();
         view.outlines.clear();
         view.drifts.clear();
+        view.dams.clear();
+        view.wheels.clear();
         view.noises.clear();
         view.finds.clear();
         view.searched.clear();
@@ -1128,7 +1134,12 @@ impl Online {
         again.knack = view.walker.knack;
         again.riding = you.ride.zip(ride).map(|(r, (entity, gait))| {
             let pace = self.vehicles.get(&entity).map_or(100, |v| v.what.traits.0);
-            let limits = self.rules.limits(&view.content, r.kind).paced(pace);
+            let mut limits = self.rules.limits(&view.content, r.kind).paced(pace);
+            // With an empty bunker the server's wagon goes nowhere, so ours doesn't either.
+            let carried = self.vehicles.get(&entity).and_then(|v| v.what.luggage.as_deref());
+            if carried.is_some_and(|c| ff_animals::cold(&view.content, r.kind, c)) {
+                limits = limits.cold();
+            }
             let seat = ff_animals::carts::is_cart(&view.content, r.kind).then_some(r.rest.0);
             Riding { entity, gait, limits, seat }
         });

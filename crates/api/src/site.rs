@@ -123,6 +123,9 @@ wire_enum! {
         /// What guild clocks nearby and a raid that its team went out on give a machine that works: so many percent
         /// more speed and less force.
         23 Aid { entity: EntityId, speed: u8, force: u8 },
+        /// How much of its water the river gives a water wheel or mill pond, in percent of its own: less below
+        /// the Mill Dams upstream, more in the pond of one.
+        31 Flow { entity: EntityId, percent: u8 },
         /// Liquid out of the tank of a yard into a wagon or barge (`out`), or the other way.
         28 Pour { entity: EntityId, item: ItemId, litres: u32, out: bool },
         /// Beds and animal pens that stand beside `entity`, itself a bed or pen: their ground mixes from now on.

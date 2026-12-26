@@ -1,0 +1,22 @@
+{
+	"about": "Building that snaps together, to film: make.py act --script=unreal/Data/building.json. What should be seen: stone and timber foundations going on level over the land, walls on their edges, low steps up to them, and at the end the see-through preview of the next foundation snapping beside them. `hold` with `click` sets a piece down by the player's own hand; without it the piece stays in hand.",
+	"seconds": 14,
+	"yard": {
+		"ahead": 1,
+		"steps": [
+			{ "hold": "stone_foundation", "click": true, "east": -2, "north": 14 },
+			{ "hold": "stone_foundation", "click": true, "east": 1.3, "north": 14 },
+			{ "hold": "timber_foundation", "click": true, "east": 5.3, "north": 14 },
+			{ "hold": "timber_wall", "click": true, "east": -2, "north": 17, "up": 1 },
+			{ "hold": "timber_wall", "click": true, "east": 2, "north": 17, "up": 1 },
+			{ "hold": "stone_foundation_stairs", "click": true, "east": -2, "north": 11, "up": 0.5 },
+			{ "hold": "stone_foundation" }
+		]
+	},
+	"do": [
+		{ "at": 0, "for": 2, "up": -20 },
+		{ "at": 2, "for": 4, "turn": 40 },
+		{ "at": 6, "for": 5, "turn": -70 },
+		{ "at": 11, "for": 3, "turn": 30, "up": 6 }
+	]
+}
