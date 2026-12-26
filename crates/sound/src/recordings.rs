@@ -69,6 +69,11 @@ pub(crate) const RECORDINGS: &[(&str, &[&[u8]])] = &[
         include_bytes!("../data/recordings/wolf_snarl_1.wav"),
         include_bytes!("../data/recordings/wolf_snarl_2.wav"),
     ]),
+    ("wolf", &[
+        include_bytes!("../data/recordings/wolf_1.wav"),
+        include_bytes!("../data/recordings/wolf_2.wav"),
+        include_bytes!("../data/recordings/wolf_3.wav"),
+    ]),
     ("ewe_bleat", &[
         include_bytes!("../data/recordings/ewe_bleat_1.wav"),
         include_bytes!("../data/recordings/ewe_bleat_2.wav"),
