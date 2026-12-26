@@ -559,7 +559,8 @@ impl Tool {
                             let (l, h) = (b.low, b.high);
                             [(l.x, l.z), (l.x, h.z), (h.x, l.z), (h.x, h.z), (middle.x, middle.z)]
                         });
-                        self.on_land(corners.map(|(x, z)| ground.height(x, z)).max()?)
+                        let y = hit.point[1] as i32;
+                        self.on_land(corners.map(|(x, z)| ground.floor(Pos::new(x, y, z))).max()?)
                     }
                 };
                 Pos::new(x, floor + self.lift_mm, z)
@@ -806,7 +807,8 @@ impl Tool {
             let mut top = i32::MIN;
             for i in 0..=4 {
                 for k in 0..=4 {
-                    top = top.max(ground.height(x - wide / 2 + wide / 4 * i, z - deep / 2 + deep / 4 * k));
+                    let at = Pos::new(x - wide / 2 + wide / 4 * i, hit.point[1] as i32, z - deep / 2 + deep / 4 * k);
+                    top = top.max(ground.floor(at));
                 }
             }
             self.on_land(top)

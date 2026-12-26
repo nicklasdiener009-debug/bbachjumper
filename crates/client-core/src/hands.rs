@@ -109,6 +109,10 @@ pub enum Use {
     Flood,
     /// Let the logs in the bag go down a Log Slide.
     Drive,
+    /// Ride the cage of a mine down a level.
+    CageDown,
+    /// Ride the cage of a mine up.
+    CageUp,
 }
 
 /// What a click would do.
@@ -718,6 +722,17 @@ fn used(
     }) {
         return (Use::Leave, Some(PlayerCommand::Exit {}));
     }
+    // At the shaft of a mine the key takes the cage: down on its east half and from the land, up on its west half.
+    let at = view.walker.pos;
+    if let Some(shaft) = ff_api::Ground::shaft(&*view.land, at) {
+        let level = ff_api::Ground::storey(&*view.land, at);
+        if level > 0 || at.y.abs_diff(ff_api::Ground::height(&*view.land, at.x, at.z)) <= 4000 {
+            let down = level == 0 || at.x >= shaft.x;
+            if !(down && level == ff_terrain::LEVELS) {
+                return (if down { Use::CageDown } else { Use::CageUp }, Some(PlayerCommand::Exit {}));
+            }
+        }
+    }
     if let Some(&(entity, item, amount)) = view.chests_near().next() {
         return (Use::Loot, Some(PlayerCommand::Take { entity, item, amount }));
     }
@@ -924,12 +939,12 @@ impl Client {
     pub fn pointed_at(&self) -> Option<Pos> {
         let (eye, way) = self.looking()?;
         let near = self.view.hands.scene.aim(&*self.view.land, eye, way, REACH).map(|h| h.point);
-        let land = self.view.land.land();
         let far = || {
             let steps = (POINT_MM / STEP_MM) as u32;
-            (1..=steps)
-                .map(|i| [0, 1, 2].map(|k| eye[k] + way[k] * f64::from(i) * STEP_MM))
-                .find(|p| p[1] <= f64::from(land.height(p[0] as i32, p[2] as i32)))
+            (1..=steps).map(|i| [0, 1, 2].map(|k| eye[k] + way[k] * f64::from(i) * STEP_MM)).find(|p| {
+                let at = Pos::new(p[0] as i32, p[1] as i32, p[2] as i32);
+                p[1] <= f64::from(ff_api::Ground::floor(&*self.view.land, at))
+            })
         };
         near.or_else(far).map(|p| Pos::new(p[0] as i32, p[1] as i32, p[2] as i32))
     }

@@ -1185,7 +1185,10 @@ impl View {
             (low.x..high.x).contains(&p.x) && (low.z..high.z).contains(&p.z) && p.y.abs_diff(low.y) <= DEPOSIT_DEPTH_MM
         };
         let middle = Pos::new(low.x + (high.x - low.x) / 2, 0, low.z + (high.z - low.z) / 2);
-        let fitting = self.land.deposits().filter(|(_, d)| under(d.pos) && machine.extracts.contains(&d.resource));
+        let digs = |d: &ff_terrain::OrePlace| {
+            machine.extracts.contains(&d.resource) && self.land.digs(&self.content, machine, d)
+        };
+        let fitting = self.land.deposits().filter(|(_, d)| under(d.pos) && digs(d));
         let near = fitting.min_by_key(|(id, d)| (Pos { y: 0, ..d.pos }.distance2(middle), *id));
         let (_, ore) = near.ok_or(Refusal::NotPossibleHere {})?;
         let item = self.content.resource(ore.resource).ok_or(Refusal::NoSuchThing {})?.item;

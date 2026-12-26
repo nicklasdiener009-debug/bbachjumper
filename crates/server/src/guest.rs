@@ -1798,7 +1798,7 @@ mod tests {
         let (mut rng, mut news) = (ff_base::Rng::new(9, "doings"), News::default());
         let start = game.world.map().start(TeamId(0));
         let solid = |r| c.item(c.resource(r).unwrap().item).unwrap().form == ff_content::Form::Solid;
-        let ores = game.world.map().deposits().filter(|(_, d)| solid(d.resource)).map(|(id, d)| (id, d.pos));
+        let ores = game.world.map().surface_deposits().filter(|(_, d)| solid(d.resource)).map(|(id, d)| (id, d.pos));
         let ore = ores.min_by_key(|(_, p)| p.distance2(start)).unwrap();
         // Teams 0 and 2 start at the same site.
         let names = [("Ada", 0), ("Bob", 0), ("Cat", 0), ("Eve", 2), ("Fay", 2), ("Gus", 2)];

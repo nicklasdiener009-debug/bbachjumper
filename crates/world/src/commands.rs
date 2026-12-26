@@ -14,6 +14,7 @@ use ff_content::{
 };
 use ff_players::{body, Bag, Input};
 use ff_progress::{Bonus, Done, Goal};
+use ff_terrain::OrePlace;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -423,7 +424,7 @@ impl World {
             PlayerCommand::UseHomingStone {} => self.use_homing_stone(who),
             PlayerCommand::BeatTool { structure, item } => self.beat_tool(who, structure, item),
             PlayerCommand::Cross { raid } => self.cross_over(who, raid),
-            PlayerCommand::Exit {} => self.guest_exit(id),
+            PlayerCommand::Exit {} => self.ride_cage(who).unwrap_or_else(|| self.guest_exit(id)),
             // Only on an expedition, see above.
             PlayerCommand::Pocket { .. } | PlayerCommand::DropItems { .. } => Err(Refusal::NotPossibleHere {}),
             PlayerCommand::Upgrade { entity } => self.upgrade(who, entity),
@@ -678,7 +679,8 @@ impl World {
             };
             twice(low.x, high.x, p.x).pow(2) + twice(low.z, high.z, p.z).pow(2)
         };
-        let fitting = self.map.deposits().filter(|(_, d)| under(d.pos) && machine.extracts.contains(&d.resource));
+        let digs = |d: &OrePlace| machine.extracts.contains(&d.resource) && self.map.digs(&self.content, machine, d);
+        let fitting = self.map.deposits().filter(|(_, d)| under(d.pos) && digs(d));
         let (_, ore) = fitting.min_by_key(|(id, d)| (middle(d.pos), *id))?;
         Some(Deposit { item: self.content.resource(ore.resource)?.item, purity_pct: ore.purity_pct })
     }

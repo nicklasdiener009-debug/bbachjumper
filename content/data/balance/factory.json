@@ -46,5 +46,22 @@
   {"id": "season_autumn_wind_pct", "value": 115, "unit": "percent", "min": 25, "max": 200, "note": "The force of windmills in autumn."},
   {"id": "season_winter_field_pct", "value": 50, "unit": "percent", "min": 25, "max": 200, "note": "How fast fields grow in winter."},
   {"id": "season_winter_water_pct", "value": 90, "unit": "percent", "min": 25, "max": 200, "note": "The force of water wheels in winter."},
-  {"id": "season_winter_wind_pct", "value": 130, "unit": "percent", "min": 25, "max": 200, "note": "The force of windmills in winter."}
+  {"id": "season_winter_wind_pct", "value": 130, "unit": "percent", "min": 25, "max": 200, "note": "The force of windmills in winter."},
+  {"id": "mine_vein_1_iron_ore_vein", "value": 150, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 1 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_1_copper_ore_vein", "value": 150, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 1 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_1_coal_vein", "value": 150, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 1 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_1_limestone_vein", "value": 150, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 1 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_2_iron_ore_vein", "value": 200, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 2 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_2_copper_ore_vein", "value": 200, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 2 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_2_tin_ore_vein", "value": 200, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 2 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_2_lead_ore_vein", "value": 200, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 2 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_2_coal_vein", "value": 200, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 2 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_2_brimstone_vein", "value": 200, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 2 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_3_iron_ore_vein", "value": 300, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 3 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_3_coal_vein", "value": 300, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 3 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_3_gold_ore_vein", "value": 300, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 3 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_3_calamine_vein", "value": 300, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 3 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_3_cinnabar_vein", "value": 300, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 3 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_vein_3_rough_garnet_vein", "value": 300, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 3 of the mine under a team's home, and how rich it is."},
+  {"id": "mine_level_2_rate", "value": 110, "unit": "per_minute", "min": 1, "max": 1200, "note": "So much a machine digs a minute, at least, to work the hard rock of the second level."}
 ]

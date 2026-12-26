@@ -1043,7 +1043,9 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_FIT = 19, /* the next goods into the outline of something that is being raised */
        FF_USE_HAMMER = 20, /* everything is in it: a blow of the hammer */
        FF_USE_FLOOD = 21, /* opens a Flood Gate: the fuller it is, the more it washes out */
-       FF_USE_DRIVE = 22 /* lets the logs in the bag go down a Log Slide */ };
+       FF_USE_DRIVE = 22, /* lets the logs in the bag go down a Log Slide */
+       FF_USE_CAGE_DOWN = 23, /* rides the cage of a mine down a level */
+       FF_USE_CAGE_UP = 24 /* rides it up */ };
 
 typedef struct FfHands {
     uint32_t size;

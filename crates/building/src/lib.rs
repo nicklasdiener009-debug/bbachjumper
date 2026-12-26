@@ -242,6 +242,28 @@ fn fits(kind: &Transport, from: &Port, to: &Port) -> Result<(), Refusal> {
     good.then_some(()).ok_or(Refusal::WrongPort {})
 }
 
+/// The corners of a line that leads up or down: to the middle of the shaft, along it, and on to the other port. Both
+/// ports stand at the same shaft, and goods are lifted, not laid on a belt.
+fn by_the_shaft(
+    ground: &dyn Ground,
+    transport: &Transport,
+    from: Pos,
+    to: Pos,
+    via: &[Pos],
+) -> Result<[Pos; 2], Refusal> {
+    if transport.kind == TransportKind::Belt {
+        return Err(Refusal::TooSteep {});
+    }
+    if !via.is_empty() {
+        return Err(Refusal::NotPossibleHere {});
+    }
+    let (Some(a), Some(b)) = (ground.shaft(from), ground.shaft(to)) else { return Err(Refusal::TooFar {}) };
+    if (a.x, a.z) != (b.x, b.z) {
+        return Err(Refusal::TooFar {});
+    }
+    Ok([a, b])
+}
+
 /// The length of a line through these points, if a line of this kind may be that long and steep.
 fn within_limits(transport: &Transport, points: &[Pos]) -> Result<u64, Refusal> {
     let length = line::length(points);
@@ -408,7 +430,7 @@ impl Building {
             if !ground.inside(x, z) {
                 return Err(Refusal::NotPossibleHere {});
             }
-            above.push(i64::from(pos.y) - i64::from(ground.height(x, z)));
+            above.push(i64::from(pos.y) - i64::from(ground.floor(Pos::new(x, pos.y, z))));
         }
         if above[0] > HIGHEST_MM {
             return Err(Refusal::NotPossibleHere {});
@@ -567,14 +589,28 @@ impl Building {
             return Err(Refusal::NotPossibleHere {});
         }
 
-        let mut points = Vec::with_capacity(via.len() + 2);
+        // Between the land and a level of a mine, or between two levels, a line runs through the shaft.
+        let through = ground.storey(first.pos) != ground.storey(last.pos);
+        let mut points = Vec::with_capacity(via.len() + 4);
         points.push(first.pos);
-        points.extend_from_slice(via);
+        if through {
+            points.extend(by_the_shaft(ground, transport, first.pos, last.pos, via)?);
+        } else {
+            points.extend_from_slice(via);
+        }
         points.push(last.pos);
-        if points.windows(2).any(|p| p[0] == p[1]) {
+        if through {
+            // A port may sit right in the middle of the shaft.
+            points.dedup();
+        }
+        if points.len() < 2 || points.windows(2).any(|p| p[0] == p[1]) {
             return Err(Refusal::Invalid {});
         }
-        let length = within_limits(transport, &points)?;
+        let length = if through {
+            Some(line::length(&points)).filter(|l| *l <= LONGEST_LINE_MM).ok_or(Refusal::TooLong {})?
+        } else {
+            within_limits(transport, &points)?
+        };
         self.way_free(ground, &points, [Some(from.entity), Some(to.entity)])?;
         Ok(Plan {
             cost: line_cost(transport, length),
@@ -766,9 +802,9 @@ impl Building {
             if !ground.inside(place.x, place.z) {
                 return Err(Refusal::NotPossibleHere {});
             }
-            let under = i64::from(ground.height(place.x, place.z)) - i64::from(place.y);
+            let under = i64::from(ground.floor(place)) - i64::from(place.y);
             let near = |end: Option<EntityId>, port: &Pos, e| end == Some(e) && port.within(place, NEAR_PORT_MM);
-            let mut blocked = under > MOST_UNDER_MM || ground.taken(&space);
+            let mut blocked = (under > MOST_UNDER_MM && !ground.hollow(&space)) || ground.taken(&space);
             self.whole_blocks_in(&space, |e| {
                 blocked |= !gone.contains(&e) && !near(ends[0], first, e) && !near(ends[1], last, e);
             });

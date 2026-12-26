@@ -67,7 +67,7 @@ const IDLE: (Doing, Option<EntityId>) = (Doing::Idle {}, None);
 fn to_ore(s: &mut Stage, who: usize) -> DepositId {
     let solid = |r| s.content.item(s.content.resource(r).unwrap().item).unwrap().form == Form::Solid;
     let at = s.players[who].client.me().pos;
-    let ores = s.map.deposits().filter(|(_, d)| solid(d.resource));
+    let ores = s.map.surface_deposits().filter(|(_, d)| solid(d.resource));
     let (ore, to) = ores.map(|(id, d)| (id, d.pos)).min_by_key(|(_, p)| p.distance2(at)).unwrap();
     for _ in 0..3600 {
         let me = s.players[who].client.me().pos;

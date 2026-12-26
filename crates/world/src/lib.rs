@@ -39,6 +39,7 @@ mod keepsakes;
 mod lessons;
 mod market;
 mod marks;
+mod mines;
 mod mounts;
 mod orders;
 mod parcels;
