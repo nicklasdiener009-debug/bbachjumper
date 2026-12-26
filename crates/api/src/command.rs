@@ -247,6 +247,10 @@ wire_enum! {
         /// hands, and is used up only at the end. `part`: 0 head, 1 chest, 2 belly, 3 left arm, 4 right arm,
         /// 5 left leg, 6 right leg. `NotPossibleHere` when it would not help there.
         60 Treat { item: ItemId, part: u8 },
+        /// Treats a wounded player of the own team close by, faster than they could. The world chooses the wound and,
+        /// out of the bag of the one who treats, what helps most for its time. As above, a step of theirs ends it;
+        /// so does a blow on either of the two.
+        92 TreatMate { mate: PlayerId },
         /// Brings goods to a guild clock within reach. `bonus` 0 mends it; 1 to 4 choose what
         /// a mended clock helps with, and the first choice costs nothing: `amount` 0.
         42 GiveForClock { clock: ClockId, bonus: u8, item: ItemId, amount: u32 },

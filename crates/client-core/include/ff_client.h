@@ -120,7 +120,8 @@ enum {
     FF_USE_SKILL = 86,    /* the skill that fits what the player is doing; the server chooses */
     FF_LOOK = 58,         /* amount (as FfMe.look): how to look from now on */
     FF_TREAT = 60         /* id (item: a bandage and the like), amount (the part of the body: 0 head, chest, belly,
-                           * left arm, right arm, left leg, 6 right leg). A step, a blow or a drawn sword ends it */
+                           * left arm, right arm, left leg, 6 right leg). A step, a blow or a drawn sword ends it */,
+    FF_TREAT_MATE = 92    /* id (a wounded player of the own team close by): the server chooses the wound and the item */
 };
 
 /* What an exit of a sorter or splitter lets through. */
@@ -374,7 +375,9 @@ enum {
     FF_CALL_ANSWERED = 82, /* item; amount is 1 when the own team won the prize, else 0 */
     FF_CALL_OVER = 83,     /* item */
     FF_TREATING = 84,       /* item, amount (the part, as for FF_TREAT); number is 0 when it was broken off */
-    FF_TREATED = 85         /* item, amount (the part): it works and is used up */
+    FF_TREATED = 85,        /* item, amount (the part): it works and is used up */
+    FF_TREATING_MATE = 112  /* player (the other of the two), item, amount (the part); number is 1 when it begins,
+                             * 2 when it worked, 0 when it was broken off */
 };
 
 typedef struct FfNote {
@@ -1040,7 +1043,12 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_FIT = 19, /* the next goods into the outline of something that is being raised */
        FF_USE_HAMMER = 20, /* everything is in it: a blow of the hammer */
        FF_USE_FLOOD = 21, /* opens a Flood Gate: the fuller it is, the more it washes out */
-       FF_USE_DRIVE = 22 /* lets the logs in the bag go down a Log Slide */ };
+       FF_USE_DRIVE = 22, /* lets the logs in the bag go down a Log Slide */
+       FF_USE_BANDAGE = 23, /* treats the wounded player of the own team who is looked at */
+       FF_USE_HEAVE = 24, /* everything is in it and it is heavy: one heave, with nobody's help so far */
+       FF_USE_HEAVE_BEAST = 25, /* a horse or hand cart pulls along */
+       FF_USE_HEAVE_CRANE = 26, /* the counterweight of a Raising Crane lifts along */
+       FF_USE_HEAVE_TOGETHER = 27 /* somebody of the team lifts along */ };
 
 typedef struct FfHands {
     uint32_t size;

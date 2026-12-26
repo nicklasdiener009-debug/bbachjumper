@@ -64,9 +64,8 @@ fn mood(what: &str) -> Mood {
         | "cart_robbed" | "trip_lost" | "hunted" | "danger_high" | "flood" | "flood_higher" | "drowning" => Mood::Bad,
         "unlocked" | "stage" | "finished" | "foal" | "raid_on" | "raiding" | "part_back" | "wall_stands"
         | "trip_home" | "find_foretold" | "find_fell" | "find_ours" | "call_foretold" | "call_began" | "call_ours"
-        | "vein_glows" | "vein_cracked" | "vein_heart" | "flood_full" | "flood_done" | "logs_landed" | "skill" => {
-            Mood::Good
-        }
+        | "vein_glows" | "vein_cracked" | "vein_heart" | "flood_full" | "flood_done" | "logs_landed" | "skill"
+        | "treat_mate_done" | "treated_by_done" => Mood::Good,
         _ if what.starts_with("ranked_") => Mood::Good,
         _ => Mood::Plain,
     }

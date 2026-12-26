@@ -851,7 +851,9 @@ fn body(game: &mut Game, client: &Client) {
     };
     game.body = BODY.iter().zip(&health.parts).map(part).collect();
     game.life = Some(health.life.into());
-    game.treating = client.treating().map(|(item, part, left_s)| ff_screens::Treating {
+    // At a mate's wound the player holds still as well.
+    let nursing = client.nursing().map(|(_, item, part, left_s)| (item, part, left_s));
+    game.treating = client.treating().or(nursing).map(|(item, part, left_s)| ff_screens::Treating {
         item: name(item),
         part: BODY.get(usize::from(part)).map(|p| (*p).to_owned()).unwrap_or_default(),
         left_s,

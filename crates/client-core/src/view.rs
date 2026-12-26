@@ -412,6 +412,10 @@ pub struct View {
     pub voices: crate::voices::Voices,
     /// What the player heals a wound with now, on which part, and the step at which it works.
     pub treating: Option<(ItemId, u8, u64)>,
+    /// Which mate the player treats now, with what, on which part, and the step at which it works.
+    pub nursing: Option<(PlayerId, ItemId, u8, u64)>,
+    /// What lifted along at the last heave at something heavy.
+    pub heaved: Option<(EntityId, ff_api::Help)>,
     /// Lets others into the team. Empty before the server has let us in, and without one.
     pub join_code: JoinCode,
     /// Where the server says others find it. Empty when it doesn't.
@@ -495,6 +499,8 @@ impl View {
             talk: Talk::default(),
             voices: Default::default(),
             treating: None,
+            nursing: None,
+            heaved: None,
             join_code: JoinCode::default(),
             places: vec![],
             found: Arc::default(),
@@ -526,7 +532,7 @@ impl View {
         (self.swords, self.others, self.vehicles, self.carts) = (vec![], vec![], vec![], vec![]);
         (self.hands, self.index, self.slots, self.routes) = (fresh.hands, fresh.index, vec![], fresh.routes);
         (self.health, self.does, self.part_lies) = (fresh.health, fresh.does, None);
-        self.treating = None;
+        (self.treating, self.nursing, self.heaved) = (None, None, None);
         self.parcels = fresh.parcels;
         self.outlines = fresh.outlines;
         self.drifts = fresh.drifts;
@@ -950,6 +956,17 @@ impl View {
         let more = if self.able(Ability::LongWhistle) { self.far("skill_whistle_mm", 0) } else { 0 };
         let reach = self.far("horse_call_mm", ff_animals::CALL_MM).max(more);
         (near <= reach).then_some(()).ok_or(Refusal::TooFar {})
+    }
+
+    pub fn carries_treatment(&self) -> bool {
+        self.content.treatments.iter().any(|t| self.count(t.item) > 0)
+    }
+
+    /// Whether this is heaved up when all its goods are in it.
+    pub fn is_heavy(&self, kind: &BuildKind) -> bool {
+        let number = |name| self.content.balance.get(name).copied().unwrap_or(0);
+        let from = number("raise_heavy_m3").max(0) as u64;
+        number("raise_heaves") > number("raise_blows_machine") && ff_building::is_heavy(&self.content, kind, from)
     }
 
     /// Whether placing this may only set out an outline, for which nothing is paid yet.
@@ -1550,10 +1567,23 @@ impl View {
                 if usize::from(*part) >= ff_protocol::PARTS {
                     return Err(Refusal::Invalid {});
                 }
-                if self.treating.is_some() || self.walker.riding.is_some() {
+                if self.treating.is_some() || self.nursing.is_some() || self.walker.riding.is_some() {
                     return Err(Refusal::Busy {});
                 }
                 self.hold(*item, 1)?;
+            }
+            // Who is hurt, and what helps them, too.
+            PlayerCommand::TreatMate { mate } => {
+                if self.treating.is_some() || self.nursing.is_some() || self.walker.riding.is_some() {
+                    return Err(Refusal::Busy {});
+                }
+                let other = self.others.iter().find(|o| o.player == *mate).ok_or(Refusal::NoSuchThing {})?;
+                if other.team != self.team {
+                    return Err(Refusal::NotYours {});
+                }
+                if !self.carries_treatment() {
+                    return Err(Refusal::NotEnoughItems {});
+                }
             }
             // Whether a raid is on, and what stands above a wall, the server knows.
             PlayerCommand::BeatTool { item, .. } => self.hold(*item, 1)?,

@@ -82,6 +82,8 @@ const WHARF: u32 = 40;
 const FOLK: u32 = 25;
 /// Treatments under way. Only there when there are some.
 const TENDING: u32 = 33;
+/// Players who treat another one. Only there when there are some.
+const NURSING: u32 = 58;
 /// The guild of each player and the carts of carters. Only there when there are some.
 const GUILDS: u32 = 16;
 /// What players have chosen to fight with and wear. Only there when somebody has chosen.
@@ -117,7 +119,7 @@ const HOUNDS: u32 = 54;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 48] = [
+const LAYOUTS: [(u32, u16); 49] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -166,6 +168,7 @@ const LAYOUTS: [(u32, u16); 48] = [
     (WAKING, 1),
     (BEASTS, 1),
     (HOUNDS, 1),
+    (NURSING, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -260,6 +263,7 @@ impl World {
             !self.waking.is_empty(),
             !self.beasts.is_empty(),
             !self.hounds.is_empty(),
+            !self.nursing.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -313,6 +317,7 @@ impl World {
             FOLK => self.folk.put(out),
             SKILLS => self.learners.put(out),
             TENDING => self.tending.put(out),
+            NURSING => self.nursing.put(out),
             GUILDS => self.guilds.write(out),
             MARKS => self.marks.put(out),
             CARRIED => self.carried.put(out),
@@ -379,6 +384,7 @@ impl World {
         let beasts = parts.remove(&(BEASTS, 0));
         let hounds = parts.remove(&(HOUNDS, 0));
         let tending = parts.remove(&(TENDING, 0));
+        let nursing = parts.remove(&(NURSING, 0));
         let calls = parts.remove(&(CALLS, 0));
         let wharf = parts.remove(&(WHARF, 0));
         let villages = parts.remove(&(VILLAGES, 0));
@@ -541,6 +547,13 @@ impl World {
             world.forget_old_treatments();
             if !world.tending_fits() {
                 return Err("treatments: not possible".into());
+            }
+        }
+        if let Some(bytes) = nursing {
+            world.nursing = read("nursing", bytes, names, Wire::get)?;
+            world.forget_old_nursing();
+            if !world.nursing_fits() {
+                return Err("nursing: not possible".into());
             }
         }
         if let Some(bytes) = calls {

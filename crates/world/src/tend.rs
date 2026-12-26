@@ -29,7 +29,7 @@ wire_struct! {
 pub(crate) type AllTending = BTreeMap<PlayerId, Tending>;
 
 /// Whether it is meant for this part of the body.
-fn fits(t: &Treatment, part: usize) -> bool {
+pub(crate) fn fits(t: &Treatment, part: usize) -> bool {
     part < PARTS_OF_BODY.len() && (!t.limbs || part >= LIMBS_FROM)
 }
 
@@ -39,16 +39,20 @@ impl World {
         self.tending.get(&player)
     }
 
+    pub(crate) fn hands_full(&self, id: PlayerId) -> bool {
+        self.hours.raids.carries(id).is_some()
+            || self.animals.carries(id)
+            || self.tending.contains_key(&id)
+            || self.nursing.contains_key(&id)
+    }
+
     pub(crate) fn treat(&mut self, who: Who, item: ItemId, part: u8) -> Result<(), Refusal> {
         let content = std::sync::Arc::clone(&self.content);
         let t = content.treatment(item).ok_or(Refusal::NotPossibleHere {})?;
         if usize::from(part) >= PARTS_OF_BODY.len() {
             return Err(Refusal::Invalid {});
         }
-        let hands_full = self.hours.raids.carries(who.id).is_some()
-            || self.animals.carries(who.id)
-            || self.tending.contains_key(&who.id);
-        if hands_full {
+        if self.hands_full(who.id) || self.nurse_of(who.id).is_some() {
             return Err(Refusal::Busy {});
         }
         let player = self.players.get(who.id).ok_or(Refusal::NotInGame {})?;
@@ -73,6 +77,7 @@ impl World {
         if let Some(Tending { item, part, .. }) = self.tending.remove(&player) {
             self.tell(player, Event::Treating { item, part, until: 0 });
         }
+        self.stop_nursing(player);
     }
 
     /// Each step, after the fights.

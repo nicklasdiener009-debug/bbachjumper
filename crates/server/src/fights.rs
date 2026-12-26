@@ -89,6 +89,14 @@ pub fn health(world: &World, player: PlayerId) -> Option<ServerMessage> {
     Some(ServerMessage::Health { life: share(hurt.life, rules.life * 1000), parts, lies })
 }
 
+/// How whole somebody is, in percent, for the others of their team.
+pub fn well(world: &World, player: PlayerId) -> u8 {
+    match health(world, player) {
+        Some(ServerMessage::Health { life, parts, .. }) => parts.into_iter().fold(life, u8::min),
+        _ => 100,
+    }
+}
+
 pub fn whole() -> ServerMessage {
     ServerMessage::Health { life: 100, parts: vec![100; PARTS], lies: None }
 }

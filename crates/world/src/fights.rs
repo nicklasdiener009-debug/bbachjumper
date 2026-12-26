@@ -970,6 +970,15 @@ impl Fights {
         (new != *hurt).then_some(new)
     }
 
+    /// How much better that treatment would make this player, in thousandths of a whole life and of whole parts of the
+    /// body. None: it would not help.
+    pub(crate) fn gain(&self, id: PlayerId, t: &Treatment, part: usize) -> Option<i64> {
+        let (now, new) = (self.hurt.get(&id)?, self.treated(id, t, part)?);
+        let parts = new.parts.iter().zip(&now.parts).zip(&self.rules.health);
+        let parts: i64 = parts.map(|((new, now), whole)| (new - now) * 10 / (*whole).max(1)).sum();
+        Some((new.life - now.life) / self.rules.life.max(1) + parts)
+    }
+
     /// Heals somebody, in a fight that goes on around them too.
     pub(crate) fn set_hurt(&mut self, id: PlayerId, new: Hurt) {
         if let Some((g, i)) = self.place(id) {

@@ -39,6 +39,7 @@ mod lessons;
 mod market;
 mod marks;
 mod mounts;
+mod nursing;
 mod orders;
 mod parcels;
 mod raid_sight;
@@ -131,6 +132,7 @@ pub struct World {
     folk: folk::AllFolk,
     learners: skills::AllLearners,
     tending: tend::AllTending,
+    nursing: nursing::AllNursing,
     parcels: BTreeMap<EntityId, Parcel>,
     outlines: BTreeMap<EntityId, Outline>,
     /// Chests at places that were taken from.
@@ -212,6 +214,7 @@ impl World {
             folk: Default::default(),
             learners: Default::default(),
             tending: Default::default(),
+            nursing: Default::default(),
             aided: Default::default(),
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
@@ -315,6 +318,7 @@ impl World {
         self.tick_woods();
         self.fight();
         self.tend();
+        self.nurse();
         if let Some(before) = before {
             self.step += 1;
             self.round_step(before);
