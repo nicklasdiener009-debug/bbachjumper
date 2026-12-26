@@ -715,7 +715,12 @@ impl Hud {
 fn keyed(kit: &Kit, play: &Play, say: &str) -> String {
     let gaps: Vec<(String, &str)> = play.keys.iter().map(|(k, v)| (format!("k_{k}"), v.as_str())).collect();
     let gaps: Vec<(&str, &str)> = gaps.iter().map(|(a, b)| (a.as_str(), *b)).collect();
-    kit.words.with(say, &gaps)
+    spaced(kit.words.with(say, &gaps))
+}
+
+/// A controller has one stick where the keyboard has four keys: what stands empty leaves no holes.
+fn spaced(words: String) -> String {
+    words.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
 /// The very next step, with the keys that belong to it.
@@ -737,7 +742,7 @@ fn step(kit: &Kit, play: &Play, p: &Painter, x: f32, y: &mut f32, hint: &Value) 
     }
     gaps.push(("n".to_owned(), w.number(num(&hint["n"]), 0)));
     let gaps: Vec<(&str, &str)> = gaps.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
-    let mut words = w.with(say, &gaps);
+    let mut words = spaced(w.with(say, &gaps));
     if !text_of(&hint["for"]).is_empty() {
         words = w.with("hint.for", &[("for", &w.name("machine", text_of(&hint["for"]))), ("hint", &words)]);
     }

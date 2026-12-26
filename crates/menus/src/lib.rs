@@ -136,6 +136,8 @@ pub enum Next {
     /// The reason, by its word in `ff-api`.
     Refused(String),
     Want(Want),
+    /// The player said yes to leaving, see [`screens::leave`].
+    Sure(Want),
 }
 
 /// What the player's side knows and the display shows.
@@ -293,6 +295,12 @@ const COMES_UP: f64 = 0.14;
 
 pub struct Menus {
     pub play: Play,
+    /// The keys as they are written on the keyboard; `play.keys` has what is written on what is in use.
+    labels: BTreeMap<String, String>,
+    /// A controller is in use.
+    pad: bool,
+    /// Letters to point at, in place of a keyboard.
+    letters: screens::pad::Letters,
     /// What the player can set, with its value now: "view" (degrees from left to right), "mouse",
     /// "camera", "sound", "machines", "people", "around", "interface", "music", "voices" (percent), "voice_others",
     /// "upside_down" and "fullscreen" (true or false), "quality" (-1 as delivered, 0 to 2), and "text": the size
@@ -350,6 +358,8 @@ pub struct Menus {
     /// No world runs: whatever closes, the main menu is there again.
     before: bool,
     link: Link,
+    /// Leaving, which waits for a yes.
+    leaving: Option<screens::leave::Asked>,
     /// Is there a server.
     online: bool,
     friends: Friends,
@@ -382,6 +392,7 @@ impl Menus {
             words,
             spoken: Default::default(),
             making: vec![],
+            pad: false,
             use_key: "E".into(),
             clicked: Default::default(),
             top: Default::default(),
@@ -389,6 +400,9 @@ impl Menus {
         ctx.global_style_mut(style);
         Self {
             play: Play::default(),
+            labels: Default::default(),
+            pad: false,
+            letters: Default::default(),
             settings: Default::default(),
             names: BTreeMap::new(),
             taken: vec![],
@@ -432,6 +446,7 @@ impl Menus {
             start: Start::default(),
             before: false,
             link: Link::default(),
+            leaving: None,
             online: false,
             friends: Friends::default(),
             hud: Hud::default(),
@@ -453,6 +468,8 @@ impl Menus {
         self.open = Some(screen);
         self.asked = f64::NEG_INFINITY;
         self.waiting = None;
+        self.leaving = None;
+        self.letters.field = None;
         self.before |= screen == Screen::Start;
         match screen {
             Screen::Start => {}
@@ -522,6 +539,8 @@ impl Menus {
         }
         self.open = self.before.then_some(Screen::Start);
         self.waiting = None;
+        self.leaving = None;
+        self.letters.field = None;
         self.asked = f64::NEG_INFINITY;
     }
 
@@ -601,19 +620,77 @@ impl Menus {
         }
     }
 
-    /// Where in points the first thing lies that can be pressed and begins with these words.
+    /// Where in points the first thing lies that can be pressed and says these words, or else begins with them.
     pub fn place_of(&self, words: &str) -> Option<Rect> {
-        self.kit.spoken.borrow().iter().find(|(w, _, on)| *on && w.starts_with(words)).map(|(_, r, _)| *r)
+        let spoken = self.kit.spoken.borrow();
+        let exact = spoken.iter().find(|(w, _, on)| *on && w == words);
+        exact.or_else(|| spoken.iter().find(|(w, _, on)| *on && w.starts_with(words))).map(|(_, r, _)| *r)
     }
 
     /// What the player can set and the keys, as they are now.
     pub fn set(&mut self, settings: serde_json::Map<String, Value>, keys: Keys) {
         self.settings = settings;
-        self.play.keys = keys.labels;
-        self.kit.use_key = self.play.keys.get("interact").map_or("E", |k| k).to_owned();
+        self.labels = keys.labels;
+        self.write_keys();
         self.names = keys.names;
         self.taken = keys.taken;
         self.waiting = None;
+    }
+
+    /// Whether a controller or the keyboard and mouse were used last.
+    pub fn set_pad(&mut self, pad: bool) {
+        if self.pad != pad {
+            self.pad = pad;
+            self.letters.field = None;
+            self.write_keys();
+        }
+    }
+
+    /// What the screens write on keys: those of what is in use.
+    fn write_keys(&mut self) {
+        self.play.keys = if self.pad { screens::pad::labels(&self.labels) } else { self.labels.clone() };
+        self.kit.pad = self.pad;
+        self.kit.use_key = self.play.keys.get("interact").map_or("E", |k| k).to_owned();
+    }
+
+    /// A button of the controller that the engine passes on while a page is open.
+    fn pad_button(&mut self, key: &str) -> bool {
+        // No action of the keyboard moves onto the controller.
+        if self.waiting.take().is_some() {
+            self.notice = (self.kit.say("settings.pad_not_a_key"), self.now + NOTICE);
+            return true;
+        }
+        let Some(open) = self.open.filter(|_| self.leaving.is_none()) else { return false };
+        match key {
+            "Gamepad_LeftShoulder" | "Gamepad_RightShoulder" => {
+                let Some(to) = rail::beside(open, key == "Gamepad_RightShoulder").filter(|_| !self.before) else {
+                    return false;
+                };
+                self.open(to);
+                self.wants.push(Want::Sound("menu_press"));
+            }
+            // The other button of the mouse, where the pointer is.
+            "Gamepad_FaceButton_Left" => {
+                let Some(pos) = self.ctx.input(|i| i.pointer.latest_pos()) else { return false };
+                let press = |pressed| egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Secondary,
+                    pressed,
+                    modifiers: Default::default(),
+                };
+                self.pasted.extend([press(true), press(false)]);
+            }
+            "Gamepad_FaceButton_Top" => {
+                self.letters.field = match self.letters.field {
+                    Some(_) => None,
+                    None => screens::pad::focused_field(&self.ctx),
+                };
+            }
+            // Start and View, which opened a page, close it too.
+            "Gamepad_Special_Right" | "Gamepad_Special_Left" => self.close(),
+            _ => return false,
+        }
+        true
     }
 
     /// The next key is for this action, as if the player had clicked on it. False when it has none
@@ -631,6 +708,11 @@ impl Menus {
     pub fn pressed(&mut self, key: &str) -> bool {
         if key == ESCAPE {
             return false;
+        }
+        let pad = key.starts_with("Gamepad_");
+        self.set_pad(pad);
+        if pad {
+            return self.pad_button(key);
         }
         let Some(action) = self.waiting.clone() else { return self.turn(key) };
         if self.taken.iter().any(|t| t == key) {
@@ -661,6 +743,7 @@ impl Menus {
         let Some(open) = self
             .open
             .filter(|_| self.now - self.chosen_at > 0.6 && !self.before && !self.ctx.egui_wants_keyboard_input())
+            .filter(|_| self.leaving.is_none())
         else {
             return false;
         };
@@ -824,6 +907,15 @@ impl Menus {
             let come = ((self.now - self.opened_at) / COMES_UP).clamp(0.0, 1.0) as f32;
             ui.multiply_opacity(0.3 + 0.7 * come * (2.0 - come));
         }
+        // What asked stays to be seen under the question, but takes nothing.
+        if self.link.ended() {
+            self.leaving = None;
+        }
+        if self.leaving.is_some() {
+            ui.disable();
+        }
+        // Back puts the letters away first.
+        let lettered = self.letters.field.is_some();
         let mut next = match self.open {
             // Nothing else can be done any more.
             _ if self.link.ended() => Next::Stay,
@@ -867,7 +959,8 @@ impl Menus {
                 ui,
                 &self.kit,
                 &mut self.settings,
-                &self.play,
+                &self.labels,
+                self.pad,
                 &self.names,
                 &mut self.waiting,
                 self.online,
@@ -885,11 +978,33 @@ impl Menus {
         if !self.before {
             next = self.link.show(ui, &self.kit, self.now).unwrap_or(next);
         }
+        if let Some(asked) = &self.leaving {
+            let answer = asked.show(ui, &self.kit);
+            let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+            next = match answer {
+                Next::Stay if !escape => Next::Stay,
+                Next::Sure(want) => Next::Sure(want),
+                _ => {
+                    self.leaving = None;
+                    Next::Stay
+                }
+            };
+            self.show_notice(ui);
+            return next;
+        }
         self.show_notice(ui);
         if self.settings.get("counter").is_some_and(kit::yes) {
             self.counter.show(ui, &self.kit, self.open.is_some());
         }
-        if self.open.is_some() && next == Next::Stay && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if self.pad && self.open.is_some() {
+            self.write_with_letters(ui);
+        }
+        let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        if escape && lettered {
+            self.letters.field = None;
+            return next;
+        }
+        if self.open.is_some() && next == Next::Stay && escape {
             // The first one only keeps the old key.
             if self.open == Some(Screen::Start) {
                 self.start.back();
@@ -898,6 +1013,47 @@ impl Menus {
             return if self.waiting.take().is_some() { Next::Stay } else { Next::Close };
         }
         next
+    }
+
+    /// The letters of a controller, and the line that says what its buttons do here.
+    fn write_with_letters(&mut self, ui: &mut Ui) {
+        let ctx = ui.ctx().clone();
+        let field = screens::pad::focused_field(&ctx);
+        // A press on a field brings the letters up.
+        if let (None, Some(id)) = (self.letters.field, field) {
+            // Asked one after the other: egui can't be asked from within a question to it.
+            let released = ctx.input(|i| i.pointer.latest_pos().filter(|_| i.pointer.primary_released()));
+            let on_it = released.zip(ctx.read_response(id)).is_some_and(|(at, r)| r.rect.contains(at));
+            if on_it {
+                self.letters.field = field;
+            }
+        }
+        if self.letters.field.is_some() && field.is_some() {
+            // Another field was pointed at: they write there now.
+            self.letters.field = field;
+        }
+        // Gone with its page.
+        if self.letters.field.is_some_and(|id| ctx.read_response(id).is_none()) {
+            self.letters.field = None;
+        }
+        match self.letters.show(&ctx, &self.kit) {
+            Some(screens::pad::Typed::Letter(c)) => self.pasted.push(egui::Event::Text(c.to_string())),
+            Some(screens::pad::Typed::Rubout) => self.pasted.push(egui::Event::Key {
+                key: egui::Key::Backspace,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Default::default(),
+            }),
+            Some(screens::pad::Typed::Done) => self.letters.field = None,
+            None => {}
+        }
+        // A press on a letter is a press beside the field, which gets the keyboard back.
+        if let Some(id) = self.letters.field {
+            ctx.memory_mut(|m| m.request_focus(id));
+        }
+        let tabs = !self.before && self.open.is_some_and(|open| rail::beside(open, true).is_some());
+        screens::pad::prompts(ui, &self.kit, tabs, field.is_some() || self.letters.field.is_some());
     }
 
     fn show_notice(&self, ui: &Ui) {
@@ -953,7 +1109,11 @@ impl Menus {
                 }
                 self.ask(door);
             }
-            Next::Want(want) => {
+            Next::Want(want) if matches!(want, Want::Leave | Want::Home) && !self.link.ended() => {
+                self.leaving = Some(screens::leave::Asked::new(want, door, !self.before));
+            }
+            Next::Want(want) | Next::Sure(want) => {
+                self.leaving = None;
                 // Whoever sets something goes on looking at the settings.
                 if matches!(want, Want::Leave | Want::Home) {
                     // Another world has another stock of machines, and may know nothing of the plan.

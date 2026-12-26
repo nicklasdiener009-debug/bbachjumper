@@ -902,6 +902,9 @@ fn the_settings_copy_an_invitation() {
     assert_eq!(Some(line.code.as_str()), g.stage.players[0].client.join_code());
     g.open(1, Screen::Settings);
     g.click(1, "Main menu");
+    assert_eq!(g.wants(1), vec![], "asked first");
+    (0..3).for_each(|_| g.draw(1, vec![]));
+    g.click(1, "Yes, to the menu");
     assert_eq!(g.wants(1), vec![Want::Home]);
 }
 
