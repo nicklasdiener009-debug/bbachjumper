@@ -22,6 +22,26 @@ namespace
 	/// What starts the line in Steam's "connect", and so on the command line of a game that Steam starts for a friend.
 	const TCHAR* JoinWord = TEXT("+ff_join ");
 
+	/// Only the way through Steam of an invitation, or nothing. What comes from Steam or a command line must not
+	/// send the game to an address of somebody's choosing.
+	FString ThroughSteam(const FString& Line)
+	{
+		FString Places, Rest;
+		if (Line.Split(TEXT("#"), &Places, &Rest))
+		{
+			TArray<FString> All;
+			Places.ParseIntoArray(All, TEXT(","));
+			for (const FString& Place : All)
+			{
+				if (Place.StartsWith(TEXT("steam-")))
+				{
+					return Place + TEXT("#") + Rest;
+				}
+			}
+		}
+		return FString();
+	}
+
 	FString InvitationIn(const FString& Text)
 	{
 		const int32 At = Text.Find(JoinWord);
@@ -35,7 +55,7 @@ namespace
 		{
 			Line.LeftInline(End);
 		}
-		return Line.TrimQuotes();
+		return ThroughSteam(Line.TrimQuotes());
 	}
 }
 
@@ -203,19 +223,11 @@ void FFFSteam::Tell(const FString& Line)
 		return;
 	}
 	// Steam takes few letters, and a friend on Steam needs only the way through Steam.
-	FString Short = Line;
-	FString Places, Rest;
-	if (Line.Split(TEXT("#"), &Places, &Rest))
+	const FString Short = ThroughSteam(Line);
+	if (Short.IsEmpty())
 	{
-		TArray<FString> All;
-		Places.ParseIntoArray(All, TEXT(","));
-		for (const FString& Place : All)
-		{
-			if (Place.StartsWith(TEXT("steam-")))
-			{
-				Short = Place + TEXT("#") + Rest;
-			}
-		}
+		SteamFriends()->ClearRichPresence();
+		return;
 	}
 	SteamFriends()->SetRichPresence("connect", TCHAR_TO_UTF8(*(JoinWord + Short)));
 #endif

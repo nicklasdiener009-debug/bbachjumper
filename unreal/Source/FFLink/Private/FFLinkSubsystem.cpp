@@ -201,7 +201,6 @@ void UFFLinkSubsystem::Close()
 
 void UFFLinkSubsystem::Deinitialize()
 {
-	Steam.Reset();
 	Close();
 	if (Start)
 	{
@@ -213,6 +212,8 @@ void UFFLinkSubsystem::Deinitialize()
 		Lib.start_close(Start);
 		Start = nullptr;
 	}
+	// Last: a closing world still says goodbye to friends through it.
+	Steam.Reset();
 	Super::Deinitialize();
 }
 

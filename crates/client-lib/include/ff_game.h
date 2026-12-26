@@ -106,13 +106,13 @@ FfClient *ff_start_update(FfStart *start, uint64_t microseconds);
 int32_t ff_start_join(FfStart *start, const char *invitation);
 
 /* Friends through a store's network (Steam), which carries datagrams by the players' numbers. All
- * four from the thread of the game. ff_tunnel_open when the store is there, with our own number
+ * ff_tunnel_open when the store is there, with our own number
  * (0: gone). Every picture: give what came from a friend to ff_tunnel_arrived, and send what
- * ff_tunnel_take gives, until it returns 0. `into` should hold 2048 bytes; the number returned is how
+ * ff_tunnel_take gives, until it returns 0. These two may also come from a thread of their own. `into` should hold 2048 bytes; the number returned is how
  * many were put there, for `friend`. Send them unreliable and at once. */
 void ff_tunnel_open(uint64_t me);
-void ff_tunnel_arrived(uint64_t friend, const uint8_t *bytes, size_t size);
-size_t ff_tunnel_take(uint64_t *friend, uint8_t *into, size_t room);
+void ff_tunnel_arrived(uint64_t from, const uint8_t *bytes, size_t size);
+size_t ff_tunnel_take(uint64_t *to, uint8_t *into, size_t room);
 
 /* The line that lets a friend into the world we are in, as the menus copy it, for the store's
  * invitation. 1 and `into` holds it; 0 when there is none to give. */

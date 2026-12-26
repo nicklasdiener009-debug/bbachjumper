@@ -120,7 +120,6 @@ impl Home {
     }
 
     fn stop(&self) {
-        ff_client_core::tunnel::serve(None);
         self.stop.now();
         self.ways.iter().for_each(Ways::end);
     }
@@ -669,7 +668,6 @@ impl Lobby {
         let Some(world) = self.entered() else { return };
         world.port = port;
         let world = world.clone();
-        ff_client_core::tunnel::serve(Some(port));
         self.connect(&world, &format!("{}:{port}#{print}", Ipv4Addr::LOCALHOST), "");
         if let Some(client) = &mut self.client {
             client.found_at(found_at(&own_addresses(), port, print));

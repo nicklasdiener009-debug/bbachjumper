@@ -32,14 +32,16 @@ struct Way {
 struct Tunnel {
     /// Our own number. 0: there is no store.
     me: u64,
-    /// Where our own world listens, while it runs.
+    /// Where our own world listens, or listened.
     server: Option<u16>,
+    /// New friends may knock at it.
+    welcome: bool,
     ways: BTreeMap<u64, Way>,
     waiting: VecDeque<(u64, Vec<u8>)>,
 }
 
 static TUNNEL: Mutex<Tunnel> =
-    Mutex::new(Tunnel { me: 0, server: None, ways: BTreeMap::new(), waiting: VecDeque::new() });
+    Mutex::new(Tunnel { me: 0, server: None, welcome: false, ways: BTreeMap::new(), waiting: VecDeque::new() });
 
 fn tunnel() -> MutexGuard<'static, Tunnel> {
     TUNNEL.lock().unwrap_or_else(PoisonError::into_inner)
@@ -56,13 +58,18 @@ pub fn place() -> Option<String> {
     (me != 0).then(|| format!("{PREFIX}{me}:1"))
 }
 
-/// Our own world listens at this port, or has stopped. Friends who came in are let go with it.
-pub fn serve(port: Option<u16>) {
+/// Our own world listens at this port now. Every way of before is forgotten: whoever we had joined
+/// may now join us, and friends of another world of ours don't belong to this one.
+pub fn host(port: u16) {
     let mut tunnel = tunnel();
-    if tunnel.server != port {
-        tunnel.server = port;
-        tunnel.ways.retain(|_, way| way.joined_by_us);
-    }
+    (tunnel.server, tunnel.welcome) = (Some(port), false);
+    tunnel.ways.clear();
+}
+
+/// Whether friends may come to our world. Those who are there keep their way, so that they are told
+/// when they have to go, or when the world closes.
+pub fn welcome(open: bool) {
+    tunnel().welcome = open;
 }
 
 /// The number in `steam-<number>`, the host of a place.
@@ -102,7 +109,8 @@ pub fn arrived(friend: u64, bytes: &[u8]) {
     tunnel.read();
     if !tunnel.ways.contains_key(&friend) {
         // Somebody new knocks at our own world.
-        let Some(port) = tunnel.server.filter(|_| tunnel.ways.len() < MOST_FRIENDS) else { return };
+        let room = tunnel.welcome && tunnel.ways.len() < MOST_FRIENDS;
+        let Some(port) = tunnel.server.filter(|_| room) else { return };
         // The server counts connections by address, so each friend speaks from their own, where
         // the system has more than one address for itself (macOS has one).
         let [a, b] = u16::try_from(tunnel.ways.len() + 1).unwrap_or(1).to_be_bytes();
