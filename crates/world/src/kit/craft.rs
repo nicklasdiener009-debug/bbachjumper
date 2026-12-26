@@ -106,7 +106,7 @@ impl World {
         let over = bad.saturating_sub(self.number("gear_flaw_grace", 10) as u32);
         let chance = u64::from(over) * self.number("gear_flaw_pct", 100) / 100;
         let mine = (u64::from(who.0) << 16 | u64::from(tag)) ^ self.step << 32;
-        if u64::from(Rng::new(self.seed ^ mine, "flaw").below(100)) >= chance {
+        if Rng::new(self.seed ^ mine, "flaw").below(100) >= chance {
             return 0;
         }
         self.content.gear.component_named(went_wrong(&self.content, work)).map_or(0, |c| c.number)
