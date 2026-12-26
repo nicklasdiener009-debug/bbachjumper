@@ -622,7 +622,11 @@ impl World {
     /// How fast this one walks, in percent: slower with something in the claw.
     pub(crate) fn claw_walk_pct(&self, id: PlayerId) -> u32 {
         let holds = self.fights.kit(id).is_some_and(|k| k.arm.holds.is_some());
-        if holds { self.number("arm_claw_walk_pct", 100) as u32 } else { 100 }
+        if holds {
+            self.number("arm_claw_walk_pct", 100) as u32
+        } else {
+            100
+        }
     }
 
     pub(super) fn arm_step(&mut self) {

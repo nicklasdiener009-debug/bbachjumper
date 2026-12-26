@@ -2,12 +2,12 @@
 //! looks at. The server says whether it is allowed; here only the wish is put together.
 
 use crate::hands::{enters, parcel_at};
-use ff_base::Pos;
-use ff_hands::REACH;
-use ff_protocol::ArmSeen;
 use crate::{Client, View};
 use ff_api::{ArmAct, EntityId, GearAct, Piece, PlayerCommand, WindAct, CARRIED_MATES};
+use ff_base::Pos;
 use ff_content::{ItemId, Spring, Sprung, Worn};
+use ff_hands::REACH;
+use ff_protocol::ArmSeen;
 
 /// The place of the feet in `ff_content::PLACES`.
 const FEET: u8 = 5;

@@ -25,6 +25,7 @@
     "Landed": "menu_done"
   },
   "Event": {
+    "Gear": {"silent": "gear has no sounds of its own yet; its blows sound as any others"},
     "Joined": "player_joins",
     "Left": "player_leaves",
     "Placed": ["build", "build_stone", "build_iron", "build_machine", "build_line"],
@@ -100,6 +101,7 @@
     "Felled": ["tree_falls", "rock_breaks"]
   },
   "PlayerCommand": {
+    "Gear": {"silent": "what comes of it is told as Event.Gear"},
     "Arrange": {"silent": "stacks are only moved about; the menus are heard"},
     "Mark": "menu_press",
     "AskVillage": "part_set",
@@ -249,6 +251,8 @@
     "TooManySites": "menu_no"
   },
   "ServerMessage": {
+    "GearNews": {"silent": "state of the own gear"},
+    "GearSight": {"silent": "state of what is in sight"},
     "Voice": {"silent": "It is heard itself."},
     "Gear": {"silent": "only says what was chosen"},
     "Pieces": {"silent": "what a player owns; shown on the gear screen"},

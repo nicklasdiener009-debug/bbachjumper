@@ -26,7 +26,9 @@ use crate::{Fights, Piece, World};
 use ff_api::{Audience, Event, GearAct, GearSign, PlayerId, Refusal, TeamId};
 use ff_base::{wire_struct, STEPS_PER_SECOND};
 use ff_combat::{armour_item, base_names, fine_item, make_of, plies_of, Gear, Tuned};
-use ff_content::{Ability, Content, Does, ItemId, Season, Sprung, Stat, Sum, When, While, Worn, PLACES, STAT_COUNT, WHILES};
+use ff_content::{
+    Ability, Content, Does, ItemId, Season, Sprung, Stat, Sum, When, While, Worn, PLACES, STAT_COUNT, WHILES,
+};
 use std::collections::BTreeMap;
 
 /// The world looks so often at what is so with everybody, in steps.

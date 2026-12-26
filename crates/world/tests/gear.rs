@@ -183,6 +183,15 @@ fn test_part(c: &mut Content, number: u16, acts: &[(When, Does, u32)]) {
     c.gear.components.sort_by_key(|p| p.number);
 }
 
+/// A heart for the tests that makes a spring of a piece: springy, and nothing else.
+fn test_spring(c: &mut Content, number: u16) {
+    test_part(c, number, &[]);
+    let springy = c.gear.traits.iter().position(|t| t.id == "springy").unwrap();
+    let part = c.gear.components.iter_mut().find(|p| p.number == number).unwrap();
+    part.socket = "heart".into();
+    part.gives.traits = vec![(springy.try_into().unwrap(), 1)];
+}
+
 /// Somebody fights: `a` of one team, `b` of another right north of them, and `cy`, a mate of `a`, a few steps aside.
 struct Duel {
     g: Game,
@@ -200,6 +209,9 @@ impl Duel {
         c.balance.insert("fight_wounds_at_home".into(), 1);
         test_part(&mut c, 1001, a);
         test_part(&mut c, 1002, b);
+        if springs > 0 {
+            test_spring(&mut c, 1003);
+        }
         let mut g = Game::new(c);
         let first = g.me;
         let second = g.join("Bo", 1);
@@ -214,6 +226,9 @@ impl Duel {
             g.conjure(&goods);
             let mut parts = [0; INLAY + 1];
             parts[INLAY] = part;
+            if springs > 0 {
+                parts[INLAY - 1] = 1003;
+            }
             g.act(make(&g, weapon, base, &parts));
         }
         if springs > 0 {
@@ -412,17 +427,20 @@ fn a_hit_chills_and_the_chill_passes() {
 #[test]
 fn drawing_brings_haste_an_edge_and_a_guard() {
     let mut d = Duel::new("fine_longsword", &[(When::Draw, Does::Haste, 30)], &[(When::Draw, Does::Guard, 50)], 0);
-    let mut plain = Duel::new("fine_longsword", &[], &[], 0);
+    // the same acts at a moment that doesn't come: what acts are worth counts against what else gear may give
+    let same = (&[(When::Block, Does::Haste, 30)], &[(When::Block, Does::Guard, 50)]);
+    let mut plain = Duel::new("fine_longsword", same.0, same.1, 0);
     d.ready();
     plain.ready();
     assert_eq!(d.tuned(d.a).get(Stat::Step), plain.tuned(plain.a).get(Stat::Step) + 30);
     assert!(d.hit() < plain.hit(), "a guard takes from the blow");
     d.run(330);
+    plain.run(330);
     assert!(d.under(d.a).is_empty() && d.under(d.b).is_empty());
     assert_eq!((d.tuned(d.a), d.tuned(d.b)), (plain.tuned(plain.a), plain.tuned(plain.b)));
 
     let mut d = Duel::new("fine_longsword", &[(When::Draw, Does::Edge, 30)], &[], 0);
-    let mut plain = Duel::new("fine_longsword", &[], &[], 0);
+    let mut plain = Duel::new("fine_longsword", &[(When::Block, Does::Edge, 30)], &[], 0);
     d.ready();
     plain.ready();
     assert!(d.hit() > plain.hit(), "an edge gives to the blow");
