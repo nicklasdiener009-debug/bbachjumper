@@ -9,7 +9,7 @@ use crate::screens::map;
 use crate::screens::news::News;
 use crate::screens::raid_hud::RaidHud;
 use crate::{Door, Play};
-use egui::{pos2, vec2, Align, Color32, Id, Painter, Pos2, Rect, Stroke, Ui, Vec2};
+use egui::{pos2, vec2, Align, Align2, Color32, Id, Painter, Pos2, Rect, Stroke, Ui, Vec2};
 use serde_json::{json, Value};
 use std::f32::consts::{PI, TAU};
 
@@ -100,6 +100,11 @@ impl Hud {
             m::fade_down(&p, screen, &[(b - 230.0, 0.0), (b - 90.0, 0.7), (b, 0.86)]);
         }
         self.fight.show(&p, kit, screen, now);
+        if let Some(say) = self.fight.keys_hint(now) {
+            let words = keyed(kit, play, say);
+            let at = pos2(screen.center().x, screen.center().y + 190.0);
+            kit.write(&p, at, Align2::CENTER_CENTER, &words, SMALL, BONE, Weight::Medium);
+        }
         self.compass(&p, kit, screen);
         self.signs(&p, kit, screen, wide.unwrap_or(USUAL_WIDE) as f32);
         self.news.show(&p, kit, &self.talk, self.looked, screen, now);

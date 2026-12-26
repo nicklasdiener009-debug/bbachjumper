@@ -121,6 +121,14 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::Noticed { by, who, .. } if Some(*who) == client.player() && (STRAYS..BASE_GUARDS).contains(&by.0) => {
             json!({"what": "stray"})
         }
+        // Said again from right beside them, it is the snarl before a bite.
+        Event::Noticed { by, who, pos }
+            if Some(*who) == client.player()
+                && *by == PlayerId(BEASTS + 3)
+                && place_at(client, *pos)["m"].as_f64().is_some_and(|m| m < 4.0) =>
+        {
+            json!({"what": "wolf_snarls"})
+        }
         Event::Noticed { by, who, .. } if Some(*who) == client.player() && *by == PlayerId(BEASTS + 3) => {
             json!({"what": "wolf"})
         }
