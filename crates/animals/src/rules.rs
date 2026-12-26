@@ -36,6 +36,7 @@ pub struct Rules {
     horse: Kind,
     cart: Kind,
     skiff: Kind,
+    hound: Kind,
 }
 
 impl Rules {
@@ -90,6 +91,19 @@ impl Rules {
             turn_fast: turn(newer("skiff_turn_fast_deg_per_s", 720, 45)?),
         };
         let steps = STEPS_PER_SECOND as u32;
+        let hound = Limits {
+            spurred: false,
+            fastest: 0,
+            // It is heavy, but the bellows in its belly keep it up.
+            afloat: per_step(newer("clock_hound_swim_mm_per_s", 10_000, 2500)?),
+            draught: newer("clock_hound_draught_mm", 2000, 500)? as i32,
+            easy_pct: 100,
+            back: 0,
+            gain: per_step(newer("clock_hound_gain_mm_per_s2", 100_000, 9000)?) / STEPS_PER_SECOND as i32,
+            brake: per_step(newer("clock_hound_brake_mm_per_s2", 100_000, 14_000)?) / STEPS_PER_SECOND as i32,
+            turn_slow: turn(newer("clock_hound_turn_slow_deg_per_s", 720, 300)?),
+            turn_fast: turn(newer("clock_hound_turn_fast_deg_per_s", 720, 160)?),
+        };
         let again = number("mount_again_ms", 60_000)?;
         Ok(Self {
             each_team: number("mounts_each_team", 1000)? as usize,
@@ -104,6 +118,7 @@ impl Rules {
             },
             cart: without_health(limits("hand_cart")?),
             skiff: without_health(skiff),
+            hound: without_health(hound),
         })
     }
 
@@ -112,6 +127,7 @@ impl Rules {
         let mut rules = match transport.map(|t| t.kind) {
             Some(TransportKind::Mount) => self.horse,
             Some(TransportKind::Skiff) => self.skiff,
+            Some(TransportKind::Hound) => self.hound,
             _ => self.cart,
         };
         let speed = per_step(transport.map_or(0, |t| t.speed_mm_per_s).min(40_000));

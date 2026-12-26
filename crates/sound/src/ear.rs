@@ -11,6 +11,8 @@ use std::sync::Arc;
 
 /// The lands of `lands.json` that are an inside themselves: the salt mine, the inn and the
 /// rooms. A roof takes nothing away from them.
+/// Sounds kept for the subtitles between two looks.
+const HEARD: usize = 32;
 const INSIDE: [usize; 7] = [7, 9, 11, 12, 13, 14, 15];
 const CELL: f32 = 32.0;
 const TILE: f32 = 128.0;
@@ -162,6 +164,16 @@ struct Own {
     iron: [(usize, usize); 3],
 }
 
+/// Remembers a sound for the subtitles, unless it is too far off to be heard.
+fn note(heard: &mut Vec<(usize, bool)>, book: &Book, head: Place, sound: usize, at: Option<Place>) {
+    let reach = book.sounds[sound].reach;
+    let near = at.is_none_or(|at| reach <= 0.0 || apart(at, head) < reach);
+    // Nobody reads more than this between two looks; without a reader nothing piles up.
+    if near && heard.len() < HEARD && !heard.contains(&(sound, at.is_none())) {
+        heard.push((sound, at.is_none()));
+    }
+}
+
 pub struct Ear {
     book: Arc<Book>,
     own: Own,
@@ -198,6 +210,8 @@ pub struct Ear {
     /// Samples played when the clock stood at 0.
     offset: Option<f64>,
     pub strikes: Vec<Strike>,
+    /// The sounds that happened within earshot, for subtitles: see [`Ear::take_heard`].
+    heard: Vec<(usize, bool)>,
     pub beds: Vec<Bed>,
 }
 
@@ -260,6 +274,7 @@ impl Ear {
             dice: Dice(12),
             offset: None,
             strikes: vec![],
+            heard: vec![],
             beds: vec![],
         })
     }
@@ -379,6 +394,15 @@ impl Ear {
             warns: true,
         };
         self.strikes.push(new);
+        note(&mut self.heard, &self.book, self.head.at, sound, at);
+    }
+
+    /// The names of the sounds that happened within earshot since the last call, each with
+    /// whether it has no place in the world. Every one once.
+    pub fn take_heard(&mut self) -> Vec<(String, bool)> {
+        let heard = std::mem::take(&mut self.heard);
+        let name = |n: usize| self.book.names().find(|(_, s)| std::ptr::eq(*s, &self.book.sounds[n]));
+        heard.into_iter().filter_map(|(n, placeless)| Some((name(n)?.0.to_owned(), placeless))).collect()
     }
 
     /// A game event by its name in `data/events.json`; `which` of its sounds, when it has several.
@@ -579,6 +603,7 @@ impl Ear {
             let mut dice = Dice(key);
             let pitch =
                 self.book.scale.get(dice.next() as usize % self.book.scale.len().max(1)).copied().unwrap_or(1.0);
+            let told = self.strikes.len();
             let mut add = |sound: usize, when: f64, gain: f32, pitch: f32, count: u64| {
                 // Never the same take twice in a row, and never quite as hard or as high.
                 let takes = self.book.sounds[sound].takes.len() as u64;
@@ -647,6 +672,10 @@ impl Ear {
                 // Unless the whole net went down with it.
                 _ if self.outage > since && self.outage < since + 1.5 => {}
                 _ => once(self.own.no_power, 0.0, 1.0),
+            }
+            // That a machine stands still is news, unlike the noise of those that run.
+            for s in &self.strikes[told..] {
+                note(&mut self.heard, &self.book, self.head.at, s.sound, s.at);
             }
         }
     }

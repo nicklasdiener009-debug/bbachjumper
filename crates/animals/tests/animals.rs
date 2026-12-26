@@ -367,7 +367,7 @@ fn a_new_one_needs_free_ground() {
     }
     assert_eq!(check(&g, TransportId(999), free), Err(Refusal::NoSuchThing {}));
     for (n, t) in g.c.transports.iter().enumerate() {
-        let mount = ["riding_horse", "cargo_rope", "skiff"].contains(&t.id.as_str());
+        let mount = ["riding_horse", "cargo_rope", "skiff", "clockwork_hound"].contains(&t.id.as_str());
         assert_eq!(check(&g, TransportId(n as u16), free).is_ok(), mount, "{}", t.id);
     }
     assert_eq!(g.a.remove(HORSE).map(|m| m.team), Some(RED));

@@ -1,4 +1,5 @@
 //! One short-lived world. Round owns admission and settlement, Players owns bags.
+use crate::clockhound::Laden;
 use crate::{commands::HAND_REACH_MM, guards, spoils::Spoils, wagons::Road, World};
 use ff_api::{Arrival, EntityId, Event, Ground, PlayerId, Refusal, Stack, TeamId, TripId};
 use ff_base::{Bad, Pos, Reader, Wire};
@@ -12,7 +13,7 @@ use std::sync::Arc;
 pub type Heap = (EntityId, Pos, BTreeMap<ItemId, u32>);
 
 /// Piles are told apart from chests by their numbers.
-const PILES: u32 = 1 << 31;
+pub(crate) const PILES: u32 = 1 << 31;
 /// Nobody litters a round with more. The fallen may.
 const MOST_PILES: usize = 2000;
 const ONE_HEAP_MM: u64 = 1000;
@@ -38,7 +39,7 @@ pub(crate) struct Expedition {
     stock: BTreeMap<ItemId, u64>,
 }
 
-pub(crate) struct Carried<'a>(&'a Players, &'a Content);
+pub(crate) struct Carried<'a>(pub &'a Players, pub &'a Content);
 impl Bags for Carried<'_> {
     fn all(&self, id: PlayerId) -> Goods {
         let mut goods = Goods::new();
@@ -268,8 +269,9 @@ impl World {
         Ok(())
     }
 
+    /// With what their hounds carry.
     pub(crate) fn carried(&self) -> impl Bags + '_ {
-        Carried(&self.players, &self.content)
+        Laden { players: &self.players, content: &self.content, animals: &self.animals, hounds: &self.clock_hounds }
     }
 
     /// What lies on the ground, under the numbers that `Take` knows it by.
@@ -335,7 +337,17 @@ impl World {
         let near = self.dropped().map(|(_, p)| p.pos).filter(|p| p.within(pos, ONE_HEAP_MM));
         let pos = near.min_by_key(|p| (p.distance(pos), p.x, p.z)).unwrap_or(pos);
         let e = self.expedition.as_mut().ok_or(Refusal::NotPossibleHere {})?;
-        e.round.drop(now, player, stack.item, stack.amount, pos, &Carried(&self.players, &self.content))?;
+        if stack.amount > self.players.get(player).map_or(0, |p| p.bag.count(stack.item)) {
+            return Err(Refusal::NotEnoughItems {});
+        }
+        // What the hound has isn't used up: what was brought stays so.
+        let bags = Laden {
+            players: &self.players,
+            content: &self.content,
+            animals: &self.animals,
+            hounds: &self.clock_hounds,
+        };
+        e.round.drop(now, player, stack.item, stack.amount, pos, &bags)?;
         self.players.bag_mut(player).expect("inside").take(&vec![(stack.item, stack.amount)])?;
         self.take_off_missing(player);
         Ok(())
@@ -357,7 +369,13 @@ impl World {
         self.flood_rises();
         let Some(e) = &mut self.expedition else { return };
         let at = |id| self.players.get(id).expect("admitted").pos;
-        let outcomes = e.round.tick(&e.rules, now, &Carried(&self.players, &self.content), &at);
+        let bags = Laden {
+            players: &self.players,
+            content: &self.content,
+            animals: &self.animals,
+            hounds: &self.clock_hounds,
+        };
+        let outcomes = e.round.tick(&e.rules, now, &bags, &at);
         for outcome in outcomes {
             self.finish(outcome);
         }
@@ -369,7 +387,13 @@ impl World {
         }
         let Some(e) = &mut self.expedition else { return };
         let pos = self.players.get(id).expect("fighter").pos;
-        if let Some(outcome) = e.round.died(id, pos, &Carried(&self.players, &self.content)) {
+        let bags = Laden {
+            players: &self.players,
+            content: &self.content,
+            animals: &self.animals,
+            hounds: &self.clock_hounds,
+        };
+        if let Some(outcome) = e.round.died(id, pos, &bags) {
             self.finish(outcome);
         }
     }
@@ -402,6 +426,7 @@ impl World {
             Outcome::Got { .. } => unreachable!("no handover in a tick"),
         };
         self.tell(id, Event::TripOver { out });
+        self.hounds_go_with(id);
         let bag = self.players.bag_mut(id).expect("admitted");
         *bag = Bag::with_slots(vec![None; bag.slots().len()]);
         self.fights.send_off(id);

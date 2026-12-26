@@ -11,7 +11,7 @@ Ids are the text ids of the content. Amounts of liquids are in litres. `per_min`
 | `catalogue` | | `texts` by key (`item.plank.name`, `machine.kiln.description`, `unlock.joinery.lesson`), `items` (form, category, stack), `makes` {recipe: its first product}, `stages` in order |
 | `build_menu` | | `groups` [{id: dig, make, force, move, store, special, walls; `entries`}]. Entry: `kind` for the build tool (machine, junction, line, structure, vehicle), `text` (the kind for names: machine, transport, structure), `id`, `cost` [{item, need, have}], `can_pay`, `locked_by` (an unlock, or ""), `facts` |
 | `machine` | `entity` | see below |
-| `bag` | | `slots`, `stacks` [{item, amount, stack}], `by_hand` [{recipe, inputs [{item, need, have}], outputs [{item, amount}], seconds, times}] |
+| `bag` | | `slots`, `stacks` [{item, amount, stack}], `by_hand` [{recipe, inputs [{item, need, have}], outputs [{item, amount}], seconds, times, bench}] |
 | `chest` | `entity` | `machine`, `slots`, `tank_l`, `stacks` |
 | `stage` | | `stage`, `order`, `stages` (how many), `delivery` [{item, need, done, carried, stock, per_min}], `steps` [{id, state: done/open/locked, can_pay, cost [{item, need, have, stock}], needs, gives {machine, transport, structure, recipe}}] |
 | `lesson` | | the newest unlock with tasks: `unlock` ("" when the lessons are over), `order`, `of`, `tasks` [{done, parts [{icon, have, need}]}], `done`, `next` {unlock, cost, can_pay} or null |
