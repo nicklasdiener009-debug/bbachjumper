@@ -21,7 +21,7 @@ fn a_team_learns_what_it_does() {
     // Things in the bags of two count together, and so does what their hands make.
     let bob = g.join("Bob", 0);
     g.conjure(&["oak_log", "stone_axe", "plank", "peg"]);
-    let recipe = g.recipe("~iron_ore");
+    let recipe = g.recipe("~stone_pick");
     g.try_as(bob, PlayerCommand::CraftByHand { recipe, times: 1 }).unwrap();
     g.run(90);
     assert_eq!(done(&g.w, &g, "first_camp"), [true, false], "no bars yet");

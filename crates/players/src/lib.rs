@@ -187,21 +187,28 @@ impl Who {
     fn craft(
         &mut self,
         content: &Content,
-        pace: impl Fn(&Recipe) -> u32,
+        pace: impl Fn(RecipeId, &Recipe) -> u32,
     ) -> Option<(RecipeId, Vec<Stack>, Vec<Stack>)> {
+        // No speed at all: the work waits, as when its bench is out of reach. What can go on goes first.
+        let goes = |id: RecipeId| content.recipe(id).is_some_and(|r| pace(id, r) > 0);
+        let next = self.queue.iter().position(|(id, _)| goes(*id))?;
+        if next > 0 {
+            if let Some((_, taken)) = &self.working {
+                self.player.bag.add(content, taken).ok()?;
+                self.working = None;
+            }
+            let job = self.queue.remove(next)?;
+            self.queue.push_front(job);
+        }
         let (id, times) = self.queue.front_mut()?;
         let id = *id;
         let recipe = content.recipe(id)?;
-        // No speed at all: the work waits, as when its bench is out of reach.
-        if pace(recipe) == 0 {
-            return None;
-        }
         let stacks = |list: &Amounts| list.iter().map(|&(item, amount)| Stack { item, amount }).collect::<Vec<_>>();
         if self.working.is_none() {
             self.player.bag.take(&recipe.inputs).ok()?;
             // `pace` is how fast this player makes it, in percent of the usual.
             let by_trade = u64::from(self.pace.hand.max(1));
-            let by_guild = u64::from(pace(recipe).max(100));
+            let by_guild = u64::from(pace(id, recipe).max(100));
             let steps = u64::from(recipe.ticks) * STEPS_PER_TICK * 100 * 100 / (by_trade * by_guild);
             let steps_left = u32::try_from(steps.max(1)).unwrap_or(u32::MAX);
             self.working = Some((steps_left, stacks(&recipe.inputs)));
@@ -447,7 +454,7 @@ impl Players {
         carried: &BTreeMap<PlayerId, Pos>,
         ground: &dyn Ground,
         solids: &dyn Solids,
-        pace: &dyn Fn(PlayerId, &Recipe) -> u32,
+        pace: &dyn Fn(PlayerId, RecipeId, &Recipe) -> u32,
     ) -> Vec<Done> {
         carried.iter().for_each(|(player, pos)| self.carry_to(*player, *pos));
         let mut done = Vec::new();
@@ -464,7 +471,7 @@ impl Players {
             }
             let mined = who.mine(content);
             done.extend(mined.map(|Stack { item, amount }| Done::Mined { player, item, amount }));
-            done.extend(who.craft(content, |r| pace(player, r)).map(|(recipe, used, made)| Done::Crafted {
+            done.extend(who.craft(content, |id, r| pace(player, id, r)).map(|(recipe, used, made)| Done::Crafted {
                 player,
                 recipe,
                 used,

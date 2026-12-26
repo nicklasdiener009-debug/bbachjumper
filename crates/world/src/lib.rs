@@ -99,7 +99,7 @@ use ff_animals::{Animals, Carts};
 use ff_api::{Audience, EntityId, Event, Look, PlayerId, SiteChange, SiteId, Stack, TeamId};
 use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK};
 use ff_building::Building;
-use ff_content::{Content, ItemId, UnlockId};
+use ff_content::{Content, ItemId, RecipeId, UnlockId};
 use ff_factory::Factory;
 use ff_players::{Done, Player, Players};
 use ff_progress::Progress;
@@ -290,19 +290,19 @@ impl World {
         // Trees and rocks belong to the land.
         let solids = (&self.woods.cleared(&self.map), &self.building);
         // Work that belongs to a bench waits while its maker is away from it.
-        let away: BTreeSet<PlayerId> = self
-            .bodies()
-            .filter(|(id, p)| {
-                let Some((recipe, _)) = self.players.crafting(*id).next() else { return false };
-                let skilled = self.skills_of(*id).any(|s| s.by_hand.binary_search(&recipe).is_ok());
-                let who = commands::Who { id: *id, team: p.team, pos: p.pos };
-                !skilled && self.at_its_bench(&who, recipe).is_err()
-            })
-            .map(|(id, _)| id)
-            .collect();
+        let mut away = BTreeSet::new();
+        for (id, p) in self.bodies() {
+            let who = commands::Who { id, team: p.team, pos: p.pos };
+            for (recipe, _) in self.players.crafting(id) {
+                let skilled = || self.skills_of(id).any(|s| s.by_hand.binary_search(&recipe).is_ok());
+                if self.at_its_bench(&who, recipe).is_err() && !skilled() {
+                    away.insert((id, recipe));
+                }
+            }
+        }
         // What a guild member makes faster by hand, in percent of the usual speed. 0: it waits.
-        let pace = |player, recipe: &ff_content::Recipe| {
-            if away.contains(&player) {
+        let pace = |player, id: RecipeId, recipe: &ff_content::Recipe| {
+            if away.contains(&(player, id)) {
                 return 0;
             }
             let rules = self.guilds.joined.get(&player).and_then(|g| self.content.guild(*g));

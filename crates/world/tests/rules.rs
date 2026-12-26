@@ -519,7 +519,8 @@ fn files() -> BTreeMap<String, Vec<u8>> {
 
 /// Mines, builds, carries and delivers a little, with the real content.
 fn busy_world(mut c: Content) -> Game {
-    // Benches have their own test.
+    // Benches and tools have their own tests.
+    c.balance.insert("tools_needed".into(), 0);
     c.balance.insert("craft_at_bench".into(), 0);
     let mut g = Game::new(c);
     for id in ["oak_log", "iron_ore"] {

@@ -104,15 +104,17 @@ impl Run {
     fn mine(&mut self, item: ItemId, tools: &[(ItemId, u32)], gets: ItemId) {
         let c = self.c.clone();
         let id = c.resources.iter().position(|r| r.item == item).unwrap();
-        let (deposit, at) = self
+        let feet = self.feet();
+        let mut places: Vec<_> = self
             .map
             .surface_deposits()
             .filter(|(_, d)| usize::from(d.resource.0) == id)
             .map(|(i, d)| (i, d.pos))
-            .min_by_key(|(_, p)| p.distance(self.feet()))
-            .unwrap();
+            .collect();
+        places.sort_by_key(|(_, p)| p.distance(feet));
+        let near = places.into_iter().take(8).find(|&(_, at)| self.try_walk(at, 2500));
+        let (deposit, at) = near.unwrap_or_else(|| panic!("no way to {}", c.item(item).unwrap().id));
         println!("dig {} at {at:?}", c.item(gets).unwrap().id);
-        self.walk(at, 2500);
         self.stock(self.player, tools);
         self.act(Cmd::Mine { deposit });
         self.step(120);

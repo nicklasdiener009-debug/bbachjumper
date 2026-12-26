@@ -876,7 +876,7 @@ fn used(
     if let Some(cart) = cart_at(view, eye, direction, false) {
         return (Use::Rob, Some(PlayerCommand::RobCart { cart }));
     }
-    if let Some(at) = find_at(view, eye, direction) {
+    if let Some(at) = find_at(view, eye, direction, look) {
         return (Use::PickFind, Some(PlayerCommand::PickUpFind { at }));
     }
     if let Some(at) = tree_at(view, eye, direction, look) {
@@ -1171,12 +1171,14 @@ fn stands_there(view: &View, command: &PlayerCommand) -> Option<ItemId> {
 }
 
 /// The small find or chest of the land within reach that the look meets, or passes closely.
-fn find_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<Pos> {
+fn find_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Option<Pos> {
     let way = unit(direction);
+    // Not what lies behind the tree or rock that the look meets.
+    let end = look.hit.map_or(REACH, |h| h.distance) + 700.0;
     let beside = |at: Pos| {
         // Its middle is a little above the ground.
         let to = [f64::from(at.x) - eye[0], f64::from(at.y) + 200.0 - eye[1], f64::from(at.z) - eye[2]];
-        let along = (0..3).map(|k| to[k] * way[k]).sum::<f64>().max(0.0);
+        let along = (0..3).map(|k| to[k] * way[k]).sum::<f64>().clamp(0.0, end);
         (0..3).map(|k| (to[k] - way[k] * along).powi(2)).sum::<f64>().sqrt()
     };
     let near = view.land.blocks().finds_near(view.walker.pos, HAND_REACH_MM as u32).map(|s| s.pos);

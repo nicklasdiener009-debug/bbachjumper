@@ -7,7 +7,7 @@ use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK};
 use ff_content::{ItemId, RecipeId};
 use ff_protocol::{BodyNews, Doing, Worn, ONE_ACT_TICKS};
 use ff_world::World;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 struct One {
     look_up: i8,
@@ -160,8 +160,13 @@ impl Doings {
     pub fn tick(&mut self, world: &World) {
         let (step, tick) = (world.step(), world.step() / STEPS_PER_TICK);
         self.all.retain(|player, _| world.players().get(*player).is_some_and(|p| !p.put_away));
+        let miners: BTreeSet<PlayerId> = world.players().miners().map(|(player, _)| player).collect();
         for (player, body) in world.bodies() {
             let one = self.one(player);
+            // With a slow tool more than a second passes between two pieces.
+            if miners.contains(&player) {
+                one.gathers = one.gathers.map(|until| until.max(step + STEPS_PER_TICK));
+            }
             one.act = one.act.filter(|(_, _, until)| tick < *until);
             one.gathers = one.gathers.filter(|until| step <= *until);
             one.gesture = one.gesture.filter(|(_, _, until)| tick < *until);
