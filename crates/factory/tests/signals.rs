@@ -436,3 +436,25 @@ fn thousands_of_signals() {
         println!("ropes {ropes}: a tick takes {average:.3} ms, 99 of 100 under {:.3} ms", times[989]);
     }
 }
+
+/// Both lists at the end of a site, the water of wheels and then the ropes, and each of them without the other.
+#[test]
+fn ropes_are_saved_behind_the_water_of_wheels() {
+    for (water, rope) in [(100, true), (50, false), (50, true)] {
+        let mut l = Lab::hearth();
+        l.junction(10, "signal_lever").unwrap();
+        if water != 100 {
+            l.change(SiteChange::Flow { entity: EntityId(2), percent: water });
+        }
+        if rope {
+            l.wire(10, 1).unwrap();
+            l.throw(10, false);
+        }
+        let saved = bytes(&l.f, 0);
+        let mut again = Factory::new(&l.c, 1);
+        again.read_site(&l.c, SiteId(0), &mut Reader::new(&saved)).unwrap();
+        assert!(bytes(&again, 0) == saved);
+        (0..STEP).for_each(|_| again.tick(&l.c));
+        assert_eq!(again.signals(EntityId(1)).unwrap().on, !rope);
+    }
+}
