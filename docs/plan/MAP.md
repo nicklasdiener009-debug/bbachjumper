@@ -71,11 +71,15 @@ commands (`crates/api`), in fixed steps.
 | Saves: writing, recovery, older saves to go back to | `crates/save/src/store.rs` (explained at its top), upgrades `upgrade.rs`, kept old worlds `tests/saves/`, what the content must keep `tools/ci/old_worlds.py`; the player's list of worlds, "Rescue the world" and "Older saves": `crates/client-lib/src/lobby.rs` |
 | What the game itself computes for a picture in a very large factory, measured | `crates/client-lib/tests/large.rs` (by hand, in release) |
 | C interface for engines | `crates/client-core/include/ff_client.h`, `src/c.rs` |
+| Everything with a key, for a controller (hold View) | `crates/menus/src/screens/pages.rs`, the holding in `AFFPlayerController::PlayerTick` |
 | Which pages have keys, and their tabs | `crates/menus/src/screens/rail.rs` |
+| What can be done with a thing in the bag, what is being made by hand | `crates/menus/src/screens/actions.rs`, `making` in `screens/bag.rs` (counted in `lib.rs` from the `crafted` news; the server tells no queue) |
 | Recipe book: what makes and uses a thing | `crates/menus/src/screens/book.rs`, a tab of the planner; answered by `book` in `crates/screens/src/answers.rs` |
 | Up-time, force graph; achievements | `crates/menus/src/record.rs`, `crates/screens/src/awards.rs`, both shown in the notebook |
 | Photo mode | `SetPhoto` in `unreal/Source/FFPlayer/Private/FFPlayerController.cpp` |
 | Made only at a bench | `at_its_bench` in `crates/world/src/abbey.rs`, `AT` in `content/source/build.py` |
+| Order of the bag and chests | `Arrange` in `crates/world/src/commands.rs`, `Bag::arrange`, `SiteChange::Arrange` in `crates/factory`; test `crates/server/tests/chests.rs` |
+| Subtitles | the ear keeps what was heard (`Ear::take_heard`), words `news.caption_<sound>` in `crates/menus/text/news.json` |
 | Pictures in the menus, and the player's figure | `assets/source/models/fine/menu_pictures.py` and `figure_pictures.py`, shown by `crates/menus/src/look.rs` and `figure.rs` |
 | How a player chose to look | `Look` in `crates/api/src/command.rs`; chosen in `crates/menus/src/screens/character.rs`; on the body `unreal/Source/FFPeople/Private/FFLook.h` and `AFFPeople::Dress` |
 | News during play: raids, alarms, comings and goings | picked in `crates/client-lib/src/news.rs`, shown by `crates/menus/src/screens/news.rs`, words in `text/news.json`. Also rare finds, great events and traps |

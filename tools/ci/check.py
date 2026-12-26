@@ -460,7 +460,7 @@ AFFECTS = (
     (r"docs/.*|[^/]*\.md$", ()),
     (r"assets/source/", ()),            # model scripts; nothing that is checked reads them
     (r"assets/(?!assets\.json)", ("tools",)),
-    (r"unreal/Source/FFPlayer/Private/FFKeys\.cpp$", tuple(STEPS)),   # a menus test reads the keys from it
+    (r"unreal/Source/FFPlayer/Private/FF(Keys|PlayerController)\.cpp$", tuple(STEPS)),   # menus tests read them
     (r"unreal/(?!Data/)", ("tools",)),   # its C++ is compiled by hand before merging
     (r"world/", ("tools",)),
 )

@@ -1493,6 +1493,10 @@ impl View {
             | PlayerCommand::AskVillage { store: market, .. } => {
                 self.touch(*market, HAND_REACH_MM)?;
             }
+            PlayerCommand::Arrange { entity: Some(entity), .. } => {
+                self.touch(*entity, HAND_REACH_MM)?;
+            }
+            PlayerCommand::Arrange { entity: None, .. } => {}
             PlayerCommand::Put { entity, item, amount }
             | PlayerCommand::Sell { market: entity, item, amount }
             | PlayerCommand::DeliverOrder { market: entity, item, amount } => {

@@ -93,6 +93,7 @@
     "Felled": ["tree_falls", "rock_breaks"]
   },
   "PlayerCommand": {
+    "Arrange": {"silent": "stacks are only moved about; the menus are heard"},
     "Mark": "menu_press",
     "AskVillage": "part_set",
     "Unmark": "menu_close",
@@ -193,6 +194,7 @@
     "MatchHere": {"silent": "never reaches a player as it is; what they hear of it is an Event"}
   },
   "SiteChange": {
+    "Arrange": {"silent": "only the order in which a chest is shown"},
     "Beside": {"silent": "fields next to each other only share their ground"},
     "Pour": {"silent": "a pump of the yard is heard as its machine"},
     "AddMachine": {"silent": "heard as Event.Placed"},
@@ -358,6 +360,7 @@
     "RaidEnded": {"silent": "heard as Event.RaidEnded"}
   },
   "Screen": {
+    "Pages": "menu_open",
     "Gear": "bag_opens",
     "Build": "menu_open",
     "Machine": "menu_open",
@@ -400,6 +403,7 @@
     "Want": {"silent": "heard as Want.*"}
   },
   "Want": {
+    "Act": "menu_press",
     "Hold": "menu_press",
     "Set": "menu_press",
     "Keys": "menu_press",

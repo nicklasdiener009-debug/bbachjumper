@@ -980,7 +980,8 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 | PlayerCommand::Draw {}
                 | PlayerCommand::Sheathe {}
                 | PlayerCommand::Damage { .. }
-                | PlayerCommand::StopCrafting {} => return None,
+                | PlayerCommand::StopCrafting {}
+                | PlayerCommand::Arrange { .. } => return None,
                 // A change at a machine that others hear, too, is told apart by looking at it.
                 PlayerCommand::Take { entity, .. }
                 | PlayerCommand::Put { entity, .. }

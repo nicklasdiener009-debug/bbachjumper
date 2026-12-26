@@ -4,7 +4,7 @@
 use crate::{stacks, World};
 use ff_api::{
     Audience, Box3, BuildKind, Command, Deposit, DepositId, EntityId, Event, Look, PlayerCommand, PlayerId, PortRef,
-    Refusal, ServerCommand, SiteChange, SiteId, Solids, Stack, TeamId, GATHER_REACH_MM,
+    Refusal, ServerCommand, SiteChange, SiteId, Solids, Stack, TeamId, GATHER_REACH_MM, MOST_ARRANGED,
 };
 use ff_base::Pos;
 use ff_building::Shape;
@@ -253,6 +253,7 @@ impl World {
                 | Sheathe {}
                 | PlayerCommand::Equip { .. }
                 | PlayerCommand::Mend { .. }
+                | PlayerCommand::Arrange { entity: None, .. }
                 | PlayerCommand::Forge { .. } => {}
                 PlayerCommand::Exit {} => return self.exit(id, who.pos),
                 PlayerCommand::Take { entity, item, amount } if !self.fights.is_armed(id) => {
@@ -372,6 +373,10 @@ impl World {
             }
             PlayerCommand::SetSwitch { entity, on } => self.set(who, entity, SiteChange::SetSwitch { entity, on }),
             PlayerCommand::SetRank { entity, rank } => self.set(who, entity, SiteChange::SetRank { entity, rank }),
+            PlayerCommand::Arrange { entity: Some(entity), ref order } => {
+                self.set(who, entity, SiteChange::Arrange { entity, order: order.clone() })
+            }
+            PlayerCommand::Arrange { entity: None, ref order } => self.arrange_bag(who, order),
             // Speed and exit rules are part of a copy, like the recipe: as far as building goes.
             PlayerCommand::SetSpeed { entity, speed } => {
                 self.set_from(who, entity, SiteChange::SetSpeed { entity, speed }, self.build_reach(who.id))
@@ -1334,6 +1339,16 @@ impl World {
         let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
         change(&mut bag)?;
         Ok(bag)
+    }
+
+    fn arrange_bag(&mut self, who: Who, order: &[ItemId]) -> Result<(), Refusal> {
+        if order.len() > MOST_ARRANGED {
+            return Err(Refusal::Invalid {});
+        }
+        let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
+        bag.arrange(order);
+        self.set_bag(who, bag);
+        Ok(())
     }
 
     pub(crate) fn set_bag(&mut self, who: Who, new: Bag) {

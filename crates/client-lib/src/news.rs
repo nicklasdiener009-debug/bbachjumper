@@ -158,6 +158,9 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::Loosed { by, .. } if Some(*by) != client.player() => json!({"what": "caption_arrow"}),
         Event::SpellAimed { by, .. } if Some(*by) != client.player() => json!({"what": "caption_spell"}),
         Event::HorseDown { .. } => json!({"what": "caption_horse"}),
+        // Heard without a place, as their own levers and gears are: so they are told from here.
+        Event::HomingBegun { .. } => json!({"what": "caption_homing"}),
+        Event::HomingBroken { .. } => json!({"what": "caption_homing_broken"}),
         _ => return None,
     })
 }

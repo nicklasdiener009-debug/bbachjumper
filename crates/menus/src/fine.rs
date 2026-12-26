@@ -9,8 +9,6 @@ use egui::{pos2, vec2, Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, Stroke
 use std::f32::consts::TAU;
 
 pub const DEEP: Color32 = rgb(0x110E0B);
-/// Under everything, where something scrolls away.
-pub const PLATE: Color32 = rgb(0x15110D);
 /// Names, brighter than text.
 pub const NAME: Color32 = rgb(0xF6EEDC);
 /// What the pointer is on.
@@ -53,28 +51,6 @@ pub fn glow(p: &Painter, middle: Pos2, radius: Vec2, colour: Color32) {
         }
     }
     p.add(Shape::mesh(mesh));
-}
-
-/// The corners of a toothed wheel.
-fn teeth(middle: Pos2, radius: f32, count: usize) -> Vec<Pos2> {
-    (0..=count * 4)
-        .map(|i| {
-            let far = if i % 4 < 2 { radius } else { radius * 0.78 };
-            middle + Vec2::angled(TAU * i as f32 / (count * 4) as f32) * far
-        })
-        .collect()
-}
-
-/// The guild's sign: a gear wheel with a hole in the colour of what lies under it.
-pub fn gear(p: &Painter, middle: Pos2, radius: f32, colour: Color32, under: Color32) {
-    let rim = teeth(middle, radius, 10);
-    let mut mesh = Mesh::default();
-    mesh.colored_vertex(middle, colour);
-    rim.iter().for_each(|q| mesh.colored_vertex(*q, colour));
-    (1..rim.len() as u32).for_each(|i| mesh.add_triangle(0, i, i + 1));
-    p.add(Shape::mesh(mesh));
-    p.add(Shape::line(rim, Stroke::new(hair(p), colour)));
-    p.circle_filled(middle, radius * 0.34, under);
 }
 
 /// Points of a circle's arc from one point to another, clockwise on the screen.

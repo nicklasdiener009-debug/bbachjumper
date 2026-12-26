@@ -155,6 +155,9 @@ wire_enum! {
         14 Buy { market: EntityId, item: ItemId, amount: u32 },
         /// Empties the queue of `CraftByHand`. What has been begun is still finished.
         15 StopCrafting {},
+        /// Puts the own bag, or a chest of the team, in this order: the items in `order` first,
+        /// the rest after them as they lay. It only moves stacks, and lasts.
+        94 Arrange { entity: Option<EntityId>, order: Vec<ItemId> },
         /// How fast a machine works, in percent. Faster takes more power than it gives.
         16 SetSpeed { entity: EntityId, speed: u8 },
         /// Puts the broken safety pin of a shaft network back, at a generator or gearbox.

@@ -108,6 +108,7 @@ impl Doing {
             Move { .. }
             | Creep { .. }
             | StopCrafting {}
+            | Arrange { .. }
             | SetCrest { .. }
             | ChooseTrades { .. }
             | SetSkill { .. }

@@ -489,6 +489,8 @@ pub struct FfClient {
     notes: Vec<FfNote>,
     /// What happened since the last update, for whoever shares this library and wants more than a note.
     pub events: Vec<Event>,
+    /// What was heard, for the subtitles of the menus, until they take it.
+    pub captions: Vec<String>,
     texts: Vec<CString>,
     slots: Vec<FfStack>,
     near: Near,
@@ -1136,6 +1138,7 @@ impl FfClient {
             feel: Feel::default(),
             notes: vec![],
             events: vec![],
+            captions: vec![],
             texts: vec![],
             slots: vec![],
             near: Near::default(),

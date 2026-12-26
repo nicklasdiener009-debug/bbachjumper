@@ -31,6 +31,13 @@ pub enum Card {
     Off,
 }
 
+/// One wish to make something by hand: so many runs of a recipe, and how many are done.
+pub struct Making {
+    pub recipe: String,
+    pub times: u64,
+    pub done: u64,
+}
+
 pub struct Kit {
     pub look: Look,
     pub words: Words,
@@ -38,6 +45,10 @@ pub struct Kit {
     pub spoken: std::cell::RefCell<Vec<(String, Rect, bool)>>,
     /// One of them was pressed on this frame, for the click that is heard.
     pub clicked: std::cell::Cell<bool>,
+    /// What the player asked to have made by hand and has not got yet, the one under work first.
+    pub making: Vec<Making>,
+    /// What is written on the key that uses things.
+    pub use_key: String,
     /// The room beside the title of the last window, for the tabs.
     pub top: std::cell::Cell<Option<Rect>>,
 }
