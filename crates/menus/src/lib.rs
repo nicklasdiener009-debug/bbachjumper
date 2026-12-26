@@ -136,6 +136,8 @@ pub enum Next {
     /// The reason, by its word in `ff-api`.
     Refused(String),
     Want(Want),
+    /// The player said yes to leaving, see [`screens::leave`].
+    Sure(Want),
 }
 
 /// What the player's side knows and the display shows.
@@ -348,6 +350,8 @@ pub struct Menus {
     /// No world runs: whatever closes, the main menu is there again.
     before: bool,
     link: Link,
+    /// Leaving, which waits for a yes.
+    leaving: Option<screens::leave::Asked>,
     /// Is there a server.
     online: bool,
     friends: Friends,
@@ -429,6 +433,7 @@ impl Menus {
             start: Start::default(),
             before: false,
             link: Link::default(),
+            leaving: None,
             online: false,
             friends: Friends::default(),
             hud: Hud::default(),
@@ -450,6 +455,7 @@ impl Menus {
         self.open = Some(screen);
         self.asked = f64::NEG_INFINITY;
         self.waiting = None;
+        self.leaving = None;
         self.before |= screen == Screen::Start;
         match screen {
             Screen::Start => {}
@@ -519,6 +525,7 @@ impl Menus {
         }
         self.open = self.before.then_some(Screen::Start);
         self.waiting = None;
+        self.leaving = None;
         self.asked = f64::NEG_INFINITY;
     }
 
@@ -651,6 +658,7 @@ impl Menus {
         let Some(open) = self
             .open
             .filter(|_| self.now - self.chosen_at > 0.6 && !self.before && !self.ctx.egui_wants_keyboard_input())
+            .filter(|_| self.leaving.is_none())
         else {
             return false;
         };
@@ -814,6 +822,13 @@ impl Menus {
             let come = ((self.now - self.opened_at) / COMES_UP).clamp(0.0, 1.0) as f32;
             ui.multiply_opacity(0.3 + 0.7 * come * (2.0 - come));
         }
+        // What asked stays to be seen under the question, but takes nothing.
+        if self.link.ended() {
+            self.leaving = None;
+        }
+        if self.leaving.is_some() {
+            ui.disable();
+        }
         let mut next = match self.open {
             // Nothing else can be done any more.
             _ if self.link.ended() => Next::Stay,
@@ -874,6 +889,20 @@ impl Menus {
         }
         if !self.before {
             next = self.link.show(ui, &self.kit, self.now).unwrap_or(next);
+        }
+        if let Some(asked) = &self.leaving {
+            let answer = asked.show(ui, &self.kit);
+            let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+            next = match answer {
+                Next::Stay if !escape => Next::Stay,
+                Next::Sure(want) => Next::Sure(want),
+                _ => {
+                    self.leaving = None;
+                    Next::Stay
+                }
+            };
+            self.show_notice(ui);
+            return next;
         }
         self.show_notice(ui);
         if self.settings.get("counter").is_some_and(kit::yes) {
@@ -943,7 +972,11 @@ impl Menus {
                 }
                 self.ask(door);
             }
-            Next::Want(want) => {
+            Next::Want(want) if matches!(want, Want::Leave | Want::Home) && !self.link.ended() => {
+                self.leaving = Some(screens::leave::Asked::new(want, door, !self.before));
+            }
+            Next::Want(want) | Next::Sure(want) => {
+                self.leaving = None;
                 // Whoever sets something goes on looking at the settings.
                 if matches!(want, Want::Leave | Want::Home) {
                     // Another world has another stock of machines, and may know nothing of the plan.

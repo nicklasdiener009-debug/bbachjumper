@@ -778,6 +778,8 @@ fn worlds_are_played_again_and_only_those_of_friends_forgotten() {
     p.click("Close");
     assert!(p.menus.place_of("The old mill").is_some());
     p.click("Leave");
+    assert_eq!(p.wants(), vec![], "asked first");
+    p.click("Yes, leave");
     assert_eq!(p.wants(), vec![Want::Leave]);
     assert!(p.menus.is_open());
 }
@@ -944,6 +946,7 @@ fn settings_change_at_once_and_show_only_what_works() {
     assert_eq!(p.wants(), vec![Want::Set { what: "view".into(), to: json!(119.0) }]);
 
     p.click("Leave the game");
+    p.click("Yes, leave");
     assert_eq!(p.wants(), vec![Want::Leave]);
 }
 
@@ -1333,4 +1336,25 @@ fn the_version_has_words() {
     let p = Player::new();
     let words = ff_menus::words::Words::new(p.door.ask(&json!({"ask": "catalogue"})));
     assert!(words.with("kit.version", &[("n", "1.2.3")]).ends_with("1.2.3"));
+}
+
+#[test]
+fn leaving_waits_for_a_yes() {
+    let mut p = Player::new();
+    p.open(Screen::Settings);
+    // Escape and the button say no, and the settings are still there.
+    p.click("Leave the game");
+    assert!(p.menus.place_of("Stay here").is_some());
+    p.frame(vec![escape()]);
+    p.rest();
+    assert!(p.menus.place_of("Stay here").is_none());
+    p.click("Leave the game");
+    p.click("Stay here");
+    assert_eq!(p.wants(), vec![]);
+    // What lies under the question takes nothing.
+    p.click("Leave the game");
+    p.click("Credits");
+    assert!(p.menus.place_of("Back").is_none());
+    p.click("Yes, leave");
+    assert_eq!(p.wants(), vec![Want::Leave]);
 }

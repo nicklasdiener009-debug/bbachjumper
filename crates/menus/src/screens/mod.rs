@@ -21,6 +21,7 @@ mod glance;
 pub mod guild;
 pub mod health;
 pub mod hud;
+pub mod leave;
 pub mod link;
 pub mod machine;
 pub mod map;
