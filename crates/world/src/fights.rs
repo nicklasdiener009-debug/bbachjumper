@@ -95,6 +95,8 @@ struct Blows {
     landed: Vec<(PlayerId, u32)>,
     /// Who held a blow of whom, for what their gear does then.
     held: Vec<(PlayerId, When, PlayerId)>,
+    /// Who has just stepped aside.
+    dodged: Vec<PlayerId>,
 }
 
 /// Where a player is in the list of groups, and there in the list of fighters.
@@ -717,6 +719,7 @@ impl World {
             self.gear_held(who);
             self.happens(who, when, Some(by), 0);
         }
+        blows.dodged.into_iter().for_each(|who| self.happens(who, When::Dodge, None, 0));
         for (by, who) in blows.deaths {
             self.happens(by, When::Kill, Some(who), 0);
             self.looted(by, who);
@@ -809,7 +812,10 @@ impl World {
         let solids = (&self.woods.cleared(&self.map), &self.building);
         let water = ff_players::Afloat(&*self.map);
         let falls: Vec<i64> = g.fight.fighters.iter().map(|f| f.fall).collect();
+        let still: Vec<bool> = g.fight.fighters.iter().map(|f| f.dodge <= 0).collect();
         let events = g.field.step(&mut g.fight, &self.fights.rules, &water, &solids, &wounds, &input);
+        let dodges = g.who.iter().zip(&g.fight.fighters).zip(still).filter(|((_, f), still)| *still && f.dodge > 0);
+        blows.dodged.extend(dodges.map(|((id, _), _)| *id));
         for ((id, f), fall) in g.who.iter().zip(&g.fight.fighters).zip(falls).filter(|((_, f), _)| !f.bare) {
             if f.alive && fall > 0 && f.fall == 0 && !ff_players::swims(g.field.stands(f).0, &*self.map) {
                 blows.landed.push((*id, u32::try_from(fall / MM).unwrap_or(0)));

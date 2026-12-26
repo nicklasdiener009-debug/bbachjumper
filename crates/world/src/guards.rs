@@ -345,7 +345,9 @@ impl World {
                     () if fast => walks,
                     () => 0,
                 };
-                let seen = if p.input.crouch { creeps } else { 100 };
+                let hushed = 100 - u64::from(self.hush_pct(id));
+                let noise = noise * hushed / 100;
+                let seen = if p.input.crouch { creeps } else { 100 } * hushed / 100;
                 Inside { id, pos: p.pos, noise, seen, danger: self.danger(id).into() }
             })
             .collect()

@@ -110,11 +110,14 @@ impl World {
     pub(crate) fn set_paces(&mut self) {
         // everybody, since whoever takes a tool off has to be slow again
         let all: Vec<PlayerId> = self.players.all().map(|(id, _)| id).collect();
-        for player in all {
-            let k = self.knack(player);
-            let gather = self.tool_pace(player, k.gather_pct);
-            self.players.set_pace(player, Pace { walk: k.walk_pct, hand: k.hand_pct, gather });
-        }
+        all.into_iter().for_each(|p| self.set_pace_of(p));
+    }
+
+    pub(crate) fn set_pace_of(&mut self, player: PlayerId) {
+        let k = self.knack(player);
+        let walk = k.walk_pct * self.gear_pace_pct(player) / 100;
+        let gather = self.tool_pace(player, k.gather_pct);
+        self.players.set_pace(player, Pace { walk, hand: k.hand_pct, gather });
     }
 
     /// The players here who tend others faster than usual, by how much.

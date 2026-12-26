@@ -22,7 +22,7 @@ use ff_combat::{
     armour_item, armour_of, fine_item, good_work, make_of, most_wear, plies_of, scarred_full, scarred_mend_cost,
     weapon_of, worn_as, Gear, Parts, Smithed, Tuned, FISTS, MAKES, PIECE, WEAPONS,
 };
-use ff_content::{Content, ItemId, Stat, Works, MOST_SOCKETS};
+use ff_content::{Content, ItemId, Stat, Works};
 use ff_players::Bag;
 
 /// So many pieces of one kind a player can own; a fourth stays with whoever wore it.
@@ -146,7 +146,7 @@ impl World {
         let Some(pieces) = self.fights.pieces.get_mut(&id) else { return };
         while pieces.iter().filter(|q| q.item == item).count() > MOST_OF_A_KIND {
             let old = pieces.len() - usize::from(just_made);
-            let fitted = |p: &Piece| p.works.parts != [0; MOST_SOCKETS];
+            let fitted = |p: &Piece| crate::kit::has_chosen_parts(&self.content, p);
             let worst =
                 (0..old).filter(|n| pieces[*n].item == item).min_by_key(|n| (fitted(&pieces[*n]), pieces[*n].left));
             let Some(worst) = worst else { return };

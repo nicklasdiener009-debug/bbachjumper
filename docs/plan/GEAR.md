@@ -161,7 +161,7 @@ if the ground is merged and released before a package, a change to its section r
 | `crates/client-core/src/gear.rs` | `View::kit`, all that was told, and `signs`; `Kit::shown` gives engines `plates`, `arm`, `arm_does`, `arm_at`, `arm_goods` of everybody (`FfMe`, `FfBody`) |
 | `crates/server/src/rounds.rs` | pieces with parts in the lists of the ledger |
 
-Moments that already call `happens`: hit, struck, parry, block, kill, land, draw, gather. `do_act` in `kit/acts.rs` does nothing yet.
+Moments that already call `happens`: hit, struck, parry, block, kill, land, draw, gather, dodge, shoot. `do_act` in `kit/acts.rs` does every deed; what lasts stands in `Kit::under`.
 
 ## 6. Packages
 
