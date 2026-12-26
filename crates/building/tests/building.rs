@@ -163,6 +163,16 @@ fn people_and_steep_land_are_in_the_way() {
 }
 
 #[test]
+fn only_a_foundation_sinks_into_a_rise() {
+    let s = Site::new();
+    let plan = |id: &str, y| s.plan(&structure(&s.c, id), Pos::new(0, y, 0), 0).map(|_| ());
+    // The land is 1 m above its underside: up to the top of a foundation, but too much for a floor.
+    assert_eq!(plan("stone_foundation", -1000), Ok(()));
+    assert_eq!(plan("stone_foundation", -1001), Err(Refusal::TooSteep {}));
+    assert_eq!(plan("plank_floor", -1000), Err(Refusal::TooSteep {}));
+}
+
+#[test]
 fn a_tower_ends_200_m_above_the_land() {
     let mut s = Site::new();
     let lodge = machine(&s.c, "foresters_lodge"); // 6 m high
@@ -802,7 +812,7 @@ fn use_it(c: &Content, mut b: Building) {
 
 #[test]
 fn damaged_bytes_never_panic() {
-    let s = random_site(10, 90);
+    let s = random_site(11, 90);
     let whole = s.bytes();
     assert!(s.b.all().any(|(_, b)| matches!(b.shape, Shape::Line { .. })));
     assert!(s.b.all().any(|(e, _)| s.b.shut(e) == Some(true)));

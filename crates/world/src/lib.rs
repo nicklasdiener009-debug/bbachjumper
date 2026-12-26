@@ -24,6 +24,7 @@ mod carts;
 mod clockhound;
 mod commands;
 mod crests;
+mod dams;
 mod danger;
 mod deeds;
 mod defences;
@@ -41,6 +42,7 @@ mod kit;
 mod lessons;
 mod market;
 mod marks;
+mod mines;
 mod mounts;
 mod orders;
 mod parcels;
@@ -51,6 +53,7 @@ mod raising;
 mod reports;
 mod river;
 mod round;
+mod seasons;
 mod sites;
 mod skills;
 mod sparring;
@@ -93,6 +96,7 @@ pub use reports::{RaidReport, Taken, MOST_LINES as MOST_REPORT_LINES, MOST_NAMES
 pub use state::{Balance, SITE};
 pub use walls::StoreLook;
 
+pub use dams::{DamView, Touch};
 use ff_animals::{Animals, Carts};
 use ff_api::{Audience, EntityId, Event, Look, PlayerId, SiteChange, SiteId, Stack, TeamId};
 use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK};
@@ -148,6 +152,10 @@ pub struct World {
     veins: veins::Veins,
     /// Logs on their way down a river.
     drifts: Vec<river::Drift>,
+    /// The sluices of the Mill Dams.
+    dams: dams::Dams,
+    /// Which water the dams and wheels stand in. Not part of the state.
+    waters: dams::Waters,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
@@ -157,6 +165,8 @@ pub struct World {
     calls: Calls,
     /// How the last raid hour went for each team.
     reports: BTreeMap<TeamId, RaidReport>,
+    /// What teams made and lost, who is away since when, and the season's contest.
+    seasons: seasons::Seasons,
     /// The bedroll each player wakes beside who has one.
     waking: BTreeMap<PlayerId, ff_api::EntityId>,
     /// What the wall stores feed and guard. Worked out anew after loading.
@@ -231,6 +241,7 @@ impl World {
             guilds: guilds::Guilds::default(),
             calls: Calls::default(),
             reports: BTreeMap::new(),
+            seasons: Default::default(),
             waking: BTreeMap::new(),
             store_looks: Vec::new(),
             sites,
@@ -255,6 +266,8 @@ impl World {
             woods: Default::default(),
             veins: Default::default(),
             drifts: vec![],
+            dams: Default::default(),
+            waters: Default::default(),
             balance: BTreeMap::new(),
             left: BTreeMap::new(),
             events: vec![],
@@ -361,6 +374,8 @@ impl World {
         if self.step.is_multiple_of(STEPS_PER_TICK) {
             self.factory.tick(&self.content);
             self.tick_market();
+            self.tally_made();
+            self.tick_contest();
             self.tick_orders();
             self.tick_villages();
             self.tick_keepsakes();

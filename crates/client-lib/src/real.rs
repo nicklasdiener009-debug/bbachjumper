@@ -95,6 +95,9 @@ impl Door for Real<'_> {
         if question["ask"] == "invite" {
             return invite(self.client);
         }
+        if question["ask"] == "soft" {
+            return ff_api::Ground::soft(&**self.client.land(), self.client.me().pos).into();
+        }
         if question["ask"] == "glance" {
             return glance::glance(self.client);
         }
@@ -174,6 +177,7 @@ impl Door for Real<'_> {
         }
         if question["ask"] == "machine" {
             answer["why"] = entity(question).map_or(Value::Null, |e| glance::why(self.client, e));
+            answer["river"] = entity(question).map_or(Value::Null, |e| glance::river(self.client, e));
             fit_to_this_world(&mut answer, self.client, entity(question));
             if answer["machine"] == GATE {
                 answer["gate"] = gate(self.client);
@@ -539,7 +543,12 @@ pub(crate) fn link(client: &Client) -> Value {
     };
     let why = client.end().map_or("", why);
     let wait = client.next_try_s().unwrap_or(0.0);
-    json!({"state": state, "before": client.came_in(), "why": why, "text": clean(text, LONGEST_TEXT), "wait_s": wait})
+    let mut link = json!({"state": state, "before": client.came_in(), "why": why, "text": clean(text, LONGEST_TEXT), "wait_s": wait});
+    // Only while coming in: a world that is silent for a moment has no steps.
+    if *client.state() == State::Connecting {
+        link["step"] = json!(client.coming_in() + 1);
+    }
+    link
 }
 
 /// By the words of `link.why.*` in the menus. "": the server's own words say more.
@@ -578,7 +587,9 @@ pub(crate) fn screens(language: &str) -> Result<Screens, String> {
 /// What never moves on the map.
 fn land(client: &Client) -> map::Land {
     let (content, land) = (client.content(), client.land());
-    let ore = land.deposits().filter_map(|(_, d)| {
+    // The veins of the mines lie under the sites and are not on the map.
+    let above = |p: ff_base::Pos| ff_api::Ground::storey(&**land, p) == 0;
+    let ore = land.deposits().filter(|(_, d)| above(d.pos)).filter_map(|(_, d)| {
         let item = content.item(content.resource(d.resource)?.item)?.id.clone();
         Some(map::Ore { item, purity: d.purity_pct.into(), x: metres(d.pos.x), z: metres(d.pos.z) })
     });
@@ -588,7 +599,7 @@ fn land(client: &Client) -> map::Land {
     let regions = land.regions().iter().zip(1u8..).filter_map(|(id, number)| {
         let home = (0..land.sites()).filter_map(|i| land.site(SiteId(i))).find(|s| s.region == number)?;
         // What is dug in this region and not in every other.
-        let own = land.deposits().filter_map(|(_, d)| {
+        let own = land.deposits().filter(|(_, d)| above(d.pos)).filter_map(|(_, d)| {
             let site = land.site(land.site_at(d.pos.x, d.pos.z))?;
             let resource = content.resource(d.resource).filter(|r| !r.basic && site.region == number)?;
             Some(content.item(resource.item)?.id.clone())
@@ -1574,7 +1585,9 @@ fn vehicle(client: &Client, cart: &ff_client_core::Cart) -> Value {
 
 /// How rich the vein under a machine is that digs; 100 for every other.
 fn richness(client: &Client, machine: &Machine, pos: ff_base::Pos) -> f64 {
-    let fits = client.land().deposits().filter(|(_, d)| machine.extracts.contains(&d.resource));
+    let level = |p: ff_base::Pos| ff_api::Ground::storey(&**client.land(), p);
+    let fits =
+        client.land().deposits().filter(|(_, d)| machine.extracts.contains(&d.resource) && level(d.pos) == level(pos));
     let flat = ff_base::Pos { y: 0, ..pos };
     let near = fits.min_by_key(|(id, d)| (ff_base::Pos { y: 0, ..d.pos }.distance2(flat), *id));
     near.map_or(100.0, |(_, d)| d.purity_pct.into())
@@ -1682,6 +1695,10 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             PlayerCommand::SetSkill { skill: skill.number, on: wish["on"] == true }
         }
         "eat" => PlayerCommand::Eat { item: item()? },
+        "split" => {
+            let stack = wish["stack"].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or("invalid")?;
+            PlayerCommand::SplitStack { item: item()?, stack, amount }
+        }
         "arrange" => {
             let named = |v: &Value| content.find_item(v.as_str()?);
             let order = wish["order"].as_array().and_then(|o| o.iter().map(named).collect()).ok_or("invalid")?;

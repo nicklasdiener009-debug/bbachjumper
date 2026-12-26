@@ -15,8 +15,10 @@ mod ear;
 mod lanes;
 mod mixer;
 mod music;
+mod recordings;
 mod synth;
 mod tapes;
+mod throat;
 
 pub use book::{value, Book, By, Call, Group, Kind, Land, Sound};
 pub use desk::{desk, Post, Speaker};

@@ -16,15 +16,71 @@
 
 namespace FFPerson
 {
-	/// What somebody does with their hands. The same numbers as the library's (FF_BUILDING and so on).
-	enum class Does : uint32_t { Nothing, Building, TakingAway, Working, Carrying, Gathering, Crafting, Repairing, Climbing, Chopping, Mining, Many };
+	/// What somebody does with their hands. Up to `Drinking` the same numbers as the library's (FF_BUILDING and so on);
+	/// after it they go on without the gap where the gestures are (`DoesOf`).
+	enum class Does : uint32_t { Nothing, Building, TakingAway, Working, Carrying, Gathering, Crafting, Repairing, Climbing, Chopping, Mining,
+		Opening, Switching, Handling, Eating, Drinking,
+		Treating, Mounting, Dismounting, Stooping, Dressing, Unsheathing, Sheathing, Whistling, Smithing, Many };
+
+	/// The library's numbers of `Treating` and of the last one.
+	constexpr uint32_t TreatingTold = 25, LastTold = 33;
+	/// Nothing for a gesture and for a number that this program does not know.
+	constexpr Does DoesOf(uint32_t Told)
+	{
+		if (Told <= uint32_t(Does::Drinking)) { return Does(Told); }
+		return Told >= TreatingTold && Told <= LastTold ? Does(Told - TreatingTold + uint32_t(Does::Treating)) : Does::Nothing;
+	}
+
+	/// How long the movement of a single act takes, in seconds. As `Doing::takes` of the protocol.
+	constexpr float Takes(Does What)
+	{
+		switch (What)
+		{
+		case Does::Opening: case Does::Switching: case Does::Dismounting: case Does::Sheathing: return 1.1f;
+		case Does::Mounting: return 1.2f;
+		case Does::Eating: case Does::Drinking: return 2.8f;
+		case Does::Stooping: return 1.5f;
+		case Does::Dressing: case Does::Smithing: return 1.8f;
+		case Does::Unsheathing: return 0.8f;
+		case Does::Whistling: return 1.3f;
+		default: return 1.f;
+		}
+	}
+
+	/// The seconds of `Unsheathing` before the hand has the weapon behind the shoulder.
+	constexpr float DrawnAfter = 0.3f;
+
+	/// How far below the eyes the own hands of a single act reach, in degrees: the arms are lifted by what is more than 20.
+	/// The movements start and end with the arms down, so their mean says nothing about where the hands are seen.
+	constexpr float ActBelow(Does What)
+	{
+		switch (What)
+		{
+		case Does::Dressing: case Does::Treating: return 82.f;
+		case Does::Stooping: return 93.f;
+		case Does::Smithing: return 76.f;
+		case Does::Opening: case Does::Handling: case Does::Unsheathing: case Does::Sheathing: return 74.f;
+		case Does::Mounting: case Does::Whistling: return 70.f;
+		case Does::Dismounting: return 70.f;
+		case Does::Eating: return 68.f;
+		case Does::Switching: return 64.f;
+		case Does::Drinking: return 68.f;
+		default: return 20.f;
+		}
+	}
+
+	/// How far the own eyes go with the head of the body in a single act. Little: the body leans and reaches, and eyes that
+	/// went along would not see it. Down to the ground they go part of the way.
+	constexpr float EyesGo(Does What) { return What == Does::Stooping ? 0.5f : 0.f; }
 
 	/// What the right hand holds for its work.
-	enum class HandTool : uint8_t { None, Hammer, Axe, Pick, Many };
+	enum class HandTool : uint8_t { None, Hammer, Axe, Pick, Bread, Mug, Roll, Many };
 
 	enum Clips
 	{
-		Idle, WalkSlow, Walk, WalkFast, Jog, Run, Air, Carry, Hold, Build, Take, Crank, Gather, Craft, Chop, Mine, ClipCount
+		Idle, WalkSlow, Walk, WalkFast, Jog, Run, Air, Carry, Hold, Build, Take, Crank, Gather, Craft, Chop, Mine,
+		// Single acts. A file without them is older: then the nearest of those above stands in.
+		Door, Lever, Handle, Eat, Drink, Bandage, Mount, Stoop, Dress, Draw, Stow, Whistle, Smith, ClipCount
 	};
 	extern const char* const ClipNames[ClipCount];
 

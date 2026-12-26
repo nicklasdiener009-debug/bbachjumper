@@ -19,12 +19,15 @@ commands (`crates/api`), in fixed steps.
 | Gear with parts fitted to it: traits, reactions, habits, springs, tool arm, flasks | design and packages [GEAR.md](GEAR.md); plates, habits, tools and scars `world/src/kit/keep.rs`; words and sum `crates/content/src/works.rs`, data `content/source/gear/`, commands `crates/api/src/gear/`, world `crates/world/src/kit/`, messages `crates/protocol/src/gear.rs`, told by `crates/server/src/gear_news.rs`, known to the client in `crates/client-core/src/gear.rs`; which pieces have springs `crates/content/src/springs.rs`, keys `crates/client-core/src/gear_hands.rs` |
 | Brewed flasks and bombs: the team's recipes, the Blending Vat, throwing, clouds, traps | `crates/world/src/kit/brews.rs`, data `content/source/gear/brews.json` and `content/source/brews.json`, client `crates/client-core/src/flasks.rs`, screen `crates/menus/src/screens/vat.rs` with `crates/client-lib/src/vat.rs`, tests `crates/world/tests/brews.rs` |
 | Market prices and automatic Hall belt sales | `crates/economy` (numbers: `market.json`), `crates/world/src/market.rs` |
+| How a piece snaps to what stands (foundations, walls, roofs, stairs) | `crates/hands/src/snap.rs`, tests `crates/hands/tests/hands.rs`, two players `crates/server/tests/snapping.rs` |
 | Raising machines and houses by hand, the Raising Crane | `crates/world/src/raising.rs`, `crates/building/src/outline.rs`, the hand in `crates/client-core/src/hands.rs`, numbers `raise_*` in `content/source/players.json` |
 | The clockwork hound (follows, carries, fetches, growls) | rules `crates/world/src/clockhound.rs`, how it runs `crates/animals`, numbers `clock_hound_*` in animals.json, drawn by `DrawClockworks` in `FFAnimals.cpp` on the bones of `beast_clockhound.glb` (pack `people-1`) |
 | Surplus goods become keepsakes (Keepsake House) | `crates/world/src/keepsakes.rs`, number `keepsake_worth`, field `gives_for_worth` of a machine |
+| Mines under the homes: levels, shaft, veins, what can dig where; the cage | `crates/terrain/src/mine.rs`, `crates/world/src/mines.rs`, lines through the shaft `by_the_shaft` in `crates/building/src/lib.rs`, two players in `crates/world/tests/mines.rs` |
 | Working a vein by hand: fire and water, the heart of a vein | `crates/world/src/veins.rs`, numbers `crack_*`, `fire_*`, `pocket_*` in `content/source/players.json` |
 | Flood Gate (washing out soft veins) | `crates/world/src/veins.rs` (`flood`), numbers `wash_*`, `flood_*` |
 | Log Slide and Log Boom (logs down a river) | `crates/world/src/river.rs`, the way of the water `down_river` in `crates/terrain/src/lib.rs`, floating logs `crates/client-core/src/floating.rs`, numbers `drift_*`, save section 53 |
+| Mill Dam (one river for all its wheels) | `crates/world/src/dams.rs`, what a wheel gets `SiteChange::Flow` in `crates/factory`, ways of the water in `crates/terrain/src/lib.rs`, message 67, tests `crates/world/tests/dams.rs` and `crates/server/tests/dams.rs` |
 | Felling trees and breaking rocks | `crates/world/src/woods.rs`, pieces per tree in `FELLED` and `WOODS` of `content/source/build.py`, numbers `felled_*` in `content/source/players.json`; how they fall: `unreal/Source/FFWorld/Public/FFFall.h`, drawn by `FFFelled.cpp` |
 | Bandages and other treatments | `crates/world/src/tend.rs`, `content/source/treatments.json` |
 | What guild clocks, raids and hot neighbours give machines | `crates/world/src/aid.rs`, `crates/progress/src/clocks.rs` |
@@ -38,6 +41,7 @@ commands (`crates/api`), in fixed steps.
 
 | What stands at the places of the big map, and their chests | `world/places_blocks.py`, `crates/world/src/caches.rs`, `content/source/caches.json`; drawn, lids too, by `unreal/Source/FFWorld/Private/FFBlocks.cpp` |
 | The caves of the big map: plans of their passages, their rock and what is inside | `world/caves.py`; two players walk them in `crates/world/tests/caves.rs` |
+| Models that stand in place of the boxes of places and yard | `world/specs.py` (what each must fit), `assets/source/models/fine/places/`; placed by `as_models` in `world/yard_blocks.py`, drawn by `FFBlocks.cpp` |
 | Smaller places, things beside the roads, small finds ("forage") | `world/small_places.py`, goods in `content/source/caches.json`, taken in `crates/world/src/caches.rs`, drawn by `FFBlocks.cpp` |
 | Villagers by the hour, animals of the villages, birds | `unreal/Source/FFPeople/Private/`: `FFVillagers.h`, `FFAnimals.cpp` (`Settle`), `FFFlocks.h`; tests `unreal/Make/test_people.py` |
 | Chests on expeditions, what guards leave, old drawings | `crates/world/src/spoils.rs`, tables `crates/content/src/loot.rs`, numbers `content/source/loot.json`; spots `world/build_abbey.py` |
@@ -52,8 +56,12 @@ commands (`crates/api`), in fixed steps.
 | Bedded fields, Stock Pen produce and Copper Kitchen | `content/source/recipes.txt`, `trades.json`, ground, neighbours and seed in `crates/factory/src/fields.rs`, who stands beside whom in `crates/world/src/aid.rs`, shown in `crates/menus/src/screens/machine.rs`, tracks in `crates/world/src/wild.rs`, two-player tests in `crates/server/tests/workshops.rs` |
 | How animals look and move | `unreal/Source/FFPeople/Private/`: `FFBeast.cpp` (bones, gaits, feet), `FFAnimals.cpp` (which does what; horses come through `FFLink/Public/FFHorses.h`); tests `unreal/Make/people_test/beasts.cpp` |
 | Game to hunt | `crates/animals/src/wild.rs`, `crates/world/src/wild.rs` (numbers: `wild_...` in `content/source/animals.json`) |
+| Steam wagon | driven like a horse (`crates/animals/src/lib.rs`, fire and fuel in `step`), numbers `steam_wagon_*` in `content/source/animals.json`, fuels in `content/source/build.py`, model `steam_wagon` in `unreal/Make/factory_parts/standin.py`, two players in `crates/world/tests/steam_wagon.rs` |
+| Airship | flies as a mount (`fly` in `crates/animals/src/gait.rs`; no-fly and no getting off aloft in `crates/world/src/mounts.rs`), numbers `airship_*` in `content/source/animals.json`, model `airship` in `unreal/Make/factory_parts/standin.py`, tests `crates/world/tests/airship.rs`, film `unreal/Data/airship.json` |
 | Horse breeding | rules `crates/world/src/breeding.rs`, what is inherited `crates/animals/src/blood.rs`, numbers `breed_...` in `content/source/animals.json`, two-player tests `crates/world/tests/breeding.rs` |
+| "While you were away" and the season contests after the great clock | `crates/world/src/seasons.rs` (numbers `away_*`, `contest_*`, save section 71), prizes are recipe drawings (`find_*`), tests `crates/world/tests/contests.rs` |
 | Seasons (what they are and change) | `crates/content/src/season.rs`, numbers `season_*` in `content/source/factory.json`; the look of the land: `unreal/Make/brook.py` (colours in `land_numbers.py`), set by `FFLand` |
+| What each country is good for, windmills on the hills | `content/source/regions.json`, `Land::country_of` in `crates/terrain/src/land.rs`, `crates/world/src/aid.rs`, build card `crates/menus/src/screens/build.rs` |
 | The great clock: what stands, its picture, its model | `crates/progress` `great_clock`, `crates/client-lib/src/clock.rs`, `unreal/Make/factory_parts/clock.py` (foundations: `crates/terrain`) |
 | Guilds: rules, numbers, screen | `crates/world/src/guilds.rs`, `content/source/guilds.json`, `crates/menus/src/screens/guild.rs` |
 | Goods the villages make for a small team | `crates/world/src/village.rs` (numbers: `village_*` in `content/source/team_sizes.json`; what they make and how fast: `village_recipe` and `village_rate` in `crates/content/src/types.rs`), screen `menus/src/screens/village.rs`, answers `crates/client-lib/src/village.rs` |
@@ -79,9 +87,13 @@ commands (`crates/api`), in fixed steps.
 | What can be done with a thing in the bag, what is being made by hand | `crates/menus/src/screens/actions.rs`, `making` in `screens/bag.rs` (counted in `lib.rs` from the `crafted` news; the server tells no queue) |
 | Recipe book: what makes and uses a thing | `crates/menus/src/screens/book.rs`, a tab of the planner; answered by `book` in `crates/screens/src/answers.rs` |
 | Up-time, force graph; achievements | `crates/menus/src/record.rs`, `crates/screens/src/awards.rs`, both shown in the notebook |
+| Credits | `crates/menus/src/screens/settings.rs` (`CREDITS`); the code of others and free assets in `crates/menus/text/third_party.txt`, written by `tools/credits/third_party.py` (run it after `Cargo.lock` or an asset list changes) |
+| "Really?" before leaving or the main menu | `crates/menus/src/screens/leave.rs` |
+| What a controller changes on the screens (button names, prompts, letters) | `crates/menus/src/screens/pad.rs`, `pad_button` in `lib.rs`; the buttons themselves are fixed in `FFPlayerController.cpp`, device watch and right stick in `SFFMenus.cpp` |
 | Photo mode | `SetPhoto` in `unreal/Source/FFPlayer/Private/FFPlayerController.cpp` |
 | Made only at a bench | `at_its_bench` in `crates/world/src/abbey.rs`, `AT` in `content/source/build.py` |
 | Order of the bag and chests | `Arrange` in `crates/world/src/commands.rs`, `Bag::arrange`, `SiteChange::Arrange` in `crates/factory`; test `crates/server/tests/chests.rs` |
+| Splitting a stack of the bag, laying things down | `Bag::split`, `drop_from_bag` in `crates/world/src/parcels.rs` (at home a parcel of the team), `drop_items` in `round.rs` (expedition) |
 | Subtitles | the ear keeps what was heard (`Ear::take_heard`), words `news.caption_<sound>` in `crates/menus/text/news.json` |
 | Pictures in the menus, and the player's figure | `assets/source/models/fine/menu_pictures.py` and `figure_pictures.py`, shown by `crates/menus/src/look.rs` and `figure.rs` |
 | How a player chose to look | `Look` in `crates/api/src/command.rs`; chosen in `crates/menus/src/screens/character.rs`; on the body `unreal/Source/FFPeople/Private/FFLook.h` and `AFFPeople::Dress` |
@@ -98,6 +110,7 @@ commands (`crates/api`), in fixed steps.
 | Horse carts, rail carts, barges and finding their way | `crates/animals/src/carts.rs`, `crates/world/src/carts.rs` |
 | Sword fights online | `crates/server/src/fights.rs`, `crates/client-core/src/fights.rs`, `crates/protocol/src/fight.rs` |
 | How moving and fighting feel | `crates/client-core/src/feel.rs`, `unreal/Source/FFPlayer/Public/FFAim.h`, `FFPeople/Private/FFHitStop.h`, `FFCombat/Private/FFBlows.cpp`; test `unreal/Tests/feel.cpp` |
+| Tool arm on the back | `unreal/Source/FFPeople/Private/`: `FFToolArm.h` (how it folds, reaches, throws its hook, grabs and drills), `FFToolArms.cpp` (its pieces, on others and before the own eyes), `ArmOf` in `FFDoings.h` (the fields `arm`, `arm_does`, `arm_at`, `arm_carries`); test `unreal/Make/people_test/run.cpp` |
 | Plates that come off armour | `unreal/Source/FFPeople/Private/`: `FFShed.h` (what comes off when, how it falls), `FFPlates.cpp`; the material `worn` in `unreal/Make/people.py`; test `unreal/Make/people_test/run.cpp` |
 | What a fighter sees on the screen (ring, breath, blows) | `crates/menus/src/screens/fight.rs`, told each picture by `Door::fight` in `crates/client-lib/src/c.rs` |
 | Game data | edit `content/source/`, then `python3 content/source/build.py` writes `content/data/` |

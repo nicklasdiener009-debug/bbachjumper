@@ -48,9 +48,29 @@ pub trait Ground {
     fn water(&self, _x: i32, _z: i32) -> Option<i32> {
         None
     }
+    /// Feet at `at` sink in: marsh, with no road, floor or boards under them.
+    fn soft(&self, _at: Pos) -> bool {
+        false
+    }
     /// Something that stands from the start fills this space, so nothing may be built into it.
     fn taken(&self, _area: &Box3) -> bool {
         false
+    }
+    /// The ground under a body or a building at `at`: the land, or the floor of a mine below it.
+    fn floor(&self, at: Pos) -> i32 {
+        self.height(at.x, at.z)
+    }
+    /// 0 above ground, else the level of the mine that this place is in.
+    fn storey(&self, _at: Pos) -> u8 {
+        0
+    }
+    /// Whether this space is a hollow of a mine, so that something may stand or run there under the land.
+    fn hollow(&self, _space: &Box3) -> bool {
+        false
+    }
+    /// The middle of the shaft of a mine, if one lies within reach of `at`, at the height of `at`.
+    fn shaft(&self, _at: Pos) -> Option<Pos> {
+        None
     }
 }
 

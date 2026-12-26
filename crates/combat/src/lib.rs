@@ -31,7 +31,7 @@ pub use numbers::{
 };
 pub use place::Field;
 pub use strike::{
-    arrow_damage, burst, covers, faces, guard_pose, lunge, punch, spell_damage, wound, LOOSED, LOOSED_LONG,
+    arrow_damage, burst, covers, faces, guard_pose, guarding, lunge, punch, spell_damage, wound, LOOSED, LOOSED_LONG,
 };
 pub use tuned::{base_names, worn_parts, Tuned};
 pub use walls::Wall;

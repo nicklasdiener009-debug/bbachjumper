@@ -520,6 +520,7 @@ impl World {
             self.felled_wall(who.id, who.team);
             self.tell_team(owner, Event::WallBroken { structure: wall });
             self.tell_team(who.team, Event::WallBroken { structure: wall });
+            self.dam_broken(wall, owner, who.team);
         }
         Ok(())
     }

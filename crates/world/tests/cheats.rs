@@ -117,7 +117,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
     // Now and then the hour that is really coming.
     let hour = w.raids().next_hour().filter(|_| yes).map_or(amount, |h| h.0);
     let clock = ClockId(rng.below(4) as u16);
-    match rng.below(79) {
+    match rng.below(80) {
         0 => C::Place {
             kind: BuildKind::Machine { id: MachineId(any(rng, c.machines.len())) },
             pos,
@@ -211,7 +211,8 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         71 => C::Release { entity },
         72 => C::WakeAt { bed: yes.then_some(entity) },
         73 => C::Arrange { entity: yes.then_some(entity), order: known.clone() },
-        74..=77 => C::Gear { act: gear(w, player, rng, (entity, item, pos), amount) },
+        74 => C::Sluice { dam: entity, held: small * 5 },
+        75..=78 => C::Gear { act: gear(w, player, rng, (entity, item, pos), amount) },
         _ => match small {
             0 => C::AcceptOrder { market: entity, item },
             1 => C::DeliverOrder { market: entity, item, amount },
@@ -224,6 +225,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                 2 => C::Pocket { item, amount, out: yes },
                 _ => C::DropItems { item, amount },
             },
+            5 => C::SplitStack { item, stack: amount.saturating_add(u32::from(small)), amount },
             _ => C::Sheathe {},
         },
     }

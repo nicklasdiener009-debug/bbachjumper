@@ -1,4 +1,5 @@
 """Tests that need no Unreal: python3 -m unittest -q test_make, in this folder."""
+import ast
 import json
 import os
 import re
@@ -221,6 +222,24 @@ class Make(unittest.TestCase):
                         with self.assertRaises(SystemExit):
                             make.assets()
                 self.assertEqual(seen, windows)
+
+    def test_every_header_of_ours_exists(self):
+        """Only the PC compiles this C++, hours later; a wrong name of a header is seen here already."""
+        source = UNREAL / "Source"
+        headers = {f.name for f in source.rglob("*.h")}
+        for file in [*source.rglob("*.h"), *source.rglob("*.cpp")]:
+            for name in re.findall(r'^\s*#include "(?:.*/)?(FF\w+\.h)"', file.read_text("utf-8"), re.M):
+                self.assertIn(name, headers, f"{file.name} includes it")
+
+    def test_no_script_calls_a_function_whose_name_it_uses_itself(self):
+        """Python then takes its own, still empty name, and only the import on the PC would tell."""
+        for file in sorted((UNREAL / "Make").glob("*.py")):
+            tree = ast.parse(file.read_text("utf-8"))
+            ours = {f.name for f in tree.body if isinstance(f, ast.FunctionDef)}
+            for f in (f for f in tree.body if isinstance(f, ast.FunctionDef)):
+                own = {n.id for n in ast.walk(f) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+                called = {n.func.id for n in ast.walk(f) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+                self.assertFalse(ours & own & called, f"{file.name}, {f.name}()")
 
 
 if __name__ == "__main__":

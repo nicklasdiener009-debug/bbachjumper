@@ -430,6 +430,17 @@ impl Online {
         self.world
     }
 
+    /// How far coming in has got, by what really happened: 0 the computer is looked for, 1 it is
+    /// being reached, 2 it answers and we sign in, 3 we are in and what stands around us comes.
+    pub fn stage(&self) -> u8 {
+        match (&self.line, self.greeted_us, &self.phase) {
+            (None, ..) => 0,
+            (_, None, _) => 1,
+            (_, _, Phase::Opening | Phase::Hello) => 2,
+            (_, _, Phase::Playing) => 3,
+        }
+    }
+
     /// Seconds until the next try to connect. `None` while one runs or the line stands.
     pub fn wait_s(&self) -> Option<f32> {
         let left = self.try_at_us.checked_sub(self.now_us).filter(|left| *left > 0 && self.line.is_none());
@@ -920,6 +931,10 @@ impl Online {
                 let before = std::mem::take(&mut view.drifts);
                 view.drifts = Drift::all(list, &before, &view.land);
             }
+            ServerMessage::Dams { dams, wheels } => {
+                view.dams = dams.into_iter().map(|d| (d.dam, d)).collect();
+                view.wheels = wheels.into_iter().map(|w| (w.wheel, w)).collect();
+            }
             ServerMessage::Game { step, list } => {
                 // It doesn't wait for the others and can be here before `Welcome`.
                 if self.phase != Phase::Playing || step.abs_diff(self.times.last()) > MOST_JUMP {
@@ -1055,6 +1070,8 @@ impl Online {
         view.parcels.clear();
         view.outlines.clear();
         view.drifts.clear();
+        view.dams.clear();
+        view.wheels.clear();
         view.finds.clear();
         view.searched.clear();
         view.searching = None;
@@ -1132,7 +1149,12 @@ impl Online {
         again.knack = view.walker.knack;
         again.riding = you.ride.zip(ride).map(|(r, (entity, gait))| {
             let pace = self.vehicles.get(&entity).map_or(100, |v| v.what.traits.0);
-            let limits = self.rules.limits(&view.content, r.kind).paced(pace);
+            let mut limits = self.rules.limits(&view.content, r.kind).paced(pace);
+            // With an empty bunker the server's wagon goes nowhere, so ours doesn't either.
+            let carried = self.vehicles.get(&entity).and_then(|v| v.what.luggage.as_deref());
+            if carried.is_some_and(|c| ff_animals::cold(&view.content, r.kind, c)) {
+                limits = limits.cold();
+            }
             let seat = ff_animals::carts::is_cart(&view.content, r.kind).then_some(r.rest.0);
             Riding { entity, gait, limits, seat }
         });

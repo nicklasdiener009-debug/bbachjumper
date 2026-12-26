@@ -1,12 +1,13 @@
 //! One picture of one screen, without an engine and without a graphics card.
 //!
-//!     cargo run -p ff-menus --example shot -- 1280x720 out.png build_menu 0 [click=Words type=Words over=Words wait=1 map=world.ffmap behind=yard.png game=file.json link=json new=1 answers=json]
+//!     cargo run -p ff-menus --example shot -- 1280x720 out.png build_menu 0 [click=Words type=Words over=Words wait=1 wheel=300 map=world.ffmap behind=yard.png game=file.json link=json new=1 answers=json]
 //!
 //! The answers come from the sample game of `ff-screens`. `link` is how the line to the world is doing,
 //! and with `new` the player has never played. `answers` are answers to questions, by their names.
 //! `fight=1` is a moment of a fight: winding up from the right,
 //! struck from the left, out of breath. `fight=2`: the guard holds a strike, another one comes from behind.
 //! `fight=3`: in the mark of a spell, with time to answer a parry, while bare hands grab.
+//! `pad=1`: a controller is in use; `button=Gamepad_FaceButton_Top` presses one.
 //! `clean=1`: without the frame counter. `life=0.82`: hurt, with no fight on.
 //! `down=1`: struck down, with two bedrolls to wake beside (screen `none`).
 //! `raid=0` to `raid=7` are moments of a raid, `raid=over` the one after it (with `game=crates/screens/sample/raid.json`).
@@ -327,6 +328,7 @@ fn main() {
     menus.settings.insert("text".into(), option("text=").map_or(100.0, |n| n.parse().expect("a percentage")).into());
     let keys = ff_menus::Keys { labels: menus.play.keys.clone(), names: menus.play.keys.clone(), taken: vec![] };
     menus.set(menus.settings.clone(), keys);
+    menus.set_pad(option("pad=").is_some());
     if let Some(s) = Screen::named(screen, about.parse().unwrap_or(0)) {
         menus.open(s);
     }
@@ -380,7 +382,19 @@ fn main() {
                 step(&mut menus, &mut door, vec![button(mouse, true)]);
                 step(&mut menus, &mut door, vec![button(mouse, false)]);
             }
+            "wheel" => {
+                let delta = egui::vec2(0.0, -on.parse::<f32>().expect("points"));
+                let scroll = Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta,
+                    phase: egui::TouchPhase::Move,
+                    source: egui::MouseWheelSource::Unknown,
+                    modifiers: Default::default(),
+                };
+                step(&mut menus, &mut door, vec![Event::PointerMoved(mouse), scroll]);
+            }
             "paste" => menus.paste(on),
+            "button" => drop(menus.pressed(on)),
             "type" => drop(step(&mut menus, &mut door, vec![Event::Text(on.to_owned())])),
             "wait" => {
                 for _ in 0..(on.parse::<f32>().expect("seconds") * 30.0) as usize {

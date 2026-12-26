@@ -56,6 +56,8 @@ const VEINS: u32 = 49;
 const OUTLINES: u32 = 51;
 /// Logs on their way down a river. Only there when there are some.
 const DRIFTS: u32 = 53;
+/// The sluices of the Mill Dams. Only there when one holds water back, or a team was told of one.
+const DAMS: u32 = 61;
 const TRIPS: u32 = 12;
 const ROUND: u32 = 14;
 const GUESTS: u32 = 30;
@@ -122,11 +124,13 @@ const DEEDS: u32 = 55;
 const KITS: u32 = 64;
 /// Recipes for flasks, vats and clouds.
 const BREWS: u32 = 66;
+/// What teams made and lost, and the contests. Only there once there is something.
+const SEASONS: u32 = 71;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 52] = [
+const LAYOUTS: [(u32, u16); 54] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -179,6 +183,8 @@ const LAYOUTS: [(u32, u16); 52] = [
     (KITS, 1),
     (BREWS, 1),
     (CLOCK_HOUNDS, 1),
+    (SEASONS, 1),
+    (DAMS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -277,6 +283,8 @@ impl World {
             !self.fights.kits.is_empty(),
             self.brews != Default::default(),
             !self.clock_hounds.is_empty(),
+            !self.seasons.is_empty(),
+            !self.dams.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -340,6 +348,7 @@ impl World {
             WANTS => self.expedition.as_ref().expect("round section").wants.put(out),
             WAGONS => self.expedition.as_ref().expect("round section").wagons.put(out),
             HOMECOMINGS => self.homecomings.put(out),
+            SEASONS => self.seasons.put(out),
             CALLS => self.calls.put(out),
             WHARF => {
                 self.contracts.books.put(out);
@@ -350,6 +359,7 @@ impl World {
             VEINS => self.veins.put(out),
             OUTLINES => self.outlines.put(out),
             DRIFTS => self.drifts.put(out),
+            DAMS => self.dams.put(out),
             WAKING => self.waking.put(out),
             _ => self.factory.write_site(SiteId(site), out),
         }
@@ -403,6 +413,7 @@ impl World {
         let deeds = parts.remove(&(DEEDS, 0));
         let kits = parts.remove(&(KITS, 0));
         let brews = parts.remove(&(BREWS, 0));
+        let seasons = parts.remove(&(SEASONS, 0));
         let tending = parts.remove(&(TENDING, 0));
         let calls = parts.remove(&(CALLS, 0));
         let wharf = parts.remove(&(WHARF, 0));
@@ -411,6 +422,7 @@ impl World {
         let veins = parts.remove(&(VEINS, 0));
         let outlines = parts.remove(&(OUTLINES, 0));
         let drifts = parts.remove(&(DRIFTS, 0));
+        let dams = parts.remove(&(DAMS, 0));
         let waking = parts.remove(&(WAKING, 0));
         let mut part =
             |id: u32, instance: u32| parts.remove(&(id, instance)).ok_or(format!("section {id}/{instance} is missing"));
@@ -527,6 +539,9 @@ impl World {
             let wants = read("commissions", bytes, names, Wire::get)?;
             world.expedition.as_mut().ok_or("commissions without a round")?.wants = wants;
         }
+        if let Some(bytes) = seasons {
+            world.seasons = read("seasons", bytes, names, Wire::get)?;
+        }
         if let Some(bytes) = homecomings {
             world.homecomings = read("homecomings", bytes, names, Wire::get)?;
         }
@@ -622,6 +637,12 @@ impl World {
             world.drifts = read("drifts", bytes, names, Wire::get)?;
             if !world.drifts_fit() {
                 return Err("drifts: not possible".into());
+            }
+        }
+        if let Some(bytes) = dams {
+            world.dams = read("dams", bytes, names, Wire::get)?;
+            if world.dams.is_empty() || !world.dams_fit() {
+                return Err("dams: not possible".into());
             }
         }
         if let Some(bytes) = veins {
@@ -725,6 +746,7 @@ impl World {
             return Err("marks: they don't fit to the rest".into());
         }
         self.finds_fit()?;
+        self.seasons_fit()?;
         self.hunts_fit()?;
         self.calls_fit()?;
         let standing = self.players.all().filter(|(_, p)| !p.here && !p.put_away).map(|(id, _)| id);

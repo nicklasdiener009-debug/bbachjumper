@@ -72,6 +72,8 @@
     ],
     "structures": [
      "plank_floor",
+     "timber_foundation",
+     "timber_foundation_stairs",
      "timber_stairs",
      "timber_ladder",
      "timber_post",
@@ -703,6 +705,9 @@
     ],
     "transports": [
      "gearbox_1"
+    ],
+    "structures": [
+     "mill_dam"
     ]
    },
    "tasks": [
@@ -1187,6 +1192,8 @@
     "structures": [
      "brick_wall",
      "stone_floor",
+     "stone_foundation",
+     "stone_foundation_stairs",
      "stone_stairs",
      "stone_post",
      "stone_wall",
@@ -1472,7 +1479,8 @@
      "windmill"
     ],
     "transports": [
-     "sorter"
+     "sorter",
+     "steam_wagon"
     ],
     "structures": [
      "weather_vane",
@@ -2801,6 +2809,9 @@
      "reading_desk",
      "fill_purple_dye",
      "empty_purple_dye"
+    ],
+    "transports": [
+     "airship"
     ]
    },
    "tasks": [
@@ -5118,6 +5129,7 @@
    "lamp_post",
    "log_boom",
    "log_slide",
+   "mill_dam",
    "name_board",
    "palisade",
    "pennant_line",
@@ -5132,6 +5144,8 @@
    "sundial",
    "timber_belt_wall",
    "timber_door",
+   "timber_foundation",
+   "timber_foundation_stairs",
    "timber_gable",
    "timber_gable_half",
    "timber_ladder",

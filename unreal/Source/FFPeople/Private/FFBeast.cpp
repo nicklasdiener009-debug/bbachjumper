@@ -324,14 +324,14 @@ namespace FFBeast
 		Grazes.Go(bMoves || W.bAlert || Down > 0 ? 0.f : W.Graze, 3.2f, Time);
 		Wakes.Go((W.bAlert && !bMoves) || Gallop > 0.5f ? 1.f : 0.f, 6, Time);
 		const float Glance = Wander(1, 3.1f) * 0.55f * (1 - Go) * (1 - Grazes.At);
-		Threat.Go(Down > 0 || Rest > 0 ? 0.f : W.Growls, 5, Time);
+		Threat.Go(Down > 0 || Rest > 0 ? 0.f : W.Growls, K == Kind::Wolf ? 11.f : 5.f, Time); // a wolf bites soon after
 		const bool bWorks = K == Kind::Clockhound;
 		// A clockwork looks about from tooth to tooth.
 		const auto Teeth = [bWorks](float Angle) { return bWorks ? std::round(Angle / 0.14f) * 0.14f : Angle; };
 		const float Aim = Down > 0 ? 0 : W.bAlert ? Clamp(Wrap(W.LookAt), -1.9f, 1.9f) : Glance + Clamp(Turning * 0.25f, -0.4f, 0.4f);
 		Looks.Go(Teeth(Aim), bWorks ? 11.f : 5.f, Time);
 		const float Breath = std::sin(Clock * (1.6f + 2.5f * Gallop) / std::sqrt(std::max(F.Hip, 0.15f)));
-		const float Crouch = N.bHops ? (1 - Go) * 0.02f * F.Hip : 0;
+		const float Crouch = N.bHops ? (1 - Go) * 0.02f * F.Hip : K == Kind::Wolf ? 0.20f * F.Hip * Threat.At : 0;
 
 		// How far short the legs that stand would be; the body sinks by that, or they would slide.
 		const Lies Rests = LiesOf(K);
