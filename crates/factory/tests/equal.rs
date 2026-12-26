@@ -411,7 +411,7 @@ fn pumps_equal_the_slow_reference() {
     let line = |name: &str| c.find_transport(name).unwrap();
     let item = |name: &str| c.find_item(name).unwrap();
     let (mut seen, mut lifted, mut stuck, mut slowed, mut changed) = (Seen::default(), 0, 0, 0, 0);
-    let (mut dug, mut poured, mut watered) = (0, 0, 0);
+    let (mut dug, mut poured, mut watered, mut fell) = (0, 0, 0, 0);
     // The later ones also lay the wider pipe. In them a way led through one pump twice, and
     // something waited behind a pump that had done all it could.
     for seed in (0..24).chain([33, 430, 505, 585]) {
@@ -559,6 +559,11 @@ fn pumps_equal_the_slow_reference() {
                 let flow = SiteChange::Flow { entity, percent };
                 watered += u32::from(change_both(&mut f, &mut s, &c, &flow, &when).is_some());
             }
+            // Something falls on a machine.
+            if seed % 2 == 0 && dams.below(200) == 0 && !wheels.is_empty() {
+                let entity = wheels[dams.below(wheels.len() as u64) as usize];
+                fell += u32::from(change_both(&mut f, &mut s, &c, &SiteChange::BreakPin { entity }, &when).is_some());
+            }
             if rng.below(25) == 0 {
                 let change = match rng.below(7) {
                     6 => Some(nonsense(&mut rng)),
@@ -597,6 +602,7 @@ fn pumps_equal_the_slow_reference() {
     println!("{lifted} pumps at work, {slowed} slowed, {stuck} with nobody who takes it, {changed} changes, {dug} dug");
     assert!(lifted > 1000 && stuck > 1000 && slowed > 1000 && changed > 300 && dug > 1000 && poured > 100, "{poured}");
     assert!(watered > 20, "{watered}");
+    assert!(fell > 20, "{fell}");
 }
 
 /// Junctions go onto running belts.

@@ -122,6 +122,7 @@ pub enum Plan {
     Water(u32, u8),
     Craft(u32, Option<Guild>, Box<What>),
     Pin(u32),
+    BreakPin(u32),
     Online(TeamId, bool),
     /// Node and number of the exit.
     Filter {
@@ -869,11 +870,17 @@ impl Site {
             }
             SiteChange::ResetPin { entity } => {
                 let n = self.node(*entity)?;
-                let gearbox = matches!(self.nodes[n].kind, Kind::Junction(_));
-                if !(gearbox || matches!(self.nodes[n].what, What::Engine(_))) || !self.pin_is_broken(n) {
+                if !self.holds_pin(n) || !self.pin_is_broken(n) {
                     return Err(Refusal::NotPossibleHere {});
                 }
                 Ok(Plan::Pin(n))
+            }
+            SiteChange::BreakPin { entity } => {
+                let n = self.node(*entity)?;
+                if self.nodes[n].net == NONE || self.pin_is_broken(n) || !self.joined(n).iter().any(|n| self.holds_pin(*n)) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                Ok(Plan::BreakPin(n))
             }
             SiteChange::Online { team, online } => match self.online.contains(team) == *online {
                 true => Err(Refusal::Invalid {}),
@@ -1246,6 +1253,10 @@ impl Site {
             }
             Plan::Pin(n) => {
                 self.reset_pin(n);
+                vec![]
+            }
+            Plan::BreakPin(n) => {
+                self.break_pin(n);
                 vec![]
             }
             Plan::Online(team, online) => {

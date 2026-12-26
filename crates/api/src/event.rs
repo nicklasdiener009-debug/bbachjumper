@@ -153,6 +153,9 @@ wire_enum! {
         107 SkillUsed { by: PlayerId, skill: u8, pos: Pos, rest: u16 },
         /// A tree falls or a rock breaks: the one whose foot is here. `turn` is where to, 0 north and 64 east.
         103 Felled { by: PlayerId, pos: Pos, turn: u8 },
+        /// A tree or rocks come down at `pos` in so many seconds; with none, now. `to` is where the top of the tree
+        /// comes to lie, or how far the rocks come.
+        130 Falls { pos: Pos, to: Pos, rocks: bool, seconds: u8 },
         /// To a team: what happens where it works a vein with fire, or looks for its heart.
         104 Vein { entity: EntityId, sign: VeinSign },
         /// About a Mill Dam: to its team, and to a team it takes water from or that breaks it. `owner` is whose

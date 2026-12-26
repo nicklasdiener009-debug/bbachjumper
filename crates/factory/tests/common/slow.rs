@@ -1928,6 +1928,14 @@ impl Slow {
                 let here = n.transport.is_some() || self.machine(n).unwrap().kind == MachineKind::Generator;
                 here && self.joined(*entity).is_some_and(|net| net.iter().any(|e| self.nodes[e].broken))
             }
+            SiteChange::BreakPin { entity } => {
+                let holds = |e: &EntityId| {
+                    let n = &self.nodes[e];
+                    n.transport.is_some() || self.machine(n).unwrap().kind == MachineKind::Generator
+                };
+                let net = self.nodes.get(entity).and_then(|_| self.joined(*entity));
+                net.is_some_and(|net| net.iter().any(holds) && net.iter().all(|e| !self.nodes[e].broken))
+            }
             SiteChange::Online { team, online } => self.online.contains(team) != *online,
             SiteChange::SetFilter { entity, port, filter } => {
                 let Some(t) = self.nodes.get(entity).and_then(|n| c.transport(n.transport?)) else { return false };
@@ -2301,6 +2309,13 @@ impl Slow {
                 for e in self.joined(entity).unwrap() {
                     let n = self.nodes.get_mut(&e).unwrap();
                     (n.strain, n.broken) = (0, false);
+                }
+                self.touched.insert(entity);
+            }
+            SiteChange::BreakPin { entity } => {
+                for e in self.joined(entity).unwrap() {
+                    let n = self.nodes.get_mut(&e).unwrap();
+                    (n.strain, n.broken) = (0, true);
                 }
                 self.touched.insert(entity);
             }
