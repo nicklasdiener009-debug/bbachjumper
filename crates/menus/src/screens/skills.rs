@@ -145,7 +145,7 @@ fn tree(ui: &Ui, kit: &Kit, room: Rect, all: &[Value], key: &str) -> Option<Valu
             () if rests > 0.0 => Some(kit.words.with("skills.rests", &[("n", &kit.words.number(rests, 0))])),
             () if yes(&skill["key"]) => Some(kit.words.with("skills.key", &[("key", key)])),
             // that needs no words where the cards are small: it is the usual
-            () if yes(&skill["new"]) => Some(kit.say("skills.always")).filter(|_| on.height() >= ROOMY),
+            () if yes(&skill["new"]) => (on.height() >= ROOMY).then(|| kit.say("skills.always")),
             () => Some(short.join(", ")),
         };
         if let Some(foot) = foot {

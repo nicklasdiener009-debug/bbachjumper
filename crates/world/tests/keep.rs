@@ -202,7 +202,7 @@ fn the_fallen_lose_a_piece_once_and_half_of_what_it_learned() {
     let past = shirts[0].works.past;
     assert_eq!(past.hands, 1);
     // the blow that struck them down may have counted too, or not
-    assert!(uses >= 2 && (uses / 2..=(uses + 1) / 2).contains(&past.habits[0].1), "{uses} became {past:?}");
+    assert!(uses >= 2 && (uses / 2..=uses.div_ceil(2)).contains(&past.habits[0].1), "{uses} became {past:?}");
 }
 
 #[test]
