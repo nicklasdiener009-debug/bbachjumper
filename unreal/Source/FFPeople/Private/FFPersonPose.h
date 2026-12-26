@@ -66,6 +66,9 @@ namespace FFPerson
 		double For = 0;               // seconds since that began; the same for everybody who watches
 		bool bCarries = false;        // a load in both arms
 		float Seat = 0;               // height of the saddle, 0 on foot
+		// Getting on a horse: where they stood; getting off: where the horse is. Beside the feet, in the world, 0 if unknown.
+		double FromX = 0, FromY = 0, FromZ = 0;
+		bool bOwn = false;            // the own arms, seen from the own eyes
 		bool bCrouches = false;       // bent low, also while walking
 		bool bSwims = false;          // the feet hang in deep water, head and neck are out
 		bool bRows = false;           // on the bench of a rowing boat, whose keel is where the feet would stand
@@ -106,6 +109,12 @@ namespace FFPerson
 			case Does::Building: case Does::Repairing: return HandTool::Hammer;
 			case Does::Chopping: return HandTool::Axe;
 			case Does::Mining: return HandTool::Pick;
+			case Does::Smithing: return HandTool::Hammer;
+			case Does::Eating: return HandTool::Bread;
+			case Does::Drinking: return HandTool::Mug;
+			case Does::Treating: return HandTool::Roll;
+			case Does::Opening: case Does::Switching: case Does::Handling: case Does::Mounting: case Does::Dismounting: case Does::Stooping:
+			case Does::Dressing: case Does::Unsheathing: case Does::Sheathing: case Does::Whistling: return HandTool::None;
 			default: return W.Own.Hammers() ? HandTool::Hammer : HandTool::None;
 			}
 		}
@@ -154,6 +163,10 @@ namespace FFPerson
 		bool HandShows(Shows What, int Side, Vec& To, Vec& Beat) const;
 		void Climb();
 		void Wield();
+		void Unsheathe();
+		bool Swings() const;
+		void Swung();
+		void OffTheFace();
 		void Wait();
 		void CloseHand(int Side);
 		void HoldHand(int Side, Vec At, Vec Along);
@@ -192,6 +205,8 @@ namespace FFPerson
 		Vec Lies, Held[2];                           // where lying in the water has the hips, beside where standing has them; the wrists
 		bool bLands = false;                         // out of the water in this very picture
 		float Crouched = 0, Hang = 0;                     // how far somebody has gone down who crouches, and their free arms with them
+		float Afoot = 0;                             // seconds since they last sat in a saddle
+		float Saddled = 0;                           // the height of the saddle that they last sat in
 		float Loose = 0, Hurry = 0;                  // how freely chest and arms swing with the steps, and how far it is a run
 		float HipsWay = 0, Level = 1, Short = 0, Life = 0, Sway = 0;
 		std::array<Quat, Keys> Extra;
