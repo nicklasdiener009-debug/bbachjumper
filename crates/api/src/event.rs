@@ -150,6 +150,21 @@ wire_enum! {
         104 Vein { entity: EntityId, sign: VeinSign },
         /// To a team: how the raising of something goes on. `pos` is the middle of its floor.
         108 Raised { entity: EntityId, pos: Pos, sign: RaiseSign },
+        /// To a team: a clockwork hound of theirs.
+        119 Hound { entity: EntityId, sign: HoundSign },
+    }
+}
+
+wire_enum! {
+    #[derive(Copy)]
+    pub enum HoundSign {
+        /// Somebody who is no friend is here.
+        1 Growls { foe: Pos },
+        /// It has taken this into its bags.
+        2 Took { item: ItemId, amount: u32 },
+        3 Wound {},
+        /// Its spring has run down, and it stands still.
+        4 RunDown {},
     }
 }
 

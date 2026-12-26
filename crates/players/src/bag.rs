@@ -106,6 +106,16 @@ impl Bag {
         Ok(())
     }
 
+    /// Moves the stacks to the front: those of the items in `order` first, in that order, then
+    /// the others as they lay. Nothing is split, joined or lost.
+    pub fn arrange(&mut self, order: &[ItemId]) {
+        let place = |s: &Stack| order.iter().position(|i| *i == s.item).unwrap_or(order.len());
+        let mut filled: Vec<Stack> = self.slots.iter().flatten().copied().collect();
+        filled.sort_by_key(place);
+        let mut filled = filled.into_iter();
+        self.slots.iter_mut().for_each(|slot| *slot = filled.next());
+    }
+
     /// Makes the bag larger or smaller. What lies in a place that goes moves to a free one;
     /// refused when there is none.
     pub fn resize(&mut self, slots: u16) -> Result<(), Refusal> {

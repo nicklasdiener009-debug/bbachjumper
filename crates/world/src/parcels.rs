@@ -94,22 +94,27 @@ impl World {
             return Err(Refusal::Invalid {});
         }
         let there = parcel.items.get(&stack.item).copied().unwrap_or(0);
-        let left = there.checked_sub(stack.amount).ok_or(Refusal::NotEnoughItems {})?;
+        if there < stack.amount {
+            return Err(Refusal::NotEnoughItems {});
+        }
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &[stack]))?;
 
         self.set_bag(who, bag);
-        if let Some(parcel) = self.parcels.get_mut(&id) {
-            if left > 0 {
-                parcel.items.insert(stack.item, left);
-            } else {
-                parcel.items.remove(&stack.item);
-            }
-            if parcel.items.is_empty() {
-                self.parcels.remove(&id);
-            }
-        }
+        self.shrink_parcel(id, stack.item, stack.amount);
         self.got(who, &[stack]);
         Ok(())
+    }
+
+    /// So much of it is somewhere else now. It has been checked that it was there.
+    pub(crate) fn shrink_parcel(&mut self, id: EntityId, item: ItemId, amount: u32) {
+        let Some(parcel) = self.parcels.get_mut(&id) else { return };
+        if let Some(n) = parcel.items.get_mut(&item) {
+            *n = n.saturating_sub(amount);
+        }
+        parcel.items.retain(|_, n| *n > 0);
+        if parcel.items.is_empty() {
+            self.parcels.remove(&id);
+        }
     }
 
     /// How far somebody has to reach. What has been built over a parcel counts as a part of

@@ -62,7 +62,7 @@ The Surgeon | 100 gilded_panel, 400 crucible_steel, 60 poppy_brew | surgeon_blad
 Quicksilver | 300 gilded_panel, 900 brass_sheet, 600 gold_leaf | quicksilver, gilding_amalgam, gilt_brass, barrels:quicksilver | |
 River Boats | 100 gilded_panel, 300 sealed_canvas, 300 crucible_steel, 200 tarred_rope | road_hamper | river_dock | boat
 The Marble Yard | 200 gilt_brass, 200 gilded_panel, 200 oil_lantern | marble_slab, dust_burning, marble_column, marble_statue, choir_screen | founders_statue |
-Clockwork | 100 gilded_panel, 500 crucible_steel, 1000 bronze_bar | clock_gear, pinion, gear_train, mainspring, fusee_chain, fusee_drive, escapement, clock_movement | great_orrery |
+Clockwork | 100 gilded_panel, 500 crucible_steel, 1000 bronze_bar | clock_gear, pinion, gear_train, mainspring, fusee_chain, fusee_drive, escapement, clock_movement, folded_hound | great_orrery | clockwork_hound
 Organ Pipes | 50 clock_movement, 200 gilded_panel, 400 bronze_valve | organ_metal, organ_pipe, reed_tongue, trumpet_pipe, pipe_rank, stop_action, wind_regulator, wind_chest, organ_keyboard | |
 Blackfire | 100 clock_movement, 60 pipe_rank, 200 piston_pump, 1000 crucible_steel | blackfire_cake, clinker_quenching | great_engine | shaft_3, gearbox_3
 Dials and Clocks | 150 clock_movement, 400 gold_leaf, 500 blue_glass | enamel, clock_dial, count_wheel, strike_hammer, strike_train, clock_case, mechanical_clock, carillon, asm_clock_movement, asm_strike_train, asm_mechanical_clock | clockwork_assembler, pattern_loom |

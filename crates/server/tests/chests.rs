@@ -3,6 +3,7 @@
 mod common;
 
 use common::*;
+use ff_api::PlayerCommand;
 
 #[test]
 fn both_players_are_told_of_the_chest_that_one_of_them_emptied() {
@@ -51,8 +52,67 @@ fn a_keepsake_house_serves_the_whole_team() {
     s.assert_mirrors(ada, 1);
     s.assert_mirrors(bob, 1);
     let item = s.players[bob].item("keepsake");
-    s.act(bob, ff_api::PlayerCommand::Take { entity: house, item, amount: 10 });
+    s.act(bob, PlayerCommand::Take { entity: house, item, amount: 10 });
     let dial = s.players[bob].placing("sundial", at.x + 3000, at.z - 3000);
     s.build(bob, dial);
     assert_eq!(s.players[bob].has("keepsake"), 0);
+}
+
+/// Both arrange one chest and their own bags while goods go in and out: nothing comes or goes by
+/// it, both see the same order, and it is still there after the server has come back.
+#[test]
+fn an_arranged_chest_and_bag_lose_nothing_and_stay_arranged() {
+    let mut s = Stage::new("arranging", FAST);
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    s.conjure(ada, &["plank", "peg", "brick"]);
+    let at = s.players[ada].client.me().pos;
+    let place = s.players[ada].placing("chest", at.x + 4000, at.z);
+    let chest = s.build(ada, place);
+    for (item, amount) in [("plank", 5), ("peg", 4), ("brick", 3)] {
+        let put = s.players[ada].put(chest, item, amount);
+        s.act(ada, put);
+    }
+    let ids: Vec<_> = ["brick", "peg", "plank"].iter().map(|i| s.players[ada].item(i)).collect();
+    s.run(30);
+    let kept: Vec<_> = ids.iter().map(|i| s.players[ada].client.bag().get(i).copied()).collect();
+
+    // Bob takes pegs as Ada arranges: both wishes are on their way at once.
+    let order = vec![ids[2], ids[0], ids[1]];
+    let mine = s.players[ada].client.send(PlayerCommand::Arrange { entity: Some(chest), order: order.clone() });
+    let peg = s.players[bob].item("peg");
+    let his = s.players[bob].client.send(PlayerCommand::Take { entity: chest, item: peg, amount: 4 });
+    s.until(30, "both answered", |s| {
+        s.players[ada].answer(mine) == Some(Ok(())) && s.players[bob].answer(his) == Some(Ok(()))
+    });
+    s.act(ada, PlayerCommand::Arrange { entity: None, order: order.clone() });
+    s.run(150);
+    for who in [ada, bob] {
+        assert_eq!(s.players[who].client.order(chest), order);
+        let p = &s.players[who];
+        assert_eq!((p.inside(chest, "plank"), p.inside(chest, "peg"), p.inside(chest, "brick")), (5, 0, 3));
+    }
+    assert_eq!(s.players[bob].has("peg"), 4);
+    let now: Vec<_> = ids.iter().map(|i| s.players[ada].client.bag().get(i).copied()).collect();
+    assert_eq!(now, kept);
+    let slots = |s: &Stage, who: usize| s.players[who].client.slots().to_vec();
+    let arranged = slots(&s, ada);
+    let filled: Vec<_> = arranged.iter().flatten().map(|stack| stack.item).collect();
+    let mut sorted = filled.clone();
+    sorted.sort_by_key(|i| order.iter().position(|o| o == i).unwrap_or(order.len()));
+    assert_eq!(filled, sorted);
+    s.assert_mirrors(ada, 1);
+    s.assert_mirrors(bob, 1);
+
+    // A name twice is no order.
+    let twice = PlayerCommand::Arrange { entity: Some(chest), order: vec![ids[0], ids[0]] };
+    assert!(s.attempt(ada, twice).is_err());
+
+    s.players.clear();
+    s.server.take();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    s.start(open());
+    let ada = s.join("Ada", 0);
+    s.until(30, "the chest", |s| s.players[ada].client.machine(chest).is_some());
+    assert_eq!(s.players[ada].client.order(chest), order);
+    assert_eq!(slots(&s, ada), arranged);
 }

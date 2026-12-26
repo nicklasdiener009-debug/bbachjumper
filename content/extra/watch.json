@@ -5254,6 +5254,22 @@
     "mechanical_clock"
    ]
   },
+  "folded_hound": {
+   "machines": [
+    "grand_workshop"
+   ],
+   "motion": "fit",
+   "line": "A movement goes into a brass body, four legs are pinned on, and it shakes itself from nose to tail.",
+   "in": [
+    "clock_movement",
+    "mainspring",
+    "gear_pair",
+    "brass_sheet"
+   ],
+   "out": [
+    "folded_hound"
+   ]
+  },
   "asm_clock_movement": {
    "machines": [
     "clockwork_assembler"
