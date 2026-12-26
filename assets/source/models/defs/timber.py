@@ -581,8 +581,68 @@ def log(m, x, y, r0, r1, top, tip, n, tint):
         m.face([high[i], high[j], tip], "oak", (0, 0, 1), np.clip(c, 0, 1), shift=(q[22] + i * .13, q[23]))
 
 
+def foundation_timber(m):
+    """A deck of planks on four heavy beams and corner posts, one metre high."""
+    if m.lod == 3:
+        m.box((4, 4, 1), (0, 0, .5), "planks", along="x", skip="z")
+        return
+    for i in range(5 if m.lod < 2 else 1):
+        w = .8 if m.lod < 2 else 4
+        m.box((4, w, .14), (0, -2 + w * (i + .5), .93), "planks", along="x", vary=.2, skip="z")
+    for s in (-1, 1):
+        for z in (.14, .72):
+            m.box((3.6, .2, .28), (0, s * 1.88, z), "oak", along="x", tint=shade(m, .1))
+            m.box((.2, 3.6, .28), (s * 1.88, 0, z), "oak", along="y", tint=shade(m, .1))
+        for t in (-1, 1):
+            m.box((.32, .32, .86), (s * 1.84, t * 1.84, .43), "oak_dark", along="z", skip="zZ")
+        m.box((3.5, .06, .9), (0, s * 1.72, .45), "oak_dark", along="x", skip="zZ", tint=(.6, .55, .5))
+        m.box((.06, 3.5, .9), (s * 1.72, 0, .45), "oak_dark", along="y", skip="zZ", tint=(.6, .55, .5))
+
+
+def foundation_stone(m):
+    """Two courses of cut stone under a course of flags, one metre high."""
+    if m.lod == 3:
+        m.box((4, 4, 1), (0, 0, .5), "stone", skip="z")
+        return
+    n = 4 if m.lod < 2 else 2
+    w = 4 / n
+    for i in range(n):
+        for j in range(n):
+            m.box((w - .012, w - .012, .2), (-2 + w * (i + .5), -2 + w * (j + .5), .9), "stone", tint=shade(m, .05), skip="z")
+    for z, turn in ((.2, 0), (.6, 1)):
+        for k in range(n):
+            t = shade(m, .15)
+            a = -2 + w * (k + .5)
+            # Four sides of one course; the corners belong to the north and south, then to east and west.
+            for s in (-1, 1):
+                if turn:
+                    m.box((w - .012, .34, .388), (a, s * 1.83, z), "stone", tint=t, skip="z")
+                    m.box((.34, (w if 0 < k < n - 1 else w - .34) - .012, .388), (s * 1.83, a + (.17 if k == 0 else -.17 if k == n - 1 else 0), z), "stone", tint=t, skip="z")
+                else:
+                    m.box((.34, w - .012, .388), (s * 1.83, a, z), "stone", tint=t, skip="z")
+                    m.box(((w if 0 < k < n - 1 else w - .34) - .012, .34, .388), (a + (.17 if k == 0 else -.17 if k == n - 1 else 0), s * 1.83, z), "stone", tint=t, skip="z")
+
+
+def low_steps(strip):
+    """Four steps of 25 cm up to a foundation, rising to the north."""
+    def make(m):
+        if m.lod == 3:
+            for y, h in ((-1, .5), (1, 1)):
+                m.box((4, 2, h), (0, y, h / 2), strip, along="x", skip="z")
+            return
+        for i in range(4):
+            y, h = -2 + i + .5, .25 * (i + 1)
+            m.box((4, 1, .08), (0, y, h - .04), strip, along="x", skip="z", tint=shade(m, .05))
+            m.box((3.9, .9, h - .08), (0, y + .04, (h - .08) / 2), strip, along="x", skip="zZ", tint=(.7, .68, .64))
+    return make
+
+
 MODELS = {
     "plank_floor": (floor, "plank_floor"),
+    "timber_foundation": (foundation_timber, "timber_foundation"),
+    "stone_foundation": (foundation_stone, "stone_foundation"),
+    "timber_foundation_stairs": (low_steps("planks"), "timber_foundation_stairs"),
+    "stone_foundation_stairs": (low_steps("stone"), "stone_foundation_stairs"),
     "timber_stairs": (stairs, "timber_stairs"),
     "timber_wall": (wall, "timber_wall"),
     "timber_door": (door, "timber_door"),

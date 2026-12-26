@@ -72,6 +72,8 @@
     ],
     "structures": [
      "plank_floor",
+     "timber_foundation",
+     "timber_foundation_stairs",
      "timber_stairs",
      "timber_ladder",
      "timber_post",
@@ -1185,6 +1187,8 @@
     "structures": [
      "brick_wall",
      "stone_floor",
+     "stone_foundation",
+     "stone_foundation_stairs",
      "stone_stairs",
      "stone_post",
      "stone_wall",
@@ -5123,6 +5127,8 @@
    "sundial",
    "timber_belt_wall",
    "timber_door",
+   "timber_foundation",
+   "timber_foundation_stairs",
    "timber_gable",
    "timber_gable_half",
    "timber_ladder",

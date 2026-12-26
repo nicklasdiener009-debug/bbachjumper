@@ -3,7 +3,7 @@
 
 use ff_api::{Axis, BuildKind, EntityId, Ground, PlayerCommand, PortRef, QuarterTurn};
 use ff_base::Pos;
-use ff_client_core::{Client, Note, Outline, Shape, State};
+use ff_client_core::{key, Choice, Client, Fingers, Note, Outline, Shape, State};
 use ff_content::TransportKind;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -55,6 +55,9 @@ impl Work<'_> {
         if step["go"] == true {
             return self.go(step);
         }
+        if let Some(id) = step["hold"].as_str() {
+            return self.hold(id, step);
+        }
         if let Some(kind) = step["stand"].as_str() {
             return self.stand(kind, step);
         }
@@ -92,13 +95,33 @@ impl Work<'_> {
             let amount = step["amount"].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or("\"amount\" is missing")?;
             PlayerCommand::Put { entity: self.named(text(step, "in")?)?, item, amount }
         } else {
-            return Err("it is no build, line, recipe, put, go, stand, outline or logs".into());
+            return Err("it is no build, line, recipe, put, go, hold, stand, outline or logs".into());
         };
         let built = self.send(command)?;
         if let (Some(name), Some(entity)) = (step["as"].as_str(), built) {
             self.names.insert(name.to_owned(), entity);
         }
         Ok(())
+    }
+
+    /// Takes a piece in hand, so that its preview is seen. With `click` it is also set down, the way a player
+    /// does it: looking from above and a little south at the place, and what stands there decides where it goes.
+    fn hold(&mut self, id: &str, step: &Value) -> Result<(), String> {
+        let kind = self.kind(id)?;
+        self.client.hold(Some(Choice::Block(kind)));
+        if step["click"] != true {
+            return Ok(());
+        }
+        let at = self.place(step);
+        let eye = [f64::from(at.x), f64::from(at.y) + 6000.0, f64::from(at.z) - 4000.0];
+        let before = self.client.building().all().count();
+        for held in [0, key::PLACE, 0] {
+            let fingers = Fingers { held, pressed: held, raise: 0 };
+            self.client.handle(eye, [0.0, -6.0, 4.0], Some(fingers), 1.0 / 60.0);
+            self.client.update(FRAME);
+        }
+        self.client.notes();
+        (self.client.building().all().count() > before).then_some(()).ok_or_else(|| "nothing was built".into())
     }
 
     fn kind(&self, id: &str) -> Result<BuildKind, String> {

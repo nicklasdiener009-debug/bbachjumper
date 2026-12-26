@@ -222,3 +222,24 @@ fn the_film_of_the_horses_gets_on_rides_and_gets_off() {
     assert!(ridden && got_off, "ridden {ridden}, got off {got_off}");
     assert!(furthest > 15_000.0, "{furthest}");
 }
+
+/// The base of `make.py act` snaps together by the player's own hand: three foundations in one level row,
+/// two walls on their edges and the steps.
+#[test]
+fn the_film_of_building_snaps_together() {
+    let mut client = game();
+    ff_game::prepare(&mut client, include_str!("../../../unreal/Data/building.json")).unwrap();
+    let places: Vec<_> = client
+        .building()
+        .all()
+        .filter_map(|(_, b)| match b.shape {
+            ff_client_core::Shape::Block { pos, .. } => Some(pos),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(places.len(), 6, "{places:?}");
+    let first = places[0];
+    assert_eq!(places[1..3], [4000, 8000].map(|east| first.plus(ff_base::Pos::new(east, 0, 0))), "{places:?}");
+    assert!(places[3..5].iter().all(|p| p.y == first.y + 1000 && p.z == first.z + 2000), "{places:?}");
+    assert_eq!((places[5].y, places[5].z), (first.y, first.z - 4000), "{places:?}");
+}

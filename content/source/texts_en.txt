@@ -322,6 +322,8 @@ unlock.heart_of_the_works.task_1 | Make a Geared Heart and fit it to the machine
 unlock.heart_of_the_works.task_2 | Build a Wall Store and walls near that machine. Raiders want what is in it.
 # ---- building pieces
 structure.plank_floor.description | Something to stand on. Put it on posts and you have a second floor.
+structure.timber_foundation.description | A level base of timber. It sinks into rising land and carries walls on its edges.
+structure.timber_foundation_stairs.description | Low steps up onto a foundation.
 structure.plank_belt_floor.description | A plank floor with a hole in the middle, for a lift to pass.
 structure.timber_stairs.description | Goes up exactly one storey, and down again if you turn around.
 structure.timber_ladder.description | A way up where stairs would not fit.
@@ -340,6 +342,8 @@ structure.stone_gable_half.description | Bricks laid on a slant, for the open si
 structure.stone_floor.description | Flat stone, set in mortar. It doesn't creak and it doesn't burn.
 structure.stone_belt_floor.description | A stone floor with a hole in the middle, for a lift to pass.
 structure.stone_stairs.description | One storey of stone steps, for boots that come and go all day.
+structure.stone_foundation.description | A level base of cut stone. It sinks into rising land and carries walls on its edges.
+structure.stone_foundation_stairs.description | Low stone steps up onto a foundation.
 structure.stone_post.description | A slim stone pillar. It carries more than it looks like it could.
 structure.stone_wall.description | A thin brick wall for workshops. To stop raiders you need something thicker.
 structure.stone_belt_wall.description | A workshop wall with a hole at belt height. Goods get through, people don't.
