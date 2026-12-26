@@ -40,7 +40,7 @@ pub use ff_api::Guild;
 pub use ff_building::{Building, Built, Kind as BuiltKind, Shape};
 pub use ff_combat::{Shown, FINE};
 pub use ff_factory::{
-    Beginning, BeltView, Power, Stands, State as MachineState, Traces, View as MachineView, Why, STRENGTHS,
+    Beginning, BeltView, Power, Signals, Stands, State as MachineState, Traces, View as MachineView, Why, STRENGTHS,
 };
 pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Run, Section, Setting, Unread,
@@ -1191,6 +1191,24 @@ impl Client {
     /// belongs to another team.
     pub fn machine(&self, entity: EntityId) -> Option<MachineView> {
         self.factory(entity)?.0.view(&self.view.content, entity)
+    }
+
+    /// What a lever, watcher or signal gate says, and what hangs on it. The same for whatever has a switch.
+    pub fn signals(&self, entity: EntityId) -> Option<Signals> {
+        self.factory(entity)?.0.signals(entity)
+    }
+
+    /// How far a signal rope reaches, in millimetres.
+    pub fn signal_reach(&self) -> u64 {
+        self.view.signal_reach()
+    }
+
+    /// Whether a new signal rope could lead from one to the other, wherever the player stands.
+    pub fn may_wire(&self, from: EntityId, to: EntityId) -> bool {
+        let (Some(site), content) = (self.view.site_of(from), &self.view.content) else { return false };
+        let reaches = self.view.building.apart(content, from, to).is_some_and(|far| far <= self.signal_reach());
+        let change = ff_api::SiteChange::Wire { from, to, on: true };
+        reaches && self.factory(from).is_some_and(|f| f.0.check(content, site, &change).is_ok())
     }
 
     /// What lies in all of these together. In a large factory that is much faster than to ask

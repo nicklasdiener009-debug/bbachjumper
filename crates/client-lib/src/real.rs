@@ -9,6 +9,7 @@ use crate::glance;
 use crate::host::{Host, Open};
 use crate::raid;
 use crate::shelf::Shelf;
+use crate::signals;
 use crate::village;
 use ff_api::{Barter, BuildKind, EntityId, Filter, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId, Stack};
 use ff_client_core::carts::{yard_kind, YARDS};
@@ -119,6 +120,9 @@ impl Door for Real<'_> {
             }
             if let Some(pump) = entity(question).and_then(|e| pump(self.client, e)) {
                 return pump;
+            }
+            if let Some(signal) = entity(question).and_then(|e| signals::answer(self.client, e)) {
+                return signal;
             }
         }
         let mut screens = self.known.screens.borrow_mut();
@@ -1412,7 +1416,15 @@ fn sorter(client: &Client, entity: EntityId) -> Option<Value> {
             json!({"port": port, "rule": rule, "items": items})
         })
         .collect();
-    // What the team's machines can make or dig by now, and what is carried.
+    let choices = nameable(client);
+    Some(json!({"machine": gate.id, "sorter": {"exits": exits, "choices": choices, "most": gate.rules_per_exit}}))
+}
+
+/// The goods that a sorter or watcher can name: what the team's machines can make or dig by now, and what is
+/// carried.
+pub(crate) fn nameable(client: &Client) -> Vec<&str> {
+    let content = client.content();
+    let name = |i: &ItemId| content.item(*i).map_or("", |i| i.id.as_str());
     let unlocked = client.unlocks();
     let mut can: BTreeSet<ItemId> = client.bag().into_keys().collect();
     for unlock in unlocked.iter().filter_map(|u| content.unlock(*u)) {
@@ -1425,8 +1437,7 @@ fn sorter(client: &Client, entity: EntityId) -> Option<Value> {
     let carried = client.bag();
     let mut choices: Vec<ItemId> = can.into_iter().filter(solid).collect();
     choices.sort_by_key(|i| (!carried.contains_key(i), name(i)));
-    let choices: Vec<&str> = choices.iter().map(name).collect();
-    Some(json!({"machine": gate.id, "sorter": {"exits": exits, "choices": choices, "most": gate.rules_per_exit}}))
+    choices.iter().map(name).collect()
 }
 
 /// The cart rounds that stop at this yard, the other yards of its kind, and the carts it can build.
@@ -1641,6 +1652,7 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
         }
         "reset_pin" => PlayerCommand::ResetPin { entity: entity()? },
         "set_rank" => PlayerCommand::SetRank { entity: entity()?, rank: wish["rank"].as_u64().ok_or("invalid")? as u8 },
+        "wire" | "set_signal" => signals::command(content, entity()?, wish).ok_or("invalid")?,
         "stop_crafting" => PlayerCommand::StopCrafting {},
         // Recipe and speed of another machine of the same kind, in one go.
         "set_like" => {

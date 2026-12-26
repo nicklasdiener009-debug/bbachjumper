@@ -1,6 +1,7 @@
 {
 	"overview.title": "Our factory",
 	"overview.asking": "Looking through the factory…",
+	"overview.running": "{working} of {all} machines are running",
 	"overview.short": "What is short",
 	"overview.nothing_short": "No machine waits for goods.",
 	"overview.waiting": "{n} wait for it, {stored} in our stores",

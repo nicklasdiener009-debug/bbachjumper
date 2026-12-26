@@ -81,6 +81,8 @@ impl Doing {
             | SetSwitch { entity, .. }
             | SetSpeed { entity, .. }
             | SetRank { entity, .. }
+            | SetSignal { entity, .. }
+            | Wire { to: entity, .. }
             | SetFilter { entity, .. }
             | SetDoor { entity, .. }
             | ResetPin { entity }

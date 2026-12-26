@@ -55,14 +55,14 @@ pub fn place_at(client: &Client, at: Pos) -> Value {
     json!({"m": m, "eighth": eighth})
 }
 
-fn way_to(client: &Client, x: f64, z: f64) -> (f64, u8) {
+pub(crate) fn way_to(client: &Client, x: f64, z: f64) -> (f64, u8) {
     let feet = client.me().feet;
     let (east, north) = (x - feet[0] / FEET, z - feet[2] / FEET);
     let eighth = (east.atan2(north) / std::f64::consts::FRAC_PI_4).round().rem_euclid(8.0);
     (east.hypot(north), eighth as u8)
 }
 
-fn placed(client: &Client, entity: EntityId, (kind, id): (&'static str, String)) -> Value {
+pub(crate) fn placed(client: &Client, entity: EntityId, (kind, id): (&'static str, String)) -> Value {
     let there = client.building().solid(entity).map(|b| {
         let middle = |a: i32, b: i32| (metres(a) + metres(b)) / 2.0;
         way_to(client, middle(b.low.x, b.high.x), middle(b.low.z, b.high.z))

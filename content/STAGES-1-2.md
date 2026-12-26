@@ -398,6 +398,9 @@ Liquids run through pipes. Coke leaves coal tar behind, and when its pipe is ful
 - **Transport, Copper Pipe:** 2 Copper Foil per 2 m; 3,000 litres a minute
 - **Transport, Pipe Cross:** 4 Copper Foil
 - **Transport, Shaft Clutch:** 2 Wooden Cog, 2 Iron Axle, 1 Rope Pulley; carries 2,000 kW
+- **Transport, Signal Lever:** 2 Plank, 1 Iron Strap, 2 Laid Rope
+- **Transport, Signal Watcher:** 1 Wooden Cog, 1 Copper Foil, 2 Laid Rope
+- **Transport, Signal Gate:** 2 Wooden Cog, 1 Iron Strap, 2 Laid Rope
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|

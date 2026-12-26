@@ -231,6 +231,9 @@ fn transport_sort(kind: TransportKind) -> u32 {
         Clutch => 27,
         Skiff => 28,
         Hound => 29,
+        Lever => 41,
+        Sensor => 42,
+        Gate => 43,
     }
 }
 

@@ -626,7 +626,7 @@ void AFFHands::Feel(const FfHands& Hands)
 			{
 				const FfBuildable* Kind = Buildable(One->List, One->Id);
 				// These are junctions, but have something to set or to tell.
-				if (Kind && (One->List == FF_MACHINE || (One->List == FF_TRANSPORT && (Kind->sort == FF_SORTER || Kind->sort == FF_CLUTCH || Kind->sort == FF_PUMP))))
+				if (Kind && (One->List == FF_MACHINE || (One->List == FF_TRANSPORT && (Kind->sort == FF_SORTER || Kind->sort == FF_CLUTCH || Kind->sort == FF_PUMP || Kind->sort >= FF_SIGNAL_LEVER))))
 				{
 					Opened = Felt.entity;
 					OpenedAt = Clock;

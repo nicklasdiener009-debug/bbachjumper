@@ -953,6 +953,25 @@ def crossing(kind, level):
     return coffer((2.0, 2.0, 2.0), ports, level)
 
 
+def signaller(kind, level):
+    """A lever, a watcher or a signal gate: a post that shows from afar which of them it is."""
+    p = Piece()
+    p.box("dark_oak", (-0.3, 0.0, -0.3), (0.3, 0.15, 0.3))
+    p.box("oak", (-0.1, 0.15, -0.1), (0.1, 1.2, 0.1))
+    if kind == "lever":
+        p.box("iron", (-0.16, 1.0, -0.16), (0.16, 1.2, 0.16))
+        p.rod("oak", (0.0, 1.1, 0.0), (0.3, 1.85, 0.0), 0.04, 8 if level < 2 else 4)
+    elif kind == "sensor":
+        p.box("oak", (-0.25, 1.2, -0.25), (0.25, 1.7, 0.25))
+        p.rod("iron", (0.0, 1.45, 0.25), (0.0, 1.45, 0.4), 0.15, 12 if level < 2 else 6)
+    else:
+        p.box("oak", (-0.4, 1.2, -0.15), (0.4, 1.8, 0.15))
+        if level < 3:
+            for east in (-0.24, 0.0, 0.24):
+                p.box("iron", (east - 0.06, 1.35, 0.15), (east + 0.06, 1.65, 0.2))
+    return p
+
+
 def read(data, folder):
     """All of one kind, the first stage first."""
     return [one for file in sorted((data / folder).glob("*.json")) for one in json.loads(file.read_text("utf-8"))]
@@ -1067,6 +1086,9 @@ def all_of(data, finished):
             piece = {"mount": horse, "rail": wagon, "boat": barge, "skiff": skiff}.get(kind)
             add(one["id"], piece or (lambda n, by=pushed: cart(n, by)))
         else:
+            if kind in ("lever", "sensor", "gate"):
+                add(one["id"], lambda n, k=kind: signaller(k, n))
+                continue
             what = kind if kind in ("gearbox", "pump", "pipe_cross") else "crossing"
             drawn = first.setdefault(what, one["id"])
             if drawn == one["id"]:

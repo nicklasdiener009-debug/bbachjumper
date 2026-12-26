@@ -742,6 +742,11 @@ impl View {
     }
 
     /// Something of the own team, close enough to touch.
+    /// How far a signal rope reaches, in millimetres.
+    pub fn signal_reach(&self) -> u64 {
+        self.content.balance.get("signal_reach").map_or(40, |n| (*n).max(0) as u64) * 1000
+    }
+
     fn touch(&self, entity: EntityId, reach_mm: u64) -> Result<&Built, Refusal> {
         let built = self.building.get(entity).ok_or(Refusal::NoSuchThing {})?;
         if built.team != self.team {
@@ -1479,9 +1484,19 @@ impl View {
             PlayerCommand::SetSwitch { entity, .. }
             | PlayerCommand::ResetPin { entity }
             | PlayerCommand::SetRank { entity, .. }
+            | PlayerCommand::SetSignal { entity, .. }
             | PlayerCommand::Take { entity, .. }
             | PlayerCommand::Upgrade { entity } => {
                 self.touch(*entity, HAND_REACH_MM)?;
+            }
+            PlayerCommand::Wire { from, to, on } => {
+                self.touch(*from, u64::MAX)?;
+                self.touch(*to, u64::MAX)?;
+                self.touch(*from, HAND_REACH_MM).or_else(|_| self.touch(*to, HAND_REACH_MM))?;
+                let reach = self.signal_reach();
+                if *on && self.building.apart(&self.content, *from, *to).is_none_or(|far| far > reach) {
+                    return Err(Refusal::TooFar {});
+                }
             }
             PlayerCommand::Replace { entity, kind } => {
                 self.touch(*entity, self.build_reach())?;

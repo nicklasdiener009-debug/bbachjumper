@@ -990,6 +990,21 @@ impl Building {
         }
     }
 
+    /// How far a signal rope would have to reach between two things, one of which stands at one place and gives or
+    /// takes signals.
+    pub fn apart(&self, content: &Content, a: EntityId, b: EntityId) -> Option<u64> {
+        let hangs = |e: EntityId| match self.all.get(&e)?.built.shape {
+            Shape::Block { kind: BuildKind::Junction { id }, pos, .. } => {
+                content.transport(id).filter(|t| t.kind.is_signal()).map(|_| pos)
+            }
+            _ => None,
+        };
+        match hangs(a) {
+            Some(pos) => self.distance(content, b, pos),
+            None => self.distance(content, a, hangs(b)?),
+        }
+    }
+
     pub fn write(&self, out: &mut Vec<u8>) {
         (self.all.len() as u64).put(out);
         let mut pieces = self.written.0.lock().unwrap_or_else(PoisonError::into_inner);

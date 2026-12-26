@@ -6,7 +6,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 |---|---|---|---|
 | Content data | project structure now, content data later | [content-format/](../../tools/content-format/FORMAT.md) | 1 |
 | Commands, events, letters | simulation core | `crates/api/` | 2 |
-| Messages | networking and server | `crates/protocol/` | 186 |
+| Messages | networking and server | `crates/protocol/` | 188 |
 | Save file and action log | saving and loading | `crates/save/` | 1 |
 | Trips and ledger | raiding and defence | `crates/trips/`, `crates/ledger/` | 1 |
 | Lobby | networking and server | `crates/lobby/` | 1 |
@@ -25,7 +25,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 |---|---|
 | Movement | Move {right, forward, turn, jump, sprint}, one per step; right and forward from -127 to 127 |
 | Building | Place {kind, position, 0 to 3 quarter turns}, PlaceLine {kind, from, to, path}, Replace {a belt or lift, another kind}: the goods stay on it, the old price comes back; Remove, RemoveMany {1 to 50 things}: all or none, and what the bag can't hold waits in a parcel, which Take empties; Upgrade, PlaceMany (blueprint) |
-| Machines | SetRecipe, SetSpeed {entity, percent}, SetFilter {entity, exit, filter}, SetSwitch, SetRank {clutch, 0 to 3}, ResetPin {generator or gearbox}, Upgrade {entity}, PlacePart {machine, item} |
+| Machines | SetRecipe, SetSpeed {entity, percent}, SetFilter {entity, exit, filter}, SetSwitch, SetRank {clutch, 0 to 3}, Wire {from, to, tie or cut}, SetSignal {watcher or signal gate, when it says yes}, ResetPin {generator or gearbox}, Upgrade {entity}, PlacePart {machine, item} |
 | Things | Take {from, slot, amount}, Put, Drop, PickUp, CraftByHand, StopCrafting, Mine |
 | Routes | SetRoute {route or a new one, stops: yard, load or unload, only this item, points of the road}, AssignCart {route, cart}. OfferTrade {cart yard, give and want, or none}, RobCart {cart, by a raider}. RobStore {chest or machine, by a raider: the world chooses what fits the sack}. Remove takes away a cart or a route without carts |
 | Progress | GiveForUnlock {unlock, item, amount}, GiveForStage {item, amount}, Sell {market, item, amount}, Buy, ChooseGuild {guild}, AskVillage {store, item or nothing} (a small team only) |
@@ -345,3 +345,5 @@ Every request can be repeated safely.
 The server starts a fresh world with the map pack and opens one round before the first step. Join gives each connection a local player number. Until Admit succeeds the player has no body in the round. The server translates the ledger's item names into local numbers after checking the content hash. Admit takes the whole group with those numbers and trip ids. After refusal the server sends TurnAway for each unadmitted trip. Entrance order follows group order in the pack.
 
 Take names a chest by its one-based index among all pack spots. The round saves its remaining contents. Take names a pile by 2^31 plus its number; a pile of a trip the ledger has not closed yet is refused as busy. Guards fight as players number 2^31 plus their spot's index. Settlement and departure requests may leave the server only after the log is flushed. Settled acknowledges a persisted close or cancellation. TripEnded collects the ledger's final list at home, where Join brings the player back. These commands affect simulation, server replay, saves and ledger integration. The player command bytes are unchanged.
+
+**Factory logic.** Protocol 188. `Wire` (command 107) ties a signal rope between two things of the team or cuts it: from a store, tank, belt or machine to a watcher, or from a lever, watcher or signal gate to a gate or to something with a switch. The player stands within reach of one end, and the ends are at most `signal_reach` metres apart. `SetSignal` (108) says when a watcher (full, empty, carries an item, works) or a gate (all, any, neither) is on. In a mirrored site they are `SiteChange` 33 and 34; the ropes stand at the very end of a saved site, so older saves load. What the signals do with switches is worked out by each mirror itself and never sent.

@@ -20,6 +20,7 @@ mod raid;
 mod real;
 mod router;
 mod shelf;
+mod signals;
 mod sound;
 mod twice;
 mod village;

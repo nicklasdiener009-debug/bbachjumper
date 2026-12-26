@@ -1988,3 +1988,41 @@ fn what_one_says_is_heard_by_the_other() {
     assert!(!seen && still < quiet + 0.1, "{still}");
     assert_eq!(g.ask(1, json!({"ask": "talk"}))["speakers"][0]["muted"], true);
 }
+
+/// A watcher that one ties by its window works for the other: the lever window and the ropes it shows are the same.
+#[test]
+fn ropes_that_one_ties_show_for_the_other() {
+    let mut g = Game::new("menus-signals");
+    let goods = ["cog_wheel", "copper_foil", "rope", "plank", "iron_strap", "nail"];
+    g.stage.conjure(0, &goods);
+    let at = g.stage.players[0].client.me().pos;
+    let chest = common::build_paid(&mut g.stage, 0, "chest", at.x + 4000, at.z);
+    let device = |g: &mut Game, id: &str, north: i32| {
+        let id = g.stage.content.find_transport(id).unwrap();
+        let pos = ff_base::Pos::new(at.x + 3000, at.y, at.z + north);
+        let kind = ff_api::BuildKind::Junction { id };
+        g.stage.build(0, PlayerCommand::Place { kind, pos, turn: ff_api::QuarterTurn::new(0) })
+    };
+    let (sensor, gate) = (device(&mut g, "signal_sensor", 3000), device(&mut g, "signal_gate", -3000));
+    g.run(30);
+    g.open(0, Screen::Machine(u64::from(sensor.0)));
+    g.click(0, "Tie a rope");
+    g.run(60);
+    g.click(0, "On when empty");
+    let see = |g: &mut Game, who: usize, e: ff_api::EntityId| g.ask(who, json!({"ask": "machine", "entity": e.0}));
+    g.until("the empty chest is seen by the other", |g| {
+        let shown = see(g, 1, sensor);
+        let first = &shown["signal"]["inputs"][0];
+        shown["signal"]["on"] == true && (&first["entity"], &first["tied"]) == (&json!(chest.0), &json!(true))
+    });
+    let wish = json!({"do": "wire", "entity": sensor.0, "with": gate.0, "out": true, "on": true});
+    assert_eq!(g.send(1, wish), json!({"ok": true}));
+    g.until("the gate follows", |g| see(g, 0, gate)["signal"]["on"] == true);
+    let wish = json!({"do": "set_signal", "entity": sensor.0, "signal": "carries", "item": "nail"});
+    assert_eq!(g.send(1, wish), json!({"ok": true}));
+    g.until("no nails are there", |g| {
+        let shown = see(g, 0, sensor);
+        shown["signal"]["item"] == "nail" && shown["signal"]["on"] == false
+    });
+    g.until("the gate a step later", |g| see(g, 0, gate)["signal"]["on"] == false);
+}

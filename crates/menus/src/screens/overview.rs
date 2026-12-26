@@ -32,7 +32,7 @@ impl Overview {
             kit.say("notebook.no_machines")
         } else {
             let (working, all) = (count(&self.all["working"]), count(&self.all["machines"]));
-            kit.words.with("notebook.running", &[("working", &working), ("all", &all)])
+            kit.words.with("overview.running", &[("working", &working), ("all", &all)])
         };
         inside(ui, head, "sum", |ui| kit.text(ui, sum, BODY, TEXT, Weight::Bold));
         if num(&self.all["machines"]) >= 1.0 {

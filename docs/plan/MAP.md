@@ -94,6 +94,7 @@ commands (`crates/api`), in fixed steps.
 | The see-through preview | `PutModels` in `unreal/Source/FFPlayer/Private/FFHands.cpp`, `M_Ghost` in `unreal/Make/player.py` |
 | Why something stands still, back to the first cause | `crates/factory/src/why.rs`, told by `crates/client-lib/src/glance.rs`, shown by `crates/menus/src/screens/glance.rs` |
 | The page of the whole factory: what is short, what is stuck and why (F3) | worked out by `Survey` in `crates/factory/src/why.rs`, asked and sent by `crates/server/src/overview.rs`, page `crates/menus/src/screens/overview.rs`; two players: `both_read_where_the_trouble_begins` in `crates/client-lib/tests/two_players.rs` |
+| Factory logic: levers, watchers, signal gates and their ropes | rules `crates/factory/src/signals.rs`, wishes `wire` in `crates/world/src/commands.rs`, window `crates/client-lib/src/signals.rs` and `signal` in `crates/menus/src/screens/machine.rs`, pieces `signaller` in `unreal/Make/factory_parts/standin.py`; tests `crates/factory/tests/signals.rs`, two players: `crates/server/tests/signals.rs` |
 | Horse carts, rail carts, barges and finding their way | `crates/animals/src/carts.rs`, `crates/world/src/carts.rs` |
 | Sword fights online | `crates/server/src/fights.rs`, `crates/client-core/src/fights.rs`, `crates/protocol/src/fight.rs` |
 | How moving and fighting feel | `crates/client-core/src/feel.rs`, `unreal/Source/FFPlayer/Public/FFAim.h`, `FFPeople/Private/FFHitStop.h`, `FFCombat/Private/FFBlows.cpp`; test `unreal/Tests/feel.cpp` |

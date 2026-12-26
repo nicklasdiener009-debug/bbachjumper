@@ -123,3 +123,15 @@ client core). It runs only while somebody asks, looks at 2,000 things a tick for
 factory takes some seconds and no tick gets long, and its answer serves the whole team for two seconds. It changes nothing in
 the world and is in no save. A machine that has worked nine tenths of the last minute counts as well fed, and one that
 somebody switched off is no trouble by itself, only when others wait for it.
+
+**2026-12-26: Machines react to each other through signals that work their switch.** A lever, a watcher and a signal gate
+are placed like a clutch and joined by signal ropes. A rope is a setting between two things and not a line with ports: it
+takes no room, needs no free opening, and any machine can hang on one. A signal does nothing but what a hand could do at the
+switch, so there is no second way in which a machine stands still, and everything that knows a switched off machine knows
+this too. All that is tied to one switch must be on; everything else (any, none) is said with a gate. Four times a second all
+signals of a site move on one step at once, from what they were before: no order matters, a circle of gates blinks instead of
+hanging, and each device adds a quarter of a second. A site without ropes pays nothing, and twelve thousand ropes on one site
+cost about 0.2 ms in the ticks with a step. A clutch with a rank is only opened by a signal, because after a shortage only
+a player closes it. When a rope is cut the switch stays as it was, and a watcher or gate without an input is off. Watched
+belts may be replaced or split: the new belt is watched on. Not there: ropes are not drawn in the world and not part of a
+blueprint, and a watcher counts nothing, it only says full, empty, carries or works.

@@ -90,6 +90,9 @@ impl Machine {
         if !a["sorter"].is_null() {
             return self.sorter(ui, kit, &a);
         }
+        if !a["signal"].is_null() {
+            return self.signal(ui, kit, &a);
+        }
         if !a["gate"].is_null() {
             return gate::show(ui, kit, &a["gate"], &self.carried);
         }
@@ -763,6 +766,88 @@ impl Machine {
         }
         if w.closed {
             return Next::Close;
+        }
+        next
+    }
+
+    /// A lever, watcher or signal gate: what it says and when, and its ropes.
+    fn signal(&mut self, ui: &mut Ui, kit: &Kit, a: &Value) -> Next {
+        let id = text_of(&a["machine"]);
+        let w = kit.window(ui, &kit.words.name("transport", id), vec2(1080.0, 664.0));
+        let mut next = if w.closed { Next::Close } else { Next::Stay };
+        let mut room = w.room;
+        let signal = &a["signal"];
+        let on = yes(&signal["on"]);
+        let sets = list(&signal["sets"]);
+        let head = cut_top(&mut room, 48.0);
+        let at = pos2(head.left(), head.top() + 8.0);
+        let words = kit.say(if on { "machine.signal.on" } else { "machine.signal.off" });
+        kit.write_in(ui.painter(), at, head.width() - 200.0, &words, BODY, TEXT, Weight::Bold);
+        // Only a lever is thrown by hand.
+        if sets.is_empty() {
+            let switch = Rect::from_min_size(pos2(head.right() - 180.0, head.top()), vec2(180.0, 40.0));
+            let key = if on { "machine.switch_off" } else { "machine.switch_on" };
+            if kit.button_at(ui, switch, &kit.say(key), Kind::Main, true).clicked() {
+                next = self.wish(json!({"do": "set_switch", "on": !on}));
+            }
+        } else {
+            let row = cut_top(&mut room, 48.0);
+            for (n, set) in sets.iter().map(text_of).enumerate() {
+                let place = Rect::from_min_size(pos2(row.left() + n as f32 * 250.0, row.top()), vec2(240.0, 38.0));
+                let kind = if signal["set"] == set { Kind::Chosen } else { Kind::Plain };
+                let label = kit.say(&format!("machine.signal.set_{set}"));
+                if kit.button_at(ui, place, &label, kind, true).clicked() && signal["set"] != set {
+                    next = self.wish(json!({"do": "set_signal", "signal": set}));
+                }
+            }
+        }
+        if signal["set"] == "carries" {
+            let mut goods = cut_top(&mut room, 150.0);
+            goods.max.y -= 10.0;
+            scrolled(ui, goods, "goods", |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    for item in std::iter::once("").chain(list(&signal["choices"]).iter().map(text_of)) {
+                        let name = match item {
+                            "" => kit.say("machine.signal.anything"),
+                            item => kit.words.name("item", item),
+                        };
+                        let kind = if signal["item"] == item { Kind::Chosen } else { Kind::Plain };
+                        if kit.button(ui, &name, kind, true, vec2(228.0, 34.0)).clicked() && signal["item"] != item {
+                            next = self.wish(json!({"do": "set_signal", "signal": "carries", "item": item}));
+                        }
+                    }
+                });
+            });
+        }
+        let watches = signal["set"].as_str().is_some_and(|s| matches!(s, "full" | "empty" | "carries" | "works"));
+        let sides: &[(&str, &str)] = match (sets.is_empty(), watches) {
+            (true, _) => &[("outputs", "machine.signal.outputs")],
+            (_, true) => &[("inputs", "machine.signal.watches"), ("outputs", "machine.signal.outputs")],
+            _ => &[("inputs", "machine.signal.inputs"), ("outputs", "machine.signal.outputs")],
+        };
+        let wide = room.width() / sides.len() as f32;
+        for (side, title) in sides {
+            let mut place = cut_left(&mut room, wide);
+            place.max.x -= 16.0;
+            scrolled(ui, place, side, |ui| {
+                kit.heading(ui, &kit.say(title));
+                let rows = list(&signal[*side]);
+                if rows.is_empty() {
+                    kit.text(ui, kit.say("machine.signal.nothing_near"), BODY, SOFT, Weight::Regular);
+                }
+                for row in rows {
+                    let tied = yes(&row["tied"]);
+                    let name = super::glance::placed(kit, row);
+                    let kind = if tied { Kind::Chosen } else { Kind::Plain };
+                    let button = kit.button(ui, &name, kind, true, vec2(ui.available_width() - 14.0, 34.0));
+                    let does = kit.say(if tied { "machine.signal.cut" } else { "machine.signal.tie" });
+                    kit.speak(&button, &format!("{does}: {name}"), true);
+                    if button.clicked() {
+                        let out = *side == "outputs";
+                        next = self.wish(json!({"do": "wire", "with": row["entity"], "out": out, "on": !tied}));
+                    }
+                }
+            });
         }
         next
     }
