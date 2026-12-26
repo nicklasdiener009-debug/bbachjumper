@@ -1,5 +1,5 @@
 // Lets the bodies of Source/FFPeople walk and work without the engine, and says how well they do. See test_people.py.
-//     run motion.bin read|walk|works|doings|steady|speeds|apron|idle|meets|talks|reach|climb|between|cost|fight PICTURES_A_SECOND
+//     run motion.bin read|walk|acts|works|doings|steady|speeds|apron|idle|meets|talks|reach|climb|between|cost|fight PICTURES_A_SECOND
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -125,6 +125,92 @@ static int Walked(const Moves& M, float Rate)
 	return 0;
 }
 
+/// Every single act, standing and while walking, and up onto a horse and down again: nothing jumps, legs walk on.
+static int Acted(const Moves& M, float Rate)
+{
+	Watch One(M, 7, Rate);
+	float Fast = 0, Seat = 1.3f, Hips = 9, Raised = 0;
+	int Walking = 0, Stepping = 0;
+	std::vector<Vec> Was;
+	// Hands in the world, where a jump would be seen.
+	const auto Hands_ = [&]
+	{
+		const Place Here{Yawed(One.S.Yaw), {float(One.S.X - 1769.6), float(One.S.Y), float(One.S.Z - 2040)}};
+		std::vector<Vec> At;
+		for (int Side = 0; Side < 2; ++Side) { At.push_back(Here * One.Body.Now[M.Arm[Side][Wrist]].P); }
+		return At;
+	};
+	const auto Jumps = [&]
+	{
+		const std::vector<Vec> At = Hands_();
+		for (size_t Side = 0; !Was.empty() && Side < 2; ++Side) { Fast = std::max(Fast, (At[Side] - Was[Side]).Length() / One.S.Seconds); }
+		Was = At;
+	};
+	const auto Go = [&](float Seconds, float Forward)
+	{
+		for (float T = 0; T < Seconds - 1e-4f; T += One.S.Seconds)
+		{
+			One.S.For += One.S.What == Does::Nothing ? 0 : One.S.Seconds;
+			One.Go(Forward);
+			// Walking, the body moves on by itself.
+			if (Forward == 0) { Jumps(); }
+			else { Was.clear(); }
+			if (Forward > 0 && One.S.What != Does::Nothing) { ++Walking; Stepping += !One.Body.Planted(0) || !One.Body.Planted(1); }
+		}
+	};
+	One.S.X = 1769.6;
+	One.S.Z = 2040;
+	Go(1, 0);
+	for (uint32_t I = uint32_t(Does::Opening); I < uint32_t(Does::Many); ++I)
+	{
+		const Does What = Does(I);
+		if (What == Does::Mounting || What == Does::Dismounting) { continue; }
+		for (const float Speed : {0.f, 1.4f})
+		{
+			One.S.What = What;
+			One.S.For = 0;
+			Go(Takes(What), Speed);
+			One.S.What = Does::Nothing;
+			Go(0.7f, Speed);
+			Go(0.8f, 0);
+		}
+	}
+	const float Slides = Watch::At(One.Slides, 1), Limbs = One.Limbs, Knees = One.Knees;
+	// Onto a horse that stands 0.8 m to the right, and off it again.
+	One.S.X -= 0.8;
+	One.S.FromX = 0.8;
+	One.S.Seat = Seat;
+	One.S.What = Does::Mounting;
+	One.S.For = 0;
+	const int Pelvic = M.KeyBone[Pelvis];
+	One.Go(0);
+	const float Starts = std::abs(One.Body.Now[Pelvic].P.X - 0.8f);
+	Was.clear(); // on the way there the pose is put anew
+	for (float T = 0; T < Takes(Does::Mounting) + 0.3f; T += One.S.Seconds)
+	{
+		One.S.For += One.S.Seconds;
+		One.Go(0);
+		Jumps();
+		Hips = std::min(Hips, One.Body.Now[Pelvic].P.Y);
+		Raised = std::max(Raised, One.Body.Now[Pelvic].P.Y);
+	}
+	const float Sits = std::abs(One.Body.Now[Pelvic].P.Y - Seat) + std::abs(One.Body.Now[Pelvic].P.X);
+	One.S.What = Does::Nothing;
+	Go(0.5f, 0);
+	One.S.Seat = 0;
+	One.S.X += 0.8;
+	One.S.FromX = -0.8;
+	One.S.What = Does::Dismounting;
+	One.S.For = 0;
+	One.Go(0);
+	Jumps();
+	const float Still = One.Body.Now[Pelvic].P.Y;
+	Go(Takes(Does::Dismounting) + 0.5f, 0);
+	std::printf("{\"slide\": %f, \"limbs\": %f, \"knees\": %f, \"fast\": %f, \"stepping\": %f, \"starts\": %f, \"low\": %f, \"raised\": %f, \"sits\": %f, \"still\": %f, \"down\": %f}\n",
+		Slides, Limbs, Knees, Fast, float(Stepping) / float(Walking), Starts, Hips, Raised, Sits, Still, One.Body.Now[Pelvic].P.Y);
+	return 0;
+}
+
 /// Two people watch the same blows with different picture rates, and one of them came late.
 static int Worked(const Moves& M, float Rate)
 {
@@ -182,6 +268,18 @@ static int ToldWell()
 	const Does Chops = Told(Is, 5.25).What;
 	Is.doing = FF_MINING;
 	if (Chops != Does::Chopping || Told(Is, 5.25).What != Does::Mining) { return 25; }
+	const std::pair<uint32_t, Does> Said[] = {{FF_CLIMBING, Does::Climbing}, {FF_OPENING, Does::Opening}, {FF_SWITCHING, Does::Switching},
+		{FF_HANDLING, Does::Handling}, {FF_EATING, Does::Eating}, {FF_DRINKING, Does::Drinking}, {FF_TENDING, Does::Treating},
+		{FF_MOUNTING, Does::Mounting}, {FF_DISMOUNTING, Does::Dismounting}, {FF_STOOPING, Does::Stooping}, {FF_DRESSING, Does::Dressing},
+		{FF_UNSHEATHING, Does::Unsheathing}, {FF_SHEATHING, Does::Sheathing}, {FF_WHISTLING, Does::Whistling}, {FF_SMITHING, Does::Smithing}};
+	for (const auto& [Number, Means] : Said)
+	{
+		Is.doing = Number;
+		const Work Read_ = Told(Is, 5.25);
+		if (Read_.What != Means || Read_.Gesture != Shows::Nothing) { return 26; }
+	}
+	Is.doing = FF_POINTS;
+	if (Told(Is, 5.25).What != Does::Nothing || Told(Is, 5.25).Gesture != Shows::Points) { return 27; }
 	Is.doing = 1000;
 	if (Told(Is, 5.25).What != Does::Nothing) { return 23; }
 	return std::abs(LooksUp(-45.0f) + Pi / 4) < 1e-5f ? 0 : 24;
@@ -780,6 +878,7 @@ int main(int Count, char** Args)
 	const float Rate = float(std::atof(Args[3]));
 	if (!std::strcmp(Args[2], "fight")) { return Fought(M, Rate); }
 	if (!std::strcmp(Args[2], "walk")) { return Walked(M, Rate); }
+	if (!std::strcmp(Args[2], "acts")) { return Acted(M, Rate); }
 	if (!std::strcmp(Args[2], "works")) { return Worked(M, Rate); }
 	if (!std::strcmp(Args[2], "steady")) { return Steady(M, Rate); }
 	if (!std::strcmp(Args[2], "speeds")) { return Sped(M, Rate); }
