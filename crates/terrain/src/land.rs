@@ -277,6 +277,11 @@ impl Land {
         }
     }
 
+    /// For made-up maps: the same ground everywhere.
+    pub fn lay(&mut self, kind: Kind) {
+        self.ground.fill(kind as u8);
+    }
+
     /// For made-up maps: a home land of one region everywhere west of `x`, of another east of it.
     pub fn split_countries(&mut self, x: i32, west: u8, east: u8) {
         let n = self.side * HOME_CELLS;

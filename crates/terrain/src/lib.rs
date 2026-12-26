@@ -368,6 +368,9 @@ impl Map {
     }
 }
 
+/// Boards this thick keep feet out of the marsh.
+const BOARD_MM: i32 = 60;
+
 impl Ground for Map {
     fn height(&self, x: i32, z: i32) -> i32 {
         self.pack.land.height(x, z)
@@ -377,6 +380,17 @@ impl Ground for Map {
     }
     fn water(&self, x: i32, z: i32) -> Option<i32> {
         self.pack.land.water(x, z)
+    }
+    fn soft(&self, at: Pos) -> bool {
+        let up = at.y.saturating_sub(self.height(at.x, at.z));
+        // Where a team begins the ground is drained and trodden, so that no start is a slower one.
+        let trodden = |s: &Site| {
+            let far = u128::from(s.radius_m) * 1000;
+            Pos::new(s.x, 0, s.z).distance2(Pos::new(at.x, 0, at.z)) <= far * far
+        };
+        self.pack.land.ground(at.x, at.z) == Kind::Marsh
+            && (-BOARD_MM..BOARD_MM).contains(&up)
+            && !self.pack.starts.iter().any(|&s| trodden(&self.pack.sites[usize::from(s)]))
     }
     fn taken(&self, area: &Box3) -> bool {
         let mut rock = false;
