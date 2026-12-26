@@ -238,7 +238,8 @@ impl Drawing {
         let heading = |h: u16| f32::from(h) / 65536.0 * std::f32::consts::TAU;
         let me = place(client.me().feet);
         let mut out = vec![];
-        for v in client.vehicles() {
+        // The animals' part of the engine draws a clockwork hound on its bones.
+        for v in client.vehicles().iter().filter(|v| v.hound.is_none()) {
             let Some(model) = self.mover(content, v.kind) else { continue };
             let at = place(v.feet);
             out.push(Mover {

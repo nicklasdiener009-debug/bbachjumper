@@ -131,6 +131,8 @@ impl Doing {
             Mount { entity } => (Self::Mounting {}, Some(entity)),
             Dismount {} => (Self::Dismounting {}, None),
             CallHorse {} => (Self::Whistling {}, None),
+            // It is wound up by hand.
+            Heel { hound } => (Self::Working {}, Some(hound)),
             DropItems { .. } | DropPart {} | PickUpPart {} => (Self::Stooping {}, None),
             Equip { .. } | Pocket { .. } => (Self::Dressing {}, None),
             Draw {} => (Self::Unsheathing {}, None),
@@ -142,6 +144,7 @@ impl Doing {
             | Creep { .. }
             | Fight { .. }
             | StopCrafting {}
+            | Arrange { .. }
             | SetCrest { .. }
             | SetLook { .. }
             | ChooseTrades { .. }

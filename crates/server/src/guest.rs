@@ -12,11 +12,11 @@ use ff_content::ItemId;
 use ff_players::Player;
 use ff_protocol::{
     Answer, Answered, Body, BodyNews, CallSeen, CartSeen, ClockNews, Delivery, DriftSeen, Fallen, FindSeen, FolkNews,
-    GameSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, Numbered,
-    Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport,
-    RaidSight, Ride, RouteSeen, ServerMessage, Shape, TeamNews, TeamShare, VillageGood, VillageNews, WallStoreSeen,
-    BUILT_SQUARE_M, FALLEN_MM, MOST_BUILT_SQUARES, MOST_CHESTS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET,
-    MOST_STORES,
+    GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving,
+    Numbered, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews,
+    RaidReport, RaidSight, Ride, RouteSeen, ServerMessage, Shape, TeamNews, TeamShare, VillageGood, VillageNews,
+    WallStoreSeen, BUILT_SQUARE_M, FALLEN_MM, MOST_BUILT_SQUARES, MOST_CHESTS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME,
+    MOST_IN_POCKET, MOST_STORES,
 };
 use ff_world::World;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -83,6 +83,7 @@ struct Told {
     young: bool,
     place: MountPlace,
     luggage: Option<Vec<(ItemId, u32)>>,
+    hound: Option<HoundSeen>,
 }
 
 impl Mirrored {
@@ -1037,13 +1038,22 @@ impl Guest {
                 down: m.down > 0,
             };
             let young = world.animals().is_young(entity);
-            let told = Told { place, young, luggage: open.then(|| m.luggage.items().collect()) };
+            // Strangers see that it stands still, not whose it is or how long it still runs.
+            let ours = m.team == self.team;
+            let hound = world.clock_hounds().get(&entity).map(|h| HoundSeen {
+                minder: h.minder.filter(|_| ours),
+                order: h.order,
+                wound_pct: if ours || h.wound == 0 { world.hound_wound_pct(h) } else { 100 },
+                growls: world.step() < h.stares,
+            });
+            let told = Told { place, young, luggage: open.then(|| m.luggage.items().collect()), hound };
             let again = (tick + u64::from(entity.0)).is_multiple_of(PLACE_AGAIN_TICKS);
-            let state = |t: &Told| (t.place.rider, t.place.rider_away, t.place.down, t.young);
+            let state = |t: &Told| (t.place.rider, t.place.rider_away, t.place.down, t.young, t.hound);
             if old.as_ref().is_none_or(|o| o.luggage != told.luggage || state(o) != state(&told)) {
                 let t = world.animals().traits(entity);
                 let traits = (t.pace, t.hardy, t.load);
-                new.push(Mount { kind: m.kind, team: m.team, place, luggage: told.luggage.clone(), traits, young });
+                let (kind, team, luggage) = (m.kind, m.team, told.luggage.clone());
+                new.push(Mount { kind, team, place, luggage, traits, young, hound });
             } else if again || old.is_some_and(|o| o.place != place) {
                 places.push(place);
             }

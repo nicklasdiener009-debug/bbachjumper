@@ -547,6 +547,9 @@ pub struct Store {
     pub draw: u32,
     /// For what comes and goes with wagons and barges. Without room in all others.
     pub tank: Tank,
+    /// How the player has arranged the goods, only for showing: these first. `items` stays
+    /// in its rising order.
+    pub order: Vec<ItemId>,
 }
 
 /// Stores force: a weight that is wound up with what the others leave, or a mill pond that

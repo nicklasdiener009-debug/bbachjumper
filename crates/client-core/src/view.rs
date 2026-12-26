@@ -159,6 +159,8 @@ pub struct Vehicle {
     /// What a horse was bred to, and whether it is still a foal.
     pub traits: ff_animals::Traits,
     pub young: bool,
+    /// What a clockwork hound has in mind.
+    pub hound: Option<ff_protocol::HoundSeen>,
     /// `None` when it isn't ours to look into.
     pub luggage: Option<Vec<Stack>>,
 }
@@ -863,6 +865,7 @@ impl View {
     fn use_vehicle(&self, command: &PlayerCommand) -> Option<Result<(), Refusal>> {
         let (entity, reach) = match *command {
             PlayerCommand::Mount { entity } => (entity, 0),
+            PlayerCommand::Heel { hound } => (hound, HAND_REACH_MM),
             PlayerCommand::Remove { entity } => (entity, self.build_reach()),
             PlayerCommand::Take { entity, .. } | PlayerCommand::Put { entity, .. } => (entity, HAND_REACH_MM),
             _ => return None,
@@ -872,7 +875,8 @@ impl View {
             return Some(self.board(cart));
         }
         let Some(v) = self.vehicle(entity) else {
-            return mount.then_some(Err(Refusal::NoSuchThing {}));
+            let bids = mount || matches!(command, PlayerCommand::Heel { .. });
+            return bids.then_some(Err(Refusal::NoSuchThing {}));
         };
         let hands = matches!(command, PlayerCommand::Take { .. } | PlayerCommand::Put { .. });
         let me = self.walker.pos;
@@ -881,7 +885,10 @@ impl View {
         } else {
             ff_animals::body(v.pos).distance(me) > reach
         };
-        Some(if v.team != self.team && !(hands && v.down) {
+        // On an expedition only whoever brought it may, and the server says so.
+        Some(if mount && v.hound.is_some() || v.hound.is_none() && matches!(command, PlayerCommand::Heel { .. }) {
+            Err(Refusal::NotPossibleHere {})
+        } else if v.team != self.team && !(hands && v.down) {
             Err(Refusal::NotYours {})
         } else if far {
             Err(Refusal::TooFar {})
@@ -946,6 +953,15 @@ impl View {
     fn call_horse(&self) -> Result<(), Refusal> {
         if self.walker.riding.is_some() {
             return Err(Refusal::Busy {});
+        }
+        // The own hound may have something to do, too; that only the server knows.
+        if self.vehicles.iter().any(|v| v.hound.is_some_and(|h| h.minder == self.player && h.wound_pct > 0)) {
+            return Ok(());
+        }
+        // A folded one comes out of the bag.
+        let hounds = self.content.transports.iter().filter(|t| t.kind == TransportKind::Hound);
+        if hounds.flat_map(|t| &t.build_cost).any(|(item, n)| self.count(*item) >= *n) {
+            return Ok(());
         }
         let horse = |v: &&Vehicle| self.content.transport(v.kind).is_some_and(|t| t.kind == TransportKind::Mount);
         let own = self
@@ -1414,6 +1430,7 @@ impl View {
             }
             // Answered above.
             PlayerCommand::Mount { .. }
+            | PlayerCommand::Heel { .. }
             | PlayerCommand::SetRoute { .. }
             | PlayerCommand::AssignCart { .. }
             | PlayerCommand::OfferTrade { .. }
@@ -1494,6 +1511,10 @@ impl View {
             | PlayerCommand::AskVillage { store: market, .. } => {
                 self.touch(*market, HAND_REACH_MM)?;
             }
+            PlayerCommand::Arrange { entity: Some(entity), .. } => {
+                self.touch(*entity, HAND_REACH_MM)?;
+            }
+            PlayerCommand::Arrange { entity: None, .. } => {}
             PlayerCommand::Put { entity, item, amount }
             | PlayerCommand::Sell { market: entity, item, amount }
             | PlayerCommand::DeliverOrder { market: entity, item, amount } => {

@@ -122,6 +122,10 @@ c_structs! {
         pub pos: FfPos,
         /// 1 for a foal, drawn small.
         pub young: u32,
+        pub hound: u32,
+        pub wound: u32,
+        pub growls: u32,
+        pub minder: i64,
     }
 
     pub struct FfAnimal {
@@ -489,6 +493,8 @@ pub struct FfClient {
     notes: Vec<FfNote>,
     /// What happened since the last update, for whoever shares this library and wants more than a note.
     pub events: Vec<Event>,
+    /// What was heard, for the subtitles of the menus, until they take it.
+    pub captions: Vec<String>,
     texts: Vec<CString>,
     slots: Vec<FfStack>,
     near: Near,
@@ -928,6 +934,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         30 => PlayerCommand::Mount { entity },
         31 => PlayerCommand::Dismount {},
         77 => PlayerCommand::CallHorse {},
+        100 => PlayerCommand::Heel { hound: entity },
         81 => PlayerCommand::Pocket { item: item(w.id)?, amount: w.amount, out: w.on != 0 },
         82 => PlayerCommand::DropItems { item: item(w.id)?, amount: w.amount },
         86 => PlayerCommand::UseSkill {},
@@ -1139,6 +1146,7 @@ impl FfClient {
             feel: Feel::default(),
             notes: vec![],
             events: vec![],
+            captions: vec![],
             texts: vec![],
             slots: vec![],
             near: Near::default(),
@@ -1239,6 +1247,10 @@ impl FfClient {
             feet: metres(v.feet),
             pos: (&v.pos).into(),
             young: v.young.into(),
+            hound: v.hound.map_or(0, |h| u32::from(h.order) + 1),
+            wound: v.hound.map_or(0, |h| h.wound_pct.into()),
+            growls: v.hound.is_some_and(|h| h.growls).into(),
+            minder: v.hound.and_then(|h| h.minder).map_or(-1, |p| p.0.into()),
         };
         self.vehicles = self.client.vehicles().iter().map(vehicle).collect();
 
@@ -1413,6 +1425,8 @@ impl FfClient {
                 Event::Vein { .. } => return,
                 // And what is heard while something is being raised.
                 Event::Raised { .. } => return,
+                // The picture shows what a hound does.
+                Event::Hound { .. } => return,
                 Event::ClockChanged { clock } => (new.what, new.item) = (13, clock.0.into()),
                 // It is in `doors`, for everybody who sees it.
                 Event::DoorMoved { .. } => return,
