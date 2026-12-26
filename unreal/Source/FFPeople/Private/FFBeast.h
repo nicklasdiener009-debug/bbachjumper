@@ -50,7 +50,7 @@ namespace FFBeast
 		float LookAt = 0;           // the way there, beside its own
 		bool bFalls = false;        // it lies on its side, or is falling
 		float Rest = 0;             // 1: it lies down on its legs, 0.5: halfway, which for a dog is to sit
-		float Growls = 0;           // 1: head low before a foe, ears back
+		float Growls = 0;           // 1: head low before a foe, ears back; a wolf crouches to leap
 		bool bWound = true;         // the key of a clockwork turns
 	};
 
