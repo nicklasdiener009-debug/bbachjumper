@@ -122,6 +122,12 @@ fn wool_and_grease_make_a_machine_quieter_and_slower() {
     assert_eq!(g.w.noise(site(&g, entity)).unwrap().sum, LOUD * 25);
     again(&mut g);
     assert!(g.w.factory().view(g.w.content(), entity).unwrap().muffled);
+    // An arranged chest is saved in the list before that of the muffled machines.
+    let order = vec![g.item("plank")];
+    g.act(PlayerCommand::Arrange { entity: Some(chest), order: order.clone() });
+    again(&mut g);
+    assert!(g.w.factory().view(g.w.content(), entity).unwrap().muffled);
+    assert_eq!(g.w.factory().order(chest), order);
     g.assert_balanced();
     g.act(muffle(entity, false));
     assert_eq!((g.has("wool_cloth"), g.has("axle_grease")), (wool, grease));

@@ -1830,6 +1830,8 @@ impl Slow {
                 matches!(kind, Some(Extractor | Crafter | Generator | PowerStorage))
                     || clutch.is_some_and(|t| matches!(t.kind, TransportKind::Clutch | TransportKind::Pump))
             }
+            // Only for showing: the two are never compared with it.
+            SiteChange::Arrange { .. } => unreachable!("no run makes it"),
             SiteChange::SetRank { entity, rank } => {
                 let n = self.nodes.get(entity);
                 let clutch = n.and_then(|n| c.transport(n.transport?)).is_some_and(|t| t.kind == TransportKind::Clutch);
@@ -2198,6 +2200,8 @@ impl Slow {
                 }
                 self.touched.insert(entity);
             }
+            // Only for showing: the two are never compared with it.
+            SiteChange::Arrange { .. } => unreachable!("no run makes it"),
             SiteChange::SetRank { entity, rank } => {
                 self.nodes.get_mut(&entity).unwrap().rank = rank;
                 self.touched.insert(entity);

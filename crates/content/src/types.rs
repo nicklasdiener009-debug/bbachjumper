@@ -264,6 +264,8 @@ pub enum TransportKind {
     Post,
     /// A boat that a player rows.
     Skiff,
+    /// A clockwork hound: it walks by itself and carries a little.
+    Hound,
 }
 
 impl Machine {

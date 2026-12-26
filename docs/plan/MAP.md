@@ -18,6 +18,7 @@ commands (`crates/api`), in fixed steps.
 | Gear: weapons made by hand (`forge`), owned pieces, wear, loot, mending; crossing to other worlds | `crates/world/src/gear.rs`, `carried.rs`; lists for the ledger in `crates/server/src/rounds.rs` |
 | Market prices and automatic Hall belt sales | `crates/economy` (numbers: `market.json`), `crates/world/src/market.rs` |
 | Raising machines and houses by hand, the Raising Crane | `crates/world/src/raising.rs`, `crates/building/src/outline.rs`, the hand in `crates/client-core/src/hands.rs`, numbers `raise_*` in `content/source/players.json` |
+| The clockwork hound (follows, carries, fetches, growls) | rules `crates/world/src/clockhound.rs`, how it runs `crates/animals`, numbers `clock_hound_*` in animals.json, drawn by `DrawClockworks` in `FFAnimals.cpp` on the bones of `beast_clockhound.glb` (pack `people-1`) |
 | Surplus goods become keepsakes (Keepsake House) | `crates/world/src/keepsakes.rs`, number `keepsake_worth`, field `gives_for_worth` of a machine |
 | Noisy factories: how far a site is heard, muffling, what the noise draws | `crates/world/src/noise.rs`, loudness in `content/source/build.py`, `crates/content/src/noise.rs` |
 | Working a vein by hand: fire and water, the heart of a vein | `crates/world/src/veins.rs`, numbers `crack_*`, `fire_*`, `pocket_*` in `content/source/players.json` |
@@ -72,11 +73,15 @@ commands (`crates/api`), in fixed steps.
 | Saves: writing, recovery, older saves to go back to | `crates/save/src/store.rs` (explained at its top), upgrades `upgrade.rs`, kept old worlds `tests/saves/`, what the content must keep `tools/ci/old_worlds.py`; the player's list of worlds, "Rescue the world" and "Older saves": `crates/client-lib/src/lobby.rs` |
 | What the game itself computes for a picture in a very large factory, measured | `crates/client-lib/tests/large.rs` (by hand, in release) |
 | C interface for engines | `crates/client-core/include/ff_client.h`, `src/c.rs` |
+| Everything with a key, for a controller (hold View) | `crates/menus/src/screens/pages.rs`, the holding in `AFFPlayerController::PlayerTick` |
 | Which pages have keys, and their tabs | `crates/menus/src/screens/rail.rs` |
+| What can be done with a thing in the bag, what is being made by hand | `crates/menus/src/screens/actions.rs`, `making` in `screens/bag.rs` (counted in `lib.rs` from the `crafted` news; the server tells no queue) |
 | Recipe book: what makes and uses a thing | `crates/menus/src/screens/book.rs`, a tab of the planner; answered by `book` in `crates/screens/src/answers.rs` |
 | Up-time, force graph; achievements | `crates/menus/src/record.rs`, `crates/screens/src/awards.rs`, both shown in the notebook |
 | Photo mode | `SetPhoto` in `unreal/Source/FFPlayer/Private/FFPlayerController.cpp` |
 | Made only at a bench | `at_its_bench` in `crates/world/src/abbey.rs`, `AT` in `content/source/build.py` |
+| Order of the bag and chests | `Arrange` in `crates/world/src/commands.rs`, `Bag::arrange`, `SiteChange::Arrange` in `crates/factory`; test `crates/server/tests/chests.rs` |
+| Subtitles | the ear keeps what was heard (`Ear::take_heard`), words `news.caption_<sound>` in `crates/menus/text/news.json` |
 | Pictures in the menus, and the player's figure | `assets/source/models/fine/menu_pictures.py` and `figure_pictures.py`, shown by `crates/menus/src/look.rs` and `figure.rs` |
 | How a player chose to look | `Look` in `crates/api/src/command.rs`; chosen in `crates/menus/src/screens/character.rs`; on the body `unreal/Source/FFPeople/Private/FFLook.h` and `AFFPeople::Dress` |
 | News during play: raids, alarms, comings and goings | picked in `crates/client-lib/src/news.rs`, shown by `crates/menus/src/screens/news.rs`, words in `text/news.json`. Also rare finds, great events and traps |

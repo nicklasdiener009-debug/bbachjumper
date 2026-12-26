@@ -6,7 +6,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 |---|---|---|---|
 | Content data | project structure now, content data later | [content-format/](../../tools/content-format/FORMAT.md) | 1 |
 | Commands, events, letters | simulation core | `crates/api/` | 2 |
-| Messages | networking and server | `crates/protocol/` | 176 |
+| Messages | networking and server | `crates/protocol/` | 189 |
 | Save file and action log | saving and loading | `crates/save/` | 1 |
 | Trips and ledger | raiding and defence | `crates/trips/`, `crates/ledger/` | 1 |
 | Lobby | networking and server | `crates/lobby/` | 1 |
@@ -265,11 +265,15 @@ A line leaves `open` once and never changes again. A known id with other content
 7. **Come home.** The home world adds the list once and marks the trip settled in the same step. If the bags are full, the rest waits in a parcel. The next trip can start right after.
 8. **The host is gone.** Only an operator, after making sure that the machine is stopped and its disk unreadable, declares a host lost. All its open trips become void in one write. If it does return, it hears that its trips ended in another way, drops everything that visitors brought and keeps its own. A round of an extraction map is simply over then.
 
+**Arranging.** Protocol 175. `Arrange` (command 94) puts the own bag, or a chest of the team in reach, in an order of items; a chest keeps it as `SiteChange` 30 and it is saved with its site. It moves stacks only.
+
 **Pieces of gear.** The pieces a player has on go with them, and stand in the same list as the goods, each as `item@maker.left`: the maker is 65535 when it is the carrier's own team, for team numbers differ from world to world. Home takes them off their owner in the step the trip starts, and when it ends gives back those that the line says come home, in one step with the goods. Of one kind a player keeps the best three; a fourth that comes home is gone. On the way they are the host's: they wear, they can be taken from whoever is struck down, and whoever doesn't get out loses them. `CarryPieces` brings them to a world just before the command that moves the player.
+
+**Clockwork hound.** Protocol 178. A hound is a mount of the transport kind `hound`, so `Mounts` and `Rides` carry it and `Take`, `Put` and `Remove` work on it; `Mount.hound` tells its keeper, whether it stays, follows or fetches, what is left of its spring in percent, and whether it growls; other teams get no keeper and only 0 or 100 for the spring. `Heel` (100) lets it follow, stay, or winds it up; `CallHorse` sets it down from the bag, sends it to fetch, or calls it back. The event `Hound` (119) tells its team of growls, goods brought, winding and running down. Save section 68. C interface version 5: `FfVehicle` ends with `hound, wound, growls, minder`, and `FF_USE_HEEL`, `FF_USE_STAY`, `FF_USE_WIND` are new.
 
 **Pocket, ground and homecoming.** Protocol 129. `Pocket` (81) moves things between the bag and the safe pocket, `DropItems` (82) lays them at the feet, both only in a round; the `Round` message tells what is in the pocket. What lies on the ground comes as `Parcels`, to its owner alone while it still belongs to their trip. `BroughtHome` (event 102) tells a player once, at home, what the trip gained; until then it is in save section 45. `Ready` carries the kind of thing a player asks for, and `TeamWants` (server command 34) tells the round; it is in section 46. Protocol 137 adds event `WagonsSetOut` (105). The king's wagons come as `Carts` of nobody's team; `ff_api::wagon_of` tells which wagon a crate among the chests of `Round` is on. They are saved in section 50. A map has them when it has places `wagon_halt`; its last road is then their way. Protocol 142 adds event `FloodRises` (109). Places `flood_from` and `flood_to` are corners of a hall that floods; `Map::water_at` in `ff-terrain` works out the water on both sides, and `ff_floods` hands it to the engine.
 
-**Noise.** Protocol 176. A site hears the sum of its working machines; how far is worked out from it. Site change `Muffle` (32) keeps copies equal, player command `Muffle` (96) asks for it, event `Heard` (116) tells the team, message `Noises` (68) tells neighbours. Which machines are muffled is saved with the site, and the sums in save section 62, only while there are any.
+**Noise.** Protocol 189. A site hears the sum of its working machines; how far is worked out from it. Site change `Muffle` (32) keeps copies equal, player command `Muffle` (96) asks for it, event `Heard` (116) tells the team, message `Noises` (68) tells neighbours. Which machines are muffled is saved with the site, and the sums in save section 62, only while there are any.
 
 **How far a team is.** Before a group is admitted to a round, `TeamAhead` tells the round the stage of its team at home and which goods of the loot tables it can make. Without it a team counts as one of the first stage.
 

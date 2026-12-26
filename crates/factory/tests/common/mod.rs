@@ -67,6 +67,7 @@ fn gear(c: &Content, item: ItemId) -> bool {
         || id == "raw_meat"
         || id == "smoked_meat"
         || id == "grappling_hook"
+        || id == "folded_hound"
         || [
             "barley_bread",
             "barley_pottage",

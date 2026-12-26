@@ -249,6 +249,7 @@ clock_movement | Clock Movement | grand_workshop 40 | 3 gear_train, 1 escapement
 enamel | Fired Enamel | crucible 8 | 3 blue_glass, 1 silver_bar, 1 soot | 4 enamel
 clock_dial | Enamelled Dial | grand_workshop 24 | 3 enamel, 4 copper_foil, 1 gilt_brass, 2 glass_pane, 1 ~ink | 2 clock_dial
 mechanical_clock | Mechanical Clock | grand_workshop 60 | 1 clock_movement, 1 clock_dial, 1 clock_case, 1 strike_train | 1 mechanical_clock
+folded_hound | Folded Hound | grand_workshop 120 | 1 clock_movement, 2 mainspring, 6 gear_pair, 8 brass_sheet | 1 folded_hound
 asm_clock_movement | Assembled Clock Movements | clockwork_assembler 240 | 12 gear_train, 4 escapement, 8 fusee_drive, 8 bronze_bearing | 4 clock_movement
 asm_strike_train | Assembled Striking Works | clockwork_assembler 216 | 4 gear_train, 4 count_wheel, 8 strike_hammer, 4 clock_weight | 4 strike_train
 asm_mechanical_clock | Assembled Mechanical Clocks | clockwork_assembler 360 | 4 clock_movement, 4 clock_dial, 4 clock_case, 4 strike_train | 4 mechanical_clock

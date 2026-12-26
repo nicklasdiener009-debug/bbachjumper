@@ -291,6 +291,12 @@ impl Factory {
         self.site_of(entity)?.worked(entity)
     }
 
+    /// The items that stand first when the goods of a store are shown, as the players arranged
+    /// them; empty for everything else.
+    pub fn order(&self, entity: EntityId) -> &[ItemId] {
+        self.site_of(entity).map_or(&[], |s| s.order(entity))
+    }
+
     /// Whether a station that works by force has all of it. True for a plain store.
     pub fn powered(&self, entity: EntityId) -> bool {
         self.site_of(entity).is_some_and(|s| s.powered(entity))

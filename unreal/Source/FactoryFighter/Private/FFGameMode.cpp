@@ -78,6 +78,7 @@ void AFFGameMode::Connect(AFFMenus& Menus, AFFPlayerController& Player)
 	});
 	Player.OnPhoto.AddWeakLambda(&Menus, [&Menus](bool bOn) { Menus.SetHidden(bOn); });
 
+	Menus.OnAct.AddWeakLambda(&Player, [&Player](const FString& Action) { Player.Do(Action); });
 	Menus.OnHold.AddWeakLambda(&Player, [&Player](const FString& Kind, const FString& Id) { Player.Take(Kind, Id); });
 	if (AFFHands* Hands = Player.Hands())
 	{
