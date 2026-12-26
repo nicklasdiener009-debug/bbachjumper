@@ -138,6 +138,9 @@ item.fine_mace.description | A mace with a good steel head. It strikes harder th
 item.fine_dagger.description | A dagger of good steel. It strikes harder than a plain one until it is worn out.
 item.fine_bow.description | A well made war bow. Its arrows strike harder than a plain bow's until it is worn out.
 item.fine_shield.description | A steel bound shield with its short sword. It strikes harder than a plain one until it is worn out.
+item.repeating_crossbow.description | A crossbow with a wound spring: each bolt takes a turn and needs no draw. Run down, it is a poor club.
+item.spring_gauntlet.description | Wound by hand. Let go, all turns go into one punch that breaks a guard.
+item.sprint_greaves.description | While wound you run faster. Let go, and you leap.
 item.gale_staff.description | A staff that calls the gale: it throws everybody back and sets off embers.
 item.frost_staff.description | A staff that calls the frost: it holds everybody in it and puts embers out.
 item.ember_staff.description | A staff that calls embers: they burn everybody in them.

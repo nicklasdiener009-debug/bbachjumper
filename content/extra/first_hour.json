@@ -2180,7 +2180,10 @@
      "steel_spring",
      "bronze_valve",
      "piston_pump",
-     "pumped_heart"
+     "pumped_heart",
+     "repeating_crossbow",
+     "spring_gauntlet",
+     "sprint_greaves"
     ],
     "machines": [
      "great_cistern",

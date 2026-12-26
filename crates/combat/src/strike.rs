@@ -526,6 +526,22 @@ pub fn burst(r: &Rules, struck: &mut Fighter, spell: &Spell, damage: i64, away: 
     stagger(r, struck, spell.chill_steps);
     false
 }
+/// Server only: a loosed gauntlet. It wounds, pushes, and whatever guard was up is gone. Returns true if this killed.
+pub fn punch(r: &Rules, struck: &mut Fighter, damage: i64, away: V3, push_mm_s: i64, steps: i64) -> bool {
+    let died = wound(r, struck, 1, damage, away);
+    if died || !struck.alive || struck.bare {
+        return died;
+    }
+    let h = hyp(away.x, away.z).max(1);
+    struck.push(r, away.x * push_mm_s * MM / h, away.z * push_mm_s * MM / h);
+    stagger(r, struck, steps);
+    false
+}
+/// Server only: loosed sprint greaves throw whoever wears them forwards.
+pub fn lunge(r: &Rules, f: &mut Fighter, mm_s: i64) {
+    let d = dir(f.body, 0);
+    f.push(r, (d.x * mm_s * MM) >> 20, (d.z * mm_s * MM) >> 20);
+}
 /// Opens somebody for so many steps. Never a shortcut: a longer stagger or the rest of a reload stays as it is, and a
 /// strike that is committed goes on.
 fn stagger(r: &Rules, f: &mut Fighter, steps: i64) {

@@ -452,6 +452,9 @@ impl World {
         self.mark_craft(id, command, built);
         self.practise_by(id, command);
         self.players.stop_mining(id);
+        if !matches!(command, PlayerCommand::Gear { .. }) {
+            self.stop_winding(id);
+        }
         if !matches!(command, PlayerCommand::Treat { .. }) {
             self.stop_tending(id); // the hands do something else now
         }

@@ -1106,6 +1106,9 @@ uint32_t ff_send(FfClient *client, const FfWish *wish);
  * it when it changes; it holds until the next one. Beyond 90 it counts as 90. Gives 0 and changes
  * nothing when it is no number or endless, else 1. */
 int32_t ff_look_up(FfClient *client, float degrees);
+/* A key of gear: 0 winds the worn spring that needs it most, or stops winding; 1 lets go of the
+ * gauntlet, else of the greaves. Gives the number of the wish as ff_send does, or 0 for nothing. */
+uint32_t ff_gear_key(FfClient *client, int32_t key);
 /* Would it succeed right now? Writes up to `room` parts of the cost and their number. For
  * something to build the cost is also there when it is refused, if it is known. */
 int32_t ff_can(FfClient *client, const FfWish *wish, FfStack *cost, size_t room, size_t *count);

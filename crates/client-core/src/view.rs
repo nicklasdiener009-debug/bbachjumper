@@ -710,7 +710,14 @@ impl View {
         let fare = [folk.meal, folk.drink].into_iter().flatten();
         let fare = fare.filter_map(|(item, _)| Some(&self.content.fare(item)?.knack));
         let skills = folk.skills.iter().filter_map(|n| Some(&self.content.skill(*n)?.knack));
-        trades.chain(fare).chain(skills).fold(Knack::default(), |all, one| all.and(one))
+        let mut all = trades.chain(fare).chain(skills).fold(Knack::default(), |all, one| all.and(one));
+        all.walk_pct = all.walk_pct * self.feet_pct() / 100;
+        all
+    }
+
+    /// The own gear or what is on has changed: the own body may walk at another pace.
+    pub(crate) fn refit(&mut self) {
+        self.walker.knack = self.own_knack();
     }
 
     pub fn team_news(&mut self, news: TeamNews) {

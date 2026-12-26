@@ -3694,6 +3694,48 @@
     "steel_spring"
    ]
   },
+  "repeating_crossbow": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "A stock takes a steel bow, a coiled spring and a little ratchet.",
+   "in": [
+    "oak_log",
+    "steel_spring"
+   ],
+   "out": [
+    "repeating_crossbow"
+   ]
+  },
+  "spring_gauntlet": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "Springs are seated along the arm of a steel glove.",
+   "in": [
+    "steel_plate",
+    "steel_spring"
+   ],
+   "out": [
+    "spring_gauntlet"
+   ]
+  },
+  "sprint_greaves": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "Springs are set behind the heels of two steel greaves.",
+   "in": [
+    "steel_spring",
+    "leather"
+   ],
+   "out": [
+    "sprint_greaves"
+   ]
+  },
   "press_screw": {
    "machines": [
     "joiner_bench"

@@ -85,6 +85,9 @@ A Pumped Heart is built around a Geared Heart, so yesterday's best product is no
 | Bronze Valve | Joiner's Bench | 12.86 Bronze Bar, 8.571 Coiled Spring | 8.571 Bronze Valve |
 | Piston Pump | Grand Workshop | 4 Bronze Valve, 4 Steel Rod Shaft, 4 Tanned Leather, 2 Gear Case | 4 Piston Pump |
 | Pumped Heart | Grand Workshop | 0.75 Geared Heart, 3 Piston Pump, 7.5 Coiled Spring, 1.5 Waxed Canvas | 0.75 Pumped Heart |
+| Repeating Crossbow | Joiner's Bench | 4.5 Oak Log, 9 Coiled Spring | 1.5 Repeating Crossbow |
+| Spring Gauntlet | Joiner's Bench | 3.75 Steel Plate, 11.25 Coiled Spring | 1.875 Spring Gauntlet |
+| Sprint Greaves | Joiner's Bench | 7.5 Coiled Spring, 3.75 Tanned Leather | 1.875 Sprint Greaves |
 
 ### 3.4 The Raid Gate
 

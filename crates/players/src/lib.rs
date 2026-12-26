@@ -347,6 +347,11 @@ impl Players {
         }
     }
 
+    /// A leap, as loosed sprint greaves give. False when they are in the air already.
+    pub fn leap(&mut self, player: PlayerId, mm_per_s: i32) -> bool {
+        self.all.get_mut(&player).is_some_and(|who| who.motion.leap(mm_per_s))
+    }
+
     pub fn set_input(&mut self, player: PlayerId, input: Input) -> Result<(), Refusal> {
         self.here(player)?.player.input = input;
         Ok(())

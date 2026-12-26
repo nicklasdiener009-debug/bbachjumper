@@ -39,7 +39,7 @@ Heart of the Works | 80 gearbox, 60 steel_frame, 200 glass_pane, 60 bellows | wo
 ## stage 3
 Oil Springs | 100 gearbox, 100 steel_frame, 300 lead_sheet, 100 barrel | lamp_oil, rock_wax, heavy_oil_boil, tower_lamp_oil, tower_heavy_oil, tower_pitch, barrels:rock_oil, barrels:lamp_oil, barrels:heavy_oil | oil_well, fractionating_tower | pipe_2
 Oil Engines | 200 rock_wax, 120 gearbox, 400 bronze_bar | tarred_rope, sealed_canvas | oil_engine |
-Pumps and Pistons | 200 sealed_canvas, 600 bronze_bar, 100 steel_frame | steel_spring, bronze_valve, piston_pump, pumped_heart | great_cistern, deep_shaft | pump_2
+Pumps and Pistons | 200 sealed_canvas, 600 bronze_bar, 100 steel_frame | steel_spring, bronze_valve, piston_pump, pumped_heart, repeating_crossbow, spring_gauntlet, sprint_greaves | great_cistern, deep_shaft | pump_2
 The Raid Gate | 40 pumped_heart, 150 piston_pump, 100 steel_frame | | raid_gate, bound_wall |
 Hubs and Beds | 200 steel_spring, 60 vault_rib, 60 bronze_valve | catch_tray, lean_tray, stone_bed, locked_hub, deep_hopper | |
 Alchemy | 200 sealed_canvas, 400 glass_pane, 200 lead_sheet | vitriol, alum, barrels:vitriol | still |

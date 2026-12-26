@@ -1,4 +1,5 @@
 //! Every number of a fight, read from the balance data. Nothing is written in the code.
+use crate::crossbow::{is_stave, Crossbow, CROSSBOW};
 use crate::fighter::{Fighter, Gear, Parts, Plies, WIND};
 use crate::strike::{LOOSED_LONG, LOOSED_QUICK};
 use ff_content::{Content, ItemId, Stat};
@@ -313,7 +314,8 @@ numbers! {
 pub const PARTS_OF_BODY: [&str; 7] = ["head", "chest", "belly", "left_arm", "right_arm", "left_leg", "right_leg"];
 
 /// The weapons, as `Gear::weapon` counts them, by their names in the balance data.
-pub const WEAPONS: [&str; 10] = ["weapon", "axe", "mace", "dagger", "fists", "bow", "shield", "gale", "frost", "ember"];
+pub const WEAPONS: [&str; 11] =
+    ["weapon", "axe", "mace", "dagger", "fists", "bow", "shield", "gale", "frost", "ember", "crossbow"];
 /// Those that do more than strike.
 pub const FISTS: u8 = 4;
 pub const BOW: u8 = 5;
@@ -499,7 +501,7 @@ pub fn good_work(content: &Content, work: [u8; BLOWS + 1]) -> u32 {
 
 /// The goods that a made weapon counts as. Bare hands are nobody's work.
 pub fn fine_item(weapon: u8) -> Option<&'static str> {
-    const ITEMS: [&str; 10] = [
+    const ITEMS: [&str; 11] = [
         "fine_longsword",
         "fine_axe",
         "fine_mace",
@@ -510,6 +512,7 @@ pub fn fine_item(weapon: u8) -> Option<&'static str> {
         "gale_staff",
         "frost_staff",
         "ember_staff",
+        "repeating_crossbow",
     ];
     ITEMS.get(usize::from(weapon)).copied().filter(|item| !item.is_empty())
 }
@@ -618,7 +621,7 @@ pub fn forge_cost(content: &Content, weapon: u8, parts: Parts) -> Option<Vec<(It
     if parts.fitting > 0 {
         add(OF_METALS.get(usize::from(parts.metal))?, amount("fitting")?)?;
     }
-    if weapon >= GALE {
+    if is_stave(weapon) {
         add(OF_STAVES, amount("salt")?)?;
     }
     Some(cost)
@@ -674,8 +677,9 @@ pub const PIECE: [usize; 7] = [0, 1, 1, 2, 2, 2, 2];
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Rules {
-    pub weapons: [Weapon; 10],
+    pub weapons: [Weapon; 11],
     pub bow: Bow,
+    pub crossbow: Crossbow,
     /// Those of the staves, from `GALE` on.
     pub spells: [Spell; 3],
     pub casting: Casting,
@@ -793,6 +797,7 @@ impl Rules {
             stamina: Stamina::read(content)?,
             strike: Strike::read(content)?,
             bow: Bow::read(content)?,
+            crossbow: Crossbow::read(content),
             spells: Default::default(),
             casting: Casting::read(content)?,
             grab: Grab::read(content)?,
@@ -807,7 +812,9 @@ impl Rules {
             poses: [[0; 2]; 12],
         };
         for (w, name) in rules.weapons.iter_mut().zip(WEAPONS) {
-            *w = Weapon::read_as(content, name)?;
+            // content from before there was a crossbow has no numbers for it: it is a sword there
+            let known = content.balance.contains_key(&format!("fight_{name}_length"));
+            *w = Weapon::read_as(content, if known || name != "crossbow" { name } else { "weapon" })?;
         }
         for (h, name) in rules.heads.iter_mut().zip(HEADS) {
             *h = Head::read_as(content, &format!("head_{name}")).unwrap_or(Head {
@@ -1095,6 +1102,9 @@ impl Rules {
         self.readies(f).map_or_else(|| self.strike_cost(f), |ready| ready.cost * 1000)
     }
     fn plain_ready(&self, f: &Fighter) -> Option<Ready> {
+        if f.gear.weapon == CROSSBOW {
+            return self.crossbow_ready(f);
+        }
         if let Some(s) = self.spell(f) {
             let c = &self.casting;
             return Some(Ready {
@@ -1134,7 +1144,8 @@ impl Rules {
             _ => 100,
         };
         let long = self.made(f).map_or(100, |m| m.length(100));
-        self.bow.speed_mm_s * pct / 100 * long / 100
+        let bolt = if f.gear.weapon == CROSSBOW { self.crossbow.speed_pct } else { 100 };
+        self.bow.speed_mm_s * pct / 100 * long / 100 * bolt / 100
     }
     /// A grab: no guard stops it.
     pub(crate) fn grabs(&self, f: &Fighter, stab: bool) -> bool {
@@ -1185,7 +1196,12 @@ impl Rules {
     }
     /// How much of a blow of `by` gets through to this part of `struck`, in percent.
     pub(crate) fn lets(&self, by: &Fighter, struck: &Fighter, part: usize) -> i64 {
-        self.keeps_out(struck, PIECE[part], &self.weapons[usize::from(by.gear.weapon).min(9)], by.stab)
+        self.keeps_out(
+            struck,
+            PIECE[part],
+            &self.weapons[usize::from(by.gear.weapon).min(self.weapons.len() - 1)],
+            by.stab,
+        )
     }
     fn keeps_out(&self, struck: &Fighter, piece: usize, weapon: &Weapon, stab: bool) -> i64 {
         let (line, shell) = self.plies(struck, piece);

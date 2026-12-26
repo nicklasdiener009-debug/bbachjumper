@@ -27,7 +27,9 @@ const WHOLE: [Stat; 13] = [
 ];
 /// And those of each of the three pieces of armour.
 const PIECE: [Stat; 4] = [Stat::Cut, Stat::Blunt, Stat::Stab, Stat::Weight];
-const COUNT: usize = WHOLE.len() + 3 * PIECE.len();
+const COUNT: usize = WHOLE.len() + 3 * PIECE.len() + 1;
+/// The last says how many turns are on the spring of the weapon.
+const LOADED: usize = COUNT - 1;
 /// No number is changed by more, in percent.
 const MOST: i8 = 60;
 
@@ -56,6 +58,17 @@ impl Tuned {
             }
         }
         new
+    }
+
+    /// The same, with so many turns on the spring of the weapon.
+    pub fn with_turns(mut self, turns: u16) -> Self {
+        self.0[LOADED] = turns.min(MOST as u16) as i8;
+        self
+    }
+
+    /// Whether the spring of the weapon has turns left.
+    pub fn loaded(&self) -> bool {
+        self.0[LOADED] > 0
     }
 
     pub fn is_plain(&self) -> bool {

@@ -188,6 +188,9 @@ glue | Hide Glue | boiling_vat 8 | 3 hide, 3 ~water | 4 glue, 1 ~dirty_water
 type_metal | Type Metal | crucible 8 | 5 lead_bar, 2 tin_bar | 6 type_metal
 movable_type | Movable Type | shaping_bench 8 | 2 type_metal | 10 movable_type
 steel_spring | Coiled Spring | shaping_bench 8 | 2 steel_bar | 4 steel_spring
+repeating_crossbow | Repeating Crossbow | joiner_bench 40 | 3 oak_log, 6 steel_spring | 1 repeating_crossbow
+spring_gauntlet | Spring Gauntlet | joiner_bench 32 | 2 steel_plate, 6 steel_spring | 1 spring_gauntlet
+sprint_greaves | Sprint Greaves | joiner_bench 32 | 4 steel_spring, 2 leather | 1 sprint_greaves
 press_screw | Press Screw | joiner_bench 14 | 2 steel_shaft, 1 bronze_bearing | 2 press_screw
 printing_press | Printing Press | grand_workshop 60 | 2 press_screw, 2 gearbox, 40 movable_type, 2 steel_frame | 1 printing_press
 printed_sheet | Printed Sheet | printing_house 6 | 6 paper, 1 movable_type, 1 ~ink | 6 printed_sheet

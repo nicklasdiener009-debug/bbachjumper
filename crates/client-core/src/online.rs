@@ -795,12 +795,16 @@ impl Online {
                 view.gear = gear;
                 self.fights.wear(gear);
             }
-            ServerMessage::Pieces { list } => view.pieces = list,
+            ServerMessage::Pieces { list } => {
+                view.pieces = list;
+                view.refit();
+            }
             ServerMessage::GearNews { news } => {
                 if let GearNews::Kit { tuned, .. } = &news {
                     self.fights.tune(*tuned);
                 }
                 view.kit.hear(news);
+                view.refit();
             }
             ServerMessage::GearSight { sight } => view.kit.see(sight),
             ServerMessage::Party { ready, why, open } => view.party = Some(Party { ready, why, open }),

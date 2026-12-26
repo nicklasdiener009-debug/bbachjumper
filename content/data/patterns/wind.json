@@ -1,0 +1,5 @@
+[
+  {"id": "gauntlet", "name": "Spring gauntlets", "place": "hands", "plates": 0, "goods": ["spring_gauntlet"], "sockets": [{"id": "origin"}, {"id": "process"}, {"id": "second_process", "takes": "process", "skill": "second_process"}, {"id": "shape"}, {"id": "heart"}, {"id": "inlay"}, {"id": "cloth"}, {"id": "dye"}, {"id": "flaw"}]},
+  {"id": "greaves", "name": "Sprint greaves", "place": "feet", "plates": 0, "goods": ["sprint_greaves"], "sockets": [{"id": "origin"}, {"id": "process"}, {"id": "second_process", "takes": "process", "skill": "second_process"}, {"id": "shape"}, {"id": "heart"}, {"id": "inlay"}, {"id": "cloth"}, {"id": "dye"}, {"id": "flaw"}]},
+  {"id": "crossbow", "name": "Repeating crossbows", "place": "weapon", "plates": 0, "goods": ["repeating_crossbow"], "sockets": [{"id": "origin"}, {"id": "process"}, {"id": "second_process", "takes": "process", "skill": "second_process"}, {"id": "shape"}, {"id": "heart"}, {"id": "inlay"}, {"id": "cloth"}, {"id": "dye"}, {"id": "flaw"}]}
+]
