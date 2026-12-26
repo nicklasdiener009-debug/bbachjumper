@@ -55,6 +55,8 @@ const AHEAD_MM: i32 = 60;
 const BEHIND_MM: i32 = 700;
 /// So near in front of a ladder a body has hold of it.
 const GRIP_MM: i32 = 100;
+/// Feet drawn no higher than this above the floor still stand on it.
+const FOOT_MM: i32 = 60;
 
 /// True for a rise of `x` and `z` across twice `SLOPE_MM` that is more than one in one.
 fn too_much(x: i64, z: i64) -> bool {
@@ -112,8 +114,9 @@ pub fn swims(pos: Pos, ground: &dyn Ground) -> bool {
     Afloat(ground).carries(pos.x, pos.z).is_some_and(|high| pos.y <= high)
 }
 
-/// The ladder that a body in the air holds on to: the one in front of it, within its grip.
-pub fn on_ladder(pos: Pos, solids: &dyn Solids) -> Option<Box3> {
+/// The ladder that a body holds on to which neither jumps nor falls: the one within its grip, once its feet have left
+/// whatever is under them.
+pub fn on_ladder(pos: Pos, ground: &dyn Ground, solids: &dyn Solids) -> Option<Box3> {
     let body = body(pos);
     let (mut low, mut high) = (body.low, body.high);
     (low.x, low.z) = (low.x.saturating_sub(GRIP_MM), low.z.saturating_sub(GRIP_MM));
@@ -126,7 +129,13 @@ pub fn on_ladder(pos: Pos, solids: &dyn Solids) -> Option<Box3> {
             found.get_or_insert(*b);
         }
     });
-    found
+    found.filter(|_| {
+        // Water carries, too.
+        let ground: &dyn Ground = &Afloat(ground);
+        let mut near = Near { ground, solids: Vec::new(), belts: Vec::new() };
+        near.gather(solids, pos, 0);
+        pos.y.saturating_sub(near.floor(pos)) > FOOT_MM
+    })
 }
 
 /// How much of the usual speed is left in water, in percent.

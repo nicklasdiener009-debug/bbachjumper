@@ -473,6 +473,53 @@ fn voices_reach_those_who_want_them() {
     assert!((20..=60).contains(&got), "{got}");
 }
 
+/// Who climbs a ladder is seen holding it, by herself and by others, also after grabbing it in a jump; who stands at its
+/// foot or jumps there is not.
+#[test]
+fn bob_sees_ada_climb_a_ladder() {
+    let mut s = Stage::with("doings-ladder", FAST, slow_content()).on_the_clock();
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    s.conjure(ada, &["timber_beam", "peg"]);
+    let at = s.players[ada].client.me().pos;
+    let ladder = s.players[ada].placing("timber_ladder", at.x, at.z + 1500);
+    let ladder = s.build(ada, ladder);
+    let go = |s: &mut Stage, forward, jump| {
+        let PlayerCommand::Move { right, turn, sprint, .. } = walk(0, 0) else { unreachable!() };
+        let forward = match walk(0, forward) {
+            PlayerCommand::Move { forward, .. } => forward,
+            _ => unreachable!(),
+        };
+        s.players[ada].client.send(PlayerCommand::Move { right, forward, turn, jump, sprint });
+    };
+    let holds = |s: &Stage| {
+        let other = sees(s, bob, ada).expect("in sight");
+        (s.players[ada].client.own_ladder(), s.players[bob].client.ladder_of(&other))
+    };
+    s.run(60);
+    assert_eq!(holds(&s), (None, None), "stands in front of it");
+    for jumps in [false, true] {
+        let floor = s.players[ada].client.me().pos.y;
+        go(&mut s, 127, jumps);
+        s.run(10);
+        go(&mut s, 127, false);
+        s.run(110);
+        assert_eq!(holds(&s), (Some(ladder), Some(ladder)), "climbs, jumps: {jumps}");
+        go(&mut s, 0, false);
+        s.run(60);
+        assert_eq!(holds(&s), (Some(ladder), Some(ladder)), "hangs, jumps: {jumps}");
+        go(&mut s, -127, false);
+        s.until(20, "she is down", |s| s.players[ada].client.me().pos.y <= floor);
+        go(&mut s, 0, false);
+        s.run(60);
+        assert_eq!(holds(&s), (None, None), "is down again, jumps: {jumps}");
+    }
+    go(&mut s, 0, true);
+    for _ in 0..80 {
+        s.run(1);
+        assert_eq!(holds(&s), (None, None), "only jumps");
+    }
+}
+
 /// What she eats and drinks shows in her hand, and a door is opened, each for as long as its movement takes.
 #[test]
 fn bob_sees_ada_eat_drink_and_open_a_door() {
@@ -498,4 +545,11 @@ fn bob_sees_ada_eat_drink_and_open_a_door() {
         assert!(seen[1].1.abs_diff(frames) <= 3, "{doing:?}: {} frames", seen[1].1);
         assert_eq!(seen[2].0.in_hand, None, "the hands are empty again");
     }
+    // Opened and shut again at once: the second movement begins anew.
+    s.players[ada].client.send(PlayerCommand::SetDoor { entity: door, shut: false });
+    s.run(30);
+    s.players[ada].client.send(PlayerCommand::SetDoor { entity: door, shut: true });
+    let seen = film(&mut s, bob, ada, 240);
+    let opens: Vec<u64> = seen.iter().filter(|(n, _)| n.doing == Doing::Opening {}).map(|(n, _)| n.since).collect();
+    assert!(opens.len() == 2 && opens[0] < opens[1], "{opens:?}");
 }

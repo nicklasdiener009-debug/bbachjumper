@@ -1245,7 +1245,7 @@ impl Guest {
             } else {
                 Moving::WALKS
             };
-            if players.motion(player).is_some_and(|m| m.up != 0 || m.y != 0) {
+            if players.motion(player).is_some_and(|m| m.up != 0) {
                 moving = moving.and(Moving::IN_AIR);
             }
             if p.input.crouch {

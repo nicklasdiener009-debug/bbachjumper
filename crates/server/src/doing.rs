@@ -14,6 +14,8 @@ struct One {
     /// The last single act, the tick from which it no longer shows, and what is in the hand for it.
     act: Option<(Doing, Option<EntityId>, u64)>,
     held: Option<ItemId>,
+    /// The same whole movement once more: it begins anew.
+    again: bool,
     /// They gather, and something must come into the bag up to this step, once a second. If
     /// not, it is full and the world has stopped it.
     gathers: Option<u64>,
@@ -59,6 +61,7 @@ impl Doings {
             look_up: 0,
             act: None,
             held: None,
+            again: false,
             gathers: None,
             crafts: None,
             gesture: None,
@@ -104,6 +107,7 @@ impl Doings {
             // The world says how long that takes, too.
             Some((Doing::Treating {}, _)) => one.act = None,
             Some((doing, at)) => {
+                one.again = doing.takes() != ONE_ACT_TICKS && one.act.is_some_and(|(d, ..)| d == doing);
                 one.act = Some((doing, at, step / STEPS_PER_TICK + 1 + doing.takes()));
                 one.held = match command {
                     PlayerCommand::Eat { item } => Some(*item),
@@ -194,7 +198,8 @@ impl Doings {
             };
             // The same gesture once more begins anew. One that hands interrupted ends with them.
             let begins = one.gesture.map_or(0, |(_, since, _)| since.min(tick));
-            let since = match one.shows.doing == doing {
+            let again = std::mem::take(&mut one.again) && one.act.is_some();
+            let since = match one.shows.doing == doing && !again {
                 true if one.gesture.is_some_and(|(g, ..)| g == doing) => begins,
                 true => one.shows.since,
                 false => tick,

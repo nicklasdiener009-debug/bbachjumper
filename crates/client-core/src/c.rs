@@ -818,15 +818,6 @@ fn item_or_none(item: Option<ItemId>) -> i32 {
 /// `FF_CLIMBING` of the header.
 const CLIMBING: u32 = 8;
 
-/// The ladder that somebody holds on to who stands on nothing.
-fn on_ladder(building: &ff_building::Building, [x, y, z]: [f64; 3], on_ground: bool) -> Option<EntityId> {
-    if on_ground {
-        return None;
-    }
-    let at = ff_players::on_ladder(Pos::new(x as i32, y as i32, z as i32), building)?;
-    building.blocks_near(&at).find(|e| building.solid(*e) == Some(at))
-}
-
 fn me(client: &Client, me: &Me) -> FfMe {
     FfMe {
         player: me.player.map_or(-1, |p| p.0.into()),
@@ -1209,8 +1200,6 @@ impl FfClient {
         }
         let map: &Map = self.client.land();
         let swims = |[x, y, z]: [f64; 3]| ff_players::swims(Pos::new(x as i32, y as i32 - 30, z as i32), map);
-        let building = self.client.building();
-        let ladder = |feet, in_air: bool| on_ladder(building, feet, !in_air);
         let other = |o: &crate::Other| {
             let moving = u32::from(o.moving.to_bytes().first().copied().unwrap_or(0));
             let mut body = FfBody {
@@ -1228,7 +1217,7 @@ impl FfClient {
                 worn: o.does.worn.0.map(item_or_none),
                 look: o.does.look.packed(),
             };
-            if let Some(on) = ladder(o.feet, moving & 4 != 0) {
+            if let Some(on) = self.client.ladder_of(o) {
                 (body.doing, body.at) = (CLIMBING, on.0);
             }
             body
@@ -1341,8 +1330,7 @@ impl FfClient {
         let now = self.client.me();
         let f = &mut self.frame;
         f.me = me(&self.client, &now);
-        let building = self.client.building();
-        if let Some(on) = now.riding.is_none().then(|| on_ladder(building, now.feet, now.on_ground)).flatten() {
+        if let Some(on) = self.client.own_ladder() {
             (f.me.doing, f.me.at) = (CLIMBING, on.0);
         }
         (f.state, f.ended) = match self.client.state() {

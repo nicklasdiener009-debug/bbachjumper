@@ -205,6 +205,7 @@ namespace FFPerson
 		Vec Lies, Held[2];                           // where lying in the water has the hips, beside where standing has them; the wrists
 		bool bLands = false;                         // out of the water in this very picture
 		float Crouched = 0, Hang = 0;                     // how far somebody has gone down who crouches, and their free arms with them
+		float Afoot = 0;                             // seconds since they last sat in a saddle
 		float Saddled = 0;                           // the height of the saddle that they last sat in
 		float Loose = 0, Hurry = 0;                  // how freely chest and arms swing with the steps, and how far it is a run
 		float HipsWay = 0, Level = 1, Short = 0, Life = 0, Sway = 0;

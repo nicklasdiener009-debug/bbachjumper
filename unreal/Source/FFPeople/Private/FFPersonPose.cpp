@@ -116,7 +116,8 @@ namespace FFPerson
 		Blend(Time);
 		Lean(Time, Turned, Pushed);
 		Trunk();
-		if (Mode.bRides && !Mode.bRows) { Saddled = W.Seat; }
+		if (Mode.bRides && !Mode.bRows) { Saddled = W.Seat; Afoot = 0; }
+		else if ((Afoot += Time) > 1.5f) { Saddled = 0; } // whoever leaves a boat or cart later didn't sit in it
 		if (Mode.bSwims) { Swim(); FeetInAir(); }
 		else if (Swings()) { FeetInAir(); Swung(); }
 		else if (Mode.bRides) { FeetInAir(); Mode.bRows ? Row() : Sit(); }

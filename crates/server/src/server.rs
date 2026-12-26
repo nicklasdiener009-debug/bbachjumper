@@ -498,7 +498,13 @@ impl Server {
             let Some((number, command)) = guest.next_command(step, walked) else { return Ok(()) };
             let (player, name) = (guest.player, guest.name.clone());
             // Before it is carried out: an emptied parcel is gone afterwards.
-            let floor = matches!(command, PlayerCommand::Take { entity, .. } if place.game.world.parcels().contains_key(&entity));
+            let floor = match command {
+                PlayerCommand::Take { entity, .. } => {
+                    let world = &place.game.world;
+                    world.parcels().contains_key(&entity) || world.dropped().any(|(pile, _)| pile == entity)
+                }
+                _ => false,
+            };
             let _ = place.carry_out(&Entry::Act { player, number, command: command.clone() })?;
             let answer = place.game.person(&name).and_then(|p| p.answer(number)).cloned();
             if answer.as_ref().is_some_and(|a| a.answer == Answer::Done {}) {
