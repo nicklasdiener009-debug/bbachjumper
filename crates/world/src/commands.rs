@@ -245,6 +245,7 @@ impl World {
                 | Sheathe {}
                 | PlayerCommand::Equip { .. }
                 | PlayerCommand::Mend { .. }
+                | PlayerCommand::Treat { .. }
                 | PlayerCommand::Forge { .. } => {}
                 PlayerCommand::Exit {} => return self.exit(id, who.pos),
                 PlayerCommand::Take { entity, item, amount } if !self.fights.is_armed(id) => {

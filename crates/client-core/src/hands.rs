@@ -602,7 +602,8 @@ impl Client {
         let (sin, cos) = (f64::from(turn) / 65536.0 * TAU).sin_cos();
         let feet = me.feet[1] / 1000.0 + if in_saddle { SADDLE_M } else { 0.0 };
         let low = if self.view.walker.input.crouch && me.riding.is_none() { CROUCH_M } else { 0.0 };
-        let step = Step { feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low };
+        let dizzy = self.view.health.dizzy();
+        let step = Step { feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low, dizzy };
         let eyes = &mut self.view.hands.eyes;
         eyes.motion = if motion.is_finite() { motion.clamp(0.0, 1.0) } else { 1.0 };
         eyes.follow(step, if seconds.is_finite() { seconds.clamp(0.0, 1.0) } else { 0.0 });

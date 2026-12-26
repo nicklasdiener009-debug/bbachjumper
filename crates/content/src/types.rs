@@ -967,6 +967,12 @@ pub struct Treatment {
     pub limbs: bool,
     /// For the whole body at once.
     pub all_parts: bool,
+    /// The bleeding it stops: 1 any but a heavy one, 2 every one.
+    pub stops: u8,
+    /// It holds a broken bone in place.
+    pub sets_bone: bool,
+    /// So many seconds no leg hurts.
+    pub numbs_s: u32,
 }
 
 /// A meal or a drink.

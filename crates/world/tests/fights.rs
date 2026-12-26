@@ -62,6 +62,9 @@ impl Duel {
     fn new(wounds: bool) -> Self {
         let mut c = easy_content(true);
         c.balance.insert("fight_wounds_at_home".into(), wounds.into());
+        // here life goes only by blows; `wounds.rs` in `src` is about what bleeds
+        c.balance.insert("wound_bleeds_from_pct".into(), 0);
+        c.balance.insert("wound_heavy_from_pct".into(), 0);
         Self::with(c)
     }
     fn with(c: Content) -> Self {

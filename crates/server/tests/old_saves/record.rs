@@ -160,6 +160,7 @@ fn everything_is_there(s: &Script, t: &Things) {
     assert!(fights.groups().iter().any(|g| g.fight.fighters.iter().filter(|f| !f.bare).count() > 1));
     let full = |p: PlayerId| fights.hurt(p).is_none();
     assert!(players.iter().any(|(id, _)| !full(*id) && !fights.has_fallen(*id)), "somebody is hurt");
+    assert!(players.iter().any(|(id, _)| fights.wounds(*id).is_some_and(|w| w.bleeding())), "somebody bleeds");
     assert!(fights.fallen().count() > 0 && fights.wishes().count() > 1);
 
     assert!(players.iter().any(|(id, _)| fights.gear(*id) != Default::default()), "somebody has chosen");

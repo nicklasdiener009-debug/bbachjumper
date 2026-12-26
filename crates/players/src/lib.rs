@@ -347,6 +347,13 @@ impl Players {
         }
     }
 
+    /// They walk on as they did, but don't run.
+    pub fn stop_running(&mut self, player: PlayerId) {
+        if let Some(who) = self.all.get_mut(&player) {
+            who.player.input.sprint = false;
+        }
+    }
+
     pub fn set_input(&mut self, player: PlayerId, input: Input) -> Result<(), Refusal> {
         self.here(player)?.player.input = input;
         Ok(())

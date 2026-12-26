@@ -24,6 +24,7 @@ commands (`crates/api`), in fixed steps.
 | Log Slide and Log Boom (logs down a river) | `crates/world/src/river.rs`, the way of the water `down_river` in `crates/terrain/src/lib.rs`, floating logs `crates/client-core/src/floating.rs`, numbers `drift_*`, save section 53 |
 | Felling trees and breaking rocks | `crates/world/src/woods.rs`, pieces per tree in `FELLED` and `WOODS` of `content/source/build.py`, numbers `felled_*` in `content/source/players.json`; how they fall: `unreal/Source/FFWorld/Public/FFFall.h`, drawn by `FFFelled.cpp` |
 | Bandages and other treatments | `crates/world/src/tend.rs`, `content/source/treatments.json` |
+| Bleeding, broken limbs, limping, dizziness | `crates/world/src/wounds.rs` with its tests, numbers `wound_*` in `content/source/fights.json`; told by `health` in `crates/server/src/fights.rs`, walked by `Limp` in `crates/client-core/src/walker.rs`, shown by `wounds` and `swims` in `crates/menus/src/screens/hud.rs` and `dizzy` in `crates/hands/src/eyes.rs` |
 | What guild clocks, raids and hot neighbours give machines | `crates/world/src/aid.rs`, `crates/progress/src/clocks.rs` |
 | Contract chains, regional freight and call honours | `crates/world/src/wharf.rs`, `crates/economy/market.json`, two clients in `crates/server/tests/wharf.rs` |
 | Trade contracts | `crates/economy/src/orders.rs` (numbers: `content/source/orders.json`), `crates/world/src/orders.rs`, screen `menus/src/screens/contract.rs` |

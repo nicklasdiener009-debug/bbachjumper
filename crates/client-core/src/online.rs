@@ -10,7 +10,7 @@ use crate::view::{
     AlarmKind, Animal, Cart, Note, Other, Outline, Parcel, Party, RoundNews, State, TeamMap, Vehicle, View,
 };
 use crate::voices::VoicePiece;
-use crate::walker::{fade, offset, Riding, Walker};
+use crate::walker::{fade, offset, Limp, Riding, Walker};
 use ff_animals::{Gait, Rules};
 use ff_api::{Box3, EntityId, Ground, PlayerCommand, PlayerId, SiteId, Stack, TeamId};
 use ff_base::{Pos, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
@@ -782,10 +782,12 @@ impl Online {
                     self.fighter(view, your_move, you);
                 }
             }
-            ServerMessage::Health { life, parts, lies } => {
+            ServerMessage::Health { life, parts, lies, wounds, walk_pct, runs } => {
                 // the message always has all parts
                 let parts = parts.try_into().unwrap_or([life; ff_protocol::PARTS]);
-                view.health = Health { life, parts, lies_until: lies };
+                let wounds = wounds.try_into().unwrap_or_default();
+                view.health = Health { life, parts, lies_until: lies, wounds };
+                view.walker.limp = Limp { pct: walk_pct.into(), runs };
             }
             ServerMessage::Gear { gear } => {
                 view.gear = gear;
@@ -1010,7 +1012,7 @@ impl Online {
         self.ahead.clear();
         self.then = None;
         self.fights.forget();
-        view.health = Health::default();
+        (view.health, view.walker.limp) = (Health::default(), Limp::default());
         view.gear = <_>::default();
         view.pieces.clear();
         // The server broke it off, and its word was lost with the line.
@@ -1112,7 +1114,7 @@ impl Online {
         // Walk again from there what the server hasn't seen yet.
         let mut again = Walker::at(you.pos);
         again.motion = motion;
-        again.knack = view.walker.knack;
+        (again.knack, again.limp) = (view.walker.knack, view.walker.limp);
         again.riding = you.ride.zip(ride).map(|(r, (entity, gait))| {
             let pace = self.vehicles.get(&entity).map_or(100, |v| v.what.traits.0);
             let limits = self.rules.limits(&view.content, r.kind).paced(pace);
@@ -1146,7 +1148,7 @@ impl Online {
         }
         self.words.1 += 1;
         let mut again = Walker::default();
-        again.knack = view.walker.knack;
+        (again.knack, again.limp) = (view.walker.knack, view.walker.limp);
         for a in &mut self.ahead {
             let swing = with_sword(&a.input);
             self.fights.step(&mut again, (view.cleared(), &view.building), &swing, None);

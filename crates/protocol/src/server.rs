@@ -117,8 +117,12 @@ messages! {
         /// `Swings` that is inside `you`.
         30 Fighters { step: u64, your_move: u32, part: u8, you: Option<OwnFighter>, list: Packed<Blade> } Lossy LARGEST_LOSSY;
         /// How this player is, whenever that changes: life and the parts of the body, in
-        /// hundredths of what is whole. `lies` is the step at which they get up again.
-        31 Health { life: u8, parts: Vec<u8>, lies: Option<u64> } Reliable 32;
+        /// hundredths of what is whole. `lies` is the step at which they get up again. `wounds` are the sums of
+        /// the `wound` numbers for each part. They walk at `walk_pct` of their usual speed outside a fight, and
+        /// run only if `runs`.
+        31 Health {
+            life: u8, parts: Vec<u8>, lies: Option<u64>, wounds: Vec<u8>, walk_pct: u8, runs: bool,
+        } Reliable 48;
         /// Parcels of the own team in sight: those that are new, fell or had something
         /// taken out, and those that are gone.
         32 Parcels { list: Vec<ParcelSeen>, gone: Vec<EntityId> } Reliable LIST_BYTES;
@@ -955,8 +959,10 @@ impl ServerMessage {
                     && list.iter().all(|e| !matches!(e, Event::Joined { name, .. } if name.len() > LONGEST_NAME_BYTES))
             }
             Self::Fighters { list, .. } => crate::fight::fits(list),
-            Self::Health { life, parts, .. } => {
-                parts.len() == crate::PARTS && parts.iter().chain([life]).all(|p| *p <= 100)
+            Self::Health { life, parts, wounds, walk_pct, .. } => {
+                parts.len() == crate::PARTS
+                    && wounds.len() == crate::PARTS
+                    && parts.iter().chain([life, walk_pct]).all(|p| *p <= 100)
             }
             Self::Gear { gear } => ff_combat::Gear::from_code(*gear).is_some(),
             Self::Doors { list } => list.len() <= MOST_ENTRIES,

@@ -297,7 +297,8 @@ FIELDS = {
          **KNACK}),
     "treatments": record(
         {"id": identifier, "seconds": integer(1, 60), "life_pct": integer(0, 100), "part_pct": integer(0, 100),
-         "most_pct": integer(1, 100)}, {"limbs": boolean, "all_parts": boolean}),
+         "most_pct": integer(1, 100)},
+        {"limbs": boolean, "all_parts": boolean, "stops": integer(1, 2), "sets_bone": boolean, "numbs_s": integer(1, 600)}),
     "guilds": record(
         {"id": one_of("smiths", "weavers", "millwrights", "carters", "alchemists"), "name": text,
          "change_cost": stacks},

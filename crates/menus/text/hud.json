@@ -34,6 +34,8 @@
 	"hint.off": "The {machine} is off. Switch it on ({k_interact}).",
 	"hint.runs": "The {machine} is working. Give it a moment.",
 	"hud.health": "{key}: treat wounds",
+	"hud.wound.have": "{wound}: {item} (you carry {n})",
+	"hud.wound.none": "{wound}: you need {item}",
 	"hud.up_again": "Up again in {n} s",
 	"hud.expedition": "Expedition · {time} left",
 	"hud.home": "You brought home",
