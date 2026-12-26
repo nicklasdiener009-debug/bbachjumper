@@ -149,6 +149,8 @@ pub struct Link {
     pub before: bool,
     /// Seconds until the next try; 0 while one runs.
     pub wait_s: f64,
+    /// Of coming in, while it connects: the step under way, 1 to 4; 0 while our own world is opened.
+    pub step: u8,
     /// Why it ended, by the words of `link.why.*` in the menus.
     pub why: String,
     /// Or in words for a person, when it is none of those.

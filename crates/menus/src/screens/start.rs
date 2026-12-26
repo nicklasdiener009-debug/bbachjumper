@@ -105,7 +105,13 @@ impl Start {
         let right = (screen.right() - 48.0).min(left + 620.0);
         let place = Rect::from_min_max(pos2(left, screen.top() + 66.0), pos2(right, screen.bottom() - 40.0));
         if busy {
-            let high = if yes(&self.link["mend"]) { 380.0 } else { 330.0 };
+            let high = if self.link["state"] == "connecting" {
+                400.0
+            } else if yes(&self.link["mend"]) {
+                380.0
+            } else {
+                330.0
+            };
             let tall = Rect::from_center_size(place.center(), vec2(place.width(), high));
             return link::page(ui, kit, tall, &self.link, false).unwrap_or(next);
         }

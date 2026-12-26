@@ -528,7 +528,12 @@ pub(crate) fn link(client: &Client) -> Value {
     };
     let why = client.end().map_or("", why);
     let wait = client.next_try_s().unwrap_or(0.0);
-    json!({"state": state, "before": client.came_in(), "why": why, "text": clean(text, LONGEST_TEXT), "wait_s": wait})
+    let mut link = json!({"state": state, "before": client.came_in(), "why": why, "text": clean(text, LONGEST_TEXT), "wait_s": wait});
+    // Only while coming in: a world that is silent for a moment has no steps.
+    if *client.state() == State::Connecting {
+        link["step"] = json!(client.coming_in() + 1);
+    }
+    link
 }
 
 /// By the words of `link.why.*` in the menus. "": the server's own words say more.

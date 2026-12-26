@@ -501,6 +501,14 @@ impl Client {
         }
     }
 
+    /// How far coming into the world has got, 0 to 3, as `Online::stage` says.
+    pub fn coming_in(&self) -> u8 {
+        match &self.source {
+            Source::Offline(_) => 3,
+            Source::Online(s) => s.stage(),
+        }
+    }
+
     /// Eight letters that let others into the own team. `None` without a server, and until
     /// it has let us in.
     pub fn join_code(&self) -> Option<&str> {

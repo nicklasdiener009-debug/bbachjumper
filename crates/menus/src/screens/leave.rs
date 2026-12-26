@@ -37,9 +37,10 @@ impl Asked {
         let home = self.want == Want::Home;
         let title = kit.say(if home { "kit.ask_home" } else { "kit.ask_leave" });
         let mut next = Next::Stay;
-        egui::Modal::new(egui::Id::unique("leave")).frame(egui::Frame::NONE).backdrop_color(measured::shade(0.82)).show(
-            ui.ctx(),
-            |ui| {
+        egui::Modal::new(egui::Id::unique("leave"))
+            .frame(egui::Frame::NONE)
+            .backdrop_color(measured::shade(0.82))
+            .show(ui.ctx(), |ui| {
                 let (on, _) = ui.allocate_exact_size(vec2(520.0, 210.0), Sense::hover());
                 let p = ui.painter();
                 p.rect_filled(on, 0.0, measured::shade(0.96));
@@ -68,8 +69,7 @@ impl Asked {
                 if kit.button_at(ui, go, &words, Kind::Plain, true).clicked() {
                     next = Next::Sure(self.want.clone());
                 }
-            },
-        );
+            });
         next
     }
 }
