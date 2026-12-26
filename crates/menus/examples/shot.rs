@@ -281,6 +281,9 @@ fn main() {
     menus.play.taking = option("taking=").map_or(0.0, |n| n.parse().expect("0 to 1"));
     menus.play.keys = [
         ("help", "F1"),
+        ("move_left", "A"),
+        ("move_back", "S"),
+        ("move_right", "D"),
         ("stage", "N"),
         ("health", "H"),
         ("bag", "Tab"),
