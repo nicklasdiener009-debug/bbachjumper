@@ -113,6 +113,7 @@ impl World {
     }
 
     pub(crate) fn report_wall(&mut self, raided: TeamId) {
+        self.tally_wall(raided);
         self.report(raided).into_iter().for_each(|r| r.walls_broken = r.walls_broken.saturating_add(1));
     }
 
@@ -126,6 +127,10 @@ impl World {
             // Without its part it works like the tier below, so this is its tier now, counted from 1.
             Some((id, self.factory.view(&self.content, machine)?.tier))
         });
+        sack.iter().for_each(|(&item, &n)| self.tally_lost(raided, item, n));
+        if let Some(p) = part {
+            self.tally_lost(raided, p.item, 1);
+        }
         if let Some(r) = self.report(raided) {
             part.into_iter().for_each(|p| note(&mut r.lost, one_part(p.item, from)));
             note_goods(&mut r.lost, sack);

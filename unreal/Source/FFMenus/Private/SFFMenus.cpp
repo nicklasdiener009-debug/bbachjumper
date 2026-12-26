@@ -1,6 +1,7 @@
 #include "SFFMenus.h"
 
 #include "Engine/Texture2D.h"
+#include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "InputCoreTypes.h"
 #include "Rendering/DrawElements.h"
@@ -37,6 +38,37 @@ namespace
 		// On a Mac, Unreal calls the Cmd key Control.
 		return (Event.IsShiftDown() ? FFM_SHIFT : 0) | (Event.IsControlDown() ? FFM_COMMAND : 0) | (Event.IsAltDown() ? FFM_ALT : 0);
 	}
+
+	/// Says whether a controller or keyboard and mouse were used last, and lets everything through. A mouse that only
+	/// moves says nothing: the left stick moves it too.
+	class FFFDeviceWatch : public IInputProcessor
+	{
+	public:
+		explicit FFFDeviceWatch(TFunction<void(bool)> InTold) : Told(MoveTemp(InTold)) {}
+		virtual void Tick(const float, FSlateApplication&, TSharedRef<ICursor>) override {}
+		virtual bool HandleKeyDownEvent(FSlateApplication&, const FKeyEvent& Event) override
+		{
+			Told(Event.GetKey().IsGamepadKey());
+			return false;
+		}
+		virtual bool HandleAnalogInputEvent(FSlateApplication&, const FAnalogInputEvent& Event) override
+		{
+			// A worn stick rests a little beside the middle.
+			if (FMath::Abs(Event.GetAnalogValue()) > 0.5f)
+			{
+				Told(true);
+			}
+			return false;
+		}
+		virtual bool HandleMouseButtonDownEvent(FSlateApplication&, const FPointerEvent&) override
+		{
+			Told(false);
+			return false;
+		}
+
+	private:
+		TFunction<void(bool)> Told;
+	};
 }
 
 void SFFMenus::Construct(const FArguments& Arguments, TSharedRef<FFFMenusLibrary> InLibrary, FfmMenus* InMenus)
@@ -47,10 +79,17 @@ void SFFMenus::Construct(const FArguments& Arguments, TSharedRef<FFFMenusLibrary
 	// A new picture every frame.
 	ForceVolatile(true);
 	SetVisibility(EVisibility::HitTestInvisible);
+	Watch = MakeShared<FFFDeviceWatch>([this](bool bPad) { Library->pad(Running, bPad ? 1 : 0); });
+	FSlateApplication::Get().RegisterInputPreProcessor(Watch);
 }
 
 SFFMenus::~SFFMenus()
 {
+	// It calls into this widget.
+	if (Watch && FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().UnregisterInputPreProcessor(Watch);
+	}
 	if (Running)
 	{
 		Library->close(Running);
@@ -68,6 +107,10 @@ void SFFMenus::Tick(const FGeometry& Geometry, const double Now, const float Del
 		Slate.SetCursorPos(FVector2D(Moved));
 		const FVector2f At = FVector2f(Geometry.AbsoluteToLocal(FVector2D(Moved))) * Geometry.Scale;
 		Library->mouse(Running, At.X, At.Y);
+	}
+	if (bOpen && FMath::Abs(Scroll) > 0.2f)
+	{
+		Library->wheel(Running, Scroll * DeltaTime * 8.f);
 	}
 	const FVector2f Size = FVector2f(Geometry.GetLocalSize()) * Geometry.Scale;
 	const FfmPicture* Picture = Library->frame(
@@ -299,6 +342,10 @@ FReply SFFMenus::OnAnalogValueChanged(const FGeometry& Geometry, const FAnalogIn
 	else if (Event.GetKey() == EKeys::Gamepad_LeftY)
 	{
 		Stick.Y = -Event.GetAnalogValue();
+	}
+	else if (Event.GetKey() == EKeys::Gamepad_RightY)
+	{
+		Scroll = Event.GetAnalogValue();
 	}
 	return bOpen ? FReply::Handled() : FReply::Unhandled();
 }

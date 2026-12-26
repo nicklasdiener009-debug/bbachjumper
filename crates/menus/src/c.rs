@@ -546,6 +546,13 @@ pub unsafe extern "C" fn ffm_change_key(menus: *mut FfmMenus, action: *const c_c
 /// # Safety
 /// See the header.
 #[no_mangle]
+pub unsafe extern "C" fn ffm_pad(menus: *mut FfmMenus, pad: u32) {
+    unsafe { with(menus, (), |m| m.menus.set_pad(pad != 0)) }
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
 pub unsafe extern "C" fn ffm_pressed(menus: *mut FfmMenus, key: *const c_char) -> u32 {
     unsafe { with(menus, 0, |m| read(key).is_some_and(|k| m.menus.pressed(&k)).into()) }
 }

@@ -68,6 +68,10 @@ private:
 	bool Catch(const FKey& Key);
 	/// The left stick of a controller, which moves the pointer while a page is open.
 	FVector2f Stick = FVector2f::ZeroVector;
+	/// The right stick, up and down: it scrolls, and on the map it zooms.
+	float Scroll = 0.f;
+	/// Sees every button before anybody, also while no page is open: what is in use decides what is written on keys.
+	TSharedPtr<class IInputProcessor> Watch;
 
 	/// Kept as long as `Running`, which lives in it.
 	TSharedPtr<FFFMenusLibrary> Library;

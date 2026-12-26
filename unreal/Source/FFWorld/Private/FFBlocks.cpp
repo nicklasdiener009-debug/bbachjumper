@@ -659,16 +659,41 @@ void AFFBlocks::PutUp()
 			Dress(Copies[0], Copies[1], FBox(TArray<FVector>{From, To}), bTower, Look->Tint);
 		}
 	}
-	// The large maps have no modelled containers. Show where a chest stands
-	// even after somebody has taken its contents.
+	// The large maps have no modelled containers. Their chests are put together here in the measures of those of the
+	// big map (world/places_blocks.py), and stand also after somebody has taken the contents. A lid swings when the game
+	// lists its chest among the empty ones, which it does not do for the chests of a round yet.
 	for (const FFBlocksFile::Spot& Spot : All.Spots)
 	{
-		if (Spot.Kind == "chest" && Modelled.IsEmpty())
+		if (Spot.Kind != "chest" || !Modelled.IsEmpty())
 		{
-			const FFPlace::Cm At = ToCm(Spot.At);
-			Copies[1].Places.Emplace(FRotator::ZeroRotator, FVector(At.X, At.Y, At.Z + 30), FVector(.65, 1, .6));
-			Copies[1].Tints.Add(FVector3f(1.35f, .9f, .4f));
+			continue;
 		}
+		// A box about a middle beside the spot, from one height above it to another, in mm.
+		const auto Box = [&Spot](int32 East, int32 North, int32 Wide, int32 Deep, int32 Bottom, int32 Top)
+		{
+			const FFPlace::Cm Low = ToCm({Spot.At.X + East - Wide / 2, Spot.At.Y + Bottom, Spot.At.Z + North - Deep / 2});
+			const FFPlace::Cm High = ToCm({Spot.At.X + East + Wide / 2, Spot.At.Y + Top, Spot.At.Z + North + Deep / 2});
+			return FBox(TArray<FVector>{FVector(Low.X, Low.Y, Low.Z), FVector(High.X, High.Y, High.Z)});
+		};
+		const auto Stand = [&Copies](int32 Timber, const FBox& Of, const FVector3f& Tint)
+		{
+			Copies[Timber].Places.Emplace(FRotator::ZeroRotator, Of.GetCenter(), Of.GetSize() / 100);
+			Copies[Timber].Tints.Add(Tint);
+		};
+		FChest& Chest = Chests.AddDefaulted_GetRef();
+		Chest.At = FIntVector(Spot.At.X, Spot.At.Y, Spot.At.Z);
+		Chest.Hinge = Box(0, 300, 0, 0, 420, 420).GetCenter();
+		const auto Swings = [&Chest](const FBox& Of) { Chest.Parts.Add({Of.GetCenter(), Of.GetSize() / 100, false}); };
+		const FVector3f Iron(.22f, .22f, .24f);
+		Stand(1, Box(0, 0, 900, 550, 0, 420), FVector3f(.80f, .72f, .62f));
+		Swings(Box(0, 0, 960, 600, 420, 580));
+		for (const int32 East : {-300, 300})
+		{
+			Stand(0, Box(East, 0, 70, 620, 0, 420), Iron);
+			Swings(Box(East, 0, 70, 620, 420, 600));
+		}
+		// The lock, on the south side.
+		Stand(0, Box(0, -320, 140, 60, 300, 460), Iron);
 	}
 	for (const FFFCopies* Mine : {&Things.Stone, &Things.Timber})
 	{
@@ -705,8 +730,9 @@ void AFFBlocks::PutUp()
 		for (const FLidPart& Part : Chest.Parts)
 		{
 			Swinging.Places.Add(Lie(Chest, Part));
-			// The straps and the lid are darker than the inside is black.
-			Swinging.Tints.Add(Part.Inside ? FVector3f(.06f, .045f, .03f) : FVector3f(.55f, .47f, .38f));
+			// The straps and the lid are darker than the inside is black. The narrow straps of the large maps are iron.
+			const bool Iron = Part.Size.GetMin() < .075;
+			Swinging.Tints.Add(Part.Inside ? FVector3f(.06f, .045f, .03f) : Iron ? FVector3f(.22f, .22f, .24f) : FVector3f(.55f, .47f, .38f));
 		}
 	}
 	if (Swinging.Places.Num())
