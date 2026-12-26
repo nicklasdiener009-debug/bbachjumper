@@ -677,7 +677,7 @@ void AFFPeople::Learn(const UFFLinkSubsystem& Link)
 		{
 			In->Skiffs.Add(Is.id);
 		}
-		if (Is.list == FF_TRANSPORT && Is.sort == FF_STEAM_WAGON)
+		if (Is.list == FF_TRANSPORT && (Is.sort == FF_STEAM_WAGON || Is.sort == FF_AIRSHIP))
 		{
 			In->Wagons.Add(Is.id);
 		}

@@ -153,6 +153,17 @@ fn wades(pos: Pos, ground: &dyn Ground) -> i64 {
     100 - (100 - SWIMS_PCT) * i64::from(deep - WADES_MM) / i64::from(AFLOAT_MM - WADES_MM)
 }
 
+/// How much of the usual speed is left on soft ground, in percent. Who runs sinks in deeper, and who
+/// hops over it gets on no faster.
+fn sinks(pos: Pos, motion: &Motion, input: &Input, ground: &dyn Ground) -> i64 {
+    let feet = if motion.up == 0 { pos } else { Pos { y: ground.floor(pos), ..pos } };
+    match (ground.soft(feet), input.sprint) {
+        (false, _) => 100,
+        (true, false) => 75,
+        (true, true) => 65,
+    }
+}
+
 /// The solids near a body.
 struct Near<'a> {
     ground: &'a dyn Ground,
@@ -412,7 +423,7 @@ pub fn step(
     solids: &dyn Solids,
 ) -> u32 {
     let mut landed = 0;
-    let pace = i64::from(pace) * wades(*pos, ground) / 100;
+    let pace = i64::from(pace) * wades(*pos, ground).min(sinks(*pos, motion, input, ground)) / 100;
     let water = Afloat(ground);
     let ground: &dyn Ground = &water;
     let mut near = Near { ground, solids: Vec::new(), belts: Vec::new() };

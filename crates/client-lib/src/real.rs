@@ -96,6 +96,9 @@ impl Door for Real<'_> {
         if question["ask"] == "invite" {
             return invite(self.client);
         }
+        if question["ask"] == "soft" {
+            return ff_api::Ground::soft(&**self.client.land(), self.client.me().pos).into();
+        }
         if question["ask"] == "glance" {
             return glance::glance(self.client);
         }

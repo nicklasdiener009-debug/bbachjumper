@@ -746,7 +746,7 @@ impl Site {
             check(aid != Aid::default() && aid.is_possible())?;
             let node = &mut self.nodes[n];
             // A machine that the content has made into something else no longer has any.
-            if matches!(node.what, What::Works(_)) {
+            if node.what.takes_aid() {
                 node.aid = aid;
                 node.fit(content, self.floor.clock.now);
                 self.repace(n);

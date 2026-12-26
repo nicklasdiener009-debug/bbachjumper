@@ -354,11 +354,11 @@ impl Factory {
         }
     }
 
-    /// What a machine that works gets from outside; `None` for everything else.
+    /// What a machine that works, or one that the wind or a river drives, gets from outside; `None` for everything else.
     pub fn aid(&self, entity: EntityId) -> Option<Aid> {
         let site = self.site_of(entity)?;
         match site.built.get(&entity)? {
-            Built::Node(n) if matches!(site.nodes[*n].what, node::What::Works(_)) => Some(site.nodes[*n].aid),
+            Built::Node(n) if site.nodes[*n].what.takes_aid() => Some(site.nodes[*n].aid),
             _ => None,
         }
     }

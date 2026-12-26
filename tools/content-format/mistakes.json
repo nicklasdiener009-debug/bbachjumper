@@ -66,6 +66,8 @@
   {"mistake": "a chest that warms up", "file": "machines/basics.json", "at": [5, "warms"], "to": {"seconds": 60, "cold_pct": 50, "hot_pct": 150}, "names": "chest"},
   {"mistake": "heat from a machine that is not there", "file": "machines/basics.json", "at": [2, "neighbours"], "to": {"kinds": ["volcano"], "speed_pct": 30, "most": 2, "reach_cm": 100}, "names": "volcano"},
   {"mistake": "more heat from neighbours than counts", "file": "machines/basics.json", "at": [2, "neighbours"], "to": {"kinds": ["smelter"], "speed_pct": 50, "most": 2, "reach_cm": 100}, "names": "smelter"},
+  {"mistake": "a water wheel that likes the hills", "file": "machines/basics.json", "at": [4, "high"], "to": {"from_m": 200, "speed_pct": 25}, "names": "water_wheel"},
+  {"mistake": "a country that is good for a chest", "file": "regions/basics.json", "at": [0, "favours"], "to": {"machines": ["chest"], "speed_pct": 10}, "names": "chest"},
   {"mistake": "a part that eats what is not there", "file": "parts/all.json", "at": [0, "supply"], "to": {"item": "moonlight", "per_min": 3}, "names": "moonlight"},
   {"mistake": "a tool that gives force", "file": "parts/all.json", "at": [0, "output_pct"], "to": 120, "names": "slag_block"},
   {"mistake": "a part that drinks", "file": "parts/all.json", "at": [0, "supply"], "to": {"item": "water", "per_min": 3}, "names": "slag_block"},

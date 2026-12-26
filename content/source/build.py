@@ -86,7 +86,7 @@ MACH = {
 "oil_well": ("Rock Oil Well",3,"extractor",(1000,2000,1200),32000,0,0,0,1,"10 steel_frame, 10 gearbox, 20 lead_sheet",G(extracts=GROUP["seep"],extract_per_min=900)),
 "horse_mill": ("Horse Mill",1,"generator",(1000,500,1000),0,1,0,0,0,"30 plank, 20 peg",G(source="fuel",generates_w=20000,fuels=[("barley",6000),("chaff",4000),("fodder",20000)])),
 "water_wheel": ("Water Wheel",1,"generator",(300,900,900),0,0,0,0,0,"10 timber_frame, 8 cog_wheel, 4 iron_axle, 40 brick",G(source="water",generates_w=40000)),
-"windmill": ("Windmill",2,"generator",(1200,2600,1200),0,0,0,0,0,"12 linen_cloth, 6 gear_pair, 20 cut_stone, 10 braced_frame",G(source="wind",generates_w=60000,min_w=20000,max_w=100000)),
+"windmill": ("Windmill",2,"generator",(1200,2600,1200),0,0,0,0,0,"12 linen_cloth, 6 gear_pair, 20 cut_stone, 10 braced_frame",G(source="wind",generates_w=60000,min_w=20000,max_w=100000,high={"from_m":200,"speed_pct":25})),
 "coal_engine": ("Coal Fire Engine",2,"generator",(1000,1800,2400),0,1,1,0,0,"12 brick_panel, 10 braced_frame, 30 copper_foil",G(source="fuel",generates_w=140000,fuels=[("coal",4000),("coke",5500),("charcoal",3000)],needs=[{"item":"water","per_min":300}])),
 "oil_engine": ("Oil Fire Engine",3,"generator",(1800,2000,1800),0,0,1,0,0,"15 gearbox, 10 steel_frame, 30 bronze_bar, 20 lead_sheet",G(source="fuel",generates_w=320000,fuels=[("lamp_oil",200),("heavy_oil",100)])),
 "great_engine": ("Blackfire Engine",4,"generator",(3000,4000,4200),0,1,1,1,0,"100 steel_frame, 60 piston_pump, 200 crucible_steel, 20 clock_movement",G(source="fuel",generates_w=1800000,fuels=[("blackfire_cake",3000)],needs=[{"item":"water","per_min":1000}])),
@@ -242,6 +242,7 @@ tr("cart","Horse Cart",2,"cart","1 goods_cart, 10 rope",speed_cm_per_s=800,slots
 tr("rail_cart","Rail Cart",3,"rail","2 goods_cart, 4 steel_frame, 4 gearbox",speed_cm_per_s=1800,slots=44,tank_l=16000,note="Per wagon.")
 tr("boat","River Barge",4,"boat","10 steel_frame, 40 sealed_canvas, 20 tarred_rope, 40 carved_oak",speed_cm_per_s=1000,slots=120,tank_l=60000)
 tr("steam_wagon","Steam Wagon",2,"steam_wagon","8 steel_plate, 4 gear_pair, 2 bronze_bearing, 2 bellows, 40 plank",speed_cm_per_s=900,slots=64,fuels=[{"item":"charcoal","duration_ms":30000},{"item":"coal","duration_ms":45000},{"item":"coke","duration_ms":60000}],note="Driven by one player, and it carries what no horse can. It needs charcoal, coal or coke in its load to move.")
+tr("airship","Airship",3,"airship","40 silk_cloth, 20 sealed_canvas, 20 tarred_rope, 6 bellows, 6 gear_pair, 4 bronze_bearing, 10 steel_plate, 60 plank",speed_cm_per_s=800,slots=16,fuels=[{"item":"charcoal","duration_ms":20000},{"item":"coal","duration_ms":30000},{"item":"coke","duration_ms":40000}],note="Flown by one player, over walls, rivers and hills, though never over another team's site. It needs charcoal, coal or coke in its load to stay up.")
 
 STRUCT = {  # kind, stage, health, pieces a day from the Wall Store. Building pieces share a 4 m storey and a 50 cm grid.
  "plank_floor": ("Plank Floor","floor",1,(400,20,400),400,"4 plank, 4 peg",{},""),
@@ -414,7 +415,7 @@ for i, v in REG["regions"].items():
         if it in basic: share = 20 if not rich else 40 if i in rich else 15
         else: share = (100 if TRADE else 60) if owner[it] == i else 0 if TRADE else 10
         if share: rr.append({"resource": r["id"], "share_pct": share})
-    regions.append({"id": i, "name": v["name"], "special": next(r["id"] for r in resources if r["item"] == v["special"]), "resources": rr, "note": "Suggestion, not confirmed."})
+    regions.append({"id": i, "name": v["name"], "special": next(r["id"] for r in resources if r["item"] == v["special"]), "resources": rr, "favours": {"machines": v["favours"], "speed_pct": REG["favours_pct"]}, "note": "Suggestion, not confirmed."})
 stages=[{"id":r[0],"name":r[1],"order":n,"planned_hours":int(r[2]),"delivery":scaled(parts(r[3]),SCALE["delivery"][n-1])} for n,r in enumerate(STAGES,1)]
 
 # Sale value: raw and machine time put into a product, from its standard recipe.

@@ -4,9 +4,12 @@
 mod common;
 
 use common::*;
-use ff_api::{Event, PlayerCommand, Refusal, TeamId};
+use ff_api::{Axis, Event, PlayerCommand, PlayerId, Refusal, TeamId};
 use ff_content::ClockId;
 use ff_factory::Aid;
+use ff_terrain::{Kind, Land, Map, Pack, Site};
+use ff_world::World;
+use std::sync::Arc;
 
 fn afford(g: &mut Game, machine: &str) {
     let id = g.w.content().find_machine(machine).unwrap();
@@ -132,4 +135,103 @@ fn each_bonus_acts_on_what_stands_near_the_clock() {
     let changes = g.w.take_changes();
     mirror.follow(&g.w, changes);
     g.assert_balanced();
+}
+
+/// Two teams on two sites, the first in the iron hills and the second in the marsh, on level ground of this height.
+fn two_countries(high_cm: i32, ground: Kind) -> (Game, PlayerId) {
+    let mut c = easy_content(true);
+    c.transports.iter_mut().filter(|t| t.max_length_mm > 0).for_each(|t| t.max_length_mm = 200_000);
+    let place = |id: &str| c.regions.iter().position(|r| r.id == id).unwrap() as u8;
+    let mut land = Land::made_up(2, |_, _| high_cm);
+    land.lay(ground);
+    land.split_countries(0, place("iron_hills"), place("tar_marsh"));
+    let mut pack = Pack::bare(land);
+    pack.regions = c.regions.iter().map(|r| r.id.clone()).collect();
+    pack.site_kinds = vec!["ore".into()];
+    let site = |i: i32| Site { id: format!("s{i}"), kind: 0, region: 0, x: i * 120_000 - 60_000, z: 0, radius_m: 40 };
+    pack.sites = (0..2).map(site).collect();
+    pack.starts = vec![0, 1];
+    let map = Map::new(&c, pack).unwrap();
+    let mut w = World::new(Arc::new(c), Arc::new(map), 1).unwrap();
+    w.apply(&started(1)).unwrap();
+    let [me, other] = [("Ada", 0), ("Eve", 1)].map(|(name, team)| w.apply(&join(name, team)).unwrap().unwrap());
+    (Game { w, me }, other)
+}
+
+/// The same hearth of two teams in two countries: in the hills it is a tenth faster, for whoever looks at it.
+#[test]
+fn a_country_favours_its_own_craft() {
+    let (mut g, other) = two_countries(0, Kind::Grass);
+    let hearths = [(g.me, -60_000), (other, 60_000)].map(|(player, x)| {
+        g.me = player;
+        g.walk(x, -8000);
+        afford(&mut g, "hearth");
+        g.place("hearth", x, 0, 0)
+    });
+    let mut mirror = Mirror::new(&g.w);
+    mirror.start(&g.w);
+    g.w.take_changes();
+    g.run(61);
+    let aid = |entity| g.w.factory().aid(entity).unwrap();
+    assert_eq!(hearths.map(aid), [Aid { speed: 10, force: 0 }, Aid::default()]);
+    let changes = g.w.take_changes();
+    mirror.follow(&g.w, changes);
+}
+
+#[test]
+fn a_windmill_turns_better_up_on_the_hills() {
+    for (high_cm, more) in [(19_900, 0), (20_000, 25)] {
+        let (mut g, _) = two_countries(high_cm, Kind::Grass);
+        g.walk(-60_000, -20_000);
+        afford(&mut g, "windmill");
+        let mill = g.place("windmill", -60_000, 0, 0);
+        g.conjure(&["plank", "peg", "iron_bar"]);
+        let bench = g.place("shaping_bench", -80_000, 0, 0);
+        g.connect("shaft_1", port(mill, 0), port(bench, 3));
+        let mut mirror = Mirror::new(&g.w);
+        mirror.start(&g.w);
+        g.w.take_changes();
+        let gives = |g: &Game| g.w.factory().power(mill).unwrap().supply;
+        assert!(gives(&g) > 0);
+        let before = gives(&g);
+        g.run(61);
+        assert_eq!(g.w.factory().aid(mill).unwrap(), Aid { speed: more, force: 0 });
+        assert_eq!(gives(&g) * 100, before * (100 + u64::from(more)));
+        let changes = g.w.take_changes();
+        mirror.follow(&g.w, changes);
+        let again = loaded(&g.w, &g.w.sections()).unwrap();
+        assert_eq!(again.factory().aid(mill), g.w.factory().aid(mill));
+    }
+}
+
+/// Out on the marsh both teams sink in, but not where one begins, and not on boards.
+#[test]
+fn a_marsh_slows_everybody_but_not_at_home() {
+    let (mut g, other) = two_countries(0, Kind::Marsh);
+    let me = g.me;
+    let walked = |g: &mut Game, who: PlayerId, z: i32| {
+        g.me = who;
+        let x = g.pos().x.signum() * 60_000;
+        g.walk(x, z);
+        g.act(PlayerCommand::Move {
+            right: Axis::new(127),
+            forward: Axis::new(0),
+            turn: 0,
+            jump: false,
+            sprint: false,
+        });
+        let from = g.pos().x;
+        g.run(20);
+        g.pos().x - from
+    };
+    let home = [me, other].map(|who| walked(&mut g, who, -10_000));
+    let marsh = [me, other].map(|who| walked(&mut g, who, -80_000));
+    assert_eq!((home[0], marsh[0]), (home[1], marsh[1]));
+    assert!((marsh[0] * 100 / home[0] - 75).abs() <= 1, "{marsh:?} of {home:?}");
+    g.me = me;
+    g.conjure(&["plank", "peg"]);
+    g.walk(-57_000, -80_000);
+    g.place("boardwalk", -60_000, -80_000, 0);
+    let boards = walked(&mut g, me, -80_000);
+    assert!((boards - home[0]).abs() <= 1, "{boards} on boards, {home:?} at home");
 }

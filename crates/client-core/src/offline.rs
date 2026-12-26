@@ -355,6 +355,9 @@ impl Offline {
                 done.map(|_| ())
             }
             PlayerCommand::Dismount {} => {
+                if animals.aloft(&c, me, &*land, &(&*land, &view.building)) {
+                    return Some(Err(Refusal::NotPossibleHere {}));
+                }
                 animals.dismount(me, &*land, &(&*land, &view.building)).map(|pos| view.walker.put(pos))
             }
             PlayerCommand::Take { entity, item, amount } => {

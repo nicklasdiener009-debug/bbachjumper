@@ -235,10 +235,11 @@ fn transport_sort(kind: TransportKind) -> u32 {
         Sensor => 42,
         Gate => 43,
         SteamWagon => 30,
+        Airship => 31,
     }
 }
 
-const STRUCTURE_SORT: u32 = 31;
+const STRUCTURE_SORT: u32 = 32;
 
 fn buildables(c: &Content, keep: &mut Keep) -> Vec<FfBuildable> {
     let blank = || FfBuildable {

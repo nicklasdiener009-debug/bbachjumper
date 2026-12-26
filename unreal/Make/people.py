@@ -336,8 +336,8 @@ def make():
         return looks[name]
 
     things = sorted(os.path.splitext(f)[0] for f in os.listdir(FROM) if f.endswith(".glb"))
-    worn = [n for n in things if on_bones(n)]
-    for name in worn:
+    moving = [n for n in things if on_bones(n)]
+    for name in moving:
         mesh = imported(name, unreal.SkeletalMesh)
         fine = mesh.get_editor_property("nanite_settings")
         fine.set_editor_property("enabled", False)
@@ -349,7 +349,7 @@ def make():
         if name.startswith(FARTHER):
             farther(name, mesh)
         unreal.log(f"People: {name}, {len(slots)} materials")
-    for name in (n for n in things if n not in worn):
+    for name in (n for n in things if n not in moving):
         mesh = imported(name, unreal.StaticMesh)
         fine = mesh.get_editor_property("nanite_settings")
         fine.set_editor_property("enabled", False)  # small, and drawn before the own eyes too

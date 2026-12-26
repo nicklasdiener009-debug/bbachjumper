@@ -801,6 +801,7 @@ impl Guest {
         let empty: Vec<Pos> = (world.map().blocks().finds_near(me.pos, SIGHT_MM as u32))
             .filter(|s| world.cache_is_empty(s.pos))
             .map(|s| s.pos)
+            .chain(world.emptied_round_chests(me.pos, SIGHT_MM))
             .take(MOST_CHESTS)
             .collect();
         if empty != self.empty_chests {

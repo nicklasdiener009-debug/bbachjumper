@@ -1627,6 +1627,8 @@
  "structure.vine_trellis.name": "Vine Trellis",
  "structure.weather_vane.description": "A wheel and an arrow that always look for the wind.",
  "structure.weather_vane.name": "Weather Vane",
+ "transport.airship.description": "Flies over walls, rivers and hills: jump to rise, crouch to sink, never over another team's site. It burns charcoal, coal or coke from its load.",
+ "transport.airship.name": "Airship",
  "transport.belt_1.description": "Rope and boards. Slow, but it never gets tired.",
  "transport.belt_1.name": "Rope Belt",
  "transport.belt_2.description": "Runs on rollers and carries a good deal more than a rope belt.",

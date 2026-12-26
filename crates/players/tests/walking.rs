@@ -484,3 +484,35 @@ fn nobody_is_caught_for_good_in_the_fold_of_a_gully() {
     });
     assert!(farthest.max().unwrap() > 3000);
 }
+
+/// Marsh on level ground, deep enough to sink in.
+struct Bog;
+impl Ground for Bog {
+    fn height(&self, _: i32, _: i32) -> i32 {
+        0
+    }
+    fn inside(&self, _: i32, _: i32) -> bool {
+        true
+    }
+    fn soft(&self, at: Pos) -> bool {
+        at.y < 60
+    }
+}
+
+#[test]
+fn a_marsh_slows_feet_and_boards_carry_them() {
+    let far =
+        |input, ground: &dyn Ground, solids: &dyn Solids, high| One::at(0, high, 0).go(input, 300, ground, solids).x;
+    let run = Input { sprint: true, ..EAST };
+    let hop = Input { jump: true, ..EAST };
+    let (none, boards) = (boxes(&[]), boxes(&[solid(-1000, 0, -1000, 80_000, 200, 2000)]));
+    // In percent, to the nearest one.
+    let part = |input| {
+        let plain = far(input, &Slope(0), &none, 0);
+        (far(input, &Bog, &none, 0) * 100 + plain / 2) / plain
+    };
+    assert_eq!([EAST, run].map(part), [75, 65]);
+    // Hopping is no way round it, and on a boardwalk nobody sinks.
+    assert!(part(hop) <= 76, "{}", part(hop));
+    assert_eq!(far(EAST, &Bog, &boards, 200), far(EAST, &Slope(0), &boards, 200));
+}
