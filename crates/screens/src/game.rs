@@ -54,6 +54,34 @@ pub struct Standing {
     pub at: Option<[f64; 2]>,
     /// Set when this is a horse's saddlebags.
     pub horse: Option<Horse>,
+    /// Of a machine that makes noise at work.
+    pub noise: Option<Noise>,
+}
+
+/// How far a machine is heard, and what muffling it does.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Noise {
+    pub muffled: bool,
+    /// So many metres off it is heard by itself while it works.
+    pub heard_m: u32,
+    /// Its part of all the noise of its site now, in percent.
+    pub share_pct: u8,
+    /// How far its whole site is heard now.
+    pub site_m: u32,
+    /// What muffling takes, which comes back when it is taken off.
+    pub cost: Vec<Stack>,
+    /// A muffled machine works this fast, in percent.
+    pub speed_pct: u32,
+}
+
+/// How far the factory is heard now, and its loudest machines.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct FactoryNoise {
+    pub heard_m: u32,
+    /// The three loudest, each with how far it is heard by itself.
+    pub loudest: Vec<(String, u32)>,
 }
 
 impl Default for Standing {
@@ -75,6 +103,7 @@ impl Default for Standing {
             holds: Vec::new(),
             at: None,
             horse: None,
+            noise: None,
         }
     }
 }
@@ -429,6 +458,8 @@ pub struct Game {
     pub great_clock: u8,
     /// The team's part of all that was brought to it, in whole percent.
     pub great_share: u8,
+    /// How far the factory is heard; none while it is silent.
+    pub noise: Option<FactoryNoise>,
     /// Lets others into the team. Empty without a server.
     pub join_code: String,
     /// Who of the team is here, the player first. Only the page of the team reads it.

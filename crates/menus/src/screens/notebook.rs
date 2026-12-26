@@ -255,6 +255,16 @@ impl Notebook {
         let force = [("used", kit.words.force(used)), ("given", kit.words.force(given))];
         let force: Vec<(&str, &str)> = force.iter().map(|(k, v)| (*k, v.as_str())).collect();
         line(ui, "ui.power", &kit.words.with("notebook.force", &force), TEXT);
+        if !a["noise"].is_null() {
+            let far = |v: &Value| kit.words.number(num(v), 0);
+            let words = kit.words.with("notebook.heard", &[("m", &far(&a["noise"]["heard_m"]))]);
+            line(ui, "ui.warning", &words, TEXT);
+            for loud in list(&a["noise"]["loudest"]) {
+                let name = kit.words.name("machine", text_of(&loud[0]));
+                let words = kit.words.with("notebook.loud", &[("machine", &name), ("m", &far(&loud[1]))]);
+                line(ui, "ui.power", &words, SOFT);
+            }
+        }
         ui.add_space(8.0);
         kit.heading(ui, &kit.say("notebook.per_min"));
         for i in list(&a["items"]) {

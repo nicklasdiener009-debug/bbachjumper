@@ -12,10 +12,10 @@ use ff_content::ItemId;
 use ff_players::Player;
 use ff_protocol::{
     Answer, Answered, Body, BodyNews, CallSeen, CartSeen, ClockNews, Delivery, DriftSeen, Fallen, FindSeen, FolkNews,
-    GameSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, Numbered,
+    GameSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered,
     Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport,
     RaidSight, Ride, RouteSeen, ServerMessage, Shape, TeamNews, TeamShare, VillageGood, VillageNews, WallStoreSeen,
-    BUILT_SQUARE_M, FALLEN_MM, MOST_BUILT_SQUARES, MOST_CHESTS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET,
+    BUILT_SQUARE_M, FALLEN_MM, MOST_BUILT_SQUARES, MOST_CHESTS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_NOISES,
     MOST_STORES,
 };
 use ff_world::World;
@@ -210,6 +210,7 @@ pub struct Guest {
     outlines: BTreeMap<EntityId, OutlineSeen>,
     /// The logs of its team in the rivers, as it was told.
     drifts: Vec<DriftSeen>,
+    noises: Vec<NoiseSeen>,
     /// Its team's carts and routes have been told, so from now on only what is new.
     knows_carts: bool,
     /// The barter offers last told.
@@ -549,6 +550,7 @@ impl Guest {
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
             drifts: Vec::new(),
+            noises: Vec::new(),
             knows_carts: false,
             offers: Vec::new(),
             carts: BTreeMap::new(),
@@ -753,6 +755,7 @@ impl Guest {
         self.look_at_parcels(game, me, &mut out);
         self.look_at_outlines(game, me, &mut out);
         self.look_at_drifts(game, &mut out);
+        self.look_at_noises(game, &mut out);
         self.look_at_carts(game, me, news, tick, &mut out);
         self.look_at_offers(game, &mut out);
         if tick.is_multiple_of(GAME_EVERY_TICKS) {
@@ -1099,6 +1102,17 @@ impl Guest {
             self.outlines.insert(entity, seen);
         }
         out.extend(ServerMessage::outlines(new, before.into_keys().collect()));
+    }
+
+    /// The factories of others that this player hears.
+    fn look_at_noises(&mut self, game: &Game, out: &mut Vec<ServerMessage>) {
+        let heard = game.world.noises_heard(self.player);
+        let heard: Vec<NoiseSeen> =
+            heard.into_iter().take(MOST_NOISES).map(|(way, strength)| NoiseSeen { way, strength }).collect();
+        if heard != self.noises {
+            out.push(ServerMessage::Noises { list: heard.clone() });
+            self.noises = heard;
+        }
     }
 
     /// The own team's logs in the rivers, each load once with its whole way.

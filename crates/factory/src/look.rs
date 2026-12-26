@@ -311,6 +311,42 @@ impl Site {
         matches!(state_of(w, node, power_pct, self.pin(node).broken), State::Runs | State::Slowed)
     }
 
+    /// Every machine that is at work and heard, and how loud it is in hundredths.
+    pub(crate) fn each_noise(&self, content: &Content, mut each: impl FnMut(EntityId, u64)) {
+        for n in 0..self.nodes.len() {
+            let node = &self.nodes[n];
+            let at_work = match &node.what {
+                What::Works(w) => {
+                    let power_pct = match node.net {
+                        _ if w.watts == 0 => 100,
+                        NONE => 0,
+                        k => self.nets[k].pct,
+                    };
+                    matches!(state_of(w, node, power_pct, self.pin(node).broken), State::Runs | State::Slowed)
+                }
+                // A wheel turns with whatever hangs on it, and an engine that burns is heard.
+                What::Engine(e) => node.on && e.watts > 0 && node.net != NONE && (e.free || e.burning.is_some()),
+                _ => false,
+            };
+            let Kind::Machine(id) = node.kind else { continue };
+            let loud = if at_work { content.noise_of(id, node.muffled) } else { 0 };
+            if loud > 0 {
+                each(node.entity, loud);
+            }
+        }
+    }
+
+    pub(crate) fn noise(&self, content: &Content) -> (u64, Option<EntityId>) {
+        let (mut sum, mut loudest) = (0u64, None::<(u64, EntityId)>);
+        self.each_noise(content, |entity, loud| {
+            sum = sum.saturating_add(loud);
+            if loudest.is_none_or(|(most, first)| (loud, first) > (most, entity)) {
+                loudest = Some((loud, entity));
+            }
+        });
+        (sum, loudest.map(|l| l.1))
+    }
+
     pub(crate) fn glimpse<'a>(&'a self, content: &'a Content, entity: EntityId) -> Option<MachineLook<'a>> {
         Some(self.look_at(content, &self.nodes[self.node(entity).ok()?]))
     }
@@ -360,6 +396,7 @@ impl Site {
             tier: node.grade.tier,
             guild: node.guild,
             aid: node.aid,
+            muffled: node.muffled,
             tiers: machine.map_or(0, |m| m.tiers.len().min(255) as u8),
             key_part: machine.and_then(|m| node.grade.key_part(m)),
             part_missing: machine.is_some_and(|m| node.grade.is_missing(m)),

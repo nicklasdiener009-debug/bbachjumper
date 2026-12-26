@@ -148,6 +148,8 @@ wire_enum! {
         103 Felled { by: PlayerId, pos: Pos, turn: u8 },
         /// To a team: what happens where it works a vein with fire, or looks for its heart.
         104 Vein { entity: EntityId, sign: VeinSign },
+        /// To a team: one of its factories is heard further than ever before, `level` times `noise_hint_metres`.
+        116 Heard { level: u8, metres: u16 },
         /// To a team: how the raising of something goes on. `pos` is the middle of its floor.
         108 Raised { entity: EntityId, pos: Pos, sign: RaiseSign },
     }

@@ -122,7 +122,11 @@ impl Door for Real<'_> {
         let asked = if question["ask"] == "lesson" { screens.lesson_machines() } else { BTreeSet::new() };
         match question["ask"].as_str() {
             Some("land") => screens.game.land = land(self.client),
-            Some("map" | "factory") => screens.game.around = around(self.client),
+            Some("map") => screens.game.around = around(self.client),
+            Some("factory") => {
+                screens.game.around = around(self.client);
+                screens.game.noise = factory_noise(self.client);
+            }
             Some("old_machine") => screens.game.old_machine = old_machine(self.client),
             // A lesson points the way to veins and fields.
             Some("lesson") => {
@@ -463,7 +467,8 @@ fn sights(client: &Client) -> Value {
     items.extend(way_out(client));
     items.extend(raid::signs(client));
     items.extend(rare_signs(client));
-    json!({"eye": eye.map(|v| v / 1000.0), "way": way, "items": items})
+    let heard: Vec<Value> = client.noises().iter().map(|n| json!({"way": n.way, "strength": n.strength})).collect();
+    json!({"eye": eye.map(|v| v / 1000.0), "way": way, "items": items, "noises": heard})
 }
 
 /// The safe pocket of an expedition, the way a bag is told.
@@ -1255,6 +1260,7 @@ fn carrier(client: &Client, entity: EntityId) -> Option<Standing> {
             let ff_client_core::Traits { pace, hardy, load } = vehicle.traits;
             ff_screens::Horse { pace, hardy, load, young: vehicle.young }
         }),
+        noise: None,
     })
 }
 
@@ -1326,6 +1332,7 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
             craft: String::new(),
             aid_speed: view.aid.speed.into(),
             aid_force: view.aid.force.into(),
+            muffle_pct: if view.muffled { content.muffled_speed_pct().into() } else { 100.0 },
         },
         craft: view.guild.map_or_else(String::new, |g| g.id().to_owned()),
         key_part_gone: view.part_missing,
@@ -1338,7 +1345,49 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
         worked: client.worked(entity),
         holds,
         horse: None,
+        noise: noise(client, entity),
     })
+}
+
+/// How far a machine of the own team is heard, its part in the noise of its site, and what muffling it takes.
+fn noise(client: &Client, entity: EntityId) -> Option<ff_screens::Noise> {
+    let content = client.content();
+    let (muffled, loud) = client.muffling(entity)?;
+    let Shape::Block { kind: BuildKind::Machine { id }, .. } = client.building().get(entity)?.shape else {
+        return None;
+    };
+    let sites = client.own_noises();
+    let site = sites.iter().find(|s| s.iter().any(|(e, _)| *e == entity));
+    let sum: u64 = site.map_or(0, |s| s.iter().map(|(_, n)| n).sum());
+    let own = site.and_then(|s| s.iter().find(|(e, _)| *e == entity)).map_or(0, |(_, n)| *n);
+    let stack = |(item, amount): (ItemId, u32)| {
+        Some(ff_screens::Stack { item: content.item(item)?.id.clone(), amount })
+    };
+    Some(ff_screens::Noise {
+        muffled,
+        heard_m: content.heard_metres(loud),
+        share_pct: (own * 100 / sum.max(1)) as u8,
+        site_m: content.heard_metres(sum),
+        cost: content.muffle_cost(id).into_iter().filter_map(stack).collect(),
+        speed_pct: content.muffled_speed_pct(),
+    })
+}
+
+/// How far the factory of the own team is heard now, by its loudest site, and its three loudest machines.
+fn factory_noise(client: &Client) -> Option<ff_screens::FactoryNoise> {
+    let content = client.content();
+    let sites = client.own_noises();
+    let sum = sites.iter().map(|s| s.iter().map(|(_, n)| n).sum::<u64>()).max().unwrap_or(0);
+    let mut loud: Vec<(u64, EntityId)> = sites.iter().flatten().map(|(e, n)| (*n, *e)).collect();
+    loud.sort_unstable_by_key(|(n, e)| (std::cmp::Reverse(*n), *e));
+    let name = |(n, entity): (u64, EntityId)| {
+        let Shape::Block { kind: BuildKind::Machine { id }, .. } = client.building().get(entity)?.shape else {
+            return None;
+        };
+        Some((content.machine(id)?.id.clone(), content.heard_metres(n)))
+    };
+    let loudest: Vec<_> = loud.into_iter().take(3).filter_map(name).collect();
+    (sum > 0).then(|| ff_screens::FactoryNoise { heard_m: content.heard_metres(sum), loudest })
 }
 
 /// A clutch of the own team: whether it is closed, and its rank.
@@ -1795,6 +1844,7 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             PlayerCommand::Forge { what: number("weapon")?, parts, work }
         }
         "upgrade" => PlayerCommand::Upgrade { entity: entity()? },
+        "muffle" => PlayerCommand::Muffle { machine: entity()?, on: wish["on"].as_bool().ok_or("invalid")? },
         "place_key_part" => {
             let machine = entity()?;
             let item = client.machine(machine).and_then(|m| m.key_part).ok_or("not_possible_here")?;

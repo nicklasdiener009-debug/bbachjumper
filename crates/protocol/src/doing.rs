@@ -96,6 +96,7 @@ impl Doing {
             | AskVillage { store: entity, .. }
             | PlacePart { machine: entity, .. }
             | SetPart { machine: entity, .. }
+            | Muffle { machine: entity, .. }
             | OfferTrade { yard: entity, .. }
             | RobCart { cart: entity }
             | Quench { fire: entity }

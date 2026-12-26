@@ -17,6 +17,8 @@ const MOST_PIECES: usize = 48;
 const MOST_ENTRIES: usize = 4096;
 /// Loads of logs of one team in the rivers: a hundred, and all sorts of the last one.
 pub const MOST_DRIFTS: usize = 256;
+/// Noises of other teams that one player hears at once.
+pub const MOST_NOISES: usize = 3;
 /// More bedrolls than any content lets a team have.
 const MOST_BEDS: usize = 32;
 const MOST_BODIES: usize = 128;
@@ -187,6 +189,9 @@ messages! {
         62 Outlines { list: Vec<OutlineSeen>, gone: Vec<EntityId> } Reliable LIST_BYTES;
         /// All logs of the own team in the rivers, whenever that changes.
         63 Drifts { list: Vec<DriftSeen> } Reliable 16 * 1024;
+        /// The factories of other teams that this player hears, the loudest first, whenever that changes. Empty once
+        /// none is within hearing.
+        68 Noises { list: Vec<NoiseSeen> } Reliable 32;
         /// What somebody says, as in `ClientMessage::Voice`. `here`: on the same map, so `player` is one of
         /// the bodies there; else it is only a number to tell them apart by. `name` comes with the first ones and then now and again, else it is empty.
         60 Voice { player: PlayerId, here: bool, mate: bool, number: u16, name: String, sound: Vec<u8> } Lossy 320;
@@ -451,6 +456,16 @@ wire_struct! {
         pub traits: (u8, u8, u8),
         /// A foal: nobody rides or loads it yet.
         pub young: bool,
+    }
+}
+
+wire_struct! {
+    /// A factory of another team that is heard: only the eighth of the compass it comes from (0 north, 2 east) and
+    /// how strong it is here, 1 to 3. Neither where it is nor whose.
+    #[derive(Copy)]
+    pub struct NoiseSeen {
+        pub way: u8,
+        pub strength: u8,
     }
 }
 
@@ -950,6 +965,9 @@ impl ServerMessage {
                 list.len() + gone.len() <= MOST_ENTRIES && list.iter().all(|o| o.fitted.len() <= MOST_ENTRIES)
             }
             Self::Drifts { list } => list.len() <= MOST_DRIFTS,
+            Self::Noises { list } => {
+                list.len() <= MOST_NOISES && list.iter().all(|n| n.way < 8 && (1..=3).contains(&n.strength))
+            }
             Self::TradeOffers { list } => list.len() <= MOST_ENTRIES,
             Self::Rides { list, .. } => list.len() <= MOST_BODIES && list.iter().all(|m| m.health_pct <= 100),
             Self::Events { list } => {

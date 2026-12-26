@@ -186,6 +186,10 @@ impl Offline {
                 let (site, entity) = one(view, machine)?;
                 (site, SiteChange::SetPart { entity, slot, item })
             }
+            PlayerCommand::Muffle { machine, on } => {
+                let (site, entity) = one(view, machine)?;
+                (site, SiteChange::Muffle { entity, on })
+            }
             PlayerCommand::SetDoor { entity, shut } => {
                 view.set_door(entity, shut);
                 return Ok(());

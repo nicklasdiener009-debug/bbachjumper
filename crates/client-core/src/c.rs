@@ -1399,7 +1399,7 @@ impl FfClient {
                 // So is what a fire or a stake at a vein says.
                 Event::Vein { .. } => return,
                 // And what is heard while something is being raised.
-                Event::Raised { .. } => return,
+                Event::Raised { .. } | Event::Heard { .. } => return,
                 Event::ClockChanged { clock } => (new.what, new.item) = (13, clock.0.into()),
                 // It is in `doors`, for everybody who sees it.
                 Event::DoorMoved { .. } => return,

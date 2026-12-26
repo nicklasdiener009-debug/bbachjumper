@@ -435,6 +435,7 @@ impl World {
             PlayerCommand::Repair { structure } => self.repair(who, structure),
             PlayerCommand::PickUpPart {} => self.pick_up_part(who),
             PlayerCommand::SetPart { machine, slot, item } => self.set_part(who, machine, slot, item),
+            PlayerCommand::Muffle { machine, on } => self.muffle(who, machine, on),
             PlayerCommand::Mount { entity } => self.mount(who, entity),
             PlayerCommand::Dismount {} => self.dismount(who),
             PlayerCommand::CallHorse {} => self.call_horse(who),

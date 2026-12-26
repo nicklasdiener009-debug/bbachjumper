@@ -233,6 +233,8 @@ pub struct Machine {
     pub pattern: u8,
     /// Placing it and gathering what it brings is practice in farming.
     pub farm: bool,
+    /// How loud it is while it works. 0: not heard at all.
+    pub loudness: u32,
     pub tiers: Vec<Tier>,
 }
 

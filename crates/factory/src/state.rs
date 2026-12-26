@@ -266,8 +266,17 @@ impl Site {
                 (bed.is_some() || !node.beside.is_empty()).then(|| (*entity, node.beside.clone(), bed))
             })
             .collect();
+        let muffled: Vec<EntityId> = self
+            .built
+            .iter()
+            .filter_map(|(entity, b)| {
+                let Built::Node(n) = b else { return None };
+                self.nodes[*n].muffled.then_some(*entity)
+            })
+            .collect();
         // Each of these lists stands after the ones before it, if need be empty ones.
-        let after_cares = !beds.is_empty();
+        let after_beds = !muffled.is_empty();
+        let after_cares = !beds.is_empty() || after_beds;
         let after_tanks = !cared.is_empty() || after_cares;
         let after_aids = !tanks.is_empty() || after_tanks;
         let after_crafts = !aided.is_empty() || after_aids;
@@ -325,6 +334,9 @@ impl Site {
         }
         if after_cares {
             beds.put(out);
+        }
+        if after_beds {
+            muffled.put(out);
         }
     }
 
@@ -528,6 +540,9 @@ impl Site {
         }
         if r.left() > 0 {
             site.read_beds(content, r)?;
+        }
+        if r.left() > 0 {
+            site.read_muffled(content, r)?;
         }
         // Only now is it known which of the slotted machines still give a free run.
         for n in slotted_nodes {
@@ -747,7 +762,8 @@ impl Site {
     /// The ground of beds, and what stands beside them.
     fn read_beds(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         let list = Vec::<Bedded>::get(r)?;
-        check(!list.is_empty())?;
+        // Empty where only the later list has something.
+        check(!list.is_empty() || r.left() > 0)?;
         let mut last = None;
         let mut pairs = vec![];
         for (entity, beside, bed) in list {
@@ -775,6 +791,26 @@ impl Site {
         for (a, b) in pairs.into_iter().filter(|(a, b)| a < b) {
             if self.may_stand_beside(content, a, &[b]).is_ok() {
                 self.stand_beside(a, &[b]);
+            }
+        }
+        Ok(())
+    }
+
+    /// The machines that are muffled.
+    fn read_muffled(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
+        let list = Vec::<EntityId>::get(r)?;
+        check(!list.is_empty())?;
+        let mut last = None;
+        for entity in list {
+            rising(&mut last, entity)?;
+            let n = self.node(entity).map_err(|_| Bad::Value)?;
+            let node = &mut self.nodes[n];
+            check(matches!(node.kind, Kind::Machine(_)))?;
+            // The content may have made something else of it.
+            if matches!(node.what, What::Works(_) | What::Engine(_)) {
+                node.muffled = true;
+                node.fit(content, self.floor.clock.now);
+                self.repace(n);
             }
         }
         Ok(())

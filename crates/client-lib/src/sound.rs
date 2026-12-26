@@ -23,6 +23,9 @@ const _: () = assert!(ff_drawing::TURNS == ff_sound::TURNS);
 const NEAR: f64 = 48.0;
 /// The murmur of a factory comes from farther away.
 const FAR: f64 = 220.0;
+/// So far off a rumble is played, and so often, in seconds.
+const RUMBLE_M: f32 = 40.0;
+const RUMBLES: f64 = 9.0;
 /// Seconds between two looks at what is near, and at everything else.
 const LOOKS: f64 = 0.1;
 const FAR_LOOKS: f64 = 1.0;
@@ -120,6 +123,7 @@ pub struct Listening {
     later: Later,
     /// When the sound of the fair, plague or siege is over.
     next_bed: f64,
+    next_rumble: f64,
     land: Land,
     /// Whether walls or a roof close the player in, looked at with the machines.
     room: Room,
@@ -159,6 +163,7 @@ impl Listening {
             next_far: 0.0,
             later: Later::default(),
             next_bed: 0.0,
+            next_rumble: 0.0,
             land: Land::default(),
             room: Room::Open,
             working: BTreeMap::new(),
@@ -503,6 +508,21 @@ impl Listening {
         self.next_bed = self.now + seconds;
     }
 
+    /// The factories of others rumble from the way they are heard, the louder the stronger. Nothing says how far.
+    fn noises(&mut self, client: &Client) {
+        if client.noises().is_empty() || self.now < self.next_rumble {
+            return;
+        }
+        let here = client.me().feet.map(|mm| (mm / 1000.0) as f32);
+        for noise in client.noises() {
+            // North is up the z axis, east up the x axis.
+            let turn = f32::from(noise.way) * std::f32::consts::TAU / 8.0;
+            let at = [here[0] + RUMBLE_M * turn.sin(), here[1], here[2] + RUMBLE_M * turn.cos()];
+            self.play("noise_rumble", Some(at), f32::from(noise.strength) / 3.0);
+        }
+        self.next_rumble = self.now + RUMBLES;
+    }
+
     /// Once a picture, after the update and after [`Drawing::show`]. `built` and `gone`: what the
     /// client told since the last call.
     pub fn hear(
@@ -571,6 +591,7 @@ impl Listening {
         self.swords(client);
         self.riding(client);
         self.beds(client);
+        self.noises(client);
         self.alive(client, now.menu);
         // The same for every player, from the tick alone.
         let sky = ff_weather::at(0, tick);

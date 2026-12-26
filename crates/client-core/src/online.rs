@@ -905,6 +905,7 @@ impl Online {
                 let before = std::mem::take(&mut view.drifts);
                 view.drifts = Drift::all(list, &before, &view.land);
             }
+            ServerMessage::Noises { list } => view.noises = list,
             ServerMessage::Game { step, list } => {
                 // It doesn't wait for the others and can be here before `Welcome`.
                 if self.phase != Phase::Playing || step.abs_diff(self.times.last()) > MOST_JUMP {
@@ -1038,6 +1039,7 @@ impl Online {
         view.parcels.clear();
         view.outlines.clear();
         view.drifts.clear();
+        view.noises.clear();
         view.finds.clear();
         view.searched.clear();
         view.searching = None;

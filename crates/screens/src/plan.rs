@@ -27,11 +27,13 @@ pub struct Setup {
     /// What guild clocks nearby and a raid its team went out on give it: percent faster, and percent less force.
     pub aid_speed: f64,
     pub aid_force: f64,
+    /// What a muffled machine does of its speed, and a muffled engine of its force, in percent.
+    pub muffle_pct: f64,
 }
 
 impl Default for Setup {
     fn default() -> Self {
-        Self { speed: 100.0, tier: 0, parts: Vec::new(), craft: String::new(), aid_speed: 0.0, aid_force: 0.0 }
+        Self { speed: 100.0, tier: 0, parts: Vec::new(), craft: String::new(), aid_speed: 0.0, aid_force: 0.0, muffle_pct: 100.0 }
     }
 }
 
@@ -92,6 +94,11 @@ fn factors(all: &Catalogue, machine: &Machine, setup: &Setup) -> Factors {
     }
     f.speed *= 1.0 + setup.aid_speed / 100.0;
     f.power *= 1.0 - setup.aid_force / 100.0;
+    if machine.kind == "generator" {
+        f.output *= setup.muffle_pct / 100.0;
+    } else {
+        f.speed *= setup.muffle_pct / 100.0;
+    }
     let craft = all.guilds.get(&setup.craft);
     if let Some(g) = craft {
         if g.speed_pct > 0.0 {

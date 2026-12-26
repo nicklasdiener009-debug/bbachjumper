@@ -201,6 +201,8 @@ pub struct Node {
     /// tuned it.
     pub guild: Option<Guild>,
     pub aid: Aid,
+    /// Wrapped in wool and greased: quieter, but slower.
+    pub muffled: bool,
     /// The ground of a bed, and the beds and pens beside a bed or pen, in rising order. See `fields.rs`.
     pub bed: Option<Box<Bed>>,
     pub beside: Vec<EntityId>,
@@ -743,7 +745,8 @@ impl Node {
         let Some(m) = content.machine(id) else { return };
         match &mut self.what {
             What::Works(w) => {
-                w.fit(content, id, m, self.grade, &self.parts, self.guild, self.aid, self.bed.as_deref(), now);
+                let (bed, muffled) = (self.bed.as_deref(), self.muffled);
+                w.fit(content, id, m, self.grade, &self.parts, self.guild, self.aid, muffled, bed, now);
                 if w.deposit.is_some_and(|d| content.grows(d.item)) {
                     w.gain = percent(w.gain, content.season_pct(season, Yield::Field));
                 }
@@ -767,6 +770,9 @@ impl Node {
                 };
                 if let Some(driven) = driven {
                     e.watts = percent(e.watts, content.season_pct(season, driven));
+                }
+                if self.muffled {
+                    e.watts = percent(e.watts, content.muffled_speed_pct());
                 }
             }
             // A mill pond fills from its river as a wheel turns in it.
@@ -819,6 +825,7 @@ impl Works {
         parts: &Slots,
         guild: Option<Guild>,
         aid: Aid,
+        muffled: bool,
         bed: Option<&Bed>,
         now: u64,
     ) {
@@ -837,6 +844,9 @@ impl Works {
         // A bed keeps its work across a change of season or of its ground.
         if let (Some(bed), Some(recipe)) = (bed, id) {
             self.gain = percent(speed, fields::pace(content, recipe, bed, now));
+        }
+        if muffled {
+            self.gain = percent(self.gain, content.muffled_speed_pct());
         }
         self.watts = percent(recipe.and_then(|r| r.power_w).unwrap_or(m.power_w), power);
         self.set_speed(&m.speed_curve, self.speed.min(most_setting));

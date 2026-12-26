@@ -122,6 +122,8 @@ wire_enum! {
         28 Pour { entity: EntityId, item: ItemId, litres: u32, out: bool },
         /// Beds and animal pens that stand beside `entity`, itself a bed or pen: their ground mixes from now on.
         29 Beside { entity: EntityId, others: Vec<EntityId> },
+        /// A machine is muffled, or the muffling comes off.
+        32 Muffle { entity: EntityId, on: bool },
         /// A junction goes onto the belt `entity`: the belt `first` ends at its port `inlet`
         /// and `second` starts at its port `outlet`. The goods stay where they are.
         21 Split { entity: EntityId, junction: EntityId, kind: TransportId, inlet: u8, outlet: u8,

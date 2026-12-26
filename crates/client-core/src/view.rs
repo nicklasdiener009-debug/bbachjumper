@@ -389,6 +389,8 @@ pub struct View {
     pub parcels: BTreeMap<EntityId, Parcel>,
     pub outlines: BTreeMap<EntityId, Outline>,
     pub drifts: Vec<Drift>,
+    /// Factories of others that are heard.
+    pub noises: Vec<ff_protocol::NoiseSeen>,
     /// On the made-up land without a server, where everything is set up at once.
     pub alone: bool,
     /// The old machines the team has learned from, by x and z.
@@ -482,6 +484,7 @@ impl View {
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
             drifts: vec![],
+            noises: vec![],
             alone: false,
             searched: BTreeSet::new(),
             searching: None,
@@ -1482,6 +1485,21 @@ impl View {
                 self.touch(*machine, HAND_REACH_MM)?;
                 if let Some(item) = item {
                     self.hold(*item, 1)?;
+                }
+            }
+            PlayerCommand::Muffle { machine, on } => {
+                self.touch(*machine, HAND_REACH_MM)?;
+                let id = match self.building.get(*machine).map(|b| &b.shape) {
+                    Some(Shape::Block { kind: BuildKind::Machine { id }, .. }) => *id,
+                    _ => return Err(Refusal::NotPossibleHere {}),
+                };
+                if self.content.machine(id).is_none_or(|m| m.loudness == 0) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if *on {
+                    let cost = self.content.muffle_cost(id);
+                    cost.iter().try_for_each(|(item, n)| self.hold(*item, *n))?;
+                    return Ok(cost);
                 }
             }
             PlayerCommand::SetDoor { entity, shut } => {
