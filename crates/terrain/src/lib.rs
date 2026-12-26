@@ -3,17 +3,19 @@
 mod blocks;
 mod flood;
 mod land;
+mod mine;
 mod pack;
 mod test_map;
 
 pub use blocks::{Block, Blocks, Spot};
 pub use flood::{Flood, FloodRules};
 pub use land::{Kind, Land, Thing, ThingKind, CELL_MM, TILE_CELLS, TILE_MM, WATER_CELLS, WATER_MM};
+pub use mine::{Mine, LEVELS, SHAFT_REACH_MM};
 pub use pack::{Pack, PackDeposit, Place, Site};
 
 use ff_api::{Box3, BuildKind, DepositId, Ground, SiteId, Solids, TeamId};
 use ff_base::{Bad, Pos, StateHash};
-use ff_content::{Content, ResourceId};
+use ff_content::{Content, Machine, ResourceId};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// The foundations of the great clock: half the width east and north, the height over the
@@ -82,6 +84,12 @@ impl VeinWork {
 pub struct Map {
     pack: Pack,
     deposits: Vec<OrePlace>,
+    mines: Vec<Mine>,
+    /// Rock and props of the mines, which nothing may be built into, the rest of them, and the frames over the
+    /// shafts, which are only drawn.
+    rock: Blocks,
+    deep: Blocks,
+    frames: Blocks,
 }
 
 impl Map {
@@ -95,7 +103,7 @@ impl Map {
     pub fn new(content: &Content, pack: Pack) -> Result<Self, Bad> {
         let resources: Vec<_> =
             pack.resources.iter().map(|r| content.find_resource(r).ok_or(Bad::Value)).collect::<Result<_, _>>()?;
-        let deposits = pack
+        let mut deposits: Vec<OrePlace> = pack
             .deposits
             .iter()
             .map(|d| OrePlace {
@@ -105,7 +113,14 @@ impl Map {
                 site: SiteId(d.site),
             })
             .collect();
-        Ok(Self { pack, deposits })
+        let mines = mine::mines(&pack);
+        // After the veins of the land, so that those keep their numbers.
+        let below = mine::veins(content, &mines);
+        if deposits.len() + below.len() < usize::from(u16::MAX) {
+            deposits.extend(below);
+        }
+        let [rock, deep, frames] = mine::blocks(&mines);
+        Ok(Self { pack, deposits, mines, rock, deep, frames })
     }
 
     /// Reads a map pack (PACK.md).
@@ -155,6 +170,21 @@ impl Map {
         &self.pack.blocks
     }
 
+    /// The mines under the sites where teams live.
+    pub fn mines(&self) -> &[Mine] {
+        &self.mines
+    }
+
+    /// Whether this machine can dig the vein: what lies deep wants more.
+    pub fn digs(&self, content: &Content, machine: &Machine, vein: &OrePlace) -> bool {
+        mine::digs(content, machine, self.storey(vein.pos))
+    }
+
+    /// Everything that is drawn as standing from the start: the buildings of the land and the mines under it.
+    pub fn drawn_blocks(&self) -> Blocks {
+        self.pack.blocks.with(&self.rock).with(&self.deep).with(&self.frames)
+    }
+
     pub fn sites(&self) -> u16 {
         self.pack.sites.len() as u16
     }
@@ -177,6 +207,9 @@ impl Map {
     /// The vein that such a thing at this place works on: the nearest one near enough that can be worked like that.
     pub fn vein_to_work(&self, content: &Content, work: VeinWork, at: Pos) -> Option<DepositId> {
         let fits = |d: &OrePlace| {
+            if self.storey(d.pos) != self.storey(at) {
+                return false;
+            }
             let resource = content.resource(d.resource);
             resource.is_some_and(|r| content.balance.contains_key(&work.number(&r.id)))
         };
@@ -226,6 +259,11 @@ impl Map {
             }
         }
         None
+    }
+
+    /// The veins of the land, without those of the mines under it.
+    pub fn surface_deposits(&self) -> impl Iterator<Item = (DepositId, &OrePlace)> {
+        self.deposits().filter(|(_, d)| self.storey(d.pos) == 0)
     }
 
     pub fn deposits(&self) -> impl Iterator<Item = (DepositId, &OrePlace)> {
@@ -284,7 +322,25 @@ impl Ground for Map {
         self.pack.land.water(x, z)
     }
     fn taken(&self, area: &Box3) -> bool {
-        self.great_clock_foundations().is_some_and(|h| h.overlaps(area))
+        let mut rock = false;
+        self.rock.solids(area, &mut |_| rock = true);
+        rock || self.great_clock_foundations().is_some_and(|h| h.overlaps(area))
+    }
+    fn floor(&self, at: Pos) -> i32 {
+        match mine::level_of(&self.mines, &self.pack.land, at) {
+            Some((mine, level)) => mine.floor_of(level),
+            None => self.height(at.x, at.z),
+        }
+    }
+    fn storey(&self, at: Pos) -> u8 {
+        mine::level_of(&self.mines, &self.pack.land, at).map_or(0, |(_, level)| level)
+    }
+    fn hollow(&self, space: &Box3) -> bool {
+        self.mines.iter().any(|m| m.hollow(space))
+    }
+    fn shaft(&self, at: Pos) -> Option<Pos> {
+        let near = |m: &Mine| Some(m.shaft_at(at.y)).filter(|s| s.distance(at) <= SHAFT_REACH_MM);
+        self.mines.iter().find_map(near)
     }
 }
 
@@ -299,6 +355,8 @@ impl Solids for Map {
 impl Map {
     fn stands_from_the_start(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         self.pack.blocks.solids(area, each);
+        self.rock.solids(area, each);
+        self.deep.solids(area, each);
         if let Some(house) = self.great_clock_foundations().filter(|h| h.overlaps(area)) {
             each(&house);
         }

@@ -189,7 +189,7 @@ fn sensible(w: &World, id: PlayerId, rng: &mut Rng, swords: bool) -> Option<Play
         let mut around = |v: i32| v + rng.below(24_000) as i32 - 12_000;
         let (mut x, mut z) = (around(me.pos.x), around(me.pos.z));
         if !extracts.is_empty() {
-            let fits = w.map().deposits().filter(|(_, d)| extracts.contains(&d.resource));
+            let fits = w.map().surface_deposits().filter(|(_, d)| extracts.contains(&d.resource));
             let near = fits.map(|(_, d)| (d.pos.x, d.pos.z));
             (x, z) = near.min_by_key(|(x, z)| me.pos.distance2(Pos::new(*x, me.pos.y, *z)))?;
         }
@@ -291,7 +291,7 @@ fn sensible(w: &World, id: PlayerId, rng: &mut Rng, swords: bool) -> Option<Play
         // From one place to the next: a deposit of the own site, home, or the market.
         1 | 2 => {
             let site = w.map().site_at(me.pos.x, me.pos.z);
-            let deposits = w.map().deposits().filter(|(_, d)| w.map().site_at(d.pos.x, d.pos.z) == site);
+            let deposits = w.map().surface_deposits().filter(|(_, d)| w.map().site_at(d.pos.x, d.pos.z) == site);
             let places = deposits.map(|(_, d)| d.pos).chain([w.map().start(me.team)]).chain(hall(me.team));
             let places: Vec<Pos> = places.collect();
             let to = places[((w.step() / 2000) as usize + (id.0 as usize - 1) * 3) % places.len()];
@@ -441,7 +441,7 @@ fn sensible(w: &World, id: PlayerId, rng: &mut Rng, swords: bool) -> Option<Play
             Some(PlayerCommand::Put { entity, item, amount })
         }
         22 => {
-            let (deposit, _) = w.map().deposits().min_by_key(|(_, d)| d.pos.distance2(me.pos))?;
+            let (deposit, _) = w.map().surface_deposits().min_by_key(|(_, d)| d.pos.distance2(me.pos))?;
             Some(PlayerCommand::Mine { deposit })
         }
         _ => {

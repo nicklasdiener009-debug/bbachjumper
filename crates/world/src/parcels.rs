@@ -172,7 +172,7 @@ impl World {
     pub(crate) fn drop_parcels(&mut self) {
         for parcel in self.parcels.values_mut() {
             let pos = parcel.pos;
-            let mut floor = self.map.height(pos.x, pos.z);
+            let mut floor = self.map.floor(pos);
             if floor >= pos.y {
                 continue;
             }
