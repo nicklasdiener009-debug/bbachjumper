@@ -50,7 +50,7 @@ namespace FFGrowth
 
 	constexpr Plant Plants[] = {
 		// name            many  near  half  far   size          sunk  slope lean   meadow under heath bank water swamp bare bloom shore   drift low  high   iron stone dye tar wood
-		{"turf",           2.10f, {.52f, .33f, .15f}, 1.05f, 1.70f, .02f, .92f, .03f, {1, .16f, .40f, .6f, 0, .6f, 0, .8f, 0}, 7, -.10f, .22f, {.85f, 1, 1, .6f, .95f}, AsGrass},
+		{"turf",           2.60f, {.58f, .30f, .12f}, 1.05f, 1.70f, .02f, .92f, .03f, {1, .16f, .40f, .6f, 0, .6f, 0, .8f, 0}, 7, -.10f, .22f, {.85f, 1, 1, .6f, .95f}, AsGrass},
 		{"turf_high",      .85f, {.38f, .34f, .28f}, .95f, 1.70f, .02f, .80f, .05f, {1, .06f, .6f, 1, 0, .6f, 0, .5f, .15f}, 13, .30f, .66f, {.8f, .9f, 1, .9f, .8f}, AsGrass},
 		{"fern",           .95f, {.40f, .35f, .25f}, .80f, 1.80f, .02f, .5f, .10f, {.02f, 1, .08f, .30f, 0, 0, .05f, 0, 0}, 11, .16f, .52f, {.8f, .9f, .8f, .4f, 1.5f}, AsGrass},
 		{"nettle",         .30f, {.6f, .4f, 0}, 1.5f, 2.9f, .01f, .3f, .08f, {.35f, .15f, 0, 1, 0, .2f, 0, .1f, 0}, 9, .72f, .92f, {.6f, .8f, 1, .8f, .8f}, AsGrass},
@@ -128,6 +128,10 @@ namespace FFGrowth
 		// Laid along the ways of the start, not sown: see Ruts.
 		{"rut", 0, {0, 1, 0}, 1, 1, 0, 1, 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0}, 5, 0, 1, {1, 1, 1, 1, 1}, AsWood, .35f},
 		{"weed", 2.4f, {.6f, .4f, 0}, .55f, 1.0f, .02f, 1, .06f, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}, 4, .30f, .62f, {1, 1, 1, 1, 1}, AsGrass, .35f, 0, FFOre::Nothing, true},
+		// What covers the ground between all of it, for eyes that look down: only near by, nothing higher than a hand.
+		{"clover", 1.70f, {1, 0, 0}, .75f, 1.40f, .004f, .95f, .04f, {1, .22f, .10f, .5f, 0, 0, 0, .9f, 0, .05f}, 6, .34f, .62f, {.7f, 1, 1.1f, .5f, 1}, AsGrass, 1000.f, 0, FFOre::Nothing, true},
+		{"twigs", 1.50f, {1, 0, 0}, .70f, 1.40f, 0, 1, .02f, {.10f, 1, .30f, .4f, 0, .2f, .10f, .05f, .3f, .15f}, 5, .25f, .55f, {.9f, .9f, .8f, .8f, 1.1f}, AsWood, 1000.f, 0, FFOre::Nothing, true},
+		{"moss", .95f, {1, 0, 0}, .70f, 1.70f, .015f, .95f, .04f, {.10f, 1, .25f, .7f, 0, .4f, .20f, .1f, .1f}, 6, .32f, .62f, {.6f, 1.1f, .8f, .8f, 1.2f}, AsGrass, 1000.f, 0, FFOre::Nothing, true},
 	};
 	constexpr int PlantCount = int(sizeof(Plants) / sizeof(Plants[0]));
 

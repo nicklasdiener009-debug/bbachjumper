@@ -1,6 +1,6 @@
 """What the old guild of builders left in the land: a great stone gear, a broken arch, a boundary
 stone. Shapes only, x north, y up, z east in metres, each around its own foot. Their picture is the
-scan `mossy_rock`, laid on from the nearest side; red in the corners' colour says how much moss.
+picture `stonework`, laid on from the nearest side; red in the corners' colour says how much moss.
 
 Two shapes return everywhere in the guild's work: the gear, with a multiple of twelve teeth, and
 the pointed arch.

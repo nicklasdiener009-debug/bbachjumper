@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the piece by the brook for Unreal: shapes, pictures, places, fine ground, water, views.
 
-    python3 world/unreal/brook_files.py      after make_files.py and scans.py; about ten seconds
+    python3 world/unreal/brook_files.py      after make_files.py; about five minutes
 
 Into unreal/Data/Made/brook, which stays out of git. unreal/Make/brook.py builds the level from it.
 Shapes are written x north, y up, z east, in metres, so that Unreal reads them as X, Y, Z in cm.
@@ -17,124 +17,53 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import gear
 import guild
 import patch
 import plants
 import sprays
+import surfaces
 import trees
 import undergrowth
+import wild
 
 HERE = Path(__file__).resolve().parent
-SCANS = HERE / "scans"
 OUT = HERE.parents[1] / "unreal/Data/Made/brook"
 sys.path.insert(0, str(HERE.parents[1] / "unreal/Make"))
-import calm  # noqa: E402
 import land_numbers as numbers  # noqa: E402
 import stage  # noqa: E402  the reader of glTF tables, of the shared Unreal project
 from preview_views import VIEWS  # noqa: E402
 
 QUARTER = np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]], float)     # x east, y up, z south to x north, y up, z east
 # The layers of the ground, from the meadow up: FFCover.h's, damp left out.
-SOIL = ["forrest_ground_01", "forest_leaves_02", "mud_forest", "ganges_river_pebbles", "rock_face_03", "snow_02"]
-# What dry earth looks like, for a scan that is far from it.
-EARTH = {"mud_forest": (.088, .061, .036)}
-BARK, PINE, STONE = "jolcham_oak_bark_01", "pine_bark", "mossy_rock"
+SOIL = list(surfaces.SOIL)
+BARK, PINE, STONE = "oak_bark", "pine_bark", "stonework"
 BARKS = {"Bark": BARK, "Pine": PINE, "Birch": "birch"}       # the picture of each part that is wood
 # A tree's flat picture: the pixels of one of its views, how much finer it is drawn first, how much light reaches the
-# deepest leaves (the card throws no shadow on itself), and the pixels left free around each view.
-CELL, FINE, SHADED, FREE = 128, 4, .72, 3
+# deepest leaves, and the pixels left free around each view.
+CELL, FINE, SHADED, FREE = 128, 4, .50, 3
 VIEWS_OF_CARD = 4        # a quarter of the sheet each; brook.py shows the one that faces the eye
-CENTRED = ("rock", "bark", "dead", "dry", "tree")
 
 
-def scanned(name):
-    """The parts of a scan, each around its own foot: {part: (points, normals, uv, triangles)}."""
-    file = next((SCANS / name).glob("*.gltf"))
-    head = json.loads(file.read_text("utf-8"))
-    body = (file.parent / head["buffers"][0]["uri"]).read_bytes()
-    out = {}
-    for node in head["nodes"]:
-        if "mesh" not in node:
-            continue
-        turn = QUARTER @ stage.matrix(node)[:3, :3]
-        part = head["meshes"][node["mesh"]]["primitives"][0]
-        p, n, uv = (stage.table(head, body, part["attributes"][k]).astype(float) for k in ("POSITION", "NORMAL", "TEXCOORD_0"))
-        p, n = p @ turn.T, n @ np.linalg.inv(turn)
-        if name.startswith(CENTRED):
-            p = p - [p[:, 0].mean(), p[:, 1].min(), p[:, 2].mean()]
-        out[node["name"].replace("_LOD0", "")] = (p, trees.unit(n), uv, stage.table(head, body, part["indices"]).reshape(-1, 3).astype(int))
-    return out
-
-
-def as_earth(colour, mean):
-    """The picture (0 to 255) with `mean` as its colour on the whole, as parts of the light: each spot keeps how light
-    it is beside the others and a third of its own hue. A tint can't do it: this scan is of wet soil, almost black."""
-    part = np.maximum(colour / 255, 1e-3) ** 2.2
-    light = part @ np.array([.3, .6, .1], "f4")
-    hue = part / light[..., None]
-    hue = 1 + (hue / hue.mean((0, 1)) - 1) / 3
-    level = (light / light.mean()) ** .75
-    made = np.asarray(mean, "f4") * hue * (level / level.mean())[..., None]
-    return np.clip(made, 0, 1) ** (1 / 2.2) * 255
-
-
-def soil_pictures(name, to):
-    """Two pictures instead of four, or the ground reads two dozen at every point: the colour with
-    its hollows darkened, and the relief's two directions with the height."""
-    folder = SCANS / name
-    open_ = lambda file: np.asarray(Image.open(folder / file))
-    colour, normal, arm = calm.calm(name, *(open_(f"{kind}.jpg") for kind in ("colour", "normal", "arm")))
-    colour, normal, arm, high = (a.astype("f4") for a in (colour, normal, arm, open_("height.png")))
-    high = high if high.ndim == 2 else high[..., 0]
-    low, top = np.percentile(high, (.5, 99.5))
-    high = np.clip((high - low) / (top - low), 0, 1) * 255
-    if name == "snow_02":                   # Its few dark cracks would show where the picture repeats.
-        colour = np.maximum(colour, np.median(colour) * .96)
-    shade = colour * (.25 + .75 * arm[..., :1] / 255)
-    if name in EARTH:
-        shade = as_earth(shade, EARTH[name])
-    for kind, a in (("a", shade), ("b", np.dstack([normal[..., :2], high]))):
-        Image.fromarray(a.round().astype("u1")).save(to / f"soil_{name}_{kind}.jpg", quality=92, subsampling=0)
-
-
-def pictures(name, to):
-    """colour, normal, orm of a scan; where leaves are cut out, the cut goes in the colour's alpha."""
-    folder = SCANS / name
-    if (folder / "colour.jpg").exists():
-        colour, normal, arm = calm.calm(name, *(np.asarray(Image.open(folder / f"{kind}.jpg").convert("RGB")) for kind in ("colour", "normal", "arm")))
-        for kind, a in (("colour", colour), ("arm", arm)):
-            Image.fromarray(a).save(to / f"{name}_{kind}.jpg", quality=93, subsampling=0)
-        # These come with green down, those of the models with green up; Unreal is told that all are green up.
-        red, green, blue = Image.fromarray(normal).split()
-        Image.merge("RGB", (red, green.point(lambda v: 255 - v), blue)).save(to / f"{name}_normal.jpg", quality=93, subsampling=0)
-        # 16 bits are more than the blend of two layers needs.
-        high = np.asarray(Image.open(folder / "height.png")).astype("f4")
-        high = (high - high.min()) / (high.max() - high.min())
-        Image.fromarray((high * 255).astype("u1")).save(to / f"{name}_height.png")
-        return False
-    find = lambda *ends: next(f for end in ends for f in (folder / "textures").glob(f"*_{end}_*.jpg"))
-    colour, cut = Image.open(find("diff")).convert("RGB"), folder / "textures/alpha.png"
-    if cut.exists():
-        mask = Image.fromarray((np.asarray(Image.open(cut)).astype("f4") / 257).astype("u1"))
-        colour = spread(colour, np.asarray(mask))
-        colour.putalpha(mask)
-    colour.save(to / f"{name}_colour.png")
-    shutil.copyfile(find("nor_gl"), to / f"{name}_normal.jpg")
-    rough = find("arm", "rough")
-    if "_arm_" in rough.name:
-        shutil.copyfile(rough, to / f"{name}_arm.jpg")
-    else:
-        grey = Image.open(rough).convert("L")
-        Image.merge("RGB", (Image.new("L", grey.size, 255), grey, Image.new("L", grey.size, 0))).save(to / f"{name}_arm.jpg", quality=95)
-    return cut.exists()
-
-
-def spread(colour, mask):
-    """Fills what is cut away with the colour next to it, or leaves get a dark rim from afar."""
-    from scipy.ndimage import distance_transform_edt
-    a = np.asarray(colour)
-    _, (i, j) = distance_transform_edt(mask < 200, return_indices=True)
-    return Image.fromarray(a[i, j])
+def ripples(to, side=512):
+    """Water's skin from above, without seams: red and green how it leans north and east, blue how high it stands,
+    0 to 1 and every height as often. Three sizes of waves with narrow crests that meet and cross."""
+    luck = np.random.default_rng(5)
+    f = np.fft.fftfreq(side, 1 / side)
+    fy, fx = np.meshgrid(f, f, indexing="ij")
+    k = np.hypot(fy, fx)
+    up = np.zeros((side, side))
+    for middle, high in ((6, 1.0), (12, .42), (25, .16)):
+        band = np.exp(-((k - middle) / (.33 * middle)) ** 2)
+        one = np.real(np.fft.ifft2(band * np.exp(2j * np.pi * luck.random((side, side)))))
+        up += high * -np.sqrt((one / one.std()) ** 2 + .12)
+    up = np.real(np.fft.ifft2(np.fft.fft2(up) * np.exp(-(k / 75) ** 2)))
+    # The picture is looked up with north to the right.
+    north, east = (np.roll(up, -1, a) - np.roll(up, 1, a) for a in (1, 0))
+    wide = 3.0 * max(north.std(), east.std())
+    up = np.argsort(np.argsort(up, axis=None)).reshape(up.shape) / up.size
+    look = np.stack([.5 + .5 * np.clip(north / wide, -1, 1), .5 + .5 * np.clip(east / wide, -1, 1), up], 2)
+    Image.fromarray(np.round(look * 255).astype(np.uint8)).save(to)
 
 
 def sheet(up, step, start, keep, colour):
@@ -294,17 +223,40 @@ def raster(at, depth, size, on=None, cut=None):
     return shown.reshape(size, size)
 
 
+def facings(corners, colours, seasons):
+    """Which way the light meets each triangle from afar: as on a round crown, and a little as the leaf itself lies."""
+    cross = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    area, at = np.linalg.norm(cross, axis=1), corners.mean(1)
+    much = area * (seasons[:, 3] > 0) if (seasons[:, 3] > 0).any() else area
+    middle = np.average(at, axis=0, weights=much)
+    wide = np.sqrt(np.average((at - middle) ** 2, axis=0, weights=much))
+    crown = trees.unit((at - middle) / np.maximum(wide, .1))
+    leaf = trees.unit(cross) * np.where((cross * crown).sum(1) < 0, -1, 1)[:, None]
+    return trees.unit(crown * .7 + leaf * .55 + trees.UP * .15)
+
+
 def card(parts, pictures):
     """A tree as flat pictures for the far view: its colour with the cut in alpha, the four numbers of the season
-    at every point, and the shape that shows them: crossed quads, a view each, with a face to either side. Only the
-    quad that faces the eye is meant to be seen (brook.far_tree), or the trunk shows several times."""
+    at every point, which way each point faces, and the shape that shows them: crossed quads, a view each, with a face
+    to either side. Only the quad that faces the eye is meant to be seen (brook.far_tree), or the trunk shows several
+    times. What is seen leans out from the foot, as far as the crown reaches; the shadow is thrown by quads of their own on
+    the tree's axis (0 in the corners' second colour). So the edge of the tree's shadow on itself falls where a round crown
+    turns away from the sun, and not as a line down its middle."""
     from scipy.ndimage import distance_transform_edt
     corners, colours, seasons, on, holes = looks(parts, Path(pictures))
+    faces = facings(corners, colours, seasons)
     points = corners.reshape(-1, 3)
     middle = (points.min(0) + points.max(0)) / 2 * [1, 0, 1]
     bottom, top = max(points[:, 1].min(), 0.0), points[:, 1].max()
     colour_sheet, season_sheet = np.zeros((2 * CELL, 2 * CELL, 4), "u1"), np.zeros((2 * CELL, 2 * CELL, 4), "u1")
-    shape = {key: [] for key in ("p", "n", "uv", "i")}
+    facing_sheet = np.zeros((2 * CELL, 2 * CELL, 3), "u1")
+    # How far the tree reaches from its axis, by the height: it leans out where it is widest.
+    reach = np.hypot(*(points - middle)[:, [0, 2]].T)
+    bands = np.linspace(bottom, top, 13)
+    wide = [np.percentile(reach[some], 88) if (some := (points[:, 1] >= a) & (points[:, 1] <= b)).any() else 0 for a, b in zip(bands, bands[1:])]
+    fold = int(np.argmax(wide[2:10])) + 2
+    lean = float(wide[fold]) * min(12 / (fold + .5), 1.6)
+    shape = {key: [] for key in ("p", "n", "uv", "c", "i")}
     inner, size = CELL - 2 * FREE, CELL * FINE
     for view in range(VIEWS_OF_CARD):
         angle = np.pi * view / VIEWS_OF_CARD
@@ -319,8 +271,9 @@ def card(parts, pictures):
         covered = blocks(hit.astype("f4"))[..., 0]
         mean = lambda a: blocks(np.where(hit, a[shown], 0)) / np.maximum(covered, 1)[..., None]
         colour, season = mean(colours), mean(seasons)
+        facing = mean(np.stack([faces @ along, faces[:, 1], faces @ out], 1))
         _, (i, j) = distance_transform_edt(covered == 0, return_indices=True)      # or leaves get a dark rim from afar
-        colour, season, cover = colour[i, j], season[i, j], covered / FINE ** 2
+        colour, season, facing, cover = colour[i, j], season[i, j], facing[i, j], covered / FINE ** 2
         # The material cuts at .4. Choose that cut so that as much of the picture stays as the tree covers.
         full = np.sort(cover.ravel())[::-1]
         cut = max(full[min(int(round(cover.sum())), full.size - 1)], 1 / FINE ** 2)
@@ -330,28 +283,31 @@ def card(parts, pictures):
         srgb = np.where(colour <= .0031308, colour * 12.92, 1.055 * np.maximum(colour, 0) ** (1 / 2.4) - .055)
         colour_sheet[cell] = (np.clip(np.dstack([srgb, alpha]), 0, 1) * 255).round()
         season_sheet[cell] = (np.clip(season, 0, 1) * 255).round()
+        facing_sheet[cell] = (np.clip(trees.unit(facing) * .5 + .5, 0, 1) * 255).round()
         # Unreal's import repaints what is wholly clear; here alpha is a number, so it is never quite 0.
         season_sheet[cell][..., 3] = np.maximum(season_sheet[cell][..., 3], 1)
-        for face in (1, -1):
+        for face, stands in ((1, lean), (-1, lean), (1, 0), (-1, 0)):
             first = len(shape["p"])
             for x, y in ((-1, 0), (1, 0), (1, 1), (-1, 1)):
-                shape["p"].append(middle + along * x * half + [0, bottom + y * (top - bottom), 0])
+                shape["p"].append(middle + along * x * half + out * face * stands * y + [0, bottom + y * (top - bottom), 0])
                 # Lit like a round crown, from either side the same way, and not like a flat board.
                 shape["n"].append(trees.unit(along * x * .6 + out * face * .5 + trees.UP * (.3 + .6 * y)))
                 shape["uv"].append([(col * CELL + FREE + (x + 1) / 2 * inner) / (2 * CELL), (row * CELL + FREE + (1 - y) * inner) / (2 * CELL)])
+                shape["c"].append([face > 0, stands > 0, 1, 1])
             for one in ((0, 1, 2), (0, 2, 3)):
                 shape["i"].append([first + k for k in (one if face > 0 else one[::-1])])
     shape = {key: np.asarray(a) for key, a in shape.items()}
-    shape["c"] = np.ones((len(shape["p"]), 4))
-    return Image.fromarray(colour_sheet, "RGBA"), Image.fromarray(season_sheet, "RGBA"), shape
+    shape["c"] = shape["c"].astype(float)
+    return Image.fromarray(colour_sheet, "RGBA"), Image.fromarray(season_sheet, "RGBA"), Image.fromarray(facing_sheet, "RGB"), shape
 
 
 def write_card(kind, which, name, to, pictures):
-    """The far step of a tree: its shape in `to`, its two pictures card_<name>_*.png in `pictures`."""
+    """The far step of a tree: its shape in `to`, its three pictures card_<name>_*.png in `pictures`."""
     # From the tree as it is seen close by, so that both have the same outline and colours.
-    colour, season, shape = card(grown_tree(kind, which, None if kind == "dead_oak" else 0), pictures)
+    colour, season, facing, shape = card(grown_tree(kind, which, None if kind == "dead_oak" else 0), pictures)
     colour.save(Path(pictures) / f"card_{name}_colour.png")
     season.save(Path(pictures) / f"card_{name}_season.png")
+    facing.save(Path(pictures) / f"card_{name}_facing.png")
     return trees.write({"Card": shape}, to)
 
 
@@ -363,35 +319,22 @@ def main():
     patch.main(OUT)
     with np.load(OUT / "patch.npz") as packed:          # Windows can't delete a file that is still open
         data = dict(packed)
-    about = {"scans": {}, "shapes": {}, "cut": [], "steps": {}, "cards": [], "from": trees.FROM}
-    for name in (BARK, PINE, STONE):
-        pictures(name, OUT / "pictures")
-    for name in SOIL:
-        soil_pictures(name, OUT / "pictures")
+    about = {"wears": {}, "shapes": {}, "steps": {}, "cards": [], "from": trees.FROM}
+    for name in surfaces.WORN:
+        surfaces.worn(name, OUT / "pictures")
+    for name, (_, tint, _, _) in zip(SOIL, numbers.SOIL):
+        surfaces.soil(name, OUT / "pictures", tint)
     trees.make_leaf(OUT / "pictures/leaf.png")
+    ripples(OUT / "pictures/ripples.png")
     trees.make_birch(OUT / "pictures")
     for _, kind in numbers.SPRAYS.values():
         sprays.sheet(kind).save(OUT / f"pictures/spray_{kind}.png")
-    grown = plants.main(OUT / "shapes", scanned)
-    for name, (many, scan) in grown.items():
-        about["shapes"][name] = many
-        if scan:
-            about["scans"][name] = scan
-            if scan not in about["cut"] and pictures(scan, OUT / "pictures"):
-                about["cut"].append(scan)
+    about["shapes"].update(plants.main(OUT / "shapes"))
+    gear.log_end(OUT / "pictures")
+    for name, (many, worn) in {**gear.main(OUT / "shapes"), **wild.main(OUT / "shapes")}.items():
+        about["shapes"][name], about["wears"][name] = many, worn
     about["growth"] = plants.SHAPES
-    wanted = {k[2:] for k in data if k.startswith("s_")} | {name for many in plants.SHAPES.values() for name in many} - set(grown)
-    for scan in sorted(json.loads((HERE / "scans.json").read_text("utf-8"))):
-        if (SCANS / scan / "colour.jpg").exists():      # a material, no shape
-            continue
-        parts = {name: part for name, part in scanned(scan).items() if name in wanted}
-        for name, (p, n, uv, i) in parts.items():
-            c = np.ones((len(p), 4))
-            about["shapes"][name] = trees.write({"Scan": dict(p=p, n=n, uv=uv, i=i, c=c)}, OUT / f"shapes/{name}.glb")
-            about["scans"][name] = scan
-            wanted.discard(name)
-        if parts and scan not in about["cut"] and pictures(scan, OUT / "pictures"):
-            about["cut"].append(scan)
+    wanted = {k[2:] for k in data if k.startswith("s_")} | {name for many in plants.SHAPES.values() for name in many}
     leaf, uv, tri = trees.leaf_shape()
     about["shapes"]["fallen_leaf"] = trees.write({"Dead": dict(p=leaf, n=np.tile([0., 1, 0], (len(leaf), 1)), uv=uv, i=tri, c=np.ones((len(leaf), 4)))},
                                                  OUT / "shapes/fallen_leaf.glb")

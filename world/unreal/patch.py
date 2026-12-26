@@ -185,22 +185,22 @@ def dress(g):
     fade = lambda at: 1 - .8 * smooth(at("edge") + (at("rough") - .5) * 9, 17, 28)
     dry = lambda at: fade(at) * smooth(at("shore"), .15, 1.0) * smooth(at("yard") + (at("rough") - .5) * 3, .8, 3.5)
     open_ = lambda at: smooth(at("oak"), 2.5, 7.5)
-    short = {f"grass_medium_01_{k}": w for k, w in dict(small_a=1, mid_b=2, mid_a=2, large_b=2, large_a=2).items()}
-    high = {f"grass_medium_01_{k}": w for k, w in dict(tall_a=2, tall_b=2, tall_c=1).items()} | {"grass_medium_02_c": 1, "grass_medium_02_d": 1.2, "grass_medium_02_e": .5}
-    s.put(short, 60, lambda at: dry(at) * (.12 + .88 * open_(at)) * smooth(at("fine") * .4 + at("rough") * .6, .12, .42), (1.1, 1.9), .01, .10)
-    s.put(high, 22, lambda at: dry(at) * (.1 + .9 * open_(at)) * smooth(at("rough"), .36, .7), (1.2, 2.2), .01, .10)
-    s.put({"grass_medium_02_d": 1, "grass_medium_02_e": 1.5}, 5, lambda at: np.exp(-((at("shore") - .55) / .45) ** 2) * smooth(at("rough"), .35, .7), (1.0, 2.0), .02, .12)
-    s.put({f"fern_02_{k}": 1 for k in "abcd"}, 1.7, lambda at: smooth(at("shore"), .5, 1.2) * np.exp(-((at("oak") - 3.6) / 2.6) ** 2) * smooth(at("rough"), .2, .6), (.8, 1.5), .02, .10)
-    s.put({f"celandine_01_{k}": 1 for k in "abcde"}, 9, lambda at: dry(at) * np.exp(-(at("oak") / 7) ** 2) * smooth(at("fine"), .5, .8), (.8, 1.3), .005, .08)
-    s.put({f"nettle_plant_{k}": 1 for k in ("tall_a", "tall_b", "medium_a")}, 3, lambda at: dry(at) * smooth(at("rough"), .72, .95), (1.6, 3.0), .01, .08)
+    # Pieces of meadow, of some thirty tufts each
+    short, high = {f"turf_{k}": 1 for k in (1, 2, 3)}, {f"turf_high_{k}": 1 for k in (1, 2)}
+    s.put(short, 3.4, lambda at: dry(at) * (.12 + .88 * open_(at)) * smooth(at("fine") * .4 + at("rough") * .6, .12, .42), (.8, 1.2), .01, .06)
+    s.put(high, 1.2, lambda at: dry(at) * (.1 + .9 * open_(at)) * smooth(at("rough"), .36, .7), (.8, 1.2), .01, .06)
+    s.put(high, .4, lambda at: np.exp(-((at("shore") - .55) / .45) ** 2) * smooth(at("rough"), .35, .7), (.8, 1.2), .02, .08)
+    s.put({f"fern_{k}": 1 for k in (1, 2, 3)}, 1.7, lambda at: smooth(at("shore"), .5, 1.2) * np.exp(-((at("oak") - 3.6) / 2.6) ** 2) * smooth(at("rough"), .2, .6), (.8, 1.5), .02, .10)
+    s.put({f"celandine_{k}": 1 for k in (1, 2, 3)}, 9, lambda at: dry(at) * np.exp(-(at("oak") / 7) ** 2) * smooth(at("fine"), .5, .8), (.8, 1.3), .005, .08)
+    s.put({"nettle_1": 1, "nettle_2": 1}, 3, lambda at: dry(at) * smooth(at("rough"), .72, .95), (1.6, 3.0), .01, .08)
     # Stones: cobbles on the bed, lumps at the edge, a few great ones.
-    rocks = {f"rock_moss_set_02_rock{k:02}": 1 for k in range(7, 14)}
+    rocks = {f"rock_{k}": 1 for k in range(1, 8)}
     s.put(rocks, 20, lambda at: smooth(-at("shore"), -.45, .1) * smooth(at("fine"), .25, .7), (.035, .10), .15, .5)
     s.put(rocks, 1.8, lambda at: np.exp(-((at("shore") + .1) / .6) ** 2) * smooth(at("rough"), .25, .6), (.12, .32), .16, .35)
     s.put(rocks, .10, lambda at: np.exp(-((at("shore") - .1) / .7) ** 2), (.45, .8), .24, .15)
     s.put(rocks, .25, lambda at: dry(at) * smooth(at("rough"), .6, .8), (.05, .16), .2, .3)
-    s.put({f"dry_branches_medium_01_{k}": 1 for k in "abc"}, .42, lambda at: dry(at) * np.exp(-(at("oak") / 7) ** 2), (.6, 1.1), -.03, .05)
-    s.put({f"bark_debris_01_{k}": 1 for k in "abcd"}, .8, lambda at: smooth(at("shore"), .3, .8) * np.exp(-(at("oak") / 4) ** 2), (.35, .8), -.01, .1)
+    s.put({f"branch_{k}": 1 for k in (1, 2, 3)}, .42, lambda at: dry(at) * np.exp(-(at("oak") / 7) ** 2), (.6, 1.1), -.03, .05)
+    s.put({"bark_1": 1, "bark_2": 1}, .8, lambda at: smooth(at("shore"), .3, .8) * np.exp(-(at("oak") / 4) ** 2), (.35, .8), -.01, .1)
     s.put({"fallen_leaf": 1}, 60, lambda at: smooth(at("shore"), -.1, .3) * np.exp(-(at("oak") / 6.5) ** 2), (.09, .15), -.012, .35)
     # Beyond the piece it goes on, thinner: meadow, then bracken and boulders under the firs.
     h, around = heights(), Around()
@@ -224,23 +224,22 @@ def dress(g):
         for k, name in enumerate(kinds):
             s.out.setdefault(name, []).append(rows[k::len(kinds)])
 
-    beyond([f"grass_medium_01_{k}" for k in ("large_a", "large_b", "tall_a", "tall_b")], 34000, 28, 62, (1.5, 2.6), .02, .08, meadow)
-    beyond(["grass_medium_02_e", "grass_medium_02_d"], 60000, 28, 115, (1.2, 2.6), .02, .08, meadow)
-    beyond([f"fern_02_{k}" for k in "abcd"], 15000, 30, 120, (1.1, 2.3), .03, .08, under)
+    beyond(["turf_1", "turf_2", "turf_3"], 6000, 28, 62, (1.0, 1.5), .02, .08, meadow)
+    beyond(["turf_high_1", "turf_high_2"], 9000, 28, 115, (1.0, 1.6), .02, .08, meadow)
+    beyond(["fern_1", "fern_2", "fern_3"], 15000, 30, 120, (1.1, 2.3), .03, .08, under)
     beyond(["fir_2"], 700, 34, 170, (.07, .30), .1, .04)
     beyond(list(rocks), 1100, 32, 170, (.25, 1.5), .22, .2, bare)
-    beyond(["tree_stump_01", "dead_tree_trunk_02"], 60, 34, 120, (.7, 1.2), .06)
+    beyond(["stump", "log"], 60, 34, 120, (.7, 1.2), .06)
     # By hand: a fallen trunk that reaches into the water, a stump, and stones to step on.
-    # The lean at which it lies still on three points of its own shape, and then eight centimetres in the ground.
-    s.one("dead_tree_trunk_02", 2040.4, 1787.2, .55, 1.15, -.33, (.714, .114))
-    s.one("tree_stump_01", 2053.2, 1790.8, 1.2, .85, -.02)
+    s.one("log", 2040.4, 1787.2, .55, 1.15, -.02)
+    s.one("stump", 2053.2, 1790.8, 1.2, .85, -.02)
     # What the guild left: a gear that sank into the bank, a gateway on the slope, a boundary stone.
     s.one("guild_gear", 2050.6, 1783.4, 3.85, 1.0, -.95, (.0, .0))
     s.one("guild_arch", 2062.5, 1783.6, 3.43, 1.2, -.15)
     s.one("guild_boundary", 2041.6, 1783.6, 3.75, .95, -.03, (.10, .06))
     for k, (n, e, size) in enumerate(((2045.9, 1777.6, .5), (2046.2, 1778.9, .42), (2045.8, 1780.2, .52), (2046.3, 1781.6, .45))):
         at = s.look("up", np.array([n]), np.array([e]))[0]
-        s.one(f"rock_moss_set_02_rock{[9, 12, 10, 9][k]:02}", n, e, k * 1.9, size, max(0.0, 113.71 - at - size * .28))
+        s.one(f"rock_{[3, 7, 5, 3][k]}", n, e, k * 1.9, size, max(0.0, 113.71 - at - size * .28))
     return {k: np.concatenate(v).astype("f4") for k, v in s.out.items()}
 
 

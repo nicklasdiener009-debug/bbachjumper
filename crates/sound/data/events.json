@@ -11,6 +11,12 @@
     "Hammered": "tool_hammer",
     "Stands": {"silent": "heard as Event.Placed"}
   },
+  "DamSign": {
+    "Set": "lever",
+    "Forced": "splash",
+    "Broken": "wall_falls",
+    "Drier": "bell_cracked"
+  },
   "VeinSign": {
     "Lit": "bellows",
     "Glows": "bell_cracked",
@@ -93,6 +99,7 @@
     "Raised": {"silent": "heard as the sign: RaiseSign.*"},
     "Hound": {"silent": "heard as the sign: HoundSign.*"},
     "Vein": {"silent": "heard as the sign: VeinSign.*"},
+    "Dam": {"silent": "heard as the sign: DamSign.*"},
     "Danger": "ruin_bell",
     "Ranked": "unlock",
     "SkillUsed": "whistle",
@@ -124,6 +131,7 @@
     "Mine": ["tool_pick", "tool_axe", "tool_shovel", "tool_sickle", "tool_shears", "water_scoop"],
     "Quench": "splash",
     "Release": "splash",
+    "Sluice": {"silent": "heard as the sign: DamSign.*"},
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},
     "CraftByHand": "tool_hammer",
@@ -232,6 +240,7 @@
     "Refit": "upgrade",
     "Split": "upgrade",
     "Aid": {"silent": "the machine only runs at another pace"},
+    "Flow": {"silent": "the wheel only turns at another pace"},
     "Craft": {"silent": "comes with the building or tuning, which is heard"}
   },
   "Refusal": {
@@ -289,6 +298,7 @@
     "Routes": {"silent": "state; a change is Event.RouteSet or RouteGone"},
     "Doing": {"silent": "state; gathering, crafting and reaching into a chest are heard from it"},
     "Outlines": {"silent": "state; raising has its own sounds: RaiseSign.*"},
+    "Dams": {"silent": "state; what happens to a dam is heard from DamSign.*"},
     "Drifts": {"silent": "state; letting go and landing have sounds of their own: VeinSign.*"},
     "Parcels": {"silent": "state; taking things down has its own sound"},
     "TradeOffers": {"silent": "state, shown on the screen of a cart yard"},

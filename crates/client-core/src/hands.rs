@@ -26,6 +26,8 @@ const MOUNT_MM: f64 = 4000.0;
 const SADDLE_M: f64 = 0.55;
 /// So far the head comes down for whoever lies on the ground.
 const LIES_M: f64 = 1.3;
+/// The driver of a steam wagon stands on its deck.
+const DECK_M: f64 = 0.9;
 /// Who crouches has the eyes so much lower.
 const CROUCH_M: f64 = 0.5;
 /// Farther out there is no land, and whole numbers would overflow.
@@ -117,6 +119,10 @@ pub enum Use {
     Stay,
     /// Wind it up.
     Wind,
+    /// Ride the cage of a mine down a level.
+    CageDown,
+    /// Ride the cage of a mine up.
+    CageUp,
 }
 
 /// What a click would do.
@@ -353,6 +359,19 @@ impl Client {
                     | PlayerCommand::PlacePart { .. }
             )
         };
+        // The keys that raise and lower what is in the hand set the sluice of a Mill Dam looked at with none.
+        let dam = look.hit.and_then(|h| h.entity).filter(|e| empty && self.view.is_dam(*e));
+        for (key, up) in [(key::RAISE, true), (key::LOWER, false)] {
+            let Some(dam) = dam.filter(|_| fingers.pressed & key != 0) else { continue };
+            let command = self.view.sluice_step(dam, up);
+            match self.view.can(&command) {
+                Ok(_) => {
+                    self.send(command);
+                    shown.felt.push(Felt::Ticks);
+                }
+                Err(why) => shown.felt.push(Felt::Refuses(Some(why))),
+            }
+        }
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
         let gathers = gathered(&self.view, command.as_ref()).filter(|_| would == Use::Gather);
         // A click with empty hands on a horse or cart opens what it carries.
@@ -602,13 +621,15 @@ impl Client {
     /// player wants to see, `turn` where they look.
     pub fn eyes(&mut self, seconds: f64, motion: f64, turn: u16) -> &Eyes {
         let me = self.view.me();
-        let in_saddle = me
-            .riding
-            .and_then(|e| self.view.vehicle(e))
-            .is_some_and(|v| self.view.content.transport(v.kind).is_some_and(|t| t.kind == TransportKind::Mount));
+        let ridden = me.riding.and_then(|e| self.view.vehicle(e));
+        let raised = match ridden.and_then(|v| self.view.content.transport(v.kind)).map(|t| t.kind) {
+            Some(TransportKind::Mount) => SADDLE_M,
+            Some(TransportKind::SteamWagon) => DECK_M,
+            _ => 0.0,
+        };
         let speed = [me.speed.x, me.speed.y, me.speed.z].map(|v| f64::from(v) / 1000.0);
         let (sin, cos) = (f64::from(turn) / 65536.0 * TAU).sin_cos();
-        let feet = me.feet[1] / 1000.0 + if in_saddle { SADDLE_M } else { 0.0 };
+        let feet = me.feet[1] / 1000.0 + raised;
         // Whoever was struck down sees the world from the ground until they stand again.
         let low = if self.view.lies() {
             LIES_M
@@ -733,6 +754,17 @@ fn used(
             && view.land.land().on_ground(p.x, p.z).distance(view.walker.pos) <= HAND_REACH_MM
     }) {
         return (Use::Leave, Some(PlayerCommand::Exit {}));
+    }
+    // At the shaft of a mine the key takes the cage: down on its east half and from the land, up on its west half.
+    let at = view.walker.pos;
+    if let Some(shaft) = ff_api::Ground::shaft(&*view.land, at) {
+        let level = ff_api::Ground::storey(&*view.land, at);
+        if level > 0 || at.y.abs_diff(ff_api::Ground::height(&*view.land, at.x, at.z)) <= 4000 {
+            let down = level == 0 || at.x >= shaft.x;
+            if !(down && level == ff_terrain::LEVELS) {
+                return (if down { Use::CageDown } else { Use::CageUp }, Some(PlayerCommand::Exit {}));
+            }
+        }
     }
     if let Some(&(entity, item, amount)) = view.chests_near().next() {
         return (Use::Loot, Some(PlayerCommand::Take { entity, item, amount }));
@@ -955,12 +987,12 @@ impl Client {
     pub fn pointed_at(&self) -> Option<Pos> {
         let (eye, way) = self.looking()?;
         let near = self.view.hands.scene.aim(&*self.view.land, eye, way, REACH).map(|h| h.point);
-        let land = self.view.land.land();
         let far = || {
             let steps = (POINT_MM / STEP_MM) as u32;
-            (1..=steps)
-                .map(|i| [0, 1, 2].map(|k| eye[k] + way[k] * f64::from(i) * STEP_MM))
-                .find(|p| p[1] <= f64::from(land.height(p[0] as i32, p[2] as i32)))
+            (1..=steps).map(|i| [0, 1, 2].map(|k| eye[k] + way[k] * f64::from(i) * STEP_MM)).find(|p| {
+                let at = Pos::new(p[0] as i32, p[1] as i32, p[2] as i32);
+                p[1] <= f64::from(ff_api::Ground::floor(&*self.view.land, at))
+            })
         };
         near.or_else(far).map(|p| Pos::new(p[0] as i32, p[1] as i32, p[2] as i32))
     }

@@ -3,7 +3,7 @@
 
 use crate::glance::{place_at, place_of_any as place};
 use crate::real::no_raids;
-use ff_api::{Event, HoundSign, PlayerId, RaidSide, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS};
+use ff_api::{DamSign, Event, HoundSign, PlayerId, RaidSide, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS};
 use ff_client_core::Client;
 use ff_content::ItemId;
 use serde_json::{json, Value};
@@ -108,6 +108,27 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::SkillUsed { by, skill, .. } => {
             let id = &content.skill(*skill)?.id;
             json!({"what": "skill", "skill": id, "player": by.0, "me": Some(*by) == client.player()})
+        }
+        Event::Dam { dam, owner, sign } => {
+            let what = match sign {
+                DamSign::Set { .. } => "dam_set",
+                DamSign::Forced { .. } if ours(owner) => "dam_forced",
+                DamSign::Forced { .. } => "dam_opened",
+                DamSign::Broken {} if ours(owner) => "dam_broken",
+                DamSign::Broken {} => "dam_breached",
+                DamSign::Drier { .. } => "dam_drier",
+            };
+            // Who it is: whose dam, or who forced our own.
+            let team = match sign {
+                DamSign::Forced { by } if ours(owner) => by.0,
+                _ => owner.0,
+            };
+            let n = match sign {
+                DamSign::Set { held } => *held,
+                DamSign::Drier { lost } => *lost,
+                _ => 0,
+            };
+            json!({"what": what, "name": team.to_string(), "n": n, "at": place(client, *dam)})
         }
         Event::Vein { sign, .. } => match sign {
             VeinSign::Lit {} => json!({"what": "vein_lit"}),

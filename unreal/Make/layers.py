@@ -20,19 +20,19 @@ LAYERS = {
 # What our style asks of a surface, over what its models brought along: each is told from the next at a glance. Iron is
 # blackened with oil, so it is half dull and never a black hole; oak is warm, stone light, brass clean.
 HOUSE = {
-    "iron_forged": {"Light": 1.05, "Shine": 0.55, "Wear": 0.40, "Vary": 0.15, "Dirt": 0.5},
-    "iron_cast": {"Light": 1.05, "Shine": 0.55, "Wear": 0.35, "Vary": 0.15, "Dirt": 0.5},
-    "oak": {"Light": 1.10, "Vary": 0.40, "Wear": 0.45, "WearColour": [0.34, 0.225, 0.125], "Dirt": 0.6},
-    "oak_dark": {"Light": 1.20, "Vary": 0.30, "Dirt": 0.6},
-    "stone_cut": {"Light": 1.20, "Vary": 0.25, "Dirt": 0.6},
-    "slate": {"Light": 1.25, "Vary": 0.45},
-    "brick_fire": {"Light": 1.15, "Vary": 0.55, "Dirt": 0.5},
-    "brass": {"Light": 1.10, "Dirt": 0.5, "Wear": 0.5},
-    "bronze": {"Light": 1.10, "Dirt": 0.5, "Wear": 0.5},
-    "copper_old": {"Light": 1.10, "Dirt": 0.5, "Wear": 0.5},
+    "iron_forged": {"Light": 0.62, "Shine": 0.55, "Wear": 0.30, "WearColour": [0.15, 0.135, 0.12], "Vary": 0.12, "Dirt": 0.5},
+    "iron_cast": {"Light": 0.62, "Shine": 0.55, "Wear": 0.25, "WearColour": [0.14, 0.13, 0.12], "Vary": 0.12, "Dirt": 0.5},
+    "oak": {"Light": 0.82, "Vary": 0.28, "Wear": 0.35, "WearColour": [0.24, 0.155, 0.085], "Dirt": 0.6},
+    "oak_dark": {"Light": 0.95, "Vary": 0.22, "Wear": 0.45, "Dirt": 0.6},
+    "stone_cut": {"Light": 1.05, "Vary": 0.20, "Dirt": 0.6},
+    "slate": {"Light": 1.05, "Vary": 0.35},
+    "brick_fire": {"Light": 1.0, "Vary": 0.40, "Dirt": 0.5},
+    "brass": {"Light": 0.95, "Dirt": 0.5, "Wear": 0.5},
+    "bronze": {"Light": 0.95, "Dirt": 0.5, "Wear": 0.5},
+    "copper_old": {"Light": 0.95, "Dirt": 0.5, "Wear": 0.5},
 }
 # The far levels of a model have one picture of all its surfaces: the middle of the above, so that nothing jumps on the way.
-FAR = {"Light": 1.10, "Shine": 0.6}
+FAR = {"Light": 0.90, "Shine": 0.6}
 
 
 def house(name):
