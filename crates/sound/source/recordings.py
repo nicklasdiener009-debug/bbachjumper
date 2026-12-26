@@ -36,6 +36,8 @@ SOURCES = {
     "dog1": (OGA + "dog-sounds", "pauliuw", "CC0-1.0", "dog-sounds/dog_x/Dog/Dog 1.wav"),
     "sad": (OGA + "dog-sounds", "pauliuw", "CC0-1.0", "dog-sounds/dog_x/Dog/Sad Dog.wav"),
     **{f"forest{n}": (OGA + "forest-bird-sounds", "pauliuw", "CC0-1.0", f"forest-bird-sounds/forest_birds_x/Forest Birds/Forest Birds {n}.wav") for n in range(1, 11)},
+    "howls": ("https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg", "US Fish and Wildlife Service",
+              "public domain (US government work)", "Wolf_howls.ogg"),
     "garden": (OGA + "ambient-bird-sounds", "isaiah658", "CC0-1.0", "ambient-bird-sounds/birds-isaiah658_0.ogg"),
 }
 
@@ -55,6 +57,7 @@ CUTS = {
     "dog_huff": (DOG, [("grunt", 0, 0, 1), ("grumble", 0, 0, 1)]),
     "wolf_growl": (60, [("growl", 0, 0, 0.74), ("growl2", 0, 0, 0.72), ("grumble", 0, 0, 0.76)]),
     "wolf_snarl": (90, [("snarl", 0, 0, 0.84), ("growl", 0, 0, 0.9)]),
+    "wolf": (150, [("howls", 3.35, 8.4, 1), ("howls", 8.5, 13.1, 1), ("howls", 20.4, 26.0, 1)]),
     "ewe_bleat": (200, [("sheep", 0, 0, 0.9), ("sheep", 0, 0, 0.96), ("sheep", 0, 0, 1.03)]),
     "lamb_bleat": (300, [("sheep", 0, 0, 1.3), ("sheep", 0, 0, 1.38), ("sheep", 0, 0, 1.45)]),
 }

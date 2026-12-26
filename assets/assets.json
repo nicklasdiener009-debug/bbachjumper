@@ -1022,6 +1022,36 @@
    "changes": "cut, one channel, 24 kHz, high pass, level, speed; crates/sound/source/recordings.py"
   },
   {
+   "path": "crates/sound/data/recordings/wolf_1.wav",
+   "sha256": "950315ee54b292f88e5e36cbef2e811c18778d7e5cd0e9c438f7e0fbca2ec354",
+   "size": 242444,
+   "pack": "repository",
+   "source": "https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg",
+   "author": "US Fish and Wildlife Service",
+   "licence": "public domain (US government work)",
+   "changes": "cut, one channel, 24 kHz, high pass, level, speed; crates/sound/source/recordings.py"
+  },
+  {
+   "path": "crates/sound/data/recordings/wolf_2.wav",
+   "sha256": "f710e8ebee2a49cedd0e4467dc34e314392fe25671169822dcdc21cba1fb7c2d",
+   "size": 220844,
+   "pack": "repository",
+   "source": "https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg",
+   "author": "US Fish and Wildlife Service",
+   "licence": "public domain (US government work)",
+   "changes": "cut, one channel, 24 kHz, high pass, level, speed; crates/sound/source/recordings.py"
+  },
+  {
+   "path": "crates/sound/data/recordings/wolf_3.wav",
+   "sha256": "59ab67fbd5eb49e078101d94628705627bcf5740cc5b673680f41b3b385ff38d",
+   "size": 268844,
+   "pack": "repository",
+   "source": "https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg",
+   "author": "US Fish and Wildlife Service",
+   "licence": "public domain (US government work)",
+   "changes": "cut, one channel, 24 kHz, high pass, level, speed; crates/sound/source/recordings.py"
+  },
+  {
    "path": "crates/sound/data/recordings/ewe_bleat_1.wav",
    "sha256": "7d678f577aabbfbbe1ae83faf58a43fc15c837cb4e0c659bbf6584ce82bae41a",
    "size": 46574,
