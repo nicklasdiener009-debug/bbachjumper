@@ -517,7 +517,7 @@ AFFECTS = (
     (r"unreal/(?!Data/)", ("tools",)),   # its C++ is compiled by hand before merging
     (r"world/", ("tools",)),
 )
-# What the whole game on the real map depends on. Two machines of their own in checks.yml play it.
+# What the whole game on the real map depends on. Machines of their own in checks.yml play it.
 REAL_GAME = r"(crates|content|world|docs/plan/world-art/map|\.github)/|Cargo\.|rust-toolchain|tools/ci/check\.py$"
 
 
