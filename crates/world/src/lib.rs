@@ -28,6 +28,7 @@ mod commands;
 mod crests;
 mod dams;
 mod danger;
+mod deals;
 mod deeds;
 mod defences;
 mod falls;
@@ -47,6 +48,7 @@ mod marks;
 mod mines;
 mod mounts;
 mod noise;
+mod nursing;
 mod orders;
 mod parcels;
 mod raid_sight;
@@ -79,13 +81,16 @@ mod ways;
 mod wharf;
 mod wild;
 mod woods;
+mod wounds;
 
 pub use arrows::Arrow;
 pub use blueprints::Hunt;
 pub use calls::{Call, Calls, Share};
 pub use carried::Carried;
 pub use danger::MOST_DANGER;
-pub use fights::{Fights, Group, Hurt, Wish};
+pub use deals::{DealView, Deals, Stall};
+pub use ff_factory::{Beginning, Overview, State as MachineState, Survey};
+pub use fights::{Fights, Group, Hurt, Wish, LEGS};
 pub use finds::{Find, Finds};
 pub use gear::Piece;
 pub use guards::Kind as GuardKind;
@@ -126,6 +131,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 pub use village::{VillageGood, VillageView, Villages};
 pub use wharf::Book;
+pub use wounds::{Gait, Wounds, BLEEDS, BLEEDS_HEAVILY, BROKEN, SPLINTED};
 
 /// What a loaded world can't be: damaged, or made with something that no longer exists.
 pub type LoadError = String;
@@ -153,6 +159,7 @@ pub struct World {
     folk: folk::AllFolk,
     learners: skills::AllLearners,
     tending: tend::AllTending,
+    nursing: nursing::AllNursing,
     parcels: BTreeMap<EntityId, Parcel>,
     outlines: BTreeMap<EntityId, Outline>,
     /// Chests at places that were taken from.
@@ -162,6 +169,8 @@ pub struct World {
     veins: veins::Veins,
     /// Logs on their way down a river.
     drifts: Vec<river::Drift>,
+    /// What players lay out for each other, face to face.
+    deals: deals::Deals,
     /// The sluices of the Mill Dams.
     dams: dams::Dams,
     /// Which water the dams and wheels stand in. Not part of the state.
@@ -254,9 +263,11 @@ impl World {
             folk: Default::default(),
             learners: Default::default(),
             tending: Default::default(),
+            nursing: Default::default(),
             aided: Default::default(),
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
+            deals: Default::default(),
             market,
             crests: BTreeMap::new(),
             finds: Finds::default(),
@@ -376,6 +387,7 @@ impl World {
         self.things_fall();
         self.fight();
         self.tend();
+        self.nurse();
         if let Some(before) = before {
             self.step += 1;
             self.round_step(before);
@@ -388,6 +400,7 @@ impl World {
         }
         self.collect_returns();
         self.step += 1;
+        self.watch_deals();
         self.find_places();
         self.open_caches();
         self.work_veins();
@@ -490,7 +503,7 @@ impl World {
         self.number("team_most_players", 4) as usize
     }
     /// From the balance files. The other number is for a content that lacks it.
-    fn number(&self, id: &str, else_: u64) -> u64 {
+    pub(crate) fn number(&self, id: &str, else_: u64) -> u64 {
         self.content.balance.get(id).map_or(else_, |v| (*v).clamp(0, 1 << 32) as u64)
     }
     pub fn progress(&self) -> &Progress {

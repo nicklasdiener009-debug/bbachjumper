@@ -21,6 +21,29 @@ fn hills() -> Shape {
 
 impl Door for Sample {
     fn ask(&self, q: &Value) -> Value {
+        if q["ask"] == "overview" {
+            let mill = json!({"entity": 4, "kind": "machine", "id": "horse_mill", "m": 212.0, "eighth": 2});
+            let mut stuck = mill.clone();
+            stuck.as_object_mut().unwrap().extend([
+                ("state".into(), json!("waiting")),
+                ("about".into(), json!("barley")),
+                ("beginning".into(), json!("nobody_brings")),
+                ("others".into(), json!(5)),
+            ]);
+            return json!({"machines": 12, "working": 6, "stuck": vec![stuck; 12],
+                "short": vec![json!({"item": "iron_ore", "waiting": 3, "stored": 40, "from": mill}); 12]});
+        }
+        if q["ask"] == "machine" && (900..903).contains(&q["entity"].as_u64().unwrap_or(0)) {
+            let near = |tied: bool| json!({"entity": 4, "kind": "machine", "id": "chest", "m": 3.0, "eighth": 2, "tied": tied});
+            let rows = vec![near(true), near(false), near(false)];
+            let (id, set, sets) = match q["entity"].as_u64() {
+                Some(900) => ("signal_lever", "", vec![]),
+                Some(901) => ("signal_sensor", "carries", vec!["full", "empty", "carries", "works"]),
+                _ => ("signal_gate", "all", vec!["all", "any", "neither"]),
+            };
+            return json!({"machine": id, "signal": {"on": true, "set": set, "sets": sets, "item": "iron_ore",
+                "choices": ["iron_ore", "plank"], "inputs": rows, "outputs": rows}});
+        }
         let own = q["ask"].as_str().and_then(|a| self.1.get(a));
         own.cloned().unwrap_or_else(|| self.0.ask(q))
     }
@@ -202,8 +225,8 @@ fn what_is_too_dear_stays_in_the_menu() {
 fn the_search_finds_a_building_by_what_it_makes() {
     let mut p = Player::new();
     p.open(Screen::Build);
-    p.mouse(pos2(1090.0, 53.0), true);
-    p.mouse(pos2(1090.0, 53.0), false);
+    p.mouse(pos2(220.0, 170.0), true);
+    p.mouse(pos2(220.0, 170.0), false);
     p.frame(vec![Event::Text("steel bar".into())]);
     p.rest();
     assert!(p.menus.place_of("Crucible Furnace").is_some());
@@ -466,6 +489,7 @@ fn some_keys() -> Keys {
         labels: all(["Tab", "Space Bar", "Left Shift", "Esc"]),
         names: all(["Tab", "SpaceBar", "LeftShift", "Escape"]),
         taken: vec!["One".into()],
+        pad: Default::default(),
     }
 }
 
@@ -864,12 +888,16 @@ fn everything_stays_in_sight_at_every_size_of_text() {
             (Screen::Bag, vec!["Close", "Sort", "Craft things"]),
             (Screen::Chest(126), vec!["Close", "Take all", "Store what"]),
             (Screen::Machine(101), vec!["Close", "Switch off", "speed", "Tool"]),
+            (Screen::Machine(900), vec!["Close", "Switch off", "Cut the rope", "Tie a rope"]),
+            (Screen::Machine(901), vec!["Close", "On while it works", "Any goods", "Cut the rope", "Tie a rope"]),
+            (Screen::Machine(902), vec!["Close", "On when none is on", "Cut the rope", "Tie a rope"]),
             (Screen::Settings, vec!["Close", "Leave", "Size of text"]),
             (Screen::Stage, vec!["Close"]),
             (Screen::Health, vec!["Close", "Weapons"]),
             (Screen::Gear, vec!["Close", "Longsword", "Fists", "Ember Staff", "Arms and legs"]),
             (Screen::Team, vec!["Close", "Maker's mark 12"]),
             (Screen::Notebook, vec!["Close"]),
+            (Screen::Overview, vec!["Close", "Iron Ore", "Horse Mill"]),
         ] {
             p.open(screen);
             let points = p.menus.points();
@@ -1122,6 +1150,24 @@ fn a_trade_contract_is_taken_and_handed_over() {
 }
 
 #[test]
+fn a_trade_with_another_team_is_laid_out_and_agreed_to() {
+    let mut p = Player::new();
+    p.door.0.game.bag = serde_json::from_value(json!([{"item": "plank", "amount": 30}])).unwrap();
+    p.door.0.game.deals = serde_json::from_value(json!([{
+        "with": 2, "name": "Bo", "theirs": [{"item": "peg", "amount": 5}], "their_number": 7,
+    }]))
+    .unwrap();
+    p.open(Screen::Deals);
+    p.click("Adding 1 each time");
+    assert!(p.menus.place_of("Adding 10 each time").is_some());
+    p.click("Add Plank");
+    p.click("Agree and swap");
+    p.click("Call off");
+    p.click("Close");
+    assert!(!p.menus.is_open());
+}
+
+#[test]
 fn full_screen_and_picture_quality_stand_on_the_graphics_page() {
     let mut p = Player::new();
     p.menus.settings.insert("quality".into(), json!(-1));
@@ -1130,7 +1176,7 @@ fn full_screen_and_picture_quality_stand_on_the_graphics_page() {
     p.click("Graphics");
     p.click("Full screen");
     assert_eq!(p.wants(), vec![Want::Set { what: "fullscreen".into(), to: json!(false) }]);
-    p.click("Quality: on");
+    p.click("Quality: Low");
     assert_eq!(p.wants(), vec![Want::Set { what: "quality".into(), to: json!(0) }]);
 }
 
@@ -1248,9 +1294,9 @@ fn the_graphics_page_turns_one_thing_at_a_time() {
         p.click(words);
         assert_eq!(p.wants(), vec![Want::Set { what: what.into(), to }]);
     };
-    set("Window size: on", "window", json!("1920 x 1080"));
-    set("Shadows: on", "shadows", json!(0));
-    set("Shadows: on", "shadows", json!(1));
+    set("Window size: 1920 x 1080", "window", json!("1920 x 1080"));
+    set("Shadows: Low", "shadows", json!(0));
+    set("Shadows: Middle", "shadows", json!(1));
     set("Render scale: on", "drawn", json!(30));
     set("Render scale: back", "drawn", json!(0));
     set("Frame limit: on", "cap", json!(75));
@@ -1258,6 +1304,15 @@ fn the_graphics_page_turns_one_thing_at_a_time() {
     set("Usual picture", "usual_picture", json!(true));
     p.click("Back");
     assert!(p.menus.place_of("Leave the game").is_some());
+}
+
+/// The page gives a broken limb no health before it is set.
+#[test]
+fn a_broken_arm_is_set_before_it_heals() {
+    let p = Player::new();
+    let arm = p.door.ask(&json!({"ask": "body"}))["parts"][3].clone();
+    let helps: Vec<&str> = arm["treatments"].as_array().unwrap().iter().filter_map(|t| t["item"].as_str()).collect();
+    assert_eq!(helps, ["tourniquet", "splint"], "and no salve");
 }
 
 /// Goods of others bear a mark: where they lie, and on the board of the market once they are sold.
@@ -1500,4 +1555,54 @@ fn no_key_moves_onto_the_controller() {
     assert!(p.menus.pressed("Gamepad_FaceButton_Left"));
     p.rest();
     assert_eq!(p.wants(), vec![]);
+}
+
+#[test]
+fn controller_buttons_can_be_changed_and_prompts_follow() {
+    let mut p = Player::new();
+    p.menus.set(Default::default(), some_keys());
+    p.open(Screen::Settings);
+    p.menus.set_pad(true);
+    p.rest();
+    let buttons = |all: &[(&str, &str)]| {
+        vec![Want::PadButtons(all.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect())]
+    };
+    // The button of another action: the two change places.
+    p.click("Jump");
+    assert!(p.menus.pressed("Gamepad_FaceButton_Left"));
+    p.rest();
+    let swapped = [("jump", "Gamepad_FaceButton_Left"), ("interact", "Gamepad_FaceButton_Bottom")];
+    assert_eq!(p.wants(), buttons(&swapped));
+    assert_eq!((p.menus.play.keys["jump"].as_str(), p.menus.play.keys["interact"].as_str()), ("X", "A"));
+    // With B first it is the button held with B.
+    p.click("Jump");
+    assert!(p.menus.pressed("Gamepad_FaceButton_Right"));
+    assert!(p.menus.pressed("Gamepad_FaceButton_Top"));
+    p.rest();
+    assert_eq!(p.wants(), buttons(&[("jump", "Hold+Gamepad_FaceButton_Top")]));
+    assert_eq!(p.menus.play.keys["jump"], "B+Y");
+    // B twice keeps the old one, and left of the pad alone stays with the things in hand.
+    p.click("Jump");
+    assert!(p.menus.pressed("Gamepad_FaceButton_Right"));
+    assert!(p.menus.pressed("Gamepad_FaceButton_Right"));
+    assert!(!p.menus.pressed("Gamepad_FaceButton_Bottom"));
+    p.click("Jump");
+    assert!(p.menus.pressed("Gamepad_DPad_Left"));
+    p.rest();
+    assert_eq!(p.wants(), vec![]);
+    // Keyboard and mouse again: nothing waits, and the keys are written.
+    p.menus.set_pad(false);
+    assert_eq!(p.menus.play.keys["jump"], "Space Bar");
+}
+
+#[test]
+fn closing_the_window_asks_once() {
+    let mut p = Player::new();
+    assert!(p.menus.ask_leave(&p.door));
+    p.rest();
+    assert!(p.menus.place_of("Yes, leave").is_some());
+    // A second time closes.
+    assert!(!p.menus.ask_leave(&p.door));
+    p.click("Yes, leave");
+    assert_eq!(p.wants(), vec![Want::Leave]);
 }

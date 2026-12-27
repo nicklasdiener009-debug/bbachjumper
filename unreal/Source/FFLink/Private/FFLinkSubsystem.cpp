@@ -229,6 +229,15 @@ void UFFLinkSubsystem::Enter(const FFFWayIn& There)
 
 void UFFLinkSubsystem::Advance(double Seconds)
 {
+	// What broke inside the library belongs in the game's log, also in the main menu.
+	if (Lib.error_take)
+	{
+		char Broke[1024];
+		while (Lib.error_take(Broke, sizeof(Broke)) == 1)
+		{
+			UE_LOG(LogFFLink, Error, TEXT("Inside the library: %s"), UTF8_TO_TCHAR(Broke));
+		}
+	}
 	if (!Running)
 	{
 		return;

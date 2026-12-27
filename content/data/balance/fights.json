@@ -868,5 +868,17 @@
   {"id": "fight_wounds_at_home", "value": 0, "unit": "yes_no", "min": 0, "max": 1, "note": "0: outside of raids and expeditions a hit only pushes, so nobody is killed at the factory."},
   {"id": "fight_lie_s", "value": 8, "unit": "seconds", "min": 3, "max": 30, "note": "So long somebody who fell lies there before standing at the start of the team again."},
   {"id": "fight_heal_after_s", "value": 10, "unit": "seconds", "min": 5, "max": 60, "note": "After the last blow, with the sword put away."},
-  {"id": "fight_heal_s", "value": 60, "unit": "seconds", "min": 10, "max": 600, "note": "From nothing to whole again, until there are bandages."}
+  {"id": "fight_heal_s", "value": 60, "unit": "seconds", "min": 10, "max": 600, "note": "From nothing to whole again, until there are bandages."},
+  {"id": "wound_bleeds_from_pct", "value": 12, "unit": "percent_of_life", "min": 0, "max": 45, "note": "A cut that takes at least this much bleeds until it is bandaged. Armour that softens the blow below it keeps the skin whole. 0: never."},
+  {"id": "wound_heavy_from_pct", "value": 21, "unit": "percent_of_life", "min": 0, "max": 45, "note": "On an arm or leg such a cut bleeds heavily, until a tourniquet stops it: a full blow on somebody who is open. 0: never."},
+  {"id": "wound_bleed_per_s_milli", "value": 200, "unit": "thousandths_of_a_point", "min": 0, "max": 2000, "note": "Only the worst wound of a body counts."},
+  {"id": "wound_heavy_per_s_milli", "value": 600, "unit": "thousandths_of_a_point", "min": 0, "max": 5000},
+  {"id": "wound_bleed_least_pct", "value": 10, "unit": "percent_of_life", "min": 1, "max": 100, "note": "Bleeding takes nothing more from here on, so nobody dies of it."},
+  {"id": "wound_breaks_from_pct", "value": 20, "unit": "percent_of_life", "min": 0, "max": 100, "note": "A fall or a blunt blow on an arm or leg that takes this much breaks it. Any limb without health left is broken, too. 0: nothing breaks."},
+  {"id": "wound_limp_broken_pct", "value": 60, "unit": "percent", "min": 20, "max": 100, "note": "Walking speed with a broken leg. Nobody runs on one."},
+  {"id": "wound_limp_bad_pct", "value": 80, "unit": "percent", "min": 20, "max": 100, "note": "Walking speed with a badly hurt leg. Nobody runs on one."},
+  {"id": "wound_limp_splint_pct", "value": 85, "unit": "percent", "min": 20, "max": 100, "note": "Walking and running with a leg in a splint."},
+  {"id": "wound_bad_leg_pct", "value": 40, "unit": "percent", "min": 0, "max": 100, "note": "A leg with less health than this is badly hurt, as the health page shows it."},
+  {"id": "wound_dizzy_from_pct", "value": 12, "unit": "percent_of_life", "min": 0, "max": 45, "note": "A blow on the head that takes this much makes dizzy: the view swims, nothing else. 0: never."},
+  {"id": "wound_dizzy_s", "value": 4, "unit": "seconds", "min": 0, "max": 15, "note": "Another blow on the head meanwhile makes it no longer."}
 ]

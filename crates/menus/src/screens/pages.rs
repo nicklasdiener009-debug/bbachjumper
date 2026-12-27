@@ -8,8 +8,9 @@ use crate::{Next, Screen, Want};
 use egui::{pos2, vec2, Align, Ui};
 
 /// The actions of `FFKeys.cpp` that stand here, row by row. Their words are those of the settings.
-pub const ALL: [&str; 16] = [
+pub const ALL: [&str; 17] = [
     "planner",
+    "overview",
     "stage",
     "contract",
     "blueprints",

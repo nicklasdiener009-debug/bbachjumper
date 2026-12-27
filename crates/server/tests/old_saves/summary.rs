@@ -173,6 +173,12 @@ fn fights(game: &Game, lines: &mut Vec<String>) {
             lines.push(format!("player {}: life {}, parts {:?}, hurt at step {}", id.0, h.life, h.parts, h.since));
         }
     }
+    for id in game.world.players().all().map(|(id, _)| id) {
+        if let Some(w) = fights.wounds(id) {
+            let until = format!("dizzy until {}, numb until {}", w.dizzy, w.numb);
+            lines.push(format!("player {}: bleeds {:?}, bones {:?}, {until}", id.0, w.bleeds, w.bones));
+        }
+    }
     lines.extend(fights.fallen().map(|(p, until)| format!("player {}: lies until step {until}", p.0)));
     for (id, w) in fights.wishes() {
         let hand = format!("yaw {}, pitch {}, turn {}, reach {}", w.yaw, w.pitch, w.turn, w.reach);

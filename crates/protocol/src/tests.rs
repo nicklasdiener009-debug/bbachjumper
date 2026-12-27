@@ -1,5 +1,5 @@
 use super::*;
-use crate::TeamShare;
+use crate::{TallSeen, TeamShare};
 use ff_api::*;
 use ff_base::{Bad, Pos, Rng, StateHash, Wire};
 use ff_content::*;
@@ -54,7 +54,13 @@ fn client_messages() -> Vec<(ClientMessage, Channel, Vec<u8>)> {
         (Emote { kind: 8 }, Reliable, vec![12, 8]),
         (Voice { number: 300, sound: vec![9, 8] }, Lossy, vec![13, 172, 2, 2, 9, 8]),
         (Hears { team: true, others: false }, Reliable, vec![14, 1, 0]),
+        (LookOver {}, Reliable, vec![15]),
     ]
+}
+
+fn built_at(entity: u32) -> crate::BuiltAt {
+    let kind = BuildKind::Machine { id: MachineId(4) };
+    crate::BuiltAt { entity: EntityId(entity), kind, pos: Pos::new(1, -1, 2) }
 }
 
 fn blade() -> Blade {
@@ -234,7 +240,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
                     }],
                     crests: vec![(TeamId(2), 9)],
                     great_clock: 3,
-                    great_shares: vec![TeamShare { team: TeamId(2), pct: 60 }],
+                    great_shares: vec![TeamShare { team: TeamId(2), pct: 60, built: 3 }],
                     guilds: vec![(PlayerId(4), Guild::Carters {})],
                     village: VillageNews {
                         goods: vec![VillageGood { item: ItemId(8), store: EntityId(6) }],
@@ -247,8 +253,8 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             Reliable,
             vec![
                 14, 2, 0, 172, 2, 1, 4, 200, 1, 5, 1, 6, 1, 7, 8, 1, 9, 10, 11, 5, 6, 1, 7, 110, 8, 1, 3, 2, 2, 5, 0,
-                3, 200, 1, 1, 1, 4, 2, 1, 0, 1, 0, 0, 1, 2, 1, 1, 1, 4, 5, 1, 6, 1, 2, 9, 3, 1, 2, 60, 1, 4, 1, 1, 1,
-                5, 30, 0, 2, 1, 12, 1, 1, 4, 1, 4, 4, 1, 8, 6, 5, 9, 1, 7,
+                3, 200, 1, 1, 1, 4, 2, 1, 0, 1, 0, 0, 1, 2, 1, 1, 1, 4, 5, 1, 6, 1, 2, 9, 3, 1, 2, 60, 3, 1, 4, 1, 1,
+                1, 5, 30, 0, 2, 1, 12, 1, 1, 4, 1, 4, 4, 1, 8, 6, 5, 9, 1, 7,
             ],
         ),
         (Doors { list: vec![(EntityId(200), true), (EntityId(3), false)] }, Reliable, vec![15, 2, 200, 1, 1, 3, 0]),
@@ -310,9 +316,16 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             ],
         ),
         (
-            Health { life: 90, parts: vec![100, 0, 1, 2, 3, 4, 5], lies: Some(300) },
+            Health {
+                life: 90,
+                parts: vec![100, 0, 1, 2, 3, 4, 5],
+                lies: Some(300),
+                wounds: vec![32, 1, 0, 6, 0, 20, 24],
+                walk_pct: 60,
+                runs: false,
+            },
             Reliable,
-            vec![31, 90, 7, 100, 0, 1, 2, 3, 4, 5, 1, 172, 2],
+            vec![31, 90, 7, 100, 0, 1, 2, 3, 4, 5, 1, 172, 2, 7, 32, 1, 0, 6, 0, 20, 24, 60, 0],
         ),
         (
             Parcels {
@@ -329,9 +342,9 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             vec![43, 1, 3, 2, 158, 36],
         ),
         (
-            Mates { list: vec![crate::Mate { player: PlayerId(1), name: "a".into(), x: 1, z: -1, turn: 2 }] },
+            Mates { list: vec![crate::Mate { player: PlayerId(1), name: "a".into(), x: 1, z: -1, turn: 2, well: 90 }] },
             Reliable,
-            vec![35, 1, 1, 1, 97, 2, 1, 2],
+            vec![35, 1, 1, 1, 97, 2, 1, 2, 90],
         ),
         (
             TeamMap {
@@ -406,10 +419,14 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         (
             Game {
                 step: 300,
-                list: vec![GameSeen { id: 7, kind: 2, pos: Pos::new(1, -1, 2), heading: 300, fleeing: true }],
+                list: vec![
+                    GameSeen { id: 7, kind: 2, pos: Pos::new(1, -1, 2), heading: 300, fleeing: true },
+                    // The last kind there is.
+                    GameSeen { id: 8, kind: ff_api::GAME_KINDS - 1, pos: Pos::default(), heading: 0, fleeing: false },
+                ],
             },
             Lossy,
-            vec![44, 172, 2, 1, 7, 2, 2, 1, 4, 172, 2, 1],
+            vec![44, 172, 2, 2, 7, 2, 2, 1, 4, 172, 2, 1, 8, ff_api::GAME_KINDS - 1, 0, 0, 0, 0, 0],
         ),
         (
             Calls {
@@ -533,6 +550,22 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             vec![58, 1, 7, 1, 7, 2, 1, 4],
         ),
         (
+            Deals {
+                list: vec![crate::DealSeen {
+                    with: PlayerId(2),
+                    team: TeamId(1),
+                    name: "Bo".into(),
+                    mine: Some(vec![(ItemId(3), 4)]),
+                    theirs: None,
+                    their_number: 5,
+                    agreed: true,
+                    they_agreed: false,
+                }],
+            },
+            Reliable,
+            vec![74, 1, 2, 1, 2, 66, 111, 1, 1, 3, 4, 0, 5, 1, 0],
+        ),
+        (
             Fallen { list: vec![crate::Fallen { at: Pos::new(1, -1, 2), turn: 64 }], up: vec![Pos::new(-1, 0, 1)] },
             Reliable,
             vec![59, 1, 2, 1, 4, 64, 1, 1, 0, 2],
@@ -563,6 +596,31 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             },
             Reliable,
             vec![63, 1, 2, 1, 4, 2, 0, 0, 3, 50, 200, 1],
+        ),
+        (
+            Skyline {
+                list: vec![TallSeen { entity: EntityId(7), machine: MachineId(4), pos: Pos::new(1, -1, 2), turn: 3 }],
+            },
+            Reliable,
+            vec![64, 1, 7, 4, 2, 1, 4, 3],
+        ),
+        (
+            Overview {
+                overview: crate::FactoryOverview {
+                    machines: 9,
+                    working: 4,
+                    short: vec![crate::ShortSeen { item: ItemId(3), waiting: 2, stored: 50, from: built_at(7) }],
+                    stuck: vec![crate::TroubleSeen {
+                        at: built_at(7),
+                        state: crate::Stopped::Waits {},
+                        about: Some(ItemId(3)),
+                        begins: crate::Begins::TooLittle { from: built_at(8) },
+                        holds: 5,
+                    }],
+                },
+            },
+            Reliable,
+            vec![75, 9, 4, 1, 3, 2, 50, 7, 1, 4, 2, 1, 4, 1, 7, 1, 4, 2, 1, 4, 1, 1, 3, 3, 8, 1, 4, 2, 1, 4, 5],
         ),
         (
             Dams {
@@ -841,7 +899,14 @@ fn the_largest_values_fit() {
     };
     let list = (0..6).map(|i| Swing { number: u32::MAX - 5 + i, ..s }).collect();
     assert!(ClientMessage::Swings { list }.encode().is_ok());
-    let health = ServerMessage::Health { life: 100, parts: vec![100; PARTS], lies: Some(u64::MAX) };
+    let health = ServerMessage::Health {
+        life: 100,
+        parts: vec![100; PARTS],
+        lies: Some(u64::MAX),
+        wounds: vec![63; PARTS],
+        walk_pct: 100,
+        runs: true,
+    };
     assert!(health.encode().is_ok());
     let hello = ClientMessage::Hello {
         name: "x".repeat(LONGEST_NAME_BYTES),

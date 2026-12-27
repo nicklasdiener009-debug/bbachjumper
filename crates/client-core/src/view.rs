@@ -19,9 +19,9 @@ use ff_content::{
 };
 use ff_hands::{Section, What};
 use ff_protocol::{
-    ApprenticeSeen, BodyNews, CallSeen, CartTrip, DamSeen, End, FindSeen, JoinCode, MarkSeen, Mate, Moving, OfferSeen,
-    RaidReport, RaidSight, SignSeen, SignSold, SpiderSeen, Swing, TeamCount, TeamNews, WallStoreSeen, WheelSeen,
-    LOOK_UP_DEGREES,
+    ApprenticeSeen, BodyNews, CallSeen, CartTrip, DamSeen, End, FactoryOverview, FindSeen, JoinCode, MarkSeen, Mate,
+    Moving, OfferSeen, RaidReport, RaidSight, SignSeen, SignSold, SpiderSeen, Swing, TallSeen, TeamCount, TeamNews,
+    WallStoreSeen, WheelSeen, LOOK_UP_DEGREES,
 };
 use ff_terrain::{Cleared, Felled, Map};
 use std::collections::{BTreeMap, BTreeSet};
@@ -408,6 +408,9 @@ pub struct View {
     pub parcels: BTreeMap<EntityId, Parcel>,
     pub outlines: BTreeMap<EntityId, Outline>,
     pub drifts: Vec<Drift>,
+    /// The tall buildings of all teams, however far.
+    pub skyline: Vec<TallSeen>,
+    pub overview: Option<FactoryOverview>,
     /// The Mill Dams it knows of, and the own wheels that dams touch.
     pub dams: BTreeMap<EntityId, DamSeen>,
     /// The clockwork apprentices it knows of, by their stands.
@@ -444,6 +447,10 @@ pub struct View {
     pub voices: crate::voices::Voices,
     /// What the player heals a wound with now, on which part, and the step at which it works.
     pub treating: Option<(ItemId, u8, u64)>,
+    /// Which mate the player treats now, with what, on which part, and the step at which it works.
+    pub nursing: Option<(PlayerId, ItemId, u8, u64)>,
+    /// What lifted along at the last heave at something heavy.
+    pub heaved: Option<(EntityId, ff_api::Help)>,
     /// Lets others into the team. Empty before the server has let us in, and without one.
     pub join_code: JoinCode,
     /// Where the server says others find it. Empty when it doesn't.
@@ -488,6 +495,7 @@ pub struct View {
     pub raid_sight: Option<RaidSight>,
     /// The bedroll this player wakes beside, and all of the own team.
     pub waking: (Option<EntityId>, Vec<(EntityId, Pos)>),
+    pub deals: Vec<ff_protocol::DealSeen>,
     /// Who struck this player down the last time.
     pub fell_by: Option<PlayerId>,
     pub notes: Vec<Note>,
@@ -534,6 +542,8 @@ impl View {
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
             drifts: vec![],
+            skyline: vec![],
+            overview: None,
             dams: BTreeMap::new(),
             apprentices: BTreeMap::new(),
             wheels: BTreeMap::new(),
@@ -557,6 +567,8 @@ impl View {
             talk: Talk::default(),
             voices: Default::default(),
             treating: None,
+            nursing: None,
+            heaved: None,
             join_code: JoinCode::default(),
             places: vec![],
             found: Arc::default(),
@@ -579,6 +591,7 @@ impl View {
             raid_report: None,
             raid_sight: None,
             waking: Default::default(),
+            deals: Vec::new(),
             fell_by: None,
             notes: vec![],
             asked: BTreeMap::new(),
@@ -597,10 +610,12 @@ impl View {
         (self.swords, self.others, self.vehicles, self.carts) = (vec![], vec![], vec![], vec![]);
         (self.hands, self.index, self.slots, self.routes) = (fresh.hands, fresh.index, vec![], fresh.routes);
         (self.health, self.does, self.part_lies) = (fresh.health, fresh.does, None);
-        self.treating = None;
+        (self.treating, self.nursing, self.heaved) = (None, None, None);
         self.parcels = fresh.parcels;
         self.outlines = fresh.outlines;
         self.drifts = fresh.drifts;
+        self.skyline = fresh.skyline;
+        self.overview = None;
         (self.unlocks, self.progress) = (fresh.unlocks, fresh.progress);
         (self.party, self.round) = (None, None);
         self.empty_chests.clear();
@@ -609,6 +624,7 @@ impl View {
         self.forget_hidden();
         (self.raid_report, self.raid_sight) = (None, None);
         (self.waking, self.fell_by) = Default::default();
+        self.deals.clear();
         self.talk.alarms.clear();
         self.learned += 1;
     }
@@ -822,6 +838,11 @@ impl View {
     }
 
     /// Something of the own team, close enough to touch.
+    /// How far a signal rope reaches, in millimetres.
+    pub fn signal_reach(&self) -> u64 {
+        self.content.balance.get("signal_reach").map_or(40, |n| (*n).max(0) as u64) * 1000
+    }
+
     fn touch(&self, entity: EntityId, reach_mm: u64) -> Result<&Built, Refusal> {
         let built = self.building.get(entity).ok_or(Refusal::NoSuchThing {})?;
         if built.team != self.team {
@@ -1157,6 +1178,17 @@ impl View {
         let more = if self.able(Ability::LongWhistle) { self.far("skill_whistle_mm", 0) } else { 0 };
         let reach = self.far("horse_call_mm", ff_animals::CALL_MM).max(more);
         (near <= reach).then_some(()).ok_or(Refusal::TooFar {})
+    }
+
+    pub fn carries_treatment(&self) -> bool {
+        self.content.treatments.iter().any(|t| self.count(t.item) > 0)
+    }
+
+    /// Whether this is heaved up when all its goods are in it.
+    pub fn is_heavy(&self, kind: &BuildKind) -> bool {
+        let number = |name| self.content.balance.get(name).copied().unwrap_or(0);
+        let from = number("raise_heavy_m3").max(0) as u64;
+        number("raise_heaves") > number("raise_blows_machine") && ff_building::is_heavy(&self.content, kind, from)
     }
 
     /// Whether placing this may only set out an outline, for which nothing is paid yet.
@@ -1639,6 +1671,9 @@ impl View {
             | PlayerCommand::SetRoute { .. }
             | PlayerCommand::AssignCart { .. }
             | PlayerCommand::OfferTrade { .. }
+            | PlayerCommand::DealOffer { .. }
+            | PlayerCommand::DealAgree { .. }
+            | PlayerCommand::DealEnd { .. }
             | PlayerCommand::RobCart { .. }
             | PlayerCommand::RobStore { .. } => {
                 return Err(Refusal::NoSuchThing {});
@@ -1682,9 +1717,19 @@ impl View {
             PlayerCommand::SetSwitch { entity, .. }
             | PlayerCommand::ResetPin { entity }
             | PlayerCommand::SetRank { entity, .. }
+            | PlayerCommand::SetSignal { entity, .. }
             | PlayerCommand::Take { entity, .. }
             | PlayerCommand::Upgrade { entity } => {
                 self.touch(*entity, HAND_REACH_MM)?;
+            }
+            PlayerCommand::Wire { from, to, on } => {
+                self.touch(*from, u64::MAX)?;
+                self.touch(*to, u64::MAX)?;
+                self.touch(*from, HAND_REACH_MM).or_else(|_| self.touch(*to, HAND_REACH_MM))?;
+                let reach = self.signal_reach();
+                if *on && self.building.apart(&self.content, *from, *to).is_none_or(|far| far > reach) {
+                    return Err(Refusal::TooFar {});
+                }
             }
             PlayerCommand::Replace { entity, kind } => {
                 self.touch(*entity, self.build_reach())?;
@@ -1820,10 +1865,23 @@ impl View {
                 if usize::from(*part) >= ff_protocol::PARTS {
                     return Err(Refusal::Invalid {});
                 }
-                if self.treating.is_some() || self.walker.riding.is_some() {
+                if self.treating.is_some() || self.nursing.is_some() || self.walker.riding.is_some() {
                     return Err(Refusal::Busy {});
                 }
                 self.hold(*item, 1)?;
+            }
+            // Who is hurt, and what helps them, too.
+            PlayerCommand::TreatMate { mate } => {
+                if self.treating.is_some() || self.nursing.is_some() || self.walker.riding.is_some() {
+                    return Err(Refusal::Busy {});
+                }
+                let other = self.others.iter().find(|o| o.player == *mate).ok_or(Refusal::NoSuchThing {})?;
+                if other.team != self.team {
+                    return Err(Refusal::NotYours {});
+                }
+                if !self.carries_treatment() {
+                    return Err(Refusal::NotEnoughItems {});
+                }
             }
             PlayerCommand::SteerSpider { on } => {
                 if !on {

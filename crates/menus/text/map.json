@@ -6,6 +6,8 @@
 	"map.of": "{item}, {purity}% rich",
 	"map.at": "{item} at {square}",
 	"map.me": "Where you stand",
+	"map.clock.own": "Your clock: {n} of 5 great deliveries",
+	"map.clock.other": "Another team: {n} of 5 great deliveries",
 	"map.away": "{distance} {way} of you",
 	"map.here": "Where you are",
 	"map.whole": "Whole land",

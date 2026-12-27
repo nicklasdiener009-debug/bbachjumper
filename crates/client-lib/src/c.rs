@@ -698,6 +698,16 @@ pub unsafe extern "C" fn ff_invite_line(client: *mut FfClient, into: *mut c_char
 /// # Safety
 /// See the header.
 #[no_mangle]
+pub unsafe extern "C" fn ff_error_take(why: *mut c_char, why_size: usize) -> i32 {
+    let Some(line) = calm(None, crate::crash::take) else { return 0 };
+    // SAFETY: the caller has `why_size` bytes at `why`, or passes null.
+    unsafe { write_text(&line, why, why_size) };
+    1
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
 pub unsafe extern "C" fn ff_start_problem(start: *mut FfStart, why: *mut c_char, why_size: usize) -> i32 {
     // SAFETY: the caller passes a handle that is open, or null.
     let Some(start) = (unsafe { start.as_mut() }) else { return BAD_CALL };

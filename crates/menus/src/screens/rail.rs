@@ -16,7 +16,7 @@ const fn one(action: &'static str, pages: &'static [(Screen, &'static str)]) -> 
     Entry { action, pages }
 }
 
-pub const RAIL: [Entry; 11] = [
+pub const RAIL: [Entry; 12] = [
     one("bag", &[(Screen::Bag, "")]),
     one(
         "health",
@@ -41,9 +41,10 @@ pub const RAIL: [Entry; 11] = [
             (Screen::Contract, "rail.contract"),
         ],
     ),
-    one("team", &[(Screen::Team, "rail.here"), (Screen::Friends, "rail.friends")]),
+    one("team", &[(Screen::Team, "rail.here"), (Screen::Friends, "rail.friends"), (Screen::Deals, "rail.deals")]),
     // The report is the other side of the same page.
     one("raid", &[(Screen::Raid, ""), (Screen::RaidReport, "")]),
+    one("overview", &[(Screen::Overview, "")]),
     one("help", &[(Screen::Notebook, "")]),
     one("menu", &[(Screen::Settings, "")]),
 ];

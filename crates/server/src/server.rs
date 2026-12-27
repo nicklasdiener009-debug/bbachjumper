@@ -12,6 +12,7 @@ use crate::game::{token_hash, Entry, Game, No};
 use crate::guesses::Guesses;
 use crate::guest::Guest;
 use crate::hours;
+use crate::overview::Overviews;
 use crate::owner::Owner;
 use crate::place::{Place, ROOM_FOR_PARTS};
 use crate::rounds::Rounds;
@@ -198,6 +199,7 @@ pub struct Server {
     reported: std::collections::BTreeSet<(String, String)>,
     /// How much each player may still say. It outlives their connection.
     talk: BTreeMap<String, Talk>,
+    overviews: Overviews,
     pub(crate) opening: Opening,
     map: StateHash,
     fingerprint: Fingerprint,
@@ -280,6 +282,7 @@ impl Server {
             guesses: Guesses::default(),
             reported: Default::default(),
             talk: BTreeMap::new(),
+            overviews: Overviews::default(),
             opening: Opening::ours(content.hash),
             map: StateHash::of(&map.to_pack()),
             fingerprint: identity.fingerprint(),
@@ -402,6 +405,11 @@ impl Server {
             }
         }
         if home_tick {
+            for (id, overview) in self.overviews.tick(&self.home.game.world) {
+                if matches!(self.clients.get(&id), Some(Client::Playing(g)) if g.at.is_none()) {
+                    self.send(id, &overview);
+                }
+            }
             self.pump()?;
             self.pump_abroad()?;
             self.let_in_the_waiting()?;
@@ -786,6 +794,9 @@ impl Server {
                 }
             }
             ClientMessage::Voice { number, sound } => self.speaks(id, number, &sound, now),
+            // Away in a round the places at home would mean nothing.
+            ClientMessage::LookOver {} if guest.at.is_none() => self.overviews.ask(guest.team, id),
+            ClientMessage::LookOver {} => {}
             ClientMessage::Hears { team, others } => guest.voice.hears(team, others),
             ClientMessage::Emote { kind } => {
                 let gesture = kind.checked_sub(1).and_then(|n| EMOTES.get(usize::from(n))).copied();

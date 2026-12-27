@@ -1,6 +1,9 @@
 {
 	"clocks.title": "Guild Clocks",
-	"clocks.none": "Your team knows of no stopped guild clock yet.",
+	"clocks.none": "Stopped guild clocks will stand here, each with the goods it needs to run again.",
+	"clocks.how.1": "Find a stopped clock out in the land and walk up to it.",
+	"clocks.how.2": "Bring it the goods it asks for, all at once or bit by bit.",
+	"clocks.how.3": "It runs again. Keep one of its drawings and choose how it helps.",
 	"clocks.runs": "runs again",
 	"clocks.here": "here",
 	"clocks.away": "{n} m away",

@@ -166,3 +166,99 @@ fn walls_that_meet_at_a_corner_are_set_out_together() {
     assert_eq!(set(4000 + long / 2, 4000 + long / 2, 1), Ok(()));
     assert_eq!(set(4000, 4000, 0), Err(Refusal::Blocked {}));
 }
+
+/// A heavy machine 7 m east with all its goods in it.
+fn heavy(ready: impl FnOnce(&mut Game)) -> (Game, EntityId) {
+    let mut g = by_hand();
+    ready(&mut g);
+    let kind = kind(g.w.content(), "joiner_bench");
+    let BuildKind::Machine { id } = kind else { panic!() };
+    let cost = g.w.content().machine(id).unwrap().build_cost.clone();
+    let bench = set_out(&mut g, "joiner_bench", 7000);
+    for (item, _) in &cost {
+        let name = g.w.content().item(*item).unwrap().id.clone();
+        g.conjure(&[&name]);
+        while g.w.outlines()[&bench].fitted.get(item) != cost.iter().find(|c| c.0 == *item).map(|c| &c.1) {
+            g.act(PlayerCommand::Raise { outline: bench });
+        }
+    }
+    signs(&mut g);
+    (g, bench)
+}
+
+/// How often `who` in turn have to heave until it stands, and what helped at the first time.
+fn heaves(g: &mut Game, bench: EntityId, who: &[PlayerId]) -> (usize, Help) {
+    let mut first = None;
+    for n in 0..100 {
+        if g.w.building().get(bench).is_some() {
+            g.assert_balanced();
+            return (n, first.unwrap());
+        }
+        g.try_as(who[n % who.len()], PlayerCommand::Raise { outline: bench }).unwrap();
+        for sign in signs(g) {
+            if let RaiseSign::Heaved { help, .. } = sign {
+                first = first.or(Some(help));
+            }
+        }
+        again(g);
+    }
+    panic!("it never stands");
+}
+
+#[test]
+fn a_heavy_machine_is_raised_alone_and_faster_with_help() {
+    let (mut g, bench) = heavy(|_| {});
+    let ada = g.me;
+    assert_eq!(heaves(&mut g, bench, &[ada]), (12, Help::Nobody {}));
+
+    // A horse beside it pulls, and a hand cart does as much.
+    for id in ["riding_horse", "cargo_rope"] {
+        let (mut g, bench) = heavy(|g| {
+            let c = g.w.content().clone();
+            let cost = &c.transport(c.find_transport(id).unwrap()).unwrap().build_cost;
+            let names: Vec<_> = cost.iter().map(|(i, _)| c.item(*i).unwrap().id.clone()).collect();
+            names.iter().for_each(|n| g.conjure(&[n]));
+            let (pos, kind) = (g.pos(), kind(&c, id));
+            let pos = ff_base::Pos { z: pos.z + 2000, ..pos };
+            g.act(PlayerCommand::Place { kind, pos, turn: QuarterTurn::new(0) });
+        });
+        assert_eq!(heaves(&mut g, bench, &[ada]), (6, Help::Beast {}), "{id}");
+    }
+
+    // Two together: each heaves less than a sixth of what one alone does.
+    let (mut g, bench) = heavy(|_| {});
+    let bob = g.join("Bob", 0);
+    assert_eq!(heaves(&mut g, bench, &[ada, bob]), (3, Help::Mate {}));
+
+    // A stranger beside it is no help, and a mate far off neither.
+    let (mut g, bench) = heavy(|_| {});
+    g.join("Eve", 1);
+    let bob = g.join("Bob", 0);
+    (g.me, _) = (bob, g.me);
+    let at = g.pos();
+    g.walk(at.x - 12_000, at.z);
+    g.me = ada;
+    assert_eq!(heaves(&mut g, bench, &[ada]), (12, Help::Nobody {}));
+}
+
+#[test]
+fn a_crane_lifts_with_its_counterweight_and_better_with_two() {
+    let crane = |g: &mut Game| {
+        g.conjure(&["oak_log", "plank", "nail"]);
+        let at = g.pos();
+        g.place("raising_crane", at.x - 9000, at.z, 0);
+    };
+    let (mut g, bench) = heavy(crane);
+    let ada = g.me;
+    assert_eq!(heaves(&mut g, bench, &[ada]), (4, Help::Crane {}));
+
+    // The other one works the crane, out of reach of the machine.
+    let (mut g, bench) = heavy(crane);
+    let bob = g.join("Bob", 0);
+    g.me = bob;
+    let at = g.pos();
+    g.walk(at.x - 6000, at.z);
+    assert_eq!(g.attempt(PlayerCommand::Raise { outline: bench }), Err(Refusal::TooFar {}));
+    g.me = ada;
+    assert_eq!(heaves(&mut g, bench, &[ada]), (2, Help::CraneAndMate {}));
+}

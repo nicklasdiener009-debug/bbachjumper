@@ -122,6 +122,10 @@ int32_t ff_invite_line(FfClient *client, char *into, size_t room);
  * person what happened; only once. Else 0, or FF_BAD_CALL. After the game the menus say it. */
 int32_t ff_start_problem(FfStart *start, char *why, size_t why_size);
 
+/* The next thing that went wrong inside the library, for the engine's log: 1 when `why` holds one,
+ * else 0. It is noted in errors.txt in the player's folder too. */
+int32_t ff_error_take(char *why, size_t why_size);
+
 /* Out of the world. The player's own is saved and stops in the background. Only ff_start_close waits
  * for that, which can take a few seconds. */
 void ff_start_leave(FfStart *start);
