@@ -146,6 +146,7 @@
   {"id": "flock_pen_mm", "value": 8000, "unit": "mm", "min": 1000, "max": 50000, "note": "So near a Stock Pen of whoever leads it a sheep gives its wool."},
   {"id": "flock_wool", "value": 12, "unit": "items", "min": 0, "max": 100, "note": "Each sheep."},
   {"id": "flock_back_seconds", "value": 7200, "unit": "seconds", "min": 1, "max": 100000, "note": "Then it is back in the wild."},
+  {"id": "flock_strays_seconds", "value": 300, "unit": "seconds", "min": 1, "max": 100000, "note": "One that is left where no way leads home is back there after this."},
   {"id": "wild_horse_fodder", "value": 5, "unit": "items", "min": 0, "max": 100},
   {"id": "wild_horse_trait_least_pct", "value": 105, "unit": "percent", "min": 100, "max": 200, "note": "Pace, hardiness or load, of a bought horse."},
   {"id": "wild_horse_trait_most_pct", "value": 115, "unit": "percent", "min": 100, "max": 200},

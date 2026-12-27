@@ -1739,7 +1739,9 @@ impl View {
                 if !self.near_animal(at) {
                     return Err(Refusal::TooFar {});
                 }
-                self.hold(self.content.find_item("fodder").ok_or(Refusal::NoSuchThing {})?, 1)?;
+                let costs = if at.kind == ff_animals::wild::HORSE { "wild_horse_fodder" } else { "flock_fodder" };
+                let fodder = self.content.find_item("fodder").ok_or(Refusal::NoSuchThing {})?;
+                self.hold(fodder, self.most(costs) as u32)?;
             }
             PlayerCommand::PickUpFind { at } => {
                 if !self.walker.pos.within(*at, HAND_REACH_MM) {

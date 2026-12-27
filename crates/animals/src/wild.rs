@@ -353,9 +353,15 @@ impl Wild {
         self.gone.insert(id, back);
     }
 
-    /// One that stands at `from`, wherever its wander would have it, stays there for a moment and walks home.
-    pub fn walk_home(&mut self, id: u16, step: u64, from: Spot) {
+    /// One that stands at `from`, wherever its wander would have it, stays there for a moment and walks home. False
+    /// when there is no way.
+    pub fn walk_home(&mut self, land: Land, id: u16, step: u64, from: Spot) -> bool {
+        let home = self.home(id).and_then(|h| way::free_near(land, h, HOME_GIVES_MM));
+        if home.is_none_or(|h| self.ways.find(land, from, h).is_none()) {
+            return false;
+        }
         self.scares.insert(id, Scare { fx: from.0, fz: from.1, tx: from.0, tz: from.1, at: step });
+        true
     }
 
     /// Forgets what is over.
