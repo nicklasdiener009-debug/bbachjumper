@@ -199,8 +199,12 @@ impl Run {
             let far = i32::from(site.radius_m) / 16;
             for (dx, dz) in (-far..=far).flat_map(|x| (-far..=far).map(move |z| (x * 16_000, z * 16_000))) {
                 let at = map.land().on_ground(site.x + dx, site.z + dz);
-                let right = r.region.is_none_or(|n| map.country(at.x, at.z) == Some(&*c.regions[usize::from(n)].id))
-                    && r.from_mm.is_none_or(|from| at.y >= from + 1000);
+                // The machine stands beside the yard: near a border that can be another country.
+                let country = |x| map.country(x, at.z);
+                let right = r.region.is_none_or(|n| {
+                    let id = Some(&*c.regions[usize::from(n)].id);
+                    country(at.x) == id && country(at.x - 4000 - half) == id
+                }) && r.from_mm.is_none_or(|from| at.y >= from + 1000);
                 if right && dx.abs().max(dz.abs()) < i32::from(site.radius_m) * 700 {
                     spots.push(at);
                 }
