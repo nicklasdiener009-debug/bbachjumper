@@ -10,6 +10,7 @@
 //! empty and nothing is locked.
 
 #[doc(hidden)]
+mod apprentices;
 pub mod c;
 mod catalogue;
 mod doings;
@@ -45,9 +46,9 @@ pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Run, Section, Setting, Unread,
 };
 pub use ff_protocol::{
-    BodyNews, CallSeen, DamSeen, DamTouch, Delivery, Doing, FindSeen, MarkSeen, MarketGood, MarketNews, Mate, Moving,
-    Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, SwordDoing, TeamNews, TeamShare, VillageNews, WallStoreSeen,
-    WheelSeen, BUILT_SQUARE_M,
+    ApprenticeSeen, BodyNews, CallSeen, DamSeen, DamTouch, Delivery, Doing, FindSeen, MarkSeen, MarketGood, MarketNews,
+    Mate, Moving, Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, SwordDoing, TeamNews, TeamShare, VillageNews,
+    WallStoreSeen, WheelSeen, BUILT_SQUARE_M,
 };
 pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
@@ -873,6 +874,13 @@ impl Client {
     /// So much a Mill Dam can hold back, in percent.
     pub fn dam_most(&self) -> u8 {
         self.view.dam_most()
+    }
+    /// The clockwork apprentice of this stand.
+    pub fn apprentice(&self, stand: EntityId) -> Option<&ApprenticeSeen> {
+        self.view.apprentices.get(&stand).map(|a| &a.now)
+    }
+    pub fn is_apprentice_stand(&self, entity: EntityId) -> bool {
+        self.view.is_apprentice_stand(entity)
     }
     /// Whether this is a Mill Dam.
     pub fn is_dam(&self, entity: EntityId) -> bool {

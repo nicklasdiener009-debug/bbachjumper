@@ -544,6 +544,24 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             Reliable,
             vec![67, 1, 3, 1, 75, 200, 1, 1, 4, 30, 1, 3, 1, 0, 70],
         ),
+        (
+            Apprentices {
+                list: vec![crate::ApprenticeSeen {
+                    stand: EntityId(3),
+                    team: TeamId(1),
+                    from: Pos::new(1, -1, 2),
+                    to: Pos::new(1, 0, 0),
+                    since: 5,
+                    until: 200,
+                    does: ff_api::ApprenticeDoes::Gathers { item: ItemId(4) },
+                    holds: Some(ItemId(4)),
+                    legs: 9,
+                    minutes: 60,
+                }],
+            },
+            Reliable,
+            vec![69, 1, 3, 1, 2, 1, 4, 2, 0, 0, 5, 200, 1, 5, 4, 1, 4, 9, 60],
+        ),
         (Noises { list: vec![crate::NoiseSeen { way: 6, strength: 3 }] }, Reliable, vec![68, 1, 6, 3]),
         (
             Voice { player: PlayerId(4), here: true, mate: false, number: 2, name: "a".into(), sound: vec![9] },

@@ -256,7 +256,8 @@ typedef struct FfMe {
     uint32_t look;        /* as chosen, several choices in it: PLACES in crates/api/src/command.rs; 0: never chose */
 } FfMe;
 
-/* Somebody else. */
+/* Somebody else. The clockwork apprentices are among them: `player` is FF_APPRENTICES and the number of the stand. */
+enum { FF_APPRENTICES = 0x20000000 };
 typedef struct FfBody {
     uint32_t player;
     uint32_t turn;
@@ -1070,7 +1071,9 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_WIND = 25, /* its spring is wound up */
        FF_USE_CAGE_DOWN = 26, /* rides the cage of a mine down a level */
        FF_USE_CAGE_UP = 27, /* rides it up */
-       FF_USE_PICK_FIND = 28 /* picks up a small find, or empties a chest of the land; FF_KEY_PLACE does too */ };
+       FF_USE_PICK_FIND = 28 /* picks up a small find, or empties a chest of the land; FF_KEY_PLACE does too */
+       FF_USE_TEACH = 29, /* a clockwork apprentice watches a round of work; FF_KEY_RAISE winds it */
+       FF_USE_LEARNT = 30 /* it has seen the whole round */ };
 
 typedef struct FfHands {
     uint32_t size;

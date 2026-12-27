@@ -262,6 +262,8 @@ impl Offline {
             | PlayerCommand::Quench { .. }
             | PlayerCommand::Release { .. }
             | PlayerCommand::Sluice { .. }
+            | PlayerCommand::Teach { .. }
+            | PlayerCommand::Wind { .. }
             | PlayerCommand::PickUpFind { .. }
             | PlayerCommand::Raise { .. }
             | PlayerCommand::UseHomingStone {}

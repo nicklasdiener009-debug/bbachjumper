@@ -11,6 +11,11 @@
     "Hammered": "tool_hammer",
     "Stands": {"silent": "heard as Event.Placed"}
   },
+  "ApprenticeSign": {
+    "Learned": "part_set",
+    "LostSight": "menu_close",
+    "RunDown": "hound_runs_down"
+  },
   "DamSign": {
     "Set": "lever",
     "Forced": "splash",
@@ -101,6 +106,7 @@
     "Hound": {"silent": "heard as the sign: HoundSign.*"},
     "Vein": {"silent": "heard as the sign: VeinSign.*"},
     "Dam": {"silent": "heard as the sign: DamSign.*"},
+    "Apprentice": {"silent": "heard as the sign: ApprenticeSign.*"},
     "Danger": "ruin_bell",
     "Ranked": "unlock",
     "SkillUsed": "whistle",

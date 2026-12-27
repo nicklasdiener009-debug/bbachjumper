@@ -1,6 +1,7 @@
 //! A server connection: sends wishes, takes in news, and comes back by itself when the
 //! line breaks.
 
+use crate::apprentices::Shown;
 use crate::doings::Doings;
 use crate::fights::{at_rest, Fights, Health};
 use crate::floating::Drift;
@@ -11,8 +12,9 @@ use crate::view::{
 };
 use crate::voices::VoicePiece;
 use crate::walker::{fade, offset, Riding, Walker};
+use crate::Client;
 use ff_animals::{Gait, Rules};
-use ff_api::{Box3, EntityId, Ground, PlayerCommand, PlayerId, SiteId, Stack, TeamId};
+use ff_api::{ApprenticeDoes, Box3, EntityId, Ground, PlayerCommand, PlayerId, SiteId, Stack, TeamId};
 use ff_base::{Pos, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_building::{Built, Shape};
 use ff_combat::Fighter;
@@ -920,6 +922,17 @@ impl Online {
                 view.dams = dams.into_iter().map(|d| (d.dam, d)).collect();
                 view.wheels = wheels.into_iter().map(|w| (w.wheel, w)).collect();
             }
+            ServerMessage::Apprentices { list } => {
+                let (tick, mut before) = (self.moment().0, std::mem::take(&mut view.apprentices));
+                for a in list {
+                    if !view.in_the_world(a.from) || !view.in_the_world(a.to) {
+                        return self.impossible(view);
+                    }
+                    let gathers = matches!(a.does, ApprenticeDoes::Gathers { .. });
+                    let at = gathers.then(|| Client::vein_beside(&view.land, a.to)).flatten();
+                    view.apprentices.insert(a.stand, Shown::next(before.remove(&a.stand), a, tick, at));
+                }
+            }
             ServerMessage::Noises { list } => view.noises = list,
             ServerMessage::Game { step, list } => {
                 // It doesn't wait for the others and can be here before `Welcome`.
@@ -1056,6 +1069,7 @@ impl Online {
         view.drifts.clear();
         view.dams.clear();
         view.wheels.clear();
+        view.apprentices.clear();
         view.noises.clear();
         view.finds.clear();
         view.searched.clear();

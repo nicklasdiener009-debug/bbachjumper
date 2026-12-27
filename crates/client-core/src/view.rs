@@ -1,5 +1,6 @@
 //! What the engine reads: filled by a server connection or by the made-up land.
 
+use crate::apprentices::Shown;
 use crate::fights::{Health, Sword};
 use crate::floating::Drift;
 use crate::hands::Hands;
@@ -7,8 +8,8 @@ use crate::near::{around, Index};
 use crate::walker::Walker;
 use ff_animals::carts::{self, Built as _};
 use ff_api::{
-    Box3, BuildKind, Deposit, EntityId, Event, Guild, PlayerCommand, PlayerId, PortRef, Refusal, RouteStop, SiteId,
-    Solids as _, Stack, TeamId, GATHER_REACH_MM, MILL_DAM, SLUICE_STEP,
+    ApprenticeDoes, Box3, BuildKind, Deposit, EntityId, Event, Guild, PlayerCommand, PlayerId, PortRef, Refusal,
+    RouteStop, SiteId, Solids as _, Stack, TeamId, APPRENTICE_STAND, GATHER_REACH_MM, MILL_DAM, SLUICE_STEP,
 };
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::{Building, Built, Plan, Shape};
@@ -18,8 +19,8 @@ use ff_content::{
 };
 use ff_hands::{Section, What};
 use ff_protocol::{
-    BodyNews, CallSeen, CartTrip, DamSeen, End, FindSeen, JoinCode, MarkSeen, Mate, Moving, OfferSeen, RaidReport,
-    RaidSight, Swing, TeamCount, TeamNews, WallStoreSeen, WheelSeen, LOOK_UP_DEGREES,
+    ApprenticeSeen, BodyNews, CallSeen, CartTrip, DamSeen, End, FindSeen, JoinCode, MarkSeen, Mate, Moving, OfferSeen,
+    RaidReport, RaidSight, Swing, TeamCount, TeamNews, WallStoreSeen, WheelSeen, LOOK_UP_DEGREES,
 };
 use ff_terrain::{Cleared, Felled, Map};
 use std::collections::{BTreeMap, BTreeSet};
@@ -393,6 +394,8 @@ pub struct View {
     pub drifts: Vec<Drift>,
     /// The Mill Dams it knows of, and the own wheels that dams touch.
     pub dams: BTreeMap<EntityId, DamSeen>,
+    /// The clockwork apprentices it knows of, by their stands.
+    pub apprentices: BTreeMap<EntityId, Shown>,
     pub wheels: BTreeMap<EntityId, WheelSeen>,
     /// Factories of others that are heard.
     pub noises: Vec<ff_protocol::NoiseSeen>,
@@ -460,6 +463,14 @@ pub struct View {
     pub happened: Vec<Happened>,
 }
 
+/// Who shows this apprentice its round just now.
+fn teacher(a: &ApprenticeSeen) -> Option<PlayerId> {
+    match a.does {
+        ApprenticeDoes::Watches { player } => Some(player),
+        _ => None,
+    }
+}
+
 impl View {
     pub fn new(content: Arc<Content>, land: Arc<Map>) -> Self {
         Self {
@@ -490,6 +501,7 @@ impl View {
             outlines: BTreeMap::new(),
             drifts: vec![],
             dams: BTreeMap::new(),
+            apprentices: BTreeMap::new(),
             wheels: BTreeMap::new(),
             noises: vec![],
             alone: false,
@@ -760,10 +772,42 @@ impl View {
     }
 
     pub(crate) fn is_dam(&self, entity: EntityId) -> bool {
+        self.is_structure(entity, MILL_DAM)
+    }
+
+    pub(crate) fn is_apprentice_stand(&self, entity: EntityId) -> bool {
+        self.is_structure(entity, APPRENTICE_STAND)
+    }
+
+    fn is_structure(&self, entity: EntityId, id_of: &str) -> bool {
         self.building.get(entity).is_some_and(|b| {
             let Shape::Block { kind: BuildKind::Structure { id }, .. } = b.shape else { return false };
-            self.content.structure(id).is_some_and(|s| s.id == MILL_DAM)
+            self.content.structure(id).is_some_and(|s| s.id == id_of)
         })
+    }
+
+    /// The apprentice of an own stand in reach, if it was told.
+    fn own_apprentice(&self, stand: EntityId) -> Result<Option<ApprenticeSeen>, Refusal> {
+        self.touch(stand, HAND_REACH_MM)?;
+        if !self.is_apprentice_stand(stand) || self.building.is_broken(stand) {
+            return Err(Refusal::NotPossibleHere {});
+        }
+        Ok(self.apprentices.get(&stand).map(|a| a.now))
+    }
+
+    /// What the use key asks of the apprentice of this stand: that it watches, or that it has seen enough.
+    pub(crate) fn teaching(&self, stand: EntityId) -> PlayerCommand {
+        let shows =
+            self.apprentices.get(&stand).and_then(|a| teacher(&a.now)).is_some_and(|by| Some(by) == self.player);
+        PlayerCommand::Teach { stand, on: !shows }
+    }
+
+    /// Winds it with a Winding Spring out of the bag where there is one and room for it, else by hand.
+    pub(crate) fn winding(&self, stand: EntityId) -> PlayerCommand {
+        let lasts = self.content.balance.get("apprentice_spring_minutes").map_or(60, |n| *n as u16);
+        let room = self.apprentices.get(&stand).is_none_or(|a| a.now.minutes <= lasts);
+        let spring = self.content.find_item("speed_spring").is_some_and(|i| self.count(i) > 0);
+        PlayerCommand::Wind { stand, spring: spring && room }
     }
 
     /// So much a Mill Dam can hold back, in percent.
@@ -1569,6 +1613,22 @@ impl View {
                 }
             }
             PlayerCommand::Sluice { dam, held } => self.sluice(*dam, *held)?,
+            PlayerCommand::Teach { stand, on } => {
+                let shown_by = self.own_apprentice(*stand)?.and_then(|a| teacher(&a));
+                match (on, shown_by) {
+                    (true, Some(_)) => return Err(Refusal::Busy {}),
+                    (false, None) => return Err(Refusal::Invalid {}),
+                    (false, by) if by != self.player => return Err(Refusal::Busy {}),
+                    _ => {}
+                }
+            }
+            PlayerCommand::Wind { stand, spring } => {
+                self.own_apprentice(*stand)?;
+                if *spring {
+                    let part = self.content.find_item("speed_spring").ok_or(Refusal::NoSuchThing {})?;
+                    self.hold(part, 1)?;
+                }
+            }
             PlayerCommand::PickUpFind { at } => {
                 if !self.walker.pos.within(*at, HAND_REACH_MM) {
                     return Err(Refusal::TooFar {});

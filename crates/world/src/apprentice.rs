@@ -109,7 +109,8 @@ pub(crate) type Apprentices = BTreeMap<EntityId, Apprentice>;
 pub struct ApprenticeView {
     pub stand: EntityId,
     pub team: TeamId,
-    /// It goes from one place to the other between these two ticks.
+    /// It goes from one place to the other between these two ticks. When they are equal it stands at `to` and faces
+    /// `from`.
     pub from: Pos,
     pub to: Pos,
     pub since: u64,
@@ -302,15 +303,25 @@ impl World {
                 self.tell_team(team, Event::Apprentice { stand, sign: ApprenticeSign::RunDown {} });
             }
         }
+        a.left = a.left.saturating_sub(1);
         if a.left > 0 {
-            a.left -= 1;
             return;
         }
         if self.building.is_broken(stand) || self.may_change_walls(team, site).is_err() {
             (a.waits, a.left) = (Some(ApprenticeDoes::Hides {}), LOOKS_AGAIN);
             return;
         }
-        let Some(leg) = a.legs.get(usize::from(a.at)).copied() else { return };
+        // It goes round a bend without stopping: every walk takes a tick at least, so this ends.
+        while a.left == 0 {
+            self.next_step(team, a);
+        }
+    }
+
+    fn next_step(&mut self, team: TeamId, a: &mut Apprentice) {
+        let Some(leg) = a.legs.get(usize::from(a.at)).copied() else {
+            a.left = LOOKS_AGAIN;
+            return;
+        };
         let next = (usize::from(a.at) + 1) % a.legs.len();
         let to = a.legs[next].to;
         let went = match a.phase {
@@ -453,6 +464,17 @@ impl World {
         self.apprentices.values().flat_map(|a| &a.apron).map(|(item, n)| (*item, *n))
     }
 
+    fn middle_of(&self, entity: EntityId) -> Option<Pos> {
+        if let Some(b) = self.building.solid(entity) {
+            let half = |low: i32, high: i32| low + (high - low) / 2;
+            return Some(Pos::new(half(b.low.x, b.high.x), b.low.y, half(b.low.z, b.high.z)));
+        }
+        match &self.building.get(entity)?.shape {
+            Shape::Line { points, .. } => points.get(points.len() / 2).copied(),
+            _ => None,
+        }
+    }
+
     /// All apprentices as they are now.
     pub fn apprentice_views(&self) -> Vec<ApprenticeView> {
         let now = self.tick();
@@ -485,7 +507,13 @@ impl World {
                     (None, Chore::Take { .. } | Chore::Put { .. }) => ApprenticeDoes::Handles {},
                     (None, Chore::Walk {}) => ApprenticeDoes::Walks {},
                 };
-                return ApprenticeView { holds, ..still(leg.to, does) };
+                // It turns to what it works at.
+                let from = match leg.chore {
+                    Chore::Gather { tree: Some(foot), .. } => foot,
+                    Chore::Take { entity, .. } | Chore::Put { entity, .. } => self.middle_of(entity).unwrap_or(leg.to),
+                    _ => leg.to,
+                };
+                return ApprenticeView { holds, from, ..still(leg.to, does) };
             }
             let from = a.legs[(usize::from(a.at) + a.legs.len() - 1) % a.legs.len()].to;
             let all = self.walks(from, leg.to).max(a.left);

@@ -127,6 +127,10 @@ pub enum Use {
     CageUp,
     /// Pick up a small find, or empty a chest of the land.
     PickFind,
+    /// Show a clockwork apprentice a round of work.
+    Teach,
+    /// It has seen the whole round.
+    Learnt,
 }
 
 /// What a click would do.
@@ -361,6 +365,7 @@ impl Client {
                     | PlayerCommand::Quench { .. }
                     | PlayerCommand::Release { .. }
                     | PlayerCommand::PlacePart { .. }
+                    | PlayerCommand::Teach { .. }
             )
         };
         // The keys that raise and lower what is in the hand set the sluice of a Mill Dam looked at with none.
@@ -368,6 +373,18 @@ impl Client {
         for (key, up) in [(key::RAISE, true), (key::LOWER, false)] {
             let Some(dam) = dam.filter(|_| fingers.pressed & key != 0) else { continue };
             let command = self.view.sluice_step(dam, up);
+            match self.view.can(&command) {
+                Ok(_) => {
+                    self.send(command);
+                    shown.felt.push(Felt::Ticks);
+                }
+                Err(why) => shown.felt.push(Felt::Refuses(Some(why))),
+            }
+        }
+        // The same key that raises winds up a clockwork apprentice.
+        let stand = look.hit.and_then(|h| h.entity).filter(|e| empty && self.view.is_apprentice_stand(*e));
+        if let Some(stand) = stand.filter(|_| fingers.pressed & key::RAISE != 0) {
+            let command = self.view.winding(stand);
             match self.view.can(&command) {
                 Ok(_) => {
                     self.send(command);
@@ -827,6 +844,11 @@ fn used(
         if built.is_some_and(|b| matches!(&b.shape, Shape::Block { kind, .. } if fire(kind))) {
             let quench = PlayerCommand::Quench { fire: entity };
             return (if reach { Use::Quench } else { Use::Nothing }, Some(quench));
+        }
+        if view.is_apprentice_stand(entity) {
+            let teach = view.teaching(entity);
+            let would = if matches!(teach, PlayerCommand::Teach { on: true, .. }) { Use::Teach } else { Use::Learnt };
+            return (if reach { would } else { Use::Nothing }, Some(teach));
         }
         let structure = built.and_then(|b| match &b.shape {
             Shape::Block { kind: BuildKind::Structure { id }, .. } => view.content.structure(*id),

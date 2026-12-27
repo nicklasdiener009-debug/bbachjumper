@@ -2,7 +2,7 @@
 //! stands still, back to where the trouble begins.
 
 use crate::real::{metres, standing};
-use ff_api::{BuildKind, EntityId};
+use ff_api::{ApprenticeDoes, BuildKind, EntityId};
 use ff_base::Pos;
 use ff_client_core::{Beginning, Client, MachineState, Shape, Traces, Why};
 use ff_content::{ItemId, MachineKind, Source, TransportKind};
@@ -155,6 +155,9 @@ pub fn glance(client: &Client) -> Value {
     if client.building().get(entity).is_none_or(|b| b.team != client.team()) {
         return Value::Null;
     }
+    if client.is_apprentice_stand(entity) {
+        return apprentice(client, entity);
+    }
     let mut answer = place(client, entity);
     if answer.is_null() {
         return answer;
@@ -183,6 +186,37 @@ pub fn glance(client: &Client) -> Value {
         }
     }
     answer["why"] = why(client, entity);
+    answer
+}
+
+/// What the apprentice of an own stand does, how long it still runs and what the keys would do.
+fn apprentice(client: &Client, stand: EntityId) -> Value {
+    let Some(seen) = client.apprentice(stand) else { return Value::Null };
+    let mut answer = place_of_any(client, stand);
+    if answer.is_null() {
+        return answer;
+    }
+    let name = |item: ItemId| client.content().item(item).map(|i| i.id.clone());
+    let (does, item) = match seen.does {
+        ApprenticeDoes::Idle {} => ("idle", None),
+        ApprenticeDoes::Watches { player } if Some(player) == client.player() => ("watches_you", None),
+        ApprenticeDoes::Watches { .. } => ("watches", None),
+        ApprenticeDoes::Walks {} => ("walks", None),
+        ApprenticeDoes::Handles {} => ("handles", None),
+        ApprenticeDoes::Gathers { item } => ("gathers", name(item)),
+        ApprenticeDoes::Crafts {} => ("crafts", None),
+        ApprenticeDoes::RunDown {} => ("run_down", None),
+        ApprenticeDoes::Lacks { item } => ("lacks", name(item)),
+        ApprenticeDoes::NoRoom { item } => ("no_room", name(item)),
+        ApprenticeDoes::Full { item } => ("full", name(item)),
+        ApprenticeDoes::Gone {} => ("gone", None),
+        ApprenticeDoes::Blocked {} => ("blocked", None),
+        ApprenticeDoes::Hides {} => ("hides", None),
+    };
+    let spring = client.content().find_item("speed_spring").is_some_and(|i| client.bag().contains_key(&i));
+    answer["apprentice"] = json!({
+        "does": does, "item": item, "knows": seen.legs > 0, "minutes": seen.minutes, "spring": spring,
+    });
     answer
 }
 
