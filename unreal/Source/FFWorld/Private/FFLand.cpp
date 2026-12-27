@@ -367,17 +367,18 @@ void AFFLand::Tick(float Seconds)
 		Felled.Tick(*this, *Link, *Looks, Eyes, Height, Seconds);
 		for (const FIntPoint& Foot : Felled.Changed)
 		{
-			// A bush that was picked or bears again is drawn anew with its square.
-			const FIntPoint Tile(FMath::FloorToInt32((Foot.X - Corner) / (FF_TILE * 100.0)), FMath::FloorToInt32((Foot.Y - Corner) / (FF_TILE * 100.0)));
-			const FRaw* Raw = HasBushes ? Read(Tile) : nullptr;
+			// A bush that was picked or bears again is drawn anew with its square, if that is up.
+			const double Side = FFGrowth::Square[FFGrowth::Bands - 1] * 100.0;
+			const FIntVector At(FMath::FloorToInt32((Foot.X - Corner) / Side), FMath::FloorToInt32((Foot.Y - Corner) / Side), FFGrowth::Bands - 1);
+			if (!HasBushes || !Grown.Contains(At))
+			{
+				continue;
+			}
+			const int32 Every = FMath::RoundToInt32(FFGrowth::TileSide / FFGrowth::Square[FFGrowth::Bands - 1]);
+			const FRaw* Raw = Read(FIntPoint(At.X / Every, At.Y / Every));
 			if (Raw && Raw->Bushes.ContainsByPredicate([&Foot](const FRaw::FBush& One) { return One.Foot == Foot; }))
 			{
-				const double Side = FFGrowth::Square[FFGrowth::Bands - 1] * 100.0;
-				const FIntVector At(FMath::FloorToInt32((Foot.X - Corner) / Side), FMath::FloorToInt32((Foot.Y - Corner) / Side), FFGrowth::Bands - 1);
-				if (Grown.Contains(At))
-				{
-					Stale.Add(At);
-				}
+				Stale.Add(At);
 			}
 		}
 		Rocks.Tick(*this, *Link, *Looks, Seconds);
