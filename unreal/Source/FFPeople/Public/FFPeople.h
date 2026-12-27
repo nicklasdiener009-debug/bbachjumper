@@ -160,6 +160,8 @@ private:
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Arms;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> ArmsTool;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> ArmsExtra;
+	/// From the own hands to the bit of the horse they ride, left and right.
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Reins;
 	/// The gleam of a stolen key part: whoever carries one is seen from afar, also in the dark.
 	UPROPERTY() TObjectPtr<UPointLightComponent> Gleam;
 	/// Rings on the water, or null when the effects are not made.

@@ -35,6 +35,8 @@ namespace
 	constexpr double HorsesWithin = 12000.0;
 	/// The hips of a rider above the ground when the horse stands, in metres.
 	constexpr float Saddle = 1.67f;
+	/// The left ring of the riding horse's bit, at rest.
+	constexpr FFPerson::Vec Bit{0.102f, 1.537f, 1.498f};
 	/// So far from the land, in metres, somebody stands on something built or swims.
 	constexpr float OffLand = 0.4f;
 	/// Without the pack: length, width and height in centimetres, and colour, as FFBeast counts the kinds.
@@ -589,12 +591,16 @@ void AFFAnimals::DrawHorses(UFFLinkSubsystem& Link, const FfFrame& Frame, const 
 		const int32 Trunk = Bones.Is[FFBeast::Body];
 		const FFPerson::Vec Sits = Beast.Moves->Now[Trunk] * (FFPerson::Vec{0.f, Saddle, 0.f} - Bones.Bones[Trunk].At);
 		Link.Horses.Seats.Add(Is.Entity, Sits.Y);
+		const int32 Skull = Bones.Is[FFBeast::Head];
+		const auto Tied = [&](float Out) { return FFPersonSpace::To(Beast.Moves->Now[Skull] * (FFPerson::Vec{Out * Bit.X, Bit.Y, Bit.Z} - Bones.Bones[Skull].At)); };
+		Link.Horses.Bits.Add(Is.Entity, {Tied(1.f), Tied(-1.f)});
 	}
 	for (auto One = In->Horses.CreateIterator(); One; ++One)
 	{
 		if (!There.Contains(One.Key()))
 		{
 			Link.Horses.Seats.Remove(One.Key());
+			Link.Horses.Bits.Remove(One.Key());
 			Remove(One.Value());
 			One.RemoveCurrent();
 		}

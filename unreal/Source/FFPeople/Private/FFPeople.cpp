@@ -217,6 +217,12 @@ bool AFFPeople::Load()
 			Part->SetCastShadow(false);
 			Part->MarkRenderStateDirty();
 		}
+		Reins = {NewTool(), NewTool()};
+		for (UStaticMeshComponent* Strap : Reins)
+		{
+			Strap->SetStaticMesh(Asset<UStaticMesh>(TEXT("rein")));
+			Strap->SetCastShadow(false);
+		}
 		Arms->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 		Arms->SetBoundsScale(4.f); // they are lifted away from where the model has them
 		ArmsTool->AttachToComponent(Arms, FAttachmentTransformRules::KeepRelativeTransform);
@@ -659,6 +665,9 @@ UStaticMesh* AFFPeople::InHand(const UFFLinkSubsystem& Link, int32 Item)
 	UStaticMesh* Mesh = Name[0] ? Asset<UStaticMesh>(UTF8_TO_TCHAR(Name)) : nullptr;
 	// Tools of the hands have a model of their own for it: the other one lies on belts.
 	Mesh = Mesh || !Name[0] ? Mesh : Asset<UStaticMesh>(*FString::Printf(TEXT("tool_%s"), UTF8_TO_TCHAR(Name)));
+	// An iron one looks like the tools that everybody has at work.
+	const FString Id = UTF8_TO_TCHAR(Name);
+	Mesh = Mesh ? Mesh : Id.EndsWith(TEXT("_axe")) ? HandTools[int32(HandTool::Axe)].Get() : Id.EndsWith(TEXT("_pick")) ? HandTools[int32(HandTool::Pick)].Get() : nullptr;
 	Held.Add(Item, Mesh);
 	return Mesh;
 }
@@ -857,7 +866,7 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 	{
 		const double X = Lineup->X + (I - 4.5) * 1.1, Z = Lineup->Y + 5.0;
 		FfBody Body = {};
-		Body.player = Villagers - 1 - uint32(I);
+		Body.player = FF_APPRENTICES - 1 - uint32(I); // the highest of players: above are the apprentices and the villagers
 		Body.team = uint32(I / 5);
 		Body.feet.x = float(X);
 		Body.feet.z = float(Z);
