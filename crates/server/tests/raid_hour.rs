@@ -407,7 +407,9 @@ fn a_hidden_cellar_and_a_wound_guard() {
     s.players[ada].client.send(creep(0));
     let planks = s.players[ada].has("plank");
     assert_eq!(press_at(&mut s, ada, spots[1].plus(bed)), (Use::Dig, vec![]));
-    until(&mut s, "cellar", &|s| s.players[ada].client.cellars().contains_key(&hollow));
+    until(&mut s, "cellar", &|s| {
+        s.players[ada].client.cellars().contains_key(&hollow) && s.players[ada].has("plank") < planks
+    });
     assert!(s.players[ada].has("plank") < planks);
     assert_eq!(press_at(&mut s, ada, spots[0].plus(bed)).0, Use::Nothing, "a team has one");
     s.players[ada].client.send(walk(0, 0));
