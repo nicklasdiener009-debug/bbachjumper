@@ -177,6 +177,7 @@
     "Release": "splash",
     "Sluice": {"silent": "heard as the sign: DamSign.*"},
     "Coax": {"silent": "the animals are heard themselves"},
+    "TurnHour": {"silent": "the bell is Event.HourTurned"},
     "PickUpFind": {"silent": "heard as GotItems"},
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},

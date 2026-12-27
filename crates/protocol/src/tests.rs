@@ -570,12 +570,12 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             Reliable,
             vec![59, 1, 2, 1, 4, 64, 1, 1, 0, 2],
         ),
+        (Burnt { list: vec![crate::BurntSeen { x: 1, z: -1, left: 20 }] }, Reliable, vec![76, 1, 2, 1, 20]),
         (
             Hour { hour: crate::HourSeen { ahead: 1, run: 2, from: 3, storm: 200, leads: true, rests: false } },
             Reliable,
             vec![77, 1, 2, 3, 200, 1, 1, 0],
         ),
-        (Burnt { list: vec![crate::BurntSeen { x: 1, z: -1, left: 20 }] }, Reliable, vec![76, 1, 2, 1, 20]),
         (
             Outlines {
                 list: vec![OutlineSeen {
