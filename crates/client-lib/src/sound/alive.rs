@@ -14,12 +14,24 @@ const HOUND: u8 = 4;
 const GOOSE: u8 = 5;
 const GOAT: u8 = 6;
 const STAG: u8 = 7;
+const SHEEP: u8 = 8;
+const HORSE: u8 = 9;
 const WOLF: u8 = 3;
 /// By kind: deer, boar, hare, wolf, hound. A wolf that runs off yelps.
-const SCARED: [&str; 8] =
-    ["deer_snort", "boar_squeal", "scurry", "hound_yelp", "hound_yelp", "wings", "goat_bleat", "deer_snort"];
+const SCARED: [&str; 10] = [
+    "deer_snort",
+    "boar_squeal",
+    "scurry",
+    "hound_yelp",
+    "hound_yelp",
+    "wings",
+    "goat_bleat",
+    "deer_snort",
+    "sheep_bleat",
+    "horse_snorts",
+];
 /// How loud their steps and falls are, by kind.
-const HEAVY: [f32; 8] = [1.0, 1.0, 0.4, 0.7, 0.6, 0.2, 0.7, 1.0];
+const HEAVY: [f32; 10] = [1.0, 1.0, 0.4, 0.7, 0.6, 0.2, 0.7, 1.0, 0.6, 1.3];
 const WEAK: u8 = 35;
 /// Seconds between two rummages of somebody who searches an old machine.
 const RUMMAGE_EVERY: f64 = 1.1;
@@ -204,13 +216,13 @@ impl Listening {
                 // Somebody who is suddenly elsewhere didn't walk there.
                 if new.went < STRIDE * 4.0 && !(kind == GOOSE && fleeing) {
                     let strength = if fleeing { 1.0 } else { 0.5 };
-                    self.play("game_step", Some(at), strength * HEAVY[usize::from(kind.min(7))]);
+                    self.play("game_step", Some(at), strength * HEAVY[usize::from(kind.min(9))]);
                 }
                 new.went = 0.0;
             }
             if fleeing && !old.fleeing {
                 // One that runs home yelps.
-                self.play(SCARED[usize::from(kind.min(7))], Some(at), 1.0);
+                self.play(SCARED[usize::from(kind.min(9))], Some(at), 1.0);
             } else if !fleeing && now >= old.calls {
                 new.calls = now + rest;
                 // Hares are silent.
@@ -222,6 +234,8 @@ impl Listening {
                     GOOSE => Some(("goose_mutter", 1.0)),
                     GOAT => Some(("goat_bleat", 0.7)),
                     STAG => Some(("deer_snort", 0.8)),
+                    SHEEP => Some(("sheep_bleat", 0.7)),
+                    HORSE => Some(("horse_snorts", 0.8)),
                     _ => None,
                 };
                 if let Some((name, loud)) = call {
@@ -232,7 +246,7 @@ impl Listening {
         }
         for old in before.into_values() {
             if old.kind != HOUND && self.alive.ends.iter().any(|e| apart(e.1, old.at) < HIT_M) {
-                self.play("game_falls", Some(old.at), HEAVY[usize::from(old.kind.min(7))]);
+                self.play("game_falls", Some(old.at), HEAVY[usize::from(old.kind.min(9))]);
             }
         }
         self.alive.game = seen;

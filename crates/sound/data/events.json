@@ -137,7 +137,8 @@
     "CallOver": "menu_close",
     "Felled": ["tree_falls", "rock_breaks"],
     "Falls": ["tree_creaks", "tree_falls", "pebbles", "rocks_come"],
-    "GrassFire": ["grass_takes_fire"]
+    "GrassFire": ["grass_takes_fire"],
+    "Coaxed": {"silent": "the animals are heard themselves, and what it brings is told"}
   },
   "PlayerCommand": {
     "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
@@ -162,6 +163,7 @@
     "Quench": "splash",
     "Release": "splash",
     "Sluice": {"silent": "heard as the sign: DamSign.*"},
+    "Coax": {"silent": "the animals are heard themselves"},
     "PickUpFind": {"silent": "heard as GotItems"},
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},

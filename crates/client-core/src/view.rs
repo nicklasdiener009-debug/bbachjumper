@@ -1609,6 +1609,12 @@ impl View {
         }
     }
 
+    /// Whether a wild animal can be fed from here.
+    pub(crate) fn near_animal(&self, a: &Animal) -> bool {
+        let at = Pos::new(a.feet[0] as i32, a.feet[1] as i32, a.feet[2] as i32);
+        self.walker.pos.within(at, self.most("coax_reach_mm") as u64)
+    }
+
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
         if !self.hands_free(command) {
             return Err(Refusal::Busy {});
@@ -1727,6 +1733,13 @@ impl View {
                     let part = self.content.find_item("speed_spring").ok_or(Refusal::NoSuchThing {})?;
                     self.hold(part, 1)?;
                 }
+            }
+            PlayerCommand::Coax { animal } => {
+                let at = self.animals.iter().find(|a| a.id == *animal).ok_or(Refusal::NoSuchThing {})?;
+                if !self.near_animal(at) {
+                    return Err(Refusal::TooFar {});
+                }
+                self.hold(self.content.find_item("fodder").ok_or(Refusal::NoSuchThing {})?, 1)?;
             }
             PlayerCommand::PickUpFind { at } => {
                 if !self.walker.pos.within(*at, HAND_REACH_MM) {

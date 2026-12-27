@@ -447,7 +447,7 @@ void AFFAnimals::DrawWild(const FfFrame& Frame, const FVector& Eyes, float Time)
 {
 	const auto Yaw = [](const FVector2D& Way) { return FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)); };
 	// What lives in one country only, by its kind (crates/animals/src/wild.rs).
-	constexpr uint8 Goose = 5, Goat = 6, Stag = 7;
+	constexpr uint8 Goose = 5, Goat = 6, Stag = 7, Sheep = 8, Horse = 9;
 	// An older pack has their tame cousins only.
 	const auto Has = [this](FFBeast::Kind Best, FFBeast::Kind Else) { return Meshes[int32(Best)] ? Best : Else; };
 	TSet<uint32> There;
@@ -463,10 +463,10 @@ void AFFAnimals::DrawWild(const FfFrame& Frame, const FVector& Eyes, float Time)
 		{
 			// Of fifteen in a row six deer are a herd and three boar a family (crates/world/src/wild.rs): one stag, and young ones.
 			const uint32 Place = Is.id % 15;
-			const bool bYoung = Place == 6 || Place == 11 || Place == 12;
+			const bool bYoung = Is.kind < 3 && (Place == 6 || Place == 11 || Place == 12);
 			const bool bHound = Is.kind == 4;
-			const FFBeast::Kind Which = Is.kind == 1 ? FFBeast::Kind::Boar : Is.kind == 2 ? FFBeast::Kind::Hare : Is.kind == 3 ? FFBeast::Kind::Wolf : bHound ? FFBeast::Kind::Dog : Is.kind == Goose ? Has(FFBeast::Kind::WildGoose, FFBeast::Kind::Goose) : Is.kind == Goat ? Has(FFBeast::Kind::Goat, FFBeast::Kind::Sheep) : Is.kind == Stag || Place == 0 ? FFBeast::Kind::Stag : FFBeast::Kind::Hind;
-			Make(One.Beast, int32(Which), Is.id, (bHound || Is.kind == 3 ? 0.96 : Is.kind == Stag ? 1.04 : bYoung ? 0.76 : 0.94) + 0.12 * FFAnimal::Chance(Is.id, 3, 7));
+			const FFBeast::Kind Which = Is.kind == 1 ? FFBeast::Kind::Boar : Is.kind == 2 ? FFBeast::Kind::Hare : Is.kind == 3 ? FFBeast::Kind::Wolf : bHound ? FFBeast::Kind::Dog : Is.kind == Goose ? Has(FFBeast::Kind::WildGoose, FFBeast::Kind::Goose) : Is.kind == Goat ? Has(FFBeast::Kind::Goat, FFBeast::Kind::Sheep) : Is.kind == Sheep ? FFBeast::Kind::Sheep : Is.kind == Horse ? FFBeast::Kind::RidingHorse : Is.kind == Stag || Place == 0 ? FFBeast::Kind::Stag : FFBeast::Kind::Hind;
+			Make(One.Beast, int32(Which), Is.id, (bHound || Is.kind == 3 ? 0.96 : Is.kind == Stag ? 1.04 : Is.kind == Horse ? 0.92 : bYoung ? 0.76 : 0.94) + 0.12 * FFAnimal::Chance(Is.id, 3, 7));
 			// A hound has just left the nearest kennel, and one dog fewer lies there.
 			One.bHound = bHound;
 			One.Kennel = bHound ? NearestKennel(At) : 0;

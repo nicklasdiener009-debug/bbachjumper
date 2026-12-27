@@ -173,6 +173,8 @@ wire_enum! {
         130 Falls { pos: Pos, to: Pos, rocks: bool, seconds: u8 },
         /// Dry grass has taken fire here.
         131 GrassFire { pos: Pos },
+        /// A wild animal of this kind took fodder from somebody here: sheep follow, a horse is theirs.
+        132 Coaxed { by: PlayerId, kind: u8, pos: Pos },
         /// To a team: what happens where it works a vein with fire, or looks for its heart.
         104 Vein { entity: EntityId, sign: VeinSign },
         /// About a Mill Dam: to its team, and to a team it takes water from or that breaks it. `owner` is whose

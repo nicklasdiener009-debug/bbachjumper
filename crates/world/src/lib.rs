@@ -34,6 +34,7 @@ mod falls;
 mod fights;
 mod finds;
 mod fires;
+mod flocks;
 mod floods;
 mod folk;
 mod gear;
@@ -171,6 +172,7 @@ pub struct World {
     noises: noise::Noises,
     apprentices: apprentice::Apprentices,
     fires: fires::Fires,
+    flocks: flocks::Flocks,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
@@ -300,6 +302,7 @@ impl World {
             noises: Default::default(),
             apprentices: Default::default(),
             fires: Default::default(),
+            flocks: Default::default(),
             balance: BTreeMap::new(),
             left: BTreeMap::new(),
             events: vec![],
@@ -428,6 +431,7 @@ impl World {
         self.hunt_blueprints();
         self.tick_wild();
         self.beasts_step();
+        self.flocks_step();
         self.blades_meet_hounds();
         self.hounds_step();
         self.spiders_step();

@@ -1106,7 +1106,9 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_PICK_UP_SPIDER = 34, /* one of the own team, into the bag */
        FF_USE_PICK_FIND = 35, /* picks up a small find, or empties a chest of the land; FF_KEY_PLACE does too */
        FF_USE_TEACH = 36, /* a clockwork apprentice watches a round of work; FF_KEY_RAISE winds it */
-       FF_USE_LEARNT = 37 /* it has seen the whole round */ };
+       FF_USE_LEARNT = 37, /* it has seen the whole round */
+       FF_USE_LEAD = 38, /* offers fodder to a sheep of a wild flock, which follows then */
+       FF_USE_TAME = 39 /* offers fodder to a wild horse, which is the team's then */ };
 
 typedef struct FfHands {
     uint32_t size;

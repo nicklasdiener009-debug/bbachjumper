@@ -169,6 +169,20 @@ impl Animals {
         }
     }
 
+    /// A horse that was wild a moment ago: grown, and better than a bought one in one thing. Giving it back brings
+    /// nothing, as with one that was born here.
+    pub fn tamed(&mut self, entity: EntityId, pct: u8, drawn: u64) {
+        let mut traits = Traits::default();
+        let better = [&mut traits.pace, &mut traits.hardy, &mut traits.load].into_iter().nth((drawn % 3) as usize);
+        if let Some(better) = better {
+            *better = pct.clamp(100, HIGHEST);
+        }
+        self.blood.insert(entity, Blood { traits, bred: true, grows: 0, rest: 0 });
+        if let Some(horse) = self.all.get_mut(&entity) {
+            horse.luggage.set_slots(traits.slots(horse.luggage.slots()));
+        }
+    }
+
     /// One step older.
     pub(crate) fn age(&mut self) {
         let plain = Traits::default();
