@@ -1606,3 +1606,75 @@ fn closing_the_window_asks_once() {
     p.click("Yes, leave");
     assert_eq!(p.wants(), vec![Want::Leave]);
 }
+
+#[test]
+fn one_screen_has_everything_that_is_made_by_hand() {
+    let mut p = Player::new();
+    // From the bag, and from a bench.
+    p.open(Screen::Bag);
+    p.click("Craft things");
+    assert!(p.menus.place_of("Can make now").is_some());
+    p.open(Screen::Machine(127));
+    p.click("All recipes");
+    assert!(p.menus.place_of("Can make now").is_some());
+    // What was searched for stays alone in the list, and a kind narrows it.
+    let at = p.menus.place_of("Weapons and armour").expect("the way to what is forged");
+    assert!(at.width() > 0.0);
+    assert!(p.menus.place_of("Oak Peg").is_some());
+    p.mouse(pos2(140.0, 155.0), true);
+    p.mouse(pos2(140.0, 155.0), false);
+    p.frame(vec![Event::Text("charc".into())]);
+    p.rest();
+    assert!(p.menus.place_of("Charcoal").is_some());
+    assert!(p.menus.place_of("Oak Peg").is_none(), "the search hides the rest");
+    p.click("Weapons and armour");
+    assert!(p.menus.place_of("Longsword").is_some());
+}
+
+#[test]
+fn a_bench_recipe_is_made_only_where_its_bench_is_near() {
+    for near in [false, true] {
+        let mut p = Player::new();
+        let mut bag = p.door.ask(&json!({"ask": "bag"}));
+        let all = bag["by_hand"].as_array_mut().unwrap();
+        all.retain(|r| r["recipe"] == "peg");
+        all[0]["near"] = json!(near);
+        p.door.1.insert("bag", bag);
+        p.open(Screen::Craft);
+        assert_eq!(p.menus.place_of("Make ").is_some(), near);
+    }
+}
+
+#[test]
+fn what_is_under_work_shows_with_the_menus_closed_and_the_queue_has_an_end() {
+    let mut p = Player::new();
+    let empty = {
+        p.rest();
+        p.frame(vec![])
+    };
+    p.open(Screen::Machine(127));
+    p.click("Oak Peg");
+    for _ in 0..10 {
+        p.click("Make 8");
+    }
+    assert!(p.menus.place_of("The queue is full").is_none(), "a full queue can't be pressed");
+    assert!(p.menus.place_of("Make 8").is_none());
+    p.menus.close();
+    p.rest();
+    assert!(p.frame(vec![]) > empty, "the work is shown during play");
+}
+
+#[test]
+fn food_and_water_stand_beside_the_life_only_when_told() {
+    let painted = |body: Value| {
+        let mut p = Player::new();
+        p.door.1.insert("body", body);
+        p.rest();
+        p.frame(vec![])
+    };
+    let mut body = Player::new().door.ask(&json!({"ask": "body"}));
+    let without = painted(body.clone());
+    assert!(without > 0, "the line of life is always there");
+    (body["food"], body["water"]) = (json!(60), json!(10));
+    assert!(painted(body) > without);
+}

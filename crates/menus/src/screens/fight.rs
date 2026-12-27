@@ -32,7 +32,7 @@ const COVERS: f32 = 36.0;
 /// Seconds that the quick answer after a parry can wait.
 const ANSWER: f32 = 40.0 / 60.0;
 /// How long the line of life is.
-const BAR: f32 = 216.0;
+pub(super) const BAR: f32 = 216.0;
 
 /// What the running game tells of the own fight, once a picture. Numbers as in `FfSword` and
 /// `FfFights` of the client; all that is shown of them is decided here.
@@ -420,22 +420,30 @@ impl FightHud {
         }
     }
 
-    /// Life and breath at the foot on the left: the number, the line of life and the line of
-    /// breath under it. The piece of life just lost stays chalk for a second.
+    /// Life and breath at the foot on the left, always: the number, the line of life and the line of
+    /// breath under it. The piece of life just lost stays chalk for a second, and the whole flashes red.
     pub fn bars(&self, p: &Painter, kit: &Kit, screen: Rect, now: f64) {
         let f = &self.fight;
-        if !f.armed && f.life >= 1.0 {
-            return;
-        }
         let at = pos2(screen.left() + 56.0, screen.bottom() - 68.0);
         measured::pool(kit, p, at + vec2(BAR * 0.4, -10.0), vec2(230.0, 80.0), 0.6);
         let n = kit.words.number(f64::from((f.life.clamp(0.0, 1.0) * 100.0).ceil()), 0);
         let top = at - vec2(2.0, 46.0);
-        measured::words(p, top, egui::Align::Min, &n, 38.0, measured::BONE, Weight::Fell, true);
+        let hit = self.lost.map(|(_, when)| now - when).filter(|age| (0.0..1.0).contains(age));
+        // Two or three flashes that die away; with the camera still, one that only fades.
+        let flash = hit.map_or(0.0, |age| {
+            let beat = if self.calm { 1.0 } else { 0.5 + 0.5 * (age * 16.0).cos() as f32 };
+            (1.0 - age as f32) * beat
+        });
+        if flash > 0.0 {
+            let glow = BAD.gamma_multiply(0.55 * flash);
+            crate::fine::glow(p, at + vec2(BAR * 0.4, -16.0), vec2(BAR * 1.3, 90.0), glow);
+        }
+        let colour = if flash > 0.4 || f.life < 0.25 { BAD } else { measured::BONE };
+        measured::words(p, top, egui::Align::Min, &n, 38.0, colour, Weight::Fell, true);
         measured::rule(p, at + vec2(0.0, 1.0), BAR, 1, 6.0, 0.8, true);
         let full = BAR * f.life.clamp(0.0, 1.0);
         let y = at.y - 2.0;
-        measured::line(p, pos2(at.x, y), pos2(at.x + full, y), 5.0, measured::BONE, true);
+        measured::line(p, pos2(at.x, y), pos2(at.x + full, y), 5.0, colour, true);
         for quarter in 1..4 {
             let x = at.x + BAR * quarter as f32 / 4.0;
             if x < at.x + full {
@@ -445,6 +453,10 @@ impl FightHud {
         if let Some((lost, _)) = self.lost.filter(|(lost, when)| *lost > f.life && now - when < 1.0) {
             let end = pos2(at.x + BAR * lost.min(1.0), y);
             measured::chalk(kit, p, pos2(at.x + full, y), end, 5.0, 1.0);
+        }
+        // Breath is of use with a weapon out, or to whoever is hurt.
+        if !f.armed && f.life >= 1.0 {
+            return;
         }
         let short = f.breath < f.strike_breath;
         let beat = if self.calm { 1.0 } else { 0.75 + 0.25 * (now * 9.0).sin() as f32 };
@@ -615,13 +627,13 @@ mod tests {
     }
 
     #[test]
-    fn nothing_of_it_shows_without_a_weapon() {
+    fn without_a_weapon_only_the_line_of_life_shows() {
         let nothing = painted(None);
         let resting = Fight { side: 90.0, doing: 1, since: 0.2, length: 0.4, breath: 0.05, ..calm() };
         assert_eq!(painted(Some(resting.clone())), nothing);
         assert!(painted(Some(Fight { armed: true, ..resting.clone() })) > nothing);
         // Life below full and lying on the ground show also without one.
-        assert!(painted(Some(Fight { life: 0.5, ..resting.clone() })) > nothing);
+        assert_ne!(painted(Some(Fight { life: 0.5, ..resting.clone() })), nothing);
         assert!(painted(Some(Fight { lies: true, gets_up_in: 4.0, ..resting })) > nothing);
     }
 }

@@ -130,6 +130,12 @@ impl Machine {
             if let Some(n) = done.side {
                 self.hand = Some(n == 0);
             }
+            // From every bench to the one screen with all of it.
+            let screen = ui.ctx().content_rect();
+            let at = pos2(screen.left() + m::MARGIN + 130.0, screen.bottom() - 65.0);
+            if m::word_button(ui, kit, at, &kit.say("craft.everything"), m::SENTENCE, false, true).clicked() {
+                return Next::Open(crate::Screen::Craft);
+            }
             return done.next.unwrap_or(if done.close { Next::Close } else { Next::Stay });
         }
         // A station keeps the look of its bench on both sides.
