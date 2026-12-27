@@ -228,6 +228,16 @@ impl Near<'_> {
         too_much(2 * x, 2 * z)
     }
 
+    /// Whether something solid keeps a body from going down: a tree at the foot of a steep fold, say. The land lets
+    /// nobody out upwards there, so a jump has to.
+    fn wedged(&self, pos: Pos) -> bool {
+        let here = self.ground.floor(pos);
+        let around = [(SLOPE_MM, 0), (-SLOPE_MM, 0), (0, SLOPE_MM), (0, -SLOPE_MM)];
+        let mut lower =
+            around.iter().map(|(x, z)| pos.plus(Pos::new(*x, 0, *z))).filter(|p| self.ground.floor(*p) < here);
+        lower.any(|p| self.blocked(p).is_some())
+    }
+
     /// How much the land rises up to `pos` and on from it, along x and along z.
     fn rises(&self, pos: Pos) -> [[i64; 2]; 2] {
         let h = |x, z| i64::from(self.ground.floor(pos.plus(Pos::new(x, 0, z))));
@@ -444,7 +454,7 @@ pub fn step(
     if standing {
         motion.up = 0;
         let on_land = p.y == ground.floor(p);
-        if input.jump && !(on_land && near.steep(p)) && !swims(p, water.0) {
+        if input.jump && !(on_land && near.steep(p) && !near.wedged(p)) && !swims(p, water.0) {
             motion.up = JUMP as i32;
             standing = false;
         }
