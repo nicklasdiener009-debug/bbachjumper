@@ -18,7 +18,7 @@ Own arms: `FFOwnArms.cpp` draws them. While nothing else needs the hands, `Ready
 held up. `Strike` is a blow at nothing, for everybody; `WorkSeen` is gathering, chopping, mining, picking up and crafting for
 the own eyes only (others see the clips). Both are a few places for each hand in a table (`Stop`), beside the eyes: change
 those. `characters/person/src/moves-film/own_film.py` draws them without Unreal. On a horse both hands hold the reins
-(`TakeReins`); oars, levers and lying on the ground have no own hands yet.
+(`TakeReins`), in a skiff the oars (`Row`, drawn in the world and not before the eyes); lying on the ground has no own hands.
 
 Crouching: `PlayerCommand::Creep` (left Alt, or the right stick pressed), `Input::crouch`, `FF_CROUCHES` in `FfBody.moving`,
 `Seen::bCrouches` for the pose, `CROUCH_M` for the own eyes. A crouched body is as tall as before for walls and blows.
