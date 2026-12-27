@@ -279,3 +279,5 @@ a Stock Pen of the leader's team before it walks home for two hours. A horse bec
 trait a little better than a bought one, and counts towards its limit; it takes the unlocked saddle, and another comes
 after three hours. Only sheep that are led are walked step by step. One that is left where no way leads home is back
 there after five minutes. They keep to the same places by day and night.
+
+**2026-12-27, stone of the mountains.** Seen in the game, the rock looked like rows of scales, and the far range like masonry: its broken faces lay flat and were round. They now stand higher than wide and are nearly plane, in three sizes, and the same relief covers 103 m from afar and is bent in long waves so that it doesn't repeat before the eye. The bend must stay gentle (bend times 2 pi times 103 m over the length of its wave below about a third), or the stone looks like marble. The rock of the Iron Hills is a rusty grey instead of brown earth. The shape of the mountains is unchanged, so the map is the same.

@@ -133,9 +133,13 @@ def rock(k, name, size, tint):
         for along in (x, y):
             flat = k.add("CombineXYZ")
             a, up = k.maths("ADD", along, n0 if along is y else e0), k.maths("ADD", z, ground0)
-            wave = lambda one, f, other, g, much: times(sine(plus(times(one, f), times(sine(times(other, g)), much))), looks.ROCK_BEND / wider)
-            k.join(plus(k.maths("DIVIDE", a, long), wave(up, .41, a, .23, 1.7)), flat.inputs[0])
-            k.join(plus(k.maths("DIVIDE", up, long), wave(a, .37, up, .19, 1.3)), flat.inputs[1])
+            bend, turns = looks.ROCK_BEND, (.41, .23, .37, .19)
+            if wider > 1:
+                slow, quick = (6.2832 / one for one in looks.ROCK_WAVE)
+                bend, turns = looks.ROCK_SWAY, (quick, slow, slow, quick)
+            wave = lambda one, f, other, g, much: times(sine(plus(times(one, f), times(sine(times(other, g)), much))), bend)
+            k.join(plus(k.maths("DIVIDE", a, long), wave(up, turns[0], a, turns[1], 1.7)), flat.inputs[0])
+            k.join(plus(k.maths("DIVIDE", up, long), wave(a, turns[2], up, turns[3], 1.3)), flat.inputs[1])
             seen.append(k.picture(f"soil_{name}_{one}.jpg", one == "b", flat.outputs[0]).outputs[0])
         return k.mix("MIX", north, seen[1], seen[0])
 

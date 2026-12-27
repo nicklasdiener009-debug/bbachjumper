@@ -22,7 +22,9 @@ BURNT = 102400
 ROCK_WORN = .84, .95
 # From afar the hollows of that relief are as dark as the first number and its humps so much lighter.
 ROCK_DEPTH = .05, 1.9
-ROCK, ROCK_MEAN, ROCK_FAR, ROCK_WIDE = 4, (.150, .141, .133), (18, 130), 14
+ROCK, ROCK_MEAN, ROCK_FAR, ROCK_WIDE = 4, (.150, .141, .133), (18, 130), 19
+# From afar that relief is bent by so much of its size, in waves of so many metres, or one would see it repeat.
+ROCK_SWAY, ROCK_WAVE = .15, (710, 330)
 BANDS = ((38.0, .07), (12.5, .07), (4.3, .05))
 # The bands differ in colour too: a cold grey stone and a warm one, by turns over so many metres of height.
 STONE_COLD, STONE_WARM, STONE_TURN = (.94, .98, 1.04), (1.06, 1.00, .93), 64.0

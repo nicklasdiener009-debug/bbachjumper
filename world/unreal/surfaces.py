@@ -233,8 +233,9 @@ def gravel(luck):
     return s, dict(relief=.9, deep=.95)
 
 
-def facets(luck, many, wide, lean, flat):
-    """Broken faces, one beside the other, each a plane of its own; `flat`: how much wider than high they lie."""
+def facets(luck, many, wide, lean, flat, bow=.55):
+    """Broken faces, one beside the other, each a plane of its own; `flat`: how much wider than high they lie; `bow`: how
+    round they are. Round ones look like scales on a mountain."""
     at = luck.random((many, 2)) * (SIDE / flat, SIDE) if flat != 1 else luck.random((many, 2)) * SIDE
     # Two rows of copies make it repeat in the direction that was drawn out.
     tree = cKDTree(at, boxsize=(SIDE / flat, SIDE))
@@ -248,7 +249,7 @@ def facets(luck, many, wide, lean, flat):
         d = q - at[i]
         d -= np.round(d / (SIDE / flat, SIDE)) * (SIDE / flat, SIDE)
         d = d.astype("f4") / wide
-        high = up[i] + (d * tilt[i]).sum(1) + .55 * (d ** 2).sum(1)
+        high = up[i] + (d * tilt[i]).sum(1) + bow * (d ** 2).sum(1)
         better = high < best
         best, who = np.where(better, high, best), np.where(better, i, who)
     return -best.reshape(SIDE, SIDE), who.reshape(SIDE, SIDE)
@@ -256,16 +257,18 @@ def facets(luck, many, wide, lean, flat):
 
 def rock(luck):
     s = Sheet(5.4, (0, 0, 0), 0)
-    large, who = facets(luck, 60, SIDE / 8, .8, 2)
-    small, which = facets(luck, 700, SIDE / 27, .8, 2)
+    # Higher than wide, as rock splits on a wall: buttresses, faces on them, and splinters.
+    large, who = facets(luck, 26, SIDE / 5, 1.3, .6, .10)
+    middle, _ = facets(luck, 150, SIDE / 12, 1.1, .6, .12)
+    small, which = facets(luck, 1100, SIDE / 33, .9, .8, .3)
     seams = clouds(luck, 5)
-    # Large blocks, broken faces on them, and here and there a face that broke off smooth.
+    # Here and there a face broke off smooth.
     broken = soft(-.35, .45, seams)
-    high = 150 * large + 38 * small * broken + 7 * clouds(luck, 20) * broken
-    s.high = gaussian_filter(high.astype("f4"), 2.2, mode="wrap")
+    high = 100 * large + 52 * middle + 24 * small * broken + 7 * clouds(luck, 20) * broken
+    s.high = gaussian_filter(high.astype("f4"), 1.8, mode="wrap")
     tones = np.stack([light(c) for c in ((126, 124, 121), (112, 112, 113), (142, 137, 129), (120, 116, 110))])
-    tone = tones[luck.integers(0, 4, 60)][who] * luck.uniform(.88, 1.12, 60)[who][..., None]
-    tone = tone * (1 + (luck.uniform(-.11, .11, 700)[which] * broken))[..., None]
+    tone = tones[luck.integers(0, 4, 26)][who] * luck.uniform(.88, 1.12, 26)[who][..., None]
+    tone = tone * (1 + (luck.uniform(-.11, .11, 1100)[which] * broken))[..., None]
     s.colour = np.stack([gaussian_filter(tone[..., k].astype("f4"), 2.5, mode="wrap") for k in range(3)], -1) * (1 + .10 * seams)[..., None]
     return s, dict(relief=.62, deep=.80, edge=.30)
 

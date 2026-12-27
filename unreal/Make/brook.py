@@ -482,9 +482,11 @@ def soil(names):
             tint = g.node("Constant3Vector", constant=unreal.LinearColor(*tint, 1))
             faces = g.code("float2 a = pow(abs(N.xy) + .001, 4); return float3(a.x / (a.x + a.y), 0, 0);", {"N": g.node("VertexNormalWS")}, name="faces")
             sides = [g.mask(g.code(f"float a = P.{axis} / 100, z = P.z / 100; return float3((a / {size} + {numbers.ROCK_BEND} * sin(z * .41 + 1.7 * sin(a * .23))), -(z / {size} + {numbers.ROCK_BEND} * sin(a * .37 + 1.3 * sin(z * .19))), 0);", {"P": place}, name="side"), "rg") for axis in "yx"]
+            long, short = (round(6.2832 / one, 4) for one in numbers.ROCK_WAVE)
+            afar = [g.mask(g.code(f"float a = P.{axis} / 100, z = P.z / 100; return float3(a / {size * numbers.ROCK_WIDE} + {numbers.ROCK_SWAY} * sin(z * {short} + 1.7 * sin(a * {long})), -(z / {size * numbers.ROCK_WIDE} + {numbers.ROCK_SWAY} * sin(a * {long} + 1.3 * sin(z * {short}))), 0);", {"P": place}, name="side from afar"), "rg") for axis in "yx"]
             seen = [(sample(g, f"colour{k}", colour, KINDS.SAMPLERTYPE_COLOR, side), "RGB") for side in sides]
             bumps = [(sample(g, f"relief{k}", relief, KINDS.SAMPLERTYPE_LINEAR_COLOR, side), "RGB") for side in sides]
-            wide = [(sample(g, f"relief{k}", relief, KINDS.SAMPLERTYPE_LINEAR_COLOR, g.of("Multiply", side, g.node("Constant", r=1 / numbers.ROCK_WIDE))), "RGB") for side in sides]
+            wide = [(sample(g, f"relief{k}", relief, KINDS.SAMPLERTYPE_LINEAR_COLOR, side), "RGB") for side in afar]
             far = "float far = smoothstep({}, {}, Far); ".format(*(100 * one for one in numbers.ROCK_FAR))
             felt = {"A": bumps[0], "B": bumps[1], "G": wide[0], "H": wide[1], "W": faces, "Far": sources["Far"]}
             sources[f"C{k}"] = g.code(far + f"return lerp(lerp(B, A, W.x) * ({numbers.ROCK_CRACKS[0]} + {numbers.ROCK_CRACKS[1]} * lerp(J.z, I.z, W.x)), float3{numbers.ROCK_MEAN} * ({numbers.ROCK_DEPTH[0]} + {numbers.ROCK_DEPTH[1]} * lerp(H.z, G.z, W.x)) * lerp(1, {numbers.ROCK_CRACKS[0]} + {numbers.ROCK_CRACKS[1]} * lerp(J.z, I.z, W.x), {numbers.ROCK_CRISP}), far) * T;",
