@@ -105,7 +105,11 @@ fn mood(what: &str) -> Mood {
         | "spider_hurt"
         | "spider_lost_learned"
         | "apprentice_lost"
-        | "apprentice_down" => Mood::Bad,
+        | "apprentice_down"
+        | "hungry"
+        | "thirsty"
+        | "starving"
+        | "parched" => Mood::Bad,
         "unlocked" | "stage" | "finished" | "foal" | "raid_on" | "raiding" | "part_back" | "wall_stands"
         | "trip_home" | "find_foretold" | "find_fell" | "find_ours" | "call_foretold" | "call_began" | "call_ours"
         | "vein_glows" | "vein_cracked" | "vein_heart" | "flood_full" | "flood_done" | "logs_landed" | "skill"

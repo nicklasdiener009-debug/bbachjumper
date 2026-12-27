@@ -1134,6 +1134,7 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                     let drink = client.content().fare.iter().any(|f| f.item == item && f.drink);
                     return Some(("PlayerCommand.Eat".into(), drink.into(), None));
                 }
+                PlayerCommand::DrinkWater {} => return Some(("PlayerCommand.Eat".into(), 1, None)),
                 PlayerCommand::Sell { market, .. } | PlayerCommand::Buy { market, .. } => {
                     ("PlayerCommand", Some(market))
                 }

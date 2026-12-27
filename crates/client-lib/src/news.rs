@@ -54,6 +54,16 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             json!({"what": what, "name": name, "n": left})
         }
         Event::Foaled { .. } => json!({"what": "foal"}),
+        Event::Needy { drink, empty } => {
+            let what = match (drink, empty) {
+                (false, false) => "hungry",
+                (false, true) => "starving",
+                (true, false) => "thirsty",
+                (true, true) => "parched",
+            };
+            json!({"what": what})
+        }
+        Event::Served { item: id } => json!({"what": "served", "item": item(id)}),
         Event::Heard { level, metres } => {
             json!({"what": if *level > 1 { "heard_further" } else { "heard" }, "n": metres})
         }

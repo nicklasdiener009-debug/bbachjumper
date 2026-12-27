@@ -176,7 +176,8 @@
     ],
     "machines": [
      "farmstead",
-     "chest"
+     "chest",
+     "trencher_table"
     ]
    },
    "tasks": [
@@ -5167,6 +5168,7 @@
    "shaping_bench",
    "storehouse",
    "stud_fold",
+   "trencher_table",
    "wall_store",
    "water_wheel",
    "weaving_shed"

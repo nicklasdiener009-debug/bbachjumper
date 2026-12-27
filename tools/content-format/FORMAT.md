@@ -43,7 +43,7 @@ Optional `loudness` (whole, at least 1): how far the machine is heard while it w
 | crafter | `power_w` |
 | generator | `generates_w`, `source` (fuel, water, wind, animal); with fuel also `fuels: [{"item", "duration_ms"}]` for one piece or litre. `generates_w` is the average. With wind also `high: {"from_m", "speed_pct"}`: so much more force from that height on |
 | power_storage | `stores_kj` (kilojoules: 1 kJ gives 1000 W for 1 second), `max_in_w`, `max_out_w` |
-| storage | `slots` or `tank_l`; `gives_for_worth` (a solid item): once a minute the goods in it become this, one for every `keepsake_worth` of their value |
+| storage | `slots` or `tank_l`; `gives_for_worth` (a solid item): once a minute the goods in it become this, one for every `keepsake_worth` of their value; `serves` (a table: the hungry and thirsty of its team take servings out of it) |
 | special | nothing (core, market, bell, portal) |
 
 - A port is `{"id", "kind": belt/pipe/shaft, "flow": in/out, "pos_cm": [x,y,z], "facing"}`. x is east, y is up, z is north, measured from the middle of the machine's floor. A recipe needs one belt port per solid and one pipe port per liquid or gas, on each side. A shaft port carries power.
@@ -91,7 +91,7 @@ Optional `tasks`: the tasks of its lesson, at most 32, each a list of conditions
 
 **trades**: `id* name* description` and at least one gain and one drawback of `bag_pct walk_pct breath_pct knock_pct heal_pct tend_pct hand_pct ride_pct wall_pct gather_pct fare_pct game_pct`, each 50 to 300 percent of the same thing without (`bag_pct` 100 to 250). `knock_pct` below 100 is the gain. A player has at most two trades.
 
-**fare**: meals and drinks. `id*` is the item, `drink` and the same percentages as a trade. A player has one meal and one drink at a time, for the balance number `fare_minutes`.
+**fare**: meals and drinks. `id*` is the item, `drink`, `food` and `water` (what it gives back of 100 of each, at least one of them) and the same percentages as a trade. A player has one meal and one drink at a time, for the balance number `fare_minutes`.
 
 **skills**: `id* number* name* description branch* stage*`, `needs` (an earlier skill of the same branch) and at least one of: `ability` (something new to do, one of `Ability` in `crates/content/src/types.rs`; its rules are code, its numbers balance), `by_hand` (recipes that such hands can make without a machine; nothing liquid) or a gain of the percentages of a trade, and no drawback. `branch` is `fighting farming building defending exploring`. `number` stands in saves and messages: never change or reuse one. How practice is counted and what a rank takes are the balance numbers `skill_*`.
 

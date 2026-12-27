@@ -149,11 +149,12 @@ const FIRES: u32 = 73;
 const FLOCKS: u32 = 74;
 /// How the great clock was turned. Only there once it was.
 const HOUR: u32 = 75;
+const NEEDS: u32 = 76;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 65] = [
+const LAYOUTS: [(u32, u16); 66] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -219,6 +220,7 @@ const LAYOUTS: [(u32, u16); 65] = [
     (FIRES, 1),
     (FLOCKS, 1),
     (HOUR, 1),
+    (NEEDS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -330,6 +332,7 @@ impl World {
             !self.fires.is_empty(),
             !self.flocks.is_empty(),
             self.hour != Default::default(),
+            !self.needs.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -419,6 +422,7 @@ impl World {
             FIRES => self.fires.squares().put(out),
             FLOCKS => self.flocks.write(out),
             HOUR => self.hour.put(out),
+            NEEDS => self.needs.put(out),
             WAKING => self.waking.put(out),
             DEALS => self.deals.put(out),
             _ => self.factory.write_site(SiteId(site), out),
@@ -493,6 +497,7 @@ impl World {
         let fires = parts.remove(&(FIRES, 0));
         let flocks = parts.remove(&(FLOCKS, 0));
         let hour = parts.remove(&(HOUR, 0));
+        let needs = parts.remove(&(NEEDS, 0));
         let waking = parts.remove(&(WAKING, 0));
         let deals = parts.remove(&(DEALS, 0));
         let mut part =
@@ -651,6 +656,10 @@ impl World {
             if !world.folk_fits() {
                 return Err("folk: not possible".into());
             }
+        }
+        if let Some(bytes) = needs {
+            world.needs = read("needs", bytes, None, Wire::get)?;
+            world.forget_stray_needs();
         }
         if let Some(bytes) = learners {
             world.learners = read("skills", bytes, None, Wire::get)?;

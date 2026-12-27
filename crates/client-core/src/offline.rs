@@ -238,6 +238,7 @@ impl Offline {
             | PlayerCommand::ChooseTrades { .. }
             | PlayerCommand::SetSkill { .. }
             | PlayerCommand::Eat { .. }
+            | PlayerCommand::DrinkWater {}
             | PlayerCommand::Treat { .. }
             | PlayerCommand::ChooseGuild { .. }
             | PlayerCommand::CraftByHand { .. }

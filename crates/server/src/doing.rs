@@ -162,6 +162,12 @@ impl Doings {
                         *at = Some(*entity);
                     }
                 }
+                // off a Trencher Table: eaten or drunk like out of the own bag
+                (Audience::Player { player }, Event::Served { item }) => {
+                    let one = self.one(*player);
+                    let until = step / STEPS_PER_TICK + 1 + Doing::Eating {}.takes();
+                    (one.act, one.held) = (Some((Doing::Eating {}, None, until)), Some(*item));
+                }
                 (Audience::Player { player }, Event::GotItems { .. }) => {
                     if let Some(until) = &mut self.one(*player).gathers {
                         *until = step + STEPS_PER_SECOND;

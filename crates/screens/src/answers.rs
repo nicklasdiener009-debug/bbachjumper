@@ -652,7 +652,8 @@ impl Screens {
                 json!({"id": p.id, "health": p.health, "most": p.most, "wounds": p.wounds, "armour": p.armour, "treatments": can})
             })
             .collect();
-        json!({"parts": parts, "life": self.game.life, "treating": self.game.treating})
+        json!({"parts": parts, "life": self.game.life, "food": self.game.food, "water": self.game.water,
+            "treating": self.game.treating})
     }
 
     /// Everything that some machine can make, for the planner's list.
