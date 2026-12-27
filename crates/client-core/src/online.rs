@@ -1,7 +1,6 @@
 //! A server connection: sends wishes, takes in news, and comes back by itself when the
 //! line breaks.
 
-use crate::apprentices::Shown;
 use crate::doings::Doings;
 use crate::fights::{at_rest, Fights, Health};
 use crate::floating::Drift;
@@ -12,9 +11,8 @@ use crate::view::{
 };
 use crate::voices::VoicePiece;
 use crate::walker::{fade, offset, Riding, Walker};
-use crate::Client;
 use ff_animals::{Gait, Rules};
-use ff_api::{ApprenticeDoes, Box3, EntityId, Ground, PlayerCommand, PlayerId, SiteId, Stack, TeamId};
+use ff_api::{Box3, EntityId, Ground, PlayerCommand, PlayerId, SiteId, Stack, TeamId};
 use ff_base::{Pos, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_building::{Built, Shape};
 use ff_combat::Fighter;
@@ -964,12 +962,8 @@ impl Online {
                     if !view.in_the_world(a.from) || !view.in_the_world(a.to) {
                         return self.impossible(view);
                     }
-                    let gathers = matches!(a.does, ApprenticeDoes::Gathers { .. });
-                    // At home it looks away from the frame of its stand, which is in the north of it.
-                    let home = view.stands_at(a.stand).filter(|(pos, _)| *pos == a.to);
-                    let ahead = home.map(|(pos, turn)| pos.plus(Pos::new(0, 0, -1000).quarter_turns(turn)));
-                    let at = gathers.then(|| Client::vein_beside(&view.land, a.to)).flatten().or(ahead);
-                    view.apprentices.insert(a.stand, Shown::next(before.remove(&a.stand), a, tick, at));
+                    let shown = view.shown_apprentice(before.remove(&a.stand), a, tick);
+                    view.apprentices.insert(a.stand, shown);
                 }
             }
             ServerMessage::Noises { list } => view.noises = list,

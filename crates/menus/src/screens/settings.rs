@@ -16,6 +16,8 @@ use std::collections::BTreeMap;
 struct Knob {
     name: &'static str,
     range: Option<Range>,
+    /// Chosen from the words that the engine passes in under this name.
+    list: Option<&'static str>,
 }
 
 struct Range {
@@ -27,7 +29,15 @@ struct Range {
 }
 
 const fn range(name: &'static str, low: f64, high: f64, step: f64, unit: &'static str) -> Knob {
-    Knob { name, range: Some(Range { low, high, step, unit }) }
+    Knob { name, range: Some(Range { low, high, step, unit }), list: None }
+}
+
+const fn on_off(name: &'static str) -> Knob {
+    Knob { name, range: None, list: None }
+}
+
+const fn choice(name: &'static str, list: &'static str) -> Knob {
+    Knob { name, range: None, list: Some(list) }
 }
 
 /// The headlines on the left with what stands under them.
@@ -37,7 +47,7 @@ const KNOBS: [(&str, &[Knob]); 3] = [
         &[
             range("view", 70.0, 120.0, 1.0, "settings.degrees"),
             range("mouse", 20.0, 400.0, 5.0, "settings.percent"),
-            Knob { name: "upside_down", range: None },
+            on_off("upside_down"),
         ],
     ),
     (
@@ -50,7 +60,10 @@ const KNOBS: [(&str, &[Knob]); 3] = [
             range("interface", 0.0, 100.0, 5.0, "settings.percent"),
             range("music", 0.0, 100.0, 5.0, "settings.percent"),
             range("voices", 0.0, 100.0, 5.0, "settings.percent"),
-            Knob { name: "voice_others", range: None },
+            on_off("voice_others"),
+            choice("speaker", "speakers"),
+            choice("microphone", "microphones"),
+            on_off("mic_test"),
             range("subtitles", 0.0, 1.0, 1.0, "settings.on_off"),
         ],
     ),
@@ -285,8 +298,13 @@ fn knob_group(ui: &mut Ui, kit: &Kit, group: &(&str, &[Knob]), values: &mut Map<
     kit.heading(ui, &kit.say(headline));
     ui.spacing_mut().item_spacing.y = 2.0;
     for knob in *knobs {
+        let list = knob.list.and_then(|name| values.get(name).cloned());
         let Some(now) = values.get_mut(knob.name) else { continue };
-        if turn(ui, kit, knob, now) {
+        let turned = match knob.list {
+            Some(_) => picture::chooser(ui, kit, knob.name, list.as_ref(), now),
+            None => turn(ui, kit, knob, now),
+        };
+        if turned {
             *next = Next::Want(Want::Set { what: knob.name.into(), to: now.clone() });
         }
     }
