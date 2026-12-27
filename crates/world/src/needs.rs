@@ -77,7 +77,7 @@ impl World {
     /// Once a second, in the own world.
     pub(crate) fn tick_needs(&mut self) {
         let visitors: BTreeSet<PlayerId> = self.hours.raids.visitors().map(|(player, ..)| player).collect();
-        let here = self.players.all().filter(|(id, p)| p.here && !visitors.contains(id));
+        let here = self.players.all().filter(|(id, p)| p.here && !visitors.contains(id) && !self.is_guest(*id));
         let here: Vec<PlayerId> = here.map(|(id, _)| id).collect();
         let busy = self.number("needs_busy_pct", 200) as u32;
         let low = self.number("needs_low_pct", 25) as u8;
@@ -105,7 +105,7 @@ impl World {
         let here = |id: &PlayerId| self.players.get(*id).is_some_and(|p| p.here);
         let starving: Vec<PlayerId> = self.starving().into_iter().filter(here).collect();
         for id in starving {
-            self.fights.sink(id, floor, seconds, self.step);
+            self.fights.sink(id, floor, seconds);
         }
     }
 
@@ -153,6 +153,8 @@ impl World {
                 food < below || water < below
             })
             .filter(|id| self.players.get(*id).is_some_and(|p| p.here))
+            // nobody eats lying struck down or with a weapon out
+            .filter(|id| !self.fights.has_fallen(*id) && !self.fights.is_armed(*id))
             .collect();
         if hungry.is_empty() {
             return;
@@ -196,8 +198,17 @@ impl World {
         let (food, water) = self.needs(player);
         let gives = |item: ItemId| {
             let f = self.content.fare(item)?;
-            // what goes over the brim doesn't count
-            let part = |gives: u8, has: u8| if has < below { gives.min(100 - has) } else { 0 };
+            // What goes over the brim doesn't count, and nobody is served a beer for the little food in it: the
+            // smaller side of a serving counts only when it is at least half of the larger.
+            let main = u16::from(f.food.max(f.water));
+            let part = |gives: u8, has: u8| {
+                let counts = has < below && u16::from(gives) * 2 >= main;
+                if counts {
+                    gives.min(100 - has)
+                } else {
+                    0
+                }
+            };
             let all = u16::from(part(f.food, food)) + u16::from(part(f.water, water));
             (all > 0).then_some(all)
         };

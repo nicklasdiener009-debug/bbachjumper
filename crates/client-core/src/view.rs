@@ -826,6 +826,11 @@ impl View {
         let under = |does: Does| self.kit.under.iter().find(|u| u.0 == does as u8).map_or(0, |u| u.1);
         let paced = (100 + under(Does::Haste).min(100)).saturating_sub(under(Does::Chill).min(80));
         knack.walk_pct = knack.walk_pct * paced / 100;
+        // hungry or thirsty, as the world counts it: the fight ahead of the server has to see the slow breath too
+        let number = |name: &str, or: i64| self.content.balance.get(name).map_or(or, |v| *v);
+        if i64::from(self.needs.0.min(self.needs.1)) < number("needs_low_pct", 25) {
+            knack.breath_pct = knack.breath_pct * number("needs_low_breath_pct", 70) as u32 / 100;
+        }
         knack
     }
 

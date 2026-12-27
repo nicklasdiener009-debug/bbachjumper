@@ -830,7 +830,10 @@ impl Online {
                 view.health = Health { life, parts, lies_until: lies, wounds };
                 view.walker.limp = Limp { pct: walk_pct.into(), runs };
             }
-            ServerMessage::Needs { food, water } => view.needs = (food, water),
+            ServerMessage::Needs { food, water } => {
+                view.needs = (food, water);
+                view.refit();
+            }
             ServerMessage::Gear { gear } => {
                 view.gear = gear;
                 self.fights.wear(gear);

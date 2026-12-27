@@ -1101,19 +1101,20 @@ impl Fights {
     }
 
     /// Hunger and thirst: a little life goes, but never below `floor` percent of the whole.
-    pub(crate) fn sink(&mut self, id: PlayerId, floor: u64, seconds: u64, step: u64) {
+    pub(crate) fn sink(&mut self, id: PlayerId, floor: u64, seconds: u64) {
         if self.fallen.contains_key(&id) {
             return;
         }
         let full = self.rules.life * 1000;
         let floor = full * floor as i64 / 100;
         let parts = || self.rules.health.iter().map(|h| h * 100).collect();
+        // hunger is no blow: `since` stays as it was, or 0 for somebody who was never struck
         let now = self.place(id).map(|(g, i)| {
             let f = &self.groups[g].fight.fighters[i];
-            Hurt { life: f.life, parts: f.health.to_vec(), since: step }
+            Hurt { life: f.life, parts: f.health.to_vec(), since: 0 }
         });
         let now = self.hurt.get(&id).cloned().or(now);
-        let now = now.unwrap_or_else(|| Hurt { life: full, parts: parts(), since: step });
+        let now = now.unwrap_or_else(|| Hurt { life: full, parts: parts(), since: 0 });
         if now.life > floor {
             let life = (now.life - (full - floor) / seconds as i64 - 1).max(floor);
             self.set_hurt(id, Hurt { life, ..now });

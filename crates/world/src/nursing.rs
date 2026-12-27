@@ -112,7 +112,7 @@ impl World {
             };
             let near = calm(by).zip(calm(now.mate)).is_some_and(|(a, b)| a.within(b, reach));
             let struck = self.fights.hurt(now.mate).is_none_or(|h| h.since != now.blows.1)
-                || self.fights.hurt(by).is_some_and(|h| now.blows.0 != Some(h.since));
+                || self.fights.hurt(by).is_some_and(|h| h.since != 0 && now.blows.0 != Some(h.since));
             if !near || struck {
                 self.stop_nursing(by);
             } else if now.until <= self.step {
