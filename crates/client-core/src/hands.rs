@@ -70,6 +70,10 @@ pub struct Hands {
     rests: f64,
     /// Seconds for which the key has been held at the great clock.
     turning: f64,
+    /// The tick in which the hand last struck at nothing, and with which tool.
+    pub(crate) swung: Option<(u64, Option<ItemId>)>,
+    /// The button went down where nothing is to be had, and still is.
+    strikes: bool,
 }
 
 /// What a look shows.
@@ -469,6 +473,15 @@ impl Client {
             let more = if would == Use::Loot { self.view.loot_near() } else { vec![] };
             let all = if more.is_empty() { vec![command] } else { more };
             all.into_iter().for_each(|c| _ = self.send(c));
+        }
+        // Where a click does nothing the hand strikes all the same, and again as long as the button is held.
+        let does = gather_click || bags.is_some() || shown.felt.iter().any(|f| matches!(f, Felt::Uses(_)));
+        if fingers.pressed & key::PLACE != 0 {
+            self.view.hands.strikes = !does;
+        }
+        self.view.hands.strikes &= empty && (fingers.held | fingers.pressed) & key::PLACE != 0;
+        if self.view.hands.strikes {
+            self.swing();
         }
         let use_would = if empty { would } else { Use::Nothing };
         // Something in hand that needs materials, and a look at an own chest: the key fetches them.
@@ -1390,11 +1403,14 @@ fn moved(view: &View, p: &Proposal, section: &Section, moving: &Moving) -> Plann
 /// What `command` would put into the bag.
 fn gathered(view: &View, command: Option<&PlayerCommand>) -> (Option<ItemId>, Option<ItemId>) {
     let Some(item) = command.and_then(|c| stands_there(view, c)) else { return (None, None) };
-    // a piece of gear of one's own counts like a tool in the bag
-    let own = |i| u32::from(view.pieces.iter().any(|p| p.item == i));
-    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum::<u32>() + own(i);
-    let by = view.content.by_hand(item, in_bag);
+    let by = view.content.by_hand(item, in_bag(view));
     (Some(by.item), by.lacks)
+}
+
+/// How many tools of a sort are at hand: a piece of gear of one's own counts like one in the bag.
+pub(crate) fn in_bag(view: &View) -> impl Fn(ItemId) -> u32 + '_ {
+    let own = |i| u32::from(view.pieces.iter().any(|p| p.item == i));
+    move |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum::<u32>() + own(i)
 }
 
 fn stands_there(view: &View, command: &PlayerCommand) -> Option<ItemId> {

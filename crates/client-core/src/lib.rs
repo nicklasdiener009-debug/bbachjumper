@@ -75,7 +75,7 @@ use ff_combat::{Gear, DEEP};
 use ff_content::{Amounts, Content, ItemId};
 use ff_factory::{Factory, Seen};
 pub use ff_hands::{name_of, named, tidy_name, LONGEST_NAME};
-use ff_protocol::ClientMessage;
+use ff_protocol::{ClientMessage, SWINGS_AT_NOTHING};
 use ff_protocol::Swing;
 use ff_terrain::{Flood, FloodRules, Map};
 use offline::Offline;
@@ -722,7 +722,29 @@ impl Client {
 
     /// The own body, already where the player wants it to be.
     pub fn me(&self) -> Me {
-        self.view.me()
+        let mut me = self.view.me();
+        // The own hand strikes at once, not when the server has told everybody.
+        if me.does.doing == (Doing::Swinging {}) {
+            (me.does.doing, me.does.in_hand) = (Doing::Idle {}, None);
+        }
+        let swing = self.view.hands.swung.filter(|(since, _)| self.moment().0 < since + Doing::Swinging {}.takes());
+        if let Some((since, tool)) = swing.filter(|_| me.does.doing == Doing::Idle {}) {
+            (me.does.doing, me.does.since, me.does.in_hand) = (Doing::Swinging {}, since, tool);
+        }
+        me
+    }
+
+    /// Strikes at nothing, with the best tool of the bag or the bare fist. The server is told for everybody else.
+    fn swing(&mut self) {
+        let now = self.moment().0;
+        let busy = self.view.hands.swung.is_some_and(|(since, _)| now < since + Doing::Swinging {}.takes());
+        let me = self.view.me();
+        let free = matches!(me.does.doing, Doing::Idle {} | Doing::Swinging {}) || me.does.doing.lasts().is_some();
+        if busy || !free || me.riding.is_some() || self.own_ladder().is_some() {
+            return;
+        }
+        self.view.hands.swung = Some((now, self.view.content.best_tool(hands::in_bag(&self.view))));
+        self.emote(SWINGS_AT_NOTHING);
     }
 
     /// The ladder that we hold on to.

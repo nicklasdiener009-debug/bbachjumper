@@ -243,7 +243,8 @@ enum {
     FF_UNSHEATHING = 30,
     FF_SHEATHING = 31,
     FF_WHISTLING = 32, /* calls a horse */
-    FF_SMITHING = 33
+    FF_SMITHING = 33,
+    FF_SWINGING = 34  /* strikes at nothing: with the tool `in_hand`, or the bare fist */
 };
 
 typedef struct FfMe {

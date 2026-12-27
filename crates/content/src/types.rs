@@ -701,6 +701,12 @@ impl Content {
         }
     }
 
+    /// What hands take up that strike at nothing: the best tool of the bag.
+    pub fn best_tool(&self, in_bag: impl Fn(ItemId) -> u32) -> Option<ItemId> {
+        let tools = self.items.iter().enumerate().filter_map(|(n, i)| Some((ItemId(n as u16), i.tool?)));
+        tools.filter(|(i, _)| in_bag(*i) > 0).max_by_key(|(i, t)| (t.level, t.pace_pct, i.0)).map(|(i, _)| i)
+    }
+
     pub fn trade(&self, trade: Trade) -> Option<&Knack> {
         self.trades.iter().find(|(t, _)| *t == trade).map(|(_, k)| k)
     }

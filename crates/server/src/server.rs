@@ -24,7 +24,7 @@ use ff_content::Content;
 use ff_net::{Channel, ConnectionId, Event, Fingerprint, Limits, Listener};
 use ff_protocol::{
     Answer, ClientMessage, Doing, End, JoinCode, Opening, ServerMessage, Stride, TeamCount, Token, ANY_TEAM, EMOTES,
-    LONGEST_WORLD_NAME, MOST_TEAMS_TOLD,
+    LONGEST_WORLD_NAME, MOST_TEAMS_TOLD, SWINGS_AT_NOTHING,
 };
 use ff_save::{Head, Recovery, State, Store};
 use ff_terrain::Map;
@@ -798,6 +798,11 @@ impl Server {
             ClientMessage::LookOver {} if guest.at.is_none() => self.overviews.ask(guest.team, id),
             ClientMessage::LookOver {} => {}
             ClientMessage::Hears { team, others } => guest.voice.hears(team, others),
+            // As often as a hand can: more would only begin the same movement anew.
+            ClientMessage::Emote { kind: SWINGS_AT_NOTHING } => {
+                let tool = place.game.world.best_tool(guest.player);
+                place.news.doings.swings(guest.player, tool, place.game.step());
+            }
             ClientMessage::Emote { kind } => {
                 let gesture = kind.checked_sub(1).and_then(|n| EMOTES.get(usize::from(n))).copied();
                 if gesture.is_none() || self.talk.entry(guest.name.clone()).or_default().may(now) {

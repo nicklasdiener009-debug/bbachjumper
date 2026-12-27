@@ -8,9 +8,18 @@ use ff_content::{ByHand, ItemId};
 
 impl World {
     pub(crate) fn by_hand(&self, player: PlayerId, item: ItemId) -> ByHand {
+        self.content.by_hand(item, |i| self.tools_in_bag(player, i))
+    }
+
+    fn tools_in_bag(&self, player: PlayerId, item: ItemId) -> u32 {
         let bag = self.players.get(player).map(|p| &p.bag);
-        let own = |i| u32::from(self.pieces(player).iter().any(|p| p.item == i));
-        self.content.by_hand(item, |i| bag.map_or(0, |b| b.count(i)) + own(i))
+        let own = self.pieces(player).iter().any(|p| p.item == item);
+        bag.map_or(0, |b| b.count(item)) + u32::from(own)
+    }
+
+    /// The tool that somebody takes up who strikes at nothing.
+    pub fn best_tool(&self, player: PlayerId) -> Option<ItemId> {
+        self.content.best_tool(|i| self.tools_in_bag(player, i))
     }
 
     /// The tool in the hands of somebody who gathers right now.

@@ -132,6 +132,17 @@ impl Doings {
         self.one(player).gesture = gesture.map(|g| (g, tick, g.lasts().map_or(u64::MAX, |ticks| tick + ticks)));
     }
 
+    /// They strike at nothing. Hands that are at something go on with that.
+    pub fn swings(&mut self, player: PlayerId, tool: Option<ItemId>, step: u64) {
+        let (one, swing) = (self.one(player), Doing::Swinging {});
+        let free = one.gathers.is_none() && one.act.is_none_or(|(doing, ..)| doing == swing);
+        if free {
+            one.again = one.act.is_some();
+            one.act = Some((swing, None, step / STEPS_PER_TICK + 1 + swing.takes()));
+            one.held = tool;
+        }
+    }
+
     /// What happened in the step that ended with `step`.
     pub fn heard(&mut self, events: &[(Audience, Event)], step: u64) {
         for (to, event) in events {
@@ -190,7 +201,10 @@ impl Doings {
             let (doing, at) = if !body.here {
                 (Doing::Idle {}, None)
             } else if let Some((doing, at, _)) = one.act {
-                if doing != (Doing::Eating {}) {
+                if doing == (Doing::Swinging {}) {
+                    in_hand = one.held;
+                    (doing, at)
+                } else if doing != (Doing::Eating {}) {
                     (doing, at)
                 } else {
                     in_hand = one.held;
