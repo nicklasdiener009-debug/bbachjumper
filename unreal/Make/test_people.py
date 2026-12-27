@@ -323,6 +323,8 @@ class People(unittest.TestCase):
         self.assertLess(got["hips"], 0.001)
         self.assertGreater(got["soles"], 0.0, "the feet go through the boat")
         self.assertGreater(got["knees"], 0.5, "the legs are not bent")
+        self.assertLessEqual(got["pulls"], 0.0, "a blade goes forward in the water")
+        self.assertGreater(got["wet"], 0.2, "the blades are hardly ever in the water")
 
     def test_the_own_hands_wait_in_the_picture(self):
         for rate in (30, 144):
