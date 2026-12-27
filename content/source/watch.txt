@@ -6,6 +6,12 @@
 fill_* | fill | An empty barrel rolls under the spout, the liquid runs in, a lid is knocked on and the full barrel rolls out.
 empty_* | fill | A full barrel rolls in and tips, the liquid runs off into the pipe and the empty barrel rolls on.
 ## stage 1
+stick | cut | A log is split along its grain, again and again, until only straight sticks are left.
+loose_stone | hammer | A hammer drops on a block and it bursts into fist-sized stones.
+stone_axe | fit | A split stone is set into a forked stick and bound tight.
+stone_pick | fit | A long pointed stone is laid across a stick and bound tight.
+iron_axe | hammer | Bars are beaten into a broad blade, and a wooden handle is driven through its eye.
+iron_pick | hammer | Bars are drawn out to two points, and a wooden handle is driven through the middle.
 iron_bar | melt | Red ore is tipped into the fire, glowing iron runs into the mould and two dull red bars slide out.
 copper_bar | melt | Green ore is tipped into the fire, orange copper runs into the mould and warm bars slide out.
 plank | saw | A log is pushed through the swinging saw and falls apart into planks.
@@ -87,6 +93,8 @@ alt_iron_toothed_cog | fit | Planks are joined into a round, and bent iron strap
 alt_nailed_frame | fit | Beams are laid in a square, and long nails are hammered through the corners.
 alt_riveted_fitting | fit | Straps are crossed, small rolls of copper are pushed through and hammered to rivets.
 ## stage 2
+steel_axe | hammer | Steel is beaten into a thin wide blade, ground bright and set on its handle.
+steel_pick | hammer | Steel is drawn out to two hard points and wedged onto its handle.
 coke | bake | Coal glows behind closed doors, tar drips into the pipe below and grey coke is pushed out.
 pitch | stir | Tar bubbles in the vat until it is thick, and black lumps are ladled out.
 pig_iron | melt | Ore, coke and pale stone go in at the top, white-hot iron runs out below and slag flows off the side.

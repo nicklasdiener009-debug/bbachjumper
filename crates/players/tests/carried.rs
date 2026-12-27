@@ -19,12 +19,12 @@ fn a_carried_player_is_where_it_says_and_walks_on_from_there() {
     p.set_input(ben, input).unwrap();
     for z in 0..60 {
         let there = Pos::new(9000, 700, z * 200);
-        p.step(&c, &BTreeMap::from([(ann, there)]), &Slope(0), &(), &|_, _| 100);
+        p.step(&c, &BTreeMap::from([(ann, there)]), &Slope(0), &(), &|_, _, _| 100);
         assert_eq!((p.get(ann).unwrap().pos, p.motion(ann)), (there, Some(Motion::default())));
     }
     assert!(p.get(ben).unwrap().pos.z > 3000);
     p.carry_to(ann, Pos::new(9000, 0, 0));
-    p.step(&c, &BTreeMap::new(), &Slope(0), &(), &|_, _| 100);
+    p.step(&c, &BTreeMap::new(), &Slope(0), &(), &|_, _, _| 100);
     let pos = p.get(ann).unwrap().pos;
     assert!(pos.y > 0 && (1..200).contains(&pos.z), "{pos:?}");
 }

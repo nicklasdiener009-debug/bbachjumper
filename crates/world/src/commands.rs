@@ -1,6 +1,7 @@
 //! What commands do. Each one checks everything first and only then changes anything, so a
 //! refused command leaves no trace.
 
+use crate::apprentice::Chore;
 use crate::watch::WINDING_KEY;
 use crate::{stacks, World};
 use ff_api::{
@@ -488,6 +489,9 @@ impl World {
             PlayerCommand::CallHorse {} => self.call_horse(who),
             PlayerCommand::Heel { hound } => self.heel(who, hound),
             PlayerCommand::Sluice { dam, held } => self.set_sluice(who, dam, held),
+            PlayerCommand::Teach { stand, on } => self.teach(who, stand, on),
+            PlayerCommand::Wind { stand, spring } => self.wind(who, stand, spring),
+            PlayerCommand::PickUpFind { at } => self.pick_up_find(who, at),
             PlayerCommand::SetRoute { route, ref stops } => self.set_route(who, route, stops),
             PlayerCommand::AssignCart { route, kind } => self.assign_cart(who, route, kind),
             PlayerCommand::OfferTrade { yard, offer } => self.offer_trade(who, yard, offer),
@@ -512,7 +516,7 @@ impl World {
             return Err(Refusal::TooFar {});
         }
         let item = self.content.resource(ore.resource).ok_or(Refusal::NoSuchThing {})?.item;
-        self.gather(who, item)?;
+        self.gather(who, self.by_hand(who.id, item).item)?;
         self.chops(who.id, None);
         Ok(())
     }
@@ -522,8 +526,10 @@ impl World {
         if !who.pos.within(at, HAND_REACH_MM) {
             return Err(Refusal::TooFar {});
         }
-        self.gather(who, item)?;
-        self.chops(who.id, Some(at));
+        // Breaking off sticks takes nothing from the tree.
+        let gets = self.by_hand(who.id, item).item;
+        self.gather(who, gets)?;
+        self.chops(who.id, (gets == item).then_some(at));
         Ok(())
     }
 
@@ -564,6 +570,9 @@ impl World {
         self.may_work_vein(who.team, kind, pos)?;
         if !self.map.has_its_river(&content, kind, pos) {
             return Err(Refusal::NotPossibleHere {});
+        }
+        if !self.room_for_apprentice(who.team, kind, raised) {
+            return Err(Refusal::NoRoom {});
         }
         if self.dam_too_near(kind, pos, raised) {
             return Err(Refusal::NoRoom {});
@@ -983,6 +992,7 @@ impl World {
             costs.extend(self.wound_with(entity).map(|key| (key, 1)));
         }
         let mut inside = self.fitted_into(going);
+        inside.extend(going.blocks.iter().flat_map(|e| self.in_apron(*e)));
         for (&floor, goods) in self.cellars.all.iter().filter(|(floor, _)| going.blocks.contains(floor)) {
             costs.extend(self.cellar_price(floor));
             inside.extend(goods.iter().map(|(&item, &amount)| Stack { item, amount }));
@@ -1013,6 +1023,7 @@ impl World {
             }
             self.building.remove(&content, entity);
             self.dams.forget(entity);
+            self.apprentices.remove(&entity);
             self.hours.raiders.broken.remove(&entity);
             self.watch_gone(entity);
             self.bedroll_gone(entity);
@@ -1281,6 +1292,7 @@ impl World {
         self.set_bag(who, bag);
         self.change(site, change);
         self.got(who, &[stack]);
+        self.shows(who.id, Chore::Take { entity, item: stack.item, amount: stack.amount });
         Ok(())
     }
 
@@ -1299,6 +1311,7 @@ impl World {
         self.signs_from_bag(who, Some(entity), stack.item, stack.amount);
         self.set_bag(who, bag);
         self.change(site, change);
+        self.shows(who.id, Chore::Put { entity, item: stack.item, amount: stack.amount });
         Ok(())
     }
 

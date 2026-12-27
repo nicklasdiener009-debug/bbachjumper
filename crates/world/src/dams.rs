@@ -89,7 +89,7 @@ pub struct DamView {
 }
 
 impl World {
-    fn structure_of(&self, name: &str) -> Option<StructureId> {
+    pub(crate) fn structure_of(&self, name: &str) -> Option<StructureId> {
         self.content.structures.iter().position(|s| s.id == name).map(|n| StructureId(n as u16))
     }
 

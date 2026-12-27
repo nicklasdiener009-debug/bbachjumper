@@ -56,8 +56,8 @@ def hurried(folder):
             entry["gives"]["transports"] = ["shaft_1", "belt_1"]
 
     def at_once(entry):
-        """Raising has tests of its own: here a wish that counts once must build once."""
-        if entry["id"] == "raise_by_hand":
+        """Raising and tools have tests of their own: here a wish that counts once must build once."""
+        if entry["id"] in ("raise_by_hand", "tools_needed"):
             entry["value"] = 0
 
     change("machines", cheap)

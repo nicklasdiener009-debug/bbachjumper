@@ -9,6 +9,7 @@
 //! and to film. Its walking, building and machines are the real ones; its bag never gets
 //! empty and nothing is locked.
 
+mod apprentices;
 #[doc(hidden)]
 pub mod c;
 mod catalogue;
@@ -45,9 +46,9 @@ pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Run, Section, Setting, Unread,
 };
 pub use ff_protocol::{
-    BodyNews, CallSeen, DamSeen, DamTouch, Delivery, Doing, FindSeen, MarkSeen, MarketGood, MarketNews, Mate, Moving,
-    Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, RaidTaker, SignSeen, SignSold, SpiderSeen, SwordDoing,
-    TeamNews, TeamShare, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M,
+    ApprenticeSeen, BodyNews, CallSeen, DamSeen, DamTouch, Delivery, Doing, FindSeen, MarkSeen, MarketGood, MarketNews,
+    Mate, Moving, Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, RaidTaker, SignSeen, SignSold, SpiderSeen,
+    SwordDoing, TeamNews, TeamShare, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M,
 };
 pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
@@ -933,6 +934,13 @@ impl Client {
     pub fn dam_most(&self) -> u8 {
         self.view.dam_most()
     }
+    /// The clockwork apprentice of this stand.
+    pub fn apprentice(&self, stand: EntityId) -> Option<&ApprenticeSeen> {
+        self.view.apprentices.get(&stand).map(|a| &a.now)
+    }
+    pub fn is_apprentice_stand(&self, entity: EntityId) -> bool {
+        self.view.is_apprentice_stand(entity)
+    }
     /// Whether this is a Mill Dam.
     pub fn is_dam(&self, entity: EntityId) -> bool {
         self.view.is_dam(entity)
@@ -1414,5 +1422,6 @@ impl Client {
     }
 }
 
+pub use apprentices::{Walking, APPRENTICES};
 /// Which machines are yards, and for which vehicles.
 pub use ff_animals::carts;
