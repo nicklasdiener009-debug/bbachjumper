@@ -74,6 +74,15 @@ namespace FFPerson
 	/// went along would not see it. Down to the ground they go part of the way.
 	constexpr float EyesGo(Does What) { return What == Does::Stooping ? 0.5f : 0.f; }
 
+	/// Work with movements of its own for the own eyes, `PersonPose::WorkSeen`: there no arm is lifted into the picture.
+	constexpr bool SeenAtWork(Does What)
+	{
+		return What == Does::Gathering || What == Does::Crafting || What == Does::Chopping || What == Does::Mining || What == Does::Stooping;
+	}
+
+	/// Whether the thing of an act is in the hand already, and still: who stoops takes it up and puts it into the bag.
+	constexpr bool HoldsYet(Does What, double For) { return What != Does::Stooping || (For > 0.56 && For < 1.34); }
+
 	/// What the right hand holds for its work.
 	enum class HandTool : uint8_t { None, Hammer, Axe, Pick, Bread, Mug, Roll, Many };
 

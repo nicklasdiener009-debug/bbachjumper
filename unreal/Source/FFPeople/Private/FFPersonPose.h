@@ -169,6 +169,7 @@ namespace FFPerson
 		void Wield();
 		void Unsheathe();
 		void Strike(float Time);
+		void WorkSeen(float Time);
 		bool Swings() const;
 		void Swung();
 		void OffTheFace();
@@ -215,6 +216,9 @@ namespace FFPerson
 		float Crouched = 0, Hang = 0;                     // how far somebody has gone down who crouches, and their free arms with them
 		bool bLeftStrikes = false;                   // the fist whose turn it is
 		float Struck = 60;                           // seconds since the last blow at nothing began
+		Does Seen_ = Does::Nothing;                  // the work that the own eyes see now
+		float SeenFor = 0, SinceSeen = 60;           // for how long that says it goes on, and seconds since it changed
+		std::vector<Place> ArmsAre[2], ArmsWere[2];  // the arms beside the own eyes: now, and before that change
 		float Afoot = 0;                             // seconds since they last sat in a saddle
 		float Reined = 0;                            // how far the hands have come to the reins
 		float Saddled = 0;                           // the height of the saddle that they last sat in

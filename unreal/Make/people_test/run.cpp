@@ -619,6 +619,7 @@ static int Owned(const Moves& M, float Rate)
 {
 	PersonPose Body(M, 3);
 	Seen S;
+	S.bOwn = true;
 	S.Seconds = 1 / Rate;
 	Ready Hands_;
 	float Low = 0, High = -90, Side = 0, Quick = 0, Arms = 0;
@@ -690,7 +691,34 @@ static int Owned(const Moves& M, float Rate)
 			Hits[bTool] = Hits[bTool] * 10 + Far;
 		}
 	}
-	std::printf("{\"low\": %f, \"high\": %f, \"side\": %f, \"quickest\": %f, \"arms\": %f, \"hammers\": %d, \"fists\": %d, \"tool\": %d, \"fast\": %f}\n", Low, High, Side, Quick, Arms, Hammers, Hits[0], Hits[1], Fast);
+	// All work with movements for the own eyes, one after the other: how much of it a hand is in the picture, and nothing jumps.
+	float Worst = 1, Work_ = 0;
+	for (const Does What : {Does::Gathering, Does::Nothing, Does::Chopping, Does::Mining, Does::Nothing, Does::Stooping, Does::Stooping, Does::Crafting, Does::Nothing})
+	{
+		S.What = What;
+		int All = 0, In_ = 0;
+		const float Lasts = What == Does::Nothing ? 1.f : What == Does::Stooping ? 0.9f : 3.4f;
+		for (S.For = 0; S.For < Lasts; S.For += S.Seconds)
+		{
+			Hands_.Go(S.Seconds, true, 0, 0, true, false, 0);
+			S.Own = Hands_;
+			Body.Step(S);
+			bool bSeen = false;
+			for (int K = 0; K < 2; ++K)
+			{
+				const Vec Hand = Body.Now[M.Arm[K][Wrist]].P - Body.Now[M.KeyBone[Head]].P - EyesAt;
+				if (S.For > 0) { Work_ = std::max(Work_, (Hand - Was[K]).Length() / S.Seconds); }
+				else { Work_ = std::max(Work_, (Hand - Was[K]).Length() * 60); }
+				Was[K] = Hand;
+				const Vec Palm = (Body.Now[M.Arm[K][Wrist]] * M.GripOf(K)).P - Body.Now[M.KeyBone[Head]].P - EyesAt;
+				bSeen |= Palm.Z > 0.1f && std::abs(Palm.X) < 0.7f * Palm.Z && std::abs(Palm.Y) < 0.42f * Palm.Z;
+			}
+			++All;
+			In_ += bSeen;
+		}
+		if (What != Does::Nothing) { Worst = std::min(Worst, float(In_) / float(All)); }
+	}
+	std::printf("{\"seen\": %f, \"work\": %f, \"low\": %f, \"high\": %f, \"side\": %f, \"quickest\": %f, \"arms\": %f, \"hammers\": %d, \"fists\": %d, \"tool\": %d, \"fast\": %f}\n", Worst, Work_, Low, High, Side, Quick, Arms, Hammers, Hits[0], Hits[1], Fast);
 	return 0;
 }
 
