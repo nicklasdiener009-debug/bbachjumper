@@ -123,6 +123,21 @@ impl World {
         &self.brews
     }
 
+    /// How a cloud is drawn: 0 smoke, 1 tar, 2 fire, 3 a powder burst, 4 frost, 5 the noise decoy.
+    pub fn cloud_look(&self, cloud: &Cloud) -> u8 {
+        let Some(sum) = sum_of(&self.content, &cloud.mix) else { return 0 };
+        let is = |word| has(&self.content, &sum, word);
+        match () {
+            _ if is("hot") => 2,
+            _ if is("cold") => 4,
+            _ if is("ringing") && is("hollow") => 5,
+            _ if is("smoky") => 0,
+            _ if is("sticky") => 1,
+            _ if is("sparking") => 3,
+            _ => 0,
+        }
+    }
+
     pub(super) fn brew_act(&mut self, who: Who, act: &BrewAct) -> Result<(), Refusal> {
         match act {
             BrewAct::Write { page, name, mix } => self.write_recipe(who, *page, name, mix.as_ref()),

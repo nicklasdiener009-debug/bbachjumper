@@ -124,6 +124,20 @@ def make_puffs(name, p, air, picture):
     puff = g.custom("puff", Corner=g.corner, Own=g.own, Wide=g.more, I=g.copy(), Time=g.shared("Time"), Wind=g.shared("Wind"),
                     **g.eye("Right", "Up"), **g.numbers({**p, "lives": looks.lives(p["seconds"])}, {
                         "Lives": "lives", "Mouth": "mouth", "Rise": "rise", "Small": "small", "Large": "large"}))
+    return puffed(g, puff, p, picture)
+
+
+def make_clouds(name, p, air, picture):
+    g = Effect("M_" + name, air, "TRANSLUCENT")
+    cloud = g.custom("cloud", Corner=g.corner, Own=g.own, Wide=g.more, I=g.copy(), Time=g.shared("Now"), Wind=g.shared("Wind"),
+                     **g.eye("Right", "Up"), **g.numbers({**p, "lives": looks.lives(p["seconds"])}, {
+                         "Lives": "lives", "Mouth": "mouth", "Rise": "rise", "Small": "small", "Large": "large",
+                         "Once": "once"}))
+    return puffed(g, cloud, p, picture)
+
+
+def puffed(g, puff, p, picture):
+    """The rest of a material of puffs, once it is known where they are."""
     g.put(puff)
     old, fade, side = (g.between((puff, pin)) for pin in ("Old", "Fade", "Side"))
     place = g.custom("puff_place", Corner=g.corner, Old=old, Side=side)
@@ -136,10 +150,21 @@ def make_puffs(name, p, air, picture):
     return g.done()
 
 
+def make_blazes(name, p, air, picture):
+    g = Effect("M_" + name, air, "ALPHA_COMPOSITE")
+    flame = g.custom("blaze", Corner=g.corner, Own=g.own, Ember=g.more, I=g.copy(), Time=g.shared("Now"), Wind=g.shared("Wind"),
+                     **g.eye("Right", "Up"), **g.numbers(p, {"Wide": "wide", "High": "high", "Mouth": "mouth"}))
+    return flaming(g, flame, p, picture)
+
+
 def make_flames(name, p, air, picture):
     g = Effect("M_" + name, air, "ALPHA_COMPOSITE")
     flame = g.custom("flame", Corner=g.corner, Own=g.own, Ember=g.more, I=g.copy(), Time=g.shared("Time"), Wind=g.shared("Wind"),
                      **g.eye("Right", "Up"), **g.numbers(p, {"Wide": "wide", "High": "high"}))
+    return flaming(g, flame, p, picture)
+
+
+def flaming(g, flame, p, picture):
     g.put(flame)
     moment, shine, side = (g.between((flame, pin)) for pin in ("Moment", "Shine", "Side"))
     heat = g.mask(g.film(picture, g.custom("flame_place", Corner=g.corner, Moment=moment, Side=side)), "r")
@@ -245,6 +270,8 @@ def make():
     black = bring_picture(os.path.join(MODELS, "effects/black.png"))
     materials = {name: make_puffs(name, p, air, smoke) for name, p in looks.PUFFS.items()}
     materials |= {name: make_flames(name, p, air, fire) for name, p in looks.FLAMES.items()}
+    materials |= {name: make_clouds(name, p, air, smoke) for name, p in looks.CLOUDS.items()}
+    materials |= {name: make_blazes(name, p, air, fire) for name, p in looks.BLAZES.items()}
     materials |= {name: make_sparks(name, p, air) for name, p in looks.SPARKS.items()}
     materials |= {name: make_falling(name, p, air, black) for name, p in looks.AIR.items()}
     materials |= {name: make_ripples(name, p, air) for name, p in looks.WATER.items()}

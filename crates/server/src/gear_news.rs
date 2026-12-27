@@ -134,6 +134,7 @@ fn clouds_seen(world: &World, team: TeamId, sees: impl Fn(TeamId, Pos) -> bool) 
         state: c.state,
         until: c.until,
         radius_mm: c.radius,
+        look: world.cloud_look(c),
     });
     GearSight::Clouds { list: seen.collect() }
 }

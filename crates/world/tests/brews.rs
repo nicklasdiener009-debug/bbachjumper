@@ -175,6 +175,8 @@ fn a_cloud_acts_on_both_teams_and_ends() {
     assert_eq!(y.g.attempt(brew(BrewAct::Throw { piece: tag, yaw: 0, pitch: 0 })), Err(Refusal::Busy {}));
     let at = until_burst(&mut y.g);
     assert!(at.within(y.g.pos(), 8000), "{at:?} {:?}", y.g.pos());
+    // drawn as fire
+    assert_eq!(y.g.w.cloud_look(&y.g.w.brews().clouds[0]), 2);
     assert!(loaded(&y.g.w, &y.g.w.sections()).unwrap().sections() == y.g.w.sections());
     y.g.run(20 * STEPS_PER_SECOND as u32);
     assert!(y.g.w.brews().clouds.is_empty());

@@ -63,6 +63,8 @@ wire_struct! {
         pub until: u64,
         /// How far the cloud reaches.
         pub radius_mm: u32,
+        /// How it is drawn: 0 smoke, 1 tar, 2 fire, 3 a powder burst, 4 frost, 5 the noise decoy.
+        pub look: u8,
     }
 }
 

@@ -331,14 +331,17 @@ impl Swords {
         };
         self.spells = self.marks.iter().map(spell).collect();
         // Flasks: one that flies is drawn as a shaft, what lies or has burst as a mark as wide as it reaches.
+        // Of a mark `by` says how the cloud looks, and 6 that the flask still lies unbroken.
         let at = |p: ff_base::Pos| metres([p.x.into(), p.y.into(), p.z.into()]);
         for c in &view.kit.clouds {
             if c.state == 0 && c.speed != Default::default() {
                 let way = [c.speed.x, c.speed.y, c.speed.z].map(f64::from);
                 self.arrows.push(FfArrow { by: 0, reserved: 0, at: at(c.at), way: metres(way) });
             } else {
-                let radius = if c.state == 2 { c.radius_mm as f32 / 1000.0 } else { 0.25 };
-                self.spells.push(FfSpell { by: 0, spell: 3, at: at(c.at), radius, left: 0.0 });
+                let burst = c.state == 2;
+                let radius = if burst { c.radius_mm as f32 / 1000.0 } else { 0.25 };
+                let look = if burst { u32::from(c.look) } else { 6 };
+                self.spells.push(FfSpell { by: look, spell: 3, at: at(c.at), radius, left: 0.0 });
             }
         }
         (f.arrows, f.arrow_count) = (self.arrows.as_ptr(), self.arrows.len());

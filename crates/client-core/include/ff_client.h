@@ -547,7 +547,7 @@ typedef struct FfArrow {
 
 /* The mark of a spell that has not burst yet. */
 typedef struct FfSpell {
-    uint32_t by;
+    uint32_t by;    /* of a flask: 0 to 5 how its cloud looks (smoke, tar, fire, blast, frost, decoy), 6 it lies unbroken */
     uint32_t spell; /* 0 gale, 1 frost, 2 ember, 3 a flask that lies or has burst */
     FfPoint at;     /* the middle of the mark */
     float radius;   /* in metres */
