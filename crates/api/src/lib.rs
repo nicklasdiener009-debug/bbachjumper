@@ -471,6 +471,10 @@ mod tests {
             ),
             (Event::Heard { level: 2, metres: 600 }, &[116, 2, 216, 4]),
             (Event::Felled { by, pos: Pos::new(1, 0, -1), turn: 64 }, &[103, 4, 2, 0, 1, 64]),
+            (
+                Event::Falls { pos: Pos::new(1, 0, -1), to: Pos::new(2, 0, 1), rocks: true, seconds: 20 },
+                &[130, 2, 0, 1, 4, 0, 2, 1, 20],
+            ),
             (Event::FindForetold { kind: 1, pos: Pos::new(1, -1, 2) }, &[64, 1, 2, 1, 4]),
             (Event::FindFell { kind: 1, pos: Pos::new(1, -1, 2) }, &[65, 1, 2, 1, 4]),
             (Event::FindOpened { kind: 1, pos: Pos::new(1, -1, 2), team: TeamId(3) }, &[66, 1, 2, 1, 4, 3]),
@@ -484,7 +488,7 @@ mod tests {
             (Event::CallAnswered { kind: 1, team: TeamId(3) }, &[82, 1, 3]),
             (Event::CallOver { kind: 1 }, &[83, 1]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (113, 116), (119, 124), (126, 128)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (113, 116), (119, 124), (126, 128), (130, 130)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);
@@ -553,6 +557,7 @@ mod tests {
             ),
             (SiteChange::SetSpeed { entity, speed: 250 }, &[11, 172, 2, 250, 1]),
             (SiteChange::ResetPin { entity }, &[12, 172, 2]),
+            (SiteChange::BreakPin { entity }, &[35, 172, 2]),
             (SiteChange::Online { team: TeamId(3), online: true }, &[13, 3, 1]),
             (
                 SiteChange::SetFilter {
@@ -588,7 +593,7 @@ mod tests {
                 &[21, 172, 2, 4, 5, 0, 1, 6, 7, 8, 9],
             ),
         ]);
-        tags_with::<SiteChange>(23, &[(28, 32)]);
+        tags_with::<SiteChange>(23, &[(28, 32), (35, 35)]);
         tags::<Filter>(6);
     }
 

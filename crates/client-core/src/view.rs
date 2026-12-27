@@ -352,6 +352,14 @@ pub struct Parcel {
     pub items: Vec<(ItemId, u32)>,
 }
 
+/// Rocks that come down a chute: from where, how far, and the tick at which the first begin to run.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Rockfall {
+    pub top: Pos,
+    pub to: Pos,
+    pub begins: u64,
+}
+
 pub struct View {
     pub content: Arc<Content>,
     pub land: Arc<Map>,
@@ -450,6 +458,8 @@ pub struct View {
     pub fallen: BTreeMap<(i32, i32, i32), u8>,
     /// Their feet.
     pub felled: Felled,
+    /// Rocks that come down near by, or lie there since a moment ago.
+    pub rockfalls: Vec<Rockfall>,
     /// What the wall stores of the own team feed and guard.
     pub wall_stores: Vec<WallStoreSeen>,
     /// What lies in the cellars of the own team, by the floor above. Of others nobody is told.
@@ -542,6 +552,7 @@ impl View {
             round: None,
             empty_chests: Vec::new(),
             fallen: BTreeMap::new(),
+            rockfalls: vec![],
             felled: Felled::new(),
             wall_stores: Vec::new(),
             cellars: BTreeMap::new(),
@@ -614,6 +625,7 @@ impl View {
     /// Nothing is known to be down any more.
     pub fn stand_again(&mut self) {
         self.fallen.clear();
+        self.rockfalls.clear();
         self.felled.clear();
     }
 

@@ -63,7 +63,12 @@ impl Woods {
         Cleared { map, felled: &self.felled }
     }
 
-    fn set(&mut self, foot: Foot, hurt: Option<Hurt>) {
+    /// Whether this one is down, and comes back at just this step.
+    pub fn went_down(&self, foot: &Foot, back: u64) -> bool {
+        self.hurt.get(foot).is_some_and(|h| h.down && h.back == back)
+    }
+
+    pub fn set(&mut self, foot: Foot, hurt: Option<Hurt>) {
         let down = hurt.is_some_and(|h| h.down);
         let changed = if down { self.felled.insert(foot) } else { self.felled.remove(&foot) };
         self.changes += u64::from(changed);
@@ -133,11 +138,7 @@ impl World {
         if taken < pieces {
             return;
         }
-        let there: Vec<PlayerId> = self.woods.at.iter().filter(|(_, f)| **f == foot).map(|(p, _)| *p).collect();
-        for one in there {
-            self.players.stop_mining(one);
-            self.woods.at.remove(&one);
-        }
+        self.stop_chopping(foot);
         self.events.push((Audience::Place { pos: at }, Event::Felled { by: player, pos: at, turn }));
         let more = u64::from(pieces) * self.number("felled_bonus_pct", 50) / 100;
         let content = Arc::clone(&self.content);
@@ -151,7 +152,16 @@ impl World {
         }
     }
 
-    fn back_at(&self) -> u64 {
+    /// Nobody goes on at what is down.
+    pub(crate) fn stop_chopping(&mut self, foot: Foot) {
+        let there: Vec<PlayerId> = self.woods.at.iter().filter(|(_, f)| **f == foot).map(|(p, _)| *p).collect();
+        for one in there {
+            self.players.stop_mining(one);
+            self.woods.at.remove(&one);
+        }
+    }
+
+    pub(crate) fn back_at(&self) -> u64 {
         self.step + self.number("felled_back_minutes", 90) * 60 * STEPS_PER_SECOND
     }
 
