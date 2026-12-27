@@ -786,6 +786,14 @@ impl View {
         })
     }
 
+    /// Where this block stands, and its quarter turns.
+    pub(crate) fn stands_at(&self, entity: EntityId) -> Option<(Pos, u8)> {
+        match self.building.get(entity)?.shape {
+            Shape::Block { pos, turn, .. } => Some((pos, turn)),
+            Shape::Line { .. } => None,
+        }
+    }
+
     /// The apprentice of an own stand in reach, if it was told.
     fn own_apprentice(&self, stand: EntityId) -> Result<Option<ApprenticeSeen>, Refusal> {
         self.touch(stand, HAND_REACH_MM)?;

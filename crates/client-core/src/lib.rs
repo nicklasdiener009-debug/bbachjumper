@@ -1355,5 +1355,6 @@ impl Client {
     }
 }
 
+pub use apprentices::{Walking, APPRENTICES};
 /// Which machines are yards, and for which vehicles.
 pub use ff_animals::carts;

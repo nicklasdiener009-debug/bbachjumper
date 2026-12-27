@@ -929,7 +929,10 @@ impl Online {
                         return self.impossible(view);
                     }
                     let gathers = matches!(a.does, ApprenticeDoes::Gathers { .. });
-                    let at = gathers.then(|| Client::vein_beside(&view.land, a.to)).flatten();
+                    // At home it looks away from the frame of its stand, which is in the north of it.
+                    let home = view.stands_at(a.stand).filter(|(pos, _)| *pos == a.to);
+                    let ahead = home.map(|(pos, turn)| pos.plus(Pos::new(0, 0, -1000).quarter_turns(turn)));
+                    let at = gathers.then(|| Client::vein_beside(&view.land, a.to)).flatten().or(ahead);
                     view.apprentices.insert(a.stand, Shown::next(before.remove(&a.stand), a, tick, at));
                 }
             }

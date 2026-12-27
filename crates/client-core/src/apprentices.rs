@@ -16,6 +16,8 @@ const ON_LAND_MM: f64 = 300.0;
 /// What comes too soon to be drawn waits so many ticks: about as long as the picture is behind.
 const BEHIND: u64 = 4;
 const KEPT: usize = 6;
+/// The floor of the model of a stand.
+const STAND_FLOOR_MM: f64 = 60.0;
 
 /// One apprentice, with what it did a moment ago, the oldest first.
 #[derive(Clone, Debug)]
@@ -34,6 +36,8 @@ pub struct Walking {
     pub look_up: f32,
     /// As the header counts it.
     pub doing: u32,
+    pub act: Doing,
+    pub walks: bool,
     pub since: u64,
     pub holds: Option<ItemId>,
 }
@@ -108,24 +112,30 @@ impl Client {
             if (feet[1] - land).abs() < ON_LAND_MM {
                 feet[1] = land;
             }
-            let doing = match a.does {
-                ApprenticeDoes::Handles {} => Doing::Handling {}.number().into(),
-                ApprenticeDoes::Crafts {} => Doing::Crafting {}.number().into(),
-                ApprenticeDoes::Gathers { .. } => match self.gathers_with(feet) {
-                    Gathers::Axe => 9,
-                    Gathers::Pick => 10,
-                    _ => Doing::Gathering {}.number().into(),
-                },
+            // At home it stands on the low floor of its stand.
+            if self.view.stands_at(a.stand).is_some_and(|(pos, _)| pos == a.to) && !walks(&a) {
+                feet[1] += STAND_FLOOR_MM;
+            }
+            let act = match a.does {
+                ApprenticeDoes::Handles {} => Doing::Handling {},
+                ApprenticeDoes::Crafts {} => Doing::Crafting {},
+                ApprenticeDoes::Gathers { .. } => Doing::Gathering {},
                 ApprenticeDoes::Lacks { .. }
                 | ApprenticeDoes::NoRoom { .. }
                 | ApprenticeDoes::Full { .. }
                 | ApprenticeDoes::Gone {}
-                | ApprenticeDoes::Blocked {} => Doing::ShakesHead {}.number().into(),
-                _ => 0,
+                | ApprenticeDoes::Blocked {} => Doing::ShakesHead {},
+                _ => Doing::Idle {},
+            };
+            let doing = match (act, a.does) {
+                (_, ApprenticeDoes::Gathers { .. }) if self.gathers_with(feet) == Gathers::Axe => 9,
+                (_, ApprenticeDoes::Gathers { .. }) if self.gathers_with(feet) == Gathers::Pick => 10,
+                _ => act.number().into(),
             };
             // Whoever has run down hangs their head.
+            let walks = walks(&a) && (a.since..a.until).contains(&tick);
             let look_up = if a.does == (ApprenticeDoes::RunDown {}) { -55.0 } else { 0.0 };
-            Walking { stand: a.stand, team: a.team, feet, turn, look_up, doing, since, holds: a.holds }
+            Walking { stand: a.stand, team: a.team, feet, turn, look_up, doing, act, walks, since, holds: a.holds }
         })
     }
 
