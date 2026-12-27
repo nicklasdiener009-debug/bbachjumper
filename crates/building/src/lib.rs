@@ -17,7 +17,7 @@ use ff_base::{Bad, Pos, Reader, Wire};
 use ff_content::{Amounts, Content, Flow, MachineId, Port, PortKind, Transport, TransportId, TransportKind};
 use grid::Grid;
 pub use marks::MARK_M;
-pub use outline::{is_raised, outline_space, outlines_clash, still_missing};
+pub use outline::{is_heavy, is_raised, outline_space, outlines_clash, still_missing};
 pub use patch::Patch;
 use patch::Patches;
 use record::Record;
@@ -1052,6 +1052,21 @@ impl Building {
         match &standing.built.shape {
             Shape::Block { .. } => standing.solid.as_ref().map(|s| s.whole.distance(from)),
             Shape::Line { points, .. } => line::distance(points, from),
+        }
+    }
+
+    /// How far a signal rope would have to reach between two things, one of which stands at one place and gives or
+    /// takes signals.
+    pub fn apart(&self, content: &Content, a: EntityId, b: EntityId) -> Option<u64> {
+        let hangs = |e: EntityId| match self.all.get(&e)?.built.shape {
+            Shape::Block { kind: BuildKind::Junction { id }, pos, .. } => {
+                content.transport(id).filter(|t| t.kind.is_signal()).map(|_| pos)
+            }
+            _ => None,
+        };
+        match hangs(a) {
+            Some(pos) => self.distance(content, b, pos),
+            None => self.distance(content, a, hangs(b)?),
         }
     }
 

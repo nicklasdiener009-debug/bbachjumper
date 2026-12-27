@@ -343,3 +343,11 @@ fn a_survey_map_shows_places_nobody_has_been_to() {
     assert_eq!(shown, all);
     assert_eq!(w.team_marks(TeamId(0)).unwrap().found.len(), all);
 }
+
+#[test]
+fn a_mate_can_be_treated_in_a_round() {
+    let (mut w, [ada, _]) = round(7, ["settlement", "settlement"], |_, _| true);
+    let command = PlayerCommand::TreatMate { mate: PlayerId(99) };
+    // Not "not possible here": the command gets as far as looking for the mate.
+    assert_eq!(w.apply(&Command::Player { player: ada, command }).map(|_| ()), Err(Refusal::NoSuchThing {}));
+}

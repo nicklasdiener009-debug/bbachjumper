@@ -1,0 +1,17 @@
+{
+	"deals.title": "Trade face to face",
+	"deals.nobody": "Stand at a Market Hall together with a player of another team.",
+	"deals.give": "You give",
+	"deals.gets": "{name} gives",
+	"deals.nothing": "Nothing yet",
+	"deals.bag": "Your bag",
+	"deals.add": "Add {item}",
+	"deals.take_back": "Take back {item}",
+	"deals.by_one": "Adding 1 each time",
+	"deals.by_ten": "Adding 10 each time",
+	"deals.agreed": "You agree. Waiting for {name}.",
+	"deals.they_agreed": "{name} agrees. Look well before you do.",
+	"deals.rule": "Any change takes back both agreements. Walking away calls it off.",
+	"deals.agree": "Agree and swap",
+	"deals.end": "Call off"
+}

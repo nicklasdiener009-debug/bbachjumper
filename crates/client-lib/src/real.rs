@@ -8,6 +8,7 @@ use crate::fallen;
 use crate::host::{Host, Open};
 use crate::raid;
 use crate::shelf::Shelf;
+use crate::signals;
 use crate::village;
 use crate::{glance, signs, spider};
 use ff_api::{Barter, BuildKind, EntityId, Filter, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId, Stack};
@@ -22,6 +23,7 @@ use ff_content::{
 };
 use ff_menus::relief::{Shape as Relief, Spot};
 use ff_menus::Door;
+use ff_protocol::wound;
 use ff_screens::start::{clean, Invitation};
 use ff_screens::{map, Catalogue, Deeds, Files, Game, Screens, Setup, Standing};
 use serde_json::{json, Value};
@@ -101,6 +103,9 @@ impl Door for Real<'_> {
         if question["ask"] == "glance" {
             return glance::glance(self.client);
         }
+        if question["ask"] == "overview" {
+            return glance::overview(self.client);
+        }
         if question["ask"] == "village" {
             return entity(question).map_or(Value::Null, |e| village::answer(self.client, e));
         }
@@ -122,6 +127,9 @@ impl Door for Real<'_> {
             }
             if let Some(pump) = entity(question).and_then(|e| pump(self.client, e)) {
                 return pump;
+            }
+            if let Some(signal) = entity(question).and_then(|e| signals::answer(self.client, e)) {
+                return signal;
             }
         }
         let mut screens = self.known.screens.borrow_mut();
@@ -786,7 +794,14 @@ fn around(client: &Client) -> map::Around {
             way: vec![],
         })
     });
+    let at_home = client.land().great_clock().is_some();
+    let shares = client.progress().great_shares.iter().filter(|s| at_home && s.built > 0);
+    let clocks = shares.map(|s| {
+        let home = client.land().start(s.team);
+        map::TeamClock { x: metres(home.x), z: metres(home.z), built: s.built, own: s.team == client.team() }
+    });
     map::Around {
+        clocks: clocks.collect(),
         me: somebody("", me.feet[0], me.feet[2], me.turn),
         team: team.collect(),
         points: client.points().iter().map(|p| somebody(&p.name, p.pos.x.into(), p.pos.z.into(), 0)).collect(),
@@ -893,19 +908,43 @@ const BODY: [&str; ff_protocol::PARTS] = ["head", "chest", "stomach", "left_arm"
 /// The first arm.
 const LIMBS_FROM: usize = 3;
 
+/// Wounds by the names of the screens.
+const WOUNDS: [(u8, &str); 6] = [
+    (wound::BLEEDS, "bleeding"),
+    (wound::BLEEDS_HEAVILY, "heavy_bleeding"),
+    (wound::BROKEN, "broken"),
+    (wound::SPLINTED, "splinted"),
+    (wound::LIMPS, "limping"),
+    (wound::DIZZY, "dizzy"),
+];
+
+/// The wounds that this treatment ends.
+fn cures(t: &ff_content::Treatment) -> Vec<&'static str> {
+    let all = [
+        (t.stops > 0, "bleeding"),
+        (t.stops > 1, "heavy_bleeding"),
+        (t.sets_bone, "broken"),
+        (t.numbs_s > 0, "limping"),
+    ];
+    all.into_iter().filter(|(does, _)| *does).map(|(_, wound)| wound).collect()
+}
+
 /// How the player is, and what treatments can do.
 fn body(game: &mut Game, client: &Client) {
     let (content, health) = (client.content(), client.health());
     let name = |item: ItemId| content.item(item).map(|i| i.id.clone()).unwrap_or_default();
-    let part = |(id, health): (&&str, &u8)| ff_screens::BodyPart {
+    let part = |((id, part), wounds): ((&&str, &u8), &u8)| ff_screens::BodyPart {
         id: (*id).to_owned(),
-        health: (*health).into(),
+        health: (*part).into(),
         most: 100.0,
+        wounds: WOUNDS.iter().filter(|(bit, _)| wounds & bit > 0).map(|(_, name)| (*name).to_owned()).collect(),
         ..Default::default()
     };
-    game.body = BODY.iter().zip(&health.parts).map(part).collect();
+    game.body = BODY.iter().zip(&health.parts).zip(&health.wounds).map(part).collect();
     game.life = Some(health.life.into());
-    game.treating = client.treating().map(|(item, part, left_s)| ff_screens::Treating {
+    // At a mate's wound the player holds still as well.
+    let nursing = client.nursing().map(|(_, item, part, left_s)| (item, part, left_s));
+    game.treating = client.treating().or(nursing).map(|(item, part, left_s)| ff_screens::Treating {
         item: name(item),
         part: BODY.get(usize::from(part)).map(|p| (*p).to_owned()).unwrap_or_default(),
         left_s,
@@ -916,8 +955,9 @@ fn body(game: &mut Game, client: &Client) {
         life: t.life_pct.into(),
         most_pct: t.most_pct.into(),
         seconds: t.seconds.into(),
+        cures: cures(t).into_iter().map(str::to_owned).collect(),
+        leaves: if t.sets_bone { ["splinted".to_owned()].into() } else { BTreeSet::new() },
         parts: if t.limbs { BODY[LIMBS_FROM..].iter().map(|p| (*p).to_owned()).collect() } else { BTreeSet::new() },
-        ..Default::default()
     };
     game.treatments = content.treatments.iter().map(treatment).collect();
 }
@@ -1063,6 +1103,30 @@ fn market(client: &Client) -> Option<EntityId> {
     near.min().map(|(_, entity)| entity)
 }
 
+/// Who of other teams stands at the same Market Hall, as the server tells it.
+fn deals(client: &Client) -> Vec<ff_screens::Deal> {
+    let lot = |l: &Option<Vec<(ItemId, u32)>>| {
+        let stack = |(item, n): &(ItemId, u32)| {
+            Some(ff_screens::Stack { item: client.content().item(*item)?.id.clone(), amount: *n })
+        };
+        l.as_ref().map(|l| l.iter().filter_map(stack).collect())
+    };
+    let one = |d: &ff_protocol::DealSeen| ff_screens::Deal {
+        with: d.with.0,
+        name: clean(&d.name, LONGEST_NAME),
+        mine: lot(&d.mine),
+        theirs: lot(&d.theirs),
+        their_number: d.their_number,
+        agreed: d.agreed,
+        they_agreed: d.they_agreed,
+    };
+    client.deals().iter().map(one).collect()
+}
+
+fn deal_with(wish: &Value) -> Result<PlayerId, &'static str> {
+    wish["with"].as_u64().and_then(|n| u32::try_from(n).ok()).map(PlayerId).ok_or("invalid")
+}
+
 fn contract(client: &Client) -> ff_screens::Contract {
     let Some(news) = &client.progress().order else { return Default::default() };
     let seconds = |tick: u64| tick.saturating_sub(client.moment().0) as f64 / ff_base::TICKS_PER_SECOND as f64;
@@ -1147,6 +1211,7 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     game.village_waits = team.village.most > 0 && team.village.goods.is_empty();
     game.raid = raid(client);
     game.contract = contract(client);
+    game.deals = deals(client);
     game.raid_report = client.raid_report().map(|r| raid_report(content, r));
     if question["ask"] == "body" {
         body(game, client);
@@ -1521,7 +1586,15 @@ fn sorter(client: &Client, entity: EntityId) -> Option<Value> {
             json!({"port": port, "rule": rule, "items": items})
         })
         .collect();
-    // What the team's machines can make or dig by now, and what is carried.
+    let choices = nameable(client);
+    Some(json!({"machine": gate.id, "sorter": {"exits": exits, "choices": choices, "most": gate.rules_per_exit}}))
+}
+
+/// The goods that a sorter or watcher can name: what the team's machines can make or dig by now, and what is
+/// carried.
+pub(crate) fn nameable(client: &Client) -> Vec<&str> {
+    let content = client.content();
+    let name = |i: &ItemId| content.item(*i).map_or("", |i| i.id.as_str());
     let unlocked = client.unlocks();
     let mut can: BTreeSet<ItemId> = client.bag().into_keys().collect();
     for unlock in unlocked.iter().filter_map(|u| content.unlock(*u)) {
@@ -1534,8 +1607,7 @@ fn sorter(client: &Client, entity: EntityId) -> Option<Value> {
     let carried = client.bag();
     let mut choices: Vec<ItemId> = can.into_iter().filter(solid).collect();
     choices.sort_by_key(|i| (!carried.contains_key(i), name(i)));
-    let choices: Vec<&str> = choices.iter().map(name).collect();
-    Some(json!({"machine": gate.id, "sorter": {"exits": exits, "choices": choices, "most": gate.rules_per_exit}}))
+    choices.iter().map(name).collect()
 }
 
 /// The cart rounds that stop at this yard, the other yards of its kind, and the carts it can build.
@@ -1750,8 +1822,28 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
                 amount: u32::try_from(amount).map_err(|_| "invalid")?,
             }
         }
+        "deal_offer" => {
+            let stack = |s: &Value| {
+                let id = content.find_item(s["item"].as_str()?)?;
+                Some((id, u32::try_from(s["amount"].as_u64()?).ok()?))
+            };
+            let goods = wish["goods"].as_array().ok_or("invalid")?.iter().map(stack).collect::<Option<_>>();
+            PlayerCommand::DealOffer { with: deal_with(wish)?, goods: goods.ok_or("invalid")? }
+        }
+        // Takes what was on the screen: the number that stood there, not the one of now.
+        "deal_agree" => {
+            let with = deal_with(wish)?;
+            let agree = PlayerCommand::DealAgree { with, seen: wish["seen"].as_u64().ok_or("invalid")? };
+            // Whoever only takes has to lay out an empty lot first.
+            if client.deals().iter().any(|d| d.with == with && d.mine.is_none()) {
+                return Ok(vec![PlayerCommand::DealOffer { with, goods: Default::default() }, agree]);
+            }
+            agree
+        }
+        "deal_end" => PlayerCommand::DealEnd { with: deal_with(wish)? },
         "reset_pin" => PlayerCommand::ResetPin { entity: entity()? },
         "set_rank" => PlayerCommand::SetRank { entity: entity()?, rank: wish["rank"].as_u64().ok_or("invalid")? as u8 },
+        "wire" | "set_signal" => signals::command(content, entity()?, wish).ok_or("invalid")?,
         "stop_crafting" => PlayerCommand::StopCrafting {},
         // Recipe and speed of another machine of the same kind, in one go.
         "set_like" => {

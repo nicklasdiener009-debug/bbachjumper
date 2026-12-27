@@ -28,6 +28,8 @@ const SLOT: f32 = 58.8;
 const HOTBAR: f32 = 68.0;
 /// The worst parts of the body that are named.
 const WOUNDS: usize = 3;
+/// A line that says what ends a wound.
+const NEED_TALL: f32 = 24.0;
 /// Through which lesson of the path the keys stay on the screen.
 const FIRST_LESSONS: f64 = 2.0;
 /// Seconds that the leaf of an expedition stays, how many kinds it shows, and how wide each is.
@@ -115,6 +117,9 @@ impl Hud {
     pub fn show(&mut self, ui: &Ui, kit: &Kit, play: &Play, now: f64, wide: Option<f64>) {
         let p = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Background, Id::unique("hud")));
         let screen = ui.ctx().content_rect();
+        if self.dizzy() {
+            darkens(&p, screen);
+        }
         // Shade only where words stand: the foot, when something stands there.
         if play.slots.iter().any(|(_, id)| !id.is_empty()) {
             let b = screen.bottom();
@@ -163,7 +168,8 @@ impl Hud {
             let colour = if yes(&who["mate"]) { CALM } else { BONE };
             (text_of(&who["name"]).to_owned(), colour)
         });
-        let mut top = screen.center().y;
+        // what ends the wounds is told below
+        let mut top = screen.center().y - self.needed().len() as f32 * NEED_TALL;
         for (n, (name, colour)) in own.into_iter().chain(others).enumerate() {
             let left = screen.left() + 56.0;
             let at = pos2(left + 26.0, top);
@@ -715,6 +721,23 @@ impl Hud {
         }
     }
 
+    fn dizzy(&self) -> bool {
+        list(&self.body["parts"]).iter().any(|b| list(&b["wounds"]).iter().any(|w| w == "dizzy"))
+    }
+
+    /// Each kind of wound that waits for something, the worst first, with what ends it and how many of that are carried.
+    fn needed(&self) -> Vec<(&str, &str, f64)> {
+        let parts = list(&self.body["parts"]);
+        let ends = |wound: &'static str| {
+            let of = parts.iter().filter(move |b| list(&b["wounds"]).iter().any(|w| w == wound));
+            let can = of.flat_map(|b| list(&b["treatments"])).filter(|t| list(&t["cures"]).iter().any(|w| w == wound));
+            // of those that are carried any will do, and of the others the first
+            let best = can.reduce(|a, b| if num(&a["have"]) < 1.0 && num(&b["have"]) >= 1.0 { b } else { a })?;
+            Some((wound, text_of(&best["item"]), num(&best["have"])))
+        };
+        ["heavy_bleeding", "bleeding", "broken"].into_iter().filter_map(ends).collect()
+    }
+
     /// Says where it hurts, and only when it does.
     fn wounds(&self, p: &Painter, kit: &Kit, play: &Play, screen: Rect) {
         let share = |b: &Value| num(&b["health"]) / num(&b["most"]).max(1.0);
@@ -723,9 +746,14 @@ impl Hud {
         if hurt.is_empty() {
             return;
         }
-        hurt.sort_by(|a, b| share(a).total_cmp(&share(b)));
+        let open = |b: &Value| {
+            let has = |w: &Value| matches!(text_of(w), "heavy_bleeding" | "bleeding" | "broken");
+            list(&b["wounds"]).iter().any(has)
+        };
+        hurt.sort_by(|a, b| open(b).cmp(&open(a)).then(share(a).total_cmp(&share(b))));
         hurt.truncate(WOUNDS);
-        let tall = hurt.len() as f32 * 24.0 + 22.0;
+        let needed = self.needed();
+        let tall = hurt.len() as f32 * 24.0 + needed.len() as f32 * NEED_TALL + 22.0;
         // Above the number of life.
         let mut at = pos2(screen.left() + 56.0, screen.bottom() - 124.0 - tall);
         m::pool(kit, p, at + vec2(100.0, tall / 2.0), vec2(250.0, tall), 0.65);
@@ -739,17 +767,52 @@ impl Hud {
             let end = from + vec2(84.0 * part.clamp(0.0, 1.0), -1.0);
             m::line(p, from - vec2(0.0, 1.0), end, 4.0, colour, true);
             let mut x = 176.0;
-            for wound in list(&b["wounds"]) {
+            // a bone says already why its owner limps, and the head swims for all to see
+            let told = |w: &&Value| !matches!(text_of(w), "limping" | "dizzy");
+            for wound in list(&b["wounds"]).iter().filter(told) {
                 let on = Rect::from_min_size(at + vec2(x, 0.0), Vec2::splat(20.0));
                 kit.draw_icon(p, sign(text_of(wound)), on, Color32::WHITE);
                 x += 22.0;
             }
             at.y += 24.0;
         }
+        for (wound, item, have) in needed {
+            let key = if have >= 1.0 { "hud.wound.have" } else { "hud.wound.none" };
+            let gaps = [
+                ("wound", kit.say(&format!("health.wound.{wound}"))),
+                ("item", kit.words.name("item", item)),
+                ("n", kit.words.number(have, 0)),
+            ];
+            let words = kit.words.with(key, &gaps.each_ref().map(|(k, v)| (*k, v.as_str())));
+            let colour = if have >= 1.0 { BONE } else { BAD };
+            m::words(p, at, Align::Min, &words, SMALL, colour, Weight::Medium, true);
+            at.y += NEED_TALL;
+        }
         let key = play.keys.get("health").map_or("", String::as_str);
         let words = kit.words.with("hud.health", &[("key", key)]);
         m::words(p, at, Align::Min, &words, SMALL, DIM, Weight::Regular, true);
     }
+}
+
+/// A blow on the head: the edges of the sight go dark, the middle stays clear enough to fight on. Nothing moves here:
+/// the view itself sways, unless the player has turned that off.
+fn darkens(p: &Painter, screen: Rect) {
+    const ROUND: u32 = 40;
+    let mut mesh = egui::Mesh::default();
+    let rings = [(0.35, 0), (0.75, 110), (1.6, 215)];
+    for n in 0..ROUND {
+        let (sin, cos) = (n as f32 / ROUND as f32 * TAU).sin_cos();
+        for (far, dark) in rings {
+            let at = screen.center() + vec2(cos * screen.width(), sin * screen.height()) * 0.5 * far;
+            mesh.colored_vertex(at, Color32::from_black_alpha(dark));
+        }
+        for ring in 0..2 {
+            let (a, b) = (n * 3 + ring, (n + 1) % ROUND * 3 + ring);
+            mesh.add_triangle(a, a + 1, b);
+            mesh.add_triangle(b, a + 1, b + 1);
+        }
+    }
+    p.add(egui::Shape::mesh(mesh));
 }
 
 /// Words with the keys that they name.
@@ -933,7 +996,23 @@ fn clock(s: f64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{Map, Value};
+    use super::Hud;
+    use serde_json::{json, Map, Value};
+
+    #[test]
+    fn each_open_wound_names_what_ends_it() {
+        let cure = |item, have, of: &str| json!({"item": item, "have": have, "cures": [of]});
+        let chest = [cure("boiled_bandage", 0, "bleeding"), cure("linen_bandage", 2, "bleeding")];
+        let leg = [cure("poppy_brew", 1, "limping"), cure("splint", 0, "broken")];
+        let parts = json!([
+            {"id": "head", "wounds": ["dizzy"], "treatments": []},
+            {"id": "chest", "wounds": ["bleeding"], "treatments": chest},
+            {"id": "left_leg", "wounds": ["broken", "limping"], "treatments": leg},
+        ]);
+        let hud = Hud { body: json!({"parts": parts}), ..Hud::default() };
+        assert_eq!(hud.needed(), [("bleeding", "linen_bandage", 2.0), ("broken", "splint", 0.0)]);
+        assert!(hud.dizzy() && !Hud::default().dizzy());
+    }
 
     /// Every gap in a hint is one that `step` fills, and every key is one the settings know.
     #[test]

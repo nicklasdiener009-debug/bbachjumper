@@ -234,6 +234,7 @@ impl World {
         }
         self.left.insert(player, self.step);
         self.raider_is_gone(player);
+        self.watch_deals();
         self.events.push((Audience::World {}, Event::Left { player }));
         Ok(())
     }
@@ -262,6 +263,8 @@ impl World {
                 | Sheathe {}
                 | PlayerCommand::Equip { .. }
                 | PlayerCommand::Mend { .. }
+                | PlayerCommand::Treat { .. }
+                | PlayerCommand::TreatMate { .. }
                 | PlayerCommand::Arrange { entity: None, .. }
                 | PlayerCommand::SplitStack { .. }
                 | PlayerCommand::Forge { .. } => {}
@@ -323,7 +326,8 @@ impl World {
             | CancelSignUp {}
             | PlayerCommand::WakeAt { .. }
             | SetCrest { .. }
-            | SetLook { .. } => false,
+            | SetLook { .. }
+            | PlayerCommand::DealEnd { .. } => false,
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => false,
             // some skills are for whoever has a weapon in the hand
             Draw {} | Sheathe {} | PlayerCommand::UseSkill {} => self.fights.has_fallen(id),
@@ -396,6 +400,7 @@ impl World {
             PlayerCommand::SetSkill { skill, on } => self.set_skill(who, skill, on),
             PlayerCommand::UseSkill {} => self.use_skill(who),
             PlayerCommand::Treat { item, part } => self.treat(who, item, part),
+            PlayerCommand::TreatMate { mate } => self.treat_mate(who, mate),
             // Nor builds.
             // Nor rides, or nobody could catch them.
             PlayerCommand::Mount { .. } if self.hours.raids.carries(id).is_some() => Err(Refusal::Busy {}),
@@ -412,6 +417,10 @@ impl World {
             }
             PlayerCommand::SetSwitch { entity, on } => self.set(who, entity, SiteChange::SetSwitch { entity, on }),
             PlayerCommand::SetRank { entity, rank } => self.set(who, entity, SiteChange::SetRank { entity, rank }),
+            PlayerCommand::Wire { from, to, on } => self.wire(who, from, to, on),
+            PlayerCommand::SetSignal { entity, signal } => {
+                self.set(who, entity, SiteChange::SetSignal { entity, signal })
+            }
             PlayerCommand::Arrange { entity: Some(entity), ref order } => {
                 self.set(who, entity, SiteChange::Arrange { entity, order: order.clone() })
             }
@@ -452,6 +461,9 @@ impl World {
             PlayerCommand::KeepDrawing { clock, unlock } => self.keep_drawing(who, clock, unlock),
             PlayerCommand::Sell { market, item, amount } => self.sell(who, market, Stack { item, amount }),
             PlayerCommand::Buy { market, item, amount } => self.buy(who, market, Stack { item, amount }),
+            PlayerCommand::DealOffer { with, ref goods } => self.lay_out(who, with, goods),
+            PlayerCommand::DealAgree { with, seen } => self.agree(who, with, seen),
+            PlayerCommand::DealEnd { with } => self.call_off(id, with),
             PlayerCommand::AcceptOrder { market, item } => self.accept_order(who, market, item),
             PlayerCommand::AskVillage { store, item } => self.ask_village(who, store, item),
             PlayerCommand::DeliverOrder { market, item, amount } => {
@@ -504,7 +516,7 @@ impl World {
         self.mark_craft(id, command, built);
         self.practise_by(id, command);
         self.players.stop_mining(id);
-        if !matches!(command, PlayerCommand::Treat { .. }) {
+        if !matches!(command, PlayerCommand::Treat { .. } | PlayerCommand::TreatMate { .. }) {
             self.stop_tending(id); // the hands do something else now
         }
         Ok(())
@@ -1114,6 +1126,21 @@ impl World {
         Ok(())
     }
 
+    /// A signal rope between two things of the team: the player stands at one of them, and it reaches the other.
+    fn wire(&mut self, who: Who, from: EntityId, to: EntityId, on: bool) -> Result<(), Refusal> {
+        let site = self.own(who, from, u64::MAX)?;
+        let same = self.own(who, to, u64::MAX)? == site;
+        self.own(who, from, HAND_REACH_MM).or_else(|_| self.own(who, to, HAND_REACH_MM))?;
+        let change = SiteChange::Wire { from, to, on };
+        self.factory.check(&self.content, site, &change)?;
+        let reach = self.number("signal_reach", 40) * 1000;
+        if on && !(same && self.building.apart(&self.content, from, to).is_some_and(|far| far <= reach)) {
+            return Err(Refusal::TooFar {});
+        }
+        self.change(site, change);
+        Ok(())
+    }
+
     /// The team pays now; the key part, if the tier has one, follows with `PlacePart`.
     fn upgrade(&mut self, who: Who, entity: EntityId) -> Result<(), Refusal> {
         let site = self.own(who, entity, HAND_REACH_MM)?;
@@ -1522,6 +1549,7 @@ fn guests_may(command: &PlayerCommand) -> bool {
             | C::RobStore { .. }
             | C::Equip { .. }
             | C::Treat { .. }
+            | C::TreatMate { .. }
             | C::Exit {}
     )
 }

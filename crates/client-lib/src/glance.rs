@@ -5,7 +5,7 @@ use crate::real::{metres, standing};
 use crate::signs;
 use ff_api::{ApprenticeDoes, BuildKind, EntityId, SignedOn};
 use ff_base::Pos;
-use ff_client_core::{Beginning, Client, MachineState, Shape, Traces, Why};
+use ff_client_core::{Beginning, Begins, BuiltAt, Client, MachineState, Shape, Stopped, Traces, Why};
 use ff_content::{ItemId, MachineKind, Source, TransportKind};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -56,14 +56,14 @@ pub fn place_at(client: &Client, at: Pos) -> Value {
     json!({"m": m, "eighth": eighth})
 }
 
-fn way_to(client: &Client, x: f64, z: f64) -> (f64, u8) {
+pub(crate) fn way_to(client: &Client, x: f64, z: f64) -> (f64, u8) {
     let feet = client.me().feet;
     let (east, north) = (x - feet[0] / FEET, z - feet[2] / FEET);
     let eighth = (east.atan2(north) / std::f64::consts::FRAC_PI_4).round().rem_euclid(8.0);
     (east.hypot(north), eighth as u8)
 }
 
-fn placed(client: &Client, entity: EntityId, (kind, id): (&'static str, String)) -> Value {
+pub(crate) fn placed(client: &Client, entity: EntityId, (kind, id): (&'static str, String)) -> Value {
     let there = client.building().solid(entity).map(|b| {
         let middle = |a: i32, b: i32| (metres(a) + metres(b)) / 2.0;
         way_to(client, middle(b.low.x, b.high.x), middle(b.low.z, b.high.z))
@@ -144,6 +144,56 @@ pub fn roots(client: &Client) -> Value {
         one
     };
     all.iter().take(MOST_ROOTS).map(told).collect()
+}
+
+/// The same for the whole factory of the team, from the server: also what is out of sight. Null
+/// until it has answered.
+pub fn overview(client: &Client) -> Value {
+    let Some(all) = client.overview() else { return Value::Null };
+    let content = client.content();
+    let seen = |b: &BuiltAt| {
+        let (kind, id) = match b.kind {
+            BuildKind::Machine { id } => ("machine", content.machine(id).map(|m| m.id.as_str())),
+            BuildKind::Junction { id } => ("transport", content.transport(id).map(|t| t.id.as_str())),
+            _ => ("", None),
+        };
+        let (m, eighth) = way_to(client, metres(b.pos.x), metres(b.pos.z));
+        json!({"entity": b.entity.0, "kind": kind, "id": id.unwrap_or_default(), "m": m, "eighth": eighth})
+    };
+    let short: Vec<Value> = (all.short.iter())
+        .map(|s| json!({"item": item(client, s.item), "waiting": s.waiting, "stored": s.stored, "from": seen(&s.from)}))
+        .collect();
+    let stuck = all.stuck.iter().map(|t| {
+        let mut one = seen(&t.at);
+        one["state"] = json!(match t.state {
+            Stopped::Waits {} => "waiting",
+            Stopped::Full {} => "blocked",
+            Stopped::NoForce {} => "no_power",
+            Stopped::Off {} => "off",
+            Stopped::NoRecipe {} => "no_recipe",
+            Stopped::PinBroken {} => "pin_broken",
+            Stopped::NoExit {} => "no_exit",
+        });
+        one["about"] = json!(t.about.map(|i| item(client, i)).unwrap_or_default());
+        one["others"] = json!(t.holds);
+        let (begins, other) = match &t.begins {
+            Begins::Itself {} => ("", None),
+            Begins::NobodyBrings {} => ("nobody_brings", None),
+            Begins::TooLittle { from } => ("too_little", Some(from)),
+            Begins::NobodyTakes {} => ("nobody_takes", None),
+            Begins::TakesTooLittle { by } => ("takes_too_little", Some(by)),
+            Begins::FullStore { store } => ("full_store", Some(store)),
+            Begins::WrongGoods { item: goods } => {
+                one["goods"] = json!(item(client, *goods));
+                ("wrong_goods", None)
+            }
+        };
+        one["beginning"] = json!(begins);
+        one["other"] = other.map_or(Value::Null, seen);
+        one
+    });
+    let stuck: Vec<Value> = stuck.collect();
+    json!({"machines": all.machines, "working": all.working, "short": short, "stuck": stuck})
 }
 
 /// What is looked at with empty hands. Null for land, walls and what isn't ours, unless goods there bear a sign.

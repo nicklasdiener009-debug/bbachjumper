@@ -26,6 +26,7 @@ use screens::{
     chat::Chat,
     clocks::Clocks,
     contract::Contract,
+    deals::Deals,
     fallen::Fallen,
     friends::Friends,
     gear::Gear,
@@ -36,6 +37,7 @@ use screens::{
     machine::Machine,
     map::Map,
     notebook::Notebook,
+    overview::Overview,
     planner::Planner,
     raid::{Raid, Report},
     rail,
@@ -177,6 +179,8 @@ pub enum Screen {
     Chest(u64),
     Stage,
     Contract,
+    /// Trading face to face with another team.
+    Deals,
     Guild,
     Health,
     /// Weapon and armour.
@@ -187,6 +191,8 @@ pub enum Screen {
     /// What the player has learned by doing.
     Skills,
     Notebook,
+    /// The whole factory: what is short, what stands still and why.
+    Overview,
     Map,
     Planner,
     Blueprints,
@@ -221,6 +227,7 @@ impl Screen {
             Self::Chest(_) => "Screen.Chest",
             Self::Stage => "Screen.Stage",
             Self::Contract => "Screen.Contract",
+            Self::Deals => "Screen.Deals",
             Self::Guild => "Screen.Guild",
             Self::Health => "Screen.Health",
             Self::Gear => "Screen.Gear",
@@ -228,6 +235,7 @@ impl Screen {
             Self::Trades => "Screen.Trades",
             Self::Skills => "Screen.Skills",
             Self::Notebook => "Screen.Notebook",
+            Self::Overview => "Screen.Overview",
             Self::Map => "Screen.Map",
             Self::Planner => "Screen.Planner",
             Self::Friends => "Screen.Friends",
@@ -253,6 +261,7 @@ impl Screen {
             "bag" => Some(Self::Bag),
             "stage" => Some(Self::Stage),
             "contract" => Some(Self::Contract),
+            "deals" => Some(Self::Deals),
             "guild" => Some(Self::Guild),
             "team" => Some(Self::Team),
             "health" => Some(Self::Health),
@@ -261,6 +270,7 @@ impl Screen {
             "trades" => Some(Self::Trades),
             "skills" => Some(Self::Skills),
             "notebook" => Some(Self::Notebook),
+            "overview" => Some(Self::Overview),
             "map" => Some(Self::Map),
             "chat" => Some(Self::Chat),
             "gestures" => Some(Self::Gestures),
@@ -334,6 +344,7 @@ pub struct Menus {
     /// How the season's contest stands, as last heard; null while none runs.
     contest: Value,
     contract: Contract,
+    deals: Deals,
     guild: Guild,
     team: Team,
     health: Health,
@@ -342,6 +353,7 @@ pub struct Menus {
     trades: Trades,
     skills: Skills,
     notebook: Notebook,
+    overview: Overview,
     record: record::Record,
     map: Map,
     chat: Chat,
@@ -428,6 +440,7 @@ impl Menus {
             stage: Stage::default(),
             contest: Value::Null,
             contract: Contract::default(),
+            deals: Deals::default(),
             guild: Guild::default(),
             team: Team::default(),
             health: Health::default(),
@@ -436,6 +449,7 @@ impl Menus {
             trades: Trades::default(),
             skills: Skills::default(),
             notebook: Notebook::default(),
+            overview: Overview::default(),
             map: Map::default(),
             chat: Chat::default(),
             near: Value::Null,
@@ -485,6 +499,7 @@ impl Menus {
             Screen::Machine(entity) => self.machine.turn_to(entity),
             Screen::Stage => self.stage = Stage::default(),
             Screen::Contract => self.contract = Contract::default(),
+            Screen::Deals => self.deals = Deals::default(),
             Screen::Guild => self.guild = Guild::default(),
             Screen::Team => self.team = Team::default(),
             Screen::Health => self.health = Health::default(),
@@ -493,6 +508,7 @@ impl Menus {
             Screen::Trades => self.trades = Trades::default(),
             Screen::Skills => self.skills = Skills::default(),
             Screen::Notebook => self.notebook = Notebook::default(),
+            Screen::Overview => self.overview = Overview::default(),
             Screen::Map => self.map.opened(),
             Screen::Chat => self.chat = Chat::default(),
             Screen::Planner => self.planner.opened(),
@@ -549,7 +565,9 @@ impl Menus {
             // Closing it changes nothing.
             None | Some(Screen::Start) => {}
             Some(Screen::Chest(_)) => self.wants.push(Want::Sound("chest_shuts")),
-            Some(Screen::Notebook | Screen::Guild | Screen::Clocks | Screen::Trades | Screen::Skills) => {
+            Some(
+                Screen::Notebook | Screen::Overview | Screen::Guild | Screen::Clocks | Screen::Trades | Screen::Skills,
+            ) => {
                 self.wants.push(Want::Sound("book_shuts"));
             }
             Some(_) => self.wants.push(Want::Sound("menu_close")),
@@ -951,6 +969,7 @@ impl Menus {
             Some(Screen::Bag | Screen::Chest(_)) => self.bag.refresh(door),
             Some(Screen::Stage) => self.stage.refresh(door),
             Some(Screen::Contract) => self.contract.refresh(door),
+            Some(Screen::Deals) => self.deals.refresh(door),
             Some(Screen::Guild) => self.guild.refresh(door),
             Some(Screen::Team) => self.team.refresh(door),
             Some(Screen::Health) => self.health.refresh(door),
@@ -959,6 +978,7 @@ impl Menus {
             Some(Screen::Trades) => self.trades.refresh(door),
             Some(Screen::Skills) => self.skills.refresh(door),
             Some(Screen::Notebook) => self.notebook.refresh(door),
+            Some(Screen::Overview) => self.overview.refresh(door),
             Some(Screen::Map) => self.map.refresh(door),
             Some(Screen::Chat) => self.chat.refresh(door),
             Some(Screen::Planner) => self.planner.refresh(door, &self.kit),
@@ -1004,6 +1024,7 @@ impl Menus {
             Some(Screen::Bag | Screen::Chest(_)) => self.bag.show(ui, &self.kit),
             Some(Screen::Stage) => self.stage.show(ui, &self.kit, &self.contest),
             Some(Screen::Contract) => self.contract.show(ui, &self.kit),
+            Some(Screen::Deals) => self.deals.show(ui, &self.kit),
             Some(Screen::Team) => self.team.show(ui, &self.kit),
             Some(Screen::Guild) => self.guild.show(ui, &self.kit),
             Some(Screen::Health) => self.health.show(ui, &self.kit),
@@ -1015,6 +1036,7 @@ impl Menus {
                 self.skills.show(ui, &self.kit, key)
             }
             Some(Screen::Notebook) => self.notebook.show(ui, &self.kit, &self.record),
+            Some(Screen::Overview) => self.overview.show(ui, &self.kit),
             Some(Screen::Map) => self.map.show(ui, &self.kit),
             Some(Screen::Chat) => self.chat.show(ui, &self.kit),
             Some(Screen::Gestures) => screens::gestures::show(ui, &self.kit, &self.near),

@@ -1,6 +1,7 @@
 //! Tells `ff-drawing` what stands and moves in the running game. It decides how that looks.
 
 use crate::clock::House;
+use crate::far::Far;
 use crate::looks::look;
 use ff_api::{BuildKind, EntityId, Ground};
 use ff_base::Pos;
@@ -64,6 +65,7 @@ pub struct Drawing {
     /// Never goes back, or every movement would jump.
     now: f64,
     house: House,
+    far: Far,
     /// The look each machine shows that has several.
     looks: BTreeMap<u32, &'static str>,
     pub table: Table,
@@ -124,6 +126,7 @@ impl Drawing {
             world: None,
             now: 0.0,
             house: House::default(),
+            far: Far::default(),
             looks: BTreeMap::new(),
             table: Table::default(),
         })
@@ -170,6 +173,7 @@ impl Drawing {
         let [x, y, z] = client.me().feet.map(|mm| (mm / 1000.0) as f32);
         self.scene.look(Vec3::new(x, y, z));
         self.house.show(&mut self.scene, client, self.now);
+        self.far.show(&mut self.scene, client);
         self.lay_track(client);
         let movers = self.moving(client);
         let ground = |at: Vec3| client.land().height((at.x * 1000.0) as i32, (at.z * 1000.0) as i32) as f32 / 1000.0;
@@ -772,7 +776,7 @@ pub fn square(x: i32, z: i32) -> (i32, i32) {
     (x.div_euclid(SQUARE), z.div_euclid(SQUARE))
 }
 
-fn metres(p: &Pos) -> Vec3 {
+pub(crate) fn metres(p: &Pos) -> Vec3 {
     let m = |mm: i32| (f64::from(mm) / 1000.0) as f32;
     Vec3::new(m(p.x), m(p.y), m(p.z))
 }

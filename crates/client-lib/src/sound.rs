@@ -955,7 +955,11 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 | Event::SpellBurst { .. }
                 | Event::SpellBroken { .. }
                 // Broken off: nothing is wound round any more.
-                | Event::Treating { until: 0, .. } => return None,
+                | Event::Treating { until: 0, .. }
+                | Event::TreatingMate { until: 0, worked: false, .. } => return None,
+                Event::TreatingMate { worked, .. } => {
+                    return Some(("Event.TreatingMate".into(), worked.into(), None));
+                }
                 Event::Loosed { by, pos, .. } | Event::ArrowStopped { by, pos } => {
                     let own = matches!(e, Event::Loosed { .. }) && Some(by) == client.player();
                     return Some((format!("Event.{}", variant(e)), 0, (!own).then(|| metres(&pos))));
@@ -1013,6 +1017,7 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                         RaiseSign::Fitted { .. } => "Fitted",
                         RaiseSign::Hammered { .. } => "Hammered",
                         RaiseSign::Stands {} => "Stands",
+                        RaiseSign::Heaved { .. } => "Heaved",
                     };
                     return Some((format!("RaiseSign.{sign}"), 0, Some(metres(&pos))));
                 }
@@ -1108,6 +1113,8 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 | PlayerCommand::Put { entity, .. }
                 | PlayerCommand::ResetPin { entity }
                 | PlayerCommand::SetFilter { entity, .. }
+                | PlayerCommand::Wire { to: entity, .. }
+                | PlayerCommand::SetSignal { entity, .. }
                 | PlayerCommand::Refit { entity, .. } => ("SiteChange", Some(entity)),
                 PlayerCommand::Replace { entity, .. } => {
                     return Some(("SiteChange.Relay".into(), 0, place(client, entity)));

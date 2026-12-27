@@ -2,8 +2,8 @@
 
 use ff_api::{Event, PlayerId, TeamId};
 use ff_base::{Pos, STEPS_PER_TICK};
-use ff_protocol::{Blade, OwnFighter, ServerMessage, SwordDoing, PARTS};
-use ff_world::World;
+use ff_protocol::{wound, Blade, OwnFighter, ServerMessage, SwordDoing, PARTS};
+use ff_world::{World, BLEEDS, BLEEDS_HEAVILY, BROKEN, LEGS, SPLINTED};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A second: one of these messages will arrive.
@@ -81,16 +81,64 @@ pub fn health(world: &World, player: PlayerId) -> Option<ServerMessage> {
     let (fights, rules) = (world.fights(), world.fights().rules());
     let lies = fights.lies_until(player);
     let Some(hurt) = fights.hurt(player) else {
-        return lies.map(|until| ServerMessage::Health { life: 100, parts: vec![100; PARTS], lies: Some(until) });
+        return lies.map(|until| unhurt(Some(until)));
     };
     // never 0 for somebody who still has a little
     let share = |n: i64, all: i64| ((n * 100 + all - 1) / all.max(1)).clamp(0, 100) as u8;
     let parts = hurt.parts.iter().zip(rules.health).map(|(p, all)| share(*p, all * 100)).collect();
-    Some(ServerMessage::Health { life: share(hurt.life, rules.life * 1000), parts, lies })
+    let gait = world.gait(player);
+    Some(ServerMessage::Health {
+        life: share(hurt.life, rules.life * 1000),
+        parts,
+        lies,
+        wounds: wounds(world, player),
+        walk_pct: gait.pct.min(100) as u8,
+        runs: gait.runs,
+    })
+}
+
+/// For each part of the body the sum of what is wrong with it.
+fn wounds(world: &World, player: PlayerId) -> Vec<u8> {
+    let has = world.fights().wounds(player);
+    let sum = |part: usize| {
+        let bleeds = match has.map_or(0, |w| w.bleeds[part]) {
+            BLEEDS => wound::BLEEDS,
+            BLEEDS_HEAVILY => wound::BLEEDS_HEAVILY,
+            _ => 0,
+        };
+        let bone = match has.map_or(0, |w| w.bones[part]) {
+            BROKEN => wound::BROKEN,
+            SPLINTED => wound::SPLINTED,
+            _ => 0,
+        };
+        let limps = LEGS.contains(&part) && world.limps(player, part).is_some();
+        let dizzy = part == 0 && has.is_some_and(|w| w.dizzy > world.step());
+        bleeds | bone | if limps { wound::LIMPS } else { 0 } | if dizzy { wound::DIZZY } else { 0 }
+    };
+    (0..PARTS).map(sum).collect()
+}
+
+/// How whole somebody is, in percent, for the others of their team.
+pub fn well(world: &World, player: PlayerId) -> u8 {
+    match health(world, player) {
+        Some(ServerMessage::Health { life, parts, .. }) => parts.into_iter().fold(life, u8::min),
+        _ => 100,
+    }
 }
 
 pub fn whole() -> ServerMessage {
-    ServerMessage::Health { life: 100, parts: vec![100; PARTS], lies: None }
+    unhurt(None)
+}
+
+fn unhurt(lies: Option<u64>) -> ServerMessage {
+    ServerMessage::Health {
+        life: 100,
+        parts: vec![100; PARTS],
+        lies,
+        wounds: vec![0; PARTS],
+        walk_pct: 100,
+        runs: true,
+    }
 }
 
 /// How much life somebody loses or gets back is for those whom it concerns. Everybody else sees the blow, and no number.

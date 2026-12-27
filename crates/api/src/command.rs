@@ -1,4 +1,4 @@
-use crate::{Arrival, Barter, DepositId, EntityId, Filter, PlayerId, PortRef, RouteStop, Size, TeamId, TripId};
+use crate::{Arrival, Barter, DepositId, EntityId, Filter, PlayerId, PortRef, RouteStop, Signal, Size, TeamId, TripId};
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, Wire};
 use ff_content::{ClockId, Guild, ItemId, MachineId, RecipeId, StageId, StructureId, Trade, TransportId, UnlockId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -175,6 +175,12 @@ wire_enum! {
         18 SetFilter { entity: EntityId, port: u8, filter: Filter },
         /// When a clutch of a shaft line opens by itself: 1 first, up to 3, and 0 never.
         49 SetRank { entity: EntityId, rank: u8 },
+        /// Ties a signal rope between two things of the team, or cuts it. From a store, tank, belt or machine to a
+        /// watcher it says what is watched, in place of what was watched before. From a lever, watcher or signal gate
+        /// it goes to a gate, or to something with a switch, which is on only while all that is tied to it is on.
+        107 Wire { from: EntityId, to: EntityId, on: bool },
+        /// When a watcher or signal gate says yes.
+        108 SetSignal { entity: EntityId, signal: Signal },
         /// Raiders whose team has a homing stone standing at home: back there, without loot.
         /// The server finishes it; moving or a hit stops it. Once in a raid.
         19 UseHomingStone {},
@@ -259,6 +265,10 @@ wire_enum! {
         /// hands, and is used up only at the end. `part`: 0 head, 1 chest, 2 belly, 3 left arm, 4 right arm,
         /// 5 left leg, 6 right leg. `NotPossibleHere` when it would not help there.
         60 Treat { item: ItemId, part: u8 },
+        /// Treats a wounded player of the own team close by, faster than they could. The world chooses the wound and,
+        /// out of the bag of the one who treats, what helps most for its time. As above, a step of theirs ends it;
+        /// so does a blow on either of the two.
+        92 TreatMate { mate: PlayerId },
         /// Brings goods to a guild clock within reach. `bonus` 0 mends it; 1 to 4 choose what
         /// a mended clock helps with, and the first choice costs nothing: `amount` 0.
         42 GiveForClock { clock: ClockId, bonus: u8, item: ItemId, amount: u32 },
@@ -331,6 +341,14 @@ wire_enum! {
         /// A hand on a clockwork hound of the own team, within reach: it is wound up when it has nearly run down, else
         /// it follows, or stays. `CallHorse` sends one that follows for what lies around, or calls it.
         100 Heel { hound: EntityId },
+        /// Lays goods from the bag out for a player of another team who stands at the same Market Hall, or changes
+        /// the lot, which takes back both agreements. An empty lot asks for a gift. At most [`MOST_DEALT`] kinds.
+        104 DealOffer { with: PlayerId, goods: BTreeMap<ItemId, u32> },
+        /// Agrees to the lot of theirs with the number `seen`; `Invalid` when it has changed since. When both have
+        /// agreed, the two lots change bags at once, or nothing does.
+        105 DealAgree { with: PlayerId, seen: u64 },
+        /// Takes the own lot back, or turns theirs down. Nothing moves.
+        106 DealEnd { with: PlayerId },
     }
 }
 
@@ -464,6 +482,13 @@ impl Wire for Axis {
         Some(i8::get(r)?).filter(|n| *n != i8::MIN).map(Self).ok_or(Bad::Value)
     }
 }
+
+/// So many kinds of goods fit into one lot of a trade.
+pub const MOST_DEALT: usize = 8;
+/// What `Event::Deal` says: somebody lays out goods for you, the goods have changed bags, it is off.
+pub const DEAL_ASKED: u8 = 0;
+pub const DEAL_STRUCK: u8 = 1;
+pub const DEAL_OFF: u8 = 2;
 
 /// Kinds of marks on the map: 0 meet here, 1 danger, 2 dig here.
 pub const MARK_KINDS: u8 = 3;

@@ -224,6 +224,63 @@ def heavens(p, level):
             p.box("bronze", (e * 1.5 - 0.2, top + 0.5, n * 1.5 - 0.2), (e * 1.5 + 0.2, top + 0.9, n * 1.5 + 0.2))
 
 
+# The sign that floats over a team's home: how high the middle of its dial is.
+SIGN_UP = 70.0
+STAGES = 5
+
+
+def sign(p, level, stage):
+    """A sky lantern with a clock, seen from across the land. Under it hangs one bronze weight for each
+    great delivery the team has made, above it the cloth grows with them, and its hands run from
+    five minutes to twelve to noon."""
+    sides = (16, 12, 8, 6)[level]
+    half = TOWER
+    p.box("dark_oak", (-half, SIGN_UP - half, -half), (half, SIGN_UP + half, half))
+    # `plate` measures up from the clock of the tower.
+    lift = SIGN_UP - FACE_UP
+
+    def up(shape):
+        return [(r, u + lift) for r, u in shape]
+
+    minute = 55 + stage
+    long = turned([(-0.18, -0.45), (0.18, -0.45), (0.0, 2.5)], math.tau * minute / 60)
+    short = turned([(-0.28, -0.35), (0.28, -0.35), (0.0, 1.7)], math.tau * (11 + minute / 60) / 12)
+    for side in SIDES:
+        plate(p, "plaster", side, up(disc(FACE, sides)), 0.14)
+        plate(p, "black_wood", side, up(long), 0.34)
+        if level < 3:
+            plate(p, "bronze", side, up(disc(FACE + 0.5, sides)), 0.08)
+            plate(p, "black_wood", side, up(short), 0.28)
+        if level < 2:
+            for hour in range(12):
+                plate(p, "black_wood", side, up(turned(bar(0.1, FACE - 0.6, FACE - 0.12), math.tau * hour / 12)), 0.2)
+    # The cloth: rings from the neck over its widest to its crown.
+    wide = 4.0 + 1.5 * stage
+    foot = SIGN_UP + half
+
+    def ring(y, r):
+        return [(r * math.cos(math.tau * i / sides), y, r * math.sin(math.tau * i / sides)) for i in range(sides)]
+
+    shape = ((0.0, 0.45), (0.35, 0.85), (0.75, 1.0), (1.15, 0.85), (1.45, 0.45), (1.55, 0.08))
+    if level == 3:
+        shape = shape[0], shape[2], shape[-1]
+    for i, ((low, a), (high, b)) in enumerate(zip(shape, shape[1:])):
+        cloth = "clay_tile" if i % 2 else "white_cloth"
+        p.solid(cloth, ring(foot + low * wide, a * wide), ring(foot + high * wide, b * wide))
+    if stage == STAGES and level < 3:
+        top = foot + 1.55 * wide
+        p.box("bronze", (-0.4, top, -0.4), (0.4, top + 5.0, 0.4))
+        p.box("bronze", (-1.8, top + 5.0, -1.8), (1.8, top + 6.2, 1.8))
+    # The weights, one for each delivery, on an iron rod.
+    foot = SIGN_UP - half
+    p.box("iron", (-0.2, foot - 4.5 * stage, -0.2), (0.2, foot, 0.2))
+    if level == 3:
+        p.box("bronze", (-1.0, foot - 4.5 * stage, -1.0), (1.0, foot - 1.5, 1.0))
+    for i in range(stage if level < 3 else 0):
+        y = foot - 4.5 * (i + 1)
+        p.box("bronze", (-1.5, y, -1.5), (1.5, y + 3.0, 1.5))
+
+
 # What stands from the start, and then one more part with each stage.
 PARTS = (ruin, dials, foundations, hall, windows, bells, heavens)
 
@@ -275,4 +332,11 @@ def all_of(new_piece):
             part(p, level)
             levels.append(p.out)
         yield f"great_clock_{part.__name__}", levels, []
+    for stage in range(1, STAGES + 1):
+        levels = []
+        for level in range(4):
+            p = new_piece()
+            sign(p, level, stage)
+            levels.append(p.out)
+        yield f"team_clock_{stage}", levels, []
     yield "great_clock_hands", [hands(new_piece, n).out for n in range(4)], [f"states {STATES}"]

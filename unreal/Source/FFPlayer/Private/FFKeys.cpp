@@ -109,6 +109,7 @@ namespace
 			{TEXT("team"), EKeys::U, TEXT("team")},
 			{TEXT("raid"), EKeys::K, TEXT("raid")},
 			{TEXT("contract"), EKeys::O, TEXT("contract")},
+			{TEXT("overview"), EKeys::F3, TEXT("overview")},
 			{TEXT("help"), EKeys::F1, TEXT("notebook")},
 			{TEXT("menu"), EKeys::Escape, TEXT("settings")},
 			{TEXT("build_place"), EKeys::LeftMouseButton},

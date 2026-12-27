@@ -37,6 +37,20 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         }
         Event::StageReached { stage } => json!({"what": "stage", "stage": content.stage(*stage)?.id}),
         Event::Finished {} => json!({"what": "finished"}),
+        Event::TreatingMate { by, mate, until, worked, .. } => {
+            let mine = Some(*by) == client.player();
+            let other = if mine { mate } else { by };
+            let name = client.mates().iter().find(|m| m.player == *other).map_or("", |m| &*m.name);
+            let left = client.nursing().map_or(0.0, |n| n.3.ceil());
+            let what = match (*until > 0, mine, worked) {
+                (true, true, _) => "treat_mate",
+                (true, false, _) => "treated_by",
+                (false, true, true) => "treat_mate_done",
+                (false, false, true) => "treated_by_done",
+                (false, _, false) => "treat_mate_ended",
+            };
+            json!({"what": what, "name": name, "n": left})
+        }
         Event::Foaled { .. } => json!({"what": "foal"}),
         Event::Heard { level, metres } => {
             json!({"what": if *level > 1 { "heard_further" } else { "heard" }, "n": metres})
@@ -117,6 +131,14 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             json!({"what": what, "unlock": learned.and_then(|u| content.unlock(u)).map_or("", |u| &*u.id)})
         }
         Event::CartRobbed { .. } => json!({"what": "cart_robbed"}),
+        Event::Deal { with, sign } => {
+            let who = client.deals().iter().find(|d| d.with == *with);
+            match *sign {
+                ff_api::DEAL_ASKED => json!({"what": "deal_asked", "name": who.map_or("", |d| &*d.name)}),
+                ff_api::DEAL_STRUCK => json!({"what": "deal_struck"}),
+                _ => json!({"what": "deal_off"}),
+            }
+        }
         Event::TripOver { out } => json!({"what": if *out { "trip_home" } else { "trip_lost" }}),
         Event::BroughtHome { goods, learnt, places } => {
             let goods: Vec<Value> = goods.iter().map(|(id, n)| json!({"item": item(id), "amount": n})).collect();

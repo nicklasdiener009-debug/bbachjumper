@@ -626,7 +626,7 @@ void AFFHands::Feel(const FfHands& Hands)
 			{
 				const FfBuildable* Kind = Buildable(One->List, One->Id);
 				// These are junctions, but have something to set or to tell.
-				if (Kind && (One->List == FF_MACHINE || (One->List == FF_TRANSPORT && (Kind->sort == FF_SORTER || Kind->sort == FF_CLUTCH || Kind->sort == FF_PUMP))))
+				if (Kind && (One->List == FF_MACHINE || (One->List == FF_TRANSPORT && (Kind->sort == FF_SORTER || Kind->sort == FF_CLUTCH || Kind->sort == FF_PUMP || Kind->sort >= FF_SIGNAL_LEVER))))
 				{
 					Opened = Felt.entity;
 					OpenedAt = Clock;
@@ -872,6 +872,11 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			: Hands.use_would == FF_USE_CLIMB ? TEXT("climb over with your hook  ·  look level to strike")
 			: Hands.use_would == FF_USE_FIT ? TEXT("fit the parts  ·  hold to go on")
 			: Hands.use_would == FF_USE_HAMMER ? TEXT("hammer it together")
+			: Hands.use_would == FF_USE_HEAVE ? TEXT("heave it up  ·  hold to go on  ·  faster with a mate, a horse or a hand cart beside it")
+			: Hands.use_would == FF_USE_HEAVE_BEAST ? TEXT("heave it up  ·  the horse or cart pulls with you")
+			: Hands.use_would == FF_USE_HEAVE_CRANE ? TEXT("heave it up  ·  the crane's counterweight lifts with you  ·  faster with a mate")
+			: Hands.use_would == FF_USE_HEAVE_TOGETHER ? TEXT("heave together")
+			: Hands.use_would == FF_USE_BANDAGE ? TEXT("treat their wounds  ·  stand still")
 			: Hands.use_would == FF_USE_FLOOD ? TEXT("open the gate  ·  the fuller, the more it washes out")
 			: Hands.use_would == FF_USE_DRIVE ? TEXT("let your logs go down the river to your Log Boom")
 			: Hands.use_would == FF_USE_QUENCH ? TEXT("throw cold water  ·  best while the rock glows")
