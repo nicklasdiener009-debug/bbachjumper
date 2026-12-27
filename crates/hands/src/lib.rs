@@ -24,5 +24,5 @@ pub use join::Free;
 pub use moving::Moving;
 pub use row::Fittings;
 pub use scene::{size_of, Hit, Scene, Socket, Thing, What};
-pub use section::{End, Part, Run, Section, Setting, MOST_PIECES};
+pub use section::{End, Part, Rope, Run, Section, Setting, Tie, MOST_PIECES};
 pub use tool::{Choice, Ghost, Look, Proposal, Tool, MANY, REACH, ROW};

@@ -65,6 +65,27 @@ pub fn fits(what: &What, signal: Signal) -> bool {
 }
 
 impl Factory {
+    /// The ropes that end at this: from where, and whether each says "on". One from a lever, watcher or gate says
+    /// what that says, one to a watcher what the watcher makes of it. Costs no look through the other ropes.
+    pub fn inputs(&self, entity: EntityId) -> impl Iterator<Item = (EntityId, bool)> + '_ {
+        let site = self.site_of(entity);
+        let from = site.and_then(|s| Some((s, s.ropes.get(&entity)?)));
+        from.into_iter().flat_map(move |(site, from)| {
+            let on = |e: EntityId| site.node(e).ok().map(|n| &site.nodes[n]);
+            let target = on(entity).is_some_and(|n| n.on);
+            from.iter().map(move |&e| (e, on(e).filter(|n| n.what.gives_signal()).map_or(target, |n| n.on)))
+        })
+    }
+
+    /// What a watcher or gate waits for.
+    pub fn waits_for(&self, entity: EntityId) -> Option<Signal> {
+        let site = self.site_of(entity)?;
+        match site.nodes[site.node(entity).ok()?].what {
+            What::Watcher(s) | What::Gate(s) => Some(s),
+            _ => None,
+        }
+    }
+
     /// `None` when it neither gives a signal nor can hang on one.
     pub fn signals(&self, entity: EntityId) -> Option<Signals> {
         let site = self.site_of(entity)?;
@@ -100,8 +121,9 @@ impl Site {
                 What::Gate(Signal::Neither {}) => !from.iter().any(says),
                 _ => from.iter().all(says),
             };
-            // A clutch with a rank opens by itself, and only a player closes it again.
-            let stays = on && matches!(node.what, What::Clutch(Clutch { rank: 1.. }));
+            // A clutch that opened by itself for want of power: only a player closes it again. One that a signal or a
+            // hand opened, the signal closes.
+            let stays = on && matches!(node.what, What::Clutch(Clutch { tripped: true, .. }));
             if on != node.on && !stays {
                 turned.push((n, on));
             }
