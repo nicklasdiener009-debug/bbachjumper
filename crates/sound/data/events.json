@@ -96,7 +96,7 @@
     "FindOpened": ["unlock", "menu_done"],
     "FindGone": "menu_close",
     "OrderNews": ["paper_stamp", "part_set", "market_coins", "bad_news"],
-    "Noticed": ["guard_call", "boar_charge", "wolf_growl"],
+    "Noticed": ["guard_call", "boar_charge", "wolf_growl", "geese_rise", "stag_roar"],
     "Raised": {"silent": "heard as the sign: RaiseSign.*"},
     "Hound": {"silent": "heard as the sign: HoundSign.*"},
     "Vein": {"silent": "heard as the sign: VeinSign.*"},

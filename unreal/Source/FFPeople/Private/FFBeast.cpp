@@ -4,11 +4,11 @@ namespace FFBeast
 {
 	using namespace FFPerson;
 
-	const char* const Names[int(Kind::Many)] = {"stag", "hind", "boar", "hare", "sheep", "dog", "goose", "ride_horse", "cart_horse", "wolf", "clockhound"};
+	const char* const Names[int(Kind::Many)] = {"stag", "hind", "boar", "hare", "sheep", "dog", "goose", "ride_horse", "cart_horse", "wolf", "clockhound", "goat", "wildgoose"};
 
 	namespace
 	{
-		const char* const TrunkNames[Trunks] = {"root", "body", "chest", "neck_1", "neck_2", "head", "tail_1", "tail_2", "ear_l", "ear_r", "key"};
+		const char* const TrunkNames[Trunks] = {"root", "body", "chest", "neck_1", "neck_2", "head", "tail_1", "tail_2", "ear_l", "ear_r", "key", "wing_l", "wing_r", "tip_l", "tip_r"};
 
 		struct Nature
 		{
@@ -27,6 +27,7 @@ namespace FFBeast
 			case Kind::Stag: case Kind::Hind: return {1.f, 0.10f, 0.10f, {1.78f, 0.42f, -1.10f}, 0.20f, 0.17f, false};
 			case Kind::Boar: return {0.95f, 0.07f, 0.09f, {0.62f, 0.45f, -0.25f}, 0.10f, 0.30f, false};
 			case Kind::Hare: return {1.35f, 0.32f, 0.30f, {1.50f, 0.60f, -0.70f}, 0.45f, 0.32f, true};
+			case Kind::Goat: return {1.f, 0.09f, 0.10f, {1.50f, 0.45f, -0.85f}, 0.18f, 0.24f, false};
 			case Kind::Sheep: return {0.95f, 0.06f, 0.08f, {1.55f, 0.45f, -0.85f}, 0.15f, 0.40f, false};
 			case Kind::Dog: return {1.05f, 0.18f, 0.12f, {1.35f, 0.50f, -0.80f}, 0.15f, 0.24f, false};
 			case Kind::Wolf: return {1.10f, 0.20f, 0.11f, {1.35f, 0.50f, -0.80f}, 0.10f, 0.22f, false};
@@ -45,7 +46,7 @@ namespace FFBeast
 			{
 			case Kind::Dog: case Kind::Wolf: return {{0.0f, 0.36f, {0.075f, 0, 0.10f, 0}, {0.24f, 0, 1.45f, 0}, 1.45f}, {0.30f, 0.33f, {0.235f, -0.02f, 1.50f, 0}, {0.13f, 0, 1.50f, 0}, 0.95f}, 1.8f};
 			case Kind::Clockhound: return {{0.0f, 0.31f, {0.075f, 0, 0.10f, 0}, {0.24f, 0, 1.45f, 0}, 1.45f}, {0.30f, 0.33f, {0.235f, -0.02f, 1.50f, 0}, {0.13f, 0, 1.50f, 0}, 0.95f}, 1.8f};
-			case Kind::Goose: return {{0.08f, 0.08f, {}, {0.01f, 0, 0.7f, 0}, 0}, {0.178f, 0.178f, {}, {0.02f, 0, 1.45f, 0}, 0}, 1.3f};
+			case Kind::Goose: case Kind::WildGoose: return {{0.08f, 0.08f, {}, {0.01f, 0, 0.7f, 0}, 0}, {0.178f, 0.178f, {}, {0.02f, 0, 1.45f, 0}, 0}, 1.3f};
 			default: return {{0.26f, 0.05f, {-0.065f, -0.015f, -1.50f, 1.4f}, {0, 0, 0.1f, 0}, 0}, {0.27f, 0.27f, {-0.065f, -0.015f, -1.50f, 1.4f}, {0.155f, 0, 1.45f, 0}, 0.2f}, 2.4f};
 			}
 		}
@@ -170,6 +171,7 @@ namespace FFBeast
 			Grazes = {W.Graze, 0};
 			Rest = W.Rest;
 			Shake = 0;
+			Spread = W.bFlies ? 1.f : 0.f;
 			Wakes = Looks = Threat = {};
 		}
 		Here = {float(W.X - AnchorX), float(W.Y), float(W.Z - AnchorZ)};
@@ -190,7 +192,7 @@ namespace FFBeast
 			}
 		}
 		const bool bWas = bMoves;
-		bMoves = Speed > (bMoves ? MoveOff : MoveOn) && !W.bFalls;
+		bMoves = Speed > (bMoves ? MoveOff : MoveOn) && !W.bFalls && !W.bFlies;
 		Pace Is = Choose(Velocity.Length());
 		// Whoever turns takes shorter steps, or the feet would be left behind to the side.
 		if (F.Leg[0][0] >= 0) { Is.Long *= Clamp(0.45f * Velocity.Length() / (std::max(std::abs(Turning), 0.01f) * Is.Duty * Is.Long), 0.4f, 1); }
@@ -198,11 +200,22 @@ namespace FFBeast
 		Gallop = Mix(Gallop, Is.Gallop, Ease(bWas ? 5.f : 60.f, Time));
 		Go += ((bMoves ? 1.f : 0.f) - Go) * Ease(7, Time);
 		if (bMoves) { Phase = Part(Phase + Time * std::max(Velocity.Length(), 0.15f * F.Hip) / Is.Long); }
+		const bool bFlew = Spread > 0;
+		bLifts = W.bFlies && !bFlew;
+		if (bStarted && Spread > 0)
+		{
+			// The air carries all of it at once; nothing follows softly as over land.
+			const float Rises = float(W.Y - Before.Y);
+			Level.At += Rises;
+			for (float& One : High) { One += Rises; }
+		}
+		Spread = Clamp(Spread + (W.bFlies ? Time / 0.25f : -Time / 0.35f), 0, 1);
+		if (bFlew && Spread <= 0) { for (FootState& Foot : Feet) { Foot.bStands = true; } }
 		Down = Clamp(Down + (W.bFalls ? Time / 0.7f : -Time / 1.6f), 0, 1);
 		// Who has to go gets up faster. Up again, it shakes itself.
-		const float Rests = bMoves || W.bFalls ? 0 : W.Rest, Takes = Time / LiesOf(K).Takes, WasDown = Rest;
+		const float Rests = bMoves || W.bFalls || W.bFlies ? 0 : W.Rest, Takes = Time / LiesOf(K).Takes, WasDown = Rest;
 		Rest = Rests > Rest ? std::min(Rests, Rest + Takes) : std::max(Rests, Rest - Takes * (bMoves || W.bFalls ? 3 : 1));
-		Shake = WasDown > 0 && Rest <= 0 && !bMoves && K != Kind::Goose ? 1 : std::max(0.f, Shake - Time / 0.9f);
+		Shake = WasDown > 0 && Rest <= 0 && !bMoves && F.Leg[0][0] >= 0 ? 1 : std::max(0.f, Shake - Time / 0.9f);
 		if (WasDown > 0 && Rest <= 0) { for (FootState& Foot : Feet) { Foot.bStands = true; } }
 		for (int L = 0; L < 4; ++L) { if (F.Leg[L][0] >= 0) { MoveFoot(L, Is, Time); } }
 		Trunks_(Is, Time);
@@ -225,6 +238,19 @@ namespace FFBeast
 			return Here + Velocity * Seconds + Yawed(W.Yaw + Turn) * Home(L) + (Yawed(Turn) * Ahead) * Half;
 		};
 		if (Down > 0.05f) { Foot.At = Aim; Foot.Yaw = W.Yaw; Foot.bStands = false; Foot.Step = -1; Foot.Up = 0; }
+		else if (Spread > 0)
+		{
+			// Tucked away under the tail, from wherever the foot left the ground; it comes down under the body.
+			const float Tucks = Smooth(0, 1, Spread);
+			if (bLifts) { Foot.From = Facing.Back() * (Foot.At - Aim); Foot.HeelFrom = Foot.Up; }
+			if (Spread >= 1) { Foot.From = {}; Foot.HeelFrom = 0; }
+			Foot.At = Aim + Facing * (Foot.From * (1 - Tucks) + Vec{0, 0, -0.95f * F.Hip * Tucks});
+			Foot.Yaw = W.Yaw;
+			Foot.Up = Mix(Foot.HeelFrom, 0.62f * F.Hip, Tucks);
+			Foot.Heel = 0.9f * Tucks;
+			Foot.Step = -1;
+			Foot.bStands = false;
+		}
 		else if (Rest > 0 && !bMoves)
 		{
 			const Lies To = LiesOf(K);
@@ -314,15 +340,16 @@ namespace FFBeast
 		const float Climbs = bTwo ? 0 : Clamp(std::atan2(Fore - Hind, Apart), -0.6f, 0.6f), Mean = bTwo ? Hind : (Fore + Hind) / 2;
 		if (!bStarted) { Slope = {Climbs, 0}; Level = {Mean, 0}; }
 		Slope.Go(Climbs, 9, Time);
-		Level.Go(Mean, 14, Time);
+		Level.Go(Mean, W.bFlies ? 40.f : 14.f, Time);
 
 		const float Walks = 1 - Trot, Beat = Is.Duty / 2, Runs = Trot * (1 - Gallop);
 		float Bob = Go * F.Hip * (0.012f * Walks * Wave(2 * Phase, 2 * Beat) - 0.028f * Runs * Wave(2 * Phase, 2 * Beat) + Gallop * (N.bHops ? 0.28f + 0.16f * Wave(Phase, 0.95f) : 0.07f * Wave(Phase, 0.95f)));
 		const float Rock = Go * Gallop * (N.bHops ? 0.20f : 0.10f) * Wave(Phase, 0.14f), Arch = Go * Gallop * N.Flex * Wave(Phase, 0.95f);
 		const float Waddle = bTwo ? Go * 0.12f * std::sin(Whole * (Phase + 0.12f)) : Go * Walks * 0.025f * std::sin(Whole * Phase);
 		const float Bank = Clamp(Turning * Velocity.Length() * 0.05f, -0.22f, 0.22f);
-		Grazes.Go(bMoves || W.bAlert || Down > 0 ? 0.f : W.Graze, 3.2f, Time);
-		Wakes.Go((W.bAlert && !bMoves) || Gallop > 0.5f ? 1.f : 0.f, 6, Time);
+		Bob -= bTwo ? Spread * 0.05f * F.Hip * std::sin(Clock * Whole * 3.3f + 0.6f) : 0;
+		Grazes.Go(bMoves || W.bFlies || W.bAlert || Down > 0 ? 0.f : W.Graze, 3.2f, Time);
+		Wakes.Go((W.bAlert && !bMoves && !W.bFlies) || Gallop > 0.5f ? 1.f : 0.f, 6, Time);
 		const float Glance = Wander(1, 3.1f) * 0.55f * (1 - Go) * (1 - Grazes.At);
 		Threat.Go(Down > 0 || Rest > 0 ? 0.f : W.Growls, K == Kind::Wolf ? 11.f : 5.f, Time); // a wolf bites soon after
 		const bool bWorks = K == Kind::Clockhound;
@@ -397,13 +424,15 @@ namespace FFBeast
 			N.Feed[0] * Grazes.At - N.Wake * Wakes.At * (1 - Gallop) + 0.45f * Gallop * (N.bHops ? 0.4f : 1.f) + 0.012f * Breath + Nods + Steady * 0.6f + 0.25f * Limp - 0.45f * Tips + 0.62f * Threat.At,
 			N.Feed[1] * Grazes.At + 0.06f * Wander(2, 4.3f) * (1 - Go) + Steady * 0.4f + 0.15f * Limp + 0.10f * Threat.At,
 			N.Feed[2] * Grazes.At + N.Wake * 0.8f * Wakes.At * (1 - Gallop) - 0.40f * Gallop * (N.bHops ? 0.4f : 1.f) - Nods * 0.6f + Chews + 0.2f * Limp - 0.45f * Tips - 0.62f * Threat.At + 0.012f * Threat.At * std::sin(Clock * 47) - (K == Kind::Dog || bWorks ? 0.75f * Rest * Grazes.At : 0.f)}; // chin on its paws
+		// In flight the neck lies straight ahead.
+		const float Ahead[3] = {0.80f, 0.42f, -1.12f}, Out_ = Smooth(0, 1, Spread) * (1 - Limp);
 		const float Turns[3] = {0.30f, 0.30f, 0.40f};
 		int Above = F.Is[Trunk::Chest];
 		for (int I = 0; I < 3; ++I)
 		{
 			const int B = F.Is[Trunk::Neck1 + I];
 			const float Side = Looks.At * Turns[I] - Shakes * 1.6f + 0.10f * Grazes.At * Wander(6, 2.4f);
-			Now[B] = Now[Above] * Place{Yawed(Side) * Nod(Pitch[I]), F.Bones[B].At - F.Bones[Above].At};
+			Now[B] = Now[Above] * Place{Yawed(Side) * Nod(Pitch[I] + Ahead[I] * Out_), F.Bones[B].At - F.Bones[Above].At};
 			Above = B;
 		}
 		for (int S = 0; S < 2; ++S)
@@ -426,6 +455,18 @@ namespace FFBeast
 			const int P = F.Bones[B].Parent;
 			Now[B] = Now[P] * Place{Swings, F.Bones[B].At - F.Bones[P].At};
 			if (const int C = F.Is[Trunk::Tail2]; C >= 0) { Now[C] = Now[B] * Place{Yawed(Wag * 0.8f * (1 - Limp)) * Nod(0.5f * Lifts * (1 - Limp)), F.Bones[C].At - F.Bones[B].At}; }
+		}
+		for (int S = 0; S < 2; ++S)
+		{
+			const int B = F.Is[Trunk::WingL + S], C = F.Is[Trunk::TipL + S];
+			if (B < 0 || C < 0) { continue; }
+			// The hand comes after the arm, and folds a little on the way up.
+			const float Side = S ? -1.f : 1.f, Flap = Clock * Whole * 3.3f, Folded = 1 - Smooth(0, 1, Spread);
+			const float Arm = (0.12f + 0.62f * std::sin(Flap)) * (1 - Folded) * (1 - Limp), Hand = (-0.10f + 0.50f * std::sin(Flap - 1.1f)) * (1 - Folded) * (1 - Limp);
+			const float Bends = 0.22f * std::max(0.f, std::cos(Flap));
+			const int P = F.Bones[B].Parent;
+			Now[B] = Now[P] * Place{Yawed(Side * (1.35f * Folded + 0.5f * Limp)) * Quat::Round({0, 0, 1}, Side * Arm) * Nod(-0.16f * std::cos(Flap) * (1 - Folded)), F.Bones[B].At - F.Bones[P].At};
+			Now[C] = Now[B] * Place{Yawed(Side * (0.15f * Folded + Bends)) * Quat::Round({0, 0, 1}, Side * Hand), (F.Bones[C].At - F.Bones[B].At) * std::max(Spread, 0.02f)};
 		}
 		if (const int B = F.Is[Trunk::Key]; B >= 0)
 		{

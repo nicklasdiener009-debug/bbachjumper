@@ -1,4 +1,5 @@
-//! Game in the wild: deer, boar and hares to hunt with a bow.
+//! Game in the wild: deer, boar and hares to hunt with a bow, and what lives in one country only: grey geese in the
+//! marsh, goats in the hills, stags in the great wood.
 //!
 //! An animal has a home and wanders around it on a path that depends only on the seed and
 //! the step, so it costs nothing while nobody is near. What has to be remembered is who was
@@ -10,8 +11,17 @@ use ff_base::{wire_struct, Bad, Pos, Reader, Wire, STEPS_PER_SECOND};
 use ff_content::Content;
 use std::collections::BTreeMap;
 
-/// The kinds, in the order of their numbers. Their numbers are in the balance (`wild_...`).
-pub const KINDS: [&str; 3] = ["deer", "boar", "hare"];
+/// The kinds, in the order of their numbers. Their numbers are in the balance (`wild_...`). Wolves and hounds are
+/// counted with them, but have ways of their own.
+pub const KINDS: [&str; 8] = ["deer", "boar", "hare", "wolf", "hound", "goose", "goat", "stag"];
+pub const GOOSE: u8 = 5;
+pub const GOAT: u8 = 6;
+pub const STAG: u8 = 7;
+/// What lives in one country only is numbered from here on.
+pub const LOCALS: u16 = 10_000;
+/// Geese that are startled fly this high, and rise and come down over this part of the way.
+const FLY_MM: i64 = 7000;
+const RISE: u64 = 4;
 /// Which kind the animal with a number is: the numbers go round through this list.
 const MIX: [u8; 5] = [0, 0, 1, 2, 2];
 /// One leg of a wander: walking for the first part, grazing for the rest.
@@ -32,18 +42,20 @@ pub struct Kind {
     pub meat: u32,
     pub hide: u32,
     pub run_mm_per_s: u64,
+    /// How far off it notices somebody, in percent of what the others do, and how far it runs.
+    pub wary_pct: u64,
+    pub flee_mm: u64,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct WildRules {
     pub animals: u16,
-    pub kinds: [Option<Kind>; 3],
+    pub kinds: [Option<Kind>; KINDS.len()],
     pub respawn_steps: u64,
     /// How near somebody may come who stands, walks or runs.
     pub wary_still_mm: u64,
     pub wary_walk_mm: u64,
     pub wary_run_mm: u64,
-    pub flee_mm: u64,
 }
 
 impl WildRules {
@@ -58,6 +70,8 @@ impl WildRules {
                 meat: get("meat") as u32,
                 hide: get("hide") as u32,
                 run_mm_per_s: get("run_mm_per_s").max(1),
+                wary_pct: Some(get("wary_pct")).filter(|p| *p > 0).unwrap_or(100),
+                flee_mm: Some(get("flee_mm")).filter(|f| *f > 0).unwrap_or(n("wild_flee_mm")),
             })
         };
         Self {
@@ -67,7 +81,6 @@ impl WildRules {
             wary_still_mm: n("wild_wary_still_mm"),
             wary_walk_mm: n("wild_wary_walk_mm"),
             wary_run_mm: n("wild_wary_run_mm"),
-            flee_mm: n("wild_flee_mm"),
         }
     }
 }
@@ -93,6 +106,8 @@ pub struct Seen {
     pub x: i32,
     pub z: i32,
     pub fleeing: bool,
+    /// How high above the ground.
+    pub up: i32,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -100,7 +115,9 @@ pub struct Wild {
     rules: WildRules,
     seed: u64,
     /// Made from the seed and the map, not saved.
-    homes: Vec<(i32, i32)>,
+    homes: Vec<Spot>,
+    /// The kind and the home of what lives in one country only.
+    locals: Vec<(u8, Spot)>,
     gone: BTreeMap<u16, u64>,
     hurt: BTreeMap<u16, u8>,
     scares: BTreeMap<u16, Scare>,
@@ -120,9 +137,9 @@ fn length(x: i64, z: i64) -> u64 {
 }
 
 impl Wild {
-    pub fn new(rules: WildRules, seed: u64, homes: Vec<(i32, i32)>) -> Self {
+    pub fn new(rules: WildRules, seed: u64, homes: Vec<Spot>, locals: Vec<(u8, Spot)>) -> Self {
         let (gone, hurt, scares) = Default::default();
-        Self { rules, seed, homes, gone, hurt, scares, ways: Ways::default() }
+        Self { rules, seed, homes, locals, gone, hurt, scares, ways: Ways::default() }
     }
 
     pub fn rules(&self) -> &WildRules {
@@ -130,7 +147,29 @@ impl Wild {
     }
 
     pub fn kind(&self, id: u16) -> u8 {
-        MIX[usize::from(id) % MIX.len()]
+        let local = id.checked_sub(LOCALS).and_then(|n| self.locals.get(usize::from(n)));
+        local.map_or(MIX[usize::from(id) % MIX.len()], |l| l.0)
+    }
+
+    fn home(&self, id: u16) -> Option<Spot> {
+        match id.checked_sub(LOCALS) {
+            Some(n) => self.locals.get(usize::from(n)).map(|l| l.1),
+            None => self.homes.get(usize::from(id)).copied(),
+        }
+    }
+
+    /// The numbers and homes of all there are.
+    fn homes(&self) -> impl Iterator<Item = (u16, Spot)> + '_ {
+        let locals = self.locals.iter().enumerate().map(|(n, l)| (LOCALS + n as u16, l.1));
+        self.homes.iter().enumerate().map(|(n, h)| (n as u16, *h)).chain(locals)
+    }
+
+    /// The way of a flight. Geese go straight over everything.
+    fn flight(&self, land: Land, id: u16, from: Spot, to: Spot) -> Vec<Spot> {
+        if self.kind(id) == GOOSE {
+            return vec![from, to];
+        }
+        self.way(land, from, to)
     }
 
     /// A way for this animal. When nothing leads there any more it stays where it starts,
@@ -163,28 +202,30 @@ impl Wild {
         way::along(&path, part, WALK)
     }
 
-    /// Where it is at a step, and whether it is running. `None` if there is no room for it.
-    fn place(&self, land: Land, id: u16, step: u64) -> Option<(Spot, bool)> {
-        let raw = *self.homes.get(usize::from(id))?;
+    /// Where it is at a step, whether it is running, and how high it flies. `None` if there is no room for it.
+    fn place(&self, land: Land, id: u16, step: u64) -> Option<(Spot, bool, i32)> {
+        let raw = self.home(id)?;
         let home = way::free_near(land, raw, HOME_GIVES_MM)?;
         if let Some(s) = self.scares.get(&id) {
             let (from, to) = ((s.fx, s.fz), (s.tx, s.tz));
             let t = step.saturating_sub(s.at);
             let run = self.run_steps(id, s);
             if t < run {
-                return Some((way::along(&self.way(land, from, to), t, run), true));
+                let part = (t.min(run - t) * RISE).min(run) as i64;
+                let up = if self.kind(id) == GOOSE { (FLY_MM * part / run as i64) as i32 } else { 0 };
+                return Some((way::along(&self.flight(land, id, from, to), t, run), true, up));
             }
             let back = self.back_steps(raw, s);
             if t < run + CALM {
-                return Some((to, false));
+                return Some((to, false, 0));
             }
             if t < run + CALM + back {
                 // To where the wander will be when it arrives.
                 let joins = self.wander(land, id, s.at + run + CALM + back, home);
-                return Some((way::along(&self.way(land, to, joins), t - run - CALM, back), false));
+                return Some((way::along(&self.way(land, to, joins), t - run - CALM, back), false, 0));
             }
         }
-        Some((self.wander(land, id, step, home), false))
+        Some((self.wander(land, id, step, home), false, 0))
     }
 
     /// How long the walk back after a flight takes. From the home on the map, so that it
@@ -206,12 +247,12 @@ impl Wild {
         if self.gone.get(&id).is_some_and(|back| step < *back) {
             return None;
         }
-        let ((x, z), fleeing) = self.place(land, id, step)?;
-        Some(Seen { id, kind, x, z, fleeing })
+        let ((x, z), fleeing, up) = self.place(land, id, step)?;
+        Some(Seen { id, kind, x, z, fleeing, up })
     }
 
     pub fn all<'a>(&'a self, land: Land<'a>, step: u64) -> impl Iterator<Item = Seen> + 'a {
-        (0..self.homes.len() as u16).filter_map(move |id| self.look(land, id, step))
+        self.homes().filter_map(move |(id, _)| self.look(land, id, step))
     }
 
     /// Those that may be within `reach` of one of the places. The ways of the others are
@@ -224,13 +265,13 @@ impl Wild {
         reach: u64,
     ) -> impl Iterator<Item = Seen> + 'a {
         let strays = reach.saturating_add(2 * ROAM_MM as u64 + 2 * HOME_GIVES_MM as u64);
-        let may = move |(id, home): &(usize, &Spot)| {
+        let may = move |(id, home): &(u16, Spot)| {
             let close =
                 |p: &Spot| length(i64::from(p.0) - i64::from(home.0), i64::from(p.1) - i64::from(home.1)) <= strays;
             // One that was chased may be anywhere.
-            self.scares.contains_key(&(*id as u16)) || places.iter().any(close)
+            self.scares.contains_key(id) || places.iter().any(close)
         };
-        self.homes.iter().enumerate().filter(may).filter_map(move |(id, _)| self.look(land, id as u16, step))
+        self.homes().filter(may).filter_map(move |(id, _)| self.look(land, id, step))
     }
 
     /// Sends an animal away from a place. `fit` says where it may run.
@@ -254,15 +295,15 @@ impl Wild {
             dx = 1;
         }
         let far = length(dx, dz).max(1) as i64;
-        let flee = self.rules.flee_mm as i64;
-        let home = self.homes.get(usize::from(id)).and_then(|h| way::free_near(land, *h, HOME_GIVES_MM));
+        let flee = self.rules.kinds[usize::from(self.kind(id))].map_or(0, |k| k.flee_mm) as i64;
+        let home = self.home(id).and_then(|h| way::free_near(land, h, HOME_GIVES_MM));
         let Some(home) = home else { return };
         // Away if there is a way there, else to the side, else it stays.
         let ways = [(dx, dz), (-dz, dx), (dz, -dx)];
         let to = ways.into_iter().find_map(|(x, z)| {
             let to = ((i64::from(from.0) + x * flee / far) as i32, (i64::from(from.1) + z * flee / far) as i32);
             let to = way::free_near(land, to, REST_GIVES_MM).filter(|to| fit(to.0, to.1))?;
-            let path = self.ways.find(land, from, to)?;
+            let path = if self.kind(id) == GOOSE { vec![from, to] } else { self.ways.find(land, from, to)? };
             // Not into a place that it could not come back from.
             let back = self.ways.find(land, to, home).is_some();
             (back && way::length(&path) <= 2 * flee as u64).then_some(to)
@@ -278,6 +319,9 @@ impl Wild {
             0 => (450, 1500),
             1 | 3 => (450, 900),
             4 => (350, 800),
+            GOOSE => (250, 700),
+            GOAT => (400, 950),
+            STAG => (450, 1700),
             _ => (200, 450),
         }
     }
@@ -304,7 +348,7 @@ impl Wild {
             .scares
             .iter()
             .filter(|(id, s)| {
-                let back = self.homes.get(usize::from(**id)).map_or(0, |home| self.back_steps(*home, s));
+                let back = self.home(**id).map_or(0, |home| self.back_steps(home, s));
                 step >= s.at + self.run_steps(**id, s) + CALM + back
             })
             .map(|(id, _)| *id)
@@ -337,17 +381,20 @@ impl Wild {
             return Err(Bad::Value);
         }
         // The balance may have fewer animals today than when this was saved.
-        let many = self.homes.len();
-        self.gone.retain(|id, _| usize::from(*id) < many);
-        self.hurt.retain(|id, _| usize::from(*id) < many);
+        let (many, locals) = (self.homes.len(), self.locals.len());
+        let is = |id: u16| usize::from(id) < many || id >= LOCALS && usize::from(id - LOCALS) < locals;
+        self.gone.retain(|id, _| is(*id));
+        self.hurt.retain(|id, _| is(*id));
         // Homes move when the map or the balance changes. From a flight that ended too far away it would not get home.
         // Flights of this game end where a way home was found, or on the way there, so none of those is dropped.
-        let homes = &self.homes;
-        let farthest = way::LONGEST_MM + 2 * self.rules.flee_mm + 2 * HOME_GIVES_MM as u64;
-        self.scares.retain(|id, s| {
-            let off = |h: &Spot| length(i64::from(s.tx) - i64::from(h.0), i64::from(s.tz) - i64::from(h.1));
-            homes.get(usize::from(*id)).is_some_and(|h| off(h) <= farthest)
+        let flee = self.rules.kinds.iter().flatten().map(|k| k.flee_mm).max().unwrap_or(0);
+        let farthest = way::LONGEST_MM + 2 * flee + 2 * HOME_GIVES_MM as u64;
+        let mut scares = std::mem::take(&mut self.scares);
+        scares.retain(|id, s| {
+            let off = |h: Spot| length(i64::from(s.tx) - i64::from(h.0), i64::from(s.tz) - i64::from(h.1));
+            self.home(*id).is_some_and(|h| off(h) <= farthest)
         });
+        self.scares = scares;
         Ok(self)
     }
 }
@@ -370,15 +417,10 @@ mod tests {
     const OPEN: Land = Land { ground: &Flat, solids: &() };
 
     fn wild() -> Wild {
-        let kind = Kind { hits: 2, meat: 4, hide: 2, run_mm_per_s: 8000 };
-        let rules = WildRules {
-            animals: 5,
-            kinds: [Some(kind); 3],
-            respawn_steps: 600,
-            flee_mm: 30_000,
-            ..WildRules::default()
-        };
-        Wild::new(rules, 7, vec![(0, 0); 5])
+        let kind = Kind { hits: 2, meat: 4, hide: 2, run_mm_per_s: 8000, wary_pct: 100, flee_mm: 30_000 };
+        let rules =
+            WildRules { animals: 5, kinds: [Some(kind); KINDS.len()], respawn_steps: 600, ..WildRules::default() };
+        Wild::new(rules, 7, vec![(0, 0); 5], vec![(GOOSE, (0, 0))])
     }
 
     #[test]
@@ -416,7 +458,8 @@ mod tests {
         let mut bytes = vec![];
         w.write(&mut bytes);
         assert!(!wild().read(110, &mut Reader::new(&bytes)).unwrap().is_quiet());
-        let moved = Wild::new(w.rules.clone(), 7, vec![(900_000, 0); 5]).read(110, &mut Reader::new(&bytes)).unwrap();
+        let moved =
+            Wild::new(w.rules.clone(), 7, vec![(900_000, 0); 5], vec![]).read(110, &mut Reader::new(&bytes)).unwrap();
         assert!(moved.is_quiet());
         // Chased on and on, as far as it goes: that one is kept.
         for n in 1..40 {
