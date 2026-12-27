@@ -41,9 +41,9 @@ PROP = {name: i for i, name in enumerate([p[0] for p in pack.PROPS] + pack.BUSHE
 # Bushes to pick, for each kind: how many of 1000 squares of 4 m have one where it likes everything; how well it likes
 # woods, open land, heath and marsh; how well each region; its drifts, so many metres wide, and which share of the land they take; its size.
 BUSHES = {
-    "hazel": (300, (1, .40, .35, .15), {"iron_hills": .8, "stonevale": 1, "dyers_meadow": 1, "tar_marsh": .4}, 26, .34, (70, 136)),
-    "bramble": (320, (.9, .40, .75, .30), {"iron_hills": .9, "stonevale": 1, "dyers_meadow": .9, "tar_marsh": .7}, 15, .36, (80, 161)),
-    "shrub": (150, (.7, .8, .8, .35), {"iron_hills": .7, "stonevale": 1, "dyers_meadow": 1, "tar_marsh": .6}, 17, .40, (85, 161)),
+    "hazel": (640, (1, .40, .35, .15), {"iron_hills": .8, "stonevale": 1, "dyers_meadow": 1, "tar_marsh": .4}, 26, .34, (70, 136)),
+    "bramble": (660, (.9, .40, .75, .30), {"iron_hills": .9, "stonevale": 1, "dyers_meadow": .9, "tar_marsh": .7}, 15, .36, (80, 161)),
+    "shrub": (330, (.7, .8, .8, .35), {"iron_hills": .7, "stonevale": 1, "dyers_meadow": 1, "tar_marsh": .6}, 17, .40, (85, 161)),
 }
 # Share of the land under trees, and how many of them stand on a wooded square.
 LOOK = {

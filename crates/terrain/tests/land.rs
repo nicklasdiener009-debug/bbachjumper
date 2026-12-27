@@ -293,7 +293,10 @@ fn bushes_are_found_by_their_foot_and_stop_nobody() {
 
     // The tool writes them too.
     let mut many = 0;
-    golden().land.growing(&Box3 { low: Pos::new(-1 << 30, -1 << 30, -1 << 30), high: Pos::new(1 << 30, 1 << 30, 1 << 30) }, &mut |_, _| many += 1);
+    golden().land.growing(
+        &Box3 { low: Pos::new(-1 << 30, -1 << 30, -1 << 30), high: Pos::new(1 << 30, 1 << 30, 1 << 30) },
+        &mut |_, _| many += 1,
+    );
     assert_eq!(many, 60);
 }
 
