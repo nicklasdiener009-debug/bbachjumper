@@ -35,6 +35,8 @@ namespace
 	/// Trees within so many metres shade the eyes; together they count so much when no more light comes through. Looked at so often (s).
 	constexpr double LeavesWide = 14.0;
 	constexpr float LeavesFull = 2.4f, LeavesEvery = 0.3f;
+	/// So many metres in one picture are no walk.
+	constexpr double LeavesLeap = 30.0;
 	/// Tiles this near come before plants and trees, and trees this near (cm) before the tiles beyond.
 	constexpr int32 NearTiles = 5;
 	constexpr double NearTrees = 150000.0;
@@ -308,10 +310,13 @@ void AFFLand::Tick(float Seconds)
 	{
 		Plan(Middle);
 	}
+	const bool bElsewhere = FVector::Dist(Eyes, LeavesAt) > LeavesLeap * 100.0;
+	LeavesAt = Eyes;
 	LeavesIn -= Seconds;
-	if (LeavesIn <= 0.f)
+	if (bElsewhere || LeavesIn <= 0.f)
 	{
 		LeavesIn = LeavesEvery;
+		Link->bElsewhere |= bElsewhere;
 		Link->Leaves = LeavesOver(Eyes);
 	}
 	const double Until = FPlatformTime::Seconds() + (Opening ? OpeningBudget : Budget);
@@ -954,6 +959,7 @@ bool AFFLand::Grow(const FVector& Eyes)
 		Copies.Reach = float(ReachOf(Next.Z) * 100.0);
 		Copies.Shadow = Look->Shadow && Less.Shadows;
 		// Animals fly as far as they are drawn, or they would drop to the ground.
+		Copies.Leafy = Look->Sway > 0.f;
 		Copies.Sway = Look->Sway * 100.f * (Look->Flies ? 1.f : Less.Wind);
 		Copies.Places.Emplace(FRotator(One.Pitch, One.Yaw, One.Roll), Place, FVector(One.Size * Less.Size() * (Grows ? (1.f - .45f * Bare) * (1.f - .55f * Burnt) : 1.f)));
 		Copies.Tints.Emplace(One.Tint[0], One.Tint[1], One.Tint[2]);
@@ -1210,7 +1216,9 @@ bool AFFLand::Plant(const FVector& Eyes, double Within)
 		Copies.Places = MoveTemp(Group.Places);
 		Copies.Tints = MoveTemp(Group.Tints);
 		Copies.Shade = Looks->Shades.FindRef(Shape).Get();
-		Copies.Sway = Looks->Things[Sort < 0 ? OreSort : Sorts[Sort]].Sway * 100.f * FFFSpare::Now().Wind;
+		const float Sway = Looks->Things[Sort < 0 ? OreSort : Sorts[Sort]].Sway;
+		Copies.Leafy = Sway > 0.f;
+		Copies.Sway = Sway * 100.f * FFFSpare::Now().Wind;
 		UInstancedStaticMeshComponent* Throws = nullptr;
 		UInstancedStaticMeshComponent* Shown = Copies.PutUp(this, Shape, &Throws);
 		if (Sort >= 0)

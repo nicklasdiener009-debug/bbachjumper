@@ -22,5 +22,5 @@
 	],
 	"overcast": { "sun": [0.90, 0.95, 1.0], "lux": 4.5, "light": 2.4, "sky": [0.90, 0.97, 1.05], "fog": [0.27, 0.33, 0.39], "glow": [0.036, 0.036, 0.03], "air": 1.8, "exposure": 0.05, "contrast": 1.04, "shadows": [0.99, 1.09, 1.18], "lights": [1.02, 1.0, 0.96], "colour": 0.88 },
 	"under_roof": 0.55,
-	"under_leaves": 1.4
+	"under_leaves": 0.8
 }
