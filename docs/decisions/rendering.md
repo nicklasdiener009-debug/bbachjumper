@@ -108,3 +108,5 @@ Made by the rendering thread. None of these is a decision of the person.
 all assets of the factory, and 758 meshes at 15 seconds each took three hours of a four hour import. Now meshes go anew only
 with their files or the functions that make meshes, pictures with theirs, and materials with any of these scripts, inside
 the old asset, so that the meshes go on using them. A file of marks from before is taken over: its meshes and pictures stay.
+
+**2026-12-27, small moving things stay out of the distance field.** Lumen follows its light through one rough shape of the whole land (the global distance field). On the RTX 4060 Ti 0.45 ms of each picture in the wood went to working out again the part of it that may move. Tools, lids, finds, falling trees and rocks, dust, flames, rain and pools are no longer in it (`bAffectDistanceFieldLighting`), as machines and goods never were. What is on the screen still gives and takes bounced light. Not measured since; the next round on the PC will say.

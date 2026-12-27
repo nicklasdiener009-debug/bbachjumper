@@ -3,6 +3,7 @@
     python menu_pictures.py OUT ID...            such as item.fine_axe machine.still structure.bench transport.belt_4
     python menu_pictures.py OUT --missing        everything in the content that has no picture yet
     python menu_pictures.py OUT --large --all-goods     768 wide, for a thing shown alone; goes on where it stopped
+    python menu_pictures.py OUT --small          the large ones in OUT made smaller, for the slots
     python menu_pictures.py OUT --part 0 4 ...   only every fourth of them, for several at once
 
 FF_SURFACES as for make.py. FF_GAME is a folder with the finished game files (NAME.glb) for the buildings; goods are built
@@ -298,7 +299,11 @@ def picture(target, turn, front, bright, way=None):
         Image.open(target).convert("RGBA").save(target.with_suffix(".webp"), quality=88, alpha_quality=90, method=6)
         target.unlink()
         return
-    made = Image.open(target).convert("RGBa").resize((SIZE, SIZE), Image.Resampling.LANCZOS).convert("RGBA")
+    small(Image.open(target), target)
+
+
+def small(made, target):
+    made = made.convert("RGBa").resize((SIZE, SIZE), Image.Resampling.LANCZOS).convert("RGBA")
     # A table of 256 colours halves the file and shows no difference at this size.
     table = imagequant.quantize_pil_image(made, dithering_level=0.8, max_colors=256)
     table.save(target, optimize=True)
@@ -310,6 +315,10 @@ def main():
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     part, of = 0, 1
+    if asked == ["--small"]:
+        for one in sorted(out.glob("*.webp")):
+            small(Image.open(one), one.with_suffix(".png"))
+        return
     if "--large" in asked:
         SIZE = LARGE
         asked.remove("--large")

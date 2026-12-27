@@ -84,6 +84,7 @@ void AFFEffects::BeginPlay()
 		// The actor goes with the eye; a cloud stays where it burst.
 		Made->SetUsingAbsoluteLocation(true);
 		Made->SetMobility(EComponentMobility::Movable);
+		Made->bAffectDistanceFieldLighting = false;
 		Made->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Made/Effects/%s.%s"), Each.Name, Each.Name), nullptr, LOAD_NoWarn));
 		Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Made->SetGenerateOverlapEvents(false);
@@ -169,6 +170,7 @@ UStaticMeshComponent* AFFEffects::Falling(const TCHAR* Name)
 	}
 	UStaticMeshComponent* Made = NewObject<UStaticMeshComponent>(this);
 	Made->SetMobility(EComponentMobility::Movable);
+	Made->bAffectDistanceFieldLighting = false;
 	Made->SetStaticMesh(Mesh);
 	Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Made->SetGenerateOverlapEvents(false);
