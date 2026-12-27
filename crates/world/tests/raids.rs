@@ -307,7 +307,7 @@ mod here {
     use super::*;
     use ff_animals::carts::Phase;
     use ff_base::Pos;
-    use ff_content::{Content, Flow, ItemId, StageId};
+    use ff_content::{Content, Flow, Habit, ItemId, StageId, Stat};
     use ff_terrain::{Map, Pack};
     use std::sync::Arc;
 
@@ -1796,6 +1796,130 @@ mod here {
         g.assert_balanced();
     }
 
+    #[test]
+    fn the_drill_of_the_tool_arm_breaks_a_wall_and_empties_a_chest() {
+        let (mut g, all) = at_war(&[("Eve", 1)]);
+        let eve = all[1];
+        g.me = eve;
+        g.conjure(&["arm_drill"]);
+        let head = Some(g.item("arm_drill"));
+        g.act(PlayerCommand::Gear { act: GearAct::Arm { act: ArmAct::Head { head } } });
+        g.me = all[0];
+        g.conjure(&["plank", "peg", "nail"]);
+        let a = home(&g, 0);
+        let chest = g.place("chest", a.x - 3000, a.z, 0);
+        g.conjure(&["plank"]);
+        g.act(PlayerCommand::Put { entity: chest, item: g.item("plank"), amount: 10 });
+        let wall = g.place("timber_wall", a.x, a.z + 5000, 0);
+        let drill = |entity| PlayerCommand::Gear { act: GearAct::Arm { act: ArmAct::Drill { entity } } };
+        assert_eq!(g.try_as(eve, drill(wall)), Err(Refusal::NotPossibleHere {}), "not in peace");
+        begin(&mut g, &all);
+        go(&mut g, eve, a.x, a.z + 7000);
+        g.try_as(eve, drill(wall)).unwrap();
+        assert_eq!(g.try_as(eve, drill(wall)), Err(Refusal::Busy {}));
+        g.run(60);
+        let mut again = loaded(&g.w, &g.w.sections()).unwrap();
+        assert!(again.sections() == g.w.sections());
+        (0..120).for_each(|_| again.advance());
+        g.run(120);
+        assert!(again.sections() == g.w.sections());
+        seconds(&mut g, 10);
+        assert!(g.w.raids().is_broken(wall), "the drill broke through");
+        assert_eq!(g.w.arm_shown(eve).0, 0, "and came back");
+
+        // the spring fills up again while the arm rests
+        seconds(&mut g, 60);
+        go(&mut g, eve, a.x, a.z + 2500);
+        go(&mut g, eve, a.x - 3000, a.z + 2500);
+        g.try_as(eve, drill(chest)).unwrap();
+        seconds(&mut g, 5);
+        assert_eq!(g.inside(chest, "plank"), 10, "not through yet");
+        seconds(&mut g, 5);
+        assert_eq!(g.inside(chest, "plank"), 0);
+        g.assert_balanced();
+        loaded(&g.w, &g.w.sections()).unwrap();
+    }
+
+    #[test]
+    fn what_a_piece_learned_drilling_makes_the_drill_bite_harder() {
+        // the steps until the wall is broken, and what is left in the chest after seven seconds at it, of the eight that it takes
+        let drilled = |more: i32| {
+            let (mut g, all) = at_war_with(&[("Eve", 1)], |c| {
+                let level = &mut c.gear.habits.get_mut(&Habit::Drilling).unwrap()[0];
+                level.at = 1;
+                level.gives.stats[Stat::Drill as usize] = more;
+            });
+            let eve = all[1];
+            g.me = eve;
+            g.conjure(&["arm_drill", "riveted_shirt"]);
+            g.act(PlayerCommand::Equip { gear: GearCode([0, 0, 2, 0, 0]) });
+            let head = Some(g.item("arm_drill"));
+            g.act(PlayerCommand::Gear { act: GearAct::Arm { act: ArmAct::Head { head } } });
+            g.me = all[0];
+            g.conjure(&["plank", "peg", "nail"]);
+            let a = home(&g, 0);
+            let chest = g.place("chest", a.x - 3000, a.z, 0);
+            g.conjure(&["plank"]);
+            g.act(PlayerCommand::Put { entity: chest, item: g.item("plank"), amount: 10 });
+            let wall = g.place("timber_wall", a.x, a.z + 5000, 0);
+            let drill = |entity| PlayerCommand::Gear { act: GearAct::Arm { act: ArmAct::Drill { entity } } };
+            begin(&mut g, &all);
+            go(&mut g, eve, a.x, a.z + 7000);
+            g.try_as(eve, drill(wall)).unwrap();
+            let mut steps = 0;
+            while !g.w.raids().is_broken(wall) {
+                assert!(steps < 3000, "the drill never gets through");
+                g.run(1);
+                steps += 1;
+            }
+            seconds(&mut g, 60);
+            go(&mut g, eve, a.x, a.z + 2500);
+            go(&mut g, eve, a.x - 3000, a.z + 2500);
+            g.try_as(eve, drill(chest)).unwrap();
+            seconds(&mut g, 7);
+            (steps, g.inside(chest, "plank"))
+        };
+        let (plain, learned) = (drilled(0), drilled(100));
+        assert!(learned.0 < plain.0, "the wall: {learned:?} against {plain:?}");
+        assert_eq!((plain.1, learned.1), (10, 0), "the chest");
+    }
+
+    #[test]
+    fn the_claw_of_the_tool_arm_carries_a_fallen_mate() {
+        let (mut g, all) = at_war_with(&[("Eve", 1), ("Bo", 0)], |c| {
+            c.balance.insert("fight_lie_s".into(), 120);
+        });
+        let [ada, eve, bo] = [all[0], all[1], all[2]];
+        g.me = bo;
+        g.conjure(&["arm_claw"]);
+        let head = Some(g.item("arm_claw"));
+        g.act(PlayerCommand::Gear { act: GearAct::Arm { act: ArmAct::Head { head } } });
+        g.me = ada;
+        let mate = EntityId(CARRIED_MATES + ada.0);
+        let claw = PlayerCommand::Gear { act: GearAct::Arm { act: ArmAct::Claw { entity: mate } } };
+        assert_eq!(g.try_as(bo, claw.clone()), Err(Refusal::NotPossibleHere {}), "Ada stands");
+        begin(&mut g, &all);
+        let a = home(&g, 0);
+        // Bo stands clear of the fight
+        go(&mut g, bo, a.x - 12_000, a.z);
+        go(&mut g, eve, a.x, a.z + 2000);
+        strike_down(&mut g, eve, ada);
+        let lay = g.w.players().get(ada).unwrap().pos;
+        go(&mut g, bo, lay.x + 1500, lay.z);
+        g.try_as(bo, claw).unwrap();
+        go(&mut g, bo, lay.x + 8000, lay.z);
+        g.run(1);
+        let carrier = g.w.players().get(bo).unwrap().pos;
+        assert!(g.w.players().get(ada).unwrap().pos.distance(carrier) < 1500, "Ada comes along");
+        let mut again = loaded(&g.w, &g.w.sections()).unwrap();
+        assert!(again.sections() == g.w.sections());
+        (0..120).for_each(|_| again.advance());
+        g.run(120);
+        assert!(again.sections() == g.w.sections());
+        g.try_as(bo, PlayerCommand::Gear { act: GearAct::Arm { act: ArmAct::LetGo {} } }).unwrap();
+        g.assert_balanced();
+    }
+
     fn raid_is_over(g: &mut Game) {
         while g.w.raids().is_raided(TeamId(0)) {
             g.run(1);
@@ -2601,6 +2725,7 @@ mod here {
         }
         // The blade comes to rest first.
         seconds(&mut g, 15);
+        seconds(&mut g, 8);
         g.try_as(eve, PlayerCommand::Sheathe {}).unwrap();
         g.w = loaded(&g.w, &g.w.sections()).unwrap();
         seconds(&mut g, 5);

@@ -270,8 +270,8 @@ impl World {
             || self.players.all().any(|(by, p)| p.team == team && self.may_hurt(by, who))
     }
 
-    /// Whether smoke hides everything from a tower here.
-    pub(crate) fn in_smoke(&self, at: Pos) -> bool {
+    /// Whether the smoke of a grass fire reaches this place.
+    pub(crate) fn in_fire_smoke(&self, at: Pos) -> bool {
         let reach = self.number("grass_fire_smoke_mm", 60_000);
         self.fires.squares.iter().filter(|(_, b)| self.is_alight(b)).any(|(s, _)| {
             let (x, z) = middle(*s);

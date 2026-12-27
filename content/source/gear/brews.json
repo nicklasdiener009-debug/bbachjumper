@@ -1,0 +1,54 @@
+{
+ "note": "Flasks and bombs (docs/plan/GEAR.md, package D). Numbers 300 to 349. The acts of the moments burst and hit happen to everybody in a cloud, again after each rest.",
+ "patterns": [
+  {"id": "flask", "name": "Flasks", "goods": ["flask"], "sockets": ["brew", "reagent", {"id": "second_reagent", "takes": "reagent"}, {"id": "third_reagent", "takes": "reagent", "skill": "fourth_measure"}, "fuse", "vessel"]}
+ ],
+ "components": [
+  {"id": "smoke_brew", "number": 300, "socket": "brew", "stage": 2, "cost": "2 charcoal, 2 sawdust", "traits": "smoky 2", "description": "A thick grey cloud. Nobody sees into it."},
+  {"id": "glue_brew", "number": 301, "socket": "brew", "stage": 2, "cost": "2 pitch, 1 hide", "traits": "sticky 2", "description": "Clings to boots and slows whoever wades through."},
+  {"id": "oil_brew", "number": 302, "socket": "brew", "stage": 2, "cost": "2 pitch, 1 axle_grease", "traits": "greasy 1, hot 1", "description": "Spreads wide and takes a flame."},
+  {"id": "powder_brew", "number": 303, "socket": "brew", "stage": 2, "cost": "2 coal, 1 quicklime", "traits": "sparking 1", "stats": "radius 5, loud 10", "acts": ["burst burn 15 rest 30"], "description": "One hard bang."},
+
+  {"id": "live_embers", "number": 310, "socket": "reagent", "stage": 2, "cost": "2 charcoal", "traits": "sparking 1", "description": "Kept glowing in ash."},
+  {"id": "sharp_sand", "number": 311, "socket": "reagent", "stage": 2, "cost": "2 sand", "traits": "rough 1, porous 1", "description": "It gets everywhere."},
+  {"id": "burnt_lime", "number": 312, "socket": "reagent", "stage": 2, "cost": "1 quicklime", "traits": "salted 1", "description": "Stings in the throat."},
+  {"id": "cold_salt", "number": 313, "socket": "reagent", "stage": 2, "cost": "1 casting_salt", "traits": "cold 2", "description": "Frost in a pouch."},
+  {"id": "wet_ash", "number": 314, "socket": "reagent", "stage": 2, "cost": "2 wood_ash", "traits": "smoky 1", "description": "Smoulders for a long time."},
+  {"id": "tin_shards", "number": 315, "socket": "reagent", "stage": 2, "cost": "1 tin_bar", "traits": "ringing 2", "description": "They chime as they scatter."},
+  {"id": "tallow", "number": 316, "socket": "reagent", "stage": 2, "cost": "1 axle_grease", "traits": "greasy 1", "description": "Slick and ready to burn."},
+  {"id": "raw_pitch", "number": 317, "socket": "reagent", "stage": 2, "cost": "1 pitch", "traits": "sticky 1", "description": "Black and stringy."},
+  {"id": "wool_waste", "number": 318, "socket": "reagent", "stage": 2, "cost": "2 flax_fibre", "traits": "muffled 1", "description": "Packed round the brew, so that it bursts without a sound."},
+
+  {"id": "quick_match", "number": 320, "socket": "fuse", "stage": 2, "cost": "1 linen_thread", "stats": "fuse -20, lasting -15", "description": "Bursts almost as it lands."},
+  {"id": "slow_match", "number": 321, "socket": "fuse", "stage": 2, "cost": "1 rope", "stats": "fuse 20, lasting 20", "description": "Takes its time, and keeps on."},
+  {"id": "clay_pot", "number": 330, "socket": "vessel", "stage": 2, "cost": "1 clay", "traits": "hollow 1", "stats": "throw 6, radius -3", "description": "Light in the hand."},
+  {"id": "glass_bulb", "number": 331, "socket": "vessel", "stage": 2, "cost": "1 glass_pane", "stats": "radius 10, throw -15", "description": "Shatters wide, but flies badly."},
+  {"id": "iron_shell", "number": 332, "socket": "vessel", "stage": 2, "cost": "1 iron_strap", "stats": "power 10, throw -20", "description": "Holds until the pressure is high."}
+ ],
+ "reactions": [
+  {"id": "wildfire", "number": 300, "name": "Wildfire", "scope": "piece", "needs": "greasy 1, hot 1", "description": "The ground itself burns.", "stats": "loud 5", "acts": ["burst burn 12 rest 2"]},
+  {"id": "tar_pit", "number": 301, "name": "Tar Pit", "scope": "piece", "needs": "sticky 2", "description": "Whoever walks in wades out slowly.", "stats": "lasting 10, radius -8", "acts": ["burst chill 15 for 3 rest 2"]},
+  {"id": "rime", "number": 302, "name": "Rime", "scope": "piece", "needs": "sticky 1, cold 1", "description": "Everything it touches stiffens.", "stats": "lasting -10", "acts": ["burst stagger 12 rest 3"]},
+  {"id": "thunder_clap", "number": 303, "name": "Thunder Clap", "scope": "piece", "needs": "sparking 1, salted 1", "description": "Throws back whoever stands close.", "stats": "loud 8", "acts": ["burst push 200 rest 30"]},
+  {"id": "choking_cloud", "number": 304, "name": "Choking Cloud", "scope": "piece", "needs": "smoky 2, salted 1", "description": "It takes the breath away.", "stats": "radius -4", "acts": ["burst drain 10 rest 2"]},
+  {"id": "chime_lure", "number": 305, "name": "Chime Lure", "scope": "piece", "needs": "ringing 2, hollow 1", "without": ["muffled"], "description": "It goes on ringing, and guards come to look.", "stats": "lasting 20, loud 12"}
+ ],
+ "balance": [
+  {"id": "brew_radius_mm", "value": 3000, "unit": "mm", "min": 500, "max": 20000, "note": "How far a cloud reaches from where its flask burst."},
+  {"id": "brew_lasting_s", "value": 8, "unit": "seconds", "min": 1, "max": 600, "note": "How long a cloud stays."},
+  {"id": "brew_fuse_ms", "value": 600, "unit": "ms", "min": 0, "max": 10000, "note": "From where a thrown flask lands until it bursts."},
+  {"id": "brew_throw_mm_s", "value": 13000, "unit": "mm_per_second", "min": 3000, "max": 40000, "note": "How fast a flask leaves the hand."},
+  {"id": "brew_throw_rest_ms", "value": 1500, "unit": "ms", "min": 0, "max": 60000, "note": "Before the same player can throw or lay again."},
+  {"id": "brew_harm_pct", "value": 25, "unit": "percent_of_life", "min": 0, "max": 100, "note": "What a burn of 100 takes of a whole life."},
+  {"id": "brew_most_harm_pct", "value": 25, "unit": "percent_of_life", "min": 0, "max": 25, "note": "No flask takes more than this of one whole life, however long somebody stays in it."},
+  {"id": "brew_trip_mm", "value": 1500, "unit": "mm", "min": 300, "max": 10000, "note": "So near to a laid flask it bursts. Whoever crouches gets past."},
+  {"id": "brew_lie_s", "value": 600, "unit": "seconds", "min": 10, "max": 3600, "note": "So long a laid flask waits."},
+  {"id": "brew_flask_most", "value": 12, "unit": "count", "min": 1, "max": 500, "note": "Flasks of one mix that a player carries."},
+  {"id": "gear_wear_flask", "value": 12, "unit": "count", "min": 1, "max": 500, "note": "A full load of one mix, for how whole it looks."},
+  {"id": "brew_vat_holds", "value": 24, "unit": "count", "min": 1, "max": 500, "note": "Flasks that a Blending Vat holds ready."},
+  {"id": "brew_vat_every_s", "value": 10, "unit": "seconds", "min": 1, "max": 600, "note": "So often a Blending Vat makes a flask."},
+  {"id": "brew_heard_mm", "value": 12000, "unit": "mm", "min": 0, "max": 100000, "note": "So far off guards hear a flask burst."},
+  {"id": "brew_decoy_mm", "value": 20000, "unit": "mm", "min": 0, "max": 100000, "note": "From so far off a ringing flask draws guards."},
+  {"id": "brew_decoy_guards", "value": 4, "unit": "count", "min": 0, "max": 100, "note": "No more guards than this come to one ringing flask."}
+ ]
+}

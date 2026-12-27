@@ -11,7 +11,8 @@ pub type NamedGoods = BTreeMap<String, u64>;
 /// The most kinds of goods in one list, and the longest text id in it, in bytes. A bag has
 /// 40 slots.
 pub const MOST_KINDS: usize = 256;
-pub const LONGEST_ID: usize = 64;
+/// A piece of gear with much fitted to it is written into its name, see `add_pieces` in the server.
+pub const LONGEST_ID: usize = 192;
 
 wire_enum! {
     pub enum LedgerRequest {

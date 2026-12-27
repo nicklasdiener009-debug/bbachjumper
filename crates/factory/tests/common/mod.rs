@@ -83,6 +83,14 @@ fn gear(c: &Content, item: ItemId) -> bool {
             "fine_dagger",
             "fine_bow",
             "fine_shield",
+            "felling_hatchet",
+            "miners_pick",
+            "field_sickle",
+            "flask",
+            "repeating_crossbow",
+            "spring_gauntlet",
+            "sprint_greaves",
+            "arm_",
         ]
         .iter()
         .any(|p| id.starts_with(p))
@@ -115,8 +123,9 @@ pub fn rebalanced(c: &Content, rng: &mut Rng) -> Content {
             _ => {}
         }
     }
-    // The shaft and the stock pen are in none of these factories, and one more would change this draw.
-    for m in new.machines.iter_mut().filter(|m| m.id != "deep_shaft" && m.id != "stock_pen") {
+    // The shaft, the stock pen and the blending vat are in none of these factories, and one more would change this draw.
+    let later = |id: &str| ["deep_shaft", "stock_pen", "blending_vat"].contains(&id);
+    for m in new.machines.iter_mut().filter(|m| !later(&m.id)) {
         match rng.below(6) {
             0 => m.tiers.truncate(1),
             1 => m.tiers.iter_mut().for_each(|t| t.speed_pct += 7),
@@ -140,12 +149,44 @@ pub fn rebalanced(c: &Content, rng: &mut Rng) -> Content {
     new
 }
 
-/// The machine with this number if there were no deep shaft, so that it means the same as
-/// before there was one.
-fn before_the_shaft(n: u16) -> MachineId {
-    static SHAFT: std::sync::OnceLock<u16> = std::sync::OnceLock::new();
-    let shaft = *SHAFT.get_or_init(|| content().find_machine("deep_shaft").unwrap().0);
-    MachineId(n.saturating_add(u16::from(n >= shaft)))
+/// Goods that came with fitted gear, each with a recipe of the same name.
+const FITTED: [&str; 10] = [
+    "felling_hatchet",
+    "miners_pick",
+    "field_sickle",
+    "flask",
+    "repeating_crossbow",
+    "spring_gauntlet",
+    "sprint_greaves",
+    "arm_hook",
+    "arm_claw",
+    "arm_drill",
+];
+
+/// The number with this place among those that are not in `later`, so that a random number means the same as before
+/// there were any of them.
+fn as_before(n: u16, later: &mut [u16]) -> u16 {
+    later.sort_unstable();
+    later.iter().fold(n, |n, id| n.saturating_add(u16::from(n >= *id)))
+}
+
+fn machine_before(n: u16) -> MachineId {
+    static LATER: std::sync::OnceLock<Vec<u16>> = std::sync::OnceLock::new();
+    let later =
+        LATER.get_or_init(|| ["deep_shaft", "blending_vat"].map(|m| content().find_machine(m).unwrap().0).to_vec());
+    MachineId(as_before(n, &mut later.clone()))
+}
+
+fn item_before(n: u16) -> ItemId {
+    static LATER: std::sync::OnceLock<Vec<u16>> = std::sync::OnceLock::new();
+    let later = LATER.get_or_init(|| FITTED.map(|i| content().find_item(i).unwrap().0).to_vec());
+    ItemId(as_before(n, &mut later.clone()))
+}
+
+fn recipe_before(n: u16) -> RecipeId {
+    static LATER: std::sync::OnceLock<Vec<u16>> = std::sync::OnceLock::new();
+    let later = LATER.get_or_init(|| FITTED.map(|r| content().find_recipe(r).unwrap().0).to_vec());
+    RecipeId(as_before(n, &mut later.clone()))
 }
 
 /// Pumps have a test of their own. Here a pipe takes their place, which is as impossible as
@@ -172,12 +213,12 @@ pub fn nonsense(rng: &mut Rng) -> SiteChange {
     let mut p = || PortRef { entity: EntityId(n(300) as u32), port: n(5) as u8 };
     let (a, b) = (p(), p());
     let (kind, amount) = (TransportId(n(40) as u16), n(100) as u32);
-    let item = ItemId(n(200) as u16);
+    let item = item_before(n(200) as u16);
     let team = TeamId(n(3) as u16);
     match n(16) {
         0 => SiteChange::AddMachine {
             entity,
-            kind: before_the_shaft(n(50) as u16),
+            kind: machine_before(n(50) as u16),
             deposit: (n(2) == 0).then(|| Deposit { item, purity_pct: n(300) as u16 }),
             team,
         },
@@ -185,7 +226,7 @@ pub fn nonsense(rng: &mut Rng) -> SiteChange {
         2 => SiteChange::AddBelt { entity, kind, from: a, to: b, travel: n(100) as u32, gap: n(20) as u32 },
         3 => SiteChange::AddShaft { entity, kind, a, b },
         4 => SiteChange::Remove { entity },
-        5 => SiteChange::SetRecipe { entity, recipe: Some(RecipeId(n(300) as u16)) },
+        5 => SiteChange::SetRecipe { entity, recipe: Some(recipe_before(n(300) as u16)) },
         6 => SiteChange::SetSwitch { entity, on: n(2) == 0 },
         7 => SiteChange::Take { entity, item, amount },
         8 => SiteChange::SetSpeed { entity, speed: n(256) as u8 },
@@ -197,7 +238,7 @@ pub fn nonsense(rng: &mut Rng) -> SiteChange {
                 0 => Filter::Nothing {},
                 1 => Filter::Overflow {},
                 2 => Filter::Share { parts: n(10) as u8 },
-                many => Filter::Items { items: (0..many.min(50)).map(|_| ItemId(n(200) as u16)).collect() },
+                many => Filter::Items { items: (0..many.min(50)).map(|_| item_before(n(200) as u16)).collect() },
             },
         },
         13 => SiteChange::Upgrade { entity },
@@ -304,6 +345,7 @@ impl<'a> Maker<'a> {
             !is(m, "deep_shaft")
                 && !is(m, "stock_pen")
                 && !is(m, "stud_fold")
+                && !is(m, "blending_vat")
                 && (self.grid || !is(m, "millpond_wheel"))
         });
         let machines: Vec<MachineId> = machines.collect();
@@ -547,7 +589,8 @@ impl<'a> Maker<'a> {
             }
             _ => {
                 let n = self.nodes.iter().position(|n| n.0 == entity)?;
-                let any = ItemId(self.rng.below(self.c.items.len() as u64) as u16);
+                let others = self.c.items.len() - FITTED.len();
+                let any = item_before(self.rng.below(others as u64) as u16);
                 let item = match self.wants(f, n) {
                     Some(w) => self.pick(&w)?,
                     None => any,
@@ -613,7 +656,10 @@ impl<'a> Maker<'a> {
         let is_works = |r: &&Recipe| r.stage <= stage && r.inputs.iter().chain(&r.outputs).all(|i| solid(i.0));
         let recipe = c.recipes.iter().find(is_works).unwrap();
         let wheel = find(&|m| m.kind == MachineKind::Generator && m.source != Some(Source::Fuel));
-        let chest = find(&|m| m.kind == MachineKind::Storage && m.ports.iter().any(|p| p.kind == PortKind::Belt));
+        let chest = find(&|m| {
+            let belt = m.ports.iter().any(|p| p.kind == PortKind::Belt);
+            m.kind == MachineKind::Storage && belt && m.id != "blending_vat"
+        });
         let [w, g, m, k, b] = std::array::from_fn(|_| self.new_id());
         let port = |entity, machine: MachineId, kind| {
             let ports = &c.machine(machine).unwrap().ports;

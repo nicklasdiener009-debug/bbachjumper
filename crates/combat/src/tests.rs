@@ -2583,7 +2583,7 @@ fn every_material_makes_a_difference() {
             for n in 0..many as u8 {
                 let parts = of(n);
                 assert_eq!(Parts::from_packed(parts.packed()), Some(parts));
-                let gear = Gear { weapon, armour: [worn_as(3, 40), 2, 1], fine: true, parts };
+                let gear = Gear { weapon, armour: [worn_as(3, 40), 2, 1], fine: true, parts, ..Gear::default() };
                 goes(gear);
                 let shown = r.shown(&content, Smithed::Weapon(weapon), parts.packed()).unwrap();
                 assert!((1..=5).contains(&shown.tier) && full_wear(&content, item, parts.packed()) > 9);

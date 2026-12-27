@@ -1,7 +1,8 @@
 //! Every number of a fight, read from the balance data. Nothing is written in the code.
+use crate::crossbow::{is_stave, Crossbow, CROSSBOW};
 use crate::fighter::{Fighter, Gear, Parts, Plies, WIND};
 use crate::strike::{LOOSED_LONG, LOOSED_QUICK};
-use ff_content::{Content, ItemId};
+use ff_content::{Content, ItemId, Stat};
 use std::borrow::Cow;
 
 macro_rules! numbers {
@@ -313,7 +314,8 @@ numbers! {
 pub const PARTS_OF_BODY: [&str; 7] = ["head", "chest", "belly", "left_arm", "right_arm", "left_leg", "right_leg"];
 
 /// The weapons, as `Gear::weapon` counts them, by their names in the balance data.
-pub const WEAPONS: [&str; 10] = ["weapon", "axe", "mace", "dagger", "fists", "bow", "shield", "gale", "frost", "ember"];
+pub const WEAPONS: [&str; 11] =
+    ["weapon", "axe", "mace", "dagger", "fists", "bow", "shield", "gale", "frost", "ember", "crossbow"];
 /// Those that do more than strike.
 pub const FISTS: u8 = 4;
 pub const BOW: u8 = 5;
@@ -499,7 +501,7 @@ pub fn good_work(content: &Content, work: [u8; BLOWS + 1]) -> u32 {
 
 /// The goods that a made weapon counts as. Bare hands are nobody's work.
 pub fn fine_item(weapon: u8) -> Option<&'static str> {
-    const ITEMS: [&str; 10] = [
+    const ITEMS: [&str; 11] = [
         "fine_longsword",
         "fine_axe",
         "fine_mace",
@@ -510,6 +512,7 @@ pub fn fine_item(weapon: u8) -> Option<&'static str> {
         "gale_staff",
         "frost_staff",
         "ember_staff",
+        "repeating_crossbow",
     ];
     ITEMS.get(usize::from(weapon)).copied().filter(|item| !item.is_empty())
 }
@@ -525,6 +528,12 @@ const MOST_BLOWS: i64 = 500;
 /// The blows that a new piece made of these goods takes or gives. `parts` as `Piece::parts`.
 pub fn full_wear(content: &Content, item: ItemId, parts: u32) -> u16 {
     let of = |id: String| content.balance.get(&format!("fight_{id}_wear_pct")).copied().unwrap_or(100);
+    // tools, and whatever else has no first parts of its own
+    let plain = armour_of(content, item).is_none() && weapon_of(content, item).is_none();
+    if let Some(kind) = content.gear.pattern(item).filter(|_| plain) {
+        let blows = content.balance.get(&format!("gear_wear_{}", kind.id)).copied().unwrap_or(60);
+        return blows.clamp(1, MOST_BLOWS) as u16;
+    }
     let (blows, pct, tier) = match armour_of(content, item) {
         Some((_, make)) => {
             let shell = shell_name(make, Plies::from_packed(make, parts).unwrap_or_default());
@@ -612,7 +621,7 @@ pub fn forge_cost(content: &Content, weapon: u8, parts: Parts) -> Option<Vec<(It
     if parts.fitting > 0 {
         add(OF_METALS.get(usize::from(parts.metal))?, amount("fitting")?)?;
     }
-    if weapon >= GALE {
+    if is_stave(weapon) {
         add(OF_STAVES, amount("salt")?)?;
     }
     Some(cost)
@@ -635,13 +644,42 @@ pub fn mend_cost(content: &Content, item: ItemId, parts: u32, left: u16) -> Opti
     let part = |n: u32| (u64::from(n) * share * worn).div_ceil(100 * full).max(1) as u32;
     Some(whole.into_iter().map(|(i, n)| (i, part(n))).collect())
 }
+/// A share taken off for every mending, up to so many of them.
+fn scars(content: &Content, id: &str, mends: u8) -> u64 {
+    let of = |id: &str| content.balance.get(id).copied().unwrap_or(0).max(0) as u64;
+    (u64::from(mends).min(of("gear_scar_most")) * of(id)).min(90)
+}
+
+/// How whole a piece can still be that was mended so often.
+pub fn scarred_full(content: &Content, full: u16, mends: u8) -> u16 {
+    ((u64::from(full) * (100 - scars(content, "gear_scar_wear_pct", mends)) / 100) as u16).max(1)
+}
+
+/// [`mend_cost`] for a piece with a past: only what is worn off `full`, its scarred whole, is paid for, and whoever has
+/// mended it before has it easier.
+pub fn scarred_mend_cost(
+    content: &Content,
+    item: ItemId,
+    parts: u32,
+    left: u16,
+    full: u16,
+    mends: u8,
+) -> Option<Vec<(ItemId, u32)>> {
+    let worn = full.checked_sub(left).filter(|n| *n > 0)?;
+    let whole = most_wear(content, item, parts, 0);
+    let cost = mend_cost(content, item, parts, whole.saturating_sub(worn))?;
+    let pay = 100 - scars(content, "gear_scar_cheaper_pct", mends);
+    Some(cost.into_iter().map(|(i, n)| (i, (u64::from(n) * pay).div_ceil(100) as u32)).collect())
+}
+
 /// The piece that covers each part of the body: head, body or limbs.
 pub const PIECE: [usize; 7] = [0, 1, 1, 2, 2, 2, 2];
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Rules {
-    pub weapons: [Weapon; 10],
+    pub weapons: [Weapon; 11],
     pub bow: Bow,
+    pub crossbow: Crossbow,
     /// Those of the staves, from `GALE` on.
     pub spells: [Spell; 3],
     pub casting: Casting,
@@ -759,6 +797,7 @@ impl Rules {
             stamina: Stamina::read(content)?,
             strike: Strike::read(content)?,
             bow: Bow::read(content)?,
+            crossbow: Crossbow::read(content),
             spells: Default::default(),
             casting: Casting::read(content)?,
             grab: Grab::read(content)?,
@@ -773,7 +812,9 @@ impl Rules {
             poses: [[0; 2]; 12],
         };
         for (w, name) in rules.weapons.iter_mut().zip(WEAPONS) {
-            *w = Weapon::read_as(content, name)?;
+            // content from before there was a crossbow has no numbers for it: it is a sword there
+            let known = content.balance.contains_key(&format!("fight_{name}_length"));
+            *w = Weapon::read_as(content, if known || name != "crossbow" { name } else { "weapon" })?;
         }
         for (h, name) in rules.heads.iter_mut().zip(HEADS) {
             *h = Head::read_as(content, &format!("head_{name}")).unwrap_or(Head {
@@ -926,7 +967,8 @@ impl Rules {
     }
     /// The harm of a blow with it, in percent of the plain weapon's.
     pub(crate) fn harm_pct(&self, f: &Fighter) -> i64 {
-        self.made(f).map_or(100, |m| (m.head.damage_pct * m.class.damage_pct / 100).min(self.harm_most_pct))
+        let made = self.made(f).map_or(100, |m| m.head.damage_pct * m.class.damage_pct / 100);
+        f.gear.tuned.on(Stat::Harm, made).min(self.harm_most_pct)
     }
 }
 
@@ -1035,6 +1077,14 @@ impl Rules {
     }
     /// How a weapon is made ready that is held and let go, a bow or a staff.
     pub(crate) fn readies(&self, f: &Fighter) -> Option<Ready> {
+        let t = &f.gear.tuned;
+        let mut ready = self.made_ready(f)?;
+        (ready.make, ready.quick) = (t.on(Stat::Draw, ready.make), t.on(Stat::Draw, ready.quick));
+        (ready.reload, ready.quick_reload) = (t.on(Stat::Reload, ready.reload), t.on(Stat::Reload, ready.quick_reload));
+        ready.cost = t.on(Stat::Breath, ready.cost);
+        Some(ready)
+    }
+    fn made_ready(&self, f: &Fighter) -> Option<Ready> {
         let plain = self.plain_ready(f)?;
         let Some(m) = self.made(f) else { return Some(plain) };
         Some(Ready {
@@ -1052,6 +1102,9 @@ impl Rules {
         self.readies(f).map_or_else(|| self.strike_cost(f), |ready| ready.cost * 1000)
     }
     fn plain_ready(&self, f: &Fighter) -> Option<Ready> {
+        if f.gear.weapon == CROSSBOW {
+            return self.crossbow_ready(f);
+        }
         if let Some(s) = self.spell(f) {
             let c = &self.casting;
             return Some(Ready {
@@ -1091,7 +1144,8 @@ impl Rules {
             _ => 100,
         };
         let long = self.made(f).map_or(100, |m| m.length(100));
-        self.bow.speed_mm_s * pct / 100 * long / 100
+        let bolt = if f.gear.weapon == CROSSBOW { self.crossbow.speed_pct } else { 100 };
+        self.bow.speed_mm_s * pct / 100 * long / 100 * bolt / 100
     }
     /// A grab: no guard stops it.
     pub(crate) fn grabs(&self, f: &Fighter, stab: bool) -> bool {
@@ -1114,7 +1168,20 @@ impl Rules {
     pub fn weapon(&self, f: &Fighter) -> Cow<'_, Weapon> {
         let plain = &self.weapons[usize::from(f.gear.weapon).min(self.weapons.len() - 1)];
         // what the factory makes of steel differs from a plain one, but mostly only in its harm
-        self.made(f).map_or(Cow::Borrowed(plain), |m| Cow::Owned(self.made_of(plain, &m)))
+        let made = self.made(f).map_or(Cow::Borrowed(plain), |m| Cow::Owned(self.made_of(plain, &m)));
+        if f.gear.tuned.is_plain() {
+            return made;
+        }
+        let (mut w, t) = (made.into_owned(), f.gear.tuned);
+        w.length = t.on(Stat::Length, w.length);
+        w.pace_pct = t.on(Stat::Pace, w.pace_pct);
+        w.inertia = t.on(Stat::Inertia, w.inertia).max(1);
+        w.step_pct = t.on(Stat::Step, w.step_pct);
+        w.cost_pct = t.on(Stat::Breath, w.cost_pct);
+        w.crush_pct = t.on(Stat::Crush, w.crush_pct).min(self.crush_most_pct.max(w.crush_pct));
+        w.cover_pct = t.on(Stat::Cover, w.cover_pct);
+        w.back_pct = t.on(Stat::Back, w.back_pct);
+        Cow::Owned(w)
     }
     fn make(&self, f: &Fighter, piece: usize) -> &Make {
         &self.armour[usize::from(make_of(f.gear.armour[piece]))]
@@ -1129,25 +1196,34 @@ impl Rules {
     }
     /// How much of a blow of `by` gets through to this part of `struck`, in percent.
     pub(crate) fn lets(&self, by: &Fighter, struck: &Fighter, part: usize) -> i64 {
-        self.keeps_out(struck, PIECE[part], &self.weapons[usize::from(by.gear.weapon).min(9)], by.stab)
+        self.keeps_out(
+            struck,
+            PIECE[part],
+            &self.weapons[usize::from(by.gear.weapon).min(self.weapons.len() - 1)],
+            by.stab,
+        )
     }
     fn keeps_out(&self, struck: &Fighter, piece: usize, weapon: &Weapon, stab: bool) -> i64 {
         let (line, shell) = self.plies(struck, piece);
-        let line = match (weapon.blunt > 0, stab) {
-            (true, _) => line.blunt_pct,
-            (_, true) => line.stab_pct,
-            _ => line.cut_pct,
+        let (line, stat) = match (weapon.blunt > 0, stab) {
+            (true, _) => (line.blunt_pct, Stat::Blunt),
+            (_, true) => (line.stab_pct, Stat::Stab),
+            _ => (line.cut_pct, Stat::Cut),
         };
-        self.make(struck, piece).lets(weapon, stab) * line * shell.lets(weapon, stab) / 10_000
+        let plain = self.make(struck, piece).lets(weapon, stab) * line * shell.lets(weapon, stab) / 10_000;
+        // no armour lets more through than none
+        (plain * (100 + struck.gear.tuned.of_piece(piece, stat)) / 100).min(plain.max(100))
     }
     /// What is left of speed and breath under the weight of the armour, in percent.
     pub(crate) fn light(&self, f: &Fighter) -> i64 {
-        100 - (0..3).map(|piece| self.weighs(f, piece)).sum::<i64>()
+        // whatever is hung onto somebody, they can still move
+        (100 - (0..3).map(|piece| self.weighs(f, piece)).sum::<i64>()).max(35)
     }
     fn weighs(&self, f: &Fighter, piece: usize) -> i64 {
         let (line, shell) = self.plies(f, piece);
         // the lightest metal still weighs nothing less than nothing
-        (self.make(f, piece).weight_pct + line.weight_pct + shell.weight_pct).max(0)
+        let tuned = f.gear.tuned.of_piece(piece, Stat::Weight);
+        (self.make(f, piece).weight_pct + line.weight_pct + shell.weight_pct + tuned).max(0)
     }
 }
 

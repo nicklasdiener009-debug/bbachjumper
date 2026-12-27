@@ -7,8 +7,10 @@ use crate::wounds::Edge;
 use crate::World;
 use ff_api::{Audience, Box3, Event, Ground, PlayerId, Solids};
 use ff_base::{wire_struct, Pos, STEPS_PER_SECOND};
-use ff_combat::{arrow_damage, faces, maths, wound, Field, Fighter, Wall, BOW, GALE, LOOSED, RECOVER, SHIELD};
-use ff_content::Ability;
+use ff_combat::{
+    arrow_damage, faces, is_stave, maths, wound, Field, Fighter, Wall, BOW, CROSSBOW, GALE, LOOSED, RECOVER, SHIELD,
+};
+use ff_content::{Ability, When};
 
 wire_struct! {
     /// An arrow that flies. `speed` is in mm in a second.
@@ -57,19 +59,26 @@ impl World {
             if self.body_of(by).is_none() {
                 continue;
             }
-            if f.gear.weapon >= GALE {
+            if is_stave(f.gear.weapon) {
                 self.cast(by, field, f, yaw, pitch);
+                self.happens(by, ff_content::When::Shoot, None, 0);
                 continue;
             }
             let speed = self.sent(&f, yaw, pitch, self.fights.rules.arrow_speed(&f));
-            // content from before there were arrows asks for none
-            if let Some(item) = self.content.find_item(ARROW).filter(|_| !is_guard(by)) {
+            // a bolt takes a turn of the spring, an arrow one from the bag
+            if f.gear.weapon == CROSSBOW {
+                if !self.takes_bolt(by) {
+                    continue;
+                }
+            } else if let Some(item) = self.content.find_item(ARROW).filter(|_| !is_guard(by)) {
+                // content from before there were arrows asks for none
                 if self.players.bag_mut(by).is_none_or(|bag| bag.take(&vec![(item, 1)]).is_err()) {
                     continue;
                 }
                 self.count(|b| &mut b.used, &[(item, 1)]);
             }
             self.let_fly(by, field, &f, speed);
+            self.happens(by, ff_content::When::Shoot, None, 0);
         }
     }
 
@@ -251,8 +260,14 @@ impl World {
             Event::Struck { by, who, part: part as u8, damage: damage_u32, pos: at },
         ));
         if damage > 0 {
-            self.worn(by, who, part, weapon);
+            if self.worn(by, who, part, weapon, damage_u32) && !died {
+                self.give_back(&mut struck, part, damage_u32);
+                if let Some((g, i)) = place {
+                    self.fights.groups[g].fight.fighters[i] = struck;
+                }
+            }
             self.practise_blow(by, who);
+            self.gear_hit(by, who, damage_u32);
             self.fights.note(who, &struck, self.step);
             let now = self.tick();
             match &mut self.expedition {
@@ -262,6 +277,7 @@ impl World {
             }
         }
         if died {
+            self.happens(by, When::Kill, Some(who), 0);
             self.looted(by, who);
             self.events.push((Audience::Place { pos: at }, Event::Fell { who, by }));
             if self.expedition.is_some() {
@@ -304,11 +320,14 @@ impl World {
             let (s, full) = (arrow.speed, rules.bow.speed_mm_s.max(1));
             let fast = maths::hyp(maths::hyp(s.x.into(), s.z.into()), s.y.into()) * 100 / full;
             let fast = fast.clamp(rules.bow.quick_pct.min(100), rules.bow.steady_pct.max(100));
-            (arrow_damage(rules, &archer, &struck, part) * fast * hurled.unwrap_or(100) / 10_000).min(rules.life * 45)
+            let bolt = if self.fights.gear(by).weapon == CROSSBOW { rules.crossbow.harm_pct } else { 100 };
+            let harm = arrow_damage(rules, &archer, &struck, part) * fast * hurled.unwrap_or(100) / 10_000;
+            (harm * bolt / 100).min(rules.life * 45)
         } else {
             0
         };
-        let used = if hurled.is_some() { self.fights.gear(by).weapon } else { BOW };
+        let held = self.fights.gear(by).weapon;
+        let used = if hurled.is_some() || held == CROSSBOW { held } else { BOW };
         let way = maths::v(-i64::from(arrow.speed.x), 0, i64::from(arrow.speed.z));
         // also one that only pushes breaks what was begun
         let died = wound(&self.fights.rules, &mut struck, part, damage, way);

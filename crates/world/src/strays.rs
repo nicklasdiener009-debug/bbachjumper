@@ -91,6 +91,7 @@ impl World {
             }
             _ => None,
         });
+        let lamps = lamps.chain(self.gear_lights(pos));
         lamps.map(|at| (flat(pos, at), at)).filter(|(away, _)| *away < reach).min().map(|(_, at)| at)
     }
 

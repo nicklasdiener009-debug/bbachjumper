@@ -85,6 +85,7 @@
 	"news.ranked_building": "Rank {n} in building: choose a skill",
 	"news.ranked_defending": "Rank {n} in defending: choose a skill",
 	"news.ranked_exploring": "Rank {n} in exploring: choose a skill",
+	"news.ranked_tinkering": "Rank {n} in tinkering: choose a skill",
 	"news.trip_home": "You made it home with what you carried",
 	"news.trip_lost": "Lost out there. What you carried is gone",
 	"news.vein_lit": "The fire is lit. Wait until the rock glows, then throw cold water on it",

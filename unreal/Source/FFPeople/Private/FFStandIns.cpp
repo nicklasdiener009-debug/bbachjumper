@@ -335,6 +335,12 @@ void AFFStandIns::Tick(float DeltaTime)
 				In->Marks.Add(Made);
 			}
 			const FfSpell& Is = Frame->fights->spells[I];
+			// The cloud of a burst flask is smoke and fire of its own (FFEffects), no disc.
+			if (Is.spell == 3 && Is.by < 6)
+			{
+				In->Marks[I]->SetVisibility(false);
+				continue;
+			}
 			const double Wide = 2.0 * Is.radius * FMath::Clamp(1.0 - 0.3 * Is.left, 0.6, 1.0);
 			In->Marks[I]->SetWorldLocation(FFPlace::Vector(Is.at) + FVector(0.0, 0.0, 4.0));
 			In->Marks[I]->SetRelativeScale3D(FVector(Wide, Wide, 0.04));

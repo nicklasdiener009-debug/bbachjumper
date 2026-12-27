@@ -14,6 +14,7 @@ mod doing;
 mod fights;
 mod files;
 mod game;
+mod gear_news;
 mod guesses;
 mod guest;
 mod hours;

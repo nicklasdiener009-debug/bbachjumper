@@ -151,6 +151,7 @@ impl Doing {
             Move { .. }
             | Creep { .. }
             | Fight { .. }
+            | Gear { .. }
             | StopCrafting {}
             | Arrange { .. }
             | SplitStack { .. }

@@ -14,6 +14,9 @@ padded_hose | Padded Sleeves and Hose | weaving_shed 12 | 3 linen_cloth, 3 linen
 riveted_coif | Riveted Coif | joiner_bench 12 | 3 iron_strap, 1 linen_cloth | 1 riveted_coif
 riveted_shirt | Riveted Shirt | joiner_bench 24 | 9 iron_strap, 2 linen_cloth | 1 riveted_shirt
 riveted_hose | Riveted Sleeves and Chausses | joiner_bench 18 | 6 iron_strap, 2 linen_cloth | 1 riveted_hose
+felling_hatchet | Felling Hatchet | joiner_bench 10 | 2 iron_bar, 1 plank | 1 felling_hatchet
+miners_pick | Miner's Pick | joiner_bench 12 | 3 iron_bar, 1 plank | 1 miners_pick
+field_sickle | Field Sickle | joiner_bench 8 | 2 iron_bar, 2 peg | 1 field_sickle
 iron_bar | Iron Bar | hearth 4 | 3 iron_ore | 2 iron_bar
 copper_bar | Copper Bar | hearth 4 | 3 copper_ore | 2 copper_bar
 plank | Plank | shaping_bench 4 | 2 oak_log | 3 plank
@@ -204,6 +207,9 @@ glue | Hide Glue | boiling_vat 8 | 3 hide, 3 ~water | 4 glue, 1 ~dirty_water
 type_metal | Type Metal | crucible 8 | 5 lead_bar, 2 tin_bar | 6 type_metal
 movable_type | Movable Type | shaping_bench 8 | 2 type_metal | 10 movable_type
 steel_spring | Coiled Spring | shaping_bench 8 | 2 steel_bar | 4 steel_spring
+repeating_crossbow | Repeating Crossbow | joiner_bench 40 | 3 oak_log, 6 steel_spring | 1 repeating_crossbow
+spring_gauntlet | Spring Gauntlet | joiner_bench 32 | 2 steel_plate, 6 steel_spring | 1 spring_gauntlet
+sprint_greaves | Sprint Greaves | joiner_bench 32 | 4 steel_spring, 2 leather | 1 sprint_greaves
 cold_spring | Cold-Set Spring | shaping_bench 10 | 2 cold_set_steel | 6 steel_spring
 press_screw | Press Screw | joiner_bench 14 | 2 steel_shaft, 1 bronze_bearing | 2 press_screw
 printing_press | Printing Press | grand_workshop 60 | 2 press_screw, 2 gearbox, 40 movable_type, 2 steel_frame | 1 printing_press
@@ -243,6 +249,9 @@ poppy_brew | Poppy Brew | still 16 | 5 poppy, 2 strong_wine | 2 poppy_brew
 wire_cutters | Wire Cutters | joiner_bench 12 | 2 steel_bar, 1 steel_spring | 1 wire_cutters
 soft_boots | Soft Boots | grand_workshop 20 | 2 leather, 1 wool_cloth, 2 linen_thread | 1 soft_boots
 grappling_hook | Grappling Hook | joiner_bench 14 | 3 steel_bar, 2 tarred_rope | 1 grappling_hook
+arm_hook | Arm Hook | joiner_bench 30 | 1 grappling_hook, 2 gear_pair | 1 arm_hook
+arm_claw | Arm Claw | joiner_bench 30 | 4 steel_bar, 2 gear_pair | 1 arm_claw
+arm_drill | Arm Drill | joiner_bench 40 | 6 steel_bar, 4 steel_spring | 1 arm_drill
 clockwork_spider | Clockwork Spider | grand_workshop 40 | 3 steel_spring, 4 gear_pair, 8 iron_wire, 2 glass_pane | 1 clockwork_spider
 ## stage 4
 gold_bar | Gold Bar | boiling_vat 8 | 5 gold_ore, 2 ~vitriol | 2 gold_bar, 2 ~dirty_water

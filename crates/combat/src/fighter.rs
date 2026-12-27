@@ -2,7 +2,7 @@
 use crate::maths::*;
 use crate::numbers::Rules;
 use crate::numbers::{make_of, CLOTHS, FITTINGS, GRIPS, HAFTS, HEADS, LINES, MAKES, METALS, SHELLS, WEAPONS, WRAPS};
-use crate::{fine_item, FINE};
+use crate::{fine_item, Tuned, FINE};
 use ff_api::GearCode;
 use ff_base::{Bad, Reader, Wire};
 
@@ -53,6 +53,8 @@ pub struct Gear {
     pub fine: bool,
     /// What it is made of. Only of a made one.
     pub parts: Parts,
+    /// What all the gear together adds, see `Tuned`. Told apart from the rest: it is not in the code of a gear.
+    pub tuned: Tuned,
 }
 
 /// What a made weapon is put together from: places in `HEADS`, `GRIPS`, `HAFTS`, `WRAPS`, `FITTINGS` and `METALS`. All
@@ -141,7 +143,13 @@ impl Gear {
             |worn: u32| worn == 0 || worn < 1 << 9 && Plies::from_packed(make_of(worn as u16), worn >> 2).is_some();
         let known = usize::from(weapon) < WEAPONS.len() && [head, body, limbs].into_iter().all(good);
         let armour = [head, body, limbs].map(|n| n as u16);
-        (known && (!fine || fine_item(weapon).is_some())).then_some(Self { weapon, armour, fine, parts })
+        (known && (!fine || fine_item(weapon).is_some())).then_some(Self {
+            weapon,
+            armour,
+            fine,
+            parts,
+            tuned: Tuned::default(),
+        })
     }
 
     pub fn code(self) -> GearCode {

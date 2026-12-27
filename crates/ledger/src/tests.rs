@@ -211,7 +211,7 @@ fn everybody_does_only_their_own_part() {
 #[test]
 fn nonsense_is_refused() {
     let mut desk = Desk::new();
-    let long = "x".repeat(65);
+    let long = "x".repeat(ff_protocol::LONGEST_ID + 1);
     for bad in [goods(&[("sword", 0)]), goods(&[("", 1)]), goods(&[(&long, 1)])] {
         let request =
             LedgerRequest::Open { trip: trip(HOME, 1), player: "Ada".into(), host: HOST, content: CONTENT, goods: bad };

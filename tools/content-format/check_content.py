@@ -18,7 +18,8 @@ TICK_MS = 50          # one simulation tick
 TICKS_PER_MIN = 1200
 MOST_BOXES = 32       # solid boxes of one structure
 KINDS = ("items", "recipes", "machines", "transports", "structures", "resources",
-         "regions", "stages", "unlocks", "clocks", "rarities", "balance", "parts", "finds", "trades", "fare", "skills", "treatments", "guilds", "calls")
+         "regions", "stages", "unlocks", "clocks", "rarities", "balance", "parts", "finds", "trades", "fare", "skills", "treatments", "guilds", "calls",
+         "traits", "patterns", "components", "reactions", "habits")
 ID = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*\Z")
 FORMS = ("solid", "liquid", "gas")
 TOOLS = ("axe", "pick")
@@ -164,9 +165,35 @@ COMMON_OPT = {"note": text}
 # what a skill can let a player do, `Ability` in crates/content
 ABILITIES = ("answer", "cry", "hurl", "last_chance", "up_again", "armful", "share_fare", "tracks", "soft_step",
              "long_arm", "raise_wall", "all_pins", "quick_study", "sense_raiders", "more_traps", "mend_round",
-             "hold_walls", "steady_treating", "sense_chests", "long_whistle", "scan", "homing", "thorough")
+             "hold_walls", "steady_treating", "sense_chests", "long_whistle", "scan", "homing", "thorough",
+             "read_traits", "second_process", "keep_flaw", "recast", "overwind", "quick_wind",
+             "twin_heads", "fourth_measure", "long_fuse", "sure_brew", "catch_plate")
 KNACK = {f"{n}_pct": integer(50, 300) for n in ("walk", "breath", "knock", "heal", "tend", "hand", "ride", "wall", "gather", "fare", "game")}
 KNACK["bag_pct"] = integer(100, 250)
+
+
+# The words that gear is described in: the lists of the program itself, so that they stand in one place only.
+_WORDS = (Path(__file__).resolve().parents[2] / "crates/content/src/works.rs").read_text("utf-8").split("words! {")[1].split("\n}\n")[0]
+STATS, WHENS, DOES, WHILES, HABITS = (
+    tuple(re.findall(r'^        [A-Z]\w* "(\w+)"', _WORDS.split(f" {name} {{")[1].split("\n    }")[0], re.M))
+    for name in ("STATS", "WHENS", "DOES", "WHILES", "HABITS"))
+OF_THE_PIECE = ("cut", "blunt", "stab", "weight", "wear", "charge", "wind", "keep", "learn", "radius", "lasting", "fuse", "power")
+
+
+def table(names, low, high):
+    """Names with whole numbers, none of them 0."""
+    def run(v):
+        if not isinstance(v, dict):
+            raise Bad("must be an object")
+        for k, n in v.items():
+            if names is None:
+                identifier(k)
+            elif k not in names:
+                raise Bad(f"{k}: must be one of {', '.join(names)}")
+            integer(low, high)(n)
+            if n == 0:
+                raise Bad(f"{k}: must not be 0")
+    return run
 
 
 def tasks(v):
@@ -180,6 +207,14 @@ def place(v):
     if len(v) != 2:
         raise Bad("must hold exactly 2 whole numbers: x, z")
 
+
+# What a component, a reaction or a habit gives and takes.
+GIVES = {
+    "traits": table(None, 1, 9), "stats": table(STATS, -60, 60),
+    "acts": list_of(record({"when": one_of(*WHENS), "does": one_of(*DOES), "amount": integer(1, 1000)},
+                           {"seconds": integer(0, 600), "rest_s": integer(0, 3600)})),
+    "whiles": list_of(record({"while": one_of(*WHILES), "stats": table(STATS, -60, 60)})),
+}
 
 FIELDS = {
     "items": record(
@@ -299,7 +334,7 @@ FIELDS = {
     "fare": record({"id": identifier}, {"drink": boolean, **KNACK}),
     "skills": record(
         {"id": identifier, "number": integer(1, 250), "name": text, "stage": identifier,
-         "branch": one_of("fighting", "farming", "building", "defending", "exploring")},
+         "branch": one_of("fighting", "farming", "building", "defending", "exploring", "tinkering")},
         {"description": text, "needs": identifier, "ability": one_of(*ABILITIES), "by_hand": list_of(identifier),
          **KNACK}),
     "treatments": record(
@@ -313,6 +348,23 @@ FIELDS = {
          "force_pct": integer(100, 200), "free_run_every": integer(2, 250), "extra_run_every": integer(2, 250),
          "carry_pct": integer(100, 200), "belt_gap_pct": integer(50, 100), "hand": list_of(identifier),
          "hand_speed_pct": integer(100, 200)}),
+    "traits": record({"id": identifier, "name": text}, {**COMMON_OPT, "description": text, "against": identifier}),
+    "patterns": record(
+        {"id": identifier, "name": text, "goods": list_of(identifier, unique=str), "sockets": list_of(record(
+            {"id": identifier}, {"takes": identifier, "skill": one_of(*ABILITIES)}), 0, unique=lambda s: s["id"])},
+        {**COMMON_OPT, "description": text, "plates": integer(0, 8),
+         "place": one_of("weapon", "head", "body", "limbs", "hands", "feet", "back", "belt", "tool")}),
+    "components": record(
+        {"id": identifier, "number": integer(1, 65535), "name": text, "socket": identifier, "stage": identifier},
+        {**COMMON_OPT, "description": text, "fits": list_of(identifier, unique=str), "skill": one_of(*ABILITIES),
+         "cost": stacks, "look": text, **GIVES}),
+    "reactions": record(
+        {"id": identifier, "number": integer(1, 65535), "name": text, "scope": one_of("piece", "worn"),
+         "needs": table(None, 1, 9)},
+        {**COMMON_OPT, "description": text, "without": list_of(identifier, unique=str), "eats": table(None, 1, 9), **GIVES}),
+    "habits": record(
+        {"id": one_of(*HABITS), "name": text, "levels": list_of(record({"at": integer(1, 65535)}, GIVES), 1)},
+        {**COMMON_OPT, "description": text}),
     "balance": record(
         {"id": identifier, "value": integer(-2**53 + 1), "unit": text,
          "min": integer(-2**53 + 1), "max": integer(-2**53 + 1)}, COMMON_OPT),
@@ -326,6 +378,74 @@ def no_duplicate_keys(pairs):
             raise ValueError(f"field {key!r} appears twice")
         seen[key] = value
     return seen
+
+
+def gear(data, ref, problems):
+    """What is said about gear fits together, and every strength costs something."""
+    patterns, traits = data["patterns"].values(), data["traits"]
+    for t in traits.values():
+        if "against" in t and (t["against"] == t["id"] or traits.get(t["against"], {}).get("against") != t["id"]):
+            problems.append(f"traits/{t['id']}: its opposite must name it too")
+    seen = {}
+    for p in patterns:
+        for item in p["goods"]:
+            ref(f"patterns/{p['id']}", "items", item)
+            if seen.setdefault(item, p["id"]) != p["id"]:
+                problems.append(f"patterns/{p['id']}: {item} belongs to {seen[item]} already")
+        if len(p["sockets"]) > 10:
+            problems.append(f"patterns/{p['id']}: has more than 10 sockets")
+
+    def number(key):
+        return data["balance"].get(key, {}).get("value", 0)
+
+    def fair(where, e, low, high):
+        for field in ("traits", "needs", "eats"):
+            for t in e.get(field, ()):
+                ref(f"{where}.{field}", "traits", t)
+        for t in e.get("without", ()):
+            ref(f"{where}.without", "traits", t)
+        always = [n * number(f"works_point_{k}") for k, n in e.get("stats", {}).items()]
+        times = [n * number(f"works_point_{k}") for w in e.get("whiles", ()) for k, n in w["stats"].items()]
+        acts = [a["amount"] * number(f"works_point_act_{a['does']}") for a in e.get("acts", ())]
+        # rounded towards zero each time, as the program does
+        rests = sum(cut(n * 100, 10 + a.get("rest_s", 0)) for n, a in zip(acts, e.get("acts", ())))
+        worth = cut(100 * sum(always) + 50 * sum(times) + rests, 100)
+        signs = {n > 0 for n in always + times + acts if n}
+        if (low == -high and len(signs) == 1) or not low <= worth <= high:
+            problems.append(f"{where}: must give and take, worth {low} to {high} points in all; it is {worth}")
+
+    usual, flaw = number("works_budget"), number("works_budget_flaw")
+    for kind in ("components", "reactions"):
+        numbers = {}
+        for e in data[kind].values():
+            where = f"{kind}/{e['id']}"
+            if numbers.setdefault(e["number"], e["id"]) != e["id"]:
+                problems.append(f"{where}: same number as {numbers[e['number']]}")
+            flawed = e.get("socket") == "flaw"
+            fair(where, e, -flaw if flawed else -usual, 0 if flawed else usual)
+    for c in data["components"].values():
+        for p in c.get("fits", ()):
+            ref(f"components/{c['id']}.fits", "patterns", p)
+        fits = [p for p in patterns if p["id"] in c.get("fits", (p["id"],))
+                and any(s.get("takes", s["id"]) == c["socket"] for s in p["sockets"])]
+        if c["socket"] != "base" and not fits:
+            problems.append(f"components/{c['id']}: fits nowhere")
+    for r in data["reactions"].values():
+        if not r["needs"]:
+            problems.append(f"reactions/{r['id']}: needs nothing")
+        if r["scope"] == "worn" and set(r.get("stats", ())) & set(OF_THE_PIECE):
+            problems.append(f"reactions/{r['id']}: all pieces together can't change what is about one piece")
+    for h in data["habits"].values():
+        starts = [level["at"] for level in h["levels"]]
+        if starts != sorted(set(starts)):
+            problems.append(f"habits/{h['id']}: levels must rise")
+        for level in h["levels"]:
+            fair(f"habits/{h['id']} from {level['at']}", level, -usual, usual)
+
+
+def cut(n, by):
+    """Division that rounds towards zero."""
+    return n // by if n >= 0 else -(-n // by)
 
 
 def load(root, problems):
@@ -415,7 +535,7 @@ def check_links(data, problems):
                 if eats and eats["form"] != "solid":
                     problems.append(f"{where}: the supply {entry['supply']['item']} must be solid")
             for field in ("inputs", "outputs", "build_cost", "delivery", "cost", "fuels", "goods", "change_cost"):
-                for s in entry.get(field, ()):
+                for s in entry.get(field, ()) if kind != "patterns" else ():
                     item = ref(f"{where}.{field}", "items", s["item"])
                     if item and item["form"] != "solid" and field in ("build_cost", "cost", "delivery", "goods", "change_cost"):
                         problems.append(f"{where}.{field}: {s['item']} must be solid")
@@ -434,6 +554,8 @@ def check_links(data, problems):
         if "needs" in s and (other := ref(f"{where}.needs", "skills", s["needs"])):
             if other["branch"] != s["branch"] or other["number"] >= s["number"] or stage_order(other) > stage_order(s):
                 problems.append(f"{where}: needs an earlier skill of its own branch")
+
+    gear(data, ref, problems)
 
     for g in data["guilds"].values():
         for m in g.get("machines", ()):

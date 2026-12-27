@@ -11,7 +11,7 @@ use ff_content::{Content, ItemId};
 use ff_players::Players;
 use ff_progress::Progress;
 use ff_terrain::Map;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 struct Foundations<'a>(&'a Map);
@@ -124,6 +124,11 @@ const CLOCK_HOUNDS: u32 = 68;
 const DEALS: u32 = 72;
 /// What raiders did in other worlds. Only there when there is something to say.
 const DEEDS: u32 = 55;
+/// What players have on beyond their code of gear, and the reactions of gear that teams have had. Only there when there
+/// is something, as the next one.
+const KITS: u32 = 64;
+/// Recipes for flasks, vats and clouds.
+const BREWS: u32 = 66;
 /// What teams made and lost, and the contests. Only there once there is something.
 const SEASONS: u32 = 71;
 /// Who bleeds, what is broken, who is dizzy or numb. Only there while somebody is.
@@ -148,7 +153,7 @@ const HOUR: u32 = 75;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 63] = [
+const LAYOUTS: [(u32, u16); 65] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -198,6 +203,8 @@ const LAYOUTS: [(u32, u16); 63] = [
     (BEASTS, 1),
     (HOUNDS, 1),
     (DEEDS, 1),
+    (KITS, 1),
+    (BREWS, 1),
     (CLOCK_HOUNDS, 1),
     (SEASONS, 1),
     (DAMS, 1),
@@ -307,6 +314,8 @@ impl World {
             !self.beasts.is_empty(),
             !self.hounds.is_empty(),
             self.has_deeds(),
+            !self.fights.kits.is_empty(),
+            self.brews != Default::default(),
             !self.clock_hounds.is_empty(),
             !self.seasons.is_empty(),
             !self.dams.is_empty(),
@@ -360,6 +369,8 @@ impl World {
             HOUNDS => self.hounds.write(out),
             CLOCK_HOUNDS => self.clock_hounds.put(out),
             DEEDS => self.write_deeds(out),
+            KITS => self.fights.kits.put(out),
+            BREWS => self.brews.put(out),
             WOUNDS => self.fights.write_wounds(out),
             HIDDEN => {
                 self.wound.put(out);
@@ -460,6 +471,8 @@ impl World {
         let hounds = parts.remove(&(HOUNDS, 0));
         let clock_hounds = parts.remove(&(CLOCK_HOUNDS, 0));
         let deeds = parts.remove(&(DEEDS, 0));
+        let kits = parts.remove(&(KITS, 0));
+        let brews = parts.remove(&(BREWS, 0));
         let seasons = parts.remove(&(SEASONS, 0));
         let wounds = parts.remove(&(WOUNDS, 0));
         let hidden = parts.remove(&(HIDDEN, 0));
@@ -519,6 +532,18 @@ impl World {
         }
         if let Some(bytes) = pieces {
             read("pieces", bytes, names, |r| world.fights.read_pieces(&c, r))?;
+        }
+        if let Some(bytes) = kits {
+            world.fights.kits = read("kits", bytes, names, Wire::get)?;
+            if !world.fights.kits_fit(&c, step) {
+                return Err("kits: not possible".into());
+            }
+        }
+        if let Some(bytes) = brews {
+            world.brews = read("brews", bytes, names, Wire::get)?;
+            if !world.brews_fit() {
+                return Err("brews: not possible".into());
+            }
         }
         if let Some(bytes) = wild {
             let fresh = world.wild.clone();
@@ -783,6 +808,10 @@ impl World {
             let chosen: Vec<PlayerId> = world.fights.gear.keys().copied().collect();
             chosen.into_iter().for_each(|id| world.take_off_missing(id));
         }
+        let mut owners: BTreeSet<PlayerId> = world.fights.pieces.keys().copied().collect();
+        owners.extend(world.fights.kits.of.keys());
+        owners.into_iter().for_each(|id| world.retune(id));
+        world.fights.arm_all();
         if world.expedition.is_some() && !world.imbalance().is_empty() {
             return Err("round: goods do not balance".into());
         }
@@ -895,6 +924,8 @@ impl World {
         self.parcels.values().flat_map(|p| &p.items).for_each(|(item, n)| add(*item, (*n).into(), &[], &[]));
         self.cellars.all.values().flatten().for_each(|(item, n)| add(*item, (*n).into(), &[], &[]));
         self.drifts.iter().for_each(|d| add(d.item, d.amount.into(), &[], &[]));
+        let arms = self.fights.kits.of.values().flat_map(|k| k.arm.goods());
+        arms.for_each(|(item, n)| add(item, n, &[], &[]));
         self.in_aprons().for_each(|(item, n)| add(item, n.into(), &[], &[]));
         self.outlines.values().flat_map(|o| &o.fitted).for_each(|(item, n)| add(*item, (*n).into(), &[], &[]));
         self.factory.inside().into_iter().for_each(|(item, n)| add(item, n, &[], &[]));

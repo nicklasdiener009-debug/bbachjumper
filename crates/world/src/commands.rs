@@ -51,6 +51,17 @@ pub(crate) struct Going {
     pub(crate) outlines: BTreeSet<EntityId>,
 }
 
+impl Going {
+    /// One building, with nothing joined to it.
+    pub(crate) fn blocks(&self) -> impl Iterator<Item = EntityId> + '_ {
+        self.blocks.iter().copied()
+    }
+
+    pub(crate) fn only_one_block(&self) -> bool {
+        self.lines.is_empty() && self.blocks.len() == 1
+    }
+}
+
 const HOLLOW_HEART: &str = "hollow_heart";
 
 impl World {
@@ -167,6 +178,8 @@ impl World {
         self.left.remove(&player);
         self.raider_is_back(player);
         self.stand_free(player);
+        self.tag_pieces(player);
+        self.retune(player);
         if let Some(progress) = new_team {
             self.progress = progress;
         }
@@ -268,6 +281,7 @@ impl World {
                 | PlayerCommand::Arrange { entity: None, .. }
                 | PlayerCommand::SplitStack { .. }
                 | PlayerCommand::Forge { .. } => {}
+                PlayerCommand::Gear { act } if act.away() => {}
                 PlayerCommand::Exit {} => return self.exit(id, who.pos),
                 // The clockwork hound comes along, and needs a free hand as at home.
                 PlayerCommand::Place { kind: BuildKind::Vehicle { id }, .. }
@@ -329,6 +343,7 @@ impl World {
             | SetLook { .. }
             | PlayerCommand::DealEnd { .. } => false,
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => false,
+            PlayerCommand::Gear { act } if act.in_a_fight() => self.fights.has_fallen(id),
             // some skills are for whoever has a weapon in the hand
             Draw {} | Sheathe {} | PlayerCommand::UseSkill {} => self.fights.has_fallen(id),
             // riders are in no fight, so that would be a way out of a blow that has landed
@@ -354,6 +369,7 @@ impl World {
             PlayerCommand::Equip { gear } => self.equip(who, gear),
             PlayerCommand::Mend { item } => self.mend(who, item),
             PlayerCommand::Forge { what, parts, work } => self.forge(who, what, parts, work),
+            PlayerCommand::Gear { ref act } => self.gear_act(who, act),
             PlayerCommand::Sheathe {} => self.sheathe(who),
             PlayerCommand::Fight { seen, yaw, pitch, turn, reach, buttons, right, forward } => {
                 let (right, forward) = if self.is_snared(id) {
@@ -518,6 +534,9 @@ impl World {
         self.mark_craft(id, command, built);
         self.practise_by(id, command);
         self.players.stop_mining(id);
+        if !matches!(command, PlayerCommand::Gear { .. }) {
+            self.stop_winding(id);
+        }
         if !matches!(command, PlayerCommand::Treat { .. } | PlayerCommand::TreatMate { .. }) {
             self.stop_tending(id); // the hands do something else now
         }
@@ -959,10 +978,12 @@ impl World {
         self.goes(who, entity, &mut going)?;
         let (costs, mut back) = self.gives_back(&going);
         back.extend(stacks(&costs));
+        let flasks = self.flasks_back(who, going.blocks())?;
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &back))?;
 
         self.signs_of_going(who, &going);
         self.set_bag(who, bag);
+        self.take_flasks_back(who, flasks);
         self.count(|b| &mut b.refunded, &costs);
         self.take_down(who, going);
         self.got(who, &back);
@@ -1553,5 +1574,5 @@ fn guests_may(command: &PlayerCommand) -> bool {
             | C::Treat { .. }
             | C::TreatMate { .. }
             | C::Exit {}
-    )
+    ) || matches!(command, C::Gear { act } if act.away())
 }

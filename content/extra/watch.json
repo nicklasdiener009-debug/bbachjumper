@@ -298,6 +298,48 @@
     "riveted_hose"
    ]
   },
+  "felling_hatchet": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "A head is forged and wedged onto its haft.",
+   "in": [
+    "iron_bar",
+    "plank"
+   ],
+   "out": [
+    "felling_hatchet"
+   ]
+  },
+  "miners_pick": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Two points are drawn out and fitted to a haft.",
+   "in": [
+    "iron_bar",
+    "plank"
+   ],
+   "out": [
+    "miners_pick"
+   ]
+  },
+  "field_sickle": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "A curved blade is drawn thin and set in its grip.",
+   "in": [
+    "iron_bar",
+    "peg"
+   ],
+   "out": [
+    "field_sickle"
+   ]
+  },
   "iron_bar": {
    "machines": [
     "hearth"
@@ -2884,6 +2926,19 @@
     "barrel"
    ]
   },
+  "flask": {
+   "machines": [
+    "shaping_bench"
+   ],
+   "motion": "spin",
+   "line": "A lump of clay turns on the wheel, is drawn up into a narrow neck and comes off as two empty flasks.",
+   "in": [
+    "clay"
+   ],
+   "out": [
+    "flask"
+   ]
+  },
   "alt_slag_fed_iron": {
    "machines": [
     "crucible"
@@ -3922,6 +3977,48 @@
     "steel_spring"
    ]
   },
+  "repeating_crossbow": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "A stock takes a steel bow, a coiled spring and a little ratchet.",
+   "in": [
+    "oak_log",
+    "steel_spring"
+   ],
+   "out": [
+    "repeating_crossbow"
+   ]
+  },
+  "spring_gauntlet": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "Springs are seated along the arm of a steel glove.",
+   "in": [
+    "steel_plate",
+    "steel_spring"
+   ],
+   "out": [
+    "spring_gauntlet"
+   ]
+  },
+  "sprint_greaves": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "Springs are set behind the heels of two steel greaves.",
+   "in": [
+    "steel_spring",
+    "leather"
+   ],
+   "out": [
+    "sprint_greaves"
+   ]
+  },
   "cold_spring": {
    "machines": [
     "shaping_bench"
@@ -4503,6 +4600,48 @@
    ],
    "out": [
     "grappling_hook"
+   ]
+  },
+  "arm_hook": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "A grappling claw is set on a jointed arm, its line wound onto a drum that two gears drive.",
+   "in": [
+    "grappling_hook",
+    "gear_pair"
+   ],
+   "out": [
+    "arm_hook"
+   ]
+  },
+  "arm_claw": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "Four steel fingers are hinged to a wrist, and a short chain pulls them shut.",
+   "in": [
+    "steel_bar",
+    "gear_pair"
+   ],
+   "out": [
+    "arm_claw"
+   ]
+  },
+  "arm_drill": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "A twisted steel bit is seated in a geared collar and a spring is wound tight behind it.",
+   "in": [
+    "steel_bar",
+    "steel_spring"
+   ],
+   "out": [
+    "arm_drill"
    ]
   },
   "clockwork_spider": {

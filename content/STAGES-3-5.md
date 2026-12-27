@@ -76,6 +76,9 @@ A Pumped Heart is built around a Geared Heart, so yesterday's best product is no
 | Bronze Valve | Joiner's Bench | 12.86 Bronze Bar, 8.571 Coiled Spring | 8.571 Bronze Valve |
 | Piston Pump | Grand Workshop | 4 Bronze Valve, 4 Steel Rod Shaft, 4 Tanned Leather, 2 Gear Case | 4 Piston Pump |
 | Pumped Heart | Grand Workshop | 0.75 Geared Heart, 3 Piston Pump, 7.5 Coiled Spring, 1.5 Waxed Canvas | 0.75 Pumped Heart |
+| Repeating Crossbow | Joiner's Bench | 4.5 Oak Log, 9 Coiled Spring | 1.5 Repeating Crossbow |
+| Spring Gauntlet | Joiner's Bench | 3.75 Steel Plate, 11.25 Coiled Spring | 1.875 Spring Gauntlet |
+| Sprint Greaves | Joiner's Bench | 7.5 Coiled Spring, 3.75 Tanned Leather | 1.875 Sprint Greaves |
 
 ### 3.4 The Raid Gate
 
@@ -310,6 +313,9 @@ These things don't stop anybody. They tell you that somebody is there, and that 
 | Wire Cutters | Joiner's Bench | 10 Steel Bar, 5 Coiled Spring | 5 Wire Cutters |
 | Soft Boots | Grand Workshop | 6 Tanned Leather, 3 Fulled Wool, 6 Linen Thread | 3 Soft Boots |
 | Grappling Hook | Joiner's Bench | 12.86 Steel Bar, 8.571 Tarred Rope | 4.286 Grappling Hook |
+| Arm Hook | Joiner's Bench | 2 Grappling Hook, 4 Meshed Gear Pair | 2 Arm Hook |
+| Arm Claw | Joiner's Bench | 8 Steel Bar, 4 Meshed Gear Pair | 2 Arm Claw |
+| Arm Drill | Joiner's Bench | 9 Steel Bar, 6 Coiled Spring | 1.5 Arm Drill |
 | Clockwork Spider | Grand Workshop | 4.5 Coiled Spring, 6 Meshed Gear Pair, 12 Iron Wire, 3 Clear Glass | 1.5 Clockwork Spider |
 | Guard Body | Grand Workshop | 6 Steel Plate, 3 Bronze Valve, 3 Coiled Spring, 1.5 Geared Heart | 1.5 Guard Body |
 | Winding Key | Grand Workshop | 2.5 Meshed Gear Pair, 5 Bronze Bar | 2.5 Winding Key |

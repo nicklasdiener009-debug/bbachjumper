@@ -20,8 +20,9 @@ use ff_factory::Factory;
 use ff_net::{Channel, Connection, Event, Fault, Fingerprint, Limits, Reason};
 use ff_players::{Input, Motion};
 use ff_protocol::{
-    Answer, Answered, Body, CartSeen, ClientMessage, End, GameSeen, JoinCode, Mount, MountPlace, Move, Numbered,
-    Opening, OwnBody, OwnFighter, Placed, Reply, ServerMessage, Stride, Swing, Token, LAST_MOVES, LOOK_UP_DEGREES,
+    Answer, Answered, Body, CartSeen, ClientMessage, End, GameSeen, GearNews, JoinCode, Mount, MountPlace, Move,
+    Numbered, Opening, OwnBody, OwnFighter, Placed, Reply, ServerMessage, Stride, Swing, Token, LAST_MOVES,
+    LOOK_UP_DEGREES,
 };
 use ff_terrain::{Cleared, Map};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -703,6 +704,9 @@ impl Online {
                             view.talk.alarm(kind, thing, middle(space));
                         }
                     }
+                    if let ff_api::Event::Gear { by, pos, sign } = event {
+                        view.kit.sign(*by, *pos, sign.clone());
+                    }
                     match *event {
                         ff_api::Event::FloorTried { floor, hollow } => {
                             if hollow {
@@ -825,7 +829,18 @@ impl Online {
                 view.gear = gear;
                 self.fights.wear(gear);
             }
-            ServerMessage::Pieces { list } => view.pieces = list,
+            ServerMessage::Pieces { list } => {
+                view.pieces = list;
+                view.refit();
+            }
+            ServerMessage::GearNews { news } => {
+                if let GearNews::Kit { tuned, .. } = &news {
+                    self.fights.tune(*tuned);
+                }
+                view.kit.hear(news);
+                view.refit();
+            }
+            ServerMessage::GearSight { sight } => view.kit.see(sight),
             ServerMessage::Party { ready, why, open } => view.party = Some(Party { ready, why, open }),
             ServerMessage::Round { exits_open, ends, leaves, danger, chests, pocket } => {
                 view.round = Some(RoundNews { exits_open, ends, leaves, danger, chests, pocket });
@@ -1094,6 +1109,8 @@ impl Online {
         (view.health, view.walker.limp) = (Health::default(), Limp::default());
         view.gear = <_>::default();
         view.pieces.clear();
+        view.kit = <_>::default();
+        self.fights.tune(<_>::default());
         // The server broke it off, and its word was lost with the line.
         (view.treating, view.nursing) = (None, None);
         (view.party, view.round) = (None, None);

@@ -58,6 +58,7 @@
     "Hurt": {"silent": "heard as Event.SpiderStopped"}
   },
   "Event": {
+    "Gear": {"silent": "gear has no sounds of its own yet; its blows sound as any others"},
     "Joined": "player_joins",
     "Left": "player_leaves",
     "Placed": ["build", "build_stone", "build_iron", "build_machine", "build_line"],
@@ -152,7 +153,7 @@
     "Coaxed": {"silent": "the animals are heard themselves, and what it brings is told"}
   },
   "PlayerCommand": {
-    "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
+    "Gear": {"silent": "what comes of it is told as Event.Gear"},
     "Arrange": {"silent": "stacks are only moved about; the menus are heard"},
     "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
     "Mark": "menu_press",
@@ -324,6 +325,8 @@
     "TooManySites": "menu_no"
   },
   "ServerMessage": {
+    "GearNews": {"silent": "state of the own gear"},
+    "GearSight": {"silent": "state of what is in sight"},
     "Voice": {"silent": "It is heard itself."},
     "Hour": {"silent": "the bell is Event.HourTurned, and the sky is heard by itself"},
     "Burnt": {"silent": "the fire is heard where it burns, and its start is Event.GrassFire"},

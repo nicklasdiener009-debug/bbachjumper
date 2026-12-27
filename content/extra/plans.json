@@ -364,6 +364,102 @@
   ]
  },
  {
+  "id": "plan_felling_hatchet",
+  "name": "Plan: Felling Hatchet",
+  "stage": "settlement",
+  "makes": "felling_hatchet",
+  "per_min": 42.0,
+  "slowest_supply_busy_pct": 93,
+  "machines": [
+   {
+    "recipe": "felling_hatchet",
+    "count": 7
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 3
+   },
+   {
+    "recipe": "plank",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 126.0
+   },
+   {
+    "item": "oak_log",
+    "per_min": 28.0
+   }
+  ]
+ },
+ {
+  "id": "plan_miners_pick",
+  "name": "Plan: Miner's Pick",
+  "stage": "settlement",
+  "makes": "miners_pick",
+  "per_min": 40.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "miners_pick",
+    "count": 8
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 4
+   },
+   {
+    "recipe": "plank",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 180.0
+   },
+   {
+    "item": "oak_log",
+    "per_min": 26.67
+   }
+  ]
+ },
+ {
+  "id": "plan_field_sickle",
+  "name": "Plan: Field Sickle",
+  "stage": "settlement",
+  "makes": "field_sickle",
+  "per_min": 37.5,
+  "slowest_supply_busy_pct": 83,
+  "machines": [
+   {
+    "recipe": "field_sickle",
+    "count": 5
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 3
+   },
+   {
+    "recipe": "peg",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 112.5
+   },
+   {
+    "item": "plank",
+    "per_min": 18.75
+   }
+  ]
+ },
+ {
   "id": "plan_peg",
   "name": "Plan: Oak Peg",
   "stage": "settlement",
@@ -4784,6 +4880,34 @@
   ]
  },
  {
+  "id": "plan_flask",
+  "name": "Plan: Flask",
+  "stage": "walls",
+  "makes": "flask",
+  "per_min": 90.0,
+  "slowest_supply_busy_pct": 100,
+  "machines": [
+   {
+    "recipe": "flask",
+    "count": 3
+   },
+   {
+    "recipe": "mud_settling",
+    "count": 5
+   }
+  ],
+  "needs": [
+   {
+    "item": "ore_mud",
+    "per_min": 120.0
+   },
+   {
+    "item": "water",
+    "per_min": 600.0
+   }
+  ]
+ },
+ {
   "id": "plan_flax",
   "name": "Plan: Flax",
   "stage": "windows",
@@ -5604,6 +5728,98 @@
    {
     "item": "charcoal",
     "per_min": 30.0
+   }
+  ]
+ },
+ {
+  "id": "plan_repeating_crossbow",
+  "name": "Plan: Repeating Crossbow",
+  "stage": "windows",
+  "makes": "repeating_crossbow",
+  "per_min": 4.5,
+  "slowest_supply_busy_pct": 90,
+  "machines": [
+   {
+    "recipe": "repeating_crossbow",
+    "count": 3
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "oak_log",
+    "per_min": 13.5
+   },
+   {
+    "item": "steel_bar",
+    "per_min": 13.5
+   }
+  ]
+ },
+ {
+  "id": "plan_spring_gauntlet",
+  "name": "Plan: Spring Gauntlet",
+  "stage": "windows",
+  "makes": "spring_gauntlet",
+  "per_min": 9.38,
+  "slowest_supply_busy_pct": 83,
+  "machines": [
+   {
+    "recipe": "spring_gauntlet",
+    "count": 5
+   },
+   {
+    "recipe": "steel_plate",
+    "count": 1
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 2
+   }
+  ],
+  "needs": [
+   {
+    "item": "steel_bar",
+    "per_min": 53.12
+   }
+  ]
+ },
+ {
+  "id": "plan_sprint_greaves",
+  "name": "Plan: Sprint Greaves",
+  "stage": "windows",
+  "makes": "sprint_greaves",
+  "per_min": 7.5,
+  "slowest_supply_busy_pct": 75,
+  "machines": [
+   {
+    "recipe": "sprint_greaves",
+    "count": 4
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 1
+   },
+   {
+    "recipe": "leather",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "steel_bar",
+    "per_min": 15.0
+   },
+   {
+    "item": "hide",
+    "per_min": 11.25
+   },
+   {
+    "item": "tannin",
+    "per_min": 112.5
    }
   ]
  },
@@ -7376,6 +7592,118 @@
    {
     "item": "pitch",
     "per_min": 15.0
+   }
+  ]
+ },
+ {
+  "id": "plan_arm_hook",
+  "name": "Plan: Arm Hook",
+  "stage": "windows",
+  "makes": "arm_hook",
+  "per_min": 14.0,
+  "slowest_supply_busy_pct": 82,
+  "machines": [
+   {
+    "recipe": "arm_hook",
+    "count": 7
+   },
+   {
+    "recipe": "grappling_hook",
+    "count": 4
+   },
+   {
+    "recipe": "gear_pair",
+    "count": 3
+   }
+  ],
+  "needs": [
+   {
+    "item": "steel_bar",
+    "per_min": 42.0
+   },
+   {
+    "item": "tarred_rope",
+    "per_min": 28.0
+   },
+   {
+    "item": "cut_gear",
+    "per_min": 56.0
+   },
+   {
+    "item": "steel_shaft",
+    "per_min": 14.0
+   }
+  ]
+ },
+ {
+  "id": "plan_arm_claw",
+  "name": "Plan: Arm Claw",
+  "stage": "windows",
+  "makes": "arm_claw",
+  "per_min": 10.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "arm_claw",
+    "count": 5
+   },
+   {
+    "recipe": "steel_bar",
+    "count": 2
+   },
+   {
+    "recipe": "gear_pair",
+    "count": 2
+   }
+  ],
+  "needs": [
+   {
+    "item": "pig_iron",
+    "per_min": 53.33
+   },
+   {
+    "item": "charcoal",
+    "per_min": 26.67
+   },
+   {
+    "item": "cut_gear",
+    "per_min": 40.0
+   },
+   {
+    "item": "steel_shaft",
+    "per_min": 10.0
+   }
+  ]
+ },
+ {
+  "id": "plan_arm_drill",
+  "name": "Plan: Arm Drill",
+  "stage": "windows",
+  "makes": "arm_drill",
+  "per_min": 7.5,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "arm_drill",
+    "count": 5
+   },
+   {
+    "recipe": "steel_bar",
+    "count": 3
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "pig_iron",
+    "per_min": 80.0
+   },
+   {
+    "item": "charcoal",
+    "per_min": 40.0
    }
   ]
  },

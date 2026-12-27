@@ -169,7 +169,7 @@ fn a_trip_teaches_by_its_length_and_one_that_is_turned_away_nothing() {
         g.w.learner(bo).map_or(vec![], |l| l.practice.clone())
     };
     assert_eq!(trip(&mut g, 30 * STEPS_PER_SECOND as u32), Vec::<u32>::new());
-    assert_eq!(trip(&mut g, 3 * MINUTE), [8, 0, 0, 0, 16]);
+    assert_eq!(trip(&mut g, 3 * MINUTE), [8, 0, 0, 0, 16, 0]);
 }
 
 /// Together the percentages are worth about one trade, so that whoever has none is not left behind. Most skills give
