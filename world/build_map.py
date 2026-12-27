@@ -528,6 +528,16 @@ def build(plan_dir):
     at = (np.arange(N) * CELL) / COARSE - .5
     h = resample(coarse, at, at)
 
+    # The building land at the edge lay up to 170 m above all about it and stood there like tables. Now the mountains
+    # are high and it lies among them.
+    outer = np.zeros((N, N), np.float32)
+    for s in plan["sites"]:
+        if s["id"].startswith("border_"):
+            outer = np.maximum(outer, 1 - smooth(s["pad_m"] * 1.1, s["pad_m"] * 1.1 + 380, pack.hypot(x - s["x"], z - s["z"])))
+    # Not at the first yard: its brook has a fixed height and must not end up above the land.
+    outer *= smooth(110, 300, pack.hypot(x - shaped["yard"]["x"], z - shaped["yard"]["z"]))
+    h = np.where(h > 100, h - (h - 100) * .6 * outer, h)
+
     # Where something will be built the ground stays gentle.
     calm = np.zeros((N, N), np.float32)
     for s in plan["sites"]:
@@ -545,6 +555,8 @@ def build(plan_dir):
     still = nearest(keep, np.zeros(len(keep)), 60)[0] - 24
     for s in plan["sites"]:
         still = np.minimum(still, pack.hypot(x - s["x"], z - s["z"]) - s["pad_m"] * 1.02)
+    # So does the first yard with its iron and its brook.
+    still = np.minimum(still, pack.hypot(x - shaped["yard"]["x"], z - shaped["yard"]["z"]) - 95)
     shelf = np.full((N, N), FAR, np.float32)
     for p, wide in ([(p, caves.REACH if p.get("kind") == "cave" else mountains.SHELF["place"]) for p in plan["places"] + plan["raid_camps"]]
                     + [(v, mountains.SHELF["vein"]) for v in plan["veins"]]):
@@ -685,10 +697,12 @@ def build(plan_dir):
         pines = np.where(here, look["pine"], pines)
     pines = np.maximum(pines, smooth(110, 220, h))
     steep = slope + .08 * fine
-    ground[(h > 290 + 25 * fine) & (steep < .8)] = GROUND["snow"]
     ground[steep > .62] = GROUND["rock"]
     ground[(looks == 1 + regions.index("iron_hills")) & (steep > .5)] = GROUND["red_rock"]
     ground[(looks == 1 + regions.index("stonevale")) & (steep > .45)] = GROUND["pale_rock"]
+    # Snow lies in closed fields by the lie of the whole slope, not on each ledge by itself.
+    gz, gx = np.gradient(pack.gaussian_filter(h, 5), CELL)
+    ground[(h > 262 + 14 * patch + 5 * fine) & (pack.hypot(gx, gz) + .06 * fine < 1.42) & (steep < 2.2)] = GROUND["snow"]
     shore = (np.isfinite(level) & (h < np.nan_to_num(level) + .9 + .3 * fine)) | (r > 3000) & (h < 2.5 + fine)
     shore &= brook_d > 15
     ground[shore & (steep < .7)] = GROUND["sand"]

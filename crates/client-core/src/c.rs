@@ -342,7 +342,8 @@ c_structs! {
         pub spider_count: usize,
         /// 1: the player steers a clockwork spider, and `me` is where it is.
         pub steers: u32,
-        pub reserved4: u32,
+        /// See `Client::waits_in_hand`.
+        pub waits_in_hand: u32,
     }
 
     pub struct FfDoor {
@@ -530,6 +531,7 @@ pub struct FfClient {
     team: Team,
     look: Look,
     hands: Hands,
+    waits_in_hand: u32,
     eyes: Option<Box<FfEyes>>,
     /// Made when somebody asks for them.
     catalogue: Option<Catalogue>,
@@ -1162,7 +1164,7 @@ impl FfClient {
             spiders: null(),
             spider_count: 0,
             steers: 0,
-            reserved4: 0,
+            waits_in_hand: 0,
             doors: null(),
             door_count: 0,
             end: 0,
@@ -1200,6 +1202,7 @@ impl FfClient {
             team: Team::default(),
             look: Look::default(),
             hands: Hands::default(),
+            waits_in_hand: 0,
             eyes: None,
             catalogue: None,
             land: None,
@@ -1308,6 +1311,7 @@ impl FfClient {
         }));
         let empty = FfStack { item: -1, amount: 0 };
         self.slots = self.client.slots().iter().map(|s| s.as_ref().map_or(empty, stack)).collect();
+        self.waits_in_hand = self.client.waits_in_hand(self.waits_in_hand);
 
         let vehicle = |v: &crate::Vehicle| FfVehicle {
             entity: v.entity.0,
@@ -1457,6 +1461,7 @@ impl FfClient {
         (f.calls, f.call_count) = (self.calls.as_ptr(), self.calls.len());
         (f.spiders, f.spider_count) = (self.spiders.as_ptr(), self.spiders.len());
         f.steers = self.client.steers().into();
+        f.waits_in_hand = self.waits_in_hand;
         f.riding = now.riding.map_or(0, |e| e.0);
         let keys = &self.client.view.walker.input;
         let goes = now.riding.is_none() && (now.speed.x != 0 || now.speed.z != 0);
@@ -1987,6 +1992,13 @@ pub unsafe extern "C" fn ff_tile(client: *mut FfClient, column: u32, row: u32) -
 #[no_mangle]
 pub unsafe extern "C" fn ff_buildings(client: *mut FfClient, bytes: *mut u8, room: usize) -> usize {
     unsafe { with(client, 0, |c| write_list(c.client.land().drawn_blocks().write().into_iter(), bytes, room)) }
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_land_buildings(client: *mut FfClient, bytes: *mut u8, room: usize) -> usize {
+    unsafe { with(client, 0, |c| write_list(c.client.land().blocks().write().into_iter(), bytes, room)) }
 }
 
 /// # Safety
