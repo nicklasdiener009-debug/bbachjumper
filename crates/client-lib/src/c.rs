@@ -803,7 +803,7 @@ pub unsafe extern "C" fn ff_burnt(client: *mut FfClient, list: *mut FfBurnt, roo
             let (long, green) = (number("grass_fire_seconds"), number("grass_fire_regrows_seconds"));
             let burnt = c.client.burnt();
             for (i, ((x, z), ends)) in burnt.iter().take(if list.is_null() { 0 } else { room }).enumerate() {
-                let middle = |n: i32| n * ff_api::BURN_MM + ff_api::BURN_MM / 2;
+                let middle = |n: i32| n.saturating_mul(ff_api::BURN_MM).saturating_add(ff_api::BURN_MM / 2);
                 let left = (*ends as f64 - now) / ff_base::TICKS_PER_SECOND as f64;
                 let since = long - left;
                 let part = |v: f64| v.clamp(0.0, 1.0) as f32;

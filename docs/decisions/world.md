@@ -258,7 +258,7 @@ Most roads lie beside the chutes: the short way over the hills is the one that c
 
 **2026-12-27, grass fire.** In a dry summer the grass of the Dyers' Meadow burns: a Fire Stack or an ember spell
 sets it alight, and it runs with the wind, slower to the sides, never against it. Whatever is built on the ground, a
-road, water or rain stops it, so a strip of floor is a firebreak. It hurts who stands in it, breaks safety pins and
-blinds mirror towers, but destroys nothing, and goes onto the land of another team only while that is raided. It works
+road, water or rain stops it, so a strip of floor is a firebreak. It hurts who stands in it (outside raids only the
+team that lit it, as with weapons), breaks safety pins and blinds mirror towers, but destroys nothing, and goes onto the land of another team only while that is raided. It works
 in squares of 8 m, which are cheap to save and to send, and at most 48 burn for one fire; the picture hides the
 squares with flames that reach over the edges and soot with a ragged border. The grass is back after twenty minutes.

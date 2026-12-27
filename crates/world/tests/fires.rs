@@ -144,3 +144,20 @@ fn it_stays_off_the_land_of_others_and_out_of_the_spring() {
     assert_eq!(lights(&mut g), 0);
     assert_eq!(burnt(&g), []);
 }
+
+#[test]
+fn it_takes_no_life_from_another_team_outside_raids() {
+    let (mut g, [ada, bob, eve]) = meadow(true, (0, 100_000));
+    let (wx, wz) = wind(&g);
+    let middle = (wx * BURN_MM + BURN_MM / 2, wz * BURN_MM + BURN_MM / 2);
+    g.me = bob;
+    g.walk(middle.0, middle.1);
+    g.me = eve;
+    g.walk(middle.0 + 1000, middle.1);
+    g.me = ada;
+    g.walk(4000 - wx * 3000, 2000 - wz * 3000 - 1500);
+    assert_eq!(lights(&mut g), 1);
+    g.run(60 * 5);
+    assert!(life(&g, bob) < 100);
+    assert_eq!(life(&g, eve), 100);
+}
