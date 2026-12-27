@@ -381,6 +381,12 @@ impl Screens {
                 json!({"entity": entity, "parcel": true, "slots": slots, "stacks": self.stacks(&parcel.holds)}),
             );
         }
+        if let Some(cellar) = self.game.cellars.iter().find(|c| c.entity == entity) {
+            let slots = self.all.fights.get("cellar_slots").copied().unwrap_or(20.0);
+            return Some(
+                json!({"entity": entity, "cellar": true, "slots": slots, "stacks": self.stacks(&cellar.holds)}),
+            );
+        }
         let at = self.game.machine(entity)?;
         let Some(m) = self.all.machines.get(&at.machine) else {
             // A horse or a hand cart.

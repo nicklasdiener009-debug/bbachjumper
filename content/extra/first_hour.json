@@ -2921,10 +2921,14 @@
      "open_hub",
      "wire_cutters",
      "soft_boots",
-     "grappling_hook"
+     "grappling_hook",
+     "clockwork_spider",
+     "guard_body",
+     "winding_key"
     ],
     "machines": [
-     "goose_pen"
+     "goose_pen",
+     "clockwork_guard"
     ],
     "structures": [
      "tripwire",
@@ -4959,14 +4963,11 @@
    ],
    "gives": {
     "recipes": [
-     "guard_body",
      "homing_core",
      "hollow_heart",
-     "winding_key",
      "touchstone"
     ],
     "machines": [
-     "clockwork_guard",
      "homing_stone"
     ]
    },

@@ -272,6 +272,9 @@ impl Offline {
             | PlayerCommand::Sluice { .. }
             | PlayerCommand::Raise { .. }
             | PlayerCommand::TreatMate { .. }
+            | PlayerCommand::DigCellar { .. }
+            | PlayerCommand::SteerSpider { .. }
+            | PlayerCommand::TakeSpider { .. }
             | PlayerCommand::UseHomingStone {}
             // Nor is there anybody to fight.
             | PlayerCommand::Draw {}

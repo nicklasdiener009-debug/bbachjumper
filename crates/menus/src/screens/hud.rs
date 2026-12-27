@@ -51,6 +51,8 @@ pub struct Hud {
     sinks: Option<f64>,
     sank: Option<f64>,
     talk: Value,
+    /// The clockwork spider of the player, or null.
+    spider: Value,
     /// Where the eye is and looks, and what of the team is marked or pointed at.
     pub sights: Value,
     /// Who speaks right now.
@@ -99,6 +101,7 @@ impl Hud {
             self.sank = Some(now);
         }
         self.talk = door.ask(&json!({"ask": "talk"}));
+        self.spider = door.ask(&json!({"ask": "spider"}));
         let season = door.ask(&json!({"ask": "season"}));
         if season["season"] != self.season["season"] {
             self.turned = now;
@@ -142,6 +145,7 @@ impl Hud {
         super::glance::show(&p, kit, &self.glance, &play.keys, screen);
         hands(&p, kit, play, screen);
         self.fight.bars(&p, kit, screen, now);
+        super::spider::strip(&p, kit, &self.spider, screen, now - self.looked);
         self.wounds(&p, kit, play, screen);
         // It has the same place, and can wait.
         if !raid {

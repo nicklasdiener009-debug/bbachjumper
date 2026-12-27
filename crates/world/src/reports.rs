@@ -13,6 +13,9 @@ use std::collections::BTreeMap;
 pub const MOST_LINES: usize = 256;
 /// Names of the other team that are kept.
 pub const MOST_NAMES: usize = 8;
+/// Raiders whose loot is told one by one, and lines for each.
+pub const MOST_TAKERS: usize = 16;
+pub const MOST_TAKEN: usize = 32;
 /// Teams that stand for those of other worlds have no report.
 const OWN_TEAMS: u16 = 1 << 15;
 
@@ -25,6 +28,11 @@ wire_struct! {
         /// The own machine that a lost key part was pulled out of, and the tier it works at since.
         pub from: Option<(MachineId, u8)>,
     }
+}
+
+wire_struct! {
+    /// A raider, and all that they got home with. A key part of theirs has the machine it came from.
+    pub struct Taker { pub name: String, pub goods: Vec<Taken> }
 }
 
 wire_struct! {
@@ -72,6 +80,12 @@ impl World {
         self.reports.get(&team)
     }
 
+    /// What each raider got home with in that hour, in the order in which they first came home. Without what they lost
+    /// on the way.
+    pub fn raid_takers(&self, team: TeamId) -> &[Taker] {
+        self.takers.get(&team).map_or(&[], |all| all)
+    }
+
     fn report(&mut self, team: TeamId) -> Option<&mut RaidReport> {
         self.reports.get_mut(&team)
     }
@@ -89,6 +103,7 @@ impl World {
         if report.hour != hour {
             *report = RaidReport { hour, ..RaidReport::default() };
             self.deeds.walls.remove(&team);
+            self.takers.remove(&team);
         }
         *(if raided { &mut report.by } else { &mut report.at }) = Some(vec![]);
     }
@@ -118,7 +133,13 @@ impl World {
     }
 
     /// A raider got home with this.
-    pub(crate) fn report_loot(&mut self, raiders: TeamId, raided: TeamId, sack: &Goods, part: Option<KeyPart>) {
+    pub(crate) fn report_loot(
+        &mut self,
+        (raiders, name): (TeamId, String),
+        raided: TeamId,
+        sack: &Goods,
+        part: Option<KeyPart>,
+    ) {
         let from = part.and_then(|p| {
             let machine = EntityId(p.number as u32);
             let Shape::Block { kind: BuildKind::Machine { id }, .. } = self.building.get(machine)?.shape else {
@@ -127,6 +148,17 @@ impl World {
             // Without its part it works like the tier below, so this is its tier now, counted from 1.
             Some((id, self.factory.view(&self.content, machine)?.tier))
         });
+        if self.reports.contains_key(&raided) && (part.is_some() || !sack.is_empty()) {
+            let all = self.takers.entry(raided).or_default();
+            if all.iter().all(|t| t.name != name) && all.len() < MOST_TAKERS {
+                all.push(Taker { name: name.clone(), goods: vec![] });
+            }
+            if let Some(taker) = all.iter_mut().find(|t| t.name == name) {
+                part.into_iter().for_each(|p| note(&mut taker.goods, one_part(p.item, from)));
+                note_goods(&mut taker.goods, sack);
+                taker.goods.truncate(MOST_TAKEN);
+            }
+        }
         sack.iter().for_each(|(&item, &n)| self.tally_lost(raided, item, n));
         if let Some(p) = part {
             self.tally_lost(raided, p.item, 1);
@@ -160,7 +192,16 @@ impl World {
 
     /// After loading. Teams never go, but a save may say anything.
     pub(crate) fn forget_unknown_reports(&mut self) {
-        let (progress, content) = (&self.progress, &self.content);
+        let (progress, content, reports) = (&self.progress, &self.content, &self.reports);
+        self.takers.retain(|team, all| {
+            let known = |t: &Taken| {
+                content.item(t.item).is_some() && t.from.is_none_or(|(machine, _)| content.machine(machine).is_some())
+            };
+            let good = |t: &Taker| t.name.len() <= 4 * ff_api::LONGEST_NAME && t.goods.len() <= MOST_TAKEN;
+            reports.contains_key(team)
+                && all.len() <= MOST_TAKERS
+                && all.iter().all(|t| good(t) && t.goods.iter().all(known))
+        });
         self.reports.retain(|team, r| {
             let names =
                 r.by.iter()

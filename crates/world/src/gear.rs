@@ -75,7 +75,11 @@ impl World {
         // A raider from another world chooses among the plain weapons: a piece made here would
         // be lost on the way home.
         let fitted = self.fitted(who.id, gear, !self.is_guest(who.id))?;
-        for piece in fitted.new {
+        for mut piece in fitted.new {
+            // Made by others and stolen, it stays theirs to see.
+            if let Some((maker, _)) = self.signs_from_bag(who, None, piece.item, 1).first() {
+                piece.maker = *maker;
+            }
             self.count(|b| &mut b.used, &[(piece.item, 1)]);
             self.fights.pieces.entry(who.id).or_default().push(piece);
             self.leave_the_best(who.id, piece.item, true);

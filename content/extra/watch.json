@@ -4395,6 +4395,22 @@
     "grappling_hook"
    ]
   },
+  "clockwork_spider": {
+   "machines": [
+    "grand_workshop"
+   ],
+   "motion": "fit",
+   "line": "Springs and gear pairs go into a small body, eight wire legs are hooked in and two glass eyes pressed home.",
+   "in": [
+    "steel_spring",
+    "gear_pair",
+    "iron_wire",
+    "glass_pane"
+   ],
+   "out": [
+    "clockwork_spider"
+   ]
+  },
   "shear": {
    "machines": [
     "stock_pen"
@@ -7585,16 +7601,15 @@
   },
   "guard_body": {
    "machines": [
-    "masters_hall"
+    "grand_workshop"
    ],
    "motion": "fit",
-   "line": "Joints and steel plates are hung on a glowing heart, two springs are wound, and the guard stands up.",
+   "line": "Valve joints and steel plates are hung on a glowing heart, two springs are wound, and the guard stands up.",
    "in": [
-    "automaton_joint",
-    "damask_steel",
-    "mainspring",
-    "workshop_heart",
-    "amber_oil"
+    "steel_plate",
+    "bronze_valve",
+    "steel_spring",
+    "workshop_heart"
    ],
    "out": [
     "guard_body"
@@ -7669,8 +7684,8 @@
    "motion": "fit",
    "line": "Two brass tubes are pushed together, a toothed end is set in and the key turns once to try it.",
    "in": [
-    "damask_pinion",
-    "brass_tube"
+    "gear_pair",
+    "bronze_bar"
    ],
    "out": [
     "winding_key"

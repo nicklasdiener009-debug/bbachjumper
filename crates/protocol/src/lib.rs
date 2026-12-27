@@ -40,12 +40,13 @@ pub use server::{
     is_place, Answer, Answered, Begins, Blob, Body, BuiltAt, CallSeen, CartSeen, CartTrip, ClockNews, DamSeen,
     DamTouch, DealSeen, Delivery, DriftSeen, End, FactoryOverview, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen,
     LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, Moving, NoiseSeen, Offer, OfferSeen,
-    OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, Ride,
-    RouteSeen, ServerMessage, Shape, ShortSeen, Stopped, TallSeen, TeamCount, TeamNews, TeamShare, TroubleSeen,
-    VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, FALLEN_MM, LONGEST_WORLD_NAME,
-    MOST_BUILT_SQUARES, MOST_CHESTS, MOST_DAMS, MOST_DEALS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET,
-    MOST_NOISES, MOST_PARTY, MOST_PLACES, MOST_SLOTS, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TEAMS_TOLD,
-    MOST_TOUCHES, MOST_TROUBLES, MOST_WALLS, MOST_WHEELS,
+    OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight,
+    RaidTaker, Ride, RouteSeen, ServerMessage, Shape, ShortSeen, SignSeen, SignSold, SpiderSeen, Stopped, TallSeen,
+    TeamCount, TeamNews, TeamShare, TroubleSeen, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M,
+    FALLEN_MM, LONGEST_WORLD_NAME, MOST_BUILT_SQUARES, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DEALS, MOST_DRIFTS,
+    MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_PARTY, MOST_PLACES, MOST_SIGNS, MOST_SLOTS,
+    MOST_SOLD, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TEAMS_TOLD, MOST_TOUCHES, MOST_TROUBLES, MOST_WALLS,
+    MOST_WHEELS, MOST_WOUND,
 };
 pub use snapshot::{SnapshotError, SnapshotParts, LARGEST_SNAPSHOT, MOST_PARTS, PART_BYTES};
 
@@ -53,7 +54,7 @@ pub use snapshot::{SnapshotError, SnapshotParts, LARGEST_SNAPSHOT, MOST_PARTS, P
 pub use ff_api::{Deeds, TripId};
 
 /// Goes up with every change to a message. Both sides must have the same.
-pub const PROTOCOL: u16 = 200;
+pub const PROTOCOL: u16 = 205;
 
 /// No name of a player is longer, in bytes.
 pub const LONGEST_NAME_BYTES: usize = 4 * ff_api::LONGEST_NAME;

@@ -11,6 +11,9 @@
 	"bag.carry": "You carry",
 	"bag.used": "{n} of {slots} slots used",
 	"bag.stop": "Stop work",
+	"bag.spider.set": "Set a clockwork spider down",
+	"bag.spider.on": "Steer your clockwork spider on",
+	"bag.spider.about": "You see through its lens while your body stays here. The use key lets go of it.",
 	"bag.pocket": "Safe pocket",
 	"bag.pocket.about": "What is in here comes home with you even if you fall. No key parts, and not right after a blow. Click a stack to take it out.",
 	"bag.pocket.in": "Pocket {amount}",
@@ -142,6 +145,8 @@
 	"bag.gone": "This chest is not there any more.",
 	"bag.give_back": "Give back",
 	"parcel.title": "Left on the ground",
+	"cellar.title": "Hidden cellar",
+	"cellar.hint": "Only your team knows of it. Raiders have to knock on this very floor to find it.",
 	"parcel.hint": "Click a stack to take it. Shift-click or right-click takes half. Others can take from it too.",
 	"parcel.stayed": "Your bag is full. The rest stays on the ground."
 }

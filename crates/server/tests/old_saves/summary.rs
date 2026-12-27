@@ -4,7 +4,7 @@
 //! Lines may be added here. A line that changes is no longer found in the old saves.
 
 use crate::keep::{name, Kept};
-use ff_api::{BuildKind, EntityId, Filter, Stack};
+use ff_api::{BuildKind, EntityId, Filter, Stack, TeamId};
 use ff_base::Pos;
 use ff_building::Shape;
 use ff_content::{Content, Form, ItemId};
@@ -84,7 +84,12 @@ pub fn always(game: &Game) -> Vec<String> {
     let bags = w.players().all().flat_map(|(_, p)| p.bag.slots().iter().flatten());
     let bags = bags.map(|s| (s.item, u64::from(s.amount)));
     let parcels = w.parcels().values().flat_map(|p| &p.items).map(|(i, n)| (*i, u64::from(*n)));
-    for (i, n) in bags.chain(parcels).chain(w.animals().inside()).chain(w.carts().inside()).chain(w.loot()) {
+    let teams = (0..w.map().starts()).map(ff_api::TeamId);
+    let cellars: Vec<_> = teams.clone().flat_map(|team| w.cellars_of(team)).collect();
+    let hidden = cellars.iter().flat_map(|(_, goods)| goods.iter()).map(|(i, n)| (*i, u64::from(*n)));
+    for (i, n) in
+        bags.chain(parcels).chain(hidden).chain(w.animals().inside()).chain(w.carts().inside()).chain(w.loot())
+    {
         *goods.entry(i).or_default() += n;
     }
     let solid = goods.into_iter().filter(|(i, n)| *n > 0 && c.item(*i).unwrap().form == Form::Solid);
@@ -97,6 +102,21 @@ pub fn always(game: &Game) -> Vec<String> {
         }
     }
     lines.extend(kinds.iter().map(|(kind, n)| format!("buildings: {n} {kind}")));
+    for (floor, goods) in cellars {
+        lines.push(format!("cellar under {}: {}", floor.0, amounts(c, goods.iter().map(|(i, n)| (*i, *n)))));
+    }
+    lines.extend(teams.flat_map(|team| w.wound_up(team)).map(|post| format!("wound up: {}", post.0)));
+    for (keeper, lots) in &w.signs().lots {
+        let lot = |((i, maker), n): (&(ItemId, TeamId), &u64)| format!("{} {n} of team {}", item(c, *i), maker.0);
+        lines.push(format!("signs in {keeper:?}: {}", lots.iter().map(lot).collect::<Vec<_>>().join(", ")));
+    }
+    for s in &w.signs().sold {
+        lines.push(format!("sold with a sign: {} {} of team {} by {}", item(c, s.item), s.amount, s.maker.0, s.by.0));
+    }
+    for (id, x) in w.spiders() {
+        let how = if x.steered { "steered" } else { "alone" };
+        lines.push(format!("spider {}: of player {}, {}, {} steps left, {how}", id.0, x.owner.0, at(x.pos), x.left));
+    }
     for (id, p) in w.parcels() {
         let items = amounts(c, p.items.iter().map(|(i, n)| (*i, *n)));
         lines.push(format!("parcel {}: of team {}, {}, with {items}", id.0, p.team.0, at(p.pos)));
