@@ -198,6 +198,14 @@ static int Acted(const Moves& M, float Rate)
 	const float Sits = std::abs(One.Body.Now[Pelvic].P.Y - Seat) + std::abs(One.Body.Now[Pelvic].P.X);
 	One.S.What = Does::Nothing;
 	Go(0.5f, 0);
+	// Both fists are closed round the reins, in front of the saddle.
+	float Reins = 0, Open = 0;
+	for (int Side = 0; Side < 2; ++Side)
+	{
+		const Place& Hand = One.Body.Now[M.Arm[Side][Wrist]];
+		Reins = std::max(Reins, (Hand * M.GripOf(Side).P - Vec{Side == 0 ? 0.10f : -0.10f, Seat - 0.01f, 0.37f}).Length());
+		for (const int B : M.OnArm[Side]) { if (M.Bones[B].Name.rfind("middle_03", 0) == 0) { Open = std::max(Open, (One.Body.Now[B].P - Hand.P).Length()); } }
+	}
 	One.S.Seat = 0;
 	One.S.X += 0.8;
 	One.S.FromX = -0.8;
@@ -207,8 +215,8 @@ static int Acted(const Moves& M, float Rate)
 	Jumps();
 	const float Still = One.Body.Now[Pelvic].P.Y;
 	Go(Takes(Does::Dismounting) + 0.5f, 0);
-	std::printf("{\"slide\": %f, \"limbs\": %f, \"knees\": %f, \"fast\": %f, \"stepping\": %f, \"starts\": %f, \"low\": %f, \"raised\": %f, \"sits\": %f, \"still\": %f, \"down\": %f}\n",
-		Slides, Limbs, Knees, Fast, float(Stepping) / float(Walking), Starts, Hips, Raised, Sits, Still, One.Body.Now[Pelvic].P.Y);
+	std::printf("{\"slide\": %f, \"limbs\": %f, \"knees\": %f, \"fast\": %f, \"stepping\": %f, \"starts\": %f, \"low\": %f, \"raised\": %f, \"sits\": %f, \"still\": %f, \"reins\": %f, \"open\": %f, \"down\": %f}\n",
+		Slides, Limbs, Knees, Fast, float(Stepping) / float(Walking), Starts, Hips, Raised, Sits, Still, Reins, Open, One.Body.Now[Pelvic].P.Y);
 	return 0;
 }
 

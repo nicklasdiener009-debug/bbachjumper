@@ -17,6 +17,8 @@ namespace
 	/// Arms are drawn as if through this lens, whatever the player has set for the world, and so much smaller.
 	constexpr float Lens = 70.f;
 	constexpr float Smaller = 0.6f;
+	/// Hands on the reins are this far below somebody who looks level.
+	constexpr float ReinsAt = 25.f;
 	/// They hang behind a turning view by this at most, in degrees.
 	constexpr double MostLate = 3.0;
 	/// From the feet to the eyes, in centimetres. Farther away the camera shows something else than what the player sees.
@@ -35,9 +37,12 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	const Work Now = bOwnEyes && !Sword ? FFPerson::Own(Frame) : Work{};
 	const bool bShows = Now.Gesture != Shows::Nothing && Now.Gesture != Shows::Nods && Now.Gesture != Shows::ShakesHead;
 	const bool bBusy = Now.What != Does::Nothing || Now.bCarries || bShows;
-	// Reins and oars belong to the hands of the body, which this view doesn't show.
+	// The hands on the reins stay over the horse's neck when the rider looks around. Oars belong to the hands of the body,
+	// which this view doesn't show.
+	const FFFHorses::FHorse* Horse = bOwnEyes && !Sword && !bBusy && Frame.riding ? Link.Horses.Near.FindByPredicate([&](const FFFHorses::FHorse& Is) { return Is.Entity == Frame.riding && !Is.bCart; }) : nullptr;
+	const FFFHorses::FBit* Bit = Horse ? Link.Horses.Bits.Find(Horse->Entity) : nullptr;
 	const bool bReady = bOwnEyes && !Sword && !bBusy && !Frame.riding && !(Frame.fights && Frame.fights->lies);
-	const bool bUp = bBusy || bReady;
+	const bool bUp = bBusy || bReady || Bit;
 	const FfPoint& Speed = Frame.me.speed;
 	In->ArmsReady.Go(Time, bReady, Frame.riding ? 0.f : float(FMath::Sqrt(Speed.x * Speed.x + Speed.z * Speed.z)), float(Speed.y), Frame.me.on_ground != 0,
 		(Frame.moving & FF_SWIMS) != 0);
@@ -46,6 +51,10 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	const bool bFights = Sword && Sword->doing != FF_LIES;
 	Arms->SetVisibility(bFights || In->ArmsUp > 0.f);
 	Tone(Arms, Frame.me.look);
+	for (UStaticMeshComponent* Strap : Reins)
+	{
+		Strap->SetVisibility(Bit && In->ArmsUp > 0.f);
+	}
 	if (!bFights && In->ArmsUp <= 0.f)
 	{
 		ArmsTool->SetVisibility(false);
@@ -113,6 +122,7 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	}
 	What.Own = In->ArmsReady;
 	What.bOwn = true;
+	What.Seat = Bit ? 1.5f : 0.f; // seen from the head, whatever its height
 	In->ArmsPose->Step(What);
 	if (UFFPersonBody* Shown = Cast<UFFPersonBody>(Arms->GetAnimInstance()))
 	{
@@ -139,7 +149,13 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	{
 		// Hands in front of the chest have to come up; raised ones are in the picture by themselves.
 		const float Raises = Now.Gesture == Shows::Claps || Now.Gesture == Shows::Beckons ? 28.f : 0.f;
-		const float Lift = bReady ? 0.f : bShows ? Raises : FMath::Max(0.f, In->Below[int32(Now.What == Does::Nothing ? Does::Carrying : Now.What)] - HandsAt);
+		float Lift = bReady ? 0.f : bShows ? Raises : FMath::Max(0.f, In->Below[int32(Now.What == Does::Nothing ? Does::Carrying : Now.What)] - HandsAt);
+		if (Bit)
+		{
+			const auto& Is = In->ArmsPose->Now;
+			const Vec Hands = Is[In->Moves.Arm[0][Wrist]].P.To(Is[In->Moves.Arm[1][Wrist]].P, 0.5f) - Is[In->Moves.KeyBone[Head]].P - EyesAt;
+			Lift = FMath::Max(0.f, FMath::RadiansToDegrees(FMath::Atan2(-Hands.Y, Hands.Z)) - ReinsAt);
+		}
 		In->ArmsLift = Before <= 0.f ? Lift : FMath::FInterpTo(In->ArmsLift, Lift, Time, 8.f);
 	}
 	FRotator Behind = (In->Late - View).GetNormalized();
@@ -153,7 +169,23 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	const int32 Skull = In->Moves.KeyBone[Head];
 	const Vec Moved = In->ArmsPose->Now[Skull].P;
 	const FVector Eye = FFPersonSpace::To((Now.What >= Does::Opening ? In->Moves.Rest[Skull].P.To(Moved, EyesGo(Now.What)) : Moved) + EyesAt);
-	const FQuat Turn = FRotator(In->ArmsLift + Behind.Pitch, Behind.Yaw, 0.0).Quaternion() * FFPersonSpace::Facing(0.0);
+	const FQuat Ahead = Bit ? View.Quaternion().Inverse() * FRotator(In->ArmsLift, Horse->Yaw, 0.0).Quaternion() : FRotator(In->ArmsLift + Behind.Pitch, Behind.Yaw, 0.0).Quaternion();
+	const FQuat Turn = Ahead * FFPersonSpace::Facing(0.0);
 	const float Down = 35.f * (1.f - FMath::SmoothStep(0.f, 1.f, In->ArmsUp));
-	Arms->SetRelativeLocationAndRotation(-Turn.RotateVector(Eye) - FVector(0.0, 0.0, Down), Turn);
+	const FVector From = -Turn.RotateVector(Eye) - FVector(0.0, 0.0, Down);
+	Arms->SetRelativeLocationAndRotation(From, Turn);
+	if (!Bit)
+	{
+		return;
+	}
+	// The horse is drawn through the lens of the world and the hands through their own: a strap goes from where the hand is seen.
+	const double Wider = FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView / 2.0)) / FMath::Tan(FMath::DegreesToRadians(Lens / 2.0));
+	for (int32 Side = 0; Side < Reins.Num(); ++Side)
+	{
+		const Place& Hand = In->ArmsPose->Now[In->Moves.Arm[Side][Wrist]];
+		const FVector Fist = (Turn.RotateVector(FFPersonSpace::To(Hand * In->Moves.GripOf(Side).P)) + From) * Smaller;
+		const FVector Holds = Camera->GetComponentTransform().TransformPositionNoScale(Fist * FVector(1.0, Wider, Wider));
+		const FVector Way = Horse->At + FFPersonSpace::Facing(Horse->Yaw).RotateVector(Side == 0 ? Bit->Left : Bit->Right) - Holds;
+		Reins[Side]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZX(Way, FVector::UpVector).ToQuat(), Holds, FVector(1.0, 1.0, Way.Size() / 100.0)));
+	}
 }
