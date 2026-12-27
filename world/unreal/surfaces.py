@@ -299,9 +299,24 @@ def finished(s, relief, deep, edge=.16):
     return colour, np.stack([-one / long for one in slopes], -1)
 
 
+# How rough each ground is from close by: the grain's height in mm, its light and dark, pits, and hairlines on a side.
+CLOSE = {"earth": (.9, .10, .25, 0), "gravel": (.7, .09, .30, 0), "rock": (3.0, .08, .30, 60)}
+
+
+def close_by(luck, s, tall, shade, pitted, lines):
+    """The grain of what the large shapes are made of: without it the ground is one blur at the player's feet."""
+    grain, fine = sand(luck, 2.0), sand(luck, .75)
+    pits = soft(1.5, 2.6, sand(luck, 2.8)) * soft(-.6, .6, clouds(luck, 9))
+    split = cracks(luck, lines, 4) * soft(.1, .7, clouds(luck, 5)) if lines else 0 * pits
+    s.high = s.high + tall * (.5 * grain + .3 * fine - 1.6 * pits - 2.5 * split)
+    s.colour = np.clip(s.colour * (1 + shade * (.6 * grain + .6 * fine) - pitted * pits - .4 * split)[..., None], .002, None)
+
+
 def soil(name, to, tint):
     make, mean = SOIL[name]
     s, how = make(np.random.default_rng(1000 + list(SOIL).index(name)))
+    if name in CLOSE:
+        close_by(np.random.default_rng(3000 + list(SOIL).index(name)), s, *CLOSE[name])
     colour, faces = finished(s, **how)
     # Painted as it should look in the game; the land's tint for this layer comes on top there, so it is taken out here.
     colour = colour / np.asarray(tint, "f4")

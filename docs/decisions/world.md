@@ -277,3 +277,8 @@ minutes before, so nobody is caught unawares, and the clock rests for two days o
 then. At night the sun runs there in forty seconds and the days go on from it, so nothing jumps. Between equals nobody
 leads, and a team alone in its world does after its first stage. Everything that asks for night, rain or wind (strays,
 falling trees and rocks, fire, geese) goes by the turned sky. Expeditions have their own.
+
+**2026-12-27, what stone is made of shows from close by.** Stones, gravel, earth and rock had nothing finer than about 5 mm: their
+pictures were blurred last, to be calm, and a player who stood before a stone saw a blur. Now they carry a sandy grain, pits, chips
+and a few hairlines (`stonework` and `CLOSE` in `surfaces.py`), at the same mean colours and the same large faces, so nothing changes from afar.
+It costs nothing per frame; the four pictures are about 7 MB larger together.
