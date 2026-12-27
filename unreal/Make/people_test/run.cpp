@@ -592,24 +592,37 @@ static int Rowed(const Moves& M, float Rate)
 	One.For(0.5f, 0);
 	One.S.bRows = true;
 	One.S.bOnGround = false;
-	float Hands = 0, Hips = 0, Soles = 9, Knees = 9;
+	float Hands = 0, Hips = 0, Soles = 9, Knees = 9, Pulls = 0, Reach = 0, Wets = 0;
+	Vec Blades[2], Were[2];
 	for (float T = 0; T < 3; T += One.S.Seconds)
 	{
+		One.S.Oars = T / 1.7f - std::floor(T / 1.7f);
 		One.Go(3, 0, 0.5f);
 		const std::vector<Place>& Now = One.Body.Now;
 		for (int K = 0; K < 2; ++K)
 		{
 			const float Out = K ? -1.f : 1.f;
-			const Vec From{Out * 0.30f, 0.75f, 0.10f}, Along = (Vec{Out * 2.0f, 0.22f, 0.45f} - From).Unit();
-			const Vec Off = Now[M.Arm[K][Wrist]].P - From;
+			// As the skiff turns its oars: by a slanted axis through their pins.
+			const Vec Pin{Out * 0.76f, 0.97f, 0.45f}, Axis{std::cos(0.40f), Out * -std::sin(0.40f), 0};
+			const Vec Low{Out * std::cos(0.61f), -std::sin(0.61f), 0};
+			const Vec Along = Quat::Round(Axis, 2 * Pi * One.S.Oars) * Low;
+			const Vec Off = Now[M.Arm[K][Wrist]].P - Pin;
+			Blades[K] = Pin + Along * 1.6f;
 			Hands = std::max(Hands, (Off - Along * Off.Dot(Along)).Length());
 			Soles = std::min(Soles, Now[M.Leg[K][Ball]].P.Y - M.Rest[M.Leg[K][Ball]].P.Y);
 			Knees = std::min(Knees, Now[M.Leg[K][Calf]].P.Y);
 		}
+		for (int K = 0; K < 2; ++K)
+		{
+			// The water is a quarter of a metre over the keel: a blade in it goes back.
+			if (T > 0 && Blades[K].Y < 0.2f) { Wets += One.S.Seconds; Pulls = std::max(Pulls, Blades[K].Z - Were[K].Z); }
+			Were[K] = Blades[K];
+			Reach = std::max(Reach, std::abs((Now[M.Arm[K][Wrist]].P - Now[M.Arm[K][UpperArm]].P).Length()));
+		}
 		const Vec Seat = Now[M.KeyBone[Pelvis]].P;
-		Hips = std::max(Hips, (Seat - Vec{0, 0.55f, -0.15f}).Length());
+		Hips = std::max(Hips, (Seat - Vec{0, 0.72f, -0.15f}).Length());
 	}
-	std::printf("{\"hands\": %f, \"hips\": %f, \"soles\": %f, \"knees\": %f}\n", Hands, Hips, Soles, Knees);
+	std::printf("{\"hands\": %f, \"hips\": %f, \"soles\": %f, \"knees\": %f, \"pulls\": %f, \"wet\": %f, \"reach\": %f}\n", Hands, Hips, Soles, Knees, Pulls, Wets / 6, Reach);
 	return 0;
 }
 
