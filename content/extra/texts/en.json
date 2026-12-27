@@ -1515,6 +1515,8 @@
  "stage.windows.name": "Windows and Books",
  "structure.alarm_bell.description": "A bell so loud that it's heard on the other side of a Raid Gate. Your team comes running.",
  "structure.alarm_bell.name": "Great Alarm Bell",
+ "structure.apprentice_stand.description": "Wind it up, show it a round of work once, and it does the same again and again: fetching, bringing, gathering, making. Slower than you.",
+ "structure.apprentice_stand.name": "Clockwork Apprentice",
  "structure.banner.description": "Your colours, where visitors can see them.",
  "structure.banner.name": "Banner",
  "structure.bastion_wall.description": "The thickest wall you can build. Its Wall Store must be fed with dressed stone and crucible steel.",

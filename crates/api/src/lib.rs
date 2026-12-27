@@ -16,7 +16,9 @@ pub use command::{
 pub const MILL_DAM: &str = "mill_dam";
 pub const SLUICE_STEP: u8 = 5;
 
-pub use event::{Audience, DamSign, Event, HoundSign, RaiseSign, VeinSign};
+pub use event::{
+    ApprenticeDoes, ApprenticeSign, Audience, DamSign, Event, HoundSign, RaiseSign, VeinSign, APPRENTICE_STAND,
+};
 pub use ff_content::{Guild, Trade};
 pub use site::{
     Barter, Deposit, Filter, PortRef, RouteStop, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, TILL_FULL,

@@ -639,6 +639,7 @@ Bigger machines have a second slot, for gears. Think about the place. By a river
 - **Costs:** 180 Meshed Gear Pair, 150 Bronze Bearing, 90 Leather Belting
 - **To pay in 20 minutes:** 2 Shaping Bench, 2 Crucible Furnace, 2 Joiner's Bench, 1 Draught Kiln, 1 Smelting Hearth, 1 Boiling Vat, 1 Trip Mill (121 kW)
 - **Machine, Grand Workshop:** built from 20 Meshed Gear Pair, 20 Braced Frame, 20 Steel Plate, 10 Woven Belting; uses 42 kW
+- **To build, Clockwork Apprentice:** 10 Pegged Frame, 10 Steel Bar, 6 Meshed Gear Pair, 2 Bronze Bearing; 300 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|

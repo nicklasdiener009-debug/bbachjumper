@@ -13,6 +13,7 @@
 mod abbey;
 mod abilities;
 mod aid;
+mod apprentice;
 mod arrows;
 mod beasts;
 mod blueprints;
@@ -96,6 +97,7 @@ pub use reports::{RaidReport, Taken, MOST_LINES as MOST_REPORT_LINES, MOST_NAMES
 pub use state::{Balance, SITE};
 pub use walls::StoreLook;
 
+pub use apprentice::ApprenticeView;
 pub use dams::{DamView, Touch};
 use ff_animals::{Animals, Carts};
 use ff_api::{Audience, EntityId, Event, Look, PlayerId, SiteChange, SiteId, Stack, TeamId};
@@ -156,6 +158,7 @@ pub struct World {
     waters: dams::Waters,
     /// How loud each site is, and what its team has been told of it.
     noises: noise::Noises,
+    apprentices: apprentice::Apprentices,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
@@ -268,6 +271,7 @@ impl World {
             dams: Default::default(),
             waters: Default::default(),
             noises: Default::default(),
+            apprentices: Default::default(),
             balance: BTreeMap::new(),
             left: BTreeMap::new(),
             events: vec![],
@@ -326,9 +330,12 @@ impl World {
                     if self.practise_gathering(player, item) {
                         self.armful(player, item);
                     }
+                    let tree = self.chopping_at(player);
+                    self.shows(player, apprentice::Chore::Gather { item, amount, tree });
                     self.chopped(player, item);
                 }
                 Done::Crafted { player, recipe, used, made } => {
+                    self.shows(player, apprentice::Chore::Craft { recipe, times: 1 });
                     self.learn_by_hand(player, recipe);
                     self.practise(player, skills::BUILDING, "skill_for_making");
                     used.iter().for_each(|s| self.count(|b| &mut b.used, &[(s.item, s.amount)]));
@@ -349,6 +356,7 @@ impl World {
         }
         if (self.step + 1).is_multiple_of(STEPS_PER_TICK) {
             self.drive();
+            self.tick_apprentices();
             self.feed_animals();
         }
         self.collect_returns();

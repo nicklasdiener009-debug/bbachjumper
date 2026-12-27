@@ -1,6 +1,7 @@
 //! What commands do. Each one checks everything first and only then changes anything, so a
 //! refused command leaves no trace.
 
+use crate::apprentice::Chore;
 use crate::{stacks, World};
 use ff_api::{
     Audience, Box3, BuildKind, Command, Deposit, DepositId, EntityId, Event, Look, PlayerCommand, PlayerId, PortRef,
@@ -468,6 +469,8 @@ impl World {
             PlayerCommand::CallHorse {} => self.call_horse(who),
             PlayerCommand::Heel { hound } => self.heel(who, hound),
             PlayerCommand::Sluice { dam, held } => self.set_sluice(who, dam, held),
+            PlayerCommand::Teach { stand, on } => self.teach(who, stand, on),
+            PlayerCommand::Wind { stand, spring } => self.wind(who, stand, spring),
             PlayerCommand::PickUpFind { at } => self.pick_up_find(who, at),
             PlayerCommand::SetRoute { route, ref stops } => self.set_route(who, route, stops),
             PlayerCommand::AssignCart { route, kind } => self.assign_cart(who, route, kind),
@@ -544,6 +547,9 @@ impl World {
         self.may_work_vein(who.team, kind, pos)?;
         if !self.map.has_its_river(&content, kind, pos) {
             return Err(Refusal::NotPossibleHere {});
+        }
+        if !self.room_for_apprentice(who.team, kind, raised) {
+            return Err(Refusal::NoRoom {});
         }
         if self.dam_too_near(kind, pos, raised) {
             return Err(Refusal::NoRoom {});
@@ -961,6 +967,7 @@ impl World {
             costs.extend(built);
         }
         let mut inside = self.fitted_into(going);
+        inside.extend(going.blocks.iter().flat_map(|e| self.in_apron(*e)));
         inside.extend(all().flat_map(|e| self.factory.contents(&self.content, *e)));
         (costs, inside)
     }
@@ -982,6 +989,7 @@ impl World {
             }
             self.building.remove(&content, entity);
             self.dams.forget(entity);
+            self.apprentices.remove(&entity);
             self.hours.raiders.broken.remove(&entity);
             self.watch_gone(entity);
             self.bedroll_gone(entity);
@@ -1237,6 +1245,7 @@ impl World {
         self.set_bag(who, bag);
         self.change(site, change);
         self.got(who, &[stack]);
+        self.shows(who.id, Chore::Take { entity, item: stack.item, amount: stack.amount });
         Ok(())
     }
 
@@ -1251,6 +1260,7 @@ impl World {
 
         self.set_bag(who, bag);
         self.change(site, change);
+        self.shows(who.id, Chore::Put { entity, item: stack.item, amount: stack.amount });
         Ok(())
     }
 

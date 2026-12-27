@@ -31,7 +31,7 @@ Tin, Lead and Bronze | 250 steel_plate, 100 gear_pair, 200 brick_panel | tin_bar
 Glass and Paper | 60 barrel, 200 steel_plate, 300 linen_cloth | wood_ash, potash, glass_batch, glass_pane, paper_pulp, paper | |
 Herbs and Clean Cloth | 200 glass_pane, 100 potash, 100 linen_bandage | boiled_bandage, herb_paste, glass_jar, herbal_salve | |
 The Kitchen Garden | 200 plank, 40 leather, 60 copper_foil | seed_tray, compost, pea, squash, turnip, mulch_pea, mulch_squash, mulch_turnip, rain_pea, pea_feed, milk, honey, trout | seed_field |
-Gears to Choose | 120 gear_pair, 100 bronze_bearing, 60 leather_belting | speed_spring, axle_grease, brisk_gears, patient_gears, greased_drive, strong_yoke, light_yoke | grand_workshop |
+Gears to Choose | 120 gear_pair, 100 bronze_bearing, 60 leather_belting | speed_spring, axle_grease, brisk_gears, patient_gears, greased_drive, strong_yoke, light_yoke | grand_workshop, apprentice_stand |
 The Copper Kitchen | 60 leather, 100 glass_pane, 60 brick_panel | curd, whey_cup, trail_tea, marsh_pie, field_bowl, game_pasties, snare_lure, snare_run | kitchen |
 Heavy Frames | 300 glass_pane, 200 roof_tile, 60 leather_belting, 100 bronze_bearing, 20 goods_cart | gearbox, iron_chain, heat_chain, roof_truss, barrels:tannin, steel_frame, vault_rib, tower_crane | | shaft_2, gearbox_2
 Fire and Sieve | 60 bellows, 60 gearbox, 200 copper_foil | thick_lining, strong_draught, fine_sieve, quick_paddle, choke_plate, forced_draught | |

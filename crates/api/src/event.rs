@@ -160,6 +160,8 @@ wire_enum! {
         115 Dam { dam: EntityId, owner: TeamId, sign: DamSign },
         /// To a team: one of its factories is heard further than ever before, `level` times `noise_hint_metres`.
         116 Heard { level: u8, metres: u16 },
+        /// To a team: an apprentice of theirs.
+        117 Apprentice { stand: EntityId, sign: ApprenticeSign },
         /// To a team: how the raising of something goes on. `pos` is the middle of its floor.
         108 Raised { entity: EntityId, pos: Pos, sign: RaiseSign },
         /// To a team: a clockwork hound of theirs.
@@ -232,5 +234,46 @@ wire_enum! {
         10 Adrift { item: ItemId, amount: u32, seconds: u16 },
         /// They lie at the boom.
         11 Landed { item: ItemId, amount: u32 },
+    }
+}
+
+/// The structure an apprentice belongs to.
+pub const APPRENTICE_STAND: &str = "apprentice_stand";
+
+wire_enum! {
+    #[derive(Copy)]
+    pub enum ApprenticeSign {
+        /// It knows its round, of so many legs, and begins.
+        1 Learned { legs: u16 },
+        /// Its teacher went too far, fell or left, and it has learned nothing new.
+        2 LostSight {},
+        3 RunDown {},
+    }
+}
+
+wire_enum! {
+    /// What an apprentice does, or what it waits for.
+    #[derive(Copy)]
+    pub enum ApprenticeDoes {
+        /// Nobody has shown it anything yet.
+        1 Idle {},
+        2 Watches { player: PlayerId },
+        3 Walks {},
+        4 Handles {},
+        5 Gathers { item: ItemId },
+        6 Crafts {},
+        7 RunDown {},
+        /// Where it takes this, there is not enough of it.
+        10 Lacks { item: ItemId },
+        /// Where it brings this, there is no room.
+        11 NoRoom { item: ItemId },
+        /// Its apron is full.
+        12 Full { item: ItemId },
+        /// What it worked at is gone or was moved.
+        13 Gone {},
+        /// Something stands in its way.
+        14 Blocked {},
+        /// A raid is on, or its stand is broken.
+        15 Hides {},
     }
 }

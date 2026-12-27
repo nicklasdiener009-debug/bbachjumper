@@ -307,6 +307,11 @@ wire_enum! {
         /// Wraps an own machine in wool and grease, so that it is heard less far and works slower, or takes that off
         /// again. The goods go from the bag into it, and come back.
         96 Muffle { machine: EntityId, on: bool },
+        /// Beside an own apprentice's stand: from now on it watches what the player does, or, `on` false, it has seen
+        /// enough and does the same over and over.
+        97 Teach { stand: EntityId, on: bool },
+        /// Winds an own apprentice up, by hand for a few minutes or with a Winding Spring from the bag for long.
+        98 Wind { stand: EntityId, spring: bool },
         /// On an expedition: from the bag into the safe pocket, whose content comes home also after a death, or back
         /// `out` of it. Not in with a key part, and not within 10 s of a hit.
         81 Pocket { item: ItemId, amount: u32, out: bool },

@@ -115,6 +115,24 @@ impl World {
         }
     }
 
+    /// The tree this player chops at.
+    pub(crate) fn chopping_at(&self, player: PlayerId) -> Option<Pos> {
+        self.woods.at.get(&player).map(|&(x, y, z)| Pos::new(x, y, z))
+    }
+
+    /// Something that is no player takes so many pieces of this tree, which falls with the last. It gives no more.
+    pub(crate) fn cuts(&mut self, at: Pos, from: Pos, by: PlayerId, amount: u32) {
+        let Some((_, pieces)) = self.to_fell(at) else { return };
+        let foot = (at.x, at.y, at.z);
+        let had = self.woods.hurt.get(&foot).map_or(0, |h| h.taken);
+        let taken = had.saturating_add(u16::try_from(amount).unwrap_or(u16::MAX));
+        let turn = (towards(from, at) >> 8) as u8;
+        self.woods.set(foot, Some(Hurt { taken, down: taken >= pieces, turn, back: self.back_at() }));
+        if taken >= pieces {
+            self.events.push((Audience::Place { pos: at }, Event::Felled { by, pos: at, turn }));
+        }
+    }
+
     /// Somebody has gathered a piece. If it came from a tree, that has one less, and falls with the last.
     pub(crate) fn chopped(&mut self, player: PlayerId, item: ItemId) {
         let Some(&foot) = self.woods.at.get(&player) else { return };

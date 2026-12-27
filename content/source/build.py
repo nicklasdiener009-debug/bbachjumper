@@ -319,6 +319,8 @@ STRUCT = {  # kind, stage, health, pieces a day from the Wall Store. Building pi
  "great_orrery": ("Great Orrery","decoration",4,(520,560,520),1500,"250 keepsake, 20 crucible_steel, 4 clock_movement",{},""),
  # Copies what stands: crates/world/src/raising.rs.
  "raising_crane": ("Raising Crane","support",1,(300,600,300),500,"12 oak_log, 20 plank, 20 nail",{},"Sets up at once, near it, what the team has already raised by hand."),
+ # Learns a round of work and repeats it: crates/world/src/apprentice.rs.
+ "apprentice_stand": ("Clockwork Apprentice","support",2,(160,220,160),300,"10 timber_frame, 10 steel_bar, 6 gear_pair, 2 bronze_bearing",{},"Show it a round of work once, wind it up, and it does the same again and again."),
  # Work a vein by hand, or a river: crates/world/src/veins.rs, river.rs.
  "fire_stack": ("Fire Stack","support",1,(200,140,120),100,"6 oak_log, 2 plank",{},"Heats the rock of a vein. Throw water on it while it glows."),
  "flood_gate": ("Flood Gate","support",1,(440,220,160),200,"10 oak_log, 20 plank, 10 nail",{},"Fills by itself beside clay, sand, tin, gold or amber. Open it, and the flood washes the vein out."),
