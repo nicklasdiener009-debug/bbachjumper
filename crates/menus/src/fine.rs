@@ -79,21 +79,6 @@ pub fn marks(p: &Painter, from: Pos2, wide: f32, step: f32, major: usize) {
     }
 }
 
-/// The ground the chosen thing will stand on: a soft shadow, and under it a measured line as wide
-/// as the thing really is, with a tick every metre. Returns where its picture stands.
-pub fn niche(p: &Painter, room: Rect, metres: f32) -> Rect {
-    let (x, foot) = (room.center().x, room.bottom() - 9.0);
-    let wide = 206.0f32.min(room.width() - 8.0);
-    let size = 142.0f32.min(wide * 0.69).min(foot - room.top() - 6.0);
-    glow(p, pos2(x, foot - 16.0), vec2(wide * 0.55, 30.0), Color32::from_black_alpha(150));
-    if metres > 0.0 {
-        // Small things in half metres, great ones in whole metres only.
-        let halves = if metres <= 16.0 { 2 } else { 1 };
-        marks(p, pos2(x - wide / 2.0, foot), wide, wide / (metres * halves as f32), halves);
-    }
-    Rect::from_min_size(pos2(x - size / 2.0, foot - 6.0 - size), Vec2::splat(size))
-}
-
 /// What is missing or stands still: a cross of red chalk.
 pub fn seal(p: &Painter, middle: Pos2, size: f32) {
     let r = size * 0.32;

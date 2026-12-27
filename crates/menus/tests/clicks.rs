@@ -202,8 +202,8 @@ fn what_is_too_dear_stays_in_the_menu() {
 fn the_search_finds_a_building_by_what_it_makes() {
     let mut p = Player::new();
     p.open(Screen::Build);
-    p.mouse(pos2(1090.0, 53.0), true);
-    p.mouse(pos2(1090.0, 53.0), false);
+    p.mouse(pos2(220.0, 170.0), true);
+    p.mouse(pos2(220.0, 170.0), false);
     p.frame(vec![Event::Text("steel bar".into())]);
     p.rest();
     assert!(p.menus.place_of("Crucible Furnace").is_some());
@@ -1104,7 +1104,7 @@ fn full_screen_and_picture_quality_stand_on_the_graphics_page() {
     p.click("Graphics");
     p.click("Full screen");
     assert_eq!(p.wants(), vec![Want::Set { what: "fullscreen".into(), to: json!(false) }]);
-    p.click("Quality: on");
+    p.click("Quality: Low");
     assert_eq!(p.wants(), vec![Want::Set { what: "quality".into(), to: json!(0) }]);
 }
 
@@ -1222,9 +1222,9 @@ fn the_graphics_page_turns_one_thing_at_a_time() {
         p.click(words);
         assert_eq!(p.wants(), vec![Want::Set { what: what.into(), to }]);
     };
-    set("Window size: on", "window", json!("1920 x 1080"));
-    set("Shadows: on", "shadows", json!(0));
-    set("Shadows: on", "shadows", json!(1));
+    set("Window size: 1920 x 1080", "window", json!("1920 x 1080"));
+    set("Shadows: Low", "shadows", json!(0));
+    set("Shadows: Middle", "shadows", json!(1));
     set("Render scale: on", "drawn", json!(30));
     set("Render scale: back", "drawn", json!(0));
     set("Frame limit: on", "cap", json!(75));

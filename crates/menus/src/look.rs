@@ -125,6 +125,13 @@ impl Look {
         })
     }
 
+    /// Where the thing lies in the square of its picture, 0 to 1. None: there is no picture of it.
+    pub fn model_bounds(&self, ctx: &Context, key: &str) -> Option<Rect> {
+        let m = self.model(key)?;
+        let sheet = m.sheet.get_or_init(|| Sheet::of_files(ctx, "models", m.files, MODEL));
+        sheet.bounds.get(key).copied()
+    }
+
     pub fn has_icon(&self, key: &str) -> bool {
         self.icons.at.contains_key(key)
     }
@@ -165,6 +172,8 @@ struct Sheet {
     cells: Vec2,
     cell: f32,
     at: BTreeMap<String, Vec2>,
+    /// For pictures of models: the part of the cell that the thing itself covers.
+    bounds: BTreeMap<String, Rect>,
 }
 
 impl Sheet {
@@ -174,7 +183,7 @@ impl Sheet {
         let quarter = halved(&half);
         let all = [full, half, quarter].into_iter().enumerate();
         let sizes = all.map(|(i, p)| ctx.load_texture(format!("{name} {i}"), p, TextureOptions::LINEAR)).collect();
-        Self { sizes, cells, cell, at }
+        Self { sizes, cells, cell, at, bounds: BTreeMap::new() }
     }
 
     /// Lays single pictures beside each other.
@@ -183,8 +192,10 @@ impl Sheet {
         let down = files.len().div_ceil(across).max(1);
         let mut full = ColorImage::filled([across * cell, down * cell], Color32::TRANSPARENT);
         let mut at = BTreeMap::new();
+        let mut bounds = BTreeMap::new();
         for (n, (key, bytes)) in files.iter().enumerate() {
-            let picture = fitted(&read_png(bytes));
+            let (picture, covers) = fitted(&read_png(bytes));
+            bounds.insert((*key).to_owned(), covers);
             assert_eq!(picture.resolution(), [cell; 2], "{key} has another size");
             let (x, y) = (n % across, n / across);
             for row in 0..cell {
@@ -193,7 +204,7 @@ impl Sheet {
             }
             at.insert((*key).to_owned(), vec2(x as f32, y as f32));
         }
-        Self::new(ctx, name, full, cell as f32, at)
+        Self { bounds, ..Self::new(ctx, name, full, cell as f32, at) }
     }
 
     fn paint(&self, p: &Painter, key: &str, on: Rect, tint: Color32) {
@@ -214,7 +225,7 @@ impl Sheet {
 
 /// A model's picture as the menus show it: as large as its cell allows, so that all look equally
 /// big, in the warm light of the windows, and with a shadow under it.
-fn fitted(of: &ColorImage) -> ColorImage {
+fn fitted(of: &ColorImage) -> (ColorImage, Rect) {
     let [w, h] = of.resolution();
     let solid = |x: usize, y: usize| of.pixels()[y * w + x].a() > 16;
     let (mut low, mut high) = ([w, h], [0, 0]);
@@ -227,7 +238,7 @@ fn fitted(of: &ColorImage) -> ColorImage {
         }
     }
     if high[0] <= low[0] {
-        return of.clone();
+        return (of.clone(), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)));
     }
     let long = (high[0] - low[0]).max(high[1] - low[1]) as f32;
     let scale = (w.min(h) as f32 * 0.9 / long).clamp(0.9, 1.5);
@@ -294,7 +305,9 @@ fn fitted(of: &ColorImage) -> ColorImage {
             )
         })
         .collect();
-    ColorImage::new([w, h], pixels)
+    let half = vec2((high[0] - low[0]) as f32 / w as f32, (high[1] - low[1]) as f32 / h as f32) * scale / 2.0;
+    let covers = Rect::from_center_size(pos2(0.5, 0.5), half * 2.0);
+    (ColorImage::new([w, h], pixels), covers)
 }
 
 /// White that fades to nothing at the rim of a circle, to be tinted and stretched.

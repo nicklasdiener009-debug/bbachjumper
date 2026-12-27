@@ -3,6 +3,7 @@
 
 use crate::kit::*;
 use crate::look::*;
+use crate::screens::ground;
 use crate::{Door, Next};
 use egui::{vec2, Align2, Rect, Sense, Ui};
 use serde_json::{json, Value};
@@ -31,7 +32,9 @@ impl Clocks {
         let mut room = w.room;
         let foot = cut_bottom(&mut room, 44.0);
         if list(&self.clocks["clocks"]).is_empty() {
-            kit.write(ui.painter(), room.min, Align2::LEFT_TOP, &kit.say("clocks.none"), BODY, SOFT, Weight::Regular);
+            let steps = [1, 2, 3].map(|n| kit.say(&format!("clocks.how.{n}")));
+            let p = ui.painter();
+            ground::nothing_yet(kit, p, room, "structure.street_clock", &kit.say("clocks.none"), &steps);
             return next;
         }
         let left = cut_left(&mut room, 420.0);
