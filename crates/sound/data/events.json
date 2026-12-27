@@ -490,6 +490,7 @@
     "Ask": {"silent": "the screen only fetches news"},
     "Open": "menu_open",
     "Refused": "menu_no",
+    "Report": "menu_over",
     "Want": {"silent": "heard as Want.*"}
   },
   "Want": {
