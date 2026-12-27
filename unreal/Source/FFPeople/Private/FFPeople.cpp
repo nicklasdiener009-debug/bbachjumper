@@ -256,6 +256,7 @@ UStaticMeshComponent* AFFPeople::NewTool()
 {
 	UStaticMeshComponent* Tool = NewObject<UStaticMeshComponent>(this);
 	Tool->SetMobility(EComponentMobility::Movable);
+	Tool->bAffectDistanceFieldLighting = false;
 	Tool->SetStaticMesh(HandTools[int32(HandTool::Hammer)]);
 	Tool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Tool->SetVisibility(false);

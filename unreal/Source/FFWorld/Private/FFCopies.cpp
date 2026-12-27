@@ -84,6 +84,8 @@ UInstancedStaticMeshComponent* FFFCopies::Add(AActor* Owner, UStaticMesh* Shape,
 	}
 	Copies->SetMobility(Moves ? EComponentMobility::Movable : EComponentMobility::Static);
 	Copies->SetStaticMesh(Shape);
+	// One lid that could move makes Unreal work out the rough shape of the land for the light anew in every picture.
+	Copies->bAffectDistanceFieldLighting = !Moves;
 	Copies->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Copies->SetCanEverAffectNavigation(false);
 	Copies->SetCastShadow(OnlyShade || (Shadow && !Simple));
