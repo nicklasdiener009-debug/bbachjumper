@@ -1,0 +1,11 @@
+{
+	"about": "ONLY ON THIS BRANCH: grass that burns by itself near the player. make.py act --script=unreal/Data/fire.json --map=the big map.",
+	"seconds": 100,
+	"yard": { "ahead": 4, "steps": [ { "stand": "map", "east": 1736, "north": -1290 } ] },
+	"do": [
+		{ "at": 0, "for": 12, "turn": 120 },
+		{ "at": 12, "for": 12, "turn": 120 },
+		{ "at": 24, "for": 12, "turn": 120, "up": -3 },
+		{ "at": 36, "for": 60, "turn": 360 }
+	]
+}

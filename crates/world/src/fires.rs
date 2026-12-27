@@ -124,7 +124,7 @@ impl World {
     }
 
     fn season_is_dry(&self) -> bool {
-        self.expedition.is_none() && self.content.season_look(self.tick())[0] >= DRY
+        true
     }
 
     fn weather_now(&self) -> ff_weather::Weather {
@@ -132,7 +132,7 @@ impl World {
     }
 
     fn rains(&self) -> bool {
-        self.weather_now().rain >= RAIN
+        false
     }
 
     /// The neighbour that the wind blows to. None when it is still.
@@ -149,7 +149,7 @@ impl World {
     /// Whether this square has only dry grass, and a fire of this team may go there.
     fn may_burn(&self, at: Square, team: TeamId) -> bool {
         let (x, z) = middle(at);
-        if self.fires.squares.contains_key(&at) || !self.map.inside(x, z) || self.map.country(x, z) != Some(COUNTRY) {
+        if self.fires.squares.contains_key(&at) || !self.map.inside(x, z) {
             return false;
         }
         if !self.enters(x, z, team) {
@@ -197,6 +197,21 @@ impl World {
 
     /// Once a second.
     pub(crate) fn grass_burns(&mut self) {
+        // ONLY TO LOOK AT IT, never for main: a fire takes hold by itself near whoever is there.
+        if self.step % (45 * STEPS_PER_SECOND) == 10 * STEPS_PER_SECOND {
+            let who: Vec<_> = self.bodies().filter(|(_, p)| p.here).map(|(id, p)| (id, p.pos, p.team)).collect();
+            for (id, pos, team) in who {
+                let (x, z) = square(pos);
+                let mut near: Vec<Square> = (-8..=8).flat_map(|a| (-8..=8).map(move |b| (x + a, z + b))).collect();
+                near.retain(|(a, b)| (a - x).pow(2) + (b - z).pow(2) >= 5 && self.may_burn((*a, *b), team));
+                near.sort_by_key(|(a, b)| ((a - x).pow(2) + (b - z).pow(2), *a, *b));
+                if let Some(at) = near.first() {
+                    let (mx, mz) = middle(*at);
+                    self.sets_alight(self.map.land().on_ground(mx, mz), id);
+                }
+            }
+        }
+
         if self.fires.is_empty() || !self.step.is_multiple_of(STEPS_PER_SECOND) {
             return;
         }
