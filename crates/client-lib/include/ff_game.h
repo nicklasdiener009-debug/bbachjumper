@@ -100,6 +100,24 @@ int32_t ff_start_first(FfStart *start);
  * Go on calling it during the game: it does nothing then. */
 FfClient *ff_start_update(FfStart *start, uint64_t microseconds);
 
+/* Joins the world of an invitation, as the menus of the start do with a line that was pasted. For a
+ * friend's invitation through the store. Only before a game, or after ff_start_leave: a running one
+ * is left and closed first. ff_start_update gives the game. FF_OK, or FF_BAD_CALL: not an invitation. */
+int32_t ff_start_join(FfStart *start, const char *invitation);
+
+/* Friends through a store's network (Steam), which carries datagrams by the players' numbers. All
+ * ff_tunnel_open when the store is there, with our own number
+ * (0: gone). Every picture: give what came from a friend to ff_tunnel_arrived, and send what
+ * ff_tunnel_take gives, until it returns 0. These two may also come from a thread of their own. `into` should hold 2048 bytes; the number returned is how
+ * many were put there, for `friend`. Send them unreliable and at once. */
+void ff_tunnel_open(uint64_t me);
+void ff_tunnel_arrived(uint64_t from, const uint8_t *bytes, size_t size);
+size_t ff_tunnel_take(uint64_t *to, uint8_t *into, size_t room);
+
+/* The line that lets a friend into the world we are in, as the menus copy it, for the store's
+ * invitation. 1 and `into` holds it; 0 when there is none to give. */
+int32_t ff_invite_line(FfClient *client, char *into, size_t room);
+
 /* During the game: 1 when the player's own world has stopped by itself, and then `why` says for a
  * person what happened; only once. Else 0, or FF_BAD_CALL. After the game the menus say it. */
 int32_t ff_start_problem(FfStart *start, char *why, size_t why_size);

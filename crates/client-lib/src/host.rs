@@ -118,6 +118,8 @@ impl Ways {
     pub fn keep(host: Arc<Host>, port: u16) -> Self {
         let (wake, woken) = channel();
         host.state().wake = Some(wake);
+        ff_client_core::tunnel::host(port);
+        ff_client_core::tunnel::welcome(host.open().friends);
         let theirs = host.clone();
         let work = move || look_after(&theirs, port, &woken);
         let thread = std::thread::Builder::new().name("ways in".into()).spawn(work).ok();
@@ -203,9 +205,11 @@ fn look_after(host: &Host, port: u16, woken: &Receiver<()>) {
             alone = None;
         }
         let near = here.iter().map(|ip| format!("{ip}:{port}"));
-        let mut places: Vec<String> = near.chain(hole.as_ref().map(|h| h.outside.to_string())).collect();
+        let mut places: Vec<String> =
+            near.chain(hole.as_ref().map(|h| h.outside.to_string())).chain(ff_client_core::tunnel::place()).collect();
         places.dedup();
         host.owner.wish(Wish::FoundAt(places));
+        ff_client_core::tunnel::welcome(open.friends);
         match woken.recv_timeout(LOOK_AGAIN) {
             Err(RecvTimeoutError::Disconnected) => break,
             _ => while woken.try_recv().is_ok() {},
