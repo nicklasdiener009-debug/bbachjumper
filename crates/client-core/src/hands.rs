@@ -41,6 +41,8 @@ const SPIDER_M: f64 = 1.3;
 const BESIDE_MM: i32 = 200;
 /// Farther out there is no land, and whole numbers would overflow.
 const FARTHEST_MM: f64 = 100_000_000.0;
+/// So many seconds the key is held to turn the hour of the world.
+const TURN_SECONDS: f64 = 1.5;
 /// While the key is held, each step of raising something comes so many seconds after the last.
 const NEXT_STEP: f64 = 0.3;
 /// A body that is looked at to treat its wounds. A little wider than it is.
@@ -66,6 +68,8 @@ pub struct Hands {
     looking: Option<([f64; 3], [f64; 3])>,
     /// Seconds until the next step at an outline, while the key is held.
     rests: f64,
+    /// Seconds for which the key has been held at the great clock.
+    turning: f64,
 }
 
 /// What a look shows.
@@ -168,7 +172,7 @@ pub enum Use {
     Lead,
     /// Offer fodder to a wild horse: it is the team's.
     Tame,
-    /// Call an early night at the great clock; the key that raises calls a storm.
+    /// Call an early night at the great clock, with the key held; the key that raises calls a storm.
     TurnHour,
     /// The same, while the clock still rests.
     HourRests,
@@ -409,7 +413,6 @@ impl Client {
                     | PlayerCommand::Repair { .. }
                     | PlayerCommand::Quench { .. }
                     | PlayerCommand::Coax { .. }
-                    | PlayerCommand::TurnHour { .. }
                     | PlayerCommand::Release { .. }
                     | PlayerCommand::PlacePart { .. }
                     | PlayerCommand::DigCellar { .. }
@@ -441,10 +444,18 @@ impl Client {
                 Err(why) => shown.felt.push(Felt::Refuses(Some(why))),
             }
         }
-        // And calls the storm at the great clock.
-        if would == Use::TurnHour && empty && fingers.pressed & key::RAISE != 0 {
-            self.send(PlayerCommand::TurnHour { storm: true });
-            shown.felt.push(Felt::Ticks);
+        // It changes the world for everybody, so the key at the great clock is held for a while: one for the night,
+        // the one that raises for the storm.
+        let turns = fingers.held & (key::USE | key::RAISE);
+        if would != Use::TurnHour || !empty || turns == 0 {
+            self.view.hands.turning = 0.0;
+        } else {
+            let before = self.view.hands.turning;
+            self.view.hands.turning += seconds;
+            if before < TURN_SECONDS && self.view.hands.turning >= TURN_SECONDS {
+                self.send(PlayerCommand::TurnHour { storm: turns & key::USE == 0 });
+                shown.felt.push(Felt::Ticks);
+            }
         }
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
         let gathers = gathered(&self.view, command.as_ref().filter(|_| would == Use::Gather));
@@ -872,12 +883,6 @@ fn used(
         return found;
     }
     let hit = look.hit.and_then(|h| h.entity);
-    if hit.is_none() && view.at_great_clock(eye, direction) {
-        return match view.hour.rests {
-            true => (Use::HourRests, None),
-            false => (Use::TurnHour, Some(PlayerCommand::TurnHour { storm: false })),
-        };
-    }
     // An own cart, unless something stands before it. Around one in a yard is only the yard.
     let yard = |hit| view.routes.values().flatten().any(|s| s.yard == hit);
     if let Some(entity) = cart_at(view, eye, direction, true).filter(|_| hit.is_none_or(yard)) {
@@ -998,6 +1003,10 @@ fn used(
     }
     if let Some(at) = find_at(view, eye, direction, look) {
         return (Use::PickFind, Some(PlayerCommand::PickUpFind { at }));
+    }
+    // Last of all, so that at the clock, too, one gets off a horse and takes up what lies there.
+    if view.at_great_clock(eye, direction) {
+        return (if view.hour.rests { Use::HourRests } else { Use::TurnHour }, None);
     }
     if let Some(at) = tree_at(view, eye, direction, look) {
         let reach = view.walker.pos.within(at, HAND_REACH_MM);

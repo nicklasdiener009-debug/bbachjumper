@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use ff_api::{Event, PlayerCommand, TeamId};
 use ff_base::Pos;
-use ff_client_core::Note;
+use ff_client_core::{key, Fingers, Note, Use};
 use ff_protocol::HourSeen;
 use ff_terrain::Map;
 
@@ -28,7 +28,24 @@ fn everybody_has_the_same_night_also_who_joins_later() {
     s.act(ada, PlayerCommand::GiveForStage { item: log, amount: 1 });
     s.until(5, "Ada's team leads", |s| hour(s, ada).leads && !hour(s, bo).leads);
     walk_to(&mut s, ada, Pos::new(house.low.x / 2 + house.high.x / 2, 0, house.low.z - 2500));
-    s.act(ada, PlayerCommand::TurnHour { storm: false });
+    // By their own hand: a short press does nothing, the key is held.
+    let press = |s: &mut Stage, times: u32| {
+        for n in 0..times {
+            let client = &mut s.players[ada].client;
+            let me = client.me().pos;
+            let eye = [f64::from(me.x), f64::from(me.y) + 1660.0, f64::from(me.z)];
+            let pressed = if n == 0 { key::USE } else { 0 };
+            let fingers = Fingers { held: key::USE, pressed, raise: 0 };
+            let (sight, _) = client.handle(eye, [0.0, 0.0, 1.0], Some(fingers), 0.1);
+            assert!(matches!(sight.use_would, Use::TurnHour | Use::HourRests), "{:?}", sight.use_would);
+            s.run(6);
+        }
+        s.players[ada].client.handle([0.0; 3], [0.0, 0.0, 1.0], Some(Fingers { held: 0, pressed: 0, raise: 0 }), 0.1);
+        s.run(60);
+    };
+    press(&mut s, 5);
+    assert_eq!(s.server().game().world.hour().free, 0);
+    press(&mut s, 20);
     let told = |s: &Stage, who: usize| {
         let rang = |n: &Note| matches!(n, Note::Event(Event::HourTurned { by: TeamId(0), storm: false, .. }));
         s.players[who].notes.iter().any(rang)

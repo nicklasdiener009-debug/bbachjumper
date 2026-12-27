@@ -847,6 +847,7 @@ impl Guest {
         let there = world.steers(self.player).map(|s| Player { pos: s.pos, ..me.clone() });
         let me = there.as_ref().unwrap_or(me);
         let tick = world.step() / STEPS_PER_TICK;
+        let first = self.welcome.is_some();
         let mut out: Vec<ServerMessage> = self.welcome.take().into_iter().collect();
         if let Some(team) = world.progress().team(self.team).filter(|t| t.unlocked().len() != self.unlocks) {
             self.unlocks = team.unlocked().len();
@@ -989,7 +990,7 @@ impl Guest {
         out.extend(self.fallen.news(world, me.pos));
         out.extend(self.burnt.news(world, me.pos));
         // Who leads changes with a delivery only; a turn is told two minutes ahead.
-        if world.step().is_multiple_of(STEPS_PER_SECOND) {
+        if first || world.step().is_multiple_of(STEPS_PER_SECOND) {
             let ff_world::Hour { turned: t, free } = *world.hour();
             let leads = world.leader() == Some(self.team);
             let hour = HourSeen {

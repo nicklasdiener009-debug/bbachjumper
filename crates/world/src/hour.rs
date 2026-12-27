@@ -75,7 +75,7 @@ impl World {
         let Hour { turned: t, free } = &mut self.hour;
         *free = (*free).min(tick + rest);
         let soon = tick + MOST_BELL * TICKS_PER_SECOND;
-        t.run < DAY_TICKS && t.from <= soon && t.storm <= soon && t.ahead <= 1 << 47
+        t.run < DAY_TICKS && t.from <= soon && t.storm <= soon && t.ahead <= 1 << 46
     }
 }
 

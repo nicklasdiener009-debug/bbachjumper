@@ -1118,7 +1118,7 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_HEAVE_TOGETHER = 42 /* somebody of the team lifts along */,
        FF_USE_LEAD = 43, /* offers fodder to a sheep of a wild flock, which follows then */
        FF_USE_TAME = 44, /* offers fodder to a wild horse, which is the team's then */
-       FF_USE_TURN_HOUR = 45, /* calls an early night over the whole world; FF_KEY_RAISE calls a storm */
+       FF_USE_TURN_HOUR = 45, /* held for 1.5 seconds it calls an early night over the whole world, FF_KEY_RAISE a storm */
        FF_USE_HOUR_RESTS = 46 /* the great clock was turned not long ago */ };
 
 typedef struct FfHands {
