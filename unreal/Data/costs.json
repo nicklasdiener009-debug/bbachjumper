@@ -164,15 +164,12 @@
 			"from": "high", "also": {},
 			"sets": [
 				{ "name": "as it is", "set": {} },
-				{ "name": "every pixel", "set": { "r.ScreenPercentage": 100 } },
-				{ "name": "fewer pixels", "set": { "r.ScreenPercentage": 75 } },
-				{ "name": "smoothing of the middle level", "set": { "sg.AntiAliasingQuality": 2 } },
-				{ "name": "sharpened more", "set": { "r.Tonemapper.Sharpen": 1.2 } },
-				{ "name": "bounced light and reflections of the middle level", "set": { "sg.GlobalIlluminationQuality": 1, "sg.ReflectionQuality": 1 } },
-				{ "name": "shadows of the low level", "set": { "sg.ShadowQuality": 1 } },
-				{ "name": "plants end sooner", "set": { "ff.Land.Reach": 0.7 } },
-				{ "name": "plants stand still", "set": { "ff.Land.Wind": 0 } },
-				{ "name": "after-effects and effects lower", "set": { "sg.PostProcessQuality": 2, "sg.EffectsQuality": 1 } }
+				{ "name": "lighter light", "set": { "sg.GlobalIlluminationQuality": 1, "sg.ReflectionQuality": 1 } },
+				{ "name": "lighter light at 75% of the pixels", "set": { "sg.GlobalIlluminationQuality": 1, "sg.ReflectionQuality": 1, "r.ScreenPercentage": 75 } },
+				{ "name": "the same with smoothing of the middle level", "set": { "sg.GlobalIlluminationQuality": 1, "sg.ReflectionQuality": 1, "r.ScreenPercentage": 75, "sg.AntiAliasingQuality": 2 } },
+				{ "name": "the same with shadows of the low level", "set": { "sg.GlobalIlluminationQuality": 1, "sg.ReflectionQuality": 1, "r.ScreenPercentage": 75, "sg.AntiAliasingQuality": 2, "sg.ShadowQuality": 1 } },
+				{ "name": "the same without bounced light", "set": { "sg.GlobalIlluminationQuality": 0, "sg.ReflectionQuality": 0, "r.ScreenPercentage": 75, "sg.AntiAliasingQuality": 2, "sg.ShadowQuality": 1 } },
+				{ "name": "the same at 50% of the pixels", "set": { "sg.GlobalIlluminationQuality": 0, "sg.ReflectionQuality": 0, "r.ScreenPercentage": 50, "sg.AntiAliasingQuality": 2, "sg.ShadowQuality": 1 } }
 			]
 		} }
 	}

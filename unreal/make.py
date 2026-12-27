@@ -28,6 +28,7 @@ Steps:
               --compare measures the few whole sets of settings there instead, in turn and walking, about two minutes a view;
               --levels does the same with low, middle and high of Data/quality.json, and says which reaches 60 here
               --steps goes from the usual level to a dearer one, a thing at a time ("steps" in Data/costs.json)
+              --game=PROGRAM measures in a packaged game, as people play it, and not in the editor
     looks     waits for such folders in FF_HOME/looks/in and leaves the pictures in FF_HOME/looks/out
 
     space     how much room we take, and stops when it is too much
@@ -330,8 +331,10 @@ def settings():
 
 
 def game(*more, wide=1920, high=1080, level="/Game/Made/Maps/Yard", person=False):
+    # A packaged game knows its own project, and spends less time beside the graphics chip than the editor does.
+    packaged = next((w[7:] for w in sys.argv[1:] if w.startswith("--game=")), None)
     # A Mac keeps the log outside the project unless told where.
-    run(editor(person), PROJECT, level, *cache(), f"-abslog={HERE / 'Saved/Logs/FactoryFighter.log'}", "-game", "-windowed", f"-ResX={wide}", f"-ResY={high}", "-nosplash", *more)
+    run(*([packaged] if packaged else [editor(person), PROJECT]), level, *cache(), f"-abslog={HERE / 'Saved/Logs/FactoryFighter.log'}", "-game", "-windowed", f"-ResX={wide}", f"-ResY={high}", "-nosplash", *more)
 
 
 def said(option):
