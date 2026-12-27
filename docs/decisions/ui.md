@@ -87,3 +87,12 @@ Made by the UI area. None of these is a decision of the person.
 screens. `art/large` has them at 768, with grain on the goods of the first two stages, which had plain colours. WebP (crate `image-webp`, pure Rust) because
 PNG would have been five times as large. `Look::icon` picks the size by itself, so no screen has to ask; a thread reads the picture, six are kept, and until one
 is ready the small one shows. The bench was rendered anew at 2560 x 1440 without a thing on it, where one had been painted out before.
+
+**2026-12-27, windows over the game, and numbers for tools and weapons.** The bag, chests, crafting and the build menu no longer cover the world: each is a
+window with a quiet dark ground and the quick slots stay under it, to drag things onto. The other pages stay pages, since one reads them and doesn't come back
+to them every minute. The bag has only the bag and what is worn; crafting has its own window with a button that is held: each run is one wish of its own, sent
+when the one before is done, so the server needs nothing new and letting go never leaves a queue. The line for a number of runs stays beside it. In the build
+menu one press takes a building in hand, without a second button. The engine keeps the numbers as before, `kind:id` in the player's settings file, with the new
+kind `item`; an older version leaves such a number empty. Which tool waits in the hand is told to the server (`Holds`), which checks the bag; for gathering the
+best tool that is carried is still used by itself. The wheel goes through the numbers only while nothing to build is in hand, where it raises, and not while a
+weapon is out, where a thrust with the middle button would turn it by accident.

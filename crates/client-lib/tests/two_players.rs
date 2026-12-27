@@ -119,10 +119,10 @@ impl Game {
         let mut at = self.place(who, words);
         // Turns the wheel until it is in sight.
         for _ in 0..40 {
-            if (150.0..600.0).contains(&at.y) {
+            if (150.0..540.0).contains(&at.y) {
                 break;
             }
-            let delta = egui::vec2(0.0, if at.y > 600.0 { -60.0 } else { 60.0 });
+            let delta = egui::vec2(0.0, if at.y > 540.0 { -60.0 } else { 60.0 });
             let (unit, phase) = (egui::MouseWheelUnit::Point, egui::TouchPhase::Move);
             let (source, modifiers) = (egui::MouseWheelSource::Unknown, Default::default());
             self.draw(who, vec![Event::PointerMoved(egui::pos2(at.x, 400.0))]);
@@ -139,6 +139,16 @@ impl Game {
         for pressed in [true, false] {
             let modifiers = Default::default();
             self.draw(who, vec![Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers }]);
+        }
+    }
+
+    #[track_caller]
+    fn right_click(&mut self, who: usize, words: &str) {
+        let pos = self.place(who, words);
+        self.draw(who, vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            let (button, modifiers) = (PointerButton::Secondary, Default::default());
+            self.draw(who, vec![Event::PointerButton { pos, button, pressed, modifiers }]);
         }
     }
 
@@ -671,7 +681,6 @@ fn the_build_menu_counts_the_real_bag() {
     g.click(0, "Store");
     let name = g.desks[0].known.name("machine", "chest");
     g.click(0, &name);
-    g.click(0, "Build it");
     let hold = Want::Hold { kind: "machine".into(), id: "chest".into() };
     assert_eq!(g.wants(0), vec![hold]);
     let before = g.ask(0, json!({"ask": "bag"}));
@@ -712,7 +721,7 @@ fn a_thing_in_the_bag_lists_what_can_be_done_with_it() {
     // From the log to the planks: its list leads to the recipe, the button makes them.
     let had = g.stage.players[0].has("plank");
     let log = carried(&mut g, "oak_log");
-    g.click(0, &log);
+    g.right_click(0, &log);
     g.run(6);
     g.click(0, &format!("Make {plank}"));
     g.run(6);
@@ -726,7 +735,7 @@ fn a_thing_in_the_bag_lists_what_can_be_done_with_it() {
     g.click(0, "Back to the bag");
     g.run(6);
     let planks = carried(&mut g, "plank");
-    g.click(0, &planks);
+    g.right_click(0, &planks);
     g.run(6);
     g.click(0, "Show what it makes");
     g.until("the book", |g| g.sees(0, "Back to the thing"));
@@ -749,12 +758,12 @@ fn a_stack_is_split_and_dropped_and_the_other_picks_it_up() {
     };
     g.open(0, Screen::Bag);
     let planks = format!("bag.carry {}", g.desks[0].known.name("item", "plank"));
-    g.click(0, &planks);
+    g.right_click(0, &planks);
     g.run(6);
     g.click(0, "Split in half");
     g.stage.until(30, "two stacks", |s| held(s, 0) == [had - had / 2, had / 2]);
     g.run(30);
-    g.click(0, &planks);
+    g.right_click(0, &planks);
     g.run(6);
     g.click(0, "Drop all");
     g.stage.until(30, "the parcel at both", |s| held(s, 0).is_empty() && !s.players[1].client.parcels().is_empty());
@@ -804,12 +813,12 @@ fn what_is_dropped_from_the_bag_on_an_expedition_lies_there() {
     let had = g.stage.players[0].has("plank");
     assert!(had > 1, "the planks came along: {had}");
     let planks = format!("bag.carry {}", g.desks[0].known.name("item", "plank"));
-    g.click(0, &planks);
+    g.right_click(0, &planks);
     g.run(6);
     g.click(0, "Drop one");
     g.stage.until(30, "one less", |s| s.players[0].has("plank") == had - 1);
     g.run(30);
-    g.click(0, &planks);
+    g.right_click(0, &planks);
     g.run(6);
     g.click(0, "Drop all");
     g.stage.until(30, "none left", |s| s.players[0].has("plank") == 0);
@@ -1267,6 +1276,75 @@ fn making_by_hand_puts_the_sword_away() {
     let said = g.send(0, json!({"do": "craft_by_hand", "recipe": "plank", "times": 1}));
     assert_eq!(said, json!({"ok": true}));
     g.stage.until(30, "planks", |s| s.players[0].has("plank") > before);
+}
+
+/// The crafting screen makes one run after the other as long as its button is held, and no more after it is let go.
+#[test]
+fn holding_the_button_makes_planks_one_after_the_other() {
+    let mut g = Game::new("menus-hold");
+    g.stage.conjure(0, &["oak_log"]);
+    g.run(30);
+    g.open(0, Screen::Craft);
+    let name = g.desks[0].known.name("recipe", "plank");
+    g.click(0, &name);
+    let pos = g.place(0, "Hold to make");
+    let press =
+        |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+    g.draw(0, vec![Event::PointerMoved(pos)]);
+    g.draw(0, vec![press(true)]);
+    let made = |g: &Game| g.desks[0].told.iter().filter(|n| n["what"] == "crafted" && n["item"] == "plank").count();
+    let before = made(&g);
+    g.until("two runs", |g| made(g) >= before + 2);
+    g.draw(0, vec![press(false)]);
+    // The run that was begun is still done.
+    g.run(60 * 5);
+    let after = made(&g);
+    assert!(after <= before + 4, "{after}");
+    g.run(60 * 5);
+    assert_eq!(made(&g), after, "nothing more is made");
+    assert_eq!(g.desks[0].refused, Vec::<&str>::new());
+}
+
+/// A tool and a weapon go from the bag onto a number and from there into the hand, and the other player sees the tool.
+#[test]
+fn a_number_brings_the_tool_and_the_weapon_into_the_hand() {
+    let mut g = Game::new("menus-numbers");
+    g.stage.conjure(0, &["stone_pick", "stone_axe", "fine_axe"]);
+    g.run(30);
+    g.desks[0].menus.play.slots = vec![Default::default(); 10];
+    g.open(0, Screen::Bag);
+    for (item, slot) in [("stone_axe", "quick 1"), ("fine_axe", "quick 2"), ("stone_pick", "quick 3")] {
+        let from = g.place(0, &format!("bag.carry {}", g.desks[0].known.name("item", item)));
+        let to = g.place(0, slot);
+        for (pos, pressed) in [(from, true), (to, false)] {
+            let (button, modifiers) = (PointerButton::Primary, Default::default());
+            g.draw(0, vec![Event::PointerMoved(pos)]);
+            g.draw(0, vec![Event::PointerButton { pos, button, pressed, modifiers }]);
+        }
+        g.run(2);
+    }
+    let put: Vec<Want> = g.desks[0].menus.wants().into_iter().filter(|w| matches!(w, Want::Slot { .. })).collect();
+    let want = |slot, id: &str| Want::Slot { slot, kind: "item".into(), id: id.into() };
+    assert_eq!(put, vec![want(0, "stone_axe"), want(1, "fine_axe"), want(2, "stone_pick")]);
+    g.desks[0].menus.close();
+    let press = |g: &mut Game, slot| {
+        let (d, p) = (&mut g.desks[0], &mut g.stage.players[0]);
+        d.menus.use_slot(slot, &mut d.known.door(&mut p.client));
+    };
+    for (slot, tool) in [(0, "stone_axe"), (2, "stone_pick")] {
+        press(&mut g, slot);
+        g.until(tool, |g| g.ask(0, json!({"ask": "bag"}))["tool"] == tool);
+    }
+    let armed = |g: &Game| g.stage.players[0].client.can(&PlayerCommand::Sheathe {}).is_ok();
+    press(&mut g, 1);
+    g.until("the axe drawn", |g| armed(g));
+    let gear = g.ask(0, json!({"ask": "gear"})).to_string();
+    assert!(gear.contains("fine_axe"), "{gear}");
+    // Drawing it takes a moment, and only then it can be put away.
+    g.run(90);
+    press(&mut g, 0);
+    g.until("the tool again", |g| !armed(g) && g.ask(0, json!({"ask": "bag"}))["tool"] == "stone_axe");
+    assert_eq!(g.desks[0].refused, Vec::<&str>::new());
 }
 
 /// Bob hears Ada draw, strike and put the sword away.

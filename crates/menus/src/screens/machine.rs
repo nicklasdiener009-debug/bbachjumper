@@ -34,7 +34,7 @@ pub struct Machine {
     copied: Option<(String, String, f64)>,
     /// The side of a station that was chosen. None: by hand, unless the machine has work of its own.
     hand: Option<bool>,
-    crafting: super::bag::Crafting,
+    crafting: super::craft::Crafting,
 }
 
 /// The sign and the colour of a state; the words are in machine.json.
@@ -131,9 +131,8 @@ impl Machine {
                 self.hand = Some(n == 0);
             }
             // From every bench to the one screen with all of it.
-            let screen = ui.ctx().content_rect();
-            let at = pos2(screen.left() + m::MARGIN + 130.0, screen.bottom() - 65.0);
-            if m::word_button(ui, kit, at, &kit.say("craft.everything"), m::SENTENCE, false, true).clicked() {
+            let all = kit.say("craft.everything");
+            if m::word_button(ui, kit, done.foot, &all, m::LEAST + 1.0, false, true).clicked() {
                 return Next::Open(crate::Screen::Craft);
             }
             return done.next.unwrap_or(if done.close { Next::Close } else { Next::Stay });

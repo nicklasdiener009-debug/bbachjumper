@@ -5,6 +5,7 @@
 use crate::fine;
 use crate::look::*;
 use crate::measured;
+use crate::screens::quick::{Thing, ROOM};
 use crate::words::Words;
 use egui::{
     pos2, vec2, Align, Align2, Color32, Id, Layout, Painter, Pos2, Rect, Response, Sense, Stroke, Ui, UiBuilder, Vec2,
@@ -52,6 +53,10 @@ pub struct Kit {
     pub clicked: std::cell::Cell<bool>,
     /// What the player asked to have made by hand and has not got yet, the one under work first.
     pub making: Vec<Making>,
+    /// The recipe of the last run that was done, and when.
+    pub made: Option<(String, f64)>,
+    /// What the pointer is on and could go on a quick slot: a number key puts it there.
+    pub near: std::cell::RefCell<Option<Thing>>,
     /// A controller is in use: its button is shown where a key would be.
     pub pad: bool,
     /// What is written on the key that uses things.
@@ -458,7 +463,31 @@ impl Kit {
         let closed = measured::leave(ui, self, pos2(left, screen.bottom() - 44.0), &self.say("kit.close")).clicked();
         let top = Rect::from_min_max(pos2(named.right() + 48.0, screen.top() + 36.0), pos2(right, screen.top() + 70.0));
         self.top.set(Some(top));
-        Window { room, top, closed }
+        Window { room, top, closed, on: screen }
+    }
+
+    /// A window over the running game, no larger than `size`: a quiet dark ground with a measured line on top, its name at
+    /// the left and the way out at the right. The game stays in sight around it, and the quick slots under it.
+    pub fn over(&self, ui: &mut Ui, title: &str, size: Vec2) -> Window {
+        let screen = ui.ctx().content_rect();
+        let free = Rect::from_min_max(screen.min + vec2(20.0, 20.0), screen.max - vec2(20.0, ROOM + 4.0));
+        let on = Rect::from_center_size(free.center(), size.min(free.size()));
+        let p = ui.painter();
+        let shadow = egui::epaint::Shadow { offset: [0, 6], blur: 40, spread: 0, color: measured::shade(0.55) };
+        p.add(shadow.as_shape(on, 0.0));
+        p.rect_filled(on, 0.0, measured::shade(0.9));
+        measured::rule(p, on.left_top(), on.width(), 24, -5.0, 0.4, false);
+        let left = on.left() + 26.0;
+        let out = self.say("kit.close");
+        let wide = p.layout_no_wrap(out.clone(), Weight::Medium.font(measured::SENTENCE), TEXT).size().x + 48.0;
+        let leave = pos2(on.right() - 24.0 - wide, on.top() + 20.0);
+        let closed = measured::leave(ui, self, leave, &out).clicked();
+        let at = pos2(left, on.top() + 12.0);
+        let named = measured::fitted(p, at, on.width() * 0.45, title, 30.0, measured::BONE, Weight::Fell);
+        let top =
+            Rect::from_min_max(pos2(named.right() + 28.0, on.top() + 15.0), pos2(leave.x - 16.0, on.top() + 48.0));
+        let room = Rect::from_min_max(pos2(left, on.top() + 62.0), on.max - vec2(26.0, 18.0));
+        Window { room, top, closed, on }
     }
 
     /// Words side by side with chalk under the open one. Says which was pressed.
@@ -515,6 +544,8 @@ pub struct Window {
     pub room: Rect,
     pub top: Rect,
     pub closed: bool,
+    /// All that it covers.
+    pub on: Rect,
 }
 
 fn rich(words: impl Into<String>, size: f32, colour: Color32, weight: Weight) -> egui::RichText {

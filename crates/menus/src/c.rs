@@ -280,6 +280,11 @@ pub unsafe extern "C" fn ffm_show(menus: *mut FfmMenus, screen: *const c_char, a
                 m.menus.eat(&mut *m.door);
                 1
             }
+            // The key of a quick slot, counted from 0.
+            Some(name) if name == "slot" => {
+                m.menus.use_slot(about as usize, &mut *m.door);
+                1
+            }
             name => match name.and_then(|name| Screen::named(&name, about)) {
                 Some(screen) => {
                     m.menus.open(screen.of_store(&*m.door));
@@ -491,6 +496,7 @@ pub unsafe extern "C" fn ffm_frame(menus: *mut FfmMenus, width: u32, height: u32
             for want in wants {
                 match want {
                     Want::Hold { kind, id } => holds.push([kind, id]),
+                    Want::Slot { slot, kind, id } => m.tell(&json!({"slot": slot, "kind": kind, "id": id})),
                     Want::Set { what, to } => m.tell(&json!({"set": what, "to": to})),
                     Want::Keys(changed) => m.tell(&json!({"keys": changed})),
                     Want::UsualKeys => m.tell(&json!({"usual_keys": true})),

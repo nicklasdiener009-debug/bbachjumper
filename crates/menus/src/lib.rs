@@ -40,6 +40,7 @@ use screens::{
     notebook::Notebook,
     overview::Overview,
     planner::Planner,
+    quick::{self, Thing},
     raid::{Raid, Report},
     rail,
     skills::Skills,
@@ -84,6 +85,9 @@ pub enum Want {
     /// Something to build comes into the hands: "machine", "junction", "structure", "line" or
     /// "vehicle", and its id.
     Hold { kind: String, id: String },
+    /// This quick slot, counted from 0, holds this from now on: "item" or a kind of `Hold`, and its id. Both empty:
+    /// nothing. Whoever fills `Play::slots` keeps it.
+    Slot { slot: usize, kind: String, id: String },
     /// A setting was changed: its name in `Menus::settings`, and its new value.
     Set { what: String, to: Value },
     /// These actions got another key: the action, and the name of its key as in `Menus::set`.
@@ -146,6 +150,8 @@ pub enum Next {
     Refused(String),
     /// The screen for making by hand, with this recipe laid out.
     Craft(String),
+    /// Onto the first quick slot that is free.
+    Quick(Thing),
     Want(Want),
     /// The player said yes to leaving, see [`screens::leave`].
     Sure(Want),
@@ -154,7 +160,7 @@ pub enum Next {
 /// What the player's side knows and the display shows.
 #[derive(Clone, Debug, Default)]
 pub struct Play {
-    /// What the number keys take in hand: kind and id, as in `Want::Hold`.
+    /// What the number keys take in hand: kind and id, as in `Want::Slot`.
     pub slots: Vec<(String, String)>,
     pub held: (String, String),
     /// One line of help, and whether it says that something can't be done.
@@ -420,6 +426,8 @@ impl Menus {
             words,
             spoken: Default::default(),
             making: vec![],
+            made: None,
+            near: Default::default(),
             pad: false,
             use_key: "E".into(),
             clicked: Default::default(),
@@ -558,6 +566,54 @@ impl Menus {
         }
     }
 
+    /// The key of a quick slot, counted from 0, during play. Goods come into the hand here; what is built the engine
+    /// takes in hand itself, and only a drawn weapon goes away for it.
+    pub fn use_slot(&mut self, slot: usize, door: &mut dyn Door) {
+        let thing = self.play.slots.get(slot).filter(|(_, id)| !id.is_empty()).filter(|_| self.open.is_none());
+        let Some((kind, id)) = thing.cloned() else { return };
+        let armed = self.hud.quick.armed;
+        let wish = if kind == quick::ITEM {
+            quick::wish(&id, &door.ask(&json!({"ask": "gear"})), armed)
+        } else if armed {
+            json!({"do": "sheathe"})
+        } else {
+            return;
+        };
+        if let Some(why) = door.send(&wish)["refused"].as_str() {
+            self.refuse(why);
+        }
+        // Seen at once which one it is.
+        self.asked = f64::NEG_INFINITY;
+    }
+
+    /// Puts something on a quick slot, or takes it off.
+    fn put_on_slot(&mut self, slot: usize, thing: Option<Thing>) {
+        if thing.as_ref().is_some_and(|t| !self.hud.quick.fits(&self.kit, t)) {
+            self.notice = (self.kit.say("quick.not_this"), self.now + NOTICE);
+            return;
+        }
+        let Some(place) = self.play.slots.get_mut(slot) else { return };
+        let (kind, id) = thing.map(|t| (t.kind, t.id)).unwrap_or_default();
+        *place = (kind.clone(), id.clone());
+        self.wants.push(Want::Slot { slot, kind, id });
+        self.asked = f64::NEG_INFINITY;
+    }
+
+    /// The quick slots under an open window, and the number keys that put what the pointer is on there.
+    fn show_slots(&mut self, ui: &mut Ui) {
+        let mut put = self.hud.quick.show(ui, &self.kit, &self.play);
+        let near = self.kit.near.borrow_mut().take();
+        if let Some(near) = near.filter(|_| !ui.ctx().egui_wants_keyboard_input()) {
+            use egui::Key::{Num0, Num1, Num2, Num3, Num4, Num5, Num6, Num7, Num8, Num9};
+            let keys = [Num1, Num2, Num3, Num4, Num5, Num6, Num7, Num8, Num9, Num0];
+            let pressed = ui.input(|i| keys.iter().position(|k| i.key_pressed(*k)));
+            put.extend(pressed.map(|n| (n, Some(near))));
+        }
+        for (slot, thing) in put {
+            self.put_on_slot(slot, thing);
+        }
+    }
+
     /// Shows the team where the player looks, during play.
     pub fn point(&mut self) {
         self.pointing |= self.open.is_none();
@@ -661,6 +717,7 @@ impl Menus {
     fn made(&mut self, item: &str) {
         let words = &self.kit.words;
         let Some(n) = self.kit.making.iter().position(|m| words.product_of(&m.recipe) == item) else { return };
+        self.kit.made = Some((self.kit.making[n].recipe.clone(), self.now));
         self.kit.making[n].done += 1;
         self.kit.making[n].since = None;
         if self.kit.making[n].done >= self.kit.making[n].times {
@@ -923,7 +980,9 @@ impl Menus {
             self.ask(door);
         }
         self.hud.fight.calm = self.settings.get("camera").and_then(Value::as_f64) == Some(0.0);
-        self.hud.fight.update(door.fight(), now);
+        let fight = door.fight();
+        self.hud.quick.armed = fight.as_ref().is_some_and(|f| f.armed);
+        self.hud.fight.update(fight, now);
         self.lie_down(door);
         if !self.before && self.record.look(door, now) {
             let notebook = door.ask(&json!({"ask": "notebook"}));
@@ -1028,6 +1087,9 @@ impl Menus {
             Some(Screen::Pages) => {}
             None => self.hud.refresh(door, &self.planner.followed, self.now),
         }
+        if !self.before {
+            self.hud.quick.refresh(door, &self.play, self.open.is_some());
+        }
         self.watch_the_work(door);
     }
 
@@ -1108,6 +1170,9 @@ impl Menus {
                 Next::Stay
             }
         };
+        if matches!(self.open, Some(Screen::Bag | Screen::Craft | Screen::Build | Screen::Chest(_))) {
+            self.show_slots(ui);
+        }
         if let (Some(page), Some(top), Next::Stay) = (page, self.kit.top.get(), &next) {
             next = rail::show(ui, &self.kit, page, top).map_or(Next::Stay, Next::Open);
         }
@@ -1224,6 +1289,15 @@ impl Menus {
                 self.open(Screen::Craft);
                 self.craft.crafting.choose(&recipe);
                 self.ask(door);
+            }
+            Next::Quick(thing) => {
+                let slots = &self.play.slots;
+                let there = slots.iter().any(|(kind, id)| *kind == thing.kind && *id == thing.id);
+                match slots.iter().position(|(_, id)| id.is_empty()).filter(|_| !there) {
+                    Some(slot) => self.put_on_slot(slot, Some(thing)),
+                    None if there => {}
+                    None => self.notice = (self.kit.say("quick.full"), self.now + NOTICE),
+                }
             }
             Next::Say(key) => self.notice = (self.kit.say(key), self.now + NOTICE),
             Next::Then(wish, words) => match door.send(&wish)["refused"].as_str() {

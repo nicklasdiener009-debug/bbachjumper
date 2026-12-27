@@ -4,10 +4,11 @@
 use crate::kit::*;
 use crate::look::*;
 use crate::measured::{self as m, BONE, DIM, FAINT};
-use crate::screens::bag;
+use crate::screens::craft;
 use crate::screens::fight::{FightHud, BAR};
 use crate::screens::map;
 use crate::screens::news::News;
+use crate::screens::quick::{self, Quick};
 use crate::screens::raid_hud::RaidHud;
 use crate::{Door, Play};
 use egui::{pos2, vec2, Align, Align2, Color32, Id, Painter, Pos2, Rect, Stroke, Ui, Vec2};
@@ -24,9 +25,6 @@ const SEASON_SOON: f64 = 5.0;
 /// The compass: its width in points, and how far to each side of the look it reaches, in radians.
 const COMPASS_WIDE: f32 = 420.0;
 const COMPASS_SEES: f32 = 1.2;
-/// The line of the hands: how far one place of it reaches, and how high it lies above the foot.
-const SLOT: f32 = 58.8;
-const HOTBAR: f32 = 68.0;
 /// The worst parts of the body that are named.
 const WOUNDS: usize = 3;
 /// A line that says what ends a wound.
@@ -78,6 +76,7 @@ pub struct Hud {
     looked: f64,
     pub news: News,
     pub fight: FightHud,
+    pub quick: Quick,
 }
 
 impl Hud {
@@ -122,7 +121,7 @@ impl Hud {
             darkens(&p, screen);
         }
         // Shade only where words stand: the foot, when something stands there.
-        if play.slots.iter().any(|(_, id)| !id.is_empty()) {
+        if !play.slots.is_empty() {
             let b = screen.bottom();
             m::fade_down(&p, screen, &[(b - 230.0, 0.0), (b - 90.0, 0.7), (b, 0.86)]);
         }
@@ -144,7 +143,7 @@ impl Hud {
         let raid = self.raid.show(&p, kit, play, screen, now);
         self.plan(&p, kit, screen);
         super::glance::show(&p, kit, &self.glance, &play.keys, screen);
-        hands(&p, kit, play, screen);
+        hands(&p, kit, play, &self.quick, screen);
         self.fight.bars(&p, kit, screen, now);
         self.needs(&p, kit, screen);
         work(&p, kit, screen, now);
@@ -825,11 +824,11 @@ fn work(p: &Painter, kit: &Kit, screen: Rect, now: f64) {
     let long = 170.0;
     let from = pos2(screen.right() - 56.0 - long, screen.bottom() - 46.0);
     m::pool(kit, p, from + vec2(long * 0.4, -18.0), vec2(200.0, 70.0), 0.65);
-    bag::struck(kit, p, from - vec2(34.0, 14.0), 40.0, first, now);
+    craft::struck(kit, p, from - vec2(34.0, 14.0), 40.0, first, now);
     let name = kit.words.name("recipe", &first.recipe);
     m::words(p, from - vec2(0.0, 32.0), Align::Min, &name, m::ITEM, BONE, Weight::Fell, true);
     m::rule(p, from, long, (first.times as usize).clamp(1, 20), 5.0, 0.8, true);
-    let part = (first.done as f32 + bag::run_share(first, now)) / first.times.max(1) as f32;
+    let part = (first.done as f32 + craft::run_share(first, now)) / first.times.max(1) as f32;
     m::chalk(kit, p, from, from + vec2(long * part.min(1.0), 0.0), m::STROKE, 1.0);
     let words = match &first.waits {
         Some(bench) => kit.words.with("bag.making.waits", &[("machine", &kit.words.name("machine", bench))]),
@@ -966,45 +965,13 @@ pub fn sign(wound: &str) -> &'static str {
     }
 }
 
-/// The line of what a number key takes in hand, one place for each, the held one in chalk with
-/// its name above; then one line of help.
-fn hands(p: &Painter, kit: &Kit, play: &Play, screen: Rect) {
-    let empty = play.slots.iter().all(|(_, id)| id.is_empty());
-    let n = play.slots.len();
-    let long = n as f32 * SLOT;
-    let from = pos2(screen.center().x - long / 2.0, screen.bottom() - HOTBAR);
+/// The quick slots, and one line of help over them.
+fn hands(p: &Painter, kit: &Kit, play: &Play, quick: &Quick, screen: Rect) {
     let mut foot = screen.bottom() - 22.0;
-    if !empty {
-        m::rule(p, from, long, n, -6.0, 0.8, true);
-        foot = from.y - 74.0;
-    }
-    for (i, (kind, id)) in play.slots.iter().enumerate().filter(|_| !empty) {
-        let x = from.x + i as f32 * SLOT;
-        let held = !kind.is_empty() && play.held.0 == *kind && play.held.1 == *id;
-        if !id.is_empty() {
-            let side = if held { 62.0 } else { 52.0 };
-            let lift = if held { 5.0 } else { 3.0 };
-            let on = Rect::from_min_size(pos2(x + (SLOT - side) / 2.0, from.y - side - lift), Vec2::splat(side));
-            m::lit(kit, p, &icon_of(kind, id), on, 40);
-        }
-        let number = ((i + 1) % 10).to_string();
-        let colour = if held { BONE } else { FAINT };
-        let at = pos2(x + SLOT / 2.0, from.y + 8.0);
-        m::words(p, at, Align::Center, &number, m::LEAST, colour, Weight::Medium, true);
-        if held {
-            m::chalk(kit, p, pos2(x + 1.0, from.y), pos2(x + SLOT - 1.0, from.y), m::STROKE, 1.0);
-            if !id.is_empty() {
-                let what = match kind.as_str() {
-                    "structure" => "structure",
-                    "line" | "junction" | "vehicle" | "transport" => "transport",
-                    _ => "machine",
-                };
-                let name = kit.words.name(what, id);
-                m::pool(kit, p, pos2(x + SLOT / 2.0, from.y - 88.0), vec2(150.0, 36.0), 0.6);
-                let at = pos2(x + 2.0, from.y - 100.0);
-                m::words(p, at, Align::Min, &name, 22.0, BONE, Weight::Fell, true);
-            }
-        }
+    if !play.slots.is_empty() {
+        quick.paint(p, kit, play, screen, None);
+        quick.name(p, kit, play, screen);
+        foot = screen.bottom() - quick::FOOT - 74.0;
     }
     if !play.hint.is_empty() {
         let colour = if play.hint_is_bad { BAD } else { BONE };
@@ -1027,6 +994,7 @@ fn hands(p: &Painter, kit: &Kit, play: &Play, screen: Rect) {
 /// The icon of something from the build menu.
 pub fn icon_of(kind: &str, id: &str) -> String {
     match kind {
+        quick::ITEM => format!("item.{id}"),
         "structure" => format!("structure.{id}"),
         "line" | "junction" | "vehicle" | "transport" => format!("transport.{id}"),
         _ => format!("machine.{id}"),

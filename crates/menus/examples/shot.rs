@@ -8,6 +8,8 @@
 //! struck from the left, out of breath. `fight=2`: the guard holds a strike, another one comes from behind.
 //! `fight=3`: in the mark of a spell, with time to answer a parry, while bare hands grab.
 //! `pad=1`: a controller is in use; `button=Gamepad_FaceButton_Top` presses one.
+//! `right=Words` presses the other button on it, `hold=Words` keeps the button down on it, `drag=Words>Words` drags the first onto the second and does not let go;
+//! the quick slots are called "quick 1" and so on. `items=stone_axe,gunstone` lie in the first of them.
 //! `clean=1`: without the frame counter. `life=0.82`: hurt, with no fight on.
 //! `close=1`: the open screen is closed, as by its key.
 //! `down=1`: struck down, with two bedrolls to wake beside (screen `none`).
@@ -277,7 +279,10 @@ fn main() {
         ["plank_floor", "timber_stairs", "timber_wall", "timber_door"]
             .map(|id| ("structure".to_owned(), id.to_owned())),
     );
-    menus.play.held = machine(option("held=").unwrap_or(""));
+    for (slot, item) in menus.play.slots.iter_mut().zip(option("items=").into_iter().flat_map(|i| i.split(','))) {
+        *slot = ("item".to_owned(), item.to_owned());
+    }
+    menus.play.held = option("held=").map(machine).unwrap_or_default();
     menus.play.hint = option("hint=").unwrap_or("").to_owned();
     menus.play.hint_is_bad = option("bad=").is_some();
     menus.play.taking = option("taking=").map_or(0.0, |n| n.parse().expect("0 to 1"));
@@ -389,6 +394,25 @@ fn main() {
                 if what == "click" {
                     step(&mut menus, &mut door, vec![button(mouse, true)]);
                     step(&mut menus, &mut door, vec![button(mouse, false)]);
+                }
+            }
+            "right" => {
+                mouse = to(&menus, on);
+                for pressed in [true, false] {
+                    let (button, modifiers) = (PointerButton::Secondary, Default::default());
+                    let press = Event::PointerButton { pos: mouse, button, pressed, modifiers };
+                    step(&mut menus, &mut door, vec![Event::PointerMoved(mouse), press]);
+                }
+            }
+            // The button stays down: on the thing itself, or after it was drawn onto another.
+            "hold" | "drag" => {
+                let (from, onto) = on.split_once('>').unwrap_or((on, on));
+                mouse = to(&menus, from);
+                step(&mut menus, &mut door, vec![Event::PointerMoved(mouse)]);
+                step(&mut menus, &mut door, vec![button(mouse, true)]);
+                if what == "drag" {
+                    mouse = to(&menus, onto);
+                    step(&mut menus, &mut door, vec![Event::PointerMoved(mouse)]);
                 }
             }
             "at" => {
