@@ -436,7 +436,7 @@ impl World {
                 let change = SiteChange::Put { entity, item, amount };
                 self.factory.check(&content, site, &change).map_err(|_| ApprenticeDoes::NoRoom { item })?;
                 let line = matches!(self.building.get(entity).map(|b| &b.shape), Some(Shape::Line { .. }));
-                let to = Some(Keeper::Thing { entity }).filter(|_| !line);
+                let to = (!line).then_some(Keeper::Thing { entity });
                 self.signs_go(apron, to, (item, amount.into(), had.into()), None);
                 self.change(site, change);
                 from_apron(a, item, amount);
