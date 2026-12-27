@@ -167,7 +167,7 @@ impl Server {
         Ok(())
     }
 
-    fn is_owner(&self, name: &str) -> bool {
+    pub(crate) fn is_owner(&self, name: &str) -> bool {
         self.home.game.person(name).is_some_and(|p| Some(p.token) == self.options.owner)
     }
 

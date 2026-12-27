@@ -2,6 +2,7 @@
 //! says when each walk begins and ends, so nothing has to be sent on the way.
 
 use crate::gathers::Gathers;
+use crate::view::View;
 use crate::Client;
 use ff_api::{ApprenticeDoes, EntityId, Ground, TeamId, GATHER_REACH_MM};
 use ff_base::Pos;
@@ -99,6 +100,17 @@ fn place(a: &ApprenticeSeen, tick: u64, part: f32) -> [f64; 3] {
     let gone = (tick as f64 + f64::from(part) - a.since as f64) / (a.until - a.since) as f64;
     let (from, gone) = (whole(a.from), gone.clamp(0.0, 1.0));
     std::array::from_fn(|i| from[i] + (to[i] - from[i]) * gone)
+}
+
+impl View {
+    pub(crate) fn shown_apprentice(&self, before: Option<Shown>, a: ApprenticeSeen, tick: u64) -> Shown {
+        let gathers = matches!(a.does, ApprenticeDoes::Gathers { .. });
+        // At home it looks away from the frame of its stand, which is in the north of it.
+        let home = self.stands_at(a.stand).filter(|(pos, _)| *pos == a.to);
+        let ahead = home.map(|(pos, turn)| pos.plus(Pos::new(0, 0, -1000).quarter_turns(turn)));
+        let at = gathers.then(|| Client::vein_beside(&self.land, a.to)).flatten().or(ahead);
+        Shown::next(before, a, tick, at)
+    }
 }
 
 impl Client {

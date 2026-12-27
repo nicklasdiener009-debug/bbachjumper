@@ -24,6 +24,9 @@ static TAutoConsoleVariable<float> VolumeAround(TEXT("ff.VolumeAround"), 1.f, TE
 static TAutoConsoleVariable<float> VolumeInterface(TEXT("ff.VolumeInterface"), 1.f, TEXT("How loud menus and signals are, 0 to 1."));
 static TAutoConsoleVariable<float> VolumeMusic(TEXT("ff.VolumeMusic"), 1.f, TEXT("How loud the music is, 0 to 1."));
 static TAutoConsoleVariable<float> VolumeVoices(TEXT("ff.VolumeVoices"), 1.f, TEXT("How loud other players' voices are, 0 to 1. At 0 none are sent here."));
+static TAutoConsoleVariable<FString> MicrophoneName(TEXT("ff.Microphone"), TEXT(""), TEXT("The microphone to talk into, by its name. Empty: the usual one of the computer."));
+static TAutoConsoleVariable<FString> SpeakerName(TEXT("ff.Speaker"), TEXT(""), TEXT("The speakers or headphones to play on, by their name. Empty: the usual ones of the computer."));
+static TAutoConsoleVariable<int32> MicrophoneTest(TEXT("ff.MicTest"), 0, TEXT("1: hear the own microphone as others would. Nothing is sent."));
 static TAutoConsoleVariable<int32> VoiceOthers(TEXT("ff.VoiceOthers"), 0, TEXT("1: people of other teams nearby are heard, and hear you."));
 
 /// The microphone is always a moment behind the key.
@@ -195,6 +198,7 @@ void AFFSound::OnFrame(const FfFrame&)
 	Hears.scene = Link->IsMenu() ? 1u : 0u;
 	Hears.voices = VolumeVoices.GetValueOnGameThread();
 	Hears.others = VoiceOthers.GetValueOnGameThread() != 0 ? 1u : 0u;
+	Devices();
 	Speak(Link->Client());
 	Library->sound_hear(Sound, Link->Client(), &Hears);
 }
@@ -210,7 +214,10 @@ void AFFSound::Talk(bool bNow)
 
 void AFFSound::Speak(FfClient* Client)
 {
-	const bool bNow = (bTalks || FPlatformTime::Seconds() < TalksUntil) && FApp::HasFocus();
+	const bool bKey = (bTalks || FPlatformTime::Seconds() < TalksUntil) && FApp::HasFocus();
+	// The key to talk goes before the test.
+	const bool bTest = !bKey && MicrophoneTest.GetValueOnGameThread() != 0 && FApp::HasFocus();
+	const bool bNow = bKey || bTest;
 	if (bNow && !Microphone)
 	{
 		Microphone = MakeShared<FFFMicrophone>();
@@ -219,7 +226,7 @@ void AFFSound::Speak(FfClient* Client)
 	{
 		return;
 	}
-	Microphone->Want(bNow);
+	Microphone->Want(bNow, MicrophoneName.GetValueOnGameThread());
 	uint32 Channels = 0, Rate = 0;
 	// Also when nobody talks: what was heard then is thrown away here.
 	Microphone->Take(Said, Channels, Rate);
@@ -227,12 +234,66 @@ void AFFSound::Speak(FfClient* Client)
 	{
 		return;
 	}
-	const int32 Heard = Library->sound_speak(Sound, Client, Said.GetData(), size_t(Said.Num()), Channels, Rate, bNow ? 1u : 0u);
+	const int32 Heard = Library->sound_speak(Sound, Client, Said.GetData(), size_t(Said.Num()), Channels, Rate, bTest ? 2u : bNow ? 1u : 0u);
 	bSpoke = bNow;
 	if (!bWarned && (Heard == FF_NO_SUCH_THING || Microphone->IsMissing()))
 	{
 		bWarned = true;
 		UE_LOG(LogFFSound, Warning, TEXT("The microphone gives nothing: none is there, or the system doesn't let the game use it."));
+	}
+}
+
+void AFFSound::ListDevices()
+{
+	if (!Listing.IsValid())
+	{
+		Listing = Async(EAsyncExecution::ThreadPool, [] { return FFFMicrophone::Names(); });
+	}
+}
+
+void AFFSound::Devices()
+{
+	if (Listing.IsValid() && Listing.IsReady())
+	{
+		Microphones = Listing.Get();
+		Listing.Reset();
+		bToTell = true;
+	}
+	if (!bAskingOutputs && (bToTell || SpeakerName.GetValueOnGameThread() != Speaking))
+	{
+		bAskingOutputs = true;
+		FOnAudioOutputDevicesObtained Got;
+		Got.BindDynamic(this, &AFFSound::OnOutputs);
+		UAudioMixerBlueprintLibrary::GetAvailableAudioOutputDevices(this, Got);
+	}
+}
+
+void AFFSound::OnOutputs(const TArray<FAudioOutputDeviceInfo>& There)
+{
+	bAskingOutputs = false;
+	const FString Wanted = SpeakerName.GetValueOnGameThread();
+	Speakers.Reset();
+	const FAudioOutputDeviceInfo* Chosen = nullptr;
+	const FAudioOutputDeviceInfo* Usual = nullptr;
+	for (const FAudioOutputDeviceInfo& One : There)
+	{
+		Speakers.AddUnique(One.Name);
+		Chosen = !Wanted.IsEmpty() && One.Name == Wanted ? &One : Chosen;
+		Usual = One.bIsSystemDefault ? &One : Usual;
+	}
+	if (Wanted != Speaking)
+	{
+		Speaking = Wanted;
+		// One that was unplugged, or none chosen: the usual ones.
+		if (const FAudioOutputDeviceInfo* To = Chosen ? Chosen : Usual)
+		{
+			UAudioMixerBlueprintLibrary::SwapAudioOutputDevice(this, To->DeviceId, FOnCompletedDeviceSwap());
+		}
+	}
+	if (bToTell)
+	{
+		bToTell = false;
+		OnDevices.Broadcast(Microphones, Speakers);
 	}
 }
 

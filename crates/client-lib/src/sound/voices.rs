@@ -1,6 +1,7 @@
 //! Voices: what the microphone gives goes to the server, and what others say to the sound card.
 
 use super::{Hears, Listening};
+use ff_api::PlayerId;
 use ff_client_core::{Client, VoicePiece};
 use ff_sound::{Head, Place, LANES};
 use ff_voice::{Mouth, Throat};
@@ -12,6 +13,8 @@ const CLOSE: f32 = 4.0;
 const ASIDE: f32 = 0.6;
 /// Talking for so long without a single sound: the microphone is off or not allowed.
 const DEAF: f32 = 1.5;
+/// The own voice in the microphone test, on a way of its own among the others.
+const ECHO: u32 = u32::MAX;
 
 /// Who speaks: the number of a player on this map, or of one of the team elsewhere.
 type Who = (u32, bool, bool);
@@ -21,6 +24,8 @@ pub struct Voices {
     mouth: Option<Mouth>,
     /// Seconds of nothing at all from the microphone while the player talks.
     deaf: f32,
+    /// The player tries the microphone: what it gives comes back to them and goes to nobody.
+    testing: bool,
     lanes: [Option<(Who, Throat)>; LANES],
     sound: Vec<f32>,
 }
@@ -28,6 +33,35 @@ pub struct Voices {
 impl Listening {
     /// What the microphone gave since the last time. `false`: it gives nothing but silence.
     pub fn speak(&mut self, client: &mut Client, sound: &[f32], channels: usize, rate: u32, talking: bool) -> bool {
+        self.say(client, sound, channels, rate, talking, false)
+    }
+
+    /// Like [`Listening::speak`] for the microphone test: the player hears themselves as the others
+    /// would, and nothing is sent. The key to talk goes before it.
+    pub fn try_out(&mut self, client: &mut Client, sound: &[f32], channels: usize, rate: u32) -> bool {
+        self.say(client, sound, channels, rate, true, true)
+    }
+
+    fn say(
+        &mut self,
+        client: &mut Client,
+        sound: &[f32],
+        channels: usize,
+        rate: u32,
+        talking: bool,
+        test: bool,
+    ) -> bool {
+        // From the test to the key or back: what was begun ends where it went.
+        if test != self.voices.testing {
+            if self.voices.mouth.as_ref().is_some_and(Mouth::talks) {
+                self.send(client, &[], channels, rate, false);
+            }
+            self.voices.testing = test;
+        }
+        self.send(client, sound, channels, rate, talking)
+    }
+
+    fn send(&mut self, client: &mut Client, sound: &[f32], channels: usize, rate: u32, talking: bool) -> bool {
         let v = &mut self.voices;
         if v.mouth.is_none() {
             if !talking {
@@ -40,10 +74,15 @@ impl Listening {
             v.deaf = 0.0;
         }
         let deaf = v.deaf > DEAF;
+        let testing = v.testing;
         for (number, bytes) in mouth.speak(sound, channels, rate, talking) {
             // Nobody needs to be sent silence, but that it ended they do.
             if !deaf || bytes.is_empty() {
-                client.speak(number, bytes);
+                if testing {
+                    self.said(VoicePiece { player: PlayerId(ECHO), here: false, mate: true, number, sound: bytes });
+                } else {
+                    client.speak(number, bytes);
+                }
             }
         }
         !deaf
@@ -67,7 +106,8 @@ impl Listening {
             throat.sound(lane.left(), &mut v.sound);
             lane.put(&v.sound);
             v.sound.clear();
-            let loud = now.voices * now.volumes.all;
+            // The test is heard also with the others' voices turned off.
+            let loud = if who.0 == ECHO { 1.0 } else { now.voices } * now.volumes.all;
             lane.sides(placed(client, *who, now.head).map(|side| side * loud));
         }
     }

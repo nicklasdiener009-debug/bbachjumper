@@ -207,3 +207,26 @@ fn rides_a_horse() {
     assert!(c.vehicles().is_empty());
     assert!(!c.notes().iter().any(|n| matches!(n, Note::Refused { .. })));
 }
+
+#[test]
+fn an_apprentice_goes_its_round_beside_its_stand() {
+    let mut c = land();
+    let id = c.content().find_structure("apprentice_stand").unwrap();
+    let me = c.me().pos;
+    let (x, z) = (me.x, me.z + 6000);
+    let pos = Pos::new(x, c.land().height(x, z), z);
+    c.send(PlayerCommand::Place { kind: BuildKind::Structure { id }, pos, turn: QuarterTurn::default() });
+    let (mut walked, mut acts) = (0.0, std::collections::BTreeSet::new());
+    let mut last: Option<[f64; 3]> = None;
+    for _ in 0..60 * 32 {
+        c.update(FRAME);
+        let Some(a) = c.apprentices_drawn().next() else { continue };
+        if let Some(l) = last {
+            let step = (a.feet[0] - l[0]).hypot(a.feet[2] - l[2]);
+            assert!(step < 100.0, "it jumps {step} mm in one picture");
+            walked += step;
+        }
+        (last, _) = (Some(a.feet), acts.insert(a.doing));
+    }
+    assert!(walked > 15_000.0 && acts.len() >= 3, "{walked} mm, {acts:?}");
+}

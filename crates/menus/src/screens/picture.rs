@@ -109,6 +109,24 @@ pub fn show(ui: &mut Ui, kit: &Kit, values: &mut Map<String, Value>, open: Id) -
     next
 }
 
+/// A row that is turned through the words in the list that the engine passes in under `from`, as the
+/// sound devices on the settings page. Says whether it was changed.
+pub(crate) fn chooser(ui: &mut Ui, kit: &Kit, name: &'static str, list: Option<&Value>, now: &mut Value) -> bool {
+    turn(ui, kit, &row(name, Choice::Given("")), list, now)
+}
+
+/// More letters than this don't fit between the arrows.
+const FITS: usize = 22;
+
+/// The words of a list from the engine as they are shown. No word stands for the usual device.
+fn shown(kit: &Kit, words: &str) -> String {
+    match words.chars().count() {
+        0 => kit.say("settings.usual_device"),
+        1..=FITS => words.to_owned(),
+        _ => words.chars().take(FITS - 1).chain(['…']).collect(),
+    }
+}
+
 /// Shows one row, and says whether it was changed.
 fn turn(ui: &mut Ui, kit: &Kit, row: &Row, given: Option<&Value>, now: &mut Value) -> bool {
     let words = kit.say(&format!("settings.{}", row.name));
@@ -134,7 +152,9 @@ fn turn(ui: &mut Ui, kit: &Kit, row: &Row, given: Option<&Value>, now: &mut Valu
                 (json!(n), words)
             })
             .collect(),
-        Choice::Given(_) => given.map(list).unwrap_or(&[]).iter().map(|v| (v.clone(), text_of(v).to_owned())).collect(),
+        Choice::Given(_) => {
+            given.map(list).unwrap_or(&[]).iter().map(|v| (v.clone(), shown(kit, text_of(v)))).collect()
+        }
     };
     // A number that came from the file may lie between two of ours.
     let here = all

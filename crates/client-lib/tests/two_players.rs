@@ -2034,4 +2034,24 @@ fn what_one_says_is_heard_by_the_other() {
     let (still, seen) = second(&mut g, true);
     assert!(!seen && still < quiet + 0.1, "{still}");
     assert_eq!(g.ask(1, json!({"ask": "talk"}))["speakers"][0]["muted"], true);
+
+    let desk = &mut g.desks[1];
+    let wish = json!({"do": "mute", "name": "Ada", "yes": false});
+    desk.known.door(&mut g.stage.players[1].client).send(&wish);
+    // The microphone test: Ada hears themself, and nothing of it reaches Bob.
+    let (mut ada_test, mut own_card) = ff_game::Listening::new().unwrap();
+    let (mut own, mut there) = (0.0f32, 0.0f32);
+    for frame in 0..60 {
+        let sound: Vec<f32> = (0..800).map(|n| ((frame * 800 + n) as f32 * 0.02).sin() * 0.2).collect();
+        assert!(ada_test.try_out(&mut g.stage.players[0].client, &sound, 1, 48_000));
+        g.run(1);
+        ada_test.voices(&mut g.stage.players[0].client, &hears);
+        bob.voices(&mut g.stage.players[1].client, &hears);
+        for (card, most) in [(&mut own_card, &mut own), (&mut card, &mut there)] {
+            let mut out = [0.0; 1600];
+            card.fill(&mut out);
+            *most = out.iter().fold(*most, |most, x| most.max(x.abs()));
+        }
+    }
+    assert!(own > 0.05 && there < quiet + 0.1, "{own} and {there}");
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "Async/Future.h"
+#include "AudioMixerBlueprintLibrary.h"
 #include "Components/SynthComponent.h"
 #include "CoreMinimal.h"
 #include "FFLibrary.h"
@@ -25,6 +26,9 @@ private:
 	decltype(&::ff_speaker_fill) FillWith;
 	decltype(&::ff_speaker_close) CloseWith;
 };
+
+/// The names of the microphones and of the speakers that are there.
+DECLARE_MULTICAST_DELEGATE_TwoParams(FFFOnSoundDevices, const TArray<FString>&, const TArray<FString>&);
 
 UCLASS()
 class UFFSpeaker : public USynthComponent
@@ -64,6 +68,10 @@ public:
 	/// The key to talk went down or up. Nothing leaves this computer while it is up.
 	void Talk(bool bNow);
 
+	/// Looks what microphones and speakers there are and tells it with `OnDevices`, a moment later.
+	void ListDevices();
+	FFFOnSoundDevices OnDevices;
+
 	/// 0 to 1 each. Below 0: as the sky of the world has it.
 	float Wind = -1.f;
 	float Night = -1.f;
@@ -83,6 +91,9 @@ private:
 
 	void OnFrame(const FfFrame& Frame);
 	void Speak(FfClient* Client);
+	/// Carries out ff.Speaker and tells the devices to whoever asked.
+	void Devices();
+	UFUNCTION() void OnOutputs(const TArray<FAudioOutputDeviceInfo>& There);
 
 	UPROPERTY() TObjectPtr<UFFSpeaker> Card;
 	TSharedPtr<FFFSpeaker> Speaker;
@@ -95,6 +106,15 @@ private:
 	/// Made when somebody first talks.
 	TSharedPtr<class FFFMicrophone> Microphone;
 	TArray<float> Said;
+	/// The microphones, while they are being looked up.
+	TFuture<TArray<FString>> Listing;
+	/// What `ListDevices` found and has not told yet.
+	TArray<FString> Microphones;
+	TArray<FString> Speakers;
+	bool bToTell = false;
+	bool bAskingOutputs = false;
+	/// The speakers that the sound goes to, by ff.Speaker. Empty: nobody has chosen.
+	FString Speaking;
 	bool bTalks = false;
 	bool bSpoke = false;
 	bool bWarned = false;

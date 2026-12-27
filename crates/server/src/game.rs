@@ -113,7 +113,7 @@ impl No {
     pub fn text(self) -> &'static str {
         match self {
             No::NotYou => "This name belongs to somebody else, or your token is not valid.",
-            No::BadName => "This name is not possible. It needs 1 to 24 letters.",
+            No::BadName => "This name is not possible. It needs 1 to 24 letters and no rude words.",
             No::UnknownTeam => "This team does not exist here.",
             No::NeedsCode => "This team has members already. Ask one of them for the join code.",
             No::WrongCode => "This join code is wrong.",
@@ -205,7 +205,7 @@ impl Game {
                 _ => Ok(()),
             };
         }
-        if !ff_players::good_name(name) {
+        if !ff_players::good_name(name) || !crate::names::decent(name) {
             return Err(No::BadName);
         }
         if let Some(code) = code {
