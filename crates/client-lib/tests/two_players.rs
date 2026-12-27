@@ -1844,10 +1844,10 @@ fn a_gesture_is_chosen_with_its_number() {
         modifiers: Default::default(),
     };
     g.draw(0, vec![four(true), four(false)]);
-    g.run(30);
     let claps = |does: ff_client_core::BodyNews| does.doing == ff_client_core::Doing::Claps {};
-    assert!(claps(g.stage.players[0].client.me().does));
-    assert!(g.stage.players[1].client.others().iter().any(|o| claps(o.does)));
+    g.until("clap for both of them", |g| {
+        claps(g.stage.players[0].client.me().does) && g.stage.players[1].client.others().iter().any(|o| claps(o.does))
+    });
 }
 
 #[test]
