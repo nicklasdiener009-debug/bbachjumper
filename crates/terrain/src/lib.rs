@@ -1,6 +1,7 @@
 //! Height map, ore places, sites. Read from a map pack; nothing here changes during play.
 
 mod blocks;
+mod chute;
 mod flood;
 mod land;
 mod mine;
@@ -8,6 +9,7 @@ mod pack;
 mod test_map;
 
 pub use blocks::{Block, Blocks, Spot};
+pub use chute::flat_way;
 pub use flood::{Flood, FloodRules};
 pub use land::{Kind, Land, Thing, ThingKind, CELL_MM, TILE_CELLS, TILE_MM, WATER_CELLS, WATER_MM};
 pub use mine::{Mine, LEVELS, SHAFT_REACH_MM};

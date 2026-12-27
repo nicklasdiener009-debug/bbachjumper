@@ -247,3 +247,11 @@ The content check proves both: nothing the game needs may come from a country al
 from the villages (72 instead of 70 a hundred goals), because one charter more had made playing alone the quicker way.
 What lies in the yard's beds is a state of its model named after the recipe. For models with states `make.py` and `far.py`
 no longer let the parts of one state shade, hide or paint those of another.
+
+2026-12-26, what comes down in bad weather. The Greatwood and the Iron Hills each have a danger of their own that a team
+can plan for. In hard wind old trees fall in the Greatwood, five seconds after they creak; a roof keeps whoever is under
+it safe. In heavy rain rocks come down fixed chutes of the Iron Hills, twenty seconds after the first pebbles; a wall
+as strong as masonry holds them. Both take a part of a life (25 and 35 of a hundred) and break the safety pin of the
+machines they hit; they destroy nothing and leave a team that is away alone. The chutes follow from the shape of the
+land, and what falls when follows from the time, so nothing is saved and every player's picture shows the same rocks.
+Most roads lie beside the chutes: the short way over the hills is the one that costs something in the rain.

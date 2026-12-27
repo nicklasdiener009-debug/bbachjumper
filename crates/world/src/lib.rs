@@ -30,6 +30,7 @@ mod dams;
 mod danger;
 mod deeds;
 mod defences;
+mod falls;
 mod fights;
 mod finds;
 mod floods;
@@ -213,6 +214,8 @@ pub struct World {
     changes: Vec<(SiteId, u64, SiteChange)>,
     /// What the machines have from clocks and raids. Not part of the state.
     aided: aid::Aided,
+    /// Where rocks come down, found at the first look. Not part of the state.
+    chutes: Option<Arc<[Vec<ff_base::Pos>]>>,
     /// What was true at the last look at the lessons. Not part of the state.
     seen_true: BTreeMap<(TeamId, UnlockId), Vec<bool>>,
 }
@@ -294,6 +297,7 @@ impl World {
             left: BTreeMap::new(),
             events: vec![],
             changes: vec![],
+            chutes: None,
             seen_true: BTreeMap::new(),
         })
     }
@@ -365,6 +369,7 @@ impl World {
             }
         }
         self.tick_woods();
+        self.things_fall();
         self.fight();
         self.tend();
         if let Some(before) = before {

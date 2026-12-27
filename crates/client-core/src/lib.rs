@@ -56,8 +56,8 @@ pub use gathers::Gathers;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore};
 pub use view::{
-    Alarm, AlarmKind, Animal, Cart, Happened, Me, Note, Other, Outline, Parcel, Party, Point, RoundNews, Said, State,
-    TeamMap, Vehicle, POINT_US,
+    Alarm, AlarmKind, Animal, Cart, Happened, Me, Note, Other, Outline, Parcel, Party, Point, Rockfall, RoundNews,
+    Said, State, TeamMap, Vehicle, POINT_US,
 };
 pub use voices::{Speaker, VoicePiece};
 
@@ -391,6 +391,11 @@ impl Client {
     /// One that is near when it comes in falls just now.
     pub fn fallen(&self) -> &BTreeMap<(i32, i32, i32), u8> {
         &self.view.fallen
+    }
+
+    /// Rocks that come down near by, or lie there since a moment ago.
+    pub fn rockfalls(&self) -> &[Rockfall] {
+        &self.view.rockfalls
     }
 
     /// Where the chests of the big map stand that are empty, near the player.

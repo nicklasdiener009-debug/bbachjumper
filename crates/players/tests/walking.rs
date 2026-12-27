@@ -485,6 +485,31 @@ fn nobody_is_caught_for_good_in_the_fold_of_a_gully() {
     assert!(farthest.max().unwrap() > 3000);
 }
 
+/// Land that rises 1119 in 1000 to the north and a little to the east, as below a crag.
+struct Crag;
+impl Ground for Crag {
+    fn height(&self, x: i32, z: i32) -> i32 {
+        (i64::from(z) * 1119 / 1000 + i64::from(x) / 7) as i32
+    }
+    fn inside(&self, _: i32, _: i32) -> bool {
+        true
+    }
+}
+
+/// Who slid down against a tree can't go on, nor up or aside over the steep land: a jump brings them round it.
+#[test]
+fn a_tree_on_a_steep_slope_holds_nobody() {
+    let tree = List(vec![Box3 { low: Pos::new(-400, -3000, -900), high: Pos::new(400, 6000, -300) }]);
+    let farthest = (0..16u16).map(|i| {
+        let mut one = One::at(0, 0, 0);
+        one.go(Input { turn: i * 4096, jump: true, sprint: true, ..NORTH }, 180, &Crag, &tree).z
+    });
+    assert!(farthest.min().unwrap() < -3000);
+    // Without anything in the way nobody jumps up a slope this steep.
+    let mut one = One::at(0, 0, 0);
+    assert_eq!(one.go(Input { jump: true, sprint: true, ..NORTH }, 180, &Crag, &()), Pos::new(0, 0, 0));
+}
+
 /// Marsh on level ground, deep enough to sink in.
 struct Bog;
 impl Ground for Bog {

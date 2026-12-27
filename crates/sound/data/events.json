@@ -135,7 +135,8 @@
     "CallBegan": ["event_fair", "event_plague", "event_siege"],
     "CallAnswered": ["unlock", "menu_done"],
     "CallOver": "menu_close",
-    "Felled": ["tree_falls", "rock_breaks"]
+    "Felled": ["tree_falls", "rock_breaks"],
+    "Falls": ["tree_creaks", "tree_falls", "pebbles", "rocks_come"]
   },
   "PlayerCommand": {
     "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
@@ -266,6 +267,7 @@
     "Put": "pick_up",
     "SetSpeed": "ratchet",
     "ResetPin": "clunk",
+    "BreakPin": {"silent": "heard as Event.Falls, and the machines stop"},
     "Online": {"silent": "bookkeeping; who comes and goes is Event.Joined and Left"},
     "SetFilter": "lever",
     "Upgrade": "upgrade",
