@@ -117,7 +117,8 @@ def run(world, data, say):
     world.ask(restart=True)
     world.wait(5 * SECOND)
     after = life(world, anna)
-    check(f"the wound is still there after a power cut ({after / 1000:.0f})", say, hurt <= after < before)
+    # A cut bleeds until it is bandaged: 0.2 points a second, so one point in the five seconds. Nothing heals it.
+    check(f"the wound is still there after a power cut ({after / 1000:.0f})", say, hurt - 1000 <= after <= hurt)
 
     # home again
     until(world, "end of the raid", lambda: 0 not in world.ask(raid=True)["raided"], 1500)
@@ -135,7 +136,10 @@ def play(say=print, faster=30):
             more += ["--balance", f"{key}={value}"]
         world = Alone(build(), program="ff-stage", more=more)
         try:
-            run(world, tables(ROOT / "content/data"), say)
+            data = tables(ROOT / "content/data")
+            for item in data["items"].values():        # as BALANCE has it: hands get everything
+                item.pop("by_tool", None)
+            run(world, data, say)
             world.process.stdin.close()
             if world.process.wait(120):
                 raise Broken("the server didn't end well, or its last save is wrong")

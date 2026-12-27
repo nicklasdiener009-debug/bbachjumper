@@ -291,6 +291,8 @@ class Works(Player):
             if n <= 0:
                 continue
             why = self.wish("Take", entity=chest, item=item, amount=n)
+            if why == "Busy" and self.back_after_a_fall(lies=True):     # struck down: walked back to the chest
+                why = self.wish("Take", entity=chest, item=item, amount=n)
             if why not in (None, "NoRoom"):
                 raise Broken(f"taking {n} {item}: {why}")
 
