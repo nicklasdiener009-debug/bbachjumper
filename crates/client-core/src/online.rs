@@ -704,6 +704,15 @@ impl Online {
                         }
                     }
                     match *event {
+                        ff_api::Event::FloorTried { floor, hollow } => {
+                            if hollow {
+                                view.solid.remove(&floor)
+                            } else {
+                                view.solid.insert(floor)
+                            };
+                        }
+                        // Since the last raid somebody may have dug.
+                        ff_api::Event::RaidStarted { .. } => view.solid.clear(),
                         ff_api::Event::PartDropped { pos } => view.part_lies = Some(pos),
                         ff_api::Event::PartBack { .. } | ff_api::Event::PartLost { .. } => view.part_lies = None,
                         ff_api::Event::Treating { item, part, until } => {
@@ -825,6 +834,15 @@ impl Online {
                 }
             }
             ServerMessage::WallStores { list } => view.wall_stores = list,
+            ServerMessage::Hidden { cellars, wound } => {
+                view.cellars = cellars.into_iter().collect();
+                view.wound = wound.into_iter().collect();
+            }
+            ServerMessage::Spider { own } => view.spider = own,
+            ServerMessage::Signs { seen, sold, makers } => {
+                (view.signs, view.signs_sold) = (seen, sold);
+                view.makers = makers.into_iter().collect();
+            }
             ServerMessage::RaidReport { report } => view.raid_report = Some(report),
             ServerMessage::RaidSight { sight } => view.raid_sight = sight,
             ServerMessage::Waking { bed, beds } => view.waking = (bed, beds),
@@ -1041,6 +1059,7 @@ impl Online {
         view.empty_chests.clear();
         view.stand_again();
         view.wall_stores.clear();
+        view.forget_hidden();
         (view.raid_report, view.raid_sight) = (None, None);
         (view.waking, view.fell_by) = Default::default();
         self.times.start(step);
@@ -1131,12 +1150,13 @@ impl Online {
         });
         let ride = ride.filter(|(_, gait)| gait.possible());
         let then = self.seen_until(your_move).map(|a| (a.pos, a.motion, a.ride));
-        if then == Some((you.pos, motion, ride)) {
+        let crawls = you.crawls.then(|| view.spider_pace());
+        if then == Some((you.pos, motion, ride)) && crawls == view.walker.crawls {
             return;
         }
         // Walk again from there what the server hasn't seen yet.
         let mut again = Walker::at(you.pos);
-        again.motion = motion;
+        (again.motion, again.crawls) = (motion, crawls);
         again.knack = view.walker.knack;
         again.riding = you.ride.zip(ride).map(|(r, (entity, gait))| {
             let pace = self.vehicles.get(&entity).map_or(100, |v| v.what.traits.0);
@@ -1311,9 +1331,18 @@ impl Online {
             view.does = self.doings.show(me, now);
         }
         view.others.clear();
+        view.spiders.clear();
+        let steers = view.walker.crawls.is_some();
         for seen in self.others.values_mut() {
             let Some(d) = seen.show(now, microseconds) else { continue };
-            view.others.push(Other {
+            // The own body stands apart from the eyes only while a spider is steered.
+            if me == Some(d.is.player) && !steers {
+                continue;
+            }
+            // The guards of an expedition have the numbers from the highest bit on.
+            let spider = (ff_api::SPIDERS..1 << 31).contains(&d.is.player.0);
+            let list = if spider { &mut view.spiders } else { &mut view.others };
+            list.push(Other {
                 player: d.is.player,
                 team: d.is.team,
                 feet: d.feet,

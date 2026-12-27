@@ -1,0 +1,97 @@
+step 11319
+state hash e14da2560247a929d5fc575eed24557e
+sections core 1, names 1, players 1, progress 1, building 1, site 1, animals 3, carts 3, raids 3, fights 1, finds 1, marks 1, blueprints 1, wild 2, calls 1, skills 1, spiders 1, people 1
+
+# True with every content
+epoch 1
+team 0: stage settlement
+team 0: has choice_of_tools
+team 0: has faster_belts
+team 0: has field_dressings
+team 0: has find_bloomery_iron
+team 0: has fire_and_iron
+team 0: has first_camp
+team 0: has first_mine
+team 0: has first_tools
+team 0: has flax_and_copper
+team 0: has great_foundations
+team 0: has into_the_saddle
+team 0: has joinery
+team 0: has moving_goods
+team 0: has splitting_and_joining
+team 0: has stone_and_lime
+team 0: has strong_frames
+team 0: has the_first_field
+team 0: has water_wheels
+team 0: has weaving
+team 1: stage settlement
+team 1: has choice_of_tools
+team 1: has faster_belts
+team 1: has field_dressings
+team 1: has fire_and_iron
+team 1: has first_camp
+team 1: has first_mine
+team 1: has first_tools
+team 1: has flax_and_copper
+team 1: has great_foundations
+team 1: has into_the_saddle
+team 1: has joinery
+team 1: has moving_goods
+team 1: has splitting_and_joining
+team 1: has stone_and_lime
+team 1: has strong_frames
+team 1: has the_first_field
+team 1: has water_wheels
+team 1: has weaving
+player 1: Ada of team 0, at -128000 -1048 -254917
+player 1: here true, put away false
+player 1: 132 commands done, 128 answers
+player 2: Eve of team 1, at 128000 -4990 0
+player 2: here true, put away false
+player 2: 130 commands done, 128 answers
+goods: clockwork_spider 1
+spider 1610612737: of player 1, at -125023 4990 1667, 0 steps left, alone
+spider 1610612738: of player 2, at 130977 -4990 1667, 14200 steps left, alone
+spider 1610612739: of player 1, at -128936 -1021 -255991, 14299 steps left, steered
+raid hour ahead: None
+team 0: bound false, raided false
+team 1: bound false, raided false
+player 1: seen at tick 3760
+player 2: seen at tick 3760
+team 0: played 3760 ticks
+team 1: played 3760 ticks
+team 0: played today
+team 1: played today
+fights: clock since step 0
+
+# True with the content of that day
+team 0: 0 coins
+team 0: its stage still needs foundation_course 90, braced_frame 180
+team 0: can still buy today nothing
+team 1: 0 coins
+team 1: its stage still needs foundation_course 90, braced_frame 180
+team 1: can still buy today nothing
+player 1: carries nothing
+player 2: carries clockwork_spider 1
+in work by hand: nothing
+belt_roller: made by hand 120, delivered 120
+braced_frame: made by hand 280, delivered 280
+brick: made by hand 1320, delivered 1320
+clockwork_spider: made by hand 4, spent 3
+cog_wheel: made by hand 220, delivered 220
+copper_bar: made by hand 120, delivered 120
+cut_stone: made by hand 360, delivered 360
+fodder: made by hand 120, delivered 120
+gear_shaft: made by hand 160, delivered 160
+iron_bar: made by hand 80, delivered 80
+iron_strap: made by hand 860, delivered 860
+linen_cloth: made by hand 320, delivered 320
+linen_thread: made by hand 420, delivered 420
+mortar: made by hand 600, delivered 600
+nail: made by hand 1380, delivered 1380
+plank: made by hand 1280, delivered 1280
+pulley: made by hand 120, delivered 120
+rope: made by hand 248, delivered 248
+timber_beam: made by hand 160, delivered 160
+timber_frame: made by hand 260, delivered 260
+wet_brick: made by hand 200, delivered 200

@@ -2,6 +2,9 @@
 //! itself, no further from the post than its leash reaches. Struck down, or with its post wound back by a key, it is out
 //! of order until the raid is over.
 //!
+//! Whoever plays alone can wind it up with a winding key before the raid hour: then it gets up once more when raiders
+//! have struck it down. A raider's key winds it back all the way, so that one is still the short way past it.
+//!
 //! While its team is not raided it keeps the strays of the night off in the same way. Struck down by one, it lies there
 //! for a moment and is at its post again. While its team is raided it has eyes for raiders only, and it and the strays
 //! can't hurt each other, so that no stray ever helps a raider past it.
@@ -12,21 +15,24 @@
 //! Like the sparring guard it remembers nothing that would have to be saved: one with its sword drawn is where its fight
 //! has it, and any other is at its post.
 
+use crate::commands::{Who, HAND_REACH_MM};
 use crate::defences::SOFT_BOOTS;
 use crate::fights::{Body, Wish};
 use crate::guards::{between, flat, towards, UP_MM};
 use crate::sparring::{Drill, CLOSE_MM, STRIKE_MM};
 use crate::strays::is_stray;
 use crate::World;
-use ff_api::{Audience, Axis, BuildKind, EntityId, Event, Ground, PlayerId, TeamId, BASE_GUARDS};
+use ff_api::{Audience, Axis, BuildKind, EntityId, Event, Ground, PlayerId, Refusal, TeamId, BASE_GUARDS};
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::{Kind, Shape};
-use ff_content::MachineId;
+use ff_content::{ItemId, MachineId};
 use ff_raids::{Standing, Tool};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The machine that is its post.
 pub(crate) const WATCH_POST: &str = "clockwork_guard";
+/// Winds a guard up for its own team, and back for raiders.
+pub(crate) const WINDING_KEY: &str = "winding_key";
 /// From the side of its post to the middle of a guard that has stepped off it.
 const STEP_MM: i32 = 500;
 /// It looks this far to each side of where it faces: 77 degrees.
@@ -72,7 +78,7 @@ struct Numbers {
 }
 
 impl World {
-    pub(crate) fn is_watch_post(&self, kind: &BuildKind) -> bool {
+    pub fn is_watch_post(&self, kind: &BuildKind) -> bool {
         matches!(*kind, BuildKind::Machine { id } if self.content.find_machine(WATCH_POST) == Some(id))
     }
 
@@ -138,12 +144,54 @@ impl World {
         posts.filter(|(id, _)| self.block_at(*id).is_some_and(near)).filter_map(|(id, _)| guard_of(id)).collect()
     }
 
-    /// Struck down. It lies there for a moment, see `Fights::fallen`.
+    /// Struck down. It lies there for a moment, see `Fights::fallen`, and in a raid it stays out of order. One that was
+    /// wound up stands whole at its post again instead, once.
     pub(crate) fn watch_fell(&mut self, id: PlayerId) {
-        if let Some(post) = self.building.get(post_of(id)) {
-            let on = Standing { id: post_of(id), tool: Tool::Clockwork {}, site: post.site, owner: post.team };
-            self.hours.raids.struck_down(on);
+        let Some(post) = self.building.get(post_of(id)) else { return };
+        let (site, owner) = (post.site, post.team);
+        // The key is for whoever has nobody to stand beside them, also when it turns.
+        let rises = self.hours.raids.is_raided(owner) && self.wound.contains(&post_of(id)) && self.plays_alone(owner);
+        if rises {
+            self.wound.remove(&post_of(id));
+            return self.tell_team(owner, Event::GuardRises { post: post_of(id) });
         }
+        self.hours.raids.struck_down(Standing { id: post_of(id), tool: Tool::Clockwork {}, site, owner });
+    }
+
+    /// The key is used up. It holds until the guard needs it, also through raid hours without a raid.
+    pub(crate) fn wind_up(&mut self, who: Who, post: EntityId, key: ItemId) -> Result<(), Refusal> {
+        let site = self.own(who, post, HAND_REACH_MM)?;
+        let shape = self.building.get(post).map(|b| &b.shape);
+        let is_post = matches!(shape, Some(Shape::Block { kind, .. }) if self.is_watch_post(kind));
+        if !is_post || self.wound.contains(&post) || !self.plays_alone(who.team) {
+            return Err(Refusal::NotPossibleHere {});
+        }
+        self.may_change_walls(who.team, site)?;
+        let cost = vec![(key, 1)];
+        let bag = self.bag_with(who, |bag| bag.take(&cost))?;
+
+        self.set_bag(who, bag);
+        self.count(|b| &mut b.spent, &cost);
+        self.wound.insert(post);
+        Ok(())
+    }
+
+    /// The guard posts of this team that are wound up. Only that team may be told.
+    pub fn wound_up(&self, team: TeamId) -> impl Iterator<Item = EntityId> + '_ {
+        self.wound.iter().copied().filter(move |post| self.building.get(*post).is_some_and(|b| b.team == team))
+    }
+
+    /// The key that is in this post, if it is wound up: taking the post down gives it back.
+    pub(crate) fn wound_with(&self, post: EntityId) -> Option<ItemId> {
+        self.wound.get(&post).and_then(|_| self.content.find_item(WINDING_KEY))
+    }
+
+    /// After loading.
+    pub(crate) fn wound_fits(&self) -> bool {
+        self.wound.iter().all(|post| {
+            let shape = self.building.get(*post).map(|b| &b.shape);
+            matches!(shape, Some(Shape::Block { kind, .. }) if self.is_watch_post(kind))
+        })
     }
 
     /// Every guard of this team stands whole at its post again.

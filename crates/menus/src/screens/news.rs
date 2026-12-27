@@ -60,16 +60,52 @@ pub struct News {
 
 fn mood(what: &str) -> Mood {
     match what {
-        "raiders" | "wall_attacked" | "part_stolen" | "part_lost" | "alarm" | "alarm_seen" | "was_false"
-        | "alarm_by" | "spiked" | "fell_hard" | "snared" | "stray" | "wolf" | "wolf_snarls" | "boar" | "stag"
-        | "hounds" | "hound_holds" | "hound_growls" | "cart_robbed" | "trip_lost" | "hunted" | "danger_high"
-        | "flood" | "flood_higher" | "drowning" | "wall_broken" | "dam_forced" | "dam_broken" | "dam_drier" => {
-            Mood::Bad
-        }
+        "raiders"
+        | "wall_attacked"
+        | "part_stolen"
+        | "part_lost"
+        | "alarm"
+        | "alarm_seen"
+        | "was_false"
+        | "alarm_by"
+        | "spiked"
+        | "fell_hard"
+        | "snared"
+        | "stray"
+        | "wolf"
+        | "wolf_snarls"
+        | "boar"
+        | "stag"
+        | "hounds"
+        | "hound_holds"
+        | "hound_growls"
+        | "cart_robbed"
+        | "trip_lost"
+        | "hunted"
+        | "danger_high"
+        | "flood"
+        | "flood_higher"
+        | "drowning"
+        | "wall_broken"
+        | "dam_forced"
+        | "dam_broken"
+        | "dam_drier"
+        | "sign_stored"
+        | "sign_carried"
+        | "sign_worn"
+        | "sign_sold"
+        | "sign_sold_away"
+        | "spider_caught"
+        | "spider_trapped"
+        | "spider_crushed"
+        | "spider_drowned"
+        | "spider_hurt"
+        | "spider_lost_learned" => Mood::Bad,
         "unlocked" | "stage" | "finished" | "foal" | "raid_on" | "raiding" | "part_back" | "wall_stands"
         | "trip_home" | "find_foretold" | "find_fell" | "find_ours" | "call_foretold" | "call_began" | "call_ours"
         | "vein_glows" | "vein_cracked" | "vein_heart" | "flood_full" | "flood_done" | "logs_landed" | "skill"
-        | "breach" | "contest_ours" | "dam_opened" | "dam_breached" => Mood::Good,
+        | "breach" | "floor_hollow" | "guard_rises" | "sign_back" | "spider_here" | "spider_learned"
+        | "contest_ours" | "dam_opened" | "dam_breached" => Mood::Good,
         _ if what.starts_with("ranked_") => Mood::Good,
         _ => Mood::Plain,
     }
@@ -95,14 +131,15 @@ impl News {
             // What strangers can do is not announced.
             news["name"] = json!(self.names.get(&player)?);
         }
-        let about = ["item", "unlock", "stage", "skill", "name", "find", "call"].map(|k| text_of(&news[k])).concat();
+        let about = ["item", "unlock", "stage", "skill", "name", "find", "call"].map(|k| text_of(&news[k])).concat()
+            + text_of(&news["by"]);
         // Each alarm that rings is told, so that one can see which way they go.
         let about = if what == "alarm_by" { format!("{about}{}", news["at"]["entity"]) } else { about };
         // Goods made or taken one after another are one line that counts, and so are the voices for a raid.
         let same = if what == "left" { format!("joined{about}") } else { format!("{what}{about}{}", news["hour"]) };
         let before = self.lines.iter().position(|l| l.same == same && now - l.at < STAYS).map(|n| self.lines.remove(n));
         let mut n = num(&news["n"]);
-        if matches!(what, "crafted" | "in_sack") {
+        if matches!(what, "crafted" | "in_sack" | "sign_back" | "sign_sold" | "sign_sold_away") {
             n += before.map_or(0.0, |l| l.n);
         }
         // A new stage comes with its unlock and outranks it.
@@ -231,7 +268,13 @@ fn said(w: &Words, what: &str, news: &Value, n: f64) -> String {
         let skill = w.name("skill", text_of(&news["skill"]));
         return if name.is_empty() { format!("{skill}!") } else { format!("{name}: {skill}!") };
     }
-    let gaps = [("name", &*name), ("n", &w.number(n, 0)), ("of", &w.number(num(&news["of"]), 0)), ("hour", &hour)];
+    let gaps = [
+        ("name", &*name),
+        ("n", &w.number(n, 0)),
+        ("of", &w.number(num(&news["of"]), 0)),
+        ("hour", &hour),
+        ("by", text_of(&news["by"])),
+    ];
     let words = w.with(&format!("news.{what}"), &gaps);
     let at = &news["at"];
     if at["m"].is_null() {
