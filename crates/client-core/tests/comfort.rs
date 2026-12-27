@@ -1,6 +1,6 @@
 //! Copying, pasting, areas and steps back, with the keys and without a server.
 
-use ff_api::{BuildKind, EntityId, Ground, PlayerCommand, QuarterTurn};
+use ff_api::{BuildKind, EntityId, Ground, PlayerCommand, QuarterTurn, Signal};
 use ff_base::Pos;
 use ff_client_core::*;
 use ff_content::StructureId;
@@ -546,7 +546,7 @@ fn a_blueprint_is_kept_as_text() {
         (String::new(), Unread::NoBlueprint),
         ("hello".into(), Unread::NoBlueprint),
         (head.into(), Unread::NoBlueprint),
-        ("factory fighter blueprint 2\n".into(), Unread::TooNew),
+        ("factory fighter blueprint 3\n".into(), Unread::TooNew),
         (format!("{head}machine dragon 0 0 0 0"), Unread::Unknown("dragon".into())),
         (format!("{head}machine chest 0 0 0 0 dragon"), Unread::Unknown("dragon".into())),
         (format!("{head}machine chest 0 0 0 4"), Unread::Line(2)),
@@ -1114,4 +1114,83 @@ fn one_click_is_one_step_back() {
     me.press(key::REDO);
     me.rest(2);
     assert_eq!(me.picture(), after);
+}
+
+/// What the ropes are, told by what each end is, and what the watchers and gates wait for.
+fn logic(me: &Hands) -> Vec<String> {
+    let name = |e: EntityId| match &me.c.building().get(e).unwrap().shape {
+        Shape::Block { kind, .. } => format!("{kind:?}"),
+        Shape::Line { kind, .. } => format!("{kind:?}"),
+    };
+    let mut all = vec![];
+    for (to, _) in me.all() {
+        let Some(s) = me.c.signals(to) else { continue };
+        if !s.inputs.is_empty() || s.signal.is_some() {
+            let mut from: Vec<String> = s.inputs.iter().map(|e| name(*e)).collect();
+            from.sort();
+            all.push(format!("{} {:?} from {from:?}", name(to), s.signal));
+        }
+    }
+    all.sort();
+    all
+}
+
+/// Copied, a set of machines keeps the ropes among it, the belt that is watched included, and what its watchers
+/// and gates wait for. A rope out of the set stays behind. A step back and forth keeps them too, and as a
+/// blueprint they are the same.
+#[test]
+fn a_section_is_copied_with_its_ropes() {
+    let mut me = Hands::new();
+    me.little_factory();
+    let (belt, hearth) = {
+        let belt = me.all().into_iter().find(|(_, s)| matches!(s, Shape::Line { .. })).unwrap().0;
+        let kind = me.c.content().find_machine("hearth").unwrap();
+        let is = |s: &Shape| matches!(s, Shape::Block { kind: BuildKind::Machine { id }, .. } if *id == kind);
+        (belt, me.all().into_iter().find(|(_, s)| is(s)).unwrap().0)
+    };
+    let device = |me: &mut Hands, id: &str, east: i32| {
+        let kind = BuildKind::Junction { id: me.c.content().find_transport(id).unwrap() };
+        let feet = me.c.me().pos;
+        let pos = Pos::new(feet.x + east, feet.y + 500, feet.z + 11_000);
+        me.act(PlayerCommand::Place { kind, pos, turn: QuarterTurn::default() });
+        me.all().last().unwrap().0
+    };
+    let (sensor, gate) = (device(&mut me, "signal_sensor", 2500), device(&mut me, "signal_gate", -2500));
+    let plank = me.c.content().find_item("plank").unwrap();
+    me.act(PlayerCommand::SetSignal { entity: sensor, signal: Signal::Carries { item: Some(plank) } });
+    me.act(PlayerCommand::SetSignal { entity: gate, signal: Signal::Neither {} });
+    let wire = |from, to| PlayerCommand::Wire { from, to, on: true };
+    me.act(wire(belt, sensor));
+    me.act(wire(sensor, gate));
+    me.act(wire(gate, hearth));
+    me.rest(1);
+    let (before, things) = (logic(&me), me.all().len());
+    assert_eq!(before.len(), 3, "{before:?}");
+
+    let feet = me.c.me().feet;
+    me.at = [feet[0] - 8000.0, feet[2] + 3000.0];
+    me.press(key::COPY);
+    me.pull(16_000.0, 14_000.0, 0);
+    let Some(Choice::Section(copy)) = me.c.grip().choice().cloned() else { panic!("{:?}", me.felt) };
+    assert_eq!(copy.ropes.len(), 3, "{copy:?}");
+    let text = copy.text(me.c.content()).unwrap();
+    assert!(text.starts_with("factory fighter blueprint 2\n"), "{text}");
+    assert_eq!(me.c.read_blueprint(&text).unwrap(), *copy);
+
+    me.at = [feet[0], feet[2] - 12_000.0];
+    assert_eq!(me.frame(0).ghost.unwrap().allowed, Ok(()));
+    me.press(key::PLACE);
+    me.rest(2);
+    assert_eq!(me.c.left(), Left::default());
+    assert_eq!(me.all().len(), 2 * things);
+    let twice: Vec<String> = before.iter().flat_map(|l| [l.clone(), l.clone()]).collect();
+    assert_eq!(logic(&me), twice);
+
+    me.c.hold(None);
+    me.press(key::UNDO);
+    me.rest(3);
+    assert_eq!((me.all().len(), logic(&me)), (things, before.clone()));
+    me.press(key::REDO);
+    me.rest(3);
+    assert_eq!((me.all().len(), logic(&me)), (2 * things, twice));
 }

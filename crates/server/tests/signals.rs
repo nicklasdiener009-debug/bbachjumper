@@ -70,6 +70,9 @@ fn a_full_chest_stops_a_machine_for_both_players() {
     s.act(ada, PlayerCommand::Take { entity: chest, item: c.find_item(&goods[0]).unwrap(), amount: 1 });
     s.until(10, "a free place switches it on again", |s| both.iter().all(|p| on(s, *p)));
     s.run(120);
+    // Both of the team know of the ropes around them, the other team of none.
+    let roped = |s: &Stage, p: usize| s.players[p].client.ropes(s.players[p].client.me().feet, 100_000.0).len();
+    assert_eq!([ada, bob, eve].map(|p| roped(&s, p)), [3, 3, 0]);
     s.assert_mirrors(ada, 1);
     s.assert_mirrors(bob, 1);
 

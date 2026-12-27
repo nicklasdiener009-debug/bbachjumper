@@ -7,17 +7,24 @@
 //! structure plank_floor 0 0 4000 0
 //! junction sorter_1 2000 0 0 0 - f1=items:iron_ore,copper_ore f2=unnamed
 //! line belt_1 0 1 1 0  0 1000 2500  0 1000 4500
+//! rope 2 0
+//! rope l0 3
 //! ```
 //!
 //! A block has its place in millimetres, its quarter turns, perhaps a recipe (`-` for none) and
 //! then what is set: `speed=` in percent and `f<exit>=` what an exit lets through. A line has the
-//! number of the part and of the port at both ends, then the points between them. A line
-//! `name ...` says what the player called it.
+//! number of the part and of the port at both ends, then the points between them. A rope has the
+//! number of the part it comes from, or `l` and the number of the belt that it watches, then that of
+//! the part it leads to. `signal=` says what a watcher or gate waits for. A line `name ...` says what
+//! the player called it.
+//!
+//! Version 2 is version 1 with ropes and `signal=`. What has neither is still written as version 1,
+//! so that an older game reads it.
 
 use crate::scene::body_of;
-use crate::section::{End, Part, Run, Section, Setting, MOST_PIECES};
+use crate::section::{End, Part, Rope, Run, Section, Setting, Tie, MOST_PIECES};
 use ff_api::BuildKind;
-use ff_api::Filter;
+use ff_api::{Filter, Signal, MOST_INPUTS};
 use ff_base::Pos;
 use ff_content::{Content, StructureId, TransportId, TransportKind};
 use std::fmt::Write;
@@ -26,7 +33,9 @@ const NAME: &str = "name ";
 /// A name is cut after so many letters.
 pub const LONGEST_NAME: usize = 40;
 const HEAD: &str = "factory fighter blueprint ";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
+/// Without ropes and signals.
+const PLAIN: u32 = 1;
 /// More than any section reaches, and far from where sums would no longer fit.
 const FARTHEST: i32 = 1_000_000;
 /// The server takes no more points between two ports.
@@ -82,6 +91,36 @@ fn filter_text(content: &Content, filter: &Filter) -> Option<String> {
     })
 }
 
+fn signal_text(content: &Content, signal: Signal) -> Option<String> {
+    Some(match signal {
+        Signal::Full {} => "full".to_owned(),
+        Signal::Empty {} => "empty".to_owned(),
+        Signal::Works {} => "works".to_owned(),
+        Signal::All {} => "all".to_owned(),
+        Signal::Any {} => "any".to_owned(),
+        Signal::Neither {} => "neither".to_owned(),
+        Signal::Carries { item: None } => "carries".to_owned(),
+        Signal::Carries { item: Some(item) } => format!("carries:{}", content.item(item)?.id),
+    })
+}
+
+fn signal_from(content: &Content, text: &str, bad: &Unread) -> Result<Signal, Unread> {
+    Ok(match text {
+        "full" => Signal::Full {},
+        "empty" => Signal::Empty {},
+        "works" => Signal::Works {},
+        "all" => Signal::All {},
+        "any" => Signal::Any {},
+        "neither" => Signal::Neither {},
+        "carries" => Signal::Carries { item: None },
+        _ => {
+            let id = text.strip_prefix("carries:").ok_or_else(|| bad.clone())?;
+            let item = content.find_item(id).ok_or_else(|| Unread::Unknown(id.to_owned()))?;
+            Signal::Carries { item: Some(item) }
+        }
+    })
+}
+
 fn filter_from(content: &Content, text: &str, bad: &Unread) -> Result<Filter, Unread> {
     Ok(match text.split_once(':') {
         None => match text {
@@ -103,7 +142,8 @@ fn filter_from(content: &Content, text: &str, bad: &Unread) -> Result<Filter, Un
 impl Section {
     /// Only for a copy in the hand, whose lines all end at its own parts. `None` otherwise.
     pub fn text(&self, content: &Content) -> Option<String> {
-        let mut out = format!("{HEAD}{VERSION}\n");
+        let wired = !self.ropes.is_empty() || self.parts.iter().any(|p| p.set.signal.is_some());
+        let mut out = format!("{HEAD}{}\n", if wired { VERSION } else { PLAIN });
         for p in &self.parts {
             let (word, id) = match p.kind {
                 BuildKind::Machine { id } => ("machine", &content.machine(id)?.id),
@@ -113,7 +153,7 @@ impl Section {
             };
             write!(out, "{word} {id} {} {} {} {}", p.pos.x, p.pos.y, p.pos.z, p.turn).ok()?;
             let set = &p.set;
-            if set.speed.is_some() || !set.filters.is_empty() || set.recipe.is_some() {
+            if set.speed.is_some() || !set.filters.is_empty() || set.recipe.is_some() || set.signal.is_some() {
                 let recipe = match set.recipe {
                     Some(r) => &content.recipe(r)?.id,
                     None => "-",
@@ -126,6 +166,9 @@ impl Section {
             for (port, filter) in &set.filters {
                 write!(out, " f{port}={}", filter_text(content, filter)?).ok()?;
             }
+            if let Some(signal) = set.signal {
+                write!(out, " signal={}", signal_text(content, signal)?).ok()?;
+            }
             out.push('\n');
         }
         for r in &self.runs {
@@ -136,6 +179,13 @@ impl Section {
             }
             out.push('\n');
         }
+        for r in &self.ropes {
+            let (l, n) = match r.from {
+                Tie::Part(n) => ("", n),
+                Tie::Run(n) => ("l", n),
+            };
+            writeln!(out, "rope {l}{n} {}", r.to).ok()?;
+        }
         Some(out)
     }
 
@@ -144,20 +194,25 @@ impl Section {
         let mut lines = text.lines().map(str::trim).enumerate().filter(|(_, l)| !l.is_empty());
         let head = lines.next().and_then(|(_, l)| l.strip_prefix(HEAD)).ok_or(Unread::NoBlueprint)?;
         match head.trim().parse::<u32>() {
-            Ok(VERSION) => {}
+            Ok(PLAIN | VERSION) => {}
             Ok(n) if n > VERSION => return Err(Unread::TooNew),
             _ => return Err(Unread::NoBlueprint),
         }
         let mut new = Self::default();
         for (n, line) in lines {
-            if new.len() >= MOST_PIECES {
-                return Err(Unread::TooLarge);
-            }
             let bad = Unread::Line(n + 1);
             if line.strip_prefix(NAME).is_some() {
                 continue;
             }
             let words: Vec<&str> = line.split_whitespace().collect();
+            if let ["rope", from, to] = words.as_slice() {
+                new.ropes.push(new.rope(from, to).ok_or(bad)?);
+                continue;
+            }
+            // Ropes come after the last piece and count as none, so the limit is for pieces alone.
+            if new.len() >= MOST_PIECES {
+                return Err(Unread::TooLarge);
+            }
             let [word, id, rest @ ..] = words.as_slice() else { return Err(bad) };
             if *word == "line" {
                 new.runs.push(new.line(content, id, rest, bad)?);
@@ -170,6 +225,18 @@ impl Section {
         }
         // Lines name only parts that came before, so nothing was cut off until here.
         new.loose(content).ok_or(Unread::NoBlueprint)
+    }
+
+    /// A rope between pieces that came before. No part has more than so many, and none twice.
+    fn rope(&self, from: &str, to: &str) -> Option<Rope> {
+        let to = to.parse::<usize>().ok().filter(|to| *to < self.parts.len())?;
+        let from = match from.strip_prefix('l') {
+            Some(n) => Tie::Run(n.parse().ok().filter(|n| *n < self.runs.len())?),
+            None => Tie::Part(from.parse().ok().filter(|n| *n < self.parts.len() && *n != to)?),
+        };
+        let rope = Rope { from, to };
+        let there = self.ropes.iter().filter(|r| r.to == to).count();
+        (there < MOST_INPUTS && !self.ropes.contains(&rope)).then_some(rope)
     }
 
     fn line(&self, content: &Content, id: &str, rest: &[&str], bad: Unread) -> Result<Run, Unread> {
@@ -232,6 +299,8 @@ fn block(content: &Content, word: &str, id: &str, rest: &[&str], bad: Unread) ->
         let (key, value) = one.split_once('=').ok_or_else(|| bad.clone())?;
         if key == "speed" && word == "machine" {
             set.speed = Some(value.parse().map_err(|_| bad.clone())?);
+        } else if key == "signal" && word == "junction" {
+            set.signal = Some(signal_from(content, value, &bad)?);
         } else if let Some(port) = key.strip_prefix('f').filter(|_| word == "junction") {
             let port = port.parse().map_err(|_| bad.clone())?;
             if set.filters.len() >= MOST_EXITS {

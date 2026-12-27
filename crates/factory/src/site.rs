@@ -1250,6 +1250,9 @@ impl Site {
             Plan::Switch(n, on) if matches!(self.nodes[n].what, What::Clutch(_)) => {
                 if self.nodes[n].on != on {
                     self.nodes[n].on = on;
+                    if let What::Clutch(c) = &mut self.nodes[n].what {
+                        c.tripped &= !on;
+                    }
                     self.coupled(n, on);
                 }
                 vec![]
