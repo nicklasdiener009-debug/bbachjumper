@@ -189,9 +189,14 @@ impl Who {
         content: &Content,
         pace: impl Fn(RecipeId, &Recipe) -> u32,
     ) -> Option<(RecipeId, Vec<Stack>, Vec<Stack>)> {
-        // No speed at all: the work waits, as when its bench is out of reach. What can go on goes first.
-        let goes = |id: RecipeId| content.recipe(id).is_some_and(|r| pace(id, r) > 0);
-        let next = self.queue.iter().position(|(id, _)| goes(*id))?;
+        // No speed at all: the work waits, as when its bench is out of reach. The first job that can go on now goes
+        // first, so that none without its bench or its goods holds up the others.
+        let (bag, begun) = (&self.player.bag, self.working.is_some());
+        let goes = |(k, (id, _)): (usize, &(RecipeId, u16))| {
+            let Some(recipe) = content.recipe(*id).filter(|r| pace(*id, r) > 0) else { return false };
+            (k == 0 && begun) || recipe.inputs.iter().all(|(item, n)| bag.count(*item) >= *n)
+        };
+        let next = self.queue.iter().enumerate().position(goes)?;
         if next > 0 {
             if let Some((_, taken)) = &self.working {
                 self.player.bag.add(content, taken).ok()?;

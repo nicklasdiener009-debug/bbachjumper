@@ -296,15 +296,18 @@ fn work_at_a_bench_does_not_hold_up_the_rest() {
     assert_eq!(slow.hand_at, Some(bench));
     slow.ticks = 100;
     let mut g = Game::new(content);
-    g.conjure(&["oak_log", "iron_ore", "plank", "peg", "nail", "iron_bar", "timber_beam", "cut_stone"]);
+    g.conjure(&["oak_log", "plank", "peg", "nail", "iron_bar", "timber_beam", "cut_stone"]);
     let at = g.pos();
     g.place("shaping_bench", at.x + 3000, at.z + 3000, 0);
     let (pegs, planks) = (g.has("peg"), g.has("plank"));
     g.act(PlayerCommand::CraftByHand { recipe: peg, times: 1 });
     g.run(60);
     g.walk(at.x - 20_000, at.z);
-    let plank = g.recipe("plank");
-    g.act(PlayerCommand::CraftByHand { recipe: plank, times: 1 });
+    // One that lacks its goods holds nothing up either.
+    let (lacking, plank) = (g.recipe("iron_bar"), g.recipe("plank"));
+    for recipe in [lacking, plank] {
+        g.act(PlayerCommand::CraftByHand { recipe, times: 1 });
+    }
     g.run(60 * 5);
     // The plank that was already in the peg is back too.
     assert!(g.has("plank") > planks, "{} of {planks}", g.has("plank"));
