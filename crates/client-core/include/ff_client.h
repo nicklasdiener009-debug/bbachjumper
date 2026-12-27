@@ -118,9 +118,11 @@ enum {
     FF_REFIT = 45,        /* entity (a machine that digs), id (the machine to set there instead) */
     FF_CALL_HORSE = 77,   /* the nearest free horse of the team comes */
     FF_USE_SKILL = 86,    /* the skill that fits what the player is doing; the server chooses */
+    FF_STEER_SPIDER = 101, /* on 1: set a clockwork spider down, or go on with the one that waits; 0: let go of it */
+    FF_TAKE_SPIDER = 102, /* entity (FfSpider.spider): stop it, take it apart, or put an own one into the bag */
     FF_FLASK = 99,        /* the chosen flask: on 0 throws it where the player looks, 1 lays it at the feet,
                            * 2 chooses the next one */
-    FF_GEAR_KEY = 101,    /* a key of gear: on 0 winds the worn spring that needs it most or stops winding, 1 lets
+    FF_GEAR_KEY = 110,    /* a key of gear: on 0 winds the worn spring that needs it most or stops winding, 1 lets
                            * go of the gauntlet, else of the greaves, 2 is what the head of the tool arm does with what
                            * is looked at, or lets go, 3 changes the head */
     FF_LOOK = 58,         /* amount (as FfMe.look): how to look from now on */
@@ -299,6 +301,15 @@ typedef struct FfAnimal {
     uint32_t fleeing; /* 1: it runs; a hound: it is on its way home */
 } FfAnimal;
 
+/* A clockwork spider, not the one that the player steers. */
+typedef struct FfSpider {
+    uint32_t spider; /* its number, for FF_TAKE_SPIDER */
+    uint32_t team;
+    uint32_t turn;   /* 1/65536 of a turn */
+    uint32_t lies;   /* 1: it has stopped for good, with its legs drawn in */
+    FfPoint feet;
+} FfSpider;
+
 /* A horse or a hand cart. FF_TAKE, FF_PUT, FF_REMOVE and ff_machine work with it, too. */
 typedef struct FfVehicle {
     uint32_t entity;
@@ -400,6 +411,16 @@ enum {
     FF_TOOL_BEATEN = 59,    /* entity */
     FF_WAS_FALSE = 60,      /* entity */
     FF_WAS_REAL = 61,       /* entity */
+    FF_FLOOR_TRIED = 113,   /* entity: the floor this player knocked on; amount is 1 when it was hollow */
+    FF_GUARD_RISES = 114,   /* entity: the own post, wound up before, whose guard gets up again */
+    FF_SPIDER_STOPPED = 122, /* player (FfSpider.spider); amount is 1 when it is of the own team; number says why: 1 a
+                              * hand, 2 a trap or guard, 3 something came down on it, 4 water, 5 the spring has run
+                              * down, 6 too far off, 7 its owner was struck; after 6 and 7 it only waits */
+    FF_SPIDER_APART = 123,  /* player: who took it apart; amount is 1 when it was of the own team; item: the unlock
+                             * that the others learned, or -1 */
+    FF_SIGN_SEEN = 120,     /* item, amount, entity: own goods seen there by their sign; no entity: on somebody */
+    FF_SIGN_BACK = 121,     /* item, amount: own goods that others had stolen are back in the own hands */
+    FF_SIGN_SOLD = 124,     /* item, amount: somebody sold stolen goods of the own team at a Market Hall */
     /* A very rare find, wherever it is. item: its kind, a place among the finds of the content. */
     FF_FIND_FORETOLD = 64, /* item: it will come down soon; where: FfFrame.finds */
     FF_FIND_FELL = 65,     /* item */
@@ -651,6 +672,11 @@ typedef struct FfFrame {
     size_t animal_count;
     const FfCall *calls; /* all there are, near or far */
     size_t call_count;
+    const FfSpider *spiders; /* in sight */
+    size_t spider_count;
+    uint32_t steers; /* 1: the player steers a clockwork spider. `me` is where it is, FfEyes are its lens, and the
+                      * own body is among `bodies` */
+    uint32_t reserved4;
 } FfFrame;
 
 /* What a machine is doing, or the first thing that keeps it from working. */
@@ -1088,7 +1114,14 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_STAY = 24, /* it stays */
        FF_USE_WIND = 25, /* its spring is wound up */
        FF_USE_CAGE_DOWN = 26, /* rides the cage of a mine down a level */
-       FF_USE_CAGE_UP = 27 /* rides it up */ };
+       FF_USE_CAGE_UP = 27, /* rides it up */
+       FF_USE_KNOCK = 28, /* on another team's floor: hollow means a cellar, whose goods go into the sack */
+       FF_USE_DIG = 29, /* a cellar under an own floor, while crouching */
+       FF_USE_WIND_GUARD = 30, /* an own clockwork guard, with the winding key in the bag */
+       FF_USE_LET_GO = 31, /* while steering a clockwork spider: it waits, and one is back in the own body */
+       FF_USE_CATCH = 32, /* another team's clockwork spider that runs */
+       FF_USE_TAKE_APART = 33, /* one that has stopped */
+       FF_USE_PICK_UP_SPIDER = 34 /* one of the own team, into the bag */ };
 
 typedef struct FfHands {
     uint32_t size;

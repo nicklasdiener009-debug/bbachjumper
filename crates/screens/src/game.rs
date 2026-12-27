@@ -37,6 +37,9 @@ pub struct Standing {
     pub key_part_gone: bool,
     /// The guild whose craft it carries; empty for none.
     pub craft: String,
+    /// The region it stands in; empty where that isn't known.
+    pub country: String,
+    pub height_m: f64,
     /// How rich its vein is; 100 for everything that isn't an extractor.
     pub richness_pct: f64,
     pub on: bool,
@@ -94,6 +97,8 @@ impl Default for Standing {
             setup: Setup::default(),
             key_part_gone: false,
             craft: String::new(),
+            country: String::new(),
+            height_m: 0.0,
             richness_pct: 100.0,
             on: true,
             state: "working".to_owned(),
@@ -374,6 +379,14 @@ pub struct Loot {
     pub tier: usize,
 }
 
+/// One raider, and what they brought home.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Taker {
+    pub name: String,
+    pub goods: Vec<Loot>,
+}
+
 /// How the last raid hour went.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
@@ -388,6 +401,8 @@ pub struct RaidReport {
     pub won: Vec<Loot>,
     /// What we had in our hands abroad and didn't bring home.
     pub dropped: Vec<Loot>,
+    /// Who of the raiders brought home what of ours.
+    pub takers: Vec<Taker>,
     pub walls_broken: u32,
     /// And how many we broke at theirs.
     pub walls_there: u32,
@@ -526,6 +541,8 @@ pub struct Game {
     pub raid_report: Option<RaidReport>,
     pub wall_stores: Vec<WallStore>,
     pub parcels: Vec<Parcel>,
+    /// Those of the own team, by the floor above.
+    pub cellars: Vec<Parcel>,
     pub land: Land,
     pub around: Around,
     pub finds: Vec<crate::map::Find>,

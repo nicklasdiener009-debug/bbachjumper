@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 #[test]
 fn two_players_come_back_into_their_gear() {
-    let kept = keep::all().into_iter().find(|k| k.number == 63).expect("the save with gear");
+    let kept = keep::all().into_iter().find(|k| k.number == 67).expect("the save with gear");
     let content = Arc::new(keep::today());
     let mut game = keep::load(&content, kept.decode().1).unwrap();
     // the server starts again, so nobody is in the world yet

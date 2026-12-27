@@ -221,6 +221,7 @@ impl Machine {
                 _ if bred.is_some() => bred.unwrap_or_default(),
                 // Where the trouble begins says more than that there is some.
                 _ if !because.is_empty() => because,
+                _ if yes(&a["wound"]) => kit.say("machine.wound"),
                 _ if state == "working" && care.is_some() => care.unwrap_or_default(),
                 // While all is well, what the season does is the thing to know.
                 season if state == "working" && !season.is_empty() => {
@@ -341,8 +342,14 @@ impl Machine {
                 let step = vec2((i % columns) as f32 * (wide + 12.0), (i / columns) as f32 * 70.0);
                 let on = Rect::from_min_size(all.min + vec2(0.0, 1.0) + step, vec2(wide, 60.0));
                 let name = kit.words.name("recipe", id);
-                let card =
-                    kit.card(ui, on, ui.scope_id().with(id), &name, if chosen { Card::Chosen } else { Card::Plain });
+                // It comes out right only in another country, or higher up.
+                let elsewhere = yes(&c["elsewhere"]);
+                let look = match (elsewhere, chosen) {
+                    (true, _) => Card::Off,
+                    (_, true) => Card::Chosen,
+                    _ => Card::Plain,
+                };
+                let card = kit.card(ui, on, ui.scope_id().with(id), &name, look);
                 if a["work"] == id && !self.seen {
                     card.scroll_to_me(Some(egui::Align::Center));
                 }
@@ -354,7 +361,14 @@ impl Machine {
                     Rect::from_center_size(on.left_center() + vec2(29.0, 0.0), Vec2::splat(42.0)),
                     Color32::WHITE,
                 );
-                kit.write_in(p, on.min + vec2(58.0, 7.0), wide - 66.0, &name, BODY, TEXT, Weight::Bold);
+                let mut room = wide - 66.0;
+                if let Some(place) = kit.only_at(c) {
+                    let colour = if elsewhere { BAD } else { SOFT };
+                    let words = p.layout_no_wrap(place, Weight::Regular.font(SMALL), colour);
+                    room -= words.size().x + 10.0;
+                    p.galley(pos2(on.right() - 10.0 - words.size().x, on.top() + 9.0), words, colour);
+                }
+                kit.write_in(p, on.min + vec2(58.0, 7.0), room, &name, BODY, TEXT, Weight::Bold);
                 let tight = list(&c["inputs"]).len() + list(&c["outputs"]).len() > 4;
                 let mut at = on.min + vec2(if tight { 50.0 } else { 58.0 }, 31.0);
                 for amount in list(&c["inputs"]) {
@@ -370,7 +384,7 @@ impl Machine {
                     "machine.recipe_tip",
                     &[("inputs", &spoken(kit, &c["inputs"])), ("outputs", &spoken(kit, &c["outputs"]))],
                 );
-                if kit.tip(card, &tip).clicked() && (held || !chosen) {
+                if kit.tip(card, &tip).clicked() && !elsewhere && (held || !chosen) {
                     next = self.wish(json!({"do": "set_recipe", "recipe": id}));
                 }
             }
@@ -690,6 +704,24 @@ impl Machine {
             inside(ui, line, "bell", |ui| {
                 let words = kit.words.with("machine.market.bell", &[("n", &full), ("min", &minutes)]);
                 kit.text(ui, words, SMALL, SOFT, Weight::Regular);
+            });
+        }
+        let marked = list(&m["signs"]);
+        if !marked.is_empty() {
+            // Three lines are seen, the others by scrolling.
+            let mut board = cut_bottom(&mut place, 34.0 + marked.len().min(3) as f32 * 31.0);
+            let head = Rect::from_min_size(board.min, vec2(board.width(), 26.0));
+            board.min.y += 32.0;
+            inside(ui, head, "marked", |ui| kit.heading(ui, &kit.say("machine.market.marked")));
+            scrolled(ui, board, "marked lines", |ui| {
+                for sign in marked {
+                    let (on, line) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), egui::Sense::hover());
+                    super::signs::draw(ui.painter(), on.left_center() + vec2(11.0, 0.0), sign, 20.0);
+                    let (words, colour) = (super::signs::words(kit, "sign.sold", sign), super::signs::colour(sign));
+                    kit.speak(&line, &words, true);
+                    let at = on.left_top() + vec2(30.0, 2.0);
+                    kit.write_in(ui.painter(), at, on.width() - 34.0, &words, SMALL, colour, Weight::Medium);
+                }
             });
         }
         let half = place.width() / 2.0 - 8.0;

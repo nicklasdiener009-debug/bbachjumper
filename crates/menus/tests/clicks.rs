@@ -7,7 +7,8 @@ use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::Arc;
 
-struct Sample(ff_screens::Screens);
+/// The last are answers that the game gives, not the screens.
+struct Sample(ff_screens::Screens, std::collections::BTreeMap<&'static str, Value>);
 
 fn hills() -> Shape {
     let at = |x: f32, z: f32| Spot {
@@ -20,12 +21,16 @@ fn hills() -> Shape {
 
 impl Door for Sample {
     fn ask(&self, q: &Value) -> Value {
-        self.0.ask(q)
+        let own = q["ask"].as_str().and_then(|a| self.1.get(a));
+        own.cloned().unwrap_or_else(|| self.0.ask(q))
     }
     fn land(&self) -> Option<Arc<Shape>> {
         Some(Arc::new(hills()))
     }
     fn send(&mut self, w: &Value) -> Value {
+        if w["do"] == "steer_spider" {
+            return json!({"ok": true});
+        }
         self.0.send(w)
     }
 }
@@ -47,7 +52,7 @@ impl Player {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let game = std::fs::read_to_string(root.join(format!("crates/screens/sample/{name}.json"))).unwrap();
         let all = ff_screens::Catalogue::load(&root.join("content"), "en").unwrap();
-        let mut door = Sample(ff_screens::Screens::new(all, serde_json::from_str(&game).unwrap()));
+        let mut door = Sample(ff_screens::Screens::new(all, serde_json::from_str(&game).unwrap()), Default::default());
         let map = std::fs::read_to_string(root.join("crates/screens/sample/map.json")).unwrap();
         let mut map: Value = serde_json::from_str(&map).unwrap();
         door.0.game.land = serde_json::from_value(map["land"].take()).unwrap();
@@ -981,6 +986,15 @@ fn walls_are_fed_from_the_bag() {
 }
 
 #[test]
+fn a_cellar_opens_as_a_chest() {
+    let mut p = Player::in_game("raid");
+    p.open(Screen::Chest(401));
+    assert!(["Take all", "Store what the chest already has"].iter().all(|words| p.menus.place_of(words).is_some()));
+    p.click("Close");
+    assert!(!p.menus.is_open());
+}
+
+#[test]
 fn without_a_server_nobody_can_be_invited() {
     let mut p = at_the_start(true);
     p.open(Screen::Settings);
@@ -1218,6 +1232,59 @@ fn the_graphics_page_turns_one_thing_at_a_time() {
     set("Usual picture", "usual_picture", json!(true));
     p.click("Back");
     assert!(p.menus.place_of("Leave the game").is_some());
+}
+
+/// Goods of others bear a mark: where they lie, and on the board of the market once they are sold.
+#[test]
+fn stolen_goods_are_known_by_their_mark() {
+    let mut p = Player::new();
+    let own = json!({"item": "peg", "n": 12, "crest": 3, "own": true, "people": ["Ada", "Bob"], "worn": false});
+    let other = json!({"item": "peg", "n": 5, "crest": 7, "own": false, "people": ["Eve"], "worn": false});
+    let nobody = json!({"item": "plank", "n": 1, "crest": 9, "own": false, "people": [], "worn": false});
+    let stacks = json!([{"item": "peg", "amount": 40}, {"item": "plank", "amount": 60}]);
+    let chest = json!({"machine": "chest", "slots": 20, "stacks": stacks, "signs": [own, other, nobody]});
+    p.door.1.insert("chest", chest);
+    p.open(Screen::Chest(1));
+    for words in [
+        "bag.inside Oak Peg, 12 × Oak Peg with your mark, 5 × Oak Peg with the mark of Eve",
+        "bag.inside Plank, 1 × Plank with the mark of another team",
+    ] {
+        assert!(p.menus.place_of(words).is_some(), "{words}");
+    }
+    assert!(p.menus.place_of("bag.bag Oak Peg,").is_none(), "none in the own bag");
+
+    p.menus.close();
+    let sold = json!({"item": "peg", "n": 12, "crest": 3, "own": true, "people": ["Ada"], "by": "Eve", "ago_s": 130});
+    let market = json!({"coins": 40, "sell": [], "buy": [], "signs": [sold]});
+    p.door.1.insert("machine", json!({"entity": 2, "machine": "market_hall", "state": "working", "market": market}));
+    p.open(Screen::Machine(2));
+    assert!(p.menus.place_of("12 × Oak Peg with your mark, sold by Eve, 2 min ago").is_some());
+}
+
+/// Whoever has a clockwork spider sets it down out of the bag, which closes, and then sees how long its spring lasts.
+#[test]
+fn a_clockwork_spider_is_set_down_from_the_bag() {
+    let mut p = Player::new();
+    p.open(Screen::Bag);
+    assert!(p.menus.place_of("Set a clockwork spider down").is_none(), "nobody has one");
+    p.menus.close();
+    p.rest();
+    let plain = p.frame(vec![]);
+
+    p.door.1.insert("spider", json!({"steered": false, "waits": false}));
+    p.open(Screen::Bag);
+    p.click("Set a clockwork spider down");
+    assert!(p.menus.place_of("Sort").is_none(), "the bag is shut");
+    p.door.1.insert("spider", json!({"steered": false, "waits": true}));
+    p.open(Screen::Bag);
+    p.click("Steer your clockwork spider on");
+
+    let steered = json!({"steered": true, "waits": false, "left_s": 200.0, "lasts_s": 240.0, "range_m": 250.0,
+        "dx": 30.0, "dz": -40.0});
+    p.door.1.insert("spider", steered);
+    p.now += 2.0;
+    p.rest();
+    assert!(p.frame(vec![]) > plain, "the strip over the hands");
 }
 
 /// Food is eaten from the bag, and with its key, which takes a drink next while the meal still works.

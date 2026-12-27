@@ -358,3 +358,19 @@ fn parries_wind_and_past_the_stop_may_snap() {
         t.events.iter().filter(|e| matches!(e, Event::Blocked { .. })).count()
     );
 }
+
+#[test]
+fn turns_from_another_world_are_no_more_than_a_spring_holds() {
+    let mut t = Two::new(content(), 2000);
+    let a = t.a;
+    let tag = t.make(a, "spring_gauntlet", false);
+    let server = |w: &mut World, command| act(w, &Command::Server { command }).unwrap();
+    server(&mut t.w, ServerCommand::Depart { player: a, home: 1, host: 2 });
+    let away = t.w.trips().unwrap().away(a).unwrap();
+    let (trip, goods) = (away.trip, away.goods.clone());
+    let mut pieces = t.w.taken_pieces(trip).to_vec();
+    pieces.iter_mut().for_each(|p| p.works.charge = 500);
+    server(&mut t.w, ServerCommand::CarryPieces { trip, pieces });
+    server(&mut t.w, ServerCommand::TripEnded { trip, goods });
+    assert_eq!(t.turns(a, tag), 20);
+}

@@ -7,7 +7,7 @@ use crate::floating::Drift;
 use crate::mirror::Mirror;
 use crate::times::Times;
 use crate::view::{
-    AlarmKind, Animal, Cart, Note, Other, Outline, Parcel, Party, RoundNews, State, TeamMap, Vehicle, View,
+    AlarmKind, Animal, Cart, Note, Other, Outline, Parcel, Party, Rockfall, RoundNews, State, TeamMap, Vehicle, View,
 };
 use crate::voices::VoicePiece;
 use crate::walker::{fade, offset, Riding, Walker};
@@ -708,12 +708,27 @@ impl Online {
                         view.kit.sign(*by, *pos, sign.clone());
                     }
                     match *event {
+                        ff_api::Event::FloorTried { floor, hollow } => {
+                            if hollow {
+                                view.solid.remove(&floor)
+                            } else {
+                                view.solid.insert(floor)
+                            };
+                        }
+                        // Since the last raid somebody may have dug.
+                        ff_api::Event::RaidStarted { .. } => view.solid.clear(),
                         ff_api::Event::PartDropped { pos } => view.part_lies = Some(pos),
                         ff_api::Event::PartBack { .. } | ff_api::Event::PartLost { .. } => view.part_lies = None,
                         ff_api::Event::Treating { item, part, until } => {
                             view.treating = (until > 0).then_some((item, part, until));
                         }
                         ff_api::Event::Treated { .. } => view.treating = None,
+                        ff_api::Event::Falls { pos: top, to, rocks: true, seconds } => {
+                            let begins = self.moment().0 + u64::from(seconds) * TICKS_PER_SECOND;
+                            // long after they came to rest nobody sees them any more
+                            view.rockfalls.retain(|r| r.top != top && r.begins + 120 * TICKS_PER_SECOND > begins);
+                            view.rockfalls.push(Rockfall { top, to, begins });
+                        }
                         ff_api::Event::SkillUsed { by, skill, pos, rest } if view.player == Some(by) => {
                             view.skill_used(skill, pos, rest);
                         }
@@ -834,6 +849,15 @@ impl Online {
                 }
             }
             ServerMessage::WallStores { list } => view.wall_stores = list,
+            ServerMessage::Hidden { cellars, wound } => {
+                view.cellars = cellars.into_iter().collect();
+                view.wound = wound.into_iter().collect();
+            }
+            ServerMessage::Spider { own } => view.spider = own,
+            ServerMessage::Signs { seen, sold, makers } => {
+                (view.signs, view.signs_sold) = (seen, sold);
+                view.makers = makers.into_iter().collect();
+            }
             ServerMessage::RaidReport { report } => view.raid_report = Some(report),
             ServerMessage::RaidSight { sight } => view.raid_sight = sight,
             ServerMessage::Waking { bed, beds } => view.waking = (bed, beds),
@@ -1052,6 +1076,7 @@ impl Online {
         view.empty_chests.clear();
         view.stand_again();
         view.wall_stores.clear();
+        view.forget_hidden();
         (view.raid_report, view.raid_sight) = (None, None);
         (view.waking, view.fell_by) = Default::default();
         self.times.start(step);
@@ -1142,12 +1167,13 @@ impl Online {
         });
         let ride = ride.filter(|(_, gait)| gait.possible());
         let then = self.seen_until(your_move).map(|a| (a.pos, a.motion, a.ride));
-        if then == Some((you.pos, motion, ride)) {
+        let crawls = you.crawls.then(|| view.spider_pace());
+        if then == Some((you.pos, motion, ride)) && crawls == view.walker.crawls {
             return;
         }
         // Walk again from there what the server hasn't seen yet.
         let mut again = Walker::at(you.pos);
-        again.motion = motion;
+        (again.motion, again.crawls) = (motion, crawls);
         again.knack = view.walker.knack;
         again.riding = you.ride.zip(ride).map(|(r, (entity, gait))| {
             let pace = self.vehicles.get(&entity).map_or(100, |v| v.what.traits.0);
@@ -1322,9 +1348,18 @@ impl Online {
             view.does = self.doings.show(me, now);
         }
         view.others.clear();
+        view.spiders.clear();
+        let steers = view.walker.crawls.is_some();
         for seen in self.others.values_mut() {
             let Some(d) = seen.show(now, microseconds) else { continue };
-            view.others.push(Other {
+            // The own body stands apart from the eyes only while a spider is steered.
+            if me == Some(d.is.player) && !steers {
+                continue;
+            }
+            // The guards of an expedition have the numbers from the highest bit on.
+            let spider = (ff_api::SPIDERS..1 << 31).contains(&d.is.player.0);
+            let list = if spider { &mut view.spiders } else { &mut view.others };
+            list.push(Other {
                 player: d.is.player,
                 team: d.is.team,
                 feet: d.feet,

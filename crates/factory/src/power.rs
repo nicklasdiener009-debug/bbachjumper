@@ -2,7 +2,7 @@
 
 use crate::node::{balance, Job, Node, What, NONE};
 use crate::site::Site;
-use crate::Power;
+use crate::{Kind, Power};
 use ff_api::EntityId;
 use ff_base::TICKS_PER_SECOND;
 use ff_content::Content;
@@ -266,8 +266,22 @@ impl Site {
         }
     }
 
+    /// Whether a player can put a pin back here.
+    pub(crate) fn holds_pin(&self, n: u32) -> bool {
+        matches!(self.nodes[n].kind, Kind::Junction(_)) || matches!(self.nodes[n].what, What::Engine(_))
+    }
+
+    pub(crate) fn break_pin(&mut self, n: u32) {
+        let k = self.nodes[n].net;
+        if k != NONE {
+            self.touch(k);
+            let broken = Pin { strain: 0, broken: true };
+            self.joined(n).into_iter().for_each(|n| self.nodes[n].pin = broken);
+        }
+    }
+
     /// All nodes that hang together with this one, also before the network is settled.
-    fn joined(&self, n: u32) -> BTreeSet<u32> {
+    pub(crate) fn joined(&self, n: u32) -> BTreeSet<u32> {
         let mut found = BTreeSet::from([n]);
         let mut open = vec![n];
         while let Some(n) = open.pop() {

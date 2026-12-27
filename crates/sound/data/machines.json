@@ -23,6 +23,7 @@
   "crucible": {"bed": "fire", "beats": [["bellows", 0, 1, 1], ["clunk", 3, 8, 0.7]]},
   "ore_washer": {"bed": "bubbles", "beats": [["splash", 0, 2, 0.8], ["clunk", 1, 4, 0.5]]},
   "rendering_vat": {"bed": "bubbles", "beats": [["knock_low", 0, 3, 0.6], ["splash", 2, 6, 0.5]]},
+  "weathering_yard": {"bed": "bubbles", "beats": [["splash", 0, 6, 0.3], ["knock_low", 4, 12, 0.3]]},
   "boiling_vat": {"bed": "bubbles", "beats": [["splash", 0, 2, 0.7], ["knock_low", 1, 4, 0.6]]},
   "cooperage": {"bed": "gears", "beats": [["knock", 0, 0.5, 1], ["knock_low", 0.75, 2, 0.8], ["chain", 3, 8, 0.6]]},
   "grand_workshop": {"bed": "gears", "beats": [["hammer", 0.84, 1, 0.8], ["press", 0.34, 1, 0.7], ["ratchet", 0, 0.25, 0.5]]},

@@ -120,8 +120,8 @@ fn everybody_means_the_same_version() {
     let latest = |round: bool| {
         let kept = all.iter().rev().find(|k| {
             let versions = k.versions();
-            // Of the whole script or of the expedition: neither guests, the small world with felled trees nor the gear.
-            ![30, 48, 64].iter().any(|id| versions.contains_key(id)) && versions.contains_key(&14) == round
+            // Of the whole script or of the expedition, and none of the small worlds.
+            ![30, 48, 60, 64, 69, 70].iter().any(|id| versions.contains_key(id)) && versions.contains_key(&14) == round
         });
         let kept = kept.expect("a kept save of each kind");
         // With the content of its day: a changed number starts the market anew.
@@ -134,7 +134,10 @@ fn everybody_means_the_same_version() {
         .chain(&latest(true).sections())
         .chain(&latest_with(&all, 30))
         .chain(&latest_with(&all, 48))
+        .chain(&latest_with(&all, 60))
         .chain(&latest_with(&all, 64))
+        .chain(&latest_with(&all, 69))
+        .chain(&latest_with(&all, 70))
         .map(|s| (s.id, s.version))
         .collect();
     assert_eq!(
@@ -153,8 +156,8 @@ fn everybody_means_the_same_version() {
     }
 }
 
-/// The sections of the newest save that has this one (30: raiders from another world, 48: felled trees, 64: gear), read with
-/// its content.
+/// The sections of the newest save that has this one (30: raiders from another world, 48: felled trees, 60: a cellar,
+/// 64: gear, 69: stolen goods, 70: clockwork spiders), read with its content.
 fn latest_with(all: &[Kept], id: u32) -> Vec<Section> {
     let kept = all.iter().rev().find(|k| k.versions().contains_key(&id)).expect("a kept save with it");
     keep::load(&Arc::new(kept.content().unwrap()), kept.decode().1).unwrap().sections()

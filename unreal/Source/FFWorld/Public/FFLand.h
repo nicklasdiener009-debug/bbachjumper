@@ -5,6 +5,7 @@
 #include "FFTileShape.h"
 #include "HAL/IConsoleManager.h"
 #include "FFFelled.h"
+#include "FFRocks.h"
 #include "FFLand.generated.h"
 
 struct FfFrame;
@@ -162,6 +163,7 @@ private:
 	int32 NextTile = 0, NextOre = 0;
 	/// Those of them that players have taken down.
 	FFFFelled Felled;
+	FFFRocks Rocks;
 	/// A place with something to dig or gather: metres from the south-west corner of the map.
 	struct FOre
 	{

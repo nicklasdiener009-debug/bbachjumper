@@ -17,7 +17,7 @@ afar the row covers the same share of what lies behind it. In the end the full m
 
 A machine's far_shapes.py holds, or for a small piece a class in it that has the name of the piece in capitals,
     near(area, node, low, high, size) -> metres a part may move in level 0, or None to leave it out
-    OWN      {node: triangles} that stay nodes of their own in level 1
+    OWN      {node: triangles} that stay nodes of their own in level 1; OWN_2 the same for level 2
     MARKS    {empty point in the model: its name in the file}, all others are left out
     POINTS   {name: (place, extras)} openings, the way of the goods, slots
     SIZE, GRID   width of the pictures, 2048 unless told; how fine the rays lie that tell what can be seen, 1 for a machine
@@ -114,6 +114,29 @@ class Full:
                             if hit[2] is not None:
                                 out[self.own[hit[2]]] += step * step
         return out / (len(heights) * turns)
+
+
+def seen_by_state(full, *more, **how):
+    """Full.seen, but what is only there in one state doesn't hide what is only there in another."""
+    of = {t: str(t.get("state", "")).split() for t in full.things}
+    words = sorted({w for own in of.values() for w in own})
+    if len(words) < 2:
+        return full.seen(*more, **how)
+    out, number = np.zeros(len(full.parts)), {(p["thing"], p["piece"]): i for i, p in enumerate(full.parts)}
+    for word in words:
+        one = Full([t for t in full.things if not of[t] or word in of[t]])
+        for part, much in zip(one.parts, one.seen(*more, **how)):
+            i = number[part["thing"], part["piece"]]
+            out[i] = max(out[i], much)
+    return out
+
+
+def apart(full):
+    """{node: how far up it is baked}: things of different states lie in the same place, and rays would find the wrong one."""
+    sets = {node_of(t): str(t.get("state", "")) for t in full.things if t.get("state")}
+    several = sorted(set(sets.values()))
+    high = float(full.high[2] - full.low[2]) + 20
+    return {node: high * (several.index(words) + 1) for node, words in sets.items()} if len(several) > 1 else {}
 
 
 def node_of(thing):
@@ -752,9 +775,11 @@ def bake(full, shapes):
                 name = material.name.split(".")[0]
                 make.surface(material, name, known.get(name, {}).get("metres", 1.0))
     # All in one, for the search along each ray goes through the things one after the other.
-    copies = []
+    copies, up = [], apart(full)
+    shapes = [s | {"bake": s["bake"] + (0, 0, up[s["node"]])} if s["node"] in up else s for s in shapes]
     for thing in full.things:
         other = thing.copy()
+        other.matrix_world = Matrix.Translation((0, 0, up.get(node_of(thing), 0))) @ thing.matrix_world
         other.data = thing.data.copy()
         scene.collection.objects.link(other)
         thing.hide_render = True
@@ -969,8 +994,8 @@ def far(out, areas, name, folder, surfaces):
     marks = [t for t in things if t.type != "MESH"]
     states = next((t["states"].split() for t in things if "states" in t), [])     # the part that names them may show nothing
     full = Full(things)
-    afar = full.seen(.03 * grid, (.12, .6), 12)
-    close = full.seen(.014 * grid, (.9, 1.7, 3.2, 5.2), 14, near=True)
+    afar = seen_by_state(full, .03 * grid, (.12, .6), 12)
+    close = seen_by_state(full, .014 * grid, (.9, 1.7, 3.2, 5.2), 14, near=True)
     told(f"{len(full.parts)} parts, {len(full.tris)} triangles")
 
     drawings, skin = {}, None
@@ -987,8 +1012,8 @@ def far(out, areas, name, folder, surfaces):
                     d.box(tuple(full.low), tuple(full.high), "d", reach=.3, deep=1.0) if level == 3 else None
             if budget and level < 3:
                 told(f"level {level}: {d.count()} triangles before the parts by themselves")
-                own = shapes_of.OWN if level == 1 else {}
-                if level == 1:
+                own = shapes_of.OWN if level == 1 else getattr(shapes_of, "OWN_2", {})
+                if own:
                     for node, most in own.items():
                         d.node = node
                         if most > 0:

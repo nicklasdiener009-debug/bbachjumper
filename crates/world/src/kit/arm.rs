@@ -6,15 +6,20 @@
 
 use super::World;
 use crate::commands::Who;
+use crate::Piece;
 use ff_api::Ground;
+use ff_api::OWN_MAKER;
 use ff_api::{ArmAct, ArmSign, Audience, BuildKind, EntityId, Event, GearSign, PlayerId, Refusal, SiteChange, Stack};
 use ff_api::{CARRIED_MATES, PILES};
 use ff_base::{cos, sin, wire_struct, Pos, STEPS_PER_SECOND, UNIT};
 use ff_building::Shape;
-use ff_content::{Ability, Habit, ItemId, MachineId, Stat, When};
+use ff_content::{Ability, Habit, ItemId, MachineId, Stat, When, Works};
 
 /// The goods that are heads of the arm.
 pub const ARM_HEADS: [&str; 3] = ["arm_hook", "arm_claw", "arm_drill"];
+/// The heads cross to other worlds as pieces do. What is left of such a piece says which of the two it is.
+const HEAD_ON: u16 = 1;
+const HEAD_SPARE: u16 = 2;
 /// The pull looks at the way so finely, in millimetres: less than half a body is wide.
 const SAMPLE_MM: i32 = 200;
 /// The pull gives up when the body is farther than this from where the rope has it.
@@ -113,6 +118,41 @@ impl World {
             ArmAct::Claw { entity } => self.arm_claw(who, &arm, *entity),
             ArmAct::Drill { entity } => self.arm_drill(who, &arm, *entity),
         }
+    }
+
+    /// The heads on the arm, as they go along to another world.
+    pub(crate) fn head_pieces(&self, id: PlayerId) -> Vec<Piece> {
+        let Some(arm) = self.fights.kit(id).map(|k| &k.arm) else { return vec![] };
+        let one = |(head, left): (Option<ItemId>, u16)| {
+            Some(Piece { item: head?, maker: OWN_MAKER, left, parts: 0, works: Works::default() })
+        };
+        [(arm.head, HEAD_ON), (arm.spare, HEAD_SPARE)].into_iter().filter_map(one).collect()
+    }
+
+    /// Takes off the arm the heads that are among `took`. They leave this world, so the books lose them.
+    pub(crate) fn take_heads(&mut self, id: PlayerId, took: &[Piece]) {
+        for piece in self.head_pieces(id) {
+            if !took.contains(&piece) {
+                continue;
+            }
+            let arm = self.arm_of(id);
+            *(if piece.left == HEAD_ON { &mut arm.head } else { &mut arm.spare }) = None;
+            self.count(|b| &mut b.used, &[(piece.item, 1)]);
+        }
+    }
+
+    /// Puts a head that has crossed onto the arm. False when this is no head.
+    pub(crate) fn unpack_head(&mut self, id: PlayerId, piece: &Piece) -> bool {
+        if !ARM_HEADS.iter().any(|name| self.is_head(piece.item, name)) {
+            return false;
+        }
+        let arm = self.arm_of(id);
+        let place = if piece.left == HEAD_SPARE { &mut arm.spare } else { &mut arm.head };
+        if place.is_none() {
+            *place = Some(piece.item);
+            self.count(|b| &mut b.refunded, &[(piece.item, 1)]);
+        }
+        true
     }
 
     fn arm_of(&mut self, id: PlayerId) -> &mut Arm {

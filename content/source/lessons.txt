@@ -25,6 +25,7 @@ Cooperage | Put liquids in barrels to move them by belt or cart, and send the em
 Tanning | Close a loop: settle foul water and use it again.
 Tin, Lead and Bronze | Mixed metals need exact amounts. Sort a belt that carries several products.
 Glass and Paper | Two long chains share potash, so decide which goes first.
+The Weathering Yard | Some goods only turn out right in one country. Look where yours ripen.
 Herbs and Clean Cloth | Better dressings need clean water, glass and herbs. A side line can hang on a main line.
 The Kitchen Garden | Sow your own beds. What the threshing leaves over feeds them, and they drink half as much.
 Gears to Choose | A second slot. Pick the gears that suit the place: near a river force is cheap, far away it isn't. Machines with four inputs.

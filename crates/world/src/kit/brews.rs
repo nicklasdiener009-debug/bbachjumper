@@ -213,25 +213,13 @@ impl World {
 
     fn fill_flasks(&mut self, who: Who, entity: EntityId, amount: u16) -> Result<(), Refusal> {
         self.own_vat(who, entity)?;
-        let item = self.content.find_item(FLASK).ok_or(Refusal::NotPossibleHere {})?;
         let vat = self.brews.vats.get(&entity).ok_or(Refusal::NoSuchThing {})?;
         if amount == 0 || amount > vat.made {
             return Err(Refusal::Invalid {});
         }
-        let mix = works(&vat.mix);
-        let most = self.number("brew_flask_most", 12).min(500) as u16;
-        let pieces = self.pieces(who.id);
-        let same = pieces.iter().position(|p| p.item == item && p.works.parts == mix.parts);
-        let held = same.map_or(0, |n| pieces[n].left);
-        let kinds = pieces.iter().filter(|p| p.item == item).count();
-        if held.saturating_add(amount) > most || (same.is_none() && kinds >= MOST_KINDS) {
-            return Err(Refusal::NoRoom {});
-        }
-        let all = self.fights.pieces.entry(who.id).or_default();
-        match same {
-            Some(n) => all[n].left += amount,
-            None => all.push(Piece { item, maker: who.team, left: amount, parts: 0, works: mix }),
-        }
+        let mut all = self.pieces(who.id).to_vec();
+        self.add_flasks(&mut all, who.team, &vat.mix, amount)?;
+        self.fights.pieces.insert(who.id, all);
         self.tag_pieces(who.id);
         if let Some(vat) = self.brews.vats.get_mut(&entity) {
             vat.made -= amount;
@@ -240,6 +228,47 @@ impl World {
             }
         }
         Ok(())
+    }
+
+    /// So many flasks of this mix on top of `all` that somebody owns, if they can carry them.
+    fn add_flasks(&self, all: &mut Vec<Piece>, team: TeamId, mix: &Mix, amount: u16) -> Result<(), Refusal> {
+        let item = self.content.find_item(FLASK).ok_or(Refusal::NotPossibleHere {})?;
+        let mix = works(mix);
+        let most = self.number("brew_flask_most", 12).min(500) as u16;
+        let same = all.iter().position(|p| p.item == item && p.works.parts == mix.parts);
+        let held = same.map_or(0, |n| all[n].left);
+        let kinds = all.iter().filter(|p| p.item == item).count();
+        if held.saturating_add(amount) > most || (same.is_none() && kinds >= MOST_KINDS) {
+            return Err(Refusal::NoRoom {});
+        }
+        match same {
+            Some(n) => all[n].left += amount,
+            None => all.push(Piece { item, maker: team, left: amount, parts: 0, works: mix }),
+        }
+        Ok(())
+    }
+
+    /// The pieces of this player with the filled flasks of every vat that is taken down. Like all else that is inside,
+    /// all of them have to find room. `None`: there are none.
+    pub(crate) fn flasks_back(
+        &self,
+        who: Who,
+        gone: impl Iterator<Item = EntityId>,
+    ) -> Result<Option<Vec<Piece>>, Refusal> {
+        let mut all = None;
+        for vat in gone.filter_map(|e| self.brews.vats.get(&e)).filter(|v| v.made > 0) {
+            let all = all.get_or_insert_with(|| self.pieces(who.id).to_vec());
+            self.add_flasks(all, who.team, &vat.mix, vat.made)?;
+        }
+        Ok(all)
+    }
+
+    /// Hands over what `flasks_back` has found room for.
+    pub(crate) fn take_flasks_back(&mut self, who: Who, pieces: Option<Vec<Piece>>) {
+        if let Some(pieces) = pieces {
+            self.fights.pieces.insert(who.id, pieces);
+            self.tag_pieces(who.id);
+        }
     }
 
     /// Where among the pieces of this player the flask with this tag is, if they are free to use it now.

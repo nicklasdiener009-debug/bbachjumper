@@ -405,7 +405,7 @@ item.automaton_procession.description | Figures, bells and a rooster come out an
 item.heavens_movement.description | The engine of the Clock of Heavens. One movement instead of five jealous hearts, and no part of it is a secret.
 # ---- key parts, last defences and the portal
 item.star_heart.description | The last key part, with every earlier heart somewhere inside it. It glows like a small dawn. Guard it well.
-item.guard_body.description | Damask steel on jewelled joints, with a Geared Heart in its chest. This one has been told when it may stop.
+item.guard_body.description | Steel plates on valve joints, with a Geared Heart in its chest. This one has been told when it may stop.
 item.homing_core.description | Needles and amber that remember one place. Set it in marble and that place is home.
 item.hollow_heart.description | Looks like a key part and does nothing. Put it in a switched-off machine of yours whose key part is out.
 item.portal_keystone.description | A stone rib around a Star Heart. A full arch of them opens the way to another valley.
@@ -485,11 +485,12 @@ item.arm_drill.description | A head for the tool arm. In a raid it chews through
 item.wire_cutters.description | Quiet hands cut a tripwire before it rings. Good for one night's work.
 item.soft_boots.description | Wool under leather. Geese hear a lot, but not these. Nor does a clockwork guard, from behind.
 item.grappling_hook.description | Over the wall instead of through it, and no bell rings. Good for one climb of up to nine metres, with empty arms.
+item.clockwork_spider.description | Set it down and see through its eyes. It climbs walls and slips through any gap, but whoever catches one can take it apart and learn how its owners build.
 item.clapper_felt.description | Wrapped round a clapper, it turns a great bell into a dull thud.
 item.smoke_pot.description | Light it below a mirror tower and the watchman sees nothing but grey.
 item.drowsy_bait.description | Guard dogs like it. A minute later they like lying down.
 item.iron_wedge.description | Keeps a portcullis from coming down behind you. It won't open one for you.
-item.winding_key.description | Turn it backwards and a clockwork guard forgets its orders for a while.
+item.winding_key.description | Turn it backwards and a clockwork guard forgets its orders. Playing alone, turn it forwards in your own: struck down, it gets up once again.
 item.touchstone.description | Rub a key part on it. A false one leaves no mark.
 machine.fractionating_tower.description | A tall column over a fire. One tap for each product, and you choose which one runs strongest.
 machine.clockwork_assembler.description | Puts many parts together at once. It waits for whichever arrives last.

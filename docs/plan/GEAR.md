@@ -120,7 +120,7 @@ and needs no draw; unwound it is a poor club. Unwound pieces weigh as much and g
 
 **Tool arm (`ArmAct`).** On the back, one head: *Hook* pulls its owner to a place within reach that is no enemy's wall in peace, *Claw* carries one
 parcel, chest with goods, sack or fallen mate and slows its owner, *Drill* breaks a door, wall or chest in a raid at
-`arm_drill_*` a second, loud. What gear learned counts: `climb` lets the hook reach farther, `haul` eases the claw's load, `drill` bites harder and is through a chest sooner. Never in water, never two things at once. The arm uses turns of its own spring for each.
+`arm_drill_*` a second, loud. What gear learned counts: `climb` lets the hook reach farther, `haul` eases the claw's load, `drill` bites harder and is through a chest sooner. Never in water, never two things at once. The arm uses turns of its own spring for each. The heads on it cross to other worlds with the fitted pieces.
 
 **Brews (`BrewAct`).** A *Blending Vat* mixes a page of the team's book: base (smoke, glue, oil, powder), up to two reagents, a fuse,
 a flask. Same traits and reactions as gear, scope `piece`: `greasy + sparking` burns, `sticky + cold` freezes, `ringing + hollow` is a
@@ -131,12 +131,12 @@ on everybody in them, mates too. No flask takes more than a quarter of a life al
 
 | What | Number |
 |---|---|
-| Protocol | 202 |
+| Protocol | 212 |
 | Command `Gear {act}` | 99 |
 | Event `Gear {by, pos, sign}` | 118 |
 | Messages `GearNews`, `GearSight` | 70, 71 |
 | Save sections kits, brews | 64, 66 |
-| Kept save | 63, for the last package that is merged |
+| Kept save | 67 (main took 63) |
 | Skills | 51–61 |
 
 Nobody needs another one: acts, signs, news and sights are enums of their own, in a file for each area. A new
@@ -216,7 +216,7 @@ for `Event::Gear` that calls a function in your own file).
 ### Order and merging
 All start at once. A gives B to D nothing they wait for: `happens` and `sum` work now. Until A's `do_act` is in, deeds do nothing.
 B's `gear.rs` changes and C's weapon 10 are the only ones that touch old fight code: they rebase on each other, B first. The last one merged keeps a
-save (63) with a fitted coat that lacks a plate, a wound gauntlet, a vat with a recipe and a cloud, and a test
+save (67) with a fitted coat that lacks a plate, a wound gauntlet, a vat with a recipe and a cloud, and a test
 that two players come back into it. It names sections 64 and 66 in `crates/server/tests/old_saves/keep.rs`; until then no test holds their bytes still.
 
 The pack hound, once a part of this design, is built elsewhere and has no place here.

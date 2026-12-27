@@ -21,6 +21,7 @@ mod caches;
 mod calls;
 mod carried;
 mod carts;
+mod cellars;
 mod clockhound;
 mod commands;
 mod crests;
@@ -28,6 +29,7 @@ mod dams;
 mod danger;
 mod deeds;
 mod defences;
+mod falls;
 mod fights;
 mod finds;
 mod floods;
@@ -55,10 +57,12 @@ mod reports;
 mod river;
 mod round;
 mod seasons;
+mod signs;
 mod sites;
 mod skills;
 mod sparring;
 mod spells;
+mod spiders;
 mod spoils;
 mod state;
 mod strays;
@@ -94,7 +98,9 @@ pub use raid_sight::{RaidAttack, RaidSight, MOST_WALLS as MOST_DAMAGED_WALLS};
 pub use raiders::{Match, Raiders};
 pub use raids::{Bound, RaidNews};
 pub use raising::Outline;
-pub use reports::{RaidReport, Taken, MOST_LINES as MOST_REPORT_LINES, MOST_NAMES as MOST_REPORT_NAMES};
+pub use reports::{RaidReport, Taken, Taker, MOST_LINES as MOST_REPORT_LINES, MOST_NAMES as MOST_REPORT_NAMES};
+pub use signs::{Keeper, SignSeen, Signs, Sold, MOST_SIGNS, MOST_SOLD};
+pub use spiders::Spider;
 pub use state::{Balance, SITE};
 pub use walls::StoreLook;
 
@@ -181,6 +187,14 @@ pub struct World {
     carried: std::collections::BTreeMap<ff_api::TripId, carried::Carried>,
     homecomings: std::collections::BTreeMap<PlayerId, travel::Homecoming>,
     deeds: deeds::DeedBook,
+    cellars: cellars::Cellars,
+    spiders: spiders::Spiders,
+    /// Whose sign is on what was stolen.
+    signs: signs::Signs,
+    /// Guard posts that were wound up, see `watch.rs`.
+    wound: BTreeSet<EntityId>,
+    /// Beside `reports`: what each raider took home from the raided team.
+    takers: BTreeMap<TeamId, Vec<Taker>>,
     contracts: orders::Contracts,
     villages: village::AllVillages,
     expedition: Option<round::Expedition>,
@@ -201,6 +215,8 @@ pub struct World {
     changes: Vec<(SiteId, u64, SiteChange)>,
     /// What the machines have from clocks and raids. Not part of the state.
     aided: aid::Aided,
+    /// Where rocks come down, found at the first look. Not part of the state.
+    chutes: Option<Arc<[Vec<ff_base::Pos>]>>,
     /// What was true at the last look at the lessons. Not part of the state.
     seen_true: BTreeMap<(TeamId, UnlockId), Vec<bool>>,
 }
@@ -254,6 +270,11 @@ impl World {
             carried: Default::default(),
             homecomings: Default::default(),
             deeds: Default::default(),
+            cellars: Default::default(),
+            spiders: Default::default(),
+            signs: Default::default(),
+            wound: BTreeSet::new(),
+            takers: BTreeMap::new(),
             contracts: Default::default(),
             villages: Default::default(),
             expedition: None,
@@ -277,6 +298,7 @@ impl World {
             left: BTreeMap::new(),
             events: vec![],
             changes: vec![],
+            chutes: None,
             seen_true: BTreeMap::new(),
         })
     }
@@ -346,6 +368,7 @@ impl World {
             }
         }
         self.tick_woods();
+        self.things_fall();
         self.fight();
         self.kit_step();
         self.tend();
@@ -390,6 +413,7 @@ impl World {
             self.learn();
             self.tick_raids();
             self.tick_raiders();
+            self.tick_signs();
             self.tick_finds();
             self.tick_calls();
         }
@@ -398,6 +422,7 @@ impl World {
         self.beasts_step();
         self.blades_meet_hounds();
         self.hounds_step();
+        self.spiders_step();
         self.breed();
     }
 

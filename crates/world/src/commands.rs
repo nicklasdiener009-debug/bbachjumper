@@ -1,6 +1,7 @@
 //! What commands do. Each one checks everything first and only then changes anything, so a
 //! refused command leaves no trace.
 
+use crate::watch::WINDING_KEY;
 use crate::{stacks, World};
 use ff_api::{
     Audience, Box3, BuildKind, Command, Deposit, DepositId, EntityId, Event, Look, PlayerCommand, PlayerId, PortRef,
@@ -51,6 +52,10 @@ pub(crate) struct Going {
 
 impl Going {
     /// One building, with nothing joined to it.
+    pub(crate) fn blocks(&self) -> impl Iterator<Item = EntityId> + '_ {
+        self.blocks.iter().copied()
+    }
+
     pub(crate) fn only_one_block(&self) -> bool {
         self.lines.is_empty() && self.blocks.len() == 1
     }
@@ -235,6 +240,7 @@ impl World {
             self.tell_sites(team, false);
         }
         self.let_go(player);
+        self.let_spider_go(player);
         if let Some(team) = self.players.get(player).map(|p| p.team) {
             self.note_absence(player, team);
         }
@@ -302,6 +308,24 @@ impl World {
                 }
                 _ => return Err(Refusal::NotPossibleHere {}),
             }
+        }
+        // Who steers a spider has eyes and hands for nothing else.
+        if self.steers(id).is_some() {
+            let (right, forward, turn, crouch) = match *command {
+                Move { right, forward, turn, .. } => (right, forward, turn, false),
+                Creep { right, forward, turn } => (right, forward, turn, true),
+                PlayerCommand::SteerSpider { on: false } => return self.steer_spider(who, false),
+                PlayerCommand::Mark { x, z, kind } => return self.set_mark(who.team, x, z, kind),
+                PlayerCommand::Unmark { mark } => return self.unmark(who.team, mark),
+                PlayerCommand::SignUp { hour } => return self.sign_up(who, hour),
+                PlayerCommand::CancelSignUp {} => return self.cancel_sign_up(who),
+                _ => return Err(Refusal::Busy {}),
+            };
+            self.spider_goes(
+                id,
+                Input { right: right.get(), forward: forward.get(), turn, crouch, ..Input::default() },
+            );
+            return Ok(());
         }
         let needs_hands = match command {
             Move { .. }
@@ -485,6 +509,9 @@ impl World {
             PlayerCommand::OfferTrade { yard, offer } => self.offer_trade(who, yard, offer),
             PlayerCommand::RobCart { cart } => self.rob_cart(who, cart),
             PlayerCommand::RobStore { store } => self.rob_store(who, store),
+            PlayerCommand::DigCellar { floor } => self.dig_cellar(who, floor),
+            PlayerCommand::SteerSpider { on } => self.steer_spider(who, on),
+            PlayerCommand::TakeSpider { spider } => self.take_spider(who, spider),
         }?;
         self.mark_craft(id, command, built);
         self.practise_by(id, command);
@@ -928,9 +955,12 @@ impl World {
         self.goes(who, entity, &mut going)?;
         let (costs, mut back) = self.gives_back(&going);
         back.extend(stacks(&costs));
+        let flasks = self.flasks_back(who, going.blocks())?;
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &back))?;
 
+        self.signs_of_going(who, &going);
         self.set_bag(who, bag);
+        self.take_flasks_back(who, flasks);
         self.count(|b| &mut b.refunded, &costs);
         self.take_down(who, going);
         self.got(who, &back);
@@ -971,10 +1001,20 @@ impl World {
             let mut built: Amounts = self.factory.built_in(&self.content, entity).into_iter().collect();
             self.swap_heart(entity, &mut built);
             costs.extend(built);
+            costs.extend(self.wound_with(entity).map(|key| (key, 1)));
         }
         let mut inside = self.fitted_into(going);
+        for (&floor, goods) in self.cellars.all.iter().filter(|(floor, _)| going.blocks.contains(floor)) {
+            costs.extend(self.cellar_price(floor));
+            inside.extend(goods.iter().map(|(&item, &amount)| Stack { item, amount }));
+        }
         inside.extend(all().flat_map(|e| self.factory.contents(&self.content, *e)));
         (costs, inside)
+    }
+
+    /// The signs on what is inside go along into the bag.
+    pub(crate) fn signs_of_going(&mut self, who: Who, going: &Going) {
+        going.blocks.iter().for_each(|entity| self.signs_all_to_bag(who, *entity));
     }
 
     /// Everything about it has been checked, and the goods are somewhere else already.
@@ -999,6 +1039,8 @@ impl World {
             self.bedroll_gone(entity);
             self.carts.set_offer(entity, None);
             self.hours.decoys.remove(&entity);
+            self.cellars.all.remove(&entity);
+            self.wound.remove(&entity);
             self.sites.remove(entity, site);
             self.events.push((Audience::Place { pos }, Event::Removed { entity, site, by: who.id }));
         }
@@ -1055,6 +1097,9 @@ impl World {
         let site = self.own(who, entity, self.build_reach(who.id))?;
         if let Some(recipe) = recipe {
             self.may_make(who, recipe)?;
+            if !self.ripens_here(entity, recipe) {
+                return Err(Refusal::NotPossibleHere {});
+            }
         }
         let change = SiteChange::SetRecipe { entity, recipe };
         self.factory.check(&self.content, site, &change)?;
@@ -1116,6 +1161,9 @@ impl World {
         if self.content.find_item(HOLLOW_HEART) == Some(item) {
             return self.put_heart_in(who, entity, item);
         }
+        if self.content.find_item(WINDING_KEY) == Some(item) {
+            return self.wind_up(who, entity, item);
+        }
         if self.factory.key_part(&self.content, entity) != Some(item) {
             return Err(Refusal::NotPossibleHere {});
         }
@@ -1128,6 +1176,7 @@ impl World {
         let part = vec![(item, 1)];
         let bag = self.bag_with(who, |bag| bag.take(&part))?;
 
+        self.sign_of_part(who, entity, item);
         self.set_bag(who, bag);
         self.count(|b| &mut b.spent, &part);
         self.change(site, change);
@@ -1229,6 +1278,9 @@ impl World {
             return self.take_from_parcel(who, entity, stack);
         }
         let site = self.own(who, entity, HAND_REACH_MM)?;
+        if self.cellar(entity).is_some() {
+            return self.empty_cellar(who, entity, stack);
+        }
         let mut stack = stack;
         // A belt moves while the wish is on its way: what is still on it comes, if not all.
         if self.building.get(entity).is_some_and(|b| matches!(b.shape, Shape::Line { .. })) {
@@ -1246,6 +1298,7 @@ impl World {
         self.factory.check(&self.content, site, &change)?;
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &[stack]))?;
 
+        self.signs_to_bag(who, entity, stack.item, stack.amount);
         self.set_bag(who, bag);
         self.change(site, change);
         self.got(who, &[stack]);
@@ -1257,10 +1310,14 @@ impl World {
             return self.load(who, entity, stack);
         }
         let site = self.own(who, entity, HAND_REACH_MM)?;
+        if self.cellar(entity).is_some() {
+            return self.fill_cellar(who, entity, stack);
+        }
         let change = SiteChange::Put { entity, item: stack.item, amount: stack.amount };
         self.factory.check(&self.content, site, &change)?;
         let bag = self.bag_with(who, |bag| bag.take(&vec![(stack.item, stack.amount)]))?;
 
+        self.signs_from_bag(who, Some(entity), stack.item, stack.amount);
         self.set_bag(who, bag);
         self.change(site, change);
         Ok(())
@@ -1324,6 +1381,7 @@ impl World {
         let bag = self.bag_with(who, |bag| bag.take(&items))?;
         self.sell_at_market(who.team, &items)?;
 
+        self.signs_sold(who, stack.item, stack.amount);
         self.set_bag(who, bag);
         self.count(|b| &mut b.sold, &items);
         Ok(())
@@ -1347,6 +1405,15 @@ impl World {
             Some(Shape::Block { kind: BuildKind::Machine { id }, .. }) if Some(*id) == hall => Ok(()),
             _ => Err(Refusal::NotPossibleHere {}),
         }
+    }
+
+    /// Some goods come out right only in one country, or only high up.
+    fn ripens_here(&self, entity: EntityId, recipe: RecipeId) -> bool {
+        let Some(recipe) = self.content.recipe(recipe) else { return false };
+        let Some(Shape::Block { pos, .. }) = self.building.get(entity).map(|b| &b.shape) else { return false };
+        let region = recipe.region.and_then(|r| self.content.regions.get(usize::from(r)));
+        region.is_none_or(|r| self.map.country(pos.x, pos.z) == Some(r.id.as_str()))
+            && recipe.from_mm.is_none_or(|from| pos.y >= from)
     }
 
     fn may_make(&self, who: Who, recipe: RecipeId) -> Result<(), Refusal> {
