@@ -69,13 +69,15 @@ public:
 	void Hold(UFFLinkSubsystem& Game, const FString& Kind, const FString& Id);
 	/// The same, for a choice from a menu: a thing that is on no number key yet takes the first free one.
 	void Pick(UFFLinkSubsystem& Game, const FString& Kind, const FString& Id);
+	/// Lays something on a number key, from 0, or clears it with two empty words. "item" is a tool or a weapon.
+	void Lay(int32 Slot, const FString& Kind, const FString& Id);
 
 	/// How many things stand that the player knows of.
 	int32 HowMany() const { return Standing.Num(); }
 	const FFFHandsShown& Shown() const { return Now; }
 	/// Only when something changed.
 	FFFOnHandsShown OnShown;
-	/// Open this: "machine" or "chest", and which one.
+	/// Open this: "machine" or "chest", and which one; or "slot" and the number key, from 0, that was pressed.
 	FFFOnHandsUse OnUse;
 
 private:

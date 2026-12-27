@@ -386,7 +386,8 @@ impl Screens {
     }
 
     fn bag(&self) -> Value {
-        json!({"slots": self.game.bag_slots, "stacks": self.stacks(&self.game.bag), "by_hand": self.hand(None)})
+        json!({"slots": self.game.bag_slots, "stacks": self.stacks(&self.game.bag), "by_hand": self.hand(None),
+            "tool": self.game.tool})
     }
 
     fn chest(&self, entity: u64) -> Option<Value> {

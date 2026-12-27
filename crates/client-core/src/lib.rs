@@ -1250,6 +1250,33 @@ impl Client {
         self.tell(&ClientMessage::Emote { kind })
     }
 
+    /// Takes this tool out of the bag into the hand, where it waits. False when it is none or isn't carried, and while
+    /// the line is being made: the server ends a line that says this before the player is in.
+    pub fn hold_tool(&mut self, tool: ItemId) -> bool {
+        if matches!(self.source, Source::Online(_)) && self.state() != &State::Playing {
+            return false;
+        }
+        let bag = self.view.slots.iter().flatten().map(|s| s.item);
+        if self.view.content.tool_at_hand(Some(tool), bag) != Some(tool) {
+            return false;
+        }
+        self.hold(None);
+        self.view.hands.tool = Some(tool);
+        // The blow or the work before was done with another one.
+        self.view.hands.swung = None;
+        if matches!(self.view.does.doing, Doing::Gathering {} | Doing::Swinging {}) {
+            self.view.does.in_hand = Some(tool);
+        }
+        self.tell(&ClientMessage::Holds { tool });
+        true
+    }
+
+    /// The tool that waits in the hand, as far as nothing to build is in it.
+    pub fn tool_in_hand(&self) -> Option<ItemId> {
+        let bag = self.view.slots.iter().flatten().map(|s| s.item);
+        self.view.content.tool_at_hand(self.view.hands.tool, bag).filter(|_| self.view.hands.grip.choice().is_none())
+    }
+
     /// Sends 40 ms of the own voice, or that it ended if `sound` is empty. Lost while the line is down.
     pub fn speak(&mut self, number: u16, sound: Vec<u8>) -> bool {
         let ends = sound.is_empty();
