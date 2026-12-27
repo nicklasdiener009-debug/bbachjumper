@@ -578,7 +578,7 @@ def one(work, to, name, coarse):
             near = lambda *a: (error := auto_far.near(*a)) and error * FINER[name]
         if name in CLOSE:
             near = lambda *a: auto_far.near(*a) and CLOSE[name]
-        if name.startswith(("place_", "yard_", "wayside_")):
+        if name.startswith(("place_", "yard_", "wayside_")) or "foundation" in name:
             # Walked round and into, so level 0 keeps every part: thinned or left out where no ray found it, walls get holes.
             near = lambda *a: .001
         shapes.__dict__.update(SIZE=1024 if name in ("bound_wall", "gravel_path", "stock_pen", "keepsake_house", "great_orrery", "fountain", "founders_statue", *CLOCK) else 512, GRID=.5, OWN={}, INSIDE={}, POINTS={}, MARKS=Marks(), near=near,
