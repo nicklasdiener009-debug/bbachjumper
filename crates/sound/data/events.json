@@ -466,6 +466,7 @@
     "Build": "menu_open",
     "Machine": "menu_open",
     "Bag": "bag_opens",
+    "Craft": "bag_opens",
     "Chest": "chest_opens",
     "Stage": "menu_open",
     "Contract": "paper_stamp",
@@ -494,6 +495,7 @@
   },
   "Next": {
     "Stay": {"silent": "nothing happens"},
+    "Craft": {"silent": "heard as Screen.Craft"},
     "Sure": "menu_over",
     "Close": "menu_close",
     "Wish": {"silent": "what becomes of the wish is heard"},

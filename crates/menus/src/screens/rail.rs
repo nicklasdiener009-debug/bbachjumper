@@ -16,8 +16,9 @@ const fn one(action: &'static str, pages: &'static [(Screen, &'static str)]) -> 
     Entry { action, pages }
 }
 
-pub const RAIL: [Entry; 12] = [
+pub const RAIL: [Entry; 13] = [
     one("bag", &[(Screen::Bag, "")]),
+    one("craft", &[(Screen::Craft, "")]),
     one(
         "health",
         &[

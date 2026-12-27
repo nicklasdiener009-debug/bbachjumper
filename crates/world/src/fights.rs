@@ -684,6 +684,23 @@ impl World {
         }
     }
 
+    /// Puts the weapon away and does `command`. A command that is refused changes nothing, so the weapon stays out then.
+    pub(crate) fn hands_free_for(&mut self, who: Who, command: &ff_api::PlayerCommand) -> Result<(), Refusal> {
+        let (g, i) = self.fights.place(who.id).ok_or(Refusal::Busy {})?;
+        if self.fights.has_fallen(who.id) {
+            return Err(Refusal::Busy {});
+        }
+        let drawn = self.fights.groups[g].fight.fighters[i];
+        let wish = self.fights.wishes.get(&who.id).copied();
+        self.sheathe(who)?;
+        let done = self.player(who.id, command);
+        if done.is_err() {
+            self.fights.groups[g].fight.fighters[i] = drawn;
+            self.fights.wishes.extend(wish.map(|wish| (who.id, wish)));
+        }
+        done
+    }
+
     pub(crate) fn sheathe(&mut self, who: Who) -> Result<(), Refusal> {
         let (g, i) = self.fights.place(who.id).ok_or(Refusal::NotPossibleHere {})?;
         let fight = &mut self.fights.groups[g].fight;

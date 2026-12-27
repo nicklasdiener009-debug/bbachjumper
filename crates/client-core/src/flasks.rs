@@ -49,7 +49,27 @@ impl Client {
     }
 }
 
+/// As `ff-world` has it.
+const BENCH_REACH_MM: u64 = 5000;
+
 impl Client {
+    /// Whether something that is made by hand at a bench can be made where the player stands. The server's rule:
+    /// a bench of the own team within a few steps.
+    pub fn bench_near(&self, recipe: &str) -> bool {
+        let content = &self.view.content;
+        let bench = content.find_recipe(recipe).and_then(|r| content.recipe(r)).and_then(|r| r.hand_at);
+        let Some(bench) = bench else { return true };
+        if content.balance.get("craft_at_bench").is_none_or(|v| *v == 0) {
+            return true;
+        }
+        let half = content.machine(bench).map_or(0, |m| u64::from(m.size.x.max(m.size.z).unsigned_abs()) / 2);
+        let here = self.view.walker.pos;
+        self.building().of_team(self.view.team, ff_building::Kind::Machine(bench)).any(|e| {
+            matches!(self.building().get(e).map(|b| &b.shape),
+                Some(ff_building::Shape::Block { pos, .. }) if pos.distance(here) <= half + BENCH_REACH_MM)
+        })
+    }
+
     pub fn is_vat(&self, here: ff_api::EntityId) -> bool {
         let vat = self.view.content.find_machine("blending_vat");
         matches!(self.building().get(here).map(|b| &b.shape),

@@ -160,6 +160,7 @@ const KEYS: [(&str, &[&str]); 3] = [
             "tool_arm",
             "photo",
             "bag",
+            "craft",
             "map",
             "chat",
             "talk",

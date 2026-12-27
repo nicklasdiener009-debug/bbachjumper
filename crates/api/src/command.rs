@@ -385,6 +385,27 @@ wire_enum! {
     }
 }
 
+impl PlayerCommand {
+    /// Done with the hands from a menu: a drawn weapon is put away by itself for it, when the fight allows that.
+    pub fn from_menu(&self) -> bool {
+        matches!(
+            self,
+            Self::CraftByHand { .. }
+                | Self::Eat { .. }
+                | Self::Treat { .. }
+                | Self::SplitStack { .. }
+                | Self::DropItems { .. }
+                | Self::Pocket { .. }
+                | Self::Take { .. }
+                | Self::Put { .. }
+                | Self::Arrange { .. }
+                | Self::Forge { .. }
+                | Self::Equip { .. }
+                | Self::Mend { .. }
+        )
+    }
+}
+
 wire_enum! {
     pub enum BuildKind {
         1 Machine { id: MachineId },

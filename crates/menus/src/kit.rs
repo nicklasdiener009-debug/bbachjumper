@@ -36,6 +36,11 @@ pub struct Making {
     pub recipe: String,
     pub times: u64,
     pub done: u64,
+    /// How long one run takes, and since when the one under work goes on.
+    pub seconds: f64,
+    pub since: Option<f64>,
+    /// The bench it waits for, when the player has walked away from it.
+    pub waits: Option<String>,
 }
 
 pub struct Kit {

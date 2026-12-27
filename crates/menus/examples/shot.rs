@@ -9,6 +9,7 @@
 //! `fight=3`: in the mark of a spell, with time to answer a parry, while bare hands grab.
 //! `pad=1`: a controller is in use; `button=Gamepad_FaceButton_Top` presses one.
 //! `clean=1`: without the frame counter. `life=0.82`: hurt, with no fight on.
+//! `close=1`: the open screen is closed, as by its key.
 //! `down=1`: struck down, with two bedrolls to wake beside (screen `none`).
 //! `raid=0` to `raid=7` are moments of a raid, `raid=over` the one after it (with `game=crates/screens/sample/raid.json`).
 
@@ -409,6 +410,7 @@ fn main() {
                 step(&mut menus, &mut door, vec![Event::PointerMoved(mouse), scroll]);
             }
             "paste" => menus.paste(on),
+            "close" => menus.close(),
             "button" => drop(menus.pressed(on)),
             "type" => drop(step(&mut menus, &mut door, vec![Event::Text(on.to_owned())])),
             "wait" => {
