@@ -235,6 +235,7 @@ poppy_brew | Poppy Brew | still 16 | 5 poppy, 2 strong_wine | 2 poppy_brew
 wire_cutters | Wire Cutters | joiner_bench 12 | 2 steel_bar, 1 steel_spring | 1 wire_cutters
 soft_boots | Soft Boots | grand_workshop 20 | 2 leather, 1 wool_cloth, 2 linen_thread | 1 soft_boots
 grappling_hook | Grappling Hook | joiner_bench 14 | 3 steel_bar, 2 tarred_rope | 1 grappling_hook
+clockwork_spider | Clockwork Spider | grand_workshop 40 | 3 steel_spring, 4 gear_pair, 8 iron_wire, 2 glass_pane | 1 clockwork_spider
 ## stage 4
 gold_bar | Gold Bar | boiling_vat 8 | 5 gold_ore, 2 ~vitriol | 2 gold_bar, 2 ~dirty_water
 gold_leaf | Gold Leaf | mill 8 | 1 gold_bar | 6 gold_leaf
@@ -384,12 +385,12 @@ automaton_procession | Automaton Procession | masters_hall 1200 | 40 automaton_f
 heavens_movement | Heavens Movement | masters_hall 1500 | 10 carillon, 20 master_regulator, 10 clock_cabinet, 10 observatory_frame, 40 ~lamp_oil | 1 heavens_movement
 star_heart | Star Heart | grand_workshop 120 | 1 striking_heart, 1 master_regulator, 6 electrum, 8 damask_steel | 1 star_heart
 portal_keystone | Portal Keystone | masters_hall 150 | 2 astrolabe, 10 electrum, 4 vault_rib, 1 star_heart, 6 ~kings_water | 1 portal_keystone
-guard_body | Guard Body | masters_hall 60 | 8 automaton_joint, 4 damask_steel, 2 mainspring, 1 workshop_heart, 1 ~amber_oil | 1 guard_body
+guard_body | Guard Body | grand_workshop 40 | 4 steel_plate, 2 bronze_valve, 2 steel_spring, 1 workshop_heart | 1 guard_body
 homing_core | Homing Core | grand_workshop 60 | 6 lodestone_needle, 2 amber, 2 electrum, 1 jewel_bearing | 1 homing_core
 hollow_heart | Hollow Heart | grand_workshop 40 | 4 brass_sheet, 1 clock_gear, 2 red_glass, 1 brass_screw | 1 hollow_heart
 star_grinder | Star Grinder | grand_workshop 90 | 3 damask_steel, 6 jewel_bearing, 4 garnet_grit | 1 star_grinder
 jewelled_drive | Jewelled Drive | grand_workshop 90 | 8 jewel_bearing, 4 damask_pinion, 1 greased_drive | 1 jewelled_drive
-winding_key | Winding Key | grand_workshop 24 | 1 damask_pinion, 2 brass_tube | 1 winding_key
+winding_key | Winding Key | grand_workshop 24 | 1 gear_pair, 2 bronze_bar | 1 winding_key
 touchstone | Touchstone | carving_shop 10 | 1 marble_slab | 4 touchstone
 
 ## stage 2

@@ -10,6 +10,8 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 const WIDE: f32 = 320.0;
+/// The most lines about marks.
+const SIGNS: usize = 5;
 
 /// "Steam engine, 40 m north".
 fn placed(kit: &Kit, thing: &Value) -> String {
@@ -75,6 +77,24 @@ pub fn root(kit: &Kit, why: &Value) -> String {
 
 /// The lines under the name, each with its colour.
 fn lines(kit: &Kit, a: &Value) -> Vec<(String, Color32)> {
+    // One's own first: those one looks for.
+    let mut signs: Vec<&Value> = list(&a["signs"]).iter().collect();
+    signs.sort_by_key(|s| !yes(&s["own"]));
+    let more = signs.len().saturating_sub(SIGNS);
+    let marked = signs.into_iter().take(SIGNS).map(|s| {
+        let key = if yes(&s["worn"]) { "sign.worn" } else { "sign.goods" };
+        (super::signs::words(kit, key, s), super::signs::colour(s))
+    });
+    // What others have is a closed book, but for the marks on it.
+    let mut all = if yes(&a["theirs"]) { vec![] } else { own_lines(kit, a) };
+    all.extend(marked);
+    if more > 0 {
+        all.push((kit.words.with("sign.more", &[("n", &more.to_string())]), SOFT));
+    }
+    all
+}
+
+fn own_lines(kit: &Kit, a: &Value) -> Vec<(String, Color32)> {
     let w = &kit.words;
     let belt = &a["belt"];
     if !belt.is_null() {
@@ -159,7 +179,8 @@ pub fn show(p: &Painter, kit: &Kit, a: &Value, keys: &BTreeMap<String, String>, 
     let lines: Vec<_> = lines
         .into_iter()
         .map(|(words, colour)| {
-            let colour = if colour == BAD { BAD } else { m::DIM };
+            // Red for what stands, gold for one's own mark, the rest quiet.
+            let colour = if colour == BAD || colour == GOLD { colour } else { m::DIM };
             (words, colour)
         })
         .collect();
@@ -171,7 +192,13 @@ pub fn show(p: &Painter, kit: &Kit, a: &Value, keys: &BTreeMap<String, String>, 
     if let Some(key) = key {
         m::key(p, pos2(middle.x + 24.0, middle.y), key, m::BONE, true);
     }
-    let name = kit.words.name(kind, id);
+    // A person wears their mark where a thing has nothing but its name.
+    let name = if kind == "person" {
+        super::signs::draw(p, pos2(left - 20.0, middle.y - 6.0), &a["signs"][0], 24.0);
+        kit.say("glance.person")
+    } else {
+        kit.words.name(kind, id)
+    };
     m::words(p, pos2(left, middle.y - 17.0), Align::Min, &name, 23.0, m::BONE, Weight::Fell, true);
     let mut y = middle.y + 9.0;
     for (words, colour) in lines {
