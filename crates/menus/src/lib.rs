@@ -795,6 +795,14 @@ impl Menus {
         self.hud.fight.calm = self.settings.get("camera").and_then(Value::as_f64) == Some(0.0);
         self.hud.fight.update(door.fight(), now);
         self.lie_down(door);
+        if !self.before && self.record.look(door, now) {
+            let notebook = door.ask(&json!({"ask": "notebook"}));
+            if let Some(id) = self.record.earn(&notebook["awards"]) {
+                let name = self.kit.say(&format!("award.{id}"));
+                let words = self.kit.words.with("notebook.award_new", &[("name", &name)]);
+                self.notice = (words, now + NOTICE * 2.0);
+            }
+        }
         // Every picture, or the signs would lag behind the look.
         if self.open.is_none() {
             self.hud.sights = door.ask(&json!({"ask": "sights"}));
@@ -856,15 +864,6 @@ impl Menus {
         }
         if self.before {
             self.record = Default::default();
-        } else if self.now - self.record.at >= record::PACE {
-            self.record.at = self.now;
-            self.record.take(&door.ask(&serde_json::json!({"ask": "factory", "for": "record"})));
-            let notebook = door.ask(&serde_json::json!({"ask": "notebook"}));
-            if let Some(id) = self.record.earn(&notebook["awards"]) {
-                let name = self.kit.say(&format!("award.{id}"));
-                let words = self.kit.words.with("notebook.award_new", &[("name", &name)]);
-                self.notice = (words, self.now + NOTICE * 2.0);
-            }
         }
         match self.open {
             Some(Screen::Build) => self.build.refresh(door),

@@ -175,6 +175,9 @@ impl Door for Real<'_> {
         if question["ask"] == "factory" && !record {
             answer["roots"] = glance::roots(self.client);
         }
+        if record && !question["part"].is_null() {
+            answer["part"] = question["part"].clone();
+        }
         if question["ask"] == "bag" {
             answer["signs"] = signs::in_bag(self.client);
         }
@@ -1186,7 +1189,11 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
             let kinds = (0..).map(MachineId).zip(&client.content().machines);
             let works = kinds.filter(|(_, m)| m.kind != MachineKind::Storage);
             let own = |(id, _)| client.building().of_team(client.team(), BuiltKind::Machine(id));
-            works.flat_map(own).filter_map(|e| standing(client, e)).collect()
+            // The look for the record comes in parts, one a picture.
+            let parts = question["parts"].as_u64().unwrap_or(1).max(1);
+            let part = question["part"].as_u64().unwrap_or(0);
+            let asked = works.flat_map(own).filter(|e| u64::from(e.0) % parts == part);
+            asked.filter_map(|e| standing(client, e)).collect()
         }
         // Everything the team has stored within sight.
         "stage" | "lesson" => {
