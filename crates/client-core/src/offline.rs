@@ -181,6 +181,14 @@ impl Offline {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::SetRank { entity, rank })
             }
+            PlayerCommand::Wire { from, to, on } => {
+                let (site, from) = one(view, from)?;
+                (site, SiteChange::Wire { from, to, on })
+            }
+            PlayerCommand::SetSignal { entity, signal } => {
+                let (site, entity) = one(view, entity)?;
+                (site, SiteChange::SetSignal { entity, signal })
+            }
             PlayerCommand::SetSpeed { entity, speed } => {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::SetSpeed { entity, speed })
@@ -271,6 +279,7 @@ impl Offline {
             | PlayerCommand::Wind { .. }
             | PlayerCommand::PickUpFind { .. }
             | PlayerCommand::Raise { .. }
+            | PlayerCommand::TreatMate { .. }
             | PlayerCommand::DigCellar { .. }
             | PlayerCommand::SteerSpider { .. }
             | PlayerCommand::TakeSpider { .. }
@@ -299,6 +308,10 @@ impl Offline {
             | PlayerCommand::Mark { .. }
             | PlayerCommand::Unmark { .. }
             | PlayerCommand::OfferTrade { .. }
+            // There is nobody to trade with.
+            | PlayerCommand::DealOffer { .. }
+            | PlayerCommand::DealAgree { .. }
+            | PlayerCommand::DealEnd { .. }
             | PlayerCommand::RobCart { .. }
             | PlayerCommand::RobStore { .. } => return Err(Refusal::NotPossibleHere {}),
             PlayerCommand::Move { .. } | PlayerCommand::Creep { .. } => return Err(Refusal::Invalid {}),

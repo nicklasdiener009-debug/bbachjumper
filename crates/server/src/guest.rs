@@ -10,18 +10,18 @@ use ff_api::{
     TeamId,
 };
 use ff_base::{Pos, Section, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
-use ff_building::Built;
-use ff_content::ItemId;
+use ff_building::{Built, Kind as BuiltKind};
+use ff_content::{ItemId, MachineId};
 use ff_players::Player;
 use ff_protocol::{
     Answer, Answered, ApprenticeSeen, Body, BodyNews, BurntSeen, CallSeen, CartSeen, ClockNews, DamSeen, DamTouch,
-    Delivery, DriftSeen, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood, MarketNews,
-    Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody,
-    ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, RaidTaker, Ride, RouteSeen,
-    ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TeamNews, TeamShare, VillageGood, VillageNews, WallStoreSeen,
-    WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM, MOST_APPRENTICES, MOST_BUILT_SQUARES, MOST_BURNT, MOST_CELLARS,
-    MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES,
-    MOST_TOUCHES, MOST_WHEELS, MOST_WOUND,
+    DealSeen, Delivery, DriftSeen, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood,
+    MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen, OrderNews,
+    OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, RaidTaker, Ride,
+    RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TallSeen, TeamNews, TeamShare, VillageGood,
+    VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM, MOST_APPRENTICES, MOST_BUILT_SQUARES,
+    MOST_BURNT, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_MAKERS,
+    MOST_NOISES, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TOUCHES, MOST_WHEELS, MOST_WOUND,
 };
 use ff_world::{ApprenticeView, Spider, Touch, World};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -44,6 +44,8 @@ const LOOK_EVERY_TICKS: u64 = 8;
 const MATES_EVERY_TICKS: u64 = 20;
 /// Five seconds.
 const BUILT_EVERY_STEPS: u64 = 300;
+/// A machine at least this tall stands out over the trees: everybody sees it from any distance.
+const TALL_MM: i32 = 12_000;
 /// Where the game in the wild is, is told this often.
 const GAME_EVERY_TICKS: u64 = 2;
 /// So many who have just come look around for the first time in one tick. The others wait.
@@ -114,6 +116,8 @@ pub struct News {
     teams: BTreeMap<TeamId, TeamNews>,
     /// Where the things of a team stand, and the step when that was last looked at.
     built: BTreeMap<TeamId, (u64, Vec<(i16, i16)>)>,
+    /// The tall buildings of all teams, and the step when they were last looked for.
+    skyline: Option<(u64, Vec<TallSeen>)>,
     /// What everybody was told of horse carts, and what is new.
     carts: CartNews,
     /// What everybody is doing. It goes on from tick to tick.
@@ -140,6 +144,15 @@ impl News {
     pub fn learn(&mut self, sections: &[Section]) {
         let sites = sections.iter().filter(|s| s.id == ff_world::SITE);
         self.hashes = sites.map(|s| (SiteId(s.instance as u16), StateHash::of(&s.bytes))).collect();
+    }
+
+    /// The tall buildings of all teams, looked for only every few seconds.
+    fn skyline(&mut self, game: &Game) -> &[TallSeen] {
+        let now = game.world.step();
+        if self.skyline.as_ref().is_none_or(|(at, _)| now >= at + BUILT_EVERY_STEPS) {
+            self.skyline = Some((now, skyline(game)));
+        }
+        self.skyline.as_ref().map_or(&[], |(_, list)| list)
     }
 
     /// The squares of the map with something of the team in them, looked at only every few
@@ -251,6 +264,8 @@ pub struct Guest {
     raid_sight: Option<RaidSight>,
     /// The bedroll they wake beside, and all of their team, as they were last told.
     waking: (Option<EntityId>, Vec<(EntityId, Pos)>),
+    /// What it was last told about trading face to face.
+    deals: Vec<DealSeen>,
     unlocks: usize,
     told: Option<TeamNews>,
     /// The finds, as it was told.
@@ -261,6 +276,7 @@ pub struct Guest {
     mates_told: bool,
     /// The team's map as the client was told.
     map_told: Option<ServerMessage>,
+    skyline_told: Vec<TallSeen>,
     /// The calls, as it was told.
     calls: Vec<CallSeen>,
     /// See `fights::fighters`.
@@ -367,6 +383,22 @@ fn spider_of(world: &World, player: PlayerId) -> Option<SpiderSeen> {
     let (until, left) = if s.steered { (Some(world.step() + steps), 0) } else { (None, s.left) };
     let pos = if s.steered { world.players().get(player)?.pos } else { s.pos };
     Some(SpiderSeen { spider, until, left, pos })
+}
+
+fn deals_for(world: &World, player: PlayerId) -> Vec<DealSeen> {
+    let lot = |l: Option<BTreeMap<ItemId, u32>>| l.map(|l| l.into_iter().collect());
+    let all = world.deals_for(player).into_iter().take(ff_protocol::MOST_DEALS);
+    all.map(|d| DealSeen {
+        with: d.with,
+        team: d.team,
+        name: d.name,
+        mine: lot(d.mine),
+        theirs: lot(d.theirs),
+        their_number: d.their_number,
+        agreed: d.agreed,
+        they_agreed: d.they_agreed,
+    })
+    .collect()
 }
 
 /// How the last raid hour went, but not while one goes on: what is in a sack may still come back.
@@ -512,7 +544,9 @@ fn team_news(game: &Game, team: TeamId) -> TeamNews {
             .collect(),
         crests: world.crests().collect(),
         great_clock: great.built,
-        great_shares: great.shares.into_iter().map(|(team, pct)| TeamShare { team, pct }).collect(),
+        great_shares: (great.shares.into_iter().zip(great.stages))
+            .map(|((team, pct), (_, built))| TeamShare { team, pct, built })
+            .collect(),
         folk: folk_news(world, team),
         guilds: world
             .players()
@@ -555,6 +589,25 @@ fn order_news(v: ff_world::OrderView) -> OrderNews {
 
 /// The protocol's squares are the ones that the building counts.
 const _: () = assert!(BUILT_SQUARE_M == ff_building::MARK_M);
+
+/// Only which tall machine stands where: what a rival would see over the trees.
+fn skyline(game: &Game) -> Vec<TallSeen> {
+    let (world, content) = (&game.world, game.world.content());
+    let (building, teams) = (world.building(), world.progress().great_clock(content).stages);
+    let tall: Vec<MachineId> =
+        (0u16..).zip(&content.machines).filter(|(_, m)| m.size.y >= TALL_MM).map(|(n, _)| MachineId(n)).collect();
+    let of_team = |&(team, _): &(TeamId, u8)| {
+        let all = tall.iter().flat_map(move |&id| building.of_team(team, BuiltKind::Machine(id)));
+        all.take(MOST_TALL_OF_TEAM)
+    };
+    let seen = |entity| match &building.get(entity)?.shape {
+        ff_building::Shape::Block { kind: BuildKind::Machine { id }, pos, turn } => {
+            Some(TallSeen { entity, machine: *id, pos: *pos, turn: *turn })
+        }
+        _ => None,
+    };
+    teams.iter().flat_map(of_team).filter_map(seen).take(MOST_TALL).collect()
+}
 
 fn built_squares(game: &Game, team: TeamId) -> Vec<(i16, i16)> {
     game.world.building().marks(team).take(MOST_BUILT_SQUARES).collect()
@@ -652,6 +705,7 @@ impl Guest {
             raid_report: None,
             raid_sight: None,
             waking: Default::default(),
+            deals: Vec::new(),
             unlocks: 0,
             told: None,
             old_machines: old_machines(None, None),
@@ -662,6 +716,7 @@ impl Guest {
             finds: vec![],
             mates_told: false,
             map_told: None,
+            skyline_told: vec![],
             gear: <_>::default(),
             pieces: vec![],
             calls: vec![],
@@ -743,6 +798,11 @@ impl Guest {
             let marks = t.marks.iter().map(|m| MarkSeen { id: m.id, x: m.x, z: m.z, kind: m.kind }).collect();
             (marks, t.found.iter().copied().collect())
         });
+        let tall = news.skyline(game);
+        if self.skyline_told != tall {
+            self.skyline_told = tall.to_vec();
+            out.push(ServerMessage::Skyline { list: self.skyline_told.clone() });
+        }
         let built = news.built(game, self.team).to_vec();
         let map = ServerMessage::TeamMap { marks, found, built };
         if self.map_told.as_ref() != Some(&map) {
@@ -760,7 +820,8 @@ impl Guest {
             .filter(|(_, p)| !p.put_away)
             .map(|(player, p)| {
                 let turn = p.input.turn;
-                Mate { player, name: p.name.clone(), x: p.pos.x, z: p.pos.z, turn }
+                let well = fights::well(world, player);
+                Mate { player, name: p.name.clone(), x: p.pos.x, z: p.pos.z, turn, well }
             })
             .collect();
         // One empty list more says that nobody is there any more.
@@ -845,6 +906,11 @@ impl Guest {
         if self.waking != waking {
             self.waking.clone_from(&waking);
             out.push(ServerMessage::Waking { bed: waking.0, beds: waking.1 });
+        }
+        let deals = deals_for(world, self.player);
+        if self.deals != deals {
+            self.deals.clone_from(&deals);
+            out.push(ServerMessage::Deals { list: deals });
         }
         out.extend(ServerMessage::answers(std::mem::take(&mut self.answers)));
         let events = news.events.iter().filter(|(to, event)| self.may_know(game, me, to, event));

@@ -34,21 +34,23 @@ mod times;
 mod view;
 mod voices;
 mod walker;
-mod why;
 mod work;
 
 pub use ff_animals::{Traits, DECK_MM};
 pub use ff_api::Guild;
 pub use ff_building::{Building, Built, Kind as BuiltKind, Shape};
 pub use ff_combat::{Shown, FINE};
-pub use ff_factory::{BeltView, Power, State as MachineState, View as MachineView, STRENGTHS};
+pub use ff_factory::{
+    Beginning, BeltView, Power, Signals, Stands, State as MachineState, Traces, View as MachineView, Why, STRENGTHS,
+};
 pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Run, Section, Setting, Unread,
 };
 pub use ff_protocol::{
-    ApprenticeSeen, BodyNews, CallSeen, DamSeen, DamTouch, Delivery, Doing, FindSeen, MarkSeen, MarketGood, MarketNews,
-    Mate, Moving, Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, RaidTaker, SignSeen, SignSold, SpiderSeen,
-    SwordDoing, TeamNews, TeamShare, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M,
+    ApprenticeSeen, Begins, BodyNews, BuiltAt, CallSeen, DamSeen, DamTouch, Delivery, Doing, FactoryOverview, FindSeen,
+    MarkSeen, MarketGood, MarketNews, Mate, Moving, Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, RaidTaker,
+    SignSeen, SignSold, SpiderSeen, Stopped, SwordDoing, TallSeen, TeamNews, TeamShare, VillageNews, WallStoreSeen,
+    WheelSeen, BUILT_SQUARE_M,
 };
 pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
@@ -75,11 +77,11 @@ use ff_terrain::{Flood, FloodRules, Map};
 use offline::Offline;
 use online::{Address, Online};
 use std::any::Any;
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use view::View;
-pub use why::{Beginning, Stands, Traces, Why};
 pub use work::Left;
 
 include!(concat!(env!("OUT_DIR"), "/files.rs"));
@@ -151,6 +153,9 @@ pub struct OwnWeapon {
 /// The item that looks like any key part in a machine and is none.
 pub(crate) const HOLLOW_HEART: &str = "hollow_heart";
 
+/// The overview of the factory is asked for no more often.
+const LOOK_OVER_US: u64 = 1_000_000;
+
 pub struct Client {
     view: View,
     source: Source,
@@ -162,6 +167,10 @@ pub struct Client {
     remark: Option<&'static str>,
     /// Where the player keeps blueprints, if anywhere.
     blueprints: Option<PathBuf>,
+    /// Somebody looks at the overview of the factory; and when the server was asked last, in microseconds
+    /// ago.
+    look_over: Cell<bool>,
+    looked_over_us: u64,
     /// See `keep`.
     theirs: Option<Arc<dyn Any + Send + Sync>>,
 }
@@ -224,6 +233,8 @@ impl Client {
             address: String::new(),
             remark: None,
             blueprints: None,
+            look_over: Cell::new(false),
+            looked_over_us: 0,
             theirs: None,
             ways: Ways::default(),
         }
@@ -261,7 +272,17 @@ impl Client {
         let view = View::new(content, land);
         let (place, address): (Address, _) = (address.parse()?, address.to_owned());
         let source = Source::Online(Box::new(Online::new(&view, place, name, team, token, code)?));
-        Ok(Self { view, source, address, remark: None, blueprints: None, theirs: None, ways: Ways::default() })
+        Ok(Self {
+            view,
+            source,
+            address,
+            remark: None,
+            blueprints: None,
+            look_over: Cell::new(false),
+            looked_over_us: 0,
+            theirs: None,
+            ways: Ways::default(),
+        })
     }
 
     /// Append a destination in gate order. Each pack must match a server `--round-map`. Without
@@ -469,6 +490,11 @@ impl Client {
     }
 
     /// The bedroll this player wakes beside, and all of the own team with their places.
+    /// The players of other teams at the same Market Hall, and what is laid out between them and this one.
+    pub fn deals(&self) -> &[ff_protocol::DealSeen] {
+        &self.view.deals
+    }
+
     pub fn waking(&self) -> &(Option<EntityId>, Vec<(EntityId, Pos)>) {
         &self.view.waking
     }
@@ -658,6 +684,11 @@ impl Client {
                 }
                 _ => {}
             }
+        }
+        self.looked_over_us = self.looked_over_us.saturating_add(microseconds);
+        if self.looked_over_us >= LOOK_OVER_US && self.look_over.take() {
+            self.looked_over_us = 0;
+            self.tell(&ClientMessage::LookOver {});
         }
         self.work(microseconds as f64 / 1e6);
         self.view.walker.part()
@@ -863,8 +894,18 @@ impl Client {
     /// What the player heals a wound with now, on which part of the body, and for how many seconds more.
     pub fn treating(&self) -> Option<(ItemId, u8, f64)> {
         let (item, part, until) = self.view.treating?;
+        Some((item, part, self.seconds_to(until)?))
+    }
+
+    /// Which mate the player treats now, with what, on which part of the body, and for how many seconds more.
+    pub fn nursing(&self) -> Option<(ff_api::PlayerId, ItemId, u8, f64)> {
+        let (mate, item, part, until) = self.view.nursing?;
+        Some((mate, item, part, self.seconds_to(until)?))
+    }
+
+    fn seconds_to(&self, step: u64) -> Option<f64> {
         let Source::Online(s) = &self.source else { return None };
-        Some((item, part, (until as f64 - s.shown_steps()).max(0.0) / ff_base::STEPS_PER_SECOND as f64))
+        Some((step as f64 - s.shown_steps()).max(0.0) / ff_base::STEPS_PER_SECOND as f64)
     }
 
     /// Horses and hand carts in sight. The one the player rides is where the player is.
@@ -999,6 +1040,7 @@ impl Client {
             AssignCart, CallHorse, DigCellar, Draw, DropItems, Equip, Fight, Forge, Heel, Mend, OfferTrade, Pocket,
             RobCart, RobStore, SetRoute, Sheathe, SteerSpider, TakeSpider, UseSkill,
         };
+        use PlayerCommand::{DealAgree, DealEnd, DealOffer};
         let needs_server = matches!(
             command,
             SetRoute { .. }
@@ -1012,6 +1054,9 @@ impl Client {
                 | DropItems { .. }
                 | UseSkill {}
                 | OfferTrade { .. }
+                | DealOffer { .. }
+                | DealAgree { .. }
+                | DealEnd { .. }
                 | RobCart { .. }
                 | RobStore { .. }
                 | Draw {}
@@ -1117,9 +1162,21 @@ impl Client {
         &self.view.mates
     }
 
+    /// The tall buildings of all teams, however far: only the kind and the place of each.
+    pub fn skyline(&self) -> &[TallSeen] {
+        &self.view.skyline
+    }
+
     /// Marks, found places and buildings of the own team.
     pub fn team_map(&self) -> &TeamMap {
         &self.view.team_map
+    }
+
+    /// How the whole factory of the team stood a moment ago, and asks the server for how it stands now.
+    /// `None` until the first answer.
+    pub fn overview(&self) -> Option<&FactoryOverview> {
+        self.look_over.set(true);
+        self.view.overview.as_ref()
     }
 
     /// Says a line to the own team. False without a server, or when it is empty or too long.
@@ -1258,6 +1315,11 @@ impl Client {
         self.source.factory(&self.view, entity)
     }
 
+    /// Why this stands still. `None` when it doesn't, or can't be seen.
+    pub fn why(&self, entity: EntityId, known: &mut Traces) -> Option<Why> {
+        self.factory(entity)?.0.why(self.content(), entity, known)
+    }
+
     /// The tick that is drawn, and the way from there to the next one, 0 to 1. Everything
     /// that is drawn of factories lies between these two.
     pub fn moment(&self) -> (u64, f32) {
@@ -1321,6 +1383,24 @@ impl Client {
     /// belongs to another team.
     pub fn machine(&self, entity: EntityId) -> Option<MachineView> {
         self.factory(entity)?.0.view(&self.view.content, entity)
+    }
+
+    /// What a lever, watcher or signal gate says, and what hangs on it. The same for whatever has a switch.
+    pub fn signals(&self, entity: EntityId) -> Option<Signals> {
+        self.factory(entity)?.0.signals(entity)
+    }
+
+    /// How far a signal rope reaches, in millimetres.
+    pub fn signal_reach(&self) -> u64 {
+        self.view.signal_reach()
+    }
+
+    /// Whether a new signal rope could lead from one to the other, wherever the player stands.
+    pub fn may_wire(&self, from: EntityId, to: EntityId) -> bool {
+        let (Some(site), content) = (self.view.site_of(from), &self.view.content) else { return false };
+        let reaches = self.view.building.apart(content, from, to).is_some_and(|far| far <= self.signal_reach());
+        let change = ff_api::SiteChange::Wire { from, to, on: true };
+        reaches && self.factory(from).is_some_and(|f| f.0.check(content, site, &change).is_ok())
     }
 
     /// What lies in all of these together. In a large factory that is much faster than to ask

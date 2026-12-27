@@ -122,7 +122,8 @@ enum {
     FF_TAKE_SPIDER = 102, /* entity (FfSpider.spider): stop it, take it apart, or put an own one into the bag */
     FF_LOOK = 58,         /* amount (as FfMe.look): how to look from now on */
     FF_TREAT = 60         /* id (item: a bandage and the like), amount (the part of the body: 0 head, chest, belly,
-                           * left arm, right arm, left leg, 6 right leg). A step, a blow or a drawn sword ends it */
+                           * left arm, right arm, left leg, 6 right leg). A step, a blow or a drawn sword ends it */,
+    FF_TREAT_MATE = 92    /* id (a wounded player of the own team close by): the server chooses the wound and the item */
 };
 
 /* What an exit of a sorter or splitter lets through. */
@@ -419,7 +420,9 @@ enum {
     FF_CALL_ANSWERED = 82, /* item; amount is 1 when the own team won the prize, else 0 */
     FF_CALL_OVER = 83,     /* item */
     FF_TREATING = 84,       /* item, amount (the part, as for FF_TREAT); number is 0 when it was broken off */
-    FF_TREATED = 85         /* item, amount (the part): it works and is used up */
+    FF_TREATED = 85,        /* item, amount (the part): it works and is used up */
+    FF_TREATING_MATE = 112  /* player (the other of the two), item, amount (the part); number is 1 when it begins,
+                             * 2 when it worked, 0 when it was broken off */
 };
 
 typedef struct FfNote {
@@ -876,7 +879,8 @@ enum {
     FF_SHAFT = 18, FF_GEARBOX = 19, FF_CART = 20, FF_RAIL = 21, FF_BOAT = 22, FF_MOUNT = 23, FF_HAND_CART = 24,
     FF_PIPE_CROSS = 25, FF_POST = 26, FF_CLUTCH = 27, FF_SKIFF = 28, FF_HOUND = 29,
     FF_STEAM_WAGON = 30, FF_AIRSHIP = 31,
-    FF_WALLS_AND_FLOORS = 32
+    FF_WALLS_AND_FLOORS = 32,
+    FF_SIGNAL_LEVER = 41, FF_SIGNAL_SENSOR = 42, FF_SIGNAL_GATE = 43
 };
 
 /* A machine, transport or structure. What doesn't apply is 0. */
@@ -1106,9 +1110,14 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_PICK_UP_SPIDER = 34, /* one of the own team, into the bag */
        FF_USE_PICK_FIND = 35, /* picks up a small find, or empties a chest of the land; FF_KEY_PLACE does too */
        FF_USE_TEACH = 36, /* a clockwork apprentice watches a round of work; FF_KEY_RAISE winds it */
-       FF_USE_LEARNT = 37, /* it has seen the whole round */
-       FF_USE_LEAD = 38, /* offers fodder to a sheep of a wild flock, which follows then */
-       FF_USE_TAME = 39 /* offers fodder to a wild horse, which is the team's then */ };
+       FF_USE_LEARNT = 37 /* it has seen the whole round */,
+       FF_USE_BANDAGE = 38, /* treats the wounded player of the own team who is looked at */
+       FF_USE_HEAVE = 39, /* everything is in it and it is heavy: one heave, with nobody's help so far */
+       FF_USE_HEAVE_BEAST = 40, /* a horse or hand cart pulls along */
+       FF_USE_HEAVE_CRANE = 41, /* the counterweight of a Raising Crane lifts along */
+       FF_USE_HEAVE_TOGETHER = 42 /* somebody of the team lifts along */,
+       FF_USE_LEAD = 43, /* offers fodder to a sheep of a wild flock, which follows then */
+       FF_USE_TAME = 44 /* offers fodder to a wild horse, which is the team's then */ };
 
 typedef struct FfHands {
     uint32_t size;

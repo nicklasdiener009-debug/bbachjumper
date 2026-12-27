@@ -48,6 +48,8 @@
 	"hint.off": "The {machine} is off. Switch it on ({k_interact}).",
 	"hint.runs": "The {machine} is working. Give it a moment.",
 	"hud.health": "{key}: treat wounds",
+	"hud.wound.have": "{wound}: {item} (you carry {n})",
+	"hud.wound.none": "{wound}: you need {item}",
 	"hud.up_again": "Up again in {n} s",
 	"fight.keys": "Left button strike · Middle thrust · Right guard · Move the mouse to pick the side · {k_jump} step aside · {k_weapon} put away",
 	"hud.expedition": "Expedition · {time} left",

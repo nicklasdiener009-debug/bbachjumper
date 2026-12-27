@@ -1,6 +1,9 @@
 {
 	"contract.title": "Trade contract",
-	"contract.none": "The wharf has no order for your team right now. At each bell it posts one to a team with a Market Hall.",
+	"contract.none": "The wharf's next order will lie here: what it wants, by when, and what it pays.",
+	"contract.how.1": "Have a Market Hall. The Stages page shows what unlocks it.",
+	"contract.how.2": "At each bell the wharf posts one order to a team with a Market Hall.",
+	"contract.how.3": "Stand at your Market Hall to take it, and hand the goods over there.",
 	"contract.pays": "Pays {n} coins",
 	"contract.part": "And a machine part",
 	"contract.drawing": "And a new drawing",

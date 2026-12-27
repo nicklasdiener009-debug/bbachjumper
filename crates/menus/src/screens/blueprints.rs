@@ -3,6 +3,8 @@
 
 use crate::kit::*;
 use crate::look::*;
+use crate::measured as m;
+use crate::screens::ground;
 use crate::screens::start::field;
 use crate::{Door, Next, Want};
 use egui::{pos2, vec2, Align2, Rect, Stroke, Ui};
@@ -62,14 +64,18 @@ impl Blueprints {
         let w = kit.window(ui, &kit.say("blueprints.title"), vec2(1080.0, 664.0));
         let mut next = if w.closed { Next::Close } else { Next::Stay };
         let mut room = w.room;
-        let left = cut_left(&mut room, 360.0);
-        let x = room.left() - 7.0;
-        ui.painter().vline(x, room.y_range(), Stroke::new(1.0, SOFT.gamma_multiply(0.3)));
-        room.min.x += 14.0;
         if let Some(text) = self.pasted.take() {
             let name = self.next_name(kit);
             next = Next::Wish(json!({"do": "blueprint_take", "text": text, "name": name}));
         }
+        if list(&self.about["entries"]).is_empty() && !self.about["hand"].is_object() {
+            self.none(ui, kit, keys, room, &mut next);
+            return next;
+        }
+        let left = cut_left(&mut room, 360.0);
+        let x = room.left() - 7.0;
+        ui.painter().vline(x, room.y_range(), Stroke::new(1.0, SOFT.gamma_multiply(0.3)));
+        room.min.x += 14.0;
         self.shelf(ui, kit, left, &mut next);
         if self.chosen == 0 {
             self.how(ui, kit, keys, room);
@@ -77,6 +83,29 @@ impl Blueprints {
             self.one(ui, kit, keys, room, &mut next);
         }
         next
+    }
+
+    /// Nothing saved and no copy in hand: how one gets here.
+    fn none(&mut self, ui: &mut Ui, kit: &Kit, keys: &BTreeMap<String, String>, room: Rect, next: &mut Next) {
+        let copy = keys.get("build_copy").map_or("V", String::as_str);
+        let steps = [1, 2, 3].map(|n| kit.words.with(&format!("blueprints.first.{n}"), &[("copy", copy)]));
+        let what = kit.say("blueprints.nothing");
+        let under = ground::nothing_yet(kit, ui.painter(), room, "machine.hearth", &what, &steps);
+        let can = yes(&self.about["keeps"]);
+        let button = Rect::from_min_size(under.min + vec2(52.0, 0.0), vec2(280.0, 50.0));
+        if m::main_button(ui, kit, button, &kit.say("blueprints.paste"), can).clicked() {
+            self.waiting = true;
+            *next = Next::Want(Want::Paste);
+        }
+        let wrong = if yes(&self.about["damaged"]) {
+            Some("blueprints.damaged")
+        } else {
+            (!can).then_some("blueprints.cannot_keep")
+        };
+        if let Some(key) = wrong {
+            let at = pos2(button.left(), button.bottom() + 12.0);
+            m::wrapped(ui.painter(), at, under.width() - 52.0, &kit.say(key), BODY, BAD, Weight::Medium, false);
+        }
     }
 
     fn next_name(&self, kit: &Kit) -> String {

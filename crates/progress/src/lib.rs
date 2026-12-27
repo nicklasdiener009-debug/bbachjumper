@@ -56,6 +56,8 @@ pub struct GreatClock {
     pub built: u8,
     /// Each team's part of all that was brought, in whole percent.
     pub shares: Vec<(TeamId, u8)>,
+    /// How many stages each team has completed, in the same order.
+    pub stages: Vec<(TeamId, u8)>,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -88,6 +90,7 @@ impl Progress {
         GreatClock {
             built: work.iter().map(|(_, (b, _))| *b).max().unwrap_or(0),
             shares: work.iter().map(|&(t, (_, w))| (t, share(w))).collect(),
+            stages: work.iter().map(|&(t, (b, _))| (t, b)).collect(),
         }
     }
 

@@ -60,6 +60,7 @@ Optional `loudness` (whole, at least 1): how far the machine is heard while it w
 | pipe | `litres_per_min` |
 | pump (in at the south, out at the north, force goes in at the west and on at the east) | `litres_per_min` from 60, `power_w`, `lift_cm`; the balance needs `pipe_push_cm` and `pump_suck_cm` |
 | pipe_cross (joins up to four pipes, either way) | nothing |
+| lever, sensor, gate (signals that switch machines; no ports) | nothing |
 | post (one belt in, one out; carries a line further) | `per_min` |
 | shaft, gearbox, clutch | `max_power_w` |
 | cart, rail, boat, mount (an animal that a player rides), hand_cart (a player pushes it) | `speed_cm_per_s` |
@@ -94,7 +95,7 @@ Optional `tasks`: the tasks of its lesson, at most 32, each a list of conditions
 
 **skills**: `id* number* name* description branch* stage*`, `needs` (an earlier skill of the same branch) and at least one of: `ability` (something new to do, one of `Ability` in `crates/content/src/types.rs`; its rules are code, its numbers balance), `by_hand` (recipes that such hands can make without a machine; nothing liquid) or a gain of the percentages of a trade, and no drawback. `branch` is `fighting farming building defending exploring`. `number` stands in saves and messages: never change or reuse one. How practice is counted and what a rank takes are the balance numbers `skill_*`.
 
-**treatments**: `id* seconds* life_pct* part_pct* most_pct* limbs all_parts`. `id*` is the item. After its seconds it gives back so much of a whole life and of the chosen part of the body, neither above `most_pct`. `limbs`: only for arms and legs; `all_parts`: for the whole body at once, not both.
+**treatments**: `id* seconds* life_pct* part_pct* most_pct* limbs all_parts stops sets_bone numbs_s`. `id*` is the item. After its seconds it gives back so much of a whole life and of the chosen part of the body, neither above `most_pct`. `limbs`: only for arms and legs; `all_parts`: for the whole body at once, not both. `stops`: 1 ends bleeding, 2 also heavy bleeding. `sets_bone`: puts a broken arm or leg in a splint. `numbs_s`: so many seconds no leg hurts.
 
 **guilds**: `id* name* change_cost* machines speed_pct force_pct free_run_every extra_run_every carry_pct belt_gap_pct hand hand_speed_pct`. `id` is `smiths`, `weavers`, `millwrights`, `carters` or `alchemists`. A guild only gains: percent of the same thing without it (`force_pct` for what generators give; `belt_gap_pct` below 100 packs belts closer, never below two ticks). Every `free_run_every` runs of its machines one takes nothing; every `extra_run_every` runs of a recipe with a by-product one gives its first product twice. `hand` lists what such a player makes `hand_speed_pct` as fast by hand. `change_cost` is what it takes out of the bag to change over from another guild.
 

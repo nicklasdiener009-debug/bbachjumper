@@ -236,7 +236,8 @@ FIELDS = {
         {"id": identifier, "name": text, "stage": identifier,
          "kind": one_of("belt", "lift", "splitter", "merger", "sorter", "pipe",
                         "pump", "shaft", "gearbox", "clutch", "cart", "rail", "boat", "mount", "hand_cart", "skiff",
-                        "pipe_cross", "post", "hound", "steam_wagon", "airship"),
+                        "pipe_cross", "post", "hound", "steam_wagon", "airship",
+                        "lever", "sensor", "gate"),
          "build_cost": stacks},
         {**COMMON_OPT, "description": text,
          "cost_per_cm": integer(1), "per_min": integer(1),
@@ -303,7 +304,8 @@ FIELDS = {
          **KNACK}),
     "treatments": record(
         {"id": identifier, "seconds": integer(1, 60), "life_pct": integer(0, 100), "part_pct": integer(0, 100),
-         "most_pct": integer(1, 100)}, {"limbs": boolean, "all_parts": boolean}),
+         "most_pct": integer(1, 100)},
+        {"limbs": boolean, "all_parts": boolean, "stops": integer(1, 2), "sets_bone": boolean, "numbs_s": integer(1, 600)}),
     "guilds": record(
         {"id": one_of("smiths", "weavers", "millwrights", "carters", "alchemists"), "name": text,
          "change_cost": stacks},

@@ -10,7 +10,7 @@ use crate::view::{
     AlarmKind, Animal, Cart, Note, Other, Outline, Parcel, Party, Rockfall, RoundNews, State, TeamMap, Vehicle, View,
 };
 use crate::voices::VoicePiece;
-use crate::walker::{fade, offset, Riding, Walker};
+use crate::walker::{fade, offset, Limp, Riding, Walker};
 use ff_animals::{Gait, Rules};
 use ff_api::{Box3, EntityId, Ground, PlayerCommand, PlayerId, SiteId, Stack, TeamId};
 use ff_base::{Pos, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
@@ -719,6 +719,12 @@ impl Online {
                             view.treating = (until > 0).then_some((item, part, until));
                         }
                         ff_api::Event::Treated { .. } => view.treating = None,
+                        ff_api::Event::TreatingMate { by, mate, item, part, until, .. } if view.player == Some(by) => {
+                            view.nursing = (until > 0).then_some((mate, item, part, until));
+                        }
+                        ff_api::Event::Raised { entity, sign: ff_api::RaiseSign::Heaved { help, .. }, .. } => {
+                            view.heaved = Some((entity, help));
+                        }
                         ff_api::Event::Falls { pos: top, to, rocks: true, seconds } => {
                             let begins = self.moment().0 + u64::from(seconds) * TICKS_PER_SECOND;
                             // long after they came to rest nobody sees them any more
@@ -808,10 +814,12 @@ impl Online {
                     self.fighter(view, your_move, you);
                 }
             }
-            ServerMessage::Health { life, parts, lies } => {
+            ServerMessage::Health { life, parts, lies, wounds, walk_pct, runs } => {
                 // the message always has all parts
                 let parts = parts.try_into().unwrap_or([life; ff_protocol::PARTS]);
-                view.health = Health { life, parts, lies_until: lies };
+                let wounds = wounds.try_into().unwrap_or_default();
+                view.health = Health { life, parts, lies_until: lies, wounds };
+                view.walker.limp = Limp { pct: walk_pct.into(), runs };
             }
             ServerMessage::Gear { gear } => {
                 view.gear = gear;
@@ -858,6 +866,7 @@ impl Online {
             ServerMessage::RaidReport { report } => view.raid_report = Some(report),
             ServerMessage::RaidSight { sight } => view.raid_sight = sight,
             ServerMessage::Waking { bed, beds } => view.waking = (bed, beds),
+            ServerMessage::Deals { list } => view.deals = list,
             ServerMessage::Doors { list } => list.into_iter().for_each(|(e, shut)| view.set_door(e, shut)),
             ServerMessage::Bodies { step, your_move, you, list } => {
                 if self.phase != Phase::Playing {
@@ -941,6 +950,15 @@ impl Online {
                 if view.outlines.len() > MOST_OUTLINES {
                     self.impossible(view);
                 }
+            }
+            ServerMessage::Overview { overview } => view.overview = Some(overview),
+            ServerMessage::Skyline { list } => {
+                let known =
+                    |t: &ff_protocol::TallSeen| view.content.machine(t.machine).is_some() && view.in_the_world(t.pos);
+                if !list.iter().all(known) {
+                    return self.impossible(view);
+                }
+                view.skyline = list;
             }
             ServerMessage::Drifts { list } => {
                 let known = |d: &ff_protocol::DriftSeen| {
@@ -1072,11 +1090,11 @@ impl Online {
         self.ahead.clear();
         self.then = None;
         self.fights.forget();
-        view.health = Health::default();
+        (view.health, view.walker.limp) = (Health::default(), Limp::default());
         view.gear = <_>::default();
         view.pieces.clear();
         // The server broke it off, and its word was lost with the line.
-        view.treating = None;
+        (view.treating, view.nursing) = (None, None);
         (view.party, view.round) = (None, None);
         view.empty_chests.clear();
         view.stand_again();
@@ -1084,6 +1102,9 @@ impl Online {
         view.forget_hidden();
         (view.raid_report, view.raid_sight) = (None, None);
         (view.waking, view.fell_by) = Default::default();
+        // The server sends these only when they differ from nothing.
+        view.deals.clear();
+        view.skyline.clear();
         self.times.start(step);
         self.heard_us = self.now_us;
         self.lost_abroad_us = None;
@@ -1101,6 +1122,7 @@ impl Online {
         view.parcels.clear();
         view.outlines.clear();
         view.drifts.clear();
+        view.overview = None;
         view.dams.clear();
         view.wheels.clear();
         view.apprentices.clear();
@@ -1180,7 +1202,7 @@ impl Online {
         // Walk again from there what the server hasn't seen yet.
         let mut again = Walker::at(you.pos);
         (again.motion, again.crawls) = (motion, crawls);
-        again.knack = view.walker.knack;
+        (again.knack, again.limp) = (view.walker.knack, view.walker.limp);
         again.riding = you.ride.zip(ride).map(|(r, (entity, gait))| {
             let pace = self.vehicles.get(&entity).map_or(100, |v| v.what.traits.0);
             let mut limits = self.rules.limits(&view.content, r.kind).paced(pace);
@@ -1219,7 +1241,7 @@ impl Online {
         }
         self.words.1 += 1;
         let mut again = Walker::default();
-        again.knack = view.walker.knack;
+        (again.knack, again.limp) = (view.walker.knack, view.walker.limp);
         for a in &mut self.ahead {
             let swing = with_sword(&a.input);
             self.fights.step(&mut again, (view.cleared(), &view.building), &swing, None);

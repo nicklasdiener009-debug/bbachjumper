@@ -13,6 +13,9 @@ const SLACK: f64 = 0.8;
 /// Metres walked in one full sway, left foot and right foot.
 const STRIDE: f64 = 3.1;
 
+/// How far a dizzy head leans and drifts, in radians and metres, and how fast it swings, in radians a second.
+const DIZZY: (f64, f64, f64) = (0.06, 0.05, 2.6);
+
 /// The body in this frame.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Step {
@@ -24,6 +27,8 @@ pub struct Step {
     pub aside: f64,
     /// Somebody who crouches has the eyes so much lower.
     pub low: f64,
+    /// A blow on the head makes everything swim.
+    pub dizzy: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -52,6 +57,11 @@ pub struct Eyes {
     stride: f64,
     pace: f64,
     push: f64,
+    /// How dizzy the head is, from 0 to 1, and where it is in its swing.
+    dizzy: f64,
+    swing: f64,
+    /// The lean that comes from walking alone.
+    lean: f64,
 }
 
 impl Default for Eyes {
@@ -73,6 +83,9 @@ impl Default for Eyes {
             stride: 0.0,
             pace: 0.0,
             push: 0.0,
+            dizzy: 0.0,
+            swing: 0.0,
+            lean: 0.0,
         }
     }
 }
@@ -140,7 +153,13 @@ impl Eyes {
         self.stride = (self.stride + pace * delta / STRIDE * TAU) % TAU;
         let size = (self.pace / 5.0).min(1.35) * self.motion;
         self.sway = [self.stride.sin() * 0.014 * size, (self.stride * 2.0).sin() * 0.02 * size];
-        self.tilt = toward(self.tilt, -step.aside / 5.0 * 0.7_f64.to_radians() * self.motion, eased);
+        self.lean = toward(self.lean, -step.aside / 5.0 * 0.7_f64.to_radians() * self.motion, eased);
+        self.dizzy = toward(self.dizzy, if step.dizzy { self.motion } else { 0.0 }, soft(3.0, delta));
+        // Two swings whose times don't fit together, so that the view never seems to run in a loop. Both come
+        // round after 5 turns of the first.
+        self.swing = (self.swing + DIZZY.2 * delta) % (TAU * 5.0);
+        self.tilt = self.lean + self.swing.sin() * DIZZY.0 * self.dizzy;
+        self.sway[0] += (self.swing * 0.6).sin() * DIZZY.1 * self.dizzy;
         self.haste = toward(self.haste, ((pace - 5.5) / 2.5).clamp(0.0, 1.0) * self.motion, soft(6.0, delta));
 
         // Down at once and back without swinging over.
@@ -156,7 +175,7 @@ mod tests {
     const FRAME: f64 = 1.0 / 60.0;
 
     fn walk(feet: f64) -> Step {
-        Step { feet, speed: [5.0, 0.0, 0.0], on_ground: true, aside: 0.0, low: 0.0 }
+        Step { feet, speed: [5.0, 0.0, 0.0], on_ground: true, ..Step::default() }
     }
 
     #[test]
@@ -183,7 +202,7 @@ mod tests {
         while feet > 0.0 {
             up -= 20.0 * FRAME;
             feet = f64::max(feet + up * FRAME, 0.0);
-            eyes.follow(Step { feet, speed: [0.0, up, 0.0], on_ground: false, aside: 0.0, low: 0.0 }, FRAME);
+            eyes.follow(Step { feet, speed: [0.0, up, 0.0], ..Step::default() }, FRAME);
         }
         let still = Step { on_ground: true, ..Step::default() };
         let heights: Vec<f64> = (0..90)
@@ -221,5 +240,22 @@ mod tests {
         }
         assert_eq!((eyes.sway, eyes.haste, eyes.jolt), ([0.0; 2], 0.0, 0.0));
         assert!(eyes.tilt.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_dizzy_head_sways_and_comes_to_rest() {
+        let most = |motion: f64| {
+            let mut eyes = Eyes { motion, ..Eyes::default() };
+            let mut most = 0.0_f64;
+            for _ in 0..240 {
+                eyes.follow(Step { on_ground: true, dizzy: true, ..Step::default() }, FRAME);
+                most = most.max(eyes.tilt.abs());
+            }
+            (0..240).for_each(|_| eyes.follow(Step { on_ground: true, ..Step::default() }, FRAME));
+            assert!(eyes.tilt.abs() < 1e-4 && eyes.sway[0].abs() < 1e-4, "{eyes:?}");
+            most
+        };
+        assert!((0.03..0.07).contains(&most(1.0)));
+        assert_eq!(most(0.0), 0.0, "whoever wants no movement of the view gets none");
     }
 }

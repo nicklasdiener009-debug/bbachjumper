@@ -124,6 +124,9 @@ wire_enum! {
         84 Treating { item: ItemId, part: u8, until: u64 },
         /// To the player alone: the treatment has worked.
         85 Treated { item: ItemId, part: u8 },
+        /// To both: `by` treats a player of their team until this step. 0: that is over, and it `worked` or was broken
+        /// off with nothing used up.
+        112 TreatingMate { by: PlayerId, mate: PlayerId, item: ItemId, part: u8, until: u64, worked: bool },
         /// To the raided team: raiders hold up one of its carts.
         73 CartRobbed { cart: EntityId, pos: Pos },
         /// A player's trip into a round is over: `out` alive, or else lost. Told only to them,
@@ -188,6 +191,8 @@ wire_enum! {
         108 Raised { entity: EntityId, pos: Pos, sign: RaiseSign },
         /// To a team: a clockwork hound of theirs.
         119 Hound { entity: EntityId, sign: HoundSign },
+        /// To one player: the trade with `with`, face to face. `sign` is one of `DEAL_ASKED`, `DEAL_STRUCK` and `DEAL_OFF`.
+        129 Deal { with: PlayerId, sign: u8 },
     }
 }
 
@@ -225,6 +230,23 @@ wire_enum! {
         3 Hammered { left: u8 },
         /// It stands, with the same id.
         4 Stands {},
+        /// Everything is in, it is heavy, and so much is left to heave.
+        5 Heaved { left: u8, help: Help },
+    }
+}
+
+wire_enum! {
+    /// What lifts along with whoever heaves something heavy.
+    #[derive(Copy)]
+    pub enum Help {
+        1 Nobody {},
+        /// A horse or a hand cart.
+        2 Beast {},
+        /// The counterweight of a Raising Crane.
+        3 Crane {},
+        4 Mate {},
+        /// A crane with somebody at it.
+        5 CraneAndMate {},
     }
 }
 

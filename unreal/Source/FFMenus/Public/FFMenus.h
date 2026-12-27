@@ -39,6 +39,9 @@ struct FFFMenusSettings
 	TMap<FString, FKey> Changeable;
 	/// Keys that do something fixed, so that no action can get them.
 	TArray<FKey> Taken;
+	/// The controller's button for each action that has one, "Hold+" before it when held with another.
+	/// Whoever fills it carries out OnPad and OnUsualKeys.
+	TMap<FString, FString> Pad;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusOpen, bool);
@@ -49,6 +52,7 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusSound, const FString&);
 using FFFChangedKeys = TMap<FString, FKey>;
 DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusKeys, const FFFChangedKeys&);
 DECLARE_MULTICAST_DELEGATE(FFFOnMenusUsualKeys);
+DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusPad, const TMap<FString, FString>&);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FFFOnMenusHold, const FString&, const FString&);
 
 /// The screens and the display during play. All of it is drawn in crates/menus.
@@ -103,8 +107,10 @@ public:
 	/// These actions, by their names in settings.key.*, got another key. Keep it and pass in what
 	/// is written on it with SetSettings.
 	FFFOnMenusKeys OnKeys;
-	/// Every action gets its first key back. Pass in the names afterwards too.
+	/// Every action gets its first key and button back. Pass them in afterwards too.
 	FFFOnMenusUsualKeys OnUsualKeys;
+	/// These actions got another button. Keep it and pass in what they have now with SetSettings.
+	FFFOnMenusPad OnPad;
 
 private:
 	void Hear(const FString& News);

@@ -5,7 +5,10 @@ use crate::view::{Outline, View, HAND_REACH_MM};
 use crate::work::Game;
 use crate::work::{section_of, Left, Work};
 use crate::{Client, Shape, Source};
-use ff_api::{Box3, BuildKind, DepositId, EntityId, Marked, PlayerCommand, Refusal, SignedOn, Stack, GATHER_REACH_MM};
+use ff_api::{
+    Box3, BuildKind, DepositId, EntityId, Help, Marked, PlayerCommand, PlayerId, Refusal, SignedOn, Stack,
+    GATHER_REACH_MM,
+};
 use ff_base::Pos;
 use ff_content::{Amounts, ItemId, MachineId, MachineKind, TransportId, TransportKind};
 use ff_hands::{
@@ -40,6 +43,8 @@ const BESIDE_MM: i32 = 200;
 const FARTHEST_MM: f64 = 100_000_000.0;
 /// While the key is held, each step of raising something comes so many seconds after the last.
 const NEXT_STEP: f64 = 0.3;
+/// A body that is looked at to treat its wounds. A little wider than it is.
+const MATE_MM: Pos = Pos::new(800, 1900, 800);
 /// Half the width of a parcel when looking at it.
 const PARCEL_MM: i32 = 500;
 /// The use key at a chest fetches enough for so many of the thing in hand, or for such a line.
@@ -151,6 +156,14 @@ pub enum Use {
     Teach,
     /// It has seen the whole round.
     Learnt,
+    /// Treat the wounded player of the own team who is looked at.
+    Bandage,
+    /// Everything is in it, and it is heavy: one heave.
+    Heave,
+    /// The same, and what pulled along at the last one: a horse or hand cart, a crane, somebody of the team.
+    HeaveBeast,
+    HeaveCrane,
+    HeaveTogether,
     /// Offer fodder to a sheep of a wild flock: it follows.
     Lead,
     /// Offer fodder to a wild horse: it is the team's.
@@ -462,7 +475,7 @@ impl Client {
         let mut felt = shown.felt;
         felt.retain(|f| match f {
             // The false part goes in instead of the screen opening.
-            Felt::Uses(_) if empty && matches!(would, Use::Decoy | Use::Dig | Use::WindGuard) => false,
+            Felt::Uses(_) if empty && matches!(would, Use::Decoy | Use::Bandage | Use::Dig | Use::WindGuard) => false,
             Felt::Uses(_) if matches!(would, Use::LetGo | Use::Catch | Use::TakeApart | Use::PickUpSpider) => false,
             // Another team's things have no screen: the wish went out above.
             Felt::Uses(entity) if self.view.building.get(*entity).is_some_and(|b| b.team != self.view.team) => false,
@@ -692,7 +705,8 @@ impl Client {
             None if walker.input.crouch && me.riding.is_none() => CROUCH_M,
             None => 0.0,
         };
-        let step = Step { feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low };
+        let dizzy = self.view.health.dizzy();
+        let step = Step { feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low, dizzy };
         let eyes = &mut self.view.hands.eyes;
         eyes.motion = if motion.is_finite() { motion.clamp(0.0, 1.0) } else { 1.0 };
         eyes.follow(step, if seconds.is_finite() { seconds.clamp(0.0, 1.0) } else { 0.0 });
@@ -752,10 +766,15 @@ fn outline_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<Hit>)
 /// What the use key does at an outline.
 fn raises(view: &View, outline: EntityId) -> Use {
     let whole = |o: &Outline| ff_building::still_missing(&view.content, &o.kind, &o.fitted).is_empty();
-    if view.outlines.get(&outline).is_some_and(whole) {
-        Use::Hammer
-    } else {
-        Use::Fit
+    let Some(o) = view.outlines.get(&outline).filter(|o| whole(o)) else { return Use::Fit };
+    if !view.is_heavy(&o.kind) {
+        return Use::Hammer;
+    }
+    match view.heaved.filter(|(entity, _)| *entity == outline).map(|(_, help)| help) {
+        None | Some(Help::Nobody {}) => Use::Heave,
+        Some(Help::Beast {}) => Use::HeaveBeast,
+        Some(Help::Crane {}) => Use::HeaveCrane,
+        Some(Help::Mate {} | Help::CraneAndMate {}) => Use::HeaveTogether,
     }
 }
 
@@ -829,8 +848,15 @@ fn used(
     if view.walker.riding.is_some_and(|r| r.seat.is_some()) {
         return (Use::GetOff, Some(PlayerCommand::Dismount {}));
     }
+    // Both hands are at a mate's wound.
+    if view.nursing.is_some() {
+        return (Use::Nothing, None);
+    }
     if let Some(found) = spider_at(view, eye, direction, look.hit.map(|h| h.distance)) {
         return found;
+    }
+    if let Some(mate) = wounded_at(view, eye, direction, look.hit.map(|h| h.distance)) {
+        return (Use::Bandage, Some(PlayerCommand::TreatMate { mate }));
     }
     if let Some(found) = animal_at(view, eye, direction, look.hit.map(|h| h.distance)) {
         return found;
@@ -1046,6 +1072,23 @@ fn bags_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> 
     let v = view.vehicle(entity)?;
     let near = ff_animals::body(v.pos).distance(view.walker.pos) <= HAND_REACH_MM;
     (v.luggage.is_some() && near).then_some(entity)
+}
+
+/// The wounded mate looked at and close enough, before what the look met, if there is anything in the bag for a wound.
+fn wounded_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<f64>) -> Option<PlayerId> {
+    let hurt = |player| view.mates.iter().any(|m| m.player == player && m.well < 100);
+    let reach = view.content.balance.get("treat_mate_mm").map_or(0, |mm| (*mm).max(0) as u64);
+    if view.walker.riding.is_some() || !view.carries_treatment() {
+        return None;
+    }
+    let (way, far) = (unit(direction), met.unwrap_or(REACH));
+    let near = view.others.iter().filter(|o| o.team == view.team && hurt(o.player)).filter_map(|o| {
+        let feet = Pos::new(o.feet[0] as i32, o.feet[1] as i32, o.feet[2] as i32);
+        let body = Box3::standing(feet, MATE_MM, 0);
+        let at = enters(body.low, body.high, eye, way, far)?;
+        view.walker.pos.within(feet, reach).then_some((at, o.player))
+    });
+    near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, mate)| mate)
 }
 
 /// The horse or cart looked at, the nearest one within reach of the eye.

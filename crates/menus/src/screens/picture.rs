@@ -1,13 +1,15 @@
 //! The graphics page: how large and how fine the picture is, and what it is allowed to cost. Like the
-//! settings it shows only what the engine passes in, and every change is said at once.
+//! settings it shows only what the engine passes in, and every change is said at once. A few words
+//! to choose from stand side by side; numbers and long lists stand on the amount rule.
 
 use crate::kit::*;
 use crate::look::*;
+use crate::measured as m;
 use crate::{fine, Next, Want};
-use egui::{pos2, vec2, Align2, Id, Key, Rect, Sense, Ui};
+use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Ui};
 use serde_json::{json, Map, Value};
 
-/// What can stand in a row that is turned from one to the next.
+/// What can be chosen in a row.
 enum Choice {
     /// Numbers with a text of their own each: this and ".<number>".
     Named(&'static [i64], &'static str),
@@ -70,7 +72,7 @@ pub fn has(values: &Map<String, Value>) -> bool {
 
 /// `open` is where it is kept that this page is open.
 pub fn show(ui: &mut Ui, kit: &Kit, values: &mut Map<String, Value>, open: Id) -> Next {
-    let w = kit.window(ui, &kit.say("settings.graphics"), vec2(1040.0, 690.0));
+    let w = kit.window(ui, &kit.say("settings.graphics"), vec2(1212.0, 690.0));
     let mut room = w.room;
     let mut foot = cut_bottom(&mut room, 38.0);
     let back = cut_left(&mut foot, 96.0);
@@ -169,33 +171,85 @@ fn turn(ui: &mut Ui, kit: &Kit, row: &Row, given: Option<&Value>, now: &mut Valu
         ui.memory_mut(|m| m.set_focus_lock_filter(whole.id, arrows));
         step = ui.input(|i| i.num_presses(Key::ArrowRight) as i64 - i.num_presses(Key::ArrowLeft) as i64);
     }
-    let field = Rect::from_min_max(pos2(on.right() - 236.0, on.top() + 2.0), on.max - vec2(0.0, 2.0));
-    let ink = if near { fine::OPEN } else { TEXT };
-    kit.write(ui.painter(), on.left_center(), Align2::LEFT_CENTER, &words, BODY, ink, Weight::Regular);
-    for (way, can) in [(-1i64, here > 0), (1, here + 1 < all.len())] {
-        let x = if way < 0 { field.left() } else { field.right() - 34.0 };
-        let place = Rect::from_min_size(pos2(x, field.top()), vec2(34.0, field.height()));
-        let sense = if can { Sense::click() } else { Sense::hover() };
-        let r = ui.interact(place, whole.id.with(way), sense);
-        let colour = match (can, r.hovered() || r.has_focus()) {
-            (false, _) => SOFT.gamma_multiply(0.4),
-            (_, true) => fine::OPEN,
-            _ => GOLD,
-        };
-        let tip = place.center() + vec2(4.0 * way as f32, 0.0);
-        let back = -8.0 * way as f32;
-        let points = vec![tip, tip + vec2(back, -6.5), tip + vec2(back, 6.5)];
-        ui.painter().add(egui::Shape::convex_polygon(points, colour, egui::Stroke::NONE));
-        let way_words = kit.say(if way < 0 { "settings.less" } else { "settings.more" });
-        kit.speak(&r, &format!("{words}: {way_words}"), can);
-        if r.clicked() {
-            step += way;
+    let field = Rect::from_min_max(pos2(on.left() + 200.0, on.top()), on.max);
+    let ink = if near { m::BONE } else { m::DIM };
+    let name_at = on.left_center();
+    kit.write(ui.painter(), name_at, Align2::LEFT_CENTER, &words, BODY, ink, Weight::Regular);
+    let Some((_, label)) = all.get(here) else { return false };
+    // Numbers and long lists stand on the amount rule; a few words stand side by side.
+    // Device names are too long for either: they are turned through, between the two signs.
+    let device = matches!(choice, Choice::Given(""));
+    let few = !device && !matches!(choice, Choice::Counted(..)) && all.len() <= 4;
+    let mut to = here as i64 + step;
+    if few {
+        let mut x = field.left();
+        for (i, (_, said)) in all.iter().enumerate() {
+            let galley = ui.painter().layout_no_wrap(said.clone(), Weight::Medium.font(SMALL), Color32::PLACEHOLDER);
+            let place = Rect::from_min_size(pos2(x, field.center().y - galley.size().y / 2.0 + 2.0), galley.size());
+            x = place.right() + 18.0;
+            let r = ui.interact(place.expand2(vec2(6.0, 6.0)), whole.id.with(i), Sense::CLICK);
+            let ink = if i == here || r.hovered() { m::BONE } else { m::FAINT };
+            let p = ui.painter();
+            p.galley_with_override_text_color(place.min, galley, ink);
+            let under = place.bottom() + 2.0;
+            let (from, end) = (pos2(place.left(), under), pos2(place.right(), under));
+            if i == here {
+                m::chalk(kit, p, from, end, m::STROKE, 1.0);
+            } else if r.hovered() {
+                m::line(p, from, end, 1.0, m::faded(m::BONE, 0.7), false);
+            }
+            kit.speak(&r, &format!("{words}: {said}"), true);
+            if r.clicked() {
+                to = i as i64;
+            }
+        }
+    } else {
+        let last = all.len().saturating_sub(1).max(1);
+        for (way, sign, can) in [(-1i64, "\u{2212}", here > 0), (1, "+", here + 1 < all.len())] {
+            let x = match (device, way < 0) {
+                (false, true) => field.left(),
+                (false, false) => field.left() + 196.0,
+                (true, true) => on.right() - 260.0,
+                (true, false) => on.right() - 28.0,
+            };
+            let place = Rect::from_min_size(pos2(x, field.top()), vec2(28.0, field.height()));
+            let sense = if can { Sense::click() } else { Sense::hover() };
+            let r = ui.interact(place, whole.id.with(way), sense);
+            let colour = match (can, r.hovered() || r.has_focus()) {
+                (false, _) => m::faded(m::OFF, 0.6),
+                (_, true) => fine::OPEN,
+                _ => m::DIM,
+            };
+            kit.write(ui.painter(), place.center(), Align2::CENTER_CENTER, sign, BIG, colour, Weight::Regular);
+            let way_words = kit.say(if way < 0 { "settings.less" } else { "settings.more" });
+            kit.speak(&r, &format!("{words}: {way_words}"), can);
+            if r.clicked() {
+                to += way;
+            }
+        }
+        if device {
+            let at = pos2(on.right() - 130.0, on.center().y);
+            kit.write(ui.painter(), at, Align2::CENTER_CENTER, label, BODY, HEAD, Weight::Bold);
+        } else {
+            let track =
+                Rect::from_min_max(pos2(field.left() + 34.0, field.top()), pos2(field.left() + 190.0, field.bottom()));
+            let r = ui.interact(track, whole.id.with("rule"), Sense::click_and_drag());
+            if let Some(at) = r.interact_pointer_pos().filter(|_| r.is_pointer_button_down_on()) {
+                let part = ((at.x - track.left()) / track.width()).clamp(0.0, 1.0);
+                to = (part * last as f32).round() as i64;
+            }
+            let p = ui.painter();
+            let from = pos2(track.left(), track.center().y + 4.0);
+            let end = from + vec2(track.width() * here as f32 / last as f32, 0.0);
+            m::rule(p, from, track.width(), last.min(20), 5.0, if r.hovered() { 0.8 } else { 0.5 }, false);
+            m::chalk(kit, p, from, end, m::STROKE, 1.0);
+            let at = pos2(field.left() + 236.0, field.center().y);
+            kit.write(ui.painter(), at, Align2::LEFT_CENTER, label, BODY, HEAD, Weight::Bold);
+            kit.speak(&r, &words, true);
         }
     }
-    let Some((_, label)) = all.get(here) else { return false };
-    kit.write(ui.painter(), field.center(), Align2::CENTER_CENTER, label, BODY, HEAD, Weight::Bold);
     kit.speak(&whole, &format!("{words} {label}"), true);
-    let to = (here as i64 + step).clamp(0, all.len() as i64 - 1) as usize;
+    let to = to.clamp(0, all.len() as i64 - 1) as usize;
     if to != here {
         *now = all[to].0.clone();
     }
@@ -241,11 +295,7 @@ impl Counter {
         } else {
             screen.left_top() + vec2(8.0, 6.0)
         };
-        p.rect_filled(
-            Rect::from_min_size(at, galley.size() + vec2(12.0, 4.0)),
-            4.0,
-            egui::Color32::from_black_alpha(150),
-        );
+        p.rect_filled(Rect::from_min_size(at, galley.size() + vec2(12.0, 4.0)), 4.0, Color32::from_black_alpha(150));
         p.galley(at + vec2(6.0, 3.0), galley, TEXT);
     }
 }
