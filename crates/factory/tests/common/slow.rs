@@ -51,6 +51,7 @@ struct Node {
     aid: Aid,
     /// What a Mill Dam leaves a water wheel of its river, in percent.
     water: u8,
+    muffled: bool,
     bed: Bed,
     beside: BTreeSet<EntityId>,
     feeds: Vec<Feed>,
@@ -529,6 +530,10 @@ impl Slow {
             speed = (speed * part.speed_pct / 100).max(1);
             power = (power * part.power_pct).div_ceil(100);
         }
+        // A muffled engine gives less force at the same fuel: see where its force is summed.
+        if n.muffled && m.kind != MachineKind::Generator {
+            speed = (speed * self.number("muffle_speed_pct") as u32).div_ceil(100);
+        }
         if m.id == "seed_field" {
             speed = (speed * self.grows(n)).div_ceil(100);
         }
@@ -672,11 +677,9 @@ impl Slow {
         let plain = u64::from((m.generates_w * self.percent(n).0).div_ceil(100) * force).div_ceil(100);
         let plain = (plain * (100 + u64::from(n.aid.speed))).div_ceil(100);
         let force = self.working_parts(n).into_iter().fold(plain, |w, p| (w * u64::from(p.output_pct)).div_ceil(100));
-        if m.source == Some(Source::Water) {
-            (force * u64::from(n.water)).div_ceil(100)
-        } else {
-            force
-        }
+        let force = if m.source == Some(Source::Water) { (force * u64::from(n.water)).div_ceil(100) } else { force };
+        let quiet = if n.muffled { self.number("muffle_speed_pct") as u64 } else { 100 };
+        (force * quiet).div_ceil(100)
     }
 
     /// What a new grade or new parts make of the setting and of the count of runs.
@@ -1903,6 +1906,11 @@ impl Slow {
                 let turned = self.machine(n).is_some_and(|m| m.source == Some(Source::Water));
                 turned && n.water != *percent && *percent <= 200
             }
+            SiteChange::Muffle { entity, on } => {
+                let Some(n) = self.nodes.get(entity) else { return false };
+                let works = self.machine(n).is_some_and(|m| m.loudness > 0 && m.kind != MachineKind::Storage);
+                works && n.muffled != *on
+            }
             SiteChange::SetPart { entity, slot, item } => {
                 let Some(n) = self.nodes.get(entity) else { return false };
                 let Some(m) = self.machine(n) else { return false };
@@ -2060,6 +2068,7 @@ impl Slow {
                         extras: n.extras,
                         aid: n.aid,
                         water: n.water,
+                        muffled: n.muffled,
                         bed: n.bed,
                         beside: n.beside,
                         feeds: n.feeds,
@@ -2256,6 +2265,7 @@ impl Slow {
                 self.worked.remove(&entity);
                 let mut n = self.nodes[&entity].clone();
                 (n.machine, n.tier, n.part, n.runs, n.left, n.blocked) = (Some(kind), 0, false, 0, None, false);
+                n.muffled = false;
                 for (slot, item) in n.parts.iter_mut().enumerate() {
                     let stays = item.and_then(|i| self.content.part(i)).is_some_and(|p| {
                         usize::from(p.slot) == slot.min(3) && p.fits.iter().any(|f| f.0 == kind && f.1 == 0)
@@ -2298,6 +2308,10 @@ impl Slow {
             }
             SiteChange::Aid { entity, speed, force } => {
                 self.nodes.get_mut(&entity).unwrap().aid = Aid { speed, force };
+                self.refit(entity);
+            }
+            SiteChange::Muffle { entity, on } => {
+                self.nodes.get_mut(&entity).unwrap().muffled = on;
                 self.refit(entity);
             }
             SiteChange::SetPart { entity, slot, item } => {
@@ -2507,6 +2521,7 @@ impl Slow {
             parts: n.parts,
             guild: n.guild,
             aid: n.aid,
+            muffled: n.muffled,
             fastest: self.fastest(n),
             watts,
             state,

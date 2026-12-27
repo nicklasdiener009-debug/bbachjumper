@@ -44,6 +44,7 @@ mod market;
 mod marks;
 mod mines;
 mod mounts;
+mod noise;
 mod orders;
 mod parcels;
 mod raid_sight;
@@ -85,6 +86,7 @@ pub use gear::Piece;
 pub use guards::Kind as GuardKind;
 pub use guests::{Guest, Guests};
 pub use market::{MarketGood, MarketView};
+pub use noise::{Noisy, MOST_HEARD};
 pub use parcels::Parcel;
 pub use raid_sight::{RaidAttack, RaidSight, MOST_WALLS as MOST_DAMAGED_WALLS};
 pub use raiders::{Match, Raiders};
@@ -152,6 +154,8 @@ pub struct World {
     dams: dams::Dams,
     /// Which water the dams and wheels stand in. Not part of the state.
     waters: dams::Waters,
+    /// How loud each site is, and what its team has been told of it.
+    noises: noise::Noises,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
@@ -265,6 +269,7 @@ impl World {
             drifts: vec![],
             dams: Default::default(),
             waters: Default::default(),
+            noises: Default::default(),
             balance: BTreeMap::new(),
             left: BTreeMap::new(),
             events: vec![],
@@ -375,6 +380,7 @@ impl World {
             self.tick_orders();
             self.tick_villages();
             self.tick_keepsakes();
+            self.listen();
             self.watch_sites();
             self.learn();
             self.tick_raids();

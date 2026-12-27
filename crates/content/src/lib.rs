@@ -8,6 +8,7 @@
 mod caches;
 mod load;
 mod loot;
+mod noise;
 mod season;
 mod types;
 

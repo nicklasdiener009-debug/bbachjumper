@@ -11,6 +11,8 @@
 	"news.stage": "New stage: {name}",
 	"news.finished": "The Great Clock is finished. You have built all five stages.",
 	"news.foal": "A foal was born in your stud fold",
+	"news.heard": "Your factory is heard {n} m off. Wool and grease muffle it",
+	"news.heard_further": "Your factory is now heard {n} m off",
 	"news.signed_up": "Raid at {hour}: {n} of {of} agreed",
 	"news.raid_on": "The raid at {hour} is on",
 	"news.too_few": "Too few for the raid at {hour}",
