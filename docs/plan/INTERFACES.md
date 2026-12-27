@@ -91,6 +91,7 @@ First message each way, never changed in any version: `magic "FFNW", protocol u1
 | client | Emote (12) | reliable | a gesture, counted from 1 as in `EMOTES`, 0 ends it. It counts with the lines of chat. Whoever sees the body learns of it as `Doing` 16 and on, with the tick it began; work of the hands goes first, and pointing (11) shows as one, too |
 | client | Voice (13) | lossy | 40 ms of the own voice as Opus, at most 160 bytes, numbered; empty when they stop. 30 a second and 40 at once, the rest is dropped. In no log and no save |
 | client | Hears (14) | reliable | whose voices to send: the own team, and others nearby. Until it comes only the own team |
+| client | Holds (16) | reliable | the tool that waits in the hand from now on, an item number. Ignored when it is no tool or not in the bag. No command: it changes nothing in the world, only what others see. In no log and no save |
 | server | Answers | reliable | command number, step at which it was carried out, done, refusal, or "forgotten" for a number too old to be known |
 | server | SiteSnapshot | reliable, in parts | full state of one site at a tick |
 | server | SiteChanges | reliable | what was really changed in a mirrored site from outside, each with its tick |

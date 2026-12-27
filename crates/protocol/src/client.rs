@@ -3,6 +3,7 @@ use crate::kinds::{messages, rising, split, HEAD};
 use crate::{JoinCode, Swing, LARGEST_LOSSY, LONGEST_NAME_BYTES, MOST_POINTS};
 use ff_api::{Axis, PlayerCommand, SiteId, TeamId};
 use ff_base::{wire_struct, Bad, Pos, Reader, StateHash, Wire};
+use ff_content::ItemId;
 
 /// Commands in one message.
 pub const MOST_COMMANDS: usize = 64;
@@ -69,6 +70,9 @@ messages! {
         /// "How does our factory stand?" The answer is `Overview`, a moment later. Asked again and again while
         /// that page is open.
         15 LookOver {} Reliable 1;
+        /// This tool waits in the hand from now on, chosen from a quick slot. The server takes it only if it is one and
+        /// lies in the bag. It is no part of the world, as `Emote`: gathering still takes the tool that fits.
+        16 Holds { tool: ItemId } Reliable 8;
     }
 }
 
@@ -173,6 +177,7 @@ impl ClientMessage {
             | Self::Ask {}
             | Self::LookOver {}
             | Self::Hears { .. }
+            | Self::Holds { .. }
             | Self::Ready { .. } => true,
         }
     }

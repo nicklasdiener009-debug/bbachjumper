@@ -540,6 +540,8 @@ pub struct Game {
     /// What the player has eaten or drunk, with the minutes it still lasts.
     pub fed: Vec<(String, u32)>,
     pub treatments: Vec<Treatment>,
+    /// The tool that waits in the hand.
+    pub tool: Option<String>,
     /// What the player fights with and wears: as `ff_api::GearCode` has it.
     pub gear: [u32; 5],
     /// What there is of every good that gear is put on from.
