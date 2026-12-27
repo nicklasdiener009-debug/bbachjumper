@@ -1254,7 +1254,10 @@ impl Guest {
         let all = game.world.apprentice_views();
         let seen = |a: &ApprenticeView| {
             let ours = a.team == self.team;
-            (ours || self.sees(me, a.team, a.from, 0) || self.sees(me, a.team, a.to, 0)).then(|| ApprenticeSeen {
+            if !ours && !self.sees(me, a.team, a.from, 0) && !self.sees(me, a.team, a.to, 0) {
+                return None;
+            }
+            Some(ApprenticeSeen {
                 stand: a.stand,
                 team: a.team,
                 from: a.from,

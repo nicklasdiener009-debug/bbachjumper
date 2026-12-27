@@ -9,8 +9,8 @@
 //! and to film. Its walking, building and machines are the real ones; its bag never gets
 //! empty and nothing is locked.
 
-#[doc(hidden)]
 mod apprentices;
+#[doc(hidden)]
 pub mod c;
 mod catalogue;
 mod doings;
