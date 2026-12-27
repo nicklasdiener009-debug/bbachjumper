@@ -906,6 +906,11 @@ impl Client {
         number(&format!("fight_{name}_radius_mm"), 2000) * deep / 100
     }
 
+    /// Food and water, 0 to 100.
+    pub fn needs(&self) -> (u8, u8) {
+        self.view.needs
+    }
+
     pub fn health(&self) -> &Health {
         &self.view.health
     }
@@ -1243,6 +1248,33 @@ impl Client {
     /// Shows a gesture to all around: one of `EMOTES`, counted from 1, or 0 to end it.
     pub fn emote(&mut self, kind: u8) -> bool {
         self.tell(&ClientMessage::Emote { kind })
+    }
+
+    /// Takes this tool out of the bag into the hand, where it waits. False when it is none or isn't carried, and while
+    /// the line is being made: the server ends a line that says this before the player is in.
+    pub fn hold_tool(&mut self, tool: ItemId) -> bool {
+        if matches!(self.source, Source::Online(_)) && self.state() != &State::Playing {
+            return false;
+        }
+        let bag = self.view.slots.iter().flatten().map(|s| s.item);
+        if self.view.content.tool_at_hand(Some(tool), bag) != Some(tool) {
+            return false;
+        }
+        self.hold(None);
+        self.view.hands.tool = Some(tool);
+        // The blow or the work before was done with another one.
+        self.view.hands.swung = None;
+        if matches!(self.view.does.doing, Doing::Gathering {} | Doing::Swinging {}) {
+            self.view.does.in_hand = Some(tool);
+        }
+        self.tell(&ClientMessage::Holds { tool });
+        true
+    }
+
+    /// The tool that waits in the hand, as far as nothing to build is in it.
+    pub fn tool_in_hand(&self) -> Option<ItemId> {
+        let bag = self.view.slots.iter().flatten().map(|s| s.item);
+        self.view.content.tool_at_hand(self.view.hands.tool, bag).filter(|_| self.view.hands.grip.choice().is_none())
     }
 
     /// Sends 40 ms of the own voice, or that it ended if `sound` is empty. Lost while the line is down.

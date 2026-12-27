@@ -182,6 +182,10 @@ wire_enum! {
         132 Coaxed { by: PlayerId, kind: u8, pos: Pos },
         /// A team has called a storm, or else an early night, over the whole world. It begins in so many seconds.
         133 HourTurned { by: TeamId, storm: bool, seconds: u8 },
+        /// To a player: a Trencher Table has served them this.
+        134 Served { item: ItemId },
+        /// To a player: they are getting thirsty (`drink`) or hungry, or have nothing left at all (`empty`).
+        135 Needy { drink: bool, empty: bool },
         /// To a team: what happens where it works a vein with fire, or looks for its heart.
         104 Vein { entity: EntityId, sign: VeinSign },
         /// About a Mill Dam: to its team, and to a team it takes water from or that breaks it. `owner` is whose

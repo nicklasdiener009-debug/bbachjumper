@@ -129,6 +129,37 @@ impl Player {
         self.rest();
     }
 
+    fn right_click(&mut self, words: &str) {
+        let pos = self.menus.place_of(words).unwrap_or_else(|| panic!("nothing says {words}")).center();
+        self.frame(vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            let (button, modifiers) = (PointerButton::Secondary, Default::default());
+            self.frame(vec![Event::PointerButton { pos, button, pressed, modifiers }]);
+        }
+        self.rest();
+    }
+
+    /// Drags what says `words` onto a place.
+    fn drag(&mut self, words: &str, to: Pos2) {
+        let from = self.menus.place_of(words).unwrap_or_else(|| panic!("nothing says {words}")).center();
+        self.mouse(from, true);
+        self.frame(vec![Event::PointerMoved(from.lerp(to, 0.5))]);
+        self.mouse(to, false);
+        self.rest();
+    }
+
+    fn key(&mut self, key: Key) {
+        for pressed in [true, false] {
+            let modifiers = Default::default();
+            self.frame(vec![Event::Key { key, physical_key: None, pressed, repeat: false, modifiers }]);
+        }
+        self.rest();
+    }
+
+    fn slot(&self, n: usize) -> Pos2 {
+        self.menus.place_of(&format!("quick {n}")).unwrap().center()
+    }
+
     /// Takes the piece out at this part of white heat, strikes five times, each this many seconds after the beat, and
     /// waits until it has been shown.
     fn smith(&mut self, heat: f64, late: f64) {
@@ -163,7 +194,6 @@ fn a_building_comes_from_the_menu_into_the_hands() {
     let mut p = Player::new();
     p.open(Screen::Build);
     p.click("Farmstead");
-    p.click("Build it");
     assert_eq!(p.wants(), vec![Want::Hold { kind: "machine".into(), id: "farmstead".into() }]);
     assert!(!p.menus.is_open());
 }
@@ -209,7 +239,8 @@ fn what_is_too_dear_stays_in_the_menu() {
     let mut p = Player::new();
     p.open(Screen::Build);
     p.click("Forester's Lodge");
-    assert!(p.menus.place_of("Build it").is_none(), "its button is off");
+    assert!(p.menus.is_open());
+    assert_eq!(p.wants(), vec![]);
     p.frame(vec![Event::Key {
         key: Key::Enter,
         physical_key: None,
@@ -225,8 +256,7 @@ fn what_is_too_dear_stays_in_the_menu() {
 fn the_search_finds_a_building_by_what_it_makes() {
     let mut p = Player::new();
     p.open(Screen::Build);
-    p.mouse(pos2(220.0, 170.0), true);
-    p.mouse(pos2(220.0, 170.0), false);
+    p.click("Search by name or product");
     p.frame(vec![Event::Text("steel bar".into())]);
     p.rest();
     assert!(p.menus.place_of("Crucible Furnace").is_some());
@@ -350,6 +380,19 @@ fn a_chest_gives_and_takes() {
     assert_eq!(p.carries("rope"), rope + 41.0);
     p.click("bag.bag Laid Rope");
     assert_eq!(p.carries("rope"), 0.0, "what lies in two stacks goes in two presses, or was one");
+}
+
+#[test]
+fn goods_are_dragged_between_the_chest_and_the_bag() {
+    let mut p = Player::new();
+    p.open(Screen::Chest(126));
+    let rope = p.carries("rope");
+    let bag = p.menus.place_of("bag.bag Plank").unwrap().center();
+    p.drag("bag.inside Laid Rope", bag);
+    assert_eq!(p.carries("rope"), rope + 41.0);
+    let chest = p.menus.place_of("bag.inside Plank").unwrap().center();
+    p.drag("bag.bag Laid Rope", chest);
+    assert_eq!(p.carries("rope"), 0.0);
 }
 
 #[test]
@@ -1460,18 +1503,21 @@ fn the_list_of_a_thing_takes_the_keyboard_and_closes_by_itself() {
         }
         p.rest();
     };
+    // A press only looks at it; the right button has the list.
     p.click("bag.carry Plank");
+    assert!(p.menus.place_of("Show what it makes").is_none());
+    p.right_click("bag.carry Plank");
     assert!(p.menus.place_of("Show what it makes").is_some());
     // Escape closes the list only.
     key(&mut p, Key::Escape);
     assert!(p.menus.place_of("Show what it makes").is_none() && p.menus.is_open());
     // The first entry has the keyboard: it makes something from the thing.
-    p.click("bag.carry Plank");
+    p.right_click("bag.carry Plank");
     key(&mut p, Key::Enter);
     assert!(p.menus.place_of("Back to the bag").is_some(), "at the recipe");
     // A press beside the list closes it.
     p.click("Back to the bag");
-    p.click("bag.carry Plank");
+    p.right_click("bag.carry Plank");
     p.mouse(pos2(640.0, 60.0), true);
     p.mouse(pos2(640.0, 60.0), false);
     p.rest();
@@ -1605,4 +1651,177 @@ fn closing_the_window_asks_once() {
     assert!(!p.menus.ask_leave(&p.door));
     p.click("Yes, leave");
     assert_eq!(p.wants(), vec![Want::Leave]);
+}
+
+#[test]
+fn one_screen_has_everything_that_is_made_by_hand() {
+    let mut p = Player::new();
+    // From the bag, and from a bench.
+    p.open(Screen::Bag);
+    p.click("Craft things");
+    assert!(p.menus.place_of("Can make now").is_some());
+    p.open(Screen::Machine(127));
+    p.click("All recipes");
+    assert!(p.menus.place_of("Can make now").is_some());
+    // What was searched for stays alone in the list, and a kind narrows it.
+    let at = p.menus.place_of("Weapons and armour").expect("the way to what is forged");
+    assert!(at.width() > 0.0);
+    assert!(p.menus.place_of("Oak Peg").is_some());
+    p.click("Search");
+    p.frame(vec![Event::Text("charc".into())]);
+    p.rest();
+    assert!(p.menus.place_of("Charcoal").is_some());
+    assert!(p.menus.place_of("Oak Peg").is_none(), "the search hides the rest");
+    p.click("Weapons and armour");
+    assert!(p.menus.place_of("Longsword").is_some());
+}
+
+#[test]
+fn a_bench_recipe_is_made_only_where_its_bench_is_near() {
+    for near in [false, true] {
+        let mut p = Player::new();
+        let mut bag = p.door.ask(&json!({"ask": "bag"}));
+        let all = bag["by_hand"].as_array_mut().unwrap();
+        all.retain(|r| r["recipe"] == "peg");
+        all[0]["near"] = json!(near);
+        p.door.1.insert("bag", bag);
+        p.open(Screen::Craft);
+        assert_eq!(p.menus.place_of("Make ").is_some(), near);
+    }
+}
+
+#[test]
+fn what_is_under_work_shows_with_the_menus_closed_and_the_queue_has_an_end() {
+    let mut p = Player::new();
+    let empty = {
+        p.rest();
+        p.frame(vec![])
+    };
+    p.open(Screen::Machine(127));
+    p.click("Oak Peg");
+    for _ in 0..10 {
+        p.click("Make 8");
+    }
+    assert!(p.menus.place_of("The queue is full").is_none(), "a full queue can't be pressed");
+    assert!(p.menus.place_of("Make 8").is_none());
+    p.menus.close();
+    p.rest();
+    assert!(p.frame(vec![]) > empty, "the work is shown during play");
+}
+
+#[test]
+fn food_and_water_stand_beside_the_life_only_when_told() {
+    let painted = |body: Value| {
+        let mut p = Player::new();
+        p.door.1.insert("body", body);
+        p.rest();
+        p.frame(vec![])
+    };
+    let mut body = Player::new().door.ask(&json!({"ask": "body"}));
+    let without = painted(body.clone());
+    assert!(without > 0, "the line of life is always there");
+    (body["food"], body["water"]) = (json!(60), json!(10));
+    assert!(painted(body) > without);
+}
+
+/// A tool, a weapon and a building are dragged onto numbers, changed about and taken off again.
+#[test]
+fn things_are_dragged_onto_the_numbers() {
+    let mut p = Player::new();
+    p.menus.play.slots = vec![Default::default(); 10];
+    p.door.0.game.bag.push(serde_json::from_value(json!({"item": "stone_axe", "amount": 1})).unwrap());
+    let put = |slot, kind: &str, id: &str| Want::Slot { slot, kind: kind.into(), id: id.into() };
+    p.open(Screen::Bag);
+    p.drag("bag.carry Stone Axe", p.slot(3));
+    assert_eq!(p.wants(), vec![put(2, "item", "stone_axe")]);
+    assert_eq!(p.menus.play.slots[2].1, "stone_axe");
+    // What one can't hold stays in the bag.
+    p.drag("bag.carry Plank", p.slot(4));
+    assert_eq!(p.wants(), vec![]);
+    p.open(Screen::Build);
+    p.wants();
+    // Nor does a cart go on a number, which the engine couldn't keep.
+    p.click("Search by name or product");
+    p.frame(vec![Event::Text("horse cart".into())]);
+    p.rest();
+    p.drag("Horse Cart", p.slot(4));
+    assert_eq!((p.wants(), p.menus.play.slots[3].1.as_str()), (vec![], ""));
+    p.click("Dig");
+    p.drag("Farmstead", p.slot(1));
+    assert_eq!(p.wants(), vec![put(0, "machine", "farmstead")]);
+    assert!(p.menus.is_open(), "dragged, not built");
+    // Pointed at, a number key puts it there.
+    let lodge = p.menus.place_of("Forester's Lodge").unwrap().center();
+    p.frame(vec![Event::PointerMoved(lodge)]);
+    p.key(Key::Num5);
+    assert_eq!(p.wants(), vec![put(4, "machine", "foresters_lodge")]);
+    p.drag("quick 1", p.slot(3));
+    assert_eq!(p.wants(), vec![put(0, "item", "stone_axe"), put(2, "machine", "farmstead")]);
+    p.right_click("quick 5");
+    p.drag("quick 3", pos2(60.0, 300.0));
+    assert_eq!(p.wants(), vec![put(4, "", ""), put(2, "", "")]);
+}
+
+#[test]
+fn a_number_takes_the_tool_and_the_weapon() {
+    let mut p = Player::new();
+    p.door.0.game.bag.push(serde_json::from_value(json!({"item": "stone_axe", "amount": 1})).unwrap());
+    let thing = |id: &str| ("item".to_owned(), id.to_owned());
+    p.menus.play.slots = vec![thing("stone_axe"), thing("fine_axe"), Default::default()];
+    p.rest();
+    p.menus.use_slot(0, &mut p.door);
+    assert_eq!(p.door.ask(&json!({"ask": "bag"}))["tool"], "stone_axe");
+    for slot in [1, 2, 9] {
+        p.menus.use_slot(slot, &mut p.door);
+    }
+    // While a window is open the numbers are for putting things there.
+    p.open(Screen::Bag);
+    p.menus.use_slot(0, &mut p.door);
+}
+
+/// The button makes one after the other while it is held, and stops when it is let go.
+#[test]
+fn holding_the_button_makes_one_after_the_other() {
+    let mut p = Player::new();
+    p.open(Screen::Craft);
+    p.click("Rope Pulley");
+    let rope = |p: &Player| {
+        let bag = p.door.ask(&json!({"ask": "bag"}));
+        let stacks = bag["stacks"].as_array().unwrap().iter();
+        stacks.filter(|s| s["item"] == "rope").map(|s| s["amount"].as_u64().unwrap()).sum::<u64>()
+    };
+    let had = rope(&p);
+    let done = json!({"what": "crafted", "item": "pulley", "n": 2});
+    let at = p.menus.place_of("Hold to make").unwrap().center();
+    p.mouse(at, true);
+    p.rest();
+    assert_eq!(rope(&p), had - 2, "one, and no more before it is done");
+    for _ in 0..120 {
+        p.frame(vec![]);
+    }
+    p.menus.hear(&done);
+    p.rest();
+    assert_eq!(rope(&p), had - 4);
+    p.mouse(at, false);
+    p.rest();
+    p.menus.hear(&done);
+    p.rest();
+    assert_eq!(rope(&p), had - 4, "let go");
+}
+
+/// The three windows of the bag lie over the game: at the sides nothing is painted over it.
+#[test]
+fn the_windows_leave_the_game_in_sight() {
+    for screen in [Screen::Bag, Screen::Craft, Screen::Build] {
+        let mut p = Player::new();
+        p.open(screen);
+        let out = p.menus.frame(&mut p.door, p.size, 9.0, vec![]);
+        for part in &out.shapes {
+            let egui::epaint::Primitive::Mesh(mesh) = &part.primitive else { continue };
+            let wide = |f: fn(f32, f32) -> f32, from| mesh.vertices.iter().map(|v| v.pos.x).fold(from, f);
+            let whole = wide(f32::min, f32::MAX) <= 1.0 && wide(f32::max, 0.0) >= 1279.0;
+            let top = mesh.vertices.iter().map(|v| v.pos.y).fold(f32::MAX, f32::min);
+            assert!(!(whole && top <= 1.0), "a page over everything");
+        }
+    }
 }

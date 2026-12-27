@@ -33,6 +33,8 @@ const SADDLE_M: f64 = 0.55;
 const LIES_M: f64 = 1.3;
 /// The driver of a steam wagon stands on its deck.
 const DECK_M: f64 = 0.9;
+/// Whoever rows sits on the bench, so much lower than they stand.
+const BENCH_M: f64 = -0.24;
 /// Who crouches has the eyes so much lower.
 const CROUCH_M: f64 = 0.5;
 /// The lens of a clockwork spider is so much lower than the eyes of somebody who stands.
@@ -182,6 +184,8 @@ pub enum Use {
     TurnHour,
     /// The same, while the clock still rests.
     HourRests,
+    /// Drink from the open water one stands at.
+    Drink,
 }
 
 /// What a click would do.
@@ -728,6 +732,7 @@ impl Client {
         let raised = match ridden.and_then(|v| self.view.content.transport(v.kind)).map(|t| t.kind) {
             Some(TransportKind::Mount) => SADDLE_M,
             Some(TransportKind::SteamWagon | TransportKind::Airship) => DECK_M,
+            Some(TransportKind::Skiff) => BENCH_M,
             _ => 0.0,
         };
         let speed = [me.speed.x, me.speed.y, me.speed.z].map(|v| f64::from(v) / 1000.0);
@@ -1027,7 +1032,13 @@ fn used(
         let reach = view.walker.pos.within(at, HAND_REACH_MM);
         return (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Chop { at }));
     }
-    let Some(deposit) = ore else { return (Use::Nothing, None) };
+    let Some(deposit) = ore else {
+        // Nothing else to use: whoever is thirsty drinks from the water at their feet.
+        if view.needs.1 < 100 && view.round.is_none() && ff_players::at_water(view.walker.pos, &*view.land) {
+            return (Use::Drink, Some(PlayerCommand::DrinkWater {}));
+        }
+        return (Use::Nothing, None);
+    };
     let reach = view.land.deposit(deposit).is_some_and(|o| view.walker.pos.within(o.pos, GATHER_REACH_MM));
     (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Mine { deposit }))
 }

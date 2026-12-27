@@ -97,6 +97,7 @@ namespace
 			{TEXT("crouch"), EKeys::LeftAlt},
 			{TEXT("build_menu"), EKeys::B, TEXT("build_menu")},
 			{TEXT("bag"), EKeys::Tab, TEXT("bag")},
+			{TEXT("craft"), EKeys::CapsLock, TEXT("craft")},
 			{TEXT("map"), EKeys::M, TEXT("map")},
 			{TEXT("chat"), EKeys::Enter, TEXT("chat")},
 			{TEXT("talk"), EKeys::T},

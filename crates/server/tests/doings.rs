@@ -622,3 +622,84 @@ fn bob_sees_ada_strike_at_nothing() {
     let crafts = (Doing::Crafting {}, None);
     assert_eq!(doings(&film(&mut s, bob, ada, 120)), [crafts, (Doing::Swinging {}, None), crafts]);
 }
+
+/// What is made is between the hands of whoever makes it, and what was dropped comes up from the ground in the hand.
+#[test]
+fn bob_sees_what_ada_makes_and_picks_up() {
+    let mut s = Stage::with("doings-things", FAST, slow_content()).on_the_clock();
+    let (ada, bob, eve) = (s.join("Ada", 0), s.join("Bob", 0), s.join("Eve", 2));
+    s.conjure(ada, &["plank"]);
+    s.run(60);
+    let [nail, plank] = ["nail", "plank"].map(|i| s.content.find_item(i).unwrap());
+    let craft = slow(&s);
+    s.players[ada].client.send(craft);
+    let seen = film(&mut s, bob, ada, 60);
+    assert_eq!(seen.last().map(|(n, _)| (n.doing, n.in_hand)), Some((Doing::Crafting {}, Some(nail))));
+    s.players[ada].client.send(PlayerCommand::StopCrafting {});
+    s.players[ada].client.send(PlayerCommand::DropItems { item: plank, amount: 1 });
+    let seen = film(&mut s, bob, ada, 180);
+    assert!(seen.iter().any(|(n, _)| (n.doing, n.in_hand) == (Doing::Stooping {}, None)), "puts it down: {seen:?}");
+    let pile = *s.players[bob].client.parcels().keys().next().expect("it lies there");
+    s.players[ada].client.send(PlayerCommand::Take { entity: pile, item: plank, amount: 1 });
+    let mut held = [false; 2];
+    for _ in 0..180 {
+        s.frame();
+        for (who, held) in [bob, eve].into_iter().zip(&mut held) {
+            let does = sees(&s, who, ada).expect("in sight").does;
+            *held |= (does.doing, does.in_hand) == (Doing::Stooping {}, Some(plank));
+        }
+    }
+    assert_eq!(held, [true, false], "what is in a parcel is for the own team to know");
+}
+
+/// The tool chosen from a quick slot waits in the hand, and others see it in the next blow. What isn't carried changes
+/// nothing, whatever a client says.
+#[test]
+fn a_chosen_tool_waits_in_the_hand() {
+    use ff_client_core::{key, Fingers};
+    let mut s = Stage::with("doings-holds", FAST, slow_content()).on_the_clock();
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    let [axe, pick, better] = ["stone_axe", "stone_pick", "steel_pick"].map(|i| s.content.find_item(i).unwrap());
+    s.conjure(ada, &["stone_axe", "stone_pick"]);
+    s.run(60);
+    let strike = |s: &mut Stage| {
+        let client = &mut s.players[ada].client;
+        let [x, y, z] = client.me().feet;
+        let fingers = Fingers { held: key::PLACE, pressed: key::PLACE, raise: 0 };
+        client.handle([x, y + 1650.0, z], [0.0, 1.0, 0.1], Some(fingers), 1.0 / 60.0);
+        let seen = film(s, bob, ada, 120);
+        seen.iter().find(|(n, _)| n.doing == Doing::Swinging {}).and_then(|(n, _)| n.in_hand)
+    };
+    for tool in [pick, axe, pick] {
+        assert!(s.players[ada].client.hold_tool(tool));
+        assert_eq!(s.players[ada].client.tool_in_hand(), Some(tool));
+        assert_eq!(strike(&mut s), Some(tool));
+        assert_eq!(s.players[ada].client.tool_in_hand(), Some(tool), "it stays");
+    }
+    assert!(!s.players[ada].client.hold_tool(better), "she has none");
+    assert_eq!(strike(&mut s), Some(pick));
+}
+
+/// While the line is made anew the server takes no word about a tool, and would end the line for one.
+#[test]
+fn a_tool_chosen_on_a_broken_line_ends_nothing() {
+    let mut s = Stage::with("doings-holds-cut", REAL, slow_content()).on_the_clock();
+    let (address, secret) = (s.server().address(), s.server().invitation().split_once('#').unwrap().1.to_string());
+    let line = Relay::start(address, HOME, 9);
+    let bob = s.join_at(&format!("{}#{secret}", line.address), "Bob", 0);
+    s.conjure(bob, &["stone_axe"]);
+    let axe = s.content.find_item("stone_axe").unwrap();
+    line.switches.cut.store(true, Ordering::Relaxed);
+    s.until(40, "broken line", |s| *s.players[bob].client.state() == State::Connecting);
+    line.switches.cut.store(false, Ordering::Relaxed);
+    for _ in 0..60 * 40 {
+        if *s.players[bob].client.state() != State::Connecting {
+            break;
+        }
+        assert!(!s.players[bob].client.hold_tool(axe));
+        s.frame();
+    }
+    s.run(120);
+    assert_eq!(*s.players[bob].client.state(), State::Playing);
+    assert!(s.players[bob].client.hold_tool(axe));
+}

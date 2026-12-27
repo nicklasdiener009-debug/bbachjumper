@@ -345,6 +345,7 @@ impl<'a> Maker<'a> {
             !is(m, "deep_shaft")
                 && !is(m, "stock_pen")
                 && !is(m, "stud_fold")
+                && !is(m, "trencher_table")
                 && !is(m, "blending_vat")
                 && (self.grid || !is(m, "millpond_wheel"))
         });

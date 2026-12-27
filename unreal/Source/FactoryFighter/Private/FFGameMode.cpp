@@ -104,6 +104,7 @@ void AFFGameMode::Connect(AFFMenus& Menus, AFFPlayerController& Player)
 		};
 		Hands->OnShown.AddWeakLambda(&Menus, Show);
 		Hands->OnUse.AddWeakLambda(&Menus, [&Menus](const TCHAR* Screen, uint32 Entity) { Menus.Show(Screen, Entity); });
+		Menus.OnSlot.AddWeakLambda(Hands, [Hands](int32 Slot, const FString& Kind, const FString& Id) { Hands->Lay(Slot, Kind, Id); });
 		Show(Hands->Shown());
 	}
 

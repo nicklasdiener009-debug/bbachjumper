@@ -109,7 +109,9 @@ FfmMenus *ffm_open_sample(uint32_t version, const char *root);
 void ffm_close(FfmMenus *menus);
 
 /* "build_menu", "bag", "stage", "health", "notebook", "overview", "map", "planner", "settings", "raid",
- * "raid_report", "start" (the main menu before any world), or about an entity "machine", "chest" (tanks too) or "wall_store". Gives 0 when there is no such screen. */
+ * "raid_report", "start" (the main menu before any world), or about an entity "machine", "chest" (tanks too) or "wall_store".
+ * "slot" with a number from 0 is no screen: its key was pressed during play. Goods ("item") come into the hand, and a
+ * drawn weapon goes away for what is built, which the engine takes in hand itself. Gives 0 when there is no such screen. */
 uint32_t ffm_show(FfmMenus *menus, const char *screen, uint64_t about);
 /* Back to the display during play. */
 void ffm_hide(FfmMenus *menus);
@@ -129,6 +131,8 @@ void ffm_play(FfmMenus *menus, const FfmPlay *play);
  * doesn't work yet: the page shows only what is given. */
 uint32_t ffm_settings(FfmMenus *menus, const char *settings);
 /* What else happened in the last frames, oldest first and each once, as JSON; NULL when that was all:
+ *   {"slot": 0, "kind": "item", "id": "stone_axe"}  this quick slot, from 0, holds that from now on: "item" or a
+ *                                kind of FfmHold; empty: nothing. Keep it, and tell it with ffm_play
  *   {"set": "view", "to": 100}   the player changed a setting; carry it out and keep it
  *   {"keys": {"bag": "K", ...}}  these actions got another key, by its name; keep it, and tell what
  *                                is written on it with ffm_settings

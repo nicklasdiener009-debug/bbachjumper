@@ -14,9 +14,14 @@ use std::sync::Arc;
 fn country(id: &str, height_cm: impl Fn(i32, i32) -> i32) -> (Game, [PlayerId; 3]) {
     let mut c = easy_content(true);
     c.transports.iter_mut().filter(|t| t.max_length_mm > 0).for_each(|t| t.max_length_mm = 200_000);
-    for (number, value) in
-        [("windfall_from_wind", 600), ("windfall_chance_pct", 1_000_000), ("rockfall_chance_pct", 100)]
-    {
+    for (number, value) in [
+        ("windfall_from_wind", 600),
+        ("windfall_chance_pct", 1_000_000),
+        ("rockfall_chance_pct", 100),
+        // Hours pass until a storm: nobody is to go hungry in them.
+        ("needs_food_minutes", 100_000),
+        ("needs_water_minutes", 100_000),
+    ] {
         c.balance.insert(number.into(), value);
     }
     let place = c.regions.iter().position(|r| r.id == id).unwrap() as u8;

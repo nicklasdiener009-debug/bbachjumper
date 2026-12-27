@@ -323,6 +323,8 @@ class People(unittest.TestCase):
         self.assertLess(got["hips"], 0.001)
         self.assertGreater(got["soles"], 0.0, "the feet go through the boat")
         self.assertGreater(got["knees"], 0.5, "the legs are not bent")
+        self.assertLessEqual(got["pulls"], 0.0, "a blade goes forward in the water")
+        self.assertGreater(got["wet"], 0.2, "the blades are hardly ever in the water")
 
     def test_the_own_hands_wait_in_the_picture(self):
         for rate in (30, 144):
@@ -335,6 +337,8 @@ class People(unittest.TestCase):
             self.assertEqual(got["hammers"], 1, "a chosen hammer waits on land, is away in the water, and empty hands have none")
             self.assertEqual((got["fists"], got["tool"]), (1212, 1111), "the fists strike in turn, a tool is in the right hand")
             self.assertLess(got["fast"], 12, "a hand jumps in a blow (metres a second)")
+            self.assertGreater(got["seen"], 0.35, "somebody works and sees neither hand")
+            self.assertLess(got["work"], 9, "a hand jumps at work or between two kinds of it (metres a second)")
 
     def test_who_crouches_is_lower(self):
         for rate in (30, 144):

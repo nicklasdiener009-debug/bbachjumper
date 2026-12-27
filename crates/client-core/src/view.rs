@@ -383,6 +383,8 @@ pub struct View {
     pub armed: bool,
     pub swords: Vec<Sword>,
     pub health: Health,
+    /// Food and water, 0 to 100.
+    pub needs: (u8, u8),
     /// What the own player fights with and wears: weapon, head, body, limbs, as `ff_combat` counts them.
     pub gear: ff_api::GearCode,
     /// The pieces of gear the own player owns.
@@ -536,6 +538,7 @@ impl View {
             armed: false,
             swords: vec![],
             health: Health::default(),
+            needs: (100, 100),
             gear: <_>::default(),
             pieces: vec![],
             kit: <_>::default(),
@@ -823,6 +826,11 @@ impl View {
         let under = |does: Does| self.kit.under.iter().find(|u| u.0 == does as u8).map_or(0, |u| u.1);
         let paced = (100 + under(Does::Haste).min(100)).saturating_sub(under(Does::Chill).min(80));
         knack.walk_pct = knack.walk_pct * paced / 100;
+        // hungry or thirsty, as the world counts it: the fight ahead of the server has to see the slow breath too
+        let number = |name: &str, or: i64| self.content.balance.get(name).map_or(or, |v| *v);
+        if i64::from(self.needs.0.min(self.needs.1)) < number("needs_low_pct", 25) {
+            knack.breath_pct = knack.breath_pct * number("needs_low_breath_pct", 70) as u32 / 100;
+        }
         knack
     }
 
@@ -1665,6 +1673,8 @@ impl View {
             | SetCrest { .. }
             | SetLook { .. } => true,
             Draw {} | Sheathe {} => !self.lies() && self.armed == matches!(command, Sheathe {}),
+            // The weapon is put away for these; whether the fight allows it only the server knows.
+            _ if command.from_menu() => !self.lies(),
             _ => !self.lies() && !self.armed,
         }
     }
@@ -1830,6 +1840,14 @@ impl View {
                 let costs = if at.kind == ff_animals::wild::HORSE { "wild_horse_fodder" } else { "flock_fodder" };
                 let fodder = self.content.find_item("fodder").ok_or(Refusal::NoSuchThing {})?;
                 self.hold(fodder, self.most(costs) as u32)?;
+            }
+            PlayerCommand::DrinkWater {} => {
+                if self.round.is_some() || !ff_players::at_water(self.walker.pos, &*self.land) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if self.needs.1 >= 100 {
+                    return Err(Refusal::Invalid {});
+                }
             }
             PlayerCommand::TurnHour { .. } => {
                 if self.hour.rests {

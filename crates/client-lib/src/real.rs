@@ -68,6 +68,16 @@ pub struct Real<'a> {
     client: &'a mut Client,
 }
 
+impl Real<'_> {
+    /// Puts a drawn weapon away. The server says no in a fight.
+    fn sheathe(&mut self) {
+        if self.client.can(&PlayerCommand::Sheathe {}).is_ok() {
+            let number = self.client.send(PlayerCommand::Sheathe {});
+            self.known.sent.insert(number);
+        }
+    }
+}
+
 impl Door for Real<'_> {
     fn ask(&self, question: &Value) -> Value {
         if question["ask"] == "link" {
@@ -198,6 +208,13 @@ impl Door for Real<'_> {
         }
         if question["ask"] == "bag" {
             answer["signs"] = signs::in_bag(self.client);
+            let content = self.client.content();
+            answer["tool"] = json!(self.client.tool_in_hand().and_then(|t| content.item(t)).map(|i| &i.id));
+            for recipe in answer["by_hand"].as_array_mut().into_iter().flatten() {
+                if !recipe["bench"].is_null() {
+                    recipe["near"] = json!(self.client.bench_near(recipe["recipe"].as_str().unwrap_or_default()));
+                }
+            }
         }
         if question["ask"] == "chest" && !answer.is_null() {
             answer["signs"] = entity(question)
@@ -239,6 +256,15 @@ impl Door for Real<'_> {
     fn send(&mut self, wish: &Value) -> Value {
         // Talking changes nothing in the world, so it is no command.
         let talked = match wish["do"].as_str() {
+            Some("hold_tool") => {
+                // The tool doesn't fit beside a drawn weapon, which goes away for it.
+                let tool = self.client.content().find_item(wish["item"].as_str().unwrap_or_default());
+                let holds = tool.is_some_and(|tool| self.client.hold_tool(tool));
+                if holds {
+                    self.sheathe();
+                }
+                Some(holds)
+            }
             Some("say") => Some(say(self.client, wish["text"].as_str().unwrap_or_default())),
             Some("point") => Some(self.client.point()),
             Some("emote") => {
@@ -279,6 +305,28 @@ impl Door for Real<'_> {
         }
         if let Some(done) = self.known.shelf.get_mut().send(self.client, wish) {
             return done.unwrap_or_else(|why| json!({"refused": why}));
+        }
+        // From a quick slot: whatever is in the hands goes away, the weapon is put on if it isn't yet, and drawn.
+        if wish["do"] == "take_weapon" {
+            let gear = serde_json::from_value(wish["gear"].clone()).ok().map(ff_api::GearCode);
+            // Without it the server would say no to putting it on, and the one before would be drawn.
+            let weapon = gear.unwrap_or(self.client.gear()).0[0] & 0x7f;
+            let has = |a: &ff_client_core::Armed| a.sets == 0 && u32::from(a.choice) == weapon && a.bag + a.own > 0;
+            if !self.client.armory().iter().any(has) {
+                return json!({"refused": "not_enough_items"});
+            }
+            self.client.hold(None);
+            self.sheathe();
+            let all = gear.map(|gear| PlayerCommand::Equip { gear }).into_iter().chain([PlayerCommand::Draw {}]);
+            for command in all {
+                let number = self.client.send(command);
+                self.known.sent.insert(number);
+            }
+            return json!({"ok": true});
+        }
+        if wish["do"] == "sheathe" {
+            self.sheathe();
+            return json!({"ok": true});
         }
         let sent = commands(self.client, wish).and_then(|mut all| {
             // Whoever chooses something on a page has done with the sword: it goes away by itself. With it
@@ -968,6 +1016,8 @@ fn body(game: &mut Game, client: &Client) {
     };
     game.body = BODY.iter().zip(&health.parts).zip(&health.wounds).map(part).collect();
     game.life = Some(health.life.into());
+    let (food, water) = client.needs();
+    (game.food, game.water) = (Some(food.into()), Some(water.into()));
     // At a mate's wound the player holds still as well.
     let nursing = client.nursing().map(|(_, item, part, left_s)| (item, part, left_s));
     game.treating = client.treating().or(nursing).map(|(item, part, left_s)| ff_screens::Treating {

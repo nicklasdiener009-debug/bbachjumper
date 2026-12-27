@@ -290,6 +290,8 @@ pub struct Guest {
     game_told: Vec<u16>,
     /// The last `Health`; none yet is a whole one.
     health: Option<ServerMessage>,
+    /// Food and water as last told.
+    needs: (u8, u8),
     /// What was last said in `Gear`.
     gear: ff_api::GearCode,
     /// And of all that is fitted to gear.
@@ -720,6 +722,7 @@ impl Guest {
             swords_told: Default::default(),
             game_told: vec![],
             health: None,
+            needs: (100, 100),
             finds: vec![],
             mates_told: false,
             map_told: None,
@@ -978,6 +981,11 @@ impl Guest {
             told.look(world, &mut news.gear, (self.player, self.team), tick, |team, pos| self.sees(me, team, pos, 0)),
         );
         self.gear_told = told;
+        let needs = world.needs(self.player);
+        if needs != self.needs {
+            out.push(ServerMessage::Needs { food: needs.0, water: needs.1 });
+            self.needs = needs;
+        }
         let health = fights::health(world, self.player);
         if health != self.health {
             out.push(health.clone().unwrap_or_else(fights::whole));
@@ -1537,7 +1545,12 @@ impl Guest {
             let (is, old) = (news.doings.of(player), before.remove(&player));
             let told = match old {
                 Some((was, told)) if was == is => told,
-                _ => BodyNews { at: is.at.filter(|e| known.contains(e) || self.knows(news, *e)), ..is },
+                _ => BodyNews {
+                    at: is.at.filter(|e| known.contains(e) || self.knows(news, *e)),
+                    // What comes out of a parcel is for the own team to know.
+                    in_hand: is.in_hand.filter(|_| p.team == self.team || is.doing != ff_protocol::Doing::Stooping {}),
+                    ..is
+                },
             };
             if old.is_none_or(|(_, before)| before != told) {
                 new.push(told);

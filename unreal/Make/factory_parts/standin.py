@@ -298,6 +298,8 @@ def machine(one, level):
         return yard(size, ports, level)
     if one["id"] in NEW:
         return newcomer(one, level)
+    if one["id"] == "trencher_table":
+        return table(one, level)
     if one["id"] == "clockwork_guard":
         return post(size, level)
     if h <= 4.0:
@@ -465,6 +467,25 @@ def newcomer(one, level):
         for turn in ((0.9, 0.15), (0.15, 0.9)):
             box("bronze", (-turn[0], h - 0.9 - turn[1], -z - 0.1), (turn[0], h - 0.9 + turn[1], -z + 0.1))
     p.part()
+    return p
+
+
+def table(one, level):
+    """A Trencher Table: a long board on four legs, with bowls and a jug."""
+    w, h, d = metres(one["size_cm"])
+    p = Piece()
+    x, z, top = w / 2 - 0.1, d / 2 - 0.25, 0.8
+    p.box("oak", (-x, top, -z), (x, top + 0.1, z))
+    for a in (-x + 0.15, x - 0.15):
+        for b in (-z + 0.15, z - 0.15):
+            p.box("dark_oak", (a - 0.07, 0.0, b - 0.07), (a + 0.07, top, b + 0.07))
+    if level < 3:
+        sides = (10, 8, 6, 4)[level]
+        for a, b in ((-0.5, -0.2), (0.15, 0.25), (0.6, -0.15)):
+            p.solid("pale_oak", ring(a, top + 0.1, b, 0.11, sides), ring(a, top + 0.19, b, 0.17, sides))
+        p.solid("bronze", ring(-0.1, top + 0.1, -0.1, 0.12, sides), ring(-0.1, top + 0.45, -0.1, 0.08, sides))
+    for port in one["ports"]:
+        opening(p, port, level, porch=False)
     return p
 
 
@@ -887,8 +908,8 @@ def skiff(level):
     rower stands, a quarter of a metre under the water."""
     p = Piece()
     # From stern to bow: half the width at the keel and at the rail, how high both are, how far north.
-    ribs = ((0.3, 0.55, 0.1, 0.75, -1.9), (0.4, 0.74, 0.0, 0.62, -0.9), (0.4, 0.78, 0.0, 0.6, 0.3),
-            (0.24, 0.56, 0.03, 0.68, 1.4), (0.03, 0.06, 0.25, 0.95, 2.2))
+    ribs = ((0.3, 0.55, 0.1, 0.92, -1.9), (0.4, 0.74, 0.0, 0.79, -0.9), (0.4, 0.78, 0.0, 0.77, 0.3),
+            (0.24, 0.56, 0.03, 0.85, 1.4), (0.03, 0.06, 0.25, 1.12, 2.2))
     ribs = ribs if level < 3 else (ribs[0], ribs[2], ribs[4])
     boards = (3, 2, 1, 1)[level]
 
@@ -918,17 +939,43 @@ def skiff(level):
     p.solid("dark_oak", [(-stern[0], stern[2], -1.93), (stern[0], stern[2], -1.93), (stern[0], stern[2], -1.87), (-stern[0], stern[2], -1.87)],
             [(-stern[1], stern[3], -1.93), (stern[1], stern[3], -1.93), (stern[1], stern[3], -1.87), (-stern[1], stern[3], -1.87)])
     if level < 3:
-        for north, half in ((-0.15, 0.6), (1.05, 0.46)):
-            p.box("pale_oak", (-half, 0.4, north - 0.13), (half, 0.45, north + 0.13))
+        # Boards to stand on, over the water outside.
+        for a, b in zip(ribs, ribs[1:]):
+            (x, _, z), (x2, _, z2) = (at(r, max(0.0, 0.29 - r[2]) / (r[3] - r[2])) for r in (a, b))
+            p.solid("oak", [(-x, 0.26, z), (x, 0.26, z), (x2, 0.26, z2), (-x2, 0.26, z2)], [(-x, 0.29, z), (x, 0.29, z), (x2, 0.29, z2), (-x2, 0.29, z2)], 0.85)
+        bow = ribs[-1]
+        p.solid("dark_oak", [(-0.05, bow[2] - 0.08, bow[4] - 0.06), (0.05, bow[2] - 0.08, bow[4] - 0.06), (0.03, bow[2] - 0.08, bow[4] + 0.03), (-0.03, bow[2] - 0.08, bow[4] + 0.03)],
+                [(-0.09, bow[3] + 0.05, bow[4] - 0.06), (0.09, bow[3] + 0.05, bow[4] - 0.06), (0.05, bow[3] + 0.05, bow[4] + 0.05), (-0.05, bow[3] + 0.05, bow[4] + 0.05)])
+        for north, half in ((-0.15, 0.66), (1.05, 0.54)):
+            p.box("pale_oak", (-half, 0.57, north - 0.13), (half, 0.62, north + 0.13))
         for side in (-1, 1):
-            p.rod("pale_oak", (side * 0.3, 0.75, 0.1), (side * 2.0, 0.22, 0.45), 0.025, 6 if level < 2 else 4)
-            a, b = sorted((side * 1.65, side * 2.1))
-            p.box("pale_oak", (a, 0.14, 0.38), (b, 0.3, 0.44))
             if level < 2:
-                p.rod("iron", (side * 0.76, 0.56, 0.2), (side * 0.76, 0.7, 0.2), 0.03, 6)
-    p.part(9, (0.0, 0.2, -1.1))
-    low = [(e, 0.2, n) for e, n in ((-0.32, -1.7), (0.32, -1.7), (0.42, -0.55), (-0.42, -0.55))]
-    p.solid("white_cloth", low, [(e * 0.7, 0.78, -1.12 + (n + 1.12) * 0.75) for e, _, n in low])
+                p.rod("iron", (side * 0.76, 0.73, 0.45), (side * 0.76, 0.97, 0.45), 0.022, 6)
+        # Each oar goes round a slanted axis like a wheel, so its blade goes back through the water and forward
+        # over it. `OarAt` in FFPersonPose.cpp puts the hands there.
+        slant, opens = 0.40, 0.21
+        for side in (-1, 1):
+            pin = (side * 0.76, 0.97, 0.45)
+            p.part(7, pin, (math.cos(slant), -side * math.sin(slant), 0.0), 1.0)
+            way = (side * math.cos(slant + opens), -math.sin(slant + opens))
+
+            def on(far, up=0.0):
+                return pin[0] + way[0] * far - side * way[1] * up, pin[1] + way[1] * far + abs(way[0]) * up, pin[2]
+            sides = (10, 6, 4)[level]
+            p.rod("pale_oak", on(-0.62), on(1.3), 0.024, sides)
+            if level < 2:
+                p.rod("dark_oak", on(-0.07), on(0.07), 0.03, sides)
+            # The blade: narrow where it leaves the shaft, wide and thin at its end.
+            parts = ((1.25, 0.03, 0.022), (1.45, 0.075, 0.012), (1.68, 0.085, 0.009))
+            for (far, wide, thick), (far2, wide2, thick2) in zip(parts, parts[1:]):
+                def ring(f, w, t):
+                    corners = [(*on(f, up)[:2], pin[2] + n) for up, n in ((-w, 0.0), (0.0, -t), (w, 0.0), (0.0, t))]
+                    return corners[::-1] if side > 0 else corners
+                p.solid("pale_oak", ring(far, wide, thick), ring(far2, wide2, thick2))
+        p.part()
+    p.part(9, (0.0, 0.29, -1.1))
+    low = [(e, 0.29, n) for e, n in ((-0.32, -1.7), (0.32, -1.7), (0.42, -0.55), (-0.42, -0.55))]
+    p.solid("white_cloth", low, [(e * 0.7, 0.87, -1.12 + (n + 1.12) * 0.75) for e, _, n in low])
     return p
 
 

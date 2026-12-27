@@ -289,6 +289,9 @@ wire_enum! {
         86 UseSkill {},
         /// Eats a meal or drinks a drink out of the bag.
         57 Eat { item: ItemId },
+        /// Drinks a few handfuls of open water where one stands. `NotPossibleHere` away from water,
+        /// `Invalid` with no thirst at all.
+        113 DrinkWater {},
         /// Treats an own wound with something out of the bag. It takes some seconds of standing still with empty
         /// hands, and is used up only at the end. `part`: 0 head, 1 chest, 2 belly, 3 left arm, 4 right arm,
         /// 5 left leg, 6 right leg. `NotPossibleHere` when it would not help there.
@@ -379,6 +382,27 @@ wire_enum! {
         105 DealAgree { with: PlayerId, seen: u64 },
         /// Takes the own lot back, or turns theirs down. Nothing moves.
         106 DealEnd { with: PlayerId },
+    }
+}
+
+impl PlayerCommand {
+    /// Done with the hands from a menu: a drawn weapon is put away by itself for it, when the fight allows that.
+    pub fn from_menu(&self) -> bool {
+        matches!(
+            self,
+            Self::CraftByHand { .. }
+                | Self::Eat { .. }
+                | Self::Treat { .. }
+                | Self::SplitStack { .. }
+                | Self::DropItems { .. }
+                | Self::Pocket { .. }
+                | Self::Take { .. }
+                | Self::Put { .. }
+                | Self::Arrange { .. }
+                | Self::Forge { .. }
+                | Self::Equip { .. }
+                | Self::Mend { .. }
+        )
     }
 }
 

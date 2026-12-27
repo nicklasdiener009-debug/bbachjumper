@@ -66,6 +66,8 @@ namespace FFPerson
 			Leaning = Lead = {};
 			YawLag = Dip = Gaze = GazeUp = Bowed = Danced = Shaken = {};
 			Waves = 60;
+			Seen_ = Does::Nothing;
+			SinceSeen = 60;
 			Afloat = Prone = Stroke = Tipped = 0;
 			Lies = {};
 			Loose = Hurry = Crouched = Hang = 0;
@@ -134,6 +136,7 @@ namespace FFPerson
 		Unsheathe();
 		Wait();
 		Strike(Time);
+		WorkSeen(Time);
 		OffTheFace();
 		Aprons();
 		bStarted = true;
@@ -155,7 +158,7 @@ namespace FFPerson
 		Mode.bFlying = !W.bOnGround && !Mode.bSwims && !Mode.bRides && !Mode.bClimbs;
 		Mode.bCarries = !Mode.bClimbs && !Mode.bSwims && (W.bCarries || W.What == Does::Carrying);
 		const bool bBusyElse = Mode.bFlying || (Mode.bRides && (Mode.bRows || W.What != Does::Mounting)) || Mode.bSwims;
-		Mode.What = W.What == Does::Carrying || W.What == Does::Climbing || W.What >= Does::Swinging || bBusyElse ? Does::Nothing : W.What;
+		Mode.What = W.What == Does::Carrying || W.What == Does::Climbing || W.What >= Does::Swinging || bBusyElse || (W.bOwn && SeenAtWork(W.What)) ? Does::Nothing : W.What;
 		if (Mode.bFlying)
 		{
 			if (!bWasInAir)
@@ -367,6 +370,15 @@ namespace FFPerson
 		Dip.Go(0, 9, Time);
 		Extra[Spine1] = Quat::Round({1, 0, 0}, Dip.At * 1.3f) * Extra[Spine1];
 		Extra[Spine3] = Quat::Round({1, 0, 0}, Dip.At * 0.7f) * Extra[Spine3];
+
+		// The back goes with the oars, the eyes stay ahead.
+		if (Mode.bRows)
+		{
+			const float Leans = 0.16f + 0.14f * std::sin(2 * Pi * W.Oars);
+			Extra[Spine1] = Quat::Round({1, 0, 0}, Leans) * Extra[Spine1];
+			Extra[Neck] = Quat::Round({1, 0, 0}, Leans * -0.4f) * Extra[Neck];
+			Extra[Head] = Quat::Round({1, 0, 0}, Leans * -0.6f) * Extra[Head];
+		}
 
 		// Who swims looks ahead over the water. Out of it the body rights itself.
 		if (Tipped > 0.001f)
@@ -954,7 +966,7 @@ namespace FFPerson
 	}
 
 	/// A hand without anything in it goes on as the arm points: the palm down, or rolled by so much to the other hand, and the
-	/// fingers so far on their way to a fist.
+	/// fingers so far on their way to a fist: 0 stretched out, 0.3 as they hang.
 	void PersonPose::LooseHand(int Side, Vec At, float Roll, float Curls)
 	{
 		const auto& A = M.Arm[Side];
@@ -968,7 +980,7 @@ namespace FFPerson
 		for (size_t I = 0; I < Flat.size(); ++I)
 		{
 			const int B = M.OnArm[Side][I];
-			Pose[B] = Flat[I].To(Pose[B], Curls);
+			Pose[B] = Curls < 0.3f ? M.Bones[B].Rest.R.To(Flat[I], Curls / 0.3f) : Flat[I].To(Pose[B], (Curls - 0.3f) / 0.7f);
 			if (B != A[UpperArm] && B != A[LowerArm] && B != A[Wrist]) { Now[B] = Now[M.Bones[B].Parent] * Place{Pose[B], M.Bones[B].Rest.P}; }
 		}
 	}
@@ -1038,7 +1050,7 @@ namespace FFPerson
 			const Vec Sculls{0.22f + 0.06f * std::sin(Turns), -0.165f + 0.015f * std::cos(Turns), 0.42f};
 			const Vec At = Eyes + Mine(Waits).To(Mine(Sculls.To(Pulls, O.Ahead)), O.Swims);
 			const float Dry = 1 - O.Swims;
-			LooseHand(Side, At, Inwards * Dry, Dry * (0.45f + 0.35f * O.Runs));
+			LooseHand(Side, At, Inwards * Dry, 0.6f * Dry + 0.25f * Dry * O.Runs);
 			if (const float Holds = bHas ? 1 - Smooth(0.2f, 0.8f, O.Swims) : 0; Holds > 0)
 			{
 				std::vector<Place> Open;
@@ -1061,6 +1073,124 @@ namespace FFPerson
 		}
 	}
 
+	namespace
+	{
+		/// Where a hand is at a time: beside the eyes, for the right hand. A tool points to `Along`; of an empty hand `Along.X`
+		/// says how far the palm has turned down, and `Curls` how far it is a fist.
+		struct Stop { float When; Vec At, Along; float Curls = 0.9f; bool bHits = false; };
+
+		/// Through all of them in one flowing line, still at both ends. What hits stops dead there.
+		Stop Between(const Stop* Stops, float T)
+		{
+			int I = 0;
+			while (T > Stops[I + 1].When && Stops[I + 2].When > Stops[I + 1].When) { ++I; }
+			const Stop &A = Stops[I], &B = Stops[I + 1];
+			const float Long = B.When - A.When, U = Clamp((T - A.When) / Long, 0, 1), UU = U * U, UUU = UU * U;
+			const auto Flows = [&](auto Stop::*What)
+			{
+				using Kind = std::decay_t<decltype(A.*What)>;
+				const auto Leaves = [&](int N) { return N == 0 || Stops[N].bHits ? Kind{} : (Stops[N + 1].*What - Stops[N - 1].*What) * (1 / (Stops[N + 1].When - Stops[N - 1].When)); };
+				const Kind Comes = B.bHits ? (B.*What - A.*What) * (1.6f / Long) : Stops[I + 2].When > B.When ? Leaves(I + 1) : Kind{};
+				return A.*What * (2 * UUU - 3 * UU + 1) + Leaves(I) * (Long * (UUU - 2 * UU + U)) + B.*What * (3 * UU - 2 * UUU) + Comes * (Long * (UUU - UU));
+			};
+			return {T, Flows(&Stop::At), Flows(&Stop::Along), Flows(&Stop::Curls)};
+		}
+	}
+
+	/// What the own hands do for the own eyes. The movements that others see happen at the belt, behind the knees or over the
+	/// shoulder, where nobody sees their own hands; these happen before the eyes and take the same time.
+	void PersonPose::WorkSeen(float Time)
+	{
+		if (!W.bOwn) { return; }
+		// The blow of an axe or a pick lands where the clip has it, for the chips and the sound.
+		static constexpr Stop Chops[] = {{0.00f, {-0.09f, -0.17f, 0.43f}, {-0.20f, 0.74f, 0.64f}}, {0.34f, {-0.24f, -0.06f, 0.37f}, {-0.72f, 0.68f, -0.12f}},
+			{0.55f, {-0.17f, -0.03f, 0.47f}, {-0.42f, 0.70f, 0.58f}}, {0.66f, {-0.03f, -0.10f, 0.54f}, {0.34f, 0.24f, 0.91f}, 0.9f, true},
+			{0.84f, {-0.03f, -0.105f, 0.535f}, {0.34f, 0.22f, 0.91f}, 0.9f, true}, {1.10f, {-0.08f, -0.18f, 0.42f}, {0.05f, 0.55f, 0.83f}},
+			{1.50f, {-0.09f, -0.17f, 0.43f}, {-0.20f, 0.74f, 0.64f}}, {}};
+		static constexpr Stop Mines[] = {{0.00f, {-0.08f, -0.17f, 0.42f}, {-0.05f, 0.74f, 0.67f}}, {0.42f, {-0.12f, 0.00f, 0.36f}, {-0.14f, 0.92f, -0.36f}},
+			{0.66f, {-0.09f, 0.02f, 0.47f}, {-0.05f, 0.86f, 0.50f}}, {0.78f, {-0.04f, -0.14f, 0.53f}, {0.10f, 0.10f, 0.99f}, 0.9f, true},
+			{0.98f, {-0.04f, -0.145f, 0.525f}, {0.10f, 0.08f, 0.99f}, 0.9f, true}, {1.28f, {-0.07f, -0.19f, 0.41f}, {0.02f, 0.50f, 0.86f}},
+			{1.70f, {-0.08f, -0.17f, 0.42f}, {-0.05f, 0.74f, 0.67f}}, {}};
+		// One hand after the other goes out open, closes, pulls off and drops it into the bag at the hip.
+		static constexpr Stop Picks[] = {{0.00f, {-0.17f, -0.19f, 0.40f}, {0, 1, 0}, 0.3f}, {0.40f, {-0.06f, -0.10f, 0.55f}, {0.3f, 1, 0}, 0.f},
+			{0.55f, {-0.05f, -0.105f, 0.56f}, {0.35f, 1, 0}, 0.9f}, {0.85f, {-0.12f, -0.11f, 0.38f}, {-0.1f, 1, 0}, 0.95f},
+			{1.20f, {-0.27f, -0.29f, 0.30f}, {0, 1, 0}, 0.8f}, {1.45f, {-0.24f, -0.27f, 0.32f}, {0, 1, 0}, 0.2f}, {1.80f, {-0.17f, -0.19f, 0.40f}, {0, 1, 0}, 0.3f}, {}};
+		// Down to the ground, what is there comes up before the eyes, and into the bag.
+		static constexpr Stop Stoops[] = {{0.00f, {-0.22f, -0.21f, 0.40f}, {0, 1, 0}, 0.4f}, {0.40f, {-0.05f, -0.15f, 0.54f}, {0.45f, 1, 0}, 0.f},
+			{0.56f, {-0.04f, -0.165f, 0.55f}, {0.45f, 1, 0}, 0.8f}, {0.90f, {-0.08f, -0.10f, 0.40f}, {-0.35f, 1, 0}, 0.8f},
+			{1.06f, {-0.10f, -0.11f, 0.39f}, {-0.35f, 1, 0}, 0.8f}, {1.34f, {-0.27f, -0.32f, 0.28f}, {0, 1, 0}, 0.8f}, {1.50f, {-0.25f, -0.30f, 0.32f}, {0, 1, 0}, 0.4f}, {}};
+		// The left hand holds the piece from below; the right one works on it, presses, wipes and turns it.
+		static constexpr Stop Crafts[] = {{0.00f, {-0.06f, -0.08f, 0.43f}, {0.3f, 1, 0}, 0.25f}, {0.24f, {-0.015f, -0.095f, 0.45f}, {0.4f, 1, 0}, 0.45f},
+			{0.46f, {-0.065f, -0.08f, 0.43f}, {0.3f, 1, 0}, 0.25f}, {0.70f, {-0.015f, -0.095f, 0.45f}, {0.4f, 1, 0}, 0.45f},
+			{1.00f, {-0.08f, -0.06f, 0.42f}, {0.2f, 1, 0}, 0.1f}, {1.35f, {-0.065f, -0.11f, 0.45f}, {-0.2f, 1, 0}, 0.4f},
+			{1.70f, {-0.05f, -0.10f, 0.44f}, {0.2f, 1, 0}, 0.45f}, {2.00f, {-0.06f, -0.08f, 0.43f}, {0.3f, 1, 0}, 0.25f}, {}};
+		const Does Is = W.Fight.bHeld || Mode.bRides || Mode.bSwims || Mode.bCarries || !SeenAtWork(W.What) ? Does::Nothing : W.What;
+		const Vec Eyes = Now[M.KeyBone[Head]].P + EyesAt;
+		const auto Keep = [&](std::vector<Place> (&In)[2])
+		{
+			for (int Side = 0; Side < 2; ++Side)
+			{
+				In[Side].clear();
+				for (const int B : M.OnArm[Side]) { In[Side].push_back({Now[B].R, Now[B].P - Eyes}); }
+			}
+		};
+		if (Is != Seen_ || (Is != Does::Nothing && float(W.For) < SeenFor))
+		{
+			std::swap(ArmsWere, ArmsAre);
+			Seen_ = Is;
+			SinceSeen = 0;
+		}
+		SeenFor = float(W.For);
+		SinceSeen += Time;
+		if (Is != Does::Nothing)
+		{
+			const auto Mine = [](int Side, Vec V) { return Vec{Side == 0 ? -V.X : V.X, V.Y, V.Z}; };
+			const auto Empty = [&](int Side, const Stop& At) { LooseHand(Side, Eyes + Mine(Side, At.At), Inwards - At.Along.X * Inwards, At.Curls); };
+			// Once round in the same time as the clip, however long that is.
+			const float Long = Is == Does::Chopping ? 1.5f : Is == Does::Mining ? 1.7f : Is == Does::Gathering ? 1.8f : 2.f;
+			const float T = Is == Does::Stooping ? float(W.For) : Long * Part(float(std::fmod(W.For / M.Clips[M.ClipOf(Is)].Seconds(), 1.0)));
+			if (Is == Does::Chopping || Is == Does::Mining)
+			{
+				const Stop At = Between(Is == Does::Chopping ? Chops : Mines, T);
+				const Vec Along = At.Along.Unit();
+				for (int Side = 0; Side < 2; ++Side)
+				{
+					CloseHand(Side);
+					HoldHand(Side, Eyes + At.At - Along * (Side == 0 ? 0.17f : 0.f), Along);
+				}
+			}
+			else if (Is == Does::Gathering)
+			{
+				Empty(1, Between(Picks, T));
+				Empty(0, Between(Picks, std::fmod(T + Long / 2, Long)));
+			}
+			else if (Is == Does::Stooping)
+			{
+				Empty(1, Between(Stoops, T));
+				Empty(0, {0, {-0.21f, -0.21f, 0.39f}, {0, 1, 0}, 0.4f});
+			}
+			else
+			{
+				Empty(1, Between(Crafts, T));
+				Empty(0, {0, {-0.05f, -0.155f, 0.42f + 0.008f * std::sin(Whole * T)}, {-1.5f, 1, 0}, 0.2f});
+			}
+		}
+		if (constexpr float Over = 0.22f; SinceSeen < Over && ArmsWere[0].size() == M.OnArm[0].size())
+		{
+			const float Come = Smooth(0, 1, SinceSeen / Over);
+			for (int Side = 0; Side < 2; ++Side)
+			{
+				size_t N = 0;
+				for (const int B : M.OnArm[Side])
+				{
+					const Place& Was = ArmsWere[Side][N++];
+					Now[B] = {Was.R.To(Now[B].R, Come), (Was.P + Eyes).To(Now[B].P, Come)};
+				}
+			}
+		}
+		Keep(ArmsAre);
+	}
+
 	/// A blow at nothing: the tool comes from over the right shoulder down to the left, or the fists strike in turn. Only the
 	/// arms do it, whatever the rest is at, and the same for the own eyes and for everybody else.
 	void PersonPose::Strike(float Time)
@@ -1075,26 +1205,13 @@ namespace FFPerson
 		}
 		Struck = bStrikes ? float(W.For) : Struck + Time;
 		if (!bStrikes) { return; }
-		// Beside the eyes, for the right hand: when, where, and where the thumb's end points. Of a fist only its sideways part
-		// counts: how far the palm has turned down.
-		struct Stop { float When; Vec At, Along; };
 		static constexpr Stop Tooled[] = {{0.00f, {-0.22f, -0.20f, 0.38f}, {-0.05f, 0.80f, 0.60f}}, {0.30f, {-0.25f, -0.04f, 0.38f}, {-0.45f, 0.85f, -0.10f}},
 			{0.42f, {-0.18f, -0.04f, 0.50f}, {-0.15f, 0.72f, 0.68f}}, {0.53f, {-0.05f, -0.12f, 0.56f}, {0.25f, 0.15f, 0.95f}},
-			{0.66f, {0.03f, -0.19f, 0.50f}, {0.55f, -0.20f, 0.80f}}, {1.00f, {-0.10f, -0.22f, 0.42f}, {0.15f, 0.40f, 0.90f}}};
+			{0.66f, {0.03f, -0.19f, 0.50f}, {0.55f, -0.20f, 0.80f}}, {1.00f, {-0.10f, -0.22f, 0.42f}, {0.15f, 0.40f, 0.90f}}, {}};
 		static constexpr Stop Fist[] = {{0.00f, {-0.22f, -0.20f, 0.38f}, {0, 1, 0}}, {0.22f, {-0.23f, -0.15f, 0.27f}, {0.1f, 1, 0}},
 			{0.44f, {-0.035f, -0.085f, 0.60f}, {0.35f, 1, 0}}, {0.54f, {-0.03f, -0.095f, 0.59f}, {0.35f, 1, 0}},
-			{1.00f, {-0.20f, -0.19f, 0.36f}, {0, 1, 0}}};
-		const Stop* Stops = W.bWithTool ? Tooled : Fist;
-		int I = 0;
-		while (T > Stops[I + 1].When) { ++I; }
-		const Stop &A_ = Stops[I], &B_ = Stops[I + 1];
-		const auto Along = [&](Vec Stop::*What)
-		{
-			// Through all of them in one flowing line.
-			const auto Speed = [&](int N) { return N == 0 || Stops[N].When >= 1 ? Vec{} : (Stops[N + 1].*What - Stops[N - 1].*What) * (1 / (Stops[N + 1].When - Stops[N - 1].When)); };
-			const float Long = B_.When - A_.When, U = (T - A_.When) / Long, UU = U * U, UUU = UU * U;
-			return A_.*What * (2 * UUU - 3 * UU + 1) + Speed(I) * (Long * (UUU - 2 * UU + U)) + B_.*What * (3 * UU - 2 * UUU) + Speed(I + 1) * (Long * (UUU - UU));
-		};
+			{1.00f, {-0.20f, -0.19f, 0.36f}, {0, 1, 0}}, {}};
+		const Stop Now_ = Between(W.bWithTool ? Tooled : Fist, T);
 		const float Much = Smooth(0, 0.16f, T) * (1 - Smooth(0.68f, 1, T));
 		const Vec Eyes = Now[M.KeyBone[Head]].P + EyesAt;
 		const int Hits = bLeftStrikes ? 0 : 1;
@@ -1116,7 +1233,7 @@ namespace FFPerson
 			}
 		};
 		const auto Mine = [](int Side, Vec V) { return Vec{Side == 0 ? -V.X : V.X, V.Y, V.Z}; };
-		Leads(Hits, Eyes + Mine(Hits, Along(&Stop::At)), Mine(Hits, Along(&Stop::Along)));
+		Leads(Hits, Eyes + Mine(Hits, Now_.At), Mine(Hits, Now_.Along));
 		// The other arm goes against it: back beside the body from a tool, or a fist up before the chest.
 		Leads(1 - Hits, Eyes + Mine(1 - Hits, W.bWithTool ? Vec{-0.20f, -0.23f, 0.40f - 0.10f * Smooth(0.3f, 0.6f, T)} : Vec{-0.16f, -0.165f, 0.38f}), Up);
 	}
@@ -1328,27 +1445,36 @@ namespace FFPerson
 		}
 	}
 
-	/// On the bench of the skiff, looking to its bow: feet on the boards ahead, a hand on each oar. The places are those of
-	/// `skiff` in Make/factory_parts/standin.py.
+	/// A place on an oar of the skiff, so far out from its pin on the rail, along the oar. The oar goes round a slanted axis,
+	/// so its blade goes back through the water and forward over it. The numbers are those of `skiff` in
+	/// Make/factory_parts/standin.py.
+	Vec OarAt(float Out, float Stroke, float Far)
+	{
+		constexpr float Slant = 0.40f, Opens = 0.21f; // of the axis below level, and of the oar from the axis
+		const Vec Axis{Out * std::cos(Slant), -std::sin(Slant), 0}, Low{Out * -std::sin(Slant), -std::cos(Slant), 0};
+		const Vec Round = Low * std::cos(2 * Pi * Stroke) - Vec{0, 0, 1} * std::sin(2 * Pi * Stroke);
+		return Vec{Out * 0.76f, 0.97f, 0.45f} + (Axis * std::cos(Opens) + Round * std::sin(Opens)) * Far;
+	}
+
+	/// On the bench of the skiff, looking to its bow: feet on the boards ahead, a hand on each oar, which they push.
 	void PersonPose::Row()
 	{
-		constexpr float Bench = 0.45f, Back = -0.15f, Hips = 0.10f; // top and middle of the bench, and the hips above it
+		constexpr float Bench = 0.62f, Back = -0.15f, Hips = 0.10f; // top and middle of the bench, and the hips above it
 		const Vec Pelvic = Now[M.KeyBone[Pelvis]].P;
 		MoveAll({-Pelvic.X, Bench + Hips - Pelvic.Y, Back - Pelvic.Z});
 		for (int Side = 0; Side < 2; ++Side)
 		{
 			const float Out = Side == 0 ? 1.f : -1.f;
 			const Place &FlatFoot = M.Rest[M.Leg[Side][Foot]], &FlatBall = M.Rest[M.Leg[Side][Ball]];
-			const Vec Sole = Vec{Out * 0.13f, 0.02f + FlatBall.P.Y, 0.47f};
+			const Vec Sole = Vec{Out * 0.13f, 0.29f + FlatBall.P.Y, 0.47f};
 			Goal G;
 			G.Ball = Here * Sole;
 			G.Ankle = Here * (Sole + FlatFoot.P - FlatBall.P);
 			G.Foot = Here.R * FlatFoot.R;
 			G.Toe = Here.R * FlatBall.R;
 			BendLeg(Side, G, W.Seconds);
-			// The oar goes from its handle out over the rail and down to the water.
-			const Vec Handle{Out * 0.30f, 0.75f, 0.10f}, Blade{Out * 2.0f, 0.22f, 0.45f}, Along = (Handle - Blade).Unit();
-			HoldHand(Side, Handle - Along * 0.07f, Along);
+			const Vec Handle = OarAt(Out, W.Oars, -0.52f);
+			HoldHand(Side, Handle, (Handle - OarAt(Out, W.Oars, 0)).Unit());
 		}
 	}
 

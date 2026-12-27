@@ -88,6 +88,7 @@ Picking barley by hand gets old. A farmstead grows it for you, and a chest keeps
 - **By hand:** about 2 minutes of making and 37 raw pieces to gather, for one player
 - **Machine, Farmstead:** built from 30 Plank, 20 Forged Nail; uses 4 kW; 60 a minute on a normal vein
 - **Machine, Goods Chest:** built from 10 Plank, 10 Oak Peg; holds 20 places
+- **Machine, Trencher Table:** built from 6 Plank, 6 Oak Peg; holds 6 places
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|

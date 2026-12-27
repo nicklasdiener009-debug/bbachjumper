@@ -76,6 +76,7 @@ namespace FFPerson
 		bool bCrouches = false;       // bent low, also while walking
 		bool bSwims = false;          // the feet hang in deep water, head and neck are out
 		bool bRows = false;           // on the bench of a rowing boat, whose keel is where the feet would stand
+		float Oars = 0;               // where its oars are in their stroke, 0 to 1: at 0 the blades are lowest
 		bool bHasThing = false;       // what the hands are at stands in this box
 		double Low[3] = {}, High[3] = {};
 		double RungsFrom = 0;         // height of the ladder's foot
@@ -169,6 +170,7 @@ namespace FFPerson
 		void Wield();
 		void Unsheathe();
 		void Strike(float Time);
+		void WorkSeen(float Time);
 		bool Swings() const;
 		void Swung();
 		void OffTheFace();
@@ -215,6 +217,9 @@ namespace FFPerson
 		float Crouched = 0, Hang = 0;                     // how far somebody has gone down who crouches, and their free arms with them
 		bool bLeftStrikes = false;                   // the fist whose turn it is
 		float Struck = 60;                           // seconds since the last blow at nothing began
+		Does Seen_ = Does::Nothing;                  // the work that the own eyes see now
+		float SeenFor = 0, SinceSeen = 60;           // for how long that says it goes on, and seconds since it changed
+		std::vector<Place> ArmsAre[2], ArmsWere[2];  // the arms beside the own eyes: now, and before that change
 		float Afoot = 0;                             // seconds since they last sat in a saddle
 		float Reined = 0;                            // how far the hands have come to the reins
 		float Saddled = 0;                           // the height of the saddle that they last sat in

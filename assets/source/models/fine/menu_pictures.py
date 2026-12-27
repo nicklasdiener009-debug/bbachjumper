@@ -2,11 +2,13 @@
 
     python menu_pictures.py OUT ID...            such as item.fine_axe machine.still structure.bench transport.belt_4
     python menu_pictures.py OUT --missing        everything in the content that has no picture yet
+    python menu_pictures.py OUT --large --all-goods     768 wide, for a thing shown alone; goes on where it stopped
+    python menu_pictures.py OUT --small          the large ones in OUT made smaller, for the slots
     python menu_pictures.py OUT --part 0 4 ...   only every fourth of them, for several at once
 
 FF_SURFACES as for make.py. FF_GAME is a folder with the finished game files (NAME.glb) for the buildings; goods are built
-here from goods/stage*.py, arms/, armour.py and small_goods.py. `arms.NAME` is what a player has without making it. Put what comes out into
-crates/menus/art/models.
+here from goods/stage*.py, FF_MENU (a folder with items0.py and kit3.py, for the first two stages), arms/, armour.py and small_goods.py. `arms.NAME` is what a player has without making it. Put what comes out into
+crates/menus/art/models, the large ones into art/large.
 """
 import importlib
 import json
@@ -28,8 +30,9 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "kit")]
 import kit  # noqa: E402
 import make  # noqa: E402
 
-SIZE, RAYS = 256, 40
+SIZE, LARGE, RAYS = 256, 768, 40
 WAY = Vector((-.62, -.82, .56)).normalized()      # from the thing to the eye
+FIRST_WAY = Vector((.424, -.734, .53)).normalized()     # the goods of the first two stages
 FRONT_WAY = Vector((-.16, -1, .2)).normalized()   # arms and armour hang as on a wall
 PICTURES = ROOT / "crates" / "menus" / "art" / "models"
 FOLDERS = {"item": "items", "machine": "machines", "structure": "structures", "transport": "transports"}
@@ -96,16 +99,106 @@ def fetch(name):
 
 def dressed():
     known = json.loads((make.SURFACES / "materials.json").read_text("utf-8"))
-    for material in bpy.data.materials:
+    for material in list(bpy.data.materials):
+        if not material.users:
+            continue
         name = material.name.split(".")[0]
+        name = {"iron": "iron_forged", "iron2": "steel"}.get(name, name)
         if name in ("coals", "melt", "melt3", "melt4") or name in make.GLOW or name.startswith("glass") and "clear" not in name:
             plain(material, name)
         elif name in ("glass_clear", "glass", "liquid"):
             plain(material, name)
         elif name.startswith("tint_") or (make.SURFACES / f"{name}_colour.png").exists():
             make.surface(material, name, known.get(name, {}).get("metres", 1.0))
+        elif name.startswith("m_"):
+            scan = next((to for word, to in RELIEF if word in name), None)
+            if scan:
+                relief(material, scan, known.get(scan, {}).get("metres", 1.0))
         else:
             print("no surface", name, flush=True)
+
+
+# The first goods have a plain colour with clouds in it. Seen large they need what a real surface has: grain, pits, scratches.
+# None: smooth by nature.
+RELIEF = (("glass", None), ("pane", None), ("glow", None), ("water", None), ("tar", None), ("foul", None), ("tannin", None), ("sludge", None),
+          ("grease", None), ("leaf", None), ("green", None), ("poppy", None), ("gold", "brass"), ("iron_new", "steel"), ("steel", "steel"), ("tin_ore", "stone_cut"),
+          ("lead_ore", "stone_cut"), ("tin", "steel"), ("lead", "iron_cast"), ("bronze", "bronze"), ("cu_bar", "copper"), ("foil", "copper"),
+          ("pig", "iron_cast"), ("linen", "linen"), ("flax", "linen"), ("red", "linen"), ("blue", "linen"), ("wood", "oak"), ("bark", "bark"),
+          ("hide", "leather"), ("clay", "earth"), ("sand", "earth"), ("saw", "earth"), ("ash", "earth"), ("chaff", "straw"), ("paper", None),
+          ("brick", "brick_fire"), ("tile", "tile_clay"), ("quick", "lime"), ("mortar", "lime"), ("iron", "stone_cut"), ("copper", "stone_cut"),
+          ("lime", "stone_cut"), ("coal", "stone_cut"), ("coke", "stone_cut"), ("slag", "stone_cut"))
+METALS = ("steel", "brass", "bronze", "copper", "iron_cast")
+ROCKS = ("m_iron", "m_copper", "m_lime", "m_coal", "m_coke", "m_slag", "m_tin_ore", "m_lead_ore")
+
+
+def relief(material, scan, metres):
+    """Lays the light and dark of a scan over the material's own colour, and its ups and downs over the shape."""
+    tree = material.node_tree
+    shade = tree.nodes["Principled BSDF"]
+
+    def node(kind, **sets):
+        new = tree.nodes.new("ShaderNode" + kind)
+        for key, value in sets.items():
+            setattr(new, key, value)
+        return new
+    where, larger = node("TexCoord"), node("VectorMath", operation="SCALE")
+    # A good is about half a metre and the scan a metre or two: closer together, as a small piece shows finer grain.
+    larger.inputs["Scale"].default_value = (3.2 if scan == "stone_cut" else 1.6) / metres
+    tree.links.new(where.outputs["Object"], larger.inputs[0])
+    picture_ = node("TexImage", image=bpy.data.images.load(str(make.SURFACES / f"{scan}_colour.png"), check_existing=True), projection="BOX",
+                    projection_blend=.25)
+    tree.links.new(larger.outputs[0], picture_.inputs[0])
+    grey = node("RGBToBW")
+    tree.links.new(picture_.outputs[0], grey.inputs[0])
+    small = np.asarray(Image.open(make.SURFACES / f"{scan}_colour.png").convert("RGB").resize((256, 256)), "f4").reshape(-1, 3) / 255
+    light = np.where(small <= .04045, small / 12.92, ((small + .055) / 1.055) ** 2.4) @ (.2126, .7152, .0722)
+    # Its own mean becomes 1, so that the colour stays as it was.
+    share = node("MapRange", clamp=True)
+    mean, wide = float(light.mean()), float(light.std()) * 2.5 + 1e-4
+    # Bare steel shows mostly the sky, and would be white under it.
+    low, high = (.42, .58) if scan == "steel" else (.88, 1.1) if scan in METALS else (.45, 1.65)
+    for slot, value in enumerate((mean - wide, mean + wide, low, high), 1):
+        share.inputs[slot].default_value = value
+    tree.links.new(grey.outputs[0], share.inputs[0])
+    into = shade.inputs["Base Color"]
+    if into.is_linked:
+        own = into.links[0].from_socket
+        times = node("VectorMath", operation="SCALE")
+        tree.links.new(own, times.inputs[0])
+        tree.links.new(share.outputs[0], times.inputs["Scale"])
+        tree.links.new(times.outputs[0], into)
+    bump = node("Bump")
+    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = (1, .02) if scan == "stone_cut" else (.15, .002) if scan in METALS else (.5, .006)
+    tree.links.new(share.outputs[0], bump.inputs["Height"])
+    if shade.inputs["Normal"].is_linked:
+        tree.links.new(shade.inputs["Normal"].links[0].from_socket, bump.inputs["Normal"])
+    tree.links.new(bump.outputs[0], shade.inputs["Normal"])
+
+
+def broken():
+    """Broken stone is cut by planes across a ball of small faces, which leaves saw teeth along its edges."""
+    for thing in bpy.context.scene.objects:
+        if thing.type != "MESH" or not thing.data.materials or not thing.data.materials[0] or thing.data.materials[0].name.split(".")[0] not in ROCKS:
+            continue
+        if sharp := thing.data.attributes.get("sharp_edge"):
+            thing.data.attributes.remove(sharp)
+        thing.data.shade_smooth()
+        soft = thing.modifiers.new("soft", "SMOOTH")
+        soft.factor, soft.iterations = .5, 1
+
+
+def warm():
+    """Fresh wood, as it comes from the saw: the scans are of wood that has stood in the weather."""
+    for material in bpy.data.materials:
+        if not material.users or not material.name.startswith("oak"):
+            continue
+        tree = material.node_tree
+        into = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+        if into.is_linked:
+            times = tree.nodes.new("ShaderNodeVectorMath")
+            times.operation, times.inputs[1].default_value = "MULTIPLY", (1.4, 1.0, .68)
+            tree.links.new(into.links[0].from_socket, times.inputs[0])
+            tree.links.new(times.outputs[0], into)
 
 
 GLASS = {"glass_blue": (.05, .16, .5), "glass_red": (.5, .03, .04), "glass_green": (.05, .32, .12), "glass_gold": (.7, .42, .08)}
@@ -130,7 +223,7 @@ def plain(material, name):
         put["Base Color"].default_value = (.1, .02, .01, 1)
 
 
-def picture(target, turn, front, bright):
+def picture(target, turn, front, bright, way=None):
     scene = bpy.context.scene
     solid = [t for t in scene.objects if t.type in ("MESH", "CURVE")]
     if not solid:
@@ -142,7 +235,7 @@ def picture(target, turn, front, bright):
             thing.matrix_world = round_ @ thing.matrix_world
     bpy.context.view_layer.update()
     deps = bpy.context.evaluated_depsgraph_get()
-    way = FRONT_WAY if front else WAY
+    way = way or (FRONT_WAY if front else WAY)
     look = (-way).to_track_quat("-Z", "Y")
     back = look.inverted()
     low, high = Vector((1e9,) * 3), Vector((-1e9,) * 3)
@@ -194,7 +287,7 @@ def picture(target, turn, front, bright):
     scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.max_bounces = RAYS, True, 4
     scene.cycles.use_adaptive_sampling, scene.cycles.adaptive_threshold = True, .04
     scene.render.film_transparent = True
-    scene.render.resolution_x = scene.render.resolution_y = SIZE * 3 // 2
+    scene.render.resolution_x = scene.render.resolution_y = SIZE * 3 // 2 if SIZE < LARGE else SIZE
     scene.render.threads_mode, scene.render.threads = "FIXED", 1
     scene.view_settings.view_transform, scene.view_settings.look = "AgX", "AgX - Medium High Contrast"
     scene.view_settings.exposure = bright
@@ -202,24 +295,49 @@ def picture(target, turn, front, bright):
     scene.render.filepath = str(target)
     bpy.ops.render.render(write_still=True)
     # Smaller by a filter that keeps thin edges, with the colour of clear pixels left out.
-    made = Image.open(target).convert("RGBa").resize((SIZE, SIZE), Image.Resampling.LANCZOS).convert("RGBA")
+    if SIZE == LARGE:
+        Image.open(target).convert("RGBA").save(target.with_suffix(".webp"), quality=88, alpha_quality=90, method=6)
+        target.unlink()
+        return
+    small(Image.open(target), target)
+
+
+def small(made, target):
+    made = made.convert("RGBa").resize((SIZE, SIZE), Image.Resampling.LANCZOS).convert("RGBA")
     # A table of 256 colours halves the file and shows no difference at this size.
     table = imagequant.quantize_pil_image(made, dithering_level=0.8, max_colors=256)
     table.save(target, optimize=True)
 
 
 def main():
+    global SIZE
     out, *asked = sys.argv[1:]
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     part, of = 0, 1
+    if asked == ["--small"]:
+        for one in sorted(out.glob("*.webp")):
+            small(Image.open(one), one.with_suffix(".png"))
+        return
+    if "--large" in asked:
+        SIZE = LARGE
+        asked.remove("--large")
     if "--part" in asked:
         at = asked.index("--part")
         part, of = int(asked[at + 1]), int(asked[at + 2])
         del asked[at:at + 3]
-    builders, bad = goods(), []
+    builders, bad, first_ones = goods(), [], set()
+    if "FF_MENU" in os.environ:
+        # The goods of the first two stages, as the game has them too.
+        first = importlib.import_module("goods.export").from_menu(Path(os.environ["FF_MENU"]))
+        for one in (o.split(".", 1)[1] for o in content() if o.startswith("item.")):
+            if one not in builders:
+                builders[one] = (first(one), 0, False)
+                first_ones.add(one)
     if asked == ["--missing"]:
         asked = [one for one in [*content(), *(name for name in builders if "." in name)] if not (PICTURES / f"{one}.png").exists()]
+    if asked == ["--all-goods"]:
+        asked = [one for one in content() if one.startswith("item.") and (PICTURES / f"{one}.png").exists() and not (out / f"{one}.webp").exists()]
     for one in asked[part::of]:
         kind, name = one.split(".", 1)
         try:
@@ -231,7 +349,12 @@ def main():
             elif not fetch(FILES.get(one, name)):
                 raise ValueError("no game file")
             dressed()
-            picture(out / f"{one}.png", turn, front, .35 if kind in ("item", "arms") else .8)
+            if name in first_ones:
+                broken()
+                warm()
+            used = {m.name.split(".")[0] for m in bpy.data.materials if m.users}
+            more = 1.0 if any(m.startswith("oak") for m in used) else .8 if used & set(ROCKS) else .25
+            picture(out / f"{one}.png", turn, front, *((more, FIRST_WAY) if name in first_ones else (.35,) if kind in ("item", "arms") else (.8,)))
             print("done", one, flush=True)
         except Exception as why:
             bad.append(one)

@@ -525,19 +525,21 @@ impl Server {
             let Some((number, command)) = guest.next_command(step, walked) else { return Ok(()) };
             let (player, name) = (guest.player, guest.name.clone());
             // Before it is carried out: an emptied parcel is gone afterwards.
+            let world = &place.game.world;
             let floor = match command {
-                PlayerCommand::Take { entity, .. } => {
-                    let world = &place.game.world;
-                    world.parcels().contains_key(&entity) || world.dropped().any(|(pile, _)| pile == entity)
+                PlayerCommand::Take { entity, item, .. } => {
+                    let lies = world.parcels().contains_key(&entity) || world.dropped().any(|(pile, _)| pile == entity);
+                    lies.then_some(Some(item))
                 }
-                _ => false,
+                PlayerCommand::PickUpFind { at } => Some(world.goods_at(at)),
+                _ => None,
             };
             let _ = place.carry_out(&Entry::Act { player, number, command: command.clone() })?;
             let answer = place.game.person(&name).and_then(|p| p.answer(number)).cloned();
             if answer.as_ref().is_some_and(|a| a.answer == Answer::Done {}) {
                 place.news.doings.did(player, &command, step);
-                if floor {
-                    place.news.doings.stooped(player);
+                if let Some(thing) = floor {
+                    place.news.doings.stooped(player, thing);
                 }
             }
             if let (Some(answer), Some(Client::Playing(guest))) = (answer, self.clients.get_mut(&id)) {
@@ -801,6 +803,7 @@ impl Server {
             ClientMessage::Emote { kind: SWINGS_AT_NOTHING } => {
                 place.news.doings.swings(&place.game.world, guest.player, place.game.step());
             }
+            ClientMessage::Holds { tool } => place.news.doings.holds(&place.game.world, guest.player, tool),
             ClientMessage::Emote { kind } => {
                 let gesture = kind.checked_sub(1).and_then(|n| EMOTES.get(usize::from(n))).copied();
                 if gesture.is_none() || self.talk.entry(guest.name.clone()).or_default().may(now) {

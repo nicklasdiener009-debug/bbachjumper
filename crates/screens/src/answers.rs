@@ -386,7 +386,8 @@ impl Screens {
     }
 
     fn bag(&self) -> Value {
-        json!({"slots": self.game.bag_slots, "stacks": self.stacks(&self.game.bag), "by_hand": self.hand(None)})
+        json!({"slots": self.game.bag_slots, "stacks": self.stacks(&self.game.bag), "by_hand": self.hand(None),
+            "tool": self.game.tool})
     }
 
     fn chest(&self, entity: u64) -> Option<Value> {
@@ -652,7 +653,8 @@ impl Screens {
                 json!({"id": p.id, "health": p.health, "most": p.most, "wounds": p.wounds, "armour": p.armour, "treatments": can})
             })
             .collect();
-        json!({"parts": parts, "life": self.game.life, "treating": self.game.treating})
+        json!({"parts": parts, "life": self.game.life, "food": self.game.food, "water": self.game.water,
+            "treating": self.game.treating})
     }
 
     /// Everything that some machine can make, for the planner's list.

@@ -38,13 +38,13 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	const Work Now = bOwnEyes && !Sword ? FFPerson::Own(Frame) : Work{};
 	const bool bShows = Now.Gesture != Shows::Nothing && Now.Gesture != Shows::Nods && Now.Gesture != Shows::ShakesHead;
 	const bool bBusy = Now.What != Does::Nothing || Now.bCarries || bShows;
-	// The hands on the reins stay over the horse's neck when the rider looks around. Oars belong to the hands of the body,
-	// which this view doesn't show.
+	// The hands on the reins stay over the horse's neck when the rider looks around, and those on the oars stay on them.
+	const FFFHorses::FSkiff* Skiff = bOwnEyes && !Sword && !bBusy && Frame.riding ? Link.Horses.Skiffs.Find(Frame.riding) : nullptr;
 	const FFFHorses::FHorse* Horse = bOwnEyes && !Sword && !bBusy && Frame.riding ? Link.Horses.Near.FindByPredicate([&](const FFFHorses::FHorse& Is) { return Is.Entity == Frame.riding && !Is.bCart; }) : nullptr;
 	const FFFHorses::FBit* Bit = Horse ? Link.Horses.Bits.Find(Horse->Entity) : nullptr;
-	const bool bSwings = Now.What == Does::Swinging;
+	const bool bSwings = Now.What == Does::Swinging || SeenAtWork(Now.What);
 	const bool bReady = bOwnEyes && !Sword && (!bBusy || bSwings) && !Frame.riding && !(Frame.fights && Frame.fights->lies);
-	const bool bUp = bBusy || bReady || Bit;
+	const bool bUp = bBusy || bReady || Bit || Skiff;
 	const FfPoint& Speed = Frame.me.speed;
 	In->ArmsReady.Go(Time, bReady, Frame.riding ? 0.f : float(FMath::Sqrt(Speed.x * Speed.x + Speed.z * Speed.z)), float(Speed.y), Frame.me.on_ground != 0,
 		(Frame.moving & FF_SWIMS) != 0, Frame.waits_in_hand);
@@ -72,6 +72,13 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 		Camera->SetFirstPersonFieldOfView(Lens);
 		Camera->SetEnableFirstPersonScale(true);
 		Camera->SetFirstPersonScale(Smaller);
+	}
+	// The oars are drawn through the lens of the world, so the hands on them are, too.
+	const EFirstPersonPrimitiveType Through = Skiff ? EFirstPersonPrimitiveType::None : EFirstPersonPrimitiveType::FirstPerson;
+	if (Arms->FirstPersonPrimitiveType != Through)
+	{
+		Arms->FirstPersonPrimitiveType = Through;
+		Arms->MarkRenderStateDirty();
 	}
 	if (bFights)
 	{
@@ -101,6 +108,25 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 		Arms->SetWorldLocationAndRotation(FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn));
 		// One's own plates fall before one's feet, too.
 		LosePlates(Link, In->OwnPlates, FFPerson::Held(*Sword), FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn), In->Moves.Rest);
+		return;
+	}
+	if (Skiff)
+	{
+		Seen Rower;
+		Rower.Seconds = Time;
+		Rower.bOwn = true;
+		Rower.bRows = true;
+		Rower.bOnGround = false;
+		Rower.Oars = Skiff->Oars;
+		In->ArmsUp = 1.f;
+		In->ArmsPose->Step(Rower);
+		if (UFFPersonBody* Shown = Cast<UFFPersonBody>(Arms->GetAnimInstance()))
+		{
+			In->ArmsSuit.Fill(In->ArmsPose->Now, Shown->Bones);
+		}
+		ArmsTool->SetVisibility(false);
+		ArmsExtra->SetVisibility(false);
+		Arms->SetWorldLocationAndRotation(Skiff->At, FFPersonSpace::Facing(Skiff->Yaw));
 		return;
 	}
 	if (Before <= 0.f)
@@ -134,7 +160,9 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	// With nothing to do, the tool of the bag waits in it, or the hammer, or nothing.
 	const bool bWaits = Now.What == Does::Nothing && Now.InHand < 0 && In->ArmsReady.Keeps() && In->ArmsReady.Holds >= 2;
 	UStaticMesh* Mesh = InHand(Link, bWaits ? int32(In->ArmsReady.Holds) - 2 : Now.InHand);
+	Mesh = HoldsYet(Now.What, Now.For) ? Mesh : nullptr;
 	const bool bInBoth = Mesh && Now.bCarries;
+	const bool bThing = Mesh && (Now.What == Does::Crafting || Now.What == Does::Stooping);
 	Mesh = Mesh ? Mesh : HandTools[int32(In->ArmsPose->Holds())].Get();
 	if (Mesh && ArmsTool->GetStaticMesh() != Mesh)
 	{
@@ -142,7 +170,7 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	}
 	Paint(ArmsTool, ArmsTool->GetStaticMesh(), 0);
 	ArmsExtra->SetVisibility(false);
-	ArmsTool->SetRelativeTransform(FFPersonSpace::To(bInBoth ? In->Moves.HeldInBoth(In->ArmsPose->Now) : In->ArmsPose->Tool()));
+	ArmsTool->SetRelativeTransform(bThing ? ThingInHand(Mesh, Now.What, In->ArmsPose->Now) : FFPersonSpace::To(bInBoth ? In->Moves.HeldInBoth(In->ArmsPose->Now) : In->ArmsPose->Tool()));
 	ArmsTool->SetVisibility(Mesh != nullptr);
 	if (In->bOwnArmed && Now.What == Does::Sheathing && Now.For < 0.6)
 	{
