@@ -13,11 +13,11 @@ use ff_players::Player;
 use ff_protocol::{
     Answer, Answered, Body, BodyNews, CallSeen, CartSeen, ClockNews, DamSeen, DamTouch, DealSeen, Delivery, DriftSeen,
     Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount,
-    MountPlace, MoveInbox, Moving, Numbered, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed,
-    RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, Ride, RouteSeen, ServerMessage, Shape, TallSeen, TeamNews,
-    TeamShare, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, FALLEN_MM, MOST_BUILT_SQUARES,
-    MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_STORES, MOST_TALL,
-    MOST_TALL_OF_TEAM, MOST_TOUCHES, MOST_WHEELS,
+    MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen,
+    Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, Ride, RouteSeen, ServerMessage, Shape, TallSeen,
+    TeamNews, TeamShare, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, FALLEN_MM,
+    MOST_BUILT_SQUARES, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_NOISES,
+    MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TOUCHES, MOST_WHEELS,
 };
 use ff_world::Touch;
 use ff_world::World;
@@ -228,6 +228,7 @@ pub struct Guest {
     drifts: Vec<DriftSeen>,
     /// The Mill Dams and the wheels they touch, as it was told.
     dams: (Vec<DamSeen>, Vec<WheelSeen>),
+    noises: Vec<NoiseSeen>,
     /// Its team's carts and routes have been told, so from now on only what is new.
     knows_carts: bool,
     /// The barter offers last told.
@@ -608,6 +609,7 @@ impl Guest {
             outlines: BTreeMap::new(),
             drifts: Vec::new(),
             dams: Default::default(),
+            noises: Vec::new(),
             knows_carts: false,
             offers: Vec::new(),
             carts: BTreeMap::new(),
@@ -828,6 +830,7 @@ impl Guest {
         self.look_at_outlines(game, me, &mut out);
         self.look_at_drifts(game, &mut out);
         self.look_at_dams(game, me, turn, &mut out);
+        self.look_at_noises(game, &mut out);
         self.look_at_carts(game, me, news, tick, &mut out);
         self.look_at_offers(game, &mut out);
         if tick.is_multiple_of(GAME_EVERY_TICKS) {
@@ -1184,6 +1187,17 @@ impl Guest {
             self.outlines.insert(entity, seen);
         }
         out.extend(ServerMessage::outlines(new, before.into_keys().collect()));
+    }
+
+    /// The factories of others that this player hears.
+    fn look_at_noises(&mut self, game: &Game, out: &mut Vec<ServerMessage>) {
+        let heard = game.world.noises_heard(self.player);
+        let heard: Vec<NoiseSeen> =
+            heard.into_iter().take(MOST_NOISES).map(|(way, strength)| NoiseSeen { way, strength }).collect();
+        if heard != self.noises {
+            out.push(ServerMessage::Noises { list: heard.clone() });
+            self.noises = heard;
+        }
     }
 
     /// The own team's logs in the rivers, each load once with its whole way.

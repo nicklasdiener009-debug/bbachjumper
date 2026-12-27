@@ -394,6 +394,10 @@
    "worth": 42,
    "one_of": [
     {
+     "item": "bog_oak",
+     "amount": 20
+    },
+    {
      "item": "bronze_bar",
      "amount": 20
     },
@@ -411,10 +415,6 @@
     },
     {
      "item": "iron_chain",
-     "amount": 20
-    },
-    {
-     "item": "lead_sheet",
      "amount": 20
     }
    ],
@@ -445,10 +445,18 @@
    "id": "crate_walls_2",
    "stage": "walls",
    "tier": 2,
-   "worth": 83,
+   "worth": 84,
    "one_of": [
     {
      "item": "curd",
+     "amount": 30
+    },
+    {
+     "item": "fullers_earth",
+     "amount": 30
+    },
+    {
+     "item": "hone_stone",
      "amount": 30
     },
     {
@@ -462,14 +470,6 @@
     {
      "item": "snare_lure",
      "amount": 30
-    },
-    {
-     "item": "squash",
-     "amount": 30
-    },
-    {
-     "item": "cut_gear",
-     "amount": 20
     }
    ],
    "recipe_chance_pct": 2,
@@ -528,7 +528,7 @@
    "id": "crate_walls_3",
    "stage": "walls",
    "tier": 3,
-   "worth": 125,
+   "worth": 126,
    "one_of": [
     {
      "item": "bronze_bearing",
@@ -536,6 +536,10 @@
     },
     {
      "item": "cart_wheel",
+     "amount": 25
+    },
+    {
+     "item": "knee_timber",
      "amount": 25
     },
     {
@@ -548,10 +552,6 @@
     },
     {
      "item": "glass_jar",
-     "amount": 30
-    },
-    {
-     "item": "glass_pane",
      "amount": 30
     }
    ],
@@ -611,7 +611,7 @@
    "id": "crate_walls_4",
    "stage": "walls",
    "tier": 4,
-   "worth": 208,
+   "worth": 209,
    "one_of": [
     {
      "item": "barrel",
@@ -620,6 +620,10 @@
     {
      "item": "bellows",
      "amount": 25
+    },
+    {
+     "item": "cold_set_steel",
+     "amount": 30
     },
     {
      "item": "steel_plate",
@@ -632,10 +636,6 @@
     {
      "item": "steel_shaft",
      "amount": 35
-    },
-    {
-     "item": "gear_pair",
-     "amount": 16
     }
    ],
    "recipe_chance_pct": 15,
@@ -694,22 +694,22 @@
    "id": "crate_walls_5",
    "stage": "walls",
    "tier": 5,
-   "worth": 292,
+   "worth": 293,
    "one_of": [
     {
-     "item": "bellows",
-     "amount": 30
+     "item": "gear_pair",
+     "amount": 25
     },
     {
      "item": "fine_bow",
      "amount": 30
     },
     {
-     "item": "gear_pair",
-     "amount": 20
+     "item": "barrel",
+     "amount": 35
     },
     {
-     "item": "barrel",
+     "item": "bellows",
      "amount": 35
     },
     {
@@ -717,7 +717,7 @@
      "amount": 17
     },
     {
-     "item": "steel_plate",
+     "item": "cold_set_steel",
      "amount": 40
     }
    ],

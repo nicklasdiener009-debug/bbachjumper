@@ -1573,6 +1573,53 @@
    ]
   },
   {
+   "unlock": "the_weathering_yard",
+   "lesson": "unlock.the_weathering_yard.lesson",
+   "cost": [
+    {
+     "item": "cut_stone",
+     "amount": 180
+    },
+    {
+     "item": "steel_plate",
+     "amount": 90
+    },
+    {
+     "item": "rope",
+     "amount": 90
+    }
+   ],
+   "gives": {
+    "recipes": [
+     "bog_oak",
+     "hone_stone",
+     "fullers_earth",
+     "sun_linen",
+     "knee_timber",
+     "cold_set_steel",
+     "bog_oak_roller",
+     "honed_gear",
+     "sun_pulp",
+     "knee_frame"
+    ],
+    "machines": [
+     "weathering_yard"
+    ]
+   },
+   "tasks": [
+    {
+     "text": "unlock.the_weathering_yard.task_1",
+     "done_when": [
+      {
+       "kind": "build",
+       "machine": "weathering_yard",
+       "amount": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
    "unlock": "herbs_and_clean_cloth",
    "lesson": "unlock.herbs_and_clean_cloth.lesson",
    "cost": [
@@ -2150,6 +2197,7 @@
    "gives": {
     "recipes": [
      "steel_spring",
+     "cold_spring",
      "bronze_valve",
      "piston_pump",
      "pumped_heart"
@@ -2469,6 +2517,7 @@
      "woad_dye",
      "wool_yarn",
      "wool_cloth",
+     "earth_fulled_wool",
      "red_cloth",
      "blue_cloth",
      "tapestry",

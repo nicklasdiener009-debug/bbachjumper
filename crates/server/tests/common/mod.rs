@@ -46,6 +46,8 @@ pub fn easy_content() -> Content {
         ticks: 1,
         by_hand: true,
         hand_at: None,
+        region: None,
+        from_mm: None,
         power_w: None,
     });
     let free: Vec<Recipe> = free.collect();

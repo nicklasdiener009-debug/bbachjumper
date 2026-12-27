@@ -127,11 +127,13 @@ const DEEDS: u32 = 55;
 const SEASONS: u32 = 71;
 /// Who bleeds, what is broken, who is dizzy or numb. Only there while somebody is.
 const WOUNDS: u32 = 59;
+/// How loud the sites are. Only there while one is heard or its team has been told.
+const NOISES: u32 = 62;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 55] = [
+const LAYOUTS: [(u32, u16); 56] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -184,6 +186,7 @@ const LAYOUTS: [(u32, u16); 55] = [
     (CLOCK_HOUNDS, 1),
     (SEASONS, 1),
     (DAMS, 1),
+    (NOISES, 1),
     (NURSING, 1),
     (DEALS, 1),
     (WOUNDS, 1),
@@ -285,6 +288,7 @@ impl World {
             !self.clock_hounds.is_empty(),
             !self.seasons.is_empty(),
             !self.dams.is_empty(),
+            !self.noises.is_empty(),
             !self.nursing.is_empty(),
             !self.deals.untouched(),
             !self.fights.wounds.is_empty(),
@@ -363,6 +367,7 @@ impl World {
             OUTLINES => self.outlines.put(out),
             DRIFTS => self.drifts.put(out),
             DAMS => self.dams.put(out),
+            NOISES => self.noises.put(out),
             WAKING => self.waking.put(out),
             DEALS => self.deals.put(out),
             _ => self.factory.write_site(SiteId(site), out),
@@ -427,6 +432,7 @@ impl World {
         let outlines = parts.remove(&(OUTLINES, 0));
         let drifts = parts.remove(&(DRIFTS, 0));
         let dams = parts.remove(&(DAMS, 0));
+        let noises = parts.remove(&(NOISES, 0));
         let waking = parts.remove(&(WAKING, 0));
         let deals = parts.remove(&(DEALS, 0));
         let mut part =
@@ -652,6 +658,12 @@ impl World {
             world.dams = read("dams", bytes, names, Wire::get)?;
             if world.dams.is_empty() || !world.dams_fit() {
                 return Err("dams: not possible".into());
+            }
+        }
+        if let Some(bytes) = noises {
+            world.noises = read("noises", bytes, names, Wire::get)?;
+            if world.noises.is_empty() || !world.noises_fit() {
+                return Err("noises: not possible".into());
             }
         }
         if let Some(bytes) = veins {

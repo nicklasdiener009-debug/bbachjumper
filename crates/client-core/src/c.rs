@@ -1427,7 +1427,7 @@ impl FfClient {
                 // The screens and news tell of dams.
                 Event::Dam { .. } => return,
                 // And what is heard while something is being raised.
-                Event::Raised { .. } => return,
+                Event::Raised { .. } | Event::Heard { .. } => return,
                 // The picture shows what a hound does.
                 Event::Hound { .. } => return,
                 // The menus show the trade and say what became of it.

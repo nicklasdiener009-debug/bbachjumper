@@ -287,9 +287,18 @@ impl Site {
                 (water != 100).then_some((*entity, water))
             })
             .collect();
+        let muffled: Vec<EntityId> = self
+            .built
+            .iter()
+            .filter_map(|(entity, b)| {
+                let Built::Node(n) = b else { return None };
+                self.nodes[*n].muffled.then_some(*entity)
+            })
+            .collect();
         // Each of these lists stands after the ones before it, if need be empty ones.
-        let after_watered = !self.ropes.is_empty();
-        let after_orders = !watered.is_empty() || after_watered;
+        let after_muffled = !self.ropes.is_empty();
+        let after_water = !muffled.is_empty() || after_muffled;
+        let after_orders = !watered.is_empty() || after_water;
         let after_beds = !orders.is_empty() || after_orders;
         let after_cares = !beds.is_empty() || after_beds;
         let after_tanks = !cared.is_empty() || after_cares;
@@ -356,7 +365,10 @@ impl Site {
         if after_orders {
             watered.put(out);
         }
-        if after_watered {
+        if after_water {
+            muffled.put(out);
+        }
+        if after_muffled {
             self.ropes.put(out);
         }
     }
@@ -568,6 +580,9 @@ impl Site {
         }
         if r.left() > 0 {
             site.read_water(content, r)?;
+        }
+        if r.left() > 0 {
+            site.read_muffled(content, r)?;
         }
         if r.left() > 0 {
             site.read_ropes(r)?;
@@ -876,6 +891,27 @@ impl Site {
         for (a, b) in pairs.into_iter().filter(|(a, b)| a < b) {
             if self.may_stand_beside(content, a, &[b]).is_ok() {
                 self.stand_beside(a, &[b]);
+            }
+        }
+        Ok(())
+    }
+
+    /// The machines that are muffled.
+    fn read_muffled(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
+        let list = Vec::<EntityId>::get(r)?;
+        // Empty where only a later list has something.
+        check(!list.is_empty() || r.left() > 0)?;
+        let mut last = None;
+        for entity in list {
+            rising(&mut last, entity)?;
+            let n = self.node(entity).map_err(|_| Bad::Value)?;
+            let node = &mut self.nodes[n];
+            check(matches!(node.kind, Kind::Machine(_)))?;
+            // The content may have made something else of it.
+            if matches!(node.what, What::Works(_) | What::Engine(_)) {
+                node.muffled = true;
+                node.fit(content, self.floor.clock.now);
+                self.repace(n);
             }
         }
         Ok(())

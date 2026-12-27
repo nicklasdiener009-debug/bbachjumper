@@ -473,6 +473,7 @@ impl World {
             PlayerCommand::Repair { structure } => self.repair(who, structure),
             PlayerCommand::PickUpPart {} => self.pick_up_part(who),
             PlayerCommand::SetPart { machine, slot, item } => self.set_part(who, machine, slot, item),
+            PlayerCommand::Muffle { machine, on } => self.muffle(who, machine, on),
             PlayerCommand::Mount { entity } => self.mount(who, entity),
             PlayerCommand::Dismount {} => self.dismount(who),
             PlayerCommand::CallHorse {} => self.call_horse(who),
@@ -1050,6 +1051,9 @@ impl World {
         let site = self.own(who, entity, self.build_reach(who.id))?;
         if let Some(recipe) = recipe {
             self.may_make(who, recipe)?;
+            if !self.ripens_here(entity, recipe) {
+                return Err(Refusal::NotPossibleHere {});
+            }
         }
         let change = SiteChange::SetRecipe { entity, recipe };
         self.factory.check(&self.content, site, &change)?;
@@ -1357,6 +1361,15 @@ impl World {
             Some(Shape::Block { kind: BuildKind::Machine { id }, .. }) if Some(*id) == hall => Ok(()),
             _ => Err(Refusal::NotPossibleHere {}),
         }
+    }
+
+    /// Some goods come out right only in one country, or only high up.
+    fn ripens_here(&self, entity: EntityId, recipe: RecipeId) -> bool {
+        let Some(recipe) = self.content.recipe(recipe) else { return false };
+        let Some(Shape::Block { pos, .. }) = self.building.get(entity).map(|b| &b.shape) else { return false };
+        let region = recipe.region.and_then(|r| self.content.regions.get(usize::from(r)));
+        region.is_none_or(|r| self.map.country(pos.x, pos.z) == Some(r.id.as_str()))
+            && recipe.from_mm.is_none_or(|from| pos.y >= from)
     }
 
     fn may_make(&self, who: Who, recipe: RecipeId) -> Result<(), Refusal> {

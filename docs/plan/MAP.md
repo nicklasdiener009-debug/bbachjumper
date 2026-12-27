@@ -22,6 +22,7 @@ commands (`crates/api`), in fixed steps.
 | The clockwork hound (follows, carries, fetches, growls) | rules `crates/world/src/clockhound.rs`, how it runs `crates/animals`, numbers `clock_hound_*` in animals.json, drawn by `DrawClockworks` in `FFAnimals.cpp` on the bones of `beast_clockhound.glb` (pack `people-1`) |
 | Surplus goods become keepsakes (Keepsake House) | `crates/world/src/keepsakes.rs`, number `keepsake_worth`, field `gives_for_worth` of a machine |
 | Mines under the homes: levels, shaft, veins, what can dig where; the cage | `crates/terrain/src/mine.rs`, `crates/world/src/mines.rs`, lines through the shaft `by_the_shaft` in `crates/building/src/lib.rs`, two players in `crates/world/tests/mines.rs` |
+| Noisy factories: how far a site is heard, muffling, what the noise draws | `crates/world/src/noise.rs`, loudness in `content/source/build.py`, `crates/content/src/noise.rs` |
 | Working a vein by hand: fire and water, the heart of a vein | `crates/world/src/veins.rs`, numbers `crack_*`, `fire_*`, `pocket_*` in `content/source/players.json` |
 | Flood Gate (washing out soft veins) | `crates/world/src/veins.rs` (`flood`), numbers `wash_*`, `flood_*` |
 | Log Slide and Log Boom (logs down a river) | `crates/world/src/river.rs`, the way of the water `down_river` in `crates/terrain/src/lib.rs`, floating logs `crates/client-core/src/floating.rs`, numbers `drift_*`, save section 53 |
@@ -62,6 +63,7 @@ commands (`crates/api`), in fixed steps.
 | "While you were away" and the season contests after the great clock | `crates/world/src/seasons.rs` (numbers `away_*`, `contest_*`, save section 71), prizes are recipe drawings (`find_*`), tests `crates/world/tests/contests.rs` |
 | Seasons (what they are and change) | `crates/content/src/season.rs`, numbers `season_*` in `content/source/factory.json`; the look of the land: `unreal/Make/brook.py` (colours in `land_numbers.py`), set by `FFLand` |
 | What each country is good for, windmills on the hills | `content/source/regions.json`, `Land::country_of` in `crates/terrain/src/land.rs`, `crates/world/src/aid.rs`, build card `crates/menus/src/screens/build.rs` |
+| Goods that ripen in one country only, the Weathering Yard | model `assets/source/models/fine/weathering_yard`, looks `crates/client-lib/src/looks.rs`; `RIPENS` in `content/source/build.py`, `ripens_here` in `crates/world/src/commands.rs`, `works_at` in `crates/screens/src/catalogue.rs`; test `crates/world/tests/clocks.rs` |
 | The great clock: what stands, its picture, its model | `crates/progress` `great_clock`, `crates/client-lib/src/clock.rs`, `unreal/Make/factory_parts/clock.py` (foundations: `crates/terrain`) |
 | Seen from far: the clock sign over each team's home, everybody's tall buildings | what is told `skyline` in `crates/server/src/guest.rs` (`TALL_MM`), drawn by `crates/client-lib/src/far.rs`, sign models `sign` in `unreal/Make/factory_parts/clock.py`, map `clocks` in `crates/menus/src/screens/map.rs`; two teams in `crates/server/tests/great_clock.rs` |
 | Guilds: rules, numbers, screen | `crates/world/src/guilds.rs`, `content/source/guilds.json`, `crates/menus/src/screens/guild.rs` |

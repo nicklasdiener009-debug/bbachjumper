@@ -49,6 +49,9 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             json!({"what": what, "name": name, "n": left})
         }
         Event::Foaled { .. } => json!({"what": "foal"}),
+        Event::Heard { level, metres } => {
+            json!({"what": if *level > 1 { "heard_further" } else { "heard" }, "n": metres})
+        }
         Event::SignedUp { hour, agreed, needed } => {
             json!({"what": "signed_up", "hour": hour, "n": agreed, "of": needed})
         }

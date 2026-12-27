@@ -6,7 +6,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 |---|---|---|---|
 | Content data | project structure now, content data later | [content-format/](../../tools/content-format/FORMAT.md) | 1 |
 | Commands, events, letters | simulation core | `crates/api/` | 2 |
-| Messages | networking and server | `crates/protocol/` | 195 |
+| Messages | networking and server | `crates/protocol/` | 200 |
 | Save file and action log | saving and loading | `crates/save/` | 1 |
 | Trips and ledger | raiding and defence | `crates/trips/`, `crates/ledger/` | 1 |
 | Lobby | networking and server | `crates/lobby/` | 1 |
@@ -32,6 +32,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 | Combat | Draw, Sheathe, Equip {weapon and armour on head, body and limbs; not while a sword is drawn nearby; armour not owned yet is made a piece of from its goods in the bag, else refused}, Forge {what: a weapon, or 16 and above for armour: 4 for each place, and its make; parts: head, handle and its material, wrap, fitting and its metal in 17 bits, or what armour is of and its lining, the low 7 bits as before; work: the heat it was taken out at and how far each of five blows was from its beat, 128 is on it; made of goods in the bag and in use at once, good work lasts longer}, Mend {item: the piece of it that is in use is made whole for a share of its materials; not in a fight, riding, raiding or on an expedition}, Fight {where the hand points, facing, reach, strike, guard, step aside, right and forward, step of the others on the player's screen}. Fight comes once a step in place of Move, for whoever has a sword in the hand |
 | Raids | SignUp {hour}, CancelSignUp, WakeAt {bed}, Damage {structure}, Steal {machine}, DropPart, PickUpPart, PlacePart {machine, item}, Cross {raid}, Exit, BeatTool {structure, item}, UseHomingStone, Treat {item, part of the body 0 to 6} |
 | Trips | Exit (at a way out, or at stairs, which lead to the matching stairs), Take {entity, item, amount} at a chest, or a whole pile on the ground (its number is 2^31 plus the pile's) |
+| Noise | Muffle {machine, on}: wraps an own machine that makes noise in wool and grease, or takes it off again, from hand reach. Never a guest's |
 | Team | SetCrest {1 to 12}: the maker's mark, never another team's |
 | Riding | Mount {horse, skiff, hand cart, or a cart on its round to ride along}, Dismount, CallHorse (the nearest free one comes). From then on Move steers it. Take, Put and Remove work with its id, too, and Place puts a new one down |
 
@@ -53,7 +54,7 @@ Commands say what a player wants, never what happens. There is none that names a
 
 ## 2. Events and letters: what comes out
 
-- **Events** tell clients and bots what happened: Placed, Removed, Refused, ItemsMoved, StageReached, SignedUp, RaidStarted, AlarmRang, ToolBeaten, WasFalse, WasReal, PartStolen, Struck, Blocked, Clashed, Fell, GotUp, NewBreath, HomingBegun, HomingBroken, CameHome, FindForetold, FindFell, FindOpened, FindGone, Loosed, ArrowStopped, Chanting, SpellAimed, SpellBurst, SpellBroken, Treating {until; 0: broken off}, Treated. They never change the world. Each has an audience: one player, a team, everyone who can see the place, or the world.
+- **Events** tell clients and bots what happened: Placed, Removed, Refused, ItemsMoved, StageReached, SignedUp, RaidStarted, AlarmRang, ToolBeaten, WasFalse, WasReal, PartStolen, Struck, Blocked, Clashed, Fell, GotUp, NewBreath, HomingBegun, HomingBroken, CameHome, FindForetold, FindFell, FindOpened, FindGone, Loosed, ArrowStopped, Chanting, SpellAimed, SpellBurst, SpellBroken, Treating {until; 0: broken off}, Treated, Heard {level, metres} (116, to the team: its factory is heard further than ever). They never change the world. Each has an audience: one player, a team, everyone who can see the place, or the world.
 - **Letters** go from one system or site to another and take effect at a stated later tick, at least one tick ahead: CartArrives, PowerChanged, PartRemoved, UnlockGranted. Letters under way are part of the state, so they are saved and hashed.
 
 ## 3. Client-server messages
@@ -78,6 +79,7 @@ First message each way, never changed in any version: `magic "FFNW", protocol u1
 | server | RaidReport (55) | reliable | how the last raid hour went for the own team: names of the other team, lost, won, left behind, walls broken, bonus; once the raid is over |
 | server | RaidSight (56) | reliable | the raid of the own team while it goes on, for one player: when it ends, whom it raids and where their nearest land is, whether one is inside, fell or has to wait, the sack, the pull at a key part, what was stolen, where a part lies, damaged walls within 30 m. `None` when it is over. Never where raiders are or what guards a base; when it changes |
 | server | Dams (67) | reliable | the Mill Dams in sight, the own ones and those that touch a wheel of the own team, with whose they are and what they hold; and for those wheels how much of its river each has and by which dam; the lists replace the ones before; when it changes. A team learns nothing of the wheels of another |
+| server | Noises (68) | reliable | the factories of other teams the player hears, at most 3, loudest first: from which eighth of the compass and how strong, 1 to 3. Never where or whose. The list replaces the one before |
 | server | Voice (60) | lossy | a piece of somebody's voice: to their team wherever it is on this server, and to others within 40 m on the same map if both sides let others in. At most 5 speakers at once, others only while fewer than 3 speak. The name comes with the first 3 pieces and then once a second |
 | client | RequestSite | reliable | "my copy differs"; at most once per 10 s per site |
 | client | Say (10), Point (11) | reliable | a line of chat for the own team (at most 480 bytes), or a place to show them (at most 500 m away). Five at once, then one a second, else dropped. No command: in no log and no save |
@@ -275,6 +277,8 @@ A line leaves `open` once and never changes again. A known id with other content
 **Clockwork hound.** Protocol 178. A hound is a mount of the transport kind `hound`, so `Mounts` and `Rides` carry it and `Take`, `Put` and `Remove` work on it; `Mount.hound` tells its keeper, whether it stays, follows or fetches, what is left of its spring in percent, and whether it growls; other teams get no keeper and only 0 or 100 for the spring. `Heel` (100) lets it follow, stay, or winds it up; `CallHorse` sets it down from the bag, sends it to fetch, or calls it back. The event `Hound` (119) tells its team of growls, goods brought, winding and running down. Save section 68. C interface version 5: `FfVehicle` ends with `hound, wound, growls, minder`, and `FF_USE_HEEL`, `FF_USE_STAY`, `FF_USE_WIND` are new.
 
 **Pocket, ground and homecoming.** Protocol 129. `Pocket` (81) moves things between the bag and the safe pocket, only in a round; `DropItems` (82) lays things at the feet, in a round or at home (see below); the `Round` message tells what is in the pocket. What lies on the ground comes as `Parcels`, to its owner alone while it still belongs to their trip. `BroughtHome` (event 102) tells a player once, at home, what the trip gained; until then it is in save section 45. `Ready` carries the kind of thing a player asks for, and `TeamWants` (server command 34) tells the round; it is in section 46. Protocol 137 adds event `WagonsSetOut` (105). The king's wagons come as `Carts` of nobody's team; `ff_api::wagon_of` tells which wagon a crate among the chests of `Round` is on. They are saved in section 50. A map has them when it has places `wagon_halt`; its last road is then their way. Protocol 142 adds event `FloodRises` (109). Places `flood_from` and `flood_to` are corners of a hall that floods; `Map::water_at` in `ff-terrain` works out the water on both sides, and `ff_floods` hands it to the engine.
+
+**Noise.** Protocol 189. A site hears the sum of its working machines; how far is worked out from it. Site change `Muffle` (32) keeps copies equal, player command `Muffle` (96) asks for it, event `Heard` (116) tells the team, message `Noises` (68) tells neighbours. Which machines are muffled is saved with the site, and the sums in save section 62, only while there are any.
 
 **How far a team is.** Before a group is admitted to a round, `TeamAhead` tells the round the stage of its team at home and which goods of the loot tables it can make. Without it a team counts as one of the first stage.
 

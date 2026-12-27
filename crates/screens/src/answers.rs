@@ -266,13 +266,17 @@ impl Screens {
             }
             speed += 5.0;
         }
-        let choices: Vec<Value> = open
-            .recipes
+        let mut can: Vec<&crate::Recipe> =
+            open.recipes.iter().filter_map(|r| all.recipes.get(r)).filter(|r| r.machines.contains(&m.id)).collect();
+        // What works in this place stands first.
+        can.sort_by_key(|r| !r.works_at(&at.country, at.height_m));
+        let choices: Vec<Value> = can
             .iter()
-            .filter_map(|r| all.recipes.get(r))
-            .filter(|r| r.machines.contains(&m.id))
-            .filter_map(|r| process(all, &r.id, &m.id, &works))
-            .map(|p| json!({"recipe": p.of, "inputs": p.inputs, "outputs": p.outputs}))
+            .filter_map(|r| Some((r, process(all, &r.id, &m.id, &works)?)))
+            .map(|(r, p)| {
+                json!({"recipe": p.of, "inputs": p.inputs, "outputs": p.outputs, "region": r.region, "from_m": r.from_m,
+                    "elsewhere": !r.works_at(&at.country, at.height_m)})
+            })
             .collect();
         let tier = at.tier();
         let slots: Vec<Value> = all
@@ -307,7 +311,14 @@ impl Screens {
             json!({"name": t.name, "speed_pct": t.speed_pct, "power_pct": t.power_pct, "cost": cost, "can_pay": can_pay})
         });
         let key_part = at.setup.tier.checked_sub(1).and_then(|t| m.tiers.get(t)).and_then(|t| t.key_part.clone());
+        let noise = at.noise.as_ref().map(|n| {
+            let one = |s: &crate::Stack| Amount { item: s.item.clone(), amount: s.amount.into(), by_product: false };
+            let (cost, can_pay) = self.price(&n.cost.iter().map(one).collect::<Vec<_>>());
+            json!({"muffled": n.muffled, "heard_m": n.heard_m, "share_pct": n.share_pct, "site_m": n.site_m,
+                "cost": cost, "can_pay": can_pay, "slower_pct": 100u32.saturating_sub(n.speed_pct)})
+        });
         Some(json!({
+            "noise": noise,
             "entity": entity, "machine": m.id, "kind": m.kind, "tier": tier, "built_tier": at.setup.tier,
             "craft": at.craft, "aid_speed": at.setup.aid_speed, "aid_force": at.setup.aid_force, "tier_name": tier.checked_sub(1).and_then(|t| m.tiers.get(t)).map(|t| &t.name),
             "key_part_have": key_part.as_ref().map_or(0, |k| self.game.carries(k)), "key_part": key_part, "key_part_gone": at.key_part_gone, "next_tier": next,
@@ -666,7 +677,7 @@ impl Screens {
                 .iter()
                 .map(|r| {
                     json!({"recipe": r.id, "machines": r.machines, "inputs": r.inputs, "outputs": r.outputs,
-                        "seconds": r.duration_ms / 1000.0, "by_hand": r.by_hand, "hand_at": r.hand_at, "locked": !open.recipes.contains(&r.id)})
+                        "seconds": r.duration_ms / 1000.0, "by_hand": r.by_hand, "hand_at": r.hand_at, "region": r.region, "from_m": r.from_m, "locked": !open.recipes.contains(&r.id)})
                 })
                 .collect::<Vec<_>>()
         };

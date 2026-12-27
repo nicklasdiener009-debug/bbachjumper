@@ -40,6 +40,9 @@ pub struct Recipe {
     pub by_hand: bool,
     /// Hands make it only near a machine of this kind. None: anywhere.
     pub hand_at: Option<MachineId>,
+    /// Works only on the ground of this region (its place in `Content::regions`), and only from this height on.
+    pub region: Option<u16>,
+    pub from_mm: Option<i32>,
     pub power_w: Option<u32>,
 }
 
@@ -242,6 +245,8 @@ pub struct Machine {
     pub pattern: u8,
     /// Placing it and gathering what it brings is practice in farming.
     pub farm: bool,
+    /// How loud it is while it works. 0: not heard at all.
+    pub loudness: u32,
     pub tiers: Vec<Tier>,
 }
 

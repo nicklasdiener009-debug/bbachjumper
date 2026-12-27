@@ -344,8 +344,14 @@ impl Machine {
                 let step = vec2((i % columns) as f32 * (wide + 12.0), (i / columns) as f32 * 70.0);
                 let on = Rect::from_min_size(all.min + vec2(0.0, 1.0) + step, vec2(wide, 60.0));
                 let name = kit.words.name("recipe", id);
-                let card =
-                    kit.card(ui, on, ui.scope_id().with(id), &name, if chosen { Card::Chosen } else { Card::Plain });
+                // It comes out right only in another country, or higher up.
+                let elsewhere = yes(&c["elsewhere"]);
+                let look = match (elsewhere, chosen) {
+                    (true, _) => Card::Off,
+                    (_, true) => Card::Chosen,
+                    _ => Card::Plain,
+                };
+                let card = kit.card(ui, on, ui.scope_id().with(id), &name, look);
                 if a["work"] == id && !self.seen {
                     card.scroll_to_me(Some(egui::Align::Center));
                 }
@@ -357,7 +363,14 @@ impl Machine {
                     Rect::from_center_size(on.left_center() + vec2(29.0, 0.0), Vec2::splat(42.0)),
                     Color32::WHITE,
                 );
-                kit.write_in(p, on.min + vec2(58.0, 7.0), wide - 66.0, &name, BODY, TEXT, Weight::Bold);
+                let mut room = wide - 66.0;
+                if let Some(place) = kit.only_at(c) {
+                    let colour = if elsewhere { BAD } else { SOFT };
+                    let words = p.layout_no_wrap(place, Weight::Regular.font(SMALL), colour);
+                    room -= words.size().x + 10.0;
+                    p.galley(pos2(on.right() - 10.0 - words.size().x, on.top() + 9.0), words, colour);
+                }
+                kit.write_in(p, on.min + vec2(58.0, 7.0), room, &name, BODY, TEXT, Weight::Bold);
                 let tight = list(&c["inputs"]).len() + list(&c["outputs"]).len() > 4;
                 let mut at = on.min + vec2(if tight { 50.0 } else { 58.0 }, 31.0);
                 for amount in list(&c["inputs"]) {
@@ -373,7 +386,7 @@ impl Machine {
                     "machine.recipe_tip",
                     &[("inputs", &spoken(kit, &c["inputs"])), ("outputs", &spoken(kit, &c["outputs"]))],
                 );
-                if kit.tip(card, &tip).clicked() && (held || !chosen) {
+                if kit.tip(card, &tip).clicked() && !elsewhere && (held || !chosen) {
                     next = self.wish(json!({"do": "set_recipe", "recipe": id}));
                 }
             }
@@ -975,6 +988,12 @@ impl Machine {
                 kit.heading(ui, &kit.say("machine.tier_heading"));
                 next = self.tier(ui, kit, a);
             }
+            if !a["noise"].is_null() {
+                let muffled = self.noise(ui, kit, &a["noise"]);
+                if muffled != Next::Stay {
+                    next = muffled;
+                }
+            }
         });
         next
     }
@@ -1038,6 +1057,33 @@ impl Machine {
                 self.picking = Some(id.to_owned());
             }
         }
+    }
+
+    /// How far it is heard, and the wool and grease that make it quieter.
+    fn noise(&self, ui: &mut Ui, kit: &Kit, n: &Value) -> Next {
+        let w = &kit.words;
+        let muffled = yes(&n["muffled"]);
+        kit.heading(ui, &kit.say("machine.noise_heading"));
+        let number = |key: &str| w.number(num(&n[key]), 0);
+        let heard = w.with("machine.heard", &[("m", &number("heard_m"))]);
+        kit.text(ui, heard, BODY, TEXT, Weight::Bold);
+        let share = w.with("machine.heard_share", &[("n", &number("share_pct")), ("m", &number("site_m"))]);
+        kit.text(ui, share, SMALL, SOFT, Weight::Regular);
+        let key = if muffled { "machine.muffled" } else { "machine.muffle_loses" };
+        kit.text(ui, w.with(key, &[("n", &number("slower_pct"))]), SMALL, SOFT, Weight::Regular);
+        if !muffled {
+            for c in list(&n["cost"]) {
+                kit.price_line(ui, c);
+            }
+        }
+        ui.add_space(2.0);
+        let wide = ui.available_width() - 8.0;
+        let words = kit.say(if muffled { "machine.unmuffle" } else { "machine.muffle" });
+        let can = muffled || yes(&n["can_pay"]);
+        if kit.button(ui, &words, Kind::Plain, can, vec2(wide, 38.0)).clicked() {
+            return self.wish(json!({"do": "muffle", "on": !muffled}));
+        }
+        Next::Stay
     }
 
     fn tier(&self, ui: &mut Ui, kit: &Kit, a: &Value) -> Next {

@@ -255,6 +255,7 @@ mod tests {
                 PlayerCommand::Creep { right: Axis::new(-1), forward: Axis::new(127), turn: 300 },
                 &[90, 1, 254, 1, 172, 2],
             ),
+            (PlayerCommand::Muffle { machine: EntityId(300), on: true }, &[96, 172, 2, 1]),
             (PlayerCommand::Pocket { item: ItemId(3), amount: 300, out: true }, &[81, 3, 172, 2, 1]),
             (PlayerCommand::DropItems { item: ItemId(3), amount: 300 }, &[82, 3, 172, 2]),
             (PlayerCommand::SplitStack { item: ItemId(3), stack: 300, amount: 2 }, &[103, 3, 172, 2, 2]),
@@ -270,7 +271,7 @@ mod tests {
         golden(cases);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 92), (94, 95), (100, 100), (103, 108)],
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 92), (94, 96), (100, 100), (103, 108)],
         );
         golden(vec![
             (
@@ -455,6 +456,7 @@ mod tests {
                 Event::SkillUsed { by: PlayerId(1), skill: 2, pos: Pos::new(1, 0, -1), rest: 3 },
                 &[107, 1, 2, 2, 0, 1, 3],
             ),
+            (Event::Heard { level: 2, metres: 600 }, &[116, 2, 216, 4]),
             (Event::Felled { by, pos: Pos::new(1, 0, -1), turn: 64 }, &[103, 4, 2, 0, 1, 64]),
             (Event::FindForetold { kind: 1, pos: Pos::new(1, -1, 2) }, &[64, 1, 2, 1, 4]),
             (Event::FindFell { kind: 1, pos: Pos::new(1, -1, 2) }, &[65, 1, 2, 1, 4]),
@@ -477,7 +479,7 @@ mod tests {
             (Event::CallAnswered { kind: 1, team: TeamId(3) }, &[82, 1, 3]),
             (Event::CallOver { kind: 1 }, &[83, 1]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 112), (115, 115), (119, 119), (126, 129)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 112), (115, 116), (119, 119), (126, 129)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);
@@ -537,6 +539,7 @@ mod tests {
             (SiteChange::Put { entity, item: ItemId(2), amount: 3 }, &[9, 172, 2, 2, 3]),
             (SiteChange::Beside { entity, others: vec![EntityId(1), EntityId(2)] }, &[29, 172, 2, 2, 1, 2]),
             (SiteChange::Arrange { entity, order: vec![ItemId(2)] }, &[30, 172, 2, 1, 2]),
+            (SiteChange::Muffle { entity, on: true }, &[32, 172, 2, 1]),
             (SiteChange::Pour { entity, item: ItemId(2), litres: 3, out: true }, &[28, 172, 2, 2, 3, 1]),
             (
                 SiteChange::AddPipe {
@@ -585,7 +588,7 @@ mod tests {
                 &[21, 172, 2, 4, 5, 0, 1, 6, 7, 8, 9],
             ),
         ]);
-        tags_with::<SiteChange>(23, &[(28, 31), (33, 34)]);
+        tags_with::<SiteChange>(23, &[(28, 34)]);
         tags::<Filter>(6);
         tags::<Signal>(7);
     }

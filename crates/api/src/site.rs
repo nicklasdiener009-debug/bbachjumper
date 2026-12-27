@@ -153,6 +153,8 @@ wire_enum! {
         28 Pour { entity: EntityId, item: ItemId, litres: u32, out: bool },
         /// Beds and animal pens that stand beside `entity`, itself a bed or pen: their ground mixes from now on.
         29 Beside { entity: EntityId, others: Vec<EntityId> },
+        /// A machine is muffled, or the muffling comes off.
+        32 Muffle { entity: EntityId, on: bool },
         /// Ties or cuts a signal rope: see `PlayerCommand::Wire`.
         33 Wire { from: EntityId, to: EntityId, on: bool },
         /// Of a watcher or signal gate.

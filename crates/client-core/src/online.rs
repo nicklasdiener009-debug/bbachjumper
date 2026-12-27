@@ -938,6 +938,7 @@ impl Online {
                 view.dams = dams.into_iter().map(|d| (d.dam, d)).collect();
                 view.wheels = wheels.into_iter().map(|w| (w.wheel, w)).collect();
             }
+            ServerMessage::Noises { list } => view.noises = list,
             ServerMessage::Game { step, list } => {
                 // It doesn't wait for the others and can be here before `Welcome`.
                 if self.phase != Phase::Playing || step.abs_diff(self.times.last()) > MOST_JUMP {
@@ -1074,6 +1075,7 @@ impl Online {
         view.overview = None;
         view.dams.clear();
         view.wheels.clear();
+        view.noises.clear();
         view.finds.clear();
         view.searched.clear();
         view.searching = None;

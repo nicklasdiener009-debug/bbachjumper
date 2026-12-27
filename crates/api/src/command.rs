@@ -311,6 +311,9 @@ wire_enum! {
         77 CallHorse {},
         /// Walks bent low, until the next `Move`: slow, quiet and seen later. As there, relative to the view.
         90 Creep { right: Axis, forward: Axis, turn: u16 },
+        /// Wraps an own machine in wool and grease, so that it is heard less far and works slower, or takes that off
+        /// again. The goods go from the bag into it, and come back.
+        96 Muffle { machine: EntityId, on: bool },
         /// On an expedition: from the bag into the safe pocket, whose content comes home also after a death, or back
         /// `out` of it. Not in with a key part, and not within 10 s of a hit.
         81 Pocket { item: ItemId, amount: u32, out: bool },

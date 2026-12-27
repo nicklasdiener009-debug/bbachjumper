@@ -124,7 +124,9 @@ def convert(data, gather_seconds=2.0):
                                   optional=optional or bool(needs & found), **kw)
 
     for r in data["recipes"].values():
-        kw = dict(needs={f"recipes/{r['id']}"}, optional=r.get("alternate", False),
+        kw = dict(needs={f"recipes/{r['id']}"}, # Works in one country only, so the game must be finishable without it.
+                  local="region" in r or "from_m" in r,
+                  optional=r.get("alternate", False) or "region" in r or "from_m" in r,
                   inputs=_amounts(r["inputs"]), outputs=_amounts(r["outputs"]),
                   byproducts=frozenset(o["item"] for o in r["outputs"] if o.get("by_product")))
         for m in r["machines"]:
