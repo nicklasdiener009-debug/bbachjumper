@@ -217,6 +217,12 @@ bool AFFPeople::Load()
 			Part->SetCastShadow(false);
 			Part->MarkRenderStateDirty();
 		}
+		Reins = {NewTool(), NewTool()};
+		for (UStaticMeshComponent* Strap : Reins)
+		{
+			Strap->SetStaticMesh(Asset<UStaticMesh>(TEXT("rein")));
+			Strap->SetCastShadow(false);
+		}
 		Arms->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 		Arms->SetBoundsScale(4.f); // they are lifted away from where the model has them
 		ArmsTool->AttachToComponent(Arms, FAttachmentTransformRules::KeepRelativeTransform);
@@ -860,7 +866,7 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 	{
 		const double X = Lineup->X + (I - 4.5) * 1.1, Z = Lineup->Y + 5.0;
 		FfBody Body = {};
-		Body.player = Villagers - 1 - uint32(I);
+		Body.player = FF_APPRENTICES - 1 - uint32(I); // the highest of players: above are the apprentices and the villagers
 		Body.team = uint32(I / 5);
 		Body.feet.x = float(X);
 		Body.feet.z = float(Z);

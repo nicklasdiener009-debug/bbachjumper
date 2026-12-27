@@ -173,7 +173,9 @@ namespace FFPerson
 		void Wait();
 		void CloseHand(int Side);
 		void HoldHand(int Side, Vec At, Vec Along);
-		void Sit();
+		void Sit(float Time);
+		Vec ReinAt(float Out, float Seat) const;
+		void TakeReins(Vec Sat, float Seat, float Much);
 		void Row();
 		void Swum(const Ground& Floor, float Time);
 		void Swim();
@@ -209,6 +211,7 @@ namespace FFPerson
 		bool bLands = false;                         // out of the water in this very picture
 		float Crouched = 0, Hang = 0;                     // how far somebody has gone down who crouches, and their free arms with them
 		float Afoot = 0;                             // seconds since they last sat in a saddle
+		float Reined = 0;                            // how far the hands have come to the reins
 		float Saddled = 0;                           // the height of the saddle that they last sat in
 		float Loose = 0, Hurry = 0;                  // how freely chest and arms swing with the steps, and how far it is a run
 		float HipsWay = 0, Level = 1, Short = 0, Life = 0, Sway = 0;
