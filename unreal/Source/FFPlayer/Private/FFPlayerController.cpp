@@ -255,10 +255,28 @@ FFFWish AFFPlayerController::FromKeys() const
 			| (Hit(TEXT("jump")) || bAside ? FF_STEP_ASIDE : 0);
 		Wish.Thrust = bThrust ? 1 : 0;
 		Wish.bJump = false;
+		// Another weapon, a tool or something to build: the numbers work as always.
+		Wish.Fingers.Slot = FingersFromKeys().Slot;
 	}
 	else
 	{
 		Wish.Fingers = FingersFromKeys();
+		// With nothing to build in hand the wheel goes to the next number that has something.
+		const int32 Notch = int32(WasInputKeyJustPressed(EKeys::MouseScrollDown)) - int32(WasInputKeyJustPressed(EKeys::MouseScrollUp));
+		if (Notch != 0 && Wish.Fingers.Slot == INDEX_NONE && Tool && Tool->Shown().Held.Key.IsEmpty())
+		{
+			const TArray<TPair<FString, FString>>& Bar = Tool->Shown().Slots;
+			for (int32 I = 1; I < Bar.Num(); ++I)
+			{
+				const int32 Next = (PadSlot + I * Notch + Bar.Num()) % Bar.Num();
+				if (!Bar[Next].Key.IsEmpty())
+				{
+					PadSlot = Next;
+					Wish.Fingers.Slot = Next;
+					break;
+				}
+			}
+		}
 	}
 	return Wish;
 }
@@ -312,6 +330,7 @@ FFFFingers AFFPlayerController::FingersFromKeys() const
 		if (WasInputKeyJustPressed(Numbers[I]))
 		{
 			Fingers.Slot = I;
+			PadSlot = I;
 		}
 		Fingers.SlotsHeld |= IsInputKeyDown(Numbers[I]) ? 1u << I : 0u;
 	}
