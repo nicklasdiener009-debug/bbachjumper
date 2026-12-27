@@ -153,7 +153,7 @@ impl Listening {
             return;
         }
         let (tick, me) = (client.moment().0, client.me().pos);
-        let middle = |n: i32| n * ff_api::BURN_MM + ff_api::BURN_MM / 2;
+        let middle = |n: i32| n.saturating_mul(ff_api::BURN_MM).saturating_add(ff_api::BURN_MM / 2);
         let burning = client.burnt().iter().filter(|(_, ends)| **ends > tick);
         let near = burning.map(|((x, z), _)| client.land().land().on_ground(middle(*x), middle(*z)));
         if let Some(at) = near.min_by_key(|p| p.distance(me)) {
