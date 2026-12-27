@@ -195,7 +195,7 @@ namespace
 			Cap->Set(Before, ECVF_SetByGameSetting);
 			bHeld = false;
 		}
-		else if (!bInFront && !bHeld && (Cap->GetFloat() <= 0.f || Cap->GetFloat() > BehindFps))
+		else if (!bInFront && (Cap->GetFloat() <= 0.f || Cap->GetFloat() > BehindFps))
 		{
 			Before = Cap->GetFloat();
 			Cap->Set(BehindFps, ECVF_SetByGameSetting);
@@ -325,6 +325,11 @@ void AFFMenus::BeginPlay()
 	}
 	RestoreScreen();
 	WatchTheWindow();
+	// The settings give the player's limit back also while the window is behind another.
+	if (IsPlayed() && FSlateApplication::IsInitialized() && !FSlateApplication::Get().IsActive())
+	{
+		InFront(false);
+	}
 	SetSettings(Settings);
 
 	FString Screen;

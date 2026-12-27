@@ -444,15 +444,19 @@ fn as_host(client: &Client, wish: &Value) -> Option<Result<(), &'static str>> {
 /// What was written into the chat. `/mute NAME` and `/unmute NAME` stay on this computer;
 /// everything else goes to the server, which also takes `/report NAME`.
 fn say(client: &mut Client, text: &str) -> bool {
-    for (word, yes) in [("/mute", true), ("/unmute", false)] {
-        let name = text.strip_prefix(word).and_then(|rest| rest.strip_prefix(' '));
-        if let Some(name) = name.map(str::trim).filter(|n| !n.is_empty()) {
-            client.mute(name, yes);
-            client.note(word, name);
-            return true;
+    let (word, name) = text.trim().split_once(' ').unwrap_or((text.trim(), ""));
+    let (word, name) = (word.to_lowercase(), name.trim());
+    match word.as_str() {
+        // A command without a name is nothing to show the team either.
+        "/mute" | "/unmute" | "/report" if name.is_empty() => true,
+        "/mute" | "/unmute" => {
+            client.mute(name, word == "/mute");
+            client.note(&word, name);
+            true
         }
+        "/report" => client.say(&format!("/report {name}")),
+        _ => client.say(text),
     }
-    client.say(text)
 }
 
 /// The lines of chat of the team, and who spoke lately. Their words are data from other computers.

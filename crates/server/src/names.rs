@@ -2,9 +2,10 @@
 //! are written shifted by 13 letters, so that nobody has to read them here.
 
 /// Refused wherever they stand, also inside another word or with signs between the letters.
-const ANYWHERE: &str = "avttre avttn snttbg shpx phag uvgyre juber encvfg";
+const ANYWHERE: &str = "avttre avttn snttbg shpx uvgyre juber";
 /// Refused only as a word of their own: parts of harmless names otherwise.
-const WORDS: &str = "fuvg ovgpu nffubyr anmv encr xvxr fcvp puvax snt gjng fyhg cravf intvan ergneq ubre artre xnaxre";
+const WORDS: &str =
+    "fuvg ovgpu nffubyr anmv encr xvxr fcvp puvax snt gjng fyhg cravf intvan ergneq ubre artre xnaxre phag encvfg";
 
 fn shifted(c: char) -> char {
     match c {
@@ -29,7 +30,18 @@ fn plain(c: char) -> char {
 
 pub fn decent(name: &str) -> bool {
     let name: String = name.chars().map(plain).collect();
-    let joined: String = name.chars().filter(|c| c.is_alphanumeric()).collect();
+    // Signs between the letters don't help, and spaces neither where single letters stand apart.
+    let mut joined = String::new();
+    let mut single = false;
+    for word in name.split(' ') {
+        let letters: String = word.chars().filter(|c| c.is_alphanumeric()).collect();
+        let alone = letters.chars().count() == 1;
+        if !(single && alone) {
+            joined.push(' ');
+        }
+        joined += &letters;
+        single = alone;
+    }
     let listed = |list: &str, found: &dyn Fn(&str) -> bool| {
         list.split(' ').any(|w| found(&w.chars().map(shifted).collect::<String>()))
     };
@@ -43,7 +55,19 @@ mod tests {
 
     #[test]
     fn the_worst_words_are_no_names() {
-        for good in ["Ada", "Big Bo", "Grape", "Cockburn", "Dickens", "Shitake", "Player 2", "Zoë"] {
+        for good in [
+            "Ada",
+            "Big Bo",
+            "Grape",
+            "Therapist",
+            "Scunthorpe",
+            "Mac Unter",
+            "Cockburn",
+            "Dickens",
+            "Shitake",
+            "Player 2",
+            "Zoë",
+        ] {
             assert!(decent(good), "{good}");
         }
         // Built from the list, so that the words stand nowhere.

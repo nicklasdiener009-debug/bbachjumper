@@ -11,7 +11,7 @@ const MOST_BYTES: u64 = 64 * 1024;
 pub fn add<'a>(folder: &Path, by: &str, of: &str, said: impl Iterator<Item = &'a str>) -> std::io::Result<()> {
     let file = folder.join("reports.txt");
     if std::fs::metadata(&file).is_ok_and(|m| m.len() >= MOST_BYTES) {
-        return Ok(());
+        return Err(std::io::Error::other("reports.txt is full"));
     }
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let mut text = format!("{}  {by} reports {of}\n", when(now));

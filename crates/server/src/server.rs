@@ -44,8 +44,18 @@ const SHORTEST_TOKEN: usize = 16;
 /// Clients that keep breaking the rules of the encoding are not worth more messages.
 const BAD_MESSAGE: &str = "Your game sent something that this server can't read.";
 
-/// A line of chat that begins so is a report, not something to show the team.
-const REPORT: &str = "/report ";
+/// The first word and the rest of a line that is a command about another player. Such a line is
+/// never shown to the team, however it is written.
+fn command(text: &str) -> Option<(&str, &str)> {
+    let text = text.trim();
+    let (word, rest) = text.split_once(' ').unwrap_or((text, ""));
+    ["/report", "/mute", "/unmute"].iter().any(|c| word.eq_ignore_ascii_case(c)).then(|| (word, rest.trim()))
+}
+
+/// A visitor is kept under their name and their trip; shown is the name.
+fn shown(key: &str) -> &str {
+    key.split('\u{1}').next().unwrap_or(key)
+}
 
 /// Everything that can be chosen.
 #[derive(Clone)]
@@ -184,6 +194,8 @@ pub struct Server {
     /// In their order. Nothing reliable overtakes them.
     held: BTreeMap<ConnectionId, VecDeque<Held>>,
     guesses: Guesses,
+    /// Who has reported whom since the start, so that one player can't fill the file.
+    reported: std::collections::BTreeSet<(String, String)>,
     /// How much each player may still say. It outlives their connection.
     talk: BTreeMap<String, Talk>,
     pub(crate) opening: Opening,
@@ -266,6 +278,7 @@ impl Server {
             clients: BTreeMap::new(),
             held: BTreeMap::new(),
             guesses: Guesses::default(),
+            reported: Default::default(),
             talk: BTreeMap::new(),
             opening: Opening::ours(content.hash),
             map: StateHash::of(&map.to_pack()),
@@ -745,10 +758,13 @@ impl Server {
                 self.held.remove(&id);
                 self.listener.disconnect(id);
             }
-            ClientMessage::Say { text } if text.starts_with(REPORT) => {
+            ClientMessage::Say { text } if command(&text).is_some() => {
                 let (by, team) = (guest.name.clone(), guest.team);
-                if self.talk.entry(by.clone()).or_default().may(now) {
-                    self.report(id, team, &by, text[REPORT.len()..].trim());
+                let of = command(&text).filter(|(word, _)| word.eq_ignore_ascii_case("/report"));
+                if let Some((_, of)) = of {
+                    if self.talk.entry(by.clone()).or_default().may(now) {
+                        self.report(id, team, &by, of);
+                    }
                 }
             }
             ClientMessage::Say { text } => {
@@ -785,15 +801,24 @@ impl Server {
     /// reports and the owner. The one who is reported learns nothing.
     fn report(&mut self, id: ConnectionId, team: TeamId, by: &str, of: &str) {
         let Some(player) = self.home.game.person(by).map(|p| p.player) else { return };
-        let of = self.home.game.people().map(|(name, _)| name).find(|n| n.to_lowercase() == of.to_lowercase());
-        let Some(of) = of.filter(|of| *of != by).map(str::to_owned) else { return };
-        let lately = self.talk.get(&of).into_iter().flat_map(Talk::lately);
-        if let Err(e) = crate::reports::add(&self.folder, by, &of, lately) {
-            say(&format!("a report could not be noted: {e}"));
-            return;
+        // Everybody who has played here, and whoever visits right now.
+        let known = self.home.game.people().map(|(name, _)| name);
+        let all: Vec<&str> = known.chain(self.clients.values().filter_map(Client::name)).filter(|n| *n != by).collect();
+        let exact = all.iter().find(|n| shown(n) == of);
+        let like = || all.iter().find(|n| shown(n).to_lowercase() == of.to_lowercase());
+        let Some(of) = exact.or_else(like).map(|n| (*n).to_owned()) else { return };
+        let (by_name, of_name) = (shown(by), shown(&of));
+        // Once for each pair is enough; the answer comes all the same.
+        if !self.reported.contains(&(by.to_owned(), of.clone())) {
+            let lately = self.talk.get(&of).into_iter().flat_map(Talk::lately);
+            if let Err(e) = crate::reports::add(&self.folder, by_name, of_name, lately) {
+                say(&format!("a report could not be noted: {e}"));
+                return;
+            }
+            self.reported.insert((by.to_owned(), of.clone()));
+            say(&format!("{by_name} reports {of_name} (team {})", team.0 + 1));
         }
-        say(&format!("{by} reports {of} (team {})", team.0 + 1));
-        let line = ServerMessage::Said { player, name: by.into(), text: format!("{REPORT}{of}") };
+        let line = ServerMessage::Said { player, name: by_name.into(), text: format!("/report {of_name}") };
         let owners = self
             .clients
             .iter()

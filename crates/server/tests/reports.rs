@@ -23,7 +23,7 @@ fn a_report_is_noted_and_shown_to_nobody_else() {
     let noted = std::fs::read_to_string(s.folder.0.join("reports.txt")).unwrap();
     assert!(noted.contains("Ada reports Bob\n    Bob said: something rude\n"), "{noted}");
     // Nobody and oneself can't be reported.
-    for wrong in ["/report Nobody", "/report Ada", "/report "] {
+    for wrong in ["/report Nobody", "/report Ada", "/report", "/Report Bob", "/MUTE Bob"] {
         assert!(s.players[ada].client.say(wrong));
     }
     s.run(60);
