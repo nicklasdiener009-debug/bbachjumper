@@ -287,3 +287,5 @@ minutes before, so nobody is caught unawares, and the clock rests for two days o
 then. At night the sun runs there in forty seconds and the days go on from it, so nothing jumps. Between equals nobody
 leads, and a team alone in its world does after its first stage. Everything that asks for night, rain or wind (strays,
 falling trees and rocks, fire, geese) goes by the turned sky. Expeditions have their own.
+
+**2026-12-27, the shade of the woods.** Pictures of the cost measurement showed the woods almost black: they are taken 40 frames after the camera jumps, long before the eyes are used to the shade (`under_leaves`). `FFLand` now says when the eyes are suddenly elsewhere, and `FFSky` then takes the new brightness at once, for players who begin or travel too. What a player sees after that was still too dark, so the eyes get used to more of it (1.7 instead of 1.4 steps), and needles are a warmer green, which the blue light of the shade had turned to teal.

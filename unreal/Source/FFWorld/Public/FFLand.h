@@ -151,6 +151,7 @@ private:
 	TArray<TPair<FIntPoint, int32>> Todo;
 	/// Seconds until the leaves above the eyes are looked at again.
 	float LeavesIn = 0.f;
+	FVector LeavesAt = FVector::ZeroVector;
 	FIntPoint Around = FIntPoint(MIN_int32, MIN_int32);
 
 	struct FGroup

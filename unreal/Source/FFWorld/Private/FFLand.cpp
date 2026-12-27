@@ -35,6 +35,8 @@ namespace
 	/// Trees within so many metres shade the eyes; together they count so much when no more light comes through. Looked at so often (s).
 	constexpr double LeavesWide = 14.0;
 	constexpr float LeavesFull = 2.4f, LeavesEvery = 0.3f;
+	/// So many metres in one picture are no walk.
+	constexpr double LeavesLeap = 30.0;
 	/// Tiles this near come before plants and trees, and trees this near (cm) before the tiles beyond.
 	constexpr int32 NearTiles = 5;
 	constexpr double NearTrees = 150000.0;
@@ -308,10 +310,13 @@ void AFFLand::Tick(float Seconds)
 	{
 		Plan(Middle);
 	}
+	const bool bElsewhere = FVector::Dist(Eyes, LeavesAt) > LeavesLeap * 100.0;
+	LeavesAt = Eyes;
 	LeavesIn -= Seconds;
-	if (LeavesIn <= 0.f)
+	if (bElsewhere || LeavesIn <= 0.f)
 	{
 		LeavesIn = LeavesEvery;
+		Link->bElsewhere |= bElsewhere;
 		Link->Leaves = LeavesOver(Eyes);
 	}
 	const double Until = FPlatformTime::Seconds() + (Opening ? OpeningBudget : Budget);

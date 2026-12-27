@@ -90,6 +90,8 @@ public:
 
 	/// How thick the leaves stand above the eyes, 0 to 1. FFLand writes it, FFSky lets the eyes get used to it.
 	float Leaves = 0.f;
+	/// The eyes are suddenly somewhere else: a new start, a journey, a measured view. FFSky then waits for nothing.
+	bool bElsewhere = true;
 
 	/// The horses near the eyes, see FFHorses.h.
 	FFFHorses Horses;
