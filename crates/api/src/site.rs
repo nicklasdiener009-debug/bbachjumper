@@ -98,6 +98,9 @@ wire_enum! {
         11 SetSpeed { entity: EntityId, speed: u8 },
         /// Puts the broken safety pin of a shaft network back, at a generator or gearbox.
         12 ResetPin { entity: EntityId },
+        /// Something fell on a machine or shaft: the safety pin of its network breaks. Nothing else happens to it.
+        /// Refused where it hangs on no shaft, while the pin is broken already, and where nobody could put one back.
+        35 BreakPin { entity: EntityId },
         /// The order in which the goods of a store are shown: see `PlayerCommand::Arrange`.
         30 Arrange { entity: EntityId, order: Vec<ItemId> },
         /// Somebody of the team is in the game now, or nobody any more. Every site gets it.

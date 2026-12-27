@@ -362,6 +362,7 @@ void AFFLand::Tick(float Seconds)
 	if (!Opening)
 	{
 		Felled.Tick(*this, *Link, *Looks, Eyes, Height, Seconds);
+		Rocks.Tick(*this, *Link, *Looks, Seconds);
 	}
 	FFReady::Wait(this, Opening ? 1 : 0);
 }
@@ -385,6 +386,7 @@ void AFFLand::Clear()
 	Near.Empty();
 	Grown.Empty();
 	Felled.Clear();
+	Rocks.Clear();
 	Groups.Empty();
 	Order.Empty();
 	Todo.Empty();
