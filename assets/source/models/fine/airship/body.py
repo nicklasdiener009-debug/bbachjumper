@@ -12,7 +12,7 @@ DECK = .9
 # The envelope: (place along y, radius), its middle HIGH up.
 SKIN = ((-3.15, .10), (-2.85, .52), (-2.3, .98), (-1.6, 1.30), (-.8, 1.47), (.1, 1.52), (1.0, 1.45), (1.8, 1.25),
         (2.45, .93), (2.95, .52), (3.25, .06))
-HIGH, GORES = 4.2, 16
+HIGH, GORES = 5.0, 16      # high enough that the one at the wheel looks out under it
 # The hull: (place along y, half width at the gunwale), a pointed arch to the bow and a square stern.
 PLAN = ((-1.9, .70), (-1.45, .84), (-.8, .92), (0, .93), (.7, .88), (1.2, .74), (1.6, .52), (1.9, .28), (2.1, .04))
 # Up the side: (height, share of the half width).
@@ -133,10 +133,10 @@ def stove():
     plate("fire", [(-.09, 0), (.09, 0), (.09, .14), (0, .25), (-.09, .14)], .02, (0, -.43, 1.19), X90)
     for x in (-.05, 0, .05):
         rod("iron_forged", (x, -.41, 1.19), (x, -.41, 1.40), .007, 8)
-    rod("bronze", (0, -.72, 1.72), (0, -.72, 2.55), .08)
-    for z in (1.9, 2.3):
+    rod("bronze", (0, -.72, 1.72), (0, -.72, 3.2), .08)
+    for z in (1.9, 2.5, 3.0):
         tube("bronze", (0, -.72, z), (0, -.72, z + .05), .097, .075)
-    lathe("bronze", [(.08, 2.52), (.1, 2.55), (.19, 2.75), (.2, 2.78), (.17, 2.78), (.08, 2.6)], (0, -.72, 0), sides=32)
+    lathe("bronze", [(.08, 3.17), (.1, 3.2), (.19, 3.4), (.2, 3.43), (.17, 3.43), (.08, 3.25)], (0, -.72, 0), sides=32)
 
 
 def radius(y):
@@ -209,6 +209,22 @@ def envelope():
         finish(mesh, "leather", edge=0)
 
 
+def keel():
+    """What the pilot sees overhead: a keel along the belly of the envelope, ribs that hug it, and two lamps."""
+    under = [(0, y, HIGH - radius(y) * 1.05 - .03) for y in (-2.6, -2.0, -1.4, -.7, 0, .7, 1.4, 2.0, 2.5)]
+    sweep("oak", under, .06)
+    for y in (-2.0, -1.4, -.7, 0, .7, 1.4, 2.0):
+        rib = [skin(y, pi + .8 * (i / 6 - 1), 1.065) for i in range(13)]
+        sweep("oak_dark", rib, .028)
+        rivet((0, y, HIGH - radius(y) * 1.05 - .09), turned(pi), .03, "bronze")
+    for y in (-1.4, 1.4):
+        low = HIGH - radius(y) * 1.05 - .09
+        rod("iron_forged", (0, y, low), (0, y, low - .22), .008, 6)
+        lathe("bronze", [(0, 0), (.09, -.03), (.095, -.05), (0, -.05)], (0, y, low - .22), sides=16)
+        lathe("fire", [(0, -.05), (.07, -.07), (.075, -.17), (0, -.18)], (0, y, low - .22), sides=16)
+        lathe("bronze", [(0, -.18), (.08, -.18), (.05, -.22), (0, -.23)], (0, y, low - .22), sides=16)
+
+
 def rigging():
     """A spar under the silk and the ropes by which the gondola hangs from it."""
     for side in (-1, 1):
@@ -277,6 +293,7 @@ def make():
     helm()
     stove()
     envelope()
+    keel()
     rigging()
     fittings()
     screw()
