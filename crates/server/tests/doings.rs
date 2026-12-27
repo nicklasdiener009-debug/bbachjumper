@@ -622,3 +622,32 @@ fn bob_sees_ada_strike_at_nothing() {
     let crafts = (Doing::Crafting {}, None);
     assert_eq!(doings(&film(&mut s, bob, ada, 120)), [crafts, (Doing::Swinging {}, None), crafts]);
 }
+
+/// What is made is between the hands of whoever makes it, and what was dropped comes up from the ground in the hand.
+#[test]
+fn bob_sees_what_ada_makes_and_picks_up() {
+    let mut s = Stage::with("doings-things", FAST, slow_content()).on_the_clock();
+    let (ada, bob, eve) = (s.join("Ada", 0), s.join("Bob", 0), s.join("Eve", 2));
+    s.conjure(ada, &["plank"]);
+    s.run(60);
+    let [nail, plank] = ["nail", "plank"].map(|i| s.content.find_item(i).unwrap());
+    let craft = slow(&s);
+    s.players[ada].client.send(craft);
+    let seen = film(&mut s, bob, ada, 60);
+    assert_eq!(seen.last().map(|(n, _)| (n.doing, n.in_hand)), Some((Doing::Crafting {}, Some(nail))));
+    s.players[ada].client.send(PlayerCommand::StopCrafting {});
+    s.players[ada].client.send(PlayerCommand::DropItems { item: plank, amount: 1 });
+    let seen = film(&mut s, bob, ada, 180);
+    assert!(seen.iter().any(|(n, _)| (n.doing, n.in_hand) == (Doing::Stooping {}, None)), "puts it down: {seen:?}");
+    let pile = *s.players[bob].client.parcels().keys().next().expect("it lies there");
+    s.players[ada].client.send(PlayerCommand::Take { entity: pile, item: plank, amount: 1 });
+    let mut held = [false; 2];
+    for _ in 0..180 {
+        s.frame();
+        for (who, held) in [bob, eve].into_iter().zip(&mut held) {
+            let does = sees(&s, who, ada).expect("in sight").does;
+            *held |= (does.doing, does.in_hand) == (Doing::Stooping {}, Some(plank));
+        }
+    }
+    assert_eq!(held, [true, false], "what is in a parcel is for the own team to know");
+}

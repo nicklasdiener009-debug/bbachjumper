@@ -122,9 +122,11 @@ impl Doings {
         }
     }
 
-    /// What they just took lay on the ground.
-    pub fn stooped(&mut self, player: PlayerId) {
-        if let Some((doing @ Doing::Handling {}, _, until)) = &mut self.one(player).act {
+    /// What they just took lay on the ground: `thing` comes up in the hand.
+    pub fn stooped(&mut self, player: PlayerId, thing: Option<ItemId>) {
+        let one = self.one(player);
+        one.held = thing;
+        if let Some((doing @ Doing::Handling {}, _, until)) = &mut one.act {
             (*doing, *until) = (Doing::Stooping {}, *until + Doing::Stooping {}.takes() - ONE_ACT_TICKS);
         }
     }
@@ -209,7 +211,7 @@ impl Doings {
             let (doing, at) = if !body.here {
                 (Doing::Idle {}, None)
             } else if let Some((doing, at, _)) = one.act {
-                if doing == (Doing::Swinging {}) {
+                if matches!(doing, Doing::Swinging {} | Doing::Stooping {}) {
                     in_hand = one.held;
                     (doing, at)
                 } else if doing != (Doing::Eating {}) {
@@ -229,6 +231,9 @@ impl Doings {
                 one.tool = in_hand.or(one.tool);
                 (Doing::Gathering {}, None)
             } else if one.crafts.is_some_and(|(_, until)| tick <= until) {
+                // What it becomes is between the hands.
+                let made = one.crafts.and_then(|((recipe, ..), _)| world.content().recipe(recipe));
+                in_hand = made.and_then(|r| r.outputs.first()).map(|(item, _)| *item);
                 (Doing::Crafting {}, None)
             } else if let Some((gesture, ..)) = one.gesture {
                 (gesture, None)
