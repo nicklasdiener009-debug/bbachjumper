@@ -15,6 +15,8 @@ struct One {
     /// The last single act, the tick from which it no longer shows, and what is in the hand for it.
     act: Option<(Doing, Option<EntityId>, u64)>,
     held: Option<ItemId>,
+    /// The tool that they used last.
+    tool: Option<ItemId>,
     /// The same whole movement once more: it begins anew.
     again: bool,
     /// They gather, and something must come into the bag up to this step, once a second. If
@@ -62,6 +64,7 @@ impl Doings {
             look_up: 0,
             act: None,
             held: None,
+            tool: None,
             again: false,
             gathers: None,
             crafts: None,
@@ -119,9 +122,11 @@ impl Doings {
         }
     }
 
-    /// What they just took lay on the ground.
-    pub fn stooped(&mut self, player: PlayerId) {
-        if let Some((doing @ Doing::Handling {}, _, until)) = &mut self.one(player).act {
+    /// What they just took lay on the ground: `thing` comes up in the hand.
+    pub fn stooped(&mut self, player: PlayerId, thing: Option<ItemId>) {
+        let one = self.one(player);
+        one.held = thing;
+        if let Some((doing @ Doing::Handling {}, _, until)) = &mut one.act {
             (*doing, *until) = (Doing::Stooping {}, *until + Doing::Stooping {}.takes() - ONE_ACT_TICKS);
         }
     }
@@ -130,6 +135,22 @@ impl Doings {
     pub fn gestures(&mut self, player: PlayerId, gesture: Option<Doing>, step: u64) {
         let tick = step / STEPS_PER_TICK + 1;
         self.one(player).gesture = gesture.map(|g| (g, tick, g.lasts().map_or(u64::MAX, |ticks| tick + ticks)));
+    }
+
+    /// They strike at nothing, no more often than a hand can. Hands that are at something else go on with that, but what
+    /// is crafted waits for a blow.
+    pub fn swings(&mut self, world: &World, player: PlayerId, step: u64) {
+        let (one, swing) = (self.one(player), Doing::Swinging {});
+        let tick = step / STEPS_PER_TICK + 1;
+        // Blows that follow each other may come a little closer together on a line that isn't even.
+        let done = one.act.is_none_or(|(doing, _, until)| doing == swing && until <= tick + 4);
+        let up = world.steers(player).is_none() && !world.fights().has_fallen(player);
+        if done && up && one.gathers.is_none() && world.tending(player).is_none() {
+            one.again = one.act.is_some();
+            one.act = Some((swing, None, tick + swing.takes()));
+            one.tool = world.tool_at_hand(player, one.tool);
+            one.held = one.tool;
+        }
     }
 
     /// What happened in the step that ended with `step`.
@@ -190,7 +211,10 @@ impl Doings {
             let (doing, at) = if !body.here {
                 (Doing::Idle {}, None)
             } else if let Some((doing, at, _)) = one.act {
-                if doing != (Doing::Eating {}) {
+                if matches!(doing, Doing::Swinging {} | Doing::Stooping {}) {
+                    in_hand = one.held;
+                    (doing, at)
+                } else if doing != (Doing::Eating {}) {
                     (doing, at)
                 } else {
                     in_hand = one.held;
@@ -204,8 +228,12 @@ impl Doings {
                 (Doing::Carrying {}, None)
             } else if one.gathers.is_some() {
                 in_hand = world.tool_used(player);
+                one.tool = in_hand.or(one.tool);
                 (Doing::Gathering {}, None)
             } else if one.crafts.is_some_and(|(_, until)| tick <= until) {
+                // What it becomes is between the hands.
+                let made = one.crafts.and_then(|((recipe, ..), _)| world.content().recipe(recipe));
+                in_hand = made.and_then(|r| r.outputs.first()).map(|(item, _)| *item);
                 (Doing::Crafting {}, None)
             } else if let Some((gesture, ..)) = one.gesture {
                 (gesture, None)

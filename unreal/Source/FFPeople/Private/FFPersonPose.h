@@ -68,6 +68,7 @@ namespace FFPerson
 		Does What = Does::Nothing;
 		double For = 0;               // seconds since that began; the same for everybody who watches
 		bool bCarries = false;        // a load in both arms
+		bool bWithTool = false;       // `Swinging`: with a tool instead of the fists
 		float Seat = 0;               // height of the saddle, 0 on foot
 		// Getting on a horse: where they stood; getting off: where the horse is. Beside the feet, in the world, 0 if unknown.
 		double FromX = 0, FromY = 0, FromZ = 0;
@@ -167,11 +168,14 @@ namespace FFPerson
 		void Climb();
 		void Wield();
 		void Unsheathe();
+		void Strike(float Time);
+		void WorkSeen(float Time);
 		bool Swings() const;
 		void Swung();
 		void OffTheFace();
 		void Wait();
 		void CloseHand(int Side);
+		void LooseHand(int Side, Vec At, float Roll, float Curls);
 		void HoldHand(int Side, Vec At, Vec Along);
 		void Sit(float Time);
 		Vec ReinAt(float Out, float Seat) const;
@@ -210,6 +214,11 @@ namespace FFPerson
 		Vec Lies, Held[2];                           // where lying in the water has the hips, beside where standing has them; the wrists
 		bool bLands = false;                         // out of the water in this very picture
 		float Crouched = 0, Hang = 0;                     // how far somebody has gone down who crouches, and their free arms with them
+		bool bLeftStrikes = false;                   // the fist whose turn it is
+		float Struck = 60;                           // seconds since the last blow at nothing began
+		Does Seen_ = Does::Nothing;                  // the work that the own eyes see now
+		float SeenFor = 0, SinceSeen = 60;           // for how long that says it goes on, and seconds since it changed
+		std::vector<Place> ArmsAre[2], ArmsWere[2];  // the arms beside the own eyes: now, and before that change
 		float Afoot = 0;                             // seconds since they last sat in a saddle
 		float Reined = 0;                            // how far the hands have come to the reins
 		float Saddled = 0;                           // the height of the saddle that they last sat in

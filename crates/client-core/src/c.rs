@@ -1311,7 +1311,7 @@ impl FfClient {
         }));
         let empty = FfStack { item: -1, amount: 0 };
         self.slots = self.client.slots().iter().map(|s| s.as_ref().map_or(empty, stack)).collect();
-        self.waits_in_hand = self.client.waits_in_hand(self.waits_in_hand);
+        self.waits_in_hand = self.client.waits_in_hand();
 
         let vehicle = |v: &crate::Vehicle| FfVehicle {
             entity: v.entity.0,

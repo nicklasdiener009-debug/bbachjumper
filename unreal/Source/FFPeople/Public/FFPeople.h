@@ -21,6 +21,7 @@ struct FfBody;
 struct FfFrame;
 namespace FFPerson
 {
+	enum class Does : uint32_t;
 	struct ArmWork;
 	struct Fighting;
 	struct Place;
@@ -73,6 +74,8 @@ private:
 	void Arm(UStaticMeshComponent* Tool, UStaticMeshComponent* Extra, const FFPerson::Fighting& Is, const std::vector<FFPerson::Place>& Bones);
 	/// Gives metal, handle and wrap of a weapon, or shell and cloth of armour, the colours of what they are made of: places in
 	/// the list of `Paint`, 0 is as the mesh has it. `Mesh` is what the component shows now.
+	/// Where the thing is that somebody makes or picks up, small enough for the hands.
+	FTransform ThingInHand(const UStaticMesh* Mesh, FFPerson::Does What, const std::vector<FFPerson::Place>& Bones) const;
 	void Paint(UMeshComponent* On, const UObject* Mesh, uint32 Metal, uint32 Handle = 0, uint32 Cloth = 0, uint32 Worn = 0);
 	/// The same for a piece of armour of this tier. `State` is how worn it is, see `FFPerson::Fighting::Plates`.
 	void PaintShell(UMeshComponent* On, const UObject* Mesh, uint32 Tier, uint32 Shell, uint32 State);

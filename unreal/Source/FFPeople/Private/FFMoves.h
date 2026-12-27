@@ -20,10 +20,10 @@ namespace FFPerson
 	/// after it they go on without the gap where the gestures are (`DoesOf`).
 	enum class Does : uint32_t { Nothing, Building, TakingAway, Working, Carrying, Gathering, Crafting, Repairing, Climbing, Chopping, Mining,
 		Opening, Switching, Handling, Eating, Drinking,
-		Treating, Mounting, Dismounting, Stooping, Dressing, Unsheathing, Sheathing, Whistling, Smithing, Many };
+		Treating, Mounting, Dismounting, Stooping, Dressing, Unsheathing, Sheathing, Whistling, Smithing, Swinging, Many };
 
 	/// The library's numbers of `Treating` and of the last one.
-	constexpr uint32_t TreatingTold = 25, LastTold = 33;
+	constexpr uint32_t TreatingTold = 25, LastTold = 34;
 	/// Nothing for a gesture and for a number that this program does not know.
 	constexpr Does DoesOf(uint32_t Told)
 	{
@@ -43,6 +43,7 @@ namespace FFPerson
 		case Does::Dressing: case Does::Smithing: return 1.8f;
 		case Does::Unsheathing: return 0.8f;
 		case Does::Whistling: return 1.3f;
+		case Does::Swinging: return 0.65f;
 		default: return 1.f;
 		}
 	}
@@ -72,6 +73,15 @@ namespace FFPerson
 	/// How far the own eyes go with the head of the body in a single act. Little: the body leans and reaches, and eyes that
 	/// went along would not see it. Down to the ground they go part of the way.
 	constexpr float EyesGo(Does What) { return What == Does::Stooping ? 0.5f : 0.f; }
+
+	/// Work with movements of its own for the own eyes, `PersonPose::WorkSeen`: there no arm is lifted into the picture.
+	constexpr bool SeenAtWork(Does What)
+	{
+		return What == Does::Gathering || What == Does::Crafting || What == Does::Chopping || What == Does::Mining || What == Does::Stooping;
+	}
+
+	/// Whether the thing of an act is in the hand already, and still: who stoops takes it up and puts it into the bag.
+	constexpr bool HoldsYet(Does What, double For) { return What != Does::Stooping || (For > 0.56 && For < 1.34); }
 
 	/// What the right hand holds for its work.
 	enum class HandTool : uint8_t { None, Hammer, Axe, Pick, Bread, Mug, Roll, Many };

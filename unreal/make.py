@@ -28,6 +28,7 @@ Steps:
               --compare measures the few whole sets of settings there instead, in turn and walking, about two minutes a view;
               --levels does the same with low, middle and high of Data/quality.json, and says which reaches 60 here
               --steps goes from the usual level to a dearer one, a thing at a time ("steps" in Data/costs.json)
+              --game=PROGRAM measures in a packaged game, as people play it, and not in the editor
     looks     waits for such folders in FF_HOME/looks/in and leaves the pictures in FF_HOME/looks/out
 
     space     how much room we take, and stops when it is too much
@@ -332,8 +333,11 @@ def settings():
 
 
 def game(*more, wide=1920, high=1080, level="/Game/Made/Maps/Yard", person=False):
+    # A packaged game knows its own project, and spends less time beside the graphics chip than the editor does. Without
+    # FFPlay it would open its menu, where nobody stands in the world yet.
+    packaged = next((w[7:] for w in sys.argv[1:] if w.startswith("--game=")), None)
     # A Mac keeps the log outside the project unless told where.
-    run(editor(person), PROJECT, level, *cache(), f"-abslog={HERE / 'Saved/Logs/FactoryFighter.log'}", "-game", "-windowed", f"-ResX={wide}", f"-ResY={high}", "-nosplash", *more)
+    run(*([packaged] if packaged else [editor(person), PROJECT]), level, *(["-FFPlay"] if packaged else []), *cache(), f"-abslog={HERE / 'Saved/Logs/FactoryFighter.log'}", "-game", "-windowed", f"-ResX={wide}", f"-ResY={high}", "-nosplash", *more)
 
 
 def said(option):
@@ -509,9 +513,13 @@ def costs():
     if "light" in where:
         more.append(f"-FFLight={HERE / 'Data/Made' / where['light']}")
     before = condition()
-    # With the game's own settings, and as fast as it can.
+    # The log of an earlier run would be taken for this one's.
+    log = HERE / "Saved/Logs/FactoryFighter.log"
+    log.unlink(missing_ok=True)
+    # With the game's own settings, and as fast as it can. The window with the parts of a picture stays shut: it would be drawn
+    # in every picture after it and cost 0.7 ms on the graphics chip and 2 on the processor.
     game("-RenderOffScreen", settings(), "-benchmark", "-fps=30", "-unattended", f"-FFCosts={shots / 'plan.json'}", f"-FFCostsOut={shots}", *more,
-         "-ExecCmds=r.VSync 0,t.MaxFPS 0", level=where.get("level", "/Game/Made/Maps/Yard"))
+         "-ExecCmds=r.VSync 0,t.MaxFPS 0,r.ProfileGPU.ShowUI 0", level=where.get("level", "/Game/Made/Maps/Yard"))
     if not (shots / "costs.csv").exists():
         stop("nothing was measured")
     for shot, called in part.pictures(plan, shots).items():
@@ -522,7 +530,8 @@ def costs():
     card = [line for line in drew.read_text("utf-8-sig").splitlines() if line.startswith(("card", "size"))] if drew.exists() else []
     text += f"\n{'; '.join(card)}\nbefore: {before}\nafter: {condition()}\n"
     (target / "costs.txt").write_text(text, "utf-8")
-    (target / "parts.txt").write_text(part.parts((HERE / "Saved/Logs/FactoryFighter.log").read_text("utf-8-sig", "replace")), "utf-8")
+    if log.exists():
+        (target / "parts.txt").write_text(part.parts(log.read_text("utf-8-sig", "replace")), "utf-8")
     print(text)
     for file in ("costs.csv", "settings.txt"):
         if (shots / file).exists():
