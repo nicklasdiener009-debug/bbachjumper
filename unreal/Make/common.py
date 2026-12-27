@@ -84,7 +84,16 @@ def create(name, folder, kind, factory):
     return TOOLS.create_asset(name, folder, kind, factory) or fail(f"{path} can't be made")
 
 
-def material(name, folder):
+def material(name, folder, keep=False):
+    """An empty one. With `keep` an old one is emptied, so that what uses it goes on using it."""
+    old = ASSETS.load_asset(f"{folder}/{name}") if keep and ASSETS.does_asset_exist(f"{folder}/{name}") else None
+    if old:
+        MATERIALS.delete_all_material_expressions(old)
+        # Those that a script may set.
+        for key, value in {"blend_mode": unreal.BlendMode.BLEND_OPAQUE, "tangent_space_normal": True, "two_sided": False}.items():
+            if old.get_editor_property(key) != value:
+                old.set_editor_property(key, value)
+        return old
     return create(name, folder, unreal.Material, unreal.MaterialFactoryNew())
 
 
