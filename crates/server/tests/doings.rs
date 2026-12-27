@@ -679,3 +679,27 @@ fn a_chosen_tool_waits_in_the_hand() {
     assert!(!s.players[ada].client.hold_tool(better), "she has none");
     assert_eq!(strike(&mut s), Some(pick));
 }
+
+/// While the line is made anew the server takes no word about a tool, and would end the line for one.
+#[test]
+fn a_tool_chosen_on_a_broken_line_ends_nothing() {
+    let mut s = Stage::with("doings-holds-cut", REAL, slow_content()).on_the_clock();
+    let (address, secret) = (s.server().address(), s.server().invitation().split_once('#').unwrap().1.to_string());
+    let line = Relay::start(address, HOME, 9);
+    let bob = s.join_at(&format!("{}#{secret}", line.address), "Bob", 0);
+    s.conjure(bob, &["stone_axe"]);
+    let axe = s.content.find_item("stone_axe").unwrap();
+    line.switches.cut.store(true, Ordering::Relaxed);
+    s.until(40, "broken line", |s| *s.players[bob].client.state() == State::Connecting);
+    line.switches.cut.store(false, Ordering::Relaxed);
+    for _ in 0..60 * 40 {
+        if *s.players[bob].client.state() != State::Connecting {
+            break;
+        }
+        assert!(!s.players[bob].client.hold_tool(axe));
+        s.frame();
+    }
+    s.run(120);
+    assert_eq!(*s.players[bob].client.state(), State::Playing);
+    assert!(s.players[bob].client.hold_tool(axe));
+}

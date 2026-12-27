@@ -1740,6 +1740,13 @@ fn things_are_dragged_onto_the_numbers() {
     assert_eq!(p.wants(), vec![]);
     p.open(Screen::Build);
     p.wants();
+    // Nor does a cart go on a number, which the engine couldn't keep.
+    p.click("Search by name or product");
+    p.frame(vec![Event::Text("horse cart".into())]);
+    p.rest();
+    p.drag("Horse Cart", p.slot(4));
+    assert_eq!((p.wants(), p.menus.play.slots[3].1.as_str()), (vec![], ""));
+    p.click("Dig");
     p.drag("Farmstead", p.slot(1));
     assert_eq!(p.wants(), vec![put(0, "machine", "farmstead")]);
     assert!(p.menus.is_open(), "dragged, not built");

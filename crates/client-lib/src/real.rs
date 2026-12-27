@@ -309,6 +309,12 @@ impl Door for Real<'_> {
         // From a quick slot: whatever is in the hands goes away, the weapon is put on if it isn't yet, and drawn.
         if wish["do"] == "take_weapon" {
             let gear = serde_json::from_value(wish["gear"].clone()).ok().map(ff_api::GearCode);
+            // Without it the server would say no to putting it on, and the one before would be drawn.
+            let weapon = gear.unwrap_or(self.client.gear()).0[0] & 0x7f;
+            let has = |a: &ff_client_core::Armed| a.sets == 0 && u32::from(a.choice) == weapon && a.bag + a.own > 0;
+            if !self.client.armory().iter().any(has) {
+                return json!({"refused": "not_enough_items"});
+            }
             self.client.hold(None);
             self.sheathe();
             let all = gear.map(|gear| PlayerCommand::Equip { gear }).into_iter().chain([PlayerCommand::Draw {}]);

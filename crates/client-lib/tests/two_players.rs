@@ -1345,6 +1345,14 @@ fn a_number_brings_the_tool_and_the_weapon_into_the_hand() {
     press(&mut g, 0);
     g.until("the tool again", |g| !armed(g) && g.ask(0, json!({"ask": "bag"}))["tool"] == "stone_axe");
     assert_eq!(g.desks[0].refused, Vec::<&str>::new());
+    // A weapon that is gone brings nothing into the hand, not the one before either.
+    let all = g.ask(0, json!({"ask": "gear"}));
+    let mace = all["armory"].as_array().unwrap().iter().find(|a| a["item"] == "fine_mace").unwrap();
+    let mut worn = all["gear"].clone();
+    worn[0] = mace["choice"].clone();
+    assert_eq!(g.send(0, json!({"do": "take_weapon", "gear": worn})), json!({"refused": "not_enough_items"}));
+    g.run(90);
+    assert!(!armed(&g) && g.ask(0, json!({"ask": "bag"}))["tool"] == "stone_axe");
 }
 
 /// Bob hears Ada draw, strike and put the sword away.

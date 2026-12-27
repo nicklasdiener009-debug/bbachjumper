@@ -1245,8 +1245,12 @@ impl Client {
         self.tell(&ClientMessage::Emote { kind })
     }
 
-    /// Takes this tool out of the bag into the hand, where it waits. False when it is none or isn't carried.
+    /// Takes this tool out of the bag into the hand, where it waits. False when it is none or isn't carried, and while
+    /// the line is being made: the server ends a line that says this before the player is in.
     pub fn hold_tool(&mut self, tool: ItemId) -> bool {
+        if matches!(self.source, Source::Online(_)) && self.state() != &State::Playing {
+            return false;
+        }
         let bag = self.view.slots.iter().flatten().map(|s| s.item);
         if self.view.content.tool_at_hand(Some(tool), bag) != Some(tool) {
             return false;

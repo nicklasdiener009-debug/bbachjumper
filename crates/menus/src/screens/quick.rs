@@ -100,7 +100,11 @@ impl Quick {
 
     /// Only what one can hold, and what can be built.
     pub fn fits(&self, kit: &Kit, thing: &Thing) -> bool {
-        thing.kind != ITEM || kit.words.category(&thing.id) == "tool" || self.weapons.contains(&thing.id)
+        match thing.kind.as_str() {
+            ITEM => kit.words.category(&thing.id) == "tool" || self.weapons.contains(&thing.id),
+            // What the engine takes in hand by a number.
+            kind => matches!(kind, "machine" | "structure" | "line" | "junction"),
+        }
     }
 
     fn holds(&self, play: &Play, kind: &str, id: &str) -> bool {

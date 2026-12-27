@@ -244,7 +244,8 @@ FFFWish AFFPlayerController::FromKeys() const
 	Wish.bWeapon = WasInputKeyJustPressed(FFKeys::Of(TEXT("weapon"))) || PadPressed(TEXT("weapon"));
 	const UFFLinkSubsystem* Game = Link();
 	const FfFrame* Frame = Game ? Game->Frame() : nullptr;
-	if (Frame && Frame->fights && Frame->fights->armed)
+	const bool bArmed = Frame && Frame->fights && Frame->fights->armed;
+	if (bArmed)
 	{
 		// The same buttons as for building, which has nothing to do while a weapon is out.
 		const bool bThrust = Hit(TEXT("build_pick")) || Pad(TEXT("build_pick")) || Pad(TEXT("crouch"));
@@ -255,26 +256,27 @@ FFFWish AFFPlayerController::FromKeys() const
 			| (Hit(TEXT("jump")) || bAside ? FF_STEP_ASIDE : 0);
 		Wish.Thrust = bThrust ? 1 : 0;
 		Wish.bJump = false;
-		// Another weapon, a tool or something to build: the numbers work as always.
-		Wish.Fingers.Slot = FingersFromKeys().Slot;
 	}
-	else
+	const FFFFingers Fingers = FingersFromKeys();
+	if (!bArmed)
 	{
-		Wish.Fingers = FingersFromKeys();
-		// With nothing to build in hand the wheel goes to the next number that has something.
-		const int32 Notch = int32(WasInputKeyJustPressed(EKeys::MouseScrollDown)) - int32(WasInputKeyJustPressed(EKeys::MouseScrollUp));
-		if (Notch != 0 && Wish.Fingers.Slot == INDEX_NONE && Tool && Tool->Shown().Held.Key.IsEmpty())
+		Wish.Fingers = Fingers;
+	}
+	// Another weapon, a tool or something to build: the numbers work with a weapon out too.
+	Wish.Fingers.Slot = Fingers.Slot;
+	// With nothing to build in hand the wheel goes to the next number that has something.
+	const int32 Notch = int32(WasInputKeyJustPressed(EKeys::MouseScrollDown)) - int32(WasInputKeyJustPressed(EKeys::MouseScrollUp));
+	if (Notch != 0 && Wish.Fingers.Slot == INDEX_NONE && Tool && Tool->Shown().Held.Key.IsEmpty())
+	{
+		const TArray<TPair<FString, FString>>& Bar = Tool->Shown().Slots;
+		for (int32 I = 1; I < Bar.Num(); ++I)
 		{
-			const TArray<TPair<FString, FString>>& Bar = Tool->Shown().Slots;
-			for (int32 I = 1; I < Bar.Num(); ++I)
+			const int32 Next = (PadSlot + I * Notch + Bar.Num()) % Bar.Num();
+			if (!Bar[Next].Key.IsEmpty())
 			{
-				const int32 Next = (PadSlot + I * Notch + Bar.Num()) % Bar.Num();
-				if (!Bar[Next].Key.IsEmpty())
-				{
-					PadSlot = Next;
-					Wish.Fingers.Slot = Next;
-					break;
-				}
+				PadSlot = Next;
+				Wish.Fingers.Slot = Next;
+				break;
 			}
 		}
 	}

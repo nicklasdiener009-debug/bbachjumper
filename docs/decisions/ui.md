@@ -94,5 +94,5 @@ to them every minute. The bag has only the bag and what is worn; crafting has it
 when the one before is done, so the server needs nothing new and letting go never leaves a queue. The line for a number of runs stays beside it. In the build
 menu one press takes a building in hand, without a second button. The engine keeps the numbers as before, `kind:id` in the player's settings file, with the new
 kind `item`; an older version leaves such a number empty. Which tool waits in the hand is told to the server (`Holds`), which checks the bag; for gathering the
-best tool that is carried is still used by itself. The wheel goes through the numbers only while nothing to build is in hand, where it raises, and not while a
-weapon is out, where a thrust with the middle button would turn it by accident.
+best tool that is carried is still used by itself. The wheel goes through the numbers while nothing to build is in
+hand, where it raises; also with a weapon out, or it could not leave the weapon that it chose.
