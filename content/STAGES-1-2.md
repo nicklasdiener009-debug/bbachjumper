@@ -16,6 +16,8 @@ You start with bare hands. Break sticks off a tree and knock loose stones off a 
 
 1. Gather sticks and loose stones, and make a Stone Axe and a Stone Pickaxe.
 2. Fell trees and break ore, and make planks and iron bars of them by hand.
+- **To build, Timber Foundation:** 6 Plank, 2 Timber Beam; 600 health
+- **To build, Timber Foundation Steps:** 3 Plank, 2 Oak Peg; 300 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
@@ -42,8 +44,6 @@ A machine works for you as long as it has turning force. A horse mill gives that
 - **Machine, Horse Mill:** built from 30 Plank, 20 Oak Peg; gives 20 kW; burns 10 Barley a minute; burns 15 Chaff a minute; burns 3 Fodder Bale a minute
 - **Transport, Oak Driveshaft:** 2 Plank, 1 Oak Peg per 4 m; carries 200 kW
 - **To build, Plank Floor:** 4 Plank, 4 Oak Peg; 400 health
-- **To build, Timber Foundation:** 6 Plank, 2 Timber Beam; 600 health
-- **To build, Timber Foundation Steps:** 3 Plank, 2 Oak Peg; 300 health
 - **To build, Timber Stairs:** 6 Plank, 2 Timber Beam; 400 health
 - **To build, Timber Ladder:** 1 Timber Beam, 2 Oak Peg; 200 health
 - **To build, Timber Post:** 1 Timber Beam; 400 health
