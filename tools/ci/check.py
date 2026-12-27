@@ -99,7 +99,12 @@ def check_rust_4(root=ROOT):
 
 
 def check_rust_client(root=ROOT):
-    named = [word for name in CLIENT_CRATES for word in ("-p", name)]
+    """The library the game loads, whose tests play whole games; with the other client crates it passes the time limit."""
+    return run("cargo", "test", "-p", "ff-client-lib", "--quiet", folder=root)
+
+
+def check_rust_client_2(root=ROOT):
+    named = [word for name in CLIENT_CRATES if name != "ff-client-lib" for word in ("-p", name)]
     return run("cargo", "test", *named, "--quiet", folder=root)
 
 
@@ -454,7 +459,7 @@ def check_self(root=ROOT):
 
 
 STEPS = {"files": check_files, "secrets": check_secrets, "deps": check_deps, "simulation": check_simulation, "assets": check_assets, "engine": check_engine, "unreal": check_unreal,
-         "self": check_self, "lint": check_lint, "rust": check_rust, "rust-2": check_rust_2, "rust-3": check_rust_3, "rust-4": check_rust_4, "rust-client": check_rust_client,
+         "self": check_self, "lint": check_lint, "rust": check_rust, "rust-2": check_rust_2, "rust-3": check_rust_3, "rust-4": check_rust_4, "rust-client": check_rust_client, "rust-client-2": check_rust_client_2,
          "server": check_server, "server-2": check_server_2, "server-3": check_server_3, "client-rust": check_client_rust, "content": check_content, "proofs": check_proofs, "tools": check_tools, "bots": check_bots, "netsim": check_netsim,
          "screens": check_screens, "budget": check_budget, "speed": check_speed}
 ALONE = ("netsim", "budget", "speed")
@@ -471,6 +476,7 @@ MACHINES = {
     "rust-3": ("rust-3",),
     "rust-4": ("rust-4",),
     "rust-client": ("rust-client",),
+    "rust-client-2": ("rust-client-2",),
     "server": ("server",),
     "server-2": ("server-2",),
     "server-3": ("server-3",),
