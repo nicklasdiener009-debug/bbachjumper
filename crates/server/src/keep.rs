@@ -4,6 +4,7 @@
 //! to start this one program.
 
 use crate::files::{make_private, random, write_private};
+use crate::owner::{Owner, Wish};
 use crate::program::Failed;
 use crate::run::{run, Speed, Stop};
 use crate::say::{said, say};
@@ -52,6 +53,8 @@ const PART: &str = "part";
 /// So many copies are kept that were made before a world was changed on opening.
 const BEFORE: usize = 5;
 /// Here stands why nobody can play. Gone as soon as the world is open.
+/// So long `send_out.txt` must have been left alone.
+const RESTED: Duration = Duration::from_secs(2);
 const PROBLEM: &str = "problem.txt";
 
 struct Settings(BTreeMap<String, String>);
@@ -136,6 +139,55 @@ pub fn keep(folder: &Path, mend: bool, stay: bool) -> Result<(), Failed> {
     ended.map_err(|why| Failed(NEEDS_YOU, why))
 }
 
+/// The owner writes who has to go into `send_out.txt`, a name a line, while the server runs. Each gets
+/// no further without the team's new code. `sent_out.txt` says what was done, with those codes: nobody
+/// else may be left to read one.
+fn send_out(folder: &Path, desk: &Owner) {
+    let file = folder.join("send_out.txt");
+    // Left until it has rested: it may still be written, and whoever just came in is not known yet.
+    let written = fs::metadata(&file).and_then(|m| m.modified()).ok();
+    if written.and_then(|at| at.elapsed().ok()).is_none_or(|age| age < RESTED) {
+        return;
+    }
+    let Ok(bytes) = fs::read(&file) else { return };
+    // Editors of Windows write UTF-8 with a mark before it, and its older shell UTF-16.
+    let text = match bytes.strip_prefix(&[0xff, 0xfe]) {
+        Some(wide) => String::from_utf16_lossy(
+            &wide.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>(),
+        ),
+        None => String::from_utf8_lossy(&bytes).into_owned(),
+    };
+    let names: Vec<&str> =
+        text.trim_start_matches('\u{feff}').lines().map(str::trim).filter(|n| !n.is_empty()).collect();
+    if names.is_empty() || fs::remove_file(&file).is_err() {
+        return;
+    }
+    let mut done = String::new();
+    for name in names {
+        let line = if desk.people().iter().any(|p| p.name == name) {
+            desk.wish(Wish::SendOut(name.to_owned()));
+            match new_code(desk, name) {
+                Some(code) => format!("{name} is sent out. Only with the code {code} they come back."),
+                None => format!("{name} is being sent out"),
+            }
+        } else {
+            format!("nobody called {name} has played here")
+        };
+        say(&line);
+        done += &(line + "\n");
+    }
+    let note = folder.join("sent_out.txt");
+    write_private(&note, done.as_bytes()).unwrap_or_else(|e| say(&format!("{}: {e}", note.display())));
+}
+
+/// The server does it in its next moments, and then tells.
+fn new_code(desk: &Owner, name: &str) -> Option<String> {
+    (0..30).find_map(|_| {
+        std::thread::sleep(Duration::from_millis(100));
+        desk.people().into_iter().find(|p| p.name == name)?.back_with.map(|code| code.text().to_owned())
+    })
+}
+
 /// For an owner who doesn't see what this program says.
 fn tell(folder: &Path, why: &str) {
     let file = folder.join(PROBLEM);
@@ -159,7 +211,9 @@ fn keep_on(folder: &Path, mend: bool, stop: &Stop) -> Result<(), String> {
     let mut rounds = files(&folder.join("maps"), "abbey.ffmap");
     rounds.extend(files(&folder.join("maps/expeditions"), ".ffmap"));
     let rounds = rounds.iter().map(|f| map(&content, f).map(Arc::new)).collect::<Result<Vec<_>, _>>()?;
-    let options = settings.options(&rounds).map_err(|e| format!("{}: {e}", file.display()))?;
+    let mut options = settings.options(&rounds).map_err(|e| format!("{}: {e}", file.display()))?;
+    let desk = Owner::default();
+    options.desk = Some(desk.clone());
 
     let (world, kept) = (folder.join("world"), folder.join("copies"));
     let (mut wait, mut mend, mut copied) = (Duration::from_secs(1), mend, false);
@@ -184,8 +238,12 @@ fn keep_on(folder: &Path, mend: bool, stop: &Stop) -> Result<(), String> {
                 let _ = fs::remove_file(folder.join(PROBLEM));
                 println!("{lines}");
                 let rest = if copies > 0 { stop.but_rest_at(Instant::now() + DAY) } else { stop.clone() };
-                let ran = std::thread::spawn(move || run(server, Speed::Real, None, &rest, None)).join();
-                match ran {
+                let running = std::thread::spawn(move || run(server, Speed::Real, None, &rest, None));
+                while !running.is_finished() {
+                    send_out(folder, &desk);
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                match running.join() {
                     Ok(Ok(())) if stop.asked() => {
                         say("stopped in good order");
                         return Ok(());

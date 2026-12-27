@@ -200,21 +200,20 @@ fn a_circle_blinks_and_never_hangs() {
 }
 
 #[test]
-fn a_clutch_with_a_rank_is_only_opened() {
+fn a_signal_opens_and_closes_a_clutch_with_a_rank() {
     let mut l = Lab::new();
     l.junction(1, "clutch").unwrap();
     l.junction(2, "signal_lever").unwrap();
     l.wire(2, 1).unwrap();
-    for (rank, closes) in [(0, true), (2, false)] {
+    for rank in [0, 2, 3] {
         if rank > 0 {
             l.change(SiteChange::SetRank { entity: EntityId(1), rank });
         }
-        l.throw(2, false);
-        l.run(STEP);
-        assert!(!l.on(1));
-        l.throw(2, true);
-        l.run(STEP);
-        assert_eq!(l.on(1), closes);
+        for on in [false, true, false, true] {
+            l.throw(2, on);
+            l.run(STEP);
+            assert_eq!(l.on(1), on, "rank {rank}");
+        }
     }
 }
 

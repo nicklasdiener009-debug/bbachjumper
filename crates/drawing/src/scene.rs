@@ -194,6 +194,15 @@ struct Line {
     crossing: Option<Box<Crossing>>,
 }
 
+/// A signal rope: one copy of its model, stretched from one end to the other.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rope {
+    /// Another one while it says "on", so that nothing has to be known about it.
+    pub model: u32,
+    pub from: Vec3,
+    pub to: Vec3,
+}
+
 /// A belt that begins at a splitter or merger. In the simulation goods get from belt to belt at once. Here they ride
 /// over the table first, and are a little faster after it until they are where they belong.
 struct Crossing {
@@ -218,6 +227,8 @@ pub struct Scene {
     models: Vec<Model>,
     machines: BTreeMap<u32, Standing>,
     lines: BTreeMap<u32, Line>,
+    /// By what they lead to and their number there. No line has the number of something with a switch.
+    ropes: BTreeMap<(u32, u32), Rope>,
     /// The longer model of each model, if there is one.
     long: Vec<Option<u32>>,
     /// Each model with its other versions, called like it with `_2`, `_3` and so on behind it.
@@ -728,6 +739,35 @@ impl Scene {
         }
     }
 
+    /// All signal ropes that are to be seen, each named by what it leads to and its number there. Only what is not
+    /// as at the last call is given again.
+    pub fn ropes(&mut self, all: impl IntoIterator<Item = ((u32, u32), Rope)>) {
+        let new: BTreeMap<(u32, u32), Rope> = all.into_iter().collect();
+        let old = std::mem::replace(&mut self.ropes, new);
+        let place = |&(id, n): &(u32, u32), r: &Rope| {
+            let middle = r.from + (r.to - r.from) * 0.5;
+            (key(Kind::Belt, r.model, middle), Part { id, first: n as u16, count: 1 })
+        };
+        for (name, rope) in &old {
+            if self.ropes.get(name) != Some(rope) {
+                let (key, part) = place(name, rope);
+                self.leave(key, part);
+            }
+        }
+        let came: Vec<(Key, Part)> = (self.ropes.iter())
+            .filter(|(name, rope)| old.get(name) != Some(rope))
+            .map(|(name, rope)| place(name, rope))
+            .collect();
+        came.into_iter().for_each(|(key, part)| self.join(key, part));
+    }
+
+    /// One piece of rope. It is thin, so far away it is left out.
+    fn rope_row(rope: &Rope, far: bool) -> Option<Row> {
+        let way = rope.to - rope.from;
+        let length = way.length();
+        (!far && length > 0.0).then(|| Row { at: rope.from, facing: Facing::along(way), length, data: [0.0; 4] })
+    }
+
     /// Puts legs under a belt or shaft, again after the ground changed. `ground` gives the height of what
     /// is below a place, or `None` where no leg may stand. The model is made for something `made` metres up.
     pub fn stand_line(&mut self, id: u32, model: u32, made: f32, ground: impl Fn(Vec3) -> Option<f32>) {
@@ -1150,7 +1190,11 @@ impl Scene {
         let step = self.squares.get(&(key.east, key.north)).copied().unwrap_or(0);
         let gone = step > 2 || (step > 1 && key.kind != Kind::Machine);
         for part in self.batches.get(&key).filter(|_| !gone).into_iter().flatten() {
+            let name = (part.id, u32::from(part.first));
             match key.kind {
+                Kind::Belt if self.ropes.get(&name).is_some_and(|r| r.model == key.model) => {
+                    rows.extend(Self::rope_row(&self.ropes[&name], far));
+                }
                 Kind::Belt if self.closes(key.model) => rows.extend(self.closing_row(part, far)),
                 Kind::Belt => self.belt_rows(part, far && long.is_some(), &mut rows, &mut longer),
                 Kind::Fire | Kind::Smoke | Kind::Light | Kind::Steam | Kind::Sparks | Kind::Dust if far => {}
