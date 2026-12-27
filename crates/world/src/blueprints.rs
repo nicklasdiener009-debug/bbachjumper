@@ -41,7 +41,11 @@ impl World {
             return None;
         }
         let p = self.players.get(player)?;
-        let at = self.map.old_machines().map(|p| (p.x, p.z)).find(|at| self.by(p.pos, *at))?;
+        let at = self
+            .map
+            .old_machines()
+            .map(|p| (p.x, p.z))
+            .find(|at| self.by(self.eyes_of(player).unwrap_or(p.pos), *at))?;
         let hunt = self.hunts.get(&p.team);
         if hunt.is_some_and(|h| h.searched.contains(&at)) {
             return None;
@@ -74,7 +78,9 @@ impl World {
             }
             let study = self.able(id, ff_content::Ability::QuickStudy);
             let counts = if study { self.number("skill_study", 1).clamp(1, 10) as u32 } else { 1 };
-            if let Some(at) = map.old_machines().find(|m| self.by(p.pos, (m.x, m.z))) {
+            // A clockwork spider looks at it for whoever steers it.
+            let eyes = self.eyes_of(id).unwrap_or(p.pos);
+            if let Some(at) = map.old_machines().find(|m| self.by(eyes, (m.x, m.z))) {
                 there.entry((p.team, (at.x, at.z))).or_insert((0, at.kind.as_str())).0 += counts;
             }
         }

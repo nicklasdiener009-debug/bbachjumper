@@ -30,6 +30,20 @@
     "Adrift": "splash",
     "Landed": "menu_done"
   },
+  "SignedOn": {
+    "Thing": {"silent": "heard as Event.SignSeen"},
+    "Bag": {"silent": "heard as Event.SignSeen"},
+    "Worn": {"silent": "heard as Event.SignSeen"}
+  },
+  "SpiderEnd": {
+    "Caught": {"silent": "heard as Event.SpiderStopped"},
+    "Trapped": {"silent": "heard as Event.SpiderStopped"},
+    "Crushed": {"silent": "heard as Event.SpiderStopped"},
+    "Drowned": {"silent": "heard as Event.SpiderStopped"},
+    "Spent": {"silent": "heard as Event.SpiderStopped"},
+    "Far": {"silent": "heard as Event.SpiderStopped"},
+    "Hurt": {"silent": "heard as Event.SpiderStopped"}
+  },
   "Event": {
     "Joined": "player_joins",
     "Left": "player_leaves",
@@ -71,6 +85,13 @@
     "RouteGone": "menu_close",
     "WallStands": "build",
     "InSack": "pick_up",
+    "FloorTried": ["knock", "knock_low"],
+    "GuardRises": "ratchet",
+    "SignSeen": "part_set",
+    "SignBack": "pick_up",
+    "SignSold": "market_coins",
+    "SpiderStopped": ["clunk", "tick"],
+    "SpiderApart": "part_pulled",
     "Struck": ["hit_body", "hit_mail", "hit_plate", "hit_fist", "hit_arrow", "flood_gulp", "hound_snarl", "wolf_snarl"],
     "Blocked": ["blade_guard", "fists_block", "arrow_on_shield"],
     "Clashed": "blade_clash",
@@ -191,7 +212,10 @@
     "Refit": {"silent": "heard as SiteChange.Refit"},
     "OfferTrade": "quill_word",
     "RobCart": {"silent": "heard as Event.InSack and CartRobbed"},
-    "RobStore": {"silent": "heard as Event.InSack"}
+    "RobStore": {"silent": "heard as Event.InSack, on a floor as FloorTried"},
+    "DigCellar": "tool_shovel",
+    "SteerSpider": "ratchet",
+    "TakeSpider": "pick_up"
   },
   "ServerCommand": {
     "Started": {"silent": "never reaches a player as it is; what they hear of it is an Event"},
@@ -315,7 +339,10 @@
     "Fallen": {"silent": "heard as Event.Felled"},
     "EmptyChests": {"silent": "state; whoever takes from a chest hears Event.GotItems"},
     "WallStores": {"silent": "state for a screen"},
+    "Hidden": {"silent": "state for a screen; it is heard when it is made"},
+    "Signs": {"silent": "state for the screens; one of the own team is heard as Event.SignSeen, SignBack or SignSold"},
     "RaidSight": {"silent": "state for the screen; what happens in a raid is heard as its own Event"},
+    "Spider": {"silent": "state for the display; where it ends is heard as Event.SpiderStopped"},
     "Waking": {"silent": "state for a screen"},
     "RaidReport": {"silent": "state for a screen; the end is heard as Event.RaidEnded"}
   },

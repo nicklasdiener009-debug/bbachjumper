@@ -363,6 +363,7 @@ impl World {
             self.market = market;
         }
         self.contracts.seats.insert(who.team, seat);
+        self.signs_sold(who, stack.item, stack.amount);
         self.set_bag(who, bag);
         self.count(|b| &mut b.sold, &items);
         if let Some((drawing, _)) = reward {

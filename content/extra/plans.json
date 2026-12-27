@@ -7380,6 +7380,62 @@
   ]
  },
  {
+  "id": "plan_clockwork_spider",
+  "name": "Plan: Clockwork Spider",
+  "stage": "windows",
+  "makes": "clockwork_spider",
+  "per_min": 7.5,
+  "slowest_supply_busy_pct": 67,
+  "machines": [
+   {
+    "recipe": "clockwork_spider",
+    "count": 5
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 1
+   },
+   {
+    "recipe": "gear_pair",
+    "count": 3
+   },
+   {
+    "recipe": "iron_wire",
+    "count": 1
+   },
+   {
+    "recipe": "glass_pane",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "steel_bar",
+    "per_min": 11.25
+   },
+   {
+    "item": "cut_gear",
+    "per_min": 60.0
+   },
+   {
+    "item": "steel_shaft",
+    "per_min": 15.0
+   },
+   {
+    "item": "iron_bar",
+    "per_min": 13.33
+   },
+   {
+    "item": "glass_batch",
+    "per_min": 15.0
+   },
+   {
+    "item": "charcoal",
+    "per_min": 5.0
+   }
+  ]
+ },
+ {
   "id": "plan_wool",
   "name": "Plan: Wool",
   "stage": "windows",
@@ -13268,6 +13324,62 @@
   ]
  },
  {
+  "id": "plan_guard_body",
+  "name": "Plan: Guard Body",
+  "stage": "heavens",
+  "makes": "guard_body",
+  "per_min": 6.0,
+  "slowest_supply_busy_pct": 53,
+  "machines": [
+   {
+    "recipe": "guard_body",
+    "count": 4
+   },
+   {
+    "recipe": "steel_plate",
+    "count": 2
+   },
+   {
+    "recipe": "bronze_valve",
+    "count": 2
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 1
+   },
+   {
+    "recipe": "workshop_heart",
+    "count": 6
+   }
+  ],
+  "needs": [
+   {
+    "item": "steel_bar",
+    "per_min": 44.0
+   },
+   {
+    "item": "bronze_bar",
+    "per_min": 18.0
+   },
+   {
+    "item": "gearbox",
+    "per_min": 24.0
+   },
+   {
+    "item": "steel_frame",
+    "per_min": 12.0
+   },
+   {
+    "item": "glass_pane",
+    "per_min": 24.0
+   },
+   {
+    "item": "bellows",
+    "per_min": 12.0
+   }
+  ]
+ },
+ {
   "id": "plan_homing_core",
   "name": "Plan: Homing Core",
   "stage": "heavens",
@@ -13492,22 +13604,30 @@
     "count": 8
    },
    {
-    "recipe": "damask_pinion",
-    "count": 1
+    "recipe": "gear_pair",
+    "count": 2
    },
    {
-    "recipe": "brass_tube",
-    "count": 3
+    "recipe": "bronze_bar",
+    "count": 1
    }
   ],
   "needs": [
    {
-    "item": "damask_steel",
-    "per_min": 5.0
+    "item": "cut_gear",
+    "per_min": 40.0
    },
    {
-    "item": "brass_bar",
+    "item": "steel_shaft",
+    "per_min": 10.0
+   },
+   {
+    "item": "copper_bar",
     "per_min": 40.0
+   },
+   {
+    "item": "tin_bar",
+    "per_min": 6.67
    }
   ]
  },

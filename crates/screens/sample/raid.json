@@ -129,6 +129,33 @@
 				"how": "mine"
 			}
 		],
+		"takers": [
+			{
+				"name": "Ember Tilda",
+				"goods": [
+					{
+						"item": "pumped_heart",
+						"amount": 1,
+						"how": "part"
+					},
+					{
+						"item": "bronze_bar",
+						"amount": 20,
+						"how": "sack"
+					}
+				]
+			},
+			{
+				"name": "Corwin",
+				"goods": [
+					{
+						"item": "bronze_bar",
+						"amount": 40,
+						"how": "sack"
+					}
+				]
+			}
+		],
 		"dropped": [
 			{
 				"item": "steel_plate",
@@ -143,6 +170,17 @@
 		"raided_by": "The Ember Guild",
 		"raided": "Millbrook"
 	},
+	"cellars": [
+		{
+			"entity": 401,
+			"holds": [
+				{
+					"item": "steel_plate",
+					"amount": 60
+				}
+			]
+		}
+	],
 	"wall_stores": [
 		{
 			"entity": 301,

@@ -100,8 +100,9 @@ fn equals_the_slow_reference() {
     updates[1].balance.insert("speed_pct_without_parts".into(), 120);
     // In game 0 the few machines are torn down before they have made much. The last one
     // has a sorter with two exits for what is too much.
-    // Games 2, 4 and 16 build too little to tell anything: changes of the content shuffled them.
-    for seed in [1, 3].into_iter().chain(5..16).chain(17..21).chain([102, 105, 131]) {
+    // Games 2, 4 and 16 build too little to tell anything, and 105 now makes a recipe with two liquids, which the
+    // reference can't follow: changes of the content shuffled them.
+    for seed in [1, 3].into_iter().chain(5..16).chain(17..21).chain([102, 26, 131]) {
         let (mut f, mut s) = (Factory::new(&c, 1), Slow::new(&c));
         let mut m = Maker::new(&c, seed, 0);
         m.grid = true;
