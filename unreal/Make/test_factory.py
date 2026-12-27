@@ -515,6 +515,21 @@ class Script(unittest.TestCase):
                     # Somebody emptied the folder, or the script is another one.
                     disk.discard("/Game/Made/Factory/Models/mill")
                     self.assertEqual(again(), ["mill"])
+                    # New code for the looks makes the materials anew, inside the old ones, and no mesh.
+                    marks_of, emptied = Path(folder) / "factory-kept.json", engine.MaterialEditingLibrary.delete_all_material_expressions
+
+                    def with_marks(**changed):
+                        emptied.reset_mock()
+                        now = {k: v for k, v in json.loads(marks_of.read_text("utf-8")).items() if changed.get(k, "") is not None}
+                        marks_of.write_text(json.dumps(now | {k: v for k, v in changed.items() if v is not None}), "utf-8")
+                        return again()
+                    self.assertEqual((with_marks(**{"code Surfaces/": "another"}), pictures, emptied.call_count), ([], [], 5))
+                    self.assertEqual((again(), emptied.call_count), ([], 5))
+                    # So does a file of marks from before they were apart.
+                    parts = dict.fromkeys(("engine", "code Surfaces/", "code Models/", "code Pictures/"))
+                    self.assertEqual((with_marks(code="old", **parts), pictures, emptied.call_count), ([], [], 5))
+                    self.assertEqual(len(with_marks(**{"code Models/": "another"})), len(listed))
+                    self.assertEqual((again(), pictures), ([], []))
                     engine.SystemLibrary.get_engine_version.return_value = "newer"
                     self.assertEqual(len(again()), len(listed))
                     with self.assertRaises(RuntimeError):

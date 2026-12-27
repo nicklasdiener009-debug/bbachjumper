@@ -103,3 +103,8 @@ Made by the rendering thread. None of these is a decision of the person.
 **2026-12-27, the measuring itself cost time.** `make.py costs` with `--levels`, `--steps` or `--compare` lets the engine list the parts of a picture (ProfileGPU). That opened the engine's own window, which was then drawn in all later pictures: from 1,050 to 3,080 draws, 2 to 4 ms for the game's thread and about 0.7 ms more on the graphics chip (RTX 4060 Ti, seen in the first view, before and after the first list). All numbers above measured this way are too high by that, except those of the first view. Comparisons within a view still hold. The window now stays shut (`r.ProfileGPU.ShowUI`).
 
 **2026-12-27, where a picture at the high level goes** (wood, 1080p, RTX 4060 Ti, 12.2 ms with 0.7 ms of the measuring's own window in it): Nanite's shapes 2.0, smoothing 1.6, bounced light and its reflections about 0.3 on the main queue and 2.2 beside it on the second queue, shadow depths 1.2, light and shadow on the surfaces 1.4, colouring the surfaces 0.8, distance fields 0.6 (0.45 of it for things marked movable, redone in every picture). No single part is big: more than 144 pictures a second (6.9 ms) needs cuts in nearly all of them. Next: try finer steps than whole levels, one at a time.
+
+**2026-12-27, an import makes only what its change touches.** Any change to `factory.py`, the materials or a shader forgot
+all assets of the factory, and 758 meshes at 15 seconds each took three hours of a four hour import. Now meshes go anew only
+with their files or the functions that make meshes, pictures with theirs, and materials with any of these scripts, inside
+the old asset, so that the meshes go on using them. A file of marks from before is taken over: its meshes and pictures stay.
