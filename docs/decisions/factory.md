@@ -153,3 +153,7 @@ for or how long it still runs. After the review: from
 signing up for a raid on it takes nothing out of a chest, or an apron would be a safe hiding place; what only a player's own
 skill lets them make it doesn't learn; a tree gives it only what is left of the tree; and signs on stolen goods stay on them
 in its apron.
+
+**2026-12-27, all belts show from the start.** There are six belts and six lifts (60 to 600 goods a minute, each with its own
+look), but the build menu told only those of the stage a team is in, so a new team saw two. Belts, lifts, pipes and shafts now
+show every tier, one behind the other, each with what it carries and what opens it. Other things of later stages stay hidden.
