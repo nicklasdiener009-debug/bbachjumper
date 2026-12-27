@@ -2,6 +2,7 @@
 use crate::fighter::*;
 use crate::maths::*;
 use crate::numbers::{Ready, Rules, Spell};
+use ff_content::Stat;
 
 fn load_pose(side: i64, stab: bool) -> [i64; 2] {
     let (s, c) = (sin(side), cos(side));
@@ -412,8 +413,10 @@ pub fn legs(r: &Rules, f: &mut Fighter, i: &Input) {
         (f.kx, f.kz, f.turning) = (0, 0, 0);
         f.rest = (f.rest + 1).min(1_000_000);
         if f.rest > r.stamina.back_after_steps {
-            f.stamina =
-                (f.stamina + r.stamina.back_per_s * r.light(f) * 10 / HZ * (100 + f.breath_more) / 100).min(100_000)
+            f.stamina = (f.stamina
+                + r.stamina.back_per_s * r.light(f) * 10 / HZ * (100 + f.breath_more + f.gear.tuned.get(Stat::Regain))
+                    / 100)
+                .min(100_000)
         }
         return;
     }
@@ -492,7 +495,10 @@ pub fn legs(r: &Rules, f: &mut Fighter, i: &Input) {
     }
     f.rest = (f.rest + 1).min(1_000_000);
     if f.rest > r.stamina.back_after_steps && f.guard <= 0 {
-        f.stamina = (f.stamina + r.stamina.back_per_s * r.light(f) * 10 / HZ * (100 + f.breath_more) / 100).min(100_000)
+        f.stamina = (f.stamina
+            + r.stamina.back_per_s * r.light(f) * 10 / HZ * (100 + f.breath_more + f.gear.tuned.get(Stat::Regain))
+                / 100)
+            .min(100_000)
     }
 }
 pub fn toward(a: i64, b: i64, by: i64) -> i64 {
@@ -518,6 +524,22 @@ pub fn burst(r: &Rules, struck: &mut Fighter, spell: &Spell, damage: i64, away: 
     struck.push(r, away.x * push / h, away.z * push / h);
     stagger(r, struck, spell.chill_steps);
     false
+}
+/// Server only: a loosed gauntlet. It wounds, pushes, and whatever guard was up is gone. Returns true if this killed.
+pub fn punch(r: &Rules, struck: &mut Fighter, damage: i64, away: V3, push_mm_s: i64, steps: i64) -> bool {
+    let died = wound(r, struck, 1, damage, away);
+    if died || !struck.alive || struck.bare {
+        return died;
+    }
+    let h = hyp(away.x, away.z).max(1);
+    struck.push(r, away.x * push_mm_s * MM / h, away.z * push_mm_s * MM / h);
+    stagger(r, struck, steps);
+    false
+}
+/// Server only: loosed sprint greaves throw whoever wears them forwards.
+pub fn lunge(r: &Rules, f: &mut Fighter, mm_s: i64) {
+    let d = dir(f.body, 0);
+    f.push(r, (d.x * mm_s * MM) >> 20, (d.z * mm_s * MM) >> 20);
 }
 /// Opens somebody for so many steps. Never a shortcut: a longer stagger or the rest of a reload stays as it is, and a
 /// strike that is committed goes on.
@@ -593,7 +615,9 @@ pub fn wound(r: &Rules, f: &mut Fighter, part: usize, damage: i64, d: V3) -> boo
     if f.life == 0 && f.spare {
         (f.life, f.spare) = (SPARED, false);
     }
-    let k = r.mv.knock_mm_s * MM * damage / (r.weapons[0].full_damage * 100) * (100 + f.knock_more) / 100;
+    let k = r.mv.knock_mm_s * MM * damage / (r.weapons[0].full_damage * 100)
+        * (100 + f.knock_more + f.gear.tuned.get(Stat::Knock)).max(0)
+        / 100;
     let h = hyp(d.x, d.z).max(1);
     f.push(r, d.x * k / h, d.z * k / h);
     f.rest = 0;

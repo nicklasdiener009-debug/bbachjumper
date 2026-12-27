@@ -898,3 +898,94 @@ pub fn guests(content: Content) -> Script {
     s.run(3);
     s
 }
+
+/// Gear with parts, docs/plan/GEAR.md: a fitted coat that lacks a plate, a wound gauntlet, a Blending Vat with a
+/// recipe and a cloud of it in the air or on the ground. Both players who had a hand in it are in the world.
+pub fn gear(content: Content) -> Script {
+    // The team of this script has only just begun, so every component is one of the first stage and the vat stands open.
+    let mut c = content.clone();
+    let first = c.find_stage("settlement").unwrap();
+    c.gear.components.iter_mut().for_each(|p| p.stage = first);
+    let vat = c.find_machine("blending_vat").unwrap();
+    c.unlocks.iter_mut().filter(|u| u.how == How::Start).for_each(|u| u.machines.push(vat));
+    let mut s = Script::new(c);
+    s.server(ServerCommand::Started { epoch: 1 });
+    let (ada, ben) = (s.join("Ada", 0), s.join("Ben", 0));
+    // there is a second team, as in every kept world
+    s.join("Cleo", 1);
+    let act = |act: CraftAct| PlayerCommand::Gear { act: GearAct::Craft { act } };
+
+    // A coat and a gauntlet with a part fitted to each: cold hammered.
+    let hammered = s.content.gear.component_named("cold_hammering").unwrap().number;
+    for name in ["padded_jack", "spring_gauntlet"] {
+        let item = s.item(name);
+        // armour is made of what it is put together from, the rest of its own goods
+        match ff_combat::armour_of(&s.content, item) {
+            Some((part, make)) => {
+                let cost = ff_combat::Smithed::Armour { part, make }.cost(&s.content, 0).unwrap();
+                s.get_all(ada, &cost);
+            }
+            None => s.get(ada, item, 1),
+        }
+        let cost = s.content.gear.component(hammered).unwrap().cost.clone();
+        s.get_all(ada, &cost);
+        let parts = vec![0, hammered];
+        s.act(ada, act(CraftAct::Make { item, base: 0, parts, work: [90, 128, 128, 128, 128, 128] }));
+    }
+    let tag = |s: &Script, name: &str| {
+        let item = s.item(name);
+        s.game.world.pieces(ada).iter().find(|p| p.item == item).unwrap().works.tag
+    };
+    let gauntlet = tag(&s, "spring_gauntlet");
+    for piece in [tag(&s, "padded_jack"), gauntlet] {
+        s.act(ada, act(CraftAct::Wear { piece, on: true }));
+    }
+
+    // A plate of the coat stayed behind on a trip.
+    s.server(ServerCommand::Depart { player: ada, home: 1, host: 2 });
+    let away = s.game.world.trips().unwrap().away(ada).unwrap();
+    let (trip, goods) = (away.trip, away.goods.clone());
+    let mut pieces = s.game.world.taken_pieces(trip).to_vec();
+    let coat = s.item("padded_jack");
+    pieces.iter_mut().filter(|p| p.item == coat).for_each(|p| p.works.lost = 1);
+    s.server(ServerCommand::TripOpened { trip });
+    s.server(ServerCommand::CarryPieces { trip, pieces });
+    s.server(ServerCommand::TripEnded { trip, goods });
+    s.server(ServerCommand::Started { epoch: 2 });
+    assert_eq!(s.join("Ada", 0), ada);
+    assert_eq!(s.join("Ben", 0), ben);
+
+    // Ben writes a recipe of fire, the vat makes it and Ben fills his flasks.
+    let start = s.map.start(TeamId(0));
+    s.machine(ben, "blending_vat", (start.x - 8000, start.z), 0);
+    let vat = s.newest();
+    let parts = vec![302, 0, 0, 0, 320, 330];
+    let brew = |act: BrewAct| PlayerCommand::Gear { act: GearAct::Brew { act } };
+    let mix = Some(Mix { parts: parts.clone() });
+    s.act(ben, brew(BrewAct::Write { page: 0, name: "Ben's own".into(), mix }));
+    s.act(ben, brew(BrewAct::Set { vat, page: Some(0) }));
+    let mut cost = vec![(s.item("flask"), 1)];
+    for part in parts.iter().filter_map(|n| s.content.gear.component(*n)) {
+        cost.extend(part.cost.clone());
+    }
+    for (item, n) in cost {
+        s.get(ben, item, n * 3);
+        s.act(ben, PlayerCommand::Put { entity: vat, item, amount: n * 3 });
+    }
+    s.until(120, "the vat has made flasks", |s| s.game.world.brews().vats[&vat].made >= 2);
+    s.act(ben, brew(BrewAct::Fill { vat, amount: 2 }));
+    let flask = s.item("flask");
+    let filled = s.game.world.pieces(ben).iter().find(|p| p.item == flask).unwrap().works.tag;
+
+    // Ada winds the gauntlet, then Ben throws.
+    let wind = |act: WindAct| PlayerCommand::Gear { act: GearAct::Wind { act } };
+    s.act(ada, wind(WindAct::Begin { piece: gauntlet }));
+    s.run(4 * STEPS_PER_SECOND);
+    s.act(ben, brew(BrewAct::Throw { piece: filled, yaw: 0, pitch: -40_000 }));
+    s.run(2 * STEPS_PER_SECOND);
+    // something of the most common goods, as in every kept world
+    let plank = s.item("plank");
+    s.get(ada, plank, 5);
+    s.go_on_with(content);
+    s
+}

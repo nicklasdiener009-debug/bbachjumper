@@ -1,4 +1,4 @@
-//! What players learn by doing: practice in five branches, a rank for enough of it, and one skill for each rank. See
+//! What players learn by doing: practice in six branches, a rank for enough of it, and one skill for each rank. See
 //! `docs/decisions/depth.md`; the skills and all numbers are in `content/source/skills.json`.
 //!
 //! Practice comes only from what the world itself sees happen, never from a message that claims it, and a minute gives
@@ -16,6 +16,7 @@ pub(crate) const FARMING: usize = 1;
 pub(crate) const BUILDING: usize = 2;
 pub(crate) const DEFENDING: usize = 3;
 pub(crate) const EXPLORING: usize = 4;
+pub(crate) const TINKERING: usize = 5;
 
 /// Nobody gets further, so that sums stay small.
 const MOST_PRACTICE: u32 = 1 << 24;
@@ -66,6 +67,10 @@ impl World {
         for (branch, kind) in [(EXPLORING, "skill_for_trip"), (FIGHTING, "skill_for_trip_fights")] {
             let points = self.number(kind, 0).min(1000) * minutes / whole;
             self.practise_points(player, branch, points as u32);
+        }
+        // whoever was turned away at the gate has not been far
+        if minutes > 0 {
+            self.gear_travelled(player);
         }
     }
 
@@ -123,11 +128,15 @@ impl World {
         }
     }
 
+    pub(crate) fn is_crop(&self, item: ItemId) -> bool {
+        let content = &self.content;
+        let gives = |r: &ff_content::ResourceId| content.resource(*r).is_some_and(|r| r.item == item);
+        content.machines.iter().any(|m| m.farm && m.extracts.iter().any(gives))
+    }
+
     /// Whether it was a crop.
     pub(crate) fn practise_gathering(&mut self, player: PlayerId, item: ItemId) -> bool {
-        let content = std::sync::Arc::clone(&self.content);
-        let gives = |r: &ff_content::ResourceId| content.resource(*r).is_some_and(|r| r.item == item);
-        let crop = content.machines.iter().any(|m| m.farm && m.extracts.iter().any(gives));
+        let crop = self.is_crop(item);
         if crop {
             self.practise(player, FARMING, "skill_for_gathering");
         }
@@ -226,7 +235,8 @@ impl World {
         let minute = self.step / (60 * STEPS_PER_SECOND);
         let longest = self.step + 3600 * STEPS_PER_SECOND;
         self.learners.iter().all(|(player, l)| {
-            let sized = |list: &[u32]| list.is_empty() || list.len() == BRANCHES.len();
+            // one from before there was a branch more has fewer, until they practise again
+            let sized = |list: &[u32]| list.len() <= BRANCHES.len();
             self.players.get(*player).is_some()
                 && sized(&l.practice)
                 && sized(&l.lately)

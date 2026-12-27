@@ -79,5 +79,18 @@
   {"mistake": "a skill that needs a later one", "file": "skills/all.json", "at": [0, "needs"], "to": "busy_bench", "names": "sure_hands"},
   {"mistake": "a skill with an unknown ability", "file": "skills/all.json", "at": [3, "ability"], "to": "flying", "names": "war_cry"},
   {"mistake": "a skill for making what does not exist", "file": "skills/all.json", "at": [3, "by_hand"], "to": ["moon_dust"], "names": "war_cry"},
-  {"mistake": "a skill of no branch", "file": "skills/all.json", "at": [0, "branch"], "to": "sorcery", "names": "sure_hands"}
+  {"mistake": "a skill of no branch", "file": "skills/all.json", "at": [0, "branch"], "to": "sorcery", "names": "sure_hands"},
+  {"mistake": "a trait against one that does not know it", "file": "traits/all.json", "at": [0, "against"], "to": "hard", "names": "cold"},
+  {"mistake": "gear of a good that is not there", "file": "patterns/all.json", "at": [0, "goods"], "to": ["moon_blade"], "names": "moon_blade"},
+  {"mistake": "a component that fits nowhere", "file": "components/all.json", "at": [0, "socket"], "to": "cellar", "names": "quench"},
+  {"mistake": "a component that only gives", "file": "components/all.json", "at": [0, "stats"], "to": {"harm": 2}, "names": "quench"},
+  {"mistake": "a component that gives too much", "file": "components/all.json", "at": [0, "stats"], "to": {"harm": 20, "wear": -6}, "names": "quench"},
+  {"mistake": "a component with an unknown trait", "file": "components/all.json", "at": [0, "traits"], "to": {"lucky": 1}, "names": "lucky"},
+  {"mistake": "a component with an unknown number", "file": "components/all.json", "at": [0, "stats"], "to": {"luck": 5}, "names": "luck"},
+  {"mistake": "a reaction at an unknown moment", "file": "reactions/all.json", "at": [0, "acts", 0, "when"], "to": "yawn", "names": "frost_edge"},
+  {"mistake": "a reaction in an unknown weather", "file": "reactions/all.json", "at": [0, "whiles", 0, "while"], "to": "hail", "names": "frost_edge"},
+  {"mistake": "a reaction that needs nothing", "file": "reactions/all.json", "at": [0, "needs"], "to": {}, "names": "frost_edge"},
+  {"mistake": "a set that changes one piece", "file": "reactions/all.json", "at": [0, "scope"], "to": "worn", "names": "frost_edge"},
+  {"mistake": "a habit that nobody has", "file": "habits/all.json", "at": [0, "id"], "to": "snoring", "names": "snoring"},
+  {"mistake": "a habit that begins at nothing", "file": "habits/all.json", "at": [0, "levels", 0, "at"], "to": 0, "names": "cutting"}
 ]

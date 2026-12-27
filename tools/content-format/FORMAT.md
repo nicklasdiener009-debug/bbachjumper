@@ -13,7 +13,7 @@ Everything in the game that is a thing or a number lives here, not in code.
     <folder>/format.json          {"format": 1}
     <folder>/<kind>/<any>.json    a list of entries
 
-Kinds: `items recipes machines transports structures resources regions stages unlocks clocks rarities balance parts finds trades fare skills treatments guilds calls`.
+Kinds: `items recipes machines transports structures resources regions stages unlocks clocks rarities balance parts finds trades fare skills treatments guilds calls traits patterns components reactions habits`.
 Split a kind over as many files as you like (one per stage works well), so that people can work side by side.
 
 ## Rules for every entry
@@ -102,6 +102,18 @@ Optional `tasks`: the tasks of its lesson, at most 32, each a list of conditions
 **parts**: `id* slot* fits* speed_pct power_pct free_run_every max_setting_pct by_product_pct buffer_pct key_part_pull_pct bell output_pct fuel_time_pct supply`. A part for a slot of a machine; `id` is its item, `slot` is `tool`, `drive`, `mount`, `boost` or, for an engine, `works`, `fits` lists `{machine, from_tier}`. Percent of the machine without it; every `free_run_every` runs one takes nothing. A machine has three `boost` slots; each one that is filled raises the highest speed that can be set by the balance number `speed_pct_per_part`; a `boost` part has no effects of its own. `by_product_pct` is for all products but the first, `buffer_pct` (whole hundreds) for the room inside, `key_part_pull_pct` for the time a thief needs, and `bell` tells the owners when one begins. `output_pct` and `fuel_time_pct` are for `works` only. `supply` is `{"item", "per_min"}`: a solid the part uses up at 100% speed; a run that begins without it has neither the part's extra speed nor its free runs. Two parts that fit one machine at once never eat the same.
 
 **balance**: `id* value* unit* min* max*`. Every other tunable number, such as raid times and limits. `min` and `max` bound what playtests may try.
+
+The next five are about gear, [GEAR.md](../../docs/plan/GEAR.md). The words of sockets, numbers, moments, deeds and states are the lists in `crates/content/src/works.rs`. Three of them share what they give: `traits` (`{trait: strength 1 to 9}`), `stats` (`{number: percent}`), `whiles` (`[{"while", "stats"}]`, only while it is so), `acts` (`[{"when", "does", "amount", "seconds", "rest_s"}]`). Each of them, first parts apart, has to give and to take, and is worth no more than `works_budget`.
+
+**traits**: `id* name* description*`, `against` (another trait, which names this one).
+
+**patterns**: `id* name* goods* sockets*`, `place` (where it is worn), `plates` (0 to 8). A socket is `{"id", "takes", "skill"}`; `takes` is its own id when it is left out. New sockets only at the end.
+
+**components**: `id* number* socket* stage*`, `name description cost` (all but first parts, whose socket is `base`), `fits` (patterns; all without it), `skill` (an ability). Numbers are never changed or used again, nor are those of reactions.
+
+**reactions**: `id* number* name* description* needs*`, `without`, `eats` (traits that are used up), `scope` (`piece`, or `worn` to look at everything that is worn together).
+
+**habits**: `id*` (one of `HABITS`) `name* description* levels*`: `[{"at": uses, ...what it gives}]`, rising.
 
 ## Changing the format
 

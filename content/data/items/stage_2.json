@@ -107,5 +107,6 @@
   {"id": "snare_lure", "name": "Sweet Root Bait", "form": "solid", "stage": "walls", "category": "material", "stack": 100, "value": 3},
   {"id": "barrel_of_water", "name": "Barrel of Water", "form": "solid", "stage": "walls", "category": "barrel", "stack": 50, "value": 11},
   {"id": "barrel_of_coal_tar", "name": "Barrel of Coal Tar", "form": "solid", "stage": "walls", "category": "barrel", "stack": 50, "value": 10},
-  {"id": "barrel_of_tannin", "name": "Barrel of Tannin", "form": "solid", "stage": "walls", "category": "barrel", "stack": 50, "value": 15}
+  {"id": "barrel_of_tannin", "name": "Barrel of Tannin", "form": "solid", "stage": "walls", "category": "barrel", "stack": 50, "value": 15},
+  {"id": "flask", "name": "Flask", "form": "solid", "stage": "walls", "category": "gear", "stack": 50, "value": 1}
 ]

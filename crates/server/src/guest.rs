@@ -121,6 +121,8 @@ pub struct News {
     skyline: Option<(u64, Vec<TallSeen>)>,
     /// What everybody was told of horse carts, and what is new.
     carts: CartNews,
+    /// How everybody's gear looks in this step.
+    gear: crate::gear_news::Looks,
     /// What everybody is doing. It goes on from tick to tick.
     pub doings: Doings,
 }
@@ -290,6 +292,8 @@ pub struct Guest {
     health: Option<ServerMessage>,
     /// What was last said in `Gear`.
     gear: ff_api::GearCode,
+    /// And of all that is fitted to gear.
+    gear_told: crate::gear_news::Told,
     /// What was last said in `Pieces`.
     pieces: Vec<ff_api::Piece>,
 }
@@ -721,6 +725,7 @@ impl Guest {
             map_told: None,
             skyline_told: vec![],
             gear: <_>::default(),
+            gear_told: <_>::default(),
             pieces: vec![],
             calls: vec![],
         }
@@ -968,6 +973,11 @@ impl Guest {
             self.pieces.clone_from(&pieces);
             out.push(ServerMessage::Pieces { list: pieces });
         }
+        let mut told = std::mem::take(&mut self.gear_told);
+        out.extend(
+            told.look(world, &mut news.gear, (self.player, self.team), tick, |team, pos| self.sees(me, team, pos, 0)),
+        );
+        self.gear_told = told;
         let health = fights::health(world, self.player);
         if health != self.health {
             out.push(health.clone().unwrap_or_else(fights::whole));

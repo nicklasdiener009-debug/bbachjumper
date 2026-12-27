@@ -168,8 +168,34 @@ impl Fight {
     /// Gives back so much of a whole breath, in percent.
     pub fn breathe_in(&mut self, who: usize, pct: i64) {
         if let Some(f) = self.fighters.get_mut(who).filter(|f| f.alive) {
-            f.stamina = (f.stamina + 1000 * pct).min(100_000);
+            f.stamina = (f.stamina + 1000 * pct).clamp(0, 100_000);
         }
+    }
+
+    /// Pushes somebody along `(x, z)`, any length, with so much speed in centimetres a second. Says whether it did: whoever
+    /// has no sword in the hand is moved by something else.
+    pub fn push(&mut self, rules: &Rules, who: usize, (x, z): (i64, i64), cm_s: u32) -> bool {
+        let Some(f) = self.fighters.get_mut(who).filter(|f| f.alive && !f.bare) else { return false };
+        let long = hyp(x, z);
+        if long == 0 {
+            return false;
+        }
+        let speed = i64::from(cm_s.min(2000)) * 10 * MM;
+        f.push(rules, x * speed / long, z * speed / long);
+        true
+    }
+
+    /// Loses footing for so many steps, as after a parried strike. Says whether it did.
+    pub fn stagger(&mut self, rules: &Rules, who: usize, steps: u32) -> bool {
+        let Some(f) = self.fighters.get_mut(who).filter(|f| f.alive && !f.bare) else { return false };
+        let long = i64::from(steps).min(rules.strike.broken);
+        if long == 0 {
+            return false;
+        }
+        f.enter(OPEN);
+        f.t = rules.strike.broken - long;
+        (f.spent, f.guard, f.beat, f.quick) = (1, 0, 0, 0);
+        true
     }
 
     /// Takes the sword in the hand. That takes as long as coming back from a strike.

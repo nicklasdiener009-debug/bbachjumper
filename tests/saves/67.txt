@@ -1,0 +1,66 @@
+step 1595
+state hash 6b071615917cffcea9f50878240ada9a
+sections core 1, names 1, players 1, progress 1, building 1, site 1, animals 3, carts 3, raids 3, fights 1, trips 1, gear 1, finds 1, marks 1, blueprints 1, pieces 1, wild 2, calls 1, skills 1, kits 1, brews 1, seasons 1, people 1
+
+# True with every content
+epoch 2
+team 0: stage settlement
+team 0: has find_bloomery_iron
+team 0: has first_camp
+team 1: stage settlement
+team 1: has first_camp
+player 1: Ada of team 0, at -128000 4990 0
+player 1: here true, put away false
+player 1: 10 commands done, 10 answers
+player 2: Ben of team 0, at -128000 4990 0
+player 2: here true, put away false
+player 2: 18 commands done, 18 answers
+player 3: Cleo of team 1, at 128000 -4990 0
+player 3: here false, put away false
+player 3: 0 commands done, 0 answers
+goods: axle_grease 1
+goods: clay 1
+goods: flask 1
+goods: linen_thread 1
+goods: pitch 2
+goods: plank 5
+building 1: at -136000 4990 0, turn 0
+buildings: 1 blending_vat
+raid hour ahead: None
+team 0: bound false, raided false
+team 1: bound false, raided false
+player 1: seen at tick 520
+player 2: seen at tick 520
+team 0: played 520 ticks
+team 0: played today
+fights: clock since step 0
+
+# True with the content of that day
+team 0: 0 coins
+team 0: its stage still needs foundation_course 165, braced_frame 330
+team 0: can still buy today nothing
+team 1: 0 coins
+team 1: its stage still needs foundation_course 90, braced_frame 180
+team 1: can still buy today nothing
+player 1: carries plank 5
+player 2: carries nothing
+player 3: carries nothing
+in work by hand: nothing
+building 1: blending_vat of team 0 on site 0, on true, recipe None, speed 100, tier 0, part missing false, power 100, with axle_grease 1, clay 1, flask 1, linen_thread 1, pitch 2
+axle_grease: made by hand 3, used by hand 2
+braced_frame: made by hand 10, spent 10
+brick_panel: made by hand 10, spent 10
+clay: made by hand 3, used by hand 2
+copper_foil: made by hand 20, spent 20
+flask: made by hand 3, used by hand 2
+linen_cloth: made by hand 7, used by hand 7
+linen_thread: made by hand 3, used by hand 2
+peg: made by hand 2, used by hand 2
+pitch: made by hand 6, used by hand 4
+plank: made by hand 5
+spring_gauntlet: made by hand 1, used by hand 1
+axle_grease: put in 3, taken out 2
+clay: put in 3, taken out 2
+flask: put in 3, taken out 2
+linen_thread: put in 3, taken out 2
+pitch: put in 6, taken out 4

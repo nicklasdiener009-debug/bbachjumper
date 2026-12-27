@@ -66,6 +66,9 @@ padded_hose | weave | Long strips of linen are quilted for arms and legs.
 riveted_coif | hammer | Small iron pieces are riveted onto a hood.
 riveted_shirt | hammer | Iron pieces are riveted row by row onto a shirt.
 riveted_hose | hammer | Sleeves and leggings are laid out and riveted.
+felling_hatchet | hammer | A head is forged and wedged onto its haft.
+miners_pick | hammer | Two points are drawn out and fitted to a haft.
+field_sickle | hammer | A curved blade is drawn thin and set in its grip.
 plate_helm | hammer | A plate is beaten into a helm and lined with leather.
 plate_breast | hammer | Two plates are beaten round and strapped together.
 plate_legs | hammer | Narrow plates are bent and hinged for arms and legs.
@@ -75,6 +78,9 @@ fine_mace | hammer | Steel flanges are fitted round the head.
 fine_dagger | hammer | A short blade is forged and gripped in leather.
 fine_bow | cut | A stave is shaved to shape, gripped and strung.
 fine_shield | fit | Boards are glued, faced with leather and bound with steel.
+repeating_crossbow | fit | A stock takes a steel bow, a coiled spring and a little ratchet.
+spring_gauntlet | fit | Springs are seated along the arm of a steel glove.
+sprint_greaves | fit | Springs are set behind the heels of two steel greaves.
 gale_staff | fit | A beam is shaved into a staff and its head filled with casting salt.
 frost_staff | fit | Copper is bent into a cold crown and filled with casting salt.
 ember_staff | fit | An iron basket is set on the staff and filled with casting salt.
@@ -93,6 +99,7 @@ alt_iron_toothed_cog | fit | Planks are joined into a round, and bent iron strap
 alt_nailed_frame | fit | Beams are laid in a square, and long nails are hammered through the corners.
 alt_riveted_fitting | fit | Straps are crossed, small rolls of copper are pushed through and hammered to rivets.
 ## stage 2
+flask | spin | A lump of clay turns on the wheel, is drawn up into a narrow neck and comes off as two empty flasks.
 steel_axe | hammer | Steel is beaten into a thin wide blade, ground bright and set on its handle.
 steel_pick | hammer | Steel is drawn out to two hard points and wedged onto its handle.
 coke | bake | Coal glows behind closed doors, tar drips into the pipe below and grey coke is pushed out.
@@ -493,6 +500,9 @@ machine.millpond_wheel | drive | The pond rises behind its gate. When force runs
 machine.weight_tower | drive | Spare force winds a huge stone up the tower, and it sinks again when force is short.
 wire_cutters | fit | Two steel jaws are laid crosswise, a pin goes through and a spring pushes them open.
 soft_boots | cut | Leather is cut to a sole, wool goes round it and a needle runs along the edge.
+arm_hook | fit | A grappling claw is set on a jointed arm, its line wound onto a drum that two gears drive.
+arm_claw | fit | Four steel fingers are hinged to a wrist, and a short chain pulls them shut.
+arm_drill | fit | A twisted steel bit is seated in a geared collar and a spring is wound tight behind it.
 grappling_hook | fit | Three steel bars are bent to claws and bound into one shank, and a tarred rope is knotted through its eye.
 clockwork_spider | fit | Springs and gear pairs go into a small body, eight wire legs are hooked in and two glass eyes pressed home.
 clapper_felt | stir | Loose wool turns in hot water until it clings together, and thick grey felt is lifted out.

@@ -12,6 +12,7 @@ mod client;
 mod code;
 mod doing;
 mod fight;
+mod gear;
 mod inbox;
 mod kinds;
 mod ledger;
@@ -27,6 +28,9 @@ pub use client::{
 pub use code::JoinCode;
 pub use doing::{BodyNews, Doing, Worn, EMOTES, LOOK_UP_DEGREES, MOST_LOOK_UP, ONE_ACT_TICKS};
 pub use fight::{wound, Blade, OwnFighter, Swing, SwordDoing, PARTS};
+pub use gear::{
+    ArmSeen, CloudSeen, GearLook, GearNews, GearSight, PieceLook, VatSeen, LONGEST_RECIPE_NAME, MOST_GEAR_SEEN,
+};
 pub use inbox::{MoveInbox, Stride};
 pub use kinds::{Channel, Kind, Unfit, LARGEST_LOSSY};
 pub use ledger::{
@@ -54,7 +58,7 @@ pub use snapshot::{SnapshotError, SnapshotParts, LARGEST_SNAPSHOT, MOST_PARTS, P
 pub use ff_api::{Deeds, TripId};
 
 /// Goes up with every change to a message. Both sides must have the same.
-pub const PROTOCOL: u16 = 217;
+pub const PROTOCOL: u16 = 218;
 
 /// No name of a player is longer, in bytes.
 pub const LONGEST_NAME_BYTES: usize = 4 * ff_api::LONGEST_NAME;

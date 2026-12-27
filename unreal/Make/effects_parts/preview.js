@@ -29,7 +29,7 @@ const TYPES = { ".html": "text/html", ".png": "image/png" };
   };
   for (const scene of wrong ? [] : scenes) {
     if (how === "film") for (let n = 0; n < 144; n++) await save(`${scene}-${String(n + 1).padStart(3, "0")}`, scene, 100 + n / 24);
-    else await save(scene, scene, 103.3);
+    else await save(scene, scene, Number(process.env.AT || 103.3));
   }
   await browser.close();
   server.close();

@@ -53,6 +53,7 @@
   "keepsake_house": {"beats": [["market_coins", 1, 8, 0.35], ["knock", 4.5, 8, 0.3]]},
   "wall_store": {},
   "expedition_gate": {"beats": [["chain", 1, 8, 0.3]]},
+  "blending_vat": {"beats": [["splash", 1, 8, 0.3], ["drip", 3.5, 8, 0.4]]},
   "cistern": {"beats": [["drip", 0.5, 4, 0.6], ["drip", 2.75, 8, 0.4]]},
   "cart_stop": {"beats": [["hoof", 0, 8, 0.4], ["hoof", 0.25, 8, 0.3], ["horse_snorts", 4.5, 8, 0.3], ["knock_low", 6, 8, 0.35]]},
   "great_cistern": {"bed": "water", "beats": [["drip", 0.5, 2, 0.6], ["splash", 5, 8, 0.3]]},

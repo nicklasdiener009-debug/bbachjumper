@@ -719,6 +719,24 @@ void AFFHands::CallHorse(UFFLinkSubsystem& Game)
 	Game.Send(Wish);
 }
 
+void AFFHands::Flask(UFFLinkSubsystem& Game, uint32 How)
+{
+	FfWish Wish = {};
+	Wish.size = sizeof(Wish);
+	Wish.what = FF_FLASK;
+	Wish.on = How;
+	Game.Send(Wish);
+}
+
+void AFFHands::GearKey(UFFLinkSubsystem& Game, uint32 Which)
+{
+	FfWish Wish = {};
+	Wish.size = sizeof(Wish);
+	Wish.what = FF_GEAR_KEY;
+	Wish.on = Which;
+	Game.Send(Wish);
+}
+
 void AFFHands::UseSkill(UFFLinkSubsystem& Game)
 {
 	FfWish Wish = {};
