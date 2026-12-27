@@ -314,10 +314,9 @@ fn main() {
     menus.settings.insert("fullscreen".into(), false.into());
     menus.settings.insert("window".into(), "3200 x 1800".into());
     menus.settings.insert("windows".into(), serde_json::json!(["2560 x 1440", "3200 x 1800"]));
-    for (name, list, chosen, other) in [
-        ("speaker", "speakers", "", "Desk speakers"),
-        ("microphone", "microphones", "USB headset", "Webcam"),
-    ] {
+    for (name, list, chosen, other) in
+        [("speaker", "speakers", "", "Desk speakers"), ("microphone", "microphones", "USB headset", "Webcam")]
+    {
         menus.settings.insert(name.into(), chosen.into());
         menus.settings.insert(list.into(), serde_json::json!(["", chosen, other]));
     }
