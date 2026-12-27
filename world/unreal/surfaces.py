@@ -390,17 +390,44 @@ def pine_bark(luck):
     return s, dict(relief=.95, deep=.95, edge=.20)
 
 
+def cracks(luck, many, wide, warp=16):
+    """Hairlines between broken pieces, 1 in the middle of a line and 0 half `wide` points beside it."""
+    at = luck.random((many, 2)) * SIDE
+    rows, cols = np.mgrid[0:SIDE, 0:SIDE].astype("f4")
+    # Bent, or they would look like a drawing of cells.
+    rows, cols = (one + warp * clouds(luck, 14) for one in (rows, cols))
+    near, _ = cKDTree(at, boxsize=SIDE).query(np.stack([cols.ravel(), rows.ravel()], 1) % SIDE, k=2, workers=-1)
+    return np.clip(1 - (near[:, 1] - near[:, 0]) / wide, 0, 1).reshape(SIDE, SIDE).astype("f4")
+
+
+def sand(luck, size):
+    """The grain of a broken face: noise that repeats, `size` points wide."""
+    one = gaussian_filter(luck.standard_normal((SIDE, SIDE)).astype("f4"), size, mode="wrap")
+    return one / one.std()
+
+
 def stonework(luck):
-    """Broken stone as it comes from the hill or out of an old wall: a few broad faces, worn round."""
+    """Broken stone as it comes from the hill or out of an old wall: a few broad faces, worn round. From close by they
+    have what makes stone stone: chipped edges, a sandy grain, pits, and here and there a hairline."""
     s = Sheet(1.6, (0, 0, 0), 0)
     large, who = facets(luck, 46, SIDE / 7, .55, 1.4)
     small, which = facets(luck, 420, SIDE / 20, .7, 1.2)
+    chips, chip = facets(luck, 5200, SIDE / 70, .75, 1.2)
     broken = soft(-.2, .6, clouds(luck, 4))
-    s.high = gaussian_filter(34 * large + 7 * small * broken + 1.6 * clouds(luck, 26), 3.2, mode="wrap")
+    # Rough where it broke lately, smoother where the weather was at it longer.
+    rough = .35 + .65 * soft(-.5, .6, clouds(luck, 6))
+    grain, fine = sand(luck, 2.2), sand(luck, .8)
+    pits = soft(1.5, 2.6, sand(luck, 3.4)) * rough
+    lines = cracks(luck, 34, 5) * soft(.1, .7, clouds(luck, 5))
+    s.high = gaussian_filter(34 * large + 7 * small * broken + 1.6 * clouds(luck, 26), 2, mode="wrap")
+    s.high = s.high + 1.5 * gaussian_filter(chips, .8, mode="wrap") * rough + .34 * grain * rough + .16 * fine - 1.7 * pits - 2.6 * lines
     tones = np.stack([light(c) for c in ((134, 126, 113), (125, 118, 107), (142, 133, 118))])
     tone = tones[luck.integers(0, 3, 46)][who] * (luck.uniform(.92, 1.08, 46)[who] * (1 + luck.uniform(-.07, .07, 420)[which] * broken))[..., None]
-    s.colour = np.stack([gaussian_filter(tone[..., k].astype("f4"), 4, mode="wrap") for k in range(3)], -1) * (1 + .07 * clouds(luck, 7))[..., None]
-    return s, dict(relief=.55, deep=.60, edge=.26)
+    s.colour = np.stack([gaussian_filter(tone[..., k].astype("f4"), 2, mode="wrap") for k in range(3)], -1) * (1 + .07 * clouds(luck, 7))[..., None]
+    # Single grains, darker and paler, and the paler dust of the chips.
+    s.colour *= (1 + luck.uniform(-.06, .06, 5200)[chip] * rough + .045 * grain + .05 * fine - .30 * pits - .45 * lines)[..., None]
+    s.colour = np.clip(s.colour, .002, None)
+    return s, dict(relief=.60, deep=.60, edge=.26)
 
 
 BOARDS = 16         # one below the other in the picture of boards
