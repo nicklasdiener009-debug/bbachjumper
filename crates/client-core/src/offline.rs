@@ -260,6 +260,7 @@ impl Offline {
             | PlayerCommand::BeatTool { .. }
             | PlayerCommand::Repair { .. }
             | PlayerCommand::Quench { .. }
+            | PlayerCommand::Coax { .. }
             | PlayerCommand::Release { .. }
             | PlayerCommand::Sluice { .. }
             | PlayerCommand::Teach { .. }

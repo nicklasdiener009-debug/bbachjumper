@@ -16,6 +16,8 @@ const COUNTRY: &str = "dyers_meadow";
 const DRY: u16 = 500;
 /// Rain from here on, of 1000, puts it out.
 const RAIN: i32 = 150;
+/// Far more squares than the game ever has. A damaged save may say anything.
+const MOST_SAVED: usize = 100_000;
 /// Wind from here on, of 1000, drives it. In less it goes to all sides alike.
 const WIND: i32 = 80;
 /// Seconds until it takes the square before the wind, and those to the sides.
@@ -109,7 +111,12 @@ impl World {
     /// A Fire Stack is lit: what stands beside it before the wind takes fire, or else what is to its sides.
     pub(crate) fn sparks_fly(&mut self, stack: EntityId, by: PlayerId) {
         let Some(solid) = self.building.solid(stack) else { return };
-        let (x, z) = square(Pos::new((solid.low.x + solid.high.x) / 2, 0, (solid.low.z + solid.high.z) / 2));
+        let (mx, mz) = (solid.low.x.midpoint(solid.high.x), solid.low.z.midpoint(solid.high.z));
+        // One in a mine sets nothing alight above it.
+        if self.map.land().on_ground(mx, mz).y.abs_diff(solid.low.y) > FLAMES_MM as u32 {
+            return;
+        }
+        let (x, z) = square(Pos::new(mx, 0, mz));
         let wind = self.wind_goes();
         let mut beside = [(0, 1), (1, 0), (0, -1), (-1, 0)];
         beside.sort_by_key(|way| Some(*way) != wind);
@@ -188,8 +195,9 @@ impl World {
         for entity in near {
             let Some((team, site)) = self.building.get(entity).map(|b| (b.team, b.site)) else { continue };
             let solid = self.building.solid(entity).is_some_and(|s| s.overlaps(&area));
-            // teams that are away are spared
-            if solid && self.is_online(team) && self.enters(x, z, burn.team) {
+            // Teams that are away are spared, and so are others beside the fire that nobody raids.
+            let raided = self.hours.raids.is_on(team, ff_raids::Side::Raided {});
+            if solid && self.is_online(team) && (team == burn.team || raided) {
                 self.change(site, SiteChange::BreakPin { entity });
             }
         }
@@ -246,23 +254,35 @@ impl World {
                     _ => ASIDE,
                 };
                 let next = (x + way.0, z + way.1);
+                if seconds != due || !self.season_is_dry() || !self.may_burn(next, burn.team) {
+                    continue;
+                }
                 let size = self.fires.squares.values().filter(|b| b.from == burn.from && b.team == burn.team).count();
-                if seconds == due && size < most && self.season_is_dry() && self.may_burn(next, burn.team) {
+                if size < most {
                     self.takes_fire(next, Burn { lit: step, ..*burn });
                 }
             }
         }
         let pct = self.number("grass_fire_hurt_pct", 4).min(100) as i64;
         let land = self.map.land();
+        // Not whoever is in a mine beneath it.
         let in_it = |p: Pos| {
-            alight.iter().any(|(s, _)| *s == square(p)) && p.y.saturating_sub(land.on_ground(p.x, p.z).y) < FLAMES_MM
+            let flames = p.y.abs_diff(land.on_ground(p.x, p.z).y) < FLAMES_MM as u32;
+            alight.iter().find(|(s, _)| flames && *s == square(p)).map(|(_, b)| b.team)
         };
         let burnt: Vec<PlayerId> = self
             .bodies()
-            .filter(|(id, p)| p.here && !self.fights.has_fallen(*id) && in_it(p.pos))
+            .filter(|(id, p)| p.here && !self.fights.has_fallen(*id))
+            .filter(|(id, p)| in_it(p.pos).is_some_and(|team| self.fire_hurts(team, *id)))
             .map(|(id, _)| id)
             .collect();
         burnt.into_iter().for_each(|id| self.wounded_by_land(id, pct));
+    }
+
+    /// As with every weapon: outside raids nobody takes life from another team.
+    fn fire_hurts(&self, team: TeamId, who: PlayerId) -> bool {
+        self.players.get(who).is_some_and(|p| p.team == team)
+            || self.players.all().any(|(by, p)| p.team == team && self.may_hurt(by, who))
     }
 
     /// Whether smoke hides everything from a tower here.
@@ -276,12 +296,13 @@ impl World {
 
     /// After loading.
     pub(crate) fn fires_fit(&self) -> bool {
-        self.fires.squares.iter().all(|(s, b)| {
-            let (x, z) = middle(*s);
-            self.map.inside(x, z)
-                && b.lit <= self.step
-                && b.from.0.abs_diff(s.0) < 1000
-                && b.from.1.abs_diff(s.1) < 1000
-        })
+        self.fires.squares.len() <= MOST_SAVED
+            && self.fires.squares.iter().all(|(s, b)| {
+                let (x, z) = middle(*s);
+                self.map.inside(x, z)
+                    && b.lit <= self.step
+                    && b.from.0.abs_diff(s.0) < 1000
+                    && b.from.1.abs_diff(s.1) < 1000
+            })
     }
 }
