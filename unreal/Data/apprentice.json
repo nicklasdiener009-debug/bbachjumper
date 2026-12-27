@@ -1,0 +1,18 @@
+{
+	"about": "A clockwork apprentice at work beside its stand, to film: make.py act --script=unreal/Data/apprentice.json. It walks to the left, gathers, walks to the right, crafts, and comes home, 29 seconds a round. `yard` and `do` are explained in factory.json and act.json.",
+	"seconds": 34,
+	"yard": {
+		"ahead": 4,
+		"steps": [
+			{ "build": "apprentice_stand", "east": 0, "north": 11 },
+			{ "build": "chest", "east": -3, "north": 12 },
+			{ "build": "shaping_bench", "east": 7.5, "north": 6 }
+		]
+	},
+	"do": [
+		{ "at": 0, "for": 4, "turn": -25, "up": -4 },
+		{ "at": 5, "for": 3, "forward": 0.6 },
+		{ "at": 11, "for": 5, "turn": 50 },
+		{ "at": 21, "for": 4, "turn": -25 }
+	]
+}
