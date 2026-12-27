@@ -55,9 +55,12 @@ impl Raid {
         scrolled(ui, room, "how", |ui| {
             kit.heading(ui, &kit.say("raid.how"));
             let ahead = ((num(&r["starts_s"]) - num(&r["closes_s"])) / 60.0).round();
-            for n in 1..=6 {
+            for n in 1..=8 {
                 let words = kit.words.with(&format!("raid.how_{n}"), &[("n", &kit.words.number(ahead, 0))]);
                 kit.text(ui, words, BODY, TEXT, Weight::Regular);
+            }
+            if num(&r["agree_need"]) <= 1.0 {
+                kit.text(ui, kit.say("raid.how_alone"), BODY, TEXT, Weight::Regular);
             }
             let days = num(&r["bonus_days"]);
             if days > 0.0 {
@@ -214,6 +217,7 @@ impl Report {
             team(ui, kit, "raid.by", text_of(&r["raided_by"]), yes(&r["by_far"]));
             kit.heading(ui, &kit.say("raid.lost"));
             loot(ui, kit, &r["lost"], "raid.lost_none");
+            took(ui, kit, list(&r["takers"]));
             ui.add_space(6.0);
             let words = match num(&r["walls_broken"]) {
                 0.0 => kit.say("raid.walls_none"),
@@ -251,6 +255,24 @@ fn team(ui: &mut Ui, kit: &Kit, key: &str, name: &str, far: bool) {
     };
     kit.text(ui, words, BODY, TEXT, Weight::Medium);
     ui.add_space(4.0);
+}
+
+/// A line for each raider: their name, and all that they brought home.
+fn took(ui: &mut Ui, kit: &Kit, takers: &[Value]) {
+    if takers.is_empty() {
+        return;
+    }
+    ui.add_space(8.0);
+    kit.heading(ui, &kit.say("raid.took"));
+    for t in takers {
+        let one = |l: &Value| {
+            let item = text_of(&l["item"]);
+            format!("{} {}", kit.words.amount(item, num(&l["amount"])), kit.words.name("item", item))
+        };
+        let goods: Vec<String> = list(&t["goods"]).iter().map(one).collect();
+        let words = kit.words.with("raid.took_by", &[("name", text_of(&t["name"])), ("goods", &goods.join(", "))]);
+        kit.text(ui, words, BODY, TEXT, Weight::Regular);
+    }
 }
 
 fn loot(ui: &mut Ui, kit: &Kit, all: &Value, none: &str) {

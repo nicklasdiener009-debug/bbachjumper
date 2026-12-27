@@ -17,7 +17,7 @@ const MADE: [(&str, &str); 11] = [
     ("printing_house", "printed_sheet"),
     ("blast_works", "crucible_steel"),
     ("carving_shop", "carved_oak"),
-    ("masters_hall", "guard_body"),
+    ("masters_hall", "crowing_cock"),
     ("fractionating_tower", "tower_lamp_oil"),
     ("clockwork_assembler", "asm_strike_train"),
     ("charcoal_clamp", "clamp_charcoal"),
@@ -47,6 +47,8 @@ fn content() -> Content {
             ticks: 5,
             by_hand: false,
             hand_at: None,
+            region: None,
+            from_mm: None,
             power_w: None,
         });
         c.unlocks[0].recipes.push(id);

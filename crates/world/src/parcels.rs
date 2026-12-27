@@ -3,6 +3,7 @@
 //! `commands.rs`, everything is checked before anything changes.
 
 use crate::commands::{Going, Who, HAND_REACH_MM};
+use crate::signs::Keeper;
 use crate::{stacks, LoadError, World};
 use ff_api::{Box3, EntityId, Ground, Marked, Refusal, Solids, Stack, TeamId};
 use ff_base::{wire_struct, Pos};
@@ -59,11 +60,20 @@ impl World {
         }
         let parcel = if rest.is_empty() { None } else { Some(self.room_for_parcel(who.team)?) };
 
+        // First all into the bag, and from there what didn't fit goes into the parcel.
+        self.signs_of_going(who, &going);
+        mounts.iter().for_each(|entity| self.signs_all_to_bag(who, *entity));
         self.set_bag(who, bag);
         self.take_flasks_back(who, flasks);
         self.count(|b| &mut b.refunded, &costs);
         if let Some((id, next)) = parcel {
             self.next_entity = next;
+            for s in &rest {
+                let had = self.players.get(who.id).map_or(0, |p| p.bag.count(s.item));
+                let (from, to) = (Keeper::Bag { player: who.id }, Keeper::Thing { entity: id });
+                let n = u64::from(s.amount);
+                self.signs_go(from, Some(to), (s.item, n, n + u64::from(had)), None);
+            }
             let items = rest.iter().map(|s| (s.item, s.amount)).collect();
             self.parcels.insert(id, Parcel { team: who.team, pos: who.pos, items });
         }
@@ -144,6 +154,7 @@ impl World {
         }
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &[stack]))?;
 
+        self.signs_to_bag(who, id, stack.item, stack.amount);
         self.set_bag(who, bag);
         self.shrink_parcel(id, stack.item, stack.amount);
         self.got(who, &[stack]);

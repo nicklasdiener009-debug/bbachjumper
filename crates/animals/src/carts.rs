@@ -130,6 +130,8 @@ pub trait Yards {
     /// Take out or put in. All or nothing: `false` when nothing happened.
     fn take(&mut self, yard: EntityId, stack: Stack) -> bool;
     fn put(&mut self, yard: EntityId, stack: Stack) -> bool;
+    /// These goods went from a yard to a cart or back, out of `had` of them, for whoever keeps count of single pieces.
+    fn passed(&mut self, _from: EntityId, _to: EntityId, _stack: Stack, _had: u32) {}
     /// The liquid in the tank of a yard, and how much of which one it would take: `None` for
     /// any. `None` for yards without a tank.
     fn tank(&self, yard: EntityId, team: TeamId) -> Option<(Option<(ItemId, u32)>, u32)>;
@@ -674,8 +676,10 @@ impl Carts {
                     let terms = self.terms.get(&(cart.route, cart.stop));
                     let ready = done || {
                         let (any, ready) = match terms {
-                            Some(terms) => barter(content, cart, stop.yard, self.offers.get(&stop.yard), *terms, yards),
-                            None => trade(content, cart, stop, route.team, yards),
+                            Some(terms) => {
+                                barter(content, (id, cart), stop.yard, self.offers.get(&stop.yard), *terms, yards)
+                            }
+                            None => trade(content, (id, cart), stop, route.team, yards),
                         };
                         moved = any;
                         // It never waits for ever for a yard that gives it nothing.
@@ -859,7 +863,7 @@ fn leave(content: &Content, kind: TransportId, road: &[Pos], now: u64, stop_tick
 /// Tells whether anything moved, and whether the cart has no lot left to pay with.
 fn barter(
     content: &Content,
-    cart: &mut Cart,
+    (id, cart): (EntityId, &mut Cart),
     yard: EntityId,
     offer: Option<&Offer>,
     terms: Barter,
@@ -884,7 +888,10 @@ fn barter(
                 && after.take(&vec![(give.item, got)]).is_ok()
                 && after.room(content, want.item) >= paid;
             if fits && yards.take(yard, Stack { item: give.item, amount: got }) {
-                if yards.put(yard, Stack { item: want.item, amount: paid }) {
+                let pays = Stack { item: want.item, amount: paid };
+                if yards.put(yard, pays) {
+                    yards.passed(yard, id, Stack { item: give.item, amount: got }, there.count(give.item));
+                    yards.passed(id, yard, pays, cart.luggage.count(want.item));
                     cart.luggage = luggage;
                     moved = true;
                     break;
@@ -900,7 +907,13 @@ fn barter(
 
 /// Moves as much as possible between a cart and the yard. Tells whether anything moved,
 /// and whether the cart has done here what it came for.
-fn trade(content: &Content, cart: &mut Cart, stop: &RouteStop, team: TeamId, yards: &mut dyn Yards) -> (bool, bool) {
+fn trade(
+    content: &Content,
+    (id, cart): (EntityId, &mut Cart),
+    stop: &RouteStop,
+    team: TeamId,
+    yards: &mut dyn Yards,
+) -> (bool, bool) {
     let Some((slots, inside)) = yards.look(stop.yard, team) else { return (false, false) };
     let mut yard = Luggage::new(slots);
     for s in &inside {
@@ -925,6 +938,8 @@ fn trade(content: &Content, cart: &mut Cart, stop: &RouteStop, team: TeamId, yar
             luggage.take(&vec![(item, amount)]).is_ok() && yards.put(stop.yard, stack)
         };
         if done {
+            let ends = if stop.load { (stop.yard, id) } else { (id, stop.yard) };
+            yards.passed(ends.0, ends.1, stack, there);
             cart.luggage = luggage;
             to.lay(item, amount);
             moved = true;

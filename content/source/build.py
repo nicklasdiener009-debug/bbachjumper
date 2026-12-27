@@ -62,6 +62,7 @@ MACH = {
 "boiling_vat": ("Boiling Vat",2,"crafter",(900,1100,1600),26000,2,1,1,1,"10 braced_frame, 30 copper_foil, 8 brick_panel",{}),
 "cooperage": ("Cooper's Filling House",2,"crafter",(700,600,1100),8000,1,1,1,1,"10 steel_plate, 30 copper_foil, 20 plank",{}),
 "ore_washer": ("Ore Washer",2,"crafter",(800,600,1200),8000,1,1,2,0,"10 braced_frame, 20 copper_foil, 20 cut_stone",{}),
+"weathering_yard": ("Weathering Yard",2,"crafter",(1200,500,1200),0,1,1,1,0,"20 braced_frame, 40 cut_stone, 20 rope",{}),
 "rendering_vat": ("Rendering Vat",2,"crafter",(600,700,700),20000,1,2,1,1,"20 brick_panel, 20 copper_foil, 10 braced_frame",{}),
 "grand_workshop": ("Grand Workshop",2,"crafter",(2200,1000,1600),42000,4,1,1,0,"20 gear_pair, 20 braced_frame, 20 steel_plate, 10 woven_belting",{}),
 "still": ("Alchemist's Still",3,"crafter",(1500,1700,1500),60000,2,2,1,2,"20 gearbox, 40 glass_pane, 30 lead_sheet, 10 steel_frame",{}),
@@ -107,7 +108,7 @@ MACH = {
 "raid_gate": ("Raid Gate",3,"special",(800,900,400),0,0,0,0,0,"4 pumped_heart, 20 steel_frame, 10 vault_rib",G(note="Suggestion: raids start here, at about 30 hours.")),
 "goose_pen": ("Goose Pen",3,"storage",(500,200,500),0,1,0,0,0,"20 timber_frame, 20 iron_wire, 20 fodder",G(slots=1,note="Geese call when a stranger comes near. They eat fodder.")),
 "kennel": ("Guard Kennel",4,"storage",(600,300,600),0,1,0,0,0,"20 carved_oak, 10 iron_grate, 20 leather",G(slots=1,note="Two hounds come out for raiders and hold them. They smell whoever carries a key part, and eat fodder.")),
-"clockwork_guard": ("Clockwork Guard",5,"special",(120,220,120),0,0,0,0,0,"1 guard_body, 4 gilt_brass",G(note="Fights raiders who come into its sight, and in peace the strays of the night.")),
+"clockwork_guard": ("Clockwork Guard",3,"special",(120,220,120),0,0,0,0,0,"1 guard_body, 4 bronze_bar",G(note="Fights raiders who come into its sight, and in peace the strays of the night.")),
 "homing_stone": ("Homing Stone",5,"special",(150,200,150),0,0,0,0,0,"1 homing_core, 2 marble_slab",G(note="Brings a defender home from a raid at once.")),
 "portal": ("World Portal",5,"special",(1800,2000,600),2000000,0,0,0,0,"12 portal_keystone, 40 steel_frame",G(shaft="in")),
 }
@@ -159,7 +160,7 @@ for i,(name,st,kind,size,w,si,li,so,lo,cost,x) in MACH.items():
 MST = {m["id"]: SID.index(m["stage"])+1 for m in machines}
 
 PARTS = {c[0]: c for _, c, _ in rows("parts.txt")} | {"speed_spring": None}   # parts for machine slots; extras.py adds the speed part
-RAID = "wire_cutters soft_boots grappling_hook clapper_felt smoke_pot drowsy_bait iron_wedge winding_key touchstone hollow_heart".split()   # used by hand in raids, see the raid rules
+RAID = "wire_cutters soft_boots grappling_hook clockwork_spider clapper_felt smoke_pot drowsy_bait iron_wedge winding_key touchstone hollow_heart".split()   # used by hand in raids, see the raid rules
 TREAT = "linen_bandage splint tourniquet boiled_bandage herbal_salve strong_wine poppy_brew surgeon_kit".split()   # what each heals is the combat area's data
 FARE = [f["id"] for f in json.loads((H/"trades.json").read_text())["fare"]]   # eaten and drunk, see trades.json
 recipes = []
@@ -171,7 +172,10 @@ HAND = "seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre line
 AT = {i: "shaping_bench" for i in "peg nail iron_strap linen_thread rope linen_cloth linen_bandage".split()}
 AT.update(cog_wheel="joiner_bench", splint="joiner_bench")
 GEAR = ("padded_", "riveted_", "plate_helm", "plate_breast", "plate_legs", "fine_longsword", "fine_axe", "fine_mace", "fine_dagger", "fine_bow", "fine_shield", "repeating_crossbow", "spring_gauntlet", "sprint_greaves", "gale_staff", "frost_staff", "ember_staff", "felling_hatchet", "miners_pick", "field_sickle", "arm_")
-CAT = {"hearth":"metal","crucible":"metal","blast_works":"metal","shaping_bench":"part","joiner_bench":"part","mill":"material","kiln":"material","weaving_shed":"textile","boiling_vat":"material","still":"alchemy","fractionating_tower":"alchemy","pattern_loom":"textile","clockwork_assembler":"assembly","grand_workshop":"assembly","masters_hall":"masterwork","printing_house":"material","carving_shop":"part","ore_washer":"material","rendering_vat":"material","stock_pen":"material","seed_field":"crop","kitchen":"material","charcoal_clamp":"material","tunnel_oven":"material","waste_heat_forge":"part","glasshouse":"crop"}
+# What the weathering yard makes comes out right only in one country, or only high up.
+RIPENS = {"bog_oak": {"region": "tar_marsh"}, "hone_stone": {"region": "iron_hills"}, "fullers_earth": {"region": "stonevale"},
+    "sun_linen": {"region": "dyers_meadow"}, "knee_timber": {"region": "greatwood"}, "cold_set_steel": {"from_m": 200}}
+CAT = {"weathering_yard":"material","hearth":"metal","crucible":"metal","blast_works":"metal","shaping_bench":"part","joiner_bench":"part","mill":"material","kiln":"material","weaving_shed":"textile","boiling_vat":"material","still":"alchemy","fractionating_tower":"alchemy","pattern_loom":"textile","clockwork_assembler":"assembly","grand_workshop":"assembly","masters_hall":"masterwork","printing_house":"material","carving_shop":"part","ore_washer":"material","rendering_vat":"material","stock_pen":"material","seed_field":"crop","kitchen":"material","charcoal_clamp":"material","tunnel_oven":"material","waste_heat_forge":"part","glasshouse":"crop"}
 for sec, c, n in rows("recipes.txt"):
     st = int(sec.split()[1])
     if c[0].startswith("="):
@@ -192,6 +196,7 @@ for sec, c, n in rows("recipes.txt"):
         if i in PARTS: items[i].update(category="machine_part", stack=20)
     k = {"by_hand":True} if i in HAND else {}
     if i in AT: k["hand_at"] = AT[i]
+    k.update(RIPENS.get(i, {}))
     recipe(i,name,st,[m],int(t),parts(a),outs,**k)
 # The loom weaves what the shed weaves, up to three kinds in turn.
 for r in recipes:
@@ -404,7 +409,7 @@ for u in unlocks:
     if u["id"] in EARLY - {"first_camp"}: d = {unlocks[pos[u["id"]]-1]["id"]}   # the first steps are one path
     closure[u["id"]] = set().union(d, *(closure[x] for x in d))
     u["needs"] = sorted((x for x in d if not any(x in closure[y] for y in d if y != x)), key=pos.get)
-FINDS = [("tripwire",3),("goose_pen",3),("alarm_bell",4),("mirror_tower",4),("portcullis",4),("kennel",4),("clockwork_guard",5),("homing_stone",5)]
+FINDS = [("tripwire",3),("goose_pen",3),("alarm_bell",4),("mirror_tower",4),("portcullis",4),("kennel",4),("clockwork_guard",3),("homing_stone",5)]
 PLAN = {"tripwire":["iron_wire","hand_bell","tripwire_set"],"alarm_bell":["alarm_works"],"mirror_tower":["brass_mirror"],"portcullis":["iron_grate"],"kennel":["iron_grate"],"clockwork_guard":["guard_body"],"homing_stone":["homing_core"]}
 PART_FINDS = ["open_hub", "storm_sails", "reefed_sails", "racing_gears", "hub_bell"]   # expeditions bring these plans long before the milestone does
 for i in PART_FINDS: unlocks.append({"id": "plan_"+i, "name": "Plan: "+items[i]["name"], "stage": items[i]["stage"], "how": "found", "gives": {"recipes": [i]}, "note": "A part for a machine slot. Found on expeditions, before the milestone that also gives it. The factory makes it."})
@@ -412,6 +417,7 @@ for m, st in FINDS:
     g = {"structures" if m in STRUCT else "machines": [m]}
     if m in PLAN: g["recipes"] = PLAN[m]
     unlocks.append({"id": "plan_"+m, "name": "Plan: "+MB[m]["name"], "stage": SID[st-1], "how": "found", "gives": g, "note": "Found on expeditions, before the milestone that also gives it. The factory still has to make the parts."})
+unlocks.append({"id": "plan_clockwork_spider", "name": "Plan: "+items["clockwork_spider"]["name"], "stage": SID[2], "how": "found", "gives": {"recipes": ["clockwork_spider", "iron_wire"]}, "note": "Also learned from a spider that was caught. The factory makes it."})
 # The id is from when the hollow heart still built a machine of its own; saves and loot name it.
 unlocks.append({"id": "plan_false_heart", "name": "Plan: "+items["hollow_heart"]["name"], "stage": SID[4], "how": "found", "gives": {"recipes": ["hollow_heart"]}, "note": "Found on expeditions, before the milestone that also gives it. The factory makes it."})
 for i,name,st in found: unlocks.append({"id":"find_"+i,"name":name,"stage":SID[st-1],"how":"found","gives":{"recipes":["alt_"+i]}})

@@ -74,6 +74,7 @@
   {"id": "arm_hook", "name": "Arm Hook", "form": "solid", "stage": "windows", "category": "gear", "stack": 10, "value": 71},
   {"id": "arm_claw", "name": "Arm Claw", "form": "solid", "stage": "windows", "category": "gear", "stack": 10, "value": 56},
   {"id": "arm_drill", "name": "Arm Drill", "form": "solid", "stage": "windows", "category": "gear", "stack": 10, "value": 52},
+  {"id": "clockwork_spider", "name": "Clockwork Spider", "form": "solid", "stage": "windows", "category": "raid_tool", "stack": 20, "value": 91},
   {"id": "barrel_of_rock_oil", "name": "Barrel of Rock Oil", "form": "solid", "stage": "windows", "category": "barrel", "stack": 50, "value": 11},
   {"id": "barrel_of_lamp_oil", "name": "Barrel of Lamp Oil", "form": "solid", "stage": "windows", "category": "barrel", "stack": 50, "value": 14},
   {"id": "barrel_of_heavy_oil", "name": "Barrel of Heavy Oil", "form": "solid", "stage": "windows", "category": "barrel", "stack": 50, "value": 10},

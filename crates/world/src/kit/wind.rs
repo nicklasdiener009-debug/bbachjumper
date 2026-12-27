@@ -135,7 +135,7 @@ impl World {
     }
 
     /// One more turn by hand. Past full it may break loose.
-    fn turn(&mut self, id: PlayerId, winding: Winding) {
+    fn wind_turn(&mut self, id: PlayerId, winding: Winding) {
         let found = self.fights.tagged(id, winding.piece).map(|n| (n, self.pieces(id)[n]));
         let Some((n, piece, spring)) = found.and_then(|(n, p)| Some((n, p, self.spring_of(&p)?))) else {
             return self.stop_winding(id);
@@ -306,7 +306,7 @@ impl World {
                 if self.keeps_from_winding(id) {
                     self.stop_winding(id);
                 } else if step >= winding.next {
-                    self.turn(id, winding);
+                    self.wind_turn(id, winding);
                 }
             }
             let Some(kit) = self.fights.kit(id) else { continue };

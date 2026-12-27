@@ -8,6 +8,7 @@
 //! it the numbers of the raids are changed, so that new teams may raid at once.
 
 mod war;
+pub use war::{hidden, spiders};
 
 use ff_api::*;
 use ff_base::{Pos, STEPS_PER_SECOND, STEPS_PER_TICK};
@@ -34,6 +35,8 @@ fn with_free_hands(mut c: Content) -> Content {
         ticks: 0,
         by_hand: true,
         hand_at: None,
+        region: None,
+        from_mm: None,
         power_w: None,
     });
     let free: Vec<Recipe> = free.collect();

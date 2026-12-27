@@ -131,12 +131,12 @@ on everybody in them, mates too. No flask takes more than a quarter of a life al
 
 | What | Number |
 |---|---|
-| Protocol | 202 |
+| Protocol | 212 |
 | Command `Gear {act}` | 99 |
 | Event `Gear {by, pos, sign}` | 118 |
 | Messages `GearNews`, `GearSight` | 70, 71 |
 | Save sections kits, brews | 64, 66 |
-| Kept save | 63, for the last package that is merged |
+| Kept save | 67 (main took 63) |
 | Skills | 51–61 |
 
 Nobody needs another one: acts, signs, news and sights are enums of their own, in a file for each area. A new
@@ -216,7 +216,7 @@ for `Event::Gear` that calls a function in your own file).
 ### Order and merging
 All start at once. A gives B to D nothing they wait for: `happens` and `sum` work now. Until A's `do_act` is in, deeds do nothing.
 B's `gear.rs` changes and C's weapon 10 are the only ones that touch old fight code: they rebase on each other, B first. The last one merged keeps a
-save (63) with a fitted coat that lacks a plate, a wound gauntlet, a vat with a recipe and a cloud, and a test
+save (67) with a fitted coat that lacks a plate, a wound gauntlet, a vat with a recipe and a cloud, and a test
 that two players come back into it. It names sections 64 and 66 in `crates/server/tests/old_saves/keep.rs`; until then no test holds their bytes still.
 
 The pack hound, once a part of this design, is built elsewhere and has no place here.

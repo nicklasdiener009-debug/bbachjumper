@@ -26,6 +26,20 @@ fn record() {
     save(s, &files);
     save(crate::play::wagons(keep::today()), &files);
     record_guests();
+    record_hidden();
+    record_spiders();
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
+fn record_hidden() {
+    save(crate::play::hidden(keep::today()), &keep::files_of_today());
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
+fn record_spiders() {
+    save(crate::play::spiders(keep::today()), &keep::files_of_today());
 }
 
 #[test]
@@ -34,11 +48,11 @@ fn record_woods() {
     save(crate::play::woods(keep::today()), &keep::files_of_today());
 }
 
-/// Kept as number 63, which was set aside for it (docs/plan/GEAR.md).
+/// Kept as number 67, which was set aside for it (docs/plan/GEAR.md).
 #[test]
 #[ignore = "writes into tests/saves"]
 fn record_gear() {
-    save_as(63, crate::play::gear(keep::today()), &keep::files_of_today());
+    save_as(67, crate::play::gear(keep::today()), &keep::files_of_today());
 }
 
 #[test]

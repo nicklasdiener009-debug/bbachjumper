@@ -49,8 +49,8 @@ pub use ff_hands::{
 };
 pub use ff_protocol::{
     BodyNews, CallSeen, DamSeen, DamTouch, Delivery, Doing, FindSeen, MarkSeen, MarketGood, MarketNews, Mate, Moving,
-    Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, SwordDoing, TeamNews, TeamShare, VillageNews, WallStoreSeen,
-    WheelSeen, BUILT_SQUARE_M,
+    Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, RaidTaker, SignSeen, SignSold, SpiderSeen, SwordDoing,
+    TeamNews, TeamShare, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M,
 };
 pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
@@ -59,14 +59,14 @@ pub use gear::Kit;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore};
 pub use view::{
-    Alarm, AlarmKind, Animal, Cart, Happened, Me, Note, Other, Outline, Parcel, Party, Point, RoundNews, Said, State,
-    TeamMap, Vehicle, POINT_US,
+    Alarm, AlarmKind, Animal, Cart, Happened, Me, Note, Other, Outline, Parcel, Party, Point, Rockfall, RoundNews,
+    Said, State, TeamMap, Vehicle, POINT_US,
 };
 pub use voices::{Speaker, VoicePiece};
 
 use crate::view::DrawnCart;
 use ff_animals::way::{self, Land, Spot, Ways};
-use ff_api::{EntityId, Filter, Piece, PlayerCommand, Refusal, RouteStop, SiteId, Stack, TeamId};
+use ff_api::{EntityId, Filter, Piece, PlayerCommand, Refusal, RouteStop, SignedOn, SiteId, Stack, TeamId};
 use ff_base::{Pos, StateHash};
 use ff_combat::{Gear, DEEP};
 use ff_content::{Amounts, Content, ItemId};
@@ -396,6 +396,11 @@ impl Client {
         &self.view.fallen
     }
 
+    /// Rocks that come down near by, or lie there since a moment ago.
+    pub fn rockfalls(&self) -> &[Rockfall] {
+        &self.view.rockfalls
+    }
+
     /// Where the chests of the big map stand that are empty, near the player.
     pub fn empty_chests(&self) -> &[Pos] {
         &self.view.empty_chests
@@ -404,6 +409,60 @@ impl Client {
     /// What the wall stores of the own team feed and guard, as the server told.
     pub fn wall_stores(&self) -> &[WallStoreSeen] {
         &self.view.wall_stores
+    }
+
+    /// What lies in the cellars of the own team, by the floor above. Nobody is told of the cellars of others.
+    pub fn cellars(&self) -> &BTreeMap<EntityId, Vec<(ItemId, u32)>> {
+        &self.view.cellars
+    }
+
+    /// The signs of other teams that this player sees on stolen goods and gear: on their own things, and on those of
+    /// others close by.
+    pub fn signs(&self) -> &[SignSeen] {
+        &self.view.signs
+    }
+
+    /// The last goods with the sign of another team that were sold at a Market Hall, the newest first.
+    pub fn signs_sold(&self) -> &[SignSold] {
+        &self.view.signs_sold
+    }
+
+    /// The people of a team whose sign is in one of these lists.
+    pub fn people_of(&self, team: ff_api::TeamId) -> &[String] {
+        self.view.makers.get(&team).map_or(&[], Vec::as_slice)
+    }
+
+    /// Of the things and people with the sign of another team, the one that is looked at with empty hands: something
+    /// built, a horse or cart, or somebody (`Bag`, also for what they wear).
+    pub fn signs_ahead(&self) -> Option<SignedOn> {
+        hands::signs_ahead(&self.view)
+    }
+
+    /// The clockwork spider that runs or waits for this player.
+    pub fn spider(&self) -> Option<&SpiderSeen> {
+        self.view.spider.as_ref()
+    }
+
+    /// The player steers that spider: [`Client::me`] is where it is, and the own body is among [`Client::others`].
+    pub fn steers(&self) -> bool {
+        self.view.walker.crawls.is_some()
+    }
+
+    /// For how many seconds more its spring lasts. 0 when there is none.
+    pub fn spider_runs(&self) -> f64 {
+        let (Some(s), Source::Online(online)) = (&self.view.spider, &self.source) else { return 0.0 };
+        let steps = s.until.map_or(f64::from(s.left), |until| (until as f64 - online.shown_steps()).max(0.0));
+        steps / ff_base::STEPS_PER_SECOND as f64
+    }
+
+    /// The clockwork spiders in sight, but not the one that the player steers. One with `Moving::LIES` has stopped.
+    pub fn spiders(&self) -> &[Other] {
+        &self.view.spiders
+    }
+
+    /// The own guard posts that are wound up: each gets up once again when raiders strike it down.
+    pub fn wound(&self) -> &BTreeSet<EntityId> {
+        &self.view.wound
     }
 
     /// The bedroll this player wakes beside, and all of the own team with their places.
@@ -930,14 +989,17 @@ impl Client {
     /// Would this succeed right now, and what would it cost? The server has the last word.
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
         use PlayerCommand::{
-            AssignCart, CallHorse, Draw, DropItems, Equip, Fight, Forge, Gear, Heel, Mend, OfferTrade, Pocket, RobCart,
-            RobStore, SetRoute, Sheathe, UseSkill,
+            AssignCart, CallHorse, DigCellar, Draw, DropItems, Equip, Fight, Forge, Gear, Heel, Mend, OfferTrade,
+            Pocket, RobCart, RobStore, SetRoute, Sheathe, SteerSpider, TakeSpider, UseSkill,
         };
         let needs_server = matches!(
             command,
             SetRoute { .. }
                 | AssignCart { .. }
                 | CallHorse {}
+                | DigCellar { .. }
+                | SteerSpider { .. }
+                | TakeSpider { .. }
                 | Heel { .. }
                 | Pocket { .. }
                 | DropItems { .. }
@@ -969,6 +1031,11 @@ impl Client {
                     return Err(Refusal::NotPossibleHere {});
                 }
                 Ok(item.map(|i| (i, 1)).into_iter().collect())
+            }
+            PlayerCommand::PlacePart { machine, item }
+                if hands::winds(&self.view, machine).as_ref() == Some(command) =>
+            {
+                Ok(vec![(item, 1)])
             }
             PlayerCommand::Muffle { machine, on } => {
                 let view = self.machine(machine).ok_or(Refusal::NoSuchThing {})?;

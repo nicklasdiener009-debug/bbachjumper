@@ -37,6 +37,7 @@ class Process:
     power_kw: float = 0.0
     needs: frozenset = frozenset()  # unlock names, all required
     optional: bool = False       # found by exploring; the game must be finishable without it
+    local: bool = False          # works in one country only, or only high up; always optional too
     resource: str | None = None  # the raw resource it takes from the world
 
 

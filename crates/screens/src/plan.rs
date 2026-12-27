@@ -510,9 +510,14 @@ pub fn plan(all: &Catalogue, open: &Open, wish: &Wish) -> Plan {
     let mut plan = Plan { product: wish.product.clone(), per_min: wish.per_min, ..Plan::default() };
     let pinned = |p: &Process| wish.pins.get(&p.main).is_none_or(|id| *id == p.id);
     let powered = |p: &Process| p.kind != "power" || wish.power == "any" || wish.power == p.id;
+    // What comes out right in one country only is not counted on, unless it is what is asked for or chosen.
+    let anywhere = |p: &Process| {
+        let bound = all.recipes.get(&p.of).is_some_and(|r| r.region.is_some() || r.from_m.is_some());
+        !bound || p.outputs.iter().any(|o| o.item == wish.product) || wish.pins.get(&p.main) == Some(&p.id)
+    };
     let allowed: Vec<Process> = every
         .iter()
-        .filter(|p| pinned(p) && powered(p) && !(wish.bring.contains(&p.main) && p.main != wish.product))
+        .filter(|p| anywhere(p) && pinned(p) && powered(p) && !(wish.bring.contains(&p.main) && p.main != wish.product))
         .cloned()
         .collect();
     let mut list = relevant(all, allowed, wish);

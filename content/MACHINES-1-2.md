@@ -356,6 +356,18 @@ crafter, stage 2, 800 wide, 600 high, 1200 deep.
 - Slot **mount**, from tier 1 (Pumped Ore Washer): stone_bed, locked_hub, open_hub, deep_hopper, hub_bell
 - Better tiers: Pumped Ore Washer (key part pumped_heart), Striking Ore Washer (key part striking_heart), Star Ore Washer (key part star_heart)
 
+## Weathering Yard (`weathering_yard`)
+
+crafter, stage 2, 1200 wide, 500 high, 1200 deep.
+
+| Port | Kind | Flow | Position x, y, z | Faces |
+|---|---|---|---|---|
+| belt_in_1 | belt | in | 0, 100, -600 | south |
+| pipe_in_1 | pipe | in | -300, 250, -600 | south |
+| belt_out_1 | belt | out | 0, 100, 600 | north |
+
+- Better tiers: Pumped Weathering Yard (key part pumped_heart), Striking Weathering Yard (key part striking_heart), Star Weathering Yard (key part star_heart)
+
 ## Rendering Vat (`rendering_vat`)
 
 crafter, stage 2, 600 wide, 700 high, 700 deep.

@@ -25,6 +25,7 @@ pub(crate) fn look(
     match kind.id.as_str() {
         "charcoal_clamp" => Some(burnt(m)),
         "glasshouse" => Some(grown(m)),
+        "weathering_yard" => Some(laid_out(content, m)),
         "fractionating_tower" | "pattern_loom" => {
             let recipe = RecipeId(u16::try_from(m.recipe).ok()?);
             // A loom goes through the pattern it was set to, a tower opens one of its taps.
@@ -74,6 +75,15 @@ fn grown(m: &NearMachine) -> &'static str {
     }
 }
 
+/// What lies in the yard's beds. Its looks have the names of the recipes.
+fn laid_out(content: &Content, m: &NearMachine) -> &'static str {
+    const GOODS: [&str; 6] = ["bog_oak", "hone_stone", "fullers_earth", "sun_linen", "knee_timber", "cold_set_steel"];
+    let recipe = u16::try_from(m.recipe).ok().and_then(|r| content.recipe(RecipeId(r)));
+    // The beds stay empty until there is something to lay in them.
+    let recipe = recipe.filter(|_| m.progress >= 0);
+    GOODS.into_iter().find(|g| recipe.is_some_and(|r| r.id == *g)).unwrap_or("bare")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,6 +100,20 @@ mod tests {
         assert_eq!([0, 874, 875, 999].map(|p| of(Runs, p)), ["burning", "burning", "drawn", "drawn"]);
         assert_eq!(of(OutputFull, 1000), "drawn");
         assert_eq!(of(SwitchedOff, 900), "banked");
+    }
+
+    /// Every good of the yard has a look of its own, so a new one is not forgotten.
+    #[test]
+    fn a_yard_shows_what_lies_in_it() {
+        let content = ff_client_core::content().unwrap();
+        let yard = content.find_machine("weathering_yard").unwrap();
+        let mut seen = 0;
+        for (n, r) in content.recipes.iter().enumerate().filter(|(_, r)| r.machines.contains(&yard)) {
+            let at = |progress| NearMachine { recipe: n as i32, ..near(MachineState::Runs, progress) };
+            assert_eq!((laid_out(&content, &at(0)), laid_out(&content, &at(-1))), (r.id.as_str(), "bare"));
+            seen += 1;
+        }
+        assert_eq!(seen, 6);
     }
 
     #[test]
