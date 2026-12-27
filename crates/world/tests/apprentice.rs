@@ -4,6 +4,9 @@ mod common;
 
 use common::*;
 use ff_api::*;
+use ff_terrain::Map;
+use ff_world::World;
+use std::sync::Arc;
 
 struct Yard {
     g: Game,
@@ -223,4 +226,44 @@ fn it_is_kept_and_copies_stay_right() {
     assert_eq!(y.g.w.apprentice_views(), []);
     y.g.assert_balanced();
     loaded(&y.g.w, &y.g.w.sections()).unwrap();
+}
+
+fn until(g: &mut Game, what: &str, step: u32, ready: impl Fn(&Game) -> bool) {
+    for _ in 0..2000 {
+        if ready(g) {
+            return;
+        }
+        g.run(step);
+    }
+    panic!("never {what}");
+}
+
+#[test]
+fn a_tree_that_was_cut_into_gives_it_only_the_rest() {
+    let content = easy_content(true);
+    let mut map = Map::test_map(&content);
+    let start = map.start(TeamId(0));
+    map.plant("dead_tree", start.x + 4000, start.z + 4000);
+    let tree = map.land().on_ground(start.x + 4000, start.z + 4000);
+    let (item, pieces) = content.felled("dead_tree").unwrap();
+    let (id, pieces) = (content.item(item).unwrap().id.clone(), u32::from(pieces));
+    let mut g = Game::on(World::new(Arc::new(content), Arc::new(map), 7).unwrap());
+    goods(&mut g);
+    g.walk(tree.x, tree.z - 2000);
+    let stand = g.place("apprentice_stand", tree.x + 3000, tree.z - 3000, 0);
+    g.act(teach(stand, true));
+    let had = g.has(&id);
+    g.act(PlayerCommand::Chop { at: tree });
+    until(&mut g, "cut into", 5, |g| g.has(&id) >= had + pieces - 1);
+    g.act(PlayerCommand::Move { right: Axis::new(0), forward: Axis::new(-60), turn: 0, jump: false, sprint: false });
+    g.run(5);
+    assert_eq!(g.has(&id), had + pieces - 1);
+    g.act(teach(stand, false));
+    g.act(wind(stand, false));
+    until(&mut g, "felled by it", 20, |g| g.w.felled_around(tree, 1000).count() > 0);
+    let had = g.has(&id);
+    g.walk(tree.x, tree.z - 2000);
+    g.act(PlayerCommand::Remove { entity: stand });
+    assert_eq!(g.has(&id), had + 1, "one piece was left");
+    g.assert_balanced();
 }

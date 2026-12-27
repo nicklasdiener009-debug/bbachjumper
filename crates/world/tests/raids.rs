@@ -839,6 +839,30 @@ mod here {
         g.assert_balanced();
     }
 
+    /// Once its team is signed up, an apprentice carries nothing out of a chest any more, so nothing hides from
+    /// raiders in an apron.
+    #[test]
+    fn an_apprentice_hides_nothing_from_raiders() {
+        let (mut g, all) = at_war_on(&[("Eve", 1)], |_| {}, |_| {});
+        g.conjure(&["timber_frame", "steel_bar", "gear_pair", "bronze_bearing", "plank", "nail", "iron_strap", "peg"]);
+        let a = g.pos();
+        let stand = g.place("apprentice_stand", a.x + 3000, a.z + 3000, 0);
+        let chest = g.place("chest", a.x, a.z + 3000, 0);
+        g.conjure(&["plank"]);
+        let item = g.item("plank");
+        g.act(PlayerCommand::Put { entity: chest, item, amount: 40 });
+        g.act(PlayerCommand::Teach { stand, on: true });
+        g.act(PlayerCommand::Take { entity: chest, item, amount: 10 });
+        g.act(PlayerCommand::Teach { stand, on: false });
+        hour_ahead(&mut g);
+        sign_up(&mut g, all[0]).unwrap();
+        g.act(PlayerCommand::Wind { stand, spring: false });
+        assert!(g.w.raids().parts_locked(TeamId(0)));
+        seconds(&mut g, 20);
+        assert_eq!(g.inside(chest, "plank"), 30);
+        assert_eq!(g.w.apprentice_views()[0].does, ApprenticeDoes::Hides {});
+    }
+
     /// A broken Mill Dam holds nothing until it stands again, and both teams hear of it. While its team is raided
     /// it can be opened but not closed further.
     #[test]

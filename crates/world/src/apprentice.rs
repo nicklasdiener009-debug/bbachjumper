@@ -230,9 +230,32 @@ impl World {
         Ok(())
     }
 
+    /// A player has made this by hand. What only their own skill lets them make, or makes without its bench, is
+    /// nothing for an apprentice.
+    pub(crate) fn shows_making(&mut self, player: PlayerId, recipe: RecipeId) {
+        let Some(who) = self.players.get(player).map(|p| Who { id: player, team: p.team, pos: p.pos }) else { return };
+        if self.content.recipe(recipe).is_some_and(|r| r.by_hand) && self.at_its_bench(&who, recipe).is_ok() {
+            self.shows(player, Chore::Craft { recipe, times: 1 });
+        }
+    }
+
     /// A player has done this with their hands. Whoever shows an apprentice its round shows it this too.
     pub(crate) fn shows(&mut self, player: PlayerId, chore: Chore) {
         let Some(pos) = self.players.get(player).map(|p| p.pos) else { return };
+        // No chore is more than its apron holds.
+        let holds = |item: ItemId| {
+            let stack = self.content.item(item).map_or(1, |i| i.stack.max(1));
+            stack.saturating_mul(self.number("apprentice_apron_stacks", 6) as u32)
+        };
+        let most = match chore {
+            Chore::Take { item, .. } | Chore::Put { item, .. } | Chore::Gather { item, .. } => holds(item),
+            Chore::Walk {} | Chore::Craft { .. } => u32::MAX,
+        };
+        let chore = match chore {
+            Chore::Take { entity, item, amount } => Chore::Take { entity, item, amount: amount.min(most) },
+            Chore::Put { entity, item, amount } => Chore::Put { entity, item, amount: amount.min(most) },
+            other => other,
+        };
         let Some(legs) = self.shown_by(player) else { return };
         // The same again at the same place is one chore.
         if let Some(last) = legs.last_mut().filter(|l| l.to == pos) {
@@ -240,7 +263,7 @@ impl World {
                 (Chore::Gather { item, amount, tree }, Chore::Gather { item: i, amount: n, tree: t })
                     if (*item, *tree) == (i, t) =>
                 {
-                    *amount = amount.saturating_add(n);
+                    *amount = amount.saturating_add(n).min(most);
                     return;
                 }
                 (Chore::Craft { recipe, times }, Chore::Craft { recipe: r, times: n }) if *recipe == r => {
@@ -381,6 +404,10 @@ impl World {
             Chore::Walk {} => {}
             Chore::Take { entity, item, amount } => {
                 let site = self.own(who, entity, HAND_REACH_MM).map_err(|_| ApprenticeDoes::Gone {})?;
+                // Nothing goes out of the reach of raiders once they are signed up.
+                if self.raids().parts_locked(team) {
+                    return Err(ApprenticeDoes::Hides {});
+                }
                 let inside = self.factory.contents(&content, entity);
                 let there: u32 = inside.iter().filter(|s| s.item == item).map(|s| s.amount).sum();
                 // A belt never holds all of it at once.
@@ -407,7 +434,10 @@ impl World {
                 from_apron(a, item, amount);
             }
             Chore::Gather { item, amount, tree } => {
-                if tree.is_some_and(|foot| self.to_fell(foot).is_none_or(|(gives, _)| gives != item)) {
+                // A tree gives no more than is left of it.
+                let left = tree.map_or(amount, |foot| self.left_of(foot, item));
+                let amount = amount.min(left);
+                if amount == 0 {
                     return Err(ApprenticeDoes::Lacks { item });
                 }
                 self.room_in_apron(a, &[(item, amount)])?;
@@ -429,8 +459,10 @@ impl World {
                     list.iter().map(|(i, n)| (*i, n.saturating_mul(times))).collect()
                 };
                 let (used, made) = (all(&r.inputs), all(&r.outputs));
-                self.room_in_apron(a, &made)?;
-                used.iter().for_each(|(item, n)| from_apron(a, *item, *n));
+                let mut without = Apprentice { apron: a.apron.clone(), ..Apprentice::new() };
+                used.iter().for_each(|(item, n)| from_apron(&mut without, *item, *n));
+                self.room_in_apron(&without, &made)?;
+                a.apron = without.apron;
                 made.iter().for_each(|(item, n)| *a.apron.entry(*item).or_default() += n);
                 self.count(|b| &mut b.used, &used);
                 self.count(|b| &mut b.crafted, &made);
@@ -544,6 +576,7 @@ impl World {
                 && a.legs.iter().chain(shown).all(|l| l.to.within(*home, 1_000_000))
                 && usize::from(a.at) < a.legs.len().max(1)
                 && a.apron.values().all(|n| *n > 0)
+                && a.wound <= u32::MAX / 2
         })
     }
 }
@@ -574,7 +607,9 @@ fn walked(legs: &mut Vec<Leg>, pos: Pos) {
             return;
         }
     }
-    legs.push(Leg { to: pos, chore: Chore::Walk {} });
+    if legs.len() < MOST_LEGS {
+        legs.push(Leg { to: pos, chore: Chore::Walk {} });
+    }
 }
 
 /// How far a point is from the middle of its way: the point on the line that is as far along as it is.
@@ -586,4 +621,19 @@ fn off_line(from: Pos, to: Pos, point: Pos) -> u64 {
     let on = |w: i64| if all == 0 { 0 } else { (i128::from(w) * i128::from(along) / i128::from(all)) as i64 };
     let off: i64 = way.iter().zip(at).map(|(w, a)| (a - on(*w)).pow(2)).sum();
     off.unsigned_abs().isqrt()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_round_is_longer_than_a_save_may_hold() {
+        let chore = Chore::Take { entity: EntityId(1), item: ItemId(1), amount: 1 };
+        let mut legs = vec![Leg { to: Pos::new(0, 0, 0), chore }; MOST_LEGS - 1];
+        for x in 1..5 {
+            walked(&mut legs, Pos::new(x * 10_000, 0, 0));
+        }
+        assert_eq!(legs.len(), MOST_LEGS);
+    }
 }

@@ -335,7 +335,7 @@ impl World {
                     self.chopped(player, item);
                 }
                 Done::Crafted { player, recipe, used, made } => {
-                    self.shows(player, apprentice::Chore::Craft { recipe, times: 1 });
+                    self.shows_making(player, recipe);
                     self.learn_by_hand(player, recipe);
                     self.practise(player, skills::BUILDING, "skill_for_making");
                     used.iter().for_each(|s| self.count(|b| &mut b.used, &[(s.item, s.amount)]));

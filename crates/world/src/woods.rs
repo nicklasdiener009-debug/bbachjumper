@@ -120,6 +120,13 @@ impl World {
         self.woods.at.get(&player).map(|&(x, y, z)| Pos::new(x, y, z))
     }
 
+    /// So many pieces of this are left of the tree with this foot.
+    pub(crate) fn left_of(&self, at: Pos, item: ItemId) -> u32 {
+        let Some((_, pieces)) = self.to_fell(at).filter(|(gives, _)| *gives == item) else { return 0 };
+        let taken = self.woods.hurt.get(&(at.x, at.y, at.z)).map_or(0, |h| h.taken);
+        pieces.saturating_sub(taken).into()
+    }
+
     /// Something that is no player takes so many pieces of this tree, which falls with the last. It gives no more.
     pub(crate) fn cuts(&mut self, at: Pos, from: Pos, by: PlayerId, amount: u32) {
         let Some((_, pieces)) = self.to_fell(at) else { return };
