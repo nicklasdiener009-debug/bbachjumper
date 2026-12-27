@@ -7,6 +7,7 @@
 #include "FFLinkSubsystem.generated.h"
 
 class UStaticMesh;
+class FFFSteam;
 
 FFLINK_API DECLARE_LOG_CATEGORY_EXTERN(LogFFLink, Log, All);
 DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnFrame, const FfFrame&);
@@ -119,6 +120,12 @@ private:
 	bool LookUp();
 
 	FFFLibrary Lib;
+	/// Friends through Steam. Gone before the library is.
+	TSharedPtr<FFFSteam> Steam;
+	/// An invitation from Steam, until the main menu is there to take it.
+	FString Invited;
+	double SteamTold = 0.0;
+	void Friends(double Seconds);
 	FfClient* Running = nullptr;
 	FString Wrong;
 	FfWeather Sky = {};

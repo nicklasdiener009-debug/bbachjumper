@@ -866,6 +866,11 @@ impl Menus {
         std::mem::take(&mut self.wants)
     }
 
+    /// For the game: makes the pictures ready in a thread before a screen needs them.
+    pub fn read_ahead(&self) {
+        self.kit.look.read_ahead();
+    }
+
     /// `size` in pixels, `now` in seconds since the start.
     pub fn frame(&mut self, door: &mut dyn Door, size: [u32; 2], now: f64, events: Vec<egui::Event>) -> Painted {
         let mut all = std::mem::take(&mut self.later);
@@ -920,6 +925,7 @@ impl Menus {
             v.native_pixels_per_point = Some(pixels);
         }
         let ctx = self.ctx.clone();
+        self.kit.look.take_ready(&ctx);
         self.kit.spoken.borrow_mut().clear();
         let mut next = Next::Stay;
         let out = ctx.run_ui(input, |ui| next = self.show(ui));

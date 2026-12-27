@@ -203,6 +203,7 @@ pub fn start(version: u32, door: impl FnOnce() -> Option<Box<dyn Door>>) -> *mut
     let made = catch_unwind(AssertUnwindSafe(|| {
         let door = door()?;
         let menus = Menus::new(&*door);
+        menus.read_ahead();
         Some(FfmMenus {
             menus,
             door,
@@ -599,7 +600,8 @@ impl Kept {
                 let egui::ImageData::Color(image) = &change.image;
                 let [width, height] = change.image.resolution();
                 let [x, y] = change.pos.unwrap_or([0, 0]);
-                let bytes: Vec<u8> = image.pixels().iter().flat_map(|c| [c.b(), c.g(), c.r(), c.a()]).collect();
+                let bytes =
+                    image.pixels().iter().map(|c| [c.b(), c.g(), c.r(), c.a()]).collect::<Vec<_>>().into_flattened();
                 self.patches.push(FfmPatch {
                     texture: number(*id),
                     whole: u32::from(change.pos.is_none()),

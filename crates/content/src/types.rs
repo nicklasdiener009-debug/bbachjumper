@@ -703,6 +703,14 @@ impl Content {
         }
     }
 
+    /// The tool that waits in the hand: the one that worked last if it is still in the bag, or else the first one there.
+    pub fn tool_at_hand(&self, last: Option<ItemId>, bag: impl Iterator<Item = ItemId> + Clone) -> Option<ItemId> {
+        let is_tool = |item: &ItemId| self.item(*item).is_some_and(|i| i.tool.is_some());
+        let mut tools = bag.filter(is_tool);
+        let first = tools.clone().next();
+        tools.find(|t| Some(*t) == last).or(first)
+    }
+
     pub fn trade(&self, trade: Trade) -> Option<&Knack> {
         self.trades.iter().find(|(t, _)| *t == trade).map(|(_, k)| k)
     }

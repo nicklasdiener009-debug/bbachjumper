@@ -164,6 +164,12 @@ private:
 	double ActTime = 0.0;
 	/// Where the script's first walk to a place began, in metres: east, north.
 	TOptional<FVector2D> ActFrom;
+	/// On the way to an animal: where the body was when last looked at (east, north), when that was,
+	/// and until when it steps round something that stops it, to which side.
+	FVector2D BeastFrom = FVector2D::ZeroVector;
+	double BeastLooked = 0.0;
+	double BeastRound = 0.0;
+	double BeastSide = -1.0;
 	/// The foot of the tree the script goes to, in metres: east, up, north. And how thick it is.
 	TOptional<FVector> Tree;
 	double TreeWide = 0.0;

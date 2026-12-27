@@ -89,6 +89,7 @@ UInstancedStaticMeshComponent* FFFFire::PutUp(AActor& Land, const TCHAR* Name, i
 	}
 	UInstancedStaticMeshComponent* New = NewObject<UInstancedStaticMeshComponent>(&Land);
 	New->SetMobility(EComponentMobility::Movable);
+	New->bAffectDistanceFieldLighting = false;
 	New->SetStaticMesh(Mesh);
 	New->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	New->SetCastShadow(false);

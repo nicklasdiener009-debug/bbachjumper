@@ -1545,7 +1545,12 @@ impl Guest {
             let (is, old) = (news.doings.of(player), before.remove(&player));
             let told = match old {
                 Some((was, told)) if was == is => told,
-                _ => BodyNews { at: is.at.filter(|e| known.contains(e) || self.knows(news, *e)), ..is },
+                _ => BodyNews {
+                    at: is.at.filter(|e| known.contains(e) || self.knows(news, *e)),
+                    // What comes out of a parcel is for the own team to know.
+                    in_hand: is.in_hand.filter(|_| p.team == self.team || is.doing != ff_protocol::Doing::Stooping {}),
+                    ..is
+                },
             };
             if old.is_none_or(|(_, before)| before != told) {
                 new.push(told);

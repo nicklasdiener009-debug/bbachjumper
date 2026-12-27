@@ -34,6 +34,7 @@ mod speed;
 mod swords;
 mod texts;
 mod times;
+pub mod tunnel;
 mod view;
 mod voices;
 mod walker;
@@ -75,8 +76,8 @@ use ff_combat::{Gear, DEEP};
 use ff_content::{Amounts, Content, ItemId};
 use ff_factory::{Factory, Seen};
 pub use ff_hands::{name_of, named, tidy_name, LONGEST_NAME};
-use ff_protocol::ClientMessage;
 use ff_protocol::Swing;
+use ff_protocol::{ClientMessage, SWINGS_AT_NOTHING};
 use ff_terrain::{Flood, FloodRules, Map};
 use offline::Offline;
 use online::{Address, Online};
@@ -224,6 +225,11 @@ impl work::Game for Source {
             tied,
         }
     }
+}
+
+/// Hands that do this may strike at nothing in between. What is crafted goes on meanwhile.
+fn may_swing(doing: Doing) -> bool {
+    matches!(doing, Doing::Idle {} | Doing::Swinging {} | Doing::Crafting {}) || doing.lasts().is_some()
 }
 
 impl Client {
@@ -729,7 +735,31 @@ impl Client {
 
     /// The own body, already where the player wants it to be.
     pub fn me(&self) -> Me {
-        self.view.me()
+        let mut me = self.view.me();
+        // The own hand strikes at once, not when the server has told everybody.
+        if me.does.doing == (Doing::Swinging {}) {
+            (me.does.doing, me.does.in_hand) = (Doing::Idle {}, None);
+        }
+        let swing = self.view.hands.swung.filter(|(since, _)| self.moment().0 < since + Doing::Swinging {}.takes());
+        if let Some((since, tool)) = swing.filter(|_| may_swing(me.does.doing)) {
+            (me.does.doing, me.does.since, me.does.in_hand) = (Doing::Swinging {}, since, tool);
+        }
+        me
+    }
+
+    /// Strikes at nothing, with the tool that waits in the hand or the bare fist. The server is told for everybody else.
+    fn swing(&mut self) {
+        let now = self.moment().0;
+        let busy = self.view.hands.swung.is_some_and(|(since, _)| now < since + Doing::Swinging {}.takes());
+        let me = self.view.me();
+        let up = !self.steers() && !self.view.lies() && me.riding.is_none() && self.own_ladder().is_none();
+        // While the line is down the server would take it for nonsense and end the visit.
+        if busy || !up || !may_swing(me.does.doing) || self.state() != &State::Playing {
+            return;
+        }
+        let bag = self.view.slots.iter().flatten().map(|s| s.item);
+        self.view.hands.swung = Some((now, self.view.content.tool_at_hand(self.view.hands.tool, bag)));
+        self.emote(SWINGS_AT_NOTHING);
     }
 
     /// The ladder that we hold on to.

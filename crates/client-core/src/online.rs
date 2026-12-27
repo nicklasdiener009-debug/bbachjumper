@@ -125,9 +125,14 @@ impl std::str::FromStr for Address {
 type Found = Vec<(String, SocketAddr)>;
 
 fn find(hosts: &[String]) -> Found {
-    let find = |host: &String| match host.parse() {
-        Ok(at) => Some(at),
-        Err(_) => std::net::ToSocketAddrs::to_socket_addrs(host).ok()?.next(),
+    let find = |host: &String| {
+        if let Some(friend) = host.rsplit_once(':').and_then(|(name, _)| crate::tunnel::friend_of(name)) {
+            return crate::tunnel::near(friend);
+        }
+        match host.parse() {
+            Ok(at) => Some(at),
+            Err(_) => std::net::ToSocketAddrs::to_socket_addrs(host).ok()?.next(),
+        }
     };
     hosts.iter().filter_map(|h| Some((h.clone(), find(h)?))).collect()
 }
