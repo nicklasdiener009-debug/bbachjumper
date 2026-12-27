@@ -310,7 +310,14 @@ impl Screens {
             json!({"name": t.name, "speed_pct": t.speed_pct, "power_pct": t.power_pct, "cost": cost, "can_pay": can_pay})
         });
         let key_part = at.setup.tier.checked_sub(1).and_then(|t| m.tiers.get(t)).and_then(|t| t.key_part.clone());
+        let noise = at.noise.as_ref().map(|n| {
+            let one = |s: &crate::Stack| Amount { item: s.item.clone(), amount: s.amount.into(), by_product: false };
+            let (cost, can_pay) = self.price(&n.cost.iter().map(one).collect::<Vec<_>>());
+            json!({"muffled": n.muffled, "heard_m": n.heard_m, "share_pct": n.share_pct, "site_m": n.site_m,
+                "cost": cost, "can_pay": can_pay, "slower_pct": 100u32.saturating_sub(n.speed_pct)})
+        });
         Some(json!({
+            "noise": noise,
             "entity": entity, "machine": m.id, "kind": m.kind, "tier": tier, "built_tier": at.setup.tier,
             "craft": at.craft, "aid_speed": at.setup.aid_speed, "aid_force": at.setup.aid_force, "tier_name": tier.checked_sub(1).and_then(|t| m.tiers.get(t)).map(|t| &t.name),
             "key_part_have": key_part.as_ref().map_or(0, |k| self.game.carries(k)), "key_part": key_part, "key_part_gone": at.key_part_gone, "next_tier": next,

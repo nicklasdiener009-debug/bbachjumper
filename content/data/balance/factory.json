@@ -63,5 +63,17 @@
   {"id": "mine_vein_3_calamine_vein", "value": 300, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 3 of the mine under a team's home, and how rich it is."},
   {"id": "mine_vein_3_cinnabar_vein", "value": 300, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 3 of the mine under a team's home, and how rich it is."},
   {"id": "mine_vein_3_rough_garnet_vein", "value": 300, "unit": "percent", "min": 50, "max": 1000, "note": "A vein of this on level 3 of the mine under a team's home, and how rich it is."},
-  {"id": "mine_level_2_rate", "value": 110, "unit": "per_minute", "min": 1, "max": 1200, "note": "So much a machine digs a minute, at least, to work the hard rock of the second level."}
+  {"id": "mine_level_2_rate", "value": 110, "unit": "per_minute", "min": 1, "max": 1200, "note": "So much a machine digs a minute, at least, to work the hard rock of the second level."},
+  {"id": "noise_carries_metres", "value": 14, "unit": "metres", "min": 0, "max": 100, "note": "A working site is heard this far times the square root of the loudness of all its working machines."},
+  {"id": "noise_most_metres", "value": 1200, "unit": "metres", "min": 0, "max": 5000, "note": "No site is heard further than this."},
+  {"id": "noise_every_seconds", "value": 5, "unit": "seconds", "min": 1, "max": 60, "note": "How often the noise of each site is summed up."},
+  {"id": "noise_hint_metres", "value": 300, "unit": "metres", "min": 50, "max": 5000, "note": "A team is told when a factory is first heard this far, and again at each further step of this."},
+  {"id": "noise_stray_metres", "value": 200, "unit": "metres", "min": 0, "max": 5000, "note": "At night one more stray comes for whoever is within hearing of a site heard this far."},
+  {"id": "noise_stray_more_metres", "value": 500, "unit": "metres", "min": 0, "max": 5000, "note": "And two more when it is heard this far."},
+  {"id": "noise_clear_pct", "value": 150, "unit": "percent", "min": 100, "max": 1000, "note": "Raiders are pointed to the loudest site of a team only when it is this loud against the next one."},
+  {"id": "muffle_noise_pct", "value": 25, "unit": "percent", "min": 0, "max": 100, "note": "A muffled machine is this loud."},
+  {"id": "muffle_speed_pct", "value": 80, "unit": "percent", "min": 10, "max": 100, "note": "A muffled machine works this fast, and a muffled engine gives this much force."},
+  {"id": "muffle_wool_per_loudness", "value": 10, "unit": "count", "min": 1, "max": 1000, "note": "Muffling takes one Fulled Wool for this much loudness, rounded up."},
+  {"id": "muffle_grease_per_loudness", "value": 20, "unit": "count", "min": 1, "max": 1000, "note": "Muffling takes one Axle Grease for this much loudness, rounded up."},
+  {"id": "stray_more_for_noise", "value": 2, "unit": "count", "min": 0, "max": 10, "note": "So many more strays at most may be after one player within hearing of a loud factory."}
 ]
