@@ -277,7 +277,7 @@ def screw():
 
 def cargo():
     """Sacks and a chest under a net in the stern. They show when something is carried."""
-    with moving("cover", (0, -1.4, DECK), motion="cover"):
+    with moving("cover", (0, -1.4, DECK), motion="cover", axis="z"):
         box("oak", (.55, .4, .3), (-.3, 0, .15))
         for z in (.05, .25):
             box("iron_forged", (.57, .42, .035), (-.3, 0, z))
