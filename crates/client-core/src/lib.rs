@@ -1177,7 +1177,18 @@ impl Client {
     }
 
     pub fn is_muted(&self, name: &str) -> bool {
-        self.view.voices.muted.contains(name)
+        self.view.voices.is_muted(name)
+    }
+
+    /// Muted players stay muted in the next game.
+    pub fn keep_muted_in(&mut self, file: std::path::PathBuf) {
+        self.view.voices.keep_in(file);
+    }
+
+    /// A line of chat that only this player sees.
+    pub fn note(&mut self, name: &str, text: &str) {
+        let player = self.player().unwrap_or(ff_api::PlayerId(0));
+        self.view.talk.said(player, name.to_owned(), text.to_owned());
     }
 
     fn tell(&mut self, message: &ClientMessage) -> bool {

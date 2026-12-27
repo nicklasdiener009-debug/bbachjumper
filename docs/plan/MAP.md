@@ -79,6 +79,7 @@ commands (`crates/api`), in fixed steps.
 | Two houses behind real router software, does a friend get in | `tools/netsim/two_houses.py` (Linux, root), with `one_of_two_houses` in `crates/client-lib/tests/lobby.rs`; the asking is `crates/client-lib/src/router.rs` |
 | Messages and their version | `crates/protocol/src/` |
 | Team chat and pointing | `crates/server/src/talk.rs`, `crates/menus/src/screens/chat.rs`, signs over the world in `screens/hud.rs` |
+| Strangers: muting (kept in `muted.txt`), `/report`, names that nobody gets | `crates/client-core/src/voices.rs`, `say` in `crates/client-lib/src/real.rs`, `crates/server/src/reports.rs`, `names.rs`; test `crates/server/tests/reports.rs` |
 | Server program | `crates/server/src/program.rs`, `server.rs` |
 | Shared rounds on the live server (gate availability, team admission, ledger, crossing) | `crates/server/src/rounds.rs`, one world each: `place.rs`; the ledger on its own thread: `clerk.rs`; test `crates/server/tests/expedition.rs` |
 | How play feels on bad lines and slow disks (dead lines, rejoining, trips, traffic) | `crates/server/tests/feel.rs`, `crates/server/tests/slow_disk.rs`, `crates/server/tests/waits/`; lines of the tests: `crates/net/src/clockwork.rs` |

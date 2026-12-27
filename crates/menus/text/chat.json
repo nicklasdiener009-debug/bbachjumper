@@ -3,6 +3,6 @@
 	"chat.deaf": "Your microphone is silent",
 	"chat.title": "Team chat",
 	"chat.quiet": "Nobody has said anything yet.",
-	"chat.hint": "Write to your team, then press Enter",
+	"chat.hint": "Write to your team. Also: /mute name, /report name",
 	"chat.point": "{name}: here"
 }

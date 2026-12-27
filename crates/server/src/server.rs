@@ -44,6 +44,9 @@ const SHORTEST_TOKEN: usize = 16;
 /// Clients that keep breaking the rules of the encoding are not worth more messages.
 const BAD_MESSAGE: &str = "Your game sent something that this server can't read.";
 
+/// A line of chat that begins so is a report, not something to show the team.
+const REPORT: &str = "/report ";
+
 /// Everything that can be chosen.
 #[derive(Clone)]
 pub struct Options {
@@ -171,6 +174,8 @@ struct Held {
 }
 
 pub struct Server {
+    /// The world's folder.
+    folder: std::path::PathBuf,
     pub(crate) home: Place,
     pub(crate) rounds: Rounds,
     pub(crate) abroad: Option<Abroad>,
@@ -253,6 +258,7 @@ impl Server {
         let invitation = format!("{}#{}", listener.address(), identity.fingerprint());
         let abroad = options.lobby.as_deref().map(|l| Abroad::open(folder, l, invitation)).transpose()?;
         let mut server = Self {
+            folder: folder.to_path_buf(),
             home,
             rounds,
             abroad,
@@ -739,6 +745,12 @@ impl Server {
                 self.held.remove(&id);
                 self.listener.disconnect(id);
             }
+            ClientMessage::Say { text } if text.starts_with(REPORT) => {
+                let (by, team) = (guest.name.clone(), guest.team);
+                if self.talk.entry(by.clone()).or_default().may(now) {
+                    self.report(id, team, &by, text[REPORT.len()..].trim());
+                }
+            }
             ClientMessage::Say { text } => {
                 let said = self.talk.entry(guest.name.clone()).or_default().said(now, guest.player, &guest.name, &text);
                 let team = guest.team;
@@ -767,6 +779,30 @@ impl Server {
             }
         }
         Ok(())
+    }
+
+    /// Notes it for whoever runs the world, and shows the line to nobody but the one who
+    /// reports and the owner. The one who is reported learns nothing.
+    fn report(&mut self, id: ConnectionId, team: TeamId, by: &str, of: &str) {
+        let Some(player) = self.home.game.person(by).map(|p| p.player) else { return };
+        let of = self.home.game.people().map(|(name, _)| name).find(|n| n.to_lowercase() == of.to_lowercase());
+        let Some(of) = of.filter(|of| *of != by).map(str::to_owned) else { return };
+        let lately = self.talk.get(&of).into_iter().flat_map(Talk::lately);
+        if let Err(e) = crate::reports::add(&self.folder, by, &of, lately) {
+            say(&format!("a report could not be noted: {e}"));
+            return;
+        }
+        say(&format!("{by} reports {of} (team {})", team.0 + 1));
+        let line = ServerMessage::Said { player, name: by.into(), text: format!("{REPORT}{of}") };
+        let owners = self
+            .clients
+            .iter()
+            .filter(|(c, one)| **c != id && one.name().is_some_and(|name| name != of && self.is_owner(name)));
+        let mut to: Vec<ConnectionId> = owners.map(|(c, _)| *c).collect();
+        to.push(id);
+        for id in to {
+            self.send(id, &line);
+        }
     }
 
     /// For somebody who is not in yet.
