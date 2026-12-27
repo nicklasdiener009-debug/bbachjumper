@@ -23,6 +23,7 @@ commands (`crates/api`), in fixed steps.
 | Surplus goods become keepsakes (Keepsake House) | `crates/world/src/keepsakes.rs`, number `keepsake_worth`, field `gives_for_worth` of a machine |
 | Mines under the homes: levels, shaft, veins, what can dig where; the cage | `crates/terrain/src/mine.rs`, `crates/world/src/mines.rs`, lines through the shaft `by_the_shaft` in `crates/building/src/lib.rs`, two players in `crates/world/tests/mines.rs` |
 | Noisy factories: how far a site is heard, muffling, what the noise draws | `crates/world/src/noise.rs`, loudness in `content/source/build.py`, `crates/content/src/noise.rs` |
+| Clockwork apprentice: learns a round of work by watching a player and repeats it | `crates/world/src/apprentice.rs` (rules), numbers `apprentice_*` in `content/source/players.json`, `crates/client-core/src/apprentices.rs` (where it is drawn), message 69, tests `crates/world/tests/apprentice.rs` and `crates/server/tests/apprentice.rs`; its body is `player_apprentice.glb` in the pack `people-1`, drawn by `unreal/Source/FFPeople` |
 | Working a vein by hand: fire and water, the heart of a vein | `crates/world/src/veins.rs`, numbers `crack_*`, `fire_*`, `pocket_*` in `content/source/players.json` |
 | Flood Gate (washing out soft veins) | `crates/world/src/veins.rs` (`flood`), numbers `wash_*`, `flood_*` |
 | Log Slide and Log Boom (logs down a river) | `crates/world/src/river.rs`, the way of the water `down_river` in `crates/terrain/src/lib.rs`, floating logs `crates/client-core/src/floating.rs`, numbers `drift_*`, save section 53 |

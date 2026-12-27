@@ -114,3 +114,13 @@ is worth less than one keepsake waits. It is a store like any other, so it needs
 save. For a raider's sack a keepsake weighs what was given for it; at its price of 1 a single raider would have carried
 off a full house. A site's houses work half a second away from the tick in which players compare their copy of that site.
 The help that machines get from their neighbours had the same fault on every twentieth site and now waits one tick there.
+
+**2026-12-27. The clockwork apprentice.** It fills the time between work by hand and belts: a player shows it one round
+with their own hands (walk, take, put, chop, mine, craft), and it repeats exactly that, with real goods out of real
+chests. No list of orders and no screen: whoever can do the work can teach it. It never makes anything out of nothing and
+never does what its teacher could not. A belt stays better: it walks at 1.8 m a second, gathers a piece in 3 seconds,
+crafts at half the speed of hands, carries six stacks, has to be wound (5 minutes by hand, an hour with a Winding
+Spring), and a team has at most four. What it lacks it waits for, shakes its head and says so to whoever looks at its
+stand. It hides during a raid, so it neither feeds nor carries off anything then. Its way is the one its teacher walked, so it needs no
+search for a path; if something is built across it, it stops and says so. Other teams see it work, but not what it waits
+for or how long it still runs.
