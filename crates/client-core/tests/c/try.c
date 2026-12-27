@@ -78,6 +78,7 @@ int main(int argc, char **argv) {
     uint8_t stands[8] = {0};
     CHECK(ff_buildings(c, NULL, 0) > 6 && ff_buildings(c, stands, 4) == ff_buildings(c, NULL, 0));
     CHECK(memcmp(stands, "FFBL\0", 5) == 0 && ff_buildings(NULL, stands, 8) == 0);
+    CHECK(ff_land_buildings(c, NULL, 0) > 6 && ff_land_buildings(c, NULL, 0) <= ff_buildings(c, NULL, 0));
 
     int32_t chest = ff_find(c, FF_MACHINE, "chest"), belt = ff_find(c, FF_TRANSPORT, "belt_1");
     CHECK(chest >= 0 && belt >= 0 && ff_find(c, FF_MACHINE, "no such thing") == -1);

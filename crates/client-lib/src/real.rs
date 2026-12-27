@@ -280,7 +280,14 @@ impl Door for Real<'_> {
         if let Some(done) = self.known.shelf.get_mut().send(self.client, wish) {
             return done.unwrap_or_else(|why| json!({"refused": why}));
         }
-        let sent = commands(self.client, wish).and_then(|all| {
+        let sent = commands(self.client, wish).and_then(|mut all| {
+            // Whoever chooses something on a page has done with the sword: it goes away by itself. With it
+            // drawn, every page said that something else was going on.
+            let drawn = self.client.can(&PlayerCommand::Sheathe {}).is_ok();
+            if drawn && all.iter().any(|c| matches!(self.client.can(c), Err(Refusal::Busy {}))) {
+                all.insert(0, PlayerCommand::Sheathe {});
+                return Ok(all.into_iter().map(|c| self.client.send(c)).collect::<Vec<_>>());
+            }
             // Said at once when it is clear already.
             all.iter().try_for_each(|c| self.client.can(c).map(drop)).map_err(|why| word(&why))?;
             Ok(all.into_iter().map(|c| self.client.send(c)).collect::<Vec<_>>())

@@ -1253,6 +1253,21 @@ fn a_new_team_is_led_to_what_it_has_to_gather() {
     assert_eq!(g.lesson(1)["hint"]["item"], "stick", "{}", g.lesson(1));
 }
 
+/// With the sword or the fists up, planks can still be made: the page puts them away first.
+#[test]
+fn making_by_hand_puts_the_sword_away() {
+    let mut g = Game::new("menus-craft-armed");
+    g.run(90);
+    g.stage.conjure(0, &["oak_log"]);
+    g.stage.act(0, PlayerCommand::Draw {});
+    g.run(90);
+    assert!(g.stage.players[0].client.can(&PlayerCommand::Sheathe {}).is_ok(), "the sword is out");
+    let before = g.stage.players[0].has("plank");
+    let said = g.send(0, json!({"do": "craft_by_hand", "recipe": "plank", "times": 1}));
+    assert_eq!(said, json!({"ok": true}));
+    g.stage.until(30, "planks", |s| s.players[0].has("plank") > before);
+}
+
 /// Bob hears Ada draw, strike and put the sword away.
 #[test]
 fn the_sword_of_another_is_heard() {
@@ -1672,9 +1687,12 @@ fn a_skill_of_one_of_two_players_reaches_the_other() {
     g.stage.players[0].client.send(PlayerCommand::UseSkill {});
     g.until("it rests", |g| !g.stage.players[0].client.rests().is_empty());
     assert!(g.stage.players[1].client.rests().is_empty());
+    // the word to the other may arrive after the rest has
     for who in 0..2 {
-        g.draw(who, vec![]);
-        assert!(g.desks[who].told.iter().any(|n| n["what"] == "skill" && n["skill"] == "war_cry"), "player {who}");
+        g.until("both are told of the cry", |g| {
+            g.draw(who, vec![]);
+            g.desks[who].told.iter().any(|n| n["what"] == "skill" && n["skill"] == "war_cry")
+        });
     }
     let rests = g.ask(0, json!({"ask": "skills"}))["branches"][0]["skills"].clone();
     let cry = rests.as_array().unwrap().iter().find(|s| s["id"] == "war_cry").unwrap();
