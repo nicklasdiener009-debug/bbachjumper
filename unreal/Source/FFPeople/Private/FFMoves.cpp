@@ -69,7 +69,8 @@ namespace FFPerson
 	int Moves::ClipOf(Does What)
 	{
 		constexpr int Of[int(Does::Many)] = {Idle, Build, Take, Crank, Hold, Gather, Craft, Build, Idle, Chop, Mine, // the pose climbs by itself
-			Door, Lever, Handle, Eat, Drink, Bandage, Mount, Mount, Stoop, Dress, Draw, Stow, Whistle, Smith};
+			Door, Lever, Handle, Eat, Drink, Bandage, Mount, Mount, Stoop, Dress, Draw, Stow, Whistle, Smith,
+			Idle}; // the arms alone strike at nothing, whatever the legs do
 		return What < Does::Many ? Of[int(What)] : Idle;
 	}
 

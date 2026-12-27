@@ -567,3 +567,58 @@ fn bob_sees_ada_eat_drink_and_open_a_door() {
     let opens: Vec<u64> = seen.iter().filter(|(n, _)| n.doing == Doing::Opening {}).map(|(n, _)| n.since).collect();
     assert!(opens.len() == 2 && opens[0] < opens[1], "{opens:?}");
 }
+
+/// A click where nothing is: Ada's hand strikes at once, Bob sees it a moment later, and once for each click. With a tool
+/// in the bag it is in her hand. Whoever keeps the button down strikes again and again.
+#[test]
+fn bob_sees_ada_strike_at_nothing() {
+    use ff_client_core::{key, Fingers};
+    let mut s = Stage::with("doings-swings", FAST, slow_content()).on_the_clock();
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    s.run(60);
+    let click = |s: &mut Stage, pressed: u32| {
+        let client = &mut s.players[ada].client;
+        let [x, y, z] = client.me().feet;
+        let fingers = Fingers { held: key::PLACE, pressed, raise: 0 };
+        client.handle([x, y + 1650.0, z], [0.0, 1.0, 0.1], Some(fingers), 1.0 / 60.0);
+    };
+    let swings = |film: &[(BodyNews, u32)]| -> Vec<(u64, Option<ff_content::ItemId>)> {
+        film.iter().filter(|(n, _)| n.doing == Doing::Swinging {}).map(|(n, _)| (n.since, n.in_hand)).collect()
+    };
+    click(&mut s, key::PLACE);
+    let me = s.players[ada].client.me().does;
+    assert_eq!((me.doing, me.in_hand), (Doing::Swinging {}, None), "at once, with the bare fist");
+    let seen = film(&mut s, bob, ada, 120);
+    assert_eq!(doings(&seen), [IDLE, (Doing::Swinging {}, None), IDLE]);
+    assert_eq!(s.players[ada].client.me().does.doing, Doing::Idle {}, "not a second time when the server tells her");
+    s.conjure(ada, &["stone_axe"]);
+    s.run(30);
+    let axe = s.content.find_item("stone_axe");
+    let mut held = vec![];
+    for n in 0..40 {
+        click(&mut s, if n == 0 { key::PLACE } else { 0 });
+        assert_eq!(s.players[ada].client.me().does.in_hand, axe);
+        held.extend(film(&mut s, bob, ada, 3));
+    }
+    let mut all = swings(&held);
+    all.dedup();
+    assert!((3..=5).contains(&all.len()) && all.iter().all(|(_, tool)| *tool == axe), "{all:?}");
+    // Whoever tells the server more often than a hand can strike is seen no more often.
+    s.run(60);
+    let mut hasty = vec![];
+    for _ in 0..40 {
+        s.players[ada].client.emote(ff_protocol::SWINGS_AT_NOTHING);
+        hasty.extend(film(&mut s, bob, ada, 3));
+    }
+    let mut all = swings(&hasty);
+    all.dedup();
+    assert!((3..=5).contains(&all.len()), "{all:?}");
+    // What is crafted waits for a blow and goes on.
+    let craft = slow(&s);
+    s.players[ada].client.send(craft);
+    s.run(30);
+    assert_eq!(s.players[ada].client.me().does.doing, Doing::Crafting {});
+    click(&mut s, key::PLACE);
+    let crafts = (Doing::Crafting {}, None);
+    assert_eq!(doings(&film(&mut s, bob, ada, 120)), [crafts, (Doing::Swinging {}, None), crafts]);
+}

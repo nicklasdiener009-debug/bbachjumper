@@ -70,6 +70,12 @@ pub struct Hands {
     rests: f64,
     /// Seconds for which the key has been held at the great clock.
     turning: f64,
+    /// The tick in which the hand last struck at nothing, and with which tool.
+    pub(crate) swung: Option<(u64, Option<ItemId>)>,
+    /// The button went down where nothing is to be had, and still is.
+    strikes: bool,
+    /// The tool that worked last and waits in the hand.
+    pub(crate) tool: Option<ItemId>,
 }
 
 /// What a look shows.
@@ -469,6 +475,15 @@ impl Client {
             let more = if would == Use::Loot { self.view.loot_near() } else { vec![] };
             let all = if more.is_empty() { vec![command] } else { more };
             all.into_iter().for_each(|c| _ = self.send(c));
+        }
+        // Where a click does nothing the hand strikes all the same, and again as long as the button is held.
+        let does = gather_click || bags.is_some() || shown.felt.iter().any(|f| matches!(f, Felt::Uses(_)));
+        if fingers.pressed & key::PLACE != 0 {
+            self.view.hands.strikes = !does;
+        }
+        self.view.hands.strikes &= empty && (fingers.held | fingers.pressed) & key::PLACE != 0;
+        if self.view.hands.strikes {
+            self.swing();
         }
         let use_would = if empty { would } else { Use::Nothing };
         // Something in hand that needs materials, and a look at an own chest: the key fetches them.

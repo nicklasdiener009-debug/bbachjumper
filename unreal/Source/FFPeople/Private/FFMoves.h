@@ -20,10 +20,10 @@ namespace FFPerson
 	/// after it they go on without the gap where the gestures are (`DoesOf`).
 	enum class Does : uint32_t { Nothing, Building, TakingAway, Working, Carrying, Gathering, Crafting, Repairing, Climbing, Chopping, Mining,
 		Opening, Switching, Handling, Eating, Drinking,
-		Treating, Mounting, Dismounting, Stooping, Dressing, Unsheathing, Sheathing, Whistling, Smithing, Many };
+		Treating, Mounting, Dismounting, Stooping, Dressing, Unsheathing, Sheathing, Whistling, Smithing, Swinging, Many };
 
 	/// The library's numbers of `Treating` and of the last one.
-	constexpr uint32_t TreatingTold = 25, LastTold = 33;
+	constexpr uint32_t TreatingTold = 25, LastTold = 34;
 	/// Nothing for a gesture and for a number that this program does not know.
 	constexpr Does DoesOf(uint32_t Told)
 	{
@@ -43,6 +43,7 @@ namespace FFPerson
 		case Does::Dressing: case Does::Smithing: return 1.8f;
 		case Does::Unsheathing: return 0.8f;
 		case Does::Whistling: return 1.3f;
+		case Does::Swinging: return 0.65f;
 		default: return 1.f;
 		}
 	}

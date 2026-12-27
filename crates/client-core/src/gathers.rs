@@ -75,18 +75,20 @@ impl Client {
     }
 
     /// What the own right hand holds while it has nothing to do, as the header counts it: the hammer while there is
-    /// something to build in hand, otherwise the tool that worked last, `before`, or the first one in the bag. Whoever
-    /// has no tool yet has empty hands.
-    pub(crate) fn waits_in_hand(&self, before: u32) -> u32 {
-        if self.view.hands.grip.choice().is_some() {
-            return HAMMER;
+    /// something to build in hand, otherwise the tool that worked last, or the first one in the bag. Whoever has no tool
+    /// yet has empty hands.
+    pub(crate) fn waits_in_hand(&mut self) -> u32 {
+        let last = self.view.does.in_hand.filter(|i| self.content().item(*i).is_some_and(|i| i.tool.is_some()));
+        let hands = &self.view.hands;
+        let tool =
+            self.view.content.tool_at_hand(last.or(hands.tool), self.view.slots.iter().flatten().map(|s| s.item));
+        let builds = hands.grip.choice().is_some();
+        self.view.hands.tool = tool;
+        if builds {
+            HAMMER
+        } else {
+            tool.map_or(0, |item| TOOLS + u32::from(item.0))
         }
-        let has = |item: ItemId| self.slots().iter().flatten().any(|s| s.item == item);
-        let is_tool = |item: &ItemId| has(*item) && self.content().item(*item).is_some_and(|i| i.tool.is_some());
-        let old = before.checked_sub(TOOLS).map(|n| ItemId(n as u16));
-        let first = || self.slots().iter().flatten().map(|s| s.item).find(is_tool);
-        let tool = self.me().does.in_hand.filter(is_tool).or(old.filter(is_tool)).or_else(first);
-        tool.map_or(0, |item| TOOLS + u32::from(item.0))
     }
 
     /// The number of the header for what somebody does. Felling and breaking rock with a tool have their own.
@@ -121,15 +123,17 @@ mod tests {
             c.view.slots = items.iter().map(|&item| Some(Stack { item, amount: 1 })).collect();
         };
         bag(&mut c, &[log]);
-        assert_eq!(c.waits_in_hand(0), 0);
+        assert_eq!(c.waits_in_hand(), 0);
         bag(&mut c, &[log, axe, pick]);
-        assert_eq!(c.waits_in_hand(0), TOOLS + u32::from(axe.0));
-        c.view.does.in_hand = Some(pick);
-        let worked = c.waits_in_hand(0);
-        c.view.does.in_hand = None;
-        assert_eq!((worked, c.waits_in_hand(worked)), (TOOLS + u32::from(pick.0), worked), "the last one stays");
+        assert_eq!(c.waits_in_hand(), TOOLS + u32::from(axe.0));
         let id = c.content().find_machine("chest").unwrap();
+        for in_hand in [Some(pick), None] {
+            c.view.does.in_hand = in_hand;
+            assert_eq!(c.waits_in_hand(), TOOLS + u32::from(pick.0), "the last one stays");
+        }
         c.hold(Some(Choice::Block(BuildKind::Machine { id })));
-        assert_eq!(c.waits_in_hand(worked), HAMMER);
+        assert_eq!(c.waits_in_hand(), HAMMER);
+        c.hold(None);
+        assert_eq!(c.waits_in_hand(), TOOLS + u32::from(pick.0), "and is back after building");
     }
 }
