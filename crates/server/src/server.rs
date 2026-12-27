@@ -803,6 +803,7 @@ impl Server {
             ClientMessage::Emote { kind: SWINGS_AT_NOTHING } => {
                 place.news.doings.swings(&place.game.world, guest.player, place.game.step());
             }
+            ClientMessage::Holds { tool } => place.news.doings.holds(&place.game.world, guest.player, tool),
             ClientMessage::Emote { kind } => {
                 let gesture = kind.checked_sub(1).and_then(|n| EMOTES.get(usize::from(n))).copied();
                 if gesture.is_none() || self.talk.entry(guest.name.clone()).or_default().may(now) {

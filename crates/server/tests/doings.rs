@@ -651,3 +651,31 @@ fn bob_sees_what_ada_makes_and_picks_up() {
     }
     assert_eq!(held, [true, false], "what is in a parcel is for the own team to know");
 }
+
+/// The tool chosen from a quick slot waits in the hand, and others see it in the next blow. What isn't carried changes
+/// nothing, whatever a client says.
+#[test]
+fn a_chosen_tool_waits_in_the_hand() {
+    use ff_client_core::{key, Fingers};
+    let mut s = Stage::with("doings-holds", FAST, slow_content()).on_the_clock();
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    let [axe, pick, better] = ["stone_axe", "stone_pick", "steel_pick"].map(|i| s.content.find_item(i).unwrap());
+    s.conjure(ada, &["stone_axe", "stone_pick"]);
+    s.run(60);
+    let strike = |s: &mut Stage| {
+        let client = &mut s.players[ada].client;
+        let [x, y, z] = client.me().feet;
+        let fingers = Fingers { held: key::PLACE, pressed: key::PLACE, raise: 0 };
+        client.handle([x, y + 1650.0, z], [0.0, 1.0, 0.1], Some(fingers), 1.0 / 60.0);
+        let seen = film(s, bob, ada, 120);
+        seen.iter().find(|(n, _)| n.doing == Doing::Swinging {}).and_then(|(n, _)| n.in_hand)
+    };
+    for tool in [pick, axe, pick] {
+        assert!(s.players[ada].client.hold_tool(tool));
+        assert_eq!(s.players[ada].client.tool_in_hand(), Some(tool));
+        assert_eq!(strike(&mut s), Some(tool));
+        assert_eq!(s.players[ada].client.tool_in_hand(), Some(tool), "it stays");
+    }
+    assert!(!s.players[ada].client.hold_tool(better), "she has none");
+    assert_eq!(strike(&mut s), Some(pick));
+}

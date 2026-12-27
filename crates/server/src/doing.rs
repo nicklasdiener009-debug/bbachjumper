@@ -137,6 +137,13 @@ impl Doings {
         self.one(player).gesture = gesture.map(|g| (g, tick, g.lasts().map_or(u64::MAX, |ticks| tick + ticks)));
     }
 
+    /// They chose the tool that waits in the hand. What is no tool, or not in the bag, changes nothing.
+    pub fn holds(&mut self, world: &World, player: PlayerId, tool: ItemId) {
+        if world.tool_at_hand(player, Some(tool)) == Some(tool) {
+            self.one(player).tool = Some(tool);
+        }
+    }
+
     /// They strike at nothing, no more often than a hand can. Hands that are at something else go on with that, but what
     /// is crafted waits for a blow.
     pub fn swings(&mut self, world: &World, player: PlayerId, step: u64) {
