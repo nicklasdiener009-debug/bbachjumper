@@ -154,7 +154,8 @@ def relief(material, scan, metres):
     # Its own mean becomes 1, so that the colour stays as it was.
     share = node("MapRange", clamp=True)
     mean, wide = float(light.mean()), float(light.std()) * 2.5 + 1e-4
-    low, high = (.88, 1.1) if scan in METALS else (.45, 1.65)
+    # Bare steel shows mostly the sky, and would be white under it.
+    low, high = (.42, .58) if scan == "steel" else (.88, 1.1) if scan in METALS else (.45, 1.65)
     for slot, value in enumerate((mean - wide, mean + wide, low, high), 1):
         share.inputs[slot].default_value = value
     tree.links.new(grey.outputs[0], share.inputs[0])
