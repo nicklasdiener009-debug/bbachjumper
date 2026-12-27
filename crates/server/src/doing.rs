@@ -135,13 +135,17 @@ impl Doings {
         self.one(player).gesture = gesture.map(|g| (g, tick, g.lasts().map_or(u64::MAX, |ticks| tick + ticks)));
     }
 
-    /// They strike at nothing. Hands that are at something go on with that.
+    /// They strike at nothing, no more often than a hand can. Hands that are at something else go on with that, but what
+    /// is crafted waits for a blow.
     pub fn swings(&mut self, world: &World, player: PlayerId, step: u64) {
         let (one, swing) = (self.one(player), Doing::Swinging {});
-        let free = one.gathers.is_none() && one.act.is_none_or(|(doing, ..)| doing == swing);
-        if free {
+        let tick = step / STEPS_PER_TICK + 1;
+        // Blows that follow each other may come a little closer together on a line that isn't even.
+        let done = one.act.is_none_or(|(doing, _, until)| doing == swing && until <= tick + 4);
+        let up = world.steers(player).is_none() && !world.fights().has_fallen(player);
+        if done && up && one.gathers.is_none() && world.tending(player).is_none() {
             one.again = one.act.is_some();
-            one.act = Some((swing, None, step / STEPS_PER_TICK + 1 + swing.takes()));
+            one.act = Some((swing, None, tick + swing.takes()));
             one.tool = world.tool_at_hand(player, one.tool);
             one.held = one.tool;
         }

@@ -798,7 +798,6 @@ impl Server {
             ClientMessage::LookOver {} if guest.at.is_none() => self.overviews.ask(guest.team, id),
             ClientMessage::LookOver {} => {}
             ClientMessage::Hears { team, others } => guest.voice.hears(team, others),
-            // As often as a hand can: more would only begin the same movement anew.
             ClientMessage::Emote { kind: SWINGS_AT_NOTHING } => {
                 place.news.doings.swings(&place.game.world, guest.player, place.game.step());
             }

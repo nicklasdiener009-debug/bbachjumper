@@ -227,6 +227,11 @@ impl work::Game for Source {
     }
 }
 
+/// Hands that do this may strike at nothing in between. What is crafted goes on meanwhile.
+fn may_swing(doing: Doing) -> bool {
+    matches!(doing, Doing::Idle {} | Doing::Swinging {} | Doing::Crafting {}) || doing.lasts().is_some()
+}
+
 impl Client {
     /// The made-up land, without a server.
     pub fn offline(content: Arc<Content>) -> Self {
@@ -736,7 +741,7 @@ impl Client {
             (me.does.doing, me.does.in_hand) = (Doing::Idle {}, None);
         }
         let swing = self.view.hands.swung.filter(|(since, _)| self.moment().0 < since + Doing::Swinging {}.takes());
-        if let Some((since, tool)) = swing.filter(|_| me.does.doing == Doing::Idle {}) {
+        if let Some((since, tool)) = swing.filter(|_| may_swing(me.does.doing)) {
             (me.does.doing, me.does.since, me.does.in_hand) = (Doing::Swinging {}, since, tool);
         }
         me
@@ -747,8 +752,9 @@ impl Client {
         let now = self.moment().0;
         let busy = self.view.hands.swung.is_some_and(|(since, _)| now < since + Doing::Swinging {}.takes());
         let me = self.view.me();
-        let free = matches!(me.does.doing, Doing::Idle {} | Doing::Swinging {}) || me.does.doing.lasts().is_some();
-        if busy || !free || me.riding.is_some() || self.own_ladder().is_some() {
+        let up = !self.steers() && !self.view.lies() && me.riding.is_none() && self.own_ladder().is_none();
+        // While the line is down the server would take it for nonsense and end the visit.
+        if busy || !up || !may_swing(me.does.doing) || self.state() != &State::Playing {
             return;
         }
         let bag = self.view.slots.iter().flatten().map(|s| s.item);

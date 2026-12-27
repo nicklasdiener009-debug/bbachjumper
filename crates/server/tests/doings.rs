@@ -603,4 +603,22 @@ fn bob_sees_ada_strike_at_nothing() {
     let mut all = swings(&held);
     all.dedup();
     assert!((3..=5).contains(&all.len()) && all.iter().all(|(_, tool)| *tool == axe), "{all:?}");
+    // Whoever tells the server more often than a hand can strike is seen no more often.
+    s.run(60);
+    let mut hasty = vec![];
+    for _ in 0..40 {
+        s.players[ada].client.emote(ff_protocol::SWINGS_AT_NOTHING);
+        hasty.extend(film(&mut s, bob, ada, 3));
+    }
+    let mut all = swings(&hasty);
+    all.dedup();
+    assert!((3..=5).contains(&all.len()), "{all:?}");
+    // What is crafted waits for a blow and goes on.
+    let craft = slow(&s);
+    s.players[ada].client.send(craft);
+    s.run(30);
+    assert_eq!(s.players[ada].client.me().does.doing, Doing::Crafting {});
+    click(&mut s, key::PLACE);
+    let crafts = (Doing::Crafting {}, None);
+    assert_eq!(doings(&film(&mut s, bob, ada, 120)), [crafts, (Doing::Swinging {}, None), crafts]);
 }
