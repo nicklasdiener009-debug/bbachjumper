@@ -13,6 +13,12 @@ impl World {
         self.content.by_hand(item, |i| bag.map_or(0, |b| b.count(i)) + own(i))
     }
 
+    /// The tool that waits in somebody's hand, who used `last` one the last time.
+    pub fn tool_at_hand(&self, player: PlayerId, last: Option<ItemId>) -> Option<ItemId> {
+        let bag = self.players.get(player)?.bag.slots();
+        self.content.tool_at_hand(last, bag.iter().flatten().map(|s| s.item))
+    }
+
     /// The tool in the hands of somebody who gathers right now.
     pub fn tool_used(&self, player: PlayerId) -> Option<ItemId> {
         let (_, item) = self.players.miners().find(|(who, _)| *who == player)?;

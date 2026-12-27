@@ -1,7 +1,11 @@
 Surfaces and plants
 Free for anybody to use (CC0), with thanks.
-Poly Haven: bark_debris_01, celandine_01, cobblestone_floor_08, curly_teddy_natural, dead_tree_trunk_02, dry_branches_medium_01, farm_soil, fern_02, forest_leaves_02, forrest_ground_01, ganges_river_pebbles, grass_medium_01, grass_medium_02, grey_plaster_02, hessian_230, jolcham_oak_bark_01, leather_white, marble_01, mossy_rock, mud_forest, nettle_plant, pine_bark, rock_face_03, rock_moss_set_01, rock_moss_set_02, rough_linen, shrub_02, smooth_concrete_floor, snow_02, thatch_roof_angled, tree_stump_01.
+Poly Haven: cobblestone_floor_08, curly_teddy_natural, farm_soil, grey_plaster_02, hessian_230, jolcham_oak_bark_01, leather_white, marble_01, rough_linen, smooth_concrete_floor, thatch_roof_angled.
 ambientCG: Metal005, Metal008, Metal009, Metal021, Rock041, Wood055, Wood060.
+
+Recordings
+In the public domain, with thanks.
+US Fish and Wildlife Service.
 
 Code of others
 Built into the game, the server and the lobby. Each with the licence it is used under.

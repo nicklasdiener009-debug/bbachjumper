@@ -162,7 +162,7 @@ static int Acted(const Moves& M, float Rate)
 	One.S.X = 1769.6;
 	One.S.Z = 2040;
 	Go(1, 0);
-	for (uint32_t I = uint32_t(Does::Opening); I < uint32_t(Does::Many); ++I)
+	for (uint32_t I = uint32_t(Does::Opening); I < uint32_t(Does::Swinging); ++I) // a blow is faster: `Owned`
 	{
 		const Does What = Does(I);
 		if (What == Does::Mounting || What == Does::Dismounting) { continue; }
@@ -280,7 +280,8 @@ static int ToldWell()
 	const std::pair<uint32_t, Does> Said[] = {{FF_CLIMBING, Does::Climbing}, {FF_OPENING, Does::Opening}, {FF_SWITCHING, Does::Switching},
 		{FF_HANDLING, Does::Handling}, {FF_EATING, Does::Eating}, {FF_DRINKING, Does::Drinking}, {FF_TENDING, Does::Treating},
 		{FF_MOUNTING, Does::Mounting}, {FF_DISMOUNTING, Does::Dismounting}, {FF_STOOPING, Does::Stooping}, {FF_DRESSING, Does::Dressing},
-		{FF_UNSHEATHING, Does::Unsheathing}, {FF_SHEATHING, Does::Sheathing}, {FF_WHISTLING, Does::Whistling}, {FF_SMITHING, Does::Smithing}};
+		{FF_UNSHEATHING, Does::Unsheathing}, {FF_SHEATHING, Does::Sheathing}, {FF_WHISTLING, Does::Whistling}, {FF_SMITHING, Does::Smithing},
+		{FF_SWINGING, Does::Swinging}};
 	for (const auto& [Number, Means] : Said)
 	{
 		Is.doing = Number;
@@ -612,17 +613,18 @@ static int Rowed(const Moves& M, float Rate)
 	return 0;
 }
 
-/// The own hands seen from the own eyes: they wait, walk, run, jump, build, swim and wait again. Where they are in the
+/// The own hands seen from the own eyes: they hang loose, walk, run, jump, build, swim, hold a hammer and strike at nothing. Where they are in the
 /// picture once they have come there, in degrees, and how fast they ever go.
 static int Owned(const Moves& M, float Rate)
 {
 	PersonPose Body(M, 3);
 	Seen S;
+	S.bOwn = true;
 	S.Seconds = 1 / Rate;
 	Ready Hands_;
 	float Low = 0, High = -90, Side = 0, Quick = 0, Arms = 0;
 	int Hammers = 0;
-	uint32_t Wants = 1;
+	uint32_t Wants = 0;
 	Vec Was[2];
 	bool bWas = false;
 	const auto Go = [&](float Seconds, float Speed, bool bWaits, bool bSwimming, bool bJumps)
@@ -635,7 +637,7 @@ static int Owned(const Moves& M, float Rate)
 			Hands_.Go(S.Seconds, bWaits, Speed, bJumps && T < 0.8f ? 4 - 10 * T : 0, !(bJumps && T < 0.8f) && !bSwimming, bSwimming, Wants);
 			S.Own = Hands_;
 			Body.Step(S);
-			Hammers |= int(Body.Holds() == HandTool::Hammer) << (bSwimming && T > 1 ? 1 : 0);
+			Hammers |= bWaits && Body.Holds() == HandTool::Hammer ? 1 << (Wants == 0 && Hands_.Holds == 0 ? 2 : bSwimming && T > 1 ? 1 : 0) : 0;
 			for (int K = 0; K < 2; ++K)
 			{
 				const auto& A = M.Arm[K];
@@ -657,15 +659,66 @@ static int Owned(const Moves& M, float Rate)
 	Go(3, 7, true, false, false);
 	Go(3, 4, true, false, true);
 	Go(2, 0, false, false, false);
+	Wants = 1;
 	Go(3, 0, true, false, false);
+	Go(3, 7, true, false, false);
 	Go(4, 0, true, true, false);
 	Go(4, 1.8f, true, true, false);
 	Go(3, 0, true, false, false);
-	// The hammer goes away, and nothing is left in the hand.
-	Wants = 0;
-	Go(2, 0, true, false, false);
-	Hammers |= int(Body.Holds() != HandTool::None) << 2;
-	std::printf("{\"low\": %f, \"high\": %f, \"side\": %f, \"quickest\": %f, \"arms\": %f, \"hammers\": %d}\n", Low, High, Side, Quick, Arms, Hammers);
+	// Four blows at nothing while walking, with the fists and then with a tool: which hands came before the eyes, 1 the right, 2 the left.
+	int Hits[2] = {};
+	float Fast = 0;
+	for (const bool bTool : {false, true})
+	{
+		S.bWithTool = bTool;
+		for (int Blow = 0; Blow < 4; ++Blow)
+		{
+			S.What = Does::Swinging;
+			int Far = 0;
+			for (S.For = 0; S.For < Takes(Does::Swinging); S.For += S.Seconds)
+			{
+				Hands_.Go(S.Seconds, true, 4, 0, true, false, bTool ? 7 : 0);
+				S.Own = Hands_;
+				Body.Step(S);
+				for (int K = 0; K < 2; ++K)
+				{
+					const Vec Hand = Body.Now[M.Arm[K][Wrist]].P - Body.Now[M.KeyBone[Head]].P - EyesAt;
+					Fast = std::max(Fast, (Hand - Was[K]).Length() / S.Seconds);
+					Was[K] = Hand;
+					Far |= std::abs(Hand.X) < 0.1f && Hand.Z > 0.3f ? 2 >> K : 0;
+				}
+			}
+			Hits[bTool] = Hits[bTool] * 10 + Far;
+		}
+	}
+	// All work with movements for the own eyes, one after the other: how much of it a hand is in the picture, and nothing jumps.
+	float Worst = 1, Work_ = 0;
+	for (const Does What : {Does::Gathering, Does::Nothing, Does::Chopping, Does::Mining, Does::Nothing, Does::Stooping, Does::Stooping, Does::Crafting, Does::Nothing})
+	{
+		S.What = What;
+		int All = 0, In_ = 0;
+		const float Lasts = What == Does::Nothing ? 1.f : What == Does::Stooping ? 0.9f : 3.4f;
+		for (S.For = 0; S.For < Lasts; S.For += S.Seconds)
+		{
+			Hands_.Go(S.Seconds, true, 0, 0, true, false, 0);
+			S.Own = Hands_;
+			Body.Step(S);
+			bool bSeen = false;
+			for (int K = 0; K < 2; ++K)
+			{
+				const Vec Hand = Body.Now[M.Arm[K][Wrist]].P - Body.Now[M.KeyBone[Head]].P - EyesAt;
+				if (S.For > 0) { Work_ = std::max(Work_, (Hand - Was[K]).Length() / S.Seconds); }
+				else { Work_ = std::max(Work_, (Hand - Was[K]).Length() * 60); }
+				Was[K] = Hand;
+				const Vec Palm = (Body.Now[M.Arm[K][Wrist]] * M.GripOf(K)).P - Body.Now[M.KeyBone[Head]].P - EyesAt;
+				bSeen |= Palm.Z > 0.1f && std::abs(Palm.X) < 0.7f * Palm.Z && std::abs(Palm.Y) < 0.42f * Palm.Z;
+			}
+			++All;
+			In_ += bSeen;
+		}
+		if (What != Does::Nothing) { Worst = std::min(Worst, float(In_) / float(All)); }
+	}
+	std::printf("{\"seen\": %f, \"work\": %f, \"low\": %f, \"high\": %f, \"side\": %f, \"quickest\": %f, \"arms\": %f, \"hammers\": %d, \"fists\": %d, \"tool\": %d, \"fast\": %f}\n", Worst, Work_, Low, High, Side, Quick, Arms, Hammers, Hits[0], Hits[1], Fast);
 	return 0;
 }
 

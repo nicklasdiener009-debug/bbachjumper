@@ -7,8 +7,9 @@ use egui::{
     pos2, vec2, Color32, ColorImage, Context, FontFamily, FontId, Painter, Rect, TextureHandle, TextureOptions, Vec2,
 };
 use serde_json::Value;
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::BTreeMap;
+use std::sync::mpsc::{channel, Receiver};
 
 pub const fn rgb(hex: u32) -> Color32 {
     Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
@@ -66,6 +67,8 @@ impl Weight {
 /// Pictures of the models by content id, from `art/models`.
 const MODELS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/models.rs"));
 const MODEL: usize = 256;
+/// The goods again, from `art/large`, each read when it is shown larger than `MODEL`.
+const LARGE: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/large.rs"));
 /// So many beside and below each other on one sheet: 2048 pixels, which every graphics card takes.
 const SHEET: usize = 8;
 
@@ -74,6 +77,7 @@ pub struct Look {
     icons: Sheet,
     /// Pictures of the finished models.
     models: Vec<Models>,
+    large: RefCell<Vec<Large>>,
     pub figure: Figure,
     /// The same person from close by.
     pub bust: Figure,
@@ -81,6 +85,7 @@ pub struct Look {
     pub chalk: TextureHandle,
     pub soft: TextureHandle,
     bench: OnceCell<TextureHandle>,
+    bench_coming: Receiver<ColorImage>,
     backdrop: OnceCell<TextureHandle>,
 }
 
@@ -90,9 +95,24 @@ struct Models {
     sheet: OnceCell<Sheet>,
 }
 
+/// One of `LARGE`, at full and half size. A thread of its own makes it ready, so that no picture of the game waits.
+struct Large {
+    key: &'static str,
+    coming: Receiver<[ColorImage; 2]>,
+    sizes: Option<[TextureHandle; 2]>,
+}
+
+/// So many large pictures are kept, the last ones seen.
+const KEPT: usize = 6;
+
 impl Look {
     pub fn new(ctx: &Context) -> Self {
         letters(ctx);
+        // 2560 wide: read ahead, or the first bench or bag would open late.
+        let (ready, bench_coming) = channel();
+        std::thread::spawn(move || {
+            let _ = ready.send(read_webp(include_bytes!("../art/bench.webp")));
+        });
         let icons = read_png(include_bytes!("../art/icons.png"));
         let cells: Value = serde_json::from_str(include_str!("../art/icons.json")).expect("made by make_icons.py");
         let n = |v: &Value| v.as_f64().unwrap_or(0.0) as f32;
@@ -102,11 +122,13 @@ impl Look {
         Self {
             icons: Sheet::new(ctx, "icons", icons, cell, cell_of.collect()),
             models: MODELS.chunks(SHEET * SHEET).map(|files| Models { files, sheet: OnceCell::new() }).collect(),
+            large: RefCell::default(),
             figure: Figure::default(),
             bust: Figure::bust(),
             chalk: ctx.load_texture("chalk", read_png(include_bytes!("../art/chalk.png")), TextureOptions::LINEAR),
             soft: ctx.load_texture("soft shade", soft(), TextureOptions::LINEAR),
             bench: OnceCell::new(),
+            bench_coming,
             backdrop: OnceCell::new(),
         }
     }
@@ -114,7 +136,9 @@ impl Look {
     /// The painted bench that hand work lies on, read when it is first seen.
     pub fn bench(&self, ctx: &Context) -> &TextureHandle {
         self.bench.get_or_init(|| {
-            ctx.load_texture("bench", read_png(include_bytes!("../art/bench.png")), TextureOptions::LINEAR)
+            // The thread has long been done, and a second one would only do the same.
+            let ready = self.bench_coming.recv().expect("our own picture");
+            ctx.load_texture("bench", ready, TextureOptions::LINEAR)
         })
     }
 
@@ -143,13 +167,55 @@ impl Look {
 
     pub fn icon(&self, p: &Painter, key: &str, on: Rect, tint: Color32) {
         let sign = key.strip_prefix("ui.");
-        if !sign.is_some_and(|name| crate::fine::sign(p, name, on, tint)) {
+        if !sign.is_some_and(|name| crate::fine::sign(p, name, on, tint)) && !self.paint_large(p, key, on, tint) {
             match self.model(key) {
                 Some(m) => m.sheet.get_or_init(|| Sheet::of_files(p.ctx(), "models", m.files, MODEL)),
                 None => &self.icons,
             }
             .paint(p, key, on, tint);
         }
+    }
+
+    /// Whether it drew the fine picture: only where the usual one would be blown up, and once it is ready.
+    fn paint_large(&self, p: &Painter, key: &str, on: Rect, tint: Color32) -> bool {
+        let pixels = on.width() * p.ctx().pixels_per_point();
+        if pixels <= MODEL as f32 {
+            return false;
+        }
+        let Ok(n) = LARGE.binary_search_by_key(&key, |(k, _)| k) else { return false };
+        let (key, bytes) = LARGE[n];
+        let mut kept = self.large.borrow_mut();
+        let mut one = match kept.iter().position(|l| l.key == key) {
+            Some(at) => kept.remove(at),
+            None => {
+                let (ready, coming) = channel();
+                std::thread::spawn(move || {
+                    let full = fitted(&read_webp(bytes)).0;
+                    let half = halved(&full);
+                    // Nobody may want it any more.
+                    let _ = ready.send([full, half]);
+                });
+                Large { key, coming, sizes: None }
+            }
+        };
+        if one.sizes.is_none() {
+            if let Ok(made) = one.coming.try_recv() {
+                one.sizes =
+                    Some(made.map(|p_| p.ctx().load_texture(format!("large {key}"), p_, TextureOptions::LINEAR)));
+            } else {
+                p.ctx().request_repaint();
+            }
+        }
+        if let Some([full, half]) = &one.sizes {
+            let from = if full.resolution()[0] as f32 > pixels * 1.6 { half } else { full };
+            p.image(from.id(), on, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
+        }
+        let drawn = one.sizes.is_some();
+        kept.push(one);
+        if kept.len() > KEPT {
+            kept.remove(0);
+        }
+        drawn
     }
 
     /// Whether there is a picture of the real thing.
@@ -357,6 +423,19 @@ pub(crate) fn read_png(bytes: &[u8]) -> ColorImage {
         ColorImage::from_rgb(size, &out[..info.buffer_size()])
     } else {
         ColorImage::from_rgba_unmultiplied(size, &out[..info.buffer_size()])
+    }
+}
+
+fn read_webp(bytes: &[u8]) -> ColorImage {
+    let mut decoder = image_webp::WebPDecoder::new(std::io::Cursor::new(bytes)).expect("our own picture");
+    let size = decoder.dimensions();
+    let mut out = vec![0; decoder.output_buffer_size().expect("our own picture")];
+    decoder.read_image(&mut out).expect("our own picture");
+    let size = [size.0 as usize, size.1 as usize];
+    if decoder.has_alpha() {
+        ColorImage::from_rgba_unmultiplied(size, &out)
+    } else {
+        ColorImage::from_rgb(size, &out)
     }
 }
 

@@ -1,4 +1,4 @@
-# Handover: people and animals (2026-12-26)
+# Handover: people and animals (2026-12-27)
 
 Bodies, own arms, fighters with weapon, armour and team cloth, villagers and animals are in `unreal/Source/FFPeople` and
 `unreal/Make/people.py`. The pack `people-1` (shared folder `packs/people-1/`) holds all models. The scripts that make armour
@@ -14,8 +14,11 @@ Swimming: `walk.rs` carries who is in more than 1.4 m of water, `FF_SWIMS` in `F
 water around them (`ripple` in `effects_parts`), one with each stroke.
 
 Own arms: `FFOwnArms.cpp` draws them. While nothing else needs the hands, `Ready` (in `FFPersonPose.h`) tells and
-`PersonPose::Wait` shows them before the eyes: hammer in the right hand, swinging with the steps, pulling through the water
-without it. `FfFrame.moving` says how the own player moves. Reins, oars and lying on the ground hide them.
+`PersonPose::Wait` shows them: empty ones hang low and swing with the steps, a tool that waits (`FfFrame.waits_in_hand`) is
+held up. `Strike` is a blow at nothing, for everybody; `WorkSeen` is gathering, chopping, mining, picking up and crafting for
+the own eyes only (others see the clips). Both are a few places for each hand in a table (`Stop`), beside the eyes: change
+those. `characters/person/src/moves-film/own_film.py` draws them without Unreal. On a horse both hands hold the reins
+(`TakeReins`); oars, levers and lying on the ground have no own hands yet.
 
 Crouching: `PlayerCommand::Creep` (left Alt, or the right stick pressed), `Input::crouch`, `FF_CROUCHES` in `FfBody.moving`,
 `Seen::bCrouches` for the pose, `CROUCH_M` for the own eyes. A crouched body is as tall as before for walls and blows.
@@ -26,7 +29,7 @@ Getting on and off a horse is made by `PersonPose::Swung`, not by a clip. `peopl
 knees and jumps of the hands. Not yet seen in Unreal. Open: the own camera still jumps on getting on and off; bread and mug
 stand for all food and drink; there is no anvil of its own.
 
-Horses: `horse.py` makes both models. `FFHorses.h` in `FFLink` passes their places from `FFFactory` to `FFAnimals` and the
+Horses: `horse.py` makes both models, the mane as one closed body of hair (`mane`). `FFHorses.h` in `FFLink` passes their places from `FFFactory` to `FFAnimals` and the
 height of the saddle on to the rider in `FFPeople`.
 
 Not yet seen in Unreal: the animals and horses on bones. After taking them over, the people's models have to be imported anew.

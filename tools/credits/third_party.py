@@ -28,6 +28,9 @@ WHOLE = {"ring": ("LICENSE", "LICENSE-other-bits"), "zstd-sys": ("zstd/LICENSE",
 ELSEWHERE = {"unsafe-libopus": "Opus, its notice stands above under Voices"}
 # Licences in assets/assets.json whose notice the credits page shows by itself (settings.rs).
 SHOWN = {"crates/sound/data/instruments/NOTICE.txt"}
+# Licences that ask for nothing. What is in the public domain we name all the same.
+PUBLIC = "public domain (US government work)"
+FREE = ("own", "CC0-1.0", PUBLIC)
 
 
 def chosen(expression):
@@ -103,10 +106,14 @@ def scans():
 
 
 def written():
-    for entry in json.loads((ROOT / "assets/assets.json").read_text("utf-8"))["files"]:
-        if entry["licence"] not in ("own", "CC0-1.0") and entry.get("notice") not in SHOWN:
+    assets = json.loads((ROOT / "assets/assets.json").read_text("utf-8"))["files"]
+    for entry in assets:
+        if entry["licence"] not in FREE and entry.get("notice") not in SHOWN:
             sys.exit(f"assets.json: {entry['path']} asks for a notice that the credits don't show: add it to settings.rs")
-    out = ["Surfaces and plants", "Free for anybody to use (CC0), with thanks.", *scans(), "", "Code of others",
+    recorded = sorted({entry["author"] for entry in assets if entry["licence"] == PUBLIC})
+    out = ["Surfaces and plants", "Free for anybody to use (CC0), with thanks.", *scans(), "",
+           "Recordings", "In the public domain, with thanks.", *(f"{author}." for author in recorded), "",
+           "Code of others",
            "Built into the game, the server and the lobby. Each with the licence it is used under.", ""]
     used = {"MIT"}  # the standard library
     out.append("The Rust standard library (MIT): Copyright (c) The Rust Project Contributors")

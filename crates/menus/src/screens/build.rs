@@ -344,6 +344,13 @@ fn show_row(ui: &Ui, kit: &Kit, place: Rect, e: &Value, words: &str, locked: boo
     } else {
         None
     };
+    // What tells the tiers of belts, lifts, pipes and shafts apart.
+    let carried = (e["kind"] == "line").then(|| carries(kit, &e["facts"])).flatten();
+    let note = match (carried, note) {
+        (Some(carried), Some((note, ink))) => Some((format!("{carried} · {note}"), ink)),
+        (Some(carried), None) => Some((carried, m::DIM)),
+        (None, note) => note,
+    };
     let ink = match (locked, lit) {
         (true, _) => m::OFF,
         (false, true) => m::BONE,

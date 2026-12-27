@@ -46,6 +46,8 @@ struct AFFPeople::FPerson
 	bool bDraws = false;    // reaching for the weapon, which is not in the hand yet
 	/// They hold what they hold in both arms.
 	bool bInBoth = false;
+	/// `Crafting` or `Stooping` while the thing itself is in the hands.
+	FFPerson::Does Thing = FFPerson::Does::Nothing;
 	/// How far they have fallen, 0 standing to 1 lying, and reel back.
 	float Down = 0.f, Back = 0.f;
 	/// What the last blow does to the weapon and to the body.
