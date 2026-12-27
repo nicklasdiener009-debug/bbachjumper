@@ -72,11 +72,19 @@ pub struct Health {
     pub parts: [u8; PARTS],
     /// The step of the server at which somebody who has fallen gets up again.
     pub lies_until: Option<u64>,
+    /// For each part the sum of `ff_protocol::wound`.
+    pub wounds: [u8; PARTS],
 }
 
 impl Default for Health {
     fn default() -> Self {
-        Self { life: 100, parts: [100; PARTS], lies_until: None }
+        Self { life: 100, parts: [100; PARTS], lies_until: None, wounds: [0; PARTS] }
+    }
+}
+
+impl Health {
+    pub fn dizzy(&self) -> bool {
+        self.wounds[0] & ff_protocol::wound::DIZZY > 0
     }
 }
 

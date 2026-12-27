@@ -203,6 +203,7 @@ impl World {
         }
         // Nothing of them stays: the next raid's team starts empty.
         self.tending.remove(&player);
+        self.nursing.retain(|by, n| *by != player && n.mate != player);
         self.left.remove(&player);
         self.hours.seen.remove(&player);
         self.cellars.knocked.remove(&player);

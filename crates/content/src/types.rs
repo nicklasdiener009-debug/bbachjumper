@@ -314,6 +314,12 @@ pub enum TransportKind {
     Skiff,
     /// A clockwork hound: it walks by itself and carries a little.
     Hound,
+    /// A switch that a player throws, for whatever hangs on its signal ropes.
+    Lever,
+    /// Watches one thing nearby and gives a signal.
+    Sensor,
+    /// Makes one signal out of several.
+    Gate,
     /// A wagon that a player drives, moved by a fire that burns what it carries.
     SteamWagon,
     /// Flies, on fuel like the steam wagon.
@@ -334,7 +340,12 @@ impl TransportKind {
     /// Stands at one place, with openings on its sides. The others are lines, or move.
     pub fn is_junction(self) -> bool {
         use TransportKind::{Clutch, Gearbox, Merger, PipeCross, Post, Pump, Sorter, Splitter};
-        matches!(self, Splitter | Merger | Sorter | Post | Gearbox | Clutch | PipeCross | Pump)
+        matches!(self, Splitter | Merger | Sorter | Post | Gearbox | Clutch | PipeCross | Pump) || self.is_signal()
+    }
+
+    /// Moves nothing and only gives signals to others.
+    pub fn is_signal(self) -> bool {
+        matches!(self, Self::Lever | Self::Sensor | Self::Gate)
     }
 }
 
@@ -1050,6 +1061,12 @@ pub struct Treatment {
     pub limbs: bool,
     /// For the whole body at once.
     pub all_parts: bool,
+    /// The bleeding it stops: 1 any but a heavy one, 2 every one.
+    pub stops: u8,
+    /// It holds a broken bone in place.
+    pub sets_bone: bool,
+    /// So many seconds no leg hurts.
+    pub numbs_s: u32,
 }
 
 /// A meal or a drink.

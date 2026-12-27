@@ -84,6 +84,8 @@ const WHARF: u32 = 40;
 const FOLK: u32 = 25;
 /// Treatments under way. Only there when there are some.
 const TENDING: u32 = 33;
+/// Players who treat another one. Only there when there are some.
+const NURSING: u32 = 58;
 /// The guild of each player and the carts of carters. Only there when there are some.
 const GUILDS: u32 = 16;
 /// What players have chosen to fight with and wear. Only there when somebody has chosen.
@@ -117,10 +119,14 @@ const WAGONS: u32 = 50;
 const HOUNDS: u32 = 54;
 /// What clockwork hounds have in mind. Only there while one stands somewhere.
 const CLOCK_HOUNDS: u32 = 68;
+/// Lots laid out face to face, and the number of the latest. Only there once somebody has.
+const DEALS: u32 = 72;
 /// What raiders did in other worlds. Only there when there is something to say.
 const DEEDS: u32 = 55;
 /// What teams made and lost, and the contests. Only there once there is something.
 const SEASONS: u32 = 71;
+/// Who bleeds, what is broken, who is dizzy or numb. Only there while somebody is.
+const WOUNDS: u32 = 59;
 /// How loud the sites are. Only there while one is heard or its team has been told.
 const NOISES: u32 = 62;
 /// Guard posts that were wound up, cellars, and what each raider took home. Only there when there is some of it.
@@ -135,7 +141,7 @@ const APPRENTICES: u32 = 63;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 57] = [
+const LAYOUTS: [(u32, u16); 60] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -193,6 +199,9 @@ const LAYOUTS: [(u32, u16); 57] = [
     (SIGNS, 1),
     (SPIDERS, 1),
     (APPRENTICES, 1),
+    (NURSING, 1),
+    (DEALS, 1),
+    (WOUNDS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -296,6 +305,9 @@ impl World {
             !self.signs.is_empty(),
             !self.spiders.is_empty(),
             !self.apprentices.is_empty(),
+            !self.nursing.is_empty(),
+            !self.deals.untouched(),
+            !self.fights.wounds.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -335,6 +347,7 @@ impl World {
             HOUNDS => self.hounds.write(out),
             CLOCK_HOUNDS => self.clock_hounds.put(out),
             DEEDS => self.write_deeds(out),
+            WOUNDS => self.fights.write_wounds(out),
             HIDDEN => {
                 self.wound.put(out);
                 self.cellars.put(out);
@@ -358,6 +371,7 @@ impl World {
             FOLK => self.folk.put(out),
             SKILLS => self.learners.put(out),
             TENDING => self.tending.put(out),
+            NURSING => self.nursing.put(out),
             GUILDS => self.guilds.write(out),
             MARKS => self.marks.put(out),
             CARRIED => self.carried.put(out),
@@ -379,6 +393,7 @@ impl World {
             NOISES => self.noises.put(out),
             APPRENTICES => self.apprentices.put(out),
             WAKING => self.waking.put(out),
+            DEALS => self.deals.put(out),
             _ => self.factory.write_site(SiteId(site), out),
         }
         Section { id, instance: site.into(), version, bytes }
@@ -430,10 +445,12 @@ impl World {
         let clock_hounds = parts.remove(&(CLOCK_HOUNDS, 0));
         let deeds = parts.remove(&(DEEDS, 0));
         let seasons = parts.remove(&(SEASONS, 0));
+        let wounds = parts.remove(&(WOUNDS, 0));
         let hidden = parts.remove(&(HIDDEN, 0));
         let spiders = parts.remove(&(SPIDERS, 0));
         let signs = parts.remove(&(SIGNS, 0));
         let tending = parts.remove(&(TENDING, 0));
+        let nursing = parts.remove(&(NURSING, 0));
         let calls = parts.remove(&(CALLS, 0));
         let wharf = parts.remove(&(WHARF, 0));
         let villages = parts.remove(&(VILLAGES, 0));
@@ -445,6 +462,7 @@ impl World {
         let noises = parts.remove(&(NOISES, 0));
         let apprentices = parts.remove(&(APPRENTICES, 0));
         let waking = parts.remove(&(WAKING, 0));
+        let deals = parts.remove(&(DEALS, 0));
         let mut part =
             |id: u32, instance: u32| parts.remove(&(id, instance)).ok_or(format!("section {id}/{instance} is missing"));
 
@@ -600,11 +618,21 @@ impl World {
         if let Some(bytes) = marks {
             world.marks = read("marks", bytes, None, Wire::get)?;
         }
+        if let Some(bytes) = wounds {
+            read("wounds", bytes, None, |r| world.fights.read_wounds(step, r))?;
+        }
         if let Some(bytes) = tending {
             world.tending = read("treatments", bytes, names, Wire::get)?;
             world.forget_old_treatments();
             if !world.tending_fits() {
                 return Err("treatments: not possible".into());
+            }
+        }
+        if let Some(bytes) = nursing {
+            world.nursing = read("nursing", bytes, names, Wire::get)?;
+            world.forget_old_nursing();
+            if !world.nursing_fits() {
+                return Err("nursing: not possible".into());
             }
         }
         if let Some(bytes) = calls {
@@ -633,6 +661,12 @@ impl World {
             world.waking = read("waking", bytes, names, Wire::get)?;
             if world.waking.is_empty() || !world.waking_fits() {
                 return Err("waking: a player or bedroll is unknown".into());
+            }
+        }
+        if let Some(bytes) = deals {
+            world.deals = read("deals", bytes, names, Wire::get)?;
+            if world.deals.untouched() || !world.deals_fit() {
+                return Err("deals: they don't fit to the rest".into());
             }
         }
         if let Some(bytes) = reports {

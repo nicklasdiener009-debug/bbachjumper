@@ -7,7 +7,7 @@ use crate::power::Pin;
 use crate::share::Share;
 use crate::slab::Slab;
 use crate::Flows;
-use ff_api::{Deposit, EntityId, Filter, TeamId};
+use ff_api::{Deposit, EntityId, Filter, Signal, TeamId};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
     Content, Form, Guild, GuildRules, ItemId, Machine, MachineId, MachineKind, RecipeId, SlotPart, Source, TransportId,
@@ -242,6 +242,10 @@ pub enum What {
     Tower(Tower),
     Clutch(Clutch),
     Pump(Pump),
+    /// These three give signals, and `Node::on` is what they say. See `signals.rs`.
+    Lever,
+    Watcher(Signal),
+    Gate(Signal),
 }
 
 /// One kind of item going into or out of a machine.
@@ -817,6 +821,7 @@ impl Node {
         match &mut self.what {
             // Pipes fill and empty tanks: see `pipes.rs`.
             What::Nothing | What::Tank(_) | What::Tower(_) | What::Clutch(_) | What::Pump(_) => NEVER,
+            What::Lever | What::Watcher(_) | What::Gate(_) => NEVER,
             What::Works(w) => w.act(self.on && (w.watts == 0 || self.net != NONE), &self.ins, &self.outs, floor),
             What::Engine(e) => e.act(&self.ins, &self.outs, floor),
             What::Store(s) => s.act(content, &self.ins, &self.outs, floor),

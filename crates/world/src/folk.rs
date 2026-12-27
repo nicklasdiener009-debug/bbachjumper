@@ -106,11 +106,17 @@ impl World {
     }
 
     /// Before the players move: everybody who has a trade or has eaten walks and works at
-    /// their own pace.
+    /// their own pace, and who has a bad leg limps and doesn't run.
     pub(crate) fn set_paces(&mut self) {
-        let paces: Vec<_> = self.knacked().into_iter().map(|p| (p, self.knack(p))).collect();
-        for (player, k) in paces {
-            self.players.set_pace(player, Pace { walk: k.walk_pct, hand: k.hand_pct, gather: k.gather_pct });
+        let all: Vec<PlayerId> = self.players.all().map(|(id, _)| id).collect();
+        for player in all {
+            let (k, gait) = (self.knack(player), self.gait(player));
+            let walk = k.walk_pct * gait.pct / 100;
+            self.players.set_pace(player, Pace { walk, hand: k.hand_pct, gather: k.gather_pct });
+            // a horse runs on its own legs
+            if !gait.runs && !self.animals.carries(player) {
+                self.players.stop_running(player);
+            }
         }
     }
 

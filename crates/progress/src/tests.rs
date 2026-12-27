@@ -66,9 +66,15 @@ fn the_great_clock_is_as_far_as_the_leading_team_and_counts_each_ones_part() {
     let (c, mut p) = (content(), start());
     let other = TeamId(2);
     p.add_team(c, other, 30).unwrap();
-    assert_eq!(p.great_clock(c), GreatClock { built: 0, shares: vec![(T, 0), (other, 0)] });
+    assert_eq!(
+        p.great_clock(c),
+        GreatClock { built: 0, shares: vec![(T, 0), (other, 0)], stages: vec![(T, 0), (other, 0)] }
+    );
     play_stage(&mut p);
-    assert_eq!(p.great_clock(c), GreatClock { built: 1, shares: vec![(T, 100), (other, 0)] });
+    assert_eq!(
+        p.great_clock(c),
+        GreatClock { built: 1, shares: vec![(T, 100), (other, 0)], stages: vec![(T, 1), (other, 0)] }
+    );
     // Half of what the small team has to bring of one thing moves only its own share.
     let (item, n) = p.wants(c, other, Goal::Stage).unwrap()[0];
     p.give(c, other, Goal::Stage, &vec![(item, n / 2)]).unwrap();

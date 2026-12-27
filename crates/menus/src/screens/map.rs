@@ -230,6 +230,7 @@ impl Map {
         let mut tip = None;
         self.ores(ui, kit, &p, &view, over, &mut tip);
         self.places(kit, &p, &view, over, &mut tip);
+        self.clocks(kit, &p, &view, over, &mut tip);
         self.marks(kit, &p, &view, over, &mut tip);
         self.vehicles(kit, &p, &view, over, &mut tip);
         self.names(kit, &p, &view);
@@ -447,6 +448,27 @@ impl Map {
             sign(p, kind, at, size);
             if over.is_some_and(|m| m.distance(at) < size * 0.6) {
                 *tip = Some((kit.say(&format!("map.place.{kind}")), on));
+            }
+        }
+    }
+
+    /// The clock sign over each team's home, with the great deliveries it has made: the own one
+    /// calm, the others gold.
+    fn clocks(&self, kit: &Kit, p: &Painter, view: &View, over: Option<Pos2>, tip: &mut Option<(String, Vec2)>) {
+        for c in list(&self.around["clocks"]) {
+            let on = place(c);
+            let at = view.at(on.x, on.y);
+            if !view.room.expand(20.0).contains(at) {
+                continue;
+            }
+            let own = c["own"] == true;
+            let colour = if own { CALM } else { GOLD };
+            let built = num(&c["built"]).to_string();
+            p.circle(at, 13.0, fine::DEEP.gamma_multiply(0.92), Stroke::new(2.0, colour));
+            kit.write(p, at, Align2::CENTER_CENTER, &built, BODY, colour, Weight::Bold);
+            if over.is_some_and(|m| m.distance(at) < 15.0) {
+                let key = if own { "map.clock.own" } else { "map.clock.other" };
+                *tip = Some((kit.words.with(key, &[("n", &*built)]), on));
             }
         }
     }

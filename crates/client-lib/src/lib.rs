@@ -8,8 +8,10 @@
 pub mod c;
 mod clock;
 mod cover;
+mod crash;
 mod draw;
 mod fallen;
+mod far;
 mod glance;
 mod host;
 mod lobby;
@@ -21,6 +23,7 @@ mod real;
 mod rocks;
 mod router;
 mod shelf;
+mod signals;
 mod signs;
 mod sound;
 mod spider;

@@ -6,6 +6,83 @@
 namespace
 {
 	const TCHAR* const Kept = TEXT("FactoryFighter.Keys");
+	const TCHAR* const KeptPad = TEXT("FactoryFighter.Pad");
+	const TCHAR* const HoldWord = TEXT("Hold+");
+
+	FFFPadButton PadPlain(const TCHAR* Name, const FKey& Button)
+	{
+		return {Name, Button, false};
+	}
+
+	FFFPadButton PadHeld(const TCHAR* Name, const FKey& Button)
+	{
+		return {Name, Button, true};
+	}
+
+	/// The same as USUAL in crates/menus/src/screens/pad.rs, which a test compares.
+	TArray<FFFPadButton> UsualPad()
+	{
+		return {
+			PadPlain(TEXT("jump"), EKeys::Gamepad_FaceButton_Bottom),
+			PadPlain(TEXT("sprint"), EKeys::Gamepad_LeftThumbstick),
+			PadPlain(TEXT("crouch"), EKeys::Gamepad_RightThumbstick),
+			PadPlain(TEXT("interact"), EKeys::Gamepad_FaceButton_Left),
+			PadPlain(TEXT("weapon"), EKeys::Gamepad_FaceButton_Top),
+			PadPlain(TEXT("build_place"), EKeys::Gamepad_RightTrigger),
+			PadPlain(TEXT("build_cancel"), EKeys::Gamepad_LeftTrigger),
+			PadPlain(TEXT("build_rotate"), EKeys::Gamepad_RightShoulder),
+			PadPlain(TEXT("build_remove"), EKeys::Gamepad_LeftShoulder),
+			PadPlain(TEXT("build_menu"), EKeys::Gamepad_DPad_Up),
+			PadPlain(TEXT("map"), EKeys::Gamepad_DPad_Down),
+			PadHeld(TEXT("talk"), EKeys::Gamepad_LeftThumbstick),
+			PadHeld(TEXT("build_pick"), EKeys::Gamepad_RightThumbstick),
+			PadHeld(TEXT("build_grid"), EKeys::Gamepad_LeftTrigger),
+			PadHeld(TEXT("build_lock"), EKeys::Gamepad_RightTrigger),
+			PadHeld(TEXT("build_raise"), EKeys::Gamepad_DPad_Up),
+			PadHeld(TEXT("build_lower"), EKeys::Gamepad_DPad_Down),
+			PadHeld(TEXT("build_copy"), EKeys::Gamepad_DPad_Left),
+			PadHeld(TEXT("build_many"), EKeys::Gamepad_DPad_Right),
+			PadHeld(TEXT("build_undo"), EKeys::Gamepad_LeftShoulder),
+			PadHeld(TEXT("build_redo"), EKeys::Gamepad_RightShoulder),
+		};
+	}
+
+	/// False when the text names no button.
+	bool ReadButton(FString Text, FFFPadButton& Into)
+	{
+		const bool bHeld = Text.RemoveFromStart(HoldWord);
+		const FKey Button(*Text);
+		if (!Button.IsValid() || !Button.IsGamepadKey())
+		{
+			return false;
+		}
+		Into.Button = Button;
+		Into.bHeld = bHeld;
+		return true;
+	}
+
+	FString ButtonText(const FFFPadButton& One)
+	{
+		return (One.bHeld ? FString(HoldWord) : FString()) + One.Button.ToString();
+	}
+
+	TArray<FFFPadButton>& PadNow()
+	{
+		static TArray<FFFPadButton> Buttons = []
+		{
+			TArray<FFFPadButton> Read = UsualPad();
+			for (FFFPadButton& One : Read)
+			{
+				FString Text;
+				if (GConfig->GetString(KeptPad, One.Name, Text, GGameUserSettingsIni))
+				{
+					ReadButton(Text, One);
+				}
+			}
+			return Read;
+		}();
+		return Buttons;
+	}
 
 	/// Made when first asked for: the engine's own keys may not exist before that.
 	TArray<FFFAction> Usual()
@@ -32,6 +109,7 @@ namespace
 			{TEXT("team"), EKeys::U, TEXT("team")},
 			{TEXT("raid"), EKeys::K, TEXT("raid")},
 			{TEXT("contract"), EKeys::O, TEXT("contract")},
+			{TEXT("overview"), EKeys::F3, TEXT("overview")},
 			{TEXT("help"), EKeys::F1, TEXT("notebook")},
 			{TEXT("menu"), EKeys::Escape, TEXT("settings")},
 			{TEXT("build_place"), EKeys::LeftMouseButton},
@@ -128,6 +206,51 @@ void FFKeys::Change(const TMap<FString, FKey>& Keys)
 void FFKeys::Reset()
 {
 	Now() = Usual();
+	PadNow() = UsualPad();
 	GConfig->EmptySection(Kept, GGameUserSettingsIni);
+	GConfig->EmptySection(KeptPad, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+TConstArrayView<FFFPadButton> FFKeys::Pad()
+{
+	return PadNow();
+}
+
+const FFFPadButton* FFKeys::PadOf(const TCHAR* Name)
+{
+	return Algo::FindByPredicate(PadNow(), [Name](const FFFPadButton& One) { return FCString::Strcmp(One.Name, Name) == 0; });
+}
+
+FKey FFKeys::PadHold()
+{
+	return EKeys::Gamepad_FaceButton_Right;
+}
+
+bool FFKeys::HasHeld(const FKey& Button)
+{
+	return PadNow().ContainsByPredicate([&Button](const FFFPadButton& One) { return One.bHeld && One.Button == Button; });
+}
+
+TMap<FString, FString> FFKeys::PadText()
+{
+	TMap<FString, FString> Text;
+	for (const FFFPadButton& One : PadNow())
+	{
+		Text.Add(One.Name, ButtonText(One));
+	}
+	return Text;
+}
+
+void FFKeys::ChangePad(const TMap<FString, FString>& Buttons)
+{
+	for (FFFPadButton& One : PadNow())
+	{
+		const FString* Text = Buttons.Find(One.Name);
+		if (Text && ReadButton(*Text, One))
+		{
+			GConfig->SetString(KeptPad, One.Name, **Text, GGameUserSettingsIni);
+		}
+	}
 	GConfig->Flush(false, GGameUserSettingsIni);
 }

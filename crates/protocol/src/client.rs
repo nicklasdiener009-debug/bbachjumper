@@ -66,6 +66,9 @@ messages! {
         /// Whose voices the server shall send: of the own team, wherever they are, and of others nearby.
         /// Whoever lets no others in isn't heard by them either. Until it comes: only the own team.
         14 Hears { team: bool, others: bool } Reliable 8;
+        /// "How does our factory stand?" The answer is `Overview`, a moment later. Asked again and again while
+        /// that page is open.
+        15 LookOver {} Reliable 1;
     }
 }
 
@@ -168,6 +171,7 @@ impl ClientMessage {
             | Self::Point { .. }
             | Self::Bye {}
             | Self::Ask {}
+            | Self::LookOver {}
             | Self::Hears { .. }
             | Self::Ready { .. } => true,
         }

@@ -248,6 +248,9 @@ for n,(nm,st,r,cost) in enumerate([("Copper Pipe",2,3000,"2 copper_foil"),("Lead
 tr("pipe_cross","Pipe Cross",2,"pipe_cross","4 copper_foil",note="Joins up to four pipes. Liquid runs through it either way.")
 tr("pump_1","Bellows Pump",2,"pump","2 bellows, 4 copper_foil",litres_per_min=3000,power_w=4000,lift_cm=1500)
 tr("pump_2","Piston Lift Pump",3,"pump","2 piston_pump, 4 lead_sheet",litres_per_min=6000,power_w=8000,lift_cm=4000)
+tr("signal_lever","Signal Lever",2,"lever","2 plank, 1 iron_strap, 2 rope",note="Switches what hangs on its ropes. Nothing runs through it.")
+tr("signal_sensor","Signal Watcher",2,"sensor","1 cog_wheel, 1 copper_foil, 2 rope",note="Watches one store, tank, belt or machine.")
+tr("signal_gate","Signal Gate",2,"gate","2 cog_wheel, 1 iron_strap, 2 rope",note="On when all, any or none of its inputs are.")
 tr("clutch","Shaft Clutch",2,"clutch","2 cog_wheel, 2 iron_axle, 1 pulley",max_power_w=2000000)
 for n,(nm,st,w,cost,gc) in enumerate([("Oak Driveshaft",1,200000,"2 plank, 1 peg","2 cog_wheel, 1 iron_axle"),("Steel Driveshaft",2,2000000,"1 steel_shaft","4 gear_pair, 2 bronze_bearing"),("Line Driveshaft",4,20000000,"1 crucible_steel, 1 bronze_bearing","4 gearbox, 4 crucible_steel")],1):
     tr(f"shaft_{n}",nm,st,"shaft",cost,max_power_w=w,cost_per_cm=400); tr(f"gearbox_{n}",nm.replace("Driveshaft","Shaft Coupling"),st,"gearbox",gc,max_power_w=w)

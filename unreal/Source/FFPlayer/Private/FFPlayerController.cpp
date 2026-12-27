@@ -155,6 +155,55 @@ UFFLinkSubsystem* AFFPlayerController::Link() const
 	return Game ? Game->GetSubsystem<UFFLinkSubsystem>() : nullptr;
 }
 
+void AFFPlayerController::NotePad()
+{
+	const bool bHolds = IsInputKeyDown(FFKeys::PadHold());
+	for (const FFFPadButton& One : FFKeys::Pad())
+	{
+		if (WasInputKeyJustPressed(One.Button))
+		{
+			if (bHolds)
+			{
+				WithHold.Add(One.Button);
+			}
+			else
+			{
+				WithHold.Remove(One.Button);
+			}
+		}
+	}
+}
+
+/// Whether the button does its usual thing now. With a weapon out the holding button is the step aside
+/// and changes nothing for the others.
+bool AFFPlayerController::PadFree(const FKey& Button) const
+{
+	if (!WithHold.Contains(Button) || !FFKeys::HasHeld(Button))
+	{
+		return true;
+	}
+	const UFFLinkSubsystem* Game = Link();
+	const FfFrame* Frame = Game ? Game->Frame() : nullptr;
+	return Frame && Frame->fights && Frame->fights->armed;
+}
+
+bool AFFPlayerController::PadMatches(const FFFPadButton& One) const
+{
+	return One.bHeld ? WithHold.Contains(One.Button) : PadFree(One.Button);
+}
+
+bool AFFPlayerController::PadDown(const TCHAR* Action) const
+{
+	const FFFPadButton* One = FFKeys::PadOf(Action);
+	return One && IsInputKeyDown(One->Button) && PadMatches(*One);
+}
+
+bool AFFPlayerController::PadPressed(const TCHAR* Action) const
+{
+	const FFFPadButton* One = FFKeys::PadOf(Action);
+	return One && WasInputKeyJustPressed(One->Button) && PadMatches(*One);
+}
+
 FFFWish AFFPlayerController::FromKeys() const
 {
 	FFFWish Wish;
@@ -187,21 +236,23 @@ FFFWish AFFPlayerController::FromKeys() const
 	const double Turn = 160.0 * GetWorld()->GetDeltaSeconds() * Looking.Mouse / 100.0 * (1.0 - Narrower * Drawn);
 	Wish.TurnRight += Stick(EKeys::Gamepad_RightX) * Turn;
 	Wish.TurnUp += Stick(EKeys::Gamepad_RightY) * (Looking.bUpsideDown ? -Turn : Turn);
-	const auto Pad = [this](const FKey& Of) { return IsInputKeyDown(Of) || WasInputKeyJustPressed(Of); };
-	Wish.bJump |= Pad(EKeys::Gamepad_FaceButton_Bottom);
-	Wish.bSprint |= IsInputKeyDown(EKeys::Gamepad_LeftThumbstick);
-	Wish.bCrouch |= IsInputKeyDown(EKeys::Gamepad_RightThumbstick);
-	Wish.bWeapon = WasInputKeyJustPressed(FFKeys::Of(TEXT("weapon"))) || WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top);
+	// The buttons of the controller, as they are set now.
+	const auto Pad = [this](const TCHAR* Action) { return PadDown(Action) || PadPressed(Action); };
+	Wish.bJump |= Pad(TEXT("jump"));
+	Wish.bSprint |= PadDown(TEXT("sprint"));
+	Wish.bCrouch |= PadDown(TEXT("crouch"));
+	Wish.bWeapon = WasInputKeyJustPressed(FFKeys::Of(TEXT("weapon"))) || PadPressed(TEXT("weapon"));
 	const UFFLinkSubsystem* Game = Link();
 	const FfFrame* Frame = Game ? Game->Frame() : nullptr;
 	if (Frame && Frame->fights && Frame->fights->armed)
 	{
 		// The same buttons as for building, which has nothing to do while a weapon is out.
-		const bool bThrust = Hit(TEXT("build_pick")) || Pad(EKeys::Gamepad_RightThumbstick);
+		const bool bThrust = Hit(TEXT("build_pick")) || Pad(TEXT("build_pick")) || Pad(TEXT("crouch"));
 		// A thrust is a strike with a button of its own.
-		Wish.Blows = (Hit(TEXT("build_place")) || bThrust || Pad(EKeys::Gamepad_RightTrigger) ? FF_STRIKE : 0)
-			| (Hit(TEXT("build_cancel")) || Pad(EKeys::Gamepad_LeftTrigger) ? FF_GUARD : 0)
-			| (Hit(TEXT("jump")) || Pad(EKeys::Gamepad_FaceButton_Right) ? FF_STEP_ASIDE : 0);
+		const bool bAside = IsInputKeyDown(FFKeys::PadHold()) || WasInputKeyJustPressed(FFKeys::PadHold());
+		Wish.Blows = (Hit(TEXT("build_place")) || bThrust || Pad(TEXT("build_place")) ? FF_STRIKE : 0)
+			| (Hit(TEXT("build_cancel")) || Pad(TEXT("build_cancel")) ? FF_GUARD : 0)
+			| (Hit(TEXT("jump")) || bAside ? FF_STEP_ASIDE : 0);
 		Wish.Thrust = bThrust ? 1 : 0;
 		Wish.bJump = false;
 	}
@@ -220,34 +271,37 @@ FFFFingers AFFPlayerController::FingersFromKeys() const
 		Fingers.Held |= IsInputKeyDown(Of) ? Means : 0;
 		Fingers.Pressed |= WasInputKeyJustPressed(Of) ? Means : 0;
 	};
-	Key(FFKeys::Of(TEXT("build_place")), FF_KEY_PLACE);
-	Key(FFKeys::Of(TEXT("build_remove")), FF_KEY_REMOVE);
-	Key(FFKeys::Of(TEXT("build_many")), FF_KEY_MANY);
-	Key(FFKeys::Of(TEXT("build_rotate")), IsInputKeyDown(FFKeys::Of(TEXT("sprint"))) ? FF_KEY_TURN_BACK : FF_KEY_TURN);
-	Key(FFKeys::Of(TEXT("build_grid")), FF_KEY_GRID);
-	Key(FFKeys::Of(TEXT("build_cancel")), FF_KEY_BACK);
-	Key(FFKeys::Of(TEXT("build_lock")), FF_KEY_KEEP);
-	Key(FFKeys::Of(TEXT("build_pick")), FF_KEY_SAME);
-	Key(FFKeys::Of(TEXT("build_copy")), FF_KEY_COPY);
-	Key(FFKeys::Of(TEXT("build_undo")), FF_KEY_UNDO);
-	Key(FFKeys::Of(TEXT("build_redo")), FF_KEY_REDO);
-	Key(FFKeys::Of(TEXT("interact")), FF_KEY_USE);
-	Key(EKeys::Gamepad_RightTrigger, FF_KEY_PLACE);
-	Key(EKeys::Gamepad_LeftTrigger, FF_KEY_BACK);
-	Key(EKeys::Gamepad_RightShoulder, FF_KEY_TURN);
-	Key(EKeys::Gamepad_LeftShoulder, FF_KEY_REMOVE);
-	Key(EKeys::Gamepad_FaceButton_Left, FF_KEY_USE);
+	// Each action by its key and by its button.
+	const auto Both = [&](const TCHAR* Name, uint32 Means)
+	{
+		Key(FFKeys::Of(Name), Means);
+		Fingers.Held |= PadDown(Name) ? Means : 0;
+		Fingers.Pressed |= PadPressed(Name) ? Means : 0;
+	};
+	Both(TEXT("build_place"), FF_KEY_PLACE);
+	Both(TEXT("build_remove"), FF_KEY_REMOVE);
+	Both(TEXT("build_many"), FF_KEY_MANY);
+	const bool bBack = IsInputKeyDown(FFKeys::Of(TEXT("sprint"))) || PadDown(TEXT("sprint"));
+	Both(TEXT("build_rotate"), bBack ? FF_KEY_TURN_BACK : FF_KEY_TURN);
+	Both(TEXT("build_grid"), FF_KEY_GRID);
+	Both(TEXT("build_cancel"), FF_KEY_BACK);
+	Both(TEXT("build_lock"), FF_KEY_KEEP);
+	Both(TEXT("build_pick"), FF_KEY_SAME);
+	Both(TEXT("build_copy"), FF_KEY_COPY);
+	Both(TEXT("build_undo"), FF_KEY_UNDO);
+	Both(TEXT("build_redo"), FF_KEY_REDO);
+	Both(TEXT("interact"), FF_KEY_USE);
 	Key(EKeys::Right, FF_KEY_RIGHT);
 	Key(EKeys::Left, FF_KEY_LEFT);
 	Key(EKeys::Up, FF_KEY_AWAY);
 	Key(EKeys::Down, FF_KEY_NEAR);
 	// Only for repeating while held; the notch itself is counted below.
-	Key(FFKeys::Of(TEXT("build_raise")), FF_KEY_RAISE);
-	Key(FFKeys::Of(TEXT("build_lower")), FF_KEY_LOWER);
+	Both(TEXT("build_raise"), FF_KEY_RAISE);
+	Both(TEXT("build_lower"), FF_KEY_LOWER);
 
 	const auto Notch = [this](const TCHAR* Action, const FKey& Wheel)
 	{
-		return int32(WasInputKeyJustPressed(FFKeys::Of(Action))) + int32(WasInputKeyJustPressed(Wheel));
+		return int32(WasInputKeyJustPressed(FFKeys::Of(Action))) + int32(PadPressed(Action)) + int32(WasInputKeyJustPressed(Wheel));
 	};
 	Fingers.Raise = Notch(TEXT("build_raise"), EKeys::MouseScrollUp) - Notch(TEXT("build_lower"), EKeys::MouseScrollDown);
 
@@ -261,8 +315,8 @@ FFFFingers AFFPlayerController::FingersFromKeys() const
 		}
 		Fingers.SlotsHeld |= IsInputKeyDown(Numbers[I]) ? 1u << I : 0u;
 	}
-	const int32 Step = int32(WasInputKeyJustPressed(EKeys::Gamepad_DPad_Right))
-		- int32(WasInputKeyJustPressed(EKeys::Gamepad_DPad_Left));
+	const auto Stepped = [this](const FKey& Of) { return int32(WasInputKeyJustPressed(Of) && PadFree(Of)); };
+	const int32 Step = Stepped(EKeys::Gamepad_DPad_Right) - Stepped(EKeys::Gamepad_DPad_Left);
 	if (Step != 0)
 	{
 		constexpr int32 Slots = int32(UE_ARRAY_COUNT(Numbers));
@@ -411,6 +465,7 @@ void AFFPlayerController::Do(const FString& Action)
 void AFFPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
+	NotePad();
 	if (bInControl && !Held && !bWalking && !bWatching && !bActing
 		&& (WasInputKeyJustPressed(FFKeys::Of(TEXT("photo"))) || (Photo && (WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Left)))))
 	{
@@ -454,16 +509,10 @@ void AFFPlayerController::PlayerTick(float DeltaTime)
 			OnScreenWanted.Broadcast(bList ? TEXT("pages") : TEXT("bag"));
 		}
 		// A controller has fewer buttons than there are pages: these have one.
-		const TPair<FKey, const TCHAR*> Pads[] = {
-			{EKeys::Gamepad_Special_Right, TEXT("menu")}, {EKeys::Gamepad_DPad_Up, TEXT("build_menu")},
-			{EKeys::Gamepad_DPad_Down, TEXT("map")}};
 		for (const FFFAction& Action : FFKeys::All())
 		{
-			bool bPad = false;
-			for (const TPair<FKey, const TCHAR*>& One : Pads)
-			{
-				bPad |= FCString::Strcmp(Action.Name, One.Value) == 0 && WasInputKeyJustPressed(One.Key);
-			}
+			const bool bPad = PadPressed(Action.Name)
+				|| (FCString::Strcmp(Action.Name, TEXT("menu")) == 0 && WasInputKeyJustPressed(EKeys::Gamepad_Special_Right));
 			if (Action.Screen && (WasInputKeyJustPressed(Action.Key) || bPad))
 			{
 				OnScreenWanted.Broadcast(Action.Screen);
@@ -475,7 +524,7 @@ void AFFPlayerController::PlayerTick(float DeltaTime)
 	{
 		ViewHeld = -1.0;
 	}
-	const bool bTalksNow = bInControl && !bActing && IsInputKeyDown(FFKeys::Of(TEXT("talk")));
+	const bool bTalksNow = bInControl && !bActing && (IsInputKeyDown(FFKeys::Of(TEXT("talk"))) || PadDown(TEXT("talk")));
 	if (bTalksNow != bTalks)
 	{
 		bTalks = bTalksNow;

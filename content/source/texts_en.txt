@@ -222,6 +222,9 @@ transport.pump_1.description | Two bellows that push liquid uphill, up to a poin
 transport.shaft_1.description | An oak shaft that carries force from a mill to your machines.
 transport.shaft_2.description | A steel shaft for a whole workshop's worth of force.
 transport.clutch.description | A coupling that can be opened. It cuts the line, by hand or by itself when force runs short.
+transport.signal_lever.description | Pull it, and everything on its ropes stops or starts.
+transport.signal_sensor.description | Watches a store, a tank, a belt or a machine, and switches others by what it sees.
+transport.signal_gate.description | Takes in several signals and gives one: when all are on, when any is, or when none is.
 transport.gearbox_1.description | Turns a shaft around a corner, or splits it in two.
 transport.gearbox_2.description | Corners and branches for steel shafts.
 transport.cargo_rope.description | Two wheels, two handles, and you. A chest you can take along.

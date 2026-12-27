@@ -9,7 +9,7 @@ mod trip;
 
 pub use command::{
     crest_of, Axis, BuildKind, Command, Deeds, GearCode, Look, Marked, Piece, PlayerCommand, QuarterTurn, RaidSide,
-    Refusal, ServerCommand, CRESTS, MARK_KINDS, MOST_MARKS, OWN_MAKER,
+    Refusal, ServerCommand, CRESTS, DEAL_ASKED, DEAL_OFF, DEAL_STRUCK, MARK_KINDS, MOST_DEALT, MOST_MARKS, OWN_MAKER,
 };
 /// The structure that holds a river back, see `PlayerCommand::Sluice`; its sluice is set in steps of so many
 /// percent.
@@ -17,12 +17,13 @@ pub const MILL_DAM: &str = "mill_dam";
 pub const SLUICE_STEP: u8 = 5;
 
 pub use event::{
-    ApprenticeDoes, ApprenticeSign, Audience, DamSign, Event, HoundSign, RaiseSign, SignedOn, SpiderEnd, VeinSign,
-    APPRENTICE_STAND,
+    ApprenticeDoes, ApprenticeSign, Audience, DamSign, Event, Help, HoundSign, RaiseSign, SignedOn, SpiderEnd,
+    VeinSign, APPRENTICE_STAND,
 };
 pub use ff_content::{Guild, Trade};
 pub use site::{
-    Barter, Deposit, Filter, PortRef, RouteStop, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, TILL_FULL,
+    Barter, Deposit, Filter, PortRef, RouteStop, Signal, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, MOST_INPUTS,
+    TILL_FULL,
 };
 pub use space::{Box3, Ground, Solids};
 
@@ -40,6 +41,8 @@ pub const STRAYS: u32 = 5 << 29;
 pub const SPIDERS: u32 = 3 << 29;
 /// Who struck or came, when it was a wild beast: this plus its kind (1 a boar, 3 a wolf).
 pub const BEASTS: u32 = 1 << 30;
+/// So many kinds of game there are, see `ff_animals::wild::KINDS`. A message with one more is refused as a whole.
+pub const GAME_KINDS: u8 = 8;
 
 /// On an expedition wagons are numbered from here on, 16 apart. The numbers after a wagon's own are its crates.
 pub const WAGONS: u32 = 1 << 20;
@@ -137,6 +140,8 @@ mod tests {
             (PlayerCommand::SetRecipe { entity: EntityId(1), recipe: Some(RecipeId(9)) }, &[5, 1, 1, 9]),
             (PlayerCommand::SetSwitch { entity: EntityId(1), on: false }, &[6, 1, 0]),
             (PlayerCommand::SetRank { entity: EntityId(1), rank: 2 }, &[49, 1, 2]),
+            (PlayerCommand::Wire { from: EntityId(1), to: EntityId(2), on: true }, &[107, 1, 2, 1]),
+            (PlayerCommand::SetSignal { entity: EntityId(1), signal: Signal::Neither {} }, &[108, 1, 7]),
             (PlayerCommand::Take { entity: EntityId(1), item: ItemId(2), amount: 3 }, &[7, 1, 2, 3]),
             (PlayerCommand::Put { entity: EntityId(1), item: ItemId(2), amount: 3 }, &[8, 1, 2, 3]),
             (PlayerCommand::Mine { deposit: DepositId(4) }, &[9, 4]),
@@ -270,13 +275,14 @@ mod tests {
             (PlayerCommand::ChooseTrades { first: Some(Trade::Porter {}), second: None }, &[56, 1, 1, 0]),
             (PlayerCommand::Eat { item: ItemId(300) }, &[57, 172, 2]),
             (PlayerCommand::Treat { item: ItemId(300), part: 6 }, &[60, 172, 2, 6]),
+            (PlayerCommand::TreatMate { mate: PlayerId(5) }, &[92, 5]),
             (PlayerCommand::ChooseGuild { guild: Guild::Alchemists {} }, &[46, 5]),
+            (PlayerCommand::DealOffer { with: PlayerId(300), goods: [(ItemId(3), 4)].into() }, &[104, 172, 2, 1, 3, 4]),
+            (PlayerCommand::DealAgree { with: PlayerId(5), seen: 300 }, &[105, 5, 172, 2]),
+            (PlayerCommand::DealEnd { with: PlayerId(5) }, &[106, 5]),
         ];
         golden(cases);
-        tags_with::<PlayerCommand>(
-            18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (93, 98), (100, 103), (109, 109)],
-        );
+        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 98), (100, 109)]);
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },
@@ -459,6 +465,7 @@ mod tests {
                 Event::Hound { entity, sign: HoundSign::Took { item: ItemId(5), amount: 200 } },
                 &[119, 172, 2, 2, 5, 200, 1],
             ),
+            (Event::Deal { with: by, sign: crate::DEAL_STRUCK }, &[129, 4, 1]),
             (Event::WagonsSetOut {}, &[105]),
             (
                 Event::WhileAway { minutes: 4, made: vec![(ItemId(5), 6)], lost: vec![], walls: 2, pins: 1 },
@@ -496,16 +503,25 @@ mod tests {
             (Event::GuildChosen { player: who, guild: Guild::Smiths {} }, &[63, 5, 1]),
             (Event::Treating { item: ItemId(3), part: 6, until: 300 }, &[84, 3, 6, 172, 2]),
             (Event::Treated { item: ItemId(3), part: 6 }, &[85, 3, 6]),
+            (
+                Event::TreatingMate { by, mate: who, item: ItemId(3), part: 6, until: 300, worked: false },
+                &[112, 4, 5, 3, 6, 172, 2, 0],
+            ),
+            (
+                Event::Raised { entity, pos, sign: RaiseSign::Heaved { left: 2, help: Help::Mate {} } },
+                &[108, 172, 2, 2, 1, 4, 5, 2, 4],
+            ),
             (Event::CallForetold { kind: 1, pos: Pos::new(1, -1, 2) }, &[80, 1, 2, 1, 4]),
             (Event::CallBegan { kind: 1, pos: Pos::new(1, -1, 2) }, &[81, 1, 2, 1, 4]),
             (Event::CallAnswered { kind: 1, team: TeamId(3) }, &[82, 1, 3]),
             (Event::CallOver { kind: 1 }, &[83, 1]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (113, 117), (119, 124), (126, 128), (130, 130)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 117), (119, 124), (126, 130)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);
-        tags::<RaiseSign>(4);
+        tags::<RaiseSign>(5);
+        tags::<Help>(5);
         tags::<HoundSign>(4);
         tags::<SignedOn>(3);
         golden(vec![
@@ -552,6 +568,11 @@ mod tests {
             (SiteChange::SetRecipe { entity, recipe: None }, &[6, 172, 2, 0]),
             (SiteChange::SetSwitch { entity, on: true }, &[7, 172, 2, 1]),
             (SiteChange::SetRank { entity, rank: 2 }, &[22, 172, 2, 2]),
+            (SiteChange::Wire { from: EntityId(1), to: entity, on: false }, &[33, 1, 172, 2, 0]),
+            (
+                SiteChange::SetSignal { entity, signal: Signal::Carries { item: Some(ItemId(2)) } },
+                &[34, 172, 2, 3, 1, 2],
+            ),
             (SiteChange::Take { entity, item: ItemId(2), amount: 3 }, &[8, 172, 2, 2, 3]),
             (SiteChange::Put { entity, item: ItemId(2), amount: 3 }, &[9, 172, 2, 2, 3]),
             (SiteChange::Beside { entity, others: vec![EntityId(1), EntityId(2)] }, &[29, 172, 2, 2, 1, 2]),
@@ -606,8 +627,9 @@ mod tests {
                 &[21, 172, 2, 4, 5, 0, 1, 6, 7, 8, 9],
             ),
         ]);
-        tags_with::<SiteChange>(23, &[(28, 32), (35, 35)]);
+        tags_with::<SiteChange>(23, &[(28, 35)]);
         tags::<Filter>(6);
+        tags::<Signal>(7);
     }
 
     /// What the server says about raids, and for what clients hear of them.

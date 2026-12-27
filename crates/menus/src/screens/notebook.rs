@@ -17,7 +17,6 @@ const AWARDS: &str = "awards";
 pub struct Notebook {
     pages: Value,
     factory: Value,
-    stage: String,
     chosen: String,
     awards: Value,
     seen: bool,
@@ -26,7 +25,6 @@ pub struct Notebook {
 impl Notebook {
     pub fn refresh(&mut self, door: &dyn Door) {
         let mut answer = door.ask(&json!({"ask": "notebook"}));
-        self.stage = text_of(&answer["stage"]).to_owned();
         self.pages = answer["pages"].take();
         self.awards = answer["awards"].take();
         if self.chosen.is_empty() {

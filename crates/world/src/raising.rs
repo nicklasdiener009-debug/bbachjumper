@@ -2,15 +2,18 @@
 //! nobody's way. Everybody of the team can then fit the goods it is made of, and with a few blows of the hammer it stands.
 //! A Raising Crane near by sets up at once what the team has standing already, if the goods for it are in the bag.
 //!
+//! A heavy machine is heaved up instead of hammered. One player alone can always do it; a horse or hand cart beside it, a
+//! Raising Crane near by and above all a second player make each heave count for more.
+//!
 //! An outline is nothing built: it holds goods like a parcel. All rules of placing are asked twice, when it is set out
 //! and with the last blow, so whatever changed in between is seen. Numbers: `raise_*` in the balance data.
 
 use crate::commands::{Going, Who, HAND_REACH_MM};
 use crate::{LoadError, World};
-use ff_api::{Audience, BuildKind, EntityId, Event, QuarterTurn, RaiseSign, Refusal, Stack, TeamId};
+use ff_api::{Audience, BuildKind, EntityId, Event, Help, QuarterTurn, RaiseSign, Refusal, Stack, TeamId};
 use ff_base::{wire_struct, Pos};
-use ff_building::{is_raised, outline_space, outlines_clash, still_missing, Shape};
-use ff_content::{Amounts, ItemId};
+use ff_building::{is_heavy, is_raised, outline_space, outlines_clash, still_missing, Shape};
+use ff_content::{Amounts, ItemId, TransportKind};
 use std::collections::BTreeMap;
 
 /// The structure that copies what stands.
@@ -59,21 +62,53 @@ impl World {
     }
 
     fn has_crane_for(&self, team: TeamId, wanted: &BuildKind, at: Pos) -> bool {
+        let own = self.building.all().filter(|(_, b)| b.team == team);
+        let mut kinds =
+            own.filter_map(|(_, b)| if let Shape::Block { kind, .. } = &b.shape { Some(kind) } else { None });
+        kinds.any(|kind| kind == wanted) && self.cranes_near(team, at).next().is_some()
+    }
+
+    /// Where the cranes of this team stand that reach this place.
+    fn cranes_near(&self, team: TeamId, at: Pos) -> impl Iterator<Item = Pos> + '_ {
         let reach = self.number("raise_crane_metres", 60) * 1000;
         let is_crane = |kind: &BuildKind| match kind {
             BuildKind::Structure { id } => self.content.structure(*id).is_some_and(|s| s.id == CRANE),
             _ => false,
         };
-        let (mut stands, mut near) = (false, false);
-        for (entity, built) in self.building.all().filter(|(_, b)| b.team == team) {
-            let Shape::Block { kind, pos, .. } = &built.shape else { continue };
-            stands |= kind == wanted;
-            near |= is_crane(kind) && pos.within(at, reach) && !self.building.is_broken(entity);
-            if stands && near {
-                return true;
-            }
-        }
-        false
+        self.building.all().filter(move |(_, b)| b.team == team).filter_map(move |(entity, built)| {
+            let Shape::Block { kind, pos, .. } = &built.shape else { return None };
+            (is_crane(kind) && pos.within(at, reach) && !self.building.is_broken(entity)).then_some(*pos)
+        })
+    }
+
+    /// What lifts along at something heavy, and for how many heaves one counts with it.
+    fn help_at(&self, who: Who, kind: &BuildKind, pos: Pos, turn: u8) -> (Help, u64) {
+        let Some(space) = outline_space(&self.content, kind, pos, turn) else { return (Help::Nobody {}, 1) };
+        let mates: Vec<Pos> = (self.players.all())
+            .filter(|(id, p)| *id != who.id && p.team == who.team && p.here && !p.put_away)
+            .filter(|(id, _)| !self.fights.has_fallen(*id) && !self.fights.is_armed(*id))
+            .map(|(_, p)| p.pos)
+            .collect();
+        let beside = mates.iter().any(|m| space.distance(*m) <= HAND_REACH_MM);
+        let cranes: Vec<Pos> = self.cranes_near(who.team, pos).collect();
+        let worked = cranes.iter().any(|c| mates.iter().any(|m| c.within(*m, HAND_REACH_MM)));
+        let pulls = |id| {
+            let kind = self.content.transport(id).map(|t| t.kind);
+            matches!(kind, Some(TransportKind::Mount | TransportKind::HandCart))
+        };
+        let far = self.number("raise_beast_mm", 0);
+        let beast = || {
+            let mut own = self.animals.all().filter(|(_, m)| m.team == who.team && pulls(m.kind));
+            own.any(|(_, m)| space.distance(m.pos) <= far)
+        };
+        let (help, number) = match (cranes.is_empty(), beside || worked) {
+            (false, true) => (Help::CraneAndMate {}, "raise_pull_crane_mates"),
+            (true, true) => (Help::Mate {}, "raise_pull_mates"),
+            (false, false) => (Help::Crane {}, "raise_pull_crane"),
+            (true, false) if beast() => (Help::Beast {}, "raise_pull_beast"),
+            (true, false) => return (Help::Nobody {}, 1),
+        };
+        (help, self.number(number, 1).max(1))
     }
 
     pub(crate) fn set_out(&mut self, who: Who, kind: &BuildKind, pos: Pos, turn: u8) -> Result<(), Refusal> {
@@ -91,7 +126,7 @@ impl World {
     }
 
     /// The next step at an outline: the next sort of goods goes in, as much of it as the bag has; or, with everything
-    /// in, a blow of the hammer. With the last one it stands.
+    /// in, a blow of the hammer, or a heave at something heavy. With the last one it stands.
     pub(crate) fn raise_outline(&mut self, who: Who, entity: EntityId) -> Result<(), Refusal> {
         let outline = self.near_outline(who, entity, HAND_REACH_MM)?;
         let (pos, turn, kind) = (outline.pos, outline.turn.get(), outline.kind.clone());
@@ -112,23 +147,30 @@ impl World {
             self.tell_raised(who.team, entity, pos, RaiseSign::Fitted { item, amount });
             return Ok(());
         }
-        let blows = outline.blows.saturating_add(1);
-        let needed = match kind {
+        let done = outline.blows;
+        let mut needed = match kind {
             BuildKind::Machine { .. } => self.number("raise_blows_machine", 3),
             _ => self.number("raise_blows_piece", 1),
         };
+        let heaves = self.number("raise_heaves", 0);
+        let help = (heaves > needed && is_heavy(&self.content, &kind, self.number("raise_heavy_m3", 400)))
+            .then(|| self.help_at(who, &kind, pos, turn));
+        if help.is_some() {
+            needed = heaves;
+        }
+        let blows = done.saturating_add(help.map_or(1, |(_, counts)| counts.min(255) as u8));
         if u64::from(blows) >= needed {
             return self.build_block(who, &kind, pos, turn, Some(entity));
         }
         if let Some(outline) = self.outlines.get_mut(&entity) {
             outline.blows = blows;
         }
-        self.tell_raised(
-            who.team,
-            entity,
-            pos,
-            RaiseSign::Hammered { left: needed.saturating_sub(blows.into()) as u8 },
-        );
+        let left = needed.saturating_sub(blows.into()) as u8;
+        let sign = match help {
+            Some((help, _)) => RaiseSign::Heaved { left, help },
+            None => RaiseSign::Hammered { left },
+        };
+        self.tell_raised(who.team, entity, pos, sign);
         Ok(())
     }
 
