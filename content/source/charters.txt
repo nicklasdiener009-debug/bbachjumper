@@ -1,9 +1,9 @@
 # Unlocks per stage, in order. Name | cost | recipes | machines | transports
 # "barrels:x" gives filling and emptying barrels of liquid x.
 ## start
-First Camp | | stick, loose_stone, stone_axe, stone_pick, iron_bar, plank, timber_beam, peg | |
+First Camp | | stick, loose_stone, stone_axe, stone_pick, iron_bar, plank, timber_beam, peg | timber_foundation, timber_foundation_stairs |
 ## stage 1
-First Tools | 20 plank, 10 iron_bar | nail, iron_axe, iron_pick | shaping_bench, horse_mill, plank_floor, timber_foundation, timber_foundation_stairs, timber_stairs, timber_ladder, timber_post, timber_wall, timber_door, timber_belt_wall, plank_belt_floor, shingle_roof, shingle_ridge, timber_gable, timber_gable_half, name_board, fingerpost, raising_crane, fire_stack, sounding_stake, flood_gate, log_slide, log_boom, lamp_post, rail_fence, hedge, flower_box, bench, trestle_table, boardwalk | shaft_1
+First Tools | 20 plank, 10 iron_bar | nail, iron_axe, iron_pick | shaping_bench, horse_mill, plank_floor, timber_stairs, timber_ladder, timber_post, timber_wall, timber_door, timber_belt_wall, plank_belt_floor, shingle_roof, shingle_ridge, timber_gable, timber_gable_half, name_board, fingerpost, raising_crane, fire_stack, sounding_stake, flood_gate, log_slide, log_boom, lamp_post, rail_fence, hedge, flower_box, bench, trestle_table, boardwalk | shaft_1
 The First Field | 40 plank, 30 nail | birch_plank, pine_plank | farmstead, chest |
 Fire and Iron | 30 iron_bar, 20 timber_beam | iron_strap, flax_fibre, linen_thread, rope | hearth, bedroll, brazier, rain_barrel |
 First Mine | 20 timber_beam, 60 nail, 8 rope | charcoal, birch_charcoal, pine_charcoal | mine_head_1, foresters_lodge | cargo_rope

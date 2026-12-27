@@ -1107,6 +1107,7 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 				What.Y += WagonDeck / One.Tall;
 			}
 			What.bRows = Ride && In->Skiffs.Contains((*Ride)->id);
+			What.bWithTool = Now.InHand >= 0;
 			What.bCarries = Now.bCarries || (Ride && !What.bRows && !In->Mounts.Contains((*Ride)->id)); // hands on the cart
 			const float* Seat = Ride ? Link.Horses.Seats.Find((*Ride)->entity) : nullptr;
 			What.Seat = Ride && In->Mounts.Contains((*Ride)->id) ? (Seat ? *Seat : Saddle) : 0.f;

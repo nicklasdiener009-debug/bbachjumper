@@ -35,6 +35,7 @@ namespace FFPerson
 		// A ladder: metres between two rungs, and from the middle of the body to them.
 		constexpr float Rung = 0.30f, RungsAhead = 0.35f;
 		constexpr float DanceBeat = 1.9f; // a second
+		constexpr float Inwards = 1.05f;  // how far loose hands turn their palms to each other
 	}
 
 	PersonPose::PersonPose(const Moves& InMoves, uint32_t Player) : Now(InMoves.Rest), M(InMoves), Bits(Own(Player))
@@ -132,6 +133,7 @@ namespace FFPerson
 		Gesture(Time);
 		Unsheathe();
 		Wait();
+		Strike(Time);
 		OffTheFace();
 		Aprons();
 		bStarted = true;
@@ -153,7 +155,7 @@ namespace FFPerson
 		Mode.bFlying = !W.bOnGround && !Mode.bSwims && !Mode.bRides && !Mode.bClimbs;
 		Mode.bCarries = !Mode.bClimbs && !Mode.bSwims && (W.bCarries || W.What == Does::Carrying);
 		const bool bBusyElse = Mode.bFlying || (Mode.bRides && (Mode.bRows || W.What != Does::Mounting)) || Mode.bSwims;
-		Mode.What = W.What == Does::Carrying || W.What == Does::Climbing || W.What >= Does::Many || bBusyElse ? Does::Nothing : W.What;
+		Mode.What = W.What == Does::Carrying || W.What == Does::Climbing || W.What >= Does::Swinging || bBusyElse ? Does::Nothing : W.What;
 		if (Mode.bFlying)
 		{
 			if (!bWasInAir)
@@ -951,6 +953,26 @@ namespace FFPerson
 		}
 	}
 
+	/// A hand without anything in it goes on as the arm points: the palm down, or rolled by so much to the other hand, and the
+	/// fingers so far on their way to a fist.
+	void PersonPose::LooseHand(int Side, Vec At, float Roll, float Curls)
+	{
+		const auto& A = M.Arm[Side];
+		const Quat Bent = M.Rest[A[LowerArm]].R.Back() * M.Rest[A[Wrist]].R;
+		BendArm(Side, At);
+		const Vec Ahead = (Now[A[Wrist]].P - Now[A[LowerArm]].P).Unit();
+		Now[A[Wrist]].R = (Quat::Round(Ahead, Side == 0 ? Roll : -Roll) * Now[A[LowerArm]].R * Bent).Unit();
+		std::vector<Quat> Flat;
+		for (const int B : M.OnArm[Side]) { Flat.push_back(Pose[B]); }
+		CloseHand(Side);
+		for (size_t I = 0; I < Flat.size(); ++I)
+		{
+			const int B = M.OnArm[Side][I];
+			Pose[B] = Flat[I].To(Pose[B], Curls);
+			if (B != A[UpperArm] && B != A[LowerArm] && B != A[Wrist]) { Now[B] = Now[M.Bones[B].Parent] * Place{Pose[B], M.Bones[B].Rest.P}; }
+		}
+	}
+
 	void Ready::Go(float Time, bool bFree, float Speed, float Rising, bool bOnGround, bool bSwimming, uint32_t Wants)
 	{
 		// The hand goes down with the old thing and comes back with the new one.
@@ -982,7 +1004,7 @@ namespace FFPerson
 		}
 	}
 
-	/// The own hands wait before the eyes, swing with the steps and pull through the water.
+	/// The own hands hang low and swing with the steps, hold a tool up and pull through the water.
 	void PersonPose::Wait()
 	{
 		const Ready& O = W.Own;
@@ -1000,24 +1022,24 @@ namespace FFPerson
 			// The left hand is ahead when the right foot lands.
 			const float Ahead = -std::cos(Round) * Out;
 			const float Breath = 0.004f * std::sin(Clock * 1.7f + float(Side));
-			Vec Waits = Side == 1 ? Vec{0.205f, -0.170f, 0.44f} : Vec{0.225f, -0.180f, 0.42f};
-			Waits += Vec{-0.03f * O.Runs, 0.02f * O.Runs, -0.02f * O.Runs};
-			const Vec Swings{Out * 0.008f * O.Walks * std::sin(Round), -0.010f * (O.Walks + O.Runs) * std::cos(2 * Round) + Breath + 0.030f * O.Runs * Ahead - O.Sinks,
-				0.012f * O.Walks * Ahead + 0.060f * O.Runs * Ahead};
+			// Loose arms: pendulums while walking; in a run the elbows bend and the fists come up before the chest.
+			const float Fore = std::max(Ahead, 0.f);
+			Vec Hangs{0.235f, -0.215f, 0.40f};
+			Hangs += Vec{-0.045f * Fore, 0.020f + 0.060f * Ahead, 0.100f * Ahead} * O.Walks;
+			Hangs += Vec{-0.035f - 0.055f * Fore, 0.035f + 0.075f * Ahead, -0.020f + 0.115f * Ahead} * O.Runs;
+			Hangs.Y += Breath - 0.012f * (O.Walks + O.Runs) * std::cos(2 * Round) - 1.6f * O.Sinks;
+			// The hand with a tool holds it up and swings less.
+			const Vec Up_{0.205f - 0.03f * O.Runs + 0.008f * O.Walks * std::sin(Round),
+				-0.170f + 0.02f * O.Runs - 0.010f * (O.Walks + O.Runs) * std::cos(2 * Round) + Breath + 0.030f * O.Runs * Ahead - O.Sinks,
+				0.44f - 0.02f * O.Runs + 0.012f * O.Walks * Ahead + 0.060f * O.Runs * Ahead};
+			const bool bHas = Side == 1 && O.Holds != 0;
+			const Vec Waits = (bHas ? Up_ : Hangs) + Vec{0.02f, -0.26f, -0.08f} * (Side == 1 ? Smooth(0, 1, O.Lowers) : 0);
 			const Vec Pulls{0.21f - 0.13f * std::cos(Turns - 0.5f), -0.135f - 0.045f * std::sin(Turns), 0.45f + 0.11f * std::cos(Turns)};
 			const Vec Sculls{0.22f + 0.06f * std::sin(Turns), -0.165f + 0.015f * std::cos(Turns), 0.42f};
-			if (Side == 1) { Waits.Y -= 0.34f * Smooth(0, 1, O.Lowers); }
-			const Vec At = Eyes + (Mine(Waits) + Swings).To(Mine(Sculls.To(Pulls, O.Ahead)), O.Swims);
-			// An open hand goes on as the arm points, the palm down.
-			const auto& A = M.Arm[Side];
-			const Quat Bent = M.Rest[A[LowerArm]].R.Back() * M.Rest[A[Wrist]].R;
-			BendArm(Side, At);
-			Now[A[Wrist]].R = (Now[A[LowerArm]].R * Bent).Unit();
-			for (const int B : M.OnArm[Side])
-			{
-				if (B != A[UpperArm] && B != A[LowerArm] && B != A[Wrist]) { Now[B] = Now[M.Bones[B].Parent] * Place{Pose[B], M.Bones[B].Rest.P}; }
-			}
-			if (const float Holds = Side == 1 && O.Holds != 0 ? 1 - Smooth(0.2f, 0.8f, O.Swims) : 0; Holds > 0)
+			const Vec At = Eyes + Mine(Waits).To(Mine(Sculls.To(Pulls, O.Ahead)), O.Swims);
+			const float Dry = 1 - O.Swims;
+			LooseHand(Side, At, Inwards * Dry, Dry * (0.45f + 0.35f * O.Runs));
+			if (const float Holds = bHas ? 1 - Smooth(0.2f, 0.8f, O.Swims) : 0; Holds > 0)
 			{
 				std::vector<Place> Open;
 				for (const int B : M.OnArm[Side]) { Open.push_back(Now[B]); }
@@ -1037,6 +1059,66 @@ namespace FFPerson
 				++I;
 			}
 		}
+	}
+
+	/// A blow at nothing: the tool comes from over the right shoulder down to the left, or the fists strike in turn. Only the
+	/// arms do it, whatever the rest is at, and the same for the own eyes and for everybody else.
+	void PersonPose::Strike(float Time)
+	{
+		const float Over = Takes(Does::Swinging), T = float(W.For) / Over;
+		const bool bStrikes = W.What == Does::Swinging && T < 1 && !W.Fight.bHeld && !Mode.bRides && !Mode.bClimbs && !Mode.bSwims && !Mode.bCarries;
+		if (bStrikes && float(W.For) < Struck)
+		{
+			// A new one. After a while the right fist begins again.
+			bLeftStrikes = !W.bWithTool && Struck < Over + 0.6f && !bLeftStrikes;
+			Struck = 0;
+		}
+		Struck = bStrikes ? float(W.For) : Struck + Time;
+		if (!bStrikes) { return; }
+		// Beside the eyes, for the right hand: when, where, and where the thumb's end points. Of a fist only its sideways part
+		// counts: how far the palm has turned down.
+		struct Stop { float When; Vec At, Along; };
+		static constexpr Stop Tooled[] = {{0.00f, {-0.22f, -0.20f, 0.38f}, {-0.05f, 0.80f, 0.60f}}, {0.30f, {-0.25f, -0.04f, 0.38f}, {-0.45f, 0.85f, -0.10f}},
+			{0.42f, {-0.18f, -0.04f, 0.50f}, {-0.15f, 0.72f, 0.68f}}, {0.53f, {-0.05f, -0.12f, 0.56f}, {0.25f, 0.15f, 0.95f}},
+			{0.66f, {0.03f, -0.19f, 0.50f}, {0.55f, -0.20f, 0.80f}}, {1.00f, {-0.10f, -0.22f, 0.42f}, {0.15f, 0.40f, 0.90f}}};
+		static constexpr Stop Fist[] = {{0.00f, {-0.22f, -0.20f, 0.38f}, {0, 1, 0}}, {0.22f, {-0.23f, -0.15f, 0.27f}, {0.1f, 1, 0}},
+			{0.44f, {-0.035f, -0.085f, 0.60f}, {0.35f, 1, 0}}, {0.54f, {-0.03f, -0.095f, 0.59f}, {0.35f, 1, 0}},
+			{1.00f, {-0.20f, -0.19f, 0.36f}, {0, 1, 0}}};
+		const Stop* Stops = W.bWithTool ? Tooled : Fist;
+		int I = 0;
+		while (T > Stops[I + 1].When) { ++I; }
+		const Stop &A_ = Stops[I], &B_ = Stops[I + 1];
+		const auto Along = [&](Vec Stop::*What)
+		{
+			// Through all of them in one flowing line.
+			const auto Speed = [&](int N) { return N == 0 || Stops[N].When >= 1 ? Vec{} : (Stops[N + 1].*What - Stops[N - 1].*What) * (1 / (Stops[N + 1].When - Stops[N - 1].When)); };
+			const float Long = B_.When - A_.When, U = (T - A_.When) / Long, UU = U * U, UUU = UU * U;
+			return A_.*What * (2 * UUU - 3 * UU + 1) + Speed(I) * (Long * (UUU - 2 * UU + U)) + B_.*What * (3 * UU - 2 * UUU) + Speed(I + 1) * (Long * (UUU - UU));
+		};
+		const float Much = Smooth(0, 0.16f, T) * (1 - Smooth(0.68f, 1, T));
+		const Vec Eyes = Now[M.KeyBone[Head]].P + EyesAt;
+		const int Hits = bLeftStrikes ? 0 : 1;
+		const auto Leads = [&](int Side, Vec At, Vec Way_)
+		{
+			std::vector<Place> Was;
+			for (const int B : M.OnArm[Side]) { Was.push_back(Now[B]); }
+			if (W.bWithTool && Side == Hits)
+			{
+				CloseHand(Side);
+				HoldHand(Side, At, Way_.Unit());
+			}
+			else { LooseHand(Side, At, Inwards * (1 - std::abs(Way_.X)), 0.9f); }
+			size_t N = 0;
+			for (const int B : M.OnArm[Side])
+			{
+				Now[B] = {Was[N].R.To(Now[B].R, Much), Was[N].P.To(Now[B].P, Much)};
+				++N;
+			}
+		};
+		const auto Mine = [](int Side, Vec V) { return Vec{Side == 0 ? -V.X : V.X, V.Y, V.Z}; };
+		Leads(Hits, Eyes + Mine(Hits, Along(&Stop::At)), Mine(Hits, Along(&Stop::Along)));
+		// The other arm goes against it: back beside the body from a tool, or a fist up before the chest.
+		Leads(1 - Hits, Eyes + Mine(1 - Hits, W.bWithTool ? Vec{-0.20f, -0.23f, 0.40f - 0.10f * Smooth(0.3f, 0.6f, T)} : Vec{-0.16f, -0.165f, 0.38f}), Up);
 	}
 
 	/// The hands of somebody who fights go where the rules have the weapon.

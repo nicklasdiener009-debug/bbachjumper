@@ -1,4 +1,5 @@
-// The own player's arms, seen from their eyes: what they work with waits in the right one until they do something else.
+// The own player's arms, seen from their eyes: empty hands hang and swing with the steps, or what
+// they work with waits in the right one until they do something else.
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -41,7 +42,8 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	// which this view doesn't show.
 	const FFFHorses::FHorse* Horse = bOwnEyes && !Sword && !bBusy && Frame.riding ? Link.Horses.Near.FindByPredicate([&](const FFFHorses::FHorse& Is) { return Is.Entity == Frame.riding && !Is.bCart; }) : nullptr;
 	const FFFHorses::FBit* Bit = Horse ? Link.Horses.Bits.Find(Horse->Entity) : nullptr;
-	const bool bReady = bOwnEyes && !Sword && !bBusy && !Frame.riding && !(Frame.fights && Frame.fights->lies);
+	const bool bSwings = Now.What == Does::Swinging;
+	const bool bReady = bOwnEyes && !Sword && (!bBusy || bSwings) && !Frame.riding && !(Frame.fights && Frame.fights->lies);
 	const bool bUp = bBusy || bReady || Bit;
 	const FfPoint& Speed = Frame.me.speed;
 	In->ArmsReady.Go(Time, bReady, Frame.riding ? 0.f : float(FMath::Sqrt(Speed.x * Speed.x + Speed.z * Speed.z)), float(Speed.y), Frame.me.on_ground != 0,
@@ -113,6 +115,7 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	What.What = Now.What;
 	What.For = Now.For;
 	What.bCarries = Now.bCarries;
+	What.bWithTool = Now.InHand >= 0;
 	What.Gesture = Now.Gesture;
 	What.GestureFor = Now.For;
 	What.Y = Frame.me.feet.y; // rungs stay where they are
@@ -170,7 +173,7 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	// reaches: there the eyes stay where they are when it stands, or the reach would not be seen.
 	const int32 Skull = In->Moves.KeyBone[Head];
 	const Vec Moved = In->ArmsPose->Now[Skull].P;
-	const FVector Eye = FFPersonSpace::To((Now.What >= Does::Opening ? In->Moves.Rest[Skull].P.To(Moved, EyesGo(Now.What)) : Moved) + EyesAt);
+	const FVector Eye = FFPersonSpace::To((Now.What >= Does::Opening && !bSwings ? In->Moves.Rest[Skull].P.To(Moved, EyesGo(Now.What)) : Moved) + EyesAt);
 	const FQuat Ahead = Bit ? View.Quaternion().Inverse() * FRotator(In->ArmsLift, Horse->Yaw, 0.0).Quaternion() : FRotator(In->ArmsLift + Behind.Pitch, Behind.Yaw, 0.0).Quaternion();
 	const FQuat Turn = Ahead * FFPersonSpace::Facing(0.0);
 	const float Down = 35.f * (1.f - FMath::SmoothStep(0.f, 1.f, In->ArmsUp));
