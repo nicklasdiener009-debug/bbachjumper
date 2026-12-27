@@ -809,6 +809,7 @@ impl Content {
                     .transpose()?,
                 pattern: e.or("pattern")?,
                 farm: e.or("farm")?,
+                loudness: e.or("loudness")?,
                 tiers,
             };
             if machine.ports.len() > 255 {

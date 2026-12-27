@@ -1459,7 +1459,7 @@ impl FfClient {
                 // The screens and news tell of dams.
                 Event::Dam { .. } => return,
                 // And what is heard while something is being raised.
-                Event::Raised { .. } => return,
+                Event::Raised { .. } | Event::Heard { .. } => return,
                 // The picture shows what a hound does.
                 Event::Hound { .. } => return,
                 Event::ClockChanged { clock } => (new.what, new.item) = (13, clock.0.into()),

@@ -232,6 +232,16 @@ impl Hud {
             let at = pos2(x, middle.y - 10.0);
             m::line(p, at, at + vec2(0.0, 8.0), 3.0, m::faded(colour, clear), true);
         }
+        // Factories of others that are heard: faint arcs of sound above the band, more of them where it is louder.
+        for noise in list(&self.sights["noises"]) {
+            let Some((x, clear)) = on(num(&noise["way"]) as f32 * TAU / 8.0) else { continue };
+            for n in 0..num(&noise["strength"]) as u8 {
+                let (half, high) = (4.0 + 3.0 * f32::from(n), middle.y - 12.0 - 4.0 * f32::from(n));
+                let colour = m::faded(BONE, 0.55 * clear);
+                m::line(p, pos2(x - half, high), pos2(x, high - 3.0), 1.0, colour, true);
+                m::line(p, pos2(x, high - 3.0), pos2(x + half, high), 1.0, colour, true);
+            }
+        }
         // The way to the next step of the lesson: a turn in parts of a full one from straight ahead.
         let hint = &self.lesson["hint"];
         if let (Some(turn), true) = (hint["bearing"].as_f64(), self.lesson["unlock"].is_string()) {

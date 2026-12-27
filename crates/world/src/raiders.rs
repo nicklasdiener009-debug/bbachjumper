@@ -133,7 +133,8 @@ impl World {
                 _ => alone.push(team),
             }
         }
-        teams.sort_unstable();
+        // Of two teams as far on as each other, the louder one comes first.
+        teams.sort_by_cached_key(|(stage, team)| (*stage, std::cmp::Reverse(self.team_noise(*team)), *team));
         let mut number = 0;
         for ring in rings(&teams) {
             if ring.len() < 2 {

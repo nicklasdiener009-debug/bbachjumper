@@ -131,6 +131,12 @@ team has its booms.
 
 **2026-12-26, caves to explore.** The small mound at each cave on the planning map is now a hill of great rocks with passages, a chamber, side nooks with things to pick up, two chests and a richer one at the far end (`deepcave` in `content/source/caches.json`: silver, gold ore, garnets). There are twenty, from two plans and their mirror images (`world/caves.py`). The land has one height at a place, so a cave stands on level ground and its hill is built round it: no new rule in the simulation, no change to the map pack or to saves, no new engine code. Rock is a box of the kind `crag`, which `FFBlocks` already draws as one of the land's rocks; a plain stone box inside each closes the gaps between them, and a floor slab just under the ground keeps plants out. Roads stay 34 m away and trees 28 m. Rejected: holes in the land's surface, which would need a rule in `crates/terrain` and `FFLand` and a new map pack. Not seen in Unreal yet: how dark it is inside and what the many rocks cost are unmeasured.
 
+**2026-12-26, noisy factories.** Every machine has a loudness in the data, worked out from its power with a few set by hand.
+The working machines of a site add up, and the factory is heard 14 m times the root of that, at most 1200 m. Wool and grease
+muffle a machine to a quarter of the noise at four fifths of the speed, so it is loud and fast or hidden. Noise draws more
+strays at night, puts a team earlier in the raid matching among equals, shows raiders the way to the loudest site, and lets
+neighbours hear a direction and a strength, never a place. In a ring of raids every team still raids once and is raided once.
+
 **2026-12-26, laying things down at home.** Dropped goods lie in the team's parcels, which raiders cannot take. So that this is no safe store, a drop is refused when all the team's parcels together would hold more stacks than one bag has slots, and from signing up for a raid hour on. Parcels that a full bag leaves behind are made as before.
 
 **2026-12-26, mountains are cut by water.** The rim was one smooth rise with noise on it: from the first yard a grey

@@ -121,6 +121,8 @@ const CLOCK_HOUNDS: u32 = 68;
 const DEEDS: u32 = 55;
 /// What teams made and lost, and the contests. Only there once there is something.
 const SEASONS: u32 = 71;
+/// How loud the sites are. Only there while one is heard or its team has been told.
+const NOISES: u32 = 62;
 /// Guard posts that were wound up, cellars, and what each raider took home. Only there when there is some of it.
 const HIDDEN: u32 = 60;
 /// Whose sign is on what was stolen. Only there while something bears one.
@@ -131,7 +133,7 @@ const SPIDERS: u32 = 70;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 55] = [
+const LAYOUTS: [(u32, u16); 56] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -184,6 +186,7 @@ const LAYOUTS: [(u32, u16); 55] = [
     (CLOCK_HOUNDS, 1),
     (SEASONS, 1),
     (DAMS, 1),
+    (NOISES, 1),
     (HIDDEN, 1),
     (SIGNS, 1),
     (SPIDERS, 1),
@@ -285,6 +288,7 @@ impl World {
             !self.clock_hounds.is_empty(),
             !self.seasons.is_empty(),
             !self.dams.is_empty(),
+            !self.noises.is_empty(),
             !self.wound.is_empty() || !self.cellars.is_empty() || !self.takers.is_empty(),
             !self.signs.is_empty(),
             !self.spiders.is_empty(),
@@ -368,6 +372,7 @@ impl World {
             OUTLINES => self.outlines.put(out),
             DRIFTS => self.drifts.put(out),
             DAMS => self.dams.put(out),
+            NOISES => self.noises.put(out),
             WAKING => self.waking.put(out),
             _ => self.factory.write_site(SiteId(site), out),
         }
@@ -432,6 +437,7 @@ impl World {
         let outlines = parts.remove(&(OUTLINES, 0));
         let drifts = parts.remove(&(DRIFTS, 0));
         let dams = parts.remove(&(DAMS, 0));
+        let noises = parts.remove(&(NOISES, 0));
         let waking = parts.remove(&(WAKING, 0));
         let mut part =
             |id: u32, instance: u32| parts.remove(&(id, instance)).ok_or(format!("section {id}/{instance} is missing"));
@@ -647,6 +653,12 @@ impl World {
             world.dams = read("dams", bytes, names, Wire::get)?;
             if world.dams.is_empty() || !world.dams_fit() {
                 return Err("dams: not possible".into());
+            }
+        }
+        if let Some(bytes) = noises {
+            world.noises = read("noises", bytes, names, Wire::get)?;
+            if world.noises.is_empty() || !world.noises_fit() {
+                return Err("noises: not possible".into());
             }
         }
         if let Some(bytes) = veins {

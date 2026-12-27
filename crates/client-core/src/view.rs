@@ -401,6 +401,8 @@ pub struct View {
     /// The Mill Dams it knows of, and the own wheels that dams touch.
     pub dams: BTreeMap<EntityId, DamSeen>,
     pub wheels: BTreeMap<EntityId, WheelSeen>,
+    /// Factories of others that are heard.
+    pub noises: Vec<ff_protocol::NoiseSeen>,
     /// On the made-up land without a server, where everything is set up at once.
     pub alone: bool,
     /// The old machines the team has learned from, by x and z.
@@ -512,6 +514,7 @@ impl View {
             drifts: vec![],
             dams: BTreeMap::new(),
             wheels: BTreeMap::new(),
+            noises: vec![],
             alone: false,
             searched: BTreeSet::new(),
             searching: None,
@@ -1640,6 +1643,21 @@ impl View {
                 }
             }
             PlayerCommand::Sluice { dam, held } => self.sluice(*dam, *held)?,
+            PlayerCommand::Muffle { machine, on } => {
+                self.touch(*machine, HAND_REACH_MM)?;
+                let id = match self.building.get(*machine).map(|b| &b.shape) {
+                    Some(Shape::Block { kind: BuildKind::Machine { id }, .. }) => *id,
+                    _ => return Err(Refusal::NotPossibleHere {}),
+                };
+                if self.content.machine(id).is_none_or(|m| m.loudness == 0) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if *on {
+                    let cost = self.content.muffle_cost(id);
+                    cost.iter().try_for_each(|(item, n)| self.hold(*item, *n))?;
+                    return Ok(cost);
+                }
+            }
             PlayerCommand::SetDoor { entity, shut } => {
                 self.touch(*entity, HAND_REACH_MM)?;
                 self.building.may_set_door(*entity, *shut, &self.bodies())?;
