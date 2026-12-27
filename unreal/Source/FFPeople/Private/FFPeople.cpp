@@ -349,6 +349,20 @@ namespace FFStuffs
 	template <uint32 N> constexpr uint32 Of(const uint32 (&List)[N], uint32 Which) { return Which < N ? List[Which] : uint32(AsItIs); }
 }
 
+FTransform AFFPeople::ThingInHand(const UStaticMesh* Mesh, FFPerson::Does What, const std::vector<FFPerson::Place>& Bones) const
+{
+	// Goods are drawn as they lie on a belt: some are larger than what a hand picks up or two hands work on.
+	const float Most = What == Does::Crafting ? 20.f : What == Does::Stooping ? 24.f : 0.f;
+	FTransform Is(FFPersonSpace::To(What == Does::Crafting ? In->Moves.HeldInBoth(Bones) : In->Moves.Held(Bones)));
+	if (Mesh && Most > 0.f)
+	{
+		const FBox Box = Mesh->GetBoundingBox();
+		const double Scale = FMath::Min(1.0, Most / FMath::Max(1.0, Box.GetSize().GetMax()));
+		Is = FTransform(Is.GetRotation(), Is.TransformPosition(-Box.GetCenter() * Scale), FVector(Scale));
+	}
+	return Is;
+}
+
 void AFFPeople::Paint(UMeshComponent* On, const UObject* Mesh, uint32 Metal, uint32 Handle, uint32 Cloth, uint32 Worn_)
 {
 	TPair<const UObject*, uint32>& Done = In->Painted.FindOrAdd(On);
@@ -1142,7 +1156,9 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			One.bStows = !Sword && One.bArmed && Now.What == Does::Sheathing && What.For < 0.6;
 			One.bDraws = Sword && Now.What == Does::Unsheathing && What.For < DrawnAfter;
 			UStaticMesh* Mesh = Sword ? nullptr : InHand(Link, Now.InHand);
+			Mesh = HoldsYet(Now.What, What.For) ? Mesh : nullptr;
 			One.bInBoth = Mesh && Now.bCarries;
+			One.Thing = Mesh && (Now.What == Does::Crafting || Now.What == Does::Stooping) ? Now.What : Does::Nothing;
 			Mesh = Mesh ? Mesh : HandTools[int32(One.Pose->Holds())].Get();
 			if (!Sword)
 			{
@@ -1197,6 +1213,10 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		else
 		{
 			Tool->SetRelativeTransform(FFPersonSpace::To(One.Fights >= 0 ? In->Moves.Wielded(Shows.Bones) : One.bInBoth ? In->Moves.HeldInBoth(Shows.Bones) : In->Moves.Held(Shows.Bones)));
+			if (One.Thing != Does::Nothing)
+			{
+				Tool->SetRelativeTransform(ThingInHand(Tool->GetStaticMesh(), One.Thing, Shows.Bones));
+			}
 		}
 		const FFPerson::Fighting Wears = Sword ? FFPerson::Held(*Sword) : FFPerson::Fighting();
 		// A guard or an apprentice wears nothing: no team's cloth, and its armour is its body.

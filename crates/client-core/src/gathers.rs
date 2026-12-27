@@ -78,7 +78,9 @@ impl Client {
     /// something to build in hand, otherwise the tool that worked last, or the first one in the bag. Whoever has no tool
     /// yet has empty hands.
     pub(crate) fn waits_in_hand(&mut self) -> u32 {
-        let last = self.view.does.in_hand.filter(|i| self.content().item(*i).is_some_and(|i| i.tool.is_some()));
+        // A tool that is made or picked up is only a thing.
+        let does = &self.view.does;
+        let last = does.in_hand.filter(|_| matches!(does.doing, Doing::Gathering {} | Doing::Swinging {}));
         let hands = &self.view.hands;
         let tool =
             self.view.content.tool_at_hand(last.or(hands.tool), self.view.slots.iter().flatten().map(|s| s.item));
@@ -127,8 +129,10 @@ mod tests {
         bag(&mut c, &[log, axe, pick]);
         assert_eq!(c.waits_in_hand(), TOOLS + u32::from(axe.0));
         let id = c.content().find_machine("chest").unwrap();
-        for in_hand in [Some(pick), None] {
-            c.view.does.in_hand = in_hand;
+        for (doing, in_hand) in
+            [(Doing::Gathering {}, Some(pick)), (Doing::Stooping {}, Some(axe)), (Doing::Idle {}, None)]
+        {
+            (c.view.does.doing, c.view.does.in_hand) = (doing, in_hand);
             assert_eq!(c.waits_in_hand(), TOOLS + u32::from(pick.0), "the last one stays");
         }
         c.hold(Some(Choice::Block(BuildKind::Machine { id })));
