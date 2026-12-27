@@ -19,6 +19,11 @@
     "Mate": {"silent": "heard as RaiseSign.Heaved"},
     "CraneAndMate": {"silent": "heard as RaiseSign.Heaved"}
   },
+  "ApprenticeSign": {
+    "Learned": "part_set",
+    "LostSight": "menu_close",
+    "RunDown": "hound_runs_down"
+  },
   "DamSign": {
     "Set": "lever",
     "Forced": "splash",
@@ -132,6 +137,7 @@
     "Vein": {"silent": "heard as the sign: VeinSign.*"},
     "Deal": {"silent": "told in the news; goods that arrive are heard as Event.GotItems"},
     "Dam": {"silent": "heard as the sign: DamSign.*"},
+    "Apprentice": {"silent": "heard as the sign: ApprenticeSign.*"},
     "Danger": "ruin_bell",
     "Ranked": "unlock",
     "SkillUsed": "whistle",
@@ -139,7 +145,8 @@
     "CallBegan": ["event_fair", "event_plague", "event_siege"],
     "CallAnswered": ["unlock", "menu_done"],
     "CallOver": "menu_close",
-    "Felled": ["tree_falls", "rock_breaks"]
+    "Felled": ["tree_falls", "rock_breaks"],
+    "Falls": ["tree_creaks", "tree_falls", "pebbles", "rocks_come"]
   },
   "PlayerCommand": {
     "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
@@ -166,6 +173,7 @@
     "Quench": "splash",
     "Release": "splash",
     "Sluice": {"silent": "heard as the sign: DamSign.*"},
+    "PickUpFind": {"silent": "heard as GotItems"},
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},
     "CraftByHand": "tool_hammer",
@@ -195,6 +203,8 @@
     "Exit": "portal_cross",
     "BeatTool": {"silent": "each trick has its own sound: Trick.*"},
     "CallHorse": "whistle",
+    "Teach": "menu_press",
+    "Wind": "hound_winds",
     "Heel": {"silent": "winding it is heard as the sign: HoundSign.Wound; its feet say the rest"},
     "Pocket": "pick_up",
     "DropItems": "pick_up",
@@ -275,6 +285,7 @@
     "Put": "pick_up",
     "SetSpeed": "ratchet",
     "ResetPin": "clunk",
+    "BreakPin": {"silent": "heard as Event.Falls, and the machines stop"},
     "Online": {"silent": "bookkeeping; who comes and goes is Event.Joined and Left"},
     "SetFilter": "lever",
     "Upgrade": "upgrade",
@@ -344,6 +355,7 @@
     "Doing": {"silent": "state; gathering, crafting and reaching into a chest are heard from it"},
     "Outlines": {"silent": "state; raising has its own sounds: RaiseSign.*"},
     "Dams": {"silent": "state; what happens to a dam is heard from DamSign.*"},
+    "Apprentices": {"silent": "its feet and hands say it"},
     "Noises": {"silent": "state; a rumble from each way is played while it is heard"},
     "Drifts": {"silent": "state; letting go and landing have sounds of their own: VeinSign.*"},
     "Overview": {"silent": "state for a screen"},

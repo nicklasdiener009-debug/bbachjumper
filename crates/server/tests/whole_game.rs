@@ -159,6 +159,13 @@ impl Two {
         }
     }
 
+    /// How far the nearest place of this kind is.
+    fn away(&self, who: usize, kind: &str) -> u64 {
+        let resource = self.s.content.find_resource(kind).unwrap();
+        let of_kind = self.s.map.surface_deposits().filter(|(_, d)| d.resource == resource);
+        of_kind.map(|(_, d)| d.pos.distance(self.feet(who))).min().unwrap_or(u64::MAX)
+    }
+
     /// Gathers by hand with the use key.
     fn gather(&mut self, who: usize, kind: &str, item: &str, amount: u32) {
         let from = self.feet(who);
@@ -185,7 +192,20 @@ impl Two {
         let id = c.find_item(item).unwrap();
         let ground = c.resources.iter().filter(|r| r.item == id).map(|r| r.id.clone()).next();
         if let Some(kind) = ground {
+            let has = |i: ItemId| self.s.players[who].has(&c.item(i).unwrap().id);
+            if let Some(tool) = c.by_hand(id, has).lacks {
+                self.obtain(who, &c.item(tool).unwrap().id, 1);
+            }
             return self.gather(who, &kind, item, amount);
+        }
+        // What comes loose where there is no tool yet.
+        let loose = |r: &&ff_content::Resource| {
+            let has = |i: ItemId| self.s.players[who].has(&c.item(i).unwrap().id);
+            c.item(r.item).unwrap().by_tool.is_some_and(|t| t.without == id) && c.by_hand(r.item, has).lacks.is_some()
+        };
+        let near = c.resources.iter().filter(loose).min_by_key(|r| self.away(who, &r.id));
+        if let Some(from) = near.map(|r| r.id.clone()) {
+            return self.gather(who, &from, item, amount);
         }
         let Some(recipe) = c.recipes.iter().find(|r| r.by_hand && r.outputs[0].0 == id) else {
             return self.make(who, item, amount);
@@ -199,7 +219,12 @@ impl Two {
         }
         let recipe = c.find_recipe(&recipe.id).unwrap();
         self.s.act(who, PlayerCommand::CraftByHand { recipe, times: times as u16 });
-        self.s.until(3600, item, |s| s.players[who].has(item) >= amount);
+        // Skilled hands can have enough before the last one is made. That one would wait for its bench, and all
+        // that is made elsewhere after it.
+        self.s.until(3600, item, |s| {
+            let me = s.players[who].client.player().unwrap();
+            s.players[who].has(item) >= amount && s.server().game().world.players().crafting(me).next().is_none()
+        });
         println!("{who}: made {amount} {item}, tick {}", self.s.server().game().world.tick());
     }
 

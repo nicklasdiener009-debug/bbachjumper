@@ -30,7 +30,7 @@ def spread():
             if (x.get("by_hand") or machs & set(x["machines"])) and all(p["item"] in have for p in x["inputs"]):
                 for p in x["outputs"]:
                     if p["item"] not in have: have.add(p["item"]); grew = True
-HANDPICK = {"iron_ore","copper_ore","limestone","clay","sand","oak_log","flax","barley"} | {i for i, e in I.items() if e.get("falls_after")}  # gathered by hand near the camp
+HANDPICK = {"iron_ore","copper_ore","limestone","clay","sand","oak_log","flax","barley"} | {i for i, e in I.items() if e.get("falls_after")} | {e["by_tool"]["without"] for e in I.values() if "by_tool" in e}  # gathered by hand near the camp
 have |= HANDPICK
 order = [u for u in U.values() if u["how"]=="start"] + sorted((u for u in U.values() if u["how"]=="milestone"), key=lambda u:(S[u["stage"]]["order"],u["order"]))
 given = {}
@@ -101,7 +101,7 @@ for t in list(T.values())+list(ST.values()):
     for p in t["build_cost"]: use[p["item"]].add("build")
 for i in [*PARTS, "speed_spring"]: use[i].add("machine slot")   # the speed part is written by extras.py
 for i, e in I.items():
-    if e["category"] in ("treatment", "raid_tool", "food", "reagent", "ammunition", "gear", "find"): use[i].add("players")
+    if e["category"] in ("treatment", "raid_tool", "food", "reagent", "ammunition", "gear", "tool", "find"): use[i].add("players")
 for s in S.values():
     for p in s["delivery"]: use[p["item"]].add("delivery")
 for i in I:

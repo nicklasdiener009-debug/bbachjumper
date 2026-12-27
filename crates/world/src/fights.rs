@@ -945,6 +945,11 @@ impl World {
     pub(crate) fn lands(&mut self, who: PlayerId, speed: u32) {
         let hard = u64::from(speed).saturating_sub(self.number("fall_safe_mm_per_s", 11_000));
         let pct = (hard * self.number("fall_wound_pct", 6)).div_ceil(1000).min(100) as i64;
+        self.wounded_by_land(who, pct);
+    }
+
+    /// A hard landing, a falling tree or rocks take so many percent of a whole life, and also the last of it.
+    pub(crate) fn wounded_by_land(&mut self, who: PlayerId, pct: i64) {
         if pct == 0 || self.fights.fallen.contains_key(&who) {
             return;
         }

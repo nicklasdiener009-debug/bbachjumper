@@ -45,6 +45,20 @@ impl Robot {
         }
     }
 
+    /// Hands alone get only sticks and loose stones. Those make the first axe and pickaxe.
+    fn first_tools(&mut self) {
+        for (at, loose, n) in [("oak_log", "stick", 10), ("iron_ore", "loose_stone", 13)] {
+            let (deposit, pos) = self.0.deposit(self.0.item(at)).unwrap();
+            self.0.walk(pos.x, pos.z - 5500);
+            self.0.act(PlayerCommand::Mine { deposit });
+            self.0.run(60 * n + 5);
+            assert!(self.0.has(loose) >= n && self.0.has(at) == 0);
+        }
+        for id in ["stone_axe", "stone_pick"] {
+            self.get(id, 1);
+        }
+    }
+
     /// Some things are made only at their bench: puts one up where it stands, to be taken down again, with what the
     /// recipe takes still in the bag beside it.
     fn put_up_a_bench(&mut self, inputs: &[(&str, u32)]) -> EntityId {
@@ -91,6 +105,7 @@ fn from_bare_hands_to_a_working_factory() {
     let c = r.0.w.content().clone();
     assert!(r.0.w.players().get(r.0.me).unwrap().bag.slots().iter().all(Option::is_none));
 
+    r.first_tools();
     for unlock in ["first_tools", "the_first_field", "fire_and_iron", "first_mine", "moving_goods"] {
         r.reach(unlock);
         r.0.assert_balanced();

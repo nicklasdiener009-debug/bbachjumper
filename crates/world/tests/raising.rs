@@ -8,6 +8,7 @@ use ff_api::*;
 fn by_hand() -> Game {
     let mut c = easy_content(true);
     c.balance.insert("raise_by_hand".into(), 1);
+    c.balance.insert("tools_needed".into(), 0);
     let mut g = Game::new(c);
     signs(&mut g);
     g

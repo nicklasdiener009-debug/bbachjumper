@@ -24,7 +24,7 @@ impl One {
     fn go(&mut self, input: Input, steps: u32, ground: &dyn Ground, solids: &dyn Solids) -> Pos {
         self.p.set_input(self.id, input).unwrap();
         for _ in 0..steps {
-            self.p.step(&self.c, &BTreeMap::new(), ground, solids, &|_, _| 100);
+            self.p.step(&self.c, &BTreeMap::new(), ground, solids, &|_, _, _| 100);
         }
         self.p.get(self.id).unwrap().pos
     }
@@ -154,7 +154,7 @@ fn what_appears_around_a_body_pushes_it_up() {
     let mut one = One::at(1000, -300, 0);
     one.p.set_input(one.id, EAST).unwrap();
     one.p.leave(one.id).unwrap();
-    one.p.step(&one.c, &BTreeMap::new(), &Slope(10), &(), &|_, _| 100);
+    one.p.step(&one.c, &BTreeMap::new(), &Slope(10), &(), &|_, _, _| 100);
     assert_eq!(one.p.get(one.id).unwrap().pos, Pos::new(1000, 100, 0));
 }
 
@@ -192,7 +192,7 @@ fn wander(steps: u32, save_at: Option<u32>, mut check: impl FnMut(&Players, &Hil
             let at = p.get(PlayerId(1 + step / 100 % 36)).unwrap().pos;
             town.add(solid(at.x - 100, at.y + 200, at.z - 100, 900, 700, 900));
         }
-        p.step(&c, &BTreeMap::new(), &hills, &town, &|_, _| 100);
+        p.step(&c, &BTreeMap::new(), &hills, &town, &|_, _, _| 100);
         check(&p, &hills, &town);
         if save_at == Some(step) {
             let mut bytes = vec![];
@@ -483,6 +483,31 @@ fn nobody_is_caught_for_good_in_the_fold_of_a_gully() {
         p.distance(Pos::new(0, p.y, 0))
     });
     assert!(farthest.max().unwrap() > 3000);
+}
+
+/// Land that rises 1119 in 1000 to the north and a little to the east, as below a crag.
+struct Crag;
+impl Ground for Crag {
+    fn height(&self, x: i32, z: i32) -> i32 {
+        (i64::from(z) * 1119 / 1000 + i64::from(x) / 7) as i32
+    }
+    fn inside(&self, _: i32, _: i32) -> bool {
+        true
+    }
+}
+
+/// Who slid down against a tree can't go on, nor up or aside over the steep land: a jump brings them round it.
+#[test]
+fn a_tree_on_a_steep_slope_holds_nobody() {
+    let tree = List(vec![Box3 { low: Pos::new(-400, -3000, -900), high: Pos::new(400, 6000, -300) }]);
+    let farthest = (0..16u16).map(|i| {
+        let mut one = One::at(0, 0, 0);
+        one.go(Input { turn: i * 4096, jump: true, sprint: true, ..NORTH }, 180, &Crag, &tree).z
+    });
+    assert!(farthest.min().unwrap() < -3000);
+    // Without anything in the way nobody jumps up a slope this steep.
+    let mut one = One::at(0, 0, 0);
+    assert_eq!(one.go(Input { jump: true, sprint: true, ..NORTH }, 180, &Crag, &()), Pos::new(0, 0, 0));
 }
 
 /// Marsh on level ground, deep enough to sink in.

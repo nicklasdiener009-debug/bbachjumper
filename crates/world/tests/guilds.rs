@@ -50,6 +50,7 @@ fn the_first_guild_is_free_and_changing_costs_its_price() {
 fn a_machine_takes_the_craft_of_who_builds_or_tunes_it() {
     let mut content = easy_content(true);
     content.balance.insert("raise_by_hand".into(), 1);
+    content.balance.insert("tools_needed".into(), 0);
     let mut g = Game::new(content);
     second_stage(&mut g);
     let bea = g.join("Bea", 0);

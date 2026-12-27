@@ -1,18 +1,20 @@
 //! A server connection: sends wishes, takes in news, and comes back by itself when the
 //! line breaks.
 
+use crate::apprentices::Shown;
 use crate::doings::Doings;
 use crate::fights::{at_rest, Fights, Health};
 use crate::floating::Drift;
 use crate::mirror::Mirror;
 use crate::times::Times;
 use crate::view::{
-    AlarmKind, Animal, Cart, Note, Other, Outline, Parcel, Party, RoundNews, State, TeamMap, Vehicle, View,
+    AlarmKind, Animal, Cart, Note, Other, Outline, Parcel, Party, Rockfall, RoundNews, State, TeamMap, Vehicle, View,
 };
 use crate::voices::VoicePiece;
 use crate::walker::{fade, offset, Limp, Riding, Walker};
+use crate::Client;
 use ff_animals::{Gait, Rules};
-use ff_api::{Box3, EntityId, Ground, PlayerCommand, PlayerId, SiteId, Stack, TeamId};
+use ff_api::{ApprenticeDoes, Box3, EntityId, Ground, PlayerCommand, PlayerId, SiteId, Stack, TeamId};
 use ff_base::{Pos, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_building::{Built, Shape};
 use ff_combat::Fighter;
@@ -725,6 +727,12 @@ impl Online {
                         ff_api::Event::Raised { entity, sign: ff_api::RaiseSign::Heaved { help, .. }, .. } => {
                             view.heaved = Some((entity, help));
                         }
+                        ff_api::Event::Falls { pos: top, to, rocks: true, seconds } => {
+                            let begins = self.moment().0 + u64::from(seconds) * TICKS_PER_SECOND;
+                            // long after they came to rest nobody sees them any more
+                            view.rockfalls.retain(|r| r.top != top && r.begins + 120 * TICKS_PER_SECOND > begins);
+                            view.rockfalls.push(Rockfall { top, to, begins });
+                        }
                         ff_api::Event::SkillUsed { by, skill, pos, rest } if view.player == Some(by) => {
                             view.skill_used(skill, pos, rest);
                         }
@@ -956,6 +964,20 @@ impl Online {
                 view.dams = dams.into_iter().map(|d| (d.dam, d)).collect();
                 view.wheels = wheels.into_iter().map(|w| (w.wheel, w)).collect();
             }
+            ServerMessage::Apprentices { list } => {
+                let (tick, mut before) = (self.moment().0, std::mem::take(&mut view.apprentices));
+                for a in list {
+                    if !view.in_the_world(a.from) || !view.in_the_world(a.to) {
+                        return self.impossible(view);
+                    }
+                    let gathers = matches!(a.does, ApprenticeDoes::Gathers { .. });
+                    // At home it looks away from the frame of its stand, which is in the north of it.
+                    let home = view.stands_at(a.stand).filter(|(pos, _)| *pos == a.to);
+                    let ahead = home.map(|(pos, turn)| pos.plus(Pos::new(0, 0, -1000).quarter_turns(turn)));
+                    let at = gathers.then(|| Client::vein_beside(&view.land, a.to)).flatten().or(ahead);
+                    view.apprentices.insert(a.stand, Shown::next(before.remove(&a.stand), a, tick, at));
+                }
+            }
             ServerMessage::Noises { list } => view.noises = list,
             ServerMessage::Game { step, list } => {
                 // It doesn't wait for the others and can be here before `Welcome`.
@@ -1094,6 +1116,7 @@ impl Online {
         view.overview = None;
         view.dams.clear();
         view.wheels.clear();
+        view.apprentices.clear();
         view.noises.clear();
         view.finds.clear();
         view.searched.clear();

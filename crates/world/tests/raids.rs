@@ -839,6 +839,30 @@ mod here {
         g.assert_balanced();
     }
 
+    /// Once its team is signed up, an apprentice carries nothing out of a chest any more, so nothing hides from
+    /// raiders in an apron.
+    #[test]
+    fn an_apprentice_hides_nothing_from_raiders() {
+        let (mut g, all) = at_war_on(&[("Eve", 1)], |_| {}, |_| {});
+        g.conjure(&["timber_frame", "steel_bar", "gear_pair", "bronze_bearing", "plank", "nail", "iron_strap", "peg"]);
+        let a = g.pos();
+        let stand = g.place("apprentice_stand", a.x + 3000, a.z + 3000, 0);
+        let chest = g.place("chest", a.x, a.z + 3000, 0);
+        g.conjure(&["plank"]);
+        let item = g.item("plank");
+        g.act(PlayerCommand::Put { entity: chest, item, amount: 40 });
+        g.act(PlayerCommand::Teach { stand, on: true });
+        g.act(PlayerCommand::Take { entity: chest, item, amount: 10 });
+        g.act(PlayerCommand::Teach { stand, on: false });
+        hour_ahead(&mut g);
+        sign_up(&mut g, all[0]).unwrap();
+        g.act(PlayerCommand::Wind { stand, spring: false });
+        assert!(g.w.raids().parts_locked(TeamId(0)));
+        seconds(&mut g, 20);
+        assert_eq!(g.inside(chest, "plank"), 30);
+        assert_eq!(g.w.apprentice_views()[0].does, ApprenticeDoes::Hides {});
+    }
+
     /// A broken Mill Dam holds nothing until it stands again, and both teams hear of it. While its team is raided
     /// it can be opened but not closed further.
     #[test]
@@ -1072,6 +1096,53 @@ mod here {
         seconds(&mut g, 2);
         // Five of the thirty were Eve's own.
         assert_eq!(signs(&g, ada), [(SignedOn::Bag { player: ada }, 5, 1)]);
+        g.assert_balanced();
+    }
+
+    /// Nobody gets rid of a sign by letting an apprentice carry the goods from one chest to another.
+    #[test]
+    fn an_apprentice_carries_the_signs_along() {
+        let (mut g, all) = at_war(&[("Eve", 1)]);
+        let (ada, eve) = (all[0], all[1]);
+        let (hers, eves) = (chest_with(&mut g, ada, 0, 60), chest_with(&mut g, eve, 1, 0));
+        let (b, item) = (home(&g, 1), g.item("plank"));
+        begin(&mut g, &all);
+        robbed(&mut g, eve, 0, hers, 40);
+        seconds(&mut g, 700);
+        assert!(!g.w.raids().parts_locked(TeamId(1)));
+        as_player(&mut g, eve, |g| {
+            g.conjure(&[
+                "timber_frame",
+                "steel_bar",
+                "gear_pair",
+                "bronze_bearing",
+                "nail",
+                "iron_strap",
+                "peg",
+                "plank",
+            ]);
+            let other = g.place("chest", b.x + 3000, b.z - 2000, 0);
+            let stand = g.place("apprentice_stand", b.x + 4000, b.z + 3000, 0);
+            g.act(PlayerCommand::Put { entity: eves, item, amount: g.has("plank") });
+            assert_eq!(signs(g, eve), [(SignedOn::Thing { entity: eves }, 40, 0)]);
+            let all = g.inside(eves, "plank");
+            g.act(PlayerCommand::Teach { stand, on: true });
+            g.act(PlayerCommand::Take { entity: eves, item, amount: all });
+            g.act(PlayerCommand::Put { entity: other, item, amount: all });
+            g.act(PlayerCommand::Teach { stand, on: false });
+            g.act(PlayerCommand::Take { entity: other, item, amount: all });
+            g.act(PlayerCommand::Put { entity: eves, item, amount: all });
+            assert_eq!(signs(g, eve), [(SignedOn::Thing { entity: eves }, 40, 0)]);
+            g.act(PlayerCommand::Wind { stand, spring: false });
+            let mut carried = false;
+            for _ in 0..60 {
+                seconds(g, 1);
+                carried |= signs(g, eve) == [(SignedOn::Thing { entity: stand }, 40, 0)];
+                g.w = loaded(&g.w, &g.w.sections()).unwrap();
+            }
+            assert!(carried, "in its apron");
+            assert_eq!(signs(g, eve), [(SignedOn::Thing { entity: other }, 40, 0)]);
+        });
         g.assert_balanced();
     }
 

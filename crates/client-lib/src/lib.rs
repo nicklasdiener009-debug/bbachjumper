@@ -19,6 +19,7 @@ mod news;
 mod prepare;
 mod raid;
 mod real;
+mod rocks;
 mod router;
 mod shelf;
 mod signals;

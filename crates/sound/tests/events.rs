@@ -18,7 +18,7 @@ const SOURCES: [&str; 8] = [
 ];
 
 /// Enums in those files that say how something is, or only wrap another, not that something happens.
-const NOT_EVENTS: [&str; 12] = [
+const NOT_EVENTS: [&str; 13] = [
     "Command",
     "Audience",
     "BuildKind",
@@ -31,6 +31,7 @@ const NOT_EVENTS: [&str; 12] = [
     "Signal",
     "Stopped",
     "Begins",
+    "ApprenticeDoes",
 ];
 
 /// The public enums of a source file with the names of their variants; also those inside

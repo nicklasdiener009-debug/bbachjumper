@@ -12,13 +12,17 @@ Delivery made in 2 hours: 3 Joiner's Bench, 2 Shaping Bench, 1 Smelting Hearth, 
 
 ### Start First Camp
 
-Welcome. Pick up ore and wood near the camp and make your first parts by hand. Open a recipe to see what it needs.
+You start with bare hands. Break sticks off a tree and knock loose stones off a rock, then make an axe and a pickaxe of them. An axe fells trees, a pickaxe breaks stone and ore, and from there on you build.
 
-1. Gather oak logs and iron ore.
-2. Make planks and iron bars by hand.
+1. Gather sticks and loose stones, and make a Stone Axe and a Stone Pickaxe.
+2. Fell trees and break ore, and make planks and iron bars of them by hand.
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
+| Stick (also by hand) | Shaping Bench | 15 Oak Log | 90 Stick |
+| Loose Stone (also by hand) | Shaping Bench | 15 Limestone | 60 Loose Stone |
+| Stone Axe (also by hand) | Joiner's Bench | 50 Stick, 50 Loose Stone | 10 Stone Axe |
+| Stone Pickaxe (also by hand) | Joiner's Bench | 50 Stick, 80 Loose Stone | 10 Stone Pickaxe |
 | Iron Bar (also by hand) | Smelting Hearth | 45 Iron Ore | 30 Iron Bar |
 | Plank (also by hand) | Shaping Bench | 30 Oak Log | 45 Plank |
 | Timber Beam (also by hand) | Shaping Bench | 30 Oak Log | 20 Timber Beam |
@@ -70,6 +74,8 @@ A machine works for you as long as it has turning force. A horse mill gives that
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
 | Forged Nail (also by hand) | Shaping Bench | 10 Iron Bar | 60 Forged Nail |
+| Iron Woodaxe (also by hand) | Joiner's Bench | 30 Iron Bar, 10 Plank | 5 Iron Woodaxe |
+| Iron Pickaxe (also by hand) | Joiner's Bench | 40 Iron Bar, 10 Plank | 5 Iron Pickaxe |
 
 ### 1.2 The First Field
 
@@ -467,6 +473,8 @@ Steel belts carry far more than your old ones. That makes it a good moment to re
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
+| Steel Woodaxe (also by hand) | Joiner's Bench | 18 Steel Bar, 6 Timber Beam | 3 Steel Woodaxe |
+| Steel Pickaxe (also by hand) | Joiner's Bench | 24 Steel Bar, 6 Timber Beam | 3 Steel Pickaxe |
 | Steel Plate | Trip Mill | 30 Steel Bar | 22.5 Steel Plate |
 | Steel Rod Shaft | Shaping Bench | 20 Steel Bar | 20 Steel Rod Shaft |
 | Cut Gear | Shaping Bench | 15 Steel Bar | 22.5 Cut Gear |
@@ -657,6 +665,7 @@ Bigger machines have a second slot, for gears. Think about the place. By a river
 - **Costs:** 180 Meshed Gear Pair, 150 Bronze Bearing, 90 Leather Belting
 - **To pay in 20 minutes:** 2 Shaping Bench, 2 Crucible Furnace, 2 Joiner's Bench, 1 Draught Kiln, 1 Smelting Hearth, 1 Boiling Vat, 1 Trip Mill (121 kW)
 - **Machine, Grand Workshop:** built from 20 Meshed Gear Pair, 20 Braced Frame, 20 Steel Plate, 10 Woven Belting; uses 42 kW
+- **To build, Clockwork Apprentice:** 10 Pegged Frame, 10 Steel Bar, 6 Meshed Gear Pair, 2 Bronze Bearing; 300 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|

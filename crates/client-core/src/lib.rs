@@ -9,6 +9,7 @@
 //! and to film. Its walking, building and machines are the real ones; its bag never gets
 //! empty and nothing is locked.
 
+mod apprentices;
 #[doc(hidden)]
 pub mod c;
 mod catalogue;
@@ -46,10 +47,10 @@ pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Run, Section, Setting, Unread,
 };
 pub use ff_protocol::{
-    Begins, BodyNews, BuiltAt, CallSeen, DamSeen, DamTouch, Delivery, Doing, FactoryOverview, FindSeen, MarkSeen,
-    MarketGood, MarketNews, Mate, Moving, Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, RaidTaker, SignSeen,
-    SignSold, SpiderSeen, Stopped, SwordDoing, TallSeen, TeamNews, TeamShare, VillageNews, WallStoreSeen, WheelSeen,
-    BUILT_SQUARE_M,
+    ApprenticeSeen, Begins, BodyNews, BuiltAt, CallSeen, DamSeen, DamTouch, Delivery, Doing, FactoryOverview, FindSeen,
+    MarkSeen, MarketGood, MarketNews, Mate, Moving, Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, RaidTaker,
+    SignSeen, SignSold, SpiderSeen, Stopped, SwordDoing, TallSeen, TeamNews, TeamShare, VillageNews, WallStoreSeen,
+    WheelSeen, BUILT_SQUARE_M,
 };
 pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
@@ -57,8 +58,8 @@ pub use gathers::Gathers;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore};
 pub use view::{
-    Alarm, AlarmKind, Animal, Cart, Happened, Me, Note, Other, Outline, Parcel, Party, Point, RoundNews, Said, State,
-    TeamMap, Vehicle, POINT_US,
+    Alarm, AlarmKind, Animal, Cart, Happened, Me, Note, Other, Outline, Parcel, Party, Point, Rockfall, RoundNews,
+    Said, State, TeamMap, Vehicle, POINT_US,
 };
 pub use voices::{Speaker, VoicePiece};
 
@@ -411,6 +412,11 @@ impl Client {
     /// One that is near when it comes in falls just now.
     pub fn fallen(&self) -> &BTreeMap<(i32, i32, i32), u8> {
         &self.view.fallen
+    }
+
+    /// Rocks that come down near by, or lie there since a moment ago.
+    pub fn rockfalls(&self) -> &[Rockfall] {
+        &self.view.rockfalls
     }
 
     /// Where the chests of the big map stand that are empty, near the player.
@@ -969,6 +975,13 @@ impl Client {
     pub fn dam_most(&self) -> u8 {
         self.view.dam_most()
     }
+    /// The clockwork apprentice of this stand.
+    pub fn apprentice(&self, stand: EntityId) -> Option<&ApprenticeSeen> {
+        self.view.apprentices.get(&stand).map(|a| &a.now)
+    }
+    pub fn is_apprentice_stand(&self, entity: EntityId) -> bool {
+        self.view.is_apprentice_stand(entity)
+    }
     /// Whether this is a Mill Dam.
     pub fn is_dam(&self, entity: EntityId) -> bool {
         self.view.is_dam(entity)
@@ -1489,5 +1502,6 @@ impl Client {
     }
 }
 
+pub use apprentices::{Walking, APPRENTICES};
 /// Which machines are yards, and for which vehicles.
 pub use ff_animals::carts;

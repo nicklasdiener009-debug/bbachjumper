@@ -135,3 +135,16 @@ cost about 0.2 ms in the ticks with a step. A clutch with a rank is only opened 
 a player closes it. When a rope is cut the switch stays as it was, and a watcher or gate without an input is off. Watched
 belts may be replaced or split: the new belt is watched on. Not there: ropes are not drawn in the world and not part of a
 blueprint, and a watcher counts nothing, it only says full, empty, carries or works.
+
+**2026-12-27. The clockwork apprentice.** It fills the time between work by hand and belts: a player shows it one round
+with their own hands (walk, take, put, chop, mine, craft), and it repeats exactly that, with real goods out of real
+chests. No list of orders and no screen: whoever can do the work can teach it. It never makes anything out of nothing and
+never does what its teacher could not. A belt stays better: it walks at 1.8 m a second, gathers a piece in 3 seconds,
+crafts at half the speed of hands, carries six stacks, has to be wound (5 minutes by hand, an hour with a Winding
+Spring), and a team has at most four. What it lacks it waits for, shakes its head and says so to whoever looks at its
+stand. It hides during a raid, so it neither feeds nor carries off anything then. Its way is the one its teacher walked, so it needs no
+search for a path; if something is built across it, it stops and says so. Other teams see it work, but not what it waits
+for or how long it still runs. After the review: from
+signing up for a raid on it takes nothing out of a chest, or an apron would be a safe hiding place; what only a player's own
+skill lets them make it doesn't learn; a tree gives it only what is left of the tree; and signs on stolen goods stay on them
+in its apron.

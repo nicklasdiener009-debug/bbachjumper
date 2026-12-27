@@ -1,6 +1,12 @@
 # Standard recipes. Format: item_id | Name | machine seconds | inputs | outputs
 # "= Name" lines add an item that only exists as a by-product. ~ before a name marks a liquid.
 ## stage 1
+stick | Stick | shaping_bench 4 | 1 oak_log | 6 stick
+loose_stone | Loose Stone | shaping_bench 4 | 1 limestone | 4 loose_stone
+stone_axe | Stone Axe | joiner_bench 6 | 5 stick, 5 loose_stone | 1 stone_axe
+stone_pick | Stone Pickaxe | joiner_bench 6 | 5 stick, 8 loose_stone | 1 stone_pick
+iron_axe | Iron Woodaxe | joiner_bench 12 | 6 iron_bar, 2 plank | 1 iron_axe
+iron_pick | Iron Pickaxe | joiner_bench 12 | 8 iron_bar, 2 plank | 1 iron_pick
 arrow | Arrow | joiner_bench 4 | 1 plank, 2 nail | 4 arrow
 padded_cap | Padded Cap | weaving_shed 8 | 2 linen_cloth, 2 linen_thread | 1 padded_cap
 padded_jack | Padded Jack | weaving_shed 16 | 5 linen_cloth, 4 linen_thread | 1 padded_jack
@@ -77,6 +83,8 @@ pig_iron | Pig Iron | crucible 8 | 6 iron_ore, 2 coke, 1 limestone | 5 pig_iron,
 = slag | Furnace Slag
 slag_block | Slag Block | crucible 8 | 6 slag, 2 clay | 5 slag_block
 steel_bar | Steel Bar | crucible 8 | 4 pig_iron, 2 charcoal | 3 steel_bar
+steel_axe | Steel Woodaxe | joiner_bench 20 | 6 steel_bar, 2 timber_beam | 1 steel_axe
+steel_pick | Steel Pickaxe | joiner_bench 20 | 8 steel_bar, 2 timber_beam | 1 steel_pick
 steel_plate | Steel Plate | mill 8 | 4 steel_bar | 3 steel_plate
 steel_shaft | Steel Rod Shaft | shaping_bench 6 | 2 steel_bar | 2 steel_shaft
 cut_gear | Cut Gear | shaping_bench 8 | 2 steel_bar | 3 cut_gear

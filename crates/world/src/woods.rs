@@ -63,7 +63,12 @@ impl Woods {
         Cleared { map, felled: &self.felled }
     }
 
-    fn set(&mut self, foot: Foot, hurt: Option<Hurt>) {
+    /// Whether this one is down, and comes back at just this step.
+    pub fn went_down(&self, foot: &Foot, back: u64) -> bool {
+        self.hurt.get(foot).is_some_and(|h| h.down && h.back == back)
+    }
+
+    pub fn set(&mut self, foot: Foot, hurt: Option<Hurt>) {
         let down = hurt.is_some_and(|h| h.down);
         let changed = if down { self.felled.insert(foot) } else { self.felled.remove(&foot) };
         self.changes += u64::from(changed);
@@ -115,6 +120,31 @@ impl World {
         }
     }
 
+    /// The tree this player chops at.
+    pub(crate) fn chopping_at(&self, player: PlayerId) -> Option<Pos> {
+        self.woods.at.get(&player).map(|&(x, y, z)| Pos::new(x, y, z))
+    }
+
+    /// So many pieces of this are left of the tree with this foot.
+    pub(crate) fn left_of(&self, at: Pos, item: ItemId) -> u32 {
+        let Some((_, pieces)) = self.to_fell(at).filter(|(gives, _)| *gives == item) else { return 0 };
+        let taken = self.woods.hurt.get(&(at.x, at.y, at.z)).map_or(0, |h| h.taken);
+        pieces.saturating_sub(taken).into()
+    }
+
+    /// Something that is no player takes so many pieces of this tree, which falls with the last. It gives no more.
+    pub(crate) fn cuts(&mut self, at: Pos, from: Pos, by: PlayerId, amount: u32) {
+        let Some((_, pieces)) = self.to_fell(at) else { return };
+        let foot = (at.x, at.y, at.z);
+        let had = self.woods.hurt.get(&foot).map_or(0, |h| h.taken);
+        let taken = had.saturating_add(u16::try_from(amount).unwrap_or(u16::MAX));
+        let turn = (towards(from, at) >> 8) as u8;
+        self.woods.set(foot, Some(Hurt { taken, down: taken >= pieces, turn, back: self.back_at() }));
+        if taken >= pieces {
+            self.events.push((Audience::Place { pos: at }, Event::Felled { by, pos: at, turn }));
+        }
+    }
+
     /// Somebody has gathered a piece. If it came from a tree, that has one less, and falls with the last.
     pub(crate) fn chopped(&mut self, player: PlayerId, item: ItemId) {
         let Some(&foot) = self.woods.at.get(&player) else { return };
@@ -133,11 +163,7 @@ impl World {
         if taken < pieces {
             return;
         }
-        let there: Vec<PlayerId> = self.woods.at.iter().filter(|(_, f)| **f == foot).map(|(p, _)| *p).collect();
-        for one in there {
-            self.players.stop_mining(one);
-            self.woods.at.remove(&one);
-        }
+        self.stop_chopping(foot);
         self.events.push((Audience::Place { pos: at }, Event::Felled { by: player, pos: at, turn }));
         let more = u64::from(pieces) * self.number("felled_bonus_pct", 50) / 100;
         let content = Arc::clone(&self.content);
@@ -151,7 +177,16 @@ impl World {
         }
     }
 
-    fn back_at(&self) -> u64 {
+    /// Nobody goes on at what is down.
+    pub(crate) fn stop_chopping(&mut self, foot: Foot) {
+        let there: Vec<PlayerId> = self.woods.at.iter().filter(|(_, f)| **f == foot).map(|(p, _)| *p).collect();
+        for one in there {
+            self.players.stop_mining(one);
+            self.woods.at.remove(&one);
+        }
+    }
+
+    pub(crate) fn back_at(&self) -> u64 {
         self.step + self.number("felled_back_minutes", 90) * 60 * STEPS_PER_SECOND
     }
 

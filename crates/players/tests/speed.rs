@@ -33,7 +33,7 @@ fn forty_players_under_a_millisecond() {
             }
         }
         let start = Instant::now();
-        p.step(&c, &BTreeMap::new(), &hills, &town, &|_, _| 100);
+        p.step(&c, &BTreeMap::new(), &hills, &town, &|_, _, _| 100);
         times.push(start.elapsed().as_nanos() as u64 / 1000);
     }
     times.sort_unstable();

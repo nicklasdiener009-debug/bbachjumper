@@ -4,7 +4,8 @@
 use crate::glance::{place_at, place_of_any as place};
 use crate::real::no_raids;
 use ff_api::{
-    DamSign, Event, HoundSign, PlayerId, RaidSide, SignedOn, SpiderEnd, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS,
+    ApprenticeSign, DamSign, Event, HoundSign, PlayerId, RaidSide, SignedOn, SpiderEnd, TeamId, VeinSign, BASE_GUARDS,
+    BEASTS, STRAYS,
 };
 use ff_client_core::Client;
 use ff_content::ItemId;
@@ -167,6 +168,17 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             (_, 0) => "flood_higher",
             (_, _) => "flood_higher_soon",
         }}),
+        // Only for who is in the way: the others hear it.
+        Event::Falls { pos, to, rocks, seconds: 1.. } => {
+            let me = client.me().pos;
+            let (near, middle) = (u64::from(*rocks) * 25_000 + 12_000, [pos.x.midpoint(to.x), pos.z.midpoint(to.z)]);
+            let flat = |x: i32, z: i32| ff_base::Pos::new(x, me.y, z);
+            let long = flat(pos.x, pos.z).distance(flat(to.x, to.z)) / 2;
+            if !me.within(flat(middle[0], middle[1]), long + near) {
+                return None;
+            }
+            json!({"what": if *rocks { "rocks_soon" } else { "tree_soon" }})
+        }
         Event::Ranked { branch, rank } => {
             json!({"what": format!("ranked_{}", ff_content::BRANCHES.get(usize::from(*branch))?), "n": rank})
         }
@@ -194,6 +206,14 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
                 _ => 0,
             };
             json!({"what": what, "name": team.to_string(), "n": n, "at": place(client, *dam)})
+        }
+        Event::Apprentice { stand, sign } => {
+            let (what, n) = match sign {
+                ApprenticeSign::Learned { legs } => ("apprentice_learned", *legs),
+                ApprenticeSign::LostSight {} => ("apprentice_lost", 0),
+                ApprenticeSign::RunDown {} => ("apprentice_down", 0),
+            };
+            json!({"what": what, "n": n, "at": place(client, *stand)})
         }
         Event::Vein { sign, .. } => match sign {
             VeinSign::Lit {} => json!({"what": "vein_lit"}),

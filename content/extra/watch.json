@@ -118,6 +118,88 @@
   ]
  },
  "recipes": {
+  "stick": {
+   "machines": [
+    "shaping_bench"
+   ],
+   "motion": "cut",
+   "line": "A log is split along its grain, again and again, until only straight sticks are left.",
+   "in": [
+    "oak_log"
+   ],
+   "out": [
+    "stick"
+   ]
+  },
+  "loose_stone": {
+   "machines": [
+    "shaping_bench"
+   ],
+   "motion": "hammer",
+   "line": "A hammer drops on a block and it bursts into fist-sized stones.",
+   "in": [
+    "limestone"
+   ],
+   "out": [
+    "loose_stone"
+   ]
+  },
+  "stone_axe": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "A split stone is set into a forked stick and bound tight.",
+   "in": [
+    "stick",
+    "loose_stone"
+   ],
+   "out": [
+    "stone_axe"
+   ]
+  },
+  "stone_pick": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "A long pointed stone is laid across a stick and bound tight.",
+   "in": [
+    "stick",
+    "loose_stone"
+   ],
+   "out": [
+    "stone_pick"
+   ]
+  },
+  "iron_axe": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Bars are beaten into a broad blade, and a wooden handle is driven through its eye.",
+   "in": [
+    "iron_bar",
+    "plank"
+   ],
+   "out": [
+    "iron_axe"
+   ]
+  },
+  "iron_pick": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Bars are drawn out to two points, and a wooden handle is driven through the middle.",
+   "in": [
+    "iron_bar",
+    "plank"
+   ],
+   "out": [
+    "iron_pick"
+   ]
+  },
   "arrow": {
    "machines": [
     "joiner_bench"
@@ -1248,6 +1330,34 @@
    ],
    "out": [
     "steel_bar"
+   ]
+  },
+  "steel_axe": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Steel is beaten into a thin wide blade, ground bright and set on its handle.",
+   "in": [
+    "steel_bar",
+    "timber_beam"
+   ],
+   "out": [
+    "steel_axe"
+   ]
+  },
+  "steel_pick": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Steel is drawn out to two hard points and wedged onto its handle.",
+   "in": [
+    "steel_bar",
+    "timber_beam"
+   ],
+   "out": [
+    "steel_pick"
    ]
   },
   "steel_plate": {
