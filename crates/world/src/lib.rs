@@ -33,6 +33,7 @@ mod defences;
 mod falls;
 mod fights;
 mod finds;
+mod fires;
 mod floods;
 mod folk;
 mod gear;
@@ -169,6 +170,7 @@ pub struct World {
     /// How loud each site is, and what its team has been told of it.
     noises: noise::Noises,
     apprentices: apprentice::Apprentices,
+    fires: fires::Fires,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
@@ -297,6 +299,7 @@ impl World {
             waters: Default::default(),
             noises: Default::default(),
             apprentices: Default::default(),
+            fires: Default::default(),
             balance: BTreeMap::new(),
             left: BTreeMap::new(),
             events: vec![],
@@ -374,6 +377,7 @@ impl World {
         }
         self.tick_woods();
         self.things_fall();
+        self.grass_burns();
         self.fight();
         self.tend();
         if let Some(before) = before {

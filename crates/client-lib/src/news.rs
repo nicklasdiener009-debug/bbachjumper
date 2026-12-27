@@ -157,6 +157,8 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             }
             json!({"what": if *rocks { "rocks_soon" } else { "tree_soon" }})
         }
+        Event::GrassFire { pos } if client.me().pos.within(*pos, 60_000) => json!({"what": "grass_fire"}),
+        Event::GrassFire { .. } => return None,
         Event::Ranked { branch, rank } => {
             json!({"what": format!("ranked_{}", ff_content::BRANCHES.get(usize::from(*branch))?), "n": rank})
         }

@@ -54,6 +54,8 @@ pub(super) struct Alive {
     /// When the heart beats next, and when somebody rummages on.
     beat: f64,
     rummage: f64,
+    /// When the burning grass is heard next.
+    flames: f64,
     game: BTreeMap<u16, Game>,
     /// Where arrows ended just now.
     ends: Vec<(f64, Place)>,
@@ -128,6 +130,7 @@ impl Listening {
         self.game(client);
         self.clocks(client);
         self.thunder(client);
+        self.grass(client);
         self.words(client);
         self.reaching(client);
         self.clapping(client);
@@ -141,6 +144,21 @@ impl Listening {
         if client.searching().is_some() && self.now >= self.alive.rummage {
             self.play("rummage", None, 1.0);
             self.alive.rummage = self.now + RUMMAGE_EVERY;
+        }
+    }
+
+    /// The nearest square of burning grass crackles.
+    fn grass(&mut self, client: &Client) {
+        if self.now < self.alive.flames {
+            return;
+        }
+        let (tick, me) = (client.moment().0, client.me().pos);
+        let middle = |n: i32| n * ff_api::BURN_MM + ff_api::BURN_MM / 2;
+        let burning = client.burnt().iter().filter(|(_, ends)| **ends > tick);
+        let near = burning.map(|((x, z), _)| client.land().land().on_ground(middle(*x), middle(*z)));
+        if let Some(at) = near.min_by_key(|p| p.distance(me)) {
+            self.play("grass_burns", Some(metres(&at)), 1.0);
+            self.alive.flames = self.now + 2.2;
         }
     }
 

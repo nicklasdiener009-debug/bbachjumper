@@ -177,6 +177,17 @@ typedef struct FfFallen {
  * again. */
 size_t ff_fallen(FfClient *client, FfFallen *list, size_t room);
 
+/* A square of grass, 8 m wide, that burns or is burnt: its middle on the land, how high the flames are from 0 to 1, and
+ * how black the ground is from 0 to 1. */
+typedef struct FfBurnt {
+    FfPos at;
+    float heat, black;
+} FfBurnt;
+
+/* Those near the player at the moment that is drawn, at most 400 m off, in rising order of x, then z: puts at most
+ * `room` into `list` and returns how many there are. */
+size_t ff_burnt(FfClient *client, FfBurnt *list, size_t room);
+
 /* A rock of a rockfall, at the moment that is drawn: its middle, which way it rolls in parts of a turn, 0 north and
  * 0.25 east, how far it has turned over that way in parts of a turn, how large it is across in metres, and how fast it
  * goes in metres a second: 0 when it lies. */

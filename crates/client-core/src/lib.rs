@@ -398,6 +398,12 @@ impl Client {
         &self.view.rockfalls
     }
 
+    /// Grass near by that burns or is burnt: squares of 8 m, by their number east and north, and the tick at which
+    /// each goes out or went out.
+    pub fn burnt(&self) -> &BTreeMap<(i32, i32), u64> {
+        &self.view.burnt
+    }
+
     /// Where the chests of the big map stand that are empty, near the player.
     pub fn empty_chests(&self) -> &[Pos] {
         &self.view.empty_chests

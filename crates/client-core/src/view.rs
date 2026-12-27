@@ -464,6 +464,8 @@ pub struct View {
     pub felled: Felled,
     /// Rocks that come down near by, or lie there since a moment ago.
     pub rockfalls: Vec<Rockfall>,
+    /// Grass that burns or is burnt near by, by the number of the square of 8 m: the tick at which it goes out.
+    pub burnt: BTreeMap<(i32, i32), u64>,
     /// What the wall stores of the own team feed and guard.
     pub wall_stores: Vec<WallStoreSeen>,
     /// What lies in the cellars of the own team, by the floor above. Of others nobody is told.
@@ -565,6 +567,7 @@ impl View {
             round: None,
             empty_chests: Vec::new(),
             fallen: BTreeMap::new(),
+            burnt: BTreeMap::new(),
             rockfalls: vec![],
             felled: Felled::new(),
             wall_stores: Vec::new(),
@@ -639,6 +642,7 @@ impl View {
     pub fn stand_again(&mut self) {
         self.fallen.clear();
         self.rockfalls.clear();
+        self.burnt.clear();
         self.felled.clear();
     }
 

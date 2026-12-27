@@ -835,6 +835,18 @@ impl Online {
                     view.felled.insert((f.at.x, f.at.y, f.at.z));
                 }
             }
+            ServerMessage::Burnt { list } => {
+                let now = self.moment().0;
+                let before = std::mem::take(&mut view.burnt);
+                let new = list.into_iter().map(|b| {
+                    let ends = now + u64::from(b.left) * TICKS_PER_SECOND;
+                    // told again each second: a flame doesn't jump by the time a message takes
+                    let same = before.get(&(b.x, b.z)).filter(|e| e.abs_diff(ends) <= 2 * TICKS_PER_SECOND);
+                    let old = before.get(&(b.x, b.z)).filter(|e| b.left == 0 && **e <= now);
+                    ((b.x, b.z), *same.or(old).unwrap_or(&ends))
+                });
+                view.burnt = new.collect();
+            }
             ServerMessage::WallStores { list } => view.wall_stores = list,
             ServerMessage::Hidden { cellars, wound } => {
                 view.cellars = cellars.into_iter().collect();

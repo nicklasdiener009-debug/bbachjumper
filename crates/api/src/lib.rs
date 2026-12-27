@@ -38,6 +38,8 @@ pub const BASE_GUARDS: u32 = 3 << 30;
 pub const STRAYS: u32 = 5 << 29;
 /// A clockwork spider is told of as a body with this number plus its own. They end where the guards of an expedition begin.
 pub const SPIDERS: u32 = 3 << 29;
+/// Grass burns in squares of this size.
+pub const BURN_MM: i32 = 8_000;
 /// Who struck or came, when it was a wild beast: this plus its kind (1 a boar, 3 a wolf).
 pub const BEASTS: u32 = 1 << 30;
 
@@ -501,7 +503,7 @@ mod tests {
             (Event::CallAnswered { kind: 1, team: TeamId(3) }, &[82, 1, 3]),
             (Event::CallOver { kind: 1 }, &[83, 1]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (113, 117), (119, 124), (126, 128), (130, 130)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (113, 117), (119, 124), (126, 128), (130, 131)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);

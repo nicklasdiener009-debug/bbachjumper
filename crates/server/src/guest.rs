@@ -14,14 +14,14 @@ use ff_building::Built;
 use ff_content::ItemId;
 use ff_players::Player;
 use ff_protocol::{
-    Answer, Answered, ApprenticeSeen, Body, BodyNews, CallSeen, CartSeen, ClockNews, DamSeen, DamTouch, Delivery,
-    DriftSeen, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate,
-    Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody,
+    Answer, Answered, ApprenticeSeen, Body, BodyNews, BurntSeen, CallSeen, CartSeen, ClockNews, DamSeen, DamTouch,
+    Delivery, DriftSeen, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood, MarketNews,
+    Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody,
     ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, RaidTaker, Ride, RouteSeen,
     ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TeamNews, TeamShare, VillageGood, VillageNews, WallStoreSeen,
-    WheelSeen, BUILT_SQUARE_M, FALLEN_MM, MOST_APPRENTICES, MOST_BUILT_SQUARES, MOST_CELLARS, MOST_CHESTS, MOST_DAMS,
-    MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES, MOST_TOUCHES,
-    MOST_WHEELS, MOST_WOUND,
+    WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM, MOST_APPRENTICES, MOST_BUILT_SQUARES, MOST_BURNT, MOST_CELLARS,
+    MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES,
+    MOST_TOUCHES, MOST_WHEELS, MOST_WOUND,
 };
 use ff_world::{ApprenticeView, Spider, Touch, World};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -236,6 +236,7 @@ pub struct Guest {
     /// Where the empty chests near by stand, as last told.
     empty_chests: Vec<Pos>,
     fallen: FallenTold,
+    burnt: BurntTold,
     /// The wall stores of the team and its last raid hour, as last told.
     wall_stores: Vec<WallStoreSeen>,
     raid_report: Option<RaidReport>,
@@ -440,6 +441,32 @@ impl FallenTold {
     }
 }
 
+/// What a player was told of burning grass.
+#[derive(Default)]
+struct BurntTold {
+    /// The square of the land they were in then, and `World::burnt_changes`.
+    at: Option<(i32, i32, u64)>,
+    any: bool,
+}
+
+impl BurntTold {
+    fn news(&mut self, world: &World, me: Pos) -> Option<ServerMessage> {
+        let [x, z] = [me.x, me.z].map(|v| v.div_euclid(FallenTold::SQUARE_MM));
+        let now = Some((x, z, world.burnt_changes()));
+        if self.at == now {
+            return None;
+        }
+        self.at = now;
+        let seen = world.burnt_around(me, BURNT_MM).map(|((x, z), left)| BurntSeen { x, z, left });
+        let mut list: Vec<_> = seen.collect();
+        // what burns comes first when there is too much
+        list.sort_by_key(|b| std::cmp::Reverse(b.left));
+        list.truncate(MOST_BURNT);
+        let any = !list.is_empty();
+        (std::mem::replace(&mut self.any, any) || any).then_some(ServerMessage::Burnt { list })
+    }
+}
+
 /// The raid that goes on, as this player sees it.
 fn raid_sight(world: &World, player: PlayerId) -> Option<RaidSight> {
     let s = world.raid_sight(player)?;
@@ -616,6 +643,7 @@ impl Guest {
             bag: None,
             empty_chests: Vec::new(),
             fallen: FallenTold::default(),
+            burnt: BurntTold::default(),
             wall_stores: Vec::new(),
             hidden: Hidden::default(),
             spider: None,
@@ -890,6 +918,7 @@ impl Guest {
             out.push(ServerMessage::EmptyChests { at: empty });
         }
         out.extend(self.fallen.news(world, me.pos));
+        out.extend(self.burnt.news(world, me.pos));
         let round = round_news(game, self.player);
         if round != self.round_told {
             out.extend(round.clone());

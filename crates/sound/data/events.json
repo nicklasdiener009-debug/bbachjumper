@@ -136,7 +136,8 @@
     "CallAnswered": ["unlock", "menu_done"],
     "CallOver": "menu_close",
     "Felled": ["tree_falls", "rock_breaks"],
-    "Falls": ["tree_creaks", "tree_falls", "pebbles", "rocks_come"]
+    "Falls": ["tree_creaks", "tree_falls", "pebbles", "rocks_come"],
+    "GrassFire": ["grass_takes_fire"]
   },
   "PlayerCommand": {
     "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
