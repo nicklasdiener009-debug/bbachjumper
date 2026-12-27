@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 3
     outputs:
       machines: ${{ steps.plan.outputs.machines }}
+      game: ${{ steps.plan.outputs.game }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,12 +80,63 @@ jobs:
             ~/.cargo/registry
             target
           key: ${{ steps.cache.outputs.cache-primary-key }}
+  # The real map is too large for git. It takes six minutes to build, so it is kept until something changes it:
+  # its plan, which takes the content into account, or the scripts.
+  map:
+    name: real map
+    needs: plan
+    if: needs.plan.outputs.game == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m venv .venv && .venv/bin/python -m pip install -q numpy==2.5.5 scipy==1.18.1 pillow==13.0.0
+      - run: .venv/bin/python docs/plan/world-art/map/tools/mapgen.py docs/plan/world-art/map/tools/map_config_walls_and_wild.json content/data plan > /dev/null
+      - run: echo "key=real-map-$(cat plan/* world/*.py world/shaped.json | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+        id: key
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        with:
+          path: world.ffmap
+          key: ${{ steps.key.outputs.key }}
+      - run: .venv/bin/python world/build_map.py world.ffmap --plan plan
+        if: steps.cache.outputs.cache-hit != 'true'
+      # Red here: the map has changed, so write what build_map.py prints into world/map.json and look at the new map.
+      - run: echo "$(jq -r .sha256 world/map.json)  world.ffmap" | sha256sum --check
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: world.ffmap
+          key: ${{ steps.key.outputs.key }}
+  # The whole game on it, from the first stick to the ending, alone and with two players.
+  game:
+    name: whole game
+    needs: map
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: world.ffmap
+          key: ${{ needs.map.outputs.key }}
+          fail-on-cache-miss: true
+      - run: rustup toolchain install   # reads rust-toolchain.toml
+      - run: FF_MAP=world.ffmap cargo test --release -p ff-server --test whole_game -- --include-ignored
   # The one that main asks for: green only when every step ran and was green on all machines.
   fast:
     name: fast checks
-    needs: [plan, machine]
+    needs: [plan, machine, map, game]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: test "${{ needs.plan.result }} ${{ needs.machine.result }}" = "success success"
+      - run: test "${{ needs.plan.result }} ${{ needs.machine.result }} ${{ needs.map.result }} ${{ needs.game.result }}" = "success success $GAME $GAME"
+        env:
+          GAME: ${{ needs.plan.outputs.game == 'true' && 'success' || 'skipped' }}   # only left out where the plan says so

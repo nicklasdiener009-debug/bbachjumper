@@ -134,7 +134,7 @@ commands (`crates/api`), in fixed steps.
 | Plates that come off armour | `unreal/Source/FFPeople/Private/`: `FFShed.h` (what comes off when, how it falls), `FFPlates.cpp`; the material `worn` in `unreal/Make/people.py`; test `unreal/Make/people_test/run.cpp` |
 | What a fighter sees on the screen (ring, breath, blows) | `crates/menus/src/screens/fight.rs`, told each picture by `Door::fight` in `crates/client-lib/src/c.rs` |
 | Game data | edit `content/source/`, then `python3 content/source/build.py` writes `content/data/` |
-| The start of a real game, played by two on the real land | `crates/server/tests/whole_game.rs` (by hand, needs the map pack: `FF_MAP`) |
+| The start of a real game, played by two on the real land | `crates/server/tests/whole_game.rs` (GitHub plays it on the real map after every change that can affect it; by hand it needs the map pack: `FF_MAP`) |
 | What stands on a land from the start, drawn | `ff_buildings` in `ff_client.h`, `unreal/Source/FFWorld/Private/FFBlocks.cpp`; anew after each crossing |
 | Which land a game from the main menu gets | `unreal/Data/Made/world.ffmap` (put there by `make.py library`), else a small made-up one: `FFLinkSubsystem.cpp` |
 | Very rare finds | `crates/world/src/finds.rs`, numbers in `content/source/world_finds.json`; HUD `crates/menus/src/screens/hud.rs`, Unreal stand-ins `FFFinds` |
