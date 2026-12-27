@@ -420,7 +420,10 @@ fn a_hidden_cellar_and_a_wound_guard() {
 
     let keys = s.players[ada].has("winding_key");
     assert_eq!(press_at(&mut s, ada, post_at.plus(Pos::new(0, 600, 0))), (Use::WindGuard, vec![]));
-    until(&mut s, "a wound guard", &|s| s.players[ada].client.wound().contains(&post));
+    // The guard and the bag come in messages of their own, so both are waited for.
+    until(&mut s, "a wound guard", &|s| {
+        s.players[ada].client.wound().contains(&post) && s.players[ada].has("winding_key") < keys
+    });
     assert_eq!(s.players[ada].has("winding_key"), keys - 1);
     assert_eq!(press_at(&mut s, ada, post_at.plus(Pos::new(0, 600, 0))).0, Use::Open);
 
