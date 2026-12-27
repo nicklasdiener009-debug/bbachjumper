@@ -52,7 +52,7 @@ pub use snapshot::{SnapshotError, SnapshotParts, LARGEST_SNAPSHOT, MOST_PARTS, P
 pub use ff_api::{Deeds, TripId};
 
 /// Goes up with every change to a message. Both sides must have the same.
-pub const PROTOCOL: u16 = 190;
+pub const PROTOCOL: u16 = 199;
 
 /// No name of a player is longer, in bytes.
 pub const LONGEST_NAME_BYTES: usize = 4 * ff_api::LONGEST_NAME;

@@ -36,12 +36,18 @@ const HOME_SHOWN: usize = 8;
 const HOME_STEP: f32 = 60.0;
 /// The engine's view when the player has set none, in degrees.
 const USUAL_WIDE: f64 = 93.8;
+/// So long the words about soft ground stay, and so long on dry land makes the next marsh a new one.
+const TELLS_S: f64 = 7.0;
+const DRY_S: f64 = 300.0;
 
 #[derive(Default)]
 pub struct Hud {
     lesson: Value,
     body: Value,
     old_machine: Value,
+    /// Since when the feet sink into marsh, and when they last did.
+    sinks: Option<f64>,
+    sank: Option<f64>,
     talk: Value,
     /// The clockwork spider of the player, or null.
     spider: Value,
@@ -84,6 +90,14 @@ impl Hud {
         self.lesson = lesson;
         self.body = door.ask(&json!({"ask": "body"}));
         self.old_machine = door.ask(&json!({"ask": "old_machine"}));
+        let soft = yes(&door.ask(&json!({"ask": "soft"})));
+        if soft {
+            // A dry step or two on the way is no new marsh.
+            if self.sank.is_none_or(|last| now - last > DRY_S) {
+                self.sinks = Some(now);
+            }
+            self.sank = Some(now);
+        }
         self.talk = door.ask(&json!({"ask": "talk"}));
         self.spider = door.ask(&json!({"ask": "spider"}));
         let season = door.ask(&json!({"ask": "season"}));
@@ -131,6 +145,7 @@ impl Hud {
         // It has the same place, and can wait.
         if !raid {
             self.old(&p, kit, screen);
+            self.marsh(&p, kit, screen, now);
         }
         if !self.call(&p, kit, screen) {
             self.find(&p, kit, screen);
@@ -366,6 +381,18 @@ impl Hud {
             m::words(p, at + vec2(96.0, 0.0), Align::Min, &kit.say(does), SMALL, DIM, Weight::Medium, true);
             at.y += 28.0;
         }
+    }
+
+    /// For the first steps into a marsh: why they are slow, and what helps.
+    fn marsh(&self, p: &Painter, kit: &Kit, screen: Rect, now: f64) {
+        let fresh = self.sinks.is_some_and(|since| now - since < TELLS_S);
+        if !fresh || !text_of(&self.old_machine["kind"]).is_empty() {
+            return;
+        }
+        let at = pos2(screen.center().x, screen.top() + 104.0);
+        m::pool(kit, p, at + vec2(0.0, 24.0), vec2(460.0, 80.0), 0.7);
+        m::words(p, at, Align::Center, &kit.say("hud.marsh"), m::NAME, BONE, Weight::Fell, true);
+        m::words(p, at + vec2(0.0, 32.0), Align::Center, &kit.say("hud.marsh.how"), SMALL, DIM, Weight::Medium, true);
     }
 
     /// Where an old machine lies close by, and how far the search of it is.

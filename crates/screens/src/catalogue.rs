@@ -117,6 +117,8 @@ pub struct Machine {
     #[serde(default)]
     pub generates_w: f64,
     #[serde(default)]
+    pub high: Option<High>,
+    #[serde(default)]
     pub fuels: Vec<Fuel>,
     #[serde(default)]
     pub needs: Vec<PerMin>,
@@ -413,9 +415,25 @@ pub struct Slot {
     pub from_tier: usize,
 }
 
+/// A windmill turns better from this height on.
+#[derive(Clone, Debug, Deserialize)]
+pub struct High {
+    pub from_m: f64,
+    pub speed_pct: f64,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct Region {
     pub name: String,
+    #[serde(default)]
+    pub favours: Option<Favours>,
+}
+
+/// What goes faster on the ground of a region.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Favours {
+    pub machines: Vec<String>,
+    pub speed_pct: f64,
 }
 
 /// A stopped guild clock.

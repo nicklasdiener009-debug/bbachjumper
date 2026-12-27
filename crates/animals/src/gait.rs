@@ -411,6 +411,9 @@ pub fn ride(
     solids: &dyn Solids,
 ) -> u32 {
     let mut limits = *limits;
+    if ground.soft(*pos) {
+        limits.fastest /= 2;
+    }
     let water = Afloat { ground, draught: limits.draught };
     let ground: &dyn Ground = &water;
     // Just above the water it is still in it, and falls no harder than that.
