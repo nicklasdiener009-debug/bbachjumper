@@ -34,6 +34,7 @@ mod speed;
 mod swords;
 mod texts;
 mod times;
+pub mod tunnel;
 mod view;
 mod voices;
 mod walker;
@@ -47,7 +48,7 @@ pub use ff_factory::{
     Beginning, BeltView, Power, Signals, Stands, State as MachineState, Traces, View as MachineView, Why, STRENGTHS,
 };
 pub use ff_hands::{
-    key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Run, Section, Setting, Unread,
+    key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Rope, Run, Section, Setting, Tie, Unread,
 };
 pub use ff_protocol::{
     ApprenticeSeen, Begins, BodyNews, BuiltAt, CallSeen, DamSeen, DamTouch, Delivery, Doing, FactoryOverview, FindSeen,
@@ -60,7 +61,7 @@ pub use fights::{Health, Sword, Touch};
 pub use gathers::Gathers;
 pub use gear::Kit;
 pub use hands::{Planned, Sight, Use};
-pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore};
+pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Roped};
 pub use view::{
     Alarm, AlarmKind, Animal, Cart, Happened, Me, Note, Other, Outline, Parcel, Party, Point, Rockfall, RoundNews,
     Said, State, TeamMap, Vehicle, POINT_US,
@@ -75,8 +76,8 @@ use ff_combat::{Gear, DEEP};
 use ff_content::{Amounts, Content, ItemId};
 use ff_factory::{Factory, Seen};
 pub use ff_hands::{name_of, named, tidy_name, LONGEST_NAME};
-use ff_protocol::{ClientMessage, SWINGS_AT_NOTHING};
 use ff_protocol::Swing;
+use ff_protocol::{ClientMessage, SWINGS_AT_NOTHING};
 use ff_terrain::{Flood, FloodRules, Map};
 use offline::Offline;
 use online::{Address, Online};
@@ -207,14 +208,21 @@ impl work::Game for Source {
     }
 
     fn setting(&self, view: &View, entity: EntityId) -> Setting {
-        let Some(seen) = self.factory(view, entity).and_then(|f| f.0.view(&view.content, entity)) else {
-            return Setting::default();
+        let Some((factory, _)) = self.factory(view, entity) else { return Setting::default() };
+        // What a new watcher or gate waits for needs no saying.
+        let signal =
+            factory.waits_for(entity).filter(|s| !matches!(s, ff_api::Signal::Full {} | ff_api::Signal::All {}));
+        let tied = factory.inputs(entity).map(|i| i.0).collect();
+        let Some(seen) = factory.view(&view.content, entity) else {
+            return Setting { signal, tied, ..Setting::default() };
         };
         let set = |f: &(u8, Filter)| !matches!(f.1, Filter::Anything {});
         Setting {
             recipe: seen.recipe,
             speed: Some(seen.speed).filter(|s| *s != 100 && *s != 0),
             filters: seen.filters.into_iter().filter(set).collect(),
+            signal,
+            tied,
         }
     }
 }
@@ -734,7 +742,7 @@ impl Client {
         me
     }
 
-    /// Strikes at nothing, with the best tool of the bag or the bare fist. The server is told for everybody else.
+    /// Strikes at nothing, with the tool that waits in the hand or the bare fist. The server is told for everybody else.
     fn swing(&mut self) {
         let now = self.moment().0;
         let busy = self.view.hands.swung.is_some_and(|(since, _)| now < since + Doing::Swinging {}.takes());
@@ -743,7 +751,8 @@ impl Client {
         if busy || !free || me.riding.is_some() || self.own_ladder().is_some() {
             return;
         }
-        self.view.hands.swung = Some((now, self.view.content.best_tool(hands::in_bag(&self.view))));
+        let bag = self.view.slots.iter().flatten().map(|s| s.item);
+        self.view.hands.swung = Some((now, self.view.content.tool_at_hand(self.view.hands.tool, bag)));
         self.emote(SWINGS_AT_NOTHING);
     }
 
@@ -1373,6 +1382,16 @@ impl Client {
             Source::Online(s) => s.mirrors.get(&site)?.shown(),
         };
         near::near(&self.view, self.moment(), site, middle, radius)
+    }
+
+    /// The signal ropes that lead to something of the own team within a ball of `radius` around `middle`, in
+    /// millimetres.
+    pub fn ropes(&self, middle: [f64; 3], radius: f64) -> Vec<Roped> {
+        let site = |site: SiteId| match &self.source {
+            Source::Offline(s) => Some((s.factory().0, s.moment().0)),
+            Source::Online(s) => s.mirrors.get(&site)?.shown(),
+        };
+        near::ropes(&self.view, site, middle, radius)
     }
 
     /// The copies of sites that the client computes along with the server.

@@ -91,6 +91,16 @@ c_structs! {
     }
 }
 
+/// A signal rope of the own team.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Roped {
+    pub from: EntityId,
+    pub to: EntityId,
+    /// Which of the ropes to `to`, from 0.
+    pub nth: u32,
+    pub on: bool,
+}
+
 #[derive(Clone, Copy)]
 struct Entry {
     site: SiteId,
@@ -196,6 +206,31 @@ impl Index {
         found.dedup_by_key(|e| (e.site, e.entity));
         found
     }
+}
+
+/// The ropes that lead to something of the own team within a ball. What rivals build they see only from outside, and
+/// no rope of it: ropes are part of the state of a site, which the server sends to its team only.
+pub fn ropes<'a>(
+    view: &View,
+    factory: impl Fn(SiteId) -> Option<(&'a Factory, u64)>,
+    middle: [f64; 3],
+    radius: f64,
+) -> Vec<Roped> {
+    let mut out = vec![];
+    if !(radius >= 0.0 && middle.iter().all(|v| v.is_finite())) {
+        return out;
+    }
+    for list in view.index.within(middle, radius).chunk_by(|a, b| a.site == b.site) {
+        let Some((factory, _)) = factory(list[0].site) else { continue };
+        for to in list.iter().map(|e| e.entity) {
+            if view.building.get(to).is_none_or(|b| b.team != view.team) {
+                continue;
+            }
+            let each = factory.inputs(to).zip(0..);
+            out.extend(each.map(|((from, on), nth)| Roped { from, to, nth, on }));
+        }
+    }
+    out
 }
 
 /// `factory` gives the copy of a site and its tick.

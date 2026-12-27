@@ -681,7 +681,8 @@ typedef struct FfFrame {
     size_t spider_count;
     uint32_t steers; /* 1: the player steers a clockwork spider. `me` is where it is, FfEyes are its lens, and the
                       * own body is among `bodies` */
-    uint32_t reserved4;
+    uint32_t waits_in_hand; /* what the own right hand holds while it has nothing to do: 0 nothing, 1 the hammer (there is
+                             * something to build in it), otherwise 2 + the item (a tool of the bag) */
 } FfFrame;
 
 /* What a machine is doing, or the first thing that keeps it from working. */

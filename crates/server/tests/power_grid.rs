@@ -138,9 +138,24 @@ fn a_tower_carries_a_bench_and_a_clutch_saves_the_pin() {
         let power = s.players[p].client.power(mill).unwrap();
         assert_eq!((power.supply, power.demand), (20_000, 0));
     }
+    // A signal doesn't close what opened for want of power.
+    let lever = put_up(&mut s, ada, "signal_lever", at.x - 5000, at.z + 3000);
+    walk_to(&mut s, ada, at.x - 4000, at.z + 2000);
+    s.act(ada, PlayerCommand::Wire { from: lever, to: clutch, on: true });
+    for on in [false, true] {
+        s.act(ada, PlayerCommand::SetSwitch { entity: lever, on });
+        s.run(20);
+        assert!(both.iter().all(|p| !closed(&s, *p)));
+    }
     walk_to(&mut s, bob, at.x - 6000, at.z + 2000);
     s.act(bob, PlayerCommand::SetSwitch { entity: clutch, on: true });
     s.until(10, "the clutch is closed", |s| both.iter().all(|p| closed(s, *p)));
+    s.run(40);
+    // After a player has closed it, the signal opens it and closes it again.
+    s.act(ada, PlayerCommand::SetSwitch { entity: lever, on: false });
+    s.until(10, "the lever opens it", |s| both.iter().all(|p| !closed(s, *p)));
+    s.act(ada, PlayerCommand::SetSwitch { entity: lever, on: true });
+    s.until(10, "and closes it", |s| both.iter().all(|p| closed(s, *p)));
     s.run(120);
     s.assert_mirrors(ada, 1);
     s.assert_mirrors(bob, 1);

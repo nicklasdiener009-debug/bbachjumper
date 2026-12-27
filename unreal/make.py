@@ -290,8 +290,10 @@ def package():
     new = games / "unfinished"
     shutil.rmtree(new, ignore_errors=True)
     batch = engine() / "Build/BatchFiles"
+    # What players get. Only such a build keeps their worlds outside its own folder.
+    config = "Shipping" if "--shipping" in sys.argv else "Development"
     run(batch / ("RunUAT.bat" if SYSTEM == "Win64" else "RunUAT.sh"), "BuildCookRun", f"-project={PROJECT}", "-noP4",
-        f"-platform={SYSTEM}", "-clientconfig=Development", "-build", "-cook", "-stage", "-pak", "-archive",
+        f"-platform={SYSTEM}", f"-clientconfig={config}", "-build", "-cook", "-stage", "-pak", "-archive",
         f"-archivedirectory={new}", "-nocompileeditor", "-utf8output")
     built = games / f"{time.strftime('%Y%m%d-%H%M%S')}-{version}"
     new.rename(built)

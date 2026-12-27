@@ -80,6 +80,9 @@ type Bedded = (EntityId, Vec<EntityId>, Option<BedBytes>);
 
 struct BedBytes(Bed);
 
+/// In the saved rank of a clutch.
+const TRIPPED: u8 = 0x80;
+
 impl Wire for BedBytes {
     fn put(&self, out: &mut Vec<u8>) {
         let bed = &self.0;
@@ -386,7 +389,8 @@ impl Site {
         match &node.what {
             // What a tower holds stands at the end, for saves from before it held anything.
             What::Nothing | What::Tower(_) => {}
-            What::Clutch(c) => (node.on, c.rank).put(out),
+            // The highest bit of the rank says that it opened by itself; saves from before have it not.
+            What::Clutch(c) => (node.on, c.rank | if c.tripped { TRIPPED } else { 0 }).put(out),
             What::Pump(_) | What::Lever => node.on.put(out),
             What::Watcher(signal) | What::Gate(signal) => (node.on, *signal).put(out),
             What::Works(w) => {
@@ -1000,8 +1004,10 @@ impl Site {
         match &mut node.what {
             What::Nothing | What::Tower(_) => {}
             What::Clutch(c) => {
-                (node.on, c.rank) = <(bool, u8)>::get(r)?;
-                check(c.rank <= MOST_RANK)?;
+                let rank;
+                (node.on, rank) = <(bool, u8)>::get(r)?;
+                (c.rank, c.tripped) = (rank & !TRIPPED, rank & TRIPPED != 0);
+                check(c.rank <= MOST_RANK && !(node.on && c.tripped))?;
             }
             What::Pump(_) | What::Lever => node.on = bool::get(r)?,
             what @ (What::Watcher(_) | What::Gate(_)) => {

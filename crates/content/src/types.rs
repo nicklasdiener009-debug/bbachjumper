@@ -701,10 +701,12 @@ impl Content {
         }
     }
 
-    /// What hands take up that strike at nothing: the best tool of the bag.
-    pub fn best_tool(&self, in_bag: impl Fn(ItemId) -> u32) -> Option<ItemId> {
-        let tools = self.items.iter().enumerate().filter_map(|(n, i)| Some((ItemId(n as u16), i.tool?)));
-        tools.filter(|(i, _)| in_bag(*i) > 0).max_by_key(|(i, t)| (t.level, t.pace_pct, i.0)).map(|(i, _)| i)
+    /// The tool that waits in the hand: the one that worked last if it is still in the bag, or else the first one there.
+    pub fn tool_at_hand(&self, last: Option<ItemId>, bag: impl Iterator<Item = ItemId> + Clone) -> Option<ItemId> {
+        let is_tool = |item: &ItemId| self.item(*item).is_some_and(|i| i.tool.is_some());
+        let mut tools = bag.filter(is_tool);
+        let first = tools.clone().next();
+        tools.find(|t| Some(*t) == last).or(first)
     }
 
     pub fn trade(&self, trade: Trade) -> Option<&Knack> {

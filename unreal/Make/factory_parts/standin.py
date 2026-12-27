@@ -637,6 +637,12 @@ def line(kind, level):
             p.box("iron", (a, 0.06, 0.0), (b, 0.14, 1.0))
         for north in (0.1, 0.6) if level < 3 else (0.35,):
             p.box("dark_oak", (-0.75, 0.0, north), (0.75, 0.06, north + 0.22))
+    elif kind in ("rope", "rope_on"):
+        # A signal rope. While it says "on" it is bright and has knots, so that nobody depends on colour.
+        on = kind == "rope_on"
+        p.rod("bronze" if on else "leather", (0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.025, (6, 6, 4, 4)[level])
+        if on and level < 2:
+            p.box("bronze", (-0.05, -0.05, 0.45), (0.05, 0.05, 0.55))
     elif kind == "shaft":
         p.rod("iron", (0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.09, (12, 8, 6, 4)[level])
     else:
@@ -1119,19 +1125,22 @@ def marks_of_new(one):
 
 
 def sign(rows, level):
-    """A team's maker's mark on a post: the board shows it on both sides, so it reads from either way."""
+    """A team's maker's mark, in bronze nails on a round of oak with a bronze rim. Both sides show it, so it reads from
+    either way."""
     p = Piece()
-    p.box("dark_oak", (-0.04, 0.0, -0.04), (0.04, 1.5, 0.04))
-    p.box("black_wood", (-0.3, 1.5, -0.03), (0.3, 2.1, 0.03))
+    high, sides = 1.0, (20, 14, 8, 6)[level]
+    p.box("dark_oak", (-0.04, 0.0, -0.04), (0.04, high, 0.04))
+    p.rod("bronze", (0.0, high, -0.03), (0.0, high, 0.03), 0.27, sides)
+    p.rod("dark_oak", (0.0, high, -0.045), (0.0, high, 0.045), 0.245, sides)
     if level < 3:
+        apart, head = 0.07, 0.031
         for row, line in enumerate(rows):
-            for column, mark in enumerate(line):
-                if mark == "#":
-                    for front in (-0.05, 0.03):
+            for column, nail in enumerate(line):
+                if nail == "#":
+                    for front in (-1, 1):
                         # Seen from behind the columns run the other way, and the mark stays the same.
-                        east = -0.25 + 0.1 * (column if front < 0 else 4 - column)
-                        up = 1.95 - 0.1 * row
-                        p.box("white_cloth", (east, up, front), (east + 0.1, up + 0.1, front + 0.02))
+                        at = (front * apart * (2 - column), high + apart * (2 - row))
+                        p.rod("bronze", (*at, front * 0.045), (*at, front * 0.06), head, (7, 6, 4)[level])
     return p
 
 
@@ -1157,6 +1166,8 @@ def all_of(data, finished):
     for number, rows in json.loads((data.parent / "crests.json").read_text("utf-8")).items():
         add(f"makers_mark_{number}", lambda n, r=rows: sign(r, n))
     add("rail_track", lambda n: line("track", n))
+    add("signal_rope", lambda n: line("rope", n))
+    add("signal_rope_on", lambda n: line("rope_on", n))
     first = {}
     for one in read(data, "transports"):
         kind = one["kind"]

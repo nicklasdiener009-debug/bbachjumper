@@ -800,8 +800,7 @@ impl Server {
             ClientMessage::Hears { team, others } => guest.voice.hears(team, others),
             // As often as a hand can: more would only begin the same movement anew.
             ClientMessage::Emote { kind: SWINGS_AT_NOTHING } => {
-                let tool = place.game.world.best_tool(guest.player);
-                place.news.doings.swings(guest.player, tool, place.game.step());
+                place.news.doings.swings(&place.game.world, guest.player, place.game.step());
             }
             ClientMessage::Emote { kind } => {
                 let gesture = kind.checked_sub(1).and_then(|n| EMOTES.get(usize::from(n))).copied();

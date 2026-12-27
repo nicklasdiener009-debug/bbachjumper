@@ -69,7 +69,7 @@ wire_enum! {
         32 Whistling {},
         /// Smiths or mends a piece with the hammer.
         33 Smithing {},
-        /// At nothing: with the best tool of the bag, or else the bare fist. Comes with `SWINGS_AT_NOTHING`.
+        /// At nothing: with the tool that waits in the hand, or else the bare fist. Comes with `SWINGS_AT_NOTHING`.
         34 Swinging {},
     }
 }

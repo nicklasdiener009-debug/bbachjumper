@@ -15,6 +15,8 @@ struct One {
     /// The last single act, the tick from which it no longer shows, and what is in the hand for it.
     act: Option<(Doing, Option<EntityId>, u64)>,
     held: Option<ItemId>,
+    /// The tool that they used last.
+    tool: Option<ItemId>,
     /// The same whole movement once more: it begins anew.
     again: bool,
     /// They gather, and something must come into the bag up to this step, once a second. If
@@ -62,6 +64,7 @@ impl Doings {
             look_up: 0,
             act: None,
             held: None,
+            tool: None,
             again: false,
             gathers: None,
             crafts: None,
@@ -133,13 +136,14 @@ impl Doings {
     }
 
     /// They strike at nothing. Hands that are at something go on with that.
-    pub fn swings(&mut self, player: PlayerId, tool: Option<ItemId>, step: u64) {
+    pub fn swings(&mut self, world: &World, player: PlayerId, step: u64) {
         let (one, swing) = (self.one(player), Doing::Swinging {});
         let free = one.gathers.is_none() && one.act.is_none_or(|(doing, ..)| doing == swing);
         if free {
             one.again = one.act.is_some();
             one.act = Some((swing, None, step / STEPS_PER_TICK + 1 + swing.takes()));
-            one.held = tool;
+            one.tool = world.tool_at_hand(player, one.tool);
+            one.held = one.tool;
         }
     }
 
@@ -218,6 +222,7 @@ impl Doings {
                 (Doing::Carrying {}, None)
             } else if one.gathers.is_some() {
                 in_hand = world.tool_used(player);
+                one.tool = in_hand.or(one.tool);
                 (Doing::Gathering {}, None)
             } else if one.crafts.is_some_and(|(_, until)| tick <= until) {
                 (Doing::Crafting {}, None)

@@ -6,6 +6,10 @@ use ff_base::Pos;
 use ff_content::{ItemId, ToolKind};
 use ff_protocol::Doing;
 
+/// What waits in the hand, as `FfFrame.waits_in_hand` counts it: 0 nothing, or this, or an item from `TOOLS` on.
+const HAMMER: u32 = 1;
+const TOOLS: u32 = 2;
+
 /// In the order of the sounds of `PlayerCommand.Mine`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Gathers {
@@ -70,6 +74,23 @@ impl Client {
         nearest.map(|(_, tool)| tool)
     }
 
+    /// What the own right hand holds while it has nothing to do, as the header counts it: the hammer while there is
+    /// something to build in hand, otherwise the tool that worked last, or the first one in the bag. Whoever has no tool
+    /// yet has empty hands.
+    pub(crate) fn waits_in_hand(&mut self) -> u32 {
+        let last = self.view.does.in_hand.filter(|i| self.content().item(*i).is_some_and(|i| i.tool.is_some()));
+        let hands = &self.view.hands;
+        let tool =
+            self.view.content.tool_at_hand(last.or(hands.tool), self.view.slots.iter().flatten().map(|s| s.item));
+        let builds = hands.grip.choice().is_some();
+        self.view.hands.tool = tool;
+        if builds {
+            HAMMER
+        } else {
+            tool.map_or(0, |item| TOOLS + u32::from(item.0))
+        }
+    }
+
     /// The number of the header for what somebody does. Felling and breaking rock with a tool have their own.
     pub(crate) fn doing_shown(&self, doing: Doing, in_hand: Option<ItemId>) -> u32 {
         let tool = in_hand.and_then(|i| self.content().item(i)).and_then(|i| i.tool);
@@ -84,10 +105,35 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ff_api::{BuildKind, Stack};
+    use ff_hands::Choice;
+    use std::sync::Arc;
 
     #[test]
     fn everything_gathered_has_its_tool() {
         let of = ["iron_ore_vein", "oak_log_grove", "sand_vein", "flax_field", "wool_pasture", "water_spring"];
         assert_eq!(of.map(|r| tool_for(r) as usize), [0, 1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn empty_hands_stay_empty_until_there_is_a_tool() {
+        let mut c = Client::offline(Arc::new(crate::content().unwrap()));
+        let [axe, pick, log] = ["stone_axe", "iron_pick", "oak_log"].map(|id| c.content().find_item(id).unwrap());
+        let bag = |c: &mut Client, items: &[ItemId]| {
+            c.view.slots = items.iter().map(|&item| Some(Stack { item, amount: 1 })).collect();
+        };
+        bag(&mut c, &[log]);
+        assert_eq!(c.waits_in_hand(), 0);
+        bag(&mut c, &[log, axe, pick]);
+        assert_eq!(c.waits_in_hand(), TOOLS + u32::from(axe.0));
+        let id = c.content().find_machine("chest").unwrap();
+        for in_hand in [Some(pick), None] {
+            c.view.does.in_hand = in_hand;
+            assert_eq!(c.waits_in_hand(), TOOLS + u32::from(pick.0), "the last one stays");
+        }
+        c.hold(Some(Choice::Block(BuildKind::Machine { id })));
+        assert_eq!(c.waits_in_hand(), HAMMER);
+        c.hold(None);
+        assert_eq!(c.waits_in_hand(), TOOLS + u32::from(pick.0), "and is back after building");
     }
 }

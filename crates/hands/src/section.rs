@@ -3,7 +3,7 @@
 
 use crate::scene::body_of;
 use crate::{Scene, What};
-use ff_api::{Box3, BuildKind, EntityId, Filter, PortRef};
+use ff_api::{Box3, BuildKind, EntityId, Filter, PortRef, Signal};
 use ff_base::Pos;
 use ff_content::{Content, RecipeId, TransportId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -21,6 +21,10 @@ pub struct Setting {
     pub speed: Option<u8>,
     /// What each exit of a sorter or splitter lets through, only where it isn't anything.
     pub filters: Vec<(u8, Filter)>,
+    /// What a watcher or gate waits for, only where it isn't what a new one does.
+    pub signal: Option<Signal>,
+    /// From where signal ropes lead to it, by the names of what stands. In a section they are [`Section::ropes`].
+    pub tied: Vec<EntityId>,
 }
 
 /// Something that stands.
@@ -54,10 +58,26 @@ pub struct Run {
     pub was: Option<EntityId>,
 }
 
+/// Where a signal rope comes from: a part of the section, or a belt that is watched.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tie {
+    Part(usize),
+    Run(usize),
+}
+
+/// A signal rope between pieces of a section. It always ends at a part.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Rope {
+    pub from: Tie,
+    pub to: usize,
+}
+
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Section {
     pub parts: Vec<Part>,
     pub runs: Vec<Run>,
+    /// Only those between the pieces: what leads out of the section is not part of it.
+    pub ropes: Vec<Rope>,
 }
 
 impl Section {
@@ -80,13 +100,32 @@ impl Section {
                 new.runs.push(Run { kind: *kind, from, to, points: points.clone(), was });
             }
         }
+        let belt: BTreeMap<EntityId, usize> =
+            new.runs.iter().enumerate().filter_map(|(i, r)| Some((r.was?, i))).collect();
+        for (to, part) in new.parts.iter_mut().enumerate() {
+            for from in std::mem::take(&mut part.set.tied) {
+                let part = number.get(&from).map(|n| Tie::Part(*n));
+                if let Some(from) = part.or_else(|| belt.get(&from).map(|n| Tie::Run(*n))) {
+                    new.ropes.push(Rope { from, to });
+                }
+            }
+        }
         (!new.is_empty()).then_some(new)
     }
 
     /// A plan to build elsewhere: around its own middle, on the ground, and without lines
     /// that would end in the air. `None` when nothing is left.
     pub fn loose(mut self, content: &Content) -> Option<Self> {
-        self.runs.retain(|r| [r.from, r.to].iter().all(|e| matches!(e, End::Part(..))));
+        let stays = |r: &Run| [r.from, r.to].iter().all(|e| matches!(e, End::Part(..)));
+        let mut number = BTreeMap::new();
+        for (i, _) in self.runs.iter().enumerate().filter(|(_, r)| stays(r)) {
+            number.insert(i, number.len());
+        }
+        self.runs.retain(stays);
+        self.ropes.retain_mut(|r| match r.from {
+            Tie::Part(_) => true,
+            Tie::Run(n) => number.get(&n).map(|new| r.from = Tie::Run(*new)).is_some(),
+        });
         self.parts.iter_mut().for_each(|p| p.was = None);
         self.runs.iter_mut().for_each(|r| r.was = None);
         let around = self.bounds(content)?;
@@ -146,16 +185,38 @@ impl Section {
             End::Thing(_) => Some(e),
         };
         let cut = |r: &Run| Some(Run { from: end(r.from)?, to: end(r.to)?, ..r.clone() });
+        let (mut runs, mut run_number) = (vec![], BTreeMap::new());
+        for i in (0..self.runs.len()).filter(|i| run(*i)) {
+            if let Some(kept) = cut(&self.runs[i]) {
+                run_number.insert(i, runs.len());
+                runs.push(kept);
+            }
+        }
+        let rope = |r: &Rope| {
+            let from = match r.from {
+                Tie::Part(n) => Tie::Part(*number.get(&n)?),
+                Tie::Run(n) => Tie::Run(*run_number.get(&n)?),
+            };
+            Some(Rope { from, to: *number.get(&r.to)? })
+        };
         let new = Self {
             parts: number.keys().map(|i| self.parts[*i].clone()).collect(),
-            runs: (0..self.runs.len()).filter(|i| run(*i)).filter_map(|i| cut(&self.runs[i])).collect(),
+            runs,
+            ropes: self.ropes.iter().filter_map(rope).collect(),
         };
         (!new.is_empty()).then_some(new)
     }
 
     /// Both as one. Lines that ended at something which is now a part of it end there.
     pub fn join(&mut self, other: Self) {
-        let first = self.parts.len();
+        let (first, first_run) = (self.parts.len(), self.runs.len());
+        self.ropes.extend(other.ropes.into_iter().map(|r| {
+            let from = match r.from {
+                Tie::Part(n) => Tie::Part(n + first),
+                Tie::Run(n) => Tie::Run(n + first_run),
+            };
+            Rope { from, to: r.to + first }
+        }));
         self.parts.extend(other.parts);
         self.runs.extend(other.runs.into_iter().map(|mut r| {
             for end in [&mut r.from, &mut r.to] {
