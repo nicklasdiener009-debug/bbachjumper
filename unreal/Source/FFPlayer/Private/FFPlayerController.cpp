@@ -887,6 +887,23 @@ void AFFPlayerController::GoToBeast(const FfFrame& Frame, double Seconds, FFFWis
 	Wish.TurnRight += FMath::Clamp(Off, -Most, Most);
 	Wish.TurnUp += FMath::Clamp(Up - ViewPitch, -Most, Most);
 	Wish.Forward = FMath::Abs(Off) < 30.0 && Away > 7.0 ? 1.0 : 0.0;
+	// A rock or a trunk in the way: who has not come a metre in a second jumps and steps round, the other side each time.
+	if (ActTime - BeastLooked >= 1.0)
+	{
+		const FVector2D Here(Feet.x, Feet.z);
+		if (Wish.Forward > 0.0 && ActTime - BeastLooked < 1.5 && FVector2D::Distance(Here, BeastFrom) < 1.0)
+		{
+			BeastRound = ActTime + 1.2;
+			BeastSide = -BeastSide;
+		}
+		BeastFrom = Here;
+		BeastLooked = ActTime;
+	}
+	if (ActTime < BeastRound)
+	{
+		Wish.Right = BeastSide;
+		Wish.bJump = true;
+	}
 }
 
 void AFFPlayerController::TakePicture()
