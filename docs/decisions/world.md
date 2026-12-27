@@ -299,3 +299,5 @@ the eye as before.
 
 **2026-12-27, no land plants under water.** Bushes stood in the river, because stones on its bed counted as bare
 ground, which they like a little. Bare ground under water is now a ground of its own (`Sunken`), for stones only.
+
+2026-12-27: Bushes are picked like a tree is chopped, by the same command at the foot: hazel gives hazelnuts, bramble blackberries, shrub sticks, all with bare hands. A picked bush is on the same list as a felled tree, so it is bare for everybody and fills again after the same time. One with something built over it gives nothing.
