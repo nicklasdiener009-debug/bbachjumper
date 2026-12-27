@@ -168,6 +168,30 @@ fn dam(w: &Words, dam: &Value, keys: &BTreeMap<String, String>) -> Vec<(String, 
     all
 }
 
+/// What a clockwork apprentice does or waits for, how long it still runs, and what the keys do to it.
+fn apprentice(w: &Words, a: &Value, keys: &BTreeMap<String, String>) -> Vec<(String, Color32)> {
+    let key = |name: &str| keys.get(name).cloned().unwrap_or_default();
+    let does = text_of(&a["does"]);
+    let item = w.name("item", text_of(&a["item"]));
+    let stuck = matches!(does, "run_down" | "lacks" | "no_room" | "full" | "gone" | "blocked" | "hides");
+    let mut all =
+        vec![(w.with(&format!("glance.apprentice.{does}"), &[("item", &item)]), if stuck { BAD } else { TEXT })];
+    let minutes = num(&a["minutes"]);
+    if minutes > 0.0 {
+        all.push((w.with("glance.apprentice.minutes", &[("n", &w.number(minutes, 0))]), TEXT));
+    }
+    let teach = match (does, a["knows"] == true) {
+        ("watches", _) => return all,
+        ("watches_you", _) => "glance.apprentice.enough",
+        (_, true) => "glance.apprentice.anew",
+        (_, false) => "glance.apprentice.teach",
+    };
+    all.push((w.with(teach, &[("key", &key("interact"))]), SOFT));
+    let wind = if a["spring"] == true { "glance.apprentice.spring" } else { "glance.apprentice.wind" };
+    all.push((w.with(wind, &[("key", &key("build_raise"))]), SOFT));
+    all
+}
+
 /// Beside the middle of the sight: the name of what is looked at and what it does, with the
 /// key that opens a machine.
 pub fn show(p: &Painter, kit: &Kit, a: &Value, keys: &BTreeMap<String, String>, screen: Rect) {
@@ -175,7 +199,13 @@ pub fn show(p: &Painter, kit: &Kit, a: &Value, keys: &BTreeMap<String, String>, 
         return;
     }
     let (kind, id) = (text_of(&a["kind"]), text_of(&a["id"]));
-    let lines = if a["dam"].is_null() { lines(kit, a) } else { dam(&kit.words, &a["dam"], keys) };
+    let lines = if !a["dam"].is_null() {
+        dam(&kit.words, &a["dam"], keys)
+    } else if !a["apprentice"].is_null() {
+        apprentice(&kit.words, &a["apprentice"], keys)
+    } else {
+        lines(kit, a)
+    };
     let lines: Vec<_> = lines
         .into_iter()
         .map(|(words, colour)| {
@@ -209,10 +239,29 @@ pub fn show(p: &Painter, kit: &Kit, a: &Value, keys: &BTreeMap<String, String>, 
 
 #[cfg(test)]
 mod tests {
-    use super::dam;
+    use super::{apprentice, dam};
     use crate::words::Words;
     use serde_json::json;
     use std::collections::BTreeMap;
+
+    #[test]
+    fn an_apprentice_tells_what_it_waits_for() {
+        let w = Words::new(json!({"texts": {}}));
+        let keys = BTreeMap::from([("build_raise".into(), "R".into()), ("interact".into(), "E".into())]);
+        let said = |a| apprentice(&w, &a, &keys).into_iter().map(|l| l.0).collect::<Vec<_>>();
+        let new = json!({"does": "idle", "item": null, "knows": false, "minutes": 0, "spring": false});
+        assert_eq!(said(new), ["Knows no work yet", "E: show it a round of work", "R: wind it up by hand"]);
+        let stuck = json!({"does": "gone", "item": null, "knows": true, "minutes": 7, "spring": true});
+        assert_eq!(
+            said(stuck),
+            [
+                "What it worked at is gone: show it a new round",
+                "Runs for 7 more minutes",
+                "E: show it another round",
+                "R: put in a Winding Spring"
+            ]
+        );
+    }
 
     #[test]
     fn a_dam_tells_what_the_keys_do() {

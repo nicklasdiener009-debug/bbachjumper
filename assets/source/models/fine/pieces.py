@@ -422,7 +422,55 @@ def raising_crane():
     sweep("iron_forged", [(1.42, 0, 2.48), (1.42, 0, 2.34), (1.47, 0, 2.26), (1.43, 0, 2.20), (1.36, 0, 2.25)], .016)
 
 
+def apprentice_stand():
+    """Where a clockwork apprentice is wound and waits: a low round floor for it, a post behind with an arm that holds
+    a lamp, a slate for its round, a peg with a coil of rope, and the ratchet it is wound with."""
+    from kit import box, lathe, rod, sweep, turned
+    lathe("oak_dark", [(0, 0), (.76, 0), (.78, .012), (.78, .045), (.76, .058), (0, .058)], (0, 0, 0), sides=40)
+    lathe("brass", [(.779, .012), (.79, .016), (.79, .042), (.779, .046)], (0, 0, 0), sides=40)
+    lathe("oak", [(0, .058), (.50, .058), (.51, .06), (.50, .064), (0, .064)], (0, 0, 0), sides=32)      # where it stands
+    for k in range(12):                                       # a cog laid into the floor, as a mark
+        a = k / 12 * 2 * math.pi
+        rod("brass", (.53 * math.cos(a), .53 * math.sin(a), .056), (.60 * math.cos(a), .60 * math.sin(a), .056), .013, 8)
+    for x in (-.46, .46):                                     # the frame behind it
+        box("oak", (.10, .10, 1.92), (x, .60, 1.0), edge=.012)
+        rod("oak", (x, .56, .55), (x * .98, .28, .06), .028, 8)
+        lathe("brass", [(0, 1.955), (.045, 1.955), (.055, 1.975), (.038, 2.0), (.03, 2.03), (0, 2.045)], (x, .60, 0), sides=16)
+    box("oak", (1.12, .11, .12), (0, .60, 1.80), edge=.014)
+    box("oak", (.86, .07, .09), (0, .60, .62), edge=.012)
+    # the slate, with a round chalked on it: a line with stops
+    box("oak_dark", (.70, .045, .52), (0, .575, 1.42), edge=.008)
+    box("slate", (.62, .012, .44), (0, .549, 1.42), edge=.003)
+    way = [(-.22, 1.30), (-.24, 1.50), (-.08, 1.56), (.06, 1.46), (.22, 1.54), (.23, 1.32), (.02, 1.27), (-.22, 1.30)]
+    sweep("lime", [(x, .5415, z) for x, z in way], .0035)
+    for x, z in way[1:7:2]:
+        rod("lime", (x, .545, z), (x, .539, z), .019, 12)
+    # the ratchet: a wheel with teeth on the right post, its pawl, and the crank of the winder
+    wheel = (.46, .50, 1.02)
+    rod("iron_forged", (wheel[0], .56, wheel[2]), (wheel[0], .36, wheel[2]), .018, 12)
+    rod("brass", (wheel[0], .515, wheel[2]), (wheel[0], .485, wheel[2]), .125, 32)
+    for k in range(18):
+        a = k / 18 * 2 * math.pi
+        box("brass", (.026, .028, .03), (wheel[0] + .132 * math.cos(a), .50, wheel[2] + .132 * math.sin(a)), edge=.003, turn=turned(0, -a, 0))
+    rod("iron_forged", (.46, .50, 1.24), (.555, .50, 1.13), .012, 8)
+    rod("iron_forged", (.46, .37, 1.02), (.46, .37, .82), .014, 10)
+    rod("oak", (.46, .38, .82), (.46, .24, .82), .022, 14)
+    # the arm with a lamp, over its head to one side
+    sweep("iron_forged", [(-.46, .60, 1.93), (-.46, .50, 2.07), (-.46, .30, 2.12), (-.46, .10, 2.09), (-.46, .06, 2.04)], .013)
+    rod("iron_forged", (-.46, .06, 2.05), (-.46, .06, 1.98), .006, 6)
+    lathe("brass", [(0, 1.985), (.02, 1.98), (.06, 1.94), (.07, 1.93), (.07, 1.92), (0, 1.92)], (-.46, .06, 0), sides=20)
+    lathe("glass", [(.05, 1.92), (.058, 1.86), (.05, 1.80)], (-.46, .06, 0), sides=20)
+    lathe("brass", [(0, 1.80), (.06, 1.80), (.062, 1.785), (.045, 1.765), (0, 1.76)], (-.46, .06, 0), sides=20)
+    # a coil of rope on a peg and an oil can on the rail
+    rod("oak", (-.46, .56, 1.12), (-.46, .44, 1.15), .014, 8)
+    for k in range(4):
+        r = .115 + .008 * k
+        sweep("rope", [(-.46 + r * math.sin(a / 20 * 2 * math.pi), .525 - .018 * k, 1.02 + 1.25 * r * math.cos(a / 20 * 2 * math.pi)) for a in range(21)], .011)
+    lathe("copper", [(0, .665), (.05, .665), (.052, .69), (.045, .74), (.012, .79), (.008, .87), (0, .87)], (.12, .60, 0), sides=20)
+
+
 PIECES = {
+    "apprentice_stand": apprentice_stand,
     **importlib.import_module("building").PIECES,
     **importlib.import_module("places").PIECES,
     **{name: _defence(name) for name in ("battlement", "snare", "spike_bed")},

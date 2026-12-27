@@ -5,6 +5,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Dom/JsonObject.h"
 #include "GenericPlatform/GenericApplication.h"
@@ -25,6 +26,7 @@
 #include "Serialization/JsonWriter.h"
 #include "UnrealClient.h"
 #include "SFFMenus.h"
+#include "Algo/Find.h"
 
 IMPLEMENT_MODULE(FDefaultModuleImpl, FFMenus)
 
@@ -82,6 +84,38 @@ namespace
 		// The library counts and shows it.
 		{TEXT("counter"), 0.0, 1.0, nullptr, 0.0, 1.0, true, true},
 	};
+
+	/// What this module keeps itself that is a word: a sound device and the console variable that carries it out.
+	struct FDevice
+	{
+		const TCHAR* Name;
+		const TCHAR* Variable;
+	};
+	constexpr FDevice SoundDevices[] = {{TEXT("microphone"), TEXT("ff.Microphone")}, {TEXT("speaker"), TEXT("ff.Speaker")}};
+	const TCHAR* const MicTest = TEXT("ff.MicTest");
+
+	void Choose(const TCHAR* Variable, const FString& Name)
+	{
+		if (IConsoleVariable* Found = IConsoleManager::Get().FindConsoleVariable(Variable))
+		{
+			Found->Set(*Name, ECVF_SetByGameSetting);
+		}
+	}
+
+	/// The words of a list for the settings page: first nothing, which stands for the usual device.
+	TArray<TSharedPtr<FJsonValue>> DeviceWords(const TArray<FString>& There, const FString& Chosen)
+	{
+		TArray<FString> All = {FString()};
+		All.Append(There);
+		// One that was unplugged still stands there.
+		All.AddUnique(Chosen);
+		TArray<TSharedPtr<FJsonValue>> Words;
+		for (const FString& One : All)
+		{
+			Words.Add(MakeShared<FJsonValueString>(One));
+		}
+		return Words;
+	}
 
 	bool IsPlayed()
 	{
@@ -173,6 +207,44 @@ namespace
 		{
 			SetScreen(bFull);
 		}
+	}
+
+	/// So many pictures a second are enough for a window that nobody is looking at.
+	constexpr float BehindFps = 30.f;
+
+	/// Holds the frame rate down while another program is in front, and gives the player's own limit back. Keys and
+	/// buttons that are held the engine lets go by itself.
+	void InFront(bool bInFront)
+	{
+		static bool bHeld = false;
+		static float Before = 0.f;
+		IConsoleVariable* const Cap = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
+		if (!Cap)
+		{
+			return;
+		}
+		if (bInFront && bHeld)
+		{
+			Cap->Set(Before, ECVF_SetByGameSetting);
+			bHeld = false;
+		}
+		else if (!bInFront && (Cap->GetFloat() <= 0.f || Cap->GetFloat() > BehindFps))
+		{
+			Before = Cap->GetFloat();
+			Cap->Set(BehindFps, ECVF_SetByGameSetting);
+			bHeld = true;
+		}
+	}
+
+	void WatchTheWindow()
+	{
+		static bool bDone = false;
+		if (bDone || !IsPlayed() || !FSlateApplication::IsInitialized())
+		{
+			return;
+		}
+		bDone = true;
+		FSlateApplication::Get().OnApplicationActivationStateChanged().AddStatic(&InFront);
 	}
 
 	TAutoConsoleVariable<float> Brightness(TEXT("ff.Brightness"), 1.0f, TEXT("How bright the picture is; 1 is as made."));
@@ -284,7 +356,23 @@ void AFFMenus::BeginPlay()
 		Own.Add(One.Name, Number);
 		CarryOut(One, Number);
 	}
+	for (const FDevice& One : SoundDevices)
+	{
+		if (IConsoleManager::Get().FindConsoleVariable(One.Variable))
+		{
+			FString Name;
+			GConfig->GetString(Kept, One.Name, Name, GGameUserSettingsIni);
+			Devices.Add(One.Name, Name);
+			Choose(One.Variable, Name);
+		}
+	}
 	RestoreScreen();
+	WatchTheWindow();
+	// The settings give the player's limit back also while the window is behind another.
+	if (IsPlayed() && FSlateApplication::IsInitialized() && !FSlateApplication::Get().IsActive())
+	{
+		InFront(false);
+	}
 	SetSettings(Settings);
 
 	FString Screen;
@@ -301,6 +389,7 @@ void AFFMenus::BeginPlay()
 
 void AFFMenus::EndPlay(const EEndPlayReason::Type Why)
 {
+	Choose(MicTest, TEXT("0"));
 	if (Widget)
 	{
 		Widget->OnOpen = nullptr;
@@ -384,6 +473,21 @@ void AFFMenus::SetSettings(const FFFMenusSettings& New)
 			Values->SetNumberField(One.Name, *Value);
 		}
 	}
+	// Shown once it is known what there is.
+	if (!FoundSpeakers.IsEmpty())
+	{
+		const auto Offer = [this, &Values](const TCHAR* Name, const TCHAR* List, const TArray<FString>& There)
+		{
+			if (const FString* Chosen = Devices.Find(Name))
+			{
+				Values->SetStringField(Name, *Chosen);
+				Values->SetArrayField(List, DeviceWords(There, *Chosen));
+			}
+		};
+		Offer(TEXT("speaker"), TEXT("speakers"), FoundSpeakers);
+		Offer(TEXT("microphone"), TEXT("microphones"), FoundMicrophones);
+		Values->SetBoolField(TEXT("mic_test"), bMicTest);
+	}
 	// The editor's window is not the game's to change.
 	if (!GIsEditor)
 	{
@@ -419,6 +523,13 @@ void AFFMenus::SetSettings(const FFFMenusSettings& New)
 	FString Text;
 	FJsonSerializer::Serialize(All, TJsonWriterFactory<>::Create(&Text));
 	Library->settings(Widget->Menus(), TCHAR_TO_UTF8(*Text));
+}
+
+void AFFMenus::SetSoundDevices(const TArray<FString>& Microphones, const TArray<FString>& Speakers)
+{
+	FoundMicrophones = Microphones;
+	FoundSpeakers = Speakers;
+	SetSettings(Settings);
 }
 
 bool AFFMenus::ChangeKey(const FString& Action)
@@ -519,6 +630,25 @@ void AFFMenus::Hear(const FString& News)
 			GConfig->SetString(Kept, TEXT("window"), *SizeText(Read), GGameUserSettingsIni);
 			SetScreen(false);
 			GConfig->Flush(false, GGameUserSettingsIni);
+			SetSettings(Settings);
+		}
+		return;
+	}
+	else if (What == TEXT("mic_test") && Said->TryGetBoolField(TEXT("to"), bYes))
+	{
+		bMicTest = bYes;
+		Choose(MicTest, bYes ? TEXT("1") : TEXT("0"));
+		return;
+	}
+	else if (const FDevice* Device = Algo::FindByPredicate(SoundDevices, [&What](const FDevice& One) { return What == One.Name; }))
+	{
+		if (FString Name; Said->TryGetStringField(TEXT("to"), Name))
+		{
+			Devices.Add(What, Name);
+			Choose(Device->Variable, Name);
+			GConfig->SetString(Kept, Device->Name, *Name, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+			// So that the list keeps what is chosen.
 			SetSettings(Settings);
 		}
 		return;

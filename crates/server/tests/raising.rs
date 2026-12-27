@@ -11,6 +11,7 @@ use ff_api::PlayerCommand;
 fn a_friend_helps_to_raise_a_machine() {
     let mut content = easy_content();
     content.balance.insert("raise_by_hand".into(), 1);
+    content.balance.insert("tools_needed".into(), 0);
     let mut s = Stage::with("raising", FAST, content);
     let (ada, bob, eve) = (s.join("Ada", 0), s.join("Bob", 0), s.join("Eve", 1));
     let at = s.players[ada].client.me().pos;

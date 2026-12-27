@@ -14,6 +14,7 @@ pub fn answer(client: &Client) -> Value {
         Some(by) if by.0 >= BASE_GUARDS => "guard",
         Some(by) if by.0 >= STRAYS => "stray",
         Some(by) if by.0 == BEASTS + 1 => "boar",
+        Some(by) if by.0 == BEASTS + 7 => "stag",
         Some(by) if by.0 == BEASTS + 3 => "wolf",
         Some(by) if by.0 > 0 && Some(by) != client.player() => "player",
         _ => "",

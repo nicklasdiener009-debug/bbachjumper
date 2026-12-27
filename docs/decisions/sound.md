@@ -48,3 +48,5 @@
 **2026-12-26, real animals where we have them.** The person allows free, properly licensed recordings. Sheep, lambs, crows, songbirds, dogs and the growl and snarl of wolves are CC0 recordings now; the other animals are made from a model of throat and mouth.
 
 **2026-12-26, public domain.** The person allowed recordings in the public domain beside CC0 and CC-BY, so the licence check accepts "public domain (US government work)". The wolf howl is a recording of the US Fish and Wildlife Service.
+
+**2026-12-27, choosing microphone and speakers.** The settings page offers both, each with "System default" first; the choice is kept by the device's name, and one that is unplugged falls back to the default. The microphone test plays the own voice back through the same coding the others hear, and sends nothing; it ends when the page is left. The lists and the switching are the engine's, the test is `Listening::try_out`.

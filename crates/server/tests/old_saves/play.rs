@@ -80,6 +80,7 @@ thread_local! {
 /// What is placed stands at once here; raising by hand has its own tests.
 fn at_once(mut content: Content) -> Content {
     content.balance.insert("raise_by_hand".into(), 0);
+    content.balance.insert("tools_needed".into(), 0);
     content
 }
 

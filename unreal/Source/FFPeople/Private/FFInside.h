@@ -108,7 +108,7 @@ struct AFFPeople::FInside
 	bool bPlacesKnown = false;
 
 	FFFPersonSuit ArmsSuit;
-	FFFPersonSuit GuardSuit;
+	FFFPersonSuit GuardSuit, ApprenticeSuit;
 	TUniquePtr<FFPerson::PersonPose> ArmsPose;
 	FFPerson::HitStop ArmsStop;
 	/// The own weapon, as it was last held, for putting it away.

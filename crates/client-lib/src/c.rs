@@ -331,7 +331,11 @@ pub unsafe extern "C" fn ff_sound_speak(
     unsafe {
         let samples = listed(samples, count);
         with(client, BAD_CALL, |c| {
-            let good = sound.0.speak(&mut c.client, samples, channels as usize, rate, talking != 0);
+            let channels = channels as usize;
+            let good = match talking {
+                2 => sound.0.try_out(&mut c.client, samples, channels, rate),
+                on => sound.0.speak(&mut c.client, samples, channels, rate, on != 0),
+            };
             if good {
                 0
             } else {

@@ -51,6 +51,7 @@
   {"id": "pocket_with_rough_garnet", "value": 2, "unit": "items", "min": 0, "max": 100, "note": "What lies in them, by the name of the item."},
   {"id": "pocket_rests_minutes", "value": 20, "unit": "minutes", "min": 0, "max": 1440, "note": "So long after a find there is no new heart in that vein."},
   {"id": "craft_at_bench", "value": 1, "unit": "switch", "min": 0, "max": 1, "note": "1: what a recipe puts at a bench is made by hand only near one."},
+  {"id": "tools_needed", "value": 1, "unit": "yes_no", "min": 0, "max": 1, "note": "1: trees are felled with an axe and rock is broken with a pickaxe; hands alone get sticks and loose stones. 0: hands get everything."},
   {"id": "raise_by_hand", "value": 1, "unit": "yes_no", "min": 0, "max": 1, "note": "1: machines and houses are raised by hand from an outline. 0: placing sets them up at once."},
   {"id": "raise_blows_machine", "value": 3, "unit": "count", "min": 0, "max": 50, "note": "Blows of the hammer after a machine has all its goods."},
   {"id": "raise_blows_piece", "value": 1, "unit": "count", "min": 0, "max": 50, "note": "The same for a wall, floor, stair, roof or door."},
@@ -59,5 +60,13 @@
   {"id": "away_summary_minutes", "value": 10, "unit": "minutes", "min": 0, "max": 100000, "note": "Who was away at least so long is told on coming back what the team's machines made and lost."},
   {"id": "contest_bar_worth", "value": 20000, "unit": "coins", "min": 1, "max": 100000000, "note": "A team must make this much of a season contest's good, by its plain value, to be able to win."},
   {"id": "contest_coins", "value": 5000, "unit": "coins", "min": 0, "max": 100000000, "note": "What a winner of a season contest gets who already has every prize."},
+  {"id": "apprentice_most", "value": 4, "unit": "apprentices", "min": 0, "max": 50, "note": "So many clockwork apprentices a team can have."},
+  {"id": "apprentice_metres", "value": 120, "unit": "metres", "min": 10, "max": 900, "note": "Its teacher may go this far from the stand."},
+  {"id": "apprentice_walk_mm_s", "value": 1800, "unit": "millimetres a second", "min": 100, "max": 10000, "note": "How fast an apprentice walks."},
+  {"id": "apprentice_piece_seconds", "value": 3, "unit": "seconds", "min": 1, "max": 60, "note": "How long an apprentice works on each piece it gathers. Slower than any extractor, so that it helps and a mine still pays."},
+  {"id": "apprentice_craft_pct", "value": 50, "unit": "percent", "min": 1, "max": 1000, "note": "How fast an apprentice makes things by hand, against a player."},
+  {"id": "apprentice_apron_stacks", "value": 6, "unit": "stacks", "min": 1, "max": 40, "note": "How much an apprentice carries."},
+  {"id": "apprentice_hand_minutes", "value": 5, "unit": "minutes", "min": 1, "max": 1000, "note": "So long an apprentice works when it was wound up by hand."},
+  {"id": "apprentice_spring_minutes", "value": 60, "unit": "minutes", "min": 1, "max": 10000, "note": "So much longer it works with a Winding Spring. A second one goes in before the first has run down."},
   {"id": "keepsake_worth", "value": 500, "unit": "coins", "min": 1, "max": 1000000, "note": "So much worth of goods becomes one keepsake in a Keepsake House. By the plain value of the goods, whatever the market pays."}
 ]

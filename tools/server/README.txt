@@ -45,6 +45,11 @@ To go back to one: stop the server (never while it runs), move the folder world 
 place and call it world. Copies hold the key of the server: give them to nobody.
 A second copy on another disk is up to you.
 
+REPORTS AND NAMES
+A player who writes /report Name in the chat is noted in world/reports.txt, with the last lines of
+that player's team chat. Voices are not recorded. New players can't take a name with the worst
+words in it; whoever is already known keeps their name.
+
 A NEW VERSION OF THE GAME
 Stop the server, delete the folders content and maps and the program, put those of the new
 version in their place, and start it. Players need the same version. If the world doesn't open

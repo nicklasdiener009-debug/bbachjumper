@@ -10,7 +10,7 @@ from .model import POWER, VILLAGE, Content, Finding, Goal, Item, Part, Process, 
 
 FORMAT_CHECKER = Path(__file__).resolve().parents[3] / "tools" / "content-format" / "check_content.py"
 
-USED_BY_PLAYER = ("machine_part", "treatment", "raid_tool", "food", "reagent", "ammunition", "gear")  # item categories
+USED_BY_PLAYER = ("machine_part", "treatment", "raid_tool", "food", "reagent", "ammunition", "gear", "tool")  # item categories
 
 
 class LoadError(Exception):

@@ -28,7 +28,7 @@
 	"link.why.world_full": "The world is full. Try again later.",
 	"link.why.needs_code": "Only friends with a team's code can come into this world.",
 	"link.why.not_you": "Somebody else in this world has your name. Take another one.",
-	"link.why.bad_name": "This name is not possible. It needs 1 to 24 letters.",
+	"link.why.bad_name": "This name is not possible. It needs 1 to 24 letters and no rude words.",
 	"link.why.elsewhere": "You are playing on another computer now.",
 	"link.why.stranger": "Another computer answers at this address. Ask your friend for a new invitation.",
 	"link.why.closed": "The world was closed.",

@@ -559,6 +559,7 @@ impl Lobby {
         match made {
             Ok(mut client) => {
                 client.keep_blueprints_in(self.folder.join(shelf::FILE));
+                client.keep_muted_in(self.folder.join("muted.txt"));
                 self.client = Some(self.round.iter().cloned().fold(client, Client::with_round_land));
             }
             Err(why) => self.end(ended(&why)),

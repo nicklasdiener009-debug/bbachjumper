@@ -949,6 +949,16 @@ impl Online {
                 view.dams = dams.into_iter().map(|d| (d.dam, d)).collect();
                 view.wheels = wheels.into_iter().map(|w| (w.wheel, w)).collect();
             }
+            ServerMessage::Apprentices { list } => {
+                let (tick, mut before) = (self.moment().0, std::mem::take(&mut view.apprentices));
+                for a in list {
+                    if !view.in_the_world(a.from) || !view.in_the_world(a.to) {
+                        return self.impossible(view);
+                    }
+                    let shown = view.shown_apprentice(before.remove(&a.stand), a, tick);
+                    view.apprentices.insert(a.stand, shown);
+                }
+            }
             ServerMessage::Noises { list } => view.noises = list,
             ServerMessage::Game { step, list } => {
                 // It doesn't wait for the others and can be here before `Welcome`.
@@ -1086,6 +1096,7 @@ impl Online {
         view.drifts.clear();
         view.dams.clear();
         view.wheels.clear();
+        view.apprentices.clear();
         view.noises.clear();
         view.finds.clear();
         view.searched.clear();

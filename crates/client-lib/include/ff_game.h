@@ -156,7 +156,8 @@ int32_t ff_sound_hear(FfSound *sound, FfClient *client, const FfHears *now);
 
 /* What the microphone gave since the last call: `count` numbers, all channels of a moment after another,
  * `rate` moments a second. Call it once a picture while `talking`, and once with 0 when the player lets go of
- * the key. Without a call nothing is ever sent. FF_OK, FF_NO_SUCH_THING when there was only silence for a
+ * the key. 2 instead of 1: the microphone test, the player hears themselves and nothing is sent. Without a call
+ * nothing is ever sent. FF_OK, FF_NO_SUCH_THING when there was only silence for a
  * second (the microphone is off or not allowed), or FF_BAD_CALL. */
 int32_t ff_sound_speak(FfSound *sound, FfClient *client, const float *samples, size_t count, uint32_t channels,
                        uint32_t rate, uint32_t talking);

@@ -118,7 +118,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
     // Now and then the hour that is really coming.
     let hour = w.raids().next_hour().filter(|_| yes).map_or(amount, |h| h.0);
     let clock = ClockId(rng.below(4) as u16);
-    match rng.below(80) {
+    match rng.below(83) {
         0 => C::Place {
             kind: BuildKind::Machine { id: MachineId(any(rng, c.machines.len())) },
             pos,
@@ -217,6 +217,9 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         76 => C::Arrange { entity: yes.then_some(entity), order: known.clone() },
         77 => C::Sluice { dam: entity, held: small * 5 },
         78 => C::Muffle { machine: entity, on: rng.below(2) == 0 },
+        79 => C::PickUpFind { at: pos },
+        80 => C::Teach { stand: entity, on: yes },
+        81 => C::Wind { stand: entity, spring: yes },
         _ => match small {
             0 => C::AcceptOrder { market: entity, item },
             1 => C::DeliverOrder { market: entity, item, amount },
@@ -296,6 +299,7 @@ fn a_stranger_changes_nothing_that_is_not_theirs() {
         // And one that Ada has only begun to raise, as from now on.
         let mut c = g.w.content().as_ref().clone();
         c.balance.insert("raise_by_hand".into(), 1);
+        c.balance.insert("tools_needed".into(), 0);
         g.w = World::from_sections(c.into(), g.w.map().clone(), &g.w.sections()).unwrap();
         let bench = kind(g.w.content(), "shaping_bench");
         let pos = floor(&g.w, size(g.w.content(), &bench).unwrap(), home.x + 6000, home.z - 4000, 0);
