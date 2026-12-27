@@ -1,5 +1,8 @@
 use super::*;
 
+/// So many times round all clocks at most.
+const ROUTES: usize = 40;
+
 impl Run {
     // Coverage is the union of real play from the same ending save. Only
     // assertions share the results. Each route starts with its own inventory,
@@ -22,8 +25,8 @@ impl Run {
         covered.extend(self.game.world.progress().team(TEAM).unwrap().unlocked());
         println!("after search {}", covered.len());
         // The same circuit in either direction. A clock offers different
-        // drawings depending on those already kept. F/R is direction, a
-        // digit picks the drawing in screen order and - walks past.
+        // drawings depending on those already kept. Whoever sees one that no
+        // route has kept takes it; the other choices differ from route to route.
         let circuit = [
             "pilgrim",
             "wreckers",
@@ -42,31 +45,22 @@ impl Run {
             "foresters",
             "beacon",
         ];
-        for route in [
-            "F0110010100021121",
-            "R1200122222011202",
-            "R2112110201202020",
-            "F1211100112021000",
-            "F-222212220210112",
-            "R-200200000120120",
-            "F-21-1202121-000-",
-            "R--2222---1--1010",
-            "R--121--22----122",
-            "F--110--1022-2-10",
-            "F-000000-2021--0-",
-            "F2-002011--21121-",
-            "R----02-2----11-2",
-            "F-102011222002002",
-        ] {
+        let missing = |covered: &std::collections::BTreeSet<_>| {
+            let lacks = |u: &&ff_content::Unlock| !covered.contains(&c.find_unlock(&u.id).unwrap());
+            c.unlocks.iter().filter(lacks).map(|u| u.id.clone()).collect::<Vec<_>>()
+        };
+        for route in 0..ROUTES {
+            if missing(&covered).is_empty() {
+                break;
+            }
             self.game = Game::from_sections(c.clone(), map.clone(), save.clone()).unwrap();
             self.made = stock.clone();
-            assert_eq!(route.len(), circuit.len() + 1);
             let mut order = circuit;
-            let reverse = route.starts_with('R');
+            let reverse = route % 2 == 1;
             if reverse {
                 order.reverse();
             }
-            for (name, pick) in order.into_iter().zip(route.bytes().skip(1)) {
+            for (n, name) in order.into_iter().enumerate() {
                 let clock = c.find_clock(&format!("{name}_clock")).unwrap();
                 let p = c.clock(clock).unwrap();
                 // The direct way back crosses a cliff.
@@ -74,26 +68,23 @@ impl Run {
                     self.walk(Pos::new(0, 0, 1000000), 20000);
                 }
                 self.walk(Pos::new(p.x, map.height(p.x, p.z), p.z), 16000);
-                if pick == b'-' {
-                    continue;
-                }
-
                 for &(item, amount) in &p.goods {
                     self.stock(self.player, &[(item, amount)]);
                     self.act(Cmd::GiveForClock { clock, bonus: 0, item, amount });
                 }
                 let drawings = self.game.world.progress().drawings(TEAM, clock);
-
-                let unlock = drawings[usize::from(pick - b'0')];
+                let new = drawings.iter().find(|u| !covered.contains(u));
+                // One of four times it leaves them all.
+                let Some(&unlock) = new.or_else(|| drawings.get((route * 7 + route / 4 + n * 3) % 4)) else { continue };
                 self.act(Cmd::KeepDrawing { clock, unlock });
+                covered.insert(unlock);
             }
             self.walk(self.yard, 500);
             self.work();
             covered.extend(self.game.world.progress().team(TEAM).unwrap().unlocked());
-            println!("after {route} {} {}", covered.len(), self.ran.len());
+            println!("after route {route}: {} {}", covered.len(), self.ran.len());
         }
-        let missing: Vec<_> =
-            c.unlocks.iter().filter(|u| !covered.contains(&c.find_unlock(&u.id).unwrap())).map(|u| &u.id).collect();
+        let missing = missing(&covered);
         assert!(missing.is_empty(), "{missing:?}");
         assert_eq!(self.ran.len(), c.recipes.len());
     }

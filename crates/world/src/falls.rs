@@ -147,7 +147,8 @@ impl World {
                 let Some((_, mut dice)) = turn.filter(|(at, _)| *at == when) else { continue };
                 // not all quite the same way
                 let turn = ((i64::from(wind_to) * 65536 / (360 * i64::from(ff_weather::DEGREE))) as u16)
-                    .wrapping_add(dice.below(8192) as u16 - 4096);
+                    .wrapping_add(dice.below(8192) as u16)
+                    .wrapping_sub(4096);
                 self.tree_falls((x, z), dice, turn, over);
             }
         }

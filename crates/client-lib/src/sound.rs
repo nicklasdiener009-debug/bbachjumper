@@ -939,15 +939,15 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                     let tree = client.tool_for_standing(pos).is_none_or(|tool| tool == Gathers::Axe);
                     return Some(("Event.Felled".into(), usize::from(!tree), Some(metres(&pos))));
                 }
-                Event::Falls { pos, rocks, seconds, .. } => {
-                    let which = 2 * usize::from(rocks) + usize::from(seconds == 0);
-                    return Some(("Event.Falls".into(), which, Some(metres(&pos))));
-                }
                 // The own one is heard where one listens, that of others where it lies.
                 Event::SpiderStopped { team, pos, why, .. } => {
                     let waits = matches!(why, SpiderEnd::Spent {} | SpiderEnd::Far {} | SpiderEnd::Hurt {});
                     let at = (team != client.team()).then(|| metres(&pos));
                     return Some(("Event.SpiderStopped".into(), waits.into(), at));
+                }
+                Event::Falls { pos, rocks, seconds, .. } => {
+                    let which = 2 * usize::from(rocks) + usize::from(seconds == 0);
+                    return Some(("Event.Falls".into(), which, Some(metres(&pos))));
                 }
                 Event::CartRobbed { pos, .. } => return Some(("Event.CartRobbed".into(), 0, Some(far(&pos)))),
                 Event::CallForetold { kind, .. } => {

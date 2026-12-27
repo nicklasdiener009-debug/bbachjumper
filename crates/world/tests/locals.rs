@@ -154,3 +154,18 @@ fn in_other_seasons_a_stag_runs_from_people() {
     let (told, ran) = come(&mut g, stag.x - 10_000, stag.z, &stag);
     assert!(told.is_empty() && ran);
 }
+
+/// FF_MAP=.../w.ffmap cargo test --release -p ff-world --test locals -- --ignored
+#[test]
+#[ignore = "needs the real map"]
+fn every_country_of_the_real_map_has_its_own() {
+    let file = std::env::var("FF_MAP").expect("FF_MAP names the map pack");
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(file);
+    let content = Arc::new(real_content());
+    let map = Map::from_pack(&content, &std::fs::read(file).unwrap()).unwrap();
+    let w = World::new(content, Arc::new(map), 7).unwrap();
+    let there = w.game_near(w.step(), &[(0, 0)], 20_000_000);
+    let many = |kind| there.iter().filter(|a| a.kind == kind).count();
+    println!("{} geese, {} goats, {} stags of {}", many(GOOSE), many(GOAT), many(STAG), there.len());
+    assert!(many(GOOSE) >= 14 && many(GOAT) >= 10 && many(STAG) >= 2);
+}
