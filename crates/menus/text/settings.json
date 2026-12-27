@@ -71,6 +71,8 @@
 	"settings.degrees": "{n}°",
 	"settings.percent": "{n}%",
 	"settings.usual_keys": "Usual keys",
+	"settings.report": "Copy error report",
+	"settings.report_copied": "Error report copied. Paste it into a message to send it.",
 	"settings.change_key": "Click an action to change its key.",
 	"settings.press_key": "Press a key",
 	"settings.taken_key": "That key always does something else.",

@@ -129,6 +129,8 @@ pub enum Next {
     Wish(Value),
     /// One after the other, whatever the answers are.
     Wishes(Vec<Value>),
+    /// Copies what went wrong lately, for the player to send.
+    Report,
     /// A wish that, when it is carried out, closes the screen and says these words.
     Then(Value, String),
     /// The same without words.
@@ -1200,6 +1202,12 @@ impl Menus {
                 Some(why) => self.refuse(why),
                 None => self.close(),
             },
+            Next::Report => {
+                if let Some(text) = door.ask(&json!({"ask": "errors"})).as_str() {
+                    self.notice = (self.kit.say("settings.report_copied"), self.now + NOTICE * 2.0);
+                    self.wants.push(Want::Copy(text.to_owned()));
+                }
+            }
             Next::Wishes(wishes) => {
                 for wish in wishes {
                     let answer = door.send(&wish);

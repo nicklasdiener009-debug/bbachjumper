@@ -233,6 +233,12 @@ pub fn show(
     if word(ui, "settings.leave") {
         next = Next::Want(Want::Leave);
     }
+    // On the right half, clear of the words above.
+    let at = pos2(foot.left() + part + 240.0, foot.top() + 4.0);
+    let report = kit.say("settings.report");
+    if measured::word_button(ui, kit, at, &report, measured::SENTENCE, false, true).clicked() {
+        next = Next::Report;
+    }
     let corner = foot.right_center();
     kit.write(ui.painter(), corner, Align2::RIGHT_CENTER, &kit.version(), SMALL, SOFT, Weight::Regular);
     if !names.is_empty() {

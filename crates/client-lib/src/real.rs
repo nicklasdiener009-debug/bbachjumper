@@ -73,6 +73,9 @@ impl Door for Real<'_> {
         if question["ask"] == "link" {
             return link(self.client);
         }
+        if question["ask"] == "errors" {
+            return json!(crate::crash::report());
+        }
         if question["ask"] == "talk" {
             return talk(self.client);
         }

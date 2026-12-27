@@ -8,6 +8,7 @@
 pub mod c;
 mod clock;
 mod cover;
+mod crash;
 mod draw;
 mod fallen;
 mod far;
