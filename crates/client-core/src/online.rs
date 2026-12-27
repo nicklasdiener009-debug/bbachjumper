@@ -841,6 +841,7 @@ impl Online {
                     view.felled.insert((f.at.x, f.at.y, f.at.z));
                 }
             }
+            ServerMessage::Hour { hour } => view.hour = hour,
             ServerMessage::Burnt { list } => {
                 let now = self.moment().0;
                 let before = std::mem::take(&mut view.burnt);

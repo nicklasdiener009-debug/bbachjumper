@@ -389,6 +389,7 @@ impl World {
             }
             PlayerCommand::Mine { deposit } => return self.mine(who, deposit),
             PlayerCommand::Coax { animal } => return self.coax(who, animal),
+            PlayerCommand::TurnHour { storm } => return self.turn_hour(who, storm),
             PlayerCommand::Quench { fire } => return self.quench(who, fire),
             PlayerCommand::Release { entity } => self.flood(who, entity).or_else(|why| match why {
                 Refusal::NoSuchThing {} => self.drive_logs(who, entity),

@@ -6,9 +6,11 @@
 
 mod day;
 mod spells;
+mod turned;
 
 pub use day::{tick_of, Light, DAWN, DUSK};
 pub use spells::Kind;
+pub use turned::{Turned, RUN_TICKS, STORM_TICKS};
 
 use ff_base::TICKS_PER_SECOND;
 
@@ -49,9 +51,13 @@ pub fn night(tick: u64) -> i32 {
 
 /// `seed` tells worlds apart that begin at the same moment, such as rounds on an extraction map.
 pub fn at(seed: u64, tick: u64) -> Weather {
-    let (day, clock) = day::clock(tick);
+    sky(seed, tick, &Turned::default())
+}
+
+fn sky(seed: u64, tick: u64, turned: &Turned) -> Weather {
+    let (day, clock) = day::clock(turned.sun(tick));
     let light = day::light(clock);
-    let s = spells::at(seed, tick);
+    let s = turned.stormy(tick, spells::at(seed, tick));
     Weather {
         minute: clock / ALL,
         minute_part: clock % ALL,
@@ -63,7 +69,7 @@ pub fn at(seed: u64, tick: u64) -> Weather {
         fog: s.fog.max(spells::morning_mist(seed, day, clock)),
         wind: s.wind,
         wind_to: s.wind_to,
-        wet: spells::wet(seed, tick),
+        wet: spells::wet(seed, tick, turned),
     }
 }
 

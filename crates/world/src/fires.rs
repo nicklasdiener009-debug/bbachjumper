@@ -135,7 +135,7 @@ impl World {
     }
 
     fn weather_now(&self) -> ff_weather::Weather {
-        ff_weather::at(0, self.step / STEPS_PER_TICK)
+        self.sky(self.step / STEPS_PER_TICK)
     }
 
     fn rains(&self) -> bool {

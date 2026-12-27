@@ -224,6 +224,8 @@ messages! {
         59 Fallen { list: Vec<Fallen>, up: Vec<Pos> } Reliable LIST_BYTES;
         /// All grass within `BURNT_MM` that burns or is burnt, whenever a square takes fire, goes out or is green again.
         76 Burnt { list: Vec<BurntSeen> } Reliable LIST_BYTES;
+        /// How the hour of the world was turned, whenever that changes, and after `Welcome` unless it never was.
+        77 Hour { hour: HourSeen } Reliable 64;
         /// What the own team is raising, in sight: what is new or had something fitted, and what stands now or was
         /// taken away.
         62 Outlines { list: Vec<OutlineSeen>, gone: Vec<EntityId> } Reliable LIST_BYTES;
@@ -375,6 +377,20 @@ wire_struct! {
         pub team: TeamId,
         pub helps: bool,
         pub percent: u8,
+    }
+}
+
+wire_struct! {
+    /// How the hour of the world was turned: the first four as in `ff_weather::Turned`.
+    #[derive(Copy, Default)]
+    pub struct HourSeen {
+        pub ahead: u64,
+        pub run: u64,
+        pub from: u64,
+        pub storm: u64,
+        /// Whether the own team is furthest with the great clock and may turn it, and whether it still rests.
+        pub leads: bool,
+        pub rests: bool,
     }
 }
 
@@ -1307,6 +1323,7 @@ impl ServerMessage {
             Self::Round { chests, pocket, .. } => chests.len() <= MOST_CHESTS && pocket.len() <= MOST_IN_POCKET,
             Self::EmptyChests { at } => at.len() <= MOST_CHESTS,
             Self::Fallen { list, up } => list.len() + up.len() <= MOST_FALLEN,
+            Self::Hour { hour: h } => [h.ahead, h.run, h.from, h.storm].iter().all(|n| *n <= 1 << 47),
             Self::Burnt { list } => list.len() <= MOST_BURNT,
             Self::WallStores { list } => {
                 let lists = |s: &WallStoreSeen| s.walls.len().max(s.eats.len()).max(s.parts.len()).max(s.tools.len());

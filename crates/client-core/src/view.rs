@@ -473,6 +473,8 @@ pub struct View {
     pub rockfalls: Vec<Rockfall>,
     /// Grass that burns or is burnt near by, by the number of the square of 8 m: the tick at which it goes out.
     pub burnt: BTreeMap<(i32, i32), u64>,
+    /// How the hour of the world was turned, and whether the own team may.
+    pub hour: ff_protocol::HourSeen,
     /// What the wall stores of the own team feed and guard.
     pub wall_stores: Vec<WallStoreSeen>,
     /// What lies in the cellars of the own team, by the floor above. Of others nobody is told.
@@ -580,6 +582,7 @@ impl View {
             empty_chests: Vec::new(),
             fallen: BTreeMap::new(),
             burnt: BTreeMap::new(),
+            hour: Default::default(),
             rockfalls: vec![],
             felled: Felled::new(),
             wall_stores: Vec::new(),
@@ -659,6 +662,7 @@ impl View {
         self.fallen.clear();
         self.rockfalls.clear();
         self.burnt.clear();
+        self.hour = Default::default();
         self.felled.clear();
     }
 
@@ -1641,6 +1645,19 @@ impl View {
         }
     }
 
+    /// Whether the own team may turn the hour of the world from here, looking at the house of the great clock.
+    pub(crate) fn at_great_clock(&self, eye: [f64; 3], way: [f64; 3]) -> bool {
+        let house = self.land.great_clock_foundations().filter(|_| self.hour.leads);
+        house.is_some_and(|h| {
+            let to = |low: i32, high: i32, eye: f64| (f64::from(low) + f64::from(high)) / 2.0 - eye;
+            let (east, north) = (to(h.low.x, h.high.x, eye[0]), to(h.low.z, h.high.z, eye[2]));
+            // within 45 degrees of its middle
+            let ahead = east * way[0] + north * way[2];
+            h.distance(self.walker.pos) <= self.most("hour_reach_mm") as u64
+                && ahead > 0.7 * east.hypot(north) * way[0].hypot(way[2])
+        })
+    }
+
     /// Whether a wild animal can be fed from here.
     pub(crate) fn near_animal(&self, a: &Animal) -> bool {
         let at = Pos::new(a.feet[0] as i32, a.feet[1] as i32, a.feet[2] as i32);
@@ -1787,6 +1804,11 @@ impl View {
                 let costs = if at.kind == ff_animals::wild::HORSE { "wild_horse_fodder" } else { "flock_fodder" };
                 let fodder = self.content.find_item("fodder").ok_or(Refusal::NoSuchThing {})?;
                 self.hold(fodder, self.most(costs) as u32)?;
+            }
+            PlayerCommand::TurnHour { .. } => {
+                if self.hour.rests {
+                    return Err(Refusal::Busy {});
+                }
             }
             PlayerCommand::PickUpFind { at } => {
                 if !self.walker.pos.within(*at, HAND_REACH_MM) {

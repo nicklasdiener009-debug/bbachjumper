@@ -1,6 +1,7 @@
 //! Day, night and weather for an engine, and a way to hold them still for a film.
 
-use ff_weather::{at, tick_of, Weather, ALL, DEGREE};
+use ff_client_core::Client;
+use ff_weather::{tick_of, Turned, Weather, ALL, DEGREE};
 
 /// The same fields as in `ff_weather.h`.
 #[repr(C)]
@@ -27,18 +28,27 @@ pub struct FfWeather {
     pub snow: f32,
 }
 
+/// How the leading team has turned the hour, as the server told it.
+pub fn turned(client: &Client) -> Turned {
+    let h = client.hour();
+    Turned { ahead: h.ahead, run: h.run, from: h.from, storm: h.storm }
+}
+
 /// `held` is empty in the game. For films: `hour=18.5,rain=0.6` holds these still, `from=5,speed=60` begins at
 /// five and lets a day pass 60 times as fast.
-pub fn weather(tick: u64, year: [u16; 3], held: &str) -> Result<FfWeather, String> {
+pub fn weather(tick: u64, year: [u16; 3], turned: Turned, held: &str) -> Result<FfWeather, String> {
     let mut held = Held::read(held)?;
     let clock = |hour: f32| tick_of((hour * 60.0 * ALL as f32) as i32);
-    let tick = match (held.take("hour"), held.take("from"), held.take("speed")) {
-        (Some(hour), None, None) => clock(hour),
-        (None, None, None) => tick,
-        (None, from, speed) => from.map_or(0, clock) + (tick as f64 * f64::from(speed.unwrap_or(1.0))) as u64,
+    let (tick, turned) = match (held.take("hour"), held.take("from"), held.take("speed")) {
+        (Some(hour), None, None) => (clock(hour), Turned::default()),
+        (None, None, None) => (tick, turned),
+        (None, from, speed) => {
+            let tick = from.map_or(0, clock) + (tick as f64 * f64::from(speed.unwrap_or(1.0))) as u64;
+            (tick, Turned::default())
+        }
         _ => return Err("hour holds the clock still, so it can't go with from or speed".into()),
     };
-    let mut out = face(&at(0, tick));
+    let mut out = face(&turned.at(0, tick));
     // The season goes by the game's own time, not by a held clock.
     [out.dry, out.turned, out.snow] = year.map(|share| f32::from(share) / 1000.0);
     let known = |name: &str| held.0.iter().find(|h| h.0 == name).map(|h| h.1);
@@ -122,12 +132,15 @@ mod tests {
 
     #[test]
     fn a_film_holds_what_it_wants() {
-        let w = weather(5000, [0; 3], "hour=18.5, rain=0.6").expect("known words");
+        let w = weather(5000, [0; 3], Turned::default(), "hour=18.5, rain=0.6").expect("known words");
         assert!((w.hour - 18.5).abs() < 0.01 && w.rain == 0.6 && w.cloud >= 0.9 && w.wet == 1.0, "{w:?}");
-        let v = weather(5000, [0; 3], "rain=0.2,cloud=0.3,wet=0").expect("known words");
+        let v = weather(5000, [0; 3], Turned::default(), "rain=0.2,cloud=0.3,wet=0").expect("known words");
         assert_eq!((v.rain, v.cloud, v.wet), (0.2, 0.3, 0.0));
-        assert_eq!(w.hour, weather(9000, [0; 3], "hour=18.5").expect("a known word").hour);
-        let (a, b) = (weather(0, [0; 3], "from=5,speed=60"), weather(200, [0; 3], "from=5,speed=60"));
+        assert_eq!(w.hour, weather(9000, [0; 3], Turned::default(), "hour=18.5").expect("a known word").hour);
+        let (a, b) = (
+            weather(0, [0; 3], Turned::default(), "from=5,speed=60"),
+            weather(200, [0; 3], Turned::default(), "from=5,speed=60"),
+        );
         let gone = b.expect("known words").hour - a.expect("known words").hour;
         // Ten seconds are ten minutes, of the 36 that hold 16 hours.
         assert!((gone - 16.0 * 10.0 / 36.0).abs() < 0.05, "{gone}");
@@ -135,16 +148,16 @@ mod tests {
 
     #[test]
     fn the_season_shows_and_a_film_may_hold_it() {
-        let w = weather(5000, [250, 0, 1000], "").expect("nothing held");
+        let w = weather(5000, [250, 0, 1000], Turned::default(), "").expect("nothing held");
         assert_eq!((w.dry, w.turned, w.snow), (0.25, 0.0, 1.0));
-        assert_eq!(weather(5000, [0; 3], "snow=1").expect("a known word").snow, 1.0);
+        assert_eq!(weather(5000, [0; 3], Turned::default(), "snow=1").expect("a known word").snow, 1.0);
     }
 
     #[test]
     fn mistakes_are_told() {
         for bad in ["rain", "rain=2", "rain=x", "hail=1", "hour=3,speed=2"] {
-            assert!(weather(0, [0; 3], bad).is_err(), "{bad}");
+            assert!(weather(0, [0; 3], Turned::default(), bad).is_err(), "{bad}");
         }
-        assert_eq!(weather(77, [0; 3], ""), Ok(face(&at(0, 77))));
+        assert_eq!(weather(77, [0; 3], Turned::default(), ""), Ok(face(&ff_weather::at(0, 77))));
     }
 }

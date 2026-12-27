@@ -270,3 +270,10 @@ a Stock Pen of the leader's team before it walks home for two hours. A horse bec
 trait a little better than a bought one, and counts towards its limit; it takes the unlocked saddle, and another comes
 after three hours. Only sheep that are led are walked step by step. One that is left where no way leads home is back
 there after five minutes. They keep to the same places by day and night.
+
+**2026-12-27, the world's hour.** The one team that is furthest with the great clock may turn it, standing at its
+house: an early night, or a storm of ten minutes. It comes over everybody, itself included. A bell rings for all two
+minutes before, so nobody is caught unawares, and the clock rests for two days of the game after it, whoever leads
+then. At night the sun runs there in forty seconds and the days go on from it, so nothing jumps. Between equals nobody
+leads, and a team alone in its world does after its first stage. Everything that asks for night, rain or wind (strays,
+falling trees and rocks, fire, geese) goes by the turned sky. Expeditions have their own.

@@ -890,6 +890,8 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			: Hands.use_would == FF_USE_LEARNT ? TEXT("that is the whole round")
 			: Hands.use_would == FF_USE_LEAD ? TEXT("offer a bale of fodder  ·  the flock follows you, to a Stock Pen for its wool")
 			: Hands.use_would == FF_USE_TAME ? TEXT("offer 5 bales of fodder  ·  the horse is yours")
+			: Hands.use_would == FF_USE_TURN_HOUR ? TEXT("hold: call an early night over everybody")
+			: Hands.use_would == FF_USE_HOUR_RESTS ? TEXT("the great clock was turned not long ago  ·  it rests")
 			: Hands.use_would == FF_USE_LOOT ? TEXT("take what is in the chest")
 			: Hands.use_would == FF_USE_TAKE ? TEXT("take the goods off the belt")
 			: Hands.use_would == FF_USE_KNOCK ? TEXT("knock on the floor  ·  a hollow one has a cellar")
@@ -903,6 +905,10 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 		if (Use)
 		{
 			Now.Hint = FString::Printf(TEXT("%s  %s"), *Key(TEXT("interact")), Use);
+			if (Hands.use_would == FF_USE_TURN_HOUR)
+			{
+				Now.Hint += FString::Printf(TEXT("  ·  %s, hold: a storm"), *Key(TEXT("build_raise")));
+			}
 			return;
 		}
 		if (Standing.IsEmpty())

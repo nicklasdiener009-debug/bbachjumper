@@ -76,6 +76,8 @@ fn mood(what: &str) -> Mood {
         | "wolf_snarls"
         | "boar"
         | "grass_fire"
+        | "hour_night"
+        | "hour_storm"
         | "stag"
         | "hounds"
         | "hound_holds"
