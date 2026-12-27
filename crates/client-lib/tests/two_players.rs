@@ -1672,9 +1672,12 @@ fn a_skill_of_one_of_two_players_reaches_the_other() {
     g.stage.players[0].client.send(PlayerCommand::UseSkill {});
     g.until("it rests", |g| !g.stage.players[0].client.rests().is_empty());
     assert!(g.stage.players[1].client.rests().is_empty());
+    // the word to the other may arrive after the rest has
     for who in 0..2 {
-        g.draw(who, vec![]);
-        assert!(g.desks[who].told.iter().any(|n| n["what"] == "skill" && n["skill"] == "war_cry"), "player {who}");
+        g.until("both are told of the cry", |g| {
+            g.draw(who, vec![]);
+            g.desks[who].told.iter().any(|n| n["what"] == "skill" && n["skill"] == "war_cry")
+        });
     }
     let rests = g.ask(0, json!({"ask": "skills"}))["branches"][0]["skills"].clone();
     let cry = rests.as_array().unwrap().iter().find(|s| s["id"] == "war_cry").unwrap();
