@@ -657,8 +657,9 @@ fn whatever_players_do() {
     // sure, and which one has changes with every number in the content. So a few may share it.
     let (mut done, mut worked) = (BTreeSet::new(), [0; 4]);
     // Those that do it soonest with today's content come first: a game takes 20 seconds.
-    for seed in
-        [174, 201, MILL_SEED, 215, 219, 226, 239, 106, 107, 201, 321, 211, 119, 117, 214, 197, 252].into_iter().chain(108..129)
+    for seed in [174, 201, MILL_SEED, 215, 219, 226, 239, 106, 107, 201, 321, 211, 119, 117, 214, 197, 252]
+        .into_iter()
+        .chain(108..129)
     {
         let (more, sum) = check(seed, 15_000);
         done.extend(more);
