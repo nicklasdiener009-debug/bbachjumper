@@ -132,13 +132,13 @@ impl World {
     }
 
     fn rains(&self) -> bool {
-        self.weather_now().rain as i32 >= RAIN
+        self.weather_now().rain >= RAIN
     }
 
     /// The neighbour that the wind blows to. None when it is still.
     fn wind_goes(&self) -> Option<Square> {
         let weather = self.weather_now();
-        if (weather.wind as i32) < WIND {
+        if weather.wind < WIND {
             return None;
         }
         let turn = (i64::from(weather.wind_to) * 65536 / (360 * i64::from(ff_weather::DEGREE))) as u16;
