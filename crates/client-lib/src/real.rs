@@ -431,6 +431,11 @@ fn part<'a>(content: &'a Content, id: &str) -> Option<&'a SlotPart> {
 
 /// What a friend needs to come into the own team, as one line, and for whoever holds the world who may
 /// come in and who was here. The line is empty without a server and when friends may not come in.
+/// The line for friends, when there is one to give.
+pub(crate) fn invite_line(client: &Client) -> Option<String> {
+    invite(client)["line"].as_str().filter(|line| !line.is_empty()).map(str::to_owned)
+}
+
 fn invite(client: &Client) -> Value {
     let host = client.kept::<Host>();
     let mut about = host.map_or_else(|| json!({}), Host::about);
