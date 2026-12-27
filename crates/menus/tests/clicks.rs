@@ -202,8 +202,8 @@ fn what_is_too_dear_stays_in_the_menu() {
 fn the_search_finds_a_building_by_what_it_makes() {
     let mut p = Player::new();
     p.open(Screen::Build);
-    p.mouse(pos2(1090.0, 53.0), true);
-    p.mouse(pos2(1090.0, 53.0), false);
+    p.mouse(pos2(220.0, 170.0), true);
+    p.mouse(pos2(220.0, 170.0), false);
     p.frame(vec![Event::Text("steel bar".into())]);
     p.rest();
     assert!(p.menus.place_of("Crucible Furnace").is_some());
@@ -466,6 +466,7 @@ fn some_keys() -> Keys {
         labels: all(["Tab", "Space Bar", "Left Shift", "Esc"]),
         names: all(["Tab", "SpaceBar", "LeftShift", "Escape"]),
         taken: vec!["One".into()],
+        pad: Default::default(),
     }
 }
 
@@ -1130,7 +1131,7 @@ fn full_screen_and_picture_quality_stand_on_the_graphics_page() {
     p.click("Graphics");
     p.click("Full screen");
     assert_eq!(p.wants(), vec![Want::Set { what: "fullscreen".into(), to: json!(false) }]);
-    p.click("Quality: on");
+    p.click("Quality: Low");
     assert_eq!(p.wants(), vec![Want::Set { what: "quality".into(), to: json!(0) }]);
 }
 
@@ -1248,9 +1249,9 @@ fn the_graphics_page_turns_one_thing_at_a_time() {
         p.click(words);
         assert_eq!(p.wants(), vec![Want::Set { what: what.into(), to }]);
     };
-    set("Window size: on", "window", json!("1920 x 1080"));
-    set("Shadows: on", "shadows", json!(0));
-    set("Shadows: on", "shadows", json!(1));
+    set("Window size: 1920 x 1080", "window", json!("1920 x 1080"));
+    set("Shadows: Low", "shadows", json!(0));
+    set("Shadows: Middle", "shadows", json!(1));
     set("Render scale: on", "drawn", json!(30));
     set("Render scale: back", "drawn", json!(0));
     set("Frame limit: on", "cap", json!(75));
@@ -1500,4 +1501,54 @@ fn no_key_moves_onto_the_controller() {
     assert!(p.menus.pressed("Gamepad_FaceButton_Left"));
     p.rest();
     assert_eq!(p.wants(), vec![]);
+}
+
+#[test]
+fn controller_buttons_can_be_changed_and_prompts_follow() {
+    let mut p = Player::new();
+    p.menus.set(Default::default(), some_keys());
+    p.open(Screen::Settings);
+    p.menus.set_pad(true);
+    p.rest();
+    let buttons = |all: &[(&str, &str)]| {
+        vec![Want::PadButtons(all.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect())]
+    };
+    // The button of another action: the two change places.
+    p.click("Jump");
+    assert!(p.menus.pressed("Gamepad_FaceButton_Left"));
+    p.rest();
+    let swapped = [("jump", "Gamepad_FaceButton_Left"), ("interact", "Gamepad_FaceButton_Bottom")];
+    assert_eq!(p.wants(), buttons(&swapped));
+    assert_eq!((p.menus.play.keys["jump"].as_str(), p.menus.play.keys["interact"].as_str()), ("X", "A"));
+    // With B first it is the button held with B.
+    p.click("Jump");
+    assert!(p.menus.pressed("Gamepad_FaceButton_Right"));
+    assert!(p.menus.pressed("Gamepad_FaceButton_Top"));
+    p.rest();
+    assert_eq!(p.wants(), buttons(&[("jump", "Hold+Gamepad_FaceButton_Top")]));
+    assert_eq!(p.menus.play.keys["jump"], "B+Y");
+    // B twice keeps the old one, and left of the pad alone stays with the things in hand.
+    p.click("Jump");
+    assert!(p.menus.pressed("Gamepad_FaceButton_Right"));
+    assert!(p.menus.pressed("Gamepad_FaceButton_Right"));
+    assert!(!p.menus.pressed("Gamepad_FaceButton_Bottom"));
+    p.click("Jump");
+    assert!(p.menus.pressed("Gamepad_DPad_Left"));
+    p.rest();
+    assert_eq!(p.wants(), vec![]);
+    // Keyboard and mouse again: nothing waits, and the keys are written.
+    p.menus.set_pad(false);
+    assert_eq!(p.menus.play.keys["jump"], "Space Bar");
+}
+
+#[test]
+fn closing_the_window_asks_once() {
+    let mut p = Player::new();
+    assert!(p.menus.ask_leave(&p.door));
+    p.rest();
+    assert!(p.menus.place_of("Yes, leave").is_some());
+    // A second time closes.
+    assert!(!p.menus.ask_leave(&p.door));
+    p.click("Yes, leave");
+    assert_eq!(p.wants(), vec![Want::Leave]);
 }

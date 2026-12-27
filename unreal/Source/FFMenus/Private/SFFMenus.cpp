@@ -352,6 +352,12 @@ FReply SFFMenus::OnAnalogValueChanged(const FGeometry& Geometry, const FAnalogIn
 
 FReply SFFMenus::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
+	// A settings row that waits for a button gets every one, A and B as well.
+	const bool bPad = Event.GetKey().IsGamepadKey();
+	if (bPad && !Event.IsRepeat() && Catch(Event.GetKey()))
+	{
+		return FReply::Handled();
+	}
 	// On a controller, A presses what the pointer is on and B goes back.
 	if (bOpen && Event.GetKey() == EKeys::Gamepad_FaceButton_Bottom)
 	{
@@ -362,7 +368,7 @@ FReply SFFMenus::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 	{
 		return Key(FKeyEvent(EKeys::Escape, FModifierKeysState(), Event.GetUserIndex(), false, 0, 0), true);
 	}
-	if (!Event.IsRepeat() && Catch(Event.GetKey()))
+	if (!bPad && !Event.IsRepeat() && Catch(Event.GetKey()))
 	{
 		return FReply::Handled();
 	}

@@ -475,6 +475,7 @@
     "Set": "menu_press",
     "Keys": "menu_press",
     "UsualKeys": "menu_press",
+    "PadButtons": "menu_press",
     "Leave": "menu_close",
     "Home": "menu_close",
     "Paste": "menu_press",

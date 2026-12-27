@@ -1,6 +1,6 @@
 //! What a controller changes on the screens: its buttons are written where the keys stood, a line
 //! says what they do on a page, and letters to point at stand in for the keyboard. Which button does
-//! what in the world is fixed, in `FFPlayerController.cpp`; this is what is written on them.
+//! which action can be changed in the settings; the engine keeps it and carries it out, see `FFKeys.cpp`.
 
 use crate::kit::*;
 use crate::look::*;
@@ -9,38 +9,93 @@ use crate::screens::pages;
 use egui::{pos2, vec2, Align2, Context, Id, Rect, Sense, Ui};
 use std::collections::BTreeMap;
 
-/// The actions of `FFKeys.cpp` that have a button of their own.
-pub const BUTTONS: [(&str, &str); 15] = [
-    ("move_forward", "Left stick"),
-    ("jump", "A"),
-    ("sprint", "L3"),
-    ("crouch", "R3"),
-    ("interact", "X"),
-    ("weapon", "Y"),
-    ("build_place", "RT"),
-    ("build_cancel", "LT"),
-    ("build_rotate", "RB"),
-    ("build_remove", "LB"),
-    ("build_menu", "D-pad up"),
-    ("map", "D-pad down"),
-    ("bag", "View"),
-    ("menu", "Menu"),
-    ("build_pick", "R3"),
+/// Held with a button, it does its other thing. Never an action itself.
+pub const MODIFIER: &str = "Gamepad_FaceButton_Right";
+/// Stands before the button of an action that needs the modifier held.
+pub const HOLD: &str = "Hold+";
+/// Opens a list of bindings, and before the name of the action that waits for its button.
+pub const ROW: &str = "pad:";
+
+/// The actions that have a button of their own, with the usual one, as in `FFKeys.cpp`.
+pub const USUAL: [(&str, &str); 21] = [
+    ("jump", "Gamepad_FaceButton_Bottom"),
+    ("sprint", "Gamepad_LeftThumbstick"),
+    ("crouch", "Gamepad_RightThumbstick"),
+    ("interact", "Gamepad_FaceButton_Left"),
+    ("weapon", "Gamepad_FaceButton_Top"),
+    ("build_place", "Gamepad_RightTrigger"),
+    ("build_cancel", "Gamepad_LeftTrigger"),
+    ("build_rotate", "Gamepad_RightShoulder"),
+    ("build_remove", "Gamepad_LeftShoulder"),
+    ("build_menu", "Gamepad_DPad_Up"),
+    ("map", "Gamepad_DPad_Down"),
+    ("talk", "Hold+Gamepad_LeftThumbstick"),
+    ("build_pick", "Hold+Gamepad_RightThumbstick"),
+    ("build_grid", "Hold+Gamepad_LeftTrigger"),
+    ("build_lock", "Hold+Gamepad_RightTrigger"),
+    ("build_raise", "Hold+Gamepad_DPad_Up"),
+    ("build_lower", "Hold+Gamepad_DPad_Down"),
+    ("build_copy", "Hold+Gamepad_DPad_Left"),
+    ("build_many", "Hold+Gamepad_DPad_Right"),
+    ("build_undo", "Hold+Gamepad_LeftShoulder"),
+    ("build_redo", "Hold+Gamepad_RightShoulder"),
 ];
+
+pub fn usual() -> BTreeMap<String, String> {
+    USUAL.iter().map(|(action, button)| ((*action).to_owned(), (*button).to_owned())).collect()
+}
+
+/// What is written for a button, by the engine's name for it. None: it can't be given to an action.
+fn name(button: &str) -> Option<&'static str> {
+    Some(match button.strip_prefix("Gamepad_")? {
+        "FaceButton_Bottom" => "A",
+        "FaceButton_Right" => "B",
+        "FaceButton_Left" => "X",
+        "FaceButton_Top" => "Y",
+        "LeftShoulder" => "LB",
+        "RightShoulder" => "RB",
+        "LeftTrigger" => "LT",
+        "RightTrigger" => "RT",
+        "LeftThumbstick" => "L3",
+        "RightThumbstick" => "R3",
+        "DPad_Up" => "D-pad up",
+        "DPad_Down" => "D-pad down",
+        "DPad_Left" => "D-pad left",
+        "DPad_Right" => "D-pad right",
+        _ => return None,
+    })
+}
+
+/// What is written for a binding, such as "B+LB".
+pub fn written(binding: &str) -> String {
+    match binding.strip_prefix(HOLD) {
+        Some(button) => format!("{}+{}", name(MODIFIER).unwrap_or_default(), name(button).unwrap_or_default()),
+        None => name(binding).unwrap_or_default().to_owned(),
+    }
+}
+
+/// Whether a button may be given to an action. Alone, left and right of the pad choose the thing in hand.
+pub fn may_have(button: &str, held: bool) -> bool {
+    let slots = ["Gamepad_DPad_Left", "Gamepad_DPad_Right"];
+    button != MODIFIER && name(button).is_some() && (held || !slots.contains(&button))
+}
 
 /// The keys as they are written while a controller is in use. What has no button keeps its key:
 /// only the keyboard does it.
-pub fn labels(keys: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+pub fn labels(keys: &BTreeMap<String, String>, buttons: &BTreeMap<String, String>) -> BTreeMap<String, String> {
     let mut all = keys.clone();
-    for (action, button) in BUTTONS {
-        all.insert(action.to_owned(), button.to_owned());
-    }
-    // One stick walks all four ways.
-    for action in ["move_left", "move_back", "move_right"] {
-        all.insert(action.to_owned(), String::new());
-    }
     for action in pages::ALL {
         all.insert(action.to_owned(), "hold View".to_owned());
+    }
+    for (action, binding) in buttons {
+        all.insert(action.clone(), written(binding));
+    }
+    // One stick walks all four ways.
+    for (action, button) in [("move_forward", "Left stick"), ("bag", "View"), ("menu", "Menu")] {
+        all.insert(action.to_owned(), button.to_owned());
+    }
+    for action in ["move_left", "move_back", "move_right"] {
+        all.insert(action.to_owned(), String::new());
     }
     all
 }
@@ -134,22 +189,43 @@ mod tests {
 
     /// What is written here is what the engine does with these buttons.
     #[test]
-    fn the_engine_has_an_action_for_every_button_named() {
+    fn the_engine_has_the_same_usual_buttons() {
         let engine = include_str!("../../../../unreal/Source/FFPlayer/Private/FFKeys.cpp");
-        for (action, _) in BUTTONS {
+        let theirs: BTreeMap<String, String> = engine
+            .lines()
+            .filter_map(|line| {
+                let line = line.trim();
+                let (how, rest) = line.split_once("(TEXT(\"")?;
+                let held = match how {
+                    "PadPlain" => "",
+                    "PadHeld" => HOLD,
+                    _ => return None,
+                };
+                let (action, button) = rest.split_once("\"), EKeys::")?;
+                Some((action.to_owned(), format!("{held}{}", button.split_once(')')?.0)))
+            })
+            .collect();
+        assert_eq!(theirs, usual());
+        for (action, binding) in USUAL {
             assert!(engine.contains(&format!("{{TEXT(\"{action}\")")), "the engine has no action {action}");
+            let button = binding.trim_start_matches(HOLD);
+            assert!(may_have(button, binding != button), "{action}");
         }
-        let player = include_str!("../../../../unreal/Source/FFPlayer/Private/FFPlayerController.cpp");
-        for button in ["Top", "Bottom", "Left", "Right"] {
-            assert!(player.contains(&format!("Gamepad_FaceButton_{button}")));
-        }
-        assert!(player.contains("Key(EKeys::Gamepad_FaceButton_Left, FF_KEY_USE)"), "X no longer uses");
+        let mut all: Vec<&str> = USUAL.iter().map(|(_, b)| *b).collect();
+        all.sort_unstable();
+        all.dedup();
+        assert_eq!(all.len(), USUAL.len(), "one button does two things");
     }
 
     #[test]
     fn buttons_stand_where_keys_stood() {
-        let keys = BTreeMap::from([("interact".to_owned(), "E".to_owned()), ("talk".to_owned(), "T".to_owned())]);
-        let pad = labels(&keys);
-        assert_eq!((pad["interact"].as_str(), pad["planner"].as_str(), pad["talk"].as_str()), ("X", "hold View", "T"));
+        let keys =
+            BTreeMap::from([("interact".to_owned(), "E".to_owned()), ("camera_motion".to_owned(), "C".to_owned())]);
+        let pad = labels(&keys, &usual());
+        assert_eq!(
+            (pad["interact"].as_str(), pad["planner"].as_str(), pad["build_undo"].as_str()),
+            ("X", "hold View", "B+LB")
+        );
+        assert_eq!(pad["camera_motion"], "C");
     }
 }
