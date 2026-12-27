@@ -1,0 +1,12 @@
+{
+	"about": "ONLY ON THIS BRANCH: rocks come down two chutes ahead (about 93 and 184 s), a storm comes up after 20 seconds and takes trees, and after three minutes the sun runs down in 40 seconds. make.py play --script=unreal/Data/storm.json --out=FOLDER --screens --map=the big map.",
+	"seconds": 255,
+	"do": [
+		{ "at": 0, "for": 2, "turn": 0, "up": 6 },
+		{ "at": 42, "for": 3, "turn": 40, "up": 0 },
+		{ "at": 58, "for": 3, "turn": 140, "up": 0 },
+		{ "at": 76, "for": 8, "turn": 120, "up": 2 },
+		{ "at": 112, "for": 4, "turn": 60, "up": 0 },
+		{ "at": 208, "for": 30, "turn": 360, "up": 0 }
+	]
+}

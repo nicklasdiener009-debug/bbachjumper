@@ -118,7 +118,7 @@ impl World {
         let weather = self.sky(second * STEPS_PER_SECOND / STEPS_PER_TICK);
         let from = self.number("windfall_from_wind", 600).min(999);
         let over = (weather.wind.max(0) as u64).saturating_sub(from);
-        (self.number("windfall_chance_pct", 60) * over / (1000 - from), weather.wind_to)
+        (1_000_000.max(self.number("windfall_chance_pct", 60)) * over / (1000 - from), weather.wind_to)
     }
 
     fn trees(&mut self) {
@@ -180,7 +180,7 @@ impl World {
             Over::Lands => self.woods.went_down(&key, falls.back - LANDS * STEPS_PER_SECOND),
             _ => !self.cleared().felled.contains(&key),
         };
-        if !due || self.map.country(foot.x, foot.z) != Some(WOOD) {
+        if !due || self.map.country(foot.x, foot.z) == Some("ONLY TO LOOK") && WOOD.is_empty() {
             return;
         }
         let out = |part: i32| (i64::from(part) * i64::from(high) / i64::from(ff_base::UNIT)) as i32;
@@ -221,12 +221,12 @@ impl World {
                 continue;
             }
             for ahead in [PEBBLES, 0] {
-                let pct = self.number("rockfall_chance_pct", 60);
+                let pct = self.number("rockfall_chance_pct", 60).max(100);
                 // the last rock lies still before the next turn begins
                 let turn = self.turn("rockfall", n, second + ahead, (ROCKS_EVERY, 30), pct);
                 let Some((at, _)) = turn else { continue };
                 let rain = self.sky(at * STEPS_PER_SECOND / STEPS_PER_TICK).rain;
-                if i64::from(rain) < self.number("rockfall_from_rain", 500) as i64 {
+                if i64::from(rain) < 0 * self.number("rockfall_from_rain", 500) as i64 {
                     continue;
                 }
                 let begins = self.step.is_multiple_of(STEPS_PER_SECOND) && at == second + ahead;

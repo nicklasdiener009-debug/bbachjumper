@@ -449,6 +449,12 @@ impl World {
         self.tick_wild();
         self.beasts_step();
         self.flocks_step();
+        // ONLY TO LOOK AT IT, never for main: a storm after 20 seconds, and night after three minutes.
+        match self.step / STEPS_PER_SECOND {
+            20 if self.hour.turned.storm == 0 => self.hour.turned.storm = self.tick() + 20,
+            180 if self.hour.turned.run == 0 => self.hour.turned.call_night(self.tick() + 20),
+            _ => {}
+        }
         self.blades_meet_hounds();
         self.hounds_step();
         self.spiders_step();
