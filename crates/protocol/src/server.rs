@@ -1258,7 +1258,7 @@ impl ServerMessage {
                     && found.len() <= MOST_FOUND
                     && built.len() <= MOST_BUILT_SQUARES
             }
-            Self::Game { list, .. } => list.len() <= MOST_GAME && list.iter().all(|a| a.kind < 4),
+            Self::Game { list, .. } => list.len() <= MOST_GAME && list.iter().all(|a| a.kind < ff_api::GAME_KINDS),
             Self::Unlocks { list } => list.len() <= MOST_ENTRIES && crate::kinds::rising(list.iter()),
             Self::Team { news } => {
                 let n = &news;

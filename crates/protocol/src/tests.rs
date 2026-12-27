@@ -419,10 +419,14 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         (
             Game {
                 step: 300,
-                list: vec![GameSeen { id: 7, kind: 2, pos: Pos::new(1, -1, 2), heading: 300, fleeing: true }],
+                list: vec![
+                    GameSeen { id: 7, kind: 2, pos: Pos::new(1, -1, 2), heading: 300, fleeing: true },
+                    // The last kind there is.
+                    GameSeen { id: 8, kind: ff_api::GAME_KINDS - 1, pos: Pos::default(), heading: 0, fleeing: false },
+                ],
             },
             Lossy,
-            vec![44, 172, 2, 1, 7, 2, 2, 1, 4, 172, 2, 1],
+            vec![44, 172, 2, 2, 7, 2, 2, 1, 4, 172, 2, 1, 8, ff_api::GAME_KINDS - 1, 0, 0, 0, 0, 0],
         ),
         (
             Calls {

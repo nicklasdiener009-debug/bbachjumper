@@ -13,7 +13,8 @@ use std::collections::BTreeMap;
 
 /// The kinds, in the order of their numbers. Their numbers are in the balance (`wild_...`). Wolves and hounds are
 /// counted with them, but have ways of their own.
-pub const KINDS: [&str; 8] = ["deer", "boar", "hare", "wolf", "hound", "goose", "goat", "stag"];
+pub const KINDS: [&str; ff_api::GAME_KINDS as usize] =
+    ["deer", "boar", "hare", "wolf", "hound", "goose", "goat", "stag"];
 pub const GOOSE: u8 = 5;
 pub const GOAT: u8 = 6;
 pub const STAG: u8 = 7;
