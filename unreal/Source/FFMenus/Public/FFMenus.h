@@ -77,6 +77,8 @@ public:
 	bool IsOpen() const;
 	void SetPlay(const FFFMenusPlay& Play);
 	void SetSettings(const FFFMenusSettings& New);
+	/// The microphones and speakers that are there, by their names, for the settings page.
+	void SetSoundDevices(const TArray<FString>& Microphones, const TArray<FString>& Speakers);
 	/// The open settings wait for a key for this action, as after a click on it.
 	bool ChangeKey(const FString& Action);
 	/// Why something was refused, by its word in crates/api such as "no_room".
@@ -110,6 +112,11 @@ private:
 	FFFMenusSettings Settings;
 	/// Percent, by the names of the settings page: "sound", "machines", "music" and "text".
 	TMap<FString, double> Own;
+	/// The chosen sound devices by the names of the settings page, "microphone" and "speaker", and what there is.
+	TMap<FString, FString> Devices;
+	TArray<FString> FoundMicrophones;
+	TArray<FString> FoundSpeakers;
+	bool bMicTest = false;
 	TSharedPtr<SFFMenus> Widget;
 	/// Only its functions; the widget owns what is behind them.
 	TSharedPtr<FFFMenusLibrary> Library;

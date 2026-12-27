@@ -461,6 +461,7 @@ impl Menus {
     pub fn open(&mut self, screen: Screen) {
         if self.open != Some(screen) {
             self.wants.push(Want::Sound(screen.sound()));
+            self.end_mic_test();
         }
         if self.open.is_none() {
             self.opened_at = self.now;
@@ -527,7 +528,16 @@ impl Menus {
         self.pointing |= self.open.is_none();
     }
 
+    /// The microphone test ends with the page that started it, so that nobody forgets it on.
+    fn end_mic_test(&mut self) {
+        if self.settings.get("mic_test").is_some_and(kit::yes) {
+            self.settings.insert("mic_test".into(), json!(false));
+            self.wants.push(Want::Set { what: "mic_test".into(), to: json!(false) });
+        }
+    }
+
     pub fn close(&mut self) {
+        self.end_mic_test();
         match self.open {
             // Closing it changes nothing.
             None | Some(Screen::Start) => {}
