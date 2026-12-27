@@ -561,9 +561,10 @@ impl World {
         }
     }
 
-    /// Whether somebody there stands in smoke.
+    /// Whether smoke hides somebody there: that of a flask or that of a grass fire.
     pub(crate) fn in_smoke(&self, pos: Pos) -> bool {
-        self.brews.clouds.iter().any(|c| c.state == BURST && c.kind & HIDES != 0 && self.is_in(c, pos))
+        self.in_fire_smoke(pos)
+            || self.brews.clouds.iter().any(|c| c.state == BURST && c.kind & HIDES != 0 && self.is_in(c, pos))
     }
 
     /// After the factories: every vat that has what it needs makes one more flask. As with keepsakes, the sites take

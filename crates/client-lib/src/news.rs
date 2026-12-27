@@ -11,6 +11,8 @@ use ff_client_core::Client;
 use ff_content::ItemId;
 use serde_json::{json, Value};
 
+/// As in `ff_animals::wild`.
+const WILD_SHEEP: u8 = 8;
 /// For [`ff_menus::Menus::hear`].
 pub fn news(client: &Client, event: &Event) -> Option<Value> {
     let content = client.content();
@@ -179,6 +181,19 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             }
             json!({"what": if *rocks { "rocks_soon" } else { "tree_soon" }})
         }
+        Event::GrassFire { pos } if client.me().pos.within(*pos, 60_000) => json!({"what": "grass_fire"}),
+        Event::GrassFire { .. } => return None,
+        Event::HourTurned { storm, seconds, .. } => {
+            json!({"what": if *storm { "hour_storm" } else { "hour_night" }, "n": seconds})
+        }
+        Event::Coaxed { by, kind, pos } => match (Some(*by) == client.player(), *kind) {
+            (true, WILD_SHEEP) => json!({"what": "flock_follows"}),
+            (true, _) => json!({"what": "horse_tamed"}),
+            (false, WILD_SHEEP) if client.me().pos.within(*pos, 30_000) => {
+                json!({"what": "flock_led_off"})
+            }
+            _ => return None,
+        },
         Event::Ranked { branch, rank } => {
             json!({"what": format!("ranked_{}", ff_content::BRANCHES.get(usize::from(*branch))?), "n": rank})
         }

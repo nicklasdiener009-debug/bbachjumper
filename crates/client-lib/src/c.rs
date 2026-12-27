@@ -8,7 +8,7 @@ use crate::draw::Drawing;
 use crate::host::Host;
 use crate::real::{Known, Real};
 use crate::sound::{Hears, Listening};
-use crate::weather::{weather, FfWeather};
+use crate::weather::{turned, weather, FfWeather};
 use crate::Lobby;
 use ff_api::EntityId;
 use ff_client_core::c::{
@@ -744,7 +744,7 @@ pub unsafe extern "C" fn ff_weather(client: *mut FfClient, held: *const c_char, 
     let made = unsafe {
         with(client, None, |c| {
             let tick = c.client.moment().0;
-            weather(tick, c.client.content().season_look(tick), held).ok()
+            weather(tick, c.client.content().season_look(tick), turned(&c.client), held).ok()
         })
     };
     made.map_or(BAD_CALL, |w| {
@@ -792,6 +792,42 @@ pub unsafe extern "C" fn ff_fallen(client: *mut FfClient, list: *mut FfFallen, r
                 list.add(i).write(FfFallen { at, turn: f32::from(*turn) / 256.0 });
             }
             fallen.len()
+        })
+    }
+}
+
+/// A square of grass that burns or is burnt, as in the header.
+#[repr(C)]
+pub struct FfBurnt {
+    at: FfPos,
+    heat: f32,
+    black: f32,
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_burnt(client: *mut FfClient, list: *mut FfBurnt, room: usize) -> usize {
+    // SAFETY: the caller passes a handle that is open, or null, and room for so many.
+    unsafe {
+        with(client, 0, |c| {
+            let (tick, part) = c.client.moment();
+            let now = tick as f64 + f64::from(part);
+            let number = |id: &str| c.client.content().balance.get(id).map_or(0.0, |v| *v as f64);
+            let (long, green) = (number("grass_fire_seconds"), number("grass_fire_regrows_seconds"));
+            let burnt = c.client.burnt();
+            for (i, ((x, z), ends)) in burnt.iter().take(if list.is_null() { 0 } else { room }).enumerate() {
+                let middle = |n: i32| n.saturating_mul(ff_api::BURN_MM).saturating_add(ff_api::BURN_MM / 2);
+                let left = (*ends as f64 - now) / ff_base::TICKS_PER_SECOND as f64;
+                let since = long - left;
+                let part = |v: f64| v.clamp(0.0, 1.0) as f32;
+                list.add(i).write(FfBurnt {
+                    at: FfPos::from(&c.client.land().land().on_ground(middle(*x), middle(*z))),
+                    heat: part(since / 2.0).min(part(left / 5.0)),
+                    black: part((since - 1.0) / 6.0).min(part((green + left) / 180.0)),
+                });
+            }
+            burnt.len()
         })
     }
 }

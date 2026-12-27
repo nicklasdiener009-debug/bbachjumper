@@ -396,6 +396,20 @@ pub fn build_paid(s: &mut Stage, who: usize, id: &str, x: i32, z: i32) -> Entity
     s.build(who, command)
 }
 
+pub fn walk_to(s: &mut Stage, who: usize, to: Pos) {
+    let toward = |far: i32| if far.abs() < 1000 { 0 } else { 127 * far.signum() as i8 };
+    for _ in 0..60 * 30 {
+        let at = s.players[who].client.me().pos;
+        let step = [toward(to.x - at.x), toward(to.z - at.z)];
+        s.players[who].client.send(walk(step[0], step[1]));
+        s.run(5);
+        if step == [0, 0] {
+            return;
+        }
+    }
+    panic!("never got to {to:?}");
+}
+
 pub fn go(s: &mut Stage, who: usize, x: i32) {
     let mut last = None;
     for _ in 0..60 * 60 {

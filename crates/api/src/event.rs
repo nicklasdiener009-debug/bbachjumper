@@ -176,6 +176,12 @@ wire_enum! {
         /// A tree or rocks come down at `pos` in so many seconds; with none, now. `to` is where the top of the tree
         /// comes to lie, or how far the rocks come.
         130 Falls { pos: Pos, to: Pos, rocks: bool, seconds: u8 },
+        /// Dry grass has taken fire here.
+        131 GrassFire { pos: Pos },
+        /// A wild animal of this kind took fodder from somebody here: sheep follow, a horse is theirs.
+        132 Coaxed { by: PlayerId, kind: u8, pos: Pos },
+        /// A team has called a storm, or else an early night, over the whole world. It begins in so many seconds.
+        133 HourTurned { by: TeamId, storm: bool, seconds: u8 },
         /// To a team: what happens where it works a vein with fire, or looks for its heart.
         104 Vein { entity: EntityId, sign: VeinSign },
         /// About a Mill Dam: to its team, and to a team it takes water from or that breaks it. `owner` is whose

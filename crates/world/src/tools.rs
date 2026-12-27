@@ -1,5 +1,5 @@
 //! What hands get: a tree wants an axe and rock a pickaxe, rarer ores a better one. The best tool in the bag is used
-//! by itself. Without one, sticks and loose stones come off, which make the first tools. The rule itself is
+//! by itself; a player's own piece of gear counts like one in the bag. Without one, sticks and loose stones come off, which make the first tools. The rule itself is
 //! `Content::by_hand`, so that the client shows the same.
 
 use crate::World;
@@ -9,7 +9,8 @@ use ff_content::{ByHand, ItemId};
 impl World {
     pub(crate) fn by_hand(&self, player: PlayerId, item: ItemId) -> ByHand {
         let bag = self.players.get(player).map(|p| &p.bag);
-        self.content.by_hand(item, |i| bag.map_or(0, |b| b.count(i)))
+        let own = |i| u32::from(self.pieces(player).iter().any(|p| p.item == i));
+        self.content.by_hand(item, |i| bag.map_or(0, |b| b.count(i)) + own(i))
     }
 
     /// The tool in the hands of somebody who gathers right now.

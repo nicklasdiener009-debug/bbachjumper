@@ -21,6 +21,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
 #include "StaticMeshAttributes.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogFFLand, Log, All);
@@ -363,6 +364,16 @@ void AFFLand::Tick(float Seconds)
 	{
 		Felled.Tick(*this, *Link, *Looks, Eyes, Height, Seconds);
 		Rocks.Tick(*this, *Link, *Looks, Seconds);
+		for (const FBox2D& Square : Fire.Tick(*this, *Link, Soil, Height, Seconds))
+		{
+			for (const auto& [At, Parts] : Grown)
+			{
+				if (Square.Intersect(GrownOn(At)))
+				{
+					Stale.Add(At);
+				}
+			}
+		}
 	}
 	FFReady::Wait(this, Opening ? 1 : 0);
 }
@@ -387,6 +398,8 @@ void AFFLand::Clear()
 	Grown.Empty();
 	Felled.Clear();
 	Rocks.Clear();
+	Fire.Clear();
+	Stale.Empty();
 	Groups.Empty();
 	Order.Empty();
 	Todo.Empty();
@@ -504,14 +517,18 @@ void AFFLand::OnFrame(const FfFrame& Frame)
 	}
 }
 
+FBox2D AFFLand::GrownOn(const FIntVector& At) const
+{
+	const double Side = FFGrowth::Square[At.Z] * 100.0;
+	const FVector2D Low(Corner + At.Y * Side, Corner + At.X * Side);
+	return FBox2D(Low, Low + FVector2D(Side, Side));
+}
+
 void AFFLand::Regrow(const FBox2D& Floor)
 {
 	for (auto One = Grown.CreateIterator(); One; ++One)
 	{
-		const FIntVector At = One.Key();
-		const double Side = FFGrowth::Square[At.Z] * 100.0;
-		const FVector2D Low(Corner + At.Y * Side, Corner + At.X * Side);
-		if (!Floor.Intersect(FBox2D(Low, Low + FVector2D(Side, Side))))
+		if (!Floor.Intersect(GrownOn(One.Key())))
 		{
 			continue;
 		}
@@ -832,10 +849,32 @@ bool AFFLand::Grow(const FVector& Eyes)
 			}
 		}
 	}
+	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Old;
+	ON_SCOPE_EXIT
+	{
+		for (const TWeakObjectPtr<UInstancedStaticMeshComponent>& Part : Old)
+		{
+			if (Part.IsValid())
+			{
+				Part->DestroyComponent();
+			}
+		}
+	};
 	if (Next.Z < 0)
 	{
-		return false;
+		// Nothing is missing. What is out of date goes when the new stands, so that no square is empty for a moment.
+		if (Stale.IsEmpty())
+		{
+			return false;
+		}
+		Next = *Stale.CreateConstIterator();
+		if (!Grown.RemoveAndCopyValue(Next, Old))
+		{
+			Stale.Remove(Next);
+			return true;
+		}
 	}
+	Stale.Remove(Next);
 	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>>& Parts = Grown.Add(Next);
 	const int32 Every = FMath::RoundToInt32(TileSide / Square[Next.Z]);
 	const FIntPoint At(Next.X / Every, Next.Y / Every);
@@ -904,12 +943,18 @@ bool AFFLand::Grow(const FVector& Eyes)
 			Copies.Tints.Add(TintOf(Where, What.Tint == AsRock ? RockColour : 0, (Place.X - Corner) / 100.0, (Place.Y - Corner) / 100.0));
 			continue;
 		}
+		// Where the grass has burnt, single stalks are left at the ragged edge, and they come back one by one.
+		const float Burnt = Grows ? Fire.Black(Place) : 0.f;
+		if (Burnt > 0.f && Burnt * 1.7f > .2f + float(FFCover::Mix(uint32(FMath::FloorToInt32(Place.X)), uint32(FMath::FloorToInt32(Place.Y))) % 1000) / 1000.f)
+		{
+			continue;
+		}
 		FFFCopies& Copies = Shapes.FindOrAdd(Shape);
 		Copies.Reach = float(ReachOf(Next.Z) * 100.0);
 		Copies.Shadow = Look->Shadow && Less.Shadows;
 		// Animals fly as far as they are drawn, or they would drop to the ground.
 		Copies.Sway = Look->Sway * 100.f * (Look->Flies ? 1.f : Less.Wind);
-		Copies.Places.Emplace(FRotator(One.Pitch, One.Yaw, One.Roll), Place, FVector(One.Size * Less.Size() * (Grows ? 1.f - .45f * Bare : 1.f)));
+		Copies.Places.Emplace(FRotator(One.Pitch, One.Yaw, One.Roll), Place, FVector(One.Size * Less.Size() * (Grows ? (1.f - .45f * Bare) * (1.f - .55f * Burnt) : 1.f)));
 		Copies.Tints.Emplace(One.Tint[0], One.Tint[1], One.Tint[2]);
 	}
 	for (const auto& [Shape, Copies] : Shapes)

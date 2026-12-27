@@ -130,7 +130,7 @@ impl Doing {
             | RobCart { cart: entity }
             | RobStore { store: entity }
             | Quench { fire: entity } => (Self::Handling {}, Some(entity)),
-            GiveForClock { .. } | TakeSpider { .. } => (Self::Handling {}, None),
+            GiveForClock { .. } | TakeSpider { .. } | Coax { .. } | TurnHour { .. } => (Self::Handling {}, None),
             TreatMate { .. } => (Self::Working {}, None),
             Mine { .. } | Chop { .. } => (Self::Gathering {}, None),
             CraftByHand { .. } => (Self::Crafting {}, None),

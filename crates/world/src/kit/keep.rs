@@ -186,13 +186,14 @@ impl World {
         Some((n, habit, fits))
     }
 
-    /// How fast this player gathers what they are at, in percent: with the right tool quicker, and what gear says about
-    /// gathering counts only when no wrong tool is on.
+    /// What their gear makes of the pace of gathering, in percent. A wrong tool that is on takes away what gear says
+    /// about gathering. How fast an axe or a pickaxe is comes with its item (`tools.rs`); a sickle is no such tool.
     pub(crate) fn tool_pace(&self, id: PlayerId, pace: u32) -> u32 {
         let Some(item) = self.players.gathering(id) else { return pace };
         let gear = self.fights.sum(id).map_or(0, |s| i64::from(s.stats[Stat::Gather as usize]));
         let more = match self.tool_for(id, item) {
-            Some((_, _, true)) => gear + self.number("gear_tool_gather_pct", 25) as i64,
+            Some((_, Habit::Reaping, true)) => gear + self.number("gear_tool_gather_pct", 25) as i64,
+            Some((_, _, true)) => gear,
             Some(_) => 0,
             None => gear,
         };

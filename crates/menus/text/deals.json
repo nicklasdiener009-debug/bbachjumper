@@ -1,4 +1,7 @@
 {
+	"deals.none": "A trade will be laid out here: your goods on one side, theirs on the other.",
+	"deals.how.2": "Press goods in your bag to lay them out. Theirs appear beside yours.",
+	"deals.how.3": "When both of you agree, the goods change hands. Any change takes agreements back.",
 	"deals.title": "Trade face to face",
 	"deals.nobody": "Stand at a Market Hall together with a player of another team.",
 	"deals.give": "You give",

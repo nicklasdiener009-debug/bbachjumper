@@ -4,7 +4,7 @@ use crate::beasts::attacker;
 use crate::commands::{Who, HAND_REACH_MM};
 use crate::{Parcel, World};
 use ff_animals::way::Land;
-use ff_animals::wild::{mix, Seen, Shot, Wild, WildRules, GOAT, GOOSE, LOCALS, STAG};
+use ff_animals::wild::{mix, Seen, Shot, Wild, WildRules, GOAT, GOOSE, HORSE, LOCALS, SHEEP, STAG};
 use ff_api::{Audience, Event, Ground, PlayerId, Stack};
 use ff_base::{cos, sin, Pos, STEPS_PER_SECOND};
 use ff_content::{Ability, Content, Season};
@@ -23,7 +23,14 @@ const HERD_MM: i64 = 9000;
 const ALARM_MM: u64 = 25_000;
 /// What lives in one country only: which, where, and how many stay together. There is a herd for each building site
 /// of the country, this far from its middle, so that who builds there meets them.
-const LOCAL_HERDS: [(u8, &str, u64); 3] = [(GOOSE, "tar_marsh", 7), (GOAT, "iron_hills", 5), (STAG, "greatwood", 1)];
+/// New ones come last: the animals of the others keep their numbers.
+const LOCAL_HERDS: [(u8, &str, u64); 5] = [
+    (GOOSE, "tar_marsh", 7),
+    (GOAT, "iron_hills", 5),
+    (STAG, "greatwood", 1),
+    (SHEEP, "stonevale", 6),
+    (HORSE, "dyers_meadow", 5),
+];
 const FROM_SITE_MM: (u64, u64) = (90_000, 260_000);
 /// Goats stand on slopes that others keep off, and run uphill.
 const GOAT_SLOPES: std::ops::Range<i32> = 200..850;
@@ -76,6 +83,7 @@ fn lives(map: &Map, kind: u8, x: i32, z: i32) -> bool {
         && match kind {
             GOOSE => ground == Some(Kind::Marsh),
             GOAT => GOAT_SLOPES.contains(&map.land().slope(x, z)),
+            SHEEP | HORSE => ground.is_some_and(|g| likes(2, g)),
             _ => ground == Some(Kind::Forest),
         }
 }
@@ -187,14 +195,15 @@ impl World {
         let solids = (&self.woods.cleared(&self.map), &self.building);
         let game = self.wild.near(Land { ground: &*self.map, solids: &solids }, step, places, reach);
         // A boar that is angry is where its anger has it.
-        let calm = game.filter(|a| self.beasts.get(a.id).is_none());
+        let calm = game.filter(|a| self.beasts.get(a.id).is_none() && !self.flocks.has(a.id));
         let close = |b: &Seen| {
             let at = Pos::new(b.x, 0, b.z);
             places.iter().any(|p| at.within(Pos::new(p.0, 0, p.1), reach))
         };
         let beasts = self.beasts.all().filter_map(|(id, _)| self.beast_seen(id, step)).filter(close);
         let hounds = self.hounds.all().filter_map(|(id, _)| self.hound_seen(id, step)).filter(close);
-        calm.chain(beasts).chain(hounds).collect()
+        let led = self.flocks.ids().filter_map(|id| self.led_seen(id, step)).filter(close);
+        calm.chain(beasts).chain(hounds).chain(led).collect()
     }
 
     /// One animal at a step, unless it is gone for now.
@@ -202,8 +211,8 @@ impl World {
         if self.beasts.get(id).is_some() {
             return self.beast_seen(id, step);
         }
-        if let Some(hound) = self.hound_seen(id, step) {
-            return Some(hound);
+        if let Some(other) = self.hound_seen(id, step).or_else(|| self.led_seen(id, step)) {
+            return Some(other);
         }
         let solids = (&self.woods.cleared(&self.map), &self.building);
         self.wild.look(Land { ground: &*self.map, solids: &solids }, id, step)
@@ -220,7 +229,7 @@ impl World {
         let rules = self.wild.rules();
         let (still, walk, run) = (rules.wary_still_mm, rules.wary_walk_mm, rules.wary_run_mm);
         let riders: Vec<PlayerId> = self.animals.carried().collect();
-        let people: Vec<(Pos, u64)> = self
+        let people: Vec<(Pos, u64, bool)> = self
             .bodies()
             .map(|(id, p)| {
                 let moves = p.here && (p.input.right != 0 || p.input.forward != 0);
@@ -234,15 +243,16 @@ impl World {
                     () => still,
                 };
                 let soft = self.able(id, Ability::SoftStep);
-                (p.pos, if soft { wary * self.number("skill_soft_pct", 100).min(100) / 100 } else { wary })
+                let wary = if soft { wary * self.number("skill_soft_pct", 100).min(100) / 100 } else { wary };
+                (p.pos, wary, !riders.contains(&id) && self.is_gentle(id))
             })
             .collect();
         if people.is_empty() {
             return;
         }
         let step = self.step;
-        let places: Vec<(i32, i32)> = people.iter().map(|(p, _)| (p.x, p.z)).collect();
-        let dark = ff_weather::night(self.tick()) as u64;
+        let places: Vec<(i32, i32)> = people.iter().map(|(p, ..)| (p.x, p.z)).collect();
+        let dark = self.darkness() as u64;
         let wary_pct = |kind: u8| {
             let pct = self.wild.rules().kinds[usize::from(kind)].map_or(100, |k| k.wary_pct);
             // Birds sleep at night, and notice only who is among them.
@@ -253,7 +263,7 @@ impl World {
             }
         };
         let widest = LOCAL_HERDS.iter().map(|(kind, ..)| wary_pct(*kind)).max().unwrap_or(0).max(100);
-        let farthest = people.iter().map(|(_, wary)| *wary * widest / 100).max().unwrap_or(0);
+        let farthest = people.iter().map(|(_, wary, _)| *wary * widest / 100).max().unwrap_or(0);
         let calm: Vec<Seen> = self
             .game_near(step, &places, farthest + ALARM_MM)
             .into_iter()
@@ -262,10 +272,14 @@ impl World {
         let mut scared: Vec<(u16, (i32, i32))> = calm
             .iter()
             .filter_map(|a| {
-                let near = |(p, wary): &&(Pos, u64)| {
+                let near = |(p, wary, gentle): &&(Pos, u64, bool)| {
+                    // Sheep and horses know what fodder is.
+                    if *gentle && matches!(a.kind, SHEEP | HORSE) {
+                        return false;
+                    }
                     Pos::new(p.x, 0, p.z).within(Pos::new(a.x, 0, a.z), *wary * wary_pct(a.kind) / 100)
                 };
-                people.iter().find(near).map(|(p, _)| (a.id, (p.x, p.z)))
+                people.iter().find(near).map(|(p, ..)| (a.id, (p.x, p.z)))
             })
             .collect();
         // One that runs takes those of its herd with it that see it.
@@ -302,12 +316,14 @@ impl World {
 
     /// Whether this is game that lives its own life just now.
     fn is_game(&self, a: &Seen) -> bool {
-        self.wild.rules().kinds[usize::from(a.kind)].is_some() && self.beasts.get(a.id).is_none()
+        self.wild.rules().kinds[usize::from(a.kind)].is_some()
+            && self.beasts.get(a.id).is_none()
+            && !self.flocks.has(a.id)
     }
 
     /// In autumn, at dawn and at dusk, a stag of the great wood gives way to nobody.
     pub(crate) fn is_rut(&self) -> bool {
-        self.content.season(self.tick()) == Season::Autumn && (1..1000).contains(&ff_weather::night(self.tick()))
+        self.content.season(self.tick()) == Season::Autumn && (1..1000).contains(&self.darkness())
     }
 
     fn tracking(&self, player: PlayerId) -> bool {
@@ -357,6 +373,7 @@ impl World {
         if self.hound_struck(id, by) {
             return;
         }
+        self.led_no_more(id);
         // Where it stood, before the hit sends it off or takes it away.
         let seen = self.beast_seen(id, step);
         if self.arrow_in_beast(id, by) {

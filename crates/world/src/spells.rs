@@ -210,6 +210,9 @@ impl World {
             let chest = pos.plus(Pos::new(0, 1200, 0));
             self.blow_done((cast.by, who, chest), (place, struck), (1, damage, died), None);
         }
+        if cast.spell % DEEP == EMBER {
+            self.sets_alight(at, cast.by);
+        }
         let event = Event::SpellBurst { by: cast.by, pos: at, spell: cast.spell, met: count };
         self.events.push((Audience::Place { pos: at }, event));
     }

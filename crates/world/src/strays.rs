@@ -116,7 +116,7 @@ impl World {
         if out.is_empty() && (!second || most == 0) {
             return;
         }
-        let night = ff_weather::night(self.tick()) as u64 >= self.number("stray_dark_permille", 900);
+        let night = self.darkness() as u64 >= self.number("stray_dark_permille", 900);
         if out.is_empty() && !night {
             return;
         }

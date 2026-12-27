@@ -192,7 +192,7 @@
   {"id": "gear_plate_tears_every", "value": 12, "unit": "count", "min": 2, "max": 500, "note": "Every so manieth blow a piece takes, or parry and block of a shield, tears a plate off, however light."},
   {"id": "gear_bare_more_pct", "value": 25, "unit": "percent", "min": 0, "max": 60, "note": "What more a piece lets through with all its plates gone; with some, its share."},
   {"id": "gear_bare_weight", "value": 3, "unit": "points", "min": 0, "max": 10, "note": "How many points of weight a piece loses with all its plates gone."},
-  {"id": "gear_tool_gather_pct", "value": 25, "unit": "percent", "min": 0, "max": 100, "note": "How much faster hands are with the right tool on."},
+  {"id": "gear_tool_gather_pct", "value": 25, "unit": "percent", "min": 0, "max": 100, "note": "How much faster crops are gathered with a sickle on. Hatchets and picks have their own pace as tools."},
   {"id": "gear_tool_gathers_per_wear", "value": 5, "unit": "count", "min": 1, "max": 100, "note": "A tool is a blow older after so many pieces gathered with it."},
   {"id": "gear_wear_hatchet", "value": 400, "unit": "blows", "min": 5, "max": 500, "note": "Wear of a felling hatchet."},
   {"id": "gear_wear_pick", "value": 400, "unit": "blows", "min": 5, "max": 500, "note": "Wear of a miner's pick."},

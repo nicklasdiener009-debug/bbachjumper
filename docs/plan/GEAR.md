@@ -109,7 +109,7 @@ every `plate_tears_every`-th, tears one off: it falls to the ground, is seen mis
 `Plate` puts one back out of the bag, also on an expedition. Fewer plates are lighter: `bare` is a state that some builds want.
 
 **Memory.** Every use of a piece counts for a habit; the three strongest stay, and a new one pushes the weakest out. Levels
-give a little and take a little. Tools are pieces too: Felling Hatchet, Miner's Pick, Field Sickle at place `tool`. Wear is seen at
+give a little and take a little. Tools are pieces too: Felling Hatchet, Miner's Pick, Field Sickle at place `tool`. Hatchet and pick are axe and pick of level 2 (`world/src/tools.rs`), worn or in the bag. Wear is seen at
 four steps. Mending costs what is worn off; each time leaves `scarred`, faster repair and a lower full wear. Whoever falls loses the
 piece with all it learned; whoever takes it gets the half of its habits, since hands differ.
 

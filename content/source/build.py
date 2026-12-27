@@ -40,7 +40,7 @@ HARD = {i: ("pick", 1) for i in "iron_ore copper_ore limestone".split()} | {i: (
 HARD |= {i: ("axe", 1) for i in ("oak_log", *WOODS)}
 LOOSE = {"axe": "stick", "pick": "loose_stone"}
 # The best one in the bag is used by itself: kind, level, and how fast it is.
-TOOLS = {"stone_axe": ("axe", 1, 60), "iron_axe": ("axe", 2, 100), "steel_axe": ("axe", 3, 160), "stone_pick": ("pick", 1, 60), "iron_pick": ("pick", 2, 100), "steel_pick": ("pick", 3, 160)}
+TOOLS = {"stone_axe": ("axe", 1, 60), "iron_axe": ("axe", 2, 100), "steel_axe": ("axe", 3, 160), "stone_pick": ("pick", 1, 60), "iron_pick": ("pick", 2, 100), "steel_pick": ("pick", 3, 160), "felling_hatchet": ("axe", 2, 125), "miners_pick": ("pick", 2, 125)}
 for r in RAW.split(";"):
     head, st, cat, place = r.split(","); i, name = head.split(" ", 1); st = int(st)
     e = {"id": i, "name": name, "form": "liquid" if cat == "liquid" else "solid", "stage": SID[st-1], "category": cat, "raw": True, "value": 1}

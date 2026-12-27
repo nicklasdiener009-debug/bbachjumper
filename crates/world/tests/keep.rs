@@ -209,6 +209,7 @@ fn the_fallen_lose_a_piece_once_and_half_of_what_it_learned() {
 fn a_tool_is_a_piece_that_gathers_faster_and_learns() {
     let (mut g, bo) = duel(|c| {
         c.gear.habits.get_mut(&Habit::Mining).unwrap()[0].at = 3;
+        c.balance.insert("tools_needed".into(), 1);
     });
     let me = g.me;
     let ore = g.item("iron_ore");
@@ -222,7 +223,8 @@ fn a_tool_is_a_piece_that_gathers_faster_and_learns() {
         g.act(stand());
         got
     };
-    let by_hand = gathered(&mut g);
+    conjure(&mut g, me, &["iron_pick"]);
+    let by_iron = gathered(&mut g);
     conjure(&mut g, me, &["miners_pick"]);
     let pick = g.item("miners_pick");
     let make = CraftAct::Make { item: pick, base: 0, parts: vec![], work: [85, 128, 128, 128, 128, 128] };
@@ -230,7 +232,7 @@ fn a_tool_is_a_piece_that_gathers_faster_and_learns() {
     assert_eq!(g.w.wears(me).iter().map(|(place, _)| *place).collect::<Vec<_>>(), [8]);
     let fresh = g.w.pieces(me)[0];
     let with_pick = gathered(&mut g);
-    assert!(with_pick > by_hand, "{with_pick} against {by_hand}");
+    assert!(with_pick > by_iron, "{with_pick} against {by_iron}");
     let used = g.w.pieces(me)[0];
     assert_eq!(used.works.past.habits[0], (Habit::Mining as u8, with_pick as u16));
     assert!(used.left < fresh.left, "a tool wears");

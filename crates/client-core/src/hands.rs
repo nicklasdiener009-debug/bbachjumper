@@ -41,6 +41,8 @@ const SPIDER_M: f64 = 1.3;
 const BESIDE_MM: i32 = 200;
 /// Farther out there is no land, and whole numbers would overflow.
 const FARTHEST_MM: f64 = 100_000_000.0;
+/// So many seconds the key is held to turn the hour of the world.
+const TURN_SECONDS: f64 = 1.5;
 /// While the key is held, each step of raising something comes so many seconds after the last.
 const NEXT_STEP: f64 = 0.3;
 /// A body that is looked at to treat its wounds. A little wider than it is.
@@ -66,6 +68,8 @@ pub struct Hands {
     looking: Option<([f64; 3], [f64; 3])>,
     /// Seconds until the next step at an outline, while the key is held.
     rests: f64,
+    /// Seconds for which the key has been held at the great clock.
+    turning: f64,
 }
 
 /// What a look shows.
@@ -164,6 +168,14 @@ pub enum Use {
     HeaveBeast,
     HeaveCrane,
     HeaveTogether,
+    /// Offer fodder to a sheep of a wild flock: it follows.
+    Lead,
+    /// Offer fodder to a wild horse: it is the team's.
+    Tame,
+    /// Call an early night at the great clock, with the key held; the key that raises calls a storm.
+    TurnHour,
+    /// The same, while the clock still rests.
+    HourRests,
 }
 
 /// What a click would do.
@@ -400,6 +412,7 @@ impl Client {
                     | PlayerCommand::Chop { .. }
                     | PlayerCommand::Repair { .. }
                     | PlayerCommand::Quench { .. }
+                    | PlayerCommand::Coax { .. }
                     | PlayerCommand::Release { .. }
                     | PlayerCommand::PlacePart { .. }
                     | PlayerCommand::DigCellar { .. }
@@ -429,6 +442,19 @@ impl Client {
                     shown.felt.push(Felt::Ticks);
                 }
                 Err(why) => shown.felt.push(Felt::Refuses(Some(why))),
+            }
+        }
+        // It changes the world for everybody, so the key at the great clock is held for a while: one for the night,
+        // the one that raises for the storm.
+        let turns = fingers.held & (key::USE | key::RAISE);
+        if would != Use::TurnHour || !empty || turns == 0 {
+            self.view.hands.turning = 0.0;
+        } else {
+            let before = self.view.hands.turning;
+            self.view.hands.turning += seconds;
+            if before < TURN_SECONDS && self.view.hands.turning >= TURN_SECONDS {
+                self.send(PlayerCommand::TurnHour { storm: turns & key::USE == 0 });
+                shown.felt.push(Felt::Ticks);
             }
         }
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
@@ -853,6 +879,9 @@ fn used(
     if let Some(mate) = wounded_at(view, eye, direction, look.hit.map(|h| h.distance)) {
         return (Use::Bandage, Some(PlayerCommand::TreatMate { mate }));
     }
+    if let Some(found) = animal_at(view, eye, direction, look.hit.map(|h| h.distance)) {
+        return found;
+    }
     let hit = look.hit.and_then(|h| h.entity);
     // An own cart, unless something stands before it. Around one in a yard is only the yard.
     let yard = |hit| view.routes.values().flatten().any(|s| s.yard == hit);
@@ -974,6 +1003,10 @@ fn used(
     }
     if let Some(at) = find_at(view, eye, direction, look) {
         return (Use::PickFind, Some(PlayerCommand::PickUpFind { at }));
+    }
+    // Last of all, so that at the clock, too, one gets off a horse and takes up what lies there.
+    if view.at_great_clock(eye, direction) {
+        return (if view.hour.rests { Use::HourRests } else { Use::TurnHour }, None);
     }
     if let Some(at) = tree_at(view, eye, direction, look) {
         let reach = view.walker.pos.within(at, HAND_REACH_MM);
@@ -1148,6 +1181,34 @@ fn spider_at(
         (false, false) => Use::Catch,
     };
     Some((would, Some(PlayerCommand::TakeSpider { spider: s.player })))
+}
+
+/// The wild sheep or horse that is looked at within reach, for whoever has fodder with them.
+fn animal_at(
+    view: &View,
+    eye: [f64; 3],
+    direction: [f64; 3],
+    met: Option<f64>,
+) -> Option<(Use, Option<PlayerCommand>)> {
+    let fodder = view.content.find_item("fodder")?;
+    if view.hold(fodder, 1).is_err() {
+        return None;
+    }
+    let way = unit(direction);
+    let far = met.map_or(MOUNT_MM, |m| m + f64::from(BESIDE_MM)).min(MOUNT_MM);
+    let near = view.animals.iter().filter(|a| !a.fleeing && view.near_animal(a)).filter_map(|a| {
+        let would = match a.kind {
+            ff_animals::wild::SHEEP => Use::Lead,
+            ff_animals::wild::HORSE => Use::Tame,
+            _ => return None,
+        };
+        let (wide, high) = ff_animals::wild::Wild::size(a.kind);
+        let feet = Pos::new(a.feet[0] as i32, a.feet[1] as i32, a.feet[2] as i32);
+        let (low, high) = (feet.plus(Pos::new(-wide, 0, -wide)), feet.plus(Pos::new(wide, high, wide)));
+        Some((enters(low, high, eye, way, far)?, would, a.id))
+    });
+    let (_, would, animal) = near.min_by(|a, b| a.0.total_cmp(&b.0))?;
+    Some((would, Some(PlayerCommand::Coax { animal })))
 }
 
 fn looked_at(all: impl Iterator<Item = (EntityId, Pos)>, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
@@ -1329,7 +1390,9 @@ fn moved(view: &View, p: &Proposal, section: &Section, moving: &Moving) -> Plann
 /// What `command` would put into the bag.
 fn gathered(view: &View, command: Option<&PlayerCommand>) -> (Option<ItemId>, Option<ItemId>) {
     let Some(item) = command.and_then(|c| stands_there(view, c)) else { return (None, None) };
-    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum();
+    // a piece of gear of one's own counts like a tool in the bag
+    let own = |i| u32::from(view.pieces.iter().any(|p| p.item == i));
+    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum::<u32>() + own(i);
     let by = view.content.by_hand(item, in_bag);
     (Some(by.item), by.lacks)
 }
