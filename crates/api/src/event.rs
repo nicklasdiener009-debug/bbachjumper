@@ -72,6 +72,21 @@ wire_enum! {
         44 WallStands { structure: EntityId },
         /// Taken from the raided team's stores. `room` is what the sack still holds, in value.
         45 InSack { item: ItemId, amount: u32, room: u64 },
+        /// To the raider alone: they knocked on a floor of the raided team. `hollow`: goods lie under it.
+        113 FloorTried { floor: EntityId, hollow: bool },
+        /// To the raided team: its clockwork guard was struck down, and gets up again because it was wound up.
+        114 GuardRises { post: EntityId },
+        /// To the player alone: goods or gear close by bear the sign of the own team. Told once for each place.
+        120 SignSeen { item: ItemId, amount: u32, on: SignedOn },
+        /// To the raider alone: so many of what they have just taken bear the sign of their own team.
+        121 SignBack { item: ItemId, amount: u32 },
+        /// To the team whose sign it is: somebody has sold goods with it at a Market Hall.
+        124 SignSold { item: ItemId, amount: u32, by: PlayerId },
+        /// A clockwork spider of `team` is steered no longer, though nobody let go of it. To who steered it, and to the
+        /// team that caught it.
+        122 SpiderStopped { spider: PlayerId, team: TeamId, pos: Pos, why: SpiderEnd },
+        /// To both teams: `by` took a spider of `team` apart. `learned`: what their team got out of it.
+        123 SpiderApart { by: PlayerId, team: TeamId, learned: Option<UnlockId> },
         /// A blade hurt somebody. `part`: 0 head, 1 chest, 2 stomach, 3 and 4 the left and right
         /// arm, 5 and 6 the left and right leg. `damage` in hundredths of a point; a whole life
         /// is 100 points. 0 where nobody can be wounded: then it was only a push.
@@ -184,6 +199,16 @@ wire_enum! {
 }
 
 wire_enum! {
+    /// What bears the sign of a team although it is another one's now: goods in a thing or a bag, or gear on a body.
+    #[derive(Copy, PartialOrd, Ord)]
+    pub enum SignedOn {
+        1 Thing { entity: EntityId },
+        2 Bag { player: PlayerId },
+        3 Worn { player: PlayerId },
+    }
+}
+
+wire_enum! {
     #[derive(Copy)]
     pub enum RaiseSign {
         /// Its outline is there.
@@ -194,6 +219,26 @@ wire_enum! {
         3 Hammered { left: u8 },
         /// It stands, with the same id.
         4 Stands {},
+    }
+}
+
+wire_enum! {
+    /// What ended the steps of a clockwork spider. After `Far` and `Hurt` it waits, after the others it lies there.
+    #[derive(Copy)]
+    pub enum SpiderEnd {
+        /// Somebody's hand.
+        1 Caught { by: PlayerId },
+        /// A trap, or what keeps watch.
+        2 Trapped {},
+        /// Something shut on it or was built over it.
+        3 Crushed {},
+        4 Drowned {},
+        /// Its spring has run down.
+        5 Spent {},
+        /// It got too far away from who steers it.
+        6 Far {},
+        /// Who steers it was hurt.
+        7 Hurt {},
     }
 }
 

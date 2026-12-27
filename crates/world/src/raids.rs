@@ -165,6 +165,12 @@ impl World {
         }
     }
 
+    /// Whether only one member of this team has played in the last days.
+    pub(crate) fn plays_alone(&self, team: TeamId) -> bool {
+        let since = self.tick().saturating_sub(self.hours.rules.active_days.saturating_mul(DAY));
+        Here::new(&self.players, &self.hours.seen, since, &self.hours.raids).active(team) <= 1
+    }
+
     /// The raids of this world, to look at only.
     pub fn raids(&self) -> &Raids {
         &self.hours.raids

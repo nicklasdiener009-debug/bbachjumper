@@ -221,6 +221,7 @@ impl Machine {
                 _ if bred.is_some() => bred.unwrap_or_default(),
                 // Where the trouble begins says more than that there is some.
                 _ if !because.is_empty() => because,
+                _ if yes(&a["wound"]) => kit.say("machine.wound"),
                 _ if state == "working" && care.is_some() => care.unwrap_or_default(),
                 // While all is well, what the season does is the thing to know.
                 season if state == "working" && !season.is_empty() => {
@@ -703,6 +704,24 @@ impl Machine {
             inside(ui, line, "bell", |ui| {
                 let words = kit.words.with("machine.market.bell", &[("n", &full), ("min", &minutes)]);
                 kit.text(ui, words, SMALL, SOFT, Weight::Regular);
+            });
+        }
+        let marked = list(&m["signs"]);
+        if !marked.is_empty() {
+            // Three lines are seen, the others by scrolling.
+            let mut board = cut_bottom(&mut place, 34.0 + marked.len().min(3) as f32 * 31.0);
+            let head = Rect::from_min_size(board.min, vec2(board.width(), 26.0));
+            board.min.y += 32.0;
+            inside(ui, head, "marked", |ui| kit.heading(ui, &kit.say("machine.market.marked")));
+            scrolled(ui, board, "marked lines", |ui| {
+                for sign in marked {
+                    let (on, line) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), egui::Sense::hover());
+                    super::signs::draw(ui.painter(), on.left_center() + vec2(11.0, 0.0), sign, 20.0);
+                    let (words, colour) = (super::signs::words(kit, "sign.sold", sign), super::signs::colour(sign));
+                    kit.speak(&line, &words, true);
+                    let at = on.left_top() + vec2(30.0, 2.0);
+                    kit.write_in(ui.painter(), at, on.width() - 34.0, &words, SMALL, colour, Weight::Medium);
+                }
             });
         }
         let half = place.width() / 2.0 - 8.0;
