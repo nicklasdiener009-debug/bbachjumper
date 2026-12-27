@@ -176,7 +176,16 @@ impl Two {
         let at = free.min_by_key(|p| p.distance(from)).unwrap();
         println!("{who}: {item} is {} m away", at.distance(from) / 1000);
         self.go(who, at, 2000);
-        let (sight, _) = self.press(who, at, key::USE);
+        let (mut sight, _) = self.press(who, at, key::USE);
+        // What lies on top is taken up first, as by every player.
+        for _ in 0..5 {
+            if sight.use_would != Use::PickFind {
+                break;
+            }
+            self.press(who, at, 0);
+            self.s.run(60);
+            sight = self.press(who, at, key::USE).0;
+        }
         assert_eq!(sight.use_would, Use::Gather);
         self.s.until(3600, item, |s| s.players[who].has(item) >= amount);
         println!("{who}: has {item}, tick {}", self.s.server().game().world.tick());
