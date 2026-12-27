@@ -40,6 +40,8 @@ pub const STRAYS: u32 = 5 << 29;
 pub const SPIDERS: u32 = 3 << 29;
 /// Who struck or came, when it was a wild beast: this plus its kind (1 a boar, 3 a wolf).
 pub const BEASTS: u32 = 1 << 30;
+/// So many kinds of game there are, see `ff_animals::wild::KINDS`. A message with one more is refused as a whole.
+pub const GAME_KINDS: u8 = 8;
 
 /// On an expedition wagons are numbered from here on, 16 apart. The numbers after a wagon's own are its crates.
 pub const WAGONS: u32 = 1 << 20;
