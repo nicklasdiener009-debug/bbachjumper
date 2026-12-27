@@ -20,7 +20,7 @@ commands (`crates/api`), in fixed steps.
 | Brewed flasks and bombs: the team's recipes, the Blending Vat, throwing, clouds, traps | `crates/world/src/kit/brews.rs`, data `content/source/gear/brews.json` and `content/source/brews.json`, client `crates/client-core/src/flasks.rs`, screen `crates/menus/src/screens/vat.rs` with `crates/client-lib/src/vat.rs`, clouds drawn by `unreal/Make/effects_parts/{cloud,blaze}.hlsl` and `FFEffects` (look without Unreal: `preview.py OUT flasks`), tests `crates/world/tests/brews.rs` |
 | Market prices and automatic Hall belt sales | `crates/economy` (numbers: `market.json`), `crates/world/src/market.rs` |
 | How a piece snaps to what stands (foundations, walls, roofs, stairs) | `crates/hands/src/snap.rs`, tests `crates/hands/tests/hands.rs`, two players `crates/server/tests/snapping.rs` |
-| Raising machines and houses by hand, the Raising Crane | `crates/world/src/raising.rs`, `crates/building/src/outline.rs`, the hand in `crates/client-core/src/hands.rs`, numbers `raise_*` in `content/source/players.json` |
+| Raising machines and houses by hand, the Raising Crane | `crates/world/src/raising.rs`, `crates/building/src/outline.rs`, the hand in `crates/client-core/src/hands.rs`, numbers `raise_*` in `content/source/players.json`; what lifts along at something heavy is `help_at` |
 | The clockwork hound (follows, carries, fetches, growls) | rules `crates/world/src/clockhound.rs`, how it runs `crates/animals`, numbers `clock_hound_*` in animals.json, drawn by `DrawClockworks` in `FFAnimals.cpp` on the bones of `beast_clockhound.glb` (pack `people-1`) |
 | Surplus goods become keepsakes (Keepsake House) | `crates/world/src/keepsakes.rs`, number `keepsake_worth`, field `gives_for_worth` of a machine |
 | Mines under the homes: levels, shaft, veins, what can dig where; the cage | `crates/terrain/src/mine.rs`, `crates/world/src/mines.rs`, lines through the shaft `by_the_shaft` in `crates/building/src/lib.rs`, two players in `crates/world/tests/mines.rs` |
@@ -31,9 +31,11 @@ commands (`crates/api`), in fixed steps.
 | Log Slide and Log Boom (logs down a river) | `crates/world/src/river.rs`, the way of the water `down_river` in `crates/terrain/src/lib.rs`, floating logs `crates/client-core/src/floating.rs`, numbers `drift_*`, save section 53 |
 | Mill Dam (one river for all its wheels) | `crates/world/src/dams.rs`, what a wheel gets `SiteChange::Flow` in `crates/factory`, ways of the water in `crates/terrain/src/lib.rs`, message 67, tests `crates/world/tests/dams.rs` and `crates/server/tests/dams.rs` |
 | Felling trees and breaking rocks | `crates/world/src/woods.rs`, pieces per tree in `FELLED` and `WOODS` of `content/source/build.py`, numbers `felled_*` in `content/source/players.json`; how they fall: `unreal/Source/FFWorld/Public/FFFall.h`, drawn by `FFFelled.cpp` |
-| Bandages and other treatments | `crates/world/src/tend.rs`, `content/source/treatments.json` |
+| Bandages and other treatments | `crates/world/src/tend.rs`, `content/source/treatments.json`; treating a mate: `crates/world/src/nursing.rs`, `wounded_at` in `crates/client-core/src/hands.rs`, numbers `treat_mate_*` |
+| Bleeding, broken limbs, limping, dizziness | `crates/world/src/wounds.rs` with its tests, numbers `wound_*` in `content/source/fights.json`; told by `health` in `crates/server/src/fights.rs`, walked by `Limp` in `crates/client-core/src/walker.rs`, shown by `wounds` and `darkens` in `crates/menus/src/screens/hud.rs` and `dizzy` in `crates/hands/src/eyes.rs` |
 | What guild clocks, raids and hot neighbours give machines | `crates/world/src/aid.rs`, `crates/progress/src/clocks.rs` |
 | Contract chains, regional freight and call honours | `crates/world/src/wharf.rs`, `crates/economy/market.json`, two clients in `crates/server/tests/wharf.rs` |
+| Trading face to face with another team at a Market Hall | rules `crates/world/src/deals.rs` (save section 72), screen `menus/src/screens/deals.rs` (tab "Trade" of the team page), told by `Deals` messages in `crates/server/src/guest.rs`; tests `crates/world/tests/cheats.rs`, `crates/server/tests/deals.rs` |
 | Trade contracts | `crates/economy/src/orders.rs` (numbers: `content/source/orders.json`), `crates/world/src/orders.rs`, screen `menus/src/screens/contract.rs` |
 | Trades, meals and drinks | `crates/world/src/folk.rs`, `content/source/trades.json` |
 | Skills learned by doing: practice, ranks, abilities, the skill key and page | `crates/world/src/skills.rs`, `crates/world/src/abilities.rs`, `content/source/skills.json`, `crates/menus/src/screens/skills.rs` |
@@ -69,6 +71,7 @@ commands (`crates/api`), in fixed steps.
 | Goods that ripen in one country only, the Weathering Yard | model `assets/source/models/fine/weathering_yard`, looks `crates/client-lib/src/looks.rs`; `RIPENS` in `content/source/build.py`, `ripens_here` in `crates/world/src/commands.rs`, `works_at` in `crates/screens/src/catalogue.rs`; test `crates/world/tests/clocks.rs` |
 | Trees that a storm takes in the Greatwood, rockfall in the Iron Hills | rules `crates/world/src/falls.rs`, chutes `crates/terrain/src/chute.rs`, numbers `windfall_*` and `rockfall_*` in `content/source/players.json`; each rock for the eye `crates/client-lib/src/rocks.rs`, drawn by `unreal/Source/FFWorld/Private/FFRocks.cpp`; test `crates/world/tests/falls.rs` |
 | The great clock: what stands, its picture, its model | `crates/progress` `great_clock`, `crates/client-lib/src/clock.rs`, `unreal/Make/factory_parts/clock.py` (foundations: `crates/terrain`) |
+| Seen from far: the clock sign over each team's home, everybody's tall buildings | what is told `skyline` in `crates/server/src/guest.rs` (`TALL_MM`), drawn by `crates/client-lib/src/far.rs`, sign models `sign` in `unreal/Make/factory_parts/clock.py`, map `clocks` in `crates/menus/src/screens/map.rs`; two teams in `crates/server/tests/great_clock.rs` |
 | Guilds: rules, numbers, screen | `crates/world/src/guilds.rs`, `content/source/guilds.json`, `crates/menus/src/screens/guild.rs` |
 | Goods the villages make for a small team | `crates/world/src/village.rs` (numbers: `village_*` in `content/source/team_sizes.json`; what they make and how fast: `village_recipe` and `village_rate` in `crates/content/src/types.rs`), screen `menus/src/screens/village.rs`, answers `crates/client-lib/src/village.rs` |
 | What stands of a kind, what is joined to what | `crates/building/src/ways.rs`; use it instead of `building.all()` in anything that runs every tick. Where each team has something, for its map: `marks.rs` |
@@ -83,6 +86,7 @@ commands (`crates/api`), in fixed steps.
 | Messages and their version | `crates/protocol/src/` |
 | Team chat and pointing | `crates/server/src/talk.rs`, `crates/menus/src/screens/chat.rs`, signs over the world in `screens/hud.rs` |
 | Strangers: muting (kept in `muted.txt`), `/report`, names that nobody gets | `crates/client-core/src/voices.rs`, `say` in `crates/client-lib/src/real.rs`, `crates/server/src/reports.rs`, `names.rs`; test `crates/server/tests/reports.rs` |
+| Errors: panics noted in `errors.txt`, handed to the engine's log, copied by the player (settings, "Copy error report") | `crates/client-lib/src/crash.rs`, `ff_error_take`; `Next::Report` in `crates/menus/src/lib.rs` |
 | Server program | `crates/server/src/program.rs`, `server.rs` |
 | Shared rounds on the live server (gate availability, team admission, ledger, crossing) | `crates/server/src/rounds.rs`, one world each: `place.rs`; the ledger on its own thread: `clerk.rs`; test `crates/server/tests/expedition.rs` |
 | How play feels on bad lines and slow disks (dead lines, rejoining, trips, traffic) | `crates/server/tests/feel.rs`, `crates/server/tests/slow_disk.rs`, `crates/server/tests/waits/`; lines of the tests: `crates/net/src/clockwork.rs`; their time of day: `with_its_own_day` in `crates/server/tests/common/clocked.rs` (without it a run on a bad line depends on how busy the machine is) |
@@ -96,7 +100,7 @@ commands (`crates/api`), in fixed steps.
 | Up-time, force graph; achievements | `crates/menus/src/record.rs`, `crates/screens/src/awards.rs`, both shown in the notebook |
 | Credits | `crates/menus/src/screens/settings.rs` (`CREDITS`); the code of others and free assets in `crates/menus/text/third_party.txt`, written by `tools/credits/third_party.py` (run it after `Cargo.lock` or an asset list changes) |
 | "Really?" before leaving or the main menu | `crates/menus/src/screens/leave.rs` |
-| What a controller changes on the screens (button names, prompts, letters) | `crates/menus/src/screens/pad.rs`, `pad_button` in `lib.rs`; the buttons themselves are fixed in `FFPlayerController.cpp`, device watch and right stick in `SFFMenus.cpp` |
+| What a controller changes on the screens (button names, prompts, letters) | `crates/menus/src/screens/pad.rs`, `pad_button` in `lib.rs`; which button does what is in `FFKeys.cpp` (usual ones also in `pad.rs`), changed on the settings page, carried out by `PadDown`/`PadPressed` in `FFPlayerController.cpp`, device watch and right stick in `SFFMenus.cpp` |
 | Photo mode | `SetPhoto` in `unreal/Source/FFPlayer/Private/FFPlayerController.cpp` |
 | Made only at a bench | `at_its_bench` in `crates/world/src/abbey.rs`, `AT` in `content/source/build.py` |
 | Order of the bag and chests | `Arrange` in `crates/world/src/commands.rs`, `Bag::arrange`, `SiteChange::Arrange` in `crates/factory`; test `crates/server/tests/chests.rs` |
@@ -113,7 +117,9 @@ commands (`crates/api`), in fixed steps.
 | Junction into a belt, a whole line anew, a sample's settings | `crates/hands/src/onto.rs`, undone in `crates/client-core/src/work.rs` |
 | Moving what stands, one belt for a whole row | `crates/hands/src/moving.rs`, `along_the_row` in `tool.rs`, carried out by `crates/client-core/src/work.rs` |
 | The see-through preview | `PutModels` in `unreal/Source/FFPlayer/Private/FFHands.cpp`, `M_Ghost` in `unreal/Make/player.py` |
-| Why something stands still, back to the first cause | `crates/client-core/src/why.rs`, told by `crates/client-lib/src/glance.rs`, shown by `crates/menus/src/screens/glance.rs` |
+| Why something stands still, back to the first cause | `crates/factory/src/why.rs`, told by `crates/client-lib/src/glance.rs`, shown by `crates/menus/src/screens/glance.rs` |
+| The page of the whole factory: what is short, what is stuck and why (F3) | worked out by `Survey` in `crates/factory/src/why.rs`, asked and sent by `crates/server/src/overview.rs`, page `crates/menus/src/screens/overview.rs`; two players: `both_read_where_the_trouble_begins` in `crates/client-lib/tests/two_players.rs` |
+| Factory logic: levers, watchers, signal gates and their ropes | rules `crates/factory/src/signals.rs`, wishes `wire` in `crates/world/src/commands.rs`, window `crates/client-lib/src/signals.rs` and `signal` in `crates/menus/src/screens/machine.rs`, pieces `signaller` in `unreal/Make/factory_parts/standin.py`; tests `crates/factory/tests/signals.rs`, two players: `crates/server/tests/signals.rs` |
 | Horse carts, rail carts, barges and finding their way | `crates/animals/src/carts.rs`, `crates/world/src/carts.rs` |
 | Sword fights online | `crates/server/src/fights.rs`, `crates/client-core/src/fights.rs`, `crates/protocol/src/fight.rs` |
 | How moving and fighting feel | `crates/client-core/src/feel.rs`, `unreal/Source/FFPlayer/Public/FFAim.h`, `FFPeople/Private/FFHitStop.h`, `FFCombat/Private/FFBlows.cpp`; test `unreal/Tests/feel.cpp` |

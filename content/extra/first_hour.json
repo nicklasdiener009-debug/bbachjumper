@@ -1127,7 +1127,10 @@
     "transports": [
      "pipe_1",
      "pipe_cross",
-     "clutch"
+     "clutch",
+     "signal_lever",
+     "signal_sensor",
+     "signal_gate"
     ]
    },
    "tasks": [

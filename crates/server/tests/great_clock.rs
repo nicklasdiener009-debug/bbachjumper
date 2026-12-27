@@ -61,3 +61,48 @@ fn nothing_is_built_into_the_foundations() {
     let x = house.high.x + 8000;
     assert_ne!(may(Pos::new(x, ground(x, at.z), at.z)), Err(Refusal::Blocked {}));
 }
+
+#[test]
+fn a_rival_sees_from_far_how_far_a_team_is_and_its_tall_buildings() {
+    let mut content = easy_content();
+    let log = content.find_item("oak_log").unwrap();
+    content.stages.iter_mut().for_each(|s| s.delivery = vec![(log, 10)]);
+    let mut g = Stage::with("great-clock-far", FAST, content);
+    let (ada, bob) = (g.join("Ada", 0), g.join("Bob", 1));
+    g.conjure(ada, &["oak_log"]);
+    g.run(30);
+    let amount = g.players[ada].client.progress().delivery[0].missing;
+    g.act(ada, PlayerCommand::GiveForStage { item: log, amount });
+    g.run(30);
+    let built = |g: &Stage, who: usize| {
+        g.players[who].client.progress().great_shares.iter().map(|s| s.built).collect::<Vec<_>>()
+    };
+    assert_eq!(built(&g, bob), [1, 0]);
+
+    let content = g.players[ada].client.content().clone();
+    let windmill = content.find_machine("windmill").unwrap();
+    let chest = content.find_machine("chest").unwrap();
+    for (item, n) in [windmill, chest].iter().flat_map(|m| content.machine(*m).unwrap().build_cost.clone()) {
+        let item = content.item(item).unwrap().id.clone();
+        while g.players[ada].has(&item) < n {
+            g.conjure(ada, &[&item]);
+        }
+    }
+    let at = g.players[ada].client.me().pos;
+    let grid = |v: i32| v.div_euclid(500) * 500;
+    let (x, z) = (grid(at.x), grid(at.z));
+    let command = g.players[ada].placing("windmill", x + 9000, z);
+    let tall = g.build(ada, command);
+    let command = g.players[ada].placing("chest", x - 4000, z);
+    let low = g.build(ada, command);
+    g.run(400);
+    let bobs = &g.players[bob].client;
+    let apart = bobs.me().pos.distance(g.players[ada].client.me().pos);
+    assert!(apart > 100_000, "the teams start only {apart} mm apart");
+    assert!(bobs.building().get(tall).is_none() && bobs.building().get(low).is_none(), "out of sight");
+    // Only the tall one, and only which kind stands where.
+    assert_eq!(bobs.skyline().iter().map(|t| (t.entity, t.machine)).collect::<Vec<_>>(), [(tall, windmill)]);
+    g.act(ada, PlayerCommand::Remove { entity: tall });
+    g.run(400);
+    assert!(g.players[bob].client.skyline().is_empty());
+}

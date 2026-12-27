@@ -27,7 +27,7 @@ pub use client::{
 };
 pub use code::JoinCode;
 pub use doing::{BodyNews, Doing, Worn, EMOTES, LOOK_UP_DEGREES, MOST_LOOK_UP, ONE_ACT_TICKS};
-pub use fight::{Blade, OwnFighter, Swing, SwordDoing, PARTS};
+pub use fight::{wound, Blade, OwnFighter, Swing, SwordDoing, PARTS};
 pub use gear::{
     ArmSeen, CloudSeen, GearLook, GearNews, GearSight, PieceLook, VatSeen, LONGEST_RECIPE_NAME, MOST_GEAR_SEEN,
 };
@@ -41,15 +41,16 @@ pub use lobby::{Entrant, LobbyAnswer, LobbyNo, LobbyRequest, Matched, Visitor, L
 pub use opening::{NotOurs, Opening, Reply};
 pub use packed::Packed;
 pub use server::{
-    is_place, Answer, Answered, ApprenticeSeen, Blob, Body, CallSeen, CartSeen, CartTrip, ClockNews, DamSeen, DamTouch,
-    Delivery, DriftSeen, End, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood,
-    MarketNews, Mate, Mount, MountPlace, Moving, NoiseSeen, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody,
-    ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, RaidTaker, Ride, RouteSeen,
-    ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TeamCount, TeamNews, TeamShare, VillageGood, VillageNews,
-    WallStoreSeen, WheelSeen, BUILT_SQUARE_M, FALLEN_MM, LONGEST_WORLD_NAME, MOST_APPRENTICES, MOST_BUILT_SQUARES,
-    MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_MAKERS,
-    MOST_NOISES, MOST_PARTY, MOST_PLACES, MOST_SIGNS, MOST_SLOTS, MOST_SOLD, MOST_STORES, MOST_TEAMS_TOLD,
-    MOST_TOUCHES, MOST_WALLS, MOST_WHEELS, MOST_WOUND,
+    is_place, Answer, Answered, ApprenticeSeen, Begins, Blob, Body, BuiltAt, CallSeen, CartSeen, CartTrip, ClockNews,
+    DamSeen, DamTouch, DealSeen, Delivery, DriftSeen, End, FactoryOverview, Fallen, FindSeen, FolkNews, GameSeen,
+    HoundSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, Moving, NoiseSeen, Offer,
+    OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport,
+    RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, ShortSeen, SignSeen, SignSold, SpiderSeen, Stopped,
+    TallSeen, TeamCount, TeamNews, TeamShare, TroubleSeen, VillageGood, VillageNews, WallStoreSeen, WheelSeen,
+    BUILT_SQUARE_M, FALLEN_MM, LONGEST_WORLD_NAME, MOST_APPRENTICES, MOST_BUILT_SQUARES, MOST_CELLARS, MOST_CHESTS,
+    MOST_DAMS, MOST_DEALS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_PARTY,
+    MOST_PLACES, MOST_SIGNS, MOST_SLOTS, MOST_SOLD, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TEAMS_TOLD,
+    MOST_TOUCHES, MOST_TROUBLES, MOST_WALLS, MOST_WHEELS, MOST_WOUND,
 };
 pub use snapshot::{SnapshotError, SnapshotParts, LARGEST_SNAPSHOT, MOST_PARTS, PART_BYTES};
 

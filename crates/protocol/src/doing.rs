@@ -113,6 +113,8 @@ impl Doing {
             | SetSpeed { entity, .. }
             | SetRank { entity, .. }
             | SetFilter { entity, .. }
+            | SetSignal { entity, .. }
+            | Wire { to: entity, .. }
             | ResetPin { entity }
             | Teach { stand: entity, .. }
             | Wind { stand: entity, .. } => (Self::Working {}, Some(entity)),
@@ -129,6 +131,7 @@ impl Doing {
             | RobStore { store: entity }
             | Quench { fire: entity } => (Self::Handling {}, Some(entity)),
             GiveForClock { .. } | TakeSpider { .. } => (Self::Handling {}, None),
+            TreatMate { .. } => (Self::Working {}, None),
             Mine { .. } | Chop { .. } => (Self::Gathering {}, None),
             CraftByHand { .. } => (Self::Crafting {}, None),
             Eat { .. } => (Self::Eating {}, None),
@@ -164,6 +167,9 @@ impl Doing {
             | SetRoute { .. }
             | AssignCart { .. }
             | OfferTrade { .. }
+            | DealOffer { .. }
+            | DealAgree { .. }
+            | DealEnd { .. }
             | AcceptOrder { .. }
             | AskVillage { .. }
             | Mark { .. }

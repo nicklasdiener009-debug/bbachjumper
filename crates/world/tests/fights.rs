@@ -62,6 +62,9 @@ impl Duel {
     fn new(wounds: bool) -> Self {
         let mut c = easy_content(true);
         c.balance.insert("fight_wounds_at_home".into(), wounds.into());
+        // here life goes only by blows; `wounds.rs` in `src` is about what bleeds
+        c.balance.insert("wound_bleeds_from_pct".into(), 0);
+        c.balance.insert("wound_heavy_from_pct".into(), 0);
         Self::with(c)
     }
     fn with(c: Content) -> Self {
@@ -1004,7 +1007,10 @@ fn gear_is_mended_and_travels() {
 
 /// Two of one team and somebody who has wounded one of them.
 fn wounded() -> (Duel, PlayerId, usize) {
-    let mut d = Duel::new(true);
+    wounded_in(Duel::new(true))
+}
+
+fn wounded_in(mut d: Duel) -> (Duel, PlayerId, usize) {
     let friend = d.w.apply(&join("Cy", 1)).unwrap().unwrap();
     d.act(d.a, PlayerCommand::Draw {}).unwrap();
     d.strike(None);
@@ -1088,6 +1094,100 @@ fn a_surgeon_nearby_is_quicker_and_a_drawn_sword_ends_it() {
     d.run(60);
     d.act(d.b, treat).unwrap();
     assert!(left(&d) < alone, "{} and {alone}", left(&d));
+}
+
+#[test]
+fn a_mate_bandages_in_half_the_time() {
+    // Rest alone heals nothing here.
+    let mut c = easy_content(true);
+    c.balance.insert("fight_wounds_at_home".into(), 1);
+    c.balance.insert("fight_heal_after_s".into(), 100_000);
+    let (mut d, friend, hit) = wounded_in(Duel::with(c));
+    let item = give(&mut d, "herbal_salve");
+    let treat = PlayerCommand::TreatMate { mate: d.b };
+    let told = |d: &mut Duel| {
+        d.run(1);
+        let new = std::mem::take(&mut d.events).into_iter();
+        new.filter(|e| matches!(e, Event::TreatingMate { .. })).collect::<Vec<_>>()
+    };
+    let beside = pos(&d.w, d.b);
+    walk(&mut d.w, friend, beside.x + 1500, beside.z);
+    // Each uses what is in the own bag.
+    assert_eq!(d.act(friend, treat.clone()), Err(Refusal::NotEnoughItems {}));
+    let recipe = d.w.content().find_recipe("~herbal_salve").unwrap();
+    d.act(friend, PlayerCommand::CraftByHand { recipe, times: 1 }).unwrap();
+    d.run(3);
+    assert_eq!(d.act(d.a, treat.clone()), Err(Refusal::NotYours {}));
+    assert_eq!(d.act(friend, PlayerCommand::TreatMate { mate: friend }), Err(Refusal::Invalid {}));
+    assert_eq!(d.act(friend, PlayerCommand::TreatMate { mate: PlayerId(99) }), Err(Refusal::NoSuchThing {}));
+    assert_eq!(d.act(d.b, PlayerCommand::TreatMate { mate: friend }), Err(Refusal::NotPossibleHere {}), "not hurt");
+    walk(&mut d.w, friend, beside.x + 4000, beside.z);
+    assert_eq!(d.act(friend, treat.clone()), Err(Refusal::TooFar {}));
+    walk(&mut d.w, friend, beside.x + 1500, beside.z);
+
+    // By oneself, for comparison.
+    d.act(d.b, PlayerCommand::Treat { item, part: hit as u8 }).unwrap();
+    let alone = d.w.tending(d.b).unwrap().until - d.w.step();
+    assert_eq!(d.act(friend, treat.clone()), Err(Refusal::Busy {}));
+    let step = PlayerCommand::Move { right: Axis::new(20), forward: Axis::new(0), turn: 0, jump: false, sprint: false };
+    d.act(d.b, step.clone()).unwrap();
+    d.act(d.b, stand()).unwrap();
+
+    // A step of the one who treats breaks it off, one of the other doesn't, and nobody loses anything.
+    let count = |d: &Duel, who| d.w.players().get(who).unwrap().bag.count(item);
+    let had = count(&d, friend);
+    d.events.clear();
+    d.act(friend, treat.clone()).unwrap();
+    let both = told(&mut d);
+    assert!(both.len() == 2 && both[0] == both[1], "{both:?}");
+    assert_eq!(d.act(d.b, PlayerCommand::Treat { item, part: hit as u8 }), Err(Refusal::Busy {}));
+    d.act(d.b, step.clone()).unwrap();
+    d.act(d.b, stand()).unwrap();
+    d.run(5);
+    assert!(d.w.nursing(friend).is_some());
+    d.act(friend, step).unwrap();
+    d.act(friend, stand()).unwrap();
+    assert!(d.w.nursing(friend).is_none() && count(&d, friend) == had);
+
+    // So does a blow, or walking off.
+    for blow in [true, false] {
+        d.act(friend, treat.clone()).unwrap();
+        if blow {
+            d.act(d.a, PlayerCommand::Draw {}).unwrap();
+            d.near();
+            d.act(friend, treat.clone()).ok();
+            d.strike(None);
+            d.act(d.a, PlayerCommand::Sheathe {}).unwrap();
+            d.run(60);
+        } else {
+            let at = pos(&d.w, d.b);
+            walk(&mut d.w, d.b, at.x - 5000, at.z);
+        }
+        assert!(d.w.nursing(friend).is_none() && count(&d, friend) == had, "{blow}");
+    }
+
+    let at = pos(&d.w, d.b);
+    walk(&mut d.w, friend, at.x + 1500, at.z);
+    let before = d.w.fights().hurt(d.b).unwrap().clone();
+    d.events.clear();
+    d.act(friend, treat).unwrap();
+    let n = d.w.nursing(friend).unwrap().clone();
+    assert_eq!((n.until - d.w.step()) * 2, alone);
+    d.w = loaded(&d.w, &d.w.sections()).unwrap();
+    assert_eq!(d.w.nursing(friend), Some(&n));
+    d.run((alone / 2) as u32 + 2);
+    assert!(d.w.nursing(friend).is_none() && count(&d, friend) == had - 1);
+    assert!(told(&mut d).contains(&Event::TreatingMate {
+        by: friend,
+        mate: d.b,
+        item,
+        part: n.part,
+        until: 0,
+        worked: true
+    }));
+    let part = usize::from(n.part);
+    assert!(d.w.fights().hurt(d.b).is_none_or(|h| h.parts[part] > before.parts[part] || h.life > before.life));
+    assert_eq!(d.w.imbalance(), []);
 }
 
 /// How `a` shoots `b` after holding strike for so long: how fast the arrow left, and what it took.

@@ -64,6 +64,7 @@ impl Screens {
                 Some(answer)
             }
             "contract" => Some(json!(self.game.contract)),
+            "deals" => Some(json!({"partners": self.game.deals, "bag": self.stacks(&self.game.bag)})),
             "raid_report" => self.game.raid_report.as_ref().map(|r| json!(r)),
             "clocks" => Some(self.clocks()),
             "old_machine" => Some(json!(self.game.old_machine)),
@@ -623,7 +624,8 @@ impl Screens {
                     .iter()
                     .filter(|t| t.parts.is_empty() || t.parts.contains(&p.id))
                     .filter(|t| {
-                        let ruined = p.wounds.contains("ruined") && !t.cures.contains("ruined");
+                        // a broken limb gets no health back before it is set
+                        let ruined = ["ruined", "broken"].iter().any(|w| p.wounds.contains(*w) && !t.cures.contains(*w));
                         let below = |now: f64, most: f64| now < most * if t.most_pct > 0.0 { t.most_pct / 100.0 } else { 1.0 };
                         t.cures.iter().any(|c| p.wounds.contains(c))
                             || (t.heals > 0.0 && below(p.health, p.most) && !ruined)

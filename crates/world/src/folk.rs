@@ -114,7 +114,7 @@ impl World {
     }
 
     /// Before the players move: everybody who has a trade or has eaten walks and works at
-    /// their own pace.
+    /// their own pace, and who has a bad leg limps and doesn't run.
     pub(crate) fn set_paces(&mut self) {
         // everybody, since whoever takes a tool off has to be slow again
         let all: Vec<PlayerId> = self.players.all().map(|(id, _)| id).collect();
@@ -122,10 +122,15 @@ impl World {
     }
 
     pub(crate) fn set_pace_of(&mut self, player: PlayerId) {
-        let k = self.knack(player);
-        let walk = k.walk_pct * self.gear_pace_pct(player) / 100 * self.claw_walk_pct(player) / 100;
-        let gather = self.tool_pace(player, k.gather_pct);
+        let (k, gait) = (self.knack(player), self.gait(player));
+        let walk = k.walk_pct * gait.pct / 100 * self.gear_pace_pct(player) / 100 * self.claw_walk_pct(player) / 100;
+        let by_tool = self.players.gathering(player).map_or(100, |item| self.by_hand(player, item).pace_pct);
+        let gather = self.tool_pace(player, k.gather_pct * by_tool / 100);
         self.players.set_pace(player, Pace { walk, hand: k.hand_pct, gather });
+        // a horse runs on its own legs
+        if !gait.runs && !self.animals.carries(player) {
+            self.players.stop_running(player);
+        }
     }
 
     /// The players here who tend others faster than usual, by how much.

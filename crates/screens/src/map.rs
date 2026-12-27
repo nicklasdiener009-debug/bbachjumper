@@ -137,6 +137,19 @@ pub struct Around {
     pub found: Vec<Place>,
     /// The team's carts, trains and barges on their rounds.
     pub vehicles: Vec<Vehicle>,
+    /// The sign over each team's home, for the teams that have completed a great delivery.
+    /// Everybody sees these in the world too.
+    pub clocks: Vec<TeamClock>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct TeamClock {
+    pub x: f64,
+    pub z: f64,
+    /// Great deliveries the team has completed.
+    pub built: u8,
+    pub own: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]

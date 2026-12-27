@@ -921,6 +921,9 @@ impl Content {
                 "post" => TransportKind::Post,
                 "skiff" => TransportKind::Skiff,
                 "hound" => TransportKind::Hound,
+                "lever" => TransportKind::Lever,
+                "sensor" => TransportKind::Sensor,
+                "gate" => TransportKind::Gate,
                 "steam_wagon" => TransportKind::SteamWagon,
                 "airship" => TransportKind::Airship,
                 k => return e.wrong(&format!("kind {k}")),
@@ -969,7 +972,7 @@ impl Content {
                 },
                 ports: if own.is_empty() { junction_ports(kind) } else { own },
                 size: match kind {
-                    Post => Pos::new(POST_MM, JUNCTION_MM, POST_MM),
+                    k if k == Post || k.is_signal() => Pos::new(POST_MM, JUNCTION_MM, POST_MM),
                     _ => Pos::new(JUNCTION_MM, JUNCTION_MM, JUNCTION_MM),
                 },
             };
@@ -1318,6 +1321,9 @@ impl Content {
                 most_pct: e.need("most_pct")?,
                 limbs: e.or("limbs")?,
                 all_parts: e.or("all_parts")?,
+                stops: e.or("stops")?,
+                sets_bone: e.or("sets_bone")?,
+                numbs_s: e.or("numbs_s")?,
             };
             let share = |pct: u32| pct <= 100;
             if !(1..=60).contains(&new.seconds)
@@ -1326,8 +1332,10 @@ impl Content {
                 || !(1..=100).contains(&new.most_pct)
                 || new.life_pct + new.part_pct == 0
                 || new.limbs && new.all_parts
+                || new.stops > 2
+                || new.numbs_s > 600
             {
-                return e.wrong("must heal something, by at most 100 percent, in 1 to 60 seconds");
+                return e.wrong("must heal something, by at most 100 percent, in 1 to 60 seconds, stop bleeding of 0 to 2 and numb for at most 600");
             }
             e.done()?;
             treatments.push(new);
@@ -1382,6 +1390,9 @@ impl Content {
             e.skip(&["unit"]);
             e.done()?;
             balance.insert(id, value);
+        }
+        if transports.iter().any(|t| t.kind.is_signal()) && !balance.contains_key("signal_reach") {
+            return Err("balance: signals need signal_reach".into());
         }
         for name in ["pipe_push_cm", "pump_suck_cm"] {
             if transports.iter().any(|t| t.kind == TransportKind::Pump) && !balance.contains_key(name) {

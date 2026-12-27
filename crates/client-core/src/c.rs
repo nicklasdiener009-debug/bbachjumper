@@ -1035,6 +1035,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         34 => PlayerCommand::SetDoor { entity, shut: w.on != 0 },
         36 => PlayerCommand::Draw {},
         60 => PlayerCommand::Treat { item: item(w.id)?, part: w.amount.try_into().ok()? },
+        92 => PlayerCommand::TreatMate { mate: ff_api::PlayerId(w.id.try_into().ok()?) },
         // `amount` as `FfMe.look`
         58 => PlayerCommand::SetLook { look: ff_api::Look::from_packed(w.amount)? },
         37 => PlayerCommand::Sheathe {},
@@ -1514,6 +1515,8 @@ impl FfClient {
                 Event::Raised { .. } | Event::Heard { .. } => return,
                 // The picture shows what a hound does.
                 Event::Hound { .. } => return,
+                // The menus show the trade and say what became of it.
+                Event::Deal { .. } => return,
                 Event::ClockChanged { clock } => (new.what, new.item) = (13, clock.0.into()),
                 // It is in `doors`, for everybody who sees it.
                 Event::DoorMoved { .. } => return,
@@ -1633,6 +1636,12 @@ impl FfClient {
                 Event::Treating { item, part, until } => {
                     (new.what, new.item, new.amount) = (84, item.0.into(), part.into());
                     new.number = (until > 0).into();
+                }
+                Event::TreatingMate { by, mate, item, part, until, worked } => {
+                    let me = self.client.player();
+                    let other = if Some(by) == me { mate } else { by };
+                    (new.what, new.player, new.item, new.amount) = (112, other.0, item.0.into(), part.into());
+                    new.number = if until > 0 { 1 } else { 2 * u32::from(worked) };
                 }
                 Event::Treated { item, part } => (new.what, new.item, new.amount) = (85, item.0.into(), part.into()),
                 Event::CallForetold { kind, .. } => (new.what, new.item) = (80, kind.into()),

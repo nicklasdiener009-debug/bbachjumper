@@ -180,6 +180,7 @@ impl MachineLook<'_> {
                 each(Store { port: NO_PORT, item: t.item, amount: t.have, most: t.litres });
             }
             What::Nothing | What::Tank(_) | What::Tower(_) | What::Clutch(_) | What::Pump(_) => {}
+            What::Lever | What::Watcher(_) | What::Gate(_) => {}
         }
     }
 }
@@ -257,8 +258,11 @@ impl Site {
                 let about = p.item.filter(|_| state == State::OutputFull);
                 MachineLook { state, about, ..look }
             }
-            What::Clutch(_) if !node.on => MachineLook { state: State::SwitchedOff, ..look },
+            What::Clutch(_) | What::Lever | What::Watcher(_) | What::Gate(_) if !node.on => {
+                MachineLook { state: State::SwitchedOff, ..look }
+            }
             What::Store(_) | What::Tank(_) | What::Junction(_) | What::Nothing | What::Clutch(_) => look,
+            What::Lever | What::Watcher(_) | What::Gate(_) => look,
         }
     }
 
@@ -300,8 +304,10 @@ impl Site {
 
     /// `State::Runs` or `Slowed`, without looking at anything else.
     pub(crate) fn is_at_work(&self, entity: EntityId) -> bool {
-        let Ok(n) = self.node(entity) else { return false };
-        let node = &self.nodes[n];
+        self.node(entity).is_ok_and(|n| self.works_now(&self.nodes[n]))
+    }
+
+    pub(crate) fn works_now(&self, node: &Node) -> bool {
         let What::Works(w) = &node.what else { return false };
         let power_pct = match node.net {
             _ if w.watts == 0 => 100,

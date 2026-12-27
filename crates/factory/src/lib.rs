@@ -18,6 +18,7 @@
 //!   is far too little, its safety pin breaks and it stands still until a player puts the
 //!   pin back. While nobody of the team is online, pins hold. Joined networks share a
 //!   broken pin, and both halves of a cut one keep it.
+//! - Levers, watchers and signal gates work the switches of others: see `signals.rs`.
 //! - A splitter, merger or sorter takes in one item a tick, from its entrances in turn, for
 //!   the exit that has waited longest. Each exit has a place for one item, where it waits for
 //!   room on the belt. It keeps its place there when the belt goes or the filter changes.
@@ -44,14 +45,18 @@ mod pipes;
 mod power;
 mod share;
 mod sharing;
+mod signals;
 mod site;
 mod slab;
 mod state;
+mod why;
 
 pub use fields::{BedView, Line, STRENGTHS};
 pub use look::{Goods, MachineLook, Seen, State, Store, NO_PORT};
 
+pub use signals::Signals;
 pub use site::takes;
+pub use why::{Beginning, Overview, Root, Short, Stands, Survey, Traces, Why};
 
 use ff_api::{EntityId, Filter, PortRef, Refusal, SiteChange, SiteId, Stack};
 use ff_base::{Bad, Reader};

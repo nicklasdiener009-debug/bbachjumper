@@ -5,7 +5,6 @@
 use crate::World;
 use ff_api::PlayerId;
 use ff_content::{ByHand, ItemId};
-use ff_players::Pace;
 
 impl World {
     pub(crate) fn by_hand(&self, player: PlayerId, item: ItemId) -> ByHand {
@@ -19,18 +18,13 @@ impl World {
         self.by_hand(player, item).tool
     }
 
-    /// Before the players move: whoever gathers does so at the pace of their tool. Who lost it stops.
+    /// Before the players move, after their paces are set: who lost the tool stops.
     pub(crate) fn set_tool_paces(&mut self) {
         let miners: Vec<_> = self.players.miners().collect();
         for (player, item) in miners {
-            let by = self.by_hand(player, item);
-            if by.item != item {
+            if self.by_hand(player, item).item != item {
                 self.players.stop_mining(player);
-                continue;
             }
-            let k = self.knack(player);
-            let gather = k.gather_pct * by.pace_pct / 100;
-            self.players.set_pace(player, Pace { walk: k.walk_pct, hand: k.hand_pct, gather });
         }
     }
 }
