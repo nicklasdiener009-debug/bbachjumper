@@ -161,15 +161,20 @@
 			{ "name": "pc-woods", "eye": [-304.1, 44.1, -2169.0], "on": [-271.1, 43.9, -2141.0] },
 			{ "name": "pc-start", "eye": [1792.0, 115.9, -2040.0], "on": [1800.0, 113.5, -2012.0] }
 		], "steps": {
-			"from": "high", "also": {},
+			"from": "high", "also": { "r.Shadow.Virtual.SMRT.RayCountDirectional": 8, "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional": 4, "r.LumenScene.DirectLighting.UpdateFactor": 64, "r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget": 100, "r.Lumen.ScreenProbeGather.ShortRangeAO.HorizonSearch.SliceCount": 2, "r.Lumen.TranslucencyVolume.GridPixelSize": 64, "r.Lumen.TranslucencyVolume.RadianceCache.GridResolution": 24, "r.Lumen.TranslucencyVolume.RadianceCache.NumProbesToTraceBudget": 70, "r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution": 16, "r.TSR.RejectionAntiAliasingQuality": 2, "r.TSR.History.UpdateQuality": 3, "r.TSR.History.ScreenPercentage": 200, "r.Shadow.Virtual.ResolutionLodBiasDirectional": 0 },
 			"sets": [
 				{ "name": "as it is", "set": {} },
-				{ "name": "lighter light", "set": { "sg.GlobalIlluminationQuality": 1, "sg.ReflectionQuality": 1 } },
-				{ "name": "lighter light at 75% of the pixels", "set": { "sg.GlobalIlluminationQuality": 1, "sg.ReflectionQuality": 1, "r.ScreenPercentage": 75 } },
-				{ "name": "the same with smoothing of the middle level", "set": { "sg.GlobalIlluminationQuality": 1, "sg.ReflectionQuality": 1, "r.ScreenPercentage": 75, "sg.AntiAliasingQuality": 2 } },
-				{ "name": "the same with shadows of the low level", "set": { "sg.GlobalIlluminationQuality": 1, "sg.ReflectionQuality": 1, "r.ScreenPercentage": 75, "sg.AntiAliasingQuality": 2, "sg.ShadowQuality": 1 } },
-				{ "name": "the same without bounced light", "set": { "sg.GlobalIlluminationQuality": 0, "sg.ReflectionQuality": 0, "r.ScreenPercentage": 75, "sg.AntiAliasingQuality": 2, "sg.ShadowQuality": 1 } },
-				{ "name": "the same at 50% of the pixels", "set": { "sg.GlobalIlluminationQuality": 0, "sg.ReflectionQuality": 0, "r.ScreenPercentage": 50, "sg.AntiAliasingQuality": 2, "sg.ShadowQuality": 1 } }
+				{ "name": "fewer rays for soft shadows", "set": { "r.Shadow.Virtual.SMRT.RayCountDirectional": 4, "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional": 2 } },
+				{ "name": "coarser shadows", "set": { "r.Shadow.Virtual.ResolutionLodBiasDirectional": 0.5 } },
+				{ "name": "bounced light renewed less often", "set": { "r.LumenScene.DirectLighting.UpdateFactor": 128, "r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget": 50, "r.Lumen.ScreenProbeGather.ShortRangeAO.HorizonSearch.SliceCount": 1 } },
+				{ "name": "lighter haze light", "set": { "r.Lumen.TranslucencyVolume.GridPixelSize": 128, "r.Lumen.TranslucencyVolume.RadianceCache.GridResolution": 12, "r.Lumen.TranslucencyVolume.RadianceCache.NumProbesToTraceBudget": 30 } },
+				{ "name": "smaller light probes", "set": { "r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution": 8 } },
+				{ "name": "simpler edges in the smoothing", "set": { "r.TSR.RejectionAntiAliasingQuality": 1 } },
+				{ "name": "simpler blend in the smoothing", "set": { "r.TSR.History.UpdateQuality": 2 } },
+				{ "name": "smoothing at 150%", "set": { "r.TSR.History.ScreenPercentage": 150 } },
+				{ "name": "coarser shapes", "set": { "r.Nanite.MaxPixelsPerEdge": 1.5 } },
+				{ "name": "all of these", "set": { "r.Shadow.Virtual.SMRT.RayCountDirectional": 4, "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional": 2, "r.LumenScene.DirectLighting.UpdateFactor": 128, "r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget": 50, "r.Lumen.ScreenProbeGather.ShortRangeAO.HorizonSearch.SliceCount": 1, "r.Lumen.TranslucencyVolume.GridPixelSize": 128, "r.Lumen.TranslucencyVolume.RadianceCache.GridResolution": 12, "r.Lumen.TranslucencyVolume.RadianceCache.NumProbesToTraceBudget": 30, "r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution": 8, "r.TSR.RejectionAntiAliasingQuality": 1, "r.TSR.History.UpdateQuality": 2, "r.TSR.History.ScreenPercentage": 150, "r.Nanite.MaxPixelsPerEdge": 1.5, "r.Shadow.Virtual.ResolutionLodBiasDirectional": 0.5 } },
+				{ "name": "all of these at 75% of the pixels", "set": { "r.Shadow.Virtual.SMRT.RayCountDirectional": 4, "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional": 2, "r.LumenScene.DirectLighting.UpdateFactor": 128, "r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget": 50, "r.Lumen.ScreenProbeGather.ShortRangeAO.HorizonSearch.SliceCount": 1, "r.Lumen.TranslucencyVolume.GridPixelSize": 128, "r.Lumen.TranslucencyVolume.RadianceCache.GridResolution": 12, "r.Lumen.TranslucencyVolume.RadianceCache.NumProbesToTraceBudget": 30, "r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution": 8, "r.TSR.RejectionAntiAliasingQuality": 1, "r.TSR.History.UpdateQuality": 2, "r.TSR.History.ScreenPercentage": 150, "r.Nanite.MaxPixelsPerEdge": 1.5, "r.Shadow.Virtual.ResolutionLodBiasDirectional": 0.5, "r.ScreenPercentage": 75 } }
 			]
 		} }
 	}
