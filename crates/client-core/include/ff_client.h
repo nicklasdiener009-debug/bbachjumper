@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-#define FF_CLIENT_VERSION 6
+#define FF_CLIENT_VERSION 7
 
 typedef struct FfClient FfClient;
 

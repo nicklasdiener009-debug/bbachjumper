@@ -117,7 +117,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
     // Now and then the hour that is really coming.
     let hour = w.raids().next_hour().filter(|_| yes).map_or(amount, |h| h.0);
     let clock = ClockId(rng.below(4) as u16);
-    match rng.below(80) {
+    match rng.below(81) {
         0 => C::Place {
             kind: BuildKind::Machine { id: MachineId(any(rng, c.machines.len())) },
             pos,
@@ -213,6 +213,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         73 => C::Arrange { entity: yes.then_some(entity), order: known.clone() },
         74 => C::Sluice { dam: entity, held: small * 5 },
         75..=78 => C::Gear { act: gear(w, player, rng, (entity, item, pos), amount) },
+        79 => C::Muffle { machine: entity, on: rng.below(2) == 0 },
         _ => match small {
             0 => C::AcceptOrder { market: entity, item },
             1 => C::DeliverOrder { market: entity, item, amount },
@@ -276,7 +277,7 @@ fn gear(w: &World, me: PlayerId, rng: &mut Rng, at: (EntityId, ItemId, Pos), amo
 #[test]
 fn a_stranger_changes_nothing_that_is_not_theirs() {
     let (mut tried, mut sent, mut raids) = (BTreeSet::new(), BTreeSet::new(), 0);
-    for seed in 0..6 {
+    for seed in 0..8 {
         let mut c = easy_content(true);
         let first = c.stages.iter().position(|s| s.order == 1).unwrap();
         c.machines.iter_mut().flat_map(|m| &mut m.tiers).for_each(|t| t.stage = StageId(first as u16));

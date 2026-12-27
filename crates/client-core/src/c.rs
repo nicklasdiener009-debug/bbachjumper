@@ -30,7 +30,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
 
-pub const VERSION: u32 = 6;
+pub const VERSION: u32 = 7;
 const BAD_CALL: i32 = -1;
 /// `FF_TURNS_BACK` and `FF_REMOVER`.
 pub(crate) const TURNS_BACK: i32 = 100;
@@ -1456,7 +1456,7 @@ impl FfClient {
                 // The screens and news tell of dams.
                 Event::Dam { .. } => return,
                 // And what is heard while something is being raised.
-                Event::Raised { .. } => return,
+                Event::Raised { .. } | Event::Heard { .. } => return,
                 // The picture shows what a hound does.
                 Event::Hound { .. } => return,
                 Event::ClockChanged { clock } => (new.what, new.item) = (13, clock.0.into()),

@@ -541,6 +541,9 @@ impl<'a> Maker<'a> {
             let (speed, force) = (self.rng.below(3) as u8 * 15, self.rng.below(3) as u8 * 10);
             return Some(SiteChange::Aid { entity, speed, force });
         }
+        if self.rng.below(25) == 0 {
+            return Some(SiteChange::Muffle { entity, on: self.rng.below(2) == 0 });
+        }
         if self.rng.below(20) == 0 {
             let parts: Vec<(u8, ItemId)> = self.c.parts.iter().map(|p| (p.slot, p.item)).collect();
             let (slot, item) = self.pick(&parts)?;

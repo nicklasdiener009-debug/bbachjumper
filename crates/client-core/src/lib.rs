@@ -970,6 +970,10 @@ impl Client {
                 }
                 Ok(item.map(|i| (i, 1)).into_iter().collect())
             }
+            PlayerCommand::Muffle { machine, on } => {
+                let view = self.machine(machine).ok_or(Refusal::NoSuchThing {})?;
+                (view.muffled != on).then_some(cost).ok_or(Refusal::Invalid {})
+            }
             PlayerCommand::PlacePart { machine, item } => {
                 let view = self.machine(machine).ok_or(Refusal::NoSuchThing {})?;
                 let heart = self.view.content.find_item(HOLLOW_HEART) == Some(item) && !view.on;
@@ -998,6 +1002,32 @@ impl Client {
 
     /// The great fair, plague or siege that is foretold or on, and what still waits of an
     /// earlier one. Their times are ticks as in `moment`.
+    /// The factories of other teams that the player hears: from which way and how strongly.
+    pub fn noises(&self) -> &[ff_protocol::NoiseSeen] {
+        &self.view.noises
+    }
+
+    /// Whether an own machine is muffled, and how loud it is at work, in hundredths. `None` for one that makes no
+    /// noise, and for what is not in sight.
+    pub fn muffling(&self, entity: EntityId) -> Option<(bool, u64)> {
+        self.factory(entity)?.0.muffling(&self.view.content, entity)
+    }
+
+    /// How loud each working machine of the site of `entity` is, in hundredths.
+    pub fn site_noises(&self, entity: EntityId) -> Vec<(EntityId, u64)> {
+        let site = self.view.site_of(entity);
+        let noises = |(f, _): (&Factory, f32)| Some(f.noises(&self.view.content, site?));
+        self.factory(entity).and_then(noises).unwrap_or_default()
+    }
+
+    /// For each own site, how loud each of its working machines is, in hundredths.
+    pub fn own_noises(&self) -> Vec<Vec<(EntityId, u64)>> {
+        let mine = self.view.building.all().filter(|(_, b)| b.team == self.view.team);
+        let sites: BTreeMap<SiteId, EntityId> = mine.map(|(entity, b)| (b.site, entity)).collect();
+        let noises = |(site, any): (SiteId, EntityId)| Some(self.factory(any)?.0.noises(&self.view.content, site));
+        sites.into_iter().filter_map(noises).collect()
+    }
+
     pub fn calls(&self) -> &[CallSeen] {
         &self.view.calls
     }

@@ -307,7 +307,7 @@ mod here {
     use super::*;
     use ff_animals::carts::Phase;
     use ff_base::Pos;
-    use ff_content::{Content, Flow, ItemId, StageId};
+    use ff_content::{Content, Flow, Habit, ItemId, StageId, Stat};
     use ff_terrain::{Map, Pack};
     use std::sync::Arc;
 
@@ -322,6 +322,17 @@ mod here {
         names: &[(&str, u16)],
         more: impl FnOnce(&mut Content),
         land: impl FnOnce(&mut Pack),
+    ) -> (Game, Vec<PlayerId>) {
+        at_war_over(names, more, |c| {
+            let mut pack = Pack::read(&with_a_third_home(c).to_pack()).unwrap();
+            land(&mut pack);
+            Map::new(c, pack).unwrap()
+        })
+    }
+    fn at_war_over(
+        names: &[(&str, u16)],
+        more: impl FnOnce(&mut Content),
+        map: impl FnOnce(&Content) -> Map,
     ) -> (Game, Vec<PlayerId>) {
         let mut c = easy_content(true);
         let plank = c.item(c.find_item("plank").unwrap()).unwrap().value;
@@ -341,10 +352,7 @@ mod here {
             assert!(c.balance.insert(id.into(), value.into()).is_some(), "{id} is not in the balance files");
         }
         more(&mut c);
-        let map = with_a_third_home(&c);
-        let mut pack = Pack::read(&map.to_pack()).unwrap();
-        land(&mut pack);
-        let map = Map::new(&c, pack).unwrap();
+        let map = map(&c);
         let mut w = World::new(Arc::new(c), Arc::new(map), 7).unwrap();
         w.apply(&started(1)).unwrap();
         let me = w.apply(&join("Ada", 0)).unwrap().unwrap();
@@ -419,6 +427,88 @@ mod here {
         let goods = [(g.item("plank"), planks)].into();
         let command = ServerCommand::VisitRaid { raid, name: "Zed".into(), trip, goods };
         act(&mut g.w, &Command::Server { command }).unwrap().unwrap()
+    }
+
+    /// With land that nobody starts on as well, for a second site.
+    fn with_free_land(c: &Content) -> Map {
+        let mut pack = Pack::read(&with_a_third_home(c).to_pack()).unwrap();
+        let mut free = pack.sites[0].clone();
+        (free.x, free.z) = (0, -60_000);
+        pack.sites.push(free);
+        Map::new(c, pack).unwrap()
+    }
+    /// Three teams at war in which a charcoal clamp is very loud.
+    fn at_war_noisy() -> (Game, Vec<PlayerId>) {
+        let loud = |c: &mut Content| {
+            let clamp = c.find_machine("charcoal_clamp").unwrap();
+            c.machines[usize::from(clamp.0)].loudness = 1500;
+            c.machines[usize::from(clamp.0)].power_w = 0;
+            let recipe = c.find_recipe("clamp_charcoal").unwrap();
+            c.recipes[usize::from(recipe.0)].ticks = 40_000;
+            c.balance.insert("noise_every_seconds".into(), 1);
+        };
+        at_war_over(&[("Eve", 1), ("Cid", 2)], loud, with_free_land)
+    }
+    /// The player builds a clamp there and sets it to work.
+    fn noisy_clamp(g: &mut Game, player: PlayerId, x: i32, z: i32) {
+        let me = std::mem::replace(&mut g.me, player);
+        g.walk(x - 6000, z);
+        g.conjure(&["wet_brick", "timber_beam", "oak_log", "clay"]);
+        let entity = g.place("charcoal_clamp", x, z, 0);
+        let recipe = g.recipe("clamp_charcoal");
+        g.act(PlayerCommand::SetRecipe { entity, recipe: Some(recipe) });
+        for (item, amount) in [("oak_log", 30), ("clay", 4)] {
+            let item = g.item(item);
+            g.act(PlayerCommand::Put { entity, item, amount });
+        }
+        g.me = me;
+        seconds(g, 3);
+    }
+
+    #[test]
+    fn the_louder_team_is_matched_first_and_every_team_still_raids_once() {
+        let foes = |loud: bool| {
+            let (mut g, all) = at_war_noisy();
+            if loud {
+                let at = home(&g, 1);
+                noisy_clamp(&mut g, all[1], at.x + 6000, at.z);
+            }
+            begin(&mut g, &all);
+            all.iter().map(|p| g.w.raid_sight(*p).unwrap().foes).collect::<Vec<_>>()
+        };
+        let (quiet, loud) = (foes(false), foes(true));
+        assert!(quiet != loud, "{quiet:?}");
+        for matched in [quiet, loud] {
+            let mut all: Vec<String> = matched.concat();
+            all.sort_unstable();
+            all.dedup();
+            assert_eq!(all.len(), 3, "{matched:?}");
+        }
+    }
+
+    #[test]
+    fn raiders_are_shown_the_way_to_the_loudest_site() {
+        let shown = |loud: bool| {
+            let (mut g, all) = at_war_noisy();
+            let at = home(&g, 0);
+            if loud {
+                noisy_clamp(&mut g, all[0], at.x + 6000, at.z);
+            } else {
+                go(&mut g, all[0], at.x, at.z);
+                g.conjure(&["plank", "peg", "nail"]);
+                g.place("chest", at.x + 6000, at.z, 0);
+            }
+            go(&mut g, all[0], 0, -60_000);
+            g.conjure(&["plank", "peg", "nail"]);
+            g.place("chest", 6000, -60_000, 0);
+            seconds(&mut g, 3);
+            begin(&mut g, &all[..2]);
+            g.w.raid_sight(all[1]).unwrap().attack.unwrap().land
+        };
+        // The new site lies nearer to the other start, but the home is the one that is heard.
+        assert_eq!(shown(false), Some(Pos::new(0, 0, -60_000)));
+        let (g, _) = at_war_noisy();
+        assert_eq!(shown(true), Some(Pos::new(home(&g, 0).x, 0, home(&g, 0).z)));
     }
 
     #[test]
@@ -1263,6 +1353,50 @@ mod here {
         assert_eq!(g.inside(chest, "plank"), 0);
         g.assert_balanced();
         loaded(&g.w, &g.w.sections()).unwrap();
+    }
+
+    #[test]
+    fn what_a_piece_learned_drilling_makes_the_drill_bite_harder() {
+        // the steps until the wall is broken, and what is left in the chest after seven seconds at it, of the eight that it takes
+        let drilled = |more: i32| {
+            let (mut g, all) = at_war_with(&[("Eve", 1)], |c| {
+                let level = &mut c.gear.habits.get_mut(&Habit::Drilling).unwrap()[0];
+                level.at = 1;
+                level.gives.stats[Stat::Drill as usize] = more;
+            });
+            let eve = all[1];
+            g.me = eve;
+            g.conjure(&["arm_drill", "riveted_shirt"]);
+            g.act(PlayerCommand::Equip { gear: GearCode([0, 0, 2, 0, 0]) });
+            let head = Some(g.item("arm_drill"));
+            g.act(PlayerCommand::Gear { act: GearAct::Arm { act: ArmAct::Head { head } } });
+            g.me = all[0];
+            g.conjure(&["plank", "peg", "nail"]);
+            let a = home(&g, 0);
+            let chest = g.place("chest", a.x - 3000, a.z, 0);
+            g.conjure(&["plank"]);
+            g.act(PlayerCommand::Put { entity: chest, item: g.item("plank"), amount: 10 });
+            let wall = g.place("timber_wall", a.x, a.z + 5000, 0);
+            let drill = |entity| PlayerCommand::Gear { act: GearAct::Arm { act: ArmAct::Drill { entity } } };
+            begin(&mut g, &all);
+            go(&mut g, eve, a.x, a.z + 7000);
+            g.try_as(eve, drill(wall)).unwrap();
+            let mut steps = 0;
+            while !g.w.raids().is_broken(wall) {
+                assert!(steps < 3000, "the drill never gets through");
+                g.run(1);
+                steps += 1;
+            }
+            seconds(&mut g, 60);
+            go(&mut g, eve, a.x, a.z + 2500);
+            go(&mut g, eve, a.x - 3000, a.z + 2500);
+            g.try_as(eve, drill(chest)).unwrap();
+            seconds(&mut g, 7);
+            (steps, g.inside(chest, "plank"))
+        };
+        let (plain, learned) = (drilled(0), drilled(100));
+        assert!(learned.0 < plain.0, "the wall: {learned:?} against {plain:?}");
+        assert_eq!((plain.1, learned.1), (10, 0), "the chest");
     }
 
     #[test]

@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use ff_api::*;
 use ff_base::{Pos, STEPS_PER_SECOND};
-use ff_content::Habit;
+use ff_content::{Content, Habit, Stat};
 
 fn arm(act: ArmAct) -> PlayerCommand {
     PlayerCommand::Gear { act: GearAct::Arm { act } }
@@ -13,7 +13,25 @@ fn arm(act: ArmAct) -> PlayerCommand {
 
 /// Ada wears the arm with this head, Bo of the same team looks on.
 fn armed(head: &str) -> (Game, PlayerId) {
-    let mut g = Game::new(easy_content(true));
+    armed_in(easy_content(true), head)
+}
+
+/// Content in which one use teaches a piece the habit, and that gives this much.
+fn quick_habit(habit: Habit, stat: Stat, more: i32) -> Content {
+    let mut c = easy_content(true);
+    let level = &mut c.gear.habits.get_mut(&habit).unwrap()[0];
+    level.at = 1;
+    level.gives.stats[stat as usize] = more;
+    c
+}
+
+fn put_shirt_on(g: &mut Game) {
+    g.conjure(&["riveted_shirt"]);
+    g.act(PlayerCommand::Equip { gear: GearCode([0, 0, 2, 0, 0]) });
+}
+
+fn armed_in(content: Content, head: &str) -> (Game, PlayerId) {
+    let mut g = Game::new(content);
     let bo = g.join("Bo", 0);
     g.conjure(&[head]);
     let item = g.item(head);
@@ -117,14 +135,20 @@ fn the_claw_carries_a_chest_home_and_nothing_is_lost() {
     let free = walked(&mut g);
     g.walk(start.x, start.z);
 
+    let stood_at = Pos::new(start.x, g.pos().y, start.z + 3500);
     let take = arm(ArmAct::Claw { entity: chest });
     g.act(take.clone());
     assert!(g.w.building().get(chest).is_none(), "taken down");
     assert_eq!(g.try_as(bo, take), Err(Refusal::NotPossibleHere {}), "Bo has no arm");
-    let (does, _, goods) = g.w.arm_shown(g.me);
+    let (does, at, goods) = g.w.arm_shown(g.me);
     assert_eq!((does, goods), (1, Some(g.item("nail"))));
+    assert!(at.distance(stood_at) < 1500, "it reaches to where the chest stood: {at:?}");
     g.assert_balanced();
     saved(&mut g);
+    let (does, at, _) = g.w.arm_shown(g.me);
+    assert_eq!(does, 2);
+    let away = at.distance(g.pos());
+    assert!((1..1000).contains(&away), "it holds the chest behind its owner: {away}");
     assert!(walked(&mut g) < free * 4 / 5, "slower with a chest");
     let mut again = loaded(&g.w, &g.w.sections()).unwrap();
     assert!(again.sections() == g.w.sections());
@@ -186,4 +210,43 @@ fn a_second_head_changes_only_for_those_with_two_heads() {
     assert_eq!(g.attempt(arm(ArmAct::Head { head: None })), Err(Refusal::Busy {}), "armed");
     g.assert_balanced();
     saved(&mut g);
+}
+
+#[test]
+fn what_a_piece_learned_climbing_lets_the_hook_reach_farther() {
+    let (mut g, _) = armed_in(quick_habit(Habit::Climbing, Stat::Climb, 50), "arm_hook");
+    put_shirt_on(&mut g);
+    let start = g.pos();
+    let far = Pos::new(start.x, start.y, start.z - 16_000);
+    assert_eq!(g.attempt(arm(ArmAct::Hook { at: far })), Err(Refusal::TooFar {}));
+    g.act(arm(ArmAct::Hook { at: Pos::new(start.x, start.y, start.z - 1000) }));
+    g.run(2 * STEPS_PER_SECOND as u32);
+    let far = Pos::new(start.x, g.pos().y, g.pos().z - 16_000);
+    assert_eq!(g.attempt(arm(ArmAct::Hook { at: far })), Ok(()));
+}
+
+#[test]
+fn what_a_piece_learned_hauling_makes_the_load_lighter() {
+    // the same shirt, whose habit gives so much
+    let carried = |more: i32| {
+        let (mut g, _) = armed_in(quick_habit(Habit::Hauling, Stat::Haul, more), "arm_claw");
+        put_shirt_on(&mut g);
+        let start = g.pos();
+        g.conjure(&["plank", "peg"]);
+        let chest = g.place("chest", start.x, start.z + 3500, 0);
+        g.act(arm(ArmAct::Claw { entity: chest }));
+        g.run(60);
+        let from = g.pos();
+        g.act(PlayerCommand::Move {
+            right: Axis::new(-127),
+            forward: Axis::default(),
+            turn: 0,
+            jump: false,
+            sprint: false,
+        });
+        g.run(60);
+        from.distance(g.pos())
+    };
+    let (plain, learned) = (carried(0), carried(100));
+    assert!(learned > plain * 105 / 100, "{learned} against {plain}");
 }

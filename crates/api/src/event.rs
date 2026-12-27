@@ -160,6 +160,8 @@ wire_enum! {
         /// About a Mill Dam: to its team, and to a team it takes water from or that breaks it. `owner` is whose
         /// it is.
         115 Dam { dam: EntityId, owner: TeamId, sign: DamSign },
+        /// To a team: one of its factories is heard further than ever before, `level` times `noise_hint_metres`.
+        116 Heard { level: u8, metres: u16 },
         /// To a team: how the raising of something goes on. `pos` is the middle of its floor.
         108 Raised { entity: EntityId, pos: Pos, sign: RaiseSign },
         /// To a team: a clockwork hound of theirs.

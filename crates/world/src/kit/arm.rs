@@ -11,7 +11,7 @@ use ff_api::{ArmAct, ArmSign, Audience, BuildKind, EntityId, Event, GearSign, Pl
 use ff_api::{CARRIED_MATES, PILES};
 use ff_base::{cos, sin, wire_struct, Pos, STEPS_PER_SECOND, UNIT};
 use ff_building::Shape;
-use ff_content::{Ability, Habit, ItemId, MachineId, When};
+use ff_content::{Ability, Habit, ItemId, MachineId, Stat, When};
 
 /// The goods that are heads of the arm.
 pub const ARM_HEADS: [&str; 3] = ["arm_hook", "arm_claw", "arm_drill"];
@@ -145,6 +145,13 @@ impl World {
 
     fn in_deep_water(&self, pos: Pos) -> bool {
         self.map.water(pos.x, pos.z).is_some_and(|w| w > pos.y.saturating_add(WADING_MM))
+    }
+
+    /// What gear says about the arm, in percent of the usual: `Climb` for how far the hook reaches, `Haul` for how
+    /// much of a load is not felt, `Drill` for how hard the drill bites.
+    fn arm_pct(&self, id: PlayerId, stat: Stat) -> u64 {
+        let more = self.fights.sum(id).map_or(0, |s| i64::from(s.stats[stat as usize]));
+        (100 + more).max(10) as u64
     }
 
     fn arm_spend(&mut self, id: PlayerId, turns: u64) {
@@ -287,7 +294,7 @@ impl World {
     fn arm_hook(&mut self, who: Who, arm: &Arm, at: Pos) -> Result<(), Refusal> {
         let turns = self.number("arm_hook_turns", 2);
         self.arm_ready(who, arm, "arm_hook", turns)?;
-        let reach = self.number("arm_hook_reach_mm", 0);
+        let reach = self.number("arm_hook_reach_mm", 0) * self.arm_pct(who.id, Stat::Climb) / 100;
         if who.pos.distance(at) > reach {
             return Err(Refusal::TooFar {});
         }
@@ -537,7 +544,7 @@ impl World {
         let through = match built.shape {
             Shape::Block { kind: BuildKind::Structure { .. }, .. } if !self.building.is_broken(entity) => steps,
             Shape::Block { kind: BuildKind::Machine { id }, .. } if Some(id) == chest => {
-                self.number("arm_drill_chest_seconds", 8) * STEPS_PER_SECOND
+                self.number("arm_drill_chest_seconds", 8) * STEPS_PER_SECOND * 100 / self.arm_pct(who.id, Stat::Drill)
             }
             _ => return Err(Refusal::NotPossibleHere {}),
         };
@@ -571,7 +578,8 @@ impl World {
             if self.step < next {
                 return true;
             }
-            if full || self.strike_wall_with(who, entity, self.number("arm_drill_pct", 100)).is_err() {
+            let pct = self.number("arm_drill_pct", 100) * self.arm_pct(who.id, Stat::Drill) / 100;
+            if full || self.strike_wall_with(who, entity, pct).is_err() {
                 return false;
             }
             self.arm_spend(who.id, turns);
@@ -627,7 +635,8 @@ impl World {
     pub(crate) fn claw_walk_pct(&self, id: PlayerId) -> u32 {
         let holds = self.fights.kit(id).is_some_and(|k| k.arm.holds.is_some());
         if holds {
-            self.number("arm_claw_walk_pct", 100) as u32
+            let slowed = 100u64.saturating_sub(self.number("arm_claw_walk_pct", 100));
+            (100 - slowed * 100 / self.arm_pct(id, Stat::Haul).max(100)) as u32
         } else {
             100
         }
@@ -682,7 +691,6 @@ impl World {
     /// what the claw carries.
     pub fn arm_shown(&self, id: PlayerId) -> (u8, Pos, Option<ItemId>) {
         let Some(arm) = self.fights.kit(id).map(|k| &k.arm) else { return Default::default() };
-        let pos = self.players.get(id).map_or(arm.at, |p| p.pos);
         let goods = match arm.holds {
             Some(_) if arm.chest.is_some() => arm.load.first().map(|(i, _)| *i),
             Some(e) => match self.parcels.get(&e) {
@@ -691,14 +699,20 @@ impl World {
             },
             None => None,
         };
-        let held = arm.holds.map(|e| self.held_at(id, e).unwrap_or(pos));
-        let at = arm.hook.or(held).unwrap_or(arm.at);
         let does = match () {
             () if self.step < arm.out => 1,
             () if self.step < arm.back => 3,
             () if arm.busy() => 2,
             () => 0,
         };
+        // A carried chest is in the arm and has no place of its own: the arm reaches to where it stood, then holds it
+        // where every carried thing hangs.
+        let held = arm.holds.map(|e| match self.players.get(id) {
+            Some(p) if arm.chest.is_none() => self.held_at(id, e).unwrap_or(p.pos),
+            Some(p) if does == 2 => self.behind(Who { id, team: p.team, pos: p.pos }),
+            _ => arm.at,
+        });
+        let at = arm.hook.or(held).unwrap_or(arm.at);
         (does, if does == 0 { Pos::default() } else { at }, goods)
     }
 }

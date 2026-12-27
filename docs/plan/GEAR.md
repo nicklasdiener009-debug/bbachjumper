@@ -120,7 +120,7 @@ and needs no draw; unwound it is a poor club. Unwound pieces weigh as much and g
 
 **Tool arm (`ArmAct`).** On the back, one head: *Hook* pulls its owner to a place within reach that is no enemy's wall in peace, *Claw* carries one
 parcel, chest with goods, sack or fallen mate and slows its owner, *Drill* breaks a door, wall or chest in a raid at
-`arm_drill_*` a second, loud. Never in water, never two things at once. The arm uses turns of its own spring for each.
+`arm_drill_*` a second, loud. What gear learned counts: `climb` lets the hook reach farther, `haul` eases the claw's load, `drill` bites harder and is through a chest sooner. Never in water, never two things at once. The arm uses turns of its own spring for each.
 
 **Brews (`BrewAct`).** A *Blending Vat* mixes a page of the team's book: base (smoke, glue, oil, powder), up to two reagents, a fuse,
 a flask. Same traits and reactions as gear, scope `piece`: `greasy + sparking` burns, `sticky + cold` freezes, `ringing + hollow` is a
@@ -131,7 +131,7 @@ on everybody in them, mates too. No flask takes more than a quarter of a life al
 
 | What | Number |
 |---|---|
-| Protocol | 196 |
+| Protocol | 202 |
 | Command `Gear {act}` | 99 |
 | Event `Gear {by, pos, sign}` | 118 |
 | Messages `GearNews`, `GearSight` | 70, 71 |

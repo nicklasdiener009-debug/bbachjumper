@@ -120,6 +120,7 @@ pub enum Plan {
     Grade(u32, Grade, Box<What>),
     Aid(u32, Aid, Box<What>),
     Water(u32, u8),
+    Muffle(u32, bool, Box<What>),
     Craft(u32, Option<Guild>, Box<What>),
     Pin(u32),
     Online(TeamId, bool),
@@ -722,6 +723,7 @@ impl Site {
                                     &node.parts,
                                     node.guild,
                                     node.aid,
+                                    node.muffled,
                                     node.bed.as_deref(),
                                     self.floor.clock.now,
                                 );
@@ -816,6 +818,22 @@ impl Site {
                     w.drop_free_run(self.floor.clock.now);
                 }
                 Ok(Plan::Craft(n, *guild, Box::new(new.what)))
+            }
+            SiteChange::Muffle { entity, on } => {
+                let n = self.node(*entity)?;
+                let node = &self.nodes[n];
+                let (What::Works(_) | What::Engine(_), Kind::Machine(_)) = (&node.what, node.kind) else {
+                    return Err(Refusal::NotPossibleHere {});
+                };
+                if self.machine_at(content, n)?.loudness == 0 {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if node.muffled == *on {
+                    return Err(Refusal::Invalid {});
+                }
+                let mut new = Node { muffled: *on, ..node.clone() };
+                new.fit(content, self.floor.clock.now);
+                Ok(Plan::Muffle(n, *on, Box::new(new.what)))
             }
             SiteChange::Aid { entity, speed, force } => {
                 let n = self.node(*entity)?;
@@ -1044,6 +1062,8 @@ impl Site {
         }
         let mut node =
             Node { kind: Kind::Machine(id), grade: Grade::default(), what: What::Works(works), ..old.clone() };
+        // The wool is cut for the old one.
+        node.muffled = false;
         for (slot, item) in node.parts.iter_mut().enumerate() {
             let stays = item.and_then(|i| content.part(i)).is_some_and(|p| fits(p, slot, id) == Some(0));
             if !stays {
@@ -1238,6 +1258,12 @@ impl Site {
                 self.floor.clock.call(n, next);
                 vec![]
             }
+            Plan::Muffle(n, on, what) => {
+                (self.nodes[n].muffled, self.nodes[n].what) = (on, *what);
+                self.repace(n);
+                self.floor.clock.call(n, next);
+                vec![]
+            }
             Plan::Grade(n, grade, what) => {
                 (self.nodes[n].grade, self.nodes[n].what) = (grade, *what);
                 self.repace(n);
@@ -1390,6 +1416,7 @@ pub fn new_node(content: &Content, entity: EntityId, kind: Kind, team: TeamId, w
     Node {
         aid: Aid::default(),
         water: 100,
+        muffled: false,
         bed: fields::is_bed(content, kind).then(Box::default),
         beside: vec![],
         grade: Grade::default(),
