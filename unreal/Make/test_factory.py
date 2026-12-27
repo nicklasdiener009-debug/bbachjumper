@@ -416,6 +416,10 @@ class StandIns(unittest.TestCase):
             back = {name: {"at": [(-n, u, -e) for n, u, e in m["at"]]} for name, m in level.items()}
             self.assertIsNotNone(standin.outside(self.data, "timber_stairs", back))
 
+    def test_a_guard_post_stays_under_the_ankles(self):
+        for level in self.pieces["clockwork_guard"][0]:
+            self.assertLess(max(y for m in level.values() for _, y, _ in m["at"]), 0.1)
+
     def test_far_levels_are_light(self):
         for name, (levels, _) in self.pieces.items():
             counts = [sum(len(m["index"]) for m in level.values()) // 3 for level in levels]

@@ -273,6 +273,22 @@ def chimneys(p, one, level):
             p.box("stone", (x - 0.3, top * 0.4, z - 0.3), (x + 0.3, top, z + 0.3))
 
 
+def post(size, level):
+    """Where a clockwork guard stands: a flat stone with a bronze rim. The guard itself is drawn with the people, so
+    nothing here may rise past its ankles."""
+    p, sides = Piece(), (16, 12, 8, 8)[level]
+    half = min(size[0], size[2]) / 2
+    p.turned("stone", [ring(0, 0, 0, half, sides), ring(0, 0.03, 0, half - 0.02, sides)], 0.8)
+    if level < 3:
+        p.turned("bronze", [ring(0, 0.03, 0, half - 0.07, sides), ring(0, 0.045, 0, half - 0.09, sides)])
+        p.turned("stone", [ring(0, 0.045, 0, half - 0.15, sides), ring(0, 0.05, 0, half - 0.16, sides)], 0.65)
+    if level < 2:
+        # Iron studs like the hours of a dial: the guard is a work of clockwork.
+        for x, y, z in ring(0, 0, 0, half - 0.115, 12):
+            p.box("iron", (x - 0.025, 0.045, z - 0.025), (x + 0.025, 0.065, z + 0.025))
+    return p
+
+
 def machine(one, level):
     size, ports = metres(one["size_cm"]), one["ports"]
     w, h, d = size
@@ -282,6 +298,8 @@ def machine(one, level):
         return yard(size, ports, level)
     if one["id"] in NEW:
         return newcomer(one, level)
+    if one["id"] == "clockwork_guard":
+        return post(size, level)
     if h <= 4.0:
         return coffer(size, ports, level)
     # A workshop on the ground takes at least 5 m up to the top of its openings.
