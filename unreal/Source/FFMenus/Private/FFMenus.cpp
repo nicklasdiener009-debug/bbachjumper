@@ -562,6 +562,12 @@ void AFFMenus::Hear(const FString& News)
 		OnSound.Broadcast(Sound);
 		return;
 	}
+	int32 Slot = INDEX_NONE;
+	if (Said->TryGetNumberField(TEXT("slot"), Slot))
+	{
+		OnSlot.Broadcast(Slot, Said->GetStringField(TEXT("kind")), Said->GetStringField(TEXT("id")));
+		return;
+	}
 	bool bLeave = false;
 	if (Said->TryGetBoolField(TEXT("leave"), bLeave) && bLeave)
 	{

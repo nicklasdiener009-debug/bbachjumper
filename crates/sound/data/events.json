@@ -507,11 +507,13 @@
     "Open": "menu_open",
     "Refused": "menu_no",
     "Report": "menu_over",
-    "Want": {"silent": "heard as Want.*"}
+    "Want": {"silent": "heard as Want.*"},
+    "Quick": {"silent": "heard as Want.Slot"}
   },
   "Want": {
     "Act": "menu_press",
     "Hold": "menu_press",
+    "Slot": "menu_press",
     "Set": "menu_press",
     "Keys": "menu_press",
     "UsualKeys": "menu_press",

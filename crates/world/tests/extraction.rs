@@ -19,6 +19,13 @@ use std::sync::Arc;
 
 const GRID: i32 = 500;
 
+/// About as steep as nobody walks on, whichever way they go: along a bank, too.
+fn steep(map: &Map, x: i32, z: i32) -> bool {
+    let along_x = i64::from(map.height(x + 100, z) - map.height(x - 100, z));
+    let along_z = i64::from(map.height(x, z + 100) - map.height(x, z - 100));
+    along_x.pow(2) + along_z.pow(2) > 180 * 180
+}
+
 /// Can a body stand on the middle of this square of half a metre?
 fn open(map: &Map, c: i32, r: i32) -> bool {
     let (x, z) = (c * GRID, r * GRID);
@@ -26,7 +33,7 @@ fn open(map: &Map, c: i32, r: i32) -> bool {
     let body = Box3 { low: Pos::new(x - 350, height + 500, z - 350), high: Pos::new(x + 350, height + 1800, z + 350) };
     let mut free = map.inside(x, z) && map.land().water(x, z).is_none_or(|w| w - height <= 1000);
     map.solids(&body, &mut |b| free &= !body.overlaps(b));
-    free
+    free && !steep(map, x, z)
 }
 
 /// The squares to walk over from a place to the nearest that will do, by the fewest steps.

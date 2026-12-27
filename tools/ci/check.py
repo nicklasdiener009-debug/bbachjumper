@@ -517,6 +517,8 @@ AFFECTS = (
     (r"unreal/(?!Data/)", ("tools",)),   # its C++ is compiled by hand before merging
     (r"world/", ("tools",)),
 )
+# What the whole game on the real map depends on. Machines of their own in checks.yml play it.
+REAL_GAME = r"(crates|content|world|docs/plan/world-art/map|\.github)/|Cargo\.|rust-toolchain|tools/ci/check\.py$"
 
 
 def affected(paths):
@@ -543,13 +545,15 @@ def main(names):
     # As on GitHub (checks.yml): no debugger here, so builds are faster and smaller.
     os.environ.setdefault("CARGO_PROFILE_DEV_DEBUG", "0")
     os.environ.setdefault("CARGO_INCREMENTAL", "0")
-    wanted = list(STEPS)
+    wanted, game = list(STEPS), True
     if "--since" in names:
         at = names.index("--since")
-        wanted = affected(changed_since(names[at + 1]))
+        changed = changed_since(names[at + 1])
+        wanted, game = affected(changed), any(re.match(REAL_GAME, path) for path in changed)
         names = names[:at] + names[at + 2:]
     if names == ["--plan"]:   # for GitHub: the machines that have something to do
         print("machines=" + json.dumps([m for m, steps in MACHINES.items() if set(steps) & set(wanted)]))
+        print("game=" + json.dumps(game))
         return False
     if names[:1] == ["--machine"]:
         names = [step for machine in names[1:] for step in MACHINES[machine]]

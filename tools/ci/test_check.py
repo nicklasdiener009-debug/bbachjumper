@@ -134,7 +134,7 @@ class Checks(unittest.TestCase):
         self.assertIn("machine: ${{ fromJSON(needs.plan.outputs.machines) }}\n", text)
         self.assertIn("check.py --machine ${{ matrix.machine }} $SINCE\n", text)
         asked = text.split("\n  fast:\n")[1]
-        for part in ("name: fast checks", "needs: [plan, machine]", "if: always()", '= "success success"'):
+        for part in ("name: fast checks", "needs: [plan, machine, map, game]", "if: always()", '= "success success $GAME $GAME"'):
             self.assertIn(part, asked)
         nightly = (check.ROOT / ".github/workflows/nightly.yml").read_text("utf-8")
         self.assertIn("uses: ./.github/workflows/checks.yml\n", nightly)
@@ -156,6 +156,17 @@ class Checks(unittest.TestCase):
         for path in ("crates/base/src/lib.rs", "content/data/a.json", "tools/ci/check.py", ".github/workflows/checks.yml",
                      "Cargo.lock", "assets/assets.json", "unreal/Data/factory.json", "a new place/x", "tools/bots/README.md"):
             self.assertEqual(check.affected(["README.md", path]), list(check.STEPS), path)
+
+    def test_what_the_real_game_depends_on(self):
+        def planned(*paths):
+            with mock.patch.object(check, "changed_since", lambda _: paths), mock.patch("builtins.print") as said:
+                check.main(["--plan", "--since", "main"])
+            return said.call_args_list[-1].args[0]
+        for path in ("crates/world/src/lib.rs", "content/data/recipes/a.json", "world/build_map.py", "world/map.json",
+                     "docs/plan/world-art/map/tools/mapgen.py", "Cargo.lock", ".github/workflows/checks.yml"):
+            self.assertEqual(planned("README.md", path), "game=true", path)
+        for path in ("docs/a.md", "unreal/Source/a.cpp", "assets/source/a.py", "client/a.rs"):
+            self.assertEqual(planned(path), "game=false", path)
 
     def test_no_rust_reads_a_file_that_counts_as_harmless(self):
         for folder in ("crates", "client", "tools"):

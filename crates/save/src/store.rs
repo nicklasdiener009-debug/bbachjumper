@@ -846,8 +846,11 @@ pub(crate) fn recover_on<S: State, E: Display>(
     // A `.tmp` counts, too: perhaps it can't be deleted.
     let used = [&saves, &logs, &numbers(&files, new_name), &older.iter().map(|o| o.1).collect()];
     let next = used.iter().filter_map(|n| n.last()).max().map_or(1, |n| n + 1);
-    let epoch = epoch::raise(&*disk, false)?;
-    let up_to = how.up_to.map(|step| step - step % STEPS_PER_TICK);
+    let up_to = match how.up_to {
+        None if how.only_that_save => return Err(Error::NoGoodSave { refused: vec![] }),
+        Some(step) if !how.only_that_save => Some(step - step % STEPS_PER_TICK),
+        target => target,
+    };
 
     let (mut refused, mut unusable) = (Vec::new(), BTreeSet::new());
     let (order, later_saves) = match up_to {
@@ -885,6 +888,7 @@ pub(crate) fn recover_on<S: State, E: Display>(
     }
     let Some((save, head, mut state, is_older)) = loaded else { return Err(Error::NoGoodSave { refused }) };
 
+    let epoch = epoch::raise(&*disk, false)?;
     let mut run = Replay::new(&head);
     let (mut reports, mut dropped) = (Vec::new(), Vec::new());
     // When going back: nothing after this is carried out. The logs that followed an older save
