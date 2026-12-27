@@ -47,6 +47,17 @@ def every():
         flames = [(n / p["flames"], 0.0) for n in range(p["flames"])]
         embers = [((n + 0.5) / p["embers"], 1.0) for n in range(p["embers"])]
         out[name] = [squares(flames + embers, reach), squares(flames, reach), squares(flames[:2], reach)]
+    for name, p in looks.CLOUDS.items():
+        reach = (p["mouth"] * 1.3 + p["large"]) / 100 + looks.STRONG_WIND * 0.5
+        high = (p["rise"] * 1.4 + p["large"] * 1.5) / 100
+        out[name] = [squares(looks.copies(p["count"], level), (reach, p["large"] / 100, high)) for level in range(LEVELS)]
+    for name, p in looks.BLAZES.items():
+        reach = (p["mouth"] + p["wide"]) / 100 + looks.STRONG_WIND * 0.5
+        flames = [(n / p["flames"], 0.0) for n in range(p["flames"])]
+        embers = [((n + 0.5) / p["embers"], 1.0) for n in range(p["embers"])]
+        out[name] = [squares(flames + embers, (reach, 0.2, p["high"] * 2.5 / 100)),
+                     squares(flames, (reach, 0.2, p["high"] * 2.5 / 100)),
+                     squares(flames[::3], (reach, 0.2, p["high"] * 2.5 / 100))]
     for name, p in looks.SPARKS.items():
         out[name] = [squares(looks.copies(p["count"], level), (2.0, 2.0, 1.5)) for level in range(LEVELS)]
     for name, (some, others) in {"rain": ("streaks", "rings"), "leaves": ("leaves", "specks")}.items():

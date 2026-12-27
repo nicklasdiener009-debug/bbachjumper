@@ -281,3 +281,9 @@ after three hours. Only sheep that are led are walked step by step. One that is 
 there after five minutes. They keep to the same places by day and night.
 
 **2026-12-27, stone of the mountains.** Seen in the game, the rock looked like rows of scales, and the far range like masonry: its broken faces lay flat and were round. They now stand higher than wide and are nearly plane, in three sizes, and the same relief covers 103 m from afar and is bent in long waves so that it doesn't repeat before the eye. The bend must stay gentle (bend times 2 pi times 103 m over the length of its wave below about a third), or the stone looks like marble. The rock of the Iron Hills is a rusty grey instead of brown earth. The shape of the mountains is unchanged, so the map is the same.
+**2026-12-27, the world's hour.** The one team that is furthest with the great clock may turn it, standing at its
+house: an early night, or a storm of ten minutes. It comes over everybody, itself included. A bell rings for all two
+minutes before, so nobody is caught unawares, and the clock rests for two days of the game after it, whoever leads
+then. At night the sun runs there in forty seconds and the days go on from it, so nothing jumps. Between equals nobody
+leads, and a team alone in its world does after its first stage. Everything that asks for night, rain or wind (strays,
+falling trees and rocks, fire, geese) goes by the turned sky. Expeditions have their own.

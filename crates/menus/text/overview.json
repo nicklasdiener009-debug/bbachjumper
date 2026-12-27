@@ -1,4 +1,8 @@
 {
+	"overview.none": "What runs, what is short and what stands still in your team's factory will be listed here.",
+	"overview.how.1": "Put a machine down from the build menu.",
+	"overview.how.2": "Give it a recipe, and bring it goods by hand or by belt.",
+	"overview.how.3": "It is counted here at once, also when it is out of sight.",
 	"overview.title": "Our factory",
 	"overview.asking": "Looking through the factory…",
 	"overview.running": "{working} of {all} machines are running",

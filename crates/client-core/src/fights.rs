@@ -4,7 +4,7 @@ use crate::walker::{fade, Around, Walker};
 use ff_api::{PlayerId, TeamId};
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::Building;
-use ff_combat::{reached, Contact, Field, Fighter, Gear, Ghost, Input, Kind, Pairs, Rules, SWING, WIND};
+use ff_combat::{reached, Contact, Field, Fighter, Gear, Ghost, Input, Kind, Pairs, Rules, Tuned, SWING, WIND};
 use ff_content::Content;
 use ff_protocol::{Blade, OwnFighter, Swing, SwordDoing, PARTS};
 use ff_terrain::Cleared;
@@ -309,7 +309,15 @@ impl Fights {
 
     /// The server's word on what the own player fights with and wears.
     pub fn wear(&mut self, gear: ff_api::GearCode) {
-        self.gear = Gear::from_code(gear).unwrap_or_default();
+        self.gear = Gear { tuned: self.gear.tuned, ..Gear::from_code(gear).unwrap_or_default() };
+        if let Some(own) = &mut self.own {
+            (own.now.gear, own.before.gear) = (self.gear, self.gear);
+        }
+    }
+
+    /// What the own gear adds to the numbers, as the server worked it out.
+    pub fn tune(&mut self, tuned: Tuned) {
+        self.gear.tuned = tuned;
         if let Some(own) = &mut self.own {
             (own.now.gear, own.before.gear) = (self.gear, self.gear);
         }

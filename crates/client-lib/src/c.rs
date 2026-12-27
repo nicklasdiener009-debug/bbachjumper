@@ -8,7 +8,7 @@ use crate::draw::Drawing;
 use crate::host::Host;
 use crate::real::{Known, Real};
 use crate::sound::{Hears, Listening};
-use crate::weather::{weather, FfWeather};
+use crate::weather::{turned, weather, FfWeather};
 use crate::Lobby;
 use ff_api::EntityId;
 use ff_client_core::c::{
@@ -744,7 +744,7 @@ pub unsafe extern "C" fn ff_weather(client: *mut FfClient, held: *const c_char, 
     let made = unsafe {
         with(client, None, |c| {
             let tick = c.client.moment().0;
-            weather(tick, c.client.content().season_look(tick), held).ok()
+            weather(tick, c.client.content().season_look(tick), turned(&c.client), held).ok()
         })
     };
     made.map_or(BAD_CALL, |w| {

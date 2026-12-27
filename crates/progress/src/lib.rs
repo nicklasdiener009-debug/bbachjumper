@@ -94,6 +94,15 @@ impl Progress {
         }
     }
 
+    /// The one team that is furthest with the great clock. None before a first stage, and between equals.
+    pub fn leader(&self, content: &Content) -> Option<TeamId> {
+        let work = |(&team, p): (&TeamId, &TeamProgress)| (p.delivered_work(content), team);
+        let mut all: Vec<_> = self.teams.iter().map(work).collect();
+        all.sort_unstable();
+        let (first, team) = all.pop()?;
+        (first.0 > 0 && all.last().is_none_or(|next| next.0 < first)).then_some(team)
+    }
+
     pub fn team(&self, team: TeamId) -> Option<&TeamProgress> {
         self.teams.get(&team)
     }

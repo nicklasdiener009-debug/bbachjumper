@@ -337,7 +337,9 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         ),
         (Gear { gear: GearCode([1, 2, 3, 0, 0]) }, Reliable, vec![33, 1, 2, 3, 0]),
         (
-            Pieces { list: vec![Piece { item: ItemId(3), maker: TeamId(2), left: 30, parts: 9 }] },
+            Pieces {
+                list: vec![Piece { item: ItemId(3), maker: TeamId(2), left: 30, parts: 9, works: Default::default() }],
+            },
             Reliable,
             vec![43, 1, 3, 2, 158, 36],
         ),
@@ -572,6 +574,11 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         ),
         (Burnt { list: vec![crate::BurntSeen { x: 1, z: -1, left: 20 }] }, Reliable, vec![76, 1, 2, 1, 20]),
         (
+            Hour { hour: crate::HourSeen { ahead: 1, run: 2, from: 3, storm: 200, leads: true, rests: false } },
+            Reliable,
+            vec![77, 1, 2, 3, 200, 1, 1, 0],
+        ),
+        (
             Outlines {
                 list: vec![OutlineSeen {
                     entity: EntityId(7),
@@ -659,6 +666,12 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             Lossy,
             vec![60, 4, 1, 0, 2, 1, 97, 1, 9],
         ),
+        (
+            GearNews { news: crate::GearNews::Kit { on: vec![(4, 7)], now: 3, tuned: Default::default() } },
+            Reliable,
+            vec![70, 1, 1, 4, 7, 3, 0],
+        ),
+        (GearSight { sight: crate::GearSight::Clouds { list: vec![] } }, Reliable, vec![71, 2, 0]),
     ]
 }
 

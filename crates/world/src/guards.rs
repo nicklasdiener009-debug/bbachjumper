@@ -345,7 +345,9 @@ impl World {
                     () if fast => walks,
                     () => 0,
                 };
-                let seen = if p.input.crouch { creeps } else { 100 };
+                let hushed = 100 - u64::from(self.hush_pct(id));
+                let noise = noise * hushed / 100;
+                let seen = if p.input.crouch { creeps } else { 100 } * hushed / 100;
                 Inside { id, pos: p.pos, noise, seen, danger: self.danger(id).into() }
             })
             .collect()
@@ -421,6 +423,7 @@ impl World {
                 && away <= far
                 && (mine || ahead || away <= FEEL_MM * p.seen / 100)
                 && !enough(p)
+                && (away <= FEEL_MM || !self.in_smoke(p.pos))
                 && self.sees(g.pos, p.pos)
         };
         // the nearest, but not all after the same one, and nobody changes their mind for a step or two

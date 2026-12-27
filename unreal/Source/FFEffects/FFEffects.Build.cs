@@ -1,6 +1,6 @@
 using UnrealBuildTool;
 
-/// Rain, leaves and the light on smoke. Which machine smokes is in FFFactory.
+/// Rain, leaves, the clouds of flasks and the light on smoke. Which machine smokes is in FFFactory.
 public class FFEffects : ModuleRules
 {
 	public FFEffects(ReadOnlyTargetRules Target) : base(Target)

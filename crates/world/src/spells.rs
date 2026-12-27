@@ -4,7 +4,7 @@ use crate::arrows::{along, enters};
 use crate::World;
 use ff_api::{Audience, Box3, Event, Ground, PlayerId, Solids};
 use ff_base::{wire_struct, Pos};
-use ff_combat::{burst, maths, spell_damage, Field, Fighter, DEEP, GALE, LOOSED, LOOSED_LONG, WIND};
+use ff_combat::{burst, is_stave, maths, spell_damage, Field, Fighter, DEEP, GALE, LOOSED, LOOSED_LONG, WIND};
 
 wire_struct! {
     /// A spell on its way. `spell` counts the staves from the first, and after the last one their deep spells.
@@ -217,7 +217,7 @@ impl World {
         self.events.push((Audience::Place { pos: at }, event));
     }
 
-    fn walled(&self, from: Pos, to: Pos) -> bool {
+    pub(crate) fn walled(&self, from: Pos, to: Pos) -> bool {
         let low = Pos::new(from.x.min(to.x), from.y.min(to.y), from.z.min(to.z));
         let high = Pos::new(from.x.max(to.x), from.y.max(to.y), from.z.max(to.z));
         let mut walled = false;
@@ -229,5 +229,5 @@ impl World {
 }
 
 fn calls(f: &Fighter) -> bool {
-    !f.bare && f.gear.weapon >= GALE && f.phase == WIND
+    !f.bare && is_stave(f.gear.weapon) && f.phase == WIND
 }

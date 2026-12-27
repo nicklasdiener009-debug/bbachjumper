@@ -1,6 +1,10 @@
-use crate::{Arrival, Barter, DepositId, EntityId, Filter, PlayerId, PortRef, RouteStop, Signal, Size, TeamId, TripId};
+use crate::{
+    Arrival, Barter, DepositId, EntityId, Filter, GearAct, PlayerId, PortRef, RouteStop, Signal, Size, TeamId, TripId,
+};
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, Wire};
-use ff_content::{ClockId, Guild, ItemId, MachineId, RecipeId, StageId, StructureId, Trade, TransportId, UnlockId};
+use ff_content::{
+    ClockId, Guild, ItemId, MachineId, RecipeId, StageId, StructureId, Trade, TransportId, UnlockId, Works,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// One piece of gear that a player owns.
@@ -15,6 +19,8 @@ pub struct Piece {
     pub left: u16,
     /// What it is put together from, as `ff_combat::Parts` and `ff_combat::Plies` pack it. 0 is what the factory makes.
     pub parts: u32,
+    /// What it is beyond that, and what became of it. Nothing for one like any other.
+    pub works: Works,
 }
 
 impl Piece {
@@ -25,7 +31,7 @@ impl Piece {
     }
 
     pub fn unpacked(item: ItemId, maker: TeamId, packed: u32) -> Self {
-        Self { item, maker, left: (packed & 511) as u16, parts: packed >> 9 }
+        Self { item, maker, left: (packed & 511) as u16, parts: packed >> 9, works: Works::default() }
     }
 }
 
@@ -33,6 +39,11 @@ impl Wire for Piece {
     fn put(&self, out: &mut Vec<u8>) {
         self.item.put(out);
         self.maker.put(out);
+        if !self.works.is_plain() {
+            ((self.left & 511) | (MORE_PARTS as u16) << 9).put(out);
+            (self.parts | WITH_WORKS).put(out);
+            return self.works.put(out);
+        }
         // as from when there were fewer parts, which had 7 bits; all of them set says that the parts follow
         let few = self.parts.min(MORE_PARTS);
         ((self.left & 511) | (few as u16) << 9).put(out);
@@ -44,6 +55,15 @@ impl Wire for Piece {
         let mut piece = Self::unpacked(Wire::get(r)?, Wire::get(r)?, u16::get(r)?.into());
         if piece.parts == MORE_PARTS {
             piece.parts = Wire::get(r)?;
+            if piece.parts & WITH_WORKS != 0 {
+                piece.parts &= !WITH_WORKS;
+                piece.works = Wire::get(r)?;
+                // one form for each thing
+                if piece.works.is_plain() || piece.parts >= 1 << 23 {
+                    return Err(Bad::Value);
+                }
+                return Ok(piece);
+            }
             if piece.parts < MORE_PARTS || piece.parts >= 1 << 23 {
                 return Err(Bad::Value);
             }
@@ -54,6 +74,8 @@ impl Wire for Piece {
 
 /// See `Piece::put`.
 const MORE_PARTS: u32 = 127;
+/// In the parts of the longer form: what the piece is beyond them follows.
+const WITH_WORKS: u32 = 1 << 23;
 
 /// What somebody fights with and wears, as `ff_combat::Gear` counts it: the weapon, the armour on head, body and limbs
 /// with what it is of above its make, and what the weapon is put together from.
@@ -142,6 +164,9 @@ wire_enum! {
         /// Offers fodder out of the bag to a wild animal within reach. A flock of sheep then follows this player, also
         /// from somebody else, and gives its wool beside an own Stock Pen. A wild horse belongs to the team from then on.
         111 Coax { animal: u16 },
+        /// At the great clock, by a member of the team that is furthest with it: calls an early night, or a storm, over
+        /// everybody. The bell rings before it comes, and then the clock needs a rest.
+        112 TurnHour { storm: bool },
         /// Opens an own Flood Gate, or lets the logs in the bag go down an own Log Slide.
         89 Release { entity: EntityId },
         /// Sets how much a Mill Dam holds back, in percent, in steps of 5. Its own team sets what it likes;
@@ -289,6 +314,8 @@ wire_enum! {
         /// as `ff_combat::Smithed` and `ff_combat::good_work` have them, `parts` as `Piece::parts`. Refused where `Equip`
         /// is, and on an expedition. Whoever has three of a kind already gives up the most worn one.
         80 Forge { what: u8, parts: u32, work: [u8; 6] },
+        /// Everything else that is done with gear, see `GearAct`.
+        99 Gear { act: GearAct },
         /// A mark on the team's map, at a place on the land in millimetres. `kind` is one of
         /// `MARK_KINDS`.
         47 Mark { x: i32, z: i32, kind: u8 },

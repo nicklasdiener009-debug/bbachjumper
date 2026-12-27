@@ -1,0 +1,3 @@
+[
+  {"id": "quench", "number": 1, "name": "Quench", "socket": "process", "stage": "settlement", "traits": {"cold": 2, "hard": 1}, "stats": {"harm": 2, "wear": -6}, "cost": [{"item": "iron_ore", "amount": 1}]}
+]

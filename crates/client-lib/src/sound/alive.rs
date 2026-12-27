@@ -284,14 +284,14 @@ impl Listening {
         self.alive.raid = left;
     }
 
-    /// In a storm, from the tick alone: everybody hears the same.
+    /// In a storm, which follows from the tick: everybody hears the same.
     fn thunder(&mut self, client: &Client) {
         let (tick, _) = client.moment();
         let slot = tick / THUNDER;
         if slot == std::mem::replace(&mut self.alive.thunder, slot) || self.room == Room::Cave {
             return;
         }
-        let sky = ff_weather::at(0, tick);
+        let sky = crate::weather::turned(client).at(0, tick);
         let dice = chance(slot);
         if sky.kind != Kind::Storm || sky.rain * 2 < ff_weather::ALL || dice % 100 >= 45 {
             return;

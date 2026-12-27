@@ -2,7 +2,10 @@ use crate::doing::{good_look, NEWS_BYTES};
 use crate::kinds::{messages, split, HEAD};
 use crate::packed::{self, Packed};
 use crate::snapshot::{MOST_PARTS, PART_BYTES};
-use crate::{Blade, BodyNews, JoinCode, OwnFighter, LARGEST_LOSSY, LONGEST_NAME_BYTES, MOST_COMMANDS, MOST_POINTS};
+use crate::{
+    Blade, BodyNews, GearNews, GearSight, JoinCode, OwnFighter, LARGEST_LOSSY, LONGEST_NAME_BYTES, MOST_COMMANDS,
+    MOST_POINTS,
+};
 use ff_api::{
     ApprenticeDoes, Barter, BuildKind, EntityId, Event, GearCode, Guild, Piece, PlayerId, PortRef, QuarterTurn,
     Refusal, RouteStop, SignedOn, SiteChange, SiteId, Stack, TeamId, Trade,
@@ -13,7 +16,7 @@ use ff_content::{ClockId, ItemId, MachineId, StageId, StructureId, TransportId, 
 pub const MOST_SLOTS: usize = 256;
 const LIST_BYTES: usize = 64 * 1024;
 /// Three of every kind of piece there is.
-const MOST_PIECES: usize = 48;
+const MOST_PIECES: usize = 128;
 const MOST_ENTRIES: usize = 4096;
 pub const MOST_APPRENTICES: usize = 64;
 /// Mill Dams told at once, wheels that they touch, and dams told of one wheel.
@@ -154,7 +157,7 @@ messages! {
         /// `Welcome` unless it is the plain sword and clothes.
         33 Gear { gear: GearCode } Reliable 24;
         /// All the pieces of gear this player owns. Whenever that changes, and after `Welcome` unless there are none.
-        43 Pieces { list: Vec<Piece> } Reliable 512;
+        43 Pieces { list: Vec<Piece> } Reliable 8 * 1024;
         /// Where the others of the own team are, wherever that is, once a second. Never
         /// anybody of another team. Reliable, so that the last one is never lost.
         35 Mates { list: Vec<Mate> } Reliable 8 * 1024;
@@ -224,6 +227,8 @@ messages! {
         59 Fallen { list: Vec<Fallen>, up: Vec<Pos> } Reliable LIST_BYTES;
         /// All grass within `BURNT_MM` that burns or is burnt, whenever a square takes fire, goes out or is green again.
         76 Burnt { list: Vec<BurntSeen> } Reliable LIST_BYTES;
+        /// How the hour of the world was turned, whenever that changes, and after `Welcome` unless it never was.
+        77 Hour { hour: HourSeen } Reliable 64;
         /// What the own team is raising, in sight: what is new or had something fitted, and what stands now or was
         /// taken away.
         62 Outlines { list: Vec<OutlineSeen>, gone: Vec<EntityId> } Reliable LIST_BYTES;
@@ -246,6 +251,10 @@ messages! {
         /// What somebody says, as in `ClientMessage::Voice`. `here`: on the same map, so `player` is one of
         /// the bodies there; else it is only a number to tell them apart by. `name` comes with the first ones and then now and again, else it is empty.
         60 Voice { player: PlayerId, here: bool, mate: bool, number: u16, name: String, sound: Vec<u8> } Lossy 320;
+        /// What is new about the own gear, docs/plan/GEAR.md.
+        70 GearNews { news: GearNews } Reliable 8 * 1024;
+        /// The gear of others near by, cloth and clouds, whenever one of them changes.
+        71 GearSight { sight: GearSight } Reliable 32 * 1024;
     }
 }
 
@@ -375,6 +384,20 @@ wire_struct! {
         pub team: TeamId,
         pub helps: bool,
         pub percent: u8,
+    }
+}
+
+wire_struct! {
+    /// How the hour of the world was turned: the first four as in `ff_weather::Turned`.
+    #[derive(Copy, Default)]
+    pub struct HourSeen {
+        pub ahead: u64,
+        pub run: u64,
+        pub from: u64,
+        pub storm: u64,
+        /// Whether the own team is furthest with the great clock and may turn it, and whether it still rests.
+        pub leads: bool,
+        pub rests: bool,
     }
 }
 
@@ -1204,6 +1227,8 @@ impl ServerMessage {
             }
             Self::Bag { slots } => slots.len() <= MOST_SLOTS,
             Self::Pieces { list } => list.len() <= MOST_PIECES,
+            Self::GearNews { news } => news.fits(),
+            Self::GearSight { sight } => sight.fits(),
             Self::Bodies { list, .. } => list.len() <= MOST_BODIES && list.iter().all(|b| good_look(b.look_up)),
             Self::Doing { step, list } => crate::doing::fits(*step, list),
             Self::Mounts { list, gone, .. } => {
@@ -1294,7 +1319,9 @@ impl ServerMessage {
                         .all(|c| c.bonus <= 4 && c.missing.len() <= MOST_WANTED && c.drawings.len() <= MOST_WANTED)
                     && crate::kinds::rising(news.clocks.iter().map(|c| c.clock))
                     && news.folk.len() <= MOST_WANTED
-                    && (news.folk.iter()).all(|f| f.trades.len() <= 2 && f.skills.len() <= 250 && f.ranks.len() <= 5)
+                    && (news.folk.iter()).all(|f| {
+                        f.trades.len() <= 2 && f.skills.len() <= 250 && f.ranks.len() <= ff_content::BRANCHES.len()
+                    })
                     && crate::kinds::rising(news.folk.iter().map(|f| f.player))
                     && news.guilds.len() <= MOST_WANTED
                     && crate::kinds::rising(news.guilds.iter().map(|g| g.0))
@@ -1307,6 +1334,7 @@ impl ServerMessage {
             Self::Round { chests, pocket, .. } => chests.len() <= MOST_CHESTS && pocket.len() <= MOST_IN_POCKET,
             Self::EmptyChests { at } => at.len() <= MOST_CHESTS,
             Self::Fallen { list, up } => list.len() + up.len() <= MOST_FALLEN,
+            Self::Hour { hour: h } => [h.ahead, h.run, h.from, h.storm].iter().all(|n| *n <= 1 << 47),
             Self::Burnt { list } => list.len() <= MOST_BURNT,
             Self::WallStores { list } => {
                 let lists = |s: &WallStoreSeen| s.walls.len().max(s.eats.len()).max(s.parts.len()).max(s.tools.len());

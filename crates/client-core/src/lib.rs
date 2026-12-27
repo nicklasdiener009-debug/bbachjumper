@@ -16,8 +16,11 @@ mod catalogue;
 mod doings;
 mod feel;
 mod fights;
+mod flasks;
 mod floating;
 mod gathers;
+mod gear;
+mod gear_hands;
 mod grip;
 mod hands;
 mod land;
@@ -39,7 +42,7 @@ mod work;
 pub use ff_animals::{Traits, DECK_MM};
 pub use ff_api::Guild;
 pub use ff_building::{Building, Built, Kind as BuiltKind, Shape};
-pub use ff_combat::{Shown, FINE};
+pub use ff_combat::{base_names, Shown, FINE};
 pub use ff_factory::{
     Beginning, BeltView, Power, Signals, Stands, State as MachineState, Traces, View as MachineView, Why, STRENGTHS,
 };
@@ -55,6 +58,7 @@ pub use ff_protocol::{
 pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
 pub use gathers::Gathers;
+pub use gear::Kit;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore};
 pub use view::{
@@ -417,6 +421,11 @@ impl Client {
     /// Rocks that come down near by, or lie there since a moment ago.
     pub fn rockfalls(&self) -> &[Rockfall] {
         &self.view.rockfalls
+    }
+
+    /// How the hour of the world was turned.
+    pub fn hour(&self) -> &ff_protocol::HourSeen {
+        &self.view.hour
     }
 
     /// Grass near by that burns or is burnt: squares of 8 m, by their number east and north, and the tick at which
@@ -841,7 +850,10 @@ impl Client {
         let kind = || self.view.pieces.iter().filter(|p| p.item == item);
         let worst = kind().min_by_key(|p| p.left)?;
         let used = kind().filter(held).min_by_key(|p| p.left).unwrap_or(worst);
-        ff_combat::mend_cost(&self.view.content, item, used.parts, used.left)
+        let (content, mends) = (&self.view.content, used.works.past.mends);
+        let whole = ff_combat::most_wear(content, item, used.parts, 0);
+        let full = ff_combat::scarred_full(content, whole, mends);
+        ff_combat::scarred_mend_cost(content, item, used.parts, used.left, full, mends)
     }
 
     /// How fast an arrow sinks.
@@ -1037,8 +1049,8 @@ impl Client {
     /// Would this succeed right now, and what would it cost? The server has the last word.
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
         use PlayerCommand::{
-            AssignCart, CallHorse, DigCellar, Draw, DropItems, Equip, Fight, Forge, Heel, Mend, OfferTrade, Pocket,
-            RobCart, RobStore, SetRoute, Sheathe, SteerSpider, TakeSpider, UseSkill,
+            AssignCart, CallHorse, DigCellar, Draw, DropItems, Equip, Fight, Forge, Gear, Heel, Mend, OfferTrade,
+            Pocket, RobCart, RobStore, SetRoute, Sheathe, SteerSpider, TakeSpider, UseSkill,
         };
         use PlayerCommand::{DealAgree, DealEnd, DealOffer};
         let needs_server = matches!(
@@ -1065,6 +1077,7 @@ impl Client {
                 | Equip { .. }
                 | Mend { .. }
                 | Forge { .. }
+                | Gear { .. }
         );
         if needs_server && matches!(self.source, Source::Offline(_)) {
             return Err(Refusal::NotPossibleHere {});

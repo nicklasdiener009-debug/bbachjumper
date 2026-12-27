@@ -315,6 +315,9 @@ Machines have a slot for a tool, and you choose what goes in. Nothing is best ev
 | Riveted Coif | Joiner's Bench | 15 Iron Strap, 5 Linen Cloth | 5 Riveted Coif |
 | Riveted Shirt | Joiner's Bench | 22.5 Iron Strap, 5 Linen Cloth | 2.5 Riveted Shirt |
 | Riveted Sleeves and Chausses | Joiner's Bench | 20 Iron Strap, 6.667 Linen Cloth | 3.333 Riveted Sleeves and Chausses |
+| Felling Hatchet | Joiner's Bench | 12 Iron Bar, 6 Plank | 6 Felling Hatchet |
+| Miner's Pick | Joiner's Bench | 15 Iron Bar, 5 Plank | 5 Miner's Pick |
+| Field Sickle | Joiner's Bench | 15 Iron Bar, 15 Oak Peg | 7.5 Field Sickle |
 
 - **Part, Broad Cutter** (tool slot): A wide blade for benches and mills. Works faster, and uses more force for each piece.
 - **Part, Fine Cutter** (tool slot): A thin blade that wastes nothing. Every so often a run costs no materials, but it is slow.
@@ -404,6 +407,7 @@ Liquids run through pipes. Coke leaves coal tar behind, and when its pipe is ful
 - **Machine, Ore Washer:** built from 10 Braced Frame, 20 Copper Foil, 20 Dressed Stone; uses 8 kW
 - **Machine, Rendering Vat:** built from 20 Brick Panel, 20 Copper Foil, 10 Braced Frame; uses 20 kW
 - **Machine, Millpond Wheel:** built from 16 Pegged Frame, 8 Wooden Cog, 4 Iron Axle, 80 Brick; gives 30 kW
+- **Machine, Blending Vat:** built from 10 Braced Frame, 20 Copper Foil, 10 Brick Panel; holds 12 places
 - **Transport, Copper Pipe:** 2 Copper Foil per 2 m; 3,000 litres a minute
 - **Transport, Pipe Cross:** 4 Copper Foil
 - **Transport, Shaft Clutch:** 2 Wooden Cog, 2 Iron Axle, 1 Rope Pulley; carries 2,000 kW
@@ -423,6 +427,7 @@ Liquids run through pipes. Coke leaves coal tar behind, and when its pipe is ful
 | Sand from Slag | Rendering Vat | 24 Furnace Slag, 120 l Water | 18 Sand |
 | Pitch from Rendered Tar | Rendering Vat | 375 l Coal Tar, 150 l Water | 37.5 Black Pitch |
 | Small Beer | Boiling Vat | 24 Barley, 240 l Water | 18 Small Beer |
+| Flask | Shaping Bench | 30 Clay | 30 Flask |
 
 ### 2.3 Crucible Craft
 
