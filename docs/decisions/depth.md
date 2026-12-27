@@ -187,6 +187,9 @@ No rebuild needed. Flying things (arrows, flasks, spells) and fighting from hors
 
 **2026-12-23, maker's marks, first part.** Every team has one of 12 marks, by its number until it chooses another on the stage screen (a team's own choice, no two teams alike). It stands on a sign by each of the team's machines, so visitors and raiders see whose work it is. Told to clients in `TeamNews`, saved in section 22, written only once a team has chosen (old saves load). Goods are plain counts and gear is not yet owned piece by piece, so marks on single pieces come with that. The shapes are `content/crests.json`, read by the menus and by the stand-in signs.
 
+**2026-12-27, the sign with the maker's mark.** Bronze nails on a round of oak with a bronze rim, 1.3 m high. The board of
+square blocks before it looked like a missing picture.
+
 ## 2026-12-23: the three late-stage machines
 The Fractionating Tower has one recipe for each product of rock oil that it favours, so choosing the product is choosing the recipe. The Clockwork Assembler makes four of a fine work at once from four inputs, more slowly than the Grand Workshop. The Pattern Loom holds up to three of the weaving recipes (`pattern` in its data) and takes them in turn: choosing a recipe adds it, choosing it again takes it out, so no new command or screen was needed. It waits on the recipe whose turn it is. Only a machine with `pattern` writes the further recipes into the save, so older saves load unchanged.
 

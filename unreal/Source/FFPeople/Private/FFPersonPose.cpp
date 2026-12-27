@@ -946,8 +946,11 @@ namespace FFPerson
 		}
 	}
 
-	void Ready::Go(float Time, bool bFree, float Speed, float Rising, bool bOnGround, bool bSwimming)
+	void Ready::Go(float Time, bool bFree, float Speed, float Rising, bool bOnGround, bool bSwimming, uint32_t Wants)
 	{
+		// The hand goes down with the old thing and comes back with the new one.
+		Lowers = Clamp(Lowers + (Holds != Wants ? 6.f : -6.f) * Time, 0, 1);
+		if (Lowers >= 1 || Much <= 0) { Holds = Wants; }
 		const auto Nears = [Time](float& Is, float To, float Rate) { Is += (To - Is) * (1 - std::exp(-Rate * Time)); };
 		Much = Clamp(Much + (bFree ? 5.f : -6.f) * Time, 0, 1);
 		// As long as a full sway of the head (crates/hands/src/eyes.rs), so that both go together.
@@ -998,6 +1001,7 @@ namespace FFPerson
 				0.012f * O.Walks * Ahead + 0.060f * O.Runs * Ahead};
 			const Vec Pulls{0.21f - 0.13f * std::cos(Turns - 0.5f), -0.135f - 0.045f * std::sin(Turns), 0.45f + 0.11f * std::cos(Turns)};
 			const Vec Sculls{0.22f + 0.06f * std::sin(Turns), -0.165f + 0.015f * std::cos(Turns), 0.42f};
+			if (Side == 1) { Waits.Y -= 0.34f * Smooth(0, 1, O.Lowers); }
 			const Vec At = Eyes + (Mine(Waits) + Swings).To(Mine(Sculls.To(Pulls, O.Ahead)), O.Swims);
 			// An open hand goes on as the arm points, the palm down.
 			const auto& A = M.Arm[Side];
@@ -1008,7 +1012,7 @@ namespace FFPerson
 			{
 				if (B != A[UpperArm] && B != A[LowerArm] && B != A[Wrist]) { Now[B] = Now[M.Bones[B].Parent] * Place{Pose[B], M.Bones[B].Rest.P}; }
 			}
-			if (const float Holds = Side == 1 ? 1 - Smooth(0.2f, 0.8f, O.Swims) : 0; Holds > 0)
+			if (const float Holds = Side == 1 && O.Holds != 0 ? 1 - Smooth(0.2f, 0.8f, O.Swims) : 0; Holds > 0)
 			{
 				std::vector<Place> Open;
 				for (const int B : M.OnArm[Side]) { Open.push_back(Now[B]); }

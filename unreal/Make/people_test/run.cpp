@@ -614,6 +614,7 @@ static int Owned(const Moves& M, float Rate)
 	Ready Hands_;
 	float Low = 0, High = -90, Side = 0, Quick = 0, Arms = 0;
 	int Hammers = 0;
+	uint32_t Wants = 1;
 	Vec Was[2];
 	bool bWas = false;
 	const auto Go = [&](float Seconds, float Speed, bool bWaits, bool bSwimming, bool bJumps)
@@ -623,7 +624,7 @@ static int Owned(const Moves& M, float Rate)
 		for (float T = 0; T < Seconds; T += S.Seconds)
 		{
 			S.For += S.Seconds;
-			Hands_.Go(S.Seconds, bWaits, Speed, bJumps && T < 0.8f ? 4 - 10 * T : 0, !(bJumps && T < 0.8f) && !bSwimming, bSwimming);
+			Hands_.Go(S.Seconds, bWaits, Speed, bJumps && T < 0.8f ? 4 - 10 * T : 0, !(bJumps && T < 0.8f) && !bSwimming, bSwimming, Wants);
 			S.Own = Hands_;
 			Body.Step(S);
 			Hammers |= int(Body.Holds() == HandTool::Hammer) << (bSwimming && T > 1 ? 1 : 0);
@@ -652,6 +653,10 @@ static int Owned(const Moves& M, float Rate)
 	Go(4, 0, true, true, false);
 	Go(4, 1.8f, true, true, false);
 	Go(3, 0, true, false, false);
+	// The hammer goes away, and nothing is left in the hand.
+	Wants = 0;
+	Go(2, 0, true, false, false);
+	Hammers |= int(Body.Holds() != HandTool::None) << 2;
 	std::printf("{\"low\": %f, \"high\": %f, \"side\": %f, \"quickest\": %f, \"arms\": %f, \"hammers\": %d}\n", Low, High, Side, Quick, Arms, Hammers);
 	return 0;
 }

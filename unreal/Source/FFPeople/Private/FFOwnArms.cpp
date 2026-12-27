@@ -1,4 +1,4 @@
-// The own player's arms, seen from their eyes: the hammer waits in the hand until the hands do something else.
+// The own player's arms, seen from their eyes: what they work with waits in the right one until they do something else.
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -40,7 +40,7 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	const bool bUp = bBusy || bReady;
 	const FfPoint& Speed = Frame.me.speed;
 	In->ArmsReady.Go(Time, bReady, Frame.riding ? 0.f : float(FMath::Sqrt(Speed.x * Speed.x + Speed.z * Speed.z)), float(Speed.y), Frame.me.on_ground != 0,
-		(Frame.moving & FF_SWIMS) != 0);
+		(Frame.moving & FF_SWIMS) != 0, Frame.waits_in_hand);
 	const float Before = Sword ? 0.f : In->ArmsUp;
 	In->ArmsUp = Sword ? 0.f : bOwnEyes ? FMath::FInterpConstantTo(In->ArmsUp, bUp ? 1.f : 0.f, Time, bBusy ? 7.f : 4.f) : 0.f;
 	const bool bFights = Sword && Sword->doing != FF_LIES;
@@ -118,7 +118,9 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	{
 		In->ArmsSuit.Fill(In->ArmsPose->Now, Shown->Bones);
 	}
-	UStaticMesh* Mesh = InHand(Link, Now.InHand);
+	// With nothing to do, the tool of the bag waits in it, or the hammer, or nothing.
+	const bool bWaits = Now.What == Does::Nothing && Now.InHand < 0 && In->ArmsReady.Keeps() && In->ArmsReady.Holds >= 2;
+	UStaticMesh* Mesh = InHand(Link, bWaits ? int32(In->ArmsReady.Holds) - 2 : Now.InHand);
 	const bool bInBoth = Mesh && Now.bCarries;
 	Mesh = Mesh ? Mesh : HandTools[int32(In->ArmsPose->Holds())].Get();
 	if (Mesh && ArmsTool->GetStaticMesh() != Mesh)
