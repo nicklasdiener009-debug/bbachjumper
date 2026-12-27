@@ -49,6 +49,7 @@ void AFFFinds::OnFrame(const FfFrame& Frame)
 		UStaticMeshComponent* Made = NewObject<UStaticMeshComponent>(this);
 		Made->SetupAttachment(On);
 		Made->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, Mesh));
+		Made->bAffectDistanceFieldLighting = false;
 		Made->SetRelativeLocationAndRotation(Place, Turn);
 		Made->SetRelativeScale3D(Size);
 		Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
