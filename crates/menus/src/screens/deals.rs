@@ -1,9 +1,12 @@
-//! Trading face to face with a player of another team: both lots side by side, the bag below.
+//! Trading face to face with a player of another team: both lots side by side on their lines,
+//! the bag below.
 
 use crate::kit::*;
 use crate::look::*;
+use crate::measured as m;
+use crate::screens::ground;
 use crate::{Door, Next};
-use egui::{vec2, Rect, Ui, Vec2};
+use egui::{pos2, vec2, Align, Rect, Ui};
 use serde_json::{json, Value};
 
 #[derive(Default)]
@@ -23,7 +26,7 @@ impl Deals {
     }
 
     pub fn show(&mut self, ui: &mut Ui, kit: &Kit) -> Next {
-        let w = kit.window(ui, &kit.say("deals.title"), vec2(760.0, 620.0));
+        let w = kit.window(ui, &kit.say("deals.title"), vec2(1212.0, 720.0));
         let mut next = if w.closed { Next::Close } else { Next::Stay };
         let partners = list(&self.about["partners"]);
         // Somebody who has laid something out for the player comes first.
@@ -32,33 +35,39 @@ impl Deals {
             .or_else(|| partners.first());
         let mut room = w.room;
         let Some(d) = chosen else {
-            inside(ui, room, "nobody", |ui| kit.text(ui, kit.say("deals.nobody"), BODY, SOFT, Weight::Regular));
+            let steps = [kit.say("deals.nobody"), kit.say("deals.how.2"), kit.say("deals.how.3")];
+            let what = kit.say("deals.none");
+            ground::nothing_yet(kit, ui.painter(), w.room, "machine.market_hall", &what, &steps);
             return next;
         };
         let with = d["with"].as_u64().unwrap_or(0);
         let name = text_of(&d["name"]).to_owned();
-        let top = cut_top(&mut room, 40.0);
         let foot = cut_bottom(&mut room, 44.0);
-        let mut at = top.min;
-        for p in partners {
-            let other = p["with"].as_u64().unwrap_or(0);
-            let place = Rect::from_min_size(at, vec2(150.0, 32.0));
-            let kind = if other == with { Kind::Chosen } else { Kind::Plain };
-            if kit.button_at(ui, place, text_of(&p["name"]), kind, true).clicked() {
-                self.with = Some(other);
+        // Words to choose between only where there is a choice.
+        if partners.len() > 1 {
+            let top = cut_top(&mut room, 30.0);
+            let mut x = top.left();
+            for p in partners {
+                let other = p["with"].as_u64().unwrap_or(0);
+                let at = pos2(x, top.top());
+                let r = m::word_button(ui, kit, at, text_of(&p["name"]), m::ITEM, other == with, true);
+                if r.clicked() {
+                    self.with = Some(other);
+                }
+                x = r.rect.right() + 24.0;
             }
-            at.x += 158.0;
         }
 
+        let (agreed, they) = (yes(&d["agreed"]), yes(&d["they_agreed"]));
         let mine: Vec<(String, f64)> = lot(&d["mine"]);
         let theirs: Vec<(String, f64)> = lot(&d["theirs"]);
         let mut change: Option<Vec<(String, f64)>> = None;
-        let lots = cut_top(&mut room, 190.0);
-        let half = lots.width() / 2.0 - 6.0;
+        let lots = cut_top(&mut room, 154.0);
+        let half = (lots.width() - 56.0) / 2.0;
         let left = Rect::from_min_size(lots.min, vec2(half, lots.height()));
-        let right = Rect::from_min_size(lots.min + vec2(half + 12.0, 0.0), vec2(half, lots.height()));
-        inside(ui, left, "give", |ui| {
-            kit.heading(ui, &kit.say("deals.give"));
+        let right = Rect::from_min_size(lots.min + vec2(half + 56.0, 0.0), vec2(half, lots.height()));
+        let under = head(ui, kit, left, &kit.say("deals.give"), agreed);
+        scrolled(ui, under, "give", |ui| {
             ui.horizontal_wrapped(|ui| {
                 for (item, n) in &mine {
                     let response = kit.slot(ui, item, Some(*n), SLOT, "slot");
@@ -70,11 +79,11 @@ impl Deals {
                 }
             });
             if mine.is_empty() {
-                kit.text(ui, kit.say("deals.nothing"), BODY, SOFT, Weight::Regular);
+                kit.text(ui, kit.say("deals.nothing"), m::SENTENCE, m::FAINT, Weight::Regular);
             }
         });
-        inside(ui, right, "get", |ui| {
-            kit.heading(ui, &kit.words.with("deals.gets", &[("name", &name)]));
+        let under = head(ui, kit, right, &kit.words.with("deals.gets", &[("name", &name)]), they);
+        scrolled(ui, under, "get", |ui| {
             ui.horizontal_wrapped(|ui| {
                 for (item, n) in &theirs {
                     let response = kit.slot(ui, item, Some(*n), SLOT, "slot");
@@ -82,25 +91,28 @@ impl Deals {
                 }
             });
             if theirs.is_empty() {
-                kit.text(ui, kit.say("deals.nothing"), BODY, SOFT, Weight::Regular);
+                kit.text(ui, kit.say("deals.nothing"), m::SENTENCE, m::FAINT, Weight::Regular);
             }
         });
 
-        let (agreed, they) = (yes(&d["agreed"]), yes(&d["they_agreed"]));
-        let says = cut_bottom(&mut room, 28.0);
+        let says = cut_top(&mut room, 44.0);
         let words = match (agreed, they) {
             (true, _) => kit.words.with("deals.agreed", &[("name", &name)]),
             (_, true) => kit.words.with("deals.they_agreed", &[("name", &name)]),
             _ => kit.say("deals.rule"),
         };
-        inside(ui, says, "says", |ui| kit.line(ui, words, BODY, TEXT, Weight::Medium));
+        m::fitted(ui.painter(), says.min + vec2(0.0, 4.0), says.width(), &words, m::SENTENCE, m::BONE, Weight::Medium);
 
-        let steps = cut_top(&mut room, 34.0);
-        let bag_words = Rect::from_min_size(steps.min, vec2(200.0, 30.0));
-        inside(ui, bag_words, "bag_words", |ui| kit.heading(ui, &kit.say("deals.bag")));
-        let by = Rect::from_min_size(steps.right_top() - vec2(220.0, 0.0), vec2(220.0, 30.0));
+        let bag = cut_top(&mut room, 42.0);
+        let p = ui.painter();
+        m::words(p, bag.min, Align::Min, &kit.say("deals.bag"), m::ITEM, m::BONE, Weight::Fell, false);
+        let y = bag.top() + 30.0;
+        m::rule(p, pos2(bag.left(), y), bag.width(), 1, 5.0, 0.55, false);
         let words = kit.say(if self.ten { "deals.by_ten" } else { "deals.by_one" });
-        if kit.button_at(ui, by, &words, Kind::Plain, true).clicked() {
+        let font = Weight::Medium.font(m::SENTENCE);
+        let wide = p.layout_no_wrap(words.clone(), font, m::BONE).size().x;
+        let at = pos2(bag.right() - wide, bag.top() + 3.0);
+        if m::word_button(ui, kit, at, &words, m::SENTENCE, false, true).clicked() {
             self.ten = !self.ten;
         }
         let step = self.step();
@@ -119,16 +131,16 @@ impl Deals {
             });
         });
 
-        let buttons = Vec2::new(200.0, 38.0);
-        let right = Rect::from_min_size(foot.right_top() - vec2(buttons.x, 0.0), buttons);
+        let buttons = vec2(240.0, 40.0);
+        let agree = Rect::from_min_size(foot.right_bottom() - buttons, buttons);
         let can = !d["theirs"].is_null() && !agreed && !(mine.is_empty() && theirs.is_empty());
-        if kit.button_at(ui, right, &kit.say("deals.agree"), Kind::Main, can).clicked() {
+        if m::main_button(ui, kit, agree, &kit.say("deals.agree"), can).clicked() {
             let seen = d["their_number"].as_u64().unwrap_or(0);
             next = Next::Wish(json!({"do": "deal_agree", "with": with, "seen": seen}));
         }
         let open = !d["mine"].is_null() || !d["theirs"].is_null();
-        let off = Rect::from_min_size(foot.min, buttons);
-        if kit.button_at(ui, off, &kit.say("deals.end"), Kind::Plain, open).clicked() {
+        let at = pos2(foot.left(), agree.top() + 9.0);
+        if m::word_button(ui, kit, at, &kit.say("deals.end"), m::ITEM, false, open).clicked() {
             next = Next::Wish(json!({"do": "deal_end", "with": with}));
         }
         if let Some(goods) = change {
@@ -149,6 +161,19 @@ impl Deals {
 
 fn lot(of: &Value) -> Vec<(String, f64)> {
     list(of).iter().map(|s| (text_of(&s["item"]).to_owned(), num(&s["amount"]))).collect()
+}
+
+/// The name of one side on its line, chalked once that side has agreed. Returns the room under it.
+fn head(ui: &Ui, kit: &Kit, mut place: Rect, name: &str, agreed: bool) -> Rect {
+    let top = cut_top(&mut place, 42.0);
+    let p = ui.painter();
+    m::fitted(p, top.min, top.width(), name, m::ITEM, m::BONE, Weight::Fell);
+    let y = top.top() + 30.0;
+    m::rule(p, pos2(top.left(), y), top.width(), 1, 5.0, 0.55, false);
+    if agreed {
+        m::chalk(kit, p, pos2(top.left(), y), pos2(top.right(), y), m::STROKE, 1.0);
+    }
+    place
 }
 
 /// The lot with so much of this good; none of it below 1.

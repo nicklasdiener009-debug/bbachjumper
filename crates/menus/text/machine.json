@@ -79,7 +79,7 @@
 	"machine.signal.watches": "It watches one of these",
 	"machine.signal.inputs": "Signals that come in",
 	"machine.signal.outputs": "It switches these",
-	"machine.signal.nothing_near": "Nothing in reach of a rope.",
+	"machine.signal.nothing_near": "Nothing in reach of a rope. What you build within reach is listed here.",
 	"machine.signal.tie": "Tie a rope",
 	"machine.signal.cut": "Cut the rope",
 	"machine.clutch.closed": "Closed: the force runs through.",

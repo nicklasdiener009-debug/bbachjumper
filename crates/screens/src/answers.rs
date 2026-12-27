@@ -39,7 +39,8 @@ impl Screens {
         let answer = match question["ask"].as_str().unwrap_or_default() {
             "catalogue" => Some(self.catalogue()),
             "build_menu" => Some(self.build_menu()),
-            "machine" => self.machine(entity),
+            "machine" => self.game.signals.get(&entity).cloned().or_else(|| self.machine(entity)),
+            "overview" => Some(self.game.overview.clone()).filter(|o| !o.is_null()),
             "bag" => Some(self.bag()),
             "chest" => self.chest(entity),
             "stage" => Some(self.stage()),
