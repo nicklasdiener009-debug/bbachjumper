@@ -303,6 +303,7 @@
   },
   "ServerMessage": {
     "Voice": {"silent": "It is heard itself."},
+    "Burnt": {"silent": "the fire is heard where it burns, and its start is Event.GrassFire"},
     "Gear": {"silent": "only says what was chosen"},
     "Pieces": {"silent": "what a player owns; shown on the gear screen"},
     "Welcome": {"silent": "the own arrival is Event.Joined"},
