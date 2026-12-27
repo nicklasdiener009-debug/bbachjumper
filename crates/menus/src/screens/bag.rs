@@ -388,6 +388,8 @@ pub struct Bag {
     chest: Value,
     /// The clock and the safe pocket of an expedition, or null at home.
     trip: Value,
+    /// The clockwork spider that can be set down or steered on, or null.
+    spider: Value,
     item: String,
     /// What can be eaten and drunk.
     fare: Value,
@@ -425,6 +427,7 @@ impl Bag {
     pub fn refresh(&mut self, door: &dyn Door) {
         self.bag = door.ask(&json!({"ask": "bag"}));
         self.trip = door.ask(&json!({"ask": "expedition"}));
+        self.spider = door.ask(&json!({"ask": "spider"}));
         if self.chest_id.is_none() {
             self.fare = door.ask(&json!({"ask": "trades"}))["fare"].take();
         }
@@ -451,7 +454,7 @@ impl Bag {
         if self.parcel && !yes(&self.chest["parcel"]) {
             return Next::Close;
         }
-        if self.chest["machine"].is_null() && !self.parcel {
+        if self.chest["machine"].is_null() && !self.parcel && !yes(&self.chest["cellar"]) {
             if self.gave {
                 return Next::Close;
             }
@@ -516,15 +519,21 @@ impl Bag {
         m::words(&p, pos2(left, screen.top() + 44.0), Align::Min, &title, m::PLACE, m::BONE, Weight::Fell, false);
         let at = pos2(left, screen.top() + 94.0);
         let sort = m::word_button(ui, kit, at, &kit.say("bag.sort"), m::ITEM, false, true);
+        let mut spider_next = None;
         // The way to making things: the one solid button at the foot of the column.
         if !trip {
             let place = Rect::from_min_size(pos2(x, screen.bottom() - 118.0), vec2(m::COLUMN, 56.0));
             if m::main_button(ui, kit, place, &kit.say("bag.craft"), true).clicked() {
                 self.by_hand = true;
             }
+            if self.spider["waits"].is_boolean() {
+                let at = pos2(sort.rect.right() + 24.0, screen.top() + 94.0);
+                spider_next = super::spider::button(ui, kit, &self.spider, at);
+            }
         }
         let close = m::leave(ui, kit, pos2(left, screen.bottom() - 66.0), &kit.say("kit.close")).clicked();
         let mut next = if close { Next::Close } else { Next::Stay };
+        next = spider_next.unwrap_or(next);
         if sort.clicked() {
             next = arrange(None, sorted(kit, &stacks));
         }
@@ -736,6 +745,7 @@ impl Bag {
         let of = if vehicle { "transport" } else { "machine" };
         let title = match self.parcel {
             true => kit.say("parcel.title"),
+            _ if yes(&self.chest["cellar"]) => kit.say("cellar.title"),
             false => kit.words.name(of, text_of(&self.chest["machine"])),
         };
         let w = kit.window(ui, &title, size);
@@ -767,6 +777,7 @@ impl Bag {
         let gives = &self.chest["gives"];
         let words = match (self.parcel, gives.is_null()) {
             (true, _) => kit.say("parcel.hint"),
+            _ if yes(&self.chest["cellar"]) => kit.say("cellar.hint"),
             (_, true) => kit.say("bag.hint"),
             _ => {
                 let (worth, each) = (num(&gives["worth"]), num(&gives["each"]).max(1.0));
@@ -1122,14 +1133,24 @@ fn grid_of(
             touched.near = Some(i);
         }
         kit.draw_icon(p, &format!("item.{item}"), on.shrink(side * 0.1), Color32::WHITE);
+        // The marks of others on what was stolen from them.
+        let marked = || list(&answer["signs"]).iter().filter(|s| s["item"] == stack["item"] && !yes(&s["worn"]));
+        let small = (side * 0.3).round();
+        for (n, sign) in marked().take(3).enumerate() {
+            let middle = on.min + Vec2::splat(small * 0.5 + 3.0) + vec2(n as f32 * (small + 2.0), 0.0);
+            super::signs::draw(p, middle, sign, small);
+        }
         kit.count(p, on.right_bottom() - vec2(6.0, 3.0), &kit.words.amount(item, num(&stack["amount"])));
         let name = kit.words.name("item", item);
-        kit.speak(&r, &format!("{title} {name}"), true);
+        let marks: Vec<String> = marked().map(|s| super::signs::words(kit, "sign.goods", s)).collect();
+        kit.speak(&r, &[&[format!("{title} {name}")][..], &marks].concat().join(", "), true);
         if r.clicked() || r.secondary_clicked() {
             touched.pressed = Some((i, r.secondary_clicked() || ui.input(|i| i.modifiers.shift)));
         }
         let about = kit.words.text("item", item, "description");
-        kit.tip(r, &if about.is_empty() { name } else { format!("{name}. {about}") });
+        let mut tip = if about.is_empty() { name } else { format!("{name}. {about}") };
+        marks.iter().for_each(|mark| tip = format!("{tip}\n{mark}"));
+        kit.tip(r, &tip);
     }
     touched
 }

@@ -1,12 +1,12 @@
 //! The team: who is here, what they wear and how far off they are, the maker's mark, and how a friend gets in.
 
 use super::map;
+use super::signs::{crest, crests};
 use crate::kit::*;
 use crate::look::*;
 use crate::{Door, Next, Want};
-use egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Ui, Vec2};
+use egui::{pos2, vec2, Align2, Color32, Painter, Rect, Ui, Vec2};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 
 /// The most players of one team.
 const PLACES: usize = 4;
@@ -16,24 +16,6 @@ pub struct Team {
     about: Value,
     /// The line that lets a friend in. Empty when they may not come.
     line: String,
-}
-
-/// Each maker's mark as 5 by 5, the same as the signs in the world.
-fn crests() -> Vec<(u64, Vec<String>)> {
-    let all: BTreeMap<String, Vec<String>> =
-        serde_json::from_str(include_str!("../../../../content/crests.json")).unwrap_or_default();
-    let mut all: Vec<_> = all.into_iter().filter_map(|(n, rows)| Some((n.parse().ok()?, rows))).collect();
-    all.sort();
-    all
-}
-
-fn crest(p: &Painter, middle: Pos2, rows: &[String], dot: f32, colour: Color32) {
-    for (y, line) in rows.iter().enumerate() {
-        for x in line.char_indices().filter(|c| c.1 == '#').map(|c| c.0) {
-            let at = middle + (vec2(x as f32, y as f32) - Vec2::splat(2.5)) * dot;
-            p.rect_filled(Rect::from_min_size(at, Vec2::splat(dot)), 0.0, colour);
-        }
-    }
 }
 
 impl Team {

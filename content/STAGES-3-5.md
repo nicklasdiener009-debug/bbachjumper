@@ -295,6 +295,7 @@ These things don't stop anybody. They tell you that somebody is there, and that 
 - **Costs:** 240 Bronze Bar, 360 Tarred Rope, 120 Coiled Spring
 - **To pay in 20 minutes:** 3 Shaping Bench, 1 Trip Mill, 1 Draught Kiln, 1 Joiner's Bench, 1 Smelting Hearth, 1 Crucible Furnace, 1 Boiling Vat (88 kW)
 - **Machine, Goose Pen:** built from 20 Pegged Frame, 20 Iron Wire, 20 Fodder Bale; holds 1 places
+- **Machine, Clockwork Guard:** built from 1 Guard Body, 4 Bronze Bar
 - **To build, Tripwire with Bells:** 1 Tripwire Set; 50 health
 - **To build, Gravel Path:** 12 Furnace Slag, 4 Lime Mortar; 500 health
 - **To build, Spike Bed:** 2 Plank, 8 Forged Nail, 2 Iron Strap; 100 health
@@ -309,6 +310,9 @@ These things don't stop anybody. They tell you that somebody is there, and that 
 | Wire Cutters | Joiner's Bench | 10 Steel Bar, 5 Coiled Spring | 5 Wire Cutters |
 | Soft Boots | Grand Workshop | 6 Tanned Leather, 3 Fulled Wool, 6 Linen Thread | 3 Soft Boots |
 | Grappling Hook | Joiner's Bench | 12.86 Steel Bar, 8.571 Tarred Rope | 4.286 Grappling Hook |
+| Clockwork Spider | Grand Workshop | 4.5 Coiled Spring, 6 Meshed Gear Pair, 12 Iron Wire, 3 Clear Glass | 1.5 Clockwork Spider |
+| Guard Body | Grand Workshop | 6 Steel Plate, 3 Bronze Valve, 3 Coiled Spring, 1.5 Geared Heart | 1.5 Guard Body |
+| Winding Key | Grand Workshop | 2.5 Meshed Gear Pair, 5 Bronze Bar | 2.5 Winding Key |
 
 - **Part, Open Hub** (hub slot): Nothing in the way, so the machine runs faster. Nothing in the way of raiders either.
 
@@ -949,15 +953,12 @@ You can't guard every door, but you can make a thief choose the wrong one. Mix r
 
 - **Costs:** 100 Crowing Cock, 500 Lodestone Needle, 200 Even Balance Rod
 - **To pay in 20 minutes:** 11 Grand Workshop, 5 Masters' Hall, 5 Crucible Furnace, 4 Joiner's Bench, 4 Great Blast Works, 4 Shaping Bench, 4 Draught Kiln, 3 Alchemist's Still, 2 Smelting Hearth, 2 Carving Shop, 2 Boiling Vat, 1 Trip Mill, 1 Weaving Shed (6,168 kW)
-- **Machine, Clockwork Guard:** built from 1 Guard Body, 4 Fire-Gilt Brass
 - **Machine, Homing Stone:** built from 1 Homing Core, 2 Marble Slab
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
-| Guard Body | Masters' Hall | 8 Automaton Joint, 4 Damask Steel, 2 Mainspring, 1 Geared Heart, 10 l Amber Oil | 1 Guard Body |
 | Homing Core | Grand Workshop | 6 Lodestone Needle, 2 Raw Amber, 2 Electrum, 1 Jewel Bearing | 1 Homing Core |
 | Hollow Heart | Grand Workshop | 6 Brass Sheet, 1.5 Clock Gear, 3 Red Glass, 1.5 Brass Screw | 1.5 Hollow Heart |
-| Winding Key | Grand Workshop | 2.5 Damask Pinion, 5 Brass Tube | 2.5 Winding Key |
 | Touchstone | Carving Shop | 6 Marble Slab | 24 Touchstone |
 
 ### 5.16 The Portal
