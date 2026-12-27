@@ -556,7 +556,7 @@ impl Client {
             _ => return vec![],
         }
         let left = view.hands.work.left();
-        need(self.price_of(&Section { parts: left.parts, runs: left.runs }), 1);
+        need(self.price_of(&Section { parts: left.parts, runs: left.runs, ..Section::default() }), 1);
         let Some(inside) = self.machine(entity) else { return vec![] };
         let mut all = vec![];
         let mut bag = ff_players::Bag::with_slots(view.slots.clone());

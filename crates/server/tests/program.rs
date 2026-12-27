@@ -194,6 +194,25 @@ fn a_kept_server_comes_back() {
         }
     }
     assert_eq!(client.state(), &ff_client_core::State::Playing);
+    // The owner sends Ada out by a file, which is taken.
+    std::fs::write(own("send_out.txt"), "Nobody\nAda\n").unwrap();
+    for _ in 0..600 {
+        client.update(16_667);
+        std::thread::sleep(FAST);
+        if client.state() != &ff_client_core::State::Playing {
+            break;
+        }
+    }
+    assert!(client.end().is_some(), "{:?}", client.state());
+    assert!(!own("send_out.txt").exists());
+    for _ in 0..100 {
+        if own("sent_out.txt").exists() {
+            break;
+        }
+        std::thread::sleep(FAST);
+    }
+    let done = std::fs::read_to_string(own("sent_out.txt")).unwrap();
+    assert!(done.contains("nobody called Nobody") && done.contains("Ada is sent out. Only with the code"), "{done}");
     drop(running);
 
     // It needs its owner, and says so with a code of its own.
