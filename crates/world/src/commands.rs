@@ -388,6 +388,7 @@ impl World {
                 return self.players.set_input(id, Input { crouch: true, ..held });
             }
             PlayerCommand::Mine { deposit } => return self.mine(who, deposit),
+            PlayerCommand::Coax { animal } => return self.coax(who, animal),
             PlayerCommand::Quench { fire } => return self.quench(who, fire),
             PlayerCommand::Release { entity } => self.flood(who, entity).or_else(|why| match why {
                 Refusal::NoSuchThing {} => self.drive_logs(who, entity),

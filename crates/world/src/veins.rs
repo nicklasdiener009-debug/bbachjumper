@@ -73,6 +73,7 @@ impl World {
             Some(VeinWork::Fire) => {
                 self.veins.fires.insert(entity, (self.step, who.id));
                 self.tell_vein(who.team, entity, VeinSign::Lit {});
+                self.sparks_fly(entity, who.id);
             }
             Some(VeinWork::Stake) => {
                 let answers = self.step + self.number("stake_seconds", 2) * STEPS_PER_SECOND;

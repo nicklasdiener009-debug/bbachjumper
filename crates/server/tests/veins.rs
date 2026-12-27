@@ -18,20 +18,6 @@ fn heard(s: &Stage, who: usize) -> Vec<VeinSign> {
     s.players[who].notes.iter().filter_map(vein).collect()
 }
 
-fn walk_to(s: &mut Stage, who: usize, to: Pos) {
-    let toward = |far: i32| if far.abs() < 1000 { 0 } else { 127 * far.signum() as i8 };
-    for _ in 0..60 * 30 {
-        let at = s.players[who].client.me().pos;
-        let step = [toward(to.x - at.x), toward(to.z - at.z)];
-        s.players[who].client.send(walk(step[0], step[1]));
-        s.run(5);
-        if step == [0, 0] {
-            return;
-        }
-    }
-    panic!("never got to {to:?}");
-}
-
 #[test]
 fn one_builds_the_fire_and_the_other_throws_the_water() {
     let mut s = Stage::clocked("veins");

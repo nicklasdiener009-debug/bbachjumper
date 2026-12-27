@@ -471,6 +471,8 @@ pub struct View {
     pub felled: Felled,
     /// Rocks that come down near by, or lie there since a moment ago.
     pub rockfalls: Vec<Rockfall>,
+    /// Grass that burns or is burnt near by, by the number of the square of 8 m: the tick at which it goes out.
+    pub burnt: BTreeMap<(i32, i32), u64>,
     /// What the wall stores of the own team feed and guard.
     pub wall_stores: Vec<WallStoreSeen>,
     /// What lies in the cellars of the own team, by the floor above. Of others nobody is told.
@@ -577,6 +579,7 @@ impl View {
             round: None,
             empty_chests: Vec::new(),
             fallen: BTreeMap::new(),
+            burnt: BTreeMap::new(),
             rockfalls: vec![],
             felled: Felled::new(),
             wall_stores: Vec::new(),
@@ -655,6 +658,7 @@ impl View {
     pub fn stand_again(&mut self) {
         self.fallen.clear();
         self.rockfalls.clear();
+        self.burnt.clear();
         self.felled.clear();
     }
 
@@ -1637,6 +1641,12 @@ impl View {
         }
     }
 
+    /// Whether a wild animal can be fed from here.
+    pub(crate) fn near_animal(&self, a: &Animal) -> bool {
+        let at = Pos::new(a.feet[0] as i32, a.feet[1] as i32, a.feet[2] as i32);
+        self.walker.pos.within(at, self.most("coax_reach_mm") as u64)
+    }
+
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
         if !self.hands_free(command) {
             return Err(Refusal::Busy {});
@@ -1768,6 +1778,15 @@ impl View {
                     let part = self.content.find_item("speed_spring").ok_or(Refusal::NoSuchThing {})?;
                     self.hold(part, 1)?;
                 }
+            }
+            PlayerCommand::Coax { animal } => {
+                let at = self.animals.iter().find(|a| a.id == *animal).ok_or(Refusal::NoSuchThing {})?;
+                if !self.near_animal(at) {
+                    return Err(Refusal::TooFar {});
+                }
+                let costs = if at.kind == ff_animals::wild::HORSE { "wild_horse_fodder" } else { "flock_fodder" };
+                let fodder = self.content.find_item("fodder").ok_or(Refusal::NoSuchThing {})?;
+                self.hold(fodder, self.most(costs) as u32)?;
             }
             PlayerCommand::PickUpFind { at } => {
                 if !self.walker.pos.within(*at, HAND_REACH_MM) {

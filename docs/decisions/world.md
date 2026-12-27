@@ -255,3 +255,18 @@ as strong as masonry holds them. Both take a part of a life (25 and 35 of a hund
 machines they hit; they destroy nothing and leave a team that is away alone. The chutes follow from the shape of the
 land, and what falls when follows from the time, so nothing is saved and every player's picture shows the same rocks.
 Most roads lie beside the chutes: the short way over the hills is the one that costs something in the rain.
+
+**2026-12-27, grass fire.** In a dry summer the grass of the Dyers' Meadow burns: a Fire Stack or an ember spell
+sets it alight, and it runs with the wind, slower to the sides, never against it. Whatever is built on the ground, a
+road, water or rain stops it, so a strip of floor is a firebreak. It hurts who stands in it (outside raids only the
+team that lit it, as with weapons), breaks safety pins and blinds mirror towers, but destroys nothing, and goes onto the land of another team only while that is raided. It works
+in squares of 8 m, which are cheap to save and to send, and at most 48 burn for one fire; the picture hides the
+squares with flames that reach over the edges and soot with a ragged border. The grass is back after twenty minutes.
+
+**2026-12-27, lost flock and wild horses.** Six sheep per building site graze in Stonevale, and five wild horses in the
+Dyers' Meadow. Both flee, unless somebody creeps up with fodder in the bag and no weapon in hand; the use key offers
+the fodder. The whole flock then follows whoever fed it last, so another team can lure it away, and gives wool beside
+a Stock Pen of the leader's team before it walks home for two hours. A horse becomes a mount of the team, with one
+trait a little better than a bought one, and counts towards its limit; it takes the unlocked saddle, and another comes
+after three hours. Only sheep that are led are walked step by step. One that is left where no way leads home is back
+there after five minutes. They keep to the same places by day and night.

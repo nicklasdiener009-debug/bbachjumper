@@ -232,8 +232,9 @@ impl World {
                 if tower && !self.tick().is_multiple_of(TICKS_PER_SECOND) {
                     continue;
                 }
+                let blind = tower && self.in_smoke(alarm.pos);
                 let sees = |p: Pos| alarm.pos.distance(p) <= self.hours.rules.mirror_mm && self.tower_sees(alarm, p);
-                let seen: Vec<bool> = there.iter().map(|(_, p, _)| tower && sees(*p)).collect();
+                let seen: Vec<bool> = there.iter().map(|(_, p, _)| tower && !blind && sees(*p)).collect();
                 let count = seen.iter().filter(|s| **s).count().min(255) as u8;
                 let bell = alarms.iter().find(|a| a.on.tool == Tool::Bell {} && a.on.site == alarm.on.site);
                 for (&(player, pos, soft), &seen) in there.iter().zip(&seen) {

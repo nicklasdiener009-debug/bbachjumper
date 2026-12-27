@@ -164,6 +164,10 @@ pub enum Use {
     HeaveBeast,
     HeaveCrane,
     HeaveTogether,
+    /// Offer fodder to a sheep of a wild flock: it follows.
+    Lead,
+    /// Offer fodder to a wild horse: it is the team's.
+    Tame,
 }
 
 /// What a click would do.
@@ -400,6 +404,7 @@ impl Client {
                     | PlayerCommand::Chop { .. }
                     | PlayerCommand::Repair { .. }
                     | PlayerCommand::Quench { .. }
+                    | PlayerCommand::Coax { .. }
                     | PlayerCommand::Release { .. }
                     | PlayerCommand::PlacePart { .. }
                     | PlayerCommand::DigCellar { .. }
@@ -853,6 +858,9 @@ fn used(
     if let Some(mate) = wounded_at(view, eye, direction, look.hit.map(|h| h.distance)) {
         return (Use::Bandage, Some(PlayerCommand::TreatMate { mate }));
     }
+    if let Some(found) = animal_at(view, eye, direction, look.hit.map(|h| h.distance)) {
+        return found;
+    }
     let hit = look.hit.and_then(|h| h.entity);
     // An own cart, unless something stands before it. Around one in a yard is only the yard.
     let yard = |hit| view.routes.values().flatten().any(|s| s.yard == hit);
@@ -1148,6 +1156,34 @@ fn spider_at(
         (false, false) => Use::Catch,
     };
     Some((would, Some(PlayerCommand::TakeSpider { spider: s.player })))
+}
+
+/// The wild sheep or horse that is looked at within reach, for whoever has fodder with them.
+fn animal_at(
+    view: &View,
+    eye: [f64; 3],
+    direction: [f64; 3],
+    met: Option<f64>,
+) -> Option<(Use, Option<PlayerCommand>)> {
+    let fodder = view.content.find_item("fodder")?;
+    if view.hold(fodder, 1).is_err() {
+        return None;
+    }
+    let way = unit(direction);
+    let far = met.map_or(MOUNT_MM, |m| m + f64::from(BESIDE_MM)).min(MOUNT_MM);
+    let near = view.animals.iter().filter(|a| !a.fleeing && view.near_animal(a)).filter_map(|a| {
+        let would = match a.kind {
+            ff_animals::wild::SHEEP => Use::Lead,
+            ff_animals::wild::HORSE => Use::Tame,
+            _ => return None,
+        };
+        let (wide, high) = ff_animals::wild::Wild::size(a.kind);
+        let feet = Pos::new(a.feet[0] as i32, a.feet[1] as i32, a.feet[2] as i32);
+        let (low, high) = (feet.plus(Pos::new(-wide, 0, -wide)), feet.plus(Pos::new(wide, high, wide)));
+        Some((enters(low, high, eye, way, far)?, would, a.id))
+    });
+    let (_, would, animal) = near.min_by(|a, b| a.0.total_cmp(&b.0))?;
+    Some((would, Some(PlayerCommand::Coax { animal })))
 }
 
 fn looked_at(all: impl Iterator<Item = (EntityId, Pos)>, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
