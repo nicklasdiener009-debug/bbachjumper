@@ -85,16 +85,25 @@ class Player:
             raise Broken(f"{what} {body} was refused: {why}, standing at {self.look()['pos']}")
         if what == "Place":
             size = (self.d["machines"].get(body.get("machine")) or self.d["structures"][body["structure"]])["size_cm"]
-            self.raise_outlines(5 * math.hypot(size[0], size[2]))
+            self.raise_outlines(5 * math.hypot(size[0], size[2]), body["pos"])
 
-    def raise_outlines(self, half):
-        """Walks to what was set out, fits the goods and hammers until it stands, and comes back."""
+    def raise_outlines(self, half, at):
+        """Walks to what was set out at `at`, fits the goods and hammers until it stands, and comes back. What
+        others of the team have set out is theirs to raise: its goods are in their bags."""
         came, begin = self.look()["pos"], self.w.step
-        for outline, (x, _, z) in self.look().get("outlines", {}).items():
+        mine = {e: p for e, p in self.look().get("outlines", {}).items() if (p[0], p[2]) == (at[0], at[2])}
+        for outline, (x, _, z) in mine.items():
+            end = self.w.step + 300 * SECOND
             for near in (None, half + 5000, half + 3500, half + 2000):          # beside it, not in the way of it
                 if near:
                     self.go(x, z, near)
-                while not (why := self.wish("Raise", outline=int(outline))):
+                while True:
+                    why = self.wish("Raise", outline=int(outline))
+                    if why == "Blocked" and self.w.step < end:
+                        self.w.wait(10 * SECOND)        # another player may stand there
+                        continue
+                    if why:
+                        break
                     self.w.wait(SECOND // 2)
                     if outline not in self.look()["outlines"]:
                         break
