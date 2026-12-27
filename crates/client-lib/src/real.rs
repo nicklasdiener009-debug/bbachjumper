@@ -218,7 +218,7 @@ impl Door for Real<'_> {
     fn send(&mut self, wish: &Value) -> Value {
         // Talking changes nothing in the world, so it is no command.
         let talked = match wish["do"].as_str() {
-            Some("say") => Some(self.client.say(wish["text"].as_str().unwrap_or_default())),
+            Some("say") => Some(say(self.client, wish["text"].as_str().unwrap_or_default())),
             Some("point") => Some(self.client.point()),
             Some("emote") => {
                 let kind = wish["kind"].as_u64().and_then(|n| u8::try_from(n).ok());
@@ -441,6 +441,24 @@ fn as_host(client: &Client, wish: &Value) -> Option<Result<(), &'static str>> {
     Some(Ok(()))
 }
 
+/// What was written into the chat. `/mute NAME` and `/unmute NAME` stay on this computer;
+/// everything else goes to the server, which also takes `/report NAME`.
+fn say(client: &mut Client, text: &str) -> bool {
+    let (word, name) = text.trim().split_once(' ').unwrap_or((text.trim(), ""));
+    let (word, name) = (word.to_lowercase(), name.trim());
+    match word.as_str() {
+        // A command without a name is nothing to show the team either.
+        "/mute" | "/unmute" | "/report" if name.is_empty() => true,
+        "/mute" | "/unmute" => {
+            client.mute(name, word == "/mute");
+            client.note(&word, name);
+            true
+        }
+        "/report" => client.say(&format!("/report {name}")),
+        _ => client.say(text),
+    }
+}
+
 /// The lines of chat of the team, and who spoke lately. Their words are data from other computers.
 fn talk(client: &Client) -> Value {
     let line = |l: &Said| {
@@ -453,7 +471,8 @@ fn talk(client: &Client) -> Value {
         json!({"name": s.name, "shown": shown, "mate": s.mate, "muted": client.is_muted(&s.name)})
     };
     let speakers = client.speakers().iter().filter(|s| !s.name.is_empty()).map(speaker).collect::<Vec<_>>();
-    json!({"lines": client.said().iter().map(line).collect::<Vec<_>>(), "speakers": speakers})
+    let lines = client.said().iter().filter(|l| !client.is_muted(&l.name)).map(line);
+    json!({"lines": lines.collect::<Vec<_>>(), "speakers": speakers})
 }
 
 /// Who speaks right now, the player first.

@@ -5,6 +5,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Dom/JsonObject.h"
 #include "GenericPlatform/GenericApplication.h"
@@ -208,6 +209,44 @@ namespace
 		}
 	}
 
+	/// So many pictures a second are enough for a window that nobody is looking at.
+	constexpr float BehindFps = 30.f;
+
+	/// Holds the frame rate down while another program is in front, and gives the player's own limit back. Keys and
+	/// buttons that are held the engine lets go by itself.
+	void InFront(bool bInFront)
+	{
+		static bool bHeld = false;
+		static float Before = 0.f;
+		IConsoleVariable* const Cap = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
+		if (!Cap)
+		{
+			return;
+		}
+		if (bInFront && bHeld)
+		{
+			Cap->Set(Before, ECVF_SetByGameSetting);
+			bHeld = false;
+		}
+		else if (!bInFront && (Cap->GetFloat() <= 0.f || Cap->GetFloat() > BehindFps))
+		{
+			Before = Cap->GetFloat();
+			Cap->Set(BehindFps, ECVF_SetByGameSetting);
+			bHeld = true;
+		}
+	}
+
+	void WatchTheWindow()
+	{
+		static bool bDone = false;
+		if (bDone || !IsPlayed() || !FSlateApplication::IsInitialized())
+		{
+			return;
+		}
+		bDone = true;
+		FSlateApplication::Get().OnApplicationActivationStateChanged().AddStatic(&InFront);
+	}
+
 	TAutoConsoleVariable<float> Brightness(TEXT("ff.Brightness"), 1.0f, TEXT("How bright the picture is; 1 is as made."));
 	TAutoConsoleVariable<int32> ColourBlind(TEXT("ff.ColourBlind"), 0, TEXT("Shifts colours: 0 off, 1 green, 2 red, 3 blue."));
 
@@ -328,6 +367,12 @@ void AFFMenus::BeginPlay()
 		}
 	}
 	RestoreScreen();
+	WatchTheWindow();
+	// The settings give the player's limit back also while the window is behind another.
+	if (IsPlayed() && FSlateApplication::IsInitialized() && !FSlateApplication::Get().IsActive())
+	{
+		InFront(false);
+	}
 	SetSettings(Settings);
 
 	FString Screen;
