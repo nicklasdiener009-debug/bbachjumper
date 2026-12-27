@@ -9,7 +9,7 @@ THIRD_PARTY_INCLUDES_END
 // Every function of ff_client.h and ff_game.h that is used here.
 #define FF_FUNCTIONS(F) \
 	F(version) F(open) F(close) F(send) F(can) F(update) F(frame) F(machine) F(belt) F(height) F(settlements) F(way) F(find) F(name) \
-	F(near) F(land) F(tile) F(buildings) F(catalogue) F(hold) F(swap) F(hands) F(eyes) \
+	F(near) F(land) F(tile) F(buildings) F(land_buildings) F(catalogue) F(hold) F(swap) F(hands) F(eyes) \
 	F(prepare) F(draw_models) F(draw) F(draw_raise) F(draw_missing) F(weather) F(cover) F(empty_chests) F(fallen) F(rocks) F(burnt) F(floods) \
 	F(start_open) F(start_update) F(start_first) F(start_problem) F(error_take) F(start_leave) F(start_close) \
 	F(sound_open) F(sound_hear) F(sound_play) F(sound_speak) F(sound_close) F(speaker_fill) F(speaker_close)

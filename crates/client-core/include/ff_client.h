@@ -1210,6 +1210,9 @@ const FfTile *ff_tile(FfClient *client, uint32_t column, uint32_t row);
  * its lamps, as a .ffblocks file (crates/terrain/PACK.md). Writes up to `room` bytes and gives how many there
  * are, 0 for bare land. Ask anew when FfFrame.land changes. */
 size_t ff_buildings(FfClient *client, uint8_t *bytes, size_t room);
+/* The same without the mines under the land: byte for byte the land's own .ffblocks file, by which its models are
+ * found. Its boxes and spots are the first of those in ff_buildings, in the same order. */
+size_t ff_land_buildings(FfClient *client, uint8_t *bytes, size_t room);
 /* Valid until ff_close; `unlocked` and FfUnlock.state change with ff_update. */
 const FfCatalogue *ff_catalogue(FfClient *client);
 
