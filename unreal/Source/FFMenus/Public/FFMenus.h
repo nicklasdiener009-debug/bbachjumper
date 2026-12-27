@@ -52,7 +52,9 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusSound, const FString&);
 using FFFChangedKeys = TMap<FString, FKey>;
 DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusKeys, const FFFChangedKeys&);
 DECLARE_MULTICAST_DELEGATE(FFFOnMenusUsualKeys);
-DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusPad, const TMap<FString, FString>&);
+// The macro takes a comma inside a template for the next argument.
+using FFFPadNames = TMap<FString, FString>;
+DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusPad, const FFFPadNames&);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FFFOnMenusHold, const FString&, const FString&);
 
 /// The screens and the display during play. All of it is drawn in crates/menus.
