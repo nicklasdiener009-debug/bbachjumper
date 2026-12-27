@@ -92,7 +92,7 @@ commands (`crates/api`), in fixed steps.
 | Up-time, force graph; achievements | `crates/menus/src/record.rs`, `crates/screens/src/awards.rs`, both shown in the notebook |
 | Credits | `crates/menus/src/screens/settings.rs` (`CREDITS`); the code of others and free assets in `crates/menus/text/third_party.txt`, written by `tools/credits/third_party.py` (run it after `Cargo.lock` or an asset list changes) |
 | "Really?" before leaving or the main menu | `crates/menus/src/screens/leave.rs` |
-| What a controller changes on the screens (button names, prompts, letters) | `crates/menus/src/screens/pad.rs`, `pad_button` in `lib.rs`; the buttons themselves are fixed in `FFPlayerController.cpp`, device watch and right stick in `SFFMenus.cpp` |
+| What a controller changes on the screens (button names, prompts, letters) | `crates/menus/src/screens/pad.rs`, `pad_button` in `lib.rs`; which button does what is in `FFKeys.cpp` (usual ones also in `pad.rs`), changed on the settings page, carried out by `PadDown`/`PadPressed` in `FFPlayerController.cpp`, device watch and right stick in `SFFMenus.cpp` |
 | Photo mode | `SetPhoto` in `unreal/Source/FFPlayer/Private/FFPlayerController.cpp` |
 | Made only at a bench | `at_its_bench` in `crates/world/src/abbey.rs`, `AT` in `content/source/build.py` |
 | Order of the bag and chests | `Arrange` in `crates/world/src/commands.rs`, `Bag::arrange`, `SiteChange::Arrange` in `crates/factory`; test `crates/server/tests/chests.rs` |

@@ -273,6 +273,8 @@ pub unsafe extern "C" fn ffm_show(menus: *mut FfmMenus, screen: *const c_char, a
                 m.menus.point();
                 1
             }
+            // The window is to be closed. 0: let it.
+            Some(name) if name == "quit" => m.menus.ask_leave(&*m.door).into(),
             // The same: no screen, the menus know what is in the bag.
             Some(name) if name == "eat" => {
                 m.menus.eat(&mut *m.door);
@@ -492,6 +494,7 @@ pub unsafe extern "C" fn ffm_frame(menus: *mut FfmMenus, width: u32, height: u32
                     Want::Set { what, to } => m.tell(&json!({"set": what, "to": to})),
                     Want::Keys(changed) => m.tell(&json!({"keys": changed})),
                     Want::UsualKeys => m.tell(&json!({"usual_keys": true})),
+                    Want::PadButtons(changed) => m.tell(&json!({"pad": changed})),
                     Want::Leave => m.tell(&json!({"leave": true})),
                     Want::Home => m.tell(&json!({"home": true})),
                     Want::Act(action) => m.tell(&json!({"act": action})),
@@ -529,6 +532,7 @@ pub unsafe extern "C" fn ffm_settings(menus: *mut FfmMenus, settings: *const c_c
                     labels: all(keys),
                     names: given["names"].as_object().map(all).unwrap_or_default(),
                     taken: given["taken"].as_array().into_iter().flatten().map(text).collect(),
+                    pad: given["pad"].as_object().map(all).unwrap_or_default(),
                 },
             );
             1

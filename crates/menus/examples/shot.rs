@@ -326,7 +326,12 @@ fn main() {
         menus.settings.insert(what.into(), (what != "counter" || option("clean=").is_none()).into());
     }
     menus.settings.insert("text".into(), option("text=").map_or(100.0, |n| n.parse().expect("a percentage")).into());
-    let keys = ff_menus::Keys { labels: menus.play.keys.clone(), names: menus.play.keys.clone(), taken: vec![] };
+    let keys = ff_menus::Keys {
+        labels: menus.play.keys.clone(),
+        names: menus.play.keys.clone(),
+        taken: vec![],
+        pad: Default::default(),
+    };
     menus.set(menus.settings.clone(), keys);
     menus.set_pad(option("pad=").is_some());
     if let Some(s) = Screen::named(screen, about.parse().unwrap_or(0)) {

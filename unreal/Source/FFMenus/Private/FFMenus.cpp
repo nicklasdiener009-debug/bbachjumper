@@ -267,6 +267,11 @@ void AFFMenus::BeginPlay()
 	Widget->OnHold = [this](const FString& Kind, const FString& Id) { OnHold.Broadcast(Kind, Id); };
 	Widget->OnNews = [this](const FString& News) { Hear(News); };
 	Window->AddViewportWidgetContent(Widget.ToSharedRef(), 10);
+	// Alt+F4 and the window's close button ask as "leave" does; a second one closes.
+	if (IsPlayed())
+	{
+		Window->OnWindowCloseRequested().BindWeakLambda(this, [this]() { return !Show(TEXT("quit"), 0); });
+	}
 
 	Brightness->SetOnChangedCallback(FConsoleVariableDelegate::CreateStatic(&Brighten));
 	ColourBlind->SetOnChangedCallback(FConsoleVariableDelegate::CreateStatic(&Recolour));
@@ -308,6 +313,7 @@ void AFFMenus::EndPlay(const EEndPlayReason::Type Why)
 		Widget->OnNews = nullptr;
 		if (UGameViewportClient* Window = GetWorld()->GetGameViewport())
 		{
+			Window->OnWindowCloseRequested().Unbind();
 			Window->RemoveViewportWidgetContent(Widget.ToSharedRef());
 		}
 		Widget.Reset();
@@ -410,6 +416,12 @@ void AFFMenus::SetSettings(const FFFMenusSettings& New)
 		Names->SetStringField(Key.Key, Key.Value.ToString());
 	}
 	All->SetObjectField(TEXT("names"), Names);
+	const TSharedRef<FJsonObject> Buttons = MakeShared<FJsonObject>();
+	for (const TPair<FString, FString>& One : Settings.Pad)
+	{
+		Buttons->SetStringField(One.Key, One.Value);
+	}
+	All->SetObjectField(TEXT("pad"), Buttons);
 	TArray<TSharedPtr<FJsonValue>> Taken;
 	for (const FKey& Key : Settings.Taken)
 	{
@@ -475,6 +487,17 @@ void AFFMenus::Hear(const FString& News)
 	if (Said->TryGetStringField(TEXT("copy"), Copied))
 	{
 		FPlatformApplicationMisc::ClipboardCopy(*Copied);
+		return;
+	}
+	const TSharedPtr<FJsonObject>* Buttons = nullptr;
+	if (Said->TryGetObjectField(TEXT("pad"), Buttons))
+	{
+		TMap<FString, FString> Changed;
+		for (const auto& One : (*Buttons)->Values)
+		{
+			Changed.Add(FString(*One.Key), One.Value->AsString());
+		}
+		OnPad.Broadcast(Changed);
 		return;
 	}
 	const TSharedPtr<FJsonObject>* Keys = nullptr;

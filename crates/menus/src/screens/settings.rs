@@ -169,7 +169,7 @@ pub fn show(
     kit: &Kit,
     values: &mut Map<String, Value>,
     keys: &BTreeMap<String, String>,
-    pad: bool,
+    pad: Option<&BTreeMap<String, String>>,
     names: &BTreeMap<String, String>,
     waiting: &mut Option<String>,
     online: bool,
@@ -232,8 +232,8 @@ pub fn show(
     }
     room.min.y += 4.0;
     scrolled(ui, room, "keys", |ui| {
-        if pad {
-            controller(ui, kit);
+        if let Some(buttons) = pad {
+            controller(ui, kit, buttons, waiting);
         }
         for (headline, actions) in KEYS {
             if !actions.iter().any(|a| keys.contains_key(*a)) {
@@ -254,10 +254,10 @@ pub fn show(
     next
 }
 
-/// What the buttons of a controller do, to be read: they can't be changed.
-fn controller(ui: &mut Ui, kit: &Kit) {
+/// What the buttons of a controller do. A click on an action waits for its button.
+fn controller(ui: &mut Ui, kit: &Kit, buttons: &BTreeMap<String, String>, waiting: &mut Option<String>) {
     kit.heading(ui, &kit.say("settings.controller"));
-    kit.text(ui, kit.say("settings.controller_fixed"), SMALL, SOFT, Weight::Regular);
+    kit.text(ui, kit.say("settings.controller_change"), SMALL, SOFT, Weight::Regular);
     ui.spacing_mut().item_spacing.y = 0.0;
     let row = |ui: &mut Ui, what: &str, button: &str| {
         let (on, _) = ui.allocate_exact_size(vec2(ui.available_width() - 14.0, 29.0), Sense::hover());
@@ -267,10 +267,21 @@ fn controller(ui: &mut Ui, kit: &Kit) {
     };
     row(ui, "settings.pad_walk", "Left stick");
     row(ui, "settings.pad_look", "Right stick");
-    // Walking has its row, and picking the same is only for a weapon.
-    for (action, button) in pad::BUTTONS.iter().filter(|(a, _)| !["move_forward", "build_pick"].contains(a)) {
-        row(ui, &format!("settings.key.{action}"), button);
+    for (action, _) in pad::USUAL {
+        let Some(binding) = buttons.get(action) else { continue };
+        let waits = waiting.as_deref().and_then(|w| w.strip_prefix(pad::ROW));
+        let here = waits.filter(|w| w.trim_start_matches(pad::HOLD) == action);
+        let label = match here {
+            Some(w) if w.starts_with(pad::HOLD) => format!("{}+", pad::written(pad::MODIFIER)),
+            Some(_) => kit.say("settings.press_button"),
+            None => pad::written(binding),
+        };
+        if key_row(ui, kit, action, &label, false, true) && here.is_none() {
+            *waiting = Some(format!("{}{action}", pad::ROW));
+        }
     }
+    row(ui, "settings.key.bag", "View");
+    row(ui, "settings.key.menu", "Menu");
     row(ui, "settings.pad_things", "D-pad left and right");
     row(ui, "rail.pages", "hold View");
     ui.add_space(10.0);

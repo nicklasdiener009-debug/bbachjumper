@@ -95,6 +95,14 @@ public:
 private:
 	FFFWish FromKeys() const;
 	FFFFingers FingersFromKeys() const;
+	/// Notes which buttons went down while the holding button was down: they do their other thing until pressed again.
+	void NotePad();
+	bool PadFree(const FKey& Button) const;
+	/// Whether the button of the action is down, or went down just now. See FFKeys::Pad.
+	bool PadDown(const TCHAR* Action) const;
+	bool PadPressed(const TCHAR* Action) const;
+	bool PadMatches(const struct FFFPadButton& One) const;
+	TSet<FKey> WithHold;
 	/// The quick slot last chosen on a controller, whose pad goes from one to the next.
 	mutable int32 PadSlot = 0;
 	/// How long the View button of a controller has been down, or less than 0.

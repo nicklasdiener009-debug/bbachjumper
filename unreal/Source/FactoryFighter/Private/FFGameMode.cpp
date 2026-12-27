@@ -111,12 +111,18 @@ void AFFGameMode::Connect(AFFMenus& Menus, AFFPlayerController& Player)
 			Settings.Changeable.Add(Action.Name, Action.Key);
 		}
 		Settings.Taken = FFKeys::Fixed();
+		Settings.Pad = FFKeys::PadText();
 		Menus.SetSettings(Settings);
 	};
 	ShowSettings();
 	Menus.OnKeys.AddWeakLambda(&Player, [ShowSettings](const FFFChangedKeys& Changed)
 	{
 		FFKeys::Change(Changed);
+		ShowSettings();
+	});
+	Menus.OnPad.AddWeakLambda(&Player, [ShowSettings](const TMap<FString, FString>& Changed)
+	{
+		FFKeys::ChangePad(Changed);
 		ShowSettings();
 	});
 	Menus.OnUsualKeys.AddWeakLambda(&Player, [ShowSettings]

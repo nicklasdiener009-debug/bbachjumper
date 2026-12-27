@@ -466,6 +466,7 @@ fn some_keys() -> Keys {
         labels: all(["Tab", "Space Bar", "Left Shift", "Esc"]),
         names: all(["Tab", "SpaceBar", "LeftShift", "Escape"]),
         taken: vec!["One".into()],
+        pad: Default::default(),
     }
 }
 
@@ -1474,4 +1475,54 @@ fn no_key_moves_onto_the_controller() {
     assert!(p.menus.pressed("Gamepad_FaceButton_Left"));
     p.rest();
     assert_eq!(p.wants(), vec![]);
+}
+
+#[test]
+fn controller_buttons_can_be_changed_and_prompts_follow() {
+    let mut p = Player::new();
+    p.menus.set(Default::default(), some_keys());
+    p.open(Screen::Settings);
+    p.menus.set_pad(true);
+    p.rest();
+    let buttons = |all: &[(&str, &str)]| {
+        vec![Want::PadButtons(all.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect())]
+    };
+    // The button of another action: the two change places.
+    p.click("Jump");
+    assert!(p.menus.pressed("Gamepad_FaceButton_Left"));
+    p.rest();
+    let swapped = [("jump", "Gamepad_FaceButton_Left"), ("interact", "Gamepad_FaceButton_Bottom")];
+    assert_eq!(p.wants(), buttons(&swapped));
+    assert_eq!((p.menus.play.keys["jump"].as_str(), p.menus.play.keys["interact"].as_str()), ("X", "A"));
+    // With B first it is the button held with B.
+    p.click("Jump");
+    assert!(p.menus.pressed("Gamepad_FaceButton_Right"));
+    assert!(p.menus.pressed("Gamepad_FaceButton_Top"));
+    p.rest();
+    assert_eq!(p.wants(), buttons(&[("jump", "Hold+Gamepad_FaceButton_Top")]));
+    assert_eq!(p.menus.play.keys["jump"], "B+Y");
+    // B twice keeps the old one, and left of the pad alone stays with the things in hand.
+    p.click("Jump");
+    assert!(p.menus.pressed("Gamepad_FaceButton_Right"));
+    assert!(p.menus.pressed("Gamepad_FaceButton_Right"));
+    assert!(!p.menus.pressed("Gamepad_FaceButton_Bottom"));
+    p.click("Jump");
+    assert!(p.menus.pressed("Gamepad_DPad_Left"));
+    p.rest();
+    assert_eq!(p.wants(), vec![]);
+    // Keyboard and mouse again: nothing waits, and the keys are written.
+    p.menus.set_pad(false);
+    assert_eq!(p.menus.play.keys["jump"], "Space Bar");
+}
+
+#[test]
+fn closing_the_window_asks_once() {
+    let mut p = Player::new();
+    assert!(p.menus.ask_leave(&p.door));
+    p.rest();
+    assert!(p.menus.place_of("Yes, leave").is_some());
+    // A second time closes.
+    assert!(!p.menus.ask_leave(&p.door));
+    p.click("Yes, leave");
+    assert_eq!(p.wants(), vec![Want::Leave]);
 }
