@@ -153,3 +153,8 @@ an iron helmet hides hair and beard. Dyes are now laid over grey instead of beig
 **2026-12-26, the tool arm.** A frame on the back carries an arm of two stiff links that ends in a hook, a claw or a drill. It is worked out, not animated: folded behind the shoulder at rest, over the outside of the right shoulder to the thing when the library says so, back again by the same way, never through the head and never quite straight. It doesn't cross in front of the neck: what is on the left it only points at. The hook leaves when the arm is up, at 14 m/s, and the arm folds only when it is in again. In the own view the frame isn't drawn and the arm comes past the right side; the body looks ahead there whatever the eyes do. The models are nine stiff pieces (`arm_*`), so everybody nearer than 60 m gets nine plain meshes and no bones. The fields come from the library; with one that has none nothing is drawn.
 
 **2026-12-26, tools in the hand.** While a player gathers, the hand holds the tool that does the work, and everyone sees which. Stone and steel tools are their own meshes (`tool_<item>`), iron ones the axe and pick there were. The server says which tool it is, so the picture never claims a better one than the player has.
+
+**2026-12-27, empty hands are empty.** The own right hand no longer holds a hammer all the time: a new player starts without
+tools, and a picture that shows one says otherwise. Now it holds the hammer only while something to build is in hand, else the
+tool that worked last or the first one in the bag, else nothing. To change it the hand goes down and comes up again. The client
+core says which (`FfFrame.waits_in_hand`, in place of the spare field after `steers`).

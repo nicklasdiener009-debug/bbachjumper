@@ -1119,19 +1119,22 @@ def marks_of_new(one):
 
 
 def sign(rows, level):
-    """A team's maker's mark on a post: the board shows it on both sides, so it reads from either way."""
+    """A team's maker's mark, in bronze nails on a round of oak with a bronze rim. Both sides show it, so it reads from
+    either way."""
     p = Piece()
-    p.box("dark_oak", (-0.04, 0.0, -0.04), (0.04, 1.5, 0.04))
-    p.box("black_wood", (-0.3, 1.5, -0.03), (0.3, 2.1, 0.03))
+    high, sides = 1.0, (20, 14, 8, 6)[level]
+    p.box("dark_oak", (-0.04, 0.0, -0.04), (0.04, high, 0.04))
+    p.rod("bronze", (0.0, high, -0.03), (0.0, high, 0.03), 0.27, sides)
+    p.rod("dark_oak", (0.0, high, -0.045), (0.0, high, 0.045), 0.245, sides)
     if level < 3:
+        apart, head = 0.07, 0.031
         for row, line in enumerate(rows):
-            for column, mark in enumerate(line):
-                if mark == "#":
-                    for front in (-0.05, 0.03):
+            for column, nail in enumerate(line):
+                if nail == "#":
+                    for front in (-1, 1):
                         # Seen from behind the columns run the other way, and the mark stays the same.
-                        east = -0.25 + 0.1 * (column if front < 0 else 4 - column)
-                        up = 1.95 - 0.1 * row
-                        p.box("white_cloth", (east, up, front), (east + 0.1, up + 0.1, front + 0.02))
+                        at = (front * apart * (2 - column), high + apart * (2 - row))
+                        p.rod("bronze", (*at, front * 0.045), (*at, front * 0.06), head, (7, 6, 4)[level])
     return p
 
 

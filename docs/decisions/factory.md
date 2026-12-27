@@ -153,3 +153,8 @@ for or how long it still runs. After the review: from
 signing up for a raid on it takes nothing out of a chest, or an apron would be a safe hiding place; what only a player's own
 skill lets them make it doesn't learn; a tree gives it only what is left of the tree; and signs on stolen goods stay on them
 in its apron.
+
+**2026-12-27, water in basins has its own material.** `M_Liquid` takes its colour from the fourth number of each copy. Only
+pipes and the glass of a tank put a colour there; for a machine it is the time it last changed, for a keepsake nothing, so
+the water of fountain, troughs, wells and washer was drawn black. It is `M_Water` now: dark and mirroring where it lies,
+bright where it falls.

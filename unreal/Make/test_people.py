@@ -330,7 +330,7 @@ class People(unittest.TestCase):
             self.assertLess(got["side"], 46, "a hand is out of the picture")
             self.assertLess(got["quickest"], 7, "a hand jumps (metres a second)")
             self.assertLess(got["arms"], 0.002, "an arm grows")
-            self.assertEqual(got["hammers"], 1, "the hammer waits on land and is put away in the water")
+            self.assertEqual(got["hammers"], 1, "the hammer waits on land, and is put away in the water and when nobody builds")
 
     def test_who_crouches_is_lower(self):
         for rate in (30, 144):

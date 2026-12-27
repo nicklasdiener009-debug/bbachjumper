@@ -246,8 +246,21 @@ def traces_of_use(g, tone, orm, glow, place, numbers, time, what):
     g.end(g.custom("glow", Sheet=sheet, I=numbers, Time=time, What=what, P=place, Edge=(marks, "R")), "EMISSIVE_COLOR")
 
 
+def make_water(clock):
+    """The water of basins, troughs and wells. Its models are told no colour, unlike pipes and the glass of a tank."""
+    g = Graph("M_Water")
+    place, up = g.node("WorldPosition"), g.node("VertexNormalWS")
+    time = g.time(clock)
+    g.end(g.custom("water", P=place, N=up, Time=time), "BASE_COLOR")
+    g.end(g.node("Constant", r=0.06), "ROUGHNESS")
+    g.end(g.custom("ripples", P=place, N=up, Time=time), "NORMAL")
+    # Its code gives which way it faces in the world.
+    g.owner.set_editor_property("tangent_space_normal", False)
+    return g.done()
+
+
 def make_liquid(clock):
-    """What runs in pipes and stands in tanks."""
+    """What runs in pipes and stands in the glass of tanks."""
     g = Graph("M_Liquid")
     place = g.node("LocalPosition", included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS,
                    local_origin=unreal.LocalPositionOrigin.INSTANCE)
@@ -335,15 +348,16 @@ def make_pictures(assets):
 class Surfaces:
     """A variant of the material for every surface and use, made when it is first needed."""
 
-    def __init__(self, assets, painted, layered, liquid, glass, pictures, used):
+    def __init__(self, assets, painted, layered, liquid, water, glass, pictures, used):
         """`used`: the numbers of the scanned surfaces, for layers.py."""
-        self.assets, self.liquid, self.glass = assets, liquid, glass
+        self.assets, self.liquid, self.water, self.glass = assets, liquid, water, glass
         self.painted, self.layered, self.pictures, self.used, self.made = painted, layered, pictures, used, {}
         self.style = {plan["name"].removeprefix("MI_"): plan for plan in unreal_style.plan()}
 
-    def get(self, surface, what):
+    def get(self, surface, what, name):
+        """`name`: the model it is for."""
         if surface.removeprefix("plain_") == "liquid":
-            return self.liquid
+            return self.liquid if name.startswith(("pipe_", "gauge")) else self.water
         if surface == "glass_clear":
             return self.glass
         name = f"MI_{surface}_{what}"
@@ -410,7 +424,7 @@ def make_mesh(name, levels, surfaces, what):
     # so each level brings its own materials along, however Unreal arranges the slots of the whole.
     for part in parts:
         for number, slot in enumerate(part.get_editor_property("static_materials")):
-            part.set_material(number, surfaces.get(str(slot.get_editor_property("material_slot_name")), what))
+            part.set_material(number, surfaces.get(str(slot.get_editor_property("material_slot_name")), what, name))
     mesh = files.duplicate_asset(f"{TO}/Parts/{parts[0].get_name()}", f"{TO}/Models/{name}") or fail(f"{name}: no copy")
     without_nanite(mesh)
     for n in range(1, len(parts)):
@@ -449,7 +463,7 @@ def make_meshes(assets, listed, surfaces, same):
         what = "mover" if name in same["movers"] else bake.what_is(name)
         # The surfaces first: a mesh that stays may have one whose numbers are new.
         for material in {m for level in levels.values() for m in level["materials"]}:
-            surfaces.get(material, what)
+            surfaces.get(material, what, name)
 
         def new(old):
             if old:
@@ -493,8 +507,9 @@ def make():
     painted, layered = (assets.get(name, "", lambda _, on=on: make_surface(clock, pictures, on))
                         for name, on in (("M_Factory", False), ("M_Factory_layers", True)))
     liquid = assets.get("M_Liquid", "", lambda _: make_liquid(clock))
+    water = assets.get("M_Water", "", lambda _: make_water(clock))
     glass = assets.get("M_Glass", "", lambda _: make_glass(clock, pictures))
-    made = make_meshes(assets, listed, Surfaces(assets, painted, layered, liquid, glass, pictures, used), same)
+    made = make_meshes(assets, listed, Surfaces(assets, painted, layered, liquid, water, glass, pictures, used), same)
 
     factory = unreal.DataAssetFactory()
     factory.set_editor_property("data_asset_class", unreal.FFFactoryModels)
