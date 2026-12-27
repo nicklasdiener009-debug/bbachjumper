@@ -3,7 +3,7 @@
 
 use crate::commands::Who;
 use crate::World;
-use ff_animals::way::{Land, Ways};
+use ff_animals::way::{self, Land, Spot, Ways};
 use ff_animals::wild::{mix, Seen, Wild, HORSE, SHEEP};
 use ff_api::{Audience, Box3, BuildKind, Event, Ground, PlayerId, Refusal, Stack};
 use ff_base::{cos, sin, wire_struct, Bad, Pos, Reader, Wire, STEPS_PER_SECOND};
@@ -11,12 +11,14 @@ use ff_building::Shape;
 use std::collections::BTreeMap;
 
 /// One that is led looks for its way this often, in steps.
-const LOOK: u64 = STEPS_PER_SECOND / 4;
+const LOOK: u64 = STEPS_PER_SECOND / 2;
 /// All sheep this near to the one that is fed come along.
 const FLOCK_MM: u64 = 25_000;
 /// Each stands somewhere between these from whom it follows, and from further off than the last it runs.
 const BESIDE_MM: (u64, u64) = (1800, 4200);
 const HURRY_MM: u64 = 7000;
+/// How far its place gives way to what stands there.
+const SPOT_GIVES_MM: i32 = 3000;
 /// Nobody feeds an animal on another storey.
 const UP_MM: u32 = 2500;
 const PEN: &str = "stock_pen";
@@ -62,11 +64,12 @@ impl Flocks {
     pub(crate) fn read(step: u64, longest: u64, wild: &Wild, r: &mut Reader) -> Result<Self, Bad> {
         let mut led: BTreeMap<u16, Led> = Wire::get(r)?;
         let far = |v: i32| v.unsigned_abs() > 100_000_000;
-        let wrong = |l: &Led| [l.x, l.z, l.goal.0, l.goal.1].into_iter().any(far) || l.until > step + longest;
-        if led.values().any(wrong) {
+        if led.values().any(|l| [l.x, l.z, l.goal.0, l.goal.1].into_iter().any(far)) {
             return Err(Bad::Value);
         }
         led.retain(|id, _| wild.kind(*id) == SHEEP);
+        // The balance may let them follow for less long today.
+        led.values_mut().for_each(|l| l.until = l.until.min(step + longest));
         Ok(Self { led })
     }
 }
@@ -75,10 +78,25 @@ fn flat(a: (i32, i32), b: (i32, i32)) -> u64 {
     Pos::new(a.0, 0, a.1).distance(Pos::new(b.0, 0, b.1))
 }
 
+/// So far on the straight way to a place, and no further than it.
+fn toward(from: Spot, to: Spot, far: u64) -> Spot {
+    let left = flat(from, to).max(1);
+    let far = far.min(left) as i64;
+    let on = |a: i32, b: i32| a.saturating_add((far * (i64::from(b) - i64::from(a)) / left as i64) as i32);
+    if far as u64 == left {
+        to
+    } else {
+        (on(from.0, to.0), on(from.1, to.1))
+    }
+}
+
 impl World {
-    pub(crate) fn led_seen(&self, id: u16) -> Option<Seen> {
+    /// Where it is at a step: a little further along its way for one that is to come.
+    pub(crate) fn led_seen(&self, id: u16, step: u64) -> Option<Seen> {
         let l = self.flocks.led.get(&id)?;
-        Some(Seen { id, kind: SHEEP, x: l.x, z: l.z, fleeing: false, up: 0 })
+        let far = step.saturating_sub(self.step).min(STEPS_PER_SECOND) * self.number("flock_walk_mm_per_s", 2200);
+        let (x, z) = toward((l.x, l.z), l.goal, far / STEPS_PER_SECOND);
+        Some(Seen { id, kind: SHEEP, x, z, fleeing: false, up: 0 })
     }
 
     pub(crate) fn led_longest(&self) -> u64 {
@@ -107,6 +125,9 @@ impl World {
         if seen.fleeing {
             return Err(Refusal::Busy {});
         }
+        if !ff_animals::free_way(who.pos, pos, &(&self.woods.cleared(&self.map), &self.building)) {
+            return Err(Refusal::Blocked {}); // not through a wall
+        }
         match seen.kind {
             SHEEP => self.lead(who, id, &seen)?,
             HORSE => self.catch_horse(who, id, pos)?,
@@ -129,7 +150,8 @@ impl World {
         self.spend_fodder(who, self.number("flock_fodder", 1) as u32)?;
         let near = self.game_near(self.step, &[(fed.x, fed.z)], FLOCK_MM);
         let until = self.step + self.led_longest();
-        for s in near.iter().filter(|s| s.kind == SHEEP && (s.id == id || !s.fleeing)) {
+        let comes = |s: &&Seen| s.kind == SHEEP && !s.fleeing && flat((s.x, s.z), (fed.x, fed.z)) <= FLOCK_MM;
+        for s in near.iter().filter(comes) {
             self.flocks.led.insert(s.id, Led { by: who.id, x: s.x, z: s.z, goal: (s.x, s.z), until });
         }
         Ok(())
@@ -152,7 +174,7 @@ impl World {
         let (least, most) =
             (self.number("wild_horse_trait_least_pct", 105), self.number("wild_horse_trait_most_pct", 115));
         let drawn = mix(self.seed ^ 0x4025, u64::from(entity.0), self.step);
-        self.animals.tamed(entity, (least + (drawn >> 8) % (most.saturating_sub(least) + 1)) as u8, drawn);
+        self.animals.tamed(&content, entity, (least + (drawn >> 8) % (most.saturating_sub(least) + 1)) as u8, drawn);
         self.mark_vehicle(who.id, entity);
         self.wild.away_until(id, self.step + self.number("wild_horse_back_seconds", 10_800) * STEPS_PER_SECOND);
         let site = self.map.site_at(pos.x, pos.z);
@@ -160,10 +182,15 @@ impl World {
         Ok(())
     }
 
-    /// It has had enough, stands about for a while and walks home.
+    /// It has had enough, stands about for a while and walks home. From where no way leads home it is gone for a while.
     pub(crate) fn led_no_more(&mut self, id: u16) {
         if let Some(l) = self.flocks.led.remove(&id) {
-            self.wild.walk_home(id, self.step, (l.x, l.z));
+            let solids = (&self.woods.cleared(&self.map), &self.building);
+            let land = Land { ground: &*self.map, solids: &solids };
+            if !self.wild.walk_home(land, id, self.step, (l.x, l.z)) {
+                let back = self.number("flock_strays_seconds", 300) * STEPS_PER_SECOND;
+                self.wild.away_until(id, self.step + back);
+            }
         }
     }
 
@@ -189,35 +216,36 @@ impl World {
         // Each has its own place around them, or six sheep would stand in one spot.
         let own = mix(self.seed, u64::from(id), 5);
         let beside = (BESIDE_MM.0 + (own >> 20) % (BESIDE_MM.1 - BESIDE_MM.0)) as i64;
-        let part = |far: i64, n: i32| (far * i64::from(n) / i64::from(ff_base::UNIT)) as i32;
-        let spot =
-            |turn: u16| (to.0.saturating_add(part(beside, sin(turn))), to.1.saturating_add(part(beside, cos(turn))));
+        let part = |n: i32| (beside * i64::from(n) / i64::from(ff_base::UNIT)) as i32;
+        let spot = (to.0.saturating_add(part(sin(own as u16))), to.1.saturating_add(part(cos(own as u16))));
         let away = flat(here, to);
         let mut l = l;
-        let near = flat(here, spot(own as u16));
-        if away <= BESIDE_MM.1 && near > 0 && away >= BESIDE_MM.0 {
-            return; // near enough: it grazes
-        }
-        if (self.step + u64::from(id)).is_multiple_of(LOOK) || l.goal == here {
+        if (BESIDE_MM.0..=BESIDE_MM.1).contains(&away) {
+            l.goal = here; // near enough: it grazes
+        } else {
             let solids = (&self.woods.cleared(&self.map), &self.building);
             let land = Land { ground: &*self.map, solids: &solids };
-            let way = Ways::default().find(land, here, spot(own as u16));
-            let way = way.or_else(|| Ways::default().find(land, here, to));
-            l.goal = way.iter().flatten().copied().find(|c| flat(here, *c) > 200).unwrap_or(here);
-        }
-        let left = flat(here, l.goal);
-        if left > 0 {
-            let pace = match away > HURRY_MM {
-                true => self.number("wild_sheep_run_mm_per_s", 6000),
-                false => self.number("flock_walk_mm_per_s", 2200),
+            let corner = |from: Spot| {
+                let way = way::free_near(land, spot, SPOT_GIVES_MM).and_then(|s| Ways::default().find(land, from, s));
+                way.iter().flatten().copied().find(|c| flat(from, *c) > 200).unwrap_or(from)
             };
-            let far = (pace / STEPS_PER_SECOND).min(left) as i64;
-            let on = |from: i32, goal: i32| {
-                from.saturating_add((far * (i64::from(goal) - i64::from(from)) / left as i64) as i32)
-            };
-            let next = (on(l.x, l.goal.0), on(l.z, l.goal.1));
-            if self.map.inside(next.0, next.1) {
-                (l.x, l.z) = next;
+            if (self.step + u64::from(id)).is_multiple_of(LOOK) {
+                l.goal = corner(here);
+            }
+            let left = flat(here, l.goal);
+            if left > 0 {
+                let pace = match away > HURRY_MM {
+                    true => self.number("wild_sheep_run_mm_per_s", 6000),
+                    false => self.number("flock_walk_mm_per_s", 2200),
+                };
+                let next = toward(here, l.goal, pace / STEPS_PER_SECOND);
+                if self.map.inside(next.0, next.1) {
+                    (l.x, l.z) = next;
+                }
+                // Round the corner at once. Where no way leads on it waits for its next look: searching costs.
+                if (l.x, l.z) == l.goal {
+                    l.goal = corner(l.goal);
+                }
             }
         }
         self.flocks.led.insert(id, l);

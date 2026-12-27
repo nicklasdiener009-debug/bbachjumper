@@ -202,7 +202,7 @@ impl World {
         };
         let beasts = self.beasts.all().filter_map(|(id, _)| self.beast_seen(id, step)).filter(close);
         let hounds = self.hounds.all().filter_map(|(id, _)| self.hound_seen(id, step)).filter(close);
-        let led = self.flocks.ids().filter_map(|id| self.led_seen(id)).filter(close);
+        let led = self.flocks.ids().filter_map(|id| self.led_seen(id, step)).filter(close);
         calm.chain(beasts).chain(hounds).chain(led).collect()
     }
 
@@ -211,7 +211,7 @@ impl World {
         if self.beasts.get(id).is_some() {
             return self.beast_seen(id, step);
         }
-        if let Some(other) = self.hound_seen(id, step).or_else(|| self.led_seen(id)) {
+        if let Some(other) = self.hound_seen(id, step).or_else(|| self.led_seen(id, step)) {
             return Some(other);
         }
         let solids = (&self.woods.cleared(&self.map), &self.building);

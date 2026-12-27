@@ -171,3 +171,28 @@ fn a_wild_horse_is_for_whoever_creeps_up_with_fodder_first() {
     assert!(loaded(&g.w, &g.w.sections()).unwrap().sections() == g.w.sections());
     g.assert_balanced();
 }
+
+#[test]
+fn one_that_is_left_too_far_from_home_is_back_there_later() {
+    let (mut g, _) = country("stonevale");
+    g.conjure(&["fodder"]);
+    let one = *all(&g, SHEEP).iter().min_by_key(|a| (away(&g, a), a.id)).unwrap();
+    to_animal(&mut g, true, one.id);
+    g.act(PlayerCommand::Coax { animal: one.id });
+    // Away from its home, further than any way leads back.
+    let to = (-one.x.signum() * 210_000, -one.z.signum() * 210_000);
+    go(&mut g, false, 1000, |_| to);
+    g.run(60 * 10);
+    let left = g.w.game(one.id, g.w.step()).unwrap();
+    assert!(away(&g, &left) < 6000, "{left:?} {:?}", g.pos());
+    let ada = g.me;
+    g.w.apply(&leave(ada)).unwrap();
+    g.run(60);
+    assert_eq!(g.w.game(one.id, g.w.step()), None);
+    let mut again = loaded(&g.w, &g.w.sections()).unwrap();
+    g.run(60 * 320);
+    (0..60 * 320).for_each(|_| again.advance());
+    assert!(again.sections() == g.w.sections());
+    let home = g.w.game(one.id, g.w.step()).unwrap();
+    assert!(Pos::new(home.x, 0, home.z).distance(Pos::new(one.x, 0, one.z)) < 25_000);
+}
