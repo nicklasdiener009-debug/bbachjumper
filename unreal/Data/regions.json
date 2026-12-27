@@ -1,0 +1,14 @@
+{
+	"about": "ONLY ON THIS BRANCH: geese, goats, a stag, sheep and horses in a ring round the starting yard. make.py play --script=unreal/Data/regions.json --out=FOLDER --screens --map=the big map.",
+	"seconds": 60,
+	"do": [
+		{ "at": 2, "for": 16, "turn": 360, "up": -4 },
+		{ "at": 19, "for": 10, "to_beast": true },
+		{ "at": 30, "for": 2, "turn": 120 },
+		{ "at": 32, "for": 4, "forward": 1, "sprint": true },
+		{ "at": 36, "for": 8, "to_beast": true },
+		{ "at": 45, "for": 2, "turn": 120 },
+		{ "at": 47, "for": 4, "forward": 1, "sprint": true },
+		{ "at": 51, "for": 8, "to_beast": true }
+	]
+}

@@ -73,6 +73,20 @@ fn locals(map: &Map, seed: u64) -> Vec<(u8, (i32, i32))> {
             }
         }
     }
+    // ONLY TO LOOK AT IT, never for main: one herd of each kind in a ring round every starting yard.
+    const RING: [(u8, u64, i32, i32); 5] =
+        [(GOOSE, 7, -24, 14), (GOAT, 5, 24, 14), (STAG, 1, 0, 34), (SHEEP, 6, 22, -18), (HORSE, 5, -24, -20)];
+    let mut look = vec![];
+    for site in (0..map.starts()).filter_map(|n| map.site(ff_api::SiteId(n))) {
+        for (kind, many, east, north) in RING {
+            for one in 0..many as i32 {
+                let (x, z) = (east * 1000 + (one % 3) * 3500, north * 1000 + (one / 3) * 3500);
+                look.push((kind, (site.x + x, site.z + z)));
+            }
+        }
+    }
+    look.extend(all);
+    let mut all = look;
     all.truncate(usize::from(LOCALS));
     all
 }
@@ -255,7 +269,8 @@ impl World {
         let dark = ff_weather::night(self.tick()) as u64;
         let wary_pct = |kind: u8| {
             let pct = self.wild.rules().kinds[usize::from(kind)].map_or(100, |k| k.wary_pct);
-            // Birds sleep at night, and notice only who is among them.
+            let pct = if kind >= GOOSE { pct.min(4) } else { pct }; // ONLY TO LOOK AT IT
+                                                                    // Birds sleep at night, and notice only who is among them.
             if kind == GOOSE && dark > 500 {
                 pct / 4
             } else {

@@ -1,0 +1,25 @@
+{
+	"about": "ONLY ON THIS BRANCH: the Weathering Yard, looked at from a player's height and walked round. make.py act --script=unreal/Data/weathering.json --map=the big map.",
+	"seconds": 32,
+	"yard": {
+		"ahead": 5,
+		"steps": [
+			{ "stand": "map", "east": -1264, "north": -1739 },
+			{ "build": "weathering_yard", "as": "yard", "east": 0, "north": 18 },
+			{ "recipe": "bog_oak", "in": "yard" },
+			{ "go": true, "east": 0, "north": 8 },
+			{ "put": "oak_log", "in": "yard", "amount": 30 },
+			{ "go": true, "east": 0, "north": 0 }
+		]
+	},
+	"do": [
+		{ "at": 0, "for": 3, "up": -4 },
+		{ "at": 4, "for": 3, "forward": 1 },
+		{ "at": 8, "for": 4, "turn": -25 },
+		{ "at": 12, "for": 4, "turn": 50 },
+		{ "at": 16, "for": 1, "turn": 45 },
+		{ "at": 17, "for": 5, "forward": 1 },
+		{ "at": 22, "for": 2, "turn": -130 },
+		{ "at": 25, "for": 7, "forward": 0.3, "turn": -20 }
+	]
+}
