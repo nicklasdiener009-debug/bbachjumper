@@ -76,6 +76,7 @@ namespace FFPerson
 		bool bCrouches = false;       // bent low, also while walking
 		bool bSwims = false;          // the feet hang in deep water, head and neck are out
 		bool bRows = false;           // on the bench of a rowing boat, whose keel is where the feet would stand
+		float Oars = 0;               // where its oars are in their stroke, 0 to 1: at 0 the blades are lowest
 		bool bHasThing = false;       // what the hands are at stands in this box
 		double Low[3] = {}, High[3] = {};
 		double RungsFrom = 0;         // height of the ladder's foot

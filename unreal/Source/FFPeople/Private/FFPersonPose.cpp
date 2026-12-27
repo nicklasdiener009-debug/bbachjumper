@@ -371,6 +371,15 @@ namespace FFPerson
 		Extra[Spine1] = Quat::Round({1, 0, 0}, Dip.At * 1.3f) * Extra[Spine1];
 		Extra[Spine3] = Quat::Round({1, 0, 0}, Dip.At * 0.7f) * Extra[Spine3];
 
+		// The back goes with the oars, the eyes stay ahead.
+		if (Mode.bRows)
+		{
+			const float Leans = 0.16f + 0.14f * std::sin(2 * Pi * W.Oars);
+			Extra[Spine1] = Quat::Round({1, 0, 0}, Leans) * Extra[Spine1];
+			Extra[Neck] = Quat::Round({1, 0, 0}, Leans * -0.4f) * Extra[Neck];
+			Extra[Head] = Quat::Round({1, 0, 0}, Leans * -0.6f) * Extra[Head];
+		}
+
 		// Who swims looks ahead over the water. Out of it the body rights itself.
 		if (Tipped > 0.001f)
 		{
@@ -1436,27 +1445,36 @@ namespace FFPerson
 		}
 	}
 
-	/// On the bench of the skiff, looking to its bow: feet on the boards ahead, a hand on each oar. The places are those of
-	/// `skiff` in Make/factory_parts/standin.py.
+	/// A place on an oar of the skiff, so far out from its pin on the rail, along the oar. The oar goes round a slanted axis,
+	/// so its blade goes back through the water and forward over it. The numbers are those of `skiff` in
+	/// Make/factory_parts/standin.py.
+	Vec OarAt(float Out, float Stroke, float Far)
+	{
+		constexpr float Slant = 0.40f, Opens = 0.21f; // of the axis below level, and of the oar from the axis
+		const Vec Axis{Out * std::cos(Slant), -std::sin(Slant), 0}, Low{Out * -std::sin(Slant), -std::cos(Slant), 0};
+		const Vec Round = Low * std::cos(2 * Pi * Stroke) - Vec{0, 0, 1} * std::sin(2 * Pi * Stroke);
+		return Vec{Out * 0.76f, 0.97f, 0.45f} + (Axis * std::cos(Opens) + Round * std::sin(Opens)) * Far;
+	}
+
+	/// On the bench of the skiff, looking to its bow: feet on the boards ahead, a hand on each oar, which they push.
 	void PersonPose::Row()
 	{
-		constexpr float Bench = 0.45f, Back = -0.15f, Hips = 0.10f; // top and middle of the bench, and the hips above it
+		constexpr float Bench = 0.62f, Back = -0.15f, Hips = 0.10f; // top and middle of the bench, and the hips above it
 		const Vec Pelvic = Now[M.KeyBone[Pelvis]].P;
 		MoveAll({-Pelvic.X, Bench + Hips - Pelvic.Y, Back - Pelvic.Z});
 		for (int Side = 0; Side < 2; ++Side)
 		{
 			const float Out = Side == 0 ? 1.f : -1.f;
 			const Place &FlatFoot = M.Rest[M.Leg[Side][Foot]], &FlatBall = M.Rest[M.Leg[Side][Ball]];
-			const Vec Sole = Vec{Out * 0.13f, 0.02f + FlatBall.P.Y, 0.47f};
+			const Vec Sole = Vec{Out * 0.13f, 0.29f + FlatBall.P.Y, 0.47f};
 			Goal G;
 			G.Ball = Here * Sole;
 			G.Ankle = Here * (Sole + FlatFoot.P - FlatBall.P);
 			G.Foot = Here.R * FlatFoot.R;
 			G.Toe = Here.R * FlatBall.R;
 			BendLeg(Side, G, W.Seconds);
-			// The oar goes from its handle out over the rail and down to the water.
-			const Vec Handle{Out * 0.30f, 0.75f, 0.10f}, Blade{Out * 2.0f, 0.22f, 0.45f}, Along = (Handle - Blade).Unit();
-			HoldHand(Side, Handle - Along * 0.07f, Along);
+			const Vec Handle = OarAt(Out, W.Oars, -0.52f);
+			HoldHand(Side, Handle, (Handle - OarAt(Out, W.Oars, 0)).Unit());
 		}
 	}
 

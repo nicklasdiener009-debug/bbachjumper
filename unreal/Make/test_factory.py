@@ -283,9 +283,10 @@ class StandIns(unittest.TestCase):
                 self.assertAlmostEqual(min(v[1] for v in corners), 0.0, delta=0.08)
 
     def test_rail_cart_turns_its_wheels_and_the_barge_floats(self):
-        for name, turns in (("rail_cart", {0, bake.ROLL, bake.COVER}), ("boat", {0, bake.COVER}), ("skiff", {0, bake.COVER})):
-            for level in self.pieces[name][0]:
-                self.assertEqual({int(uv[1]) for m in level.values() for uv in m["uv"][4]}, turns, name)
+        for name, turns in (("rail_cart", {0, bake.ROLL, bake.COVER}), ("boat", {0, bake.COVER}), ("skiff", {0, bake.ROLL, bake.COVER})):
+            for n, level in enumerate(self.pieces[name][0]):
+                far = {bake.ROLL} if name == "skiff" and n == 3 else set()  # its oars are too thin to be seen from there
+                self.assertEqual({int(uv[1]) for m in level.values() for uv in m["uv"][4]}, turns - far, name)
                 low = min(v[1] for m in level.values() for v in m["at"])
                 # Wheels stand on the ground, a hull dips a little into the water.
                 self.assertAlmostEqual(low, -0.2 if name == "boat" else 0.0, delta=0.08)

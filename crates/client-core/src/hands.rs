@@ -33,6 +33,8 @@ const SADDLE_M: f64 = 0.55;
 const LIES_M: f64 = 1.3;
 /// The driver of a steam wagon stands on its deck.
 const DECK_M: f64 = 0.9;
+/// Whoever rows sits on the bench, so much lower than they stand.
+const BENCH_M: f64 = -0.24;
 /// Who crouches has the eyes so much lower.
 const CROUCH_M: f64 = 0.5;
 /// The lens of a clockwork spider is so much lower than the eyes of somebody who stands.
@@ -728,6 +730,7 @@ impl Client {
         let raised = match ridden.and_then(|v| self.view.content.transport(v.kind)).map(|t| t.kind) {
             Some(TransportKind::Mount) => SADDLE_M,
             Some(TransportKind::SteamWagon | TransportKind::Airship) => DECK_M,
+            Some(TransportKind::Skiff) => BENCH_M,
             _ => 0.0,
         };
         let speed = [me.speed.x, me.speed.y, me.speed.z].map(|v| f64::from(v) / 1000.0);
