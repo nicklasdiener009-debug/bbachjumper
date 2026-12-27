@@ -5,11 +5,11 @@
 //! expeditions. Such a wish is refused, and the server has the last word on all others.
 
 use crate::fallen;
-use crate::glance;
 use crate::host::{Host, Open};
 use crate::raid;
 use crate::shelf::Shelf;
 use crate::village;
+use crate::{glance, signs, spider};
 use ff_api::{Barter, BuildKind, EntityId, Filter, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId, Stack};
 use ff_client_core::carts::{yard_kind, YARDS};
 use ff_client_core::{
@@ -104,6 +104,9 @@ impl Door for Real<'_> {
         if question["ask"] == "village" {
             return entity(question).map_or(Value::Null, |e| village::answer(self.client, e));
         }
+        if question["ask"] == "spider" {
+            return spider::spider(self.client);
+        }
         if question["ask"] == "season" {
             return season(self.client);
         }
@@ -172,7 +175,18 @@ impl Door for Real<'_> {
         if question["ask"] == "factory" && !record {
             answer["roots"] = glance::roots(self.client);
         }
+        if question["ask"] == "bag" {
+            answer["signs"] = signs::in_bag(self.client);
+        }
+        if question["ask"] == "chest" && !answer.is_null() {
+            answer["signs"] = entity(question)
+                .map_or(Value::Null, |entity| signs::on(self.client, ff_api::SignedOn::Thing { entity }));
+        }
         if question["ask"] == "machine" {
+            if !answer["market"].is_null() {
+                answer["market"]["signs"] = signs::sold(self.client);
+            }
+            answer["wound"] = json!(entity(question).is_some_and(|e| self.client.wound().contains(&e)));
             answer["why"] = entity(question).map_or(Value::Null, |e| glance::why(self.client, e));
             answer["river"] = entity(question).map_or(Value::Null, |e| glance::river(self.client, e));
             fit_to_this_world(&mut answer, self.client, entity(question));
@@ -958,6 +972,7 @@ fn raid_report(content: &Content, r: &ff_client_core::RaidReport) -> ff_screens:
         lost: loot(&r.lost),
         won: loot(&r.won),
         dropped: loot(&r.dropped),
+        takers: r.takers.iter().map(|t| ff_screens::Taker { name: t.name.clone(), goods: loot(&t.goods) }).collect(),
         walls_broken: r.walls_broken,
         walls_there: r.walls_there,
         bonus_pct: r.bonus_pct.into(),
@@ -1148,6 +1163,11 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
         ff_screens::Parcel { entity: entity.0.into(), holds }
     };
     game.parcels = client.parcels().iter().map(parcel).collect();
+    let cellar = |(entity, goods): (&EntityId, &Vec<(ItemId, u32)>)| {
+        let holds = goods.iter().filter_map(|&(item, amount)| stack(&Stack { item, amount })).collect();
+        ff_screens::Parcel { entity: entity.0.into(), holds }
+    };
+    game.cellars = client.cellars().iter().map(cellar).collect();
     game.machines = match question["ask"].as_str().unwrap_or_default() {
         // Only this page tells of noise: summing up a site for each of thousands of machines takes too long.
         "machine" => {
@@ -1732,6 +1752,7 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             let skill = content.skills.iter().find(|s| s.id == text("skill")).ok_or("invalid")?;
             PlayerCommand::SetSkill { skill: skill.number, on: wish["on"] == true }
         }
+        "steer_spider" => PlayerCommand::SteerSpider { on: wish["on"] != false },
         "eat" => PlayerCommand::Eat { item: item()? },
         "split" => {
             let stack = wish["stack"].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or("invalid")?;

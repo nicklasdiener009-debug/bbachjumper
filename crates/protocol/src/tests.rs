@@ -104,7 +104,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
     welcome.extend(b"\x08JBAAAAAA");
     welcome.extend([172, 2]);
     let answered = |number, answer| Answered { number, step: 300, answer };
-    let you = OwnBody { pos: Pos::new(1, -1, 2), rest: (1, 2, 300), up: -1, ride: None };
+    let you = OwnBody { pos: Pos::new(1, -1, 2), rest: (1, 2, 300), up: -1, ride: None, crawls: true };
     let place = MountPlace {
         entity: EntityId(200),
         pos: Pos::new(1, -1, 2),
@@ -183,7 +183,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         (
             Bodies { step: 300, your_move: 9, you, list: vec![body].into() },
             Lossy,
-            vec![8, 172, 2, 9, 2, 1, 4, 1, 2, 172, 2, 1, 0, 1, 40, 4, 1, 2, 1, 4, 44, 1, 60],
+            vec![8, 172, 2, 9, 2, 1, 4, 1, 2, 172, 2, 1, 0, 1, 1, 40, 4, 1, 2, 1, 4, 44, 1, 60],
         ),
         (Events { list: vec![Event::Left { player: PlayerId(4) }] }, Reliable, vec![9, 1, 2, 4]),
         (Unlocks { list: vec![UnlockId(1), UnlockId(7)] }, Reliable, vec![10, 2, 1, 7]),
@@ -458,6 +458,10 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
                     lost: vec![RaidLoot { item: ItemId(1), amount: 1, part: true, from: Some((MachineId(2), 3)) }],
                     won: vec![RaidLoot { item: ItemId(4), amount: 300, part: false, from: None }],
                     dropped: vec![],
+                    takers: vec![RaidTaker {
+                        name: "b".into(),
+                        goods: vec![RaidLoot { item: ItemId(1), amount: 2, part: false, from: None }],
+                    }],
                     walls_broken: 2,
                     walls_there: 3,
                     bonus_pct: 10,
@@ -465,7 +469,9 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
                 },
             },
             Reliable,
-            vec![55, 1, 1, 1, 97, 1, 0, 1, 1, 1, 1, 1, 2, 3, 1, 4, 172, 2, 0, 0, 0, 2, 3, 10, 7],
+            vec![
+                55, 1, 1, 1, 97, 1, 0, 1, 1, 1, 1, 1, 2, 3, 1, 4, 172, 2, 0, 0, 0, 1, 1, 98, 1, 1, 2, 0, 0, 2, 3, 10, 7,
+            ],
         ),
         (
             RaidSight {
@@ -494,6 +500,32 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
                 56, 1, 172, 2, 1, 1, 97, 1, 1, 2, 1, 4, 1, 0, 0, 5, 6, 7, 1, 172, 2, 1, 3, 1, 1, 4, 1, 2, 1, 4, 9, 1,
                 7, 80,
             ],
+        ),
+        (
+            Hidden { cellars: vec![(EntityId(7), vec![(ItemId(3), 300)])], wound: vec![EntityId(8)] },
+            Reliable,
+            vec![66, 1, 7, 1, 3, 172, 2, 1, 8],
+        ),
+        (
+            Signs {
+                seen: vec![SignSeen {
+                    on: SignedOn::Thing { entity: EntityId(7) },
+                    item: ItemId(3),
+                    amount: 300,
+                    maker: TeamId(1),
+                }],
+                sold: vec![SignSold { item: ItemId(3), amount: 4, maker: TeamId(1), by: "a".into(), tick: 300 }],
+                makers: vec![(TeamId(1), vec!["b".into()])],
+            },
+            Reliable,
+            vec![72, 1, 1, 7, 3, 172, 2, 1, 1, 3, 4, 1, 1, 97, 172, 2, 1, 1, 1, 1, 98],
+        ),
+        (
+            Spider {
+                own: Some(SpiderSeen { spider: PlayerId(4), until: Some(300), left: 9, pos: Pos::new(1, -1, 2) }),
+            },
+            Reliable,
+            vec![73, 1, 4, 1, 172, 2, 9, 2, 1, 4],
         ),
         (
             Waking { bed: Some(EntityId(7)), beds: vec![(EntityId(7), Pos::new(1, -1, 2))] },
@@ -860,7 +892,7 @@ fn long_lists_are_split() {
         })
         .collect();
     let mut back = Vec::new();
-    let you = OwnBody { pos: far, rest: (u16::MAX, u16::MAX, u16::MAX), up: i32::MIN, ride: None };
+    let you = OwnBody { pos: far, rest: (u16::MAX, u16::MAX, u16::MAX), up: i32::MIN, ride: None, crawls: false };
     let ride = Ride {
         entity: EntityId(u32::MAX),
         kind: TransportId(u16::MAX),

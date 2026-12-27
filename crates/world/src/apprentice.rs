@@ -6,6 +6,7 @@
 //! Numbers: `apprentice_*` in the balance data.
 
 use crate::commands::{Who, HAND_REACH_MM};
+use crate::signs::Keeper;
 use crate::World;
 use ff_api::{
     ApprenticeDoes, ApprenticeSign, BuildKind, EntityId, Event, PlayerId, Refusal, SiteChange, Solids as _, Stack,
@@ -336,11 +337,11 @@ impl World {
         }
         // It goes round a bend without stopping: every walk takes a tick at least, so this ends.
         while a.left == 0 {
-            self.next_step(team, a);
+            self.next_step(stand, team, a);
         }
     }
 
-    fn next_step(&mut self, team: TeamId, a: &mut Apprentice) {
+    fn next_step(&mut self, stand: EntityId, team: TeamId, a: &mut Apprentice) {
         let Some(leg) = a.legs.get(usize::from(a.at)).copied() else {
             a.left = LOOKS_AGAIN;
             return;
@@ -352,7 +353,7 @@ impl World {
                 (a.phase, a.left) = (Phase::Working {}, self.lasts(&leg.chore));
                 Ok(())
             }
-            Phase::Working {} => self.do_chore(team, a, &leg).map(|()| a.phase = Phase::Done {}),
+            Phase::Working {} => self.do_chore(stand, team, a, &leg).map(|()| a.phase = Phase::Done {}),
             Phase::Done {} if self.shut_off(to) => Err(ApprenticeDoes::Blocked {}),
             Phase::Done {} => {
                 (a.at, a.phase, a.left) = (next as u16, Phase::Going {}, self.walks(leg.to, to));
@@ -396,10 +397,12 @@ impl World {
         shut
     }
 
-    fn do_chore(&mut self, team: TeamId, a: &mut Apprentice, leg: &Leg) -> Result<(), ApprenticeDoes> {
+    fn do_chore(&mut self, stand: EntityId, team: TeamId, a: &mut Apprentice, leg: &Leg) -> Result<(), ApprenticeDoes> {
         // Nobody: only the team and the place count.
         let who = Who { id: PlayerId(0), team, pos: leg.to };
         let content = Arc::clone(&self.content);
+        // The signs on stolen goods go along: its stand keeps those of the apron.
+        let apron = Keeper::Thing { entity: stand };
         match leg.chore {
             Chore::Walk {} => {}
             Chore::Take { entity, item, amount } => {
@@ -419,17 +422,22 @@ impl World {
                 self.room_in_apron(a, &[(item, amount)])?;
                 let change = SiteChange::Take { entity, item, amount };
                 self.factory.check(&content, site, &change).map_err(|_| ApprenticeDoes::Lacks { item })?;
+                self.signs_go(Keeper::Thing { entity }, Some(apron), (item, amount.into(), there.into()), None);
                 self.change(site, change);
                 *a.apron.entry(item).or_default() += amount;
             }
             Chore::Put { entity, item, amount } => {
-                let amount = amount.min(a.apron.get(&item).copied().unwrap_or(0));
+                let had = a.apron.get(&item).copied().unwrap_or(0);
+                let amount = amount.min(had);
                 if amount == 0 {
                     return Ok(()); // it had none to bring this time
                 }
                 let site = self.own(who, entity, HAND_REACH_MM).map_err(|_| ApprenticeDoes::Gone {})?;
                 let change = SiteChange::Put { entity, item, amount };
                 self.factory.check(&content, site, &change).map_err(|_| ApprenticeDoes::NoRoom { item })?;
+                let line = matches!(self.building.get(entity).map(|b| &b.shape), Some(Shape::Line { .. }));
+                let to = Some(Keeper::Thing { entity }).filter(|_| !line);
+                self.signs_go(apron, to, (item, amount.into(), had.into()), None);
                 self.change(site, change);
                 from_apron(a, item, amount);
             }

@@ -128,7 +128,7 @@ impl Doing {
             | RobCart { cart: entity }
             | RobStore { store: entity }
             | Quench { fire: entity } => (Self::Handling {}, Some(entity)),
-            GiveForClock { .. } => (Self::Handling {}, None),
+            GiveForClock { .. } | TakeSpider { .. } => (Self::Handling {}, None),
             Mine { .. } | Chop { .. } => (Self::Gathering {}, None),
             CraftByHand { .. } => (Self::Crafting {}, None),
             Eat { .. } => (Self::Eating {}, None),
@@ -170,6 +170,9 @@ impl Doing {
             | SignUp { .. }
             | CancelSignUp {}
             | WakeAt { .. }
+            // Nobody shall see where somebody digs, nor who steers one of these.
+            | SteerSpider { .. }
+            | DigCellar { .. }
             | UseHomingStone {}
             | Cross { .. }
             | Exit {} => return None,

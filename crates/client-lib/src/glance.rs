@@ -2,7 +2,8 @@
 //! stands still, back to where the trouble begins.
 
 use crate::real::{metres, standing};
-use ff_api::{ApprenticeDoes, BuildKind, EntityId};
+use crate::signs;
+use ff_api::{ApprenticeDoes, BuildKind, EntityId, SignedOn};
 use ff_base::Pos;
 use ff_client_core::{Beginning, Client, MachineState, Shape, Traces, Why};
 use ff_content::{ItemId, MachineKind, Source, TransportKind};
@@ -145,15 +146,15 @@ pub fn roots(client: &Client) -> Value {
     all.iter().take(MOST_ROOTS).map(told).collect()
 }
 
-/// What is looked at with empty hands. Null for land, walls and what isn't ours.
+/// What is looked at with empty hands. Null for land, walls and what isn't ours, unless goods there bear a sign.
 pub fn glance(client: &Client) -> Value {
-    let Some(entity) = client.looks_at() else { return Value::Null };
+    let Some(entity) = client.looks_at() else { return signs::ahead(client) };
     // A Mill Dam tells everybody what it holds.
     if client.is_dam(entity) {
         return dam(client, entity);
     }
     if client.building().get(entity).is_none_or(|b| b.team != client.team()) {
-        return Value::Null;
+        return signs::ahead(client);
     }
     if client.is_apprentice_stand(entity) {
         return apprentice(client, entity);
@@ -186,6 +187,7 @@ pub fn glance(client: &Client) -> Value {
         }
     }
     answer["why"] = why(client, entity);
+    answer["signs"] = signs::on(client, SignedOn::Thing { entity });
     answer
 }
 

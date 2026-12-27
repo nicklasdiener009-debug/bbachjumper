@@ -26,6 +26,20 @@ fn record() {
     save(s, &files);
     save(crate::play::wagons(keep::today()), &files);
     record_guests();
+    record_hidden();
+    record_spiders();
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
+fn record_hidden() {
+    save(crate::play::hidden(keep::today()), &keep::files_of_today());
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
+fn record_spiders() {
+    save(crate::play::spiders(keep::today()), &keep::files_of_today());
 }
 
 #[test]

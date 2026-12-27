@@ -176,9 +176,6 @@ impl After for Body {
     }
     fn get_after(before: &Self, r: &mut Reader) -> Result<Self, Bad> {
         let flags = r.byte()?;
-        if flags >= 128 {
-            return Err(Bad::Value);
-        }
         Ok(Self {
             moving: Moving(flags >> 3),
             player: get_number(flags & 1 != 0, r)?,
@@ -336,7 +333,7 @@ mod tests {
             team: TeamId(team),
             pos: Pos::new(x, x.wrapping_neg(), x / 3),
             turn,
-            moving: Moving::WALKS.and(Moving::IN_AIR),
+            moving: Moving::WALKS.and(Moving::LIES),
             look_up,
         };
         let list = Packed(vec![

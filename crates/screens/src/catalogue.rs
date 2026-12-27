@@ -495,7 +495,7 @@ pub struct Catalogue {
     pub slots: Vec<Slot>,
     pub texts: BTreeMap<String, String>,
     pub lessons: Vec<Lesson>,
-    /// The balance numbers of fights and gear, for the page that compares weapons and armour, and of keepsakes.
+    /// The balance numbers of fights and gear, for the page that compares weapons and armour, of keepsakes and of cellars.
     pub fights: BTreeMap<String, f64>,
     /// Trees are felled with an axe and rock is broken with a pickaxe.
     pub tools_needed: bool,
@@ -581,7 +581,9 @@ impl Catalogue {
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|(id, _)| {
-                    ["fight_", "gear_", "forge_", "smith_", "keepsake_"].iter().any(|start| id.starts_with(start))
+                    ["fight_", "gear_", "forge_", "smith_", "keepsake_", "cellar_"]
+                        .iter()
+                        .any(|start| id.starts_with(start))
                 })
                 .map(|(id, n)| (id, n.value))
                 .collect(),

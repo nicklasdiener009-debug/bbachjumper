@@ -290,6 +290,15 @@ wire_enum! {
         /// A raider takes from a chest or machine of the raided team what the sack still holds.
         /// The raider's client never learns what is in there, so the world chooses.
         61 RobStore { store: EntityId },
+        /// Digs a cellar under an own floor: a store that no other team is told of. From then on `Put` and `Take` at that
+        /// floor fill and empty it. Raiders find it only by knocking on the floor, which is `RobStore` too.
+        93 DigCellar { floor: EntityId },
+        /// `on`: sets a clockwork spider down at the own feet and steers it, or goes on with the own one that waits. From
+        /// then on `Move` and `Creep` are its steps, and the own body stands there. Not `on`: lets go, and it waits.
+        101 SteerSpider { on: bool },
+        /// A hand on a spider within reach. One of the own team goes into the bag. One of another team is caught, and
+        /// one that lies there already is taken apart. The number is that by which it is told of among the bodies.
+        102 TakeSpider { spider: PlayerId },
         /// Takes the order the wharf posted to the team, at its Market Hall.
         52 AcceptOrder { market: EntityId, item: ItemId },
         /// Hands goods from the bag over for that order.

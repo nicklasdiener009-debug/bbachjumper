@@ -266,6 +266,9 @@ impl Offline {
             | PlayerCommand::Wind { .. }
             | PlayerCommand::PickUpFind { .. }
             | PlayerCommand::Raise { .. }
+            | PlayerCommand::DigCellar { .. }
+            | PlayerCommand::SteerSpider { .. }
+            | PlayerCommand::TakeSpider { .. }
             | PlayerCommand::UseHomingStone {}
             // Nor is there anybody to fight.
             | PlayerCommand::Draw {}

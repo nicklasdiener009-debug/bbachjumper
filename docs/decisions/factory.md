@@ -123,4 +123,7 @@ crafts at half the speed of hands, carries six stacks, has to be wound (5 minute
 Spring), and a team has at most four. What it lacks it waits for, shakes its head and says so to whoever looks at its
 stand. It hides during a raid, so it neither feeds nor carries off anything then. Its way is the one its teacher walked, so it needs no
 search for a path; if something is built across it, it stops and says so. Other teams see it work, but not what it waits
-for or how long it still runs.
+for or how long it still runs. After the review: from
+signing up for a raid on it takes nothing out of a chest, or an apron would be a safe hiding place; what only a player's own
+skill lets them make it doesn't learn; a tree gives it only what is left of the tree; and signs on stolen goods stay on them
+in its apron.
