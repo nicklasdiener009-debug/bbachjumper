@@ -287,3 +287,15 @@ minutes before, so nobody is caught unawares, and the clock rests for two days o
 then. At night the sun runs there in forty seconds and the days go on from it, so nothing jumps. Between equals nobody
 leads, and a team alone in its world does after its first stage. Everything that asks for night, rain or wind (strays,
 falling trees and rocks, fire, geese) goes by the turned sky. Expeditions have their own.
+
+**2026-12-27, bushes that can be picked.** Hazel, bramble and shrub were plants of `FFGrowth.h`, which the server
+doesn't know; now the map places them (`pack.BUSHES`, last step of `build_map.py`), as things with a box 0 wide. They
+still stop nobody and give way to what is built. `Land::growing` finds them by their foot, `standing` and `solids` leave
+them out, so felling, walking and arrows are as before. They keep off water, roads, ore and places, grow in the same
+kind of drifts, and there are more of them right behind the edge of a team's building land. The engine draws them with
+its far plants, so they cost what the old ones did: with blackberries, nuts or dry sticks on them until the list of
+felled things names their foot, then bare. Maps without bushes, such as older ones and the expeditions, grow them for
+the eye as before.
+
+**2026-12-27, no land plants under water.** Bushes stood in the river, because stones on its bed counted as bare
+ground, which they like a little. Bare ground under water is now a ground of its own (`Sunken`), for stones only.

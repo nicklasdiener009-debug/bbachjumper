@@ -186,6 +186,11 @@ class World(unittest.TestCase):
         import plants
         rules = (UNREAL / "Source/FFWorld/Public/FFGrowth.h").read_text("utf-8")
         self.assertEqual(set(re.findall(r'^\t\t\{"(\w+)"', rules, re.M)), set(plants.SHAPES))
+        # The bushes of the map have shapes with something to pick on them.
+        sys.path.insert(0, str(UNREAL.parent / "world"))
+        import pack
+        self.assertEqual({f"{name}_full" for name in pack.BUSHES}, set(plants.FULL))
+        self.assertEqual(set(re.findall(r'^\t\t\{"(\w+)".*, false, true\},$', rules, re.M)), set(pack.BUSHES))
         self.assertEqual(len(land_numbers.SOIL), 6)
         for make in plants.OWN.values():
             (part,) = make().values()
@@ -199,7 +204,17 @@ class World(unittest.TestCase):
         for name in undergrowth.KINDS:
             whole = None
             for step, most in enumerate(undergrowth.STEPS):
-                (part,) = undergrowth.make(name, step).values()
+                parts = undergrowth.make(name, step)
+                fruit = parts.pop("Fruit", None)
+                # What can be picked shows close by only, on a bush that is the same without it.
+                self.assertEqual(fruit is not None, "_full_" in name and step < 2, name)
+                (part,) = parts.values()
+                if fruit:
+                    (bare,) = undergrowth.make(name.replace("_full", ""), step).values()
+                    self.assertTrue(np.array_equal(bare["p"], part["p"]))
+                    self.assertLessEqual(len(fruit["i"]), (2600, 200)[step], name)
+                    self.assertTrue(np.isfinite(fruit["p"]).all() and fruit["i"].max() < len(fruit["p"]))
+                    self.assertTrue(((fruit["c"] >= 0) & (fruit["c"] <= 1)).all())
                 single = step == 0 and undergrowth.KINDS[name]["part"] == "Bush"
                 self.assertLessEqual(len(part["i"]), (undergrowth.NEAR if single else most) * 1.05, name)
                 self.assertTrue(np.isfinite(part["p"]).all() and np.isfinite(part["n"]).all())

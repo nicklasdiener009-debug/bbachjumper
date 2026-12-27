@@ -38,7 +38,7 @@ TURNED = (2.30, .88, .24)
 SNOW = (.72, .77, .85)
 # How much of the dry summer, the turned autumn and the snow each kind of thing takes on: by the part
 # of a leaf, else "turf" for low growth, "plant" for larger ones, "solid" for rock, bark and walls.
-YEAR = {"Leaf": (.25, 1.0, .65), "Gold": (.25, .80, .65), "Needle": (0, .10, .75), "Beard": (0, 0, .5), "Dead": (0, 0, .8), "Herb": (.8, .8, .8),
+YEAR = {"Leaf": (.25, 1.0, .65), "Gold": (.25, .80, .65), "Needle": (0, .10, .75), "Beard": (0, 0, .5), "Dead": (0, 0, .8), "Herb": (.8, .8, .8), "Fruit": (0, 0, .5),
         "turf": (1.0, .75, .85), "plant": (.6, .9, .7), "solid": (0, 0, 1.0)}
 # How much lighter a meadow is with its blades than its bare ground, for where they are too far to draw.
 MEADOW = (1.38, 1.36, 1.22)
@@ -74,10 +74,14 @@ TONES = {
     "Beard": ([(0, (.07, .085, .06)), (1, (.17, .19, .13))], False, .30),
     "Dead": ([(0, (.10, .045, .015)), (1, (.34, .17, .05))], True, .20),
     "Herb": ([(k / 11, colour) for k, colour in enumerate(HERBS)], False, .40),
+    # What can be picked from a bush: a ripe blackberry, one that is still red, a nut, its husk, a dry stick.
+    "Fruit": ([(0, (.022, .010, .034)), (.25, (.34, .030, .028)), (.5, (.34, .18, .065)), (.75, (.20, .24, .07)), (1, (.26, .185, .12))], False, .10),
 }
 # How rough leaves and needles are and how much they mirror. Hardly at all: a crown is lit as one round thing, and with
 # more of it the sun lays a white sheen over all of it, that turns deep green into mint and whole trees white against the light.
 LEAF_DULL, LEAF_SHINE = .8, .03
+# Fruit shines a little, so that one sees it among the leaves.
+DULL, SHINE = {"Fruit": .42}, {"Fruit": .35}
 # The colour of the light that comes through a leaf, as parts of its own.
 THROUGH = (1.2, 1.3, .6)
 # Leafy branches (world/unreal/sprays.py): whose colours they have, and which picture. Then what evens out that the

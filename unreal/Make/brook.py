@@ -318,8 +318,8 @@ def tones(name, part, leaf, cut=False):
     c = g.code(text + f"return c * Own * lerp({low}, 1, Paint.g);", sources, name=name)
     c = turning(g, c, part)
     g.end(snowed(g, c, part, -.5, .8), "BASE_COLOR")
-    g.end(g.node("Constant", r=numbers.LEAF_DULL), "ROUGHNESS")
-    g.end(g.node("Constant", r=numbers.LEAF_SHINE), "SPECULAR")
+    g.end(g.node("Constant", r=numbers.DULL.get(part, numbers.LEAF_DULL)), "ROUGHNESS")
+    g.end(g.node("Constant", r=numbers.SHINE.get(part, numbers.LEAF_SHINE)), "SPECULAR")
     leafy(g, c, much)
     if cut:
         # A strip is lit as the round crown it is part of, from both its sides; the engine would turn its back the other way.
@@ -629,16 +629,16 @@ def shape(name, fine, use="Shapes", voxels=False):
     return meshes[0]
 
 
-def steps(mesh, lighter, start, card=False):
+def steps(mesh, lighter, start, card=False, fruit=False):
     """One mesh with lighter versions of itself that stand in from `start` metres on. With `card` the last one is
-    a flat picture: it brings a material of its own, is one thing to draw and throws no shadow."""
+    a flat picture: it brings a material of its own, is one thing to draw and throws no shadow. `fruit` has one too."""
     edit = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     for k, other in enumerate(lighter, 1):
         if edit.set_lod_from_static_mesh(mesh, k, other, 0, True) != k:
             fail(f"{mesh.get_name()} takes no step {k}")
     if not unreal.FFLandBuilder.set_steps(mesh, [100.0 * far for far in start]):
         fail(f"{mesh.get_name()} keeps its own distances")
-    if len(mesh.get_editor_property("static_materials")) > 2 + card:
+    if len(mesh.get_editor_property("static_materials")) > 2 + card + fruit:
         fail(f"{mesh.get_name()} has a material for each step")
     if card:
         last = len(lighter)
@@ -692,7 +692,7 @@ def make():
     looks["Tar"], looks["Well"], looks["Ore"] = still("M_Tar", numbers.TAR), still("M_Well", numbers.WELL), ore(taken[about["stone"]])
     looks["Grass"] = grass()
     leaf = picture(FROM + "/pictures/leaf.png", TO + "/Pictures")
-    for part, name in {"Leaf": "M_OakLeaf", "Gold": "M_BirchLeaf", "Needle": "M_Needle", "Beard": "M_Beard", "Dead": "M_DeadLeaf", "Herb": "M_Herb"}.items():
+    for part, name in {"Leaf": "M_OakLeaf", "Gold": "M_BirchLeaf", "Needle": "M_Needle", "Beard": "M_Beard", "Dead": "M_DeadLeaf", "Herb": "M_Herb", "Fruit": "M_Fruit"}.items():
         looks[part] = tones(name, part, leaf)
     for part, (base, kind) in numbers.SPRAYS.items():
         looks[part] = tones("M_" + part, base, kept(picture(f"{FROM}/pictures/spray_{kind}.png", TO + "/Pictures")), True)
@@ -710,7 +710,7 @@ def make():
     def dressed(name, mesh):
         for i, slot in enumerate(mesh.get_editor_property("static_materials")):
             called = f"{slot.get_editor_property('material_slot_name')} {slot.get_editor_property('imported_material_slot_name')}"
-            part = next((p for p in ("Card", "Scan", "Grass", *numbers.SPRAYS, "Bark", "Pine", "Birch", "Gold", "Tar", "Well", "Ore", "Leaf", "Needle", "Beard", "Herb", "Guild", "Dead", "Soil", "Water", *numbers.FLIES.values()) if p in called), None) or fail(f"{name}: unknown part {called}")
+            part = next((p for p in ("Card", "Scan", "Grass", *numbers.SPRAYS, "Bark", "Pine", "Birch", "Gold", "Tar", "Well", "Ore", "Leaf", "Needle", "Beard", "Herb", "Fruit", "Guild", "Dead", "Soil", "Water", *numbers.FLIES.values()) if p in called), None) or fail(f"{name}: unknown part {called}")
             tree = name.rsplit("_far", 1)[0]
             mesh.set_material(i, cards[tree] if part == "Card" else looks[max((one for one in wears if f"Scan_{one}" in called), key=len) if part == "Scan" else part])
         return mesh
@@ -724,7 +724,7 @@ def make():
         mesh = shapes[name] = dressed(name, shape(name, name not in ("water", *(one for kind in numbers.FLIES for one in about["growth"][kind]), *stepped, *lighter), voxels=VOXELS and name in about["steps"]))
         unreal.log(f"Brook: {name}, {mesh.get_num_triangles(0)} triangles")
     for name, many in stepped.items():
-        steps(shapes[name], [shapes[f"{name}_far{k}"] for k in range(1, len(many))], about["from"][:len(many)], name in about["cards"])
+        steps(shapes[name], [shapes[f"{name}_far{k}"] for k in range(1, len(many))], about["from"][:len(many)], name in about["cards"], "_full_" in name)
     # Nobody sees how a shadow is simplified, and shadows of shapes without Nanite are the dearest.
     shades = {shapes[name]: dressed(name, shape(f"{name}_shade", True, "Shades")) for name in about["steps"]}
     plain = plain_water(numbers.POOL)
