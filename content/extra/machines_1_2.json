@@ -2153,6 +2153,67 @@
   ]
  },
  {
+  "id": "weathering_yard",
+  "name": "Weathering Yard",
+  "kind": "crafter",
+  "stage": "walls",
+  "size_cm": [
+   1200,
+   500,
+   1200
+  ],
+  "ports": [
+   {
+    "id": "belt_in_1",
+    "kind": "belt",
+    "flow": "in",
+    "pos_cm": [
+     0,
+     100,
+     -600
+    ],
+    "facing": "south"
+   },
+   {
+    "id": "pipe_in_1",
+    "kind": "pipe",
+    "flow": "in",
+    "pos_cm": [
+     -300,
+     250,
+     -600
+    ],
+    "facing": "south"
+   },
+   {
+    "id": "belt_out_1",
+    "kind": "belt",
+    "flow": "out",
+    "pos_cm": [
+     0,
+     100,
+     600
+    ],
+    "facing": "north"
+   }
+  ],
+  "tiers": [
+   {
+    "name": "Pumped Weathering Yard",
+    "key_part": "pumped_heart"
+   },
+   {
+    "name": "Striking Weathering Yard",
+    "key_part": "striking_heart"
+   },
+   {
+    "name": "Star Weathering Yard",
+    "key_part": "star_heart"
+   }
+  ],
+  "slots": []
+ },
+ {
   "id": "rendering_vat",
   "name": "Rendering Vat",
   "kind": "crafter",

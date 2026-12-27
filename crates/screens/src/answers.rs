@@ -265,13 +265,17 @@ impl Screens {
             }
             speed += 5.0;
         }
-        let choices: Vec<Value> = open
-            .recipes
+        let mut can: Vec<&crate::Recipe> =
+            open.recipes.iter().filter_map(|r| all.recipes.get(r)).filter(|r| r.machines.contains(&m.id)).collect();
+        // What works in this place stands first.
+        can.sort_by_key(|r| !r.works_at(&at.country, at.height_m));
+        let choices: Vec<Value> = can
             .iter()
-            .filter_map(|r| all.recipes.get(r))
-            .filter(|r| r.machines.contains(&m.id))
-            .filter_map(|r| process(all, &r.id, &m.id, &works))
-            .map(|p| json!({"recipe": p.of, "inputs": p.inputs, "outputs": p.outputs}))
+            .filter_map(|r| Some((r, process(all, &r.id, &m.id, &works)?)))
+            .map(|(r, p)| {
+                json!({"recipe": p.of, "inputs": p.inputs, "outputs": p.outputs, "region": r.region, "from_m": r.from_m,
+                    "elsewhere": !r.works_at(&at.country, at.height_m)})
+            })
             .collect();
         let tier = at.tier();
         let slots: Vec<Value> = all
@@ -671,7 +675,7 @@ impl Screens {
                 .iter()
                 .map(|r| {
                     json!({"recipe": r.id, "machines": r.machines, "inputs": r.inputs, "outputs": r.outputs,
-                        "seconds": r.duration_ms / 1000.0, "by_hand": r.by_hand, "hand_at": r.hand_at, "locked": !open.recipes.contains(&r.id)})
+                        "seconds": r.duration_ms / 1000.0, "by_hand": r.by_hand, "hand_at": r.hand_at, "region": r.region, "from_m": r.from_m, "locked": !open.recipes.contains(&r.id)})
                 })
                 .collect::<Vec<_>>()
         };

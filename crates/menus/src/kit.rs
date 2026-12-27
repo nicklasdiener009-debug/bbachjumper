@@ -476,6 +476,17 @@ impl Kit {
         place.shrink2(vec2(14.0, 11.0))
     }
 
+    /// Where alone something comes out right: "in Stonevale", "above 200 m"; nothing for what works everywhere.
+    pub fn only_at(&self, recipe: &Value) -> Option<String> {
+        let region = recipe["region"]
+            .as_str()
+            .map(|r| self.words.with("machine.only_in", &[("region", &self.words.name("region", r))]));
+        let high = recipe["from_m"]
+            .as_f64()
+            .map(|m| self.words.with("machine.only_above", &[("m", &self.words.number(m, 0))]));
+        region.or(high)
+    }
+
     pub fn arrow(&self, p: &Painter, middle: Pos2, size: f32) {
         let tip = middle + vec2(size / 2.0, 0.0);
         let stroke = Stroke::new(1.5, measured::BONE);

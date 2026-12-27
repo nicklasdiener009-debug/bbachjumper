@@ -127,6 +127,8 @@ fn an_extraction_and_a_death() {
         ticks: 1,
         by_hand: true,
         hand_at: None,
+        region: None,
+        from_mm: None,
         power_w: None,
     });
     for u in &mut c.unlocks {

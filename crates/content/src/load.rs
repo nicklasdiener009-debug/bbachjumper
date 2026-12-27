@@ -680,8 +680,13 @@ impl Content {
                     Some(name) => Some(MachineId(n.find(&e.at, "machines", &name)?)),
                     None => None,
                 },
+                region: e.maybe::<String>("region")?.map(|id| n.find(&e.at, "regions", &id)).transpose()?,
+                from_mm: e.maybe::<u16>("from_m")?.map(|m| i32::from(m) * 1000),
                 power_w: e.maybe("power_w")?,
             };
+            if recipe.by_hand && (recipe.region.is_some() || recipe.from_mm.is_some()) {
+                return e.wrong("region, from_m: not for hands");
+            }
             if recipe.inputs.is_empty() || recipe.outputs.is_empty() || recipe.machines.is_empty() {
                 return e.wrong("needs machines, inputs and outputs");
             }

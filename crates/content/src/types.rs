@@ -76,6 +76,9 @@ pub struct Recipe {
     pub by_hand: bool,
     /// Hands make it only near a machine of this kind. None: anywhere.
     pub hand_at: Option<MachineId>,
+    /// Works only on the ground of this region (its place in `Content::regions`), and only from this height on.
+    pub region: Option<u16>,
+    pub from_mm: Option<i32>,
     pub power_w: Option<u32>,
 }
 

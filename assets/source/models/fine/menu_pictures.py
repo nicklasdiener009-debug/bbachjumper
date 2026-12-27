@@ -60,19 +60,24 @@ def goods():
     return found
 
 
+SHOWN = {"weathering_yard": "sun_linen"}        # the state that tells most, where it isn't the usual one
+
+
 def fetch(name):
-    """The nearest level of a finished game file."""
+    """The nearest level of a finished game file, in one of its states."""
     file = Path(os.environ["FF_GAME"]) / f"{name}.glb"
     if not file.exists():
         return False
     bpy.ops.import_scene.gltf(filepath=str(file))
+    states = next((o["states"].split() for o in bpy.context.scene.objects if "states" in o), [""])
     for thing in list(bpy.context.scene.objects):
         above, node = [], thing
         while node:
             above.append(node.name)
             node = node.parent
         # The ends of belts belong to whatever is joined, and would only make the machine small.
-        if any(re.search(r"_lod[1-9]|^belt_(in|out)|^slot_", n) for n in above):
+        away = "state" in thing and SHOWN.get(name, states[0]) not in thing["state"].split()
+        if away or any(re.search(r"_lod[1-9]|^belt_(in|out)|^slot_", n) for n in above):
             bpy.data.objects.remove(thing)
     for mesh in {o.data for o in bpy.context.scene.objects if o.type == "MESH"}:
         # The game file has the masks as its colour, says light where the source says shade, and has no damp.

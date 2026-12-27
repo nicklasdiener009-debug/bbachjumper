@@ -79,9 +79,21 @@ pub struct Recipe {
     /// Made by hand only near this machine.
     #[serde(default)]
     pub hand_at: Option<String>,
+    /// Comes out right only in this region.
+    #[serde(default)]
+    pub region: Option<String>,
+    /// Comes out right only at this height or above it.
+    #[serde(default)]
+    pub from_m: Option<f64>,
 }
 
 impl Recipe {
+    /// Whether it comes out right in this country at this height. A place that isn't known counts as right.
+    pub fn works_at(&self, country: &str, height_m: f64) -> bool {
+        self.region.as_ref().is_none_or(|r| country.is_empty() || r == country)
+            && self.from_m.is_none_or(|from| height_m >= from)
+    }
+
     pub fn main(&self) -> &str {
         self.outputs.iter().find(|o| !o.by_product).or(self.outputs.first()).map_or("", |o| &o.item)
     }
