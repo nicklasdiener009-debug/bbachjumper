@@ -10,3 +10,7 @@ __pycache__/
 /unreal/**/DerivedDataCache/
 /unreal/Content/**/Generated/
 /unreal/Content/Made/
+
+# Steam upload: the game to send and what Steam writes
+tools/steam/content/
+tools/steam/output/

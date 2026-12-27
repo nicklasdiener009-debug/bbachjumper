@@ -9,7 +9,7 @@ use crate::view::{Note, Outline, View};
 use ff_api::{BuildKind, EntityId, Filter, Marked, PlayerCommand, PortRef, QuarterTurn, Refusal};
 use ff_base::Pos;
 use ff_content::{Amounts, TransportId};
-use ff_hands::{End, Part, Run, Section, Setting, What};
+use ff_hands::{End, Part, Run, Section, Setting, Tie, What};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Wishes a second, how many may go at once, and how many may be without an answer. The
@@ -49,6 +49,10 @@ enum Do {
     Speed(usize),
     /// Of a part, the exit of this number in its list.
     Filter(usize, usize),
+    /// Of a part, what it waits for.
+    Signal(usize),
+    /// Ties the rope of this number in the section.
+    Wire(usize),
     Take(EntityId),
     /// Lays this run of the section anew, in the kind that it names.
     Swap(usize),
@@ -202,7 +206,10 @@ impl Work {
         parts.sort_by_key(|i| (section.parts[*i].pos.y, section.parts[*i].pos.distance(me), *i));
         let settings = parts.iter().copied().flat_map(|i| settings_of(i, &section.parts[i].set));
         let runs = (0..section.runs.len()).map(Do::Run);
-        let tasks = parts.iter().copied().map(Do::Part).chain(settings).chain(runs).map(Task::new).collect();
+        // Ropes last: some watch a belt.
+        let ropes = (0..section.ropes.len()).map(Do::Wire);
+        let all = parts.iter().copied().map(Do::Part).chain(settings).chain(runs).chain(ropes);
+        let tasks = all.map(Task::new).collect();
         self.start(how, number, section, tasks);
     }
 
@@ -265,7 +272,7 @@ impl Work {
                 continue;
             };
             let at = sets.iter().position(|s| s.0 == entity).unwrap_or_else(|| {
-                let now = game.setting(view, entity);
+                let now = Setting { tied: vec![], ..game.setting(view, entity) };
                 sets.push((entity, now.clone(), now));
                 sets.len() - 1
             });
@@ -283,7 +290,8 @@ impl Work {
         let (mut done, mut far) = (vec![], vec![]);
         for (entity, was, new) in step.sets {
             let (from, to) = if again { (&was, &new) } else { (&new, &was) };
-            let now = game.setting(view, entity);
+            // Ropes are not a setting that is taken back.
+            let now = Setting { tied: vec![], ..game.setting(view, entity) };
             if view.building.get(entity).is_none() || (now != *from && now != *to) {
                 continue;
             }
@@ -749,7 +757,8 @@ impl Work {
                     Do::Take(e) => left.going.push(e),
                     Do::Swap(i) => left.runs.push(job.section.runs[i].clone()),
                     Do::Heal => left.runs.extend(job.cut.clone()),
-                    Do::Recipe(_) | Do::Speed(_) | Do::Filter(..) => continue,
+                    Do::Recipe(_) | Do::Speed(_) | Do::Filter(..) | Do::Signal(_) => continue,
+                    Do::Wire(_) => {}
                 }
                 if let Some(why) = &task.why {
                     match reasons.iter_mut().find(|(r, _)| *r == why) {
@@ -809,7 +818,8 @@ fn watch(
                 let run = &section.runs[n];
                 ends(tasks, run).and_then(|(from, to)| lies(view, run, from, to))
             }
-            Do::Recipe(n) | Do::Speed(n) | Do::Filter(n, _) => entity_of(tasks, n),
+            Do::Recipe(n) | Do::Speed(n) | Do::Filter(n, _) | Do::Signal(n) => entity_of(tasks, n),
+            Do::Wire(n) => entity_of(tasks, section.ropes[n].to),
             Do::Take(e) => (view.building.get(e).is_none() && !view.outlines.contains_key(&e)).then_some(e),
             Do::Swap(n) => again(view, &section.runs[n]),
             Do::Heal => cut.and_then(|run| again(view, run)),
@@ -953,7 +963,7 @@ impl Job {
                 break;
             }
             let what = self.tasks[i].what;
-            let command = match self.wish(what, self.tasks[i].whole) {
+            let command = match self.wish(view, what, self.tasks[i].whole) {
                 Ok(Some(command)) => command,
                 // Something it hangs on isn't there yet.
                 Ok(None) => continue,
@@ -995,7 +1005,7 @@ impl Job {
     }
 
     /// `None` while something is missing that it hangs on, an error when that will never come.
-    fn wish(&self, what: Do, whole: bool) -> Result<Option<PlayerCommand>, ()> {
+    fn wish(&self, view: &View, what: Do, whole: bool) -> Result<Option<PlayerCommand>, ()> {
         let failed = |n: usize| self.tasks.iter().any(|t| t.what == Do::Part(n) && t.state == State::Failed);
         Ok(match what {
             Do::Part(i) => {
@@ -1012,7 +1022,31 @@ impl Job {
                     PlayerCommand::PlaceLine { kind: run.kind, from, to, via }
                 })
             }
-            Do::Recipe(i) | Do::Speed(i) | Do::Filter(i, _) if failed(i) => return Err(()),
+            Do::Recipe(i) | Do::Speed(i) | Do::Filter(i, _) | Do::Signal(i) if failed(i) => return Err(()),
+            Do::Signal(i) => {
+                let signal = self.section.parts[i].set.signal.ok_or(())?;
+                entity_of(&self.tasks, i).map(|entity| PlayerCommand::SetSignal { entity, signal })
+            }
+            Do::Wire(i) => {
+                let rope = self.section.ropes[i];
+                let (of, lost) = match rope.from {
+                    Tie::Part(n) => (Do::Part(n), failed(n)),
+                    Tie::Run(n) => {
+                        (Do::Run(n), self.tasks.iter().any(|t| t.what == Do::Run(n) && t.state == State::Failed))
+                    }
+                };
+                if lost || failed(rope.to) {
+                    return Err(());
+                }
+                let from = self.tasks.iter().find(|t| t.what == of).and_then(Task::entity);
+                let ends = from.zip(entity_of(&self.tasks, rope.to));
+                // Ends farther apart than a rope reaches never will tie, wherever the player stands.
+                let reach = view.signal_reach();
+                if ends.is_some_and(|(a, b)| view.building.apart(&view.content, a, b).is_none_or(|far| far > reach)) {
+                    return Err(());
+                }
+                ends.map(|(from, to)| PlayerCommand::Wire { from, to, on: true })
+            }
             Do::Recipe(i) => {
                 let recipe = self.section.parts[i].set.recipe;
                 entity_of(&self.tasks, i).map(|entity| PlayerCommand::SetRecipe { entity, recipe })
@@ -1078,7 +1112,8 @@ impl Task {
 fn settings_of(part: usize, set: &Setting) -> impl Iterator<Item = Do> {
     let recipe = set.recipe.map(|_| Do::Recipe(part));
     let speed = set.speed.map(|_| Do::Speed(part));
-    recipe.into_iter().chain(speed).chain((0..set.filters.len()).map(move |n| Do::Filter(part, n)))
+    let signal = set.signal.map(|_| Do::Signal(part));
+    recipe.into_iter().chain(speed).chain(signal).chain((0..set.filters.len()).map(move |n| Do::Filter(part, n)))
 }
 
 /// What a wish sets, if it is one of those that a sample gives.
