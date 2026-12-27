@@ -6,22 +6,24 @@ use crate::fights;
 use crate::game::{Game, KEPT_ANSWERS};
 use ff_animals::Gait;
 use ff_api::{
-    BuildKind, EntityId, Event, Ground, PlayerCommand, PlayerId, SignedOn, SiteChange, SiteId, Stack, TeamId,
+    ApprenticeDoes, BuildKind, EntityId, Event, Ground, PlayerCommand, PlayerId, SignedOn, SiteChange, SiteId, Stack,
+    TeamId,
 };
 use ff_base::{Pos, Section, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_building::Built;
 use ff_content::ItemId;
 use ff_players::Player;
 use ff_protocol::{
-    Answer, Answered, Body, BodyNews, CallSeen, CartSeen, ClockNews, DamSeen, DamTouch, Delivery, DriftSeen, Fallen,
-    FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace,
-    MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed,
-    RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen,
-    SignSold, SpiderSeen, TeamNews, TeamShare, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M,
-    FALLEN_MM, MOST_BUILT_SQUARES, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME,
-    MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES, MOST_TOUCHES, MOST_WHEELS, MOST_WOUND,
+    Answer, Answered, ApprenticeSeen, Body, BodyNews, CallSeen, CartSeen, ClockNews, DamSeen, DamTouch, Delivery,
+    DriftSeen, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate,
+    Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody,
+    ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, RaidTaker, Ride, RouteSeen,
+    ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TeamNews, TeamShare, VillageGood, VillageNews, WallStoreSeen,
+    WheelSeen, BUILT_SQUARE_M, FALLEN_MM, MOST_APPRENTICES, MOST_BUILT_SQUARES, MOST_CELLARS, MOST_CHESTS, MOST_DAMS,
+    MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES, MOST_TOUCHES,
+    MOST_WHEELS, MOST_WOUND,
 };
-use ff_world::{Spider, Touch, World};
+use ff_world::{ApprenticeView, Spider, Touch, World};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// What `world/guards.rs` gives the guards as a team, cut to the size of a team's number.
@@ -220,6 +222,8 @@ pub struct Guest {
     drifts: Vec<DriftSeen>,
     /// The Mill Dams and the wheels they touch, as it was told.
     dams: (Vec<DamSeen>, Vec<WheelSeen>),
+    /// The clockwork apprentices, as they were told.
+    apprentices: Vec<ApprenticeSeen>,
     noises: Vec<NoiseSeen>,
     /// Its team's carts and routes have been told, so from now on only what is new.
     knows_carts: bool,
@@ -606,6 +610,7 @@ impl Guest {
             outlines: BTreeMap::new(),
             drifts: Vec::new(),
             dams: Default::default(),
+            apprentices: vec![],
             noises: Vec::new(),
             knows_carts: false,
             offers: Vec::new(),
@@ -841,6 +846,7 @@ impl Guest {
         self.look_at_drifts(game, &mut out);
         self.look_at_dams(game, me, turn, &mut out);
         self.look_at_noises(game, &mut out);
+        self.look_at_apprentices(game, me, &mut out);
         self.look_at_carts(game, me, news, tick, &mut out);
         self.look_at_offers(game, &mut out);
         if tick.is_multiple_of(GAME_EVERY_TICKS) {
@@ -1113,7 +1119,7 @@ impl Guest {
         let seen = |a: &ff_animals::wild::Seen| {
             // It looks where it is going; standing still it looks north.
             let next = world.game(a.id, step + u64::from(a.id % 3) + 6).unwrap_or(*a);
-            let pos = Pos::new(a.x, map.height(a.x, a.z), a.z);
+            let pos = Pos::new(a.x, map.height(a.x, a.z) + a.up, a.z);
             GameSeen { id: a.id, kind: a.kind, pos, heading: heading(next.x - a.x, next.z - a.z), fleeing: a.fleeing }
         };
         near.iter().map(seen).collect()
@@ -1249,6 +1255,43 @@ impl Guest {
         if own != self.drifts {
             out.push(ServerMessage::Drifts { list: own.clone() });
             self.drifts = own;
+        }
+    }
+
+    /// The clockwork apprentices of the own team, and those it sees. What another team's waits for, how long its
+    /// round is and how long it still runs stays theirs.
+    fn look_at_apprentices(&mut self, game: &Game, me: &Player, out: &mut Vec<ServerMessage>) {
+        let all = game.world.apprentice_views();
+        let seen = |a: &ApprenticeView| {
+            let ours = a.team == self.team;
+            if !ours && !self.sees(me, a.team, a.from, 0) && !self.sees(me, a.team, a.to, 0) {
+                return None;
+            }
+            Some(ApprenticeSeen {
+                stand: a.stand,
+                team: a.team,
+                from: a.from,
+                to: a.to,
+                since: a.since,
+                until: a.until,
+                does: match a.does {
+                    does if ours => does,
+                    does @ (ApprenticeDoes::Walks {}
+                    | ApprenticeDoes::Handles {}
+                    | ApprenticeDoes::Gathers { .. }
+                    | ApprenticeDoes::Crafts {}
+                    | ApprenticeDoes::RunDown {}) => does,
+                    _ => ApprenticeDoes::Idle {},
+                },
+                holds: a.holds,
+                legs: if ours { a.legs } else { 0 },
+                minutes: if ours { a.minutes } else { 0 },
+            })
+        };
+        let list: Vec<ApprenticeSeen> = all.iter().filter_map(seen).take(MOST_APPRENTICES).collect();
+        if list != self.apprentices {
+            out.push(ServerMessage::Apprentices { list: list.clone() });
+            self.apprentices = list;
         }
     }
 
@@ -1568,6 +1611,7 @@ mod tests {
         c.machines.iter_mut().for_each(|m| m.build_cost.clear());
         c.structures.iter_mut().for_each(|s| s.build_cost.clear());
         c.balance.insert("raise_by_hand".into(), 0);
+        c.balance.insert("tools_needed".into(), 0);
         let kinds = [
             BuildKind::Machine { id: c.find_machine("chest").unwrap() },
             BuildKind::Structure { id: c.find_structure("timber_wall").unwrap() },
@@ -1768,6 +1812,7 @@ mod tests {
         let yard = c.find_machine(ff_animals::carts::YARD).unwrap();
         let cart = c.find_transport("cart").unwrap();
         c.balance.insert("raise_by_hand".into(), 0);
+        c.balance.insert("tools_needed".into(), 0);
         let c = Arc::new(c);
         let mut game = Game::new(c.clone(), Arc::new(ff_terrain::Map::test_map(&c)), 1).unwrap();
         let mut ids = vec![];

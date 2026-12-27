@@ -7,8 +7,8 @@ use crate::{
     MOST_POINTS,
 };
 use ff_api::{
-    Barter, BuildKind, EntityId, Event, GearCode, Guild, Piece, PlayerId, PortRef, QuarterTurn, Refusal, RouteStop,
-    SignedOn, SiteChange, SiteId, Stack, TeamId, Trade,
+    ApprenticeDoes, Barter, BuildKind, EntityId, Event, GearCode, Guild, Piece, PlayerId, PortRef, QuarterTurn,
+    Refusal, RouteStop, SignedOn, SiteChange, SiteId, Stack, TeamId, Trade,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, StateHash, Wire};
 use ff_content::{ClockId, ItemId, MachineId, StageId, StructureId, TransportId, UnlockId};
@@ -18,6 +18,7 @@ const LIST_BYTES: usize = 64 * 1024;
 /// Three of every kind of piece there is.
 const MOST_PIECES: usize = 128;
 const MOST_ENTRIES: usize = 4096;
+pub const MOST_APPRENTICES: usize = 64;
 /// Mill Dams told at once, wheels that they touch, and dams told of one wheel.
 pub const MOST_DAMS: usize = 64;
 pub const MOST_WHEELS: usize = 256;
@@ -221,6 +222,9 @@ messages! {
         /// The factories of other teams that this player hears, the loudest first, whenever that changes. Empty once
         /// none is within hearing.
         68 Noises { list: Vec<NoiseSeen> } Reliable 32;
+        /// The clockwork apprentices of the own team and those in sight, whenever one of them does something else.
+        /// The list replaces the one before.
+        69 Apprentices { list: Vec<ApprenticeSeen> } Reliable 8 * 1024;
         /// What somebody says, as in `ClientMessage::Voice`. `here`: on the same map, so `player` is one of
         /// the bodies there; else it is only a number to tell them apart by. `name` comes with the first ones and then now and again, else it is empty.
         60 Voice { player: PlayerId, here: bool, mate: bool, number: u16, name: String, sound: Vec<u8> } Lossy 320;
@@ -228,6 +232,25 @@ messages! {
         70 GearNews { news: GearNews } Reliable 8 * 1024;
         /// The gear of others near by, cloth and clouds, whenever one of them changes.
         71 GearSight { sight: GearSight } Reliable 32 * 1024;
+    }
+}
+
+wire_struct! {
+    /// The apprentice of this stand. It walks from `from` to `to` between the ticks `since` and `until`, or stands
+    /// at `to` and faces `from` when they are equal. `legs`, how long its round is, and `minutes`, for which the spring still
+    /// lasts, are 0 for other teams, and what it waits for is not told to them either.
+    #[derive(Copy)]
+    pub struct ApprenticeSeen {
+        pub stand: EntityId,
+        pub team: TeamId,
+        pub from: Pos,
+        pub to: Pos,
+        pub since: u64,
+        pub until: u64,
+        pub does: ApprenticeDoes,
+        pub holds: Option<ItemId>,
+        pub legs: u16,
+        pub minutes: u16,
     }
 }
 
@@ -1090,6 +1113,7 @@ impl ServerMessage {
                     && wheels.len() <= MOST_WHEELS
                     && wheels.iter().all(|w| w.by.len() <= MOST_TOUCHES && w.by.iter().all(|t| t.percent <= 100))
             }
+            Self::Apprentices { list } => list.len() <= MOST_APPRENTICES && list.iter().all(|a| a.since <= a.until),
             Self::Noises { list } => {
                 list.len() <= MOST_NOISES && list.iter().all(|n| n.way < 8 && (1..=3).contains(&n.strength))
             }

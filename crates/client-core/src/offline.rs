@@ -4,12 +4,15 @@
 use crate::view::{Note, State, Vehicle, View};
 use crate::walker::{reins, Riding, Walker};
 use ff_animals::{Animals, Outcome, Rules};
-use ff_api::{Box3, BuildKind, EntityId, Event, PlayerCommand, PlayerId, Refusal, SiteChange, SiteId, Stack, TeamId};
-use ff_base::{Pos, STEPS_PER_TICK};
+use ff_api::{
+    ApprenticeDoes, Box3, BuildKind, EntityId, Event, Ground, PlayerCommand, PlayerId, Refusal, SiteChange, SiteId,
+    Stack, TeamId,
+};
+use ff_base::{Pos, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_building::Shape;
-use ff_content::{Content, Form, MachineId, TransportId, TransportKind};
+use ff_content::{Content, Form, ItemId, MachineId, TransportId, TransportKind};
 use ff_factory::Factory;
-use ff_protocol::{BodyNews, Doing, ONE_ACT_TICKS};
+use ff_protocol::{ApprenticeSeen, BodyNews, Doing, ONE_ACT_TICKS};
 use ff_terrain::Cleared;
 use std::collections::VecDeque;
 
@@ -114,6 +117,7 @@ impl Offline {
             self.step += 1;
             if self.step.is_multiple_of(STEPS_PER_TICK) {
                 self.factory.tick(&view.content);
+                self.show_apprentices(view, self.step / STEPS_PER_TICK);
             }
         }
         self.show_vehicles(view);
@@ -262,6 +266,9 @@ impl Offline {
             | PlayerCommand::Quench { .. }
             | PlayerCommand::Release { .. }
             | PlayerCommand::Sluice { .. }
+            | PlayerCommand::Teach { .. }
+            | PlayerCommand::Wind { .. }
+            | PlayerCommand::PickUpFind { .. }
             | PlayerCommand::Raise { .. }
             | PlayerCommand::DigCellar { .. }
             | PlayerCommand::SteerSpider { .. }
@@ -374,6 +381,47 @@ impl Offline {
             }
             _ => return None,
         })
+    }
+
+    /// Nobody can teach one here, so each apprentice goes the same round beside its stand: it gathers, crafts and
+    /// comes home.
+    fn show_apprentices(&self, view: &mut View, tick: u64) {
+        let stands: Vec<EntityId> =
+            view.building.all().map(|(id, _)| id).filter(|id| view.is_apprentice_stand(*id)).collect();
+        let log = view.content.find_item("oak_log").unwrap_or(ItemId(0));
+        for stand in stands {
+            let Some((home, _)) = view.stands_at(stand) else { continue };
+            let beside = |x: i32, z: i32| {
+                let (x, z) = (home.x + x, home.z + z);
+                Pos::new(x, view.land.height(x, z), z)
+            };
+            let (tree, bench) = (beside(-4000, -4000), beside(3000, -5000));
+            let (walks, still) = (ApprenticeDoes::Walks {}, ApprenticeDoes::Handles {});
+            let round = [
+                (home, tree, 4, walks),
+                (tree, tree, 6, ApprenticeDoes::Gathers { item: log }),
+                (tree, bench, 5, walks),
+                (bench, bench, 5, ApprenticeDoes::Crafts {}),
+                (bench, home, 4, walks),
+                (home, home, 2, still),
+                (home, home, 3, ApprenticeDoes::Idle {}),
+            ];
+            let whole: u64 = round.iter().map(|r| r.2).sum();
+            let mut since = tick - tick % (whole * TICKS_PER_SECOND);
+            for (from, to, seconds, does) in round {
+                let until = since + seconds * TICKS_PER_SECOND;
+                if tick < until {
+                    let until = if from == to { since } else { until };
+                    let (team, holds) = (view.team, None);
+                    let a = ApprenticeSeen { stand, team, from, to, since, until, does, holds, legs: 6, minutes: 5 };
+                    let before = view.apprentices.remove(&stand);
+                    let shown = view.shown_apprentice(before, a, tick);
+                    view.apprentices.insert(stand, shown);
+                    break;
+                }
+                since = until;
+            }
+        }
     }
 
     fn show_vehicles(&self, view: &mut View) {

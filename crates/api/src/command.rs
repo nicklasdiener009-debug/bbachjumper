@@ -166,6 +166,9 @@ wire_enum! {
         /// Sets how much a Mill Dam holds back, in percent, in steps of 5. Its own team sets what it likes;
         /// anybody else may only force it open (0), and only while a wheel of theirs loses water to it.
         95 Sluice { dam: EntityId, held: u8 },
+        /// Takes a small find that lies or grows here, or what is in a chest of the land. Walking over it does the
+        /// same. `NoRoom` when the bag is full.
+        109 PickUpFind { at: Pos },
         /// The next step at an own outline: goods go in, or a blow of the hammer falls.
         88 Raise { outline: EntityId },
         10 CraftByHand { recipe: RecipeId, times: u16 },
@@ -337,6 +340,11 @@ wire_enum! {
         /// Wraps an own machine in wool and grease, so that it is heard less far and works slower, or takes that off
         /// again. The goods go from the bag into it, and come back.
         96 Muffle { machine: EntityId, on: bool },
+        /// Beside an own apprentice's stand: from now on it watches what the player does, or, `on` false, it has seen
+        /// enough and does the same over and over.
+        97 Teach { stand: EntityId, on: bool },
+        /// Winds an own apprentice up, by hand for a few minutes or with a Winding Spring from the bag for long.
+        98 Wind { stand: EntityId, spring: bool },
         /// On an expedition: from the bag into the safe pocket, whose content comes home also after a death, or back
         /// `out` of it. Not in with a key part, and not within 10 s of a hit.
         81 Pocket { item: ItemId, amount: u32, out: bool },

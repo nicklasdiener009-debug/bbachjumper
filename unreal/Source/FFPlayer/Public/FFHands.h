@@ -132,6 +132,8 @@ private:
 	FString Lacking(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfLook& Look) const;
 	/// What is being dug by hand and how much of it the bag holds: empty while nothing is.
 	FString Digging(UFFLinkSubsystem& Game, const FfFrame& Frame) const;
+	/// What a tree, rock or vein in reach gives to these hands, and which tool is missing.
+	FString Gathering(UFFLinkSubsystem& Game, const FfHands& Hands) const;
 	void Say(const FString& Text, bool bBad);
 	void Draw(const FfHands& Hands, double Seconds);
 	/// What is still to come, and what leaves its place. It stands still while the sketch glides.

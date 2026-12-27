@@ -2,6 +2,8 @@
 //! their ground or puts an arrow in them. Light keeps wolves off and walls keep both out. They can be struck with
 //! arrows and blades. Whoever they strike down loses only the way back.
 //!
+//! A stag of the great wood does the same in autumn, at dawn and dusk, from further off.
+//!
 //! A boar stays the animal of the wild that it is (`wild.rs`): only where it stands and runs is kept here while it is
 //! angry, and it is told of under its own number, so the players see the same one go for them.
 
@@ -11,7 +13,7 @@ use crate::guards::{between, draw, flat, towards, UP_MM};
 use crate::strays::Prey;
 use crate::World;
 use ff_animals::way::{Land, Ways};
-use ff_animals::wild::Seen;
+use ff_animals::wild::{Seen, STAG};
 use ff_api::{Audience, Event, Ground, PlayerId, Stack, BEASTS};
 use ff_base::{cos, sin, wire_struct, Bad, Pos, Reader, Wire, STEPS_PER_SECOND};
 use ff_combat::{guarding, maths, wound, SWING};
@@ -111,7 +113,7 @@ impl Beasts {
         for _ in 0..r.length()? {
             let (id, b) = (u16::get(r)?, Beast::get(r)?);
             let far = |v: i32| v.unsigned_abs() > 100_000_000;
-            let kind = b.kind == BOAR && id < WOLVES || b.kind == WOLF && id >= WOLVES;
+            let kind = charges(b.kind) && id < WOLVES || b.kind == WOLF && id >= WOLVES;
             let rising = new.all.last_key_value().is_none_or(|(before, _)| *before < id);
             let late = b.strikes_at > step.saturating_add(3600);
             let wrong = late || far(b.x) || far(b.z) || far(b.goal.0) || far(b.goal.1) || b.came > step || b.met > step;
@@ -124,6 +126,11 @@ impl Beasts {
         new.rested = Wire::get(r)?;
         Ok(new)
     }
+}
+
+/// It stays an animal of the wild, and goes for people only now and then.
+fn charges(kind: u8) -> bool {
+    matches!(kind, BOAR | STAG)
 }
 
 /// The number that stands for a beast of this kind where a player is named: who struck, who came.
@@ -147,12 +154,13 @@ impl World {
         let far = ahead * self.beast_pace(b.kind) as i64 / STEPS_PER_SECOND as i64;
         let part = |n: i32| (far * i64::from(n) / i64::from(cos(0))) as i32;
         let (x, z) = (b.x.saturating_add(part(sin(b.heading))), b.z.saturating_add(part(cos(b.heading))));
-        Some(Seen { id, kind: b.kind, x, z, fleeing: b.leaves })
+        Some(Seen { id, kind: b.kind, x, z, fleeing: b.leaves, up: 0 })
     }
 
     fn beast_pace(&self, kind: u8) -> u64 {
         match kind {
             WOLF => self.number("wolf_run_mm_per_s", 5500),
+            STAG => self.number("stag_charge_mm_per_s", 9000),
             _ => self.number("boar_charge_mm_per_s", 8000),
         }
     }
@@ -238,7 +246,9 @@ impl World {
 
     /// A boar near whoever comes too close to it turns on them.
     fn boar_notice(&mut self, prey: &[Prey]) {
-        let near = self.number("boar_charge_mm", 8000);
+        let boar = self.number("boar_charge_mm", 8000);
+        let stag = if self.is_rut() { self.number("stag_charge_mm", 0) } else { 0 };
+        let near = boar.max(stag);
         if near == 0 || prey.is_empty() {
             return;
         }
@@ -247,10 +257,11 @@ impl World {
         let solids = (&self.woods.cleared(&self.map), &self.building);
         let land = Land { ground: &*self.map, solids: &solids };
         for a in self.wild.near(land, self.step, &places, near) {
-            if a.kind != BOAR || a.fleeing || self.beasts.rested.contains_key(&a.id) {
+            if !charges(a.kind) || a.fleeing || self.beasts.rested.contains_key(&a.id) {
                 continue;
             }
             let at = Pos::new(a.x, 0, a.z);
+            let near = if a.kind == STAG { stag } else { boar };
             let close =
                 prey.iter().find(|p| flat(at, p.pos) <= near && p.pos.y.abs_diff(self.map.height(a.x, a.z)) <= UP_MM);
             angry.extend(close.map(|p| (a, p.id)));
@@ -267,9 +278,12 @@ impl World {
         }
         let Some(goal) = self.players.get(who).map(|p| p.pos) else { return };
         let pos = Pos::new(boar.x, self.map.height(boar.x, boar.z), boar.z);
-        let warn = self.number("boar_warn_steps", 60);
+        let warn = match boar.kind {
+            STAG => self.number("stag_warn_steps", 180),
+            _ => self.number("boar_warn_steps", 60),
+        };
         let beast = Beast {
-            kind: BOAR,
+            kind: boar.kind,
             x: boar.x,
             z: boar.z,
             heading: towards(pos, goal),
@@ -282,7 +296,7 @@ impl World {
             leaves: false,
         };
         self.beasts.all.insert(boar.id, beast);
-        self.events.push((Audience::Place { pos }, Event::Noticed { by: attacker(BOAR), who, pos }));
+        self.events.push((Audience::Place { pos }, Event::Noticed { by: attacker(boar.kind), who, pos }));
     }
 
     /// An arrow in an animal that could be angry. Whether this was all there is to do about it.
@@ -301,7 +315,7 @@ impl World {
         let solids = (&self.woods.cleared(&self.map), &self.building);
         let land = Land { ground: &*self.map, solids: &solids };
         let seen = self.beast_seen(id, self.step).or_else(|| self.wild.look(land, id, self.step));
-        let Some(boar) = seen.filter(|a| a.kind == BOAR) else { return false };
+        let Some(boar) = seen.filter(|a| a.kind == BOAR || a.kind == STAG && self.is_rut()) else { return false };
         if !self.stray_prey().iter().any(|p| p.id == by) {
             return false;
         }
@@ -393,7 +407,7 @@ impl World {
         let winding = kind == WOLF && self.beasts.all.get(&id).is_some_and(|b| b.hurt & WINDING != 0);
         let in_reach = !lit && away <= REACH_MM && p.pos.y.abs_diff(pos.y) <= UP_MM && self.stray_sees(pos, p.pos);
         // A boar stands and snorts before it comes, a wolf crouches and snarls before it bites.
-        if (kind == BOAR || winding) && self.step < strikes_at && !lit {
+        if (charges(kind) || winding) && self.step < strikes_at && !lit {
             heading = towards(pos, p.pos);
         } else if winding && !in_reach {
             // Whoever stepped away in time is missed, and it has to gather itself again.
@@ -411,6 +425,7 @@ impl World {
         } else if in_reach && self.step >= strikes_at {
             let pct = match kind {
                 WOLF => self.number("wolf_bite_pct", 10),
+                STAG => self.number("stag_charge_pct", 25),
                 _ => self.number("boar_charge_pct", 20),
             };
             let every = self.number("wolf_bite_every_steps", 90);
@@ -422,7 +437,7 @@ impl World {
                 }
             }
             self.mauled(p.id, kind, pct as i64, pos);
-            if kind == BOAR {
+            if charges(kind) {
                 self.beast_leaves(id);
             }
             return;
@@ -501,7 +516,7 @@ impl World {
     /// A boar runs off and goes home.
     pub(crate) fn beast_leaves(&mut self, id: u16) {
         let Some(b) = self.beasts.all.remove(&id) else { return };
-        if b.kind != BOAR {
+        if !charges(b.kind) {
             return;
         }
         self.beasts.rested.insert(id, self.step + BOAR_RESTS);
@@ -533,7 +548,7 @@ impl World {
         let looks = self.fights.stands(who).map(|(_, turn)| turn);
         let faced = looks.is_some_and(|turn| i64::from(between(way, turn).unsigned_abs()) <= front);
         if faced && guarding(&self.fights.rules, &struck) {
-            let cost = if kind == BOAR { GUARD_BOAR } else { GUARD_WOLF };
+            let cost = if charges(kind) { GUARD_BOAR } else { GUARD_WOLF };
             struck.stamina = (struck.stamina - cost).max(0);
             if let Some((g, i)) = place {
                 self.fights.groups[g].fight.fighters[i] = struck;

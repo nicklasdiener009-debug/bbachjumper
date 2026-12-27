@@ -267,7 +267,8 @@ typedef struct FfMe {
     uint8_t plates, arm, arm_does, arm_reserved;
 } FfMe;
 
-/* Somebody else. */
+/* Somebody else. The clockwork apprentices are among them: `player` is FF_APPRENTICES and the number of the stand. */
+enum { FF_APPRENTICES = 0x20000000 };
 typedef struct FfBody {
     uint32_t player;
     uint32_t turn;
@@ -1121,7 +1122,10 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_LET_GO = 31, /* while steering a clockwork spider: it waits, and one is back in the own body */
        FF_USE_CATCH = 32, /* another team's clockwork spider that runs */
        FF_USE_TAKE_APART = 33, /* one that has stopped */
-       FF_USE_PICK_UP_SPIDER = 34 /* one of the own team, into the bag */ };
+       FF_USE_PICK_UP_SPIDER = 34, /* one of the own team, into the bag */
+       FF_USE_PICK_FIND = 35, /* picks up a small find, or empties a chest of the land; FF_KEY_PLACE does too */
+       FF_USE_TEACH = 36, /* a clockwork apprentice watches a round of work; FF_KEY_RAISE winds it */
+       FF_USE_LEARNT = 37 /* it has seen the whole round */ };
 
 typedef struct FfHands {
     uint32_t size;
@@ -1142,7 +1146,9 @@ typedef struct FfHands {
     size_t going_count;
     int32_t left_why; /* what most of it waits for, or FF_OK */
     uint32_t use_would; /* with empty hands, what FF_KEY_USE would do: FF_USE_... */
-    int32_t gathers; /* the item FF_USE_GATHER gathers, or -1 */
+    int32_t gathers; /* the item FF_USE_GATHER gathers, also with FF_KEY_PLACE, or -1 */
+    int32_t lacks_tool; /* the item (a tool) that what is there needs and the bag lacks, or -1: then `gathers` is
+                         * only what comes loose without it */
 } FfHands;
 
 /* Where the eyes are: in one flowing line over steps and slopes. */

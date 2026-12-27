@@ -1,6 +1,6 @@
 [
   {"id": "rock_oil", "name": "Rock Oil", "form": "liquid", "stage": "windows", "category": "liquid", "raw": true, "color": "#2b2118"},
-  {"id": "brimstone", "name": "Brimstone", "form": "solid", "stage": "windows", "category": "ore", "raw": true, "value": 1, "stack": 100},
+  {"id": "brimstone", "name": "Brimstone", "form": "solid", "stage": "windows", "category": "ore", "raw": true, "value": 1, "stack": 100, "by_tool": {"kind": "pick", "level": 2, "without": "loose_stone"}},
   {"id": "wool", "name": "Wool", "form": "solid", "stage": "windows", "category": "crop", "raw": true, "value": 1, "stack": 100},
   {"id": "madder", "name": "Madder Root", "form": "solid", "stage": "windows", "category": "crop", "raw": true, "value": 1, "stack": 100},
   {"id": "woad", "name": "Woad Leaf", "form": "solid", "stage": "windows", "category": "crop", "raw": true, "value": 1, "stack": 100},

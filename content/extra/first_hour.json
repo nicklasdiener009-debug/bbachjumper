@@ -7,6 +7,10 @@
    "cost": [],
    "gives": {
     "recipes": [
+     "stick",
+     "loose_stone",
+     "stone_axe",
+     "stone_pick",
      "iron_bar",
      "plank",
      "timber_beam",
@@ -19,13 +23,13 @@
      "done_when": [
       {
        "kind": "hold",
-       "item": "oak_log",
-       "amount": 20
+       "item": "stone_axe",
+       "amount": 1
       },
       {
        "kind": "hold",
-       "item": "iron_ore",
-       "amount": 15
+       "item": "stone_pick",
+       "amount": 1
       }
      ]
     },
@@ -61,7 +65,9 @@
    ],
    "gives": {
     "recipes": [
-     "nail"
+     "nail",
+     "iron_axe",
+     "iron_pick"
     ],
     "machines": [
      "shaping_bench",
@@ -1261,6 +1267,8 @@
    ],
    "gives": {
     "recipes": [
+     "steel_axe",
+     "steel_pick",
      "steel_plate",
      "steel_shaft",
      "cut_gear",
@@ -1763,6 +1771,9 @@
     ],
     "machines": [
      "grand_workshop"
+    ],
+    "structures": [
+     "apprentice_stand"
     ]
    },
    "tasks": [
@@ -5097,13 +5108,16 @@
    "frost_staff",
    "gale_staff",
    "gear_shaft",
+   "iron_axe",
    "iron_axle",
    "iron_bar",
    "iron_fitting",
+   "iron_pick",
    "iron_strap",
    "linen_bandage",
    "linen_cloth",
    "linen_thread",
+   "loose_stone",
    "miners_pick",
    "mortar",
    "nail",
@@ -5121,6 +5135,9 @@
    "riveted_shirt",
    "rope",
    "splint",
+   "stick",
+   "stone_axe",
+   "stone_pick",
    "timber_beam",
    "timber_frame",
    "tourniquet",
@@ -5237,16 +5254,19 @@
    "frost_staff",
    "gale_staff",
    "gear_shaft",
+   "iron_axe",
    "iron_axle",
    "iron_bar",
    "iron_fitting",
    "iron_ore",
+   "iron_pick",
    "iron_strap",
    "keepsake",
    "limestone",
    "linen_bandage",
    "linen_cloth",
    "linen_thread",
+   "loose_stone",
    "miners_pick",
    "mortar",
    "nail",
@@ -5265,6 +5285,9 @@
    "rope",
    "sand",
    "splint",
+   "stick",
+   "stone_axe",
+   "stone_pick",
    "timber_beam",
    "timber_frame",
    "tourniquet",

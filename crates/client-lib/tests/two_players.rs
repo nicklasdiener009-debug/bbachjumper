@@ -962,12 +962,12 @@ fn a_team_learns_together() {
     assert_eq!(tips[0], tips[1]);
 
     g.stage.conjure(0, &["plank", "peg", "rope", "iron_bar", "nail", "iron_strap", "timber_beam", "cog_wheel"]);
-    g.stage.conjure(0, &["iron_ore", "oak_log"]);
+    g.stage.conjure(0, &["stone_axe", "stone_pick"]);
     g.run(90);
     let lessons = &g.stage.players[1].client.progress().lessons;
     let first = g.stage.content.unlocks.iter().position(|u| u.id == "first_camp").unwrap();
     let first = lessons.iter().find(|l| usize::from(l.unlock.0) == first).unwrap();
-    assert_eq!(first.done, 0b11, "logs, ore, planks and bars");
+    assert_eq!(first.done, 0b11, "an axe, a pickaxe, planks and bars");
 
     // A lesson of a later stage: the raid gate's first task is a wall store.
     let gate = |g: &Game| {
@@ -1177,10 +1177,35 @@ impl Game {
         panic!("never got there: {}", self.lesson(who)["hint"]);
     }
 
-    /// Gathers from the nearest place with this item until the bag holds so many.
-    fn gather(&mut self, who: usize, item: &str, amount: u32) {
+    /// Walks to the nearest place with this item, as someone does who sees it.
+    fn walk_to(&mut self, who: usize, item: &str) {
         let content = self.stage.content.clone();
         let wanted = content.find_item(item).unwrap();
+        for _ in 0..600 {
+            let client = &self.stage.players[who].client;
+            let at = client.me().pos;
+            let gives = |r| content.resource(r).is_some_and(|r| r.item == wanted);
+            let places = client.land().surface_deposits().filter(|(_, d)| gives(d.resource));
+            let (_, place) = places.min_by_key(|(_, d)| d.pos.distance2(at)).unwrap();
+            let (dx, dz) = (f64::from(place.pos.x - at.x), f64::from(place.pos.z - at.z));
+            let far = dx.hypot(dz) / 1000.0;
+            let turn = (dx.atan2(dz) / std::f64::consts::TAU).rem_euclid(1.0) * 65536.0;
+            let forward = Axis::new(if far <= 1.0 { 0 } else { 127 });
+            let walk =
+                PlayerCommand::Move { right: Axis::new(0), forward, turn: turn as u16, jump: false, sprint: far > 8.0 };
+            self.stage.players[who].client.send(walk);
+            self.run(6);
+            if far <= 1.0 {
+                return;
+            }
+        }
+        panic!("never got to the {item}");
+    }
+
+    /// Gathers at the nearest place with `from` until the bag holds so many of `item`.
+    fn gather(&mut self, who: usize, from: &str, item: &str, amount: u32) {
+        let content = self.stage.content.clone();
+        let wanted = content.find_item(from).unwrap();
         let client = &self.stage.players[who].client;
         let at = client.me().pos;
         let gives = |r| content.resource(r).is_some_and(|r| r.item == wanted);
@@ -1196,32 +1221,36 @@ impl Game {
     }
 }
 
-/// A new team does its first task by what the lesson says alone: each of the two follows the
-/// arrow to one of the things it asks for, and what both gathered counts for both.
+/// A new team is told what bare hands get first, and once a tool is made of it, follows the arrow
+/// to the logs its second task needs.
 #[test]
 fn a_new_team_is_led_to_what_it_has_to_gather() {
     // The real content: nothing is unlocked yet.
     let mut g = Game::on(Stage::with("menus-first-task", FAST, ff_client_core::content().unwrap()));
     g.run(30);
     let first = g.lesson(0);
-    assert_eq!((&first["unlock"], &first["hint"]["say"]), (&json!("first_camp"), &json!("hint.gather_at")), "{first}");
-    assert_eq!(first["hint"]["item"], "oak_log");
-    g.follow_the_arrow(0);
-    g.gather(0, "oak_log", 20);
-    g.run(90);
-    // Ada has the logs, so her next step is the ore.
-    assert_eq!(g.lesson(0)["hint"]["item"], "iron_ore");
-    g.follow_the_arrow(0);
-    g.gather(0, "iron_ore", 1);
-    // Bob is spared the logs, which Ada carries, and led to the ore to bring the rest.
-    g.run(90);
-    assert_eq!(g.lesson(1)["hint"]["item"], "iron_ore", "{}", g.lesson(1));
-    g.follow_the_arrow(1);
-    g.gather(1, "iron_ore", 15);
-    g.run(120);
-    for who in 0..2 {
-        assert_eq!(g.lesson(who)["tasks"][0]["done"], true, "{}", g.lesson(who));
+    assert_eq!((&first["unlock"], &first["hint"]["say"]), (&json!("first_camp"), &json!("hint.sticks")), "{first}");
+    assert_eq!(first["hint"]["item"], "stick");
+    // Bare hands get sticks off the oaks and stones off the ore.
+    g.walk_to(0, "oak_log");
+    g.gather(0, "oak_log", "stick", 10);
+    g.walk_to(0, "iron_ore");
+    g.gather(0, "iron_ore", "loose_stone", 13);
+    for tool in ["stone_axe", "stone_pick"] {
+        let recipe = g.stage.content.find_recipe(tool).unwrap();
+        g.stage.act(0, PlayerCommand::CraftByHand { recipe, times: 1 });
+        g.stage.until(60, tool, |s| s.players[0].has(tool) == 1);
     }
+    g.run(90);
+    let then = g.lesson(0);
+    assert_eq!(then["tasks"][0]["done"], true, "{then}");
+    assert_eq!((&then["hint"]["say"], &then["hint"]["item"]), (&json!("hint.gather_at"), &json!("oak_log")), "{then}");
+    g.follow_the_arrow(0);
+    g.gather(0, "oak_log", "oak_log", 20);
+    g.run(90);
+    assert_eq!(g.lesson(0)["hint"]["say"], "hint.by_hand", "{}", g.lesson(0));
+    // Bob carries no axe yet, so he is sent for sticks, for one of his own.
+    assert_eq!(g.lesson(1)["hint"]["item"], "stick", "{}", g.lesson(1));
 }
 
 /// Bob hears Ada draw, strike and put the sword away.
@@ -2005,6 +2034,26 @@ fn what_one_says_is_heard_by_the_other() {
     let (still, seen) = second(&mut g, true);
     assert!(!seen && still < quiet + 0.1, "{still}");
     assert_eq!(g.ask(1, json!({"ask": "talk"}))["speakers"][0]["muted"], true);
+
+    let desk = &mut g.desks[1];
+    let wish = json!({"do": "mute", "name": "Ada", "yes": false});
+    desk.known.door(&mut g.stage.players[1].client).send(&wish);
+    // The microphone test: Ada hears themself, and nothing of it reaches Bob.
+    let (mut ada_test, mut own_card) = ff_game::Listening::new().unwrap();
+    let (mut own, mut there) = (0.0f32, 0.0f32);
+    for frame in 0..60 {
+        let sound: Vec<f32> = (0..800).map(|n| ((frame * 800 + n) as f32 * 0.02).sin() * 0.2).collect();
+        assert!(ada_test.try_out(&mut g.stage.players[0].client, &sound, 1, 48_000));
+        g.run(1);
+        ada_test.voices(&mut g.stage.players[0].client, &hears);
+        bob.voices(&mut g.stage.players[1].client, &hears);
+        for (card, most) in [(&mut own_card, &mut own), (&mut card, &mut there)] {
+            let mut out = [0.0; 1600];
+            card.fill(&mut out);
+            *most = out.iter().fold(*most, |most, x| most.max(x.abs()));
+        }
+    }
+    assert!(own > 0.05 && there < quiet + 0.1, "{own} and {there}");
 }
 
 #[test]

@@ -137,14 +137,39 @@ class Player:
             return
         place = [d for d in self.deposits if d["item"] == item]
         if place:
-            self.gather(min(place, key=lambda d: abs(d["pos"][0] - self.home[0]) + abs(d["pos"][2] - self.home[2])), short)
+            self.gather(min(place, key=self.far), short)
         elif item in self.by_hand and not self.is_better_in_shop(self.by_hand[item]):
             self.craft(self.by_hand[item], item, n)
         else:
             self.make(self.recipes[item], item, n)
 
-    def gather(self, place, n):
-        item, begin = place["item"], None
+    def arm(self, item):
+        """Hands get logs and ore only with a tool in the bag. Makes the simplest one that does."""
+        items, bag = self.d["items"], self.look()["bag"]
+        if not (needs := items[item].get("by_tool")):
+            return
+        same = sorted((t for t in items.values() if t.get("tool", {}).get("kind") == needs["kind"]), key=lambda t: t["tool"]["level"])
+        good = [t["id"] for t in same if t["tool"]["level"] >= needs["level"]]
+        if any(bag.get(t) for t in good):
+            return
+        recipe, loose = self.by_hand[good[0]], {t["by_tool"]["without"]: t["id"] for t in items.values() if "by_tool" in t}
+        for part, n in amounts(recipe["inputs"]).items():
+            # What comes loose of a tree or rock while there is no tool for it.
+            source = items.get(loose.get(part))
+            if source and self.have(part) < n and not any(bag.get(t["id"]) for t in items.values() if t.get("tool", {}).get("kind") == source["by_tool"]["kind"]):
+                places = [d for d in self.deposits if items[d["item"]].get("by_tool", {}).get("without") == part]
+                self.gather(min(places, key=self.far), n - self.have(part), part)
+        self.craft(recipe, good[0], 1)
+        self.kept[good[0]] += 1                 # never handed in or built with
+
+    def far(self, place):
+        return abs(place["pos"][0] - self.home[0]) + abs(place["pos"][2] - self.home[2])
+
+    def gather(self, place, n, loose=None):
+        """`loose`: what comes off there without a tool, instead of what the place holds."""
+        item, begin = loose or place["item"], None
+        if not loose:
+            self.arm(item)
         self.go(place["pos"][0], place["pos"][2], 3000)
         begin, want = self.w.step, self.look()["bag"].get(item, 0) + n
         self.do("Mine", deposit=place["id"])

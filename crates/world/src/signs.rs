@@ -28,7 +28,7 @@ wire_enum! {
     #[derive(Copy, PartialOrd, Ord)]
     pub enum Keeper {
         1 Bag { player: PlayerId },
-        /// A chest, machine, cellar, horse, cart or parcel.
+        /// A chest, machine, cellar, horse, cart, parcel, or the apprentice of this stand.
         2 Thing { entity: EntityId },
         /// The three places of loot that is in no bag yet, see `Raiders`.
         3 Sack { player: PlayerId },
@@ -267,6 +267,9 @@ impl World {
         }
         if let Some(parcel) = self.parcels.get(&entity) {
             return parcel.items.get(&item).copied().unwrap_or(0).into();
+        }
+        if let Some(a) = self.apprentices.get(&entity) {
+            return a.apron.get(&item).copied().unwrap_or(0).into();
         }
         // Pulled out by a raider it is on its way, and its sign waits here for where that ends.
         let part = u64::from(self.factory.key_part(&self.content, entity) == Some(item));

@@ -29,6 +29,22 @@ mod raw {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
+    pub struct Tool {
+        pub kind: String,
+        pub level: u8,
+        pub pace_pct: u32,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct ByTool {
+        pub kind: String,
+        pub level: u8,
+        pub without: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
     pub struct Warmth {
         pub seconds: u32,
         pub cold_pct: u32,
@@ -177,6 +193,14 @@ impl<'de> serde::de::Visitor<'de> for OnceVisitor {
 struct Entry {
     at: String,
     fields: Json,
+}
+
+fn tool_kind(e: &Entry, kind: &str) -> Result<ToolKind, String> {
+    match kind {
+        "axe" => Ok(ToolKind::Axe),
+        "pick" => Ok(ToolKind::Pick),
+        k => e.wrong(&format!("tool {k}")),
+    }
 }
 
 impl Entry {
@@ -595,6 +619,20 @@ impl Content {
                 raw: e.or("raw")?,
                 felled: e.falls_after()?,
                 value: e.or("value")?,
+                tool: match e.maybe::<raw::Tool>("tool")? {
+                    Some(t) if t.level > 0 && (10..=1000).contains(&t.pace_pct) => {
+                        Some(Tool { kind: tool_kind(&e, &t.kind)?, level: t.level, pace_pct: t.pace_pct })
+                    }
+                    Some(_) => return e.wrong("tool needs a level and a pace from 10 to 1000"),
+                    None => None,
+                },
+                by_tool: match e.maybe::<raw::ByTool>("by_tool")? {
+                    Some(t) => {
+                        let without = ItemId(n.find(&e.at, "items", &t.without)?);
+                        Some(ByTool { kind: tool_kind(&e, &t.kind)?, level: t.level, without })
+                    }
+                    None => None,
+                },
             };
             if (item.form == Form::Solid) != (item.stack > 0) {
                 return e.wrong("solid items need a stack, others have none");
@@ -614,6 +652,13 @@ impl Content {
             e.skip(&["category", "description", "tags", "rarity", "disposable"]);
             e.done()?;
             items.push(item);
+        }
+
+        for i in &items {
+            let without = i.by_tool.and_then(|t| items.get(usize::from(t.without.0)));
+            if without.is_some_and(|w| w.form != Form::Solid || w.by_tool.is_some()) {
+                return Err(format!("{}: what comes loose without a tool must be solid and need none", i.id));
+            }
         }
 
         // Whatever goes through hands, bags or belts to be handed in.
@@ -1431,7 +1476,7 @@ mod tests {
         let merger = |id| c.transport(c.find_transport(id).unwrap()).unwrap().priority;
         assert_eq!((merger("merger"), merger("priority_merger")), (false, true));
         let first = &c.unlock(c.find_unlock("first_camp").unwrap()).unwrap().tasks;
-        assert_eq!(first[0][0], Condition::Hold { item: c.find_item("oak_log").unwrap(), amount: 20 });
+        assert_eq!(first[0][0], Condition::Hold { item: c.find_item("stone_axe").unwrap(), amount: 1 });
         assert_eq!(first.len(), 2);
         let clock = c.clock(c.find_clock("beacon_clock").unwrap()).unwrap();
         assert_eq!((c.clocks.len(), clock.x, clock.z, clock.reach_mm), (30, -1_169_000, 2_178_000, 350_000));

@@ -3,6 +3,7 @@
 
 use ff_api::PlayerId;
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 /// Whoever was silent for so long doesn't speak any more.
 const SPOKE_US: u64 = 300_000;
@@ -10,6 +11,8 @@ const SPOKE_US: u64 = 300_000;
 const MOST_PIECES: usize = 128;
 /// Those heard lately are remembered, so that they can be muted after they said something.
 const MOST_SPEAKERS: usize = 12;
+/// Muted names that are kept, and how much of their file is read.
+const MOST_MUTED: usize = 200;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Speaker {
@@ -49,8 +52,10 @@ pub struct Voices {
     /// The latest first.
     pub speakers: Vec<Speaker>,
     pub pieces: Vec<VoicePiece>,
-    /// By name, because numbers are different on other maps. As long as the game runs.
-    pub muted: BTreeSet<String>,
+    /// By name, because numbers are different on other maps. In small letters.
+    muted: BTreeSet<String>,
+    /// Where the muted names are kept, one a line.
+    file: Option<PathBuf>,
     /// Since the own last piece.
     pub own_us: Option<u64>,
     /// The player talks, and the microphone gives nothing.
@@ -74,7 +79,7 @@ impl Voices {
         }
         // Somebody unknown may be one of those who are muted, until the name is told.
         let unsure = who.name.is_empty() && !self.muted.is_empty();
-        let muted = unsure || self.muted.contains(&who.name);
+        let muted = unsure || self.is_muted(&who.name);
         // Silence is no news of somebody who speaks.
         who.age_us = if piece.sound.is_empty() || muted { SPOKE_US } else { 0 };
         self.speakers.insert(0, who);
@@ -92,11 +97,28 @@ impl Voices {
     }
 
     pub fn mute(&mut self, name: &str, yes: bool) {
-        if yes {
-            self.muted.insert(name.to_owned());
-        } else {
-            self.muted.remove(name);
+        let name = name.to_lowercase();
+        if yes && !name.is_empty() && !name.contains('\n') && self.muted.len() < MOST_MUTED {
+            self.muted.insert(name);
+        } else if !yes {
+            self.muted.remove(&name);
         }
+        let Some(file) = &self.file else { return };
+        let all: String = self.muted.iter().map(|n| format!("{n}\n")).collect();
+        if let Err(e) = std::fs::write(file, all) {
+            eprintln!("{}: {e}", file.display());
+        }
+    }
+
+    pub fn is_muted(&self, name: &str) -> bool {
+        self.muted.contains(&name.to_lowercase())
+    }
+
+    /// Reads who was muted before, and notes every change there from now on.
+    pub fn keep_in(&mut self, file: PathBuf) {
+        let kept = std::fs::read_to_string(&file).unwrap_or_default();
+        self.muted.extend(kept.lines().filter(|n| !n.is_empty()).take(MOST_MUTED).map(str::to_lowercase));
+        self.file = Some(file);
     }
 }
 
@@ -132,6 +154,21 @@ mod tests {
         v.mute("Ada", false);
         v.came("Ada".into(), says(1, true, 6));
         assert_eq!(v.pieces.len(), 4);
+    }
+
+    #[test]
+    fn muted_names_are_there_again() {
+        let file = std::env::temp_dir().join(format!("ff-muted-{}", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        let mut v = Voices::default();
+        v.keep_in(file.clone());
+        v.mute("Big Bo", true);
+        let mut again = Voices::default();
+        again.keep_in(file.clone());
+        assert!(again.is_muted("big bo") && !again.is_muted("Ada"));
+        again.mute("BIG BO", false);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "");
+        std::fs::remove_file(file).unwrap();
     }
 
     #[test]

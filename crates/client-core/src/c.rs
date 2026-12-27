@@ -4,6 +4,7 @@
 //! The only place with unsafe code. Callers promise what the header says about pointers.
 #![allow(unsafe_code)]
 
+use crate::apprentices::APPRENTICES;
 use crate::catalogue::{Catalogue, FfCatalogue};
 use crate::feel::{Feel, Now};
 use crate::grip::{eyes, FfEyes, FfFingers, FfHands, Hands};
@@ -867,7 +868,7 @@ fn me(client: &Client, me: &Me) -> FfMe {
         turn: me.turn.into(),
         on_ground: me.on_ground.into(),
         look_up: me.look_up,
-        doing: client.doing_shown(me.does.doing, me.feet),
+        doing: client.doing_shown(me.does.doing, me.does.in_hand),
         doing_since: me.does.since,
         at: me.does.at.map_or(0, |e| e.0),
         in_hand: item_or_none(me.does.in_hand),
@@ -1271,7 +1272,7 @@ impl FfClient {
                 team: o.team.0.into(),
                 feet: metres(o.feet),
                 look_up: o.look_up,
-                doing: self.client.doing_shown(o.does.doing, o.feet),
+                doing: self.client.doing_shown(o.does.doing, o.does.in_hand),
                 doing_since: o.does.since,
                 at: o.does.at.map_or(0, |e| e.0),
                 in_hand: item_or_none(o.does.in_hand),
@@ -1284,6 +1285,26 @@ impl FfClient {
             body
         };
         self.bodies = self.client.others().iter().map(other).collect();
+        self.bodies.extend(self.client.apprentices_drawn().map(|a| FfBody {
+            player: APPRENTICES + a.stand.0,
+            turn: a.turn.into(),
+            moving: 0,
+            team: a.team.0.into(),
+            feet: metres(a.feet),
+            look_up: a.look_up,
+            doing: a.doing,
+            doing_since: a.since,
+            at: 0,
+            in_hand: item_or_none(a.holds),
+            worn: [-1; 7],
+            look: 0,
+            arm_at: FfPos::default(),
+            arm_carries: -1,
+            plates: 0,
+            arm: 0,
+            arm_does: 0,
+            arm_reserved: 0,
+        }));
         let empty = FfStack { item: -1, amount: 0 };
         self.slots = self.client.slots().iter().map(|s| s.as_ref().map_or(empty, stack)).collect();
 
@@ -1488,6 +1509,7 @@ impl FfClient {
                 Event::Vein { .. } => return,
                 // The screens and news tell of dams.
                 Event::Dam { .. } => return,
+                Event::Apprentice { .. } => return,
                 // And what is heard while something is being raised.
                 Event::Raised { .. } | Event::Heard { .. } => return,
                 // The picture shows what a hound does.

@@ -100,27 +100,55 @@ impl Run {
         self.game.world.stock_bag(who, &stacks);
     }
 
-    fn gather(&mut self, item: ItemId) {
+    /// Works by hand where `item` is, with these tools in the bag, until `gets` comes.
+    fn mine(&mut self, item: ItemId, tools: &[(ItemId, u32)], gets: ItemId) {
         let c = self.c.clone();
         let id = c.resources.iter().position(|r| r.item == item).unwrap();
-        let (deposit, at) = self
+        let feet = self.feet();
+        let mut places: Vec<_> = self
             .map
             .surface_deposits()
             .filter(|(_, d)| usize::from(d.resource.0) == id)
             .map(|(i, d)| (i, d.pos))
-            .min_by_key(|(_, p)| p.distance(self.feet()))
-            .unwrap();
-        println!("dig {} at {at:?}", c.item(item).unwrap().id);
-        self.walk(at, 2500);
-        self.stock(self.player, &[]);
+            .collect();
+        places.sort_by_key(|(_, p)| p.distance(feet));
+        let near = places.into_iter().take(8).find(|&(_, at)| self.try_walk(at, 2500));
+        let (deposit, at) = near.unwrap_or_else(|| panic!("no way to {}", c.item(item).unwrap().id));
+        println!("dig {} at {at:?}", c.item(gets).unwrap().id);
+        self.stock(self.player, tools);
         self.act(Cmd::Mine { deposit });
         self.step(120);
-        assert!(self.game.world.players().get(self.player).unwrap().bag.count(item) > 0);
-        self.made.insert(item);
+        assert!(self.game.world.players().get(self.player).unwrap().bag.count(gets) > 0);
+        self.made.insert(gets);
+    }
+
+    fn gather(&mut self, item: ItemId) {
+        let tool = self.tool_for(item);
+        self.mine(item, &tool, item);
+    }
+
+    /// The simplest tool that hands need for this, made by hand if there is none yet, the first from what comes loose.
+    fn tool_for(&mut self, item: ItemId) -> Vec<(ItemId, u32)> {
+        let c = self.c.clone();
+        let Some(tool) = c.by_hand(item, |_| 0).lacks else { return vec![] };
+        if !self.made.contains(&tool) {
+            let recipe = c.recipes.iter().position(|r| r.by_hand && r.outputs[0].0 == tool).unwrap();
+            let recipe = RecipeId(recipe as u16);
+            for &(part, _) in &c.recipe(recipe).unwrap().inputs {
+                let gives = |i: ItemId| c.item(i).unwrap().by_tool.is_some_and(|t| t.without == part);
+                if !self.made.contains(&part) {
+                    let from = c.resources.iter().find(|r| gives(r.item));
+                    self.mine(from.unwrap_or_else(|| panic!("no {}", c.item(part).unwrap().id)).item, &[], part);
+                }
+            }
+            self.hand(recipe);
+        }
+        vec![(tool, 1)]
     }
 
     /// Wood that no machine digs: from the nearest tree of its kind.
     fn chop(&mut self, item: ItemId) {
+        let tool = self.tool_for(item);
         let c = self.c.clone();
         let feet = self.feet();
         let around =
@@ -139,7 +167,7 @@ impl Run {
         let name = &c.item(item).unwrap().id;
         let tree = trees.into_iter().take(40).find(|&t| self.try_walk(t, 2500)).unwrap_or_else(|| panic!("no {name}"));
         println!("fell {name} at {tree:?}");
-        self.stock(self.player, &[]);
+        self.stock(self.player, &tool);
         self.act(Cmd::Chop { at: tree });
         self.step(120);
         assert!(self.game.world.players().get(self.player).unwrap().bag.count(item) > 0, "no {name}");

@@ -6,7 +6,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 |---|---|---|---|
 | Content data | project structure now, content data later | [content-format/](../../tools/content-format/FORMAT.md) | 1 |
 | Commands, events, letters | simulation core | `crates/api/` | 2 |
-| Messages | networking and server | `crates/protocol/` | 212 |
+| Messages | networking and server | `crates/protocol/` | 216 |
 | Save file and action log | saving and loading | `crates/save/` | 1 |
 | Trips and ledger | raiding and defence | `crates/trips/`, `crates/ledger/` | 1 |
 | Lobby | networking and server | `crates/lobby/` | 1 |
@@ -26,7 +26,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 | Movement | Move {right, forward, turn, jump, sprint}, one per step; right and forward from -127 to 127 |
 | Building | Place {kind, position, 0 to 3 quarter turns}, PlaceLine {kind, from, to, path}, Replace {a belt or lift, another kind}: the goods stay on it, the old price comes back; Remove, RemoveMany {1 to 50 things}: all or none, and what the bag can't hold waits in a parcel, which Take empties; Upgrade, PlaceMany (blueprint) |
 | Machines | Sluice {mill dam, percent held, in steps of 5; others than its team only 0}, SetRecipe, SetSpeed {entity, percent}, SetFilter {entity, exit, filter}, SetSwitch, SetRank {clutch, 0 to 3}, ResetPin {generator or gearbox}, Upgrade {entity}, PlacePart {machine, item} |
-| Things | Take {from, slot, amount}, Put, Drop, PickUp, CraftByHand, StopCrafting, Mine |
+| Things | Take {from, slot, amount}, Put, Drop, PickUp, CraftByHand, StopCrafting, Mine, Chop: with the best tool in the bag, and without one only what comes loose by hand (`by_tool` of the item); PickUpFind {place}: a small find or a chest of the land |
 | Gear | Gear {act}: one command for making and fitting, plates, springs, the tool arm and flasks, with an enum for each in `crates/api/src/gear/`; the event Gear {by, position, sign} mirrors it. See [GEAR.md](GEAR.md) |
 | Routes | SetRoute {route or a new one, stops: yard, load or unload, only this item, points of the road}, AssignCart {route, cart}. OfferTrade {cart yard, give and want, or none}, RobCart {cart, by a raider}. RobStore {chest, machine or floor, by a raider: the world chooses what fits the sack; at a floor it is a knock for a cellar}. Remove takes away a cart or a route without carts |
 | Progress | GiveForUnlock {unlock, item, amount}, GiveForStage {item, amount}, Sell {market, item, amount}, Buy, ChooseGuild {guild}, AskVillage {store, item or nothing} (a small team only) |
@@ -84,6 +84,7 @@ First message each way, never changed in any version: `magic "FFNW", protocol u1
 | server | RaidSight (56) | reliable | the raid of the own team while it goes on, for one player: when it ends, whom it raids and where their nearest land is, whether one is inside, fell or has to wait, the sack, the pull at a key part, what was stolen, where a part lies, damaged walls within 30 m. `None` when it is over. Never where raiders are or what guards a base; when it changes |
 | server | Dams (67) | reliable | the Mill Dams in sight, the own ones and those that touch a wheel of the own team, with whose they are and what they hold; and for those wheels how much of its river each has and by which dam; the lists replace the ones before; when it changes. A team learns nothing of the wheels of another |
 | server | Noises (68) | reliable | the factories of other teams the player hears, at most 3, loudest first: from which eighth of the compass and how strong, 1 to 3. Never where or whose. The list replaces the one before |
+| server | Apprentices (69) | reliable | the clockwork apprentices of the own team and those in sight, whenever one does something else: from where to where it walks and between which ticks, or where it stands and what it faces, what it does and holds. How long its round is, how long its spring lasts and what it waits for are told only to its own team. The list replaces the one before |
 | server | Voice (60) | lossy | a piece of somebody's voice: to their team wherever it is on this server, and to others within 40 m on the same map if both sides let others in. At most 5 speakers at once, others only while fewer than 3 speak. The name comes with the first 3 pieces and then once a second |
 | client | RequestSite | reliable | "my copy differs"; at most once per 10 s per site |
 | client | Say (10), Point (11) | reliable | a line of chat for the own team (at most 480 bytes), or a place to show them (at most 500 m away). Five at once, then one a second, else dropped. No command: in no log and no save |
@@ -281,6 +282,8 @@ A line leaves `open` once and never changes again. A known id with other content
 **Pocket, ground and homecoming.** Protocol 129. `Pocket` (81) moves things between the bag and the safe pocket, only in a round; `DropItems` (82) lays things at the feet, in a round or at home (see below); the `Round` message tells what is in the pocket. What lies on the ground comes as `Parcels`, to its owner alone while it still belongs to their trip. `BroughtHome` (event 102) tells a player once, at home, what the trip gained; until then it is in save section 45. `Ready` carries the kind of thing a player asks for, and `TeamWants` (server command 34) tells the round; it is in section 46. Protocol 137 adds event `WagonsSetOut` (105). The king's wagons come as `Carts` of nobody's team; `ff_api::wagon_of` tells which wagon a crate among the chests of `Round` is on. They are saved in section 50. A map has them when it has places `wagon_halt`; its last road is then their way. Protocol 142 adds event `FloodRises` (109). Places `flood_from` and `flood_to` are corners of a hall that floods; `Map::water_at` in `ff-terrain` works out the water on both sides, and `ff_floods` hands it to the engine.
 
 **Noise.** Protocol 189. A site hears the sum of its working machines; how far is worked out from it. Site change `Muffle` (32) keeps copies equal, player command `Muffle` (96) asks for it, event `Heard` (116) tells the team, message `Noises` (68) tells neighbours. Which machines are muffled is saved with the site, and the sums in save section 62, only while there are any.
+
+**Clockwork apprentice.** Protocol 204. Player commands `Teach` (97: it watches the player, or has seen the whole round) and `Wind` (98: by hand, or with a Winding Spring), event `Apprentice` (117) for its team: learned, lost sight, run down. Save section 63. In the C interface the apprentices are among `FfFrame.bodies`, numbered from `FF_APPRENTICES` on by their stands, and `FfHands.use_would` has `FF_USE_TEACH` and `FF_USE_LEARNT`; `FF_KEY_RAISE` winds.
 
 **How far a team is.** Before a group is admitted to a round, `TeamAhead` tells the round the stage of its team at home and which goods of the loot tables it can make. Without it a team counts as one of the first stage.
 

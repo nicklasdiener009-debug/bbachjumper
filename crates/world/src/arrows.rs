@@ -156,7 +156,7 @@ impl World {
                     continue;
                 }
                 let (half, tall) = ff_animals::Wild::size(a.kind);
-                let feet = Pos::new(a.x, self.map.height(a.x, a.z), a.z);
+                let feet = Pos::new(a.x, self.map.height(a.x, a.z) + a.up, a.z);
                 let low = feet.plus(Pos::new(-half, 0, -half));
                 let high = feet.plus(Pos::new(half, tall, half));
                 if let Some(part) = enters(from, to, low, high).filter(|part| first.is_none_or(|f| *part < f)) {

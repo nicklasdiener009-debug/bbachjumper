@@ -113,7 +113,9 @@ impl Doing {
             | SetSpeed { entity, .. }
             | SetRank { entity, .. }
             | SetFilter { entity, .. }
-            | ResetPin { entity } => (Self::Working {}, Some(entity)),
+            | ResetPin { entity }
+            | Teach { stand: entity, .. }
+            | Wind { stand: entity, .. } => (Self::Working {}, Some(entity)),
             SetDoor { entity, .. } => (Self::Opening {}, Some(entity)),
             SetSwitch { entity, .. } | Release { entity } | Sluice { dam: entity, .. } => {
                 (Self::Switching {}, Some(entity))
@@ -136,7 +138,7 @@ impl Doing {
             CallHorse {} => (Self::Whistling {}, None),
             // It is wound up by hand.
             Heel { hound } => (Self::Working {}, Some(hound)),
-            DropItems { .. } | DropPart {} | PickUpPart {} => (Self::Stooping {}, None),
+            DropItems { .. } | DropPart {} | PickUpPart {} | PickUpFind { .. } => (Self::Stooping {}, None),
             Equip { .. } | Pocket { .. } => (Self::Dressing {}, None),
             Draw {} => (Self::Unsheathing {}, None),
             Sheathe {} => (Self::Sheathing {}, None),

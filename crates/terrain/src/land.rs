@@ -290,6 +290,12 @@ impl Land {
         self.grow_countries();
     }
 
+    /// For made-up maps: all of it is this.
+    pub fn cover_with(&mut self, kind: Kind) {
+        let number = Kind::ALL.iter().position(|k| *k == kind).unwrap_or(0) as u8;
+        self.ground.fill(number);
+    }
+
     pub fn on_ground(&self, x: i32, z: i32) -> Pos {
         Pos::new(x, self.height(x, z), z)
     }

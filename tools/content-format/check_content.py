@@ -22,6 +22,7 @@ KINDS = ("items", "recipes", "machines", "transports", "structures", "resources"
          "traits", "patterns", "components", "reactions", "habits")
 ID = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*\Z")
 FORMS = ("solid", "liquid", "gas")
+TOOLS = ("axe", "pick")
 FACINGS = ("north", "east", "south", "west", "up", "down")
 
 
@@ -222,6 +223,8 @@ FIELDS = {
         {**COMMON_OPT, "description": text, "stack": integer(1, 10000),
          "tags": list_of(identifier, unique=str), "raw": boolean, "falls_after": felled,
          "rarity": identifier, "disposable": boolean, "value": integer(1),
+         "tool": record({"kind": one_of(*TOOLS), "level": integer(1, 9), "pace_pct": integer(10, 1000)}),
+         "by_tool": record({"kind": one_of(*TOOLS), "level": integer(1, 9), "without": identifier}),
          "color": colour}),
     "recipes": record(
         {"id": identifier, "name": text, "stage": identifier,

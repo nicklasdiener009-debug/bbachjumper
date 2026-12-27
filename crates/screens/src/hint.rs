@@ -143,7 +143,51 @@ impl Screens {
         self.get_by_hand(item, n, deep)
     }
 
+    /// A tool of this kind, of at least this level, is in the bag.
+    fn has_tool(&self, kind: &str, level: u8) -> bool {
+        self.all
+            .items
+            .values()
+            .filter(|i| i.tool.as_ref().is_some_and(|t| t.kind == kind && t.level >= level))
+            .any(|i| self.game.carries(&i.id) > 0)
+    }
+
+    /// Sticks and loose stones: bare hands get them off whatever they are too weak for.
+    fn loose(&self, item: &str, n: u32) -> Option<Value> {
+        let kind = self.all.items.values().filter_map(|i| i.by_tool.as_ref()).find(|t| t.without == item)?;
+        // With the tool, the same tree gives a log instead: then they are made from that.
+        if !self.all.tools_needed || self.has_tool(&kind.kind, 1) {
+            return None;
+        }
+        let say = if kind.kind == "axe" { "hint.sticks" } else { "hint.stones" };
+        Some(json!({"say": say, "item": item, "n": n}))
+    }
+
+    /// The first step towards the tool that an item asks for, if the bag has none that does.
+    fn tool_first(&self, item: &str, deep: usize) -> Option<Value> {
+        let needs = self.all.items.get(item)?.by_tool.as_ref()?;
+        if !self.all.tools_needed || self.has_tool(&needs.kind, needs.level) || deep == 0 {
+            return None;
+        }
+        let simplest = self
+            .all
+            .items
+            .values()
+            .filter_map(|i| Some((i.tool.as_ref()?, &i.id)))
+            .filter(|(t, _)| t.kind == needs.kind && t.level >= needs.level)
+            .min_by_key(|(t, _)| t.level)?
+            .1;
+        let mut first = self.get(simplest, 1, deep - 1);
+        if first["for_item"].is_null() {
+            first["for_item"] = json!(item);
+        }
+        Some(first)
+    }
+
     fn get_by_hand(&self, item: &str, n: u32, deep: usize) -> Value {
+        if let Some(hint) = self.loose(item, n).or_else(|| self.tool_first(item, deep)) {
+            return hint;
+        }
         let raw = self.all.items.get(item).is_some_and(|i| i.raw);
         let open = self.all.open(&self.game.unlocked).recipes;
         let recipe = self.all.recipes.values().find(|r| r.by_hand && r.main() == item && open.contains(&r.id));
@@ -167,7 +211,13 @@ impl Screens {
                 return self.get(&i.item, need - have, deep - 1);
             }
         }
-        json!({"say": "hint.by_hand", "item": item, "n": n})
+        match &recipe.hand_at {
+            None => json!({"say": "hint.by_hand", "item": item, "n": n}),
+            Some(bench) if self.stands(bench) => {
+                json!({"say": "hint.at_bench", "item": item, "n": n, "machine": bench})
+            }
+            Some(bench) => self.build_within(bench, deep - 1),
+        }
     }
 
     /// A part that hands cannot make: first the machine, then its recipe, then the wait.
@@ -229,10 +279,25 @@ mod tests {
     #[test]
     fn it_goes_back_to_what_has_to_be_gathered() {
         let planks = json!({"kind": "by_hand", "item": "plank", "amount": 20});
-        let first = hint(json!([]), json!([]), planks.clone());
+        let axe = json!([{"item": "stone_axe", "amount": 1}]);
+        let first = hint(axe, json!([]), planks.clone());
         assert_eq!((&first["say"], &first["item"]), (&json!("hint.gather_at"), &json!("oak_log")));
-        let then = hint(json!([{"item": "oak_log", "amount": 60}]), json!([]), planks);
+        let then = hint(json!([{"item": "oak_log", "amount": 60}]), json!([]), planks.clone());
         assert_eq!((&then["say"], &then["item"], &then["n"]), (&json!("hint.by_hand"), &json!("plank"), &json!(20)));
+    }
+
+    #[test]
+    fn bare_hands_are_led_to_sticks_stones_and_then_a_tool() {
+        let axe = json!({"kind": "by_hand", "item": "stone_axe", "amount": 1});
+        let first = hint(json!([]), json!([]), axe.clone());
+        assert_eq!((&first["say"], &first["item"]), (&json!("hint.sticks"), &json!("stick")));
+        let then = hint(json!([{"item": "stick", "amount": 5}]), json!([]), axe.clone());
+        assert_eq!((&then["say"], &then["item"]), (&json!("hint.stones"), &json!("loose_stone")));
+        let both = json!([{"item": "stick", "amount": 5}, {"item": "loose_stone", "amount": 5}]);
+        assert_eq!(hint(both, json!([]), axe)["say"], "hint.by_hand");
+        // Planks need logs, and logs need the axe: the way starts at the sticks, and says what for.
+        let planks = hint(json!([]), json!([]), json!({"kind": "by_hand", "item": "plank", "amount": 20}));
+        assert_eq!((&planks["say"], &planks["for_item"]), (&json!("hint.sticks"), &json!("oak_log")));
     }
 
     #[test]
@@ -245,6 +310,8 @@ mod tests {
                 {"item": "iron_ore", "purity": 100, "x": 13.0, "z": 30.0}]}}))
         .unwrap();
         let s = Screens::new(Catalogue::load(&content, "en").unwrap(), game);
+        let mut s = s;
+        s.game.bag = serde_json::from_value(json!([{"item": "stone_axe", "amount": 1}])).unwrap();
         let first = s.hint(&serde_json::from_value(json!({"kind": "hold", "item": "oak_log", "amount": 20})).unwrap());
         assert_eq!((&first["say"], &first["resource"]), (&json!("hint.gather_at"), &json!("oak_log_grove")));
         // The grove is north, which is to the left of someone who looks east.

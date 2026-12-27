@@ -134,11 +134,13 @@ const HIDDEN: u32 = 60;
 const SIGNS: u32 = 69;
 /// Clockwork spiders that are out. Only there once somebody has set one down.
 const SPIDERS: u32 = 70;
+/// Clockwork apprentices that were shown something or wound up. Only there when there are some.
+const APPRENTICES: u32 = 63;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 58] = [
+const LAYOUTS: [(u32, u16); 59] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -197,6 +199,7 @@ const LAYOUTS: [(u32, u16); 58] = [
     (HIDDEN, 1),
     (SIGNS, 1),
     (SPIDERS, 1),
+    (APPRENTICES, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -301,6 +304,7 @@ impl World {
             !self.wound.is_empty() || !self.cellars.is_empty() || !self.takers.is_empty(),
             !self.signs.is_empty(),
             !self.spiders.is_empty(),
+            !self.apprentices.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -384,6 +388,7 @@ impl World {
             DRIFTS => self.drifts.put(out),
             DAMS => self.dams.put(out),
             NOISES => self.noises.put(out),
+            APPRENTICES => self.apprentices.put(out),
             WAKING => self.waking.put(out),
             _ => self.factory.write_site(SiteId(site), out),
         }
@@ -451,6 +456,7 @@ impl World {
         let drifts = parts.remove(&(DRIFTS, 0));
         let dams = parts.remove(&(DAMS, 0));
         let noises = parts.remove(&(NOISES, 0));
+        let apprentices = parts.remove(&(APPRENTICES, 0));
         let waking = parts.remove(&(WAKING, 0));
         let mut part =
             |id: u32, instance: u32| parts.remove(&(id, instance)).ok_or(format!("section {id}/{instance} is missing"));
@@ -686,6 +692,12 @@ impl World {
                 return Err("noises: not possible".into());
             }
         }
+        if let Some(bytes) = apprentices {
+            world.apprentices = read("apprentices", bytes, names, Wire::get)?;
+            if world.apprentices.is_empty() || !world.apprentices_fit() {
+                return Err("apprentices: not possible".into());
+            }
+        }
         if let Some(bytes) = veins {
             world.veins = read("veins", bytes, None, Wire::get)?;
             if !world.veins_fit() {
@@ -845,6 +857,7 @@ impl World {
         self.drifts.iter().for_each(|d| add(d.item, d.amount.into(), &[], &[]));
         let arms = self.fights.kits.of.values().flat_map(|k| k.arm.goods());
         arms.for_each(|(item, n)| add(item, n, &[], &[]));
+        self.in_aprons().for_each(|(item, n)| add(item, n.into(), &[], &[]));
         self.outlines.values().flat_map(|o| &o.fitted).for_each(|(item, n)| add(*item, (*n).into(), &[], &[]));
         self.factory.inside().into_iter().for_each(|(item, n)| add(item, n, &[], &[]));
         self.loot().for_each(|(item, n)| add(item, n, &[], &[]));

@@ -956,6 +956,32 @@ fn settings_change_at_once_and_show_only_what_works() {
 }
 
 #[test]
+fn a_microphone_and_speakers_are_chosen_and_the_test_ends_with_the_page() {
+    let mut p = Player::new();
+    for (name, value) in [
+        ("microphone", json!("")),
+        ("microphones", json!(["", "A headset with a very long name indeed"])),
+        ("speaker", json!("Desk")),
+        ("speakers", json!(["", "Desk"])),
+        ("mic_test", json!(false)),
+    ] {
+        p.menus.settings.insert(name.into(), value);
+    }
+    p.open(Screen::Settings);
+    assert!(p.menus.place_of("Microphone System default").is_some());
+    p.click("Microphone: on");
+    let chosen = json!("A headset with a very long name indeed");
+    assert_eq!(p.wants(), vec![Want::Set { what: "microphone".into(), to: chosen }]);
+    assert!(p.menus.place_of("Microphone A headset with a very…").is_some());
+    p.click("Speakers: back");
+    assert_eq!(p.wants(), vec![Want::Set { what: "speaker".into(), to: json!("") }]);
+    p.click("Test microphone");
+    assert_eq!(p.wants(), vec![Want::Set { what: "mic_test".into(), to: json!(true) }]);
+    p.click("Close");
+    assert_eq!(p.wants(), vec![Want::Set { what: "mic_test".into(), to: json!(false) }]);
+}
+
+#[test]
 fn a_member_agrees_to_the_raid_hour_and_takes_it_back() {
     let mut p = Player::in_game("raid");
     p.open(Screen::Raid);

@@ -4,7 +4,8 @@
 use crate::glance::{place_at, place_of_any as place};
 use crate::real::no_raids;
 use ff_api::{
-    DamSign, Event, HoundSign, PlayerId, RaidSide, SignedOn, SpiderEnd, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS,
+    ApprenticeSign, DamSign, Event, HoundSign, PlayerId, RaidSide, SignedOn, SpiderEnd, TeamId, VeinSign, BASE_GUARDS,
+    BEASTS, STRAYS,
 };
 use ff_client_core::Client;
 use ff_content::ItemId;
@@ -184,6 +185,14 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             };
             json!({"what": what, "name": team.to_string(), "n": n, "at": place(client, *dam)})
         }
+        Event::Apprentice { stand, sign } => {
+            let (what, n) = match sign {
+                ApprenticeSign::Learned { legs } => ("apprentice_learned", *legs),
+                ApprenticeSign::LostSight {} => ("apprentice_lost", 0),
+                ApprenticeSign::RunDown {} => ("apprentice_down", 0),
+            };
+            json!({"what": what, "n": n, "at": place(client, *stand)})
+        }
         Event::Vein { sign, .. } => match sign {
             VeinSign::Lit {} => json!({"what": "vein_lit"}),
             VeinSign::Glows {} => json!({"what": "vein_glows"}),
@@ -231,6 +240,9 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         }
         Event::Noticed { by, who, .. } if Some(*who) == client.player() && *by == PlayerId(BEASTS + 1) => {
             json!({"what": "boar"})
+        }
+        Event::Noticed { by, who, .. } if Some(*who) == client.player() && *by == PlayerId(BEASTS + 7) => {
+            json!({"what": "stag"})
         }
         Event::Noticed { by, who, .. } if Some(*who) == client.player() && *by == PlayerId(BEASTS + 4) => {
             json!({"what": "hounds"})

@@ -64,6 +64,7 @@ fn content() -> Done<Content> {
     let mut c = ff_client_core::content()?;
     // It measures a large factory, not the players who raise it.
     c.balance.insert("raise_by_hand".into(), 0);
+    c.balance.insert("tools_needed".into(), 0);
     // Nor how they fare at night: its players stand about for days, and would be struck down and wake elsewhere.
     c.balance.insert("stray_most_per_player".into(), 0);
     c.balance.insert("wolf_every_seconds".into(), 0);

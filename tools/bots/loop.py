@@ -21,7 +21,7 @@ from standin import amounts, tables
 HIT = {"yaw": -70_000, "pitch": 30_000, "strike": True, "steps": 20}
 SWORD = {"oak_log": 4, "plank": 2}
 BALANCE = {"raid_first_stage": 1, "raid_first_played_hours": 0, "raid_sign_up_closes_seconds": 75,
-           "raid_length_seconds": 900, "raid_present_seconds": 30, "raid_ram_health_1": 400, "raise_by_hand": 0}
+           "raid_length_seconds": 900, "raid_present_seconds": 30, "raid_ram_health_1": 400, "raise_by_hand": 0, "tools_needed": 0}
 
 
 def check(what, say, so):
