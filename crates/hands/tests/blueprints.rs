@@ -49,3 +49,15 @@ fn a_rope_to_nowhere_is_no_blueprint() {
         assert!(matches!(read, Err(Unread::Line(_) | Unread::Unknown(_))), "{bad}: {read:?}");
     }
 }
+
+#[test]
+fn a_full_blueprint_with_a_rope_is_read_back() {
+    let c = content();
+    let mut text = "factory fighter blueprint 2\n".to_owned();
+    for n in 0..ff_hands::MOST_PIECES {
+        text += &format!("machine chest {} 0 {} 0\n", (n % 20) * 4000, (n / 20) * 4000);
+    }
+    text += "rope 0 1\n";
+    let read = Section::from_text(&c, &text).unwrap();
+    assert_eq!((read.parts.len(), read.ropes.len()), (ff_hands::MOST_PIECES, 1));
+}

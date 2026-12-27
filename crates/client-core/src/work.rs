@@ -963,7 +963,7 @@ impl Job {
                 break;
             }
             let what = self.tasks[i].what;
-            let command = match self.wish(what, self.tasks[i].whole) {
+            let command = match self.wish(view, what, self.tasks[i].whole) {
                 Ok(Some(command)) => command,
                 // Something it hangs on isn't there yet.
                 Ok(None) => continue,
@@ -1005,7 +1005,7 @@ impl Job {
     }
 
     /// `None` while something is missing that it hangs on, an error when that will never come.
-    fn wish(&self, what: Do, whole: bool) -> Result<Option<PlayerCommand>, ()> {
+    fn wish(&self, view: &View, what: Do, whole: bool) -> Result<Option<PlayerCommand>, ()> {
         let failed = |n: usize| self.tasks.iter().any(|t| t.what == Do::Part(n) && t.state == State::Failed);
         Ok(match what {
             Do::Part(i) => {
@@ -1040,6 +1040,11 @@ impl Job {
                 }
                 let from = self.tasks.iter().find(|t| t.what == of).and_then(Task::entity);
                 let ends = from.zip(entity_of(&self.tasks, rope.to));
+                // Ends farther apart than a rope reaches never will tie, wherever the player stands.
+                let reach = view.signal_reach();
+                if ends.is_some_and(|(a, b)| view.building.apart(&view.content, a, b).is_none_or(|far| far > reach)) {
+                    return Err(());
+                }
                 ends.map(|(from, to)| PlayerCommand::Wire { from, to, on: true })
             }
             Do::Recipe(i) => {

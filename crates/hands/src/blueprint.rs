@@ -200,9 +200,6 @@ impl Section {
         }
         let mut new = Self::default();
         for (n, line) in lines {
-            if new.len() >= MOST_PIECES {
-                return Err(Unread::TooLarge);
-            }
             let bad = Unread::Line(n + 1);
             if line.strip_prefix(NAME).is_some() {
                 continue;
@@ -211,6 +208,10 @@ impl Section {
             if let ["rope", from, to] = words.as_slice() {
                 new.ropes.push(new.rope(from, to).ok_or(bad)?);
                 continue;
+            }
+            // Ropes come after the last piece and count as none, so the limit is for pieces alone.
+            if new.len() >= MOST_PIECES {
+                return Err(Unread::TooLarge);
             }
             let [word, id, rest @ ..] = words.as_slice() else { return Err(bad) };
             if *word == "line" {
