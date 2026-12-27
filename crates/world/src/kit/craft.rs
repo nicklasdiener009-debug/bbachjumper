@@ -70,6 +70,8 @@ impl World {
         let n = self.fights.tagged(who.id, tag).ok_or(Refusal::NoSuchThing {})?;
         let mut piece = self.pieces(who.id)[n];
         let pattern = self.content.gear.pattern(piece.item).ok_or(Refusal::NotPossibleHere {})?;
+        // a load of flasks would all change for the price of one
+        pattern.place.ok_or(Refusal::NotPossibleHere {})?;
         let into = pattern.sockets.get(usize::from(socket)).ok_or(Refusal::Invalid {})?;
         let old = piece.works.parts[usize::from(socket)];
         // a flaw can be turned into another one, not away

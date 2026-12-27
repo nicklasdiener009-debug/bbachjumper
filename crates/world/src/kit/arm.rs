@@ -483,6 +483,10 @@ impl World {
             [space.low, space.high, Pos::new(space.low.x, 0, space.high.z), Pos::new(space.high.x, 0, space.low.z), at];
         let floor = spots.iter().map(|p| self.map.height(p.x, p.z)).max().unwrap_or(at.y).max(at.y);
         let pos = Pos { y: floor, ..at };
+        // as for whatever else is built
+        if self.find_in_the_way(pos) {
+            return Err(Refusal::Blocked {});
+        }
         let site = self.map.site_at(pos.x, pos.z);
         self.may_claim(who.team, site)?;
         let build = BuildKind::Machine { id: kind };

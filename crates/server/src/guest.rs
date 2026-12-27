@@ -111,6 +111,8 @@ pub struct News {
     built: BTreeMap<TeamId, (u64, Vec<(i16, i16)>)>,
     /// What everybody was told of horse carts, and what is new.
     carts: CartNews,
+    /// How everybody's gear looks in this step.
+    gear: crate::gear_news::Looks,
     /// What everybody is doing. It goes on from tick to tick.
     pub doings: Doings,
 }
@@ -797,7 +799,9 @@ impl Guest {
             out.push(ServerMessage::Pieces { list: pieces });
         }
         let mut told = std::mem::take(&mut self.gear_told);
-        out.extend(told.look(world, (self.player, self.team), tick, |team, pos| self.sees(me, team, pos, 0)));
+        out.extend(
+            told.look(world, &mut news.gear, (self.player, self.team), tick, |team, pos| self.sees(me, team, pos, 0)),
+        );
         self.gear_told = told;
         let health = fights::health(world, self.player);
         if health != self.health {

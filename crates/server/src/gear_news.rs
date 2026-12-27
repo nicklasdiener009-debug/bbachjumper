@@ -7,9 +7,28 @@ use ff_protocol::{
     ArmSeen, CloudSeen, GearLook, GearNews, GearSight, PieceLook, ServerMessage, VatSeen, MOST_GEAR_SEEN,
 };
 use ff_world::{Kit, World};
+use std::collections::BTreeMap;
 
 /// What others see of gear is looked at so often, in ticks.
 const SIGHT_EVERY_TICKS: u64 = 5;
+
+/// How everybody's gear looks in one step. What a piece comes to takes long to work out, so it is done once for all who
+/// see it.
+#[derive(Default)]
+pub(crate) struct Looks {
+    step: u64,
+    of: BTreeMap<PlayerId, Option<GearLook>>,
+}
+
+impl Looks {
+    fn of(&mut self, world: &World, id: PlayerId) -> Option<GearLook> {
+        if self.step != world.step() {
+            self.step = world.step();
+            self.of.clear();
+        }
+        self.of.entry(id).or_insert_with(|| look_of(world, id)).clone()
+    }
+}
 
 /// The last of each kind. Nothing: as for a client that has just come.
 #[derive(Default)]
@@ -32,6 +51,7 @@ impl Told {
     pub fn look(
         &mut self,
         world: &World,
+        looks: &mut Looks,
         (player, team): (PlayerId, TeamId),
         tick: u64,
         sees: impl Fn(TeamId, Pos) -> bool,
@@ -40,9 +60,15 @@ impl Told {
         let mut out: Vec<_> = news.into_iter().map(|news| ServerMessage::GearNews { news }).collect();
         // a flask in the air is gone before the next look, so it is followed closely
         let flies = world.brews().clouds.iter().any(|c| c.state == 0);
-        if self.sights.is_empty() || flies || (tick + u64::from(player.0)).is_multiple_of(SIGHT_EVERY_TICKS) {
-            let empty = seen(world, player, team, |_, _| false, false);
-            let sights = changed(&mut self.sights, seen(world, player, team, sees, true), empty);
+        let turn = (tick + u64::from(player.0)).is_multiple_of(SIGHT_EVERY_TICKS);
+        if self.sights.is_empty() || flies || turn {
+            let list = match self.sights.first() {
+                Some(GearSight::Looks { list }) if !turn => list.clone(),
+                _ => looks_seen(world, looks, player, &sees),
+            };
+            let now = vec![GearSight::Looks { list }, clouds_seen(world, team, &sees)];
+            let empty = vec![GearSight::Looks { list: vec![] }, GearSight::Clouds { list: vec![] }];
+            let sights = changed(&mut self.sights, now, empty);
             out.extend(sights.into_iter().map(|sight| ServerMessage::GearSight { sight }));
         }
         out
@@ -91,30 +117,25 @@ fn own(world: &World, player: PlayerId, team: TeamId) -> Vec<GearNews> {
     ]
 }
 
-/// Without `all`, what is so everywhere: nothing.
-fn seen(world: &World, me: PlayerId, team: TeamId, sees: impl Fn(TeamId, Pos) -> bool, all: bool) -> Vec<GearSight> {
-    let looks = world.bodies().filter(|(id, p)| *id == me || sees(p.team, p.pos));
-    let looks = looks.filter(|_| all).filter_map(|(id, _)| look_of(world, id));
+fn looks_seen(world: &World, looks: &mut Looks, me: PlayerId, sees: impl Fn(TeamId, Pos) -> bool) -> Vec<GearLook> {
+    let near = world.bodies().filter(|(id, p)| *id == me || sees(p.team, p.pos));
+    near.filter_map(|(id, _)| looks.of(world, id)).take(MOST_GEAR_SEEN).collect()
+}
+
+fn clouds_seen(world: &World, team: TeamId, sees: impl Fn(TeamId, Pos) -> bool) -> GearSight {
     let base = |mix: &Mix| mix.parts.first().copied().unwrap_or(0);
     let clouds = world.brews().clouds.iter();
     let clouds = clouds.filter(|c| (c.state != 1 || c.team == team) && sees(c.team, c.at));
-    vec![
-        GearSight::Looks { list: looks.take(MOST_GEAR_SEEN).collect() },
-        GearSight::Clouds {
-            list: clouds
-                .take(MOST_GEAR_SEEN)
-                .map(|c| CloudSeen {
-                    team: c.team,
-                    base: base(&c.mix),
-                    at: c.at,
-                    speed: c.speed,
-                    state: c.state,
-                    until: c.until,
-                    radius_mm: c.radius,
-                })
-                .collect(),
-        },
-    ]
+    let seen = clouds.take(MOST_GEAR_SEEN).map(|c| CloudSeen {
+        team: c.team,
+        base: base(&c.mix),
+        at: c.at,
+        speed: c.speed,
+        state: c.state,
+        until: c.until,
+        radius_mm: c.radius,
+    });
+    GearSight::Clouds { list: seen.collect() }
 }
 
 /// `None` for gear that looks as it always has.
@@ -148,4 +169,43 @@ fn look_of(world: &World, id: PlayerId) -> Option<GearLook> {
         arm_at,
         arm_goods,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ff_api::{Command, ServerCommand};
+    use std::sync::Arc;
+
+    /// However many see somebody, how their gear looks is worked out once in a step.
+    #[test]
+    fn a_look_is_worked_out_once_for_all_who_see_it() {
+        let c = Arc::new(ff_client_core::content().unwrap());
+        let mut w = World::new(c.clone(), Arc::new(ff_terrain::Map::test_map(&c)), 1).unwrap();
+        w.apply(&Command::Server { command: ServerCommand::Started { epoch: 1 } }).unwrap();
+        let mut join = |name: &str| {
+            let command = ServerCommand::Join { name: name.into(), team: TeamId(0) };
+            w.apply(&Command::Server { command }).unwrap().unwrap()
+        };
+        let (ada, bo) = (join("Ada"), join("Bo"));
+        let mut looks = Looks::default();
+        let told = |w: &World, looks: &mut Looks, who| Told::default().look(w, looks, (who, TeamId(0)), 1, |_, _| true);
+        assert!(told(&w, &mut looks, ada).is_empty(), "nobody wears anything special");
+        assert_eq!(looks.of.len(), 2);
+        // what one has worked out is what the other is told
+        let look = GearLook {
+            player: ada,
+            pieces: vec![],
+            arm: c.find_item("arm_hook"),
+            arm_does: 0,
+            arm_at: Pos::default(),
+            arm_goods: None,
+        };
+        looks.of.insert(ada, Some(look.clone()));
+        let sight = GearSight::Looks { list: vec![look] };
+        assert_eq!(told(&w, &mut looks, bo), [ServerMessage::GearSight { sight }]);
+        // and in the next step it is looked at anew
+        w.advance();
+        assert!(told(&w, &mut looks, bo).is_empty());
+    }
 }

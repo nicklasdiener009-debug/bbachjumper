@@ -4,7 +4,7 @@
 //! What lasts stands in `Kit::under` of whoever it is on, one of a kind: a new one takes the place of the old one, and the
 //! stronger amount stays. What it does to a fight goes through `retune`, the rest is read where it counts.
 
-use super::{place_of, Kit, World};
+use super::{place_of, World};
 use crate::gear::whole_wear;
 use ff_api::{Audience, CraftSign, GearSign, KeepSign, PlayerId, TeamId};
 use ff_base::{wire_struct, Pos, STEPS_PER_SECOND};
@@ -83,10 +83,7 @@ impl World {
                 self.fights.kit_mut(id).rests.remove(&key);
             }
         }
-        // a save names no kit with nothing in it
-        if self.fights.kit(id).is_some_and(|k| *k == Kit::default()) {
-            self.fights.kits.of.remove(&id);
-        }
+        self.fights.kits.tidy(id);
     }
 
     /// Whether it did anything. `of` is the worn piece that the act is of, `None` when it is of all together.

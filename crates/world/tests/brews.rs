@@ -295,3 +295,24 @@ fn a_cloud_chills_somebody_who_wears_no_gear() {
     y.g.run(20 * STEPS_PER_SECOND as u32);
     assert!(!chilled(&y.g.w), "and it passes");
 }
+
+/// Every flask is paid for: a load of them is neither filled up as something worn would be mended, nor changed into a
+/// dearer mix for the price of one.
+#[test]
+fn a_load_of_flasks_is_not_mended_or_recast() {
+    let mut c = easy_content(true);
+    skilled(&mut c);
+    let mut y = yard(c);
+    let me = y.g.me;
+    let tag = y.filled(me, &SMOKE, 2);
+    learns(&mut y.g.w, me, &["read_the_grain", "second_nature"]);
+    y.g.conjure(&["charcoal", "tin_bar", "clay"]);
+    let before = y.g.w.pieces(me).to_vec();
+    let mend = PlayerCommand::Gear { act: GearAct::Keep { act: KeepAct::Mend { piece: tag } } };
+    assert_eq!(y.g.attempt(mend), Err(Refusal::NotPossibleHere {}));
+    let swap =
+        |part| PlayerCommand::Gear { act: GearAct::Craft { act: CraftAct::Swap { piece: tag, socket: 1, part } } };
+    assert_eq!(y.g.attempt(swap(315)), Err(Refusal::NotPossibleHere {}));
+    assert_eq!(y.g.w.pieces(me), before);
+    y.g.assert_balanced();
+}

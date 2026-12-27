@@ -72,6 +72,7 @@ impl World {
         if let Some(kit) = self.fights.kits.of.get_mut(&id) {
             kit.winds = None;
         }
+        self.fights.kits.tidy(id);
     }
 
     fn begin_winding(&mut self, id: PlayerId, tag: u16) -> Result<(), Refusal> {

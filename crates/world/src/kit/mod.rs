@@ -70,6 +70,12 @@ impl Kits {
     pub(crate) fn is_empty(&self) -> bool {
         self.of.is_empty() && self.found.is_empty()
     }
+    /// A save names nobody with nothing on or about them, whenever it is made.
+    fn tidy(&mut self, id: PlayerId) {
+        if self.of.get(&id).is_some_and(|k| *k == Kit::default()) {
+            self.of.remove(&id);
+        }
+    }
     /// Which piece is on in this place.
     pub(crate) fn on(&self, id: PlayerId, place: usize) -> Option<u16> {
         self.of.get(&id)?.on.get(&(place as u8)).copied()
@@ -150,6 +156,7 @@ impl World {
         if done.is_ok() && !matches!(act, GearAct::Wind { .. }) {
             self.stop_winding(who.id);
         }
+        self.fights.kits.tidy(who.id);
         done
     }
 

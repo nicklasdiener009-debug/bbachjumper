@@ -162,9 +162,6 @@ impl World {
         if self.expedition.is_some() {
             return Err(Refusal::NotPossibleHere {});
         }
-        if self.is_flask(item) {
-            return Err(Refusal::NotPossibleHere {});
-        }
         let pieces = self.pieces(who.id);
         // the one that is worn or held, else the most worn of its kind
         let gear = self.fights.gear(who.id);
@@ -187,6 +184,10 @@ impl World {
             return Err(Refusal::NotPossibleHere {});
         }
         let piece = *self.pieces(who.id).get(n).ok_or(Refusal::NoSuchThing {})?;
+        // every flask is paid for where it is filled
+        if self.is_flask(piece.item) {
+            return Err(Refusal::NotPossibleHere {});
+        }
         let full = whole_wear(self, &piece, 0);
         let mends = piece.works.past.mends;
         let cost = scarred_mend_cost(&self.content, piece.item, piece.parts, piece.left, full, mends);

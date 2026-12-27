@@ -250,3 +250,37 @@ fn what_a_piece_learned_hauling_makes_the_load_lighter() {
     let (plain, learned) = (carried(0), carried(100));
     assert!(learned > plain * 105 / 100, "{learned} against {plain}");
 }
+
+/// Whoever has nothing on or about them any more is in no save, also one that is made before the next step.
+#[test]
+fn a_save_right_after_the_last_head_came_off_loads() {
+    let (mut g, _) = armed("arm_hook");
+    g.act(arm(ArmAct::Head { head: None }));
+    let again = loaded(&g.w, &g.w.sections()).unwrap();
+    assert!(again.sections() == g.w.sections());
+}
+
+/// Nobody walls in what everybody may come for, also not with a chest out of the claw.
+#[test]
+fn no_chest_is_set_down_on_a_find() {
+    let mut c = easy_content(true);
+    for (id, value) in [
+        ("find_gap_min_minutes", 1),
+        ("find_gap_max_minutes", 1),
+        ("find_warning_minutes", 0),
+        ("find_near_m", 15),
+        ("find_far_m", 40),
+    ] {
+        c.balance.insert(id.into(), value);
+    }
+    let (mut g, _) = armed_in(c, "arm_claw");
+    let start = g.pos();
+    g.conjure(&["plank", "peg"]);
+    let chest = g.place("chest", start.x, start.z + 3500, 0);
+    g.act(arm(ArmAct::Claw { entity: chest }));
+    g.run(61 * STEPS_PER_SECOND as u32);
+    let find = g.w.finds().first().expect("a find").pos;
+    g.walk(find.x, find.z - 1500);
+    assert_eq!(g.attempt(arm(ArmAct::LetGo {})), Err(Refusal::Blocked {}));
+    g.assert_balanced();
+}
