@@ -82,6 +82,7 @@ Made by the UI area. None of these is a decision of the person.
 
 2026-12-27. Controller buttons can be changed (replaces "not rebindable" of 2026-12-26): one table of action to button, beside the keys, kept by the engine. Actions without a free button are B held plus a button (grid LT, keep RT, height D-pad up/down, copy and pick more D-pad left/right, take back LB, do again RB, take the same R3, talk L3). With a weapon out B stays the step aside. View, Menu and plain D-pad left/right are fixed. Closing the window asks as "leave" does; a second close goes through.
 
+2026-12-27. Everything made by hand is on one screen with its own key (Caps Lock); the bag and every bench lead to it, forged weapons and armour are linked. What is done from a menu (making, eating, splitting, dropping, chest goods) puts a drawn weapon away by itself when the fight allows it; a refused command leaves it out. The line of life is always on the screen, with room for food and water.
 **2026-12-27, sharp pictures of goods.** A good shown alone on the bench was its 256 pixel picture blown up to about 520, and more on larger
 screens. `art/large` has them at 768, with grain on the goods of the first two stages, which had plain colours. WebP (crate `image-webp`, pure Rust) because
 PNG would have been five times as large. `Look::icon` picks the size by itself, so no screen has to ask; a thread reads the picture, six are kept, and until one

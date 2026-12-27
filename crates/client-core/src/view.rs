@@ -1665,6 +1665,8 @@ impl View {
             | SetCrest { .. }
             | SetLook { .. } => true,
             Draw {} | Sheathe {} => !self.lies() && self.armed == matches!(command, Sheathe {}),
+            // The weapon is put away for these; whether the fight allows it only the server knows.
+            _ if command.from_menu() => !self.lies(),
             _ => !self.lies() && !self.armed,
         }
     }

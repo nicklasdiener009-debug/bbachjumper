@@ -252,7 +252,7 @@ impl World {
         Ok(())
     }
 
-    fn player(&mut self, id: PlayerId, command: &PlayerCommand) -> Result<(), Refusal> {
+    pub(crate) fn player(&mut self, id: PlayerId, command: &PlayerCommand) -> Result<(), Refusal> {
         let player = self.players.get(id).filter(|p| p.here).ok_or(Refusal::NotInGame {})?;
         let who = Who { id, team: player.team, pos: player.pos };
         // A raider from another world only walks, fights and raids.
@@ -264,6 +264,11 @@ impl World {
         use PlayerCommand::{
             CancelSignUp, Creep, Draw, Fight, Mount, Move, SetCrest, SetLook, Sheathe, SignUp, StopCrafting,
         };
+        // Making, eating and sorting things from a menu puts the weapon away first. In the middle of a blow or a guard
+        // that fails, and so does the command.
+        if command.from_menu() && self.fights.is_armed(id) && self.steers(id).is_none() {
+            return self.hands_free_for(who, command);
+        }
         if let Some(r) = self.round() {
             if r.pocket(id).is_none() {
                 return Err(Refusal::NotInGame {});
