@@ -33,6 +33,7 @@ pub fn easy_content(all_unlocked: bool) -> Content {
     c.balance.insert("fight_wounds_at_home".into(), 1);
     // Only the tests of raising raise by hand.
     c.balance.insert("raise_by_hand".into(), 0);
+    c.balance.insert("tools_needed".into(), 0);
     let first = c.recipes.len() as u16;
     let solid = |(_, i): &(usize, &Item)| i.form == Form::Solid;
     let free = c.items.iter().enumerate().filter(solid).map(|(n, i)| Recipe {
@@ -44,6 +45,8 @@ pub fn easy_content(all_unlocked: bool) -> Content {
         ticks: 1,
         by_hand: true,
         hand_at: None,
+        region: None,
+        from_mm: None,
         power_w: None,
     });
     let free: Vec<Recipe> = free.collect();

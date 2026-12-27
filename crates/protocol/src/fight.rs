@@ -8,6 +8,18 @@ use ff_combat::{Field, Fighter, FREE, OPEN, RECOVER, SWING, WIND};
 
 /// The parts of a body that can be hurt.
 pub const PARTS: usize = ff_combat::PARTS_OF_BODY.len();
+
+/// What a part of the body can have, as one bit each in `Health`.
+pub mod wound {
+    pub const BLEEDS: u8 = 1;
+    pub const BLEEDS_HEAVILY: u8 = 2;
+    pub const BROKEN: u8 = 4;
+    pub const SPLINTED: u8 = 8;
+    /// A leg that holds its owner back.
+    pub const LIMPS: u8 = 16;
+    /// The head swims.
+    pub const DIZZY: u8 = 32;
+}
 /// Room for the own fighter and what stands beside it. A test holds the largest one there can be against it.
 pub(crate) const OWN_BYTES: usize = 420;
 const MOST_BLADES: usize = 32;

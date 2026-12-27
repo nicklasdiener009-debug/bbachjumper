@@ -105,14 +105,19 @@ impl Doing {
             | Replace { entity, .. }
             | Refit { entity, .. }
             | PlacePart { machine: entity, .. }
-            | SetPart { machine: entity, .. } => (Self::Building {}, Some(entity)),
+            | SetPart { machine: entity, .. }
+            | Muffle { machine: entity, .. } => (Self::Building {}, Some(entity)),
             Remove { entity } | Steal { machine: entity } => (Self::TakingAway {}, Some(entity)),
             RemoveMany { .. } => (Self::TakingAway {}, None),
             SetRecipe { entity, .. }
             | SetSpeed { entity, .. }
             | SetRank { entity, .. }
             | SetFilter { entity, .. }
-            | ResetPin { entity } => (Self::Working {}, Some(entity)),
+            | SetSignal { entity, .. }
+            | Wire { to: entity, .. }
+            | ResetPin { entity }
+            | Teach { stand: entity, .. }
+            | Wind { stand: entity, .. } => (Self::Working {}, Some(entity)),
             SetDoor { entity, .. } => (Self::Opening {}, Some(entity)),
             SetSwitch { entity, .. } | Release { entity } | Sluice { dam: entity, .. } => {
                 (Self::Switching {}, Some(entity))
@@ -125,7 +130,8 @@ impl Doing {
             | RobCart { cart: entity }
             | RobStore { store: entity }
             | Quench { fire: entity } => (Self::Handling {}, Some(entity)),
-            GiveForClock { .. } => (Self::Handling {}, None),
+            GiveForClock { .. } | TakeSpider { .. } | Coax { .. } => (Self::Handling {}, None),
+            TreatMate { .. } => (Self::Working {}, None),
             Mine { .. } | Chop { .. } => (Self::Gathering {}, None),
             CraftByHand { .. } => (Self::Crafting {}, None),
             Eat { .. } => (Self::Eating {}, None),
@@ -135,7 +141,7 @@ impl Doing {
             CallHorse {} => (Self::Whistling {}, None),
             // It is wound up by hand.
             Heel { hound } => (Self::Working {}, Some(hound)),
-            DropItems { .. } | DropPart {} | PickUpPart {} => (Self::Stooping {}, None),
+            DropItems { .. } | DropPart {} | PickUpPart {} | PickUpFind { .. } => (Self::Stooping {}, None),
             Equip { .. } | Pocket { .. } => (Self::Dressing {}, None),
             Draw {} => (Self::Unsheathing {}, None),
             Sheathe {} => (Self::Sheathing {}, None),
@@ -160,6 +166,9 @@ impl Doing {
             | SetRoute { .. }
             | AssignCart { .. }
             | OfferTrade { .. }
+            | DealOffer { .. }
+            | DealAgree { .. }
+            | DealEnd { .. }
             | AcceptOrder { .. }
             | AskVillage { .. }
             | Mark { .. }
@@ -167,6 +176,9 @@ impl Doing {
             | SignUp { .. }
             | CancelSignUp {}
             | WakeAt { .. }
+            // Nobody shall see where somebody digs, nor who steers one of these.
+            | SteerSpider { .. }
+            | DigCellar { .. }
             | UseHomingStone {}
             | Cross { .. }
             | Exit {} => return None,

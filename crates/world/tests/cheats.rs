@@ -46,6 +46,236 @@ fn a_hollow_heart_never_becomes_a_real_one() {
     g.assert_balanced();
 }
 
+/// Ada of team 0 and Eve of team 1 at Ada's Market Hall, each with a stack of something.
+struct Stalls {
+    g: Game,
+    ada: PlayerId,
+    eve: PlayerId,
+    hall: EntityId,
+    plank: ItemId,
+    peg: ItemId,
+}
+
+impl Stalls {
+    fn new() -> Self {
+        let mut c = easy_content(true);
+        c.machines.iter_mut().filter(|m| m.id == "market_hall" || m.id == "chest").for_each(|m| m.build_cost.clear());
+        let mut g = Game::new(c);
+        let (ada, eve) = (g.me, g.join("Eve", 1));
+        let at = g.pos();
+        let hall = g.place("market_hall", at.x, at.z - 12_000, 0);
+        let (plank, peg) = (g.item("plank"), g.item("peg"));
+        g.conjure(&["plank"]);
+        g.me = eve;
+        g.walk(at.x + 1500, at.z);
+        g.conjure(&["peg"]);
+        g.me = ada;
+        Self { g, ada, eve, hall, plank, peg }
+    }
+
+    fn has(&self, who: PlayerId, item: ItemId) -> u32 {
+        self.g.w.players().get(who).unwrap().bag.count(item)
+    }
+
+    /// What everybody has of both goods. Nothing of it may ever go missing or double.
+    fn all(&self) -> [(u32, u32); 2] {
+        [self.ada, self.eve].map(|p| (self.has(p, self.plank), self.has(p, self.peg)))
+    }
+
+    fn offer(&mut self, who: PlayerId, with: PlayerId, goods: &[(ItemId, u32)]) -> Result<(), Refusal> {
+        self.g.try_as(who, PlayerCommand::DealOffer { with, goods: goods.iter().copied().collect() })
+    }
+
+    /// Agrees to what `who` is shown right now.
+    fn agree(&mut self, who: PlayerId, with: PlayerId) -> Result<(), Refusal> {
+        let seen = self.g.w.deals_for(who).iter().find(|d| d.with == with).map_or(0, |d| d.their_number);
+        self.g.try_as(who, PlayerCommand::DealAgree { with, seen })
+    }
+
+    fn lots(&mut self) {
+        let (ada, eve, plank, peg) = (self.ada, self.eve, self.plank, self.peg);
+        self.offer(ada, eve, &[(plank, 10)]).unwrap();
+        self.offer(eve, ada, &[(peg, 5)]).unwrap();
+    }
+
+    fn open(&self, who: PlayerId) -> bool {
+        self.g.w.deals_for(who).iter().any(|d| d.mine.is_some() || d.theirs.is_some())
+    }
+}
+
+#[test]
+fn two_teams_swap_goods_face_to_face() {
+    let mut s = Stalls::new();
+    let (ada, eve, plank, peg) = (s.ada, s.eve, s.plank, s.peg);
+    let [(planks, _), (_, pegs)] = s.all();
+    s.lots();
+    let seen = s.g.w.deals_for(eve);
+    assert_eq!((seen[0].with, seen[0].team, seen[0].name.as_str()), (ada, TeamId(0), "Ada"));
+    assert_eq!(seen[0].theirs, Some([(plank, 10)].into()));
+    assert_eq!(seen[0].mine, Some([(peg, 5)].into()));
+    s.agree(ada, eve).unwrap();
+    assert!(s.g.w.deals_for(eve)[0].they_agreed);
+    assert_eq!((s.has(ada, plank), s.has(eve, plank)), (planks, 0), "one yes moves nothing");
+
+    // Saved and loaded in the middle of it, it goes on.
+    s.g.w = loaded(&s.g.w, &s.g.w.sections()).unwrap();
+    s.agree(eve, ada).unwrap();
+    assert_eq!(s.all(), [(planks - 10, 5), (10, pegs - 5)]);
+    assert!(!s.open(ada) && !s.open(eve));
+    s.g.assert_balanced();
+    // The same agreement again does nothing.
+    assert_eq!(s.g.try_as(eve, PlayerCommand::DealAgree { with: ada, seen: 1 }), Err(Refusal::NotPossibleHere {}));
+}
+
+/// Swapping the lot just before the other one says yes, or agreeing to what was never shown.
+#[test]
+fn a_changed_lot_is_never_agreed_to() {
+    let mut s = Stalls::new();
+    let (ada, eve, plank, peg) = (s.ada, s.eve, s.plank, s.peg);
+    let before = s.all();
+    s.lots();
+    let shown = s.g.w.deals_for(eve)[0].their_number;
+    s.agree(ada, eve).unwrap();
+    // Ada takes nearly all of it away again. Eve's yes, on its way, names the old lot.
+    s.offer(ada, eve, &[(plank, 1)]).unwrap();
+    assert_eq!(s.g.try_as(eve, PlayerCommand::DealAgree { with: ada, seen: shown }), Err(Refusal::Invalid {}));
+    let d = &s.g.w.deals_for(eve)[0];
+    assert!(!d.agreed && !d.they_agreed);
+    // Eve agrees to the new one, and then Eve's own changes take Eve's yes back.
+    s.agree(eve, ada).unwrap();
+    s.offer(eve, ada, &[(peg, 6)]).unwrap();
+    s.agree(ada, eve).unwrap();
+    assert_eq!(s.all(), before, "one yes only");
+    // Turning to somebody else and back is a new lot, too.
+    s.g.try_as(ada, PlayerCommand::DealEnd { with: eve }).unwrap();
+    assert!(!s.open(ada) && !s.open(eve));
+    s.lots();
+    assert_eq!(s.g.try_as(eve, PlayerCommand::DealAgree { with: ada, seen: shown }), Err(Refusal::Invalid {}));
+    assert_eq!(s.all(), before);
+}
+
+#[test]
+fn what_cannot_be_traded_is_refused() {
+    let mut s = Stalls::new();
+    let (ada, eve, plank, peg) = (s.ada, s.eve, s.plank, s.peg);
+    let mate = s.g.join("Bea", 0);
+    let c = s.g.w.content().clone();
+    let part = c.machines.iter().flat_map(|m| &m.tiers).find_map(|t| t.key_part).unwrap();
+    let liquid = ItemId(c.items.iter().position(|i| i.form != Form::Solid).unwrap() as u16);
+    let many: Vec<(ItemId, u32)> = (0..9).map(|n| (ItemId(n), 1)).collect();
+    let before = s.all();
+    let has = s.has(ada, plank);
+    for (goods, why) in [
+        (vec![(plank, has + 1)], Refusal::NotEnoughItems {}),
+        (vec![(plank, u32::MAX)], Refusal::NotEnoughItems {}),
+        (vec![(peg, 1)], Refusal::NotEnoughItems {}),
+        (vec![(plank, 0)], Refusal::Invalid {}),
+        (vec![(part, 1)], Refusal::Invalid {}),
+        (vec![(liquid, 1)], Refusal::Invalid {}),
+        (vec![(ItemId(u16::MAX), 1)], Refusal::Invalid {}),
+        (many, Refusal::Invalid {}),
+    ] {
+        assert_eq!(s.offer(ada, eve, &goods), Err(why), "{goods:?}");
+    }
+    assert_eq!(s.offer(ada, ada, &[]), Err(Refusal::NotPossibleHere {}));
+    assert_eq!(s.offer(ada, mate, &[]), Err(Refusal::NotPossibleHere {}), "the same team");
+    assert_eq!(s.offer(ada, PlayerId(999), &[]), Err(Refusal::NoSuchThing {}));
+    // Somebody else can neither agree to nor call off what is between two others.
+    s.lots();
+    let seen = s.g.w.deals_for(eve)[0].their_number;
+    let steal = PlayerCommand::DealAgree { with: ada, seen };
+    assert_eq!(s.g.try_as(mate, steal), Err(Refusal::NotPossibleHere {}));
+    assert_eq!(s.g.try_as(mate, PlayerCommand::DealEnd { with: eve }), Err(Refusal::NoSuchThing {}));
+    assert!(s.open(ada));
+    // Two empty lots are no trade.
+    s.offer(ada, eve, &[]).unwrap();
+    s.offer(eve, ada, &[]).unwrap();
+    assert_eq!(s.agree(ada, eve), Err(Refusal::Invalid {}));
+    assert_eq!(s.all(), before);
+    s.g.assert_balanced();
+}
+
+/// Goods that have left the bag in the meantime, or a bag with no room: all or nothing.
+#[test]
+fn the_swap_is_all_or_nothing() {
+    let mut s = Stalls::new();
+    let (ada, eve, plank, peg) = (s.ada, s.eve, s.plank, s.peg);
+    s.lots();
+    s.agree(ada, eve).unwrap();
+    // Ada's planks go on the ground before Eve says yes.
+    let have = s.has(ada, plank);
+    let at = s.g.pos();
+    let chest = s.g.place("chest", at.x - 4000, at.z, 0);
+    s.g.act(PlayerCommand::Put { entity: chest, item: plank, amount: have - 3 });
+    let before = s.all();
+    assert_eq!(s.agree(eve, ada), Err(Refusal::NotEnoughItems {}));
+    assert_eq!(s.all(), before);
+    // Eve fills every slot; what Ada gives then has nowhere to go.
+    s.offer(ada, eve, &[(plank, 3)]).unwrap();
+    s.g.me = eve;
+    let solid: Vec<String> = (s.g.w.content().items.iter())
+        .filter(|i| i.form == Form::Solid && i.id != "plank" && i.id != "peg")
+        .map(|i| i.id.clone())
+        .collect();
+    let room = |s: &Stalls| s.g.w.players().get(eve).unwrap().bag.slots().iter().any(Option::is_none);
+    for id in &solid {
+        if !room(&s) {
+            break;
+        }
+        s.g.conjure(&[id]);
+    }
+    assert!(!room(&s));
+    s.offer(eve, ada, &[(peg, 1)]).unwrap();
+    let before = s.all();
+    s.agree(eve, ada).unwrap();
+    assert_eq!(s.agree(ada, eve), Err(Refusal::NoRoom {}));
+    assert_eq!(s.all(), before);
+    s.g.assert_balanced();
+}
+
+#[test]
+fn walking_away_leaving_and_drawing_call_it_off() {
+    let mut s = Stalls::new();
+    let (ada, eve) = (s.ada, s.eve);
+    let at = s.g.pos();
+    let before = s.all();
+    s.lots();
+    s.agree(ada, eve).unwrap();
+    s.g.me = eve;
+    s.g.walk(at.x + 12_000, at.z);
+    assert!(!s.open(ada) && s.g.w.deals_for(ada).is_empty());
+    assert_eq!(s.agree(ada, eve), Err(Refusal::NotPossibleHere {}));
+    assert_eq!(s.offer(ada, eve, &[]), Err(Refusal::TooFar {}));
+    s.g.walk(at.x + 1500, at.z);
+    assert!(!s.open(ada), "it doesn't come back by itself");
+
+    s.lots();
+    s.g.try_as(eve, PlayerCommand::Draw {}).unwrap();
+    s.g.run(1);
+    assert!(!s.open(ada));
+    assert_eq!(s.offer(ada, eve, &[]), Err(Refusal::Busy {}));
+    s.g.run(120);
+    s.g.try_as(eve, PlayerCommand::Sheathe {}).unwrap();
+
+    s.lots();
+    s.agree(eve, ada).unwrap();
+    s.g.w.apply(&leave(eve)).unwrap();
+    assert!(!s.open(ada));
+    assert_eq!(s.agree(ada, eve), Err(Refusal::NotPossibleHere {}));
+    s.g.w.apply(&join("Eve", 1)).unwrap();
+    assert!(!s.open(ada) && !s.open(eve));
+
+    // Without the hall there is no trading place.
+    s.lots();
+    s.g.me = ada;
+    s.g.act(PlayerCommand::Remove { entity: s.hall });
+    s.g.run(1);
+    assert!(!s.open(ada));
+    assert_eq!(s.offer(ada, eve, &[]), Err(Refusal::TooFar {}));
+    assert_eq!(s.all(), before);
+    s.g.assert_balanced();
+}
+
 /// Everything that belongs to a team and that nobody else may change.
 fn belongings(w: &World, team: TeamId) -> String {
     let c = w.content();
@@ -71,6 +301,7 @@ fn belongings(w: &World, team: TeamId) -> String {
     for (id, o) in w.outlines().iter().filter(|(_, o)| o.team == team) {
         add(&(id, o));
     }
+    add(&(w.cellars_of(team).collect::<Vec<_>>(), w.wound_up(team).collect::<Vec<_>>()));
     let t = w.progress().team(team).unwrap();
     add(&(t.coins(), t.unlocked(), t.begun(c), t.delivery(c), w.trade_offers().filter(|o| o.1.team == team).count()));
     add(&w.crests().find(|(t, _)| *t == team));
@@ -117,7 +348,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
     // Now and then the hour that is really coming.
     let hour = w.raids().next_hour().filter(|_| yes).map_or(amount, |h| h.0);
     let clock = ClockId(rng.below(4) as u16);
-    match rng.below(76) {
+    match rng.below(87) {
         0 => C::Place {
             kind: BuildKind::Machine { id: MachineId(any(rng, c.machines.len())) },
             pos,
@@ -210,8 +441,19 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         70 => C::Raise { outline: entity },
         71 => C::Release { entity },
         72 => C::WakeAt { bed: yes.then_some(entity) },
-        73 => C::Arrange { entity: yes.then_some(entity), order: known.clone() },
-        74 => C::Sluice { dam: entity, held: small * 5 },
+        73 => C::DigCellar { floor: entity },
+        74 => C::SteerSpider { on: yes && rng.below(3) == 0 },
+        75 => C::TakeSpider { spider: PlayerId(SPIDERS + rng.below(6) as u32) },
+        76 => C::Arrange { entity: yes.then_some(entity), order: known.clone() },
+        77 => C::Sluice { dam: entity, held: small * 5 },
+        78 => C::Muffle { machine: entity, on: rng.below(2) == 0 },
+        79 => C::PickUpFind { at: pos },
+        80 => C::Teach { stand: entity, on: yes },
+        81 => C::Wind { stand: entity, spring: yes },
+        82 => C::Wire { from: entity, to: other, on: yes },
+        83 => C::SetSignal { entity, signal: if yes { Signal::Works {} } else { Signal::Any {} } },
+        84 => C::TreatMate { mate: PlayerId(rng.below(8) as u32) },
+        85 => C::Coax { animal: rng.below(20_000) as u16 },
         _ => match small {
             0 => C::AcceptOrder { market: entity, item },
             1 => C::DeliverOrder { market: entity, item, amount },
@@ -224,7 +466,12 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                 2 => C::Pocket { item, amount, out: yes },
                 _ => C::DropItems { item, amount },
             },
-            5 => C::SplitStack { item, stack: amount.saturating_add(u32::from(small)), amount },
+            5 => match rng.below(6) {
+                0 => C::DealOffer { with: PlayerId(small.into()), goods: [(item, amount)].into() },
+                1 => C::DealAgree { with: PlayerId(rng.below(4) as u32), seen: rng.below(8) },
+                2 => C::DealEnd { with: PlayerId(rng.below(4) as u32) },
+                _ => C::SplitStack { item, stack: amount.saturating_add(u32::from(small)), amount },
+            },
             _ => C::Sheathe {},
         },
     }
@@ -235,7 +482,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
 #[test]
 fn a_stranger_changes_nothing_that_is_not_theirs() {
     let (mut tried, mut sent, mut raids) = (BTreeSet::new(), BTreeSet::new(), 0);
-    for seed in 0..6 {
+    for seed in [0, 1, 2, 3, 4, 11] {
         let mut c = easy_content(true);
         let first = c.stages.iter().position(|s| s.order == 1).unwrap();
         c.machines.iter_mut().flat_map(|m| &mut m.tiers).for_each(|t| t.stage = StageId(first as u16));
@@ -263,6 +510,7 @@ fn a_stranger_changes_nothing_that_is_not_theirs() {
             ("timber_wall", 0, -6),
             ("cart_stop", 15, 12),
             ("bedroll", -8, 3),
+            ("plank_floor", -4, -6),
         ];
         g.conjure(&["plank", "peg", "nail", "rope", "iron_bar", "timber_beam", "iron_strap", "steel_frame"]);
         g.conjure(&["brick_panel", "workshop_heart", "hollow_heart", "cut_stone", "cut_stone"]);
@@ -277,6 +525,9 @@ fn a_stranger_changes_nothing_that_is_not_theirs() {
         g.act(PlayerCommand::PlacePart { machine: false_one, item: g.item("hollow_heart") });
         let plank = g.item("plank");
         g.act(PlayerCommand::Put { entity: built[0], item: plank, amount: 40 });
+        g.conjure(&["plank", "peg"]);
+        g.act(PlayerCommand::DigCellar { floor: built[7] });
+        g.act(PlayerCommand::Put { entity: built[7], item: plank, amount: 10 });
         let stop = |yard, load| RouteStop { yard, load, only: None, via: vec![], wait: None };
         g.walk(home.x + 6000, home.z);
         g.conjure(&["plank"]);
@@ -287,6 +538,7 @@ fn a_stranger_changes_nothing_that_is_not_theirs() {
         // And one that Ada has only begun to raise, as from now on.
         let mut c = g.w.content().as_ref().clone();
         c.balance.insert("raise_by_hand".into(), 1);
+        c.balance.insert("tools_needed".into(), 0);
         g.w = World::from_sections(c.into(), g.w.map().clone(), &g.w.sections()).unwrap();
         let bench = kind(g.w.content(), "shaping_bench");
         let pos = floor(&g.w, size(g.w.content(), &bench).unwrap(), home.x + 6000, home.z - 4000, 0);
@@ -307,7 +559,7 @@ fn a_stranger_changes_nothing_that_is_not_theirs() {
         for player in [ada, eve] {
             g.me = player;
             let (jack, axe, meal) = ("padded_jack", "fine_axe", "bread");
-            for id in ["plank", "wedge", "touchstone", "cutters", jack, axe, meal] {
+            for id in ["plank", "wedge", "touchstone", "cutters", "clockwork_spider", jack, axe, meal] {
                 if g.w.content().find_item(id).is_some() {
                     g.conjure(&[id]);
                 }

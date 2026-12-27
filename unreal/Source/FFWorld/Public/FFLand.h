@@ -5,6 +5,8 @@
 #include "FFTileShape.h"
 #include "HAL/IConsoleManager.h"
 #include "FFFelled.h"
+#include "FFFire.h"
+#include "FFRocks.h"
 #include "FFLand.generated.h"
 
 struct FfFrame;
@@ -92,6 +94,8 @@ private:
 	void Clear();
 	/// Takes away the plants that stand where something was just built, or lets them grow again.
 	void Regrow(const FBox2D& Floor);
+	/// The land that one of the squares of Grown covers, in cm.
+	FBox2D GrownOn(const FIntVector& At) const;
 	/// How trodden the ground is there: 1 where something is built, less beside it, 0 from FeetWide on.
 	float Trodden(const FVector& Foot) const;
 	/// Tells the ground around the eyes how trodden it is, when something was built or the eyes have gone far enough.
@@ -138,6 +142,8 @@ private:
 	TMap<FIntPoint, TSharedPtr<FWhole>> Near;
 	/// What has grown, by the square; the third number is the band.
 	TMap<FIntVector, TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>>> Grown;
+	/// Those of them where grass burnt or came back since they were put up.
+	TSet<FIntVector> Stale;
 	/// Shares of the regions, see FFCover::RegionMap.
 	TArray<uint8> Regions;
 	FFCover::RegionMap Where;
@@ -162,6 +168,8 @@ private:
 	int32 NextTile = 0, NextOre = 0;
 	/// Those of them that players have taken down.
 	FFFFelled Felled;
+	FFFRocks Rocks;
+	FFFFire Fire;
 	/// A place with something to dig or gather: metres from the south-west corner of the map.
 	struct FOre
 	{

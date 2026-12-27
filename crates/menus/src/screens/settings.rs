@@ -16,6 +16,8 @@ use std::collections::BTreeMap;
 struct Knob {
     name: &'static str,
     range: Option<Range>,
+    /// Chosen from the words that the engine passes in under this name.
+    list: Option<&'static str>,
 }
 
 struct Range {
@@ -27,7 +29,15 @@ struct Range {
 }
 
 const fn range(name: &'static str, low: f64, high: f64, step: f64, unit: &'static str) -> Knob {
-    Knob { name, range: Some(Range { low, high, step, unit }) }
+    Knob { name, range: Some(Range { low, high, step, unit }), list: None }
+}
+
+const fn on_off(name: &'static str) -> Knob {
+    Knob { name, range: None, list: None }
+}
+
+const fn choice(name: &'static str, list: &'static str) -> Knob {
+    Knob { name, range: None, list: Some(list) }
 }
 
 /// The headlines on the left with what stands under them.
@@ -37,7 +47,7 @@ const KNOBS: [(&str, &[Knob]); 3] = [
         &[
             range("view", 70.0, 120.0, 1.0, "settings.degrees"),
             range("mouse", 20.0, 400.0, 5.0, "settings.percent"),
-            Knob { name: "upside_down", range: None },
+            on_off("upside_down"),
         ],
     ),
     (
@@ -50,7 +60,10 @@ const KNOBS: [(&str, &[Knob]); 3] = [
             range("interface", 0.0, 100.0, 5.0, "settings.percent"),
             range("music", 0.0, 100.0, 5.0, "settings.percent"),
             range("voices", 0.0, 100.0, 5.0, "settings.percent"),
-            Knob { name: "voice_others", range: None },
+            on_off("voice_others"),
+            choice("speaker", "speakers"),
+            choice("microphone", "microphones"),
+            on_off("mic_test"),
             range("subtitles", 0.0, 1.0, 1.0, "settings.on_off"),
         ],
     ),
@@ -156,6 +169,7 @@ const KEYS: [(&str, &[&str]); 3] = [
             "health",
             "team",
             "raid",
+            "overview",
             "help",
             "menu",
         ],
@@ -169,7 +183,7 @@ pub fn show(
     kit: &Kit,
     values: &mut Map<String, Value>,
     keys: &BTreeMap<String, String>,
-    pad: bool,
+    pad: Option<&BTreeMap<String, String>>,
     names: &BTreeMap<String, String>,
     waiting: &mut Option<String>,
     online: bool,
@@ -219,6 +233,12 @@ pub fn show(
     if word(ui, "settings.leave") {
         next = Next::Want(Want::Leave);
     }
+    // On the right half, clear of the words above.
+    let at = pos2(foot.left() + part + 240.0, foot.top() + 4.0);
+    let report = kit.say("settings.report");
+    if measured::word_button(ui, kit, at, &report, measured::SENTENCE, false, true).clicked() {
+        next = Next::Report;
+    }
     let corner = foot.right_center();
     kit.write(ui.painter(), corner, Align2::RIGHT_CENTER, &kit.version(), SMALL, SOFT, Weight::Regular);
     if !names.is_empty() {
@@ -232,8 +252,8 @@ pub fn show(
     }
     room.min.y += 4.0;
     scrolled(ui, room, "keys", |ui| {
-        if pad {
-            controller(ui, kit);
+        if let Some(buttons) = pad {
+            controller(ui, kit, buttons, waiting);
         }
         for (headline, actions) in KEYS {
             if !actions.iter().any(|a| keys.contains_key(*a)) {
@@ -254,10 +274,10 @@ pub fn show(
     next
 }
 
-/// What the buttons of a controller do, to be read: they can't be changed.
-fn controller(ui: &mut Ui, kit: &Kit) {
+/// What the buttons of a controller do. A click on an action waits for its button.
+fn controller(ui: &mut Ui, kit: &Kit, buttons: &BTreeMap<String, String>, waiting: &mut Option<String>) {
     kit.heading(ui, &kit.say("settings.controller"));
-    kit.text(ui, kit.say("settings.controller_fixed"), SMALL, SOFT, Weight::Regular);
+    kit.text(ui, kit.say("settings.controller_change"), SMALL, SOFT, Weight::Regular);
     ui.spacing_mut().item_spacing.y = 0.0;
     let row = |ui: &mut Ui, what: &str, button: &str| {
         let (on, _) = ui.allocate_exact_size(vec2(ui.available_width() - 14.0, 29.0), Sense::hover());
@@ -267,10 +287,21 @@ fn controller(ui: &mut Ui, kit: &Kit) {
     };
     row(ui, "settings.pad_walk", "Left stick");
     row(ui, "settings.pad_look", "Right stick");
-    // Walking has its row, and picking the same is only for a weapon.
-    for (action, button) in pad::BUTTONS.iter().filter(|(a, _)| !["move_forward", "build_pick"].contains(a)) {
-        row(ui, &format!("settings.key.{action}"), button);
+    for (action, _) in pad::USUAL {
+        let Some(binding) = buttons.get(action) else { continue };
+        let waits = waiting.as_deref().and_then(|w| w.strip_prefix(pad::ROW));
+        let here = waits.filter(|w| w.trim_start_matches(pad::HOLD) == action);
+        let label = match here {
+            Some(w) if w.starts_with(pad::HOLD) => format!("{}+", pad::written(pad::MODIFIER)),
+            Some(_) => kit.say("settings.press_button"),
+            None => pad::written(binding),
+        };
+        if key_row(ui, kit, action, &label, false, true) && here.is_none() {
+            *waiting = Some(format!("{}{action}", pad::ROW));
+        }
     }
+    row(ui, "settings.key.bag", "View");
+    row(ui, "settings.key.menu", "Menu");
     row(ui, "settings.pad_things", "D-pad left and right");
     row(ui, "rail.pages", "hold View");
     ui.add_space(10.0);
@@ -285,8 +316,13 @@ fn knob_group(ui: &mut Ui, kit: &Kit, group: &(&str, &[Knob]), values: &mut Map<
     kit.heading(ui, &kit.say(headline));
     ui.spacing_mut().item_spacing.y = 2.0;
     for knob in *knobs {
+        let list = knob.list.and_then(|name| values.get(name).cloned());
         let Some(now) = values.get_mut(knob.name) else { continue };
-        if turn(ui, kit, knob, now) {
+        let turned = match knob.list {
+            Some(_) => picture::chooser(ui, kit, knob.name, list.as_ref(), now),
+            None => turn(ui, kit, knob, now),
+        };
+        if turned {
             *next = Next::Want(Want::Set { what: knob.name.into(), to: now.clone() });
         }
     }

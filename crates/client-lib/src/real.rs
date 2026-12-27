@@ -5,11 +5,12 @@
 //! expeditions. Such a wish is refused, and the server has the last word on all others.
 
 use crate::fallen;
-use crate::glance;
 use crate::host::{Host, Open};
 use crate::raid;
 use crate::shelf::Shelf;
+use crate::signals;
 use crate::village;
+use crate::{glance, signs, spider};
 use ff_api::{Barter, BuildKind, EntityId, Filter, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId, Stack};
 use ff_client_core::carts::{yard_kind, YARDS};
 use ff_client_core::{
@@ -22,6 +23,7 @@ use ff_content::{
 };
 use ff_menus::relief::{Shape as Relief, Spot};
 use ff_menus::Door;
+use ff_protocol::wound;
 use ff_screens::start::{clean, Invitation};
 use ff_screens::{map, Catalogue, Deeds, Files, Game, Screens, Setup, Standing};
 use serde_json::{json, Value};
@@ -71,6 +73,9 @@ impl Door for Real<'_> {
         if question["ask"] == "link" {
             return link(self.client);
         }
+        if question["ask"] == "errors" {
+            return json!(crate::crash::report());
+        }
         if question["ask"] == "talk" {
             return talk(self.client);
         }
@@ -95,11 +100,20 @@ impl Door for Real<'_> {
         if question["ask"] == "invite" {
             return invite(self.client);
         }
+        if question["ask"] == "soft" {
+            return ff_api::Ground::soft(&**self.client.land(), self.client.me().pos).into();
+        }
         if question["ask"] == "glance" {
             return glance::glance(self.client);
         }
+        if question["ask"] == "overview" {
+            return glance::overview(self.client);
+        }
         if question["ask"] == "village" {
             return entity(question).map_or(Value::Null, |e| village::answer(self.client, e));
+        }
+        if question["ask"] == "spider" {
+            return spider::spider(self.client);
         }
         if question["ask"] == "season" {
             return season(self.client);
@@ -117,6 +131,9 @@ impl Door for Real<'_> {
             if let Some(pump) = entity(question).and_then(|e| pump(self.client, e)) {
                 return pump;
             }
+            if let Some(signal) = entity(question).and_then(|e| signals::answer(self.client, e)) {
+                return signal;
+            }
         }
         let mut screens = self.known.screens.borrow_mut();
         let asked = if question["ask"] == "lesson" { screens.lesson_machines() } else { BTreeSet::new() };
@@ -124,7 +141,11 @@ impl Door for Real<'_> {
         let record = question["for"] == "record";
         match question["ask"].as_str() {
             Some("land") => screens.game.land = land(self.client),
-            Some("map" | "factory") if !record => screens.game.around = around(self.client),
+            Some("map") if !record => screens.game.around = around(self.client),
+            Some("factory") if !record => {
+                screens.game.around = around(self.client);
+                screens.game.noise = factory_noise(self.client);
+            }
             Some("old_machine") => screens.game.old_machine = old_machine(self.client),
             // A lesson points the way to veins and fields.
             Some("lesson") => {
@@ -165,7 +186,21 @@ impl Door for Real<'_> {
         if question["ask"] == "factory" && !record {
             answer["roots"] = glance::roots(self.client);
         }
+        if record && !question["part"].is_null() {
+            answer["part"] = question["part"].clone();
+        }
+        if question["ask"] == "bag" {
+            answer["signs"] = signs::in_bag(self.client);
+        }
+        if question["ask"] == "chest" && !answer.is_null() {
+            answer["signs"] = entity(question)
+                .map_or(Value::Null, |entity| signs::on(self.client, ff_api::SignedOn::Thing { entity }));
+        }
         if question["ask"] == "machine" {
+            if !answer["market"].is_null() {
+                answer["market"]["signs"] = signs::sold(self.client);
+            }
+            answer["wound"] = json!(entity(question).is_some_and(|e| self.client.wound().contains(&e)));
             answer["why"] = entity(question).map_or(Value::Null, |e| glance::why(self.client, e));
             answer["river"] = entity(question).map_or(Value::Null, |e| glance::river(self.client, e));
             fit_to_this_world(&mut answer, self.client, entity(question));
@@ -197,7 +232,7 @@ impl Door for Real<'_> {
     fn send(&mut self, wish: &Value) -> Value {
         // Talking changes nothing in the world, so it is no command.
         let talked = match wish["do"].as_str() {
-            Some("say") => Some(self.client.say(wish["text"].as_str().unwrap_or_default())),
+            Some("say") => Some(say(self.client, wish["text"].as_str().unwrap_or_default())),
             Some("point") => Some(self.client.point()),
             Some("emote") => {
                 let kind = wish["kind"].as_u64().and_then(|n| u8::try_from(n).ok());
@@ -420,6 +455,24 @@ fn as_host(client: &Client, wish: &Value) -> Option<Result<(), &'static str>> {
     Some(Ok(()))
 }
 
+/// What was written into the chat. `/mute NAME` and `/unmute NAME` stay on this computer;
+/// everything else goes to the server, which also takes `/report NAME`.
+fn say(client: &mut Client, text: &str) -> bool {
+    let (word, name) = text.trim().split_once(' ').unwrap_or((text.trim(), ""));
+    let (word, name) = (word.to_lowercase(), name.trim());
+    match word.as_str() {
+        // A command without a name is nothing to show the team either.
+        "/mute" | "/unmute" | "/report" if name.is_empty() => true,
+        "/mute" | "/unmute" => {
+            client.mute(name, word == "/mute");
+            client.note(&word, name);
+            true
+        }
+        "/report" => client.say(&format!("/report {name}")),
+        _ => client.say(text),
+    }
+}
+
 /// The lines of chat of the team, and who spoke lately. Their words are data from other computers.
 fn talk(client: &Client) -> Value {
     let line = |l: &Said| {
@@ -432,7 +485,8 @@ fn talk(client: &Client) -> Value {
         json!({"name": s.name, "shown": shown, "mate": s.mate, "muted": client.is_muted(&s.name)})
     };
     let speakers = client.speakers().iter().filter(|s| !s.name.is_empty()).map(speaker).collect::<Vec<_>>();
-    json!({"lines": client.said().iter().map(line).collect::<Vec<_>>(), "speakers": speakers})
+    let lines = client.said().iter().filter(|l| !client.is_muted(&l.name)).map(line);
+    json!({"lines": lines.collect::<Vec<_>>(), "speakers": speakers})
 }
 
 /// Who speaks right now, the player first.
@@ -466,7 +520,8 @@ fn sights(client: &Client) -> Value {
     items.extend(way_out(client));
     items.extend(raid::signs(client));
     items.extend(rare_signs(client));
-    json!({"eye": eye.map(|v| v / 1000.0), "way": way, "items": items})
+    let heard: Vec<Value> = client.noises().iter().map(|n| json!({"way": n.way, "strength": n.strength})).collect();
+    json!({"eye": eye.map(|v| v / 1000.0), "way": way, "items": items, "noises": heard})
 }
 
 /// The safe pocket of an expedition, the way a bag is told.
@@ -742,7 +797,14 @@ fn around(client: &Client) -> map::Around {
             way: vec![],
         })
     });
+    let at_home = client.land().great_clock().is_some();
+    let shares = client.progress().great_shares.iter().filter(|s| at_home && s.built > 0);
+    let clocks = shares.map(|s| {
+        let home = client.land().start(s.team);
+        map::TeamClock { x: metres(home.x), z: metres(home.z), built: s.built, own: s.team == client.team() }
+    });
     map::Around {
+        clocks: clocks.collect(),
         me: somebody("", me.feet[0], me.feet[2], me.turn),
         team: team.collect(),
         points: client.points().iter().map(|p| somebody(&p.name, p.pos.x.into(), p.pos.z.into(), 0)).collect(),
@@ -849,19 +911,43 @@ const BODY: [&str; ff_protocol::PARTS] = ["head", "chest", "stomach", "left_arm"
 /// The first arm.
 const LIMBS_FROM: usize = 3;
 
+/// Wounds by the names of the screens.
+const WOUNDS: [(u8, &str); 6] = [
+    (wound::BLEEDS, "bleeding"),
+    (wound::BLEEDS_HEAVILY, "heavy_bleeding"),
+    (wound::BROKEN, "broken"),
+    (wound::SPLINTED, "splinted"),
+    (wound::LIMPS, "limping"),
+    (wound::DIZZY, "dizzy"),
+];
+
+/// The wounds that this treatment ends.
+fn cures(t: &ff_content::Treatment) -> Vec<&'static str> {
+    let all = [
+        (t.stops > 0, "bleeding"),
+        (t.stops > 1, "heavy_bleeding"),
+        (t.sets_bone, "broken"),
+        (t.numbs_s > 0, "limping"),
+    ];
+    all.into_iter().filter(|(does, _)| *does).map(|(_, wound)| wound).collect()
+}
+
 /// How the player is, and what treatments can do.
 fn body(game: &mut Game, client: &Client) {
     let (content, health) = (client.content(), client.health());
     let name = |item: ItemId| content.item(item).map(|i| i.id.clone()).unwrap_or_default();
-    let part = |(id, health): (&&str, &u8)| ff_screens::BodyPart {
+    let part = |((id, part), wounds): ((&&str, &u8), &u8)| ff_screens::BodyPart {
         id: (*id).to_owned(),
-        health: (*health).into(),
+        health: (*part).into(),
         most: 100.0,
+        wounds: WOUNDS.iter().filter(|(bit, _)| wounds & bit > 0).map(|(_, name)| (*name).to_owned()).collect(),
         ..Default::default()
     };
-    game.body = BODY.iter().zip(&health.parts).map(part).collect();
+    game.body = BODY.iter().zip(&health.parts).zip(&health.wounds).map(part).collect();
     game.life = Some(health.life.into());
-    game.treating = client.treating().map(|(item, part, left_s)| ff_screens::Treating {
+    // At a mate's wound the player holds still as well.
+    let nursing = client.nursing().map(|(_, item, part, left_s)| (item, part, left_s));
+    game.treating = client.treating().or(nursing).map(|(item, part, left_s)| ff_screens::Treating {
         item: name(item),
         part: BODY.get(usize::from(part)).map(|p| (*p).to_owned()).unwrap_or_default(),
         left_s,
@@ -872,8 +958,9 @@ fn body(game: &mut Game, client: &Client) {
         life: t.life_pct.into(),
         most_pct: t.most_pct.into(),
         seconds: t.seconds.into(),
+        cures: cures(t).into_iter().map(str::to_owned).collect(),
+        leaves: if t.sets_bone { ["splinted".to_owned()].into() } else { BTreeSet::new() },
         parts: if t.limbs { BODY[LIMBS_FROM..].iter().map(|p| (*p).to_owned()).collect() } else { BTreeSet::new() },
-        ..Default::default()
     };
     game.treatments = content.treatments.iter().map(treatment).collect();
 }
@@ -950,6 +1037,7 @@ fn raid_report(content: &Content, r: &ff_client_core::RaidReport) -> ff_screens:
         lost: loot(&r.lost),
         won: loot(&r.won),
         dropped: loot(&r.dropped),
+        takers: r.takers.iter().map(|t| ff_screens::Taker { name: t.name.clone(), goods: loot(&t.goods) }).collect(),
         walls_broken: r.walls_broken,
         walls_there: r.walls_there,
         bonus_pct: r.bonus_pct.into(),
@@ -1016,6 +1104,30 @@ fn market(client: &Client) -> Option<EntityId> {
         (far <= HAND_REACH_MM).then_some((far, entity))
     });
     near.min().map(|(_, entity)| entity)
+}
+
+/// Who of other teams stands at the same Market Hall, as the server tells it.
+fn deals(client: &Client) -> Vec<ff_screens::Deal> {
+    let lot = |l: &Option<Vec<(ItemId, u32)>>| {
+        let stack = |(item, n): &(ItemId, u32)| {
+            Some(ff_screens::Stack { item: client.content().item(*item)?.id.clone(), amount: *n })
+        };
+        l.as_ref().map(|l| l.iter().filter_map(stack).collect())
+    };
+    let one = |d: &ff_protocol::DealSeen| ff_screens::Deal {
+        with: d.with.0,
+        name: clean(&d.name, LONGEST_NAME),
+        mine: lot(&d.mine),
+        theirs: lot(&d.theirs),
+        their_number: d.their_number,
+        agreed: d.agreed,
+        they_agreed: d.they_agreed,
+    };
+    client.deals().iter().map(one).collect()
+}
+
+fn deal_with(wish: &Value) -> Result<PlayerId, &'static str> {
+    wish["with"].as_u64().and_then(|n| u32::try_from(n).ok()).map(PlayerId).ok_or("invalid")
 }
 
 fn contract(client: &Client) -> ff_screens::Contract {
@@ -1102,6 +1214,7 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     game.village_waits = team.village.most > 0 && team.village.goods.is_empty();
     game.raid = raid(client);
     game.contract = contract(client);
+    game.deals = deals(client);
     game.raid_report = client.raid_report().map(|r| raid_report(content, r));
     if question["ask"] == "body" {
         body(game, client);
@@ -1140,8 +1253,17 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
         ff_screens::Parcel { entity: entity.0.into(), holds }
     };
     game.parcels = client.parcels().iter().map(parcel).collect();
+    let cellar = |(entity, goods): (&EntityId, &Vec<(ItemId, u32)>)| {
+        let holds = goods.iter().filter_map(|&(item, amount)| stack(&Stack { item, amount })).collect();
+        ff_screens::Parcel { entity: entity.0.into(), holds }
+    };
+    game.cellars = client.cellars().iter().map(cellar).collect();
     game.machines = match question["ask"].as_str().unwrap_or_default() {
-        "machine" => entity(question).and_then(|e| standing(client, e)).into_iter().collect(),
+        // Only this page tells of noise: summing up a site for each of thousands of machines takes too long.
+        "machine" => {
+            let shown = |e| standing(client, e).map(|s| Standing { noise: noise(client, e), ..s });
+            entity(question).and_then(shown).into_iter().collect()
+        }
         "wall_store" => {
             game.wall_stores = entity(question).and_then(|e| wall_store(client, e)).into_iter().collect();
             entity(question).and_then(|e| standing(client, e)).into_iter().collect()
@@ -1154,7 +1276,11 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
             let kinds = (0..).map(MachineId).zip(&client.content().machines);
             let works = kinds.filter(|(_, m)| m.kind != MachineKind::Storage);
             let own = |(id, _)| client.building().of_team(client.team(), BuiltKind::Machine(id));
-            works.flat_map(own).filter_map(|e| standing(client, e)).collect()
+            // The look for the record comes in parts, one a picture.
+            let parts = question["parts"].as_u64().unwrap_or(1).max(1);
+            let part = question["part"].as_u64().unwrap_or(0);
+            let asked = works.flat_map(own).filter(|e| u64::from(e.0) % parts == part);
+            asked.filter_map(|e| standing(client, e)).collect()
         }
         // Everything the team has stored within sight.
         "stage" | "lesson" => {
@@ -1255,6 +1381,8 @@ fn carrier(client: &Client, entity: EntityId) -> Option<Standing> {
         key_part_gone: false,
         craft: String::new(),
         at: None,
+        country: String::new(),
+        height_m: 0.0,
         richness_pct: 100.0,
         on: true,
         state: "working".to_owned(),
@@ -1265,6 +1393,7 @@ fn carrier(client: &Client, entity: EntityId) -> Option<Standing> {
             let ff_client_core::Traits { pace, hardy, load } = vehicle.traits;
             ff_screens::Horse { pace, hardy, load, young: vehicle.young }
         }),
+        noise: None,
     })
 }
 
@@ -1339,11 +1468,14 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
             craft: String::new(),
             aid_speed: view.aid.speed.into(),
             aid_force: view.aid.force.into(),
+            muffle_pct: if view.muffled { content.muffled_speed_pct().into() } else { 100.0 },
         },
         craft: view.guild.map_or_else(String::new, |g| g.id().to_owned()),
         key_part_gone: view.part_missing,
         at: Some([f64::from(pos.x) / 1000.0, f64::from(pos.z) / 1000.0]),
         richness_pct: richness(client, kind, pos),
+        country: client.land().country(pos.x, pos.z).unwrap_or_default().to_owned(),
+        height_m: f64::from(pos.y) / 1000.0,
         on: view.on,
         state: state.to_owned(),
         about: about.map(name).unwrap_or_default(),
@@ -1351,7 +1483,47 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
         worked: client.worked(entity),
         holds,
         horse: None,
+        noise: None,
     })
+}
+
+/// How far a machine of the own team is heard, its part in the noise of its site, and what muffling it takes.
+fn noise(client: &Client, entity: EntityId) -> Option<ff_screens::Noise> {
+    let content = client.content();
+    let (muffled, loud) = client.muffling(entity)?;
+    let Shape::Block { kind: BuildKind::Machine { id }, .. } = client.building().get(entity)?.shape else {
+        return None;
+    };
+    let site = client.site_noises(entity);
+    let sum: u64 = site.iter().map(|(_, n)| n).sum();
+    let own = site.iter().find(|(e, _)| *e == entity).map_or(0, |(_, n)| *n);
+    let stack =
+        |(item, amount): (ItemId, u32)| Some(ff_screens::Stack { item: content.item(item)?.id.clone(), amount });
+    Some(ff_screens::Noise {
+        muffled,
+        heard_m: content.heard_metres(loud),
+        share_pct: (own * 100 / sum.max(1)) as u8,
+        site_m: content.heard_metres(sum),
+        cost: content.muffle_cost(id).into_iter().filter_map(stack).collect(),
+        speed_pct: content.muffled_speed_pct(),
+    })
+}
+
+/// How far the factory of the own team is heard now, by its loudest site, and its three loudest machines.
+fn factory_noise(client: &Client) -> Option<ff_screens::FactoryNoise> {
+    let content = client.content();
+    let sites = client.own_noises();
+    let sum = sites.iter().map(|s| s.iter().map(|(_, n)| n).sum::<u64>()).max().unwrap_or(0);
+    let mut loud: Vec<(u64, EntityId)> = sites.iter().flatten().map(|(e, n)| (*n, *e)).collect();
+    loud.sort_unstable_by_key(|(n, e)| (std::cmp::Reverse(*n), *e));
+    let name = |(n, entity): (u64, EntityId)| {
+        let Shape::Block { kind: BuildKind::Machine { id }, .. } = client.building().get(entity)?.shape else {
+            return None;
+        };
+        Some((content.machine(id)?.id.clone(), content.heard_metres(n)))
+    };
+    let loudest: Vec<_> = loud.into_iter().take(3).filter_map(name).collect();
+    (sum > 0).then(|| ff_screens::FactoryNoise { heard_m: content.heard_metres(sum), loudest })
 }
 
 /// A clutch of the own team: whether it is closed, and its rank.
@@ -1417,7 +1589,15 @@ fn sorter(client: &Client, entity: EntityId) -> Option<Value> {
             json!({"port": port, "rule": rule, "items": items})
         })
         .collect();
-    // What the team's machines can make or dig by now, and what is carried.
+    let choices = nameable(client);
+    Some(json!({"machine": gate.id, "sorter": {"exits": exits, "choices": choices, "most": gate.rules_per_exit}}))
+}
+
+/// The goods that a sorter or watcher can name: what the team's machines can make or dig by now, and what is
+/// carried.
+pub(crate) fn nameable(client: &Client) -> Vec<&str> {
+    let content = client.content();
+    let name = |i: &ItemId| content.item(*i).map_or("", |i| i.id.as_str());
     let unlocked = client.unlocks();
     let mut can: BTreeSet<ItemId> = client.bag().into_keys().collect();
     for unlock in unlocked.iter().filter_map(|u| content.unlock(*u)) {
@@ -1430,8 +1610,7 @@ fn sorter(client: &Client, entity: EntityId) -> Option<Value> {
     let carried = client.bag();
     let mut choices: Vec<ItemId> = can.into_iter().filter(solid).collect();
     choices.sort_by_key(|i| (!carried.contains_key(i), name(i)));
-    let choices: Vec<&str> = choices.iter().map(name).collect();
-    Some(json!({"machine": gate.id, "sorter": {"exits": exits, "choices": choices, "most": gate.rules_per_exit}}))
+    choices.iter().map(name).collect()
 }
 
 /// The cart rounds that stop at this yard, the other yards of its kind, and the carts it can build.
@@ -1646,8 +1825,28 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
                 amount: u32::try_from(amount).map_err(|_| "invalid")?,
             }
         }
+        "deal_offer" => {
+            let stack = |s: &Value| {
+                let id = content.find_item(s["item"].as_str()?)?;
+                Some((id, u32::try_from(s["amount"].as_u64()?).ok()?))
+            };
+            let goods = wish["goods"].as_array().ok_or("invalid")?.iter().map(stack).collect::<Option<_>>();
+            PlayerCommand::DealOffer { with: deal_with(wish)?, goods: goods.ok_or("invalid")? }
+        }
+        // Takes what was on the screen: the number that stood there, not the one of now.
+        "deal_agree" => {
+            let with = deal_with(wish)?;
+            let agree = PlayerCommand::DealAgree { with, seen: wish["seen"].as_u64().ok_or("invalid")? };
+            // Whoever only takes has to lay out an empty lot first.
+            if client.deals().iter().any(|d| d.with == with && d.mine.is_none()) {
+                return Ok(vec![PlayerCommand::DealOffer { with, goods: Default::default() }, agree]);
+            }
+            agree
+        }
+        "deal_end" => PlayerCommand::DealEnd { with: deal_with(wish)? },
         "reset_pin" => PlayerCommand::ResetPin { entity: entity()? },
         "set_rank" => PlayerCommand::SetRank { entity: entity()?, rank: wish["rank"].as_u64().ok_or("invalid")? as u8 },
+        "wire" | "set_signal" => signals::command(content, entity()?, wish).ok_or("invalid")?,
         "stop_crafting" => PlayerCommand::StopCrafting {},
         // Recipe and speed of another machine of the same kind, in one go.
         "set_like" => {
@@ -1674,6 +1873,7 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             let skill = content.skills.iter().find(|s| s.id == text("skill")).ok_or("invalid")?;
             PlayerCommand::SetSkill { skill: skill.number, on: wish["on"] == true }
         }
+        "steer_spider" => PlayerCommand::SteerSpider { on: wish["on"] != false },
         "eat" => PlayerCommand::Eat { item: item()? },
         "split" => {
             let stack = wish["stack"].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or("invalid")?;
@@ -1823,6 +2023,7 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             PlayerCommand::Forge { what: number("weapon")?, parts, work }
         }
         "upgrade" => PlayerCommand::Upgrade { entity: entity()? },
+        "muffle" => PlayerCommand::Muffle { machine: entity()?, on: wish["on"].as_bool().ok_or("invalid")? },
         "place_key_part" => {
             let machine = entity()?;
             let item = client.machine(machine).and_then(|m| m.key_part).ok_or("not_possible_here")?;

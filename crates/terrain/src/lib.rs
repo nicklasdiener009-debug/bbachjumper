@@ -1,6 +1,7 @@
 //! Height map, ore places, sites. Read from a map pack; nothing here changes during play.
 
 mod blocks;
+mod chute;
 mod flood;
 mod land;
 mod mine;
@@ -8,6 +9,7 @@ mod pack;
 mod test_map;
 
 pub use blocks::{Block, Blocks, Spot};
+pub use chute::flat_way;
 pub use flood::{Flood, FloodRules};
 pub use land::{Kind, Land, Thing, ThingKind, CELL_MM, TILE_CELLS, TILE_MM, WATER_CELLS, WATER_MM};
 pub use mine::{Mine, LEVELS, SHAFT_REACH_MM};
@@ -148,6 +150,12 @@ impl Map {
 
     pub fn regions(&self) -> &[String] {
         &self.pack.regions
+    }
+
+    /// The region that a place takes after; none on maps without.
+    pub fn country(&self, x: i32, z: i32) -> Option<&str> {
+        let region = self.pack.land.country_of(x, z)?;
+        self.pack.regions.get(region).map(String::as_str)
     }
 
     /// The roads of the land, the main one first, as points by x and z.
@@ -368,6 +376,9 @@ impl Map {
     }
 }
 
+/// Boards this thick keep feet out of the marsh.
+const BOARD_MM: i32 = 60;
+
 impl Ground for Map {
     fn height(&self, x: i32, z: i32) -> i32 {
         self.pack.land.height(x, z)
@@ -377,6 +388,17 @@ impl Ground for Map {
     }
     fn water(&self, x: i32, z: i32) -> Option<i32> {
         self.pack.land.water(x, z)
+    }
+    fn soft(&self, at: Pos) -> bool {
+        let up = at.y.saturating_sub(self.height(at.x, at.z));
+        // Where a team begins the ground is drained and trodden, so that no start is a slower one.
+        let trodden = |s: &Site| {
+            let far = u128::from(s.radius_m) * 1000;
+            Pos::new(s.x, 0, s.z).distance2(Pos::new(at.x, 0, at.z)) <= far * far
+        };
+        self.pack.land.ground(at.x, at.z) == Kind::Marsh
+            && (-BOARD_MM..BOARD_MM).contains(&up)
+            && !self.pack.starts.iter().any(|&s| trodden(&self.pack.sites[usize::from(s)]))
     }
     fn taken(&self, area: &Box3) -> bool {
         let mut rock = false;

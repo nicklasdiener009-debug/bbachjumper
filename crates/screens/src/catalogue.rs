@@ -31,6 +31,25 @@ pub struct Item {
     #[serde(default)]
     pub disposable: bool,
     pub value: Option<f64>,
+    /// What this item does as a tool in the bag.
+    pub tool: Option<ItemTool>,
+    /// The tool hands need to get it.
+    pub by_tool: Option<ByTool>,
+}
+
+/// An axe or a pickaxe, of a level.
+#[derive(Clone, Debug, Deserialize)]
+pub struct ItemTool {
+    pub kind: String,
+    pub level: u8,
+}
+
+/// Hands get an item only with such a tool. Without one, `without` comes loose.
+#[derive(Clone, Debug, Deserialize)]
+pub struct ByTool {
+    pub kind: String,
+    pub level: u8,
+    pub without: String,
 }
 
 impl Item {
@@ -60,9 +79,21 @@ pub struct Recipe {
     /// Made by hand only near this machine.
     #[serde(default)]
     pub hand_at: Option<String>,
+    /// Comes out right only in this region.
+    #[serde(default)]
+    pub region: Option<String>,
+    /// Comes out right only at this height or above it.
+    #[serde(default)]
+    pub from_m: Option<f64>,
 }
 
 impl Recipe {
+    /// Whether it comes out right in this country at this height. A place that isn't known counts as right.
+    pub fn works_at(&self, country: &str, height_m: f64) -> bool {
+        self.region.as_ref().is_none_or(|r| country.is_empty() || r == country)
+            && self.from_m.is_none_or(|from| height_m >= from)
+    }
+
     pub fn main(&self) -> &str {
         self.outputs.iter().find(|o| !o.by_product).or(self.outputs.first()).map_or("", |o| &o.item)
     }
@@ -116,6 +147,8 @@ pub struct Machine {
     pub power_w: f64,
     #[serde(default)]
     pub generates_w: f64,
+    #[serde(default)]
+    pub high: Option<High>,
     #[serde(default)]
     pub fuels: Vec<Fuel>,
     #[serde(default)]
@@ -413,9 +446,25 @@ pub struct Slot {
     pub from_tier: usize,
 }
 
+/// A windmill turns better from this height on.
+#[derive(Clone, Debug, Deserialize)]
+pub struct High {
+    pub from_m: f64,
+    pub speed_pct: f64,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct Region {
     pub name: String,
+    #[serde(default)]
+    pub favours: Option<Favours>,
+}
+
+/// What goes faster on the ground of a region.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Favours {
+    pub machines: Vec<String>,
+    pub speed_pct: f64,
 }
 
 /// A stopped guild clock.
@@ -446,8 +495,10 @@ pub struct Catalogue {
     pub slots: Vec<Slot>,
     pub texts: BTreeMap<String, String>,
     pub lessons: Vec<Lesson>,
-    /// The balance numbers of fights and gear, for the page that compares weapons and armour, and of keepsakes.
+    /// The balance numbers of fights and gear, for the page that compares weapons and armour, of keepsakes and of cellars.
     pub fights: BTreeMap<String, f64>,
+    /// Trees are felled with an axe and rock is broken with a pickaxe.
+    pub tools_needed: bool,
 }
 
 #[derive(Deserialize)]
@@ -530,7 +581,9 @@ impl Catalogue {
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|(id, _)| {
-                    ["fight_", "gear_", "forge_", "smith_", "keepsake_"].iter().any(|start| id.starts_with(start))
+                    ["fight_", "gear_", "forge_", "smith_", "keepsake_", "cellar_"]
+                        .iter()
+                        .any(|start| id.starts_with(start))
                 })
                 .map(|(id, n)| (id, n.value))
                 .collect(),
@@ -541,6 +594,7 @@ impl Catalogue {
         if !numbers.iter().any(|(id, n)| id == "craft_at_bench" && n.value != 0.0) {
             all.recipes.values_mut().for_each(|r| r.hand_at = None);
         }
+        all.tools_needed = numbers.iter().any(|(id, n)| id == "tools_needed" && n.value != 0.0);
         let extra = |name: &str| files.get(name).map(|bytes| read(name, bytes)).transpose();
         let parts = "extra/machine_parts.json";
         if let Some(mut file) = extra(parts)? {

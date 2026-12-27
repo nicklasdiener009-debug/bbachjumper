@@ -4,6 +4,7 @@
 //! The only place with unsafe code. Callers promise what the header says about pointers.
 #![allow(unsafe_code)]
 
+use crate::apprentices::APPRENTICES;
 use crate::catalogue::{Catalogue, FfCatalogue};
 use crate::feel::{Feel, Now};
 use crate::grip::{eyes, FfEyes, FfFingers, FfHands, Hands};
@@ -13,13 +14,13 @@ use crate::swords::Swords;
 pub use crate::swords::{FfBlow, FfFights, FfSpell, FfSword};
 use crate::texts::{text, Lists};
 use crate::{
-    Choice, Client, Delivery, Ghost, Me, Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Note, Offer, Part,
-    Run, Shape, Sight, State, SwordDoing, Unread,
+    Choice, Client, Delivery, Ghost, Me, Moving, Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Note,
+    Offer, Part, Run, Shape, Sight, State, SwordDoing, Unread,
 };
 use ff_animals::carts;
 use ff_api::{
-    Axis, BuildKind, DepositId, EntityId, Event, Filter, Ground, Guild, Marked, PlayerCommand, PortRef, QuarterTurn,
-    RaidSide, Refusal, RouteStop, Stack, TeamId,
+    Axis, BuildKind, DepositId, EntityId, Event, Filter, Ground, Guild, Marked, PlayerCommand, PlayerId, PortRef,
+    QuarterTurn, RaidSide, Refusal, RouteStop, SignedOn, SpiderEnd, Stack, TeamId,
 };
 use ff_base::{Pos, Wire};
 use ff_content::{ClockId, Content, ItemId, MachineId, RecipeId, StructureId, TransportId, UnlockId};
@@ -135,6 +136,15 @@ c_structs! {
         pub feet: FfPoint,
         pub heading: u32,
         pub fleeing: u32,
+    }
+
+    pub struct FfSpider {
+        pub spider: u32,
+        pub team: u32,
+        pub turn: u32,
+        /// 1: it has stopped for good.
+        pub lies: u32,
+        pub feet: FfPoint,
     }
 
     pub struct FfCart {
@@ -316,6 +326,11 @@ c_structs! {
         pub animal_count: usize,
         pub calls: *const FfCall,
         pub call_count: usize,
+        pub spiders: *const FfSpider,
+        pub spider_count: usize,
+        /// 1: the player steers a clockwork spider, and `me` is where it is.
+        pub steers: u32,
+        pub reserved4: u32,
     }
 
     pub struct FfDoor {
@@ -512,6 +527,7 @@ pub struct FfClient {
     stood_on: Arc<Map>,
     vehicles: Vec<FfVehicle>,
     animals: Vec<FfAnimal>,
+    spiders: Vec<FfSpider>,
     carts: Vec<FfCart>,
     routes: Vec<FfRoute>,
     finds: Vec<FfFind>,
@@ -833,7 +849,7 @@ fn me(client: &Client, me: &Me) -> FfMe {
         turn: me.turn.into(),
         on_ground: me.on_ground.into(),
         look_up: me.look_up,
-        doing: client.doing_shown(me.does.doing, me.feet),
+        doing: client.doing_shown(me.does.doing, me.does.in_hand),
         doing_since: me.does.since,
         at: me.does.at.map_or(0, |e| e.0),
         in_hand: item_or_none(me.does.in_hand),
@@ -965,6 +981,9 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         35 => PlayerCommand::Upgrade { entity },
         51 => PlayerCommand::RobCart { cart: entity },
         61 => PlayerCommand::RobStore { store: entity },
+        93 => PlayerCommand::DigCellar { floor: entity },
+        101 => PlayerCommand::SteerSpider { on: w.on != 0 },
+        102 => PlayerCommand::TakeSpider { spider: PlayerId(w.entity) },
         41 => PlayerCommand::Replace { entity, kind: TransportId(id.ok()?) },
         45 => PlayerCommand::Refit { entity, kind: MachineId(id.ok()?) },
         // `id` is the guild: 1 smiths, 2 weavers, 3 millwrights, 4 carters, 5 alchemists.
@@ -995,6 +1014,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         34 => PlayerCommand::SetDoor { entity, shut: w.on != 0 },
         36 => PlayerCommand::Draw {},
         60 => PlayerCommand::Treat { item: item(w.id)?, part: w.amount.try_into().ok()? },
+        92 => PlayerCommand::TreatMate { mate: ff_api::PlayerId(w.id.try_into().ok()?) },
         // `amount` as `FfMe.look`
         58 => PlayerCommand::SetLook { look: ff_api::Look::from_packed(w.amount)? },
         37 => PlayerCommand::Sheathe {},
@@ -1118,6 +1138,10 @@ impl FfClient {
             find_count: 0,
             calls: null(),
             call_count: 0,
+            spiders: null(),
+            spider_count: 0,
+            steers: 0,
+            reserved4: 0,
             doors: null(),
             door_count: 0,
             end: 0,
@@ -1162,6 +1186,7 @@ impl FfClient {
             stood_on,
             vehicles: vec![],
             animals: vec![],
+            spiders: vec![],
             carts: vec![],
             routes: vec![],
             finds: vec![],
@@ -1218,7 +1243,7 @@ impl FfClient {
                 team: o.team.0.into(),
                 feet: metres(o.feet),
                 look_up: o.look_up,
-                doing: self.client.doing_shown(o.does.doing, o.feet),
+                doing: self.client.doing_shown(o.does.doing, o.does.in_hand),
                 doing_since: o.does.since,
                 at: o.does.at.map_or(0, |e| e.0),
                 in_hand: item_or_none(o.does.in_hand),
@@ -1231,6 +1256,20 @@ impl FfClient {
             body
         };
         self.bodies = self.client.others().iter().map(other).collect();
+        self.bodies.extend(self.client.apprentices_drawn().map(|a| FfBody {
+            player: APPRENTICES + a.stand.0,
+            turn: a.turn.into(),
+            moving: 0,
+            team: a.team.0.into(),
+            feet: metres(a.feet),
+            look_up: a.look_up,
+            doing: a.doing,
+            doing_since: a.since,
+            at: 0,
+            in_hand: item_or_none(a.holds),
+            worn: [-1; 7],
+            look: 0,
+        }));
         let empty = FfStack { item: -1, amount: 0 };
         self.slots = self.client.slots().iter().map(|s| s.as_ref().map_or(empty, stack)).collect();
 
@@ -1262,6 +1301,14 @@ impl FfClient {
             fleeing: a.fleeing.into(),
         };
         self.animals = self.client.animals().iter().map(animal).collect();
+        let spider = |s: &crate::Other| FfSpider {
+            spider: s.player.0,
+            team: s.team.0.into(),
+            turn: s.turn.into(),
+            lies: s.moving.has(Moving::LIES).into(),
+            feet: metres(s.feet),
+        };
+        self.spiders = self.client.spiders().iter().map(spider).collect();
 
         let cart = |c: &crate::Cart| FfCart {
             entity: c.entity.0,
@@ -1372,6 +1419,8 @@ impl FfClient {
         (f.parcels, f.parcel_count) = (self.parcels.as_ptr(), self.parcels.len());
         (f.finds, f.find_count) = (self.finds.as_ptr(), self.finds.len());
         (f.calls, f.call_count) = (self.calls.as_ptr(), self.calls.len());
+        (f.spiders, f.spider_count) = (self.spiders.as_ptr(), self.spiders.len());
+        f.steers = self.client.steers().into();
         f.riding = now.riding.map_or(0, |e| e.0);
         let keys = &self.client.view.walker.input;
         let goes = now.riding.is_none() && (now.speed.x != 0 || now.speed.z != 0);
@@ -1425,10 +1474,13 @@ impl FfClient {
                 Event::Vein { .. } => return,
                 // The screens and news tell of dams.
                 Event::Dam { .. } => return,
+                Event::Apprentice { .. } => return,
                 // And what is heard while something is being raised.
-                Event::Raised { .. } => return,
+                Event::Raised { .. } | Event::Heard { .. } => return,
                 // The picture shows what a hound does.
                 Event::Hound { .. } => return,
+                // The menus show the trade and say what became of it.
+                Event::Deal { .. } => return,
                 Event::ClockChanged { clock } => (new.what, new.item) = (13, clock.0.into()),
                 // It is in `doors`, for everybody who sees it.
                 Event::DoorMoved { .. } => return,
@@ -1448,8 +1500,9 @@ impl FfClient {
                 | Event::SpellAimed { .. }
                 | Event::SpellBurst { .. }
                 | Event::SpellBroken { .. } => return,
-                // Heard, and seen by `Client::fallen`.
-                Event::Noticed { .. } | Event::Felled { .. } => return,
+                // Heard, and seen by `Client::fallen` and `Client::rockfalls`.
+                Event::Noticed { .. } | Event::Felled { .. } | Event::Falls { .. } | Event::GrassFire { .. } => return,
+                Event::Coaxed { .. } => return,
                 Event::Danger { level, hunted } => (new.what, new.amount, new.item) = (87, level.into(), hunted.into()),
                 // The screens show it.
                 Event::BroughtHome { .. }
@@ -1491,6 +1544,38 @@ impl FfClient {
                 Event::ToolBeaten { tool } => (new.what, new.entity) = (59, tool.0),
                 Event::WasFalse { machine } => (new.what, new.entity) = (60, machine.0),
                 Event::WasReal { machine } => (new.what, new.entity) = (61, machine.0),
+                Event::FloorTried { floor, hollow } => {
+                    (new.what, new.entity, new.amount) = (113, floor.0, hollow.into())
+                }
+                Event::GuardRises { post } => (new.what, new.entity) = (114, post.0),
+                Event::SignSeen { item, amount, on } => {
+                    (new.what, new.item, new.amount) = (120, item.0.into(), amount);
+                    if let SignedOn::Thing { entity } = on {
+                        new.entity = entity.0;
+                    }
+                }
+                Event::SignBack { item, amount } => (new.what, new.item, new.amount) = (121, item.0.into(), amount),
+                Event::SignSold { item, amount, .. } => {
+                    (new.what, new.item, new.amount) = (124, item.0.into(), amount);
+                }
+                Event::SpiderStopped { spider, team, why, .. } => {
+                    let why = match why {
+                        SpiderEnd::Caught { .. } => 1,
+                        SpiderEnd::Trapped {} => 2,
+                        SpiderEnd::Crushed {} => 3,
+                        SpiderEnd::Drowned {} => 4,
+                        SpiderEnd::Spent {} => 5,
+                        SpiderEnd::Far {} => 6,
+                        SpiderEnd::Hurt {} => 7,
+                    };
+                    let own = team == self.client.team();
+                    (new.what, new.player, new.number, new.amount) = (122, spider.0, why, own.into());
+                }
+                Event::SpiderApart { by, team, learned } => {
+                    let own = team == self.client.team();
+                    (new.what, new.player, new.amount) = (123, by.0, own.into());
+                    new.item = learned.map_or(-1, |u| u.0.into());
+                }
                 Event::HomingBegun { ticks } => {
                     (new.what, new.amount) = (74, u64::from(ticks).div_ceil(ff_base::TICKS_PER_SECOND) as u32);
                 }
@@ -1514,6 +1599,12 @@ impl FfClient {
                 Event::Treating { item, part, until } => {
                     (new.what, new.item, new.amount) = (84, item.0.into(), part.into());
                     new.number = (until > 0).into();
+                }
+                Event::TreatingMate { by, mate, item, part, until, worked } => {
+                    let me = self.client.player();
+                    let other = if Some(by) == me { mate } else { by };
+                    (new.what, new.player, new.item, new.amount) = (112, other.0, item.0.into(), part.into());
+                    new.number = if until > 0 { 1 } else { 2 * u32::from(worked) };
                 }
                 Event::Treated { item, part } => (new.what, new.item, new.amount) = (85, item.0.into(), part.into()),
                 Event::CallForetold { kind, .. } => (new.what, new.item) = (80, kind.into()),

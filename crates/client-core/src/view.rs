@@ -1,5 +1,6 @@
 //! What the engine reads: filled by a server connection or by the made-up land.
 
+use crate::apprentices::Shown;
 use crate::fights::{Health, Sword};
 use crate::floating::Drift;
 use crate::hands::Hands;
@@ -7,8 +8,8 @@ use crate::near::{around, Index};
 use crate::walker::Walker;
 use ff_animals::carts::{self, Built as _};
 use ff_api::{
-    Box3, BuildKind, Deposit, EntityId, Event, Guild, PlayerCommand, PlayerId, PortRef, Refusal, RouteStop, SiteId,
-    Solids as _, Stack, TeamId, GATHER_REACH_MM, MILL_DAM, SLUICE_STEP,
+    ApprenticeDoes, Box3, BuildKind, Deposit, EntityId, Event, Guild, PlayerCommand, PlayerId, PortRef, Refusal,
+    RouteStop, SiteId, Solids as _, Stack, TeamId, APPRENTICE_STAND, GATHER_REACH_MM, MILL_DAM, SLUICE_STEP,
 };
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::{Building, Built, Plan, Shape};
@@ -18,8 +19,9 @@ use ff_content::{
 };
 use ff_hands::{Section, What};
 use ff_protocol::{
-    BodyNews, CallSeen, CartTrip, DamSeen, End, FindSeen, JoinCode, MarkSeen, Mate, Moving, OfferSeen, RaidReport,
-    RaidSight, Swing, TeamCount, TeamNews, WallStoreSeen, WheelSeen, LOOK_UP_DEGREES,
+    ApprenticeSeen, BodyNews, CallSeen, CartTrip, DamSeen, End, FactoryOverview, FindSeen, JoinCode, MarkSeen, Mate,
+    Moving, OfferSeen, RaidReport, RaidSight, SignSeen, SignSold, SpiderSeen, Swing, TallSeen, TeamCount, TeamNews,
+    WallStoreSeen, WheelSeen, LOOK_UP_DEGREES,
 };
 use ff_terrain::{Cleared, Felled, Map};
 use std::collections::{BTreeMap, BTreeSet};
@@ -206,6 +208,13 @@ pub struct Other {
     pub does: BodyNews,
 }
 
+impl Other {
+    /// Where they are, in whole millimetres.
+    pub(crate) fn spot(&self) -> Pos {
+        Pos::new(self.feet[0] as i32, self.feet[1] as i32, self.feet[2] as i32)
+    }
+}
+
 /// A line of chat of the own team. `serial` rises with each one.
 #[derive(Clone, Debug)]
 pub struct Said {
@@ -345,6 +354,14 @@ pub struct Parcel {
     pub items: Vec<(ItemId, u32)>,
 }
 
+/// Rocks that come down a chute: from where, how far, and the tick at which the first begin to run.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Rockfall {
+    pub top: Pos,
+    pub to: Pos,
+    pub begins: u64,
+}
+
 pub struct View {
     pub content: Arc<Content>,
     pub land: Arc<Map>,
@@ -391,9 +408,16 @@ pub struct View {
     pub parcels: BTreeMap<EntityId, Parcel>,
     pub outlines: BTreeMap<EntityId, Outline>,
     pub drifts: Vec<Drift>,
+    /// The tall buildings of all teams, however far.
+    pub skyline: Vec<TallSeen>,
+    pub overview: Option<FactoryOverview>,
     /// The Mill Dams it knows of, and the own wheels that dams touch.
     pub dams: BTreeMap<EntityId, DamSeen>,
+    /// The clockwork apprentices it knows of, by their stands.
+    pub apprentices: BTreeMap<EntityId, Shown>,
     pub wheels: BTreeMap<EntityId, WheelSeen>,
+    /// Factories of others that are heard.
+    pub noises: Vec<ff_protocol::NoiseSeen>,
     /// On the made-up land without a server, where everything is set up at once.
     pub alone: bool,
     /// The old machines the team has learned from, by x and z.
@@ -423,6 +447,10 @@ pub struct View {
     pub voices: crate::voices::Voices,
     /// What the player heals a wound with now, on which part, and the step at which it works.
     pub treating: Option<(ItemId, u8, u64)>,
+    /// Which mate the player treats now, with what, on which part, and the step at which it works.
+    pub nursing: Option<(PlayerId, ItemId, u8, u64)>,
+    /// What lifted along at the last heave at something heavy.
+    pub heaved: Option<(EntityId, ff_api::Help)>,
     /// Lets others into the team. Empty before the server has let us in, and without one.
     pub join_code: JoinCode,
     /// Where the server says others find it. Empty when it doesn't.
@@ -441,14 +469,35 @@ pub struct View {
     pub fallen: BTreeMap<(i32, i32, i32), u8>,
     /// Their feet.
     pub felled: Felled,
+    /// Rocks that come down near by, or lie there since a moment ago.
+    pub rockfalls: Vec<Rockfall>,
+    /// Grass that burns or is burnt near by, by the number of the square of 8 m: the tick at which it goes out.
+    pub burnt: BTreeMap<(i32, i32), u64>,
     /// What the wall stores of the own team feed and guard.
     pub wall_stores: Vec<WallStoreSeen>,
+    /// What lies in the cellars of the own team, by the floor above. Of others nobody is told.
+    pub cellars: BTreeMap<EntityId, Vec<(ItemId, u32)>>,
+    /// The clockwork spider that runs or waits for this player.
+    pub spider: Option<SpiderSeen>,
+    /// The other spiders in sight.
+    pub spiders: Vec<Other>,
+    /// The own guard posts that are wound up.
+    pub wound: BTreeSet<EntityId>,
+    /// The signs of other teams that this player sees on what was stolen.
+    pub signs: Vec<SignSeen>,
+    /// The last signed goods that were sold at a Market Hall, the newest first.
+    pub signs_sold: Vec<SignSold>,
+    /// The people of the teams whose signs those are.
+    pub makers: BTreeMap<TeamId, Vec<String>>,
+    /// Floors of others that sounded solid, or were emptied, in the raid that goes on.
+    pub solid: BTreeSet<EntityId>,
     /// How the last raid hour went, once there has been one.
     pub raid_report: Option<RaidReport>,
     /// The raid that goes on now, as this player sees it.
     pub raid_sight: Option<RaidSight>,
     /// The bedroll this player wakes beside, and all of the own team.
     pub waking: (Option<EntityId>, Vec<(EntityId, Pos)>),
+    pub deals: Vec<ff_protocol::DealSeen>,
     /// Who struck this player down the last time.
     pub fell_by: Option<PlayerId>,
     pub notes: Vec<Note>,
@@ -456,6 +505,14 @@ pub struct View {
     pub asked: BTreeMap<u32, PlayerCommand>,
     /// What happened in the last update, for whoever must not take the notes away.
     pub happened: Vec<Happened>,
+}
+
+/// Who shows this apprentice its round just now.
+fn teacher(a: &ApprenticeSeen) -> Option<PlayerId> {
+    match a.does {
+        ApprenticeDoes::Watches { player } => Some(player),
+        _ => None,
+    }
 }
 
 impl View {
@@ -487,8 +544,12 @@ impl View {
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
             drifts: vec![],
+            skyline: vec![],
+            overview: None,
             dams: BTreeMap::new(),
+            apprentices: BTreeMap::new(),
             wheels: BTreeMap::new(),
+            noises: vec![],
             alone: false,
             searched: BTreeSet::new(),
             searching: None,
@@ -508,6 +569,8 @@ impl View {
             talk: Talk::default(),
             voices: Default::default(),
             treating: None,
+            nursing: None,
+            heaved: None,
             join_code: JoinCode::default(),
             places: vec![],
             found: Arc::default(),
@@ -516,11 +579,22 @@ impl View {
             round: None,
             empty_chests: Vec::new(),
             fallen: BTreeMap::new(),
+            burnt: BTreeMap::new(),
+            rockfalls: vec![],
             felled: Felled::new(),
             wall_stores: Vec::new(),
+            cellars: BTreeMap::new(),
+            spider: None,
+            spiders: Vec::new(),
+            wound: BTreeSet::new(),
+            solid: BTreeSet::new(),
+            signs: Vec::new(),
+            signs_sold: Vec::new(),
+            makers: BTreeMap::new(),
             raid_report: None,
             raid_sight: None,
             waking: Default::default(),
+            deals: Vec::new(),
             fell_by: None,
             notes: vec![],
             asked: BTreeMap::new(),
@@ -539,17 +613,21 @@ impl View {
         (self.swords, self.others, self.vehicles, self.carts) = (vec![], vec![], vec![], vec![]);
         (self.hands, self.index, self.slots, self.routes) = (fresh.hands, fresh.index, vec![], fresh.routes);
         (self.health, self.does, self.part_lies) = (fresh.health, fresh.does, None);
-        self.treating = None;
+        (self.treating, self.nursing, self.heaved) = (None, None, None);
         self.parcels = fresh.parcels;
         self.outlines = fresh.outlines;
         self.drifts = fresh.drifts;
+        self.skyline = fresh.skyline;
+        self.overview = None;
         (self.unlocks, self.progress) = (fresh.unlocks, fresh.progress);
         (self.party, self.round) = (None, None);
         self.empty_chests.clear();
         self.stand_again();
         self.wall_stores.clear();
+        self.forget_hidden();
         (self.raid_report, self.raid_sight) = (None, None);
         (self.waking, self.fell_by) = Default::default();
+        self.deals.clear();
         self.talk.alarms.clear();
         self.learned += 1;
     }
@@ -559,9 +637,28 @@ impl View {
         Cleared { map: &self.land, felled: &self.felled }
     }
 
+    /// The server tells anew what is hidden.
+    pub fn forget_hidden(&mut self) {
+        self.cellars.clear();
+        (self.spider, self.walker.crawls) = (None, None);
+        self.spiders.clear();
+        self.wound.clear();
+        self.solid.clear();
+        self.signs.clear();
+        self.signs_sold.clear();
+        self.makers.clear();
+    }
+
+    /// Whether a cellar could lie under this, as everybody can see.
+    pub(crate) fn could_hide(&self, shape: &Shape) -> bool {
+        ff_building::may_hide_cellar(&self.content, &*self.land, shape)
+    }
+
     /// Nothing is known to be down any more.
     pub fn stand_again(&mut self) {
         self.fallen.clear();
+        self.rockfalls.clear();
+        self.burnt.clear();
         self.felled.clear();
     }
 
@@ -745,6 +842,11 @@ impl View {
     }
 
     /// Something of the own team, close enough to touch.
+    /// How far a signal rope reaches, in millimetres.
+    pub fn signal_reach(&self) -> u64 {
+        self.content.balance.get("signal_reach").map_or(40, |n| (*n).max(0) as u64) * 1000
+    }
+
     fn touch(&self, entity: EntityId, reach_mm: u64) -> Result<&Built, Refusal> {
         let built = self.building.get(entity).ok_or(Refusal::NoSuchThing {})?;
         if built.team != self.team {
@@ -756,11 +858,58 @@ impl View {
         }
     }
 
+    /// As the world has it: so many floors' worth of what the floor is made of.
+    fn cellar_price(&self, floor: EntityId) -> Amounts {
+        let times = self.most("cellar_costs_floors") as u32;
+        let floor = self.building.cost(&self.content, floor).unwrap_or_default();
+        floor.into_iter().map(|(item, n)| (item, n.saturating_mul(times))).collect()
+    }
+
     pub(crate) fn is_dam(&self, entity: EntityId) -> bool {
+        self.is_structure(entity, MILL_DAM)
+    }
+
+    pub(crate) fn is_apprentice_stand(&self, entity: EntityId) -> bool {
+        self.is_structure(entity, APPRENTICE_STAND)
+    }
+
+    fn is_structure(&self, entity: EntityId, id_of: &str) -> bool {
         self.building.get(entity).is_some_and(|b| {
             let Shape::Block { kind: BuildKind::Structure { id }, .. } = b.shape else { return false };
-            self.content.structure(id).is_some_and(|s| s.id == MILL_DAM)
+            self.content.structure(id).is_some_and(|s| s.id == id_of)
         })
+    }
+
+    /// Where this block stands, and its quarter turns.
+    pub(crate) fn stands_at(&self, entity: EntityId) -> Option<(Pos, u8)> {
+        match self.building.get(entity)?.shape {
+            Shape::Block { pos, turn, .. } => Some((pos, turn)),
+            Shape::Line { .. } => None,
+        }
+    }
+
+    /// The apprentice of an own stand in reach, if it was told.
+    fn own_apprentice(&self, stand: EntityId) -> Result<Option<ApprenticeSeen>, Refusal> {
+        self.touch(stand, HAND_REACH_MM)?;
+        if !self.is_apprentice_stand(stand) || self.building.is_broken(stand) {
+            return Err(Refusal::NotPossibleHere {});
+        }
+        Ok(self.apprentices.get(&stand).map(|a| a.now))
+    }
+
+    /// What the use key asks of the apprentice of this stand: that it watches, or that it has seen enough.
+    pub(crate) fn teaching(&self, stand: EntityId) -> PlayerCommand {
+        let shows =
+            self.apprentices.get(&stand).and_then(|a| teacher(&a.now)).is_some_and(|by| Some(by) == self.player);
+        PlayerCommand::Teach { stand, on: !shows }
+    }
+
+    /// Winds it with a Winding Spring out of the bag where there is one and room for it, else by hand.
+    pub(crate) fn winding(&self, stand: EntityId) -> PlayerCommand {
+        let lasts = self.content.balance.get("apprentice_spring_minutes").map_or(60, |n| *n as u16);
+        let room = self.apprentices.get(&stand).is_none_or(|a| a.now.minutes <= lasts);
+        let spring = self.content.find_item("speed_spring").is_some_and(|i| self.count(i) > 0);
+        PlayerCommand::Wind { stand, spring: spring && room }
     }
 
     /// So much a Mill Dam can hold back, in percent.
@@ -1035,6 +1184,17 @@ impl View {
         (near <= reach).then_some(()).ok_or(Refusal::TooFar {})
     }
 
+    pub fn carries_treatment(&self) -> bool {
+        self.content.treatments.iter().any(|t| self.count(t.item) > 0)
+    }
+
+    /// Whether this is heaved up when all its goods are in it.
+    pub fn is_heavy(&self, kind: &BuildKind) -> bool {
+        let number = |name| self.content.balance.get(name).copied().unwrap_or(0);
+        let from = number("raise_heavy_m3").max(0) as u64;
+        number("raise_heaves") > number("raise_blows_machine") && ff_building::is_heavy(&self.content, kind, from)
+    }
+
     /// Whether placing this may only set out an outline, for which nothing is paid yet.
     pub fn raises(&self, kind: &BuildKind) -> bool {
         self.by_hand() && ff_building::is_raised(&self.content, kind)
@@ -1147,7 +1307,19 @@ impl View {
     }
 
     /// A limit from the balance.
-    fn most(&self, id: &str) -> usize {
+    /// In percent of how fast people walk.
+    pub(crate) fn spider_pace(&self) -> u32 {
+        self.most("spider_pace_pct").min(400) as u32
+    }
+
+    /// The spider that this player let go of, if it is near enough to be steered again.
+    pub(crate) fn waiting_spider(&self) -> Option<&SpiderSeen> {
+        let (me, range) = (self.walker.pos, self.most("spider_range_mm") as u64);
+        let near = |s: &&SpiderSeen| Pos::new(s.pos.x, me.y, s.pos.z).within(me, range);
+        self.spider.as_ref().filter(|s| s.until.is_none()).filter(near)
+    }
+
+    pub(crate) fn most(&self, id: &str) -> usize {
         self.content.balance.get(id).map_or(0, |n| *n as usize)
     }
 
@@ -1447,6 +1619,12 @@ impl View {
 
     /// Are the hands free for this? The same rule as in the world; only the middle of a blow is not known here.
     fn hands_free(&self, command: &PlayerCommand) -> bool {
+        // Who steers a spider has eyes and hands for nothing else.
+        if self.walker.crawls.is_some() {
+            use PlayerCommand::{CancelSignUp, Creep, Mark, Move, SignUp, SteerSpider, Unmark};
+            return matches!(command, Move { .. } | Creep { .. } | SteerSpider { on: false })
+                || matches!(command, Mark { .. } | Unmark { .. } | SignUp { .. } | CancelSignUp {});
+        }
         use PlayerCommand::{CancelSignUp, Creep, Draw, Fight, Move, SetCrest, SetLook, Sheathe, SignUp, StopCrafting};
         match command {
             Move { .. }
@@ -1461,6 +1639,12 @@ impl View {
             Draw {} | Sheathe {} => !self.lies() && self.armed == matches!(command, Sheathe {}),
             _ => !self.lies() && !self.armed,
         }
+    }
+
+    /// Whether a wild animal can be fed from here.
+    pub(crate) fn near_animal(&self, a: &Animal) -> bool {
+        let at = Pos::new(a.feet[0] as i32, a.feet[1] as i32, a.feet[2] as i32);
+        self.walker.pos.within(at, self.most("coax_reach_mm") as u64)
     }
 
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
@@ -1497,6 +1681,9 @@ impl View {
             | PlayerCommand::SetRoute { .. }
             | PlayerCommand::AssignCart { .. }
             | PlayerCommand::OfferTrade { .. }
+            | PlayerCommand::DealOffer { .. }
+            | PlayerCommand::DealAgree { .. }
+            | PlayerCommand::DealEnd { .. }
             | PlayerCommand::RobCart { .. }
             | PlayerCommand::RobStore { .. } => {
                 return Err(Refusal::NoSuchThing {});
@@ -1540,9 +1727,19 @@ impl View {
             PlayerCommand::SetSwitch { entity, .. }
             | PlayerCommand::ResetPin { entity }
             | PlayerCommand::SetRank { entity, .. }
+            | PlayerCommand::SetSignal { entity, .. }
             | PlayerCommand::Take { entity, .. }
             | PlayerCommand::Upgrade { entity } => {
                 self.touch(*entity, HAND_REACH_MM)?;
+            }
+            PlayerCommand::Wire { from, to, on } => {
+                self.touch(*from, u64::MAX)?;
+                self.touch(*to, u64::MAX)?;
+                self.touch(*from, HAND_REACH_MM).or_else(|_| self.touch(*to, HAND_REACH_MM))?;
+                let reach = self.signal_reach();
+                if *on && self.building.apart(&self.content, *from, *to).is_none_or(|far| far > reach) {
+                    return Err(Refusal::TooFar {});
+                }
             }
             PlayerCommand::Replace { entity, kind } => {
                 self.touch(*entity, self.build_reach())?;
@@ -1566,6 +1763,51 @@ impl View {
                 }
             }
             PlayerCommand::Sluice { dam, held } => self.sluice(*dam, *held)?,
+            PlayerCommand::Teach { stand, on } => {
+                let shown_by = self.own_apprentice(*stand)?.and_then(|a| teacher(&a));
+                match (on, shown_by) {
+                    (true, Some(_)) => return Err(Refusal::Busy {}),
+                    (false, None) => return Err(Refusal::Invalid {}),
+                    (false, by) if by != self.player => return Err(Refusal::Busy {}),
+                    _ => {}
+                }
+            }
+            PlayerCommand::Wind { stand, spring } => {
+                self.own_apprentice(*stand)?;
+                if *spring {
+                    let part = self.content.find_item("speed_spring").ok_or(Refusal::NoSuchThing {})?;
+                    self.hold(part, 1)?;
+                }
+            }
+            PlayerCommand::Coax { animal } => {
+                let at = self.animals.iter().find(|a| a.id == *animal).ok_or(Refusal::NoSuchThing {})?;
+                if !self.near_animal(at) {
+                    return Err(Refusal::TooFar {});
+                }
+                let costs = if at.kind == ff_animals::wild::HORSE { "wild_horse_fodder" } else { "flock_fodder" };
+                let fodder = self.content.find_item("fodder").ok_or(Refusal::NoSuchThing {})?;
+                self.hold(fodder, self.most(costs) as u32)?;
+            }
+            PlayerCommand::PickUpFind { at } => {
+                if !self.walker.pos.within(*at, HAND_REACH_MM) {
+                    return Err(Refusal::TooFar {});
+                }
+            }
+            PlayerCommand::Muffle { machine, on } => {
+                self.touch(*machine, HAND_REACH_MM)?;
+                let id = match self.building.get(*machine).map(|b| &b.shape) {
+                    Some(Shape::Block { kind: BuildKind::Machine { id }, .. }) => *id,
+                    _ => return Err(Refusal::NotPossibleHere {}),
+                };
+                if self.content.machine(id).is_none_or(|m| m.loudness == 0) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if *on {
+                    let cost = self.content.muffle_cost(id);
+                    cost.iter().try_for_each(|(item, n)| self.hold(*item, *n))?;
+                    return Ok(cost);
+                }
+            }
             PlayerCommand::SetDoor { entity, shut } => {
                 self.touch(*entity, HAND_REACH_MM)?;
                 self.building.may_set_door(*entity, *shut, &self.bodies())?;
@@ -1642,10 +1884,55 @@ impl View {
                 if usize::from(*part) >= ff_protocol::PARTS {
                     return Err(Refusal::Invalid {});
                 }
-                if self.treating.is_some() || self.walker.riding.is_some() {
+                if self.treating.is_some() || self.nursing.is_some() || self.walker.riding.is_some() {
                     return Err(Refusal::Busy {});
                 }
                 self.hold(*item, 1)?;
+            }
+            // Who is hurt, and what helps them, too.
+            PlayerCommand::TreatMate { mate } => {
+                if self.treating.is_some() || self.nursing.is_some() || self.walker.riding.is_some() {
+                    return Err(Refusal::Busy {});
+                }
+                let other = self.others.iter().find(|o| o.player == *mate).ok_or(Refusal::NoSuchThing {})?;
+                if other.team != self.team {
+                    return Err(Refusal::NotYours {});
+                }
+                if !self.carries_treatment() {
+                    return Err(Refusal::NotEnoughItems {});
+                }
+            }
+            PlayerCommand::SteerSpider { on } => {
+                if !on {
+                    return self.walker.crawls.map(|_| vec![]).ok_or(Refusal::NotPossibleHere {});
+                }
+                if self.round.is_some() {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if self.walker.riding.is_some() || ff_players::swims(self.walker.pos, &*self.land) {
+                    return Err(Refusal::Busy {});
+                }
+                if self.waiting_spider().is_none() {
+                    self.hold(self.content.find_item("clockwork_spider").ok_or(Refusal::NoSuchThing {})?, 1)?;
+                }
+            }
+            PlayerCommand::TakeSpider { spider } => {
+                let there = self.spiders.iter().find(|s| s.player == *spider).ok_or(Refusal::NoSuchThing {})?;
+                if !self.walker.pos.within(there.spot(), HAND_REACH_MM) {
+                    return Err(Refusal::TooFar {});
+                }
+            }
+            PlayerCommand::DigCellar { floor } => {
+                let built = self.touch(*floor, HAND_REACH_MM)?;
+                if !self.could_hide(&built.shape) || self.cellars.contains_key(floor) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if self.cellars.len() >= self.most("cellars_per_team") {
+                    return Err(Refusal::NoRoom {});
+                }
+                let cost = self.cellar_price(*floor);
+                cost.iter().try_for_each(|(item, n)| self.hold(*item, *n))?;
+                return Ok(cost);
             }
             // Whether a raid is on, and what stands above a wall, the server knows.
             PlayerCommand::BeatTool { item, .. } => self.hold(*item, 1)?,

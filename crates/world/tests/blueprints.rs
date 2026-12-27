@@ -73,6 +73,27 @@ fn each_team_searches_for_itself_and_more_hands_are_faster() {
     assert_eq!(plans(&g, 1).len(), 1);
 }
 
+/// Whoever steers a clockwork spider searches where that is, and not where their body stands.
+#[test]
+fn a_spider_searches_for_who_steers_it() {
+    let mut g = game("ruin");
+    g.conjure(&["clockwork_spider"]);
+    let (at, away) = (g.pos(), g.pos().z + 20_000);
+    g.walk(at.x, away);
+    run(&mut g, SEARCH);
+    assert!(plans(&g, 0).is_empty() && g.w.searching(g.me).is_none());
+    g.act(PlayerCommand::SteerSpider { on: true });
+    while g.w.eyes_of(g.me).unwrap().z > at.z {
+        let back = Axis::new(-127);
+        g.act(PlayerCommand::Move { right: Axis::new(0), forward: back, turn: 0, jump: false, sprint: false });
+        g.run(1);
+    }
+    g.act(stand());
+    assert!(g.w.searching(g.me).is_some());
+    run(&mut g, SEARCH);
+    assert_eq!(plans(&g, 0).len(), 1);
+}
+
 #[test]
 fn a_search_is_saved_and_goes_on() {
     let mut g = game("old_workshop");

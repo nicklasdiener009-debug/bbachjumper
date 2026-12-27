@@ -10,9 +10,11 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 const WIDE: f32 = 320.0;
+/// The most lines about marks.
+const SIGNS: usize = 5;
 
 /// "Steam engine, 40 m north".
-fn placed(kit: &Kit, thing: &Value) -> String {
+pub fn placed(kit: &Kit, thing: &Value) -> String {
     let name = kit.words.name(text_of(&thing["kind"]), text_of(&thing["id"]));
     if thing["m"].is_null() {
         return name;
@@ -22,7 +24,7 @@ fn placed(kit: &Kit, thing: &Value) -> String {
 }
 
 /// The state of a thing in a few words.
-fn state(kit: &Kit, thing: &Value) -> String {
+pub fn state(kit: &Kit, thing: &Value) -> String {
     let (state, about) = (text_of(&thing["state"]), text_of(&thing["about"]));
     let any = if about.is_empty() && matches!(state, "waiting" | "blocked") { ".any" } else { "" };
     let key =
@@ -31,7 +33,7 @@ fn state(kit: &Kit, thing: &Value) -> String {
 }
 
 /// What lies behind the last thing of the chain. Empty when its state says it all.
-fn beginning(kit: &Kit, why: &Value) -> String {
+pub fn beginning(kit: &Kit, why: &Value) -> String {
     let (key, about) = (text_of(&why["beginning"]), text_of(&why["about"]));
     if key.is_empty() {
         return String::new();
@@ -75,6 +77,24 @@ pub fn root(kit: &Kit, why: &Value) -> String {
 
 /// The lines under the name, each with its colour.
 fn lines(kit: &Kit, a: &Value) -> Vec<(String, Color32)> {
+    // One's own first: those one looks for.
+    let mut signs: Vec<&Value> = list(&a["signs"]).iter().collect();
+    signs.sort_by_key(|s| !yes(&s["own"]));
+    let more = signs.len().saturating_sub(SIGNS);
+    let marked = signs.into_iter().take(SIGNS).map(|s| {
+        let key = if yes(&s["worn"]) { "sign.worn" } else { "sign.goods" };
+        (super::signs::words(kit, key, s), super::signs::colour(s))
+    });
+    // What others have is a closed book, but for the marks on it.
+    let mut all = if yes(&a["theirs"]) { vec![] } else { own_lines(kit, a) };
+    all.extend(marked);
+    if more > 0 {
+        all.push((kit.words.with("sign.more", &[("n", &more.to_string())]), SOFT));
+    }
+    all
+}
+
+fn own_lines(kit: &Kit, a: &Value) -> Vec<(String, Color32)> {
     let w = &kit.words;
     let belt = &a["belt"];
     if !belt.is_null() {
@@ -148,6 +168,30 @@ fn dam(w: &Words, dam: &Value, keys: &BTreeMap<String, String>) -> Vec<(String, 
     all
 }
 
+/// What a clockwork apprentice does or waits for, how long it still runs, and what the keys do to it.
+fn apprentice(w: &Words, a: &Value, keys: &BTreeMap<String, String>) -> Vec<(String, Color32)> {
+    let key = |name: &str| keys.get(name).cloned().unwrap_or_default();
+    let does = text_of(&a["does"]);
+    let item = w.name("item", text_of(&a["item"]));
+    let stuck = matches!(does, "run_down" | "lacks" | "no_room" | "full" | "gone" | "blocked" | "hides");
+    let mut all =
+        vec![(w.with(&format!("glance.apprentice.{does}"), &[("item", &item)]), if stuck { BAD } else { TEXT })];
+    let minutes = num(&a["minutes"]);
+    if minutes > 0.0 {
+        all.push((w.with("glance.apprentice.minutes", &[("n", &w.number(minutes, 0))]), TEXT));
+    }
+    let teach = match (does, a["knows"] == true) {
+        ("watches", _) => return all,
+        ("watches_you", _) => "glance.apprentice.enough",
+        (_, true) => "glance.apprentice.anew",
+        (_, false) => "glance.apprentice.teach",
+    };
+    all.push((w.with(teach, &[("key", &key("interact"))]), SOFT));
+    let wind = if a["spring"] == true { "glance.apprentice.spring" } else { "glance.apprentice.wind" };
+    all.push((w.with(wind, &[("key", &key("build_raise"))]), SOFT));
+    all
+}
+
 /// Beside the middle of the sight: the name of what is looked at and what it does, with the
 /// key that opens a machine.
 pub fn show(p: &Painter, kit: &Kit, a: &Value, keys: &BTreeMap<String, String>, screen: Rect) {
@@ -155,11 +199,18 @@ pub fn show(p: &Painter, kit: &Kit, a: &Value, keys: &BTreeMap<String, String>, 
         return;
     }
     let (kind, id) = (text_of(&a["kind"]), text_of(&a["id"]));
-    let lines = if a["dam"].is_null() { lines(kit, a) } else { dam(&kit.words, &a["dam"], keys) };
+    let lines = if !a["dam"].is_null() {
+        dam(&kit.words, &a["dam"], keys)
+    } else if !a["apprentice"].is_null() {
+        apprentice(&kit.words, &a["apprentice"], keys)
+    } else {
+        lines(kit, a)
+    };
     let lines: Vec<_> = lines
         .into_iter()
         .map(|(words, colour)| {
-            let colour = if colour == BAD { BAD } else { m::DIM };
+            // Red for what stands, gold for one's own mark, the rest quiet.
+            let colour = if colour == BAD || colour == GOLD { colour } else { m::DIM };
             (words, colour)
         })
         .collect();
@@ -171,7 +222,13 @@ pub fn show(p: &Painter, kit: &Kit, a: &Value, keys: &BTreeMap<String, String>, 
     if let Some(key) = key {
         m::key(p, pos2(middle.x + 24.0, middle.y), key, m::BONE, true);
     }
-    let name = kit.words.name(kind, id);
+    // A person wears their mark where a thing has nothing but its name.
+    let name = if kind == "person" {
+        super::signs::draw(p, pos2(left - 20.0, middle.y - 6.0), &a["signs"][0], 24.0);
+        kit.say("glance.person")
+    } else {
+        kit.words.name(kind, id)
+    };
     m::words(p, pos2(left, middle.y - 17.0), Align::Min, &name, 23.0, m::BONE, Weight::Fell, true);
     let mut y = middle.y + 9.0;
     for (words, colour) in lines {
@@ -182,10 +239,29 @@ pub fn show(p: &Painter, kit: &Kit, a: &Value, keys: &BTreeMap<String, String>, 
 
 #[cfg(test)]
 mod tests {
-    use super::dam;
+    use super::{apprentice, dam};
     use crate::words::Words;
     use serde_json::json;
     use std::collections::BTreeMap;
+
+    #[test]
+    fn an_apprentice_tells_what_it_waits_for() {
+        let w = Words::new(json!({"texts": {}}));
+        let keys = BTreeMap::from([("build_raise".into(), "R".into()), ("interact".into(), "E".into())]);
+        let said = |a| apprentice(&w, &a, &keys).into_iter().map(|l| l.0).collect::<Vec<_>>();
+        let new = json!({"does": "idle", "item": null, "knows": false, "minutes": 0, "spring": false});
+        assert_eq!(said(new), ["Knows no work yet", "E: show it a round of work", "R: wind it up by hand"]);
+        let stuck = json!({"does": "gone", "item": null, "knows": true, "minutes": 7, "spring": true});
+        assert_eq!(
+            said(stuck),
+            [
+                "What it worked at is gone: show it a new round",
+                "Runs for 7 more minutes",
+                "E: show it another round",
+                "R: put in a Winding Spring"
+            ]
+        );
+    }
 
     #[test]
     fn a_dam_tells_what_the_keys_do() {

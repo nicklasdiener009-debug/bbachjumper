@@ -26,6 +26,42 @@ pub struct Item {
     pub felled: BTreeMap<String, u16>,
     /// What the market pays for one piece; 0 = it doesn't take this.
     pub value: u32,
+    pub tool: Option<Tool>,
+    pub by_tool: Option<ByTool>,
+}
+
+/// What hands fell trees or break rock with.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ToolKind {
+    Axe,
+    Pick,
+}
+
+/// An item that hands gather with. The best one in the bag is used by itself.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Tool {
+    pub kind: ToolKind,
+    pub level: u8,
+    pub pace_pct: u32,
+}
+
+/// Hands get an item only with a tool of this kind and at least this level. Otherwise `without` comes loose.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ByTool {
+    pub kind: ToolKind,
+    pub level: u8,
+    pub without: ItemId,
+}
+
+/// What somebody's hands get where an item is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ByHand {
+    pub item: ItemId,
+    /// The tool they use.
+    pub tool: Option<ItemId>,
+    pub pace_pct: u32,
+    /// The simplest tool that would get what is really here, if they have none that does.
+    pub lacks: Option<ItemId>,
 }
 
 #[derive(Clone, Debug)]
@@ -40,6 +76,9 @@ pub struct Recipe {
     pub by_hand: bool,
     /// Hands make it only near a machine of this kind. None: anywhere.
     pub hand_at: Option<MachineId>,
+    /// Works only on the ground of this region (its place in `Content::regions`), and only from this height on.
+    pub region: Option<u16>,
+    pub from_mm: Option<i32>,
     pub power_w: Option<u32>,
 }
 
@@ -155,6 +194,14 @@ pub struct Warmth {
     pub hot_pct: u32,
 }
 
+/// A windmill that turns better up on the hills.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct High {
+    pub from_mm: i32,
+    /// So much more force from there on up.
+    pub speed_pct: u32,
+}
+
 /// A machine that is faster beside others that are at work.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Neighbours {
@@ -214,6 +261,7 @@ pub struct Machine {
     pub floods: Option<Flood>,
     pub warms: Option<Warmth>,
     pub neighbours: Option<Neighbours>,
+    pub high: Option<High>,
     /// Speed and the power it takes, both in percent and rising, with 100 and 100 among
     /// them. In between it goes in straight lines. Empty: it has only one speed.
     pub speed_curve: Vec<(u32, u32)>,
@@ -233,6 +281,8 @@ pub struct Machine {
     pub pattern: u8,
     /// Placing it and gathering what it brings is practice in farming.
     pub farm: bool,
+    /// How loud it is while it works. 0: not heard at all.
+    pub loudness: u32,
     pub tiers: Vec<Tier>,
 }
 
@@ -264,8 +314,16 @@ pub enum TransportKind {
     Skiff,
     /// A clockwork hound: it walks by itself and carries a little.
     Hound,
+    /// A switch that a player throws, for whatever hangs on its signal ropes.
+    Lever,
+    /// Watches one thing nearby and gives a signal.
+    Sensor,
+    /// Makes one signal out of several.
+    Gate,
     /// A wagon that a player drives, moved by a fire that burns what it carries.
     SteamWagon,
+    /// Flies, on fuel like the steam wagon.
+    Airship,
 }
 
 impl Machine {
@@ -282,7 +340,12 @@ impl TransportKind {
     /// Stands at one place, with openings on its sides. The others are lines, or move.
     pub fn is_junction(self) -> bool {
         use TransportKind::{Clutch, Gearbox, Merger, PipeCross, Post, Pump, Sorter, Splitter};
-        matches!(self, Splitter | Merger | Sorter | Post | Gearbox | Clutch | PipeCross | Pump)
+        matches!(self, Splitter | Merger | Sorter | Post | Gearbox | Clutch | PipeCross | Pump) || self.is_signal()
+    }
+
+    /// Moves nothing and only gives signals to others.
+    pub fn is_signal(self) -> bool {
+        matches!(self, Self::Lever | Self::Sensor | Self::Gate)
     }
 }
 
@@ -435,6 +498,14 @@ pub enum Condition {
     },
 }
 
+/// A country of the world. The machines that go well on its ground run faster there.
+#[derive(Clone, Debug)]
+pub struct Region {
+    pub id: String,
+    pub favours: Vec<MachineId>,
+    pub speed_pct: u32,
+}
+
 /// A stopped guild clock in the world. A team mends it with `goods`; then it helps
 /// everything within its reach.
 #[derive(Clone, Debug)]
@@ -571,6 +642,7 @@ pub struct Content {
     pub stages: Vec<Stage>,
     pub unlocks: Vec<Unlock>,
     pub clocks: Vec<Clock>,
+    pub regions: Vec<Region>,
     pub finds: Vec<FindKind>,
     pub calls: Vec<CallKind>,
     /// What a player can put into the slots of a machine, by item.
@@ -609,6 +681,22 @@ impl Content {
     pub fn felled(&self, sort: &str) -> Option<(ItemId, u16)> {
         let logs = self.items.iter().enumerate().find_map(|(n, i)| i.felled.get(sort).map(|f| (ItemId(n as u16), *f)));
         logs.or_else(|| self.resources.iter().find_map(|r| r.felled.get(sort).map(|f| (r.item, *f))))
+    }
+
+    /// What hands get where `item` is, with what is in the bag.
+    pub fn by_hand(&self, item: ItemId, in_bag: impl Fn(ItemId) -> u32) -> ByHand {
+        let plain = ByHand { item, tool: None, pace_pct: 100, lacks: None };
+        let switched_on = self.balance.get("tools_needed").is_some_and(|n| *n > 0);
+        let Some(needs) = self.item(item).and_then(|i| i.by_tool).filter(|_| switched_on) else { return plain };
+        let tools = self.items.iter().enumerate().filter_map(|(n, i)| Some((ItemId(n as u16), i.tool?)));
+        let good = || tools.clone().filter(|(_, t)| t.kind == needs.kind && t.level >= needs.level);
+        match good().filter(|(i, _)| in_bag(*i) > 0).max_by_key(|(_, t)| (t.pace_pct, t.level)) {
+            Some((tool, t)) => ByHand { item, tool: Some(tool), pace_pct: t.pace_pct, lacks: None },
+            None => {
+                let lacks = good().min_by_key(|(_, t)| t.level).map(|(i, _)| i);
+                ByHand { item: needs.without, tool: None, pace_pct: 100, lacks }
+            }
+        }
     }
 
     pub fn trade(&self, trade: Trade) -> Option<&Knack> {
@@ -973,6 +1061,12 @@ pub struct Treatment {
     pub limbs: bool,
     /// For the whole body at once.
     pub all_parts: bool,
+    /// The bleeding it stops: 1 any but a heavy one, 2 every one.
+    pub stops: u8,
+    /// It holds a broken bone in place.
+    pub sets_bone: bool,
+    /// So many seconds no leg hurts.
+    pub numbs_s: u32,
 }
 
 /// A meal or a drink.

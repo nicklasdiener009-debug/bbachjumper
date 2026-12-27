@@ -9,17 +9,21 @@ mod trip;
 
 pub use command::{
     crest_of, Axis, BuildKind, Command, Deeds, GearCode, Look, Marked, Piece, PlayerCommand, QuarterTurn, RaidSide,
-    Refusal, ServerCommand, CRESTS, MARK_KINDS, MOST_MARKS, OWN_MAKER,
+    Refusal, ServerCommand, CRESTS, DEAL_ASKED, DEAL_OFF, DEAL_STRUCK, MARK_KINDS, MOST_DEALT, MOST_MARKS, OWN_MAKER,
 };
 /// The structure that holds a river back, see `PlayerCommand::Sluice`; its sluice is set in steps of so many
 /// percent.
 pub const MILL_DAM: &str = "mill_dam";
 pub const SLUICE_STEP: u8 = 5;
 
-pub use event::{Audience, DamSign, Event, HoundSign, RaiseSign, VeinSign};
+pub use event::{
+    ApprenticeDoes, ApprenticeSign, Audience, DamSign, Event, Help, HoundSign, RaiseSign, SignedOn, SpiderEnd,
+    VeinSign, APPRENTICE_STAND,
+};
 pub use ff_content::{Guild, Trade};
 pub use site::{
-    Barter, Deposit, Filter, PortRef, RouteStop, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, TILL_FULL,
+    Barter, Deposit, Filter, PortRef, RouteStop, Signal, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, MOST_INPUTS,
+    TILL_FULL,
 };
 pub use space::{Box3, Ground, Solids};
 
@@ -33,8 +37,14 @@ pub const LONGEST_NAME: usize = 24;
 pub const BASE_GUARDS: u32 = 3 << 30;
 /// From here up to `BASE_GUARDS` are the strays: clockwork guards that walk the home world at night.
 pub const STRAYS: u32 = 5 << 29;
+/// A clockwork spider is told of as a body with this number plus its own. They end where the guards of an expedition begin.
+pub const SPIDERS: u32 = 3 << 29;
+/// Grass burns in squares of this size.
+pub const BURN_MM: i32 = 8_000;
 /// Who struck or came, when it was a wild beast: this plus its kind (1 a boar, 3 a wolf).
 pub const BEASTS: u32 = 1 << 30;
+/// So many kinds of game there are, see `ff_animals::wild::KINDS`. A message with one more is refused as a whole.
+pub const GAME_KINDS: u8 = 10;
 
 /// On an expedition wagons are numbered from here on, 16 apart. The numbers after a wagon's own are its crates.
 pub const WAGONS: u32 = 1 << 20;
@@ -132,11 +142,15 @@ mod tests {
             (PlayerCommand::SetRecipe { entity: EntityId(1), recipe: Some(RecipeId(9)) }, &[5, 1, 1, 9]),
             (PlayerCommand::SetSwitch { entity: EntityId(1), on: false }, &[6, 1, 0]),
             (PlayerCommand::SetRank { entity: EntityId(1), rank: 2 }, &[49, 1, 2]),
+            (PlayerCommand::Wire { from: EntityId(1), to: EntityId(2), on: true }, &[107, 1, 2, 1]),
+            (PlayerCommand::SetSignal { entity: EntityId(1), signal: Signal::Neither {} }, &[108, 1, 7]),
             (PlayerCommand::Take { entity: EntityId(1), item: ItemId(2), amount: 3 }, &[7, 1, 2, 3]),
             (PlayerCommand::Put { entity: EntityId(1), item: ItemId(2), amount: 3 }, &[8, 1, 2, 3]),
             (PlayerCommand::Mine { deposit: DepositId(4) }, &[9, 4]),
             (PlayerCommand::Quench { fire: EntityId(5) }, &[85, 5]),
+            (PlayerCommand::Coax { animal: 300 }, &[111, 172, 2]),
             (PlayerCommand::Sluice { dam: EntityId(5), held: 75 }, &[95, 5, 75]),
+            (PlayerCommand::PickUpFind { at: Pos::new(1, -1, 2) }, &[109, 2, 1, 4]),
             (PlayerCommand::Raise { outline: EntityId(5) }, &[88, 5]),
             (PlayerCommand::Chop { at: Pos::new(1, 0, -1) }, &[83, 2, 0, 1]),
             (PlayerCommand::CraftByHand { recipe: RecipeId(4), times: 5 }, &[10, 4, 5]),
@@ -245,6 +259,9 @@ mod tests {
             ),
             (PlayerCommand::RobCart { cart: EntityId(7) }, &[51, 7]),
             (PlayerCommand::RobStore { store: EntityId(7) }, &[61, 7]),
+            (PlayerCommand::DigCellar { floor: EntityId(7) }, &[93, 7]),
+            (PlayerCommand::SteerSpider { on: true }, &[101, 1]),
+            (PlayerCommand::TakeSpider { spider: PlayerId(300) }, &[102, 172, 2]),
             (PlayerCommand::SetLook { look: crate::Look::of([1, 1, 3, 0, 0, 0, 0, 0]).unwrap() }, &[58, 1, 1, 3]),
             (PlayerCommand::CallHorse {}, &[77]),
             (PlayerCommand::Heel { hound: EntityId(300) }, &[100, 172, 2]),
@@ -252,18 +269,25 @@ mod tests {
                 PlayerCommand::Creep { right: Axis::new(-1), forward: Axis::new(127), turn: 300 },
                 &[90, 1, 254, 1, 172, 2],
             ),
+            (PlayerCommand::Muffle { machine: EntityId(300), on: true }, &[96, 172, 2, 1]),
+            (PlayerCommand::Teach { stand: EntityId(300), on: true }, &[97, 172, 2, 1]),
+            (PlayerCommand::Wind { stand: EntityId(300), spring: true }, &[98, 172, 2, 1]),
             (PlayerCommand::Pocket { item: ItemId(3), amount: 300, out: true }, &[81, 3, 172, 2, 1]),
             (PlayerCommand::DropItems { item: ItemId(3), amount: 300 }, &[82, 3, 172, 2]),
             (PlayerCommand::SplitStack { item: ItemId(3), stack: 300, amount: 2 }, &[103, 3, 172, 2, 2]),
             (PlayerCommand::ChooseTrades { first: Some(Trade::Porter {}), second: None }, &[56, 1, 1, 0]),
             (PlayerCommand::Eat { item: ItemId(300) }, &[57, 172, 2]),
             (PlayerCommand::Treat { item: ItemId(300), part: 6 }, &[60, 172, 2, 6]),
+            (PlayerCommand::TreatMate { mate: PlayerId(5) }, &[92, 5]),
             (PlayerCommand::ChooseGuild { guild: Guild::Alchemists {} }, &[46, 5]),
+            (PlayerCommand::DealOffer { with: PlayerId(300), goods: [(ItemId(3), 4)].into() }, &[104, 172, 2, 1, 3, 4]),
+            (PlayerCommand::DealAgree { with: PlayerId(5), seen: 300 }, &[105, 5, 172, 2]),
+            (PlayerCommand::DealEnd { with: PlayerId(5) }, &[106, 5]),
         ];
         golden(cases);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (94, 95), (100, 100), (103, 103)],
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 98), (100, 109), (111, 111)],
         );
         golden(vec![
             (
@@ -408,6 +432,25 @@ mod tests {
             (Event::RouteGone { route: entity, by }, &[43, 172, 2, 4]),
             (Event::WallStands { structure: entity }, &[44, 172, 2]),
             (Event::InSack { item: ItemId(3), amount: 4, room: 300 }, &[45, 3, 4, 172, 2]),
+            (Event::FloorTried { floor: entity, hollow: true }, &[113, 172, 2, 1]),
+            (Event::GuardRises { post: entity }, &[114, 172, 2]),
+            (Event::SignSeen { item: ItemId(3), amount: 4, on: SignedOn::Thing { entity } }, &[120, 3, 4, 1, 172, 2]),
+            (Event::SignSeen { item: ItemId(3), amount: 1, on: SignedOn::Worn { player: by } }, &[120, 3, 1, 3, 4]),
+            (Event::SignBack { item: ItemId(3), amount: 4 }, &[121, 3, 4]),
+            (Event::SignSold { item: ItemId(3), amount: 4, by }, &[124, 3, 4, 4]),
+            (
+                Event::SpiderStopped {
+                    spider: PlayerId(1),
+                    team: TeamId(2),
+                    pos: Pos::new(1, -1, 0),
+                    why: SpiderEnd::Caught { by: PlayerId(3) },
+                },
+                &[122, 1, 2, 2, 1, 0, 1, 3],
+            ),
+            (
+                Event::SpiderApart { by: PlayerId(3), team: TeamId(2), learned: Some(ff_content::UnlockId(4)) },
+                &[123, 3, 2, 1, 4],
+            ),
             (Event::Struck { by, who, part: 6, damage: 300, pos }, &[50, 4, 5, 6, 172, 2, 2, 1, 4]),
             (Event::Blocked { by, who, parry: true, pos }, &[51, 4, 5, 1, 2, 1, 4]),
             (Event::Clashed { by, pos }, &[52, 4, 2, 1, 4]),
@@ -428,6 +471,7 @@ mod tests {
                 Event::Hound { entity, sign: HoundSign::Took { item: ItemId(5), amount: 200 } },
                 &[119, 172, 2, 2, 5, 200, 1],
             ),
+            (Event::Deal { with: by, sign: crate::DEAL_STRUCK }, &[129, 4, 1]),
             (Event::WagonsSetOut {}, &[105]),
             (
                 Event::WhileAway { minutes: 4, made: vec![(ItemId(5), 6)], lost: vec![], walls: 2, pins: 1 },
@@ -441,13 +485,22 @@ mod tests {
             (Event::FloodRises { part: 1, seconds: 60 }, &[109, 1, 60]),
             (Event::Vein { entity, sign: VeinSign::Rings { metres: 7 } }, &[104, 172, 2, 5, 7]),
             (Event::Dam { dam: entity, owner: TeamId(3), sign: DamSign::Drier { lost: 30 } }, &[115, 172, 2, 3, 4, 30]),
+            (
+                Event::Apprentice { stand: entity, sign: ApprenticeSign::Learned { legs: 300 } },
+                &[117, 172, 2, 1, 172, 2],
+            ),
             (Event::Danger { level: 2, hunted: true }, &[87, 2, 1]),
             (Event::Ranked { branch: 1, rank: 2 }, &[101, 1, 2]),
             (
                 Event::SkillUsed { by: PlayerId(1), skill: 2, pos: Pos::new(1, 0, -1), rest: 3 },
                 &[107, 1, 2, 2, 0, 1, 3],
             ),
+            (Event::Heard { level: 2, metres: 600 }, &[116, 2, 216, 4]),
             (Event::Felled { by, pos: Pos::new(1, 0, -1), turn: 64 }, &[103, 4, 2, 0, 1, 64]),
+            (
+                Event::Falls { pos: Pos::new(1, 0, -1), to: Pos::new(2, 0, 1), rocks: true, seconds: 20 },
+                &[130, 2, 0, 1, 4, 0, 2, 1, 20],
+            ),
             (Event::FindForetold { kind: 1, pos: Pos::new(1, -1, 2) }, &[64, 1, 2, 1, 4]),
             (Event::FindFell { kind: 1, pos: Pos::new(1, -1, 2) }, &[65, 1, 2, 1, 4]),
             (Event::FindOpened { kind: 1, pos: Pos::new(1, -1, 2), team: TeamId(3) }, &[66, 1, 2, 1, 4, 3]),
@@ -456,17 +509,27 @@ mod tests {
             (Event::GuildChosen { player: who, guild: Guild::Smiths {} }, &[63, 5, 1]),
             (Event::Treating { item: ItemId(3), part: 6, until: 300 }, &[84, 3, 6, 172, 2]),
             (Event::Treated { item: ItemId(3), part: 6 }, &[85, 3, 6]),
+            (
+                Event::TreatingMate { by, mate: who, item: ItemId(3), part: 6, until: 300, worked: false },
+                &[112, 4, 5, 3, 6, 172, 2, 0],
+            ),
+            (
+                Event::Raised { entity, pos, sign: RaiseSign::Heaved { left: 2, help: Help::Mate {} } },
+                &[108, 172, 2, 2, 1, 4, 5, 2, 4],
+            ),
             (Event::CallForetold { kind: 1, pos: Pos::new(1, -1, 2) }, &[80, 1, 2, 1, 4]),
             (Event::CallBegan { kind: 1, pos: Pos::new(1, -1, 2) }, &[81, 1, 2, 1, 4]),
             (Event::CallAnswered { kind: 1, team: TeamId(3) }, &[82, 1, 3]),
             (Event::CallOver { kind: 1 }, &[83, 1]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (115, 115), (119, 119), (126, 128)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 117), (119, 124), (126, 132)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);
-        tags::<RaiseSign>(4);
+        tags::<RaiseSign>(5);
+        tags::<Help>(5);
         tags::<HoundSign>(4);
+        tags::<SignedOn>(3);
         golden(vec![
             (Audience::Player { player: by }, &[1, 4]),
             (Audience::Team { team: TeamId(200) }, &[2, 200, 1]),
@@ -511,10 +574,16 @@ mod tests {
             (SiteChange::SetRecipe { entity, recipe: None }, &[6, 172, 2, 0]),
             (SiteChange::SetSwitch { entity, on: true }, &[7, 172, 2, 1]),
             (SiteChange::SetRank { entity, rank: 2 }, &[22, 172, 2, 2]),
+            (SiteChange::Wire { from: EntityId(1), to: entity, on: false }, &[33, 1, 172, 2, 0]),
+            (
+                SiteChange::SetSignal { entity, signal: Signal::Carries { item: Some(ItemId(2)) } },
+                &[34, 172, 2, 3, 1, 2],
+            ),
             (SiteChange::Take { entity, item: ItemId(2), amount: 3 }, &[8, 172, 2, 2, 3]),
             (SiteChange::Put { entity, item: ItemId(2), amount: 3 }, &[9, 172, 2, 2, 3]),
             (SiteChange::Beside { entity, others: vec![EntityId(1), EntityId(2)] }, &[29, 172, 2, 2, 1, 2]),
             (SiteChange::Arrange { entity, order: vec![ItemId(2)] }, &[30, 172, 2, 1, 2]),
+            (SiteChange::Muffle { entity, on: true }, &[32, 172, 2, 1]),
             (SiteChange::Pour { entity, item: ItemId(2), litres: 3, out: true }, &[28, 172, 2, 2, 3, 1]),
             (
                 SiteChange::AddPipe {
@@ -528,6 +597,7 @@ mod tests {
             ),
             (SiteChange::SetSpeed { entity, speed: 250 }, &[11, 172, 2, 250, 1]),
             (SiteChange::ResetPin { entity }, &[12, 172, 2]),
+            (SiteChange::BreakPin { entity }, &[35, 172, 2]),
             (SiteChange::Online { team: TeamId(3), online: true }, &[13, 3, 1]),
             (
                 SiteChange::SetFilter {
@@ -563,8 +633,9 @@ mod tests {
                 &[21, 172, 2, 4, 5, 0, 1, 6, 7, 8, 9],
             ),
         ]);
-        tags_with::<SiteChange>(23, &[(28, 31)]);
+        tags_with::<SiteChange>(23, &[(28, 35)]);
         tags::<Filter>(6);
+        tags::<Signal>(7);
     }
 
     /// What the server says about raids, and for what clients hear of them.

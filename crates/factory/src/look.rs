@@ -180,6 +180,7 @@ impl MachineLook<'_> {
                 each(Store { port: NO_PORT, item: t.item, amount: t.have, most: t.litres });
             }
             What::Nothing | What::Tank(_) | What::Tower(_) | What::Clutch(_) | What::Pump(_) => {}
+            What::Lever | What::Watcher(_) | What::Gate(_) => {}
         }
     }
 }
@@ -257,8 +258,11 @@ impl Site {
                 let about = p.item.filter(|_| state == State::OutputFull);
                 MachineLook { state, about, ..look }
             }
-            What::Clutch(_) if !node.on => MachineLook { state: State::SwitchedOff, ..look },
+            What::Clutch(_) | What::Lever | What::Watcher(_) | What::Gate(_) if !node.on => {
+                MachineLook { state: State::SwitchedOff, ..look }
+            }
             What::Store(_) | What::Tank(_) | What::Junction(_) | What::Nothing | What::Clutch(_) => look,
+            What::Lever | What::Watcher(_) | What::Gate(_) => look,
         }
     }
 
@@ -300,8 +304,10 @@ impl Site {
 
     /// `State::Runs` or `Slowed`, without looking at anything else.
     pub(crate) fn is_at_work(&self, entity: EntityId) -> bool {
-        let Ok(n) = self.node(entity) else { return false };
-        let node = &self.nodes[n];
+        self.node(entity).is_ok_and(|n| self.works_now(&self.nodes[n]))
+    }
+
+    pub(crate) fn works_now(&self, node: &Node) -> bool {
         let What::Works(w) = &node.what else { return false };
         let power_pct = match node.net {
             _ if w.watts == 0 => 100,
@@ -309,6 +315,42 @@ impl Site {
             k => self.nets[k].pct,
         };
         matches!(state_of(w, node, power_pct, self.pin(node).broken), State::Runs | State::Slowed)
+    }
+
+    /// Every machine that is at work and heard, and how loud it is in hundredths.
+    pub(crate) fn each_noise(&self, content: &Content, mut each: impl FnMut(EntityId, u64)) {
+        for n in 0..self.nodes.len() {
+            let node = &self.nodes[n];
+            let at_work = match &node.what {
+                What::Works(w) => {
+                    let power_pct = match node.net {
+                        _ if w.watts == 0 => 100,
+                        NONE => 0,
+                        k => self.nets[k].pct,
+                    };
+                    matches!(state_of(w, node, power_pct, self.pin(node).broken), State::Runs | State::Slowed)
+                }
+                // A wheel turns with whatever hangs on it, and an engine that burns is heard.
+                What::Engine(e) => node.on && e.watts > 0 && node.net != NONE && (e.free || e.burning.is_some()),
+                _ => false,
+            };
+            let Kind::Machine(id) = node.kind else { continue };
+            let loud = if at_work { content.noise_of(id, node.muffled) } else { 0 };
+            if loud > 0 {
+                each(node.entity, loud);
+            }
+        }
+    }
+
+    pub(crate) fn noise(&self, content: &Content) -> (u64, Option<EntityId>) {
+        let (mut sum, mut loudest) = (0u64, None::<(u64, EntityId)>);
+        self.each_noise(content, |entity, loud| {
+            sum = sum.saturating_add(loud);
+            if loudest.is_none_or(|(most, first)| (loud, first) > (most, entity)) {
+                loudest = Some((loud, entity));
+            }
+        });
+        (sum, loudest.map(|l| l.1))
     }
 
     pub(crate) fn glimpse<'a>(&'a self, content: &'a Content, entity: EntityId) -> Option<MachineLook<'a>> {
@@ -360,6 +402,7 @@ impl Site {
             tier: node.grade.tier,
             guild: node.guild,
             aid: node.aid,
+            muffled: node.muffled,
             tiers: machine.map_or(0, |m| m.tiers.len().min(255) as u8),
             key_part: machine.and_then(|m| node.grade.key_part(m)),
             part_missing: machine.is_some_and(|m| node.grade.is_missing(m)),

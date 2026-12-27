@@ -131,6 +131,12 @@ team has its booms.
 
 **2026-12-26, caves to explore.** The small mound at each cave on the planning map is now a hill of great rocks with passages, a chamber, side nooks with things to pick up, two chests and a richer one at the far end (`deepcave` in `content/source/caches.json`: silver, gold ore, garnets). There are twenty, from two plans and their mirror images (`world/caves.py`). The land has one height at a place, so a cave stands on level ground and its hill is built round it: no new rule in the simulation, no change to the map pack or to saves, no new engine code. Rock is a box of the kind `crag`, which `FFBlocks` already draws as one of the land's rocks; a plain stone box inside each closes the gaps between them, and a floor slab just under the ground keeps plants out. Roads stay 34 m away and trees 28 m. Rejected: holes in the land's surface, which would need a rule in `crates/terrain` and `FFLand` and a new map pack. Not seen in Unreal yet: how dark it is inside and what the many rocks cost are unmeasured.
 
+**2026-12-26, noisy factories.** Every machine has a loudness in the data, worked out from its power with a few set by hand.
+The working machines of a site add up, and the factory is heard 14 m times the root of that, at most 1200 m. Wool and grease
+muffle a machine to a quarter of the noise at four fifths of the speed, so it is loud and fast or hidden. Noise draws more
+strays at night, puts a team earlier in the raid matching among equals, shows raiders the way to the loudest site, and lets
+neighbours hear a direction and a strength, never a place. In a ring of raids every team still raids once and is raided once.
+
 **2026-12-26, laying things down at home.** Dropped goods lie in the team's parcels, which raiders cannot take. So that this is no safe store, a drop is refused when all the team's parcels together would hold more stacks than one bag has slots, and from signing up for a raid hour on. Parcels that a full bag leaves behind are made as before.
 
 **2026-12-26, mountains are cut by water.** The rim was one smooth rise with noise on it: from the first yard a grey
@@ -237,3 +243,39 @@ and 22 m that lean each a little their own way, like a chisel's work, instead of
 up to 170 m high like tables and now lies among the mountains. The stone is grey with little banding, and snow lies in
 closed fields by the lie of the whole slope (ground kind snow above about 262 m), no longer on each ledge by itself.
 Not taken: more noise, and rock models set on the slopes.
+
+**2026-12-26, a country favours its own craft.** Every spot of the map belongs to a country: its home land, or in the wild the nearest one (`Land::country_of`, grown once when the map is read, the same way the ground's colours are). Each country makes a few machines 10% faster (`favours` in `content/source/regions.json`), and a windmill gives 25% more force from 200 m up (`high`). Both reach the factory as `Aid`, as the guild clocks do, so saves and messages stay as they are. Only what works by itself can be favoured, no storage and no engine but wheels and sails. Small on purpose: a reason to build a second site out there, not a must for whoever starts elsewhere.
+
+**2026-12-26, a marsh holds feet.** On marsh ground walking goes at 75%, running at 65% and horses, carts and wagons at half (`Ground::soft`, the same code on server and client). Boards, floors and roads carry, hopping does not help, and water slows by whichever is more. Inside the ring where a team begins the ground is drained, because one of the five starts lies in the marsh and would be slower from its first minute. The HUD says why once, on the first steps. Left out of the first plan: that machines need a floor there, a rule that would only annoy.
+
+**2026-12-26, goods that ripen in one country.** The Weathering Yard needs no force, but each of its six goods comes out
+right in one country only (`region` on the recipe) or only from 200 m up (`from_m`); elsewhere the server refuses the
+recipe and the machine's page says where it works. Each good replaces a plain material in one recipe that gives more for
+less, and works everywhere, so a team can do without all of them and has a reason to trade for the other countries'.
+The content check proves both: nothing the game needs may come from a country alone. Teams of two get a few more goods
+from the villages (72 instead of 70 a hundred goals), because one charter more had made playing alone the quicker way.
+What lies in the yard's beds is a state of its model named after the recipe. For models with states `make.py` and `far.py`
+no longer let the parts of one state shade, hide or paint those of another.
+
+2026-12-26, what comes down in bad weather. The Greatwood and the Iron Hills each have a danger of their own that a team
+can plan for. In hard wind old trees fall in the Greatwood, five seconds after they creak; a roof keeps whoever is under
+it safe. In heavy rain rocks come down fixed chutes of the Iron Hills, twenty seconds after the first pebbles; a wall
+as strong as masonry holds them. Both take a part of a life (25 and 35 of a hundred) and break the safety pin of the
+machines they hit; they destroy nothing and leave a team that is away alone. The chutes follow from the shape of the
+land, and what falls when follows from the time, so nothing is saved and every player's picture shows the same rocks.
+Most roads lie beside the chutes: the short way over the hills is the one that costs something in the rain.
+
+**2026-12-27, grass fire.** In a dry summer the grass of the Dyers' Meadow burns: a Fire Stack or an ember spell
+sets it alight, and it runs with the wind, slower to the sides, never against it. Whatever is built on the ground, a
+road, water or rain stops it, so a strip of floor is a firebreak. It hurts who stands in it (outside raids only the
+team that lit it, as with weapons), breaks safety pins and blinds mirror towers, but destroys nothing, and goes onto the land of another team only while that is raided. It works
+in squares of 8 m, which are cheap to save and to send, and at most 48 burn for one fire; the picture hides the
+squares with flames that reach over the edges and soot with a ragged border. The grass is back after twenty minutes.
+
+**2026-12-27, lost flock and wild horses.** Six sheep per building site graze in Stonevale, and five wild horses in the
+Dyers' Meadow. Both flee, unless somebody creeps up with fodder in the bag and no weapon in hand; the use key offers
+the fodder. The whole flock then follows whoever fed it last, so another team can lure it away, and gives wool beside
+a Stock Pen of the leader's team before it walks home for two hours. A horse becomes a mount of the team, with one
+trait a little better than a bought one, and counts towards its limit; it takes the unlocked saddle, and another comes
+after three hours. Only sheep that are led are walked step by step. One that is left where no way leads home is back
+there after five minutes. They keep to the same places by day and night.

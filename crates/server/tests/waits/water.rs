@@ -100,3 +100,57 @@ fn a_deadly_fall_ends_at_the_start() {
     assert!(pos.within(start, 3000), "{pos:?} {start:?}");
     assert!(s.server().game().world.fights().hurt(id).is_none());
 }
+
+/// A fall of 10 m breaks Bo's leg. His own client and the server agree on how he limps, a splint lets him run again,
+/// and Ada, who watches, is well and hears nothing of her friend's wounds.
+#[test]
+fn a_broken_leg_limps_on_both_screens_until_it_is_set() {
+    use ff_protocol::wound::{BROKEN, LIMPS, SPLINTED};
+    let mut content = easy_content();
+    // nothing heals by itself while this goes on
+    content.balance.insert("fight_heal_after_s".into(), 3600);
+    let map = land(&content);
+    let mut s = Stage::on("limps", FAST, content, map);
+    let (ada, bo) = (s.join("Ada", 0), s.join("Bo", 0));
+    s.conjure(bo, &["splint"]);
+    let id = s.players[bo].client.player().unwrap();
+    let real = |s: &Stage| s.server().game().world.players().get(id).unwrap().pos;
+    let leg = |s: &Stage, who: usize| s.players[who].client.health().wounds[6];
+    let start = real(&s);
+    s.players[bo].client.send(north(32_768));
+    s.until(20, "a broken leg", |s| leg(s, bo) & BROKEN > 0);
+    assert!(real(&s).y < start.y - 8000);
+    assert_eq!(leg(&s, bo), BROKEN | LIMPS);
+
+    // He holds the key to run for 100 steps, from rest to rest. His own eyes never jump, neither back nor ahead, and
+    // end where the server has him.
+    let far = |s: &mut Stage| {
+        let feet = |s: &Stage| s.players[bo].client.me().feet[2];
+        s.players[bo].client.send(walk(0, 0));
+        s.run(60);
+        let from = feet(s);
+        s.players[bo].client.send(north(32_768));
+        for _ in 0..100 {
+            let before = feet(s);
+            s.run(1);
+            assert!((-1.0..130.0).contains(&(before - feet(s))), "a jump from {before} to {}", feet(s));
+        }
+        s.players[bo].client.send(walk(0, 0));
+        s.run(60);
+        // the line runs in real time, and a busy machine may need longer
+        s.until(20, "the server to agree", |s| (feet(s) - f64::from(real(s).z)).abs() < 1.0);
+        from - feet(s)
+    };
+    // 60% of walking, 4 m a second
+    let limps = far(&mut s);
+    assert!((3900.0..4100.0).contains(&limps), "{limps}");
+
+    let item = s.content.find_item("splint").unwrap();
+    s.act(bo, PlayerCommand::Treat { item, part: 6 });
+    s.until(20, "a splint", |s| leg(s, bo) == SPLINTED | LIMPS);
+    // 85% of running, 7 m a second
+    let runs = far(&mut s);
+    assert!((9750.0..10_100.0).contains(&runs), "{runs}");
+    let well = s.players[ada].client.health();
+    assert_eq!((well.life, well.wounds), (100, [0; 7]));
+}

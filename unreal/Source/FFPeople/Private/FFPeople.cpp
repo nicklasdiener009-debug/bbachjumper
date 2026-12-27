@@ -38,6 +38,9 @@ namespace
 	constexpr float WagonDeck = 0.9f;
 	/// Villagers are numbered from here on, above any player and below the guards. Nearer than this a place is peopled.
 	constexpr uint32 Villagers = 0x40000000u;
+	/// The clockwork apprentices, by their stands, below them (`FF_APPRENTICES`). They are smaller than a grown worker.
+	constexpr double ApprenticeTall = 0.9;
+	bool IsApprentice(uint32 Player) { return Player >= FF_APPRENTICES && Player < Villagers; }
 	constexpr double Peopled = 90.0; // metres
 
 	template <class T> T* Asset(const TCHAR* Name)
@@ -158,6 +161,12 @@ bool AFFPeople::Load()
 	}
 	check(VillageBodies.Num() == int32(FFVillage::Face::Many));
 	check(Folk.Num() == int32(FFVillage::Folk::Many));
+	Apprentice = Asset<USkeletalMesh>(TEXT("SK_player_apprentice"));
+	if (Apprentice && !New->ApprenticeSuit.Load(New->Moves, *Apprentice))
+	{
+		UE_LOG(LogFFPeople, Warning, TEXT("No apprentices' body: SK_player_apprentice has other bones than motion.bin"));
+		Apprentice = nullptr;
+	}
 	Guard = Asset<USkeletalMesh>(TEXT("SK_guard"));
 	if (Guard && !New->GuardSuit.Load(New->Moves, *Guard))
 	{
@@ -648,6 +657,8 @@ UStaticMesh* AFFPeople::InHand(const UFFLinkSubsystem& Link, int32 Item)
 	char Name[64] = {};
 	Link.Library().name(Link.Client(), FF_ITEM, Item, Name, sizeof(Name));
 	UStaticMesh* Mesh = Name[0] ? Asset<UStaticMesh>(UTF8_TO_TCHAR(Name)) : nullptr;
+	// Tools of the hands have a model of their own for it: the other one lies on belts.
+	Mesh = Mesh || !Name[0] ? Mesh : Asset<UStaticMesh>(*FString::Printf(TEXT("tool_%s"), UTF8_TO_TCHAR(Name)));
 	Held.Add(Item, Mesh);
 	return Mesh;
 }
@@ -677,7 +688,7 @@ void AFFPeople::Learn(const UFFLinkSubsystem& Link)
 		{
 			In->Skiffs.Add(Is.id);
 		}
-		if (Is.list == FF_TRANSPORT && Is.sort == FF_STEAM_WAGON)
+		if (Is.list == FF_TRANSPORT && (Is.sort == FF_STEAM_WAGON || Is.sort == FF_AIRSHIP))
 		{
 			In->Wagons.Add(Is.id);
 		}
@@ -985,12 +996,12 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			{
 				One.Wears = FFVillage::ClothesOf((Is.player - Villagers) / 32 + 1, (Is.player - Villagers) % 32);
 			}
-			One.Tall = One.Wears ? One.Wears->Tall : 1.0;
-			One.Wide = One.Wears ? One.Tall * One.Wears->Wide : 1.0;
+			One.Tall = One.Wears ? One.Wears->Tall : IsApprentice(Is.player) ? ApprenticeTall : 1.0;
+			One.Wide = One.Wears ? One.Tall * One.Wears->Wide : One.Tall;
 			Bodies[One.Body]->SetWorldScale3D(FVector(One.Wide, One.Wide, One.Tall));
 		}
 		USkeletalMeshComponent* Body = Bodies[One.Body];
-		if (!One.Wears && Is.player < Villagers)
+		if (!One.Wears && Is.player < FF_APPRENTICES)
 		{
 			// Slim or broad, as chosen. In a fight as wide as all others: the rules say where the weapon is.
 			const double Built = Sword ? 1.0 : FFLook::Wide[FMath::Min(FFLook::Of(Is.look).Build, FFLook::Builds - 1)];
@@ -1005,6 +1016,8 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 
 		// The guards of a ruin are numbered from 2^31 on. They are machines and look it.
 		const bool bGuard = Guard && Is.player >= 0x80000000u;
+		const bool bApprentice = Apprentice && IsApprentice(Is.player);
+		const bool bMachine = bGuard || bApprentice;
 		int32 Level = 0;
 		for (const double Step : SimplerFrom)
 		{
@@ -1012,7 +1025,7 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			Level += Away > Step * (One.Level > Level ? 0.92 : 1.0);
 		}
 		Level = FMath::Min(Level, Meshes.Num() - 1);
-		USkeletalMesh* Looks = bGuard ? Guard.Get() : Meshes[Level].Get();
+		USkeletalMesh* Looks = bGuard ? Guard.Get() : bApprentice ? Apprentice.Get() : Meshes[Level].Get();
 		if (Level != One.Level && Body->GetSkeletalMeshAsset() != Looks)
 		{
 			Body->SetSkeletalMeshAsset(Looks);
@@ -1150,10 +1163,10 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		Body->SetWorldLocationAndRotation(Where, Leans * Stands);
 		if (UFFPersonBody* Drawn = Cast<UFFPersonBody>(Body->GetAnimInstance()))
 		{
-			(bGuard ? In->GuardSuit : In->Suits[Level]).Fill(Shows.Bones, Drawn->Bones);
+			(bGuard ? In->GuardSuit : bApprentice ? In->ApprenticeSuit : In->Suits[Level]).Fill(Shows.Bones, Drawn->Bones);
 		}
 		{
-			const ArmWork Wields = Away < 6000.0 && !One.Wears && !bGuard ? ArmOf(Is) : ArmWork{};
+			const ArmWork Wields = Away < 6000.0 && !One.Wears && !bMachine ? ArmOf(Is) : ArmWork{};
 			const int32 Chest = Wields.Tool != ArmTool::None ? In->Moves.Find("spine_03") : -1;
 			DrawToolArm(Link, One.ToolArm, Wields, Chest >= 0 ? Shows.Bones[Chest] * In->Moves.Rest[Chest].Back() : FFPerson::Place{}, Body->GetComponentTransform(), Body, Time);
 		}
@@ -1176,12 +1189,12 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			Tool->SetRelativeTransform(FFPersonSpace::To(One.Fights >= 0 ? In->Moves.Wielded(Shows.Bones) : One.bInBoth ? In->Moves.HeldInBoth(Shows.Bones) : In->Moves.Held(Shows.Bones)));
 		}
 		const FFPerson::Fighting Wears = Sword ? FFPerson::Held(*Sword) : FFPerson::Fighting();
-		// A guard wears nothing: no team's cloth, and its armour is its body.
+		// A guard or an apprentice wears nothing: no team's cloth, and its armour is its body.
 		if (One.Wears)
 		{
 			DressVillager(One, Is);
 		}
-		else if (!bGuard)
+		else if (!bMachine)
 		{
 			if (Sword && Away < SimplerFrom[1])
 			{

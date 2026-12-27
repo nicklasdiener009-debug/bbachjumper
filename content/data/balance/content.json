@@ -13,7 +13,7 @@
   {"id": "village_goods_start_1", "value": 5, "unit": "goods", "min": 0, "max": 20, "note": "So many goods the villages make for a team of this size from the start, so that few players need not plan every line."},
   {"id": "village_goods_pct_1", "value": 140, "unit": "percent", "min": 0, "max": 300, "note": "And so many more with every 100 milestones and great deliveries."},
   {"id": "village_goods_start_2", "value": 2, "unit": "goods", "min": 0, "max": 20, "note": "So many goods the villages make for a team of this size from the start, so that few players need not plan every line."},
-  {"id": "village_goods_pct_2", "value": 70, "unit": "percent", "min": 0, "max": 300, "note": "And so many more with every 100 milestones and great deliveries."},
+  {"id": "village_goods_pct_2", "value": 72, "unit": "percent", "min": 0, "max": 300, "note": "And so many more with every 100 milestones and great deliveries."},
   {"id": "village_goods_start_3", "value": 1, "unit": "goods", "min": 0, "max": 20, "note": "So many goods the villages make for a team of this size from the start, so that few players need not plan every line."},
   {"id": "village_goods_pct_3", "value": 25, "unit": "percent", "min": 0, "max": 300, "note": "And so many more with every 100 milestones and great deliveries."},
   {"id": "village_goods_start_4", "value": 0, "unit": "goods", "min": 0, "max": 20, "note": "So many goods the villages make for a team of this size from the start, so that few players need not plan every line."},

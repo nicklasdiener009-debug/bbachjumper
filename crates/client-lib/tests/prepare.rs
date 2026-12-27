@@ -23,6 +23,7 @@ impl Film {
     fn picture(&mut self) {
         let (from, to) = (self.now, self.now + 1.0 / 30.0);
         let (mut right, mut forward, mut sprint) = (0.0, 0.0, false);
+        let (mut jump, mut crouch) = (false, false);
         for deed in &self.deeds {
             let get = |f: &str| deed[f].as_f64().unwrap_or(0.0);
             let (at, long) = (get("at"), get("for"));
@@ -32,13 +33,19 @@ impl Film {
             right += get("right");
             forward += get("forward");
             sprint |= deed["sprint"] == true;
+            jump |= deed["jump"] == true;
+            crouch |= deed["crouch"] == true;
             let part = soft((to - at) / long) - soft((from - at) / long);
             self.yaw += get("turn") * part;
             self.pitch += get("up") * part;
         }
         let axis = |x: f64| Axis::new((x.clamp(-1.0, 1.0) * 127.0).round() as i8);
         let turn = (self.yaw.rem_euclid(360.0) / 360.0 * 65536.0) as u16;
-        self.client.send(PlayerCommand::Move { right: axis(right), forward: axis(forward), turn, jump: false, sprint });
+        let (right, forward) = (axis(right), axis(forward));
+        self.client.send(match crouch {
+            true => PlayerCommand::Creep { right, forward, turn },
+            false => PlayerCommand::Move { right, forward, turn, jump, sprint },
+        });
         self.client.update(33_333);
         self.now = to;
     }
@@ -242,4 +249,34 @@ fn the_film_of_building_snaps_together() {
     assert_eq!(places[1..3], [4000, 8000].map(|east| first.plus(ff_base::Pos::new(east, 0, 0))), "{places:?}");
     assert!(places[3..5].iter().all(|p| p.y == first.y + 1000 && p.z == first.z + 2000), "{places:?}");
     assert_eq!((places[5].y, places[5].z), (first.y, first.z - 4000), "{places:?}");
+}
+
+#[test]
+fn the_film_of_the_airship_stands_it_there_fuelled() {
+    const AIRSHIP: &str = include_str!("../../../unreal/Data/airship.json");
+    let mut client = game();
+    ff_game::prepare(&mut client, AIRSHIP).unwrap();
+    let file: Value = serde_json::from_str(AIRSHIP).unwrap();
+    let deeds = file["do"].as_array().unwrap().clone();
+    let mut film = Film { client, deeds: deeds.clone(), now: 0.0, yaw: 0.0, pitch: 0.0 };
+    let ground = film.client.me().feet[1];
+    let (mut ridden, mut highest, mut got_off) = (false, 0.0f64, false);
+    while film.now < file["seconds"].as_f64().unwrap() {
+        let before = film.now;
+        film.picture();
+        let me = film.client.me();
+        if deeds.iter().any(|d| d["press"] == "use" && (before..film.now).contains(&d["at"].as_f64().unwrap())) {
+            let (yaw, pitch) = (film.yaw.to_radians(), film.pitch.to_radians());
+            let way = [yaw.sin() * pitch.cos(), pitch.sin(), yaw.cos() * pitch.cos()];
+            let eye = [me.feet[0], me.feet[1] + if ridden { 2560.0 } else { 1660.0 }, me.feet[2]];
+            let fingers = Fingers { held: key::USE, pressed: key::USE, raise: 0 };
+            film.client.handle(eye, way, Some(fingers), 0.0);
+        }
+        let riding = film.client.me().riding.is_some();
+        got_off |= ridden && !riding;
+        ridden |= riding;
+        highest = highest.max(me.feet[1] - ground);
+    }
+    assert!(ridden && got_off, "ridden {ridden}, got off {got_off}, highest {highest}");
+    assert!(highest > 8_000.0, "{highest}");
 }

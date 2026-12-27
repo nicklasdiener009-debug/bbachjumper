@@ -36,6 +36,8 @@ const IN_VIEW: u16 = 12_700;
 /// So far a stray that hasn't noticed anybody pushes the stick: it wanders.
 const WANDERS: i8 = 60;
 const EYES_MM: i32 = 1600;
+/// Nearer to a noise than this one that wanders is after people again.
+const CLOSE_NOISE_MM: u64 = 15_000;
 /// What keeps strays away, by its light.
 const LIGHTS: [&str; 2] = ["lamp_post", "brazier"];
 
@@ -142,7 +144,10 @@ impl World {
         for p in prey {
             let strays = self.stray_guards().filter(|(_, at, _)| flat(*at, p.pos) <= LOST_MM).count();
             let near = strays + self.wolves_near(p.pos);
-            if near >= most || !draw(p.id, self.seed ^ second).is_multiple_of(every) {
+            // Where a loud factory is in hearing, more come, and sooner.
+            let more = self.noise_draws(p.pos).0.min(self.number("stray_more_for_noise", 2) as usize);
+            let every = (every / (1 + more as u64)).max(1);
+            if near >= most + more || !draw(p.id, self.seed ^ second).is_multiple_of(every) {
                 continue;
             }
             let places = (0..TRIES).map(|n| draw(p.id, self.seed ^ (second << 8 | 0x80 | n)));
@@ -243,6 +248,15 @@ impl World {
         if let Some(lamp) = self.light_at(pos, light) {
             let wish = Wish { turn: towards(lamp, pos), forward: Axis::new(127), ..still };
             return self.fights.wish_for(id, wish);
+        }
+        // One that has noticed nobody goes towards the noise, if it hears any. It stops short of light.
+        let noise = self.noise_draws(pos).1.filter(|at| !near && away > notice && flat(pos, *at) > CLOSE_NOISE_MM);
+        if let Some(at) = noise {
+            let turn = towards(pos, at);
+            let step = |n: i32| (i64::from(n) * 1200 / i64::from(cos(0))) as i32;
+            let next = pos.plus(Pos::new(step(sin(turn)), 0, step(cos(turn))));
+            let forward = if self.light_at(next, light).is_some() { 0 } else { WANDERS };
+            return self.fights.wish_for(id, Wish { turn, forward: Axis::new(forward), ..still });
         }
         let (turn, walks) = if near || self.walks_straight(pos, goal) {
             (towards(pos, goal), away > CLOSE_MM)

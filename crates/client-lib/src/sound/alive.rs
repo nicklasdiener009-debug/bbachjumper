@@ -11,11 +11,27 @@ use std::collections::BTreeMap;
 /// Percent of life below which the own heart is heard.
 /// The hounds of a kennel, as the server counts the kinds of animals.
 const HOUND: u8 = 4;
+const GOOSE: u8 = 5;
+const GOAT: u8 = 6;
+const STAG: u8 = 7;
+const SHEEP: u8 = 8;
+const HORSE: u8 = 9;
 const WOLF: u8 = 3;
 /// By kind: deer, boar, hare, wolf, hound. A wolf that runs off yelps.
-const SCARED: [&str; 5] = ["deer_snort", "boar_squeal", "scurry", "hound_yelp", "hound_yelp"];
+const SCARED: [&str; 10] = [
+    "deer_snort",
+    "boar_squeal",
+    "scurry",
+    "hound_yelp",
+    "hound_yelp",
+    "wings",
+    "goat_bleat",
+    "deer_snort",
+    "sheep_bleat",
+    "horse_snorts",
+];
 /// How loud their steps and falls are, by kind.
-const HEAVY: [f32; 5] = [1.0, 1.0, 0.4, 0.7, 0.6];
+const HEAVY: [f32; 10] = [1.0, 1.0, 0.4, 0.7, 0.6, 0.2, 0.7, 1.0, 0.6, 1.3];
 const WEAK: u8 = 35;
 /// Seconds between two rummages of somebody who searches an old machine.
 const RUMMAGE_EVERY: f64 = 1.1;
@@ -50,6 +66,8 @@ pub(super) struct Alive {
     /// When the heart beats next, and when somebody rummages on.
     beat: f64,
     rummage: f64,
+    /// When the burning grass is heard next.
+    flames: f64,
     game: BTreeMap<u16, Game>,
     /// Where arrows ended just now.
     ends: Vec<(f64, Place)>,
@@ -124,6 +142,7 @@ impl Listening {
         self.game(client);
         self.clocks(client);
         self.thunder(client);
+        self.grass(client);
         self.words(client);
         self.reaching(client);
         self.clapping(client);
@@ -137,6 +156,21 @@ impl Listening {
         if client.searching().is_some() && self.now >= self.alive.rummage {
             self.play("rummage", None, 1.0);
             self.alive.rummage = self.now + RUMMAGE_EVERY;
+        }
+    }
+
+    /// The nearest square of burning grass crackles.
+    fn grass(&mut self, client: &Client) {
+        if self.now < self.alive.flames {
+            return;
+        }
+        let (tick, me) = (client.moment().0, client.me().pos);
+        let middle = |n: i32| n.saturating_mul(ff_api::BURN_MM).saturating_add(ff_api::BURN_MM / 2);
+        let burning = client.burnt().iter().filter(|(_, ends)| **ends > tick);
+        let near = burning.map(|((x, z), _)| client.land().land().on_ground(middle(*x), middle(*z)));
+        if let Some(at) = near.min_by_key(|p| p.distance(me)) {
+            self.play("grass_burns", Some(metres(&at)), 1.0);
+            self.alive.flames = self.now + 2.2;
         }
     }
 
@@ -180,15 +214,15 @@ impl Listening {
             let mut new = Game { kind, at, went: old.went + apart(at, old.at), fleeing, calls: old.calls };
             if new.went >= STRIDE {
                 // Somebody who is suddenly elsewhere didn't walk there.
-                if new.went < STRIDE * 4.0 {
+                if new.went < STRIDE * 4.0 && !(kind == GOOSE && fleeing) {
                     let strength = if fleeing { 1.0 } else { 0.5 };
-                    self.play("game_step", Some(at), strength * HEAVY[usize::from(kind.min(4))]);
+                    self.play("game_step", Some(at), strength * HEAVY[usize::from(kind.min(9))]);
                 }
                 new.went = 0.0;
             }
             if fleeing && !old.fleeing {
                 // One that runs home yelps.
-                self.play(SCARED[usize::from(kind.min(4))], Some(at), 1.0);
+                self.play(SCARED[usize::from(kind.min(9))], Some(at), 1.0);
             } else if !fleeing && now >= old.calls {
                 new.calls = now + rest;
                 // Hares are silent.
@@ -197,6 +231,11 @@ impl Listening {
                     1 => Some(("boar_grunt", 0.6)),
                     WOLF => Some(("wolf_growl", 0.8)),
                     HOUND => Some(("hound_bark", 0.9)),
+                    GOOSE => Some(("goose_mutter", 1.0)),
+                    GOAT => Some(("goat_bleat", 0.7)),
+                    STAG => Some(("deer_snort", 0.8)),
+                    SHEEP => Some(("sheep_bleat", 0.7)),
+                    HORSE => Some(("horse_snorts", 0.8)),
                     _ => None,
                 };
                 if let Some((name, loud)) = call {
@@ -207,7 +246,7 @@ impl Listening {
         }
         for old in before.into_values() {
             if old.kind != HOUND && self.alive.ends.iter().any(|e| apart(e.1, old.at) < HIT_M) {
-                self.play("game_falls", Some(old.at), HEAVY[usize::from(old.kind.min(4))]);
+                self.play("game_falls", Some(old.at), HEAVY[usize::from(old.kind.min(9))]);
             }
         }
         self.alive.game = seen;

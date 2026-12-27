@@ -72,6 +72,21 @@ wire_enum! {
         44 WallStands { structure: EntityId },
         /// Taken from the raided team's stores. `room` is what the sack still holds, in value.
         45 InSack { item: ItemId, amount: u32, room: u64 },
+        /// To the raider alone: they knocked on a floor of the raided team. `hollow`: goods lie under it.
+        113 FloorTried { floor: EntityId, hollow: bool },
+        /// To the raided team: its clockwork guard was struck down, and gets up again because it was wound up.
+        114 GuardRises { post: EntityId },
+        /// To the player alone: goods or gear close by bear the sign of the own team. Told once for each place.
+        120 SignSeen { item: ItemId, amount: u32, on: SignedOn },
+        /// To the raider alone: so many of what they have just taken bear the sign of their own team.
+        121 SignBack { item: ItemId, amount: u32 },
+        /// To the team whose sign it is: somebody has sold goods with it at a Market Hall.
+        124 SignSold { item: ItemId, amount: u32, by: PlayerId },
+        /// A clockwork spider of `team` is steered no longer, though nobody let go of it. To who steered it, and to the
+        /// team that caught it.
+        122 SpiderStopped { spider: PlayerId, team: TeamId, pos: Pos, why: SpiderEnd },
+        /// To both teams: `by` took a spider of `team` apart. `learned`: what their team got out of it.
+        123 SpiderApart { by: PlayerId, team: TeamId, learned: Option<UnlockId> },
         /// A blade hurt somebody. `part`: 0 head, 1 chest, 2 stomach, 3 and 4 the left and right
         /// arm, 5 and 6 the left and right leg. `damage` in hundredths of a point; a whole life
         /// is 100 points. 0 where nobody can be wounded: then it was only a push.
@@ -109,6 +124,9 @@ wire_enum! {
         84 Treating { item: ItemId, part: u8, until: u64 },
         /// To the player alone: the treatment has worked.
         85 Treated { item: ItemId, part: u8 },
+        /// To both: `by` treats a player of their team until this step. 0: that is over, and it `worked` or was broken
+        /// off with nothing used up.
+        112 TreatingMate { by: PlayerId, mate: PlayerId, item: ItemId, part: u8, until: u64, worked: bool },
         /// To the raided team: raiders hold up one of its carts.
         73 CartRobbed { cart: EntityId, pos: Pos },
         /// A player's trip into a round is over: `out` alive, or else lost. Told only to them,
@@ -153,15 +171,28 @@ wire_enum! {
         107 SkillUsed { by: PlayerId, skill: u8, pos: Pos, rest: u16 },
         /// A tree falls or a rock breaks: the one whose foot is here. `turn` is where to, 0 north and 64 east.
         103 Felled { by: PlayerId, pos: Pos, turn: u8 },
+        /// A tree or rocks come down at `pos` in so many seconds; with none, now. `to` is where the top of the tree
+        /// comes to lie, or how far the rocks come.
+        130 Falls { pos: Pos, to: Pos, rocks: bool, seconds: u8 },
+        /// Dry grass has taken fire here.
+        131 GrassFire { pos: Pos },
+        /// A wild animal of this kind took fodder from somebody here: sheep follow, a horse is theirs.
+        132 Coaxed { by: PlayerId, kind: u8, pos: Pos },
         /// To a team: what happens where it works a vein with fire, or looks for its heart.
         104 Vein { entity: EntityId, sign: VeinSign },
         /// About a Mill Dam: to its team, and to a team it takes water from or that breaks it. `owner` is whose
         /// it is.
         115 Dam { dam: EntityId, owner: TeamId, sign: DamSign },
+        /// To a team: one of its factories is heard further than ever before, `level` times `noise_hint_metres`.
+        116 Heard { level: u8, metres: u16 },
+        /// To a team: an apprentice of theirs.
+        117 Apprentice { stand: EntityId, sign: ApprenticeSign },
         /// To a team: how the raising of something goes on. `pos` is the middle of its floor.
         108 Raised { entity: EntityId, pos: Pos, sign: RaiseSign },
         /// To a team: a clockwork hound of theirs.
         119 Hound { entity: EntityId, sign: HoundSign },
+        /// To one player: the trade with `with`, face to face. `sign` is one of `DEAL_ASKED`, `DEAL_STRUCK` and `DEAL_OFF`.
+        129 Deal { with: PlayerId, sign: u8 },
     }
 }
 
@@ -179,6 +210,16 @@ wire_enum! {
 }
 
 wire_enum! {
+    /// What bears the sign of a team although it is another one's now: goods in a thing or a bag, or gear on a body.
+    #[derive(Copy, PartialOrd, Ord)]
+    pub enum SignedOn {
+        1 Thing { entity: EntityId },
+        2 Bag { player: PlayerId },
+        3 Worn { player: PlayerId },
+    }
+}
+
+wire_enum! {
     #[derive(Copy)]
     pub enum RaiseSign {
         /// Its outline is there.
@@ -189,6 +230,43 @@ wire_enum! {
         3 Hammered { left: u8 },
         /// It stands, with the same id.
         4 Stands {},
+        /// Everything is in, it is heavy, and so much is left to heave.
+        5 Heaved { left: u8, help: Help },
+    }
+}
+
+wire_enum! {
+    /// What lifts along with whoever heaves something heavy.
+    #[derive(Copy)]
+    pub enum Help {
+        1 Nobody {},
+        /// A horse or a hand cart.
+        2 Beast {},
+        /// The counterweight of a Raising Crane.
+        3 Crane {},
+        4 Mate {},
+        /// A crane with somebody at it.
+        5 CraneAndMate {},
+    }
+}
+
+wire_enum! {
+    /// What ended the steps of a clockwork spider. After `Far` and `Hurt` it waits, after the others it lies there.
+    #[derive(Copy)]
+    pub enum SpiderEnd {
+        /// Somebody's hand.
+        1 Caught { by: PlayerId },
+        /// A trap, or what keeps watch.
+        2 Trapped {},
+        /// Something shut on it or was built over it.
+        3 Crushed {},
+        4 Drowned {},
+        /// Its spring has run down.
+        5 Spent {},
+        /// It got too far away from who steers it.
+        6 Far {},
+        /// Who steers it was hurt.
+        7 Hurt {},
     }
 }
 
@@ -230,5 +308,46 @@ wire_enum! {
         10 Adrift { item: ItemId, amount: u32, seconds: u16 },
         /// They lie at the boom.
         11 Landed { item: ItemId, amount: u32 },
+    }
+}
+
+/// The structure an apprentice belongs to.
+pub const APPRENTICE_STAND: &str = "apprentice_stand";
+
+wire_enum! {
+    #[derive(Copy)]
+    pub enum ApprenticeSign {
+        /// It knows its round, of so many legs, and begins.
+        1 Learned { legs: u16 },
+        /// Its teacher went too far, fell or left, and it has learned nothing new.
+        2 LostSight {},
+        3 RunDown {},
+    }
+}
+
+wire_enum! {
+    /// What an apprentice does, or what it waits for.
+    #[derive(Copy)]
+    pub enum ApprenticeDoes {
+        /// Nobody has shown it anything yet.
+        1 Idle {},
+        2 Watches { player: PlayerId },
+        3 Walks {},
+        4 Handles {},
+        5 Gathers { item: ItemId },
+        6 Crafts {},
+        7 RunDown {},
+        /// Where it takes this, there is not enough of it.
+        10 Lacks { item: ItemId },
+        /// Where it brings this, there is no room.
+        11 NoRoom { item: ItemId },
+        /// Its apron is full.
+        12 Full { item: ItemId },
+        /// What it worked at is gone or was moved.
+        13 Gone {},
+        /// Something stands in its way.
+        14 Blocked {},
+        /// A raid is on, or its stand is broken.
+        15 Hides {},
     }
 }

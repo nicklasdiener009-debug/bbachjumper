@@ -6,6 +6,12 @@
 fill_* | fill | An empty barrel rolls under the spout, the liquid runs in, a lid is knocked on and the full barrel rolls out.
 empty_* | fill | A full barrel rolls in and tips, the liquid runs off into the pipe and the empty barrel rolls on.
 ## stage 1
+stick | cut | A log is split along its grain, again and again, until only straight sticks are left.
+loose_stone | hammer | A hammer drops on a block and it bursts into fist-sized stones.
+stone_axe | fit | A split stone is set into a forked stick and bound tight.
+stone_pick | fit | A long pointed stone is laid across a stick and bound tight.
+iron_axe | hammer | Bars are beaten into a broad blade, and a wooden handle is driven through its eye.
+iron_pick | hammer | Bars are drawn out to two points, and a wooden handle is driven through the middle.
 iron_bar | melt | Red ore is tipped into the fire, glowing iron runs into the mould and two dull red bars slide out.
 copper_bar | melt | Green ore is tipped into the fire, orange copper runs into the mould and warm bars slide out.
 plank | saw | A log is pushed through the swinging saw and falls apart into planks.
@@ -87,6 +93,8 @@ alt_iron_toothed_cog | fit | Planks are joined into a round, and bent iron strap
 alt_nailed_frame | fit | Beams are laid in a square, and long nails are hammered through the corners.
 alt_riveted_fitting | fit | Straps are crossed, small rolls of copper are pushed through and hammered to rivets.
 ## stage 2
+steel_axe | hammer | Steel is beaten into a thin wide blade, ground bright and set on its handle.
+steel_pick | hammer | Steel is drawn out to two hard points and wedged onto its handle.
 coke | bake | Coal glows behind closed doors, tar drips into the pipe below and grey coke is pushed out.
 pitch | stir | Tar bubbles in the vat until it is thick, and black lumps are ladled out.
 pig_iron | melt | Ore, coke and pale stone go in at the top, white-hot iron runs out below and slag flows off the side.
@@ -441,7 +449,7 @@ automaton_procession | fit | Figures are set on a long track, drum and bells sta
 heavens_movement | fit | Regulators are set in their cabinets, bells and star tubes join them, and one tick runs through all.
 star_heart | fit | A striking heart is closed in patterned steel and pale gold, and it beats with the light of a star.
 portal_keystone | fit | Stone ribs are bent to an arch, a star heart is set at the top, and acid lights the signs along it.
-guard_body | fit | Joints and steel plates are hung on a glowing heart, two springs are wound, and the guard stands up.
+guard_body | fit | Valve joints and steel plates are hung on a glowing heart, two springs are wound, and the guard stands up.
 homing_core | fit | Six needles are set around amber in pale gold, and all of them turn to point home.
 hollow_heart | fit | A brass shell is closed over red glass and one gear, and it glows but does not beat.
 star_grinder | fit | Hard steel edges are set with red grit on stone bearings, and it spins without a sound.
@@ -486,6 +494,7 @@ machine.weight_tower | drive | Spare force winds a huge stone up the tower, and 
 wire_cutters | fit | Two steel jaws are laid crosswise, a pin goes through and a spring pushes them open.
 soft_boots | cut | Leather is cut to a sole, wool goes round it and a needle runs along the edge.
 grappling_hook | fit | Three steel bars are bent to claws and bound into one shank, and a tarred rope is knotted through its eye.
+clockwork_spider | fit | Springs and gear pairs go into a small body, eight wire legs are hooked in and two glass eyes pressed home.
 clapper_felt | stir | Loose wool turns in hot water until it clings together, and thick grey felt is lifted out.
 smoke_pot | fit | Pitch and lampblack are poured into a jar, a cloth is tied over it and a wick pushed through.
 drowsy_bait | dip | Strips of hide are lowered into poppy brew and come out dark and dripping.
@@ -531,3 +540,15 @@ rain_pea | dig | A deep mulch holds the rain and a rake combs the low vines for 
 pea_feed | dig | Green vines twist through straw and the press binds the bales tight.
 snare_lure | stir | Chopped squash darkens in hot honey and rolls into sticky balls.
 snare_run | dig | Bait drops into wicker traps and a line draws the catch into the shed.
+bog_oak | dip | Logs lie sunk in black water and come up dark, heavy and dry at heart.
+hone_stone | cut | Water runs over split slabs and the smooth ones are lifted off the rack.
+fullers_earth | stir | Pale clay slakes in shallow pans and is raked into crumbling heaps.
+sun_linen | dip | Long webs of linen lie wet in the sun and turn from grey to white.
+knee_timber | cut | Bent trunks are pegged to a frame until they keep their curve.
+cold_set_steel | dip | Bars steam in snow water and come out ringing.
+bog_oak_roller | cut | Black wood turns on the lathe and leaves curls like leather.
+honed_gear | cut | A wet stone glides along the teeth and every edge shines.
+sun_pulp | stir | White rags fall apart in the vat almost by themselves.
+knee_frame | fit | Two grown knees meet in a corner and a few pegs hold them.
+cold_spring | cut | Hard wire winds tight round a mandrel and springs back singing.
+earth_fulled_wool | weave | Pale earth is worked into the web on the loom until the weave closes.

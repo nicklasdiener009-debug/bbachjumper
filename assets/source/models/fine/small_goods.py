@@ -437,7 +437,177 @@ def folded_hound():
         sweep("leather", [(x, .108 * math.cos(a), .118 + .108 * math.sin(a)) for a in (2 * pi * i / 24 for i in range(24))], rect(.018, .005), closed=True, edge=0)
 
 
+def sticks():
+    """A handful of broken sticks, one with a twig left on it."""
+    for i, (y, z, lean, long, thick) in enumerate(((-.075, .018, .10, .40, .014), (-.02, .016, -.06, .43, .013), (.035, .019, .04, .38, .015), (.085, .015, -.14, .36, .012), (-.045, .046, -.05, .39, .013), (.012, .045, .12, .41, .012), (.055, .047, -.02, .35, .012))):
+        bends = [(-long / 2 + long * k / 6, y + lean * (k / 6 - .5) * long + .006 * math.sin(i * 2 + k * 1.7), z + .004 * math.sin(i + k * 2.1)) for k in range(7)]
+        sweep("oak_dark" if i % 3 else "oak", bends, circle(thick, 9), edge=0)
+        for end in (bends[0], bends[-1]):
+            lathe(tint("d8b98a"), [(0, -.002), (thick * .82, -.002), (thick * .70, .002), (0, .003)], end, turned(0, pi / 2, 0), sides=9)
+    rod("oak_dark", (.06, .055, .054), (.135, .118, .075), .0065, 7)
+    leaf((.135, .118, .075), .7, .060, .030, .020, "6d8a30")
+
+
+def stone(at, wide, seed, colour, flat_=.72, stretch=(1, 1, 1)):
+    """A broken stone: a ball of 20 faces, its corners pushed in and out, every face flat."""
+    g = (1 + math.sqrt(5)) / 2
+    corners = [p for a in (-1, 1) for b in (-g, g) for p in ((0, a, b), (a, b, 0), (b, 0, a))]
+    size = math.sqrt(1 + g * g)
+    faces = []
+    for a in range(12):
+        for b in range(a + 1, 12):
+            for c in range(b + 1, 12):
+                p, q, r = corners[a], corners[b], corners[c]
+                if max(math.dist(p, q), math.dist(q, r), math.dist(p, r)) < 2.01:
+                    n = Vector(q) - Vector(p)
+                    faces.append((a, b, c) if n.cross(Vector(r) - Vector(p)).dot(Vector(p)) > 0 else (a, c, b))
+    points = []
+    for k, p in enumerate(corners):
+        far = wide / 2 * (.86 + .22 * math.sin(seed * 2.7 + k * 4.1)) / size
+        points.append((p[0] * far * stretch[0], p[1] * far * stretch[1], p[2] * far * flat_ * stretch[2]))
+    finish(raw(points, faces), tint(colour), Matrix.Translation(at) @ turned(0, 0, seed).to_4x4(), edge=.004, rounds=1, sharp=5)
+
+
+def loose_stones():
+    for i, (x, y, z, wide, colour) in enumerate(((-.10, -.05, .045, .135, "5a564d"), (.05, -.08, .043, .125, "4c483f"), (.12, .05, .040, .115, "625c50"), (-.03, .07, .046, .140, "544c41"), (-.14, .08, .032, .090, "6a6458"), (.01, -.005, .112, .115, "5d574c"))):
+        stone((x, y, z), wide, i * 1.9 + 1, colour)
+
+
+def lying(head, long=.46, haft="oak", binding=None):
+    """A tool on its side, its handle along x, the head at the far end."""
+    line = [(-long / 2 + long * k / 8, .010 * math.sin(k / 8 * pi), .030) for k in range(9)]
+    sweep(haft, line, [(.0135 * math.cos(a), .0175 * math.sin(a)) for a in (2 * pi * i / 14 for i in range(14))], edge=0)
+    lathe(haft, [(0, -.010), (.015, -.010), (.021, -.004), (.021, .006), (.015, .012), (0, .012)], (-long / 2, 0, .030), turned(0, pi / 2, 0), sides=14)
+    if binding:
+        for k in range(7):
+            sweep(binding, [(-.115 + .012 * k + .003 * math.sin(a), .020 * math.cos(a), .030 + .0165 * math.sin(a)) for a in (2 * pi * i / 14 for i in range(14))], .0052, closed=True)
+    head(long / 2 - .055)
+
+
+def lashing(x):
+    """Crossed cord that holds a stone in a split stick."""
+    for s in (-1, 1):
+        for k in range(3):
+            sweep("rope", [(x + s * .030 * math.sin(a / 2) + .010 * (k - 1), .030 * math.cos(a), .030 + .030 * math.sin(a)) for a in (2 * pi * i / 16 for i in range(17))], .0045)
+
+
+def stone_blade(x):
+    edge = [(-.034, -.030), (.030, -.026), (.046, .020), (.058, .092), (.030, .128), (-.010, .134), (-.046, .104), (-.044, .030)]
+    plate(tint("4e4a42"), edge, .030, (x, 0, .030), edge=.011, rounds=1)
+    plate(tint("7a7468"), [(.050, .085), (.029, .121), (-.010, .127), (-.040, .100), (-.012, .104), (.026, .098)], .031, (x, 0, .030), edge=.006, rounds=1)
+    lashing(x)
+
+
+def stone_points(x):
+    stone((x, .0, .034), .12, 2.2, "4e4a42", .70, (.62, 1.55, 1))
+    for way in (-1, 1):
+        lathe(tint("4e4a42"), [(0, 0), (.026, 0), (.019, .055), (.009, .098), (0, .108)], (x, way * .036, .034), turned(-way * pi / 2, 0, 0), sides=6, edge=.002)
+        lathe(tint("7a7468"), [(0, 0), (.0125, 0), (.006, .024), (0, .028)], (x, way * .116, .034), turned(-way * pi / 2, 0, 0), sides=6)
+    lashing(x)
+
+
+def axe_head(body, bright, wide=1.0, ring="iron_forged"):
+    def head(x):
+        half = [(-.030, -.044), (.030, -.044), (.026, .018), (.034 * wide, .064), (.066 * wide, .118), (-.060 * wide, .118), (-.034 * wide, .064), (-.026, .018)]
+        plate(body, half, .030, (x, 0, .030), edge=.008)
+        plate(bright, [(.066 * wide, .114), (.074 * wide, .128), (.040 * wide, .142), (0, .147), (-.040 * wide, .142), (-.068 * wide, .128), (-.060 * wide, .114)], .009, (x, 0, .030), edge=.003)
+        tube(ring, (x - .050, 0, .030), (x - .032, 0, .030), .024, .012, 18, .002)
+        box("oak_dark", (.010, .024, .006), (x + .034, 0, .030), edge=.001)
+    return head
+
+
+def pick_head(body, bright, ring="iron_forged"):
+    def head(x):
+        def arm(s0, s1, surface):
+            steps = [s0 + (s1 - s0) * k / 14 for k in range(15)]
+            middle = [(x + .030 - .060 * s * s, .175 * s, .019 - .014 * abs(s) ** 1.4) for s in steps]
+            plate(surface, [(u + w, v) for u, v, w in middle] + [(u - w, v) for u, v, w in reversed(middle)], .026, (0, 0, .032), edge=.006)
+        arm(-.70, .70, body)
+        arm(.70, 1, bright)
+        arm(-1, -.70, bright)
+        box(body, (.054, .056, .044), (x + .026, 0, .032), edge=.006)
+        tube(ring, (x - .024, 0, .030), (x - .006, 0, .030), .024, .012, 18, .002)
+    return head
+
+
+def bog_oak():
+    """Three black beams, split at the ends, on a crust of peat."""
+    lathe(tint("3f3029"), [(0, 0), (.24, 0), (.22, .02), (.12, .035), (0, .04)], sides=16)
+    for x, y, z, a in ((0, -.075, .085, .04), (.01, .075, .08, -.05), (-.01, .005, .185, .10)):
+        with placed((x, y, z), turned(.12, 0, a)):
+            box(tint("1f1b1c"), (.46, .115, .10), edge=.012)
+            for s in (-1, 1):       # rings and a crack on the sawn ends
+                for r in (.04, .024):
+                    tube(tint("3f3029"), (s * .230, .005, 0), (s * .2325, .005, 0), r, r - .007, 14, 0)
+                box(tint("1f1b1c"), (.012, .006, .07), (s * .229, .02, .01), turned(.5, 0, 0), edge=0)
+
+
+def hone_stone():
+    """Fine-grained slabs in two greys, and a small stone cut from them."""
+    for i, (colour, a, x) in enumerate((("2f3a42", .05, 0), ("4b5852", -.12, .02), ("2f3a42", .16, -.01))):
+        box(tint(colour), (.38 - .02 * i, .20, .055), (x, 0, .0285 + .058 * i), turned(0, 0, a), edge=.009)
+    with placed((-.02, .01, .225), turned(0, 0, -.35)):          # a small one, ready for the bench
+        box(tint("4b5852"), (.22, .055, .045), edge=.007)
+    with placed((.02, -.16, .10), turned(1.05, 0, .1)):
+        box(tint("4b5852"), (.30, .19, .045), edge=.009)
+
+
+def fullers_earth():
+    """Pale clay in a shallow tub, a crumbled heap with a wooden scoop."""
+    lathe("oak", [(0, 0), (.185, 0), (.225, .13), (.205, .13), (.17, .03), (0, .03)], sides=22)
+    for z, r in ((.035, .200), (.095, .219)):
+        tube("iron_forged", (0, 0, z - .009), (0, 0, z + .009), r, r - .012, 22, 0)
+    lathe(tint("9c9272"), [(.20, .10), (.15, .15), (.08, .205), (0, .23)], sides=18)
+    for i in range(12):
+        a, r = i * 2.4, .05 + .010 * i
+        box(tint("9c9272"), (.045, .038, .034), (r * math.cos(a), r * math.sin(a), .225 - .55 * r), turned(i, i * .6, i * .8), edge=.008)
+    rod("oak", (.04, -.05, .19), (.20, -.17, .27), .011, 8)
+
+
+def sun_linen():
+    """A white bolt with its loose end, tied with straw."""
+    cloth = tint("f4f1e6")
+    rod(cloth, (-.20, .03, .10), (.20, .03, .10), .098, 28)
+    for s in (-1, 1):
+        for r in (.075, .05, .025):
+            tube(tint("9c9272"), (s * .199, .03, .10), (s * .203, .03, .10), r, r - .006, 20, 0)
+    sweep(cloth, [(0, .03, .198), (0, -.05, .165), (0, -.085, .09), (0, -.12, .025), (0, -.17, .012), (0, -.215, .016)], [(-.195, -.005), (.195, -.005), (.195, .005), (-.195, .005)])
+    for x in (-.10, .10):
+        tube("straw", (x - .012, .03, .10), (x + .012, .03, .10), .104, .094, 28, .002)
+
+
+def knee_timber():
+    """Two trunks grown in a bend, one leaning in the other, the ends sawn."""
+    for k, (y, r, turn_) in enumerate(((-.05, .052, 0), (.075, .046, .10))):
+        with placed((-.02 + .03 * k, y, 0), turned(0, 0, turn_)):
+            line = [(.21, 0, r), (.08, 0, r + .002), (-.05, 0, r + .018), (-.125, 0, r + .075), (-.155, 0, .24), (-.165, 0, .37)]
+            sweep("bark", line, r, round_=3)
+            rod("oak", (.209, 0, r), (.217, 0, r), r * .90, 14)
+            rod("oak", (-.1645, 0, .368), (-.1655, 0, .378), r * .90, 14)
+            rod("bark", (.05, 0, r), (.075, -.015, r * 2.1), r * .36, 8)
+    for x in (.0, .035):
+        sweep("rope", [(x, .012 + .122 * math.cos(a), .055 + .066 * math.sin(a)) for a in (2 * pi * i / 20 for i in range(20))], .010, closed=True)
+
+
+def cold_set_steel():
+    """Blue-white bars with rime on them and icicles at their ends."""
+    for i in range(5):
+        row, k = (0, i - 1) if i < 3 else (1, i - 3.5)
+        box(tint("4a5862"), (.44, .070, .055), (.008 * (i % 2), k * .085, .03 + .06 * row), turned(0, 0, .015 * (i % 3 - 1)), edge=.008)
+    for y, x, long in ((-.043, -.13, .15), (-.05, .06, .10), (.043, .09, .20), (.05, -.12, .09), (-.09, .13, .12)):
+        box(tint("dfe9ef"), (long, .052, .016), (x, y, .120 if y > -.08 else .060), turned(0, 0, x * .3), edge=.0075, rounds=3)
+    for s in (-1, 1):
+        for k in range(3):
+            lathe(tint("dfe9ef"), [(0, 0), (.012, .055), (0, .06)], (s * .205, -.06 + .055 * k, .035), sides=6)
+
+
 GOODS = {
+    "stick": plain(sticks), "loose_stone": plain(loose_stones),
+    "stone_axe": plain(lying, stone_blade), "stone_pick": plain(lying, stone_points),
+    "iron_axe": plain(lying, axe_head("iron_forged", "steel"), .48, "oak", "leather"), "iron_pick": plain(lying, pick_head("iron_forged", "steel"), .48, "oak", "leather"),
+    "steel_axe": plain(lying, axe_head("steel", "steel", 1.22, "brass"), .50, "oak_dark", "leather"), "steel_pick": plain(lying, pick_head("steel", "steel", "brass"), .50, "oak_dark", "leather"),
+    "bog_oak": plain(bog_oak), "hone_stone": plain(hone_stone), "fullers_earth": plain(fullers_earth), "sun_linen": plain(sun_linen),
+    "knee_timber": plain(knee_timber), "cold_set_steel": plain(cold_set_steel),
     "keepsake": (keepsake, 0, True), "folded_hound": plain(folded_hound), "washed_iron_ore": plain(ore, "6e3020", 3), "washed_copper_ore": plain(ore, "2c6a58", 4), "ore_mud": plain(mud), "casting_salt": plain(salt),
          "barley_bread": plain(bread), "barley_pottage": plain(bowl), "small_beer": plain(tankard, "c98a2c", .22), "strong_ale": plain(tankard, "5a2c12", .28),
          "raw_meat": plain(ham, "701a20", "e8c9b4", False), "smoked_meat": plain(ham, "42180e", "a8643a", True), "speed_spring": plain(spring),

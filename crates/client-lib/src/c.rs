@@ -331,7 +331,11 @@ pub unsafe extern "C" fn ff_sound_speak(
     unsafe {
         let samples = listed(samples, count);
         with(client, BAD_CALL, |c| {
-            let good = sound.0.speak(&mut c.client, samples, channels as usize, rate, talking != 0);
+            let channels = channels as usize;
+            let good = match talking {
+                2 => sound.0.try_out(&mut c.client, samples, channels, rate),
+                on => sound.0.speak(&mut c.client, samples, channels, rate, on != 0),
+            };
             if good {
                 0
             } else {
@@ -629,6 +633,16 @@ pub unsafe extern "C" fn ff_start_update(start: *mut FfStart, microseconds: u64)
 /// # Safety
 /// See the header.
 #[no_mangle]
+pub unsafe extern "C" fn ff_error_take(why: *mut c_char, why_size: usize) -> i32 {
+    let Some(line) = calm(None, crate::crash::take) else { return 0 };
+    // SAFETY: the caller has `why_size` bytes at `why`, or passes null.
+    unsafe { write_text(&line, why, why_size) };
+    1
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
 pub unsafe extern "C" fn ff_start_problem(start: *mut FfStart, why: *mut c_char, why_size: usize) -> i32 {
     // SAFETY: the caller passes a handle that is open, or null.
     let Some(start) = (unsafe { start.as_mut() }) else { return BAD_CALL };
@@ -778,6 +792,69 @@ pub unsafe extern "C" fn ff_fallen(client: *mut FfClient, list: *mut FfFallen, r
                 list.add(i).write(FfFallen { at, turn: f32::from(*turn) / 256.0 });
             }
             fallen.len()
+        })
+    }
+}
+
+/// A square of grass that burns or is burnt, as in the header.
+#[repr(C)]
+pub struct FfBurnt {
+    at: FfPos,
+    heat: f32,
+    black: f32,
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_burnt(client: *mut FfClient, list: *mut FfBurnt, room: usize) -> usize {
+    // SAFETY: the caller passes a handle that is open, or null, and room for so many.
+    unsafe {
+        with(client, 0, |c| {
+            let (tick, part) = c.client.moment();
+            let now = tick as f64 + f64::from(part);
+            let number = |id: &str| c.client.content().balance.get(id).map_or(0.0, |v| *v as f64);
+            let (long, green) = (number("grass_fire_seconds"), number("grass_fire_regrows_seconds"));
+            let burnt = c.client.burnt();
+            for (i, ((x, z), ends)) in burnt.iter().take(if list.is_null() { 0 } else { room }).enumerate() {
+                let middle = |n: i32| n.saturating_mul(ff_api::BURN_MM).saturating_add(ff_api::BURN_MM / 2);
+                let left = (*ends as f64 - now) / ff_base::TICKS_PER_SECOND as f64;
+                let since = long - left;
+                let part = |v: f64| v.clamp(0.0, 1.0) as f32;
+                list.add(i).write(FfBurnt {
+                    at: FfPos::from(&c.client.land().land().on_ground(middle(*x), middle(*z))),
+                    heat: part(since / 2.0).min(part(left / 5.0)),
+                    black: part((since - 1.0) / 6.0).min(part((green + left) / 180.0)),
+                });
+            }
+            burnt.len()
+        })
+    }
+}
+
+/// A rock that comes down a slope, as in the header.
+#[repr(C)]
+pub struct FfRock {
+    at: FfPos,
+    heading: f32,
+    roll: f32,
+    size: f32,
+    speed: f32,
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_rocks(client: *mut FfClient, list: *mut FfRock, room: usize) -> usize {
+    // SAFETY: the caller passes a handle that is open, or null, and room for so many.
+    unsafe {
+        with(client, 0, |c| {
+            let rocks = crate::rocks::rocks(&c.client);
+            for (i, r) in rocks.iter().take(if list.is_null() { 0 } else { room }).enumerate() {
+                let (at, heading) = (FfPos::from(&r.at), r.heading);
+                list.add(i).write(FfRock { at, heading, roll: r.roll, size: r.size, speed: r.speed });
+            }
+            rocks.len()
         })
     }
 }

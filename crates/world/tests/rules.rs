@@ -519,7 +519,8 @@ fn files() -> BTreeMap<String, Vec<u8>> {
 
 /// Mines, builds, carries and delivers a little, with the real content.
 fn busy_world(mut c: Content) -> Game {
-    // Benches have their own test.
+    // Benches and tools have their own tests.
+    c.balance.insert("tools_needed".into(), 0);
     c.balance.insert("craft_at_bench".into(), 0);
     let mut g = Game::new(c);
     for id in ["oak_log", "iron_ore"] {
@@ -669,9 +670,9 @@ fn damaged_saves_never_panic() {
     for i in 0..good.len() {
         let mut bad = good.clone();
         let one = bad.remove(i);
-        // worlds from before there were swords have no section 10, before finds 17, before calls 32, before skills 44, and 29 is only
-        // there while the game is disturbed, before the season contests 71
-        assert_eq!(loaded(&g.w, &bad).is_err(), ![10, 17, 29, 32, 44, 71].contains(&one.id));
+        // worlds from before there were swords have no section 10, before finds 17, before calls 32, before skills 44, before the
+        // season contests 71, 29 is only there while the game is disturbed and 62 while something is heard
+        assert_eq!(loaded(&g.w, &bad).is_err(), ![10, 17, 29, 32, 44, 62, 71].contains(&one.id));
         bad.extend([one.clone(), one.clone()]);
         assert!(loaded(&g.w, &bad).is_err());
         bad.pop();

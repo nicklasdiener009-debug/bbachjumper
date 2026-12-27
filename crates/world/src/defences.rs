@@ -3,7 +3,7 @@
 //! What a tool does is decided in `ff-raids`; this finds reach, position and items.
 
 use crate::commands::Who;
-use crate::watch::WATCH_POST;
+use crate::watch::{WATCH_POST, WINDING_KEY};
 use crate::World;
 use ff_api::{
     Audience, Box3, BuildKind, EntityId, Event, Ground, PlayerId, Refusal, SiteChange, SiteId, Solids, TeamId,
@@ -51,7 +51,7 @@ fn trick(item: &str) -> Option<Trick> {
         "smoke_pot" => Trick::Smoke {},
         "drowsy_bait" => Trick::Bait {},
         "iron_wedge" => Trick::Wedge {},
-        "winding_key" => Trick::Key {},
+        WINDING_KEY => Trick::Key {},
         "touchstone" => Trick::Touchstone {},
         "grappling_hook" => Trick::Hook {},
         _ => return None,
@@ -232,8 +232,9 @@ impl World {
                 if tower && !self.tick().is_multiple_of(TICKS_PER_SECOND) {
                     continue;
                 }
+                let blind = tower && self.in_smoke(alarm.pos);
                 let sees = |p: Pos| alarm.pos.distance(p) <= self.hours.rules.mirror_mm && self.tower_sees(alarm, p);
-                let seen: Vec<bool> = there.iter().map(|(_, p, _)| tower && sees(*p)).collect();
+                let seen: Vec<bool> = there.iter().map(|(_, p, _)| tower && !blind && sees(*p)).collect();
                 let count = seen.iter().filter(|s| **s).count().min(255) as u8;
                 let bell = alarms.iter().find(|a| a.on.tool == Tool::Bell {} && a.on.site == alarm.on.site);
                 for (&(player, pos, soft), &seen) in there.iter().zip(&seen) {
@@ -302,7 +303,7 @@ impl World {
     }
 
     /// The working trap under these feet, whoever's it is: whole, and not made harmless by raiders.
-    fn trap_under(&self, at: Pos) -> Option<(EntityId, Tool)> {
+    pub(crate) fn trap_under(&self, at: Pos) -> Option<(EntityId, Tool)> {
         let around = Pos::new(TREAD_MM, TREAD_MM, TREAD_MM);
         let area = Box3 { low: at.plus(Pos::new(-around.x, -around.y, -around.z)), high: at.plus(around) };
         let traps = self.building.blocks_near(&area).filter_map(|id| {
@@ -412,6 +413,8 @@ impl World {
     pub(crate) fn tool_beaten(&mut self, player: PlayerId, tool: EntityId) {
         match self.placed(tool).map(|p| p.on.tool) {
             Some(Tool::Portcullis {}) => self.raise(tool),
+            // Turned back all the way: also what was wound up beforehand.
+            Some(Tool::Clockwork {}) => drop(self.wound.remove(&tool)),
             Some(Tool::Wall {}) => {
                 let who = self.players.get(player).map(|p| Who { id: player, team: p.team, pos: p.pos });
                 // They may have been moved, or something stands in the way by now. Then the hook is lost all the same.

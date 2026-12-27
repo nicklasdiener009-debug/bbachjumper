@@ -7,7 +7,7 @@ use crate::power::Pin;
 use crate::share::Share;
 use crate::slab::Slab;
 use crate::Flows;
-use ff_api::{Deposit, EntityId, Filter, TeamId};
+use ff_api::{Deposit, EntityId, Filter, Signal, TeamId};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
     Content, Form, Guild, GuildRules, ItemId, Machine, MachineId, MachineKind, RecipeId, SlotPart, Source, TransportId,
@@ -206,6 +206,8 @@ pub struct Node {
     pub aid: Aid,
     /// Of a water wheel or mill pond: how much of its water the river gives it, in percent. 100 but for Mill Dams.
     pub water: u8,
+    /// Wrapped in wool and greased: quieter, but slower.
+    pub muffled: bool,
     /// The ground of a bed, and the beds and pens beside a bed or pen, in rising order. See `fields.rs`.
     pub bed: Option<Box<Bed>>,
     pub beside: Vec<EntityId>,
@@ -240,6 +242,10 @@ pub enum What {
     Tower(Tower),
     Clutch(Clutch),
     Pump(Pump),
+    /// These three give signals, and `Node::on` is what they say. See `signals.rs`.
+    Lever,
+    Watcher(Signal),
+    Gate(Signal),
 }
 
 /// One kind of item going into or out of a machine.
@@ -615,6 +621,11 @@ pub struct Tank {
 }
 
 impl What {
+    /// Machines that work, and wheels and sails: they turn by themselves, better in one place than in another.
+    pub fn takes_aid(&self) -> bool {
+        matches!(self, What::Works(_)) || matches!(self, What::Engine(e) if e.free)
+    }
+
     /// The tank of a cistern, a cross, or a yard for wagons and barges.
     pub fn tank(&self) -> Option<&Tank> {
         match self {
@@ -751,7 +762,8 @@ impl Node {
         let Some(m) = content.machine(id) else { return };
         match &mut self.what {
             What::Works(w) => {
-                w.fit(content, id, m, self.grade, &self.parts, self.guild, self.aid, self.bed.as_deref(), now);
+                let (bed, muffled) = (self.bed.as_deref(), self.muffled);
+                w.fit(content, id, m, self.grade, &self.parts, self.guild, self.aid, muffled, bed, now);
                 if w.deposit.is_some_and(|d| content.grows(d.item)) {
                     w.gain = percent(w.gain, content.season_pct(season, Yield::Field));
                 }
@@ -761,6 +773,7 @@ impl Node {
                 let (speed, power) = self.grade.percent(m);
                 let force = craft(content, id, self.guild).map_or(100, |g| g.force_pct);
                 (e.watts, e.burns) = (percent(percent(m.generates_w, speed), force), power);
+                e.watts = percent(e.watts, 100 + u32::from(self.aid.speed));
                 let inside = self.parts.iter().enumerate();
                 let inside = inside.filter_map(|(slot, i)| content.part((*i)?).filter(|p| fits(p, slot, id).is_some()));
                 for part in inside {
@@ -778,6 +791,9 @@ impl Node {
                 }
                 if m.source == Some(Source::Water) {
                     e.watts = percent(e.watts, self.water.into());
+                }
+                if self.muffled {
+                    e.watts = percent(e.watts, content.muffled_speed_pct());
                 }
             }
             // A mill pond fills from its river as a wheel turns in it.
@@ -805,6 +821,7 @@ impl Node {
         match &mut self.what {
             // Pipes fill and empty tanks: see `pipes.rs`.
             What::Nothing | What::Tank(_) | What::Tower(_) | What::Clutch(_) | What::Pump(_) => NEVER,
+            What::Lever | What::Watcher(_) | What::Gate(_) => NEVER,
             What::Works(w) => w.act(self.on && (w.watts == 0 || self.net != NONE), &self.ins, &self.outs, floor),
             What::Engine(e) => e.act(&self.ins, &self.outs, floor),
             What::Store(s) => s.act(content, &self.ins, &self.outs, floor),
@@ -830,6 +847,7 @@ impl Works {
         parts: &Slots,
         guild: Option<Guild>,
         aid: Aid,
+        muffled: bool,
         bed: Option<&Bed>,
         now: u64,
     ) {
@@ -848,6 +866,9 @@ impl Works {
         // A bed keeps its work across a change of season or of its ground.
         if let (Some(bed), Some(recipe)) = (bed, id) {
             self.gain = percent(speed, fields::pace(content, recipe, bed, now));
+        }
+        if muffled {
+            self.gain = percent(self.gain, content.muffled_speed_pct());
         }
         self.watts = percent(recipe.and_then(|r| r.power_w).unwrap_or(m.power_w), power);
         self.set_speed(&m.speed_curve, self.speed.min(most_setting));

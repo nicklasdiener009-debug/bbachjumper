@@ -155,6 +155,7 @@ fn way(ui: &mut Ui, kit: &Kit, r: &Value) -> Option<String> {
             None => kit.say("book.hand"),
         });
     }
+    places.extend(kit.only_at(r));
     let seconds = kit.words.with("bag.seconds", &[("n", &kit.words.number(num(&r["seconds"]), 1))]);
     let under = if yes(&r["locked"]) { kit.say("book.locked") } else { seconds };
     let right = on.right() - 12.0;

@@ -108,7 +108,7 @@ FfmMenus *ffm_open(uint32_t version, const FfmDoor *door);
 FfmMenus *ffm_open_sample(uint32_t version, const char *root);
 void ffm_close(FfmMenus *menus);
 
-/* "build_menu", "bag", "stage", "health", "notebook", "map", "planner", "settings", "raid",
+/* "build_menu", "bag", "stage", "health", "notebook", "overview", "map", "planner", "settings", "raid",
  * "raid_report", "start" (the main menu before any world), or about an entity "machine", "chest" (tanks too) or "wall_store". Gives 0 when there is no such screen. */
 uint32_t ffm_show(FfmMenus *menus, const char *screen, uint64_t about);
 /* Back to the display during play. */
@@ -132,7 +132,9 @@ uint32_t ffm_settings(FfmMenus *menus, const char *settings);
  *   {"set": "view", "to": 100}   the player changed a setting; carry it out and keep it
  *   {"keys": {"bag": "K", ...}}  these actions got another key, by its name; keep it, and tell what
  *                                is written on it with ffm_settings
- *   {"usual_keys": true}         every action gets its first key back; tell them with ffm_settings
+ *   {"usual_keys": true}         every action gets its first key and button back; tell them with ffm_settings
+ *   {"pad": {"jump": "Gamepad_FaceButton_Left", ...}}  these actions got another button, "Hold+" before it
+ *                                when the right face button is held with it; keep it, tell it as "pad"
  *   {"leave": true}              the player leaves the game
  *   {"home": true}               back to the main menu, the screen "start"
  *   {"paste": true}              pass the text of the clipboard to ffm_paste

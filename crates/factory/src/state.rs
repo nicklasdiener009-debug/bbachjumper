@@ -8,11 +8,12 @@ use crate::node::{
     MOST_SPEED, MOST_WATER, NONE,
 };
 use crate::power::Pin;
+use crate::signals;
 use crate::site::{
     flows_or_lies, idle_machine, is_solid, junction, machine, new_node, pattern, works, Built, Plan, Site,
 };
 use crate::Flows;
-use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, SiteChange, TeamId, MOST_ARRANGED};
+use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, Signal, SiteChange, TeamId, MOST_ARRANGED};
 use ff_base::{Bad, Reader, Wire};
 use ff_content::{
     Content, Guild, ItemId, MachineId, MachineKind, RecipeId, TransportId, TransportKind, BOOST_SLOTS, PART_SLOTS,
@@ -286,8 +287,18 @@ impl Site {
                 (water != 100).then_some((*entity, water))
             })
             .collect();
+        let muffled: Vec<EntityId> = self
+            .built
+            .iter()
+            .filter_map(|(entity, b)| {
+                let Built::Node(n) = b else { return None };
+                self.nodes[*n].muffled.then_some(*entity)
+            })
+            .collect();
         // Each of these lists stands after the ones before it, if need be empty ones.
-        let after_orders = !watered.is_empty();
+        let after_muffled = !self.ropes.is_empty();
+        let after_water = !muffled.is_empty() || after_muffled;
+        let after_orders = !watered.is_empty() || after_water;
         let after_beds = !orders.is_empty() || after_orders;
         let after_cares = !beds.is_empty() || after_beds;
         let after_tanks = !cared.is_empty() || after_cares;
@@ -354,6 +365,12 @@ impl Site {
         if after_orders {
             watered.put(out);
         }
+        if after_water {
+            muffled.put(out);
+        }
+        if after_muffled {
+            self.ropes.put(out);
+        }
     }
 
     fn write_node(&self, node: &Node, out: &mut Vec<u8>) {
@@ -370,7 +387,8 @@ impl Site {
             // What a tower holds stands at the end, for saves from before it held anything.
             What::Nothing | What::Tower(_) => {}
             What::Clutch(c) => (node.on, c.rank).put(out),
-            What::Pump(_) => node.on.put(out),
+            What::Pump(_) | What::Lever => node.on.put(out),
+            What::Watcher(signal) | What::Gate(signal) => (node.on, *signal).put(out),
             What::Works(w) => {
                 match w.deposit {
                     Some(d) => d.put(out),
@@ -563,6 +581,17 @@ impl Site {
         if r.left() > 0 {
             site.read_water(content, r)?;
         }
+        if r.left() > 0 {
+            site.read_muffled(content, r)?;
+        }
+        if r.left() > 0 {
+            site.read_ropes(r)?;
+        }
+        // The content may have taken the last rope of one that was on.
+        for n in 0..site.nodes.len() {
+            let node = &mut site.nodes[n];
+            node.on &= !matches!(node.what, What::Watcher(_) | What::Gate(_)) || site.ropes.contains_key(&node.entity);
+        }
         // Only now is it known which of the slotted machines still give a free run.
         for n in slotted_nodes {
             if let What::Works(w) = &mut site.nodes[n].what {
@@ -732,7 +761,7 @@ impl Site {
             check(aid != Aid::default() && aid.is_possible())?;
             let node = &mut self.nodes[n];
             // A machine that the content has made into something else no longer has any.
-            if matches!(node.what, What::Works(_)) {
+            if node.what.takes_aid() {
                 node.aid = aid;
                 node.fit(content, self.floor.clock.now);
                 self.repace(n);
@@ -743,7 +772,8 @@ impl Site {
 
     fn read_water(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         let list = Vec::<(EntityId, u8)>::get(r)?;
-        check(!list.is_empty())?;
+        // Empty where only a later list has something.
+        check(!list.is_empty() || r.left() > 0)?;
         let mut last = None;
         for (entity, water) in list {
             rising(&mut last, entity)?;
@@ -796,7 +826,23 @@ impl Site {
         Ok(())
     }
 
-    /// The ground of beds, and what stands beside them.
+    /// Signal ropes. One that the content no longer allows is gone.
+    fn read_ropes(&mut self, r: &mut Reader) -> Result<(), Bad> {
+        let ropes = read::<BTreeMap<EntityId, BTreeSet<EntityId>>>(r)?;
+        check(!ropes.is_empty())?;
+        for (to, inputs) in ropes {
+            check(!inputs.is_empty())?;
+            for from in inputs {
+                match self.may_wire(from, to, true) {
+                    Ok(()) => self.wire(from, to, true),
+                    Err(Refusal::NotPossibleHere {}) => {}
+                    Err(_) => return Err(Bad::Value),
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// How stores are arranged. What the content no longer knows drops out.
     fn read_orders(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         let list = Vec::<(EntityId, Vec<ItemId>)>::get(r)?;
@@ -814,6 +860,7 @@ impl Site {
         Ok(())
     }
 
+    /// The ground of beds, and what stands beside them.
     fn read_beds(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         let list = Vec::<Bedded>::get(r)?;
         check(!list.is_empty() || r.left() > 0)?;
@@ -844,6 +891,27 @@ impl Site {
         for (a, b) in pairs.into_iter().filter(|(a, b)| a < b) {
             if self.may_stand_beside(content, a, &[b]).is_ok() {
                 self.stand_beside(a, &[b]);
+            }
+        }
+        Ok(())
+    }
+
+    /// The machines that are muffled.
+    fn read_muffled(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
+        let list = Vec::<EntityId>::get(r)?;
+        // Empty where only a later list has something.
+        check(!list.is_empty() || r.left() > 0)?;
+        let mut last = None;
+        for entity in list {
+            rising(&mut last, entity)?;
+            let n = self.node(entity).map_err(|_| Bad::Value)?;
+            let node = &mut self.nodes[n];
+            check(matches!(node.kind, Kind::Machine(_)))?;
+            // The content may have made something else of it.
+            if matches!(node.what, What::Works(_) | What::Engine(_)) {
+                node.muffled = true;
+                node.fit(content, self.floor.clock.now);
+                self.repace(n);
             }
         }
         Ok(())
@@ -935,7 +1003,15 @@ impl Site {
                 (node.on, c.rank) = <(bool, u8)>::get(r)?;
                 check(c.rank <= MOST_RANK)?;
             }
-            What::Pump(_) => node.on = bool::get(r)?,
+            What::Pump(_) | What::Lever => node.on = bool::get(r)?,
+            what @ (What::Watcher(_) | What::Gate(_)) => {
+                let signal;
+                (node.on, signal) = <(bool, Signal)>::get(r)?;
+                check(signals::fits(what, signal))?;
+                if let What::Watcher(s) | What::Gate(s) = what {
+                    *s = signal;
+                }
+            }
             What::Works(w) => {
                 let mut fits = w.work > 0;
                 let mut had_work = w.deposit.is_some();

@@ -18,7 +18,21 @@ const SOURCES: [&str; 8] = [
 ];
 
 /// Enums in those files that say how something is, or only wrap another, not that something happens.
-const NOT_EVENTS: [&str; 9] = ["Command", "Audience", "BuildKind", "RaidSide", "Filter", "Shape", "At", "Kind", "Card"];
+const NOT_EVENTS: [&str; 13] = [
+    "Command",
+    "Audience",
+    "BuildKind",
+    "RaidSide",
+    "Filter",
+    "Shape",
+    "At",
+    "Kind",
+    "Card",
+    "Signal",
+    "Stopped",
+    "Begins",
+    "ApprenticeDoes",
+];
 
 /// The public enums of a source file with the names of their variants; also those inside
 /// `wire_enum!` and `messages!`.

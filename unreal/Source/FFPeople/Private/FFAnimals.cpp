@@ -43,7 +43,8 @@ namespace
 		{{150.0, 45.0, 130.0}, {.32f, .17f, .06f}}, {{150.0, 45.0, 120.0}, {.32f, .17f, .06f}}, {{120.0, 45.0, 80.0}, {.08f, .05f, .035f}}, {{45.0, 18.0, 28.0}, {.45f, .36f, .24f}},
 		{{110.0, 50.0, 80.0}, {.62f, .58f, .48f}}, {{100.0, 32.0, 65.0}, {.30f, .18f, .08f}}, {{55.0, 26.0, 50.0}, {.40f, .37f, .33f}},
 		{{230.0, 65.0, 160.0}, {.13f, .05f, .02f}}, {{230.0, 70.0, 160.0}, {.05f, .025f, .015f}},
-		{{140.0, 36.0, 90.0}, {.20f, .19f, .17f}}, {{105.0, 28.0, 90.0}, {.30f, .20f, .09f}}};
+		{{140.0, 36.0, 90.0}, {.20f, .19f, .17f}}, {{105.0, 28.0, 90.0}, {.30f, .20f, .09f}},
+		{{115.0, 45.0, 85.0}, {.36f, .32f, .27f}}, {{55.0, 26.0, 50.0}, {.40f, .37f, .33f}}};
 	static_assert(UE_ARRAY_COUNT(Plain) == int32(FFBeast::Kind::Many));
 
 	int32 InYard(Kind What) { return int32(What == Kind::Sheep ? FFBeast::Kind::Sheep : What == Kind::Goose ? FFBeast::Kind::Goose : FFBeast::Kind::Dog); }
@@ -60,6 +61,8 @@ struct AFFAnimals::FBeast
 	/// The eyes of a clockwork, which its body keeps. They go out with its spring.
 	UMaterialInstanceDynamic* Lamps = nullptr;
 	bool bDark = false;
+	/// On its wings, off the land.
+	bool bFlies = false;
 };
 
 struct AFFAnimals::FWild
@@ -103,6 +106,8 @@ struct AFFAnimals::FInside
 	/// Of each kind; the animals keep pointing at the frames, so these never move.
 	FFBeast::Frame Frames[int32(FFBeast::Kind::Many)];
 	FFFPersonSuit Suits[int32(FFBeast::Kind::Many)];
+	/// The bones of the mesh that carry wings: they grow out of the body, which has folded ones.
+	TArray<int32> Wings[int32(FFBeast::Kind::Many)];
 };
 
 AFFAnimals::AFFAnimals()
@@ -274,6 +279,10 @@ void AFFAnimals::Load()
 				}
 				const std::string Bone = FFBoneName(Skeleton, I);
 				Ours.Add(INDEX_NONE);
+				if (Bone.rfind("wing_", 0) == 0 || Bone.rfind("tip_", 0) == 0)
+				{
+					In->Wings[Kind].Add(I);
+				}
 				if (FFBeast::Knows(Bone))
 				{
 					const FVector At = Whole[I].GetLocation() / 100.0;
@@ -384,11 +393,16 @@ void AFFAnimals::Move(FBeast& Beast, const FVector& At, double Yaw, float Time, 
 	{
 		return float(Link->Library().height(Link->Client(), FMath::RoundToInt32(East * Size * 1000.0), FMath::RoundToInt32(North * Size * 1000.0)) / 1000.0 / Size);
 	};
-	const bool bLand = bOnLand && FMath::Abs(Land(Now.X, Now.Z) - Now.Y) < OffLand;
+	Now.bFlies = Beast.bFlies;
+	const bool bLand = bOnLand && !Beast.bFlies && FMath::Abs(Land(Now.X, Now.Z) - Now.Y) < OffLand;
 	Beast.Moves->Step(Now, bLand ? FFBeast::Ground(Land) : FFBeast::Ground());
 	if (UFFPersonBody* Drawn = Cast<UFFPersonBody>(CastChecked<USkeletalMeshComponent>(Beast.Body)->GetAnimInstance()))
 	{
 		In->Suits[Beast.Kind].Fill(Beast.Moves->Now, Drawn->Bones);
+		for (const int32 Wing : In->Wings[Beast.Kind])
+		{
+			Drawn->Bones[Wing].SetScale3D(FVector(FMath::Max(0.001f, Beast.Moves->Spread)));
+		}
 	}
 }
 
@@ -432,6 +446,10 @@ uint32 AFFAnimals::NearestKennel(const FVector& At) const
 void AFFAnimals::DrawWild(const FfFrame& Frame, const FVector& Eyes, float Time)
 {
 	const auto Yaw = [](const FVector2D& Way) { return FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)); };
+	// What lives in one country only, by its kind (crates/animals/src/wild.rs).
+	constexpr uint8 Goose = 5, Goat = 6, Stag = 7, Sheep = 8, Horse = 9;
+	// An older pack has their tame cousins only.
+	const auto Has = [this](FFBeast::Kind Best, FFBeast::Kind Else) { return Meshes[int32(Best)] ? Best : Else; };
 	TSet<uint32> There;
 	for (size_t I = 0; I < Frame.animal_count; ++I)
 	{
@@ -445,10 +463,10 @@ void AFFAnimals::DrawWild(const FfFrame& Frame, const FVector& Eyes, float Time)
 		{
 			// Of fifteen in a row six deer are a herd and three boar a family (crates/world/src/wild.rs): one stag, and young ones.
 			const uint32 Place = Is.id % 15;
-			const bool bYoung = Place == 6 || Place == 11 || Place == 12;
+			const bool bYoung = Is.kind < 3 && (Place == 6 || Place == 11 || Place == 12);
 			const bool bHound = Is.kind == 4;
-			const FFBeast::Kind Which = Is.kind == 1 ? FFBeast::Kind::Boar : Is.kind == 2 ? FFBeast::Kind::Hare : Is.kind == 3 ? FFBeast::Kind::Wolf : bHound ? FFBeast::Kind::Dog : Place == 0 ? FFBeast::Kind::Stag : FFBeast::Kind::Hind;
-			Make(One.Beast, int32(Which), Is.id, (bHound || Is.kind == 3 ? 0.96 : bYoung ? 0.76 : 0.94) + 0.12 * FFAnimal::Chance(Is.id, 3, 7));
+			const FFBeast::Kind Which = Is.kind == 1 ? FFBeast::Kind::Boar : Is.kind == 2 ? FFBeast::Kind::Hare : Is.kind == 3 ? FFBeast::Kind::Wolf : bHound ? FFBeast::Kind::Dog : Is.kind == Goose ? Has(FFBeast::Kind::WildGoose, FFBeast::Kind::Goose) : Is.kind == Goat ? Has(FFBeast::Kind::Goat, FFBeast::Kind::Sheep) : Is.kind == Sheep ? FFBeast::Kind::Sheep : Is.kind == Horse ? FFBeast::Kind::RidingHorse : Is.kind == Stag || Place == 0 ? FFBeast::Kind::Stag : FFBeast::Kind::Hind;
+			Make(One.Beast, int32(Which), Is.id, (bHound || Is.kind == 3 ? 0.96 : Is.kind == Stag ? 1.04 : Is.kind == Horse ? 0.92 : bYoung ? 0.76 : 0.94) + 0.12 * FFAnimal::Chance(Is.id, 3, 7));
 			// A hound has just left the nearest kennel, and one dog fewer lies there.
 			One.bHound = bHound;
 			One.Kennel = bHound ? NearestKennel(At) : 0;
@@ -489,10 +507,17 @@ void AFFAnimals::DrawWild(const FfFrame& Frame, const FVector& Eyes, float Time)
 				One.Yaw += FMath::FindDeltaAngleDegrees(One.Yaw, Yaw(Prey)) * (1.0 - FMath::Exp(-12.0 * Time));
 			}
 		}
+		// Frightened geese go up, and come down with their wings still out.
+		if (Is.kind == Goose)
+		{
+			const UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>();
+			const double Land = Link->Library().height(Link->Client(), FMath::RoundToInt32(Is.feet.x * 1000.0), FMath::RoundToInt32(Is.feet.z * 1000.0)) / 1000.0;
+			One.Beast.bFlies = Is.feet.y - Land > (One.Beast.bFlies ? 0.03 : 0.06);
+		}
 		const double Away = FVector::Dist(At, Eyes);
 		One.bAlert = !bLeaps && !bMoves && Away < Notices * (One.bAlert ? 1.15 : 1.0);
 		// Whoever hunts does not graze.
-		Move(One.Beast, At, One.Yaw, Time, bMoves || Is.fleeing || Is.kind >= 3 ? 0.f : 1.f, One.bAlert, Yaw(FVector2D(Eyes - At)), false, true, 0.f, bLeaps ? 1.f : 0.f);
+		Move(One.Beast, At, One.Yaw, Time, bMoves || Is.fleeing || Is.kind == 3 || Is.kind == 4 ? 0.f : 1.f, One.bAlert, Yaw(FVector2D(Eyes - At)), false, true, 0.f, bLeaps ? 1.f : 0.f);
 	}
 	for (auto One = In->Wild.CreateIterator(); One; ++One)
 	{

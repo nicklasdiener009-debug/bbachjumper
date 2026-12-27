@@ -5,9 +5,11 @@ use crate::game::Game;
 use ff_api::PlayerId;
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_protocol::ServerMessage;
+use std::collections::VecDeque;
 
 /// So many lines and places may come at once, then one a second.
 const AT_ONCE: u64 = 5;
+const LATELY: usize = 10;
 /// Nobody points at what is farther from them than this.
 const FARTHEST_MM: u64 = 500_000;
 
@@ -15,6 +17,8 @@ const FARTHEST_MM: u64 = 500_000;
 pub struct Talk {
     /// The step up to which what was sent is paid for.
     paid_to: u64,
+    /// The last lines they said, the newest last, for a report about them.
+    lately: VecDeque<String>,
 }
 
 impl Talk {
@@ -31,11 +35,18 @@ impl Talk {
     pub fn said(&mut self, now: u64, player: PlayerId, name: &str, text: &str) -> Option<ServerMessage> {
         let text: String = text.chars().filter(|c| shows(*c)).collect();
         let text = text.trim();
-        (!text.is_empty() && self.may(now)).then(|| ServerMessage::Said {
-            player,
-            name: name.into(),
-            text: text.into(),
-        })
+        if text.is_empty() || !self.may(now) {
+            return None;
+        }
+        self.lately.push_back(text.into());
+        if self.lately.len() > LATELY {
+            self.lately.pop_front();
+        }
+        Some(ServerMessage::Said { player, name: name.into(), text: text.into() })
+    }
+
+    pub fn lately(&self) -> impl Iterator<Item = &str> {
+        self.lately.iter().map(String::as_str)
     }
 
     pub fn pointed(&mut self, now: u64, game: &Game, player: PlayerId, name: &str, pos: Pos) -> Option<ServerMessage> {

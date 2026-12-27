@@ -22,7 +22,7 @@ GATES = ("raid_gate", "portal")
 # Open ground with a fence, so that the animals in it are seen.
 YARDS = ("pasture", "goose_pen", "kennel", "stud_fold")
 # Horses and carts, which crates/drawing/src/moving.rs moves about.
-MOVERS = ("cart", "hand_cart", "mount", "rail", "boat", "skiff", "steam_wagon")
+MOVERS = ("cart", "hand_cart", "mount", "rail", "boat", "skiff", "steam_wagon", "airship")
 WHEEL = 0.55
 FACING = {"north": (0, 1), "south": (0, -1), "east": (1, 0), "west": (-1, 0)}
 # What lies on belts, by the category of an item.
@@ -954,6 +954,51 @@ def steam_wagon(level):
     return p
 
 
+def airship(level):
+    """A boat-shaped gondola under a long silk envelope, roped to it, with a fin and a screw at the stern.
+    The one who flies it stands on the deck, 0.9 m up at the origin, like the wagon's driver."""
+    p = Piece()
+    deck, sides = 0.9, (12, 10, 8, 6)[level]
+    # The hull: a flat keel, a deck, rails along both sides.
+    p.box("dark_oak", (-0.75, 0.3, -1.5), (0.75, 0.62, 1.4))
+    p.box("oak", (-0.9, 0.62, -1.7), (0.9, deck, 1.6))
+    if level < 3:
+        for side in (-1, 1):
+            a, b = sorted((side * 0.9, side * 0.83))
+            p.box("oak", (a, deck, -1.7), (b, 1.3, -0.35))
+            p.box("oak", (a, deck, 0.6), (b, 1.3, 1.6))
+        p.box("oak", (-0.83, deck, -1.7), (0.83, 1.3, -1.63))
+        # The firebox behind the helm, its pipe leading the hot air up into the silk.
+        p.box("iron", (-0.28, deck, -0.95), (0.28, 1.45, -0.45))
+        p.rod("bronze", (0.0, 1.45, -0.7), (0.0, 3.0, -0.7), 0.09, sides)
+    if level < 2:
+        p.rod("iron", (0.0, deck, 0.45), (0.0, 1.8, 0.3), 0.03, 6)
+        p.rod("pale_oak", (-0.2, 1.82, 0.3), (0.2, 1.82, 0.3), 0.035, 6)
+    # The envelope, in rings from nose to tail, with bronze hoops between.
+    rings = ((-3.1, 0.25), (-2.2, 1.05), (-0.8, 1.55), (0.8, 1.55), (2.2, 1.1), (3.2, 0.2))
+    if level == 3:
+        rings = (rings[0], rings[2], rings[3], rings[5])
+    for (a, wide_a), (b, wide_b) in zip(rings, rings[1:]):
+        steps = 1
+        for k in range(steps):
+            north = a + (b - a) * (k + 0.5) / steps
+            radius = wide_a + (wide_b - wide_a) * (k + 0.5) / steps
+            p.rod("white_cloth", (0.0, 4.2, a + (b - a) * k / steps), (0.0, 4.2, a + (b - a) * (k + 1) / steps),
+                  radius, sides)
+        if level < 2 and wide_a > 0.5:
+            p.rod("bronze", (0.0, 4.2, a - 0.04), (0.0, 4.2, a + 0.04), wide_a + 0.03, sides)
+    if level < 3:
+        for side in (-1, 1):
+            for north in (-1.5, 1.4):
+                p.rod("dark_oak", (side * 0.86, 1.3 if north < 0 else deck, north), (side * 1.0, 3.2, north * 0.9), 0.025, 5)
+        p.box("dark_oak", (-0.04, 4.3, -3.4), (0.04, 5.6, -2.4))
+        p.box("dark_oak", (-1.4, 4.16, -3.3), (1.4, 4.24, -2.6))
+        p.rod("iron", (0.0, 0.75, -1.7), (0.0, 0.75, -2.05), 0.05, 6)
+        p.box("pale_oak", (-0.65, 0.68, -2.1), (0.65, 0.82, -2.05))
+        p.box("pale_oak", (-0.07, 0.1, -2.1), (0.07, 1.4, -2.05))
+    return p
+
+
 def horse(level):
     """Only its size and its steps; a real one takes its place."""
     p = Piece()
@@ -997,6 +1042,25 @@ def crossing(kind, level):
     else:
         ports = [port(f) for f in FACING]
     return coffer((2.0, 2.0, 2.0), ports, level)
+
+
+def signaller(kind, level):
+    """A lever, a watcher or a signal gate: a post that shows from afar which of them it is."""
+    p = Piece()
+    p.box("dark_oak", (-0.3, 0.0, -0.3), (0.3, 0.15, 0.3))
+    p.box("oak", (-0.1, 0.15, -0.1), (0.1, 1.2, 0.1))
+    if kind == "lever":
+        p.box("iron", (-0.16, 1.0, -0.16), (0.16, 1.2, 0.16))
+        p.rod("oak", (0.0, 1.1, 0.0), (0.3, 1.85, 0.0), 0.04, 8 if level < 2 else 4)
+    elif kind == "sensor":
+        p.box("oak", (-0.25, 1.2, -0.25), (0.25, 1.7, 0.25))
+        p.rod("iron", (0.0, 1.45, 0.25), (0.0, 1.45, 0.4), 0.15, 12 if level < 2 else 6)
+    else:
+        p.box("oak", (-0.4, 1.2, -0.15), (0.4, 1.8, 0.15))
+        if level < 3:
+            for east in (-0.24, 0.0, 0.24):
+                p.box("iron", (east - 0.06, 1.35, 0.15), (east + 0.06, 1.65, 0.2))
+    return p
 
 
 def read(data, folder):
@@ -1110,9 +1174,12 @@ def all_of(data, finished):
         elif kind in MOVERS:
             # The first stage has a cart that is pushed, whether the content has a word for it or not.
             pushed = kind == "hand_cart" or one["stage"] == "settlement"
-            piece = {"mount": horse, "rail": wagon, "boat": barge, "skiff": skiff, "steam_wagon": steam_wagon}.get(kind)
+            piece = {"mount": horse, "rail": wagon, "boat": barge, "skiff": skiff, "steam_wagon": steam_wagon, "airship": airship}.get(kind)
             add(one["id"], piece or (lambda n, by=pushed: cart(n, by)))
         else:
+            if kind in ("lever", "sensor", "gate"):
+                add(one["id"], lambda n, k=kind: signaller(k, n))
+                continue
             what = kind if kind in ("gearbox", "pump", "pipe_cross") else "crossing"
             drawn = first.setdefault(what, one["id"])
             if drawn == one["id"]:

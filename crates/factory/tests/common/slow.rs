@@ -51,6 +51,7 @@ struct Node {
     aid: Aid,
     /// What a Mill Dam leaves a water wheel of its river, in percent.
     water: u8,
+    muffled: bool,
     bed: Bed,
     beside: BTreeSet<EntityId>,
     feeds: Vec<Feed>,
@@ -529,6 +530,10 @@ impl Slow {
             speed = (speed * part.speed_pct / 100).max(1);
             power = (power * part.power_pct).div_ceil(100);
         }
+        // A muffled engine gives less force at the same fuel: see where its force is summed.
+        if n.muffled && m.kind != MachineKind::Generator {
+            speed = (speed * self.number("muffle_speed_pct") as u32).div_ceil(100);
+        }
         if m.id == "seed_field" {
             speed = (speed * self.grows(n)).div_ceil(100);
         }
@@ -670,12 +675,11 @@ impl Slow {
     fn gives(&self, n: &Node, m: &Machine) -> u64 {
         let force = self.craft(n).map_or(100, |c| c.force_pct);
         let plain = u64::from((m.generates_w * self.percent(n).0).div_ceil(100) * force).div_ceil(100);
+        let plain = (plain * (100 + u64::from(n.aid.speed))).div_ceil(100);
         let force = self.working_parts(n).into_iter().fold(plain, |w, p| (w * u64::from(p.output_pct)).div_ceil(100));
-        if m.source == Some(Source::Water) {
-            (force * u64::from(n.water)).div_ceil(100)
-        } else {
-            force
-        }
+        let force = if m.source == Some(Source::Water) { (force * u64::from(n.water)).div_ceil(100) } else { force };
+        let quiet = if n.muffled { self.number("muffle_speed_pct") as u64 } else { 100 };
+        (force * quiet).div_ceil(100)
     }
 
     /// What a new grade or new parts make of the setting and of the count of runs.
@@ -1776,6 +1780,7 @@ impl Slow {
                 use TransportKind::*;
                 let known = |t: &Transport| {
                     matches!(t.kind, Splitter | Merger | Sorter | Post | Gearbox | Clutch | PipeCross | Pump)
+                        || t.kind.is_signal()
                 };
                 new(entity) && c.transport(*kind).is_some_and(known)
             }
@@ -1832,10 +1837,14 @@ impl Slow {
                 let kind = self.nodes.get(entity).and_then(|n| self.machine(n)).map(|m| m.kind);
                 let clutch = self.nodes.get(entity).and_then(|n| c.transport(n.transport?));
                 matches!(kind, Some(Extractor | Crafter | Generator | PowerStorage))
-                    || clutch.is_some_and(|t| matches!(t.kind, TransportKind::Clutch | TransportKind::Pump))
+                    || clutch.is_some_and(|t| {
+                        matches!(t.kind, TransportKind::Clutch | TransportKind::Pump | TransportKind::Lever)
+                    })
             }
             // Only for showing: the two are never compared with it.
             SiteChange::Arrange { .. } => unreachable!("no run makes it"),
+            // Ropes have a test of their own.
+            SiteChange::Wire { .. } | SiteChange::SetSignal { .. } => unreachable!("no run makes it"),
             SiteChange::SetRank { entity, rank } => {
                 let n = self.nodes.get(entity);
                 let clutch = n.and_then(|n| c.transport(n.transport?)).is_some_and(|t| t.kind == TransportKind::Clutch);
@@ -1890,14 +1899,22 @@ impl Slow {
             }
             SiteChange::Aid { entity, speed, force } => {
                 let Some(n) = self.nodes.get(entity) else { return false };
-                let works =
-                    self.machine(n).is_some_and(|m| matches!(m.kind, MachineKind::Extractor | MachineKind::Crafter));
-                works && n.aid != Aid { speed: *speed, force: *force } && *speed <= 90 && *force <= 90
+                let takes = self.machine(n).is_some_and(|m| match m.kind {
+                    MachineKind::Extractor | MachineKind::Crafter => true,
+                    MachineKind::Generator => matches!(m.source, Some(Source::Water | Source::Wind)),
+                    _ => false,
+                });
+                takes && n.aid != Aid { speed: *speed, force: *force } && *speed <= 90 && *force <= 90
             }
             SiteChange::Flow { entity, percent } => {
                 let Some(n) = self.nodes.get(entity) else { return false };
                 let turned = self.machine(n).is_some_and(|m| m.source == Some(Source::Water));
                 turned && n.water != *percent && *percent <= 200
+            }
+            SiteChange::Muffle { entity, on } => {
+                let Some(n) = self.nodes.get(entity) else { return false };
+                let works = self.machine(n).is_some_and(|m| m.loudness > 0 && m.kind != MachineKind::Storage);
+                works && n.muffled != *on
             }
             SiteChange::SetPart { entity, slot, item } => {
                 let Some(n) = self.nodes.get(entity) else { return false };
@@ -1923,6 +1940,14 @@ impl Slow {
                 let Some(n) = self.nodes.get(entity) else { return false };
                 let here = n.transport.is_some() || self.machine(n).unwrap().kind == MachineKind::Generator;
                 here && self.joined(*entity).is_some_and(|net| net.iter().any(|e| self.nodes[e].broken))
+            }
+            SiteChange::BreakPin { entity } => {
+                let holds = |e: &EntityId| {
+                    let n = &self.nodes[e];
+                    n.transport.is_some() || self.machine(n).unwrap().kind == MachineKind::Generator
+                };
+                let net = self.nodes.get(entity).and_then(|_| self.joined(*entity));
+                net.is_some_and(|net| net.iter().any(holds) && net.iter().all(|e| !self.nodes[e].broken))
             }
             SiteChange::Online { team, online } => self.online.contains(team) != *online,
             SiteChange::SetFilter { entity, port, filter } => {
@@ -2048,6 +2073,7 @@ impl Slow {
                         extras: n.extras,
                         aid: n.aid,
                         water: n.water,
+                        muffled: n.muffled,
                         bed: n.bed,
                         beside: n.beside,
                         feeds: n.feeds,
@@ -2126,6 +2152,7 @@ impl Slow {
                     held: vec![None; exits],
                     post: t.kind == TransportKind::Post,
                     filters: vec![Filter::Anything {}; filters],
+                    on: !matches!(t.kind, TransportKind::Sensor | TransportKind::Gate),
                     ..new
                 };
                 self.nodes.insert(entity, Node { transport: Some(kind), team, ..junction });
@@ -2209,6 +2236,8 @@ impl Slow {
             }
             // Only for showing: the two are never compared with it.
             SiteChange::Arrange { .. } => unreachable!("no run makes it"),
+            // Ropes have a test of their own.
+            SiteChange::Wire { .. } | SiteChange::SetSignal { .. } => unreachable!("no run makes it"),
             SiteChange::SetRank { entity, rank } => {
                 self.nodes.get_mut(&entity).unwrap().rank = rank;
                 self.touched.insert(entity);
@@ -2244,6 +2273,7 @@ impl Slow {
                 self.worked.remove(&entity);
                 let mut n = self.nodes[&entity].clone();
                 (n.machine, n.tier, n.part, n.runs, n.left, n.blocked) = (Some(kind), 0, false, 0, None, false);
+                n.muffled = false;
                 for (slot, item) in n.parts.iter_mut().enumerate() {
                     let stays = item.and_then(|i| self.content.part(i)).is_some_and(|p| {
                         usize::from(p.slot) == slot.min(3) && p.fits.iter().any(|f| f.0 == kind && f.1 == 0)
@@ -2288,6 +2318,10 @@ impl Slow {
                 self.nodes.get_mut(&entity).unwrap().aid = Aid { speed, force };
                 self.refit(entity);
             }
+            SiteChange::Muffle { entity, on } => {
+                self.nodes.get_mut(&entity).unwrap().muffled = on;
+                self.refit(entity);
+            }
             SiteChange::SetPart { entity, slot, item } => {
                 let n = self.nodes.get_mut(&entity).unwrap();
                 (n.parts[usize::from(slot)], n.runs) = (item, 0);
@@ -2297,6 +2331,13 @@ impl Slow {
                 for e in self.joined(entity).unwrap() {
                     let n = self.nodes.get_mut(&e).unwrap();
                     (n.strain, n.broken) = (0, false);
+                }
+                self.touched.insert(entity);
+            }
+            SiteChange::BreakPin { entity } => {
+                for e in self.joined(entity).unwrap() {
+                    let n = self.nodes.get_mut(&e).unwrap();
+                    (n.strain, n.broken) = (0, true);
                 }
                 self.touched.insert(entity);
             }
@@ -2488,6 +2529,7 @@ impl Slow {
             parts: n.parts,
             guild: n.guild,
             aid: n.aid,
+            muffled: n.muffled,
             fastest: self.fastest(n),
             watts,
             state,
@@ -2560,7 +2602,8 @@ impl Slow {
             };
         }
         let Some(m) = self.machine(n) else {
-            let clutch = n.transport.map(|t| self.content.transport(t).unwrap().kind) == Some(TransportKind::Clutch);
+            let kind = n.transport.map(|t| self.content.transport(t).unwrap().kind);
+            let clutch = kind.is_some_and(|k| k == TransportKind::Clutch || k.is_signal());
             return (if clutch && !n.on { State::SwitchedOff } else { rests }, None);
         };
         let busy = n.left.is_some() || n.blocked;

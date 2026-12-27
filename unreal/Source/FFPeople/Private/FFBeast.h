@@ -17,7 +17,7 @@ namespace FFBeast
 	using FFPerson::Quat;
 	using FFPerson::Vec;
 
-	enum class Kind { Stag, Hind, Boar, Hare, Sheep, Dog, Goose, RidingHorse, CartHorse, Wolf, Clockhound, Many };
+	enum class Kind { Stag, Hind, Boar, Hare, Sheep, Dog, Goose, RidingHorse, CartHorse, Wolf, Clockhound, Goat, WildGoose, Many };
 	/// The model of each, `SK_beast_...`.
 	extern const char* const Names[int(Kind::Many)];
 
@@ -26,7 +26,7 @@ namespace FFBeast
 	/// Whether a bone is one of ours; an import may add others.
 	bool Knows(const std::string& Name);
 
-	enum Trunk { Root, Body, Chest, Neck1, Neck2, Head, Tail1, Tail2, EarL, EarR, Key, Trunks };
+	enum Trunk { Root, Body, Chest, Neck1, Neck2, Head, Tail1, Tail2, EarL, EarR, Key, WingL, WingR, TipL, TipR, Trunks };
 
 	/// The bones of one model, once for all animals that have it.
 	struct Frame
@@ -52,6 +52,7 @@ namespace FFBeast
 		float Rest = 0;             // 1: it lies down on its legs, 0.5: halfway, which for a dog is to sit
 		float Growls = 0;           // 1: head low before a foe, ears back; a wolf crouches to leap
 		bool bWound = true;         // the key of a clockwork turns
+		bool bFlies = false;        // with wings, over whatever is below
 	};
 
 	using Ground = std::function<float(double X, double Z)>;
@@ -63,6 +64,8 @@ namespace FFBeast
 		void Step(const Seen& What, const Ground& Floor);
 		/// Every bone, in the space of the body.
 		std::vector<Place> Now;
+		/// How far the wings are spread. At 0 they are folded away, and the game hides them.
+		float Spread = 0;
 		/// For the tests: metres that a standing foot is from where it should be, and whether each stands.
 		float Slipped = 0;
 		std::array<bool, 4> Stands{};
@@ -101,7 +104,7 @@ namespace FFBeast
 		std::array<FootState, 4> Feet;
 		std::array<float, 4> High{}; // of the ground under each foot
 		const Ground* Floor = nullptr;
-		bool bStarted = false, bMoves = false;
+		bool bStarted = false, bMoves = false, bLifts = false;
 		float Clock = 0, Phase = 0, LastYaw = 0, Turning = 0;
 		float Trot = 0, Gallop = 0, Go = 0, Down = 0, Low = 0, Rest = 0, Shake = 0;
 		FFPerson::Follow<float> Grazes, Wakes, Looks, Slope, Level, Threat;

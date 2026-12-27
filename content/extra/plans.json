@@ -1,5 +1,133 @@
 [
  {
+  "id": "plan_stone_axe",
+  "name": "Plan: Stone Axe",
+  "stage": "settlement",
+  "makes": "stone_axe",
+  "per_min": 30.0,
+  "slowest_supply_busy_pct": 83,
+  "machines": [
+   {
+    "recipe": "stone_axe",
+    "count": 3
+   },
+   {
+    "recipe": "stick",
+    "count": 2
+   },
+   {
+    "recipe": "loose_stone",
+    "count": 3
+   }
+  ],
+  "needs": [
+   {
+    "item": "oak_log",
+    "per_min": 25.0
+   },
+   {
+    "item": "limestone",
+    "per_min": 37.5
+   }
+  ]
+ },
+ {
+  "id": "plan_stone_pick",
+  "name": "Plan: Stone Pickaxe",
+  "stage": "settlement",
+  "makes": "stone_pick",
+  "per_min": 50.0,
+  "slowest_supply_busy_pct": 93,
+  "machines": [
+   {
+    "recipe": "stone_pick",
+    "count": 5
+   },
+   {
+    "recipe": "stick",
+    "count": 3
+   },
+   {
+    "recipe": "loose_stone",
+    "count": 7
+   }
+  ],
+  "needs": [
+   {
+    "item": "oak_log",
+    "per_min": 41.67
+   },
+   {
+    "item": "limestone",
+    "per_min": 100.0
+   }
+  ]
+ },
+ {
+  "id": "plan_iron_axe",
+  "name": "Plan: Iron Woodaxe",
+  "stage": "settlement",
+  "makes": "iron_axe",
+  "per_min": 20.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "iron_axe",
+    "count": 4
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 4
+   },
+   {
+    "recipe": "plank",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 180.0
+   },
+   {
+    "item": "oak_log",
+    "per_min": 26.67
+   }
+  ]
+ },
+ {
+  "id": "plan_iron_pick",
+  "name": "Plan: Iron Pickaxe",
+  "stage": "settlement",
+  "makes": "iron_pick",
+  "per_min": 20.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "iron_pick",
+    "count": 4
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 6
+   },
+   {
+    "recipe": "plank",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 240.0
+   },
+   {
+    "item": "oak_log",
+    "per_min": 26.67
+   }
+  ]
+ },
+ {
   "id": "plan_arrow",
   "name": "Plan: Arrow",
   "stage": "settlement",
@@ -1908,6 +2036,78 @@
   ]
  },
  {
+  "id": "plan_steel_axe",
+  "name": "Plan: Steel Woodaxe",
+  "stage": "walls",
+  "makes": "steel_axe",
+  "per_min": 18.0,
+  "slowest_supply_busy_pct": 90,
+  "machines": [
+   {
+    "recipe": "steel_axe",
+    "count": 6
+   },
+   {
+    "recipe": "steel_bar",
+    "count": 5
+   },
+   {
+    "recipe": "timber_beam",
+    "count": 2
+   }
+  ],
+  "needs": [
+   {
+    "item": "pig_iron",
+    "per_min": 144.0
+   },
+   {
+    "item": "charcoal",
+    "per_min": 72.0
+   },
+   {
+    "item": "oak_log",
+    "per_min": 54.0
+   }
+  ]
+ },
+ {
+  "id": "plan_steel_pick",
+  "name": "Plan: Steel Pickaxe",
+  "stage": "walls",
+  "makes": "steel_pick",
+  "per_min": 18.0,
+  "slowest_supply_busy_pct": 90,
+  "machines": [
+   {
+    "recipe": "steel_pick",
+    "count": 6
+   },
+   {
+    "recipe": "steel_bar",
+    "count": 7
+   },
+   {
+    "recipe": "timber_beam",
+    "count": 2
+   }
+  ],
+  "needs": [
+   {
+    "item": "pig_iron",
+    "per_min": 192.0
+   },
+   {
+    "item": "charcoal",
+    "per_min": 96.0
+   },
+   {
+    "item": "oak_log",
+    "per_min": 54.0
+   }
+  ]
+ },
+ {
   "id": "plan_steel_plate",
   "name": "Plan: Steel Plate",
   "stage": "walls",
@@ -2368,6 +2568,218 @@
    {
     "item": "linen_cloth",
     "per_min": 26.67
+   }
+  ]
+ },
+ {
+  "id": "plan_bog_oak",
+  "name": "Plan: Bog Oak",
+  "stage": "walls",
+  "makes": "bog_oak",
+  "per_min": 120.0,
+  "slowest_supply_busy_pct": 100,
+  "machines": [
+   {
+    "recipe": "bog_oak",
+    "count": 5
+   },
+   {
+    "recipe": "settled_water",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "oak_log",
+    "per_min": 150.0
+   },
+   {
+    "item": "quicklime",
+    "per_min": 10.0
+   },
+   {
+    "item": "dirty_water",
+    "per_min": 600.0
+   }
+  ]
+ },
+ {
+  "id": "plan_hone_stone",
+  "name": "Plan: Hone Stone",
+  "stage": "walls",
+  "makes": "hone_stone",
+  "per_min": 60.0,
+  "slowest_supply_busy_pct": 100,
+  "machines": [
+   {
+    "recipe": "hone_stone",
+    "count": 5
+   },
+   {
+    "recipe": "settled_water",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "limestone",
+    "per_min": 100.0
+   },
+   {
+    "item": "quicklime",
+    "per_min": 10.0
+   },
+   {
+    "item": "dirty_water",
+    "per_min": 600.0
+   }
+  ]
+ },
+ {
+  "id": "plan_fullers_earth",
+  "name": "Plan: Fuller's Earth",
+  "stage": "walls",
+  "makes": "fullers_earth",
+  "per_min": 64.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "fullers_earth",
+    "count": 4
+   },
+   {
+    "recipe": "mud_settling",
+    "count": 5
+   },
+   {
+    "recipe": "settled_water",
+    "count": 3
+   }
+  ],
+  "needs": [
+   {
+    "item": "ore_mud",
+    "per_min": 106.67
+   },
+   {
+    "item": "quicklime",
+    "per_min": 26.67
+   },
+   {
+    "item": "dirty_water",
+    "per_min": 1600.0
+   }
+  ]
+ },
+ {
+  "id": "plan_sun_linen",
+  "name": "Plan: Sun Linen",
+  "stage": "walls",
+  "makes": "sun_linen",
+  "per_min": 60.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "sun_linen",
+    "count": 5
+   },
+   {
+    "recipe": "linen_cloth",
+    "count": 3
+   },
+   {
+    "recipe": "settled_water",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "linen_thread",
+    "per_min": 160.0
+   },
+   {
+    "item": "peg",
+    "per_min": 20.0
+   },
+   {
+    "item": "quicklime",
+    "per_min": 10.0
+   },
+   {
+    "item": "dirty_water",
+    "per_min": 600.0
+   }
+  ]
+ },
+ {
+  "id": "plan_knee_timber",
+  "name": "Plan: Knee Timber",
+  "stage": "walls",
+  "makes": "knee_timber",
+  "per_min": 50.0,
+  "slowest_supply_busy_pct": 100,
+  "machines": [
+   {
+    "recipe": "knee_timber",
+    "count": 5
+   },
+   {
+    "recipe": "settled_water",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "oak_log",
+    "per_min": 150.0
+   },
+   {
+    "item": "quicklime",
+    "per_min": 10.0
+   },
+   {
+    "item": "dirty_water",
+    "per_min": 600.0
+   }
+  ]
+ },
+ {
+  "id": "plan_cold_set_steel",
+  "name": "Plan: Cold-Set Steel",
+  "stage": "walls",
+  "makes": "cold_set_steel",
+  "per_min": 60.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "cold_set_steel",
+    "count": 5
+   },
+   {
+    "recipe": "steel_bar",
+    "count": 3
+   },
+   {
+    "recipe": "settled_water",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "pig_iron",
+    "per_min": 80.0
+   },
+   {
+    "item": "charcoal",
+    "per_min": 40.0
+   },
+   {
+    "item": "quicklime",
+    "per_min": 10.0
+   },
+   {
+    "item": "dirty_water",
+    "per_min": 600.0
    }
   ]
  },
@@ -6964,6 +7376,62 @@
    {
     "item": "pitch",
     "per_min": 15.0
+   }
+  ]
+ },
+ {
+  "id": "plan_clockwork_spider",
+  "name": "Plan: Clockwork Spider",
+  "stage": "windows",
+  "makes": "clockwork_spider",
+  "per_min": 7.5,
+  "slowest_supply_busy_pct": 67,
+  "machines": [
+   {
+    "recipe": "clockwork_spider",
+    "count": 5
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 1
+   },
+   {
+    "recipe": "gear_pair",
+    "count": 3
+   },
+   {
+    "recipe": "iron_wire",
+    "count": 1
+   },
+   {
+    "recipe": "glass_pane",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "steel_bar",
+    "per_min": 11.25
+   },
+   {
+    "item": "cut_gear",
+    "per_min": 60.0
+   },
+   {
+    "item": "steel_shaft",
+    "per_min": 15.0
+   },
+   {
+    "item": "iron_bar",
+    "per_min": 13.33
+   },
+   {
+    "item": "glass_batch",
+    "per_min": 15.0
+   },
+   {
+    "item": "charcoal",
+    "per_min": 5.0
    }
   ]
  },
@@ -12856,6 +13324,62 @@
   ]
  },
  {
+  "id": "plan_guard_body",
+  "name": "Plan: Guard Body",
+  "stage": "heavens",
+  "makes": "guard_body",
+  "per_min": 6.0,
+  "slowest_supply_busy_pct": 53,
+  "machines": [
+   {
+    "recipe": "guard_body",
+    "count": 4
+   },
+   {
+    "recipe": "steel_plate",
+    "count": 2
+   },
+   {
+    "recipe": "bronze_valve",
+    "count": 2
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 1
+   },
+   {
+    "recipe": "workshop_heart",
+    "count": 6
+   }
+  ],
+  "needs": [
+   {
+    "item": "steel_bar",
+    "per_min": 44.0
+   },
+   {
+    "item": "bronze_bar",
+    "per_min": 18.0
+   },
+   {
+    "item": "gearbox",
+    "per_min": 24.0
+   },
+   {
+    "item": "steel_frame",
+    "per_min": 12.0
+   },
+   {
+    "item": "glass_pane",
+    "per_min": 24.0
+   },
+   {
+    "item": "bellows",
+    "per_min": 12.0
+   }
+  ]
+ },
+ {
   "id": "plan_homing_core",
   "name": "Plan: Homing Core",
   "stage": "heavens",
@@ -13080,22 +13604,30 @@
     "count": 8
    },
    {
-    "recipe": "damask_pinion",
-    "count": 1
+    "recipe": "gear_pair",
+    "count": 2
    },
    {
-    "recipe": "brass_tube",
-    "count": 3
+    "recipe": "bronze_bar",
+    "count": 1
    }
   ],
   "needs": [
    {
-    "item": "damask_steel",
-    "per_min": 5.0
+    "item": "cut_gear",
+    "per_min": 40.0
    },
    {
-    "item": "brass_bar",
+    "item": "steel_shaft",
+    "per_min": 10.0
+   },
+   {
+    "item": "copper_bar",
     "per_min": 40.0
+   },
+   {
+    "item": "tin_bar",
+    "per_min": 6.67
    }
   ]
  },

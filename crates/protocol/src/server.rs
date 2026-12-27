@@ -4,8 +4,8 @@ use crate::packed::{self, Packed};
 use crate::snapshot::{MOST_PARTS, PART_BYTES};
 use crate::{Blade, BodyNews, JoinCode, OwnFighter, LARGEST_LOSSY, LONGEST_NAME_BYTES, MOST_COMMANDS, MOST_POINTS};
 use ff_api::{
-    Barter, BuildKind, EntityId, Event, GearCode, Guild, Piece, PlayerId, PortRef, QuarterTurn, Refusal, RouteStop,
-    SiteChange, SiteId, Stack, TeamId, Trade,
+    ApprenticeDoes, Barter, BuildKind, EntityId, Event, GearCode, Guild, Piece, PlayerId, PortRef, QuarterTurn,
+    Refusal, RouteStop, SignedOn, SiteChange, SiteId, Stack, TeamId, Trade,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, StateHash, Wire};
 use ff_content::{ClockId, ItemId, MachineId, StageId, StructureId, TransportId, UnlockId};
@@ -15,14 +15,22 @@ const LIST_BYTES: usize = 64 * 1024;
 /// Three of every kind of piece there is.
 const MOST_PIECES: usize = 48;
 const MOST_ENTRIES: usize = 4096;
+pub const MOST_APPRENTICES: usize = 64;
 /// Mill Dams told at once, wheels that they touch, and dams told of one wheel.
 pub const MOST_DAMS: usize = 64;
 pub const MOST_WHEELS: usize = 256;
 pub const MOST_TOUCHES: usize = 4;
 /// Loads of logs of one team in the rivers: a hundred, and all sorts of the last one.
 pub const MOST_DRIFTS: usize = 256;
+/// Tall buildings in `Skyline`: of one team, and of all.
+pub const MOST_TALL_OF_TEAM: usize = 64;
+pub const MOST_TALL: usize = 512;
+/// Noises of other teams that one player hears at once.
+pub const MOST_NOISES: usize = 3;
 /// More bedrolls than any content lets a team have.
 const MOST_BEDS: usize = 32;
+/// So many of other teams can stand at one hall and be told about.
+pub const MOST_DEALS: usize = 32;
 const MOST_BODIES: usize = 128;
 /// A road has at most 16 points between two yards.
 const MOST_WAY: usize = 18;
@@ -38,6 +46,15 @@ const MOST_FOUND: usize = 1024;
 pub const MOST_STORES: usize = 64;
 const MOST_LOOT: usize = 256;
 const MOST_FOES: usize = 8;
+const MOST_TAKERS: usize = 16;
+const MOST_TAKEN: usize = 32;
+/// Of the own team in `Hidden`; more are not told.
+pub const MOST_CELLARS: usize = 8;
+pub const MOST_WOUND: usize = 64;
+/// Signs of other teams that one player is told of at once, sales on the board of the halls, and teams with their people.
+pub const MOST_SIGNS: usize = 64;
+pub const MOST_SOLD: usize = 8;
+pub const MOST_MAKERS: usize = 16;
 /// Bytes.
 pub const LONGEST_WORLD_NAME: usize = 120;
 pub const MOST_TEAMS_TOLD: usize = 64;
@@ -49,6 +66,9 @@ pub const MOST_CHESTS: usize = 64;
 pub const FALLEN_MM: i32 = 600_000;
 /// So many at most in one `Fallen`.
 pub const MOST_FALLEN: usize = 4000;
+/// So far off a player is told what grass burns or is burnt, and so many squares at most.
+pub const BURNT_MM: i32 = 400_000;
+pub const MOST_BURNT: usize = 1000;
 /// The safe pocket of an expedition holds no more kinds.
 pub const MOST_IN_POCKET: usize = 8;
 
@@ -121,8 +141,12 @@ messages! {
         /// `Swings` that is inside `you`.
         30 Fighters { step: u64, your_move: u32, part: u8, you: Option<OwnFighter>, list: Packed<Blade> } Lossy LARGEST_LOSSY;
         /// How this player is, whenever that changes: life and the parts of the body, in
-        /// hundredths of what is whole. `lies` is the step at which they get up again.
-        31 Health { life: u8, parts: Vec<u8>, lies: Option<u64> } Reliable 32;
+        /// hundredths of what is whole. `lies` is the step at which they get up again. `wounds` are the sums of
+        /// the `wound` numbers for each part. They walk at `walk_pct` of their usual speed outside a fight, and
+        /// run only if `runs`.
+        31 Health {
+            life: u8, parts: Vec<u8>, lies: Option<u64>, wounds: Vec<u8>, walk_pct: u8, runs: bool,
+        } Reliable 48;
         /// Parcels of the own team in sight: those that are new, fell or had something
         /// taken out, and those that are gone.
         32 Parcels { list: Vec<ParcelSeen>, gone: Vec<EntityId> } Reliable LIST_BYTES;
@@ -177,27 +201,149 @@ messages! {
         /// replaces the one before.
         54 WallStores { list: Vec<WallStoreSeen> } Reliable 32 * 1024;
         /// How the last raid hour went for the own team, once it is over.
-        55 RaidReport { report: RaidReport } Reliable 16 * 1024;
+        55 RaidReport { report: RaidReport } Reliable 32 * 1024;
         /// The raid of the own team as this player sees it, whenever that changes, and `None` once it is over.
         56 RaidSight { sight: Option<RaidSight> } Reliable 2048;
+        /// What only the own team knows of its base, whenever that changes: the floors with a cellar under them and what
+        /// lies there, and the clockwork guards that are wound up. Each list replaces the one before.
+        66 Hidden { cellars: Vec<(EntityId, Vec<(ItemId, u32)>)>, wound: Vec<EntityId> } Reliable 16 * 1024;
+        /// The signs of other teams on goods and gear that were stolen from them, as far as this player sees them just
+        /// now; the last such goods that were sold at a Market Hall, the newest first; and who the people of each team
+        /// in either list are. Whenever that changes. Each list replaces the one before.
+        72 Signs { seen: Vec<SignSeen>, sold: Vec<SignSold>, makers: Vec<(TeamId, Vec<String>)> } Reliable 16 * 1024;
+        /// The clockwork spider of this player that runs or waits for them, whenever that changes; not each time it
+        /// moves. `None`: it is gone, or lies there.
+        73 Spider { own: Option<SpiderSeen> } Reliable 64;
         /// The bedrolls of the own team, and the one this player wakes beside when struck down: `None` for
         /// where the team began. Whenever that changes, and after `Welcome` unless there are none.
         58 Waking { bed: Option<EntityId>, beds: Vec<(EntityId, Pos)> } Reliable 512;
+        /// The players of other teams who stand at the same Market Hall, and what is laid out between them and you.
+        74 Deals { list: Vec<DealSeen> } Reliable 16 * 1024;
         /// Trees and rocks within `FALLEN_MM` that are down: those that fell or came into that reach, and those that
         /// stand again or are out of it. One that is near when it is told for the first time falls just now.
         59 Fallen { list: Vec<Fallen>, up: Vec<Pos> } Reliable LIST_BYTES;
+        /// All grass within `BURNT_MM` that burns or is burnt, whenever a square takes fire, goes out or is green again.
+        76 Burnt { list: Vec<BurntSeen> } Reliable LIST_BYTES;
         /// What the own team is raising, in sight: what is new or had something fitted, and what stands now or was
         /// taken away.
         62 Outlines { list: Vec<OutlineSeen>, gone: Vec<EntityId> } Reliable LIST_BYTES;
         /// All logs of the own team in the rivers, whenever that changes.
         63 Drifts { list: Vec<DriftSeen> } Reliable 16 * 1024;
+        /// The tall buildings of all teams, seen from any distance, whenever that changes: which
+        /// kind and where it stands, and nothing of its state or what is in it.
+        64 Skyline { list: Vec<TallSeen> } Reliable LIST_BYTES;
+        /// The answer to `LookOver`, a few seconds old at most.
+        75 Overview { overview: FactoryOverview } Reliable 4096;
         /// The Mill Dams in sight, the own ones, and those that change what the river gives a wheel of the own
         /// team; and those wheels. Whenever any of it changes. The lists replace the ones before.
         67 Dams { dams: Vec<DamSeen>, wheels: Vec<WheelSeen> } Reliable 24 * 1024;
+        /// The factories of other teams that this player hears, the loudest first, whenever that changes. Empty once
+        /// none is within hearing.
+        68 Noises { list: Vec<NoiseSeen> } Reliable 32;
+        /// The clockwork apprentices of the own team and those in sight, whenever one of them does something else.
+        /// The list replaces the one before.
+        69 Apprentices { list: Vec<ApprenticeSeen> } Reliable 8 * 1024;
         /// What somebody says, as in `ClientMessage::Voice`. `here`: on the same map, so `player` is one of
         /// the bodies there; else it is only a number to tell them apart by. `name` comes with the first ones and then now and again, else it is empty.
         60 Voice { player: PlayerId, here: bool, mate: bool, number: u16, name: String, sound: Vec<u8> } Lossy 320;
     }
+}
+
+/// `FactoryOverview` holds no more lines in each of its lists.
+pub const MOST_TROUBLES: usize = 12;
+
+wire_struct! {
+    /// A machine or junction of the own team, wherever it stands: it may be out of sight.
+    pub struct BuiltAt { pub entity: EntityId, pub kind: BuildKind, pub pos: Pos }
+}
+
+wire_enum! {
+    /// Why something stands still.
+    #[derive(Copy)]
+    pub enum Stopped {
+        /// For goods or fuel.
+        1 Waits {},
+        /// Has no room for what it made.
+        2 Full {},
+        3 NoForce {},
+        4 Off {},
+        5 NoRecipe {},
+        6 PinBroken {},
+        /// Of a sorter: no exit is for what has come.
+        7 NoExit {},
+    }
+}
+
+wire_enum! {
+    /// What lies behind the last thing that stands.
+    pub enum Begins {
+        /// Its own state says all.
+        1 Itself {},
+        2 NobodyBrings {},
+        3 TooLittle { from: BuiltAt },
+        4 NobodyTakes {},
+        5 TakesTooLittle { by: BuiltAt },
+        6 FullStore { store: BuiltAt },
+        7 WrongGoods { item: ItemId },
+    }
+}
+
+wire_struct! {
+    /// A place where trouble begins, and how many machines stand still for it besides itself.
+    pub struct TroubleSeen {
+        pub at: BuiltAt,
+        pub state: Stopped,
+        pub about: Option<ItemId>,
+        pub begins: Begins,
+        pub holds: u32,
+    }
+}
+
+wire_struct! {
+    /// Goods that so many machines wait for, how much of them lies in the stores of the team, and where
+    /// the want begins for most.
+    pub struct ShortSeen { pub item: ItemId, pub waiting: u32, pub stored: u64, pub from: BuiltAt }
+}
+
+wire_struct! {
+    /// The whole factory of the own team. In both lists stands first what holds up most.
+    #[derive(Default)]
+    pub struct FactoryOverview {
+        /// All but stores, and those that work now.
+        pub machines: u32,
+        pub working: u32,
+        pub short: Vec<ShortSeen>,
+        pub stuck: Vec<TroubleSeen>,
+    }
+}
+
+wire_struct! {
+    /// The apprentice of this stand. It walks from `from` to `to` between the ticks `since` and `until`, or stands
+    /// at `to` and faces `from` when they are equal. `legs`, how long its round is, and `minutes`, for which the spring still
+    /// lasts, are 0 for other teams, and what it waits for is not told to them either.
+    #[derive(Copy)]
+    pub struct ApprenticeSeen {
+        pub stand: EntityId,
+        pub team: TeamId,
+        pub from: Pos,
+        pub to: Pos,
+        pub since: u64,
+        pub until: u64,
+        pub does: ApprenticeDoes,
+        pub holds: Option<ItemId>,
+        pub legs: u16,
+        pub minutes: u16,
+    }
+}
+
+wire_struct! {
+    #[derive(Copy)]
+    pub struct SignSeen { pub on: SignedOn, pub item: ItemId, pub amount: u32, pub maker: TeamId }
+}
+
+wire_struct! {
+    /// `tick`: when the last of them was sold.
+    pub struct SignSold { pub item: ItemId, pub amount: u64, pub maker: TeamId, pub by: String, pub tick: u64 }
 }
 
 wire_struct! {
@@ -229,6 +375,16 @@ wire_struct! {
         pub team: TeamId,
         pub helps: bool,
         pub percent: u8,
+    }
+}
+
+wire_struct! {
+    /// A square of the land, 8 m wide, by its number east and north, and for how many more seconds it burns: 0 is burnt.
+    #[derive(Copy)]
+    pub struct BurntSeen {
+        pub x: i32,
+        pub z: i32,
+        pub left: u8,
     }
 }
 
@@ -267,6 +423,11 @@ wire_struct! {
 }
 
 wire_struct! {
+    /// A raider, and what they got home with.
+    pub struct RaidTaker { pub name: String, pub goods: Vec<RaidLoot> }
+}
+
+wire_struct! {
     #[derive(Default)]
     pub struct RaidReport {
         /// The names of those who raided this team, `None` when nobody did; empty when they never came from their
@@ -278,6 +439,8 @@ wire_struct! {
         pub won: Vec<RaidLoot>,
         /// What the own raiders had in their hands and didn't bring home.
         pub dropped: Vec<RaidLoot>,
+        /// Who of the raiders took what of `lost`.
+        pub takers: Vec<RaidTaker>,
         pub walls_broken: u32,
         /// Pieces of wall that the own team broke at those it raided.
         pub walls_there: u32,
@@ -352,7 +515,15 @@ pub fn is_place(text: &str) -> bool {
 pub const MOST_GAME: usize = 48;
 
 wire_struct! {
-    pub struct Mate { pub player: PlayerId, pub name: String, pub x: i32, pub z: i32, pub turn: u16 }
+    pub struct Mate {
+        pub player: PlayerId,
+        pub name: String,
+        pub x: i32,
+        pub z: i32,
+        pub turn: u16,
+        /// How whole they are, in percent: their life or the worst part of their body, whichever is less.
+        pub well: u8,
+    }
 }
 
 wire_struct! {
@@ -462,6 +633,22 @@ wire_struct! {
         pub up: i32,
         /// On a horse or at a hand cart. `pos` is then its place, and it is what moves.
         pub ride: Option<Ride>,
+        /// `pos` is that of the clockwork spider they steer, and it is what moves. The body stands at `SpiderSeen::pos`.
+        pub crawls: bool,
+    }
+}
+
+wire_struct! {
+    /// The clockwork spider of a player while its spring holds.
+    pub struct SpiderSeen {
+        /// Its number among the bodies.
+        pub spider: PlayerId,
+        /// The step in which the spring runs down, as long as it is steered. `None`: it waits.
+        pub until: Option<u64>,
+        /// How many steps of its spring are left. 0 while it is steered.
+        pub left: u32,
+        /// Where the own body stands while it is steered, else where the spider waits.
+        pub pos: Pos,
     }
 }
 
@@ -511,6 +698,16 @@ wire_struct! {
 }
 
 wire_struct! {
+    /// A factory of another team that is heard: only the eighth of the compass it comes from (0 north, 2 east) and
+    /// how strong it is here, 1 to 3. Neither where it is nor whose.
+    #[derive(Copy)]
+    pub struct NoiseSeen {
+        pub way: u8,
+        pub strength: u8,
+    }
+}
+
+wire_struct! {
     /// Logs on their way down a river.
     pub struct DriftSeen {
         /// The slide where they were let go, or the boom if that slide is gone.
@@ -521,6 +718,17 @@ wire_struct! {
         pub amount: u32,
         /// The step in which they get there. After it they wait at the boom.
         pub there: u64,
+    }
+}
+
+wire_struct! {
+    #[derive(Copy)]
+    pub struct TallSeen {
+        pub entity: EntityId,
+        pub machine: MachineId,
+        /// The middle of its floor.
+        pub pos: Pos,
+        pub turn: u8,
     }
 }
 
@@ -579,6 +787,21 @@ wire_struct! {
 wire_struct! {
     #[derive(Copy)]
     pub struct OfferSeen { pub yard: EntityId, pub team: TeamId, pub pos: Pos, pub barter: Barter }
+}
+
+wire_struct! {
+    pub struct DealSeen {
+        pub with: PlayerId,
+        pub team: TeamId,
+        pub name: String,
+        /// What the client has laid out for them. `None`: nothing yet.
+        pub mine: Option<Vec<(ItemId, u32)>>,
+        pub theirs: Option<Vec<(ItemId, u32)>>,
+        /// To be named when agreeing.
+        pub their_number: u64,
+        pub agreed: bool,
+        pub they_agreed: bool,
+    }
 }
 
 wire_struct! {
@@ -696,6 +919,8 @@ wire_struct! {
     pub struct TeamShare {
         pub team: TeamId,
         pub pct: u8,
+        /// Stages it has completed: what stands over its home.
+        pub built: u8,
     }
 }
 
@@ -833,6 +1058,8 @@ impl Moving {
     pub const SPRINTS: Self = Self(2);
     pub const IN_AIR: Self = Self(4);
     pub const CROUCHES: Self = Self(8);
+    /// A clockwork spider that has stopped for good.
+    pub const LIES: Self = Self(16);
 
     pub fn and(self, other: Self) -> Self {
         Self(self.0 | other.0)
@@ -849,7 +1076,7 @@ impl Wire for Moving {
     }
     fn get(r: &mut Reader) -> Result<Self, Bad> {
         let flags = r.byte()?;
-        if flags < 16 {
+        if flags < 32 {
             Ok(Self(flags))
         } else {
             Err(Bad::Value)
@@ -1005,12 +1232,18 @@ impl ServerMessage {
             Self::Outlines { list, gone } => {
                 list.len() + gone.len() <= MOST_ENTRIES && list.iter().all(|o| o.fitted.len() <= MOST_ENTRIES)
             }
+            Self::Overview { overview: o } => o.short.len() <= MOST_TROUBLES && o.stuck.len() <= MOST_TROUBLES,
             Self::Drifts { list } => list.len() <= MOST_DRIFTS,
+            Self::Skyline { list } => list.len() <= MOST_TALL && list.iter().all(|t| t.turn < 4),
             Self::Dams { dams, wheels } => {
                 dams.len() <= MOST_DAMS
                     && dams.iter().all(|d| d.held <= 100)
                     && wheels.len() <= MOST_WHEELS
                     && wheels.iter().all(|w| w.by.len() <= MOST_TOUCHES && w.by.iter().all(|t| t.percent <= 100))
+            }
+            Self::Apprentices { list } => list.len() <= MOST_APPRENTICES && list.iter().all(|a| a.since <= a.until),
+            Self::Noises { list } => {
+                list.len() <= MOST_NOISES && list.iter().all(|n| n.way < 8 && (1..=3).contains(&n.strength))
             }
             Self::TradeOffers { list } => list.len() <= MOST_ENTRIES,
             Self::Rides { list, .. } => list.len() <= MOST_BODIES && list.iter().all(|m| m.health_pct <= 100),
@@ -1019,8 +1252,10 @@ impl ServerMessage {
                     && list.iter().all(|e| !matches!(e, Event::Joined { name, .. } if name.len() > LONGEST_NAME_BYTES))
             }
             Self::Fighters { list, .. } => crate::fight::fits(list),
-            Self::Health { life, parts, .. } => {
-                parts.len() == crate::PARTS && parts.iter().chain([life]).all(|p| *p <= 100)
+            Self::Health { life, parts, wounds, walk_pct, .. } => {
+                parts.len() == crate::PARTS
+                    && wounds.len() == crate::PARTS
+                    && parts.iter().chain([life, walk_pct]).all(|p| *p <= 100)
             }
             Self::Gear { gear } => ff_combat::Gear::from_code(*gear).is_some(),
             Self::Doors { list } => list.len() <= MOST_ENTRIES,
@@ -1029,14 +1264,16 @@ impl ServerMessage {
             Self::OldMachines { searched, percent, .. } => searched.len() <= MOST_ENTRIES && *percent <= 100,
             Self::Said { name, text, .. } => name.len() <= LONGEST_NAME_BYTES && text.len() <= crate::MOST_SAID_BYTES,
             Self::Pointed { name, .. } => name.len() <= LONGEST_NAME_BYTES,
-            Self::Mates { list } => list.len() <= MOST_MATES && list.iter().all(|m| m.name.len() <= LONGEST_NAME_BYTES),
+            Self::Mates { list } => {
+                list.len() <= MOST_MATES && list.iter().all(|m| m.name.len() <= LONGEST_NAME_BYTES && m.well <= 100)
+            }
             Self::TeamMap { marks, found, built } => {
                 marks.len() <= ff_api::MOST_MARKS
                     && marks.iter().all(|m| m.kind < ff_api::MARK_KINDS)
                     && found.len() <= MOST_FOUND
                     && built.len() <= MOST_BUILT_SQUARES
             }
-            Self::Game { list, .. } => list.len() <= MOST_GAME && list.iter().all(|a| a.kind < 4),
+            Self::Game { list, .. } => list.len() <= MOST_GAME && list.iter().all(|a| a.kind < ff_api::GAME_KINDS),
             Self::Unlocks { list } => list.len() <= MOST_ENTRIES && crate::kinds::rising(list.iter()),
             Self::Team { news } => {
                 let n = &news;
@@ -1070,15 +1307,34 @@ impl ServerMessage {
             Self::Round { chests, pocket, .. } => chests.len() <= MOST_CHESTS && pocket.len() <= MOST_IN_POCKET,
             Self::EmptyChests { at } => at.len() <= MOST_CHESTS,
             Self::Fallen { list, up } => list.len() + up.len() <= MOST_FALLEN,
+            Self::Burnt { list } => list.len() <= MOST_BURNT,
             Self::WallStores { list } => {
                 let lists = |s: &WallStoreSeen| s.walls.len().max(s.eats.len()).max(s.parts.len()).max(s.tools.len());
                 list.len() <= MOST_STORES && list.iter().all(|s| s.health_pct <= 100 && lists(s) <= MOST_WANTED)
             }
+            Self::Hidden { cellars, wound } => {
+                cellars.len() <= MOST_CELLARS && cellars.iter().all(|c| c.1.len() <= 256) && wound.len() <= MOST_WOUND
+            }
+            Self::Signs { seen, sold, makers } => {
+                let name = |n: &String| n.len() <= LONGEST_NAME_BYTES;
+                seen.len() <= MOST_SIGNS
+                    && sold.len() <= MOST_SOLD
+                    && sold.iter().all(|s| name(&s.by))
+                    && makers.len() <= MOST_MAKERS
+                    && makers.iter().all(|(_, people)| people.len() <= MOST_FOES && people.iter().all(name))
+            }
             Self::Waking { beds, .. } => beds.len() <= MOST_BEDS,
+            Self::Deals { list } => {
+                let lot = |l: &Option<Vec<(ItemId, u32)>>| l.as_ref().is_none_or(|l| l.len() <= ff_api::MOST_DEALT);
+                list.len() <= MOST_DEALS
+                    && list.iter().all(|d| d.name.len() <= LONGEST_NAME_BYTES && lot(&d.mine) && lot(&d.theirs))
+            }
             Self::RaidReport { report: r } => {
                 let names = |n: &Vec<String>| n.len() <= MOST_FOES && n.iter().all(|n| n.len() <= LONGEST_NAME_BYTES);
                 [&r.lost, &r.won, &r.dropped].iter().all(|l| l.len() <= MOST_LOOT)
                     && r.by.iter().chain(&r.at).all(names)
+                    && r.takers.len() <= MOST_TAKERS
+                    && r.takers.iter().all(|t| t.name.len() <= LONGEST_NAME_BYTES && t.goods.len() <= MOST_TAKEN)
             }
             Self::RaidSight { sight } => sight.as_ref().is_none_or(|s| {
                 s.foes.len() <= MOST_FOES
@@ -1090,7 +1346,7 @@ impl ServerMessage {
             Self::Voice { name, sound, .. } => {
                 name.len() <= LONGEST_NAME_BYTES && sound.len() <= crate::MOST_VOICE_BYTES
             }
-            Self::SiteHash { .. } | Self::Pong { .. } | Self::SiteLeft { .. } => true,
+            Self::SiteHash { .. } | Self::Pong { .. } | Self::SiteLeft { .. } | Self::Spider { .. } => true,
         }
     }
 }

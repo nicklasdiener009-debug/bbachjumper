@@ -29,17 +29,19 @@ Split a kind over as many files as you like (one per stage works well), so that 
 
 Fields marked * are required.
 
-**items**: `id* name* form*` (solid, liquid, gas) `stage* category*`, `stack` (required for solids), `color` (`#rrggbb` in small letters, how it looks in a pipe; required for liquids), `description`, `tags`, `raw` (comes out of the ground), `falls_after` (as in resources, for wood that comes from no grove), `disposable` (the player may destroy it), `value` (it can be sold for this; leave out if not sellable), `rarity`.
+**items**: `id* name* form*` (solid, liquid, gas) `stage* category*`, `stack` (required for solids), `color` (`#rrggbb` in small letters, how it looks in a pipe; required for liquids), `description`, `tags`, `raw` (comes out of the ground), `falls_after` (as in resources, for wood that comes from no grove), `disposable` (the player may destroy it), `value` (it can be sold for this; leave out if not sellable), `rarity`, `tool` (hands gather with it: `kind` axe or pick, `level` 1 to 9, `pace_pct`; the best one in the bag is used by itself), `by_tool` (hands get this only with a tool of this `kind` and at least this `level`; otherwise they get the item `without`).
 
-**recipes**: `id* name* stage* machines*` (any of these can run it) `inputs* outputs* duration_ms*`. Each input and output is `{"item", "amount"}`. Mark an unwanted output with `"by_product": true`; at least one output is the main product. Also `power_w` (replaces the machine's), `by_hand`, `hand_at` (a machine: by hand only near one of these), `alternate` (found by exploring; the game must be finishable without it). Outputs never depend on chance.
+**recipes**: `id* name* stage* machines*` (any of these can run it) `inputs* outputs* duration_ms*`. Each input and output is `{"item", "amount"}`. Mark an unwanted output with `"by_product": true`; at least one output is the main product. Also `power_w` (replaces the machine's), `by_hand`, `hand_at` (a machine: by hand only near one of these), `alternate` (found by exploring; the game must be finishable without it), `region` (comes out right only in this country) and `from_m` (only at this height or above); the game must be finishable without these too. Outputs never depend on chance.
 
 **machines**: `id* name* stage* kind* size_cm* ports* build_cost*`
+
+Optional `loudness` (whole, at least 1): how far the machine is heard while it works; without it the machine is silent.
 
 | kind | also needs |
 |---|---|
 | extractor | `extracts` (resource ids), `extract_per_min` at 100% purity and speed |
 | crafter | `power_w` |
-| generator | `generates_w`, `source` (fuel, water, wind, animal); with fuel also `fuels: [{"item", "duration_ms"}]` for one piece or litre. `generates_w` is the average |
+| generator | `generates_w`, `source` (fuel, water, wind, animal); with fuel also `fuels: [{"item", "duration_ms"}]` for one piece or litre. `generates_w` is the average. With wind also `high: {"from_m", "speed_pct"}`: so much more force from that height on |
 | power_storage | `stores_kj` (kilojoules: 1 kJ gives 1000 W for 1 second), `max_in_w`, `max_out_w` |
 | storage | `slots` or `tank_l`; `gives_for_worth` (a solid item): once a minute the goods in it become this, one for every `keepsake_worth` of their value |
 | special | nothing (core, market, bell, portal) |
@@ -58,6 +60,7 @@ Fields marked * are required.
 | pipe | `litres_per_min` |
 | pump (in at the south, out at the north, force goes in at the west and on at the east) | `litres_per_min` from 60, `power_w`, `lift_cm`; the balance needs `pipe_push_cm` and `pump_suck_cm` |
 | pipe_cross (joins up to four pipes, either way) | nothing |
+| lever, sensor, gate (signals that switch machines; no ports) | nothing |
 | post (one belt in, one out; carries a line further) | `per_min` |
 | shaft, gearbox, clutch | `max_power_w` |
 | cart, rail, boat, mount (an animal that a player rides), hand_cart (a player pushes it) | `speed_cm_per_s` |
@@ -71,7 +74,7 @@ Optional: `cost_per_cm` (one `build_cost` per this many centimetres of length), 
 
 **resources**: `id* name* item* basic* purity_pct*` (the richness levels that occur), `falls_after` (sorts of trees and rocks on the map that give the item by hand, each with after how many pieces it falls). Every region must have every basic resource.
 
-**regions**: `id* name* resources*` as `[{"resource", "share_pct"}]` (its share of the whole world's supply), `special*` (its rich one).
+**regions**: `id* name* resources*` as `[{"resource", "share_pct"}]` (its share of the whole world's supply), `special*` (its rich one), `favours` as `{"machines", "speed_pct"}`: crafters and extractors that run so much faster in this country.
 
 **stages**: `id* name* order* planned_hours* delivery*` (the big delivery that ends the stage).
 
@@ -92,7 +95,7 @@ Optional `tasks`: the tasks of its lesson, at most 32, each a list of conditions
 
 **skills**: `id* number* name* description branch* stage*`, `needs` (an earlier skill of the same branch) and at least one of: `ability` (something new to do, one of `Ability` in `crates/content/src/types.rs`; its rules are code, its numbers balance), `by_hand` (recipes that such hands can make without a machine; nothing liquid) or a gain of the percentages of a trade, and no drawback. `branch` is `fighting farming building defending exploring`. `number` stands in saves and messages: never change or reuse one. How practice is counted and what a rank takes are the balance numbers `skill_*`.
 
-**treatments**: `id* seconds* life_pct* part_pct* most_pct* limbs all_parts`. `id*` is the item. After its seconds it gives back so much of a whole life and of the chosen part of the body, neither above `most_pct`. `limbs`: only for arms and legs; `all_parts`: for the whole body at once, not both.
+**treatments**: `id* seconds* life_pct* part_pct* most_pct* limbs all_parts stops sets_bone numbs_s`. `id*` is the item. After its seconds it gives back so much of a whole life and of the chosen part of the body, neither above `most_pct`. `limbs`: only for arms and legs; `all_parts`: for the whole body at once, not both. `stops`: 1 ends bleeding, 2 also heavy bleeding. `sets_bone`: puts a broken arm or leg in a splint. `numbs_s`: so many seconds no leg hurts.
 
 **guilds**: `id* name* change_cost* machines speed_pct force_pct free_run_every extra_run_every carry_pct belt_gap_pct hand hand_speed_pct`. `id` is `smiths`, `weavers`, `millwrights`, `carters` or `alchemists`. A guild only gains: percent of the same thing without it (`force_pct` for what generators give; `belt_gap_pct` below 100 packs belts closer, never below two ticks). Every `free_run_every` runs of its machines one takes nothing; every `extra_run_every` runs of a recipe with a by-product one gives its first product twice. `hand` lists what such a player makes `hand_speed_pct` as fast by hand. `change_cost` is what it takes out of the bag to change over from another guild.
 

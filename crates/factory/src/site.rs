@@ -11,8 +11,9 @@ use crate::node::{
 use crate::pipes::Main;
 use crate::power::{Net, Pin};
 use crate::share::Share;
+use crate::signals;
 use crate::slab::Slab;
-use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, SiteChange, Stack, TeamId, MOST_ARRANGED};
+use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, Signal, SiteChange, Stack, TeamId, MOST_ARRANGED};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
     Content, Flow, Form, Guild, ItemId, Machine, MachineId, MachineKind, Port, PortKind, RecipeId, Source, Transport,
@@ -71,6 +72,9 @@ pub struct Site {
     pub floor: Floor,
     /// Runs that ended in the last tick. News, not part of the state.
     pub finished: BTreeMap<(MachineId, RecipeId), u32>,
+    /// What each thing on a signal rope hangs on, or a watcher watches. Never an empty set.
+    pub ropes: BTreeMap<EntityId, BTreeSet<EntityId>>,
+    pub wiring: Option<signals::Wiring>,
     /// Teams with somebody in the game.
     pub online: BTreeSet<TeamId>,
 }
@@ -115,13 +119,18 @@ pub enum Plan {
     Refit(u32, Box<Node>, Vec<Stack>),
     Recipe(u32, Box<Works>),
     Switch(u32, bool),
+    /// From, to, and whether it is tied.
+    Wire(EntityId, EntityId, bool),
+    Signal(u32, Signal),
     Rank(u32, u8),
     Speed(u32, Box<Works>),
     Grade(u32, Grade, Box<What>),
     Aid(u32, Aid, Box<What>),
     Water(u32, u8),
+    Muffle(u32, bool, Box<What>),
     Craft(u32, Option<Guild>, Box<What>),
     Pin(u32),
+    BreakPin(u32),
     Online(TeamId, bool),
     /// Node and number of the exit.
     Filter {
@@ -345,6 +354,9 @@ pub fn junction(t: &Transport) -> Option<What> {
         }
         // Like a tank without any room.
         TransportKind::PipeCross => Some(What::Tank(Tank::default())),
+        TransportKind::Lever => Some(What::Lever),
+        TransportKind::Sensor => Some(What::Watcher(Signal::Full {})),
+        TransportKind::Gate => Some(What::Gate(Signal::All {})),
         _ => None,
     }
 }
@@ -446,6 +458,9 @@ impl Site {
         self.turn_season(content);
         self.field_day(content);
         self.settle(content);
+        if self.step_signals(content) {
+            self.settle(content);
+        }
         let list = self.floor.clock.begin();
         for &n in &list {
             if self.floor.clock.due(n) {
@@ -722,6 +737,7 @@ impl Site {
                                     &node.parts,
                                     node.guild,
                                     node.aid,
+                                    node.muffled,
                                     node.bed.as_deref(),
                                     self.floor.clock.now,
                                 );
@@ -735,12 +751,29 @@ impl Site {
             }
             SiteChange::SetSwitch { entity, on } => {
                 let n = self.node(*entity)?;
-                match self.nodes[n].what {
-                    What::Works(_) | What::Engine(_) | What::Tower(_) | What::Clutch(_) | What::Pump(_) => {
-                        Ok(Plan::Switch(n, *on))
-                    }
+                match &self.nodes[n].what {
+                    What::Lever => Ok(Plan::Switch(n, *on)),
+                    what if what.has_switch() => Ok(Plan::Switch(n, *on)),
                     _ => Err(Refusal::NotPossibleHere {}),
                 }
+            }
+            SiteChange::Wire { from, to, on } => {
+                self.may_wire(*from, *to, *on)?;
+                Ok(Plan::Wire(*from, *to, *on))
+            }
+            SiteChange::SetSignal { entity, signal } => {
+                let n = self.node(*entity)?;
+                let what = &self.nodes[n].what;
+                if !signals::fits(what, *signal) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if let Signal::Carries { item: Some(item) } = signal {
+                    content.item(*item).ok_or(Refusal::NoSuchThing {})?;
+                }
+                if matches!(what, What::Watcher(s) | What::Gate(s) if s == signal) {
+                    return Err(Refusal::Invalid {});
+                }
+                Ok(Plan::Signal(n, *signal))
             }
             SiteChange::Arrange { entity, order } => {
                 let n = self.node(*entity)?;
@@ -817,10 +850,26 @@ impl Site {
                 }
                 Ok(Plan::Craft(n, *guild, Box::new(new.what)))
             }
+            SiteChange::Muffle { entity, on } => {
+                let n = self.node(*entity)?;
+                let node = &self.nodes[n];
+                let (What::Works(_) | What::Engine(_), Kind::Machine(_)) = (&node.what, node.kind) else {
+                    return Err(Refusal::NotPossibleHere {});
+                };
+                if self.machine_at(content, n)?.loudness == 0 {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if node.muffled == *on {
+                    return Err(Refusal::Invalid {});
+                }
+                let mut new = Node { muffled: *on, ..node.clone() };
+                new.fit(content, self.floor.clock.now);
+                Ok(Plan::Muffle(n, *on, Box::new(new.what)))
+            }
             SiteChange::Aid { entity, speed, force } => {
                 let n = self.node(*entity)?;
                 let (node, aid) = (&self.nodes[n], Aid { speed: *speed, force: *force });
-                if !matches!(node.what, What::Works(_)) {
+                if !node.what.takes_aid() {
                     return Err(Refusal::NotPossibleHere {});
                 }
                 if node.aid == aid || !aid.is_possible() {
@@ -869,11 +918,20 @@ impl Site {
             }
             SiteChange::ResetPin { entity } => {
                 let n = self.node(*entity)?;
-                let gearbox = matches!(self.nodes[n].kind, Kind::Junction(_));
-                if !(gearbox || matches!(self.nodes[n].what, What::Engine(_))) || !self.pin_is_broken(n) {
+                if !self.holds_pin(n) || !self.pin_is_broken(n) {
                     return Err(Refusal::NotPossibleHere {});
                 }
                 Ok(Plan::Pin(n))
+            }
+            SiteChange::BreakPin { entity } => {
+                let n = self.node(*entity)?;
+                if self.nodes[n].net == NONE
+                    || self.pin_is_broken(n)
+                    || !self.joined(n).iter().any(|n| self.holds_pin(*n))
+                {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                Ok(Plan::BreakPin(n))
             }
             SiteChange::Online { team, online } => match self.online.contains(team) == *online {
                 true => Err(Refusal::Invalid {}),
@@ -1044,6 +1102,8 @@ impl Site {
         }
         let mut node =
             Node { kind: Kind::Machine(id), grade: Grade::default(), what: What::Works(works), ..old.clone() };
+        // The wool is cut for the old one.
+        node.muffled = false;
         for (slot, item) in node.parts.iter_mut().enumerate() {
             let stays = item.and_then(|i| content.part(i)).is_some_and(|p| fits(p, slot, id) == Some(0));
             if !stays {
@@ -1105,6 +1165,7 @@ impl Site {
                     self.floor.belts[at].retime(travel, gap, self.floor.clock.now);
                     let ends = [self.floor.belts[at].from, self.floor.belts[at].to];
                     self.built.insert(new, Built::Belt { at, kind, from, to });
+                    self.untie(old, Some(new));
                     self.ports.insert(from, new);
                     self.ports.insert(to, new);
                     ends.into_iter().for_each(|n| self.floor.clock.call(n, next));
@@ -1127,6 +1188,8 @@ impl Site {
                     list.iter().position(|b| *b == at).unwrap_or(0)
                 };
                 let (out_slot, in_slot) = (slot_of(&self.nodes[ends[0]], true), slot_of(&self.nodes[ends[1]], false));
+                // Whoever watched it watches its end now.
+                self.untie(old, Some(second));
                 self.remove(old);
                 let n = self.nodes.insert(*node);
                 self.built.insert(into.entity, Built::Node(n));
@@ -1203,6 +1266,16 @@ impl Site {
                 self.floor.clock.call(n, next);
                 vec![]
             }
+            Plan::Wire(from, to, on) => {
+                self.wire(from, to, on);
+                vec![]
+            }
+            Plan::Signal(n, new) => {
+                if let What::Watcher(s) | What::Gate(s) = &mut self.nodes[n].what {
+                    *s = new;
+                }
+                vec![]
+            }
             Plan::Speed(n, works) => {
                 self.nodes[n].what = What::Works(*works);
                 self.repace(n);
@@ -1238,6 +1311,12 @@ impl Site {
                 self.floor.clock.call(n, next);
                 vec![]
             }
+            Plan::Muffle(n, on, what) => {
+                (self.nodes[n].muffled, self.nodes[n].what) = (on, *what);
+                self.repace(n);
+                self.floor.clock.call(n, next);
+                vec![]
+            }
             Plan::Grade(n, grade, what) => {
                 (self.nodes[n].grade, self.nodes[n].what) = (grade, *what);
                 self.repace(n);
@@ -1246,6 +1325,10 @@ impl Site {
             }
             Plan::Pin(n) => {
                 self.reset_pin(n);
+                vec![]
+            }
+            Plan::BreakPin(n) => {
+                self.break_pin(n);
                 vec![]
             }
             Plan::Online(team, online) => {
@@ -1325,6 +1408,7 @@ impl Site {
 
     fn remove(&mut self, entity: EntityId) {
         let next = self.floor.clock.now + 1;
+        self.untie(entity, None);
         match self.built.remove(&entity) {
             None => {}
             Some(Built::Node(n)) => {
@@ -1390,6 +1474,7 @@ pub fn new_node(content: &Content, entity: EntityId, kind: Kind, team: TeamId, w
     Node {
         aid: Aid::default(),
         water: 100,
+        muffled: false,
         bed: fields::is_bed(content, kind).then(Box::default),
         beside: vec![],
         grade: Grade::default(),
@@ -1400,7 +1485,8 @@ pub fn new_node(content: &Content, entity: EntityId, kind: Kind, team: TeamId, w
         team,
         net: NONE,
         pin: Pin::default(),
-        on: true,
+        // What hangs on no rope says nothing.
+        on: !matches!(what, What::Watcher(_) | What::Gate(_)),
         ins: vec![NONE; count(Flow::In)],
         outs: vec![NONE; count(Flow::Out)],
         links: vec![],
@@ -1450,6 +1536,7 @@ pub fn each_held(node: &Node, all: bool, each: &mut impl FnMut(ItemId, u32)) {
         What::Junction(j) => j.held.iter().flatten().for_each(|i| add(*i, 1)),
         What::Tank(t) => add(t.item, t.have),
         What::Nothing | What::Tower(_) | What::Clutch(_) | What::Pump(_) => {}
+        What::Lever | What::Watcher(_) | What::Gate(_) => {}
     }
 }
 
@@ -1486,6 +1573,7 @@ fn take(node: &mut Node, stack: Stack) {
             }
         }
         What::Nothing | What::Tank(_) | What::Tower(_) | What::Clutch(_) | What::Pump(_) => {}
+        What::Lever | What::Watcher(_) | What::Gate(_) => {}
     }
 }
 
@@ -1505,5 +1593,6 @@ fn put(node: &mut Node, s: Stack) {
         What::Engine(e) => e.parts_mut().filter(|p| p.item == s.item).for_each(|p| p.have += s.amount),
         What::Store(store) => store.add(s.item, s.amount),
         What::Nothing | What::Tank(_) | What::Junction(_) | What::Tower(_) | What::Clutch(_) | What::Pump(_) => {}
+        What::Lever | What::Watcher(_) | What::Gate(_) => {}
     }
 }

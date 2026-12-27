@@ -250,6 +250,15 @@ class StandIns(unittest.TestCase):
                     for x, y, z in (v for m in level.values() for v in m["at"]):
                         self.assertTrue(abs(x) < north / 2 + 0.01 and -0.01 < y < up + 0.01 and abs(z) < east / 2 + 0.01, (one["id"], x, y, z))
 
+    def test_signals_stand_on_one_square_metre_and_differ(self):
+        shapes = set()
+        for name in ("signal_lever", "signal_sensor", "signal_gate"):
+            for level in self.pieces[name][0]:
+                corners = [v for m in level.values() for v in m["at"]]
+                self.assertTrue(all(abs(x) <= 0.51 and -0.01 < y < 2.0 and abs(z) <= 0.51 for x, y, z in corners), name)
+            shapes.add(len(corners))
+        self.assertEqual(len(shapes), 3)
+
     def test_animal_yards_are_open_and_low(self):
         yards = [o for o in standin.read(self.data, "machines") if o["id"] in standin.YARDS]
         self.assertEqual(len(yards), len(standin.YARDS))
@@ -263,7 +272,7 @@ class StandIns(unittest.TestCase):
 
     def test_horses_and_carts_have_moving_parts(self):
         movers = standin.movers(self.data)
-        self.assertEqual({"riding_horse", "cargo_rope", "cart", "rail_cart", "boat", "skiff", "steam_wagon"}, set(movers))
+        self.assertEqual({"riding_horse", "cargo_rope", "cart", "rail_cart", "boat", "skiff", "steam_wagon", "airship"}, set(movers))
         for name in ("riding_horse", "cargo_rope", "cart"):
             for level in self.pieces[name][0]:
                 kinds = {int(uv[1]) for m in level.values() for uv in m["uv"][4]}

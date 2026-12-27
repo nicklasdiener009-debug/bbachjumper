@@ -17,7 +17,7 @@ use ff_base::{Bad, Pos, Reader, Wire};
 use ff_content::{Amounts, Content, Flow, MachineId, Port, PortKind, Transport, TransportId, TransportKind};
 use grid::Grid;
 pub use marks::MARK_M;
-pub use outline::{is_raised, outline_space, outlines_clash, still_missing};
+pub use outline::{is_heavy, is_raised, outline_space, outlines_clash, still_missing};
 pub use patch::Patch;
 use patch::Patches;
 use record::Record;
@@ -43,6 +43,10 @@ const LONGEST_KEPT_MM: u64 = 1_000_000;
 const LAND_MM: usize = 2000;
 /// This close to its port a line may touch the block it hangs on.
 const NEAR_PORT_MM: u64 = 1500;
+
+/// A cellar needs a floor this broad, and no higher above the land than that.
+const CELLAR_MM: i32 = 3000;
+const CELLAR_ABOVE_MM: i64 = 1000;
 
 /// Something built, as others may see it.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -317,6 +321,17 @@ fn speed(kind: &Transport) -> u32 {
 fn floor(content: &Content, kind: &BuildKind) -> bool {
     let BuildKind::Structure { id } = kind else { return false };
     content.structure(*id).is_some_and(|s| foundation(&s.id) || s.size.y <= 500 && s.size.x.min(s.size.z) >= 1000)
+}
+
+/// Whether a cellar could lie under this: a whole floor, as broad as a square of the grid, close above the land.
+/// Everybody can see that, so it says nothing about whether there is one.
+pub fn may_hide_cellar(content: &Content, ground: &dyn Ground, shape: &Shape) -> bool {
+    let Shape::Block { kind: kind @ BuildKind::Structure { id }, pos, .. } = shape else { return false };
+    let whole = content.structure(*id).is_some_and(|s| {
+        let trap = s.id == "spike_bed" || s.id == "snare";
+        !trap && s.boxes.is_empty() && s.size.x.min(s.size.z) >= CELLAR_MM
+    });
+    whole && floor(content, kind) && i64::from(pos.y) - i64::from(ground.height(pos.x, pos.z)) <= CELLAR_ABOVE_MM
 }
 
 /// A foundation is a floor that may sink into the land, up to its own top.
@@ -1037,6 +1052,21 @@ impl Building {
         match &standing.built.shape {
             Shape::Block { .. } => standing.solid.as_ref().map(|s| s.whole.distance(from)),
             Shape::Line { points, .. } => line::distance(points, from),
+        }
+    }
+
+    /// How far a signal rope would have to reach between two things, one of which stands at one place and gives or
+    /// takes signals.
+    pub fn apart(&self, content: &Content, a: EntityId, b: EntityId) -> Option<u64> {
+        let hangs = |e: EntityId| match self.all.get(&e)?.built.shape {
+            Shape::Block { kind: BuildKind::Junction { id }, pos, .. } => {
+                content.transport(id).filter(|t| t.kind.is_signal()).map(|_| pos)
+            }
+            _ => None,
+        };
+        match hangs(a) {
+            Some(pos) => self.distance(content, b, pos),
+            None => self.distance(content, a, hangs(b)?),
         }
     }
 

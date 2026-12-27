@@ -70,9 +70,24 @@ CLIENT_CRATES = ("ff-client-core", "ff-client-lib", "ff-drawing", "ff-menus", "f
 
 
 def check_rust(root=ROOT):
-    """The tests of all crates but the client's and the server, whose tests are the steps below."""
-    excluded = [word for name in ("ff-server", *CLIENT_CRATES) for word in ("--exclude", name)]
+    """The tests of all crates but the world's, the client's and the server, whose tests are the steps around this one."""
+    excluded = [word for name in ("ff-world", "ff-server", *CLIENT_CRATES) for word in ("--exclude", name)]
     return run("cargo", "test", "--workspace", *excluded, "--quiet", folder=root)
+
+
+# The two long random games of the world's tests; together with the others they passed the time limit on one machine.
+LONG_GAMES = ("whatever_players_do", "whatever_other_players_do")
+
+
+def check_rust_2(root=ROOT):
+    """The world's tests but its long random games."""
+    skips = [word for name in LONG_GAMES for word in ("--skip", name)]
+    return run("cargo", "test", "-p", "ff-world", "--quiet", "--", "--exact", *skips, folder=root)
+
+
+def check_rust_3(root=ROOT):
+    """The world's long random games."""
+    return run("cargo", "test", "-p", "ff-world", "--quiet", "--test", "random", folder=root)
 
 
 def check_rust_client(root=ROOT):
@@ -431,7 +446,7 @@ def check_self(root=ROOT):
 
 
 STEPS = {"files": check_files, "secrets": check_secrets, "deps": check_deps, "simulation": check_simulation, "assets": check_assets, "engine": check_engine, "unreal": check_unreal,
-         "self": check_self, "lint": check_lint, "rust": check_rust, "rust-client": check_rust_client,
+         "self": check_self, "lint": check_lint, "rust": check_rust, "rust-2": check_rust_2, "rust-3": check_rust_3, "rust-client": check_rust_client,
          "server": check_server, "server-2": check_server_2, "server-3": check_server_3, "client-rust": check_client_rust, "content": check_content, "proofs": check_proofs, "tools": check_tools, "bots": check_bots, "netsim": check_netsim,
          "screens": check_screens, "budget": check_budget, "speed": check_speed}
 ALONE = ("netsim", "budget", "speed")
@@ -444,6 +459,8 @@ MACHINES = {
     "quick": (*ALWAYS, "content", "proofs", "tools"),   # needs no Rust
     "lint": ("lint", "screens", "client-rust", "netsim", "budget"),
     "rust": ("rust",),
+    "rust-2": ("rust-2",),
+    "rust-3": ("rust-3",),
     "rust-client": ("rust-client",),
     "server": ("server",),
     "server-2": ("server-2",),

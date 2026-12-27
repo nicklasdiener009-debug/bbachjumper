@@ -6,12 +6,12 @@ mod voices;
 use crate::draw::{state, Drawing, SHAFT};
 use alive::{toward, Alive};
 use ff_api::{
-    Box3, BuildKind, DamSign, EntityId, Event, GearCode, HoundSign, PlayerCommand, PlayerId, RaiseSign, Solids,
-    VeinSign,
+    ApprenticeSign, Box3, BuildKind, DamSign, EntityId, Event, GearCode, HoundSign, PlayerCommand, PlayerId, RaiseSign,
+    Solids, SpiderEnd, VeinSign,
 };
 use ff_base::Pos;
 use ff_client_core::c::{FfBlow, FfDoor, FfNote};
-use ff_client_core::{Client, Gathers, Happened, Moving, NearMachine, RaidReport, Shape, SwordDoing};
+use ff_client_core::{Client, Gathers, Happened, Moving, NearMachine, RaidReport, Shape, SwordDoing, APPRENTICES};
 use ff_content::{ItemId, StructureId};
 use ff_drawing::wrapped;
 use ff_protocol::{BodyNews, Doing};
@@ -26,6 +26,9 @@ const _: () = assert!(ff_drawing::TURNS == ff_sound::TURNS);
 const NEAR: f64 = 48.0;
 /// The murmur of a factory comes from farther away.
 const FAR: f64 = 220.0;
+/// So far off a rumble is played, and so often, in seconds.
+const RUMBLE_M: f32 = 40.0;
+const RUMBLES: f64 = 9.0;
 /// Seconds between two looks at what is near, and at everything else.
 const LOOKS: f64 = 0.1;
 const FAR_LOOKS: f64 = 1.0;
@@ -51,6 +54,8 @@ const CAVE: usize = 19;
 const MOVES: f64 = 0.2;
 /// Metres between two hoof falls, and seconds between two beginnings of rolling wheels.
 const HOOF_EVERY: f64 = 0.8;
+/// Seconds between two steps of a clockwork apprentice.
+const CLOG_EVERY: f64 = 0.45;
 const ROLLS_EVERY: f64 = 4.5;
 /// Metres within which pipes are looked at: a little farther than they are heard.
 const PIPES: f32 = 12.0;
@@ -60,6 +65,9 @@ const ABBEY: usize = 6;
 const STROKE_EVERY: f64 = 1.5;
 /// The snow of a season covers the ground from this share of 1000.
 const SNOWED: u16 = 500;
+
+/// Seconds between two ticks of a clockwork spider that runs.
+const SPIDER_TICKS: f64 = 0.28;
 
 /// What only the engine knows.
 #[derive(Clone, Copy, Debug, Default)]
@@ -123,11 +131,16 @@ pub struct Listening {
     later: Later,
     /// When the sound of the fair, plague or siege is over.
     next_bed: f64,
+    /// When the works of the spiders that run are heard next.
+    next_tick: f64,
+    next_rumble: f64,
     land: Land,
     /// Whether walls or a roof close the player in, looked at with the machines.
     room: Room,
     /// When each player who gathers or crafts strikes next.
     working: BTreeMap<u32, (Doing, f64)>,
+    /// When each clockwork apprentice sets its foot down next.
+    clogs: BTreeMap<EntityId, f64>,
     /// What the music is asked for, as [`Mood::cue`] counts, and until when.
     cue: (u8, f64),
     ended: bool,
@@ -162,9 +175,12 @@ impl Listening {
             next_far: 0.0,
             later: Later::default(),
             next_bed: 0.0,
+            next_tick: 0.0,
+            next_rumble: 0.0,
             land: Land::default(),
             room: Room::Open,
             working: BTreeMap::new(),
+            clogs: BTreeMap::new(),
             cue: (0, 0.0),
             ended: false,
             armed: BTreeMap::new(),
@@ -459,6 +475,19 @@ impl Listening {
         self.rolling = rolling;
     }
 
+    /// The clogs of the clockwork apprentices, which tick as they walk.
+    fn clogs(&mut self, client: &Client) {
+        let mut next = BTreeMap::new();
+        for a in client.apprentices_drawn().filter(|a| a.walks) {
+            let due = self.clogs.get(&a.stand).copied().unwrap_or(self.now);
+            if self.now >= due {
+                self.play("brass_paw", Some(a.feet.map(|mm| (mm / 1000.0) as f32)), 1.0);
+            }
+            next.insert(a.stand, if self.now >= due { self.now + CLOG_EVERY } else { due });
+        }
+        self.clogs = next;
+    }
+
     /// Picks and hammers of those who gather or craft.
     fn workers(&mut self, client: &Client) {
         let me = client.me();
@@ -466,6 +495,12 @@ impl Listening {
         all.extend(client.others().iter().map(|o| {
             let at = o.feet.map(|mm| (mm / 1000.0) as f32);
             (o.player.0.saturating_add(1), o.does, Some(at))
+        }));
+        // The tools of an apprentice are its own, so nobody sees one in its hand.
+        let tool = Some(ItemId(0));
+        all.extend(client.apprentices_drawn().map(|a| {
+            let does = BodyNews { doing: a.act, in_hand: tool, ..BodyNews::nothing(PlayerId(0)) };
+            (APPRENTICES + a.stand.0, does, Some(a.feet.map(|mm| (mm / 1000.0) as f32)))
         }));
         let mut working = BTreeMap::new();
         for (key, does, at) in all {
@@ -479,7 +514,7 @@ impl Listening {
                 let which = match does.doing {
                     Doing::Gathering {} => {
                         let feet = at.map_or(me.feet, |m| m.map(|m| f64::from(m) * 1000.0));
-                        client.gathers_with(feet) as usize
+                        client.heard_gathering(feet, does.in_hand) as usize
                     }
                     _ => 0,
                 };
@@ -489,6 +524,22 @@ impl Listening {
             working.insert(key, (does.doing, next));
         }
         self.working = working;
+    }
+
+    /// The works of clockwork spiders that run, the one the player steers too. Who creeps with one is not heard.
+    fn spiders(&mut self, client: &Client) {
+        if self.now < self.next_tick {
+            return;
+        }
+        self.next_tick = self.now + SPIDER_TICKS;
+        let me = client.me();
+        let own = (client.steers() && me.speed != ff_base::Pos::default()).then_some(me.feet);
+        let runs = |o: &&ff_client_core::Other| {
+            o.moving.has(Moving::WALKS) && !o.moving.has(Moving::CROUCHES) && !o.moving.has(Moving::LIES)
+        };
+        for feet in own.into_iter().chain(client.spiders().iter().filter(runs).map(|o| o.feet)) {
+            self.play("tick", Some(feet.map(|mm| (mm / 1000.0) as f32)), 1.0);
+        }
     }
 
     /// The great fair, plague or siege can be heard from its place while it is on.
@@ -508,6 +559,21 @@ impl Listening {
         let seconds = take.len() as f64 / f64::from(ff_sound::RATE as u32);
         self.play(&name, Some(at), 1.0);
         self.next_bed = self.now + seconds;
+    }
+
+    /// The factories of others rumble from the way they are heard, the louder the stronger. Nothing says how far.
+    fn noises(&mut self, client: &Client) {
+        if client.noises().is_empty() || self.now < self.next_rumble {
+            return;
+        }
+        let here = client.me().feet.map(|mm| (mm / 1000.0) as f32);
+        for noise in client.noises() {
+            // North is up the z axis, east up the x axis.
+            let turn = f32::from(noise.way) * std::f32::consts::TAU / 8.0;
+            let at = [here[0] + RUMBLE_M * turn.sin(), here[1], here[2] + RUMBLE_M * turn.cos()];
+            self.play("noise_rumble", Some(at), f32::from(noise.strength) / 3.0);
+        }
+        self.next_rumble = self.now + RUMBLES;
     }
 
     /// Once a picture, after the update and after [`Drawing::show`]. `built` and `gone`: what the
@@ -575,9 +641,12 @@ impl Listening {
         self.raided(client.raid_report());
         self.moments(client);
         self.workers(client);
+        self.spiders(client);
+        self.clogs(client);
         self.swords(client);
         self.riding(client);
         self.beds(client);
+        self.noises(client);
         self.alive(client, now.menu);
         // The same for every player, from the tick alone.
         let sky = ff_weather::at(0, tick);
@@ -886,7 +955,11 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 | Event::SpellBurst { .. }
                 | Event::SpellBroken { .. }
                 // Broken off: nothing is wound round any more.
-                | Event::Treating { until: 0, .. } => return None,
+                | Event::Treating { until: 0, .. }
+                | Event::TreatingMate { until: 0, worked: false, .. } => return None,
+                Event::TreatingMate { worked, .. } => {
+                    return Some(("Event.TreatingMate".into(), worked.into(), None));
+                }
                 Event::Loosed { by, pos, .. } | Event::ArrowStopped { by, pos } => {
                     let own = matches!(e, Event::Loosed { .. }) && Some(by) == client.player();
                     return Some((format!("Event.{}", variant(e)), 0, (!own).then(|| metres(&pos))));
@@ -894,6 +967,16 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 Event::Felled { pos, .. } => {
                     let tree = client.tool_for_standing(pos).is_none_or(|tool| tool == Gathers::Axe);
                     return Some(("Event.Felled".into(), usize::from(!tree), Some(metres(&pos))));
+                }
+                // The own one is heard where one listens, that of others where it lies.
+                Event::SpiderStopped { team, pos, why, .. } => {
+                    let waits = matches!(why, SpiderEnd::Spent {} | SpiderEnd::Far {} | SpiderEnd::Hurt {});
+                    let at = (team != client.team()).then(|| metres(&pos));
+                    return Some(("Event.SpiderStopped".into(), waits.into(), at));
+                }
+                Event::Falls { pos, rocks, seconds, .. } => {
+                    let which = 2 * usize::from(rocks) + usize::from(seconds == 0);
+                    return Some(("Event.Falls".into(), which, Some(metres(&pos))));
                 }
                 Event::CartRobbed { pos, .. } => return Some(("Event.CartRobbed".into(), 0, Some(far(&pos)))),
                 Event::CallForetold { kind, .. } => {
@@ -934,6 +1017,7 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                         RaiseSign::Fitted { .. } => "Fitted",
                         RaiseSign::Hammered { .. } => "Hammered",
                         RaiseSign::Stands {} => "Stands",
+                        RaiseSign::Heaved { .. } => "Heaved",
                     };
                     return Some((format!("RaiseSign.{sign}"), 0, Some(metres(&pos))));
                 }
@@ -945,6 +1029,14 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                         DamSign::Drier { .. } => "Drier",
                     };
                     return Some((format!("DamSign.{sign}"), 0, place(client, dam)));
+                }
+                Event::Apprentice { stand, sign } => {
+                    let sign = match sign {
+                        ApprenticeSign::Learned { .. } => "Learned",
+                        ApprenticeSign::LostSight {} => "LostSight",
+                        ApprenticeSign::RunDown {} => "RunDown",
+                    };
+                    return Some((format!("ApprenticeSign.{sign}"), 0, place(client, stand)));
                 }
                 Event::Vein { entity, sign } => {
                     let sign = match sign {
@@ -967,9 +1059,10 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 Event::PartDropped { pos } => {
                     return Some(("Event.PartDropped".into(), 0, Some(metres(&pos))));
                 }
-                // A boar as it turns to charge, a wolf as it comes. Hounds bark for as long as they are out.
-                Event::Noticed { by, pos, .. } if by.0 == ff_api::BEASTS + 1 || by.0 == ff_api::BEASTS + 3 => {
-                    let which = if by.0 == ff_api::BEASTS + 1 { 1 } else { 2 };
+                // A boar as it turns to charge, a wolf as it comes, geese that rise, a stag that roars. Hounds bark for as
+                // long as they are out.
+                Event::Noticed { by, pos, .. } if matches!(by.0.wrapping_sub(ff_api::BEASTS), 1 | 3 | 5 | 7) => {
+                    let which = (by.0 - ff_api::BEASTS).div_ceil(2) as usize;
                     return Some(("Event.Noticed".into(), which, Some(metres(&pos))));
                 }
                 Event::Noticed { by, .. } if by.0 >= ff_api::BEASTS && by.0 < ff_api::BEASTS + 256 => return None,
@@ -987,6 +1080,11 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                     which = alarm(client, tool);
                     Some(tool)
                 }
+                Event::FloorTried { floor, hollow } => {
+                    which = hollow.into();
+                    Some(floor)
+                }
+                Event::GuardRises { post } => Some(post),
                 Event::WallBroken { structure } | Event::WallStands { structure } => Some(structure),
                 // Gone for good: the team hears the bell wherever it is.
                 Event::PartLost { .. } => None,
@@ -1015,10 +1113,19 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 | PlayerCommand::Put { entity, .. }
                 | PlayerCommand::ResetPin { entity }
                 | PlayerCommand::SetFilter { entity, .. }
+                | PlayerCommand::Wire { to: entity, .. }
+                | PlayerCommand::SetSignal { entity, .. }
                 | PlayerCommand::Refit { entity, .. } => ("SiteChange", Some(entity)),
                 PlayerCommand::Replace { entity, .. } => {
                     return Some(("SiteChange.Relay".into(), 0, place(client, entity)));
                 }
+                // The key goes into an own guard as it goes into one of others.
+                PlayerCommand::PlacePart { machine, item }
+                    if client.content().find_item("winding_key") == Some(item) =>
+                {
+                    return Some(("Trick.Key".into(), 0, place(client, machine)));
+                }
+                PlayerCommand::DigCellar { floor } => ("PlayerCommand", Some(floor)),
                 PlayerCommand::Eat { item } => {
                     let drink = client.content().fare.iter().any(|f| f.item == item && f.drink);
                     return Some(("PlayerCommand.Eat".into(), drink.into(), None));

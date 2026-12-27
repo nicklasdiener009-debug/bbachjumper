@@ -4,7 +4,7 @@ mod bag;
 mod walk;
 
 pub use bag::Bag;
-pub use walk::{on_ladder, step as walk, swims, Afloat, Motion, CREEP_MM_S, SPRINT_MM_S, WALK_MM_S};
+pub use walk::{crawl, on_ladder, step as walk, swims, Afloat, Motion, CREEP_MM_S, SPRINT_MM_S, WALK_MM_S};
 
 use ff_api::{Box3, Ground, PlayerId, Refusal, Solids, Stack, TeamId, LONGEST_NAME};
 use ff_base::{Bad, Pos, Reader, Wire, STEPS_PER_SECOND, STEPS_PER_TICK};
@@ -15,6 +15,8 @@ use std::collections::{BTreeMap, VecDeque};
 pub const BAG_SLOTS: u16 = 40;
 /// Steps to gather one item by hand: a second (starting value).
 const MINE_STEPS: u8 = STEPS_PER_SECOND as u8;
+/// With the slowest tool it takes longer, but never this long.
+const SLOWEST_STEPS: u8 = 240;
 const MOST_TIMES: u16 = 100;
 const MOST_QUEUED: usize = 10;
 /// Whoever comes down slower has only jumped.
@@ -72,7 +74,12 @@ pub enum Done {
 
 /// Size of a body: a square of 600 mm, 1800 mm high.
 pub fn body(pos: Pos) -> Box3 {
-    Box3::standing(pos, Pos::new(600, 1800, 600), 0)
+    walk::PERSON.at(pos)
+}
+
+/// The space of a clockwork spider that stands there.
+pub fn spider(pos: Pos) -> Box3 {
+    walk::SPIDER.at(pos)
 }
 
 /// A player with everything only this crate needs to know.
@@ -170,7 +177,8 @@ impl Who {
             self.mining = None;
             return None;
         }
-        if (u64::from(spent) + 1) * u64::from(self.pace.gather) < u64::from(MINE_STEPS) * 100 {
+        let done = (u64::from(spent) + 1) * u64::from(self.pace.gather) >= u64::from(MINE_STEPS) * 100;
+        if !done && spent + 1 < SLOWEST_STEPS {
             self.mining = Some((item, spent + 1));
             return None;
         }
@@ -184,21 +192,33 @@ impl Who {
     fn craft(
         &mut self,
         content: &Content,
-        pace: impl Fn(&Recipe) -> u32,
+        pace: impl Fn(RecipeId, &Recipe) -> u32,
     ) -> Option<(RecipeId, Vec<Stack>, Vec<Stack>)> {
+        // No speed at all: the work waits, as when its bench is out of reach. The first job that can go on now goes
+        // first, so that none without its bench or its goods holds up the others.
+        let (bag, begun) = (&self.player.bag, self.working.is_some());
+        let goes = |(k, (id, _)): (usize, &(RecipeId, u16))| {
+            let Some(recipe) = content.recipe(*id).filter(|r| pace(*id, r) > 0) else { return false };
+            (k == 0 && begun) || recipe.inputs.iter().all(|(item, n)| bag.count(*item) >= *n)
+        };
+        let next = self.queue.iter().enumerate().position(goes)?;
+        if next > 0 {
+            if let Some((_, taken)) = &self.working {
+                self.player.bag.add(content, taken).ok()?;
+                self.working = None;
+            }
+            let job = self.queue.remove(next)?;
+            self.queue.push_front(job);
+        }
         let (id, times) = self.queue.front_mut()?;
         let id = *id;
         let recipe = content.recipe(id)?;
-        // No speed at all: the work waits, as when its bench is out of reach.
-        if pace(recipe) == 0 {
-            return None;
-        }
         let stacks = |list: &Amounts| list.iter().map(|&(item, amount)| Stack { item, amount }).collect::<Vec<_>>();
         if self.working.is_none() {
             self.player.bag.take(&recipe.inputs).ok()?;
             // `pace` is how fast this player makes it, in percent of the usual.
             let by_trade = u64::from(self.pace.hand.max(1));
-            let by_guild = u64::from(pace(recipe).max(100));
+            let by_guild = u64::from(pace(id, recipe).max(100));
             let steps = u64::from(recipe.ticks) * STEPS_PER_TICK * 100 * 100 / (by_trade * by_guild);
             let steps_left = u32::try_from(steps.max(1)).unwrap_or(u32::MAX);
             self.working = Some((steps_left, stacks(&recipe.inputs)));
@@ -247,7 +267,7 @@ impl Who {
             working: Wire::get(r)?,
             pace: Pace::default(),
         };
-        let mining = new.mining.is_none_or(|(i, n)| content.item(i).is_some() && n < MINE_STEPS);
+        let mining = new.mining.is_none_or(|(i, n)| content.item(i).is_some() && n < SLOWEST_STEPS);
         let away = if here { !put_away } else { input == Input::default() && new.mining.is_none() };
         let times = |(r, n): &(RecipeId, u16)| content.recipe(*r).is_some() && (1..=MOST_TIMES).contains(n);
         let queue = new.queue.len() <= MOST_QUEUED && new.queue.iter().all(times);
@@ -347,6 +367,13 @@ impl Players {
         }
     }
 
+    /// They walk on as they did, but don't run.
+    pub fn stop_running(&mut self, player: PlayerId) {
+        if let Some(who) = self.all.get_mut(&player) {
+            who.player.input.sprint = false;
+        }
+    }
+
     pub fn set_input(&mut self, player: PlayerId, input: Input) -> Result<(), Refusal> {
         self.here(player)?.player.input = input;
         Ok(())
@@ -364,6 +391,11 @@ impl Players {
             who.mining = Some((item, 0));
         }
         Ok(())
+    }
+
+    /// Who gathers by hand, and what.
+    pub fn miners(&self) -> impl Iterator<Item = (PlayerId, ItemId)> + '_ {
+        self.all.iter().filter_map(|(id, who)| Some((*id, who.mining?.0)))
     }
 
     /// For the world, when the player does something else with their hands.
@@ -439,7 +471,7 @@ impl Players {
         carried: &BTreeMap<PlayerId, Pos>,
         ground: &dyn Ground,
         solids: &dyn Solids,
-        pace: &dyn Fn(PlayerId, &Recipe) -> u32,
+        pace: &dyn Fn(PlayerId, RecipeId, &Recipe) -> u32,
     ) -> Vec<Done> {
         carried.iter().for_each(|(player, pos)| self.carry_to(*player, *pos));
         let mut done = Vec::new();
@@ -456,7 +488,7 @@ impl Players {
             }
             let mined = who.mine(content);
             done.extend(mined.map(|Stack { item, amount }| Done::Mined { player, item, amount }));
-            done.extend(who.craft(content, |r| pace(player, r)).map(|(recipe, used, made)| Done::Crafted {
+            done.extend(who.craft(content, |id, r| pace(player, id, r)).map(|(recipe, used, made)| Done::Crafted {
                 player,
                 recipe,
                 used,

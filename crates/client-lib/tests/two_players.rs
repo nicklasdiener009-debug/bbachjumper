@@ -962,12 +962,12 @@ fn a_team_learns_together() {
     assert_eq!(tips[0], tips[1]);
 
     g.stage.conjure(0, &["plank", "peg", "rope", "iron_bar", "nail", "iron_strap", "timber_beam", "cog_wheel"]);
-    g.stage.conjure(0, &["iron_ore", "oak_log"]);
+    g.stage.conjure(0, &["stone_axe", "stone_pick"]);
     g.run(90);
     let lessons = &g.stage.players[1].client.progress().lessons;
     let first = g.stage.content.unlocks.iter().position(|u| u.id == "first_camp").unwrap();
     let first = lessons.iter().find(|l| usize::from(l.unlock.0) == first).unwrap();
-    assert_eq!(first.done, 0b11, "logs, ore, planks and bars");
+    assert_eq!(first.done, 0b11, "an axe, a pickaxe, planks and bars");
 
     // A lesson of a later stage: the raid gate's first task is a wall store.
     let gate = |g: &Game| {
@@ -1177,10 +1177,35 @@ impl Game {
         panic!("never got there: {}", self.lesson(who)["hint"]);
     }
 
-    /// Gathers from the nearest place with this item until the bag holds so many.
-    fn gather(&mut self, who: usize, item: &str, amount: u32) {
+    /// Walks to the nearest place with this item, as someone does who sees it.
+    fn walk_to(&mut self, who: usize, item: &str) {
         let content = self.stage.content.clone();
         let wanted = content.find_item(item).unwrap();
+        for _ in 0..600 {
+            let client = &self.stage.players[who].client;
+            let at = client.me().pos;
+            let gives = |r| content.resource(r).is_some_and(|r| r.item == wanted);
+            let places = client.land().surface_deposits().filter(|(_, d)| gives(d.resource));
+            let (_, place) = places.min_by_key(|(_, d)| d.pos.distance2(at)).unwrap();
+            let (dx, dz) = (f64::from(place.pos.x - at.x), f64::from(place.pos.z - at.z));
+            let far = dx.hypot(dz) / 1000.0;
+            let turn = (dx.atan2(dz) / std::f64::consts::TAU).rem_euclid(1.0) * 65536.0;
+            let forward = Axis::new(if far <= 1.0 { 0 } else { 127 });
+            let walk =
+                PlayerCommand::Move { right: Axis::new(0), forward, turn: turn as u16, jump: false, sprint: far > 8.0 };
+            self.stage.players[who].client.send(walk);
+            self.run(6);
+            if far <= 1.0 {
+                return;
+            }
+        }
+        panic!("never got to the {item}");
+    }
+
+    /// Gathers at the nearest place with `from` until the bag holds so many of `item`.
+    fn gather(&mut self, who: usize, from: &str, item: &str, amount: u32) {
+        let content = self.stage.content.clone();
+        let wanted = content.find_item(from).unwrap();
         let client = &self.stage.players[who].client;
         let at = client.me().pos;
         let gives = |r| content.resource(r).is_some_and(|r| r.item == wanted);
@@ -1196,32 +1221,36 @@ impl Game {
     }
 }
 
-/// A new team does its first task by what the lesson says alone: each of the two follows the
-/// arrow to one of the things it asks for, and what both gathered counts for both.
+/// A new team is told what bare hands get first, and once a tool is made of it, follows the arrow
+/// to the logs its second task needs.
 #[test]
 fn a_new_team_is_led_to_what_it_has_to_gather() {
     // The real content: nothing is unlocked yet.
     let mut g = Game::on(Stage::with("menus-first-task", FAST, ff_client_core::content().unwrap()));
     g.run(30);
     let first = g.lesson(0);
-    assert_eq!((&first["unlock"], &first["hint"]["say"]), (&json!("first_camp"), &json!("hint.gather_at")), "{first}");
-    assert_eq!(first["hint"]["item"], "oak_log");
-    g.follow_the_arrow(0);
-    g.gather(0, "oak_log", 20);
-    g.run(90);
-    // Ada has the logs, so her next step is the ore.
-    assert_eq!(g.lesson(0)["hint"]["item"], "iron_ore");
-    g.follow_the_arrow(0);
-    g.gather(0, "iron_ore", 1);
-    // Bob is spared the logs, which Ada carries, and led to the ore to bring the rest.
-    g.run(90);
-    assert_eq!(g.lesson(1)["hint"]["item"], "iron_ore", "{}", g.lesson(1));
-    g.follow_the_arrow(1);
-    g.gather(1, "iron_ore", 15);
-    g.run(120);
-    for who in 0..2 {
-        assert_eq!(g.lesson(who)["tasks"][0]["done"], true, "{}", g.lesson(who));
+    assert_eq!((&first["unlock"], &first["hint"]["say"]), (&json!("first_camp"), &json!("hint.sticks")), "{first}");
+    assert_eq!(first["hint"]["item"], "stick");
+    // Bare hands get sticks off the oaks and stones off the ore.
+    g.walk_to(0, "oak_log");
+    g.gather(0, "oak_log", "stick", 10);
+    g.walk_to(0, "iron_ore");
+    g.gather(0, "iron_ore", "loose_stone", 13);
+    for tool in ["stone_axe", "stone_pick"] {
+        let recipe = g.stage.content.find_recipe(tool).unwrap();
+        g.stage.act(0, PlayerCommand::CraftByHand { recipe, times: 1 });
+        g.stage.until(60, tool, |s| s.players[0].has(tool) == 1);
     }
+    g.run(90);
+    let then = g.lesson(0);
+    assert_eq!(then["tasks"][0]["done"], true, "{then}");
+    assert_eq!((&then["hint"]["say"], &then["hint"]["item"]), (&json!("hint.gather_at"), &json!("oak_log")), "{then}");
+    g.follow_the_arrow(0);
+    g.gather(0, "oak_log", "oak_log", 20);
+    g.run(90);
+    assert_eq!(g.lesson(0)["hint"]["say"], "hint.by_hand", "{}", g.lesson(0));
+    // Bob carries no axe yet, so he is sent for sticks, for one of his own.
+    assert_eq!(g.lesson(1)["hint"]["item"], "stick", "{}", g.lesson(1));
 }
 
 /// Bob hears Ada draw, strike and put the sword away.
@@ -1485,6 +1514,24 @@ fn both_read_where_the_trouble_begins() {
         assert_eq!((&w["entity"], &w["state"], &w["beginning"]), (&json!(saw.0), &json!("off"), &json!("")), "{w}");
         let roots = g.ask(who, json!({"ask": "factory"}))["roots"].clone();
         assert_eq!((roots.as_array().unwrap().len(), &roots[0]["others"]), (1, &json!(1)), "{roots}");
+    }
+    // The page of the whole factory comes from the server: both read the same there.
+    let over = |g: &mut Game, who| g.ask(who, json!({"ask": "overview"}));
+    g.until("the overview of the factory", |g| {
+        (0..2).all(|who| over(g, who)["stuck"][0]["state"] == "off" && over(g, who)["short"][0]["item"] == "plank")
+    });
+    for who in 0..2 {
+        let o = over(&mut g, who);
+        let (stuck, short) = (&o["stuck"][0], &o["short"][0]);
+        assert_eq!((&stuck["entity"], &stuck["others"]), (&json!(saw.0), &json!(1)), "{o}");
+        assert_eq!((&short["waiting"], &short["from"]["entity"]), (&json!(1), &json!(saw.0)), "{o}");
+        assert_eq!((&o["machines"], &o["working"]), (&json!(2), &json!(0)), "{o}");
+        assert!(stuck["m"].as_f64().unwrap() < 100.0, "{o}");
+        g.open(who, Screen::Overview);
+        g.run(30);
+        assert!(
+            g.desks[who].menus.place_of("Plank").is_some() && g.desks[who].menus.place_of("Shaping Bench").is_some()
+        );
     }
     g.open(1, Screen::Machine(u64::from(bench.0)));
     assert!(g.desks[1].menus.place_of("Switch off").is_some());
@@ -2005,4 +2052,62 @@ fn what_one_says_is_heard_by_the_other() {
     let (still, seen) = second(&mut g, true);
     assert!(!seen && still < quiet + 0.1, "{still}");
     assert_eq!(g.ask(1, json!({"ask": "talk"}))["speakers"][0]["muted"], true);
+
+    let desk = &mut g.desks[1];
+    let wish = json!({"do": "mute", "name": "Ada", "yes": false});
+    desk.known.door(&mut g.stage.players[1].client).send(&wish);
+    // The microphone test: Ada hears themself, and nothing of it reaches Bob.
+    let (mut ada_test, mut own_card) = ff_game::Listening::new().unwrap();
+    let (mut own, mut there) = (0.0f32, 0.0f32);
+    for frame in 0..60 {
+        let sound: Vec<f32> = (0..800).map(|n| ((frame * 800 + n) as f32 * 0.02).sin() * 0.2).collect();
+        assert!(ada_test.try_out(&mut g.stage.players[0].client, &sound, 1, 48_000));
+        g.run(1);
+        ada_test.voices(&mut g.stage.players[0].client, &hears);
+        bob.voices(&mut g.stage.players[1].client, &hears);
+        for (card, most) in [(&mut own_card, &mut own), (&mut card, &mut there)] {
+            let mut out = [0.0; 1600];
+            card.fill(&mut out);
+            *most = out.iter().fold(*most, |most, x| most.max(x.abs()));
+        }
+    }
+    assert!(own > 0.05 && there < quiet + 0.1, "{own} and {there}");
+}
+
+/// A watcher that one ties by its window works for the other: the lever window and the ropes it shows are the same.
+#[test]
+fn ropes_that_one_ties_show_for_the_other() {
+    let mut g = Game::new("menus-signals");
+    let goods = ["cog_wheel", "copper_foil", "rope", "plank", "iron_strap", "nail"];
+    g.stage.conjure(0, &goods);
+    let at = g.stage.players[0].client.me().pos;
+    let chest = common::build_paid(&mut g.stage, 0, "chest", at.x + 4000, at.z);
+    let device = |g: &mut Game, id: &str, north: i32| {
+        let id = g.stage.content.find_transport(id).unwrap();
+        let pos = ff_base::Pos::new(at.x + 3000, at.y, at.z + north);
+        let kind = ff_api::BuildKind::Junction { id };
+        g.stage.build(0, PlayerCommand::Place { kind, pos, turn: ff_api::QuarterTurn::new(0) })
+    };
+    let (sensor, gate) = (device(&mut g, "signal_sensor", 3000), device(&mut g, "signal_gate", -3000));
+    g.run(30);
+    g.open(0, Screen::Machine(u64::from(sensor.0)));
+    g.click(0, "Tie a rope");
+    g.run(60);
+    g.click(0, "On when empty");
+    let see = |g: &mut Game, who: usize, e: ff_api::EntityId| g.ask(who, json!({"ask": "machine", "entity": e.0}));
+    g.until("the empty chest is seen by the other", |g| {
+        let shown = see(g, 1, sensor);
+        let first = &shown["signal"]["inputs"][0];
+        shown["signal"]["on"] == true && (&first["entity"], &first["tied"]) == (&json!(chest.0), &json!(true))
+    });
+    let wish = json!({"do": "wire", "entity": sensor.0, "with": gate.0, "out": true, "on": true});
+    assert_eq!(g.send(1, wish), json!({"ok": true}));
+    g.until("the gate follows", |g| see(g, 0, gate)["signal"]["on"] == true);
+    let wish = json!({"do": "set_signal", "entity": sensor.0, "signal": "carries", "item": "nail"});
+    assert_eq!(g.send(1, wish), json!({"ok": true}));
+    g.until("no nails are there", |g| {
+        let shown = see(g, 0, sensor);
+        shown["signal"]["item"] == "nail" && shown["signal"]["on"] == false
+    });
+    g.until("the gate a step later", |g| see(g, 0, gate)["signal"]["on"] == false);
 }

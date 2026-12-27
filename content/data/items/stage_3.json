@@ -1,6 +1,6 @@
 [
   {"id": "rock_oil", "name": "Rock Oil", "form": "liquid", "stage": "windows", "category": "liquid", "raw": true, "color": "#2b2118"},
-  {"id": "brimstone", "name": "Brimstone", "form": "solid", "stage": "windows", "category": "ore", "raw": true, "value": 1, "stack": 100},
+  {"id": "brimstone", "name": "Brimstone", "form": "solid", "stage": "windows", "category": "ore", "raw": true, "value": 1, "stack": 100, "by_tool": {"kind": "pick", "level": 2, "without": "loose_stone"}},
   {"id": "wool", "name": "Wool", "form": "solid", "stage": "windows", "category": "crop", "raw": true, "value": 1, "stack": 100},
   {"id": "madder", "name": "Madder Root", "form": "solid", "stage": "windows", "category": "crop", "raw": true, "value": 1, "stack": 100},
   {"id": "woad", "name": "Woad Leaf", "form": "solid", "stage": "windows", "category": "crop", "raw": true, "value": 1, "stack": 100},
@@ -68,6 +68,7 @@
   {"id": "wire_cutters", "name": "Wire Cutters", "form": "solid", "stage": "windows", "category": "raid_tool", "stack": 20, "value": 16},
   {"id": "soft_boots", "name": "Soft Boots", "form": "solid", "stage": "windows", "category": "raid_tool", "stack": 20, "value": 17},
   {"id": "grappling_hook", "name": "Grappling Hook", "form": "solid", "stage": "windows", "category": "raid_tool", "stack": 20, "value": 32},
+  {"id": "clockwork_spider", "name": "Clockwork Spider", "form": "solid", "stage": "windows", "category": "raid_tool", "stack": 20, "value": 91},
   {"id": "barrel_of_rock_oil", "name": "Barrel of Rock Oil", "form": "solid", "stage": "windows", "category": "barrel", "stack": 50, "value": 11},
   {"id": "barrel_of_lamp_oil", "name": "Barrel of Lamp Oil", "form": "solid", "stage": "windows", "category": "barrel", "stack": 50, "value": 14},
   {"id": "barrel_of_heavy_oil", "name": "Barrel of Heavy Oil", "form": "solid", "stage": "windows", "category": "barrel", "stack": 50, "value": 10},

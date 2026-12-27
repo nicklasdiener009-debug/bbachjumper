@@ -12,6 +12,7 @@ use crate::game::{token_hash, Entry, Game, No};
 use crate::guesses::Guesses;
 use crate::guest::Guest;
 use crate::hours;
+use crate::overview::Overviews;
 use crate::owner::Owner;
 use crate::place::{Place, ROOM_FOR_PARTS};
 use crate::rounds::Rounds;
@@ -43,6 +44,19 @@ const GOOD_AGAIN_STEPS: u64 = 60 * STEPS_PER_SECOND;
 const SHORTEST_TOKEN: usize = 16;
 /// Clients that keep breaking the rules of the encoding are not worth more messages.
 const BAD_MESSAGE: &str = "Your game sent something that this server can't read.";
+
+/// The first word and the rest of a line that is a command about another player. Such a line is
+/// never shown to the team, however it is written.
+fn command(text: &str) -> Option<(&str, &str)> {
+    let text = text.trim();
+    let (word, rest) = text.split_once(' ').unwrap_or((text, ""));
+    ["/report", "/mute", "/unmute"].iter().any(|c| word.eq_ignore_ascii_case(c)).then(|| (word, rest.trim()))
+}
+
+/// A visitor is kept under their name and their trip; shown is the name.
+fn shown(key: &str) -> &str {
+    key.split('\u{1}').next().unwrap_or(key)
+}
 
 /// Everything that can be chosen.
 #[derive(Clone)]
@@ -171,6 +185,8 @@ struct Held {
 }
 
 pub struct Server {
+    /// The world's folder.
+    folder: std::path::PathBuf,
     pub(crate) home: Place,
     pub(crate) rounds: Rounds,
     pub(crate) abroad: Option<Abroad>,
@@ -179,8 +195,11 @@ pub struct Server {
     /// In their order. Nothing reliable overtakes them.
     held: BTreeMap<ConnectionId, VecDeque<Held>>,
     guesses: Guesses,
+    /// Who has reported whom since the start, so that one player can't fill the file.
+    reported: std::collections::BTreeSet<(String, String)>,
     /// How much each player may still say. It outlives their connection.
     talk: BTreeMap<String, Talk>,
+    overviews: Overviews,
     pub(crate) opening: Opening,
     map: StateHash,
     fingerprint: Fingerprint,
@@ -253,6 +272,7 @@ impl Server {
         let invitation = format!("{}#{}", listener.address(), identity.fingerprint());
         let abroad = options.lobby.as_deref().map(|l| Abroad::open(folder, l, invitation)).transpose()?;
         let mut server = Self {
+            folder: folder.to_path_buf(),
             home,
             rounds,
             abroad,
@@ -260,7 +280,9 @@ impl Server {
             clients: BTreeMap::new(),
             held: BTreeMap::new(),
             guesses: Guesses::default(),
+            reported: Default::default(),
             talk: BTreeMap::new(),
+            overviews: Overviews::default(),
             opening: Opening::ours(content.hash),
             map: StateHash::of(&map.to_pack()),
             fingerprint: identity.fingerprint(),
@@ -383,6 +405,11 @@ impl Server {
             }
         }
         if home_tick {
+            for (id, overview) in self.overviews.tick(&self.home.game.world) {
+                if matches!(self.clients.get(&id), Some(Client::Playing(g)) if g.at.is_none()) {
+                    self.send(id, &overview);
+                }
+            }
             self.pump()?;
             self.pump_abroad()?;
             self.let_in_the_waiting()?;
@@ -739,6 +766,15 @@ impl Server {
                 self.held.remove(&id);
                 self.listener.disconnect(id);
             }
+            ClientMessage::Say { text } if command(&text).is_some() => {
+                let (by, team) = (guest.name.clone(), guest.team);
+                let of = command(&text).filter(|(word, _)| word.eq_ignore_ascii_case("/report"));
+                if let Some((_, of)) = of {
+                    if self.talk.entry(by.clone()).or_default().may(now) {
+                        self.report(id, team, &by, of);
+                    }
+                }
+            }
             ClientMessage::Say { text } => {
                 let said = self.talk.entry(guest.name.clone()).or_default().said(now, guest.player, &guest.name, &text);
                 let team = guest.team;
@@ -758,6 +794,9 @@ impl Server {
                 }
             }
             ClientMessage::Voice { number, sound } => self.speaks(id, number, &sound, now),
+            // Away in a round the places at home would mean nothing.
+            ClientMessage::LookOver {} if guest.at.is_none() => self.overviews.ask(guest.team, id),
+            ClientMessage::LookOver {} => {}
             ClientMessage::Hears { team, others } => guest.voice.hears(team, others),
             ClientMessage::Emote { kind } => {
                 let gesture = kind.checked_sub(1).and_then(|n| EMOTES.get(usize::from(n))).copied();
@@ -767,6 +806,39 @@ impl Server {
             }
         }
         Ok(())
+    }
+
+    /// Notes it for whoever runs the world, and shows the line to nobody but the one who
+    /// reports and the owner. The one who is reported learns nothing.
+    fn report(&mut self, id: ConnectionId, team: TeamId, by: &str, of: &str) {
+        let Some(player) = self.home.game.person(by).map(|p| p.player) else { return };
+        // Everybody who has played here, and whoever visits right now.
+        let known = self.home.game.people().map(|(name, _)| name);
+        let all: Vec<&str> = known.chain(self.clients.values().filter_map(Client::name)).filter(|n| *n != by).collect();
+        let exact = all.iter().find(|n| shown(n) == of);
+        let like = || all.iter().find(|n| shown(n).to_lowercase() == of.to_lowercase());
+        let Some(of) = exact.or_else(like).map(|n| (*n).to_owned()) else { return };
+        let (by_name, of_name) = (shown(by), shown(&of));
+        // Once for each pair is enough; the answer comes all the same.
+        if !self.reported.contains(&(by.to_owned(), of.clone())) {
+            let lately = self.talk.get(&of).into_iter().flat_map(Talk::lately);
+            if let Err(e) = crate::reports::add(&self.folder, by_name, of_name, lately) {
+                say(&format!("a report could not be noted: {e}"));
+                return;
+            }
+            self.reported.insert((by.to_owned(), of.clone()));
+            say(&format!("{by_name} reports {of_name} (team {})", team.0 + 1));
+        }
+        let line = ServerMessage::Said { player, name: by_name.into(), text: format!("/report {of_name}") };
+        let owners = self
+            .clients
+            .iter()
+            .filter(|(c, one)| **c != id && one.name().is_some_and(|name| name != of && self.is_owner(name)));
+        let mut to: Vec<ConnectionId> = owners.map(|(c, _)| *c).collect();
+        to.push(id);
+        for id in to {
+            self.send(id, &line);
+        }
     }
 
     /// For somebody who is not in yet.

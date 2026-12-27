@@ -13,6 +13,7 @@ use ff_client_core::{Client, Note, State, Vehicle};
 use ff_content::*;
 use ff_server::{Options, Server};
 use ff_terrain::Map;
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -30,6 +31,7 @@ pub fn easy_content() -> Content {
     let mut c = ff_client_core::content().unwrap();
     // Only the tests of raising raise by hand.
     c.balance.insert("raise_by_hand".into(), 0);
+    c.balance.insert("tools_needed".into(), 0);
     // Making weapons has tests of its own.
     c.balance.insert("fight_weapons_are_made".into(), 0);
     // Benches have their own test.
@@ -45,6 +47,8 @@ pub fn easy_content() -> Content {
         ticks: 1,
         by_hand: true,
         hand_at: None,
+        region: None,
+        from_mm: None,
         power_w: None,
     });
     let free: Vec<Recipe> = free.collect();
@@ -60,7 +64,19 @@ pub fn easy_content() -> Content {
 
 /// Any number of teams, and everybody may join each. `doors.rs` tests the closed ones.
 pub fn open() -> Options {
-    Options { open_teams: true, ..Options::default() }
+    Options { open_teams: true, clock: time_of_day, ..Options::default() }
+}
+
+/// It is half an hour before a full hour when a stage with a day of its own begins.
+pub const CLOCKED_FROM: Duration = Duration::from_secs(500_000 * 3600 - 1800);
+
+thread_local! {
+    /// The time of day of the stage in this thread, if it has a day of its own (`Stage::with_its_own_day`).
+    pub static CLOCKED: Cell<Option<Duration>> = const { Cell::new(None) };
+}
+
+pub fn time_of_day() -> Duration {
+    CLOCKED.get().unwrap_or_else(|| (Options::default().clock)())
 }
 
 /// An empty folder that goes away with the test.
@@ -178,6 +194,7 @@ impl Stage {
 
     /// On a land of its own.
     pub fn on(name: &str, pace: Duration, content: Content, map: Map) -> Self {
+        CLOCKED.set(None);
         let content = Arc::new(content);
         let map = Arc::new(map);
         let mut new = Self {
@@ -264,6 +281,7 @@ impl Stage {
     /// Until the next step is due.
     pub fn wait(&mut self) {
         if let Some(lines) = &mut self.near {
+            CLOCKED.set(CLOCKED.get().map(|now| now + Duration::from_micros(STEP_US)));
             return lines.pass(STEP_US);
         }
         self.next = (self.next + self.pace).max(Instant::now() - Duration::from_millis(50));
@@ -376,6 +394,20 @@ pub fn build_paid(s: &mut Stage, who: usize, id: &str, x: i32, z: i32) -> Entity
     }
     let command = s.players[who].placing(id, x, z);
     s.build(who, command)
+}
+
+pub fn walk_to(s: &mut Stage, who: usize, to: Pos) {
+    let toward = |far: i32| if far.abs() < 1000 { 0 } else { 127 * far.signum() as i8 };
+    for _ in 0..60 * 30 {
+        let at = s.players[who].client.me().pos;
+        let step = [toward(to.x - at.x), toward(to.z - at.z)];
+        s.players[who].client.send(walk(step[0], step[1]));
+        s.run(5);
+        if step == [0, 0] {
+            return;
+        }
+    }
+    panic!("never got to {to:?}");
 }
 
 pub fn go(s: &mut Stage, who: usize, x: i32) {

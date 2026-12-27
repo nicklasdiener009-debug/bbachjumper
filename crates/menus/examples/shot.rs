@@ -314,6 +314,16 @@ fn main() {
     menus.settings.insert("fullscreen".into(), false.into());
     menus.settings.insert("window".into(), "3200 x 1800".into());
     menus.settings.insert("windows".into(), serde_json::json!(["2560 x 1440", "3200 x 1800"]));
+    for (name, list, chosen, other) in
+        [("speaker", "speakers", "", "Desk speakers"), ("microphone", "microphones", "USB headset", "Webcam")]
+    {
+        menus.settings.insert(name.into(), chosen.into());
+        menus.settings.insert(list.into(), serde_json::json!(["", chosen, other]));
+    }
+    menus.settings.insert("mic_test".into(), true.into());
+    for what in ["people", "around", "interface", "music"] {
+        menus.settings.insert(what.into(), 80.into());
+    }
     for (what, to) in [("drawn", 0), ("cap", 60), ("shadows", 2), ("light", -1), ("reflections", -1), ("textures", -1)]
     {
         menus.settings.insert(what.into(), to.into());
@@ -326,7 +336,12 @@ fn main() {
         menus.settings.insert(what.into(), (what != "counter" || option("clean=").is_none()).into());
     }
     menus.settings.insert("text".into(), option("text=").map_or(100.0, |n| n.parse().expect("a percentage")).into());
-    let keys = ff_menus::Keys { labels: menus.play.keys.clone(), names: menus.play.keys.clone(), taken: vec![] };
+    let keys = ff_menus::Keys {
+        labels: menus.play.keys.clone(),
+        names: menus.play.keys.clone(),
+        taken: vec![],
+        pad: Default::default(),
+    };
     menus.set(menus.settings.clone(), keys);
     menus.set_pad(option("pad=").is_some());
     if let Some(s) = Screen::named(screen, about.parse().unwrap_or(0)) {

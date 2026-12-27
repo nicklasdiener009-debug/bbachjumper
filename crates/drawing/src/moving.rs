@@ -66,7 +66,9 @@ pub enum What {
     /// Pushed by a player.
     HandCart,
     /// Drives a route, behind the horse of this model.
-    Cart { horse: u32 },
+    Cart {
+        horse: u32,
+    },
     /// Runs by itself on rails.
     RailCart,
     /// Lies on the water, level, with nothing that turns.
@@ -75,6 +77,7 @@ pub enum What {
     Skiff,
     /// Driven by one who stands on it.
     SteamWagon,
+    Airship,
 }
 
 /// What a mover carries, as far as we may know.
@@ -176,7 +179,7 @@ fn behind(what: What) -> Option<f64> {
         What::Cart { .. } => Some(BACK),
         // So far that the road it is rounded over is known already.
         What::RailCart | What::Barge => Some(ROUND),
-        What::Horse | What::HandCart | What::Skiff | What::SteamWagon => None,
+        What::Horse | What::HandCart | What::Skiff | What::SteamWagon | What::Airship => None,
     }
 }
 
@@ -389,7 +392,7 @@ impl Known {
                 put(0, m.model, m.at, facing, hooves);
                 return;
             }
-            What::HandCart | What::Skiff | What::SteamWagon => (m.at, self.turn),
+            What::HandCart | What::Skiff | What::SteamWagon | What::Airship => (m.at, self.turn),
             What::RailCart | What::Barge => (self.drawn, self.turn),
             What::Cart { horse } => {
                 let ahead = self.drawn + Vec3::new(0.0, 0.0, self.reach).turned(self.turn);
@@ -416,7 +419,7 @@ impl Known {
             What::RailCart => &WAGON_BED,
             What::Barge => &BARGE_BED,
             What::Skiff => &SKIFF_BED,
-            What::SteamWagon => &STEAM_BED,
+            What::SteamWagon | What::Airship => &STEAM_BED,
             What::Horse | What::Cart { .. } => &CART_BED,
         };
         self.bed.resize(bed.room.iter().product(), None);

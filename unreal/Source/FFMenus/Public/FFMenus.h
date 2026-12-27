@@ -39,6 +39,9 @@ struct FFFMenusSettings
 	TMap<FString, FKey> Changeable;
 	/// Keys that do something fixed, so that no action can get them.
 	TArray<FKey> Taken;
+	/// The controller's button for each action that has one, "Hold+" before it when held with another.
+	/// Whoever fills it carries out OnPad and OnUsualKeys.
+	TMap<FString, FString> Pad;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusOpen, bool);
@@ -49,6 +52,7 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusSound, const FString&);
 using FFFChangedKeys = TMap<FString, FKey>;
 DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusKeys, const FFFChangedKeys&);
 DECLARE_MULTICAST_DELEGATE(FFFOnMenusUsualKeys);
+DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusPad, const TMap<FString, FString>&);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FFFOnMenusHold, const FString&, const FString&);
 
 /// The screens and the display during play. All of it is drawn in crates/menus.
@@ -77,6 +81,8 @@ public:
 	bool IsOpen() const;
 	void SetPlay(const FFFMenusPlay& Play);
 	void SetSettings(const FFFMenusSettings& New);
+	/// The microphones and speakers that are there, by their names, for the settings page.
+	void SetSoundDevices(const TArray<FString>& Microphones, const TArray<FString>& Speakers);
 	/// The open settings wait for a key for this action, as after a click on it.
 	bool ChangeKey(const FString& Action);
 	/// Why something was refused, by its word in crates/api such as "no_room".
@@ -101,8 +107,10 @@ public:
 	/// These actions, by their names in settings.key.*, got another key. Keep it and pass in what
 	/// is written on it with SetSettings.
 	FFFOnMenusKeys OnKeys;
-	/// Every action gets its first key back. Pass in the names afterwards too.
+	/// Every action gets its first key and button back. Pass them in afterwards too.
 	FFFOnMenusUsualKeys OnUsualKeys;
+	/// These actions got another button. Keep it and pass in what they have now with SetSettings.
+	FFFOnMenusPad OnPad;
 
 private:
 	void Hear(const FString& News);
@@ -110,6 +118,11 @@ private:
 	FFFMenusSettings Settings;
 	/// Percent, by the names of the settings page: "sound", "machines", "music" and "text".
 	TMap<FString, double> Own;
+	/// The chosen sound devices by the names of the settings page, "microphone" and "speaker", and what there is.
+	TMap<FString, FString> Devices;
+	TArray<FString> FoundMicrophones;
+	TArray<FString> FoundSpeakers;
+	bool bMicTest = false;
 	TSharedPtr<SFFMenus> Widget;
 	/// Only its functions; the widget owns what is behind them.
 	TSharedPtr<FFFMenusLibrary> Library;

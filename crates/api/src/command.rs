@@ -1,4 +1,4 @@
-use crate::{Arrival, Barter, DepositId, EntityId, Filter, PlayerId, PortRef, RouteStop, Size, TeamId, TripId};
+use crate::{Arrival, Barter, DepositId, EntityId, Filter, PlayerId, PortRef, RouteStop, Signal, Size, TeamId, TripId};
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, Wire};
 use ff_content::{ClockId, Guild, ItemId, MachineId, RecipeId, StageId, StructureId, Trade, TransportId, UnlockId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -139,11 +139,17 @@ wire_enum! {
         83 Chop { at: Pos },
         /// Cold water on the hot rock behind an own Fire Stack.
         85 Quench { fire: EntityId },
+        /// Offers fodder out of the bag to a wild animal within reach. A flock of sheep then follows this player, also
+        /// from somebody else, and gives its wool beside an own Stock Pen. A wild horse belongs to the team from then on.
+        111 Coax { animal: u16 },
         /// Opens an own Flood Gate, or lets the logs in the bag go down an own Log Slide.
         89 Release { entity: EntityId },
         /// Sets how much a Mill Dam holds back, in percent, in steps of 5. Its own team sets what it likes;
         /// anybody else may only force it open (0), and only while a wheel of theirs loses water to it.
         95 Sluice { dam: EntityId, held: u8 },
+        /// Takes a small find that lies or grows here, or what is in a chest of the land. Walking over it does the
+        /// same. `NoRoom` when the bag is full.
+        109 PickUpFind { at: Pos },
         /// The next step at an own outline: goods go in, or a blow of the hammer falls.
         88 Raise { outline: EntityId },
         10 CraftByHand { recipe: RecipeId, times: u16 },
@@ -172,6 +178,12 @@ wire_enum! {
         18 SetFilter { entity: EntityId, port: u8, filter: Filter },
         /// When a clutch of a shaft line opens by itself: 1 first, up to 3, and 0 never.
         49 SetRank { entity: EntityId, rank: u8 },
+        /// Ties a signal rope between two things of the team, or cuts it. From a store, tank, belt or machine to a
+        /// watcher it says what is watched, in place of what was watched before. From a lever, watcher or signal gate
+        /// it goes to a gate, or to something with a switch, which is on only while all that is tied to it is on.
+        107 Wire { from: EntityId, to: EntityId, on: bool },
+        /// When a watcher or signal gate says yes.
+        108 SetSignal { entity: EntityId, signal: Signal },
         /// Raiders whose team has a homing stone standing at home: back there, without loot.
         /// The server finishes it; moving or a hit stops it. Once in a raid.
         19 UseHomingStone {},
@@ -256,6 +268,10 @@ wire_enum! {
         /// hands, and is used up only at the end. `part`: 0 head, 1 chest, 2 belly, 3 left arm, 4 right arm,
         /// 5 left leg, 6 right leg. `NotPossibleHere` when it would not help there.
         60 Treat { item: ItemId, part: u8 },
+        /// Treats a wounded player of the own team close by, faster than they could. The world chooses the wound and,
+        /// out of the bag of the one who treats, what helps most for its time. As above, a step of theirs ends it;
+        /// so does a blow on either of the two.
+        92 TreatMate { mate: PlayerId },
         /// Brings goods to a guild clock within reach. `bonus` 0 mends it; 1 to 4 choose what
         /// a mended clock helps with, and the first choice costs nothing: `amount` 0.
         42 GiveForClock { clock: ClockId, bonus: u8, item: ItemId, amount: u32 },
@@ -287,6 +303,15 @@ wire_enum! {
         /// A raider takes from a chest or machine of the raided team what the sack still holds.
         /// The raider's client never learns what is in there, so the world chooses.
         61 RobStore { store: EntityId },
+        /// Digs a cellar under an own floor: a store that no other team is told of. From then on `Put` and `Take` at that
+        /// floor fill and empty it. Raiders find it only by knocking on the floor, which is `RobStore` too.
+        93 DigCellar { floor: EntityId },
+        /// `on`: sets a clockwork spider down at the own feet and steers it, or goes on with the own one that waits. From
+        /// then on `Move` and `Creep` are its steps, and the own body stands there. Not `on`: lets go, and it waits.
+        101 SteerSpider { on: bool },
+        /// A hand on a spider within reach. One of the own team goes into the bag. One of another team is caught, and
+        /// one that lies there already is taken apart. The number is that by which it is told of among the bodies.
+        102 TakeSpider { spider: PlayerId },
         /// Takes the order the wharf posted to the team, at its Market Hall.
         52 AcceptOrder { market: EntityId, item: ItemId },
         /// Hands goods from the bag over for that order.
@@ -301,6 +326,14 @@ wire_enum! {
         77 CallHorse {},
         /// Walks bent low, until the next `Move`: slow, quiet and seen later. As there, relative to the view.
         90 Creep { right: Axis, forward: Axis, turn: u16 },
+        /// Wraps an own machine in wool and grease, so that it is heard less far and works slower, or takes that off
+        /// again. The goods go from the bag into it, and come back.
+        96 Muffle { machine: EntityId, on: bool },
+        /// Beside an own apprentice's stand: from now on it watches what the player does, or, `on` false, it has seen
+        /// enough and does the same over and over.
+        97 Teach { stand: EntityId, on: bool },
+        /// Winds an own apprentice up, by hand for a few minutes or with a Winding Spring from the bag for long.
+        98 Wind { stand: EntityId, spring: bool },
         /// On an expedition: from the bag into the safe pocket, whose content comes home also after a death, or back
         /// `out` of it. Not in with a key part, and not within 10 s of a hit.
         81 Pocket { item: ItemId, amount: u32, out: bool },
@@ -311,6 +344,14 @@ wire_enum! {
         /// A hand on a clockwork hound of the own team, within reach: it is wound up when it has nearly run down, else
         /// it follows, or stays. `CallHorse` sends one that follows for what lies around, or calls it.
         100 Heel { hound: EntityId },
+        /// Lays goods from the bag out for a player of another team who stands at the same Market Hall, or changes
+        /// the lot, which takes back both agreements. An empty lot asks for a gift. At most [`MOST_DEALT`] kinds.
+        104 DealOffer { with: PlayerId, goods: BTreeMap<ItemId, u32> },
+        /// Agrees to the lot of theirs with the number `seen`; `Invalid` when it has changed since. When both have
+        /// agreed, the two lots change bags at once, or nothing does.
+        105 DealAgree { with: PlayerId, seen: u64 },
+        /// Takes the own lot back, or turns theirs down. Nothing moves.
+        106 DealEnd { with: PlayerId },
     }
 }
 
@@ -444,6 +485,13 @@ impl Wire for Axis {
         Some(i8::get(r)?).filter(|n| *n != i8::MIN).map(Self).ok_or(Bad::Value)
     }
 }
+
+/// So many kinds of goods fit into one lot of a trade.
+pub const MOST_DEALT: usize = 8;
+/// What `Event::Deal` says: somebody lays out goods for you, the goods have changed bags, it is off.
+pub const DEAL_ASKED: u8 = 0;
+pub const DEAL_STRUCK: u8 = 1;
+pub const DEAL_OFF: u8 = 2;
 
 /// Kinds of marks on the map: 0 meet here, 1 danger, 2 dig here.
 pub const MARK_KINDS: u8 = 3;

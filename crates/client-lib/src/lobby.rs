@@ -414,6 +414,7 @@ impl Lobby {
     /// `folder` is the player's own, for the book and their worlds.
     pub fn new(folder: PathBuf, content: Arc<Content>, land: Arc<Map>) -> Result<Self, String> {
         let only = hold(&folder)?;
+        crate::crash::keep_in(&folder);
         let mut start = Start { book: read_book(&folder)?, now: now(), ..Start::default() };
         // When the book was lost, a new world must not begin in the folder of an old one.
         let folders = fs::read_dir(folder.join(WORLDS)).into_iter().flatten().flatten();
@@ -550,6 +551,7 @@ impl Lobby {
         match made {
             Ok(mut client) => {
                 client.keep_blueprints_in(self.folder.join(shelf::FILE));
+                client.keep_muted_in(self.folder.join("muted.txt"));
                 self.client = Some(self.round.iter().cloned().fold(client, Client::with_round_land));
             }
             Err(why) => self.end(ended(&why)),
@@ -725,6 +727,9 @@ impl Door for Lobby {
     fn ask(&self, question: &Value) -> Value {
         if question["ask"] == "link" {
             return self.link();
+        }
+        if question["ask"] == "errors" {
+            return json!(crate::crash::report());
         }
         if question["ask"] == "older" {
             return json!(question["world"].as_u64().map_or(vec![], |world| self.older(world)));

@@ -314,6 +314,7 @@ fn copies_join_and_a_chest_pays_for_them() {
 fn a_plan_of_outlines_loses_nothing_and_goes_back() {
     let mut content = easy_content();
     content.balance.insert("raise_by_hand".into(), 1);
+    content.balance.insert("tools_needed".into(), 0);
     content.balance.insert("raise_most".into(), 2);
     let mut s = Stage::with("outlines", REAL, content).on_the_clock();
     let ada = s.join("Ada", 0);

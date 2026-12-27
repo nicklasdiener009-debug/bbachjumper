@@ -4,10 +4,10 @@ use crate::beasts::attacker;
 use crate::commands::{Who, HAND_REACH_MM};
 use crate::{Parcel, World};
 use ff_animals::way::Land;
-use ff_animals::wild::{mix, Seen, Shot, Wild, WildRules};
+use ff_animals::wild::{mix, Seen, Shot, Wild, WildRules, GOAT, GOOSE, HORSE, LOCALS, SHEEP, STAG};
 use ff_api::{Audience, Event, Ground, PlayerId, Stack};
-use ff_base::{Pos, STEPS_PER_SECOND};
-use ff_content::{Ability, Content};
+use ff_base::{cos, sin, Pos, STEPS_PER_SECOND};
+use ff_content::{Ability, Content, Season};
 use ff_terrain::{Kind, Map};
 
 /// The game looks around this often, in steps.
@@ -21,6 +21,20 @@ const ANYWHERE_MM: i64 = 1_800_000;
 const HERD_MM: i64 = 9000;
 /// When one of a herd flees, those of it within this go too.
 const ALARM_MM: u64 = 25_000;
+/// What lives in one country only: which, where, and how many stay together. There is a herd for each building site
+/// of the country, this far from its middle, so that who builds there meets them.
+/// New ones come last: the animals of the others keep their numbers.
+const LOCAL_HERDS: [(u8, &str, u64); 5] = [
+    (GOOSE, "tar_marsh", 7),
+    (GOAT, "iron_hills", 5),
+    (STAG, "greatwood", 1),
+    (SHEEP, "stonevale", 6),
+    (HORSE, "dyers_meadow", 5),
+];
+const FROM_SITE_MM: (u64, u64) = (90_000, 260_000);
+/// Goats stand on slopes that others keep off, and run uphill.
+const GOAT_SLOPES: std::ops::Range<i32> = 200..850;
+const LOOKS_UP_MM: i32 = 6000;
 /// Where a blade or an arrow meets an animal, above the ground, and how hard that is felt, in percent of a life.
 const BEAST_MIDDLE_MM: i32 = 600;
 const BEAST_HIT_PCT: i64 = 25;
@@ -32,7 +46,62 @@ pub(crate) fn wild(content: &Content, map: &Map, seed: u64) -> Wild {
     let rules = WildRules::new(content);
     let starts = u64::from(map.starts().max(1));
     let homes = (0..u64::from(rules.animals)).map(|i| home(map, seed, i, starts)).collect();
-    Wild::new(rules, seed, homes)
+    let locals = locals(map, seed);
+    Wild::new(rules, seed, homes, locals)
+}
+
+/// The kind and the home of what lives in one country only.
+fn locals(map: &Map, seed: u64) -> Vec<(u8, (i32, i32))> {
+    let mut all = vec![];
+    for (kind, country, many) in LOCAL_HERDS {
+        let sites = (0..map.sites()).filter_map(|n| map.site(ff_api::SiteId(n)));
+        for site in sites.filter(|s| map.country(s.x, s.z) == Some(country)) {
+            let here = mix(seed ^ 0x6C0C, (site.x as u32).into(), (site.z as u32).into());
+            let middle = (0..64).find_map(|n| {
+                let r = mix(here, kind.into(), n);
+                let far = FROM_SITE_MM.0 + (r >> 32) % (FROM_SITE_MM.1 - FROM_SITE_MM.0);
+                let part = |n: i32| (far as i64 * i64::from(n) / i64::from(ff_base::UNIT)) as i32;
+                let (x, z) = (site.x.saturating_add(part(sin(r as u16))), site.z.saturating_add(part(cos(r as u16))));
+                (map.country(x, z) == Some(country) && lives(map, kind, x, z)).then_some((x, z))
+            });
+            let Some((cx, cz)) = middle else { continue };
+            for one in 0..many {
+                let off = |r: u64| (r % (2 * HERD_MM as u64 + 1)) as i32 - HERD_MM as i32;
+                let spots = (0..16).map(|n| mix(here ^ one, 1 + u64::from(kind), n));
+                let spots = spots.map(|r| (cx.saturating_add(off(r)), cz.saturating_add(off(r >> 32))));
+                all.push((kind, spots.into_iter().find(|(x, z)| lives(map, kind, *x, *z)).unwrap_or((cx, cz))));
+            }
+        }
+    }
+    all.truncate(usize::from(LOCALS));
+    all
+}
+
+fn lives(map: &Map, kind: u8, x: i32, z: i32) -> bool {
+    let ground = map.inside(x, z).then(|| map.land().ground(x, z));
+    may_go(map, kind, x, z)
+        && match kind {
+            GOOSE => ground == Some(Kind::Marsh),
+            GOAT => GOAT_SLOPES.contains(&map.land().slope(x, z)),
+            SHEEP | HORSE => ground.is_some_and(|g| likes(2, g)),
+            _ => ground == Some(Kind::Forest),
+        }
+}
+
+/// Land that an animal of this kind goes to.
+fn may_go(map: &Map, kind: u8, x: i32, z: i32) -> bool {
+    match kind {
+        GOAT => map.inside(x, z) && map.land().water(x, z).is_none() && map.land().slope(x, z) < GOAT_SLOPES.end,
+        _ => fit(map, x, z),
+    }
+}
+
+/// Whether these two run together.
+fn together(a: &Seen, b: &Seen) -> bool {
+    if a.id < LOCALS && b.id < LOCALS {
+        return herd(a.id.into()) == herd(b.id.into());
+    }
+    a.kind == b.kind && a.kind != STAG
 }
 
 /// Which herd an animal belongs to. The kinds go round in fives (`ff_animals::wild`), so of fifteen
@@ -99,6 +168,18 @@ fn more(n: u32, pct: u32) -> u32 {
     ((u64::from(n) * u64::from(pct) + 50) / 100) as u32
 }
 
+/// Where a goat runs from: as much from down the slope as from whoever scares it.
+fn below(map: &Map, goat: &Seen, from: (i32, i32)) -> (i32, i32) {
+    let h = |x: i32, z: i32| map.height(goat.x.saturating_add(x), goat.z.saturating_add(z));
+    let up = (h(LOOKS_UP_MM, 0) - h(-LOOKS_UP_MM, 0), h(0, LOOKS_UP_MM) - h(0, -LOOKS_UP_MM));
+    let away = (goat.x.saturating_sub(from.0), goat.z.saturating_sub(from.1));
+    let whole = |v: (i32, i32)| Pos::new(0, 0, 0).distance(Pos::new(v.0, 0, v.1)).max(1) as i64;
+    let part = |a: i32, u: i32| {
+        (i64::from(a) * 10_000 / whole(away) + i64::from(u) * 10_000 / whole(up).max(i64::from(LOOKS_UP_MM) / 4)) as i32
+    };
+    (goat.x.saturating_sub(part(away.0, up.0)), goat.z.saturating_sub(part(away.1, up.1)))
+}
+
 /// Land an animal walks on.
 fn fit(map: &Map, x: i32, z: i32) -> bool {
     map.inside(x, z) && map.land().water(x, z).is_none() && map.land().slope(x, z) < 600
@@ -114,14 +195,15 @@ impl World {
         let solids = (&self.woods.cleared(&self.map), &self.building);
         let game = self.wild.near(Land { ground: &*self.map, solids: &solids }, step, places, reach);
         // A boar that is angry is where its anger has it.
-        let calm = game.filter(|a| self.beasts.get(a.id).is_none());
+        let calm = game.filter(|a| self.beasts.get(a.id).is_none() && !self.flocks.has(a.id));
         let close = |b: &Seen| {
             let at = Pos::new(b.x, 0, b.z);
             places.iter().any(|p| at.within(Pos::new(p.0, 0, p.1), reach))
         };
         let beasts = self.beasts.all().filter_map(|(id, _)| self.beast_seen(id, step)).filter(close);
         let hounds = self.hounds.all().filter_map(|(id, _)| self.hound_seen(id, step)).filter(close);
-        calm.chain(beasts).chain(hounds).collect()
+        let led = self.flocks.ids().filter_map(|id| self.led_seen(id, step)).filter(close);
+        calm.chain(beasts).chain(hounds).chain(led).collect()
     }
 
     /// One animal at a step, unless it is gone for now.
@@ -129,8 +211,8 @@ impl World {
         if self.beasts.get(id).is_some() {
             return self.beast_seen(id, step);
         }
-        if let Some(hound) = self.hound_seen(id, step) {
-            return Some(hound);
+        if let Some(other) = self.hound_seen(id, step).or_else(|| self.led_seen(id, step)) {
+            return Some(other);
         }
         let solids = (&self.woods.cleared(&self.map), &self.building);
         self.wild.look(Land { ground: &*self.map, solids: &solids }, id, step)
@@ -147,7 +229,7 @@ impl World {
         let rules = self.wild.rules();
         let (still, walk, run) = (rules.wary_still_mm, rules.wary_walk_mm, rules.wary_run_mm);
         let riders: Vec<PlayerId> = self.animals.carried().collect();
-        let people: Vec<(Pos, u64)> = self
+        let people: Vec<(Pos, u64, bool)> = self
             .bodies()
             .map(|(id, p)| {
                 let moves = p.here && (p.input.right != 0 || p.input.forward != 0);
@@ -161,42 +243,87 @@ impl World {
                     () => still,
                 };
                 let soft = self.able(id, Ability::SoftStep);
-                (p.pos, if soft { wary * self.number("skill_soft_pct", 100).min(100) / 100 } else { wary })
+                let wary = if soft { wary * self.number("skill_soft_pct", 100).min(100) / 100 } else { wary };
+                (p.pos, wary, !riders.contains(&id) && self.is_gentle(id))
             })
             .collect();
         if people.is_empty() {
             return;
         }
         let step = self.step;
-        let places: Vec<(i32, i32)> = people.iter().map(|(p, _)| (p.x, p.z)).collect();
-        let farthest = people.iter().map(|(_, wary)| *wary).max().unwrap_or(0);
+        let places: Vec<(i32, i32)> = people.iter().map(|(p, ..)| (p.x, p.z)).collect();
+        let dark = ff_weather::night(self.tick()) as u64;
+        let wary_pct = |kind: u8| {
+            let pct = self.wild.rules().kinds[usize::from(kind)].map_or(100, |k| k.wary_pct);
+            // Birds sleep at night, and notice only who is among them.
+            if kind == GOOSE && dark > 500 {
+                pct / 4
+            } else {
+                pct
+            }
+        };
+        let widest = LOCAL_HERDS.iter().map(|(kind, ..)| wary_pct(*kind)).max().unwrap_or(0).max(100);
+        let farthest = people.iter().map(|(_, wary, _)| *wary * widest / 100).max().unwrap_or(0);
         let calm: Vec<Seen> = self
             .game_near(step, &places, farthest + ALARM_MM)
             .into_iter()
-            .filter(|a| a.kind < 3 && !a.fleeing && self.beasts.get(a.id).is_none())
+            .filter(|a| self.is_game(a) && !a.fleeing && !(a.kind == STAG && self.is_rut()))
             .collect();
         let mut scared: Vec<(u16, (i32, i32))> = calm
             .iter()
             .filter_map(|a| {
-                let near = |(p, wary): &&(Pos, u64)| Pos::new(p.x, 0, p.z).within(Pos::new(a.x, 0, a.z), *wary);
-                people.iter().find(near).map(|(p, _)| (a.id, (p.x, p.z)))
+                let near = |(p, wary, gentle): &&(Pos, u64, bool)| {
+                    // Sheep and horses know what fodder is.
+                    if *gentle && matches!(a.kind, SHEEP | HORSE) {
+                        return false;
+                    }
+                    Pos::new(p.x, 0, p.z).within(Pos::new(a.x, 0, a.z), *wary * wary_pct(a.kind) / 100)
+                };
+                people.iter().find(near).map(|(p, ..)| (a.id, (p.x, p.z)))
             })
             .collect();
         // One that runs takes those of its herd with it that see it.
         let first: Vec<(Seen, (i32, i32))> =
             scared.iter().filter_map(|(id, from)| Some((*calm.iter().find(|a| a.id == *id)?, *from))).collect();
         for a in calm.iter().filter(|a| first.iter().all(|(f, _)| f.id != a.id)) {
-            let sees = |f: &Seen| {
-                herd(f.id.into()) == herd(a.id.into()) && Pos::new(f.x, 0, f.z).within(Pos::new(a.x, 0, a.z), ALARM_MM)
-            };
+            let sees = |f: &Seen| together(f, a) && Pos::new(f.x, 0, f.z).within(Pos::new(a.x, 0, a.z), ALARM_MM);
             scared.extend(first.iter().find(|(f, _)| sees(f)).map(|(_, from)| (a.id, *from)));
+        }
+        // Geese that rise call, and give away whoever startled them. One call for all that rise together.
+        let mut calls: Vec<Pos> = vec![];
+        for (goose, _) in first.iter().filter(|(a, _)| a.kind == GOOSE) {
+            let pos = Pos::new(goose.x, self.map.height(goose.x, goose.z), goose.z);
+            if calls.iter().all(|c| !c.within(pos, ALARM_MM)) {
+                calls.push(pos);
+            }
+        }
+        for pos in calls {
+            let nobody = PlayerId(0);
+            self.events.push((Audience::Place { pos }, Event::Noticed { by: attacker(GOOSE), who: nobody, pos }));
         }
         let solids = (&self.woods.cleared(&self.map), &self.building);
         let land = Land { ground: &*self.map, solids: &solids };
         for (id, from) in scared {
             let map = &self.map;
-            self.wild.scare(land, id, step, from, |x, z| fit(map, x, z));
+            let kind = self.wild.kind(id);
+            let from = match calm.iter().find(|a| a.id == id && kind == GOAT) {
+                Some(goat) => below(map, goat, from),
+                None => from,
+            };
+            self.wild.scare(land, id, step, from, |x, z| may_go(map, kind, x, z));
         }
+    }
+
+    /// Whether this is game that lives its own life just now.
+    fn is_game(&self, a: &Seen) -> bool {
+        self.wild.rules().kinds[usize::from(a.kind)].is_some()
+            && self.beasts.get(a.id).is_none()
+            && !self.flocks.has(a.id)
+    }
+
+    /// In autumn, at dawn and at dusk, a stag of the great wood gives way to nobody.
+    pub(crate) fn is_rut(&self) -> bool {
+        self.content.season(self.tick()) == Season::Autumn && (1..1000).contains(&ff_weather::night(self.tick()))
     }
 
     fn tracking(&self, player: PlayerId) -> bool {
@@ -223,7 +350,7 @@ impl World {
         let sign = self
             .game_near(when, &[(at.x, at.z)], range)
             .into_iter()
-            .filter(|a| a.kind < 3 && self.beasts.get(a.id).is_none())
+            .filter(|a| self.is_game(a))
             .filter(|a| foot(a).within(here, range) && self.game(a.id, self.step).is_some())
             .min_by_key(|a| (foot(a).distance2(here), a.id))?;
         let kind = ff_animals::wild::KINDS[usize::from(sign.kind)];
@@ -246,6 +373,7 @@ impl World {
         if self.hound_struck(id, by) {
             return;
         }
+        self.led_no_more(id);
         // Where it stood, before the hit sends it off or takes it away.
         let seen = self.beast_seen(id, step);
         if self.arrow_in_beast(id, by) {
@@ -269,7 +397,8 @@ impl World {
                     let solids = (&self.woods.cleared(&self.map), &self.building);
                     let land = Land { ground: &*self.map, solids: &solids };
                     let map = &self.map;
-                    self.wild.scare(land, id, step, (who.pos.x, who.pos.z), |x, z| fit(map, x, z));
+                    let kind = self.wild.kind(id);
+                    self.wild.scare(land, id, step, (who.pos.x, who.pos.z), |x, z| may_go(map, kind, x, z));
                 }
             }
             Some(Shot::Killed { meat, hide }) => {

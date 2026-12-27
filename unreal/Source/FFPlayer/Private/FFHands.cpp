@@ -626,12 +626,17 @@ void AFFHands::Feel(const FfHands& Hands)
 			{
 				const FfBuildable* Kind = Buildable(One->List, One->Id);
 				// These are junctions, but have something to set or to tell.
-				if (Kind && (One->List == FF_MACHINE || (One->List == FF_TRANSPORT && (Kind->sort == FF_SORTER || Kind->sort == FF_CLUTCH || Kind->sort == FF_PUMP))))
+				if (Kind && (One->List == FF_MACHINE || (One->List == FF_TRANSPORT && (Kind->sort == FF_SORTER || Kind->sort == FF_CLUTCH || Kind->sort == FF_PUMP || Kind->sort >= FF_SIGNAL_LEVER))))
 				{
 					Opened = Felt.entity;
 					OpenedAt = Clock;
 					bScreenCame = false;
 					OnUse.Broadcast(Kind->sort == FF_STORAGE ? TEXT("chest") : TEXT("machine"), Felt.entity);
+				}
+				// Under this floor is a cellar of the own team. No hand reaches out: that would tell who looks on.
+				else if (One->List == FF_STRUCTURE && Hands.use_would == FF_USE_OPEN)
+				{
+					OnUse.Broadcast(TEXT("chest"), Felt.entity);
 				}
 			}
 			else
@@ -720,6 +725,21 @@ void AFFHands::UseSkill(UFFLinkSubsystem& Game)
 	Wish.size = sizeof(Wish);
 	Wish.what = FF_USE_SKILL;
 	Game.Send(Wish);
+}
+
+FString AFFHands::Gathering(UFFLinkSubsystem& Game, const FfHands& Hands) const
+{
+	const FfCatalogue* All = Game.Library().catalogue(Game.Client());
+	const auto Name = [All](int32 Item)
+	{
+		return All && Item >= 0 && Item < int32(All->item_count) ? FString(UTF8_TO_TCHAR(All->items[Item].name)) : FString();
+	};
+	const FString Press = FString::Printf(TEXT("%s or %s"), *Key(TEXT("build_place")), *Key(TEXT("interact")));
+	const FString Gets = Name(Hands.gathers);
+	const FString Lacks = Name(Hands.lacks_tool);
+	// Without the right tool only sticks or loose stones come off: say which tool is missing, not only what one gets.
+	return Lacks.IsEmpty() ? FString::Printf(TEXT("%s  gather %s  ·  stand still"), *Press, *Gets)
+		: FString::Printf(TEXT("%s  break off %s  ·  for more you need: %s"), *Press, *Gets, *Lacks);
 }
 
 FString AFFHands::Digging(UFFLinkSubsystem& Game, const FfFrame& Frame) const
@@ -828,8 +848,17 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			Now.bHintIsBad = true;
 			return;
 		}
+		if (Hands.use_would == FF_USE_GATHER)
+		{
+			Now.Hint = Gathering(Game, Hands);
+			return;
+		}
+		if (Hands.use_would == FF_USE_PICK_FIND)
+		{
+			Now.Hint = FString::Printf(TEXT("%s or %s  pick it up"), *Key(TEXT("build_place")), *Key(TEXT("interact")));
+			return;
+		}
 		const TCHAR* Use = Hands.use_would == FF_USE_OPEN ? TEXT("open")
-			: Hands.use_would == FF_USE_GATHER ? TEXT("gather by hand  ·  stand still")
 			: Hands.use_would == FF_USE_GET_ON ? TEXT("get on  ·  click: what it carries")
 			: Hands.use_would == FF_USE_GET_OFF ? TEXT("get off")
 			: Hands.use_would == FF_USE_HEEL ? TEXT("come with me  ·  click: what it carries")
@@ -843,6 +872,11 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			: Hands.use_would == FF_USE_CLIMB ? TEXT("climb over with your hook  ·  look level to strike")
 			: Hands.use_would == FF_USE_FIT ? TEXT("fit the parts  ·  hold to go on")
 			: Hands.use_would == FF_USE_HAMMER ? TEXT("hammer it together")
+			: Hands.use_would == FF_USE_HEAVE ? TEXT("heave it up  ·  hold to go on  ·  faster with a mate, a horse or a hand cart beside it")
+			: Hands.use_would == FF_USE_HEAVE_BEAST ? TEXT("heave it up  ·  the horse or cart pulls with you")
+			: Hands.use_would == FF_USE_HEAVE_CRANE ? TEXT("heave it up  ·  the crane's counterweight lifts with you  ·  faster with a mate")
+			: Hands.use_would == FF_USE_HEAVE_TOGETHER ? TEXT("heave together")
+			: Hands.use_would == FF_USE_BANDAGE ? TEXT("treat their wounds  ·  stand still")
 			: Hands.use_would == FF_USE_FLOOD ? TEXT("open the gate  ·  the fuller, the more it washes out")
 			: Hands.use_would == FF_USE_DRIVE ? TEXT("let your logs go down the river to your Log Boom")
 			: Hands.use_would == FF_USE_QUENCH ? TEXT("throw cold water  ·  best while the rock glows")
@@ -852,8 +886,19 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			: Hands.use_would == FF_USE_LEAVE ? TEXT("leave from here, or take the stairs  ·  stand still")
 			: Hands.use_would == FF_USE_CAGE_DOWN ? TEXT("ride the cage down")
 			: Hands.use_would == FF_USE_CAGE_UP ? TEXT("ride the cage up")
+			: Hands.use_would == FF_USE_TEACH ? TEXT("show it a round of work")
+			: Hands.use_would == FF_USE_LEARNT ? TEXT("that is the whole round")
+			: Hands.use_would == FF_USE_LEAD ? TEXT("offer a bale of fodder  ·  the flock follows you, to a Stock Pen for its wool")
+			: Hands.use_would == FF_USE_TAME ? TEXT("offer 5 bales of fodder  ·  the horse is yours")
 			: Hands.use_would == FF_USE_LOOT ? TEXT("take what is in the chest")
 			: Hands.use_would == FF_USE_TAKE ? TEXT("take the goods off the belt")
+			: Hands.use_would == FF_USE_KNOCK ? TEXT("knock on the floor  ·  a hollow one has a cellar")
+			: Hands.use_would == FF_USE_DIG ? TEXT("dig a hidden cellar under this floor")
+			: Hands.use_would == FF_USE_WIND_GUARD ? TEXT("wind it up  ·  struck down by raiders, it gets up once again")
+			: Hands.use_would == FF_USE_LET_GO ? TEXT("let go of your clockwork spider  ·  it waits there")
+			: Hands.use_would == FF_USE_CATCH ? TEXT("catch the clockwork spider")
+			: Hands.use_would == FF_USE_TAKE_APART ? TEXT("take the clockwork spider apart  ·  learn from it")
+			: Hands.use_would == FF_USE_PICK_UP_SPIDER ? TEXT("take the clockwork spider back")
 			: nullptr;
 		if (Use)
 		{

@@ -54,6 +54,16 @@ void AFFGameMode::StartPlay()
 	{
 		// Also the opening and closing of screens: each has a sound of its own.
 		Menus->OnSound.AddWeakLambda(Sound, [Sound](const FString& Name) { Sound->Play(TCHAR_TO_ANSI(*Name)); });
+		// Looked up anew with each opening: a headset may have been plugged in.
+		Menus->OnOpen.AddWeakLambda(Sound, [Sound](bool bOpen)
+		{
+			if (bOpen)
+			{
+				Sound->ListDevices();
+			}
+		});
+		Sound->OnDevices.AddWeakLambda(Menus, [Menus](const TArray<FString>& Microphones, const TArray<FString>& Speakers) { Menus->SetSoundDevices(Microphones, Speakers); });
+		Sound->ListDevices();
 		if (Player)
 		{
 			Player->OnTalk.AddWeakLambda(Sound, [Sound](bool bNow) { Sound->Talk(bNow); });
@@ -111,12 +121,18 @@ void AFFGameMode::Connect(AFFMenus& Menus, AFFPlayerController& Player)
 			Settings.Changeable.Add(Action.Name, Action.Key);
 		}
 		Settings.Taken = FFKeys::Fixed();
+		Settings.Pad = FFKeys::PadText();
 		Menus.SetSettings(Settings);
 	};
 	ShowSettings();
 	Menus.OnKeys.AddWeakLambda(&Player, [ShowSettings](const FFFChangedKeys& Changed)
 	{
 		FFKeys::Change(Changed);
+		ShowSettings();
+	});
+	Menus.OnPad.AddWeakLambda(&Player, [ShowSettings](const TMap<FString, FString>& Changed)
+	{
+		FFKeys::ChangePad(Changed);
 		ShowSettings();
 	});
 	Menus.OnUsualKeys.AddWeakLambda(&Player, [ShowSettings]

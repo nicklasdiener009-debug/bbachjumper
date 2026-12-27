@@ -4,10 +4,11 @@
 
 use ff_api::{Audience, EntityId, Event, PlayerCommand, PlayerId};
 use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK};
+use ff_building::Shape;
 use ff_content::{ItemId, RecipeId};
 use ff_protocol::{BodyNews, Doing, Worn, ONE_ACT_TICKS};
 use ff_world::World;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 struct One {
     look_up: i8,
@@ -160,9 +161,23 @@ impl Doings {
     pub fn tick(&mut self, world: &World) {
         let (step, tick) = (world.step(), world.step() / STEPS_PER_TICK);
         self.all.retain(|player, _| world.players().get(*player).is_some_and(|p| !p.put_away));
+        let miners: BTreeSet<PlayerId> = world.players().miners().map(|(player, _)| player).collect();
         for (player, body) in world.bodies() {
             let one = self.one(player);
-            one.act = one.act.filter(|(_, _, until)| tick < *until);
+            // With a slow tool more than a second passes between two pieces.
+            if miners.contains(&player) {
+                one.gathers = one.gathers.map(|until| until.max(step + STEPS_PER_TICK));
+            }
+            // Hands at a cellar would tell whoever stands by which floor has one, and hands at the own
+            // guard post which guard was wound up.
+            let own_secret = |at: Option<EntityId>| {
+                at.and_then(|e| world.building().get(e)).is_some_and(|b| {
+                    let guard = matches!(&b.shape, Shape::Block { kind, .. } if world.is_watch_post(kind));
+                    let floor = ff_building::may_hide_cellar(world.content(), &**world.map(), &b.shape);
+                    b.team == body.team && (guard || floor)
+                })
+            };
+            one.act = one.act.filter(|(_, at, until)| tick < *until && !own_secret(*at));
             one.gathers = one.gathers.filter(|until| step <= *until);
             one.gesture = one.gesture.filter(|(_, _, until)| tick < *until);
             let queue = queue(world, player).filter(|_| body.here);
@@ -188,6 +203,7 @@ impl Doings {
             } else if outfit.carries {
                 (Doing::Carrying {}, None)
             } else if one.gathers.is_some() {
+                in_hand = world.tool_used(player);
                 (Doing::Gathering {}, None)
             } else if one.crafts.is_some_and(|(_, until)| tick <= until) {
                 (Doing::Crafting {}, None)

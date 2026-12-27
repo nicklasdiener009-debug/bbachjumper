@@ -26,6 +26,7 @@ use screens::{
     chat::Chat,
     clocks::Clocks,
     contract::Contract,
+    deals::Deals,
     fallen::Fallen,
     friends::Friends,
     gear::Gear,
@@ -36,6 +37,7 @@ use screens::{
     machine::Machine,
     map::Map,
     notebook::Notebook,
+    overview::Overview,
     planner::Planner,
     raid::{Raid, Report},
     rail,
@@ -87,6 +89,8 @@ pub enum Want {
     Keys(BTreeMap<String, String>),
     /// Every action gets back the key that it had at first.
     UsualKeys,
+    /// These actions got another button of the controller, as in `screens/pad.rs`.
+    PadButtons(BTreeMap<String, String>),
     /// Out of the game.
     Leave,
     /// Out of this world and back to `Screen::Start`.
@@ -110,6 +114,8 @@ pub struct Keys {
     pub names: BTreeMap<String, String>,
     /// Keys that do something fixed and can't be given to an action, by those names.
     pub taken: Vec<String>,
+    /// The button of the controller for each action that has one, as in `screens/pad.rs`. Empty: the usual ones.
+    pub pad: BTreeMap<String, String>,
 }
 
 /// Always closes a screen, or nobody could get back to the settings.
@@ -123,6 +129,8 @@ pub enum Next {
     Wish(Value),
     /// One after the other, whatever the answers are.
     Wishes(Vec<Value>),
+    /// Copies what went wrong lately, for the player to send.
+    Report,
     /// A wish that, when it is carried out, closes the screen and says these words.
     Then(Value, String),
     /// The same without words.
@@ -173,6 +181,8 @@ pub enum Screen {
     Chest(u64),
     Stage,
     Contract,
+    /// Trading face to face with another team.
+    Deals,
     Guild,
     Health,
     /// Weapon and armour.
@@ -183,6 +193,8 @@ pub enum Screen {
     /// What the player has learned by doing.
     Skills,
     Notebook,
+    /// The whole factory: what is short, what stands still and why.
+    Overview,
     Map,
     Planner,
     Blueprints,
@@ -217,6 +229,7 @@ impl Screen {
             Self::Chest(_) => "Screen.Chest",
             Self::Stage => "Screen.Stage",
             Self::Contract => "Screen.Contract",
+            Self::Deals => "Screen.Deals",
             Self::Guild => "Screen.Guild",
             Self::Health => "Screen.Health",
             Self::Gear => "Screen.Gear",
@@ -224,6 +237,7 @@ impl Screen {
             Self::Trades => "Screen.Trades",
             Self::Skills => "Screen.Skills",
             Self::Notebook => "Screen.Notebook",
+            Self::Overview => "Screen.Overview",
             Self::Map => "Screen.Map",
             Self::Planner => "Screen.Planner",
             Self::Friends => "Screen.Friends",
@@ -249,6 +263,7 @@ impl Screen {
             "bag" => Some(Self::Bag),
             "stage" => Some(Self::Stage),
             "contract" => Some(Self::Contract),
+            "deals" => Some(Self::Deals),
             "guild" => Some(Self::Guild),
             "team" => Some(Self::Team),
             "health" => Some(Self::Health),
@@ -257,6 +272,7 @@ impl Screen {
             "trades" => Some(Self::Trades),
             "skills" => Some(Self::Skills),
             "notebook" => Some(Self::Notebook),
+            "overview" => Some(Self::Overview),
             "map" => Some(Self::Map),
             "chat" => Some(Self::Chat),
             "gestures" => Some(Self::Gestures),
@@ -309,7 +325,9 @@ pub struct Menus {
     pub settings: serde_json::Map<String, Value>,
     names: BTreeMap<String, String>,
     taken: Vec<String>,
-    /// The action that gets the next key.
+    /// The button of each action, see `screens/pad.rs`.
+    buttons: BTreeMap<String, String>,
+    /// The action that gets the next key; with `pad::ROW` before it, the next button.
     waiting: Option<String>,
     counter: screens::picture::Counter,
     /// A key that was just chosen turns no page yet: it may still be held down.
@@ -328,6 +346,7 @@ pub struct Menus {
     /// How the season's contest stands, as last heard; null while none runs.
     contest: Value,
     contract: Contract,
+    deals: Deals,
     guild: Guild,
     team: Team,
     health: Health,
@@ -336,6 +355,7 @@ pub struct Menus {
     trades: Trades,
     skills: Skills,
     notebook: Notebook,
+    overview: Overview,
     record: record::Record,
     map: Map,
     chat: Chat,
@@ -406,6 +426,7 @@ impl Menus {
             settings: Default::default(),
             names: BTreeMap::new(),
             taken: vec![],
+            buttons: screens::pad::usual(),
             waiting: None,
             counter: Default::default(),
             chosen_at: f64::MIN,
@@ -421,6 +442,7 @@ impl Menus {
             stage: Stage::default(),
             contest: Value::Null,
             contract: Contract::default(),
+            deals: Deals::default(),
             guild: Guild::default(),
             team: Team::default(),
             health: Health::default(),
@@ -429,6 +451,7 @@ impl Menus {
             trades: Trades::default(),
             skills: Skills::default(),
             notebook: Notebook::default(),
+            overview: Overview::default(),
             map: Map::default(),
             chat: Chat::default(),
             near: Value::Null,
@@ -461,6 +484,7 @@ impl Menus {
     pub fn open(&mut self, screen: Screen) {
         if self.open != Some(screen) {
             self.wants.push(Want::Sound(screen.sound()));
+            self.end_mic_test();
         }
         if self.open.is_none() {
             self.opened_at = self.now;
@@ -477,6 +501,7 @@ impl Menus {
             Screen::Machine(entity) => self.machine.turn_to(entity),
             Screen::Stage => self.stage = Stage::default(),
             Screen::Contract => self.contract = Contract::default(),
+            Screen::Deals => self.deals = Deals::default(),
             Screen::Guild => self.guild = Guild::default(),
             Screen::Team => self.team = Team::default(),
             Screen::Health => self.health = Health::default(),
@@ -485,6 +510,7 @@ impl Menus {
             Screen::Trades => self.trades = Trades::default(),
             Screen::Skills => self.skills = Skills::default(),
             Screen::Notebook => self.notebook = Notebook::default(),
+            Screen::Overview => self.overview = Overview::default(),
             Screen::Map => self.map.opened(),
             Screen::Chat => self.chat = Chat::default(),
             Screen::Planner => self.planner.opened(),
@@ -527,12 +553,23 @@ impl Menus {
         self.pointing |= self.open.is_none();
     }
 
+    /// The microphone test ends with the page that started it, so that nobody forgets it on.
+    fn end_mic_test(&mut self) {
+        if self.settings.get("mic_test").is_some_and(kit::yes) {
+            self.settings.insert("mic_test".into(), json!(false));
+            self.wants.push(Want::Set { what: "mic_test".into(), to: json!(false) });
+        }
+    }
+
     pub fn close(&mut self) {
+        self.end_mic_test();
         match self.open {
             // Closing it changes nothing.
             None | Some(Screen::Start) => {}
             Some(Screen::Chest(_)) => self.wants.push(Want::Sound("chest_shuts")),
-            Some(Screen::Notebook | Screen::Guild | Screen::Clocks | Screen::Trades | Screen::Skills) => {
+            Some(
+                Screen::Notebook | Screen::Overview | Screen::Guild | Screen::Clocks | Screen::Trades | Screen::Skills,
+            ) => {
                 self.wants.push(Want::Sound("book_shuts"));
             }
             Some(_) => self.wants.push(Want::Sound("menu_close")),
@@ -631,6 +668,7 @@ impl Menus {
     pub fn set(&mut self, settings: serde_json::Map<String, Value>, keys: Keys) {
         self.settings = settings;
         self.labels = keys.labels;
+        self.buttons = if keys.pad.is_empty() { screens::pad::usual() } else { keys.pad };
         self.write_keys();
         self.names = keys.names;
         self.taken = keys.taken;
@@ -642,21 +680,29 @@ impl Menus {
         if self.pad != pad {
             self.pad = pad;
             self.letters.field = None;
+            if !pad && self.waiting.as_ref().is_some_and(|w| w.starts_with(screens::pad::ROW)) {
+                self.waiting = None;
+            }
             self.write_keys();
         }
     }
 
     /// What the screens write on keys: those of what is in use.
     fn write_keys(&mut self) {
-        self.play.keys = if self.pad { screens::pad::labels(&self.labels) } else { self.labels.clone() };
+        self.play.keys = if self.pad { screens::pad::labels(&self.labels, &self.buttons) } else { self.labels.clone() };
         self.kit.pad = self.pad;
         self.kit.use_key = self.play.keys.get("interact").map_or("E", |k| k).to_owned();
     }
 
     /// A button of the controller that the engine passes on while a page is open.
     fn pad_button(&mut self, key: &str) -> bool {
-        // No action of the keyboard moves onto the controller.
-        if self.waiting.take().is_some() {
+        if let Some(row) = self.waiting.clone() {
+            if let Some(action) = row.strip_prefix(screens::pad::ROW) {
+                self.take_button(action, key);
+                return true;
+            }
+            // No action of the keyboard moves onto the controller.
+            self.waiting = None;
             self.notice = (self.kit.say("settings.pad_not_a_key"), self.now + NOTICE);
             return true;
         }
@@ -690,6 +736,60 @@ impl Menus {
             "Gamepad_Special_Right" | "Gamepad_Special_Left" => self.close(),
             _ => return false,
         }
+        true
+    }
+
+    /// A button for the action that waits: `row` may begin with `pad::HOLD`, once the modifier was pressed.
+    fn take_button(&mut self, row: &str, key: &str) {
+        use screens::pad::{may_have, HOLD, MODIFIER, ROW};
+        let held = row.starts_with(HOLD);
+        let action = row.trim_start_matches(HOLD).to_owned();
+        if key == MODIFIER {
+            // Once: with it. Twice: the old button stays.
+            self.waiting = (!held).then(|| format!("{ROW}{HOLD}{action}"));
+            return;
+        }
+        // View and Menu close the page and open others.
+        if key.starts_with("Gamepad_Special") {
+            self.waiting = None;
+            return;
+        }
+        // Sticks that are only pushed say nothing.
+        if !may_have(key, true) {
+            return;
+        }
+        if !may_have(key, held) {
+            self.notice = (self.kit.say("settings.pad_taken"), self.now + NOTICE);
+            return;
+        }
+        self.waiting = None;
+        let new = if held { format!("{HOLD}{key}") } else { key.to_owned() };
+        let old = self.buttons.get(&action).cloned().unwrap_or_default();
+        if old == new {
+            return;
+        }
+        // Two actions never share a button: the other one gets the old one of this.
+        let mut changed = BTreeMap::from([(action.clone(), new.clone())]);
+        for (other, its) in &self.buttons {
+            if *its == new && *other != action {
+                changed.insert(other.clone(), old.clone());
+            }
+        }
+        self.buttons.extend(changed.clone());
+        self.write_keys();
+        self.wants.push(Want::PadButtons(changed));
+    }
+
+    /// The window is to be closed: asked like leaving by the settings. False: nothing is asked (again),
+    /// so let it close.
+    pub fn ask_leave(&mut self, door: &dyn Door) -> bool {
+        if self.leaving.is_some() || self.link.ended() {
+            return false;
+        }
+        if self.open.is_none() {
+            self.open(Screen::Settings);
+        }
+        self.leaving = Some(screens::leave::Asked::new(Want::Leave, door, !self.before));
         true
     }
 
@@ -795,6 +895,14 @@ impl Menus {
         self.hud.fight.calm = self.settings.get("camera").and_then(Value::as_f64) == Some(0.0);
         self.hud.fight.update(door.fight(), now);
         self.lie_down(door);
+        if !self.before && self.record.look(door, now) {
+            let notebook = door.ask(&json!({"ask": "notebook"}));
+            if let Some(id) = self.record.earn(&notebook["awards"]) {
+                let name = self.kit.say(&format!("award.{id}"));
+                let words = self.kit.words.with("notebook.award_new", &[("name", &name)]);
+                self.notice = (words, now + NOTICE * 2.0);
+            }
+        }
         // Every picture, or the signs would lag behind the look.
         if self.open.is_none() {
             self.hud.sights = door.ask(&json!({"ask": "sights"}));
@@ -856,15 +964,6 @@ impl Menus {
         }
         if self.before {
             self.record = Default::default();
-        } else if self.now - self.record.at >= record::PACE {
-            self.record.at = self.now;
-            self.record.take(&door.ask(&serde_json::json!({"ask": "factory", "for": "record"})));
-            let notebook = door.ask(&serde_json::json!({"ask": "notebook"}));
-            if let Some(id) = self.record.earn(&notebook["awards"]) {
-                let name = self.kit.say(&format!("award.{id}"));
-                let words = self.kit.words.with("notebook.award_new", &[("name", &name)]);
-                self.notice = (words, self.now + NOTICE * 2.0);
-            }
         }
         match self.open {
             Some(Screen::Build) => self.build.refresh(door),
@@ -872,6 +971,7 @@ impl Menus {
             Some(Screen::Bag | Screen::Chest(_)) => self.bag.refresh(door),
             Some(Screen::Stage) => self.stage.refresh(door),
             Some(Screen::Contract) => self.contract.refresh(door),
+            Some(Screen::Deals) => self.deals.refresh(door),
             Some(Screen::Guild) => self.guild.refresh(door),
             Some(Screen::Team) => self.team.refresh(door),
             Some(Screen::Health) => self.health.refresh(door),
@@ -880,6 +980,7 @@ impl Menus {
             Some(Screen::Trades) => self.trades.refresh(door),
             Some(Screen::Skills) => self.skills.refresh(door),
             Some(Screen::Notebook) => self.notebook.refresh(door),
+            Some(Screen::Overview) => self.overview.refresh(door),
             Some(Screen::Map) => self.map.refresh(door),
             Some(Screen::Chat) => self.chat.refresh(door),
             Some(Screen::Planner) => self.planner.refresh(door, &self.kit),
@@ -925,6 +1026,7 @@ impl Menus {
             Some(Screen::Bag | Screen::Chest(_)) => self.bag.show(ui, &self.kit),
             Some(Screen::Stage) => self.stage.show(ui, &self.kit, &self.contest),
             Some(Screen::Contract) => self.contract.show(ui, &self.kit),
+            Some(Screen::Deals) => self.deals.show(ui, &self.kit),
             Some(Screen::Team) => self.team.show(ui, &self.kit),
             Some(Screen::Guild) => self.guild.show(ui, &self.kit),
             Some(Screen::Health) => self.health.show(ui, &self.kit),
@@ -936,6 +1038,7 @@ impl Menus {
                 self.skills.show(ui, &self.kit, key)
             }
             Some(Screen::Notebook) => self.notebook.show(ui, &self.kit, &self.record),
+            Some(Screen::Overview) => self.overview.show(ui, &self.kit),
             Some(Screen::Map) => self.map.show(ui, &self.kit),
             Some(Screen::Chat) => self.chat.show(ui, &self.kit),
             Some(Screen::Gestures) => screens::gestures::show(ui, &self.kit, &self.near),
@@ -960,7 +1063,7 @@ impl Menus {
                 &self.kit,
                 &mut self.settings,
                 &self.labels,
-                self.pad,
+                self.pad.then_some(&self.buttons),
                 &self.names,
                 &mut self.waiting,
                 self.online,
@@ -1099,6 +1202,12 @@ impl Menus {
                 Some(why) => self.refuse(why),
                 None => self.close(),
             },
+            Next::Report => {
+                if let Some(text) = door.ask(&json!({"ask": "errors"})).as_str() {
+                    self.notice = (self.kit.say("settings.report_copied"), self.now + NOTICE * 2.0);
+                    self.wants.push(Want::Copy(text.to_owned()));
+                }
+            }
             Next::Wishes(wishes) => {
                 for wish in wishes {
                     let answer = door.send(&wish);

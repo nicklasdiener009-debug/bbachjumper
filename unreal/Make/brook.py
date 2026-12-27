@@ -85,6 +85,11 @@ GUSTc *= 1 + SHEEN * Full * green * blows * (gust - .4);
 float grey = dot(c, float3(.3, .6, .1));
 c = lerp(c, grey * float3(DRY), Dry * green * (.55 + .45 * wide));
 c = lerp(c, grey * float3(TURNED), Turned * green * .55);
+// Where the grass has burnt: soot with a ragged edge, and light ash in patches on it. Stones show through.
+float burnt = Scorched * Burnt.r;
+float soot = smoothstep(.28, .62, burnt + (ragged - .5) * .34) * saturate(burnt * 6);
+c = lerp(c, lerp(float3(.020, .018, .016), float3(.13, .125, .118), smoothstep(.62, .95, 1 - ragged) * smoothstep(.4, .7, relief[2].z) * .8), soot * (.68 + .30 * green));
+Rough = lerp(Rough, .95, soot);
 // The snow of the high mountains, which never melts: on ledges and in gullies, not on the walls.
 float cap = Full * smoothstep(0, 1, (P.z / 100 - SNOWLINE + 34 * (wide - .5) + 30 * rise.y) / SNOWFULL) * smoothstep(SNOWLOW, SNOWHIGH, Level.z + .22 * rise.y);
 c = lerp(c, float3(SNOW), cap);
@@ -463,7 +468,7 @@ def soil(names):
     g.owner.set_editor_property("used_with_nanite", True)
     place = g.node("WorldPosition")
     sources = {"P": place, "Mask": paint(g), "More": g.coordinate(1), "Warm": g.coordinate(2), "Blue": g.coordinate(3), "Full": g.scalar("Full", 1.0),
-               "Far": g.node("PixelDepth"), "Level": g.node("VertexNormalWS"), "Eye": g.node("CameraPositionWS"), "Trodden": g.scalar("Trodden", 0.0), **year(g), **year(g, "Blow")}
+               "Far": g.node("PixelDepth"), "Level": g.node("VertexNormalWS"), "Eye": g.node("CameraPositionWS"), "Trodden": g.scalar("Trodden", 0.0), "Scorched": g.scalar("Scorched", 0.0), **year(g), **year(g, "Blow")}
     for k, (name, (size, tint, turn, _)) in enumerate(zip(names, numbers.SOIL)):
         at = os.path.join(FROM, f"pictures/soil_{name}")
         colour, relief = picture(at + "_a.jpg", TO + "/Pictures"), picture(at + "_b.jpg", TO + "/Pictures", "data")
@@ -496,6 +501,9 @@ def soil(names):
     # FFLand puts its own picture in; any other does until then, for Trodden is 0.
     where = g.mask(g.code(f"return float3(P.yx / {numbers.FEET}, 0);", {"P": place}, name="feet"), "rg")
     sources["Feet"] = (sample(g, "Feet", relief, KINDS.SAMPLERTYPE_LINEAR_COLOR, where), "RGB")
+    # The same with what FFFire puts in.
+    where = g.mask(g.code(f"return float3(P.yx / {numbers.BURNT}, 0);", {"P": place}, name="burnt"), "rg")
+    sources["Burnt"] = (sample(g, "Burnt", relief, KINDS.SAMPLERTYPE_LINEAR_COLOR, where), "RGB")
     text = BLEND.replace("ROUGH", ", ".join(str(one[3]) for one in numbers.SOIL)).replace("DAMP", ", ".join(map(str, numbers.DAMP))).replace("MEADOW", ", ".join(map(str, numbers.MEADOW)))
     text = text.replace("GUST", breeze.GUST).replace("SHEEN", str(breeze.SHEEN))
     bands = " + ".join(f"{much} * sin(tier * {round(6.2832 / long, 4)} + {k} * sin(tier * .11))" for k, (long, much) in enumerate(numbers.BANDS))

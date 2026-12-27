@@ -31,7 +31,7 @@ pub(crate) struct Spell {
 }
 
 /// Of 100 spells so many are of this kind; then the least and the most of cloud, rain, fog and wind.
-/// These are looks: no rule of the game reads them.
+/// Hard wind takes trees and heavy rain brings rocks down (`crates/world/src/falls.rs`); the rest is looks.
 type Row = (Kind, u64, [(i32, i32); 4]);
 const KINDS: [Row; 5] = [
     (Kind::Fair, 48, [(100, 350), (0, 0), (0, 0), (100, 450)]),
