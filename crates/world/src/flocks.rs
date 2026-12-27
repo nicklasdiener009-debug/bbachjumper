@@ -129,7 +129,7 @@ impl World {
             return Err(Refusal::Blocked {}); // not through a wall
         }
         match seen.kind {
-            SHEEP => self.lead(who, id, &seen)?,
+            SHEEP => self.lead(who, &seen)?,
             HORSE => self.catch_horse(who, id, pos)?,
             _ => return Err(Refusal::Invalid {}),
         }
@@ -146,7 +146,7 @@ impl World {
     }
 
     /// The whole flock comes along, also when it follows somebody else just now.
-    fn lead(&mut self, who: Who, id: u16, fed: &Seen) -> Result<(), Refusal> {
+    fn lead(&mut self, who: Who, fed: &Seen) -> Result<(), Refusal> {
         self.spend_fodder(who, self.number("flock_fodder", 1) as u32)?;
         let near = self.game_near(self.step, &[(fed.x, fed.z)], FLOCK_MM);
         let until = self.step + self.led_longest();
