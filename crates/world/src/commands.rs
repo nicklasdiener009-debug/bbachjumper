@@ -264,6 +264,7 @@ impl World {
                 | PlayerCommand::Equip { .. }
                 | PlayerCommand::Mend { .. }
                 | PlayerCommand::Treat { .. }
+                | PlayerCommand::TreatMate { .. }
                 | PlayerCommand::Arrange { entity: None, .. }
                 | PlayerCommand::SplitStack { .. }
                 | PlayerCommand::Forge { .. } => {}

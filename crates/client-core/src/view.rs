@@ -624,6 +624,7 @@ impl View {
         self.forget_hidden();
         (self.raid_report, self.raid_sight) = (None, None);
         (self.waking, self.fell_by) = Default::default();
+        self.deals.clear();
         self.talk.alarms.clear();
         self.learned += 1;
     }

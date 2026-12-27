@@ -1096,6 +1096,9 @@ impl Online {
         view.forget_hidden();
         (view.raid_report, view.raid_sight) = (None, None);
         (view.waking, view.fell_by) = Default::default();
+        // The server sends these only when they differ from nothing.
+        view.deals.clear();
+        view.skyline.clear();
         self.times.start(step);
         self.heard_us = self.now_us;
         self.lost_abroad_us = None;
