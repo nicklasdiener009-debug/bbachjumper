@@ -34,6 +34,7 @@ c_structs! {
         pub armour: [u32; 3],
         pub made: [u32; 6],
         pub shell: [u32; 3],
+        pub plates: u32,
     }
 
     #[derive(Clone, Copy)]
@@ -60,7 +61,7 @@ c_structs! {
     #[derive(Clone, Copy)]
     pub struct FfSpell {
         pub by: u32,
-        /// 0 gale, 1 frost, 2 ember.
+        /// 0 gale, 1 frost, 2 ember, 3 a flask that lies or has burst.
         pub spell: u32,
         /// The middle of the mark, on what it lies on.
         pub at: FfPoint,
@@ -177,7 +178,7 @@ impl Default for Swords {
     }
 }
 
-fn sword(s: &crate::Sword, me: Option<ff_api::PlayerId>) -> FfSword {
+fn sword(s: &crate::Sword, me: Option<ff_api::PlayerId>, plates: u8) -> FfSword {
     let (doing, stab, spent, length) = match s.doing {
         SwordDoing::Nothing {} => (0, false, false, 0),
         SwordDoing::WindsUp { stab, steps } => (1, stab, false, steps),
@@ -210,6 +211,7 @@ fn sword(s: &crate::Sword, me: Option<ff_api::PlayerId>) -> FfSword {
         made: ff_combat::Parts::from_packed(s.gear.0[4])
             .map_or([0; 6], |p| [p.head, p.grip, p.fitting, p.haft, p.wrap, p.metal].map(u32::from)),
         shell: [1, 2, 3].map(|n| ff_combat::plies_of(s.gear.0[n] as u16) >> 3),
+        plates: plates.into(),
     }
 }
 
@@ -298,7 +300,9 @@ impl Swords {
 
     pub fn fill(&mut self, client: &Client) {
         let me = client.view.player;
-        self.swords = client.swords().iter().map(|s| sword(s, me)).collect();
+        let view = &client.view;
+        let plates = |p| view.kit.shown(&view.content, p).plates;
+        self.swords = client.swords().iter().map(|s| sword(s, me, plates(s.player))).collect();
         let (health, f) = (client.health(), &mut self.face);
         f.armed = self.swords.iter().any(|s| s.own != 0).into();
         (f.breath, f.strike_breath) = client.breath();
@@ -318,7 +322,6 @@ impl Swords {
             FfArrow { by: a.by, reserved: 0, at: metres(at), way: metres(way) }
         };
         self.arrows = self.flying.iter().map(arrow).collect();
-        (f.arrows, f.arrow_count) = (self.arrows.as_ptr(), self.arrows.len());
         let spell = |m: &Mark| FfSpell {
             by: m.by,
             spell: (m.spell % DEEP).into(),
@@ -327,6 +330,21 @@ impl Swords {
             left: m.seconds_left.max(0.0) as f32,
         };
         self.spells = self.marks.iter().map(spell).collect();
+        // Flasks: one that flies is drawn as a shaft, what lies or has burst as a mark as wide as it reaches.
+        // Of a mark `by` says how the cloud looks, and 6 that the flask still lies unbroken.
+        let at = |p: ff_base::Pos| metres([p.x.into(), p.y.into(), p.z.into()]);
+        for c in &view.kit.clouds {
+            if c.state == 0 && c.speed != Default::default() {
+                let way = [c.speed.x, c.speed.y, c.speed.z].map(f64::from);
+                self.arrows.push(FfArrow { by: 0, reserved: 0, at: at(c.at), way: metres(way) });
+            } else {
+                let burst = c.state == 2;
+                let radius = if burst { c.radius_mm as f32 / 1000.0 } else { 0.25 };
+                let look = if burst { u32::from(c.look) } else { 6 };
+                self.spells.push(FfSpell { by: look, spell: 3, at: at(c.at), radius, left: 0.0 });
+            }
+        }
+        (f.arrows, f.arrow_count) = (self.arrows.as_ptr(), self.arrows.len());
         (f.spells, f.spell_count) = (self.spells.as_ptr(), self.spells.len());
     }
 }

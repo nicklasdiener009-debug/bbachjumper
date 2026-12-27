@@ -1,0 +1,3 @@
+[
+  {"id": "flask", "name": "Flasks", "goods": ["flask"], "sockets": [{"id": "brew"}, {"id": "reagent"}, {"id": "second_reagent", "takes": "reagent"}, {"id": "third_reagent", "takes": "reagent", "skill": "fourth_measure"}, {"id": "fuse"}, {"id": "vessel"}]}
+]

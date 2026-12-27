@@ -14,8 +14,8 @@ use crate::game::{is_visitor, Entry, Game};
 use crate::guest::Guest;
 use crate::place::Place;
 use crate::server::{say, Client, Options, Server};
-use ff_api::{Arrival, Piece, PlayerId, ServerCommand, Size, TeamId, TripId};
-use ff_base::{StateHash, STEPS_PER_SECOND, TICKS_PER_SECOND};
+use ff_api::{Arrival, Piece, PlayerId, ServerCommand, Size, TeamId, TripId, Works};
+use ff_base::{StateHash, Wire, STEPS_PER_SECOND, TICKS_PER_SECOND};
 use ff_content::{Content, ItemId};
 use ff_expeditions::{Rules, Settle};
 use ff_ledger::{Asker, Book, Ledger};
@@ -109,11 +109,17 @@ pub(crate) fn named(content: &Content, goods: impl IntoIterator<Item = (ItemId, 
 const MOST_ALIKE: u64 = 16;
 
 /// Pieces of gear stand in the same lists as the goods, as `item@maker.left` with what is left as
-/// `Piece::packed` has it, so that the ledger judges both at once.
+/// `Piece::packed` has it, so that the ledger judges both at once. What is fitted to one follows as the bytes of its
+/// `Works`, two letters each: `item@maker.left.0a01`.
 pub(crate) fn add_pieces(goods: &mut NamedGoods, content: &Content, pieces: &[Piece]) {
     for p in pieces {
         if let Some(item) = content.item(p.item) {
-            *goods.entry(format!("{}@{}.{}", item.id, p.maker.0, p.packed())).or_default() += 1;
+            let mut name = format!("{}@{}.{}", item.id, p.maker.0, p.packed());
+            if !p.works.is_plain() {
+                name.push('.');
+                p.works.to_bytes().iter().for_each(|b| name += &format!("{b:02x}"));
+            }
+            *goods.entry(name).or_default() += 1;
         }
     }
 }
@@ -127,12 +133,22 @@ pub(crate) fn numbered(content: &Content, list: &NamedGoods) -> Option<(BTreeMap
             Some((id, about)) => {
                 let (maker, left) = about.split_once('.')?;
                 let maker = TeamId(maker.parse().ok()?);
-                let piece = Piece::unpacked(content.find_item(id)?, maker, left.parse().ok()?);
+                let (left, works) = match left.split_once('.') {
+                    Some((left, works)) => (left, works_from(works)?),
+                    None => (left, Works::default()),
+                };
+                let piece = Piece { works, ..Piece::unpacked(content.find_item(id)?, maker, left.parse().ok()?) };
                 pieces.extend(std::iter::repeat_n(piece, usize::try_from(n).ok().filter(|_| n <= MOST_ALIKE)?));
             }
         }
     }
     Some((goods, pieces))
+}
+
+fn works_from(letters: &str) -> Option<Works> {
+    let pairs = letters.as_bytes().chunks(2).map(|two| std::str::from_utf8(two).ok());
+    let bytes: Option<Vec<u8>> = pairs.map(|two| u8::from_str_radix(two?, 16).ok()).collect();
+    Works::from_bytes(&bytes?).ok()
 }
 
 /// What a home world does with a trip that has ended: the pieces first, then the goods.
@@ -872,5 +888,35 @@ impl Server {
         for (id, _) in gone {
             self.part(id, "You cross over.", true, End::Crossing {});
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ff_content::{Habit, MOST_SOCKETS};
+
+    /// What is fitted to a piece crosses with it, and no name gets longer than the ledger takes.
+    #[test]
+    fn pieces_come_back_from_the_lists_of_the_ledger() {
+        let content = Content::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/data")).unwrap();
+        let item = content.find_item("fine_longsword").unwrap();
+        let mut works =
+            Works { tag: u16::MAX, parts: [u16::MAX; MOST_SOCKETS], lost: 255, charge: u16::MAX, ..Works::default() };
+        for habit in [Habit::Cutting, Habit::Parrying, Habit::Travelling] {
+            works.past.used(habit, u16::MAX);
+        }
+        (works.past.mends, works.past.hands) = (255, 255);
+        let maker = TeamId(u16::MAX);
+        let plain = Piece { item, maker, left: 60, parts: 9, works: Works::default() };
+        let full = Piece { left: 500, works, ..plain };
+        let mut goods = NamedGoods::new();
+        add_pieces(&mut goods, &content, &[plain, full, plain]);
+        let longest = goods.keys().map(String::len).max().unwrap();
+        assert!(longest + 48 <= ff_protocol::LONGEST_ID + "fine_longsword".len(), "{longest}");
+        let mut back = numbered(&content, &goods).unwrap().1;
+        back.sort_by_key(|p| p.left);
+        assert_eq!(back, [plain, plain, full]);
+        assert_eq!(numbered(&content, &NamedGoods::from([("fine_longsword@1.60.0g".into(), 1)])), None);
     }
 }

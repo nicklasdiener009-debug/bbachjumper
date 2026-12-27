@@ -31,7 +31,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
 
-pub const VERSION: u32 = 6;
+pub const VERSION: u32 = 7;
 const BAD_CALL: i32 = -1;
 /// `FF_TURNS_BACK` and `FF_REMOVER`.
 pub(crate) const TURNS_BACK: i32 = 100;
@@ -239,6 +239,12 @@ c_structs! {
         pub in_hand: i32,
         pub worn: [i32; 7],
         pub look: u32,
+        pub arm_at: FfPos,
+        pub arm_carries: i32,
+        pub plates: u8,
+        pub arm: u8,
+        pub arm_does: u8,
+        pub arm_reserved: u8,
     }
 
     pub struct FfBody {
@@ -254,6 +260,12 @@ c_structs! {
         pub in_hand: i32,
         pub worn: [i32; 7],
         pub look: u32,
+        pub arm_at: FfPos,
+        pub arm_carries: i32,
+        pub plates: u8,
+        pub arm: u8,
+        pub arm_does: u8,
+        pub arm_reserved: u8,
     }
 
     pub struct FfBuilt {
@@ -841,7 +853,14 @@ fn item_or_none(item: Option<ItemId>) -> i32 {
 const CLIMBING: u32 = 8;
 
 fn me(client: &Client, me: &Me) -> FfMe {
+    let gear = me.player.map_or_else(Default::default, |p| client.view.kit.shown(&client.view.content, p));
     FfMe {
+        arm_at: (&gear.arm_at).into(),
+        arm_carries: item_or_none(gear.arm_goods),
+        plates: gear.plates,
+        arm: gear.arm,
+        arm_does: gear.arm_does,
+        arm_reserved: 0,
         player: me.player.map_or(-1, |p| p.0.into()),
         feet: metres(me.feet),
         speed: metres([me.speed.x.into(), me.speed.y.into(), me.speed.z.into()]),
@@ -954,6 +973,8 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         81 => PlayerCommand::Pocket { item: item(w.id)?, amount: w.amount, out: w.on != 0 },
         82 => PlayerCommand::DropItems { item: item(w.id)?, amount: w.amount },
         86 => PlayerCommand::UseSkill {},
+        // of gear only flasks have keys here: `on` 1 lays, 0 throws
+        99 => client.flask_command(w.on == 1)?,
         32 => {
             if w.stop_count > carts::MOST_STOPS || (w.stops.is_null() && w.stop_count > 0) {
                 return None;
@@ -1233,9 +1254,18 @@ impl FfClient {
         }
         let map: &Map = self.client.land();
         let swims = |[x, y, z]: [f64; 3]| ff_players::swims(Pos::new(x as i32, y as i32 - 30, z as i32), map);
+        let view = &self.client.view;
+        let shown = |p| view.kit.shown(&view.content, p);
         let other = |o: &crate::Other| {
+            let gear = shown(o.player);
             let moving = u32::from(o.moving.to_bytes().first().copied().unwrap_or(0));
             let mut body = FfBody {
+                arm_at: (&gear.arm_at).into(),
+                arm_carries: item_or_none(gear.arm_goods),
+                plates: gear.plates,
+                arm: gear.arm,
+                arm_does: gear.arm_does,
+                arm_reserved: 0,
                 player: o.player.0,
                 turn: o.turn.into(),
                 // the header has the numbers
@@ -1269,6 +1299,12 @@ impl FfClient {
             in_hand: item_or_none(a.holds),
             worn: [-1; 7],
             look: 0,
+            arm_at: FfPos::default(),
+            arm_carries: -1,
+            plates: 0,
+            arm: 0,
+            arm_does: 0,
+            arm_reserved: 0,
         }));
         let empty = FfStack { item: -1, amount: 0 };
         self.slots = self.client.slots().iter().map(|s| s.as_ref().map_or(empty, stack)).collect();
@@ -1502,7 +1538,7 @@ impl FfClient {
                 | Event::SpellBroken { .. } => return,
                 // Heard, and seen by `Client::fallen` and `Client::rockfalls`.
                 Event::Noticed { .. } | Event::Felled { .. } | Event::Falls { .. } | Event::GrassFire { .. } => return,
-                Event::Coaxed { .. } => return,
+                Event::Coaxed { .. } | Event::HourTurned { .. } => return,
                 Event::Danger { level, hunted } => (new.what, new.amount, new.item) = (87, level.into(), hunted.into()),
                 // The screens show it.
                 Event::BroughtHome { .. }
@@ -1515,6 +1551,8 @@ impl FfClient {
                 Event::SkillUsed { by, skill, rest, .. } => {
                     (new.what, new.player, new.item, new.amount) = (107, by.0, skill.into(), rest.into())
                 }
+                // It is in `Kit::signs`.
+                Event::Gear { .. } => return,
                 Event::TripOver { out } => (new.what, new.amount) = (70, out.into()),
                 // Raid news, numbered as the events are.
                 Event::SignedUp { hour, agreed, needed } => {
@@ -1712,7 +1750,24 @@ pub unsafe extern "C" fn ff_close(client: *mut FfClient) {
 #[no_mangle]
 pub unsafe extern "C" fn ff_send(client: *mut FfClient, wish: *const FfWish) -> u32 {
     unsafe {
-        with(client, 0, |c| match command(&c.client, wish) {
+        // choosing another flask changes nothing in the world, so it is no command; what a gear key asks for follows
+        // from what is worn and looked at
+        let small = read_sized(wish, offset_of!(FfWish, items)).map(|w| (w.what, w.on));
+        let next = small == Some((99, 2));
+        if let Some((110, on)) = small {
+            return with(client, 0, |c| match on {
+                0 => c.client.wind_key(),
+                1 => c.client.loose_key(),
+                2 => c.client.arm_key(),
+                3 => c.client.arm_next_head(),
+                _ => 0,
+            });
+        }
+        with(client, 0, |c| match command(&c.client, wish).filter(|_| !next) {
+            None if next => {
+                c.client.next_flask();
+                0
+            }
             // Walking and fighting go out with the next update, see `Feel`.
             Some(command) if c.feel.take(&command) => 0,
             Some(command) => c.client.send(command),

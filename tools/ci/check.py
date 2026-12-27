@@ -75,19 +75,27 @@ def check_rust(root=ROOT):
     return run("cargo", "test", "--workspace", *excluded, "--quiet", folder=root)
 
 
-# The two long random games of the world's tests; together with the others they passed the time limit on one machine.
-LONG_GAMES = ("whatever_players_do", "whatever_other_players_do")
+def world_tests(root, half):
+    """Every other test file of the world, but the long random games; together they pass the time limit on one machine."""
+    names = sorted(p.stem for p in (Path(root) / "crates/world/tests").glob("*.rs") if p.stem != "random")
+    return [word for name in names[half::2] for word in ("--test", name)]
 
 
 def check_rust_2(root=ROOT):
-    """The world's tests but its long random games."""
-    skips = [word for name in LONG_GAMES for word in ("--skip", name)]
-    return run("cargo", "test", "-p", "ff-world", "--quiet", "--", "--exact", *skips, folder=root)
+    """The world's own tests and half of its test files."""
+    return run("cargo", "test", "-p", "ff-world", "--quiet", "--lib", "--bins", *world_tests(root, 0), folder=root)
 
 
 def check_rust_3(root=ROOT):
     """The world's long random games."""
     return run("cargo", "test", "-p", "ff-world", "--quiet", "--test", "random", folder=root)
+
+
+def check_rust_4(root=ROOT):
+    """The other half of the world's test files, and the examples in its texts."""
+    tests = run("cargo", "test", "-p", "ff-world", "--quiet", *world_tests(root, 1), folder=root)
+    texts = run("cargo", "test", "-p", "ff-world", "--quiet", "--doc", folder=root)
+    return tests + texts
 
 
 def check_rust_client(root=ROOT):
@@ -446,7 +454,7 @@ def check_self(root=ROOT):
 
 
 STEPS = {"files": check_files, "secrets": check_secrets, "deps": check_deps, "simulation": check_simulation, "assets": check_assets, "engine": check_engine, "unreal": check_unreal,
-         "self": check_self, "lint": check_lint, "rust": check_rust, "rust-2": check_rust_2, "rust-3": check_rust_3, "rust-client": check_rust_client,
+         "self": check_self, "lint": check_lint, "rust": check_rust, "rust-2": check_rust_2, "rust-3": check_rust_3, "rust-4": check_rust_4, "rust-client": check_rust_client,
          "server": check_server, "server-2": check_server_2, "server-3": check_server_3, "client-rust": check_client_rust, "content": check_content, "proofs": check_proofs, "tools": check_tools, "bots": check_bots, "netsim": check_netsim,
          "screens": check_screens, "budget": check_budget, "speed": check_speed}
 ALONE = ("netsim", "budget", "speed")
@@ -461,6 +469,7 @@ MACHINES = {
     "rust": ("rust",),
     "rust-2": ("rust-2",),
     "rust-3": ("rust-3",),
+    "rust-4": ("rust-4",),
     "rust-client": ("rust-client",),
     "server": ("server",),
     "server-2": ("server-2",),

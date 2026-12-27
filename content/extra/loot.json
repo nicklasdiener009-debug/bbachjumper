@@ -1021,16 +1021,16 @@
      "amount": 35
     },
     {
+     "item": "sprint_greaves",
+     "amount": 16
+    },
+    {
      "item": "press_screw",
      "amount": 40
     },
     {
-     "item": "blue_cloth",
-     "amount": 50
-    },
-    {
-     "item": "bronze_valve",
-     "amount": 50
+     "item": "repeating_crossbow",
+     "amount": 15
     }
    ],
    "recipe_chance_pct": 15,
@@ -1100,6 +1100,14 @@
    "worth": 571,
    "one_of": [
     {
+     "item": "sprint_greaves",
+     "amount": 25
+    },
+    {
+     "item": "repeating_crossbow",
+     "amount": 20
+    },
+    {
      "item": "oil_lantern",
      "amount": 35
     },
@@ -1114,14 +1122,6 @@
     {
      "item": "book_block",
      "amount": 14
-    },
-    {
-     "item": "stained_panel",
-     "amount": 14
-    },
-    {
-     "item": "piston_pump",
-     "amount": 13
     }
    ],
    "recipe_chance_pct": 35,

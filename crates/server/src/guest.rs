@@ -15,13 +15,14 @@ use ff_content::{ItemId, MachineId};
 use ff_players::Player;
 use ff_protocol::{
     Answer, Answered, ApprenticeSeen, Body, BodyNews, BurntSeen, CallSeen, CartSeen, ClockNews, DamSeen, DamTouch,
-    DealSeen, Delivery, DriftSeen, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood,
-    MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen, OrderNews,
-    OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, RaidTaker, Ride,
-    RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TallSeen, TeamNews, TeamShare, VillageGood,
-    VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM, MOST_APPRENTICES, MOST_BUILT_SQUARES,
-    MOST_BURNT, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_MAKERS,
-    MOST_NOISES, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TOUCHES, MOST_WHEELS, MOST_WOUND,
+    DealSeen, Delivery, DriftSeen, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, HourSeen, LessonNews, MarkSeen,
+    MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen,
+    OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight,
+    RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TallSeen, TeamNews, TeamShare,
+    VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM, MOST_APPRENTICES,
+    MOST_BUILT_SQUARES, MOST_BURNT, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME,
+    MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TOUCHES, MOST_WHEELS,
+    MOST_WOUND,
 };
 use ff_world::{ApprenticeView, Spider, Touch, World};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -120,6 +121,8 @@ pub struct News {
     skyline: Option<(u64, Vec<TallSeen>)>,
     /// What everybody was told of horse carts, and what is new.
     carts: CartNews,
+    /// How everybody's gear looks in this step.
+    gear: crate::gear_news::Looks,
     /// What everybody is doing. It goes on from tick to tick.
     pub doings: Doings,
 }
@@ -250,6 +253,7 @@ pub struct Guest {
     empty_chests: Vec<Pos>,
     fallen: FallenTold,
     burnt: BurntTold,
+    hour: HourSeen,
     /// The wall stores of the team and its last raid hour, as last told.
     wall_stores: Vec<WallStoreSeen>,
     raid_report: Option<RaidReport>,
@@ -288,6 +292,8 @@ pub struct Guest {
     health: Option<ServerMessage>,
     /// What was last said in `Gear`.
     gear: ff_api::GearCode,
+    /// And of all that is fitted to gear.
+    gear_told: crate::gear_news::Told,
     /// What was last said in `Pieces`.
     pieces: Vec<ff_api::Piece>,
 }
@@ -697,6 +703,7 @@ impl Guest {
             empty_chests: Vec::new(),
             fallen: FallenTold::default(),
             burnt: BurntTold::default(),
+            hour: HourSeen::default(),
             wall_stores: Vec::new(),
             hidden: Hidden::default(),
             spider: None,
@@ -718,6 +725,7 @@ impl Guest {
             map_told: None,
             skyline_told: vec![],
             gear: <_>::default(),
+            gear_told: <_>::default(),
             pieces: vec![],
             calls: vec![],
         }
@@ -844,6 +852,7 @@ impl Guest {
         let there = world.steers(self.player).map(|s| Player { pos: s.pos, ..me.clone() });
         let me = there.as_ref().unwrap_or(me);
         let tick = world.step() / STEPS_PER_TICK;
+        let first = self.welcome.is_some();
         let mut out: Vec<ServerMessage> = self.welcome.take().into_iter().collect();
         if let Some(team) = world.progress().team(self.team).filter(|t| t.unlocked().len() != self.unlocks) {
             self.unlocks = team.unlocked().len();
@@ -964,6 +973,11 @@ impl Guest {
             self.pieces.clone_from(&pieces);
             out.push(ServerMessage::Pieces { list: pieces });
         }
+        let mut told = std::mem::take(&mut self.gear_told);
+        out.extend(
+            told.look(world, &mut news.gear, (self.player, self.team), tick, |team, pos| self.sees(me, team, pos, 0)),
+        );
+        self.gear_told = told;
         let health = fights::health(world, self.player);
         if health != self.health {
             out.push(health.clone().unwrap_or_else(fights::whole));
@@ -985,6 +999,22 @@ impl Guest {
         }
         out.extend(self.fallen.news(world, me.pos));
         out.extend(self.burnt.news(world, me.pos));
+        // Who leads changes with a delivery only; a turn is told two minutes ahead.
+        if first || world.step().is_multiple_of(STEPS_PER_SECOND) {
+            let ff_world::Hour { turned: t, free } = *world.hour();
+            let leads = world.leader() == Some(self.team);
+            let hour = HourSeen {
+                ahead: t.ahead,
+                run: t.run,
+                from: t.from,
+                storm: t.storm,
+                leads,
+                rests: world.tick() < free,
+            };
+            if std::mem::replace(&mut self.hour, hour) != hour {
+                out.push(ServerMessage::Hour { hour });
+            }
+        }
         let round = round_news(game, self.player);
         if round != self.round_told {
             out.extend(round.clone());

@@ -13,7 +13,7 @@ use ff_api::{
 };
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::{Building, Built, Plan, Shape};
-use ff_content::{Ability, Knack};
+use ff_content::{Ability, Does, Knack};
 use ff_content::{
     Amounts, Content, ItemId, MachineId, MachineKind, Source, TransportId, TransportKind, Unlock, UnlockId,
 };
@@ -387,6 +387,8 @@ pub struct View {
     pub gear: ff_api::GearCode,
     /// The pieces of gear the own player owns.
     pub pieces: Vec<ff_api::Piece>,
+    /// What is fitted to gear, and the clouds near by.
+    pub kit: crate::Kit,
     /// In steps of 3 degrees, as in `ff_protocol::Move`.
     pub look_up: i8,
     /// Of the own player.
@@ -473,6 +475,8 @@ pub struct View {
     pub rockfalls: Vec<Rockfall>,
     /// Grass that burns or is burnt near by, by the number of the square of 8 m: the tick at which it goes out.
     pub burnt: BTreeMap<(i32, i32), u64>,
+    /// How the hour of the world was turned, and whether the own team may.
+    pub hour: ff_protocol::HourSeen,
     /// What the wall stores of the own team feed and guard.
     pub wall_stores: Vec<WallStoreSeen>,
     /// What lies in the cellars of the own team, by the floor above. Of others nobody is told.
@@ -534,6 +538,7 @@ impl View {
             health: Health::default(),
             gear: <_>::default(),
             pieces: vec![],
+            kit: <_>::default(),
             look_up: 0,
             does: BodyNews::nothing(PlayerId(0)),
             others: vec![],
@@ -580,6 +585,7 @@ impl View {
             empty_chests: Vec::new(),
             fallen: BTreeMap::new(),
             burnt: BTreeMap::new(),
+            hour: Default::default(),
             rockfalls: vec![],
             felled: Felled::new(),
             wall_stores: Vec::new(),
@@ -659,6 +665,7 @@ impl View {
         self.fallen.clear();
         self.rockfalls.clear();
         self.burnt.clear();
+        self.hour = Default::default();
         self.felled.clear();
     }
 
@@ -805,14 +812,35 @@ impl View {
     }
 
     /// What the trades, the meal and the drink of the own player change.
-    fn own_knack(&self) -> Knack {
+    pub(crate) fn own_knack(&self) -> Knack {
+        let mut knack = self.folk_knack();
+        if self.kit.arm.holds.is_some() {
+            // as the world has it: slower with something in the claw
+            let pct = self.content.balance.get("arm_claw_walk_pct").map_or(100, |v| (*v).clamp(0, 100) as u32);
+            knack.walk_pct = knack.walk_pct * pct / 100;
+        }
+        // haste and chill as the world counts them, for as long as it says they last
+        let under = |does: Does| self.kit.under.iter().find(|u| u.0 == does as u8).map_or(0, |u| u.1);
+        let paced = (100 + under(Does::Haste).min(100)).saturating_sub(under(Does::Chill).min(80));
+        knack.walk_pct = knack.walk_pct * paced / 100;
+        knack
+    }
+
+    fn folk_knack(&self) -> Knack {
         let folk = self.player.and_then(|p| self.progress.folk.iter().find(|f| f.player == p));
         let Some(folk) = folk else { return Knack::default() };
         let trades = folk.trades.iter().filter_map(|t| self.content.trade(*t));
         let fare = [folk.meal, folk.drink].into_iter().flatten();
         let fare = fare.filter_map(|(item, _)| Some(&self.content.fare(item)?.knack));
         let skills = folk.skills.iter().filter_map(|n| Some(&self.content.skill(*n)?.knack));
-        trades.chain(fare).chain(skills).fold(Knack::default(), |all, one| all.and(one))
+        let mut all = trades.chain(fare).chain(skills).fold(Knack::default(), |all, one| all.and(one));
+        all.walk_pct = all.walk_pct * self.feet_pct() / 100;
+        all
+    }
+
+    /// The own gear or what is on has changed: the own body may walk at another pace.
+    pub(crate) fn refit(&mut self) {
+        self.walker.knack = self.own_knack();
     }
 
     pub fn team_news(&mut self, news: TeamNews) {
@@ -1641,6 +1669,19 @@ impl View {
         }
     }
 
+    /// Whether the own team may turn the hour of the world from here, looking at the house of the great clock.
+    pub(crate) fn at_great_clock(&self, eye: [f64; 3], way: [f64; 3]) -> bool {
+        let house = self.land.great_clock_foundations().filter(|_| self.hour.leads);
+        house.is_some_and(|h| {
+            let to = |low: i32, high: i32, eye: f64| (f64::from(low) + f64::from(high)) / 2.0 - eye;
+            let (east, north) = (to(h.low.x, h.high.x, eye[0]), to(h.low.z, h.high.z, eye[2]));
+            // within 45 degrees of its middle
+            let ahead = east * way[0] + north * way[2];
+            h.distance(self.walker.pos) <= self.most("hour_reach_mm") as u64
+                && ahead > 0.7 * east.hypot(north) * way[0].hypot(way[2])
+        })
+    }
+
     /// Whether a wild animal can be fed from here.
     pub(crate) fn near_animal(&self, a: &Animal) -> bool {
         let at = Pos::new(a.feet[0] as i32, a.feet[1] as i32, a.feet[2] as i32);
@@ -1788,6 +1829,11 @@ impl View {
                 let fodder = self.content.find_item("fodder").ok_or(Refusal::NoSuchThing {})?;
                 self.hold(fodder, self.most(costs) as u32)?;
             }
+            PlayerCommand::TurnHour { .. } => {
+                if self.hour.rests {
+                    return Err(Refusal::Busy {});
+                }
+            }
             PlayerCommand::PickUpFind { at } => {
                 if !self.walker.pos.within(*at, HAND_REACH_MM) {
                     return Err(Refusal::TooFar {});
@@ -1849,6 +1895,8 @@ impl View {
             PlayerCommand::Draw {} if self.walker.riding.is_some() => return Err(Refusal::NotPossibleHere {}),
             PlayerCommand::Draw {} | PlayerCommand::Sheathe {} | PlayerCommand::Fight { .. } => {}
             PlayerCommand::Equip { .. } | PlayerCommand::Mend { .. } | PlayerCommand::Forge { .. } => {}
+            // The server knows the pieces and what is near.
+            PlayerCommand::Gear { .. } => {}
             PlayerCommand::Move { .. }
             | PlayerCommand::Creep { .. }
             | PlayerCommand::StopCrafting {}

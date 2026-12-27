@@ -43,12 +43,20 @@ impl World {
         let fare = folk.into_iter().flat_map(|f| [f.meal, f.drink]).filter(|f| self.fare_left(*f) > 0).flatten();
         let fare = fare.filter_map(|(item, _)| Some(&self.content.fare(item)?.knack));
         let skills = self.skills_of(player).map(|s| &s.knack);
-        trades.chain(fare).chain(skills).fold(Knack::default(), |all, one| all.and(one))
+        let mut all = trades.chain(fare).chain(skills).fold(Knack::default(), |all, one| all.and(one));
+        all.walk_pct = all.walk_pct * self.feet_pct(player) / 100;
+        all
+    }
+
+    /// What is on their feet makes somebody walk faster, in percent.
+    fn feet_pct(&self, player: PlayerId) -> u32 {
+        let piece = self.fights.kits.on(player, 5).and_then(|tag| self.fights.tagged(player, tag));
+        piece.map_or(100, |n| self.content.spring_run_pct(&self.as_worn(&self.pieces(player)[n])))
     }
 
     /// Everybody whose knack may differ from the usual.
     pub(crate) fn knacked(&self) -> BTreeSet<PlayerId> {
-        self.folk.keys().chain(self.learners.keys()).copied().collect()
+        self.folk.keys().chain(self.learners.keys()).chain(self.fights.kits.of.keys()).copied().collect()
     }
 
     /// Makes the bag as large as these trades and skills say.
@@ -108,15 +116,20 @@ impl World {
     /// Before the players move: everybody who has a trade or has eaten walks and works at
     /// their own pace, and who has a bad leg limps and doesn't run.
     pub(crate) fn set_paces(&mut self) {
+        // everybody, since whoever takes a tool off has to be slow again
         let all: Vec<PlayerId> = self.players.all().map(|(id, _)| id).collect();
-        for player in all {
-            let (k, gait) = (self.knack(player), self.gait(player));
-            let walk = k.walk_pct * gait.pct / 100;
-            self.players.set_pace(player, Pace { walk, hand: k.hand_pct, gather: k.gather_pct });
-            // a horse runs on its own legs
-            if !gait.runs && !self.animals.carries(player) {
-                self.players.stop_running(player);
-            }
+        all.into_iter().for_each(|p| self.set_pace_of(p));
+    }
+
+    pub(crate) fn set_pace_of(&mut self, player: PlayerId) {
+        let (k, gait) = (self.knack(player), self.gait(player));
+        let walk = k.walk_pct * gait.pct / 100 * self.gear_pace_pct(player) / 100 * self.claw_walk_pct(player) / 100;
+        let by_tool = self.players.gathering(player).map_or(100, |item| self.by_hand(player, item).pace_pct);
+        let gather = self.tool_pace(player, k.gather_pct * by_tool / 100);
+        self.players.set_pace(player, Pace { walk, hand: k.hand_pct, gather });
+        // a horse runs on its own legs
+        if !gait.runs && !self.animals.carries(player) {
+            self.players.stop_running(player);
         }
     }
 

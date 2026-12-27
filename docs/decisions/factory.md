@@ -115,6 +115,11 @@ save. For a raider's sack a keepsake weighs what was given for it; at its price 
 off a full house. A site's houses work half a second away from the tick in which players compare their copy of that site.
 The help that machines get from their neighbours had the same fault on every twentieth site and now waits one tick there.
 
+2026-12-26, brewed flasks and bombs: a recipe is the team's own list of parts, not a list we wrote, so the Blending Vat
+takes one ready flask and the parts' costs from its store and makes what the page says. A full flask is one piece with a
+few throws left. It is not worn and no workshop mends it. A cloud acts on both teams, and only the Sure Brew skill spares
+mates. One flask takes at most a quarter of a life from each person it meets.
+
 **2026-12-26, one page for the whole factory.** The page "Our factory" (F3) tells the team what is short, how many machines
 wait for it and how much lies in the stores, and where trouble begins, each with its distance and direction. The server works
 it out, because a client only knows the factory near its player. `Survey` in `crates/factory/src/why.rs` follows every machine

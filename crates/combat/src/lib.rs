@@ -5,6 +5,7 @@
 
 mod bytes;
 mod contact;
+mod crossbow;
 mod feet;
 mod fight;
 mod fighter;
@@ -12,9 +13,11 @@ pub mod maths;
 mod numbers;
 mod place;
 mod strike;
+mod tuned;
 mod walls;
 
 pub use contact::{reached, step, Contact, Ghost, Kind, Pairs};
+pub use crossbow::{is_stave, Crossbow, CROSSBOW};
 pub use feet::Around;
 pub use fight::{Event, Fight, What, MOST_FIGHTERS};
 pub use fighter::{
@@ -22,11 +25,15 @@ pub use fighter::{
 };
 pub use numbers::{
     armour_item, armour_of, fine_item, forge_cost, full_wear, good_work, make_of, mend_cost, most_wear, part_goods,
-    plies_of, weapon_of, worn_as, Rules, Shown, Smithed, Spell, BLOWS, BOW, CLASSES, CLOTHS, DEEP, FINE, FISTS,
-    FITTINGS, GALE, GRIPS, HAFTS, HEADS, LINES, MAKES, METALS, PARTS_OF_BODY, PIECE, SHELLS, SHIELD, WEAPONS, WRAPS,
+    plies_of, scarred_full, scarred_mend_cost, weapon_of, worn_as, Rules, Shown, Smithed, Spell, BLOWS, BOW, CLASSES,
+    CLOTHS, DEEP, FINE, FISTS, FITTINGS, GALE, GRIPS, HAFTS, HEADS, LINES, MAKES, METALS, PARTS_OF_BODY, PIECE, SHELLS,
+    SHIELD, WEAPONS, WRAPS,
 };
 pub use place::Field;
-pub use strike::{arrow_damage, burst, covers, faces, guard_pose, guarding, spell_damage, wound, LOOSED, LOOSED_LONG};
+pub use strike::{
+    arrow_damage, burst, covers, faces, guard_pose, guarding, lunge, punch, spell_damage, wound, LOOSED, LOOSED_LONG,
+};
+pub use tuned::{base_names, worn_parts, Tuned};
 pub use walls::Wall;
 
 #[cfg(test)]

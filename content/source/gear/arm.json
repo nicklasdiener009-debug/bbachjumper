@@ -1,0 +1,20 @@
+{
+ "note": "The tool arm on the back, docs/plan/GEAR.md, package C.",
+ "balance": [
+  {"id": "arm_turns", "value": 12, "unit": "count", "min": 1, "max": 100, "note": "Turns that the spring of the tool arm holds."},
+  {"id": "arm_wind_seconds", "value": 5, "unit": "seconds", "min": 1, "max": 120, "note": "While the arm rests, one turn comes back so often."},
+  {"id": "arm_hook_turns", "value": 2, "unit": "count", "min": 0, "max": 20, "note": "Turns that one shot of the hook takes."},
+  {"id": "arm_claw_turns", "value": 1, "unit": "count", "min": 0, "max": 20, "note": "Turns that taking a thing up with the claw takes."},
+  {"id": "arm_drill_turns", "value": 1, "unit": "count", "min": 0, "max": 20, "note": "Turns that the drill takes for each second."},
+  {"id": "arm_hook_reach_mm", "value": 14000, "unit": "mm", "min": 1000, "max": 60000, "note": "How far the hook goes."},
+  {"id": "arm_hook_up_mm", "value": 2500, "unit": "mm", "min": 0, "max": 5000, "note": "Who aims below the top of a wall still gets onto it, up to so much higher."},
+  {"id": "arm_fly_mm_per_s", "value": 30000, "unit": "mm_per_s", "min": 1000, "max": 200000, "note": "How fast the hook flies out."},
+  {"id": "arm_pull_mm_per_s", "value": 12000, "unit": "mm_per_s", "min": 1000, "max": 12000, "note": "How fast the hook pulls its owner."},
+  {"id": "arm_reach_steps", "value": 18, "unit": "count", "min": 1, "max": 600, "note": "Steps of 1/60 s until the claw or drill is there."},
+  {"id": "arm_back_steps", "value": 18, "unit": "count", "min": 1, "max": 600, "note": "Steps of 1/60 s until the arm is back."},
+  {"id": "arm_claw_reach_mm", "value": 3500, "unit": "mm", "min": 500, "max": 20000, "note": "How far the claw takes from."},
+  {"id": "arm_claw_walk_pct", "value": 70, "unit": "percent", "min": 20, "max": 100, "note": "How fast one walks with something in the claw."},
+  {"id": "arm_drill_pct", "value": 200, "unit": "percent", "min": 50, "max": 1000, "note": "A second of drilling does so much of the harm of one blow by hand."},
+  {"id": "arm_drill_chest_seconds", "value": 8, "unit": "seconds", "min": 1, "max": 120, "note": "So long the drill works at a chest until it empties into the sack."}
+ ]
+}

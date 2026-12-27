@@ -273,6 +273,7 @@ impl Offline {
             | PlayerCommand::Repair { .. }
             | PlayerCommand::Quench { .. }
             | PlayerCommand::Coax { .. }
+            | PlayerCommand::TurnHour { .. }
             | PlayerCommand::Release { .. }
             | PlayerCommand::Sluice { .. }
             | PlayerCommand::Teach { .. }
@@ -290,6 +291,7 @@ impl Offline {
             | PlayerCommand::Equip { .. }
             | PlayerCommand::Mend { .. }
             | PlayerCommand::Forge { .. }
+            | PlayerCommand::Gear { .. }
             | PlayerCommand::Fight { .. } => return Err(Refusal::NotPossibleHere {}),
             // Done above.
             PlayerCommand::Mount { .. }

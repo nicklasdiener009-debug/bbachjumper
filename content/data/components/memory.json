@@ -1,0 +1,5 @@
+[
+  {"id": "scar_1", "number": 200, "name": "Scarred", "socket": "base", "stage": "settlement", "traits": {"scarred": 1}, "description": "Mended, and it shows."},
+  {"id": "scar_2", "number": 201, "name": "Much Scarred", "socket": "base", "stage": "settlement", "traits": {"scarred": 2}, "description": "Mended again and again."},
+  {"id": "scar_3", "number": 202, "name": "More Seam Than Steel", "socket": "base", "stage": "settlement", "traits": {"scarred": 3}, "description": "Held together by what was done to it."}
+]

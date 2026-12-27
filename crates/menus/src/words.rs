@@ -39,6 +39,7 @@ const OURS: &[&str] = &[
     include_str!("../text/team.json"),
     include_str!("../text/start.json"),
     include_str!("../text/village.json"),
+    include_str!("../text/vat.json"),
 ];
 
 pub struct Words {

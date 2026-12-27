@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use ff_api::{PlayerCommand, PlayerId, Refusal};
+use ff_api::{CraftAct, GearAct, PlayerCommand, PlayerId, Refusal};
 use ff_base::Pos;
 use ff_terrain::Map;
 use ff_world::World;
@@ -124,4 +124,44 @@ fn a_find_is_picked_up_from_an_arms_length_by_one_of_two() {
     g.walk(at.x, at.z - 2200);
     assert_eq!(g.attempt(take), Err(Refusal::NoSuchThing {}));
     g.assert_balanced();
+}
+
+#[test]
+fn a_crafted_hatchet_and_pick_count_by_level_and_pace_in_the_bag_and_on() {
+    let (mut g, tree, _) = land();
+    let ada = g.me;
+    let [hatchet, pick] =
+        ["felling_hatchet", "miners_pick"].map(|id| g.w.content().item(g.item(id)).unwrap().tool.unwrap());
+    let iron = g.w.content().item(g.item("iron_pick")).unwrap().tool.unwrap();
+    assert_eq!((hatchet.level, pick.level), (2, 2));
+    assert!(hatchet.pace_pct > iron.pace_pct && pick.pace_pct > iron.pace_pct);
+
+    let ore = g.item("iron_ore");
+    let (deposit, at) = g.deposit(ore).unwrap();
+    g.walk(at.x, at.z);
+    g.conjure(&["stone_pick", "miners_pick"]);
+    g.act(PlayerCommand::Mine { deposit });
+    g.run(60 * 5);
+    assert_eq!(g.w.tool_used(ada), Some(g.item("miners_pick")));
+    let in_bag = g.has("iron_ore");
+    assert!(in_bag >= 6, "{in_bag}");
+
+    // Put on, it is no longer a good in the bag, and counts the same.
+    let item = g.item("miners_pick");
+    let make = CraftAct::Make { item, base: 0, parts: vec![], work: [128; 6] };
+    g.act(PlayerCommand::Gear { act: GearAct::Craft { act: make } });
+    assert_eq!(g.w.pieces(ada).len(), 1);
+    for id in ["miners_pick", "stone_pick"] {
+        let (item, amount) = (g.item(id), g.has(id));
+        g.act(PlayerCommand::DropItems { item, amount });
+    }
+    g.act(PlayerCommand::Mine { deposit });
+    g.run(60 * 5);
+    assert_eq!(g.w.tool_used(ada), Some(item));
+    assert!(g.has("iron_ore") - in_bag >= 6, "{}", g.has("iron_ore"));
+    // no axe: the pick fells nothing
+    g.walk(tree.x, tree.z - 2000);
+    g.act(PlayerCommand::Chop { at: tree });
+    g.run(60 * 3);
+    assert_eq!(g.has("oak_log"), 0);
 }

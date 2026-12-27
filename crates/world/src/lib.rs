@@ -43,7 +43,9 @@ mod guards;
 mod guests;
 mod guilds;
 mod hounds;
+mod hour;
 mod keepsakes;
+mod kit;
 mod lessons;
 mod market;
 mod marks;
@@ -97,6 +99,9 @@ pub use finds::{Find, Finds};
 pub use gear::Piece;
 pub use guards::Kind as GuardKind;
 pub use guests::{Guest, Guests};
+pub use hour::Hour;
+pub use kit::brews::{Brews, Cloud, Recipe, Vat};
+pub use kit::{Kit, Kits};
 pub use market::{MarketGood, MarketView};
 pub use noise::{Noisy, MOST_HEARD};
 pub use parcels::Parcel;
@@ -155,6 +160,8 @@ pub struct World {
     wild: ff_animals::Wild,
     beasts: beasts::Beasts,
     hounds: hounds::Hounds,
+    /// The flasks and vats, see `kit/`.
+    brews: kit::brews::Brews,
     clock_hounds: BTreeMap<EntityId, clockhound::ClockHound>,
     carts: Carts,
     fights: Fights,
@@ -182,6 +189,7 @@ pub struct World {
     apprentices: apprentice::Apprentices,
     fires: fires::Fires,
     flocks: flocks::Flocks,
+    hour: hour::Hour,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
@@ -300,6 +308,7 @@ impl World {
             stray_comes: None,
             beasts: Default::default(),
             hounds: Default::default(),
+            brews: Default::default(),
             clock_hounds: Default::default(),
             looks: BTreeMap::new(),
             travel: None,
@@ -314,6 +323,7 @@ impl World {
             apprentices: Default::default(),
             fires: Default::default(),
             flocks: Default::default(),
+            hour: Default::default(),
             balance: BTreeMap::new(),
             left: BTreeMap::new(),
             events: vec![],
@@ -376,6 +386,8 @@ impl World {
                     let tree = self.chopping_at(player);
                     self.shows(player, apprentice::Chore::Gather { item, amount, tree });
                     self.chopped(player, item);
+                    self.gear_gathered(player, item);
+                    self.happens(player, ff_content::When::Gather, None, amount);
                 }
                 Done::Crafted { player, recipe, used, made } => {
                     self.shows_making(player, recipe);
@@ -393,6 +405,7 @@ impl World {
         self.things_fall();
         self.grass_burns();
         self.fight();
+        self.kit_step();
         self.tend();
         self.nurse();
         if let Some(before) = before {
@@ -432,6 +445,7 @@ impl World {
             self.tick_orders();
             self.tick_villages();
             self.tick_keepsakes();
+            self.tick_vats();
             self.listen();
             self.watch_sites();
             self.learn();

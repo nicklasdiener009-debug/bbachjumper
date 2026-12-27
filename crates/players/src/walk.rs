@@ -23,6 +23,8 @@ const SPRINT: i64 = per_step(SPRINT_MM_S as i64);
 const CREEP: i64 = per_step(CREEP_MM_S as i64);
 /// 6 m/s up against 15 m/s2 down: 1.2 m high, 0.8 s long.
 const JUMP: i64 = per_step(6000);
+/// The most that sprint greaves throw a body up.
+const LEAP: i64 = per_step(10_000);
 const GRAVITY: i64 = per_step(15_000) / STEPS_PER_SECOND as i64;
 const FASTEST_FALL: i64 = per_step(50_000);
 
@@ -99,7 +101,16 @@ wire_struct! {
 
 impl Motion {
     pub fn possible(&self) -> bool {
-        (-FASTEST_FALL..=JUMP).contains(&i64::from(self.up))
+        (-FASTEST_FALL..=LEAP).contains(&i64::from(self.up))
+    }
+
+    /// Throws somebody upwards with so much speed, unless they are in the air already.
+    pub(crate) fn leap(&mut self, mm_per_s: i32) -> bool {
+        let still = self.up == 0 && self.y == 0;
+        if still {
+            self.up = per_step(i64::from(mm_per_s)).clamp(0, LEAP) as i32;
+        }
+        still
     }
 }
 

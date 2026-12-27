@@ -183,6 +183,9 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         }
         Event::GrassFire { pos } if client.me().pos.within(*pos, 60_000) => json!({"what": "grass_fire"}),
         Event::GrassFire { .. } => return None,
+        Event::HourTurned { storm, seconds, .. } => {
+            json!({"what": if *storm { "hour_storm" } else { "hour_night" }, "n": seconds})
+        }
         Event::Coaxed { by, kind, pos } => match (Some(*by) == client.player(), *kind) {
             (true, WILD_SHEEP) => json!({"what": "flock_follows"}),
             (true, _) => json!({"what": "horse_tamed"}),

@@ -115,7 +115,7 @@ impl World {
 
     /// In a storm the wind takes old trees: how likely, of a hundred turns.
     fn wind_takes(&self, second: u64) -> (u64, i32) {
-        let weather = ff_weather::at(0, second * STEPS_PER_SECOND / STEPS_PER_TICK);
+        let weather = self.sky(second * STEPS_PER_SECOND / STEPS_PER_TICK);
         let from = self.number("windfall_from_wind", 600).min(999);
         let over = (weather.wind.max(0) as u64).saturating_sub(from);
         (self.number("windfall_chance_pct", 60) * over / (1000 - from), weather.wind_to)
@@ -225,7 +225,7 @@ impl World {
                 // the last rock lies still before the next turn begins
                 let turn = self.turn("rockfall", n, second + ahead, (ROCKS_EVERY, 30), pct);
                 let Some((at, _)) = turn else { continue };
-                let rain = ff_weather::at(0, at * STEPS_PER_SECOND / STEPS_PER_TICK).rain;
+                let rain = self.sky(at * STEPS_PER_SECOND / STEPS_PER_TICK).rain;
                 if i64::from(rain) < self.number("rockfall_from_rain", 500) as i64 {
                     continue;
                 }

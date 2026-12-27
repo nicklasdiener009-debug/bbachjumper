@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-#define FF_CLIENT_VERSION 6
+#define FF_CLIENT_VERSION 7
 
 typedef struct FfClient FfClient;
 
@@ -120,6 +120,11 @@ enum {
     FF_USE_SKILL = 86,    /* the skill that fits what the player is doing; the server chooses */
     FF_STEER_SPIDER = 101, /* on 1: set a clockwork spider down, or go on with the one that waits; 0: let go of it */
     FF_TAKE_SPIDER = 102, /* entity (FfSpider.spider): stop it, take it apart, or put an own one into the bag */
+    FF_FLASK = 99,        /* the chosen flask: on 0 throws it where the player looks, 1 lays it at the feet,
+                           * 2 chooses the next one */
+    FF_GEAR_KEY = 110,    /* a key of gear: on 0 winds the worn spring that needs it most or stops winding, 1 lets
+                           * go of the gauntlet, else of the greaves, 2 is what the head of the tool arm does with what
+                           * is looked at, or lets go, 3 changes the head */
     FF_LOOK = 58,         /* amount (as FfMe.look): how to look from now on */
     FF_TREAT = 60         /* id (item: a bandage and the like), amount (the part of the body: 0 head, chest, belly,
                            * left arm, right arm, left leg, 6 right leg). A step, a blow or a drawn sword ends it */,
@@ -257,6 +262,10 @@ typedef struct FfMe {
     int32_t in_hand;
     int32_t worn[7];
     uint32_t look;        /* as chosen, several choices in it: PLACES in crates/api/src/command.rs; 0: never chose */
+    /* Gear, as in FfBody. */
+    FfPos arm_at;
+    int32_t arm_carries;
+    uint8_t plates, arm, arm_does, arm_reserved;
 } FfMe;
 
 /* Somebody else. The clockwork apprentices are among them: `player` is FF_APPRENTICES and the number of the stand. */
@@ -275,6 +284,14 @@ typedef struct FfBody {
     int32_t in_hand;      /* an item, or -1 */
     int32_t worn[7];      /* items, or -1: head, chest, stomach, left arm, right arm, left leg, right leg */
     uint32_t look;        /* as chosen, several choices in it: PLACES in crates/api/src/command.rs; 0: never chose */
+    /* What everybody sees of their gear. */
+    FfPos arm_at;         /* where the head of the tool arm is or goes, in mm; only while arm_does is not 0 */
+    int32_t arm_carries;    /* the item that the claw carries, or -1 */
+    uint8_t plates;       /* two bits each for head (bits 0-1), body (2-3) and limbs (4-5): 0 whole, 1 dented,
+                           * 2 some plates gone, 3 most gone */
+    uint8_t arm;          /* tool arm: 0 none, 1 hook, 2 claw, 3 drill */
+    uint8_t arm_does;     /* 0 rests, 1 reaches out, 2 holds on or works, 3 comes back */
+    uint8_t arm_reserved;
 } FfBody;
 
 /* A deer, boar or hare in the wild. An arrow hunts it. */
@@ -514,6 +531,8 @@ typedef struct FfSword {
                          * wire. The fitting's metal: 0 iron, 1 lead, 2 copper, 3 bronze, 4 brass, 5 steel, 6 silver, 7 gold */
     uint32_t shell[3];  /* what the armour is of. Rings and plate: 0 steel, 1 iron, 2 bronze, 3 crucible steel, 4 damask,
                          * 5 sky steel, 6 copper, 7 brass, 8 silver, 9 gold. Padded: 0 linen, 1 wool, 2 silk, 3 leather */
+    uint32_t plates;    /* two bits each for head (bits 0-1), body (2-3) and limbs (4-5): 0 whole, 1 dented,
+                         * 2 some plates gone, 3 most gone */
 } FfSword;
 
 enum {
@@ -553,8 +572,8 @@ typedef struct FfArrow {
 
 /* The mark of a spell that has not burst yet. */
 typedef struct FfSpell {
-    uint32_t by;
-    uint32_t spell; /* 0 gale, 1 frost, 2 ember */
+    uint32_t by;    /* of a flask: 0 to 5 how its cloud looks (smoke, tar, fire, blast, frost, decoy), 6 it lies unbroken */
+    uint32_t spell; /* 0 gale, 1 frost, 2 ember, 3 a flask that lies or has burst */
     FfPoint at;     /* the middle of the mark */
     float radius;   /* in metres */
     float left;     /* seconds until it bursts */
@@ -1117,7 +1136,9 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_HEAVE_CRANE = 41, /* the counterweight of a Raising Crane lifts along */
        FF_USE_HEAVE_TOGETHER = 42 /* somebody of the team lifts along */,
        FF_USE_LEAD = 43, /* offers fodder to a sheep of a wild flock, which follows then */
-       FF_USE_TAME = 44 /* offers fodder to a wild horse, which is the team's then */ };
+       FF_USE_TAME = 44, /* offers fodder to a wild horse, which is the team's then */
+       FF_USE_TURN_HOUR = 45, /* held for 1.5 seconds it calls an early night over the whole world, FF_KEY_RAISE a storm */
+       FF_USE_HOUR_RESTS = 46 /* the great clock was turned not long ago */ };
 
 typedef struct FfHands {
     uint32_t size;

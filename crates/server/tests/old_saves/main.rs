@@ -4,6 +4,7 @@
 
 mod again;
 mod damage;
+mod gear;
 mod keep;
 mod layouts;
 mod loads;

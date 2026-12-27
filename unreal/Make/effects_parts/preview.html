@@ -101,6 +101,18 @@ const rain = air("vec3 s=fx_rain_spot(b.x,b.y,Time,Eye,Box,Wind,Snow);vec3 p=fx_
 const leaf = air("vec3 s=fx_leaf_spot(b.x,b.y,Time,Eye,Box,Wind);vec3 p=fx_leaf(a,b.x,b.y,Time,Eye,Box,Right,Up,Much,s,top(s),x,y);", "",
   "vec3 l=fx_leaf_light(k,Kind,Seen,Shade,Turned,Sun,Sky,c);");
 
+const PUFF_PIXEL = (body) => `${LIGHT}in vec2 k;in float Old,Fade,Side,Near;uniform vec3 Tint,Fire;uniform float Dense;void main(){float x=0.0,y=0.0,b=0.0,c=0.0;
+  vec2 at=fx_puff_place(k,Old,Side,x,y,b).xy;vec4 t=mix(texture(Tex,at),texture(Tex,vec2(x,y)),b);
+  vec3 l=fx_puff_light(t,Old,Fade,Side,Right,Up,Ahead,ToSun,Sun,Sky,Tint,Fire,Dense,Near,c);o=vec4(shown(l),c);}`;
+const cloud = program(`${SAME}in vec2 a,b;uniform float Lives,Mouth,Rise,Small,Large,Once;out vec2 k;out float Old,Fade,Side,Near;void main(){
+  float x=0.0,y=0.0,z=0.0;vec3 p=At+fx_cloud(a,b.x,b.y,I,Time,Right,Up,Wind,Lives,Mouth,Rise,Small,Large,Once,x,y,z);Old=x;Fade=y;Side=z;k=a;gl_Position=M*vec4(p,1.0);
+  Near=clamp((gl_Position.w-90.0)/250.0,0.0,1.0);}`, PUFF_PIXEL());
+const blaze = program(`${SAME}in vec2 a,b;uniform float Wide,High,Mouth;out vec2 k;out float Moment,Shine,Side,Ember;void main(){
+  float x=0.0,y=0.0,z=0.0;vec3 p=At+fx_blaze(a,b.x,b.y,I,Time,Right,Up,Wind,Wide,High,Mouth,x,y,z);Moment=x;Shine=y;Side=z;Ember=b.y;k=a;gl_Position=M*vec4(p,1.0);}`,
+  `${LIGHT}in vec2 k;in float Moment,Shine,Side,Ember;uniform vec3 Rim,Core;void main(){float x=0.0,y=0.0,b=0.0,c=0.0;
+  vec2 at=fx_flame_place(k,Moment,Side,x,y,b).xy;float h=mix(texture(Tex,at).r,texture(Tex,vec2(x,y)).r,b);
+  vec3 l=fx_flame_light(h,k,Ember,Shine,Rim,Core,1.0,c);o=vec4(shown(l),c);}`);
+
 const ripple = program(`${SAME}in vec2 a;uniform float Lasts;out vec2 k;out float Old,Strong,Own;void main(){float x=0.0,y=0.0,z=0.0;
   vec3 p=At+fx_ripple(a,I,Time,Lasts,x,y,z);Old=x;Strong=y;Own=z;k=a;gl_Position=M*vec4(p,1.0);}`,
   `${LIGHT}in vec2 k;in float Old,Strong,Own;void main(){float c=0.0;vec3 l=fx_ripple_light(k,Old,Strong,Own,Sun,Sky,c);o=vec4(shown(l),c);}`);
@@ -121,6 +133,8 @@ const things = [
   ["fire", [20, 0, 72], run(0.4)], ["sparks", [-190, 170, 66], [0.1, 0.9, 0, -1]],
 ];
 const meshes = {};
+for (const [name, p] of Object.entries(LOOKS.clouds)) meshes[name] = quads([...Array(p.count).keys()].map((n) => [n / p.count, 1]));
+for (const [name, p] of Object.entries(LOOKS.blazes)) meshes[name] = quads([...Array(p.flames).keys()].map((n) => [n / p.flames, 0]).concat([...Array(p.embers).keys()].map((n) => [(n + 0.5) / p.embers, 1])));
 for (const [name, p] of Object.entries(LOOKS.puffs)) meshes[name] = quads([...Array(p.count).keys()].map((n) => [n / p.count, 1]));
 for (const [name, p] of Object.entries(LOOKS.flames)) meshes[name] = quads([...Array(p.flames).keys()].map((n) => [n / p.flames, 0]).concat([...Array(p.embers).keys()].map((n) => [(n + 0.5) / p.embers, 1])));
 for (const [name, p] of Object.entries(LOOKS.sparks)) meshes[name] = quads([...Array(p.count).keys()].map((n) => [n / p.count, 1]));
@@ -150,6 +164,16 @@ window.draw = (name, time) => {
     if (p) use(puff, { ...more, Lives: LOOKS.lives[kind], Mouth: p.mouth, Rise: p.rise, Small: p.small, Large: p.large, Dense: p.dense, Tint: p.tint, Fire: p.fire });
     if (f) use(flame, { ...more, Wide: f.wide, High: f.high, Rim: f.rim, Core: f.core });
     if (k) use(spark, { ...more, Fast: k.fast, Spread: k.spread, Rim: k.rim, Core: k.core });
+    show(meshes[kind]);
+  }
+  // Far ones first, as the eye looks north.
+  if (s.born) for (const [kind, x, y] of [["cloud_frost", 800, 2300], ["cloud_blast", 800, 3000], ["cloud_chime", 800, 3700],
+    ["cloud_tar", 0, 2250], ["cloud_fire", 0, 3000], ["cloud_reek", 0, 3000], ["cloud_smoke", 0, 3750]]) {
+    const c = LOOKS.clouds[kind], f = LOOKS.blazes[kind], more = { At: [x, y, 0], I: [(x + y) * 0.0013 % 1, 0, s.born, -1] };
+    gl.blendFunc(c ? gl.SRC_ALPHA : gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindTexture(gl.TEXTURE_2D, c ? pictures.smoke : pictures.fire);
+    if (c) use(cloud, { ...more, Lives: LOOKS.lives[kind], Mouth: c.mouth, Rise: c.rise, Small: c.small, Large: c.large, Once: c.once, Dense: c.dense, Tint: c.tint, Fire: c.fire });
+    else use(blaze, { ...more, Wide: f.wide, High: f.high, Mouth: f.mouth, Rim: f.rim, Core: f.core });
     show(meshes[kind]);
   }
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);

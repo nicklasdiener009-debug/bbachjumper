@@ -41,6 +41,8 @@ const SPIDER_M: f64 = 1.3;
 const BESIDE_MM: i32 = 200;
 /// Farther out there is no land, and whole numbers would overflow.
 const FARTHEST_MM: f64 = 100_000_000.0;
+/// So many seconds the key is held to turn the hour of the world.
+const TURN_SECONDS: f64 = 1.5;
 /// While the key is held, each step of raising something comes so many seconds after the last.
 const NEXT_STEP: f64 = 0.3;
 /// A body that is looked at to treat its wounds. A little wider than it is.
@@ -66,6 +68,8 @@ pub struct Hands {
     looking: Option<([f64; 3], [f64; 3])>,
     /// Seconds until the next step at an outline, while the key is held.
     rests: f64,
+    /// Seconds for which the key has been held at the great clock.
+    turning: f64,
 }
 
 /// What a look shows.
@@ -168,6 +172,10 @@ pub enum Use {
     Lead,
     /// Offer fodder to a wild horse: it is the team's.
     Tame,
+    /// Call an early night at the great clock, with the key held; the key that raises calls a storm.
+    TurnHour,
+    /// The same, while the clock still rests.
+    HourRests,
 }
 
 /// What a click would do.
@@ -434,6 +442,19 @@ impl Client {
                     shown.felt.push(Felt::Ticks);
                 }
                 Err(why) => shown.felt.push(Felt::Refuses(Some(why))),
+            }
+        }
+        // It changes the world for everybody, so the key at the great clock is held for a while: one for the night,
+        // the one that raises for the storm.
+        let turns = fingers.held & (key::USE | key::RAISE);
+        if would != Use::TurnHour || !empty || turns == 0 {
+            self.view.hands.turning = 0.0;
+        } else {
+            let before = self.view.hands.turning;
+            self.view.hands.turning += seconds;
+            if before < TURN_SECONDS && self.view.hands.turning >= TURN_SECONDS {
+                self.send(PlayerCommand::TurnHour { storm: turns & key::USE == 0 });
+                shown.felt.push(Felt::Ticks);
             }
         }
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
@@ -732,7 +753,7 @@ impl Client {
 }
 
 /// Where a line of sight of the unit length `way` enters a box, if that is within `far`.
-fn enters(low: Pos, high: Pos, eye: [f64; 3], way: [f64; 3], far: f64) -> Option<f64> {
+pub(crate) fn enters(low: Pos, high: Pos, eye: [f64; 3], way: [f64; 3], far: f64) -> Option<f64> {
     let (low, high) = ([low.x, low.y, low.z], [high.x, high.y, high.z]);
     // Where the line of sight enters the box, and where it has left it again.
     let (mut enters, mut leaves) = (0.0_f64, far);
@@ -789,7 +810,7 @@ fn shown_outline(view: &View, outline: EntityId) -> Option<Planned> {
 }
 
 /// The parcel looked at, unless what the look met (`met`, its distance) is well in front of it.
-fn parcel_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<f64>) -> Option<EntityId> {
+pub(crate) fn parcel_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<f64>) -> Option<EntityId> {
     let way = unit(direction);
     let far = met.map_or(HAND_REACH_MM as f64, |m| (m + PARCEL_MM as f64).min(HAND_REACH_MM as f64));
     let near = view.parcels.iter().filter_map(|(&entity, p)| {
@@ -982,6 +1003,10 @@ fn used(
     }
     if let Some(at) = find_at(view, eye, direction, look) {
         return (Use::PickFind, Some(PlayerCommand::PickUpFind { at }));
+    }
+    // Last of all, so that at the clock, too, one gets off a horse and takes up what lies there.
+    if view.at_great_clock(eye, direction) {
+        return (if view.hour.rests { Use::HourRests } else { Use::TurnHour }, None);
     }
     if let Some(at) = tree_at(view, eye, direction, look) {
         let reach = view.walker.pos.within(at, HAND_REACH_MM);
@@ -1365,7 +1390,9 @@ fn moved(view: &View, p: &Proposal, section: &Section, moving: &Moving) -> Plann
 /// What `command` would put into the bag.
 fn gathered(view: &View, command: Option<&PlayerCommand>) -> (Option<ItemId>, Option<ItemId>) {
     let Some(item) = command.and_then(|c| stands_there(view, c)) else { return (None, None) };
-    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum();
+    // a piece of gear of one's own counts like a tool in the bag
+    let own = |i| u32::from(view.pieces.iter().any(|p| p.item == i));
+    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum::<u32>() + own(i);
     let by = view.content.by_hand(item, in_bag);
     (Some(by.item), by.lacks)
 }

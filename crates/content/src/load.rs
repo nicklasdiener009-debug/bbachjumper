@@ -5,6 +5,8 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+mod works;
+
 const TICKS_PER_MINUTE: u32 = 1200;
 /// Splitters and mergers are cubes of this size unless the data says otherwise.
 const JUNCTION_MM: i32 = 2000;
@@ -485,7 +487,7 @@ fn entries(files: &BTreeMap<String, Vec<u8>>, kind: &str) -> Result<Vec<(String,
     Ok(all.into_iter().collect())
 }
 
-const KINDS: [&str; 20] = [
+const KINDS: [&str; 25] = [
     "items",
     "recipes",
     "machines",
@@ -506,6 +508,11 @@ const KINDS: [&str; 20] = [
     "treatments",
     "guilds",
     "calls",
+    "traits",
+    "patterns",
+    "components",
+    "reactions",
+    "habits",
 ];
 
 /// The percentages of a trade, a meal or a drink, which must give something and take something, or of a skill,
@@ -1371,6 +1378,9 @@ impl Content {
         }
         guilds.sort_by_key(|g| g.guild);
 
+        let gear = ["traits", "patterns", "components", "reactions", "habits"].map(&mut each);
+        let gear = works::read(n, gear)?;
+
         let mut balance = BTreeMap::new();
         for (id, mut e) in each("balance") {
             let (value, low, high): (i64, i64, i64) = (e.need("value")?, e.need("min")?, e.need("max")?);
@@ -1391,7 +1401,7 @@ impl Content {
         }
 
         let hash = hash32(&hashed);
-        Ok(Self {
+        let content = Self {
             items,
             recipes,
             machines,
@@ -1410,10 +1420,13 @@ impl Content {
             skills,
             treatments,
             guilds,
+            gear,
             titles,
             balance,
             hash,
-        })
+        };
+        works::fair(&content)?;
+        Ok(content)
     }
 }
 

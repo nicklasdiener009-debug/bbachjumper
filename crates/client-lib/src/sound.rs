@@ -648,8 +648,8 @@ impl Listening {
         self.beds(client);
         self.noises(client);
         self.alive(client, now.menu);
-        // The same for every player, from the tick alone.
-        let sky = ff_weather::at(0, tick);
+        // The same for every player.
+        let sky = crate::weather::turned(client).at(0, tick);
         let share = |n: i32| n as f32 / ff_weather::ALL as f32;
         let or_sky = |told: f32, sky: i32| if told < 0.0 { share(sky) } else { told };
         let wind = or_sky(now.wind, sky.wind);
