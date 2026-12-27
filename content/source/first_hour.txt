@@ -52,6 +52,7 @@ tin_lead_and_bronze | 1 | make bronze_bar 10
 tin_lead_and_bronze | 2 | make lead_sheet 10, make roof_tile 10
 glass_and_paper | 1 | make potash 10
 glass_and_paper | 2 | make glass_pane 5, make paper 5
+the_weathering_yard | 1 | build weathering_yard 1
 herbs_and_clean_cloth | 1 | make boiled_bandage 5
 herbs_and_clean_cloth | 2 | make herbal_salve 3
 the_kitchen_garden | 1 | make seed_tray 6, make pea 6

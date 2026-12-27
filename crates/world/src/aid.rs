@@ -153,8 +153,8 @@ impl World {
 
     /// What the country gives a machine of this kind that stands here, in percent.
     fn good_ground(&self, id: MachineId, at: Pos) -> u64 {
-        let country = self.map.land().country_of(at.x, at.z).and_then(|r| self.map.regions().get(r));
-        let region = country.and_then(|name| self.content.regions.iter().find(|r| r.id == *name));
+        let country = self.map.country(at.x, at.z);
+        let region = self.content.regions.iter().find(|r| Some(r.id.as_str()) == country);
         region.filter(|r| r.favours.contains(&id)).map_or(0, |r| r.speed_pct.into())
     }
 

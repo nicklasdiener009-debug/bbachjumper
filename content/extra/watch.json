@@ -59,6 +59,11 @@
   "ore_washer": [
    "spin"
   ],
+  "weathering_yard": [
+   "dip",
+   "cut",
+   "stir"
+  ],
   "rendering_vat": [
    "stir"
   ],
@@ -1684,6 +1689,146 @@
    "out": [
     "paper",
     "dirty_water"
+   ]
+  },
+  "bog_oak": {
+   "machines": [
+    "weathering_yard"
+   ],
+   "motion": "dip",
+   "line": "Logs lie sunk in black water and come up dark, heavy and dry at heart.",
+   "in": [
+    "oak_log",
+    "water"
+   ],
+   "out": [
+    "bog_oak"
+   ]
+  },
+  "hone_stone": {
+   "machines": [
+    "weathering_yard"
+   ],
+   "motion": "cut",
+   "line": "Water runs over split slabs and the smooth ones are lifted off the rack.",
+   "in": [
+    "limestone",
+    "water"
+   ],
+   "out": [
+    "hone_stone"
+   ]
+  },
+  "fullers_earth": {
+   "machines": [
+    "weathering_yard"
+   ],
+   "motion": "stir",
+   "line": "Pale clay slakes in shallow pans and is raked into crumbling heaps.",
+   "in": [
+    "clay",
+    "water"
+   ],
+   "out": [
+    "fullers_earth"
+   ]
+  },
+  "sun_linen": {
+   "machines": [
+    "weathering_yard"
+   ],
+   "motion": "dip",
+   "line": "Long webs of linen lie wet in the sun and turn from grey to white.",
+   "in": [
+    "linen_cloth",
+    "water"
+   ],
+   "out": [
+    "sun_linen"
+   ]
+  },
+  "knee_timber": {
+   "machines": [
+    "weathering_yard"
+   ],
+   "motion": "cut",
+   "line": "Bent trunks are pegged to a frame until they keep their curve.",
+   "in": [
+    "oak_log",
+    "water"
+   ],
+   "out": [
+    "knee_timber"
+   ]
+  },
+  "cold_set_steel": {
+   "machines": [
+    "weathering_yard"
+   ],
+   "motion": "dip",
+   "line": "Bars steam in snow water and come out ringing.",
+   "in": [
+    "steel_bar",
+    "water"
+   ],
+   "out": [
+    "cold_set_steel"
+   ]
+  },
+  "bog_oak_roller": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "cut",
+   "line": "Black wood turns on the lathe and leaves curls like leather.",
+   "in": [
+    "iron_axle",
+    "bog_oak"
+   ],
+   "out": [
+    "belt_roller"
+   ]
+  },
+  "honed_gear": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "cut",
+   "line": "A wet stone glides along the teeth and every edge shines.",
+   "in": [
+    "steel_bar",
+    "hone_stone"
+   ],
+   "out": [
+    "cut_gear"
+   ]
+  },
+  "sun_pulp": {
+   "machines": [
+    "boiling_vat"
+   ],
+   "motion": "stir",
+   "line": "White rags fall apart in the vat almost by themselves.",
+   "in": [
+    "sun_linen",
+    "water"
+   ],
+   "out": [
+    "paper_pulp"
+   ]
+  },
+  "knee_frame": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "Two grown knees meet in a corner and a few pegs hold them.",
+   "in": [
+    "knee_timber",
+    "peg"
+   ],
+   "out": [
+    "timber_frame"
    ]
   },
   "cart_wheel": {
@@ -3561,6 +3706,21 @@
     "wool_cloth"
    ]
   },
+  "earth_fulled_wool": {
+   "machines": [
+    "weaving_shed",
+    "pattern_loom"
+   ],
+   "motion": "weave",
+   "line": "Pale earth is worked into the web on the loom until the weave closes.",
+   "in": [
+    "wool_yarn",
+    "fullers_earth"
+   ],
+   "out": [
+    "wool_cloth"
+   ]
+  },
   "red_cloth": {
    "machines": [
     "boiling_vat"
@@ -3757,6 +3917,19 @@
    "line": "A thin steel strip is wound around a rod, and springs jump off.",
    "in": [
     "steel_bar"
+   ],
+   "out": [
+    "steel_spring"
+   ]
+  },
+  "cold_spring": {
+   "machines": [
+    "shaping_bench"
+   ],
+   "motion": "cut",
+   "line": "Hard wire winds tight round a mandrel and springs back singing.",
+   "in": [
+    "cold_set_steel"
    ],
    "out": [
     "steel_spring"

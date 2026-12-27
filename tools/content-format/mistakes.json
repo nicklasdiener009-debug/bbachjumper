@@ -3,6 +3,7 @@
   {"mistake": "a solid item with a colour", "file": "items/basics.json", "at": [0, "color"], "to": "#3f7fa6", "names": "iron_ore"},
   {"mistake": "a duration between two ticks", "file": "recipes/basics.json", "at": [0, "duration_ms"], "to": 6010, "names": "charcoal"},
   {"mistake": "a recipe without time", "file": "recipes/basics.json", "at": [0, "duration_ms"], "to": 0, "names": "charcoal"},
+  {"mistake": "a recipe of a country that does not exist", "file": "recipes/basics.json", "at": [0, "region"], "to": "moon", "names": "charcoal"},
   {"mistake": "a field nobody knows", "file": "recipes/basics.json", "at": [0, "colour"], "to": "red", "names": "colour"},
   {"mistake": "a product that doesn't exist", "file": "recipes/basics.json", "at": [0, "inputs", 0, "item"], "to": "logg", "names": "logg"},
   {"mistake": "a product named twice", "file": "recipes/basics.json", "at": [0, "inputs"], "to": [{"item": "log", "amount": 1}, {"item": "log", "amount": 1}], "names": "log"},

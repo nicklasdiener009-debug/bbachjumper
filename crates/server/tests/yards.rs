@@ -40,6 +40,8 @@ fn two_yards_at_the_river(vehicle: &str, yard: &str, north: i32) -> (Stage, [Ent
         ticks: 5,
         by_hand: false,
         hand_at: None,
+        region: None,
+        from_mm: None,
         power_w: None,
     };
     content.unlocks[0].recipes.push(RecipeId(content.recipes.len() as u16));

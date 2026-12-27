@@ -585,7 +585,30 @@ Glass and paper both want potash, and there's never quite enough. Decide who goe
 | Paper Pulp | Boiling Vat | 15 Linen Cloth, 450 l Water | 450 l Paper Pulp |
 | Rag Paper | Boiling Vat | 10 Potash, 400 l Paper Pulp | 60 Rag Paper, 200 l Foul Water |
 
-### 2.9 Herbs and Clean Cloth
+### 2.9 The Weathering Yard
+
+A Weathering Yard needs no force, only the right place. Bog Oak ripens in the Tar Marsh, Hone Stone in the Iron Hills, Fuller's Earth in Stonevale, Sun Linen in Dyers' Meadow, Knee Timber in the Greatwood, and Cold-Set Steel above 200 m. What your land can't make, others can sell you.
+
+1. Build a Weathering Yard and choose a good that ripens where it stands.
+
+- **Costs:** 180 Dressed Stone, 90 Steel Plate, 90 Laid Rope
+- **To pay in 20 minutes:** 1 Shaping Bench, 1 Crucible Furnace, 1 Trip Mill, 1 Draught Kiln (39 kW)
+- **Machine, Weathering Yard:** built from 20 Braced Frame, 40 Dressed Stone, 20 Laid Rope
+
+| Recipe | Machine | Uses a minute | Makes a minute |
+|---|---|---|---|
+| Bog Oak | Weathering Yard | 30 Oak Log, 100 l Water | 24 Bog Oak |
+| Hone Stone | Weathering Yard | 20 Limestone, 100 l Water | 12 Hone Stone |
+| Fuller's Earth | Weathering Yard | 20 Clay, 200 l Water | 16 Fuller's Earth |
+| Sun Linen | Weathering Yard | 12 Linen Cloth, 100 l Water | 12 Sun Linen |
+| Knee Timber | Weathering Yard | 30 Oak Log, 100 l Water | 10 Knee Timber |
+| Cold-Set Steel | Weathering Yard | 12 Steel Bar, 100 l Water | 12 Cold-Set Steel |
+| Bog Oak Roller | Joiner's Bench | 4.286 Iron Axle, 8.571 Bog Oak | 21.43 Belt Roller |
+| Honed Gear | Joiner's Bench | 13.33 Steel Bar, 3.333 Hone Stone | 26.67 Cut Gear |
+| Sun Linen Pulp | Boiling Vat | 12 Sun Linen, 360 l Water | 540 l Paper Pulp |
+| Knee Frame | Joiner's Bench | 10 Knee Timber, 20 Oak Peg | 13.33 Pegged Frame |
+
+### 2.10 Herbs and Clean Cloth
 
 Better treatment starts with clean water, glass and herbs. You make most of that already, so hang a small side line on it.
 
@@ -602,7 +625,7 @@ Better treatment starts with clean water, glass and herbs. You make most of that
 | Glass Jar | Draught Kiln | 30 Glass Batch, 6 Charcoal | 24 Glass Jar |
 | Herbal Salve | Joiner's Bench | 18 Herb Paste, 12 Glass Jar | 12 Herbal Salve |
 
-### 2.10 The Kitchen Garden
+### 2.11 The Kitchen Garden
 
 A Bedded Field grows what you sow, wherever there's room for it. Chaff from the mill makes compost, and beds with compost bear more and drink half as much.
 
@@ -629,7 +652,7 @@ A Bedded Field grows what you sow, wherever there's room for it. Chaff from the 
 | Hive Honey | Stock Pen | 8 Wild Herbs | 6 Hive Honey |
 | Pond Trout | Stock Pen | 6.429 Spring Peas | 8.571 Pond Trout |
 
-### 2.11 Gears to Choose
+### 2.12 Gears to Choose
 
 Bigger machines have a second slot, for gears. Think about the place. By a river, force is cheap, so go fast. Far from home, go easy on it.
 
@@ -657,7 +680,7 @@ Bigger machines have a second slot, for gears. Think about the place. By a river
 - **Part, Strong Yoke** (tool slot): Harness for extra horses at a mine or a farm. More comes out, as long as you bring fodder.
 - **Part, Light Yoke** (tool slot): For places with little force. The mine gives less, but it hardly needs turning.
 
-### 2.12 The Copper Kitchen
+### 2.13 The Copper Kitchen
 
 Every player can have one meal and one drink at work. Tea is for walkers, pasties are for fighters, a harvest bowl helps you tend the wounded.
 
@@ -679,7 +702,7 @@ Every player can have one meal and one drink at work. Tea is for walkers, pastie
 | Sweet Root Bait | Copper Kitchen | 15 Sun Squash, 7.5 Hive Honey | 30 Sweet Root Bait |
 | Run Hare Snares | Stock Pen | 2.5 Sweet Root Bait | 6.25 Raw Meat |
 
-### 2.13 Heavy Frames
+### 2.14 Heavy Frames
 
 These are products made of products made of products. Start at the last machine and work back, one step at a time.
 
@@ -704,7 +727,7 @@ These are products made of products made of products. Start at the last machine 
 | Vault Rib | Joiner's Bench | 12 Dressed Stone, 4 Steel Plate | 4 Vault Rib |
 | Tower Crane | Grand Workshop | 2 Builder's Hoist, 2 Gear Case, 2 Steel-Bound Frame, 6 Iron Chain | 1 Tower Crane |
 
-### 2.14 Fire and Sieve
+### 2.15 Fire and Sieve
 
 Furnaces, vats and engines take parts as well. More slag can be a gift when a hungry machine stands next door.
 
@@ -730,7 +753,7 @@ Furnaces, vats and engines take parts as well. More slag can be a gift when a hu
 - **Part, Choke Plate** (engine or sails slot): Gives an engine less air. It makes less force, and gets more out of each piece of fuel.
 - **Part, Forced Draught** (engine or sails slot): Blows air into an engine. Much more force from one spot, and a much bigger appetite.
 
-### 2.15 Heart of the Works
+### 2.16 Heart of the Works
 
 A Geared Heart makes a machine better. It's also the first thing raiders will look for. If they take it, the machine keeps running, one step weaker.
 

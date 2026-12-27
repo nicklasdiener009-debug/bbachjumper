@@ -72,6 +72,7 @@ A Pumped Heart is built around a Geared Heart, so yesterday's best product is no
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
 | Coiled Spring | Shaping Bench | 15 Steel Bar | 30 Coiled Spring |
+| Cold-Set Spring | Shaping Bench | 12 Cold-Set Steel | 36 Coiled Spring |
 | Bronze Valve | Joiner's Bench | 12.86 Bronze Bar, 8.571 Coiled Spring | 8.571 Bronze Valve |
 | Piston Pump | Grand Workshop | 4 Bronze Valve, 4 Steel Rod Shaft, 4 Tanned Leather, 2 Gear Case | 4 Piston Pump |
 | Pumped Heart | Grand Workshop | 0.75 Geared Heart, 3 Piston Pump, 7.5 Coiled Spring, 1.5 Waxed Canvas | 0.75 Pumped Heart |
@@ -173,6 +174,7 @@ Two lines that look the same, one red and one blue. Build the first one well, th
 | Woad Blue | Boiling Vat | 45 Woad Leaf, 300 l Water | 300 l Woad Blue |
 | Wool Yarn | Shaping Bench | 45 Wool | 60 Wool Yarn |
 | Fulled Wool | Weaving Shed | 45 Wool Yarn, 7.5 Alum Crystal | 22.5 Fulled Wool |
+| Earth-Fulled Wool | Weaving Shed | 36 Wool Yarn, 12 Fuller's Earth | 24 Fulled Wool |
 | Scarlet Cloth | Boiling Vat | 22.5 Fulled Wool, 225 l Madder Red | 22.5 Scarlet Cloth, 75 l Foul Water |
 | Azure Cloth | Boiling Vat | 22.5 Fulled Wool, 225 l Woad Blue | 22.5 Azure Cloth, 75 l Foul Water |
 | Hall Tapestry | Weaving Shed | 10 Scarlet Cloth, 10 Azure Cloth | 5 Hall Tapestry |
