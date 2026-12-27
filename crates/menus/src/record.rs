@@ -3,11 +3,14 @@
 //! sight is counted, and nothing of it is saved.
 
 use crate::kit::{list, num, text_of};
-use serde_json::Value;
+use crate::Door;
+use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// Seconds between two looks.
 pub const PACE: f64 = 5.0;
+/// A look is taken in so many parts, one a picture. In one piece it was felt in a large factory.
+pub const PARTS: u32 = 16;
 /// How many looks are kept: ten minutes.
 pub const KEPT: usize = 120;
 
@@ -20,9 +23,37 @@ pub struct Record {
     machines: BTreeMap<u64, VecDeque<bool>>,
     /// What was earned at the last look; none before the first, so that an old game is quiet.
     earned: Option<BTreeSet<String>>,
+    /// The look under way: the next part, and what the parts before it gave.
+    part: u32,
+    gathered: Option<Value>,
 }
 
 impl Record {
+    /// Asks for one part of a look when one is due. True when it was the last one, and the look is taken in.
+    pub fn look(&mut self, door: &dyn Door, now: f64) -> bool {
+        if self.gathered.is_none() {
+            if now - self.at < PACE {
+                return false;
+            }
+            (self.at, self.part) = (now, 0);
+        }
+        let question = json!({"ask": "factory", "for": "record", "part": self.part, "parts": PARTS});
+        let answer = door.ask(&question);
+        // Only a door that says which part it answered gave no more than that part.
+        let whole = answer["part"].is_null();
+        match &mut self.gathered {
+            None => self.gathered = Some(answer),
+            Some(sum) => add(sum, &answer),
+        }
+        self.part += 1;
+        if !whole && self.part < PARTS {
+            return false;
+        }
+        let gathered = self.gathered.take().unwrap_or_default();
+        self.take(&gathered);
+        true
+    }
+
     /// Takes in one look: the answer to `{"ask":"factory"}`.
     pub fn take(&mut self, factory: &Value) {
         if factory["each"].is_null() {
@@ -69,10 +100,44 @@ impl Record {
     }
 }
 
+/// Puts one part of a look to the parts before it.
+fn add(sum: &mut Value, part: &Value) {
+    if let (Some(all), Some(more)) = (sum["each"].as_array_mut(), part["each"].as_array()) {
+        all.extend(more.iter().cloned());
+    }
+    for force in ["force_used_kw", "force_given_kw"] {
+        sum[force] = json!(num(&sum[force]) + num(&part[force]));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    struct InParts;
+
+    impl Door for InParts {
+        fn ask(&self, question: &Value) -> Value {
+            let part = question["part"].as_u64().unwrap();
+            json!({"part": part, "each": [[part, true]], "force_used_kw": 1.0, "force_given_kw": 2.0})
+        }
+
+        fn send(&mut self, _: &Value) -> Value {
+            Value::Null
+        }
+    }
+
+    #[test]
+    fn a_look_taken_in_parts_counts_like_one() {
+        let mut record = Record::default();
+        let pictures: Vec<bool> = (0..PARTS).map(|_| record.look(&InParts, PACE)).collect();
+        assert_eq!(pictures.iter().filter(|done| **done).count(), 1);
+        assert_eq!(pictures.last(), Some(&true));
+        assert_eq!(record.force.back(), Some(&(PARTS as f32, 2.0 * PARTS as f32)));
+        assert_eq!(record.uptime((0..u64::from(PARTS)).collect::<Vec<_>>()), Some(100));
+        assert!(!record.look(&InParts, PACE + 0.1), "the next one is due later");
+    }
 
     #[test]
     fn an_award_is_told_once_and_not_for_an_old_game() {
