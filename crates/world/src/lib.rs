@@ -43,6 +43,7 @@ mod guards;
 mod guests;
 mod guilds;
 mod hounds;
+mod hour;
 mod keepsakes;
 mod lessons;
 mod market;
@@ -97,6 +98,7 @@ pub use finds::{Find, Finds};
 pub use gear::Piece;
 pub use guards::Kind as GuardKind;
 pub use guests::{Guest, Guests};
+pub use hour::Hour;
 pub use market::{MarketGood, MarketView};
 pub use noise::{Noisy, MOST_HEARD};
 pub use parcels::Parcel;
@@ -182,6 +184,7 @@ pub struct World {
     apprentices: apprentice::Apprentices,
     fires: fires::Fires,
     flocks: flocks::Flocks,
+    hour: hour::Hour,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
@@ -314,6 +317,7 @@ impl World {
             apprentices: Default::default(),
             fires: Default::default(),
             flocks: Default::default(),
+            hour: Default::default(),
             balance: BTreeMap::new(),
             left: BTreeMap::new(),
             events: vec![],

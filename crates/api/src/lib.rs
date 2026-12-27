@@ -149,6 +149,7 @@ mod tests {
             (PlayerCommand::Mine { deposit: DepositId(4) }, &[9, 4]),
             (PlayerCommand::Quench { fire: EntityId(5) }, &[85, 5]),
             (PlayerCommand::Coax { animal: 300 }, &[111, 172, 2]),
+            (PlayerCommand::TurnHour { storm: true }, &[112, 1]),
             (PlayerCommand::Sluice { dam: EntityId(5), held: 75 }, &[95, 5, 75]),
             (PlayerCommand::PickUpFind { at: Pos::new(1, -1, 2) }, &[109, 2, 1, 4]),
             (PlayerCommand::Raise { outline: EntityId(5) }, &[88, 5]),
@@ -287,7 +288,7 @@ mod tests {
         golden(cases);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 98), (100, 109), (111, 111)],
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 98), (100, 109), (111, 112)],
         );
         golden(vec![
             (
@@ -521,8 +522,9 @@ mod tests {
             (Event::CallBegan { kind: 1, pos: Pos::new(1, -1, 2) }, &[81, 1, 2, 1, 4]),
             (Event::CallAnswered { kind: 1, team: TeamId(3) }, &[82, 1, 3]),
             (Event::CallOver { kind: 1 }, &[83, 1]),
+            (Event::HourTurned { by: TeamId(3), storm: true, seconds: 120 }, &[133, 3, 1, 120]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 117), (119, 124), (126, 132)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 117), (119, 124), (126, 133)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);

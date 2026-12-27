@@ -168,6 +168,10 @@ pub enum Use {
     Lead,
     /// Offer fodder to a wild horse: it is the team's.
     Tame,
+    /// Call an early night at the great clock; the key that raises calls a storm.
+    TurnHour,
+    /// The same, while the clock still rests.
+    HourRests,
 }
 
 /// What a click would do.
@@ -405,6 +409,7 @@ impl Client {
                     | PlayerCommand::Repair { .. }
                     | PlayerCommand::Quench { .. }
                     | PlayerCommand::Coax { .. }
+                    | PlayerCommand::TurnHour { .. }
                     | PlayerCommand::Release { .. }
                     | PlayerCommand::PlacePart { .. }
                     | PlayerCommand::DigCellar { .. }
@@ -435,6 +440,11 @@ impl Client {
                 }
                 Err(why) => shown.felt.push(Felt::Refuses(Some(why))),
             }
+        }
+        // And calls the storm at the great clock.
+        if would == Use::TurnHour && empty && fingers.pressed & key::RAISE != 0 {
+            self.send(PlayerCommand::TurnHour { storm: true });
+            shown.felt.push(Felt::Ticks);
         }
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
         let gathers = gathered(&self.view, command.as_ref().filter(|_| would == Use::Gather));
@@ -862,6 +872,12 @@ fn used(
         return found;
     }
     let hit = look.hit.and_then(|h| h.entity);
+    if hit.is_none() && view.at_great_clock(eye, direction) {
+        return match view.hour.rests {
+            true => (Use::HourRests, None),
+            false => (Use::TurnHour, Some(PlayerCommand::TurnHour { storm: false })),
+        };
+    }
     // An own cart, unless something stands before it. Around one in a yard is only the yard.
     let yard = |hit| view.routes.values().flatten().any(|s| s.yard == hit);
     if let Some(entity) = cart_at(view, eye, direction, true).filter(|_| hit.is_none_or(yard)) {

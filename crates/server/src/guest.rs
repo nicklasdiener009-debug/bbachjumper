@@ -15,13 +15,14 @@ use ff_content::{ItemId, MachineId};
 use ff_players::Player;
 use ff_protocol::{
     Answer, Answered, ApprenticeSeen, Body, BodyNews, BurntSeen, CallSeen, CartSeen, ClockNews, DamSeen, DamTouch,
-    DealSeen, Delivery, DriftSeen, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood,
-    MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen, OrderNews,
-    OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, RaidTaker, Ride,
-    RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TallSeen, TeamNews, TeamShare, VillageGood,
-    VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM, MOST_APPRENTICES, MOST_BUILT_SQUARES,
-    MOST_BURNT, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_MAKERS,
-    MOST_NOISES, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TOUCHES, MOST_WHEELS, MOST_WOUND,
+    DealSeen, Delivery, DriftSeen, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, HourSeen, LessonNews, MarkSeen,
+    MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen,
+    OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight,
+    RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TallSeen, TeamNews, TeamShare,
+    VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM, MOST_APPRENTICES,
+    MOST_BUILT_SQUARES, MOST_BURNT, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME,
+    MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TOUCHES, MOST_WHEELS,
+    MOST_WOUND,
 };
 use ff_world::{ApprenticeView, Spider, Touch, World};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -250,6 +251,7 @@ pub struct Guest {
     empty_chests: Vec<Pos>,
     fallen: FallenTold,
     burnt: BurntTold,
+    hour: HourSeen,
     /// The wall stores of the team and its last raid hour, as last told.
     wall_stores: Vec<WallStoreSeen>,
     raid_report: Option<RaidReport>,
@@ -697,6 +699,7 @@ impl Guest {
             empty_chests: Vec::new(),
             fallen: FallenTold::default(),
             burnt: BurntTold::default(),
+            hour: HourSeen::default(),
             wall_stores: Vec::new(),
             hidden: Hidden::default(),
             spider: None,
@@ -985,6 +988,22 @@ impl Guest {
         }
         out.extend(self.fallen.news(world, me.pos));
         out.extend(self.burnt.news(world, me.pos));
+        // Who leads changes with a delivery only; a turn is told two minutes ahead.
+        if world.step().is_multiple_of(STEPS_PER_SECOND) {
+            let ff_world::Hour { turned: t, free } = *world.hour();
+            let leads = world.leader() == Some(self.team);
+            let hour = HourSeen {
+                ahead: t.ahead,
+                run: t.run,
+                from: t.from,
+                storm: t.storm,
+                leads,
+                rests: world.tick() < free,
+            };
+            if std::mem::replace(&mut self.hour, hour) != hour {
+                out.push(ServerMessage::Hour { hour });
+            }
+        }
         let round = round_news(game, self.player);
         if round != self.round_told {
             out.extend(round.clone());

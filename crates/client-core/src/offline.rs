@@ -273,6 +273,7 @@ impl Offline {
             | PlayerCommand::Repair { .. }
             | PlayerCommand::Quench { .. }
             | PlayerCommand::Coax { .. }
+            | PlayerCommand::TurnHour { .. }
             | PlayerCommand::Release { .. }
             | PlayerCommand::Sluice { .. }
             | PlayerCommand::Teach { .. }

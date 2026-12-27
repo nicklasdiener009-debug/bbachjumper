@@ -178,7 +178,7 @@ impl World {
         }
         let second = self.step.is_multiple_of(STEPS_PER_SECOND);
         let look = self.step.is_multiple_of(LOOK);
-        let night = ff_weather::night(self.tick()) as u64 >= self.number("stray_dark_permille", 900);
+        let night = self.darkness() as u64 >= self.number("stray_dark_permille", 900);
         if self.beasts.all.is_empty() && !look {
             return;
         }

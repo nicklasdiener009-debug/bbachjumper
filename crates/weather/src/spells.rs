@@ -112,13 +112,13 @@ pub(crate) fn morning_mist(seed: u64, day: u32, clock: i32) -> i32 {
 }
 
 /// Follows the rain of the last minutes. What was before them no longer matters, because it dries in less.
-pub(crate) fn wet(seed: u64, tick: u64) -> i32 {
+pub(crate) fn wet(seed: u64, tick: u64, turned: &crate::Turned) -> i32 {
     const STEP: u64 = 10 * TICKS_PER_SECOND;
     const STEPS: u64 = 48;
     const WETTER: i32 = 160;
     const DRIER: i32 = 28;
     let follow = |is: i32, step: u64| {
-        let to = (at(seed, step * STEP).rain * 2).min(ALL);
+        let to = (turned.stormy(step * STEP, at(seed, step * STEP)).rain * 2).min(ALL);
         if to > is {
             (is + WETTER).min(to)
         } else {

@@ -419,6 +419,11 @@ impl Client {
         &self.view.rockfalls
     }
 
+    /// How the hour of the world was turned.
+    pub fn hour(&self) -> &ff_protocol::HourSeen {
+        &self.view.hour
+    }
+
     /// Grass near by that burns or is burnt: squares of 8 m, by their number east and north, and the tick at which
     /// each goes out or went out.
     pub fn burnt(&self) -> &BTreeMap<(i32, i32), u64> {

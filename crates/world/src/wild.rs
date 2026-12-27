@@ -252,7 +252,7 @@ impl World {
         }
         let step = self.step;
         let places: Vec<(i32, i32)> = people.iter().map(|(p, ..)| (p.x, p.z)).collect();
-        let dark = ff_weather::night(self.tick()) as u64;
+        let dark = self.darkness() as u64;
         let wary_pct = |kind: u8| {
             let pct = self.wild.rules().kinds[usize::from(kind)].map_or(100, |k| k.wary_pct);
             // Birds sleep at night, and notice only who is among them.
@@ -323,7 +323,7 @@ impl World {
 
     /// In autumn, at dawn and at dusk, a stag of the great wood gives way to nobody.
     pub(crate) fn is_rut(&self) -> bool {
-        self.content.season(self.tick()) == Season::Autumn && (1..1000).contains(&ff_weather::night(self.tick()))
+        self.content.season(self.tick()) == Season::Autumn && (1..1000).contains(&self.darkness())
     }
 
     fn tracking(&self, player: PlayerId) -> bool {

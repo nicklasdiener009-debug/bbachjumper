@@ -115,6 +115,8 @@
 	"news.flock_follows": "The flock follows you. Lead it to a Stock Pen of yours for its wool, and stay near it.",
 	"news.flock_led_off": "Somebody leads the flock off with fodder. Offer it some yourself and it follows you.",
 	"news.horse_tamed": "The wild horse is yours. It is better than a bought one in one thing.",
+	"news.hour_night": "The great clock is turned: night comes early for everybody, in {n} seconds.",
+	"news.hour_storm": "The great clock is turned: a storm breaks over everybody, in {n} seconds.",
 	"news.grass_fire": "The dry grass is on fire! Get to a road, water or bare ground.",
 	"news.tree_soon": "A tree is about to fall. Get out from under it!",
 	"news.flood_soon": "In a minute the water comes up in the deepest level. Get out in time.",

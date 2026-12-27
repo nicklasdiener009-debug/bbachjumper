@@ -142,11 +142,13 @@ const APPRENTICES: u32 = 63;
 const FIRES: u32 = 73;
 /// Sheep that follow somebody. Only there when some do.
 const FLOCKS: u32 = 74;
+/// How the great clock was turned. Only there once it was.
+const HOUR: u32 = 75;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 62] = [
+const LAYOUTS: [(u32, u16); 63] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -209,6 +211,7 @@ const LAYOUTS: [(u32, u16); 62] = [
     (WOUNDS, 1),
     (FIRES, 1),
     (FLOCKS, 1),
+    (HOUR, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -317,6 +320,7 @@ impl World {
             !self.fights.wounds.is_empty(),
             !self.fires.is_empty(),
             !self.flocks.is_empty(),
+            self.hour != Default::default(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -403,6 +407,7 @@ impl World {
             APPRENTICES => self.apprentices.put(out),
             FIRES => self.fires.squares().put(out),
             FLOCKS => self.flocks.write(out),
+            HOUR => self.hour.put(out),
             WAKING => self.waking.put(out),
             DEALS => self.deals.put(out),
             _ => self.factory.write_site(SiteId(site), out),
@@ -474,6 +479,7 @@ impl World {
         let apprentices = parts.remove(&(APPRENTICES, 0));
         let fires = parts.remove(&(FIRES, 0));
         let flocks = parts.remove(&(FLOCKS, 0));
+        let hour = parts.remove(&(HOUR, 0));
         let waking = parts.remove(&(WAKING, 0));
         let deals = parts.remove(&(DEALS, 0));
         let mut part =
@@ -718,6 +724,12 @@ impl World {
             world.apprentices = read("apprentices", bytes, names, Wire::get)?;
             if world.apprentices.is_empty() || !world.apprentices_fit() {
                 return Err("apprentices: not possible".into());
+            }
+        }
+        if let Some(bytes) = hour {
+            world.hour = read("hour", bytes, None, Wire::get)?;
+            if !world.hour_fits(step) {
+                return Err("hour: not possible".into());
             }
         }
         if let Some(bytes) = flocks {

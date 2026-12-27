@@ -1502,7 +1502,7 @@ impl FfClient {
                 | Event::SpellBroken { .. } => return,
                 // Heard, and seen by `Client::fallen` and `Client::rockfalls`.
                 Event::Noticed { .. } | Event::Felled { .. } | Event::Falls { .. } | Event::GrassFire { .. } => return,
-                Event::Coaxed { .. } => return,
+                Event::Coaxed { .. } | Event::HourTurned { .. } => return,
                 Event::Danger { level, hunted } => (new.what, new.amount, new.item) = (87, level.into(), hunted.into()),
                 // The screens show it.
                 Event::BroughtHome { .. }

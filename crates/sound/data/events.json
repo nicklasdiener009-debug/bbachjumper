@@ -148,6 +148,7 @@
     "Felled": ["tree_falls", "rock_breaks"],
     "Falls": ["tree_creaks", "tree_falls", "pebbles", "rocks_come"],
     "GrassFire": ["grass_takes_fire"],
+    "HourTurned": "round_bell",
     "Coaxed": {"silent": "the animals are heard themselves, and what it brings is told"}
   },
   "PlayerCommand": {
@@ -323,6 +324,7 @@
   },
   "ServerMessage": {
     "Voice": {"silent": "It is heard itself."},
+    "Hour": {"silent": "the bell is Event.HourTurned, and the sky is heard by itself"},
     "Burnt": {"silent": "the fire is heard where it burns, and its start is Event.GrassFire"},
     "Gear": {"silent": "only says what was chosen"},
     "Pieces": {"silent": "what a player owns; shown on the gear screen"},
