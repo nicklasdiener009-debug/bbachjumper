@@ -114,6 +114,59 @@ static int Leaps(const Frame& F, bool bFilm)
 	return 0;
 }
 
+/// The goose stands, rises, flies ten metres a second over land that falls away, comes down and stands again.
+int Flies(const Frame& F, bool bFilm)
+{
+	Beast B(F, Kind::WildGoose, 5);
+	std::vector<Place> Before;
+	float Spins = 0, High = 0, Low = 9, Out = 0, Way = 0;
+	const auto Land = [](double, double) { return 0.f; };
+	for (int P = 0; P < 8 * 60; ++P)
+	{
+		const float Clock = float(P) / 60, Up = std::clamp(std::min(Clock - 1, 6 - Clock) * 2, 0.f, 3.f);
+		Seen S;
+		S.Seconds = 1 / 60.f;
+		S.bFlies = Up > 0.05f;
+		Way += Up > 0 ? 10 / 60.f : 0.f;
+		S.Z = Way;
+		S.Y = Up;
+		B.Step(S, S.bFlies ? Ground() : Ground(Land));
+		const auto At = [&](Trunk T) { return B.Now[size_t(F.Is[T])].P; };
+		if (P > 0)
+		{
+			for (size_t K = 1; K < B.Now.size(); ++K)
+			{
+				const size_t Of = size_t(F.Bones[K].Parent);
+				Spins = std::max(Spins, ((B.Now[Of].R.Back() * B.Now[K].R) * (Before[Of].R.Back() * Before[K].R).Back()).Turned().Length() / S.Seconds);
+				if (!(std::abs(B.Now[K].P.Z - At(Body).Z) < 1)) { std::fprintf(stderr, "%s stays behind\n", F.Bones[K].Name.c_str()); return 1; }
+			}
+		}
+		Before = B.Now;
+		if (Clock > 3 && Clock < 5)
+		{
+			High = std::max(High, At(TipL).Y - At(WingL).Y);
+			Low = std::min(Low, At(TipL).Y - At(WingL).Y);
+			Out = std::max(Out, At(TipL).X - At(TipR).X);
+			if (B.Spread < 1 || At(Head).Z - At(Body).Z < 0.4f || At(Head).Y - At(Body).Y > 0.2f) { std::fprintf(stderr, "it doesn't stretch out\n"); return 1; }
+			for (const auto& Leg : F.Leg)
+			{
+				if (Leg[0] >= 0 && B.Now[size_t(Leg[3])].P.Z > At(Body).Z) { std::fprintf(stderr, "its legs hang\n"); return 1; }
+			}
+		}
+		if (bFilm && P % 4 == 0)
+		{
+			for (const Place& O : B.Now) { std::printf("%.4f %.4f %.4f %.4f %.4f %.4f %.4f ", O.R.X, O.R.Y, O.R.Z, O.R.W, O.P.X, O.P.Y, O.P.Z); }
+			std::printf("%.4f\n", B.Spread);
+		}
+	}
+	if (Spins > 90 || High < 0.1f || Low > -0.1f || Out < 0.7f || B.Spread > 0 || B.Slipped > 0.02f * F.Hip)
+	{
+		std::fprintf(stderr, "joints %.1f a second, wings %.2f to %.2f, %.2f across, %.2f left open, feet off by %.3f\n", double(Spins), double(Low), double(High), double(Out), double(B.Spread), double(B.Slipped));
+		return 1;
+	}
+	return 0;
+}
+
 int main(int Count, char** Args)
 {
 	std::ifstream File(Args[1]);
@@ -128,6 +181,7 @@ int main(int Count, char** Args)
 		if (Name != Names[I] || !Frames[I].Read(Bones)) { std::fprintf(stderr, "%s: no skeleton of ours\n", Name.c_str()); return 2; }
 	}
 	if (Count > 2 && !std::strcmp(Args[2], "leaps")) { return Leaps(Frames[int(Kind::Wolf)], Count > 3); }
+	if (Count > 2 && !std::strcmp(Args[2], "flies")) { return Flies(Frames[int(Kind::WildGoose)], Count > 3); }
 	if (Count > 2 && !std::strcmp(Args[2], "rest"))
 	{
 		if (Count < 4) { std::printf("["); }

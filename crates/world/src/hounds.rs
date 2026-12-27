@@ -124,7 +124,7 @@ impl World {
         let still = self.step < h.holds || h.goal == (h.x, h.z);
         let far = if still { 0 } else { runs * self.hound_pace() as i64 / STEPS_PER_SECOND as i64 };
         let (x, z) = ahead((h.x, h.z), h.heading, far);
-        Some(Seen { id, kind: HOUND, x, z, fleeing: h.prey.is_none() })
+        Some(Seen { id, kind: HOUND, x, z, fleeing: h.prey.is_none(), up: 0 })
     }
 
     fn hound_pace(&self) -> u64 {

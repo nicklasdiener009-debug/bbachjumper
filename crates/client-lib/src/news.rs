@@ -241,6 +241,9 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::Noticed { by, who, .. } if Some(*who) == client.player() && *by == PlayerId(BEASTS + 1) => {
             json!({"what": "boar"})
         }
+        Event::Noticed { by, who, .. } if Some(*who) == client.player() && *by == PlayerId(BEASTS + 7) => {
+            json!({"what": "stag"})
+        }
         Event::Noticed { by, who, .. } if Some(*who) == client.player() && *by == PlayerId(BEASTS + 4) => {
             json!({"what": "hounds"})
         }

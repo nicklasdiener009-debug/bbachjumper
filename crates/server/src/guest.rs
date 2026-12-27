@@ -1109,7 +1109,7 @@ impl Guest {
         let seen = |a: &ff_animals::wild::Seen| {
             // It looks where it is going; standing still it looks north.
             let next = world.game(a.id, step + u64::from(a.id % 3) + 6).unwrap_or(*a);
-            let pos = Pos::new(a.x, map.height(a.x, a.z), a.z);
+            let pos = Pos::new(a.x, map.height(a.x, a.z) + a.up, a.z);
             GameSeen { id: a.id, kind: a.kind, pos, heading: heading(next.x - a.x, next.z - a.z), fleeing: a.fleeing }
         };
         near.iter().map(seen).collect()

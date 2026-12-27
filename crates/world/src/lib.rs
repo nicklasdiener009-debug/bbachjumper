@@ -112,7 +112,11 @@ use ff_building::Building;
 use ff_content::{Content, ItemId, RecipeId, UnlockId};
 use ff_factory::Factory;
 use ff_players::{Done, Player, Players};
+#[cfg(not(feature = "campaign-test"))]
 use ff_progress::Progress;
+/// The whole-game test plans its way round the clocks with them.
+#[cfg(feature = "campaign-test")]
+pub use ff_progress::{Goal, Progress};
 use ff_terrain::Map;
 pub use marks::{Mark, TeamMarks};
 pub use orders::OrderView;

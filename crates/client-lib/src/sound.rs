@@ -1054,9 +1054,10 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 Event::PartDropped { pos } => {
                     return Some(("Event.PartDropped".into(), 0, Some(metres(&pos))));
                 }
-                // A boar as it turns to charge, a wolf as it comes. Hounds bark for as long as they are out.
-                Event::Noticed { by, pos, .. } if by.0 == ff_api::BEASTS + 1 || by.0 == ff_api::BEASTS + 3 => {
-                    let which = if by.0 == ff_api::BEASTS + 1 { 1 } else { 2 };
+                // A boar as it turns to charge, a wolf as it comes, geese that rise, a stag that roars. Hounds bark for as
+                // long as they are out.
+                Event::Noticed { by, pos, .. } if matches!(by.0.wrapping_sub(ff_api::BEASTS), 1 | 3 | 5 | 7) => {
+                    let which = (by.0 - ff_api::BEASTS).div_ceil(2) as usize;
                     return Some(("Event.Noticed".into(), which, Some(metres(&pos))));
                 }
                 Event::Noticed { by, .. } if by.0 >= ff_api::BEASTS && by.0 < ff_api::BEASTS + 256 => return None,
