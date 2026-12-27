@@ -35,6 +35,20 @@ mod raw {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
+    pub struct Favours {
+        pub machines: Vec<String>,
+        pub speed_pct: u32,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct High {
+        pub from_m: i32,
+        pub speed_pct: u32,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
     pub struct Neighbours {
         pub kinds: Vec<String>,
         pub speed_pct: u32,
@@ -621,8 +635,13 @@ impl Content {
                     Some(name) => Some(MachineId(n.find(&e.at, "machines", &name)?)),
                     None => None,
                 },
+                region: e.maybe::<String>("region")?.map(|id| n.find(&e.at, "regions", &id)).transpose()?,
+                from_mm: e.maybe::<u16>("from_m")?.map(|m| i32::from(m) * 1000),
                 power_w: e.maybe("power_w")?,
             };
+            if recipe.by_hand && (recipe.region.is_some() || recipe.from_mm.is_some()) {
+                return e.wrong("region, from_m: not for hands");
+            }
             if recipe.inputs.is_empty() || recipe.outputs.is_empty() || recipe.machines.is_empty() {
                 return e.wrong("needs machines, inputs and outputs");
             }
@@ -775,6 +794,13 @@ impl Content {
                         Some(Neighbours { kinds, speed_pct: b.speed_pct, most: b.most, reach_mm: b.reach_cm * 10 })
                     }
                 },
+                high: match e.maybe::<raw::High>("high")? {
+                    None => None,
+                    Some(h) if (1..=2000).contains(&h.from_m) && (1..=50).contains(&h.speed_pct) => {
+                        Some(High { from_mm: h.from_m * 1000, speed_pct: h.speed_pct })
+                    }
+                    Some(_) => return e.wrong("high: from_m to 2000, speed_pct 1 to 50"),
+                },
                 speed_curve,
                 slots: e.or("slots")?,
                 tank_l: e.or("tank_l")?,
@@ -788,6 +814,7 @@ impl Content {
                     .transpose()?,
                 pattern: e.or("pattern")?,
                 farm: e.or("farm")?,
+                loudness: e.or("loudness")?,
                 tiers,
             };
             if machine.ports.len() > 255 {
@@ -796,6 +823,9 @@ impl Content {
             complete(&machine, &e)?;
             if (machine.warms.is_some() || machine.neighbours.is_some()) && machine.kind != MachineKind::Crafter {
                 return e.wrong("warms, neighbours: only for a crafter");
+            }
+            if machine.high.is_some() && machine.source != Some(Source::Wind) {
+                return e.wrong("high: only for what the wind drives");
             }
             if let Some(gift) = machine.gives_for_worth {
                 let solid = items.get(usize::from(gift.0)).is_some_and(|i| i.form == Form::Solid);
@@ -838,6 +868,9 @@ impl Content {
                 "pipe_cross" => TransportKind::PipeCross,
                 "post" => TransportKind::Post,
                 "skiff" => TransportKind::Skiff,
+                "hound" => TransportKind::Hound,
+                "steam_wagon" => TransportKind::SteamWagon,
+                "airship" => TransportKind::Airship,
                 k => return e.wrong(&format!("kind {k}")),
             };
             let per_min: u32 = e.or("per_min")?;
@@ -868,6 +901,20 @@ impl Content {
                 tank_l: e.or("tank_l")?,
                 slots: e.or("slots")?,
                 priority: e.or("priority")?,
+                fuels: {
+                    #[derive(Deserialize)]
+                    #[serde(deny_unknown_fields)]
+                    struct Burns {
+                        item: String,
+                        duration_ms: u64,
+                    }
+                    let mut fuels = Vec::new();
+                    for f in e.or::<Vec<Burns>>("fuels")? {
+                        let item = ItemId(n.find(&e.at, "items", &f.item)?);
+                        fuels.push(Fuel { item, ticks: ticks(f.duration_ms, &e.at)?, leaves: vec![] });
+                    }
+                    fuels
+                },
                 ports: if own.is_empty() { junction_ports(kind) } else { own },
                 size: match kind {
                     Post => Pos::new(POST_MM, JUNCTION_MM, POST_MM),
@@ -875,6 +922,9 @@ impl Content {
                 },
             };
             let pumps = transport.litres_per_min >= 60 && transport.power_w > 0 && transport.lift_mm > 0;
+            if matches!(kind, TransportKind::SteamWagon | TransportKind::Airship) != !transport.fuels.is_empty() {
+                return e.wrong("fuels belong to a steam_wagon, and it needs them");
+            }
             if kind == TransportKind::Pipe && transport.litres_per_min < 60 {
                 return e.wrong("a pipe needs litres_per_min from 60");
             }
@@ -970,6 +1020,25 @@ impl Content {
             }
             e.skip(&["name", "description"]);
             e.done()?;
+        }
+
+        let mut regions = Vec::new();
+        for (id, mut e) in each("regions") {
+            let favours: Option<raw::Favours> = e.maybe("favours")?;
+            let (kinds, speed_pct) = favours.map_or((vec![], 0), |f| (f.machines, f.speed_pct));
+            if !kinds.is_empty() && !(1..=50).contains(&speed_pct) {
+                return e.wrong("favours: speed_pct is 1 to 50");
+            }
+            let favours = n.all(&e.at, "machines", kinds, MachineId)?;
+            let works = |m: &MachineId| {
+                let kind = machines.get(usize::from(m.0)).map(|m| m.kind);
+                matches!(kind, Some(MachineKind::Crafter | MachineKind::Extractor))
+            };
+            if let Some(other) = favours.iter().find(|m| !works(m)) {
+                let id = &machines[usize::from(other.0)].id;
+                return e.wrong(&format!("favours: only what works by itself, not {id}"));
+            }
+            regions.push(Region { id, favours, speed_pct });
         }
 
         let mut clocks = Vec::new();
@@ -1276,6 +1345,7 @@ impl Content {
             stages,
             unlocks,
             clocks,
+            regions,
             finds,
             calls,
             parts,

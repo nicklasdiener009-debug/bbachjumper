@@ -163,7 +163,7 @@ impl Two {
     fn gather(&mut self, who: usize, kind: &str, item: &str, amount: u32) {
         let from = self.feet(who);
         let resource = self.s.content.find_resource(kind).unwrap();
-        let near = self.s.map.deposits().filter(|(_, d)| d.resource == resource);
+        let near = self.s.map.surface_deposits().filter(|(_, d)| d.resource == resource);
         // Not where the player's own machines stand on it.
         let free = near.map(|(_, d)| d.pos).filter(|p| self.put.values().all(|b| b.distance(*p) > 12_000));
         let at = free.min_by_key(|p| p.distance(from)).unwrap();
@@ -199,7 +199,12 @@ impl Two {
         }
         let recipe = c.find_recipe(&recipe.id).unwrap();
         self.s.act(who, PlayerCommand::CraftByHand { recipe, times: times as u16 });
-        self.s.until(3600, item, |s| s.players[who].has(item) >= amount);
+        // Skilled hands can have enough before the last one is made. That one would wait for its bench, and all
+        // that is made elsewhere after it.
+        self.s.until(3600, item, |s| {
+            let me = s.players[who].client.player().unwrap();
+            s.players[who].has(item) >= amount && s.server().game().world.players().crafting(me).next().is_none()
+        });
         println!("{who}: made {amount} {item}, tick {}", self.s.server().game().world.tick());
     }
 
@@ -413,7 +418,7 @@ impl Two {
     /// The place of this kind in the ground that is nearest to here.
     fn ground(&self, from: Pos, kind: &str) -> Pos {
         let resource = self.s.content.find_resource(kind).unwrap();
-        let near = self.s.map.deposits().filter(|(_, d)| d.resource == resource);
+        let near = self.s.map.surface_deposits().filter(|(_, d)| d.resource == resource);
         near.map(|(_, d)| d.pos).min_by_key(|p| p.distance(from)).unwrap()
     }
 

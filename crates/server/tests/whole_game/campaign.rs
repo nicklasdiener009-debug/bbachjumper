@@ -105,7 +105,7 @@ impl Run {
         let id = c.resources.iter().position(|r| r.item == item).unwrap();
         let (deposit, at) = self
             .map
-            .deposits()
+            .surface_deposits()
             .filter(|(_, d)| usize::from(d.resource.0) == id)
             .map(|(i, d)| (i, d.pos))
             .min_by_key(|(_, p)| p.distance(self.feet()))
@@ -273,7 +273,12 @@ impl Run {
                     .iter()
                     .find(|&&m| team.may_build_machine(m) && self.available(&c.machine(m).unwrap().build_cost))
                 {
+                    let yard = self.yard;
+                    if r.region.is_some() || r.from_mm.is_some() {
+                        self.yard = self.ripening_place(m, id);
+                    }
                     self.workshop(m, Some(id));
+                    self.yard = yard;
                 }
             }
             for (i, m) in c.machines.iter().enumerate() {

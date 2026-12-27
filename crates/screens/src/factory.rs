@@ -143,7 +143,7 @@ impl Screens {
             })
             .collect();
         json!({"machines": all, "working": working, "items": items, "troubles": troubles, "groups": groups,
-            "force_used_kw": force_used, "force_given_kw": force_given, "each": each})
+            "force_used_kw": force_used, "force_given_kw": force_given, "each": each, "noise": self.game.noise})
     }
 }
 

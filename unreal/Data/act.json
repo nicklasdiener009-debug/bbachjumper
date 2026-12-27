@@ -1,5 +1,5 @@
 {
-	"about": "What the player does by itself, to film and to compare: make.py act. `at` and `for` in seconds. `turn` and `up` are degrees over that time, with a soft start and end. `press` and `hold` are keys: place, remove, many, turn, turn_back, grid, back, keep, same, use. `slot` is a number key, from 1. `weapon` draws or puts away; `blow` is strike, thrust, guard or aside, held for `for`; `face` keeps the eyes on the nearest enemy with a weapon. `to_tree` goes to the nearest tree and looks at its trunk. `screen` opens a screen of the menus by its name, and an empty name closes it.",
+	"about": "What the player does by itself, to film and to compare: make.py act. `at` and `for` in seconds. `turn` and `up` are degrees over that time, with a soft start and end. `press` and `hold` are keys: place, remove, many, turn, turn_back, grid, back, keep, same, use. `slot` is a number key, from 1. `weapon` draws or puts away; `blow` is strike, thrust, guard or aside, held for `for`; `face` keeps the eyes on the nearest enemy with a weapon. `to_tree` goes to the nearest tree and looks at its trunk; `to_beast` walks up to the nearest wild animal. `screen` opens a screen of the menus by its name, and an empty name closes it.",
 	"seconds": 24,
 	"do": [
 		{ "at": 0, "for": 3, "turn": 40, "up": -4 },

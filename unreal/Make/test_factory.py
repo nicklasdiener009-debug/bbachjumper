@@ -234,7 +234,8 @@ class StandIns(unittest.TestCase):
         drawn = {*self.pieces, *self.same, "hearth"}
         for folder in ("machines", "structures", "transports"):
             for one in standin.read(self.data, folder):
-                self.assertIn(one["id"], drawn)
+                if one.get("kind") != "hound":  # drawn on its bones
+                    self.assertIn(one["id"], drawn)
         self.assertTrue(set(self.same.values()) | set(self.goods.values()) <= set(self.pieces))
         self.assertEqual((self.goods["iron_bar"], "iron_ore" in self.goods, "water" in self.goods), ("item_any_bar", False, False))
         self.assertNotIn("hearth", self.pieces)
@@ -262,7 +263,7 @@ class StandIns(unittest.TestCase):
 
     def test_horses_and_carts_have_moving_parts(self):
         movers = standin.movers(self.data)
-        self.assertEqual({"riding_horse", "cargo_rope", "cart", "rail_cart", "boat", "skiff"}, set(movers))
+        self.assertEqual({"riding_horse", "cargo_rope", "cart", "rail_cart", "boat", "skiff", "steam_wagon", "airship"}, set(movers))
         for name in ("riding_horse", "cargo_rope", "cart"):
             for level in self.pieces[name][0]:
                 kinds = {int(uv[1]) for m in level.values() for uv in m["uv"][4]}

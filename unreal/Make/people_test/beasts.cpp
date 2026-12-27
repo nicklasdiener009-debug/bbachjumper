@@ -54,7 +54,7 @@ namespace
 			S.Rest = Clock < 1 ? 0.f : Clock < 6 ? 1.f : Clock < 8 ? 0.5f : Clock < 10 ? 1.f : 0.f;
 			S.bAlert = Clock > 6 && Clock < 8;
 			S.LookAt = 0.7f;
-			S.Graze = What == Kind::Dog && Clock > 3 && Clock < 6 ? 0.75f : 0.f; // it sleeps with its head down
+			S.Graze = (What == Kind::Dog || What == Kind::Clockhound) && Clock > 3 && Clock < 6 ? 0.75f : 0.f; // it sleeps with its head down
 			B.Step(S, Land);
 			if (bFilm)
 			{
@@ -83,6 +83,37 @@ namespace
 	}
 }
 
+/// A wolf that stops before somebody shows within a third of a second that it will bite: body and head go down, all four
+/// feet stay where they stand, and it gets up again.
+static int Leaps(const Frame& F, bool bFilm)
+{
+	Beast B(F, Kind::Wolf, 5);
+	float Stood = 0, Stooped = 0, Slips = 0, Head_ = 0, HeadLow = 0;
+	for (float Clock = 0; Clock < 4; Clock += 1 / 60.f)
+	{
+		Seen S;
+		S.Seconds = 1 / 60.f;
+		S.Growls = Clock > 1 && Clock < 2 ? 1.f : 0.f;
+		B.Step(S, {});
+		const float High = B.Now[size_t(F.Is[Body])].P.Y / F.Hip, Skull = B.Now[size_t(F.Is[Head])].P.Y / F.Hip;
+		if (Clock < 1) { Stood = High; Head_ = Skull; }
+		if (Clock > 1.33f && Stooped == 0) { Stooped = High; HeadLow = Skull; }
+		Slips = std::max(Slips, B.Slipped / F.Hip);
+		if (bFilm && (std::abs(Clock - 0.9f) < 1 / 120.f || std::abs(Clock - 1.35f) < 1 / 120.f || std::abs(Clock - 1.6f) < 1 / 120.f))
+		{
+			for (const Place& O : B.Now) { std::printf("%.4f %.4f %.4f %.4f %.4f %.4f %.4f ", O.R.X, O.R.Y, O.R.Z, O.R.W, O.P.X, O.P.Y, O.P.Z); }
+			std::printf("\n");
+		}
+		if (Clock > 3.9f && std::abs(High - Stood) > 0.03f) { std::fprintf(stderr, "the wolf stays down\n"); return 1; }
+	}
+	if (Stood - Stooped < 0.10f || Head_ - HeadLow < 0.25f || Slips > 0.02f)
+	{
+		std::fprintf(stderr, "the wolf doesn't crouch: body %f lower, head %f, feet off by %f of its height\n", Stood - Stooped, Head_ - HeadLow, Slips);
+		return 1;
+	}
+	return 0;
+}
+
 int main(int Count, char** Args)
 {
 	std::ifstream File(Args[1]);
@@ -96,10 +127,11 @@ int main(int Count, char** Args)
 		for (Bone& One : Bones) { File >> One.Name >> One.Parent >> One.At.X >> One.At.Y >> One.At.Z; }
 		if (Name != Names[I] || !Frames[I].Read(Bones)) { std::fprintf(stderr, "%s: no skeleton of ours\n", Name.c_str()); return 2; }
 	}
+	if (Count > 2 && !std::strcmp(Args[2], "leaps")) { return Leaps(Frames[int(Kind::Wolf)], Count > 3); }
 	if (Count > 2 && !std::strcmp(Args[2], "rest"))
 	{
 		if (Count < 4) { std::printf("["); }
-		for (const Kind One : {Kind::Sheep, Kind::Dog, Kind::Goose})
+		for (const Kind One : {Kind::Sheep, Kind::Dog, Kind::Goose, Kind::Clockhound})
 		{
 			if (Count < 4 || !std::strcmp(Args[3], Names[int(One)])) { Rest(Frames[int(One)], One, Count > 3, One == Kind::Sheep); }
 		}

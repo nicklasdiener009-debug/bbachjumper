@@ -195,6 +195,18 @@ typedef struct FfFallen {
  * again. */
 size_t ff_fallen(FfClient *client, FfFallen *list, size_t room);
 
+/* A rock of a rockfall, at the moment that is drawn: its middle, which way it rolls in parts of a turn, 0 north and
+ * 0.25 east, how far it has turned over that way in parts of a turn, how large it is across in metres, and how fast it
+ * goes in metres a second: 0 when it lies. */
+typedef struct FfRock {
+    FfPos at;
+    float heading, roll, size, speed;
+} FfRock;
+
+/* All that roll or lie near the player: puts at most `room` into `list` and returns how many there are. A rock can
+ * change its place in the list from one picture to the next. */
+size_t ff_rocks(FfClient *client, FfRock *list, size_t room);
+
 /* The halls of an expedition that fill with water at the moment that is drawn: puts two opposite corners of each into
  * `at`, both as high as the water stands there now, and returns how many halls it put there. `room` counts corners. */
 size_t ff_floods(FfClient *client, FfPos *at, size_t room);

@@ -199,12 +199,13 @@ def home_land(core):
     """The game's own land, for every game that begins in the main menu. Not in git. Made once, in four minutes; a new one
     is made only when the old file is deleted."""
     source = core / "client/world/maps/world.ffmap"
-    if not source.exists():
+    # The models that stand in place of its boxes are listed beside it; a land from before them is made anew.
+    if not source.exists() or not source.with_suffix(".ffmodels").exists():
         source.parent.mkdir(parents=True, exist_ok=True)
         if subprocess.run([sys.executable, str(core / "world/build_map.py"), str(source)]).returncode:
             print("make.py: no land of the game (world/build_map.py needs numpy and scipy): the menu plays on a small made-up one")
             return
-    for file in (source, source.with_suffix(".ffblocks")):
+    for file in (source, source.with_suffix(".ffblocks"), source.with_suffix(".ffmodels")):
         if file.exists():
             shutil.copyfile(file, HERE / "Data/Made" / file.name)
 

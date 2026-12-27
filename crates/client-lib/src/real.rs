@@ -5,11 +5,11 @@
 //! expeditions. Such a wish is refused, and the server has the last word on all others.
 
 use crate::fallen;
-use crate::glance;
 use crate::host::{Host, Open};
 use crate::raid;
 use crate::shelf::Shelf;
 use crate::village;
+use crate::{glance, signs, spider};
 use ff_api::{Barter, BuildKind, EntityId, Filter, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId, Stack};
 use ff_client_core::carts::{yard_kind, YARDS};
 use ff_client_core::{
@@ -95,11 +95,17 @@ impl Door for Real<'_> {
         if question["ask"] == "invite" {
             return invite(self.client);
         }
+        if question["ask"] == "soft" {
+            return ff_api::Ground::soft(&**self.client.land(), self.client.me().pos).into();
+        }
         if question["ask"] == "glance" {
             return glance::glance(self.client);
         }
         if question["ask"] == "village" {
             return entity(question).map_or(Value::Null, |e| village::answer(self.client, e));
+        }
+        if question["ask"] == "spider" {
+            return spider::spider(self.client);
         }
         if question["ask"] == "season" {
             return season(self.client);
@@ -124,7 +130,11 @@ impl Door for Real<'_> {
         let record = question["for"] == "record";
         match question["ask"].as_str() {
             Some("land") => screens.game.land = land(self.client),
-            Some("map" | "factory") if !record => screens.game.around = around(self.client),
+            Some("map") if !record => screens.game.around = around(self.client),
+            Some("factory") if !record => {
+                screens.game.around = around(self.client);
+                screens.game.noise = factory_noise(self.client);
+            }
             Some("old_machine") => screens.game.old_machine = old_machine(self.client),
             // A lesson points the way to veins and fields.
             Some("lesson") => {
@@ -165,8 +175,20 @@ impl Door for Real<'_> {
         if question["ask"] == "factory" && !record {
             answer["roots"] = glance::roots(self.client);
         }
+        if question["ask"] == "bag" {
+            answer["signs"] = signs::in_bag(self.client);
+        }
+        if question["ask"] == "chest" && !answer.is_null() {
+            answer["signs"] = entity(question)
+                .map_or(Value::Null, |entity| signs::on(self.client, ff_api::SignedOn::Thing { entity }));
+        }
         if question["ask"] == "machine" {
+            if !answer["market"].is_null() {
+                answer["market"]["signs"] = signs::sold(self.client);
+            }
+            answer["wound"] = json!(entity(question).is_some_and(|e| self.client.wound().contains(&e)));
             answer["why"] = entity(question).map_or(Value::Null, |e| glance::why(self.client, e));
+            answer["river"] = entity(question).map_or(Value::Null, |e| glance::river(self.client, e));
             fit_to_this_world(&mut answer, self.client, entity(question));
             if answer["machine"] == GATE {
                 answer["gate"] = gate(self.client);
@@ -470,7 +492,8 @@ fn sights(client: &Client) -> Value {
     items.extend(way_out(client));
     items.extend(raid::signs(client));
     items.extend(rare_signs(client));
-    json!({"eye": eye.map(|v| v / 1000.0), "way": way, "items": items})
+    let heard: Vec<Value> = client.noises().iter().map(|n| json!({"way": n.way, "strength": n.strength})).collect();
+    json!({"eye": eye.map(|v| v / 1000.0), "way": way, "items": items, "noises": heard})
 }
 
 /// The safe pocket of an expedition, the way a bag is told.
@@ -533,7 +556,12 @@ pub(crate) fn link(client: &Client) -> Value {
     };
     let why = client.end().map_or("", why);
     let wait = client.next_try_s().unwrap_or(0.0);
-    json!({"state": state, "before": client.came_in(), "why": why, "text": clean(text, LONGEST_TEXT), "wait_s": wait})
+    let mut link = json!({"state": state, "before": client.came_in(), "why": why, "text": clean(text, LONGEST_TEXT), "wait_s": wait});
+    // Only while coming in: a world that is silent for a moment has no steps.
+    if *client.state() == State::Connecting {
+        link["step"] = json!(client.coming_in() + 1);
+    }
+    link
 }
 
 /// By the words of `link.why.*` in the menus. "": the server's own words say more.
@@ -572,7 +600,9 @@ pub(crate) fn screens(language: &str) -> Result<Screens, String> {
 /// What never moves on the map.
 fn land(client: &Client) -> map::Land {
     let (content, land) = (client.content(), client.land());
-    let ore = land.deposits().filter_map(|(_, d)| {
+    // The veins of the mines lie under the sites and are not on the map.
+    let above = |p: ff_base::Pos| ff_api::Ground::storey(&**land, p) == 0;
+    let ore = land.deposits().filter(|(_, d)| above(d.pos)).filter_map(|(_, d)| {
         let item = content.item(content.resource(d.resource)?.item)?.id.clone();
         Some(map::Ore { item, purity: d.purity_pct.into(), x: metres(d.pos.x), z: metres(d.pos.z) })
     });
@@ -582,7 +612,7 @@ fn land(client: &Client) -> map::Land {
     let regions = land.regions().iter().zip(1u8..).filter_map(|(id, number)| {
         let home = (0..land.sites()).filter_map(|i| land.site(SiteId(i))).find(|s| s.region == number)?;
         // What is dug in this region and not in every other.
-        let own = land.deposits().filter_map(|(_, d)| {
+        let own = land.deposits().filter(|(_, d)| above(d.pos)).filter_map(|(_, d)| {
             let site = land.site(land.site_at(d.pos.x, d.pos.z))?;
             let resource = content.resource(d.resource).filter(|r| !r.basic && site.region == number)?;
             Some(content.item(resource.item)?.id.clone())
@@ -947,6 +977,7 @@ fn raid_report(content: &Content, r: &ff_client_core::RaidReport) -> ff_screens:
         lost: loot(&r.lost),
         won: loot(&r.won),
         dropped: loot(&r.dropped),
+        takers: r.takers.iter().map(|t| ff_screens::Taker { name: t.name.clone(), goods: loot(&t.goods) }).collect(),
         walls_broken: r.walls_broken,
         walls_there: r.walls_there,
         bonus_pct: r.bonus_pct.into(),
@@ -1137,8 +1168,17 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
         ff_screens::Parcel { entity: entity.0.into(), holds }
     };
     game.parcels = client.parcels().iter().map(parcel).collect();
+    let cellar = |(entity, goods): (&EntityId, &Vec<(ItemId, u32)>)| {
+        let holds = goods.iter().filter_map(|&(item, amount)| stack(&Stack { item, amount })).collect();
+        ff_screens::Parcel { entity: entity.0.into(), holds }
+    };
+    game.cellars = client.cellars().iter().map(cellar).collect();
     game.machines = match question["ask"].as_str().unwrap_or_default() {
-        "machine" => entity(question).and_then(|e| standing(client, e)).into_iter().collect(),
+        // Only this page tells of noise: summing up a site for each of thousands of machines takes too long.
+        "machine" => {
+            let shown = |e| standing(client, e).map(|s| Standing { noise: noise(client, e), ..s });
+            entity(question).and_then(shown).into_iter().collect()
+        }
         "wall_store" => {
             game.wall_stores = entity(question).and_then(|e| wall_store(client, e)).into_iter().collect();
             entity(question).and_then(|e| standing(client, e)).into_iter().collect()
@@ -1252,6 +1292,8 @@ fn carrier(client: &Client, entity: EntityId) -> Option<Standing> {
         key_part_gone: false,
         craft: String::new(),
         at: None,
+        country: String::new(),
+        height_m: 0.0,
         richness_pct: 100.0,
         on: true,
         state: "working".to_owned(),
@@ -1262,6 +1304,7 @@ fn carrier(client: &Client, entity: EntityId) -> Option<Standing> {
             let ff_client_core::Traits { pace, hardy, load } = vehicle.traits;
             ff_screens::Horse { pace, hardy, load, young: vehicle.young }
         }),
+        noise: None,
     })
 }
 
@@ -1310,9 +1353,12 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
         None if kind.kind == MachineKind::Generator => ("waiting", lacks(kind, inside)),
         None => ("waiting", missing()),
     };
-    // One entry for each slot, as the bag has them.
+    // One entry for each slot, as the bag has them, in the order the players put them in.
     let mut holds = vec![];
-    for s in &view.inside {
+    let order = client.order(entity);
+    let mut inside_: Vec<_> = view.inside.iter().collect();
+    inside_.sort_by_key(|s| order.iter().position(|i| *i == s.item).unwrap_or(order.len()));
+    for s in inside_ {
         let most = content.item(s.item).map_or(1, |i| i.stack.max(1));
         let mut left = s.amount;
         while left > 0 {
@@ -1333,11 +1379,14 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
             craft: String::new(),
             aid_speed: view.aid.speed.into(),
             aid_force: view.aid.force.into(),
+            muffle_pct: if view.muffled { content.muffled_speed_pct().into() } else { 100.0 },
         },
         craft: view.guild.map_or_else(String::new, |g| g.id().to_owned()),
         key_part_gone: view.part_missing,
         at: Some([f64::from(pos.x) / 1000.0, f64::from(pos.z) / 1000.0]),
         richness_pct: richness(client, kind, pos),
+        country: client.land().country(pos.x, pos.z).unwrap_or_default().to_owned(),
+        height_m: f64::from(pos.y) / 1000.0,
         on: view.on,
         state: state.to_owned(),
         about: about.map(name).unwrap_or_default(),
@@ -1345,7 +1394,47 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
         worked: client.worked(entity),
         holds,
         horse: None,
+        noise: None,
     })
+}
+
+/// How far a machine of the own team is heard, its part in the noise of its site, and what muffling it takes.
+fn noise(client: &Client, entity: EntityId) -> Option<ff_screens::Noise> {
+    let content = client.content();
+    let (muffled, loud) = client.muffling(entity)?;
+    let Shape::Block { kind: BuildKind::Machine { id }, .. } = client.building().get(entity)?.shape else {
+        return None;
+    };
+    let site = client.site_noises(entity);
+    let sum: u64 = site.iter().map(|(_, n)| n).sum();
+    let own = site.iter().find(|(e, _)| *e == entity).map_or(0, |(_, n)| *n);
+    let stack =
+        |(item, amount): (ItemId, u32)| Some(ff_screens::Stack { item: content.item(item)?.id.clone(), amount });
+    Some(ff_screens::Noise {
+        muffled,
+        heard_m: content.heard_metres(loud),
+        share_pct: (own * 100 / sum.max(1)) as u8,
+        site_m: content.heard_metres(sum),
+        cost: content.muffle_cost(id).into_iter().filter_map(stack).collect(),
+        speed_pct: content.muffled_speed_pct(),
+    })
+}
+
+/// How far the factory of the own team is heard now, by its loudest site, and its three loudest machines.
+fn factory_noise(client: &Client) -> Option<ff_screens::FactoryNoise> {
+    let content = client.content();
+    let sites = client.own_noises();
+    let sum = sites.iter().map(|s| s.iter().map(|(_, n)| n).sum::<u64>()).max().unwrap_or(0);
+    let mut loud: Vec<(u64, EntityId)> = sites.iter().flatten().map(|(e, n)| (*n, *e)).collect();
+    loud.sort_unstable_by_key(|(n, e)| (std::cmp::Reverse(*n), *e));
+    let name = |(n, entity): (u64, EntityId)| {
+        let Shape::Block { kind: BuildKind::Machine { id }, .. } = client.building().get(entity)?.shape else {
+            return None;
+        };
+        Some((content.machine(id)?.id.clone(), content.heard_metres(n)))
+    };
+    let loudest: Vec<_> = loud.into_iter().take(3).filter_map(name).collect();
+    (sum > 0).then(|| ff_screens::FactoryNoise { heard_m: content.heard_metres(sum), loudest })
 }
 
 /// A clutch of the own team: whether it is closed, and its rank.
@@ -1565,7 +1654,9 @@ fn vehicle(client: &Client, cart: &ff_client_core::Cart) -> Value {
 
 /// How rich the vein under a machine is that digs; 100 for every other.
 fn richness(client: &Client, machine: &Machine, pos: ff_base::Pos) -> f64 {
-    let fits = client.land().deposits().filter(|(_, d)| machine.extracts.contains(&d.resource));
+    let level = |p: ff_base::Pos| ff_api::Ground::storey(&**client.land(), p);
+    let fits =
+        client.land().deposits().filter(|(_, d)| machine.extracts.contains(&d.resource) && level(d.pos) == level(pos));
     let flat = ff_base::Pos { y: 0, ..pos };
     let near = fits.min_by_key(|(id, d)| (ff_base::Pos { y: 0, ..d.pos }.distance2(flat), *id));
     near.map_or(100.0, |(_, d)| d.purity_pct.into())
@@ -1666,7 +1757,21 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             let skill = content.skills.iter().find(|s| s.id == text("skill")).ok_or("invalid")?;
             PlayerCommand::SetSkill { skill: skill.number, on: wish["on"] == true }
         }
+        "steer_spider" => PlayerCommand::SteerSpider { on: wish["on"] != false },
         "eat" => PlayerCommand::Eat { item: item()? },
+        "split" => {
+            let stack = wish["stack"].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or("invalid")?;
+            PlayerCommand::SplitStack { item: item()?, stack, amount }
+        }
+        "arrange" => {
+            let named = |v: &Value| content.find_item(v.as_str()?);
+            let order = wish["order"].as_array().and_then(|o| o.iter().map(named).collect()).ok_or("invalid")?;
+            let entity = match wish["entity"].as_u64() {
+                Some(_) => Some(entity()?),
+                None => None,
+            };
+            PlayerCommand::Arrange { entity, order }
+        }
         "treat" => {
             let part = BODY.iter().position(|p| *p == text("part")).ok_or("invalid")?;
             PlayerCommand::Treat { item: item()?, part: part as u8 }
@@ -1802,6 +1907,7 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             PlayerCommand::Forge { what: number("weapon")?, parts, work }
         }
         "upgrade" => PlayerCommand::Upgrade { entity: entity()? },
+        "muffle" => PlayerCommand::Muffle { machine: entity()?, on: wish["on"].as_bool().ok_or("invalid")? },
         "place_key_part" => {
             let machine = entity()?;
             let item = client.machine(machine).and_then(|m| m.key_part).ok_or("not_possible_here")?;

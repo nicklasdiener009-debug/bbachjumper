@@ -19,7 +19,7 @@ pub const MOST_WALLS: usize = 16;
 /// The own team's raid on another.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct RaidAttack {
-    /// The middle of the raided team's nearest site, at height 0. None while it is in another world.
+    /// The middle of the raided team's loudest site, when one is clearly the loudest, else of its nearest, at height 0. None while it is in another world.
     pub land: Option<Pos>,
     /// This player is a raider there now.
     pub inside: bool,
@@ -71,7 +71,7 @@ impl World {
             let fell = [out, there.map(|t| t.0)].into_iter().flatten().any(|raid| raids.fell_in(raid, player));
             let v = visit.unwrap_or_default();
             RaidAttack {
-                land: there.and_then(|(_, team)| self.nearest_site(team, me.pos)),
+                land: there.and_then(|(_, team)| self.site_to_raid(team, me.pos)),
                 inside: visit.is_some(),
                 fell,
                 full: there.is_some_and(|(id, _)| raids.may_admit(self.tick(), id, player) == Err(Refusal::NoRoom {})),
@@ -94,6 +94,11 @@ impl World {
             lying: around.iter().filter_map(lies).collect(),
             walls: self.cracked_walls(&around, me.pos),
         })
+    }
+
+    fn site_to_raid(&self, team: TeamId, from: Pos) -> Option<Pos> {
+        let loudest = self.loud_site(team).and_then(|id| self.map.site(id)).map(|s| Pos::new(s.x, 0, s.z));
+        loudest.or_else(|| self.nearest_site(team, from))
     }
 
     fn nearest_site(&self, team: TeamId, from: Pos) -> Option<Pos> {

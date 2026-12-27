@@ -1,10 +1,11 @@
 //! What commands do. Each one checks everything first and only then changes anything, so a
 //! refused command leaves no trace.
 
+use crate::watch::WINDING_KEY;
 use crate::{stacks, World};
 use ff_api::{
     Audience, Box3, BuildKind, Command, Deposit, DepositId, EntityId, Event, Look, PlayerCommand, PlayerId, PortRef,
-    Refusal, ServerCommand, SiteChange, SiteId, Solids, Stack, TeamId, GATHER_REACH_MM,
+    Refusal, ServerCommand, SiteChange, SiteId, Solids, Stack, TeamId, GATHER_REACH_MM, MOST_ARRANGED,
 };
 use ff_base::Pos;
 use ff_building::Shape;
@@ -14,6 +15,7 @@ use ff_content::{
 };
 use ff_players::{body, Bag, Input};
 use ff_progress::{Bonus, Done, Goal};
+use ff_terrain::OrePlace;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -176,6 +178,8 @@ impl World {
         self.settle_crest(team);
         self.events.push((Audience::World {}, Event::Joined { player, name: name.into(), team }));
         self.tell_homecoming(player);
+        self.tell_absence(player, team);
+        self.tell_contest(player);
         Ok(player)
     }
 
@@ -223,6 +227,10 @@ impl World {
             self.tell_sites(team, false);
         }
         self.let_go(player);
+        self.let_spider_go(player);
+        if let Some(team) = self.players.get(player).map(|p| p.team) {
+            self.note_absence(player, team);
+        }
         self.left.insert(player, self.step);
         self.raider_is_gone(player);
         self.events.push((Audience::World {}, Event::Left { player }));
@@ -253,8 +261,21 @@ impl World {
                 | Sheathe {}
                 | PlayerCommand::Equip { .. }
                 | PlayerCommand::Mend { .. }
+                | PlayerCommand::Arrange { entity: None, .. }
+                | PlayerCommand::SplitStack { .. }
                 | PlayerCommand::Forge { .. } => {}
                 PlayerCommand::Exit {} => return self.exit(id, who.pos),
+                // The clockwork hound comes along, and needs a free hand as at home.
+                PlayerCommand::Place { kind: BuildKind::Vehicle { id }, .. }
+                    if ff_animals::is_hound(&self.content, *id) => {}
+                PlayerCommand::Heel { .. } => {}
+                PlayerCommand::CallHorse {} if !self.fights.has_fallen(id) => {
+                    return self.whistle_hound(who).then_some(()).ok_or(Refusal::NoSuchThing {});
+                }
+                PlayerCommand::Take { entity, .. }
+                | PlayerCommand::Put { entity, .. }
+                | PlayerCommand::Remove { entity }
+                    if self.clock_hounds.contains_key(entity) => {}
                 PlayerCommand::Take { entity, item, amount } if !self.fights.is_armed(id) => {
                     let stack = Stack { item: *item, amount: *amount };
                     if self.dropped().any(|(pile, _)| pile == *entity) {
@@ -273,6 +294,24 @@ impl World {
                 }
                 _ => return Err(Refusal::NotPossibleHere {}),
             }
+        }
+        // Who steers a spider has eyes and hands for nothing else.
+        if self.steers(id).is_some() {
+            let (right, forward, turn, crouch) = match *command {
+                Move { right, forward, turn, .. } => (right, forward, turn, false),
+                Creep { right, forward, turn } => (right, forward, turn, true),
+                PlayerCommand::SteerSpider { on: false } => return self.steer_spider(who, false),
+                PlayerCommand::Mark { x, z, kind } => return self.set_mark(who.team, x, z, kind),
+                PlayerCommand::Unmark { mark } => return self.unmark(who.team, mark),
+                PlayerCommand::SignUp { hour } => return self.sign_up(who, hour),
+                PlayerCommand::CancelSignUp {} => return self.cancel_sign_up(who),
+                _ => return Err(Refusal::Busy {}),
+            };
+            self.spider_goes(
+                id,
+                Input { right: right.get(), forward: forward.get(), turn, crouch, ..Input::default() },
+            );
+            return Ok(());
         }
         let needs_hands = match command {
             Move { .. }
@@ -372,6 +411,10 @@ impl World {
             }
             PlayerCommand::SetSwitch { entity, on } => self.set(who, entity, SiteChange::SetSwitch { entity, on }),
             PlayerCommand::SetRank { entity, rank } => self.set(who, entity, SiteChange::SetRank { entity, rank }),
+            PlayerCommand::Arrange { entity: Some(entity), ref order } => {
+                self.set(who, entity, SiteChange::Arrange { entity, order: order.clone() })
+            }
+            PlayerCommand::Arrange { entity: None, ref order } => self.arrange_bag(who, order),
             // Speed and exit rules are part of a copy, like the recipe: as far as building goes.
             PlayerCommand::SetSpeed { entity, speed } => {
                 self.set_from(who, entity, SiteChange::SetSpeed { entity, speed }, self.build_reach(who.id))
@@ -423,9 +466,13 @@ impl World {
             PlayerCommand::UseHomingStone {} => self.use_homing_stone(who),
             PlayerCommand::BeatTool { structure, item } => self.beat_tool(who, structure, item),
             PlayerCommand::Cross { raid } => self.cross_over(who, raid),
-            PlayerCommand::Exit {} => self.guest_exit(id),
+            PlayerCommand::Exit {} => self.ride_cage(who).unwrap_or_else(|| self.guest_exit(id)),
+            PlayerCommand::SplitStack { item, stack, amount } => {
+                self.bag_with(who, |bag| bag.split(item, stack, amount)).map(|bag| self.set_bag(who, bag))
+            }
             // Only on an expedition, see above.
-            PlayerCommand::Pocket { .. } | PlayerCommand::DropItems { .. } => Err(Refusal::NotPossibleHere {}),
+            PlayerCommand::Pocket { .. } => Err(Refusal::NotPossibleHere {}),
+            PlayerCommand::DropItems { item, amount } => self.drop_from_bag(who, Stack { item, amount }),
             PlayerCommand::Upgrade { entity } => self.upgrade(who, entity),
             PlayerCommand::Replace { entity, kind } => self.replace(who, entity, kind),
             PlayerCommand::Refit { entity, kind } => self.refit(who, entity, kind),
@@ -435,14 +482,20 @@ impl World {
             PlayerCommand::Repair { structure } => self.repair(who, structure),
             PlayerCommand::PickUpPart {} => self.pick_up_part(who),
             PlayerCommand::SetPart { machine, slot, item } => self.set_part(who, machine, slot, item),
+            PlayerCommand::Muffle { machine, on } => self.muffle(who, machine, on),
             PlayerCommand::Mount { entity } => self.mount(who, entity),
             PlayerCommand::Dismount {} => self.dismount(who),
             PlayerCommand::CallHorse {} => self.call_horse(who),
+            PlayerCommand::Heel { hound } => self.heel(who, hound),
+            PlayerCommand::Sluice { dam, held } => self.set_sluice(who, dam, held),
             PlayerCommand::SetRoute { route, ref stops } => self.set_route(who, route, stops),
             PlayerCommand::AssignCart { route, kind } => self.assign_cart(who, route, kind),
             PlayerCommand::OfferTrade { yard, offer } => self.offer_trade(who, yard, offer),
             PlayerCommand::RobCart { cart } => self.rob_cart(who, cart),
             PlayerCommand::RobStore { store } => self.rob_store(who, store),
+            PlayerCommand::DigCellar { floor } => self.dig_cellar(who, floor),
+            PlayerCommand::SteerSpider { on } => self.steer_spider(who, on),
+            PlayerCommand::TakeSpider { spider } => self.take_spider(who, spider),
         }?;
         self.mark_craft(id, command, built);
         self.practise_by(id, command);
@@ -511,6 +564,9 @@ impl World {
         self.may_work_vein(who.team, kind, pos)?;
         if !self.map.has_its_river(&content, kind, pos) {
             return Err(Refusal::NotPossibleHere {});
+        }
+        if self.dam_too_near(kind, pos, raised) {
+            return Err(Refusal::NoRoom {});
         }
         // Nobody walls in what everybody may come for.
         if self.find_in_the_way(pos) {
@@ -678,7 +734,8 @@ impl World {
             };
             twice(low.x, high.x, p.x).pow(2) + twice(low.z, high.z, p.z).pow(2)
         };
-        let fitting = self.map.deposits().filter(|(_, d)| under(d.pos) && machine.extracts.contains(&d.resource));
+        let digs = |d: &OrePlace| machine.extracts.contains(&d.resource) && self.map.digs(&self.content, machine, d);
+        let fitting = self.map.deposits().filter(|(_, d)| under(d.pos) && digs(d));
         let (_, ore) = fitting.min_by_key(|(id, d)| (middle(d.pos), *id))?;
         Some(Deposit { item: self.content.resource(ore.resource)?.item, purity_pct: ore.purity_pct })
     }
@@ -881,6 +938,7 @@ impl World {
         back.extend(stacks(&costs));
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &back))?;
 
+        self.signs_of_going(who, &going);
         self.set_bag(who, bag);
         self.count(|b| &mut b.refunded, &costs);
         self.take_down(who, going);
@@ -922,10 +980,20 @@ impl World {
             let mut built: Amounts = self.factory.built_in(&self.content, entity).into_iter().collect();
             self.swap_heart(entity, &mut built);
             costs.extend(built);
+            costs.extend(self.wound_with(entity).map(|key| (key, 1)));
         }
         let mut inside = self.fitted_into(going);
+        for (&floor, goods) in self.cellars.all.iter().filter(|(floor, _)| going.blocks.contains(floor)) {
+            costs.extend(self.cellar_price(floor));
+            inside.extend(goods.iter().map(|(&item, &amount)| Stack { item, amount }));
+        }
         inside.extend(all().flat_map(|e| self.factory.contents(&self.content, *e)));
         (costs, inside)
+    }
+
+    /// The signs on what is inside go along into the bag.
+    pub(crate) fn signs_of_going(&mut self, who: Who, going: &Going) {
+        going.blocks.iter().for_each(|entity| self.signs_all_to_bag(who, *entity));
     }
 
     /// Everything about it has been checked, and the goods are somewhere else already.
@@ -944,11 +1012,14 @@ impl World {
                 self.change(site, SiteChange::Remove { entity });
             }
             self.building.remove(&content, entity);
+            self.dams.forget(entity);
             self.hours.raiders.broken.remove(&entity);
             self.watch_gone(entity);
             self.bedroll_gone(entity);
             self.carts.set_offer(entity, None);
             self.hours.decoys.remove(&entity);
+            self.cellars.all.remove(&entity);
+            self.wound.remove(&entity);
             self.sites.remove(entity, site);
             self.events.push((Audience::Place { pos }, Event::Removed { entity, site, by: who.id }));
         }
@@ -1005,6 +1076,9 @@ impl World {
         let site = self.own(who, entity, self.build_reach(who.id))?;
         if let Some(recipe) = recipe {
             self.may_make(who, recipe)?;
+            if !self.ripens_here(entity, recipe) {
+                return Err(Refusal::NotPossibleHere {});
+            }
         }
         let change = SiteChange::SetRecipe { entity, recipe };
         self.factory.check(&self.content, site, &change)?;
@@ -1066,6 +1140,9 @@ impl World {
         if self.content.find_item(HOLLOW_HEART) == Some(item) {
             return self.put_heart_in(who, entity, item);
         }
+        if self.content.find_item(WINDING_KEY) == Some(item) {
+            return self.wind_up(who, entity, item);
+        }
         if self.factory.key_part(&self.content, entity) != Some(item) {
             return Err(Refusal::NotPossibleHere {});
         }
@@ -1078,6 +1155,7 @@ impl World {
         let part = vec![(item, 1)];
         let bag = self.bag_with(who, |bag| bag.take(&part))?;
 
+        self.sign_of_part(who, entity, item);
         self.set_bag(who, bag);
         self.count(|b| &mut b.spent, &part);
         self.change(site, change);
@@ -1179,6 +1257,9 @@ impl World {
             return self.take_from_parcel(who, entity, stack);
         }
         let site = self.own(who, entity, HAND_REACH_MM)?;
+        if self.cellar(entity).is_some() {
+            return self.empty_cellar(who, entity, stack);
+        }
         let mut stack = stack;
         // A belt moves while the wish is on its way: what is still on it comes, if not all.
         if self.building.get(entity).is_some_and(|b| matches!(b.shape, Shape::Line { .. })) {
@@ -1196,6 +1277,7 @@ impl World {
         self.factory.check(&self.content, site, &change)?;
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &[stack]))?;
 
+        self.signs_to_bag(who, entity, stack.item, stack.amount);
         self.set_bag(who, bag);
         self.change(site, change);
         self.got(who, &[stack]);
@@ -1207,10 +1289,14 @@ impl World {
             return self.load(who, entity, stack);
         }
         let site = self.own(who, entity, HAND_REACH_MM)?;
+        if self.cellar(entity).is_some() {
+            return self.fill_cellar(who, entity, stack);
+        }
         let change = SiteChange::Put { entity, item: stack.item, amount: stack.amount };
         self.factory.check(&self.content, site, &change)?;
         let bag = self.bag_with(who, |bag| bag.take(&vec![(stack.item, stack.amount)]))?;
 
+        self.signs_from_bag(who, Some(entity), stack.item, stack.amount);
         self.set_bag(who, bag);
         self.change(site, change);
         Ok(())
@@ -1274,6 +1360,7 @@ impl World {
         let bag = self.bag_with(who, |bag| bag.take(&items))?;
         self.sell_at_market(who.team, &items)?;
 
+        self.signs_sold(who, stack.item, stack.amount);
         self.set_bag(who, bag);
         self.count(|b| &mut b.sold, &items);
         Ok(())
@@ -1297,6 +1384,15 @@ impl World {
             Some(Shape::Block { kind: BuildKind::Machine { id }, .. }) if Some(*id) == hall => Ok(()),
             _ => Err(Refusal::NotPossibleHere {}),
         }
+    }
+
+    /// Some goods come out right only in one country, or only high up.
+    fn ripens_here(&self, entity: EntityId, recipe: RecipeId) -> bool {
+        let Some(recipe) = self.content.recipe(recipe) else { return false };
+        let Some(Shape::Block { pos, .. }) = self.building.get(entity).map(|b| &b.shape) else { return false };
+        let region = recipe.region.and_then(|r| self.content.regions.get(usize::from(r)));
+        region.is_none_or(|r| self.map.country(pos.x, pos.z) == Some(r.id.as_str()))
+            && recipe.from_mm.is_none_or(|from| pos.y >= from)
     }
 
     fn may_make(&self, who: Who, recipe: RecipeId) -> Result<(), Refusal> {
@@ -1334,6 +1430,16 @@ impl World {
         let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
         change(&mut bag)?;
         Ok(bag)
+    }
+
+    fn arrange_bag(&mut self, who: Who, order: &[ItemId]) -> Result<(), Refusal> {
+        if order.len() > MOST_ARRANGED {
+            return Err(Refusal::Invalid {});
+        }
+        let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
+        bag.arrange(order);
+        self.set_bag(who, bag);
+        Ok(())
     }
 
     pub(crate) fn set_bag(&mut self, who: Who, new: Bag) {

@@ -5,7 +5,7 @@ use ff_api::{Box3, EntityId, Solids};
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::Building;
 use ff_content::Knack;
-use ff_players::{walk, Input, Motion};
+use ff_players::{crawl, walk, Input, Motion};
 use ff_terrain::Cleared;
 
 /// One step in the unit in which time is counted: microseconds times steps per second.
@@ -25,11 +25,15 @@ pub struct Riding {
 
 #[derive(Default)]
 pub struct Walker {
+    /// Whether jump is down right now.
+    down: bool,
     pub pos: Pos,
     /// One step earlier, to draw in between.
     pub before: Pos,
     pub motion: Motion,
     pub riding: Option<Riding>,
+    /// It is a clockwork spider that moves, with so many percent of the usual pace. The body stays behind.
+    pub crawls: Option<u32>,
     pub input: Input,
     late: u64,
     /// What is drawn is this far from what is right, in millimetres. It fades away, so a
@@ -87,7 +91,19 @@ pub fn fade(offset: &mut [f64], microseconds: u64) {
 }
 
 pub fn reins(input: &Input) -> Reins {
-    Reins { right: input.right, forward: input.forward, turn: input.turn, sprint: input.sprint, pct: 100 }
+    Reins {
+        right: input.right,
+        forward: input.forward,
+        turn: input.turn,
+        sprint: input.sprint,
+        climb: climb(input),
+        pct: 100,
+    }
+}
+
+/// Jump goes up, crouch goes down: only what flies heeds it.
+fn climb(input: &Input) -> i8 {
+    i8::from(input.jump) - i8::from(input.crouch)
 }
 
 impl Walker {
@@ -97,6 +113,7 @@ impl Walker {
 
     /// What the player holds down now. A short tap on jump doesn't get lost between steps.
     pub fn hold(&mut self, input: Input) {
+        self.down = input.jump;
         self.input = Input { jump: input.jump || self.input.jump, ..input };
     }
 
@@ -130,7 +147,7 @@ impl Walker {
     /// The same if the feet were drawn at `old`.
     pub fn correct_from(&mut self, old: [f64; 3], right: &Self) {
         (self.pos, self.before, self.motion) = (right.pos, right.before, right.motion);
-        self.riding = right.riding;
+        (self.riding, self.crawls) = (right.riding, right.crawls);
         self.offset = [0.0; 3];
         self.offset = offset(old, self.feet());
     }
@@ -154,13 +171,21 @@ impl Walker {
         let used = self.input;
         self.before = self.pos;
         // Trees and rocks belong to the land, exactly as in the world.
-        let body = if self.riding.is_some() { ff_animals::body } else { ff_players::body };
+        let body = match (&self.riding, self.crawls) {
+            (Some(_), _) => ff_animals::body,
+            (None, Some(_)) => ff_players::spider,
+            (None, None) => ff_players::body,
+        };
         let solids = Around { land, building, body: body(self.pos) };
         match &mut self.riding {
             Some(r) if r.seat.is_some() => {}
             Some(r) => {
                 let reins = Reins { pct: self.knack.ride_pct, ..reins(&used) };
                 ff_animals::ride(&mut self.pos, &mut r.gait, &reins, &r.limits, land.map, &solids);
+            }
+            None if self.crawls.is_some() => {
+                let pace = self.crawls.unwrap_or(100);
+                crawl(&mut self.pos, &mut self.motion, &used, pace, land.map, &solids);
             }
             None => {
                 walk(&mut self.pos, &mut self.motion, &used, self.knack.walk_pct, land.map, &solids);
@@ -169,7 +194,8 @@ impl Walker {
         if self.riding.is_some() {
             self.climb();
         }
-        self.input.jump = false;
+        // At the helm of what flies, jump counts for as long as it is held, not once.
+        self.input.jump = self.down && self.riding.is_some_and(|r| r.limits.flies());
         used
     }
 }

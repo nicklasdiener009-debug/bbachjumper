@@ -718,7 +718,8 @@ impl Lobby {
         let mut link = match (&self.client, &self.ended) {
             (Some(client), _) => link(client),
             (None, Some(ended)) => ended.clone(),
-            _ if self.home.is_some() => json!({"state": "connecting"}),
+            // Our own world is still being opened: not one step of the way in is done.
+            _ if self.home.is_some() => json!({"state": "connecting", "step": 0}),
             _ => return json!(self.start.link),
         };
         let world = self.start.book.worlds.iter().find(|w| Some(w.id) == self.world);

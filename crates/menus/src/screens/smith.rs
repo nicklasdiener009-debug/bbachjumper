@@ -232,7 +232,6 @@ impl Smithing {
     }
 
     fn paint(&self, p: &Painter, kit: &Kit, room: Rect, pace: &Pace, looks: &Looks, now: f64) {
-        kit.look.plate(p, "sunk", room);
         let p = &p.with_clip_rect(room);
         let heat = self.heat(pace, now) as f32 / 100.0;
         let since = (now - self.last) as f32;

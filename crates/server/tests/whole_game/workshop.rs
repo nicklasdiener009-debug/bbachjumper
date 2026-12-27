@@ -188,6 +188,41 @@ impl Run {
         self.walk(self.yard, 500);
     }
 
+    /// The nearest level and empty ground on a site where a recipe that ripens in one country only, or only high up,
+    /// comes out right: where `workshop` finds its yard.
+    pub(super) fn ripening_place(&mut self, id: MachineId, recipe: RecipeId) -> Pos {
+        let (c, map) = (self.c.clone(), self.map.clone());
+        let r = c.recipe(recipe).unwrap();
+        let half = c.machine(id).unwrap().size.x / 2;
+        let mut spots = vec![];
+        for site in (0..map.sites()).filter_map(|s| map.site(ff_api::SiteId(s))) {
+            let far = i32::from(site.radius_m) / 16;
+            for (dx, dz) in (-far..=far).flat_map(|x| (-far..=far).map(move |z| (x * 16_000, z * 16_000))) {
+                let at = map.land().on_ground(site.x + dx, site.z + dz);
+                let right = r.region.is_none_or(|n| map.country(at.x, at.z) == Some(&*c.regions[usize::from(n)].id))
+                    && r.from_mm.is_none_or(|from| at.y >= from + 1000);
+                if right && dx.abs().max(dz.abs()) < i32::from(site.radius_m) * 700 {
+                    spots.push(at);
+                }
+            }
+        }
+        spots.sort_by_key(|p| p.distance(self.yard));
+        let level = |p: &Pos| {
+            let wide = half + 4000;
+            let middle = p.plus(Pos::new(-4000 - half, 0, 0));
+            let mut free = true;
+            let low = middle.plus(Pos::new(-wide, -5000, -wide));
+            map.land()
+                .standing(&Box3 { low, high: middle.plus(Pos::new(wide, 9000, wide)) }, &mut |_, _, _| free = false);
+            free && (-2..=2)
+                .flat_map(|x| (-2..=2).map(move |z| (x * wide / 2, z * wide / 2)))
+                .all(|(x, z)| map.height(middle.x + x, middle.z + z).abs_diff(p.y) < 1000)
+                && map.deposits().all(|(_, d)| d.pos.distance(middle) > 20_000)
+        };
+        let near = spots.into_iter().filter(level).take(30).find(|p| self.try_walk(*p, 500));
+        near.unwrap_or_else(|| panic!("no place for {} from {:?}", r.id, self.feet()))
+    }
+
     // Use a fresh machine so leftover outputs cannot fake a success.
     pub(super) fn workshop(&mut self, id: MachineId, recipe: Option<RecipeId>) {
         let c = self.c.clone();
@@ -297,7 +332,11 @@ impl Run {
             .extracts
             .iter()
             .min_by_key(|&&r| {
-                self.map.deposits().filter(|(_, d)| d.resource == r).map(|(_, d)| d.pos.distance(self.yard)).min()
+                self.map
+                    .surface_deposits()
+                    .filter(|(_, d)| d.resource == r)
+                    .map(|(_, d)| d.pos.distance(self.yard))
+                    .min()
             })
             .unwrap();
         self.extract(id, resource);
@@ -315,7 +354,7 @@ impl Run {
         let gen = self.machine(engine);
         let mut deposits: Vec<_> = self
             .map
-            .deposits()
+            .surface_deposits()
             .filter(|(_, d)| d.resource == resource && self.game.world.owner(d.site).is_none_or(|t| t == TEAM))
             .map(|(_, d)| d.pos)
             .collect();

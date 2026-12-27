@@ -4,6 +4,5 @@
 	"hud.next": "Next: {name}. Unlock it with {key}.",
 	"hud.health": "{key}: treat wounds",
 	"notebook.title": "The Notebook",
-	"notebook.beginning": "How it began",
 	"notebook.empty": "No pages found yet."
 }

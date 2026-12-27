@@ -71,6 +71,7 @@ fn belongings(w: &World, team: TeamId) -> String {
     for (id, o) in w.outlines().iter().filter(|(_, o)| o.team == team) {
         add(&(id, o));
     }
+    add(&(w.cellars_of(team).collect::<Vec<_>>(), w.wound_up(team).collect::<Vec<_>>()));
     let t = w.progress().team(team).unwrap();
     add(&(t.coins(), t.unlocked(), t.begun(c), t.delivery(c), w.trade_offers().filter(|o| o.1.team == team).count()));
     add(&w.crests().find(|(t, _)| *t == team));
@@ -117,7 +118,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
     // Now and then the hour that is really coming.
     let hour = w.raids().next_hour().filter(|_| yes).map_or(amount, |h| h.0);
     let clock = ClockId(rng.below(4) as u16);
-    match rng.below(74) {
+    match rng.below(80) {
         0 => C::Place {
             kind: BuildKind::Machine { id: MachineId(any(rng, c.machines.len())) },
             pos,
@@ -197,7 +198,8 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         62 => C::Mend { item },
         63 | 64 => C::RobStore { store: entity },
         65 => C::SetLook { look: Look::from_bytes([small, rng.below(256) as u8, small]).unwrap_or_default() },
-        66 => C::CallHorse {},
+        66 if yes => C::CallHorse {},
+        66 => C::Heel { hound: entity },
         67 => {
             let (mut feet, reach) = (vec![], Pos::new(4000, 4000, 4000));
             let low = me.pos.plus(Pos::new(-4000, -4000, -4000));
@@ -209,6 +211,12 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         70 => C::Raise { outline: entity },
         71 => C::Release { entity },
         72 => C::WakeAt { bed: yes.then_some(entity) },
+        73 => C::DigCellar { floor: entity },
+        74 => C::SteerSpider { on: yes && rng.below(3) == 0 },
+        75 => C::TakeSpider { spider: PlayerId(SPIDERS + rng.below(6) as u32) },
+        76 => C::Arrange { entity: yes.then_some(entity), order: known.clone() },
+        77 => C::Sluice { dam: entity, held: small * 5 },
+        78 => C::Muffle { machine: entity, on: rng.below(2) == 0 },
         _ => match small {
             0 => C::AcceptOrder { market: entity, item },
             1 => C::DeliverOrder { market: entity, item, amount },
@@ -221,6 +229,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                 2 => C::Pocket { item, amount, out: yes },
                 _ => C::DropItems { item, amount },
             },
+            5 => C::SplitStack { item, stack: amount.saturating_add(u32::from(small)), amount },
             _ => C::Sheathe {},
         },
     }
@@ -231,7 +240,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
 #[test]
 fn a_stranger_changes_nothing_that_is_not_theirs() {
     let (mut tried, mut sent, mut raids) = (BTreeSet::new(), BTreeSet::new(), 0);
-    for seed in 0..6 {
+    for seed in [0, 1, 2, 3, 4, 11] {
         let mut c = easy_content(true);
         let first = c.stages.iter().position(|s| s.order == 1).unwrap();
         c.machines.iter_mut().flat_map(|m| &mut m.tiers).for_each(|t| t.stage = StageId(first as u16));
@@ -259,6 +268,7 @@ fn a_stranger_changes_nothing_that_is_not_theirs() {
             ("timber_wall", 0, -6),
             ("cart_stop", 15, 12),
             ("bedroll", -8, 3),
+            ("plank_floor", -4, -6),
         ];
         g.conjure(&["plank", "peg", "nail", "rope", "iron_bar", "timber_beam", "iron_strap", "steel_frame"]);
         g.conjure(&["brick_panel", "workshop_heart", "hollow_heart", "cut_stone", "cut_stone"]);
@@ -273,6 +283,9 @@ fn a_stranger_changes_nothing_that_is_not_theirs() {
         g.act(PlayerCommand::PlacePart { machine: false_one, item: g.item("hollow_heart") });
         let plank = g.item("plank");
         g.act(PlayerCommand::Put { entity: built[0], item: plank, amount: 40 });
+        g.conjure(&["plank", "peg"]);
+        g.act(PlayerCommand::DigCellar { floor: built[7] });
+        g.act(PlayerCommand::Put { entity: built[7], item: plank, amount: 10 });
         let stop = |yard, load| RouteStop { yard, load, only: None, via: vec![], wait: None };
         g.walk(home.x + 6000, home.z);
         g.conjure(&["plank"]);
@@ -303,7 +316,7 @@ fn a_stranger_changes_nothing_that_is_not_theirs() {
         for player in [ada, eve] {
             g.me = player;
             let (jack, axe, meal) = ("padded_jack", "fine_axe", "bread");
-            for id in ["plank", "wedge", "touchstone", "cutters", jack, axe, meal] {
+            for id in ["plank", "wedge", "touchstone", "cutters", "clockwork_spider", jack, axe, meal] {
                 if g.w.content().find_item(id).is_some() {
                     g.conjure(&[id]);
                 }

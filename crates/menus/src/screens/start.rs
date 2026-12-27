@@ -105,7 +105,13 @@ impl Start {
         let right = (screen.right() - 48.0).min(left + 620.0);
         let place = Rect::from_min_max(pos2(left, screen.top() + 66.0), pos2(right, screen.bottom() - 40.0));
         if busy {
-            let high = if yes(&self.link["mend"]) { 380.0 } else { 330.0 };
+            let high = if self.link["state"] == "connecting" {
+                400.0
+            } else if yes(&self.link["mend"]) {
+                380.0
+            } else {
+                330.0
+            };
             let tall = Rect::from_center_size(place.center(), vec2(place.width(), high));
             return link::page(ui, kit, tall, &self.link, false).unwrap_or(next);
         }
@@ -203,6 +209,8 @@ impl Start {
             }
             y += 46.0;
         }
+        let foot = pos2(left, screen.bottom() - 28.0);
+        kit.write(&p, foot, Align2::LEFT_BOTTOM, &kit.version(), SMALL, measured::FAINT, Weight::Regular);
         // One stroke of chalk, beside what the player looks at.
         if let Some((y, _)) = near_one.or(aim).filter(|_| on) {
             let y = ui.ctx().animate_value_with_time(ui.scope_id().with("stroke"), y, 0.12);
@@ -522,7 +530,6 @@ fn label(ui: &Ui, kit: &Kit, room: &mut Rect, words: &str) {
 /// One line to write in. True when the player ends it with Enter.
 pub(crate) fn field(ui: &mut Ui, kit: &Kit, place: Rect, text: &mut String, hint: &str, most: usize) -> bool {
     let words = kit.say(hint);
-    kit.look.plate(ui.painter(), "sunk", place);
     if text.is_empty() {
         let at = place.left_center() + vec2(12.0, 0.0);
         kit.write(ui.painter(), at, Align2::LEFT_CENTER, &words, BODY, SOFT.gamma_multiply(0.7), Weight::Regular);

@@ -2,6 +2,7 @@
 
 - `build_map.py` turns the planning map of 16 m squares (`docs/plan/world-art/map/tools`) into real land: a height every 2 m, rivers with banks and fords, roads, forests, rocks. About 4 minutes; needs `numpy` and `scipy`. It cuts paths until nobody can get stuck and every site, ore place and camp can be reached on foot, or it stops.
 - `shaped.json` holds what is shaped by hand on top of that: the brook and the level yard in the ore valley.
+- `mountains.py` shapes the rim of the land as water would: valleys that branch, ridges between them, bare peaks, and shelves for whatever has its place up there.
 - `yard_blocks.py` puts what stands about the team's start and stops a body (woodshed, carts, casks, fences) round the edge of the yard, clear of the building ground. `build_map.py` adds it to the pack and writes it alone as `world.ffblocks`, which goes beside the map for drawing.
 - `places_blocks.py` puts up what stands at the places of the map (ruins to villages, the town and its clock) with their chests; `build_map.py` also chooses where the villages lie.
 - `small_places.py` adds the smaller places between those, what stands beside the roads, and the small finds all over the land.
@@ -35,13 +36,12 @@ What a player sees is made from four things, and only the first is stored:
 1. **The map** (`world.ffmap`): heights, kinds of ground, water, trees and rocks. The simulation walks on it, and `AFFLand` in `unreal/Source/FFWorld` draws exactly its triangles.
 2. **What lies on it**: `FFCover.h` works out for every 2 m how much litter, mud, stone, rock or snow shows, how damp it is, and in which colours, from the slope, the trees, the water and the region.
 3. **What grows on it**: `FFGrowth.h` has one line for each plant: where it likes to be, how many, how big, in which region. Change a number there and the whole world follows.
-4. **How it looks**: `unreal/Make/land_numbers.py` has the tints and sizes, `world/unreal/trees.py`, `sprays.py`, `undergrowth.py` and `plants.py` grow the shapes, `unreal/Make/breeze.py` moves them in the wind, `scans.json` names the scanned ones (all CC0).
+4. **How it looks**: `unreal/Make/land_numbers.py` has the tints and sizes, `world/unreal/trees.py`, `sprays.py`, `undergrowth.py`, `plants.py`, `rocks.py`, `wild.py` and `gear.py` make the shapes, `surfaces.py` paints what they and the ground wear, `unreal/Make/breeze.py` moves them in the wind. All of it is our own: nothing is scanned.
 
 None of it needs Unreal to be tried out. `valley.py` draws any place from the same rules and the same files:
 
     python3 world/unreal/make_files.py          the map as plain files, 10 seconds
-    python3 world/unreal/scans.py               the scans, once, 180 MB
-    python3 world/unreal/brook_files.py         shapes and pictures for Unreal, 20 seconds
+    python3 world/unreal/brook_files.py         shapes and pictures for Unreal, five minutes
     <python with bpy> world/unreal/valley.py greatwood picture.png
 
 The places are in `preview_views.py`. Light, haze and water differ from Unreal's, shapes and colours don't.

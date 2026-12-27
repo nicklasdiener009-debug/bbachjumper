@@ -152,15 +152,20 @@ def noise(p, size, seed=0):
     return out
 
 
-def shaded(things):
-    """How open each corner lies, 0 shut to 1 open, seen by all things together."""
+def shaded(things, states):
+    """How open each corner lies, 0 shut to 1 open, seen by all things that are there at the same time. states: for each
+    thing the words of `state`, none for what is always there; that one is seen as nothing else but its first state."""
     scene = bpy.context.scene
     scene.render.engine, scene.cycles.device, scene.cycles.samples = "CYCLES", "CPU", 24
     scene.world = scene.world or bpy.data.worlds.new("w")
     scene.world.light_settings.distance = .35
     scene.render.bake.target = "VERTEX_COLORS"
     out = {}
-    for thing in things:
+    first = next((does["states"].split()[0] for _, does in kit.nodes.values() if "states" in does), None)
+    for thing, own in zip(things, states):
+        for other, words in zip(things, states):
+            other.hide_render = bool(words) and not set(words) & set(own or [first])
+        thing.hide_render = False
         colours = thing.data.color_attributes.new("open", "FLOAT_COLOR", "CORNER")
         thing.data.color_attributes.active_color = colours
         for other in bpy.context.scene.objects:
@@ -171,12 +176,14 @@ def shaded(things):
         colours.data.foreach_get("color", got)
         out[thing] = got.reshape(-1, 4)[:, 0]
         thing.data.color_attributes.remove(colours)
+    for thing in things:
+        thing.hide_render = False
     return out
 
 
-def masks(things, soot, ground=True):
+def masks(things, states, soot, ground=True):
     """Writes the four masks. soot: [(point, reach, strength)] in the model's directions. ground: z 0 is damp earth."""
-    light = shaded(things)
+    light = shaded(things, states)
     for thing in things:
         mesh = thing.data
         points = np.empty(len(mesh.vertices) * 3, "f4")
@@ -216,7 +223,8 @@ def build(out, area):
     for thing in list(bpy.data.objects):
         if thing not in things:
             bpy.data.objects.remove(thing)
-    masks(things, getattr(module, "SOOT", []), getattr(module, "GROUND", True))
+    states = [str(kit.nodes[name][1].get("state", "")).split() if name else [] for name in groups]
+    masks(things, states, getattr(module, "SOOT", []), getattr(module, "GROUND", True))
     for name, (place, does) in kit.nodes.items():
         thing = bpy.data.objects.get(name)
         if thing:

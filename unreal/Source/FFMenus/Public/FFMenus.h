@@ -44,6 +44,7 @@ struct FFFMenusSettings
 DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusOpen, bool);
 DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusSettings, const FFFMenusSettings&);
 DECLARE_MULTICAST_DELEGATE(FFFOnMenusLeave);
+DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusAct, const FString&);
 DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusSound, const FString&);
 using FFFChangedKeys = TMap<FString, FKey>;
 DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusKeys, const FFFChangedKeys&);
@@ -95,6 +96,8 @@ public:
 	FFFOnMenusLeave OnLeave;
 	/// The world is over for this player: back to the main menu.
 	FFFOnMenusLeave OnHome;
+	/// The player chose an action in the menus; the name is that of FFKeys.
+	FFFOnMenusAct OnAct;
 	/// These actions, by their names in settings.key.*, got another key. Keep it and pass in what
 	/// is written on it with SetSettings.
 	FFFOnMenusKeys OnKeys;

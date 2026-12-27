@@ -28,7 +28,9 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
 	const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
 	UCameraComponent* Camera = Pawn && Player->GetViewTarget() == Pawn ? Pawn->FindComponentByClass<UCameraComponent>() : nullptr;
-	const bool bOwnEyes = Camera && Frame.me.player >= 0 && FVector::Dist(Camera->GetComponentLocation(), FFPlace::Vector(Frame.me.feet)) < EyesNear;
+	// Through the lens of a clockwork spider nobody sees the own hands.
+	const bool bOwnEyes = Camera && Frame.me.player >= 0 && !Frame.steers && FVector::Dist(Camera->GetComponentLocation(), FFPlace::Vector(Frame.me.feet)) < EyesNear;
+	DrawOwnToolArm(Link, Frame, bOwnEyes ? Camera : nullptr, Time);
 	const FfSword* Sword = bOwnEyes ? FFPerson::SwordOf(Frame, uint32(Frame.me.player)) : nullptr;
 	const Work Now = bOwnEyes && !Sword ? FFPerson::Own(Frame) : Work{};
 	const bool bShows = Now.Gesture != Shows::Nothing && Now.Gesture != Shows::Nods && Now.Gesture != Shows::ShakesHead;
@@ -66,12 +68,25 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 		Seen Fighter;
 		Fighter.Seconds = Time;
 		Fighter.Fight = In->ArmsStop.Step(FFPerson::Held(*Sword), Time);
+		In->OwnWeapon = Fighter.Fight;
+		In->OwnWeapon.Drawn = 0.f;
+		In->bOwnArmed = true;
+		if (const Work Drawing = FFPerson::Own(Frame); Drawing.What == Does::Unsheathing)
+		{
+			Fighter.What = Drawing.What;
+			Fighter.For = Drawing.For;
+		}
 		In->ArmsPose->Step(Fighter);
 		if (UFFPersonBody* Shown = Cast<UFFPersonBody>(Arms->GetAnimInstance()))
 		{
 			In->ArmsSuit.Fill(In->ArmsPose->Now, Shown->Bones);
 		}
 		Arm(ArmsTool, ArmsExtra, Fighter.Fight, In->ArmsPose->Now);
+		if (Fighter.What == Does::Unsheathing && Fighter.For < DrawnAfter)
+		{
+			ArmsTool->SetVisibility(false);
+			ArmsExtra->SetVisibility(false);
+		}
 		Arms->SetWorldLocationAndRotation(FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn));
 		// One's own plates fall before one's feet, too.
 		LosePlates(Link, In->OwnPlates, FFPerson::Held(*Sword), FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn), In->Moves.Rest);
@@ -97,6 +112,7 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 		What.RungsFrom = Thing->Low[1];
 	}
 	What.Own = In->ArmsReady;
+	What.bOwn = true;
 	In->ArmsPose->Step(What);
 	if (UFFPersonBody* Shown = Cast<UFFPersonBody>(Arms->GetAnimInstance()))
 	{
@@ -113,6 +129,10 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	ArmsExtra->SetVisibility(false);
 	ArmsTool->SetRelativeTransform(FFPersonSpace::To(bInBoth ? In->Moves.HeldInBoth(In->ArmsPose->Now) : In->ArmsPose->Tool()));
 	ArmsTool->SetVisibility(Mesh != nullptr);
+	if (In->bOwnArmed && Now.What == Does::Sheathing && Now.For < 0.6)
+	{
+		Arm(ArmsTool, ArmsExtra, In->OwnWeapon, In->ArmsPose->Now);
+	}
 
 	// Work is done at the height of the belt, which nobody sees who looks ahead: the arms are lifted into the picture.
 	if (bUp)
@@ -128,8 +148,11 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	Behind.Yaw = FMath::Clamp(Behind.Yaw * Fade, -MostLate, MostLate);
 	In->Late = FRotator(View.Pitch + Behind.Pitch, View.Yaw + Behind.Yaw, 0.0);
 
-	// The eyes of this body lie in the camera, wherever the clip moves the head.
-	const FVector Eye = FFPersonSpace::To(In->ArmsPose->Now[In->Moves.KeyBone[Head]].P + EyesAt);
+	// The eyes of this body lie in the camera, wherever the clip moves the head. In a single act the body leans and
+	// reaches: there the eyes stay where they are when it stands, or the reach would not be seen.
+	const int32 Skull = In->Moves.KeyBone[Head];
+	const Vec Moved = In->ArmsPose->Now[Skull].P;
+	const FVector Eye = FFPersonSpace::To((Now.What >= Does::Opening ? In->Moves.Rest[Skull].P.To(Moved, EyesGo(Now.What)) : Moved) + EyesAt);
 	const FQuat Turn = FRotator(In->ArmsLift + Behind.Pitch, Behind.Yaw, 0.0).Quaternion() * FFPersonSpace::Facing(0.0);
 	const float Down = 35.f * (1.f - FMath::SmoothStep(0.f, 1.f, In->ArmsUp));
 	Arms->SetRelativeLocationAndRotation(-Turn.RotateVector(Eye) - FVector(0.0, 0.0, Down), Turn);

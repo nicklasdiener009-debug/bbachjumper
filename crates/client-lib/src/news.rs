@@ -3,7 +3,9 @@
 
 use crate::glance::{place_at, place_of_any as place};
 use crate::real::no_raids;
-use ff_api::{Event, PlayerId, RaidSide, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS};
+use ff_api::{
+    DamSign, Event, HoundSign, PlayerId, RaidSide, SignedOn, SpiderEnd, TeamId, VeinSign, BASE_GUARDS, BEASTS, STRAYS,
+};
 use ff_client_core::Client;
 use ff_content::ItemId;
 use serde_json::{json, Value};
@@ -35,6 +37,9 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::StageReached { stage } => json!({"what": "stage", "stage": content.stage(*stage)?.id}),
         Event::Finished {} => json!({"what": "finished"}),
         Event::Foaled { .. } => json!({"what": "foal"}),
+        Event::Heard { level, metres } => {
+            json!({"what": if *level > 1 { "heard_further" } else { "heard" }, "n": metres})
+        }
         Event::SignedUp { hour, agreed, needed } => {
             json!({"what": "signed_up", "hour": hour, "n": agreed, "of": needed})
         }
@@ -72,12 +77,66 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::ToolBeaten { tool } => json!({"what": "tool_beaten", "at": place(client, *tool)}),
         Event::WasFalse { .. } => json!({"what": "was_false"}),
         Event::WasReal { .. } => json!({"what": "was_real"}),
+        Event::FloorTried { hollow, .. } => json!({"what": if *hollow { "floor_hollow" } else { "floor_solid" }}),
+        Event::GuardRises { post } => json!({"what": "guard_rises", "at": place(client, *post)}),
+        Event::SignSeen { item: id, amount, on } => match on {
+            SignedOn::Thing { entity } => {
+                json!({"what": "sign_stored", "item": item(id), "n": amount, "at": place(client, *entity)})
+            }
+            SignedOn::Bag { .. } => json!({"what": "sign_carried", "item": item(id), "n": amount}),
+            SignedOn::Worn { .. } => json!({"what": "sign_worn", "item": item(id)}),
+        },
+        Event::SignBack { item: id, amount } => json!({"what": "sign_back", "item": item(id), "n": amount}),
+        Event::SignSold { item: id, amount, .. } => {
+            // The newest of the board is this one, and only there the name stands.
+            let by = client.signs_sold().iter().find(|s| s.item == *id && s.maker == client.team());
+            let by = by.map_or("", |s| &s.by);
+            let what = if by.is_empty() { "sign_sold_away" } else { "sign_sold" };
+            json!({"what": what, "item": item(id), "n": amount, "by": by})
+        }
+        Event::SpiderStopped { team, pos, .. } if !ours(team) => {
+            json!({"what": "spider_here", "at": place_at(client, *pos)})
+        }
+        Event::SpiderStopped { why, .. } => json!({"what": match why {
+            SpiderEnd::Caught { .. } => "spider_caught",
+            SpiderEnd::Trapped {} => "spider_trapped",
+            SpiderEnd::Crushed {} => "spider_crushed",
+            SpiderEnd::Drowned {} => "spider_drowned",
+            SpiderEnd::Spent {} => "spider_spent",
+            SpiderEnd::Far {} => "spider_far",
+            SpiderEnd::Hurt {} => "spider_hurt",
+        }}),
+        Event::SpiderApart { team, learned, .. } => {
+            let what = match (ours(team), learned) {
+                (true, Some(_)) => "spider_lost_learned",
+                (true, None) => "spider_lost",
+                (false, Some(_)) => "spider_learned",
+                (false, None) => "spider_apart",
+            };
+            json!({"what": what, "unlock": learned.and_then(|u| content.unlock(u)).map_or("", |u| &*u.id)})
+        }
         Event::CartRobbed { .. } => json!({"what": "cart_robbed"}),
         Event::TripOver { out } => json!({"what": if *out { "trip_home" } else { "trip_lost" }}),
         Event::BroughtHome { goods, learnt, places } => {
             let goods: Vec<Value> = goods.iter().map(|(id, n)| json!({"item": item(id), "amount": n})).collect();
             let learnt: Vec<&str> = learnt.iter().filter_map(|u| content.unlock(*u)).map(|u| &*u.id).collect();
             json!({"what": "brought_home", "goods": goods, "learnt": learnt, "places": places})
+        }
+        Event::WhileAway { minutes, made, lost, walls, pins } => {
+            let goods = |list: &[(ItemId, u32)]| -> Vec<Value> {
+                list.iter().map(|(id, n)| json!({"item": item(id), "amount": n})).collect()
+            };
+            json!({"what": "while_away", "minutes": minutes, "goods": goods(made), "lost": goods(lost),
+                "walls": walls, "pins": pins})
+        }
+        Event::Contest { item: id, bar, left_s, teams } => {
+            let mine = teams.iter().find(|t| ours(&t.0));
+            let best = teams.iter().filter(|t| !ours(&t.0)).map(|t| t.1).max();
+            json!({"what": "contest", "item": item(id), "bar": bar, "left_s": left_s,
+                "mine": mine.map_or(0, |t| t.1), "won": mine.map_or(0, |t| t.2), "best": best})
+        }
+        Event::ContestWon { team, item: id, .. } => {
+            json!({"what": if ours(team) { "contest_ours" } else { "contest_theirs" }, "item": item(id)})
         }
         Event::WagonsSetOut {} => json!({"what": "wagons"}),
         Event::FloodRises { part, seconds } => json!({"what": match (*part, *seconds) {
@@ -86,12 +145,44 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             (_, 0) => "flood_higher",
             (_, _) => "flood_higher_soon",
         }}),
+        // Only for who is in the way: the others hear it.
+        Event::Falls { pos, to, rocks, seconds: 1.. } => {
+            let me = client.me().pos;
+            let (near, middle) = (u64::from(*rocks) * 25_000 + 12_000, [pos.x.midpoint(to.x), pos.z.midpoint(to.z)]);
+            let flat = |x: i32, z: i32| ff_base::Pos::new(x, me.y, z);
+            let long = flat(pos.x, pos.z).distance(flat(to.x, to.z)) / 2;
+            if !me.within(flat(middle[0], middle[1]), long + near) {
+                return None;
+            }
+            json!({"what": if *rocks { "rocks_soon" } else { "tree_soon" }})
+        }
         Event::Ranked { branch, rank } => {
             json!({"what": format!("ranked_{}", ff_content::BRANCHES.get(usize::from(*branch))?), "n": rank})
         }
         Event::SkillUsed { by, skill, .. } => {
             let id = &content.skill(*skill)?.id;
             json!({"what": "skill", "skill": id, "player": by.0, "me": Some(*by) == client.player()})
+        }
+        Event::Dam { dam, owner, sign } => {
+            let what = match sign {
+                DamSign::Set { .. } => "dam_set",
+                DamSign::Forced { .. } if ours(owner) => "dam_forced",
+                DamSign::Forced { .. } => "dam_opened",
+                DamSign::Broken {} if ours(owner) => "dam_broken",
+                DamSign::Broken {} => "dam_breached",
+                DamSign::Drier { .. } => "dam_drier",
+            };
+            // Who it is: whose dam, or who forced our own.
+            let team = match sign {
+                DamSign::Forced { by } if ours(owner) => by.0,
+                _ => owner.0,
+            };
+            let n = match sign {
+                DamSign::Set { held } => *held,
+                DamSign::Drier { lost } => *lost,
+                _ => 0,
+            };
+            json!({"what": what, "name": team.to_string(), "n": n, "at": place(client, *dam)})
         }
         Event::Vein { sign, .. } => match sign {
             VeinSign::Lit {} => json!({"what": "vein_lit"}),
@@ -108,6 +199,12 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             }
             VeinSign::Landed { item: id, amount } => json!({"what": "logs_landed", "item": item(id), "n": amount}),
         },
+        Event::Hound { sign, .. } => match sign {
+            HoundSign::Growls { .. } => json!({"what": "hound_growls"}),
+            HoundSign::Took { item: id, amount } => json!({"what": "hound_took", "item": item(id), "n": amount}),
+            HoundSign::Wound {} => return None,
+            HoundSign::RunDown {} => json!({"what": "hound_down"}),
+        },
         Event::Danger { hunted: true, .. } => json!({"what": "hunted"}),
         Event::Danger { level, .. } => json!({"what": if *level > 1 { "danger_high" } else { "danger" }}),
         // The water, which takes the breath and strikes no leg.
@@ -120,6 +217,14 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         }
         Event::Noticed { by, who, .. } if Some(*who) == client.player() && (STRAYS..BASE_GUARDS).contains(&by.0) => {
             json!({"what": "stray"})
+        }
+        // Said again from right beside them, it is the snarl before a bite.
+        Event::Noticed { by, who, pos }
+            if Some(*who) == client.player()
+                && *by == PlayerId(BEASTS + 3)
+                && place_at(client, *pos)["m"].as_f64().is_some_and(|m| m < 4.0) =>
+        {
+            json!({"what": "wolf_snarls"})
         }
         Event::Noticed { by, who, .. } if Some(*who) == client.player() && *by == PlayerId(BEASTS + 3) => {
             json!({"what": "wolf"})
@@ -158,6 +263,9 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::Loosed { by, .. } if Some(*by) != client.player() => json!({"what": "caption_arrow"}),
         Event::SpellAimed { by, .. } if Some(*by) != client.player() => json!({"what": "caption_spell"}),
         Event::HorseDown { .. } => json!({"what": "caption_horse"}),
+        // Heard without a place, as their own levers and gears are: so they are told from here.
+        Event::HomingBegun { .. } => json!({"what": "caption_homing"}),
+        Event::HomingBroken { .. } => json!({"what": "caption_homing_broken"}),
         _ => return None,
     })
 }

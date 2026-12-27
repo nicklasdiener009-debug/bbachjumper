@@ -8,6 +8,7 @@
 //! it the numbers of the raids are changed, so that new teams may raid at once.
 
 mod war;
+pub use war::{hidden, spiders};
 
 use ff_api::*;
 use ff_base::{Pos, STEPS_PER_SECOND, STEPS_PER_TICK};
@@ -34,6 +35,8 @@ fn with_free_hands(mut c: Content) -> Content {
         ticks: 0,
         by_hand: true,
         hand_at: None,
+        region: None,
+        from_mm: None,
         power_w: None,
     });
     let free: Vec<Recipe> = free.collect();
@@ -450,7 +453,7 @@ impl Weak {
 fn saw_mill(s: &mut Script, who: PlayerId) -> (DepositId, (i32, i32)) {
     let log = s.item("oak_log");
     let here = s.pos(who);
-    let groves = s.map.deposits().filter(|(_, d)| s.content.resource(d.resource).unwrap().item == log);
+    let groves = s.map.surface_deposits().filter(|(_, d)| s.content.resource(d.resource).unwrap().item == log);
     let (deposit, grove) = groves.map(|(id, d)| (id, d.pos)).min_by_key(|(_, p)| p.distance2(here)).unwrap();
     let (x, z) = (grove.x, grove.z - 4 * M);
     s.walk(who, x + 9 * M, z + 8 * M);

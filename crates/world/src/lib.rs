@@ -21,11 +21,15 @@ mod caches;
 mod calls;
 mod carried;
 mod carts;
+mod cellars;
+mod clockhound;
 mod commands;
 mod crests;
+mod dams;
 mod danger;
 mod deeds;
 mod defences;
+mod falls;
 mod fights;
 mod finds;
 mod floods;
@@ -39,7 +43,9 @@ mod keepsakes;
 mod lessons;
 mod market;
 mod marks;
+mod mines;
 mod mounts;
+mod noise;
 mod orders;
 mod parcels;
 mod raid_sight;
@@ -49,10 +55,13 @@ mod raising;
 mod reports;
 mod river;
 mod round;
+mod seasons;
+mod signs;
 mod sites;
 mod skills;
 mod sparring;
 mod spells;
+mod spiders;
 mod spoils;
 mod state;
 mod strays;
@@ -80,15 +89,19 @@ pub use gear::Piece;
 pub use guards::Kind as GuardKind;
 pub use guests::{Guest, Guests};
 pub use market::{MarketGood, MarketView};
+pub use noise::{Noisy, MOST_HEARD};
 pub use parcels::Parcel;
 pub use raid_sight::{RaidAttack, RaidSight, MOST_WALLS as MOST_DAMAGED_WALLS};
 pub use raiders::{Match, Raiders};
 pub use raids::{Bound, RaidNews};
 pub use raising::Outline;
-pub use reports::{RaidReport, Taken, MOST_LINES as MOST_REPORT_LINES, MOST_NAMES as MOST_REPORT_NAMES};
+pub use reports::{RaidReport, Taken, Taker, MOST_LINES as MOST_REPORT_LINES, MOST_NAMES as MOST_REPORT_NAMES};
+pub use signs::{Keeper, SignSeen, Signs, Sold, MOST_SIGNS, MOST_SOLD};
+pub use spiders::Spider;
 pub use state::{Balance, SITE};
 pub use walls::StoreLook;
 
+pub use dams::{DamView, Touch};
 use ff_animals::{Animals, Carts};
 use ff_api::{Audience, EntityId, Event, Look, PlayerId, SiteChange, SiteId, Stack, TeamId};
 use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK};
@@ -127,6 +140,7 @@ pub struct World {
     wild: ff_animals::Wild,
     beasts: beasts::Beasts,
     hounds: hounds::Hounds,
+    clock_hounds: BTreeMap<EntityId, clockhound::ClockHound>,
     carts: Carts,
     fights: Fights,
     folk: folk::AllFolk,
@@ -141,6 +155,12 @@ pub struct World {
     veins: veins::Veins,
     /// Logs on their way down a river.
     drifts: Vec<river::Drift>,
+    /// The sluices of the Mill Dams.
+    dams: dams::Dams,
+    /// Which water the dams and wheels stand in. Not part of the state.
+    waters: dams::Waters,
+    /// How loud each site is, and what its team has been told of it.
+    noises: noise::Noises,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
@@ -150,6 +170,8 @@ pub struct World {
     calls: Calls,
     /// How the last raid hour went for each team.
     reports: BTreeMap<TeamId, RaidReport>,
+    /// What teams made and lost, who is away since when, and the season's contest.
+    seasons: seasons::Seasons,
     /// The bedroll each player wakes beside who has one.
     waking: BTreeMap<PlayerId, ff_api::EntityId>,
     /// What the wall stores feed and guard. Worked out anew after loading.
@@ -160,6 +182,14 @@ pub struct World {
     carried: std::collections::BTreeMap<ff_api::TripId, carried::Carried>,
     homecomings: std::collections::BTreeMap<PlayerId, travel::Homecoming>,
     deeds: deeds::DeedBook,
+    cellars: cellars::Cellars,
+    spiders: spiders::Spiders,
+    /// Whose sign is on what was stolen.
+    signs: signs::Signs,
+    /// Guard posts that were wound up, see `watch.rs`.
+    wound: BTreeSet<EntityId>,
+    /// Beside `reports`: what each raider took home from the raided team.
+    takers: BTreeMap<TeamId, Vec<Taker>>,
     contracts: orders::Contracts,
     villages: village::AllVillages,
     expedition: Option<round::Expedition>,
@@ -180,6 +210,8 @@ pub struct World {
     changes: Vec<(SiteId, u64, SiteChange)>,
     /// What the machines have from clocks and raids. Not part of the state.
     aided: aid::Aided,
+    /// Where rocks come down, found at the first look. Not part of the state.
+    chutes: Option<Arc<[Vec<ff_base::Pos>]>>,
     /// What was true at the last look at the lessons. Not part of the state.
     seen_true: BTreeMap<(TeamId, UnlockId), Vec<bool>>,
 }
@@ -224,6 +256,7 @@ impl World {
             guilds: guilds::Guilds::default(),
             calls: Calls::default(),
             reports: BTreeMap::new(),
+            seasons: Default::default(),
             waking: BTreeMap::new(),
             store_looks: Vec::new(),
             sites,
@@ -232,6 +265,11 @@ impl World {
             carried: Default::default(),
             homecomings: Default::default(),
             deeds: Default::default(),
+            cellars: Default::default(),
+            spiders: Default::default(),
+            signs: Default::default(),
+            wound: BTreeSet::new(),
+            takers: BTreeMap::new(),
             contracts: Default::default(),
             villages: Default::default(),
             expedition: None,
@@ -239,6 +277,7 @@ impl World {
             stray_comes: None,
             beasts: Default::default(),
             hounds: Default::default(),
+            clock_hounds: Default::default(),
             looks: BTreeMap::new(),
             travel: None,
             marks: BTreeMap::new(),
@@ -246,10 +285,14 @@ impl World {
             woods: Default::default(),
             veins: Default::default(),
             drifts: vec![],
+            dams: Default::default(),
+            waters: Default::default(),
+            noises: Default::default(),
             balance: BTreeMap::new(),
             left: BTreeMap::new(),
             events: vec![],
             changes: vec![],
+            chutes: None,
             seen_true: BTreeMap::new(),
         })
     }
@@ -262,6 +305,7 @@ impl World {
     fn advance_by_one(&mut self) {
         let before = self.expedition.as_ref().map(|_| self.bodies().map(|(id, p)| (id, p.pos)).collect());
         self.set_paces();
+        self.clock_hounds_step();
         let mut carried = self.ride();
         for player in self.fights.held() {
             if let Some(p) = self.players.get(player) {
@@ -316,6 +360,7 @@ impl World {
             }
         }
         self.tick_woods();
+        self.things_fall();
         self.fight();
         self.tend();
         if let Some(before) = before {
@@ -348,13 +393,17 @@ impl World {
         if self.step.is_multiple_of(STEPS_PER_TICK) {
             self.factory.tick(&self.content);
             self.tick_market();
+            self.tally_made();
+            self.tick_contest();
             self.tick_orders();
             self.tick_villages();
             self.tick_keepsakes();
+            self.listen();
             self.watch_sites();
             self.learn();
             self.tick_raids();
             self.tick_raiders();
+            self.tick_signs();
             self.tick_finds();
             self.tick_calls();
         }
@@ -363,6 +412,7 @@ impl World {
         self.beasts_step();
         self.blades_meet_hounds();
         self.hounds_step();
+        self.spiders_step();
         self.breed();
     }
 

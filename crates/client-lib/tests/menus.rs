@@ -89,6 +89,21 @@ fn a_machine_says_what_it_waits_for() {
     assert_eq!(see(&mut g)["speed"], 60.0);
 }
 
+/// The page of a machine says how far it is heard, and the notebook how far the factory is.
+#[test]
+fn noise_is_told_on_the_pages() {
+    let mut g = Game::new();
+    let bench = g.put_up("shaping_bench", 4000);
+    assert_eq!(g.send(json!({"do": "set_recipe", "entity": bench.0, "recipe": "peg"})), json!({"ok": true}));
+    assert!(g.ask(json!({"ask": "factory"}))["noise"].is_null(), "a silent factory says nothing of noise");
+    assert_eq!(g.send(json!({"do": "put", "entity": bench.0, "item": "plank", "amount": 20})), json!({"ok": true}));
+    let noise = g.ask(json!({"ask": "machine", "entity": bench.0}))["noise"].clone();
+    assert!(noise["heard_m"].as_u64().is_some_and(|m| m > 0), "{noise}");
+    assert_eq!((&noise["share_pct"], &noise["site_m"]), (&json!(100), &noise["heard_m"]), "{noise}");
+    let factory = g.ask(json!({"ask": "factory"}))["noise"].clone();
+    assert_eq!(factory["loudest"], json!([["shaping_bench", noise["heard_m"]]]), "{factory}");
+}
+
 /// A bed tells what its crop does to the ground, and which one would like it.
 #[test]
 fn a_bed_tells_about_its_ground() {
@@ -161,7 +176,9 @@ fn the_map_shows_the_running_game() {
     let mut g = Game::new();
     let land = g.ask(json!({"ask": "land"}));
     let map = g.client.land().clone();
-    assert_eq!(land["ore"].as_array().unwrap().len(), map.deposits().count());
+    // The veins of the mines lie under the sites and are not on the map.
+    let above = map.deposits().filter(|(_, d)| ff_api::Ground::storey(&*map, d.pos) == 0);
+    assert_eq!(land["ore"].as_array().unwrap().len(), above.count());
     // What is there to be discovered is kept from the player.
     let hidden = ["cave", "old_workshop", "ruin", "shrine", "watchtower", "wreck"];
     assert!(land["places"].as_array().unwrap().iter().all(|p| !hidden.contains(&p["kind"].as_str().unwrap())));

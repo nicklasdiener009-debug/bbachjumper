@@ -5,7 +5,7 @@ use crate::view::{Outline, View, HAND_REACH_MM};
 use crate::work::Game;
 use crate::work::{section_of, Left, Work};
 use crate::{Client, Shape, Source};
-use ff_api::{Box3, BuildKind, DepositId, EntityId, Marked, PlayerCommand, Refusal, Stack, GATHER_REACH_MM};
+use ff_api::{Box3, BuildKind, DepositId, EntityId, Marked, PlayerCommand, Refusal, SignedOn, Stack, GATHER_REACH_MM};
 use ff_base::Pos;
 use ff_content::{Amounts, ItemId, MachineId, MachineKind, TransportId, TransportKind};
 use ff_hands::{
@@ -22,10 +22,20 @@ use std::sync::Arc;
 const ORE_MM: u64 = 12_000;
 /// How far off a horse or cart may be looked at to get on; the server says if it is too far.
 const MOUNT_MM: f64 = 4000.0;
+/// The server says which signs are seen; from so far one can at most tell on whom.
+const SIGNS_MM: f64 = 30_000.0;
 /// From the saddle one looks this much higher than on foot, in metres.
 const SADDLE_M: f64 = 0.55;
+/// So far the head comes down for whoever lies on the ground.
+const LIES_M: f64 = 1.3;
+/// The driver of a steam wagon stands on its deck.
+const DECK_M: f64 = 0.9;
 /// Who crouches has the eyes so much lower.
 const CROUCH_M: f64 = 0.5;
+/// The lens of a clockwork spider is so much lower than the eyes of somebody who stands.
+const SPIDER_M: f64 = 1.3;
+/// So much beside it a look still means the spider: it is small, and it runs.
+const BESIDE_MM: i32 = 200;
 /// Farther out there is no land, and whole numbers would overflow.
 const FARTHEST_MM: f64 = 100_000_000.0;
 /// While the key is held, each step of raising something comes so many seconds after the last.
@@ -109,6 +119,30 @@ pub enum Use {
     Flood,
     /// Let the logs in the bag go down a Log Slide.
     Drive,
+    /// Tell a clockwork hound to follow.
+    Heel,
+    /// Tell it to stay.
+    Stay,
+    /// Wind it up.
+    Wind,
+    /// Ride the cage of a mine down a level.
+    CageDown,
+    /// Ride the cage of a mine up.
+    CageUp,
+    /// Knock on another team's floor: a hollow one has a cellar, and its goods go into the sack.
+    Knock,
+    /// Dig a cellar under an own floor.
+    Dig,
+    /// Wind up an own clockwork guard with the winding key in the bag.
+    WindGuard,
+    /// Let go of the clockwork spider: it waits there, and one is back in the own body.
+    LetGo,
+    /// Lay a hand on another team's clockwork spider, and it stops.
+    Catch,
+    /// Take another team's clockwork spider apart that lies there.
+    TakeApart,
+    /// Take a clockwork spider of the own team back into the bag.
+    PickUpSpider,
 }
 
 /// What a click would do.
@@ -265,6 +299,10 @@ impl Client {
             view.hands.grip.rest();
             return Default::default();
         };
+        if view.walker.crawls.is_some() {
+            // A spider has no hands.
+            view.hands.grip.choose(None);
+        }
         let empty = view.hands.grip.choice().is_none();
         view.hands.seen = look.hit.and_then(|h| h.entity).filter(|_| empty);
         let mut grip = std::mem::take(&mut view.hands.grip);
@@ -343,8 +381,22 @@ impl Client {
                     | PlayerCommand::Quench { .. }
                     | PlayerCommand::Release { .. }
                     | PlayerCommand::PlacePart { .. }
+                    | PlayerCommand::DigCellar { .. }
             )
         };
+        // The keys that raise and lower what is in the hand set the sluice of a Mill Dam looked at with none.
+        let dam = look.hit.and_then(|h| h.entity).filter(|e| empty && self.view.is_dam(*e));
+        for (key, up) in [(key::RAISE, true), (key::LOWER, false)] {
+            let Some(dam) = dam.filter(|_| fingers.pressed & key != 0) else { continue };
+            let command = self.view.sluice_step(dam, up);
+            match self.view.can(&command) {
+                Ok(_) => {
+                    self.send(command);
+                    shown.felt.push(Felt::Ticks);
+                }
+                Err(why) => shown.felt.push(Felt::Refuses(Some(why))),
+            }
+        }
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
         let gathers = gathered(&self.view, command.as_ref()).filter(|_| would == Use::Gather);
         // A click with empty hands on a horse or cart opens what it carries.
@@ -382,7 +434,8 @@ impl Client {
         let mut felt = shown.felt;
         felt.retain(|f| match f {
             // The false part goes in instead of the screen opening.
-            Felt::Uses(_) if empty && would == Use::Decoy => false,
+            Felt::Uses(_) if empty && matches!(would, Use::Decoy | Use::Dig | Use::WindGuard) => false,
+            Felt::Uses(_) if matches!(would, Use::LetGo | Use::Catch | Use::TakeApart | Use::PickUpSpider) => false,
             // Another team's things have no screen: the wish went out above.
             Felt::Uses(entity) if self.view.building.get(*entity).is_some_and(|b| b.team != self.view.team) => false,
             // Nor has a belt: its goods are taken by hand.
@@ -594,14 +647,23 @@ impl Client {
     /// player wants to see, `turn` where they look.
     pub fn eyes(&mut self, seconds: f64, motion: f64, turn: u16) -> &Eyes {
         let me = self.view.me();
-        let in_saddle = me
-            .riding
-            .and_then(|e| self.view.vehicle(e))
-            .is_some_and(|v| self.view.content.transport(v.kind).is_some_and(|t| t.kind == TransportKind::Mount));
+        let ridden = me.riding.and_then(|e| self.view.vehicle(e));
+        let raised = match ridden.and_then(|v| self.view.content.transport(v.kind)).map(|t| t.kind) {
+            Some(TransportKind::Mount) => SADDLE_M,
+            Some(TransportKind::SteamWagon | TransportKind::Airship) => DECK_M,
+            _ => 0.0,
+        };
         let speed = [me.speed.x, me.speed.y, me.speed.z].map(|v| f64::from(v) / 1000.0);
         let (sin, cos) = (f64::from(turn) / 65536.0 * TAU).sin_cos();
-        let feet = me.feet[1] / 1000.0 + if in_saddle { SADDLE_M } else { 0.0 };
-        let low = if self.view.walker.input.crouch && me.riding.is_none() { CROUCH_M } else { 0.0 };
+        let feet = me.feet[1] / 1000.0 + raised;
+        // Whoever was struck down sees the world from the ground until they stand again.
+        let walker = &self.view.walker;
+        let low = match walker.crawls {
+            Some(_) => SPIDER_M,
+            None if self.view.lies() => LIES_M,
+            None if walker.input.crouch && me.riding.is_none() => CROUCH_M,
+            None => 0.0,
+        };
         let step = Step { feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low };
         let eyes = &mut self.view.hands.eyes;
         eyes.motion = if motion.is_finite() { motion.clamp(0.0, 1.0) } else { 1.0 };
@@ -704,6 +766,9 @@ fn used(
     ore: Option<DepositId>,
 ) -> (Use, Option<PlayerCommand>) {
     let near = |distance: u64| distance <= HAND_REACH_MM;
+    if view.walker.crawls.is_some() {
+        return (Use::LetGo, Some(PlayerCommand::SteerSpider { on: false }));
+    }
     // With a key part in both arms the hands can do nothing else.
     if view.does.doing == (Doing::Carrying {}) {
         return (Use::Drop, Some(PlayerCommand::DropPart {}));
@@ -718,12 +783,26 @@ fn used(
     }) {
         return (Use::Leave, Some(PlayerCommand::Exit {}));
     }
+    // At the shaft of a mine the key takes the cage: down on its east half and from the land, up on its west half.
+    let at = view.walker.pos;
+    if let Some(shaft) = ff_api::Ground::shaft(&*view.land, at) {
+        let level = ff_api::Ground::storey(&*view.land, at);
+        if level > 0 || at.y.abs_diff(ff_api::Ground::height(&*view.land, at.x, at.z)) <= 4000 {
+            let down = level == 0 || at.x >= shaft.x;
+            if !(down && level == ff_terrain::LEVELS) {
+                return (if down { Use::CageDown } else { Use::CageUp }, Some(PlayerCommand::Exit {}));
+            }
+        }
+    }
     if let Some(&(entity, item, amount)) = view.chests_near().next() {
         return (Use::Loot, Some(PlayerCommand::Take { entity, item, amount }));
     }
     // On a cart the key gets off: what goes by is out of reach in a moment.
     if view.walker.riding.is_some_and(|r| r.seat.is_some()) {
         return (Use::GetOff, Some(PlayerCommand::Dismount {}));
+    }
+    if let Some(found) = spider_at(view, eye, direction, look.hit.map(|h| h.distance)) {
+        return found;
     }
     let hit = look.hit.and_then(|h| h.entity);
     // An own cart, unless something stands before it. Around one in a yard is only the yard.
@@ -752,6 +831,10 @@ fn used(
                 Shape::Block { kind: BuildKind::Machine { .. }, .. } => {
                     (Use::Steal, PlayerCommand::Steal { machine: entity })
                 }
+                // Once it has sounded solid, the next press is a blow.
+                Shape::Block { .. } if view.could_hide(&built.shape) && !view.solid.contains(&entity) => {
+                    (Use::Knock, PlayerCommand::RobStore { store: entity })
+                }
                 Shape::Block { kind: BuildKind::Structure { .. }, .. } => {
                     (Use::Strike, PlayerCommand::Damage { structure: entity })
                 }
@@ -769,6 +852,18 @@ fn used(
         if view.progress.raid.raided && built.is_some_and(|b| mends(view, &b.shape, entity)) {
             let repair = PlayerCommand::Repair { structure: entity };
             return (if reach { Use::Repair } else { Use::Nothing }, Some(repair));
+        }
+        if view.cellars.contains_key(&entity) {
+            return (if reach { Use::Open } else { Use::Nothing }, None);
+        }
+        // Only on one's knees, or every press beside a floor would offer to dig.
+        let room = view.cellars.len() < view.most("cellars_per_team");
+        if view.walker.input.crouch && room && built.is_some_and(|b| view.could_hide(&b.shape)) {
+            let dig = PlayerCommand::DigCellar { floor: entity };
+            return (if reach { Use::Dig } else { Use::Nothing }, Some(dig));
+        }
+        if let Some(wind) = winds(view, entity).filter(|_| reach) {
+            return (Use::WindGuard, Some(wind));
         }
         let fire = |k: &BuildKind| ff_terrain::VeinWork::of(&view.content, k) == Some(ff_terrain::VeinWork::Fire);
         if built.is_some_and(|b| matches!(&b.shape, Shape::Block { kind, .. } if fire(kind))) {
@@ -801,6 +896,18 @@ fn used(
         return (Use::GetOff, Some(PlayerCommand::Dismount {}));
     }
     if let Some(entity) = vehicle_at(view, eye, direction) {
+        if let Some(hound) = view.vehicle(entity).and_then(|v| v.hound) {
+            let heel = PlayerCommand::Heel { hound: entity };
+            // As the server has it: a spring that is nearly down comes first.
+            let would = if hound.wound_pct <= NEARLY_DOWN_PCT {
+                Use::Wind
+            } else if hound.order == 0 || hound.minder != view.player {
+                Use::Heel
+            } else {
+                Use::Stay
+            };
+            return (if view.can(&heel).is_ok() { would } else { Use::Nothing }, Some(heel));
+        }
         return (Use::GetOn, Some(PlayerCommand::Mount { entity }));
     }
     let lying = view.raid_sight.iter().flat_map(|s| &s.lying).map(|l| l.0);
@@ -818,6 +925,18 @@ fn used(
     let Some(deposit) = ore else { return (Use::Nothing, None) };
     let reach = view.land.deposit(deposit).is_some_and(|o| view.walker.pos.within(o.pos, GATHER_REACH_MM));
     (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Mine { deposit }))
+}
+
+/// Winding this up, when it is an own clockwork guard that isn't yet, the key is in the bag, no raid is on and the
+/// player has nobody to stand guard with. As many have to agree to a raid as `needed`: one only where one plays alone.
+pub(crate) fn winds(view: &View, post: EntityId) -> Option<PlayerCommand> {
+    let raid = &view.progress.raid;
+    if view.wound.contains(&post) || raid.raided || raid.needed > 1 {
+        return None;
+    }
+    let shape = &view.building.get(post).filter(|b| b.team == view.team)?.shape;
+    let item = view.content.find_item(against(&view.content, shape).filter(|tool| *tool == "winding_key")?)?;
+    (view.count(item) > 0).then_some(PlayerCommand::PlacePart { machine: post, item })
 }
 
 fn takes_key_part(view: &View, machine: MachineId) -> bool {
@@ -879,6 +998,9 @@ fn hook_for(view: &View, shape: &Shape) -> Option<ItemId> {
     (against_structure(&s.id).is_none() && s.size.y >= CLIMBED_MM).then(|| carried(view, "grappling_hook")).flatten()
 }
 
+/// Below this the spring of a clockwork hound is wound first.
+const NEARLY_DOWN_PCT: u8 = 25;
+
 /// The horse or cart looked at, if its bags are close enough and may be opened.
 fn bags_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
     let entity = vehicle_at(view, eye, direction)?;
@@ -899,6 +1021,59 @@ fn cart_at(view: &View, eye: [f64; 3], direction: [f64; 3], own: bool) -> Option
     // Where it is seen, a little behind its news, or where the news has it.
     let places = all.flat_map(|c| [view.cart_drawn(c).0, c.feet].map(|f| (c.entity, f)));
     looked_at(places.map(|(e, f)| (e, Pos::new(f[0] as i32, f[1] as i32, f[2] as i32))), eye, direction)
+}
+
+/// Whether they are on that horse, in that chest or with that player: see [`Client::signs_ahead`].
+pub(crate) fn signs_ahead(view: &View) -> Option<SignedOn> {
+    if view.signs.is_empty() || view.hands.grip.choice().is_some() {
+        return None;
+    }
+    if let Some(entity) = view.hands.seen {
+        let on = SignedOn::Thing { entity };
+        return view.signs.iter().any(|s| s.on == on).then_some(on);
+    }
+    let (eye, way) = view.hands.looking?;
+    let near = view.signs.iter().filter_map(|s| {
+        let (on, feet) = match s.on {
+            SignedOn::Thing { entity } => {
+                let vehicle = view.vehicles.iter().find(|v| v.entity == entity).map(|v| v.feet);
+                (s.on, vehicle.or_else(|| view.carts.iter().find(|c| c.entity == entity).map(|c| c.feet))?)
+            }
+            SignedOn::Bag { player } | SignedOn::Worn { player } => {
+                (SignedOn::Bag { player }, view.others.iter().find(|o| o.player == player)?.feet)
+            }
+        };
+        let [x, y, z] = feet.map(|mm| mm as i32);
+        let body = ff_animals::body(Pos::new(x, y, z));
+        Some((enters(body.low, body.high, eye, way, SIGNS_MM)?, on))
+    });
+    near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, on)| on)
+}
+
+/// The clockwork spider that is looked at within reach, and not through something, with what the use key does to it.
+fn spider_at(
+    view: &View,
+    eye: [f64; 3],
+    direction: [f64; 3],
+    met: Option<f64>,
+) -> Option<(Use, Option<PlayerCommand>)> {
+    let way = unit(direction);
+    // The land and the floor under it end the look, too, a little behind it.
+    let far = met.map_or(MOUNT_MM, |m| m + f64::from(BESIDE_MM)).min(MOUNT_MM);
+    let near = view.spiders.iter().filter_map(|s| {
+        let space = ff_players::spider(s.spot());
+        let more = Pos::new(BESIDE_MM, BESIDE_MM, BESIDE_MM);
+        let at =
+            enters(space.low.plus(Pos::new(-BESIDE_MM, -BESIDE_MM, -BESIDE_MM)), space.high.plus(more), eye, way, far)?;
+        view.walker.pos.within(s.spot(), HAND_REACH_MM).then_some((at, s))
+    });
+    let (_, s) = near.min_by(|a, b| a.0.total_cmp(&b.0))?;
+    let would = match (s.team == view.team, s.moving.has(ff_protocol::Moving::LIES)) {
+        (true, _) => Use::PickUpSpider,
+        (false, true) => Use::TakeApart,
+        (false, false) => Use::Catch,
+    };
+    Some((would, Some(PlayerCommand::TakeSpider { spider: s.player })))
 }
 
 fn looked_at(all: impl Iterator<Item = (EntityId, Pos)>, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
@@ -924,12 +1099,12 @@ impl Client {
     pub fn pointed_at(&self) -> Option<Pos> {
         let (eye, way) = self.looking()?;
         let near = self.view.hands.scene.aim(&*self.view.land, eye, way, REACH).map(|h| h.point);
-        let land = self.view.land.land();
         let far = || {
             let steps = (POINT_MM / STEP_MM) as u32;
-            (1..=steps)
-                .map(|i| [0, 1, 2].map(|k| eye[k] + way[k] * f64::from(i) * STEP_MM))
-                .find(|p| p[1] <= f64::from(land.height(p[0] as i32, p[2] as i32)))
+            (1..=steps).map(|i| [0, 1, 2].map(|k| eye[k] + way[k] * f64::from(i) * STEP_MM)).find(|p| {
+                let at = Pos::new(p[0] as i32, p[1] as i32, p[2] as i32);
+                p[1] <= f64::from(ff_api::Ground::floor(&*self.view.land, at))
+            })
         };
         near.or_else(far).map(|p| Pos::new(p[0] as i32, p[1] as i32, p[2] as i32))
     }

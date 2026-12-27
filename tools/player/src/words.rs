@@ -86,6 +86,8 @@ pub fn command(content: &Content, what: &str, from: &Value) -> Read<PlayerComman
             PlayerCommand::SetFilter { entity: entity()?, port: number(from, "port")?, filter }
         }
         "Upgrade" => PlayerCommand::Upgrade { entity: entity()? },
+        "Muffle" => PlayerCommand::Muffle { machine: entity()?, on: true },
+        "Unmuffle" => PlayerCommand::Muffle { machine: entity()?, on: false },
         "Replace" => PlayerCommand::Replace { entity: entity()?, kind: id!(find_transport "transport") },
         "PlacePart" => PlayerCommand::PlacePart { machine: entity()?, item: id!(find_item "item") },
         "ResetPin" => PlayerCommand::ResetPin { entity: entity()? },
@@ -194,7 +196,8 @@ pub fn ground(land: &ff_terrain::Map, places: &[Value]) -> Read<Value> {
 }
 
 pub fn deposits(c: &Content, land: &ff_terrain::Map) -> Vec<Value> {
-    let all = land.deposits().map(|(id, d)| {
+    // As on the map: the veins of the mines lie under the sites, and no bot goes down.
+    let all = land.surface_deposits().map(|(id, d)| {
         let item = c.resource(d.resource).and_then(|r| c.item(r.item)).map(|i| &i.id);
         json!({"id": id.0, "item": item, "pos": place(d.pos)})
     });

@@ -1,9 +1,21 @@
 {
+  "HoundSign": {
+    "Growls": "brass_growl",
+    "Took": "part_set",
+    "Wound": "hound_winds",
+    "RunDown": "hound_runs_down"
+  },
   "RaiseSign": {
     "SetOut": "menu_done",
     "Fitted": "build",
     "Hammered": "tool_hammer",
     "Stands": {"silent": "heard as Event.Placed"}
+  },
+  "DamSign": {
+    "Set": "lever",
+    "Forced": "splash",
+    "Broken": "wall_falls",
+    "Drier": "bell_cracked"
   },
   "VeinSign": {
     "Lit": "bellows",
@@ -17,6 +29,20 @@
     "Flooded": "rocks_far",
     "Adrift": "splash",
     "Landed": "menu_done"
+  },
+  "SignedOn": {
+    "Thing": {"silent": "heard as Event.SignSeen"},
+    "Bag": {"silent": "heard as Event.SignSeen"},
+    "Worn": {"silent": "heard as Event.SignSeen"}
+  },
+  "SpiderEnd": {
+    "Caught": {"silent": "heard as Event.SpiderStopped"},
+    "Trapped": {"silent": "heard as Event.SpiderStopped"},
+    "Crushed": {"silent": "heard as Event.SpiderStopped"},
+    "Drowned": {"silent": "heard as Event.SpiderStopped"},
+    "Spent": {"silent": "heard as Event.SpiderStopped"},
+    "Far": {"silent": "heard as Event.SpiderStopped"},
+    "Hurt": {"silent": "heard as Event.SpiderStopped"}
   },
   "Event": {
     "Joined": "player_joins",
@@ -54,10 +80,18 @@
     "HorseDown": "body_falls",
     "HorseUp": "horse_snorts",
     "Foaled": "horse_snorts",
+    "Heard": "bell_cracked",
     "RouteSet": "menu_done",
     "RouteGone": "menu_close",
     "WallStands": "build",
     "InSack": "pick_up",
+    "FloorTried": ["knock", "knock_low"],
+    "GuardRises": "ratchet",
+    "SignSeen": "part_set",
+    "SignBack": "pick_up",
+    "SignSold": "market_coins",
+    "SpiderStopped": ["clunk", "tick"],
+    "SpiderApart": "part_pulled",
     "Struck": ["hit_body", "hit_mail", "hit_plate", "hit_fist", "hit_arrow", "flood_gulp", "hound_snarl", "wolf_snarl"],
     "Blocked": ["blade_guard", "fists_block", "arrow_on_shield"],
     "Clashed": "blade_clash",
@@ -73,6 +107,9 @@
     "CartRobbed": "blade_clash",
     "TripOver": {"silent": "the music tells how it went"},
     "BroughtHome": ["unlock", "menu_done"],
+    "WhileAway": "menu_done",
+    "Contest": {"silent": "a standing told every few seconds"},
+    "ContestWon": "unlock",
     "WagonsSetOut": "wagon_far",
     "FloodRises": "flood_gulp",
     "FindForetold": "sign_up",
@@ -82,7 +119,9 @@
     "OrderNews": ["paper_stamp", "part_set", "market_coins", "bad_news"],
     "Noticed": ["guard_call", "boar_charge", "wolf_growl"],
     "Raised": {"silent": "heard as the sign: RaiseSign.*"},
+    "Hound": {"silent": "heard as the sign: HoundSign.*"},
     "Vein": {"silent": "heard as the sign: VeinSign.*"},
+    "Dam": {"silent": "heard as the sign: DamSign.*"},
     "Danger": "ruin_bell",
     "Ranked": "unlock",
     "SkillUsed": "whistle",
@@ -90,9 +129,13 @@
     "CallBegan": ["event_fair", "event_plague", "event_siege"],
     "CallAnswered": ["unlock", "menu_done"],
     "CallOver": "menu_close",
-    "Felled": ["tree_falls", "rock_breaks"]
+    "Felled": ["tree_falls", "rock_breaks"],
+    "Falls": ["tree_creaks", "tree_falls", "pebbles", "rocks_come"]
   },
   "PlayerCommand": {
+    "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
+    "Arrange": {"silent": "stacks are only moved about; the menus are heard"},
+    "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
     "Mark": "menu_press",
     "AskVillage": "part_set",
     "Unmark": "menu_close",
@@ -111,6 +154,7 @@
     "Mine": ["tool_pick", "tool_axe", "tool_shovel", "tool_sickle", "tool_shears", "water_scoop"],
     "Quench": "splash",
     "Release": "splash",
+    "Sluice": {"silent": "heard as the sign: DamSign.*"},
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},
     "CraftByHand": "tool_hammer",
@@ -140,6 +184,7 @@
     "Exit": "portal_cross",
     "BeatTool": {"silent": "each trick has its own sound: Trick.*"},
     "CallHorse": "whistle",
+    "Heel": {"silent": "winding it is heard as the sign: HoundSign.Wound; its feet say the rest"},
     "Pocket": "pick_up",
     "DropItems": "pick_up",
     "Mount": "saddle",
@@ -148,6 +193,7 @@
     "AssignCart": "chain",
     "SetDoor": {"silent": "heard as Event.DoorMoved"},
     "Upgrade": {"silent": "heard as SiteChange.Upgrade"},
+    "Muffle": {"silent": "heard as SiteChange.Muffle"},
     "SetPart": {"silent": "heard as SiteChange.SetPart"},
     "ChooseTrades": {"silent": "the press in the menu is heard"},
     "UseSkill": {"silent": "heard as Event.SkillUsed"},
@@ -166,7 +212,10 @@
     "Refit": {"silent": "heard as SiteChange.Refit"},
     "OfferTrade": "quill_word",
     "RobCart": {"silent": "heard as Event.InSack and CartRobbed"},
-    "RobStore": {"silent": "heard as Event.InSack"}
+    "RobStore": {"silent": "heard as Event.InSack, on a floor as FloorTried"},
+    "DigCellar": "tool_shovel",
+    "SteerSpider": "ratchet",
+    "TakeSpider": "pick_up"
   },
   "ServerCommand": {
     "Started": {"silent": "never reaches a player as it is; what they hear of it is an Event"},
@@ -193,6 +242,7 @@
     "MatchHere": {"silent": "never reaches a player as it is; what they hear of it is an Event"}
   },
   "SiteChange": {
+    "Arrange": {"silent": "only the order in which a chest is shown"},
     "Beside": {"silent": "fields next to each other only share their ground"},
     "Pour": {"silent": "a pump of the yard is heard as its machine"},
     "AddMachine": {"silent": "heard as Event.Placed"},
@@ -208,15 +258,18 @@
     "Put": "pick_up",
     "SetSpeed": "ratchet",
     "ResetPin": "clunk",
+    "BreakPin": {"silent": "heard as Event.Falls, and the machines stop"},
     "Online": {"silent": "bookkeeping; who comes and goes is Event.Joined and Left"},
     "SetFilter": "lever",
     "Upgrade": "upgrade",
+    "Muffle": "upgrade",
     "KeyPart": ["part_set", "part_pulled"],
     "SetPart": "part_set",
     "Relay": "upgrade",
     "Refit": "upgrade",
     "Split": "upgrade",
     "Aid": {"silent": "the machine only runs at another pace"},
+    "Flow": {"silent": "the wheel only turns at another pace"},
     "Craft": {"silent": "comes with the building or tuning, which is heard"}
   },
   "Refusal": {
@@ -274,6 +327,8 @@
     "Routes": {"silent": "state; a change is Event.RouteSet or RouteGone"},
     "Doing": {"silent": "state; gathering, crafting and reaching into a chest are heard from it"},
     "Outlines": {"silent": "state; raising has its own sounds: RaiseSign.*"},
+    "Dams": {"silent": "state; what happens to a dam is heard from DamSign.*"},
+    "Noises": {"silent": "state; a rumble from each way is played while it is heard"},
     "Drifts": {"silent": "state; letting go and landing have sounds of their own: VeinSign.*"},
     "Parcels": {"silent": "state; taking things down has its own sound"},
     "TradeOffers": {"silent": "state, shown on the screen of a cart yard"},
@@ -285,7 +340,10 @@
     "Fallen": {"silent": "heard as Event.Felled"},
     "EmptyChests": {"silent": "state; whoever takes from a chest hears Event.GotItems"},
     "WallStores": {"silent": "state for a screen"},
+    "Hidden": {"silent": "state for a screen; it is heard when it is made"},
+    "Signs": {"silent": "state for the screens; one of the own team is heard as Event.SignSeen, SignBack or SignSold"},
     "RaidSight": {"silent": "state for the screen; what happens in a raid is heard as its own Event"},
+    "Spider": {"silent": "state for the display; where it ends is heard as Event.SpiderStopped"},
     "Waking": {"silent": "state for a screen"},
     "RaidReport": {"silent": "state for a screen; the end is heard as Event.RaidEnded"}
   },
@@ -358,6 +416,7 @@
     "RaidEnded": {"silent": "heard as Event.RaidEnded"}
   },
   "Screen": {
+    "Pages": "menu_open",
     "Gear": "bag_opens",
     "Build": "menu_open",
     "Machine": "menu_open",
@@ -388,6 +447,7 @@
   },
   "Next": {
     "Stay": {"silent": "nothing happens"},
+    "Sure": "menu_over",
     "Close": "menu_close",
     "Wish": {"silent": "what becomes of the wish is heard"},
     "Wishes": {"silent": "what becomes of the wishes is heard"},
@@ -400,6 +460,7 @@
     "Want": {"silent": "heard as Want.*"}
   },
   "Want": {
+    "Act": "menu_press",
     "Hold": "menu_press",
     "Set": "menu_press",
     "Keys": "menu_press",

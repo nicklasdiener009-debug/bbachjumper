@@ -3,6 +3,7 @@
 //! they took is in their sack, which belongs to nobody yet.
 
 use crate::commands::{Who, HAND_REACH_MM};
+use crate::signs::Keeper;
 use crate::World;
 use ff_api::{Audience, Box3, BuildKind, EntityId, Event, PlayerId, RaidSide, Refusal, SiteChange, Stack, TeamId};
 use ff_base::{wire_struct, Pos, STEPS_PER_TICK, TICKS_PER_SECOND};
@@ -23,7 +24,7 @@ const GUARD_MM: u64 = 5000;
 const AMBUSH_MM: u64 = 30_000;
 const AWAY_MM: u64 = 120_000;
 /// Eyes above the ground.
-const EYES_MM: i32 = 1600;
+pub(crate) const EYES_MM: i32 = 1600;
 /// After the raid a broken wall waits this long for people to step out of it.
 const STEP_OUT: u64 = 60 * TICKS_PER_SECOND;
 
@@ -132,7 +133,8 @@ impl World {
                 _ => alone.push(team),
             }
         }
-        teams.sort_unstable();
+        // Of two teams as far on as each other, the louder one comes first.
+        teams.sort_by_cached_key(|(stage, team)| (*stage, std::cmp::Reverse(self.team_noise(*team)), *team));
         let mut number = 0;
         for ring in rings(&teams) {
             if ring.len() < 2 {
@@ -210,6 +212,7 @@ impl World {
         }
         self.let_in_and_out(now);
         self.send_guests_home();
+        self.knocks_fade();
         self.ring_alarms();
         self.work_gates();
         if now.is_multiple_of(TICKS_PER_SECOND) {
@@ -286,7 +289,9 @@ impl World {
             self.tell_team(team, Event::PartLost { machine: EntityId(part.number as u32), item: part.item });
         }
         if let (Some(raided), Some(p)) = (raided, self.players.get(player)) {
-            self.report_loot(p.team, raided, &sack, part);
+            let name = p.name.clone();
+            self.report_loot((p.team, name), raided, &sack, part);
+            self.signs_home(player, raided, &sack, part.map(|p| (EntityId(p.number as u32), p.item)));
         }
         // Off the raided land is home.
         self.guest_leaves(player, true);
@@ -299,6 +304,7 @@ impl World {
         let sack = self.hours.raiders.sacks.get(&player).cloned().unwrap_or_default();
         self.report_dropped(m.raiders, &sack);
         self.hours.raiders.sack_to_team(m.raided, player);
+        self.signs_return(player, m.raided);
         let hours = &mut self.hours;
         hours.raids.home_again(&hours.rules, now, player, alive);
         if self.is_guest(player) {
@@ -375,8 +381,9 @@ impl World {
                 Some(team) => raiders.returned.get(&team),
                 None => raiders.brought.get(&player),
             };
+            let goods = goods.cloned().unwrap_or_default();
             let (mut bag, mut left, mut got) = (p.bag.clone(), Goods::new(), Vec::new());
-            for (item, n) in goods.into_iter().flatten() {
+            for (item, n) in &goods {
                 let fits = as_much_as_fits(&self.content, &mut bag, *item, *n);
                 if fits > 0 {
                     got.push(Stack { item: *item, amount: fits });
@@ -395,6 +402,11 @@ impl World {
             if !got.is_empty() {
                 self.set_bag(who, bag);
                 self.got(who, &got);
+                let from = team.map_or(Keeper::Brought { player }, |team| Keeper::Returned { team });
+                for s in got {
+                    let had = goods.get(&s.item).copied().unwrap_or(0);
+                    self.signs_go(from, Some(Keeper::Bag { player }), (s.item, s.amount.into(), had), None);
+                }
             }
         }
     }
@@ -441,6 +453,11 @@ impl World {
     /// Within reach, and no wall is in the way of hand and eye. A client that says otherwise lies.
     pub(crate) fn within_grasp(&self, who: Who, entity: EntityId) -> Result<(), Refusal> {
         self.within_reach(who, entity)?;
+        self.nothing_between(who, entity)
+    }
+
+    /// No wall is between their eyes and this.
+    pub(crate) fn nothing_between(&self, who: Who, entity: EntityId) -> Result<(), Refusal> {
         let Some(Shape::Block { kind, pos, turn }) = self.building.get(entity).map(|b| &b.shape) else {
             return Ok(());
         };
@@ -513,6 +530,7 @@ impl World {
             self.felled_wall(who.id, who.team);
             self.tell_team(owner, Event::WallBroken { structure: wall });
             self.tell_team(who.team, Event::WallBroken { structure: wall });
+            self.dam_broken(wall, owner, who.team);
         }
         Ok(())
     }
@@ -601,6 +619,14 @@ impl World {
         }
         let change = SiteChange::Take { entity, item: stack.item, amount: stack.amount };
         self.factory.check(&self.content, site, &change)?;
+        self.pack_sack(who, owner, stack)?;
+        self.signs_to_sack(who, entity, stack.item, stack.amount);
+        self.change(site, change);
+        Ok(())
+    }
+
+    /// The sack takes these goods of the raided team, if it has room. The caller takes them from where they were.
+    pub(crate) fn pack_sack(&mut self, who: Who, owner: TeamId, stack: Stack) -> Result<(), Refusal> {
         let value = self.worth_to_raiders(stack.item).saturating_mul(stack.amount.into());
         let now = self.tick();
         let hours = &mut self.hours;
@@ -608,7 +634,6 @@ impl World {
         let room = hours.raids.room_in_sack(&hours.rules, who.id);
         let sack = hours.raiders.sacks.entry(who.id).or_default();
         add(sack, Goods::from([(stack.item, stack.amount.into())]));
-        self.change(site, change);
         self.tell(who.id, Event::InSack { item: stack.item, amount: stack.amount, room });
         Ok(())
     }
@@ -624,6 +649,9 @@ impl World {
         let built = self.building.get(store).ok_or(Refusal::NoSuchThing {})?;
         if matches!(built.shape, Shape::Line { .. }) || self.is_animal_home(&built.shape) {
             return Err(Refusal::NotPossibleHere {});
+        }
+        if matches!(built.shape, Shape::Block { kind: BuildKind::Structure { .. }, .. }) {
+            return self.knock(who, store);
         }
         let mut there: BTreeMap<ItemId, u32> = BTreeMap::new();
         // Not what a run has already taken in: nobody can get that out of a working machine.

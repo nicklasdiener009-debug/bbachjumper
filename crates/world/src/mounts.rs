@@ -4,10 +4,10 @@
 use crate::commands::{Who, BUILD_REACH_MM, HAND_REACH_MM};
 use crate::{stacks, World};
 use ff_animals::way::{free_near_where, Land, Ways};
-use ff_animals::{Luggage, Mount, Outcome, Reins, BOARD_MM, DECK_MM, SEAT_MM};
-use ff_api::{Audience, Box3, EntityId, Event, PlayerId, Refusal, Solids, Stack, TeamId};
+use ff_animals::{is_hound, Luggage, Mount, Outcome, Reins, BOARD_MM, DECK_MM, SEAT_MM};
+use ff_api::{Audience, Box3, EntityId, Event, PlayerId, Refusal, SiteId, Solids, Stack, TeamId};
 use ff_base::Pos;
-use ff_content::{Amounts, TransportId};
+use ff_content::{Amounts, TransportId, TransportKind};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -50,10 +50,25 @@ impl World {
         if ff_animals::body(pos).distance(who.pos) > BUILD_REACH_MM {
             return Err(Refusal::TooFar {});
         }
-        if !self.progress.team(who.team).is_some_and(|t| t.may_build_transport(kind)) {
+        let hound = is_hound(&content, kind);
+        if hound {
+            self.may_set_hound(who)?;
+        }
+        // A hound out of the bag stands anywhere on an expedition: whoever has one was able to make it.
+        let known = hound && self.expedition.is_some();
+        if !known && !self.progress.team(who.team).is_some_and(|t| t.may_build_transport(kind)) {
             return Err(Refusal::NotUnlocked {});
         }
         let limits = self.animals.limits(&content, kind);
+        if limits.flies() {
+            // Never on an expedition, and never from inside another team's site.
+            if self.expedition.is_some() {
+                return Err(Refusal::NotPossibleHere {});
+            }
+            if self.owner(self.map.site_at(pos.x, pos.z)).is_some_and(|o| o != who.team) {
+                return Err(Refusal::NotYours {});
+            }
+        }
         let pos = ff_animals::put_down(&content, &limits, kind, pos, &*self.map).ok_or(Refusal::NotPossibleHere {})?;
         self.animals.check_add(
             &content,
@@ -66,6 +81,11 @@ impl World {
         if !ff_animals::free_way(who.pos, pos, &(&self.woods.cleared(&self.map), &self.building)) {
             return Err(Refusal::Blocked {}); // not over a wall
         }
+        if self.expedition.is_some() {
+            // The chests of the map have the first numbers there, see `spoils.rs`.
+            let spots = self.map.blocks().spots.len() as u32;
+            self.next_entity = self.next_entity.max(spots + 1);
+        }
         let (entity, next) = self.new_entity()?;
         let bag = self.bag_with(who, |bag| bag.take(cost))?;
 
@@ -73,6 +93,9 @@ impl World {
         self.count(|b| &mut b.spent, cost);
         self.next_entity = next;
         self.animals.add(&content, entity, kind, who.team, pos, u16::from(turn) << 14);
+        if hound {
+            self.hound_is_set(who.id, entity);
+        }
         self.mark_vehicle(who.id, entity);
         let site = self.map.site_at(pos.x, pos.z);
         self.events.push((Audience::Place { pos }, Event::Placed { entity, site, by: who.id }));
@@ -85,6 +108,7 @@ impl World {
         back.extend(stacks(&cost));
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &back))?;
 
+        self.signs_all_to_bag(who, entity);
         self.set_bag(who, bag);
         self.count(|b| &mut b.refunded, &cost);
         self.give_mount_back(who, entity);
@@ -95,6 +119,7 @@ impl World {
     /// What was paid for it and what is in it, if this player may give it back.
     pub(crate) fn mount_back(&self, who: Who, entity: EntityId) -> Result<(Amounts, Vec<Stack>), Refusal> {
         let mount = self.animals.check_remove(&self.content, entity, who.team)?;
+        self.minds(who.id, entity)?;
         if ff_animals::body(mount.pos).distance(who.pos) > self.build_reach(who.id) {
             return Err(Refusal::TooFar {});
         }
@@ -108,6 +133,7 @@ impl World {
     pub(crate) fn give_mount_back(&mut self, who: Who, entity: EntityId) {
         let Some(pos) = self.animals.remove(entity).map(|m| m.pos) else { return };
         self.guilds.roomy.remove(&entity);
+        self.clock_hounds.remove(&entity);
         let site = self.map.site_at(pos.x, pos.z);
         self.events.push((Audience::Place { pos }, Event::Removed { entity, site, by: who.id }));
     }
@@ -115,6 +141,7 @@ impl World {
     /// Its luggage, for somebody who may open it and stands close enough.
     fn luggage(&self, who: Who, entity: EntityId) -> Result<Luggage, Refusal> {
         self.animals.may_open(entity, who.team)?;
+        self.minds(who.id, entity)?;
         let mount = self.animals.get(entity).ok_or(Refusal::NoSuchThing {})?;
         if ff_animals::body(mount.pos).distance(who.pos) > HAND_REACH_MM {
             return Err(Refusal::TooFar {});
@@ -130,6 +157,7 @@ impl World {
         luggage.take(&vec![(stack.item, stack.amount)])?;
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &[stack]))?;
 
+        self.signs_to_bag(who, entity, stack.item, stack.amount);
         self.set_bag(who, bag);
         self.animals.set_luggage(entity, luggage);
         self.got(who, &[stack]);
@@ -148,6 +176,7 @@ impl World {
         luggage.put(&self.content, &items)?;
         let bag = self.bag_with(who, |bag| bag.take(&items))?;
 
+        self.signs_from_bag(who, Some(entity), stack.item, stack.amount);
         self.set_bag(who, bag);
         self.animals.set_luggage(entity, luggage);
         Ok(())
@@ -209,6 +238,9 @@ impl World {
     }
 
     pub(crate) fn call_horse(&mut self, who: Who) -> Result<(), Refusal> {
+        if self.whistle_hound(who) {
+            return Ok(());
+        }
         if self.animals.carries(who.id) {
             return Err(Refusal::Busy {});
         }
@@ -241,6 +273,9 @@ impl World {
         if self.carts.get(entity).is_some() {
             return self.board(who, entity);
         }
+        if self.clock_hounds.contains_key(&entity) {
+            return Err(Refusal::NotPossibleHere {}); // nobody rides that
+        }
         let here = |p: PlayerId| self.players.get(p).is_some_and(|p| p.here);
         let before = self.animals.mount(
             entity,
@@ -264,6 +299,10 @@ impl World {
             self.get_off(who.id);
             return Ok(());
         }
+        let solids = (&self.woods.cleared(&self.map), &self.building);
+        if self.animals.aloft(&self.content, who.id, &*self.map, &solids) {
+            return Err(Refusal::NotPossibleHere {}); // land first
+        }
         let pos = self.animals.dismount(who.id, &*self.map, &(&self.woods.cleared(&self.map), &self.building))?;
         self.players.carry_to(who.id, pos);
         Ok(())
@@ -273,17 +312,46 @@ impl World {
     /// who ride along on a cart.
     pub(crate) fn ride(&mut self) -> BTreeMap<PlayerId, Pos> {
         let pcts: BTreeMap<PlayerId, u32> = self.knacked().into_iter().map(|p| (p, self.knack(p).ride_pct)).collect();
+        // Only worked out while something that flies is about.
+        let flying = self
+            .animals
+            .all()
+            .any(|(_, m)| self.content.transport(m.kind).is_some_and(|t| t.kind == TransportKind::Airship));
+        let owners: BTreeMap<SiteId, TeamId> = if flying {
+            (0..self.map.starts()).flat_map(|t| self.sites_of(TeamId(t)).map(move |s| (s, TeamId(t)))).collect()
+        } else {
+            BTreeMap::new()
+        };
         let reins = |player: PlayerId| {
             let i = self.players.get(player).filter(|p| p.here)?.input;
             let pct = pcts.get(&player).copied().unwrap_or(100);
-            Some(Reins { right: i.right, forward: i.forward, turn: i.turn, sprint: i.sprint, pct })
+            Some(Reins {
+                right: i.right,
+                forward: i.forward,
+                turn: i.turn,
+                sprint: i.sprint,
+                climb: i8::from(i.jump) - i8::from(i.crouch),
+                pct,
+            })
         };
-        let outcomes = self.animals.step(
+        // Nobody flies over another team's site. Where a site was claimed under an airship, it
+        // may only draw away from the middle of it, so that waiting there is no way further in.
+        let barred = |team: TeamId, from: Pos, (x, z): (i32, i32)| {
+            let site = self.map.site_at(x, z);
+            if owners.get(&site).is_none_or(|o| *o == team) {
+                return false;
+            }
+            let Some(middle) = self.map.site(site).map(|s| Pos::new(s.x, 0, s.z)) else { return true };
+            let out = |x, z| Pos::new(x, 0, z).distance2(middle);
+            site != self.map.site_at(from.x, from.z) || out(x, z) < out(from.x, from.z)
+        };
+        let outcomes = self.animals.step_fenced(
             &self.content,
             self.step,
             &reins,
             &*self.map,
             &(&self.woods.cleared(&self.map), &self.building),
+            &barred,
         );
         for outcome in outcomes {
             let (entity, event) = match outcome {
@@ -294,6 +362,10 @@ impl World {
                     (entity, Event::HorseDown { entity, thrown: rider.map(|(player, _)| player) })
                 }
                 Outcome::Up { entity } => (entity, Event::HorseUp { entity }),
+                Outcome::Burnt { item, .. } => {
+                    self.count(|b| &mut b.spent, &[(item, 1)]);
+                    continue;
+                }
             };
             if let Some(mount) = self.animals.get(entity) {
                 self.events.push((Audience::Place { pos: mount.pos }, event));

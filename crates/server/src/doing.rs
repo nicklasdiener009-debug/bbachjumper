@@ -4,6 +4,7 @@
 
 use ff_api::{Audience, EntityId, Event, PlayerCommand, PlayerId};
 use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK};
+use ff_building::Shape;
 use ff_content::{ItemId, RecipeId};
 use ff_protocol::{BodyNews, Doing, Worn, ONE_ACT_TICKS};
 use ff_world::World;
@@ -11,8 +12,11 @@ use std::collections::BTreeMap;
 
 struct One {
     look_up: i8,
-    /// The last single act, and the tick from which it no longer shows.
+    /// The last single act, the tick from which it no longer shows, and what is in the hand for it.
     act: Option<(Doing, Option<EntityId>, u64)>,
+    held: Option<ItemId>,
+    /// The same whole movement once more: it begins anew.
+    again: bool,
     /// They gather, and something must come into the bag up to this step, once a second. If
     /// not, it is full and the world has stopped it.
     gathers: Option<u64>,
@@ -57,6 +61,8 @@ impl Doings {
         let new = || One {
             look_up: 0,
             act: None,
+            held: None,
+            again: false,
             gathers: None,
             crafts: None,
             gesture: None,
@@ -99,8 +105,24 @@ impl Doings {
             // The world says how long that takes. If the last piece was finished in this tick, the
             // queue looks as before, so the time is counted anew.
             Some((Doing::Crafting {}, _)) => (one.act, one.crafts) = (None, None),
-            Some((doing, at)) => one.act = Some((doing, at, step / STEPS_PER_TICK + 1 + ONE_ACT_TICKS)),
+            // The world says how long that takes, too.
+            Some((Doing::Treating {}, _)) => one.act = None,
+            Some((doing, at)) => {
+                one.again = doing.takes() != ONE_ACT_TICKS && one.act.is_some_and(|(d, ..)| d == doing);
+                one.act = Some((doing, at, step / STEPS_PER_TICK + 1 + doing.takes()));
+                one.held = match command {
+                    PlayerCommand::Eat { item } => Some(*item),
+                    _ => None,
+                };
+            }
             None => {}
+        }
+    }
+
+    /// What they just took lay on the ground.
+    pub fn stooped(&mut self, player: PlayerId) {
+        if let Some((doing @ Doing::Handling {}, _, until)) = &mut self.one(player).act {
+            (*doing, *until) = (Doing::Stooping {}, *until + Doing::Stooping {}.takes() - ONE_ACT_TICKS);
         }
     }
 
@@ -141,7 +163,16 @@ impl Doings {
         self.all.retain(|player, _| world.players().get(*player).is_some_and(|p| !p.put_away));
         for (player, body) in world.bodies() {
             let one = self.one(player);
-            one.act = one.act.filter(|(_, _, until)| tick < *until);
+            // Hands at a cellar would tell whoever stands by which floor has one, and hands at the own
+            // guard post which guard was wound up.
+            let own_secret = |at: Option<EntityId>| {
+                at.and_then(|e| world.building().get(e)).is_some_and(|b| {
+                    let guard = matches!(&b.shape, Shape::Block { kind, .. } if world.is_watch_post(kind));
+                    let floor = ff_building::may_hide_cellar(world.content(), &**world.map(), &b.shape);
+                    b.team == body.team && (guard || floor)
+                })
+            };
+            one.act = one.act.filter(|(_, at, until)| tick < *until && !own_secret(*at));
             one.gathers = one.gathers.filter(|until| step <= *until);
             one.gesture = one.gesture.filter(|(_, _, until)| tick < *until);
             let queue = queue(world, player).filter(|_| body.here);
@@ -150,10 +181,20 @@ impl Doings {
                 one.crafts = queue.map(|q| (q, tick + ticks(&q)));
             }
             let outfit = outfit(world, player);
+            let mut in_hand = outfit.in_hand;
             let (doing, at) = if !body.here {
                 (Doing::Idle {}, None)
             } else if let Some((doing, at, _)) = one.act {
-                (doing, at)
+                if doing != (Doing::Eating {}) {
+                    (doing, at)
+                } else {
+                    in_hand = one.held;
+                    let drinks = one.held.and_then(|item| world.content().fare(item)).is_some_and(|f| f.drink);
+                    (if drinks { Doing::Drinking {} } else { doing }, at)
+                }
+            } else if let Some(wound) = world.tending(player) {
+                in_hand = Some(wound.item);
+                (Doing::Treating {}, None)
             } else if outfit.carries {
                 (Doing::Carrying {}, None)
             } else if one.gathers.is_some() {
@@ -167,7 +208,8 @@ impl Doings {
             };
             // The same gesture once more begins anew. One that hands interrupted ends with them.
             let begins = one.gesture.map_or(0, |(_, since, _)| since.min(tick));
-            let since = match one.shows.doing == doing {
+            let again = std::mem::take(&mut one.again) && one.act.is_some();
+            let since = match one.shows.doing == doing && !again {
                 true if one.gesture.is_some_and(|(g, ..)| g == doing) => begins,
                 true => one.shows.since,
                 false => tick,
@@ -175,15 +217,7 @@ impl Doings {
             if !matches!(doing, Doing::Idle {}) && one.gesture.is_some_and(|(g, ..)| g != doing) {
                 one.gesture = None;
             }
-            one.shows = BodyNews {
-                player,
-                doing,
-                since,
-                at,
-                in_hand: outfit.in_hand,
-                worn: outfit.worn,
-                look: world.look(player),
-            };
+            one.shows = BodyNews { player, doing, since, at, in_hand, worn: outfit.worn, look: world.look(player) };
         }
     }
 

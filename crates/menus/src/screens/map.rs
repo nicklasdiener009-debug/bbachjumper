@@ -223,7 +223,6 @@ impl Map {
 
     fn sheet(&mut self, ui: &mut Ui, kit: &Kit, room: Rect) -> Option<(Vec2, f32)> {
         let (view, over) = self.look(ui, room);
-        kit.look.plate(ui.painter(), "sunk", room);
         let p = ui.painter().with_clip_rect(room.shrink(1.0));
         self.engrave(ui, &p, &view);
         self.squares(kit, &p, &view);

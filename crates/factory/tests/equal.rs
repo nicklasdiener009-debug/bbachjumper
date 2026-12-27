@@ -100,8 +100,9 @@ fn equals_the_slow_reference() {
     updates[1].balance.insert("speed_pct_without_parts".into(), 120);
     // In game 0 the few machines are torn down before they have made much. The last one
     // has a sorter with two exits for what is too much.
-    // Games 2, 4 and 16 build too little to tell anything: changes of the content shuffled them.
-    for seed in [1, 3].into_iter().chain(5..16).chain(17..21).chain([102, 105, 131]) {
+    // Games 2, 4 and 16 build too little to tell anything, and 105 now makes a recipe with two liquids, which the
+    // reference can't follow: changes of the content shuffled them.
+    for seed in [1, 3].into_iter().chain(5..16).chain(17..21).chain([102, 26, 131]) {
         let (mut f, mut s) = (Factory::new(&c, 1), Slow::new(&c));
         let mut m = Maker::new(&c, seed, 0);
         m.grid = true;
@@ -411,14 +412,15 @@ fn pumps_equal_the_slow_reference() {
     let line = |name: &str| c.find_transport(name).unwrap();
     let item = |name: &str| c.find_item(name).unwrap();
     let (mut seen, mut lifted, mut stuck, mut slowed, mut changed) = (Seen::default(), 0, 0, 0, 0);
-    let (mut dug, mut poured) = (0, 0);
+    let (mut dug, mut poured, mut watered, mut fell) = (0, 0, 0, 0);
     // The later ones also lay the wider pipe. In them a way led through one pump twice, and
     // something waited behind a pump that had done all it could.
     for seed in (0..24).chain([33, 430, 505, 585]) {
         let (mut f, mut s) = (Factory::new(&c, 1), Slow::new(&c));
         let m = Maker::new(&c, seed, 0);
         let mut rng = Rng::new(seed, "pumps");
-        let (mut nodes, mut lines) = (vec![], vec![]);
+        let mut dams = Rng::new(seed, "dams");
+        let (mut nodes, mut lines, mut wheels) = (vec![], vec![], vec![]);
         let mut next = 0;
         // Few and large bodies, or many small ones.
         let size = 12 + rng.below(25);
@@ -467,6 +469,7 @@ fn pumps_equal_the_slow_reference() {
                         team,
                     };
                     change_both(&mut f, &mut s, &c, &wheel, "start").unwrap();
+                    wheels.push(EntityId(next));
                     let a = PortRef { entity: EntityId(next), port: 0 };
                     next += 1;
                     let shaft = SiteChange::AddShaft {
@@ -550,6 +553,18 @@ fn pumps_equal_the_slow_reference() {
                 let pour = SiteChange::Pour { entity, item, litres, out: rng.below(2) == 0 };
                 poured += u32::from(change_both(&mut f, &mut s, &c, &pour, &when).is_some());
             }
+            // Mill Dams take from the wheels, and help them.
+            if seed % 2 == 0 && dams.below(60) == 0 && !wheels.is_empty() {
+                let entity = wheels[dams.below(wheels.len() as u64) as usize];
+                let percent = [0, 25, 70, 100, 145][dams.below(5) as usize];
+                let flow = SiteChange::Flow { entity, percent };
+                watered += u32::from(change_both(&mut f, &mut s, &c, &flow, &when).is_some());
+            }
+            // Something falls on a machine.
+            if seed % 2 == 0 && dams.below(200) == 0 && !wheels.is_empty() {
+                let entity = wheels[dams.below(wheels.len() as u64) as usize];
+                fell += u32::from(change_both(&mut f, &mut s, &c, &SiteChange::BreakPin { entity }, &when).is_some());
+            }
             if rng.below(25) == 0 {
                 let change = match rng.below(7) {
                     6 => Some(nonsense(&mut rng)),
@@ -587,6 +602,8 @@ fn pumps_equal_the_slow_reference() {
     }
     println!("{lifted} pumps at work, {slowed} slowed, {stuck} with nobody who takes it, {changed} changes, {dug} dug");
     assert!(lifted > 1000 && stuck > 1000 && slowed > 1000 && changed > 300 && dug > 1000 && poured > 100, "{poured}");
+    assert!(watered > 20, "{watered}");
+    assert!(fell > 20, "{fell}");
 }
 
 /// Junctions go onto running belts.

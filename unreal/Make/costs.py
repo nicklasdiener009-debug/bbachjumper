@@ -37,6 +37,9 @@ def plan(costs, name, made, compare=False, only=()):
     views = [v for v in views if not only or v["name"] in only]
     if compare:
         return {**finished(costs, where, views, middle, turns(costs, where)), "step": costs["step"]}
+    # A place that is only there to be looked at: one picture of each view.
+    if where.get("stills"):
+        return finished(costs, where, views, middle, [{"name": NORMAL, "set": {}, "picture": True, "parts": True}])
     single, trials = False, []
     always = {k: str(v) for k, v in where.get("always", {}).items()}
     for i, trial in enumerate(t for t in costs["trials"] if name in t.get("only", costs["places"])):

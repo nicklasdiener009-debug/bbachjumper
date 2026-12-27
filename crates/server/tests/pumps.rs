@@ -83,7 +83,7 @@ fn a_deep_shaft_digs_only_while_its_water_is_pumped_out() {
     let at = s.players[ada].client.me().pos;
     let c = s.content.clone();
     let wanted = &c.machine(c.find_machine("deep_shaft").unwrap()).unwrap().extracts;
-    let spots = s.map.deposits().filter(|(_, d)| wanted.contains(&d.resource)).map(|(_, d)| d.pos);
+    let spots = s.map.surface_deposits().filter(|(_, d)| wanted.contains(&d.resource)).map(|(_, d)| d.pos);
     let spot = spots.min_by_key(|p| p.distance2(at)).unwrap();
 
     walk_to(&mut s, ada, spot.x, spot.z - 18_000);

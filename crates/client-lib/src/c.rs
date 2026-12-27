@@ -302,6 +302,9 @@ pub unsafe extern "C" fn ff_sound_hear(sound: *mut FfSound, client: *mut FfClien
             sound.0.hear(&c.client, kept.map(|g| &g.drawing), &built, &gone, &hears);
             sound.0.told(&c.client, notes, doors, &built);
             sound.0.fought(&c.client, blows);
+            c.captions.extend(sound.0.captions());
+            // Where no menus read them, they don't pile up.
+            c.captions.drain(..c.captions.len().saturating_sub(64));
             0
         })
     }
@@ -508,7 +511,12 @@ impl Door for GameDoor {
         let mut told = vec![];
         // SAFETY: as in `open`.
         unsafe {
-            with(self.client, (), |c| told.extend(c.events.iter().filter_map(|e| crate::news(&c.client, e))));
+            with(self.client, (), |c| {
+                told.extend(c.events.iter().filter_map(|e| crate::news(&c.client, e)));
+                told.extend(
+                    std::mem::take(&mut c.captions).into_iter().map(|what| serde_json::json!({ "what": what })),
+                );
+            });
         }
         told
     }
@@ -835,6 +843,33 @@ pub unsafe extern "C" fn ff_fallen(client: *mut FfClient, list: *mut FfFallen, r
                 list.add(i).write(FfFallen { at, turn: f32::from(*turn) / 256.0 });
             }
             fallen.len()
+        })
+    }
+}
+
+/// A rock that comes down a slope, as in the header.
+#[repr(C)]
+pub struct FfRock {
+    at: FfPos,
+    heading: f32,
+    roll: f32,
+    size: f32,
+    speed: f32,
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_rocks(client: *mut FfClient, list: *mut FfRock, room: usize) -> usize {
+    // SAFETY: the caller passes a handle that is open, or null, and room for so many.
+    unsafe {
+        with(client, 0, |c| {
+            let rocks = crate::rocks::rocks(&c.client);
+            for (i, r) in rocks.iter().take(if list.is_null() { 0 } else { room }).enumerate() {
+                let (at, heading) = (FfPos::from(&r.at), r.heading);
+                list.add(i).write(FfRock { at, heading, roll: r.roll, size: r.size, speed: r.speed });
+            }
+            rocks.len()
         })
     }
 }

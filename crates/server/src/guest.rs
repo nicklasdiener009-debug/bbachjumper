@@ -5,20 +5,23 @@ use crate::doing::Doings;
 use crate::fights;
 use crate::game::{Game, KEPT_ANSWERS};
 use ff_animals::Gait;
-use ff_api::{BuildKind, EntityId, Event, Ground, PlayerCommand, PlayerId, SiteChange, SiteId, Stack, TeamId};
+use ff_api::{
+    BuildKind, EntityId, Event, Ground, PlayerCommand, PlayerId, SignedOn, SiteChange, SiteId, Stack, TeamId,
+};
 use ff_base::{Pos, Section, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_building::Built;
 use ff_content::ItemId;
 use ff_players::Player;
 use ff_protocol::{
-    Answer, Answered, Body, BodyNews, CallSeen, CartSeen, ClockNews, Delivery, DriftSeen, Fallen, FindSeen, FolkNews,
-    GameSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, Numbered,
-    Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport,
-    RaidSight, Ride, RouteSeen, ServerMessage, Shape, TeamNews, TeamShare, VillageGood, VillageNews, WallStoreSeen,
-    BUILT_SQUARE_M, FALLEN_MM, MOST_BUILT_SQUARES, MOST_CHESTS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME, MOST_IN_POCKET,
-    MOST_STORES,
+    Answer, Answered, Body, BodyNews, CallSeen, CartSeen, ClockNews, DamSeen, DamTouch, Delivery, DriftSeen, Fallen,
+    FindSeen, FolkNews, GameSeen, HoundSeen, LessonNews, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace,
+    MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed,
+    RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen,
+    SignSold, SpiderSeen, TeamNews, TeamShare, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M,
+    FALLEN_MM, MOST_BUILT_SQUARES, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME,
+    MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES, MOST_TOUCHES, MOST_WHEELS, MOST_WOUND,
 };
-use ff_world::World;
+use ff_world::{Spider, Touch, World};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// What `world/guards.rs` gives the guards as a team, cut to the size of a team's number.
@@ -27,6 +30,8 @@ const GUARD_TEAM: TeamId = TeamId(100_000u32 as u16);
 /// How far a team sees its own things, and those of others (starting values).
 const OWN_SIGHT_MM: u64 = 300_000;
 const SIGHT_MM: u64 = 80_000;
+/// So near the clockwork spider of another team is seen, and only half as far when it creeps.
+const SPIDER_SIGHT_MM: u64 = 30_000;
 /// What is in sight goes out of it only this much farther away, so nothing flickers.
 const MARGIN_MM: u64 = 20_000;
 /// Looking around is not done every tick, and the players take turns. What is newly built
@@ -83,6 +88,7 @@ struct Told {
     young: bool,
     place: MountPlace,
     luggage: Option<Vec<(ItemId, u32)>>,
+    hound: Option<HoundSeen>,
 }
 
 impl Mirrored {
@@ -210,6 +216,9 @@ pub struct Guest {
     outlines: BTreeMap<EntityId, OutlineSeen>,
     /// The logs of its team in the rivers, as it was told.
     drifts: Vec<DriftSeen>,
+    /// The Mill Dams and the wheels they touch, as it was told.
+    dams: (Vec<DamSeen>, Vec<WheelSeen>),
+    noises: Vec<NoiseSeen>,
     /// Its team's carts and routes have been told, so from now on only what is new.
     knows_carts: bool,
     /// The barter offers last told.
@@ -226,6 +235,13 @@ pub struct Guest {
     /// The wall stores of the team and its last raid hour, as last told.
     wall_stores: Vec<WallStoreSeen>,
     raid_report: Option<RaidReport>,
+    hidden: Hidden,
+    /// Their clockwork spider, as last told.
+    spider: Option<SpiderSeen>,
+    /// The signs of others it sees and those on the board of the halls, as last told.
+    signs: Signs,
+    /// Where the player was told that the sign of their own team is. Coming by again is no news.
+    own_signs: BTreeSet<(SignedOn, ItemId)>,
     /// The raid that goes on, as last told.
     raid_sight: Option<RaidSight>,
     /// The bedroll they wake beside, and all of their team, as they were last told.
@@ -314,6 +330,40 @@ fn stores_for(world: &World, team: TeamId) -> Vec<WallStoreSeen> {
     world.store_looks(team).take(MOST_STORES).map(seen).collect()
 }
 
+/// What only its own team is told of a base.
+type Hidden = (Vec<(EntityId, Vec<(ItemId, u32)>)>, Vec<EntityId>);
+
+fn hidden(world: &World, team: TeamId) -> Hidden {
+    let cellars = world.cellars_of(team).map(|(floor, goods)| (floor, goods.iter().map(|(i, n)| (*i, *n)).collect()));
+    (cellars.take(MOST_CELLARS).collect(), world.wound_up(team).take(MOST_WOUND).collect())
+}
+
+/// The signs a player sees, the last sales of signed goods, and the people of their teams.
+type Signs = (Vec<SignSeen>, Vec<SignSold>, Vec<(TeamId, Vec<String>)>);
+
+fn signs(world: &World, player: PlayerId) -> Signs {
+    let seen = world.signs_in_sight(player).into_iter();
+    let seen: Vec<SignSeen> =
+        seen.map(|s| SignSeen { on: s.on, item: s.item, amount: s.amount, maker: s.maker }).collect();
+    let name = |id: PlayerId| world.players().get(id).map_or_else(String::new, |p| p.name.clone());
+    let sold = world.signs().sold.iter();
+    let sold: Vec<SignSold> = sold
+        .map(|s| SignSold { item: s.item, amount: s.amount, maker: s.maker, by: name(s.by), tick: s.tick })
+        .collect();
+    let makers: BTreeSet<TeamId> = seen.iter().map(|s| s.maker).chain(sold.iter().map(|s| s.maker)).collect();
+    let makers = makers.into_iter().take(MOST_MAKERS).map(|team| (team, world.people_of(team))).collect();
+    (seen, sold, makers)
+}
+
+/// The clockwork spider that runs or waits for this player.
+fn spider_of(world: &World, player: PlayerId) -> Option<SpiderSeen> {
+    let (spider, s) = world.own_spider(player)?;
+    let steps = u64::from(s.left);
+    let (until, left) = if s.steered { (Some(world.step() + steps), 0) } else { (None, s.left) };
+    let pos = if s.steered { world.players().get(player)?.pos } else { s.pos };
+    Some(SpiderSeen { spider, until, left, pos })
+}
+
 /// How the last raid hour went, but not while one goes on: what is in a sack may still come back.
 fn raid_report(world: &World, team: TeamId) -> Option<RaidReport> {
     let raids = world.raids();
@@ -321,6 +371,7 @@ fn raid_report(world: &World, team: TeamId) -> Option<RaidReport> {
     let loot = |list: &[ff_world::Taken]| {
         list.iter().map(|t| RaidLoot { item: t.item, amount: t.amount, part: t.part, from: t.from }).collect()
     };
+    let takers = world.raid_takers(team).iter();
     let (bonus_pct, bonus_days) = raids.bonus_left(team).unwrap_or((0, 0));
     Some(RaidReport {
         by: r.by.clone(),
@@ -328,6 +379,7 @@ fn raid_report(world: &World, team: TeamId) -> Option<RaidReport> {
         lost: loot(&r.lost),
         won: loot(&r.won),
         dropped: loot(&r.dropped),
+        takers: takers.map(|t| RaidTaker { name: t.name.clone(), goods: loot(&t.goods) }).collect(),
         walls_broken: r.walls_broken,
         walls_there: world.walls_broken_there(team),
         bonus_pct,
@@ -549,6 +601,8 @@ impl Guest {
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
             drifts: Vec::new(),
+            dams: Default::default(),
+            noises: Vec::new(),
             knows_carts: false,
             offers: Vec::new(),
             carts: BTreeMap::new(),
@@ -558,6 +612,10 @@ impl Guest {
             empty_chests: Vec::new(),
             fallen: FallenTold::default(),
             wall_stores: Vec::new(),
+            hidden: Hidden::default(),
+            spider: None,
+            signs: Signs::default(),
+            own_signs: BTreeSet::new(),
             raid_report: None,
             raid_sight: None,
             waking: Default::default(),
@@ -611,7 +669,11 @@ impl Guest {
         let counts = match &self.waiting.front()?.1.command {
             PlayerCommand::SetRoute { .. } => ROUTE_COUNTS_AS,
             // So does what looks for the way of a river.
-            PlayerCommand::CallHorse {} | PlayerCommand::Release { .. } => CALL_COUNTS_AS,
+            // And what moves the place one looks from by as much as 250 m.
+            PlayerCommand::CallHorse {}
+            | PlayerCommand::Release { .. }
+            | PlayerCommand::Sluice { .. }
+            | PlayerCommand::SteerSpider { .. } => CALL_COUNTS_AS,
             // Each thing counts. More than the allowance ever holds could never be done.
             PlayerCommand::RemoveMany { entities } => (entities.iter().count() as u64).min(MOST_AT_ONCE),
             _ => 1,
@@ -684,6 +746,9 @@ impl Guest {
     pub fn tell(&mut self, game: &Game, news: &mut News, room: bool) -> Vec<ServerMessage> {
         let world = &game.world;
         let Some(me) = world.players().get(self.player) else { return vec![] };
+        // Whoever steers a clockwork spider is told what they would be told if they stood where it is.
+        let there = world.steers(self.player).map(|s| Player { pos: s.pos, ..me.clone() });
+        let me = there.as_ref().unwrap_or(me);
         let tick = world.step() / STEPS_PER_TICK;
         let mut out: Vec<ServerMessage> = self.welcome.take().into_iter().collect();
         if let Some(team) = world.progress().team(self.team).filter(|t| t.unlocked().len() != self.unlocks) {
@@ -716,6 +781,17 @@ impl Guest {
             self.wall_stores.clone_from(&stores);
             out.push(ServerMessage::WallStores { list: stores });
         }
+        let hidden = hidden(world, self.team);
+        if self.hidden != hidden {
+            self.hidden.clone_from(&hidden);
+            out.push(ServerMessage::Hidden { cellars: hidden.0, wound: hidden.1 });
+        }
+        // The first time only when all else in sight has been told. A sale is told at once: its event has no name.
+        let sold = news.events.iter().any(|(_, event)| matches!(event, Event::SignSold { .. }));
+        let turn = (tick + u64::from(self.player.0)).is_multiple_of(LOOK_EVERY_TICKS);
+        if self.looked.is_some() && (sold || turn) {
+            self.look_at_signs(world, &mut out);
+        }
         let report = raid_report(world, self.team).filter(|r| self.raid_report.as_ref() != Some(r));
         if let Some(report) = report {
             self.raid_report = Some(report.clone());
@@ -726,6 +802,11 @@ impl Guest {
         if self.raid_sight != sight {
             self.raid_sight.clone_from(&sight);
             out.push(ServerMessage::RaidSight { sight });
+        }
+        let spider = spider_of(world, self.player);
+        if self.spider != spider {
+            self.spider.clone_from(&spider);
+            out.push(ServerMessage::Spider { own: spider });
         }
         let waking = (world.wakes_at(self.player), world.bedrolls(self.team).collect());
         if self.waking != waking {
@@ -753,6 +834,8 @@ impl Guest {
         self.look_at_parcels(game, me, &mut out);
         self.look_at_outlines(game, me, &mut out);
         self.look_at_drifts(game, &mut out);
+        self.look_at_dams(game, me, turn, &mut out);
+        self.look_at_noises(game, &mut out);
         self.look_at_carts(game, me, news, tick, &mut out);
         self.look_at_offers(game, &mut out);
         if tick.is_multiple_of(GAME_EVERY_TICKS) {
@@ -793,6 +876,7 @@ impl Guest {
         let empty: Vec<Pos> = (world.map().blocks().finds_near(me.pos, SIGHT_MM as u32))
             .filter(|s| world.cache_is_empty(s.pos))
             .map(|s| s.pos)
+            .chain(world.emptied_round_chests(me.pos, SIGHT_MM))
             .take(MOST_CHESTS)
             .collect();
         if empty != self.empty_chests {
@@ -833,6 +917,19 @@ impl Guest {
                 self.sees(me, by.map_or(TeamId(u16::MAX), |p| p.team), *pos, 0)
             }
         }
+    }
+
+    /// The signs that this player sees, and an event for each new place with that of their own team.
+    fn look_at_signs(&mut self, world: &World, out: &mut Vec<ServerMessage>) {
+        let now = signs(world, self.player);
+        if now == self.signs {
+            return;
+        }
+        let own = now.0.iter().filter(|s| s.maker == self.team && self.own_signs.insert((s.on, s.item)));
+        let events = own.map(|s| Event::SignSeen { item: s.item, amount: s.amount, on: s.on }).collect();
+        self.signs.clone_from(&now);
+        out.push(ServerMessage::Signs { seen: now.0, sold: now.1, makers: now.2 });
+        out.extend(ServerMessage::events(events));
     }
 
     /// What came into sight and what went out of it: all that was built or removed in this
@@ -1037,13 +1134,22 @@ impl Guest {
                 down: m.down > 0,
             };
             let young = world.animals().is_young(entity);
-            let told = Told { place, young, luggage: open.then(|| m.luggage.items().collect()) };
+            // Strangers see that it stands still, not whose it is or how long it still runs.
+            let ours = m.team == self.team;
+            let hound = world.clock_hounds().get(&entity).map(|h| HoundSeen {
+                minder: h.minder.filter(|_| ours),
+                order: h.order,
+                wound_pct: if ours || h.wound == 0 { world.hound_wound_pct(h) } else { 100 },
+                growls: world.step() < h.stares,
+            });
+            let told = Told { place, young, luggage: open.then(|| m.luggage.items().collect()), hound };
             let again = (tick + u64::from(entity.0)).is_multiple_of(PLACE_AGAIN_TICKS);
-            let state = |t: &Told| (t.place.rider, t.place.rider_away, t.place.down, t.young);
+            let state = |t: &Told| (t.place.rider, t.place.rider_away, t.place.down, t.young, t.hound);
             if old.as_ref().is_none_or(|o| o.luggage != told.luggage || state(o) != state(&told)) {
                 let t = world.animals().traits(entity);
                 let traits = (t.pace, t.hardy, t.load);
-                new.push(Mount { kind: m.kind, team: m.team, place, luggage: told.luggage.clone(), traits, young });
+                let (kind, team, luggage) = (m.kind, m.team, told.luggage.clone());
+                new.push(Mount { kind, team, place, luggage, traits, young, hound });
             } else if again || old.is_some_and(|o| o.place != place) {
                 places.push(place);
             }
@@ -1101,6 +1207,17 @@ impl Guest {
         out.extend(ServerMessage::outlines(new, before.into_keys().collect()));
     }
 
+    /// The factories of others that this player hears.
+    fn look_at_noises(&mut self, game: &Game, out: &mut Vec<ServerMessage>) {
+        let heard = game.world.noises_heard(self.player);
+        let heard: Vec<NoiseSeen> =
+            heard.into_iter().take(MOST_NOISES).map(|(way, strength)| NoiseSeen { way, strength }).collect();
+        if heard != self.noises {
+            out.push(ServerMessage::Noises { list: heard.clone() });
+            self.noises = heard;
+        }
+    }
+
     /// The own team's logs in the rivers, each load once with its whole way.
     fn look_at_drifts(&mut self, game: &Game, out: &mut Vec<ServerMessage>) {
         let all = game.world.drifts();
@@ -1122,6 +1239,44 @@ impl Guest {
         if own != self.drifts {
             out.push(ServerMessage::Drifts { list: own.clone() });
             self.drifts = own;
+        }
+    }
+
+    /// The Mill Dams it may know of, and what they do to the wheels of its team. Never anything of the wheels of
+    /// another team. The wheels are looked at again when a dam changes, and now and then.
+    fn look_at_dams(&mut self, game: &Game, me: &Player, turn: bool, out: &mut Vec<ServerMessage>) {
+        let world = &game.world;
+        let all = world.dam_views();
+        if all.is_empty() && self.dams == Default::default() {
+            return;
+        }
+        let touched: BTreeSet<EntityId> = self.dams.1.iter().flat_map(|w| w.by.iter().map(|t| t.dam)).collect();
+        let seen =
+            |d: &&ff_world::DamView| d.team == self.team || touched.contains(&d.dam) || self.sees(me, d.team, d.pos, 0);
+        let dams: Vec<DamSeen> = all
+            .iter()
+            .filter(seen)
+            .take(MOST_DAMS)
+            .map(|d| DamSeen { dam: d.dam, team: d.team, held: d.held, forced_until: d.forced_until })
+            .collect();
+        let wheels = if turn || dams != self.dams.0 {
+            let wheel = |(wheel, percent, on): (EntityId, u8, Vec<(EntityId, TeamId, Touch)>)| {
+                let touch = |(dam, team, touch): (EntityId, TeamId, Touch)| match touch {
+                    Touch::Takes(percent) => DamTouch { dam, team, helps: false, percent },
+                    Touch::Helps(percent) => DamTouch { dam, team, helps: true, percent },
+                };
+                let mut by: Vec<DamTouch> = on.into_iter().map(touch).collect();
+                by.sort_by_key(|t| (std::cmp::Reverse(t.percent), t.dam));
+                by.truncate(MOST_TOUCHES);
+                WheelSeen { wheel, percent, by }
+            };
+            world.touched_wheels(self.team).into_iter().take(MOST_WHEELS).map(wheel).collect()
+        } else {
+            self.dams.1.clone()
+        };
+        if (&dams, &wheels) != (&self.dams.0, &self.dams.1) {
+            out.push(ServerMessage::Dams { dams: dams.clone(), wheels: wheels.clone() });
+            self.dams = (dams, wheels);
         }
     }
 
@@ -1236,7 +1391,10 @@ impl Guest {
         armed: &BTreeSet<PlayerId>,
     ) -> impl Iterator<Item = ServerMessage> {
         let players = game.world.players();
-        let near = game.world.bodies().filter(|(id, p)| *id != self.player && self.sees(me, p.team, p.pos, 0));
+        // Through the eyes of a clockwork spider one sees the own body, too.
+        let steers = game.world.steers(self.player);
+        let other = |id| id != self.player || steers.is_some();
+        let near = game.world.bodies().filter(|(id, p)| other(*id) && self.sees(me, p.team, p.pos, 0));
         let body = |(player, p): (PlayerId, &Player)| {
             let mut moving = if p.input.right == 0 && p.input.forward == 0 {
                 Moving::STANDS
@@ -1245,7 +1403,7 @@ impl Guest {
             } else {
                 Moving::WALKS
             };
-            if players.motion(player).is_some_and(|m| m.up != 0 || m.y != 0) {
+            if players.motion(player).is_some_and(|m| m.up != 0) {
                 moving = moving.and(Moving::IN_AIR);
             }
             if p.input.crouch {
@@ -1254,8 +1412,26 @@ impl Guest {
             let look_up = news.doings.look_up(player);
             Body { player, team: p.team, pos: p.pos, turn: p.input.turn, moving, look_up }
         };
-        let m = players.motion(self.player).unwrap_or_default();
-        let you = OwnBody { pos: me.pos, rest: (m.x, m.y, m.z), up: m.up, ride: ride(game, self.player) };
+        let crawls = steers.is_some();
+        let m = steers.map(|s| s.motion).or_else(|| players.motion(self.player)).unwrap_or_default();
+        let ride = ride(game, self.player).filter(|_| !crawls);
+        let you = OwnBody { pos: me.pos, rest: (m.x, m.y, m.z), up: m.up, ride, crawls };
+        let spiders = game.world.spiders().filter(|(_, s)| {
+            let far = match (s.team == self.team, s.crouch) {
+                (true, _) => OWN_SIGHT_MM,
+                (false, creeps) => SPIDER_SIGHT_MM / if creeps { 2 } else { 1 },
+            };
+            !(s.owner == self.player && s.steered) && me.pos.within(s.pos, far)
+        });
+        let spider = |(player, s): (PlayerId, &Spider)| {
+            let moving = match (s.lies(), s.right == 0 && s.forward == 0) {
+                (true, _) => Moving::LIES,
+                (_, true) => Moving::STANDS,
+                _ => Moving::WALKS,
+            };
+            let moving = if s.crouch { moving.and(Moving::CROUCHES) } else { moving };
+            Body { player, team: s.team, pos: s.pos, turn: s.turn, moving, look_up: 0 }
+        };
         // The guards of an expedition are bodies like those of players, also while they only stand.
         let guards = game.world.guards().filter(|(_, pos, _)| self.sees(me, GUARD_TEAM, *pos, 0));
         let guard = |(player, pos, turn): (PlayerId, Pos, u16)| Body {
@@ -1266,7 +1442,7 @@ impl Guest {
             moving: Moving::STANDS,
             look_up: 0,
         };
-        let all: Vec<Body> = near.map(body).chain(guards.map(guard)).collect();
+        let all: Vec<Body> = near.map(body).chain(guards.map(guard)).chain(spiders.map(spider)).collect();
         let mut before = std::mem::take(&mut self.bodies);
         let mut list = Vec::new();
         for body in all {
@@ -1798,7 +1974,7 @@ mod tests {
         let (mut rng, mut news) = (ff_base::Rng::new(9, "doings"), News::default());
         let start = game.world.map().start(TeamId(0));
         let solid = |r| c.item(c.resource(r).unwrap().item).unwrap().form == ff_content::Form::Solid;
-        let ores = game.world.map().deposits().filter(|(_, d)| solid(d.resource)).map(|(id, d)| (id, d.pos));
+        let ores = game.world.map().surface_deposits().filter(|(_, d)| solid(d.resource)).map(|(id, d)| (id, d.pos));
         let ore = ores.min_by_key(|(_, p)| p.distance2(start)).unwrap();
         // Teams 0 and 2 start at the same site.
         let names = [("Ada", 0), ("Bob", 0), ("Cat", 0), ("Eve", 2), ("Fay", 2), ("Gus", 2)];

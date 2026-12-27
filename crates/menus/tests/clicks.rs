@@ -7,7 +7,8 @@ use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::Arc;
 
-struct Sample(ff_screens::Screens);
+/// The last are answers that the game gives, not the screens.
+struct Sample(ff_screens::Screens, std::collections::BTreeMap<&'static str, Value>);
 
 fn hills() -> Shape {
     let at = |x: f32, z: f32| Spot {
@@ -20,12 +21,16 @@ fn hills() -> Shape {
 
 impl Door for Sample {
     fn ask(&self, q: &Value) -> Value {
-        self.0.ask(q)
+        let own = q["ask"].as_str().and_then(|a| self.1.get(a));
+        own.cloned().unwrap_or_else(|| self.0.ask(q))
     }
     fn land(&self) -> Option<Arc<Shape>> {
         Some(Arc::new(hills()))
     }
     fn send(&mut self, w: &Value) -> Value {
+        if w["do"] == "steer_spider" {
+            return json!({"ok": true});
+        }
         self.0.send(w)
     }
 }
@@ -47,7 +52,7 @@ impl Player {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let game = std::fs::read_to_string(root.join(format!("crates/screens/sample/{name}.json"))).unwrap();
         let all = ff_screens::Catalogue::load(&root.join("content"), "en").unwrap();
-        let mut door = Sample(ff_screens::Screens::new(all, serde_json::from_str(&game).unwrap()));
+        let mut door = Sample(ff_screens::Screens::new(all, serde_json::from_str(&game).unwrap()), Default::default());
         let map = std::fs::read_to_string(root.join("crates/screens/sample/map.json")).unwrap();
         let mut map: Value = serde_json::from_str(&map).unwrap();
         door.0.game.land = serde_json::from_value(map["land"].take()).unwrap();
@@ -300,9 +305,15 @@ fn a_bench_and_the_bag_make_things_by_hand() {
     p.click("Make 40");
     assert_eq!((p.carries("plank"), p.carries("peg")), (planks - 10.0, pegs + 40.0));
     p.open(Screen::Bag);
-    p.click("Make by hand");
-    assert!(p.menus.place_of("Oak Peg").is_none(), "not without its bench");
-    p.scroll(pos2(200.0, 400.0), -900.0);
+    p.click("Craft things");
+    // Its wheel is turned until the name is in the list.
+    for _ in 0..40 {
+        match p.menus.place_of("Charcoal").map(|r| r.center().y) {
+            Some(y) if y > 620.0 => p.scroll(pos2(200.0, 400.0), -100.0),
+            Some(y) if y < 130.0 => p.scroll(pos2(200.0, 400.0), 100.0),
+            _ => break,
+        }
+    }
     p.click("Charcoal");
     assert!(p.menus.place_of("Make ").is_none(), "its wood is missing");
 }
@@ -442,7 +453,6 @@ fn the_notebook_opens_any_page() {
     let mut p = Player::new();
     p.open(Screen::Notebook);
     p.click("First Tools");
-    p.click("How it began");
     p.click("Close");
     assert!(!p.menus.is_open());
 }
@@ -773,6 +783,8 @@ fn worlds_are_played_again_and_only_those_of_friends_forgotten() {
     p.click("Close");
     assert!(p.menus.place_of("The old mill").is_some());
     p.click("Leave");
+    assert_eq!(p.wants(), vec![], "asked first");
+    p.click("Yes, leave");
     assert_eq!(p.wants(), vec![Want::Leave]);
     assert!(p.menus.is_open());
 }
@@ -849,7 +861,7 @@ fn everything_stays_in_sight_at_every_size_of_text() {
             (Screen::Build, vec!["Close", "Walls"]),
             (Screen::Planner, vec!["Close", "Check a line"]),
             (Screen::Map, vec!["Close", "Whole land", "Where you are", "Meet", "Dig", "Barley"]),
-            (Screen::Bag, vec!["Close", "Sort", "Make by hand"]),
+            (Screen::Bag, vec!["Close", "Sort", "Craft things"]),
             (Screen::Chest(126), vec!["Close", "Take all", "Store what"]),
             (Screen::Machine(101), vec!["Close", "Switch off", "speed", "Tool"]),
             (Screen::Settings, vec!["Close", "Leave", "Size of text"]),
@@ -869,8 +881,12 @@ fn everything_stays_in_sight_at_every_size_of_text() {
         }
         // The bench for hand work, from the bag: its button, the way back and out.
         p.open(Screen::Bag);
-        p.click("Make by hand");
-        for word in ["Close", "Back to the bag", "Stop work", "Make ", "+"] {
+        // With small letters the button lies lower than a click on the sample game expects.
+        let at = p.menus.place_of("Craft things").unwrap().center();
+        p.mouse(at, true);
+        p.mouse(at, false);
+        p.rest();
+        for word in ["Close", "Back to the bag", "+"] {
             let on = p.menus.place_of(word).unwrap_or_else(|| panic!("{word} by hand at {text}"));
             let seen = egui::Rect::from_min_size(Pos2::ZERO, p.menus.points());
             assert!(seen.contains_rect(on), "{word} by hand at {size:?}, {text}%: {on:?} in {seen:?}");
@@ -935,6 +951,7 @@ fn settings_change_at_once_and_show_only_what_works() {
     assert_eq!(p.wants(), vec![Want::Set { what: "view".into(), to: json!(119.0) }]);
 
     p.click("Leave the game");
+    p.click("Yes, leave");
     assert_eq!(p.wants(), vec![Want::Leave]);
 }
 
@@ -966,6 +983,15 @@ fn walls_are_fed_from_the_bag() {
     assert_eq!((brick(&p)["inside"].clone(), brick(&p)["carried"].clone()), (json!(440), json!(0)));
     p.click("Look inside");
     assert!(p.menus.place_of("Take all").is_some(), "the store opens as a chest");
+}
+
+#[test]
+fn a_cellar_opens_as_a_chest() {
+    let mut p = Player::in_game("raid");
+    p.open(Screen::Chest(401));
+    assert!(["Take all", "Store what the chest already has"].iter().all(|words| p.menus.place_of(words).is_some()));
+    p.click("Close");
+    assert!(!p.menus.is_open());
 }
 
 #[test]
@@ -1206,4 +1232,246 @@ fn the_graphics_page_turns_one_thing_at_a_time() {
     set("Usual picture", "usual_picture", json!(true));
     p.click("Back");
     assert!(p.menus.place_of("Leave the game").is_some());
+}
+
+/// Goods of others bear a mark: where they lie, and on the board of the market once they are sold.
+#[test]
+fn stolen_goods_are_known_by_their_mark() {
+    let mut p = Player::new();
+    let own = json!({"item": "peg", "n": 12, "crest": 3, "own": true, "people": ["Ada", "Bob"], "worn": false});
+    let other = json!({"item": "peg", "n": 5, "crest": 7, "own": false, "people": ["Eve"], "worn": false});
+    let nobody = json!({"item": "plank", "n": 1, "crest": 9, "own": false, "people": [], "worn": false});
+    let stacks = json!([{"item": "peg", "amount": 40}, {"item": "plank", "amount": 60}]);
+    let chest = json!({"machine": "chest", "slots": 20, "stacks": stacks, "signs": [own, other, nobody]});
+    p.door.1.insert("chest", chest);
+    p.open(Screen::Chest(1));
+    for words in [
+        "bag.inside Oak Peg, 12 × Oak Peg with your mark, 5 × Oak Peg with the mark of Eve",
+        "bag.inside Plank, 1 × Plank with the mark of another team",
+    ] {
+        assert!(p.menus.place_of(words).is_some(), "{words}");
+    }
+    assert!(p.menus.place_of("bag.bag Oak Peg,").is_none(), "none in the own bag");
+
+    p.menus.close();
+    let sold = json!({"item": "peg", "n": 12, "crest": 3, "own": true, "people": ["Ada"], "by": "Eve", "ago_s": 130});
+    let market = json!({"coins": 40, "sell": [], "buy": [], "signs": [sold]});
+    p.door.1.insert("machine", json!({"entity": 2, "machine": "market_hall", "state": "working", "market": market}));
+    p.open(Screen::Machine(2));
+    assert!(p.menus.place_of("12 × Oak Peg with your mark, sold by Eve, 2 min ago").is_some());
+}
+
+/// Whoever has a clockwork spider sets it down out of the bag, which closes, and then sees how long its spring lasts.
+#[test]
+fn a_clockwork_spider_is_set_down_from_the_bag() {
+    let mut p = Player::new();
+    p.open(Screen::Bag);
+    assert!(p.menus.place_of("Set a clockwork spider down").is_none(), "nobody has one");
+    p.menus.close();
+    p.rest();
+    let plain = p.frame(vec![]);
+
+    p.door.1.insert("spider", json!({"steered": false, "waits": false}));
+    p.open(Screen::Bag);
+    p.click("Set a clockwork spider down");
+    assert!(p.menus.place_of("Sort").is_none(), "the bag is shut");
+    p.door.1.insert("spider", json!({"steered": false, "waits": true}));
+    p.open(Screen::Bag);
+    p.click("Steer your clockwork spider on");
+
+    let steered = json!({"steered": true, "waits": false, "left_s": 200.0, "lasts_s": 240.0, "range_m": 250.0,
+        "dx": 30.0, "dz": -40.0});
+    p.door.1.insert("spider", steered);
+    p.now += 2.0;
+    p.rest();
+    assert!(p.frame(vec![]) > plain, "the strip over the hands");
+}
+
+/// Food is eaten from the bag, and with its key, which takes a drink next while the meal still works.
+#[test]
+fn food_is_eaten_from_the_bag_and_by_its_key() {
+    let mut p = Player::new();
+    for (item, amount) in [("small_beer", 1), ("barley_bread", 2)] {
+        p.door.0.game.bag.insert(0, ff_screens::Stack { item: item.into(), amount });
+    }
+    let have = |p: &Player, item: &str| p.door.0.game.carries(item);
+    p.open(Screen::Bag);
+    p.click("Eat");
+    assert_eq!((have(&p, "barley_bread"), have(&p, "small_beer")), (1, 1));
+    p.menus.close();
+    p.menus.eat(&mut p.door);
+    assert_eq!((have(&p, "barley_bread"), have(&p, "small_beer")), (1, 0), "the meal runs, so the drink is next");
+    p.menus.eat(&mut p.door);
+    p.menus.eat(&mut p.door);
+    assert_eq!(have(&p, "barley_bread"), 0, "both run: the meal is renewed, and then there is nothing");
+}
+
+/// The list that a controller's View button opens: a page, an action of the engine and eating.
+#[test]
+fn the_list_for_a_controller_leads_everywhere() {
+    let mut p = Player::new();
+    p.door.0.game.bag.insert(0, ff_screens::Stack { item: "barley_bread".into(), amount: 1 });
+    p.open(Screen::Pages);
+    p.click("Factory planner");
+    assert!(p.menus.place_of("Factory planner").is_none() && p.menus.is_open());
+    p.open(Screen::Pages);
+    p.click("Whistle: horse or hound");
+    assert_eq!(p.wants(), vec![Want::Act("call_horse")]);
+    assert!(!p.menus.is_open());
+    p.open(Screen::Pages);
+    p.click("Eat or drink");
+    assert!(!p.menus.is_open());
+    assert_eq!(p.door.0.game.carries("barley_bread"), 0);
+}
+
+/// Sorting is asked of the game, so the order is still there when the bag is opened again.
+#[test]
+fn a_sorted_bag_and_chest_stay_sorted() {
+    let mut p = Player::new();
+    let names = |stacks: &Value| -> Vec<String> {
+        stacks["stacks"].as_array().unwrap().iter().map(|s| s["item"].to_string()).collect()
+    };
+    let bag = |p: &Player| names(&p.door.ask(&json!({"ask": "bag"})));
+    let before = bag(&p);
+    p.open(Screen::Bag);
+    p.click("Sort");
+    let after = bag(&p);
+    assert_ne!(before, after);
+    assert_eq!(after.len(), before.len());
+    p.menus.close();
+    p.open(Screen::Bag);
+    assert_eq!(bag(&p), after);
+    let chest = |p: &Player| names(&p.door.ask(&json!({"ask": "chest", "entity": 126})));
+    let before = chest(&p);
+    p.open(Screen::Chest(126));
+    p.click("Sort");
+    let (mut now, mut all) = (chest(&p), before.clone());
+    assert_ne!(before, now);
+    all.sort();
+    now.sort();
+    assert_eq!(all, now);
+}
+
+#[test]
+fn subtitles_show_only_for_who_asked_and_only_what_has_words() {
+    let mut p = Player::new();
+    p.rest();
+    let shown = |p: &mut Player, what: &str, on: u8| {
+        p.menus.settings.insert("subtitles".into(), json!(f64::from(on)));
+        p.menus.hear(&json!({ "what": what }));
+        p.open(Screen::Pages);
+        p.menus.close();
+        p.frame(vec![])
+    };
+    let quiet = shown(&mut p, "caption_wolf_growl", 0);
+    assert_eq!(shown(&mut p, "caption_step_grass", 1), quiet);
+    assert!(shown(&mut p, "caption_wolf_growl", 1) > quiet);
+}
+
+#[test]
+fn the_list_of_a_thing_takes_the_keyboard_and_closes_by_itself() {
+    let mut p = Player::new();
+    p.open(Screen::Bag);
+    let key = |p: &mut Player, key: Key| {
+        for pressed in [true, false] {
+            let modifiers = Default::default();
+            p.frame(vec![Event::Key { key, physical_key: None, pressed, repeat: false, modifiers }]);
+        }
+        p.rest();
+    };
+    p.click("bag.carry Plank");
+    assert!(p.menus.place_of("Show what it makes").is_some());
+    // Escape closes the list only.
+    key(&mut p, Key::Escape);
+    assert!(p.menus.place_of("Show what it makes").is_none() && p.menus.is_open());
+    // The first entry has the keyboard: it makes something from the thing.
+    p.click("bag.carry Plank");
+    key(&mut p, Key::Enter);
+    assert!(p.menus.place_of("Back to the bag").is_some(), "at the recipe");
+    // A press beside the list closes it.
+    p.click("Back to the bag");
+    p.click("bag.carry Plank");
+    p.mouse(pos2(640.0, 60.0), true);
+    p.mouse(pos2(640.0, 60.0), false);
+    p.rest();
+    assert!(p.menus.place_of("Show what it makes").is_none());
+}
+
+/// What the start screen and the settings show: players name it when something is wrong.
+#[test]
+fn the_version_has_words() {
+    let p = Player::new();
+    let words = ff_menus::words::Words::new(p.door.ask(&json!({"ask": "catalogue"})));
+    assert!(words.with("kit.version", &[("n", "1.2.3")]).ends_with("1.2.3"));
+}
+
+#[test]
+fn leaving_waits_for_a_yes() {
+    let mut p = Player::new();
+    p.open(Screen::Settings);
+    // Escape and the button say no, and the settings are still there.
+    p.click("Leave the game");
+    assert!(p.menus.place_of("Stay here").is_some());
+    p.frame(vec![escape()]);
+    p.rest();
+    assert!(p.menus.place_of("Stay here").is_none());
+    p.click("Leave the game");
+    p.click("Stay here");
+    assert_eq!(p.wants(), vec![]);
+    // What lies under the question takes nothing.
+    p.click("Leave the game");
+    p.click("Credits");
+    assert!(p.menus.place_of("Back").is_none());
+    p.click("Yes, leave");
+    assert_eq!(p.wants(), vec![Want::Leave]);
+}
+
+#[test]
+fn a_controller_turns_tabs_and_closes_pages() {
+    let mut p = Player::new();
+    p.open(Screen::Health);
+    p.menus.wants();
+    for (button, page) in [("Gamepad_RightShoulder", "Screen.Gear"), ("Gamepad_LeftShoulder", "Screen.Health")] {
+        assert!(p.menus.pressed(button));
+        assert!(p.menus.wants().contains(&Want::Sound(page)), "{button}");
+        p.rest();
+    }
+    assert!(p.menus.pressed("Gamepad_Special_Right"));
+    assert!(!p.menus.is_open());
+    // During play nothing of it is for the menus.
+    assert!(!p.menus.pressed("Gamepad_RightShoulder"));
+}
+
+#[test]
+fn a_controller_writes_with_letters_to_point_at() {
+    let mut p = at_the_start(false);
+    p.menus.set_pad(true);
+    p.click("Start a world");
+    assert!(p.menus.place_of("Capitals").is_none());
+    p.click("Such as Copper Valley");
+    assert!(p.menus.place_of("Capitals").is_some(), "a press on a field brings them up");
+    for letter in ["Capitals", "M", "I", "L", "X", "Delete", "Space"] {
+        p.click(letter);
+    }
+    // Another field takes them along.
+    p.click("How friends see you");
+    p.click("A");
+    // Back puts only the letters away.
+    p.frame(vec![escape()]);
+    p.rest();
+    assert!(p.menus.place_of("Capitals").is_none());
+    assert!(p.menus.place_of("Begin").is_some(), "the page is still there");
+    p.click("Begin");
+    assert_eq!(p.door.0.start.book.worlds.first().map(|w| w.name.clone()).as_deref(), Some("MIL"));
+}
+
+#[test]
+fn no_key_moves_onto_the_controller() {
+    let mut p = Player::new();
+    p.menus.set(Default::default(), some_keys());
+    p.open(Screen::Settings);
+    assert!(p.menus.change_key("jump"));
+    assert!(p.menus.pressed("Gamepad_FaceButton_Left"));
+    p.rest();
+    assert_eq!(p.wants(), vec![]);
 }

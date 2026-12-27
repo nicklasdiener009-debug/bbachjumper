@@ -72,6 +72,21 @@ wire_enum! {
         44 WallStands { structure: EntityId },
         /// Taken from the raided team's stores. `room` is what the sack still holds, in value.
         45 InSack { item: ItemId, amount: u32, room: u64 },
+        /// To the raider alone: they knocked on a floor of the raided team. `hollow`: goods lie under it.
+        113 FloorTried { floor: EntityId, hollow: bool },
+        /// To the raided team: its clockwork guard was struck down, and gets up again because it was wound up.
+        114 GuardRises { post: EntityId },
+        /// To the player alone: goods or gear close by bear the sign of the own team. Told once for each place.
+        120 SignSeen { item: ItemId, amount: u32, on: SignedOn },
+        /// To the raider alone: so many of what they have just taken bear the sign of their own team.
+        121 SignBack { item: ItemId, amount: u32 },
+        /// To the team whose sign it is: somebody has sold goods with it at a Market Hall.
+        124 SignSold { item: ItemId, amount: u32, by: PlayerId },
+        /// A clockwork spider of `team` is steered no longer, though nobody let go of it. To who steered it, and to the
+        /// team that caught it.
+        122 SpiderStopped { spider: PlayerId, team: TeamId, pos: Pos, why: SpiderEnd },
+        /// To both teams: `by` took a spider of `team` apart. `learned`: what their team got out of it.
+        123 SpiderApart { by: PlayerId, team: TeamId, learned: Option<UnlockId> },
         /// A blade hurt somebody. `part`: 0 head, 1 chest, 2 stomach, 3 and 4 the left and right
         /// arm, 5 and 6 the left and right leg. `damage` in hundredths of a point; a whole life
         /// is 100 points. 0 where nobody can be wounded: then it was only a push.
@@ -114,6 +129,13 @@ wire_enum! {
         /// A player's trip into a round is over: `out` alive, or else lost. Told only to them,
         /// before they are sent home.
         74 TripOver { out: bool },
+        /// To the player alone, back after so long away: what the team's machines made meanwhile, the most first,
+        /// what raiders took, walls broken, and machines that stand behind a broken pin.
+        126 WhileAway { minutes: u32, made: Vec<(ItemId, u32)>, lost: Vec<(ItemId, u32)>, walls: u32, pins: u32 },
+        /// How the season's contest stands: its good, how many a team must have made to win, how many seconds are left, and for each team its score and the contests it has won before.
+        127 Contest { item: ItemId, bar: u32, left_s: u32, teams: Vec<(TeamId, u32, u32)> },
+        /// A team has won a season's contest. Without a prize it was paid in coins.
+        128 ContestWon { team: TeamId, item: ItemId, prize: Option<UnlockId> },
         /// To the player alone, at home after an expedition: what they came back with and did not take along, and what
         /// old drawings have taught the team, and how many places survey maps have put on its map.
         102 BroughtHome { goods: Vec<(ItemId, u32)>, learnt: Vec<UnlockId>, places: u8 },
@@ -146,10 +168,43 @@ wire_enum! {
         107 SkillUsed { by: PlayerId, skill: u8, pos: Pos, rest: u16 },
         /// A tree falls or a rock breaks: the one whose foot is here. `turn` is where to, 0 north and 64 east.
         103 Felled { by: PlayerId, pos: Pos, turn: u8 },
+        /// A tree or rocks come down at `pos` in so many seconds; with none, now. `to` is where the top of the tree
+        /// comes to lie, or how far the rocks come.
+        130 Falls { pos: Pos, to: Pos, rocks: bool, seconds: u8 },
         /// To a team: what happens where it works a vein with fire, or looks for its heart.
         104 Vein { entity: EntityId, sign: VeinSign },
+        /// About a Mill Dam: to its team, and to a team it takes water from or that breaks it. `owner` is whose
+        /// it is.
+        115 Dam { dam: EntityId, owner: TeamId, sign: DamSign },
+        /// To a team: one of its factories is heard further than ever before, `level` times `noise_hint_metres`.
+        116 Heard { level: u8, metres: u16 },
         /// To a team: how the raising of something goes on. `pos` is the middle of its floor.
         108 Raised { entity: EntityId, pos: Pos, sign: RaiseSign },
+        /// To a team: a clockwork hound of theirs.
+        119 Hound { entity: EntityId, sign: HoundSign },
+    }
+}
+
+wire_enum! {
+    #[derive(Copy)]
+    pub enum HoundSign {
+        /// Somebody who is no friend is here.
+        1 Growls { foe: Pos },
+        /// It has taken this into its bags.
+        2 Took { item: ItemId, amount: u32 },
+        3 Wound {},
+        /// Its spring has run down, and it stands still.
+        4 RunDown {},
+    }
+}
+
+wire_enum! {
+    /// What bears the sign of a team although it is another one's now: goods in a thing or a bag, or gear on a body.
+    #[derive(Copy, PartialOrd, Ord)]
+    pub enum SignedOn {
+        1 Thing { entity: EntityId },
+        2 Bag { player: PlayerId },
+        3 Worn { player: PlayerId },
     }
 }
 
@@ -164,6 +219,40 @@ wire_enum! {
         3 Hammered { left: u8 },
         /// It stands, with the same id.
         4 Stands {},
+    }
+}
+
+wire_enum! {
+    /// What ended the steps of a clockwork spider. After `Far` and `Hurt` it waits, after the others it lies there.
+    #[derive(Copy)]
+    pub enum SpiderEnd {
+        /// Somebody's hand.
+        1 Caught { by: PlayerId },
+        /// A trap, or what keeps watch.
+        2 Trapped {},
+        /// Something shut on it or was built over it.
+        3 Crushed {},
+        4 Drowned {},
+        /// Its spring has run down.
+        5 Spent {},
+        /// It got too far away from who steers it.
+        6 Far {},
+        /// Who steers it was hurt.
+        7 Hurt {},
+    }
+}
+
+wire_enum! {
+    #[derive(Copy)]
+    pub enum DamSign {
+        /// Its team has set it to hold this much.
+        1 Set { held: u8 },
+        /// `by` has forced it open.
+        2 Forced { by: TeamId },
+        /// Raiders have broken it: it holds nothing until it stands again.
+        3 Broken {},
+        /// To a team one of whose wheels has begun to lose more than a tenth: so much, mostly to `owner`.
+        4 Drier { lost: u8 },
     }
 }
 

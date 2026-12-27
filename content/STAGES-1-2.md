@@ -6,10 +6,6 @@ Made by `guide.py` from the data. Do not edit by hand. All numbers are starting 
 
 ## Stage 1: Settlement
 
-*It's always seven minutes to twelve here. Every old clock says so, and the season hasn't changed for longer than anyone remembers. A notebook lies in the ruins. On its first page: begin with the foundations.*
-
-*When it is done:* *The first stones of the Clock House lie where the old ones lay. In the empty tower above them, something ticks. Once.*
-
 Target: 10 hours for a team of 4. Ends with delivering 300 Foundation Course, 600 Braced Frame.
 
 Delivery made in 2 hours: 3 Joiner's Bench, 2 Shaping Bench, 1 Smelting Hearth, 1 Draught Kiln. Power 53 kW. Raw a minute: 22 Oak Log, 16 Iron Ore, 9 Limestone, 9 Clay, 5 Sand.
@@ -17,8 +13,6 @@ Delivery made in 2 hours: 3 Joiner's Bench, 2 Shaping Bench, 1 Smelting Hearth, 
 ### Start First Camp
 
 Welcome. Pick up ore and wood near the camp and make your first parts by hand. Open a recipe to see what it needs.
-
-*An apprentice's notebook, found under a fallen arch. "If you can read this, the clock still stands still. Good. Then nothing is broken that can't be mended. Start with wood."*
 
 1. Gather oak logs and iron ore.
 2. Make planks and iron bars by hand.
@@ -34,8 +28,6 @@ Welcome. Pick up ore and wood near the camp and make your first parts by hand. O
 
 A machine works for you as long as it has turning force. A horse mill gives that force, and a shaft carries it to the machine.
 
-*"On my first day they let me turn a wheel. On my second day too. I learned that everything the guild ever made began with something that goes round."*
-
 1. Set out a Horse Mill, hold E at it to fit its parts and hammer it together, then put barley in its feed box.
 2. Build a Shaping Bench and join it to the mill with a shaft.
 3. Choose the plank recipe and add oak logs.
@@ -46,6 +38,8 @@ A machine works for you as long as it has turning force. A horse mill gives that
 - **Machine, Horse Mill:** built from 30 Plank, 20 Oak Peg; gives 20 kW; burns 10 Barley a minute; burns 15 Chaff a minute; burns 3 Fodder Bale a minute
 - **Transport, Oak Driveshaft:** 2 Plank, 1 Oak Peg per 4 m; carries 200 kW
 - **To build, Plank Floor:** 4 Plank, 4 Oak Peg; 400 health
+- **To build, Timber Foundation:** 6 Plank, 2 Timber Beam; 600 health
+- **To build, Timber Foundation Steps:** 3 Plank, 2 Oak Peg; 300 health
 - **To build, Timber Stairs:** 6 Plank, 2 Timber Beam; 400 health
 - **To build, Timber Ladder:** 1 Timber Beam, 2 Oak Peg; 200 health
 - **To build, Timber Post:** 1 Timber Beam; 400 health
@@ -81,8 +75,6 @@ A machine works for you as long as it has turning force. A horse mill gives that
 
 Picking barley by hand gets old. A farmstead grows it for you, and a chest keeps what you don't need yet.
 
-*"The great halls had a hundred masters and one farmer. Guess who was missed first."*
-
 1. Build a Farmstead on a barley field and join it to your shaft.
 2. Build a Goods Chest and store the rest in it.
 
@@ -99,8 +91,6 @@ Picking barley by hand gets old. A farmstead grows it for you, and a chest keeps
 ### 1.3 Fire and Iron
 
 One product feeds the next. Ore becomes bars, and bars become nails and straps. That is a chain, and you will build many.
-
-*"In the Iron Hills they never let the fire go out. A cold hearth, they said, forgets what it was for. I think they meant themselves."*
 
 1. Build a Smelting Hearth and make iron bars.
 2. Turn the bars into iron straps on a Shaping Bench.
@@ -123,8 +113,6 @@ One product feeds the next. Ore becomes bars, and bars become nails and straps. 
 
 A mine head keeps digging while you do something else. Every machine needs force, so watch the mill: one horse is no longer enough.
 
-*"The old shafts are deep, and the best ones have a door at the bottom. If something behind it is walking up and down, leave it be. It has orders."*
-
 1. Build a Timber Mine Head on an iron vein.
 2. Build a second Horse Mill on the same shaft.
 
@@ -144,8 +132,6 @@ A mine head keeps digging while you do something else. Every machine needs force
 
 A belt carries goods from one machine to the next, so you don't have to. The slowest part sets the speed of the whole line.
 
-*"Master Orrin carried every stone himself, so that no one would learn where he got them. His back went first, his secret second."*
-
 1. Lay a Rope Belt from a mine head to a hearth.
 2. Lay another from the hearth to a Shaping Bench, and watch it run by itself.
 
@@ -163,8 +149,6 @@ A belt carries goods from one machine to the next, so you don't have to. The slo
 
 Some machines give two products. Combing flax leaves chaff, and if nobody takes it, the mill stops. Your horses would like it. From here on, you choose what to unlock next.
 
-*"Flax from the meadow, copper from the hills. The two halls met once a year to trade and spent the day not looking at each other."*
-
 1. Build a Trip Mill and comb flax.
 2. Lead the chaff to a Horse Mill or into a chest.
 
@@ -179,8 +163,6 @@ Some machines give two products. Combing flax leaves chaff, and if nobody takes 
 ### 1.7 Stone and Lime
 
 Fire needs fuel. A kiln takes charcoal next to its stone or clay, so bring two belts.
-
-*"Good mortar outlives the quarrel it was mixed in. Half of our walls are still standing. None of our agreements are."*
 
 1. Build a Draught Kiln and burn charcoal from oak logs.
 2. Feed clay blocks and charcoal to a second kiln and make bricks.
@@ -202,8 +184,6 @@ Fire needs fuel. A kiln takes charcoal next to its stone or clay, so bring two b
 
 A Joiner's Bench needs two different parts. Look at how much of each it uses a minute. If one side is short, the other side waits.
 
-*"Two pieces that fit need no nail. My master told me that about joints. I wish he had told the halls."*
-
 1. Build a Joiner's Bench and make wooden cogs from planks and pegs.
 2. Count how many Shaping Benches one Joiner's Bench keeps busy.
 
@@ -222,8 +202,6 @@ A Joiner's Bench needs two different parts. Look at how much of each it uses a m
 
 One belt can feed many machines. A splitter shares the goods, a merger brings them together again, and a lift takes them upstairs. Where two lines end near each other, let them share one Storehouse, and you'll save a walk.
 
-*"They asked me to divide a load fairly between five halls. It took me a morning to build the splitter, and all year to hear the complaints."*
-
 1. Build a Storehouse, where lines can end.
 2. Lead a line from a Shaping Bench into it.
 
@@ -237,8 +215,6 @@ One belt can feed many machines. A splitter shares the goods, a merger brings th
 ### 1.10 Weaving
 
 Cloth is a long chain: field, comb, spin, weave. Work back from the loom and count the machines each step needs.
-
-*"The Meadow wove its secrets into cloth, where everybody could see them. Nobody ever asked. They simply thought it was a nice pattern."*
 
 1. Build a Weaving Shed and make linen cloth.
 
@@ -258,8 +234,6 @@ Cloth is a long chain: field, comb, spin, weave. Work back from the loom and cou
 
 A river gives more force than a horse and eats nothing. But it's where it is, so either build beside it or bring the force to you with shafts.
 
-*"The river turned our wheels for nothing and never wanted to know who was in charge. I was very fond of that river."*
-
 1. Build a Water Wheel in a river.
 2. Carry its force to your machines, and use a coupling at the corners.
 
@@ -267,6 +241,7 @@ A river gives more force than a horse and eats nothing. But it's where it is, so
 - **To pay in 20 minutes:** 1 Shaping Bench, 1 Joiner's Bench, 1 Draught Kiln, 1 Trip Mill (27 kW)
 - **Machine, Water Wheel:** built from 10 Pegged Frame, 8 Wooden Cog, 4 Iron Axle, 40 Brick; gives 40 kW
 - **Transport, Oak Shaft Coupling:** 2 Wooden Cog, 1 Iron Axle; carries 200 kW
+- **To build, Mill Dam:** 6 Pegged Frame, 20 Dressed Stone, 40 Brick, 4 Iron Axle; 2,000 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
@@ -281,8 +256,6 @@ A river gives more force than a horse and eats nothing. But it's where it is, so
 
 Your works have grown wide. A horse is far faster than your own feet, and its saddlebags hold what you need for a new line.
 
-*"I rode from hall to hall that year, and in every yard someone held my horse. Nobody asked what I carried. I wish one of them had."*
-
 1. Bale fodder and weave cloth for a saddle.
 
 - **Costs:** 40 Linen Cloth, 60 Laid Rope, 60 Fodder Bale
@@ -294,8 +267,6 @@ Your works have grown wide. A horse is far faster than your own feet, and its sa
 ### 1.13 Strong Frames
 
 For the first time, your wood line and your iron line have to meet. Leave room where they do, because you'll want more of these.
-
-*"Oak from the Greatwood, iron from the Hills. Separately they bend or crack. The guild's oldest tower is made of both, and so was the guild."*
 
 1. Make braced frames at a Joiner's Bench, from iron fittings and pegged frames.
 
@@ -311,8 +282,6 @@ For the first time, your wood line and your iron line have to meet. Leave room w
 
 A full belt doesn't need a neighbour, it needs an upgrade. Replace the crowded piece and leave the rest.
 
-*"Speed came later. At first they only wanted to make things well. Then one hall wanted to make them before the others did."*
-
 1. Make belt rollers for a Roller Belt, and lay it where a belt is always full.
 
 - **Costs:** 60 Belt Roller, 60 Linen Cloth, 40 Braced Frame
@@ -323,8 +292,6 @@ A full belt doesn't need a neighbour, it needs an upgrade. Replace the crowded p
 ### 1.15 Choice of Tools
 
 Machines have a slot for a tool, and you choose what goes in. Nothing is best everywhere. Swap a tool whenever you like, you never lose it.
-
-*"Every master swore by one tool and laughed at the rest. I borrowed all of them. They all laughed at me, and I got my work done."*
 
 1. Put a Broad Cutter in a bench that holds up the rest.
 
@@ -350,8 +317,6 @@ Machines have a slot for a tool, and you choose what goes in. Nothing is best ev
 
 Your cloth line can look after people too. Wounds need different things, so carry a few of each before you go anywhere dangerous.
 
-*"Take bandages if you go into the old halls. The guardians don't hate you. They're only doing what they were told, and they do it very well."*
-
 1. Make linen bandages from your own cloth.
 
 - **Costs:** 60 Linen Cloth, 40 Laid Rope, 100 Plank
@@ -370,8 +335,6 @@ Your cloth line can look after people too. Wounds need different things, so carr
 ### 1.17 Great Foundations
 
 The first great delivery. Don't make it by hand. Work out what it needs a minute, and build one factory for it. It also opens the Expedition Gate: stand at it, choose Ready to set off, and bring home what you find in the ruins.
-
-*"I drew the Clock House from memory. Lay the foundations wide. What stands on them will be heavier than it looks, and it will move."*
 
 1. Build an Expedition Gate.
 2. Build a Market Hall. Press E at it to sell what is left over.
@@ -398,10 +361,6 @@ The first great delivery. Don't make it by hand. Work out what it needs a minute
 
 ## Stage 2: Walls and Workshops
 
-*The notebook says the guild had five halls, and that each kept its craft behind locked doors. You're about to learn all of them. Raise the walls and vaults of the Clock House.*
-
-*When it is done:* *There's a roof over the old clock now. The rain drips off outside, and in the quiet you can hear how large the room is. A clock that filled it must have been something to see.*
-
 Target: 13 hours for a team of 4. Ends with delivering 2,000 Foundation Course, 1,600 Vault Rib, 800 Leaded Roof Truss, 240 Tower Crane.
 
 Delivery made in 2 hours: 21 Joiner's Bench, 14 Shaping Bench, 7 Grand Workshop, 5 Draught Kiln, 5 Crucible Furnace, 3 Smelting Hearth, 2 Trip Mill, 1 Boiling Vat. Power 791 kW. Raw a minute: 150 Iron Ore, 141 Oak Log, 137 Limestone, 88 Clay, 36 Coal, 28 Sand, 23 Lead Ore, 20 Flax, 15 l Water, 9 Copper Ore, 2 Raw Hide, 2 Tin Ore.
@@ -409,8 +368,6 @@ Delivery made in 2 hours: 21 Joiner's Bench, 14 Shaping Bench, 7 Grand Workshop,
 ### 2.1 Carts and Roads
 
 Coal, tin, lead, hides and springs aren't at home. Set up a small outpost at your second site and let horse carts bring the goods. You set the route once.
-
-*"The guild roads are still there under the grass. They all lead to the Clock House. We only stopped walking them."*
 
 1. Make spoked wheels and goods carts at a Joiner's Bench.
 2. Build two Cart Yards. Press E at one and plan a cart's round between them.
@@ -428,8 +385,6 @@ Coal, tin, lead, hides and springs aren't at home. Set up a small outpost at you
 ### 2.2 Coal and Coke
 
 Liquids run through pipes. Coke leaves coal tar behind, and when its pipe is full the kiln stops, so boil the tar to pitch. With coal and water, a fire engine gives force anywhere.
-
-*"In the Tar Marsh they made fire do the work of a river. They showed it to me with a cloth over my eyes, so I described it to myself by smell."*
 
 1. Bake coke and lead the coal tar to a Boiling Vat.
 2. Build a Coal Fire Engine and give it coal and water.
@@ -464,8 +419,6 @@ Liquids run through pipes. Coke leaves coal tar behind, and when its pipe is ful
 
 Steel takes two melts: ore to pig iron, then pig iron to steel. Slag comes out as well. Press it into blocks or sell it, but keep it moving.
 
-*"Steel was the first secret of the Iron Hills. Two melts, not one. There. It took them a hundred years to hide it, and me one line to write it down."*
-
 1. Build a Crucible Furnace and make pig iron.
 2. Send the slag to its own line.
 3. Make your first steel bars.
@@ -477,6 +430,8 @@ Steel takes two melts: ore to pig iron, then pig iron to steel. Slag comes out a
 - **Machine, Winch Mine Head:** built from 10 Braced Frame, 10 Steel Bar, 6 Windlass; uses 11 kW; 110 a minute on a normal vein
 - **To build, Mortared Wall:** 2 Brick Panel, 2 Iron Strap; 1,500 health; eats 6 Brick, 2 Iron Strap a day
 - **To build, Stone Floor:** 4 Dressed Stone, 1 Lime Mortar; 900 health
+- **To build, Stone Foundation:** 6 Dressed Stone, 2 Lime Mortar; 1,500 health
+- **To build, Stone Foundation Steps:** 4 Dressed Stone, 1 Lime Mortar; 900 health
 - **To build, Stone Stairs:** 8 Dressed Stone, 2 Lime Mortar; 900 health
 - **To build, Stone Pillar:** 2 Dressed Stone, 1 Lime Mortar; 900 health
 - **To build, Workshop Wall:** 8 Brick, 2 Lime Mortar; 700 health
@@ -497,8 +452,6 @@ Steel takes two melts: ore to pig iron, then pig iron to steel. Slag comes out a
 ### 2.4 Steel Shapes
 
 Steel belts carry far more than your old ones. That makes it a good moment to rebuild your first lines instead of patching them again.
-
-*"A good gear has twelve teeth, or twice twelve, or ten times twelve. Ask a guild master why, and he'll tell you it's obvious. It means he doesn't know."*
 
 1. Make steel plates and cut gears.
 2. Make steel shafts and gear pairs. Steel Belts carry your ore line faster.
@@ -524,8 +477,6 @@ Steel belts carry far more than your old ones. That makes it a good moment to re
 
 A liquid in a barrel can ride a belt or a cart. The empty barrels have to come back, or you'll be making new ones forever.
 
-*"You can judge a hall by its barrels. The Marsh sealed them, the Hills locked them, and the Meadow gave them away full."*
-
 1. Fill barrels with water in a Cooper's Filling House.
 2. Empty them somewhere else and send the barrels back.
 
@@ -545,8 +496,6 @@ A liquid in a barrel can ride a belt or a cart. The empty barrels have to come b
 ### 2.6 Tanning
 
 Leather makes foul water. Settle it with lime, and most of it can go back into the vat. The lime comes back too, if you burn the sludge.
-
-*"The tanners cleaned their water before they gave it back to the river. No other hall did. The tanners weren't invited to many feasts, and I always thought that was backwards."*
 
 1. Boil tannin from oak bark and tan your first hides.
 2. Clean the foul water and pipe it back to the start.
@@ -575,8 +524,6 @@ Leather makes foul water. Settle it with lime, and most of it can go back into t
 
 Bronze wants a lot of copper and only a little tin. When several products share one belt, a sorting gate sends each one home.
 
-*"Copper is soft and tin is softer. Together they're bronze. I wrote this on the wall of the meeting room once. Nobody understood, or everybody did."*
-
 1. Make bronze bars in a Crucible Furnace.
 2. Make lead sheets and roof tiles. A Sorting Gate splits two products on one belt.
 
@@ -584,6 +531,7 @@ Bronze wants a lot of copper and only a little tin. When several products share 
 - **To pay in 20 minutes:** 4 Crucible Furnace, 4 Draught Kiln, 3 Joiner's Bench, 2 Shaping Bench, 1 Trip Mill (168 kW)
 - **Machine, Windmill:** built from 12 Linen Cloth, 6 Meshed Gear Pair, 20 Dressed Stone, 10 Braced Frame; gives 60 kW (20 to 100 with the wind)
 - **Transport, Sorting Gate:** 2 Meshed Gear Pair, 4 Steel Plate, 1 Bronze Bearing; 1,200 a minute
+- **Transport, Steam Wagon:** 8 Steel Plate, 4 Meshed Gear Pair, 2 Bronze Bearing, 2 Forge Bellows, 40 Plank; 9 m a second, 64 places
 - **To build, Weather Vane:** 15 Keepsake, 4 Dressed Stone, 2 Bronze Bar; 300 health
 - **To build, Wheel Fountain:** 40 Keepsake, 24 Dressed Stone, 4 Meshed Gear Pair; 900 health
 - **To build, Tiled Roof:** 8 Glazed Roof Tile, 3 Plank, 2 Timber Beam; 600 health
@@ -614,8 +562,6 @@ Bronze wants a lot of copper and only a little tin. When several products share 
 
 Glass and paper both want potash, and there's never quite enough. Decide who goes first, or build a second line.
 
-*"Paper is the most dangerous thing the guild ever made. That's why there was so little of it. You could write something down and hand it to someone."*
-
 1. Make potash from wood ash.
 2. Run a glass line and a paper line at the same time.
 
@@ -631,11 +577,32 @@ Glass and paper both want potash, and there's never quite enough. Decide who goe
 | Paper Pulp | Boiling Vat | 15 Linen Cloth, 450 l Water | 450 l Paper Pulp |
 | Rag Paper | Boiling Vat | 10 Potash, 400 l Paper Pulp | 60 Rag Paper, 200 l Foul Water |
 
-### 2.9 Herbs and Clean Cloth
+### 2.9 The Weathering Yard
+
+A Weathering Yard needs no force, only the right place. Bog Oak ripens in the Tar Marsh, Hone Stone in the Iron Hills, Fuller's Earth in Stonevale, Sun Linen in Dyers' Meadow, Knee Timber in the Greatwood, and Cold-Set Steel above 200 m. What your land can't make, others can sell you.
+
+1. Build a Weathering Yard and choose a good that ripens where it stands.
+
+- **Costs:** 180 Dressed Stone, 90 Steel Plate, 90 Laid Rope
+- **To pay in 20 minutes:** 1 Shaping Bench, 1 Crucible Furnace, 1 Trip Mill, 1 Draught Kiln (39 kW)
+- **Machine, Weathering Yard:** built from 20 Braced Frame, 40 Dressed Stone, 20 Laid Rope
+
+| Recipe | Machine | Uses a minute | Makes a minute |
+|---|---|---|---|
+| Bog Oak | Weathering Yard | 30 Oak Log, 100 l Water | 24 Bog Oak |
+| Hone Stone | Weathering Yard | 20 Limestone, 100 l Water | 12 Hone Stone |
+| Fuller's Earth | Weathering Yard | 20 Clay, 200 l Water | 16 Fuller's Earth |
+| Sun Linen | Weathering Yard | 12 Linen Cloth, 100 l Water | 12 Sun Linen |
+| Knee Timber | Weathering Yard | 30 Oak Log, 100 l Water | 10 Knee Timber |
+| Cold-Set Steel | Weathering Yard | 12 Steel Bar, 100 l Water | 12 Cold-Set Steel |
+| Bog Oak Roller | Joiner's Bench | 4.286 Iron Axle, 8.571 Bog Oak | 21.43 Belt Roller |
+| Honed Gear | Joiner's Bench | 13.33 Steel Bar, 3.333 Hone Stone | 26.67 Cut Gear |
+| Sun Linen Pulp | Boiling Vat | 12 Sun Linen, 360 l Water | 540 l Paper Pulp |
+| Knee Frame | Joiner's Bench | 10 Knee Timber, 20 Oak Peg | 13.33 Pegged Frame |
+
+### 2.10 Herbs and Clean Cloth
 
 Better treatment starts with clean water, glass and herbs. You make most of that already, so hang a small side line on it.
-
-*"I got burnt at the bell furnace. An old woman from the Meadow boiled the bandages and told me exactly how she made the salve. She was the first who ever told me everything."*
 
 1. Boil your linen bandages.
 2. Grow wild herbs and fill your first jars of salve.
@@ -650,11 +617,9 @@ Better treatment starts with clean water, glass and herbs. You make most of that
 | Glass Jar | Draught Kiln | 30 Glass Batch, 6 Charcoal | 24 Glass Jar |
 | Herbal Salve | Joiner's Bench | 18 Herb Paste, 12 Glass Jar | 12 Herbal Salve |
 
-### 2.10 The Kitchen Garden
+### 2.11 The Kitchen Garden
 
 A Bedded Field grows what you sow, wherever there's room for it. Chaff from the mill makes compost, and beds with compost bear more and drink half as much.
-
-*"Behind the Meadow hall every apprentice had one bed to look after. Mine came up crooked. The cook said peas can't read a plan, and that I should try not to mind."*
 
 1. Fill seed trays from barley and wild herbs, and sow one bed of peas.
 2. Turn chaff and fodder into compost, and feed it to a bed.
@@ -679,11 +644,9 @@ A Bedded Field grows what you sow, wherever there's room for it. Chaff from the 
 | Hive Honey | Stock Pen | 8 Wild Herbs | 6 Hive Honey |
 | Pond Trout | Stock Pen | 6.429 Spring Peas | 8.571 Pond Trout |
 
-### 2.11 Gears to Choose
+### 2.12 Gears to Choose
 
 Bigger machines have a second slot, for gears. Think about the place. By a river, force is cheap, so go fast. Far from home, go easy on it.
-
-*"Big on small, or small on big. That's all there is to it. The Hills had a locked room for that drawing, with a guard."*
 
 1. Give Patient Gears to a machine that is short of force.
 2. Fit a Greased Drive and keep it supplied with axle grease.
@@ -708,11 +671,9 @@ Bigger machines have a second slot, for gears. Think about the place. By a river
 - **Part, Strong Yoke** (tool slot): Harness for extra horses at a mine or a farm. More comes out, as long as you bring fodder.
 - **Part, Light Yoke** (tool slot): For places with little force. The mine gives less, but it hardly needs turning.
 
-### 2.12 The Copper Kitchen
+### 2.13 The Copper Kitchen
 
 Every player can have one meal and one drink at work. Tea is for walkers, pasties are for fighters, a harvest bowl helps you tend the wounded.
-
-*"All five halls ate at the same long table once a year. Nobody would talk about work. By the second pot of tea they talked about nothing else."*
 
 1. Brew Tracker's Tea from wild herbs and honey.
 2. Bake Millpond Pie from trout, eggs and barley.
@@ -732,11 +693,9 @@ Every player can have one meal and one drink at work. Tea is for walkers, pastie
 | Sweet Root Bait | Copper Kitchen | 15 Sun Squash, 7.5 Hive Honey | 30 Sweet Root Bait |
 | Run Hare Snares | Stock Pen | 2.5 Sweet Root Bait | 6.25 Raw Meat |
 
-### 2.13 Heavy Frames
+### 2.14 Heavy Frames
 
 These are products made of products made of products. Start at the last machine and work back, one step at a time.
-
-*"The Clock House had no pillars in the great hall. The masters wanted nothing to stand between the clock and the people. I liked them for that."*
 
 1. Build a line for gear cases.
 2. Build a line for steel-bound frames.
@@ -759,11 +718,9 @@ These are products made of products made of products. Start at the last machine 
 | Vault Rib | Joiner's Bench | 12 Dressed Stone, 4 Steel Plate | 4 Vault Rib |
 | Tower Crane | Grand Workshop | 2 Builder's Hoist, 2 Gear Case, 2 Steel-Bound Frame, 6 Iron Chain | 1 Tower Crane |
 
-### 2.14 Fire and Sieve
+### 2.15 Fire and Sieve
 
 Furnaces, vats and engines take parts as well. More slag can be a gift when a hungry machine stands next door.
-
-*"What one hall threw away, another could have used. I made a list. It was a long list, and I was told to throw that away too."*
 
 1. Try a Thick Lining and a Strong Draught in two furnaces and compare them.
 2. Fit a Choke Plate to an engine that is short of coal.
@@ -787,11 +744,9 @@ Furnaces, vats and engines take parts as well. More slag can be a gift when a hu
 - **Part, Choke Plate** (engine or sails slot): Gives an engine less air. It makes less force, and gets more out of each piece of fuel.
 - **Part, Forced Draught** (engine or sails slot): Blows air into an engine. Much more force from one spot, and a much bigger appetite.
 
-### 2.15 Heart of the Works
+### 2.16 Heart of the Works
 
 A Geared Heart makes a machine better. It's also the first thing raiders will look for. If they take it, the machine keeps running, one step weaker.
-
-*"Now you know what they were guarding. A heart, small and warm, and it glows when it beats. The guild made five for the great clock, one from every hall."*
 
 1. Make a Geared Heart and fit it to the machine that needs it most.
 2. Build a Wall Store and walls near that machine. Raiders want what is in it.

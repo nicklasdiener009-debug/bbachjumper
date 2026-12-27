@@ -70,9 +70,14 @@ CLIENT_CRATES = ("ff-client-core", "ff-client-lib", "ff-drawing", "ff-menus", "f
 
 
 def check_rust(root=ROOT):
-    """The tests of all crates but the client's and the server, whose tests are the steps below."""
-    excluded = [word for name in ("ff-server", *CLIENT_CRATES) for word in ("--exclude", name)]
+    """The tests of all crates but the world's, the client's and the server, whose tests are the steps around this one."""
+    excluded = [word for name in ("ff-world", "ff-server", *CLIENT_CRATES) for word in ("--exclude", name)]
     return run("cargo", "test", "--workspace", *excluded, "--quiet", folder=root)
+
+
+def check_rust_2(root=ROOT):
+    """The world's tests, which take as long as most of the rest together."""
+    return run("cargo", "test", "-p", "ff-world", "--quiet", folder=root)
 
 
 def check_rust_client(root=ROOT):
@@ -234,7 +239,7 @@ def check_secrets(root=ROOT):
 def check_assets(root=ROOT):
     """Every asset has a source and an allowed licence. OFL-1.1 is for fonts only: it lets us share the files, with its text.
     MIT lets us share and sell too, as long as its notice goes along: `notice` names that file in this repository."""
-    allowed = {"own", "CC0-1.0", "CC-BY-4.0"}
+    allowed = {"own", "CC0-1.0", "CC-BY-4.0", "public domain (US government work)"}
     problems = []
     for entry in json.loads((root / "assets/assets.json").read_text("utf-8"))["files"]:
         for field in ("path", "sha256", "size", "pack", "source", "author", "licence"):
@@ -431,7 +436,7 @@ def check_self(root=ROOT):
 
 
 STEPS = {"files": check_files, "secrets": check_secrets, "deps": check_deps, "simulation": check_simulation, "assets": check_assets, "engine": check_engine, "unreal": check_unreal,
-         "self": check_self, "lint": check_lint, "rust": check_rust, "rust-client": check_rust_client,
+         "self": check_self, "lint": check_lint, "rust": check_rust, "rust-2": check_rust_2, "rust-client": check_rust_client,
          "server": check_server, "server-2": check_server_2, "server-3": check_server_3, "client-rust": check_client_rust, "content": check_content, "proofs": check_proofs, "tools": check_tools, "bots": check_bots, "netsim": check_netsim,
          "screens": check_screens, "budget": check_budget, "speed": check_speed}
 ALONE = ("netsim", "budget", "speed")
@@ -444,6 +449,7 @@ MACHINES = {
     "quick": (*ALWAYS, "content", "proofs", "tools"),   # needs no Rust
     "lint": ("lint", "screens", "client-rust", "netsim", "budget"),
     "rust": ("rust",),
+    "rust-2": ("rust-2",),
     "rust-client": ("rust-client",),
     "server": ("server",),
     "server-2": ("server-2",),
@@ -460,7 +466,7 @@ AFFECTS = (
     (r"docs/.*|[^/]*\.md$", ()),
     (r"assets/source/", ()),            # model scripts; nothing that is checked reads them
     (r"assets/(?!assets\.json)", ("tools",)),
-    (r"unreal/Source/FFPlayer/Private/FFKeys\.cpp$", tuple(STEPS)),   # a menus test reads the keys from it
+    (r"unreal/Source/FFPlayer/Private/FF(Keys|PlayerController)\.cpp$", tuple(STEPS)),   # menus tests read them
     (r"unreal/(?!Data/)", ("tools",)),   # its C++ is compiled by hand before merging
     (r"world/", ("tools",)),
 )

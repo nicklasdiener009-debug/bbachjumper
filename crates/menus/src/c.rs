@@ -273,6 +273,11 @@ pub unsafe extern "C" fn ffm_show(menus: *mut FfmMenus, screen: *const c_char, a
                 m.menus.point();
                 1
             }
+            // The same: no screen, the menus know what is in the bag.
+            Some(name) if name == "eat" => {
+                m.menus.eat(&mut *m.door);
+                1
+            }
             name => match name.and_then(|name| Screen::named(&name, about)) {
                 Some(screen) => {
                     m.menus.open(screen.of_store(&*m.door));
@@ -489,6 +494,7 @@ pub unsafe extern "C" fn ffm_frame(menus: *mut FfmMenus, width: u32, height: u32
                     Want::UsualKeys => m.tell(&json!({"usual_keys": true})),
                     Want::Leave => m.tell(&json!({"leave": true})),
                     Want::Home => m.tell(&json!({"home": true})),
+                    Want::Act(action) => m.tell(&json!({"act": action})),
                     Want::Paste => m.tell(&json!({"paste": true})),
                     Want::Copy(text) => m.tell(&json!({"copy": text})),
                     Want::Sound(name) => m.tell(&json!({"sound": name})),
@@ -535,6 +541,13 @@ pub unsafe extern "C" fn ffm_settings(menus: *mut FfmMenus, settings: *const c_c
 #[no_mangle]
 pub unsafe extern "C" fn ffm_change_key(menus: *mut FfmMenus, action: *const c_char) -> u32 {
     unsafe { with(menus, 0, |m| read(action).is_some_and(|a| m.menus.change_key(&a)).into()) }
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ffm_pad(menus: *mut FfmMenus, pad: u32) {
+    unsafe { with(menus, (), |m| m.menus.set_pad(pad != 0)) }
 }
 
 /// # Safety

@@ -1,6 +1,6 @@
 //! Turns a question into an answer. `README.md` lists them.
 
-use crate::catalogue::{Knack, BRANCHES};
+use crate::catalogue::{Knack, Region, BRANCHES};
 use crate::start::Start;
 use crate::{
     count, line, plan, process, Amount, Catalogue, Clock, ClockState, Game, Open, Setup, Standing, Transport, Wish,
@@ -184,7 +184,10 @@ impl Screens {
             let digs: Vec<_> =
                 digs.into_iter().filter(|i| self.all.stage_order(&self.all.items[*i].stage) <= last).collect();
             let burns: Vec<_> = m.fuels.iter().map(|f| &f.item).collect();
-            let facts = json!({"size_cm": m.size_cm, "power_kw": m.power_w / 1000.0, "gives_kw": m.generates_w / 1000.0,
+            let favours = |r: &Region| r.favours.as_ref().filter(|f| f.machines.contains(&m.id)).map(|f| f.speed_pct);
+            let good =
+                self.all.regions.iter().find_map(|(id, r)| favours(r).map(|pct| json!({"region": id, "pct": pct})));
+            let facts = json!({"good_ground": good, "high": m.high.as_ref().map(|h| json!({"m": h.from_m, "pct": h.speed_pct})), "size_cm": m.size_cm, "power_kw": m.power_w / 1000.0, "gives_kw": m.generates_w / 1000.0,
                 "per_min": m.extract_per_min, "slots": m.slots, "tank_l": m.tank_l, "makes": makes, "digs": digs, "burns": burns});
             add(group, "machine", "machine", &m.id, open.machines.contains(&m.id), &m.build_cost, facts);
         }
@@ -262,13 +265,17 @@ impl Screens {
             }
             speed += 5.0;
         }
-        let choices: Vec<Value> = open
-            .recipes
+        let mut can: Vec<&crate::Recipe> =
+            open.recipes.iter().filter_map(|r| all.recipes.get(r)).filter(|r| r.machines.contains(&m.id)).collect();
+        // What works in this place stands first.
+        can.sort_by_key(|r| !r.works_at(&at.country, at.height_m));
+        let choices: Vec<Value> = can
             .iter()
-            .filter_map(|r| all.recipes.get(r))
-            .filter(|r| r.machines.contains(&m.id))
-            .filter_map(|r| process(all, &r.id, &m.id, &works))
-            .map(|p| json!({"recipe": p.of, "inputs": p.inputs, "outputs": p.outputs}))
+            .filter_map(|r| Some((r, process(all, &r.id, &m.id, &works)?)))
+            .map(|(r, p)| {
+                json!({"recipe": p.of, "inputs": p.inputs, "outputs": p.outputs, "region": r.region, "from_m": r.from_m,
+                    "elsewhere": !r.works_at(&at.country, at.height_m)})
+            })
             .collect();
         let tier = at.tier();
         let slots: Vec<Value> = all
@@ -303,7 +310,14 @@ impl Screens {
             json!({"name": t.name, "speed_pct": t.speed_pct, "power_pct": t.power_pct, "cost": cost, "can_pay": can_pay})
         });
         let key_part = at.setup.tier.checked_sub(1).and_then(|t| m.tiers.get(t)).and_then(|t| t.key_part.clone());
+        let noise = at.noise.as_ref().map(|n| {
+            let one = |s: &crate::Stack| Amount { item: s.item.clone(), amount: s.amount.into(), by_product: false };
+            let (cost, can_pay) = self.price(&n.cost.iter().map(one).collect::<Vec<_>>());
+            json!({"muffled": n.muffled, "heard_m": n.heard_m, "share_pct": n.share_pct, "site_m": n.site_m,
+                "cost": cost, "can_pay": can_pay, "slower_pct": 100u32.saturating_sub(n.speed_pct)})
+        });
         Some(json!({
+            "noise": noise,
             "entity": entity, "machine": m.id, "kind": m.kind, "tier": tier, "built_tier": at.setup.tier,
             "craft": at.craft, "aid_speed": at.setup.aid_speed, "aid_force": at.setup.aid_force, "tier_name": tier.checked_sub(1).and_then(|t| m.tiers.get(t)).map(|t| &t.name),
             "key_part_have": key_part.as_ref().map_or(0, |k| self.game.carries(k)), "key_part": key_part, "key_part_gone": at.key_part_gone, "next_tier": next,
@@ -324,8 +338,8 @@ impl Screens {
         stacks.iter().map(|s| json!({"item": s.item, "amount": s.amount, "stack": most(&s.item)})).collect()
     }
 
-    /// What can be made by hand, with how often what is carried reaches. Without `at`: what needs no
-    /// bench. With it: what one makes standing at that machine.
+    /// What can be made by hand, with how often what is carried reaches. Without `at`: everything,
+    /// and `bench` names where one has to stand for it. With it: what one makes standing at that machine.
     fn hand(&self, at: Option<&str>) -> Vec<Value> {
         let mine = self.game.skills.iter().filter_map(|s| self.all.skills.get(s));
         let skilled: Vec<&String> = mine.flat_map(|s| &s.by_hand).collect();
@@ -339,7 +353,7 @@ impl Screens {
                 // A skill frees the hands of the bench.
                 (r.by_hand || skill)
                     && match (at, &r.hand_at) {
-                        (None, bench) => skill || bench.is_none(),
+                        (None, _) => true,
                         (Some(m), Some(bench)) => m == bench,
                         (Some(m), None) => r.machines.iter().any(|i| i == m),
                     }
@@ -348,7 +362,8 @@ impl Screens {
                 let (inputs, _) = self.price(&r.inputs);
                 let times = r.inputs.iter().map(|i| (f64::from(self.game.carries(&i.item)) / i.amount).floor());
                 let category = r.outputs.first().and_then(|o| self.all.items.get(&o.item)).map(|i| &*i.category);
-                json!({"recipe": r.id, "category": category, "inputs": inputs, "outputs": r.outputs, "seconds": r.duration_ms / 1000.0,
+                let bench = r.hand_at.as_ref().filter(|_| at.is_none() && !skilled.contains(&&r.id));
+                json!({"recipe": r.id, "bench": bench, "category": category, "inputs": inputs, "outputs": r.outputs, "seconds": r.duration_ms / 1000.0,
                     "times": times.fold(f64::INFINITY, f64::min)})
             })
             .collect()
@@ -363,6 +378,12 @@ impl Screens {
             let slots = parcel.holds.len();
             return Some(
                 json!({"entity": entity, "parcel": true, "slots": slots, "stacks": self.stacks(&parcel.holds)}),
+            );
+        }
+        if let Some(cellar) = self.game.cellars.iter().find(|c| c.entity == entity) {
+            let slots = self.all.fights.get("cellar_slots").copied().unwrap_or(20.0);
+            return Some(
+                json!({"entity": entity, "cellar": true, "slots": slots, "stacks": self.stacks(&cellar.holds)}),
             );
         }
         let at = self.game.machine(entity)?;
@@ -660,7 +681,7 @@ impl Screens {
                 .iter()
                 .map(|r| {
                     json!({"recipe": r.id, "machines": r.machines, "inputs": r.inputs, "outputs": r.outputs,
-                        "seconds": r.duration_ms / 1000.0, "by_hand": r.by_hand, "hand_at": r.hand_at, "locked": !open.recipes.contains(&r.id)})
+                        "seconds": r.duration_ms / 1000.0, "by_hand": r.by_hand, "hand_at": r.hand_at, "region": r.region, "from_m": r.from_m, "locked": !open.recipes.contains(&r.id)})
                 })
                 .collect::<Vec<_>>()
         };

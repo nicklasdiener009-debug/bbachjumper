@@ -80,6 +80,8 @@ public:
 	const FFFLooking& HowLooking() const { return Looking; }
 
 	FFFOnScreenWanted OnScreenWanted;
+	/// What the key of this action of FFKeys does, for whoever chose it in the menus.
+	void Do(const FString& Action);
 	/// Photo mode began or ended: whatever lies over the picture goes or comes back.
 	FFFOnPhoto OnPhoto;
 	/// The key to talk went down or up.
@@ -95,6 +97,8 @@ private:
 	FFFFingers FingersFromKeys() const;
 	/// The quick slot last chosen on a controller, whose pad goes from one to the next.
 	mutable int32 PadSlot = 0;
+	/// How long the View button of a controller has been down, or less than 0.
+	double ViewHeld = -1.0;
 	/// Eyes and hands, where the library says they are now.
 	void FollowBody(UFFLinkSubsystem& Game, const FFFFingers& Fingers, double Seconds);
 	/// Blows that concern the own player move the view.
@@ -109,6 +113,7 @@ private:
 	void TakePicture();
 	FFFWish FromAct(double Seconds);
 	/// Adds the steps and turns towards the nearest tree, up to arm's reach of it.
+	void GoToBeast(const FfFrame& Frame, double Seconds, FFFWish& Wish);
 	void GoToTree(const UFFLinkSubsystem& Game, const FfFrame& Frame, double Seconds, FFFWish& Wish);
 	void PutEyes(const FVector& Place, const FRotator& Way);
 	UFFLinkSubsystem* Link() const;
@@ -149,6 +154,8 @@ private:
 	bool bTalks = false;
 	FFFAct Script;
 	double ActTime = 0.0;
+	/// Where the script's first walk to a place began, in metres: east, north.
+	TOptional<FVector2D> ActFrom;
 	/// The foot of the tree the script goes to, in metres: east, up, north. And how thick it is.
 	TOptional<FVector> Tree;
 	double TreeWide = 0.0;

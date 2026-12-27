@@ -1,6 +1,7 @@
 //! One file per screen. A screen keeps what the player is doing on it, asks the door for
 //! everything else, and says what it wants through `Next`.
 
+mod actions;
 pub mod bag;
 pub mod blueprints;
 pub mod book;
@@ -20,11 +21,14 @@ mod glance;
 pub mod guild;
 pub mod health;
 pub mod hud;
+pub mod leave;
 pub mod link;
 pub mod machine;
 pub mod map;
 pub mod news;
 pub mod notebook;
+pub mod pad;
+pub mod pages;
 pub mod picture;
 pub mod planner;
 pub mod raid;
@@ -34,8 +38,10 @@ mod round_plan;
 mod rounds;
 pub mod settings;
 pub mod sheet;
+mod signs;
 pub mod skills;
 mod smith;
+mod spider;
 pub mod stage;
 pub mod start;
 pub mod team;

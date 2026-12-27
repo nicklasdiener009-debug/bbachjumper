@@ -5,6 +5,7 @@
 #include "FFTileShape.h"
 #include "HAL/IConsoleManager.h"
 #include "FFFelled.h"
+#include "FFRocks.h"
 #include "FFLand.generated.h"
 
 struct FfFrame;
@@ -13,6 +14,8 @@ class UFFLinkSubsystem;
 class UMaterialParameterCollection;
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class UTexture2D;
 class UStaticMeshComponent;
 
 /// Draws the land of the running game around the eyes: ground and water tile by tile, near ones
@@ -67,11 +70,15 @@ private:
 	bool Find();
 	void Plan(FIntPoint Middle);
 	void Draw(FIntPoint At, int32 Step);
+	/// Works on the land beyond the tiles, one tile's worth. False when it stands to the end of the map.
+	bool DrawFar();
+	/// Hides a square of the far land where all its tiles stand, and shows it where one is missing. By any of its tiles.
+	void ShowFar(FIntPoint Tile);
 	void Forget(FIntPoint At);
 	/// What ff_tile says, kept for a while: every tile also needs the heights next to it.
 	const FRaw* Read(FIntPoint At);
-	/// The tile and all that lies on it, or nothing outside the map.
-	TSharedPtr<FWhole> Whole(FIntPoint At);
+	/// The tile and all that lies on it, or nothing outside the map. `Every`: see FFCover::Of.
+	TSharedPtr<FWhole> Whole(FIntPoint At, int32 Every = 1);
 	/// Lets one more square of plants grow, or takes one away. False when all is as it should be.
 	bool Grow(const FVector& Eyes);
 	UStaticMeshComponent* Build(const FFTileShape::Shape& Shape, FIntPoint At, UMaterialInterface* Material, const TCHAR* Slot);
@@ -86,7 +93,10 @@ private:
 	void Clear();
 	/// Takes away the plants that stand where something was just built, or lets them grow again.
 	void Regrow(const FBox2D& Floor);
-	bool IsBuiltOver(const FVector& Foot) const;
+	/// How trodden the ground is there: 1 where something is built, less beside it, 0 from FeetWide on.
+	float Trodden(const FVector& Foot) const;
+	/// Tells the ground around the eyes how trodden it is, when something was built or the eyes have gone far enough.
+	void PaintTrodden(const FVector& Eyes, float Seconds);
 	/// What the settings in ff.Land leave away, and the water they choose, applied to all that stands.
 	void Spare();
 	UMaterialInterface* WaterLook() const;
@@ -99,6 +109,16 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UFFLandLooks> Looks;
+	/// The ground's material, and the picture in it of how trodden it is around the eyes. The picture lies on the whole
+	/// world again and again; the material looks at it only near the eyes.
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> Soil;
+	UPROPERTY()
+	TObjectPtr<UTexture2D> Feet;
+	/// Where the eyes were when it was painted, whether something was built since, and the seconds until it may be painted anew.
+	FVector2D FeetAt = FVector2D(MAX_dbl, MAX_dbl);
+	bool FeetOld = true;
+	float FeetIn = 0.f;
 
 	UFFLinkSubsystem* Link = nullptr;
 	/// Tiles along a side, and the south-west corner in cm.
@@ -107,6 +127,11 @@ private:
 	uint32 Stood = 0;
 	double Corner = 0.0;
 	TMap<FIntPoint, FTile> Drawn;
+	/// The land beyond, by the square, see FFTileShape::Block; the squares still to be made; and what the last of them has so far.
+	TMap<FIntPoint, FTile> Distant;
+	TArray<FIntPoint> DistantTodo;
+	FFTileShape::Shape DistantGround, DistantWater;
+	int32 DistantTiles = 0;
 	/// The water in the halls that flood, in the order of ff_floods.
 	TArray<TWeakObjectPtr<UStaticMeshComponent>> Floods;
 	TMap<FIntPoint, FRaw> Known;
@@ -138,6 +163,7 @@ private:
 	int32 NextTile = 0, NextOre = 0;
 	/// Those of them that players have taken down.
 	FFFFelled Felled;
+	FFFRocks Rocks;
 	/// A place with something to dig or gather: metres from the south-west corner of the map.
 	struct FOre
 	{
@@ -154,6 +180,10 @@ private:
 	{
 		FBox2D Area;
 		double Low;
+		/// Only belts and other lines: the way they take. Then `Area` is what holds all of it.
+		TArray<FVector> Way;
+		/// Beneath it 1, beside it less, where the ground is as high as `Foot`.
+		float Trodden(const FVector& Foot) const;
 	};
 	TMap<uint32, FFloor> Floors;
 	/// What stands in each square of FloorSquare cm.

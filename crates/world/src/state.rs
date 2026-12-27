@@ -56,6 +56,8 @@ const VEINS: u32 = 49;
 const OUTLINES: u32 = 51;
 /// Logs on their way down a river. Only there when there are some.
 const DRIFTS: u32 = 53;
+/// The sluices of the Mill Dams. Only there when one holds water back, or a team was told of one.
+const DAMS: u32 = 61;
 const TRIPS: u32 = 12;
 const ROUND: u32 = 14;
 const GUESTS: u32 = 30;
@@ -113,13 +115,25 @@ const WANTS: u32 = 46;
 /// The wagons on the road of a round. Only there while there are some.
 const WAGONS: u32 = 50;
 const HOUNDS: u32 = 54;
+/// What clockwork hounds have in mind. Only there while one stands somewhere.
+const CLOCK_HOUNDS: u32 = 68;
 /// What raiders did in other worlds. Only there when there is something to say.
 const DEEDS: u32 = 55;
+/// What teams made and lost, and the contests. Only there once there is something.
+const SEASONS: u32 = 71;
+/// How loud the sites are. Only there while one is heard or its team has been told.
+const NOISES: u32 = 62;
+/// Guard posts that were wound up, cellars, and what each raider took home. Only there when there is some of it.
+const HIDDEN: u32 = 60;
+/// Whose sign is on what was stolen. Only there while something bears one.
+const SIGNS: u32 = 69;
+/// Clockwork spiders that are out. Only there once somebody has set one down.
+const SPIDERS: u32 = 70;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 49] = [
+const LAYOUTS: [(u32, u16); 56] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -169,6 +183,13 @@ const LAYOUTS: [(u32, u16); 49] = [
     (BEASTS, 1),
     (HOUNDS, 1),
     (DEEDS, 1),
+    (CLOCK_HOUNDS, 1),
+    (SEASONS, 1),
+    (DAMS, 1),
+    (NOISES, 1),
+    (HIDDEN, 1),
+    (SIGNS, 1),
+    (SPIDERS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -264,6 +285,13 @@ impl World {
             !self.beasts.is_empty(),
             !self.hounds.is_empty(),
             self.has_deeds(),
+            !self.clock_hounds.is_empty(),
+            !self.seasons.is_empty(),
+            !self.dams.is_empty(),
+            !self.noises.is_empty(),
+            !self.wound.is_empty() || !self.cellars.is_empty() || !self.takers.is_empty(),
+            !self.signs.is_empty(),
+            !self.spiders.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -301,7 +329,15 @@ impl World {
             WILD => self.wild.write(out),
             BEASTS => self.beasts.write(out),
             HOUNDS => self.hounds.write(out),
+            CLOCK_HOUNDS => self.clock_hounds.put(out),
             DEEDS => self.write_deeds(out),
+            HIDDEN => {
+                self.wound.put(out);
+                self.cellars.put(out);
+                self.takers.put(out);
+            }
+            SIGNS => self.signs.put(out),
+            SPIDERS => self.spiders.put(out),
             ROUND => self.expedition.as_ref().expect("round section").write(out),
             GUESTS => self.guests.put(out),
             ALARM => self.expedition.as_ref().expect("round section").alarm.put(out),
@@ -324,6 +360,7 @@ impl World {
             WANTS => self.expedition.as_ref().expect("round section").wants.put(out),
             WAGONS => self.expedition.as_ref().expect("round section").wagons.put(out),
             HOMECOMINGS => self.homecomings.put(out),
+            SEASONS => self.seasons.put(out),
             CALLS => self.calls.put(out),
             WHARF => {
                 self.contracts.books.put(out);
@@ -334,6 +371,8 @@ impl World {
             VEINS => self.veins.put(out),
             OUTLINES => self.outlines.put(out),
             DRIFTS => self.drifts.put(out),
+            DAMS => self.dams.put(out),
+            NOISES => self.noises.put(out),
             WAKING => self.waking.put(out),
             _ => self.factory.write_site(SiteId(site), out),
         }
@@ -383,7 +422,12 @@ impl World {
         let wild = parts.remove(&(WILD, 0));
         let beasts = parts.remove(&(BEASTS, 0));
         let hounds = parts.remove(&(HOUNDS, 0));
+        let clock_hounds = parts.remove(&(CLOCK_HOUNDS, 0));
         let deeds = parts.remove(&(DEEDS, 0));
+        let seasons = parts.remove(&(SEASONS, 0));
+        let hidden = parts.remove(&(HIDDEN, 0));
+        let spiders = parts.remove(&(SPIDERS, 0));
+        let signs = parts.remove(&(SIGNS, 0));
         let tending = parts.remove(&(TENDING, 0));
         let calls = parts.remove(&(CALLS, 0));
         let wharf = parts.remove(&(WHARF, 0));
@@ -392,6 +436,8 @@ impl World {
         let veins = parts.remove(&(VEINS, 0));
         let outlines = parts.remove(&(OUTLINES, 0));
         let drifts = parts.remove(&(DRIFTS, 0));
+        let dams = parts.remove(&(DAMS, 0));
+        let noises = parts.remove(&(NOISES, 0));
         let waking = parts.remove(&(WAKING, 0));
         let mut part =
             |id: u32, instance: u32| parts.remove(&(id, instance)).ok_or(format!("section {id}/{instance} is missing"));
@@ -496,6 +542,9 @@ impl World {
             let wants = read("commissions", bytes, names, Wire::get)?;
             world.expedition.as_mut().ok_or("commissions without a round")?.wants = wants;
         }
+        if let Some(bytes) = seasons {
+            world.seasons = read("seasons", bytes, names, Wire::get)?;
+        }
         if let Some(bytes) = homecomings {
             world.homecomings = read("homecomings", bytes, names, Wire::get)?;
         }
@@ -582,7 +631,14 @@ impl World {
         }
         if let Some(bytes) = reports {
             world.reports = read("reports", bytes, names, Wire::get)?;
-            world.forget_unknown_reports();
+        }
+        if let Some(bytes) = hidden {
+            (world.wound, world.cellars, world.takers) =
+                read("hidden", bytes, names, |r| Ok((Wire::get(r)?, Wire::get(r)?, Wire::get(r)?)))?;
+        }
+        world.forget_unknown_reports();
+        if let Some(bytes) = spiders {
+            world.spiders = read("spiders", bytes, names, Wire::get)?;
         }
         if let Some(bytes) = outlines {
             world.outlines = read("outlines", bytes, names, Wire::get)?;
@@ -591,6 +647,18 @@ impl World {
             world.drifts = read("drifts", bytes, names, Wire::get)?;
             if !world.drifts_fit() {
                 return Err("drifts: not possible".into());
+            }
+        }
+        if let Some(bytes) = dams {
+            world.dams = read("dams", bytes, names, Wire::get)?;
+            if world.dams.is_empty() || !world.dams_fit() {
+                return Err("dams: not possible".into());
+            }
+        }
+        if let Some(bytes) = noises {
+            world.noises = read("noises", bytes, names, Wire::get)?;
+            if world.noises.is_empty() || !world.noises_fit() {
+                return Err("noises: not possible".into());
             }
         }
         if let Some(bytes) = veins {
@@ -616,6 +684,16 @@ impl World {
         }
         if !world.sites.read(&world.building) {
             return Err("building: two teams on one site".into());
+        }
+        if let Some(bytes) = clock_hounds {
+            world.clock_hounds = read("clockwork hounds", bytes, None, Wire::get)?;
+        }
+        if !world.clock_hounds_fit() {
+            return Err("clockwork hounds: they don't fit to the rest".into());
+        }
+        if let Some(bytes) = signs {
+            world.signs = read("signs", bytes, names, Wire::get)?;
+            world.forget_unknown_signs();
         }
         world.fits_together()?;
         // Gear chosen before it took goods is left off. On an expedition it may be worn from the pocket, and is looked at
@@ -679,11 +757,18 @@ impl World {
             return Err(format!("cart {}: its number is taken", id.0));
         }
         self.parcels_fit()?;
+        if !self.cellars_fit() || !self.wound_fits() {
+            return Err("hidden: a cellar or a guard post doesn't fit to the rest".into());
+        }
+        if !self.spiders_fit() {
+            return Err("spiders: they don't fit to the rest".into());
+        }
         self.outlines_fit()?;
         if !self.marks_fit() {
             return Err("marks: they don't fit to the rest".into());
         }
         self.finds_fit()?;
+        self.seasons_fit()?;
         self.hunts_fit()?;
         self.calls_fit()?;
         let standing = self.players.all().filter(|(_, p)| !p.here && !p.put_away).map(|(id, _)| id);
@@ -727,6 +812,7 @@ impl World {
         self.animals.inside().into_iter().for_each(|(item, n)| add(item, n, &[], &[]));
         self.carts.inside().into_iter().for_each(|(item, n)| add(item, n, &[], &[]));
         self.parcels.values().flat_map(|p| &p.items).for_each(|(item, n)| add(*item, (*n).into(), &[], &[]));
+        self.cellars.all.values().flatten().for_each(|(item, n)| add(*item, (*n).into(), &[], &[]));
         self.drifts.iter().for_each(|d| add(d.item, d.amount.into(), &[], &[]));
         self.outlines.values().flat_map(|o| &o.fitted).for_each(|(item, n)| add(*item, (*n).into(), &[], &[]));
         self.factory.inside().into_iter().for_each(|(item, n)| add(item, n, &[], &[]));

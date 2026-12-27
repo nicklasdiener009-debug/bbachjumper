@@ -3,11 +3,12 @@
 //! `commands.rs`, everything is checked before anything changes.
 
 use crate::commands::{Going, Who, HAND_REACH_MM};
+use crate::signs::Keeper;
 use crate::{stacks, LoadError, World};
 use ff_api::{Box3, EntityId, Ground, Marked, Refusal, Solids, Stack, TeamId};
 use ff_base::{wire_struct, Pos};
 use ff_content::{Amounts, Form, ItemId};
-use ff_players::body;
+use ff_players::{body, BAG_SLOTS};
 use std::collections::BTreeMap;
 
 /// So many parcels of one team can lie around (starting value).
@@ -58,10 +59,19 @@ impl World {
         }
         let parcel = if rest.is_empty() { None } else { Some(self.room_for_parcel(who.team)?) };
 
+        // First all into the bag, and from there what didn't fit goes into the parcel.
+        self.signs_of_going(who, &going);
+        mounts.iter().for_each(|entity| self.signs_all_to_bag(who, *entity));
         self.set_bag(who, bag);
         self.count(|b| &mut b.refunded, &costs);
         if let Some((id, next)) = parcel {
             self.next_entity = next;
+            for s in &rest {
+                let had = self.players.get(who.id).map_or(0, |p| p.bag.count(s.item));
+                let (from, to) = (Keeper::Bag { player: who.id }, Keeper::Thing { entity: id });
+                let n = u64::from(s.amount);
+                self.signs_go(from, Some(to), (s.item, n, n + u64::from(had)), None);
+            }
             let items = rest.iter().map(|s| (s.item, s.amount)).collect();
             self.parcels.insert(id, Parcel { team: who.team, pos: who.pos, items });
         }
@@ -72,6 +82,49 @@ impl World {
         let got = all.into_iter().map(|s| Stack { item: s.item, amount: s.amount - left(s.item) });
         self.got(who, &got.filter(|s| s.amount > 0).collect::<Vec<_>>());
         Ok(())
+    }
+
+    /// Out of the bag onto the ground at the feet: onto a parcel of the team within reach, or a new one. What lies
+    /// in parcels is out of raiders' reach, so no team lays down more than one bag holds: all its parcels count,
+    /// however they came about.
+    pub(crate) fn drop_from_bag(&mut self, who: Who, stack: Stack) -> Result<(), Refusal> {
+        if stack.amount == 0 {
+            return Err(Refusal::Invalid {});
+        }
+        let bag = self.bag_with(who, |bag| bag.take(&vec![(stack.item, stack.amount)]))?;
+        // As in `remove_many`: nothing is put out of raiders' reach.
+        if self.raids().parts_locked(who.team) {
+            return Err(Refusal::Busy {});
+        }
+        if self.parcel_stacks(who.team, stack) > u64::from(BAG_SLOTS) {
+            return Err(Refusal::NoRoom {});
+        }
+        let near = self.parcels.iter().filter(|(_, p)| p.team == who.team && p.pos.within(who.pos, HAND_REACH_MM));
+        let near = near.min_by_key(|(id, p)| (p.pos.distance(who.pos), **id)).map(|(id, _)| *id);
+        let (id, next) = match near {
+            Some(id) => (id, self.next_entity),
+            None => self.room_for_parcel(who.team)?,
+        };
+        let there = self.parcels.get(&id).and_then(|p| p.items.get(&stack.item)).copied().unwrap_or(0);
+        let all = there.checked_add(stack.amount).ok_or(Refusal::NoRoom {})?;
+
+        self.set_bag(who, bag);
+        self.next_entity = next;
+        let parcel = self.parcels.entry(id).or_insert(Parcel { team: who.team, pos: who.pos, items: BTreeMap::new() });
+        parcel.items.insert(stack.item, all);
+        // Laid down in a jump, it falls to the floor.
+        self.drop_parcels();
+        Ok(())
+    }
+
+    /// How many stacks all that lies in the team's parcels would make, with `more` added.
+    fn parcel_stacks(&self, team: TeamId, more: Stack) -> u64 {
+        let mut sum = BTreeMap::from([(more.item, u64::from(more.amount))]);
+        for (&item, &n) in self.parcels.values().filter(|p| p.team == team).flat_map(|p| &p.items) {
+            *sum.entry(item).or_default() += u64::from(n);
+        }
+        let size = |item| self.content.item(item).map_or(1, |i| u64::from(i.stack.max(1)));
+        sum.into_iter().map(|(item, n)| n.div_ceil(size(item))).sum()
     }
 
     /// The id for one more parcel, and the one after it.
@@ -94,22 +147,28 @@ impl World {
             return Err(Refusal::Invalid {});
         }
         let there = parcel.items.get(&stack.item).copied().unwrap_or(0);
-        let left = there.checked_sub(stack.amount).ok_or(Refusal::NotEnoughItems {})?;
+        if there < stack.amount {
+            return Err(Refusal::NotEnoughItems {});
+        }
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &[stack]))?;
 
+        self.signs_to_bag(who, id, stack.item, stack.amount);
         self.set_bag(who, bag);
-        if let Some(parcel) = self.parcels.get_mut(&id) {
-            if left > 0 {
-                parcel.items.insert(stack.item, left);
-            } else {
-                parcel.items.remove(&stack.item);
-            }
-            if parcel.items.is_empty() {
-                self.parcels.remove(&id);
-            }
-        }
+        self.shrink_parcel(id, stack.item, stack.amount);
         self.got(who, &[stack]);
         Ok(())
+    }
+
+    /// So much of it is somewhere else now. It has been checked that it was there.
+    pub(crate) fn shrink_parcel(&mut self, id: EntityId, item: ItemId, amount: u32) {
+        let Some(parcel) = self.parcels.get_mut(&id) else { return };
+        if let Some(n) = parcel.items.get_mut(&item) {
+            *n = n.saturating_sub(amount);
+        }
+        parcel.items.retain(|_, n| *n > 0);
+        if parcel.items.is_empty() {
+            self.parcels.remove(&id);
+        }
     }
 
     /// How far somebody has to reach. What has been built over a parcel counts as a part of
@@ -124,7 +183,7 @@ impl World {
     pub(crate) fn drop_parcels(&mut self) {
         for parcel in self.parcels.values_mut() {
             let pos = parcel.pos;
-            let mut floor = self.map.height(pos.x, pos.z);
+            let mut floor = self.map.floor(pos);
             if floor >= pos.y {
                 continue;
             }

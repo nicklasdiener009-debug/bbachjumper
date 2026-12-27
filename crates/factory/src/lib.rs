@@ -56,7 +56,7 @@ pub use site::takes;
 use ff_api::{EntityId, Filter, PortRef, Refusal, SiteChange, SiteId, Stack};
 use ff_base::{Bad, Reader};
 use ff_content::{Amounts, Content, Guild, ItemId, Machine, MachineId, RecipeId, Tier};
-pub use node::Aid;
+pub use node::{Aid, MOST_WATER};
 use node::{Grade, Kind, Slots};
 use site::{Built, Site};
 use std::collections::BTreeMap;
@@ -90,6 +90,8 @@ pub struct View {
     pub guild: Option<Guild>,
     /// What guild clocks and a raid give it.
     pub aid: Aid,
+    /// Wrapped in wool and greased: quieter, but slower.
+    pub muffled: bool,
     /// How often it has been improved: the first tier of `Machine::tiers` is 1.
     pub tier: u8,
     /// How many tiers there are for this machine.
@@ -247,6 +249,34 @@ impl Factory {
         self.site_of(entity).is_some_and(|site| site.is_at_work(entity))
     }
 
+    /// What the working machines of a site are heard as: their loudness in hundredths, added up, and the loudest of
+    /// them (of equals the first).
+    pub fn noise(&self, content: &Content, site: SiteId) -> (u64, Option<EntityId>) {
+        self.sites.get(usize::from(site.0)).map_or((0, None), |s| s.noise(content))
+    }
+
+    /// How loud each working machine of a site is, in hundredths, those that are heard at all.
+    pub fn noises(&self, content: &Content, site: SiteId) -> Vec<(EntityId, u64)> {
+        let mut all = vec![];
+        if let Some(s) = self.sites.get(usize::from(site.0)) {
+            s.each_noise(content, |entity, loud| all.push((entity, loud)));
+        }
+        all
+    }
+
+    /// Whether a machine is muffled, and how loud it is while it works, in hundredths. `None` for one that can't be
+    /// muffled: one that makes no noise.
+    pub fn muffling(&self, content: &Content, entity: EntityId) -> Option<(bool, u64)> {
+        let site = self.site_of(entity)?;
+        let Built::Node(n) = site.built.get(&entity)? else { return None };
+        let node = &site.nodes[*n];
+        let (Kind::Machine(id), node::What::Works(_) | node::What::Engine(_)) = (node.kind, &node.what) else {
+            return None;
+        };
+        let loud = content.noise_of(id, node.muffled);
+        (content.machine(id)?.loudness > 0).then_some((node.muffled, loud))
+    }
+
     /// How many more of this item fit into a store; `None` for anything else.
     pub fn room(&self, content: &Content, entity: EntityId, item: ItemId) -> Option<u32> {
         self.site_of(entity)?.room(content, entity, item)
@@ -259,6 +289,12 @@ impl Factory {
     /// everything else.
     pub fn worked(&self, entity: EntityId) -> Option<u8> {
         self.site_of(entity)?.worked(entity)
+    }
+
+    /// The items that stand first when the goods of a store are shown, as the players arranged
+    /// them; empty for everything else.
+    pub fn order(&self, entity: EntityId) -> &[ItemId] {
+        self.site_of(entity).map_or(&[], |s| s.order(entity))
     }
 
     /// Whether a station that works by force has all of it. True for a plain store.
@@ -325,6 +361,11 @@ impl Factory {
     pub fn built_in(&self, content: &Content, entity: EntityId) -> Amounts {
         let Some((m, grade)) = self.graded(content, entity) else { return vec![] };
         let mut all: Amounts = self.parts(entity).into_iter().flatten().map(|part| (part, 1)).collect();
+        if let Some((true, _)) = self.muffling(content, entity) {
+            if let Some(Kind::Machine(id)) = self.kind_of(entity) {
+                all.extend(content.muffle_cost(id));
+            }
+        }
         for (i, tier) in m.tiers.iter().take(grade.tier.into()).enumerate() {
             all.extend(&tier.build_cost);
             if i + 1 < grade.tier.into() || grade.part {
@@ -343,13 +384,19 @@ impl Factory {
         }
     }
 
-    /// What a machine that works gets from outside; `None` for everything else.
+    /// What a machine that works, or one that the wind or a river drives, gets from outside; `None` for everything else.
     pub fn aid(&self, entity: EntityId) -> Option<Aid> {
         let site = self.site_of(entity)?;
         match site.built.get(&entity)? {
-            Built::Node(n) if matches!(site.nodes[*n].what, node::What::Works(_)) => Some(site.nodes[*n].aid),
+            Built::Node(n) if site.nodes[*n].what.takes_aid() => Some(site.nodes[*n].aid),
             _ => None,
         }
+    }
+
+    /// How much of its water the river gives a water wheel or mill pond, in percent; `None` for all else.
+    pub fn water(&self, content: &Content, entity: EntityId) -> Option<u8> {
+        let site = self.site_of(entity)?;
+        site.water_of(content, site.node(entity).ok()?)
     }
 
     /// What is in the slots of a machine: tool, drive, mount, then three for speed parts.
@@ -408,6 +455,14 @@ impl Factory {
     pub fn next_tier<'a>(&self, content: &'a Content, entity: EntityId) -> Option<&'a Tier> {
         let (m, grade) = self.graded(content, entity)?;
         m.tiers.get(usize::from(grade.tier))
+    }
+
+    fn kind_of(&self, entity: EntityId) -> Option<Kind> {
+        let site = self.site_of(entity)?;
+        match site.built.get(&entity)? {
+            Built::Node(n) => Some(site.nodes[*n].kind),
+            _ => None,
+        }
     }
 
     fn graded<'a>(&self, content: &'a Content, entity: EntityId) -> Option<(&'a Machine, Grade)> {

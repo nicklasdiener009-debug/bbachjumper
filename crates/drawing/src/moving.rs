@@ -43,6 +43,8 @@ const WAGON_BED: Bed = Bed { room: [3, 7, 3], high: 1.05, ahead: 0.0 };
 const BARGE_BED: Bed = Bed { room: [6, 14, 3], high: 0.55, ahead: 0.0 };
 /// Behind the one who rows it.
 const SKIFF_BED: Bed = Bed { room: [2, 2, 2], high: 0.2, ahead: -1.1 };
+/// On the steam wagon, behind the driver.
+const STEAM_BED: Bed = Bed { room: [3, 3, 3], high: 1.0, ahead: -1.0 };
 const APART: f32 = 0.45;
 const LAYER: f32 = 0.34;
 /// Seconds that a good takes onto the bed or off it, and between two of them.
@@ -64,13 +66,18 @@ pub enum What {
     /// Pushed by a player.
     HandCart,
     /// Drives a route, behind the horse of this model.
-    Cart { horse: u32 },
+    Cart {
+        horse: u32,
+    },
     /// Runs by itself on rails.
     RailCart,
     /// Lies on the water, level, with nothing that turns.
     Barge,
     /// A rowing boat.
     Skiff,
+    /// Driven by one who stands on it.
+    SteamWagon,
+    Airship,
 }
 
 /// What a mover carries, as far as we may know.
@@ -172,7 +179,7 @@ fn behind(what: What) -> Option<f64> {
         What::Cart { .. } => Some(BACK),
         // So far that the road it is rounded over is known already.
         What::RailCart | What::Barge => Some(ROUND),
-        What::Horse | What::HandCart | What::Skiff => None,
+        What::Horse | What::HandCart | What::Skiff | What::SteamWagon | What::Airship => None,
     }
 }
 
@@ -385,7 +392,7 @@ impl Known {
                 put(0, m.model, m.at, facing, hooves);
                 return;
             }
-            What::HandCart | What::Skiff => (m.at, self.turn),
+            What::HandCart | What::Skiff | What::SteamWagon | What::Airship => (m.at, self.turn),
             What::RailCart | What::Barge => (self.drawn, self.turn),
             What::Cart { horse } => {
                 let ahead = self.drawn + Vec3::new(0.0, 0.0, self.reach).turned(self.turn);
@@ -412,6 +419,7 @@ impl Known {
             What::RailCart => &WAGON_BED,
             What::Barge => &BARGE_BED,
             What::Skiff => &SKIFF_BED,
+            What::SteamWagon | What::Airship => &STEAM_BED,
             What::Horse | What::Cart { .. } => &CART_BED,
         };
         self.bed.resize(bed.room.iter().product(), None);

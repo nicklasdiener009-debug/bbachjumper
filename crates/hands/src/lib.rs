@@ -14,6 +14,7 @@ mod route;
 mod row;
 mod scene;
 mod section;
+mod snap;
 mod tool;
 
 pub use blueprint::{name_of, named, tidy_name, Unread, LONGEST_NAME};

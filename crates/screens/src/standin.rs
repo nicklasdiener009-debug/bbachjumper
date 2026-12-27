@@ -151,6 +151,24 @@ impl Screens {
                 self.pay(&cost)?;
                 self.standing(entity).ok_or("no_such_thing")?.setup.tier += 1;
             }
+            "arrange" => {
+                let order: Vec<&str> =
+                    wish["order"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                let place = |item: &str| order.iter().position(|i| *i == item).unwrap_or(order.len());
+                let stacks = match wish["entity"].as_u64() {
+                    Some(_) => &mut self.standing(entity).ok_or("no_such_thing")?.holds,
+                    None => &mut self.game.bag,
+                };
+                stacks.sort_by_key(|s| place(&s.item));
+            }
+            "eat" => {
+                let fare = self.all.fare.get(&item).ok_or("not_possible_here")?;
+                let drink = fare.drink;
+                self.pay(&[Amount { item: item.clone(), amount: 1.0, by_product: false }])?;
+                let all = &self.all;
+                self.game.fed.retain(|(id, _)| all.fare.get(id).is_some_and(|f| f.drink != drink));
+                self.game.fed.push((item, 30 * 60));
+            }
             "take" => {
                 let have = crate::count(&self.game.machine(entity).ok_or("no_such_thing")?.holds, &item);
                 let moved = self.put_in_bag(&item, amount.min(have));

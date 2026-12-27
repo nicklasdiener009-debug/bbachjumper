@@ -3,6 +3,7 @@
 //! before anything changes.
 
 use crate::commands::{Who, BUILD_REACH_MM, HAND_REACH_MM};
+use crate::signs::Keeper;
 use crate::{stacks, World};
 use ff_animals::carts::{
     plan, possible_wait, road_free, yard_kind, Built, Cart, Offer, Phase, Route, Yards, MOST_STOPS,
@@ -180,6 +181,8 @@ impl World {
         let now = self.tick();
         let hours = &mut self.hours;
         hours.raids.fill_sack(&hours.rules, now, who.id, owner, value, false)?;
+        // Before the cart is emptied, for so many it had.
+        taken.iter().for_each(|&(item, amount)| self.signs_to_sack(who, id, item, amount));
         self.carts.unload(id, &taken)?;
         let held = self.number("caravan_held_seconds", 30) * TICKS_PER_SECOND;
         self.carts.hold(id, now, now + held);
@@ -278,6 +281,7 @@ impl World {
         let back: Vec<Stack> = load.chain(stacks(cost)).collect();
         let bag = self.bag_with(who, |bag| bag.add(&content, &back))?;
 
+        self.signs_all_to_bag(who, id);
         self.set_bag(who, bag);
         self.count(|b| &mut b.refunded, cost);
         // Nobody carries what is in the tank: it runs out.
@@ -299,6 +303,7 @@ impl World {
         cart.luggage.clone().take(&items)?;
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &[stack]))?;
 
+        self.signs_to_bag(who, id, stack.item, stack.amount);
         self.carts.unload(id, &items)?;
         self.set_bag(who, bag);
         self.got(who, &[stack]);
@@ -332,6 +337,10 @@ impl Yards for World {
     }
     fn put(&mut self, yard: EntityId, s: Stack) -> bool {
         self.trade(SiteChange::Put { entity: yard, item: s.item, amount: s.amount }, yard)
+    }
+    fn passed(&mut self, from: EntityId, to: EntityId, s: Stack, had: u32) {
+        let [from, to] = [from, to].map(|entity| Keeper::Thing { entity });
+        self.signs_go(from, Some(to), (s.item, s.amount.into(), had.into()), None);
     }
     fn tank(&self, yard: EntityId, team: TeamId) -> Option<(Option<(ItemId, u32)>, u32)> {
         if !self.is_yard(yard, team) || !self.factory.powered(yard) {

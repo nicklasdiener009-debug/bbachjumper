@@ -37,6 +37,9 @@ pub struct Standing {
     pub key_part_gone: bool,
     /// The guild whose craft it carries; empty for none.
     pub craft: String,
+    /// The region it stands in; empty where that isn't known.
+    pub country: String,
+    pub height_m: f64,
     /// How rich its vein is; 100 for everything that isn't an extractor.
     pub richness_pct: f64,
     pub on: bool,
@@ -54,6 +57,34 @@ pub struct Standing {
     pub at: Option<[f64; 2]>,
     /// Set when this is a horse's saddlebags.
     pub horse: Option<Horse>,
+    /// Of a machine that makes noise at work.
+    pub noise: Option<Noise>,
+}
+
+/// How far a machine is heard, and what muffling it does.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Noise {
+    pub muffled: bool,
+    /// So many metres off it is heard by itself while it works.
+    pub heard_m: u32,
+    /// Its part of all the noise of its site now, in percent.
+    pub share_pct: u8,
+    /// How far its whole site is heard now.
+    pub site_m: u32,
+    /// What muffling takes, which comes back when it is taken off.
+    pub cost: Vec<Stack>,
+    /// A muffled machine works this fast, in percent.
+    pub speed_pct: u32,
+}
+
+/// How far the factory is heard now, and its loudest machines.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct FactoryNoise {
+    pub heard_m: u32,
+    /// The three loudest, each with how far it is heard by itself.
+    pub loudest: Vec<(String, u32)>,
 }
 
 impl Default for Standing {
@@ -66,6 +97,8 @@ impl Default for Standing {
             setup: Setup::default(),
             key_part_gone: false,
             craft: String::new(),
+            country: String::new(),
+            height_m: 0.0,
             richness_pct: 100.0,
             on: true,
             state: "working".to_owned(),
@@ -75,6 +108,7 @@ impl Default for Standing {
             holds: Vec::new(),
             at: None,
             horse: None,
+            noise: None,
         }
     }
 }
@@ -345,6 +379,14 @@ pub struct Loot {
     pub tier: usize,
 }
 
+/// One raider, and what they brought home.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Taker {
+    pub name: String,
+    pub goods: Vec<Loot>,
+}
+
 /// How the last raid hour went.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
@@ -359,6 +401,8 @@ pub struct RaidReport {
     pub won: Vec<Loot>,
     /// What we had in our hands abroad and didn't bring home.
     pub dropped: Vec<Loot>,
+    /// Who of the raiders brought home what of ours.
+    pub takers: Vec<Taker>,
     pub walls_broken: u32,
     /// And how many we broke at theirs.
     pub walls_there: u32,
@@ -429,6 +473,8 @@ pub struct Game {
     pub great_clock: u8,
     /// The team's part of all that was brought to it, in whole percent.
     pub great_share: u8,
+    /// How far the factory is heard; none while it is silent.
+    pub noise: Option<FactoryNoise>,
     /// Lets others into the team. Empty without a server.
     pub join_code: String,
     /// Who of the team is here, the player first. Only the page of the team reads it.
@@ -495,6 +541,8 @@ pub struct Game {
     pub raid_report: Option<RaidReport>,
     pub wall_stores: Vec<WallStore>,
     pub parcels: Vec<Parcel>,
+    /// Those of the own team, by the floor above.
+    pub cellars: Vec<Parcel>,
     pub land: Land,
     pub around: Around,
     pub finds: Vec<crate::map::Find>,

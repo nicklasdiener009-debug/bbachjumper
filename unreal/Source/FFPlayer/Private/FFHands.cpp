@@ -633,6 +633,11 @@ void AFFHands::Feel(const FfHands& Hands)
 					bScreenCame = false;
 					OnUse.Broadcast(Kind->sort == FF_STORAGE ? TEXT("chest") : TEXT("machine"), Felt.entity);
 				}
+				// Under this floor is a cellar of the own team. No hand reaches out: that would tell who looks on.
+				else if (One->List == FF_STRUCTURE && Hands.use_would == FF_USE_OPEN)
+				{
+					OnUse.Broadcast(TEXT("chest"), Felt.entity);
+				}
 			}
 			else
 			{
@@ -832,6 +837,9 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			: Hands.use_would == FF_USE_GATHER ? TEXT("gather by hand  ·  stand still")
 			: Hands.use_would == FF_USE_GET_ON ? TEXT("get on  ·  click: what it carries")
 			: Hands.use_would == FF_USE_GET_OFF ? TEXT("get off")
+			: Hands.use_would == FF_USE_HEEL ? TEXT("come with me  ·  click: what it carries")
+			: Hands.use_would == FF_USE_STAY ? TEXT("stay here  ·  click: what it carries")
+			: Hands.use_would == FF_USE_WIND ? TEXT("wind it up  ·  click: what it carries")
 			: Hands.use_would == FF_USE_STEAL ? TEXT("take the key part")
 			: Hands.use_would == FF_USE_STRIKE ? TEXT("strike  ·  press again for each blow")
 			: Hands.use_would == FF_USE_DROP ? TEXT("put the key part down")
@@ -847,8 +855,17 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			: Hands.use_would == FF_USE_REPAIR ? TEXT("mend")
 			: Hands.use_would == FF_USE_DECOY ? TEXT("put in the false key part")
 			: Hands.use_would == FF_USE_LEAVE ? TEXT("leave from here, or take the stairs  ·  stand still")
+			: Hands.use_would == FF_USE_CAGE_DOWN ? TEXT("ride the cage down")
+			: Hands.use_would == FF_USE_CAGE_UP ? TEXT("ride the cage up")
 			: Hands.use_would == FF_USE_LOOT ? TEXT("take what is in the chest")
 			: Hands.use_would == FF_USE_TAKE ? TEXT("take the goods off the belt")
+			: Hands.use_would == FF_USE_KNOCK ? TEXT("knock on the floor  ·  a hollow one has a cellar")
+			: Hands.use_would == FF_USE_DIG ? TEXT("dig a hidden cellar under this floor")
+			: Hands.use_would == FF_USE_WIND_GUARD ? TEXT("wind it up  ·  struck down by raiders, it gets up once again")
+			: Hands.use_would == FF_USE_LET_GO ? TEXT("let go of your clockwork spider  ·  it waits there")
+			: Hands.use_would == FF_USE_CATCH ? TEXT("catch the clockwork spider")
+			: Hands.use_would == FF_USE_TAKE_APART ? TEXT("take the clockwork spider apart  ·  learn from it")
+			: Hands.use_would == FF_USE_PICK_UP_SPIDER ? TEXT("take the clockwork spider back")
 			: nullptr;
 		if (Use)
 		{

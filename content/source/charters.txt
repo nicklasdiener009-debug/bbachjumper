@@ -3,7 +3,7 @@
 ## start
 First Camp | | iron_bar, plank, timber_beam, peg | |
 ## stage 1
-First Tools | 20 plank, 10 iron_bar | nail | shaping_bench, horse_mill, plank_floor, timber_stairs, timber_ladder, timber_post, timber_wall, timber_door, timber_belt_wall, plank_belt_floor, shingle_roof, shingle_ridge, timber_gable, timber_gable_half, name_board, fingerpost, raising_crane, fire_stack, sounding_stake, flood_gate, log_slide, log_boom, lamp_post, rail_fence, hedge, flower_box, bench, trestle_table, boardwalk | shaft_1
+First Tools | 20 plank, 10 iron_bar | nail | shaping_bench, horse_mill, plank_floor, timber_foundation, timber_foundation_stairs, timber_stairs, timber_ladder, timber_post, timber_wall, timber_door, timber_belt_wall, plank_belt_floor, shingle_roof, shingle_ridge, timber_gable, timber_gable_half, name_board, fingerpost, raising_crane, fire_stack, sounding_stake, flood_gate, log_slide, log_boom, lamp_post, rail_fence, hedge, flower_box, bench, trestle_table, boardwalk | shaft_1
 The First Field | 40 plank, 30 nail | birch_plank, pine_plank | farmstead, chest |
 Fire and Iron | 30 iron_bar, 20 timber_beam | iron_strap, flax_fibre, linen_thread, rope | hearth, bedroll, brazier, rain_barrel |
 First Mine | 20 timber_beam, 60 nail, 8 rope | charcoal, birch_charcoal, pine_charcoal | mine_head_1, foresters_lodge | cargo_rope
@@ -13,7 +13,7 @@ Stone and Lime | 120 cut_stone, 100 wet_brick, 100 plank | quicklime, brick, cla
 Joinery | 200 plank, 200 nail, 60 brick | mortar, cog_wheel, pulley, timber_frame | joiner_bench |
 Splitting and Joining | 50 cog_wheel, 100 iron_strap, 100 plank | | storehouse | splitter, merger, lift_1
 Weaving | 50 timber_frame, 150 linen_thread, 60 copper_bar | linen_cloth, woven_belting, copper_foil | weaving_shed, banner, pennant_line |
-Water Wheels | 60 cog_wheel, 60 pulley, 200 brick | iron_axle, gear_shaft, belt_roller, fodder, barley_bread, barley_pottage | water_wheel | gearbox_1
+Water Wheels | 60 cog_wheel, 60 pulley, 200 brick | iron_axle, gear_shaft, belt_roller, fodder, barley_bread, barley_pottage | water_wheel, mill_dam | gearbox_1
 Into the Saddle | 40 linen_cloth, 60 rope, 60 fodder | | stud_fold | riding_horse, skiff
 Strong Frames | 80 timber_frame, 400 nail, 200 iron_strap | iron_fitting, braced_frame | |
 Faster Belts | 60 belt_roller, 60 linen_cloth, 40 braced_frame | | | belt_2, lift_2
@@ -23,12 +23,13 @@ Great Foundations | 100 braced_frame, 300 mortar, 400 brick, 40 gear_shaft | bri
 ## stage 2
 Carts and Roads | 100 gear_shaft, 120 braced_frame, 40 windlass | cart_wheel, goods_cart | cart_stop | cart
 Coal and Coke | 100 braced_frame, 60 brick_panel, 40 windlass, 200 copper_foil | coke, pitch, washed_iron_ore, washed_copper_ore, washed_iron_bar, washed_copper_bar, mud_settling, slag_crushing, tar_rendering, small_beer | boiling_vat, water_intake, coal_engine, cistern, ore_washer, rendering_vat, millpond_wheel | pipe_1, pipe_cross, clutch
-Crucible Craft | 200 coke, 150 brick_panel, 100 braced_frame | pig_iron, slag_block, steel_bar, oven_brick, oven_quicklime, oven_coke | crucible, tunnel_oven, mine_head_2, brick_wall, stone_floor, stone_stairs, stone_post, stone_wall, stone_door, stone_belt_wall, stone_belt_floor, iron_railing |
+Crucible Craft | 200 coke, 150 brick_panel, 100 braced_frame | pig_iron, slag_block, steel_bar, oven_brick, oven_quicklime, oven_coke | crucible, tunnel_oven, mine_head_2, brick_wall, stone_floor, stone_foundation, stone_foundation_stairs, stone_stairs, stone_post, stone_wall, stone_door, stone_belt_wall, stone_belt_floor, iron_railing |
 Steel Shapes | 250 steel_bar, 100 gear_shaft, 200 cut_stone | steel_plate, steel_shaft, cut_gear, gear_pair, heat_nail, heat_strap, heat_axle, heat_shaft | waste_heat_forge | belt_3, lift_3
 Cooperage | 120 steel_plate, 400 plank, 60 pitch | barrel_stave, barrel, barrels:water, barrels:coal_tar | cooperage |
 Tanning | 100 steel_shaft, 100 steel_plate, 300 cut_stone | oak_bark, tannin, leather, settled_water, lime_reburning, sawdust_briquette, leather_belting, bellows, raw_meat, smoked_meat, egg | pasture, stock_pen | pump_1
-Tin, Lead and Bronze | 250 steel_plate, 100 gear_pair, 200 brick_panel | tin_bar, lead_bar, bronze_bar, bronze_bearing, lead_sheet, roof_tile, oven_roof_tile, plate_helm, plate_breast, plate_legs, fine_longsword, fine_axe, fine_mace, fine_dagger, fine_bow, fine_shield | windmill, weather_vane, fountain, tile_roof, tile_ridge, stone_gable, stone_gable_half | sorter
+Tin, Lead and Bronze | 250 steel_plate, 100 gear_pair, 200 brick_panel | tin_bar, lead_bar, bronze_bar, bronze_bearing, lead_sheet, roof_tile, oven_roof_tile, plate_helm, plate_breast, plate_legs, fine_longsword, fine_axe, fine_mace, fine_dagger, fine_bow, fine_shield | windmill, weather_vane, fountain, tile_roof, tile_ridge, stone_gable, stone_gable_half | sorter, steam_wagon
 Glass and Paper | 60 barrel, 200 steel_plate, 300 linen_cloth | wood_ash, potash, glass_batch, glass_pane, paper_pulp, paper | |
+The Weathering Yard | 120 cut_stone, 60 steel_plate, 60 rope | bog_oak, hone_stone, fullers_earth, sun_linen, knee_timber, cold_set_steel, bog_oak_roller, honed_gear, sun_pulp, knee_frame | weathering_yard |
 Herbs and Clean Cloth | 200 glass_pane, 100 potash, 100 linen_bandage | boiled_bandage, herb_paste, glass_jar, herbal_salve | |
 The Kitchen Garden | 200 plank, 40 leather, 60 copper_foil | seed_tray, compost, pea, squash, turnip, mulch_pea, mulch_squash, mulch_turnip, rain_pea, pea_feed, milk, honey, trout | seed_field |
 Gears to Choose | 120 gear_pair, 100 bronze_bearing, 60 leather_belting | speed_spring, axle_grease, brisk_gears, patient_gears, greased_drive, strong_yoke, light_yoke | grand_workshop |
@@ -39,18 +40,18 @@ Heart of the Works | 80 gearbox, 60 steel_frame, 200 glass_pane, 60 bellows | wo
 ## stage 3
 Oil Springs | 100 gearbox, 100 steel_frame, 300 lead_sheet, 100 barrel | lamp_oil, rock_wax, heavy_oil_boil, tower_lamp_oil, tower_heavy_oil, tower_pitch, barrels:rock_oil, barrels:lamp_oil, barrels:heavy_oil | oil_well, fractionating_tower | pipe_2
 Oil Engines | 200 rock_wax, 120 gearbox, 400 bronze_bar | tarred_rope, sealed_canvas | oil_engine |
-Pumps and Pistons | 200 sealed_canvas, 600 bronze_bar, 100 steel_frame | steel_spring, bronze_valve, piston_pump, pumped_heart | great_cistern, deep_shaft | pump_2
+Pumps and Pistons | 200 sealed_canvas, 600 bronze_bar, 100 steel_frame | steel_spring, cold_spring, bronze_valve, piston_pump, pumped_heart | great_cistern, deep_shaft | pump_2
 The Raid Gate | 40 pumped_heart, 150 piston_pump, 100 steel_frame | | raid_gate, bound_wall |
 Hubs and Beds | 200 steel_spring, 60 vault_rib, 60 bronze_valve | catch_tray, lean_tray, stone_bed, locked_hub, deep_hopper | |
 Alchemy | 200 sealed_canvas, 400 glass_pane, 200 lead_sheet | vitriol, alum, barrels:vitriol | still |
 Wine and Poppy | 200 glass_jar, 100 alum, 60 boiled_bandage | barley_mash, strong_wine, strong_ale, poppy_brew, glass_flax, glass_barley, glass_herb, glass_poppy | glasshouse |
-Wool and Dyes | 300 alum, 200 sealed_canvas, 100 steel_frame | shear, madder_dye, woad_dye, wool_yarn, wool_cloth, red_cloth, blue_cloth, tapestry, barrels:madder_dye, barrels:woad_dye | |
+Wool and Dyes | 300 alum, 200 sealed_canvas, 100 steel_frame | shear, madder_dye, woad_dye, wool_yarn, wool_cloth, earth_fulled_wool, red_cloth, blue_cloth, tapestry, barrels:madder_dye, barrels:woad_dye | |
 Rail Carts | 120 steel_frame, 500 steel_shaft, 200 tarred_rope, 100 red_cloth | | rail_station | rail_cart, belt_4, lift_4
 Coloured Glass | 200 blue_cloth, 500 glass_pane, 400 lead_sheet | silver_bar, red_glass, blue_glass, lead_came, stained_panel | street_clock |
 Ink and Type | 100 stained_panel, 1000 paper, 100 silver_bar | soot, ink, glue, type_metal, movable_type, press_screw, printing_press, barrels:ink | |
 Bookbinding | 20 printing_press, 300 leather, 300 linen_thread | printed_sheet, illustrated_sheet, book_block, printed_book | printing_house | programmable_sorter, priority_merger
-Silk and Lanterns | 300 printed_sheet, 600 wool_cloth, 400 bronze_bar, 40 tapestry | reeled_silk, silk_cloth, purple_dye, purple_cloth, lamp_wick, oil_lantern, embroidered_banner, reading_desk, barrels:purple_dye | |
-The Quiet Watch | 200 bronze_bar, 300 tarred_rope, 100 steel_spring | iron_wire, hand_bell, tripwire_set, open_hub, wire_cutters, soft_boots, grappling_hook | tripwire, goose_pen, gravel_path, spike_bed, snare |
+Silk and Lanterns | 300 printed_sheet, 600 wool_cloth, 400 bronze_bar, 40 tapestry | reeled_silk, silk_cloth, purple_dye, purple_cloth, lamp_wick, oil_lantern, embroidered_banner, reading_desk, barrels:purple_dye | | airship
+The Quiet Watch | 200 bronze_bar, 300 tarred_rope, 100 steel_spring | iron_wire, hand_bell, tripwire_set, open_hub, wire_cutters, soft_boots, grappling_hook, clockwork_spider, guard_body, winding_key | tripwire, goose_pen, gravel_path, spike_bed, snare, clockwork_guard |
 Windows and Libraries | 60 piston_pump, 150 stained_panel, 100 tapestry, 100 printed_book | rose_window, scribes_library, ring_of_pumps, storm_sails, reefed_sails | weight_tower |
 ## stage 4
 Gold Washing | 100 piston_pump, 200 printed_book, 200 stained_panel | gold_bar, gold_leaf, silver_wire | |
@@ -62,7 +63,7 @@ The Surgeon | 100 gilded_panel, 400 crucible_steel, 60 poppy_brew | surgeon_blad
 Quicksilver | 300 gilded_panel, 900 brass_sheet, 600 gold_leaf | quicksilver, gilding_amalgam, gilt_brass, barrels:quicksilver | |
 River Boats | 100 gilded_panel, 300 sealed_canvas, 300 crucible_steel, 200 tarred_rope | road_hamper | river_dock | boat
 The Marble Yard | 200 gilt_brass, 200 gilded_panel, 200 oil_lantern | marble_slab, dust_burning, marble_column, marble_statue, choir_screen | founders_statue |
-Clockwork | 100 gilded_panel, 500 crucible_steel, 1000 bronze_bar | clock_gear, pinion, gear_train, mainspring, fusee_chain, fusee_drive, escapement, clock_movement | great_orrery |
+Clockwork | 100 gilded_panel, 500 crucible_steel, 1000 bronze_bar | clock_gear, pinion, gear_train, mainspring, fusee_chain, fusee_drive, escapement, clock_movement, folded_hound | great_orrery | clockwork_hound
 Organ Pipes | 50 clock_movement, 200 gilded_panel, 400 bronze_valve | organ_metal, organ_pipe, reed_tongue, trumpet_pipe, pipe_rank, stop_action, wind_regulator, wind_chest, organ_keyboard | |
 Blackfire | 100 clock_movement, 60 pipe_rank, 200 piston_pump, 1000 crucible_steel | blackfire_cake, clinker_quenching | great_engine | shaft_3, gearbox_3
 Dials and Clocks | 150 clock_movement, 400 gold_leaf, 500 blue_glass | enamel, clock_dial, count_wheel, strike_hammer, strike_train, clock_case, mechanical_clock, carillon, asm_clock_movement, asm_strike_train, asm_mechanical_clock | clockwork_assembler, pattern_loom |
@@ -84,5 +85,5 @@ Seven Lights | 40 sun_lamp, 100 deferent_arm, 300 gilt_brass | sun_sphere, moon_
 Dials of Heaven | 30 sun_sphere, 30 moon_sphere, 100 clock_dial, 100 star_chart | moon_dial, calendar_wheel, zodiac_dial, eclipse_work, leap_cam, month_ring, feast_table, zodiac_tile, starry_vault | |
 Automata | 50 moon_dial, 40 calendar_wheel, 400 damask_pinion | chime_drum, automaton_joint, automaton_figure, automaton_procession, cam_stack, wax_face, silk_robe, voice_pipe, crowing_cock | |
 The Great Movement | 40 automaton_figure, 60 zodiac_tile, 60 astrolabe | master_regulator, planetary_train, heavens_movement, star_heart, balance_rod, even_force_drive, clock_cabinet | |
-Last Defences | 20 crowing_cock, 100 lodestone_needle, 40 balance_rod | guard_body, homing_core, hollow_heart, winding_key, touchstone | clockwork_guard, homing_stone |
+Last Defences | 20 crowing_cock, 100 lodestone_needle, 40 balance_rod | homing_core, hollow_heart, touchstone | homing_stone |
 The Portal | 40 master_regulator, 10 inner_heavens, 500 electrum, 10 star_heart | portal_keystone | portal |

@@ -3,7 +3,7 @@
 //! What a tool does is decided in `ff-raids`; this finds reach, position and items.
 
 use crate::commands::Who;
-use crate::watch::WATCH_POST;
+use crate::watch::{WATCH_POST, WINDING_KEY};
 use crate::World;
 use ff_api::{
     Audience, Box3, BuildKind, EntityId, Event, Ground, PlayerId, Refusal, SiteChange, SiteId, Solids, TeamId,
@@ -51,7 +51,7 @@ fn trick(item: &str) -> Option<Trick> {
         "smoke_pot" => Trick::Smoke {},
         "drowsy_bait" => Trick::Bait {},
         "iron_wedge" => Trick::Wedge {},
-        "winding_key" => Trick::Key {},
+        WINDING_KEY => Trick::Key {},
         "touchstone" => Trick::Touchstone {},
         "grappling_hook" => Trick::Hook {},
         _ => return None,
@@ -302,7 +302,7 @@ impl World {
     }
 
     /// The working trap under these feet, whoever's it is: whole, and not made harmless by raiders.
-    fn trap_under(&self, at: Pos) -> Option<(EntityId, Tool)> {
+    pub(crate) fn trap_under(&self, at: Pos) -> Option<(EntityId, Tool)> {
         let around = Pos::new(TREAD_MM, TREAD_MM, TREAD_MM);
         let area = Box3 { low: at.plus(Pos::new(-around.x, -around.y, -around.z)), high: at.plus(around) };
         let traps = self.building.blocks_near(&area).filter_map(|id| {
@@ -412,6 +412,8 @@ impl World {
     pub(crate) fn tool_beaten(&mut self, player: PlayerId, tool: EntityId) {
         match self.placed(tool).map(|p| p.on.tool) {
             Some(Tool::Portcullis {}) => self.raise(tool),
+            // Turned back all the way: also what was wound up beforehand.
+            Some(Tool::Clockwork {}) => drop(self.wound.remove(&tool)),
             Some(Tool::Wall {}) => {
                 let who = self.players.get(player).map(|p| Who { id: player, team: p.team, pos: p.pos });
                 // They may have been moved, or something stands in the way by now. Then the hook is lost all the same.
@@ -519,7 +521,7 @@ impl World {
         if let Some(stone) = self.homing_stone(team) {
             let beside = [(0, BESIDE_MM), (BESIDE_MM, 0), (0, -BESIDE_MM), (-BESIDE_MM, 0)].map(|(x, z)| {
                 let (x, z) = (stone.x + x, stone.z + z);
-                Pos::new(x, stone.y.max(self.map.height(x, z)), z)
+                Pos::new(x, stone.y.max(self.map.floor(Pos::new(x, stone.y, z))), z)
             });
             let free = beside.into_iter().find(|pos| self.is_free(*pos));
             self.players.put(player, free.unwrap_or(beside[0]));
