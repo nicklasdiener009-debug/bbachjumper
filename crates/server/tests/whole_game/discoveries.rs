@@ -16,7 +16,7 @@ fn best_round(c: &Content, from: &Progress, clocks: &[ClockId], covered: &BTreeS
         let (mut rng, mut p) = (Rng::new(plan, "a round of the clocks"), from.clone());
         let mut picks = vec![];
         for &clock in clocks {
-            let goods = c.clock(clock).unwrap().goods.iter().copied().collect();
+            let goods = c.clock(clock).unwrap().goods.to_vec();
             p.give(c, TEAM, Goal::Clock(clock), &goods).unwrap();
             let drawings = p.drawings(TEAM, clock).to_vec();
             let new = drawings.iter().find(|u| !covered.contains(u));
