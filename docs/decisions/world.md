@@ -289,4 +289,8 @@ leads, and a team alone in its world does after its first stage. Everything that
 falling trees and rocks, fire, geese) goes by the turned sky. Expeditions have their own.
 
 
-**2026-12-27, the shade of the woods.** Pictures of the cost measurement showed the woods almost black: they are taken 40 frames after the camera jumps, long before the eyes are used to the shade (`under_leaves`). `FFLand` now says when the eyes are suddenly elsewhere, and `FFSky` then takes the new brightness at once, for players who begin or travel too. What a player sees after that was still too dark, so the eyes get used to more of it (1.7 instead of 1.4 steps), and needles are a warmer green, which the blue light of the shade had turned to teal.
+
+**2026-12-27, what stone is made of shows from close by.** Stones, gravel, earth and rock had nothing finer than about 5 mm: their
+pictures were blurred last, to be calm, and a player who stood before a stone saw a blur. Now they carry a sandy grain, pits, chips
+and a few hairlines (`stonework` and `CLOSE` in `surfaces.py`), at the same mean colours and the same large faces, so nothing changes from afar.
+It costs nothing per frame; the four pictures are about 7 MB larger together.
