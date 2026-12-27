@@ -510,9 +510,10 @@ def costs():
     if "light" in where:
         more.append(f"-FFLight={HERE / 'Data/Made' / where['light']}")
     before = condition()
-    # With the game's own settings, and as fast as it can.
+    # With the game's own settings, and as fast as it can. The window with the parts of a picture stays shut: it would be drawn
+    # in every picture after it and cost 0.7 ms on the graphics chip and 2 on the processor.
     game("-RenderOffScreen", settings(), "-benchmark", "-fps=30", "-unattended", f"-FFCosts={shots / 'plan.json'}", f"-FFCostsOut={shots}", *more,
-         "-ExecCmds=r.VSync 0,t.MaxFPS 0", level=where.get("level", "/Game/Made/Maps/Yard"))
+         "-ExecCmds=r.VSync 0,t.MaxFPS 0,r.ProfileGPU.ShowUI 0", level=where.get("level", "/Game/Made/Maps/Yard"))
     if not (shots / "costs.csv").exists():
         stop("nothing was measured")
     for shot, called in part.pictures(plan, shots).items():
