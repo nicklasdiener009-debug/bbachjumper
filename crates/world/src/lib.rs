@@ -13,6 +13,7 @@
 mod abbey;
 mod abilities;
 mod aid;
+mod apprentice;
 mod arrows;
 mod beasts;
 mod blueprints;
@@ -66,6 +67,7 @@ mod spoils;
 mod state;
 mod strays;
 mod tend;
+mod tools;
 mod travel;
 mod veins;
 mod village;
@@ -101,12 +103,13 @@ pub use spiders::Spider;
 pub use state::{Balance, SITE};
 pub use walls::StoreLook;
 
+pub use apprentice::ApprenticeView;
 pub use dams::{DamView, Touch};
 use ff_animals::{Animals, Carts};
 use ff_api::{Audience, EntityId, Event, Look, PlayerId, SiteChange, SiteId, Stack, TeamId};
 use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK};
 use ff_building::Building;
-use ff_content::{Content, ItemId, UnlockId};
+use ff_content::{Content, ItemId, RecipeId, UnlockId};
 use ff_factory::Factory;
 use ff_players::{Done, Player, Players};
 #[cfg(not(feature = "campaign-test"))]
@@ -165,6 +168,7 @@ pub struct World {
     waters: dams::Waters,
     /// How loud each site is, and what its team has been told of it.
     noises: noise::Noises,
+    apprentices: apprentice::Apprentices,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
@@ -292,6 +296,7 @@ impl World {
             dams: Default::default(),
             waters: Default::default(),
             noises: Default::default(),
+            apprentices: Default::default(),
             balance: BTreeMap::new(),
             left: BTreeMap::new(),
             events: vec![],
@@ -309,6 +314,7 @@ impl World {
     fn advance_by_one(&mut self) {
         let before = self.expedition.as_ref().map(|_| self.bodies().map(|(id, p)| (id, p.pos)).collect());
         self.set_paces();
+        self.set_tool_paces();
         self.clock_hounds_step();
         let mut carried = self.ride();
         for player in self.fights.held() {
@@ -319,19 +325,19 @@ impl World {
         // Trees and rocks belong to the land.
         let solids = (&self.woods.cleared(&self.map), &self.building);
         // Work that belongs to a bench waits while its maker is away from it.
-        let away: BTreeSet<PlayerId> = self
-            .bodies()
-            .filter(|(id, p)| {
-                let Some((recipe, _)) = self.players.crafting(*id).next() else { return false };
-                let skilled = self.skills_of(*id).any(|s| s.by_hand.binary_search(&recipe).is_ok());
-                let who = commands::Who { id: *id, team: p.team, pos: p.pos };
-                !skilled && self.at_its_bench(&who, recipe).is_err()
-            })
-            .map(|(id, _)| id)
-            .collect();
+        let mut away = BTreeSet::new();
+        for (id, p) in self.bodies() {
+            let who = commands::Who { id, team: p.team, pos: p.pos };
+            for (recipe, _) in self.players.crafting(id) {
+                let skilled = || self.skills_of(id).any(|s| s.by_hand.binary_search(&recipe).is_ok());
+                if self.at_its_bench(&who, recipe).is_err() && !skilled() {
+                    away.insert((id, recipe));
+                }
+            }
+        }
         // What a guild member makes faster by hand, in percent of the usual speed. 0: it waits.
-        let pace = |player, recipe: &ff_content::Recipe| {
-            if away.contains(&player) {
+        let pace = |player, id: RecipeId, recipe: &ff_content::Recipe| {
+            if away.contains(&(player, id)) {
                 return 0;
             }
             let rules = self.guilds.joined.get(&player).and_then(|g| self.content.guild(*g));
@@ -350,9 +356,12 @@ impl World {
                     if self.practise_gathering(player, item) {
                         self.armful(player, item);
                     }
+                    let tree = self.chopping_at(player);
+                    self.shows(player, apprentice::Chore::Gather { item, amount, tree });
                     self.chopped(player, item);
                 }
                 Done::Crafted { player, recipe, used, made } => {
+                    self.shows_making(player, recipe);
                     self.learn_by_hand(player, recipe);
                     self.practise(player, skills::BUILDING, "skill_for_making");
                     used.iter().for_each(|s| self.count(|b| &mut b.used, &[(s.item, s.amount)]));
@@ -374,6 +383,7 @@ impl World {
         }
         if (self.step + 1).is_multiple_of(STEPS_PER_TICK) {
             self.drive();
+            self.tick_apprentices();
             self.feed_animals();
         }
         self.collect_returns();

@@ -16,7 +16,10 @@ pub use command::{
 pub const MILL_DAM: &str = "mill_dam";
 pub const SLUICE_STEP: u8 = 5;
 
-pub use event::{Audience, DamSign, Event, HoundSign, RaiseSign, SignedOn, SpiderEnd, VeinSign};
+pub use event::{
+    ApprenticeDoes, ApprenticeSign, Audience, DamSign, Event, HoundSign, RaiseSign, SignedOn, SpiderEnd, VeinSign,
+    APPRENTICE_STAND,
+};
 pub use ff_content::{Guild, Trade};
 pub use site::{
     Barter, Deposit, Filter, PortRef, RouteStop, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, TILL_FULL,
@@ -139,6 +142,7 @@ mod tests {
             (PlayerCommand::Mine { deposit: DepositId(4) }, &[9, 4]),
             (PlayerCommand::Quench { fire: EntityId(5) }, &[85, 5]),
             (PlayerCommand::Sluice { dam: EntityId(5), held: 75 }, &[95, 5, 75]),
+            (PlayerCommand::PickUpFind { at: Pos::new(1, -1, 2) }, &[109, 2, 1, 4]),
             (PlayerCommand::Raise { outline: EntityId(5) }, &[88, 5]),
             (PlayerCommand::Chop { at: Pos::new(1, 0, -1) }, &[83, 2, 0, 1]),
             (PlayerCommand::CraftByHand { recipe: RecipeId(4), times: 5 }, &[10, 4, 5]),
@@ -258,6 +262,8 @@ mod tests {
                 &[90, 1, 254, 1, 172, 2],
             ),
             (PlayerCommand::Muffle { machine: EntityId(300), on: true }, &[96, 172, 2, 1]),
+            (PlayerCommand::Teach { stand: EntityId(300), on: true }, &[97, 172, 2, 1]),
+            (PlayerCommand::Wind { stand: EntityId(300), spring: true }, &[98, 172, 2, 1]),
             (PlayerCommand::Pocket { item: ItemId(3), amount: 300, out: true }, &[81, 3, 172, 2, 1]),
             (PlayerCommand::DropItems { item: ItemId(3), amount: 300 }, &[82, 3, 172, 2]),
             (PlayerCommand::SplitStack { item: ItemId(3), stack: 300, amount: 2 }, &[103, 3, 172, 2, 2]),
@@ -267,7 +273,10 @@ mod tests {
             (PlayerCommand::ChooseGuild { guild: Guild::Alchemists {} }, &[46, 5]),
         ];
         golden(cases);
-        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (93, 96), (100, 103)]);
+        tags_with::<PlayerCommand>(
+            18,
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (93, 98), (100, 103), (109, 109)],
+        );
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },
@@ -463,6 +472,10 @@ mod tests {
             (Event::FloodRises { part: 1, seconds: 60 }, &[109, 1, 60]),
             (Event::Vein { entity, sign: VeinSign::Rings { metres: 7 } }, &[104, 172, 2, 5, 7]),
             (Event::Dam { dam: entity, owner: TeamId(3), sign: DamSign::Drier { lost: 30 } }, &[115, 172, 2, 3, 4, 30]),
+            (
+                Event::Apprentice { stand: entity, sign: ApprenticeSign::Learned { legs: 300 } },
+                &[117, 172, 2, 1, 172, 2],
+            ),
             (Event::Danger { level: 2, hunted: true }, &[87, 2, 1]),
             (Event::Ranked { branch: 1, rank: 2 }, &[101, 1, 2]),
             (
@@ -488,7 +501,7 @@ mod tests {
             (Event::CallAnswered { kind: 1, team: TeamId(3) }, &[82, 1, 3]),
             (Event::CallOver { kind: 1 }, &[83, 1]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (113, 116), (119, 124), (126, 128), (130, 130)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (113, 117), (119, 124), (126, 128), (130, 130)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);

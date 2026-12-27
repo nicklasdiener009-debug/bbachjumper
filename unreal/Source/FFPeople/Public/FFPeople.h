@@ -143,6 +143,8 @@ private:
 	UPROPERTY() TArray<TObjectPtr<USkeletalMesh>> Folk;
 	/// The clockwork guard of a ruin, one body at every distance; or null.
 	UPROPERTY() TObjectPtr<USkeletalMesh> Guard;
+	/// The body of a clockwork apprentice, or null.
+	UPROPERTY() TObjectPtr<USkeletalMesh> Apprentice;
 	/// Padded, riveted and plate, each for head, body and limbs; and what each body has on, three a body.
 	UPROPERTY() TArray<TObjectPtr<USkeletalMesh>> Armour;
 	UPROPERTY() TArray<TObjectPtr<USkeletalMeshComponent>> Worn;

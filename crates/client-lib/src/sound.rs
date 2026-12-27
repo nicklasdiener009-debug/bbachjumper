@@ -6,12 +6,12 @@ mod voices;
 use crate::draw::{state, Drawing, SHAFT};
 use alive::{toward, Alive};
 use ff_api::{
-    Box3, BuildKind, DamSign, EntityId, Event, GearCode, HoundSign, PlayerCommand, PlayerId, RaiseSign, Solids,
-    SpiderEnd, VeinSign,
+    ApprenticeSign, Box3, BuildKind, DamSign, EntityId, Event, GearCode, HoundSign, PlayerCommand, PlayerId, RaiseSign,
+    Solids, SpiderEnd, VeinSign,
 };
 use ff_base::Pos;
 use ff_client_core::c::{FfBlow, FfDoor, FfNote};
-use ff_client_core::{Client, Gathers, Happened, Moving, NearMachine, RaidReport, Shape, SwordDoing};
+use ff_client_core::{Client, Gathers, Happened, Moving, NearMachine, RaidReport, Shape, SwordDoing, APPRENTICES};
 use ff_content::{ItemId, StructureId};
 use ff_drawing::wrapped;
 use ff_protocol::{BodyNews, Doing};
@@ -54,6 +54,8 @@ const CAVE: usize = 19;
 const MOVES: f64 = 0.2;
 /// Metres between two hoof falls, and seconds between two beginnings of rolling wheels.
 const HOOF_EVERY: f64 = 0.8;
+/// Seconds between two steps of a clockwork apprentice.
+const CLOG_EVERY: f64 = 0.45;
 const ROLLS_EVERY: f64 = 4.5;
 /// Metres within which pipes are looked at: a little farther than they are heard.
 const PIPES: f32 = 12.0;
@@ -137,6 +139,8 @@ pub struct Listening {
     room: Room,
     /// When each player who gathers or crafts strikes next.
     working: BTreeMap<u32, (Doing, f64)>,
+    /// When each clockwork apprentice sets its foot down next.
+    clogs: BTreeMap<EntityId, f64>,
     /// What the music is asked for, as [`Mood::cue`] counts, and until when.
     cue: (u8, f64),
     ended: bool,
@@ -176,6 +180,7 @@ impl Listening {
             land: Land::default(),
             room: Room::Open,
             working: BTreeMap::new(),
+            clogs: BTreeMap::new(),
             cue: (0, 0.0),
             ended: false,
             armed: BTreeMap::new(),
@@ -470,6 +475,19 @@ impl Listening {
         self.rolling = rolling;
     }
 
+    /// The clogs of the clockwork apprentices, which tick as they walk.
+    fn clogs(&mut self, client: &Client) {
+        let mut next = BTreeMap::new();
+        for a in client.apprentices_drawn().filter(|a| a.walks) {
+            let due = self.clogs.get(&a.stand).copied().unwrap_or(self.now);
+            if self.now >= due {
+                self.play("brass_paw", Some(a.feet.map(|mm| (mm / 1000.0) as f32)), 1.0);
+            }
+            next.insert(a.stand, if self.now >= due { self.now + CLOG_EVERY } else { due });
+        }
+        self.clogs = next;
+    }
+
     /// Picks and hammers of those who gather or craft.
     fn workers(&mut self, client: &Client) {
         let me = client.me();
@@ -477,6 +495,12 @@ impl Listening {
         all.extend(client.others().iter().map(|o| {
             let at = o.feet.map(|mm| (mm / 1000.0) as f32);
             (o.player.0.saturating_add(1), o.does, Some(at))
+        }));
+        // The tools of an apprentice are its own, so nobody sees one in its hand.
+        let tool = Some(ItemId(0));
+        all.extend(client.apprentices_drawn().map(|a| {
+            let does = BodyNews { doing: a.act, in_hand: tool, ..BodyNews::nothing(PlayerId(0)) };
+            (APPRENTICES + a.stand.0, does, Some(a.feet.map(|mm| (mm / 1000.0) as f32)))
         }));
         let mut working = BTreeMap::new();
         for (key, does, at) in all {
@@ -490,7 +514,7 @@ impl Listening {
                 let which = match does.doing {
                     Doing::Gathering {} => {
                         let feet = at.map_or(me.feet, |m| m.map(|m| f64::from(m) * 1000.0));
-                        client.gathers_with(feet) as usize
+                        client.heard_gathering(feet, does.in_hand) as usize
                     }
                     _ => 0,
                 };
@@ -618,6 +642,7 @@ impl Listening {
         self.moments(client);
         self.workers(client);
         self.spiders(client);
+        self.clogs(client);
         self.swords(client);
         self.riding(client);
         self.beds(client);
@@ -999,6 +1024,14 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                         DamSign::Drier { .. } => "Drier",
                     };
                     return Some((format!("DamSign.{sign}"), 0, place(client, dam)));
+                }
+                Event::Apprentice { stand, sign } => {
+                    let sign = match sign {
+                        ApprenticeSign::Learned { .. } => "Learned",
+                        ApprenticeSign::LostSight {} => "LostSight",
+                        ApprenticeSign::RunDown {} => "RunDown",
+                    };
+                    return Some((format!("ApprenticeSign.{sign}"), 0, place(client, stand)));
                 }
                 Event::Vein { entity, sign } => {
                     let sign = match sign {

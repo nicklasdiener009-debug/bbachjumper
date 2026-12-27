@@ -24,7 +24,7 @@ fn bytes(p: &Players) -> Vec<u8> {
     out
 }
 fn steps(p: &mut Players, c: &Content, n: u32) -> Vec<Done> {
-    (0..n).flat_map(|_| p.step(c, &BTreeMap::new(), &Slope(0), &(), &|_, _| 100)).collect()
+    (0..n).flat_map(|_| p.step(c, &BTreeMap::new(), &Slope(0), &(), &|_, _, _| 100)).collect()
 }
 
 #[test]
@@ -253,7 +253,7 @@ fn busy(c: &Content, save_at: Option<u32>) -> Vec<u8> {
             6 if rng.below(4) == 0 => p.stop_crafting(who),
             _ => {}
         }
-        for done in p.step(c, &BTreeMap::new(), &Slope(0), &(), &|_, _| 100) {
+        for done in p.step(c, &BTreeMap::new(), &Slope(0), &(), &|_, _, _| 100) {
             match done {
                 ff_players::Done::Landed { .. } => {}
                 Done::Mined { item, amount, .. } => *sum.entry(item).or_default() += i64::from(amount),
@@ -300,9 +300,9 @@ fn use_it(c: &Content, mut p: Players) {
         let all: u64 = (0..c.items.len() as u16).map(|i| u64::from(bag.count(ItemId(i)))).sum();
         assert!(all <= bag.slots().iter().flatten().map(|s| u64::from(s.amount)).sum());
     }
-    (0..3).for_each(|_| drop(p.step(c, &BTreeMap::new(), &ground, &solids, &|_, _| 100)));
+    (0..3).for_each(|_| drop(p.step(c, &BTreeMap::new(), &ground, &solids, &|_, _, _| 100)));
     let _ = p.join("new", TeamId(0), Pos::new(i32::MAX, i32::MIN, i32::MAX), 4);
-    p.step(c, &BTreeMap::new(), &ground, &solids, &|_, _| 100);
+    p.step(c, &BTreeMap::new(), &ground, &solids, &|_, _, _| 100);
     assert!(read(c, &bytes(&p)).is_ok(), "what a step leaves behind can be saved");
 }
 

@@ -3,6 +3,7 @@
 use crate::Client;
 use ff_api::{Box3, GATHER_REACH_MM};
 use ff_base::Pos;
+use ff_content::{ItemId, ToolKind};
 use ff_protocol::Doing;
 
 /// In the order of the sounds of `PlayerCommand.Mine`.
@@ -32,6 +33,15 @@ fn whole([x, y, z]: [f64; 3]) -> Pos {
 }
 
 impl Client {
+    /// What it sounds like: bare hands don't sound like an axe or a pickaxe.
+    pub fn heard_gathering(&self, feet: [f64; 3], in_hand: Option<ItemId>) -> Gathers {
+        match self.gathers_with(feet) {
+            Gathers::Axe if in_hand.is_none() => Gathers::Sickle,
+            Gathers::Pick if in_hand.is_none() => Gathers::Spade,
+            with => with,
+        }
+    }
+
     /// For somebody who stands here, in mm: by the nearest deposit within reach, or else the nearest tree or rock.
     pub fn gathers_with(&self, feet: [f64; 3]) -> Gathers {
         let at = whole(feet);
@@ -60,14 +70,12 @@ impl Client {
         nearest.map(|(_, tool)| tool)
     }
 
-    /// The number of the header for what somebody does who stands here. Only trees, veins and rocks have their own.
-    pub(crate) fn doing_shown(&self, doing: Doing, feet: [f64; 3]) -> u32 {
-        match doing {
-            Doing::Gathering {} => match self.gathers_with(feet) {
-                Gathers::Axe => 9,
-                Gathers::Pick | Gathers::Spade => 10,
-                _ => doing.number().into(),
-            },
+    /// The number of the header for what somebody does. Felling and breaking rock with a tool have their own.
+    pub(crate) fn doing_shown(&self, doing: Doing, in_hand: Option<ItemId>) -> u32 {
+        let tool = in_hand.and_then(|i| self.content().item(i)).and_then(|i| i.tool);
+        match (doing, tool.map(|t| t.kind)) {
+            (Doing::Gathering {}, Some(ToolKind::Axe)) => 9,
+            (Doing::Gathering {}, Some(ToolKind::Pick)) => 10,
             _ => doing.number().into(),
         }
     }

@@ -188,6 +188,20 @@ fn nobody_crafts_without_ingredients() {
     assert_eq!(s.server().game().world.players().crafting(PlayerId(1)).next(), Some((needy, 1)));
 }
 
+/// The first tools are slow: more than a second passes between two pieces, and it is one long work all the same.
+#[test]
+fn slow_tools_are_seen_all_the_time() {
+    let mut content = slow_content();
+    content.balance.insert("tools_needed".into(), 1);
+    let mut s = Stage::with("doings-slow", FAST, content).on_the_clock();
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    let ore = to_ore(&mut s, ada);
+    s.act(ada, PlayerCommand::Mine { deposit: ore });
+    let seen = film(&mut s, bob, ada, 400);
+    assert_eq!(doings(&seen).last(), Some(&(Doing::Gathering {}, None)), "{seen:?}");
+    assert!(seen.last().unwrap().1 > 300, "{seen:?}");
+}
+
 /// A full bag stops the gathering, and then nobody sees any more of it.
 #[test]
 fn nobody_gathers_into_a_full_bag() {

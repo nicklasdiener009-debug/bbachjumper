@@ -100,12 +100,14 @@ fn mood(what: &str) -> Mood {
         | "spider_crushed"
         | "spider_drowned"
         | "spider_hurt"
-        | "spider_lost_learned" => Mood::Bad,
+        | "spider_lost_learned"
+        | "apprentice_lost"
+        | "apprentice_down" => Mood::Bad,
         "unlocked" | "stage" | "finished" | "foal" | "raid_on" | "raiding" | "part_back" | "wall_stands"
         | "trip_home" | "find_foretold" | "find_fell" | "find_ours" | "call_foretold" | "call_began" | "call_ours"
         | "vein_glows" | "vein_cracked" | "vein_heart" | "flood_full" | "flood_done" | "logs_landed" | "skill"
         | "breach" | "floor_hollow" | "guard_rises" | "sign_back" | "spider_here" | "spider_learned"
-        | "contest_ours" | "dam_opened" | "dam_breached" => Mood::Good,
+        | "contest_ours" | "dam_opened" | "dam_breached" | "apprentice_learned" => Mood::Good,
         _ if what.starts_with("ranked_") => Mood::Good,
         _ => Mood::Plain,
     }

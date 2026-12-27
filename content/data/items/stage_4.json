@@ -1,8 +1,8 @@
 [
-  {"id": "gold_ore", "name": "Gold Ore", "form": "solid", "stage": "voices", "category": "ore", "raw": true, "value": 1, "stack": 100},
-  {"id": "calamine", "name": "Calamine", "form": "solid", "stage": "voices", "category": "ore", "raw": true, "value": 1, "stack": 100},
-  {"id": "cinnabar", "name": "Cinnabar", "form": "solid", "stage": "voices", "category": "ore", "raw": true, "value": 1, "stack": 100},
-  {"id": "marble", "name": "Marble", "form": "solid", "stage": "voices", "category": "ore", "raw": true, "value": 1, "stack": 100},
+  {"id": "gold_ore", "name": "Gold Ore", "form": "solid", "stage": "voices", "category": "ore", "raw": true, "value": 1, "stack": 100, "by_tool": {"kind": "pick", "level": 3, "without": "loose_stone"}},
+  {"id": "calamine", "name": "Calamine", "form": "solid", "stage": "voices", "category": "ore", "raw": true, "value": 1, "stack": 100, "by_tool": {"kind": "pick", "level": 3, "without": "loose_stone"}},
+  {"id": "cinnabar", "name": "Cinnabar", "form": "solid", "stage": "voices", "category": "ore", "raw": true, "value": 1, "stack": 100, "by_tool": {"kind": "pick", "level": 3, "without": "loose_stone"}},
+  {"id": "marble", "name": "Marble", "form": "solid", "stage": "voices", "category": "ore", "raw": true, "value": 1, "stack": 100, "by_tool": {"kind": "pick", "level": 3, "without": "loose_stone"}},
   {"id": "gold_bar", "name": "Gold Bar", "form": "solid", "stage": "voices", "category": "material", "stack": 100, "value": 5},
   {"id": "gold_leaf", "name": "Gold Leaf", "form": "solid", "stage": "voices", "category": "material", "stack": 100, "value": 1},
   {"id": "silver_wire", "name": "Silver Wire", "form": "solid", "stage": "voices", "category": "part", "stack": 100, "value": 2},

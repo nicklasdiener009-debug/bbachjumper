@@ -71,8 +71,10 @@ pub struct Sight {
     pub ghost: Option<Planned>,
     /// What the use key would do with empty hands, for a hint.
     pub use_would: Use,
-    /// What the use key would gather by hand.
+    /// What the use key, or a click, would gather by hand.
     pub gathers: Option<ItemId>,
+    /// The simplest tool that would get what is really there, if the bag has none that does.
+    pub lacks_tool: Option<ItemId>,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
@@ -143,6 +145,12 @@ pub enum Use {
     TakeApart,
     /// Take a clockwork spider of the own team back into the bag.
     PickUpSpider,
+    /// Pick up a small find, or empty a chest of the land.
+    PickFind,
+    /// Show a clockwork apprentice a round of work.
+    Teach,
+    /// It has seen the whole round.
+    Learnt,
 }
 
 /// What a click would do.
@@ -275,8 +283,8 @@ impl Client {
             (None, None) => self.used(&look, eye, direction, ore),
         };
         let use_would = if self.view.hands.grip.choice().is_none() { would } else { Use::Nothing };
-        let gathers = gathered(&self.view, command.as_ref()).filter(|_| use_would == Use::Gather);
-        Sight { hit: look.hit, ore, ghost, use_would, gathers }
+        let (gathers, lacks_tool) = gathered(&self.view, command.as_ref().filter(|_| use_would == Use::Gather));
+        Sight { hit: look.hit, ore, ghost, use_would, gathers, lacks_tool }
     }
 
     /// One frame of building, instead of `rotate`, `raise`, `fine_grid`, `back`, `look` and
@@ -382,6 +390,7 @@ impl Client {
                     | PlayerCommand::Release { .. }
                     | PlayerCommand::PlacePart { .. }
                     | PlayerCommand::DigCellar { .. }
+                    | PlayerCommand::Teach { .. }
             )
         };
         // The keys that raise and lower what is in the hand set the sluice of a Mill Dam looked at with none.
@@ -397,12 +406,26 @@ impl Client {
                 Err(why) => shown.felt.push(Felt::Refuses(Some(why))),
             }
         }
+        // The same key that raises winds up a clockwork apprentice.
+        let stand = look.hit.and_then(|h| h.entity).filter(|e| empty && self.view.is_apprentice_stand(*e));
+        if let Some(stand) = stand.filter(|_| fingers.pressed & key::RAISE != 0) {
+            let command = self.view.winding(stand);
+            match self.view.can(&command) {
+                Ok(_) => {
+                    self.send(command);
+                    shown.felt.push(Felt::Ticks);
+                }
+                Err(why) => shown.felt.push(Felt::Refuses(Some(why))),
+            }
+        }
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
-        let gathers = gathered(&self.view, command.as_ref()).filter(|_| would == Use::Gather);
+        let gathers = gathered(&self.view, command.as_ref().filter(|_| would == Use::Gather));
+        // A click with nothing in hand gathers like the use key: that is what everybody tries first.
+        let gather_click = empty && matches!(would, Use::Gather | Use::PickFind) && fingers.pressed & key::PLACE != 0;
         // A click with empty hands on a horse or cart opens what it carries.
         let clicked = empty && fingers.pressed & key::PLACE != 0 && look.hit.and_then(|h| h.entity).is_none();
         let bags = clicked.then(|| bags_at(&self.view, eye, direction)).flatten();
-        if let Some(command) = command.filter(|_| fingers.pressed & key::USE != 0) {
+        if let Some(command) = command.filter(|_| fingers.pressed & key::USE != 0 || gather_click) {
             // One press empties the chest of an expedition, as far as the bag has room.
             let more = if would == Use::Loot { self.view.loot_near() } else { vec![] };
             let all = if more.is_empty() { vec![command] } else { more };
@@ -455,10 +478,10 @@ impl Client {
             _ => true,
         });
         felt.extend(bags.map(Felt::Uses));
-        let gathers = gathers.filter(|_| use_would == Use::Gather);
+        let (gathers, lacks_tool) = if use_would == Use::Gather { gathers } else { (None, None) };
         let ghost = plan.filter(|_| shown.proposal.is_some());
         let ghost = outline.filter(|_| empty).and_then(|e| shown_outline(&self.view, e)).or(ghost);
-        (Sight { hit: look.hit, ore, ghost, use_would, gathers }, felt)
+        (Sight { hit: look.hit, ore, ghost, use_would, gathers, lacks_tool }, felt)
     }
 
     /// What to take out of the chest looked at for what is in hand: all of a plan and of what is
@@ -870,6 +893,11 @@ fn used(
             let quench = PlayerCommand::Quench { fire: entity };
             return (if reach { Use::Quench } else { Use::Nothing }, Some(quench));
         }
+        if view.is_apprentice_stand(entity) {
+            let teach = view.teaching(entity);
+            let would = if matches!(teach, PlayerCommand::Teach { on: true, .. }) { Use::Teach } else { Use::Learnt };
+            return (if reach { would } else { Use::Nothing }, Some(teach));
+        }
         let structure = built.and_then(|b| match &b.shape {
             Shape::Block { kind: BuildKind::Structure { id }, .. } => view.content.structure(*id),
             _ => None,
@@ -917,6 +945,9 @@ fn used(
     // Only the server knows whether a raid is on, so the wish goes out and it decides.
     if let Some(cart) = cart_at(view, eye, direction, false) {
         return (Use::Rob, Some(PlayerCommand::RobCart { cart }));
+    }
+    if let Some(at) = find_at(view, eye, direction, look) {
+        return (Use::PickFind, Some(PlayerCommand::PickUpFind { at }));
     }
     if let Some(at) = tree_at(view, eye, direction, look) {
         let reach = view.walker.pos.within(at, HAND_REACH_MM);
@@ -1253,8 +1284,15 @@ fn moved(view: &View, p: &Proposal, section: &Section, moving: &Moving) -> Plann
 }
 
 /// What `command` would put into the bag.
-fn gathered(view: &View, command: Option<&PlayerCommand>) -> Option<ItemId> {
-    match command? {
+fn gathered(view: &View, command: Option<&PlayerCommand>) -> (Option<ItemId>, Option<ItemId>) {
+    let Some(item) = command.and_then(|c| stands_there(view, c)) else { return (None, None) };
+    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum();
+    let by = view.content.by_hand(item, in_bag);
+    (Some(by.item), by.lacks)
+}
+
+fn stands_there(view: &View, command: &PlayerCommand) -> Option<ItemId> {
+    match command {
         PlayerCommand::Mine { deposit } => Some(view.content.resource(view.land.deposit(*deposit)?.resource)?.item),
         PlayerCommand::Chop { at } => {
             let mut item = None;
@@ -1265,6 +1303,25 @@ fn gathered(view: &View, command: Option<&PlayerCommand>) -> Option<ItemId> {
         }
         _ => None,
     }
+}
+
+/// The small find or chest of the land within reach that the look meets, or passes closely.
+fn find_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Option<Pos> {
+    let way = unit(direction);
+    // Not what lies behind the tree or rock that the look meets.
+    let end = look.hit.map_or(REACH, |h| h.distance) + 700.0;
+    let beside = |at: Pos| {
+        // Its middle is a little above the ground.
+        let to = [f64::from(at.x) - eye[0], f64::from(at.y) + 200.0 - eye[1], f64::from(at.z) - eye[2]];
+        let along = (0..3).map(|k| to[k] * way[k]).sum::<f64>().clamp(0.0, end);
+        (0..3).map(|k| (to[k] - way[k] * along).powi(2)).sum::<f64>().sqrt()
+    };
+    let near = view.land.blocks().finds_near(view.walker.pos, HAND_REACH_MM as u32).map(|s| s.pos);
+    near.filter(|at| view.walker.pos.within(*at, HAND_REACH_MM) && !view.empty_chests.contains(at))
+        .map(|at| (beside(at), at))
+        .filter(|(off, _)| *off < 700.0)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, at)| at)
 }
 
 /// The foot of the tree within reach that the look meets first, before the land behind it.

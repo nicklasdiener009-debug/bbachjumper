@@ -1,5 +1,133 @@
 [
  {
+  "id": "plan_stone_axe",
+  "name": "Plan: Stone Axe",
+  "stage": "settlement",
+  "makes": "stone_axe",
+  "per_min": 30.0,
+  "slowest_supply_busy_pct": 83,
+  "machines": [
+   {
+    "recipe": "stone_axe",
+    "count": 3
+   },
+   {
+    "recipe": "stick",
+    "count": 2
+   },
+   {
+    "recipe": "loose_stone",
+    "count": 3
+   }
+  ],
+  "needs": [
+   {
+    "item": "oak_log",
+    "per_min": 25.0
+   },
+   {
+    "item": "limestone",
+    "per_min": 37.5
+   }
+  ]
+ },
+ {
+  "id": "plan_stone_pick",
+  "name": "Plan: Stone Pickaxe",
+  "stage": "settlement",
+  "makes": "stone_pick",
+  "per_min": 50.0,
+  "slowest_supply_busy_pct": 93,
+  "machines": [
+   {
+    "recipe": "stone_pick",
+    "count": 5
+   },
+   {
+    "recipe": "stick",
+    "count": 3
+   },
+   {
+    "recipe": "loose_stone",
+    "count": 7
+   }
+  ],
+  "needs": [
+   {
+    "item": "oak_log",
+    "per_min": 41.67
+   },
+   {
+    "item": "limestone",
+    "per_min": 100.0
+   }
+  ]
+ },
+ {
+  "id": "plan_iron_axe",
+  "name": "Plan: Iron Woodaxe",
+  "stage": "settlement",
+  "makes": "iron_axe",
+  "per_min": 20.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "iron_axe",
+    "count": 4
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 4
+   },
+   {
+    "recipe": "plank",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 180.0
+   },
+   {
+    "item": "oak_log",
+    "per_min": 26.67
+   }
+  ]
+ },
+ {
+  "id": "plan_iron_pick",
+  "name": "Plan: Iron Pickaxe",
+  "stage": "settlement",
+  "makes": "iron_pick",
+  "per_min": 20.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "iron_pick",
+    "count": 4
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 6
+   },
+   {
+    "recipe": "plank",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 240.0
+   },
+   {
+    "item": "oak_log",
+    "per_min": 26.67
+   }
+  ]
+ },
+ {
   "id": "plan_arrow",
   "name": "Plan: Arrow",
   "stage": "settlement",
@@ -1904,6 +2032,78 @@
    {
     "item": "oak_log",
     "per_min": 56.25
+   }
+  ]
+ },
+ {
+  "id": "plan_steel_axe",
+  "name": "Plan: Steel Woodaxe",
+  "stage": "walls",
+  "makes": "steel_axe",
+  "per_min": 18.0,
+  "slowest_supply_busy_pct": 90,
+  "machines": [
+   {
+    "recipe": "steel_axe",
+    "count": 6
+   },
+   {
+    "recipe": "steel_bar",
+    "count": 5
+   },
+   {
+    "recipe": "timber_beam",
+    "count": 2
+   }
+  ],
+  "needs": [
+   {
+    "item": "pig_iron",
+    "per_min": 144.0
+   },
+   {
+    "item": "charcoal",
+    "per_min": 72.0
+   },
+   {
+    "item": "oak_log",
+    "per_min": 54.0
+   }
+  ]
+ },
+ {
+  "id": "plan_steel_pick",
+  "name": "Plan: Steel Pickaxe",
+  "stage": "walls",
+  "makes": "steel_pick",
+  "per_min": 18.0,
+  "slowest_supply_busy_pct": 90,
+  "machines": [
+   {
+    "recipe": "steel_pick",
+    "count": 6
+   },
+   {
+    "recipe": "steel_bar",
+    "count": 7
+   },
+   {
+    "recipe": "timber_beam",
+    "count": 2
+   }
+  ],
+  "needs": [
+   {
+    "item": "pig_iron",
+    "per_min": 192.0
+   },
+   {
+    "item": "charcoal",
+    "per_min": 96.0
+   },
+   {
+    "item": "oak_log",
+    "per_min": 54.0
    }
   ]
  },
