@@ -6,6 +6,7 @@ use common::*;
 use ff_api::*;
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_content::{Content, Habit, Stat};
+use ff_world::World;
 
 fn arm(act: ArmAct) -> PlayerCommand {
     PlayerCommand::Gear { act: GearAct::Arm { act } }
@@ -283,4 +284,36 @@ fn no_chest_is_set_down_on_a_find() {
     g.walk(find.x, find.z - 1500);
     assert_eq!(g.attempt(arm(ArmAct::LetGo {})), Err(Refusal::Blocked {}));
     g.assert_balanced();
+}
+
+#[test]
+fn the_arm_goes_to_another_world_and_comes_home_once() {
+    let (mut g, _) = armed("arm_hook");
+    let (me, head) = (g.me, g.item("arm_hook"));
+    let bag = g.has("arm_hook");
+    let server = |w: &mut World, command| act(w, &Command::Server { command }).unwrap();
+    server(&mut g.w, ServerCommand::Depart { player: me, home: 1, host: 2 });
+    let away = g.w.trips().unwrap().away(me).unwrap();
+    let (trip, goods) = (away.trip, away.goods.clone());
+    assert_eq!(g.w.fights().kit(me).and_then(|k| k.arm.head), None, "it is not in two worlds");
+    g.assert_balanced();
+    let took = g.w.taken_pieces(trip).to_vec();
+    assert_eq!(took.iter().map(|p| p.item).collect::<Vec<_>>(), [head]);
+
+    // in a round over there it is on the arm
+    let mut there = World::new(g.w.content().clone(), g.w.map().clone(), 7).unwrap();
+    server(&mut there, ServerCommand::Started { epoch: 1 });
+    server(&mut there, ServerCommand::OpenRound { size: Size::Solo {} });
+    let guest = act(&mut there, &join("Ada", 0)).unwrap().unwrap();
+    server(&mut there, ServerCommand::CarryPieces { trip, pieces: took.clone() });
+    let group = vec![Arrival { player: guest, trip, goods: Default::default() }];
+    server(&mut there, ServerCommand::Admit { group });
+    assert_eq!(there.fights().kit(guest).unwrap().arm.head, Some(head));
+    assert_eq!(there.imbalance(), []);
+
+    server(&mut g.w, ServerCommand::CarryPieces { trip, pieces: took });
+    server(&mut g.w, ServerCommand::TripEnded { trip, goods });
+    assert_eq!(g.w.fights().kit(me).unwrap().arm.head, Some(head));
+    g.assert_balanced();
+    assert_eq!(g.has("arm_hook"), bag);
 }

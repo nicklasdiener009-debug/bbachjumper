@@ -51,6 +51,10 @@ pub(crate) struct Going {
 
 impl Going {
     /// One building, with nothing joined to it.
+    pub(crate) fn blocks(&self) -> impl Iterator<Item = EntityId> + '_ {
+        self.blocks.iter().copied()
+    }
+
     pub(crate) fn only_one_block(&self) -> bool {
         self.lines.is_empty() && self.blocks.len() == 1
     }
@@ -928,9 +932,11 @@ impl World {
         self.goes(who, entity, &mut going)?;
         let (costs, mut back) = self.gives_back(&going);
         back.extend(stacks(&costs));
+        let flasks = self.flasks_back(who, going.blocks())?;
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &back))?;
 
         self.set_bag(who, bag);
+        self.take_flasks_back(who, flasks);
         self.count(|b| &mut b.refunded, &costs);
         self.take_down(who, going);
         self.got(who, &back);

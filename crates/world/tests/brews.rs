@@ -316,3 +316,28 @@ fn a_load_of_flasks_is_not_mended_or_recast() {
     assert_eq!(y.g.w.pieces(me), before);
     y.g.assert_balanced();
 }
+
+#[test]
+fn a_demolished_vat_gives_its_flasks_back() {
+    for marked in [false, true] {
+        let mut y = yard(easy_content(true));
+        let (me, vat) = (y.g.me, y.vat);
+        y.filled(me, &TAR, 10);
+        y.feed(&TAR, 3);
+        y.g.run(40 * STEPS_PER_SECOND as u32);
+        assert_eq!(y.g.w.brews().vats[&vat].made, 3);
+        let down = |vat| match marked {
+            true => PlayerCommand::RemoveMany { entities: ff_api::Marked::new(&[vat]).unwrap() },
+            false => PlayerCommand::Remove { entity: vat },
+        };
+        // one more than a kind may have: the vat stays, and so does what is in it
+        assert_eq!(y.g.attempt(down(vat)), Err(Refusal::NoRoom {}));
+        assert_eq!(y.g.w.brews().vats[&vat].made, 3);
+        let tag = y.g.w.pieces(me)[0].works.tag;
+        throw(&mut y.g, tag);
+        until_burst(&mut y.g);
+        y.g.act(down(vat));
+        assert_eq!(y.g.w.pieces(me).iter().map(|p| p.left).collect::<Vec<_>>(), [12]);
+        y.g.assert_balanced();
+    }
+}

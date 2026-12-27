@@ -230,7 +230,9 @@ impl World {
         // flasks are worn in no place, but hang on the belt
         let flasks = pieces.iter().filter(|p| self.is_flask(p.item));
         let worn = self.worn_places(player).into_iter().map(|(_, n)| &pieces[n]);
-        self.marked_own(player, worn.chain(flasks).copied())
+        let mut all = self.marked_own(player, worn.chain(flasks).copied());
+        all.extend(self.head_pieces(player));
+        all
     }
 
     fn marked_own(&self, player: PlayerId, pieces: impl Iterator<Item = Piece>) -> Vec<Piece> {
@@ -241,12 +243,17 @@ impl World {
     /// Takes every piece of a player out of this world, to go home with them.
     pub(crate) fn pack_pieces(&mut self, player: PlayerId) -> Vec<Piece> {
         let pieces = self.fights.pieces.remove(&player).unwrap_or_default();
-        self.marked_own(player, pieces.into_iter())
+        let mut all = self.marked_own(player, pieces.into_iter());
+        let heads = self.head_pieces(player);
+        self.take_heads(player, &heads);
+        all.extend(heads);
+        all
     }
 
     /// Takes away one piece for each of `took`, as far as they are there.
     pub(crate) fn drop_pieces(&mut self, player: PlayerId, took: &[Piece]) {
         let Some(team) = self.players.get(player).map(|p| p.team) else { return };
+        self.take_heads(player, took);
         let Some(pieces) = self.fights.pieces.get_mut(&player) else { return };
         for t in took {
             let maker = if t.maker == OWN_MAKER { team } else { t.maker };
@@ -266,12 +273,16 @@ impl World {
         let kinds: Vec<ItemId> = kinds(&self.content).collect();
         let mut come = vec![];
         for &p in new {
+            if self.unpack_head(player, &p) {
+                continue;
+            }
             if !kinds.contains(&p.item) || p.left == 0 || !has_parts(&self.content, &p) {
                 continue;
             }
             let maker = if p.maker == OWN_MAKER { team } else { p.maker };
             let left = p.left.min(whole_wear(self, &p, 100));
-            let now = Piece { maker, left, ..p };
+            let mut now = Piece { maker, left, ..p };
+            now.works.charge = now.works.charge.min(self.fullest_spring(&now));
             self.fights.pieces.entry(player).or_default().push(now);
             // it may have to take another tag here
             self.tag_pieces(player);

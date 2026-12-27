@@ -50,11 +50,23 @@ impl World {
 
     /// How many turns this player can put on such a spring: more than full for whoever winds past the stop.
     fn most_turns(&self, id: PlayerId, spring: Spring) -> u16 {
-        if !self.able(id, Ability::Overwind) {
-            return spring.turns;
+        if self.able(id, Ability::Overwind) {
+            self.overwound(spring)
+        } else {
+            spring.turns
         }
+    }
+
+    fn overwound(&self, spring: Spring) -> u16 {
         let more = u64::from(spring.turns) * self.number("overwind_pct", 40) / 100;
         spring.turns + (more.min(30) as u16).max(1)
+    }
+
+    /// The most turns that such a piece can hold by any way there is: wound past the stop, or by what gear does. A
+    /// world that a piece comes to does not know what its owner has learned.
+    pub(crate) fn fullest_spring(&self, piece: &Piece) -> u16 {
+        let by_gear = self.number("gear_spring_most", 20).min(500) as u16;
+        self.spring_of(piece).map_or(0, |s| self.overwound(s).max(by_gear))
     }
 
     /// Nobody winds while they strike, run or lie on the ground.

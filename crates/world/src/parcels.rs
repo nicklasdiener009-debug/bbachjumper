@@ -41,6 +41,7 @@ impl World {
                 self.goes(who, entity, &mut going)?;
             }
         }
+        let flasks = self.flasks_back(who, going.blocks())?;
         let (paid, goods) = self.gives_back(&going);
         costs.extend(paid);
         let mut sum = BTreeMap::<ItemId, u32>::new();
@@ -59,6 +60,7 @@ impl World {
         let parcel = if rest.is_empty() { None } else { Some(self.room_for_parcel(who.team)?) };
 
         self.set_bag(who, bag);
+        self.take_flasks_back(who, flasks);
         self.count(|b| &mut b.refunded, &costs);
         if let Some((id, next)) = parcel {
             self.next_entity = next;
