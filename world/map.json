@@ -1,6 +1,6 @@
 {
- "bytes": 24742854,
- "sha256": "8aa521c3e65f2eb0aeb500bb025fd0443625ba18d582b8c27e2ef1cbda4cc09d",
+ "bytes": 26578122,
+ "sha256": "cab432e9ff5a3d21acc8331d32a02285d81760169342945fc28e92c33fbef5c0",
  "lowest_cm": -4681,
  "highest_cm": 47415,
  "props": {
@@ -10,8 +10,8 @@
   "dead_tree": 22010,
   "boulder": 10136,
   "stone": 18715,
-  "hazel": 63927,
-  "bramble": 94026,
-  "shrub": 57804
+  "hazel": 136323,
+  "bramble": 189973,
+  "shrub": 124458
  }
 }

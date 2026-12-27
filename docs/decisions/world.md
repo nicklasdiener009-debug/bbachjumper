@@ -301,3 +301,8 @@ the eye as before.
 ground, which they like a little. Bare ground under water is now a ground of its own (`Sunken`), for stones only.
 
 2026-12-27: Bushes are picked like a tree is chopped, by the same command at the foot: hazel gives hazelnuts, bramble blackberries, shrub sticks, all with bare hands. A picked bush is on the same list as a felled tree, so it is bare for everybody and fills again after the same time. One with something built over it gives nothing.
+
+**2026-12-27, what stone is made of shows from close by.** Stones, gravel, earth and rock had nothing finer than about 5 mm: their
+pictures were blurred last, to be calm, and a player who stood before a stone saw a blur. Now they carry a sandy grain, pits, chips
+and a few hairlines (`stonework` and `CLOSE` in `surfaces.py`), at the same mean colours and the same large faces, so nothing changes from afar.
+It costs nothing per frame; the four pictures are about 7 MB larger together.

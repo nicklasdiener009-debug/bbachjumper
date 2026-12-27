@@ -118,9 +118,10 @@ namespace FFPerson
 		Trunk();
 		if (Mode.bRides && !Mode.bRows) { Saddled = W.Seat; Afoot = 0; }
 		else if ((Afoot += Time) > 1.5f) { Saddled = 0; } // whoever leaves a boat or cart later didn't sit in it
+		if (!Mode.bRides || Mode.bRows) { Reined = 0; }
 		if (Mode.bSwims) { Swim(); FeetInAir(); }
 		else if (Swings()) { FeetInAir(); Swung(); }
-		else if (Mode.bRides) { FeetInAir(); Mode.bRows ? Row() : Sit(); }
+		else if (Mode.bRides) { FeetInAir(); Mode.bRows ? Row() : Sit(Time); }
 		else if (Mode.bClimbs) { Climb(); FeetInAir(); }
 		else if (Mode.bFlying) { FeetInAir(); }
 		else { FeetOnGround(Floor, Time); }
@@ -939,15 +940,22 @@ namespace FFPerson
 	{
 		Vec Unused;
 		M.At(M.Clips[Build], 0, Upper, Unused);
+		// Only the right hand holds the hammer there. The left one is its mirror image, bone by bone.
 		const auto& A = M.Arm[Side];
-		for (const int B : M.OnArm[Side])
+		for (size_t I = 0; I < M.OnArm[Side].size(); ++I)
 		{
-			if (B != A[UpperArm] && B != A[LowerArm] && B != A[Wrist]) { Pose[B] = Upper[B]; }
+			const int B = M.OnArm[Side][I];
+			if (B == A[UpperArm] || B == A[LowerArm] || B == A[Wrist]) { continue; }
+			const Quat Is = Upper[M.OnArm[1][I]];
+			Pose[B] = Side == 1 ? Is : Quat{Is.X, -Is.Y, -Is.Z, Is.W};
 		}
 	}
 
-	void Ready::Go(float Time, bool bFree, float Speed, float Rising, bool bOnGround, bool bSwimming)
+	void Ready::Go(float Time, bool bFree, float Speed, float Rising, bool bOnGround, bool bSwimming, uint32_t Wants)
 	{
+		// The hand goes down with the old thing and comes back with the new one.
+		Lowers = Clamp(Lowers + (Holds != Wants ? 6.f : -6.f) * Time, 0, 1);
+		if (Lowers >= 1 || Much <= 0) { Holds = Wants; }
 		const auto Nears = [Time](float& Is, float To, float Rate) { Is += (To - Is) * (1 - std::exp(-Rate * Time)); };
 		Much = Clamp(Much + (bFree ? 5.f : -6.f) * Time, 0, 1);
 		// As long as a full sway of the head (crates/hands/src/eyes.rs), so that both go together.
@@ -998,6 +1006,7 @@ namespace FFPerson
 				0.012f * O.Walks * Ahead + 0.060f * O.Runs * Ahead};
 			const Vec Pulls{0.21f - 0.13f * std::cos(Turns - 0.5f), -0.135f - 0.045f * std::sin(Turns), 0.45f + 0.11f * std::cos(Turns)};
 			const Vec Sculls{0.22f + 0.06f * std::sin(Turns), -0.165f + 0.015f * std::cos(Turns), 0.42f};
+			if (Side == 1) { Waits.Y -= 0.34f * Smooth(0, 1, O.Lowers); }
 			const Vec At = Eyes + (Mine(Waits) + Swings).To(Mine(Sculls.To(Pulls, O.Ahead)), O.Swims);
 			// An open hand goes on as the arm points, the palm down.
 			const auto& A = M.Arm[Side];
@@ -1008,7 +1017,7 @@ namespace FFPerson
 			{
 				if (B != A[UpperArm] && B != A[LowerArm] && B != A[Wrist]) { Now[B] = Now[M.Bones[B].Parent] * Place{Pose[B], M.Bones[B].Rest.P}; }
 			}
-			if (const float Holds = Side == 1 ? 1 - Smooth(0.2f, 0.8f, O.Swims) : 0; Holds > 0)
+			if (const float Holds = Side == 1 && O.Holds != 0 ? 1 - Smooth(0.2f, 0.8f, O.Swims) : 0; Holds > 0)
 			{
 				std::vector<Place> Open;
 				for (const int B : M.OnArm[Side]) { Open.push_back(Now[B]); }
@@ -1100,8 +1109,34 @@ namespace FFPerson
 		}
 	}
 
-	/// In the saddle: hips at its height, feet hanging to its sides, hands in front.
-	void PersonPose::Sit()
+	/// Where a rider's hand holds the rein, `Out` to the left: low over the withers, where the reins of the model end. The own
+	/// eyes would see only the horse there, so the own hands are a little higher and further on.
+	Vec PersonPose::ReinAt(float Out, float Seat) const
+	{
+		return W.bOwn ? Vec{Out * 0.11f, Seat + 0.16f, 0.44f} : Vec{Out * 0.10f, Seat - 0.01f, 0.37f};
+	}
+
+	/// Both hands come to the reins, 1 is there.
+	void PersonPose::TakeReins(Vec Sat, float Seat, float Much)
+	{
+		for (int Side = 0; Side < 2; ++Side)
+		{
+			const float Out = Side == 0 ? 1.f : -1.f;
+			std::vector<Place> Was;
+			for (const int B : M.OnArm[Side]) { Was.push_back(Now[B]); }
+			CloseHand(Side);
+			HoldHand(Side, Sat + ReinAt(Out, Seat), Vec{Out * -0.15f, 0.72f, 0.66f}.Unit());
+			size_t N = 0;
+			for (const int B : M.OnArm[Side])
+			{
+				Now[B] = {Was[N].R.To(Now[B].R, Much), Was[N].P.To(Now[B].P, Much)};
+				++N;
+			}
+		}
+	}
+
+	/// In the saddle: hips at its height, feet hanging to its sides, the reins in both hands.
+	void PersonPose::Sit(float Time)
 	{
 		MoveAll({0, W.Seat - Now[M.KeyBone[Pelvis]].P.Y, 0});
 		for (int Side = 0; Side < 2; ++Side)
@@ -1114,6 +1149,8 @@ namespace FFPerson
 			G.Ball = G.Ankle + Here.R * (FlatBall.P - FlatFoot.P);
 			BendLeg(Side, G, W.Seconds);
 		}
+		Reined += (1 - Reined) * Ease(10, Time);
+		TakeReins({}, W.Seat, Reined);
 	}
 
 	/// Getting on or off a horse, as long as that takes.
@@ -1166,12 +1203,15 @@ namespace FFPerson
 			G.Ball = G.Ankle + Here.R * (FlatBall.P - FlatFoot.P);
 			BendLeg(Leg_, G, W.Seconds);
 		}
-		const float Holds = Smooth(0, 0.4f, Up_) * (1 - Smooth(0.7f, 1, Up_));
+		const float Holds = Smooth(0, 0.4f, Up_);
 		for (int Arm_ = 0; Arm_ < 2; ++Arm_)
 		{
 			const float Out = Arm_ == 0 ? 1.f : -1.f;
 			BendArm(Arm_, Now[M.Arm[Arm_][Wrist]].P.To(Sat + Vec{Out * 0.10f, Seat + 0.16f, 0.28f}, Holds));
 		}
+		// From the saddle to the reins, or from the reins to the saddle.
+		Reined = Smooth(0.65f, 1, Up_);
+		TakeReins(Sat, Seat, Reined);
 	}
 
 	/// Out of a drawn weapon's movement, the arms go on to where the rules have it.

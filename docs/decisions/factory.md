@@ -163,3 +163,8 @@ watchers and gates wait for; a rope that leads out of the set stays behind. Blue
 are still written as version 1. For a pasted copy to wire itself, tying a rope and setting what is waited for reach as far as
 building, like a recipe; cutting and the switches still take a hand. A clutch now remembers whether it opened by itself for
 want of power: only then does a signal leave it open. One that a signal or a hand opened, the signal closes.
+
+**2026-12-27, water in basins has its own material.** `M_Liquid` takes its colour from the fourth number of each copy. Only
+pipes and the glass of a tank put a colour there; for a machine it is the time it last changed, for a keepsake nothing, so
+the water of fountain, troughs, wells and washer was drawn black. It is `M_Water` now: dark and mirroring where it lies,
+bright where it falls.

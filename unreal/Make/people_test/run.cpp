@@ -198,6 +198,14 @@ static int Acted(const Moves& M, float Rate)
 	const float Sits = std::abs(One.Body.Now[Pelvic].P.Y - Seat) + std::abs(One.Body.Now[Pelvic].P.X);
 	One.S.What = Does::Nothing;
 	Go(0.5f, 0);
+	// Both fists are closed round the reins, in front of the saddle.
+	float Reins = 0, Open = 0;
+	for (int Side = 0; Side < 2; ++Side)
+	{
+		const Place& Hand = One.Body.Now[M.Arm[Side][Wrist]];
+		Reins = std::max(Reins, (Hand * M.GripOf(Side).P - Vec{Side == 0 ? 0.10f : -0.10f, Seat - 0.01f, 0.37f}).Length());
+		for (const int B : M.OnArm[Side]) { if (M.Bones[B].Name.rfind("middle_03", 0) == 0) { Open = std::max(Open, (One.Body.Now[B].P - Hand.P).Length()); } }
+	}
 	One.S.Seat = 0;
 	One.S.X += 0.8;
 	One.S.FromX = -0.8;
@@ -207,8 +215,8 @@ static int Acted(const Moves& M, float Rate)
 	Jumps();
 	const float Still = One.Body.Now[Pelvic].P.Y;
 	Go(Takes(Does::Dismounting) + 0.5f, 0);
-	std::printf("{\"slide\": %f, \"limbs\": %f, \"knees\": %f, \"fast\": %f, \"stepping\": %f, \"starts\": %f, \"low\": %f, \"raised\": %f, \"sits\": %f, \"still\": %f, \"down\": %f}\n",
-		Slides, Limbs, Knees, Fast, float(Stepping) / float(Walking), Starts, Hips, Raised, Sits, Still, One.Body.Now[Pelvic].P.Y);
+	std::printf("{\"slide\": %f, \"limbs\": %f, \"knees\": %f, \"fast\": %f, \"stepping\": %f, \"starts\": %f, \"low\": %f, \"raised\": %f, \"sits\": %f, \"still\": %f, \"reins\": %f, \"open\": %f, \"down\": %f}\n",
+		Slides, Limbs, Knees, Fast, float(Stepping) / float(Walking), Starts, Hips, Raised, Sits, Still, Reins, Open, One.Body.Now[Pelvic].P.Y);
 	return 0;
 }
 
@@ -614,6 +622,7 @@ static int Owned(const Moves& M, float Rate)
 	Ready Hands_;
 	float Low = 0, High = -90, Side = 0, Quick = 0, Arms = 0;
 	int Hammers = 0;
+	uint32_t Wants = 1;
 	Vec Was[2];
 	bool bWas = false;
 	const auto Go = [&](float Seconds, float Speed, bool bWaits, bool bSwimming, bool bJumps)
@@ -623,7 +632,7 @@ static int Owned(const Moves& M, float Rate)
 		for (float T = 0; T < Seconds; T += S.Seconds)
 		{
 			S.For += S.Seconds;
-			Hands_.Go(S.Seconds, bWaits, Speed, bJumps && T < 0.8f ? 4 - 10 * T : 0, !(bJumps && T < 0.8f) && !bSwimming, bSwimming);
+			Hands_.Go(S.Seconds, bWaits, Speed, bJumps && T < 0.8f ? 4 - 10 * T : 0, !(bJumps && T < 0.8f) && !bSwimming, bSwimming, Wants);
 			S.Own = Hands_;
 			Body.Step(S);
 			Hammers |= int(Body.Holds() == HandTool::Hammer) << (bSwimming && T > 1 ? 1 : 0);
@@ -652,6 +661,10 @@ static int Owned(const Moves& M, float Rate)
 	Go(4, 0, true, true, false);
 	Go(4, 1.8f, true, true, false);
 	Go(3, 0, true, false, false);
+	// The hammer goes away, and nothing is left in the hand.
+	Wants = 0;
+	Go(2, 0, true, false, false);
+	Hammers |= int(Body.Holds() != HandTool::None) << 2;
 	std::printf("{\"low\": %f, \"high\": %f, \"side\": %f, \"quickest\": %f, \"arms\": %f, \"hammers\": %d}\n", Low, High, Side, Quick, Arms, Hammers);
 	return 0;
 }

@@ -204,6 +204,8 @@ class People(unittest.TestCase):
                 self.assertLess(got["starts"], 0.15, "who gets on a horse does not start beside it (metres)")
                 self.assertLess(got["sits"], 0.12, "not in the saddle at the end (metres)")
                 self.assertGreater(got["raised"], 1.35, "no swing over the saddle")
+                self.assertLess(got["reins"], 0.01, "the hands are not at the reins (metres)")
+                self.assertLess(got["open"], 0.13, "a hand on the reins is open (metres from the wrist to the last joint)")
                 self.assertGreater(got["still"], 1.15, "getting off does not start in the saddle")
                 self.assertLess(got["down"], 1.0, "not on the ground again")
 
@@ -330,7 +332,7 @@ class People(unittest.TestCase):
             self.assertLess(got["side"], 46, "a hand is out of the picture")
             self.assertLess(got["quickest"], 7, "a hand jumps (metres a second)")
             self.assertLess(got["arms"], 0.002, "an arm grows")
-            self.assertEqual(got["hammers"], 1, "the hammer waits on land and is put away in the water")
+            self.assertEqual(got["hammers"], 1, "the hammer waits on land, and is put away in the water and when nobody builds")
 
     def test_who_crouches_is_lower(self):
         for rate in (30, 144):

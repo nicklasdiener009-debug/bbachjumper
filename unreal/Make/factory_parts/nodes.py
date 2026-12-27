@@ -21,6 +21,21 @@ float u = 6.2831853 * (P.x / 400.0 - frac(I.x + I.y * Time));
 float streaks = sin(u * 9.0 + P.z * 0.6 + 1.4 * sin(u * 4.0)) * 0.5 + sin(u * 23.0 - P.z * 1.1 + 2.0 * sin(u * 7.0)) * 0.3;
 return I.w > 0.5 ? c * (1.0 + 0.45 * streaks) + 0.02 * saturate(streaks) : float3(0.012, 0.011, 0.010);
 """, "in": {"P": "float3", "I": "float4", "Time": "float"}, "out": {}},
+    # Water that lies is dark and mirrors the sky; where it falls it is full of air, so it is bright, with streaks that
+    # fall with it. P: centimetres in the world, N: the way it faces.
+    "water": {"text": """
+float falls = 1.0 - smoothstep(0.35, 0.8, abs(N.z));
+float side = dot(P.xy, float2(0.71, 0.70));
+float down = P.z * 0.055 + Time * 7.0;
+float streaks = 0.5 + 0.3 * sin(down + side * 0.9 + 1.3 * sin(down * 0.37)) + 0.2 * sin(down * 2.3 - side * 1.7);
+return lerp(float3(0.030, 0.075, 0.085), lerp(float3(0.22, 0.38, 0.43), float3(0.74, 0.84, 0.87), streaks), falls);
+""", "in": {"P": "float3", "N": "float3", "Time": "float"}, "out": {}},
+    "ripples": {"text": """
+float2 p = P.xy * 0.09;
+float2 lean = float2(cos(p.x * 1.7 + p.y * 0.6 + Time * 1.9) + 0.6 * cos(p.x * 3.1 - p.y * 2.3 - Time * 2.7),
+                     cos(p.y * 1.9 - p.x * 0.8 - Time * 1.6) + 0.6 * cos(p.y * 2.9 + p.x * 2.1 + Time * 2.4));
+return normalize(N + float3(lean * 0.03 * smoothstep(0.35, 0.8, abs(N.z)), 0.0));
+""", "in": {"P": "float3", "N": "float3", "Time": "float"}, "out": {}},
     # A fire that is not fed only smoulders. A good from the fire is orange, then dark red. Its edges and a crust of
     # scale lose their heat first, and it is no brighter than the picture can show, or it would be one flat yellow.
     # P: centimetres from the middle of the good. Edge: 1 where its surface has an edge.
