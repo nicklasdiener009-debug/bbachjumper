@@ -1137,7 +1137,9 @@ namespace FFPerson
 		{
 			const auto Mine = [](int Side, Vec V) { return Vec{Side == 0 ? -V.X : V.X, V.Y, V.Z}; };
 			const auto Empty = [&](int Side, const Stop& At) { LooseHand(Side, Eyes + Mine(Side, At.At), Inwards - At.Along.X * Inwards, At.Curls); };
-			const float T = float(std::fmod(W.For, double(Is == Does::Stooping ? 60 : M.Clips[M.ClipOf(Is)].Seconds())));
+			// Once round in the same time as the clip, however long that is.
+			const float Long = Is == Does::Chopping ? 1.5f : Is == Does::Mining ? 1.7f : Is == Does::Gathering ? 1.8f : 2.f;
+			const float T = Is == Does::Stooping ? float(W.For) : Long * Part(float(std::fmod(W.For / M.Clips[M.ClipOf(Is)].Seconds(), 1.0)));
 			if (Is == Does::Chopping || Is == Does::Mining)
 			{
 				const Stop At = Between(Is == Does::Chopping ? Chops : Mines, T);
@@ -1150,7 +1152,6 @@ namespace FFPerson
 			}
 			else if (Is == Does::Gathering)
 			{
-				const float Long = M.Clips[Gather].Seconds();
 				Empty(1, Between(Picks, T));
 				Empty(0, Between(Picks, std::fmod(T + Long / 2, Long)));
 			}
