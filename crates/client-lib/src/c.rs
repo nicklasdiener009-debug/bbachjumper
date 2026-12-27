@@ -633,6 +633,71 @@ pub unsafe extern "C" fn ff_start_update(start: *mut FfStart, microseconds: u64)
 /// # Safety
 /// See the header.
 #[no_mangle]
+pub unsafe extern "C" fn ff_start_join(start: *mut FfStart, invitation: *const c_char) -> i32 {
+    // SAFETY: the caller passes a handle that is open, or null.
+    let Some(start) = (unsafe { start.as_mut() }) else { return BAD_CALL };
+    // SAFETY: the caller passes a text that ends with a zero, or null.
+    let Some(invitation) = (unsafe { read_text(invitation) }) else { return BAD_CALL };
+    if calm(false, || start.0.join(invitation)) {
+        0
+    } else {
+        BAD_CALL
+    }
+}
+
+/// The store's network for friends is there, and we are `me` in it. 0: it is gone.
+#[no_mangle]
+pub extern "C" fn ff_tunnel_open(me: u64) {
+    calm((), || ff_client_core::tunnel::open(me));
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_tunnel_arrived(friend: u64, bytes: *const u8, size: usize) {
+    if bytes.is_null() {
+        return;
+    }
+    // SAFETY: the caller has `size` bytes at `bytes`.
+    let bytes = unsafe { std::slice::from_raw_parts(bytes, size) };
+    calm((), || ff_client_core::tunnel::arrived(friend, bytes));
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_tunnel_take(friend: *mut u64, into: *mut u8, room: usize) -> usize {
+    // SAFETY: the caller has one number at `friend`, or passes null.
+    let Some(friend) = (unsafe { friend.as_mut() }) else { return 0 };
+    if into.is_null() {
+        return 0;
+    }
+    // SAFETY: the caller has `room` bytes at `into`.
+    let into = unsafe { std::slice::from_raw_parts_mut(into, room) };
+    calm(None, || ff_client_core::tunnel::take(into)).map_or(0, |(who, size)| {
+        *friend = who;
+        size
+    })
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_invite_line(client: *mut FfClient, into: *mut c_char, room: usize) -> i32 {
+    // SAFETY: the caller passes a handle that is open, or null.
+    unsafe {
+        with(client, 0, |c| {
+            let Some(line) = crate::real::invite_line(&c.client).filter(|l| l.len() < room) else { return 0 };
+            // SAFETY: the caller has `room` bytes at `into`, or passes null.
+            write_text(&line, into, room);
+            1
+        })
+    }
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
 pub unsafe extern "C" fn ff_error_take(why: *mut c_char, why_size: usize) -> i32 {
     let Some(line) = calm(None, crate::crash::take) else { return 0 };
     // SAFETY: the caller has `why_size` bytes at `why`, or passes null.

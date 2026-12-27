@@ -158,3 +158,13 @@ in its apron.
 pipes and the glass of a tank put a colour there; for a machine it is the time it last changed, for a keepsake nothing, so
 the water of fountain, troughs, wells and washer was drawn black. It is `M_Water` now: dark and mirroring where it lies,
 bright where it falls.
+
+**2026-12-27. Ropes are seen, copied, and a clutch closes again.** The team sees a thin rope from the top of one tied thing to
+the top of the other (from the middle of a watched belt), bright and knotted while it says "on", within 100 m. Nothing new
+is sent: a client already has the ropes in its copy of the team's sites, and it has no copy of anybody else's, so a rival
+sees the buildings as before and no rope. A rope is one stretched piece, left out far away, and only those that changed are
+given to the engine again. A copy, a moved set, a step back and a blueprint keep the ropes among their own pieces and what
+watchers and gates wait for; a rope that leads out of the set stays behind. Blueprints with either are version 2, the others
+are still written as version 1. For a pasted copy to wire itself, tying a rope and setting what is waited for reach as far as
+building, like a recipe; cutting and the switches still take a hand. A clutch now remembers whether it opened by itself for
+want of power: only then does a signal leave it open. One that a signal or a hand opened, the signal closes.

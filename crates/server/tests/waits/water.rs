@@ -110,7 +110,8 @@ fn a_broken_leg_limps_on_both_screens_until_it_is_set() {
     // nothing heals by itself while this goes on
     content.balance.insert("fight_heal_after_s".into(), 3600);
     let map = land(&content);
-    let mut s = Stage::on("limps", FAST, content, map);
+    // on the clock of the steps: how far he gets must not depend on how busy the machine is
+    let mut s = Stage::on("limps", FAST, content, map).on_the_clock().with_its_own_day();
     let (ada, bo) = (s.join("Ada", 0), s.join("Bo", 0));
     s.conjure(bo, &["splint"]);
     let id = s.players[bo].client.player().unwrap();
@@ -137,7 +138,6 @@ fn a_broken_leg_limps_on_both_screens_until_it_is_set() {
         }
         s.players[bo].client.send(walk(0, 0));
         s.run(60);
-        // the line runs in real time, and a busy machine may need longer
         s.until(20, "the server to agree", |s| (feet(s) - f64::from(real(s).z)).abs() < 1.0);
         from - feet(s)
     };
