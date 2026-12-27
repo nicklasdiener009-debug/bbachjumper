@@ -1253,6 +1253,21 @@ fn a_new_team_is_led_to_what_it_has_to_gather() {
     assert_eq!(g.lesson(1)["hint"]["item"], "stick", "{}", g.lesson(1));
 }
 
+/// With the sword or the fists up, planks can still be made: the page puts them away first.
+#[test]
+fn making_by_hand_puts_the_sword_away() {
+    let mut g = Game::new("menus-craft-armed");
+    g.run(90);
+    g.stage.conjure(0, &["oak_log"]);
+    g.stage.act(0, PlayerCommand::Draw {});
+    g.run(90);
+    assert!(g.stage.players[0].client.can(&PlayerCommand::Sheathe {}).is_ok(), "the sword is out");
+    let before = g.stage.players[0].has("plank");
+    let said = g.send(0, json!({"do": "craft_by_hand", "recipe": "plank", "times": 1}));
+    assert_eq!(said, json!({"ok": true}));
+    g.stage.until(30, "planks", |s| s.players[0].has("plank") > before);
+}
+
 /// Bob hears Ada draw, strike and put the sword away.
 #[test]
 fn the_sword_of_another_is_heard() {
