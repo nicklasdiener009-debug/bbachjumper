@@ -238,3 +238,12 @@ the keys that raise and lower what is in the hand, looked at with empty hands, s
 **2026-12-26, a country favours its own craft.** Every spot of the map belongs to a country: its home land, or in the wild the nearest one (`Land::country_of`, grown once when the map is read, the same way the ground's colours are). Each country makes a few machines 10% faster (`favours` in `content/source/regions.json`), and a windmill gives 25% more force from 200 m up (`high`). Both reach the factory as `Aid`, as the guild clocks do, so saves and messages stay as they are. Only what works by itself can be favoured, no storage and no engine but wheels and sails. Small on purpose: a reason to build a second site out there, not a must for whoever starts elsewhere.
 
 **2026-12-26, a marsh holds feet.** On marsh ground walking goes at 75%, running at 65% and horses, carts and wagons at half (`Ground::soft`, the same code on server and client). Boards, floors and roads carry, hopping does not help, and water slows by whichever is more. Inside the ring where a team begins the ground is drained, because one of the five starts lies in the marsh and would be slower from its first minute. The HUD says why once, on the first steps. Left out of the first plan: that machines need a floor there, a rule that would only annoy.
+
+**2026-12-26, goods that ripen in one country.** The Weathering Yard needs no force, but each of its six goods comes out
+right in one country only (`region` on the recipe) or only from 200 m up (`from_m`); elsewhere the server refuses the
+recipe and the machine's page says where it works. Each good replaces a plain material in one recipe that gives more for
+less, and works everywhere, so a team can do without all of them and has a reason to trade for the other countries'.
+The content check proves both: nothing the game needs may come from a country alone. Teams of two get a few more goods
+from the villages (72 instead of 70 a hundred goals), because one charter more had made playing alone the quicker way.
+What lies in the yard's beds is a state of its model named after the recipe. For models with states `make.py` and `far.py`
+no longer let the parts of one state shade, hide or paint those of another.

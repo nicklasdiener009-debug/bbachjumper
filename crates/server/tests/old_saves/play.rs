@@ -34,6 +34,8 @@ fn with_free_hands(mut c: Content) -> Content {
         ticks: 0,
         by_hand: true,
         hand_at: None,
+        region: None,
+        from_mm: None,
         power_w: None,
     });
     let free: Vec<Recipe> = free.collect();

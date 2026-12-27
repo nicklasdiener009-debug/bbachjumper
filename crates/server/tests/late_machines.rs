@@ -47,6 +47,8 @@ fn content() -> Content {
             ticks: 5,
             by_hand: false,
             hand_at: None,
+            region: None,
+            from_mm: None,
             power_w: None,
         });
         c.unlocks[0].recipes.push(id);

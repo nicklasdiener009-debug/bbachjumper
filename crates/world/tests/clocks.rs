@@ -178,6 +178,33 @@ fn a_country_favours_its_own_craft() {
     mirror.follow(&g.w, changes);
 }
 
+/// Hone stone ripens in the iron hills and bog oak in the marsh, but whoever gets one can use it anywhere.
+/// Steel sets cold only from 200 m up.
+#[test]
+fn goods_ripen_only_in_their_own_country() {
+    for (high_cm, sets) in [(19_900, false), (20_000, true)] {
+        let (mut g, other) = two_countries(high_cm, Kind::Grass);
+        for (player, x, ripens, not) in
+            [(g.me, -60_000, "hone_stone", "bog_oak"), (other, 60_000, "bog_oak", "hone_stone")]
+        {
+            g.me = player;
+            g.walk(x, -12_000);
+            afford(&mut g, "weathering_yard");
+            let yard = g.place("weathering_yard", x, 0, 0);
+            let set = |g: &Game, id: &str| PlayerCommand::SetRecipe { entity: yard, recipe: Some(g.recipe(id)) };
+            assert_eq!(g.attempt(set(&g, not)), Err(Refusal::NotPossibleHere {}));
+            assert_eq!(g.attempt(set(&g, "cold_set_steel")).is_ok(), sets);
+            g.act(set(&g, ripens));
+
+            afford(&mut g, "joiner_bench");
+            let bench = g.place("joiner_bench", x, -20_000, 0);
+            for uses in ["honed_gear", "bog_oak_roller"] {
+                g.act(PlayerCommand::SetRecipe { entity: bench, recipe: Some(g.recipe(uses)) });
+            }
+        }
+    }
+}
+
 #[test]
 fn a_windmill_turns_better_up_on_the_hills() {
     for (high_cm, more) in [(19_900, 0), (20_000, 25)] {

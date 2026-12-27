@@ -100,9 +100,14 @@ def check_items(c):
     made, usable = reach(c, unlocked)
     made_opt, usable_opt = reach(c, everything, optional=True)
     automatic = Network(c, {p for p in usable if c.processes[p].machine})
+    anywhere = Network(c, {p for p in usable_opt if c.processes[p].machine})
+    of_a_country = {i for p in usable_opt if c.processes[p].local for i in c.processes[p].outputs}
     for i in sorted(c.items):
         if i not in made:
-            if i in made_opt:
+            if i in made_opt and i in of_a_country:
+                if anywhere.solve({i: 1}, strict=False) is None:
+                    out.append(Finding("error", "NOT_AUTOMATIC", i, "can't be made in its own country, or not without loss, unless people work by hand"))
+            elif i in made_opt:
                 out.append(Finding("error", "ONLY_OPTIONAL", i, "can only be made with something found by exploring"))
             else:
                 out.append(Finding("error", "NOT_MAKEABLE", i, why_not(c, i, unlocked, made)))

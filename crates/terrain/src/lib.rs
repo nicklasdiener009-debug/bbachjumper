@@ -150,6 +150,12 @@ impl Map {
         &self.pack.regions
     }
 
+    /// The region that a place takes after; none on maps without.
+    pub fn country(&self, x: i32, z: i32) -> Option<&str> {
+        let region = self.pack.land.country_of(x, z)?;
+        self.pack.regions.get(region).map(String::as_str)
+    }
+
     /// The roads of the land, the main one first, as points by x and z.
     pub fn roads(&self) -> &[Vec<(i32, i32)>] {
         &self.pack.roads

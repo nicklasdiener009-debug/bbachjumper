@@ -531,3 +531,15 @@ rain_pea | dig | A deep mulch holds the rain and a rake combs the low vines for 
 pea_feed | dig | Green vines twist through straw and the press binds the bales tight.
 snare_lure | stir | Chopped squash darkens in hot honey and rolls into sticky balls.
 snare_run | dig | Bait drops into wicker traps and a line draws the catch into the shed.
+bog_oak | dip | Logs lie sunk in black water and come up dark, heavy and dry at heart.
+hone_stone | cut | Water runs over split slabs and the smooth ones are lifted off the rack.
+fullers_earth | stir | Pale clay slakes in shallow pans and is raked into crumbling heaps.
+sun_linen | dip | Long webs of linen lie wet in the sun and turn from grey to white.
+knee_timber | cut | Bent trunks are pegged to a frame until they keep their curve.
+cold_set_steel | dip | Bars steam in snow water and come out ringing.
+bog_oak_roller | cut | Black wood turns on the lathe and leaves curls like leather.
+honed_gear | cut | A wet stone glides along the teeth and every edge shines.
+sun_pulp | stir | White rags fall apart in the vat almost by themselves.
+knee_frame | fit | Two grown knees meet in a corner and a few pegs hold them.
+cold_spring | cut | Hard wire winds tight round a mandrel and springs back singing.
+earth_fulled_wool | weave | Pale earth is worked into the web on the loom until the weave closes.

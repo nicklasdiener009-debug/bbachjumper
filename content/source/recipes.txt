@@ -104,6 +104,16 @@ glass_batch | Glass Batch | joiner_bench 8 | 6 sand, 2 potash | 6 glass_batch
 glass_pane | Clear Glass | kiln 8 | 3 glass_batch, 1 charcoal | 3 glass_pane
 paper_pulp | ~Paper Pulp | boiling_vat 8 | 2 linen_cloth, 6 ~water | 6 ~paper_pulp
 paper | Rag Paper | boiling_vat 6 | 1 potash, 4 ~paper_pulp | 6 paper, 2 ~dirty_water
+bog_oak | Bog Oak | weathering_yard 60 | 30 oak_log, 10 ~water | 24 bog_oak
+hone_stone | Hone Stone | weathering_yard 60 | 20 limestone, 10 ~water | 12 hone_stone
+fullers_earth | Fuller's Earth | weathering_yard 60 | 20 clay, 20 ~water | 16 fullers_earth
+sun_linen | Sun Linen | weathering_yard 60 | 12 linen_cloth, 10 ~water | 12 sun_linen
+knee_timber | Knee Timber | weathering_yard 60 | 30 oak_log, 10 ~water | 10 knee_timber
+cold_set_steel | Cold-Set Steel | weathering_yard 60 | 12 steel_bar, 10 ~water | 12 cold_set_steel
+bog_oak_roller | Bog Oak Roller | joiner_bench 14 | 1 iron_axle, 2 bog_oak | 5 belt_roller
+honed_gear | Honed Gear | joiner_bench 18 | 4 steel_bar, 1 hone_stone | 8 cut_gear
+sun_pulp | Sun Linen Pulp | boiling_vat 10 | 2 sun_linen, 6 ~water | 9 ~paper_pulp
+knee_frame | Knee Frame | joiner_bench 18 | 3 knee_timber, 6 peg | 4 timber_frame
 cart_wheel | Spoked Wheel | joiner_bench 12 | 6 plank, 2 iron_strap | 2 cart_wheel
 goods_cart | Goods Cart | joiner_bench 30 | 4 cart_wheel, 3 braced_frame | 1 goods_cart
 leather_belting | Leather Belting | joiner_bench 10 | 3 leather, 6 nail | 3 leather_belting
@@ -171,6 +181,7 @@ madder_dye | ~Madder Red | boiling_vat 8 | 5 madder, 4 ~water | 4 ~madder_dye
 woad_dye | ~Woad Blue | boiling_vat 8 | 6 woad, 4 ~water | 4 ~woad_dye
 wool_yarn | Wool Yarn | shaping_bench 4 | 3 wool | 4 wool_yarn
 wool_cloth | Fulled Wool | weaving_shed 8 | 6 wool_yarn, 1 alum | 3 wool_cloth
+earth_fulled_wool | Earth-Fulled Wool | weaving_shed 10 | 6 wool_yarn, 2 fullers_earth | 4 wool_cloth
 red_cloth | Scarlet Cloth | boiling_vat 8 | 3 wool_cloth, 3 ~madder_dye | 3 red_cloth, 1 ~dirty_water
 blue_cloth | Azure Cloth | boiling_vat 8 | 3 wool_cloth, 3 ~woad_dye | 3 blue_cloth, 1 ~dirty_water
 tapestry | Hall Tapestry | weaving_shed 24 | 4 red_cloth, 4 blue_cloth | 2 tapestry
@@ -185,6 +196,7 @@ glue | Hide Glue | boiling_vat 8 | 3 hide, 3 ~water | 4 glue, 1 ~dirty_water
 type_metal | Type Metal | crucible 8 | 5 lead_bar, 2 tin_bar | 6 type_metal
 movable_type | Movable Type | shaping_bench 8 | 2 type_metal | 10 movable_type
 steel_spring | Coiled Spring | shaping_bench 8 | 2 steel_bar | 4 steel_spring
+cold_spring | Cold-Set Spring | shaping_bench 10 | 2 cold_set_steel | 6 steel_spring
 press_screw | Press Screw | joiner_bench 14 | 2 steel_shaft, 1 bronze_bearing | 2 press_screw
 printing_press | Printing Press | grand_workshop 60 | 2 press_screw, 2 gearbox, 40 movable_type, 2 steel_frame | 1 printing_press
 printed_sheet | Printed Sheet | printing_house 6 | 6 paper, 1 movable_type, 1 ~ink | 6 printed_sheet

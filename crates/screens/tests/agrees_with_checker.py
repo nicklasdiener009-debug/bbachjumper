@@ -62,7 +62,7 @@ def compare(folder, program, stage_id, power):
                 done |= goal.unlocks
         if stage.id == stage_id:
             break
-    pids = [p.id for p in content.processes.values() if p.machine and not p.optional and p.needs <= done
+    pids = [p.id for p in content.processes.values() if p.machine and (p.local or not p.optional) and p.needs <= done
             and (power or not p.id.startswith("power from"))]
     # A machine that gives something for the worth of any goods has no recipe, so neither can plan it.
     for_worth = {f"{m['gives_for_worth']} from {m['id']}" for m in data["machines"].values() if "gives_for_worth" in m}
@@ -70,6 +70,9 @@ def compare(folder, program, stage_id, power):
     if not power:
         for p in pids:
             content.processes[p].power_kw = 0.0
+    # What comes out right in one country only is planned where it is asked for, and never counted on otherwise.
+    local = [p for p in pids if content.processes[p].local]
+    pids = [p for p in pids if p not in local]
     network = Network(content, pids)
     problems, impossible = [], 0
     with tempfile.NamedTemporaryFile("w", suffix=".json") as game:
@@ -77,7 +80,8 @@ def compare(folder, program, stage_id, power):
         game.flush()
         planner = Planner(program, folder, game.name)
         for item in sorted(content.items):
-            runs = network.solve({item: PER_MIN})
+            here = [p for p in local if item in content.processes[p].outputs]
+            runs = (Network(content, pids + here) if here else network).solve({item: PER_MIN})
             plan = planner.ask({"ask": "plan", "reach": f"stage:{stage_id}",
                                 "wish": {"product": item, "per_min": PER_MIN, "power": power}})
             where = f"{item}, stage {stage_id}, force {'made' if power else 'left out'}"

@@ -79,6 +79,8 @@ fn content() -> Done<Content> {
         by_hand: true,
         hand_at: None,
         power_w: None,
+        region: None,
+        from_mm: None,
     };
     let mut more: Vec<Recipe> = vec![];
     for (n, i) in c.items.iter().enumerate().filter(solid) {

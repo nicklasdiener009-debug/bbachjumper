@@ -2372,6 +2372,218 @@
   ]
  },
  {
+  "id": "plan_bog_oak",
+  "name": "Plan: Bog Oak",
+  "stage": "walls",
+  "makes": "bog_oak",
+  "per_min": 120.0,
+  "slowest_supply_busy_pct": 100,
+  "machines": [
+   {
+    "recipe": "bog_oak",
+    "count": 5
+   },
+   {
+    "recipe": "settled_water",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "oak_log",
+    "per_min": 150.0
+   },
+   {
+    "item": "quicklime",
+    "per_min": 10.0
+   },
+   {
+    "item": "dirty_water",
+    "per_min": 600.0
+   }
+  ]
+ },
+ {
+  "id": "plan_hone_stone",
+  "name": "Plan: Hone Stone",
+  "stage": "walls",
+  "makes": "hone_stone",
+  "per_min": 60.0,
+  "slowest_supply_busy_pct": 100,
+  "machines": [
+   {
+    "recipe": "hone_stone",
+    "count": 5
+   },
+   {
+    "recipe": "settled_water",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "limestone",
+    "per_min": 100.0
+   },
+   {
+    "item": "quicklime",
+    "per_min": 10.0
+   },
+   {
+    "item": "dirty_water",
+    "per_min": 600.0
+   }
+  ]
+ },
+ {
+  "id": "plan_fullers_earth",
+  "name": "Plan: Fuller's Earth",
+  "stage": "walls",
+  "makes": "fullers_earth",
+  "per_min": 64.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "fullers_earth",
+    "count": 4
+   },
+   {
+    "recipe": "mud_settling",
+    "count": 5
+   },
+   {
+    "recipe": "settled_water",
+    "count": 3
+   }
+  ],
+  "needs": [
+   {
+    "item": "ore_mud",
+    "per_min": 106.67
+   },
+   {
+    "item": "quicklime",
+    "per_min": 26.67
+   },
+   {
+    "item": "dirty_water",
+    "per_min": 1600.0
+   }
+  ]
+ },
+ {
+  "id": "plan_sun_linen",
+  "name": "Plan: Sun Linen",
+  "stage": "walls",
+  "makes": "sun_linen",
+  "per_min": 60.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "sun_linen",
+    "count": 5
+   },
+   {
+    "recipe": "linen_cloth",
+    "count": 3
+   },
+   {
+    "recipe": "settled_water",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "linen_thread",
+    "per_min": 160.0
+   },
+   {
+    "item": "peg",
+    "per_min": 20.0
+   },
+   {
+    "item": "quicklime",
+    "per_min": 10.0
+   },
+   {
+    "item": "dirty_water",
+    "per_min": 600.0
+   }
+  ]
+ },
+ {
+  "id": "plan_knee_timber",
+  "name": "Plan: Knee Timber",
+  "stage": "walls",
+  "makes": "knee_timber",
+  "per_min": 50.0,
+  "slowest_supply_busy_pct": 100,
+  "machines": [
+   {
+    "recipe": "knee_timber",
+    "count": 5
+   },
+   {
+    "recipe": "settled_water",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "oak_log",
+    "per_min": 150.0
+   },
+   {
+    "item": "quicklime",
+    "per_min": 10.0
+   },
+   {
+    "item": "dirty_water",
+    "per_min": 600.0
+   }
+  ]
+ },
+ {
+  "id": "plan_cold_set_steel",
+  "name": "Plan: Cold-Set Steel",
+  "stage": "walls",
+  "makes": "cold_set_steel",
+  "per_min": 60.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "cold_set_steel",
+    "count": 5
+   },
+   {
+    "recipe": "steel_bar",
+    "count": 3
+   },
+   {
+    "recipe": "settled_water",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "pig_iron",
+    "per_min": 80.0
+   },
+   {
+    "item": "charcoal",
+    "per_min": 40.0
+   },
+   {
+    "item": "quicklime",
+    "per_min": 10.0
+   },
+   {
+    "item": "dirty_water",
+    "per_min": 600.0
+   }
+  ]
+ },
+ {
   "id": "plan_cart_wheel",
   "name": "Plan: Spoked Wheel",
   "stage": "walls",
