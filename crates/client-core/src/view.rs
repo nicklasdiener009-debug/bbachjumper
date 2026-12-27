@@ -383,6 +383,8 @@ pub struct View {
     pub armed: bool,
     pub swords: Vec<Sword>,
     pub health: Health,
+    /// Food and water, 0 to 100.
+    pub needs: (u8, u8),
     /// What the own player fights with and wears: weapon, head, body, limbs, as `ff_combat` counts them.
     pub gear: ff_api::GearCode,
     /// The pieces of gear the own player owns.
@@ -536,6 +538,7 @@ impl View {
             armed: false,
             swords: vec![],
             health: Health::default(),
+            needs: (100, 100),
             gear: <_>::default(),
             pieces: vec![],
             kit: <_>::default(),
@@ -1830,6 +1833,14 @@ impl View {
                 let costs = if at.kind == ff_animals::wild::HORSE { "wild_horse_fodder" } else { "flock_fodder" };
                 let fodder = self.content.find_item("fodder").ok_or(Refusal::NoSuchThing {})?;
                 self.hold(fodder, self.most(costs) as u32)?;
+            }
+            PlayerCommand::DrinkWater {} => {
+                if self.round.is_some() || !ff_players::at_water(self.walker.pos, &*self.land) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if self.needs.1 >= 100 {
+                    return Err(Refusal::Invalid {});
+                }
             }
             PlayerCommand::TurnHour { .. } => {
                 if self.hour.rests {

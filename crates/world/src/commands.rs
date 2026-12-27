@@ -415,6 +415,7 @@ impl World {
             PlayerCommand::Chop { at } => return self.chop(who, at),
             PlayerCommand::ChooseTrades { first, second } => self.choose_trades(who, [first, second]),
             PlayerCommand::Eat { item } => self.eat(who, item),
+            PlayerCommand::DrinkWater {} => self.drink_water(who),
             PlayerCommand::SetSkill { skill, on } => self.set_skill(who, skill, on),
             PlayerCommand::UseSkill {} => self.use_skill(who),
             PlayerCommand::Treat { item, part } => self.treat(who, item, part),

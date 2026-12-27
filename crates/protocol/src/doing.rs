@@ -135,6 +135,7 @@ impl Doing {
             Mine { .. } | Chop { .. } => (Self::Gathering {}, None),
             CraftByHand { .. } => (Self::Crafting {}, None),
             Eat { .. } => (Self::Eating {}, None),
+            DrinkWater {} => (Self::Drinking {}, None),
             Treat { .. } => (Self::Treating {}, None),
             Mount { entity } => (Self::Mounting {}, Some(entity)),
             Dismount {} => (Self::Dismounting {}, None),

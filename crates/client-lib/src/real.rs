@@ -956,6 +956,8 @@ fn body(game: &mut Game, client: &Client) {
     };
     game.body = BODY.iter().zip(&health.parts).zip(&health.wounds).map(part).collect();
     game.life = Some(health.life.into());
+    let (food, water) = client.needs();
+    (game.food, game.water) = (Some(food.into()), Some(water.into()));
     // At a mate's wound the player holds still as well.
     let nursing = client.nursing().map(|(_, item, part, left_s)| (item, part, left_s));
     game.treating = client.treating().or(nursing).map(|(item, part, left_s)| ff_screens::Treating {

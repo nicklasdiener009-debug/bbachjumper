@@ -176,6 +176,8 @@ pub enum Use {
     TurnHour,
     /// The same, while the clock still rests.
     HourRests,
+    /// Drink from the open water one stands at.
+    Drink,
 }
 
 /// What a click would do.
@@ -1012,7 +1014,13 @@ fn used(
         let reach = view.walker.pos.within(at, HAND_REACH_MM);
         return (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Chop { at }));
     }
-    let Some(deposit) = ore else { return (Use::Nothing, None) };
+    let Some(deposit) = ore else {
+        // Nothing else to use: whoever is thirsty drinks from the water at their feet.
+        if view.needs.1 < 100 && view.round.is_none() && ff_players::at_water(view.walker.pos, &*view.land) {
+            return (Use::Drink, Some(PlayerCommand::DrinkWater {}));
+        }
+        return (Use::Nothing, None);
+    };
     let reach = view.land.deposit(deposit).is_some_and(|o| view.walker.pos.within(o.pos, GATHER_REACH_MM));
     (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Mine { deposit }))
 }

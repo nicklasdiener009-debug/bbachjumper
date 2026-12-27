@@ -51,6 +51,7 @@ mod market;
 mod marks;
 mod mines;
 mod mounts;
+mod needs;
 mod noise;
 mod nursing;
 mod orders;
@@ -166,6 +167,7 @@ pub struct World {
     carts: Carts,
     fights: Fights,
     folk: folk::AllFolk,
+    needs: needs::AllNeeds,
     learners: skills::AllLearners,
     tending: tend::AllTending,
     nursing: nursing::AllNursing,
@@ -273,6 +275,7 @@ impl World {
             carts,
             fights,
             folk: Default::default(),
+            needs: Default::default(),
             learners: Default::default(),
             tending: Default::default(),
             nursing: Default::default(),
@@ -420,6 +423,9 @@ impl World {
         }
         self.collect_returns();
         self.step += 1;
+        if self.step.is_multiple_of(STEPS_PER_SECOND) {
+            self.tick_needs();
+        }
         self.watch_deals();
         self.find_places();
         self.open_caches();
@@ -445,6 +451,7 @@ impl World {
             self.tick_orders();
             self.tick_villages();
             self.tick_keepsakes();
+            self.tick_tables();
             self.tick_vats();
             self.listen();
             self.watch_sites();

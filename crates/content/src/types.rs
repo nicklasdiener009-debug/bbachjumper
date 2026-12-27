@@ -276,6 +276,8 @@ pub struct Machine {
     pub upkeep_range_mm: u32,
     /// Of a store: every minute the goods in it become this, for their worth.
     pub gives_for_worth: Option<ItemId>,
+    /// A table: the hungry and thirsty of its team take servings out of it by themselves.
+    pub serves: bool,
     /// How many recipes it works through in turn; 0 or 1: one recipe. A machine that saves
     /// already hold must keep having it or not: the save says more for one that has it.
     pub pattern: u8,
@@ -1112,5 +1114,8 @@ pub struct Fare {
     pub item: ItemId,
     /// A player has one meal and one drink at a time.
     pub drink: bool,
+    /// What it gives back of the 100 of food and of water.
+    pub food: u8,
+    pub water: u8,
     pub knack: Knack,
 }

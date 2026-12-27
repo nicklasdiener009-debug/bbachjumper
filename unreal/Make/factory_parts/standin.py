@@ -282,6 +282,8 @@ def machine(one, level):
         return yard(size, ports, level)
     if one["id"] in NEW:
         return newcomer(one, level)
+    if one["id"] == "trencher_table":
+        return table(one, level)
     if h <= 4.0:
         return coffer(size, ports, level)
     # A workshop on the ground takes at least 5 m up to the top of its openings.
@@ -447,6 +449,25 @@ def newcomer(one, level):
         for turn in ((0.9, 0.15), (0.15, 0.9)):
             box("bronze", (-turn[0], h - 0.9 - turn[1], -z - 0.1), (turn[0], h - 0.9 + turn[1], -z + 0.1))
     p.part()
+    return p
+
+
+def table(one, level):
+    """A Trencher Table: a long board on four legs, with bowls and a jug."""
+    w, h, d = metres(one["size_cm"])
+    p = Piece()
+    x, z, top = w / 2 - 0.1, d / 2 - 0.25, 0.8
+    p.box("oak", (-x, top, -z), (x, top + 0.1, z))
+    for a in (-x + 0.15, x - 0.15):
+        for b in (-z + 0.15, z - 0.15):
+            p.box("dark_oak", (a - 0.07, 0.0, b - 0.07), (a + 0.07, top, b + 0.07))
+    if level < 3:
+        sides = (10, 8, 6, 4)[level]
+        for a, b in ((-0.5, -0.2), (0.15, 0.25), (0.6, -0.15)):
+            p.solid("pale_oak", ring(a, top + 0.1, b, 0.11, sides), ring(a, top + 0.19, b, 0.17, sides))
+        p.solid("bronze", ring(-0.1, top + 0.1, -0.1, 0.12, sides), ring(-0.1, top + 0.45, -0.1, 0.08, sides))
+    for port in one["ports"]:
+        opening(p, port, level, porch=False)
     return p
 
 
