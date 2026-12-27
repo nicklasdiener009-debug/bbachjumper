@@ -177,7 +177,9 @@ fn turn(ui: &mut Ui, kit: &Kit, row: &Row, given: Option<&Value>, now: &mut Valu
     kit.write(ui.painter(), name_at, Align2::LEFT_CENTER, &words, BODY, ink, Weight::Regular);
     let Some((_, label)) = all.get(here) else { return false };
     // Numbers and long lists stand on the amount rule; a few words stand side by side.
-    let few = !matches!(choice, Choice::Counted(..)) && all.len() <= 4;
+    // Device names are too long for either: they are turned through, between the two signs.
+    let device = matches!(choice, Choice::Given(""));
+    let few = !device && !matches!(choice, Choice::Counted(..)) && all.len() <= 4;
     let mut to = here as i64 + step;
     if few {
         let mut x = field.left();
@@ -204,7 +206,12 @@ fn turn(ui: &mut Ui, kit: &Kit, row: &Row, given: Option<&Value>, now: &mut Valu
     } else {
         let last = all.len().saturating_sub(1).max(1);
         for (way, sign, can) in [(-1i64, "\u{2212}", here > 0), (1, "+", here + 1 < all.len())] {
-            let x = if way < 0 { field.left() } else { field.left() + 196.0 };
+            let x = match (device, way < 0) {
+                (false, true) => field.left(),
+                (false, false) => field.left() + 196.0,
+                (true, true) => on.right() - 260.0,
+                (true, false) => on.right() - 28.0,
+            };
             let place = Rect::from_min_size(pos2(x, field.top()), vec2(28.0, field.height()));
             let sense = if can { Sense::click() } else { Sense::hover() };
             let r = ui.interact(place, whole.id.with(way), sense);
@@ -220,21 +227,26 @@ fn turn(ui: &mut Ui, kit: &Kit, row: &Row, given: Option<&Value>, now: &mut Valu
                 to += way;
             }
         }
-        let track =
-            Rect::from_min_max(pos2(field.left() + 34.0, field.top()), pos2(field.left() + 190.0, field.bottom()));
-        let r = ui.interact(track, whole.id.with("rule"), Sense::click_and_drag());
-        if let Some(at) = r.interact_pointer_pos().filter(|_| r.is_pointer_button_down_on()) {
-            let part = ((at.x - track.left()) / track.width()).clamp(0.0, 1.0);
-            to = (part * last as f32).round() as i64;
+        if device {
+            let at = pos2(on.right() - 130.0, on.center().y);
+            kit.write(ui.painter(), at, Align2::CENTER_CENTER, label, BODY, HEAD, Weight::Bold);
+        } else {
+            let track =
+                Rect::from_min_max(pos2(field.left() + 34.0, field.top()), pos2(field.left() + 190.0, field.bottom()));
+            let r = ui.interact(track, whole.id.with("rule"), Sense::click_and_drag());
+            if let Some(at) = r.interact_pointer_pos().filter(|_| r.is_pointer_button_down_on()) {
+                let part = ((at.x - track.left()) / track.width()).clamp(0.0, 1.0);
+                to = (part * last as f32).round() as i64;
+            }
+            let p = ui.painter();
+            let from = pos2(track.left(), track.center().y + 4.0);
+            let end = from + vec2(track.width() * here as f32 / last as f32, 0.0);
+            m::rule(p, from, track.width(), last.min(20), 5.0, if r.hovered() { 0.8 } else { 0.5 }, false);
+            m::chalk(kit, p, from, end, m::STROKE, 1.0);
+            let at = pos2(field.left() + 236.0, field.center().y);
+            kit.write(ui.painter(), at, Align2::LEFT_CENTER, label, BODY, HEAD, Weight::Bold);
+            kit.speak(&r, &words, true);
         }
-        let p = ui.painter();
-        let from = pos2(track.left(), track.center().y + 4.0);
-        let end = from + vec2(track.width() * here as f32 / last as f32, 0.0);
-        m::rule(p, from, track.width(), last.min(20), 5.0, if r.hovered() { 0.8 } else { 0.5 }, false);
-        m::chalk(kit, p, from, end, m::STROKE, 1.0);
-        let at = pos2(field.left() + 236.0, field.center().y);
-        kit.write(ui.painter(), at, Align2::LEFT_CENTER, label, BODY, HEAD, Weight::Bold);
-        kit.speak(&r, &words, true);
     }
     kit.speak(&whole, &format!("{words} {label}"), true);
     let to = to.clamp(0, all.len() as i64 - 1) as usize;
