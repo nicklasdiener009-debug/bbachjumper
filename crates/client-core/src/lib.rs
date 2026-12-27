@@ -906,6 +906,11 @@ impl Client {
         number(&format!("fight_{name}_radius_mm"), 2000) * deep / 100
     }
 
+    /// Food and water, 0 to 100.
+    pub fn needs(&self) -> (u8, u8) {
+        self.view.needs
+    }
+
     pub fn health(&self) -> &Health {
         &self.view.health
     }

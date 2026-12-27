@@ -29,6 +29,7 @@ Steps:
               --levels does the same with low, middle and high of Data/quality.json, and says which reaches 60 here
               --steps goes from the usual level to a dearer one, a thing at a time ("steps" in Data/costs.json)
               --game=PROGRAM measures in a packaged game, as people play it, and not in the editor
+              --size=2560x1440 draws for another screen; --weather=hour=0,rain=1 at night or in the rain, as for act
     looks     waits for such folders in FF_HOME/looks/in and leaves the pictures in FF_HOME/looks/out
 
     space     how much room we take, and stops when it is too much
@@ -379,17 +380,32 @@ def walk():
     film(HERE / "Data/walk.json", "-FFWalk")
 
 
+def sky():
+    """--weather=hour=0,rain=1 for night or rain (-FFWeather, see Source/FFLink/Public/FFLinkSubsystem.h)."""
+    return [f"-FFWeather={w[10:]}" for w in sys.argv[1:] if w.startswith("--weather=")]
+
+
+def screen():
+    """--size=2560x1440, or as large as always. ForceRes, or a screen smaller than that would cut the picture down."""
+    size = next((w[7:] for w in sys.argv[1:] if w.startswith("--size=")), None)
+    if not size:
+        return {}, []
+    wide, _, high = size.partition("x")
+    if not (wide.isdigit() and high.isdigit()):
+        stop("--size=WIDExHIGH")
+    return {"wide": int(wide), "high": int(high)}, ["-ForceRes"]
+
+
 def act():
     """The player walks and builds by itself. --script=FILE instead of Data/act.json, --map=FILE for real land,
-    --weather=hour=0,rain=1 for night or rain (-FFWeather, see Source/FFLink/Public/FFLinkSubsystem.h)."""
-    sky = [f"-FFWeather={w[10:]}" for w in sys.argv[1:] if w.startswith("--weather=")]
+    and --weather."""
     given = {w.split("=", 1)[0] for w in sys.argv[1:]}
     script = said("script") if "--script" in given else HERE / "Data/act.json"
     about = json.loads(script.read_text("utf-8"))
     prepared = [f"-FFPrepare={script}"] if "yard" in about else []
     # With `watch`, nobody plays: the eyes circle a place, see FFWatch.h.
     plays = [f"-FFWatch={script}", f"-FFWatchFor={about['seconds']}"] if "watch" in about else [f"-FFAct={script}"]
-    film(script, *plays, *prepared, *([f"-FFMap={said('map')}"] if "--map" in given else []), *sky, *about.get("with", []))
+    film(script, *plays, *prepared, *([f"-FFMap={said('map')}"] if "--map" in given else []), *sky(), *about.get("with", []))
 
 
 def duel():
@@ -512,6 +528,8 @@ def costs():
         more.append(f"-FFPrepare={HERE / 'Data' / where['prepare']}")
     if "light" in where:
         more.append(f"-FFLight={HERE / 'Data/Made' / where['light']}")
+    size, force = screen()
+    more += [*sky(), *force]
     before = condition()
     # The log of an earlier run would be taken for this one's.
     log = HERE / "Saved/Logs/FactoryFighter.log"
@@ -519,7 +537,7 @@ def costs():
     # With the game's own settings, and as fast as it can. The window with the parts of a picture stays shut: it would be drawn
     # in every picture after it and cost 0.7 ms on the graphics chip and 2 on the processor.
     game("-RenderOffScreen", settings(), "-benchmark", "-fps=30", "-unattended", f"-FFCosts={shots / 'plan.json'}", f"-FFCostsOut={shots}", *more,
-         "-ExecCmds=r.VSync 0,t.MaxFPS 0,r.ProfileGPU.ShowUI 0", level=where.get("level", "/Game/Made/Maps/Yard"))
+         "-ExecCmds=r.VSync 0,t.MaxFPS 0,r.ProfileGPU.ShowUI 0", level=where.get("level", "/Game/Made/Maps/Yard"), **size)
     if not (shots / "costs.csv").exists():
         stop("nothing was measured")
     for shot, called in part.pictures(plan, shots).items():

@@ -522,6 +522,9 @@ pub struct Game {
     pub body: Vec<BodyPart>,
     /// Of 100; who loses all of it falls. None: not known.
     pub life: Option<f64>,
+    /// Of 100. None: not known.
+    pub food: Option<f64>,
+    pub water: Option<f64>,
     pub treating: Option<Treating>,
     /// How the player chose to look: skin, without the cap, clothes dye.
     pub look: [u8; 8],
