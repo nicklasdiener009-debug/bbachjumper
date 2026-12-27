@@ -1764,13 +1764,14 @@ impl View {
                     }
                 }
             }
-            PlayerCommand::SetSpeed { entity, .. } | PlayerCommand::SetFilter { entity, .. } => {
+            PlayerCommand::SetSpeed { entity, .. }
+            | PlayerCommand::SetFilter { entity, .. }
+            | PlayerCommand::SetSignal { entity, .. } => {
                 self.touch(*entity, self.build_reach())?;
             }
             PlayerCommand::SetSwitch { entity, .. }
             | PlayerCommand::ResetPin { entity }
             | PlayerCommand::SetRank { entity, .. }
-            | PlayerCommand::SetSignal { entity, .. }
             | PlayerCommand::Take { entity, .. }
             | PlayerCommand::Upgrade { entity } => {
                 self.touch(*entity, HAND_REACH_MM)?;
@@ -1778,7 +1779,8 @@ impl View {
             PlayerCommand::Wire { from, to, on } => {
                 self.touch(*from, u64::MAX)?;
                 self.touch(*to, u64::MAX)?;
-                self.touch(*from, HAND_REACH_MM).or_else(|_| self.touch(*to, HAND_REACH_MM))?;
+                let near = if *on { self.build_reach() } else { HAND_REACH_MM };
+                self.touch(*from, near).or_else(|_| self.touch(*to, near))?;
                 let reach = self.signal_reach();
                 if *on && self.building.apart(&self.content, *from, *to).is_none_or(|far| far > reach) {
                     return Err(Refusal::TooFar {});

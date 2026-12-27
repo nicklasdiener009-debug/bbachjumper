@@ -33,6 +33,8 @@ const SADDLE_M: f64 = 0.55;
 const LIES_M: f64 = 1.3;
 /// The driver of a steam wagon stands on its deck.
 const DECK_M: f64 = 0.9;
+/// Whoever rows sits on the bench, so much lower than they stand.
+const BENCH_M: f64 = -0.24;
 /// Who crouches has the eyes so much lower.
 const CROUCH_M: f64 = 0.5;
 /// The lens of a clockwork spider is so much lower than the eyes of somebody who stands.
@@ -70,6 +72,12 @@ pub struct Hands {
     rests: f64,
     /// Seconds for which the key has been held at the great clock.
     turning: f64,
+    /// The tick in which the hand last struck at nothing, and with which tool.
+    pub(crate) swung: Option<(u64, Option<ItemId>)>,
+    /// The button went down where nothing is to be had, and still is.
+    strikes: bool,
+    /// The tool that worked last and waits in the hand.
+    pub(crate) tool: Option<ItemId>,
 }
 
 /// What a look shows.
@@ -470,6 +478,15 @@ impl Client {
             let all = if more.is_empty() { vec![command] } else { more };
             all.into_iter().for_each(|c| _ = self.send(c));
         }
+        // Where a click does nothing the hand strikes all the same, and again as long as the button is held.
+        let does = gather_click || bags.is_some() || shown.felt.iter().any(|f| matches!(f, Felt::Uses(_)));
+        if fingers.pressed & key::PLACE != 0 {
+            self.view.hands.strikes = !does;
+        }
+        self.view.hands.strikes &= empty && (fingers.held | fingers.pressed) & key::PLACE != 0;
+        if self.view.hands.strikes {
+            self.swing();
+        }
         let use_would = if empty { would } else { Use::Nothing };
         // Something in hand that needs materials, and a look at an own chest: the key fetches them.
         let fetched = if empty { vec![] } else { self.fetches(plan.as_ref(), &look) };
@@ -556,7 +573,7 @@ impl Client {
             _ => return vec![],
         }
         let left = view.hands.work.left();
-        need(self.price_of(&Section { parts: left.parts, runs: left.runs }), 1);
+        need(self.price_of(&Section { parts: left.parts, runs: left.runs, ..Section::default() }), 1);
         let Some(inside) = self.machine(entity) else { return vec![] };
         let mut all = vec![];
         let mut bag = ff_players::Bag::with_slots(view.slots.clone());
@@ -713,6 +730,7 @@ impl Client {
         let raised = match ridden.and_then(|v| self.view.content.transport(v.kind)).map(|t| t.kind) {
             Some(TransportKind::Mount) => SADDLE_M,
             Some(TransportKind::SteamWagon | TransportKind::Airship) => DECK_M,
+            Some(TransportKind::Skiff) => BENCH_M,
             _ => 0.0,
         };
         let speed = [me.speed.x, me.speed.y, me.speed.z].map(|v| f64::from(v) / 1000.0);

@@ -442,7 +442,8 @@ impl World {
             PlayerCommand::SetRank { entity, rank } => self.set(who, entity, SiteChange::SetRank { entity, rank }),
             PlayerCommand::Wire { from, to, on } => self.wire(who, from, to, on),
             PlayerCommand::SetSignal { entity, signal } => {
-                self.set(who, entity, SiteChange::SetSignal { entity, signal })
+                let change = SiteChange::SetSignal { entity, signal };
+                self.set_from(who, entity, change, self.build_reach(who.id))
             }
             PlayerCommand::Arrange { entity: Some(entity), ref order } => {
                 self.set(who, entity, SiteChange::Arrange { entity, order: order.clone() })
@@ -1154,11 +1155,13 @@ impl World {
         Ok(())
     }
 
-    /// A signal rope between two things of the team: the player stands at one of them, and it reaches the other.
+    /// A signal rope between two things of the team. Tying it is part of a copy, like the recipe: the player is as
+    /// near to one of them as for building. To cut it takes a hand at one of them.
     fn wire(&mut self, who: Who, from: EntityId, to: EntityId, on: bool) -> Result<(), Refusal> {
         let site = self.own(who, from, u64::MAX)?;
         let same = self.own(who, to, u64::MAX)? == site;
-        self.own(who, from, HAND_REACH_MM).or_else(|_| self.own(who, to, HAND_REACH_MM))?;
+        let near = if on { self.build_reach(who.id) } else { HAND_REACH_MM };
+        self.own(who, from, near).or_else(|_| self.own(who, to, near))?;
         let change = SiteChange::Wire { from, to, on };
         self.factory.check(&self.content, site, &change)?;
         let reach = self.number("signal_reach", 40) * 1000;

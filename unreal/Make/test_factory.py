@@ -283,9 +283,10 @@ class StandIns(unittest.TestCase):
                 self.assertAlmostEqual(min(v[1] for v in corners), 0.0, delta=0.08)
 
     def test_rail_cart_turns_its_wheels_and_the_barge_floats(self):
-        for name, turns in (("rail_cart", {0, bake.ROLL, bake.COVER}), ("boat", {0, bake.COVER}), ("skiff", {0, bake.COVER})):
-            for level in self.pieces[name][0]:
-                self.assertEqual({int(uv[1]) for m in level.values() for uv in m["uv"][4]}, turns, name)
+        for name, turns in (("rail_cart", {0, bake.ROLL, bake.COVER}), ("boat", {0, bake.COVER}), ("skiff", {0, bake.ROLL, bake.COVER})):
+            for n, level in enumerate(self.pieces[name][0]):
+                far = {bake.ROLL} if name == "skiff" and n == 3 else set()  # its oars are too thin to be seen from there
+                self.assertEqual({int(uv[1]) for m in level.values() for uv in m["uv"][4]}, turns - far, name)
                 low = min(v[1] for m in level.values() for v in m["at"])
                 # Wheels stand on the ground, a hull dips a little into the water.
                 self.assertAlmostEqual(low, -0.2 if name == "boat" else 0.0, delta=0.08)
@@ -416,6 +417,10 @@ class StandIns(unittest.TestCase):
             back = {name: {"at": [(-n, u, -e) for n, u, e in m["at"]]} for name, m in level.items()}
             self.assertIsNotNone(standin.outside(self.data, "timber_stairs", back))
 
+    def test_a_guard_post_stays_under_the_ankles(self):
+        for level in self.pieces["clockwork_guard"][0]:
+            self.assertLess(max(y for m in level.values() for _, y, _ in m["at"]), 0.1)
+
     def test_far_levels_are_light(self):
         for name, (levels, _) in self.pieces.items():
             counts = [sum(len(m["index"]) for m in level.values()) // 3 for level in levels]
@@ -510,6 +515,21 @@ class Script(unittest.TestCase):
                     # Somebody emptied the folder, or the script is another one.
                     disk.discard("/Game/Made/Factory/Models/mill")
                     self.assertEqual(again(), ["mill"])
+                    # New code for the looks makes the materials anew, inside the old ones, and no mesh.
+                    marks_of, emptied = Path(folder) / "factory-kept.json", engine.MaterialEditingLibrary.delete_all_material_expressions
+
+                    def with_marks(**changed):
+                        emptied.reset_mock()
+                        now = {k: v for k, v in json.loads(marks_of.read_text("utf-8")).items() if changed.get(k, "") is not None}
+                        marks_of.write_text(json.dumps(now | {k: v for k, v in changed.items() if v is not None}), "utf-8")
+                        return again()
+                    self.assertEqual((with_marks(**{"code Surfaces/": "another"}), pictures, emptied.call_count), ([], [], 5))
+                    self.assertEqual((again(), emptied.call_count), ([], 5))
+                    # So does a file of marks from before they were apart.
+                    parts = dict.fromkeys(("engine", "code Surfaces/", "code Models/", "code Pictures/"))
+                    self.assertEqual((with_marks(code="old", **parts), pictures, emptied.call_count), ([], [], 5))
+                    self.assertEqual(len(with_marks(**{"code Models/": "another"})), len(listed))
+                    self.assertEqual((again(), pictures), ([], []))
                     engine.SystemLibrary.get_engine_version.return_value = "newer"
                     self.assertEqual(len(again()), len(listed))
                     with self.assertRaises(RuntimeError):

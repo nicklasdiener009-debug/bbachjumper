@@ -57,6 +57,8 @@ rcgen = ["net"]
 tokio = ["net"]
 egui = ["menus", "client-lib"]
 png = ["menus"]
+# The large pictures of goods, a fifth of the size of PNG. MIT or Apache-2.0.
+image-webp = ["menus"]
 # The addresses of this computer, for invitations. MIT or BSD-3-Clause.
 if-addrs = ["client-lib"]
 # Asks the own router for a way in (UPnP), only when the host ticks it. MIT.

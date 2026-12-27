@@ -108,6 +108,7 @@ void AFFPeople::MakeRipples()
 	}
 	Ripples = NewObject<UInstancedStaticMeshComponent>(this);
 	Ripples->SetMobility(EComponentMobility::Movable);
+	Ripples->bAffectDistanceFieldLighting = false;
 	Ripples->SetStaticMesh(Ring);
 	Ripples->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Ripples->SetGenerateOverlapEvents(false);

@@ -421,6 +421,7 @@ void AFFLand::ShowFloods()
 		{
 			UStaticMeshComponent* Pool = NewObject<UStaticMeshComponent>(this);
 			Pool->SetMobility(EComponentMobility::Movable);
+			Pool->bAffectDistanceFieldLighting = false;
 			Pool->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
 			Pool->SetMaterial(0, WaterLook());
 			Pool->SetCollisionEnabled(ECollisionEnabled::NoCollision);

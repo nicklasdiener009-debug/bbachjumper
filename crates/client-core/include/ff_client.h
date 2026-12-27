@@ -243,7 +243,8 @@ enum {
     FF_UNSHEATHING = 30,
     FF_SHEATHING = 31,
     FF_WHISTLING = 32, /* calls a horse */
-    FF_SMITHING = 33
+    FF_SMITHING = 33,
+    FF_SWINGING = 34  /* strikes at nothing: with the tool `in_hand`, or the bare fist */
 };
 
 typedef struct FfMe {
@@ -680,7 +681,8 @@ typedef struct FfFrame {
     size_t spider_count;
     uint32_t steers; /* 1: the player steers a clockwork spider. `me` is where it is, FfEyes are its lens, and the
                       * own body is among `bodies` */
-    uint32_t reserved4;
+    uint32_t waits_in_hand; /* what the own right hand holds while it has nothing to do: 0 nothing, 1 the hammer (there is
+                             * something to build in it), otherwise 2 + the item (a tool of the bag) */
 } FfFrame;
 
 /* What a machine is doing, or the first thing that keeps it from working. */
@@ -1210,6 +1212,9 @@ const FfTile *ff_tile(FfClient *client, uint32_t column, uint32_t row);
  * its lamps, as a .ffblocks file (crates/terrain/PACK.md). Writes up to `room` bytes and gives how many there
  * are, 0 for bare land. Ask anew when FfFrame.land changes. */
 size_t ff_buildings(FfClient *client, uint8_t *bytes, size_t room);
+/* The same without the mines under the land: byte for byte the land's own .ffblocks file, by which its models are
+ * found. Its boxes and spots are the first of those in ff_buildings, in the same order. */
+size_t ff_land_buildings(FfClient *client, uint8_t *bytes, size_t room);
 /* Valid until ff_close; `unlocked` and FfUnlock.state change with ff_update. */
 const FfCatalogue *ff_catalogue(FfClient *client);
 

@@ -34,7 +34,8 @@ namespace FFPerson
 	/// Gestures, as somebody chose them: the numbers of the library from `FF_WAVES` on.
 	enum class Shows : uint32_t { Nothing, Waves = 16, Beckons, Cheers, Claps, Nods, ShakesHead, Bows, Dances, Points, End };
 
-	/// The own hands, seen from the own eyes while nothing else keeps them busy: the hammer waits in the right one.
+	/// The own hands, seen from the own eyes while nothing else keeps them busy. What waits in the right one is
+	/// `FfFrame.waits_in_hand`: 0 nothing, 1 the hammer, then the items.
 	struct Ready
 	{
 		float Much = 0;                  // how far the hands are up, 0 to 1
@@ -43,15 +44,17 @@ namespace FFPerson
 		float Swims = 0, Ahead = 0;      // in the water, and there going ahead instead of staying
 		float Stroke = 0;                // where the stroke is, 0 to 1
 		float Sinks = 0;                 // behind a jump or a landing, metres
+		uint32_t Holds = 0;              // what is in the right hand now
+		float Lowers = 0;                // how far that hand is down to change it, 0 to 1
 
 		/// One picture on. `bFree`: no work, load or weapon needs the hands. Metres a second.
-		void Go(float Time, bool bFree, float Speed, float Rising, bool bOnGround, bool bSwimming);
+		void Go(float Time, bool bFree, float Speed, float Rising, bool bOnGround, bool bSwimming, uint32_t Wants);
 
 	private:
 		float Sinking = 0, Fell = 0;
 
 	public:
-		bool Hammers() const { return Much > 0.35f && Swims < 0.35f; }
+		bool Keeps() const { return Holds != 0 && Much > 0.35f && Swims < 0.35f; }
 	};
 
 	/// What is known about a person in this picture. The world here: metres, y up, a turn of 0 looks along z.
@@ -65,6 +68,7 @@ namespace FFPerson
 		Does What = Does::Nothing;
 		double For = 0;               // seconds since that began; the same for everybody who watches
 		bool bCarries = false;        // a load in both arms
+		bool bWithTool = false;       // `Swinging`: with a tool instead of the fists
 		float Seat = 0;               // height of the saddle, 0 on foot
 		// Getting on a horse: where they stood; getting off: where the horse is. Beside the feet, in the world, 0 if unknown.
 		double FromX = 0, FromY = 0, FromZ = 0;
@@ -72,6 +76,7 @@ namespace FFPerson
 		bool bCrouches = false;       // bent low, also while walking
 		bool bSwims = false;          // the feet hang in deep water, head and neck are out
 		bool bRows = false;           // on the bench of a rowing boat, whose keel is where the feet would stand
+		float Oars = 0;               // where its oars are in their stroke, 0 to 1: at 0 the blades are lowest
 		bool bHasThing = false;       // what the hands are at stands in this box
 		double Low[3] = {}, High[3] = {};
 		double RungsFrom = 0;         // height of the ladder's foot
@@ -115,7 +120,7 @@ namespace FFPerson
 			case Does::Treating: return HandTool::Roll;
 			case Does::Opening: case Does::Switching: case Does::Handling: case Does::Mounting: case Does::Dismounting: case Does::Stooping:
 			case Does::Dressing: case Does::Unsheathing: case Does::Sheathing: case Does::Whistling: return HandTool::None;
-			default: return W.Own.Hammers() ? HandTool::Hammer : HandTool::None;
+			default: return W.Own.Keeps() ? HandTool::Hammer : HandTool::None;
 			}
 		}
 		/// The blow of the clip landed in this step, or the grip closed.
@@ -164,13 +169,18 @@ namespace FFPerson
 		void Climb();
 		void Wield();
 		void Unsheathe();
+		void Strike(float Time);
+		void WorkSeen(float Time);
 		bool Swings() const;
 		void Swung();
 		void OffTheFace();
 		void Wait();
 		void CloseHand(int Side);
+		void LooseHand(int Side, Vec At, float Roll, float Curls);
 		void HoldHand(int Side, Vec At, Vec Along);
-		void Sit();
+		void Sit(float Time);
+		Vec ReinAt(float Out, float Seat) const;
+		void TakeReins(Vec Sat, float Seat, float Much);
 		void Row();
 		void Swum(const Ground& Floor, float Time);
 		void Swim();
@@ -205,7 +215,13 @@ namespace FFPerson
 		Vec Lies, Held[2];                           // where lying in the water has the hips, beside where standing has them; the wrists
 		bool bLands = false;                         // out of the water in this very picture
 		float Crouched = 0, Hang = 0;                     // how far somebody has gone down who crouches, and their free arms with them
+		bool bLeftStrikes = false;                   // the fist whose turn it is
+		float Struck = 60;                           // seconds since the last blow at nothing began
+		Does Seen_ = Does::Nothing;                  // the work that the own eyes see now
+		float SeenFor = 0, SinceSeen = 60;           // for how long that says it goes on, and seconds since it changed
+		std::vector<Place> ArmsAre[2], ArmsWere[2];  // the arms beside the own eyes: now, and before that change
 		float Afoot = 0;                             // seconds since they last sat in a saddle
+		float Reined = 0;                            // how far the hands have come to the reins
 		float Saddled = 0;                           // the height of the saddle that they last sat in
 		float Loose = 0, Hurry = 0;                  // how freely chest and arms swing with the steps, and how far it is a run
 		float HipsWay = 0, Level = 1, Short = 0, Life = 0, Sway = 0;

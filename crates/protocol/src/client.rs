@@ -57,8 +57,8 @@ messages! {
         10 Say { text: String } Reliable 1024;
         /// "Look here": shows the own team a place for a few seconds.
         11 Point { pos: Pos } Reliable 16;
-        /// A gesture for all who see this player: one of `EMOTES`, counted from 1. 0 ends it. It is no
-        /// part of the world, as `Say`.
+        /// A gesture for all who see this player: one of `EMOTES`, counted from 1. 0 ends it. Or
+        /// `SWINGS_AT_NOTHING`. It is no part of the world, as `Say`.
         12 Emote { kind: u8 } Reliable 8;
         /// 40 ms of what this player says, as Opus. `number` goes up by one with each and starts again after
         /// the largest. Empty: they stop talking for now. The server passes it on and never looks into it.
@@ -165,7 +165,7 @@ impl ClientMessage {
             }
             Self::Say { text } => !text.is_empty() && text.len() <= MOST_SAID_BYTES,
             Self::Voice { sound, .. } => sound.len() <= crate::MOST_VOICE_BYTES,
-            Self::Emote { kind } => usize::from(*kind) <= crate::EMOTES.len(),
+            Self::Emote { kind } => usize::from(*kind) <= crate::EMOTES.len() || *kind == crate::SWINGS_AT_NOTHING,
             Self::RequestSite { .. }
             | Self::Ping { .. }
             | Self::Point { .. }

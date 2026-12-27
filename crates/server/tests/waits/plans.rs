@@ -3,7 +3,7 @@
 use crate::common::*;
 use ff_api::*;
 use ff_base::Pos;
-use ff_client_core::{key, Choice, End, Fingers, Fittings, Left, Part, Run, Section, Setting, Shape};
+use ff_client_core::{key, Choice, End, Fingers, Fittings, Left, Part, Rope, Run, Section, Setting, Shape, Tie};
 use ff_content::{ItemId, StructureId};
 use ff_net::clockwork::Relay;
 use ff_net::relay::{Profile, AWFUL, MOBILE};
@@ -281,7 +281,7 @@ fn copies_join_and_a_chest_pays_for_them() {
     let port = |i: usize| c.transport(splitter).unwrap().ports[i].pos.quarter_turns(1);
     let points = vec![port(2), port(0).plus(Pos::new(4000, 0, 0))];
     let run = Run { kind: belt, from: End::Part(0, 2), to: End::Part(1, 0), points, was: None };
-    let bus = Section { parts: vec![part(0), part(4000)], runs: vec![run] };
+    let bus = Section { parts: vec![part(0), part(4000)], runs: vec![run], ropes: vec![] };
     let mut hands = Hands::new(&s, ada);
     s.players[ada].client.hold(Some(Choice::Section(Arc::new(bus))));
 
@@ -374,4 +374,42 @@ fn a_plan_of_outlines_loses_nothing_and_goes_back() {
     hands.press(&mut s, key::REDO);
     hands.press(&mut s, key::REDO);
     s.until(20, "none", |s| outlines(s) == 0);
+}
+
+/// A copy brings its ropes and what its gate waits for, and the other player has them too.
+#[test]
+fn a_pasted_copy_is_wired_for_both() {
+    let mut s = Stage::with("wired_copy", FAST, easy_content());
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    let c = s.content.clone();
+    let find = |id| c.find_transport(id).unwrap();
+    let part = |id, x, signal| Part {
+        kind: BuildKind::Junction { id: find(id) },
+        pos: Pos::new(x, 0, 0),
+        turn: 0,
+        set: Setting { signal, ..Setting::default() },
+        was: None,
+    };
+    for id in ["signal_lever", "signal_gate"] {
+        for (item, n) in &c.transport(find(id)).unwrap().build_cost {
+            stock(&mut s, ada, &c.item(*item).unwrap().id, *n);
+        }
+    }
+    let copy = Section {
+        parts: vec![part("signal_lever", 0, None), part("signal_gate", 3000, Some(Signal::Any {}))],
+        ropes: vec![Rope { from: Tie::Part(0), to: 1 }],
+        ..Section::default()
+    };
+    let mut hands = Hands::new(&s, ada);
+    s.players[ada].client.hold(Some(Choice::Section(Arc::new(copy))));
+    hands.frame(&mut s, 0);
+    hands.press(&mut s, key::PLACE);
+    let wired = |s: &Stage, who: usize| {
+        let client = &s.players[who].client;
+        client.building().all().any(|(e, _)| {
+            client.signals(e).is_some_and(|x| x.signal == Some(Signal::Any {}) && x.inputs.len() == 1 && x.on)
+        })
+    };
+    s.until(60, "both see the rope", |s| wired(s, ada) && wired(s, bob) && quiet(s, ada));
+    assert_eq!([ada, bob].map(|p| s.players[p].client.differences()), [0, 0]);
 }

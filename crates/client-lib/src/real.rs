@@ -285,7 +285,14 @@ impl Door for Real<'_> {
         if let Some(done) = self.known.shelf.get_mut().send(self.client, wish) {
             return done.unwrap_or_else(|why| json!({"refused": why}));
         }
-        let sent = commands(self.client, wish).and_then(|all| {
+        let sent = commands(self.client, wish).and_then(|mut all| {
+            // Whoever chooses something on a page has done with the sword: it goes away by itself. With it
+            // drawn, every page said that something else was going on.
+            let drawn = self.client.can(&PlayerCommand::Sheathe {}).is_ok();
+            if drawn && all.iter().any(|c| matches!(self.client.can(c), Err(Refusal::Busy {}))) {
+                all.insert(0, PlayerCommand::Sheathe {});
+                return Ok(all.into_iter().map(|c| self.client.send(c)).collect::<Vec<_>>());
+            }
             // Said at once when it is clear already.
             all.iter().try_for_each(|c| self.client.can(c).map(drop)).map_err(|why| word(&why))?;
             Ok(all.into_iter().map(|c| self.client.send(c)).collect::<Vec<_>>())
@@ -436,6 +443,11 @@ fn part<'a>(content: &'a Content, id: &str) -> Option<&'a SlotPart> {
 
 /// What a friend needs to come into the own team, as one line, and for whoever holds the world who may
 /// come in and who was here. The line is empty without a server and when friends may not come in.
+/// The line for friends, when there is one to give.
+pub(crate) fn invite_line(client: &Client) -> Option<String> {
+    invite(client)["line"].as_str().filter(|line| !line.is_empty()).map(str::to_owned)
+}
+
 fn invite(client: &Client) -> Value {
     let host = client.kept::<Host>();
     let mut about = host.map_or_else(|| json!({}), Host::about);
