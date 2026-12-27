@@ -581,7 +581,9 @@ def one(work, to, name, coarse):
         if name.startswith(("place_", "yard_", "wayside_")) or "foundation" in name:
             # Walked round and into, so level 0 keeps every part: thinned or left out where no ray found it, walls get holes.
             near = lambda *a: .001
-        shapes.__dict__.update(SIZE=1024 if name in ("bound_wall", "gravel_path", "stock_pen", "keepsake_house", "great_orrery", "fountain", "founders_statue", *CLOCK) else 512, GRID=.5, OWN={}, INSIDE={}, POINTS={}, MARKS=Marks(), near=near,
+        # Seen from below and from inside too: a face left out for lying in the dark is a hole in an eave.
+        hidden = 2.0 if name.startswith(("place_", "yard_", "wayside_")) or "foundation" in name else .97
+        shapes.__dict__.update(SIZE=1024 if name in ("bound_wall", "gravel_path", "stock_pen", "keepsake_house", "great_orrery", "fountain", "founders_statue", *CLOCK) else 512, GRID=.5, OWN={}, INSIDE={}, POINTS={}, MARKS=Marks(), near=near, HIDDEN=hidden,
                                LEVELS=auto_far.levels())
         if name == "battlement":        # thinned, its single stones leave holes: from far off it is its four blocks
             blocks = auto_far.levels(((-2, -.19, 0), (2, .19, 1.1)), *(((x - .5, -.17, 1.1), (x + .5, .17, 1.68)) for x in (-1.5, 0, 1.5)))
