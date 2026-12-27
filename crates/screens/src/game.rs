@@ -551,6 +551,10 @@ pub struct Game {
     pub village_waits: bool,
     pub contract: Contract,
     pub deals: Vec<Deal>,
+    /// The page of the whole factory, as the client answers it.
+    pub overview: serde_json::Value,
+    /// The windows of levers, watchers and signal gates, by their entity.
+    pub signals: BTreeMap<u64, serde_json::Value>,
     pub clocks: Vec<ClockState>,
     pub old_machine: Option<crate::map::OldMachine>,
     /// None before the first raid hour.
