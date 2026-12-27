@@ -1,5 +1,6 @@
 //! How a world is written and read, and where every item went.
 
+use crate::fires::Fires;
 use crate::woods::Woods;
 use crate::{Fights, LoadError, World};
 use ff_animals::{Animals, Carts, Rules};
@@ -137,11 +138,15 @@ const SIGNS: u32 = 69;
 const SPIDERS: u32 = 70;
 /// Clockwork apprentices that were shown something or wound up. Only there when there are some.
 const APPRENTICES: u32 = 63;
+/// Grass that burns or is burnt. Only there when there is some.
+const FIRES: u32 = 73;
+/// Sheep that follow somebody. Only there when some do.
+const FLOCKS: u32 = 74;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 60] = [
+const LAYOUTS: [(u32, u16); 62] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -202,6 +207,8 @@ const LAYOUTS: [(u32, u16); 60] = [
     (NURSING, 1),
     (DEALS, 1),
     (WOUNDS, 1),
+    (FIRES, 1),
+    (FLOCKS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -308,6 +315,8 @@ impl World {
             !self.nursing.is_empty(),
             !self.deals.untouched(),
             !self.fights.wounds.is_empty(),
+            !self.fires.is_empty(),
+            !self.flocks.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -392,6 +401,8 @@ impl World {
             DAMS => self.dams.put(out),
             NOISES => self.noises.put(out),
             APPRENTICES => self.apprentices.put(out),
+            FIRES => self.fires.squares().put(out),
+            FLOCKS => self.flocks.write(out),
             WAKING => self.waking.put(out),
             DEALS => self.deals.put(out),
             _ => self.factory.write_site(SiteId(site), out),
@@ -461,6 +472,8 @@ impl World {
         let dams = parts.remove(&(DAMS, 0));
         let noises = parts.remove(&(NOISES, 0));
         let apprentices = parts.remove(&(APPRENTICES, 0));
+        let fires = parts.remove(&(FIRES, 0));
+        let flocks = parts.remove(&(FLOCKS, 0));
         let waking = parts.remove(&(WAKING, 0));
         let deals = parts.remove(&(DEALS, 0));
         let mut part =
@@ -705,6 +718,16 @@ impl World {
             world.apprentices = read("apprentices", bytes, names, Wire::get)?;
             if world.apprentices.is_empty() || !world.apprentices_fit() {
                 return Err("apprentices: not possible".into());
+            }
+        }
+        if let Some(bytes) = flocks {
+            let longest = world.led_longest();
+            world.flocks = read("flocks", bytes, None, |r| crate::flocks::Flocks::read(step, longest, &world.wild, r))?;
+        }
+        if let Some(bytes) = fires {
+            world.fires = Fires::new(read("fires", bytes, None, Wire::get)?);
+            if world.fires.is_empty() || !world.fires_fit() {
+                return Err("fires: not possible".into());
             }
         }
         if let Some(bytes) = veins {

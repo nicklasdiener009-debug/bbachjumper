@@ -139,6 +139,9 @@ wire_enum! {
         83 Chop { at: Pos },
         /// Cold water on the hot rock behind an own Fire Stack.
         85 Quench { fire: EntityId },
+        /// Offers fodder out of the bag to a wild animal within reach. A flock of sheep then follows this player, also
+        /// from somebody else, and gives its wool beside an own Stock Pen. A wild horse belongs to the team from then on.
+        111 Coax { animal: u16 },
         /// Opens an own Flood Gate, or lets the logs in the bag go down an own Log Slide.
         89 Release { entity: EntityId },
         /// Sets how much a Mill Dam holds back, in percent, in steps of 5. Its own team sets what it likes;

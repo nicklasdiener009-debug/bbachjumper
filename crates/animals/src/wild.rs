@@ -1,5 +1,5 @@
 //! Game in the wild: deer, boar and hares to hunt with a bow, and what lives in one country only: grey geese in the
-//! marsh, goats in the hills, stags in the great wood.
+//! marsh, goats in the hills, stags in the great wood, a lost flock and wild horses.
 //!
 //! An animal has a home and wanders around it on a path that depends only on the seed and
 //! the step, so it costs nothing while nobody is near. What has to be remembered is who was
@@ -14,10 +14,12 @@ use std::collections::BTreeMap;
 /// The kinds, in the order of their numbers. Their numbers are in the balance (`wild_...`). Wolves and hounds are
 /// counted with them, but have ways of their own.
 pub const KINDS: [&str; ff_api::GAME_KINDS as usize] =
-    ["deer", "boar", "hare", "wolf", "hound", "goose", "goat", "stag"];
+    ["deer", "boar", "hare", "wolf", "hound", "goose", "goat", "stag", "sheep", "horse"];
 pub const GOOSE: u8 = 5;
 pub const GOAT: u8 = 6;
 pub const STAG: u8 = 7;
+pub const SHEEP: u8 = 8;
+pub const HORSE: u8 = 9;
 /// What lives in one country only is numbered from here on.
 pub const LOCALS: u16 = 10_000;
 /// Geese that are startled fly this high, and rise and come down over this part of the way.
@@ -323,6 +325,8 @@ impl Wild {
             GOOSE => (250, 700),
             GOAT => (400, 950),
             STAG => (450, 1700),
+            SHEEP => (400, 900),
+            HORSE => (500, 1700),
             _ => (200, 450),
         }
     }
@@ -340,6 +344,24 @@ impl Wild {
         self.scares.remove(&id);
         self.gone.insert(id, step + self.rules.respawn_steps);
         Some(Shot::Killed { meat: kind.meat, hide: kind.hide })
+    }
+
+    /// It is somebody's now, or has gone off by itself, and is back in the wild at a step.
+    pub fn away_until(&mut self, id: u16, back: u64) {
+        self.hurt.remove(&id);
+        self.scares.remove(&id);
+        self.gone.insert(id, back);
+    }
+
+    /// One that stands at `from`, wherever its wander would have it, stays there for a moment and walks home. False
+    /// when there is no way.
+    pub fn walk_home(&mut self, land: Land, id: u16, step: u64, from: Spot) -> bool {
+        let home = self.home(id).and_then(|h| way::free_near(land, h, HOME_GIVES_MM));
+        if home.is_none_or(|h| self.ways.find(land, from, h).is_none()) {
+            return false;
+        }
+        self.scares.insert(id, Scare { fx: from.0, fz: from.1, tx: from.0, tz: from.1, at: step });
+        true
     }
 
     /// Forgets what is over.

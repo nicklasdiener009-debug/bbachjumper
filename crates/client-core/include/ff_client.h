@@ -1115,7 +1115,9 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_HEAVE = 39, /* everything is in it and it is heavy: one heave, with nobody's help so far */
        FF_USE_HEAVE_BEAST = 40, /* a horse or hand cart pulls along */
        FF_USE_HEAVE_CRANE = 41, /* the counterweight of a Raising Crane lifts along */
-       FF_USE_HEAVE_TOGETHER = 42 /* somebody of the team lifts along */ };
+       FF_USE_HEAVE_TOGETHER = 42 /* somebody of the team lifts along */,
+       FF_USE_LEAD = 43, /* offers fodder to a sheep of a wild flock, which follows then */
+       FF_USE_TAME = 44 /* offers fodder to a wild horse, which is the team's then */ };
 
 typedef struct FfHands {
     uint32_t size;

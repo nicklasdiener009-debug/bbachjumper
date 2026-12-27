@@ -146,7 +146,9 @@
     "CallAnswered": ["unlock", "menu_done"],
     "CallOver": "menu_close",
     "Felled": ["tree_falls", "rock_breaks"],
-    "Falls": ["tree_creaks", "tree_falls", "pebbles", "rocks_come"]
+    "Falls": ["tree_creaks", "tree_falls", "pebbles", "rocks_come"],
+    "GrassFire": ["grass_takes_fire"],
+    "Coaxed": {"silent": "the animals are heard themselves, and what it brings is told"}
   },
   "PlayerCommand": {
     "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
@@ -173,6 +175,7 @@
     "Quench": "splash",
     "Release": "splash",
     "Sluice": {"silent": "heard as the sign: DamSign.*"},
+    "Coax": {"silent": "the animals are heard themselves"},
     "PickUpFind": {"silent": "heard as GotItems"},
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},
@@ -320,6 +323,7 @@
   },
   "ServerMessage": {
     "Voice": {"silent": "It is heard itself."},
+    "Burnt": {"silent": "the fire is heard where it burns, and its start is Event.GrassFire"},
     "Gear": {"silent": "only says what was chosen"},
     "Pieces": {"silent": "what a player owns; shown on the gear screen"},
     "Welcome": {"silent": "the own arrival is Event.Joined"},

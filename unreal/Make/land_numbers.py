@@ -16,6 +16,8 @@ ROCK_CRISP = .75
 # How trodden the ground is comes as a picture from FFLand: it covers so many cm and is made anew around the eyes. It fades
 # out from here to there (cm from the eyes), before it begins again.
 FEET, FEET_FAR = 25600, (9000, 11000)
+# Where the grass has burnt, from FFFire: 128 points of a square of 8 m, in cm.
+BURNT = 102400
 # How level the ground is (1 is level) where rock begins to be earth and gravel, and where it is nothing else.
 ROCK_WORN = .84, .95
 # From afar the hollows of that relief are as dark as the first number and its humps so much lighter.
