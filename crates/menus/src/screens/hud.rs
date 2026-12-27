@@ -4,7 +4,8 @@
 use crate::kit::*;
 use crate::look::*;
 use crate::measured::{self as m, BONE, DIM, FAINT};
-use crate::screens::fight::FightHud;
+use crate::screens::bag;
+use crate::screens::fight::{FightHud, BAR};
 use crate::screens::map;
 use crate::screens::news::News;
 use crate::screens::raid_hud::RaidHud;
@@ -145,6 +146,8 @@ impl Hud {
         super::glance::show(&p, kit, &self.glance, &play.keys, screen);
         hands(&p, kit, play, screen);
         self.fight.bars(&p, kit, screen, now);
+        self.needs(&p, kit, screen);
+        work(&p, kit, screen, now);
         super::spider::strip(&p, kit, &self.spider, screen, now - self.looked);
         self.wounds(&p, kit, play, screen);
         // It has the same place, and can wait.
@@ -721,6 +724,27 @@ impl Hud {
         }
     }
 
+    /// Food and water as two upright gauges beside the line of life, where the health answer tells
+    /// of them (0 to 100).
+    fn needs(&self, p: &Painter, kit: &Kit, screen: Rect) {
+        for (n, of) in ["food", "water"].into_iter().enumerate() {
+            let Some(left) = self.body[of].as_f64() else { continue };
+            let part = (left / 100.0).clamp(0.0, 1.0) as f32;
+            let x = screen.left() + 56.0 + BAR + 20.0 + n as f32 * 38.0;
+            let (foot, tall) = (screen.bottom() - 66.0, 42.0);
+            let colour = if part < 0.2 { BAD } else { BONE };
+            m::line(p, pos2(x, foot - tall), pos2(x, foot), 1.0, m::faded(BONE, 0.8), true);
+            for y in [foot - tall, foot] {
+                m::line(p, pos2(x - 5.0, y), pos2(x + 5.0, y), 1.0, m::faded(BONE, 0.8), true);
+            }
+            if part > 0.0 {
+                m::line(p, pos2(x, foot - tall * part), pos2(x, foot), 5.0, colour, true);
+            }
+            let words = kit.say(&format!("hud.{of}"));
+            m::words(p, pos2(x, foot + 5.0), Align::Center, &words, m::LEAST, colour, Weight::Medium, true);
+        }
+    }
+
     fn dizzy(&self) -> bool {
         list(&self.body["parts"]).iter().any(|b| list(&b["wounds"]).iter().any(|w| w == "dizzy"))
     }
@@ -792,6 +816,27 @@ impl Hud {
         let words = kit.words.with("hud.health", &[("key", key)]);
         m::words(p, at, Align::Min, &words, SMALL, DIM, Weight::Regular, true);
     }
+}
+
+/// What is being made by hand while no page is open: at the foot on the right, with the thing
+/// under the hands and how far the whole wish is.
+fn work(p: &Painter, kit: &Kit, screen: Rect, now: f64) {
+    let Some(first) = kit.making.first() else { return };
+    let long = 170.0;
+    let from = pos2(screen.right() - 56.0 - long, screen.bottom() - 46.0);
+    m::pool(kit, p, from + vec2(long * 0.4, -18.0), vec2(200.0, 70.0), 0.65);
+    bag::struck(kit, p, from - vec2(34.0, 14.0), 40.0, first, now);
+    let name = kit.words.name("recipe", &first.recipe);
+    m::words(p, from - vec2(0.0, 32.0), Align::Min, &name, m::ITEM, BONE, Weight::Fell, true);
+    m::rule(p, from, long, (first.times as usize).clamp(1, 20), 5.0, 0.8, true);
+    let part = (first.done as f32 + bag::run_share(first, now)) / first.times.max(1) as f32;
+    m::chalk(kit, p, from, from + vec2(long * part.min(1.0), 0.0), m::STROKE, 1.0);
+    let words = match &first.waits {
+        Some(bench) => kit.words.with("bag.making.waits", &[("machine", &kit.words.name("machine", bench))]),
+        None => format!("{} / {}", first.done, first.times),
+    };
+    let at = pos2(from.x + long, from.y + 6.0);
+    m::words(p, at, Align::Max, &words, m::LEAST, DIM, Weight::Medium, true);
 }
 
 /// A blow on the head: the edges of the sight go dark, the middle stays clear enough to fight on. Nothing moves here:

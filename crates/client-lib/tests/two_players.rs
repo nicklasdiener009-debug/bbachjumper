@@ -732,7 +732,8 @@ fn a_thing_in_the_bag_lists_what_can_be_done_with_it() {
     g.until("the book", |g| g.sees(0, "Back to the thing"));
     g.click(0, &peg);
     g.run(6);
-    assert!(!g.sees(0, "Make 8") && !g.sees(0, "Made at a"), "the button does not work away from the bench");
+    // This world has the bench rule switched off (`craft_at_bench`), so it is made from here.
+    assert!(g.sees(0, "Make 8"), "made anywhere, as the server has it");
 }
 
 #[test]

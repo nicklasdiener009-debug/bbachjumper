@@ -198,6 +198,11 @@ impl Door for Real<'_> {
         }
         if question["ask"] == "bag" {
             answer["signs"] = signs::in_bag(self.client);
+            for recipe in answer["by_hand"].as_array_mut().into_iter().flatten() {
+                if !recipe["bench"].is_null() {
+                    recipe["near"] = json!(self.client.bench_near(recipe["recipe"].as_str().unwrap_or_default()));
+                }
+            }
         }
         if question["ask"] == "chest" && !answer.is_null() {
             answer["signs"] = entity(question)

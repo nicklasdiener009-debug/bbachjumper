@@ -76,7 +76,7 @@ public:
 	/// Null when this world has none.
 	static AFFMenus* Of(const UWorld* World);
 
-	/// "build_menu", "bag", "stage", "health", "notebook", "map", "planner", "blueprints", "settings", or about an entity
+	/// "build_menu", "bag", "craft", "stage", "health", "notebook", "map", "planner", "blueprints", "settings", or about an entity
 	/// "machine" or "chest" (tanks too).
 	bool Show(const FString& Screen, uint64 About = 0);
 	void Hide();

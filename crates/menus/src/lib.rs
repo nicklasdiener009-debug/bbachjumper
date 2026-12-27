@@ -26,6 +26,7 @@ use screens::{
     chat::Chat,
     clocks::Clocks,
     contract::Contract,
+    craft::Craft,
     deals::Deals,
     fallen::Fallen,
     friends::Friends,
@@ -143,6 +144,8 @@ pub enum Next {
     Open(Screen),
     /// The reason, by its word in `ff-api`.
     Refused(String),
+    /// The screen for making by hand, with this recipe laid out.
+    Craft(String),
     Want(Want),
     /// The player said yes to leaving, see [`screens::leave`].
     Sure(Want),
@@ -177,6 +180,8 @@ pub enum Screen {
     Build,
     Machine(u64),
     Bag,
+    /// Everything that is made by hand.
+    Craft,
     /// A chest or a tank, with the bag beside it.
     Chest(u64),
     Stage,
@@ -226,6 +231,7 @@ impl Screen {
             Self::Build => "Screen.Build",
             Self::Machine(_) => "Screen.Machine",
             Self::Bag => "Screen.Bag",
+            Self::Craft => "Screen.Craft",
             Self::Chest(_) => "Screen.Chest",
             Self::Stage => "Screen.Stage",
             Self::Contract => "Screen.Contract",
@@ -261,6 +267,7 @@ impl Screen {
             "build_menu" => Some(Self::Build),
             "machine" => Some(Self::Machine(about)),
             "bag" => Some(Self::Bag),
+            "craft" => Some(Self::Craft),
             "stage" => Some(Self::Stage),
             "contract" => Some(Self::Contract),
             "deals" => Some(Self::Deals),
@@ -342,6 +349,7 @@ pub struct Menus {
     build: Build,
     machine: Machine,
     bag: Bag,
+    craft: Craft,
     stage: Stage,
     /// How the season's contest stands, as last heard; null while none runs.
     contest: Value,
@@ -439,6 +447,7 @@ impl Menus {
             build: Build::default(),
             machine: Machine::default(),
             bag: Bag::default(),
+            craft: Craft::default(),
             stage: Stage::default(),
             contest: Value::Null,
             contract: Contract::default(),
@@ -523,6 +532,7 @@ impl Menus {
             Screen::RaidReport => self.report = Report::default(),
             Screen::WallStore(entity) => self.wall_store = WallStore::about(entity),
             Screen::Bag => self.bag.turn_to(None),
+            Screen::Craft => self.craft.opened(),
             Screen::Chest(entity) => self.bag.turn_to(Some(entity)),
         }
     }
@@ -634,11 +644,25 @@ impl Menus {
         }
     }
 
+    /// How long a run of what is under work takes, and whether it waits for its bench.
+    fn watch_the_work(&mut self, door: &dyn Door) {
+        let Some(first) = self.kit.making.first_mut() else { return };
+        let bag = door.ask(&json!({"ask": "bag"}));
+        let Some(r) = kit::list(&bag["by_hand"]).iter().find(|r| r["recipe"] == first.recipe.as_str()) else { return };
+        first.seconds = kit::num(&r["seconds"]);
+        first.waits = r["bench"].as_str().filter(|_| !kit::yes(&r["near"])).map(str::to_owned);
+        // After a wait the run is counted anew.
+        if first.waits.is_some() {
+            first.since = None;
+        }
+    }
+
     /// One run of what is made by hand is done: a bench or a machine tells of nothing else.
     fn made(&mut self, item: &str) {
         let words = &self.kit.words;
         let Some(n) = self.kit.making.iter().position(|m| words.product_of(&m.recipe) == item) else { return };
         self.kit.making[n].done += 1;
+        self.kit.making[n].since = None;
         if self.kit.making[n].done >= self.kit.making[n].times {
             self.kit.making.remove(n);
         }
@@ -651,6 +675,9 @@ impl Menus {
                 recipe: wish["recipe"].as_str().unwrap_or_default().to_owned(),
                 times: wish["times"].as_u64().unwrap_or(1),
                 done: 0,
+                seconds: 1.0,
+                since: None,
+                waits: None,
             }),
             Some("stop_crafting") => self.kit.making.clear(),
             _ => {}
@@ -881,6 +908,9 @@ impl Menus {
         let pixels = (size[0] as f32 / 1280.0).min(size[1] as f32 / 720.0).max(0.5) * self.scale;
         self.now = now;
         self.counter.picture(now);
+        if let Some(first) = self.kit.making.first_mut().filter(|m| m.waits.is_none()) {
+            first.since.get_or_insert(now);
+        }
         if std::mem::take(&mut self.eating) {
             self.eat(door);
         }
@@ -969,6 +999,7 @@ impl Menus {
             Some(Screen::Build) => self.build.refresh(door),
             Some(Screen::Machine(_)) => self.machine.refresh(door),
             Some(Screen::Bag | Screen::Chest(_)) => self.bag.refresh(door),
+            Some(Screen::Craft) => self.craft.refresh(door),
             Some(Screen::Stage) => self.stage.refresh(door),
             Some(Screen::Contract) => self.contract.refresh(door),
             Some(Screen::Deals) => self.deals.refresh(door),
@@ -997,6 +1028,7 @@ impl Menus {
             Some(Screen::Pages) => {}
             None => self.hud.refresh(door, &self.planner.followed, self.now),
         }
+        self.watch_the_work(door);
     }
 
     fn show(&mut self, ui: &mut Ui) -> Next {
@@ -1025,6 +1057,7 @@ impl Menus {
             Some(Screen::Machine(_)) => self.machine.show(ui, &self.kit, &self.record),
             Some(Screen::Bag | Screen::Chest(_)) => self.bag.show(ui, &self.kit),
             Some(Screen::Stage) => self.stage.show(ui, &self.kit, &self.contest),
+            Some(Screen::Craft) => self.craft.show(ui, &self.kit),
             Some(Screen::Contract) => self.contract.show(ui, &self.kit),
             Some(Screen::Deals) => self.deals.show(ui, &self.kit),
             Some(Screen::Team) => self.team.show(ui, &self.kit),
@@ -1187,6 +1220,11 @@ impl Menus {
                 self.ask(door);
             }
             Next::Refused(why) => self.refuse(&why),
+            Next::Craft(recipe) => {
+                self.open(Screen::Craft);
+                self.craft.crafting.choose(&recipe);
+                self.ask(door);
+            }
             Next::Say(key) => self.notice = (self.kit.say(key), self.now + NOTICE),
             Next::Then(wish, words) => match door.send(&wish)["refused"].as_str() {
                 Some(why) => {
