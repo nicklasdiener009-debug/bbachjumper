@@ -241,7 +241,6 @@ private:
 	FVector EyesNow = FVector::ZeroVector, WayNow = FVector::ForwardVector;
 	bool bWatches = false;
 	TPair<FString, FString> WatchedHeld;
-	FTransform WatchedPlace;
 	FVector WatchedFrom = FVector::ZeroVector, WatchedWay = FVector::ForwardVector;
 	/// When a click was last refused, and which way the red sketch shakes then.
 	double ShookAt = -1.0;
