@@ -286,3 +286,9 @@ fn the_belt_pieces_stand_to_be_filmed() {
     let mut client = game();
     ff_game::prepare(&mut client, include_str!("../../../unreal/Data/belt_pieces.json")).unwrap();
 }
+
+#[test]
+fn the_new_models_stand_to_be_filmed() {
+    let mut client = game();
+    ff_game::prepare(&mut client, include_str!("../../../unreal/Data/new_nine.json")).unwrap();
+}
