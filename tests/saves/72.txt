@@ -1,0 +1,96 @@
+step 9171
+state hash 28315049e217d5f647cc2b72ef415d7d
+sections core 1, names 1, players 1, progress 1, building 1, site 1, animals 3, carts 3, raids 3, fights 1, finds 1, marks 1, blueprints 1, wild 2, calls 1, reports 1, skills 1, hidden 1, signs 1, seasons 1, needs 1, people 1
+
+# True with every content
+epoch 1
+team 0: stage settlement
+team 0: has choice_of_tools
+team 0: has faster_belts
+team 0: has field_dressings
+team 0: has find_bloomery_iron
+team 0: has fire_and_iron
+team 0: has first_camp
+team 0: has first_mine
+team 0: has first_tools
+team 0: has flax_and_copper
+team 0: has great_foundations
+team 0: has into_the_saddle
+team 0: has joinery
+team 0: has moving_goods
+team 0: has splitting_and_joining
+team 0: has stone_and_lime
+team 0: has strong_frames
+team 0: has the_first_field
+team 0: has water_wheels
+team 0: has weaving
+team 1: stage settlement
+team 1: has first_camp
+player 1: Ada of team 0, at -128000 4990 0
+player 1: here true, put away false
+player 1: 145 commands done, 128 answers
+player 2: Eve of team 1, at 11997 875 -914
+player 2: here true, put away false
+player 2: 2 commands done, 2 answers
+goods: nail 30
+goods: plank 100
+building 1: at -132000 4990 0, turn 0
+building 2: at -128000 4990 -4500, turn 0
+building 3: at -128000 4990 4500, turn 0
+buildings: 1 chest
+buildings: 1 clockwork_guard
+buildings: 1 plank_floor
+cellar under 1: nail 30
+wound up: 3
+signs in Bag { player: PlayerId(2) }: plank 20 of team 0
+raid hour ahead: Some((500000, 1919))
+team 0: bound true, raided true
+team 1: bound true, raided true
+raid 9223372069622775808: team 0 raids team 1 as raid 9223372069622775809
+raid 9223372069622775810: team 1 raids team 0 as raid 9223372069622775811
+player 1: seen at tick 3040
+player 2: seen at tick 3040
+team 0: played 3040 ticks
+team 1: played 3040 ticks
+team 0: played today
+team 1: played today
+fights: clock since step 0
+
+# True with the content of that day
+team 0: 0 coins
+team 0: its stage still needs foundation_course 90, braced_frame 180
+team 0: can still buy today nothing
+team 1: 0 coins
+team 1: its stage still needs foundation_course 90, braced_frame 180
+team 1: can still buy today nothing
+player 1: carries nothing
+player 2: carries plank 20
+in work by hand: nothing
+building 1: plank_floor of team 0 on site 0
+building 2: chest of team 0 on site 0, on true, recipe None, speed 100, tier 0, part missing false, power 100, with plank 80
+building 3: clockwork_guard of team 0 on site 0, on true, recipe None, speed 100, tier 0, part missing false, power 100, with nothing
+belt_roller: made by hand 60, delivered 60
+braced_frame: made by hand 140, delivered 140
+brick: made by hand 660, delivered 660
+bronze_bar: made by hand 4, spent 4
+cog_wheel: made by hand 110, delivered 110
+copper_bar: made by hand 60, delivered 60
+cut_stone: made by hand 180, delivered 180
+fodder: made by hand 60, delivered 60
+gear_shaft: made by hand 80, delivered 80
+guard_body: made by hand 1, spent 1
+iron_bar: made by hand 40, delivered 40
+iron_strap: made by hand 430, delivered 430
+linen_cloth: made by hand 160, delivered 160
+linen_thread: made by hand 210, delivered 210
+mortar: made by hand 300, delivered 300
+nail: made by hand 720, delivered 690
+peg: made by hand 54, spent 54
+plank: made by hand 794, spent 54, delivered 640
+pulley: made by hand 60, delivered 60
+rope: made by hand 124, delivered 124
+timber_beam: made by hand 80, delivered 80
+timber_frame: made by hand 130, delivered 130
+wet_brick: made by hand 100, delivered 100
+winding_key: made by hand 1, spent 1
+plank: put in 100, taken out 20

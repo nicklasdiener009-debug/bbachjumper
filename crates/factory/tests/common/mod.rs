@@ -486,6 +486,14 @@ impl<'a> Maker<'a> {
     }
 
     /// Mostly names what has a way to this sorter.
+    /// Any guild with any master works, or none.
+    fn any_craft(&mut self) -> Option<Craft> {
+        let guild = *Guild::ALL.get(self.rng.below(Guild::ALL.len() as u64 + 1) as usize)?;
+        let ranks = self.rng.below(6) as u8;
+        let marks = (1..=ranks).try_fold(Marks::default(), |m, rank| m.with(rank, self.rng.below(3) as u8 + 1))?;
+        Some(Craft { guild, marks })
+    }
+
     fn set_filter(&mut self, entity: EntityId, most_items: u32) -> Option<SiteChange> {
         let carries = self.nodes.iter().find(|n| n.0 == entity)?.2.clone();
         // A splitter takes only shares, or anything again.
@@ -535,8 +543,22 @@ impl<'a> Maker<'a> {
             return self.add_pipe(f);
         }
         if self.rng.below(25) == 0 {
-            let at = self.rng.below(Guild::ALL.len() as u64 + 1) as usize;
-            return Some(SiteChange::Craft { entity, guild: Guild::ALL.get(at).copied() });
+            let maker = PlayerId(self.rng.below(2) as u32 + 1);
+            let Some(craft) = self.any_craft() else {
+                return Some(SiteChange::Craft { entity, craft: None, maker: None });
+            };
+            return Some(SiteChange::Craft { entity, craft: Some(craft), maker: Some(maker) });
+        }
+        if self.rng.below(40) == 0 {
+            let maker = PlayerId(self.rng.below(2) as u32 + 1);
+            return Some(SiteChange::Learnt { maker, craft: self.any_craft()? });
+        }
+        if self.rng.below(20) == 0 {
+            let mut lines = Lines::default();
+            for _ in 0..self.rng.below(4) {
+                lines = lines.with(self.rng.below(7) as usize, self.rng.below(6) as u8)?;
+            }
+            return Some(SiteChange::Refine { entity, lines });
         }
         if self.rng.below(25) == 0 {
             let (speed, force) = (self.rng.below(3) as u8 * 15, self.rng.below(3) as u8 * 10);

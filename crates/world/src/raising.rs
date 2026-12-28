@@ -164,7 +164,7 @@ impl World {
         }
         let help = heavy.then(|| self.help_at(who, &kind, pos, turn));
         if help.is_some() {
-            needed = self.number("raise_heaves", 0);
+            needed = (self.number("raise_heaves", 0) * 100).div_ceil(self.knack(who.id).lift_pct.max(1).into()).max(1);
         }
         let blows = done.saturating_add(help.map_or(1, |(_, counts)| counts.min(255) as u8));
         if u64::from(blows) >= needed {

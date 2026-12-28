@@ -42,7 +42,7 @@ impl Run {
         let c = Arc::new(c);
         let map = Arc::new(Map::from_pack(&c, &super::pack("FF_MAP")).unwrap());
         let mut game = Game::new(c.clone(), map.clone(), 7).unwrap();
-        for name in ["Ada", "Bob"].into_iter().take(size) {
+        for name in ["Ada", "Bob", "Cara", "Dan"].into_iter().take(size) {
             game.carry_out(&Entry::Join { name: name.into(), team: TEAM, token: [0; 32], run: 1, code: None }).unwrap();
         }
         let player = game.person("Ada").unwrap().player;
@@ -467,6 +467,11 @@ fn solo() {
 #[ignore = "needs FF_MAP from world/build_map.py"]
 fn pair() {
     Run::new(2).play();
+}
+#[test]
+#[ignore = "needs FF_MAP from world/build_map.py"]
+fn four() {
+    Run::new(4).play();
 }
 
 // Check the planned stage and position even without a generated land pack.

@@ -11,7 +11,7 @@ def rows(name):
 def parts(t):
     out = []
     for p in filter(None, (x.strip() for x in t.split(","))):
-        a, i = p.split(); liquid = i[0] == "~"
+        a, i = p.split() if " " in p else ("1", p); liquid = i[0] == "~"
         out.append({"item": i.lstrip("~"), "amount": int(a) * (10 if liquid else 1)})
     return out
 def sid(name): return re.sub(r"[^a-z0-9]+", "_", name.lower().replace("'", "")).strip("_")
@@ -40,7 +40,12 @@ HARD = {i: ("pick", 1) for i in "iron_ore copper_ore limestone".split()} | {i: (
 HARD |= {i: ("axe", 1) for i in ("oak_log", *WOODS)}
 LOOSE = {"axe": "stick", "pick": "loose_stone"}
 # The best one in the bag is used by itself: kind, level, and how fast it is.
-TOOLS = {"stone_axe": ("axe", 1, 60), "iron_axe": ("axe", 2, 100), "steel_axe": ("axe", 3, 160), "stone_pick": ("pick", 1, 60), "iron_pick": ("pick", 2, 100), "steel_pick": ("pick", 3, 160), "felling_hatchet": ("axe", 2, 125), "miners_pick": ("pick", 2, 125)}
+TOOLS = {"stone_axe": ("axe", 1, 60), "iron_axe": ("axe", 2, 100), "steel_axe": ("axe", 3, 160), "stone_pick": ("pick", 1, 60), "iron_pick": ("pick", 2, 100), "steel_pick": ("pick", 3, 160), "felling_hatchet": ("axe", 2, 125), "miners_pick": ("pick", 2, 125),
+    "hazel_rod": ("rod", 1, 60), "copper_rod": ("rod", 2, 100), "silver_rod": ("rod", 3, 150), "star_rod": ("rod", 4, 220)}
+# From so many metres off somebody who walks by sees what stands in the open. What lies in the ground: 35.
+SEEN = {"grove": 90, "field": 90, "pasture": 90, "spring": 70, "seep": 50}
+# How often a lode deep down is of this, against the others.
+LODES = {"iron_ore": 10, "copper_ore": 10, "coal": 8, "tin_ore": 6, "lead_ore": 6, "brimstone": 4, "gold_ore": 4, "calamine": 3, "cinnabar": 3, "rough_garnet": 2, "amber": 2, "sky_iron": 2, "rock_salt": 2}
 for r in RAW.split(";"):
     head, st, cat, place = r.split(","); i, name = head.split(" ", 1); st = int(st)
     e = {"id": i, "name": name, "form": "liquid" if cat == "liquid" else "solid", "stage": SID[st-1], "category": cat, "raw": True, "value": 1}
@@ -49,6 +54,8 @@ for r in RAW.split(";"):
     items[i] = e
     resources.append({"id": f"{i}_{place}", "name": f"{name} {place.title()}", "item": i, "basic": st <= 2, "purity_pct": [50, 100, 200]})
     if i in FELLED: resources[-1]["falls_after"] = FELLED[i]
+    if place in SEEN: resources[-1]["seen_m"] = SEEN[place]
+    if i in LODES: resources[-1]["lode"] = LODES[i]
 GROUP = {p: [r["id"] for r in resources if r["id"].endswith("_"+p)] for p in ("vein","grove","field","spring","pasture","seep")}
 
 # id: name, stage, kind, size cm, watts, solid in, liquid in, solid out, liquid out, build cost, extra
@@ -174,10 +181,10 @@ recipes = []
 def recipe(i, name, st, mach, t, ins, outs, **k):
     e = {"id":i,"name":name,"stage":SID[st-1],"machines":mach,"inputs":ins,"outputs":[dict(o, **({"by_product":True} if n else {})) for n,o in enumerate(outs)],"duration_ms":t*1000}
     e.update(k); recipes.append(e)
-HAND = "stick loose_stone stone_axe stone_pick iron_axe iron_pick steel_axe steel_pick seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre linen_thread rope copper_bar charcoal wet_brick cut_stone linen_cloth cog_wheel linen_bandage splint".split()
+HAND = "hazel_rod copper_rod stick loose_stone stone_axe stone_pick iron_axe iron_pick steel_axe steel_pick seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre linen_thread rope copper_bar charcoal wet_brick cut_stone linen_cloth cog_wheel linen_bandage splint".split()
 # Basics are made anywhere; these by hand only near their bench.
 AT = {i: "shaping_bench" for i in "iron_axe iron_pick peg nail iron_strap linen_thread rope linen_cloth linen_bandage".split()}
-AT.update(cog_wheel="joiner_bench", splint="joiner_bench", steel_axe="joiner_bench", steel_pick="joiner_bench")
+AT.update(hazel_rod="joiner_bench", copper_rod="joiner_bench", cog_wheel="joiner_bench", splint="joiner_bench", steel_axe="joiner_bench", steel_pick="joiner_bench")
 GEAR = ("padded_", "riveted_", "plate_helm", "plate_breast", "plate_legs", "fine_longsword", "fine_axe", "fine_mace", "fine_dagger", "fine_bow", "fine_shield", "repeating_crossbow", "spring_gauntlet", "sprint_greaves", "gale_staff", "frost_staff", "ember_staff", "felling_hatchet", "miners_pick", "field_sickle", "arm_")
 # What the weathering yard makes comes out right only in one country, or only high up.
 RIPENS = {"bog_oak": {"region": "tar_marsh"}, "hone_stone": {"region": "iron_hills"}, "fullers_earth": {"region": "stonevale"},
@@ -383,11 +390,12 @@ for i,(nm,k,st,sz,h,c,u,n) in STRUCT.items():
 LESSON={c[0]:c[1] for _,c,_ in rows("lessons.txt")}
 unlocks=[]; order={}; seen=set(); prev=None
 for sec,c,n in rows("charters.txt"):
-    name,cost,rs,ms,ts=(c+[""]*5)[:5]; built=[x.strip() for x in ms.split(",") if x.strip() in STRUCT]; ms=",".join(x for x in ms.split(",") if x.strip() not in STRUCT); sp=lambda t:[x.strip() for x in t.split(",") if x.strip()]
+    name,cost,rs,ms,ts,like=(c+[""]*6)[:6]; built=[x.strip() for x in ms.split(",") if x.strip() in STRUCT]; ms=",".join(x for x in ms.split(",") if x.strip() not in STRUCT); sp=lambda t:[x.strip() for x in t.split(",") if x.strip()]
     st=1 if sec=="start" else int(sec.split()[1]); rl=[]
     for r in sp(rs): rl += ["fill_"+r[8:],"empty_"+r[8:]] if r.startswith("barrels:") else [r]
     u={"id":sid(name),"name":name,"stage":SID[st-1],"how":"start" if sec=="start" else "milestone","gives":{k:v for k,v in (("recipes",rl),("machines",sp(ms)),("transports",sp(ts)),("structures",built)) if v}}
     if sec!="start": order[st]=order.get(st,0)+1; u["order"]=order[st]; u["cost"]=scaled(parts(cost),SCALE["unlocks"][st-1])
+    if like: u["like"]=like
     if name in LESSON: u["note"]=LESSON[name]
     prev=u["id"]; unlocks.append(u)
 for u in unlocks:
@@ -553,11 +561,43 @@ for f in sorted((H/"gear").glob("*.json")):
 # what heals wounds
 TR=json.loads((H/"treatments.json").read_text())["treatments"]
 if sorted(t["id"] for t in TR)!=sorted(TREAT): raise SystemExit("treatments.json and TREAT differ")
-# what each guild gives, and what changing to it costs
+# what each guild gives, what its master works give and are made of, and what changing to it costs
+TOUCH={"speed":"speed_pct","power":"power_pct","force":"force_pct","fuel":"fuel_pct","waste":"waste_pct","room":"room_pct","noise":"noise_pct","pull":"pull_pct","free":"free_every","extra":"extra_every"}
+def gives(text):
+    """The words of guild_works.txt as fields of format 1."""
+    e,touches={},[]
+    for group in text.split(";"):
+        t={}; touches.append(t)
+        for one in (x.strip() for x in group.split(",")):
+            while True:
+                first,_,rest=one.partition(" ")
+                if first[0]=="@": t["machines"]=first[1:].split("+")
+                elif first=="each": t["each"],_,rest=rest.partition(" ")
+                elif first=="bare": t["each"]="bare"
+                else: break
+                one=rest
+            if first=="can": e["ability"]=rest
+            elif first=="make": e["by_hand"]=rest.split()
+            elif first.startswith("me."): e[first[3:]+"_pct"]=int(rest)
+            elif first in ("carry","gap"): e[{"carry":"carry_pct","gap":"belt_gap_pct"}[first]]=int(rest)
+            elif first in TOUCH: t[TOUCH[first]]=int(rest)
+            else: raise SystemExit(f"guild_works.txt: {first!r} in {text!r} is unknown")
+    if any(touches): e["touches"]=[t for t in touches if t]
+    return e
+WORKS={}
+for line in (H/"guild_works.txt").read_text().splitlines():
+    if line.startswith("["): own=WORKS.setdefault(line.strip("[]").split()[0],[]); continue
+    if not line.strip() or line[0]=="#": continue
+    i,name,like,cost,what=(x.strip() for x in line.split("|"))
+    if like not in items: raise SystemExit(f"guild_works.txt: {i} looks like {like!r}, which is no item")
+    own.append({"id":i,"name":name,"like":like,"price":parts(cost),**gives(what)})
 guilds=[]
-for g in json.loads((H/"guilds.json").read_text())["guilds"]:
+GU=json.loads((H/"guilds.json").read_text()); balance+=GU["balance"]
+for g in GU["guilds"]:
     g["change_cost"]=parts(g["change_cost"])
-    guilds.append(g)
+    guilds.append({**{k:v for k,v in g.items() if k!="gives"},**gives(g["gives"]),"works":WORKS[g["id"]]})
+# the lines in which machines are refined
+refining=[{k:parts(v) if k.startswith("stage_") else v for k,v in e.items()} for e in json.loads((H/"refining.json").read_text())["refining"]]
 
 if OUT.exists(): shutil.rmtree(OUT)
 def put(kind,name,lst):
@@ -578,7 +618,7 @@ for n,(i,nm,col,dealt,taken) in enumerate((("worn","Worn","#8a8a86",100,100),("f
               {"id":f"weapon_taken_pct_{i}","value":taken,"unit":"percent","min":60,"max":100,"note":"Damage that its owner takes."}]
 for one in ("animals","expeditions","factory","fights","orders","players","raids"): put("balance",one,json.loads((H/f"{one}.json").read_text()))
 WF=json.loads((H/"world_finds.json").read_text()); finds=WF["finds"]; calls=WF["calls"]; balance+=WF["balance"]
-for k,l in (("resources",resources),("regions",regions),("stages",stages),("clocks",clocks),("finds",finds),("calls",calls),("rarities",rarities),("guilds",guilds),("trades",TF["trades"]),("fare",TF["fare"]),("skills",SK["skills"]),("treatments",TR),("balance",balance)): put(k,"all" if k!="balance" else "content",l)
+for k,l in (("resources",resources),("regions",regions),("stages",stages),("clocks",clocks),("finds",finds),("calls",calls),("rarities",rarities),("guilds",guilds),("refining",refining),("trades",TF["trades"]),("fare",TF["fare"]),("skills",SK["skills"]),("treatments",TR),("balance",balance)): put(k,"all" if k!="balance" else "content",l)
 for k,files in gear_files.items():
     for name,l in files.items(): put(k,name,l)
 print({k:len(v) for k,v in dict(items=items,recipes=recipes,machines=machines,transports=T,unlocks=unlocks).items()})

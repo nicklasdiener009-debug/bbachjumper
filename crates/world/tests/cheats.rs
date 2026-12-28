@@ -283,11 +283,12 @@ fn belongings(w: &World, team: TeamId) -> String {
     let mut add = |what: &dyn std::fmt::Debug| all += &format!("{what:?}\n");
     for (id, p) in w.players().all().filter(|(_, p)| p.team == team) {
         add(&(id, p.pos, p.bag.slots(), w.look(id)));
-        add(&(w.folk(id), w.guild_of(id), w.pieces(id), w.fights().gear(id)));
+        add(&(w.folk(id), w.calling(id), w.pieces(id), w.fights().gear(id)));
     }
     for (id, b) in w.building().all().filter(|(_, b)| b.team == team) {
         let view = w.factory().view(c, id).map(|v| (v.tier, v.part_missing, v.recipe, v.on, v.rank, v.inside));
         add(&(id, b.site, &b.shape, w.building().shut(id), view, w.factory().parts(id)));
+        add(&(w.factory().craft(id), w.factory().lines(id)));
     }
     for (id, m) in w.animals().all().filter(|(_, m)| m.team == team) {
         add(&(id, m.pos, m.rider, &m.luggage, m.health));
@@ -458,7 +459,27 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         90 => C::TurnHour { storm: yes },
         91 => C::DrinkWater {},
         _ => match small {
-            0 => C::AcceptOrder { market: entity, item },
+            0 if yes => C::AcceptOrder { market: entity, item },
+            0 => match rng.below(6) {
+                5 => {
+                    let (unlock, stage) = (UnlockId(any(rng, c.unlocks.len())), StageId(any(rng, c.stages.len())));
+                    let at = if rng.below(2) == 0 { Aim::Unlock { unlock } } else { Aim::Delivery { stage } };
+                    C::Aim { at: (rng.below(4) > 0).then_some(at) }
+                }
+                0 => {
+                    let lines =
+                        [(0, small), (4, 1)].into_iter().filter_map(|(l, n)| Lines::default().with(l, n)).next_back();
+                    C::Refine { machine: entity, lines: lines.unwrap_or_default() }
+                }
+                1 => C::Guild { act: GuildAct::Side { guild: pick(rng, &guilds) } },
+                2 => C::Guild { act: GuildAct::LendHand { machine: entity } },
+                3 if yes => C::Ground { act: GroundAct::Listen {} },
+                3 => C::Ground { act: GroundAct::Seek { ore: (small > 0).then_some(item) } },
+                _ => {
+                    let guild = w.guild_of(player).or_else(|| pick(rng, &guilds)).unwrap();
+                    C::Guild { act: GuildAct::Work { guild, rank: small, pick: 1 + rng.below(3) as u8 } }
+                }
+            },
             1 => C::DeliverOrder { market: entity, item, amount },
             2 => C::AskVillage { store: entity, item: yes.then_some(item) },
             3 if rng.below(4) == 0 => C::Draw {},

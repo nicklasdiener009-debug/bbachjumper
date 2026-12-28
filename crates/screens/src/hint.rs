@@ -10,6 +10,8 @@ use std::collections::BTreeSet;
 const DEEP: usize = 6;
 /// Metres within which a machine covers a place.
 const TAKEN_M: f64 = 4.0;
+/// So near the place that people speak of there is nothing more to point at.
+const THERE_M: f64 = 40.0;
 
 impl Screens {
     /// The next step towards a condition that isn't met yet.
@@ -125,11 +127,17 @@ impl Screens {
             let mut stand = self.game.machines.iter().filter_map(|m| m.at).chain(self.game.stores_at.iter().copied());
             !stand.any(|at| (at[0] - o.x).hypot(at[1] - o.z) < TAKEN_M)
         };
-        let away = |o: &Ore| (o.x - me.x).hypot(o.z - me.z);
-        let ore = self.game.land.ore.iter().filter(|o| o.item == item).filter(free);
-        if let Some(o) = ore.min_by(|a, b| away(a).total_cmp(&away(b))) {
-            let from_north = (o.x - me.x).atan2(o.z - me.z) / std::f64::consts::TAU;
-            hint["m"] = json!(away(o).round());
+        let ground = &self.game.ground;
+        let away = |at: &(f64, f64)| (at.0 - me.x).hypot(at.1 - me.z);
+        let nearest = |all: Vec<(f64, f64)>| all.into_iter().min_by(|a, b| away(a).total_cmp(&away(b)));
+        // What lies deep is for later than any lesson.
+        let near = ground.ore.iter().filter(|o| o.item == item && !o.deep);
+        let found = nearest(near.filter(free).map(|o| (o.x, o.z)).collect());
+        // Not found yet: to where people say that it is dug. Once there, one has to look for it.
+        let said = || nearest(ground.said.iter().filter(|s| s.item == item).map(|s| (s.x, s.z)).collect());
+        if let Some(at) = found.or_else(|| said().filter(|at| away(at) > THERE_M)) {
+            let from_north = (at.0 - me.x).atan2(at.1 - me.z) / std::f64::consts::TAU;
+            hint["m"] = json!(away(&at).round());
             hint["bearing"] = json!((from_north - me.turn).rem_euclid(1.0));
         }
         hint
@@ -306,7 +314,7 @@ mod tests {
         // Looking east, at 10 m east and 30 m north of the middle.
         let game: Game = serde_json::from_value(json!({"stage": "settlement", "unlocked": ["first_camp"],
             "around": {"me": {"x": 10.0, "z": 30.0, "turn": 0.25}},
-            "land": {"ore": [{"item": "oak_log", "purity": 100, "x": 10.0, "z": 70.0}, {"item": "oak_log", "purity": 100, "x": 10.0, "z": 500.0},
+            "ground": {"ore": [{"item": "oak_log", "purity": 100, "x": 10.0, "z": 70.0}, {"item": "oak_log", "purity": 100, "x": 10.0, "z": 500.0},
                 {"item": "iron_ore", "purity": 100, "x": 13.0, "z": 30.0}]}}))
         .unwrap();
         let s = Screens::new(Catalogue::load(&content, "en").unwrap(), game);
@@ -329,7 +337,7 @@ mod tests {
             .collect();
         let game: Game = serde_json::from_value(json!({"stage": "settlement", "bag": bag,
             "unlocked": ["first_camp", "first_tools", "the_first_field"],
-            "land": {"ore": [{"item": "flax", "purity": 100, "x": 5.0, "z": 0.0}, {"item": "barley", "purity": 100, "x": 0.0, "z": -60.0}]}}))
+            "ground": {"ore": [{"item": "flax", "purity": 100, "x": 5.0, "z": 0.0}, {"item": "barley", "purity": 100, "x": 0.0, "z": -60.0}]}}))
         .unwrap();
         let s = Screens::new(all, game);
         let farm =

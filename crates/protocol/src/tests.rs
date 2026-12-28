@@ -207,6 +207,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
                         drink: None,
                         skills: vec![1, 12],
                         ranks: vec![(1, 4)],
+                        grown: vec![(12, 25)],
                     }],
                     stage: StageId(2),
                     finished: false,
@@ -242,20 +243,22 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
                     crests: vec![(TeamId(2), 9)],
                     great_clock: 3,
                     great_shares: vec![TeamShare { team: TeamId(2), pct: 60, built: 3 }],
-                    guilds: vec![(PlayerId(4), Guild::Carters {})],
+                    guilds: vec![(PlayerId(4), Calling { main: Some(Guild::Carters {}), ..Calling::default() })],
+                    members: 2,
                     village: VillageNews {
                         goods: vec![VillageGood { item: ItemId(8), store: EntityId(6) }],
                         most: 5,
                         next_in: 9,
                         rest: vec![7],
                     },
+                    aim: Some(Aim::Unlock { unlock: UnlockId(6) }),
                 },
             },
             Reliable,
             vec![
                 14, 2, 0, 172, 2, 1, 4, 200, 1, 5, 1, 6, 1, 7, 8, 1, 9, 10, 11, 5, 6, 1, 7, 110, 8, 1, 3, 2, 2, 5, 0,
                 3, 200, 1, 1, 1, 4, 2, 1, 0, 1, 0, 0, 1, 2, 1, 1, 1, 4, 5, 1, 6, 1, 2, 9, 3, 1, 2, 60, 3, 1, 4, 1, 1,
-                1, 5, 30, 0, 2, 1, 12, 1, 1, 4, 1, 4, 4, 1, 8, 6, 5, 9, 1, 7,
+                1, 5, 30, 0, 2, 1, 12, 1, 1, 4, 1, 12, 25, 1, 4, 1, 4, 0, 0, 0, 2, 1, 8, 6, 5, 9, 1, 7, 1, 1, 6,
             ],
         ),
         (Doors { list: vec![(EntityId(200), true), (EntityId(3), false)] }, Reliable, vec![15, 2, 200, 1, 1, 3, 0]),
@@ -527,6 +530,25 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             Reliable,
             vec![66, 1, 7, 1, 3, 172, 2, 1, 8],
         ),
+        (
+            GroundSeen {
+                veins: vec![(DepositId(300), true)],
+                lodes: vec![crate::LodeSeen {
+                    place: 2,
+                    pos: Pos::new(1, -1, 2),
+                    resource: ff_content::ResourceId(3),
+                    purity_pct: 300,
+                    site: SiteId(4),
+                }],
+                heard: vec![crate::HeardSeen {
+                    reading: Reading { ore: None, x: 1, z: -1, near_mm: 0, far_mm: 300, quarter: 0, deep: false },
+                    voice: 0,
+                }],
+            },
+            Reliable,
+            vec![79, 1, 172, 2, 1, 1, 2, 2, 1, 4, 3, 172, 2, 4, 1, 0, 2, 1, 0, 172, 2, 0, 0, 0],
+        ),
+        (Rod { seeks: Some(ItemId(3)), until: Some(300) }, Reliable, vec![80, 1, 3, 1, 172, 2]),
         (
             Signs {
                 seen: vec![SignSeen {

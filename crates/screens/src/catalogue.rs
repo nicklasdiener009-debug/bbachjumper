@@ -254,6 +254,16 @@ pub struct Knack {
     pub gather_pct: f64,
     pub fare_pct: f64,
     pub game_pct: f64,
+    pub drive_pct: f64,
+    pub stay_pct: f64,
+    pub brew_pct: f64,
+    pub trap_pct: f64,
+    pub keep_pct: f64,
+    pub refine_pct: f64,
+    pub reach_pct: f64,
+    pub sharp_pct: f64,
+    pub find_pct: f64,
+    pub lift_pct: f64,
 }
 
 impl Knack {
@@ -272,6 +282,16 @@ impl Knack {
             ("gather", self.gather_pct),
             ("fare", self.fare_pct),
             ("game", self.game_pct),
+            ("drive", self.drive_pct),
+            ("stay", self.stay_pct),
+            ("brew", self.brew_pct),
+            ("trap", self.trap_pct),
+            ("keep", self.keep_pct),
+            ("refine", self.refine_pct),
+            ("reach", self.reach_pct),
+            ("sharp", self.sharp_pct),
+            ("find", self.find_pct),
+            ("lift", self.lift_pct),
         ];
         all.into_iter().filter(|(_, pct)| *pct > 0.0 && *pct != 100.0).map(|(k, pct)| (k, pct - 100.0)).collect()
     }
@@ -280,38 +300,148 @@ impl Knack {
 /// The branches of skills, in the order in which the game tells of them.
 pub const BRANCHES: [&str; 6] = ["fighting", "farming", "building", "defending", "exploring", "tinkering"];
 
-/// Something a player learns by doing, and the skill that comes before it.
+/// Something a player learns by doing.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Skill {
     pub number: u32,
     pub branch: String,
+    /// The second branch of a crossing, or empty.
+    pub with: String,
     pub stage: String,
-    pub needs: String,
-    /// Something new to do, and what such hands can make.
+    pub ring: u8,
+    pub rank: u8,
+    needs: String,
+    /// What comes before it: one of each of these lists.
+    #[serde(rename = "one_of")]
+    pub before: Vec<Vec<String>>,
+    /// The other one of a choice, or empty.
+    pub not_with: String,
+    /// The item or machine whose picture it has.
+    pub like: String,
+    /// Something new to do, and what such hands can make, also with each grade.
     pub ability: String,
     pub by_hand: Vec<String>,
+    pub later: Vec<Vec<String>>,
+    /// What every grade adds to a percentage, and the balance numbers that are different for such a player: by how many
+    /// percent at once and with every grade.
+    pub grows: BTreeMap<String, f64>,
+    pub tunes: BTreeMap<String, (f64, f64)>,
     #[serde(flatten)]
     pub knack: Knack,
 }
+
+/// What something makes of a machine, in percent of the same machine without it; as `Touch` in `ff-content`.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Touch {
+    /// Only these machines of the craft. None: all of them.
+    pub machines: Vec<String>,
+    /// How often it counts: `tier`, `part`, `point` or `bare`; empty for once.
+    pub each: String,
+    pub speed_pct: f64,
+    pub power_pct: f64,
+    pub force_pct: f64,
+    pub fuel_pct: f64,
+    pub waste_pct: f64,
+    pub room_pct: f64,
+    pub noise_pct: f64,
+    pub pull_pct: f64,
+    pub free_every: f64,
+    pub extra_every: f64,
+}
+
+impl Default for Touch {
+    fn default() -> Self {
+        Self {
+            machines: vec![],
+            each: String::new(),
+            speed_pct: 100.0,
+            power_pct: 100.0,
+            force_pct: 100.0,
+            fuel_pct: 100.0,
+            waste_pct: 100.0,
+            room_pct: 100.0,
+            noise_pct: 100.0,
+            pull_pct: 100.0,
+            free_every: 0.0,
+            extra_every: 0.0,
+        }
+    }
+}
+
+impl Touch {
+    /// Every number that changes something: the difference in percent, and for `free` and `extra` every how many runs.
+    pub fn changes(&self) -> Vec<(&'static str, f64)> {
+        let pcts = [
+            ("speed", self.speed_pct),
+            ("power", self.power_pct),
+            ("force", self.force_pct),
+            ("fuel", self.fuel_pct),
+            ("waste", self.waste_pct),
+            ("room", self.room_pct),
+            ("noise", self.noise_pct),
+            ("pull", self.pull_pct),
+        ];
+        let pcts = pcts.into_iter().filter(|(_, n)| *n != 100.0).map(|(of, n)| (of, n - 100.0));
+        let every = [("free", self.free_every), ("extra", self.extra_every)];
+        pcts.chain(every.into_iter().filter(|(_, n)| *n > 0.0)).collect()
+    }
+}
+
+/// What a guild or one of its master works gives. Its id and names are in the knack.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Gift {
+    pub touches: Vec<Touch>,
+    pub ability: String,
+    pub by_hand: Vec<String>,
+    pub carry_pct: f64,
+    pub gap_pct: f64,
+    #[serde(flatten)]
+    pub knack: Knack,
+}
+
+/// One of the three master works of a rank.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Work {
+    /// The item whose picture stands for it.
+    pub like: String,
+    pub price: Vec<Amount>,
+    #[serde(flatten)]
+    pub gift: Gift,
+}
+
+/// The ranks of a guild, each with so many master works.
+pub const GUILD_RANKS: usize = 5;
+pub const WORKS_PER_RANK: usize = 3;
 
 /// One guild: what it gives, to whom and at what price.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Guild {
-    pub id: String,
-    pub name: String,
-    pub description: String,
     pub machines: Vec<String>,
-    pub speed_pct: f64,
-    pub force_pct: f64,
-    pub free_run_every: f64,
-    pub extra_run_every: f64,
-    pub carry_pct: f64,
-    pub belt_gap_pct: f64,
+    /// Its craft is for every machine that works.
+    pub every_machine: bool,
     pub hand: Vec<String>,
     pub hand_speed_pct: f64,
     pub change_cost: Vec<Amount>,
+    /// Three for each rank, in order.
+    pub works: Vec<Work>,
+    /// What every member gets.
+    #[serde(flatten)]
+    pub gift: Gift,
+}
+
+/// One line in which machines are refined; the percentages are those of one step.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Refining {
+    pub number: usize,
+    pub name: String,
+    #[serde(flatten)]
+    pub touch: Touch,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -346,6 +476,8 @@ pub struct Unlock {
     pub needs: Vec<String>,
     #[serde(default)]
     pub gives: Gives,
+    /// The one of what it gives whose picture stands for it.
+    pub like: Option<String>,
 }
 
 /// One thing a task of a lesson asks for.
@@ -487,6 +619,7 @@ pub struct Catalogue {
     pub clocks: BTreeMap<String, Clock>,
     pub stages: BTreeMap<String, Stage>,
     pub guilds: BTreeMap<String, Guild>,
+    pub refining: BTreeMap<String, Refining>,
     pub unlocks: BTreeMap<String, Unlock>,
     pub trades: BTreeMap<String, Knack>,
     pub skills: BTreeMap<String, Skill>,
@@ -497,6 +630,10 @@ pub struct Catalogue {
     pub lessons: Vec<Lesson>,
     /// The balance numbers of fights and gear, for the page that compares weapons and armour, of keepsakes and of cellars.
     pub fights: BTreeMap<String, f64>,
+    /// How many ranks a branch of skills has.
+    pub skill_ranks: usize,
+    /// The balance numbers that skills change, each with its unit.
+    pub tuned: BTreeMap<String, (f64, String)>,
     /// Trees are felled with an axe and rock is broken with a pickaxe.
     pub tools_needed: bool,
 }
@@ -511,6 +648,26 @@ struct Told {
 #[derive(Deserialize)]
 struct Number {
     value: f64,
+    #[serde(default)]
+    unit: String,
+}
+
+/// Fills in what the content leaves to its reader: the list of one skill before another, the ring and the rank.
+fn weave(skills: &mut BTreeMap<String, Skill>) {
+    for s in skills.values_mut() {
+        let one = std::mem::take(&mut s.needs);
+        s.before.extend((!one.is_empty()).then(|| vec![one]));
+        s.rank = s.rank.max(if s.with.is_empty() { 1 } else { 2 });
+    }
+    // Every round fixes at least the next ring, and the content lets nothing hang on itself.
+    for _ in 0..skills.len() {
+        let ring: BTreeMap<String, u8> = skills.iter().map(|(id, s)| (id.clone(), s.ring)).collect();
+        let inner = |s: &Skill| s.before.iter().flatten().filter_map(|o| ring.get(o)).max().copied().unwrap_or(0);
+        skills.values_mut().for_each(|s| s.ring = s.ring.max(inner(s) + 1));
+        if skills.iter().all(|(id, s)| ring[id] == s.ring) {
+            break;
+        }
+    }
 }
 
 /// The files of the content folder by their path in it, such as `data/items/parts.json`.
@@ -579,6 +736,7 @@ impl Catalogue {
             stages: list(files, "stages")?,
             // A folder without guilds is a game without them.
             guilds: list(files, "guilds").unwrap_or_default(),
+            refining: list(files, "refining").unwrap_or_default(),
             unlocks: list(files, "unlocks")?,
             // A folder without them is a game without trades, skills and meals.
             trades: list(files, "trades").unwrap_or_default(),
@@ -588,7 +746,7 @@ impl Catalogue {
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|(id, _)| {
-                    ["fight_", "gear_", "forge_", "smith_", "keepsake_", "cellar_"]
+                    ["fight_", "gear_", "forge_", "smith_", "keepsake_", "cellar_", "guild_", "lend_hand_"]
                         .iter()
                         .any(|start| id.starts_with(start))
                 })
@@ -596,8 +754,12 @@ impl Catalogue {
                 .collect(),
             ..Self::default()
         };
+        weave(&mut all.skills);
         // Where benches are switched off, everything made by hand is made anywhere.
         let numbers = list::<Number>(files, "balance").unwrap_or_default();
+        all.skill_ranks = (1..).take_while(|n| numbers.contains_key(&format!("skill_rank_{n}"))).count();
+        let tuned = all.skills.values().flat_map(|s| s.tunes.keys());
+        all.tuned = tuned.filter_map(|id| numbers.get(id).map(|n| (id.clone(), (n.value, n.unit.clone())))).collect();
         if !numbers.iter().any(|(id, n)| id == "craft_at_bench" && n.value != 0.0) {
             all.recipes.values_mut().for_each(|r| r.hand_at = None);
         }
@@ -646,7 +808,8 @@ impl Catalogue {
             "structure" => self.structures.get(id).map(|e| e.name.as_str()),
             "region" => self.regions.get(id).map(|e| e.name.as_str()),
             "stage" => self.stages.get(id).map(|e| e.name.as_str()),
-            "guild" => self.guilds.get(id).map(|e| e.name.as_str()),
+            "guild" => self.guilds.get(id).map(|e| e.gift.knack.name.as_str()),
+            "refining" => self.refining.get(id).map(|e| e.name.as_str()),
             "skill" => self.skills.get(id).map(|e| e.knack.name.as_str()),
             "unlock" => self.unlocks.get(id).map(|e| e.name.as_str()),
             "resource" => self.resources.get(id).map(|e| e.name.as_str()),

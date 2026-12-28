@@ -33,7 +33,7 @@ namespace FFPerson
 		Now.What = DoesOf(uint32_t(Is.doing));
 		if (uint32_t(Is.doing) >= uint32_t(Shows::Waves) && uint32_t(Is.doing) < uint32_t(Shows::End)) { Now.Gesture = Shows(uint32_t(Is.doing)); }
 		Now.For = std::max(0.0, Time - double(Is.doing_since) * 0.05);
-		Now.bCarries = Now.What == Does::Carrying;
+		Now.bCarries = Now.What == Does::Carrying || Now.What == Does::Listening;
 		if constexpr (requires { Is.look_up; }) { Now.LookUp = LooksUp(Is.look_up); } // the own eyes are the camera
 		Now.InHand = int32_t(Is.in_hand);
 		Now.At = uint32_t(Is.at);

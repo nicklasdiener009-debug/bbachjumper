@@ -263,6 +263,7 @@ fn main() {
     let drawn = std::fs::read_to_string(root.join("crates/screens/sample/map.json")).expect("what is on the map");
     let drawn: Value = serde_json::from_str(&drawn).expect("a map");
     door.0.game.land = serde_json::from_value(drawn["land"].clone()).expect("a land");
+    door.0.game.ground = serde_json::from_value(drawn["ground"].clone()).expect("what is known of the ground");
     door.0.game.around = serde_json::from_value(drawn["around"].clone()).expect("a team");
     if option("new=").is_none() {
         let start = std::fs::read_to_string(root.join("crates/screens/sample/start.json")).expect("the worlds");

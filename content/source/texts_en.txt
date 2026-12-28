@@ -15,6 +15,10 @@ item.stone_pick.description | A pointed stone on a stick. Breaks stone, iron and
 item.iron_axe.description | Bites deep and stays sharp. Fells trees much faster than stone.
 item.iron_pick.description | Breaks what stone can't: coal, tin, lead and brimstone.
 item.steel_axe.description | The best axe there is. A tree is down before your factory misses you.
+item.hazel_rod.description | A forked branch that twitches over iron, copper and stone. Only prospectors feel it.
+item.copper_rod.description | Hears coal, tin, lead and brimstone, and iron where it lies deep.
+item.silver_rod.description | Hears gold, garnet and salt, and coal and tin where they lie deep.
+item.star_rod.description | Hears everything there is in the ground, however deep it lies.
 item.steel_pick.description | Breaks everything in the ground, gold, marble and sky iron too.
 item.birch_log.description | Pale, light and quick to work. Smiths like it for handles that must be fast.
 item.pine_log.description | The lightest wood there is, and the softest. It is easy on the arms and soon worn.

@@ -1,0 +1,20 @@
+{
+	"about": "The walls and floors a belt or lift passes through, and a timber foundation, close up: make.py act --script=unreal/Data/belt_pieces.json. What should be seen: boarded and workshop walls with a hole, plank and stone floors with a hole, then the skirt boards of the timber foundation.",
+	"seconds": 16,
+	"yard": {
+		"ahead": 1,
+		"steps": [
+			{ "build": "timber_belt_wall", "east": -6, "north": 9 },
+			{ "build": "stone_belt_wall", "east": -1, "north": 9 },
+			{ "build": "plank_belt_floor", "east": -6, "north": 4 },
+			{ "build": "stone_belt_floor", "east": -1, "north": 4 },
+			{ "build": "timber_foundation", "east": 6, "north": 6 }
+		]
+	},
+	"do": [
+		{ "at": 0, "for": 2, "turn": -30, "up": -14 },
+		{ "at": 4, "for": 3, "turn": 18, "up": -14 },
+		{ "at": 8, "for": 3, "turn": 57, "up": 6 },
+		{ "at": 12, "for": 3, "forward": 0.4, "up": -8 }
+	]
+}

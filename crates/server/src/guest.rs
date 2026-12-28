@@ -6,8 +6,8 @@ use crate::fights;
 use crate::game::{Game, KEPT_ANSWERS};
 use ff_animals::Gait;
 use ff_api::{
-    ApprenticeDoes, BuildKind, EntityId, Event, Ground, PlayerCommand, PlayerId, SignedOn, SiteChange, SiteId, Stack,
-    TeamId,
+    ApprenticeDoes, BuildKind, EntityId, Event, Ground, GuildAct, PlayerCommand, PlayerId, SignedOn, SiteChange,
+    SiteId, Stack, TeamId,
 };
 use ff_base::{Pos, Section, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_building::{Built, Kind as BuiltKind};
@@ -15,16 +15,16 @@ use ff_content::{ItemId, MachineId};
 use ff_players::Player;
 use ff_protocol::{
     Answer, Answered, ApprenticeSeen, Body, BodyNews, BurntSeen, CallSeen, CartSeen, ClockNews, DamSeen, DamTouch,
-    DealSeen, Delivery, DriftSeen, Fallen, FindSeen, FolkNews, GameSeen, HoundSeen, HourSeen, LessonNews, MarkSeen,
-    MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer, OfferSeen,
-    OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport, RaidSight,
-    RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TallSeen, TeamNews, TeamShare,
-    VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM, MOST_APPRENTICES,
-    MOST_BUILT_SQUARES, MOST_BURNT, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN, MOST_GAME,
-    MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TOUCHES, MOST_WHEELS,
-    MOST_WOUND,
+    DealSeen, Delivery, DriftSeen, Fallen, FindSeen, FolkNews, GameSeen, HeardSeen, HoundSeen, HourSeen, LessonNews,
+    LodeSeen, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer,
+    OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport,
+    RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TallSeen, TeamNews,
+    TeamShare, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM,
+    MOST_APPRENTICES, MOST_BUILT_SQUARES, MOST_BURNT, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN,
+    MOST_GAME, MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TOUCHES,
+    MOST_VEINS, MOST_WHEELS, MOST_WOUND,
 };
-use ff_world::{ApprenticeView, Spider, Touch, World};
+use ff_world::{ApprenticeView, Spider, TeamGround, Touch, Under, World};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// What `world/guards.rs` gives the guards as a team, cut to the size of a team's number.
@@ -258,6 +258,9 @@ pub struct Guest {
     wall_stores: Vec<WallStoreSeen>,
     raid_report: Option<RaidReport>,
     hidden: Hidden,
+    /// What was last told of the ground, and of the own rod.
+    ground_told: Option<TeamGround>,
+    rod: (Option<ItemId>, Option<u64>),
     /// Their clockwork spider, as last told.
     spider: Option<SpiderSeen>,
     /// The signs of others it sees and those on the board of the halls, as last told.
@@ -365,6 +368,27 @@ type Hidden = (Vec<(EntityId, Vec<(ItemId, u32)>)>, Vec<EntityId>);
 fn hidden(world: &World, team: TeamId) -> Hidden {
     let cellars = world.cellars_of(team).map(|(floor, goods)| (floor, goods.iter().map(|(i, n)| (*i, *n)).collect()));
     (cellars.take(MOST_CELLARS).collect(), world.wound_up(team).take(MOST_WOUND).collect())
+}
+
+/// What the team knows of the ground, for its map.
+fn ground_seen(world: &World, ground: &TeamGround) -> ServerMessage {
+    let lode = |n: &u16| {
+        let d = world.lode(*n)?;
+        Some(LodeSeen { place: *n, pos: d.pos, resource: d.resource, purity_pct: d.purity_pct, site: d.site })
+    };
+    // The readings about one ore sound alike.
+    let mut voices: Vec<&Under> = vec![];
+    let mut heard = vec![];
+    for h in &ground.heard {
+        let new = |of: &Under| voices.iter().all(|v| *v != of);
+        if let Some(of) = h.of.as_ref().filter(|of| new(of)) {
+            voices.push(of);
+        }
+        let voice = voices.iter().position(|v| h.of.as_ref() == Some(*v)).map_or(0, |n| n as u8 + 1);
+        heard.push(HeardSeen { reading: h.reading, voice });
+    }
+    let veins = ground.veins.iter().map(|(vein, rich)| (*vein, *rich)).take(MOST_VEINS).collect();
+    ServerMessage::GroundSeen { veins, lodes: ground.lodes.iter().filter_map(lode).collect(), heard }
 }
 
 /// The signs a player sees, the last sales of signed goods, and the people of their teams.
@@ -551,6 +575,7 @@ fn team_news(game: &Game, team: TeamId) -> TeamNews {
             })
             .collect(),
         crests: world.crests().collect(),
+        aim: world.team_aim(team),
         great_clock: great.built,
         great_shares: (great.shares.into_iter().zip(great.stages))
             .map(|((team, pct), (_, built))| TeamShare { team, pct, built })
@@ -560,8 +585,9 @@ fn team_news(game: &Game, team: TeamId) -> TeamNews {
             .players()
             .all()
             .filter(|(_, p)| p.team == team)
-            .filter_map(|(id, _)| Some((id, world.guild_of(id)?)))
+            .filter_map(|(id, _)| Some((id, world.calling(id)?.clone())))
             .collect(),
+        members: world.players().all().filter(|(_, p)| p.team == team).count().min(255) as u8,
         village: village_news(world.village_view(team)),
     }
 }
@@ -640,7 +666,9 @@ fn folk_news(world: &ff_world::World, team: TeamId) -> Vec<FolkNews> {
             let f = folk.cloned().unwrap_or_default();
             let (skills, practice) = learner.map(|l| (l.skills.clone(), &l.practice[..])).unwrap_or_default();
             let ranks = practice.iter().map(|p| world.content().skill_rank(*p)).collect();
-            Some(FolkNews { player, trades: f.trades, meal: minutes(f.meal), drink: minutes(f.drink), skills, ranks })
+            let grown = world.grown_skills(player);
+            let (meal, drink) = (minutes(f.meal), minutes(f.drink));
+            Some(FolkNews { player, trades: f.trades, meal, drink, skills, ranks, grown })
         })
         .collect()
 }
@@ -708,6 +736,8 @@ impl Guest {
             hour: HourSeen::default(),
             wall_stores: Vec::new(),
             hidden: Hidden::default(),
+            ground_told: None,
+            rod: (None, None),
             spider: None,
             signs: Signs::default(),
             own_signs: BTreeSet::new(),
@@ -772,7 +802,10 @@ impl Guest {
             PlayerCommand::CallHorse {}
             | PlayerCommand::Release { .. }
             | PlayerCommand::Sluice { .. }
-            | PlayerCommand::SteerSpider { .. } => CALL_COUNTS_AS,
+            | PlayerCommand::SteerSpider { .. }
+            // And what goes over every machine of the team.
+            | PlayerCommand::ChooseGuild { .. }
+            | PlayerCommand::Guild { act: GuildAct::Side { .. } | GuildAct::Work { .. } } => CALL_COUNTS_AS,
             // Each thing counts. More than the allowance ever holds could never be done.
             PlayerCommand::RemoveMany { entities } => (entities.iter().count() as u64).min(MOST_AT_ONCE),
             _ => 1,
@@ -813,6 +846,15 @@ impl Guest {
         if self.skyline_told != tall {
             self.skyline_told = tall.to_vec();
             out.push(ServerMessage::Skyline { list: self.skyline_told.clone() });
+        }
+        if let Some(ground) = world.team_ground(self.team).filter(|g| self.ground_told.as_ref() != Some(*g)) {
+            self.ground_told = Some(ground.clone());
+            out.push(ground_seen(world, ground));
+        }
+        let rod = (world.seeks(self.player), world.listens(self.player).map(|step| step / STEPS_PER_TICK));
+        if self.rod != rod {
+            self.rod = rod;
+            out.push(ServerMessage::Rod { seeks: rod.0, until: rod.1 });
         }
         let built = news.built(game, self.team).to_vec();
         let map = ServerMessage::TeamMap { marks, found, built };

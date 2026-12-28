@@ -1797,6 +1797,80 @@ mod here {
     }
 
     #[test]
+    fn traps_are_set_again_and_who_strikes_a_raider_down_rests_from_nothing() {
+        let (mut g, all) = at_war_with(&[("Eve", 1)], skilled);
+        learns(&mut g.w, all[0], &["set_again", "out_of_the_gate"]);
+        g.conjure(&["tripwire_set"]);
+        let a = home(&g, 0);
+        let wire = g.place("tripwire", a.x - 6000, a.z + 8000, 0);
+        let again = PlayerCommand::UseSkill {};
+        begin(&mut g, &all);
+        assert_eq!(g.attempt(again.clone()), Err(Refusal::NotPossibleHere {}), "all is in order");
+        let eve = all[1];
+        let cutters = give(&mut g, eve, "wire_cutters");
+        let beaten = |g: &mut Game| {
+            go(g, eve, a.x - 6000, a.z + 5200);
+            g.try_as(eve, PlayerCommand::BeatTool { structure: wire, item: cutters }).unwrap();
+            g.w.take_events();
+            seconds(g, 5);
+            assert!(g.w.take_events().contains(&Event::ToolBeaten { tool: wire }));
+        };
+        beaten(&mut g);
+        go(&mut g, all[0], a.x, a.z + 2000);
+        g.act(again.clone());
+        go(&mut g, eve, a.x - 6000, a.z + 8000);
+        seconds(&mut g, 31); // it may still rest from when Eve came
+        assert!(rang(&g.w.take_events(), wire) > 0, "it rings again");
+        beaten(&mut g);
+        assert_eq!(g.attempt(again.clone()), Err(Refusal::Busy {}), "it rests");
+        strike_down(&mut g, all[0], eve);
+        let back = loaded(&g.w, &g.w.sections()).unwrap();
+        assert!(back.sections() == g.w.sections());
+        seconds(&mut g, 2);
+        g.act(PlayerCommand::Sheathe {});
+        go(&mut g, all[0], a.x, a.z + 2000);
+        g.act(again);
+        g.assert_balanced();
+    }
+
+    /// Three damaged walls in a raid: what mending one by hand has taken, and how many are left after a minute.
+    fn mended_with(skills: &[&str]) -> (u32, usize) {
+        let (mut g, all) = at_war_with(&[("Eve", 1)], skilled);
+        learns(&mut g.w, all[0], skills);
+        g.conjure(&["plank", "peg", "rope", "iron_bar", "nail", "timber_beam", "iron_strap"]);
+        let a = home(&g, 0);
+        let walls = [-4000, 0, 4000].map(|x| (x, g.place("timber_wall", a.x + x, a.z + 5000, 0)));
+        begin(&mut g, &all);
+        for (x, structure) in walls {
+            go(&mut g, all[1], a.x + x, a.z + 8000);
+            for _ in 0..4 {
+                g.try_as(all[1], PlayerCommand::Damage { structure }).unwrap();
+                seconds(&mut g, 2);
+            }
+        }
+        go(&mut g, all[0], a.x, a.z);
+        assert_eq!(g.w.raids().damaged().count(), 3);
+        let bag = |g: &Game| {
+            let bag = &g.w.players().get(g.me).unwrap().bag;
+            bag.slots().iter().flatten().map(|s| s.amount).sum::<u32>()
+        };
+        let before = bag(&g);
+        g.act(PlayerCommand::Repair { structure: walls[0].1 });
+        let cost = before - bag(&g);
+        seconds(&mut g, 75);
+        g.assert_balanced();
+        (cost, g.w.raids().damaged().count())
+    }
+
+    #[test]
+    fn walls_mend_by_themselves_and_for_less() {
+        let (usual, left) = mended_with(&[]);
+        assert_eq!(left, 2);
+        let (less, none) = mended_with(&["thin_mortar", "quiet_mortar"]);
+        assert!(less < usual && less > 0 && none == 0, "{less} of {usual}, {none}");
+    }
+
+    #[test]
     fn the_drill_of_the_tool_arm_breaks_a_wall_and_empties_a_chest() {
         let (mut g, all) = at_war(&[("Eve", 1)]);
         let eve = all[1];

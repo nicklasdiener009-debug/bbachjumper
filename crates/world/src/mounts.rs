@@ -132,7 +132,7 @@ impl World {
     /// Everything about it has been checked, and the goods are somewhere else already.
     pub(crate) fn give_mount_back(&mut self, who: Who, entity: EntityId) {
         let Some(pos) = self.animals.remove(entity).map(|m| m.pos) else { return };
-        self.guilds.roomy.remove(&entity);
+        self.guilds.forget_vehicle(entity);
         self.clock_hounds.remove(&entity);
         let site = self.map.site_at(pos.x, pos.z);
         self.events.push((Audience::Place { pos }, Event::Removed { entity, site, by: who.id }));
@@ -246,7 +246,7 @@ impl World {
         }
         let mut reach = self.number("horse_call_mm", ff_animals::CALL_MM);
         if self.able(who.id, ff_content::Ability::LongWhistle) {
-            reach = reach.max(self.number("skill_whistle_mm", 0));
+            reach = reach.max(self.number_of(who.id, "skill_whistle_mm", 0));
         }
         let solids = Roomy { solids: (&self.woods.cleared(&self.map), &self.building), aside: 300, below: 1000 };
         let land = Land { ground: &*self.map, solids: &solids };

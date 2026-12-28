@@ -38,6 +38,19 @@ fn both_drain_and_hard_work_drains_them_twice_as_fast() {
 }
 
 #[test]
+fn a_lean_belly_is_hungry_later() {
+    let mut c = content();
+    skilled(&mut c);
+    let mut g = Game::new(c);
+    let bo = g.join("Bo", 0);
+    learns(&mut g.w, g.me, &["lean_belly"]);
+    g.run(MINUTE / 2);
+    let ((food, water), (theirs, drunk)) = (g.w.needs(g.me), g.w.needs(bo));
+    let spent = |all: u8| 100 - u32::from(all);
+    assert!(spent(food) * 100 <= spent(theirs) * 76 && spent(water) * 100 <= spent(drunk) * 76, "{food} {theirs}");
+}
+
+#[test]
 fn hunger_costs_breath_and_health_but_never_kills_and_eating_ends_it() {
     let mut g = Game::new(content());
     g.run(MINUTE / 2);

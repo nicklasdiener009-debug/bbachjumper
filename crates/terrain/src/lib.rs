@@ -16,7 +16,7 @@ pub use mine::{Mine, LEVELS, SHAFT_REACH_MM};
 pub use pack::{Pack, PackDeposit, Place, Site};
 
 use ff_api::{Box3, BuildKind, DepositId, Ground, SiteId, Solids, TeamId};
-use ff_base::{Bad, Pos, StateHash};
+use ff_base::{wire_struct, Bad, Pos, StateHash};
 use ff_content::{Content, Machine, ResourceId};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -29,12 +29,13 @@ const CLOCK_HALF_MM: (i32, i32) = (11_000, 9_000);
 const CLOCK_PLINTH_MM: i32 = 2_000;
 const CLOCK_ROOT_MM: i32 = 4_000;
 
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct OrePlace {
-    pub pos: Pos,
-    pub resource: ResourceId,
-    pub purity_pct: u16,
-    pub site: SiteId,
+wire_struct! {
+    pub struct OrePlace {
+        pub pos: Pos,
+        pub resource: ResourceId,
+        pub purity_pct: u16,
+        pub site: SiteId,
+    }
 }
 
 /// Rivers are looked at on points this far apart.

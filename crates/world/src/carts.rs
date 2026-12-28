@@ -287,7 +287,7 @@ impl World {
         // Nobody carries what is in the tank: it runs out.
         let liquid = self.carts.remove(id).and_then(|c| c.liquid);
         self.count(|b| &mut b.used, &liquid.into_iter().collect::<Amounts>());
-        self.guilds.roomy.remove(&id);
+        self.guilds.forget_vehicle(id);
         self.got(who, &back);
         Ok(())
     }

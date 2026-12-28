@@ -2,11 +2,11 @@
 `menu_pictures.py --large`, from the same side. Its red says which piece lies there (0: nothing, then from the first that
 is put on to the last), its green the edges of the thing, which are drawn as thin lines until it is made.
 
-    python menu_parts.py OUT ID...            such as item.barrel
+    python menu_parts.py OUT ID...            such as item.barrel or machine.kiln
     python menu_parts.py OUT --all-goods      everything that has a large picture; goes on where it stopped
     python menu_parts.py OUT --part 0 4 ...   only every fourth of them, for several at once
 
-FF_MENU as for menu_pictures.py. Put what comes out into crates/menus/art/parts.
+FF_MENU, and FF_GAME for buildings, as for menu_pictures.py. Put what comes out into crates/menus/art/parts.
 """
 import importlib
 import math
@@ -30,7 +30,7 @@ def joined():
     """All meshes of the scene as one, in the place where they stand."""
     deps = bpy.context.evaluated_depsgraph_get()
     whole = bmesh.new()
-    for thing in [t for t in bpy.context.scene.objects if t.type in ("MESH", "CURVE")]:
+    for thing in [t for t in bpy.context.scene.objects if t.type in ("MESH", "CURVE") and not t.hide_render]:
         ready = thing.evaluated_get(deps)
         mesh = ready.to_mesh()
         copy = mesh.copy()
@@ -115,7 +115,49 @@ def lines(ids, normal, depth):
     return np.clip(soft, 0, 1)
 
 
-def render(target, front, turn, way):
+def lines_of_a_building(solid, normal, depth):
+    """A building has a thousand bricks and shingles. Its outline is clear, large folds are there, and where there is much
+    it all steps back, so that one still knows it when it is as small as a thumb."""
+    half = LARGE // 2
+    share = solid.reshape(half, 2, half, 2).sum((1, 3)).astype("f4")
+
+    def halved(field):
+        field = field.reshape(LARGE, LARGE, -1) * solid[..., None]
+        return field.reshape(half, 2, half, 2, -1).sum((1, 3)) / np.maximum(share, 1)[..., None]
+
+    def smooth(field, times):
+        for _ in range(times):
+            some, of = field * there[..., None], there.astype("f4")
+            field, of = some.copy(), of.copy()
+            for axis in (0, 1):
+                for way in (-1, 1):
+                    field += np.roll(some, way, axis)
+                    of += np.roll(there, way, axis)
+            field /= np.maximum(of, 1)[..., None]
+        return field
+    there = share > 2
+    normal, depth = smooth(halved(normal), 6), smooth(halved(depth), 2)[..., 0]
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True) + 1e-6
+    span = np.ptp(depth[there]) + 1e-9
+    edge, rim = np.zeros(there.shape, "f4"), ~there
+    for axis in (0, 1):
+        beside = [np.roll(there, way, axis) for way in (-1, 1, -4)]
+        bend = 1 - (normal * np.roll(normal, -4, axis)).sum(axis=2)
+        jump = np.abs(np.roll(depth, -2, axis) + np.roll(depth, 2, axis) - 2 * depth) / span
+        inside = np.clip((bend - .22) / .35, 0, .6) + np.clip((jump - .02) / .04, 0, .9)
+        edge = np.maximum(edge, np.where(there != beside[0], 1, np.where(there & beside[0] & beside[1] & beside[2], inside, 0)))
+        rim |= ~beside[0] | ~beside[1]
+    edge = np.clip(edge, 0, 1)
+    much = edge
+    for axis in (0, 1):
+        much = sum(np.roll(much, way, axis) for way in range(-8, 9)) / 17
+    edge = np.where(rim, edge, edge * np.clip(1.3 - 2.4 * much, .16, 1))
+    soft = sum(np.roll(edge, (y, x), (0, 1)) * w for y, x, w in ((0, 0, .55), (1, 0, .17), (-1, 0, .17), (0, 1, .17), (0, -1, .17)))
+    return np.clip(soft, 0, 1).repeat(2, 0).repeat(2, 1)
+
+
+def render(target, front, turn, way, frame=None):
+    """frame: the corners (low, high) of what the picture shows, seen from the eye; else all that stands there."""
     scene = bpy.context.scene
     if turn:
         round_ = Matrix.Rotation(math.radians(turn), 4, FRONT_WAY if front else WAY)
@@ -133,7 +175,7 @@ def render(target, front, turn, way):
     points = np.empty(len(mesh.vertices) * 3, "f4")
     mesh.vertices.foreach_get("co", points)
     seen = (np.array(back.to_matrix()) @ points.reshape(-1, 3).T).T
-    low, high = seen.min(axis=0), seen.max(axis=0)
+    low, high = frame or (seen.min(axis=0), seen.max(axis=0))
     wide = max(high[0] - low[0], high[1] - low[1])
     # Its number and how far it is away, as light.
     layer = mesh.attributes.new("told", "FLOAT_COLOR", "POINT")
@@ -206,14 +248,16 @@ def main():
         name = one.split(".", 1)[1]
         try:
             kit.clear(sum(map(ord, name)))
-            build, turn, front = builders[name]
-            build()
+            build, turn, front = builders[name] if one.startswith("item.") else (lambda n=name: pictures.fetch(n), 0, False)
+            if build() is False:
+                raise ValueError("no game file")
             if name in first_ones:
                 pictures.broken()
             colour, normal = render(out / f"{one}.png", front, turn, FIRST_WAY if name in first_ones else FRONT_WAY if front else WAY)
             ids = np.rint(colour[..., 0] * 255).astype("i4") * (colour[..., 3] > .5)
             # Eight strengths of the lines are enough, and a third of the size.
-            edges = np.rint(lines(ids, normal, colour[..., 1]) * 7) * 36.4
+            drawn = lines(ids, normal, colour[..., 1]) if one.startswith("item.") else lines_of_a_building(ids > 0, normal, colour[..., 1])
+            edges = np.rint(drawn * 7) * 36.4
             made = np.dstack([ids, edges, np.zeros_like(ids)]).astype("u1")
             Image.fromarray(made).save(out / f"{one}.webp", lossless=True, method=6, quality=100)
             print("done", one, ids.max(), flush=True)
