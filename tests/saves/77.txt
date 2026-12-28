@@ -1,0 +1,46 @@
+step 3912
+state hash 940c18102cb5b19b89b4482c262a4ac2
+sections core 1, names 1, players 1, progress 1, building 1, site 1, animals 3, carts 3, raids 3, fights 1, gear 1, finds 1, marks 1, blueprints 1, pieces 1, wild 2, calls 1, skills 1, wounds 1, kits 1, needs 1, ground 1, grown 1, people 1
+
+# True with every content
+epoch 1
+team 0: stage settlement
+team 0: has find_bloomery_iron
+team 0: has first_camp
+team 1: stage settlement
+team 1: has first_camp
+player 1: Ada of team 0, at -128136 82 -151098
+player 1: here true, put away false
+player 1: 60 commands done, 60 answers
+player 2: Eve of team 1, at -127978 223 -149986
+player 2: here true, put away false
+player 2: 2 commands done, 2 answers
+goods: plank 13
+raid hour ahead: None
+team 0: bound false, raided false
+team 1: bound false, raided false
+player 1: seen at tick 1300
+player 2: seen at tick 1300
+team 0: played 1300 ticks
+team 1: played 1300 ticks
+team 0: played today
+team 1: played today
+fights: clock since step 3859
+fighter 1: with [1, 2], team 0, bare false, alive true, life 100000
+fighter 2: with [1, 2], team 1, bare true, alive true, life 74080
+player 2: life 74080, parts [6000, 11000, 7408, 6000, 6000, 6000, 6000], hurt at step 3910
+player 2: bleeds [0, 0, 1, 0, 0, 0, 0], bones [0, 0, 0, 0, 0, 0, 0], dizzy until 0, numb until 0
+player 1: wished at step 3911, yaw -70000, pitch 30000, turn 472, reach 0, buttons 0, walks 0 0
+
+# True with the content of that day
+team 0: 0 coins
+team 0: its stage still needs foundation_course 90, braced_frame 180
+team 0: can still buy today nothing
+team 1: 0 coins
+team 1: its stage still needs foundation_course 90, braced_frame 180
+team 1: can still buy today nothing
+player 1: carries plank 8
+player 2: carries plank 5
+in work by hand: nothing
+plank: made by hand 15, used by hand 2
+steel_bar: made by hand 4, used by hand 4

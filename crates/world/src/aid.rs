@@ -1,7 +1,7 @@
-//! What machines feel from outside their own factory: the bonus of a guild clock nearby, the faster high tiers after
-//! its team went out on raids, the heat of furnaces at work beside a forge that lives on it, and the
-//! country it stands in. The factory gets it as a change like any other, so copies of a site
-//! stay equal to it.
+//! What machines feel from outside their own factory: the bonus of a guild clock nearby, a hand that somebody lends
+//! them, the faster high tiers after its team went out on raids, the heat of furnaces at work beside a forge that lives
+//! on it, and the country it stands in. The factory gets it as a change like any other, so copies of a site stay equal
+//! to it.
 
 use crate::World;
 use ff_api::{Box3, BuildKind, EntityId, SiteChange, TeamId};
@@ -47,6 +47,11 @@ impl Aided {
 }
 
 impl World {
+    /// Something that the factory doesn't know of has changed for this machine.
+    pub(crate) fn look_again_at(&mut self, entity: EntityId) {
+        self.aided.fresh.insert(entity);
+    }
+
     /// How much the clocks of this team help here, in percent.
     pub(crate) fn clock_help(&self, team: TeamId, bonus: Bonus, at: Pos) -> u16 {
         self.progress.help(&self.content, team, bonus, at)
@@ -74,6 +79,7 @@ impl World {
             }
         }
         look_at.extend(fresh);
+        look_at.extend(self.guilds.slacken(self.step));
         // Mill Dams take from the wheels down their river and help those in their pond.
         self.look_at_waters();
         self.tell_the_parched();
@@ -165,14 +171,15 @@ impl World {
         let brings_up = self.content.machine(id)?.kind == MachineKind::Extractor;
         let strike = if brings_up { self.clock_help(built.team, Bonus::DeepStrike, pos).into() } else { 0 };
         let heat = self.content.machine(id)?.neighbours.as_ref().map_or(0, |n| self.heat_beside(entity, n));
-        // The wind asks for no guild and no raid.
+        let most = |pct: u64| pct.min(Aid::MOST.into()) as u8;
+        let driven = self.guilds.drive(entity);
+        // The wind asks for no clock and no raid.
         if let Some(high) = &self.content.machine(id)?.high {
             let speed = if pos.y >= high.from_mm { high.speed_pct as u8 } else { 0 };
-            return Some(Aid { speed, force: 0 });
+            return Some(Aid { speed: most(u64::from(speed) + driven), force: 0 });
         }
-        let speed = strike + self.raid_pct(built.team, view.shown_tier()) + heat + self.good_ground(id, pos);
+        let speed = strike + self.raid_pct(built.team, view.shown_tier()) + heat + self.good_ground(id, pos) + driven;
         let force = self.clock_help(built.team, Bonus::LightHour, pos).into();
-        let most = |pct: u64| pct.min(Aid::MOST.into()) as u8;
         Some(Aid { speed: most(speed), force: most(force) })
     }
 }

@@ -15,6 +15,10 @@ item.stone_pick.description | A pointed stone on a stick. Breaks stone, iron and
 item.iron_axe.description | Bites deep and stays sharp. Fells trees much faster than stone.
 item.iron_pick.description | Breaks what stone can't: coal, tin, lead and brimstone.
 item.steel_axe.description | The best axe there is. A tree is down before your factory misses you.
+item.hazel_rod.description | A forked branch that twitches over iron, copper and stone. Only prospectors feel it.
+item.copper_rod.description | Hears coal, tin, lead and brimstone, and iron where it lies deep.
+item.silver_rod.description | Hears gold, garnet and salt, and coal and tin where they lie deep.
+item.star_rod.description | Hears everything there is in the ground, however deep it lies.
 item.steel_pick.description | Breaks everything in the ground, gold, marble and sky iron too.
 item.birch_log.description | Pale, light and quick to work. Smiths like it for handles that must be fast.
 item.pine_log.description | The lightest wood there is, and the softest. It is easy on the arms and soon worn.
@@ -204,6 +208,7 @@ machine.storehouse.description | Room for a whole line's goods, with two belts i
 machine.cistern.description | A tank that keeps a pipe calm when supply and demand don't agree.
 machine.market_hall.description | Buys what you have too much of. Useful for surplus, and for left-overs nobody wants.
 machine.stud_fold.description | Put 30 bales of fodder in it and leave two grown horses beside it: they have a foal, a little like both.
+machine.trencher_table.description | Lead bread and drink here, or put them in by hand. Whoever of your team is hungry or thirsty close by takes a serving, and a serving goes further in company.
 machine.keepsake_house.description | Lead your surplus here, any goods at all. Every minute the house weighs what lies in it and gives keepsakes for its worth.
 machine.wall_store.description | Bricks and iron go in, and the walls near it stay strong. When it's empty, they crumble.
 machine.expedition_gate.description | Stand at it and choose Ready to set off into the ruins. What you carry back is yours. What you lose out there is gone.
@@ -369,7 +374,7 @@ structure.stone_door.description | A brick wall with a door in it, on proper iro
 structure.name_board.description | Say what this corner of the factory is, before anybody has to ask.
 structure.fingerpost.description | Points the way. Useful the day your factory outgrows your memory.
 structure.lamp_post.description | Two lanterns on an iron post. Strays stay out of its light at night.
-structure.raising_crane.description | A treadwheel, a jib and a good rope. What your team has raised by hand once, it sets up near here in one go.
+structure.raising_crane.description | Lifts the largest machines at once.
 structure.fire_stack.description | Logs stacked against bare rock, and two buckets of cold water beside them. Light it, wait for the glow, and stand back.
 structure.flood_gate.description | A little dam above soft ground. It fills by itself; open it, and the flood washes the vein out. A gate left alone until it is full gives by far the most.
 structure.apprentice_stand.description | Wind it up, show it a round of work once, and it does the same again and again: fetching, bringing, gathering, making. Slower than you.

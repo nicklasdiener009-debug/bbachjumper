@@ -138,7 +138,9 @@ impl Screens {
     /// What else is worth knowing just now, as a key in `crates/menus/text/hud.json`: first what
     /// the player can act on, then what belongs to this lesson. Not every lesson has words.
     fn tip(&self, unlock: &str) -> String {
-        let no_guild = self.game.guild.is_empty() && self.guilds_open();
+        // It can be joined at once, but the first days have enough that is new.
+        let settled = self.all.stage_order(&self.game.stage) > 1;
+        let no_guild = settled && self.game.guild.is_empty() && self.guilds_open();
         if self.game.raid.phase == "open" {
             "tip.raid".to_owned()
         } else if no_guild {
@@ -162,7 +164,9 @@ impl Screens {
             .collect();
         pages.sort_by_key(|u| (self.all.stage_order(&u.stage), u.how == "found", u.order, &u.id));
         json!({"stage": self.game.stage, "awards": self.awards(),
-            "pages": pages.iter().map(|u| json!({"unlock": u.id, "stage": u.stage})).collect::<Vec<_>>()})
+            "pages": pages.iter().map(|u| json!({"unlock": u.id, "stage": u.stage,
+                "gives": {"machine": u.gives.machines, "transport": u.gives.transports,
+                          "structure": u.gives.structures, "recipe": u.gives.recipes}})).collect::<Vec<_>>()})
     }
 }
 

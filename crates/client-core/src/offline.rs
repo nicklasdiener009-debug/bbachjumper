@@ -143,6 +143,12 @@ impl Offline {
     }
 
     fn run(&mut self, view: &mut View, command: PlayerCommand) -> Result<(), Refusal> {
+        // The cage of a mine needs no server: the films are made without one.
+        if command == (PlayerCommand::Exit {}) {
+            let to = view.land.cage_ride(view.walker.pos).flatten().ok_or(Refusal::NotPossibleHere {})?;
+            view.walker.put(to);
+            return Ok(());
+        }
         view.can(&command)?;
         if let Some(done) = self.use_vehicle(view, &command) {
             return done;
@@ -216,6 +222,10 @@ impl Offline {
                 let (site, entity) = one(view, machine)?;
                 (site, SiteChange::SetPart { entity, slot, item })
             }
+            PlayerCommand::Refine { machine, lines } => {
+                let (site, entity) = one(view, machine)?;
+                (site, SiteChange::Refine { entity, lines })
+            }
             PlayerCommand::Muffle { machine, on } => {
                 let (site, entity) = one(view, machine)?;
                 (site, SiteChange::Muffle { entity, on })
@@ -238,8 +248,11 @@ impl Offline {
             | PlayerCommand::ChooseTrades { .. }
             | PlayerCommand::SetSkill { .. }
             | PlayerCommand::Eat { .. }
+            | PlayerCommand::DrinkWater {}
             | PlayerCommand::Treat { .. }
             | PlayerCommand::ChooseGuild { .. }
+            | PlayerCommand::Guild { .. }
+            | PlayerCommand::Ground { .. }
             | PlayerCommand::CraftByHand { .. }
             | PlayerCommand::StopCrafting {}
             | PlayerCommand::GiveForUnlock { .. }
@@ -257,6 +270,10 @@ impl Offline {
                     return Err(Refusal::Invalid {});
                 }
                 view.progress.crests = vec![(view.team, crest)];
+                return Ok(());
+            }
+            PlayerCommand::Aim { at } => {
+                view.progress.aim = at;
                 return Ok(());
             }
             // Nobody raids on the made-up land.

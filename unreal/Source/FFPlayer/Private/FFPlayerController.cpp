@@ -244,7 +244,8 @@ FFFWish AFFPlayerController::FromKeys() const
 	Wish.bWeapon = WasInputKeyJustPressed(FFKeys::Of(TEXT("weapon"))) || PadPressed(TEXT("weapon"));
 	const UFFLinkSubsystem* Game = Link();
 	const FfFrame* Frame = Game ? Game->Frame() : nullptr;
-	if (Frame && Frame->fights && Frame->fights->armed)
+	const bool bArmed = Frame && Frame->fights && Frame->fights->armed;
+	if (bArmed)
 	{
 		// The same buttons as for building, which has nothing to do while a weapon is out.
 		const bool bThrust = Hit(TEXT("build_pick")) || Pad(TEXT("build_pick")) || Pad(TEXT("crouch"));
@@ -256,9 +257,28 @@ FFFWish AFFPlayerController::FromKeys() const
 		Wish.Thrust = bThrust ? 1 : 0;
 		Wish.bJump = false;
 	}
-	else
+	const FFFFingers Fingers = FingersFromKeys();
+	if (!bArmed)
 	{
-		Wish.Fingers = FingersFromKeys();
+		Wish.Fingers = Fingers;
+	}
+	// Another weapon, a tool or something to build: the numbers work with a weapon out too.
+	Wish.Fingers.Slot = Fingers.Slot;
+	// With nothing to build in hand the wheel goes to the next number that has something.
+	const int32 Notch = int32(WasInputKeyJustPressed(EKeys::MouseScrollDown)) - int32(WasInputKeyJustPressed(EKeys::MouseScrollUp));
+	if (Notch != 0 && Wish.Fingers.Slot == INDEX_NONE && Tool && Tool->Shown().Held.Key.IsEmpty())
+	{
+		const TArray<TPair<FString, FString>>& Bar = Tool->Shown().Slots;
+		for (int32 I = 1; I < Bar.Num(); ++I)
+		{
+			const int32 Next = (PadSlot + I * Notch + Bar.Num()) % Bar.Num();
+			if (!Bar[Next].Key.IsEmpty())
+			{
+				PadSlot = Next;
+				Wish.Fingers.Slot = Next;
+				break;
+			}
+		}
 	}
 	return Wish;
 }
@@ -312,6 +332,7 @@ FFFFingers AFFPlayerController::FingersFromKeys() const
 		if (WasInputKeyJustPressed(Numbers[I]))
 		{
 			Fingers.Slot = I;
+			PadSlot = I;
 		}
 		Fingers.SlotsHeld |= IsInputKeyDown(Numbers[I]) ? 1u << I : 0u;
 	}
@@ -383,7 +404,11 @@ void AFFPlayerController::Act(const FFFWish& Wish, double Seconds)
 			FfWish Weapon = {};
 			Weapon.size = sizeof(Weapon);
 			Weapon.what = bArmed ? FF_SHEATHE : FF_DRAW;
-			Game->Send(Weapon);
+			const uint32 Sent = Game->Send(Weapon);
+			if (bActing)
+			{
+				UE_LOG(LogFFLink, Display, TEXT("act: weapon %s, number %u (0: refused here)"), bArmed ? TEXT("away") : TEXT("out"), Sent);
+			}
 		}
 		Game->Send(Move);
 	}
@@ -753,6 +778,10 @@ FFFWish AFFPlayerController::FromAct(double Seconds)
 	}
 	if (ActTime >= 5.0 * NextPicture + 1.0)
 	{
+		// What a film alone can't tell: where the player is, whether a weapon is out and who else has one out.
+		const bool bOut = Frame->fights && Frame->fights->armed;
+		UE_LOG(LogFFLink, Display, TEXT("act: %.0f s, feet %.1f %.1f %.1f, weapon out %d, swords %d"), ActTime, Frame->me.feet.x,
+			Frame->me.feet.y, Frame->me.feet.z, int32(bOut), Frame->fights ? int32(Frame->fights->sword_count) : 0);
 		TakePicture();
 	}
 	if (ActTime >= Script.Seconds)

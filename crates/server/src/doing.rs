@@ -137,6 +137,13 @@ impl Doings {
         self.one(player).gesture = gesture.map(|g| (g, tick, g.lasts().map_or(u64::MAX, |ticks| tick + ticks)));
     }
 
+    /// They chose the tool that waits in the hand. What is no tool, or not in the bag, changes nothing.
+    pub fn holds(&mut self, world: &World, player: PlayerId, tool: ItemId) {
+        if world.tool_at_hand(player, Some(tool)) == Some(tool) {
+            self.one(player).tool = Some(tool);
+        }
+    }
+
     /// They strike at nothing, no more often than a hand can. Hands that are at something else go on with that, but what
     /// is crafted waits for a blow.
     pub fn swings(&mut self, world: &World, player: PlayerId, step: u64) {
@@ -161,6 +168,12 @@ impl Doings {
                     if let Some((Doing::Building {}, at, _)) = &mut self.one(*by).act {
                         *at = Some(*entity);
                     }
+                }
+                // off a Trencher Table: eaten or drunk like out of the own bag
+                (Audience::Player { player }, Event::Served { item }) => {
+                    let one = self.one(*player);
+                    let until = step / STEPS_PER_TICK + 1 + Doing::Eating {}.takes();
+                    (one.act, one.held) = (Some((Doing::Eating {}, None, until)), Some(*item));
                 }
                 (Audience::Player { player }, Event::GotItems { .. }) => {
                     if let Some(until) = &mut self.one(*player).gathers {
@@ -226,6 +239,9 @@ impl Doings {
                 (Doing::Treating {}, None)
             } else if outfit.carries {
                 (Doing::Carrying {}, None)
+            } else if world.listens(player).is_some() {
+                in_hand = world.rod(player).map(|(.., item)| item);
+                (Doing::Listening {}, None)
             } else if one.gathers.is_some() {
                 in_hand = world.tool_used(player);
                 one.tool = in_hand.or(one.tool);

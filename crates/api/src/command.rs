@@ -1,9 +1,10 @@
 use crate::{
-    Arrival, Barter, DepositId, EntityId, Filter, GearAct, PlayerId, PortRef, RouteStop, Signal, Size, TeamId, TripId,
+    Aim, Arrival, Barter, DepositId, EntityId, Filter, GearAct, GroundAct, GuildAct, PlayerId, PortRef, RouteStop,
+    Signal, Size, TeamId, TripId,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, Wire};
 use ff_content::{
-    ClockId, Guild, ItemId, MachineId, RecipeId, StageId, StructureId, Trade, TransportId, UnlockId, Works,
+    ClockId, Guild, ItemId, Lines, MachineId, RecipeId, StageId, StructureId, Trade, TransportId, UnlockId, Works,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -289,6 +290,9 @@ wire_enum! {
         86 UseSkill {},
         /// Eats a meal or drinks a drink out of the bag.
         57 Eat { item: ItemId },
+        /// Drinks a few handfuls of open water where one stands. `NotPossibleHere` away from water,
+        /// `Invalid` with no thirst at all.
+        113 DrinkWater {},
         /// Treats an own wound with something out of the bag. It takes some seconds of standing still with empty
         /// hands, and is used up only at the end. `part`: 0 head, 1 chest, 2 belly, 3 left arm, 4 right arm,
         /// 5 left leg, 6 right leg. `NotPossibleHere` when it would not help there.
@@ -302,9 +306,17 @@ wire_enum! {
         42 GiveForClock { clock: ClockId, bonus: u8, item: ItemId, amount: u32 },
         /// Keeps one of the drawings that a clock of the team offers.
         43 KeepDrawing { clock: ClockId, unlock: UnlockId },
-        /// Joins a guild, from the second stage on. The first one is free; changing over takes
-        /// that guild's price out of the bag.
+        /// Joins a guild. The first one is free; changing over takes that guild's price out of the bag.
         46 ChooseGuild { guild: Guild },
+        /// Everything else that has to do with guilds, see `GuildAct`.
+        114 Guild { act: GuildAct },
+        /// Refines an own machine: so many steps in each line from now on. What is added is paid for out of the bag, and what
+        /// is taken out gives nothing back.
+        115 Refine { machine: EntityId, lines: Lines },
+        /// What a prospector does with a dowsing rod, see `GroundAct`.
+        116 Ground { act: GroundAct },
+        /// Sets what the team works towards, for everybody in it, or takes the goal away. Anybody of the team may.
+        117 Aim { at: Option<Aim> },
         /// Chooses what to fight with and wear, as `ff-combat` counts them: the weapon, then head,
         /// body and limbs. Holds from then on. `Busy` while a sword is drawn nearby.
         44 Equip { gear: GearCode },
@@ -379,6 +391,27 @@ wire_enum! {
         105 DealAgree { with: PlayerId, seen: u64 },
         /// Takes the own lot back, or turns theirs down. Nothing moves.
         106 DealEnd { with: PlayerId },
+    }
+}
+
+impl PlayerCommand {
+    /// Done with the hands from a menu: a drawn weapon is put away by itself for it, when the fight allows that.
+    pub fn from_menu(&self) -> bool {
+        matches!(
+            self,
+            Self::CraftByHand { .. }
+                | Self::Eat { .. }
+                | Self::Treat { .. }
+                | Self::SplitStack { .. }
+                | Self::DropItems { .. }
+                | Self::Pocket { .. }
+                | Self::Take { .. }
+                | Self::Put { .. }
+                | Self::Arrange { .. }
+                | Self::Forge { .. }
+                | Self::Equip { .. }
+                | Self::Mend { .. }
+        )
     }
 }
 

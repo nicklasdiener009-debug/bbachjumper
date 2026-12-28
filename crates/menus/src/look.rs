@@ -9,24 +9,25 @@ use egui::{
 use serde_json::Value;
 use std::cell::{OnceCell, RefCell};
 use std::collections::BTreeMap;
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
+use std::sync::{Arc, Mutex};
 
 pub const fn rgb(hex: u32) -> Color32 {
     Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
-pub const TEXT: Color32 = rgb(0xEFE6D3);
-pub const SOFT: Color32 = rgb(0xB9AE9B);
+pub const TEXT: Color32 = rgb(0xF6F1E7);
+pub const SOFT: Color32 = rgb(0xB4AFA5);
 /// Headlines.
-pub const HEAD: Color32 = rgb(0xEFE6D3);
+pub const HEAD: Color32 = rgb(0xF6F1E7);
 /// What the player can act on, and what is theirs.
-pub const GOLD: Color32 = rgb(0xF6E3BC);
+pub const GOLD: Color32 = rgb(0xFFE7BE);
 pub const EMBER: Color32 = rgb(0xFF9440);
 /// Dark rims around signs on the world, and words on the pale button.
-pub const COAL: Color32 = rgb(0x1A1613);
+pub const COAL: Color32 = rgb(0x0E0D0B);
 /// Meanings. Never the only sign: a word, a number or an icon always says the same.
 pub const GOOD: Color32 = rgb(0xAFC48C);
-pub const BAD: Color32 = rgb(0xEC8464);
+pub const BAD: Color32 = rgb(0xFF6A4C);
 pub const CALM: Color32 = rgb(0x9DBBC9);
 
 /// Smallest text that stays readable on a 1280 x 720 window and on a MacBook.
@@ -40,20 +41,16 @@ pub enum Weight {
     Regular,
     Medium,
     Bold,
+    /// Names and headlines.
     Title,
-    /// The names of the measured line, see `measured.rs`.
-    Fell,
 }
 
 impl Weight {
     fn family(self) -> FontFamily {
         FontFamily::Name(
             match self {
-                Self::Regular => "regular",
-                Self::Medium => "medium",
-                Self::Bold => "bold",
-                // Headlines are cut in the same old face as names.
-                Self::Title | Self::Fell => "fell",
+                Self::Regular | Self::Medium => "medium",
+                Self::Bold | Self::Title => "bold",
             }
             .into(),
         )
@@ -68,7 +65,9 @@ impl Weight {
 const MODELS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/models.rs"));
 const MODEL: usize = 256;
 /// The goods again, from `art/large`, each read when it is shown larger than `MODEL`.
-const LARGE: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/large.rs"));
+pub(crate) const LARGE: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/large.rs"));
+/// The house of the great clock with none to all five great deliveries made: `clock.0` to `clock.5`.
+pub(crate) const HOUSE: &str = "clock.";
 /// So many beside and below each other on one sheet: 2048 pixels, which every graphics card takes.
 const SHEET: usize = 8;
 
@@ -81,18 +80,35 @@ pub struct Look {
     pub figure: Figure,
     /// The same person from close by.
     pub bust: Figure,
-    /// The stroke of red chalk, and a round soft shade; see `measured.rs`.
-    pub chalk: TextureHandle,
+    /// A round soft shade; see `measured.rs`.
     pub soft: TextureHandle,
-    bench: OnceCell<TextureHandle>,
-    bench_coming: Receiver<ColorImage>,
+    pub pieces: crate::pieces::Pieces,
     backdrop: OnceCell<TextureHandle>,
 }
 
-/// Pictures of models on one sheet, read when the first of them is seen.
+/// Pictures of models on one sheet, read when the first of them is seen, or before by `Look::read_ahead`.
 struct Models {
     files: &'static [(&'static str, &'static [u8])],
     sheet: OnceCell<Sheet>,
+    coming: OnceCell<Receiver<Made>>,
+}
+
+impl Models {
+    /// None: a thread is still at it. A picture that comes a moment later is better than a game that stands still.
+    fn sheet(&self, ctx: &Context) -> Option<&Sheet> {
+        if self.sheet.get().is_none() {
+            let made = match self.coming.get().map(Receiver::try_recv) {
+                Some(Ok(made)) => made,
+                Some(Err(TryRecvError::Empty)) => {
+                    ctx.request_repaint();
+                    return None;
+                }
+                _ => Made::of_files(self.files, MODEL),
+            };
+            let _ = self.sheet.set(made.load(ctx, "models"));
+        }
+        self.sheet.get()
+    }
 }
 
 /// One of `LARGE`, at full and half size. A thread of its own makes it ready, so that no picture of the game waits.
@@ -108,11 +124,6 @@ const KEPT: usize = 6;
 impl Look {
     pub fn new(ctx: &Context) -> Self {
         letters(ctx);
-        // 2560 wide: read ahead, or the first bench or bag would open late.
-        let (ready, bench_coming) = channel();
-        std::thread::spawn(move || {
-            let _ = ready.send(read_webp(include_bytes!("../art/bench.webp")));
-        });
         let icons = read_png(include_bytes!("../art/icons.png"));
         let cells: Value = serde_json::from_str(include_str!("../art/icons.json")).expect("made by make_icons.py");
         let n = |v: &Value| v.as_f64().unwrap_or(0.0) as f32;
@@ -120,26 +131,51 @@ impl Look {
         let cell_of =
             cells["at"].as_object().into_iter().flatten().map(|(k, at)| (k.clone(), vec2(n(&at[0]), n(&at[1]))));
         Self {
-            icons: Sheet::new(ctx, "icons", icons, cell, cell_of.collect()),
-            models: MODELS.chunks(SHEET * SHEET).map(|files| Models { files, sheet: OnceCell::new() }).collect(),
+            icons: Made::new(icons, cell, cell_of.collect()).load(ctx, "icons"),
+            models: MODELS
+                .chunks(SHEET * SHEET)
+                .map(|files| Models { files, sheet: OnceCell::new(), coming: OnceCell::new() })
+                .collect(),
             large: RefCell::default(),
             figure: Figure::default(),
             bust: Figure::bust(),
-            chalk: ctx.load_texture("chalk", read_png(include_bytes!("../art/chalk.png")), TextureOptions::LINEAR),
             soft: ctx.load_texture("soft shade", soft(), TextureOptions::LINEAR),
-            bench: OnceCell::new(),
-            bench_coming,
+            pieces: Default::default(),
             backdrop: OnceCell::new(),
         }
     }
 
-    /// The painted bench that hand work lies on, read when it is first seen.
-    pub fn bench(&self, ctx: &Context) -> &TextureHandle {
-        self.bench.get_or_init(|| {
-            // The thread has long been done, and a second one would only do the same.
-            let ready = self.bench_coming.recv().expect("our own picture");
-            ctx.load_texture("bench", ready, TextureOptions::LINEAR)
-        })
+    /// Makes all sheets of models ready in a few threads. One takes a quarter of a second, and the first bag shows several.
+    pub fn read_ahead(&self) {
+        let mut to = vec![];
+        for m in &self.models {
+            let (ready, coming) = channel();
+            if m.coming.set(coming).is_ok() {
+                to.push((m.files, ready));
+            }
+        }
+        to.reverse(); // the first ones hold what everybody carries
+        let to = Arc::new(Mutex::new(to));
+        for _ in 0..3 {
+            let to = to.clone();
+            std::thread::spawn(move || loop {
+                let next = to.lock().ok().and_then(|mut t| t.pop());
+                let Some((files, ready)) = next else { return };
+                if ready.send(Made::of_files(files, MODEL)).is_err() {
+                    return; // the menus are gone
+                }
+            });
+        }
+    }
+
+    /// Hands one sheet that is ready to the graphics chip. For every picture, so that no menu has to do it.
+    pub fn take_ready(&self, ctx: &Context) {
+        for m in self.models.iter().filter(|m| m.sheet.get().is_none()) {
+            if let Some(made) = m.coming.get().and_then(|c| c.try_recv().ok()) {
+                let _ = m.sheet.set(made.load(ctx, "models"));
+                return;
+            }
+        }
     }
 
     /// The picture behind the start screen: one of the great machines, rendered from the game's own models.
@@ -151,9 +187,7 @@ impl Look {
 
     /// Where the thing lies in the square of its picture, 0 to 1. None: there is no picture of it.
     pub fn model_bounds(&self, ctx: &Context, key: &str) -> Option<Rect> {
-        let m = self.model(key)?;
-        let sheet = m.sheet.get_or_init(|| Sheet::of_files(ctx, "models", m.files, MODEL));
-        sheet.bounds.get(key).copied()
+        self.model(key)?.sheet(ctx)?.bounds.get(key).copied()
     }
 
     pub fn has_icon(&self, key: &str) -> bool {
@@ -162,17 +196,16 @@ impl Look {
 
     /// A piece that the screens stand on, by its name: a line, a shade or nothing, never a box.
     pub fn plate(&self, p: &Painter, name: &str, on: Rect) {
-        crate::measured::piece(p, self.chalk.id(), name, on);
+        crate::measured::piece(p, name, on);
     }
 
     pub fn icon(&self, p: &Painter, key: &str, on: Rect, tint: Color32) {
         let sign = key.strip_prefix("ui.");
         if !sign.is_some_and(|name| crate::fine::sign(p, name, on, tint)) && !self.paint_large(p, key, on, tint) {
-            match self.model(key) {
-                Some(m) => m.sheet.get_or_init(|| Sheet::of_files(p.ctx(), "models", m.files, MODEL)),
-                None => &self.icons,
+            let sheet = self.model(key).map_or(Some(&self.icons), |m| m.sheet(p.ctx()));
+            if let Some(sheet) = sheet {
+                sheet.paint(p, key, on, tint);
             }
-            .paint(p, key, on, tint);
         }
     }
 
@@ -190,7 +223,7 @@ impl Look {
             None => {
                 let (ready, coming) = channel();
                 std::thread::spawn(move || {
-                    let full = fitted(&read_webp(bytes)).0;
+                    let full = fitted(key, &read_webp(bytes)).0;
                     let half = halved(&full);
                     // Nobody may want it any more.
                     let _ = ready.send([full, half]);
@@ -242,25 +275,38 @@ struct Sheet {
     bounds: BTreeMap<String, Rect>,
 }
 
-impl Sheet {
-    fn new(ctx: &Context, name: &str, full: ColorImage, cell: f32, at: BTreeMap<String, Vec2>) -> Self {
+/// A sheet that the graphics chip doesn't have yet.
+struct Made {
+    sizes: [ColorImage; 3],
+    cells: Vec2,
+    cell: f32,
+    at: BTreeMap<String, Vec2>,
+    bounds: BTreeMap<String, Rect>,
+}
+
+impl Made {
+    fn new(full: ColorImage, cell: f32, at: BTreeMap<String, Vec2>) -> Self {
         let cells = vec2(full.resolution()[0] as f32, full.resolution()[1] as f32) / cell;
         let half = halved(&full);
         let quarter = halved(&half);
-        let all = [full, half, quarter].into_iter().enumerate();
+        Self { sizes: [full, half, quarter], cells, cell, at, bounds: BTreeMap::new() }
+    }
+
+    fn load(self, ctx: &Context, name: &str) -> Sheet {
+        let all = self.sizes.into_iter().enumerate();
         let sizes = all.map(|(i, p)| ctx.load_texture(format!("{name} {i}"), p, TextureOptions::LINEAR)).collect();
-        Self { sizes, cells, cell, at, bounds: BTreeMap::new() }
+        Sheet { sizes, cells: self.cells, cell: self.cell, at: self.at, bounds: self.bounds }
     }
 
     /// Lays single pictures beside each other.
-    fn of_files(ctx: &Context, name: &str, files: &[(&str, &[u8])], cell: usize) -> Self {
+    fn of_files(files: &[(&str, &[u8])], cell: usize) -> Self {
         let across = (files.len() as f32).sqrt().ceil().max(1.0) as usize;
         let down = files.len().div_ceil(across).max(1);
         let mut full = ColorImage::filled([across * cell, down * cell], Color32::TRANSPARENT);
         let mut at = BTreeMap::new();
         let mut bounds = BTreeMap::new();
         for (n, (key, bytes)) in files.iter().enumerate() {
-            let (picture, covers) = fitted(&read_png(bytes));
+            let (picture, covers) = fitted(key, &read_png(bytes));
             bounds.insert((*key).to_owned(), covers);
             assert_eq!(picture.resolution(), [cell; 2], "{key} has another size");
             let (x, y) = (n % across, n / across);
@@ -270,9 +316,11 @@ impl Sheet {
             }
             at.insert((*key).to_owned(), vec2(x as f32, y as f32));
         }
-        Self { bounds, ..Self::new(ctx, name, full, cell as f32, at) }
+        Self { bounds, ..Self::new(full, cell as f32, at) }
     }
+}
 
+impl Sheet {
     fn paint(&self, p: &Painter, key: &str, on: Rect, tint: Color32) {
         let Some(cell) = self.at.get(key) else { return };
         let pixels = on.width() * p.ctx().pixels_per_point();
@@ -289,26 +337,39 @@ impl Sheet {
     }
 }
 
-/// A model's picture as the menus show it: as large as its cell allows, so that all look equally
-/// big, in the warm light of the windows, and with a shadow under it.
-fn fitted(of: &ColorImage) -> (ColorImage, Rect) {
+/// How a model's picture is laid into its cell so that all look equally big: by how much it grows, and which point of
+/// it comes into the middle. None for an empty one.
+pub(crate) fn framing(key: &str, of: &ColorImage) -> Option<(f32, [f32; 2])> {
+    let (low, high) = covered(of)?;
     let [w, h] = of.resolution();
-    let solid = |x: usize, y: usize| of.pixels()[y * w + x].a() > 16;
-    let (mut low, mut high) = ([w, h], [0, 0]);
-    for y in 0..h {
-        for x in 0..w {
-            if solid(x, y) {
-                low = [low[0].min(x), low[1].min(y)];
-                high = [high[0].max(x + 1), high[1].max(y + 1)];
-            }
-        }
-    }
-    if high[0] <= low[0] {
-        return (of.clone(), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)));
+    // The house of the great clock grows from picture to picture and stays in its place.
+    if key.starts_with(HOUSE) {
+        return Some((1.0, [w as f32 / 2.0, h as f32 / 2.0]));
     }
     let long = (high[0] - low[0]).max(high[1] - low[1]) as f32;
     let scale = (w.min(h) as f32 * 0.9 / long).clamp(0.9, 1.5);
-    let middle = [(low[0] + high[0]) as f32 / 2.0, (low[1] + high[1]) as f32 / 2.0];
+    Some((scale, [(low[0] + high[0]) as f32 / 2.0, (low[1] + high[1]) as f32 / 2.0]))
+}
+
+/// The box around everything that can be seen.
+fn covered(of: &ColorImage) -> Option<([usize; 2], [usize; 2])> {
+    let [w, h] = of.resolution();
+    let (mut low, mut high) = ([w, h], [0, 0]);
+    for (i, _) in of.pixels().iter().enumerate().filter(|(_, c)| c.a() > 16) {
+        let (x, y) = (i % w, i / w);
+        low = [low[0].min(x), low[1].min(y)];
+        high = [high[0].max(x + 1), high[1].max(y + 1)];
+    }
+    (high[0] > low[0]).then_some((low, high))
+}
+
+/// A model's picture as the menus show it: as large as its cell allows, so that all look equally
+/// big, in the warm light of the windows, and with a shadow under it.
+fn fitted(key: &str, of: &ColorImage) -> (ColorImage, Rect) {
+    let [w, h] = of.resolution();
+    let (Some((scale, middle)), Some((low, high))) = (framing(key, of), covered(of)) else {
+        return (of.clone(), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)));
+    };
     // Between the four pixels around a point; outside there is nothing.
     let at = |x: f32, y: f32| -> [f32; 4] {
         let (left, top) = (x.floor(), y.floor());
@@ -392,21 +453,15 @@ fn soft() -> ColorImage {
 }
 
 fn letters(ctx: &Context) {
-    let fonts: [(&str, &'static [u8]); 4] = [
-        ("fell", include_bytes!("../art/fell.ttf")),
-        ("regular", include_bytes!("../art/text-regular.ttf")),
-        ("medium", include_bytes!("../art/text-medium.ttf")),
-        ("bold", include_bytes!("../art/text-bold.ttf")),
-    ];
+    let fonts: [(&str, &'static [u8]); 2] =
+        [("medium", include_bytes!("../art/text-medium.ttf")), ("bold", include_bytes!("../art/text-bold.ttf"))];
     let mut all = FontDefinitions::empty();
     for (name, bytes) in fonts {
         all.font_data.insert(name.to_owned(), FontData::from_static(bytes).into());
         all.families.insert(FontFamily::Name(name.into()), vec![name.to_owned()]);
     }
-    // The old face has no letters beyond the western ones: those come from the game's own.
-    all.families.entry(FontFamily::Name("fell".into())).or_default().push("regular".to_owned());
     for family in [FontFamily::Proportional, FontFamily::Monospace] {
-        all.families.insert(family, vec!["regular".to_owned()]);
+        all.families.insert(family, vec!["medium".to_owned()]);
     }
     ctx.set_fonts(all);
 }
@@ -426,7 +481,7 @@ pub(crate) fn read_png(bytes: &[u8]) -> ColorImage {
     }
 }
 
-fn read_webp(bytes: &[u8]) -> ColorImage {
+pub(crate) fn read_webp(bytes: &[u8]) -> ColorImage {
     let mut decoder = image_webp::WebPDecoder::new(std::io::Cursor::new(bytes)).expect("our own picture");
     let size = decoder.dimensions();
     let mut out = vec![0; decoder.output_buffer_size().expect("our own picture")];
@@ -451,4 +506,35 @@ pub(crate) fn halved(p: &ColorImage) -> ColorImage {
         }
     }
     ColorImage::new(size, pixels)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sheets_are_ready_before_a_menu_needs_them() {
+        let ctx = Context::default();
+        let mut look = Look::new(&ctx);
+        look.models = MODELS[..4]
+            .chunks(2)
+            .map(|files| Models { files, sheet: OnceCell::new(), coming: OnceCell::new() })
+            .collect();
+        look.read_ahead();
+        let ready = |look: &Look| look.models.iter().filter(|m| m.sheet.get().is_some()).count();
+        for _ in 0..600 {
+            let before = ready(&look);
+            look.take_ready(&ctx);
+            assert!(ready(&look) <= before + 1, "one for each picture of the game");
+            if ready(&look) == 2 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert_eq!(ready(&look), 2);
+        // The same as when a menu had to make them itself.
+        let own = Made::of_files(look.models[1].files, MODEL).load(&ctx, "own");
+        assert_eq!(look.models[1].sheet(&ctx).unwrap().bounds, own.bounds);
+        assert_eq!(look.models[1].sheet(&ctx).unwrap().at, own.at);
+    }
 }

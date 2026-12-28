@@ -47,7 +47,7 @@ class Graph:
     """Puts the nodes of one material together, and stops at the first one that doesn't fit."""
 
     def __init__(self, name):
-        self.owner = common.material(name, TO)
+        self.owner = common.material(name, TO, keep=True)
         self.owner.set_editor_property("used_with_instanced_static_meshes", True)
         self.row = 0
 
@@ -175,7 +175,7 @@ def make_surface(clock, pictures, layered):
                    local_origin=unreal.LocalPositionOrigin.INSTANCE)
     moves = g.node("TextureObject", texture=pictures["moves"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
     motion = g.custom("motion", P=place, A=g.coordinate(3), B=g.coordinate(4), C=g.coordinate(5), D=g.coordinate(6),
-                      I=numbers, Time=time, What=what, Moves=moves)
+                      E=g.coordinate(7), I=numbers, Time=time, What=what, Moves=moves)
     g.end(g.turn(g.minus(motion, place), "INSTANCE", "WORLD"), "WORLD_POSITION_OFFSET")
 
     slide = g.node("AppendVector")
@@ -285,7 +285,7 @@ def make_glass(clock, pictures):
                    local_origin=unreal.LocalPositionOrigin.INSTANCE)
     moves = g.node("TextureObject", texture=pictures["moves"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
     motion = g.custom("motion", P=place, A=g.coordinate(3), B=g.coordinate(4), C=g.coordinate(5), D=g.coordinate(6),
-                      I=g.numbers(), Time=g.time(clock), What=g.node("Constant", r=0.0), Moves=moves)
+                      E=g.coordinate(7), I=g.numbers(), Time=g.time(clock), What=g.node("Constant", r=0.0), Moves=moves)
     g.end(g.turn(g.minus(motion, place), "INSTANCE", "WORLD"), "WORLD_POSITION_OFFSET")
     # Old glass: a little green, and thicker to the eye at its edges.
     g.end(g.node("Constant3Vector", constant=unreal.LinearColor(0.10, 0.16, 0.12, 0.0)), "BASE_COLOR")
@@ -300,15 +300,30 @@ class Assets:
 
     def __init__(self):
         self.kept = kept.Kept(os.path.join(os.path.dirname(MODELS), "factory-kept.json"))
-        code = [Path(__file__), Path(common.__file__), Path(layers.__file__), Path(unreal_style.__file__)]
-        self.code = kept.mark(*code, *sorted(Path(HERE, "factory_parts").glob("*.hlsl")), Path(nodes.__file__),
-                              str(unreal.SystemLibrary.get_engine_version()))
+        engine = str(unreal.SystemLibrary.get_engine_version())
         self.new = self.old = 0
-        # Everything uses the materials, so with another script nothing can stay.
-        if not self.kept.has("code", self.code):
+        # In a file from before the parts below had marks of their own, meshes and pictures were made by the same script.
+        before = "code" in self.kept.marks
+        self.kept.forget("code")
+        if not before and not self.kept.has("engine", engine):
             self.kept.forget()
             fresh(TO)
-            self.kept.done("code", self.code)
+        self.kept.done("engine", engine)
+        # A mesh takes 15 seconds and there are hundreds, so they stay while what makes meshes is the same. A new material
+        # is made inside the old one: what uses it goes on using it.
+        looks = [Path(__file__), Path(common.__file__), Path(layers.__file__), Path(unreal_style.__file__), Path(nodes.__file__)]
+        self.made_by("Surfaces/", kept.mark(*looks, *sorted(Path(HERE, "factory_parts").glob("*.hlsl"))), before)
+        self.made_by("Models/", kept.mark(SCREEN_SIZES, kept.code(__file__, "bring_in", "without_nanite", "settle", "make_mesh"),
+                                          kept.code(common.__file__, "models", "bring")))
+        self.made_by("Pictures/", kept.mark(kept.code(common.__file__, "picture", "bring")))
+
+    def made_by(self, folder, code, anew=False):
+        """What is in this folder is made again with another script. The materials beside it go with `Surfaces/`."""
+        if anew or self.kept.marks.get(f"code {folder}", code) != code:
+            for path in list(self.kept.marks):
+                if path.startswith(folder) or folder == "Surfaces/" and path.startswith("M_"):
+                    self.kept.forget(path)
+        self.kept.done(f"code {folder}", code)
 
     def get(self, path, mark, make):
         """`path` below TO. `make` gives the asset, and gets the old one if there is one."""
@@ -354,12 +369,18 @@ class Surfaces:
         self.painted, self.layered, self.pictures, self.used, self.made = painted, layered, pictures, used, {}
         self.style = {plan["name"].removeprefix("MI_"): plan for plan in unreal_style.plan()}
 
+    @staticmethod
+    def own(surface, name):
+        """The name of its material, for a surface that has one of its own."""
+        if surface.removeprefix("plain_") == "liquid":
+            return "M_Liquid" if name.startswith(("pipe_", "gauge")) else "M_Water"
+        return "M_Glass" if surface == "glass_clear" else None
+
     def get(self, surface, what, name):
         """`name`: the model it is for."""
-        if surface.removeprefix("plain_") == "liquid":
-            return self.liquid if name.startswith(("pipe_", "gauge")) else self.water
-        if surface == "glass_clear":
-            return self.glass
+        own = self.own(surface, name)
+        if own:
+            return {"M_Liquid": self.liquid, "M_Water": self.water, "M_Glass": self.glass}[own]
         name = f"MI_{surface}_{what}"
         if name not in self.made:
             parent, numbers, colours = self.painted, {"What": WHAT[what]}, {}
@@ -409,10 +430,13 @@ def without_nanite(mesh):
 
 def settle(mesh, level):
     settings = meshes.get_lod_build_settings(mesh, level)
-    for key, value in dict(recompute_normals=False, recompute_tangents=False, use_mikk_t_space=False,
-                           # Places and axes in there need more than the usual half numbers.
-                           use_full_precision_u_vs=True, generate_lightmap_u_vs=False,
-                           remove_degenerates=False).items():
+    wanted = dict(recompute_normals=False, recompute_tangents=False, use_mikk_t_space=False,
+                  # Places and axes in there need more than the usual half numbers.
+                  use_full_precision_u_vs=True, generate_lightmap_u_vs=False, remove_degenerates=False)
+    # Setting them builds the mesh again, also when nothing is new.
+    if all(settings.get_editor_property(key) == value for key, value in wanted.items()):
+        return
+    for key, value in wanted.items():
         settings.set_editor_property(key, value)
     meshes.set_lod_build_settings(mesh, level, settings)
 
@@ -432,7 +456,7 @@ def make_mesh(name, levels, surfaces, what):
             fail(f"{name}: level {n} did not go in")
     for n in range(len(parts)):
         settle(mesh, n)
-        if meshes.get_num_uv_channels(mesh, n) != 7:
+        if meshes.get_num_uv_channels(mesh, n) != (8 if what in ("machine", "mover") else 7):
             fail(f"{name}: level {n} lost the coordinates that hold its movement")
     if not meshes.set_lod_screen_sizes(mesh, SCREEN_SIZES[what][:len(parts)]):
         fail(f"{name}: the screen sizes were refused")
@@ -462,8 +486,12 @@ def make_meshes(assets, listed, surfaces, same):
             continue
         what = "mover" if name in same["movers"] else bake.what_is(name)
         # The surfaces first: a mesh that stays may have one whose numbers are new.
-        for material in {m for level in levels.values() for m in level["materials"]}:
+        used = {m for level in levels.values() for m in level["materials"]}
+        for material in used:
             surfaces.get(material, what, name)
+        # A mesh keeps the materials it was made with, so another choice of them is another mesh. For glass there was never
+        # another one, so the marks don't speak of it.
+        own = sorted({surfaces.own(material, name) for material in used} - {None, "M_Glass"})
 
         def new(old):
             if old:
@@ -472,7 +500,7 @@ def make_meshes(assets, listed, surfaces, same):
             mesh = make_mesh(name, levels, surfaces, what)
             unreal.log(f"Factory: {name} in {time.monotonic() - start:.1f} s")
             return mesh
-        made[name] = assets.get(path, kept.mark(what, *(Path(FROM, level["file"]) for level in levels.values())), new)
+        made[name] = assets.get(path, kept.mark(what, *(Path(FROM, level["file"]) for level in levels.values()), *([own] if own else [])), new)
     # What was made for models that are gone now.
     for path in [p for p in assets.kept.marks if p.startswith("Models/")]:
         if path.removeprefix("Models/") not in listed:
@@ -503,7 +531,7 @@ def make():
     # Always new. It goes first, because it holds on to all meshes.
     if files.does_asset_exist(TO + "/Models"):
         files.delete_asset(TO + "/Models")
-    clock, pictures = assets.get("Clock", "", lambda _: make_clock()), make_pictures(assets)
+    clock, pictures = assets.get("Clock", kept.mark(kept.code(__file__, "make_clock")), lambda _: make_clock()), make_pictures(assets)
     painted, layered = (assets.get(name, "", lambda _, on=on: make_surface(clock, pictures, on))
                         for name, on in (("M_Factory", False), ("M_Factory_layers", True)))
     liquid = assets.get("M_Liquid", "", lambda _: make_liquid(clock))

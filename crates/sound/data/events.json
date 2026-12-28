@@ -69,6 +69,13 @@
     "ClockChanged": "stage_reached",
     "StageReached": "stage_reached",
     "GuildChosen": "unlock",
+    "SideChosen": "unlock",
+    "WorkMade": "unlock",
+    "HandLent": "ratchet",
+    "Listened": "salt_ping",
+    "VeinFound": "unlock",
+    "SkillGrew": "unlock",
+    "AimSet": "menu_done",
     "Treating": "bandage",
     "Treated": "menu_done",
     "TreatingMate": ["bandage", "menu_done"],
@@ -150,7 +157,9 @@
     "Falls": ["tree_creaks", "tree_falls", "pebbles", "rocks_come"],
     "GrassFire": ["grass_takes_fire"],
     "HourTurned": "round_bell",
-    "Coaxed": {"silent": "the animals are heard themselves, and what it brings is told"}
+    "Coaxed": {"silent": "the animals are heard themselves, and what it brings is told"},
+    "Served": {"silent": "a moment at the table: the eating is seen, and the news tells it"},
+    "Needy": {"silent": "a line of news tells it"}
   },
   "PlayerCommand": {
     "Gear": {"silent": "what comes of it is told as Event.Gear"},
@@ -179,6 +188,7 @@
     "Sluice": {"silent": "heard as the sign: DamSign.*"},
     "Coax": {"silent": "the animals are heard themselves"},
     "TurnHour": {"silent": "the bell is Event.HourTurned"},
+    "DrinkWater": {"silent": "sounds as a drink of PlayerCommand.Eat"},
     "PickUpFind": {"silent": "heard as GotItems"},
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},
@@ -229,6 +239,10 @@
     "Treat": {"silent": "heard as Event.Treating"},
     "TreatMate": {"silent": "heard as Event.TreatingMate"},
     "ChooseGuild": {"silent": "heard as Event.GuildChosen"},
+    "Guild": {"silent": "heard as Event.SideChosen, WorkMade and HandLent"},
+    "Refine": {"silent": "heard as SiteChange.Refine"},
+    "Aim": {"silent": "heard as Event.AimSet"},
+    "Ground": {"silent": "heard as Event.Listened once the rod answers"},
     "Draw": "sword_draw",
     "Sheathe": "sword_sheathe",
     "Equip": "gear_on",
@@ -303,7 +317,9 @@
     "Split": "upgrade",
     "Aid": {"silent": "the machine only runs at another pace"},
     "Flow": {"silent": "the wheel only turns at another pace"},
-    "Craft": {"silent": "comes with the building or tuning, which is heard"}
+    "Craft": {"silent": "comes with the building or tuning, which is heard"},
+    "Learnt": {"silent": "heard as Event.WorkMade"},
+    "Refine": "upgrade"
   },
   "Refusal": {
     "NoSuchThing": "menu_no",
@@ -326,9 +342,12 @@
   },
   "ServerMessage": {
     "GearNews": {"silent": "state of the own gear"},
+    "GroundSeen": {"silent": "what is on the map; what is new is heard as Event.VeinFound and Event.Listened"},
+    "Rod": {"silent": "what the own rod looks for; its answer is Event.Listened"},
     "GearSight": {"silent": "state of what is in sight"},
     "Voice": {"silent": "It is heard itself."},
     "Hour": {"silent": "the bell is Event.HourTurned, and the sky is heard by itself"},
+    "Needs": {"silent": "a number of the player's own; hunger is told by Event.Needy"},
     "Burnt": {"silent": "the fire is heard where it burns, and its start is Event.GrassFire"},
     "Gear": {"silent": "only says what was chosen"},
     "Pieces": {"silent": "what a player owns; shown on the gear screen"},
@@ -462,6 +481,7 @@
     "Build": "menu_open",
     "Machine": "menu_open",
     "Bag": "bag_opens",
+    "Craft": "bag_opens",
     "Chest": "chest_opens",
     "Stage": "menu_open",
     "Contract": "paper_stamp",
@@ -490,6 +510,7 @@
   },
   "Next": {
     "Stay": {"silent": "nothing happens"},
+    "Craft": {"silent": "heard as Screen.Craft"},
     "Sure": "menu_over",
     "Close": "menu_close",
     "Wish": {"silent": "what becomes of the wish is heard"},
@@ -501,11 +522,13 @@
     "Open": "menu_open",
     "Refused": "menu_no",
     "Report": "menu_over",
-    "Want": {"silent": "heard as Want.*"}
+    "Want": {"silent": "heard as Want.*"},
+    "Quick": {"silent": "heard as Want.Slot"}
   },
   "Want": {
     "Act": "menu_press",
     "Hold": "menu_press",
+    "Slot": "menu_press",
     "Set": "menu_press",
     "Keys": "menu_press",
     "UsualKeys": "menu_press",

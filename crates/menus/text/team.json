@@ -1,16 +1,13 @@
 {
-	"team.title": "Your Team",
+	"team.title": "Team",
 	"team.you": "You",
 	"team.here": "Here",
 	"team.beside": "Beside you",
 	"team.away": "{distance} {way}",
-	"team.no_guild": "No guild yet",
-	"team.no_trade": "No trade yet",
-	"team.nobody": "Nobody here now",
-	"team.mark": "Your maker's mark, on all you make",
+	"team.nobody": "Free",
+	"team.mark": "Maker's mark",
 	"team.mark_is": "Maker's mark {n}",
-	"team.code": "Code to join you",
-	"team.how": "Send a friend the invitation. It holds the code.",
+	"team.code": "Code",
 	"team.closed": "Friends can come in when your world is open to them.",
 	"team.copy": "Copy an invitation"
 }

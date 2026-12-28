@@ -18,6 +18,7 @@ use crate::strays::is_stray;
 use crate::World;
 pub use ff_api::Piece;
 use ff_api::{GearCode, PlayerId, Refusal, OWN_MAKER};
+use ff_base::Rng;
 use ff_combat::{
     armour_item, armour_of, fine_item, good_work, make_of, most_wear, plies_of, scarred_full, scarred_mend_cost,
     weapon_of, worn_as, Gear, Parts, Smithed, Tuned, FISTS, MAKES, PIECE, WEAPONS,
@@ -200,7 +201,9 @@ impl World {
         bag.take(&cost)?;
         self.count(|b| &mut b.used, &cost);
         let mut new = piece;
-        new.works.past.mends = mends.saturating_add(1);
+        if !self.able(who.id, ff_content::Ability::NoScar) {
+            new.works.past.mends = mends.saturating_add(1);
+        }
         new.left = whole_wear(self, &new, 0);
         if let Some(pieces) = self.fights.pieces.get_mut(&who.id) {
             pieces[n] = new;
@@ -422,6 +425,11 @@ impl World {
 
     pub(crate) fn wear(&mut self, id: PlayerId, item: Option<&str>, parts: u32) {
         let Some(item) = item.and_then(|name| self.content.find_item(name)) else { return };
+        // Who takes good care of their things has blows that wear nothing.
+        let keep = u64::from(self.knack(id).keep_pct);
+        if keep > 100 && Rng::new(self.seed, &format!("keep {} {} {}", id.0, item.0, self.step)).below(keep) >= 100 {
+            return;
+        }
         let on = crate::kit::place_of(&self.content, item).and_then(|place| self.fights.kits.on(id, place));
         let Some(pieces) = self.fights.pieces.get_mut(&id) else { return };
         let Some(n) = in_use(pieces, on, item, parts) else { return };

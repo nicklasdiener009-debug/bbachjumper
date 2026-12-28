@@ -54,6 +54,16 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             json!({"what": what, "name": name, "n": left})
         }
         Event::Foaled { .. } => json!({"what": "foal"}),
+        Event::Needy { drink, empty } => {
+            let what = match (drink, empty) {
+                (false, false) => "hungry",
+                (false, true) => "starving",
+                (true, false) => "thirsty",
+                (true, true) => "parched",
+            };
+            json!({"what": what})
+        }
+        Event::Served { item: id } => json!({"what": "served", "item": item(id)}),
         Event::Heard { level, metres } => {
             json!({"what": if *level > 1 { "heard_further" } else { "heard" }, "n": metres})
         }
@@ -197,9 +207,42 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::Ranked { branch, rank } => {
             json!({"what": format!("ranked_{}", ff_content::BRANCHES.get(usize::from(*branch))?), "n": rank})
         }
+        Event::WorkMade { player, guild, rank, pick, new: true } => {
+            let work = &content.guild(*guild)?.work(*rank, *pick)?.id;
+            json!({"what": "work_made", "work": work, "player": player.0, "me": Some(*player) == client.player()})
+        }
+        Event::VeinFound { player, ore, first, lode, .. } => {
+            json!({"what": if *lode { "lode_found" } else { "vein_found" }, "item": item(ore), "first": first,
+                "player": player.0, "me": Some(*player) == client.player()})
+        }
+        // The map shows what the rods of the others say.
+        Event::Listened { player, reading: r } if Some(*player) == client.player() => {
+            let what = if r.is_quiet() {
+                "rod_quiet"
+            } else if r.deep {
+                "rod_deep"
+            } else {
+                "rod_pulls"
+            };
+            let ten = |mm: u32| f64::from(mm / 10_000) * 10.0;
+            json!({"what": what, "item": r.ore.map(|ore| item(&ore)), "n": ten(r.near_mm), "of": ten(r.far_mm)})
+        }
+        Event::Listened { .. } => return None,
         Event::SkillUsed { by, skill, .. } => {
             let id = &content.skill(*skill)?.id;
             json!({"what": "skill", "skill": id, "player": by.0, "me": Some(*by) == client.player()})
+        }
+        Event::SkillGrew { skill, grade } => {
+            json!({"what": "skill_grew", "skill": content.skill(*skill)?.id, "n": grade + 1})
+        }
+        Event::AimSet { player, at } => {
+            // Who set it sees it on the page.
+            if Some(*player) == client.player() {
+                return None;
+            }
+            let what = if at.is_some() { "aim" } else { "no_aim" };
+            let name = client.mates().iter().find(|m| m.player == *player).map_or("", |m| &m.name);
+            json!({"what": what, "player": player.0, "name": name, "aim": at.and_then(|at| crate::real::aim_name(content, at))})
         }
         Event::Dam { dam, owner, sign } => {
             let what = match sign {

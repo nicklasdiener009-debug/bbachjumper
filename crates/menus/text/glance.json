@@ -10,7 +10,6 @@
 	"glance.takes_too_little": "The {other} uses it more slowly than it comes.",
 	"glance.full_store": "The {other} is full.",
 	"glance.wrong_goods": "{goods} blocks its belt: it has no use for that.",
-	"glance.worked": "Worked {n} % of the last minute",
 	"glance.makes": "Makes {item}",
 	"glance.belt": "About {n} of {most} a minute",
 	"glance.belt_full": "Backed up: more comes than is used",

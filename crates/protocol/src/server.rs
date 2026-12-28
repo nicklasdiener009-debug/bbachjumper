@@ -7,11 +7,11 @@ use crate::{
     MOST_POINTS,
 };
 use ff_api::{
-    ApprenticeDoes, Barter, BuildKind, EntityId, Event, GearCode, Guild, Piece, PlayerId, PortRef, QuarterTurn,
-    Refusal, RouteStop, SignedOn, SiteChange, SiteId, Stack, TeamId, Trade,
+    Aim, ApprenticeDoes, Barter, BuildKind, Calling, DepositId, EntityId, Event, GearCode, Piece, PlayerId, PortRef,
+    QuarterTurn, Reading, Refusal, RouteStop, SignedOn, SiteChange, SiteId, Stack, TeamId, Trade,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, StateHash, Wire};
-use ff_content::{ClockId, ItemId, MachineId, StageId, StructureId, TransportId, UnlockId};
+use ff_content::{ClockId, ItemId, MachineId, ResourceId, StageId, StructureId, TransportId, UnlockId};
 
 pub const MOST_SLOTS: usize = 256;
 const LIST_BYTES: usize = 64 * 1024;
@@ -54,6 +54,10 @@ const MOST_TAKEN: usize = 32;
 /// Of the own team in `Hidden`; more are not told.
 pub const MOST_CELLARS: usize = 8;
 pub const MOST_WOUND: usize = 64;
+/// Veins and lodes that a team has found, and what its rods said.
+pub const MOST_VEINS: usize = 2048;
+pub const MOST_LODES: usize = 256;
+pub const MOST_HEARD: usize = 64;
 /// Signs of other teams that one player is told of at once, sales on the board of the halls, and teams with their people.
 pub const MOST_SIGNS: usize = 64;
 pub const MOST_SOLD: usize = 8;
@@ -153,6 +157,8 @@ messages! {
         /// Parcels of the own team in sight: those that are new, fell or had something
         /// taken out, and those that are gone.
         32 Parcels { list: Vec<ParcelSeen>, gone: Vec<EntityId> } Reliable LIST_BYTES;
+        /// How much food and water the player still has, 0 to 100. Whenever that changes; full until told.
+        78 Needs { food: u8, water: u8 } Reliable 8;
         /// What this player fights with and wears, see `PlayerCommand::Equip`. Whenever it changes, and after
         /// `Welcome` unless it is the plain sword and clothes.
         33 Gear { gear: GearCode } Reliable 24;
@@ -210,6 +216,11 @@ messages! {
         /// What only the own team knows of its base, whenever that changes: the floors with a cellar under them and what
         /// lies there, and the clockwork guards that are wound up. Each list replaces the one before.
         66 Hidden { cellars: Vec<(EntityId, Vec<(ItemId, u32)>)>, wound: Vec<EntityId> } Reliable 16 * 1024;
+        /// What the own team knows of the ground, whenever that changes: the veins it has found, and whether it knows how
+        /// rich each is; the lodes it has found; what its rods said, the oldest first. Each list replaces the one before.
+        79 GroundSeen { veins: Vec<(DepositId, bool)>, lodes: Vec<LodeSeen>, heard: Vec<HeardSeen> } Reliable 16 * 1024;
+        /// The own rod: what it looks for, and while its player listens until which tick. Whenever that changes.
+        80 Rod { seeks: Option<ItemId>, until: Option<u64> } Reliable 64;
         /// The signs of other teams on goods and gear that were stolen from them, as far as this player sees them just
         /// now; the last such goods that were sold at a Market Hall, the newest first; and who the people of each team
         /// in either list are. Whenever that changes. Each list replaces the one before.
@@ -256,6 +267,16 @@ messages! {
         /// The gear of others near by, cloth and clouds, whenever one of them changes.
         71 GearSight { sight: GearSight } Reliable 32 * 1024;
     }
+}
+
+wire_struct! {
+    /// Rich ore deep down that no map shows. `place`: its number in this world.
+    pub struct LodeSeen { pub place: u16, pub pos: Pos, pub resource: ResourceId, pub purity_pct: u16, pub site: SiteId }
+}
+
+wire_struct! {
+    /// What a rod said. Readings with the same `voice` are about the same ore; 0: nothing answered.
+    pub struct HeardSeen { pub reading: Reading, pub voice: u8 }
 }
 
 /// `FactoryOverview` holds no more lines in each of its lists.
@@ -875,10 +896,14 @@ wire_struct! {
         pub great_shares: Vec<TeamShare>,
         /// Who of the team has trades or has eaten, by player in rising order.
         pub folk: Vec<FolkNews>,
-        /// Who of the team has joined which guild, by player in rising order.
-        pub guilds: Vec<(PlayerId, Guild)>,
+        /// The guilds of everybody in the team who has joined one and their master works, by player in rising order.
+        pub guilds: Vec<(PlayerId, Calling)>,
+        /// How many belong to the team, whether they are here or not.
+        pub members: u8,
         /// What the villages make for the team.
         pub village: VillageNews,
+        /// What the team works towards.
+        pub aim: Option<Aim>,
     }
 }
 
@@ -958,6 +983,9 @@ wire_struct! {
         pub skills: Vec<u8>,
         /// For each branch the rank, and the tenths of the way to the next one. Empty: no practice yet.
         pub ranks: Vec<(u8, u8)>,
+        /// How far skills have grown, also those that were given back: the number of each, rising, and ten times its
+        /// grade with the tenths of the way to the next one.
+        pub grown: Vec<(u8, u8)>,
     }
 }
 
@@ -1282,6 +1310,7 @@ impl ServerMessage {
                     && wounds.len() == crate::PARTS
                     && parts.iter().chain([life, walk_pct]).all(|p| *p <= 100)
             }
+            Self::Needs { food, water } => *food <= 100 && *water <= 100,
             Self::Gear { gear } => ff_combat::Gear::from_code(*gear).is_some(),
             Self::Doors { list } => list.len() <= MOST_ENTRIES,
             Self::Calls { list } => list.len() <= MOST_CALLS,
@@ -1320,11 +1349,16 @@ impl ServerMessage {
                     && crate::kinds::rising(news.clocks.iter().map(|c| c.clock))
                     && news.folk.len() <= MOST_WANTED
                     && (news.folk.iter()).all(|f| {
-                        f.trades.len() <= 2 && f.skills.len() <= 250 && f.ranks.len() <= ff_content::BRANCHES.len()
+                        f.trades.len() <= 2
+                            && f.skills.len() <= 250
+                            && f.ranks.len() <= ff_content::BRANCHES.len()
+                            && crate::kinds::rising(f.grown.iter().map(|g| g.0))
+                            && f.grown.iter().all(|g| g.1 <= ff_content::GRADES * 10 + 9)
                     })
                     && crate::kinds::rising(news.folk.iter().map(|f| f.player))
                     && news.guilds.len() <= MOST_WANTED
                     && crate::kinds::rising(news.guilds.iter().map(|g| g.0))
+                    && news.guilds.iter().all(|g| g.1.is_possible())
             }
             Self::Bye { reason, .. } => reason.len() <= LONGEST_REASON,
             Self::Abroad { address, ticket } => address.len() <= crate::LONGEST_ADDRESS && ticket.len() <= 128,
@@ -1342,6 +1376,13 @@ impl ServerMessage {
             }
             Self::Hidden { cellars, wound } => {
                 cellars.len() <= MOST_CELLARS && cellars.iter().all(|c| c.1.len() <= 256) && wound.len() <= MOST_WOUND
+            }
+            Self::GroundSeen { veins, lodes, heard } => {
+                veins.len() <= MOST_VEINS
+                    && lodes.len() <= MOST_LODES
+                    && lodes.iter().all(|l| (1..=1000).contains(&l.purity_pct))
+                    && heard.len() <= MOST_HEARD
+                    && heard.iter().all(|h| h.reading.is_possible())
             }
             Self::Signs { seen, sold, makers } => {
                 let name = |n: &String| n.len() <= LONGEST_NAME_BYTES;
@@ -1374,7 +1415,11 @@ impl ServerMessage {
             Self::Voice { name, sound, .. } => {
                 name.len() <= LONGEST_NAME_BYTES && sound.len() <= crate::MOST_VOICE_BYTES
             }
-            Self::SiteHash { .. } | Self::Pong { .. } | Self::SiteLeft { .. } | Self::Spider { .. } => true,
+            Self::Rod { .. }
+            | Self::SiteHash { .. }
+            | Self::Pong { .. }
+            | Self::SiteLeft { .. }
+            | Self::Spider { .. } => true,
         }
     }
 }

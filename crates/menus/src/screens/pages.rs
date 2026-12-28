@@ -8,7 +8,8 @@ use crate::{Next, Screen, Want};
 use egui::{pos2, vec2, Align, Ui};
 
 /// The actions of `FFKeys.cpp` that stand here, row by row. Their words are those of the settings.
-pub const ALL: [&str; 17] = [
+pub const ALL: [&str; 18] = [
+    "craft",
     "planner",
     "overview",
     "stage",
@@ -53,18 +54,18 @@ pub fn does(action: &str) -> Does {
 pub fn show(ui: &mut Ui, kit: &Kit) -> (Option<&'static str>, Next) {
     let screen = ui.ctx().content_rect();
     let p = ui.painter().clone();
-    p.rect_filled(screen, 0.0, m::shade(0.72));
+    m::dusk(&p, screen);
     let (wide, high) = (250.0, 62.0);
-    let left = screen.center().x - wide * COLUMNS as f32 / 2.0;
+    let left = screen.left() + margin(screen);
     let top = screen.center().y - high * ALL.len().div_ceil(COLUMNS) as f32 / 2.0;
     let title = kit.say("rail.pages");
-    m::words(&p, pos2(screen.center().x, top - 66.0), Align::Center, &title, m::PLACE, m::BONE, Weight::Fell, false);
+    m::words(&p, pos2(left, top - 74.0), Align::Min, &title, m::PLACE, m::BONE, Weight::Title, false);
     let mut pressed = None;
     for (n, action) in ALL.iter().enumerate() {
         let at = pos2(left, top) + vec2((n % COLUMNS) as f32 * wide, (n / COLUMNS) as f32 * high);
         let words = kit.say(&format!("settings.key.{action}"));
         // Long words are set smaller, so that no two run into each other.
-        let long = p.layout_no_wrap(words.clone(), Weight::Fell.font(m::ITEM), m::BONE).size().x;
+        let long = p.layout_no_wrap(words.clone(), Weight::Title.font(m::ITEM), m::BONE).size().x;
         let size = if long > wide - 18.0 { m::SENTENCE - 2.0 } else { m::ITEM };
         if m::word_button(ui, kit, at, &words, size, false, true).clicked() {
             pressed = Some(*action);

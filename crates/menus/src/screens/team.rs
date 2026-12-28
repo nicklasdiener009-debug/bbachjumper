@@ -70,9 +70,10 @@ impl Team {
         let words = format!("{} {}", &code[..half], &code[half..]);
         kit.write(p, room.right_top() - vec2(0.0, 6.0), Align2::RIGHT_TOP, &words, 28.0, TEXT, Weight::Bold);
         let foot = cut_bottom(&mut room, 38.0);
-        let key = if self.line.is_empty() { "team.closed" } else { "team.how" };
-        let about = pos2(room.left(), room.top() + 34.0);
-        kit.write_in(p, about, room.width(), &kit.say(key), SMALL, SOFT, Weight::Regular);
+        if self.line.is_empty() {
+            let about = pos2(room.left(), room.top() + 34.0);
+            kit.write_in(p, about, room.width(), &kit.say("team.closed"), SMALL, SOFT, Weight::Regular);
+        }
         !self.line.is_empty() && kit.button_at(ui, foot, &kit.say("team.copy"), Kind::Main, true).clicked()
     }
 
@@ -131,13 +132,13 @@ fn member(p: &Painter, kit: &Kit, on: Rect, m: &Value) {
         (_, true) => kit.say("team.beside"),
         _ => kit.words.with("team.away", &[("distance", &map::metres(kit, to.length())), ("way", &map::way(kit, to))]),
     };
-    let guild = match text_of(&m["guild"]) {
-        "" => kit.say("team.no_guild"),
-        id => kit.words.name("guild", id),
-    };
+    let guilds = [&m["guild"], &m["side_guild"]].map(text_of).into_iter().filter(|id| !id.is_empty());
+    let guild = guilds.map(|id| kit.words.name("guild", id)).collect::<Vec<_>>().join(", ");
     let trades: Vec<&str> = list(&m["trades"]).iter().map(text_of).collect();
-    let trades = if trades.is_empty() { kit.say("team.no_trade") } else { trades.join(", ") };
-    for (i, (words, ink)) in [(place, TEXT), (guild, SOFT), (trades, SOFT)].iter().enumerate() {
+    let trades = trades.join(", ");
+    for (i, (words, ink)) in
+        [(place, TEXT), (guild, SOFT), (trades, SOFT)].iter().filter(|(w, _)| !w.is_empty()).enumerate()
+    {
         let at = foot.min + vec2(0.0, 4.0 + i as f32 * 20.0);
         kit.write_in(p, at, foot.width(), words, SMALL, *ink, Weight::Medium);
     }

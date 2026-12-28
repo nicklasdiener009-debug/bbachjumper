@@ -139,6 +139,7 @@ void FFFRocks::Raise(AActor& Land, TConstArrayView<FVector> Where, float Seconds
 		}
 		UInstancedStaticMeshComponent* New = NewObject<UInstancedStaticMeshComponent>(&Land);
 		New->SetMobility(EComponentMobility::Movable);
+		New->bAffectDistanceFieldLighting = false;
 		New->SetStaticMesh(Cloud);
 		New->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		New->SetCastShadow(false);

@@ -89,6 +89,7 @@ UInstancedStaticMeshComponent* FFFFire::PutUp(AActor& Land, const TCHAR* Name, i
 	}
 	UInstancedStaticMeshComponent* New = NewObject<UInstancedStaticMeshComponent>(&Land);
 	New->SetMobility(EComponentMobility::Movable);
+	New->bAffectDistanceFieldLighting = false;
 	New->SetStaticMesh(Mesh);
 	New->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	New->SetCastShadow(false);
@@ -254,7 +255,7 @@ TArray<FBox2D> FFFFire::Tick(AActor& Land, const UFFLinkSubsystem& Link, UMateri
 	return Changed;
 }
 
-/// One light for the whole fire, in the middle of what burns, that flickers.
+/// One light for the whole fire, in the middle of what burns, that flickers. High up and weak: at arm's length from the ground it burnt a white hole into it.
 void FFFFire::Light(AActor& Land, float Seconds)
 {
 	if (!Glow.IsValid())
@@ -270,7 +271,7 @@ void FFFFire::Light(AActor& Land, float Seconds)
 	}
 	Flicker = FMath::Fmod(Flicker + Seconds, 1000.f);
 	const float Now = 1.f + .12f * FMath::Sin(Flicker * 11.f) + .09f * FMath::Sin(Flicker * 17.3f + 1.f);
-	Glow->SetIntensity(9000.f * FMath::Min(Heat, 6.f) * Now);
+	Glow->SetIntensity(1200.f * FMath::Min(Heat, 6.f) * Now);
 	if (Heat > 0.f)
 	{
 		Middle /= Heat;
@@ -284,7 +285,7 @@ void FFFFire::Light(AActor& Land, float Seconds)
 				FTransform Foot;
 				Flames->GetInstanceTransform(One.Slot * FlamesEach, Foot, true);
 				Least = Away;
-				High = Foot.GetLocation().Z + 220.0;
+				High = Foot.GetLocation().Z + 600.0;
 			}
 		}
 		Glow->SetWorldLocation(FVector(Middle, High));

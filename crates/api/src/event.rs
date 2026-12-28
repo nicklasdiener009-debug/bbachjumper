@@ -1,4 +1,4 @@
-use crate::{EntityId, GearSign, PlayerId, RaidSide, SiteId, TeamId};
+use crate::{Aim, EntityId, GearSign, PlayerId, RaidSide, Reading, SiteId, TeamId};
 use ff_base::{wire_enum, Pos};
 use ff_content::{ClockId, Guild, ItemId, StageId, UnlockId};
 
@@ -107,6 +107,21 @@ wire_enum! {
         /// The team's guild clock runs again, or has another bonus.
         62 ClockChanged { clock: ClockId },
         63 GuildChosen { player: PlayerId, guild: Guild },
+        /// Somebody of the team has made a master work, or puts another one of a rank in use.
+        136 WorkMade { player: PlayerId, guild: Guild, rank: u8, pick: u8, new: bool },
+        /// Somebody lends this machine a hand: for so many seconds it is so much faster, in percent.
+        137 HandLent { by: PlayerId, entity: EntityId, percent: u8, seconds: u16 },
+        /// Somebody of the team has taken a second guild to their side, or let it go.
+        138 SideChosen { player: PlayerId, guild: Option<Guild> },
+        /// The rod of somebody of the team has answered.
+        139 Listened { player: PlayerId, reading: Reading },
+        /// Somebody of the team has put a vein on its map: by coming close to it, or by the rod. `first`: the team knew of
+        /// no other one of this ore. `lode`: a rich one deep down that no map shows.
+        140 VeinFound { player: PlayerId, ore: ItemId, first: bool, by_rod: bool, lode: bool },
+        /// Told to its player: a skill that they wear has grown to this grade, 1 to 3.
+        141 SkillGrew { skill: u8, grade: u8 },
+        /// Somebody has set or taken away the goal of the team.
+        142 AimSet { player: PlayerId, at: Option<Aim> },
         /// An arrow left a bow at this place. `speed` is in mm in a second; it falls as the content says.
         71 Loosed { by: PlayerId, pos: Pos, speed: Pos },
         /// The oldest arrow of `by` near this place is gone: it met a wall, the ground or somebody.
@@ -182,6 +197,10 @@ wire_enum! {
         132 Coaxed { by: PlayerId, kind: u8, pos: Pos },
         /// A team has called a storm, or else an early night, over the whole world. It begins in so many seconds.
         133 HourTurned { by: TeamId, storm: bool, seconds: u8 },
+        /// To a player: a Trencher Table has served them this.
+        134 Served { item: ItemId },
+        /// To a player: they are getting thirsty (`drink`) or hungry, or have nothing left at all (`empty`).
+        135 Needy { drink: bool, empty: bool },
         /// To a team: what happens where it works a vein with fire, or looks for its heart.
         104 Vein { entity: EntityId, sign: VeinSign },
         /// About a Mill Dam: to its team, and to a team it takes water from or that breaks it. `owner` is whose

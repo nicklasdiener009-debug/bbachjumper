@@ -21,78 +21,6 @@ ROOT = HERE.parents[3]
 sys.path.insert(0, str(HERE))
 pi = math.pi
 
-# The way through a belt wall and a lift floor, see boxes_cm of stone_belt_wall and stone_belt_floor.
-SLOT, SLOT_LOW, SLOT_HIGH, SHAFT = .6, .6, 2.2, .55
-
-
-def _wall_belt_stone():
-    from kit import box, flat_wall
-    keep = lambda x, z: not (abs(x) < SLOT + .12 and SLOT_LOW - .06 < z < SLOT_HIGH + .2)
-    flat_wall("stone_cut", 4, 4, .2, .25, .5, keep=keep)
-    # the stones that were left out beside the way, cut to fit, and the frame of the way
-    for s in (-1, 1):
-        z = SLOT_LOW
-        while z < SLOT_HIGH - .01:
-            box("lime", (.16, .22, .316), (s * (SLOT + .08), 0, z + .16), edge=.012)
-            z += .32
-        box("stone_cut", (.5, .2, .1), (s * (SLOT + .25), 0, SLOT_LOW - .05), edge=.008)
-    box("lime", (2 * SLOT + .5, .23, .12), (0, 0, SLOT_LOW - .06), edge=.012)
-    box("lime", (2 * SLOT + .5, .23, .3), (0, 0, SLOT_HIGH + .15), edge=.012)
-    for x in (-.93, .93):
-        box("stone_cut", (.42, .2, SLOT_HIGH + .3 - SLOT_LOW), (x, 0, (SLOT_LOW + SLOT_HIGH + .3) / 2), edge=.008)
-
-
-def _wall_belt_timber():
-    from kit import beam, box
-    from parts.shared import peg
-    for x in (-1.92, -SLOT - .08, SLOT + .08, 1.92):
-        beam("oak_dark", (x, 0, 0), (x, 0, 3.84), .16, .2, edge=.012)
-    for z in (.08, SLOT_LOW - .07, SLOT_HIGH + .08, 3.92):
-        beam("oak_dark", (-2, 0, z), (2, 0, z), .2 if z > 3 else .16, .2, edge=.012)
-    d = random.Random(3)
-
-    def boards(x0, x1, z0, z1):
-        n = max(1, round((x1 - x0) / .2))
-        for i in range(n):
-            w = (x1 - x0) / n
-            box("oak", (w - .006, .08 + d.uniform(-.004, .004), z1 - z0), (x0 + w * (i + .5), 0, (z0 + z1) / 2), edge=.006, grain=2)
-    boards(-1.84, -SLOT - .16, .16, 3.84)
-    boards(SLOT + .16, 1.84, .16, 3.84)
-    boards(-SLOT, SLOT, .16, SLOT_LOW - .15)
-    boards(-SLOT, SLOT, SLOT_HIGH + .16, 3.84)
-    for x in (-1.92, -SLOT - .08, SLOT + .08, 1.92):
-        for z in (.08, 3.92):
-            peg((x, -.1, z), (0, -1, 0), .018, .01)
-
-
-def _floor(stone):
-    from kit import box
-    d = random.Random(5)
-    surface = "stone_cut" if stone else "oak"
-    step = .5 if stone else .25
-    x = -2.0
-    while x < 2.0 - 1e-6:
-        spans = [(-2.0, -SHAFT), (SHAFT, 2.0)] if x + step > -SHAFT and x < SHAFT else [(-2.0, 2.0)]
-        for y0, y1 in spans:
-            if stone:
-                y = y0
-                while y < y1 - 1e-6:
-                    long = min(d.uniform(.45, .8), y1 - y)
-                    if y1 - y - long < .2:
-                        long = y1 - y
-                    box(surface, (step - .012, long - .012, .2), (x + step / 2, y + long / 2, .1), edge=.012)
-                    y += long
-            else:
-                box(surface, (step - .008, y1 - y0, .06), (x + step / 2, (y0 + y1) / 2, .17), edge=.006, grain=1)
-        x += step
-    if not stone:
-        for y in (-1.9, -.75, .75, 1.9):
-            box("oak_dark", (4.0, .18, .14), (0, y, .07), edge=.012)
-    for s in (-1, 1):       # the iron rim round the way
-        box("iron_forged", (2 * SHAFT + .12, .06, .03), (0, s * (SHAFT + .03), .186), edge=.004)
-        box("iron_forged", (.06, 2 * SHAFT, .03), (s * (SHAFT + .03), 0, .186), edge=.004)
-
-
 def bound_wall():
     from kit import box, flat_wall, rivet, towards
     for s, depth in ((-1, -.5), (1, .5)):
@@ -473,6 +401,7 @@ PIECES = {
     "apprentice_stand": apprentice_stand,
     **importlib.import_module("building").PIECES,
     **importlib.import_module("places").PIECES,
+    **importlib.import_module("signals").PIECES,
     **{name: _defence(name) for name in ("battlement", "snare", "spike_bed")},
     "raising_crane": raising_crane,
     "flood_gate": flood_gate, "log_slide": log_slide, "log_boom": log_boom, "mill_dam": mill_dam,
@@ -482,8 +411,6 @@ PIECES = {
     "hand_cart": _decor("more", "hand_cart"), "vine_trellis": _decor("more", "vine_trellis"), "sundial": _decor("more", "sundial"),
     "weather_vane": _decor("more", "weather_vane"),
     "fire_stack": fire_stack, "sounding_stake": sounding_stake,
-    "stone_belt_wall": _wall_belt_stone, "timber_belt_wall": _wall_belt_timber,
-    "stone_belt_floor": lambda: _floor(True), "plank_belt_floor": lambda: _floor(False),
     "bound_wall": bound_wall, "gravel_path": gravel_path,
     "iron_railing": _decor("more", "iron_railing"), "name_board": _decor("body", "name_board"), "fingerpost": _decor("body", "fingerpost"),
     "lamp_post": _decor("body", "post_lamp"), "brazier": _decor("body", "brazier"), "banner": _decor("more", "banner"),
@@ -498,7 +425,8 @@ PIECES = {
 # level 1, which such a small piece reaches after a few metres, they may move five times that.
 CLOSE = {"bedroll": .0003}
 # How far the surface of a part may move near by, as a share of what auto_far allows.
-FINER = {**importlib.import_module("building").FINER, **importlib.import_module("places").FINER, "banner": .3, "battlement": .08, "snare": .15, "spike_bed": .3}
+FINER = {**importlib.import_module("building").FINER, **importlib.import_module("places").FINER,
+         **importlib.import_module("signals").FINER, "banner": .3, "battlement": .08, "snare": .15, "spike_bed": .3}
 # The content lays the boardwalk along x.
 TURNED = {"boardwalk": pi / 2}
 
@@ -578,10 +506,12 @@ def one(work, to, name, coarse):
             near = lambda *a: (error := auto_far.near(*a)) and error * FINER[name]
         if name in CLOSE:
             near = lambda *a: auto_far.near(*a) and CLOSE[name]
-        if name.startswith(("place_", "yard_", "wayside_")) or "foundation" in name:
+        if name.startswith(("place_", "yard_", "wayside_")) or "foundation" in name or "_belt_floor" in name:
             # Walked round and into, so level 0 keeps every part: thinned or left out where no ray found it, walls get holes.
             near = lambda *a: .001
-        shapes.__dict__.update(SIZE=1024 if name in ("bound_wall", "gravel_path", "stock_pen", "keepsake_house", "great_orrery", "fountain", "founders_statue", *CLOCK) else 512, GRID=.5, OWN={}, INSIDE={}, POINTS={}, MARKS=Marks(), near=near,
+        # Seen from below and from inside too: a face left out for lying in the dark is a hole in an eave.
+        hidden = 2.0 if name.startswith(("place_", "yard_", "wayside_")) or "foundation" in name or "_belt_floor" in name else .97
+        shapes.__dict__.update(SIZE=1024 if name in ("bound_wall", "gravel_path", "stock_pen", "keepsake_house", "great_orrery", "fountain", "founders_statue", *CLOCK) else 512, GRID=.5, OWN={}, INSIDE={}, POINTS={}, MARKS=Marks(), near=near, HIDDEN=hidden,
                                LEVELS=auto_far.levels())
         if name == "battlement":        # thinned, its single stones leave holes: from far off it is its four blocks
             blocks = auto_far.levels(((-2, -.19, 0), (2, .19, 1.1)), *(((x - .5, -.17, 1.1), (x + .5, .17, 1.68)) for x in (-1.5, 0, 1.5)))

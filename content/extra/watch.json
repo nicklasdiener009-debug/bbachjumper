@@ -298,6 +298,34 @@
     "riveted_hose"
    ]
   },
+  "hazel_rod": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "A forked hazel branch is peeled, and its grip bound with cord.",
+   "in": [
+    "stick",
+    "rope"
+   ],
+   "out": [
+    "hazel_rod"
+   ]
+  },
+  "copper_rod": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Copper is drawn out round, bent into a fork and wound with thread.",
+   "in": [
+    "copper_bar",
+    "linen_thread"
+   ],
+   "out": [
+    "copper_rod"
+   ]
+  },
   "felling_hatchet": {
    "machines": [
     "joiner_bench"
@@ -4032,6 +4060,20 @@
     "steel_spring"
    ]
   },
+  "silver_rod": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "A fork of bright silver is sprung on two coils that set it humming.",
+   "in": [
+    "silver_bar",
+    "steel_spring"
+   ],
+   "out": [
+    "silver_rod"
+   ]
+  },
   "press_screw": {
    "machines": [
     "joiner_bench"
@@ -7235,6 +7277,22 @@
    ],
    "out": [
     "lodestone_needle"
+   ]
+  },
+  "star_rod": {
+   "machines": [
+    "grand_workshop"
+   ],
+   "motion": "fit",
+   "line": "Needles float in a ring of sky steel, and silver wire runs down both arms of the fork.",
+   "in": [
+    "sky_steel",
+    "lodestone_needle",
+    "silver_wire",
+    "garnet_stone"
+   ],
+   "out": [
+    "star_rod"
    ]
   },
   "mirror_glass": {

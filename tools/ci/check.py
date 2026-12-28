@@ -99,7 +99,12 @@ def check_rust_4(root=ROOT):
 
 
 def check_rust_client(root=ROOT):
-    named = [word for name in CLIENT_CRATES for word in ("-p", name)]
+    """The library the game loads, whose tests play whole games; with the other client crates it passes the time limit."""
+    return run("cargo", "test", "-p", "ff-client-lib", "--quiet", folder=root)
+
+
+def check_rust_client_2(root=ROOT):
+    named = [word for name in CLIENT_CRATES if name != "ff-client-lib" for word in ("-p", name)]
     return run("cargo", "test", *named, "--quiet", folder=root)
 
 
@@ -110,10 +115,11 @@ def server_programs(root=ROOT):
     return [["--lib"], ["--bins"], *(["--test", t["name"]] for t in targets if t["kind"] == ["test"])]
 
 
-# The server's tests take longest and mostly wait for a clock, so GitHub divides them over three machines. These
-# are the long ones of the second and third; the first runs every program that is not named here, a new one too.
-SERVER_PARTS = (("old_saves", "raid_hour", "yards", "cheats"),
-                ("killed", "farms", "power_grid", "late_machines", "other_worlds"))
+# The server's tests take longest and mostly wait for a clock, so GitHub divides them over four machines. These
+# are the long ones of the second, third and fourth; the first runs every program that is not named here, a new one too.
+SERVER_PARTS = (("old_saves", "cheats"),
+                ("killed", "farms", "power_grid", "late_machines", "raid_hour", "yards"),
+                ("other_worlds", "expedition", "grass_fire", "flocks"))
 
 
 def in_part(program, part):
@@ -146,6 +152,10 @@ def check_server_2(root=ROOT):
 
 def check_server_3(root=ROOT):
     return check_server(root, 2)
+
+
+def check_server_4(root=ROOT):
+    return check_server(root, 3)
 
 
 def check_client_rust(root=ROOT):
@@ -414,24 +424,45 @@ def check_speed(root=ROOT):
     if not base:
         return ["speed: no commit of main to compare with; fetch more history"]
     main = root / "target/speed-main"
+    # The program of every version built here is kept under the version's tree. GitHub's cache of main then holds
+    # the one a pull request is compared with, and building it again took minutes of the time limit.
+    built = root / "target/speed-built"
+    def git(*words):
+        return subprocess.run(["git", *words], cwd=root, check=True, text=True, capture_output=True).stdout.strip()
     def forget():
         subprocess.run(["git", "worktree", "remove", "--force", str(main)], cwd=root, capture_output=True)
         shutil.rmtree(main, ignore_errors=True)
         subprocess.run(["git", "worktree", "prune"], cwd=root, capture_output=True)
+    def build(side, sources):
+        # Two folders: in one, cargo would take the program of the other version for up to date.
+        target = root / "target" / f"speed-{side}"
+        return (run("cargo", "build", "--release", "--quiet", "--manifest-path", "tools/player/Cargo.toml",
+                    "--target-dir", str(target), "--bin", "ff-endure", folder=sources), target / "release/ff-endure")
     forget()
     try:
-        problems = run("git", "worktree", "add", "--quiet", "--detach", str(main), base, folder=root)
+        here, there = git("rev-parse", "HEAD^{tree}"), git("rev-parse", f"{base}^{{tree}}")
+        # Sources that are not committed have no tree of their own, so their program is not kept.
+        committed = not git("status", "--porcelain")
+        problems, new = build("new", root)
         if problems:
             return problems
-        served = []
-        # Two folders: in one, cargo would take the program of the other version for up to date.
-        for side, sources in (("new", root), ("old", main)):
-            target = root / "target" / f"speed-{side}"
-            problems = run("cargo", "build", "--release", "--quiet", "--manifest-path", "tools/player/Cargo.toml",
-                           "--target-dir", str(target), "--bin", "ff-endure", folder=sources)
+        built.mkdir(parents=True, exist_ok=True)
+        old = built / there
+        if not old.exists():
+            problems = run("git", "worktree", "add", "--quiet", "--detach", str(main), base, folder=root)
             if problems:
                 return problems
-            served += [f"--{side}", f"{shlex.quote(str(target / 'release/ff-endure'))} {SERVED}"]
+            problems, program = build("old", main)
+            if problems:
+                return problems
+            shutil.copy2(program, old)
+        for kept in built.iterdir():
+            if kept.name not in (here, there):
+                kept.unlink()
+        if committed:
+            shutil.copy2(new, built / here)
+        served = [word for side, program in (("new", new), ("old", old))
+                  for word in (f"--{side}", f"{shlex.quote(str(program))} {SERVED}")]
         budget = root / "tools/budget"
         # The server waits for its log to be on disk in every step measured. What the cache and the builds left
         # unwritten must be there first, or a tick waits for gigabytes that have nothing to do with it.
@@ -454,12 +485,12 @@ def check_self(root=ROOT):
 
 
 STEPS = {"files": check_files, "secrets": check_secrets, "deps": check_deps, "simulation": check_simulation, "assets": check_assets, "engine": check_engine, "unreal": check_unreal,
-         "self": check_self, "lint": check_lint, "rust": check_rust, "rust-2": check_rust_2, "rust-3": check_rust_3, "rust-4": check_rust_4, "rust-client": check_rust_client,
-         "server": check_server, "server-2": check_server_2, "server-3": check_server_3, "client-rust": check_client_rust, "content": check_content, "proofs": check_proofs, "tools": check_tools, "bots": check_bots, "netsim": check_netsim,
+         "self": check_self, "lint": check_lint, "rust": check_rust, "rust-2": check_rust_2, "rust-3": check_rust_3, "rust-4": check_rust_4, "rust-client": check_rust_client, "rust-client-2": check_rust_client_2,
+         "server": check_server, "server-2": check_server_2, "server-3": check_server_3, "server-4": check_server_4, "client-rust": check_client_rust, "content": check_content, "proofs": check_proofs, "tools": check_tools, "bots": check_bots, "netsim": check_netsim,
          "screens": check_screens, "budget": check_budget, "speed": check_speed}
 ALONE = ("netsim", "budget", "speed")
 # On one computer these follow each other, so that no more server programs run at once than on GitHub.
-IN_TURN = ("server", "server-2", "server-3")
+IN_TURN = ("server", "server-2", "server-3", "server-4")
 # These read every file, take seconds, and run on every change.
 ALWAYS = ("files", "secrets", "deps", "simulation", "assets", "engine", "unreal", "self")
 # GitHub divides the steps over these machines, side by side. Each step is on exactly one (test_check.py).
@@ -471,9 +502,11 @@ MACHINES = {
     "rust-3": ("rust-3",),
     "rust-4": ("rust-4",),
     "rust-client": ("rust-client",),
+    "rust-client-2": ("rust-client-2",),
     "server": ("server",),
     "server-2": ("server-2",),
     "server-3": ("server-3",),
+    "server-4": ("server-4",),
     "bots": ("bots",),
     "speed": ("speed",),
 }
@@ -490,6 +523,8 @@ AFFECTS = (
     (r"unreal/(?!Data/)", ("tools",)),   # its C++ is compiled by hand before merging
     (r"world/", ("tools",)),
 )
+# What the whole game on the real map depends on. Machines of their own in checks.yml play it.
+REAL_GAME = r"(crates|content|world|docs/plan/world-art/map|\.github)/|Cargo\.|rust-toolchain|tools/ci/check\.py$"
 
 
 def affected(paths):
@@ -516,13 +551,15 @@ def main(names):
     # As on GitHub (checks.yml): no debugger here, so builds are faster and smaller.
     os.environ.setdefault("CARGO_PROFILE_DEV_DEBUG", "0")
     os.environ.setdefault("CARGO_INCREMENTAL", "0")
-    wanted = list(STEPS)
+    wanted, game = list(STEPS), True
     if "--since" in names:
         at = names.index("--since")
-        wanted = affected(changed_since(names[at + 1]))
+        changed = changed_since(names[at + 1])
+        wanted, game = affected(changed), any(re.match(REAL_GAME, path) for path in changed)
         names = names[:at] + names[at + 2:]
     if names == ["--plan"]:   # for GitHub: the machines that have something to do
         print("machines=" + json.dumps([m for m, steps in MACHINES.items() if set(steps) & set(wanted)]))
+        print("game=" + json.dumps(game))
         return False
     if names[:1] == ["--machine"]:
         names = [step for machine in names[1:] for step in MACHINES[machine]]

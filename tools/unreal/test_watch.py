@@ -1,5 +1,6 @@
 """The day and night round, with a small repository and small programs in place of the engine."""
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -11,6 +12,7 @@ import pytest
 
 import play
 import station
+import art
 import watch
 
 MAKE = """import os, pathlib, sys
@@ -188,3 +190,37 @@ def test_the_art_branch_fills_the_packs(place, tmp_path):
     subprocess.run(["git", "checkout", "-q", "main"], cwd=source, check=True)
     assert place.once() == 0
     assert (place.work / "packs/art/models-3/a.glb").read_text() == "model"
+
+
+def test_a_shared_folder_gets_only_what_changed(tmp_path):
+    zips, asked = {}, []
+
+    def pack(files):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as inside:
+            for name, text in files.items():
+                inside.writestr(zipfile.ZipInfo(name), text)
+        data = buffer.getvalue()
+        sha = hashlib.sha256(data).hexdigest()
+        zips[sha] = data
+        return sha
+
+    def bring(*lines):
+        asked.clear()
+        art.update(tmp_path, "\n".join(f"{name} {sha} {sha}" for name, sha in lines),
+                   lambda part, file: (asked.append(part), file.write(zips[part])), lambda text: None)
+        return {f.name: f.read_text() for f in (tmp_path / "models").iterdir()}
+
+    whole = pack({"a": "1", "gone": "1"})
+    assert bring(("models", whole)) == {"a": "1", "gone": "1"}
+    one, two = pack({"a": "2"}), pack({"b": "2", "moves": "2"})
+    assert bring(("models+00", one), ("models+01", two)) == {"a": "2", "b": "2", "moves": "2"}
+    assert bring(("models+00", one), ("models+01", two)) and not asked
+    # One file moves to another pack and one goes: only the changed packs are fetched, and nothing old stays.
+    more, less = pack({"a": "2", "moves": "3"}), pack({"b": "2"})
+    assert bring(("models+00", more), ("models+01", less)) == {"a": "2", "b": "2", "moves": "3"}
+    assert bring(("models+00", more)) == {"a": "2", "moves": "3"} and not asked
+    # A damaged pack leaves the set as it was.
+    zips["0" * 64] = b"broken"
+    assert bring(("models+00", "0" * 64)) == {"a": "2", "moves": "3"}
+    assert bring(("models", whole)) == {"a": "1", "gone": "1"}

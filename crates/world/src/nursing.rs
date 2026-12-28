@@ -63,7 +63,7 @@ impl World {
         self.players.set_input(who.id, ff_players::Input { turn, ..ff_players::Input::default() })?;
         self.players.stop_mining(who.id);
         self.hours.raids.stop_pulling(who.id);
-        let pace = u64::from(self.tended_pct(mate).max(100)) * self.number("treat_mate_pct", 200).max(100);
+        let pace = u64::from(self.tended_pct(mate).max(100)) * self.number_of(who.id, "treat_mate_pct", 200).max(100);
         let until = self.step + (u64::from(seconds) * STEPS_PER_SECOND * 10_000).div_ceil(pace);
         let blows = (self.fights.hurt(who.id).map(|h| h.since), hurt);
         self.nursing.insert(who.id, Nursing { mate, item, part, until, blows });
@@ -112,7 +112,7 @@ impl World {
             };
             let near = calm(by).zip(calm(now.mate)).is_some_and(|(a, b)| a.within(b, reach));
             let struck = self.fights.hurt(now.mate).is_none_or(|h| h.since != now.blows.1)
-                || self.fights.hurt(by).is_some_and(|h| now.blows.0 != Some(h.since));
+                || self.fights.hurt(by).is_some_and(|h| h.since != 0 && now.blows.0 != Some(h.since));
             if !near || struck {
                 self.stop_nursing(by);
             } else if now.until <= self.step {

@@ -31,7 +31,7 @@ fn the_picture_goes_on_in_the_younger_world_of_an_expedition() {
     let marks = "model belt_1\n";
     let mut drawings = [0, 1].map(|_| Drawing::new(marks).unwrap());
     let mut clocks = |s: &Stage| {
-        let clock = |(d, p): (&mut Drawing, &Player)| d.show(&p.client, &[], &[]).clock;
+        let clock = |(d, p): (&mut Drawing, &Player)| d.show(&p.client, &[], &[], &[]).clock;
         drawings.iter_mut().zip(&s.players).map(clock).collect::<Vec<_>>()
     };
     s.run(1200);

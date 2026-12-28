@@ -608,10 +608,10 @@ void AFFFactory::ShowPile(uint32 Item, bool bShadow, TConstArrayView<const FfGoo
 	View.Copies->BatchUpdateInstancesTransforms(0, View.Now, View.Before, false, true, false);
 }
 
-bool AFFFactory::IsHorse(uint32 Model) const
+bool AFFFactory::IsCalled(uint32 Model, const TCHAR* Name) const
 {
 	const UStaticMesh* Mesh = Models->Models.IsValidIndex(Model) ? Models->Models[Model].Get() : nullptr;
-	return Mesh && Mesh->GetName().Contains(TEXT("riding_horse"));
+	return Mesh && Mesh->GetName().Contains(Name);
 }
 
 void AFFFactory::ShowMoved(const FfDraw& Draw)
@@ -630,12 +630,14 @@ void AFFFactory::ShowMoved(const FfDraw& Draw)
 	if (Horses)
 	{
 		Horses->Near.Reset();
+		Horses->Skiffs.Reset();
 	}
-	// FFPeople draws those near the eyes with bones.
-	const auto Elsewhere = [this, Horses](const FfMoved& Is)
+	const auto Near = [this, Horses](const FfMoved& One, const TCHAR* Name)
 	{
-		return Horses && IsHorse(Is.model) && FVector::DistSquared(Place(Is.at), Seen) < FMath::Square(Horses->Within);
+		return Horses && IsCalled(One.model, Name) && FVector::DistSquared(Place(One.at), Seen) < FMath::Square(Horses->Within);
 	};
+	// FFPeople draws those near the eyes with bones.
+	const auto Elsewhere = [&Near](const FfMoved& One) { return Near(One, TEXT("riding_horse")); };
 	for (size_t i = 0; i < Draw.moved_count; ++i)
 	{
 		const FfMoved& Is = Draw.moved[i];
@@ -645,6 +647,11 @@ void AFFFactory::ShowMoved(const FfDraw& Draw)
 			const bool bCart = i + 1 < Draw.moved_count && Draw.moved[i + 1].entity == Is.entity;
 			Horses->Near.Add({Is.entity, Place(Is.at), FMath::RadiansToDegrees(double(Is.turn)), bCart});
 			continue;
+		}
+		if (Near(Is, TEXT("skiff")))
+		{
+			// As the material turns them, see factory_parts/motion.hlsl.
+			Horses->Skiffs.Add(Is.entity, {Place(Is.at), FMath::RadiansToDegrees(double(Is.turn)), FMath::Frac(Is.data[0] + Is.data[1] * Draw.clock), Is.data[1]});
 		}
 		++Moved.FindOrAdd(Is.model).Count;
 	}

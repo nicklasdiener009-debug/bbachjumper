@@ -9,6 +9,7 @@ import math
 import os
 import random
 import shutil
+import re
 import struct
 import subprocess
 import sys
@@ -185,6 +186,32 @@ class Baked(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     bake.marks("loom", named(bad))
 
+    def test_a_machine_builds_itself_from_the_ground_up(self):
+        def box(low, high):
+            """Eight corners, each shared by all its sides."""
+            at = [(x, y, z) for x in (low[0], high[0]) for y in (low[1], high[1]) for z in (low[2], high[2])]
+            return at, [0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7, 0, 1, 4, 4, 1, 5, 2, 3, 6, 6, 3, 7]
+        at, index = [], []
+        for one in (((0, 2, 0), (2, 3, 2)), ((0, 0, 0), (2, 1, 2)), ((0.9, 2.1, 2), (1, 2.2, 2.05))):
+            corners, sides = box(*one)
+            index += [len(at) + i for i in sides]
+            at += corners
+        levels = [{"oak": {"at": at, "index": index, "uv": [[]] * 7}}, {"oak": {"at": at[:16], "index": index[:48], "uv": [[]] * 7}}]
+        for m in levels:
+            m["oak"]["uv"] = list(m["oak"]["uv"])
+        bake.rises(levels)
+        near, far = (m["oak"]["uv"][7] for m in levels)
+        roof, floor, nail = (set(near[n * 8:n * 8 + 8]) for n in range(3))
+        self.assertEqual([len(roof), len(floor)], [1, 1])       # a piece stays whole
+        self.assertLess(min(floor), min(roof))
+        self.assertEqual(nail, roof)                            # and brings its nails
+        self.assertEqual(near[:16], far)                        # the same from afar
+        self.assertLess(max(roof)[0], bake.LONGEST)
+
+    def test_the_picture_knows_how_long_that_takes(self):
+        rust = (Path(__file__).parents[2] / "crates/drawing/src/scene.rs").read_text("utf-8")
+        self.assertIn(f"const RISES: f64 = {bake.LONGEST + 1};", rust)
+
     def test_laid_pieces_touch(self):
         self.assertEqual([bake.closed(x) for x in (-0.486, 0.486, 0.5, 0.47, 0.0)], [-0.5, 0.5, 0.5, 0.47, 0.0])
 
@@ -200,6 +227,12 @@ class Baked(unittest.TestCase):
             self.assertIn("belt_1", laid)
             for name in laid:
                 self.assertIn(f"model {name}_x{bake.LONG}", known)
+            # The import refuses a model that lost some of them.
+            for name, levels in listed.items():
+                for level in levels.values():
+                    made = bake.Glb(Path(folder) / level["file"]).json["meshes"][0]["primitives"]
+                    sets = {sum(key.startswith("TEXCOORD") for key in part["attributes"]) for part in made}
+                    self.assertEqual(sets, {8 if bake.what_is(name) == "machine" else 7}, level["file"])
             long = bake.Glb(Path(folder) / "belt_1_x8_level0.glb")
             one = bake.Glb(Path(folder) / "belt_1_level3.glb")
             size = [[a for a in g.json["accessors"] if "min" in a] for g in (one, long)]
@@ -283,9 +316,10 @@ class StandIns(unittest.TestCase):
                 self.assertAlmostEqual(min(v[1] for v in corners), 0.0, delta=0.08)
 
     def test_rail_cart_turns_its_wheels_and_the_barge_floats(self):
-        for name, turns in (("rail_cart", {0, bake.ROLL, bake.COVER}), ("boat", {0, bake.COVER}), ("skiff", {0, bake.COVER})):
-            for level in self.pieces[name][0]:
-                self.assertEqual({int(uv[1]) for m in level.values() for uv in m["uv"][4]}, turns, name)
+        for name, turns in (("rail_cart", {0, bake.ROLL, bake.COVER}), ("boat", {0, bake.COVER}), ("skiff", {0, bake.ROLL, bake.COVER})):
+            for n, level in enumerate(self.pieces[name][0]):
+                far = {bake.ROLL} if name == "skiff" and n == 3 else set()  # its oars are too thin to be seen from there
+                self.assertEqual({int(uv[1]) for m in level.values() for uv in m["uv"][4]}, turns - far, name)
                 low = min(v[1] for m in level.values() for v in m["at"])
                 # Wheels stand on the ground, a hull dips a little into the water.
                 self.assertAlmostEqual(low, -0.2 if name == "boat" else 0.0, delta=0.08)
@@ -443,7 +477,9 @@ class Script(unittest.TestCase):
         engine = mock.MagicMock()
         subsystem = engine.get_editor_subsystem.return_value
         subsystem.set_lod_from_static_mesh.side_effect = lambda mesh, level, *_: level
-        subsystem.get_num_uv_channels.return_value = 7
+        # Machines have one set more, for how they build themselves.
+        subsystem.get_num_uv_channels.side_effect = lambda *_: 8 if bake.what_is(
+            files.duplicate_asset.call_args[0][1].rsplit("/")[-1]) == "machine" else 7
         files, disk = engine.EditorAssetLibrary, set()
         # What is saved stands on the disk; an import that breaks off leaves nothing half done.
         files.does_asset_exist.side_effect = lambda path: path in disk
@@ -514,6 +550,21 @@ class Script(unittest.TestCase):
                     # Somebody emptied the folder, or the script is another one.
                     disk.discard("/Game/Made/Factory/Models/mill")
                     self.assertEqual(again(), ["mill"])
+                    # New code for the looks makes the materials anew, inside the old ones, and no mesh.
+                    marks_of, emptied = Path(folder) / "factory-kept.json", engine.MaterialEditingLibrary.delete_all_material_expressions
+
+                    def with_marks(**changed):
+                        emptied.reset_mock()
+                        now = {k: v for k, v in json.loads(marks_of.read_text("utf-8")).items() if changed.get(k, "") is not None}
+                        marks_of.write_text(json.dumps(now | {k: v for k, v in changed.items() if v is not None}), "utf-8")
+                        return again()
+                    self.assertEqual((with_marks(**{"code Surfaces/": "another"}), pictures, emptied.call_count), ([], [], 5))
+                    self.assertEqual((again(), emptied.call_count), ([], 5))
+                    # So does a file of marks from before they were apart.
+                    parts = dict.fromkeys(("engine", "code Surfaces/", "code Models/", "code Pictures/"))
+                    self.assertEqual((with_marks(code="old", **parts), pictures, emptied.call_count), ([], [], 5))
+                    self.assertEqual(len(with_marks(**{"code Models/": "another"})), len(listed))
+                    self.assertEqual((again(), pictures), ([], []))
                     engine.SystemLibrary.get_engine_version.return_value = "newer"
                     self.assertEqual(len(again()), len(listed))
                     with self.assertRaises(RuntimeError):

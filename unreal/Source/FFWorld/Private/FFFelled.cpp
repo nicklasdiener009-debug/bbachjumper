@@ -170,6 +170,7 @@ void FFFFelled::Raise(AActor& Land, FDown& One) const
 	const float Now = UKismetMaterialLibrary::GetScalarParameterValue(&Land, Air, TEXT("Time"));
 	UInstancedStaticMeshComponent* Dust = NewObject<UInstancedStaticMeshComponent>(&Land);
 	Dust->SetMobility(EComponentMobility::Movable);
+	Dust->bAffectDistanceFieldLighting = false;
 	Dust->SetStaticMesh(Cloud);
 	Dust->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Dust->SetCastShadow(false);

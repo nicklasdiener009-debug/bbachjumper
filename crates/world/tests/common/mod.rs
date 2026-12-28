@@ -55,8 +55,16 @@ pub fn easy_content(all_unlocked: bool) -> Content {
     c.machines
         .iter_mut()
         .filter(|m| {
-            !["millpond_wheel", "deep_shaft", "fractionating_tower", "pattern_loom", "clockwork_assembler", "stud_fold"]
-                .contains(&m.id.as_str())
+            ![
+                "millpond_wheel",
+                "deep_shaft",
+                "fractionating_tower",
+                "pattern_loom",
+                "clockwork_assembler",
+                "stud_fold",
+                "trencher_table",
+            ]
+            .contains(&m.id.as_str())
         })
         .step_by(2)
         .for_each(|m| m.power_w = 0);
@@ -356,8 +364,8 @@ pub fn machine_of(w: &World, entity: EntityId) -> Option<MachineId> {
 
 /// Every skill can be learned at once, after having made one thing.
 pub fn skilled(c: &mut Content) {
-    (1..=5).for_each(|n| _ = c.balance.insert(format!("skill_rank_{n}"), 0));
-    c.skills.iter_mut().for_each(|s| (s.stage, s.needs) = (1, None));
+    (1..=ff_content::RANKS).for_each(|n| _ = c.balance.insert(format!("skill_rank_{n}"), 0));
+    c.skills.iter_mut().for_each(|s| (s.stage, s.rank, s.needs) = (1, 1, vec![]));
 }
 /// Somebody at home makes a thing and learns these skills.
 pub fn learns(w: &mut World, player: PlayerId, skills: &[&str]) {

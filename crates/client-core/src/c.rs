@@ -8,6 +8,7 @@ use crate::apprentices::APPRENTICES;
 use crate::catalogue::{Catalogue, FfCatalogue};
 use crate::feel::{Feel, Now};
 use crate::grip::{eyes, FfEyes, FfFingers, FfHands, Hands};
+pub use crate::land::FfOre;
 use crate::land::{FfLand, FfTile, Land, Tile};
 use crate::layout::c_structs;
 use crate::swords::Swords;
@@ -1009,7 +1010,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         102 => PlayerCommand::TakeSpider { spider: PlayerId(w.entity) },
         41 => PlayerCommand::Replace { entity, kind: TransportId(id.ok()?) },
         45 => PlayerCommand::Refit { entity, kind: MachineId(id.ok()?) },
-        // `id` is the guild: 1 smiths, 2 weavers, 3 millwrights, 4 carters, 5 alchemists.
+        // `id` is the guild, by its number.
         46 => PlayerCommand::ChooseGuild { guild: *Guild::ALL.get(usize::from(id.ok()?).checked_sub(1)?)? },
         14 => PlayerCommand::Buy { market: entity, item: item(w.id)?, amount: w.amount },
         15 => PlayerCommand::StopCrafting {},
@@ -1526,7 +1527,21 @@ impl FfClient {
                 // It is in `doors`, for everybody who sees it.
                 Event::DoorMoved { .. } => return,
                 // The screens show who has joined what.
-                Event::GuildChosen { .. } => return,
+                Event::GuildChosen { .. } | Event::SideChosen { .. } | Event::WorkMade { .. } => return,
+                Event::HandLent { by, entity, percent, seconds } => {
+                    (new.what, new.player, new.entity) = (137, by.0, entity.0);
+                    (new.amount, new.number) = (percent.into(), seconds.into());
+                }
+                // The map draws it, and the news tell it.
+                Event::Listened { .. } => return,
+                // The news tells it, and `Client::progress` how far each has grown.
+                Event::SkillGrew { .. } => return,
+                // `Client::progress` has it.
+                Event::AimSet { .. } => return,
+                Event::VeinFound { player, ore, lode, .. } => {
+                    (new.what, new.player, new.item) = (140, player.0, ore.0.into());
+                    new.amount = lode.into();
+                }
                 // They are in `fights`.
                 // Engines learn about fights together with the fighters.
                 Event::Struck { .. }
@@ -1544,6 +1559,8 @@ impl FfClient {
                 // Heard, and seen by `Client::fallen` and `Client::rockfalls`.
                 Event::Noticed { .. } | Event::Felled { .. } | Event::Falls { .. } | Event::GrassFire { .. } => return,
                 Event::Coaxed { .. } | Event::HourTurned { .. } => return,
+                // The news tells of food and water.
+                Event::Served { .. } | Event::Needy { .. } => return,
                 Event::Danger { level, hunted } => (new.what, new.amount, new.item) = (87, level.into(), hunted.into()),
                 // The screens show it.
                 Event::BroughtHome { .. }

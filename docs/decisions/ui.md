@@ -82,7 +82,32 @@ Made by the UI area. None of these is a decision of the person.
 
 2026-12-27. Controller buttons can be changed (replaces "not rebindable" of 2026-12-26): one table of action to button, beside the keys, kept by the engine. Actions without a free button are B held plus a button (grid LT, keep RT, height D-pad up/down, copy and pick more D-pad left/right, take back LB, do again RB, take the same R3, talk L3). With a weapon out B stays the step aside. View, Menu and plain D-pad left/right are fixed. Closing the window asks as "leave" does; a second close goes through.
 
+2026-12-27. Everything made by hand is on one screen with its own key (Caps Lock); the bag and every bench lead to it, forged weapons and armour are linked. What is done from a menu (making, eating, splitting, dropping, chest goods) puts a drawn weapon away by itself when the fight allows it; a refused command leaves it out. The line of life is always on the screen, with room for food and water.
 **2026-12-27, sharp pictures of goods.** A good shown alone on the bench was its 256 pixel picture blown up to about 520, and more on larger
 screens. `art/large` has them at 768, with grain on the goods of the first two stages, which had plain colours. WebP (crate `image-webp`, pure Rust) because
 PNG would have been five times as large. `Look::icon` picks the size by itself, so no screen has to ask; a thread reads the picture, six are kept, and until one
 is ready the small one shows. The bench was rendered anew at 2560 x 1440 without a thing on it, where one had been painted out before.
+
+**2026-12-27, the pictures of things are made ready ahead.** The first played game on a PC stood still for 0.15 to 0.7 seconds each time a menu opened. Ten sheets hold the pictures of all models, and each took 280 ms when the first picture on it was drawn. Now three threads make them ready as soon as the menus exist, and the graphics chip gets one with each picture of the game. Whatever isn't ready yet stays blank for that moment instead of stopping the game. Measured on four cores without an engine, 1920 by 1080: the first bag 1395 ms before and 13 after, the first picture in a world 1175 and 27; every other screen opens in under 20. All ten sheets now always lie on the graphics chip, about 220 MB.
+
+**2026-12-27, windows over the game, and numbers for tools and weapons.** The bag, chests, crafting and the build menu no longer cover the world: each is a
+window with a quiet dark ground and the quick slots stay under it, to drag things onto. The other pages stay pages, since one reads them and doesn't come back
+to them every minute. The bag has only the bag and what is worn; crafting has its own window with a button that is held: each run is one wish of its own, sent
+when the one before is done, so the server needs nothing new and letting go never leaves a queue. The line for a number of runs stays beside it. In the build
+menu one press takes a building in hand, without a second button. The engine keeps the numbers as before, `kind:id` in the player's settings file, with the new
+kind `item`; an older version leaves such a number empty. Which tool waits in the hand is told to the server (`Holds`), which checks the bag; for gathering the
+best tool that is carried is still used by itself. The wheel goes through the numbers while nothing to build is in
+hand, where it raises; also with a weapon out, or it could not leave the weapon that it chose.
+
+**2026-12-28, built in front of you: one look for every screen.** What is missing is a thin line of warm light, what is there is real. So a machine that is placed
+is an outline first and puts itself together from its own loose parts; a thing made by hand does the same at the right of the crafting screen while the key is
+held; and a machine's screen shows its product coming together as far as its run is. The bag, chests, crafting and machines are large pictures right on the running
+game, without boxes, with the chosen one large beside them; what used to be sentences is under the pointer. Frames, wood and stone grounds, benches and rulers were
+tried and turned down as copied, cheap or too much. The pieces come from the models themselves: a script splits each good into at most 24 loose parts and stores
+which point of its picture belongs to which part, about 10 KB a good, so no model has to be drawn in a menu. Health, food and water are three slim bars in their
+own colours; hints of keys go once they are known and return only after a long halt.
+
+**2026-12-28, the other pages.** Every page follows the same rule and says less. The land fills the screen on the map, and what can be dug is a grid of pictures. The
+great delivery shows each good as far as the team has brought it, the rest as a line of light. A guild is one large machine and one line of gain. Food is a grid of
+pictures with the chosen meal told about under it. Prices are pictures with numbers everywhere, also over the quick slots for a building in hand. Sentences that
+explained a page are gone; what a picture means is under the pointer.

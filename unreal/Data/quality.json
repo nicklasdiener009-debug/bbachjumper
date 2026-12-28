@@ -2,7 +2,7 @@
 	"about": "The three quality levels of the game: ff.Quality 0, 1 and 2, in this order. Drafts until make.py costs --levels has measured them. Every level names the same settings, or switching would keep some of the one before. for says which computer has to draw every picture within goal_ms. ease is what the game changes in play, one step after the other, while the graphics chip is too slow, before it draws fewer pixels; every step names the same settings. parts are what a player can set to another level on its own; each setting belongs to one part at most. fine_screen_wide is how many pixels wide the picture is drawn on a screen of 2400 or more (Retina), where r.ScreenPercentage would be far too many. A player who never chose (-1) gets the middle one; films and measurements then take Config/DefaultGameUserSettings.ini.",
 	"goal_ms": 16.6,
 	"parts": {
-		"shadows": ["sg.ShadowQuality", "r.DistanceFieldShadowing", "ff.Land.SimpleShades", "ff.Land.PlantShadows", "ff.Factory.MovingShadows", "ff.Factory.GoodsShadows"],
+		"shadows": ["sg.ShadowQuality", "r.DistanceFieldShadowing", "r.Shadow.Virtual.SMRT.RayCountDirectional", "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional", "ff.Land.SimpleShades", "ff.Land.PlantShadows", "ff.Factory.MovingShadows", "ff.Factory.GoodsShadows"],
 		"light": ["sg.GlobalIlluminationQuality"],
 		"reflections": ["sg.ReflectionQuality", "ff.Land.PlainWater"],
 		"textures": ["sg.TextureQuality", "sg.ShadingQuality"],
@@ -21,7 +21,7 @@
 				"sg.EffectsQuality": 1, "sg.FoliageQuality": 1, "sg.ShadingQuality": 1, "sg.ViewDistanceQuality": 1, "sg.TextureQuality": 1,
 				"r.ScreenPercentage": 55, "r.Tonemapper.Sharpen": 0.5, "r.ViewTextureMipBias.Offset": -0.3, "r.AntiAliasingMethod": 2, "r.TemporalAA.Upsampling": 1, "r.Nanite.MaxPixelsPerEdge": 2,
 				"r.DistanceFieldShadowing": 0, "r.StaticMeshLODDistanceScale": 1.8,
-				"r.Shadow.Virtual.MarkCoarsePagesDirectional": 0, "foliage.LODDistanceScale": 0.45, "ff.Land.SimpleShades": 1, "ff.Land.Plants": 0.55, "ff.Land.Reach": 0.6, "ff.Land.PlantShadows": 0, "ff.Land.PlainWater": 1, "ff.Land.Wind": 0.5, "ff.Factory.MovingShadows": 20, "ff.Factory.GoodsShadows": 10
+				"r.Shadow.Virtual.MarkCoarsePagesDirectional": 0, "r.Shadow.Virtual.SMRT.RayCountDirectional": 4, "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional": 2, "foliage.LODDistanceScale": 0.45, "ff.Land.SimpleShades": 1, "ff.Land.Plants": 0.55, "ff.Land.Reach": 0.6, "ff.Land.PlantShadows": 0, "ff.Land.PlainWater": 1, "ff.Land.Wind": 0.5, "ff.Factory.MovingShadows": 20, "ff.Factory.GoodsShadows": 10
 			}
 		},
 		{
@@ -33,7 +33,7 @@
 				"sg.EffectsQuality": 2, "sg.FoliageQuality": 3, "sg.ShadingQuality": 3, "sg.ViewDistanceQuality": 3, "sg.TextureQuality": 2,
 				"r.ScreenPercentage": 65, "r.Tonemapper.Sharpen": 0.5, "r.ViewTextureMipBias.Offset": -0.3, "r.AntiAliasingMethod": 2, "r.TemporalAA.Upsampling": 1, "r.Nanite.MaxPixelsPerEdge": 1,
 				"r.DistanceFieldShadowing": 0, "r.StaticMeshLODDistanceScale": 1,
-				"r.Shadow.Virtual.MarkCoarsePagesDirectional": 0, "foliage.LODDistanceScale": 1, "ff.Land.SimpleShades": 0, "ff.Land.Plants": 1, "ff.Land.Reach": 1, "ff.Land.PlantShadows": 1, "ff.Land.PlainWater": 0, "ff.Land.Wind": 1, "ff.Factory.MovingShadows": 40, "ff.Factory.GoodsShadows": 20
+				"r.Shadow.Virtual.MarkCoarsePagesDirectional": 0, "r.Shadow.Virtual.SMRT.RayCountDirectional": 4, "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional": 2, "foliage.LODDistanceScale": 1, "ff.Land.SimpleShades": 0, "ff.Land.Plants": 1, "ff.Land.Reach": 1, "ff.Land.PlantShadows": 1, "ff.Land.PlainWater": 0, "ff.Land.Wind": 1, "ff.Factory.MovingShadows": 40, "ff.Factory.GoodsShadows": 20
 			},
 			"ease": [
 				{ "r.StaticMeshLODDistanceScale": 1.4, "r.Nanite.MaxPixelsPerEdge": 1.5, "sg.ShadowQuality": 2 },
@@ -43,12 +43,13 @@
 		{
 			"name": "high",
 			"for": "an RTX 4060",
+			"fine_screen_wide": 1920,
 			"set": {
 				"sg.GlobalIlluminationQuality": 2, "sg.ReflectionQuality": 2, "sg.ShadowQuality": 2, "sg.AntiAliasingQuality": 3, "sg.PostProcessQuality": 3,
 				"sg.EffectsQuality": 2, "sg.FoliageQuality": 3, "sg.ShadingQuality": 3, "sg.ViewDistanceQuality": 3, "sg.TextureQuality": 3,
 				"r.ScreenPercentage": 85, "r.Tonemapper.Sharpen": 0.8, "r.ViewTextureMipBias.Offset": -0.7, "r.AntiAliasingMethod": 4, "r.TemporalAA.Upsampling": 0, "r.Nanite.MaxPixelsPerEdge": 1,
 				"r.DistanceFieldShadowing": 1, "r.StaticMeshLODDistanceScale": 0.8,
-				"r.Shadow.Virtual.MarkCoarsePagesDirectional": 0, "foliage.LODDistanceScale": 1, "ff.Land.SimpleShades": 0, "ff.Land.Plants": 1, "ff.Land.Reach": 1, "ff.Land.PlantShadows": 1, "ff.Land.PlainWater": 0, "ff.Land.Wind": 1, "ff.Factory.MovingShadows": 80, "ff.Factory.GoodsShadows": 40
+				"r.Shadow.Virtual.MarkCoarsePagesDirectional": 0, "r.Shadow.Virtual.SMRT.RayCountDirectional": 4, "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional": 2, "foliage.LODDistanceScale": 1, "ff.Land.SimpleShades": 0, "ff.Land.Plants": 1, "ff.Land.Reach": 1, "ff.Land.PlantShadows": 1, "ff.Land.PlainWater": 0, "ff.Land.Wind": 1, "ff.Factory.MovingShadows": 80, "ff.Factory.GoodsShadows": 40
 			},
 			"ease": [
 				{ "r.StaticMeshLODDistanceScale": 1.4, "r.Nanite.MaxPixelsPerEdge": 1.5, "sg.ShadowQuality": 2 }

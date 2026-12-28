@@ -1,16 +1,18 @@
-//! The parts that every screen is made of: words, icons, cards, buttons, bars and windows, all of
-//! them in the measured line (`measured.rs`): no boxes, lines that count, red chalk for "here",
-//! and one pale button for the work.
+//! The parts that every screen is made of: words, icons, cards, buttons, bars and windows, all of them in the look of
+//! `measured.rs`: no boxes, big pictures, light under what is chosen and under the one button for the work.
 
 use crate::fine;
 use crate::look::*;
 use crate::measured;
+use crate::screens::quick::Thing;
 use crate::words::Words;
 use egui::{
     pos2, vec2, Align, Align2, Color32, Id, Layout, Painter, Pos2, Rect, Response, Sense, Stroke, Ui, UiBuilder, Vec2,
 };
 use serde_json::Value;
 
+/// How wide the things beside the running game stand.
+pub const BESIDE: f32 = 416.0;
 /// Space between things.
 pub const GAP: f32 = 8.0;
 
@@ -36,6 +38,11 @@ pub struct Making {
     pub recipe: String,
     pub times: u64,
     pub done: u64,
+    /// How long one run takes, and since when the one under work goes on.
+    pub seconds: f64,
+    pub since: Option<f64>,
+    /// The bench it waits for, when the player has walked away from it.
+    pub waits: Option<String>,
 }
 
 pub struct Kit {
@@ -47,6 +54,10 @@ pub struct Kit {
     pub clicked: std::cell::Cell<bool>,
     /// What the player asked to have made by hand and has not got yet, the one under work first.
     pub making: Vec<Making>,
+    /// The recipe of the last run that was done, and when.
+    pub made: Option<(String, f64)>,
+    /// What the pointer is on and could go on a quick slot: a number key puts it there.
+    pub near: std::cell::RefCell<Option<Thing>>,
     /// A controller is in use: its button is shown where a key would be.
     pub pad: bool,
     /// What is written on the key that uses things.
@@ -143,14 +154,7 @@ impl Kit {
         colour: Color32,
         weight: Weight,
     ) -> f32 {
-        // The letters sit a little high in their line.
-        let old = matches!(weight, Weight::Title | Weight::Fell);
-        let low = match side.y() {
-            Align::Center if !old => size * 0.09,
-            _ if old => -size * 0.04,
-            _ => 0.0,
-        };
-        p.text(at + vec2(0.0, low), side, words, weight.font(size), colour).width()
+        p.text(at, side, words, weight.font(size), colour).width()
     }
 
     /// One line painted at a place and cut off at `width`.
@@ -163,9 +167,8 @@ impl Kit {
 
     pub fn heading(&self, ui: &mut Ui, words: &str) {
         ui.spacing_mut().item_spacing.y = 0.0;
-        self.text(ui, words, measured::ITEM, HEAD, Weight::Fell);
-        let (place, _) = ui.allocate_exact_size(vec2(ui.available_width(), 11.0), Sense::hover());
-        measured::rule(ui.painter(), place.min + vec2(0.0, 5.0), place.width() - 8.0, 1, -4.0, 0.45, false);
+        self.text(ui, words, measured::ITEM, HEAD, Weight::Title);
+        ui.allocate_exact_size(vec2(ui.available_width(), 7.0), Sense::hover());
         ui.spacing_mut().item_spacing.y = GAP;
     }
 
@@ -237,23 +240,12 @@ impl Kit {
         let p = ui.painter();
         let colour = match (on, kind) {
             (false, _) => measured::OFF,
-            (true, Kind::Main) => measured::INK,
-            (true, Kind::Chosen) => measured::BONE,
+            (true, Kind::Main | Kind::Chosen) => measured::BONE,
             (true, Kind::Plain) if near => measured::BONE,
             (true, Kind::Plain) => measured::DIM,
         };
         if kind == Kind::Main {
-            if on {
-                let fill = match (near, down) {
-                    (_, true) => rgb(0xD3C6AA),
-                    (true, _) => rgb(0xFFF8E8),
-                    _ => measured::BONE,
-                };
-                p.rect_filled(place, 0.0, fill);
-            } else {
-                let edge = Stroke::new(1.0, measured::faded(measured::BONE, 0.35));
-                p.rect_stroke(place, 0.0, edge, egui::StrokeKind::Inside);
-            }
+            measured::rising(p, place, on, near, down);
         } else if down {
             p.rect_filled(place, 0.0, measured::shade(0.5));
         }
@@ -270,7 +262,7 @@ impl Kit {
         let (from, to) = (pos2(middle.x - wide / 2.0, y), pos2(middle.x + wide / 2.0, y));
         match kind {
             Kind::Main => {}
-            Kind::Chosen => measured::chalk(self, p, from, to, measured::STROKE, 1.0),
+            Kind::Chosen => measured::lit_line(p, from, to, measured::STROKE, 1.0),
             Kind::Plain => {
                 let strength = match (on, near) {
                     (false, _) => 0.12,
@@ -282,18 +274,18 @@ impl Kit {
         }
     }
 
-    /// A small square with a stroke of chalk in it when it is on.
+    /// A small square with a line of light in it when it is on.
     pub fn check(&self, ui: &mut Ui, words: &str, on: bool) -> Response {
         let (place, r) = ui.allocate_exact_size(vec2(ui.available_width() - 8.0, 28.0), Sense::click());
         let near = r.hovered() || r.has_focus();
         let p = ui.painter();
         let box_ = Rect::from_center_size(place.left_center() + vec2(10.0, 0.0), Vec2::splat(16.0));
         let edge = Stroke::new(1.0, measured::faded(measured::BONE, if near { 1.0 } else { 0.6 }));
-        p.rect_stroke(box_, 0.0, edge, egui::StrokeKind::Inside);
+        p.rect_stroke(box_, 3.0, edge, egui::StrokeKind::Inside);
         if on {
             let (a, b, c) = (box_.left_center() + vec2(2.0, 0.0), box_.center_bottom(), box_.right_top());
-            measured::chalk(self, p, a, b - vec2(1.0, 3.0), measured::STROKE, 1.0);
-            measured::chalk(self, p, b - vec2(1.0, 3.0), c + vec2(1.0, -1.0), measured::STROKE, 1.0);
+            measured::lit_line(p, a, b - vec2(1.0, 3.0), measured::STROKE, 1.0);
+            measured::lit_line(p, b - vec2(1.0, 3.0), c + vec2(1.0, -1.0), measured::STROKE, 1.0);
         }
         let colour = if near { measured::BONE } else { measured::DIM };
         self.write(p, place.left_center() + vec2(30.0, 0.0), Align2::LEFT_CENTER, words, BODY, colour, Weight::Regular);
@@ -301,7 +293,7 @@ impl Kit {
         r
     }
 
-    /// Something in a list or a grid that can be pressed: a fine line under it, and chalk when it
+    /// Something in a list or a grid that can be pressed: a fine line under it, and light when it
     /// is the chosen one. Draw on it afterwards.
     pub fn card(&self, ui: &Ui, place: Rect, id: Id, words: &str, kind: Card) -> Response {
         let response = ui.interact(place, id, if kind == Card::Off { Sense::hover() } else { Sense::click() });
@@ -317,14 +309,14 @@ impl Kit {
         response
     }
 
-    /// Something in a column that can be pressed, without even a line under it: chalk stands beside
+    /// Something in a column that can be pressed, without even a line under it: light stands beside
     /// the chosen one, a fine line beside the one the pointer is on.
     pub fn entry(&self, ui: &Ui, place: Rect, id: Id, words: &str, kind: Card) -> Response {
         let response = ui.interact(place, id, if kind == Card::Off { Sense::hover() } else { Sense::click() });
         let near = response.hovered() || response.has_focus();
         let (from, to) = (place.left_top() + vec2(0.0, 4.0), place.left_bottom() - vec2(0.0, 4.0));
         if kind == Card::Chosen {
-            measured::chalk(self, ui.painter(), from, to, measured::STROKE, 1.0);
+            measured::lit_line(ui.painter(), from, to, measured::STROKE, 1.0);
         } else if near && kind != Card::Off {
             measured::line(ui.painter(), from, to, 1.0, measured::BONE, false);
         }
@@ -348,17 +340,17 @@ impl Kit {
 
     // Showing how much
 
-    /// How much of something: a fine line with hard ends, and chalk as far as it is full.
+    /// How much of something: a fine line with hard ends, and light as far as it is full.
     pub fn bar(&self, p: &Painter, place: Rect, part: f32, colour: Color32) {
         let y = place.center().y;
         let (from, to) = (pos2(place.left(), y), pos2(place.right(), y));
-        measured::rule(p, from, place.width(), 1, 3.5, 0.5, false);
+        measured::rule(p, from, place.width(), 0.5, false);
         let at = from.lerp(to, part.clamp(0.0, 1.0));
-        // Good and calm have their own quiet colour; everything else that fills is chalk.
+        // Good and calm have their own quiet colour; everything else that fills is light.
         if colour == GOOD || colour == CALM || colour == SOFT {
             measured::line(p, from, at, measured::STROKE, colour, false);
         } else {
-            measured::chalk(self, p, from, at, measured::STROKE, 1.0);
+            measured::lit_line(p, from, at, measured::STROKE, 1.0);
         }
     }
 
@@ -441,22 +433,60 @@ impl Kit {
     pub fn window(&self, ui: &mut Ui, title: &str, size: Vec2) -> Window {
         let screen = ui.ctx().content_rect();
         let p = ui.painter();
-        measured::bench(self, p, screen);
-        p.rect_filled(screen, 0.0, measured::shade(0.74));
+        measured::dusk(p, screen);
         let margin = margin(screen);
         let (left, right) = (screen.left() + margin, screen.right() - margin);
-        let at = pos2(left, screen.top() + 30.0);
-        let named = measured::fitted(p, at, (right - left) * 0.5, title, measured::PLACE, measured::BONE, Weight::Fell);
+        let named = self.title_at(p, pos2(left, screen.top() + 36.0), (right - left) * 0.5, title);
         let wide = (size.x - 76.0).min(right - left);
-        let high = (size.y - 92.0).min(screen.height() - 156.0);
-        let room = Rect::from_min_size(pos2(left, screen.top() + 98.0), vec2(wide, high));
-        let closed = measured::leave(ui, self, pos2(left, screen.bottom() - 44.0), &self.say("kit.close")).clicked();
-        let top = Rect::from_min_max(pos2(named.right() + 48.0, screen.top() + 36.0), pos2(right, screen.top() + 70.0));
+        let high = (size.y - 92.0).min(screen.height() - 162.0);
+        let room = Rect::from_min_size(pos2(left, screen.top() + 104.0), vec2(wide, high));
+        let closed = measured::leave(ui, self, pos2(left, screen.bottom() - 42.0), &self.say("kit.close")).clicked();
+        let top = Rect::from_min_max(pos2(named.right() + 48.0, named.top() + 8.0), pos2(right, named.top() + 42.0));
         self.top.set(Some(top));
-        Window { room, top, closed }
+        Window { room, top, closed, on: screen }
     }
 
-    /// Words side by side with chalk under the open one. Says which was pressed.
+    /// The bag, the crafting and what is like them: dark at the left, where the things lie, and the running game in sight
+    /// at the right, where the chosen one hangs. `room` is for the things, `on` for the chosen one.
+    pub fn beside(&self, ui: &mut Ui, title: &str) -> Window {
+        let screen = ui.ctx().content_rect();
+        let left = screen.left() + 60.0;
+        let edge = left + BESIDE.min(screen.width() * 0.45);
+        let far = (edge + 330.0).min(screen.right());
+        let stops = [(screen.left(), 0.95), (edge - 60.0, 0.8), (far, 0.16), (screen.right(), 0.1)];
+        measured::fade_across(ui.painter(), screen, &stops);
+        let named = self.title_at(ui.painter(), pos2(left, screen.top() + 36.0), edge - left, title);
+        let closed = measured::leave(ui, self, pos2(left, screen.bottom() - 42.0), &self.say("kit.close")).clicked();
+        let top = Rect::from_min_max(named.right_top() + vec2(30.0, 11.0), pos2(edge + 120.0, named.top() + 40.0));
+        let room = Rect::from_min_max(pos2(left, screen.top() + 104.0), pos2(edge, screen.bottom() - 58.0));
+        Window { room, top, closed, on: Rect::from_min_max(pos2(edge + 40.0, screen.top()), screen.max) }
+    }
+
+    /// What a screen is called, large at its head.
+    pub fn title_at(&self, p: &Painter, at: Pos2, wide: f32, title: &str) -> Rect {
+        measured::fitted(p, at, wide, title, 38.0, measured::BONE, Weight::Title)
+    }
+
+    /// A window over the running game, no larger than `size`: a dark at the left that ends softly in the world, its name on
+    /// top and the way out beside it. The game stays in sight at the right, and the quick slots under it.
+    pub fn over(&self, ui: &mut Ui, title: &str, size: Vec2) -> Window {
+        let screen = ui.ctx().content_rect();
+        let left = screen.left() + 60.0;
+        let wide = (size.x - 52.0).min(screen.width() - 120.0);
+        let p = ui.painter();
+        // No edge anywhere: the dark ends softly in the world to the right.
+        let end = (left + wide + 330.0).min(screen.right());
+        let whole = Rect::from_min_max(screen.min, pos2(end, screen.bottom()));
+        measured::fade_across(p, whole, &[(whole.left(), 0.95), (left + wide - 60.0, 0.84), (end, 0.0)]);
+        let named = self.title_at(p, pos2(left, screen.top() + 36.0), wide * 0.6, title);
+        let closed = measured::leave(ui, self, pos2(left, screen.bottom() - 42.0), &self.say("kit.close")).clicked();
+        let top = Rect::from_min_max(named.right_top() + vec2(30.0, 8.0), pos2(left + wide, named.top() + 40.0));
+        let high = (size.y - 80.0).min(screen.height() - 162.0);
+        let room = Rect::from_min_size(pos2(left, screen.top() + 104.0), vec2(wide, high));
+        Window { room, top, closed, on: Rect::from_min_max(screen.min, room.max + vec2(20.0, 0.0)) }
+    }
+
+    /// Words side by side with light under the open one. Says which was pressed.
     pub fn tabs(&self, ui: &Ui, top: Rect, names: &[String], open: Option<usize>) -> Option<usize> {
         let mut x = top.left();
         let mut pressed = None;
@@ -510,6 +540,8 @@ pub struct Window {
     pub room: Rect,
     pub top: Rect,
     pub closed: bool,
+    /// All that it covers.
+    pub on: Rect,
 }
 
 fn rich(words: impl Into<String>, size: f32, colour: Color32, weight: Weight) -> egui::RichText {

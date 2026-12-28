@@ -58,11 +58,11 @@ pub use signals::Signals;
 pub use site::takes;
 pub use why::{Beginning, Overview, Root, Short, Stands, Survey, Traces, Why};
 
-use ff_api::{EntityId, Filter, PortRef, Refusal, SiteChange, SiteId, Stack};
+use ff_api::{EntityId, Filter, PlayerId, PortRef, Refusal, SiteChange, SiteId, Stack};
 use ff_base::{Bad, Reader};
-use ff_content::{Amounts, Content, Guild, ItemId, Machine, MachineId, RecipeId, Tier};
+use ff_content::{Amounts, Content, Craft, Guild, ItemId, Lines, Machine, MachineId, RecipeId, Tier, Touch};
 pub use node::{Aid, MOST_WATER};
-use node::{Grade, Kind, Slots};
+use node::{Grade, Kind, Node, Slots};
 use site::{Built, Site};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -92,7 +92,9 @@ pub struct View {
     /// Of a bed in which crops grow.
     pub bed: Option<BedView>,
     /// Whose craft it carries.
-    pub guild: Option<Guild>,
+    pub craft: Option<Craft>,
+    /// How far it is refined.
+    pub lines: Lines,
     /// What guild clocks and a raid give it.
     pub aid: Aid,
     /// Wrapped in wool and greased: quieter, but slower.
@@ -380,13 +382,34 @@ impl Factory {
         all
     }
 
-    /// Whose craft a machine carries; `None` also when it is no machine.
-    pub fn craft(&self, entity: EntityId) -> Option<Guild> {
+    fn made(&self, entity: EntityId) -> Option<&Node> {
         let site = self.site_of(entity)?;
         match site.built.get(&entity)? {
-            Built::Node(n) => site.nodes[*n].guild,
+            Built::Node(n) => Some(&site.nodes[*n]),
             _ => None,
         }
+    }
+
+    /// The craft that a machine carries, and whose it is; `None` also when it is no machine.
+    pub fn craft(&self, entity: EntityId) -> Option<(Craft, Option<PlayerId>)> {
+        self.made(entity).and_then(|n| Some((n.craft?, n.maker)))
+    }
+
+    /// Whether a machine of this site was made by this player as a member of that guild.
+    pub fn has_craft_of(&self, site: SiteId, player: PlayerId, guild: Guild) -> bool {
+        self.sites.get(usize::from(site.0)).is_some_and(|s| s.has_craft_of(player, guild))
+    }
+
+    /// How far a machine is refined.
+    pub fn lines(&self, entity: EntityId) -> Lines {
+        self.made(entity).map_or(Lines::default(), |n| n.lines)
+    }
+
+    /// What its craft makes of a machine together with these lines, whether it has them or not.
+    pub fn touch(&self, content: &Content, entity: EntityId, lines: Lines) -> Option<Touch> {
+        let node = self.made(entity)?;
+        let node::Kind::Machine(id) = node.kind else { return None };
+        Some(node::Make { lines, ..node.make() }.touch(content, id, content.machine(id)?))
     }
 
     /// What a machine that works, or one that the wind or a river drives, gets from outside; `None` for everything else.
@@ -452,7 +475,8 @@ impl Factory {
         let (Some((m, grade)), Kind::Machine(id)) = (self.graded(content, entity), id) else { return (100, false) };
         let parts = self.parts(entity);
         let awake = || node::awake(content, id, m, grade, parts);
-        let pull = awake().fold(100, |pct: u64, p| pct * u64::from(p.pull_pct) / 100);
+        let own = self.made(entity).map_or(100, |n| n.make().touch(content, id, m).pull_pct);
+        let pull = awake().fold(own.into(), |pct: u64, p| pct * u64::from(p.pull_pct) / 100);
         (pull.clamp(1, 1000) as u16, awake().any(|p| p.bell))
     }
 

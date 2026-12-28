@@ -18,11 +18,11 @@ TICK_MS = 50          # one simulation tick
 TICKS_PER_MIN = 1200
 MOST_BOXES = 32       # solid boxes of one structure
 KINDS = ("items", "recipes", "machines", "transports", "structures", "resources",
-         "regions", "stages", "unlocks", "clocks", "rarities", "balance", "parts", "finds", "trades", "fare", "skills", "treatments", "guilds", "calls",
+         "regions", "stages", "unlocks", "clocks", "rarities", "balance", "parts", "finds", "trades", "fare", "skills", "treatments", "guilds", "refining", "calls",
          "traits", "patterns", "components", "reactions", "habits")
 ID = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*\Z")
 FORMS = ("solid", "liquid", "gas")
-TOOLS = ("axe", "pick")
+TOOLS = ("axe", "pick", "rod")
 FACINGS = ("north", "east", "south", "west", "up", "down")
 
 
@@ -167,9 +167,24 @@ ABILITIES = ("answer", "cry", "hurl", "last_chance", "up_again", "armful", "shar
              "long_arm", "raise_wall", "all_pins", "quick_study", "sense_raiders", "more_traps", "mend_round",
              "hold_walls", "steady_treating", "sense_chests", "long_whistle", "scan", "homing", "thorough",
              "read_traits", "second_process", "keep_flaw", "recast", "overwind", "quick_wind",
-             "twin_heads", "fourth_measure", "long_fuse", "sure_brew", "catch_plate")
-KNACK = {f"{n}_pct": integer(50, 300) for n in ("walk", "breath", "knock", "heal", "tend", "hand", "ride", "wall", "gather", "fare", "game")}
+             "twin_heads", "fourth_measure", "long_fuse", "sure_brew", "catch_plate",
+             "dowse", "deep_ear", "assay", "bearing", "extra_point", "wide_drive",
+             "second_wind", "red_thread", "last_word", "blood_price", "sense_strays", "slow_mending", "sally", "overseer",
+             "feed_round", "any_craft", "no_scar", "broth", "farm_hand", "old_maps", "rally", "reset_traps", "salvage",
+             "beast_friend", "forage")
+KNACK = {f"{n}_pct": integer(50, 300) for n in ("walk", "breath", "knock", "heal", "tend", "hand", "ride", "wall", "gather", "fare", "game",
+                                                  "drive", "stay", "brew", "trap", "keep", "refine", "reach", "sharp", "find", "lift")}
+LESS = ("knock_pct", "refine_pct")   # of these less is better
+BRANCHES = ("fighting", "farming", "building", "defending", "exploring", "tinkering")
+GRADES = 3   # how often a skill gets better while it is worn
 KNACK["bag_pct"] = integer(100, 250)
+# What a craft or a refined line makes of a machine, in percent of the same machine without, and how often.
+TOUCH = {**{f"{n}_pct": integer(40, 200) for n in ("speed", "power", "force", "fuel", "waste", "room", "noise", "pull")},
+         "free_every": integer(2, 250), "extra_every": integer(2, 250)}
+GIFT = {**KNACK, "touches": list_of(record({}, {**TOUCH, "each": one_of("once", "tier", "part", "point", "bare"),
+                                                "machines": list_of(identifier, 1, unique=str)}), 1),
+        "ability": one_of(*ABILITIES), "by_hand": list_of(identifier), "carry_pct": integer(100, 200), "belt_gap_pct": integer(50, 100)}
+GUILDS = ("smiths", "weavers", "millwrights", "carters", "alchemists", "prospectors", "masons", "clockmakers", "growers", "wardens")
 
 
 # The words that gear is described in: the lists of the program itself, so that they stand in one place only.
@@ -194,6 +209,17 @@ def table(names, low, high):
             if n == 0:
                 raise Bad(f"{k}: must not be 0")
     return run
+
+
+def tunes(v):
+    """Balance numbers, each with how many percent it is changed at once and with every grade."""
+    if not isinstance(v, dict):
+        raise Bad("must be an object")
+    for k, pair in v.items():
+        identifier(k)
+        list_of(integer(-90, 300), 2)(pair)
+        if len(pair) != 2 or not -30 <= pair[1] <= 100 or pair == [0, 0]:
+            raise Bad(f"{k}: must be [percent at once, percent for every grade], not both 0")
 
 
 def tasks(v):
@@ -258,7 +284,7 @@ FIELDS = {
                                   "speed_pct": integer(1, 10000), "power_pct": integer(1, 10000),
                                   "build_cost": stacks}, {"key_part": identifier}), 1),
          "slots": integer(1, 1000), "tank_l": integer(1), "pattern": integer(2, 3), "farm": boolean,
-         "upkeep_range_cm": integer(1), "gives_for_worth": identifier, "loudness": integer(1)}),
+         "upkeep_range_cm": integer(1), "gives_for_worth": identifier, "serves": boolean, "loudness": integer(1)}),
     "structures": record(
         {"id": identifier, "name": text, "stage": identifier,
          "kind": one_of("floor", "wall", "ladder", "gate", "roof", "stairs", "support", "alarm", "trap", "decoration"),
@@ -284,7 +310,8 @@ FIELDS = {
          "lift_cm": integer(1), "rules_per_exit": integer(1, 100), "priority": boolean}),
     "resources": record(
         {"id": identifier, "name": text, "item": identifier, "basic": boolean,
-         "purity_pct": list_of(integer(1, 1000), 1)}, {**COMMON_OPT, "falls_after": felled}),
+         "purity_pct": list_of(integer(1, 1000), 1)},
+        {**COMMON_OPT, "falls_after": felled, "seen_m": integer(1, 1000), "lode": integer(0, 100)}),
     "regions": record(
         {"id": identifier, "name": text,
          "resources": list_of(record({"resource": identifier,
@@ -304,7 +331,7 @@ FIELDS = {
                               "transports": list_of(identifier, 1, unique=str),
                               "structures": list_of(identifier, 1, unique=str)})},
         {**COMMON_OPT, "description": text, "cost": stacks, "order": integer(1, 1000),
-         "needs": list_of(identifier, 1, unique=str),
+         "needs": list_of(identifier, 1, unique=str), "like": identifier,
          "tasks": tasks}),
     "clocks": record(
         {"id": identifier, "name": text, "region": identifier, "stage": identifier,
@@ -331,23 +358,25 @@ FIELDS = {
     "trades": record(
         {"id": one_of("porter", "scout", "surgeon", "mason", "smith", "rider", "duellist", "warden"), "name": text},
         {"description": text, **KNACK}),
-    "fare": record({"id": identifier}, {"drink": boolean, **KNACK}),
+    "fare": record({"id": identifier}, {"drink": boolean, "food": integer(1, 100), "water": integer(1, 100), **KNACK}),
     "skills": record(
-        {"id": identifier, "number": integer(1, 250), "name": text, "stage": identifier,
-         "branch": one_of("fighting", "farming", "building", "defending", "exploring", "tinkering")},
-        {"description": text, "needs": identifier, "ability": one_of(*ABILITIES), "by_hand": list_of(identifier),
-         **KNACK}),
+        {"id": identifier, "number": integer(1, 250), "name": text, "stage": identifier, "branch": one_of(*BRANCHES), "like": identifier},
+        {"description": text, "with": one_of(*BRANCHES), "ring": integer(1, 5), "rank": integer(1, 8), "needs": identifier,
+         "one_of": list_of(list_of(identifier, 1, unique=str), 1), "not_with": identifier, "ability": one_of(*ABILITIES),
+         "by_hand": list_of(identifier), "later": list_of(list_of(identifier, unique=str), 1),
+         "tunes": tunes, "grows": table(tuple(KNACK), -30, 100), **KNACK}),
     "treatments": record(
         {"id": identifier, "seconds": integer(1, 60), "life_pct": integer(0, 100), "part_pct": integer(0, 100),
          "most_pct": integer(1, 100)},
         {"limbs": boolean, "all_parts": boolean, "stops": integer(1, 2), "sets_bone": boolean, "numbs_s": integer(1, 600)}),
     "guilds": record(
-        {"id": one_of("smiths", "weavers", "millwrights", "carters", "alchemists"), "name": text,
-         "change_cost": stacks},
-        {"description": text, "machines": list_of(identifier), "speed_pct": integer(100, 200),
-         "force_pct": integer(100, 200), "free_run_every": integer(2, 250), "extra_run_every": integer(2, 250),
-         "carry_pct": integer(100, 200), "belt_gap_pct": integer(50, 100), "hand": list_of(identifier),
-         "hand_speed_pct": integer(100, 200)}),
+        {"id": one_of(*GUILDS), "name": text, "change_cost": stacks,
+         "works": list_of(record({"id": identifier, "name": text, "like": identifier, "price": stacks}, GIFT), 15, unique=lambda w: w["id"])},
+        {"description": text, "machines": list_of(identifier), "every_machine": boolean, "hand": list_of(identifier),
+         "hand_speed_pct": integer(100, 200), **GIFT}),
+    "refining": record(
+        {"id": identifier, "number": integer(1, 7), "name": text, **{f"stage_{n}": stacks for n in range(1, 6)}},
+        {**COMMON_OPT, **TOUCH}),
     "traits": record({"id": identifier, "name": text}, {**COMMON_OPT, "description": text, "against": identifier}),
     "patterns": record(
         {"id": identifier, "name": text, "goods": list_of(identifier, unique=str), "sockets": list_of(record(
@@ -443,6 +472,52 @@ def gear(data, ref, problems):
             fair(f"habits/{h['id']} from {level['at']}", level, -usual, usual)
 
 
+def skills_hang_together(data, ref, problems):
+    """The web of skills: what each one gives, what it needs, and that nothing hangs on itself."""
+    skills, numbers = data["skills"], {}
+    order = lambda s: data["stages"].get(s["stage"], {"order": 0})["order"]
+    branches = lambda s: {s["branch"], s.get("with", s["branch"])}
+    before = lambda s: ([[s["needs"]]] if "needs" in s else []) + s.get("one_of", [])
+    worse = lambda s: any((s[k] <= 100) != (k in LESS) for k in KNACK if k in s)
+    for s in skills.values():
+        where = f"skills/{s['id']}"
+        if s["number"] in numbers:
+            problems.append(f"{where}: same number as {numbers[s['number']]}")
+        numbers[s["number"]] = s["id"]
+        if s["like"] not in data["items"] and s["like"] not in data["machines"]:
+            problems.append(f"{where}.like: {s['like']} is neither an item nor a machine")
+        if s.get("with") == s["branch"]:
+            problems.append(f"{where}: with is no second branch")
+        for r in [r for made in [s.get("by_hand", []), *s.get("later", [])] for r in made]:
+            ref(f"{where}.by_hand", "recipes", r)
+        for number in s.get("tunes", ()):
+            ref(f"{where}.tunes", "balance", number)
+        for k, more in s.get("grows", {}).items():
+            if not 50 <= s.get(k, 100) + GRADES * more <= 300:
+                problems.append(f"{where}.grows: {k} grows out of range")
+        given = [k for k in KNACK if k in s and s[k] != 100 and (s[k] < 100) == (k in LESS)]
+        gives = given or "ability" in s or s.get("by_hand") or any(at_once for at_once, _ in s.get("tunes", {}).values())
+        if not gives or any(s.get(k) == 100 for k in KNACK) or worse(s) and "not_with" not in s or len(s.get("later", ())) > GRADES:
+            problems.append(f"{where}: a skill gives something and takes nothing, unless it is one of two that exclude each other")
+        if "not_with" in s and (other := ref(f"{where}.not_with", "skills", s["not_with"])):
+            if other.get("not_with") != s["id"] or other is s:
+                problems.append(f"{where}: {other['id']} does not exclude it in turn")
+        for group in before(s):
+            others = [o for o in (ref(f"{where}.needs", "skills", name) for name in group) if o]
+            if any(not branches(o) & branches(s) for o in others) or all(order(o) > order(s) for o in others):
+                problems.append(f"{where}: needs an earlier skill of its own branch")
+    # From the middle outwards: whatever never gets a ring hangs on itself.
+    rings = {}
+    for _ in skills:
+        for name, s in skills.items():
+            inner = [o for group in before(s) for o in group if o in skills]
+            if name not in rings and all(o in rings for o in inner):
+                rings[name] = max([s.get("ring", 1), *(rings[o] + 1 for o in inner)])
+    for name, s in skills.items():
+        if rings.get(name) != s.get("ring", rings.get(name, 0)):
+            problems.append(f"skills/{name}: needs one that lies no further in")
+
+
 def cut(n, by):
     """Division that rounds towards zero."""
     return n // by if n >= 0 else -(-n // by)
@@ -517,6 +592,11 @@ def check_links(data, problems):
             return None
         return data[kind][target]
 
+    def solid(where, target):
+        item = ref(where, "items", target)
+        if item and item["form"] != "solid":
+            problems.append(f"{where}: {target} must be solid")
+
     for kind in KINDS:
         for entry in data[kind].values():
             where = f"{kind}/{entry['id']}"
@@ -540,28 +620,35 @@ def check_links(data, problems):
                     if item and item["form"] != "solid" and field in ("build_cost", "cost", "delivery", "goods", "change_cost"):
                         problems.append(f"{where}.{field}: {s['item']} must be solid")
 
-    numbers, stage_order = {}, lambda e: data["stages"].get(e["stage"], {"order": 0})["order"]
-    for s in data["skills"].values():
-        where = f"skills/{s['id']}"
-        if s["number"] in numbers:
-            problems.append(f"{where}: same number as {numbers[s['number']]}")
-        numbers[s["number"]] = s["id"]
-        pcts = {k: s[k] for k in KNACK if k in s}
-        for r in s.get("by_hand", ()):
-            ref(f"{where}.by_hand", "recipes", r)
-        if not (pcts or "ability" in s or s.get("by_hand")) or any((v <= 100) != (k == "knock_pct") or v == 100 for k, v in pcts.items()):
-            problems.append(f"{where}: a skill gives something and takes nothing")
-        if "needs" in s and (other := ref(f"{where}.needs", "skills", s["needs"])):
-            if other["branch"] != s["branch"] or other["number"] >= s["number"] or stage_order(other) > stage_order(s):
-                problems.append(f"{where}: needs an earlier skill of its own branch")
-
+    skills_hang_together(data, ref, problems)
     gear(data, ref, problems)
 
     for g in data["guilds"].values():
-        for m in g.get("machines", ()):
+        craft = g.get("machines", ())
+        for m in craft:
             ref(f"guilds/{g['id']}.machines", "machines", m)
         for i in g.get("hand", ()):
             ref(f"guilds/{g['id']}.hand", "items", i)
+        if len(g["works"]) != 15:
+            problems.append(f"guilds/{g['id']}: needs three master works for each of five ranks")
+        for w in (g, *g["works"]):
+            where = f"guilds/{g['id']}" + (f": {w['id']}" if w is not g else "")
+            for r in w.get("by_hand", ()):
+                ref(f"{where}.by_hand", "recipes", r)
+            touches = w.get("touches", ())
+            if not g.get("every_machine") and any(m not in craft for t in touches for m in t.get("machines", ())):
+                problems.append(f"{where}: touches a machine that is not of the craft")
+            for x in w.get("price", ()):
+                solid(f"{where}.price", x["item"])
+            if not all(any(k in t for k in TOUCH) for t in touches) or not any(k in w for k in ("touches", *KNACK, "ability", "by_hand", "carry_pct", "belt_gap_pct")):
+                problems.append(f"{where}: gives nothing")
+            if any((w[k] <= 100) != (k in LESS) or w[k] == 100 for k in KNACK if k in w):
+                problems.append(f"{where}: a guild takes nothing from its members")
+    for r in data["refining"].values():
+        for x in (x for n in range(1, 6) for x in r[f"stage_{n}"]):
+            solid(f"refining/{r['id']}", x["item"])
+    if sorted(r["number"] for r in data["refining"].values()) != list(range(1, len(data["refining"])+1)):
+        problems.append("refining: the numbers have to go from 1 on")
 
     order_of = {}
     for x in data["rarities"].values():
@@ -730,9 +817,14 @@ def check_links(data, problems):
             problems.append(f"structures/{w['id']}: upkeep only makes sense with health")
         if "upkeep" in w and not any("upkeep_range_cm" in m for m in data["machines"].values()):
             problems.append(f"structures/{w['id']}: needs upkeep, but no storage has upkeep_range_cm")
+    for f in data.get("fare", {}).values():
+        if "food" not in f and "water" not in f:
+            problems.append(f"fare/{f['id']}: gives neither food nor water")
     for m in data["machines"].values():
         if "upkeep_range_cm" in m and m["kind"] != "storage":
             problems.append(f"machines/{m['id']}: upkeep_range_cm is for storages")
+        if m.get("serves") and (m["kind"] != "storage" or "slots" not in m):
+            problems.append(f"machines/{m['id']}: serves is for a storage with slots")
         if "gives_for_worth" in m:
             item = ref(f"machines/{m['id']}.gives_for_worth", "items", m["gives_for_worth"])
             if m["kind"] != "storage" or "slots" not in m or (item and item["form"] != "solid"):
@@ -783,6 +875,8 @@ def check_links(data, problems):
                     ref(f"{where}.tasks {i}", "machines", target)
                 if not possible(c, data):
                     problems.append(f"{where}.tasks {i}: {c} can never come true")
+        if "like" in u and not any(u["like"] in ids for ids in u["gives"].values()):
+            problems.append(f"{where}.like: it doesn't give {u['like']}")
         if u["how"] == "start" and ("cost" in u or "needs" in u):
             problems.append(f"{where}: a start unlock has no cost and needs nothing")
         if (u["how"] == "milestone") != ("order" in u):

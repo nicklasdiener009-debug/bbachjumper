@@ -566,7 +566,8 @@ impl World {
         let structure = content.structure(id).ok_or(Refusal::NoSuchThing {})?;
         let full = (u64::from(structure.health) * 100).max(1);
         let damage = self.hours.raids.mendable(&self.hours.rules, self.tick(), wall)?.min(full);
-        let share = |n: u32| (u64::from(n) * damage).div_ceil(full) as u32;
+        let mortar = self.pct_of(who.id, "skill_mortar_pct");
+        let share = |n: u32| (u64::from(n) * damage * mortar).div_ceil(full * 100) as u32;
         let cost: Amounts = structure.build_cost.iter().map(|(item, n)| (*item, share(*n))).collect();
         let bag = self.bag_with(who, |bag| bag.take(&cost))?;
 

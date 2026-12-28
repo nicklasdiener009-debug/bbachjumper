@@ -5,22 +5,26 @@
 use crate::fine;
 use crate::kit::*;
 use crate::look::*;
+use crate::measured;
 use crate::relief::{Painter as Engraver, Part, Shape as Land};
 use crate::{Door, Next};
 use egui::{
-    pos2, vec2, Align2, Color32, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextureHandle,
-    TextureOptions, Ui, Vec2,
+    pos2, vec2, Align2, Color32, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke, TextureHandle, TextureOptions, Ui,
+    Vec2,
 };
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 use std::f32::consts::TAU;
 use std::sync::Arc;
 
-const SIDE: f32 = 266.0;
+const SIDE: f32 = 290.0;
 /// Metres to a point: the closest look, and the first one.
 const CLOSEST: f32 = 0.35;
 const FIRST: f32 = 2.6;
 /// Only this close has every ore its picture; farther away it is a quiet dot, so that the map can be read.
 const PICTURES: f32 = 1.4;
+/// And only this close is shown what is said to lie around a place.
+const SAID: f32 = 5.2;
 /// The kinds of marks, as `ff-screens` calls them.
 const MARKS: [&str; 3] = ["meet", "danger", "dig"];
 /// A team has no more marks than this, as `ff-api` has it.
@@ -43,6 +47,7 @@ struct Plate {
 #[derive(Default)]
 pub struct Map {
     land: Value,
+    ground: Value,
     around: Value,
     finds: Value,
     shape: Option<Arc<Land>>,
@@ -129,6 +134,7 @@ impl Map {
         if self.land.is_null() {
             self.land = door.ask(&json!({"ask": "land"}));
         }
+        self.ground = door.ask(&json!({"ask": "ground"}));
         self.around = door.ask(&json!({"ask": "map"}));
         self.finds = door.ask(&json!({"ask": "finds"}));
     }
@@ -143,16 +149,38 @@ impl Map {
     }
 
     pub fn show(&mut self, ui: &mut Ui, kit: &Kit) -> Next {
-        let w = kit.window(ui, &kit.say("map.title"), vec2(1240.0, 690.0));
-        let mut room = w.room;
-        let side = cut_right(&mut room, SIDE);
-        let foot = cut_bottom(&mut room, 32.0);
-        let mut side = side;
-        self.kinds(ui, kit, cut_top(&mut side, 62.0));
-        self.finder(ui, kit, side);
+        // The land goes to the edges of the screen; what is written on it stands on a soft dark.
+        let screen = ui.ctx().content_rect();
+        let edge = margin(screen);
+        let side = Rect::from_min_max(
+            pos2(screen.right() - edge - SIDE, screen.top() + 36.0),
+            pos2(screen.right() - edge, screen.bottom() - 24.0),
+        );
+        let room = Rect::from_min_max(screen.min, pos2(side.left() - 24.0, screen.bottom()));
+        measured::dusk(ui.painter(), screen);
         let over = self.sheet(ui, kit, room);
+        let p = ui.painter().clone();
+        measured::fade_across(
+            &p,
+            screen,
+            &[(screen.left(), 0.0), (room.right() - 150.0, 0.0), (room.right(), 1.0), (screen.right(), 1.0)],
+        );
+        measured::fade_down(&p, room, &[(room.top(), 0.75), (room.top() + 120.0, 0.0)]);
+        measured::fade_down(&p, room, &[(room.bottom() - 100.0, 0.0), (room.bottom(), 0.75)]);
+        let left = screen.left() + edge;
+        kit.title_at(&p, pos2(left, screen.top() + 36.0), 400.0, &kit.say("map.title"));
+        let closed = measured::leave(ui, kit, pos2(left, screen.bottom() - 42.0), &kit.say("kit.close")).clicked();
+        self.measure(kit, &p, &View { room, middle: self.middle, scale: self.scale });
+        let mut side = side;
+        let foot = cut_bottom(&mut side, 32.0);
+        self.kinds(ui, kit, cut_top(&mut side, 48.0));
+        if !self.ground["rod"].is_null() {
+            let rod = cut_bottom(&mut side, 112.0);
+            self.rod(ui, kit, rod);
+        }
+        self.finder(ui, kit, side);
         self.foot(ui, kit, foot, room, over);
-        if w.closed {
+        if closed {
             Next::Close
         } else if let Some(wish) = self.wish.take() {
             Next::Wish(wish)
@@ -228,6 +256,8 @@ impl Map {
         self.squares(kit, &p, &view);
         self.built(&p, &view);
         let mut tip = None;
+        self.heard(ui, kit, &p, &view, over, &mut tip);
+        self.said(kit, &p, &view, over, &mut tip);
         self.ores(ui, kit, &p, &view, over, &mut tip);
         self.places(kit, &p, &view, over, &mut tip);
         self.clocks(kit, &p, &view, over, &mut tip);
@@ -236,8 +266,6 @@ impl Map {
         self.names(kit, &p, &view);
         self.people(ui, kit, &p, &view);
         self.finds(kit, &p, &view, over, &mut tip);
-        self.measure(kit, &p, &view);
-        p.rect_stroke(room, 0.0, fine::line(&p, 0.6), StrokeKind::Inside);
         if let (Some(at), Some((words, where_))) = (over, tip) {
             let to = where_ - self.me();
             let gaps = [("distance", &*metres(kit, to.length())), ("way", &*way(kit, to))];
@@ -391,7 +419,7 @@ impl Map {
     }
 
     fn ores(&self, ui: &Ui, kit: &Kit, p: &Painter, view: &View, over: Option<Pos2>, tip: &mut Option<(String, Vec2)>) {
-        let all = list(&self.land["ore"]);
+        let all = list(&self.ground["ore"]);
         let looked_for = |o: &Value| o["item"] == self.find.as_str();
         // What is looked for lies on top.
         let (found, others): (Vec<_>, Vec<_>) = all.iter().enumerate().partition(|(_, o)| looked_for(o));
@@ -401,18 +429,22 @@ impl Map {
             if !view.room.expand(20.0).contains(at) {
                 continue;
             }
-            let found = looked_for(o);
+            let (found, lode) = (looked_for(o), yes(&o["deep"]));
             let faint = !found && !self.find.is_empty();
             let item = text_of(&o["item"]);
             // Smaller, the more of the land is seen.
             let mut size = (22.0 / view.scale).clamp(3.6, 6.0);
-            if found || (view.scale < PICTURES && !faint) {
-                size = if found { 32.0 } else { 27.0 };
+            if found || (lode && !faint) || (view.scale < PICTURES && !faint) {
+                size = if found || lode { 32.0 } else { 27.0 };
+                if lode {
+                    fine::glow(p, at, Vec2::splat(size * 1.15), measured::LIT.gamma_multiply(0.55));
+                }
                 let disc = if found { rgb(0x3A2C18) } else { fine::DEEP };
-                let edge = if found { Stroke::new(1.5, GOLD) } else { fine::line(p, 0.7) };
+                let edge = if found || lode { Stroke::new(1.5, GOLD) } else { fine::line(p, 0.7) };
                 p.circle(at, size / 2.0, disc.gamma_multiply(0.92), edge);
                 let picture = Rect::from_center_size(at, Vec2::splat(size * 0.74));
                 kit.draw_icon(p, &format!("item.{item}"), picture, Color32::WHITE);
+                richness(p, at + vec2(0.0, size / 2.0 + 5.0), num(&o["purity"]) as u32);
                 if found && view.room.contains(at) {
                     let gaps = [
                         ("item", &*kit.words.name("item", item)),
@@ -426,9 +458,135 @@ impl Map {
                 p.circle(at, size / 2.0, HEAD.gamma_multiply(strength), Stroke::new(fine::hair(p), fine::DEEP));
             }
             if !faint && over.is_some_and(|m| m.distance(at) < size / 2.0 + 3.0) {
-                let gaps = [("item", &*kit.words.name("item", item)), ("purity", &*num(&o["purity"]).to_string())];
-                *tip = Some((kit.words.with("map.of", &gaps), on));
+                let (name, purity) = (kit.words.name("item", item), num(&o["purity"]));
+                let gaps = [("item", &*name), ("purity", &*purity.to_string())];
+                let words = match (lode, purity > 0.0) {
+                    (true, _) => kit.words.with("map.lode", &gaps),
+                    (false, true) => kit.words.with("map.of", &gaps),
+                    (false, false) => name,
+                };
+                *tip = Some((words, on));
             }
+        }
+    }
+
+    /// What people say is dug around a place, as outlines: nobody has found it yet.
+    fn said(&self, kit: &Kit, p: &Painter, view: &View, over: Option<Pos2>, tip: &mut Option<(String, Vec2)>) {
+        const SIZE: f32 = 27.0;
+        let mut sites: Vec<(Vec2, Vec<&str>)> = vec![];
+        for s in list(&self.ground["said"]) {
+            let (on, item) = (place(s), text_of(&s["item"]));
+            if !self.find.is_empty() && item != self.find {
+                continue;
+            }
+            match sites.iter_mut().find(|(at, _)| *at == on) {
+                Some((_, items)) => items.push(item),
+                None => sites.push((on, vec![item])),
+            }
+        }
+        // From far off only what is looked for: the rest would lie over each other.
+        let seen = if self.find.is_empty() { ((SAID - view.scale) / 0.6).clamp(0.0, 1.0) } else { 1.0 };
+        if seen <= 0.0 {
+            return;
+        }
+        for (on, items) in sites {
+            let middle = view.at(on.x, on.y);
+            if !view.room.expand(120.0).contains(middle) {
+                continue;
+            }
+            let wide = items.len().min(4);
+            let high = items.len().div_ceil(wide);
+            let size = vec2(wide as f32, high as f32) * SIZE;
+            fine::glow(p, middle, size * 0.5 + vec2(26.0, 22.0), fine::DEEP.gamma_multiply(0.75 * seen));
+            for (i, item) in items.iter().enumerate() {
+                let row = i / wide;
+                let there = (items.len() - row * wide).min(wide);
+                let x = (i % wide) as f32 - (there as f32 - 1.0) / 2.0;
+                let y = row as f32 - (high as f32 - 1.0) / 2.0;
+                let at = middle + vec2(x, y) * SIZE;
+                let on_it = Rect::from_center_size(at, Vec2::splat(SIZE - 5.0));
+                let near = over.is_some_and(|m| on_it.contains(m));
+                missing(kit, p, &format!("item.{item}"), on_it, if near { 1.0 } else { 0.72 * seen });
+                if near {
+                    *tip = Some((kit.words.with("map.said", &[("item", &*kit.words.name("item", item))]), on));
+                }
+            }
+        }
+    }
+
+    /// What the rods of the team said: a ring around each place where somebody listened, as wide as the rod was unsure.
+    /// Where the rings of one vein cross, it lies.
+    fn heard(
+        &self,
+        ui: &Ui,
+        kit: &Kit,
+        p: &Painter,
+        view: &View,
+        over: Option<Pos2>,
+        tip: &mut Option<(String, Vec2)>,
+    ) {
+        let all = list(&self.ground["heard"]);
+        let wanted =
+            |h: &&Value| self.find.is_empty() || text_of(&h["item"]).is_empty() || h["item"] == self.find.as_str();
+        let from = |h: &Value| {
+            let on = place(h);
+            view.at(on.x, on.y)
+        };
+        let span = |h: &Value| [num(&h["near"]) as f32 / view.scale, num(&h["far"]) as f32 / view.scale];
+        // The one under the mouse, by its middle: all that belong to it light up.
+        let near = over.and_then(|m| all.iter().filter(wanted).find(|h| from(h).distance(m) < 9.0));
+        let voice = near.map_or(0.0, |h| num(&h["voice"]));
+        for h in all.iter().filter(wanted) {
+            let (middle, [inner, outer]) = (from(h), span(h));
+            if view.room.distance_to_pos(middle) > outer {
+                continue;
+            }
+            let quiet = num(&h["voice"]) == 0.0;
+            let mine = voice > 0.0 && num(&h["voice"]) == voice;
+            let strength = match (voice > 0.0, mine) {
+                (true, false) => 0.35,
+                (true, true) => 1.0,
+                _ => 0.75,
+            };
+            if quiet {
+                // Nothing is there as far as this.
+                dashes(p, middle, outer, measured::faded(measured::BONE, 0.2 * strength));
+            } else {
+                let colour = if yes(&h["deep"]) { GOLD } else { measured::LIT };
+                band(p, middle, [inner, outer], num(&h["quarter"]) as u8, colour.gamma_multiply(strength));
+            }
+            p.circle_filled(middle, 5.0, fine::DEEP.gamma_multiply(0.8));
+            p.circle_filled(middle, 3.0, measured::faded(measured::LIT, if quiet { 0.4 } else { strength }));
+        }
+        // Where the rings of one vein cross it shines.
+        let mut voices: BTreeMap<u64, Vec<Ring>> = BTreeMap::new();
+        for h in all.iter().filter(wanted).filter(|h| num(&h["voice"]) > 0.0) {
+            let ring = Ring { middle: from(h), span: span(h), quarter: num(&h["quarter"]) as u8 };
+            voices.entry(num(&h["voice"]) as u64).or_default().push(ring);
+        }
+        for (one, rings) in voices.iter().filter(|(_, rings)| rings.len() > 1) {
+            crossing(p, view.room, rings, if voice > 0.0 && *one != voice as u64 { 0.3 } else { 1.0 });
+        }
+        if let Some(h) = near {
+            let ten = |v: &Value| kit.words.number((num(v) / 10.0).floor() * 10.0, 0);
+            let gaps = [("n", &*ten(&h["near"])), ("of", &*ten(&h["far"]))];
+            let key = match (num(&h["voice"]) == 0.0, yes(&h["deep"])) {
+                (true, _) => "news.rod_quiet",
+                (false, true) => "news.rod_deep",
+                (false, false) => "news.rod_pulls",
+            };
+            *tip = Some((kit.words.with(key, &gaps), place(h)));
+        }
+        // While the player listens, ring after ring goes out from where they stand.
+        if !self.ground["rod"]["listens"].is_null() {
+            let (me, now) = (self.me(), ui.input(|i| i.time) as f32);
+            let middle = view.at(me.x, me.y);
+            for n in 0..3 {
+                let part = (now * 0.45 + n as f32 / 3.0).fract();
+                let colour = measured::faded(measured::LIT, (1.0 - part) * 0.8);
+                p.circle_stroke(middle, 12.0 + part * 150.0, Stroke::new(1.5, colour));
+            }
+            ui.ctx().request_repaint();
         }
     }
 
@@ -473,10 +631,10 @@ impl Map {
                 &built,
                 crate::measured::ITEM,
                 colour,
-                Weight::Fell,
+                Weight::Title,
                 true,
             );
-            crate::measured::rule(p, at + vec2(-11.0, 11.0), 22.0, 1, 5.0, strength, true);
+            crate::measured::rule(p, at + vec2(-11.0, 11.0), 22.0, strength, true);
             if over.is_some_and(|m| m.distance(at) < 15.0) {
                 let key = if own { "map.clock.own" } else { "map.clock.other" };
                 *tip = Some((kit.words.with(key, &[("n", &*built)]), on));
@@ -498,25 +656,21 @@ impl Map {
         }
     }
 
+    /// What a click on the land sets.
     fn kinds(&mut self, ui: &Ui, kit: &Kit, on: Rect) {
         let set = list(&self.around["marks"]).len();
-        let title = kit.words.with("map.marks", &[("n", &*set.to_string()), ("most", &*MOST_MARKS.to_string())]);
-        kit.write(
-            ui.painter(),
-            on.left_top() + vec2(0.0, 10.0),
-            Align2::LEFT_CENTER,
-            &title,
-            SMALL,
-            SOFT,
-            Weight::Regular,
-        );
-        let wide = (on.width() - 2.0 * 6.0) / 3.0;
+        let about = kit.words.with("map.marks", &[("n", &*set.to_string()), ("most", &*MOST_MARKS.to_string())]);
+        let mut x = on.left();
         for (i, kind) in MARKS.iter().enumerate() {
-            let at = Rect::from_min_size(on.min + vec2(i as f32 * (wide + 6.0), 22.0), vec2(wide, 30.0));
-            let look = if i == self.kind { Kind::Chosen } else { Kind::Plain };
-            if kit.button_at(ui, at, &kit.say(&format!("map.mark.{kind}")), look, true).clicked() {
+            let words = kit.say(&format!("map.mark.{kind}"));
+            flag(ui.painter(), kind, pos2(x + 5.0, on.top() + 30.0));
+            let at = pos2(x + 28.0, on.top() + 8.0);
+            let r = measured::word_button(ui, kit, at, &words, measured::ITEM, i == self.kind, true);
+            x = r.rect.right() + 16.0;
+            if r.clicked() {
                 self.kind = i;
             }
+            kit.tip(r, &about);
         }
     }
 
@@ -589,18 +743,19 @@ impl Map {
         }
     }
 
-    /// A rod of a round length, low on the right.
+    /// A line of a round length, low on the right.
     fn measure(&self, kit: &Kit, p: &Painter, view: &View) {
         let most = 170.0 * view.scale;
         let ten = 10f32.powf(most.log10().floor());
         let long = [5.0, 2.0, 1.0].into_iter().map(|n| n * ten).find(|n| *n <= most).unwrap_or(ten);
         let wide = long / view.scale;
-        let from = pos2(view.room.right() - wide - 20.0, view.room.bottom() - 18.0);
+        let from = pos2(view.room.right() - wide - 90.0, view.room.bottom() - 26.0);
         let words = metres(kit, long);
-        let behind = Rect::from_min_max(from - vec2(10.0, 24.0), pos2(from.x + wide + 10.0, view.room.bottom() - 6.0));
-        p.rect_filled(behind, 0.0, fine::DEEP.gamma_multiply(0.75));
-        fine::marks(p, from, wide, wide / 10.0, 5);
-        kit.write(p, from + vec2(wide / 2.0, -11.0), Align2::CENTER_CENTER, &words, SMALL, HEAD, Weight::Medium);
+        measured::line(p, from, from + vec2(wide, 0.0), 1.5, measured::BONE, true);
+        for x in [0.0, wide] {
+            measured::line(p, from + vec2(x, -5.0), from + vec2(x, 0.0), 1.5, measured::BONE, true);
+        }
+        kit.write(p, from + vec2(wide / 2.0, -12.0), Align2::CENTER_CENTER, &words, SMALL, HEAD, Weight::Medium);
     }
 
     fn foot(&mut self, ui: &Ui, kit: &Kit, on: Rect, room: Rect, over: Option<(Vec2, f32)>) {
@@ -610,61 +765,134 @@ impl Map {
             let high = kit.words.number(f64::from(high), 0);
             Some(kit.words.with("map.high", &[("square", &*square), ("high", &*high), ("distance", &*far)]))
         });
-        let words = words.unwrap_or_else(|| kit.say("map.hint"));
-        kit.write(ui.painter(), on.left_center(), Align2::LEFT_CENTER, &words, SMALL, SOFT, Weight::Regular);
-        let button = |x: f32| Rect::from_min_size(pos2(on.right() - x, on.top()), vec2(132.0, on.height()));
-        if kit.button_at(ui, button(132.0), &kit.say("map.here"), Kind::Plain, true).clicked() {
+        if let Some(words) = words {
+            let at = pos2(room.center().x, on.center().y);
+            measured::words(ui.painter(), at, egui::Align::Center, &words, SMALL, measured::DIM, Weight::Medium, true);
+        }
+        let mut x = on.left();
+        let mut pressed = [false; 2];
+        for (key, pressed) in ["map.here", "map.whole"].iter().zip(&mut pressed) {
+            let r = measured::word_button(ui, kit, pos2(x, on.top()), &kit.say(key), measured::ITEM, false, true);
+            x = r.rect.right() + 26.0;
+            *pressed = r.clicked();
+        }
+        if pressed[0] {
             self.middle = self.me();
             self.scale = self.scale.min(FIRST);
         }
-        if kit.button_at(ui, button(274.0), &kit.say("map.whole"), Kind::Plain, true).clicked() {
+        if pressed[1] {
             self.scale = self.farthest(room);
         }
     }
 
-    /// Everything that can be dug, with the nearest place of each.
+    /// The rod of a prospector. It listens for what is chosen above it.
+    fn rod(&mut self, ui: &Ui, kit: &Kit, on: Rect) {
+        let rod = &self.ground["rod"];
+        let (item, seeks) = (text_of(&rod["item"]), text_of(&rod["seeks"]));
+        let p = ui.painter();
+        let picture = Rect::from_center_size(on.left_center() + vec2(44.0, 2.0), Vec2::splat(88.0));
+        let listens = !rod["listens"].is_null();
+        if item.is_empty() {
+            missing(kit, p, "item.hazel_rod", picture, 0.8);
+        } else {
+            // It trembles as long as it listens.
+            let shake = if listens { (ui.input(|i| i.time) * 47.0).sin() as f32 * 1.2 } else { 0.0 };
+            kit.draw_icon(p, &format!("item.{item}"), picture.translate(vec2(shake, 0.0)), Color32::WHITE);
+        }
+        let hears = seeks.is_empty() || list(&rod["hears"]).iter().any(|i| i == seeks);
+        let words = match (item.is_empty(), hears, seeks.is_empty()) {
+            (true, ..) => kit.say("map.rod.none"),
+            (_, false, _) => kit.words.with("map.rod.weak", &[("item", &*kit.words.name("item", seeks))]),
+            (.., true) => kit.say("map.rod.any"),
+            _ => kit.words.name("item", seeks),
+        };
+        let left = on.left() + 102.0;
+        let colour = if hears && !item.is_empty() { measured::DIM } else { BAD };
+        let can = hears && !item.is_empty() && !listens;
+        let at = pos2(left, on.center().y - 22.0);
+        let r = measured::word_button(ui, kit, at, &kit.say("map.rod.listen"), measured::NAME, listens, can);
+        measured::fitted(p, pos2(left, at.y + 36.0), on.right() - left, &words, SMALL, colour, Weight::Medium);
+        if can && r.clicked() {
+            self.wish = Some(json!({"do": "listen"}));
+        }
+    }
+
+    /// Everything that can be dug, with the nearest place of each. What nobody has found yet is an outline.
     fn finder(&mut self, ui: &mut Ui, kit: &Kit, on: Rect) {
         let me = self.me();
-        let mut nearest: Vec<(&str, Vec2)> = vec![];
-        for o in list(&self.land["ore"]) {
-            let (item, to) = (text_of(&o["item"]), place(o) - me);
-            match nearest.iter_mut().find(|(i, _)| *i == item) {
-                Some((_, old)) if old.length() <= to.length() => {}
-                Some((_, old)) => *old = to,
-                None => nearest.push((item, to)),
+        let closest = |all: &Value, item: &str| {
+            let there = list(all).iter().filter(|o| o["item"] == item).map(|o| place(o) - me);
+            there.min_by(|a, b| a.length().total_cmp(&b.length()))
+        };
+        let mut kinds: Vec<&str> = vec![];
+        for o in list(&self.ground["ore"]).iter().chain(list(&self.ground["said"])) {
+            let item = text_of(&o["item"]);
+            if !kinds.contains(&item) {
+                kinds.push(item);
             }
         }
+        // Whether it was found, and where the nearest is.
+        let mut nearest: Vec<(&str, bool, Vec2)> = (kinds.into_iter())
+            .filter_map(|item| {
+                let found = closest(&self.ground["ore"], item);
+                Some((item, found.is_some(), found.or_else(|| closest(&self.ground["said"], item))?))
+            })
+            .collect();
         // By name: a list in order of distance would jump about while walking.
-        nearest.sort_by_cached_key(|(item, _)| kit.words.name("item", item));
+        nearest.sort_by_cached_key(|(item, found, _)| (!found, kit.words.name("item", item)));
         let mut pressed = None;
-        inside(ui, on, "finder", |ui| {
-            kit.heading(ui, &kit.say("map.find"));
-            kit.text(ui, kit.say("map.find.more"), SMALL, SOFT, Weight::Regular);
-            let rest = ui.available_rect_before_wrap();
-            scrolled(ui, rest, "ores", |ui| {
-                ui.spacing_mut().item_spacing.y = 6.0;
-                for (item, to) in &nearest {
-                    let wide = ui.available_width() - 8.0;
-                    let (row, _) = ui.allocate_exact_size(vec2(wide, 48.0), Sense::hover());
-                    let name = kit.words.name("item", item);
-                    let kind = if *item == self.find { Card::Chosen } else { Card::Plain };
-                    let r = kit.card(ui, row, ui.scope_id().with(("ore", *item)), &name, kind);
-                    let p = ui.painter();
-                    let picture = Rect::from_center_size(row.left_center() + vec2(26.0, 0.0), Vec2::splat(38.0));
-                    kit.draw_icon(p, &format!("item.{item}"), picture, Color32::WHITE);
-                    let (at, wide) = (row.min + vec2(52.0, 4.0), wide - 58.0);
-                    kit.write_in(p, at, wide, &name, BODY, fine::NAME, Weight::Medium);
-                    let gaps = [("distance", &*metres(kit, to.length())), ("way", &*way(kit, *to))];
-                    let words = kit.words.with("map.nearest", &gaps);
-                    kit.write_in(p, at + vec2(0.0, 21.0), wide, &words, SMALL, SOFT, Weight::Regular);
-                    if r.clicked() {
-                        pressed = Some(((*item).to_owned(), *to));
-                    }
+        let mut shown = nearest.iter().find(|(item, ..)| *item == self.find);
+        let mut rest = on;
+        let head = cut_top(&mut rest, 56.0);
+        scrolled(ui, rest, "ores", |ui| {
+            const COLUMNS: usize = 5;
+            let step = (ui.available_width() - 10.0) / COLUMNS as f32;
+            let rows = nearest.len().div_ceil(COLUMNS) as f32;
+            let all = ui.allocate_exact_size(vec2(step * COLUMNS as f32, rows * step), Sense::hover()).0;
+            for (i, one) in nearest.iter().enumerate() {
+                let (item, found, to) = one;
+                let at = all.min + vec2((i % COLUMNS) as f32 * step, (i / COLUMNS) as f32 * step);
+                let place = Rect::from_min_size(at, Vec2::splat(step)).shrink(4.0);
+                let name = kit.words.name("item", item);
+                let kind = if *item == self.find { Card::Chosen } else { Card::Plain };
+                let r = kit.card(ui, place, ui.scope_id().with(("ore", *item)), &name, kind);
+                let near = r.hovered() || r.has_focus();
+                if near {
+                    shown = Some(one);
                 }
-            });
+                let quiet = !near && !self.find.is_empty() && kind != Card::Chosen;
+                let key = format!("item.{item}");
+                if *found {
+                    let tint = if quiet { Color32::from_white_alpha(130) } else { Color32::WHITE };
+                    kit.draw_icon(ui.painter(), &key, place.shrink(2.0), tint);
+                } else {
+                    let strength = if quiet { 0.35 } else { 0.8 };
+                    missing(kit, ui.painter(), &key, place.shrink(3.0), strength);
+                }
+                if r.clicked() {
+                    pressed = Some(((*item).to_owned(), *to));
+                }
+            }
         });
+        let p = ui.painter();
+        let (name, where_) = match shown {
+            Some((item, found, to)) => {
+                let gaps = [("distance", &*metres(kit, to.length())), ("way", &*way(kit, *to))];
+                let key = if *found { "map.nearest" } else { "map.about" };
+                (kit.words.name("item", item), kit.words.with(key, &gaps))
+            }
+            None => (kit.say("map.find"), String::new()),
+        };
+        measured::fitted(p, head.min, head.width(), &name, measured::ITEM, measured::BONE, Weight::Title);
+        let at = head.min + vec2(0.0, 24.0);
+        measured::words(p, at, egui::Align::Min, &where_, SMALL, measured::DIM, Weight::Regular, false);
         let Some((item, to)) = pressed else { return };
-        if self.find == item {
+        let again = self.find == item;
+        // The rod listens for the same.
+        if !self.ground["rod"].is_null() {
+            self.wish = Some(json!({"do": "seek", "item": if again { "" } else { &*item }}));
+        }
+        if again {
             self.find.clear();
             return;
         }
@@ -672,6 +900,129 @@ impl Map {
         // So far out that the nearest one is seen together with the player.
         self.middle = me + to / 2.0;
         self.scale = self.scale.max(to.length() / 380.0).max(1.0);
+    }
+}
+
+/// What nobody has found yet: its lines in light, and the thing itself only as a shade.
+fn missing(kit: &Kit, p: &Painter, key: &str, on: Rect, strength: f32) {
+    kit.draw_icon(p, key, on, Color32::from_white_alpha((62.0 * strength) as u8));
+    kit.look.pieces.outline(p, key, on, 0.6 * strength);
+}
+
+/// How rich a vein is: a dot for poor, two for usual, three for rich, four and more for a lode.
+fn richness(p: &Painter, at: Pos2, purity: u32) {
+    let dots = match purity {
+        0 => return,
+        1..75 => 1,
+        75..150 => 2,
+        150..250 => 3,
+        _ => 4 + (purity - 250) / 75,
+    };
+    for i in 0..dots {
+        let at = at + vec2((i as f32 - (dots as f32 - 1.0) / 2.0) * 5.0, 0.0);
+        p.circle(at, 1.7, measured::LIT, Stroke::new(1.0, fine::DEEP));
+    }
+}
+
+/// What a rod said, on the sheet.
+struct Ring {
+    middle: Pos2,
+    span: [f32; 2],
+    quarter: u8,
+}
+
+impl Ring {
+    /// How likely the vein lies here, 0 to 1.
+    fn says(&self, at: Pos2) -> f32 {
+        let (to, [inner, outer]) = (at - self.middle, self.span);
+        let there = match self.quarter {
+            1 => to.x >= 0.0 && to.y <= 0.0,
+            2 => to.x <= 0.0 && to.y <= 0.0,
+            3 => to.x >= 0.0 && to.y >= 0.0,
+            4 => to.x <= 0.0 && to.y >= 0.0,
+            _ => true,
+        };
+        let off = (to.length() - (inner + outer) / 2.0).abs() / ((outer - inner) / 2.0).max(1.0);
+        if there && off < 1.0 {
+            1.0 - off * off
+        } else {
+            0.0
+        }
+    }
+}
+
+/// The light where all these rings lie over each other.
+fn crossing(p: &Painter, room: Rect, rings: &[Ring], strength: f32) {
+    const CELLS: usize = 90;
+    // Nothing lies outside of the smallest.
+    let Some(least) = rings.iter().min_by(|a, b| a.span[1].total_cmp(&b.span[1])) else { return };
+    let on = Rect::from_center_size(least.middle, Vec2::splat(2.0 * least.span[1])).intersect(room.expand(8.0));
+    if !on.is_positive() {
+        return;
+    }
+    let step = on.size() / CELLS as f32;
+    let mut mesh = Mesh::default();
+    let row = CELLS as u32 + 1;
+    for i in 0..row * row {
+        let at = on.min + vec2((i % row) as f32, (i / row) as f32) * step;
+        let likely = rings.iter().map(|r| r.says(at)).product::<f32>();
+        mesh.colored_vertex(at, measured::LIT.gamma_multiply(0.62 * likely * strength));
+        if i % row > 0 && i >= row {
+            // Most of the sheet is dark, and needs no triangles.
+            let of = [i - row - 1, i - row, i - 1, i];
+            if of.iter().any(|n| mesh.vertices[*n as usize].color.a() > 0) {
+                mesh.add_triangle(of[0], of[1], of[2]);
+                mesh.add_triangle(of[2], of[1], of[3]);
+            }
+        }
+    }
+    p.add(Shape::mesh(mesh));
+}
+
+/// A ring, or a quarter of one, brightest in its middle, where the vein most likely is.
+fn band(p: &Painter, middle: Pos2, [inner, outer]: [f32; 2], quarter: u8, colour: Color32) {
+    const STEPS: usize = 128;
+    // From the east against the clock, as angles go here with north up.
+    let (from, part) = match quarter {
+        1 => (0.0, 0.25),
+        2 => (0.25, 0.25),
+        4 => (0.5, 0.25),
+        3 => (0.75, 0.25),
+        _ => (0.0, 1.0),
+    };
+    let steps = (STEPS as f32 * part) as usize;
+    let mut mesh = Mesh::default();
+    let across = [(0.0, 0.0), (0.3, 0.16), (0.5, 0.24), (0.7, 0.16), (1.0, 0.0)];
+    let rows = across.len() as u32;
+    let mut edges = [vec![], vec![]];
+    for i in 0..=steps {
+        let turn = (from + part * i as f32 / steps as f32) * TAU;
+        let way = vec2(turn.cos(), -turn.sin());
+        for (edge, radius) in edges.iter_mut().zip([inner, outer]) {
+            edge.push(middle + way * radius);
+        }
+        for (part, strength) in across {
+            mesh.colored_vertex(middle + way * (inner + (outer - inner) * part), colour.gamma_multiply(strength));
+        }
+        if i > 0 {
+            let n = i as u32 * rows;
+            for k in 1..rows {
+                mesh.add_triangle(n - rows + k - 1, n - rows + k, n + k - 1);
+                mesh.add_triangle(n + k - 1, n - rows + k, n + k);
+            }
+        }
+    }
+    p.add(Shape::mesh(mesh));
+    for edge in edges {
+        p.add(Shape::line(edge, Stroke::new(1.0, colour.gamma_multiply(0.38))));
+    }
+}
+
+fn dashes(p: &Painter, middle: Pos2, radius: f32, colour: Color32) {
+    let steps = ((radius * TAU / 14.0) as usize).clamp(24, 400);
+    let at = |i: f32| middle + Vec2::angled(i / steps as f32 * TAU) * radius;
+    for i in 0..steps {
+        p.line_segment([at(i as f32), at(i as f32 + 0.45)], Stroke::new(1.2, colour));
     }
 }
 

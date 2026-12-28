@@ -115,31 +115,13 @@ fn bytes_change_only_with_the_version() {
 fn everybody_means_the_same_version() {
     let content = Arc::new(keep::today());
     let game = Game::new(content.clone(), Arc::new(Map::test_map(&content)), 1).unwrap();
-    // The full home and the round have mutually exclusive sections.
+    // One world can't have them all, so each of these is in the newest save that has it. 40: the whole script, 14: the
+    // expedition, 30: raiders from another world, 48: felled trees, 66: brews, 70: clockwork spiders, 78: what teams
+    // know of the ground, 79: skills that have grown, 80: a goal of a team.
     let all = keep::all();
-    let latest = |round: bool| {
-        let kept = all.iter().rev().find(|k| {
-            let versions = k.versions();
-            // Of the whole script or of the expedition, and none of the small worlds.
-            ![30, 48, 60, 64, 69, 70].iter().any(|id| versions.contains_key(id)) && versions.contains_key(&14) == round
-        });
-        let kept = kept.expect("a kept save of each kind");
-        // With the content of its day: a changed number starts the market anew.
-        keep::load(&Arc::new(kept.content().unwrap()), kept.decode().1).unwrap()
-    };
-    let written: BTreeMap<u32, u16> = game
-        .sections()
-        .iter()
-        .chain(&latest(false).sections())
-        .chain(&latest(true).sections())
-        .chain(&latest_with(&all, 30))
-        .chain(&latest_with(&all, 48))
-        .chain(&latest_with(&all, 60))
-        .chain(&latest_with(&all, 64))
-        .chain(&latest_with(&all, 69))
-        .chain(&latest_with(&all, 70))
-        .map(|s| (s.id, s.version))
-        .collect();
+    let kept: Vec<Section> =
+        [40, 14, 30, 48, 66, 70, 78, 79, 80].iter().flat_map(|id| latest_with(&all, *id)).collect();
+    let written: BTreeMap<u32, u16> = game.sections().iter().chain(&kept).map(|s| (s.id, s.version)).collect();
     assert_eq!(
         written.keys().copied().collect::<Vec<_>>(),
         SECTIONS.map(|(id, _)| id),
@@ -156,8 +138,8 @@ fn everybody_means_the_same_version() {
     }
 }
 
-/// The sections of the newest save that has this one (30: raiders from another world, 48: felled trees, 60: a cellar,
-/// 64: gear, 69: stolen goods, 70: clockwork spiders), read with its content.
+/// The sections of the newest save that has this one, read with its content: with other numbers the market would start
+/// anew.
 fn latest_with(all: &[Kept], id: u32) -> Vec<Section> {
     let kept = all.iter().rev().find(|k| k.versions().contains_key(&id)).expect("a kept save with it");
     keep::load(&Arc::new(kept.content().unwrap()), kept.decode().1).unwrap().sections()

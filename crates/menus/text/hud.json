@@ -1,4 +1,6 @@
 {
+	"hud.food": "Food",
+	"hud.water": "Water",
 	"hud.compass.0": "N",
 	"hud.compass.1": "NE",
 	"hud.compass.2": "E",
@@ -26,6 +28,7 @@
 	"hud.marsh": "Soft ground",
 	"hud.marsh.how": "The marsh holds feet and hooves. Boards and floors carry you.",
 	"hud.notebook": "{key}: open the notebook",
+	"hud.goal_next": "{n} to go. Next: {name}",
 	"hud.next": "Next: {name}. Unlock it with {key}.",
 	"hint.for": "For the {for}: {hint}",
 	"hint.gather": "Gather {n} × {item}.",
@@ -73,7 +76,7 @@
 	"season.summer": "Summer",
 	"season.autumn": "Autumn",
 	"season.winter": "Winter",
-	"notebook.title": "The Notebook",
+	"notebook.title": "Notebook",
 	"notebook.empty": "No pages found yet.",
 	"notebook.factory": "Your factory",
 	"notebook.no_machines": "No machines of yours in sight.",

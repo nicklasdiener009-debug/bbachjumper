@@ -41,7 +41,7 @@ mod walker;
 mod work;
 
 pub use ff_animals::{Traits, DECK_MM};
-pub use ff_api::Guild;
+pub use ff_api::{Calling, Guild, GuildAct};
 pub use ff_building::{Building, Built, Kind as BuiltKind, Shape};
 pub use ff_combat::{base_names, Shown, FINE};
 pub use ff_factory::{
@@ -52,9 +52,9 @@ pub use ff_hands::{
 };
 pub use ff_protocol::{
     ApprenticeSeen, Begins, BodyNews, BuiltAt, CallSeen, DamSeen, DamTouch, Delivery, Doing, FactoryOverview, FindSeen,
-    MarkSeen, MarketGood, MarketNews, Mate, Moving, Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, RaidTaker,
-    SignSeen, SignSold, SpiderSeen, Stopped, SwordDoing, TallSeen, TeamNews, TeamShare, VillageNews, WallStoreSeen,
-    WheelSeen, BUILT_SQUARE_M,
+    HeardSeen, LodeSeen, MarkSeen, MarketGood, MarketNews, Mate, Moving, Offer, RaidAttack, RaidLoot, RaidReport,
+    RaidSight, RaidTaker, SignSeen, SignSold, SpiderSeen, Stopped, SwordDoing, TallSeen, TeamNews, TeamShare,
+    VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M,
 };
 pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
@@ -63,8 +63,8 @@ pub use gear::Kit;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Roped};
 pub use view::{
-    Alarm, AlarmKind, Animal, Cart, Happened, Me, Note, Other, Outline, Parcel, Party, Point, Rockfall, RoundNews,
-    Said, State, TeamMap, Vehicle, POINT_US,
+    Alarm, AlarmKind, Animal, Cart, Happened, KnownGround, Me, Note, Other, Outline, OwnRod, Parcel, Party, Point,
+    Rockfall, RoundNews, Said, State, TeamMap, Vehicle, POINT_US,
 };
 pub use voices::{Speaker, VoicePiece};
 
@@ -73,7 +73,7 @@ use ff_animals::way::{self, Land, Spot, Ways};
 use ff_api::{EntityId, Filter, Piece, PlayerCommand, Refusal, RouteStop, SignedOn, SiteId, Stack, TeamId};
 use ff_base::{Pos, StateHash};
 use ff_combat::{Gear, DEEP};
-use ff_content::{Amounts, Content, ItemId};
+use ff_content::{Ability, Amounts, Content, Craft, ItemId, ToolKind, EXTRA_POINTS};
 use ff_factory::{Factory, Seen};
 pub use ff_hands::{name_of, named, tidy_name, LONGEST_NAME};
 use ff_protocol::Swing;
@@ -90,6 +90,25 @@ use view::View;
 pub use work::Left;
 
 include!(concat!(env!("OUT_DIR"), "/files.rs"));
+
+/// How far a machine is refined.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Refined {
+    /// As many steps as the own hands could bring it to, in all lines together.
+    pub most: u8,
+    /// As in the content.
+    pub lines: Vec<RefinedLine>,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct RefinedLine {
+    pub steps: u8,
+    /// Whether it does anything for a machine of this kind.
+    pub useful: bool,
+    /// What one step more takes, and what craft and refining make of the machine then.
+    pub cost: Amounts,
+    pub then: ff_content::Touch,
+}
 
 /// The shape of all structs of the C interface, for tests.
 #[doc(hidden)]
@@ -906,6 +925,11 @@ impl Client {
         number(&format!("fight_{name}_radius_mm"), 2000) * deep / 100
     }
 
+    /// Food and water, 0 to 100.
+    pub fn needs(&self) -> (u8, u8) {
+        self.view.needs
+    }
+
     pub fn health(&self) -> &Health {
         &self.view.health
     }
@@ -1181,6 +1205,58 @@ impl Client {
         self.factory(entity)?.0.muffling(&self.view.content, entity)
     }
 
+    /// The craft that an own machine carries, and whose it is.
+    pub fn craft(&self, entity: EntityId) -> Option<(Craft, Option<ff_api::PlayerId>)> {
+        self.factory(entity)?.0.craft(entity)
+    }
+
+    /// How far an own machine is refined, and what the own hands could do about it. `None` for one that can't be.
+    pub fn refining(&self, entity: EntityId) -> Option<Refined> {
+        let (content, factory) = (&self.view.content, self.factory(entity)?.0);
+        let Shape::Block { kind: ff_api::BuildKind::Machine { id }, .. } = self.view.building.get(entity)?.shape else {
+            return None;
+        };
+        let (tier, had) = (factory.view(content, entity)?.tier, factory.lines(entity));
+        let points = Some(content.refine_points(id, tier)).filter(|n| *n > 0)?;
+        let extra = if self.view.able(Ability::ExtraPoint) { EXTRA_POINTS } else { 0 };
+        let pct = self.view.own_knack().refine_pct;
+        let line = |line: usize| {
+            let next = had.with(line, had.steps(line) + 1).unwrap_or(had);
+            RefinedLine {
+                steps: had.steps(line),
+                useful: content.may_refine(id, line),
+                cost: content.refine_cost(id, tier, had, next, pct),
+                then: factory.touch(content, entity, next).unwrap_or_default(),
+            }
+        };
+        Some(Refined { most: points + extra, lines: (0..content.refining.len()).map(line).collect() })
+    }
+
+    /// Whether the own player could lend this machine a hand, if their hands did not rest.
+    pub fn may_drive(&self, entity: EntityId) -> bool {
+        let content = &self.view.content;
+        let Some(Shape::Block { kind: ff_api::BuildKind::Machine { id }, .. }) =
+            self.view.building.get(entity).map(|b| &b.shape)
+        else {
+            return false;
+        };
+        let guilds = self.calling().into_iter().flat_map(|c| [c.main, c.side]).flatten();
+        let farm = content.machine(*id).is_some_and(|m| m.farm) && self.view.able(Ability::FarmHand);
+        let ours = guilds.filter_map(|g| content.guild(g)).any(|g| g.has_machine(*id));
+        let ours = ours || farm || self.view.able(Ability::AnyCraft);
+        ours && self.factory(entity).is_some_and(|(f, _)| f.aid(entity).is_some())
+    }
+
+    pub fn lines(&self, entity: EntityId) -> ff_content::Lines {
+        self.factory(entity).map(|(f, _)| f.lines(entity)).unwrap_or_default()
+    }
+
+    /// What craft and refining make of an own machine now.
+    pub fn touch_of(&self, entity: EntityId) -> ff_content::Touch {
+        let factory = self.factory(entity).map(|f| f.0);
+        factory.and_then(|f| f.touch(&self.view.content, entity, f.lines(entity))).unwrap_or_default()
+    }
+
     /// How loud each working machine of the site of `entity` is, in hundredths.
     pub fn site_noises(&self, entity: EntityId) -> Vec<(EntityId, u64)> {
         let site = self.view.site_of(entity);
@@ -1222,6 +1298,30 @@ impl Client {
         &self.view.team_map
     }
 
+    /// What the own team knows of the ground. `None`: there is nothing to find here, and every vein is on the map.
+    pub fn known_ground(&self) -> Option<&KnownGround> {
+        self.view.ground.as_ref()
+    }
+
+    pub fn own_rod(&self) -> OwnRod {
+        self.view.rod
+    }
+
+    /// The best rod in the bag: its level, how far it hears, in percent, and what it is.
+    pub fn best_rod(&self) -> Option<(u8, u32, ItemId)> {
+        self.view.best_rod()
+    }
+
+    /// Whether a rod answers to this player.
+    pub fn dowses(&self) -> bool {
+        self.view.able(Ability::Dowse) && self.view.ground.is_some()
+    }
+
+    fn rod_in_hand(&self) -> bool {
+        let tool = self.tool_in_hand().and_then(|t| self.view.content.item(t)?.tool);
+        tool.is_some_and(|t| t.kind == ToolKind::Rod)
+    }
+
     /// How the whole factory of the team stood a moment ago, and asks the server for how it stands now.
     /// `None` until the first answer.
     pub fn overview(&self) -> Option<&FactoryOverview> {
@@ -1243,6 +1343,33 @@ impl Client {
     /// Shows a gesture to all around: one of `EMOTES`, counted from 1, or 0 to end it.
     pub fn emote(&mut self, kind: u8) -> bool {
         self.tell(&ClientMessage::Emote { kind })
+    }
+
+    /// Takes this tool out of the bag into the hand, where it waits. False when it is none or isn't carried, and while
+    /// the line is being made: the server ends a line that says this before the player is in.
+    pub fn hold_tool(&mut self, tool: ItemId) -> bool {
+        if matches!(self.source, Source::Online(_)) && self.state() != &State::Playing {
+            return false;
+        }
+        let bag = self.view.slots.iter().flatten().map(|s| s.item);
+        if self.view.content.tool_at_hand(Some(tool), bag) != Some(tool) {
+            return false;
+        }
+        self.hold(None);
+        self.view.hands.tool = Some(tool);
+        // The blow or the work before was done with another one.
+        self.view.hands.swung = None;
+        if matches!(self.view.does.doing, Doing::Gathering {} | Doing::Swinging {}) {
+            self.view.does.in_hand = Some(tool);
+        }
+        self.tell(&ClientMessage::Holds { tool });
+        true
+    }
+
+    /// The tool that waits in the hand, as far as nothing to build is in it.
+    pub fn tool_in_hand(&self) -> Option<ItemId> {
+        let bag = self.view.slots.iter().flatten().map(|s| s.item);
+        self.view.content.tool_at_hand(self.view.hands.tool, bag).filter(|_| self.view.hands.grip.choice().is_none())
     }
 
     /// Sends 40 ms of the own voice, or that it ended if `sound` is empty. Lost while the line is down.
@@ -1331,6 +1458,16 @@ impl Client {
     /// The own skills that rest, by number, with the microseconds left.
     pub fn rests(&self) -> &BTreeMap<u8, u64> {
         &self.view.talk.rests
+    }
+
+    /// How many microseconds the own hands still rest that were lent to a machine.
+    pub fn hands_rest(&self) -> u64 {
+        self.view.talk.hands_rest
+    }
+
+    /// The guilds and master works of the own player. `None`: they never joined one.
+    pub fn calling(&self) -> Option<&Calling> {
+        self.view.calling_of(self.view.player?)
     }
 
     /// The maker's mark on what a team makes, 1 to `ff_api::CRESTS`.

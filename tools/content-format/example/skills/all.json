@@ -1,6 +1,9 @@
 [
-  {"id": "sure_hands", "number": 1, "name": "Sure hands", "branch": "building", "stage": "settlement", "hand_pct": 110},
-  {"id": "busy_bench", "number": 2, "name": "Busy bench", "branch": "building", "stage": "settlement", "needs": "sure_hands", "hand_pct": 112},
-  {"id": "light_step", "number": 3, "name": "Light step", "branch": "exploring", "stage": "settlement", "walk_pct": 103},
-  {"id": "war_cry", "number": 4, "name": "War cry", "branch": "fighting", "stage": "settlement", "ability": "cry"}
+  {"id": "sure_hands", "number": 1, "name": "Sure hands", "branch": "building", "stage": "settlement", "like": "log", "hand_pct": 110, "grows": {"hand_pct": 5}},
+  {"id": "busy_bench", "number": 2, "name": "Busy bench", "branch": "building", "stage": "settlement", "needs": "sure_hands", "like": "iron_bar", "hand_pct": 112},
+  {"id": "light_step", "number": 3, "name": "Light step", "branch": "exploring", "stage": "settlement", "like": "slag", "walk_pct": 103},
+  {"id": "war_cry", "number": 4, "name": "War cry", "branch": "fighting", "stage": "settlement", "like": "charcoal", "ability": "cry", "tunes": {"raid_duration": [0, 10]}},
+  {"id": "long_march", "number": 5, "name": "Long march", "branch": "exploring", "with": "building", "stage": "settlement", "rank": 2, "one_of": [["light_step"], ["sure_hands", "busy_bench"]], "like": "chest", "bag_pct": 110},
+  {"id": "stay_put", "number": 6, "name": "Stay put", "branch": "building", "stage": "settlement", "ring": 3, "rank": 6, "one_of": [["busy_bench"]], "not_with": "set_out", "like": "iron_bloom", "wall_pct": 130, "walk_pct": 90},
+  {"id": "set_out", "number": 7, "name": "Set out", "branch": "building", "stage": "settlement", "ring": 3, "rank": 6, "one_of": [["busy_bench"]], "not_with": "stay_put", "like": "slag_block", "walk_pct": 110, "wall_pct": 80}
 ]

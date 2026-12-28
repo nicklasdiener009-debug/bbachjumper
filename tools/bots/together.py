@@ -54,6 +54,7 @@ def hurried(folder):
             entry["cost"] = stacks({"plank": 5, "iron_bar": 2})
             entry["gives"]["machines"] = ["horse_mill", "mine_head_1", "chest", "hearth"]
             entry["gives"]["transports"] = ["shaft_1", "belt_1"]
+            entry["like"] = "hearth"     # its picture is of something that it gives
 
     def at_once(entry):
         """Raising and tools have tests of their own: here a wish that counts once must build once."""

@@ -3,8 +3,9 @@
 mod common;
 
 use common::*;
-use ff_api::{Box3, BuildKind, Ground, PlayerCommand, Refusal};
+use ff_api::{Aim, Box3, BuildKind, Ground, PlayerCommand, Refusal};
 use ff_base::Pos;
+use ff_content::How;
 
 #[test]
 fn both_teams_see_the_house_grow_and_the_clock_run() {
@@ -105,4 +106,49 @@ fn a_rival_sees_from_far_how_far_a_team_is_and_its_tall_buildings() {
     g.act(ada, PlayerCommand::Remove { entity: tall });
     g.run(400);
     assert!(g.players[bob].client.skyline().is_empty());
+}
+
+#[test]
+fn two_players_work_for_the_goal_that_one_of_them_set() {
+    let mut content = easy_content();
+    let tools = content.find_unlock("first_tools").unwrap();
+    content.unlocks[usize::from(tools.0)].how = How::Milestone;
+    let mut g = Stage::with("goal", FAST, content);
+    let (ada, bob, eve) = (g.join("Ada", 0), g.join("Bob", 0), g.join("Eve", 1));
+    let content = g.players[ada].client.content().clone();
+    let aim = Aim::Unlock { unlock: tools };
+    g.act(ada, PlayerCommand::Aim { at: Some(aim) });
+    g.until(10, "both know the goal", |g| [ada, bob].iter().all(|p| g.players[*p].client.progress().aim == Some(aim)));
+    assert_eq!(g.players[eve].client.progress().aim, None, "no other team is told");
+
+    // Each brings a part of the same good, and both see how much there is.
+    let (item, amount) = content.unlock(tools).unwrap().cost[0];
+    let id = content.item(item).unwrap().id.clone();
+    for (who, part) in [(ada, 2), (bob, 3)] {
+        g.conjure(who, &[&id]);
+        g.act(who, PlayerCommand::GiveForUnlock { unlock: tools, item, amount: part });
+    }
+    let missing = (item, amount - 5);
+    g.until(10, "both see what is still missing", |g| {
+        [ada, bob].iter().all(|p| {
+            let begun = &g.players[*p].client.progress().begun;
+            begun.iter().any(|(unlock, left)| *unlock == tools && left.contains(&missing))
+        })
+    });
+
+    // The rest from both: the goal is reached and gone.
+    for (n, (item, amount)) in content.unlock(tools).unwrap().cost.iter().enumerate() {
+        let (who, id) = ([ada, bob][n % 2], content.item(*item).unwrap().id.clone());
+        while g.players[who].has(&id) < *amount {
+            g.conjure(who, &[&id]);
+        }
+        let amount = if n == 0 { amount - 5 } else { *amount };
+        g.act(who, PlayerCommand::GiveForUnlock { unlock: tools, item: *item, amount });
+    }
+    g.until(10, "unlocked for both, and the goal is gone", |g| {
+        [ada, bob].iter().all(|p| {
+            let client = &g.players[*p].client;
+            client.unlocks().contains(&tools) && client.progress().aim.is_none()
+        })
+    });
 }
