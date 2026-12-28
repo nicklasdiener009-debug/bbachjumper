@@ -24,6 +24,9 @@ namespace
 	constexpr double MostLate = 3.0;
 	/// From the feet to the eyes, in centimetres. Farther away the camera shows something else than what the player sees.
 	constexpr double EyesNear = 350.0;
+	/// In a fight the own hands are drawn so much higher and farther out, in centimetres, than the rules have them. There,
+	/// at the height of the belt, somebody who looks ahead sees neither their fists nor the hilt.
+	constexpr double FightUp = 20.0, FightOn = 6.0;
 }
 
 void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, float Time)
@@ -105,7 +108,8 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 			ArmsTool->SetVisibility(false);
 			ArmsExtra->SetVisibility(false);
 		}
-		Arms->SetWorldLocationAndRotation(FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn));
+		const FQuat Faces = FFPersonSpace::Facing(Sword->turn);
+		Arms->SetWorldLocationAndRotation(FFPlace::Vector(Sword->feet) + Faces.RotateVector(FVector(0.0, FightOn, FightUp)), Faces);
 		// One's own plates fall before one's feet, too.
 		LosePlates(Link, In->OwnPlates, FFPerson::Held(*Sword), FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn), In->Moves.Rest);
 		return;
