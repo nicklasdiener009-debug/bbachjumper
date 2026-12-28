@@ -583,7 +583,8 @@ for line in (H/"guild_works.txt").read_text().splitlines():
     i,name,cost,what=(x.strip() for x in line.split("|"))
     own.append({"id":i,"name":name,"price":parts(cost),**gives(what)})
 guilds=[]
-for g in json.loads((H/"guilds.json").read_text())["guilds"]:
+GU=json.loads((H/"guilds.json").read_text()); balance+=GU["balance"]
+for g in GU["guilds"]:
     g["change_cost"]=parts(g["change_cost"])
     guilds.append({**{k:v for k,v in g.items() if k!="gives"},**gives(g["gives"]),"works":WORKS[g["id"]]})
 # the lines in which machines are refined

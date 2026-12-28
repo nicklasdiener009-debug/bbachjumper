@@ -261,11 +261,11 @@ impl Raids {
         rested
     }
 
-    /// The tools that have gone off in the last `lasts` ticks and still work.
-    pub fn rang_within(&self, now: u64, lasts: u64) -> impl Iterator<Item = EntityId> + '_ {
+    /// The tools that have gone off in the last `lasts` ticks and still work, and how many ticks ago.
+    pub fn rang_within(&self, now: u64, lasts: u64) -> impl Iterator<Item = (EntityId, u64)> + '_ {
         self.raids.values().flat_map(move |raid| {
-            let fresh = raid.rang.iter().filter(move |(_, at)| now.saturating_sub(**at) < lasts);
-            fresh.map(|(id, _)| *id).filter(move |id| raid.works(now, *id))
+            let all = raid.rang.iter().map(move |(id, at)| (*id, now.saturating_sub(*at)));
+            all.filter(move |(id, ago)| *ago < lasts && raid.works(now, *id))
         })
     }
 

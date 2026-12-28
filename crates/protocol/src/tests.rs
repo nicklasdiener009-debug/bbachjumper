@@ -242,7 +242,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
                     crests: vec![(TeamId(2), 9)],
                     great_clock: 3,
                     great_shares: vec![TeamShare { team: TeamId(2), pct: 60, built: 3 }],
-                    guilds: vec![(PlayerId(4), Guild::Carters {})],
+                    guilds: vec![(PlayerId(4), Calling { main: Some(Guild::Carters {}), ..Calling::default() })],
                     village: VillageNews {
                         goods: vec![VillageGood { item: ItemId(8), store: EntityId(6) }],
                         most: 5,

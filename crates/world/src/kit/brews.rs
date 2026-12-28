@@ -505,6 +505,7 @@ impl World {
         let life = self.fights.rules.life;
         let full = life * self.number("brew_harm_pct", 25) as i64;
         let (mut harm, mut push, mut stagger, mut lasting) = (0i64, 0i64, 0i64, vec![]);
+        let longer = |seconds: u32| (seconds * self.knack(cloud.by).brew_pct / 100).clamp(1, 600);
         for a in due {
             let amount = i64::from(a.amount) * power / 100;
             match a.does {
@@ -514,7 +515,7 @@ impl World {
                 Does::Drain | Does::Tire => struck.stamina = (struck.stamina - amount * 1000).max(0),
                 Does::Breath | Does::Rally => struck.stamina = (struck.stamina + amount * 1000).min(100_000),
                 Does::Chill | Does::Haste | Does::Guard | Does::Hush | Does::Mark | Does::Light => {
-                    lasting.push((a.does, amount.max(0) as u32, a.seconds.clamp(1, 600)));
+                    lasting.push((a.does, amount.max(0) as u32, longer(a.seconds.min(600))));
                 }
                 // these are about a blow, a spring or a piece: a cloud has none of them
                 Does::Edge | Does::Wind | Does::Unwind | Does::Shed | Does::Mend | Does::Fray => {}

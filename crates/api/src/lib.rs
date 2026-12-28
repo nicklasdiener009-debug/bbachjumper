@@ -547,6 +547,7 @@ mod tests {
                 &[136, 5, 7, 1, 2, 1],
             ),
             (Event::HandLent { by: who, entity: EntityId(300), percent: 30, seconds: 45 }, &[137, 5, 172, 2, 30, 45]),
+            (Event::SideChosen { player: who, guild: Some(ff_content::Guild::Masons {}) }, &[138, 5, 1, 7]),
             (Event::Treating { item: ItemId(3), part: 6, until: 300 }, &[84, 3, 6, 172, 2]),
             (Event::Treated { item: ItemId(3), part: 6 }, &[85, 3, 6]),
             (
@@ -565,7 +566,7 @@ mod tests {
             (Event::Served { item: ItemId(300) }, &[134, 172, 2]),
             (Event::Needy { drink: true, empty: false }, &[135, 1, 0]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 137)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 138)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);

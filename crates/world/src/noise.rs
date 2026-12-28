@@ -163,7 +163,7 @@ impl World {
         Ok(())
     }
 
-    fn machine_kind(&self, entity: EntityId) -> Option<ff_content::MachineId> {
+    pub(crate) fn machine_kind(&self, entity: EntityId) -> Option<ff_content::MachineId> {
         match self.building.get(entity)?.shape {
             Shape::Block { kind: ff_api::BuildKind::Machine { id }, .. } => Some(id),
             _ => None,

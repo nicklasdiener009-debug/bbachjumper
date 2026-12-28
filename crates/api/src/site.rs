@@ -146,7 +146,8 @@ wire_enum! {
         19 Refit { entity: EntityId, kind: MachineId },
         /// Which craft a machine carries from now on, with the master works of its maker, and who that is.
         20 Craft { entity: EntityId, craft: Option<Craft>, maker: Option<PlayerId> },
-        /// The maker has other master works in use: so have the machines here that carry their craft of this guild.
+        /// The maker has other master works in use: so have the machines here that carry their craft of this guild. What
+        /// these have in ranks above it, they keep.
         36 Learnt { maker: PlayerId, craft: Craft },
         /// How far a machine is refined from now on, in all lines.
         37 Refine { entity: EntityId, lines: Lines },

@@ -11,5 +11,14 @@
   {"id": "clockmakers", "name": "Clockmakers", "description": "Fine work: every part inside their machines does more.", "machines": ["shaping_bench", "grand_workshop", "clockwork_assembler", "masters_hall", "printing_house"], "gives": "each part speed 107, me.refine 85", "hand": ["cog_wheel", "nail", "copper_bar"], "hand_speed_pct": 150, "change_cost": "100 steel_plate, 50 gear_pair, 40 braced_frame"},
   {"id": "growers", "name": "Growers", "description": "Fields and herds: theirs give faster, and meals last longer.", "machines": ["farmstead", "seed_field", "pasture", "stock_pen", "kitchen", "foresters_lodge"], "gives": "speed 130, me.fare 115", "hand": ["flax_fibre", "linen_thread", "seed_tray"], "hand_speed_pct": 150, "change_cost": "100 steel_plate, 50 gear_pair, 40 braced_frame"},
   {"id": "wardens", "name": "Wardens", "description": "The watch: any machine of theirs is quiet and holds on to its heart.", "every_machine": true, "gives": "noise 75, pull 130, me.trap 115", "hand": ["linen_bandage", "splint", "rope"], "hand_speed_pct": 150, "change_cost": "100 steel_plate, 50 gear_pair, 40 braced_frame"}
+ ],
+ "balance": [
+  {"id": "guild_from_stage", "value": 1, "unit": "count", "min": 1, "max": 5, "note": "From this stage a player can join a guild."},
+  {"id": "guild_side_from_stage", "value": 3, "unit": "count", "min": 1, "max": 5, "note": "From this stage a player can take a second guild to the side. Who is alone in a team can from the start."},
+  {"id": "guild_side_rank", "value": 3, "unit": "count", "min": 1, "max": 5, "note": "Up to this rank the guild at the side counts."},
+  {"id": "lend_hand_pct", "value": 25, "unit": "percent", "min": 5, "max": 90, "note": "How much faster a machine works that somebody of its craft lends a hand."},
+  {"id": "lend_hand_seconds", "value": 60, "unit": "seconds", "min": 5, "max": 600, "note": "For how long."},
+  {"id": "lend_hand_rest_s", "value": 90, "unit": "seconds", "min": 0, "max": 3600, "note": "Then the hands rest for so long."},
+  {"id": "lend_hand_wide_mm", "value": 8000, "unit": "mm", "min": 1000, "max": 30000, "note": "How near other machines of the craft stand that a wide drive takes along."}
  ]
 }

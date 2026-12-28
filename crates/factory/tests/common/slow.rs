@@ -653,12 +653,14 @@ impl Slow {
         self.content.touch(id, n.craft, n.lines, tier as u8, self.working_parts(n).len() as u32)
     }
 
-    /// The machines of this player's craft that carry other master works than these.
-    fn follow(&self, maker: PlayerId, craft: Craft) -> impl Iterator<Item = EntityId> + '_ {
-        let old = move |n: &Node| {
-            n.maker == Some(maker) && n.craft.is_some_and(|c| c.guild == craft.guild && c.marks != craft.marks)
-        };
-        self.nodes.iter().filter(move |(_, n)| old(n)).map(|(e, _)| *e)
+    /// The machines of this player's craft that carry other master works than these, and what they carry then.
+    fn follow(&self, maker: PlayerId, craft: Craft) -> impl Iterator<Item = (EntityId, Craft)> + '_ {
+        self.nodes.iter().filter_map(move |(e, n)| {
+            let had = n.craft.filter(|c| n.maker == Some(maker) && c.guild == craft.guild)?;
+            let picks = (1..=GUILD_RANKS).map(|rank| (rank, craft.marks.pick(rank)));
+            let marks = picks.fold(had.marks, |m, (rank, pick)| pick.map_or(m, |p| m.with(rank, p).unwrap()));
+            (marks != had.marks).then_some((*e, Craft { marks, ..had }))
+        })
     }
 
     fn free_every(&self, n: &Node) -> u32 {
@@ -2335,7 +2337,7 @@ impl Slow {
                 self.refit(entity);
             }
             SiteChange::Learnt { maker, craft } => {
-                for entity in self.follow(maker, craft).collect::<Vec<_>>() {
+                for (entity, craft) in self.follow(maker, craft).collect::<Vec<_>>() {
                     let n = self.nodes.get_mut(&entity).unwrap();
                     (n.craft, n.runs, n.extras) = (Some(craft), 0, 0);
                     self.refit(entity);

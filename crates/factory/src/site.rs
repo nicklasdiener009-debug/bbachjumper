@@ -128,7 +128,7 @@ pub enum Plan {
     Aid(u32, Aid, Box<What>),
     Water(u32, u8),
     Muffle(u32, bool, Box<What>),
-    Craft(Vec<u32>, Option<Craft>, Option<PlayerId>),
+    Craft(Vec<(u32, Option<Craft>)>, Option<PlayerId>),
     Refine(u32, Lines, Box<What>),
     Pin(u32),
     BreakPin(u32),
@@ -830,16 +830,20 @@ impl Site {
                 if same || !craft.as_ref().is_none_or(fits) || craft.is_none() != maker.is_none() {
                     return Err(Refusal::Invalid {});
                 }
-                Ok(Plan::Craft(vec![n], *craft, *maker))
+                Ok(Plan::Craft(vec![(n, *craft)], *maker))
             }
             SiteChange::Learnt { maker, craft } => {
-                let theirs = |n: &Node| n.maker == Some(*maker) && n.craft.is_some_and(|c| c.guild == craft.guild);
-                let old = (0..self.nodes.len()).filter(|n| theirs(&self.nodes[*n]) && self.nodes[*n].craft != Some(*craft));
-                let old: Vec<u32> = old.collect();
-                if old.is_empty() {
+                let new = |n: u32| {
+                    let node = &self.nodes[n];
+                    let had = node.craft.filter(|c| node.maker == Some(*maker) && c.guild == craft.guild)?;
+                    let new = Craft { marks: craft.marks.over(had.marks), ..had };
+                    (new != had).then_some((n, Some(new)))
+                };
+                let all: Vec<_> = (0..self.nodes.len()).filter_map(new).collect();
+                if all.is_empty() {
                     return Err(Refusal::Invalid {});
                 }
-                Ok(Plan::Craft(old, Some(*craft), Some(*maker)))
+                Ok(Plan::Craft(all, Some(*maker)))
             }
             SiteChange::Refine { entity, lines } => {
                 let n = self.node(*entity)?;
@@ -1322,8 +1326,8 @@ impl Site {
                 self.floor.clock.call(n, next);
                 vec![]
             }
-            Plan::Craft(all, craft, maker) => {
-                for n in all {
+            Plan::Craft(all, maker) => {
+                for (n, craft) in all {
                     self.craft_anew(content, n, craft, maker);
                     self.repace(n);
                     self.floor.clock.call(n, next);

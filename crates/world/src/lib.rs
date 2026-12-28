@@ -355,28 +355,18 @@ impl World {
         // Trees and rocks belong to the land.
         let solids = (&self.woods.cleared(&self.map), &self.building);
         // Work that belongs to a bench waits while its maker is away from it.
-        let mut away = BTreeSet::new();
+        // What a guild member makes faster by hand: in percent of the usual speed. 0: it waits.
+        let mut paces = BTreeMap::new();
         for (id, p) in self.bodies() {
             let who = commands::Who { id, team: p.team, pos: p.pos };
             for (recipe, _) in self.players.crafting(id) {
-                let skilled = || self.skills_of(id).any(|s| s.by_hand.binary_search(&recipe).is_ok());
-                if self.at_its_bench(&who, recipe).is_err() && !skilled() {
-                    away.insert((id, recipe));
-                }
+                let away = self.at_its_bench(&who, recipe).is_err() && !self.handy(id, recipe);
+                let item = self.content.recipe(recipe).and_then(|r| r.outputs.first()).map(|(item, _)| *item);
+                let speed = item.filter(|_| !away).map_or(0, |item| self.hand_speed(id, item));
+                paces.insert((id, recipe), speed);
             }
         }
-        // What a guild member makes faster by hand, in percent of the usual speed. 0: it waits.
-        let pace = |player, id: RecipeId, recipe: &ff_content::Recipe| {
-            if away.contains(&(player, id)) {
-                return 0;
-            }
-            let rules = self.guilds.joined.get(&player).and_then(|g| self.content.guild(*g));
-            let item = recipe.outputs.first().map(|o| o.0);
-            match rules {
-                Some(g) if item.is_some_and(|i| g.hand.binary_search(&i).is_ok()) => g.hand_speed_pct,
-                _ => 100,
-            }
-        };
+        let pace = |player, id: RecipeId, _: &ff_content::Recipe| paces.get(&(player, id)).copied().unwrap_or(100);
         for done in self.players.step(&self.content, &carried, &*self.map, &solids, &pace) {
             match done {
                 Done::Landed { player, speed } => self.lands(player, speed),

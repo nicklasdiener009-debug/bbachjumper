@@ -24,8 +24,9 @@ impl World {
         self.skills_of(player).find(|s| s.ability == Some(ability)).map(|s| s.number)
     }
 
+    /// By a skill or by a guild. What a guild gives never needs a rest or a key.
     pub fn able(&self, player: PlayerId, ability: Ability) -> bool {
-        self.skill_for(player, ability).is_some()
+        self.skill_for(player, ability).is_some() || self.gifts(player).any(|g| g.ability == Some(ability))
     }
 
     /// The same, but not while it rests.

@@ -407,6 +407,37 @@ fn sensible(w: &World, id: PlayerId, rng: &mut Rng, swords: bool) -> Option<Play
                 None => Some(PlayerCommand::Upgrade { entity }),
             }
         }
+        18 if rng.below(6) == 0 => {
+            let price = |price: &Amounts| price.iter().find(|(i, n)| me.bag.count(*i) < *n).map(|(i, _)| *i);
+            let guilds = [Guild::Smiths {}, Guild::Weavers {}, Guild::Clockmakers {}, Guild::Growers {}];
+            let machines = || near(6000).into_iter().filter(|e| machine_of(w, *e).is_some()).collect::<Vec<_>>();
+            let own = w.calling(id).and_then(|c| c.main);
+            let guild = own.unwrap_or(*pick(rng, &guilds)?);
+            match rng.below(6) {
+                _ if own.is_none() => Some(PlayerCommand::ChooseGuild { guild }),
+                0 if rng.below(3) == 0 => Some(PlayerCommand::ChooseGuild { guild: *pick(rng, &guilds)? }),
+                0 => Some(PlayerCommand::Guild { act: GuildAct::Side { guild: pick(rng, &guilds).copied() } }),
+                1 | 2 => {
+                    let marks = w.calling(id)?.marks(guild);
+                    let (rank, pick) = (1 + rng.below(u64::from(marks.rank()) + 1) as u8, 1 + rng.below(3) as u8);
+                    match price(&c.guild(guild)?.work(rank, pick)?.price) {
+                        Some(item) => conjure(item),
+                        None => Some(PlayerCommand::Guild { act: GuildAct::Work { guild, rank, pick } }),
+                    }
+                }
+                3 => Some(PlayerCommand::Guild { act: GuildAct::LendHand { machine: *pick(rng, &machines())? } }),
+                _ => {
+                    let machine = *pick(rng, &machines())?;
+                    let (had, line) = (w.factory().lines(machine), rng.below(7) as usize);
+                    let lines = had.with(line, had.steps(line) + 1).unwrap_or_default();
+                    let tier = w.factory().view(c, machine)?.tier;
+                    match price(&c.refine_cost(machine_of(w, machine)?, tier, had, lines, 100)) {
+                        Some(item) => conjure(item),
+                        None => Some(PlayerCommand::Refine { machine, lines }),
+                    }
+                }
+            }
+        }
         18 if rng.below(3) == 0 => {
             Some(PlayerCommand::SetSpeed { entity: *pick(rng, &near(6000))?, speed: 1 + rng.below(100) as u8 })
         }

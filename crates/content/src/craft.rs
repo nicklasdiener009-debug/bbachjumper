@@ -92,6 +92,11 @@ impl Marks {
         Self(self.0 & ((1u32 << (2 * u32::from(rank.min(GUILD_RANKS)))) - 1) as u16)
     }
 
+    /// These, and what `old` has in the ranks above them.
+    pub fn over(self, old: Self) -> Self {
+        Self(self.0 | old.0 & !((1u32 << (2 * u32::from(self.rank()))) - 1) as u16)
+    }
+
     pub fn number(self) -> u16 {
         self.0
     }

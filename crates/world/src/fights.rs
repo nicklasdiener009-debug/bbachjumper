@@ -972,14 +972,14 @@ impl World {
     }
 
     /// The spikes of a trap go into a leg. They never take the last of anybody's life.
-    pub(crate) fn spiked(&mut self, who: PlayerId) {
+    pub(crate) fn spiked(&mut self, who: PlayerId, trap_pct: u32) {
         let Some(body) = self.body_of(who) else { return };
         let place = self.fights.place(who);
         let mut struck = match place {
             Some((g, i)) => self.fights.groups[g].fight.fighters[i],
             None => self.fights.newcomer(who, body, &Field { middle: body.pos }),
         };
-        let pct = self.number("spike_wound_pct", 20) as i64;
+        let pct = self.number("spike_wound_pct", 20) as i64 * i64::from(trap_pct) / 100;
         // a blow takes ten times its damage from a life of a thousand times the number
         let damage = (self.fights.rules.life * pct).min((struck.life - 1) / 10).max(0);
         struck.health[LEG] = (struck.health[LEG] - damage).max(0);

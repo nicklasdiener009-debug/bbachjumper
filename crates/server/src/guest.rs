@@ -560,7 +560,7 @@ fn team_news(game: &Game, team: TeamId) -> TeamNews {
             .players()
             .all()
             .filter(|(_, p)| p.team == team)
-            .filter_map(|(id, _)| Some((id, world.guild_of(id)?)))
+            .filter_map(|(id, _)| Some((id, world.calling(id)?.clone())))
             .collect(),
         village: village_news(world.village_view(team)),
     }
