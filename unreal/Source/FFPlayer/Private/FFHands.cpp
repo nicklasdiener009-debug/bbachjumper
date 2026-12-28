@@ -1369,11 +1369,11 @@ void AFFHands::Clear(FFFOutline& Which)
 	Which = FFFOutline();
 }
 
-void AFFHands::PutModels(FFFOutline& Into, TConstArrayView<FSketch::FModel> Models, int32 Mark, const FTransform* Stays)
+void AFFHands::PutModels(FFFOutline& Lit, TConstArrayView<FSketch::FModel> Models, int32 Mark, const FTransform* Stays)
 {
 	if (!Ghost || Models.IsEmpty())
 	{
-		Clear(Into);
+		Clear(Lit);
 		return;
 	}
 	TArray<float> Same;
@@ -1388,20 +1388,20 @@ void AFFHands::PutModels(FFFOutline& Into, TConstArrayView<FSketch::FModel> Mode
 		NoteDown(Same, Model.Where);
 		Same.Append(Model.Slants, 2);
 	}
-	if (Mark != Into.Mark)
+	if (Mark != Lit.Mark)
 	{
-		Into.Mark = Mark;
-		for (const TPair<TObjectPtr<UStaticMesh>, TObjectPtr<UInstancedStaticMeshComponent>>& One : Into.Copies)
+		Lit.Mark = Mark;
+		for (const TPair<TObjectPtr<UStaticMesh>, TObjectPtr<UInstancedStaticMeshComponent>>& One : Lit.Copies)
 		{
 			One.Value->SetCustomDepthStencilValue(Mark);
 		}
 	}
-	if (Same == Into.Drawn && Which == Into.Shapes)
+	if (Same == Lit.Drawn && Which == Lit.Shapes)
 	{
 		return;
 	}
-	Into.Drawn = MoveTemp(Same);
-	Into.Shapes = MoveTemp(Which);
+	Lit.Drawn = MoveTemp(Same);
+	Lit.Shapes = MoveTemp(Which);
 	TMap<UStaticMesh*, TArray<FTransform>> Places;
 	TMap<UStaticMesh*, TArray<float>> Slants;
 	for (const FSketch::FModel& Model : Models)
@@ -1410,7 +1410,7 @@ void AFFHands::PutModels(FFFOutline& Into, TConstArrayView<FSketch::FModel> Mode
 		Slants.FindOrAdd(Model.Mesh).Append(Model.Slants, 2);
 	}
 	// Another thing in hand has other models: those of the last one go.
-	for (auto Old = Into.Copies.CreateIterator(); Old; ++Old)
+	for (auto Old = Lit.Copies.CreateIterator(); Old; ++Old)
 	{
 		if (!Places.Contains(Old.Key().Get()))
 		{
@@ -1420,7 +1420,7 @@ void AFFHands::PutModels(FFFOutline& Into, TConstArrayView<FSketch::FModel> Mode
 	}
 	for (const TPair<UStaticMesh*, TArray<FTransform>>& Of : Places)
 	{
-		TObjectPtr<UInstancedStaticMeshComponent>& Copies = Into.Copies.FindOrAdd(Of.Key);
+		TObjectPtr<UInstancedStaticMeshComponent>& Copies = Lit.Copies.FindOrAdd(Of.Key);
 		if (!Copies)
 		{
 			Copies = NewObject<UInstancedStaticMeshComponent>(this);

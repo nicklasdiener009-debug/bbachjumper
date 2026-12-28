@@ -926,17 +926,19 @@ impl Scene {
             self.settling.iter().copied().filter(|id| self.machines.get(id).is_none_or(|m| m.over(now))).collect();
         for id in settled {
             if let Some(m) = self.machines.get_mut(&id) {
-                if m.rises.is_some_and(|(_, until)| until <= now) {
+                // Its effects come out of hiding: that is their size, not only their numbers.
+                let stands = m.rises.is_some_and(|(_, until)| until <= now);
+                if stands {
                     m.rises = None;
                 }
                 if m.settles <= now {
                     m.switched = -1.0;
                 }
                 if m.rises.is_some() || m.settles > now {
-                    self.data_changed(id, false);
+                    self.data_changed(id, stands);
                     continue;
                 }
-                self.data_changed(id, false);
+                self.data_changed(id, stands);
             }
             self.settling.remove(&id);
         }
@@ -949,7 +951,7 @@ impl Scene {
         let Some(m) = self.machines.get_mut(&id) else { return };
         m.rises = Some((wrapped(now) as f32, now + RISES));
         self.settling.insert(id);
-        self.data_changed(id, false);
+        self.data_changed(id, true);
     }
 
     pub fn machine_state(&mut self, id: u32, state: State) {

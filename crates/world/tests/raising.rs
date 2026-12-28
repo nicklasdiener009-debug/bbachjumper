@@ -243,23 +243,35 @@ fn a_heavy_machine_is_raised_alone_and_faster_with_help() {
 }
 
 #[test]
-fn a_crane_lifts_with_its_counterweight_and_better_with_two() {
+fn a_crane_lifts_at_once() {
     let crane = |g: &mut Game| {
         g.conjure(&["oak_log", "plank", "nail"]);
         let at = g.pos();
-        g.place("raising_crane", at.x - 9000, at.z, 0);
+        let kind = kind(g.w.content(), "raising_crane");
+        let pos = floor(&g.w, size(g.w.content(), &kind).unwrap(), at.x - 9000, at.z, 0);
+        g.act(PlayerCommand::Place { kind, pos, turn: QuarterTurn::new(0) });
     };
-    let (mut g, bench) = heavy(crane);
-    let ada = g.me;
-    assert_eq!(heaves(&mut g, bench, &[ada]), (4, Help::Crane {}));
+    // What waited whole for hands hangs on it with the next press.
+    let (mut g, bench) = heavy(|_| {});
+    crane(&mut g);
+    g.act(PlayerCommand::Raise { outline: bench });
+    assert!(g.w.building().get(bench).is_some());
+    g.assert_balanced();
 
-    // The other one works the crane, out of reach of the machine.
-    let (mut g, bench) = heavy(crane);
-    let bob = g.join("Bob", 0);
-    g.me = bob;
-    let at = g.pos();
-    g.walk(at.x - 6000, at.z);
-    assert_eq!(g.attempt(PlayerCommand::Raise { outline: bench }), Err(Refusal::TooFar {}));
-    g.me = ada;
-    assert_eq!(heaves(&mut g, bench, &[ada]), (2, Help::CraneAndMate {}));
+    // And with the last goods where it stands already.
+    let mut g = by_hand();
+    let bench = set_out(&mut g, "joiner_bench", 7000);
+    crane(&mut g);
+    let BuildKind::Machine { id } = kind(g.w.content(), "joiner_bench") else { panic!() };
+    let cost = g.w.content().machine(id).unwrap().build_cost.clone();
+    for (item, _) in &cost {
+        let name = g.w.content().item(*item).unwrap().id.clone();
+        g.conjure(&[&name]);
+        assert!(g.w.building().get(bench).is_none());
+        while g.w.outlines().get(&bench).is_some_and(|o| o.fitted.get(item).is_none()) {
+            g.act(PlayerCommand::Raise { outline: bench });
+        }
+    }
+    assert!(g.w.building().get(bench).is_some());
+    g.assert_balanced();
 }

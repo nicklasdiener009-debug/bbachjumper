@@ -125,7 +125,7 @@ impl World {
     }
 
     /// The next step at an outline: all goods for it that the bag has go in; and with everything in, a blow of the hammer,
-    /// or a heave at something heavy. What stands with one blow stands with its last goods. With the last one it stands.
+    /// or a heave at something heavy. What stands with one blow, or hangs on a crane, stands with its last goods. With the last one it stands.
     pub(crate) fn raise_outline(&mut self, who: Who, entity: EntityId) -> Result<(), Refusal> {
         let outline = self.near_outline(who, entity, HAND_REACH_MM)?;
         let (pos, turn, kind) = (outline.pos, outline.turn.get(), outline.kind.clone());
@@ -155,7 +155,8 @@ impl World {
                 }
                 self.tell_raised(who.team, entity, pos, RaiseSign::Fitted { item, amount });
             }
-            if has == missing && !heavy && needed <= 1 {
+            let lifted = !heavy || self.cranes_near(who.team, pos).next().is_some();
+            if has == missing && lifted && needed <= 1 {
                 // Where it can't stand just now, the goods stay in it and the next press says why.
                 let _ = self.build_block(who, &kind, pos, turn, Some(entity));
             }
