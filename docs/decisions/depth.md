@@ -216,3 +216,11 @@ A guild was one number. Now it is a calling: ten guilds, each with its own machi
 Refining is for every machine and every player: seven lines, five steps each, two steps in all for a plain machine and two more with every tier. Nothing is best everywhere, because haste takes force and thrift takes speed; steps can be taken out again, without their goods.
 
 Three rules keep it fair: nobody needs a guild for any step of the game; a team that plays together never loses anything to another craft (a better work is not displaced, and a warden's craft never takes the place of another); and a machine keeps the higher ranks it was built with when its maker goes over to another guild. `content/guilds.py` still proves that no guild saves the most in every stage.
+
+## 2026-12-28: one web of skills that grow
+
+There were 46 skills in six small trees, and with 14 of them everybody ended up much alike. Now there are 92 in one web: twelve crossings that need two branches, and in the last ring of each branch two keystones that exclude each other and take something for what they give. The number that can be worn stays at 14, so nobody has more than a seventh of the web, and who somebody is follows from the way they took through it.
+
+A skill grows while its branch is practised, over three grades, and keeps what it has grown. So giving one back costs nothing for good, trying things out is free, and two players with the same skills still differ. Growth follows what one does anyway: there are no points to earn beside the game, and a player who plays alone reaches everything.
+
+What skills change are percentages and balance numbers of one player, plus abilities. All of them together stay within bounds that a test checks (`the_skills_that_go_together_stay_within_bounds`), and in a fight they give breath, time and knowledge more than harder blows, so a right guard still holds against anybody.

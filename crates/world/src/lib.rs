@@ -40,6 +40,7 @@ mod floods;
 mod folk;
 mod gear;
 mod ground;
+mod grown;
 mod guards;
 mod guests;
 mod guilds;
@@ -171,6 +172,7 @@ pub struct World {
     folk: folk::AllFolk,
     needs: needs::AllNeeds,
     learners: skills::AllLearners,
+    grown: grown::AllGrown,
     tending: tend::AllTending,
     nursing: nursing::AllNursing,
     parcels: BTreeMap<EntityId, Parcel>,
@@ -281,6 +283,7 @@ impl World {
             folk: Default::default(),
             needs: Default::default(),
             learners: Default::default(),
+            grown: Default::default(),
             tending: Default::default(),
             nursing: Default::default(),
             aided: Default::default(),
@@ -420,6 +423,7 @@ impl World {
         self.step += 1;
         if self.step.is_multiple_of(STEPS_PER_SECOND) {
             self.tick_needs();
+            self.mend_slowly();
         }
         self.watch_deals();
         self.find_places();

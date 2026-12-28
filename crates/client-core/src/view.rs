@@ -14,15 +14,15 @@ use ff_api::{
 };
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::{Building, Built, Plan, Shape};
-use ff_content::{Ability, Does, Gift, Knack};
+use ff_content::{Ability, Does, Gift, Knack, Skill};
 use ff_content::{
     Amounts, Content, ItemId, MachineId, MachineKind, Source, TransportId, TransportKind, Unlock, UnlockId,
 };
 use ff_hands::{Section, What};
 use ff_protocol::{
-    ApprenticeSeen, BodyNews, CallSeen, CartTrip, DamSeen, End, FactoryOverview, FindSeen, HeardSeen, JoinCode,
-    LodeSeen, MarkSeen, Mate, Moving, OfferSeen, RaidReport, RaidSight, SignSeen, SignSold, SpiderSeen, Swing,
-    TallSeen, TeamCount, TeamNews, WallStoreSeen, WheelSeen, LOOK_UP_DEGREES,
+    ApprenticeSeen, BodyNews, CallSeen, CartTrip, DamSeen, End, FactoryOverview, FindSeen, FolkNews, HeardSeen,
+    JoinCode, LodeSeen, MarkSeen, Mate, Moving, OfferSeen, RaidReport, RaidSight, SignSeen, SignSold, SpiderSeen,
+    Swing, TallSeen, TeamCount, TeamNews, WallStoreSeen, WheelSeen, LOOK_UP_DEGREES,
 };
 use ff_terrain::{Cleared, Felled, Map};
 use std::collections::{BTreeMap, BTreeSet};
@@ -876,11 +876,11 @@ impl View {
 
     fn folk_knack(&self) -> Knack {
         // In the order of the world, as each step rounds down.
-        let folk = self.player.and_then(|p| self.progress.folk.iter().find(|f| f.player == p));
+        let folk = self.own_folk();
         let trades = folk.into_iter().flat_map(|f| &f.trades).filter_map(|t| self.content.trade(*t));
         let fare = folk.into_iter().flat_map(|f| [f.meal, f.drink]).flatten();
         let fare = fare.filter_map(|(item, _)| Some(&self.content.fare(item)?.knack));
-        let skills = folk.into_iter().flat_map(|f| &f.skills).filter_map(|n| Some(&self.content.skill(*n)?.knack));
+        let skills = self.own_skills().map(|s| s.knack(|| self.own_grade(s.number)));
         let guilds = self.gifts().map(|g| &g.knack);
         let mut all = trades.chain(fare).chain(skills).chain(guilds).fold(Knack::default(), |all, one| all.and(one));
         all.walk_pct = all.walk_pct * self.feet_pct() / 100;
@@ -1223,12 +1223,23 @@ impl View {
         self.talk.hands_rest = (u64::from(seconds) + rest) * 1_000_000;
     }
 
+    /// The own skills.
+    fn own_skills(&self) -> impl Iterator<Item = &Skill> {
+        self.own_folk().into_iter().flat_map(|f| &f.skills).filter_map(|n| self.content.skill(*n))
+    }
+
+    /// How far a skill of the own player has grown.
+    fn own_grade(&self, skill: u8) -> u8 {
+        self.own_folk().and_then(|f| f.grown.iter().find(|g| g.0 == skill)).map_or(0, |g| g.1 / 10)
+    }
+
+    fn own_folk(&self) -> Option<&FolkNews> {
+        self.player.and_then(|p| self.progress.folk.iter().find(|f| f.player == p))
+    }
+
     /// Whether the own player has a skill or a master work that gives this.
     pub fn able(&self, ability: Ability) -> bool {
-        let folk = self.player.and_then(|p| self.progress.folk.iter().find(|f| f.player == p));
-        let skills = folk.into_iter().flat_map(|f| &f.skills);
-        skills.filter_map(|n| self.content.skill(*n)).any(|s| s.ability == Some(ability))
-            || self.gifts().any(|g| g.ability == Some(ability))
+        self.own_skills().any(|s| s.ability == Some(ability)) || self.gifts().any(|g| g.ability == Some(ability))
     }
 
     /// See `Content::best_rod`.
@@ -1241,9 +1252,14 @@ impl View {
         self.content.balance.get(number).map_or(usual, |n| *n as u64)
     }
 
+    /// The same as the own skills change it.
+    fn own_number(&self, number: &str, usual: u64) -> u64 {
+        Content::tuned(self.own_skills(), |n| self.own_grade(n), number, self.far(number, usual))
+    }
+
     /// How far off the own player builds, as in the world.
     pub fn build_reach(&self) -> u64 {
-        let more = if self.able(Ability::LongArm) { self.far("skill_reach_mm", 0) } else { 0 };
+        let more = if self.able(Ability::LongArm) { self.own_number("skill_reach_mm", 0) } else { 0 };
         more.max(BUILD_REACH_MM)
     }
 
@@ -1268,7 +1284,7 @@ impl View {
             .filter(horse)
             .filter(|v| v.team == self.team && v.rider.is_none() && !v.down && !v.young);
         let near = own.map(|v| v.pos.distance(self.walker.pos)).min().ok_or(Refusal::NoSuchThing {})?;
-        let more = if self.able(Ability::LongWhistle) { self.far("skill_whistle_mm", 0) } else { 0 };
+        let more = if self.able(Ability::LongWhistle) { self.own_number("skill_whistle_mm", 0) } else { 0 };
         let reach = self.far("horse_call_mm", ff_animals::CALL_MM).max(more);
         (near <= reach).then_some(()).ok_or(Refusal::TooFar {})
     }

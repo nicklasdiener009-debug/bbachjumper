@@ -575,6 +575,7 @@ mod tests {
                 Event::VeinFound { player: who, ore: ItemId(3), first: true, by_rod: false, lode: false },
                 &[140, 5, 3, 1, 0, 0],
             ),
+            (Event::SkillGrew { skill: 12, grade: 2 }, &[141, 12, 2]),
             (Event::Treating { item: ItemId(3), part: 6, until: 300 }, &[84, 3, 6, 172, 2]),
             (Event::Treated { item: ItemId(3), part: 6 }, &[85, 3, 6]),
             (
@@ -593,7 +594,7 @@ mod tests {
             (Event::Served { item: ItemId(300) }, &[134, 172, 2]),
             (Event::Needy { drink: true, empty: false }, &[135, 1, 0]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 140)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 141)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);

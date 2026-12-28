@@ -1,6 +1,6 @@
 //! Turns a question into an answer. `README.md` lists them.
 
-use crate::catalogue::{Gift, Guild, Knack, Region, Touch, Work, BRANCHES, GUILD_RANKS, WORKS_PER_RANK};
+use crate::catalogue::{Gift, Guild, Knack, Region, Skill, Touch, Work, GUILD_RANKS, WORKS_PER_RANK};
 use crate::start::Start;
 use crate::{
     count, line, plan, process, Amount, Catalogue, Clock, ClockState, Game, Open, Setup, Standing, Transport, Wish,
@@ -22,9 +22,6 @@ fn until(reach: &str) -> Option<&str> {
 
 /// The one machine where goods are sold and bought.
 const MARKET: &str = "market_hall";
-
-/// What skills give that waits for the skill key.
-const ON_KEY: [&str; 5] = ["cry", "hurl", "raise_wall", "hold_walls", "scan"];
 
 impl Screens {
     pub fn new(all: Catalogue, game: Game) -> Self {
@@ -365,7 +362,9 @@ impl Screens {
         let mine = self.game.skills.iter().filter_map(|s| self.all.skills.get(s));
         let works = self.all.guilds.values().flat_map(|g| &g.works);
         let works = works.filter(|w| self.game.works_used.contains(&w.gift.knack.id));
-        let skilled: Vec<&String> = mine.flat_map(|s| &s.by_hand).chain(works.flat_map(|w| &w.gift.by_hand)).collect();
+        let grade = |s: &Skill| usize::from(self.game.grown.get(&s.knack.id).copied().unwrap_or(0) / 10);
+        let mine = mine.flat_map(|s| s.by_hand.iter().chain(s.later.iter().take(grade(s)).flatten()));
+        let skilled: Vec<&String> = mine.chain(works.flat_map(|w| &w.gift.by_hand)).collect();
         self
             .open("now")
             .recipes
@@ -520,54 +519,6 @@ impl Screens {
             out
         };
         self.game.team.iter().map(one).collect()
-    }
-
-    /// The branches of skills with the player's rank in each, and for every skill whether they have it, can press it,
-    /// and if not, why.
-    fn skills(&self) -> Value {
-        let (all, game) = (&self.all, &self.game);
-        let order = |stage: &str| all.stages.get(stage).map_or(0, |s| s.order);
-        let have = |id: &String| game.skills.contains(id);
-        let branches: Vec<Value> = (BRANCHES.iter().enumerate())
-            .map(|(b, branch)| {
-                let mut skills: Vec<_> = all.skills.values().filter(|s| s.branch == *branch).collect();
-                skills.sort_by_key(|s| s.number);
-                let (rank, tenths) = game.ranks.get(b).copied().unwrap_or_default();
-                let used = skills.iter().filter(|s| have(&s.knack.id)).count();
-                let open = usize::from(rank).saturating_sub(used);
-                let skills: Vec<Value> = (skills.iter())
-                    .map(|s| {
-                        let id = &s.knack.id;
-                        let mine = have(id);
-                        let why = if mine {
-                            let rests = skills.iter().any(|o| o.needs == *id && have(&o.knack.id));
-                            if rests {
-                                "carries"
-                            } else {
-                                ""
-                            }
-                        } else if order(&game.stage) < order(&s.stage) {
-                            "stage"
-                        } else if !s.needs.is_empty() && !have(&s.needs) {
-                            "needs"
-                        } else if open == 0 {
-                            "rank"
-                        } else if game.skills.len() >= game.skills_most as usize {
-                            "full"
-                        } else {
-                            ""
-                        };
-                        json!({"id": id, "name": s.knack.name, "description": s.knack.description, "mine": mine,
-                            "why": why, "key": ON_KEY.contains(&&*s.ability), "makes": s.by_hand,
-                            "new": !s.ability.is_empty() || !s.by_hand.is_empty(), "rests": game.rests.get(id), "needs": s.needs, "changes": changes(&s.knack),
-                            "needs_name": all.skills.get(&s.needs).map(|n| &n.knack.name),
-                            "stage": all.stages.get(&s.stage).map(|n| &n.name)})
-                    })
-                    .collect();
-                json!({"id": branch, "rank": rank, "tenths": tenths, "open": open, "skills": skills})
-            })
-            .collect();
-        json!({"have": game.skills.len(), "most": game.skills_most, "branches": branches})
     }
 
     /// The trades and what can be eaten and drunk, and what the player has of both.

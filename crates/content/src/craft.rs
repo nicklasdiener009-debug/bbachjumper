@@ -455,12 +455,13 @@ impl Content {
     }
 
     /// What it takes to bring a machine from one state of refining to another, for hands with this `refine_pct`. Steps that
-    /// are taken out give nothing back.
+    /// are taken out give nothing back. However good the hands, it never takes less than `refine_least_pct`.
     pub fn refine_cost(&self, id: MachineId, tier: u8, from: Lines, to: Lines, pct: u32) -> Amounts {
         let Some(m) = self.machine(id) else { return vec![] };
         let of = tier.checked_sub(1).and_then(|t| m.tiers.get(usize::from(t))).map_or(m.stage, |t| t.stage);
         let stage = self.stage(of).map_or(1, |s| s.order).max(1) as usize;
-        let mut all = Amounts::new();
+        let least = self.balance.get("refine_least_pct").copied().unwrap_or(1).clamp(1, 100) as u32;
+        let (mut all, pct) = (Amounts::new(), pct.max(least));
         for (line, r) in self.refining.iter().enumerate() {
             let Some(price) = r.price.get(stage.min(r.price.len()) - 1) else { continue };
             let steps: u32 = (from.steps(line) + 1..=to.steps(line)).map(u32::from).sum();
@@ -566,5 +567,22 @@ mod tests {
             );
             assert!(lines >= 2 || plain && lines == 0, "{} has {lines} lines", c.machines[usize::from(m)].id);
         }
+    }
+
+    /// What is taken out of a refined machine never gives back more than the best hands have paid for it.
+    #[test]
+    fn nobody_gets_more_out_of_a_refined_machine_than_went_in() {
+        let c = content();
+        let least = c.balance["refine_least_pct"];
+        let all: Vec<u8> = c.skills.iter().map(|s| s.number).collect();
+        let skills = all.iter().filter_map(|n| c.skill(*n));
+        let most =
+            Content::tuned(skills, |_| crate::GRADES, "skill_salvage_pct", c.balance["skill_salvage_pct"] as u64);
+        assert!(most > 0 && (most as i64) < least, "{most} of {least}");
+        let hearth = c.find_machine("hearth").unwrap();
+        let sum = |a: &Amounts| a.iter().map(|(_, n)| u64::from(*n)).sum::<u64>();
+        let one = Lines::default().with(0, 1).unwrap();
+        let cost = |pct| sum(&c.refine_cost(hearth, 0, Lines::default(), one, pct));
+        assert!(cost(1) == cost(least as u32) && cost(1) < cost(100));
     }
 }

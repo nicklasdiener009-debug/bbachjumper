@@ -875,7 +875,7 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 	static constexpr FFLook::Choices Looks[] = {
 		{0, 0, 0, 0, 0, 0, 0, false}, {1, 2, 1, 1, 4, 2, 0, true}, {3, 3, 0, 2, 1, 1, 2, true}, {0, 5, 4, 0, 3, 4, 0, true}, {2, 1, 2, 0, 0, 4, 3, true},
 		{4, 4, 1, 0, 2, 1, 0, true}, {1, 1, 3, 2, 1, 3, 1, true}, {2, 3, 4, 2, 2, 0, 0, false}, {0, 2, 3, 1, 3, 2, 2, false}, {3, 0, 1, 1, 0, 3, 0, false}};
-	static constexpr uint32 Doings[] = {FF_IDLE, FF_IDLE, FF_BUILDING, FF_IDLE, FF_WORKING, FF_IDLE, FF_CRAFTING, FF_CHOPPING, FF_GATHERING, FF_MINING};
+	static constexpr uint32 Doings[] = {FF_IDLE, FF_IDLE, FF_BUILDING, FF_IDLE, FF_WORKING, FF_LISTENING, FF_CRAFTING, FF_CHOPPING, FF_GATHERING, FF_MINING};
 	static_assert(UE_ARRAY_COUNT(Looks) == UE_ARRAY_COUNT(Doings));
 	for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Looks)); ++I)
 	{
@@ -888,7 +888,7 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 		Body.feet.y = float(Link.Library().height(Link.Client(), FMath::RoundToInt32(X * 1000.0), FMath::RoundToInt32(Z * 1000.0)) / 1000.0);
 		Body.turn = 32768; // to the south, where the eyes are
 		Body.doing = Doings[I];
-		Body.in_hand = -1;
+		Body.in_hand = Doings[I] == FF_LISTENING ? Link.Library().find(Link.Client(), FF_ITEM, "star_rod") : -1;
 		for (int32& Piece : Body.worn)
 		{
 			Piece = -1;

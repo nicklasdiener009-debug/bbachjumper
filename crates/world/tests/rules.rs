@@ -673,8 +673,9 @@ fn damaged_saves_never_panic() {
         let mut bad = good.clone();
         let one = bad.remove(i);
         // worlds from before there were swords have no section 10, before finds 17, before calls 32, before skills 44, before the
-        // season contests 71, before food and water 76, before what the ground hides 78, 29 is only there while the game is disturbed and 62 while something is heard
-        assert_eq!(loaded(&g.w, &bad).is_err(), ![10, 17, 29, 32, 44, 62, 71, 76, 78].contains(&one.id));
+        // season contests 71, before food and water 76, before what the ground hides 78, before skills grew 79, 29 is only there
+        // while the game is disturbed and 62 while something is heard
+        assert_eq!(loaded(&g.w, &bad).is_err(), ![10, 17, 29, 32, 44, 62, 71, 76, 78, 79].contains(&one.id));
         bad.extend([one.clone(), one.clone()]);
         assert!(loaded(&g.w, &bad).is_err());
         bad.pop();

@@ -76,7 +76,7 @@ wire_struct! {
 }
 
 /// Flat distance.
-fn apart(a: Pos, b: Pos) -> u64 {
+pub(crate) fn apart(a: Pos, b: Pos) -> u64 {
     Pos { y: a.y, ..b }.distance(a)
 }
 
@@ -105,7 +105,7 @@ impl World {
     }
 
     /// The veins of the land, without what lies in the mines under it.
-    fn on_the_land(&self, d: &OrePlace) -> bool {
+    pub(crate) fn on_the_land(&self, d: &OrePlace) -> bool {
         self.map.storey(d.pos) == 0
     }
 
@@ -288,7 +288,7 @@ impl World {
         }
     }
 
-    fn learn_vein(&mut self, who: Who, vein: DepositId, rich: bool, by_rod: bool) {
+    pub(crate) fn learn_vein(&mut self, who: Who, vein: DepositId, rich: bool, by_rod: bool) {
         let Some(item) = self.map.deposit(vein).and_then(|d| Some(self.content.resource(d.resource)?.item)) else {
             return;
         };

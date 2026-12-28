@@ -246,7 +246,7 @@ impl World {
         }
         let mut reach = self.number("horse_call_mm", ff_animals::CALL_MM);
         if self.able(who.id, ff_content::Ability::LongWhistle) {
-            reach = reach.max(self.number("skill_whistle_mm", 0));
+            reach = reach.max(self.number_of(who.id, "skill_whistle_mm", 0));
         }
         let solids = Roomy { solids: (&self.woods.cleared(&self.map), &self.building), aside: 300, below: 1000 };
         let land = Land { ground: &*self.map, solids: &solids };

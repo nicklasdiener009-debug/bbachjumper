@@ -526,7 +526,7 @@ impl Menus {
             Screen::Gear => self.gear = Gear::default(),
             Screen::Character => self.character = Character::default(),
             Screen::Trades => self.trades = Trades::default(),
-            Screen::Skills => self.skills = Skills::default(),
+            Screen::Skills => self.skills.again(),
             Screen::Notebook => self.notebook = Notebook::default(),
             Screen::Overview => self.overview = Overview::default(),
             Screen::Map => self.map.opened(),

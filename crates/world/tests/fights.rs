@@ -1334,6 +1334,7 @@ fn a_bow_goes_down_when_its_archer_leaves() {
 fn skilled_duel(of_a: &[&str], of_b: &[&str]) -> Duel {
     let mut c = easy_content(true);
     skilled(&mut c);
+    c.balance.insert("fight_wounds_at_home".into(), 1);
     let mut d = Duel::with(c);
     learns(&mut d.w, d.a, of_a);
     let (at, home) = (pos(&d.w, d.b), d.w.map().start(TeamId(1)));
@@ -1346,6 +1347,73 @@ fn skilled_duel(of_a: &[&str], of_b: &[&str]) -> Duel {
 
 fn breath(d: &Duel, who: PlayerId) -> i64 {
     d.w.fights().fighter(who).unwrap().stamina
+}
+
+#[test]
+fn whoever_strikes_somebody_down_gets_breath_and_life_and_the_mates_of_the_fallen_get_breath() {
+    let mut d = skilled_duel(&["last_word"], &["second_wind", "red_thread", "blood_price"]);
+    let cy = d.w.apply(&join("Cy", 0)).unwrap().unwrap();
+    let home = pos(&d.w, cy);
+    walk(&mut d.w, cy, home.x + 8000, home.z);
+    // Bo is hurt first
+    d.act(d.a, PlayerCommand::Draw {}).unwrap();
+    d.near();
+    d.strike(None);
+    d.act(d.a, PlayerCommand::Sheathe {}).unwrap();
+    d.run(120);
+    std::mem::swap(&mut d.a, &mut d.b);
+    let (bo, ada) = (d.a, d.b);
+    assert_eq!((d.life(bo) < 100_000, d.w.senses(ada)), (true, None));
+    d.near();
+    d.act(bo, PlayerCommand::Draw {}).unwrap();
+    d.strike(None);
+    let (what, at) = d.w.senses(bo).expect("the thread");
+    assert_eq!((what.as_str(), at), ("the one you struck", pos(&d.w, ada)));
+    let again = World::from_sections(d.w.content().clone(), d.w.map().clone(), &d.w.sections()).unwrap();
+    assert_eq!(again.senses(bo), d.w.senses(bo));
+    let here = pos(&d.w, ada);
+    walk(&mut d.w, cy, here.x + 3000, here.z);
+    d.act(cy, PlayerCommand::Draw {}).unwrap();
+    // Cy strikes the air all the time, and then Ada falls
+    let (mut hurt, mut tired) = (0, 0);
+    'fight: for _ in 0..12 {
+        d.near();
+        for n in 0..110 {
+            let press = if n % 55 < 20 { POWER } else { 0 };
+            for (who, buttons) in [(bo, if n < 20 { POWER } else { 0 }), (cy, press)] {
+                let strikes = wish(&d.w, 0, LEFT, buttons, 0);
+                d.act(who, strikes).unwrap();
+            }
+            (hurt, tired) = (d.life(bo), breath(&d, cy));
+            d.run(1);
+            if d.w.fights().has_fallen(ada) {
+                break 'fight;
+            }
+        }
+    }
+    assert!(d.w.fights().has_fallen(ada));
+    let pct = d.w.content().balance["skill_price_pct"];
+    assert!(d.life(bo) >= (hurt + pct * 1000).min(100_000) - 100, "{hurt} {}", d.life(bo));
+    assert!(tired < 95_000 && breath(&d, cy) >= 99_000, "{tired} {}", breath(&d, cy));
+    assert!(d.w.senses(bo).is_none(), "the thread ends with whom it led to");
+}
+
+#[test]
+fn a_broth_closes_wounds() {
+    let mut d = skilled_duel(&[], &["broth"]);
+    d.act(d.a, PlayerCommand::Draw {}).unwrap();
+    d.near();
+    d.strike(None);
+    let bread = d.w.content().find_item("barley_bread").unwrap();
+    d.conjure(d.b, &vec![(bread, 2)]);
+    let hurt = d.life(d.b);
+    assert!(hurt < 90_000);
+    d.act(d.b, PlayerCommand::Eat { item: bread }).unwrap();
+    let better = hurt + d.w.content().balance["skill_broth_pct"] * 1000;
+    assert_eq!(d.life(d.b), better);
+    // the next one is only bread for a while
+    d.act(d.b, PlayerCommand::Eat { item: bread }).unwrap();
+    assert_eq!((d.life(d.b), d.w.learner(d.b).unwrap().rests.len()), (better, 1));
 }
 
 #[test]

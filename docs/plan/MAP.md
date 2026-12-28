@@ -40,7 +40,7 @@ commands (`crates/api`), in fixed steps.
 | Trades, meals and drinks | `crates/world/src/folk.rs`, `content/source/trades.json` |
 | Food and water: draining, hunger, drinking by hand, the Trencher Table | `crates/world/src/needs.rs`, numbers `needs_*` and `table_*` in `content/source/players.json`, amounts per meal in `trades.json`, tests `crates/world/tests/needs.rs`, two players `crates/server/tests/needs.rs` |
 | Making by hand: the one screen (key `craft`, from the bag and every bench), progress during play | `crates/menus/src/screens/craft.rs` (`Held`: one after the other while the key is down), which benches are in reach `Client::bench_near`; what puts a weapon away by itself: `PlayerCommand::from_menu` |
-| Skills learned by doing: practice, ranks, abilities, the skill key and page | `crates/world/src/skills.rs`, `crates/world/src/abilities.rs`, `content/source/skills.json`, `crates/menus/src/screens/skills.rs` |
+| Skills learned by doing: a web of 92, how they grow, abilities, the skill key and page. How it hangs together: [SKILLS.md](SKILLS.md) | `crates/world/src/skills.rs`, `crates/world/src/grown.rs`, `crates/world/src/abilities.rs`, `content/source/skills.json`, `crates/screens/src/skills.rs`, `crates/menus/src/screens/skills.rs` |
 | Home trips | `crates/world/src/travel.rs`, `crates/trips` |
 | Expedition rounds | `crates/world/src/round.rs`, `crates/expeditions` |
 | Setting off from the game | `crates/menus/src/screens/gate.rs`, the use key in `crates/client-core/src/hands.rs`, two teams in `crates/server/tests/expedition.rs` and `crates/server/tests/destinations.rs` |

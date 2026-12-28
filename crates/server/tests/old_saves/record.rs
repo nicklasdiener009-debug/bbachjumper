@@ -28,6 +28,7 @@ fn record() {
     record_guests();
     record_hidden();
     record_spiders();
+    record_web();
 }
 
 #[test]
@@ -52,6 +53,12 @@ fn record_woods() {
 #[ignore = "writes into tests/saves"]
 fn record_gear() {
     save(crate::play::gear(keep::today()), &keep::files_of_today());
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
+fn record_web() {
+    save(crate::play::web(keep::today()), &keep::files_of_today());
 }
 
 #[test]

@@ -299,7 +299,7 @@ impl World {
                 self.fights.pieces.remove(&id);
             }
         }
-        let rest = self.number("brew_throw_rest_ms", 1500) * STEPS_PER_SECOND / 1000;
+        let rest = self.number_of(id, "brew_throw_rest_ms", 1500) * STEPS_PER_SECOND / 1000;
         self.brews.rests.insert(id, self.step + rest);
     }
 
@@ -325,7 +325,7 @@ impl World {
         let body = self.body_of(who.id).ok_or(Refusal::NotInGame {})?;
         let (_, fighter) = self.meet(who.id).ok_or(Refusal::NotInGame {})?;
         let sum = sum_of(&self.content, &mix_of(&piece)).ok_or(Refusal::NotPossibleHere {})?;
-        let speed = scaled(&sum, Stat::Throw, self.number("brew_throw_mm_s", 13_000)) as i64;
+        let speed = scaled(&sum, Stat::Throw, self.number_of(who.id, "brew_throw_mm_s", 13_000)) as i64;
         let shoulder = body.pos.plus(Pos::new(0, UP_MM, 0));
         let mut cloud = self.new_cloud(who, &piece, shoulder);
         cloud.speed = self.sent(&fighter, yaw.into(), pitch.into(), speed);
@@ -421,7 +421,7 @@ impl World {
         if !self.step.is_multiple_of(6) {
             return true;
         }
-        let far = self.number("brew_trip_mm", 1500);
+        let far = self.number_of(cloud.by, "brew_trip_mm", 1500);
         let trips = self.targets(cloud.by).into_iter().any(|(who, pos)| {
             pos.within(cloud.at, far)
                 && self.takes_life(cloud.by, who)
@@ -444,7 +444,7 @@ impl World {
         cloud.speed = Pos::default();
         cloud.born = self.step;
         cloud.until = self.step + scaled(&sum, Stat::Lasting, lasting);
-        cloud.radius = scaled(&sum, Stat::Radius, self.number("brew_radius_mm", 3000)).min(20_000) as u32;
+        cloud.radius = scaled(&sum, Stat::Radius, self.number_of(cloud.by, "brew_radius_mm", 3000)).min(20_000) as u32;
         let is = |word| has(&self.content, &sum, word);
         cloud.kind = u8::from(is("smoky")) * HIDES + u8::from(is("ringing") && is("hollow")) * CALLS;
         if !is("muffled") {

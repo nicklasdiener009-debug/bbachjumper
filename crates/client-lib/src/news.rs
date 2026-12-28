@@ -232,6 +232,9 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             let id = &content.skill(*skill)?.id;
             json!({"what": "skill", "skill": id, "player": by.0, "me": Some(*by) == client.player()})
         }
+        Event::SkillGrew { skill, grade } => {
+            json!({"what": "skill_grew", "skill": content.skill(*skill)?.id, "n": grade + 1})
+        }
         Event::Dam { dam, owner, sign } => {
             let what = match sign {
                 DamSign::Set { .. } => "dam_set",

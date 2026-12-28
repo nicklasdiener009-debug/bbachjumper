@@ -1380,6 +1380,7 @@ impl World {
         self.set_bag(who, bag);
         self.change(site, change);
         self.shows(who.id, Chore::Put { entity, item: stack.item, amount: stack.amount });
+        self.feed_round(who, entity, stack);
         Ok(())
     }
 

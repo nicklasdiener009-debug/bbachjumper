@@ -665,7 +665,9 @@ fn folk_news(world: &ff_world::World, team: TeamId) -> Vec<FolkNews> {
             let f = folk.cloned().unwrap_or_default();
             let (skills, practice) = learner.map(|l| (l.skills.clone(), &l.practice[..])).unwrap_or_default();
             let ranks = practice.iter().map(|p| world.content().skill_rank(*p)).collect();
-            Some(FolkNews { player, trades: f.trades, meal: minutes(f.meal), drink: minutes(f.drink), skills, ranks })
+            let grown = world.grown_skills(player);
+            let (meal, drink) = (minutes(f.meal), minutes(f.drink));
+            Some(FolkNews { player, trades: f.trades, meal, drink, skills, ranks, grown })
         })
         .collect()
 }
