@@ -6,6 +6,7 @@ from kit import *  # noqa: F403
 DECK, REAR, FRONT = .9, .55, .42
 BOILER, THICK = 1.24, .46          # the drum's middle and radius
 ALONG_X = turned(0, pi / 2, 0)     # what is made round z then turns round x
+ROLLS = (-1, 0, 0)                 # round this a wheel rolls forward, towards +y
 
 
 def strut(surface, a, b, radius):
@@ -16,7 +17,7 @@ def strut(surface, a, b, radius):
 def wheel(name, side, y, radius, spokes):
     """Spoked oak in an iron tyre; a bronze hub."""
     x = side * .82
-    with moving(name, (x, y, radius), motion="wheel", axis="x", turns=REAR / radius):
+    with moving(name, (x, y, radius), motion="wheel", axis=ROLLS, turns=REAR / radius):
         tube("iron_forged", (-.065, 0, 0), (.065, 0, 0), radius, radius - .035, 48)  # round the node's middle
         tube("oak_dark", (-.05, 0, 0), (.05, 0, 0), radius - .034, radius - .11, 48)
         for i in range(spokes):
@@ -95,7 +96,7 @@ def drive():
             tube("iron_forged", (x, y, .9), (x, y + .04, .9), .1, .06, 24)
         rod("iron_forged", (x, .62, .9), (x, -.05, .72), .022, 10)
         sweep("bronze", [(side * .34, .5, 1.55), (side * .55, .55, 1.4), (side * .57, .62, .98)], .022)
-    with moving("drive", (-.67, -.28, .66), motion="wheel", axis="x", turns=2.0):
+    with moving("drive", (-.67, -.28, .66), motion="wheel", axis=ROLLS, turns=2.0):
         gear("bronze", 24, .022, .05, (0, 0, 0), ALONG_X, spokes=6)
     rod("iron_forged", (-.56, -.28, .66), (-.72, -.28, .66), .035, 12)
 
