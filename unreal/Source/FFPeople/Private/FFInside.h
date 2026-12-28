@@ -103,6 +103,8 @@ struct AFFPeople::FInside
 	};
 	TMap<UStaticMeshComponent*, FMade> Made;
 	TMap<int32, FString> ItemNames;
+	/// Only with -FFLineup=tools: what the ten in the row hold.
+	TArray<FfTool> LinedTools;
 	/// Which armour each piece shows and how many of its plates are gone; nothing for what shows everything.
 	TMap<const USkeletalMeshComponent*, TPair<const USkeletalMesh*, uint32>> Plated;
 	/// What fell off somebody and still lies about, in the order of `AFFPeople::Fallen`. `Where` is the point it was reckoned from.

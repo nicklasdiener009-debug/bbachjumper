@@ -7,6 +7,7 @@ from functools import partial
 
 from goods.shapes import heap, tint
 from kit import *
+from logs import stack
 
 pi = math.pi
 
@@ -939,6 +940,7 @@ def star_rod():
 
 
 GOODS = {
+    "oak_log": plain(stack, "oak"), "birch_log": plain(stack, "birch"), "pine_log": plain(stack, "pine"),
     "felling_hatchet": plain(of_parts, "axe", "felling"), "miners_pick": plain(of_parts, "pick", "mining"),
     "field_sickle": plain(of_parts, "sickle", "reaping_head"), "digging_spade": plain(of_parts, "spade", "digging_head"),
     "tuned_rod": plain(of_parts, "rod", "forked"),

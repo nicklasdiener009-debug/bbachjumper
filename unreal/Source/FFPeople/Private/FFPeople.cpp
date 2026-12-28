@@ -853,19 +853,72 @@ void AFFPeople::Tick(float DeltaTime)
 		FollowTools();
 		return;
 	}
-	Draw(*Link, *Frame, DeltaTime);
+	FfFrame Shown = *Frame;
+	ShowRowOfTools(*Link, Shown);
+	Draw(*Link, Shown, DeltaTime);
 	if (Arms)
 	{
-		DrawArms(*Link, *Frame, DeltaTime);
+		DrawArms(*Link, Shown, DeltaTime);
 	}
 	FollowTools();
 }
 
-/// Only with -FFLineup, for films: ten players in a row before the place where one began, each with another look.
+namespace
+{
+	/// What the ten in the row hold with -FFLineup=tools. The parts as in FfTool.
+	struct FRowTool { const char* Item; uint32 Doing; FfTool Parts; };
+	constexpr FRowTool RowOfTools[] = {
+		{"felling_hatchet", FF_IDLE, {0, 2, 1, 1, 3}},     // splits, iron on oak
+		{"felling_hatchet", FF_CHOPPING, {0, 1, 9, 6, 7}}, // damask on carved oak
+		{"miners_pick", FF_IDLE, {0, 1, 3, 2, 2}},         // bronze on birch
+		{"miners_pick", FF_MINING, {0, 2, 4, 5, 3}},       // breaks, all of steel
+		{"digging_spade", FF_IDLE, {0, 1, 8, 1, 4}},       // crucible steel
+		{"digging_spade", FF_IDLE, {0, 2, 2, 3, 5}},       // a slane of copper
+		{"field_sickle", FF_IDLE, {0, 2, 4, 2, 2}},        // a scythe
+		{"field_sickle", FF_IDLE, {0, 1, 7, 6, 6}},        // gold
+		{"tuned_rod", FF_LISTENING, {0, 2, 6, 7, 7}},      // a needle of silver on brass
+		{"tuned_rod", FF_LISTENING, {0, 4, 10, 6, 8}}};    // a bell of sky iron
+	bool IsRowOfTools()
+	{
+		static const bool bIs = []
+		{
+			FString Which;
+			return FParse::Value(FCommandLine::Get(), TEXT("FFLineup="), Which) && Which == TEXT("tools");
+		}();
+		return bIs;
+	}
+	/// Of the I-th in the row: the highest of players, above are the apprentices and the villagers.
+	uint32 InRow(int32 I) { return FF_APPRENTICES - 1 - uint32(I); }
+}
+
+/// With -FFLineup=tools the own hand holds them too, each for two seconds.
+void AFFPeople::ShowRowOfTools(const UFFLinkSubsystem& Link, FfFrame& Frame)
+{
+	if (!IsRowOfTools())
+	{
+		return;
+	}
+	constexpr int32 Many = UE_ARRAY_COUNT(RowOfTools);
+	if (In->LinedTools.IsEmpty())
+	{
+		for (int32 I = 0; I < Many; ++I)
+		{
+			In->LinedTools.Add_GetRef(RowOfTools[I].Parts).player = InRow(I);
+		}
+	}
+	Frame.tools = In->LinedTools.GetData();
+	Frame.tool_count = In->LinedTools.Num();
+	const int32 Now = int32(FFPerson::Now(Frame) / 2.0) % Many;
+	Frame.own_tool = In->LinedTools[Now];
+	Frame.waits_in_hand = uint32(Link.Library().find(Link.Client(), FF_ITEM, RowOfTools[Now].Item) + 2);
+}
+
+/// Only with -FFLineup, for films: ten players in a row before the place where one began, each with another look, and with
+/// -FFLineup=tools each with another tool.
 void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TArray<FfBody>& To)
 {
 	static const bool bWanted = FParse::Param(FCommandLine::Get(), TEXT("FFLineup"));
-	if (!bWanted || Frame.me.player < 0)
+	if ((!bWanted && !IsRowOfTools()) || Frame.me.player < 0)
 	{
 		return;
 	}
@@ -878,19 +931,19 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 		{0, 0, 0, 0, 0, 0, 0, false}, {1, 2, 1, 1, 4, 2, 0, true}, {3, 3, 0, 2, 1, 1, 2, true}, {0, 5, 4, 0, 3, 4, 0, true}, {2, 1, 2, 0, 0, 4, 3, true},
 		{4, 4, 1, 0, 2, 1, 0, true}, {1, 1, 3, 2, 1, 3, 1, true}, {2, 3, 4, 2, 2, 0, 0, false}, {0, 2, 3, 1, 3, 2, 2, false}, {3, 0, 1, 1, 0, 3, 0, false}};
 	static constexpr uint32 Doings[] = {FF_IDLE, FF_IDLE, FF_BUILDING, FF_IDLE, FF_WORKING, FF_LISTENING, FF_CRAFTING, FF_CHOPPING, FF_GATHERING, FF_MINING};
-	static_assert(UE_ARRAY_COUNT(Looks) == UE_ARRAY_COUNT(Doings));
+	static_assert(UE_ARRAY_COUNT(Looks) == UE_ARRAY_COUNT(Doings) && UE_ARRAY_COUNT(Looks) == UE_ARRAY_COUNT(RowOfTools));
 	for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Looks)); ++I)
 	{
 		const double X = Lineup->X + (I - 4.5) * 1.1, Z = Lineup->Y + 5.0;
 		FfBody Body = {};
-		Body.player = FF_APPRENTICES - 1 - uint32(I); // the highest of players: above are the apprentices and the villagers
+		Body.player = InRow(I);
 		Body.team = uint32(I / 5);
 		Body.feet.x = float(X);
 		Body.feet.z = float(Z);
 		Body.feet.y = float(Link.Library().height(Link.Client(), FMath::RoundToInt32(X * 1000.0), FMath::RoundToInt32(Z * 1000.0)) / 1000.0);
 		Body.turn = 32768; // to the south, where the eyes are
-		Body.doing = Doings[I];
-		Body.in_hand = Doings[I] == FF_LISTENING ? Link.Library().find(Link.Client(), FF_ITEM, "star_rod") : -1;
+		Body.doing = IsRowOfTools() ? RowOfTools[I].Doing : Doings[I];
+		Body.in_hand = IsRowOfTools() ? Link.Library().find(Link.Client(), FF_ITEM, RowOfTools[I].Item) : Doings[I] == FF_LISTENING ? Link.Library().find(Link.Client(), FF_ITEM, "star_rod") : -1;
 		for (int32& Piece : Body.worn)
 		{
 			Piece = -1;

@@ -73,6 +73,16 @@ class Paint:
         """How close to a ground edge, 1 at it."""
         return self.node("Attribute", attribute_name="near").outputs["Fac"]
 
+    def edge(self, wide):
+        """1 where two faces meet outwards: there hands and use polish a thing. `wide` in metres."""
+        round_, flat = self.node("Bevel", samples=6), self.node("NewGeometry")
+        round_.inputs["Radius"].default_value = wide
+        dot = self.node("VectorMath", operation="DOT_PRODUCT")
+        self.link(round_.outputs[0], dot.inputs[0])
+        self.link(flat.outputs["Normal"], dot.inputs[1])
+        turned = self.span(self.math("SUBTRACT", 1.0, dot.outputs["Value"]), .01, .16)
+        return self.math("MULTIPLY", turned, self.math("SUBTRACT", 1.0, self.math("MULTIPLY", self.hollow(wide * 2), 4.0, tight=True)))
+
     def hollow(self, far=.006):
         """1 where dirt stays, 0 on what sticks out."""
         new = self.node("AmbientOcclusion", samples=6)
@@ -100,9 +110,13 @@ class Paint:
 # The metal as it comes from the fire, its ground edge, how rough each is, how deep the hammer went, what stays in hollows.
 PLAIN = {
     "iron": ((.105, .100, .098), (.56, .55, .54), .40, .22, .00042, (.030, .024, .020)),
+    "cast": ((.070, .072, .078), (.30, .30, .31), .52, .34, .00016, (.022, .020, .019)),
     "copper": ((.62, .235, .115), (.93, .50, .33), .27, .14, .00030, (.10, .035, .020)),
+    "old_copper": ((.30, .135, .075), (.84, .46, .30), .42, .20, .00030, (.055, .135, .110)),
     "bronze": ((.42, .245, .085), (.86, .60, .29), .32, .16, .00010, (.045, .040, .022)),
     "steel": ((.34, .35, .365), (.74, .75, .77), .27, .13, .00006, (.05, .05, .055)),
+    "cast_bronze": ((.335, .195, .080), (.80, .55, .28), .36, .18, .00012, (.040, .032, .018)),
+    "forged": ((.060, .058, .060), (.50, .50, .50), .47, .24, .00034, (.024, .020, .018)),
     "brass": ((.74, .47, .135), (.95, .72, .33), .19, .10, .00005, (.16, .085, .020)),
     "silver": ((.80, .79, .76), (.95, .945, .93), .20, .10, .00022, (.09, .085, .085)),
     "gold": ((.93, .57, .155), (1.0, .74, .32), .18, .09, .00016, (.36, .15, .025)),
@@ -110,21 +124,21 @@ PLAIN = {
 }
 
 
-def metal(material, kind, ground):
-    """`ground`: the bright edge that the stone has left."""
+def metal(material, kind, ground, worn=0.0):
+    """`ground`: the bright edge that the stone has left. `worn`: how wide the edges are polished by use, in metres."""
     p = Paint(material)
-    near = p.near()
+    near = p.edge(worn) if worn else p.near()
     scratch = p.noise(1, 2, p.where((900, 26, 900)))
     if kind in PLAIN:
         raw, bright, rough, smooth, deep, dirt = PLAIN[kind]
         cloud = p.noise(34, 4)
-        colour = p.mix(p.span(cloud, .35, .70), tuple(c * .80 for c in raw), tuple(min(1, c * 1.22) for c in raw))
+        colour = p.mix(p.span(cloud, .35, .70), tuple(c * (.90 if worn else .80) for c in raw), tuple(min(1, c * (1.10 if worn else 1.22)) for c in raw))
         if ground:
             colour = p.mix(p.span(scratch, .3, .75), tuple(c * .86 for c in bright), bright)
         else:
-            colour = p.mix(p.math("MULTIPLY", p.span(near, .80, 1.0), .55), colour, bright)
+            colour = p.mix(p.math("MULTIPLY", p.span(near, .80 if not worn else .15, 1.0), .55), colour, bright)
             colour = p.mix(p.math("MULTIPLY", p.hollow(), 1.5, tight=True), colour, dirt)
-        p.of(colour, p.math("MULTIPLY_ADD", scratch if ground else cloud, .12, (smooth if ground else rough) - .06))
+        p.of(colour, p.math("MULTIPLY_ADD", scratch if ground else cloud, .06 if worn else .12, (smooth if ground else rough) - (.03 if worn else .06)))
         if ground:
             p.bump((scratch, .000016))
         else:

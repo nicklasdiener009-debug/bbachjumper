@@ -3,6 +3,7 @@
     python menu_pictures.py OUT ID...            such as item.fine_axe machine.still structure.bench transport.belt_4
     python menu_pictures.py OUT --missing        everything in the content that has no picture yet
     python menu_pictures.py OUT --large --all-goods     768 wide, for a thing shown alone; goes on where it stopped
+    ... --of oak,brass                                  only what one of these surfaces is on
     python menu_pictures.py OUT --small          the large ones in OUT made smaller, for the slots
     python menu_pictures.py OUT --part 0 4 ...   only every fourth of them, for several at once
 
@@ -29,6 +30,7 @@ ROOT = HERE.parents[3]
 sys.path[:0] = [str(HERE), str(HERE.parent / "kit")]
 import kit  # noqa: E402
 import make  # noqa: E402
+import paint  # noqa: E402
 
 SIZE, LARGE, RAYS = 256, 768, 40
 WAY = Vector((-.62, -.82, .56)).normalized()      # from the thing to the eye
@@ -136,6 +138,8 @@ def dressed():
             continue
         name = material.name.split(".")[0]
         name = {"iron": "iron_forged", "iron2": "steel"}.get(name, name)
+        if name.startswith("own_"):
+            continue
         if name in ("coals", "melt", "melt3", "melt4") or name in make.GLOW or name.startswith("glass") and "clear" not in name:
             plain(material, name)
         elif name in ("glass_clear", "glass", "liquid"):
@@ -292,6 +296,30 @@ def studio(scene, look):
     tree.nodes["Background"].inputs[1].default_value = 1.0
 
 
+def finer():
+    """The scans were made for walls and machines. A good is small and lies close to the eye, so its metal comes from the
+    forge and its wood from the plane."""
+    for material in list(bpy.data.materials):
+        name = material.name.split(".")[0]
+        if not material.users:
+            continue
+        if name in FORGED:
+            paint.metal(material, FORGED[name], False, WORN)
+        elif name in PLANED:
+            tint, contrast, rough = PLANED[name]
+            paint.scanned(material, "oak", .55, tint, contrast=contrast, rough=rough, deep=.45)
+        elif name in WOVEN:
+            scan, metres, tint, how = WOVEN[name]
+            paint.scanned(material, scan, metres, tint, **how)
+
+
+WORN = .006
+FORGED = {"iron_forged": "forged", "iron_cast": "cast", "steel": "steel", "brass": "brass", "bronze": "cast_bronze", "copper": "copper", "copper_old": "old_copper", "gold": "gold", "lead": "lead"}
+PLANED = {"oak": ((1.18, .83, .54), 1.35, .44), "oak_dark": ((.50, .32, .20), 1.25, .42)}
+WOVEN = {"rope": ("rope", .30, (1.5, 1.25, .92), {"contrast": .35, "rough": .85, "sheen": .3, "deep": .25}),
+         "leather": ("leather", .35, (.95, .62, .42), {"rough": .48, "deep": .9})}
+
+
 # Goods whose plain colour is that of a bare metal.
 METAL_TINTS = {"d5d8dc", "c9ccd2", "c8ccd2", "8fa0c0", "7f93b8"}
 
@@ -410,6 +438,11 @@ def main():
     if "--large" in asked:
         SIZE = LARGE
         asked.remove("--large")
+    only = set()
+    if "--of" in asked:
+        at = asked.index("--of")
+        only = set(asked[at + 1].split(","))
+        del asked[at:at + 2]
     if "--part" in asked:
         at = asked.index("--part")
         part, of = int(asked[at + 1]), int(asked[at + 2])
@@ -442,9 +475,13 @@ def main():
             if name in first_ones:
                 broken()
                 warm()
+            if only and not any(m.users and m.name.split(".")[0] in only for m in bpy.data.materials):
+                continue
             polished()
+            if kind in ("item", "arms"):
+                finer()
             used = {m.name.split(".")[0] for m in bpy.data.materials if m.users}
-            more = 1.0 if any(m.startswith("oak") for m in used) else .8 if used & set(ROCKS) else .25
+            more = 1.0 if kind not in ("item", "arms") and any(m.startswith("oak") for m in used) else .8 if used & set(ROCKS) else .25
             picture(out / f"{one}.png", turn, front, *((more, FIRST_WAY) if name in first_ones else (.35,) if kind in ("item", "arms") else (.8,)))
             print("done", one, flush=True)
         except Exception as why:

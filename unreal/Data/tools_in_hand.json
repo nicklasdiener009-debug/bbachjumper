@@ -1,0 +1,11 @@
+{
+	"about": "Tools that are put together from parts, in the hands of ten players in a row and then, two seconds each, in the own hand: make.py act --script=unreal/Data/tools_in_hand.json. What should be seen: iron on oak, damask on carved oak, bronze, steel, crucible steel, copper, a scythe, a sickle of gold, and at the right end two who listen with a rod in both hands. `do` is explained in act.json, `with` in people.json.",
+	"seconds": 40,
+	"with": ["-FFLineup=tools"],
+	"do": [
+		{ "at": 1, "for": 0.6, "forward": 1, "up": -4 },
+		{ "at": 2, "for": 1.1, "right": -1 },
+		{ "at": 4, "for": 12, "right": 0.2 },
+		{ "at": 17, "for": 2, "turn": 180 }
+	]
+}

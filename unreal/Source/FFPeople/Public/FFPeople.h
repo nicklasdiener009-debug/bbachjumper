@@ -123,6 +123,7 @@ private:
 	void AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TArray<FfBody>& To);
 	/// Where it stands, metres east and north.
 	TOptional<FVector2D> Lineup;
+	void ShowRowOfTools(const UFFLinkSubsystem& Link, FfFrame& Frame);
 	void DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, float Time);
 	void MakeRipples();
 	void DrawRipples(const FfFrame& Frame, const FVector& From, float Time);
