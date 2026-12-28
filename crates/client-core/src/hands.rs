@@ -1429,10 +1429,8 @@ fn moved(view: &View, p: &Proposal, section: &Section, moving: &Moving) -> Plann
 /// What `command` would put into the bag.
 fn gathered(view: &View, command: Option<&PlayerCommand>) -> (Option<ItemId>, Option<ItemId>) {
     let Some(item) = command.and_then(|c| stands_there(view, c)) else { return (None, None) };
-    // a piece of gear of one's own counts like a tool in the bag
-    let own = |i| u32::from(view.pieces.iter().any(|p| p.item == i));
-    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum::<u32>() + own(i);
-    let by = view.content.by_hand(item, in_bag);
+    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum::<u32>();
+    let by = view.content.by_hand(item, in_bag, &view.own_tools());
     (Some(by.item), by.lacks)
 }
 

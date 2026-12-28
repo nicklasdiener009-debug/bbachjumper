@@ -306,6 +306,13 @@ typedef struct FfAnimal {
     uint32_t fleeing; /* 1: it runs; a hound: it is on its way home */
 } FfAnimal;
 
+/* A tool that is put together from parts, in somebody's hand: each one more than its number in the content, so 0 is none.
+ * The heads count for each kind of tool by itself. */
+typedef struct FfTool {
+    uint32_t player; /* as in FfBody */
+    uint8_t head, metal, haft, binding;
+} FfTool;
+
 /* A clockwork spider, not the one that the player steers. */
 typedef struct FfSpider {
     uint32_t spider; /* its number, for FF_TAKE_SPIDER */
@@ -687,6 +694,9 @@ typedef struct FfFrame {
                       * own body is among `bodies` */
     uint32_t waits_in_hand; /* what the own right hand holds while it has nothing to do: 0 nothing, 1 the hammer (there is
                              * something to build in it), otherwise 2 + the item (a tool of the bag) */
+    const FfTool *tools; /* of the `bodies` whose `in_hand` is a tool that is put together from parts */
+    size_t tool_count;
+    FfTool own_tool; /* the same for `me.in_hand`, or for what waits in the hand */
 } FfFrame;
 
 /* What a machine is doing, or the first thing that keeps it from working. */

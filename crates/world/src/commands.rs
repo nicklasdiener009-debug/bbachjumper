@@ -70,7 +70,13 @@ impl World {
         match command {
             Command::Server { command } => self.server(command),
             Command::Player { player, command } => {
-                self.watch_homing(|world| world.player(*player, command)).map(|()| None)
+                let rod = self.listens(*player).map(|_| self.rod(*player));
+                self.watch_homing(|world| world.player(*player, command))?;
+                // nobody begins with a quick rod and hears the answer with a fine one
+                if rod.is_some_and(|rod| rod != self.rod(*player)) {
+                    self.stop_listening(*player);
+                }
+                Ok(None)
             }
         }
     }

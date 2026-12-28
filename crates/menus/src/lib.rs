@@ -12,6 +12,7 @@ pub mod pieces;
 mod record;
 pub mod relief;
 pub mod screens;
+pub mod tool_look;
 pub mod words;
 
 pub use screens::fight::{Blow, Fight, Rival, Spell};
@@ -48,6 +49,7 @@ use screens::{
     stage::Stage,
     start::Start,
     team::Team,
+    toolbench::Tools,
     trades::Trades,
     wall_store::WallStore,
 };
@@ -204,6 +206,8 @@ pub enum Screen {
     Trades,
     /// What the player has learned by doing.
     Skills,
+    /// What tools are put together from.
+    Tools,
     Notebook,
     /// The whole factory: what is short, what stands still and why.
     Overview,
@@ -249,6 +253,7 @@ impl Screen {
             Self::Character => "Screen.Character",
             Self::Trades => "Screen.Trades",
             Self::Skills => "Screen.Skills",
+            Self::Tools => "Screen.Tools",
             Self::Notebook => "Screen.Notebook",
             Self::Overview => "Screen.Overview",
             Self::Map => "Screen.Map",
@@ -285,6 +290,7 @@ impl Screen {
             "character" => Some(Self::Character),
             "trades" => Some(Self::Trades),
             "skills" => Some(Self::Skills),
+            "tools" => Some(Self::Tools),
             "notebook" => Some(Self::Notebook),
             "overview" => Some(Self::Overview),
             "map" => Some(Self::Map),
@@ -369,6 +375,7 @@ pub struct Menus {
     character: Character,
     trades: Trades,
     skills: Skills,
+    tools: Tools,
     notebook: Notebook,
     overview: Overview,
     record: record::Record,
@@ -468,6 +475,7 @@ impl Menus {
             character: Character::default(),
             trades: Trades::default(),
             skills: Skills::default(),
+            tools: Tools::default(),
             notebook: Notebook::default(),
             overview: Overview::default(),
             map: Map::default(),
@@ -527,6 +535,7 @@ impl Menus {
             Screen::Character => self.character = Character::default(),
             Screen::Trades => self.trades = Trades::default(),
             Screen::Skills => self.skills.again(),
+            Screen::Tools => self.tools.again(),
             Screen::Notebook => self.notebook = Notebook::default(),
             Screen::Overview => self.overview = Overview::default(),
             Screen::Map => self.map.opened(),
@@ -1079,6 +1088,7 @@ impl Menus {
             Some(Screen::Character) => self.character.refresh(door),
             Some(Screen::Trades) => self.trades.refresh(door),
             Some(Screen::Skills) => self.skills.refresh(door),
+            Some(Screen::Tools) => self.tools.refresh(door),
             Some(Screen::Notebook) => self.notebook.refresh(door),
             Some(Screen::Overview) => self.overview.refresh(door),
             Some(Screen::Map) => self.map.refresh(door),
@@ -1138,6 +1148,7 @@ impl Menus {
             Some(Screen::Gear) => self.gear.show(ui, &self.kit),
             Some(Screen::Character) => self.character.show(ui, &self.kit),
             Some(Screen::Trades) => self.trades.show(ui, &self.kit),
+            Some(Screen::Tools) => self.tools.show(ui, &self.kit),
             Some(Screen::Skills) => {
                 let key = self.names.get("use_skill").map_or("I", |k| k);
                 self.skills.show(ui, &self.kit, key)

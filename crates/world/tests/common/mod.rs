@@ -377,3 +377,20 @@ pub fn learns(w: &mut World, player: PlayerId, skills: &[&str]) {
         act(w, &Command::Player { player, command: PlayerCommand::SetSkill { skill, on: true } }).unwrap();
     }
 }
+
+pub fn tool_part<'a>(c: &'a Content, id: &str) -> &'a ToolPart {
+    c.tool_parts.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id}"))
+}
+
+/// The goods and first parts of a tool of a head, metal, haft and binding with these names.
+pub fn tool(c: &Content, names: [&str; 4]) -> (ItemId, u32) {
+    let kind = tool_part(c, names[0]).tools[0];
+    (c.tool_goods(kind).unwrap(), ToolMake(names.map(|n| tool_part(c, n).number)).packed())
+}
+
+/// Every part of a tool can be had from the start.
+pub fn all_tool_parts(c: &mut Content) {
+    let first = c.stages.iter().min_by_key(|s| s.order).unwrap().id.clone();
+    let first = c.find_stage(&first).unwrap();
+    c.tool_parts.iter_mut().for_each(|p| p.stage = first);
+}

@@ -159,18 +159,29 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	}
 	// With nothing to do, the tool of the bag waits in it, or the hammer, or nothing.
 	const bool bWaits = Now.What == Does::Nothing && Now.InHand < 0 && In->ArmsReady.Keeps() && In->ArmsReady.Holds >= 2;
-	UStaticMesh* Mesh = InHand(Link, bWaits ? int32(In->ArmsReady.Holds) - 2 : Now.InHand);
+	const int32 Item = bWaits ? int32(In->ArmsReady.Holds) - 2 : Now.InHand;
+	FFHeldTool Parts;
+	const bool bParts = Now.What != Does::Crafting && Now.What != Does::Stooping && PutTogether(Link, Item, Frame.own_tool.head ? &Frame.own_tool : nullptr, Parts);
+	UStaticMesh* Mesh = bParts ? Parts.Head : InHand(Link, Item);
 	Mesh = HoldsYet(Now.What, Now.For) ? Mesh : nullptr;
 	const bool bInBoth = Mesh && Now.bCarries;
+	const bool bShowsParts = Mesh && bParts, bRod = bInBoth && bParts && Parts.bRod;
 	const bool bThing = Mesh && (Now.What == Does::Crafting || Now.What == Does::Stooping);
 	Mesh = Mesh ? Mesh : HandTools[int32(In->ArmsPose->Holds())].Get();
 	if (Mesh && ArmsTool->GetStaticMesh() != Mesh)
 	{
 		ArmsTool->SetStaticMesh(Mesh);
 	}
-	Paint(ArmsTool, ArmsTool->GetStaticMesh(), 0);
+	if (bShowsParts)
+	{
+		ShowTool(ArmsTool, Parts);
+	}
+	else
+	{
+		Paint(ArmsTool, ArmsTool->GetStaticMesh(), 0);
+	}
 	ArmsExtra->SetVisibility(false);
-	ArmsTool->SetRelativeTransform(bThing ? ThingInHand(Mesh, Now.What, In->ArmsPose->Now) : FFPersonSpace::To(bInBoth ? In->Moves.HeldInBoth(In->ArmsPose->Now) : In->ArmsPose->Tool()));
+	ArmsTool->SetRelativeTransform(bRod ? RodInHand(In->ArmsPose->Now) : bThing ? ThingInHand(Mesh, Now.What, In->ArmsPose->Now) : FFPersonSpace::To(bInBoth ? In->Moves.HeldInBoth(In->ArmsPose->Now) : In->ArmsPose->Tool()));
 	ArmsTool->SetVisibility(Mesh != nullptr);
 	if (In->bOwnArmed && Now.What == Does::Sheathing && Now.For < 0.6)
 	{

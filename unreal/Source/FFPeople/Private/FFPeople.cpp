@@ -850,6 +850,7 @@ void AFFPeople::Tick(float DeltaTime)
 			ArmsTool->SetVisibility(false);
 			ArmsExtra->SetVisibility(false);
 		}
+		FollowTools();
 		return;
 	}
 	Draw(*Link, *Frame, DeltaTime);
@@ -857,6 +858,7 @@ void AFFPeople::Tick(float DeltaTime)
 	{
 		DrawArms(*Link, *Frame, DeltaTime);
 	}
+	FollowTools();
 }
 
 /// Only with -FFLineup, for films: ten players in a row before the place where one began, each with another look.
@@ -1160,9 +1162,14 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			// The weapon stays in the hand on its way back over the shoulder.
 			One.bStows = !Sword && One.bArmed && Now.What == Does::Sheathing && What.For < 0.6;
 			One.bDraws = Sword && Now.What == Does::Unsheathing && What.For < DrawnAfter;
-			UStaticMesh* Mesh = Sword ? nullptr : InHand(Link, Now.InHand);
+			// What is made or picked up is only a thing, and drawn as one.
+			FFHeldTool Parts;
+			const bool bParts = !Sword && Now.What != Does::Crafting && Now.What != Does::Stooping && PutTogether(Link, Now.InHand, FFPerson::ToolOf(Frame, Is.player), Parts);
+			UStaticMesh* Mesh = Sword ? nullptr : bParts ? Parts.Head : InHand(Link, Now.InHand);
 			Mesh = HoldsYet(Now.What, What.For) ? Mesh : nullptr;
 			One.bInBoth = Mesh && Now.bCarries;
+			One.bRod = One.bInBoth && bParts && Parts.bRod;
+			const bool bShowsParts = Mesh && bParts;
 			One.Thing = Mesh && (Now.What == Does::Crafting || Now.What == Does::Stooping) ? Now.What : Does::Nothing;
 			Mesh = Mesh ? Mesh : HandTools[int32(One.Pose->Holds())].Get();
 			if (!Sword)
@@ -1173,7 +1180,14 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 				}
 				Tool->SetVisibility(Mesh != nullptr);
 				Extras[One.Body]->SetVisibility(false);
-				Paint(Tool, Tool->GetStaticMesh(), 0);
+				if (bShowsParts)
+				{
+					ShowTool(Tool, Parts);
+				}
+				else
+				{
+					Paint(Tool, Tool->GetStaticMesh(), 0);
+				}
 			}
 		}
 		const Stand& Shows = One.Shown.Now;
@@ -1217,7 +1231,7 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		}
 		else
 		{
-			Tool->SetRelativeTransform(FFPersonSpace::To(One.Fights >= 0 ? In->Moves.Wielded(Shows.Bones) : One.bInBoth ? In->Moves.HeldInBoth(Shows.Bones) : In->Moves.Held(Shows.Bones)));
+			Tool->SetRelativeTransform(One.bRod ? RodInHand(Shows.Bones) : FFPersonSpace::To(One.Fights >= 0 ? In->Moves.Wielded(Shows.Bones) : One.bInBoth ? In->Moves.HeldInBoth(Shows.Bones) : In->Moves.Held(Shows.Bones)));
 			if (One.Thing != Does::Nothing)
 			{
 				Tool->SetRelativeTransform(ThingInHand(Tool->GetStaticMesh(), One.Thing, Shows.Bones));

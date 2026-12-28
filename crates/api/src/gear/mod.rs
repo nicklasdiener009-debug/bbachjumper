@@ -79,6 +79,7 @@ mod tests {
             },
             GearAct::Craft { act: CraftAct::Swap { piece: 3, socket: 1, part: 24 } },
             GearAct::Craft { act: CraftAct::Wear { piece: 3, on: true } },
+            GearAct::Craft { act: CraftAct::Refit { piece: 3, base: 385, work: [1, 2, 3, 4, 5, 6] } },
             GearAct::Keep { act: KeepAct::Plate { piece: 3, plate: 1 } },
             GearAct::Keep { act: KeepAct::Mend { piece: 3 } },
             GearAct::Wind { act: WindAct::Begin { piece: 3 } },

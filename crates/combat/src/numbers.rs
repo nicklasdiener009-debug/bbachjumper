@@ -637,7 +637,9 @@ pub fn mend_cost(content: &Content, item: ItemId, parts: u32, left: u16) -> Opti
     // what the factory makes is mended with what the factory takes
     let armour = armour_of(content, item).filter(|_| parts != 0);
     let what = weapon.or(armour.map(|(part, make)| Smithed::Armour { part, make }));
-    let whole = what.and_then(|w| w.cost(content, parts)).or_else(|| {
+    // a tool from parts is mended with what those are of, a plain one like all else from the factory
+    let tool = || content.made(item, parts).filter(|_| parts != 0).map(|made| made.cost());
+    let whole = what.and_then(|w| w.cost(content, parts)).or_else(tool).or_else(|| {
         let recipe = content.recipes.iter().find(|r| r.outputs.iter().any(|(i, _)| *i == item))?;
         Some(recipe.inputs.clone())
     })?;

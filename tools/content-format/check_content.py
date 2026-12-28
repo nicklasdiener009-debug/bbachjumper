@@ -19,10 +19,10 @@ TICKS_PER_MIN = 1200
 MOST_BOXES = 32       # solid boxes of one structure
 KINDS = ("items", "recipes", "machines", "transports", "structures", "resources",
          "regions", "stages", "unlocks", "clocks", "rarities", "balance", "parts", "finds", "trades", "fare", "skills", "treatments", "guilds", "refining", "calls",
-         "traits", "patterns", "components", "reactions", "habits")
+         "traits", "patterns", "components", "reactions", "habits", "tool_parts")
 ID = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*\Z")
 FORMS = ("solid", "liquid", "gas")
-TOOLS = ("axe", "pick", "rod")
+TOOLS = ("axe", "pick", "rod", "spade", "sickle")
 FACINGS = ("north", "east", "south", "west", "up", "down")
 
 
@@ -211,6 +211,15 @@ def table(names, low, high):
     return run
 
 
+def pairs(v):
+    """Names, each with another name."""
+    if not isinstance(v, dict) or not v:
+        raise Bad("must be an object with something in it")
+    for k, other in v.items():
+        identifier(k)
+        identifier(other)
+
+
 def tunes(v):
     """Balance numbers, each with how many percent it is changed at once and with every grade."""
     if not isinstance(v, dict):
@@ -241,6 +250,22 @@ GIVES = {
                            {"seconds": integer(0, 600), "rest_s": integer(0, 3600)})),
     "whiles": list_of(record({"while": one_of(*WHILES), "stats": table(STATS, -60, 60)})),
 }
+
+# What a head does that no other does: the fields of each trick.
+TRICKS = {
+    "makes": {"into": identifier}, "crown": {"pct": integer(1, 200)}, "notch": {"pct": integer(10, 99)},
+    "deeper": {"levels": integer(1, 3), "pace_pct": integer(10, 400)}, "twice": {"upto": integer(1, 9)},
+    "finds": {"every": integer(2, 1000), "what": pairs},
+    "swing": {"to_pct": integer(101, 400), "pieces": integer(1, 100)}, "needle": {"reach_pct": integer(10, 400)},
+    "fine": {"ring_pct": integer(10, 100), "time_pct": integer(10, 400)},
+}
+
+
+def trick(v):
+    if not isinstance(v, dict) or v.get("does") not in TRICKS:
+        raise Bad(f"does must be one of {', '.join(TRICKS)}")
+    record({"does": text, **TRICKS[v["does"]]})(v)
+
 
 FIELDS = {
     "items": record(
@@ -394,6 +419,13 @@ FIELDS = {
     "habits": record(
         {"id": one_of(*HABITS), "name": text, "levels": list_of(record({"at": integer(1, 65535)}, GIVES), 1)},
         {**COMMON_OPT, "description": text}),
+    "tool_parts": record(
+        {"id": identifier, "name": text, "part": one_of("head", "metal", "haft", "binding"), "number": integer(0, 15),
+         "stage": identifier},
+        {**COMMON_OPT, "description": text, "tools": list_of(one_of(*TOOLS), unique=str), "item": identifier,
+         "amount": integer(1, 100), "level": integer(1, 9), "good_for": list_of(identifier, unique=str), "trick": trick,
+         "base": identifier, **{f"{n}_pct": integer(10, 400) for n in ("pace", "wear", "luck", "learn")},
+         "hears": record({"level": integer(1, 9), "reach_pct": integer(10, 400), "calls": list_of(identifier, unique=str)})}),
     "balance": record(
         {"id": identifier, "value": integer(-2**53 + 1), "unit": text,
          "min": integer(-2**53 + 1), "max": integer(-2**53 + 1)}, COMMON_OPT),
@@ -407,6 +439,42 @@ def no_duplicate_keys(pairs):
             raise ValueError(f"field {key!r} appears twice")
         seen[key] = value
     return seen
+
+
+def tool_parts(data, ref, problems):
+    """Every tool from parts has its plain ones, and no part is simply better than the plain one of its slot."""
+    parts, items = data["tool_parts"].values(), data["items"]
+    slots = ("head", "metal", "haft", "binding")
+    for p in parts:
+        where = f"tool_parts/{p['id']}"
+        slot, tools, does = p["part"], p.get("tools", TOOLS), p.get("trick", {})
+        item = ref(where, "items", p["item"]) if "item" in p else None
+        if item and item["form"] != "solid":
+            problems.append(f"{where}: {p['item']} must be solid")
+        if "base" in p:
+            ref(f"{where}.base", "components", p["base"])
+        for i in (*p.get("good_for", ()), *p.get("hears", {}).get("calls", ())):
+            ref(where, "items", i)
+        whole = {"head": len(tools) == 1 and "item" not in p and "amount" in p,
+                 "metal": "item" in p and "level" in p and "amount" not in p}.get(slot, ("item" in p) == ("amount" in p))
+        if not whole or p["number"] >= (16 if slot == "metal" else 8) or slot != "head" and (does or "good_for" in p):
+            problems.append(f"{where}: isn't whole: a head is of one tool and takes an amount, a metal is of goods and has a level")
+        for other in parts:
+            if other is not p and other["part"] == slot and other["number"] == p["number"] and set(tools) & set(other.get("tools", TOOLS)):
+                problems.append(f"{where}: has the number of {other['id']}")
+        for of, found in does.get("what", {}).items():
+            ref(f"{where}.trick", "items", of)
+            ref(f"{where}.trick", "items", found)
+        if "into" in does:
+            ref(f"{where}.trick", "items", does["into"])
+        numbers = [p.get(f"{n}_pct", 100) - 100 for n in ("pace", "wear", "luck", "learn")]
+        if slot in ("haft", "binding") and p["number"] and not min(numbers) < 0 < max(numbers):
+            problems.append(f"{where}: must give and take")
+    kinds = {items[g]["tool"]["kind"]: g for p in data["patterns"].values() for g in p["goods"] if "tool" in items.get(g, {})}
+    for kind, item in kinds.items() if parts else ():
+        for slot in slots:
+            if not any(p["part"] == slot and p["number"] == 0 and kind in p.get("tools", TOOLS) for p in parts):
+                problems.append(f"items/{item}: there is no plain {slot} for a tool of its kind, one with the number 0")
 
 
 def gear(data, ref, problems):
@@ -622,6 +690,7 @@ def check_links(data, problems):
 
     skills_hang_together(data, ref, problems)
     gear(data, ref, problems)
+    tool_parts(data, ref, problems)
 
     for g in data["guilds"].values():
         craft = g.get("machines", ())
