@@ -1,6 +1,7 @@
 //! What the areas of the simulation share: ids, commands, events, changes to sites.
 //! Owner: simulation core. A change here is announced to every area.
 
+mod calling;
 mod command;
 mod event;
 mod gear;
@@ -21,7 +22,8 @@ pub use event::{
     ApprenticeDoes, ApprenticeSign, Audience, DamSign, Event, Help, HoundSign, RaiseSign, SignedOn, SpiderEnd,
     VeinSign, APPRENTICE_STAND,
 };
-pub use ff_content::{Guild, Trade, Works};
+pub use calling::{Calling, GuildAct, Worked};
+pub use ff_content::{Craft, Guild, Lines, Marks, Trade, Works};
 pub use gear::*;
 pub use site::{
     Barter, Deposit, Filter, PortRef, RouteStop, Signal, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, MOST_INPUTS,
@@ -109,6 +111,14 @@ mod tests {
                 "tag {tag}"
             );
         }
+    }
+
+    fn lines() -> Lines {
+        Lines::default().with(0, 3).and_then(|l| l.with(2, 5)).unwrap()
+    }
+
+    fn craft() -> Craft {
+        Craft { guild: Guild::Weavers {}, marks: Marks::default().with(1, 1).and_then(|m| m.with(2, 2)).unwrap() }
     }
 
     /// One of each player command, as bytes. These bytes are in every log ever written:
@@ -289,12 +299,17 @@ mod tests {
             (PlayerCommand::Treat { item: ItemId(300), part: 6 }, &[60, 172, 2, 6]),
             (PlayerCommand::TreatMate { mate: PlayerId(5) }, &[92, 5]),
             (PlayerCommand::ChooseGuild { guild: Guild::Alchemists {} }, &[46, 5]),
+            (PlayerCommand::Guild { act: GuildAct::Side { guild: Some(Guild::Wardens {}) } }, &[114, 1, 1, 10]),
+            (PlayerCommand::Guild { act: GuildAct::Work { guild: Guild::Smiths {}, rank: 2, pick: 3 } }, &[114, 2, 1, 2, 3]),
+            (PlayerCommand::Guild { act: GuildAct::LendHand { machine: EntityId(300) } }, &[114, 3, 172, 2]),
+            (PlayerCommand::Refine { machine: EntityId(300), lines: lines() }, &[115, 172, 2, 131, 10]),
             (PlayerCommand::DealOffer { with: PlayerId(300), goods: [(ItemId(3), 4)].into() }, &[104, 172, 2, 1, 3, 4]),
             (PlayerCommand::DealAgree { with: PlayerId(5), seen: 300 }, &[105, 5, 172, 2]),
             (PlayerCommand::DealEnd { with: PlayerId(5) }, &[106, 5]),
         ];
         golden(cases);
-        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 113)]);
+        tags::<GuildAct>(3);
+        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 115)]);
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },
@@ -527,6 +542,11 @@ mod tests {
             (Event::FindGone { kind: 1 }, &[67, 1]),
             (Event::OrderNews { item: ItemId(3), news: 2 }, &[75, 3, 2]),
             (Event::GuildChosen { player: who, guild: Guild::Smiths {} }, &[63, 5, 1]),
+            (
+                Event::WorkMade { player: who, guild: Guild::Masons {}, rank: 1, pick: 2, new: true },
+                &[136, 5, 7, 1, 2, 1],
+            ),
+            (Event::HandLent { by: who, entity: EntityId(300), percent: 30, seconds: 45 }, &[137, 5, 172, 2, 30, 45]),
             (Event::Treating { item: ItemId(3), part: 6, until: 300 }, &[84, 3, 6, 172, 2]),
             (Event::Treated { item: ItemId(3), part: 6 }, &[85, 3, 6]),
             (
@@ -545,7 +565,7 @@ mod tests {
             (Event::Served { item: ItemId(300) }, &[134, 172, 2]),
             (Event::Needy { drink: true, empty: false }, &[135, 1, 0]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 135)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 137)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);
@@ -638,7 +658,9 @@ mod tests {
             (SiteChange::KeyPart { entity, inside: true }, &[16, 172, 2, 1]),
             (SiteChange::SetPart { entity, slot: 0, item: None }, &[17, 172, 2, 0, 0]),
             (SiteChange::Refit { entity, kind: MachineId(5) }, &[19, 172, 2, 5]),
-            (SiteChange::Craft { entity, guild: Some(Guild::Weavers {}) }, &[20, 172, 2, 1, 2]),
+            (SiteChange::Craft { entity, craft: Some(craft()), maker: Some(PlayerId(5)) }, &[20, 172, 2, 1, 2, 9, 1, 5]),
+            (SiteChange::Learnt { maker: PlayerId(5), craft: craft() }, &[36, 5, 2, 9]),
+            (SiteChange::Refine { entity, lines: lines() }, &[37, 172, 2, 131, 10]),
             (SiteChange::Aid { entity, speed: 10, force: 0 }, &[23, 172, 2, 10, 0]),
             (SiteChange::Flow { entity, percent: 145 }, &[31, 172, 2, 145, 1]),
             (
@@ -656,7 +678,7 @@ mod tests {
                 &[21, 172, 2, 4, 5, 0, 1, 6, 7, 8, 9],
             ),
         ]);
-        tags_with::<SiteChange>(23, &[(28, 35)]);
+        tags_with::<SiteChange>(23, &[(28, 37)]);
         tags::<Filter>(6);
         tags::<Signal>(7);
     }

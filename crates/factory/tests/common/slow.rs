@@ -46,7 +46,9 @@ struct Node {
     parts: [Option<ItemId>; 6],
     runs: u32,
     /// Whose craft it carries, and the runs with a by-product since the last gift.
-    guild: Option<Guild>,
+    craft: Option<Craft>,
+    maker: Option<PlayerId>,
+    lines: Lines,
     extras: u32,
     aid: Aid,
     /// What a Mill Dam leaves a water wheel of its river, in percent.
@@ -427,10 +429,10 @@ impl Slow {
         self.stack(item).max(runs * per) * self.buffer(n) / 100
     }
     fn buffer(&self, n: &Node) -> u32 {
-        self.working_parts(n).iter().fold(100, |b, p| b * p.buffer_pct / 100)
+        self.working_parts(n).iter().fold(self.touch(n).room_pct, |b, p| b * p.buffer_pct / 100)
     }
     fn by_product(&self, n: &Node) -> u32 {
-        self.working_parts(n).iter().fold(100, |b, p| b * p.by_product_pct / 100)
+        self.working_parts(n).iter().fold(self.touch(n).waste_pct, |b, p| b * p.by_product_pct / 100)
     }
     /// So many pieces of the product at this place come out of the run at work.
     fn makes(&self, n: &Node, outputs: &Amounts, at: usize) -> u32 {
@@ -519,10 +521,10 @@ impl Slow {
         let mut counts =
             m.tiers[..n.tier].iter().enumerate().filter(|(i, t)| i + 1 < n.tier || n.part || t.key_part.is_none());
         let (mut speed, mut power) = counts.next_back().map_or((100, 100), |(_, t)| (t.speed_pct, t.power_pct));
-        if let Some(craft) = self.craft(n).filter(|_| m.kind != MachineKind::Generator) {
-            speed = (speed * craft.speed_pct).div_ceil(100);
-        }
         if m.kind != MachineKind::Generator {
+            let touch = self.touch(n);
+            speed = (speed * touch.speed_pct).div_ceil(100);
+            power = (power * touch.power_pct).div_ceil(100);
             speed = (speed * (100 + u32::from(n.aid.speed))).div_ceil(100);
             power = (power * (100 - u32::from(n.aid.force))).div_ceil(100);
         }
@@ -643,20 +645,29 @@ impl Slow {
         inside.filter(awake).collect()
     }
 
-    /// What its guild gives this machine.
-    fn craft(&self, n: &Node) -> Option<&GuildRules> {
-        let rules = self.content.guild(n.guild?)?;
-        rules.machines.contains(&n.machine?).then_some(rules)
+    /// What its craft and its refining make of this machine.
+    fn touch(&self, n: &Node) -> Touch {
+        let (Some(id), Some(m)) = (n.machine, self.machine(n)) else { return Touch::default() };
+        let missing = n.tier > 0 && !n.part && m.tiers.get(n.tier - 1).is_some_and(|t| t.key_part.is_some());
+        let tier = n.tier.min(m.tiers.len()) - usize::from(missing);
+        self.content.touch(id, n.craft, n.lines, tier as u8, self.working_parts(n).len() as u32)
+    }
+
+    /// The machines of this player's craft that carry other master works than these.
+    fn follow(&self, maker: PlayerId, craft: Craft) -> impl Iterator<Item = EntityId> + '_ {
+        let old = move |n: &Node| {
+            n.maker == Some(maker) && n.craft.is_some_and(|c| c.guild == craft.guild && c.marks != craft.marks)
+        };
+        self.nodes.iter().filter(move |(_, n)| old(n)).map(|(e, _)| *e)
     }
 
     fn free_every(&self, n: &Node) -> u32 {
         let each = self.working_parts(n).into_iter().map(|p| u32::from(p.free_run_every));
-        let craft = self.craft(n).map(|c| u32::from(c.free_run_every));
-        each.chain(craft).filter(|e| *e > 0).min().unwrap_or(0)
+        each.chain([u32::from(self.touch(n).free_every)]).filter(|e| *e > 0).min().unwrap_or(0)
     }
 
     fn extra_every(&self, n: &Node) -> u32 {
-        self.craft(n).map_or(0, |c| u32::from(c.extra_run_every))
+        self.touch(n).extra_every.into()
     }
 
     /// The run at work is one that gives its first product twice.
@@ -673,7 +684,7 @@ impl Slow {
 
     /// What a generator gives in watts.
     fn gives(&self, n: &Node, m: &Machine) -> u64 {
-        let force = self.craft(n).map_or(100, |c| c.force_pct);
+        let force = self.touch(n).force_pct;
         let plain = u64::from((m.generates_w * self.percent(n).0).div_ceil(100) * force).div_ceil(100);
         let plain = (plain * (100 + u64::from(n.aid.speed))).div_ceil(100);
         let force = self.working_parts(n).into_iter().fold(plain, |w, p| (w * u64::from(p.output_pct)).div_ceil(100));
@@ -795,7 +806,9 @@ impl Slow {
                         let t = i64::from(p.fuel_time_pct);
                         (b * 100 + t - 1) / t
                     };
-                    self.working_parts(n).into_iter().fold(i64::from(self.percent(n).1), slower)
+                    let t = i64::from(self.touch(n).fuel_pct);
+                    let burns = (i64::from(self.percent(n).1) * 100 + t - 1) / t;
+                    self.working_parts(n).into_iter().fold(burns, slower)
                 }
                 None => 0,
             };
@@ -1892,10 +1905,20 @@ impl Slow {
                 let Some(m) = self.machine(n) else { return false };
                 n.tier > 0 && m.tiers[n.tier - 1].key_part.is_some() && n.part != *inside
             }
-            SiteChange::Craft { entity, guild } => {
+            SiteChange::Craft { entity, craft, maker } => {
                 let Some(n) = self.nodes.get(entity) else { return false };
-                let ours = |g: Guild| c.guild(g).is_some_and(|r| n.machine.is_some_and(|m| r.machines.contains(&m)));
-                n.machine.is_some() && n.guild != *guild && guild.is_none_or(ours)
+                let ours =
+                    |g: Craft| c.guild(g.guild).is_some_and(|r| n.machine.is_some_and(|m| r.machines.contains(&m)));
+                let whose = craft.is_some() == maker.is_some();
+                n.machine.is_some() && (n.craft, n.maker) != (*craft, *maker) && craft.is_none_or(ours) && whose
+            }
+            SiteChange::Learnt { maker, craft } => self.follow(*maker, *craft).next().is_some(),
+            SiteChange::Refine { entity, lines } => {
+                let Some(n) = self.nodes.get(entity) else { return false };
+                let Some((id, m)) = n.machine.zip(self.machine(n)) else { return false };
+                let points = c.refine_points(id, n.tier.min(m.tiers.len()) as u8);
+                let useful = (0..REFINE_LINES).all(|l| lines.steps(l) == 0 || c.may_refine(id, l));
+                points > 0 && useful && n.lines != *lines && lines.points() <= points + EXTRA_POINTS
             }
             SiteChange::Aid { entity, speed, force } => {
                 let Some(n) = self.nodes.get(entity) else { return false };
@@ -2069,7 +2092,9 @@ impl Slow {
                         part: n.part,
                         parts: n.parts,
                         runs: n.runs,
-                        guild: n.guild,
+                        craft: n.craft,
+                        maker: n.maker,
+                        lines: n.lines,
                         extras: n.extras,
                         aid: n.aid,
                         water: n.water,
@@ -2304,9 +2329,20 @@ impl Slow {
                 self.nodes.get_mut(&entity).unwrap().part = inside;
                 self.refit(entity);
             }
-            SiteChange::Craft { entity, guild } => {
+            SiteChange::Craft { entity, craft, maker } => {
                 let n = self.nodes.get_mut(&entity).unwrap();
-                (n.guild, n.runs, n.extras) = (guild, 0, 0);
+                (n.craft, n.maker, n.runs, n.extras) = (craft, maker, 0, 0);
+                self.refit(entity);
+            }
+            SiteChange::Learnt { maker, craft } => {
+                for entity in self.follow(maker, craft).collect::<Vec<_>>() {
+                    let n = self.nodes.get_mut(&entity).unwrap();
+                    (n.craft, n.runs, n.extras) = (Some(craft), 0, 0);
+                    self.refit(entity);
+                }
+            }
+            SiteChange::Refine { entity, lines } => {
+                self.nodes.get_mut(&entity).unwrap().lines = lines;
                 self.refit(entity);
             }
             SiteChange::Flow { entity, percent } => {
@@ -2527,7 +2563,8 @@ impl Slow {
             power_pct,
             speed: n.speed,
             parts: n.parts,
-            guild: n.guild,
+            craft: n.craft,
+            lines: n.lines,
             aid: n.aid,
             muffled: n.muffled,
             fastest: self.fastest(n),
@@ -2649,5 +2686,6 @@ impl Slow {
 
 fn carried_gap(c: &Content, kind: &ff_content::Transport, gap: u32) -> bool {
     let carters = c.guild(ff_api::Guild::Carters {});
-    kind.gap_ticks == gap || carters.is_some_and(|g| g.belt_gap(kind.gap_ticks) == gap)
+    let marks = || (0..1024).filter_map(Marks::from_number);
+    kind.gap_ticks == gap || carters.is_some_and(|g| marks().any(|m| g.belt_gap(m, kind.gap_ticks) == gap))
 }

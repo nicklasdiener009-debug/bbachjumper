@@ -4,7 +4,7 @@ use crate::belt::{Belt, LONGEST_TRAVEL};
 use crate::fields;
 use crate::look::rules;
 use crate::node::{
-    boosts, craft, effects, fastest, fits, needed, Aid, Clutch, Engine, Feed, Floor, Grade, Job, Junction, Kind,
+    boosts, effects, fastest, fits, needed, Aid, Clutch, Engine, Feed, Floor, Grade, Job, Junction, Kind,
     Leaving, Node, Part, Pump, Run, Slots, Store, Tank, Tower, Turn, What, Works, MOST_EXITS, MOST_RANK, MOST_SHARE,
     MOST_SPEED, MOST_WATER, NONE,
 };
@@ -13,11 +13,11 @@ use crate::power::{Net, Pin};
 use crate::share::Share;
 use crate::signals;
 use crate::slab::Slab;
-use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, Signal, SiteChange, Stack, TeamId, MOST_ARRANGED};
+use ff_api::{Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, Stack, TeamId, MOST_ARRANGED};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
-    Content, Flow, Form, Guild, ItemId, Machine, MachineId, MachineKind, Port, PortKind, RecipeId, Source, Transport,
-    TransportId, TransportKind,
+    Content, Craft, Flow, Form, Guild, ItemId, Lines, Machine, MachineId, MachineKind, Port, PortKind, RecipeId, Source, Transport,
+    TransportId, TransportKind, EXTRA_POINTS, REFINE_LINES,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -128,7 +128,8 @@ pub enum Plan {
     Aid(u32, Aid, Box<What>),
     Water(u32, u8),
     Muffle(u32, bool, Box<What>),
-    Craft(u32, Option<Guild>, Box<What>),
+    Craft(Vec<u32>, Option<Craft>, Option<PlayerId>),
+    Refine(u32, Lines, Box<What>),
     Pin(u32),
     BreakPin(u32),
     Online(TeamId, bool),
@@ -164,7 +165,7 @@ pub fn ports_of(content: &Content, kind: Kind) -> &[Port] {
 /// The gap of a belt is that of its kind, or the closer one of a belt that a carter lays.
 fn gap_fits(content: &Content, kind: &Transport, gap: u32) -> bool {
     let carters = content.guild(Guild::Carters {});
-    kind.gap_ticks == gap || carters.is_some_and(|g| g.belt_gap(kind.gap_ticks) == gap)
+    kind.gap_ticks == gap || carters.is_some_and(|g| g.belt_gaps(kind.gap_ticks).contains(&gap))
 }
 
 fn parts(content: &Content, amounts: &[(ItemId, u32)], ticks: u64) -> Vec<Part> {
@@ -729,18 +730,8 @@ impl Site {
                             if let What::Works(old) = &self.nodes[n].what {
                                 new.speed = old.speed;
                                 let node = &self.nodes[n];
-                                new.fit(
-                                    content,
-                                    id,
-                                    m,
-                                    node.grade,
-                                    &node.parts,
-                                    node.guild,
-                                    node.aid,
-                                    node.muffled,
-                                    node.bed.as_deref(),
-                                    self.floor.clock.now,
-                                );
+                                let bed = node.bed.as_deref();
+                                new.fit(content, id, m, &node.make(), bed, self.floor.clock.now);
                             }
                             Ok(Plan::Recipe(n, Box::new(new)))
                         }
@@ -802,8 +793,7 @@ impl Site {
                 };
                 let most = fastest(content, node.kind, boosts(&node.parts)).ok_or(Refusal::NotPossibleHere {})?;
                 let m = self.machine_at(content, n)?;
-                let most =
-                    most.min(effects(content, id, m, node.grade, &node.parts, node.guild, node.aid).most_setting);
+                let most = most.min(effects(content, id, m, &node.make()).most_setting);
                 if !(1..=most).contains(speed) {
                     return Err(Refusal::Invalid {});
                 }
@@ -831,24 +821,44 @@ impl Site {
                 }
                 self.graded(content, n, Grade { part: *inside, ..grade })
             }
-            SiteChange::Craft { entity, guild } => {
+            SiteChange::Craft { entity, craft, maker } => {
                 let n = self.node(*entity)?;
                 let node = &self.nodes[n];
                 let Kind::Machine(id) = node.kind else { return Err(Refusal::NotPossibleHere {}) };
-                if node.guild == *guild || guild.is_some() && craft(content, id, *guild).is_none() {
+                let fits = |c: &Craft| content.guild(c.guild).is_some_and(|g| g.has_machine(id));
+                let same = (node.craft, node.maker) == (*craft, *maker);
+                if same || !craft.as_ref().is_none_or(fits) || craft.is_none() != maker.is_none() {
                     return Err(Refusal::Invalid {});
                 }
-                let mut new = Node { guild: *guild, ..node.clone() };
-                if let What::Works(w) = &mut new.what {
-                    // The counts begin anew.
-                    (w.runs, w.extras) = (0, 0);
+                Ok(Plan::Craft(vec![n], *craft, *maker))
+            }
+            SiteChange::Learnt { maker, craft } => {
+                let theirs = |n: &Node| n.maker == Some(*maker) && n.craft.is_some_and(|c| c.guild == craft.guild);
+                let old = (0..self.nodes.len()).filter(|n| theirs(&self.nodes[*n]) && self.nodes[*n].craft != Some(*craft));
+                let old: Vec<u32> = old.collect();
+                if old.is_empty() {
+                    return Err(Refusal::Invalid {});
                 }
+                Ok(Plan::Craft(old, Some(*craft), Some(*maker)))
+            }
+            SiteChange::Refine { entity, lines } => {
+                let n = self.node(*entity)?;
+                let node = &self.nodes[n];
+                let Kind::Machine(id) = node.kind else { return Err(Refusal::NotPossibleHere {}) };
+                let points = content.refine_points(id, node.grade.tier);
+                let useful = (0..REFINE_LINES).all(|l| lines.steps(l) == 0 || content.may_refine(id, l));
+                if points == 0 || !useful {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if node.lines == *lines || lines.points() > points + EXTRA_POINTS {
+                    return Err(Refusal::Invalid {});
+                }
+                let mut new = Node { lines: *lines, ..node.clone() };
                 new.fit(content, self.floor.clock.now);
-                new.slow_down(content);
                 if let What::Works(w) = &mut new.what {
                     w.drop_free_run(self.floor.clock.now);
                 }
-                Ok(Plan::Craft(n, *guild, Box::new(new.what)))
+                Ok(Plan::Refine(n, *lines, Box::new(new.what)))
             }
             SiteChange::Muffle { entity, on } => {
                 let n = self.node(*entity)?;
@@ -999,7 +1009,7 @@ impl Site {
                 if *amount == 0 {
                     return Err(Refusal::Invalid {});
                 }
-                let part = |p: &Part| p.limit.saturating_sub(p.have);
+                let part = |p: &Part| p.holds().saturating_sub(p.have);
                 let room = match &self.nodes[n].what {
                     What::Works(w) => {
                         let into = w.inputs.iter().find(|p| p.item == *item).map(part);
@@ -1072,6 +1082,28 @@ impl Site {
         Ok(Plan::Grade(n, grade, Box::new(node.what)))
     }
 
+    /// A machine that carries another craft from now on. `repace` has to follow.
+    fn craft_anew(&mut self, content: &Content, n: u32, craft: Option<Craft>, maker: Option<PlayerId>) {
+        let now = self.floor.clock.now;
+        let node = &mut self.nodes[n];
+        (node.craft, node.maker) = (craft, maker);
+        if let What::Works(w) = &mut node.what {
+            // The counts begin anew.
+            (w.runs, w.extras) = (0, 0);
+        }
+        node.fit(content, now);
+        node.slow_down(content);
+        if let What::Works(w) = &mut node.what {
+            w.drop_free_run(now);
+        }
+    }
+
+    /// Whether a machine here was made by this player as a member of that guild.
+    pub(crate) fn has_craft_of(&self, player: PlayerId, guild: Guild) -> bool {
+        let theirs = |n: &Node| n.maker == Some(player) && n.craft.is_some_and(|c| c.guild == guild);
+        (0..self.nodes.len()).any(|n| theirs(&self.nodes[n]))
+    }
+
     /// A machine that digs as another kind of them, and the goods that have no room in it. The
     /// new one starts at the lowest tier and keeps the parts that fit it there.
     pub(crate) fn refitted(&self, content: &Content, n: u32, id: MachineId) -> Result<(Node, Vec<Stack>), Refusal> {
@@ -1095,7 +1127,7 @@ impl Site {
         works.care.clone_from(&was.care);
         let mut out = vec![];
         for (to, from) in works.outputs.iter_mut().zip(&was.outputs) {
-            to.have = from.have.min(to.limit);
+            to.have = from.have.min(to.holds());
             if from.have > to.have {
                 out.push(Stack { item: from.item, amount: from.have - to.have });
             }
@@ -1290,8 +1322,16 @@ impl Site {
                 self.floor.clock.call(n, next);
                 vec![]
             }
-            Plan::Craft(n, guild, what) => {
-                (self.nodes[n].guild, self.nodes[n].what) = (guild, *what);
+            Plan::Craft(all, craft, maker) => {
+                for n in all {
+                    self.craft_anew(content, n, craft, maker);
+                    self.repace(n);
+                    self.floor.clock.call(n, next);
+                }
+                vec![]
+            }
+            Plan::Refine(n, lines, what) => {
+                (self.nodes[n].lines, self.nodes[n].what) = (lines, *what);
                 self.repace(n);
                 self.floor.clock.call(n, next);
                 vec![]
@@ -1482,7 +1522,9 @@ pub fn new_node(content: &Content, entity: EntityId, kind: Kind, team: TeamId, w
         beside: vec![],
         grade: Grade::default(),
         parts: Slots::default(),
-        guild: None,
+        craft: None,
+        maker: None,
+        lines: Lines::default(),
         entity,
         kind,
         team,
@@ -1585,7 +1627,7 @@ fn put(node: &mut Node, s: Stack) {
         What::Works(w) => {
             let mut left = s.amount;
             for p in w.inputs.iter_mut().filter(|p| p.item == s.item) {
-                let n = left.min(p.limit.saturating_sub(p.have));
+                let n = left.min(p.holds().saturating_sub(p.have));
                 (p.have, left) = (p.have + n, left - n);
             }
             for f in w.feeds_mut().filter(|f| f.item == s.item) {

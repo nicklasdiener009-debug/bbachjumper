@@ -18,7 +18,7 @@ TICK_MS = 50          # one simulation tick
 TICKS_PER_MIN = 1200
 MOST_BOXES = 32       # solid boxes of one structure
 KINDS = ("items", "recipes", "machines", "transports", "structures", "resources",
-         "regions", "stages", "unlocks", "clocks", "rarities", "balance", "parts", "finds", "trades", "fare", "skills", "treatments", "guilds", "calls",
+         "regions", "stages", "unlocks", "clocks", "rarities", "balance", "parts", "finds", "trades", "fare", "skills", "treatments", "guilds", "refining", "calls",
          "traits", "patterns", "components", "reactions", "habits")
 ID = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*\Z")
 FORMS = ("solid", "liquid", "gas")
@@ -167,9 +167,19 @@ ABILITIES = ("answer", "cry", "hurl", "last_chance", "up_again", "armful", "shar
              "long_arm", "raise_wall", "all_pins", "quick_study", "sense_raiders", "more_traps", "mend_round",
              "hold_walls", "steady_treating", "sense_chests", "long_whistle", "scan", "homing", "thorough",
              "read_traits", "second_process", "keep_flaw", "recast", "overwind", "quick_wind",
-             "twin_heads", "fourth_measure", "long_fuse", "sure_brew", "catch_plate")
-KNACK = {f"{n}_pct": integer(50, 300) for n in ("walk", "breath", "knock", "heal", "tend", "hand", "ride", "wall", "gather", "fare", "game")}
+             "twin_heads", "fourth_measure", "long_fuse", "sure_brew", "catch_plate",
+             "dowse", "deep_ear", "assay", "bearing", "extra_point", "wide_drive")
+KNACK = {f"{n}_pct": integer(50, 300) for n in ("walk", "breath", "knock", "heal", "tend", "hand", "ride", "wall", "gather", "fare", "game",
+                                                  "drive", "stay", "brew", "trap", "keep", "refine", "reach", "sharp", "find", "lift")}
+LESS = ("knock_pct", "refine_pct")   # of these less is better
 KNACK["bag_pct"] = integer(100, 250)
+# What a craft or a refined line makes of a machine, in percent of the same machine without, and how often.
+TOUCH = {**{f"{n}_pct": integer(40, 200) for n in ("speed", "power", "force", "fuel", "waste", "room", "noise", "pull")},
+         "free_every": integer(2, 250), "extra_every": integer(2, 250)}
+GIFT = {**KNACK, "touches": list_of(record({}, {**TOUCH, "each": one_of("once", "tier", "part", "point", "bare"),
+                                                "machines": list_of(identifier, 1, unique=str)}), 1),
+        "ability": one_of(*ABILITIES), "by_hand": list_of(identifier), "carry_pct": integer(100, 200), "belt_gap_pct": integer(50, 100)}
+GUILDS = ("smiths", "weavers", "millwrights", "carters", "alchemists", "prospectors", "masons", "clockmakers", "growers", "wardens")
 
 
 # The words that gear is described in: the lists of the program itself, so that they stand in one place only.
@@ -342,12 +352,13 @@ FIELDS = {
          "most_pct": integer(1, 100)},
         {"limbs": boolean, "all_parts": boolean, "stops": integer(1, 2), "sets_bone": boolean, "numbs_s": integer(1, 600)}),
     "guilds": record(
-        {"id": one_of("smiths", "weavers", "millwrights", "carters", "alchemists"), "name": text,
-         "change_cost": stacks},
-        {"description": text, "machines": list_of(identifier), "speed_pct": integer(100, 200),
-         "force_pct": integer(100, 200), "free_run_every": integer(2, 250), "extra_run_every": integer(2, 250),
-         "carry_pct": integer(100, 200), "belt_gap_pct": integer(50, 100), "hand": list_of(identifier),
-         "hand_speed_pct": integer(100, 200)}),
+        {"id": one_of(*GUILDS), "name": text, "change_cost": stacks,
+         "works": list_of(record({"id": identifier, "name": text, "price": stacks}, GIFT), 15, unique=lambda w: w["id"])},
+        {"description": text, "machines": list_of(identifier), "every_machine": boolean, "hand": list_of(identifier),
+         "hand_speed_pct": integer(100, 200), **GIFT}),
+    "refining": record(
+        {"id": identifier, "number": integer(1, 7), "name": text, **{f"stage_{n}": stacks for n in range(1, 6)}},
+        {**COMMON_OPT, **TOUCH}),
     "traits": record({"id": identifier, "name": text}, {**COMMON_OPT, "description": text, "against": identifier}),
     "patterns": record(
         {"id": identifier, "name": text, "goods": list_of(identifier, unique=str), "sockets": list_of(record(
@@ -517,6 +528,11 @@ def check_links(data, problems):
             return None
         return data[kind][target]
 
+    def solid(where, target):
+        item = ref(where, "items", target)
+        if item and item["form"] != "solid":
+            problems.append(f"{where}: {target} must be solid")
+
     for kind in KINDS:
         for entry in data[kind].values():
             where = f"{kind}/{entry['id']}"
@@ -549,7 +565,7 @@ def check_links(data, problems):
         pcts = {k: s[k] for k in KNACK if k in s}
         for r in s.get("by_hand", ()):
             ref(f"{where}.by_hand", "recipes", r)
-        if not (pcts or "ability" in s or s.get("by_hand")) or any((v <= 100) != (k == "knock_pct") or v == 100 for k, v in pcts.items()):
+        if not (pcts or "ability" in s or s.get("by_hand")) or any((v <= 100) != (k in LESS) or v == 100 for k, v in pcts.items()):
             problems.append(f"{where}: a skill gives something and takes nothing")
         if "needs" in s and (other := ref(f"{where}.needs", "skills", s["needs"])):
             if other["branch"] != s["branch"] or other["number"] >= s["number"] or stage_order(other) > stage_order(s):
@@ -558,10 +574,31 @@ def check_links(data, problems):
     gear(data, ref, problems)
 
     for g in data["guilds"].values():
-        for m in g.get("machines", ()):
+        craft = g.get("machines", ())
+        for m in craft:
             ref(f"guilds/{g['id']}.machines", "machines", m)
         for i in g.get("hand", ()):
             ref(f"guilds/{g['id']}.hand", "items", i)
+        if len(g["works"]) != 15:
+            problems.append(f"guilds/{g['id']}: needs three master works for each of five ranks")
+        for w in (g, *g["works"]):
+            where = f"guilds/{g['id']}" + (f": {w['id']}" if w is not g else "")
+            for r in w.get("by_hand", ()):
+                ref(f"{where}.by_hand", "recipes", r)
+            touches = w.get("touches", ())
+            if not g.get("every_machine") and any(m not in craft for t in touches for m in t.get("machines", ())):
+                problems.append(f"{where}: touches a machine that is not of the craft")
+            for x in w.get("price", ()):
+                solid(f"{where}.price", x["item"])
+            if not all(any(k in t for k in TOUCH) for t in touches) or not any(k in w for k in ("touches", *KNACK, "ability", "by_hand", "carry_pct", "belt_gap_pct")):
+                problems.append(f"{where}: gives nothing")
+            if any((w[k] <= 100) != (k in LESS) or w[k] == 100 for k in KNACK if k in w):
+                problems.append(f"{where}: a guild takes nothing from its members")
+    for r in data["refining"].values():
+        for x in (x for n in range(1, 6) for x in r[f"stage_{n}"]):
+            solid(f"refining/{r['id']}", x["item"])
+    if sorted(r["number"] for r in data["refining"].values()) != list(range(1, len(data["refining"])+1)):
+        problems.append("refining: the numbers have to go from 1 on")
 
     order_of = {}
     for x in data["rarities"].values():

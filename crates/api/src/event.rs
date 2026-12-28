@@ -107,6 +107,10 @@ wire_enum! {
         /// The team's guild clock runs again, or has another bonus.
         62 ClockChanged { clock: ClockId },
         63 GuildChosen { player: PlayerId, guild: Guild },
+        /// Somebody of the team has made a master work, or puts another one of a rank in use.
+        136 WorkMade { player: PlayerId, guild: Guild, rank: u8, pick: u8, new: bool },
+        /// Somebody lends this machine a hand: for so many seconds it is so much faster, in percent.
+        137 HandLent { by: PlayerId, entity: EntityId, percent: u8, seconds: u16 },
         /// An arrow left a bow at this place. `speed` is in mm in a second; it falls as the content says.
         71 Loosed { by: PlayerId, pos: Pos, speed: Pos },
         /// The oldest arrow of `by` near this place is gone: it met a wall, the ground or somebody.

@@ -1,9 +1,9 @@
 use crate::{
-    Arrival, Barter, DepositId, EntityId, Filter, GearAct, PlayerId, PortRef, RouteStop, Signal, Size, TeamId, TripId,
+    Arrival, Barter, DepositId, EntityId, Filter, GearAct, GuildAct, PlayerId, PortRef, RouteStop, Signal, Size, TeamId, TripId,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, Wire};
 use ff_content::{
-    ClockId, Guild, ItemId, MachineId, RecipeId, StageId, StructureId, Trade, TransportId, UnlockId, Works,
+    ClockId, Guild, ItemId, Lines, MachineId, RecipeId, StageId, StructureId, Trade, TransportId, UnlockId, Works,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -305,9 +305,13 @@ wire_enum! {
         42 GiveForClock { clock: ClockId, bonus: u8, item: ItemId, amount: u32 },
         /// Keeps one of the drawings that a clock of the team offers.
         43 KeepDrawing { clock: ClockId, unlock: UnlockId },
-        /// Joins a guild, from the second stage on. The first one is free; changing over takes
-        /// that guild's price out of the bag.
+        /// Joins a guild. The first one is free; changing over takes that guild's price out of the bag.
         46 ChooseGuild { guild: Guild },
+        /// Everything else that has to do with guilds, see `GuildAct`.
+        114 Guild { act: GuildAct },
+        /// Refines an own machine: so many steps in each line from now on. What is added is paid for out of the bag, and what
+        /// is taken out gives nothing back.
+        115 Refine { machine: EntityId, lines: Lines },
         /// Chooses what to fight with and wear, as `ff-combat` counts them: the weapon, then head,
         /// body and limbs. Holds from then on. `Busy` while a sword is drawn nearby.
         44 Equip { gear: GearCode },

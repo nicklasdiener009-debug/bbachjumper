@@ -13,10 +13,10 @@ use crate::site::{
     flows_or_lies, idle_machine, is_solid, junction, machine, new_node, pattern, works, Built, Plan, Site,
 };
 use crate::Flows;
-use ff_api::{Deposit, EntityId, Filter, PortRef, Refusal, Signal, SiteChange, TeamId, MOST_ARRANGED};
+use ff_api::{Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, TeamId, MOST_ARRANGED};
 use ff_base::{Bad, Reader, Wire};
 use ff_content::{
-    Content, Guild, ItemId, MachineId, MachineKind, RecipeId, TransportId, TransportKind, BOOST_SLOTS, PART_SLOTS,
+    Content, Craft, Guild, ItemId, Lines, MachineId, MachineKind, Marks, RecipeId, TransportId, TransportKind, BOOST_SLOTS, PART_SLOTS,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -75,6 +75,8 @@ fn rising(last: &mut Option<EntityId>, entity: EntityId) -> Result<(), Bad> {
     Ok(())
 }
 
+/// A machine with its maker, their master works in use, how far it is refined, and its counts to gifts.
+type Wrought = (EntityId, Option<PlayerId>, (Marks, Lines), (u8, u8, u8));
 /// A bed or pen, what stands beside it, and its ground if anything ever happened there.
 type Bedded = (EntityId, Vec<EntityId>, Option<BedBytes>);
 
@@ -219,7 +221,7 @@ impl Site {
                 let Built::Node(n) = b else { return None };
                 let node = &self.nodes[*n];
                 let (runs, extras) = if let What::Works(w) = &node.what { (w.runs, w.extras) } else { (0, 0) };
-                node.guild.map(|guild| (*entity, guild, runs, extras))
+                node.craft.map(|craft| (*entity, craft.guild, runs, extras))
             })
             .collect();
         let aided: Vec<_> = self
@@ -298,8 +300,25 @@ impl Site {
                 self.nodes[*n].muffled.then_some(*entity)
             })
             .collect();
+        // The master works of whoever made a machine, and how far it is refined.
+        let wrought: Vec<Wrought> = self
+            .built
+            .iter()
+            .filter_map(|(entity, b)| {
+                let Built::Node(n) = b else { return None };
+                let node = &self.nodes[*n];
+                let marks = node.craft.map_or(Marks::default(), |c| c.marks);
+                let counts = match &node.what {
+                    What::Works(w) => (w.runs, w.extras, w.care.as_ref().map_or(0, |c| c.trays)),
+                    _ => (0, 0, 0),
+                };
+                let any = node.maker.is_some() || !node.lines.is_plain();
+                any.then_some((*entity, node.maker, (marks, node.lines), counts))
+            })
+            .collect();
         // Each of these lists stands after the ones before it, if need be empty ones.
-        let after_muffled = !self.ropes.is_empty();
+        let after_ropes = !wrought.is_empty();
+        let after_muffled = !self.ropes.is_empty() || after_ropes;
         let after_water = !muffled.is_empty() || after_muffled;
         let after_orders = !watered.is_empty() || after_water;
         let after_beds = !orders.is_empty() || after_orders;
@@ -373,6 +392,9 @@ impl Site {
         }
         if after_muffled {
             self.ropes.put(out);
+        }
+        if after_ropes {
+            wrought.put(out);
         }
     }
 
@@ -591,6 +613,9 @@ impl Site {
         if r.left() > 0 {
             site.read_ropes(r)?;
         }
+        if r.left() > 0 {
+            site.read_wrought(content, r)?;
+        }
         // The content may have taken the last rope of one that was on.
         for n in 0..site.nodes.len() {
             let node = &mut site.nodes[n];
@@ -743,7 +768,7 @@ impl Site {
             let n = self.node(entity).map_err(|_| Bad::Value)?;
             check(matches!(self.nodes[n].kind, Kind::Machine(_)))?;
             let node = &mut self.nodes[n];
-            node.guild = Some(guild);
+            node.craft = Some(Craft { guild, marks: Marks::default() });
             if let What::Works(w) = &mut node.what {
                 (w.runs, w.extras) = (runs, extras);
             }
@@ -833,7 +858,7 @@ impl Site {
     /// Signal ropes. One that the content no longer allows is gone.
     fn read_ropes(&mut self, r: &mut Reader) -> Result<(), Bad> {
         let ropes = read::<BTreeMap<EntityId, BTreeSet<EntityId>>>(r)?;
-        check(!ropes.is_empty())?;
+        check(!ropes.is_empty() || r.left() > 0)?;
         for (to, inputs) in ropes {
             check(!inputs.is_empty())?;
             for from in inputs {
@@ -843,6 +868,34 @@ impl Site {
                     Err(_) => return Err(Bad::Value),
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Who made some machines with which master works, and how far they are refined.
+    fn read_wrought(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
+        let list = Vec::<Wrought>::get(r)?;
+        check(!list.is_empty())?;
+        let mut last = None;
+        for (entity, maker, (marks, lines), (runs, extras, trays)) in list {
+            rising(&mut last, entity)?;
+            let n = self.node(entity).map_err(|_| Bad::Value)?;
+            let node = &mut self.nodes[n];
+            check(maker.is_some() || !lines.is_plain() && marks == Marks::default())?;
+            check(maker.is_none() || node.craft.is_some())?;
+            (node.maker, node.lines) = (maker, lines);
+            if let Some(craft) = &mut node.craft {
+                craft.marks = marks;
+            }
+            // Without all this known the counts to a gift began anew.
+            if let What::Works(w) = &mut node.what {
+                (w.runs, w.extras) = (runs, extras);
+                if trays > 0 {
+                    w.care.get_or_insert_default().trays = trays;
+                }
+            }
+            node.fit(content, self.floor.clock.now);
+            self.repace(n);
         }
         Ok(())
     }
