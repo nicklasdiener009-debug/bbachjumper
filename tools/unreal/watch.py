@@ -26,9 +26,9 @@ import shutil
 import subprocess
 import sys
 import time
-import zipfile
 from pathlib import Path
 
+import art as packs
 import station
 
 STOPPED = 3
@@ -165,33 +165,17 @@ class Watch:
         station.git("fetch", "--quiet", "--prune", "origin", folder=self.code)
 
     def art(self):
-        """Brings packs/art up to the branch `art`: its manifest names each pack, its sum and the pieces of its zip."""
+        """Brings packs/art up to the branch `art`, see art.py."""
         try:
             manifest = station.git("show", "origin/art:manifest", folder=self.code)
         except subprocess.CalledProcessError:
             return
+
+        def get(part, file):
+            subprocess.run(["git", "cat-file", "blob", f"origin/art:{part}"], cwd=self.code, stdout=file, check=True)
+
         art = self.work / "packs/art"
-        (art / "have").mkdir(parents=True, exist_ok=True)
-        for line in manifest.splitlines():
-            name, sha, *parts = line.split()
-            have = art / "have" / name
-            if name.startswith("brook-") or not re.fullmatch(r"[\w-]+", name) or text_of(have) == sha:
-                continue
-            self.say(f"art: gets {name}")
-            pack = art / "new.zip"
-            with open(pack, "wb") as file:
-                for part in parts:
-                    file.flush()
-                    subprocess.run(["git", "cat-file", "blob", f"origin/art:{part}"], cwd=self.code, stdout=file, check=True)
-            with open(pack, "rb") as file:
-                if hashlib.file_digest(file, "sha256").hexdigest() != sha:
-                    self.say(f"art: {name} is damaged, the old one stays")
-                    continue
-            shutil.rmtree(art / name, ignore_errors=True)
-            with zipfile.ZipFile(pack) as inside:
-                inside.extractall(art / name)
-            pack.unlink()
-            have.write_text(sha, "utf-8")
+        packs.update(art, manifest, get, self.say)
         # The abbey's models lie where the game looks for them.
         if (art / "abbey-models").is_dir():
             shutil.copytree(art / "abbey-models", self.code / "unreal/Data/Made/abbey", dirs_exist_ok=True)
@@ -381,10 +365,6 @@ def unreal_make():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def text_of(file):
-    return file.read_text("utf-8").strip() if file.exists() else ""
 
 
 def steps_of(asked):

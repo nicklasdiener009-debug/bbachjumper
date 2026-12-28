@@ -28,7 +28,7 @@ pub fn strip(p: &Painter, kit: &Kit, spider: &Value, screen: Rect, since: f64) {
     let seconds = left.ceil() as u64;
     let title = kit.words.with("hud.spider", &[("time", &format!("{}:{:02}", seconds / 60, seconds % 60))]);
     let top = from - vec2(0.0, 30.0);
-    m::words(p, top, Align::Min, &title, m::SENTENCE, m::BONE, Weight::Fell, true);
+    m::words(p, top, Align::Min, &title, m::SENTENCE, m::BONE, Weight::Title, true);
     let to = vec2(num(&spider["dx"]) as f32, num(&spider["dz"]) as f32);
     let body = [("distance", &*map::metres(kit, to.length())), ("way", &*map::way(kit, to))];
     let words = kit.words.with("hud.spider.body", &body);
@@ -36,12 +36,12 @@ pub fn strip(p: &Painter, kit: &Kit, spider: &Value, screen: Rect, since: f64) {
     let colour = if f64::from(to.length()) > NEAR * num(&spider["range_m"]) { BAD } else { m::DIM };
     m::words(p, top + vec2(WIDE, 0.0), Align::Max, &words, m::LEAST, colour, Weight::Medium, true);
     let share = (left / num(&spider["lasts_s"]).max(1.0)).min(1.0);
-    m::rule(p, from, WIDE, 4, 6.0, 0.8, true);
+    m::rule(p, from, WIDE, 0.8, true);
     let end = from + vec2(WIDE * share as f32, 0.0);
     if share < LOW {
         m::line(p, from, end, m::STROKE / 2.0, BAD, true);
     } else {
-        m::chalk(kit, p, from, end, m::STROKE, 1.0);
+        m::lit_line(p, from, end, m::STROKE, 1.0);
     }
 }
 

@@ -5,7 +5,7 @@ HERE = Path(__file__).resolve().parent
 
 NODES = {
     "motion": {"file": "motion.hlsl",
-               "in": {"P": "float3", "A": "float2", "B": "float2", "C": "float2", "D": "float2", "I": "float4",
+               "in": {"P": "float3", "A": "float2", "B": "float2", "C": "float2", "D": "float2", "E": "float2", "I": "float4",
                       "Time": "float", "What": "float", "Moves": "Texture2D"},
                "out": {"Turn": "float4", "Slide": "float"}},
     # The normal of a part that turned, still in the axes of the model.

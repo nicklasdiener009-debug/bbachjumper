@@ -115,10 +115,11 @@ def server_programs(root=ROOT):
     return [["--lib"], ["--bins"], *(["--test", t["name"]] for t in targets if t["kind"] == ["test"])]
 
 
-# The server's tests take longest and mostly wait for a clock, so GitHub divides them over three machines. These
-# are the long ones of the second and third; the first runs every program that is not named here, a new one too.
+# The server's tests take longest and mostly wait for a clock, so GitHub divides them over four machines. These
+# are the long ones of the second, third and fourth; the first runs every program that is not named here, a new one too.
 SERVER_PARTS = (("old_saves", "raid_hour", "yards", "cheats"),
-                ("killed", "farms", "power_grid", "late_machines", "other_worlds"))
+                ("killed", "farms", "power_grid", "late_machines"),
+                ("other_worlds", "expedition", "grass_fire", "flocks"))
 
 
 def in_part(program, part):
@@ -151,6 +152,10 @@ def check_server_2(root=ROOT):
 
 def check_server_3(root=ROOT):
     return check_server(root, 2)
+
+
+def check_server_4(root=ROOT):
+    return check_server(root, 3)
 
 
 def check_client_rust(root=ROOT):
@@ -481,11 +486,11 @@ def check_self(root=ROOT):
 
 STEPS = {"files": check_files, "secrets": check_secrets, "deps": check_deps, "simulation": check_simulation, "assets": check_assets, "engine": check_engine, "unreal": check_unreal,
          "self": check_self, "lint": check_lint, "rust": check_rust, "rust-2": check_rust_2, "rust-3": check_rust_3, "rust-4": check_rust_4, "rust-client": check_rust_client, "rust-client-2": check_rust_client_2,
-         "server": check_server, "server-2": check_server_2, "server-3": check_server_3, "client-rust": check_client_rust, "content": check_content, "proofs": check_proofs, "tools": check_tools, "bots": check_bots, "netsim": check_netsim,
+         "server": check_server, "server-2": check_server_2, "server-3": check_server_3, "server-4": check_server_4, "client-rust": check_client_rust, "content": check_content, "proofs": check_proofs, "tools": check_tools, "bots": check_bots, "netsim": check_netsim,
          "screens": check_screens, "budget": check_budget, "speed": check_speed}
 ALONE = ("netsim", "budget", "speed")
 # On one computer these follow each other, so that no more server programs run at once than on GitHub.
-IN_TURN = ("server", "server-2", "server-3")
+IN_TURN = ("server", "server-2", "server-3", "server-4")
 # These read every file, take seconds, and run on every change.
 ALWAYS = ("files", "secrets", "deps", "simulation", "assets", "engine", "unreal", "self")
 # GitHub divides the steps over these machines, side by side. Each step is on exactly one (test_check.py).
@@ -501,6 +506,7 @@ MACHINES = {
     "server": ("server",),
     "server-2": ("server-2",),
     "server-3": ("server-3",),
+    "server-4": ("server-4",),
     "bots": ("bots",),
     "speed": ("speed",),
 }

@@ -105,10 +105,10 @@ pub fn page(ui: &mut Ui, kit: &Kit, place: Rect, link: &Value, play: bool) -> Op
         let step = step.min(STEPS) as usize;
         let (wide, y) = (320.0, place.bottom() - 112.0);
         let from = pos2(place.center().x - wide / 2.0, y);
-        measured::rule(p, from, wide, STEPS as usize, 6.0, 0.5, false);
+        measured::rule(p, from, wide, 0.5, false);
         let done = wide * step.saturating_sub(1) as f32 / STEPS as f32;
         if done > 0.0 {
-            measured::chalk(kit, p, from, from + vec2(done, 0.0), measured::STROKE, 1.0);
+            measured::lit_line(p, from, from + vec2(done, 0.0), measured::STROKE, 1.0);
         }
         // A small mark runs along the step under way: it is waited for, not stuck.
         if step > 0 {
@@ -123,7 +123,7 @@ pub fn page(ui: &mut Ui, kit: &Kit, place: Rect, link: &Value, play: bool) -> Op
         kit.write(p, pos2(place.center().x, y - 20.0), Align2::CENTER_CENTER, &words, SMALL, SOFT, Weight::Regular);
     }
     let at = pos2(place.center().x, place.top() + 144.0);
-    kit.write(p, at, Align2::CENTER_CENTER, &title, 34.0, HEAD, Weight::Fell);
+    kit.write(p, at, Align2::CENTER_CENTER, &title, 34.0, HEAD, Weight::Title);
     let line = if ended {
         let key = format!("link.why.{}", text_of(&link["why"]));
         match text_of(&link["text"]) {
@@ -177,14 +177,14 @@ fn trying(kit: &Kit, link: &Value, now: &str, later: &str) -> String {
     kit.words.with(later, &[("n", &kit.words.number(wait, 0))])
 }
 
-/// A measured line, `half` to both sides, with a stroke of chalk that travels along it.
+/// A measured line, `half` to both sides, with a line of light that travels along it.
 fn searching(p: &Painter, middle: Pos2, half: f32, time: f64) {
     let from = middle - vec2(half, 0.0);
-    measured::rule(p, from, 2.0 * half, 12, 4.0, 0.45, false);
+    measured::rule(p, from, 2.0 * half, 0.45, false);
     let long = half * 0.22;
     let at = (time * 0.45).fract() as f32 * (2.0 * half + long) - long;
     let ends = |x: f32| from + vec2(x.clamp(0.0, 2.0 * half), 0.0);
-    measured::line(p, ends(at), ends(at + long), measured::STROKE, measured::CHALK, false);
+    measured::line(p, ends(at), ends(at + long), measured::STROKE, measured::LIT, false);
     p.ctx().request_repaint();
 }
 

@@ -8,6 +8,7 @@ mod fine;
 pub mod kit;
 pub mod look;
 pub mod measured;
+pub mod pieces;
 mod record;
 pub mod relief;
 pub mod screens;
@@ -600,8 +601,8 @@ impl Menus {
     }
 
     /// The quick slots under an open window, and the number keys that put what the pointer is on there.
-    fn show_slots(&mut self, ui: &mut Ui) {
-        let mut put = self.hud.quick.show(ui, &self.kit, &self.play);
+    fn show_slots(&mut self, ui: &mut Ui, seen: bool) {
+        let mut put = if seen { self.hud.quick.show(ui, &self.kit, &self.play) } else { vec![] };
         let near = self.kit.near.borrow_mut().take();
         if let Some(near) = near.filter(|_| !ui.ctx().egui_wants_keyboard_input()) {
             use egui::Key::{Num0, Num1, Num2, Num3, Num4, Num5, Num6, Num7, Num8, Num9};
@@ -984,6 +985,9 @@ impl Menus {
         if now - self.asked >= PACE {
             self.ask(door);
         }
+        if self.open == Some(Screen::Notebook) {
+            self.notebook.stride(door);
+        }
         self.hud.fight.calm = self.settings.get("camera").and_then(Value::as_f64) == Some(0.0);
         let fight = door.fight();
         self.hud.quick.armed = fight.as_ref().is_some_and(|f| f.armed);
@@ -1176,8 +1180,10 @@ impl Menus {
                 Next::Stay
             }
         };
-        if matches!(self.open, Some(Screen::Bag | Screen::Craft | Screen::Build | Screen::Chest(_))) {
-            self.show_slots(ui);
+        // Over the row of buildings only while one hangs on the pointer: before that they stand in its place.
+        let dragged = egui::DragAndDrop::has_payload_of_type::<Thing>(ui.ctx());
+        if matches!(self.open, Some(Screen::Bag | Screen::Build | Screen::Chest(_))) {
+            self.show_slots(ui, dragged || self.open != Some(Screen::Build));
         }
         if let (Some(page), Some(top), Next::Stay) = (page, self.kit.top.get(), &next) {
             next = rail::show(ui, &self.kit, page, top).map_or(Next::Stay, Next::Open);

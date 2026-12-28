@@ -2,22 +2,36 @@
 
 #include "Algo/Reverse.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Engine/StaticMesh.h"
 #include "FFKeys.h"
 #include "FFLinkSubsystem.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/ConfigCacheIni.h"
 
 namespace
 {
-	const FLinearColor Good(0.25f, 0.75f, 1.6f, 0.75f);
-	const FLinearColor Bad(1.8f, 0.22f, 0.12f, 0.75f);
-	const FLinearColor Going(1.9f, 0.6f, 0.1f, 0.75f);
-	const FLinearColor Coming(0.18f, 0.45f, 0.9f, 0.35f);
-	const FLinearColor Into(0.15f, 0.55f, 2.0f, 0.95f);
+	const FLinearColor Good(1.7f, 1.45f, 1.1f, 0.75f);
+	const FLinearColor Bad(1.9f, 0.2f, 0.1f, 0.75f);
+	const FLinearColor Going(1.9f, 0.42f, 0.1f, 0.75f);
+	const FLinearColor Coming(1.7f, 1.45f, 1.1f, 0.3f);
+	const FLinearColor Into(1.7f, 1.45f, 1.1f, 0.95f);
 	const FLinearColor GoingOut(2.0f, 0.85f, 0.12f, 0.95f);
 	const FLinearColor Caught(2.0f, 1.7f, 0.5f, 0.95f);
+
+	/// How the edges of a thing are drawn. The same numbers are in M_Outline, unreal/Make/player.py.
+	enum EMark
+	{
+		MarkGood = 1,
+		MarkBad = 2,
+		/// Seen also on what stands there.
+		MarkGoing = 3,
+		MarkComing = 4,
+		/// Only where nothing stands yet.
+		MarkRising = 5,
+		/// As MarkGoing, for what will be copied.
+		MarkCopied = 6,
+	};
 
 	/// cm.
 	constexpr double Thin = 1.2;
@@ -30,6 +44,8 @@ namespace
 
 	/// So many things stand there as they will look. The rest of a large plan is drawn as lines.
 	constexpr int32 ModelsMost = 200;
+	/// The same for what waits to be built.
+	constexpr size_t ModelsComing = 24;
 	/// More copies of one model than this are drawn from its second level, and more than that from its third.
 	constexpr int32 NearCopies = 6;
 	constexpr int32 MiddleCopies = 40;
@@ -39,9 +55,9 @@ namespace
 	/// A number key that stays down this long puts what was in hand on that number.
 	constexpr double PinAfter = 0.4;
 	const TCHAR* const KeptBar = TEXT("FactoryFighter.Bar");
-	/// The outline of what was placed: how long it shows, and how much it swells.
-	constexpr double FlashFor = 0.25;
-	constexpr double FlashSwell = 0.05;
+	/// So long the outline of what was placed stays: by then everything has built itself, see RISES in crates/drawing.
+	constexpr double RisesFor = 7.0;
+	constexpr int32 RisingMost = 8;
 	/// A refused click: how long the sketch shakes, how often it swings and how far in cm.
 	constexpr double ShakeFor = 0.2;
 	constexpr double ShakeSwings = 3.0;
@@ -156,7 +172,7 @@ void AFFHands::FSketch::Rod(const FVector& From, const FVector& To, double Width
 	Numbers.Append({Colour.R, Colour.G, Colour.B, Colour.A});
 }
 
-void AFFHands::FSketch::Box(const FTransform& Where, const FVector& Size, bool bFloorOnly)
+void AFFHands::FSketch::Box(const FTransform& Where, const FVector& Size)
 {
 	// `Where` is the middle of the floor.
 	const auto Corner = [&](int32 I)
@@ -167,7 +183,7 @@ void AFFHands::FSketch::Box(const FTransform& Where, const FVector& Size, bool b
 	{
 		for (const int32 Side : {1, 2, 4})
 		{
-			if (!(I & Side) && !(bFloorOnly && ((I | Side) & 4)))
+			if (!(I & Side))
 			{
 				// What touches the floor is stronger: it tells where the thing stands.
 				Rod(Corner(I), Corner(I | Side), !(I & 4) && Side != 4 ? Thick : Thin);
@@ -178,11 +194,12 @@ void AFFHands::FSketch::Box(const FTransform& Where, const FVector& Size, bool b
 
 void AFFHands::FSketch::Thing(const FTransform& Where, const FVector& Size, UStaticMesh* Model)
 {
-	Box(Where, Size, Model != nullptr);
 	if (Model)
 	{
 		Models.Add({Model, Where});
+		return;
 	}
+	Box(Where, Size);
 }
 
 void AFFHands::FSketch::Line(TConstArrayView<FVector> Points, uint32 Sort, UStaticMesh* Model)
@@ -209,8 +226,6 @@ void AFFHands::FSketch::Line(TConstArrayView<FVector> Points, uint32 Sort, UStat
 		}
 		const FVector Way = Along / Length;
 		const FVector Across = (FMath::Abs(Way.Z) > 0.99 ? FVector::RightVector : FVector::CrossProduct(FVector::UpVector, Way).GetSafeNormal()) * Side;
-		Rod(Points[I - 1] + Across, Points[I] + Across, Thick);
-		Rod(Points[I - 1] - Across, Points[I] - Across, Thick);
 		if (Model)
 		{
 			// The model is a piece of 1 m, and its place the middle of where it begins.
@@ -223,6 +238,8 @@ void AFFHands::FSketch::Line(TConstArrayView<FVector> Points, uint32 Sort, UStat
 			}
 			continue;
 		}
+		Rod(Points[I - 1] + Across, Points[I] + Across, Thick);
+		Rod(Points[I - 1] - Across, Points[I] - Across, Thick);
 		const int32 Ties = FMath::Max(1, FMath::RoundToInt32(Length / 50.0));
 		for (int32 Tie = 0; Tie <= Ties; ++Tie)
 		{
@@ -261,15 +278,17 @@ AFFHands::AFFHands()
 	Rods = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Rods"));
 	RootComponent = Rods;
 	Planned = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Planned"));
-	Flash = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Flash"));
 	StandAlone(*Planned, Rods);
-	StandAlone(*Flash, Rods);
-	for (UInstancedStaticMeshComponent* One : {Rods.Get(), Planned.Get(), Flash.Get()})
+	for (UInstancedStaticMeshComponent* One : {Rods.Get(), Planned.Get()})
 	{
 		NeverInTheWay(*One);
 		One->SetNumCustomDataFloats(4);
 		One->SetVisibility(false);
 	}
+	Lines = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Lines"));
+	Lines->SetupAttachment(Rods);
+	Lines->bUnbound = true;
+	Lines->bEnabled = false;
 	Now.Slots.SetNum(BarSlots);
 }
 
@@ -283,18 +302,20 @@ void AFFHands::BeginPlay()
 		return;
 	}
 	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-	for (UInstancedStaticMeshComponent* One : {Rods.Get(), Planned.Get(), Flash.Get()})
+	for (UInstancedStaticMeshComponent* One : {Rods.Get(), Planned.Get()})
 	{
 		One->SetStaticMesh(Cube);
 		One->SetMaterial(0, Line);
 	}
-	UMaterialInterface* SeeThrough = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Made/Player/M_Ghost.M_Ghost"), nullptr, LOAD_NoWarn);
-	if (!SeeThrough)
+	UMaterialInterface* Edges = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Made/Player/M_Outline.M_Outline"), nullptr, LOAD_NoWarn);
+	Ghost = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Made/Player/M_Ghost.M_Ghost"), nullptr, LOAD_NoWarn);
+	if (!Edges || !Ghost)
 	{
-		UE_LOG(LogFFLink, Warning, TEXT("M_Ghost is missing: run unreal/make.py assets player. What will be built shows as lines only."));
+		Ghost = nullptr;
+		UE_LOG(LogFFLink, Warning, TEXT("M_Outline or M_Ghost is missing: run unreal/make.py assets player. What will be built shows as boxes."));
 		return;
 	}
-	Ghost = UMaterialInstanceDynamic::Create(SeeThrough, this);
+	Lines->Settings.AddBlendable(Edges, 1.f);
 }
 
 UStaticMesh* AFFHands::Shape(const FString& Name) const
@@ -623,7 +644,8 @@ void AFFHands::Follow(UFFLinkSubsystem& Game, const FVector& Eyes, const FVector
 	}
 	Help(Game, *Frame, *Hands);
 	Draw(*Hands, Seconds);
-	FadeFlash();
+	EndRising();
+	Lines->bEnabled = !(Held.Copies.IsEmpty() && ToCome.Copies.IsEmpty() && ToGo.Copies.IsEmpty() && Rising.IsEmpty());
 	if (!(Now == Before))
 	{
 		OnShown.Broadcast(Now);
@@ -676,7 +698,7 @@ void AFFHands::Feel(const FfHands& Hands)
 			ShookAt = Clock;
 			break;
 		case FF_FELT_STRIKES:
-			StartFlash();
+			StartRising();
 			break;
 		case FF_FELT_FINE:
 			Say(Felt.on ? TEXT("Fine grid") : TEXT("Normal grid"), false);
@@ -828,14 +850,15 @@ FString AFFHands::Lacking(UFFLinkSubsystem& Game, const FfFrame& Frame, const Ff
 		}
 		if (InBag < Cost.amount)
 		{
-			Parts.Add(FString::Printf(TEXT("%u %s (%u in the bag)"), Cost.amount, UTF8_TO_TCHAR(All->items[Cost.item].name), InBag));
+			Parts.Add(FString::Printf(TEXT("%s %u %u"), UTF8_TO_TCHAR(All->items[Cost.item].key), Cost.amount, InBag));
 		}
 	}
 	if (Parts.IsEmpty())
 	{
 		return FString();
 	}
-	return TEXT("Needs ") + FString::Join(Parts, TEXT(", ")) + TEXT("  ·  look at a chest to fetch them");
+	// The menus draw these goods as pictures, see `needed` in crates/menus/src/screens/hud.rs.
+	return TEXT("needs: ") + FString::Join(Parts, TEXT(" "));
 }
 
 void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands& Hands)
@@ -854,7 +877,7 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 	}
 	if (Hands.use_would == FF_USE_FETCH)
 	{
-		Now.Hint = FString::Printf(TEXT("%s  take what you still need for this out of the chest"), *Key(TEXT("interact")));
+		Now.Hint = FString::Printf(TEXT("%s  take what this needs"), *Key(TEXT("interact")));
 		return;
 	}
 	const int32 Left = int32(Hands.left_count + Hands.going_count);
@@ -870,9 +893,9 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 	if (Hands.list == FF_COPIER)
 	{
 		Now.Hint = Look.marked_count > 0
-			? FString::Printf(TEXT("Copies %d  ·  Pull to choose an area  ·  %s adds more  ·  %s moves them  ·  %s takes them away"),
+			? FString::Printf(TEXT("Copies %d  ·  %s add  ·  %s move  ·  %s take away"),
 				int32(Look.marked_count), *Key(TEXT("build_many")), *Key(TEXT("build_pick")), *Key(TEXT("build_remove")))
-			: TEXT("Click something to copy it, or pull over an area");
+			: TEXT("Click or pull over what to copy");
 		return;
 	}
 	if (Hands.list == FF_NOTHING)
@@ -906,42 +929,42 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			: Hands.use_would == FF_USE_STAY ? TEXT("stay here  ·  click: what it carries")
 			: Hands.use_would == FF_USE_WIND ? TEXT("wind it up  ·  click: what it carries")
 			: Hands.use_would == FF_USE_STEAL ? TEXT("take the key part")
-			: Hands.use_would == FF_USE_STRIKE ? TEXT("strike  ·  press again for each blow")
+			: Hands.use_would == FF_USE_STRIKE ? TEXT("strike")
 			: Hands.use_would == FF_USE_DROP ? TEXT("put the key part down")
 			: Hands.use_would == FF_USE_PICK_UP ? TEXT("take up the key part")
 			: Hands.use_would == FF_USE_BEAT ? TEXT("work on it with your raid tool")
-			: Hands.use_would == FF_USE_CLIMB ? TEXT("climb over with your hook  ·  look level to strike")
-			: Hands.use_would == FF_USE_FIT ? TEXT("fit the parts  ·  hold to go on")
+			: Hands.use_would == FF_USE_CLIMB ? TEXT("climb over")
+			: Hands.use_would == FF_USE_FIT ? TEXT("hold: fit the parts")
 			: Hands.use_would == FF_USE_HAMMER ? TEXT("hammer it together")
-			: Hands.use_would == FF_USE_HEAVE ? TEXT("heave it up  ·  hold to go on  ·  faster with a mate, a horse or a hand cart beside it")
-			: Hands.use_would == FF_USE_HEAVE_BEAST ? TEXT("heave it up  ·  the horse or cart pulls with you")
-			: Hands.use_would == FF_USE_HEAVE_CRANE ? TEXT("heave it up  ·  the crane's counterweight lifts with you  ·  faster with a mate")
+			: Hands.use_would == FF_USE_HEAVE ? TEXT("hold: heave it up")
+			: Hands.use_would == FF_USE_HEAVE_BEAST ? TEXT("hold: heave it up with the horse or cart")
+			: Hands.use_would == FF_USE_HEAVE_CRANE ? TEXT("hold: heave it up with the crane")
 			: Hands.use_would == FF_USE_HEAVE_TOGETHER ? TEXT("heave together")
 			: Hands.use_would == FF_USE_BANDAGE ? TEXT("treat their wounds  ·  stand still")
-			: Hands.use_would == FF_USE_FLOOD ? TEXT("open the gate  ·  the fuller, the more it washes out")
-			: Hands.use_would == FF_USE_DRIVE ? TEXT("let your logs go down the river to your Log Boom")
-			: Hands.use_would == FF_USE_QUENCH ? TEXT("throw cold water  ·  best while the rock glows")
+			: Hands.use_would == FF_USE_FLOOD ? TEXT("open the gate")
+			: Hands.use_would == FF_USE_DRIVE ? TEXT("let the logs go down the river")
+			: Hands.use_would == FF_USE_QUENCH ? TEXT("throw cold water")
 			: Hands.use_would == FF_USE_ROB ? TEXT("rob the cart")
 			: Hands.use_would == FF_USE_REPAIR ? TEXT("mend")
 			: Hands.use_would == FF_USE_DECOY ? TEXT("put in the false key part")
-			: Hands.use_would == FF_USE_LEAVE ? TEXT("leave from here, or take the stairs  ·  stand still")
+			: Hands.use_would == FF_USE_LEAVE ? TEXT("leave  ·  stand still")
 			: Hands.use_would == FF_USE_CAGE_DOWN ? TEXT("ride the cage down")
 			: Hands.use_would == FF_USE_CAGE_UP ? TEXT("ride the cage up")
 			: Hands.use_would == FF_USE_TEACH ? TEXT("show it a round of work")
 			: Hands.use_would == FF_USE_LEARNT ? TEXT("that is the whole round")
-			: Hands.use_would == FF_USE_LEAD ? TEXT("offer a bale of fodder  ·  the flock follows you, to a Stock Pen for its wool")
-			: Hands.use_would == FF_USE_TAME ? TEXT("offer 5 bales of fodder  ·  the horse is yours")
-			: Hands.use_would == FF_USE_TURN_HOUR ? TEXT("hold: call an early night over everybody")
-			: Hands.use_would == FF_USE_HOUR_RESTS ? TEXT("the great clock was turned not long ago  ·  it rests")
+			: Hands.use_would == FF_USE_LEAD ? TEXT("offer a bale of fodder")
+			: Hands.use_would == FF_USE_TAME ? TEXT("offer 5 bales of fodder")
+			: Hands.use_would == FF_USE_TURN_HOUR ? TEXT("hold: early night")
+			: Hands.use_would == FF_USE_HOUR_RESTS ? TEXT("the great clock rests")
 			: Hands.use_would == FF_USE_DRINK ? TEXT("drink from the water")
 			: Hands.use_would == FF_USE_LOOT ? TEXT("take what is in the chest")
 			: Hands.use_would == FF_USE_TAKE ? TEXT("take the goods off the belt")
-			: Hands.use_would == FF_USE_KNOCK ? TEXT("knock on the floor  ·  a hollow one has a cellar")
-			: Hands.use_would == FF_USE_DIG ? TEXT("dig a hidden cellar under this floor")
-			: Hands.use_would == FF_USE_WIND_GUARD ? TEXT("wind it up  ·  struck down by raiders, it gets up once again")
-			: Hands.use_would == FF_USE_LET_GO ? TEXT("let go of your clockwork spider  ·  it waits there")
+			: Hands.use_would == FF_USE_KNOCK ? TEXT("knock on the floor")
+			: Hands.use_would == FF_USE_DIG ? TEXT("dig a hidden cellar")
+			: Hands.use_would == FF_USE_WIND_GUARD ? TEXT("wind it up")
+			: Hands.use_would == FF_USE_LET_GO ? TEXT("let go of the spider")
 			: Hands.use_would == FF_USE_CATCH ? TEXT("catch the clockwork spider")
-			: Hands.use_would == FF_USE_TAKE_APART ? TEXT("take the clockwork spider apart  ·  learn from it")
+			: Hands.use_would == FF_USE_TAKE_APART ? TEXT("take the spider apart")
 			: Hands.use_would == FF_USE_PICK_UP_SPIDER ? TEXT("take the clockwork spider back")
 			: nullptr;
 		if (Use)
@@ -955,7 +978,7 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 		}
 		if (Standing.IsEmpty())
 		{
-			Now.Hint = FString::Printf(TEXT("%s %s %s %s walk  ·  %s jump  ·  %s run  ·  %s bag  ·  1 to 0 build  ·  %s everything to build"),
+			Now.Hint = FString::Printf(TEXT("%s %s %s %s walk  ·  %s jump  ·  %s run  ·  %s bag  ·  %s build"),
 				*Key(TEXT("move_forward")), *Key(TEXT("move_left")), *Key(TEXT("move_back")), *Key(TEXT("move_right")),
 				*Key(TEXT("jump")), *Key(TEXT("sprint")), *Key(TEXT("bag")), *Key(TEXT("build_menu")));
 		}
@@ -970,7 +993,7 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 		}
 		else if (Look.marked_count == 0)
 		{
-			Now.Hint += TEXT("  ·  pull over the ground to mark an area");
+			Now.Hint += TEXT("  ·  pull to mark an area");
 		}
 		Now.Hint += FString::Printf(TEXT("  ·  %s picks more  ·  %s done"), *Key(TEXT("build_many")), *Key(TEXT("build_remove")));
 		return;
@@ -989,7 +1012,7 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 	{
 		if (Look.point_count < 2)
 		{
-			Now.Hint = TEXT("Click an opening to start, or a slower belt to replace it  ·  pull over an area to replace all of them");
+			Now.Hint = TEXT("Click an opening to start");
 			return;
 		}
 		if (Look.ready && !Look.from.entity)
@@ -1004,10 +1027,10 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			Length += FVector::Dist(FFPlace::Vector(Look.points[I - 1]), FFPlace::Vector(Look.points[I]));
 		}
 		Now.Hint = FString::Printf(TEXT("%s  ·  %.0f m"),
-			Look.ready ? TEXT("Click to connect") : TEXT("Click an opening, or the ground for a corner"), Length / 100.0);
+			Look.ready ? TEXT("Click to connect") : TEXT("Click an opening or a corner"), Length / 100.0);
 		if (Look.ready)
 		{
-			Now.Hint += FString::Printf(TEXT("  ·  hold %s: the same for the whole row"), *Key(TEXT("build_many")));
+			Now.Hint += FString::Printf(TEXT("  ·  %s the whole row"), *Key(TEXT("build_many")));
 		}
 	}
 	else if (Look.ghost == FF_GHOST_MARK && Hands.list == FF_TRANSPORT && Look.point_count == 2)
@@ -1017,7 +1040,7 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 	else if (Look.ghost == FF_GHOST_MARK)
 	{
 		// Belts that are laid anew, or machines that are set like the one in hand.
-		Now.Hint = FString::Printf(TEXT("Click to change %d  ·  %s takes all that belong together"),
+		Now.Hint = FString::Printf(TEXT("Click to change %d  ·  %s all"),
 			int32(Look.marked_count), *Key(TEXT("build_many")));
 	}
 	else if (Hands.kept)
@@ -1033,21 +1056,21 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 	else if (Look.ghost == FF_GHOST_SECTION && Look.marked_count > 0)
 	{
 		// What is being moved, with the lines that hang on it. A line that finds no way is taken down.
-		int32 Lines = 0;
+		int32 Hanging = 0;
 		for (const uint32 Entity : MakeArrayView(Look.marked, Look.marked_count))
 		{
 			const FStanding* One = Standing.Find(Entity);
-			Lines += One && One->Points.Num() > 1 ? 1 : 0;
+			Hanging += One && One->Points.Num() > 1 ? 1 : 0;
 		}
 		for (const FfPiece& Piece : MakeArrayView(Look.pieces, Look.piece_count))
 		{
-			Lines -= Piece.point_count > 1 ? 1 : 0;
+			Hanging -= Piece.point_count > 1 ? 1 : 0;
 		}
-		Now.Hint = FString::Printf(TEXT("Click to set it down here  ·  %s turn  ·  %s leaves it where it was"),
+		Now.Hint = FString::Printf(TEXT("Click to set it down  ·  %s turn  ·  %s leave it"),
 			*Key(TEXT("build_rotate")), *Key(TEXT("build_cancel")));
-		if (Lines > 0)
+		if (Hanging > 0)
 		{
-			Now.Hint += FString::Printf(TEXT("  ·  %d can't come along"), Lines);
+			Now.Hint += FString::Printf(TEXT("  ·  %d can't come along"), Hanging);
 		}
 	}
 	else if (Look.ghost == FF_GHOST_SECTION && Hands.list == FF_TRANSPORT && Now.Held.Key == TEXT("line"))
@@ -1090,9 +1113,14 @@ void AFFHands::DrawStanding(FSketch& Sketch, const FStanding& One) const
 	{
 		return;
 	}
+	UStaticMesh* Model = Sketch.Models.Num() < ModelsMost ? Shape(Kind) : nullptr;
 	if (One.Points.Num() > 1)
 	{
-		Sketch.Line(One.Points, Kind->sort);
+		DrawLine(Sketch, One.Points, Kind, !Model);
+	}
+	else if (Model)
+	{
+		Sketch.Models.Add({Model, FTransform(Quarters(One.Turn), One.Place)});
 	}
 	else
 	{
@@ -1130,7 +1158,7 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 	FSketch Sketch;
 	Sketch.Colour = Look.ghost == FF_GHOST_MARK && Hands.list == FF_REMOVER ? Going
 		: Hands.list == FF_COPIER || Look.why == FF_OK ? Good : Bad;
-	const FLinearColor Colour = Sketch.Colour;
+	const int32 Mark = Look.ghost == FF_GHOST_MARK ? (Hands.list == FF_REMOVER ? MarkGoing : MarkCopied) : Look.why == FF_OK || Hands.list == FF_COPIER ? MarkGood : MarkBad;
 	FTransform Place = FTransform::Identity;
 	bool bGlides = false;
 	const FfBuildable* Kind = Buildable(Look.list, Look.id);
@@ -1201,7 +1229,7 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 		{
 			if (const FStanding* One = Standing.Find(Entity))
 			{
-				if (Sketch.Rods.IsEmpty())
+				if (Sketch.IsEmpty())
 				{
 					Place = FTransform(One->Place);
 				}
@@ -1213,9 +1241,8 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 		break;
 	}
 
-	// Kept for the flash: the click that places it comes in a later frame.
-	const bool bWouldPlace = Look.ready && Look.why == FF_OK
-		&& (Look.ghost == FF_GHOST_BLOCK || Look.ghost == FF_GHOST_LINE || Look.ghost == FF_GHOST_SECTION);
+	// Kept, because the click that places it comes in a later frame. Lines stand at once.
+	const bool bWouldPlace = Look.ready && Look.why == FF_OK && (Look.ghost == FF_GHOST_BLOCK || Look.ghost == FF_GHOST_SECTION);
 	LastGhost = bWouldPlace ? Sketch : FSketch();
 	LastPlace = Place;
 
@@ -1237,17 +1264,14 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 	}
 
 	const bool bWas = bVisible;
-	bVisible = !Sketch.Rods.IsEmpty();
+	bVisible = !Sketch.IsEmpty();
 	if (bVisible != bWas)
 	{
 		Rods->SetVisibility(bVisible);
-		for (const TPair<TObjectPtr<UStaticMesh>, TObjectPtr<UInstancedStaticMeshComponent>>& One : Ghosts)
-		{
-			One.Value->SetVisibility(bVisible);
-		}
 	}
 	if (!bVisible)
 	{
+		Clear(Held);
 		return;
 	}
 
@@ -1264,7 +1288,7 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 	}
 
 	Put(*Rods, Sketch, Drawn);
-	PutModels(Sketch, Colour);
+	PutModels(Held, Sketch.Models, Mark, nullptr);
 }
 
 void AFFHands::DrawPlanned(const FfHands& Hands)
@@ -1284,8 +1308,11 @@ void AFFHands::DrawPlanned(const FfHands& Hands)
 		Place = FTransform(FFPlace::Vector(Hands.left[0].pos));
 		Sketch.Colour = Coming;
 		// The next ones only: drawing hundreds anew in every frame costs too much.
-		DrawPieces(Sketch, MakeArrayView(Hands.left, FMath::Min<size_t>(Hands.left_count, 100)), Place, true);
+		DrawPieces(Sketch, MakeArrayView(Hands.left, FMath::Min<size_t>(Hands.left_count, 100)), Place, Hands.left_count > ModelsComing);
 	}
+	TArray<FSketch::FModel> Next = MoveTemp(Sketch.Models);
+	Sketch.Models.Reset();
+	const bool bAnyNext = !Next.IsEmpty();
 	Sketch.Colour = Going;
 	for (const TConstArrayView<uint32> Those : {Leaving, Moving})
 	{
@@ -1293,7 +1320,7 @@ void AFFHands::DrawPlanned(const FfHands& Hands)
 		{
 			if (const FStanding* One = Standing.Find(Entity))
 			{
-				if (Sketch.Rods.IsEmpty())
+				if (Sketch.IsEmpty() && !bAnyNext)
 				{
 					Place = FTransform(One->Place);
 				}
@@ -1301,6 +1328,8 @@ void AFFHands::DrawPlanned(const FfHands& Hands)
 			}
 		}
 	}
+	PutModels(ToCome, Next, MarkComing, &Place);
+	PutModels(ToGo, Sketch.Models, MarkGoing, &Place);
 	Planned->SetVisibility(!Sketch.Rods.IsEmpty());
 	if (!Sketch.Rods.IsEmpty())
 	{
@@ -1329,40 +1358,60 @@ void AFFHands::Put(UInstancedStaticMeshComponent& Copies, const FSketch& Sketch,
 	}
 }
 
-void AFFHands::PutModels(const FSketch& Sketch, const FLinearColor& Colour)
+void AFFHands::Clear(FFFOutline& Which)
 {
-	if (!Ghost)
+	for (const TPair<TObjectPtr<UStaticMesh>, TObjectPtr<UInstancedStaticMeshComponent>>& One : Which.Copies)
 	{
-		return;
+		if (One.Value)
+		{
+			One.Value->DestroyComponent();
+		}
 	}
-	if (GhostColour != Colour)
+	Which = FFFOutline();
+}
+
+void AFFHands::PutModels(FFFOutline& Lit, TConstArrayView<FSketch::FModel> Models, int32 Mark, const FTransform* Stays)
+{
+	if (!Ghost || Models.IsEmpty())
 	{
-		GhostColour = Colour;
-		Ghost->SetVectorParameterValue(TEXT("Colour"), Colour);
+		Clear(Lit);
+		return;
 	}
 	TArray<float> Same;
 	TArray<const UStaticMesh*> Which;
-	for (const FSketch::FModel& Model : Sketch.Models)
+	if (Stays)
+	{
+		NoteDown(Same, *Stays);
+	}
+	for (const FSketch::FModel& Model : Models)
 	{
 		Which.Add(Model.Mesh);
 		NoteDown(Same, Model.Where);
 		Same.Append(Model.Slants, 2);
 	}
-	if (Same == DrawnModels && Which == DrawnShapes)
+	if (Mark != Lit.Mark)
+	{
+		Lit.Mark = Mark;
+		for (const TPair<TObjectPtr<UStaticMesh>, TObjectPtr<UInstancedStaticMeshComponent>>& One : Lit.Copies)
+		{
+			One.Value->SetCustomDepthStencilValue(Mark);
+		}
+	}
+	if (Same == Lit.Drawn && Which == Lit.Shapes)
 	{
 		return;
 	}
-	DrawnModels = MoveTemp(Same);
-	DrawnShapes = MoveTemp(Which);
+	Lit.Drawn = MoveTemp(Same);
+	Lit.Shapes = MoveTemp(Which);
 	TMap<UStaticMesh*, TArray<FTransform>> Places;
 	TMap<UStaticMesh*, TArray<float>> Slants;
-	for (const FSketch::FModel& Model : Sketch.Models)
+	for (const FSketch::FModel& Model : Models)
 	{
 		Places.FindOrAdd(Model.Mesh).Add(Model.Where);
 		Slants.FindOrAdd(Model.Mesh).Append(Model.Slants, 2);
 	}
 	// Another thing in hand has other models: those of the last one go.
-	for (auto Old = Ghosts.CreateIterator(); Old; ++Old)
+	for (auto Old = Lit.Copies.CreateIterator(); Old; ++Old)
 	{
 		if (!Places.Contains(Old.Key().Get()))
 		{
@@ -1372,11 +1421,18 @@ void AFFHands::PutModels(const FSketch& Sketch, const FLinearColor& Colour)
 	}
 	for (const TPair<UStaticMesh*, TArray<FTransform>>& Of : Places)
 	{
-		TObjectPtr<UInstancedStaticMeshComponent>& Copies = Ghosts.FindOrAdd(Of.Key);
+		TObjectPtr<UInstancedStaticMeshComponent>& Copies = Lit.Copies.FindOrAdd(Of.Key);
 		if (!Copies)
 		{
 			Copies = NewObject<UInstancedStaticMeshComponent>(this);
-			Copies->SetupAttachment(Rods);
+			if (Stays)
+			{
+				StandAlone(*Copies, Rods);
+			}
+			else
+			{
+				Copies->SetupAttachment(Rods);
+			}
 			NeverInTheWay(*Copies);
 			Copies->SetNumCustomDataFloats(2);
 			Copies->SetStaticMesh(Of.Key);
@@ -1384,11 +1440,18 @@ void AFFHands::PutModels(const FSketch& Sketch, const FLinearColor& Colour)
 			{
 				Copies->SetMaterial(Slot, Ghost);
 			}
-			// Behind the lines, or it would dull them.
-			Copies->SetTranslucentSortPriority(-1);
+			// Only M_Outline sees them.
+			Copies->SetRenderInMainPass(false);
+			Copies->SetRenderInDepthPass(false);
+			Copies->SetRenderCustomDepth(true);
+			Copies->SetCustomDepthStencilValue(Mark);
 			Copies->RegisterComponent();
 		}
-		// Many see-through copies over each other cost the most, and their finest parts can't be seen.
+		if (Stays)
+		{
+			Copies->SetWorldTransform(*Stays);
+		}
+		// Of many copies the finest parts can't be seen.
 		const int32 Level = Of.Value.Num() <= NearCopies ? 0 : Of.Value.Num() <= MiddleCopies ? 2 : 3;
 		Copies->SetForcedLodModel(FMath::Min(Level, Of.Key->GetNumLODs()));
 		Copies->ClearInstances();
@@ -1400,48 +1463,32 @@ void AFFHands::PutModels(const FSketch& Sketch, const FLinearColor& Colour)
 	}
 }
 
-void AFFHands::StartFlash()
+void AFFHands::StartRising()
 {
-	if (LastGhost.Rods.IsEmpty())
+	if (LastGhost.Models.IsEmpty())
 	{
 		return;
 	}
-	// Around its own middle, so that a long row swells evenly.
-	FBox Around(ForceInit);
-	for (const FTransform& Rod : LastGhost.Rods)
+	if (Rising.Num() >= RisingMost)
 	{
-		Around += Rod.GetLocation();
+		Clear(Rising[0]);
+		Rising.RemoveAt(0);
 	}
-	const FVector Middle = Around.GetCenter();
-	TArray<FTransform> Centred = LastGhost.Rods;
-	for (FTransform& Rod : Centred)
-	{
-		Rod.AddToTranslation(-Middle);
-	}
-	Flash->ClearInstances();
-	Flash->AddInstances(Centred, false);
-	Flash->SetWorldLocationAndRotation(LastPlace.TransformPosition(Middle), LastPlace.GetRotation());
-	// Its colours stay here, to be made brighter and fainter frame by frame.
-	FlashColours = LastGhost.Numbers;
-	FlashedAt = Clock;
-	// One flash for one placing.
+	FFFOutline& New = Rising.AddDefaulted_GetRef();
+	PutModels(New, LastGhost.Models, MarkRising, &LastPlace);
+	New.Until = Clock + RisesFor;
+	// One outline for one placing.
 	LastGhost = FSketch();
 }
 
-void AFFHands::FadeFlash()
+void AFFHands::EndRising()
 {
-	const double Part = (Clock - FlashedAt) / FlashFor;
-	const bool bOn = FlashedAt >= 0.0 && Part < 1.0;
-	Flash->SetVisibility(bOn);
-	if (!bOn)
+	for (int32 I = Rising.Num() - 1; I >= 0; --I)
 	{
-		return;
-	}
-	Flash->SetWorldScale3D(FVector(1.0 + FlashSwell * FMath::Sin(Part * UE_DOUBLE_HALF_PI)));
-	const int32 Count = FlashColours.Num() / 4;
-	for (int32 I = 0; I < Count; ++I)
-	{
-		const float Bright[4] = {FlashColours[I * 4] * 2.f, FlashColours[I * 4 + 1] * 2.f, FlashColours[I * 4 + 2] * 2.f, float(1.0 - Part)};
-		Flash->SetCustomData(I, MakeArrayView(Bright, 4), I == Count - 1);
+		if (Rising[I].Until <= Clock)
+		{
+			Clear(Rising[I]);
+			Rising.RemoveAt(I);
+		}
 	}
 }
