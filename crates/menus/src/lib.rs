@@ -984,6 +984,9 @@ impl Menus {
         if now - self.asked >= PACE {
             self.ask(door);
         }
+        if self.open == Some(Screen::Notebook) {
+            self.notebook.stride(door);
+        }
         self.hud.fight.calm = self.settings.get("camera").and_then(Value::as_f64) == Some(0.0);
         let fight = door.fight();
         self.hud.quick.armed = fight.as_ref().is_some_and(|f| f.armed);
