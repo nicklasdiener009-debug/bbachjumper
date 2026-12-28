@@ -17,6 +17,8 @@ const AWARDS: &str = "awards";
 pub struct Notebook {
     pages: Value,
     factory: Value,
+    /// The next step of the factory page that is being put together again, one a picture.
+    step: Option<u64>,
     chosen: String,
     awards: Value,
     seen: bool,
@@ -34,8 +36,24 @@ impl Notebook {
             let now = text_of(&lesson["unlock"]);
             self.chosen = if now.is_empty() { newest } else { now }.to_owned();
         }
-        if self.chosen == FACTORY {
+        if self.chosen != FACTORY {
+            self.step = None;
+        } else if self.factory.is_null() {
             self.factory = door.ask(&json!({"ask": "factory"}));
+        } else if self.step.is_none() {
+            self.step = Some(0);
+        }
+    }
+
+    /// Asked every picture: one step of the page that is being put together. In one piece it was
+    /// felt in a large factory.
+    pub fn stride(&mut self, door: &dyn Door) {
+        let Some(step) = self.step else { return };
+        let answer = door.ask(&json!({"ask": "factory", "step": step}));
+        if answer["more"] == true {
+            self.step = Some(step + 1);
+        } else {
+            (self.factory, self.step) = (answer, None);
         }
     }
 
@@ -113,11 +131,16 @@ impl Notebook {
                 return;
             }
             let name = kit.words.name("unlock", &self.chosen);
-            kit.text(ui, name, measured::PLACE, HEAD, Weight::Fell);
+            kit.text(ui, name, measured::PLACE, HEAD, Weight::Title);
             ui.add_space(8.0);
             let lesson = kit.words.text("unlock", &self.chosen, "lesson");
             ui.set_max_width(ui.available_width().min(560.0));
             kit.text(ui, lesson, BIG, TEXT, Weight::Regular);
+            ui.add_space(18.0);
+            // What the step brought.
+            if let Some(page) = list(&self.pages).iter().find(|p| p["unlock"] == self.chosen.as_str()) {
+                super::stage::gives(ui, kit, &page["gives"]);
+            }
         });
     }
 
@@ -136,20 +159,18 @@ impl Notebook {
             let p = ui.painter();
             let name = kit.say(&format!("award.{id}"));
             let colour = if done { HEAD } else { SOFT };
-            kit.write_in(p, on.min, on.width() - 110.0, &name, measured::ITEM, colour, Weight::Fell);
+            kit.write_in(p, on.min, on.width() - 110.0, &name, measured::ITEM, colour, Weight::Title);
             let about = kit.say(&format!("award.{id}.about"));
             kit.write_in(p, on.min + vec2(0.0, 27.0), on.width(), &about, SMALL, SOFT, Weight::Regular);
             if !done {
                 let n = kit.words.have_of_need(num(&a["have"]), num(&a["need"]));
                 kit.write(p, on.right_top(), Align2::RIGHT_TOP, &n, BODY, SOFT, Weight::Medium);
             }
-            // A tick for every one it takes, as long as they can be told apart.
             let need = num(&a["need"]).max(1.0);
-            let parts = if need <= 30.0 { need as usize } else { 1 };
             let from = on.left_top() + vec2(0.0, 52.0);
-            measured::rule(p, from, on.width(), parts, 5.0, 0.45, false);
+            measured::rule(p, from, on.width(), 0.45, false);
             let part = (num(&a["have"]) / need).clamp(0.0, 1.0) as f32;
-            measured::chalk(kit, p, from, from + vec2(on.width() * part, 0.0), measured::STROKE, 1.0);
+            measured::lit_line(p, from, from + vec2(on.width() * part, 0.0), measured::STROKE, 1.0);
             kit.speak(&r, &name, true);
         }
     }
@@ -270,7 +291,7 @@ fn force_graph(ui: &mut Ui, kit: &Kit, record: &Record) {
     kit.speak(&r, &words, true);
     let inner = on.shrink2(vec2(0.0, 10.0));
     // A tick for every minute.
-    measured::rule(ui.painter(), inner.left_bottom(), inner.width(), 10, 5.0, 0.45, false);
+    measured::rule(ui.painter(), inner.left_bottom(), inner.width(), 0.45, false);
     let top = record.force.iter().fold(1.0f32, |top, (u, g)| top.max(*u).max(*g));
     // The newest stands at the right; an empty left is time not seen yet.
     let line = |of: fn(&(f32, f32)) -> f32, colour| {

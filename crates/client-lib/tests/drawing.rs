@@ -67,7 +67,7 @@ impl Game {
                 _ => {}
             }
         }
-        let t = self.drawing.show(&self.client, &built, &gone);
+        let t = self.drawing.show(&self.client, &built, &[], &gone);
         take(&mut self.rows, t);
         built
     }
@@ -236,7 +236,7 @@ fn a_door_shuts_and_opens() {
     }
     let mut later = Drawing::new(MARKS).unwrap();
     let mut rows = BTreeMap::new();
-    take(&mut rows, later.show(&g.client, &[], &[]));
+    take(&mut rows, later.show(&g.client, &[], &[], &[]));
     assert!(rows.values().flatten().any(|r| r.data[2..] == [4.0, -1.0]), "who comes later sees it rest");
     g.send(PlayerCommand::Remove { entity: door });
     assert!(g.rows.keys().all(|k| k.1 != 10));
@@ -303,7 +303,7 @@ fn it_can_begin_later() {
     g.belt(from, to);
     let mut later = Drawing::new(MARKS).unwrap();
     let mut rows = BTreeMap::new();
-    take(&mut rows, later.show(&g.client, &[], &[]));
+    take(&mut rows, later.show(&g.client, &[], &[], &[]));
     let places = |rows: &BTreeMap<_, Vec<ff_drawing::Row>>| -> Vec<_> {
         rows.iter()
             .map(|(k, r): (&(u32, u32, i32, i32), _)| (*k, r.iter().map(|r| (r.at, r.length)).collect::<Vec<_>>()))
@@ -311,7 +311,7 @@ fn it_can_begin_later() {
     };
     assert!(!rows.is_empty());
     assert_eq!(places(&rows), places(&g.rows));
-    assert!(later.show(&g.client, &[a, b], &[]).batches.is_empty(), "told twice");
+    assert!(later.show(&g.client, &[a, b], &[], &[]).batches.is_empty(), "told twice");
 }
 
 #[test]

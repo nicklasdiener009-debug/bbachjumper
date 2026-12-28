@@ -333,7 +333,7 @@ STRUCT = {  # kind, stage, health, pieces a day from the Wall Store. Building pi
  "founders_statue": ("Founder's Statue","decoration",4,(260,480,260),1500,"100 keepsake, 1 marble_statue, 24 cut_stone",{},""),
  "great_orrery": ("Great Orrery","decoration",4,(520,560,520),1500,"250 keepsake, 20 crucible_steel, 4 clock_movement",{},""),
  # Copies what stands: crates/world/src/raising.rs.
- "raising_crane": ("Raising Crane","support",1,(300,600,300),500,"12 oak_log, 20 plank, 20 nail",{},"Sets up at once, near it, what the team has already raised by hand."),
+ "raising_crane": ("Raising Crane","support",1,(300,600,300),500,"12 oak_log, 20 plank, 20 nail",{},"Lifts the largest machines at once, near it."),
  # Learns a round of work and repeats it: crates/world/src/apprentice.rs.
  "apprentice_stand": ("Clockwork Apprentice","support",2,(160,220,160),300,"10 timber_frame, 10 steel_bar, 6 gear_pair, 2 bronze_bearing",{},"Show it a round of work once, wind it up, and it does the same again and again."),
  # Work a vein by hand, or a river: crates/world/src/veins.rs, river.rs.

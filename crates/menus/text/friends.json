@@ -4,9 +4,9 @@
 	"friends.of_a_friend": "You are in the world of a friend. Others can come into your team, too: copy the invitation and send it to them.",
 	"friends.who": "Who may come in",
 	"friends.friends": "Friends may come in",
-	"friends.friends_about": "Everyone needs your invitation. If you change this, it holds at once.",
+	"friends.friends_about": "Only with your invitation.",
 	"friends.far": "Also from other houses",
-	"friends.far_about": "The game asks your router to let them in while your world is open. Only people with your invitation get into the game.",
+	"friends.far_about": "Over the internet, only with your invitation.",
 	"friends.door.asking": "Asking your router. One moment.",
 	"friends.door.open": "Your router lets friends in. Send them the invitation.",
 	"friends.door.shared": "Your internet provider shares one address among many houses, so friends can't find yours. Use the same private network (a VPN) together, or let a friend hold the world.",
@@ -21,5 +21,5 @@
 	"friends.team": "team {n}",
 	"friends.send_out": "Send out",
 	"friends.send_out_sure": "Really send out",
-	"friends.send_out_about": "Whoever you send out can only come back with the new invitation beside their name, and then has everything again. It also helps a friend with a new computer, or a new one who takes their place under the same name."
+	"friends.send_out_about": "Only the new invitation beside their name lets them back in, with everything they had."
 }

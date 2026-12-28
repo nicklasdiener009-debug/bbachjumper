@@ -1,4 +1,4 @@
-//! Raising machines and walls by hand, and the crane that copies them.
+//! Setting up machines and walls at once or from an outline, and the crane that lifts the heavy ones.
 
 mod common;
 
@@ -9,6 +9,8 @@ fn by_hand() -> Game {
     let mut c = easy_content(true);
     c.balance.insert("raise_by_hand".into(), 1);
     c.balance.insert("tools_needed".into(), 0);
+    // So that a cheap machine is a heavy one here.
+    c.balance.insert("raise_heavy_m3".into(), 500);
     let mut g = Game::new(c);
     signs(&mut g);
     g
@@ -36,7 +38,7 @@ fn again(g: &mut Game) {
 }
 
 #[test]
-fn a_machine_is_raised_by_two_with_goods_and_blows() {
+fn a_machine_is_raised_by_two_who_bring_its_goods() {
     let mut g = by_hand();
     let ada = g.me;
     let bob = g.join("Bob", 0);
@@ -60,14 +62,9 @@ fn a_machine_is_raised_by_two_with_goods_and_blows() {
     g.me = bob;
     g.conjure(&["iron_bar"]);
     g.act(raise.clone());
-    g.act(raise.clone());
-    g.me = ada;
-    g.act(raise.clone());
-    assert_eq!(signs(&mut g), [RaiseSign::Hammered { left: 1 }]);
-    again(&mut g);
-    g.assert_balanced();
-    g.act(raise.clone());
+    // With the last goods it stands.
     assert!(signs(&mut g).contains(&RaiseSign::Stands {}));
+    g.me = ada;
     assert!(g.w.building().get(bench).is_some() && g.w.outlines().is_empty());
     assert!(machine_of(&g.w, bench).is_some());
     assert_eq!(g.attempt(raise), Err(Refusal::NoSuchThing {}));
@@ -97,56 +94,60 @@ fn an_outline_gives_back_what_is_in_it() {
     assert_eq!(g.has("plank"), had);
     assert!(g.w.outlines().is_empty());
     g.assert_balanced();
-    // Something else was built there meanwhile, or somebody stands there: the last blow doesn't fall.
-    let bench = set_out(&mut g, "shaping_bench", 4000);
-    g.conjure(&["iron_bar"]);
-    let raise = PlayerCommand::Raise { outline: bench };
-    (0..4).for_each(|_| g.act(raise.clone()));
+    // Somebody stands there: the goods stay in it, and the next press sets it up or says why not.
+    let bench = set_out_unpaid(&mut g);
     g.walk(at.x + 4000, at.z);
+    let raise = PlayerCommand::Raise { outline: bench };
+    g.act(raise.clone());
+    assert!(g.w.building().get(bench).is_none());
     assert!(g.attempt(raise.clone()).is_err());
+    again(&mut g);
     g.walk(at.x, at.z);
     g.act(raise);
     assert!(g.w.building().get(bench).is_some());
     g.assert_balanced();
 }
 
+/// An outline of a shaping bench, and then everything for it in the bag.
+fn set_out_unpaid(g: &mut Game) -> EntityId {
+    let bench = set_out(g, "shaping_bench", 4000);
+    g.conjure(&["plank", "iron_bar"]);
+    bench
+}
+
 #[test]
-fn a_crane_copies_what_stands() {
+fn what_is_paid_stands_at_once() {
     let mut g = by_hand();
-    g.conjure(&["plank", "plank", "peg", "peg", "oak_log", "nail"]);
+    g.conjure(&["plank", "peg", "iron_bar"]);
+    signs(&mut g);
     let built = |g: &Game| g.w.building().all().count();
-    // Things that are no machine and no part of a house stand at once.
-    g.place("raising_crane", g.pos().x, g.pos().z + 6000, 0);
-    assert_eq!(built(&g), 1);
-    // The first of its kind is raised by hand, also near a crane.
-    let first = set_out(&mut g, "chest", 4000);
-    for _ in 0..5 {
-        g.act(PlayerCommand::Raise { outline: first });
-    }
-    assert_eq!(built(&g), 2);
+    g.place("shaping_bench", g.pos().x + 4000, g.pos().z, 0);
     g.place("chest", g.pos().x - 4000, g.pos().z, 0);
-    assert_eq!((built(&g), g.w.outlines().len()), (3, 0));
-    // Out of its reach by hand again, and near it too when the goods are missing.
-    let at = g.pos();
-    g.walk(at.x, at.z - 75_000);
-    set_out(&mut g, "chest", 4000);
-    g.walk(at.x, at.z);
-    while g.has("peg") > 0 {
-        let (item, amount) = (g.item("peg"), g.has("peg").min(10));
-        g.act(PlayerCommand::Put { entity: first, item, amount });
-    }
-    set_out(&mut g, "chest", -8000);
-    assert_eq!((built(&g), g.w.outlines().len()), (3, 2));
+    assert_eq!((built(&g), g.w.outlines().len()), (2, 0));
     g.assert_balanced();
 }
 
 #[test]
-fn walls_and_floors_go_up_with_one_blow() {
+fn a_crane_lifts_the_heavy_ones_at_once() {
+    let (mut g, first) = heavy(|_| {});
+    // Paid, and still an outline: nobody lifts that alone in one go.
+    assert!(g.w.building().get(first).is_none());
+    g.act(PlayerCommand::Remove { entity: first });
+    g.conjure(&["oak_log", "plank", "nail"]);
+    let at = g.pos();
+    g.place("raising_crane", at.x - 9000, at.z, 0);
+    let before = g.w.building().all().count();
+    g.place("joiner_bench", at.x + 7000, at.z, 0);
+    assert_eq!((g.w.building().all().count(), g.w.outlines().len()), (before + 1, 0));
+    g.assert_balanced();
+}
+
+#[test]
+fn walls_and_floors_go_up_with_one_press() {
     let mut g = by_hand();
-    g.conjure(&["plank", "peg", "timber_beam", "iron_strap", "nail", "rope"]);
     let floor = set_out(&mut g, "plank_floor", 4000);
-    let price = g.w.content().structures.iter().find(|s| s.id == "plank_floor").unwrap().build_cost.len();
-    (0..=price).for_each(|_| g.act(PlayerCommand::Raise { outline: floor }));
+    g.conjure(&["plank", "peg", "timber_beam", "iron_strap", "nail", "rope"]);
+    g.act(PlayerCommand::Raise { outline: floor });
     assert!(g.w.building().get(floor).is_some());
     g.assert_balanced();
 }
@@ -242,23 +243,35 @@ fn a_heavy_machine_is_raised_alone_and_faster_with_help() {
 }
 
 #[test]
-fn a_crane_lifts_with_its_counterweight_and_better_with_two() {
+fn a_crane_lifts_at_once() {
     let crane = |g: &mut Game| {
         g.conjure(&["oak_log", "plank", "nail"]);
         let at = g.pos();
-        g.place("raising_crane", at.x - 9000, at.z, 0);
+        let kind = kind(g.w.content(), "raising_crane");
+        let pos = floor(&g.w, size(g.w.content(), &kind).unwrap(), at.x - 9000, at.z, 0);
+        g.act(PlayerCommand::Place { kind, pos, turn: QuarterTurn::new(0) });
     };
-    let (mut g, bench) = heavy(crane);
-    let ada = g.me;
-    assert_eq!(heaves(&mut g, bench, &[ada]), (4, Help::Crane {}));
+    // What waited whole for hands hangs on it with the next press.
+    let (mut g, bench) = heavy(|_| {});
+    crane(&mut g);
+    g.act(PlayerCommand::Raise { outline: bench });
+    assert!(g.w.building().get(bench).is_some());
+    g.assert_balanced();
 
-    // The other one works the crane, out of reach of the machine.
-    let (mut g, bench) = heavy(crane);
-    let bob = g.join("Bob", 0);
-    g.me = bob;
-    let at = g.pos();
-    g.walk(at.x - 6000, at.z);
-    assert_eq!(g.attempt(PlayerCommand::Raise { outline: bench }), Err(Refusal::TooFar {}));
-    g.me = ada;
-    assert_eq!(heaves(&mut g, bench, &[ada]), (2, Help::CraneAndMate {}));
+    // And with the last goods where it stands already.
+    let mut g = by_hand();
+    let bench = set_out(&mut g, "joiner_bench", 7000);
+    crane(&mut g);
+    let BuildKind::Machine { id } = kind(g.w.content(), "joiner_bench") else { panic!() };
+    let cost = g.w.content().machine(id).unwrap().build_cost.clone();
+    for (item, _) in &cost {
+        let name = g.w.content().item(*item).unwrap().id.clone();
+        g.conjure(&[&name]);
+        assert!(g.w.building().get(bench).is_none());
+        while g.w.outlines().get(&bench).is_some_and(|o| !o.fitted.contains_key(item)) {
+            g.act(PlayerCommand::Raise { outline: bench });
+        }
+    }
+    assert!(g.w.building().get(bench).is_some());
+    g.assert_balanced();
 }

@@ -40,11 +40,21 @@ pub struct Known {
     /// Wishes the server hasn't answered yet, by number.
     sent: BTreeSet<u32>,
     shelf: RefCell<Shelf>,
+    /// The machines gathered so far for the factory page, which is put together over several pictures.
+    page: RefCell<Vec<Standing>>,
+    /// The page made of them, until the last step adds to it and hands it out.
+    ready: RefCell<Value>,
 }
 
 impl Known {
     pub fn new(language: &str) -> Result<Self, String> {
-        Ok(Self { screens: RefCell::new(screens(language)?), sent: BTreeSet::new(), shelf: Default::default() })
+        Ok(Self {
+            screens: RefCell::new(screens(language)?),
+            sent: BTreeSet::new(),
+            shelf: Default::default(),
+            page: Default::default(),
+            ready: Default::default(),
+        })
     }
 
     /// The name of a thing in the content, as the screens write it.
@@ -63,12 +73,43 @@ impl Known {
     }
 }
 
+/// In so many parts the machines of the factory page are gathered, one a picture.
+const PAGE_PARTS: u64 = 8;
+
 pub struct Real<'a> {
     known: &'a mut Known,
     client: &'a mut Client,
 }
 
 impl Real<'_> {
+    /// One step of the factory page, so that a large factory is not felt while the page lies
+    /// open: the machines part by part, then what is made of them, then where the trouble
+    /// begins. `{"more": true}` until the last step, which gives the whole answer.
+    fn factory_step(&self, step: u64) -> Value {
+        let mut screens = self.known.screens.borrow_mut();
+        let mut page = self.known.page.borrow_mut();
+        let more = json!({"more": true});
+        if step == 0 {
+            page.clear();
+        }
+        if step < PAGE_PARTS {
+            let part = json!({"ask": "factory", "part": step, "parts": PAGE_PARTS});
+            look(&mut screens.game, self.client, &part, &BTreeSet::new());
+            page.append(&mut screens.game.machines);
+            return more;
+        }
+        if step == PAGE_PARTS {
+            screens.game.machines = std::mem::take(&mut *page);
+            screens.game.around = around(self.client);
+            screens.game.noise = factory_noise(self.client);
+            *self.known.ready.borrow_mut() = screens.ask(&json!({"ask": "factory"}));
+            return more;
+        }
+        let mut answer = self.known.ready.take();
+        answer["roots"] = glance::roots(self.client);
+        answer
+    }
+
     /// Puts a drawn weapon away. The server says no in a fight.
     fn sheathe(&mut self) {
         if self.client.can(&PlayerCommand::Sheathe {}).is_ok() {
@@ -150,6 +191,9 @@ impl Door for Real<'_> {
             if let Some(signal) = entity(question).and_then(|e| signals::answer(self.client, e)) {
                 return signal;
             }
+        }
+        if let (Some("factory"), Some(step)) = (question["ask"].as_str(), question["step"].as_u64()) {
+            return self.factory_step(step);
         }
         let mut screens = self.known.screens.borrow_mut();
         let asked = if question["ask"] == "lesson" { screens.lesson_machines() } else { BTreeSet::new() };

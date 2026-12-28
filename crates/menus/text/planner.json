@@ -26,7 +26,7 @@
 	"planner.list": "List",
 	"planner.fewer": "Fewest buildings",
 	"planner.fewer_tip": "Fewest buildings\nSkips side lines that would keep a whole machine for a sliver of work. Turn it off to use up every left-over.",
-	"planner.start": "Pick a product to see every machine, belt and raw material it takes.",
+	"planner.start": "Pick a product.",
 	"planner.step_machines": "{n} × {machine}",
 	"planner.have_need": "{have} of {need} {machine}",
 	"planner.busy": "{n}% busy",

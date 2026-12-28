@@ -1,7 +1,5 @@
 {
-	"character.title": "Your Character",
-	"character.look": "How you look",
-	"character.about": "Only looks: it changes nothing about how strong you are. Others see it.",
+	"character.title": "Looks",
 	"character.skin": "Skin",
 	"character.face": "Face",
 	"character.build": "Build",
@@ -14,8 +12,5 @@
 	"character.head": "Head",
 	"character.cap": "With cap",
 	"character.bare": "Bare head",
-	"character.dye": "Clothes",
-	"character.strengths": "Strengths",
-	"character.no_armour": "no armour",
-	"character.how": "Armour and wounds decide how strong you are."
+	"character.dye": "Clothes"
 }
