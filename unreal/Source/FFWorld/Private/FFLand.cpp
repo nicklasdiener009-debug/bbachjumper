@@ -42,14 +42,23 @@ namespace
 	constexpr double FloorSquare = 1600.0;
 	/// Plants keep so far from a floor's edge, and grow freely under one that lies this high above them.
 	constexpr double FloorEdge = 12.0, FloorHigh = 150.0;
-	/// Beside whatever is built the ground is trodden bare for so many cm, along a belt from so far beside its middle on, and
-	/// less there. The picture of it: so many points a side, each so many cm. Painted anew after so many cm on the way, and
-	/// not more often than so many seconds. brook.py has its size and looks no farther than half of it, less that way.
-	constexpr double FeetWide = 160.0, WayWide = 45.0;
+	/// Beside whatever is built the ground is trodden: this far in cm beside the smallest things, by this share of its longer
+	/// side farther beside large ones, and nowhere farther than FeetWide. FeetFull of it is as good as bare at first.
+	constexpr double FeetLeast = 180.0, FeetShare = .4, FeetWide = 450.0;
+	constexpr float FeetFull = .9f, FeetFalls = 1.2f;
+	/// Along a belt from so far beside its middle on, so far, and less.
+	constexpr double WayWide = 45.0, WayFeet = 200.0;
 	constexpr float WayWorn = .75f;
+	/// The picture of it: so many points a side, each so many cm. Painted anew after so many cm on the way, and not more
+	/// often than so many seconds, for at most so many seconds a frame. brook.py has its size and looks no farther than
+	/// half of it, less that way.
 	constexpr int32 FeetPoints = 512;
 	constexpr double FeetPoint = 50.0, FeetMoved = 1200.0;
 	constexpr float FeetEvery = .25f;
+	constexpr double FeetBudget = .0006;
+	/// Grass lies down this far around what is about to be built (cm; breeze.py), glides there so fast, and stays down for so
+	/// many seconds after it: until then the ground is trodden, if it was built.
+	constexpr float SiteGlides = 14.f, SiteStays = .8f;
 	/// What lies on trodden ground in place of the grass, and one in so many blades that leaves it there.
 	constexpr const char* OnTrodden[] = {"grit", "pebble", "grit", "straw", "chips"};
 	constexpr uint32 Fewer = 7;
@@ -334,6 +343,7 @@ void AFFLand::Tick(float Seconds)
 	};
 	const bool Done = Lay(NearTiles);
 	PaintTrodden(Eyes, Seconds);
+	LayDown(Seconds);
 	while (Done && InTime() && Grow(Eyes))
 	{
 	}
@@ -527,31 +537,29 @@ FBox2D AFFLand::GrownOn(const FIntVector& At) const
 
 void AFFLand::Regrow(const FBox2D& Floor)
 {
-	for (auto One = Grown.CreateIterator(); One; ++One)
+	for (const auto& [At, Parts] : Grown)
 	{
-		if (!Floor.Intersect(GrownOn(One.Key())))
+		if (Floor.Intersect(GrownOn(At)))
 		{
-			continue;
+			Stale.Add(At);
 		}
-		for (const TWeakObjectPtr<UInstancedStaticMeshComponent>& Part : One.Value())
-		{
-			if (Part.IsValid())
-			{
-				Part->DestroyComponent();
-			}
-		}
-		One.RemoveCurrent();
 	}
 }
 
 float AFFLand::FFloor::Trodden(const FVector& Foot) const
 {
-	const auto Worn = [](double Away) { return float(1.0 - FMath::Clamp(Away / FeetWide, 0.0, 1.0)); };
 	const FVector2D Flat(Foot);
 	if (Way.IsEmpty())
 	{
-		return Low < Foot.Z + FloorHigh ? Worn(FMath::Sqrt(Area.ComputeSquaredDistanceToPoint(Flat))) : 0.f;
+		if (Low >= Foot.Z + FloorHigh)
+		{
+			return 0.f;
+		}
+		const double Away = FMath::Sqrt(Area.ComputeSquaredDistanceToPoint(Flat));
+		const double Wide = FMath::Min(FeetWide, FeetLeast + FeetShare * Area.GetSize().GetMax());
+		return Away <= 0.0 ? 1.f : FMath::Clamp(FeetFalls * float(1.0 - Away / Wide), 0.f, FeetFull);
 	}
+	const auto Worn = [](double Away) { return float(1.0 - FMath::Clamp(Away / WayFeet, 0.0, 1.0)); };
 	float Most = 0.f;
 	for (int32 i = 1; i < Way.Num(); ++i)
 	{
@@ -582,50 +590,111 @@ void AFFLand::PaintTrodden(const FVector& Eyes, float Seconds)
 {
 	FeetIn -= Seconds;
 	const FVector2D Here(Eyes);
-	if (!Soil || !Feet || FeetIn > 0.f || (!FeetOld && FVector2D::Distance(Here, FeetAt) < FeetMoved))
+	if (!Soil || !Feet)
 	{
 		return;
 	}
-	FeetIn = FeetEvery;
-	FeetOld = false;
-	FeetAt = Here;
-	uint8* Points = static_cast<uint8*>(FMemory::MallocZeroed(FeetPoints * FeetPoints));
-	const FIntPoint First(FMath::FloorToInt32(Here.X / FeetPoint) - FeetPoints / 2, FMath::FloorToInt32(Here.Y / FeetPoint) - FeetPoints / 2);
-	for (const auto& [Entity, Floor] : Floors)
+	if (FeetNew.IsEmpty())
 	{
-		const FBox2D Wide = Floor.Area.ExpandBy(FeetWide);
-		const int32 South = FMath::Max(FMath::FloorToInt32(Wide.Min.X / FeetPoint), First.X), North = FMath::Min(FMath::FloorToInt32(Wide.Max.X / FeetPoint), First.X + FeetPoints - 1);
-		const int32 West = FMath::Max(FMath::FloorToInt32(Wide.Min.Y / FeetPoint), First.Y), East = FMath::Min(FMath::FloorToInt32(Wide.Max.Y / FeetPoint), First.Y + FeetPoints - 1);
-		if (South > North || West > East)
+		if (FeetIn > 0.f || (!FeetOld && FVector2D::Distance(Here, FeetAt) < FeetMoved))
+		{
+			return;
+		}
+		FeetIn = FeetEvery;
+		FeetOld = false;
+		FeetAt = Here;
+		FeetNew.SetNumZeroed(FeetPoints * FeetPoints);
+		Floors.GetKeys(FeetTodo);
+	}
+	const FIntPoint First(FMath::FloorToInt32(FeetAt.X / FeetPoint) - FeetPoints / 2, FMath::FloorToInt32(FeetAt.Y / FeetPoint) - FeetPoints / 2);
+	const FBox2D All(FVector2D(First) * FeetPoint, FVector2D(First + FIntPoint(FeetPoints, FeetPoints)) * FeetPoint);
+	const double Until = FPlatformTime::Seconds() + FeetBudget;
+	while (FeetTodo.Num())
+	{
+		// Of a large factory a part in every frame. What has gone since is left out; it asked for a new picture.
+		const FFloor* Floor = Floors.Find(FeetTodo.Pop(EAllowShrinking::No));
+		if (!Floor)
 		{
 			continue;
 		}
+		const FBox2D Wide = Floor->Area.ExpandBy(FeetWide);
+		if (!Wide.Intersect(All))
+		{
+			continue;
+		}
+		const int32 South = FMath::Max(FMath::FloorToInt32(Wide.Min.X / FeetPoint), First.X), North = FMath::Min(FMath::FloorToInt32(Wide.Max.X / FeetPoint), First.X + FeetPoints - 1);
+		const int32 West = FMath::Max(FMath::FloorToInt32(Wide.Min.Y / FeetPoint), First.Y), East = FMath::Min(FMath::FloorToInt32(Wide.Max.Y / FeetPoint), First.Y + FeetPoints - 1);
 		for (int32 X = South; X <= North; ++X)
 		{
 			for (int32 Y = West; Y <= East; ++Y)
 			{
 				const FVector2D Foot((X + .5) * FeetPoint, (Y + .5) * FeetPoint);
-				uint8& Point = Points[(X & (FeetPoints - 1)) * FeetPoints + (Y & (FeetPoints - 1))];
+				uint8& Point = FeetNew[(X & (FeetPoints - 1)) * FeetPoints + (Y & (FeetPoints - 1))];
 				// First as if the ground were high enough: looking up its height costs more.
-				const float Much = Floor.Trodden(FVector(Foot, 1e9));
+				const float Much = Floor->Trodden(FVector(Foot, 1e9));
 				if (Much * 255.f <= Point)
 				{
 					continue;
 				}
 				if (const TOptional<float> Up = HeightAt((Foot.X - Corner) / 100.0, (Foot.Y - Corner) / 100.0))
 				{
-					Point = FMath::Max(Point, uint8(Floor.Trodden(FVector(Foot, *Up * 100.0)) * 255.f));
+					Point = FMath::Max(Point, uint8(Floor->Trodden(FVector(Foot, *Up * 100.0)) * 255.f));
 				}
 			}
 		}
+		if (FPlatformTime::Seconds() >= Until)
+		{
+			break;
+		}
 	}
-	FUpdateTextureRegion2D* All = new FUpdateTextureRegion2D(0, 0, 0, 0, FeetPoints, FeetPoints);
-	Feet->UpdateTextureRegions(0, 1, All, FeetPoints, 1, Points, [](uint8* Data, const FUpdateTextureRegion2D* Regions)
+	if (FeetTodo.Num())
+	{
+		return;
+	}
+	uint8* Points = static_cast<uint8*>(FMemory::Malloc(FeetNew.Num()));
+	FMemory::Memcpy(Points, FeetNew.GetData(), FeetNew.Num());
+	FeetNew.Reset();
+	FUpdateTextureRegion2D* Whole = new FUpdateTextureRegion2D(0, 0, 0, 0, FeetPoints, FeetPoints);
+	Feet->UpdateTextureRegions(0, 1, Whole, FeetPoints, 1, Points, [](uint8* Data, const FUpdateTextureRegion2D* Regions)
 	{
 		FMemory::Free(Data);
 		delete Regions;
 	});
 	Soil->SetScalarParameterValue(TEXT("Trodden"), 1.f);
+}
+
+void AFFLand::LayDown(float Seconds)
+{
+	// Whoever holds something to build says so anew in every frame.
+	FBox Wish = Link->Site;
+	Link->Site.Init();
+	if (Wish.IsValid)
+	{
+		// What is planned high above the ground leaves the grass alone.
+		const FVector Middle = Wish.GetCenter();
+		const TOptional<float> Up = HeightAt((Middle.X - Corner) / 100.0, (Middle.Y - Corner) / 100.0);
+		Wish.IsValid = Up && Wish.Min.Z < *Up * 100.0 + FloorHigh;
+	}
+	SiteIn = Wish.IsValid ? SiteStays : SiteIn - Seconds;
+	if (SiteIn <= 0.f && !SiteLies)
+	{
+		return;
+	}
+	if (Wish.IsValid)
+	{
+		const FBox2D To(FVector2D(Wish.Min), FVector2D(Wish.Max));
+		// It glides along beside the last place, and is at once at one far away.
+		const bool Glides = SiteLies && FVector2D::Distance(SiteAt.GetCenter(), To.GetCenter()) < 1000.0;
+		SiteAt.Min = Glides ? FMath::Vector2DInterpTo(SiteAt.Min, To.Min, Seconds, SiteGlides) : To.Min;
+		SiteAt.Max = Glides ? FMath::Vector2DInterpTo(SiteAt.Max, To.Max, Seconds, SiteGlides) : To.Max;
+	}
+	SiteLies = SiteIn > 0.f;
+	if (Year)
+	{
+		// The other way round there is no such place: see Site in breeze.py.
+		UKismetMaterialLibrary::SetVectorParameterValue(this, Year, TEXT("Site"), SiteLies
+			? FLinearColor(float(SiteAt.Min.X), float(SiteAt.Min.Y), float(SiteAt.Max.X), float(SiteAt.Max.Y)) : FLinearColor(1e7f, 1e7f, -1e7f, -1e7f));
+	}
 }
 
 void AFFLand::Plan(FIntPoint Middle)
@@ -868,7 +937,15 @@ bool AFFLand::Grow(const FVector& Eyes)
 		{
 			return false;
 		}
-		Next = *Stale.CreateConstIterator();
+		// The nearest first: there somebody waits for the grass to go from what was just built.
+		for (const FIntVector& One : Stale)
+		{
+			if (const double Here = Away(One) + One.Z; Here < Best)
+			{
+				Best = Here;
+				Next = One;
+			}
+		}
 		if (!Grown.RemoveAndCopyValue(Next, Old))
 		{
 			Stale.Remove(Next);
@@ -1237,6 +1314,7 @@ void AFFLand::OnFrame(const FfFrame&) {}
 void AFFLand::Regrow(const FBox2D&) {}
 float AFFLand::Trodden(const FVector&) const { return 0.f; }
 void AFFLand::PaintTrodden(const FVector&, float) {}
+void AFFLand::LayDown(float) {}
 bool AFFLand::Mine() { return false; }
 TOptional<float> AFFLand::HeightAt(double, double) { return {}; }
 bool AFFLand::Grow(const FVector&) { return false; }

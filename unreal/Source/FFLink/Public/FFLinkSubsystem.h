@@ -92,6 +92,10 @@ public:
 	/// How thick the leaves stand above the eyes, 0 to 1. FFLand writes it, FFSky lets the eyes get used to it.
 	float Leaves = 0.f;
 
+	/// What the hands are about to build would fill this. FFHands writes it in every frame, FFLand lays the grass down
+	/// there and empties it.
+	FBox Site = FBox(ForceInit);
+
 	/// The horses near the eyes, see FFHorses.h.
 	FFFHorses Horses;
 

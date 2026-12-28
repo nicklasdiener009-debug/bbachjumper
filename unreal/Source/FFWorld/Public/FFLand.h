@@ -92,14 +92,16 @@ private:
 	void ShowFloods();
 	/// Takes down all land, to be laid anew.
 	void Clear();
-	/// Takes away the plants that stand where something was just built, or lets them grow again.
+	/// The plants there are out of date: something was just built or taken down. New ones take their place at once.
 	void Regrow(const FBox2D& Floor);
 	/// The land that one of the squares of Grown covers, in cm.
 	FBox2D GrownOn(const FIntVector& At) const;
-	/// How trodden the ground is there: 1 where something is built, less beside it, 0 from FeetWide on.
+	/// How trodden the ground is there: 1 where something is built, less beside it, 0 from FeetWide on at the latest.
 	float Trodden(const FVector& Foot) const;
 	/// Tells the ground around the eyes how trodden it is, when something was built or the eyes have gone far enough.
 	void PaintTrodden(const FVector& Eyes, float Seconds);
+	/// Lays the grass flat where something is about to be built, so that one sees where it will stand.
+	void LayDown(float Seconds);
 	/// What the settings in ff.Land leave away, and the water they choose, applied to all that stands.
 	void Spare();
 	UMaterialInterface* WaterLook() const;
@@ -122,6 +124,13 @@ private:
 	FVector2D FeetAt = FVector2D(MAX_dbl, MAX_dbl);
 	bool FeetOld = true;
 	float FeetIn = 0.f;
+	/// The picture as far as it is painted, empty when none is begun, and what still belongs into it.
+	TArray<uint8> FeetNew;
+	TArray<uint32> FeetTodo;
+	/// Where the grass lies flat, in cm; whether it does; and for how many more seconds.
+	FBox2D SiteAt = FBox2D(FVector2D::ZeroVector, FVector2D::ZeroVector);
+	bool SiteLies = false;
+	float SiteIn = 0.f;
 
 	UFFLinkSubsystem* Link = nullptr;
 	/// Tiles along a side, and the south-west corner in cm.
@@ -142,7 +151,7 @@ private:
 	TMap<FIntPoint, TSharedPtr<FWhole>> Near;
 	/// What has grown, by the square; the third number is the band.
 	TMap<FIntVector, TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>>> Grown;
-	/// Those of them where grass burnt or came back since they were put up.
+	/// Those of them where grass burnt or came back, or something was built or taken down, since they were put up.
 	TSet<FIntVector> Stale;
 	/// Shares of the regions, see FFCover::RegionMap.
 	TArray<uint8> Regions;

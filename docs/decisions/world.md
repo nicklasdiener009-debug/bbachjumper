@@ -292,3 +292,11 @@ falling trees and rocks, fire, geese) goes by the turned sky. Expeditions have t
 pictures were blurred last, to be calm, and a player who stood before a stone saw a blur. Now they carry a sandy grain, pits, chips
 and a few hairlines (`stonework` and `CLOSE` in `surfaces.py`), at the same mean colours and the same large faces, so nothing changes from afar.
 It costs nothing per frame; the four pictures are about 7 MB larger together.
+
+**2026-12-28, room to build in a meadow.** The trodden ground of 12-26 reached only 1.6 m and was half gone after 0.8 m, so buildings
+still stood in tall grass, and the outline of the next one drowned in it. Now the earth is as good as bare for the first 1 to 1.5 m
+around a building and ends after 2 to 4.5 m, farther for larger ones, so that what stands close together shares one yard; belts keep
+a narrow strip. While something to build is in the hand, the grass lies flat under it and 70 cm around (`Site` in `breeze.py`, moved on the
+graphics chip, no plant is put up anew). Taken down again, the meadow comes back as it was. Old plants now stay until the new ones
+stand, so nothing blinks, and the picture of the ground is painted for at most 0.6 ms a frame, however large the factory. Not
+taken: clearing a fixed square per building, which draws straight edges into the land.

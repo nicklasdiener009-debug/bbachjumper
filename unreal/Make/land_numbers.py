@@ -86,6 +86,8 @@ SPRAYS = {"Twig": ("Leaf", "oak"), "Sprig": ("Gold", "birch"), "Bough": ("Needle
 SPRAY_LIGHT, SPRAY_LOW = 2.4, .62
 # The wind before the game says anything, see Blow in breeze.py: a light breeze to the east-north-east.
 BLOW = (.18, .30, 0, 0)
+# No place where something is about to be built, see Site in breeze.py: it ends before it begins.
+NO_SITE = (1e7, 1e7, -1e7, -1e7)
 # How much stalks give way: by the material.
 STIFF = {"M_Grass": .55, "M_Herb": .30}
 # Up to how many metres things and plants are seen to move; what isn't named stands still and costs nothing more.
