@@ -160,7 +160,7 @@ void UFFLinkSubsystem::Begin()
 	HeldWeather.Reset();
 	// false: up to the next space, commas and all.
 	const bool bHeld = FParse::Value(Options, TEXT("FFWeather="), HeldWeather, false);
-	bWantsWeather = (bHeld && In.Server.IsEmpty()) || !FApp::IsUnattended();
+	bWantsWeather = true; // ONLY TO LOOK AT IT, never for main: films follow the weather too.
 	if (bHeld && !In.Server.IsEmpty())
 	{
 		UE_LOG(LogFFLink, Warning, TEXT("With a server the weather is the server's; -FFWeather is left out."));
