@@ -463,7 +463,6 @@ impl Gear {
         let p = ui.painter().clone();
         let words = kit.say(&format!("gear.for.{}", PLACES[self.open]));
         kit.write(&p, head.min, Align2::LEFT_TOP, &words, 18.0, HEAD, Weight::Bold);
-        crate::measured::rule(&p, head.min + vec2(0.0, 24.0), head.width() - 4.0, 1, -4.0, 0.45, false);
         room.min.y += 8.0;
         let count = Self::choices(self.open);
         let (across, down) = if self.open == 0 { (3, 4) } else { (2, 2) };

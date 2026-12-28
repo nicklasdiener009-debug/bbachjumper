@@ -38,20 +38,18 @@ impl Overview {
             ground::nothing_yet(kit, ui.painter(), w.room, "machine.horse_mill", &what, &steps);
             return next;
         }
-        // All machines on one line, a tick each, and chalk as far as they run.
+        // All machines on one line, a tick each, and light as far as they run.
         let head = cut_top(&mut room, 72.0);
         let working = num(&self.all["working"]);
         let count = |n: f64| kit.words.number(n, 0);
         let sum = kit.words.with("overview.running", &[("working", &count(working)), ("all", &count(machines))]);
         let p = ui.painter();
-        m::words(p, head.min, Align::Min, &sum, m::NAME, m::BONE, Weight::Fell, false);
+        m::words(p, head.min, Align::Min, &sum, m::NAME, m::BONE, Weight::Title, false);
         let from = head.min + vec2(0.0, 48.0);
         let long = head.width().min(540.0);
-        // So many that the ticks would run together: then the line has its two ends only.
-        let parts = if machines <= 90.0 { machines as usize } else { 1 };
-        m::rule(p, from, long, parts, 6.0, 0.55, false);
+        m::rule(p, from, long, 0.55, false);
         let run = long * (working / machines) as f32;
-        m::chalk(kit, p, from, from + vec2(run, 0.0), m::STROKE, 1.0);
+        m::lit_line(p, from, from + vec2(run, 0.0), m::STROKE, 1.0);
 
         let wide = (room.width() * 0.42).floor();
         let mut left = cut_left(&mut room, wide);
@@ -108,9 +106,9 @@ impl Overview {
 fn head(ui: &Ui, place: &mut Rect, name: &str) {
     let top = cut_top(place, 34.0);
     let p = ui.painter();
-    m::fitted(p, top.min, top.width(), name, m::ITEM, m::BONE, Weight::Fell);
+    m::fitted(p, top.min, top.width(), name, m::ITEM, m::BONE, Weight::Title);
     let y = top.top() + 30.0;
-    m::rule(p, pos2(top.left(), y), top.width(), 1, 5.0, 0.55, false);
+    m::rule(p, pos2(top.left(), y), top.width(), 0.55, false);
 }
 
 /// A picture, a name, what there is to say about it, and a fine line to the next.
@@ -125,7 +123,7 @@ fn row(ui: &mut Ui, kit: &Kit, icon: &str, name: &str, lines: &[String]) {
         ui.vertical(|ui| {
             ui.set_max_width((ui.available_width() - 14.0).max(80.0));
             ui.spacing_mut().item_spacing.y = 1.0;
-            kit.text(ui, name, m::ITEM, m::BONE, Weight::Fell);
+            kit.text(ui, name, m::ITEM, m::BONE, Weight::Title);
             for (n, line) in lines.iter().enumerate() {
                 let colour = if n == 0 { m::DIM } else { m::FAINT };
                 kit.text(ui, line, m::SENTENCE, colour, Weight::Regular);

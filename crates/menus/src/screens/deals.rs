@@ -66,7 +66,7 @@ impl Deals {
         let half = (lots.width() - 56.0) / 2.0;
         let left = Rect::from_min_size(lots.min, vec2(half, lots.height()));
         let right = Rect::from_min_size(lots.min + vec2(half + 56.0, 0.0), vec2(half, lots.height()));
-        let under = head(ui, kit, left, &kit.say("deals.give"), agreed);
+        let under = head(ui, left, &kit.say("deals.give"), agreed);
         scrolled(ui, under, "give", |ui| {
             ui.horizontal_wrapped(|ui| {
                 for (item, n) in &mine {
@@ -82,7 +82,7 @@ impl Deals {
                 kit.text(ui, kit.say("deals.nothing"), m::SENTENCE, m::FAINT, Weight::Regular);
             }
         });
-        let under = head(ui, kit, right, &kit.words.with("deals.gets", &[("name", &name)]), they);
+        let under = head(ui, right, &kit.words.with("deals.gets", &[("name", &name)]), they);
         scrolled(ui, under, "get", |ui| {
             ui.horizontal_wrapped(|ui| {
                 for (item, n) in &theirs {
@@ -105,9 +105,9 @@ impl Deals {
 
         let bag = cut_top(&mut room, 42.0);
         let p = ui.painter();
-        m::words(p, bag.min, Align::Min, &kit.say("deals.bag"), m::ITEM, m::BONE, Weight::Fell, false);
+        m::words(p, bag.min, Align::Min, &kit.say("deals.bag"), m::ITEM, m::BONE, Weight::Title, false);
         let y = bag.top() + 30.0;
-        m::rule(p, pos2(bag.left(), y), bag.width(), 1, 5.0, 0.55, false);
+        m::rule(p, pos2(bag.left(), y), bag.width(), 0.55, false);
         let words = kit.say(if self.ten { "deals.by_ten" } else { "deals.by_one" });
         let font = Weight::Medium.font(m::SENTENCE);
         let wide = p.layout_no_wrap(words.clone(), font, m::BONE).size().x;
@@ -163,15 +163,15 @@ fn lot(of: &Value) -> Vec<(String, f64)> {
     list(of).iter().map(|s| (text_of(&s["item"]).to_owned(), num(&s["amount"]))).collect()
 }
 
-/// The name of one side on its line, chalked once that side has agreed. Returns the room under it.
-fn head(ui: &Ui, kit: &Kit, mut place: Rect, name: &str, agreed: bool) -> Rect {
+/// The name of one side on its line, lit once that side has agreed. Returns the room under it.
+fn head(ui: &Ui, mut place: Rect, name: &str, agreed: bool) -> Rect {
     let top = cut_top(&mut place, 42.0);
     let p = ui.painter();
-    m::fitted(p, top.min, top.width(), name, m::ITEM, m::BONE, Weight::Fell);
+    m::fitted(p, top.min, top.width(), name, m::ITEM, m::BONE, Weight::Title);
     let y = top.top() + 30.0;
-    m::rule(p, pos2(top.left(), y), top.width(), 1, 5.0, 0.55, false);
+    m::rule(p, pos2(top.left(), y), top.width(), 0.55, false);
     if agreed {
-        m::chalk(kit, p, pos2(top.left(), y), pos2(top.right(), y), m::STROKE, 1.0);
+        m::lit_line(p, pos2(top.left(), y), pos2(top.right(), y), m::STROKE, 1.0);
     }
     place
 }

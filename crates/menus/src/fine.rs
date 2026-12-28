@@ -1,5 +1,5 @@
 //! The small drawings of the menus in the measured line (`measured.rs`): signs, soft light, and
-//! scales that fill. Fine lines on the bench in shadow, bone for what is there and red chalk for
+//! scales that fill. Fine lines on the bench in shadow, bone for what is there and light for
 //! what is done. The models are the only other thing with colour and light.
 
 use crate::look::*;
@@ -79,7 +79,7 @@ pub fn marks(p: &Painter, from: Pos2, wide: f32, step: f32, major: usize) {
     }
 }
 
-/// What is missing or stands still: a cross of red chalk.
+/// What is missing or stands still: a cross of light.
 pub fn seal(p: &Painter, middle: Pos2, size: f32) {
     let r = size * 0.32;
     let stroke = Stroke::new((size * 0.16).max(2.0), WAX);
@@ -106,7 +106,7 @@ pub fn lens(p: &Painter, middle: Pos2) {
 pub fn dial(p: &Painter, middle: Pos2, radius: f32, thick: f32, part: f32, colour: Color32) {
     let y = middle.y + radius * 0.72;
     let from = pos2(middle.x - radius, y);
-    measured::rule(p, from, 2.0 * radius, 4, 4.0, 0.55, false);
+    measured::rule(p, from, 2.0 * radius, 0.55, false);
     let to = from + vec2(2.0 * radius * part.clamp(0.0, 1.0), 0.0);
     measured::line(p, from, to, thick.min(measured::STROKE), colour, false);
 }
@@ -115,7 +115,7 @@ pub fn dial(p: &Painter, middle: Pos2, radius: f32, thick: f32, part: f32, colou
 pub fn gauge(p: &Painter, middle: Pos2, radius: f32, now: f32, peak: f32) {
     let from = pos2(middle.x - radius, middle.y);
     let at = |v: f32| from + vec2(2.0 * radius * v.clamp(0.0, 1.0), 0.0);
-    measured::rule(p, from, 2.0 * radius, 10, 4.0, 0.55, false);
+    measured::rule(p, from, 2.0 * radius, 0.55, false);
     measured::line(p, from, at(now), measured::STROKE, WAX, false);
     measured::line(p, at(peak), at(peak) - vec2(0.0, 14.0), 2.0, TEXT, false);
 }
@@ -126,8 +126,8 @@ pub fn lever(p: &Painter, rail: Rect, part: f32, usual: f32, near: bool) {
     let y = rail.center().y;
     let x_of = |part: f32| rail.left() + rail.width() * part.clamp(0.0, 1.0);
     let x = x_of(part);
-    measured::rule(p, pos2(rail.left(), y), rail.width(), 10, 4.0, 0.55, false);
-    for (from, to, colour) in [(0.0, part.min(usual), WAX), (usual, part, BAD)] {
+    measured::rule(p, pos2(rail.left(), y), rail.width(), 0.55, false);
+    for (from, to, colour) in [(0.0, part.min(usual), measured::LIT), (usual, part, BAD)] {
         if to > from {
             measured::line(p, pos2(x_of(from), y), pos2(x_of(to), y), measured::STROKE, colour, false);
         }
@@ -343,4 +343,65 @@ pub fn sign(p: &Painter, name: &str, on: Rect, tint: Color32) -> bool {
         _ => return false,
     }
     true
+}
+
+/// The three signs of the body at the foot: a heart, an ear of grain and a drop, `size` points high.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Body {
+    Life,
+    Food,
+    Water,
+}
+
+pub fn body(p: &Painter, of: Body, middle: Pos2, size: f32, colour: Color32) {
+    // Drawn on a square of 24.
+    let at = |x: f32, y: f32| middle + vec2(x - 12.0, y - 12.0) * size / 24.0;
+    let bend = |from: [f32; 2], one: [f32; 2], two: [f32; 2], to: [f32; 2], out: &mut Vec<Pos2>| {
+        for i in 1..=12 {
+            let t = i as f32 / 12.0;
+            let u = 1.0 - t;
+            let (a, b, c, d) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
+            let v = |n: usize| a * from[n] + b * one[n] + c * two[n] + d * to[n];
+            out.push(at(v(0), v(1)));
+        }
+    };
+    let fill = |points: Vec<Pos2>| p.add(Shape::convex_polygon(points, colour, Stroke::NONE));
+    match of {
+        Body::Life => {
+            // Two halves that meet a little over the middle, so that no seam shows.
+            for side in [1.0, -1.0] {
+                let x = |x: f32| 12.0 + side * (x - 12.0);
+                let mut half = vec![at(x(12.4), 20.8)];
+                bend([x(12.4), 20.8], [x(5.0), 15.5], [x(2.0), 12.0], [x(2.0), 8.2], &mut half);
+                bend([x(2.0), 8.2], [x(2.0), 5.2], [x(4.3), 3.0], [x(7.0), 3.0], &mut half);
+                bend([x(7.0), 3.0], [x(9.2), 3.0], [x(11.4), 4.1], [x(12.4), 6.6], &mut half);
+                fill(half);
+            }
+        }
+        Body::Water => {
+            let mut drop = vec![at(12.0, 2.0)];
+            bend([12.0, 2.0], [15.5, 7.0], [19.0, 11.0], [19.0, 15.0], &mut drop);
+            bend([19.0, 15.0], [19.0, 19.0], [16.0, 22.0], [12.0, 22.0], &mut drop);
+            bend([12.0, 22.0], [8.0, 22.0], [5.0, 19.0], [5.0, 15.0], &mut drop);
+            bend([5.0, 15.0], [5.0, 11.0], [8.5, 7.0], [12.0, 2.0], &mut drop);
+            fill(drop);
+        }
+        Body::Food => {
+            p.line_segment([at(12.0, 9.0), at(12.0, 23.0)], Stroke::new(size / 14.0, colour));
+            // A grain from its foot to its tip.
+            let grain = |foot: [f32; 2], tip: [f32; 2]| {
+                let (x, y) = (tip[0] - foot[0], tip[1] - foot[1]);
+                let side = |s: f32, t: f32| [foot[0] + x * t - y * s, foot[1] + y * t + x * s];
+                let mut points = vec![at(foot[0], foot[1])];
+                bend(foot, side(0.42, 0.25), side(0.42, 0.75), tip, &mut points);
+                bend(tip, side(-0.42, 0.75), side(-0.42, 0.25), foot, &mut points);
+                fill(points);
+            };
+            grain([12.0, 8.0], [12.0, 1.0]);
+            for y in [13.0, 18.5] {
+                grain([11.3, y], [5.6, y - 5.2]);
+                grain([12.7, y], [18.4, y - 5.2]);
+            }
+        }
+    }
 }

@@ -156,7 +156,7 @@ impl Actions {
         p.rect_filled(on, 0.0, m::shade(0.96));
         m::line(&p, on.left_top(), on.right_top(), 1.0, m::BONE, false);
         let name = kit.words.name("item", &self.item);
-        m::fitted(&p, at + vec2(14.0, 8.0), WIDE - 28.0, &name, m::ITEM, m::FAINT, Weight::Fell);
+        m::fitted(&p, at + vec2(14.0, 8.0), WIDE - 28.0, &name, m::ITEM, m::FAINT, Weight::Title);
         let mut chosen = None;
         for (n, (words, act)) in all.into_iter().enumerate() {
             let at = at + vec2(14.0, HEAD + n as f32 * ROW + 4.0);
@@ -217,7 +217,7 @@ pub fn uses(ui: &mut Ui, kit: &Kit, on: Rect, book: &Value) -> (Option<String>, 
                 let name = kit.words.name("recipe", id);
                 let at = pos2(row.left() + 46.0, row.top() + 3.0);
                 let colour = if hand { m::BONE } else { m::DIM };
-                let words = m::fitted(p, at, room.width() - 50.0, &name, m::ITEM, colour, Weight::Fell);
+                let words = m::fitted(p, at, room.width() - 50.0, &name, m::ITEM, colour, Weight::Title);
                 let at = pos2(at.x, row.top() + 27.0);
                 let place = made_at(kit, r);
                 kit.write_in(p, at, room.width() - 52.0, &place, m::LEAST, m::FAINT, Weight::Medium);

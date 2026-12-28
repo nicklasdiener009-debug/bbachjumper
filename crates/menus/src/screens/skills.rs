@@ -1,5 +1,5 @@
 //! What the player has learned by doing. Each trade is one line with a step for every rank, red
-//! chalk as far as it is learned and the next step named beside it; the skills of the open trade
+//! light as far as it is learned and the next step named beside it; the skills of the open trade
 //! stand in a list at the right.
 
 use super::trades::said;
@@ -43,7 +43,7 @@ impl Skills {
         let gaps = [("n", &*num(&self.about["have"]).to_string()), ("of", &*num(&self.about["most"]).to_string())];
         let have = kit.words.with("skills.have", &gaps);
         let at = pos2(room.left(), about.bottom() + 8.0);
-        let have = m::words(&p, at, Align::Min, &have, m::ITEM, m::BONE, Weight::Fell, false);
+        let have = m::words(&p, at, Align::Min, &have, m::ITEM, m::BONE, Weight::Title, false);
         room.min.y = have.bottom() + 16.0;
         let branches = list(&self.about["branches"]);
         let tall = (room.height() / branches.len().max(1) as f32).min(96.0);
@@ -75,7 +75,7 @@ impl Skills {
         }
         let p = ui.painter().clone();
         let name = kit.say(&format!("skills.{}", text_of(&branch["id"])));
-        m::words(&p, room.min - vec2(0.0, 4.0), Align::Min, &name, m::NAME, m::BONE, Weight::Fell, false);
+        m::words(&p, room.min - vec2(0.0, 4.0), Align::Min, &name, m::NAME, m::BONE, Weight::Title, false);
         let by = kit.say(&format!("skills.by.{}", text_of(&branch["id"])));
         let at = room.min + vec2(0.0, 30.0);
         let by = m::wrapped(&p, at, room.width(), &by, SMALL, m::FAINT, Weight::Regular, false);
@@ -110,7 +110,7 @@ impl Skills {
             let right = pos2(room.right(), y + 7.0);
             let state = m::words(&p, right, Align::Max, &state, SMALL, m::FAINT, Weight::Medium, false);
             let wide = state.left() - room.left() - 8.0;
-            let said = m::fitted(&p, pos2(room.left(), y + 3.0), wide, name, m::ITEM, ink, Weight::Fell);
+            let said = m::fitted(&p, pos2(room.left(), y + 3.0), wide, name, m::ITEM, ink, Weight::Title);
             if self.shown == id {
                 let under = said.bottom();
                 m::line(&p, pos2(said.left(), under), pos2(said.right(), under), 1.0, m::faded(m::BONE, 0.7), false);
@@ -158,7 +158,7 @@ fn next_step(kit: &Kit, branch: &Value) -> (String, bool) {
     (words, false)
 }
 
-/// One trade: its name and rank, one line with a step for every rank, chalk as far as it is
+/// One trade: its name and rank, one line with a step for every rank, light as far as it is
 /// learned, and the next step named. True when it was pressed.
 fn trade(ui: &Ui, kit: &Kit, on: Rect, branch: &Value, here: bool) -> bool {
     let (id, rank) = (text_of(&branch["id"]), num(&branch["rank"]));
@@ -168,21 +168,21 @@ fn trade(ui: &Ui, kit: &Kit, on: Rect, branch: &Value, here: bool) -> bool {
     let entry = kit.entry(ui, place, ui.scope_id().with(("branch", id)), &name, kind);
     let p = ui.painter();
     let ink = if here || entry.hovered() { m::BONE } else { m::DIM };
-    m::words(p, on.min, Align::Min, &name, m::NAME, ink, Weight::Fell, false);
+    m::words(p, on.min, Align::Min, &name, m::NAME, ink, Weight::Title, false);
     let last = rank >= TOP_RANK;
     let words = kit.words.with(if last { "skills.top" } else { "skills.rank" }, &[("n", &rank.to_string())]);
     m::words(p, on.min + vec2(0.0, 34.0), Align::Min, &words, SMALL, m::FAINT, Weight::Regular, false);
     let from = on.min + vec2(170.0, 24.0);
     let long = on.right() - from.x;
-    m::rule(p, from, long, TOP_RANK as usize, 8.0, 0.6, false);
+    m::rule(p, from, long, 0.6, false);
     let tenths = if last { 0.0 } else { num(&branch["tenths"]) / 10.0 };
     let part = ((rank + tenths) / TOP_RANK).clamp(0.0, 1.0) as f32;
-    m::chalk(kit, p, from, from + vec2(long * part, 0.0), m::STROKE, 1.0);
+    m::lit_line(p, from, from + vec2(long * part, 0.0), m::STROKE, 1.0);
     let (next, now) = next_step(kit, branch);
     let at = pos2(from.x, from.y + 12.0);
     let ink = if now { m::BONE } else { m::FAINT };
     let size = if now { m::ITEM - 2.0 } else { SMALL };
-    let weight = if now { Weight::Fell } else { Weight::Regular };
+    let weight = if now { Weight::Title } else { Weight::Regular };
     m::fitted(p, at, long, &next, size, ink, weight);
     entry.clicked()
 }

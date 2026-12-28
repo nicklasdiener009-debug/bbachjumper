@@ -1,5 +1,5 @@
 //! Before the game: a great machine standing still, the name large at the left, a few words under it
-//! with one stroke of chalk beside the chosen one, and next to them the worlds the player knows, a
+//! with one line of light beside the chosen one, and next to them the worlds the player knows, a
 //! new one, or the invitation of a friend.
 
 use crate::fine;
@@ -159,7 +159,7 @@ impl Start {
         }
         let title = pos2(left, screen.top() + 88.0);
         let wide = BESIDE.min(screen.width() * 0.36) - WORDS - 24.0;
-        measured::fitted(&p, title, wide, &kit.say("start.title"), measured::THING, measured::BONE, Weight::Fell);
+        measured::fitted(&p, title, wide, &kit.say("start.title"), measured::THING, measured::BONE, Weight::Title);
         // Those two are reached from the worlds.
         let shown = if matches!(self.page, Page::Manage | Page::Older) { Page::Worlds } else { self.page };
         let mut next = Next::Stay;
@@ -169,7 +169,7 @@ impl Start {
         for (i, (id, page)) in items.iter().enumerate() {
             let words = kit.say(&format!("start.{id}"));
             let long =
-                p.layout_no_wrap(words.clone(), Weight::Fell.font(measured::NAME), Color32::PLACEHOLDER).size().x;
+                p.layout_no_wrap(words.clone(), Weight::Title.font(measured::NAME), Color32::PLACEHOLDER).size().x;
             let place = Rect::from_min_size(pos2(left - 8.0, y - 6.0), vec2(long.max(150.0) + 20.0, 44.0));
             let sense = if on { Sense::click() } else { Sense::hover() };
             let r = ui.interact(place, ui.scope_id().with(*id), sense);
@@ -198,7 +198,7 @@ impl Start {
                 (_, true) => measured::BONE,
                 _ => measured::DIM,
             };
-            measured::words(&p, pos2(left, y), egui::Align::Min, &words, measured::NAME, colour, Weight::Fell, false);
+            measured::words(&p, pos2(left, y), egui::Align::Min, &words, measured::NAME, colour, Weight::Title, false);
             if *id == "play_on" {
                 if let Some(w) = last {
                     let below = pos2(left, y + 30.0);
@@ -211,11 +211,11 @@ impl Start {
         }
         let foot = pos2(left, screen.bottom() - 28.0);
         kit.write(&p, foot, Align2::LEFT_BOTTOM, &kit.version(), SMALL, measured::FAINT, Weight::Regular);
-        // One stroke of chalk, beside what the player looks at.
+        // One line of light, beside what the player looks at.
         if let Some((y, _)) = near_one.or(aim).filter(|_| on) {
             let y = ui.ctx().animate_value_with_time(ui.scope_id().with("stroke"), y, 0.12);
             let x = left - 20.0;
-            measured::chalk(kit, &p, pos2(x, y + 1.0), pos2(x, y + 29.0), 5.0, 1.0);
+            measured::lit_line(&p, pos2(x, y + 1.0), pos2(x, y + 29.0), 5.0, 1.0);
         }
         next
     }
@@ -510,8 +510,7 @@ fn backdrop(ui: &Ui, kit: &Kit, screen: Rect, page: bool) {
 fn head(ui: &Ui, kit: &Kit, room: &mut Rect, words: &str) {
     let on = cut_top(room, 34.0);
     let p = ui.painter();
-    kit.write(p, on.left_center(), Align2::LEFT_CENTER, &kit.say(words), measured::PLACE, HEAD, Weight::Fell);
-    measured::rule(p, pos2(on.left(), on.bottom() + 8.0), on.width(), 1, -4.0, 0.45, false);
+    kit.write(p, on.left_center(), Align2::LEFT_CENTER, &kit.say(words), measured::PLACE, HEAD, Weight::Title);
     room.min.y += 26.0;
 }
 

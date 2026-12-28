@@ -473,10 +473,10 @@ impl Map {
                 &built,
                 crate::measured::ITEM,
                 colour,
-                Weight::Fell,
+                Weight::Title,
                 true,
             );
-            crate::measured::rule(p, at + vec2(-11.0, 11.0), 22.0, 1, 5.0, strength, true);
+            crate::measured::rule(p, at + vec2(-11.0, 11.0), 22.0, strength, true);
             if over.is_some_and(|m| m.distance(at) < 15.0) {
                 let key = if own { "map.clock.own" } else { "map.clock.other" };
                 *tip = Some((kit.words.with(key, &[("n", &*built)]), on));
