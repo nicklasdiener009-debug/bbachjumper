@@ -401,6 +401,7 @@ PIECES = {
     "apprentice_stand": apprentice_stand,
     **importlib.import_module("building").PIECES,
     **importlib.import_module("places").PIECES,
+    **importlib.import_module("signals").PIECES,
     **{name: _defence(name) for name in ("battlement", "snare", "spike_bed")},
     "raising_crane": raising_crane,
     "flood_gate": flood_gate, "log_slide": log_slide, "log_boom": log_boom, "mill_dam": mill_dam,
@@ -424,7 +425,8 @@ PIECES = {
 # level 1, which such a small piece reaches after a few metres, they may move five times that.
 CLOSE = {"bedroll": .0003}
 # How far the surface of a part may move near by, as a share of what auto_far allows.
-FINER = {**importlib.import_module("building").FINER, **importlib.import_module("places").FINER, "banner": .3, "battlement": .08, "snare": .15, "spike_bed": .3}
+FINER = {**importlib.import_module("building").FINER, **importlib.import_module("places").FINER,
+         **importlib.import_module("signals").FINER, "banner": .3, "battlement": .08, "snare": .15, "spike_bed": .3}
 # The content lays the boardwalk along x.
 TURNED = {"boardwalk": pi / 2}
 
