@@ -412,7 +412,7 @@ def lengthened(piece):
         out[name] = {**{key: rows * LONG for key, rows in m.items() if key not in ("at", "index", "uv")},
                      "at": [(x + n, y, z) for n in range(LONG) for x, y, z in m["at"]],
                      "index": [i + n * count for n in range(LONG) for i in m["index"]],
-                     "uv": [uv * LONG for uv in m["uv"][:3]] + [[(0.0, 0.0)] * (count * LONG)] * 4}
+                     "uv": [uv * LONG for uv in m["uv"][:3]] + [[(0.0, 0.0)] * (count * LONG)] * (len(m["uv"]) - 3)}
     return out
 
 
