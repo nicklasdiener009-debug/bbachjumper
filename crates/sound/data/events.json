@@ -74,6 +74,7 @@
     "HandLent": "ratchet",
     "Listened": "salt_ping",
     "VeinFound": "unlock",
+    "SkillGrew": "unlock",
     "Treating": "bandage",
     "Treated": "menu_done",
     "TreatingMate": ["bandage", "menu_done"],

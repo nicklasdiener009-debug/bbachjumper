@@ -7,8 +7,11 @@
     {"name": "Linden", "to": [-640, 410]}
   ],
   "guild": "smiths", "side_guild": "", "works_made": ["long_bellows", "banked_fire"], "works_used": ["long_bellows"],
-  "skills": ["answering_blade", "long_arm", "pocket_bench", "treasure_nose"], "skills_most": 10,
-  "ranks": [[1, 4], [0, 7], [3, 2], [1, 0], [2, 8]],
+  "skills": ["answering_blade", "war_cry", "long_arm", "pocket_bench", "sure_hands", "raise_the_wall", "keen_ear", "trapper",
+    "rally", "treasure_nose", "long_whistle"], "skills_most": 14,
+  "grown": {"answering_blade": 23, "war_cry": 8, "long_arm": 30, "pocket_bench": 17, "sure_hands": 12, "raise_the_wall": 5,
+    "keen_ear": 14, "trapper": 6, "rally": 2, "treasure_nose": 11, "long_whistle": 4, "tracker": 13},
+  "ranks": [[3, 4], [1, 7], [4, 2], [2, 0], [2, 8], [1, 3]],
   "gear": [129, 48, 17, 0, 11],
   "weapons": [
     {"weapon": 1, "parts": 11, "class": 1, "tier": 2, "left": 48, "full": 60, "held": true},

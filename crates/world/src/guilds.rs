@@ -6,11 +6,11 @@ use crate::commands::{Who, HAND_REACH_MM};
 use crate::World;
 use ff_api::{
     Audience, Box3, BuildKind, Calling, EntityId, Event, Guild, GuildAct, PlayerCommand, PlayerId, Refusal, SiteChange,
-    SiteId, Trade, Worked,
+    SiteId, Stack, Trade, Worked,
 };
 use ff_base::{wire_struct, Bad, Pos, Reader, Wire, STEPS_PER_SECOND};
 use ff_building::Shape;
-use ff_content::{Ability, Craft, Gift, Lines, Marks, RecipeId, EXTRA_POINTS};
+use ff_content::{Ability, Amounts, Craft, Gift, Lines, Marks, RecipeId, EXTRA_POINTS};
 use ff_factory::Aid;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -181,8 +181,7 @@ impl World {
 
     /// Whether these hands can make it without a bench: everybody can, or a skill or a master work has taught them.
     pub(crate) fn handy(&self, player: PlayerId, recipe: RecipeId) -> bool {
-        self.skills_of(player).any(|s| s.by_hand.contains(&recipe))
-            || self.gifts(player).any(|g| g.by_hand.contains(&recipe))
+        self.skills_make(player, recipe) || self.gifts(player).any(|g| g.by_hand.contains(&recipe))
     }
 
     /// How fast this player makes that by hand, in percent of the usual speed.
@@ -208,7 +207,7 @@ impl World {
     fn change_calling(&mut self, who: Who, new: Calling, price: &ff_content::Amounts) -> Result<(), Refusal> {
         let taught = |r: RecipeId| {
             self.content.recipe(r).is_some_and(|r| r.by_hand)
-                || self.skills_of(who.id).any(|s| s.by_hand.contains(&r))
+                || self.skills_make(who.id, r)
                 || self.gifts_of(&new).any(|g| g.by_hand.contains(&r))
         };
         if self.players.crafting(who.id).any(|(recipe, _)| !taught(recipe)) {
@@ -216,7 +215,7 @@ impl World {
         }
         let trades = self.folk(who.id).map_or(&[][..], |f| &f.trades);
         let skills = self.learner(who.id).map_or(&[][..], |l| &l.skills);
-        let slots = self.bag_slots(trades, skills, &new);
+        let slots = self.bag_slots(who.id, trades, skills, &new);
         let bag = self.bag_with(who, |bag| {
             bag.take(price)?;
             bag.resize(slots)
@@ -400,7 +399,10 @@ impl World {
     /// Whether somebody could lend this machine a hand: it works, and it is of one of their crafts.
     fn is_theirs_to_drive(&self, player: PlayerId, machine: EntityId) -> bool {
         let Some(id) = self.machine_kind(machine).filter(|_| self.factory.aid(machine).is_some()) else { return false };
+        let farm = self.content.machine(id).is_some_and(|m| m.farm);
         self.crafts(player).any(|c| self.content.guild(c.guild).is_some_and(|g| g.has_machine(id)))
+            || self.able(player, Ability::AnyCraft)
+            || farm && self.able(player, Ability::FarmHand)
     }
 
     /// The nearest machine within reach that this player can lend a hand and that nobody does.
@@ -454,7 +456,7 @@ impl World {
         Ok(())
     }
 
-    fn place_of(&self, entity: EntityId) -> Option<Pos> {
+    pub(crate) fn place_of(&self, entity: EntityId) -> Option<Pos> {
         match self.building.get(entity)?.shape {
             Shape::Block { pos, .. } => Some(pos),
             _ => None,
@@ -475,18 +477,37 @@ impl World {
             return Err(Refusal::NotUnlocked {});
         }
         let price = self.content.refine_cost(id, tier, had, lines, self.knack(who.id).refine_pct);
-        let bag = self.bag_with(who, |bag| bag.take(&price))?;
+        // What the steps taken out were worth comes back in part. Nobody knows in which tier they were put in, so they count
+        // as those of the first: goods of a later age never come out of a machine that was refined with earlier ones.
+        let back = if self.able(who.id, Ability::Salvage) {
+            let pct = self.number_of(who.id, "skill_salvage_pct", 0).min(100);
+            let worth = self.content.refine_cost(id, 0, lines, had, 100);
+            worth
+                .into_iter()
+                .map(|(item, n)| (item, (u64::from(n) * pct / 100) as u32))
+                .filter(|(_, n)| *n > 0)
+                .collect()
+        } else {
+            Amounts::new()
+        };
+        let stacks: Vec<Stack> = back.iter().map(|(item, amount)| Stack { item: *item, amount: *amount }).collect();
+        let bag = self.bag_with(who, |bag| {
+            bag.take(&price)?;
+            bag.add(&self.content, &stacks)
+        })?;
 
         self.set_bag(who, bag);
         self.count(|b| &mut b.spent, &price);
+        self.count(|b| &mut b.refunded, &back);
+        self.got(who, &stacks);
         self.change(site, change);
         Ok(())
     }
 
     /// How many places the bag has with these trades, skills and guilds.
-    pub(crate) fn bag_slots(&self, trades: &[Trade], skills: &[u8], calling: &Calling) -> u16 {
+    pub(crate) fn bag_slots(&self, player: PlayerId, trades: &[Trade], skills: &[u8], calling: &Calling) -> u16 {
         let trades = trades.iter().filter_map(|t| self.content.trade(*t));
-        let skills = skills.iter().filter_map(|n| self.content.skill(*n)).map(|s| &s.knack);
+        let skills = skills.iter().filter_map(|n| Some(self.content.skill(*n)?.knack(|| self.grade(player, *n))));
         let all = trades.chain(skills).chain(self.gifts_of(calling).map(|g| &g.knack));
         let pct = all.fold(100, |all, k| all * k.bag_pct / 100);
         (u32::from(ff_players::BAG_SLOTS) * pct / 100) as u16

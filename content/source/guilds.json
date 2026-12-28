@@ -18,6 +18,7 @@
   {"id": "guild_side_rank", "value": 3, "unit": "count", "min": 1, "max": 5, "note": "Up to this rank the guild at the side counts."},
   {"id": "lend_hand_pct", "value": 25, "unit": "percent", "min": 5, "max": 90, "note": "How much faster a machine works that somebody of its craft lends a hand."},
   {"id": "lend_hand_seconds", "value": 60, "unit": "seconds", "min": 5, "max": 600, "note": "For how long."},
+  {"id": "refine_least_pct", "value": 50, "unit": "percent", "min": 1, "max": 100, "note": "However good the hands, refining takes at least this much of its price."},
   {"id": "lend_hand_rest_s", "value": 90, "unit": "seconds", "min": 0, "max": 3600, "note": "Then the hands rest for so long."},
   {"id": "lend_hand_wide_mm", "value": 8000, "unit": "mm", "min": 1000, "max": 30000, "note": "How near other machines of the craft stand that a wide drive takes along."}
  ]

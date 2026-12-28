@@ -267,6 +267,7 @@ impl World {
                 }
             }
             self.practise_blow(by, who);
+            self.spin_thread(by, who);
             self.gear_hit(by, who, damage_u32);
             self.fights.note(who, &struck, self.step);
             let now = self.tick();
@@ -278,6 +279,7 @@ impl World {
         }
         if died {
             self.happens(by, When::Kill, Some(who), 0);
+            self.struck_down(by, who);
             self.looted(by, who);
             self.events.push((Audience::Place { pos: at }, Event::Fell { who, by }));
             if self.expedition.is_some() {

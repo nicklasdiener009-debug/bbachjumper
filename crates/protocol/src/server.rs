@@ -981,6 +981,9 @@ wire_struct! {
         pub skills: Vec<u8>,
         /// For each branch the rank, and the tenths of the way to the next one. Empty: no practice yet.
         pub ranks: Vec<(u8, u8)>,
+        /// How far skills have grown, also those that were given back: the number of each, rising, and ten times its
+        /// grade with the tenths of the way to the next one.
+        pub grown: Vec<(u8, u8)>,
     }
 }
 
@@ -1344,7 +1347,11 @@ impl ServerMessage {
                     && crate::kinds::rising(news.clocks.iter().map(|c| c.clock))
                     && news.folk.len() <= MOST_WANTED
                     && (news.folk.iter()).all(|f| {
-                        f.trades.len() <= 2 && f.skills.len() <= 250 && f.ranks.len() <= ff_content::BRANCHES.len()
+                        f.trades.len() <= 2
+                            && f.skills.len() <= 250
+                            && f.ranks.len() <= ff_content::BRANCHES.len()
+                            && crate::kinds::rising(f.grown.iter().map(|g| g.0))
+                            && f.grown.iter().all(|g| g.1 <= ff_content::GRADES * 10 + 9)
                     })
                     && crate::kinds::rising(news.folk.iter().map(|f| f.player))
                     && news.guilds.len() <= MOST_WANTED

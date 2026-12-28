@@ -577,6 +577,8 @@ pub struct Game {
     /// The skills of the player, by id, and how many they can have.
     pub skills: Vec<String>,
     pub skills_most: u32,
+    /// How far skills have grown, also those that were given back: ten times the grade, and the tenths to the next.
+    pub grown: BTreeMap<String, u8>,
     /// Those that rest after use, with the seconds left.
     pub rests: BTreeMap<String, u64>,
     /// Of each branch the rank, and the tenths of the way to the next.

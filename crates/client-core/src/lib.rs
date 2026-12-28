@@ -1241,7 +1241,9 @@ impl Client {
             return false;
         };
         let guilds = self.calling().into_iter().flat_map(|c| [c.main, c.side]).flatten();
+        let farm = content.machine(*id).is_some_and(|m| m.farm) && self.view.able(Ability::FarmHand);
         let ours = guilds.filter_map(|g| content.guild(g)).any(|g| g.has_machine(*id));
+        let ours = ours || farm || self.view.able(Ability::AnyCraft);
         ours && self.factory(entity).is_some_and(|(f, _)| f.aid(entity).is_some())
     }
 

@@ -386,7 +386,7 @@ impl World {
 
     pub(crate) fn room_for_trap(&self, who: Who, site: SiteId) -> bool {
         let more = self.able(who.id, ff_content::Ability::MoreTraps);
-        let more = if more { self.number("skill_traps", 0) } else { 0 };
+        let more = if more { self.number_of(who.id, "skill_traps", 0) } else { 0 };
         let traps = self.building.all().filter(|(_, b)| {
             let Shape::Block { ref kind, .. } = b.shape else { return false };
             b.team == who.team && b.site == site && self.is_trap(kind)
@@ -410,8 +410,10 @@ impl World {
         let mut bag = self.players.get(who.id).ok_or(Refusal::NoSuchThing {})?.bag.clone();
         bag.take(&vec![(item, 1)])?;
         let now = self.tick();
-        let hours = &mut self.hours;
-        hours.raids.beat(&hours.rules, now, Beating { player: who.id, trick, on: placed.on })?;
+        let mut rules = self.hours.rules.clone();
+        rules.climb = self.tune(who.id, "raid_climb_seconds", rules.climb);
+        rules.beat = self.tune(who.id, "raid_beat_tool_seconds", rules.beat);
+        self.hours.raids.beat(&rules, now, Beating { player: who.id, trick, on: placed.on })?;
         self.set_bag(who, bag);
         self.count(|b| &mut b.used, &[(item, 1)]);
         Ok(())
@@ -495,7 +497,7 @@ impl World {
         let now = self.tick();
         let mut rules = self.hours.rules.clone();
         if self.able(who.id, ff_content::Ability::Homing) {
-            rules.homing = rules.homing * self.number("skill_homing_pct", 100).clamp(1, 100) / 100;
+            rules.homing = rules.homing * self.number_of(who.id, "skill_homing_pct", 100).clamp(1, 100) / 100;
         }
         self.hours.raids.go_home(&rules, now, who.id)?;
         let ticks = rules.homing.min(u32::MAX.into()) as u32;
