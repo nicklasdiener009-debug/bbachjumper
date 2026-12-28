@@ -157,7 +157,7 @@ def table(rows):
     return "\n".join(text)
 
 
-def parts(log, least=0.05):
+def parts(log, least=0.15):
     """What the engine wrote about each part of a picture, from the longest: ProfileGPU's table, in which every part
     has its own time and that of all inside it. First its own, so that they add up; then the long ones with all inside them."""
     text, title, took, whole, tree = [], None, {}, 0.0, []

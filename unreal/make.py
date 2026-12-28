@@ -549,7 +549,7 @@ def costs():
     text += f"\n{'; '.join(card)}\nbefore: {before}\nafter: {condition()}\n"
     (target / "costs.txt").write_text(text, "utf-8")
     if log.exists():
-        (target / "parts.txt").write_text(part.parts(log.read_text("utf-8-sig", "replace")), "utf-8")
+        (target / "parts.txt").write_text(part.parts(log.read_text("utf-8-sig", "replace"), 0.05), "utf-8")
     print(text)
     for file in ("costs.csv", "settings.txt"):
         if (shots / file).exists():
