@@ -117,8 +117,8 @@ def server_programs(root=ROOT):
 
 # The server's tests take longest and mostly wait for a clock, so GitHub divides them over four machines. These
 # are the long ones of the second, third and fourth; the first runs every program that is not named here, a new one too.
-SERVER_PARTS = (("old_saves", "raid_hour", "yards", "cheats"),
-                ("killed", "farms", "power_grid", "late_machines"),
+SERVER_PARTS = (("old_saves", "cheats"),
+                ("killed", "farms", "power_grid", "late_machines", "raid_hour", "yards"),
                 ("other_worlds", "expedition", "grass_fire", "flocks"))
 
 
