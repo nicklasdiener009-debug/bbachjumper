@@ -69,6 +69,9 @@
     "ClockChanged": "stage_reached",
     "StageReached": "stage_reached",
     "GuildChosen": "unlock",
+    "SideChosen": "unlock",
+    "WorkMade": "unlock",
+    "HandLent": "ratchet",
     "Treating": "bandage",
     "Treated": "menu_done",
     "TreatingMate": ["bandage", "menu_done"],
@@ -232,6 +235,8 @@
     "Treat": {"silent": "heard as Event.Treating"},
     "TreatMate": {"silent": "heard as Event.TreatingMate"},
     "ChooseGuild": {"silent": "heard as Event.GuildChosen"},
+    "Guild": {"silent": "heard as Event.SideChosen, WorkMade and HandLent"},
+    "Refine": {"silent": "heard as SiteChange.Refine"},
     "Draw": "sword_draw",
     "Sheathe": "sword_sheathe",
     "Equip": "gear_on",
@@ -306,7 +311,9 @@
     "Split": "upgrade",
     "Aid": {"silent": "the machine only runs at another pace"},
     "Flow": {"silent": "the wheel only turns at another pace"},
-    "Craft": {"silent": "comes with the building or tuning, which is heard"}
+    "Craft": {"silent": "comes with the building or tuning, which is heard"},
+    "Learnt": {"silent": "heard as Event.WorkMade"},
+    "Refine": "upgrade"
   },
   "Refusal": {
     "NoSuchThing": "menu_no",

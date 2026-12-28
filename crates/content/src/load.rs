@@ -5,6 +5,7 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+mod crafts;
 mod works;
 
 const TICKS_PER_MINUTE: u32 = 1200;
@@ -487,7 +488,7 @@ fn entries(files: &BTreeMap<String, Vec<u8>>, kind: &str) -> Result<Vec<(String,
     Ok(all.into_iter().collect())
 }
 
-const KINDS: [&str; 25] = [
+const KINDS: [&str; 26] = [
     "items",
     "recipes",
     "machines",
@@ -507,6 +508,7 @@ const KINDS: [&str; 25] = [
     "skills",
     "treatments",
     "guilds",
+    "refining",
     "calls",
     "traits",
     "patterns",
@@ -1350,41 +1352,8 @@ impl Content {
         }
         treatments.sort_by_key(|t| t.item);
 
-        let mut guilds = Vec::new();
-        for (id, mut e) in each("guilds") {
-            let Some(guild) = Guild::from_id(&id) else { return e.wrong("is not a guild") };
-            let pct = |v: Option<u32>| v.unwrap_or(100);
-            let (machines, hand) = (e.or("machines")?, e.or("hand")?);
-            let machines = n.all(&e.at, "machines", machines, MachineId)?;
-            let hand = n.all(&e.at, "items", hand, ItemId)?;
-            let rules = GuildRules {
-                guild,
-                machines,
-                speed_pct: pct(e.maybe("speed_pct")?),
-                force_pct: pct(e.maybe("force_pct")?),
-                free_run_every: e.or("free_run_every")?,
-                extra_run_every: e.or("extra_run_every")?,
-                carry_pct: pct(e.maybe("carry_pct")?),
-                belt_gap_pct: pct(e.maybe("belt_gap_pct")?),
-                hand,
-                hand_speed_pct: pct(e.maybe("hand_speed_pct")?),
-                change_cost: price(&mut e, "change_cost")?,
-            };
-            // Only ever a gain.
-            let gains = [rules.speed_pct, rules.force_pct, rules.carry_pct, rules.hand_speed_pct];
-            let every = [rules.free_run_every, rules.extra_run_every];
-            if gains.iter().any(|p| !(100..=200).contains(p))
-                || !(50..=100).contains(&rules.belt_gap_pct)
-                || every.contains(&1)
-                || rules.change_cost.is_empty()
-            {
-                return e.wrong("a guild only gains, by at most double, and costs something to change to");
-            }
-            e.skip(&["name", "description"]);
-            e.done()?;
-            guilds.push(rules);
-        }
-        guilds.sort_by_key(|g| g.guild);
+        let guilds = crafts::guilds(n, each("guilds"), &machines, &price)?;
+        let refining = crafts::refining(n, each("refining"), &price)?;
 
         let gear = ["traits", "patterns", "components", "reactions", "habits"].map(&mut each);
         let gear = works::read(n, gear)?;
@@ -1428,6 +1397,7 @@ impl Content {
             skills,
             treatments,
             guilds,
+            refining,
             gear,
             titles,
             balance,
@@ -1466,7 +1436,8 @@ mod tests {
         let hearth = c.find_machine("hearth").unwrap();
         assert!(c.guild(Guild::Smiths {}).unwrap().has_machine(hearth));
         let carters = c.guild(Guild::Carters {}).unwrap();
-        assert_eq!((carters.belt_gap(20), carters.belt_gap(2), carters.room(40)), (16, 2, 50));
+        let none = Marks::default();
+        assert_eq!((carters.belt_gap(none, 20), carters.belt_gap(none, 2), carters.room(none, 40)), (16, 2, 50));
     }
 
     #[test]

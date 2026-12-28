@@ -113,7 +113,7 @@ fn mood(what: &str) -> Mood {
         "unlocked" | "stage" | "finished" | "foal" | "raid_on" | "raiding" | "part_back" | "wall_stands"
         | "trip_home" | "find_foretold" | "find_fell" | "find_ours" | "call_foretold" | "call_began" | "call_ours"
         | "vein_glows" | "vein_cracked" | "vein_heart" | "flood_full" | "flood_done" | "logs_landed" | "skill"
-        | "breach" | "floor_hollow" | "guard_rises" | "sign_back" | "spider_here" | "spider_learned"
+        | "work_made" | "breach" | "floor_hollow" | "guard_rises" | "sign_back" | "spider_here" | "spider_learned"
         | "contest_ours" | "dam_opened" | "dam_breached" | "apprentice_learned" | "treat_mate_done"
         | "treated_by_done" | "flock_follows" | "horse_tamed" => Mood::Good,
         _ if what.starts_with("ranked_") => Mood::Good,
@@ -137,12 +137,13 @@ impl News {
             // Whoever isn't known is of another team.
             news["name"] = json!(self.names.remove(&player)?);
         }
-        if what == "skill" && !yes(&news["me"]) {
+        if matches!(what, "skill" | "work_made") && !yes(&news["me"]) {
             // What strangers can do is not announced.
             news["name"] = json!(self.names.get(&player)?);
         }
-        let about = ["item", "unlock", "stage", "skill", "name", "find", "call"].map(|k| text_of(&news[k])).concat()
-            + text_of(&news["by"]);
+        let about =
+            ["item", "unlock", "stage", "skill", "work", "name", "find", "call"].map(|k| text_of(&news[k])).concat()
+                + text_of(&news["by"]);
         // Each alarm that rings is told, so that one can see which way they go.
         let about = if what == "alarm_by" { format!("{about}{}", news["at"]["entity"]) } else { about };
         // Goods made or taken one after another are one line that counts, and so are the voices for a raid.
@@ -162,6 +163,15 @@ impl News {
             let gets = list(&news["gets"]).iter().map(pair).collect();
             let name = w.name("unlock", text_of(&news["unlock"]));
             self.moment = Some(Moment { title: "news.moment.unlocked", name, gets, at: now });
+        }
+        let work = text_of(&news["work"]).to_owned();
+        if what == "work_made" {
+            // It looks like the thing that stands for it.
+            news["item"] = json!(w.text("work", &work, "like"));
+            if yes(&news["me"]) {
+                let gets = vec![("item".to_owned(), text_of(&news["item"]).to_owned())];
+                self.moment = Some(Moment { title: "news.moment.work", name: w.name("work", &work), gets, at: now });
+            }
         }
         let item = text_of(&news["item"]).to_owned();
         let line = Line { words: said(w, what, &news, n), mood: mood(what), item, same, n, at: now };
@@ -272,6 +282,11 @@ fn said(w: &Words, what: &str, news: &Value, n: f64) -> String {
     }
     if name.is_empty() && !text_of(&news["at"]["id"]).is_empty() {
         name = w.name(text_of(&news["at"]["kind"]), text_of(&news["at"]["id"]));
+    }
+    if what == "work_made" {
+        name = text_of(&news["name"]).to_owned();
+        let key = if name.is_empty() { "news.work_made" } else { "news.work_made_by" };
+        return w.with(key, &[("name", &name), ("work", &w.name("work", text_of(&news["work"])))]);
     }
     let hour = format!("{:02}:00", num(&news["hour"]) as u64);
     if what == "skill" {

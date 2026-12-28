@@ -1,7 +1,7 @@
 //! One machine: what it does now, what goes in and comes out, its recipe, speed, parts and
 //! tier. Extractors and engines use the same window without the parts they don't have.
 
-use super::{gate, glance};
+use super::{gate, glance, refine};
 use crate::fine::{self, NAME};
 use crate::kit::*;
 use crate::look::*;
@@ -36,8 +36,20 @@ pub struct Machine {
     /// The side of a station that was chosen. None: by hand, unless the machine has work of its own.
     hand: Option<bool>,
     crafting: super::craft::Crafting,
-    /// The tier is shown where the recipes are else.
-    tier: bool,
+    /// What is shown at the left.
+    side: Side,
+    star: refine::Star,
+    /// What it would make with one step more, while the pointer is on the button for that.
+    then: Option<Value>,
+}
+
+/// What stands at the left of a machine: what it can make, its tier with all that belongs to that, or how it is refined.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Side {
+    #[default]
+    Recipes,
+    Tier,
+    Refine,
 }
 
 /// The colour of a state; the words are in machine.json.
@@ -127,27 +139,47 @@ impl Machine {
         let mut at = w.top.min;
         if !hand.is_empty() {
             for (n, name) in names.iter().enumerate() {
-                let r = m::word_button(ui, kit, at, name, m::ITEM, n == 1 && !self.tier, true);
+                let r = m::word_button(ui, kit, at, name, m::ITEM, n == 1 && self.side == Side::Recipes, true);
                 if r.clicked() {
-                    (self.hand, self.tier, self.picking) = (Some(n == 0), false, None);
+                    (self.hand, self.side, self.picking) = (Some(n == 0), Side::Recipes, None);
                 }
                 at.x = r.rect.right() + 20.0;
             }
         }
         let choices = !list(&a["choices"]).is_empty();
-        // A stolen key part is what matters now.
-        let tier = self.tier || !choices || yes(&a["key_part_gone"]);
-        if choices && !yes(&a["key_part_gone"]) {
-            let r = m::word_button(ui, kit, at, &kit.say("machine.tier_heading"), m::ITEM, tier, true);
-            if r.clicked() {
-                (self.tier, self.picking) = (!self.tier, None);
+        let refines = a["refine"].is_object();
+        let side = match self.side {
+            // A stolen key part is what matters now.
+            _ if yes(&a["key_part_gone"]) => Side::Tier,
+            Side::Refine if !refines => Side::Recipes,
+            s => s,
+        };
+        let side = if side == Side::Recipes && !choices { Side::Tier } else { side };
+        if !yes(&a["key_part_gone"]) && (choices || refines) {
+            for (to, key) in [(Side::Tier, "machine.tier_heading"), (Side::Refine, "refine.title")] {
+                if to == Side::Refine && !refines {
+                    continue;
+                }
+                let r = m::word_button(ui, kit, at, &kit.say(key), m::ITEM, side == to, true);
+                if r.clicked() {
+                    // Pressed again it goes back to the recipes.
+                    self.side = if side == to { Side::Recipes } else { to };
+                    self.picking = None;
+                }
+                at.x = r.rect.right() + 20.0;
             }
         }
         let left = w.room;
+        self.then = None;
         next = first(
             match self.picking.clone() {
                 Some(slot) => self.picker(ui, kit, &a, &slot, left),
-                None if tier => self.about_it(ui, kit, &a, left),
+                None if side == Side::Tier => self.about_it(ui, kit, &a, left),
+                None if side == Side::Refine => {
+                    let asked = self.star.show(ui, kit, id, &a["refine"], left);
+                    self.then = asked.then.filter(|t| !t.is_null());
+                    asked.wish.map_or(Next::Stay, |wish| self.wish(wish))
+                }
                 None => self.recipes(ui, kit, &a, left),
             },
             next,
@@ -249,6 +281,19 @@ impl Machine {
         if m::word_button(ui, kit, at, &words, m::ITEM, key != "machine.switch_off", true).clicked() {
             return self.wish(wish);
         }
+        // Whoever is of its craft can help it along for a while.
+        if yes(&a["may_drive"]) {
+            let rests = num(&a["hands_rest"]);
+            let words = match rests > 0.0 {
+                true => kit.words.with("machine.hands_rest", &[("n", &kit.words.number(rests, 0))]),
+                false => kit.say("machine.lend_hand"),
+            };
+            let long = p.layout_no_wrap(words.clone(), Weight::Title.font(m::ITEM), m::BONE).size().x;
+            let at = pos2(place.right() - long, place.top() + 41.0);
+            if m::word_button(ui, kit, at, &words, m::ITEM, false, rests <= 0.0).clicked() {
+                return self.wish(json!({"do": "lend_hand"}));
+            }
+        }
         Next::Stay
     }
 
@@ -349,13 +394,19 @@ impl Machine {
         self.lever.and_then(|i| list(&a["speeds"]).get(i)).unwrap_or(&a["now"])
     }
 
+    /// The same, or while the pointer is on the button for one step more what it would be with that.
+    fn shown(&self, a: &Value) -> Value {
+        self.then.clone().unwrap_or_else(|| self.amounts(a).clone())
+    }
+
     /// What it makes, put together from its own pieces as far as the run is, and under it what goes in and comes out.
     fn run(&self, ui: &mut Ui, kit: &Kit, a: &Value, on: Rect) -> Next {
         let p = ui.painter().clone();
         let kind = text_of(&a["kind"]);
         let work = text_of(&a["work"]);
-        let now = self.amounts(a);
+        let now = self.shown(a);
         let (inputs, outputs) = (list(&now["inputs"]), list(&now["outputs"]));
+        let ink = if self.then.is_some() { m::LIT } else { m::BONE };
         let working = a["state"] == "working" || text_of(&a["state"]).is_empty();
         let x = on.center().x;
         let side = (on.width() * 0.6).min(on.height() * 0.4);
@@ -409,7 +460,7 @@ impl Machine {
                 let stuck = a["about"] == item && a["state"] == if goes_in { "waiting" } else { "blocked" };
                 let held = list(&a["holds"]).iter().filter(|s| s["item"] == item).map(|s| num(&s["amount"])).sum();
                 next = first(self.goods(ui, kit, slot, item, held, goes_in, stuck), next);
-                let colour = if stuck { BAD } else { m::BONE };
+                let colour = if stuck { BAD } else { ink };
                 let words = pos2(slot.right() + 8.0, y - m::ITEM * 0.62);
                 m::words(&p, words, Align::Min, &rate(amount), m::ITEM, colour, Weight::Title, true);
                 at += wide(amount) + gap;
@@ -873,6 +924,7 @@ impl Machine {
                 ui.add_space(14.0);
             }
             next = self.tier(ui, kit, a);
+            refine::craft(ui, kit, a);
             if !a["noise"].is_null() {
                 ui.add_space(14.0);
                 next = first(self.noise(ui, kit, &a["noise"]), next.clone());

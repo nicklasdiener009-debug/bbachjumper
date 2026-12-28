@@ -207,6 +207,10 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::Ranked { branch, rank } => {
             json!({"what": format!("ranked_{}", ff_content::BRANCHES.get(usize::from(*branch))?), "n": rank})
         }
+        Event::WorkMade { player, guild, rank, pick, new: true } => {
+            let work = &content.guild(*guild)?.work(*rank, *pick)?.id;
+            json!({"what": "work_made", "work": work, "player": player.0, "me": Some(*player) == client.player()})
+        }
         Event::SkillUsed { by, skill, .. } => {
             let id = &content.skill(*skill)?.id;
             json!({"what": "skill", "skill": id, "player": by.0, "me": Some(*by) == client.player()})

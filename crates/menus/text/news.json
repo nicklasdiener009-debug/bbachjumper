@@ -1,5 +1,8 @@
 {
 	"news.moment.unlocked": "Unlocked",
+	"news.moment.work": "Your master work",
+	"news.work_made": "Made: {work}",
+	"news.work_made_by": "{name} made {work}",
 	"news.moment.stage": "A new stage of your settlement",
 	"news.moment.see": "Press {key} to see your path",
 	"news.joined": "{name} joined",

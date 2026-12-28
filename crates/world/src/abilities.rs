@@ -24,21 +24,28 @@ impl World {
         self.skills_of(player).find(|s| s.ability == Some(ability)).map(|s| s.number)
     }
 
+    /// By a skill or by a guild. What a guild gives never needs a key.
     pub fn able(&self, player: PlayerId, ability: Ability) -> bool {
-        self.skill_for(player, ability).is_some()
+        self.skill_for(player, ability).is_some() || self.gifts(player).any(|g| g.ability == Some(ability))
     }
 
     /// The same, but not while it rests.
     pub(crate) fn ready(&self, player: PlayerId, ability: Ability) -> bool {
         let rests = |n: u8| self.learner(player).and_then(|l| l.rests.get(&n)).is_some_and(|until| *until > self.step);
-        self.skill_for(player, ability).is_some_and(|n| !rests(n))
+        match self.skill_for(player, ability) {
+            Some(n) => !rests(n),
+            None => self.able(player, ability) && !self.guild_rests(player, ability),
+        }
     }
 
-    /// Begins its rest, of so many seconds as this balance number says.
+    /// Begins its rest, of so many seconds as this balance number says. Gives the skill, if it is one.
     fn rest(&mut self, player: PlayerId, ability: Ability, kind: &str) -> Option<(u8, u16)> {
         let seconds = self.number(kind, 60).min(3600);
-        let skill = self.skill_for(player, ability)?;
         let step = self.step;
+        let Some(skill) = self.skill_for(player, ability) else {
+            self.guild_rest(player, ability, step + seconds * STEPS_PER_SECOND);
+            return None;
+        };
         let learner = self.learners.get_mut(&player)?;
         learner.rests.retain(|_, until| *until > step);
         learner.rests.insert(skill, step + seconds * STEPS_PER_SECOND);
@@ -62,7 +69,8 @@ impl World {
         near.map(|(id, _)| id).collect()
     }
 
-    /// The one key for all skills that need a word. Which one follows from what the player is doing.
+    /// The one key for all skills that need a word, and for the hand that is lent to a machine. Which one follows from what
+    /// the player is doing.
     pub(crate) fn use_skill(&mut self, who: Who) -> Result<(), Refusal> {
         use Ability::{Cry, HoldWalls, Hurl, RaiseWall, Scan};
         let armed = self.fights.is_armed(who.id);
@@ -79,6 +87,13 @@ impl World {
         };
         let mut no = Refusal::NotPossibleHere {};
         for ability in choice {
+            // beside a machine of the own craft nobody looks around for old ones
+            if let Some(machine) = Some(ability).filter(|a| *a == Scan).and_then(|_| self.machine_at_hand(who)) {
+                match self.lend_hand(who, machine) {
+                    Ok(()) => return Ok(()),
+                    Err(why) => no = why,
+                }
+            }
             if !self.able(who.id, ability) {
                 continue;
             }

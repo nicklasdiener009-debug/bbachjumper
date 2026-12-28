@@ -443,7 +443,33 @@ fn each_of_two_players_has_a_guild_and_both_see_it() {
     let command = g.stage.players[1].placing("hearth", start.x - 7000, start.z);
     let hearth = g.stage.build(1, command);
     g.run(60);
-    assert_eq!(g.ask(0, json!({"ask": "machine", "entity": hearth.0}))["craft"], "smiths");
+    let see = |g: &mut Game, who| g.ask(who, json!({"ask": "machine", "entity": hearth.0}));
+    assert_eq!(see(&mut g, 0)["craft"], "smiths");
+
+    // The smith makes a master work, and it goes on in every furnace of theirs.
+    g.stage.conjure(1, &["plank", "iron_strap", "woven_belting"]);
+    g.open(1, Screen::Guild);
+    g.click(1, "Long Bellows");
+    g.click(1, "Make");
+    g.until("the master work", |g| see(g, 0)["craft_works"][0]["id"] == "long_bellows");
+    let page = g.ask(1, json!({"ask": "guild"}));
+    assert_eq!(page["guilds"][0]["rank"], 1, "{}", page["guilds"][0]);
+
+    // Anybody of the team refines it, and only a smith can lend it a hand.
+    g.stage.conjure(0, &["gear_shaft", "iron_axle"]);
+    g.open(0, Screen::Machine(u64::from(hearth.0)));
+    for words in ["By itself", "Refine", "Haste"] {
+        g.click(0, words);
+        g.run(2);
+    }
+    let steps = |g: &mut Game| see(g, 1)["refine"]["lines"][0]["steps"].clone();
+    assert_eq!(steps(&mut g), 0);
+    assert_eq!(g.send(0, json!({"do": "refine", "entity": hearth.0, "line": "haste"})), json!({"ok": true}));
+    g.until("the step", |g| steps(g) == 1);
+    assert_eq!((&see(&mut g, 0)["may_drive"], &see(&mut g, 1)["may_drive"]), (&json!(false), &json!(true)));
+    assert_eq!(g.send(1, json!({"do": "lend_hand", "entity": hearth.0})), json!({"ok": true}));
+    g.until("the hand", |g| see(g, 0)["aid_speed"].as_f64().is_some_and(|n| n > 0.0));
+    assert!(see(&mut g, 1)["hands_rest"].as_f64().is_some_and(|n| n > 0.0), "the hands rest after that");
 }
 
 #[test]

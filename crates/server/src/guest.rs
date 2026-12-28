@@ -6,8 +6,8 @@ use crate::fights;
 use crate::game::{Game, KEPT_ANSWERS};
 use ff_animals::Gait;
 use ff_api::{
-    ApprenticeDoes, BuildKind, EntityId, Event, Ground, PlayerCommand, PlayerId, SignedOn, SiteChange, SiteId, Stack,
-    TeamId,
+    ApprenticeDoes, BuildKind, EntityId, Event, Ground, GuildAct, PlayerCommand, PlayerId, SignedOn, SiteChange,
+    SiteId, Stack, TeamId,
 };
 use ff_base::{Pos, Section, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_building::{Built, Kind as BuiltKind};
@@ -560,8 +560,9 @@ fn team_news(game: &Game, team: TeamId) -> TeamNews {
             .players()
             .all()
             .filter(|(_, p)| p.team == team)
-            .filter_map(|(id, _)| Some((id, world.guild_of(id)?)))
+            .filter_map(|(id, _)| Some((id, world.calling(id)?.clone())))
             .collect(),
+        members: world.players().all().filter(|(_, p)| p.team == team).count().min(255) as u8,
         village: village_news(world.village_view(team)),
     }
 }
@@ -772,7 +773,10 @@ impl Guest {
             PlayerCommand::CallHorse {}
             | PlayerCommand::Release { .. }
             | PlayerCommand::Sluice { .. }
-            | PlayerCommand::SteerSpider { .. } => CALL_COUNTS_AS,
+            | PlayerCommand::SteerSpider { .. }
+            // And what goes over every machine of the team.
+            | PlayerCommand::ChooseGuild { .. }
+            | PlayerCommand::Guild { act: GuildAct::Side { .. } | GuildAct::Work { .. } } => CALL_COUNTS_AS,
             // Each thing counts. More than the allowance ever holds could never be done.
             PlayerCommand::RemoveMany { entities } => (entities.iter().count() as u64).min(MOST_AT_ONCE),
             _ => 1,

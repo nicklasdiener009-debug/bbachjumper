@@ -180,6 +180,7 @@ impl World {
         let can = |r| {
             content.recipe(r).is_some_and(|r| r.by_hand)
                 || skills.iter().filter_map(|n| content.skill(*n)).any(|s| s.by_hand.contains(&r))
+                || self.gifts(who.id).any(|g| g.by_hand.contains(&r))
         };
         if self.players.crafting(who.id).any(|(recipe, _)| !can(recipe)) {
             return Err(Refusal::Busy {});

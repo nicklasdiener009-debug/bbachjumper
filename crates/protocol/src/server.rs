@@ -7,7 +7,7 @@ use crate::{
     MOST_POINTS,
 };
 use ff_api::{
-    ApprenticeDoes, Barter, BuildKind, EntityId, Event, GearCode, Guild, Piece, PlayerId, PortRef, QuarterTurn,
+    ApprenticeDoes, Barter, BuildKind, Calling, EntityId, Event, GearCode, Piece, PlayerId, PortRef, QuarterTurn,
     Refusal, RouteStop, SignedOn, SiteChange, SiteId, Stack, TeamId, Trade,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, StateHash, Wire};
@@ -877,8 +877,10 @@ wire_struct! {
         pub great_shares: Vec<TeamShare>,
         /// Who of the team has trades or has eaten, by player in rising order.
         pub folk: Vec<FolkNews>,
-        /// Who of the team has joined which guild, by player in rising order.
-        pub guilds: Vec<(PlayerId, Guild)>,
+        /// The guilds of everybody in the team who has joined one and their master works, by player in rising order.
+        pub guilds: Vec<(PlayerId, Calling)>,
+        /// How many belong to the team, whether they are here or not.
+        pub members: u8,
         /// What the villages make for the team.
         pub village: VillageNews,
     }
@@ -1328,6 +1330,7 @@ impl ServerMessage {
                     && crate::kinds::rising(news.folk.iter().map(|f| f.player))
                     && news.guilds.len() <= MOST_WANTED
                     && crate::kinds::rising(news.guilds.iter().map(|g| g.0))
+                    && news.guilds.iter().all(|g| g.1.is_possible())
             }
             Self::Bye { reason, .. } => reason.len() <= LONGEST_REASON,
             Self::Abroad { address, ticket } => address.len() <= crate::LONGEST_ADDRESS && ticket.len() <= 128,

@@ -743,6 +743,9 @@ impl Online {
                         ff_api::Event::SkillUsed { by, skill, pos, rest } if view.player == Some(by) => {
                             view.skill_used(skill, pos, rest);
                         }
+                        ff_api::Event::HandLent { by, seconds, .. } if view.player == Some(by) => {
+                            view.hand_lent(seconds);
+                        }
                         _ => {}
                     }
                 }
