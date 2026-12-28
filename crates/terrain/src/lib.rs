@@ -367,8 +367,8 @@ impl Map {
     /// Where new players of a team appear, on the ground. Teams beyond the last start
     /// share them in turn.
     pub fn start(&self, team: TeamId) -> Pos {
-        // ONLY TO LOOK AT IT, never for main: the first team begins below a chute of the Iron Hills.
-        if team.0 == 0 && self.inside(8_000, 2_490_000) {
+        // ONLY TO LOOK AT IT, never for main: everybody begins below a chute of the Iron Hills.
+        if self.inside(8_000, 2_490_000) {
             return self.pack.land.on_ground(8_000, 2_490_000);
         }
         let starts = &self.pack.starts;
