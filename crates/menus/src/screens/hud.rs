@@ -497,9 +497,11 @@ impl Hud {
         let w = &kit.words;
         let left = w.number(num(&s["left_min"]), 0);
         let title = w.with("hud.season", &[("season", &w.say(&format!("season.{id}"))), ("n", &left)]);
-        let pct = |key: &str| format!("{} %", w.number(num(&s[key]), 0));
+        // Only what the season changes.
+        let changed = |key: &&str| (num(&s[*key]) - 100.0).abs() >= 0.5;
+        let one = |key| w.with(&format!("hud.season.{key}"), &[("n", &w.number(num(&s[key]), 0))]);
         let yields =
-            w.with("hud.season.yields", &[("field", &pct("field")), ("water", &pct("water")), ("wind", &pct("wind"))]);
+            ["field", "water", "wind"].iter().filter(|k| changed(k)).map(|k| one(*k)).collect::<Vec<_>>().join(", ");
         let (middle, top) = (screen.center().x, screen.top() + 66.0);
         m::pool(kit, p, pos2(middle, top + 22.0), vec2(280.0, 60.0), 0.65);
         m::words(p, pos2(middle, top), Align::Center, &title, m::ITEM, BONE, Weight::Title, true);

@@ -104,5 +104,10 @@
   {"mistake": "a reaction that needs nothing", "file": "reactions/all.json", "at": [0, "needs"], "to": {}, "names": "frost_edge"},
   {"mistake": "a set that changes one piece", "file": "reactions/all.json", "at": [0, "scope"], "to": "worn", "names": "frost_edge"},
   {"mistake": "a habit that nobody has", "file": "habits/all.json", "at": [0, "id"], "to": "snoring", "names": "snoring"},
-  {"mistake": "a habit that begins at nothing", "file": "habits/all.json", "at": [0, "levels", 0, "at"], "to": 0, "names": "cutting"}
+  {"mistake": "a habit that begins at nothing", "file": "habits/all.json", "at": [0, "levels", 0, "at"], "to": 0, "names": "cutting"},
+  {"mistake": "a tool head for two tools", "file": "tool_parts/basics.json", "at": [0, "tools"], "to": ["axe", "pick"], "names": "cleaving"},
+  {"mistake": "two tool parts with one number", "file": "tool_parts/basics.json", "at": [6, "number"], "to": 0, "names": "ba"},
+  {"mistake": "a metal that says how much of it", "file": "tool_parts/basics.json", "at": [3, "amount"], "to": 2, "names": "metal_iron"},
+  {"mistake": "a tool head with a trick that nobody knows", "file": "tool_parts/basics.json", "at": [1, "trick", "does"], "to": "sings", "names": "trick"},
+  {"mistake": "a tool head that finds something every time", "file": "tool_parts/basics.json", "at": [2, "trick", "every"], "to": 1, "names": "sifting"}
 ]

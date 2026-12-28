@@ -17,6 +17,8 @@ struct One {
     held: Option<ItemId>,
     /// The tool that they used last.
     tool: Option<ItemId>,
+    /// The tag of the own tool that was in their hand last.
+    own: Option<u16>,
     /// The same whole movement once more: it begins anew.
     again: bool,
     /// They gather, and something must come into the bag up to this step, once a second. If
@@ -65,6 +67,7 @@ impl Doings {
             act: None,
             held: None,
             tool: None,
+            own: None,
             again: false,
             gathers: None,
             crafts: None,
@@ -219,6 +222,12 @@ impl Doings {
                 let ticks = |q: &Queue| world.content().recipe(q.0).map_or(0, |r| r.ticks.into());
                 one.crafts = queue.map(|q| (q, tick + ticks(&q)));
             }
+            // whatever own tool comes into the hand waits there from now on
+            let own = world.held_tool(player);
+            if own.map(|p| p.works.tag) != one.own {
+                one.own = own.map(|p| p.works.tag);
+                one.tool = own.map(|p| p.item).or(one.tool);
+            }
             let outfit = outfit(world, player);
             let mut in_hand = outfit.in_hand;
             let (doing, at) = if !body.here {
@@ -240,7 +249,7 @@ impl Doings {
             } else if outfit.carries {
                 (Doing::Carrying {}, None)
             } else if world.listens(player).is_some() {
-                in_hand = world.rod(player).map(|(.., item)| item);
+                in_hand = world.rod(player).map(|r| r.item);
                 (Doing::Listening {}, None)
             } else if one.gathers.is_some() {
                 in_hand = world.tool_used(player);

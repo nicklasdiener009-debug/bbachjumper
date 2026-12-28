@@ -601,6 +601,8 @@ pub struct Game {
     /// What there is of every good that gear is put on from.
     pub armory: Vec<Armed>,
     pub weapons: Vec<OwnWeapon>,
+    /// Their tools that are put together from parts.
+    pub tools: Vec<crate::OwnTool>,
     /// The goods that weapons are put together from, with what is in the bag: in the order of
     /// `ff_combat::part_goods`. None: this one takes nothing.
     pub weapon_goods: Vec<Vec<Option<Stack>>>,

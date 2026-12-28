@@ -25,7 +25,8 @@ use ff_api::{Audience, Event, GearAct, GearSign, PlayerId, Refusal, TeamId};
 use ff_base::{wire_struct, STEPS_PER_SECOND};
 use ff_combat::{armour_item, base_names, fine_item, make_of, plies_of, Gear, Tuned};
 use ff_content::{
-    Ability, Content, Does, ItemId, Season, Sprung, Stat, Sum, When, While, Worn, PLACES, STAT_COUNT, WHILES,
+    Ability, Content, Does, ItemId, Season, Sprung, Stat, Sum, When, While, Worn, CHOSEN_TOOLS, PLACES, STAT_COUNT,
+    WHILES,
 };
 use std::collections::BTreeMap;
 
@@ -39,7 +40,8 @@ wire_struct! {
     #[derive(Default)]
     pub struct Kit {
         /// Which piece is on in each place, by its tag. For the first four places only a preference among pieces that
-        /// are alike: what is worn there says the code of gear.
+        /// are alike: what is worn there says the code of gear. From [`CHOSEN_TOOLS`] on: the tool of each kind that
+        /// they have chosen, which comes into the hand by itself.
         pub on: BTreeMap<u8, u16>,
         /// The bits of `WHILES` that were so at the last look.
         pub now: u32,
@@ -130,7 +132,10 @@ impl Fights {
                 && kit.under.iter().all(|u| u.until <= longest && Does::from_number(u.does).is_some())
                 && kit.on.iter().all(|(place, tag)| {
                     let piece = self.tagged(*id, *tag).map(|n| &self.pieces[id][n]);
-                    piece.is_some_and(|p| place_of(content, p.item) == Some(usize::from(*place)))
+                    let chosen = |p: &Piece| Some(content.made(p.item, p.parts)?.kind as u8 + CHOSEN_TOOLS);
+                    piece.is_some_and(|p| {
+                        place_of(content, p.item) == Some(usize::from(*place)) || chosen(p) == Some(*place)
+                    })
                 })
         };
         let rising = |list: &Vec<u16>| !list.is_empty() && list.windows(2).all(|w| w[0] < w[1]);
@@ -308,6 +313,7 @@ impl World {
             }
             self.fights.sums.insert(id, (sum, tuned));
         }
+        self.fights.kits.tidy(id);
         // greaves, haste and chill change how fast somebody walks
         self.set_pace_of(id);
         if self.fights.tuned(id) != before {

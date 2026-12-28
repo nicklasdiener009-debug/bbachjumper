@@ -82,8 +82,7 @@ impl Client {
         let does = &self.view.does;
         let last = does.in_hand.filter(|_| matches!(does.doing, Doing::Gathering {} | Doing::Swinging {}));
         let hands = &self.view.hands;
-        let tool =
-            self.view.content.tool_at_hand(last.or(hands.tool), self.view.slots.iter().flatten().map(|s| s.item));
+        let tool = self.view.tool_waiting(last.or(hands.tool));
         let builds = hands.grip.choice().is_some();
         self.view.hands.tool = tool;
         if builds {
@@ -91,6 +90,11 @@ impl Client {
         } else {
             tool.map_or(0, |item| TOOLS + u32::from(item.0))
         }
+    }
+
+    /// What the tool in the own hand is put together from, at work or while it waits there.
+    pub(crate) fn own_make_shown(&self) -> Option<[u8; 4]> {
+        self.view.own_make(self.view.does.in_hand.or(self.view.hands.tool)?)
     }
 
     /// The number of the header for what somebody does. Felling and breaking rock with a tool have their own.
@@ -139,5 +143,28 @@ mod tests {
         assert_eq!(c.waits_in_hand(), HAMMER);
         c.hold(None);
         assert_eq!(c.waits_in_hand(), TOOLS + u32::from(pick.0), "and is back after building");
+        assert_eq!(c.own_make_shown(), None, "it comes from the bench as one thing");
+    }
+
+    #[test]
+    fn a_tool_of_parts_shows_what_it_is_of() {
+        let mut c = Client::offline(Arc::new(crate::content().unwrap()));
+        let hatchet = c.content().find_item("felling_hatchet").unwrap();
+        // a splitting head of copper on birch with rope, and beside it a plain one
+        let make = ff_content::ToolMake([1, 1, 1, 1]);
+        let piece = |tag, parts| {
+            let works = ff_api::Works { tag, ..Default::default() };
+            ff_api::Piece { item: hatchet, maker: ff_api::TeamId(0), left: 9, parts, works }
+        };
+        (c.view.slots, c.view.pieces) = (vec![], vec![piece(4, 0), piece(5, make.packed())]);
+        assert_eq!((c.waits_in_hand(), c.own_make_shown()), (0, None), "nothing is taken up yet");
+        c.view.kit.on = vec![(8, 5)];
+        assert_eq!(c.waits_in_hand(), TOOLS + u32::from(hatchet.0));
+        assert_eq!(c.own_make_shown(), Some([2, 2, 2, 2]));
+        // the one that goes before others of its kind, while another kind is in the hand
+        (c.view.kit.on, c.view.kit.chosen) = (vec![], vec![(ff_content::CHOSEN_TOOLS, 5)]);
+        assert_eq!(c.view.own_make(hatchet), Some([2, 2, 2, 2]));
+        c.view.kit.chosen.clear();
+        assert_eq!(c.view.own_make(hatchet), Some([1, 1, 1, 1]));
     }
 }

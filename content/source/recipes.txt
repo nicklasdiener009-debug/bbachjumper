@@ -19,6 +19,8 @@ copper_rod | Copper Rod | joiner_bench 14 | 6 copper_bar, 2 linen_thread | 1 cop
 felling_hatchet | Felling Hatchet | joiner_bench 10 | 2 iron_bar, 1 plank | 1 felling_hatchet
 miners_pick | Miner's Pick | joiner_bench 12 | 3 iron_bar, 1 plank | 1 miners_pick
 field_sickle | Field Sickle | joiner_bench 8 | 2 iron_bar, 2 peg | 1 field_sickle
+digging_spade | Digging Spade | joiner_bench 10 | 3 iron_bar, 3 peg | 1 digging_spade
+tuned_rod | Tuned Rod | joiner_bench 10 | 1 iron_bar, 2 peg | 1 tuned_rod
 iron_bar | Iron Bar | hearth 4 | 3 iron_ore | 2 iron_bar
 copper_bar | Copper Bar | hearth 4 | 3 copper_ore | 2 copper_bar
 plank | Plank | shaping_bench 4 | 2 oak_log | 3 plank

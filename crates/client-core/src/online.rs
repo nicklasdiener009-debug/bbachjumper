@@ -850,7 +850,12 @@ impl Online {
                 if let GearNews::Kit { tuned, .. } = &news {
                     self.fights.tune(*tuned);
                 }
+                let held = view.held_tool();
                 view.kit.hear(news);
+                // Whatever own tool comes into the hand waits there from now on.
+                if view.held_tool() != held {
+                    view.hands.tool = view.held_tool().map(|p| p.item).or(view.hands.tool);
+                }
                 view.refit();
             }
             ServerMessage::GearSight { sight } => view.kit.see(sight),

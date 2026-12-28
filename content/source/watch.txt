@@ -71,6 +71,8 @@ felling_hatchet | hammer | A head is forged and wedged onto its haft.
 copper_rod | hammer | Copper is drawn out round, bent into a fork and wound with thread.
 miners_pick | hammer | Two points are drawn out and fitted to a haft.
 field_sickle | hammer | A curved blade is drawn thin and set in its grip.
+digging_spade | hammer | A plate is beaten into a blade with a socket, and a haft driven in.
+tuned_rod | hammer | A tip is drawn fine and set where a split branch comes together.
 plate_helm | hammer | A plate is beaten into a helm and lined with leather.
 plate_breast | hammer | Two plates are beaten round and strapped together.
 plate_legs | hammer | Narrow plates are bent and hinged for arms and legs.

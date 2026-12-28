@@ -1193,6 +1193,39 @@ fn what_the_rod_tells_one_is_on_the_map_of_both() {
     });
 }
 
+/// One puts an axe together and gives it another haft on the page of tools. The other sees just that axe in the hand.
+#[test]
+fn the_tool_one_puts_together_is_what_the_other_sees() {
+    let mut g = Game::new("menus-tools");
+    (0..2).for_each(|_| g.stage.conjure(0, &["iron_bar", "birch_log", "plank"]));
+    g.run(30);
+    let axe = |make: [u8; 4], piece: u64| json!({"ask": "tools", "tool": "axe", "make": make, "piece": piece});
+    g.open(0, Screen::Tools);
+    g.click(0, "Splitting Head");
+    g.click(0, "Birch");
+    assert!(g.sees(0, "Make it"));
+    // The blows on the anvil are a game of their own.
+    let about = g.ask(0, axe([1, 0, 1, 0], 0));
+    assert_eq!((&about["why"], &about["forge"]), (&json!(""), &json!(true)), "{about}");
+    let work = [80, 80, 80, 80, 80, 80];
+    let wish = json!({"do": "parts_make", "item": about["item"], "base": about["base"], "parts": [], "work": work});
+    assert_eq!(g.send(0, wish), json!({"ok": true}));
+    g.until("the new axe", |g| g.ask(0, axe([1, 0, 1, 0], 0))["own"][0]["on"] == true);
+    let content = g.stage.players[1].client.content().clone();
+    let (ada, item) = (g.stage.players[0].client.player().unwrap(), content.find_item("felling_hatchet").unwrap());
+    let seen = |g: &Game| g.stage.players[1].client.own_gear().1.make_of(&content, ada, item);
+    g.until("the axe in the other's eyes", |g| seen(g) == Some([2, 1, 2, 1]));
+    // The page opens with the axe that is in the hand. A new haft needs no anvil.
+    g.open(0, Screen::Bag);
+    g.open(0, Screen::Tools);
+    g.click(0, "Oak");
+    g.run(2);
+    g.click(0, "Change it");
+    g.until("the other haft", |g| seen(g) == Some([2, 1, 1, 1]));
+    assert_eq!(g.desks[0].refused, Vec::<&str>::new());
+    assert_eq!(g.ask(1, axe([0, 0, 0, 0], 0))["own"], json!([]), "it is Ada's alone");
+}
+
 impl Game {
     /// Delivers until the team is far enough for guilds.
     fn reach_the_guild_stage(&mut self) {
@@ -1784,7 +1817,8 @@ fn each_of_two_players_learns_skills_by_what_they_do() {
         g.draw(who, vec![]);
         g.desks[who].told.iter().rfind(|n| n["what"] == what).cloned()
     };
-    assert!(heard(&mut g, 0, "ranked_building").is_some());
+    // The news can come a moment after the page has what it tells of.
+    g.until("told of the rank", |g| heard(g, 0, "ranked_building").is_some());
     assert!(heard(&mut g, 1, "ranked_building").is_none(), "the other has done nothing");
     assert_eq!(skill(&mut g, 0, "long_arm")["why"], "");
     g.open(0, Screen::Skills);
@@ -1797,6 +1831,7 @@ fn each_of_two_players_learns_skills_by_what_they_do() {
     // It gets better while they build on, and they alone hear of it.
     g.stage.conjure(0, &["plank"]);
     g.until("the first grade", |g| skill(g, 0, "long_arm")["grade"] == 1);
+    g.until("told of the growth", |g| heard(g, 0, "skill_grew").is_some());
     assert_eq!(heard(&mut g, 0, "skill_grew").unwrap()["skill"], "long_arm");
     assert!(heard(&mut g, 1, "skill_grew").is_none());
     // The page asks anew when it is opened, and still shows the skill it showed.

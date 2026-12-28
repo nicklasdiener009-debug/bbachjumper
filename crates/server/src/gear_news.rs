@@ -155,6 +155,7 @@ fn look_of(world: &World, id: PlayerId) -> Option<GearLook> {
                 lost,
                 whole: world.wholeness(piece),
                 shape: part("shape"),
+                parts: if world.content().made(piece.item, 0).is_some() { piece.parts } else { 0 },
             }
         })
         .collect();

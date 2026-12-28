@@ -34,6 +34,11 @@ impl Fitting {
         Self { item, base, sewn, looks, parts, piece: 0, open: 0, told, smith: None, changed: true }
     }
 
+    /// Of a tool that is put together from parts: what is set into one that somebody owns, or into a new one.
+    pub fn of(item: String, base: u32, piece: u64, name: String, picture: String) -> Self {
+        Self { piece, ..Self::new(item, base, false, name, picture, Color32::WHITE) }
+    }
+
     pub fn refresh(&mut self, door: &dyn Door) {
         let ask =
             json!({"ask": "parts", "item": self.item, "base": self.base, "parts": self.parts, "piece": self.piece});

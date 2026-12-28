@@ -382,18 +382,7 @@ impl World {
         for done in self.players.step(&self.content, &carried, &*self.map, &solids, &pace) {
             match done {
                 Done::Landed { player, speed } => self.lands(player, speed),
-                Done::Mined { player, item, amount } => {
-                    self.count(|b| &mut b.gathered, &[(item, amount)]);
-                    self.tell(player, Event::GotItems { item, amount });
-                    if self.practise_gathering(player, item) {
-                        self.armful(player, item);
-                    }
-                    let tree = self.chopping_at(player);
-                    self.shows(player, apprentice::Chore::Gather { item, amount, tree });
-                    self.chopped(player, item);
-                    self.gear_gathered(player, item);
-                    self.happens(player, ff_content::When::Gather, None, amount);
-                }
+                Done::Mined { player, item, amount } => self.mined(player, item, amount),
                 Done::Crafted { player, recipe, used, made } => {
                     self.shows_making(player, recipe);
                     self.learn_by_hand(player, recipe);

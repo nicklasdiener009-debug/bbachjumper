@@ -29,7 +29,7 @@ wire_struct! {
 }
 
 impl Under {
-    fn is(&self, does: Does) -> bool {
+    pub(crate) fn is(&self, does: Does) -> bool {
         self.does == does as u8
     }
     /// What takes something from whoever it is on.
@@ -124,7 +124,7 @@ impl World {
                 each > 0 && self.lay_on(o, Does::Burn, each, seconds)
             }),
             Does::Chill => foe.is_some_and(|o| self.lay_on(o, Does::Chill, amount, seconds)),
-            Does::Haste | Does::Guard | Does::Edge | Does::Hush | Does::Light => {
+            Does::Haste | Does::Guard | Does::Edge | Does::Hush | Does::Light | Does::Swing => {
                 self.lay_on(id, act.does, amount, seconds)
             }
             Does::Mark => {
@@ -159,7 +159,7 @@ impl World {
     }
 
     /// Puts something on somebody for a time, and works out what that changes.
-    pub(super) fn lay_on(&mut self, id: PlayerId, does: Does, amount: u32, seconds: u32) -> bool {
+    pub(crate) fn lay_on(&mut self, id: PlayerId, does: Does, amount: u32, seconds: u32) -> bool {
         if amount == 0 && does != Does::Mark {
             return false;
         }
@@ -190,7 +190,7 @@ impl World {
         kit.map_or(vec![], |k| k.under.iter().filter(|u| u.until > self.step).copied().collect())
     }
 
-    fn amount_of(&self, id: PlayerId, does: Does) -> u32 {
+    pub(crate) fn amount_of(&self, id: PlayerId, does: Does) -> u32 {
         self.lasting(id).iter().find(|u| u.is(does)).map_or(0, |u| u.amount)
     }
 

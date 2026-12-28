@@ -478,6 +478,7 @@
   "Screen": {
     "Pages": "menu_open",
     "Gear": "bag_opens",
+    "Tools": "bag_opens",
     "Build": "menu_open",
     "Machine": "menu_open",
     "Bag": "bag_opens",

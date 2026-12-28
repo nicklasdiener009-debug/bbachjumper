@@ -105,6 +105,16 @@ namespace FFPerson
 		return nullptr;
 	}
 
+	/// What the tool in somebody's hand is put together from, or null.
+	inline const FfTool* ToolOf(const FfFrame& Frame, uint32_t Player)
+	{
+		for (size_t I = 0; I < Frame.tool_count; ++I)
+		{
+			if (Frame.tools[I].player == Player) { return &Frame.tools[I]; }
+		}
+		return nullptr;
+	}
+
 	/// What somebody else does.
 	inline Work Of(const FfBody& Body, const FfFrame& Frame) { return Told(Body, Now(Frame)); }
 	/// What the own hands do.

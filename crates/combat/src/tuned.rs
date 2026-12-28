@@ -132,6 +132,9 @@ pub fn base_names(content: &Content, item: ItemId, parts: u32) -> Vec<String> {
         ];
         return all.into_iter().flatten().collect();
     }
+    if let Some(tool) = content.made(item, parts) {
+        return tool.base();
+    }
     let Some((_, make)) = armour_of(content, item) else { return vec![] };
     let plies = Plies::from_packed(make, parts).unwrap_or_default();
     let shell = if make == 1 { name("cloth", &CLOTHS, plies.shell) } else { name("shell", &SHELLS, plies.shell) };

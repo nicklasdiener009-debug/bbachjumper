@@ -501,7 +501,9 @@ impl Fights {
     pub(crate) fn read_pieces(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         self.pieces = Wire::get(r)?;
         let kinds: BTreeSet<ItemId> = crate::gear::kinds(content).collect();
-        let few = |list: &[Piece], item| list.iter().filter(|p| p.item == item).count() <= crate::gear::MOST_OF_A_KIND;
+        let few = |list: &[Piece], item| {
+            list.iter().filter(|p| p.item == item).count() <= crate::gear::most_of(content, item)
+        };
         let good = |list: &Vec<Piece>| {
             !list.is_empty()
                 && list.iter().all(|p| {

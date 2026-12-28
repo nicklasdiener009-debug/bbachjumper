@@ -88,8 +88,6 @@ jobs:
     if: needs.plan.outputs.game == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    outputs:
-      key: ${{ steps.key.outputs.key }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -112,6 +110,15 @@ jobs:
         with:
           path: world.ffmap
           key: ${{ steps.key.outputs.key }}
+      # The cache is for the next runs. The game's machines of this run get the map as a file of the run, because
+      # the cache can be thrown out before they start.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: real-map
+          path: world.ffmap
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
   # The whole game is built once, beside the map: built on the machines that play it, it took three of their
   # minutes, and the longest test then ran into their time limit.
   build:
@@ -156,11 +163,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: world.ffmap
-          key: ${{ needs.map.outputs.key }}
-          fail-on-cache-miss: true
+          name: real-map
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: whole-game

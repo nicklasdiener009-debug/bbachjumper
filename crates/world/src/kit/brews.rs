@@ -514,7 +514,7 @@ impl World {
                 Does::Stagger => stagger = stagger.max(amount.min(100)),
                 Does::Drain | Does::Tire => struck.stamina = (struck.stamina - amount * 1000).max(0),
                 Does::Breath | Does::Rally => struck.stamina = (struck.stamina + amount * 1000).min(100_000),
-                Does::Chill | Does::Haste | Does::Guard | Does::Hush | Does::Mark | Does::Light => {
+                Does::Chill | Does::Haste | Does::Guard | Does::Hush | Does::Mark | Does::Light | Does::Swing => {
                     lasting.push((a.does, amount.max(0) as u32, longer(a.seconds.min(600))));
                 }
                 // these are about a blow, a spring or a piece: a cloud has none of them

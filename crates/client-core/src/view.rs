@@ -1242,11 +1242,6 @@ impl View {
         self.own_skills().any(|s| s.ability == Some(ability)) || self.gifts().any(|g| g.ability == Some(ability))
     }
 
-    /// See `Content::best_rod`.
-    pub fn best_rod(&self) -> Option<(u8, u32, ItemId)> {
-        self.content.best_rod(self.slots.iter().flatten().map(|s| s.item))
-    }
-
     /// A balance number that is a length, or the usual one.
     fn far(&self, number: &str, usual: u64) -> u64 {
         self.content.balance.get(number).map_or(usual, |n| *n as u64)
@@ -1870,8 +1865,8 @@ impl View {
                     return Err(Refusal::NotPossibleHere {});
                 }
                 if *act == (GroundAct::Listen {}) {
-                    let (level, ..) = self.best_rod().ok_or(Refusal::NotEnoughItems {})?;
-                    if self.rod.seeks.is_some_and(|ore| self.content.rod_for(ore) > level) {
+                    let rod = self.rod_for(self.rod.seeks).ok_or(Refusal::NotEnoughItems {})?;
+                    if self.rod.seeks.is_some_and(|ore| rod.reach(ore, self.content.rod_for(ore)).is_none()) {
                         return Err(Refusal::NotUnlocked {});
                     }
                     if self.rod.until.is_some() || self.armed || self.walker.riding.is_some() {
