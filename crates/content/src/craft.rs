@@ -270,7 +270,7 @@ impl Touch {
             let new = (100 + (i64::from(new) - 100) * i64::from(times)).max(10) as u32;
             *own = (*own * new / 100).clamp(1, 10_000);
         }
-        let more = |every: u8| (u32::from(every) + times - 1) / times;
+        let more = |every: u8| u32::from(every).div_ceil(times);
         self.free_every = both(self.free_every, more(other.free_every));
         self.extra_every = both(self.extra_every, more(other.extra_every));
     }

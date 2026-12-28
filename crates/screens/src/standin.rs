@@ -90,6 +90,7 @@ impl Screens {
             "choose_guild" | "side_guild" => {
                 let guild = text("guild");
                 if text("do") == "side_guild" {
+                    self.game.had_side |= !guild.is_empty();
                     self.game.side_guild = guild;
                 } else {
                     if self.game.side_guild == guild {

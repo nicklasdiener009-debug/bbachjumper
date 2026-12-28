@@ -41,6 +41,8 @@ wire_struct! {
         pub side: Option<Guild>,
         /// By guild in rising order.
         pub works: Vec<Worked>,
+        /// Whether they have had a second guild before: only the first one is free.
+        pub sided: bool,
     }
 }
 
@@ -81,7 +83,7 @@ impl Calling {
     pub fn is_possible(&self) -> bool {
         self.works.iter().all(Worked::is_possible)
             && self.works.windows(2).all(|w| w[0].guild < w[1].guild)
-            && (self.side.is_none() || self.main.is_some() && self.side != self.main)
+            && (self.side.is_none() || self.sided && self.main.is_some() && self.side != self.main)
     }
 }
 

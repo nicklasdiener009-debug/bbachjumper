@@ -6,8 +6,8 @@ use crate::fights;
 use crate::game::{Game, KEPT_ANSWERS};
 use ff_animals::Gait;
 use ff_api::{
-    ApprenticeDoes, BuildKind, EntityId, Event, Ground, PlayerCommand, PlayerId, SignedOn, SiteChange, SiteId, Stack,
-    TeamId,
+    ApprenticeDoes, BuildKind, EntityId, Event, Ground, GuildAct, PlayerCommand, PlayerId, SignedOn, SiteChange,
+    SiteId, Stack, TeamId,
 };
 use ff_base::{Pos, Section, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_building::{Built, Kind as BuiltKind};
@@ -773,7 +773,10 @@ impl Guest {
             PlayerCommand::CallHorse {}
             | PlayerCommand::Release { .. }
             | PlayerCommand::Sluice { .. }
-            | PlayerCommand::SteerSpider { .. } => CALL_COUNTS_AS,
+            | PlayerCommand::SteerSpider { .. }
+            // And what goes over every machine of the team.
+            | PlayerCommand::ChooseGuild { .. }
+            | PlayerCommand::Guild { act: GuildAct::Side { .. } | GuildAct::Work { .. } } => CALL_COUNTS_AS,
             // Each thing counts. More than the allowance ever holds could never be done.
             PlayerCommand::RemoveMany { entities } => (entities.iter().count() as u64).min(MOST_AT_ONCE),
             _ => 1,

@@ -25,6 +25,8 @@ wire_struct! {
         pub makers: BTreeMap<EntityId, (PlayerId, Marks)>,
         pub driven: BTreeMap<EntityId, (u8, u64)>,
         pub tired: BTreeMap<PlayerId, u64>,
+        pub sided: BTreeSet<PlayerId>,
+        pub rests: BTreeMap<(PlayerId, u8), u64>,
     }
 }
 
@@ -37,6 +39,8 @@ pub(crate) struct Guilds {
     driven: BTreeMap<EntityId, (u8, u64)>,
     /// Until when the hands of those who did rest.
     tired: BTreeMap<PlayerId, u64>,
+    /// Until when an ability rests that a guild gives, by its number.
+    rests: BTreeMap<(PlayerId, u8), u64>,
 }
 
 impl Guilds {
@@ -73,6 +77,8 @@ impl Guilds {
             makers: self.roomy.iter().filter_map(|(e, m)| Some((*e, (*m)?))).collect(),
             driven: self.driven.clone(),
             tired: self.tired.clone(),
+            sided: self.callings.iter().filter(|(_, c)| c.sided).map(|(p, _)| *p).collect(),
+            rests: self.rests.clone(),
         }
     }
 
@@ -88,6 +94,9 @@ impl Guilds {
     /// The caller has read the older section into this before.
     pub fn read_more(&mut self, r: &mut Reader) -> Result<(), Bad> {
         let more = More::get(r)?;
+        for player in more.sided {
+            self.callings.get_mut(&player).ok_or(Bad::Value)?.sided = true;
+        }
         for (player, side) in more.sides {
             self.callings.get_mut(&player).ok_or(Bad::Value)?.side = Some(side);
         }
@@ -97,7 +106,7 @@ impl Guilds {
         for (entity, maker) in more.makers {
             *self.roomy.get_mut(&entity).ok_or(Bad::Value)? = Some(maker);
         }
-        (self.driven, self.tired) = (more.driven, more.tired);
+        (self.driven, self.tired, self.rests) = (more.driven, more.tired, more.rests);
         Ok(())
     }
 
@@ -118,6 +127,7 @@ impl Guilds {
     /// The machines that somebody lends a hand or did until now, whose time is over at this step.
     pub fn slacken(&mut self, step: u64) -> Vec<EntityId> {
         self.tired.retain(|_, until| *until > step);
+        self.rests.retain(|_, until| *until > step);
         let over: Vec<EntityId> = self.driven.iter().filter(|(_, d)| d.1 <= step).map(|(e, _)| *e).collect();
         self.driven.retain(|_, d| d.1 > step);
         over
@@ -133,6 +143,15 @@ impl World {
     /// The main guild of a player.
     pub fn guild_of(&self, player: PlayerId) -> Option<Guild> {
         self.calling(player)?.main
+    }
+
+    /// Whether an ability that a guild gives rests.
+    pub(crate) fn guild_rests(&self, player: PlayerId, ability: Ability) -> bool {
+        self.guilds.rests.get(&(player, ability as u8)).is_some_and(|until| *until > self.step)
+    }
+
+    pub(crate) fn guild_rest(&mut self, player: PlayerId, ability: Ability, until: u64) {
+        self.guilds.rests.insert((player, ability as u8), until);
     }
 
     /// Until which step the hands of a player rest who lent them to a machine.
@@ -258,9 +277,10 @@ impl World {
         if let Some(guild) = guild {
             let rules = content.guild(guild).ok_or(Refusal::NotPossibleHere {})?;
             // Whoever lets one go and takes another has changed over too.
-            if stage > 1 && (new.side.is_some() || new.works.iter().any(|w| Some(w.guild) != new.main)) {
+            if stage > 1 && new.sided {
                 price = rules.change_cost.clone();
             }
+            new.sided = true;
         }
         new.side = guild;
         self.change_calling(who, new, &price)?;
@@ -323,7 +343,7 @@ impl World {
     }
 
     /// After a command that was carried out: a machine that a player has built or tuned takes on their craft, if it is one
-    /// of its machines. Otherwise it keeps what it carries, and so it does when that is somebody else's better work.
+    /// of its machines. Otherwise it keeps what it carries, and so it does when that is better work, by whomever.
     pub(crate) fn mark_craft(&mut self, player: PlayerId, command: &PlayerCommand, built: EntityId) {
         let entity = match *command {
             PlayerCommand::Place { kind: BuildKind::Machine { .. }, .. } => built,
@@ -345,9 +365,7 @@ impl World {
             let every = self.content.guild(craft.guild).is_some_and(|g| g.every_machine);
             if (maker, had.guild) == (Some(player), craft.guild) {
                 craft.marks = craft.marks.over(had.marks);
-            } else if maker != Some(player) && had.marks.rank() > craft.marks.rank()
-                || every && had.guild != craft.guild
-            {
+            } else if had.marks.rank() > craft.marks.rank() || every && had.guild != craft.guild {
                 return;
             }
             if (had, maker) == (craft, Some(player)) {

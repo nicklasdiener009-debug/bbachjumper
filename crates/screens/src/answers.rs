@@ -646,15 +646,9 @@ impl Screens {
         // Nothing is paid for the first one, nor by anybody while the team is in its first stage.
         json!({"mine": game.guild, "side": game.side_guild, "open": self.guilds_open(), "order": order,
             "free": order <= 1 || game.guild.is_empty(),
-            "side_free": order <= 1 || game.side_guild.is_empty() && !self.has_other_works(),
+            "side_free": order <= 1 || !game.had_side,
             "side_open": !game.guild.is_empty() && (game.alone || order >= side_from), "side_from": side_from,
             "side_rank": side_rank, "guilds": guilds})
-    }
-
-    /// Whether the player has made anything in a guild that isn't their main one.
-    fn has_other_works(&self) -> bool {
-        let others = self.all.guilds.values().filter(|g| g.gift.knack.id != self.game.guild);
-        others.flat_map(|g| &g.works).any(|w| self.game.works_made.contains(&w.gift.knack.id))
     }
 
     /// The name of a master work with its id.

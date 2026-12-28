@@ -161,7 +161,7 @@ impl World {
     /// How fast the wounds of a resting player close, in percent: their own meal, and a
     /// surgeon of the team who stands close by.
     pub(crate) fn heal_pcts(&self) -> BTreeMap<PlayerId, u32> {
-        if self.folk.is_empty() && self.learners.is_empty() {
+        if self.folk.is_empty() && self.learners.is_empty() && self.guilds.members().next().is_none() {
             return BTreeMap::new();
         }
         let helpers = self.helpers();

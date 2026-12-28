@@ -1320,6 +1320,7 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     game.mates = mates.iter().map(|g| g.id().to_owned()).collect();
     if let Some(calling) = client.calling() {
         game.side_guild = calling.side.map_or_else(String::new, |g| g.id().to_owned());
+        game.had_side = calling.sided;
         for worked in &calling.works {
             let Some(rules) = content.guild(worked.guild) else { continue };
             let all = (1..=ff_content::GUILD_RANKS).flat_map(|r| (1..=ff_content::WORKS_PER_RANK).map(move |p| (r, p)));

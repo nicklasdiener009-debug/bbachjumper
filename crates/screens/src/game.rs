@@ -535,6 +535,8 @@ pub struct Game {
     pub guild: String,
     /// The second one at their side; empty without one.
     pub side_guild: String,
+    /// Whether they ever had one: only the first is free.
+    pub had_side: bool,
     /// The master works that the player has ever made, in any guild, and those of them in use.
     pub works_made: BTreeSet<String>,
     pub works_used: BTreeSet<String>,

@@ -851,14 +851,14 @@ impl View {
     }
 
     fn folk_knack(&self) -> Knack {
-        let guilds = self.gifts().map(|g| &g.knack).fold(Knack::default(), |all, one| all.and(one));
+        // In the order of the world, as each step rounds down.
         let folk = self.player.and_then(|p| self.progress.folk.iter().find(|f| f.player == p));
-        let Some(folk) = folk else { return guilds };
-        let trades = folk.trades.iter().filter_map(|t| self.content.trade(*t));
-        let fare = [folk.meal, folk.drink].into_iter().flatten();
+        let trades = folk.into_iter().flat_map(|f| &f.trades).filter_map(|t| self.content.trade(*t));
+        let fare = folk.into_iter().flat_map(|f| [f.meal, f.drink]).flatten();
         let fare = fare.filter_map(|(item, _)| Some(&self.content.fare(item)?.knack));
-        let skills = folk.skills.iter().filter_map(|n| Some(&self.content.skill(*n)?.knack));
-        let mut all = trades.chain(fare).chain(skills).fold(guilds, |all, one| all.and(one));
+        let skills = folk.into_iter().flat_map(|f| &f.skills).filter_map(|n| Some(&self.content.skill(*n)?.knack));
+        let guilds = self.gifts().map(|g| &g.knack);
+        let mut all = trades.chain(fare).chain(skills).chain(guilds).fold(Knack::default(), |all, one| all.and(one));
         all.walk_pct = all.walk_pct * self.feet_pct() / 100;
         all
     }

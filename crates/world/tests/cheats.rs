@@ -463,7 +463,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
             0 => match rng.below(4) {
                 0 => {
                     let lines =
-                        [(0, small), (4, 1)].into_iter().filter_map(|(l, n)| Lines::default().with(l, n)).last();
+                        [(0, small), (4, 1)].into_iter().filter_map(|(l, n)| Lines::default().with(l, n)).next_back();
                     C::Refine { machine: entity, lines: lines.unwrap_or_default() }
                 }
                 1 => C::Guild { act: GuildAct::Side { guild: pick(rng, &guilds) } },

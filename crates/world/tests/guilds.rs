@@ -284,6 +284,9 @@ fn a_second_guild_counts_to_the_third_rank() {
     let bea = g.join("Bea", 0);
     assert_eq!(g.attempt(side(Some(SMITHS))), Err(Refusal::NotUnlocked {}));
     stage(&mut g, 4);
+    // Only the first one was free, and letting go of it doesn't make the next one free.
+    assert_eq!(g.attempt(side(Some(SMITHS))), Err(Refusal::NotEnoughItems {}));
+    g.conjure(&["steel_plate", "gear_pair", "braced_frame"]);
     g.act(side(Some(SMITHS)));
     for rank in 1..=3 {
         makes(&mut g, SMITHS, rank, 1);
@@ -305,6 +308,10 @@ fn a_second_guild_counts_to_the_third_rank() {
     g.act(join_guild(CARTERS));
     makes(&mut g, SMITHS, 1, 2);
     assert_eq!(carries(&g).0.marks, marks(&[2, 1, 1, 2]));
+    // Nor does the hand of the same player, once they are of another guild with less to show for it.
+    let smiths = carries(&g);
+    g.act(PlayerCommand::SetSpeed { entity: hearth, speed: 50 });
+    assert_eq!(carries(&g), smiths);
     assert_eq!(g.w.calling(bea), None);
     g.assert_balanced();
 }
@@ -393,4 +400,27 @@ fn a_machine_is_refined_step_by_step() {
     let back = loaded(&g.w, &saved).unwrap();
     assert!(back.sections() == saved);
     assert_eq!(back.factory().lines(hearth), one);
+}
+
+/// What a guild gives with a rest of its own works like the skill of that name, and a grower needs no skill for it.
+#[test]
+fn a_full_basket_brings_a_whole_armful_and_then_rests() {
+    let mut g = Game::new(quick_building());
+    let flax = g.item("flax");
+    let (deposit, at) = g.deposit(flax).unwrap();
+    g.act(join_guild(Guild::Growers {}));
+    makes(&mut g, Guild::Growers {}, 1, 2);
+    g.walk(at.x, at.z);
+    let (had, armful) = (g.has("flax"), g.w.content().balance["skill_armful"] as u32);
+    g.act(PlayerCommand::Mine { deposit });
+    let mut jumps = 0;
+    let mut before = had;
+    for _ in 0..600 {
+        g.run(1);
+        let now = g.has("flax");
+        jumps += u32::from(now - before > armful);
+        before = now;
+    }
+    assert_eq!(jumps, 1, "one armful in ten seconds");
+    g.assert_balanced();
 }
