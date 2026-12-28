@@ -630,6 +630,17 @@ void AFFHands::Follow(UFFLinkSubsystem& Game, const FVector& Eyes, const FVector
 	Down.size = sizeof(Down);
 	Down.held = Fingers.Held;
 	Down.pressed = Fingers.Pressed;
+	if (bWatches)
+	{
+		// What the hands propose says nothing here: right after a placing they propose nothing for a moment.
+		bWatches = !Fingers.Pressed && !Fingers.Raise && Now.Held == WatchedHeld && (Way | WatchedWay) > WatchesWithin
+			&& FVector::Dist(Eyes, WatchedFrom) < WatchesNear;
+		if (!bWatches)
+		{
+			// Nobody places what they can't see: this click only brings the outline back.
+			Down.pressed &= ~uint32(FF_KEY_PLACE);
+		}
+	}
 	Down.raise = Fingers.Raise;
 	Down.seconds = Seconds;
 	Down.away = bAway;
@@ -1275,13 +1286,7 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 
 	if (bWatches)
 	{
-		bWatches = !Rising.IsEmpty() && Look.ghost == FF_GHOST_BLOCK && Now.Held == WatchedHeld
-			&& Place.GetRotation().Equals(WatchedPlace.GetRotation(), 0.01)
-			&& (WayNow | WatchedWay) > WatchesWithin && FVector::Dist(EyesNow, WatchedFrom) < WatchesNear;
-		if (bWatches)
-		{
-			Sketch = FSketch();
-		}
+		Sketch = FSketch();
 	}
 
 	DrawPlanned(Hands);
@@ -1517,7 +1522,6 @@ void AFFHands::StartRising()
 	New.Until = Clock + RisesFor;
 	bWatches = true;
 	WatchedHeld = Now.Held;
-	WatchedPlace = LastPlace;
 	WatchedFrom = EyesNow;
 	WatchedWay = WayNow;
 	// One outline for one placing.
