@@ -324,6 +324,10 @@ def tones(name, part, leaf, cut=False):
     g.end(snowed(g, c, part, -.5, .8), "BASE_COLOR")
     g.end(g.node("Constant", r=numbers.DULL.get(part, numbers.LEAF_DULL)), "ROUGHNESS")
     g.end(g.node("Constant", r=numbers.SHINE.get(part, numbers.LEAF_SHINE)), "SPECULAR")
+    if part == "Hazel":
+        g.owner.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+        unmoved = g.node("WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+        g.end(g.mask(g.code(breeze.NEAREST, {"P": unmoved, "Eye": g.node("CameraPositionWS"), "Paint": paint(g)}, name="nearest"), "r"), "OPACITY_MASK")
     if part in numbers.SOLID:
         g.owner.set_editor_property("two_sided", True)
     else:
