@@ -1,0 +1,71 @@
+{
+ "note": "Tools that are put together from parts, docs/plan/TOOLS.md. New parts only at the end of their slot: pieces keep the numbers. Number 0 is what the factory uses.",
+ "patterns": [
+  {"id": "spade", "name": "Digging Spades", "place": "tool", "goods": ["digging_spade"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "flaw"]},
+  {"id": "rod", "name": "Tuned Rods", "place": "tool", "goods": ["tuned_rod"], "sockets": ["origin", "process", {"id": "second_process", "takes": "process", "skill": "second_process"}, "shape", "heart", "inlay", "flaw"]}
+ ],
+ "habits": [
+  {"id": "digging", "name": "Digging", "description": "Its edge is worn to the shape of the ground.", "levels": [{"at": 100, "stats": "gather 5, harm -1"}, {"at": 400, "stats": "gather 10, harm -2", "traits": "hard 1"}, {"at": 1200, "stats": "gather 16, harm -4", "traits": "hard 1"}]},
+  {"id": "listening", "name": "Listening", "description": "It knows your hands, and they know it.", "levels": [{"at": 12, "stats": "gather 5, harm -1"}, {"at": 40, "stats": "gather 10, harm -2", "traits": "true 1"}, {"at": 120, "stats": "gather 16, harm -4", "traits": "true 1"}]}
+ ],
+ "tool_parts": [
+  {"id": "felling", "name": "Felling Head", "part": "head", "tool": "axe", "number": 0, "stage": 1, "amount": 3, "description": "The quickest way through a trunk."},
+  {"id": "splitting", "name": "Splitting Head", "part": "head", "tool": "axe", "number": 1, "stage": 1, "amount": 4, "pace_pct": 78, "wear_pct": 120, "trick": {"does": "makes", "into": "plank"}, "description": "What comes off the tree is planks already."},
+  {"id": "hewing", "name": "Hewing Head", "part": "head", "tool": "axe", "number": 2, "stage": 2, "amount": 4, "pace_pct": 78, "trick": {"does": "crown", "pct": 60}, "description": "Nothing of the crown stays behind when the tree is down."},
+  {"id": "notching", "name": "Notching Head", "part": "head", "tool": "axe", "number": 3, "stage": 2, "amount": 3, "pace_pct": 90, "wear_pct": 90, "trick": {"does": "notch", "pct": 50}, "description": "One deep notch, and the tree does the rest. Its crown breaks to pieces."},
+
+  {"id": "mining", "name": "Mining Head", "part": "head", "tool": "pick", "number": 0, "stage": 1, "amount": 4, "description": "Two points, for any rock its metal can break."},
+  {"id": "breaking", "name": "Breaking Head", "part": "head", "tool": "pick", "number": 1, "stage": 1, "amount": 6, "pace_pct": 66, "wear_pct": 110, "trick": {"does": "twice", "upto": 1}, "description": "Two pieces with every blow, but only of soft rock."},
+  {"id": "gad", "name": "Gad", "part": "head", "tool": "pick", "number": 2, "stage": 2, "amount": 3, "pace_pct": 88, "wear_pct": 85, "trick": {"does": "deeper", "levels": 1, "pace_pct": 45}, "description": "Breaks what is too hard for its metal. It takes patience."},
+  {"id": "feather", "name": "Feather Head", "part": "head", "tool": "pick", "number": 3, "stage": 3, "amount": 4, "pace_pct": 82, "trick": {"does": "finds", "every": 24, "what": {"iron_ore": "sky_iron", "copper_ore": "calamine", "limestone": "marble", "coal": "amber", "tin_ore": "rough_garnet", "lead_ore": "gold_ore", "brimstone": "cinnabar", "gold_ore": "rough_garnet", "calamine": "cinnabar", "marble": "rock_salt"}}, "description": "Opens rock along its seams, and now and then there is something in one."},
+
+  {"id": "digging_head", "name": "Digging Blade", "part": "head", "tool": "spade", "number": 0, "stage": 1, "amount": 3, "good_for": ["clay", "sand"], "description": "Clay and sand by the full blade."},
+  {"id": "slane", "name": "Slane", "part": "head", "tool": "spade", "number": 1, "stage": 1, "amount": 4, "pace_pct": 80, "good_for": ["clay", "sand"], "trick": {"does": "makes", "into": "wet_brick"}, "description": "Its wing cuts the clay into blocks as it comes."},
+  {"id": "riddle", "name": "Riddle", "part": "head", "tool": "spade", "number": 2, "stage": 3, "amount": 5, "pace_pct": 82, "wear_pct": 85, "good_for": ["clay", "sand"], "trick": {"does": "finds", "every": 20, "what": {"sand": "gold_ore", "clay": "amber"}}, "description": "A sieve in the blade. What stays in it is yours."},
+
+  {"id": "reaping_head", "name": "Reaping Blade", "part": "head", "tool": "sickle", "number": 0, "stage": 1, "amount": 2, "good_for": ["flax", "barley", "wild_herb", "poppy", "madder", "woad"], "description": "Quick from the first stalk."},
+  {"id": "scythe", "name": "Scythe Blade", "part": "head", "tool": "sickle", "number": 1, "stage": 2, "amount": 5, "pace_pct": 70, "good_for": ["flax", "barley", "wild_herb", "poppy", "madder", "woad"], "trick": {"does": "swing", "to_pct": 220, "pieces": 20}, "description": "Slow to start. Whoever stays in the swing outruns everybody."},
+  {"id": "herding", "name": "Herder's Blade", "part": "head", "tool": "sickle", "number": 2, "stage": 2, "amount": 3, "good_for": ["hide", "wool", "silk_cocoon"], "description": "For what grows on animals and not on stalks."},
+  {"id": "gleaning", "name": "Gleaning Comb", "part": "head", "tool": "sickle", "number": 3, "stage": 3, "amount": 3, "pace_pct": 82, "good_for": ["flax", "barley", "wild_herb", "poppy", "madder", "woad"], "trick": {"does": "finds", "every": 12, "what": {"flax": "madder", "barley": "poppy", "wild_herb": "hazelnuts", "poppy": "wild_herb", "madder": "woad", "woad": "blackberries"}}, "description": "Its teeth also catch what grows between the rows."},
+
+  {"id": "forked", "name": "Forked Rod", "part": "head", "tool": "rod", "number": 0, "stage": 1, "amount": 1, "description": "Hears everything its tip can hear."},
+  {"id": "needle", "name": "Needle Rod", "part": "head", "tool": "rod", "number": 1, "stage": 2, "amount": 2, "trick": {"does": "needle", "reach_pct": 190}, "description": "Hears only what its metal calls, almost twice as far."},
+  {"id": "pendulum", "name": "Pendulum Rod", "part": "head", "tool": "rod", "number": 2, "stage": 3, "amount": 3, "trick": {"does": "fine", "ring_pct": 55, "time_pct": 220}, "description": "Takes its time, and then knows it much more closely."},
+  {"id": "bell", "name": "Bell Rod", "part": "head", "tool": "rod", "number": 3, "stage": 3, "amount": 4, "trick": {"does": "deeper", "levels": 1, "pace_pct": 60}, "description": "Rings for ore that its metal could never hear, close by."},
+
+  {"id": "metal_iron", "name": "Iron", "part": "metal", "number": 0, "stage": 1, "item": "iron_bar", "level": 2, "pace_pct": 125, "base": "head_iron", "hears": {"level": 1, "reach_pct": 80, "calls": ["iron_ore", "sky_iron"]}, "description": "Honest, and everywhere to be had."},
+  {"id": "metal_copper", "name": "Copper", "part": "metal", "number": 1, "stage": 1, "item": "copper_bar", "level": 1, "pace_pct": 110, "wear_pct": 55, "learn_pct": 170, "base": "head_copper", "hears": {"level": 2, "reach_pct": 100, "calls": ["copper_ore", "calamine", "tin_ore"]}, "description": "Soft. It takes the shape of its work sooner than any other."},
+  {"id": "metal_bronze", "name": "Bronze", "part": "metal", "number": 2, "stage": 2, "item": "bronze_bar", "level": 2, "pace_pct": 118, "wear_pct": 165, "base": "head_bronze", "hears": {"level": 2, "reach_pct": 112, "calls": ["tin_ore", "copper_ore", "coal"]}, "description": "Never quick, never broken."},
+  {"id": "metal_steel", "name": "Steel", "part": "metal", "number": 3, "stage": 2, "item": "steel_bar", "level": 3, "pace_pct": 170, "wear_pct": 110, "base": "head_steel", "hears": {"level": 2, "reach_pct": 118, "calls": ["iron_ore", "coal"]}, "description": "Breaks the rock that iron only scratches."},
+  {"id": "metal_brass", "name": "Brass", "part": "metal", "number": 4, "stage": 4, "item": "brass_bar", "level": 2, "pace_pct": 185, "wear_pct": 70, "luck_pct": 120, "base": "head_brass", "hears": {"level": 3, "reach_pct": 128, "calls": ["calamine", "brimstone"]}, "description": "Smooth and very quick, but no friend of hard rock."},
+  {"id": "metal_silver", "name": "Silver", "part": "metal", "number": 5, "stage": 3, "item": "silver_bar", "level": 2, "pace_pct": 135, "wear_pct": 55, "luck_pct": 180, "base": "head_silver", "hears": {"level": 3, "reach_pct": 150, "calls": ["lead_ore", "cinnabar"]}, "description": "Rings at the smallest thing that is out of place."},
+  {"id": "metal_gold", "name": "Gold", "part": "metal", "number": 6, "stage": 4, "item": "gold_bar", "level": 1, "pace_pct": 115, "wear_pct": 40, "luck_pct": 280, "base": "head_gold", "hears": {"level": 3, "reach_pct": 140, "calls": ["gold_ore", "amber", "rough_garnet"]}, "description": "Gold finds gold. It is good for little else."},
+  {"id": "metal_crucible", "name": "Crucible Steel", "part": "metal", "number": 7, "stage": 4, "item": "crucible_steel", "level": 3, "pace_pct": 205, "wear_pct": 135, "base": "head_crucible", "hears": {"level": 3, "reach_pct": 138, "calls": ["marble", "rock_salt"]}, "description": "Pure through and through, and hard to dull."},
+  {"id": "metal_damask", "name": "Damask Steel", "part": "metal", "number": 8, "stage": 5, "item": "damask_steel", "level": 4, "pace_pct": 190, "wear_pct": 240, "learn_pct": 140, "base": "head_damask", "hears": {"level": 4, "reach_pct": 170, "calls": ["rough_garnet", "cinnabar"]}, "description": "Folded so often that it remembers everything."},
+  {"id": "metal_sky", "name": "Sky Steel", "part": "metal", "number": 9, "stage": 5, "item": "sky_steel", "level": 5, "pace_pct": 240, "wear_pct": 90, "learn_pct": 80, "base": "head_sky", "hears": {"level": 4, "reach_pct": 220, "calls": ["sky_iron", "amber"]}, "description": "Nothing in the ground is harder. It never gets used to anybody."},
+  {"id": "metal_lead", "name": "Lead", "part": "metal", "number": 10, "stage": 2, "tools": ["rod"], "item": "lead_bar", "level": 1, "wear_pct": 180, "base": "head_lead", "hears": {"level": 1, "reach_pct": 135, "calls": ["limestone", "clay", "sand"]}, "description": "Deaf to anything fine. It hears what is broad and heavy."},
+
+  {"id": "haft_oak", "name": "Oak", "part": "haft", "number": 0, "stage": 1, "item": "plank", "amount": 1, "base": "haft_oak", "description": "What everybody starts with."},
+  {"id": "haft_birch", "name": "Birch", "part": "haft", "number": 1, "stage": 1, "item": "birch_log", "amount": 1, "pace_pct": 108, "wear_pct": 78, "base": "haft_birch", "description": "Springs back into the next blow. It doesn't last."},
+  {"id": "haft_pine", "name": "Pine", "part": "haft", "number": 2, "stage": 1, "item": "pine_log", "amount": 1, "wear_pct": 72, "learn_pct": 140, "base": "haft_pine", "description": "Soft enough to fit one hand after a day."},
+  {"id": "haft_iron", "name": "Iron", "part": "haft", "number": 3, "stage": 1, "item": "iron_bar", "amount": 2, "pace_pct": 90, "wear_pct": 150, "base": "haft_iron", "description": "Heavy, and it never breaks."},
+  {"id": "haft_steel", "name": "Steel", "part": "haft", "number": 4, "stage": 2, "item": "steel_shaft", "amount": 1, "wear_pct": 135, "learn_pct": 65, "base": "haft_steel", "description": "Strong and straight. It gives nothing back."},
+  {"id": "haft_carved", "name": "Carved Oak", "part": "haft", "number": 5, "stage": 4, "item": "carved_oak", "amount": 1, "pace_pct": 97, "learn_pct": 170, "base": "haft_carved", "description": "Cut for one hand, and that hand learns fast."},
+  {"id": "haft_brass", "name": "Brass Tube", "part": "haft", "number": 6, "stage": 4, "item": "brass_tube", "amount": 1, "pace_pct": 114, "wear_pct": 85, "learn_pct": 80, "base": "haft_brass", "description": "Hollow and light, and quick to bend."},
+
+  {"id": "bare", "name": "Bare", "part": "binding", "number": 0, "stage": 1, "description": "Only the wood."},
+  {"id": "bind_rope", "name": "Rope", "part": "binding", "number": 1, "stage": 1, "item": "rope", "amount": 1, "pace_pct": 106, "wear_pct": 85, "base": "wrap_rope", "description": "Never slips. It rubs the haft thin."},
+  {"id": "bind_leather", "name": "Leather", "part": "binding", "number": 2, "stage": 2, "item": "leather", "amount": 1, "pace_pct": 97, "wear_pct": 125, "base": "wrap_leather", "description": "Takes the shock out of every blow."},
+  {"id": "bind_linen", "name": "Linen", "part": "binding", "number": 3, "stage": 1, "item": "linen_cloth", "amount": 1, "wear_pct": 90, "learn_pct": 130, "base": "wrap_linen", "description": "Dry hands feel more."},
+  {"id": "bind_wool", "name": "Wool", "part": "binding", "number": 4, "stage": 3, "item": "wool_cloth", "amount": 1, "pace_pct": 95, "wear_pct": 108, "luck_pct": 125, "base": "wrap_wool", "description": "Stills the hands, so they notice more."},
+  {"id": "bind_silk", "name": "Silk", "part": "binding", "number": 5, "stage": 3, "item": "silk_cloth", "amount": 1, "pace_pct": 112, "wear_pct": 74, "base": "wrap_silk", "description": "Lets the haft run through the hand."},
+  {"id": "bind_silver", "name": "Silver Wire", "part": "binding", "number": 6, "stage": 4, "item": "silver_wire", "amount": 3, "pace_pct": 94, "luck_pct": 150, "base": "wrap_silver", "description": "Hums when there is more than rock."},
+  {"id": "bind_sky", "name": "Sky Wire", "part": "binding", "number": 7, "stage": 5, "item": "sky_wire", "amount": 2, "pace_pct": 118, "learn_pct": 60, "base": "wrap_sky", "description": "Lighter than bare hands. It belongs to nobody."}
+ ],
+ "balance": [
+  {"id": "tool_over_pct", "value": 10, "unit": "percent", "min": 0, "max": 50, "note": "How much faster a tool from parts is for each level that its metal is harder than it has to be."},
+  {"id": "tool_readings_per_wear", "value": 1, "unit": "count", "min": 1, "max": 100, "note": "A tuned rod is a blow older after so many answers of the ground."},
+  {"id": "gear_wear_spade", "value": 400, "unit": "blows", "min": 5, "max": 500, "note": "Wear of a digging spade."},
+  {"id": "gear_wear_rod", "value": 120, "unit": "blows", "min": 5, "max": 500, "note": "Wear of a tuned rod."}
+ ]
+}

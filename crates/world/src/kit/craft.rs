@@ -3,12 +3,12 @@
 
 use super::{place_of, World};
 use crate::commands::Who;
-use crate::gear::{smithed, whole_wear, MOST_OF_A_KIND};
+use crate::gear::{most_of, smithed, whole_wear};
 use crate::Piece;
 use ff_api::{Audience, CraftAct, CraftSign, GearSign, PlayerId, Refusal};
 use ff_base::Rng;
 use ff_combat::{good_work, worn_as, Parts, Smithed};
-use ff_content::{Ability, Component, Content, ItemId, Socket, Works, MOST_SOCKETS};
+use ff_content::{Ability, Component, Content, ItemId, Made, Socket, StageId, Works, MOST_SOCKETS};
 
 /// Nobody chooses these: smithing leaves them.
 const FLAW: &str = "flaw";
@@ -19,6 +19,7 @@ impl World {
             CraftAct::Make { item, base, parts, work } => self.make_piece(who, (*item, *base), parts, *work),
             CraftAct::Swap { piece, socket, part } => self.swap_part(who, *piece, *socket, *part),
             CraftAct::Wear { piece, on } => self.wear_piece(who, *piece, *on),
+            CraftAct::Refit { piece, base, work } => self.refit_tool(who, *piece, *base, *work),
         }
     }
 
@@ -49,13 +50,57 @@ impl World {
         if socket.takes == FLAW && !self.able(who.id, Ability::KeepFlaw) {
             return Err(Refusal::Invalid {});
         }
-        let order = |stage| self.content.stage(stage).map_or(1, |s| s.order);
-        let reached = self.progress.team(who.team).map_or(1, |t| order(t.stage()));
         let can = |skill: Option<Ability>| skill.is_none_or(|a| self.able(who.id, a));
-        if !can(socket.skill) || !can(part.skill) || order(part.stage) > reached {
+        if !can(socket.skill) || !can(part.skill) || !self.has_reached(who, part.stage) {
             return Err(Refusal::NotUnlocked {});
         }
         Ok(part)
+    }
+
+    fn has_reached(&self, who: Who, stage: StageId) -> bool {
+        let order = |stage| self.content.stage(stage).map_or(1, |s| s.order);
+        order(stage) <= self.progress.team(who.team).map_or(1, |t| order(t.stage()))
+    }
+
+    /// The tool of these first parts, all of which the team knows by now.
+    fn tool_from(&self, who: Who, item: ItemId, base: u32) -> Result<Made<'_>, Refusal> {
+        let made = self.content.made(item, base).ok_or(Refusal::Invalid {})?;
+        let known = made.parts.iter().all(|p| self.has_reached(who, p.stage));
+        known.then_some(made).ok_or(Refusal::NotUnlocked {})
+    }
+
+    /// Puts other first parts into an own tool. It costs what is new in it. What it has got used to and what is fitted
+    /// to it stays; a new head is as whole as a new tool, and has no scars yet.
+    fn refit_tool(&mut self, who: Who, tag: u16, base: u32, work: [u8; 6]) -> Result<(), Refusal> {
+        self.may_change_gear(who.id)?;
+        if self.expedition.is_some() || self.is_guest(who.id) {
+            return Err(Refusal::NotPossibleHere {});
+        }
+        let n = self.fights.tagged(who.id, tag).ok_or(Refusal::NoSuchThing {})?;
+        let mut piece = self.pieces(who.id)[n];
+        let old = self.content.made(piece.item, piece.parts).ok_or(Refusal::NotPossibleHere {})?;
+        let new = self.tool_from(who, piece.item, base)?;
+        let (cost, head) = (new.cost_from(&old), old.head().id != new.head().id || old.metal().id != new.metal().id);
+        if piece.parts == base {
+            return Err(Refusal::Invalid {});
+        }
+        let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
+        bag.take(&cost)?;
+        self.count(|b| &mut b.used, &cost);
+        self.set_bag(who, bag);
+        piece.parts = base;
+        if head {
+            piece.works.past.mends = 0;
+            piece.left = whole_wear(self, &piece, good_work(&self.content, work));
+        }
+        if let Some(pieces) = self.fights.pieces.get_mut(&who.id) {
+            pieces[n] = piece;
+        }
+        self.put_on(who.id, tag);
+        self.choose_tool(who.id, n, true);
+        self.practise(who.id, crate::skills::TINKERING, "skill_for_fitting");
+        self.discover(who);
+        Ok(())
     }
 
     /// Takes one component out and puts another in, or none. The old one is lost, what the piece has got used to stays.
@@ -154,11 +199,12 @@ impl World {
                 first.into_iter().for_each(|(item, n)| add(&mut cost, item, n));
             }
             None if base == 0 => add(&mut cost, item, 1),
+            None => self.tool_from(who, item, base)?.cost().into_iter().for_each(|(item, n)| add(&mut cost, item, n)),
             _ => return Err(Refusal::Invalid {}),
         }
         // nothing that was made with care goes to make room
         let of_a_kind = self.pieces(who.id).iter().filter(|p| p.item == item);
-        if of_a_kind.filter(|p| has_chosen_parts(&self.content, p)).count() >= MOST_OF_A_KIND {
+        if of_a_kind.filter(|p| has_chosen_parts(&self.content, p)).count() >= most_of(&self.content, item) {
             return Err(Refusal::NoRoom {});
         }
         let player = self.players.get(who.id).ok_or(Refusal::NotInGame {})?;
@@ -190,6 +236,9 @@ impl World {
             None => 0,
         };
         self.put_on(who.id, tag);
+        if let Some(n) = self.fights.tagged(who.id, tag) {
+            self.choose_tool(who.id, n, true);
+        }
         self.practise(who.id, crate::skills::TINKERING, "skill_for_fitting");
         self.discover(who);
         let sign = GearSign::Craft { sign: CraftSign::Made { piece: tag, flaw } };
@@ -203,11 +252,14 @@ impl World {
         let place = place_of(&self.content, self.pieces(who.id)[n].item).ok_or(Refusal::NotPossibleHere {})?;
         if on {
             self.put_on(who.id, tag);
+            self.choose_tool(who.id, n, true);
             self.discover(who);
             return Ok(());
         }
+        let chosen = self.choose_tool(who.id, n, false);
         if !self.worn_places(who.id).contains(&(place, n)) {
-            return Err(Refusal::Invalid {});
+            // another tool is in the hand now, but this one would have come back
+            return if chosen { Ok(()) } else { Err(Refusal::Invalid {}) };
         }
         self.fights.kit_mut(who.id).on.remove(&(place as u8));
         let (mut gear, nothing) = (self.fights.gear(who.id), self.fights.nothing_on(who.id));
@@ -258,11 +310,12 @@ impl World {
     }
 }
 
-/// Whether somebody has put something into it: a flaw alone is not that.
+/// Whether somebody has put something into it: a flaw alone is not that. A tool of chosen parts counts too.
 pub(crate) fn has_chosen_parts(content: &Content, piece: &Piece) -> bool {
     let sockets = content.gear.pattern(piece.item).map_or(&[][..], |p| &p.sockets);
     let flaw = |n: usize| sockets.get(n).is_some_and(|s| s.takes == FLAW);
-    piece.works.parts.iter().enumerate().any(|(n, part)| *part > 0 && !flaw(n))
+    let tool = piece.parts != 0 && content.made(piece.item, piece.parts).is_some();
+    tool || piece.works.parts.iter().enumerate().any(|(n, part)| *part > 0 && !flaw(n))
 }
 
 /// Which flaw bad work leaves: too hot burns the edge, too cold shuts it, uneven beats warp, and so on.

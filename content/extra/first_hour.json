@@ -885,6 +885,8 @@
      "felling_hatchet",
      "miners_pick",
      "field_sickle",
+     "digging_spade",
+     "tuned_rod",
      "copper_rod"
     ]
    },
@@ -5109,6 +5111,7 @@
    "copper_foil",
    "copper_rod",
    "cut_stone",
+   "digging_spade",
    "ember_staff",
    "felling_hatchet",
    "field_sickle",
@@ -5153,6 +5156,7 @@
    "timber_beam",
    "timber_frame",
    "tourniquet",
+   "tuned_rod",
    "wet_brick",
    "windlass",
    "woven_belting"
@@ -5257,6 +5261,7 @@
    "copper_ore",
    "copper_rod",
    "cut_stone",
+   "digging_spade",
    "ember_staff",
    "felling_hatchet",
    "field_sickle",
@@ -5306,6 +5311,7 @@
    "timber_beam",
    "timber_frame",
    "tourniquet",
+   "tuned_rod",
    "wet_brick",
    "windlass",
    "woven_belting"

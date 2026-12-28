@@ -32,6 +32,8 @@ wire_struct! {
         pub whole: u8,
         /// The number of the component in its socket `shape`, 0 for none.
         pub shape: u16,
+        /// The first parts of a tool, as `Piece::parts`, 0 for everything else.
+        pub parts: u32,
     }
 }
 

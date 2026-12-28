@@ -130,7 +130,7 @@ impl Run {
     /// The simplest tool that hands need for this, made by hand if there is none yet, the first from what comes loose.
     fn tool_for(&mut self, item: ItemId) -> Vec<(ItemId, u32)> {
         let c = self.c.clone();
-        let Some(tool) = c.by_hand(item, |_| 0).lacks else { return vec![] };
+        let Some(tool) = c.by_hand(item, |_| 0, &[]).lacks else { return vec![] };
         if !self.made.contains(&tool) {
             let recipe = c.recipes.iter().position(|r| r.by_hand && r.outputs[0].0 == tool).unwrap();
             let recipe = RecipeId(recipe as u16);

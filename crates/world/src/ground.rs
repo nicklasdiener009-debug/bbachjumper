@@ -219,8 +219,8 @@ impl World {
                 self.grounds.seeks.insert(who.id, item);
             }
             GroundAct::Listen {} => {
-                let (level, ..) = self.rod(who.id).ok_or(Refusal::NotEnoughItems {})?;
-                if self.seeks(who.id).is_some_and(|ore| self.content.rod_for(ore) > level) {
+                let rod = self.rod(who.id).ok_or(Refusal::NotEnoughItems {})?;
+                if self.seeks(who.id).is_some_and(|ore| rod.reach(ore, self.content.rod_for(ore)).is_none()) {
                     return Err(Refusal::NotUnlocked {});
                 }
                 if self.map.storey(who.pos) != 0 {
@@ -229,16 +229,15 @@ impl World {
                 if self.fights.is_armed(who.id) || self.animals.carries(who.id) || self.listens(who.id).is_some() {
                     return Err(Refusal::Busy {});
                 }
-                let until = self.step + self.number("dowse_seconds", 3).min(60) * STEPS_PER_SECOND;
+                let steps = self.number("dowse_seconds", 3).min(60) * STEPS_PER_SECOND;
+                let until = self.step + steps * u64::from(rod.time_pct.clamp(10, 1000)) / 100;
                 self.grounds.listens.insert(who.id, (until, who.pos));
+                if let Some(n) = rod.own {
+                    self.take_up(who.id, n);
+                }
             }
         }
         Ok(())
-    }
-
-    /// See `Content::best_rod`.
-    pub fn rod(&self, player: PlayerId) -> Option<(u8, u32, ItemId)> {
-        self.content.best_rod(self.players.get(player)?.bag.slots().iter().flatten().map(|s| s.item))
     }
 
     /// Once a step: rods answer. Once a second: what somebody has come close to.
@@ -327,22 +326,25 @@ impl World {
     /// The rod answers: how far off the nearest unknown vein is of what it looks for, as finely as the player hears it.
     fn hear(&mut self, who: Who) {
         self.begin_ground(who.team);
-        let Some((level, rod, _)) = self.rod(who.id).filter(|_| self.able(who.id, Ability::Dowse)) else { return };
+        let Some(rod) = self.rod(who.id).filter(|_| self.able(who.id, Ability::Dowse)) else { return };
+        let ore = self.seeks(who.id);
+        let hears = |ore: ItemId, deeper: u8| rod.reach(ore, self.content.rod_for(ore) + deeper);
         // Another rod or another ore since they began to listen.
-        if self.seeks(who.id).is_some_and(|ore| self.content.rod_for(ore) > level) {
+        if ore.is_some_and(|ore| hears(ore, 0).is_none()) {
             return;
         }
         let knack = self.knack(who.id);
         let reach = self.number("dowse_reach_mm", 250_000).min(FARTHEST_MM);
-        let reach = (reach * u64::from(rod) / 100 * u64::from(knack.reach_pct) / 100).clamp(1000, FARTHEST_MM);
-        let ore = self.seeks(who.id);
+        let reach_of = |rod_pct: u32| {
+            (reach * u64::from(rod_pct) / 100 * u64::from(knack.reach_pct) / 100).clamp(1000, FARTHEST_MM)
+        };
         let Some(ground) = self.grounds.teams.get(&who.team) else { return };
         // What lies deep wants a rod one level better.
         let sought = |d: &OrePlace, deeper: u8| {
             let item = self.content.resource(d.resource)?.item;
             let far = apart(who.pos, d.pos);
-            let hears = ore.is_none_or(|o| item == o) && self.content.rod_for(item) + deeper <= level;
-            (hears && far <= reach).then_some(far)
+            let reach = hears(item, deeper).filter(|_| ore.is_none_or(|o| item == o)).map(reach_of);
+            reach.is_some_and(|reach| far <= reach).then_some(far)
         };
         let veins = self.map.deposits().filter(|(id, _)| !ground.veins.contains_key(id));
         let veins = veins.filter_map(|(vein, d)| Some((sought(d, 0)?, 0, Under::Vein { vein }, d.pos)));
@@ -358,14 +360,23 @@ impl World {
             (*far, *kind, number)
         });
         let (x, z) = (who.pos.x, who.pos.z);
-        let quiet = Reading { ore, x, z, near_mm: 0, far_mm: reach as u32, quarter: 0, deep: false };
+        let quiet = |ore: Option<ItemId>| {
+            let far_mm = reach_of(ore.and_then(|o| hears(o, 0)).unwrap_or(rod.reach_pct)) as u32;
+            Reading { ore, x, z, near_mm: 0, far_mm, quarter: 0, deep: false }
+        };
         let Some((far, kind, of, at)) = nearest else {
-            return self.note(who, Heard { reading: quiet, of: None });
+            // A rod that hears only some of them has said nothing about the others.
+            let of: Vec<_> =
+                if ore.is_none() && rod.only { rod.calls.iter().copied().map(Some).collect() } else { vec![ore] };
+            let of: Vec<_> = of.into_iter().filter(|o| o.is_none_or(|o| hears(o, 0).is_some())).map(quiet).collect();
+            of.into_iter().for_each(|reading| self.note(who, Heard { reading, of: None }));
+            return self.rod_did(who.id, rod.own);
         };
         // About the same place always gives the same answer, so nobody gets a finer one by asking again.
         let [across, along] = [x, z].map(|at| at.div_euclid(SAME_PLACE_MM as i32));
         let mut rng = Rng::new(self.seed, &format!("rod {of:?} {across} {along}"));
-        let blurred = |far: u64| far * self.number("dowse_blur_pct", 22).min(100) / u64::from(knack.sharp_pct).max(1);
+        let blur = self.number("dowse_blur_pct", 22).min(100) * u64::from(rod.ring_pct) / 100;
+        let blurred = |far: u64| far * blur / u64::from(knack.sharp_pct).max(1);
         // The ring is as wide as its own middle says and not as the true distance, which nobody can work out from it.
         let middle = far - blurred(far) / 2 + rng.below(blurred(far) + 1);
         let half = blurred(middle).max(FINEST_MM);
@@ -373,14 +384,22 @@ impl World {
         let quarter =
             if self.able(who.id, Ability::Bearing) { 1 + u8::from(at.x < x) + 2 * u8::from(at.z < z) } else { 0 };
         let (near_mm, far_mm) = (low as u32, (low + 2 * half) as u32);
-        let reading = Reading { near_mm, far_mm, quarter, deep: kind == 1, ..quiet };
+        let reading = Reading { near_mm, far_mm, quarter, deep: kind == 1, ..quiet(ore) };
         self.note(who, Heard { reading, of: Some(of.clone()) });
+        self.rod_did(who.id, rod.own);
         if far > STANDS_MM * 2 && !self.is_pinned(who.team, &of) {
             return;
         }
         match of {
             Under::Vein { vein } => self.learn_vein(who, vein, self.able(who.id, Ability::Assay), true),
             Under::Lode { lode } => self.learn_lode(who, lode),
+        }
+    }
+
+    /// An own rod has given an answer.
+    fn rod_did(&mut self, player: PlayerId, own: Option<usize>) {
+        if let Some(n) = own {
+            self.tool_did(player, n, "tool_readings_per_wear");
         }
     }
 

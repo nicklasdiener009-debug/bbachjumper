@@ -82,8 +82,7 @@ impl Client {
         let does = &self.view.does;
         let last = does.in_hand.filter(|_| matches!(does.doing, Doing::Gathering {} | Doing::Swinging {}));
         let hands = &self.view.hands;
-        let tool =
-            self.view.content.tool_at_hand(last.or(hands.tool), self.view.slots.iter().flatten().map(|s| s.item));
+        let tool = self.view.tool_waiting(last.or(hands.tool));
         let builds = hands.grip.choice().is_some();
         self.view.hands.tool = tool;
         if builds {

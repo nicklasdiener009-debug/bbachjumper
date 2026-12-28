@@ -12,7 +12,6 @@ use ff_content::{Ability, Habit, ItemId, Past, Stat, Stats, When};
 const BODY: usize = 2;
 const LIMBS: usize = 3;
 const HANDS: usize = 4;
-const TOOL: usize = 8;
 
 /// Whoever takes a piece gets half of what it has learned, since hands differ.
 pub(crate) fn halve(past: &mut Past) {
@@ -171,47 +170,6 @@ impl World {
         }
     }
 
-    /// The tool that is on, and whether it is the one for gathering this.
-    fn tool_for(&self, id: PlayerId, item: ItemId) -> Option<(usize, Habit, bool)> {
-        let (_, n) = self.worn_places(id).into_iter().find(|(place, _)| *place == TOOL)?;
-        let kind = &self.content.gear.pattern(self.pieces(id)[n].item)?.id;
-        let crop = self.is_crop(item);
-        let log = self.content.item(item).is_some_and(|i| i.id.ends_with("_log"));
-        let (habit, fits) = match kind.as_str() {
-            "hatchet" => (Habit::Felling, log),
-            "pick" => (Habit::Mining, !log && !crop),
-            "sickle" => (Habit::Reaping, crop),
-            _ => return None,
-        };
-        Some((n, habit, fits))
-    }
-
-    /// What their gear makes of the pace of gathering, in percent. A wrong tool that is on takes away what gear says
-    /// about gathering. How fast an axe or a pickaxe is comes with its item (`tools.rs`); a sickle is no such tool.
-    pub(crate) fn tool_pace(&self, id: PlayerId, pace: u32) -> u32 {
-        let Some(item) = self.players.gathering(id) else { return pace };
-        let gear = self.fights.sum(id).map_or(0, |s| i64::from(s.stats[Stat::Gather as usize]));
-        let more = match self.tool_for(id, item) {
-            Some((_, Habit::Reaping, true)) => gear + self.number("gear_tool_gather_pct", 25) as i64,
-            Some((_, _, true)) => gear,
-            Some(_) => 0,
-            None => gear,
-        };
-        (i64::from(pace) * (100 + more).max(10) / 100) as u32
-    }
-
-    /// A piece was gathered by hand.
-    pub(crate) fn gear_gathered(&mut self, id: PlayerId, item: ItemId) {
-        let Some((n, habit, true)) = self.tool_for(id, item) else { return };
-        self.gear_used(id, n, habit, 1);
-        let piece = self.pieces(id)[n];
-        let used = piece.works.past.habits.iter().find(|h| h.1 > 0 && h.0 == habit as u8).map_or(0, |h| h.1);
-        if u64::from(used).is_multiple_of(self.number("gear_tool_gathers_per_wear", 5).max(1)) {
-            let name = self.content.item(piece.item).map(|i| i.id.clone());
-            self.wear(id, name.as_deref(), piece.parts);
-        }
-    }
-
     /// The level of each habit of a piece.
     fn levels(&self, piece: &Piece) -> Vec<(u8, usize)> {
         let level = |(habit, uses): &(u8, u16)| {
@@ -228,7 +186,8 @@ impl World {
     pub(crate) fn gear_used(&mut self, id: PlayerId, n: usize, habit: Habit, times: u16) {
         let Some(piece) = self.pieces(id).get(n).copied() else { return };
         // what is quick or slow to learn gets a use more or less now and then
-        let pct = (100 + self.own_number(&piece, Stat::Learn)).max(0) as u64 * u64::from(times);
+        let tool = self.content.made(piece.item, piece.parts).map_or(100, |made| u64::from(made.learn_pct()));
+        let pct = (100 + self.own_number(&piece, Stat::Learn)).max(0) as u64 * tool / 100 * u64::from(times);
         let times = pct / 100 + u64::from(self.step % 100 < pct % 100);
         let before = self.levels(&piece);
         let Some(pieces) = self.fights.pieces.get_mut(&id) else { return };

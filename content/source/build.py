@@ -40,8 +40,8 @@ HARD = {i: ("pick", 1) for i in "iron_ore copper_ore limestone".split()} | {i: (
 HARD |= {i: ("axe", 1) for i in ("oak_log", *WOODS)}
 LOOSE = {"axe": "stick", "pick": "loose_stone"}
 # The best one in the bag is used by itself: kind, level, and how fast it is.
-TOOLS = {"stone_axe": ("axe", 1, 60), "iron_axe": ("axe", 2, 100), "steel_axe": ("axe", 3, 160), "stone_pick": ("pick", 1, 60), "iron_pick": ("pick", 2, 100), "steel_pick": ("pick", 3, 160), "felling_hatchet": ("axe", 2, 125), "miners_pick": ("pick", 2, 125),
-    "hazel_rod": ("rod", 1, 60), "copper_rod": ("rod", 2, 100), "silver_rod": ("rod", 3, 150), "star_rod": ("rod", 4, 220)}
+TOOLS = {"stone_axe": ("axe", 1, 60), "iron_axe": ("axe", 2, 100), "steel_axe": ("axe", 3, 160), "stone_pick": ("pick", 1, 60), "iron_pick": ("pick", 2, 100), "steel_pick": ("pick", 3, 160), "felling_hatchet": ("axe", 2, 125), "miners_pick": ("pick", 2, 125), "field_sickle": ("sickle", 2, 125), "digging_spade": ("spade", 2, 125),
+    "hazel_rod": ("rod", 1, 60), "copper_rod": ("rod", 2, 100), "silver_rod": ("rod", 3, 150), "star_rod": ("rod", 4, 220), "tuned_rod": ("rod", 1, 80)}
 # From so many metres off somebody who walks by sees what stands in the open. What lies in the ground: 35.
 SEEN = {"grove": 90, "field": 90, "pasture": 90, "spring": 70, "seep": 50}
 # How often a lode deep down is of this, against the others.
@@ -185,7 +185,7 @@ HAND = "hazel_rod copper_rod stick loose_stone stone_axe stone_pick iron_axe iro
 # Basics are made anywhere; these by hand only near their bench.
 AT = {i: "shaping_bench" for i in "iron_axe iron_pick peg nail iron_strap linen_thread rope linen_cloth linen_bandage".split()}
 AT.update(hazel_rod="joiner_bench", copper_rod="joiner_bench", cog_wheel="joiner_bench", splint="joiner_bench", steel_axe="joiner_bench", steel_pick="joiner_bench")
-GEAR = ("padded_", "riveted_", "plate_helm", "plate_breast", "plate_legs", "fine_longsword", "fine_axe", "fine_mace", "fine_dagger", "fine_bow", "fine_shield", "repeating_crossbow", "spring_gauntlet", "sprint_greaves", "gale_staff", "frost_staff", "ember_staff", "felling_hatchet", "miners_pick", "field_sickle", "arm_")
+GEAR = ("padded_", "riveted_", "plate_helm", "plate_breast", "plate_legs", "fine_longsword", "fine_axe", "fine_mace", "fine_dagger", "fine_bow", "fine_shield", "repeating_crossbow", "spring_gauntlet", "sprint_greaves", "gale_staff", "frost_staff", "ember_staff", "felling_hatchet", "miners_pick", "field_sickle", "digging_spade", "tuned_rod", "arm_")
 # What the weathering yard makes comes out right only in one country, or only high up.
 RIPENS = {"bog_oak": {"region": "tar_marsh"}, "hone_stone": {"region": "iron_hills"}, "fullers_earth": {"region": "stonevale"},
     "sun_linen": {"region": "dyers_meadow"}, "knee_timber": {"region": "greatwood"}, "cold_set_steel": {"from_m": 200}}
@@ -529,7 +529,7 @@ balance.append({"id":"fare_minutes","value":TF["fare_minutes"],"unit":"count","m
 SK=json.loads((H/"skills.json").read_text()); balance+=SK["balance"]
 for s in SK["skills"]: s["stage"]=SID[s["stage"]-1]
 # what gear is put together from: a file for each area, in short forms that are spelled out here
-GEAR={k:[] for k in ("traits","patterns","components","reactions","habits")}; gear_files={k:{} for k in GEAR}
+GEAR={k:[] for k in ("traits","patterns","components","reactions","habits","tool_parts")}; gear_files={k:{} for k in GEAR}
 def strengths(t): return {w.split()[0]:int(w.split()[1]) for w in filter(None,(x.strip() for x in t.split(",")))} if isinstance(t,str) else t
 def gear_act(t):
     if not isinstance(t,str): return t
@@ -556,6 +556,9 @@ for f in sorted((H/"gear").glob("*.json")):
                 if "cost" in e: e["cost"]=parts(e["cost"])
                 if not e.get("cost"): e.pop("cost",None)
             if k in ("components","reactions"): gear_gives(e)
+            if k=="tool_parts":
+                e["stage"]=SID[e["stage"]-1]
+                if "tool" in e: e["tools"]=[e.pop("tool")]
             if k=="habits": e["levels"]=[gear_gives(l) for l in e["levels"]]
         if one.get(k): gear_files[k][f.stem]=one[k]
 # what heals wounds

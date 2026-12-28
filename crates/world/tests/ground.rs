@@ -25,6 +25,7 @@ fn flat(a: Pos, b: Pos) -> u64 {
 fn prospector() -> Game {
     let mut c = easy_content(true);
     c.balance.insert("raise_by_hand".into(), 1);
+    all_tool_parts(&mut c);
     let guild = c.guilds.iter_mut().find(|g| g.guild == PROSPECTORS).unwrap();
     guild.works[0].gift.ability = Some(Ability::DeepEar);
     guild.works[0].price.truncate(1);
@@ -205,4 +206,73 @@ fn a_lode_is_there_only_for_the_team_that_found_it() {
     let again = loaded(&g.w, &g.w.sections()).unwrap();
     assert_eq!(again.team_ground(TeamId(0)), g.w.team_ground(TeamId(0)));
     assert_eq!(again.lode(0), Some(&d));
+}
+
+/// Makes a rod of its own from these parts, and lays the others aside.
+fn tuned(g: &mut Game, names: [&str; 4]) -> u16 {
+    let (item, base) = tool(g.w.content(), names);
+    let cost = g.w.content().made(item, base).unwrap().cost();
+    for (item, _) in cost {
+        let id = g.w.content().item(item).unwrap().id.clone();
+        g.conjure(&[&id]);
+    }
+    let make = CraftAct::Make { item, base, parts: vec![], work: [85, 128, 128, 128, 128, 128] };
+    g.act(PlayerCommand::Gear { act: GearAct::Craft { act: make } });
+    g.w.pieces(g.me).last().unwrap().works.tag
+}
+
+#[test]
+fn a_rod_from_parts_hears_by_its_head_and_its_metal() {
+    let mut g = prospector();
+    let [iron, copper] = ["iron_ore", "copper_ore"].map(|i| g.item(i));
+    g.walk(0, 30_000);
+
+    // A needle hears what its tip calls, and says of each of these alone that it isn't near.
+    tuned(&mut g, ["needle", "metal_copper", "haft_iron", "bare"]);
+    g.act(seek(Some(iron)));
+    assert_eq!(g.attempt(listen()), Err(Refusal::NotUnlocked {}));
+    g.act(seek(None));
+    let r = hears(&mut g);
+    assert!(r.ore.is_some() || !r.is_quiet(), "{r:?}");
+    g.act(seek(Some(copper)));
+    hears(&mut g);
+    let far = |g: &mut Game| {
+        let heard = &g.w.team_ground(TeamId(0)).unwrap().heard;
+        heard.iter().map(|h| h.reading.far_mm).max().unwrap()
+    };
+    let needle = far(&mut g);
+
+    // A pendulum takes twice as long, and its ring is half as wide.
+    g.act(seek(Some(iron)));
+    let mut widths = vec![];
+    for (head, seconds) in [("forked", 4), ("pendulum", 8)] {
+        let tag = tuned(&mut g, [head, "metal_copper", "haft_oak", "bare"]);
+        g.act(listen());
+        g.run(seconds * STEPS_PER_SECOND as u32 / 2);
+        assert!(g.w.listens(g.me).is_some(), "{head} still swings");
+        g.w.take_events();
+        g.run(seconds * STEPS_PER_SECOND as u32 / 2);
+        let said = |e| if let Event::Listened { reading, .. } = e { Some(reading) } else { None };
+        let r = g.w.take_events().into_iter().find_map(said).unwrap();
+        assert!(!r.is_quiet(), "{r:?}");
+        widths.push((r.far_mm - r.near_mm, r.far_mm));
+        let on = g.w.wears(g.me).into_iter().find(|(place, _)| *place == 8).unwrap().1;
+        assert!(on.works.tag == tag && on.works.past.habits[0].1 > 0, "it is in the hand and gets used to it");
+    }
+    let [(fork, at), (swing, _)] = widths[..] else { panic!() };
+    assert!(swing * 10 < fork * 7, "{widths:?}");
+    assert!(u64::from(needle) > 0 && at > 0);
+
+    // What it is of wears off.
+    let tag = g.w.pieces(g.me).last().unwrap().works.tag;
+    let left = |g: &Game| g.w.pieces(g.me).iter().find(|p| p.works.tag == tag).unwrap().left;
+    let new = left(&g);
+    for _ in 0..12 {
+        g.act(listen());
+        g.run(8 * STEPS_PER_SECOND as u32);
+    }
+    assert!(left(&g) < new, "{new}");
+    let again = loaded(&g.w, &g.w.sections()).unwrap();
+    assert_eq!(again.sections(), g.w.sections());
+    g.assert_balanced();
 }

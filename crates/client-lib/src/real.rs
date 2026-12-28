@@ -843,14 +843,14 @@ fn ground(client: &Client) -> map::Underground {
         }
     });
     let rod = client.dowses().then(|| {
-        let (best, own) = (client.best_rod(), client.own_rod());
-        let level = best.map_or(0, |(level, ..)| level);
+        let own = client.own_rod();
+        let best = client.rod_for(own.seeks);
         let mut hears: Vec<ItemId> = content.resources.iter().map(|r| r.item).collect();
-        hears.retain(|i| content.rod_for(*i) <= level);
+        hears.retain(|i| client.rod_for(Some(*i)).is_some_and(|r| r.reach(*i, content.rod_for(*i)).is_some()));
         let (tick, part) = client.moment();
         let left = |until: u64| (until as f64 - tick as f64 - f64::from(part)) / ff_base::TICKS_PER_SECOND as f64;
         map::Rod {
-            item: best.and_then(|(.., item)| id(item)).unwrap_or_default(),
+            item: best.and_then(|r| id(r.item)).unwrap_or_default(),
             seeks: own.seeks.and_then(id).unwrap_or_default(),
             hears: hears.into_iter().filter_map(id).collect(),
             listens: own.until.map(|until| left(until).max(0.0)),

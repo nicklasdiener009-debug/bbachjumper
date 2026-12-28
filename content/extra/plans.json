@@ -524,6 +524,70 @@
   ]
  },
  {
+  "id": "plan_digging_spade",
+  "name": "Plan: Digging Spade",
+  "stage": "settlement",
+  "makes": "digging_spade",
+  "per_min": 48.0,
+  "slowest_supply_busy_pct": 90,
+  "machines": [
+   {
+    "recipe": "digging_spade",
+    "count": 8
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 5
+   },
+   {
+    "recipe": "peg",
+    "count": 2
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 216.0
+   },
+   {
+    "item": "plank",
+    "per_min": 36.0
+   }
+  ]
+ },
+ {
+  "id": "plan_tuned_rod",
+  "name": "Plan: Tuned Rod",
+  "stage": "settlement",
+  "makes": "tuned_rod",
+  "per_min": 30.0,
+  "slowest_supply_busy_pct": 75,
+  "machines": [
+   {
+    "recipe": "tuned_rod",
+    "count": 5
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 1
+   },
+   {
+    "recipe": "peg",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 45.0
+   },
+   {
+    "item": "plank",
+    "per_min": 15.0
+   }
+  ]
+ },
+ {
   "id": "plan_peg",
   "name": "Plan: Oak Peg",
   "stage": "settlement",

@@ -73,7 +73,7 @@ use ff_animals::way::{self, Land, Spot, Ways};
 use ff_api::{EntityId, Filter, Piece, PlayerCommand, Refusal, RouteStop, SignedOn, SiteId, Stack, TeamId};
 use ff_base::{Pos, StateHash};
 use ff_combat::{Gear, DEEP};
-use ff_content::{Ability, Amounts, Content, Craft, ItemId, ToolKind, EXTRA_POINTS};
+use ff_content::{Ability, Amounts, Content, Craft, ItemId, RodHears, ToolKind, EXTRA_POINTS};
 use ff_factory::{Factory, Seen};
 pub use ff_hands::{name_of, named, tidy_name, LONGEST_NAME};
 use ff_protocol::Swing;
@@ -776,8 +776,7 @@ impl Client {
         if busy || !up || !may_swing(me.does.doing) || self.state() != &State::Playing {
             return;
         }
-        let bag = self.view.slots.iter().flatten().map(|s| s.item);
-        self.view.hands.swung = Some((now, self.view.content.tool_at_hand(self.view.hands.tool, bag)));
+        self.view.hands.swung = Some((now, self.view.tool_waiting(self.view.hands.tool)));
         self.emote(SWINGS_AT_NOTHING);
     }
 
@@ -1307,9 +1306,9 @@ impl Client {
         self.view.rod
     }
 
-    /// The best rod in the bag: its level, how far it hears, in percent, and what it is.
-    pub fn best_rod(&self) -> Option<(u8, u32, ItemId)> {
-        self.view.best_rod()
+    /// The rod that hears this ore, or the best one for everything.
+    pub fn rod_for(&self, ore: Option<ItemId>) -> Option<RodHears> {
+        self.view.rod_for(ore)
     }
 
     /// Whether a rod answers to this player.
@@ -1351,8 +1350,7 @@ impl Client {
         if matches!(self.source, Source::Online(_)) && self.state() != &State::Playing {
             return false;
         }
-        let bag = self.view.slots.iter().flatten().map(|s| s.item);
-        if self.view.content.tool_at_hand(Some(tool), bag) != Some(tool) {
+        if self.view.tool_waiting(Some(tool)) != Some(tool) {
             return false;
         }
         self.hold(None);
@@ -1368,8 +1366,7 @@ impl Client {
 
     /// The tool that waits in the hand, as far as nothing to build is in it.
     pub fn tool_in_hand(&self) -> Option<ItemId> {
-        let bag = self.view.slots.iter().flatten().map(|s| s.item);
-        self.view.content.tool_at_hand(self.view.hands.tool, bag).filter(|_| self.view.hands.grip.choice().is_none())
+        self.view.tool_waiting(self.view.hands.tool).filter(|_| self.view.hands.grip.choice().is_none())
     }
 
     /// Sends 40 ms of the own voice, or that it ended if `sound` is empty. Lost while the line is down.
