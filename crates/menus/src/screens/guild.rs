@@ -389,7 +389,7 @@ impl Guild {
 }
 
 /// The name of what is chosen, in the middle under its picture. Returns where it ends.
-fn heading(p: &Painter, x: f32, y: f32, wide: f32, name: &str) -> f32 {
+pub(super) fn heading(p: &Painter, x: f32, y: f32, wide: f32, name: &str) -> f32 {
     let long = p.layout_no_wrap(name.to_owned(), Weight::Title.font(m::PLACE), m::BONE).size().x;
     let size = if long > wide { (m::PLACE * wide / long).floor() } else { m::PLACE };
     m::words(p, pos2(x, y), Align::Center, name, size, m::BONE, Weight::Title, false).bottom()
@@ -416,14 +416,14 @@ fn beside(p: &Painter, at: Pos2, wide: f32, name: &str, ink: Color32) {
 }
 
 /// Something that isn't there yet: its lines, and a breath of the thing itself.
-fn missing(kit: &Kit, p: &Painter, key: &str, on: Rect, strength: f32) {
+pub(super) fn missing(kit: &Kit, p: &Painter, key: &str, on: Rect, strength: f32) {
     let lines = kit.look.pieces.outline(p, key, on, strength);
     let rest = if lines { 0.1 } else { 0.3 };
     kit.draw_icon(p, key, on, Color32::from_white_alpha((255.0 * rest * strength) as u8));
 }
 
 /// The same while it comes together from its own pieces.
-fn comes(kit: &Kit, p: &Painter, key: &str, on: Rect, share: f32) {
+pub(super) fn comes(kit: &Kit, p: &Painter, key: &str, on: Rect, share: f32) {
     p.ctx().request_repaint();
     if !kit.look.pieces.paint(p, key, on, share, 1.0 - share) {
         kit.draw_icon(p, key, on, Color32::from_white_alpha((255.0 * share) as u8));
@@ -440,7 +440,7 @@ fn way_to(from: Pos2, to: Pos2) -> Vec<Pos2> {
 }
 
 /// A line of light along a way, as far as it has run.
-fn light(p: &Painter, way: &[Pos2], run: f32) {
+pub(super) fn light(p: &Painter, way: &[Pos2], run: f32) {
     let long: f32 = way.windows(2).map(|w| w[0].distance(w[1])).sum();
     let mut left = long * run;
     for pair in way.windows(2) {

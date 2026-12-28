@@ -50,7 +50,9 @@ struct Outline {
 }
 
 /// So many outlines are kept.
-const OUTLINES: usize = 64;
+const OUTLINES: usize = 192;
+/// And so many are made ready at the same time.
+const AT_ONCE: usize = 8;
 /// How many times smaller than the large picture an outline is: the lines of a small one would fall between its pixels.
 fn finer(pixels: f32) -> usize {
     match pixels {
@@ -84,6 +86,10 @@ impl Pieces {
         let mut kept = self.1.borrow_mut();
         let mut one = match kept.iter().position(|o| o.key == key && o.finer == finer) {
             Some(at) => kept.remove(at),
+            None if kept.iter().filter(|o| o.made.is_none()).count() >= AT_ONCE => {
+                p.ctx().request_repaint();
+                return false;
+            }
             None => {
                 let (ready, coming) = channel();
                 std::thread::spawn(move || {

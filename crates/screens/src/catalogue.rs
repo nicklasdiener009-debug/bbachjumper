@@ -628,6 +628,8 @@ pub struct Catalogue {
     pub lessons: Vec<Lesson>,
     /// The balance numbers of fights and gear, for the page that compares weapons and armour, of keepsakes and of cellars.
     pub fights: BTreeMap<String, f64>,
+    /// How many ranks a branch of skills has.
+    pub skill_ranks: usize,
     /// The balance numbers that skills change, each with its unit.
     pub tuned: BTreeMap<String, (f64, String)>,
     /// Trees are felled with an axe and rock is broken with a pickaxe.
@@ -753,6 +755,7 @@ impl Catalogue {
         weave(&mut all.skills);
         // Where benches are switched off, everything made by hand is made anywhere.
         let numbers = list::<Number>(files, "balance").unwrap_or_default();
+        all.skill_ranks = (1..).take_while(|n| numbers.contains_key(&format!("skill_rank_{n}"))).count();
         let tuned = all.skills.values().flat_map(|s| s.tunes.keys());
         all.tuned = tuned.filter_map(|id| numbers.get(id).map(|n| (id.clone(), (n.value, n.unit.clone())))).collect();
         if !numbers.iter().any(|(id, n)| id == "craft_at_bench" && n.value != 0.0) {

@@ -85,12 +85,28 @@ impl Screens {
             () if have(&s.knack.id) => "",
             () if have(&s.not_with) => "other",
             () if order(&game.stage) < order(&s.stage) => "stage",
-            () if !s.before.iter().all(|group| group.iter().any(have)) => "needs",
             () if branches().any(|b| rank(b) < s.rank) => "rank",
             () if s.with.is_empty() && branches().any(|b| open[b] < 1) => "rank",
             () if game.skills.len() >= game.skills_most as usize => "full",
+            () if !s.before.iter().all(|group| group.iter().any(have)) => "needs",
             () => "",
         }
+    }
+
+    /// Whether a skill can be learned at once together with all that is missing before it.
+    fn whole_way(&self, s: &Skill, way: &[&str], open: &[i64]) -> bool {
+        let mut open = open.to_vec();
+        let steps = way.iter().filter_map(|id| self.all.skills.get(*id)).chain([s]);
+        for (n, step) in steps.enumerate() {
+            let room = self.game.skills.len() + n < self.game.skills_most as usize;
+            if !room || !["", "needs"].contains(&self.skill_waits(step, &open)) {
+                return false;
+            }
+            if let Some(b) = BRANCHES.iter().position(|b| *b == step.branch && step.with.is_empty()) {
+                open[b] -= 1;
+            }
+        }
+        !way.is_empty()
     }
 
     /// The branches with the player's rank in each, and all skills.
@@ -104,9 +120,8 @@ impl Screens {
         let open: Vec<i64> = BRANCHES.iter().enumerate().map(|(b, id)| i64::from(ranks(b).0) - used(id)).collect();
         let branches: Vec<Value> = (BRANCHES.iter().enumerate())
             .map(|(b, id)| {
-                let last = all.skills.values().filter(|s| s.branch == *id || s.with == *id);
-                json!({"id": id, "rank": ranks(b).0, "tenths": ranks(b).1, "open": open[b].max(0),
-                    "skills": last.count()})
+                json!({"id": id, "rank": ranks(b).0, "ranks": all.skill_ranks, "tenths": ranks(b).1,
+                    "open": open[b].max(0)})
             })
             .collect();
         let mut skills: Vec<&Skill> = all.skills.values().collect();
@@ -115,6 +130,7 @@ impl Screens {
             .map(|s| {
                 let id = &s.knack.id;
                 let mine = game.skills.contains(id);
+                let kind = if all.items.contains_key(&s.like) { "item" } else { "machine" };
                 let grown = game.grown.get(id).copied().unwrap_or(0);
                 let place = |b: &String| BRANCHES.iter().position(|o| o == b);
                 // The rank to get to: that of the skill, or the next one of a branch without a point left.
@@ -125,13 +141,14 @@ impl Screens {
                 let makes: Vec<Value> = (std::iter::once(&s.by_hand).chain(&s.later).enumerate())
                     .flat_map(|(grade, list)| list.iter().map(move |r| json!({"recipe": r, "grade": grade})))
                     .collect();
+                let way = if mine { vec![] } else { self.way_to(s) };
                 json!({"id": id, "name": s.knack.name, "description": s.knack.description, "branch": s.branch,
-                    "with": s.with, "ring": s.ring, "like": s.like, "mine": mine, "why": self.skill_waits(s, &open),
+                    "with": s.with, "ring": s.ring, "like": format!("{kind}.{}", s.like), "mine": mine, "why": self.skill_waits(s, &open),
                     "before": s.before, "not_with": s.not_with, "rank": rank,
                     "stage": all.stages.get(&s.stage).map(|n| &n.name),
                     "grade": grown / 10, "tenths": grown % 10, "key": ON_KEY.contains(&&*s.ability),
                     "rests": game.rests.get(id), "values": self.grows(s), "makes": makes,
-                    "way": if mine { vec![] } else { self.way_to(s) },
+                    "whole": self.whole_way(s, &way, &open), "way": way,
                     "back": if mine { self.hangs_on(id) } else { vec![] }})
             })
             .collect();
