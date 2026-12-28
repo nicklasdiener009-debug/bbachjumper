@@ -29,6 +29,7 @@ Unreal 5.9. It draws the world and takes input; every rule is in the Rust librar
 | `FFPlayer` | Input, eyes, building, the fixed walk, the other players as plain shapes |
 | `FFYard` | The forge yard |
 | `FFLook` | Sun, sky, air and picture |
+| `FFShade` | Our own light where the sun doesn't reach, a pass of the picture (`Shaders/Shade`); loaded before the engine's shaders, so it uses none of our modules |
 | `FFFactory` | Machines, belts and goods, and what hangs on machines: fire, smoke, steam, sparks, dust |
 | `FFEffects` | Rain, falling leaves, and the wind and light that all effects need |
 | `FFWorld`, `FFWorldEditor` | Land, trees, water |

@@ -11,6 +11,7 @@ mod lift;
 mod marks;
 mod moving;
 mod scene;
+pub mod shade;
 mod table;
 mod vec3;
 

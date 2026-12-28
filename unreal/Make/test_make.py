@@ -186,7 +186,8 @@ class Make(unittest.TestCase):
         listed = [m["Name"] for m in json.loads((UNREAL / "FactoryFighter.uproject").read_text("utf-8"))["Modules"]]
         folders = [f.parent.name for f in (UNREAL / "Source").glob("*/*.Build.cs")]
         self.assertEqual(sorted(listed), sorted(folders))
-        allowed = {"FactoryFighter": set(listed), "FFTests": set(listed), "FFWorldEditor": {"FFWorld", "FFLink"}}
+        # The shade has to load before the engine's shaders and so knows no other module; the sky gives it the light.
+        allowed = {"FactoryFighter": set(listed), "FFTests": set(listed), "FFWorldEditor": {"FFWorld", "FFLink"}, "FFLook": {"FFLink", "FFShade"}, "FFShade": set()}
         for name in folders:
             code = "\n".join(f.read_text("utf-8") for f in (UNREAL / "Source" / name / "Private").glob("*.cpp"))
             self.assertRegex(code, rf"IMPLEMENT_(PRIMARY_GAME_)?MODULE\([^)]*\b{name}\b")

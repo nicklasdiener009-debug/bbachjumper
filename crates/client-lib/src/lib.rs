@@ -22,6 +22,7 @@ mod raid;
 mod real;
 mod rocks;
 mod router;
+mod shade;
 mod shelf;
 mod signals;
 mod signs;

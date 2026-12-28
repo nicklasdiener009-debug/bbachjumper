@@ -15,6 +15,7 @@
 #include "Engine/Texture.h"
 #include "Engine/World.h"
 #include "FFLinkSubsystem.h"
+#include "FFShade.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -327,6 +328,32 @@ float AFFSky::Roofed() const
 	return FFMood::Smooth(0.3f, 0.9f, float(Under) / (Cells * Cells));
 }
 
+void AFFSky::Shade()
+{
+	const UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>();
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	if (!FFFShade::IsOn() || !Link || !Link->Client() || !Player)
+	{
+		return;
+	}
+	FVector Eye;
+	FRotator Way;
+	Player->GetPlayerViewPoint(Eye, Way);
+	const FVector ToSun = -Sun->GetForwardVector();
+	// The library has east, up and north, in metres.
+	FfShade Light = {};
+	Light.size = sizeof(Light);
+	Light.eye = {Eye.Y / 100.0, Eye.Z / 100.0, Eye.X / 100.0};
+	Light.sun[0] = ToSun.Y;
+	Light.sun[1] = ToSun.Z;
+	Light.sun[2] = ToSun.X;
+	if (Link->Library().shade(Link->Client(), &Light) == 1)
+	{
+		const FfPoint& Corner = Light.corner;
+		FFFShade::Put(Light.level, FVector(Corner.z, Corner.x, Corner.y) * 100.0, Light.cell * 100.f, FIntVector(FF_SHADE_WIDE, FF_SHADE_WIDE, FF_SHADE_HIGH), Light.sky, Light.back);
+	}
+}
+
 void AFFSky::Colours()
 {
 	bool bThere = Palette && !bNoPalette && Palette->GetResource() && !Palette->HasPendingInitOrStreaming();
@@ -440,6 +467,7 @@ void AFFSky::EndPlay(const EEndPlayReason::Type Why)
 {
 	UGameViewportClient::OnScreenshotCaptured().Remove(Looking);
 	Looking.Reset();
+	FFFShade::Clear();
 	Super::EndPlay(Why);
 }
 
@@ -448,6 +476,7 @@ void AFFSky::Tick(float Seconds)
 	Super::Tick(Seconds);
 	if (bReady)
 	{
+		Shade();
 		Colours();
 		Look(Seconds);
 	}

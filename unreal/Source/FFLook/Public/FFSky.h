@@ -38,6 +38,8 @@ private:
 	void Wear(const FFMood& Mood, float Share);
 	/// 1 where a roof is overhead, in between at its edge.
 	float Roofed() const;
+	/// Gives the picture the light of places without sun, when it is drawn with our own.
+	void Shade();
 	/// Puts the palette on once its picture is really there: with an empty one everything is black.
 	void Colours();
 	/// Looks at the drawn world after it was uncovered. If it is all black, tries what may help, one thing after the other.

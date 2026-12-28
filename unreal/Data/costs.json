@@ -189,6 +189,24 @@
 				{"name": "the cheap ones together", "set": {"r.AmbientOcclusion.Compute": 2, "r.Nanite.AsyncRasterization": 1, "r.Nanite.AsyncRasterization.ShadowDepths": 1, "r.GTAO.Downsample": 1, "ff.Land.Wind": 0.5, "r.TemporalAACatmullRom": 1}}
 			]
 		} },
+		"shade": { "map": "client/world/maps/world.ffmap", "prepare": "factory.json", "settle": 120, "measure": 30, "views": [
+			{"name": "frame-wood", "eye": [1802, 117, -2030], "on": [1780, 116, -2060]},
+			{"name": "frame-meadow", "eye": [-137.0, 43.9, -2413.0], "on": [-110.0, 44.0, -2395.0]},
+			{"name": "frame-start", "eye": [1792.0, 115.9, -2040.0], "on": [1800.0, 113.5, -2012.0]},
+			{"name": "frame-village", "eye": [-1604, 30.3, -1185], "on": [-1604, 32.5, -1214]},
+			{"name": "frame-cave", "eye": [2602.0, 322.7, -1995.6], "on": [2598.0, 322.6, -2001.0]}
+		], "steps": {
+			"from": "high", "also": {"r.Shadow.Virtual.SMRT.RayCountDirectional": 4, "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional": 2, "r.DynamicGlobalIlluminationMethod": 0, "r.ReflectionMethod": 2, "r.DistanceFieldAO": 0, "r.AmbientOcclusion.Method": 1, "r.Lumen.FinalGatherMethod": 1, "r.LumenScene.SurfaceCache.CardCapturesPerFrame": 300, "r.Lumen.AsyncCompute": 1, "r.TSR.AsyncCompute": 2, "r.Nanite.AsyncRasterization.ShadowDepths": 0, "r.TSR.History.ScreenPercentage": 200, "r.TSR.History.UpdateQuality": 3, "r.TSR.RejectionAntiAliasingQuality": 2, "r.TSR.ShadingRejection.Flickering": 1, "r.TSR.ReprojectionField": 1, "r.TSR.Resurrection": 1, "r.VolumetricFog": 1, "r.BloomQuality": 5, "r.LightShaftQuality": 1, "r.SkyLight.RealTimeReflectionCapture": 1, "r.Shadow.Virtual.ProjectionMethodDirectional": 0, "r.Water.SingleLayer": 1, "ShowFlag.DynamicShadows": 2, "ShowFlag.InstancedStaticMeshes": 2, "ShowFlag.StaticMeshes": 2, "ShowFlag.Translucency": 2, "r.GlobalDistanceField.Debug.LogModifiedPrimitives": 0, "r.DistanceFieldShadowing": 0, "r.AntiAliasingMethod": 2, "r.TemporalAA.Upsampling": 1, "r.GTAO.Downsample": 0, "r.AmbientOcclusionLevels": -1, "r.AmbientOcclusion.Compute": 1, "r.Nanite.AsyncRasterization": 1, "r.TemporalAA.HistoryScreenpercentage": 100, "r.TemporalAACatmullRom": 0, "ff.Shade": 1, "r.VRS.Enable": 1},
+			"sets": [
+				{"name": "own light and older smoothing", "set": {}},
+				{"name": "as it was", "set": {"r.DynamicGlobalIlluminationMethod": 1, "r.ReflectionMethod": 1, "r.DistanceFieldAO": 1, "r.AmbientOcclusion.Method": 0, "r.DistanceFieldShadowing": 1, "ff.Shade": 0, "r.AntiAliasingMethod": 4, "r.TemporalAA.Upsampling": 0}},
+				{"name": "bounced light of the engine and older smoothing", "set": {"r.DynamicGlobalIlluminationMethod": 1, "r.ReflectionMethod": 1, "r.DistanceFieldAO": 1, "r.AmbientOcclusion.Method": 0, "r.DistanceFieldShadowing": 1, "ff.Shade": 0}},
+				{"name": "without our shade", "set": {"ff.Shade": 0}},
+				{"name": "our shade and none in corners", "set": {"r.AmbientOcclusionLevels": 0}},
+				{"name": "own light and sharper filter", "set": {"r.TemporalAACatmullRom": 1}},
+				{"name": "own light and newer smoothing", "set": {"r.AntiAliasingMethod": 4, "r.TemporalAA.Upsampling": 0}}
+			]
+		} },
 		"pc": { "map": "client/world/maps/world.ffmap", "prepare": "factory.json", "settle": 20, "measure": 20, "views": [
 			{ "name": "pc-hearth", "player": true, "eye": [1, 1, -1], "on": [6, 1, -9] },
 			{ "name": "pc-wood", "eye": [1802, 117, -2030], "on": [1780, 116, -2060] },

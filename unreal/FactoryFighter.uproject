@@ -4,6 +4,7 @@
 	"Category": "",
 	"Description": "Unreal draws the world and takes input. Every rule is in the Rust library.",
 	"Modules": [
+		{ "Name": "FFShade", "Type": "Runtime", "LoadingPhase": "PostConfigInit" },
 		{ "Name": "FFLink", "Type": "Runtime", "LoadingPhase": "PreDefault" },
 		{ "Name": "FFPlayer", "Type": "Runtime", "LoadingPhase": "Default" },
 		{ "Name": "FFYard", "Type": "Runtime", "LoadingPhase": "Default" },

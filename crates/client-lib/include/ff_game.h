@@ -241,6 +241,28 @@ typedef struct FfCover {
 /* Fill in everything but `trees` first. Buildings count from the first ff_draw on. FF_OK or FF_BAD_CALL. */
 int32_t ff_cover(FfClient *client, FfCover *about, float *heights);
 
+/* The light that no sun ray brings: how much of the sky each place around the eye sees, and how much sunlight comes
+ * back to it from what stands there. FF_SHADE_LEVELS boxes of cells lie in each other, with cells of 1, 4 and 16
+ * metres, each FF_SHADE_WIDE cells to the east and to the north and FF_SHADE_HIGH up. */
+enum { FF_SHADE_LEVELS = 3, FF_SHADE_WIDE = 96, FF_SHADE_HIGH = 40 };
+
+typedef struct FfShade {
+    uint32_t size;
+    uint32_t level;  /* comes back: 0 has the smallest cells */
+    FfPoint eye;     /* fill in, in metres */
+    float sun[3];    /* fill in: the direction to sun or moon, east, up and north, of length 1 */
+    float cell;      /* comes back, as all below: metres */
+    FfPoint corner;  /* the south-western corner, below */
+    /* Four bytes for each cell, first from west to east, then north, then up: where the light comes from (east, up
+     * and north, 128 for nowhere), and how much there is. Valid until the next ff_shade, ff_draw_models or ff_close. */
+    const uint8_t *sky;  /* 255: as much as under the open sky */
+    const uint8_t *back; /* 255: all around lies in full sun */
+} FfShade;
+
+/* Once a frame, after ff_draw_models. It is worked out beside the game, one box at a time, when the eye has gone on, the
+ * sun has turned or something was built. 1 when a box is new, 0 when nothing is, FF_BAD_CALL. */
+int32_t ff_shade(FfClient *client, FfShade *shade);
+
 #ifdef __cplusplus
 }
 #endif

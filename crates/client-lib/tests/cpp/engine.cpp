@@ -40,6 +40,7 @@ int main(int argc, char **argv) {
     FETCH(ff_draw_missing);
     FETCH(ff_weather);
     FETCH(ff_cover);
+    FETCH(ff_shade);
     FETCH(ff_sound_open);
     FETCH(ff_sound_hear);
     FETCH(ff_sound_play);
@@ -141,6 +142,25 @@ int main(int argc, char **argv) {
     roofs.cells = 32;
     CHECK(ff_cover(game, &roofs, nullptr) == FF_BAD_CALL && ff_cover(game, &roofs, heights.data()) == FF_OK);
     CHECK(heights[16 * 32 + 16] > float(place.pos.y) / 1000 + 0.5f && heights[0] < heights[16 * 32 + 16] - 0.3f);
+    // The light around the eye comes from beside the game, all three boxes one after the other.
+    FfShade shade{};
+    CHECK(ff_shade(game, &shade) == FF_BAD_CALL);
+    shade.size = sizeof shade;
+    shade.eye = ff_frame(game)->me.feet;
+    shade.sun[1] = 1.0f;
+    unsigned boxes = 0;
+    for (int i = 0; i < 6000 && boxes != 7; i++) {
+        const int32_t found = ff_shade(game, &shade);
+        CHECK(found == 0 || found == 1);
+        if (found == 1) {
+            boxes |= 1u << shade.level;
+            // High above the middle of the land the sky is open.
+            const std::size_t top = (std::size_t(FF_SHADE_HIGH - 1) * FF_SHADE_WIDE + 48) * FF_SHADE_WIDE + 48;
+            CHECK(shade.sky[4 * top + 3] == 255 && shade.corner.x < shade.eye.x && shade.cell >= 1.0f);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    CHECK(boxes == 7 && ff_shade(game, &shade) == 0);
     // The sound card asks from a thread of its own.
     FfSpeaker *speaker = nullptr;
     FfSound *sound = ff_sound_open(&speaker);

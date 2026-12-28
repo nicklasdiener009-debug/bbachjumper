@@ -1,0 +1,94 @@
+// Our own light where the sun doesn't reach; see Source/FFShade/Public/FFShade.h. The boxes come from
+// crates/drawing/src/shade.rs: per cell the way the light comes from (east, up, north) and how much there is.
+
+#include "/Engine/Private/Common.ush"
+
+Texture2D Depth;
+Texture2D Normals;
+Texture2D Colours;
+Texture3D Sky0;
+Texture3D Sky1;
+Texture3D Sky2;
+Texture3D Back0;
+Texture3D Back1;
+Texture3D Back2;
+SamplerState Between;
+// The corner of each box, moved as the engine moves the world to the eye, and the width of its cells; centimetres.
+float4 Box[3];
+// To the east, to the north, up.
+float3 Cells;
+
+// So many cells off the surface the light is read, or a wall would darken itself.
+static const float Off = 0.7;
+// Over so many cells one box goes over into the next larger one.
+static const float Rim = 5.0;
+// What a place still gets that sees no sky at all: light finds its way round more corners than are counted.
+static const float Least = 0.035;
+// Keeps the ratio calm for what looks down, and gets little from the open sky too.
+static const float Calm = 0.3;
+// The share of the sun that grass, earth and stone send back.
+static const float3 Land = float3(0.15, 0.135, 0.10);
+
+// Light in an open meadow, as the library finds it there: from everywhere above.
+static const float4 OpenSky = float4(0.0, 0.46, 0.0, 1.0);
+
+float4 Read(Texture3D From, float3 Cell)
+{
+	const float4 Found = Texture3DSampleLevel(From, Between, Cell / Cells, 0);
+	return float4((Found.xyz * 255.0 - 128.0) / 127.0, Found.w);
+}
+
+/// How much of a finer box counts here, and where in it that is.
+float Inside(int Level, float3 Place, float3 Normal, out float3 Cell)
+{
+	// The engine has north, east and up.
+	Cell = (Place - Box[Level].xyz).yxz / Box[Level].w + Normal.yxz * Off;
+	const float3 Edge = min(Cell, Cells - Cell);
+	return saturate((min(Edge.x, min(Edge.y, Edge.z)) - 0.5) / Rim);
+}
+
+/// The light on a surface that looks along `Normal`.
+float On(float4 Light, float3 Normal)
+{
+	return max(0.0, Light.w + 2.0 * dot(Light.xyz, Normal.yzx));
+}
+
+void Surface(float2 At, out float3 Place, out float3 Normal)
+{
+	const int3 Pixel = int3(At, 0);
+	const float Far = Depth.Load(Pixel).r;
+	// Nothing but sky there.
+	clip(Far > 0.0 ? 1.0 : -1.0);
+	Place = SvPositionToTranslatedWorld(float4(At, Far, 1.0));
+	Normal = normalize(Normals.Load(Pixel).xyz * 2.0 - 1.0);
+}
+
+void SkyPS(noperspective float4 Unused : TEXCOORD0, float4 At : SV_POSITION, out float4 Out : SV_Target0)
+{
+	float3 Place, Normal, Cell;
+	Surface(At.xy, Place, Normal);
+	float4 Light = OpenSky;
+	float Share = Inside(2, Place, Normal, Cell);
+	Light = lerp(Light, Read(Sky2, Cell), Share);
+	Share = Inside(1, Place, Normal, Cell);
+	Light = lerp(Light, Read(Sky1, Cell), Share);
+	Share = Inside(0, Place, Normal, Cell);
+	Light = lerp(Light, Read(Sky0, Cell), Share);
+	const float Seen = (On(Light, Normal) + Calm * Light.w) / (On(OpenSky, Normal) + Calm);
+	Out = float4(0.0, 0.0, 0.0, max(Least, saturate(Seen)));
+}
+
+void BackPS(noperspective float4 Unused : TEXCOORD0, float4 At : SV_POSITION, out float4 Out : SV_Target0)
+{
+	float3 Place, Normal, Cell;
+	Surface(At.xy, Place, Normal);
+	float4 Light = 0.0;
+	float Share = Inside(2, Place, Normal, Cell);
+	Light = lerp(Light, Read(Back2, Cell), Share);
+	Share = Inside(1, Place, Normal, Cell);
+	Light = lerp(Light, Read(Back1, Cell), Share);
+	Share = Inside(0, Place, Normal, Cell);
+	Light = lerp(Light, Read(Back0, Cell), Share);
+	const float3 Sun = View.AtmosphereLightIlluminanceOnGroundPostTransmittance[0].rgb;
+	Out = float4(Colours.Load(int3(At.xy, 0)).rgb * Land * Sun * (On(Light, Normal) / PI * View.PreExposure), 0.0);
+}

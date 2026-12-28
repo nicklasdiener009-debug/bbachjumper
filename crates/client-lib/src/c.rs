@@ -7,6 +7,7 @@ use crate::cover::{cover, FfCover};
 use crate::draw::Drawing;
 use crate::host::Host;
 use crate::real::{Known, Real};
+use crate::shade::Shade;
 use crate::sound::{Hears, Listening};
 use crate::weather::{turned, weather, FfWeather};
 use crate::Lobby;
@@ -53,6 +54,7 @@ struct Guest {
     drawing: Drawing,
     face: FfDraw,
     missing: CString,
+    shade: Shade,
 }
 
 fn guest(client: &mut FfClient) -> Option<&mut Guest> {
@@ -96,7 +98,8 @@ pub unsafe extern "C" fn ff_draw_models(client: *mut FfClient, marks: *const c_c
     // SAFETY: the caller passes a handle that is open, or null.
     unsafe {
         with(client, BAD_CALL, |c| {
-            c.guest = Some(Box::new(Guest { drawing, face: empty(), missing: CString::default() }));
+            c.guest =
+                Some(Box::new(Guest { drawing, face: empty(), missing: CString::default(), shade: Shade::default() }));
             0
         })
     }
@@ -128,6 +131,9 @@ pub unsafe extern "C" fn ff_draw(client: *mut FfClient) -> *const FfDraw {
             let Some(mut kept) = c.guest.take() else { return null() };
             let mut face = null();
             if let Some(g) = kept.downcast_mut::<Guest>() {
+                if !built.is_empty() || !gone.is_empty() {
+                    g.shade.changed();
+                }
                 let t = g.drawing.show(&c.client, &built, &gone);
                 g.face = FfDraw {
                     clock: t.clock,
@@ -941,6 +947,50 @@ pub unsafe extern "C" fn ff_floods(client: *mut FfClient, at: *mut FfPos, room: 
                 }
             }
             floods.len().min(room / 2)
+        })
+    }
+}
+
+/// The light around the eye, as in the header.
+#[repr(C)]
+pub struct FfShade {
+    size: u32,
+    level: u32,
+    eye: FfPoint,
+    sun: [f32; 3],
+    cell: f32,
+    corner: FfPoint,
+    sky: *const [u8; 4],
+    back: *const [u8; 4],
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_shade(client: *mut FfClient, shade: *mut FfShade) -> i32 {
+    // SAFETY: the caller passes a struct with its size filled in, or null.
+    let Some(shade) = (unsafe { shade.as_mut() }) else { return BAD_CALL };
+    let (e, sun) = (shade.eye, shade.sun);
+    let far = [e.x, e.y, e.z].iter().any(|v| !(-1e6..=1e6).contains(v));
+    if shade.size as usize != size_of::<FfShade>() || far || sun.iter().any(|v| !(-1.01..=1.01).contains(v)) {
+        return BAD_CALL;
+    }
+    // SAFETY: the caller passes a handle that is open, or null.
+    unsafe {
+        with(client, BAD_CALL, |c| {
+            // Both parts of the client at once, so not with `guest`.
+            let Some(g) = c.guest.as_mut().and_then(|g| g.downcast_mut::<Guest>()) else { return BAD_CALL };
+            if !g.shade.look(&c.client, &g.drawing, [e.x, e.y, e.z].map(|v| v as f32), sun) {
+                return 0;
+            }
+            let Some(done) = &g.shade.done else { return 0 };
+            let [x, y, z] = done.low.map(f64::from);
+            shade.level = done.level as u32;
+            shade.cell = done.cell;
+            shade.corner = FfPoint { x, y, z };
+            shade.sky = done.lit.sky.as_ptr();
+            shade.back = done.lit.back.as_ptr();
+            1
         })
     }
 }
