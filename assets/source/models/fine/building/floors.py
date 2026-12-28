@@ -213,6 +213,123 @@ def stone_floor(version):
                 stone("stone_cut", [(cx + .15, cy), (cx, cy + .15), (cx - .15, cy), (cx, cy - .15)], .02, .01, (0, 0, .2))
 
 
+# ------------------------------------------------------------------------------------------------ floors with a way for a lift
+
+SHAFT = .55
+
+
+def _around(z, x=2.0, hole=SHAFT):
+    """A level face from -x to x with the way left out, as four rings."""
+    return [rect(-x, -x, x, -hole), rect(-x, hole, x, x), rect(-x, -hole, -hole, hole), rect(hole, -hole, x, hole)]
+
+
+def _shaft(surface, low, high):
+    """The sides of the way, seen from inside it."""
+    h = SHAFT
+    corners = [(-h, -h), (h, -h), (h, h), (-h, h)]
+    faces = []
+    for (x0, y0), (x1, y1) in zip(corners, corners[1:] + corners[:1]):
+        mid = ((x0 + x1) / 2, (y0 + y1) / 2, (low + high) / 2)
+        faces.append(([(x1, y1, low), (x0, y0, low), (x0, y0, high), (x1, y1, high)], mid))
+    sheets(surface, faces)
+
+
+def _rim():
+    for s in (-1, 1):
+        plank("iron_forged", (2 * SHAFT + .12, .06, .012), (0, s * (SHAFT + .03), .194), edge=.003)
+        plank("iron_forged", (.06, 2 * SHAFT, .012), (s * (SHAFT + .03), 0, .194), edge=.003)
+        for t in (-.42, 0, .42):
+            head("iron_forged", (t, s * (SHAFT + .03), .1995), .015, .004, 4)
+            head("iron_forged", (s * (SHAFT + .03), t, .1995), .015, .004, 4)
+
+
+def plank_belt_floor():
+    d = random.Random(37)
+    base = .165
+    faces = []
+    for ring in _around(base - .001):
+        pts = [(x, y, base - .001) for x, y in ring][::-1]
+        faces.append((pts, (sum(p[0] for p in pts) / 4 + .05, sum(p[1] for p in pts) / 4, base - .001)))
+    for a, b in (((-2, -2), (2, -2)), ((2, -2), (2, 2)), ((2, 2), (-2, 2)), ((-2, 2), (-2, -2))):
+        mid = ((a[0] + b[0]) / 2 + .1 * (a[0] != b[0]), (a[1] + b[1]) / 2 + .1 * (a[1] != b[1]), .12)
+        faces.append(([(*a, .09), (*b, .09), (*b, base), (*a, base)], mid))
+    sheets("oak_dark", faces)
+    _shaft("oak_dark", 0, base + .02)
+    for x in (-.64, .64):
+        plank("oak_dark", (.13, 3.8, .1), (x, 0, base - .05), grain=1, edge=.008)
+    for x in (-1.9175, 1.9175):
+        plank("oak_dark", (.155, 3.84, base), (x, 0, base / 2), grain=1, edge=.012)
+    for s in (-1, 1):
+        plank("oak_dark", (3.99, .08, base), (0, s * 1.955, base / 2), edge=.008)
+
+    def board(surface, x0, y0, x1, y1, top, grain=0):
+        thing = stone(surface, rect(x0, y0, x1, y1), top - base, .0075, (0, 0, top), deep=.018)
+        if grain:
+            _turn_grain(thing)
+    for s in (-1, 1):
+        x0, x1 = sorted((s * 1.915, s * 2.0))
+        board("oak_dark", x0, -2, x1, 2, .199, 1)
+        for i in range(8):
+            head("iron_forged", (s * 1.955, -1.75 + i * .5, .198), .017, .004, 4)
+    y = -2.0
+    for w in COURSES:
+        lo, hi = y, y + w
+        y = hi
+        parts = [(lo, hi, [(-1.915, 1.915)])]
+        if lo < SHAFT and hi > -SHAFT:
+            parts = [(max(lo, -SHAFT), min(hi, SHAFT), [(-1.915, -SHAFT - .06), (SHAFT + .06, 1.915)])]
+            parts += [(lo, -SHAFT, [(-1.915, 1.915)])] if lo < -SHAFT - .02 else []
+            parts += [(SHAFT, hi, [(-1.915, 1.915)])] if hi > SHAFT + .02 else []
+        for a, b, spans in parts:
+            for p, q in spans:
+                board("oak", p, a, q, b, .1945 - d.uniform(0, .002))
+                for x in (p + .06, q - .06):
+                    head("oak_dark", (x, (a + b) / 2, .1935), .019, .0035)
+    for s in (-1, 1):            # trimmers that frame the way
+        x0, x1 = sorted((s * SHAFT, s * (SHAFT + .06)))
+        board("oak_dark", x0, -SHAFT, x1, SHAFT, .199, 1)
+    _rim()
+
+
+def stone_belt_floor():
+    d = random.Random(19)
+    base = .165
+    faces = []
+    for ring in _around(base - .001):
+        pts = [(x, y, base - .001) for x, y in ring][::-1]
+        faces.append((pts, (sum(p[0] for p in pts) / 4 + .05, sum(p[1] for p in pts) / 4, base - .001)))
+    for a, b in (((-2, -2), (2, -2)), ((2, -2), (2, 2)), ((2, 2), (-2, 2)), ((-2, 2), (-2, -2))):
+        mid = ((a[0] + b[0]) / 2 + .1 * (a[0] != b[0]), (a[1] + b[1]) / 2 + .1 * (a[1] != b[1]), .12)
+        faces.append(([(*a, .1), (*b, .1), (*b, base), (*a, base)], mid))
+    sheets("stone_cut", faces)
+    _shaft("stone_cut", 0, base + .02)
+    for s in (-1, 1):
+        for i in range(4):
+            mid = -1.5 + i
+            plank("stone_cut", (.992, .1, base), (mid, s * 1.945, base / 2), edge=.012)
+            long, shift = (.992, 0) if i in (1, 2) else (.892, .05 if i == 0 else -.05)
+            plank("stone_cut", (.1, long, base), (s * 1.945, mid + shift, base / 2), grain=1, edge=.012)
+
+    def flag(x0, y0, x1, y1, surface="stone_cut"):
+        stone(surface, rect(x0, y0, x1, y1), .2 - base, .013, (0, 0, .2 - d.uniform(0, .0016)), deep=.024)
+    end, k = 1.89, .84
+    for x0, x1 in ((-end, -.9), (-.9, 0), (0, .9), (.9, end)):          # beyond the way, four to a side
+        flag(x0, -end, x1, -k)
+        flag(x0, k, x1, end)
+    for x0, x1 in ((-end, -k), (k, end)):
+        flag(x0, -k, x1, 0)
+        flag(x0, 0, x1, k)
+    for s in (-1, 1):            # the ring of dressed stone round the way, slate at its corners
+        y0, y1 = sorted((s * SHAFT, s * k))
+        flag(-SHAFT, y0, SHAFT, y1)
+        x0, x1 = sorted((s * SHAFT, s * k))
+        flag(x0, -SHAFT, x1, SHAFT)
+        for t in (-1, 1):
+            a, b = sorted((t * SHAFT, t * k))
+            flag(x0, a, x1, b, "slate")
+    _rim()
+
+
 # ------------------------------------------------------------------------------------------------ timber stairs
 
 def prism_x(surface, outline, x0, x1, edge=.008, grain=1):
@@ -408,7 +525,7 @@ def stone_post():
     _turned("stone_cut", [(.188, 3.855), (.2, 3.87), (.2, 3.985), (.188, 4.0)], 4, start=pi / 4)
 
 
-PIECES = {
+PIECES = {"plank_belt_floor": plank_belt_floor, "stone_belt_floor": stone_belt_floor, 
     "plank_floor": lambda: plank_floor(0), "plank_floor_2": lambda: plank_floor(1), "plank_floor_3": lambda: plank_floor(2),
     "stone_floor": lambda: stone_floor(0), "stone_floor_2": lambda: stone_floor(1),
     "timber_stairs": lambda: timber_stairs(0), "timber_stairs_2": lambda: timber_stairs(1),
