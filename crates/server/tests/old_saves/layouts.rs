@@ -115,10 +115,11 @@ fn bytes_change_only_with_the_version() {
 fn everybody_means_the_same_version() {
     let content = Arc::new(keep::today());
     let game = Game::new(content.clone(), Arc::new(Map::test_map(&content)), 1).unwrap();
-    // One world can't have them all, so each of these is in the newest save that has it. 77: the whole script, 14: the
-    // expedition, 30: raiders from another world, 48: felled trees, 66: brews, 70: clockwork spiders.
+    // One world can't have them all, so each of these is in the newest save that has it. 40: the whole script, 14: the
+    // expedition, 30: raiders from another world, 48: felled trees, 66: brews, 70: clockwork spiders, 78: what teams
+    // know of the ground.
     let all = keep::all();
-    let kept: Vec<Section> = [77, 14, 30, 48, 66, 70].iter().flat_map(|id| latest_with(&all, *id)).collect();
+    let kept: Vec<Section> = [40, 14, 30, 48, 66, 70, 78].iter().flat_map(|id| latest_with(&all, *id)).collect();
     let written: BTreeMap<u32, u16> = game.sections().iter().chain(&kept).map(|s| (s.id, s.version)).collect();
     assert_eq!(
         written.keys().copied().collect::<Vec<_>>(),

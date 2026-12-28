@@ -211,6 +211,23 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             let work = &content.guild(*guild)?.work(*rank, *pick)?.id;
             json!({"what": "work_made", "work": work, "player": player.0, "me": Some(*player) == client.player()})
         }
+        Event::VeinFound { player, ore, first, lode, .. } => {
+            json!({"what": if *lode { "lode_found" } else { "vein_found" }, "item": item(ore), "first": first,
+                "player": player.0, "me": Some(*player) == client.player()})
+        }
+        // The map shows what the rods of the others say.
+        Event::Listened { player, reading: r } if Some(*player) == client.player() => {
+            let what = if r.is_quiet() {
+                "rod_quiet"
+            } else if r.deep {
+                "rod_deep"
+            } else {
+                "rod_pulls"
+            };
+            let ten = |mm: u32| f64::from(mm / 10_000) * 10.0;
+            json!({"what": what, "item": r.ore.map(|ore| item(&ore)), "n": ten(r.near_mm), "of": ten(r.far_mm)})
+        }
+        Event::Listened { .. } => return None,
         Event::SkillUsed { by, skill, .. } => {
             let id = &content.skill(*skill)?.id;
             json!({"what": "skill", "skill": id, "player": by.0, "me": Some(*by) == client.player()})

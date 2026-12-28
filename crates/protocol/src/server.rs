@@ -7,11 +7,11 @@ use crate::{
     MOST_POINTS,
 };
 use ff_api::{
-    ApprenticeDoes, Barter, BuildKind, Calling, EntityId, Event, GearCode, Piece, PlayerId, PortRef, QuarterTurn,
-    Refusal, RouteStop, SignedOn, SiteChange, SiteId, Stack, TeamId, Trade,
+    ApprenticeDoes, Barter, BuildKind, Calling, DepositId, EntityId, Event, GearCode, Piece, PlayerId, PortRef,
+    QuarterTurn, Reading, Refusal, RouteStop, SignedOn, SiteChange, SiteId, Stack, TeamId, Trade,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, StateHash, Wire};
-use ff_content::{ClockId, ItemId, MachineId, StageId, StructureId, TransportId, UnlockId};
+use ff_content::{ClockId, ItemId, MachineId, ResourceId, StageId, StructureId, TransportId, UnlockId};
 
 pub const MOST_SLOTS: usize = 256;
 const LIST_BYTES: usize = 64 * 1024;
@@ -54,6 +54,10 @@ const MOST_TAKEN: usize = 32;
 /// Of the own team in `Hidden`; more are not told.
 pub const MOST_CELLARS: usize = 8;
 pub const MOST_WOUND: usize = 64;
+/// Veins and lodes that a team has found, and what its rods said.
+pub const MOST_VEINS: usize = 2048;
+pub const MOST_LODES: usize = 256;
+pub const MOST_HEARD: usize = 64;
 /// Signs of other teams that one player is told of at once, sales on the board of the halls, and teams with their people.
 pub const MOST_SIGNS: usize = 64;
 pub const MOST_SOLD: usize = 8;
@@ -212,6 +216,11 @@ messages! {
         /// What only the own team knows of its base, whenever that changes: the floors with a cellar under them and what
         /// lies there, and the clockwork guards that are wound up. Each list replaces the one before.
         66 Hidden { cellars: Vec<(EntityId, Vec<(ItemId, u32)>)>, wound: Vec<EntityId> } Reliable 16 * 1024;
+        /// What the own team knows of the ground, whenever that changes: the veins it has found, and whether it knows how
+        /// rich each is; the lodes it has found; what its rods said, the oldest first. Each list replaces the one before.
+        79 GroundSeen { veins: Vec<(DepositId, bool)>, lodes: Vec<LodeSeen>, heard: Vec<HeardSeen> } Reliable 16 * 1024;
+        /// The own rod: what it looks for, and while its player listens until which tick. Whenever that changes.
+        80 Rod { seeks: Option<ItemId>, until: Option<u64> } Reliable 64;
         /// The signs of other teams on goods and gear that were stolen from them, as far as this player sees them just
         /// now; the last such goods that were sold at a Market Hall, the newest first; and who the people of each team
         /// in either list are. Whenever that changes. Each list replaces the one before.
@@ -258,6 +267,16 @@ messages! {
         /// The gear of others near by, cloth and clouds, whenever one of them changes.
         71 GearSight { sight: GearSight } Reliable 32 * 1024;
     }
+}
+
+wire_struct! {
+    /// Rich ore deep down that no map shows. `place`: its number in this world.
+    pub struct LodeSeen { pub place: u16, pub pos: Pos, pub resource: ResourceId, pub purity_pct: u16, pub site: SiteId }
+}
+
+wire_struct! {
+    /// What a rod said. Readings with the same `voice` are about the same ore; 0: nothing answered.
+    pub struct HeardSeen { pub reading: Reading, pub voice: u8 }
 }
 
 /// `FactoryOverview` holds no more lines in each of its lists.
@@ -1349,6 +1368,13 @@ impl ServerMessage {
             Self::Hidden { cellars, wound } => {
                 cellars.len() <= MOST_CELLARS && cellars.iter().all(|c| c.1.len() <= 256) && wound.len() <= MOST_WOUND
             }
+            Self::GroundSeen { veins, lodes, heard } => {
+                veins.len() <= MOST_VEINS
+                    && lodes.len() <= MOST_LODES
+                    && lodes.iter().all(|l| (1..=1000).contains(&l.purity_pct))
+                    && heard.len() <= MOST_HEARD
+                    && heard.iter().all(|h| h.reading.is_possible())
+            }
             Self::Signs { seen, sold, makers } => {
                 let name = |n: &String| n.len() <= LONGEST_NAME_BYTES;
                 seen.len() <= MOST_SIGNS
@@ -1380,7 +1406,11 @@ impl ServerMessage {
             Self::Voice { name, sound, .. } => {
                 name.len() <= LONGEST_NAME_BYTES && sound.len() <= crate::MOST_VOICE_BYTES
             }
-            Self::SiteHash { .. } | Self::Pong { .. } | Self::SiteLeft { .. } | Self::Spider { .. } => true,
+            Self::Rod { .. }
+            | Self::SiteHash { .. }
+            | Self::Pong { .. }
+            | Self::SiteLeft { .. }
+            | Self::Spider { .. } => true,
         }
     }
 }

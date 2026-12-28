@@ -42,14 +42,23 @@ struct Thing {
 /// The edges of one thing alone, small, for pages with many things that aren't there yet.
 struct Outline {
     key: &'static str,
+    /// So many times smaller than the large picture.
+    finer: usize,
     coming: Receiver<Option<(ColorImage, f32, [f32; 2])>>,
     /// The picture, how it is laid into its cell, and how wide it is in the points of that.
     made: Option<(TextureHandle, f32, [f32; 2])>,
 }
 
-/// So many times smaller than the large picture an outline is, and so many of them are kept.
-const FINER: usize = 3;
-const OUTLINES: usize = 48;
+/// So many outlines are kept.
+const OUTLINES: usize = 64;
+/// How many times smaller than the large picture an outline is: the lines of a small one would fall between its pixels.
+fn finer(pixels: f32) -> usize {
+    match pixels {
+        170.0.. => 3,
+        85.0.. => 6,
+        _ => 12,
+    }
+}
 
 #[derive(Default)]
 pub struct Pieces(RefCell<Vec<Thing>>, RefCell<Vec<Outline>>);
@@ -70,18 +79,18 @@ impl Pieces {
     /// ready yet.
     pub fn outline(&self, p: &Painter, key: &str, on: Rect, strength: f32) -> bool {
         let Ok(n) = PARTS.binary_search_by_key(&key, |(k, _)| k) else { return false };
-        let (key, parts) = PARTS[n];
+        let ((key, parts), finer) = (PARTS[n], finer(on.width() * p.pixels_per_point()));
         let Ok(n) = LARGE.binary_search_by_key(&key, |(k, _)| k) else { return false };
         let mut kept = self.1.borrow_mut();
-        let mut one = match kept.iter().position(|o| o.key == key) {
+        let mut one = match kept.iter().position(|o| o.key == key && o.finer == finer) {
             Some(at) => kept.remove(at),
             None => {
                 let (ready, coming) = channel();
                 std::thread::spawn(move || {
                     // Nobody may want it any more.
-                    let _ = ready.send(edges(&read_webp(LARGE[n].1), &read_webp(parts)));
+                    let _ = ready.send(edges(&read_webp(LARGE[n].1), &read_webp(parts), finer));
                 });
-                Outline { key, coming, made: None }
+                Outline { key, finer, coming, made: None }
             }
         };
         if one.made.is_none() {
@@ -95,7 +104,7 @@ impl Pieces {
             }
         }
         if let Some((sheet, scale, middle)) = &one.made {
-            let side = (sheet.resolution()[0] * FINER) as f32;
+            let side = (sheet.resolution()[0] * finer) as f32;
             let first = on.center() - vec2(middle[0], middle[1]) * *scale / side * on.width();
             let place = Rect::from_min_size(first, Vec2::splat(*scale * on.width()));
             let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
@@ -209,15 +218,16 @@ impl Cut {
 }
 
 /// The lines alone, made smaller without getting faint.
-fn edges(picture: &ColorImage, parts: &ColorImage) -> Option<(ColorImage, f32, [f32; 2])> {
+fn edges(picture: &ColorImage, parts: &ColorImage, finer: usize) -> Option<(ColorImage, f32, [f32; 2])> {
     let (scale, middle) = framing(picture)?;
     let [w, h] = parts.resolution();
-    let small = [w / FINER, h / FINER];
+    let small = [w / finer, h / finer];
     let mean = |x: usize, y: usize| {
-        let sum: u32 = (0..FINER * FINER)
-            .map(|i| u32::from(parts.pixels()[(y * FINER + i / FINER) * w + x * FINER + i % FINER].g()))
+        let sum: u32 = (0..finer * finer)
+            .map(|i| u32::from(parts.pixels()[(y * finer + i / finer) * w + x * finer + i % finer].g()))
             .sum();
-        Color32::from_white_alpha((sum * 3 / (FINER * FINER) as u32).min(255) as u8)
+        // A line that goes through it once lights it.
+        Color32::from_white_alpha((sum / finer as u32).min(255) as u8)
     };
     let lines = (0..small[0] * small[1]).map(|i| mean(i % small[0], i / small[0])).collect();
     Some((ColorImage::new(small, lines), scale, middle))

@@ -6,7 +6,7 @@ First Camp | | stick, loose_stone, stone_axe, stone_pick, iron_bar, plank, timbe
 First Tools | 20 plank, 10 iron_bar | nail, iron_axe, iron_pick | shaping_bench, horse_mill, plank_floor, timber_stairs, timber_ladder, timber_post, timber_wall, timber_door, timber_belt_wall, plank_belt_floor, shingle_roof, shingle_ridge, timber_gable, timber_gable_half, name_board, fingerpost, raising_crane, fire_stack, sounding_stake, flood_gate, log_slide, log_boom, lamp_post, rail_fence, hedge, flower_box, bench, trestle_table, boardwalk | shaft_1
 The First Field | 40 plank, 30 nail | birch_plank, pine_plank | farmstead, chest, trencher_table |
 Fire and Iron | 30 iron_bar, 20 timber_beam | iron_strap, flax_fibre, linen_thread, rope | hearth, bedroll, brazier, rain_barrel |
-First Mine | 20 timber_beam, 60 nail, 8 rope | charcoal, birch_charcoal, pine_charcoal | mine_head_1, foresters_lodge | cargo_rope
+First Mine | 20 timber_beam, 60 nail, 8 rope | charcoal, birch_charcoal, pine_charcoal, hazel_rod | mine_head_1, foresters_lodge | cargo_rope
 Moving Goods | 80 plank, 20 iron_strap, 16 rope | wet_brick, cut_stone | | belt_1, goods_post
 Flax and Copper | 40 timber_beam, 30 iron_strap, 60 linen_thread | copper_bar | mill |
 Stone and Lime | 120 cut_stone, 100 wet_brick, 100 plank | quicklime, brick, clamp_charcoal, clamp_brick, clamp_quicklime | kiln, charcoal_clamp |
@@ -17,7 +17,7 @@ Water Wheels | 60 cog_wheel, 60 pulley, 200 brick | iron_axle, gear_shaft, belt_
 Into the Saddle | 40 linen_cloth, 60 rope, 60 fodder | | stud_fold | riding_horse, skiff
 Strong Frames | 80 timber_frame, 400 nail, 200 iron_strap | iron_fitting, braced_frame | |
 Faster Belts | 60 belt_roller, 60 linen_cloth, 40 braced_frame | | | belt_2, lift_2
-Choice of Tools | 40 gear_shaft, 80 iron_strap, 60 cut_stone | broad_cutter, fine_cutter, arrow, padded_cap, padded_jack, padded_hose, riveted_coif, riveted_shirt, riveted_hose, felling_hatchet, miners_pick, field_sickle | |
+Choice of Tools | 40 gear_shaft, 80 iron_strap, 60 cut_stone | broad_cutter, fine_cutter, arrow, padded_cap, padded_jack, padded_hose, riveted_coif, riveted_shirt, riveted_hose, felling_hatchet, miners_pick, field_sickle, copper_rod | |
 Field Dressings | 60 linen_cloth, 40 rope, 100 plank | linen_bandage, splint, tourniquet, casting_salt, gale_staff, frost_staff, ember_staff | |
 Great Foundations | 100 braced_frame, 300 mortar, 400 brick, 40 gear_shaft | brick_panel, foundation_course, windlass, builders_hoist | market_hall, keepsake_house, expedition_gate, palisade, wall_store, battlement, hand_cart, vine_trellis, sundial |
 ## stage 2
@@ -47,7 +47,7 @@ Alchemy | 200 sealed_canvas, 400 glass_pane, 200 lead_sheet | vitriol, alum, bar
 Wine and Poppy | 200 glass_jar, 100 alum, 60 boiled_bandage | barley_mash, strong_wine, strong_ale, poppy_brew, glass_flax, glass_barley, glass_herb, glass_poppy | glasshouse |
 Wool and Dyes | 300 alum, 200 sealed_canvas, 100 steel_frame | shear, madder_dye, woad_dye, wool_yarn, wool_cloth, earth_fulled_wool, red_cloth, blue_cloth, tapestry, barrels:madder_dye, barrels:woad_dye | |
 Rail Carts | 120 steel_frame, 500 steel_shaft, 200 tarred_rope, 100 red_cloth | | rail_station | rail_cart, belt_4, lift_4
-Coloured Glass | 200 blue_cloth, 500 glass_pane, 400 lead_sheet | silver_bar, red_glass, blue_glass, lead_came, stained_panel | street_clock |
+Coloured Glass | 200 blue_cloth, 500 glass_pane, 400 lead_sheet | silver_bar, silver_rod, red_glass, blue_glass, lead_came, stained_panel | street_clock |
 Ink and Type | 100 stained_panel, 1000 paper, 100 silver_bar | soot, ink, glue, type_metal, movable_type, press_screw, printing_press, barrels:ink | |
 Bookbinding | 20 printing_press, 300 leather, 300 linen_thread | printed_sheet, illustrated_sheet, book_block, printed_book | printing_house | programmable_sorter, priority_merger
 Silk and Lanterns | 300 printed_sheet, 600 wool_cloth, 400 bronze_bar, 40 tapestry | reeled_silk, silk_cloth, purple_dye, purple_cloth, lamp_wick, oil_lantern, embroidered_banner, reading_desk, barrels:purple_dye | | airship
@@ -75,7 +75,7 @@ Damask Steel | 100 mechanical_clock, 1500 crucible_steel, 1 church_organ | damas
 King's Water | 300 damask_steel, 100 mechanical_clock, 300 gold_bar | kings_water, fine_gold, electrum, barrels:kings_water | |
 Lens Grinding | 400 electrum, 1000 glass_pane, 100 clock_movement | optical_glass, ground_lens, glass_dust_melt, garnet_stone, polishing_paste, polished_lens, jewel_bearing, damask_pinion | |
 Master Belts | 300 electrum, 500 damask_steel, 300 leather_belting | | | belt_6, lift_6
-Sky Iron | 400 jewel_bearing, 300 damask_pinion, 200 polished_lens | sky_steel, sky_wire, lodestone_needle | |
+Sky Iron | 400 jewel_bearing, 300 damask_pinion, 200 polished_lens | sky_steel, sky_wire, lodestone_needle, star_rod | |
 Star Charts | 500 jewel_bearing, 500 damask_pinion, 300 printed_book, 10 whey_cup | star_chart, astrolabe | |
 The Observatory | 50 astrolabe, 300 sky_steel, 60 marble_column | mirror_glass, star_tube, star_compass, observatory_frame | |
 Wandering Stars | 50 astrolabe, 400 jewel_bearing, 300 electrum | orbit_ring, engraved_ring, planet_sphere, planet_arm, epicycle_gear, deferent_arm | |

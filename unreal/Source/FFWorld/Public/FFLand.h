@@ -10,6 +10,8 @@
 #include "FFLand.generated.h"
 
 struct FfFrame;
+struct FfCatalogue;
+struct FfOre;
 class UFFLandLooks;
 class UFFLinkSubsystem;
 class UMaterialParameterCollection;
@@ -105,6 +107,9 @@ private:
 	UMaterialInterface* WaterLook() const;
 	/// How far the plants of a band are put up, in metres.
 	double ReachOf(int32 Band) const;
+	void AddOre(const FfCatalogue& All, const FfOre& Ore);
+	/// The rocks of lodes that the team has found since.
+	void ShowLodes(const FfCatalogue& All);
 	/// Collects the ledges of some more ore places. False when there are none left.
 	bool Mine();
 	/// Metres up, on the two flat triangles of a square; the place in metres from the south-west corner of the map.
@@ -178,6 +183,8 @@ private:
 		uint32 Number, Purity;
 	};
 	TArray<FOre> Ores;
+	/// The lodes among them, which the team found while playing.
+	TSet<uint32> Lodes;
 	/// Until everything near the eyes is there for the first time.
 	bool Opening = true;
 

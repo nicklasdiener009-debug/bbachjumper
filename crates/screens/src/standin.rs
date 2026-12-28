@@ -285,6 +285,14 @@ impl Screens {
                 }
                 self.game.tool = Some(item);
             }
+            "seek" | "listen" => {
+                let rod = self.game.ground.rod.as_mut().ok_or("not_possible_here")?;
+                if wish["do"] == "seek" {
+                    rod.seeks = item;
+                } else {
+                    rod.listens = Some(3.0);
+                }
+            }
             "take_weapon" => {
                 if let Ok(gear) = serde_json::from_value(wish["gear"].clone()) {
                     self.game.gear = gear;

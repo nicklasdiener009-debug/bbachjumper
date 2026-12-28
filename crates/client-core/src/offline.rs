@@ -252,6 +252,7 @@ impl Offline {
             | PlayerCommand::Treat { .. }
             | PlayerCommand::ChooseGuild { .. }
             | PlayerCommand::Guild { .. }
+            | PlayerCommand::Ground { .. }
             | PlayerCommand::CraftByHand { .. }
             | PlayerCommand::StopCrafting {}
             | PlayerCommand::GiveForUnlock { .. }

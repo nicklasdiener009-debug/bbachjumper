@@ -200,6 +200,7 @@ fn tool_kind(e: &Entry, kind: &str) -> Result<ToolKind, String> {
     match kind {
         "axe" => Ok(ToolKind::Axe),
         "pick" => Ok(ToolKind::Pick),
+        "rod" => Ok(ToolKind::Rod),
         k => e.wrong(&format!("tool {k}")),
     }
 }
@@ -1033,6 +1034,8 @@ impl Content {
                 basic: e.need("basic")?,
                 purity_pct,
                 felled: e.falls_after()?,
+                seen_m: e.maybe("seen_m")?.unwrap_or(35),
+                lode: e.or("lode")?,
             });
             e.skip(&["name"]);
             e.done()?;

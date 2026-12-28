@@ -56,6 +56,12 @@ fn record_gear() {
 
 #[test]
 #[ignore = "writes into tests/saves"]
+fn record_ground() {
+    save(crate::play::ground(keep::today()), &keep::files_of_today());
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
 fn record_guests() {
     let open = keep::with_open_raids(keep::files_of_today());
     save(crate::play::guests(Content::from_files(&open).unwrap()), &open);

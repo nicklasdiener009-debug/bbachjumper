@@ -8,9 +8,9 @@ use crate::near::{around, Index};
 use crate::walker::Walker;
 use ff_animals::carts::{self, Built as _};
 use ff_api::{
-    ApprenticeDoes, Box3, BuildKind, Calling, Deposit, EntityId, Event, Guild, GuildAct, PlayerCommand, PlayerId,
-    PortRef, Refusal, RouteStop, SiteId, Solids as _, Stack, TeamId, APPRENTICE_STAND, GATHER_REACH_MM, MILL_DAM,
-    SLUICE_STEP,
+    ApprenticeDoes, Box3, BuildKind, Calling, Deposit, DepositId, EntityId, Event, GroundAct, Guild, GuildAct,
+    PlayerCommand, PlayerId, PortRef, Refusal, RouteStop, SiteId, Solids as _, Stack, TeamId, APPRENTICE_STAND,
+    GATHER_REACH_MM, MILL_DAM, SLUICE_STEP,
 };
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::{Building, Built, Plan, Shape};
@@ -20,9 +20,9 @@ use ff_content::{
 };
 use ff_hands::{Section, What};
 use ff_protocol::{
-    ApprenticeSeen, BodyNews, CallSeen, CartTrip, DamSeen, End, FactoryOverview, FindSeen, JoinCode, MarkSeen, Mate,
-    Moving, OfferSeen, RaidReport, RaidSight, SignSeen, SignSold, SpiderSeen, Swing, TallSeen, TeamCount, TeamNews,
-    WallStoreSeen, WheelSeen, LOOK_UP_DEGREES,
+    ApprenticeSeen, BodyNews, CallSeen, CartTrip, DamSeen, End, FactoryOverview, FindSeen, HeardSeen, JoinCode,
+    LodeSeen, MarkSeen, Mate, Moving, OfferSeen, RaidReport, RaidSight, SignSeen, SignSold, SpiderSeen, Swing,
+    TallSeen, TeamCount, TeamNews, WallStoreSeen, WheelSeen, LOOK_UP_DEGREES,
 };
 use ff_terrain::{Cleared, Felled, Map};
 use std::collections::{BTreeMap, BTreeSet};
@@ -340,6 +340,24 @@ pub struct TeamMap {
     pub built: Vec<(i16, i16)>,
 }
 
+/// What the own team knows of the ground, as the server last told it.
+#[derive(Clone, PartialEq, Eq, Default, Debug)]
+pub struct KnownGround {
+    /// The veins it has found, and whether it knows how rich each is.
+    pub veins: BTreeMap<DepositId, bool>,
+    pub lodes: Vec<LodeSeen>,
+    /// The oldest first.
+    pub heard: Vec<HeardSeen>,
+}
+
+/// The own rod.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub struct OwnRod {
+    pub seeks: Option<ItemId>,
+    /// While the player stands and listens: until which tick.
+    pub until: Option<u64>,
+}
+
 /// Something of the own team that is being raised by hand.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Outline {
@@ -451,6 +469,9 @@ pub struct View {
     /// The others of the own team, wherever they are.
     pub mates: Vec<Mate>,
     pub team_map: TeamMap,
+    /// `None`: there is nothing to find here, and every vein is on the map.
+    pub ground: Option<KnownGround>,
+    pub rod: OwnRod,
     pub talk: Talk,
     pub voices: crate::voices::Voices,
     /// What the player heals a wound with now, on which part, and the step at which it works.
@@ -578,6 +599,8 @@ impl View {
             part_lies: None,
             mates: vec![],
             team_map: TeamMap::default(),
+            ground: None,
+            rod: OwnRod::default(),
             talk: Talk::default(),
             voices: Default::default(),
             treating: None,
@@ -640,6 +663,7 @@ impl View {
         self.forget_hidden();
         (self.raid_report, self.raid_sight) = (None, None);
         (self.waking, self.fell_by) = Default::default();
+        (self.ground, self.rod) = Default::default();
         self.deals.clear();
         self.talk.alarms.clear();
         self.learned += 1;
@@ -1207,6 +1231,11 @@ impl View {
             || self.gifts().any(|g| g.ability == Some(ability))
     }
 
+    /// See `Content::best_rod`.
+    pub fn best_rod(&self) -> Option<(u8, u32, ItemId)> {
+        self.content.best_rod(self.slots.iter().flatten().map(|s| s.item))
+    }
+
     /// A balance number that is a length, or the usual one.
     fn far(&self, number: &str, usual: u64) -> u64 {
         self.content.balance.get(number).map_or(usual, |n| *n as u64)
@@ -1498,10 +1527,16 @@ impl View {
             machine.extracts.contains(&d.resource) && self.land.digs(&self.content, machine, d)
         };
         let fitting = self.land.deposits().filter(|(_, d)| under(d.pos) && digs(d));
-        let near = fitting.min_by_key(|(id, d)| (Pos { y: 0, ..d.pos }.distance2(middle), *id));
-        let (_, ore) = near.ok_or(Refusal::NotPossibleHere {})?;
-        let item = self.content.resource(ore.resource).ok_or(Refusal::NoSuchThing {})?.item;
-        Ok(Some(Deposit { item, purity_pct: ore.purity_pct }))
+        let fitting = fitting.map(|(_, d)| (d.pos, d.resource, d.purity_pct));
+        // What lies deep wants as strong a machine as the second level of a mine.
+        let strong = u64::from(machine.extract_per_min) >= self.far("mine_level_2_rate", 0);
+        let lodes = self.ground.iter().flat_map(|g| &g.lodes);
+        let lodes = lodes.filter(|d| strong && under(d.pos) && machine.extracts.contains(&d.resource));
+        let all = fitting.chain(lodes.map(|d| (d.pos, d.resource, d.purity_pct)));
+        let near = all.min_by_key(|(pos, ..)| Pos { y: 0, ..*pos }.distance2(middle));
+        let (_, resource, purity_pct) = near.ok_or(Refusal::NotPossibleHere {})?;
+        let item = self.content.resource(resource).ok_or(Refusal::NoSuchThing {})?.item;
+        Ok(Some(Deposit { item, purity_pct }))
     }
 
     pub(crate) fn hold(&self, item: ItemId, amount: u32) -> Result<(), Refusal> {
@@ -1813,6 +1848,20 @@ impl View {
             }
             // What it costs depends on the hands, and the server knows better.
             PlayerCommand::Guild { act: GuildAct::Side { .. } } => {}
+            PlayerCommand::Ground { act } => {
+                if self.ground.is_none() || !self.able(Ability::Dowse) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if *act == (GroundAct::Listen {}) {
+                    let (level, ..) = self.best_rod().ok_or(Refusal::NotEnoughItems {})?;
+                    if self.rod.seeks.is_some_and(|ore| self.content.rod_for(ore) > level) {
+                        return Err(Refusal::NotUnlocked {});
+                    }
+                    if self.rod.until.is_some() || self.armed || self.walker.riding.is_some() {
+                        return Err(Refusal::Busy {});
+                    }
+                }
+            }
             PlayerCommand::Refine { machine, .. } => {
                 self.touch(*machine, HAND_REACH_MM)?;
             }

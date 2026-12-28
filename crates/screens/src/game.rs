@@ -613,6 +613,7 @@ pub struct Game {
     /// Those of the own team, by the floor above.
     pub cellars: Vec<Parcel>,
     pub land: Land,
+    pub ground: crate::map::Underground,
     pub around: Around,
     pub finds: Vec<crate::map::Find>,
     pub calls: Vec<crate::map::Call>,

@@ -134,6 +134,7 @@ A mine head keeps digging while you do something else. Every machine needs force
 | Charcoal (also by hand) | Draught Kiln | 30 Oak Log | 40 Charcoal |
 | Birch Charcoal | Draught Kiln | 30 Birch Log | 40 Charcoal |
 | Pine Charcoal | Draught Kiln | 30 Pine Log | 40 Charcoal |
+| Hazel Rod (also by hand) | Joiner's Bench | 30 Stick, 7.5 Laid Rope | 7.5 Hazel Rod |
 
 ### 1.5 Moving Goods
 
@@ -319,6 +320,7 @@ Machines have a slot for a tool, and you choose what goes in. Nothing is best ev
 | Felling Hatchet | Joiner's Bench | 12 Iron Bar, 6 Plank | 6 Felling Hatchet |
 | Miner's Pick | Joiner's Bench | 15 Iron Bar, 5 Plank | 5 Miner's Pick |
 | Field Sickle | Joiner's Bench | 15 Iron Bar, 15 Oak Peg | 7.5 Field Sickle |
+| Copper Rod (also by hand) | Joiner's Bench | 25.71 Copper Bar, 8.571 Linen Thread | 4.286 Copper Rod |
 
 - **Part, Broad Cutter** (tool slot): A wide blade for benches and mills. Works faster, and uses more force for each piece.
 - **Part, Fine Cutter** (tool slot): A thin blade that wastes nothing. Every so often a run costs no materials, but it is slow.

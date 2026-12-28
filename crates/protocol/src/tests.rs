@@ -529,6 +529,25 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             vec![66, 1, 7, 1, 3, 172, 2, 1, 8],
         ),
         (
+            GroundSeen {
+                veins: vec![(DepositId(300), true)],
+                lodes: vec![crate::LodeSeen {
+                    place: 2,
+                    pos: Pos::new(1, -1, 2),
+                    resource: ff_content::ResourceId(3),
+                    purity_pct: 300,
+                    site: SiteId(4),
+                }],
+                heard: vec![crate::HeardSeen {
+                    reading: Reading { ore: None, x: 1, z: -1, near_mm: 0, far_mm: 300, quarter: 0, deep: false },
+                    voice: 0,
+                }],
+            },
+            Reliable,
+            vec![79, 1, 172, 2, 1, 1, 2, 2, 1, 4, 3, 172, 2, 4, 1, 0, 2, 1, 0, 172, 2, 0, 0, 0],
+        ),
+        (Rod { seeks: Some(ItemId(3)), until: Some(300) }, Reliable, vec![80, 1, 3, 1, 172, 2]),
+        (
             Signs {
                 seen: vec![SignSeen {
                     on: SignedOn::Thing { entity: EntityId(7) },

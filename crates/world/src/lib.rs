@@ -39,6 +39,7 @@ mod flocks;
 mod floods;
 mod folk;
 mod gear;
+mod ground;
 mod guards;
 mod guests;
 mod guilds;
@@ -131,6 +132,7 @@ use ff_progress::Progress;
 #[cfg(feature = "campaign-test")]
 pub use ff_progress::{Goal, Progress};
 use ff_terrain::Map;
+pub use ground::{Heard, TeamGround, Under, MOST_READINGS};
 pub use marks::{Mark, TeamMarks};
 pub use orders::OrderView;
 use raids::RaidHours;
@@ -232,6 +234,8 @@ pub struct World {
     looks: BTreeMap<PlayerId, Look>,
     travel: Option<travel::Travel>,
     marks: marks::Marks,
+    /// What each team knows of the ground.
+    grounds: ground::Grounds,
     balance: BTreeMap<ItemId, Balance>,
     /// Everybody whose body still stands there without them, with the step at which they
     /// left.
@@ -316,6 +320,7 @@ impl World {
             looks: BTreeMap::new(),
             travel: None,
             marks: BTreeMap::new(),
+            grounds: ground::Grounds::default(),
             emptied: BTreeMap::new(),
             woods: Default::default(),
             veins: Default::default(),
@@ -418,6 +423,7 @@ impl World {
         }
         self.watch_deals();
         self.find_places();
+        self.tick_ground();
         self.open_caches();
         self.work_veins();
         self.drift();
