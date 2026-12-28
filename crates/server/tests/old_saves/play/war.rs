@@ -7,7 +7,7 @@ use super::{Near, Script};
 use ff_api::*;
 use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_combat::{Gear, Parts};
-use ff_content::Content;
+use ff_content::{Content, RANKS};
 
 const HOUR: u32 = 500_000;
 
@@ -213,6 +213,44 @@ pub fn spiders(content: Content) -> Script {
     }
     let all: Vec<_> = s.game.world.spiders().map(|(_, x)| (x.owner, x.lies(), x.steered)).collect();
     assert_eq!(all, [(ada, true, false), (eve, false, false), (ada, false, true)]);
+    s
+}
+
+/// Two of different teams whose skills have grown while they fought. One of them sees where the other goes, and has
+/// given a skill back that had grown.
+pub fn web(content: Content) -> Script {
+    let mut c = content.clone();
+    (1..=RANKS).for_each(|n| _ = c.balance.insert(format!("skill_rank_{n}"), 0));
+    c.balance.insert("fight_wounds_at_home".into(), 1);
+    c.skills.iter_mut().for_each(|s| (s.stage, s.rank, s.needs) = (1, 1, vec![]));
+    let mut s = Script::new(c);
+    s.server(ServerCommand::Started { epoch: 1 });
+    let (ada, eve) = (s.join("Ada", 0), s.join("Eve", 1));
+    let set = |s: &mut Script, who, id: &str, on| {
+        let skill = s.content.skills.iter().find(|s| s.id == id).unwrap().number;
+        s.act(who, PlayerCommand::SetSkill { skill, on });
+        skill
+    };
+    // practice of any kind, and some of the most common goods as in every kept world
+    for who in [ada, eve] {
+        s.get(who, s.item("plank"), 5);
+    }
+    let thread = set(&mut s, ada, "red_thread", true);
+    let long = set(&mut s, ada, "long_arm", true);
+    set(&mut s, eve, "second_wind", true);
+    s.get(ada, s.item("plank"), 10);
+    set(&mut s, ada, "long_arm", false);
+    arm(&mut s, ada, 0, Parts::default());
+    let start = s.map.start(TeamId(0));
+    s.walk(eve, start.x, start.z - 150_000);
+    s.strike(ada, eve, |s| s.game.world.senses(ada).is_some());
+    s.go_on_with(content);
+    while !s.game.world.step().is_multiple_of(STEPS_PER_TICK) {
+        s.run(1);
+    }
+    let w = &s.game.world;
+    assert!(w.worn_for(ada, thread) > 0 && w.worn_for(ada, long) > 0);
+    assert!(!w.learner(ada).unwrap().skills.contains(&long));
     s
 }
 

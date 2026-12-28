@@ -334,9 +334,7 @@ impl Guild {
             Some(share) => comes(kit, &p, &like, picture, share),
             None if made => m::thing(kit, &p, middle, side, &like, 1.0),
             None => {
-                if !kit.look.pieces.paint(&p, &like, picture, 0.0, 1.0) {
-                    missing(kit, &p, &like, picture, 1.0);
-                }
+                missing(kit, &p, &like, picture, 1.0);
             }
         }
         let y = heading(&p, middle.x, picture.bottom() + 8.0, on.width(), text_of(&work["name"])) + 12.0;

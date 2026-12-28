@@ -1765,30 +1765,42 @@ fn a_splitter_one_sets_into_a_belt_shows_for_the_other() {
 #[test]
 fn each_of_two_players_learns_skills_by_what_they_do() {
     let mut content = easy_content();
-    content.balance.insert("skill_rank_1".into(), 1);
+    let easy = [("skill_rank_1", 1), ("skill_grade_1", 1), ("skill_grade_2", 100_000), ("skill_grade_3", 100_000)];
+    easy.into_iter().for_each(|(name, n)| _ = content.balance.insert(name.into(), n));
     let mut g = Game::on(Stage::with("menus-skills", FAST, content));
-    let branch = |g: &mut Game, who, n: usize| g.ask(who, json!({"ask": "skills"}))["branches"][n].clone();
-    assert_eq!(branch(&mut g, 0, 2)["rank"], 0);
+    let building = |g: &mut Game, who| g.ask(who, json!({"ask": "skills"}))["branches"][2].clone();
+    let skill = |g: &mut Game, who, id: &str| {
+        let seen = g.ask(who, json!({"ask": "skills"}));
+        seen["skills"].as_array().unwrap().iter().find(|s| s["id"] == id).unwrap().clone()
+    };
+    assert_eq!((&building(&mut g, 0)["id"], &building(&mut g, 0)["rank"]), (&json!("building"), &json!(0)));
+    assert_eq!(skill(&mut g, 0, "long_arm")["why"], "rank");
     g.stage.conjure(0, &["plank"]);
-    g.until("the first rank", |g| branch(g, 0, 2)["rank"] == 1);
+    g.until("the first rank", |g| building(g, 0)["rank"] == 1);
     let heard = |g: &mut Game, who: usize, what: &str| {
         g.draw(who, vec![]);
         g.desks[who].told.iter().rfind(|n| n["what"] == what).cloned()
     };
     assert!(heard(&mut g, 0, "ranked_building").is_some());
     assert!(heard(&mut g, 1, "ranked_building").is_none(), "the other has done nothing");
+    assert_eq!(skill(&mut g, 0, "long_arm")["why"], "");
     g.open(0, Screen::Skills);
-    g.click(0, "Building");
-    g.draw(0, vec![]);
     g.click(0, "Long Arm");
-    g.until("the skill", |g| branch(g, 0, 2)["skills"][0]["mine"] == true);
-    assert_eq!(branch(&mut g, 1, 2)["skills"][0]["mine"], false);
-    // The page asks anew when it is opened.
+    g.draw(0, vec![]);
+    g.click(0, "Learn");
+    g.until("the skill", |g| skill(g, 0, "long_arm")["mine"] == true);
+    let (mine, theirs) = (skill(&mut g, 0, "long_arm"), skill(&mut g, 1, "long_arm"));
+    assert_eq!((&mine["grade"], &theirs["mine"], &theirs["why"]), (&json!(0), &json!(false), &json!("rank")));
+    // It gets better while they build on, and they alone hear of it.
+    g.stage.conjure(0, &["plank"]);
+    g.until("the first grade", |g| skill(g, 0, "long_arm")["grade"] == 1);
+    assert_eq!(heard(&mut g, 0, "skill_grew").unwrap()["skill"], "long_arm");
+    assert!(heard(&mut g, 1, "skill_grew").is_none());
+    // The page asks anew when it is opened, and still shows the skill it showed.
     g.open(0, Screen::Skills);
-    g.click(0, "Building");
-    g.draw(0, vec![]);
-    g.click(0, "Long Arm");
-    g.until("given back", |g| branch(g, 0, 2)["skills"][0]["mine"] == false);
+    g.click(0, "Give back");
+    g.until("given back", |g| skill(g, 0, "long_arm")["mine"] == false);
+    assert_eq!(skill(&mut g, 0, "long_arm")["grade"], 1, "what has grown stays");
 }
 
 /// One learns to share a meal, and the other is fed by it; a cry on the skill key is told to both and rests.
@@ -1829,7 +1841,7 @@ fn a_skill_of_one_of_two_players_reaches_the_other() {
             g.desks[who].told.iter().any(|n| n["what"] == "skill" && n["skill"] == "war_cry")
         });
     }
-    let rests = g.ask(0, json!({"ask": "skills"}))["branches"][0]["skills"].clone();
+    let rests = g.ask(0, json!({"ask": "skills"}))["skills"].clone();
     let cry = rests.as_array().unwrap().iter().find(|s| s["id"] == "war_cry").unwrap();
     assert!(cry["rests"].as_u64().unwrap() > 60 && cry["key"] == true);
 }

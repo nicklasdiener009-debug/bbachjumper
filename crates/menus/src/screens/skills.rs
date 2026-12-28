@@ -89,7 +89,8 @@ impl Skills {
         let now = ui.input(|i| i.time);
         let shown = std::mem::take(&mut self.about);
         self.web(ui, kit, room, &shown, now);
-        let side = Rect::from_min_max(pos2(side.left(), screen.top() + 44.0), pos2(side.right(), screen.bottom() - 62.0));
+        let side =
+            Rect::from_min_max(pos2(side.left(), screen.top() + 44.0), pos2(side.right(), screen.bottom() - 62.0));
         let chosen = list(&shown["skills"]).iter().find(|s| s["id"] == self.shown.as_str());
         let next = chosen.and_then(|skill| self.told(ui, kit, side, &shown, skill, key, now));
         self.about = shown;
@@ -105,7 +106,8 @@ impl Skills {
             ui.ctx().request_repaint();
         }
         // Wider than tall, as the screen is; the names at the sides stand outside.
-        let reach = vec2(((on.width() - 110.0) / 2.0).min(on.height() * 0.72), on.height() / 2.0 / (1.0 + LAST_ONE / 2.0));
+        let reach =
+            vec2(((on.width() - 110.0) / 2.0).min(on.height() * 0.72), on.height() / 2.0 / (1.0 + LAST_ONE / 2.0));
         let at = |far: f32, turn: f32| on.center() + vec2(turn.sin() * reach.x, -turn.cos() * reach.y) * far;
         let places = std::mem::take(&mut self.places);
         let place = |id: &str| places.get(id).map(|l| at(FAR[l.ring], l.turn));
@@ -123,7 +125,12 @@ impl Skills {
         let had: BTreeSet<&str> = mine(all).collect();
         let chosen = all.iter().find(|s| s["id"] == self.shown.as_str());
         let of = |field: &str| -> BTreeSet<&str> {
-            chosen.map_or(&[][..], |s| list(&s[field])).iter().map(text_of).chain(chosen.map(|s| text_of(&s["id"]))).collect()
+            chosen
+                .map_or(&[][..], |s| list(&s[field]))
+                .iter()
+                .map(text_of)
+                .chain(chosen.map(|s| text_of(&s["id"])))
+                .collect()
         };
         let (way, back) = (of("way"), of("back"));
         let wants = chosen.is_some_and(|s| !yes(&s["mine"]));
@@ -278,17 +285,14 @@ impl Skills {
         match self.coming(id, now) {
             Some(share) => comes(kit, &p, &like, picture, share),
             None if own => m::thing(kit, &p, middle, side, &like, 1.0),
-            None => {
-                if !kit.look.pieces.paint(&p, &like, picture, 0.0, 1.0) {
-                    missing(kit, &p, &like, picture, 1.0);
-                }
-            }
+            None => missing(kit, &p, &like, picture, 1.0),
         }
         let mut y = heading(&p, middle.x, picture.bottom() + 6.0, on.width(), text_of(&skill["name"]));
         let branches = [&skill["branch"], &skill["with"]].map(text_of).into_iter().filter(|b| !b.is_empty());
         let branches: Vec<String> = branches.map(|b| kit.say(&format!("skills.{b}"))).collect();
         let at = pos2(middle.x, y);
-        y = m::words(&p, at, Align::Center, &branches.join("  ×  "), m::SENTENCE, m::DIM, Weight::Medium, false).bottom();
+        y = m::words(&p, at, Align::Center, &branches.join("  ×  "), m::SENTENCE, m::DIM, Weight::Medium, false)
+            .bottom();
 
         // At the foot what can be done now, and above it what it takes.
         let foot = Rect::from_min_max(pos2(on.left(), on.bottom() - 46.0), on.max);
@@ -355,7 +359,8 @@ impl Skills {
                     true => kit.words.with("skills.rests", &[("n", &kit.words.number(rests, 0))]),
                     false => kit.words.with("skills.key", &[("key", key)]),
                 };
-                y = m::words(&p, pos2(from.x, y), Align::Min, &words, m::SENTENCE, m::DIM, Weight::Medium, false).bottom()
+                y = m::words(&p, pos2(from.x, y), Align::Min, &words, m::SENTENCE, m::DIM, Weight::Medium, false)
+                    .bottom()
                     + 8.0;
             }
             y = values(kit, &p, pos2(from.x, y), wide, skill);
@@ -422,7 +427,8 @@ fn values(kit: &Kit, p: &Painter, at: Pos2, wide: f32, skill: &Value) -> f32 {
     let (own, grade) = (yes(&skill["mine"]), num(&skill["grade"]) as usize);
     let first = at.x + wide - COLUMN * (GRADES as f32 + 1.0);
     for value in all {
-        let numbers: Vec<String> = list(&value["n"]).iter().map(|n| number(kit, num(n), text_of(&value["unit"]))).collect();
+        let numbers: Vec<String> =
+            list(&value["n"]).iter().map(|n| number(kit, num(n), text_of(&value["unit"]))).collect();
         let label = kit.say(&format!("skills.of.{}", text_of(&value["of"])));
         // One that stays the same needs only one number.
         let same = numbers.iter().all(|n| *n == numbers[0]);
@@ -460,8 +466,8 @@ fn number(kit: &Kit, n: f64, unit: &str) -> String {
     };
     match unit {
         "change" if n > 0.0 => format!("+{}%", kit.words.number(n, 0)),
-        "change" => format!("−{}%", kit.words.number(-n, 0)),
-        "percent" | "percent_of_life" => tenths(n, "%"),
+        "change" if n < 0.0 => format!("−{}%", kit.words.number(-n, 0)),
+        "change" | "percent" | "percent_of_life" => tenths(n, "%"),
         "mm" if n >= 1_000_000.0 => tenths(n / 1_000_000.0, " km"),
         "mm" => tenths(n / 1000.0, " m"),
         "mm_per_second" | "mm_per_s" => tenths(n / 1000.0, " m/s"),
