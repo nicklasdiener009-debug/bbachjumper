@@ -220,7 +220,7 @@ class World(unittest.TestCase):
                 if fruit:
                     (bare,) = undergrowth.make(name.replace("_full", ""), step).values()
                     self.assertTrue(np.array_equal(bare["p"], part["p"]))
-                    self.assertLessEqual(len(fruit["i"]), (2600, 200)[step], name)
+                    self.assertLessEqual(len(fruit["i"]), (6800, 200)[step], name)
                     self.assertTrue(np.isfinite(fruit["p"]).all() and fruit["i"].max() < len(fruit["p"]))
                     self.assertTrue(((fruit["c"] >= 0) & (fruit["c"] <= 1)).all())
                 single = step == 0 and undergrowth.KINDS[name]["part"] == "Bush"

@@ -304,3 +304,5 @@ ground, which they like a little. Bare ground under water is now a ground of its
 pictures were blurred last, to be calm, and a player who stood before a stone saw a blur. Now they carry a sandy grain, pits, chips
 and a few hairlines (`stonework` and `CLOSE` in `surfaces.py`), at the same mean colours and the same large faces, so nothing changes from afar.
 It costs nothing per frame; the four pictures are about 7 MB larger together.
+
+**2026-12-28, what grows on the bushes.** Seen in the game, the berries were blue and pink hexagons as thick as an egg, and the nuts paper lanterns: they had 20 faces, and light came through them as through leaves. They are now of 80 faces, smaller, solid, blackberries with beads and nuts brown in a green husk. The single leaves of a bush close by were darker than the same bush from afar, by almost half; they have tones of their own (`Hazel`).

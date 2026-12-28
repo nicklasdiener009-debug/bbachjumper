@@ -320,7 +320,10 @@ def tones(name, part, leaf, cut=False):
     g.end(snowed(g, c, part, -.5, .8), "BASE_COLOR")
     g.end(g.node("Constant", r=numbers.DULL.get(part, numbers.LEAF_DULL)), "ROUGHNESS")
     g.end(g.node("Constant", r=numbers.SHINE.get(part, numbers.LEAF_SHINE)), "SPECULAR")
-    leafy(g, c, much)
+    if part in numbers.SOLID:
+        g.owner.set_editor_property("two_sided", True)
+    else:
+        leafy(g, c, much)
     if cut:
         # A strip is lit as the round crown it is part of, from both its sides; the engine would turn its back the other way.
         g.end(g.code("return float3(0, 0, Side);", {"Side": g.node("TwoSidedSign")}, name="both sides"), "NORMAL")
@@ -692,7 +695,7 @@ def make():
     looks["Tar"], looks["Well"], looks["Ore"] = still("M_Tar", numbers.TAR), still("M_Well", numbers.WELL), ore(taken[about["stone"]])
     looks["Grass"] = grass()
     leaf = picture(FROM + "/pictures/leaf.png", TO + "/Pictures")
-    for part, name in {"Leaf": "M_OakLeaf", "Gold": "M_BirchLeaf", "Needle": "M_Needle", "Beard": "M_Beard", "Dead": "M_DeadLeaf", "Herb": "M_Herb", "Fruit": "M_Fruit"}.items():
+    for part, name in {"Leaf": "M_OakLeaf", "Hazel": "M_BushLeaf", "Gold": "M_BirchLeaf", "Needle": "M_Needle", "Beard": "M_Beard", "Dead": "M_DeadLeaf", "Herb": "M_Herb", "Fruit": "M_Fruit"}.items():
         looks[part] = tones(name, part, leaf)
     for part, (base, kind) in numbers.SPRAYS.items():
         looks[part] = tones("M_" + part, base, kept(picture(f"{FROM}/pictures/spray_{kind}.png", TO + "/Pictures")), True)
@@ -710,7 +713,7 @@ def make():
     def dressed(name, mesh):
         for i, slot in enumerate(mesh.get_editor_property("static_materials")):
             called = f"{slot.get_editor_property('material_slot_name')} {slot.get_editor_property('imported_material_slot_name')}"
-            part = next((p for p in ("Card", "Scan", "Grass", *numbers.SPRAYS, "Bark", "Pine", "Birch", "Gold", "Tar", "Well", "Ore", "Leaf", "Needle", "Beard", "Herb", "Fruit", "Guild", "Dead", "Soil", "Water", *numbers.FLIES.values()) if p in called), None) or fail(f"{name}: unknown part {called}")
+            part = next((p for p in ("Card", "Scan", "Grass", *numbers.SPRAYS, "Bark", "Pine", "Birch", "Gold", "Tar", "Well", "Ore", "Hazel", "Leaf", "Needle", "Beard", "Herb", "Fruit", "Guild", "Dead", "Soil", "Water", *numbers.FLIES.values()) if p in called), None) or fail(f"{name}: unknown part {called}")
             tree = name.rsplit("_far", 1)[0]
             mesh.set_material(i, cards[tree] if part == "Card" else looks[max((one for one in wears if f"Scan_{one}" in called), key=len) if part == "Scan" else part])
         return mesh
