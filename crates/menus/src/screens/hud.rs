@@ -5,7 +5,7 @@ use crate::kit::*;
 use crate::look::*;
 use crate::measured::{self as m, BONE, DIM, FAINT};
 use crate::screens::craft;
-use crate::screens::fight::{FightHud, BAR};
+use crate::screens::fight::{FightHud, LEFT};
 use crate::screens::map;
 use crate::screens::news::News;
 use crate::screens::quick::{self, Quick};
@@ -25,12 +25,12 @@ const SEASON_SOON: f64 = 5.0;
 /// The compass: its width in points, and how far to each side of the look it reaches, in radians.
 const COMPASS_WIDE: f32 = 420.0;
 const COMPASS_SEES: f32 = 1.2;
-/// The worst parts of the body that are named.
-const WOUNDS: usize = 3;
 /// A line that says what ends a wound.
-const NEED_TALL: f32 = 24.0;
+const NEED_TALL: f32 = 34.0;
 /// Through which lesson of the path the keys stay on the screen.
 const FIRST_LESSONS: f64 = 2.0;
+/// Seconds after which a task says how it is done.
+const STUCK: f64 = 90.0;
 /// Seconds that the leaf of an expedition stays, how many kinds it shows, and how wide each is.
 const HOME_STAYS: f64 = 14.0;
 const HOME_SHOWN: usize = 8;
@@ -142,10 +142,12 @@ impl Hud {
         self.home(&p, kit, screen, now);
         let raid = self.raid.show(&p, kit, play, screen, now);
         self.plan(&p, kit, screen);
-        super::glance::show(&p, kit, &self.glance, &play.keys, screen);
+        if !self.quick.armed {
+            super::glance::show(&p, kit, &self.glance, &play.keys, screen);
+        }
         hands(&p, kit, play, &self.quick, screen);
-        self.fight.bars(&p, kit, screen, now);
-        self.needs(&p, kit, screen);
+        let need = |of: &str| self.body[of].as_f64().map(|left| (left / 100.0).clamp(0.0, 1.0) as f32);
+        self.fight.bars(&p, kit, screen, now, ["food", "water"].map(need));
         work(&p, kit, screen, now);
         super::spider::strip(&p, kit, &self.spider, screen, now - self.looked);
         self.wounds(&p, kit, play, screen);
@@ -173,7 +175,7 @@ impl Hud {
         // what ends the wounds is told below
         let mut top = screen.center().y - self.needed().len() as f32 * NEED_TALL;
         for (n, (name, colour)) in own.into_iter().chain(others).enumerate() {
-            let left = screen.left() + 56.0;
+            let left = screen.left() + LEFT;
             let at = pos2(left + 26.0, top);
             let on = m::words(p, at, Align::Min, &name, SMALL, colour, Weight::Medium, true);
             for bar in 0..3 {
@@ -188,15 +190,15 @@ impl Hud {
     }
 
     /// A measured line at the very top: where north lies, the marks of the team by direction,
-    /// and in red chalk the way to go.
+    /// and in light the way to go.
     fn compass(&self, p: &Painter, kit: &Kit, screen: Rect) {
         let way = [0, 2].map(|i| num(&self.sights["way"][i]) as f32);
         if way[0] == 0.0 && way[1] == 0.0 {
             return;
         }
         let heading = way[0].atan2(way[1]);
-        let middle = pos2(screen.center().x, screen.top() + 40.0);
-        m::pool(kit, p, middle, vec2(330.0, 90.0), 0.72);
+        let middle = pos2(screen.center().x, screen.top() + 34.0);
+        m::pool(kit, p, middle, vec2(330.0, 64.0), 0.38);
         let half = COMPASS_WIDE / 2.0;
         // Where a direction stands on the band, and how clearly: it fades towards the ends.
         let on = |angle: f32| {
@@ -204,30 +206,21 @@ impl Hud {
             let part = turn / COMPASS_SEES;
             (part.abs() < 1.0).then(|| (middle.x + part * half, 1.0 - part.abs().powi(3)))
         };
-        // The line itself, gone at its ends.
-        const PIECES: usize = 40;
-        for i in 0..PIECES {
-            let from = i as f32 / PIECES as f32;
-            let off = ((from + 0.5 / PIECES as f32) * 2.0 - 1.0).abs();
-            let clear = ((1.0 - off) / 0.4).min(1.0);
-            let x = middle.x - half + COMPASS_WIDE * from;
-            let next = pos2(x + COMPASS_WIDE / PIECES as f32, middle.y);
-            m::line(p, pos2(x, middle.y), next, 1.0, m::faded(BONE, 0.9 * clear), false);
-        }
-        for step in 0..72 {
-            let Some((x, clear)) = on(step as f32 * TAU / 72.0) else { continue };
-            if step % 9 == 0 {
+        for step in 0..24 {
+            let Some((x, clear)) = on(step as f32 * TAU / 24.0) else { continue };
+            if step % 3 == 0 {
                 // North, north-east and so on, as the map and the notebook name them.
-                let words = kit.say(&format!("hud.compass.{}", step / 9));
-                let colour = m::faded(BONE, clear);
-                m::words(p, pos2(x, middle.y + 3.0), Align::Center, &words, m::ITEM, colour, Weight::Fell, true);
+                let words = kit.say(&format!("hud.compass.{}", step / 3));
+                let (size, clear) = if step % 6 == 0 { (m::ITEM, clear) } else { (m::LEAST, 0.7 * clear) };
+                let at = pos2(x, middle.y - size * 0.62);
+                m::words(p, at, Align::Center, &words, size, m::faded(BONE, clear), Weight::Title, true);
             } else {
-                let tall = if step % 3 == 0 { 7.0 } else { 4.0 };
-                let line = pos2(x, middle.y);
-                m::line(p, line, line + vec2(0.0, tall), 1.0, m::faded(BONE, 0.8 * clear), true);
+                let from = pos2(x, middle.y - 2.0);
+                m::line(p, from, from + vec2(0.0, 5.0), 1.0, m::faded(BONE, 0.5 * clear), true);
             }
         }
-        m::line(p, middle - vec2(0.0, 8.0), middle, 1.5, BONE, true);
+        // Straight ahead.
+        m::lit_line(p, middle + vec2(-9.0, 17.0), middle + vec2(9.0, 17.0), 2.0, 1.0);
         let eye = [0, 2].map(|i| num(&self.sights["eye"][i]) as f32);
         for item in list(&self.sights["items"]) {
             let to = [0, 2].map(|i| num(&item["at"][i]) as f32);
@@ -237,14 +230,14 @@ impl Hud {
                 "point" => CALM,
                 _ => BONE,
             };
-            let at = pos2(x, middle.y - 10.0);
-            m::line(p, at, at + vec2(0.0, 8.0), 3.0, m::faded(colour, clear), true);
+            let at = pos2(x, middle.y - 24.0);
+            m::line(p, at, at + vec2(0.0, 7.0), 3.0, m::faded(colour, clear), true);
         }
         // Factories of others that are heard: faint arcs of sound above the band, more of them where it is louder.
         for noise in list(&self.sights["noises"]) {
             let Some((x, clear)) = on(num(&noise["way"]) as f32 * TAU / 8.0) else { continue };
             for n in 0..num(&noise["strength"]) as u8 {
-                let (half, high) = (4.0 + 3.0 * f32::from(n), middle.y - 12.0 - 4.0 * f32::from(n));
+                let (half, high) = (4.0 + 3.0 * f32::from(n), middle.y - 20.0 - 4.0 * f32::from(n));
                 let colour = m::faded(BONE, 0.55 * clear);
                 m::line(p, pos2(x - half, high), pos2(x, high - 3.0), 1.0, colour, true);
                 m::line(p, pos2(x, high - 3.0), pos2(x + half, high), 1.0, colour, true);
@@ -254,9 +247,9 @@ impl Hud {
         let hint = &self.lesson["hint"];
         if let (Some(turn), true) = (hint["bearing"].as_f64(), self.lesson["unlock"].is_string()) {
             let Some((x, _)) = on(heading + turn as f32 * TAU) else { return };
-            m::chalk(kit, p, pos2(x, middle.y - 11.0), pos2(x, middle.y + 1.0), m::STROKE, 1.0);
+            m::lit_line(p, pos2(x, middle.y - 26.0), pos2(x, middle.y - 15.0), m::STROKE, 1.0);
             let far = kit.words.with("hint.away", &[("m", &kit.words.number(num(&hint["m"]), 0))]);
-            m::words(p, pos2(x + 7.0, middle.y - 24.0), Align::Min, &far, 15.0, BONE, Weight::Bold, true);
+            m::words(p, pos2(x + 7.0, middle.y - 30.0), Align::Min, &far, 15.0, BONE, Weight::Bold, true);
         }
     }
 
@@ -328,7 +321,7 @@ impl Hud {
         let at = pos2(screen.right() - 332.0 + (1.0 - seen) * 24.0, screen.top() + 40.0);
         m::pool(kit, &p, pos2(screen.right() - 30.0, screen.top() + 90.0), vec2(600.0, 320.0), 0.72);
         let title = w.name("unlock", unlock);
-        m::fitted(&p, at, LEAF, &title, 27.0, BONE, Weight::Fell);
+        m::fitted(&p, at, LEAF, &title, 27.0, BONE, Weight::Title);
         let mut y = at.y + 36.0;
         // A new player is told what all of this is for, until the first lesson is over.
         if num(&l["order"]) == 1.0 {
@@ -346,7 +339,9 @@ impl Hud {
                 .filter(|c| num(&c["need"]) > 1.0 || num(&c["have"]) < num(&c["need"]))
                 .map(|c| (text_of(&c["icon"]).to_owned(), num(&c["have"]), num(&c["need"])));
             counts(kit, &p, at.x, &mut y, parts);
-            if num(&l["hint"]["task"]) as usize == n {
+            // How to do it is told to beginners, and later to whoever is long at it.
+            let told = num(&l["order"]) <= FIRST_LESSONS || now - self.since > STUCK;
+            if told && num(&l["hint"]["task"]) as usize == n {
                 step(kit, play, &p, at.x, &mut y, &l["hint"]);
             }
             y += 6.0;
@@ -391,13 +386,16 @@ impl Hud {
             (key("help"), "hud.keys.help"),
             (key("menu"), "hud.keys.menu"),
         ];
-        let mut at = pos2(screen.left() + 56.0, screen.top() + 56.0);
-        let tall = rows.len() as f32 * 28.0;
+        let mut at = pos2(screen.left() + LEFT, screen.top() + 56.0);
+        let tall = rows.len() as f32 * 32.0;
         m::pool(kit, p, at + vec2(150.0, tall / 2.0), vec2(420.0, tall + 60.0), 0.6);
         for (name, does) in rows.into_iter().filter(|(name, _)| !name.is_empty()) {
-            m::words(p, at, Align::Min, name, SMALL, BONE, Weight::Bold, true);
-            m::words(p, at + vec2(96.0, 0.0), Align::Min, &kit.say(does), SMALL, DIM, Weight::Medium, true);
-            at.y += 28.0;
+            let mut x = at.x;
+            for name in name.split(' ') {
+                x += m::key(p, pos2(x, at.y + 11.0), name, BONE, true) + 4.0;
+            }
+            m::words(p, pos2(x + 8.0, at.y + 1.0), Align::Min, &kit.say(does), m::SENTENCE, BONE, Weight::Medium, true);
+            at.y += 32.0;
         }
     }
 
@@ -409,7 +407,7 @@ impl Hud {
         }
         let at = pos2(screen.center().x, screen.top() + 104.0);
         m::pool(kit, p, at + vec2(0.0, 24.0), vec2(460.0, 80.0), 0.7);
-        m::words(p, at, Align::Center, &kit.say("hud.marsh"), m::NAME, BONE, Weight::Fell, true);
+        m::words(p, at, Align::Center, &kit.say("hud.marsh"), m::NAME, BONE, Weight::Title, true);
         m::words(p, at + vec2(0.0, 32.0), Align::Center, &kit.say("hud.marsh.how"), SMALL, DIM, Weight::Medium, true);
     }
 
@@ -434,12 +432,12 @@ impl Hud {
         let top = screen.top() + 104.0;
         m::pool(kit, p, pos2(middle, top + 36.0), vec2(460.0, 80.0), 0.7);
         let title = w.say(&format!("hud.old.{kind}"));
-        m::words(p, pos2(middle, top), Align::Center, &title, m::NAME, BONE, Weight::Fell, true);
+        m::words(p, pos2(middle, top), Align::Center, &title, m::NAME, BONE, Weight::Title, true);
         m::words(p, pos2(middle, top + 32.0), Align::Center, &what, SMALL, DIM, Weight::Medium, true);
         if there && percent < 100.0 {
             let from = pos2(middle - 150.0, top + 62.0);
-            m::rule(p, from, 300.0, 1, 6.0, 0.9, true);
-            m::chalk(kit, p, from, from + vec2(3.0 * percent as f32, 0.0), m::STROKE, 1.0);
+            m::rule(p, from, 300.0, 0.9, true);
+            m::lit_line(p, from, from + vec2(3.0 * percent as f32, 0.0), m::STROKE, 1.0);
         }
     }
 
@@ -463,7 +461,7 @@ impl Hud {
             w.with("hud.season.yields", &[("field", &pct("field")), ("water", &pct("water")), ("wind", &pct("wind"))]);
         let (middle, top) = (screen.center().x, screen.top() + 66.0);
         m::pool(kit, p, pos2(middle, top + 22.0), vec2(280.0, 60.0), 0.65);
-        m::words(p, pos2(middle, top), Align::Center, &title, m::ITEM, BONE, Weight::Fell, true);
+        m::words(p, pos2(middle, top), Align::Center, &title, m::ITEM, BONE, Weight::Title, true);
         m::words(p, pos2(middle, top + 25.0), Align::Center, &yields, SMALL, DIM, Weight::Regular, true);
     }
 
@@ -494,7 +492,7 @@ impl Hud {
         };
         let (middle, top) = (screen.center().x, screen.top() + 116.0);
         m::pool(kit, p, pos2(middle, top + 30.0), vec2(280.0, 72.0), 0.65);
-        m::words(p, pos2(middle, top), Align::Center, &title, m::ITEM, BONE, Weight::Fell, true);
+        m::words(p, pos2(middle, top), Align::Center, &title, m::ITEM, BONE, Weight::Title, true);
         m::words(p, pos2(middle, top + 25.0), Align::Center, &under, SMALL, DIM, Weight::Regular, true);
         if let Some((words, colour)) = danger {
             let at = pos2(middle, top + 45.0);
@@ -531,7 +529,7 @@ impl Hud {
             true => w.with("hud.away", &[("time", &w.number(num(&home["minutes"]), 0))]),
             false => w.say("hud.home"),
         };
-        m::words(&p, pos2(middle, top), Align::Center, &title, 30.0, BONE, Weight::Fell, true);
+        m::words(&p, pos2(middle, top), Align::Center, &title, 30.0, BONE, Weight::Title, true);
         let mut y = top + 46.0;
         if shown > 0 {
             let left = middle - row(shown) / 2.0;
@@ -544,7 +542,7 @@ impl Hud {
                 m::words(&p, at, Align::Max, &amount, SMALL, BONE, Weight::Bold, true);
             }
             y += HOME_STEP;
-            m::rule(&p, pos2(left, y), row(shown), shown, -5.0, 0.8, true);
+            m::rule(&p, pos2(left, y), row(shown), 0.8, true);
             y += 12.0;
         }
         let mut lines: Vec<(String, Color32)> = vec![];
@@ -641,7 +639,7 @@ impl Hud {
         let lines: Vec<_> = lines.into_iter().filter(|(words, _)| !words.is_empty()).collect();
         let at = screen.min + vec2(56.0, 40.0);
         m::pool(kit, p, screen.min + vec2(60.0, 90.0), vec2(520.0, 260.0), 0.65);
-        m::fitted(p, at, LEAF, title, 27.0, BONE, Weight::Fell);
+        m::fitted(p, at, LEAF, title, 27.0, BONE, Weight::Title);
         let mut y = at.y + 38.0;
         for (words, colour) in lines {
             let on = m::wrapped(p, pos2(at.x, y), LEAF, &words, SMALL, colour, Weight::Medium, true);
@@ -649,13 +647,13 @@ impl Hud {
         }
         if let Some((part, colour)) = bar {
             let from = pos2(at.x, y + 10.0);
-            m::rule(p, from, LEAF, 1, 6.0, 0.9, true);
+            m::rule(p, from, LEAF, 0.9, true);
             let to = from + vec2(LEAF * part.clamp(0.0, 1.0), 0.0);
             // Chalk is our own progress; what others have done is in their colour.
             if colour == BAD {
                 m::line(p, from, to, m::STROKE, BAD, true);
             } else {
-                m::chalk(kit, p, from, to, m::STROKE, 1.0);
+                m::lit_line(p, from, to, m::STROKE, 1.0);
             }
         }
     }
@@ -691,7 +689,7 @@ impl Hud {
     }
 
     /// What the plan kept on the screen still needs: each machine with how many stand of
-    /// how many, on a line that the chalk fills.
+    /// how many, on a line that the light fills.
     fn plan(&self, p: &Painter, kit: &Kit, screen: Rect) {
         let steps: Vec<&Value> = list(&self.plan["steps"]).iter().filter(|s| s["process"]["kind"] != "power").collect();
         if steps.is_empty() {
@@ -702,7 +700,7 @@ impl Hud {
         let at = screen.min + vec2(56.0, 40.0);
         m::pool(kit, p, screen.min + vec2(60.0, 140.0), vec2(520.0, 340.0), 0.65);
         let title = w.name("item", text_of(&self.plan["product"]));
-        m::fitted(p, at, LEAF, &title, 27.0, BONE, Weight::Fell);
+        m::fitted(p, at, LEAF, &title, 27.0, BONE, Weight::Title);
         // The ones still missing come first, the deepest of them on top: they are built first.
         let mut steps = steps;
         steps.sort_by_key(|s| (num(&s["have"]) >= num(&s["count"]), -(num(&s["rank"]) as i64)));
@@ -716,31 +714,9 @@ impl Hud {
             let words = format!("{} {}", w.have_of_need(have.min(need), need), w.name("machine", machine));
             m::words(p, pos2(at.x + 34.0, y + 1.0), Align::Min, &words, SMALL, colour, Weight::Medium, true);
             let from = pos2(at.x + 34.0, y + 26.0);
-            let parts = (need as usize).clamp(1, 20);
-            m::rule(p, from, 160.0, parts, 4.0, 0.7, true);
+            m::line(p, from, from + vec2(160.0, 0.0), 1.0, m::faded(BONE, 0.45), true);
             let to = from + vec2(160.0 * (have / need.max(1.0)).clamp(0.0, 1.0) as f32, 0.0);
-            m::chalk(kit, p, from, to, 3.0, 1.0);
-        }
-    }
-
-    /// Food and water as two upright gauges beside the line of life, where the health answer tells
-    /// of them (0 to 100).
-    fn needs(&self, p: &Painter, kit: &Kit, screen: Rect) {
-        for (n, of) in ["food", "water"].into_iter().enumerate() {
-            let Some(left) = self.body[of].as_f64() else { continue };
-            let part = (left / 100.0).clamp(0.0, 1.0) as f32;
-            let x = screen.left() + 56.0 + BAR + 20.0 + n as f32 * 38.0;
-            let (foot, tall) = (screen.bottom() - 66.0, 42.0);
-            let colour = if part < 0.2 { BAD } else { BONE };
-            m::line(p, pos2(x, foot - tall), pos2(x, foot), 1.0, m::faded(BONE, 0.8), true);
-            for y in [foot - tall, foot] {
-                m::line(p, pos2(x - 5.0, y), pos2(x + 5.0, y), 1.0, m::faded(BONE, 0.8), true);
-            }
-            if part > 0.0 {
-                m::line(p, pos2(x, foot - tall * part), pos2(x, foot), 5.0, colour, true);
-            }
-            let words = kit.say(&format!("hud.{of}"));
-            m::words(p, pos2(x, foot + 5.0), Align::Center, &words, m::LEAST, colour, Weight::Medium, true);
+            m::lit_line(p, from, to, 3.0, 1.0);
         }
     }
 
@@ -761,59 +737,41 @@ impl Hud {
         ["heavy_bleeding", "bleeding", "broken"].into_iter().filter_map(ends).collect()
     }
 
-    /// Says where it hurts, and only when it does.
+    /// Wounds that wait for something, over the bars: what it is, what ends it and how many of that are carried. Where
+    /// exactly it hurts is on the page of the health.
     fn wounds(&self, p: &Painter, kit: &Kit, play: &Play, screen: Rect) {
-        let share = |b: &Value| num(&b["health"]) / num(&b["most"]).max(1.0);
-        let mut hurt: Vec<&Value> =
-            list(&self.body["parts"]).iter().filter(|b| share(b) < 1.0 || !list(&b["wounds"]).is_empty()).collect();
-        if hurt.is_empty() {
+        let needed = self.needed();
+        if needed.is_empty() {
             return;
         }
-        let open = |b: &Value| {
-            let has = |w: &Value| matches!(text_of(w), "heavy_bleeding" | "bleeding" | "broken");
-            list(&b["wounds"]).iter().any(has)
-        };
-        hurt.sort_by(|a, b| open(b).cmp(&open(a)).then(share(a).total_cmp(&share(b))));
-        hurt.truncate(WOUNDS);
-        let needed = self.needed();
-        let tall = hurt.len() as f32 * 24.0 + needed.len() as f32 * NEED_TALL + 22.0;
-        // Above the number of life.
-        let mut at = pos2(screen.left() + 56.0, screen.bottom() - 124.0 - tall);
-        m::pool(kit, p, at + vec2(100.0, tall / 2.0), vec2(250.0, tall), 0.65);
-        for b in hurt {
-            let name = kit.say(&format!("health.part.{}", text_of(&b["id"])));
-            m::words(p, at, Align::Min, &name, SMALL, BONE, Weight::Bold, true);
-            let part = share(b) as f32;
-            let from = at + vec2(82.0, 14.0);
-            m::rule(p, from, 84.0, 1, 5.0, 0.8, true);
-            let colour = if part < 0.4 { BAD } else { BONE };
-            let end = from + vec2(84.0 * part.clamp(0.0, 1.0), -1.0);
-            m::line(p, from - vec2(0.0, 1.0), end, 4.0, colour, true);
-            let mut x = 176.0;
-            // a bone says already why its owner limps, and the head swims for all to see
-            let told = |w: &&Value| !matches!(text_of(w), "limping" | "dizzy");
-            for wound in list(&b["wounds"]).iter().filter(told) {
-                let on = Rect::from_min_size(at + vec2(x, 0.0), Vec2::splat(20.0));
-                kit.draw_icon(p, sign(text_of(wound)), on, Color32::WHITE);
-                x += 22.0;
+        let tall = needed.len() as f32 * NEED_TALL;
+        let mut at = pos2(screen.left() + LEFT, screen.bottom() - 98.0 - tall);
+        m::pool(kit, p, at + vec2(90.0, tall / 2.0), vec2(300.0, tall + 60.0), 0.5);
+        for (n, (wound, item, have)) in needed.into_iter().enumerate() {
+            let middle = at.y + NEED_TALL / 2.0;
+            let on = |x: f32, side: f32| Rect::from_center_size(pos2(at.x + x, middle), Vec2::splat(side));
+            kit.draw_icon(p, sign(wound), on(9.0, 21.0), Color32::WHITE);
+            let words = kit.say(&format!("health.wound.{wound}"));
+            let top = pos2(at.x + 28.0, middle - m::SENTENCE * 0.6);
+            let end = m::words(p, top, Align::Min, &words, m::SENTENCE, BONE, Weight::Medium, true).right();
+            let x = end - at.x + 28.0;
+            let there = have >= 1.0;
+            kit.draw_icon(
+                p,
+                &format!("item.{item}"),
+                on(x, 30.0),
+                Color32::from_white_alpha(if there { 255 } else { 90 }),
+            );
+            let count = kit.words.number(have, 0);
+            let colour = if there { BONE } else { BAD };
+            let at_count = pos2(at.x + x + 19.0, top.y);
+            let end = m::words(p, at_count, Align::Min, &count, m::SENTENCE, colour, Weight::Bold, true).right();
+            // The key once, beside the worst of them.
+            if let Some(key) = play.keys.get("health").filter(|k| n == 0 && !k.is_empty()) {
+                m::key(p, pos2(end + 14.0, middle), key, BONE, true);
             }
-            at.y += 24.0;
-        }
-        for (wound, item, have) in needed {
-            let key = if have >= 1.0 { "hud.wound.have" } else { "hud.wound.none" };
-            let gaps = [
-                ("wound", kit.say(&format!("health.wound.{wound}"))),
-                ("item", kit.words.name("item", item)),
-                ("n", kit.words.number(have, 0)),
-            ];
-            let words = kit.words.with(key, &gaps.each_ref().map(|(k, v)| (*k, v.as_str())));
-            let colour = if have >= 1.0 { BONE } else { BAD };
-            m::words(p, at, Align::Min, &words, SMALL, colour, Weight::Medium, true);
             at.y += NEED_TALL;
         }
-        let key = play.keys.get("health").map_or("", String::as_str);
-        let words = kit.words.with("hud.health", &[("key", key)]);
-        m::words(p, at, Align::Min, &words, SMALL, DIM, Weight::Regular, true);
     }
 }
 
@@ -824,12 +782,14 @@ fn work(p: &Painter, kit: &Kit, screen: Rect, now: f64) {
     let long = 170.0;
     let from = pos2(screen.right() - 56.0 - long, screen.bottom() - 46.0);
     m::pool(kit, p, from + vec2(long * 0.4, -18.0), vec2(200.0, 70.0), 0.65);
-    craft::struck(kit, p, from - vec2(34.0, 14.0), 40.0, first, now);
+    let item = format!("item.{}", kit.words.product_of(&first.recipe));
+    let picture = Rect::from_center_size(from - vec2(36.0, 14.0), Vec2::splat(52.0));
+    craft::fills(kit, p, &item, picture, craft::run_share(first, now));
     let name = kit.words.name("recipe", &first.recipe);
-    m::words(p, from - vec2(0.0, 32.0), Align::Min, &name, m::ITEM, BONE, Weight::Fell, true);
-    m::rule(p, from, long, (first.times as usize).clamp(1, 20), 5.0, 0.8, true);
+    m::words(p, from - vec2(0.0, 32.0), Align::Min, &name, m::ITEM, BONE, Weight::Title, true);
+    m::line(p, from, from + vec2(long, 0.0), 1.0, m::faded(BONE, 0.45), true);
     let part = (first.done as f32 + craft::run_share(first, now)) / first.times.max(1) as f32;
-    m::chalk(kit, p, from, from + vec2(long * part.min(1.0), 0.0), m::STROKE, 1.0);
+    m::lit_line(p, from, from + vec2(long * part.min(1.0), 0.0), m::STROKE, 1.0);
     let words = match &first.waits {
         Some(bench) => kit.words.with("bag.making.waits", &[("machine", &kit.words.name("machine", bench))]),
         None => format!("{} / {}", first.done, first.times),
@@ -923,8 +883,7 @@ fn arrow(p: &Painter, at: Pos2, turn: f32) {
     }
 }
 
-/// What is needed, one line for each: its picture, a line with a tick for each piece, the
-/// chalk as far as one has them, and "3 of 10".
+/// What is needed, one line for each: its picture, a thin line, the light as far as one has them, and "3 of 10".
 fn counts(kit: &Kit, p: &Painter, x: f32, y: &mut f32, of: impl Iterator<Item = (String, f64, f64)>) {
     const LONG: f32 = 200.0;
     for (icon, have, need) in of {
@@ -941,11 +900,9 @@ fn counts(kit: &Kit, p: &Painter, x: f32, y: &mut f32, of: impl Iterator<Item = 
             kit.draw_icon(p, &icon, Rect::from_min_size(pos2(x, *y), Vec2::splat(24.0)), Color32::WHITE);
         }
         let from = pos2(x + if pictured { 32.0 } else { 0.0 }, *y + 17.0);
-        // Too many to count by eye: then only the ends.
-        let parts = if need > 20.0 { 1 } else { (need as usize).max(1) };
-        m::rule(p, from, LONG, parts, 5.0, 0.9, true);
+        m::line(p, from, from + vec2(LONG, 0.0), 1.0, m::faded(BONE, 0.45), true);
         let part = (have / need.max(1.0)).clamp(0.0, 1.0) as f32;
-        m::chalk(kit, p, from, from + vec2(LONG * part, 0.0), m::STROKE, 1.0);
+        m::lit_line(p, from, from + vec2(LONG * part, 0.0), m::STROKE, 1.0);
         if need > 1.0 {
             let words = kit.words.have_of_need(have, need);
             let at = pos2(from.x + LONG + 12.0, *y + 6.0);
@@ -975,7 +932,7 @@ fn hands(p: &Painter, kit: &Kit, play: &Play, quick: &Quick, screen: Rect) {
     }
     if !play.hint.is_empty() {
         let colour = if play.hint_is_bad { BAD } else { BONE };
-        let galley = p.layout(play.hint.clone(), Weight::Medium.font(m::SENTENCE), colour, 900.0);
+        let galley = p.layout(play.hint.clone(), Weight::Medium.font(m::SENTENCE), colour, 640.0);
         let size = galley.size();
         let middle = screen.center().x;
         let top = foot - size.y - 30.0;
@@ -986,8 +943,8 @@ fn hands(p: &Painter, kit: &Kit, play: &Play, quick: &Quick, screen: Rect) {
     }
     if play.taking > 0.0 {
         let from = pos2(screen.center().x - 95.0, foot - 8.0);
-        m::rule(p, from, 190.0, 1, 6.0, 0.9, true);
-        m::chalk(kit, p, from, from + vec2(190.0 * play.taking.min(1.0), 0.0), m::STROKE, 1.0);
+        m::line(p, from, from + vec2(190.0, 0.0), 1.0, m::faded(BONE, 0.45), true);
+        m::lit_line(p, from, from + vec2(190.0 * play.taking.min(1.0), 0.0), m::STROKE, 1.0);
     }
 }
 

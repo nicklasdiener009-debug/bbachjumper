@@ -99,19 +99,19 @@ impl Stage {
         );
     }
 
-    /// One line with a part for every stage, and chalk as far as the team has come.
+    /// One line with a part for every stage, and light as far as the team has come.
     fn stages(&self, p: &Painter, kit: &Kit, on: Rect) {
         let all = list(&kit.words.catalogue()["stages"]);
         let now = num(&self.about["order"]) as usize;
         let count = all.len().max(1);
         let from = on.left_top() + vec2(0.0, 10.0);
-        measured::rule(p, from, on.width(), count, 6.0, 0.55, false);
+        measured::rule(p, from, on.width(), 0.55, false);
         let delivery = list(&self.about["delivery"]);
         let share = |d: &Value| (num(&d["done"]) / num(&d["need"]).max(1.0)).min(1.0);
         let here = delivery.iter().map(share).sum::<f64>() / delivery.len().max(1) as f64;
         let come = if yes(&self.about["finished"]) { count as f64 } else { now.saturating_sub(1) as f64 + here };
         let long = on.width() * (come / count as f64).clamp(0.0, 1.0) as f32;
-        measured::chalk(kit, p, from, from + vec2(long, 0.0), measured::STROKE, 1.0);
+        measured::lit_line(p, from, from + vec2(long, 0.0), measured::STROKE, 1.0);
         let wide = on.width() / count as f32;
         for (i, id) in all.iter().enumerate() {
             let middle = pos2(on.left() + (i as f32 + 0.5) * wide, from.y);
@@ -126,7 +126,15 @@ impl Stage {
                 "done" => measured::DIM,
                 _ => SOFT,
             };
-            kit.write(p, middle + vec2(0.0, 21.0), Align2::CENTER_CENTER, &words, measured::ITEM, colour, Weight::Fell);
+            kit.write(
+                p,
+                middle + vec2(0.0, 21.0),
+                Align2::CENTER_CENTER,
+                &words,
+                measured::ITEM,
+                colour,
+                Weight::Title,
+            );
             let state = kit
                 .words
                 .with(&format!("stage.is_{state}"), &[("n", &(i + 1).to_string()), ("of", &all.len().to_string())]);

@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Makes the letters of the menus from the ones in client/ui/fonts: figures of equal height and
-width where the font has them as a choice, and only the signs that European languages need. It is
-under the OFL, which stays beside them. The letters of the names are made by `make_fell.py`.
+"""Makes the letters of the menus, Barlow Condensed: figures of equal height and width where the font has them as a
+choice, and only the signs that European languages need. It is under the OFL, which stays beside them.
 
-    python3 crates/menus/art/make_fonts.py      needs fonttools"""
+    python3 crates/menus/art/make_fonts.py FOLDER      needs fonttools; the folder holds BarlowCondensed-Medium.ttf,
+                                                      -SemiBold.ttf and OFL.txt from github.com/google/fonts"""
+import sys
 from pathlib import Path
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
 HERE = Path(__file__).parent
-FROM = HERE / "../../../client/ui/fonts"
+FROM = Path(sys.argv[1])
 SIGNS = [*range(0x20, 0x7F), *range(0xA0, 0x180), 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x2212, 0x00D7, 0x20AC]
 
 
@@ -41,6 +42,6 @@ def save(font, name):
     font.save(HERE / name)
 
 
-for weight in ("Regular", "Medium", "Bold"):
-    save(figures(TTFont(FROM / f"AlegreyaSans-{weight}.ttf")), f"text-{weight.lower()}.ttf")
-(HERE / "AlegreyaSans-OFL.txt").write_bytes((FROM / "AlegreyaSans-OFL.txt").read_bytes())
+for weight, name in (("Medium", "text-medium.ttf"), ("SemiBold", "text-bold.ttf")):
+    save(figures(TTFont(FROM / f"BarlowCondensed-{weight}.ttf")), name)
+(HERE / "BarlowCondensed-OFL.txt").write_bytes((FROM / "OFL.txt").read_bytes())

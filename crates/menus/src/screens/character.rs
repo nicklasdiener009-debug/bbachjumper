@@ -131,7 +131,7 @@ impl Row<'_> {
         paint(self, on);
         if self.look[field] == choice {
             let y = on.bottom() + 5.0;
-            measured::chalk(self.kit, &self.p, pos2(on.left(), y), pos2(on.right(), y), measured::STROKE, 1.0);
+            measured::lit_line(&self.p, pos2(on.left(), y), pos2(on.right(), y), measured::STROKE, 1.0);
         } else if r.hovered() {
             self.p.rect_stroke(on, 0.0, Stroke::new(1.0, TEXT), StrokeKind::Outside);
         }

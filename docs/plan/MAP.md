@@ -39,7 +39,7 @@ commands (`crates/api`), in fixed steps.
 | Trade contracts | `crates/economy/src/orders.rs` (numbers: `content/source/orders.json`), `crates/world/src/orders.rs`, screen `menus/src/screens/contract.rs` |
 | Trades, meals and drinks | `crates/world/src/folk.rs`, `content/source/trades.json` |
 | Food and water: draining, hunger, drinking by hand, the Trencher Table | `crates/world/src/needs.rs`, numbers `needs_*` and `table_*` in `content/source/players.json`, amounts per meal in `trades.json`, tests `crates/world/tests/needs.rs`, two players `crates/server/tests/needs.rs` |
-| Making by hand: the one screen (key `craft`, from the bag and every bench), progress during play | `crates/menus/src/screens/craft.rs` (`Held`: one after the other while the button is down), which benches are in reach `Client::bench_near`; what puts a weapon away by itself: `PlayerCommand::from_menu` |
+| Making by hand: the one screen (key `craft`, from the bag and every bench), progress during play | `crates/menus/src/screens/craft.rs` (`Held`: one after the other while the key is down), which benches are in reach `Client::bench_near`; what puts a weapon away by itself: `PlayerCommand::from_menu` |
 | Skills learned by doing: practice, ranks, abilities, the skill key and page | `crates/world/src/skills.rs`, `crates/world/src/abilities.rs`, `content/source/skills.json`, `crates/menus/src/screens/skills.rs` |
 | Home trips | `crates/world/src/travel.rs`, `crates/trips` |
 | Expedition rounds | `crates/world/src/round.rs`, `crates/expeditions` |
@@ -104,7 +104,8 @@ commands (`crates/api`), in fixed steps.
 | Everything with a key, for a controller (hold View) | `crates/menus/src/screens/pages.rs`, the holding in `AFFPlayerController::PlayerTick` |
 | Which pages have keys, and their tabs | `crates/menus/src/screens/rail.rs` |
 | The quick slots: tools, weapons and buildings on the number keys | drawn, dragged onto and chosen in `crates/menus/src/screens/quick.rs` (`Menus::use_slot`), kept by the engine in `AFFHands::ReadBar`/`Lay`; the tool that waits in the hand: `ClientMessage::Holds`, `Doings::holds` in `crates/server/src/doing.rs` |
-| Windows over the running game (bag, chest, crafting, building) | `Kit::over` in `crates/menus/src/kit.rs`; whole pages are `Kit::window` |
+| Windows over the running game (bag, chest, crafting, building) | `Kit::beside` (things at the left, the chosen one at the right) and `Kit::over` in `crates/menus/src/kit.rs`; whole pages are `Kit::window` |
+| Things that put themselves together in the menus | `crates/menus/src/pieces.rs`, cut by `assets/source/models/fine/menu_parts.py` into `crates/menus/art/parts` |
 | What can be done with a thing in the bag, what is being made by hand | `crates/menus/src/screens/actions.rs`, `making` in `screens/craft.rs` (counted in `lib.rs` from the `crafted` news; the server tells no queue) |
 | Recipe book: what makes and uses a thing | `crates/menus/src/screens/book.rs`, a tab of the planner; answered by `book` in `crates/screens/src/answers.rs` |
 | Up-time, force graph; achievements | `crates/menus/src/record.rs`, `crates/screens/src/awards.rs`, both shown in the notebook |

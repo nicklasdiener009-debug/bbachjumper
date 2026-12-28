@@ -45,7 +45,7 @@ impl Asked {
                 let p = ui.painter();
                 p.rect_filled(on, 0.0, measured::shade(0.96));
                 let top = pos2(on.center().x, on.top() + 44.0);
-                kit.write(p, top, Align2::CENTER_CENTER, &title, measured::PLACE, HEAD, Weight::Fell);
+                kit.write(p, top, Align2::CENTER_CENTER, &title, measured::PLACE, HEAD, Weight::Title);
                 let line = match self.others {
                     0 if self.in_world => kit.say("kit.ask_calm"),
                     // Before the game there is nothing to lose.

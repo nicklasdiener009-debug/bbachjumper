@@ -98,3 +98,11 @@ menu one press takes a building in hand, without a second button. The engine kee
 kind `item`; an older version leaves such a number empty. Which tool waits in the hand is told to the server (`Holds`), which checks the bag; for gathering the
 best tool that is carried is still used by itself. The wheel goes through the numbers while nothing to build is in
 hand, where it raises; also with a weapon out, or it could not leave the weapon that it chose.
+
+**2026-12-28, built in front of you: one look for every screen.** What is missing is a thin line of warm light, what is there is real. So a machine that is placed
+is an outline first and puts itself together from its own loose parts; a thing made by hand does the same at the right of the crafting screen while the key is
+held; and a machine's screen shows its product coming together as far as its run is. The bag, chests, crafting and machines are large pictures right on the running
+game, without boxes, with the chosen one large beside them; what used to be sentences is under the pointer. Frames, wood and stone grounds, benches and rulers were
+tried and turned down as copied, cheap or too much. The pieces come from the models themselves: a script splits each good into at most 24 loose parts and stores
+which point of its picture belongs to which part, about 10 KB a good, so no model has to be drawn in a menu. Health, food and water are three slim bars in their
+own colours; hints of keys go once they are known and return only after a long halt.
