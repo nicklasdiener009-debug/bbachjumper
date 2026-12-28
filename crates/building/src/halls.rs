@@ -106,7 +106,8 @@ impl Map {
     /// The squares that a box reaches into, or only those whose middle it covers.
     fn under(&self, b: &Box3, middles: bool) -> impl Iterator<Item = usize> + '_ {
         let half = if middles { SQUARE_MM / 2 } else { 0 };
-        let first = |low: i32| (low + half).div_euclid(SQUARE_MM);
+        // A box that begins right at the middle covers it: the steps of a roof are half a square deep.
+        let first = |low: i32| (low + half - i32::from(middles)).div_euclid(SQUARE_MM);
         let last = |high: i32| (high - half - 1).div_euclid(SQUARE_MM);
         let within = |v: i32, corner: i32| v.clamp(corner - 1, corner + self.wide);
         let x = within(first(b.low.x), self.corner.0)..=within(last(b.high.x), self.corner.0);
@@ -183,7 +184,8 @@ impl Building {
                 if storey == 0 {
                     walls_of(&map, &pieces, y, &there, &shut, &mut sides);
                     let near = |w: &HallWall| w.space.distance(pos) <= NEAR_MM;
-                    view.walls = walls(&pieces, &sides, &BTreeSet::new()).filter(near).collect();
+                    view.walls =
+                        sides.iter().filter_map(|(n, side)| side.wall(pieces.get(*n as usize)?)).filter(near).collect();
                 }
                 return Some(view);
             }
@@ -357,11 +359,7 @@ fn walls<'a>(
     roof: &'a BTreeSet<u32>,
 ) -> impl Iterator<Item = HallWall> + 'a {
     let walls = sides.iter().filter(|(n, side)| !roof.contains(n) && !side.is_inside());
-    walls.filter_map(|(n, side)| {
-        let p = pieces.get(*n as usize)?;
-        let gives = if side.open * 2 >= side.all { p.gives } else { [0, 0, p.gives[2]] };
-        Some(HallWall { entity: p.entity, space: p.solid.whole, gives })
-    })
+    walls.filter_map(|(n, side)| side.wall(pieces.get(*n as usize)?))
 }
 
 /// How many squares of the room a wall stops, on its two faces.
@@ -376,6 +374,11 @@ struct Side {
 impl Side {
     fn is_inside(&self) -> bool {
         self.faces[0] > 0 && self.faces[1] > 0
+    }
+
+    fn wall(&self, p: &Piece) -> Option<HallWall> {
+        let gives = if self.open * 2 >= self.all { p.gives } else { [0, 0, p.gives[2]] };
+        Some(HallWall { entity: p.entity, space: p.solid.whole, gives })
     }
 }
 

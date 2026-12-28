@@ -133,9 +133,12 @@ fn a_gap_is_found_and_a_door_is_none() {
     let v = y.hall(bench);
     assert!((12_000..16_000).contains(&v.gap.unwrap().x), "{v:?}");
     // the walls are closed, so it is known what they will give
-    assert!(v.hall.is_none() && v.promises == open.hall && v.roof_pct == 84 && v.walls.len() == 28, "{v:?}");
-    // somebody who stands in the room sees the same
-    assert_eq!(y.b.hall_at(&y.c, Pos::new(14_000, 0, 6000)), v);
+    assert!(v.hall.is_none() && v.promises == open.hall && v.roof_pct == 85 && v.walls.len() == 28, "{v:?}");
+    // somebody who stands in the room sees the same, and the part of the gap that is nearest
+    let mut seen = y.b.hall_at(&y.c, Pos::new(14_000, 0, 6000));
+    assert!((12_000..16_000).contains(&seen.gap.unwrap().x));
+    seen.gap = v.gap;
+    assert_eq!(seen, v);
 }
 
 /// Two squares wide, with a roof that rises to the middle.
@@ -151,7 +154,8 @@ fn a_pitched_roof_wants_its_gables() {
         y.piece("shingle_roof", (2000, 8000, z), 1);
         y.piece("shingle_roof", (6000, 8000, z), 3);
     }
-    assert_eq!(y.hall(bench).gap.unwrap().y, 9200);
+    let v = y.hall(bench);
+    assert_eq!(v.gap.unwrap().y, 9200, "{v:?}");
     for z in [0, 12_000] {
         for (x, turn) in [(2000, 0), (6000, 2)] {
             y.piece("timber_gable_half", (x, 8000, z), turn);
