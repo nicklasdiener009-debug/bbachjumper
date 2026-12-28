@@ -102,6 +102,7 @@ pub(super) fn guilds(
             if work.price.is_empty() {
                 return w.wrong("is made of nothing");
             }
+            w.skip(&["like"]);
             w.done()?;
             works.push(work);
         }

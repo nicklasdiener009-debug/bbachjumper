@@ -353,7 +353,7 @@ FIELDS = {
         {"limbs": boolean, "all_parts": boolean, "stops": integer(1, 2), "sets_bone": boolean, "numbs_s": integer(1, 600)}),
     "guilds": record(
         {"id": one_of(*GUILDS), "name": text, "change_cost": stacks,
-         "works": list_of(record({"id": identifier, "name": text, "price": stacks}, GIFT), 15, unique=lambda w: w["id"])},
+         "works": list_of(record({"id": identifier, "name": text, "like": identifier, "price": stacks}, GIFT), 15, unique=lambda w: w["id"])},
         {"description": text, "machines": list_of(identifier), "every_machine": boolean, "hand": list_of(identifier),
          "hand_speed_pct": integer(100, 200), **GIFT}),
     "refining": record(

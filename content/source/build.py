@@ -580,8 +580,9 @@ WORKS={}
 for line in (H/"guild_works.txt").read_text().splitlines():
     if line.startswith("["): own=WORKS.setdefault(line.strip("[]").split()[0],[]); continue
     if not line.strip() or line[0]=="#": continue
-    i,name,cost,what=(x.strip() for x in line.split("|"))
-    own.append({"id":i,"name":name,"price":parts(cost),**gives(what)})
+    i,name,like,cost,what=(x.strip() for x in line.split("|"))
+    if like not in items: raise SystemExit(f"guild_works.txt: {i} looks like {like!r}, which is no item")
+    own.append({"id":i,"name":name,"like":like,"price":parts(cost),**gives(what)})
 guilds=[]
 GU=json.loads((H/"guilds.json").read_text()); balance+=GU["balance"]
 for g in GU["guilds"]:

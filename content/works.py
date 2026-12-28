@@ -39,17 +39,17 @@ for line in SOURCE.read_text().splitlines():
     cells = [x.strip() for x in line.split("|")]; cost = costs[rank-1]
     if cells[0] in seen: bad.append(f"{cells[0]} is there twice")
     seen.add(cells[0])
-    goods = [x.split()[-1] for x in cells[2].split(",")]
+    goods = [x.split()[-1] for x in cells[3].split(",")]
     unknown = [g for g in goods if g not in cost]
     if unknown: bad.append(f"{cells[0]}: {', '.join(unknown)} can't be made in stage {rank}"); out.append(line); continue
     if "--amounts" in sys.argv:
         amounts, left = {}, WORK[rank-1]
         for n, g in enumerate(sorted(goods, key=lambda g: cost[g])):   # what is cheap leaves the rest to the others
             amounts[g] = nice(min(left/(len(goods)-n)/cost[g], MOST)); left -= amounts[g]*cost[g]
-        cells[2] = ", ".join(f"{amounts[g]} {g}" for g in goods)
+        cells[3] = ", ".join(f"{amounts[g]} {g}" for g in goods)
     out.append(" | ".join(cells))
-    if any(" " not in x.strip() for x in cells[2].split(",")): bad.append(f"{cells[0]} has no amounts"); continue
-    sum_ = sum(int(x.split()[0])*cost[x.split()[1]] for x in cells[2].split(","))
+    if any(" " not in x.strip() for x in cells[3].split(",")): bad.append(f"{cells[0]} has no amounts"); continue
+    sum_ = sum(int(x.split()[0])*cost[x.split()[1]] for x in cells[3].split(","))
     if not WORK[rank-1]/OFF <= sum_ <= WORK[rank-1]*OFF: bad.append(f"{cells[0]} costs {sum_:.0f} and not about {WORK[rank-1]}")
 if "--amounts" in sys.argv: SOURCE.write_text("\n".join(out)+"\n")
 print(len(seen), "master works,", len(bad), "problems"); [print(" -", b) for b in bad]; sys.exit(bool(bad))
