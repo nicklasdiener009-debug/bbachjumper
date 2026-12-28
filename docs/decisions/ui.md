@@ -106,3 +106,8 @@ game, without boxes, with the chosen one large beside them; what used to be sent
 tried and turned down as copied, cheap or too much. The pieces come from the models themselves: a script splits each good into at most 24 loose parts and stores
 which point of its picture belongs to which part, about 10 KB a good, so no model has to be drawn in a menu. Health, food and water are three slim bars in their
 own colours; hints of keys go once they are known and return only after a long halt.
+
+**2026-12-28, the other pages.** Every page follows the same rule and says less. The land fills the screen on the map, and what can be dug is a grid of pictures. The
+great delivery shows each good as far as the team has brought it, the rest as a line of light. A guild is one large machine and one line of gain. Food is a grid of
+pictures with the chosen meal told about under it. Prices are pictures with numbers everywhere, also over the quick slots for a building in hand. Sentences that
+explained a page are gone; what a picture means is under the pointer.

@@ -24,12 +24,6 @@ pub fn line(p: &Painter, strength: f32) -> Stroke {
     Stroke::new(hair(p), TEXT.gamma_multiply(strength * 0.7))
 }
 
-/// The middle of the pixel that lies here.
-fn mid(p: &Painter, v: f32) -> f32 {
-    let px = hair(p);
-    (v / px).round() * px + px / 2.0
-}
-
 /// Light that fades to nothing at the rim of an ellipse.
 pub fn glow(p: &Painter, middle: Pos2, radius: Vec2, colour: Color32) {
     let mut mesh = Mesh::default();
@@ -66,17 +60,6 @@ fn arc(a: (f32, f32), b: (f32, f32), radius: f32) -> Vec<(f32, f32)> {
         .map(|i| from + turn * i as f32 / 14.0)
         .map(|t| (middle.0 + radius * t.cos(), middle.1 + radius * t.sin()))
         .collect()
-}
-
-/// A graduated line, as on a measuring rod: a small mark every `step`, every `major`th one long.
-pub fn marks(p: &Painter, from: Pos2, wide: f32, step: f32, major: usize) {
-    let y = mid(p, from.y);
-    p.line_segment([pos2(from.x, y), pos2(from.x + wide, y)], line(p, 0.9));
-    for i in 0..=((wide + 0.1) / step) as usize {
-        let x = mid(p, from.x + i as f32 * step);
-        let long = if i % major == 0 { 6.0 } else { 2.6 };
-        p.line_segment([pos2(x, y), pos2(x, y + long)], line(p, 0.6));
-    }
 }
 
 /// What is missing or stands still: a cross of light.

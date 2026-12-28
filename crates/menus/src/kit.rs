@@ -436,14 +436,12 @@ impl Kit {
         measured::dusk(p, screen);
         let margin = margin(screen);
         let (left, right) = (screen.left() + margin, screen.right() - margin);
-        let at = pos2(left, screen.top() + 30.0);
-        let named =
-            measured::fitted(p, at, (right - left) * 0.5, title, measured::PLACE, measured::BONE, Weight::Title);
+        let named = self.title_at(p, pos2(left, screen.top() + 36.0), (right - left) * 0.5, title);
         let wide = (size.x - 76.0).min(right - left);
-        let high = (size.y - 92.0).min(screen.height() - 156.0);
-        let room = Rect::from_min_size(pos2(left, screen.top() + 98.0), vec2(wide, high));
-        let closed = measured::leave(ui, self, pos2(left, screen.bottom() - 44.0), &self.say("kit.close")).clicked();
-        let top = Rect::from_min_max(pos2(named.right() + 48.0, screen.top() + 36.0), pos2(right, screen.top() + 70.0));
+        let high = (size.y - 92.0).min(screen.height() - 162.0);
+        let room = Rect::from_min_size(pos2(left, screen.top() + 104.0), vec2(wide, high));
+        let closed = measured::leave(ui, self, pos2(left, screen.bottom() - 42.0), &self.say("kit.close")).clicked();
+        let top = Rect::from_min_max(pos2(named.right() + 48.0, named.top() + 8.0), pos2(right, named.top() + 42.0));
         self.top.set(Some(top));
         Window { room, top, closed, on: screen }
     }

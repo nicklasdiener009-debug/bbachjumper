@@ -14,7 +14,7 @@
 	"deals.by_ten": "Adding 10 each time",
 	"deals.agreed": "You agree. Waiting for {name}.",
 	"deals.they_agreed": "{name} agrees. Look well before you do.",
-	"deals.rule": "Any change takes back both agreements. Walking away calls it off.",
+	"deals.rule": "Any change takes back both agreements.",
 	"deals.agree": "Agree and swap",
 	"deals.end": "Call off"
 }

@@ -1,4 +1,4 @@
-//! Where the team stands: the stages on one line, the great delivery of this one, and its unlocks.
+//! Where the team stands: the stages on one line, the great delivery of this one as far as it is brought, and its unlocks.
 
 use crate::kit::*;
 use crate::look::*;
@@ -7,11 +7,12 @@ use crate::{Door, Next};
 use egui::{pos2, vec2, Align2, Color32, Painter, Rect, Sense, Ui, Vec2};
 use serde_json::{json, Value};
 
-const DELIVERY: f32 = 76.0;
-const CARD: Vec2 = vec2(200.0, 72.0);
+const CARD: Vec2 = vec2(236.0, 86.0);
 const GAP_: f32 = 8.0;
+/// So many goods of a price side by side.
+const COSTS: usize = 3;
 /// The most pictures on a card.
-const PICTURES: usize = 5;
+const PICTURES: usize = 4;
 
 #[derive(Default)]
 pub struct Stage {
@@ -45,31 +46,29 @@ impl Stage {
         let w = kit.window(ui, &kit.say("stage.title"), vec2(1230.0, 684.0));
         let mut next = if w.closed { Next::Close } else { Next::Stay };
         let mut room = w.room;
-        let top = cut_top(&mut room, 72.0);
+        let top = cut_top(&mut room, 40.0);
         self.stages(ui.painter(), kit, top);
 
-        room.min.y += 10.0;
-        let mut strip = cut_top(&mut room, 30.0 + DELIVERY);
-        let head = cut_top(&mut strip, 30.0);
-        inside(ui, head, "delivery head", |ui| kit.heading(ui, &kit.say("stage.delivery")));
+        // Less where the letters are large and the room small.
+        let tall = if ui.ctx().content_rect().height() < 680.0 { 118.0 } else { 150.0 };
+        let mut strip = cut_top(&mut room, 24.0 + tall);
+        let head = cut_top(&mut strip, 24.0);
         self.great_clock(ui.painter(), kit, head);
         season_contest(ui.painter(), kit, head, contest);
         // Side by side, what can be seen at a glance; the rest is in the tip of each.
         let all = list(&self.about["delivery"]);
         let wide = (strip.width() + 10.0) / all.len().max(3) as f32 - 10.0;
         for (i, d) in all.iter().enumerate() {
-            let on = Rect::from_min_size(strip.min + vec2(i as f32 * (wide + 10.0), 0.0), vec2(wide, DELIVERY));
+            let on = Rect::from_min_size(strip.min + vec2(i as f32 * (wide + 10.0), 0.0), vec2(wide, tall));
             if delivery(ui, kit, d, on) {
                 next = Next::Wish(json!({"do": "deliver", "item": d["item"]}));
             }
         }
-        room.min.y += 14.0;
+        room.min.y += 6.0;
 
         let wide = 380.0_f32.min(room.width() * 0.4);
         let detail = cut_right(&mut room, wide);
         room.max.x -= 14.0;
-        let head = cut_top(&mut room, 30.0);
-        inside(ui, head, "path head", |ui| kit.heading(ui, &kit.say("stage.unlocks")));
         self.path(ui, kit, room);
         let room = detail;
 
@@ -135,10 +134,6 @@ impl Stage {
                 colour,
                 Weight::Title,
             );
-            let state = kit
-                .words
-                .with(&format!("stage.is_{state}"), &[("n", &(i + 1).to_string()), ("of", &all.len().to_string())]);
-            kit.write(p, middle + vec2(0.0, 43.0), Align2::CENTER_CENTER, &state, SMALL, SOFT, Weight::Regular);
         }
     }
 
@@ -182,12 +177,12 @@ impl Stage {
                 kit.write_in(p, on.min + vec2(11.0, 8.0), size.x - 46.0, &name, BODY, colour, weight);
                 let tint = if state == "locked" { Color32::from_white_alpha(80) } else { Color32::WHITE };
                 for (n, (kind, id)) in unlocks(&step["gives"]).take(PICTURES).enumerate() {
-                    let at = on.left_bottom() + vec2(9.0 + n as f32 * 32.0, -38.0);
-                    let picture = Rect::from_min_size(at, Vec2::splat(30.0));
+                    let at = on.left_bottom() + vec2(9.0 + n as f32 * 45.0, -48.0);
+                    let picture = Rect::from_min_size(at, Vec2::splat(44.0));
                     kit.draw_icon(p, &picture_of(kit, kind, id), picture, tint);
                 }
                 if ready {
-                    let at = on.right_bottom() - vec2(10.0, 14.0);
+                    let at = on.right_top() + vec2(-10.0, 17.0);
                     let words = kit.say("stage.step.payable");
                     kit.write(p, at, Align2::RIGHT_CENTER, &words, SMALL, GOLD, Weight::Bold);
                 }
@@ -205,56 +200,28 @@ impl Stage {
         let (id, state) = (text_of(&step["id"]), text_of(&step["state"]));
         let head = cut_top(&mut room, 34.0);
         let p = ui.painter().clone();
-        let words = kit.say(&format!("stage.detail.{state}"));
-        let wide = kit.write(&p, head.right_center(), Align2::RIGHT_CENTER, &words, BODY, SOFT, Weight::Medium);
         let name = kit.words.name("unlock", id);
-        kit.write_in(&p, head.min + vec2(0.0, 1.0), head.width() - wide - 14.0, &name, 27.0, HEAD, Weight::Title);
+        kit.write_in(&p, head.min + vec2(0.0, 1.0), head.width(), &name, 27.0, HEAD, Weight::Title);
 
         let mut bought = false;
         if state != "done" {
-            let cost = list(&step["cost"]);
-            let foot = cut_bottom(&mut room, 76.0 + cost.len() as f32 * 31.0);
+            let rows = list(&step["cost"]).len().div_ceil(COSTS) as f32;
+            let foot = cut_bottom(&mut room, 62.0 + rows * 62.0);
             bought = self.price(ui, kit, step, foot);
         }
         // Each step starts at its own top.
         scrolled(ui, room, &format!("step {id}"), |ui| {
-            let tasks: Vec<String> = ["1", "2", "3"]
-                .iter()
-                .map(|n| kit.words.text("unlock", id, &format!("task_{n}")).to_owned())
-                .take_while(|t| !t.is_empty())
-                .collect();
-            if !tasks.is_empty() {
-                kit.heading(ui, &kit.say("stage.tasks"));
-            }
-            for (i, task) in tasks.iter().enumerate() {
-                let start = ui.cursor().min;
-                let number = kit.words.with("stage.task", &[("n", &(i + 1).to_string())]);
-                kit.write(ui.painter(), start, Align2::LEFT_TOP, &number, BODY, HEAD, Weight::Bold);
-                ui.horizontal(|ui| {
-                    ui.add_space(16.0);
-                    kit.text(ui, task.clone(), BODY, TEXT, Weight::Regular);
-                });
-            }
             gives(ui, kit, &step["gives"]);
-            // The rule behind it comes after what one can act on.
-            let lesson = kit.words.text("unlock", id, "lesson").to_owned();
-            if !lesson.is_empty() {
-                ui.add_space(6.0);
-                kit.text(ui, lesson, SMALL, SOFT, Weight::Regular);
-            }
         });
         bought
     }
 
     fn price(&self, ui: &mut Ui, kit: &Kit, step: &Value, mut place: Rect) -> bool {
         let foot = cut_bottom(&mut place, 36.0);
-        inside(ui, place, "price", |ui| {
-            kit.heading(ui, &kit.say("stage.cost"));
-            ui.spacing_mut().item_spacing.y = 4.0;
-            for c in list(&step["cost"]) {
-                kit.price_line(ui, c);
-            }
-        });
+        for (i, some) in list(&step["cost"]).chunks(COSTS).enumerate() {
+            let middle = pos2(place.center().x, place.top() + 40.0 + i as f32 * 62.0);
+            measured::costs(ui.painter(), kit, middle, some, 1.0);
+        }
         let p = ui.painter().clone();
         if step["state"] == "locked" {
             let names: Vec<String> = list(&step["needs"])
@@ -271,11 +238,7 @@ impl Stage {
             return false;
         }
         let can = yes(&step["can_pay"]);
-        let button = Rect::from_min_max(pos2(foot.right() - 150.0, foot.top()), foot.max);
-        let words = kit.say(if can { "stage.can_pay" } else { "stage.cannot_pay" });
-        let galley = p.layout(words, Weight::Regular.font(SMALL), SOFT, foot.width() - 164.0);
-        p.galley(foot.left_center() - vec2(0.0, galley.size().y / 2.0), galley, SOFT);
-        kit.button_at(ui, button, &kit.say("stage.unlock"), Kind::Main, can).clicked()
+        kit.button_at(ui, foot, &kit.say("stage.unlock"), Kind::Main, can).clicked()
     }
 }
 
@@ -290,7 +253,7 @@ fn season_contest(p: &Painter, kit: &Kit, head: Rect, contest: &Value) {
     let key = if contest["best"].is_null() { "stage.contest_alone" } else { "stage.contest" };
     let args =
         [("item", item.as_str()), ("time", &minutes), ("n", &n("mine")), ("best", &n("best")), ("bar", &n("bar"))];
-    let at = pos2(head.left() + 190.0, head.top() + 9.0);
+    let at = pos2(head.left(), head.top() + 9.0);
     kit.write(p, at, Align2::LEFT_CENTER, &kit.words.with(key, &args), SMALL, HEAD, Weight::Medium);
 }
 
@@ -300,16 +263,20 @@ fn delivery(ui: &mut Ui, kit: &Kit, d: &Value, on: Rect) -> bool {
     let (need, done, carried) = (num(&d["need"]), num(&d["done"]), num(&d["carried"]));
     let response = ui.interact(on, ui.scope_id().with(("delivery", item)), Sense::hover());
     let p = ui.painter().clone();
-    let picture = Rect::from_min_size(on.min + vec2(8.0, 8.0), Vec2::splat(40.0));
-    kit.draw_icon(&p, &format!("item.{item}"), picture, Color32::WHITE);
-    let (left, right) = (picture.right() + 8.0, on.right() - 10.0);
+    let picture = Rect::from_min_size(on.min + vec2(0.0, 4.0), Vec2::splat(on.height() - 26.0));
+    let middle = picture.center().y;
+    // What was brought is there, the rest of it only as a line of light.
+    let (key, share) = (format!("item.{item}"), (done / need.max(1.0)) as f32);
+    if !kit.look.pieces.still(&p, &key, picture, share, 0.8) {
+        kit.draw_icon(&p, &key, picture, Color32::from_white_alpha((90.0 + 165.0 * share.min(1.0)) as u8));
+    }
+    let (left, right) = (picture.right() + 16.0, on.right() - 10.0);
     let name = kit.words.name("item", item);
-    kit.write_in(&p, pos2(left, on.top() + 7.0), right - left, &name, BODY, HEAD, Weight::Bold);
+    kit.write_in(&p, pos2(left, middle - 26.0), right - left, &name, BODY, HEAD, Weight::Bold);
     let count = kit.words.have_of_need(done, need);
-    kit.write(&p, pos2(left, on.top() + 38.0), Align2::LEFT_CENTER, &count, SMALL, TEXT, Weight::Medium);
-    let bar =
-        Rect::from_min_max(pos2(on.left() + 10.0, on.bottom() - 17.0), pos2(on.right() - 10.0, on.bottom() - 9.0));
-    kit.bar(&p, bar, (done / need.max(1.0)) as f32, GOLD);
+    kit.write(&p, pos2(left, middle + 7.0), Align2::LEFT_CENTER, &count, BODY, TEXT, Weight::Medium);
+    let bar = Rect::from_min_max(pos2(on.left(), on.bottom() - 17.0), pos2(on.right() - 10.0, on.bottom() - 9.0));
+    kit.bar(&p, bar, share, GOLD);
 
     let mut about = vec![];
     let rate = num(&d["per_min"]);
@@ -327,7 +294,7 @@ fn delivery(ui: &mut Ui, kit: &Kit, d: &Value, on: Rect) -> bool {
     kit.tip(response, &about.join("\n"));
 
     if done >= need {
-        let at = Rect::from_center_size(pos2(right - 10.0, on.top() + 38.0), Vec2::splat(18.0));
+        let at = Rect::from_center_size(pos2(right - 10.0, middle + 7.0), Vec2::splat(18.0));
         kit.draw_icon(&p, "ui.tick", at, Color32::WHITE);
         return false;
     }
@@ -335,7 +302,7 @@ fn delivery(ui: &mut Ui, kit: &Kit, d: &Value, on: Rect) -> bool {
     if carried < 1.0 {
         return false;
     }
-    let give = Rect::from_min_size(pos2(right - 84.0, on.top() + 27.0), vec2(84.0, 24.0));
+    let give = Rect::from_min_size(pos2(left, middle + 22.0), vec2(96.0, 30.0));
     ui.push_id(item, |ui| kit.button_at(ui, give, &kit.say("stage.deliver"), Kind::Main, true).clicked()).inner
 }
 
@@ -363,32 +330,29 @@ fn picture_of(kit: &Kit, kind: &str, id: &str) -> String {
     }
 }
 
-fn gives(ui: &mut Ui, kit: &Kit, gives: &Value) {
+/// What an unlock opens, as large pictures.
+pub(super) fn gives(ui: &mut Ui, kit: &Kit, gives: &Value) {
     let all: Vec<(&str, &str)> = unlocks(gives).collect();
     if all.is_empty() {
         return;
     }
-    ui.add_space(4.0);
-    kit.heading(ui, &kit.say("stage.gives"));
-    let wide = (ui.available_width() - 14.0) / 2.0;
-    let rows = all.len().div_ceil(2);
-    let place = ui.allocate_exact_size(vec2(ui.available_width(), rows as f32 * 37.0), Sense::hover()).0;
+    // Large pictures; each says its name and what it is good for when pointed at.
+    const COLUMNS: usize = 5;
+    let wide = (ui.available_width() / COLUMNS as f32).min(92.0);
+    let rows = all.len().div_ceil(COLUMNS);
+    let place = ui.allocate_exact_size(vec2(ui.available_width(), rows as f32 * wide), Sense::hover()).0;
     for (i, (kind, id)) in all.iter().enumerate() {
-        let at = place.min + vec2((i % 2) as f32 * (wide + 6.0), (i / 2) as f32 * 37.0);
-        let on = Rect::from_min_size(at, vec2(wide, 34.0));
+        let at = place.min + vec2((i % COLUMNS) as f32, (i / COLUMNS) as f32) * wide;
+        let on = Rect::from_min_size(at, Vec2::splat(wide)).shrink(3.0);
         let product = kit.words.product_of(id);
         let (key, about) = if *kind == "recipe" {
             (format!("item.{product}"), kit.words.text("item", product, "description"))
         } else {
             (format!("{kind}.{id}"), kit.words.text(kind, id, "description"))
         };
-        let picture = Rect::from_min_size(on.min, Vec2::splat(33.0));
-        kit.draw_icon(ui.painter(), &key, picture, Color32::WHITE);
+        kit.draw_icon(ui.painter(), &key, on, Color32::WHITE);
         let name = kit.words.name(kind, id);
-        kit.write_in(ui.painter(), on.min + vec2(41.0, 7.0), wide - 43.0, &name, BODY, TEXT, Weight::Regular);
         let r = ui.interact(on, ui.scope_id().with((kind, id)), Sense::hover());
-        if !about.is_empty() {
-            kit.tip(r, about);
-        }
+        kit.tip(r, format!("{name}\n{about}").trim_end());
     }
 }

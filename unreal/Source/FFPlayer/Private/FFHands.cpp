@@ -850,14 +850,15 @@ FString AFFHands::Lacking(UFFLinkSubsystem& Game, const FfFrame& Frame, const Ff
 		}
 		if (InBag < Cost.amount)
 		{
-			Parts.Add(FString::Printf(TEXT("%u %s (%u in the bag)"), Cost.amount, UTF8_TO_TCHAR(All->items[Cost.item].name), InBag));
+			Parts.Add(FString::Printf(TEXT("%s %u %u"), UTF8_TO_TCHAR(All->items[Cost.item].key), Cost.amount, InBag));
 		}
 	}
 	if (Parts.IsEmpty())
 	{
 		return FString();
 	}
-	return TEXT("Needs ") + FString::Join(Parts, TEXT(", ")) + TEXT("  ·  look at a chest to fetch them");
+	// The menus draw these goods as pictures, see `needed` in crates/menus/src/screens/hud.rs.
+	return TEXT("needs: ") + FString::Join(Parts, TEXT(" "));
 }
 
 void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands& Hands)
@@ -876,7 +877,7 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 	}
 	if (Hands.use_would == FF_USE_FETCH)
 	{
-		Now.Hint = FString::Printf(TEXT("%s  take what you still need for this out of the chest"), *Key(TEXT("interact")));
+		Now.Hint = FString::Printf(TEXT("%s  take what this needs"), *Key(TEXT("interact")));
 		return;
 	}
 	const int32 Left = int32(Hands.left_count + Hands.going_count);
@@ -892,9 +893,9 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 	if (Hands.list == FF_COPIER)
 	{
 		Now.Hint = Look.marked_count > 0
-			? FString::Printf(TEXT("Copies %d  ·  Pull to choose an area  ·  %s adds more  ·  %s moves them  ·  %s takes them away"),
+			? FString::Printf(TEXT("Copies %d  ·  %s add  ·  %s move  ·  %s take away"),
 				int32(Look.marked_count), *Key(TEXT("build_many")), *Key(TEXT("build_pick")), *Key(TEXT("build_remove")))
-			: TEXT("Click something to copy it, or pull over an area");
+			: TEXT("Click or pull over what to copy");
 		return;
 	}
 	if (Hands.list == FF_NOTHING)
@@ -928,42 +929,42 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			: Hands.use_would == FF_USE_STAY ? TEXT("stay here  ·  click: what it carries")
 			: Hands.use_would == FF_USE_WIND ? TEXT("wind it up  ·  click: what it carries")
 			: Hands.use_would == FF_USE_STEAL ? TEXT("take the key part")
-			: Hands.use_would == FF_USE_STRIKE ? TEXT("strike  ·  press again for each blow")
+			: Hands.use_would == FF_USE_STRIKE ? TEXT("strike")
 			: Hands.use_would == FF_USE_DROP ? TEXT("put the key part down")
 			: Hands.use_would == FF_USE_PICK_UP ? TEXT("take up the key part")
 			: Hands.use_would == FF_USE_BEAT ? TEXT("work on it with your raid tool")
-			: Hands.use_would == FF_USE_CLIMB ? TEXT("climb over with your hook  ·  look level to strike")
-			: Hands.use_would == FF_USE_FIT ? TEXT("fit the parts  ·  hold to go on")
+			: Hands.use_would == FF_USE_CLIMB ? TEXT("climb over")
+			: Hands.use_would == FF_USE_FIT ? TEXT("hold: fit the parts")
 			: Hands.use_would == FF_USE_HAMMER ? TEXT("hammer it together")
-			: Hands.use_would == FF_USE_HEAVE ? TEXT("heave it up  ·  hold to go on  ·  faster with a mate, a horse or a hand cart beside it")
-			: Hands.use_would == FF_USE_HEAVE_BEAST ? TEXT("heave it up  ·  the horse or cart pulls with you")
-			: Hands.use_would == FF_USE_HEAVE_CRANE ? TEXT("heave it up  ·  the crane's counterweight lifts with you  ·  faster with a mate")
+			: Hands.use_would == FF_USE_HEAVE ? TEXT("hold: heave it up")
+			: Hands.use_would == FF_USE_HEAVE_BEAST ? TEXT("hold: heave it up with the horse or cart")
+			: Hands.use_would == FF_USE_HEAVE_CRANE ? TEXT("hold: heave it up with the crane")
 			: Hands.use_would == FF_USE_HEAVE_TOGETHER ? TEXT("heave together")
 			: Hands.use_would == FF_USE_BANDAGE ? TEXT("treat their wounds  ·  stand still")
-			: Hands.use_would == FF_USE_FLOOD ? TEXT("open the gate  ·  the fuller, the more it washes out")
-			: Hands.use_would == FF_USE_DRIVE ? TEXT("let your logs go down the river to your Log Boom")
-			: Hands.use_would == FF_USE_QUENCH ? TEXT("throw cold water  ·  best while the rock glows")
+			: Hands.use_would == FF_USE_FLOOD ? TEXT("open the gate")
+			: Hands.use_would == FF_USE_DRIVE ? TEXT("let the logs go down the river")
+			: Hands.use_would == FF_USE_QUENCH ? TEXT("throw cold water")
 			: Hands.use_would == FF_USE_ROB ? TEXT("rob the cart")
 			: Hands.use_would == FF_USE_REPAIR ? TEXT("mend")
 			: Hands.use_would == FF_USE_DECOY ? TEXT("put in the false key part")
-			: Hands.use_would == FF_USE_LEAVE ? TEXT("leave from here, or take the stairs  ·  stand still")
+			: Hands.use_would == FF_USE_LEAVE ? TEXT("leave  ·  stand still")
 			: Hands.use_would == FF_USE_CAGE_DOWN ? TEXT("ride the cage down")
 			: Hands.use_would == FF_USE_CAGE_UP ? TEXT("ride the cage up")
 			: Hands.use_would == FF_USE_TEACH ? TEXT("show it a round of work")
 			: Hands.use_would == FF_USE_LEARNT ? TEXT("that is the whole round")
-			: Hands.use_would == FF_USE_LEAD ? TEXT("offer a bale of fodder  ·  the flock follows you, to a Stock Pen for its wool")
-			: Hands.use_would == FF_USE_TAME ? TEXT("offer 5 bales of fodder  ·  the horse is yours")
-			: Hands.use_would == FF_USE_TURN_HOUR ? TEXT("hold: call an early night over everybody")
-			: Hands.use_would == FF_USE_HOUR_RESTS ? TEXT("the great clock was turned not long ago  ·  it rests")
+			: Hands.use_would == FF_USE_LEAD ? TEXT("offer a bale of fodder")
+			: Hands.use_would == FF_USE_TAME ? TEXT("offer 5 bales of fodder")
+			: Hands.use_would == FF_USE_TURN_HOUR ? TEXT("hold: early night")
+			: Hands.use_would == FF_USE_HOUR_RESTS ? TEXT("the great clock rests")
 			: Hands.use_would == FF_USE_DRINK ? TEXT("drink from the water")
 			: Hands.use_would == FF_USE_LOOT ? TEXT("take what is in the chest")
 			: Hands.use_would == FF_USE_TAKE ? TEXT("take the goods off the belt")
-			: Hands.use_would == FF_USE_KNOCK ? TEXT("knock on the floor  ·  a hollow one has a cellar")
-			: Hands.use_would == FF_USE_DIG ? TEXT("dig a hidden cellar under this floor")
-			: Hands.use_would == FF_USE_WIND_GUARD ? TEXT("wind it up  ·  struck down by raiders, it gets up once again")
-			: Hands.use_would == FF_USE_LET_GO ? TEXT("let go of your clockwork spider  ·  it waits there")
+			: Hands.use_would == FF_USE_KNOCK ? TEXT("knock on the floor")
+			: Hands.use_would == FF_USE_DIG ? TEXT("dig a hidden cellar")
+			: Hands.use_would == FF_USE_WIND_GUARD ? TEXT("wind it up")
+			: Hands.use_would == FF_USE_LET_GO ? TEXT("let go of the spider")
 			: Hands.use_would == FF_USE_CATCH ? TEXT("catch the clockwork spider")
-			: Hands.use_would == FF_USE_TAKE_APART ? TEXT("take the clockwork spider apart  ·  learn from it")
+			: Hands.use_would == FF_USE_TAKE_APART ? TEXT("take the spider apart")
 			: Hands.use_would == FF_USE_PICK_UP_SPIDER ? TEXT("take the clockwork spider back")
 			: nullptr;
 		if (Use)
@@ -977,7 +978,7 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 		}
 		if (Standing.IsEmpty())
 		{
-			Now.Hint = FString::Printf(TEXT("%s %s %s %s walk  ·  %s jump  ·  %s run  ·  %s bag  ·  1 to 0 build  ·  %s everything to build"),
+			Now.Hint = FString::Printf(TEXT("%s %s %s %s walk  ·  %s jump  ·  %s run  ·  %s bag  ·  %s build"),
 				*Key(TEXT("move_forward")), *Key(TEXT("move_left")), *Key(TEXT("move_back")), *Key(TEXT("move_right")),
 				*Key(TEXT("jump")), *Key(TEXT("sprint")), *Key(TEXT("bag")), *Key(TEXT("build_menu")));
 		}
@@ -992,7 +993,7 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 		}
 		else if (Look.marked_count == 0)
 		{
-			Now.Hint += TEXT("  ·  pull over the ground to mark an area");
+			Now.Hint += TEXT("  ·  pull to mark an area");
 		}
 		Now.Hint += FString::Printf(TEXT("  ·  %s picks more  ·  %s done"), *Key(TEXT("build_many")), *Key(TEXT("build_remove")));
 		return;
@@ -1011,7 +1012,7 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 	{
 		if (Look.point_count < 2)
 		{
-			Now.Hint = TEXT("Click an opening to start, or a slower belt to replace it  ·  pull over an area to replace all of them");
+			Now.Hint = TEXT("Click an opening to start");
 			return;
 		}
 		if (Look.ready && !Look.from.entity)
@@ -1026,10 +1027,10 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			Length += FVector::Dist(FFPlace::Vector(Look.points[I - 1]), FFPlace::Vector(Look.points[I]));
 		}
 		Now.Hint = FString::Printf(TEXT("%s  ·  %.0f m"),
-			Look.ready ? TEXT("Click to connect") : TEXT("Click an opening, or the ground for a corner"), Length / 100.0);
+			Look.ready ? TEXT("Click to connect") : TEXT("Click an opening or a corner"), Length / 100.0);
 		if (Look.ready)
 		{
-			Now.Hint += FString::Printf(TEXT("  ·  hold %s: the same for the whole row"), *Key(TEXT("build_many")));
+			Now.Hint += FString::Printf(TEXT("  ·  %s the whole row"), *Key(TEXT("build_many")));
 		}
 	}
 	else if (Look.ghost == FF_GHOST_MARK && Hands.list == FF_TRANSPORT && Look.point_count == 2)
@@ -1039,7 +1040,7 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 	else if (Look.ghost == FF_GHOST_MARK)
 	{
 		// Belts that are laid anew, or machines that are set like the one in hand.
-		Now.Hint = FString::Printf(TEXT("Click to change %d  ·  %s takes all that belong together"),
+		Now.Hint = FString::Printf(TEXT("Click to change %d  ·  %s all"),
 			int32(Look.marked_count), *Key(TEXT("build_many")));
 	}
 	else if (Hands.kept)
@@ -1065,7 +1066,7 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 		{
 			Lines -= Piece.point_count > 1 ? 1 : 0;
 		}
-		Now.Hint = FString::Printf(TEXT("Click to set it down here  ·  %s turn  ·  %s leaves it where it was"),
+		Now.Hint = FString::Printf(TEXT("Click to set it down  ·  %s turn  ·  %s leave it"),
 			*Key(TEXT("build_rotate")), *Key(TEXT("build_cancel")));
 		if (Lines > 0)
 		{

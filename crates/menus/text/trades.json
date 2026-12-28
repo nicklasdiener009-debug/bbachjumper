@@ -1,6 +1,5 @@
 {
 	"trades.title": "Trades and Meals",
-	"trades.about": "Choose up to two trades, at home. One meal and one drink last half an hour.",
 	"trades.bag": "Bag places {n}%",
 	"trades.walk": "Walking {n}%",
 	"trades.breath": "Breath comes back {n}%",
@@ -13,9 +12,10 @@
 	"trades.gather": "Gathering {n}%",
 	"trades.fare": "Meals last {n}%",
 	"trades.game": "Meat and hides {n}%",
-	"trades.have": "You carry {n}",
 	"trades.left": "{n} minutes left",
 	"trades.eat": "Eat",
 	"trades.drink": "Drink",
-	"trades.tracks": "Shows the tracks of game near you"
+	"trades.tracks": "Shows the tracks of game near you",
+  "trades.taken": "Trades, {n} of 2",
+  "trades.meals": "Food and drink"
 }

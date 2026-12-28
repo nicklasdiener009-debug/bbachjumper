@@ -136,6 +136,11 @@ impl Notebook {
             let lesson = kit.words.text("unlock", &self.chosen, "lesson");
             ui.set_max_width(ui.available_width().min(560.0));
             kit.text(ui, lesson, BIG, TEXT, Weight::Regular);
+            ui.add_space(18.0);
+            // What the step brought.
+            if let Some(page) = list(&self.pages).iter().find(|p| p["unlock"] == self.chosen.as_str()) {
+                super::stage::gives(ui, kit, &page["gives"]);
+            }
         });
     }
 

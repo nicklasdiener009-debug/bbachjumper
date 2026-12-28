@@ -339,20 +339,24 @@ fn a_plan_of_outlines_loses_nothing_and_goes_back() {
     }
     hands.frame(&mut s, 0);
     assert!(!floors(&s).is_empty(), "one stands");
-    s.until(20, "the ones that wait", |s| s.players[ada].client.left().parts.len() < waits);
+    s.until(20, "the next outline", |s| {
+        outlines(s) + floors(s).len() > 2 && s.players[ada].client.left().parts.len() < waits
+    });
 
     // One key takes the whole plan back, what stands and what doesn't.
     hands.press(&mut s, key::UNDO);
     s.until(20, "all of it gone", |s| outlines(s) == 0 && floors(s).is_empty() && quiet(s, ada));
 
-    // Two chests stand and are taken away one after the other. Both come back, paid from the bag.
+    // Two chests stand and are taken away one after the other. A step back puts both up again, as their goods are in the bag.
     s.conjure(ada, &["plank", "peg"]);
     let at = s.players[ada].client.me().pos;
     for x in [-4000, 4000] {
         let place = s.players[ada].placing("chest", at.x + x, at.z);
         s.act(ada, place);
+        // With all its goods in the bag it stands at once.
+        assert_eq!(outlines(&s), 0);
     }
-    s.until(10, "two chests", |s| floors(s).len() == 2);
+    let both = floors(&s).len();
     s.players[ada].client.hold(Some(Choice::Remove));
     for x in [-4000.0, 4000.0] {
         hands.at = [x, 0.0];
@@ -366,11 +370,11 @@ fn a_plan_of_outlines_loses_nothing_and_goes_back() {
     }
     hands.press(&mut s, key::UNDO);
     hands.press(&mut s, key::UNDO);
-    s.until(20, "both chests", |s| floors(s).len() == 2 && outlines(s) == 0);
+    s.until(20, "both chests", |s| floors(s).len() == both && quiet(s, ada));
     // And forth again: they are taken away.
     hands.press(&mut s, key::REDO);
     hands.press(&mut s, key::REDO);
-    s.until(20, "none", |s| floors(s).is_empty() && outlines(s) == 0);
+    s.until(20, "none", |s| floors(s).len() == both - 2 && outlines(s) == 0);
 }
 
 /// A copy brings its ropes and what its gate waits for, and the other player has them too.
