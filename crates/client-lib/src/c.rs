@@ -10,7 +10,7 @@ use crate::real::{Known, Real};
 use crate::sound::{Hears, Listening};
 use crate::weather::{turned, weather, FfWeather};
 use crate::Lobby;
-use ff_api::EntityId;
+use ff_api::{EntityId, Event};
 use ff_client_core::c::{
     ff_frame, read_sized, read_text, round_maps, with, write_text, FfBlow, FfClient, FfFights, FfMe, FfPoint, FfPos,
     FfRoundMap, FfSpell, FfSword,
@@ -128,7 +128,10 @@ pub unsafe extern "C" fn ff_draw(client: *mut FfClient) -> *const FfDraw {
             let Some(mut kept) = c.guest.take() else { return null() };
             let mut face = null();
             if let Some(g) = kept.downcast_mut::<Guest>() {
-                let t = g.drawing.show(&c.client, &built, &gone);
+                let placed: Vec<EntityId> = (c.events.iter())
+                    .filter_map(|e| if let Event::Placed { entity, .. } = e { Some(*entity) } else { None })
+                    .collect();
+                let t = g.drawing.show(&c.client, &built, &placed, &gone);
                 g.face = FfDraw {
                     clock: t.clock,
                     batches: t.batches.as_ptr(),

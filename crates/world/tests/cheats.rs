@@ -581,6 +581,8 @@ fn a_stranger_changes_nothing_that_is_not_theirs() {
         // And one that Ada has only begun to raise, as from now on.
         let mut c = g.w.content().as_ref().clone();
         c.balance.insert("raise_by_hand".into(), 1);
+        // Everything is heavy, so that it stays an outline.
+        c.balance.insert("raise_heavy_m3".into(), 1);
         c.balance.insert("tools_needed".into(), 0);
         g.w = World::from_sections(c.into(), g.w.map().clone(), &g.w.sections()).unwrap();
         let bench = kind(g.w.content(), "shaping_bench");

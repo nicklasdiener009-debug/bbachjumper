@@ -14,7 +14,7 @@
 	"clocks.keep": "Keep {name}",
 	"clocks.done": "It runs again, and your drawing is in the team's books.",
 	"clocks.bonus": "What it helps with",
-	"clocks.bonus.near": "It helps your team up to {n} m from here. Two clocks don't add up: the stronger one counts.",
+	"clocks.bonus.near": "Helps your team up to {n} m from here.",
 	"clocks.bonus.deep_strike": "Mines, farms and wells bring up {n}% more",
 	"clocks.bonus.light_hour": "Machines need {n}% less force",
 	"clocks.bonus.road_hour": "Carts, trains and barges travel {n}% faster",

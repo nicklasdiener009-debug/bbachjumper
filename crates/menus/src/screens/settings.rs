@@ -79,12 +79,10 @@ const KNOBS: [(&str, &[Knob]); 3] = [
 /// Whose work is in the game, with the words their licences ask for. First the engine, in the words that
 /// its own licence asks for (`settings.credits.unreal*`), then these, then everything that
 /// `tools/credits/third_party.py` finds.
-const CREDITS: [(&str, &str); 5] = [
+const CREDITS: [(&str, &str); 3] = [
     ("settings.credits.music", include_str!("../../../sound/data/instruments/NOTICE.txt")),
     ("settings.credits.voices", include_str!("../../../voice/NOTICE.txt")),
-    ("settings.credits.text", include_str!("../../art/AlegreyaSans-OFL.txt")),
-    ("settings.credits.title", include_str!("../../art/IM-Fell-OFL.txt")),
-    ("settings.credits.figures", include_str!("../../art/Alegreya-OFL.txt")),
+    ("settings.credits.text", include_str!("../../art/BarlowCondensed-OFL.txt")),
 ];
 const THIRD_PARTY: &str = include_str!("../../text/third_party.txt");
 
@@ -348,7 +346,7 @@ fn key_row(ui: &mut Ui, kit: &Kit, action: &str, key: &str, waiting: bool, can_c
     // Chalk under the one that waits for its key, a fine line under the one the pointer is on.
     let (from, to) = (on.right_bottom() - vec2(wide.max(30.0), 3.0), on.right_bottom() - vec2(0.0, 3.0));
     if waiting {
-        measured::chalk(kit, p, from, to, measured::STROKE, 1.0);
+        measured::lit_line(p, from, to, measured::STROKE, 1.0);
     } else {
         measured::line(p, from, to, 1.0, measured::faded(measured::BONE, if near { 0.9 } else { 0.2 }), false);
     }

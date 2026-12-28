@@ -230,3 +230,23 @@ fn an_apprentice_goes_its_round_beside_its_stand() {
     }
     assert!(walked > 15_000.0 && acts.len() >= 3, "{walked} mm, {acts:?}");
 }
+
+/// The films are made without a server, and one of them goes down the mine.
+#[test]
+fn rides_the_cage_without_a_server() {
+    let mut c = land();
+    let shaft = c.land().mines()[0].shaft_at(0);
+    for _ in 0..600 {
+        let at = c.me().pos;
+        let (east, north) = (f64::from(shaft.x + 2000 - at.x), f64::from(shaft.z - at.z));
+        if east.hypot(north) < 1000.0 {
+            break;
+        }
+        let turn = (east.atan2(north) / std::f64::consts::TAU * 65536.0) as i32 as u16;
+        walk(&mut c, 127, turn, 1);
+    }
+    walk(&mut c, 0, 0, 30);
+    c.send(PlayerCommand::Exit {});
+    walk(&mut c, 0, 0, 30);
+    assert_eq!(c.me().pos.y, c.land().mines()[0].floor_of(1), "{:?}", c.me().pos);
+}

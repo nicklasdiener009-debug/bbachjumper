@@ -63,6 +63,38 @@ def goods():
     return found
 
 
+PLAIN = {"dark_oak": "oak_dark", "pale_oak": "oak", "black_wood": "oak_dark", "clay_tile": "tile_clay", "green_shingle": "shingle_laid",
+         "stone": "stone_cut", "brick": "brick_laid", "iron": "iron_forged", "white_cloth": "linen", "plaster": "lime", "liquid": "glass_blue"}
+
+
+def plain_one(kind, name):
+    """What the game draws for something without a finished model, see unreal/Make/factory_parts/standin.py."""
+    sys.path.append(str(ROOT / "unreal" / "Make" / "factory_parts"))
+    import standin
+    rows = {one["id"]: one for one in standin.read(ROOT / "content" / "data", FOLDERS[kind])}
+    one = rows[name]
+    movers = {"rail": standin.wagon, "boat": standin.barge, "skiff": standin.skiff}
+    if kind == "machine":
+        made = standin.machine(one, 0)
+    elif one["kind"] in ("lever", "sensor", "gate"):
+        made = standin.signaller(one["kind"], 0)
+    elif one["kind"] in movers:
+        made = movers[one["kind"]](0)
+    else:
+        return False
+    for material, m in made.out.items():
+        flat, plain = m["index"], material.removeprefix("plain_")
+        points = [(e, n, u) for n, u, e in m["at"]]
+        faces = [tuple(flat[i:i + 3]) for i in range(0, len(flat), 3)]
+        mesh = kit.raw(points, faces)
+        sides = [Vector(m["normal"][f[0]]) for f in faces]
+        for face, (n, u, e) in zip(list(mesh.polygons), sides):
+            if face.normal.dot(Vector((e, n, u))) < 0:
+                face.flip()
+        kit.finish(mesh, PLAIN.get(plain, plain), edge=0, sharp=30)
+    return True
+
+
 SHOWN = {"weathering_yard": "sun_linen"}        # the state that tells most, where it isn't the usual one
 
 
@@ -346,7 +378,9 @@ def main():
             if kind in ("item", "arms"):
                 build, turn, front = builders[one if kind == "arms" else name]
                 build()
-            elif not fetch(FILES.get(one, name)):
+            elif name == "bedroll":
+                importlib.import_module("bedroll.body").make()
+            elif not fetch(FILES.get(one, name)) and not plain_one(kind, name):
                 raise ValueError("no game file")
             dressed()
             if name in first_ones:

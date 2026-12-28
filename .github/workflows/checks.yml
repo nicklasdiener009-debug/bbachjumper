@@ -48,7 +48,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # The three server machines build the same, so they share one cache; the first saves it.
+      # The four server machines build the same, so they share one cache; the first saves it.
       - run: echo "name=${MACHINE%-[2-9]}" >> "$GITHUB_OUTPUT"
         id: build
         env:

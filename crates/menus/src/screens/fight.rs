@@ -32,7 +32,10 @@ const COVERS: f32 = 36.0;
 /// Seconds that the quick answer after a parry can wait.
 const ANSWER: f32 = 40.0 / 60.0;
 /// How long the line of life is.
-pub(super) const BAR: f32 = 216.0;
+pub(super) const LEFT: f32 = 40.0;
+/// The bar of life, from that margin.
+const BAR_FROM: f32 = 78.0;
+pub(super) const BAR_TO: f32 = 280.0;
 
 /// What the running game tells of the own fight, once a picture. Numbers as in `FfSword` and
 /// `FfFights` of the client; all that is shown of them is decided here.
@@ -420,54 +423,59 @@ impl FightHud {
         }
     }
 
-    /// Life and breath at the foot on the left, always: the number, the line of life and the line of
-    /// breath under it. The piece of life just lost stays chalk for a second, and the whole flashes red.
-    pub fn bars(&self, p: &Painter, kit: &Kit, screen: Rect, now: f64) {
+    /// Life at the foot on the left, always: a heart, the number and one long bar, with food and water (0 to 1) below it.
+    /// The piece of life just lost stays white for a moment. Breath is a thin line under life, and only with a weapon out.
+    pub fn bars(&self, p: &Painter, kit: &Kit, screen: Rect, now: f64, needs: [Option<f32>; 2]) {
+        use crate::fine::{body, Body};
         let f = &self.fight;
-        let at = pos2(screen.left() + 56.0, screen.bottom() - 68.0);
-        measured::pool(kit, p, at + vec2(BAR * 0.4, -10.0), vec2(230.0, 80.0), 0.6);
-        let n = kit.words.number(f64::from((f.life.clamp(0.0, 1.0) * 100.0).ceil()), 0);
-        let top = at - vec2(2.0, 46.0);
+        let at = pos2(screen.left() + LEFT, screen.bottom() - 63.0);
+        measured::pool(kit, p, at + vec2(120.0, 40.0), vec2(400.0, 190.0), 0.72);
         let hit = self.lost.map(|(_, when)| now - when).filter(|age| (0.0..1.0).contains(age));
-        // Two or three flashes that die away; with the camera still, one that only fades.
-        let flash = hit.map_or(0.0, |age| {
+        // Two or three beats of the heart that die away; with the camera still, one that only fades.
+        let beat = hit.map_or(0.0, |age| {
             let beat = if self.calm { 1.0 } else { 0.5 + 0.5 * (age * 16.0).cos() as f32 };
             (1.0 - age as f32) * beat
         });
-        if flash > 0.0 {
-            let glow = BAD.gamma_multiply(0.55 * flash);
-            crate::fine::glow(p, at + vec2(BAR * 0.4, -16.0), vec2(BAR * 1.3, 90.0), glow);
+        let low = f.life < 0.25;
+        let slow = if self.calm || !low { 0.0 } else { 0.5 + 0.5 * (now * 5.0).sin() as f32 };
+        let ink = if beat > 0.4 || low { BAD } else { measured::BONE };
+        body(p, Body::Life, at + vec2(9.0, 0.0), 21.0 + 4.0 * beat.max(slow * 0.6), ink);
+        let n = kit.words.number(f64::from((f.life.clamp(0.0, 1.0) * 100.0).ceil()), 0);
+        measured::words(p, at + vec2(28.0, -15.5), egui::Align::Min, &n, 27.0, ink, Weight::Title, true);
+        let life = Rect::from_min_max(at + vec2(BAR_FROM, -5.0), at + vec2(BAR_TO, 5.0));
+        let was = self.lost.filter(|(_, when)| now - when < 1.0).map_or(0.0, |(lost, _)| lost);
+        measured::bar(p, life, f.life, was, [rgb(0xB92A20), rgb(0xEF5A3C)]);
+        self.breath(p, life, now);
+        let under = at.y + 26.5;
+        let half = (BAR_TO - 14.0) / 2.0;
+        let of = [(Body::Food, [rgb(0xC98A1F), rgb(0xF2C04E)]), (Body::Water, [rgb(0x2F7FB8), rgb(0x6CC3EE)])];
+        for (n, ((sign, colours), part)) in of.into_iter().zip(needs).enumerate() {
+            let Some(part) = part else { continue };
+            let from = at.x + n as f32 * (half + 14.0);
+            let colour = if part < 0.2 { BAD } else { measured::BONE };
+            body(p, sign, pos2(from + 9.0, under), 14.0, colour);
+            let on = Rect::from_min_max(pos2(from + 26.0, under - 3.0), pos2(from + half, under + 3.0));
+            measured::bar(p, on, part, 0.0, colours);
         }
-        let colour = if flash > 0.4 || f.life < 0.25 { BAD } else { measured::BONE };
-        measured::words(p, top, egui::Align::Min, &n, 38.0, colour, Weight::Fell, true);
-        measured::rule(p, at + vec2(0.0, 1.0), BAR, 1, 6.0, 0.8, true);
-        let full = BAR * f.life.clamp(0.0, 1.0);
-        let y = at.y - 2.0;
-        measured::line(p, pos2(at.x, y), pos2(at.x + full, y), 5.0, colour, true);
-        for quarter in 1..4 {
-            let x = at.x + BAR * quarter as f32 / 4.0;
-            if x < at.x + full {
-                measured::line(p, pos2(x, y - 2.5), pos2(x, y + 2.5), 1.0, measured::shade(0.55), false);
-            }
-        }
-        if let Some((lost, _)) = self.lost.filter(|(lost, when)| *lost > f.life && now - when < 1.0) {
-            let end = pos2(at.x + BAR * lost.min(1.0), y);
-            measured::chalk(kit, p, pos2(at.x + full, y), end, 5.0, 1.0);
-        }
-        // Breath is of use with a weapon out, or to whoever is hurt.
-        if !f.armed && f.life >= 1.0 {
+    }
+
+    /// Breath is of use with a weapon out, or to whoever is hurt.
+    fn breath(&self, p: &Painter, life: Rect, now: f64) {
+        let f = &self.fight;
+        if !f.armed {
             return;
         }
         let short = f.breath < f.strike_breath;
         let beat = if self.calm { 1.0 } else { 0.75 + 0.25 * (now * 9.0).sin() as f32 };
-        let colour = if short { BAD.gamma_multiply(beat) } else { measured::faded(measured::BONE, 0.75) };
-        let under = at.y + 14.0;
-        let end = at.x + BAR * f.breath.clamp(0.0, 1.0);
-        measured::line(p, pos2(at.x, under), pos2(end, under), if short { 2.5 } else { 1.5 }, colour, true);
+        let colour = if short { BAD.gamma_multiply(beat) } else { measured::BONE };
+        let y = life.bottom() + 6.0;
+        let x_of = |part: f32| life.left() + life.width() * part.clamp(0.0, 1.0);
+        measured::line(p, pos2(life.left(), y), pos2(life.right(), y), 1.0, measured::faded(measured::BONE, 0.3), true);
+        measured::line(p, pos2(life.left(), y), pos2(x_of(f.breath), y), 2.0, colour, true);
         // How much the next strike takes.
         if f.strike_breath > 0.0 && f.strike_breath < 1.0 {
-            let x = at.x + BAR * f.strike_breath;
-            measured::line(p, pos2(x, under - 5.0), pos2(x, under + 5.0), 1.5, measured::BONE, true);
+            let x = x_of(f.strike_breath);
+            measured::line(p, pos2(x, y - 3.0), pos2(x, y + 4.0), 1.5, measured::BONE, true);
         }
     }
 }

@@ -194,7 +194,7 @@ fn turn(ui: &mut Ui, kit: &Kit, row: &Row, given: Option<&Value>, now: &mut Valu
             let under = place.bottom() + 2.0;
             let (from, end) = (pos2(place.left(), under), pos2(place.right(), under));
             if i == here {
-                m::chalk(kit, p, from, end, m::STROKE, 1.0);
+                m::lit_line(p, from, end, m::STROKE, 1.0);
             } else if r.hovered() {
                 m::line(p, from, end, 1.0, m::faded(m::BONE, 0.7), false);
             }
@@ -241,8 +241,8 @@ fn turn(ui: &mut Ui, kit: &Kit, row: &Row, given: Option<&Value>, now: &mut Valu
             let p = ui.painter();
             let from = pos2(track.left(), track.center().y + 4.0);
             let end = from + vec2(track.width() * here as f32 / last as f32, 0.0);
-            m::rule(p, from, track.width(), last.min(20), 5.0, if r.hovered() { 0.8 } else { 0.5 }, false);
-            m::chalk(kit, p, from, end, m::STROKE, 1.0);
+            m::rule(p, from, track.width(), if r.hovered() { 0.8 } else { 0.5 }, false);
+            m::lit_line(p, from, end, m::STROKE, 1.0);
             let at = pos2(field.left() + 236.0, field.center().y);
             kit.write(ui.painter(), at, Align2::LEFT_CENTER, label, BODY, HEAD, Weight::Bold);
             kit.speak(&r, &words, true);

@@ -162,7 +162,9 @@ impl Screens {
             .collect();
         pages.sort_by_key(|u| (self.all.stage_order(&u.stage), u.how == "found", u.order, &u.id));
         json!({"stage": self.game.stage, "awards": self.awards(),
-            "pages": pages.iter().map(|u| json!({"unlock": u.id, "stage": u.stage})).collect::<Vec<_>>()})
+            "pages": pages.iter().map(|u| json!({"unlock": u.id, "stage": u.stage,
+                "gives": {"machine": u.gives.machines, "transport": u.gives.transports,
+                          "structure": u.gives.structures, "recipe": u.gives.recipes}})).collect::<Vec<_>>()})
     }
 }
 

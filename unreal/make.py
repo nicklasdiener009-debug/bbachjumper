@@ -402,6 +402,10 @@ def act():
     given = {w.split("=", 1)[0] for w in sys.argv[1:]}
     script = said("script") if "--script" in given else HERE / "Data/act.json"
     about = json.loads(script.read_text("utf-8"))
+    # Here the game has no server, so a weapon is refused and nobody else is there. A script that fights is for `play`.
+    if any(deed.get("weapon") or deed.get("blow") for deed in about.get("do", [])):
+        print("make.py: the script fights, which needs a world with a server: filming it with `play`")
+        return play()
     prepared = [f"-FFPrepare={script}"] if "yard" in about else []
     # With `watch`, nobody plays: the eyes circle a place, see FFWatch.h.
     plays = [f"-FFWatch={script}", f"-FFWatchFor={about['seconds']}"] if "watch" in about else [f"-FFAct={script}"]
