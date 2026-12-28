@@ -185,6 +185,10 @@ fn make(map: &Map, built: &[Box3], low: [f32; 3], cell: f32) -> Room {
 mod tests {
     use super::*;
 
+    fn content() -> ff_content::Content {
+        ff_content::Content::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/data")).unwrap()
+    }
+
     #[test]
     fn a_box_lies_around_the_eye_and_stays_while_the_eye_is_near() {
         for cell in CELL {
@@ -208,9 +212,7 @@ mod tests {
 
     #[test]
     fn it_is_dark_under_a_tree_and_light_beside_it() {
-        let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/data");
-        let content = ff_content::Content::load(&data).unwrap();
-        let mut map = Map::test_map(&content);
+        let mut map = Map::test_map(&content());
         let (x, z) = (4000, 4000);
         let before = map.clone();
         for (east, north) in [(0, 0), (4000, 0), (0, 4000), (4000, 4000)] {
@@ -224,5 +226,23 @@ mod tests {
             lit.sky[(y * WIDE + z) * WIDE + x][3]
         };
         assert!(light(&map) + 60 < light(&before), "{} {}", light(&map), light(&before));
+    }
+
+    /// How long each box takes in the game's own land:
+    ///     FF_MAP=client/world/maps/world.ffmap cargo test --release -p ff-client-lib --lib shade -- --ignored --nocapture
+    #[test]
+    #[ignore = "needs the game's land"]
+    fn it_is_soon_there_in_the_games_own_land() {
+        let map = Map::from_pack(&content(), &std::fs::read(std::env::var("FF_MAP").unwrap()).unwrap()).unwrap();
+        for eye in [[1802.0, 117.0, 2030.0], [-1604.0, 30.3, 1185.0], [2602.0, 322.7, 1995.6]] {
+            for cell in CELL {
+                let began = std::time::Instant::now();
+                let room = make(&map, &[], corner(eye, cell), cell);
+                let made = began.elapsed();
+                _ = room.light([0.6, 0.8, 0.0]);
+                println!("{eye:?}, cells of {cell} m: {made:?} to fill, {:?} in all", began.elapsed());
+                assert!(began.elapsed().as_millis() < 1500);
+            }
+        }
     }
 }

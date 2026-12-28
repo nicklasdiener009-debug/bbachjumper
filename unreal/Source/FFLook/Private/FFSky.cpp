@@ -332,8 +332,14 @@ void AFFSky::Shade()
 {
 	const UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>();
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
-	if (!FFFShade::IsOn() || !Link || !Link->Client() || !Player)
+	if (!FFFShade::IsOn())
 	{
+		return;
+	}
+	if (!Link || !Link->Client() || !Player)
+	{
+		UE_CLOG(!bNoShade, LogFFSky, Warning, TEXT("No shade without a game (%d) and a player (%d)."), Link && Link->Client(), Player != nullptr);
+		bNoShade = true;
 		return;
 	}
 	FVector Eye;

@@ -20,6 +20,11 @@ DEFINE_LOG_CATEGORY_STATIC(LogFFShade, Log, All);
 static TAutoConsoleVariable<int32> CVarShade(TEXT("ff.Shade"), 0,
 	TEXT("1: our own shade for the light of the sky and our own bounced sunlight. For levels without the engine's."), ECVF_RenderThreadSafe);
 
+static TAutoConsoleVariable<float> CVarShadeSky(TEXT("ff.Shade.Sky"), 1.f,
+	TEXT("How much of our shade the light of the sky gets, 0 to 1."), ECVF_RenderThreadSafe);
+static TAutoConsoleVariable<float> CVarShadeBack(TEXT("ff.Shade.Back"), 1.f,
+	TEXT("The bounced sunlight, times this."), ECVF_RenderThreadSafe);
+
 BEGIN_SHADER_PARAMETER_STRUCT(FFFShadeParameters, )
 	SHADER_PARAMETER_STRUCT_REF(FViewUniformShaderParameters, View)
 	SHADER_PARAMETER_RDG_TEXTURE(Texture2D, Depth)
@@ -34,6 +39,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FFFShadeParameters, )
 	SHADER_PARAMETER_SAMPLER(SamplerState, Between)
 	SHADER_PARAMETER_ARRAY(FVector4f, Box, [FFFShade::Levels])
 	SHADER_PARAMETER(FVector3f, Cells)
+	SHADER_PARAMETER(FVector2f, Strength)
 	RENDER_TARGET_BINDING_SLOTS()
 END_SHADER_PARAMETER_STRUCT()
 
@@ -78,8 +84,14 @@ public:
 		TRDGUniformBufferRef<FSceneTextureUniformParameters>) override
 	{
 		// Pictures of single things and of the sky have other places than the eye.
-		if (View.bIsSceneCapture || View.bIsReflectionCapture || !Boxes[0].Sky || !Boxes[1].Sky || !Boxes[2].Sky)
+		if (View.bIsSceneCapture || View.bIsReflectionCapture)
 		{
+			return;
+		}
+		if (!Boxes[0].Sky || !Boxes[1].Sky || !Boxes[2].Sky)
+		{
+			UE_CLOG(!bWaited, LogFFShade, Display, TEXT("Waiting for the boxes: %d %d %d."), Boxes[0].Sky.IsValid(), Boxes[1].Sky.IsValid(), Boxes[2].Sky.IsValid());
+			bWaited = true;
 			return;
 		}
 		FRDGTextureRef Light = Targets[0].GetTexture(), Normals = nullptr, Colours = nullptr;
@@ -122,6 +134,7 @@ public:
 				P->Box[i] = FVector4f(FVector3f(Boxes[i].Corner + View.ViewMatrices.GetPreViewTranslation()), Boxes[i].Cell);
 			}
 			P->Cells = FVector3f(Boxes[0].Size);
+			P->Strength = FVector2f(CVarShadeSky.GetValueOnRenderThread(), CVarShadeBack.GetValueOnRenderThread());
 			P->RenderTargets[0] = FRenderTargetBinding(To, ERenderTargetLoadAction::ELoad);
 			return P;
 		};
@@ -149,6 +162,7 @@ public:
 
 private:
 	bool bTold = false;
+	bool bWaited = false;
 };
 
 static TSharedPtr<FFFShadeView, ESPMode::ThreadSafe> ShadeView;

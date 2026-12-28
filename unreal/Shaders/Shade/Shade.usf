@@ -17,6 +17,8 @@ SamplerState Between;
 float4 Box[3];
 // To the east, to the north, up.
 float3 Cells;
+// Of the shade, and of the bounced light.
+float2 Strength;
 
 // So many cells off the surface the light is read, or a wall would darken itself.
 static const float Off = 0.7;
@@ -75,7 +77,7 @@ void SkyPS(noperspective float4 Unused : TEXCOORD0, float4 At : SV_POSITION, out
 	Share = Inside(0, Place, Normal, Cell);
 	Light = lerp(Light, Read(Sky0, Cell), Share);
 	const float Seen = (On(Light, Normal) + Calm * Light.w) / (On(OpenSky, Normal) + Calm);
-	Out = float4(0.0, 0.0, 0.0, max(Least, saturate(Seen)));
+	Out = float4(0.0, 0.0, 0.0, lerp(1.0, max(Least, saturate(Seen)), Strength.x));
 }
 
 void BackPS(noperspective float4 Unused : TEXCOORD0, float4 At : SV_POSITION, out float4 Out : SV_Target0)
@@ -90,5 +92,5 @@ void BackPS(noperspective float4 Unused : TEXCOORD0, float4 At : SV_POSITION, ou
 	Share = Inside(0, Place, Normal, Cell);
 	Light = lerp(Light, Read(Back0, Cell), Share);
 	const float3 Sun = View.AtmosphereLightIlluminanceOnGroundPostTransmittance[0].rgb;
-	Out = float4(Colours.Load(int3(At.xy, 0)).rgb * Land * Sun * (On(Light, Normal) / PI * View.PreExposure), 0.0);
+	Out = float4(Colours.Load(int3(At.xy, 0)).rgb * Land * Sun * Strength.y * (On(Light, Normal) / PI * View.PreExposure), 0.0);
 }
