@@ -43,7 +43,7 @@ impl Character {
         let on = kit.look.bust.place(figure);
         let on = on.translate(vec2(0.0, low - on.bottom()));
         crate::fine::glow(ui.painter(), on.center(), on.size() * 0.62, GOLD.gamma_multiply(0.16));
-        kit.look.bust.paint(ui.painter(), on, self.look, [0; 3], 1.0);
+        kit.look.bust.paint_fading(ui.painter(), on, self.look, [0; 3], 1.0);
         if let Some(look) = self.choices(ui, kit, room) {
             (self.look, self.wished) = (look, Some(look));
             next = Next::Wish(json!({"do": "look", "look": look}));

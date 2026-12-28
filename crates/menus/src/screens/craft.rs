@@ -35,6 +35,16 @@ impl Craft {
     pub fn refresh(&mut self, door: &dyn Door) {
         self.bag = door.ask(&json!({"ask": "bag"}));
         self.trip = door.ask(&json!({"ask": "expedition"}));
+        let lesson = door.ask(&json!({"ask": "lesson"}));
+        let open = list(&lesson["tasks"]).iter().find(|t| !yes(&t["done"]));
+        let parts = open.map_or(&[][..], |t| list(&t["parts"])).iter();
+        let wanted = |r: &Value| {
+            let item = format!("item.{}", text_of(&r["outputs"][0]["item"]));
+            parts.clone().any(|c| c["icon"] == item.as_str() && num(&c["have"]) < num(&c["need"]))
+        };
+        for r in self.bag["by_hand"].as_array_mut().into_iter().flatten() {
+            r["asked"] = json!(wanted(r));
+        }
     }
 
     pub fn show(&mut self, ui: &mut Ui, kit: &Kit) -> Next {
@@ -148,7 +158,8 @@ impl Crafting {
         let now = ui.input(|i| i.time);
         // What there are the materials for stands first, then the rest; both by kind.
         let mut shown: Vec<&Value> = all.iter().collect();
-        shown.sort_by_key(|r| (num(&r["times"]) < 1.0, kind_of(r), !r["bench"].is_null()));
+        // What the lesson asks for comes first, so that a beginner opens on it.
+        shown.sort_by_key(|r| (!yes(&r["asked"]), num(&r["times"]) < 1.0, kind_of(r), !r["bench"].is_null()));
         let words = self.search.trim().to_lowercase();
         shown.retain(|r| {
             let of_kind = self.only == 0 || kind_of(r) == self.only - 1;
@@ -257,7 +268,7 @@ impl Crafting {
                     let picture =
                         Rect::from_center_size(cell.center() - vec2(0.0, 6.0), Vec2::splat(74.0 + 12.0 * grown));
                     let ready = num(&r["times"]) >= 1.0;
-                    let tint = if ready { Color32::WHITE } else { Color32::from_rgba_premultiplied(78, 78, 82, 215) };
+                    let tint = if ready { Color32::WHITE } else { Color32::from_gray(140) };
                     let item = format!("item.{}", text_of(&r["outputs"][0]["item"]));
                     kit.draw_icon(&p, &item, picture, tint);
                     if here {
@@ -310,7 +321,8 @@ impl Crafting {
             None => {
                 // Whole for a moment once it is made, then lines again for the next one.
                 let whole = made.map_or(0.0, |(_, at)| (((COMES_OUT - (now - at)) / 0.35).min(1.0)) as f32);
-                let strength = if can { 1.0 } else { 0.55 };
+                let strength = if can { 1.0 } else { 0.8 };
+                m::pool(kit, &hung, middle, Vec2::splat(side * 0.75), 0.55);
                 let lines = kit.look.pieces.paint(&hung, &item, place, 0.0, strength * (1.0 - whole));
                 let rest = if lines { 0.16 } else { 0.4 };
                 let alpha = whole.max(rest * strength);

@@ -14,6 +14,7 @@
 	"planner.choose": "Choose a product",
 	"planner.change": "Other product",
 	"planner.search": "Search a product",
+	"planner.none_yet": "Nothing to make yet.",
 	"planner.none_found": "No product has that in its name.",
 	"planner.for_stage": "The great delivery asks for these",
 	"planner.rest": "Everything else",

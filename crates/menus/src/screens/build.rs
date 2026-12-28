@@ -39,7 +39,10 @@ impl Build {
     pub fn refresh(&mut self, door: &dyn Door) {
         self.groups = door.ask(&json!({"ask": "build_menu"}))["groups"].take();
         if !list(&self.groups).iter().any(|g| g["id"] == self.group.as_str()) {
-            self.group = text_of(&self.groups[0]["id"]).to_owned();
+            // First the one with something that can be built already.
+            let can = |g: &&Value| list(&g["entries"]).iter().any(|e| text_of(&e["locked_by"]).is_empty());
+            let first = list(&self.groups).iter().find(can).unwrap_or(&self.groups[0]);
+            self.group = text_of(&first["id"]).to_owned();
         }
     }
 
@@ -201,12 +204,11 @@ impl Build {
         let side = egui::lerp(SIDE..=NEAR, grown);
         let on = Rect::from_center_size(middle - vec2(0.0, 6.0 * grown), Vec2::splat(side));
         let locked = !text_of(&e["locked_by"]).is_empty();
-        let tint = match (locked, ready(e)) {
-            (true, _) => Color32::from_rgba_premultiplied(26, 25, 24, 120),
-            (_, false) => Color32::from_gray(150),
-            _ => Color32::WHITE,
-        };
-        kit.draw_icon(p, &icon(e), on, tint);
+        match (locked, ready(e)) {
+            (true, _) => super::guild::missing(kit, p, &icon(e), on, egui::lerp(0.7..=1.0, grown)),
+            (_, false) => kit.draw_icon(p, &icon(e), on, Color32::from_gray(175)),
+            _ => kit.draw_icon(p, &icon(e), on, Color32::WHITE),
+        }
         if !here {
             return;
         }

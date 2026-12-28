@@ -516,6 +516,11 @@ impl Scene {
 
     /// A door or gate opens or shuts. `at_once`: it stood so before anybody looked.
     pub fn door(&mut self, id: u32, shut: bool, at_once: bool) {
+        // Whoever walks through a door that was just placed sees it move, and no longer how it builds itself.
+        let moves = !at_once && self.own.get(&id) != Some(&shut.into());
+        if let Some(m) = self.machines.get_mut(&id).filter(|_| moves) {
+            m.rises = None;
+        }
         self.own_state(id, shut.into(), (!at_once).then_some(self.now), 10.0);
     }
 
