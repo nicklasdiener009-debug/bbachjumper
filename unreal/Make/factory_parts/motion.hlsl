@@ -2,7 +2,8 @@
 // see bake.py. Gives the place it moves to, in the model, in centimetres; `Turn` is the rotation
 // of its part, for the normal, and `Slide` how far its picture runs.
 //
-// P place in the model, A to D the coordinates 3 to 6, I the four numbers of the copy, Time the
+// P place in the model, A to D the coordinates 3 to 6, E coordinate 7: when its piece comes while the machine builds
+// itself, in seconds, and a number by chance (0 to 1), I the four numbers of the copy, Time the
 // factory's clock, What 0 machine, 1 belt, 2 good, 3 horse or cart.
 //
 // Kind 5 follows a row of Moves, the picture moves.png: four neighbouring points for a step, each with two
@@ -17,6 +18,18 @@ if (What > 1.5 && !bMover)
     return P;
 }
 bool bBelt = What > 0.5 && !bMover;
+// Below -1 the fourth number says when the machine began to build itself: its pieces fall into place, from the ground
+// up. One that isn't there yet shrinks to a point.
+float Lands = 1.0;
+if (What < 0.5 && I.w < -1.5)
+{
+    Lands = saturate((fmod(Time + I.w + 2.0 + 4096.0, 4096.0) - E.x - 0.2 * E.y) / 0.45);
+    if (Lands <= 0.0)
+    {
+        return float3(0.0, 0.0, 0.0);
+    }
+    Lands = 1.0 - (1.0 - Lands) * (1.0 - Lands) * (1.0 - Lands);
+}
 float3 To = P;
 float3 Pivot = float3(A.x, A.y, B.x) * 100.0;
 float3 Axis = float3(C.x, C.y, D.x);
@@ -193,5 +206,6 @@ else
     // Everything above the openings gives way a little, so belts and shafts still fit.
     float High = smoothstep(190.0, 500.0, To.z);
     To += float3(0.0, 10.0 * High, -15.0) * High * (1.0 - Awake);
+    To += float3(cos(E.y * 39.0) * 35.0, sin(E.y * 39.0) * 35.0, 50.0 + 60.0 * E.y) * (1.0 - Lands);
 }
 return To;

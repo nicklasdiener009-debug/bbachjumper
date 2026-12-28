@@ -128,7 +128,7 @@ fn a_picture_of_a_large_factory() {
         updates.take(|| client.update(FRAME));
         client.notes();
         let new = if n == 0 { &built[..] } else { &[] };
-        draws.take(|| drawing.show(&client, new, &[]).rows.len());
+        draws.take(|| drawing.show(&client, new, &[], &[]).rows.len());
         let now = Hears { seconds: 1.0 / 60.0, head, ..Hears::default() };
         sounds.take(|| sound.hear(&client, Some(&drawing), new, &[], &now));
     }

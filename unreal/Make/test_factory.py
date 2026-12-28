@@ -9,6 +9,7 @@ import math
 import os
 import random
 import shutil
+import re
 import struct
 import subprocess
 import sys
@@ -184,6 +185,32 @@ class Baked(unittest.TestCase):
             for bad in ("way_in_first", "port_belt_left_1"):
                 with self.assertRaises(ValueError):
                     bake.marks("loom", named(bad))
+
+    def test_a_machine_builds_itself_from_the_ground_up(self):
+        def box(low, high):
+            """Eight corners, each shared by all its sides."""
+            at = [(x, y, z) for x in (low[0], high[0]) for y in (low[1], high[1]) for z in (low[2], high[2])]
+            return at, [0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7, 0, 1, 4, 4, 1, 5, 2, 3, 6, 6, 3, 7]
+        at, index = [], []
+        for one in (((0, 2, 0), (2, 3, 2)), ((0, 0, 0), (2, 1, 2)), ((0.9, 2.1, 2), (1, 2.2, 2.05))):
+            corners, sides = box(*one)
+            index += [len(at) + i for i in sides]
+            at += corners
+        levels = [{"oak": {"at": at, "index": index, "uv": [[]] * 7}}, {"oak": {"at": at[:16], "index": index[:48], "uv": [[]] * 7}}]
+        for m in levels:
+            m["oak"]["uv"] = list(m["oak"]["uv"])
+        bake.rises(levels)
+        near, far = (m["oak"]["uv"][7] for m in levels)
+        roof, floor, nail = (set(near[n * 8:n * 8 + 8]) for n in range(3))
+        self.assertEqual([len(roof), len(floor)], [1, 1])       # a piece stays whole
+        self.assertLess(min(floor), min(roof))
+        self.assertEqual(nail, roof)                            # and brings its nails
+        self.assertEqual(near[:16], far)                        # the same from afar
+        self.assertLess(max(roof)[0], bake.LONGEST)
+
+    def test_the_picture_knows_how_long_that_takes(self):
+        rust = (Path(__file__).parents[2] / "crates/drawing/src/scene.rs").read_text("utf-8")
+        self.assertIn(f"const RISES: f64 = {bake.LONGEST + 1};", rust)
 
     def test_laid_pieces_touch(self):
         self.assertEqual([bake.closed(x) for x in (-0.486, 0.486, 0.5, 0.47, 0.0)], [-0.5, 0.5, 0.5, 0.47, 0.0])
@@ -444,7 +471,9 @@ class Script(unittest.TestCase):
         engine = mock.MagicMock()
         subsystem = engine.get_editor_subsystem.return_value
         subsystem.set_lod_from_static_mesh.side_effect = lambda mesh, level, *_: level
-        subsystem.get_num_uv_channels.return_value = 7
+        # Machines have one set more, for how they build themselves.
+        subsystem.get_num_uv_channels.side_effect = lambda *_: 8 if bake.what_is(
+            files.duplicate_asset.call_args[0][1].rsplit("/")[-1]) == "machine" else 7
         files, disk = engine.EditorAssetLibrary, set()
         # What is saved stands on the disk; an import that breaks off leaves nothing half done.
         files.does_asset_exist.side_effect = lambda path: path in disk

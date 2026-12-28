@@ -38,7 +38,7 @@ impl Watched {
         for _ in 0..steps {
             self.stage.frame();
             for (who, (drawing, screen)) in self.drawings.iter_mut().enumerate() {
-                let table = drawing.show(&self.stage.players[who].client, &[], &[]);
+                let table = drawing.show(&self.stage.players[who].client, &[], &[], &[]);
                 for b in &table.batches {
                     let key = (b.kind, b.model, b.east, b.north);
                     match &table.rows[b.first as usize..][..b.count as usize] {
