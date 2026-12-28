@@ -154,6 +154,44 @@
 				{"name": "only the farthest shapes", "set": {"r.ForceLOD": 3}}
 			]
 		} },
+		"frame": { "map": "client/world/maps/world.ffmap", "prepare": "factory.json", "settle": 60, "measure": 30, "views": [
+			{"name": "frame-wood", "eye": [1802, 117, -2030], "on": [1780, 116, -2060]},
+			{"name": "frame-meadow", "eye": [-137.0, 43.9, -2413.0], "on": [-110.0, 44.0, -2395.0]},
+			{"name": "frame-start", "eye": [1792.0, 115.9, -2040.0], "on": [1800.0, 113.5, -2012.0]},
+			{"name": "frame-village", "eye": [-1604, 30.3, -1185], "on": [-1604, 32.5, -1214]},
+			{"name": "frame-cave", "eye": [2602.0, 322.7, -1995.6], "on": [2598.0, 322.6, -2001.0]}
+		], "steps": {
+			"from": "high", "also": {"r.Shadow.Virtual.SMRT.RayCountDirectional": 4, "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional": 2, "r.DynamicGlobalIlluminationMethod": 1, "r.ReflectionMethod": 1, "r.DistanceFieldAO": 1, "r.AmbientOcclusion.Method": 0, "r.Lumen.FinalGatherMethod": 1, "r.LumenScene.SurfaceCache.CardCapturesPerFrame": 300, "r.Lumen.AsyncCompute": 1, "r.TSR.AsyncCompute": 2, "r.Nanite.AsyncRasterization.ShadowDepths": 0, "r.TSR.History.ScreenPercentage": 200, "r.TSR.History.UpdateQuality": 3, "r.TSR.RejectionAntiAliasingQuality": 2, "r.TSR.ShadingRejection.Flickering": 1, "r.TSR.ReprojectionField": 1, "r.TSR.Resurrection": 1, "r.VolumetricFog": 1, "r.BloomQuality": 5, "r.LightShaftQuality": 1, "r.SkyLight.RealTimeReflectionCapture": 1, "r.Shadow.Virtual.ProjectionMethodDirectional": 0, "r.Water.SingleLayer": 1, "ShowFlag.DynamicShadows": 2, "ShowFlag.InstancedStaticMeshes": 2, "ShowFlag.StaticMeshes": 2, "ShowFlag.Translucency": 2, "r.GlobalDistanceField.Debug.LogModifiedPrimitives": 0},
+			"sets": [
+				{"name": "as it is", "set": {}},
+				{"name": "sky light alone and shaded by distance fields", "set": {"r.DynamicGlobalIlluminationMethod": 0, "r.ReflectionMethod": 2}},
+				{"name": "sky light alone and shaded in corners", "set": {"r.DynamicGlobalIlluminationMethod": 0, "r.ReflectionMethod": 2, "r.DistanceFieldAO": 0, "r.AmbientOcclusion.Method": 1, "r.DistanceFieldShadowing": 0}},
+				{"name": "bounced light only from what is on the screen", "set": {"r.DynamicGlobalIlluminationMethod": 2, "r.ReflectionMethod": 2, "r.DistanceFieldAO": 0, "r.AmbientOcclusion.Method": 1, "r.DistanceFieldShadowing": 0}},
+				{"name": "bounced light of the middle level", "set": {"r.Lumen.FinalGatherMethod": 0}},
+				{"name": "no reflections", "set": {"r.ReflectionMethod": 0}},
+				{"name": "reflections only of what is on the screen", "set": {"r.ReflectionMethod": 2}},
+				{"name": "older smoothing", "set": {"r.AntiAliasingMethod": 2, "r.TemporalAA.Upsampling": 1}},
+				{"name": "simplest smoothing", "set": {"r.AntiAliasingMethod": 1}},
+				{"name": "lean newer smoothing", "set": {"r.TSR.History.ScreenPercentage": 100, "r.TSR.History.UpdateQuality": 1, "r.TSR.RejectionAntiAliasingQuality": 0, "r.TSR.ShadingRejection.Flickering": 0, "r.TSR.ReprojectionField": 0, "r.TSR.Resurrection": 0}},
+				{"name": "smoothing not on the second queue", "set": {"r.TSR.AsyncCompute": 0}},
+				{"name": "bounced light not on the second queue", "set": {"r.Lumen.AsyncCompute": 0}},
+				{"name": "shadow depths on the second queue", "set": {"r.Nanite.AsyncRasterization.ShadowDepths": 1}},
+				{"name": "no fog in the air", "set": {"r.VolumetricFog": 0}},
+				{"name": "no glow and rays of light", "set": {"r.BloomQuality": 0, "r.LightShaftQuality": 0}},
+				{"name": "sky light taken once", "set": {"r.SkyLight.RealTimeReflectionCapture": 0}},
+				{"name": "other soft shadows", "set": {"r.Shadow.Virtual.ProjectionMethodDirectional": 1}},
+				{"name": "fewer surfaces taken anew for the light", "set": {"r.LumenScene.SurfaceCache.CardCapturesPerFrame": 30}},
+				{"name": "no shadows", "set": {"ShowFlag.DynamicShadows": 0}},
+				{"name": "no water and see-through things", "set": {"r.Water.SingleLayer": 0, "ShowFlag.Translucency": 0}},
+				{"name": "an empty world", "set": {"ShowFlag.InstancedStaticMeshes": 0, "ShowFlag.StaticMeshes": 0}},
+				{"name": "middle's light and older smoothing", "set": {"r.AntiAliasingMethod": 2, "r.TemporalAA.Upsampling": 1, "r.Lumen.FinalGatherMethod": 0, "r.ReflectionMethod": 2}},
+				{"name": "own light and older smoothing", "set": {"r.DynamicGlobalIlluminationMethod": 0, "r.ReflectionMethod": 2, "r.DistanceFieldAO": 0, "r.AmbientOcclusion.Method": 1, "r.DistanceFieldShadowing": 0, "r.AntiAliasingMethod": 2, "r.TemporalAA.Upsampling": 1}},
+				{"name": "own light and lean newer smoothing", "set": {"r.DynamicGlobalIlluminationMethod": 0, "r.ReflectionMethod": 2, "r.DistanceFieldAO": 0, "r.AmbientOcclusion.Method": 1, "r.DistanceFieldShadowing": 0, "r.TSR.History.ScreenPercentage": 100, "r.TSR.History.UpdateQuality": 1, "r.TSR.RejectionAntiAliasingQuality": 0, "r.TSR.ShadingRejection.Flickering": 0, "r.TSR.ReprojectionField": 0, "r.TSR.Resurrection": 0}},
+				{"name": "own light and older smoothing at every pixel", "set": {"r.DynamicGlobalIlluminationMethod": 0, "r.ReflectionMethod": 2, "r.DistanceFieldAO": 0, "r.AmbientOcclusion.Method": 1, "r.DistanceFieldShadowing": 0, "r.AntiAliasingMethod": 2, "r.TemporalAA.Upsampling": 1, "r.ScreenPercentage": 100}},
+				{"name": "own light and older smoothing without fog in the air", "set": {"r.DynamicGlobalIlluminationMethod": 0, "r.ReflectionMethod": 2, "r.DistanceFieldAO": 0, "r.AmbientOcclusion.Method": 1, "r.DistanceFieldShadowing": 0, "r.AntiAliasingMethod": 2, "r.TemporalAA.Upsampling": 1, "r.VolumetricFog": 0}},
+				{"name": "as it is and what moves in the distance field", "set": {"r.GlobalDistanceField.Debug.LogModifiedPrimitives": 1}}
+			]
+		} },
 		"pc": { "map": "client/world/maps/world.ffmap", "prepare": "factory.json", "settle": 20, "measure": 20, "views": [
 			{ "name": "pc-hearth", "player": true, "eye": [1, 1, -1], "on": [6, 1, -9] },
 			{ "name": "pc-wood", "eye": [1802, 117, -2030], "on": [1780, 116, -2060] },
