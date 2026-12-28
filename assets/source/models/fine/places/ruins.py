@@ -370,6 +370,38 @@ def flag(x, y, rx, ry, z=.03, surface="stone_cut"):
     loft(surface, [base, [(p, q, z - .025) for p, q, _ in base], top], cap=(False, True), grain=0)
 
 
+def broken_floor(number):
+    """The nave's paving: flags that were laid joint to joint, still lying in patches. Where they are gone there is
+    grass, and at the edge of a patch a flag is often only a corner of itself."""
+    d = random.Random(number + 3)
+    xs = [-5.4 + i * .9 for i in range(13)]
+    ys = [-4.6 + j * .75 for j in range(13)]
+    at = {(i, j): (x + d.uniform(-.09, .09) * (0 < i < 12), y + d.uniform(-.08, .08) * (0 < j < 12))
+          for i, x in enumerate(xs) for j, y in enumerate(ys)}
+    turn = [d.uniform(0, 6.28) for _ in range(3)]
+
+    def left(i, j):     # slow waves, so that what is left and what is gone each lie together
+        x, y = xs[i] + .45, ys[j] + .37
+        worn = math.sin(1.1 * x + turn[0]) * math.sin(.9 * y + turn[1]) + .6 * math.sin(.7 * (x + y) + turn[2])
+        return worn + (1.2 if abs(x) < 1.1 else 0) > -.05 + d.uniform(-.2, .2)
+
+    there = {(i, j) for i in range(12) for j in range(12) if left(i, j)}
+    for i in range(12):
+        for j in range(12):
+            if (i, j) not in there:
+                if d.random() < .3:
+                    grass(xs[i] + .45, ys[j] + .37, 8, .2)
+                continue
+            quad = [at[i, j], at[i + 1, j], at[i + 1, j + 1], at[i, j + 1]]
+            alone = sum((i + a, j + b) in there for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            if alone < 3 and d.random() < .55:
+                quad.pop(d.randrange(4))
+            mx, my = sum(p[0] for p in quad) / len(quad), sum(p[1] for p in quad) / len(quad)
+            z = .03 + d.uniform(-.01, .008)
+            ring_at = lambda by, h: [(mx + (x - mx) * by, my + (y - my) * by, h) for x, y in quad]
+            loft("stone_cut", [ring_at(.985, -.1), ring_at(.985, z - .022), ring_at(.945, z)], cap=(False, True), grain=0)
+
+
 def rock(surface, x0, y0, x1, y1, z1, z0=-.15):
     """A broken stone filling its box."""
     block(surface, x0 + .02, y0 + .02, z0, x1 - .02, y1 - .02, z1, min(x1 - x0, y1 - y0, z1) * .22, jit=.035, turn=u(-.12, .12))
@@ -604,15 +636,8 @@ def ruin(number):
     bar("oak_dark", (5.95, 2.2, walls["E"][6][2] + .05), (4.3, 1.0, .1), .18, .2, .02) if number == 2 else None
     for x, y in ((-5.45, -1.2), (-5.4, -.8)):
         bar("oak_dark", (x - .1, y - 1.4, .07), (x + .12, y + 1.3, .1), .16, .13, .02)
+    broken_floor(number)
     d = random.Random(number + 3)
-    for i in range(-7, 8):
-        for j in range(-6, 6):
-            x, y = i * .74 + d.uniform(-.09, .09), j * .76 + .38 + d.uniform(-.09, .09)
-            near_door = abs(x) < 1.2
-            if d.random() < (.85 if near_door else .38) and abs(x) < 5.4 and -4.6 < y < 4.4:
-                flag(x, y, .36, .36)
-            elif d.random() < .22 and abs(x) < 5.4 and abs(y) < 4.5:
-                grass(x, y, 8, .18)
     for j in range(5):
         flag(d.uniform(-.3, .3), -5.9 - j * .7, .45, .34)
     for x0, x1, h in cols:

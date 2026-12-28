@@ -55,6 +55,7 @@ fn client_messages() -> Vec<(ClientMessage, Channel, Vec<u8>)> {
         (Voice { number: 300, sound: vec![9, 8] }, Lossy, vec![13, 172, 2, 2, 9, 8]),
         (Hears { team: true, others: false }, Reliable, vec![14, 1, 0]),
         (LookOver {}, Reliable, vec![15]),
+        (Holds { tool: ff_content::ItemId(5) }, Reliable, vec![16, 5]),
     ]
 }
 
@@ -335,9 +336,12 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             Reliable,
             vec![32, 1, 7, 2, 1, 4, 1, 3, 50, 1, 6],
         ),
+        (Needs { food: 40, water: 100 }, Reliable, vec![78, 40, 100]),
         (Gear { gear: GearCode([1, 2, 3, 0, 0]) }, Reliable, vec![33, 1, 2, 3, 0]),
         (
-            Pieces { list: vec![Piece { item: ItemId(3), maker: TeamId(2), left: 30, parts: 9 }] },
+            Pieces {
+                list: vec![Piece { item: ItemId(3), maker: TeamId(2), left: 30, parts: 9, works: Default::default() }],
+            },
             Reliable,
             vec![43, 1, 3, 2, 158, 36],
         ),
@@ -664,6 +668,12 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             Lossy,
             vec![60, 4, 1, 0, 2, 1, 97, 1, 9],
         ),
+        (
+            GearNews { news: crate::GearNews::Kit { on: vec![(4, 7)], now: 3, tuned: Default::default() } },
+            Reliable,
+            vec![70, 1, 1, 4, 7, 3, 0],
+        ),
+        (GearSight { sight: crate::GearSight::Clouds { list: vec![] } }, Reliable, vec![71, 2, 0]),
     ]
 }
 

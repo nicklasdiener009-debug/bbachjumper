@@ -3,7 +3,7 @@ world/unreal/valley.py for test pictures, so that both show the same land."""
 
 # For each layer of the ground: metres that its picture covers, its tint, its turn, how rough it is.
 SOIL = [(2.0, (.64, .92, .44), 0.0, .92), (3.0, (.36, .32, .25), .7, .90), (2.3, (.80, .74, .68), 1.4, .86), (2.2, (.42, .41, .38), 2.1, .72),
-        (5.4, (.40, .52, .72), .4, .80), (3.6, (.92, .96, 1.04), 1.1, .60)]
+        (5.4, (.76, .77, .81), .4, .80), (3.6, (1.02, 1.04, 1.08), 1.1, .60)]
 # Bare rock is seen on whole mountains. From here on (metres, all of it at the second) its picture gives way to the
 # same relief so many times larger, or it would repeat all over the slope. And there are bands of harder and softer stone, which show at any distance:
 # each a wave along the height with its length in metres and its strength.
@@ -22,13 +22,15 @@ BURNT = 102400
 ROCK_WORN = .84, .95
 # From afar the hollows of that relief are as dark as the first number and its humps so much lighter.
 ROCK_DEPTH = .05, 1.9
-ROCK, ROCK_MEAN, ROCK_FAR, ROCK_WIDE = 4, (.202, .126, .073), (18, 130), 14
-BANDS = ((38.0, .17), (12.5, .15), (4.3, .09))
+ROCK, ROCK_MEAN, ROCK_FAR, ROCK_WIDE = 4, (.150, .141, .133), (18, 130), 19
+# From afar that relief is bent by so much of its size, in waves of so many metres, or one would see it repeat.
+ROCK_SWAY, ROCK_WAVE = .15, (710, 330)
+BANDS = ((38.0, .07), (12.5, .07), (4.3, .05))
 # The bands differ in colour too: a cold grey stone and a warm one, by turns over so many metres of height.
-STONE_COLD, STONE_WARM, STONE_TURN = (.93, .97, 1.03), (1.12, 1.01, .90), 27.0
+STONE_COLD, STONE_WARM, STONE_TURN = (.94, .98, 1.04), (1.06, 1.00, .93), 64.0
 # On the mountains snow lies all year: from this height on, all of it so many metres higher, where the ground is no
 # steeper than between these two (1 is level, 0 a wall).
-SNOWLINE, SNOWFULL, SNOWHOLDS = 225, 60, (.52, .66)
+SNOWLINE, SNOWFULL, SNOWHOLDS = 240, 60, (.46, .60)
 DAMP = (.42, .40, .38)
 # The seasons on the land. What dried and turned green looks like, as parts of its own lightness, and snow.
 DRY = (1.60, 1.12, .42)
@@ -36,7 +38,7 @@ TURNED = (2.30, .88, .24)
 SNOW = (.72, .77, .85)
 # How much of the dry summer, the turned autumn and the snow each kind of thing takes on: by the part
 # of a leaf, else "turf" for low growth, "plant" for larger ones, "solid" for rock, bark and walls.
-YEAR = {"Leaf": (.25, 1.0, .65), "Gold": (.25, .80, .65), "Needle": (0, .10, .75), "Beard": (0, 0, .5), "Dead": (0, 0, .8), "Herb": (.8, .8, .8),
+YEAR = {"Leaf": (.25, 1.0, .65), "Gold": (.25, .80, .65), "Needle": (0, .10, .75), "Beard": (0, 0, .5), "Dead": (0, 0, .8), "Herb": (.8, .8, .8), "Fruit": (0, 0, .5),
         "turf": (1.0, .75, .85), "plant": (.6, .9, .7), "solid": (0, 0, 1.0)}
 # How much lighter a meadow is with its blades than its bare ground, for where they are too far to draw.
 MEADOW = (1.38, 1.36, 1.22)
@@ -68,14 +70,18 @@ HERBS = [(.030, .050, .016), (.085, .120, .032), (.300, .235, .095), (.075, .036
 TONES = {
     "Leaf": ([(0, (.056, .086, .018)), (.80, (.112, .152, .030)), (.95, (.24, .19, .035)), (1, (.34, .15, .03))], True, .34),
     "Gold": ([(0, (.14, .13, .020)), (.45, (.36, .24, .025)), (1, (.52, .33, .035))], True, .50),
-    "Needle": ([(0, (.034, .062, .020)), (1, (.074, .122, .036))], False, .40),
+    "Needle": ([(0, (.046, .066, .017)), (1, (.094, .124, .027))], False, .40),
     "Beard": ([(0, (.07, .085, .06)), (1, (.17, .19, .13))], False, .30),
     "Dead": ([(0, (.10, .045, .015)), (1, (.34, .17, .05))], True, .20),
     "Herb": ([(k / 11, colour) for k, colour in enumerate(HERBS)], False, .40),
+    # What can be picked from a bush: a ripe blackberry, one that is still red, a nut, its husk, a dry stick.
+    "Fruit": ([(0, (.022, .010, .034)), (.25, (.34, .030, .028)), (.5, (.34, .18, .065)), (.75, (.20, .24, .07)), (1, (.26, .185, .12))], False, .10),
 }
 # How rough leaves and needles are and how much they mirror. Hardly at all: a crown is lit as one round thing, and with
 # more of it the sun lays a white sheen over all of it, that turns deep green into mint and whole trees white against the light.
 LEAF_DULL, LEAF_SHINE = .8, .03
+# Fruit shines a little, so that one sees it among the leaves.
+DULL, SHINE = {"Fruit": .42}, {"Fruit": .35}
 # The colour of the light that comes through a leaf, as parts of its own.
 THROUGH = (1.2, 1.3, .6)
 # Leafy branches (world/unreal/sprays.py): whose colours they have, and which picture. Then what evens out that the
@@ -84,6 +90,8 @@ SPRAYS = {"Twig": ("Leaf", "oak"), "Sprig": ("Gold", "birch"), "Bough": ("Needle
 SPRAY_LIGHT, SPRAY_LOW = 2.4, .62
 # The wind before the game says anything, see Blow in breeze.py: a light breeze to the east-north-east.
 BLOW = (.18, .30, 0, 0)
+# No place where something is about to be built, see Site in breeze.py: it ends before it begins.
+NO_SITE = (1e7, 1e7, -1e7, -1e7)
 # How much stalks give way: by the material.
 STIFF = {"M_Grass": .55, "M_Herb": .30}
 # Up to how many metres things and plants are seen to move; what isn't named stands still and costs nothing more.

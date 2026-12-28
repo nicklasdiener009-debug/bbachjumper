@@ -75,6 +75,16 @@ impl World {
         self.open_cache(who.id, at, &spot.place, spot.tier)
     }
 
+    /// What the find at a place holds, if that is always the same.
+    pub fn goods_at(&self, at: Pos) -> Option<ff_content::ItemId> {
+        let spot = self.map.blocks().finds_near(at, 0).find(|s| s.pos == at)?;
+        let kind = spot.place.rsplit_once('_').map_or(&*spot.place, |(kind, _)| kind);
+        match self.content.cache_goods(kind)[..] {
+            [(item, _)] => Some(item),
+            _ => None,
+        }
+    }
+
     /// The chest stays full when the bag has no room for all of it.
     fn open_cache(&mut self, player: PlayerId, at: Pos, place: &str, tier: u8) -> Result<(), Refusal> {
         let content = std::sync::Arc::clone(&self.content);

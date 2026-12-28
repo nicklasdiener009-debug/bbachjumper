@@ -50,6 +50,12 @@ class Numbers(unittest.TestCase):
             self.assertIn(f"{name}_", bake.MARKS)
 
 
+    def test_the_game_scales_clouds_as_they_are_drawn(self):
+        cpp = (HERE.parent / "Source/FFEffects/Private/FFEffects.cpp").read_text("utf-8")
+        told = {name: float(mouth) for name, mouth in re.findall(r'\{TEXT\("(cloud_\w+)"\), \d, ([\d.]+)f\}', cpp)}
+        self.assertEqual(told, {name: p["mouth"] for name, p in {**looks.CLOUDS, **looks.BLAZES}.items()})
+
+
 class Pieces(unittest.TestCase):
     def test_far_levels_are_lighter_and_inside_the_same_reach(self):
         for name, levels in pieces.every().items():
@@ -92,7 +98,7 @@ class Script(unittest.TestCase):
                     mock.patch.object(effects.common, "picture"), \
                     mock.patch.object(effects, "make_mesh", side_effect=lambda name, look: made.setdefault(name, look)) as mesh:
                 effects.make()
-                self.assertEqual(set(made), {*looks.PUFFS, *looks.FLAMES, *looks.SPARKS, *looks.AIR, *looks.WATER})
+                self.assertEqual(set(made), {*looks.PUFFS, *looks.FLAMES, *looks.CLOUDS, *looks.BLAZES, *looks.SPARKS, *looks.AIR, *looks.WATER})
             self.assertTrue(mesh.called)
             with mock.patch.object(effects, "MODELS", folder), \
                     mock.patch.object(effects.common, "models", side_effect=lambda *_: {"a": mock.MagicMock()}) as read:

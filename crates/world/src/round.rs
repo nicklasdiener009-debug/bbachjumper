@@ -1,6 +1,7 @@
 //! One short-lived world. Round owns admission and settlement, Players owns bags.
 use crate::clockhound::Laden;
 use crate::{commands::HAND_REACH_MM, guards, spoils::Spoils, wagons::Road, World};
+use ff_api::PILES;
 use ff_api::{Arrival, EntityId, Event, Ground, PlayerId, Refusal, Stack, TeamId, TripId};
 use ff_base::{Bad, Pos, Reader, Wire};
 use ff_content::{Content, ItemId, Loot};
@@ -13,7 +14,6 @@ use std::sync::Arc;
 pub type Heap = (EntityId, Pos, BTreeMap<ItemId, u32>);
 
 /// Piles are told apart from chests by their numbers.
-pub(crate) const PILES: u32 = 1 << 31;
 /// Nobody litters a round with more. The fallen may.
 const MOST_PILES: usize = 2000;
 const ONE_HEAP_MM: u64 = 1000;
@@ -412,6 +412,7 @@ impl World {
         }
         self.fights.forget(id);
         self.fights.gear.remove(&id);
+        self.retune(id);
     }
 
     /// The tick at which the exits of a round open.

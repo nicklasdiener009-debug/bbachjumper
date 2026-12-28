@@ -217,6 +217,12 @@ bool AFFPeople::Load()
 			Part->SetCastShadow(false);
 			Part->MarkRenderStateDirty();
 		}
+		Reins = {NewTool(), NewTool()};
+		for (UStaticMeshComponent* Strap : Reins)
+		{
+			Strap->SetStaticMesh(Asset<UStaticMesh>(TEXT("rein")));
+			Strap->SetCastShadow(false);
+		}
 		Arms->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 		Arms->SetBoundsScale(4.f); // they are lifted away from where the model has them
 		ArmsTool->AttachToComponent(Arms, FAttachmentTransformRules::KeepRelativeTransform);
@@ -250,6 +256,7 @@ UStaticMeshComponent* AFFPeople::NewTool()
 {
 	UStaticMeshComponent* Tool = NewObject<UStaticMeshComponent>(this);
 	Tool->SetMobility(EComponentMobility::Movable);
+	Tool->bAffectDistanceFieldLighting = false;
 	Tool->SetStaticMesh(HandTools[int32(HandTool::Hammer)]);
 	Tool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Tool->SetVisibility(false);
@@ -341,6 +348,20 @@ namespace FFStuffs
 	constexpr uint32 OfCloths[] = {AsItIs, Wool, Silk, Hide};
 
 	template <uint32 N> constexpr uint32 Of(const uint32 (&List)[N], uint32 Which) { return Which < N ? List[Which] : uint32(AsItIs); }
+}
+
+FTransform AFFPeople::ThingInHand(const UStaticMesh* Mesh, FFPerson::Does What, const std::vector<FFPerson::Place>& Bones) const
+{
+	// Goods are drawn as they lie on a belt: some are larger than what a hand picks up or two hands work on.
+	const float Most = What == Does::Crafting ? 20.f : What == Does::Stooping ? 24.f : 0.f;
+	FTransform Is(FFPersonSpace::To(What == Does::Crafting ? In->Moves.HeldInBoth(Bones) : In->Moves.Held(Bones)));
+	if (Mesh && Most > 0.f)
+	{
+		const FBox Box = Mesh->GetBoundingBox();
+		const double Scale = FMath::Min(1.0, Most / FMath::Max(1.0, Box.GetSize().GetMax()));
+		Is = FTransform(Is.GetRotation(), Is.TransformPosition(-Box.GetCenter() * Scale), FVector(Scale));
+	}
+	return Is;
 }
 
 void AFFPeople::Paint(UMeshComponent* On, const UObject* Mesh, uint32 Metal, uint32 Handle, uint32 Cloth, uint32 Worn_)
@@ -659,6 +680,9 @@ UStaticMesh* AFFPeople::InHand(const UFFLinkSubsystem& Link, int32 Item)
 	UStaticMesh* Mesh = Name[0] ? Asset<UStaticMesh>(UTF8_TO_TCHAR(Name)) : nullptr;
 	// Tools of the hands have a model of their own for it: the other one lies on belts.
 	Mesh = Mesh || !Name[0] ? Mesh : Asset<UStaticMesh>(*FString::Printf(TEXT("tool_%s"), UTF8_TO_TCHAR(Name)));
+	// An iron one looks like the tools that everybody has at work.
+	const FString Id = UTF8_TO_TCHAR(Name);
+	Mesh = Mesh ? Mesh : Id.EndsWith(TEXT("_axe")) ? HandTools[int32(HandTool::Axe)].Get() : Id.EndsWith(TEXT("_pick")) ? HandTools[int32(HandTool::Pick)].Get() : nullptr;
 	Held.Add(Item, Mesh);
 	return Mesh;
 }
@@ -857,7 +881,7 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 	{
 		const double X = Lineup->X + (I - 4.5) * 1.1, Z = Lineup->Y + 5.0;
 		FfBody Body = {};
-		Body.player = Villagers - 1 - uint32(I);
+		Body.player = FF_APPRENTICES - 1 - uint32(I); // the highest of players: above are the apprentices and the villagers
 		Body.team = uint32(I / 5);
 		Body.feet.x = float(X);
 		Body.feet.z = float(Z);
@@ -1098,6 +1122,11 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 				What.Y += WagonDeck / One.Tall;
 			}
 			What.bRows = Ride && In->Skiffs.Contains((*Ride)->id);
+			if (const FFFHorses::FSkiff* Skiff = What.bRows ? Link.Horses.Skiffs.Find((*Ride)->entity) : nullptr)
+			{
+				What.Oars = FMath::Frac(Skiff->Oars + Skiff->Strokes * Until);
+			}
+			What.bWithTool = Now.InHand >= 0;
 			What.bCarries = Now.bCarries || (Ride && !What.bRows && !In->Mounts.Contains((*Ride)->id)); // hands on the cart
 			const float* Seat = Ride ? Link.Horses.Seats.Find((*Ride)->entity) : nullptr;
 			What.Seat = Ride && In->Mounts.Contains((*Ride)->id) ? (Seat ? *Seat : Saddle) : 0.f;
@@ -1132,7 +1161,9 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			One.bStows = !Sword && One.bArmed && Now.What == Does::Sheathing && What.For < 0.6;
 			One.bDraws = Sword && Now.What == Does::Unsheathing && What.For < DrawnAfter;
 			UStaticMesh* Mesh = Sword ? nullptr : InHand(Link, Now.InHand);
+			Mesh = HoldsYet(Now.What, What.For) ? Mesh : nullptr;
 			One.bInBoth = Mesh && Now.bCarries;
+			One.Thing = Mesh && (Now.What == Does::Crafting || Now.What == Does::Stooping) ? Now.What : Does::Nothing;
 			Mesh = Mesh ? Mesh : HandTools[int32(One.Pose->Holds())].Get();
 			if (!Sword)
 			{
@@ -1187,6 +1218,10 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		else
 		{
 			Tool->SetRelativeTransform(FFPersonSpace::To(One.Fights >= 0 ? In->Moves.Wielded(Shows.Bones) : One.bInBoth ? In->Moves.HeldInBoth(Shows.Bones) : In->Moves.Held(Shows.Bones)));
+			if (One.Thing != Does::Nothing)
+			{
+				Tool->SetRelativeTransform(ThingInHand(Tool->GetStaticMesh(), One.Thing, Shows.Bones));
+			}
 		}
 		const FFPerson::Fighting Wears = Sword ? FFPerson::Held(*Sword) : FFPerson::Fighting();
 		// A guard or an apprentice wears nothing: no team's cloth, and its armour is its body.

@@ -3,7 +3,7 @@
 from importlib import import_module
 
 PIECES, FINER = {}, {}
-for name in ("floors", "walls", "roofs"):
+for name in ("floors", "walls", "roofs", "foundations"):
     try:
         module = import_module(f"building.{name}")
     except ModuleNotFoundError as missing:

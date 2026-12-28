@@ -452,8 +452,8 @@ impl Map {
         }
     }
 
-    /// The clock sign over each team's home, with the great deliveries it has made: the own one
-    /// calm, the others gold.
+    /// Over each team's home the great deliveries it has made, on a short line: the own one full,
+    /// the others fainter.
     fn clocks(&self, kit: &Kit, p: &Painter, view: &View, over: Option<Pos2>, tip: &mut Option<(String, Vec2)>) {
         for c in list(&self.around["clocks"]) {
             let on = place(c);
@@ -462,10 +462,21 @@ impl Map {
                 continue;
             }
             let own = c["own"] == true;
-            let colour = if own { CALM } else { GOLD };
+            let strength = if own { 1.0 } else { 0.6 };
             let built = num(&c["built"]).to_string();
-            p.circle(at, 13.0, fine::DEEP.gamma_multiply(0.92), Stroke::new(2.0, colour));
-            kit.write(p, at, Align2::CENTER_CENTER, &built, BODY, colour, Weight::Bold);
+            crate::measured::pool(kit, p, at, Vec2::splat(22.0), 0.8);
+            let colour = crate::measured::faded(crate::measured::BONE, strength);
+            crate::measured::words(
+                p,
+                at - vec2(0.0, 14.0),
+                egui::Align::Center,
+                &built,
+                crate::measured::ITEM,
+                colour,
+                Weight::Fell,
+                true,
+            );
+            crate::measured::rule(p, at + vec2(-11.0, 11.0), 22.0, 1, 5.0, strength, true);
             if over.is_some_and(|m| m.distance(at) < 15.0) {
                 let key = if own { "map.clock.own" } else { "map.clock.other" };
                 *tip = Some((kit.words.with(key, &[("n", &*built)]), on));

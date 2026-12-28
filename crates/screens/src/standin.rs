@@ -253,6 +253,18 @@ impl Screens {
                 take(&mut self.game.bag, &item, part);
                 *self.game.delivered.entry(item).or_default() += part;
             }
+            "hold_tool" => {
+                if self.game.carries(&item) == 0 {
+                    return Err("not_enough_items");
+                }
+                self.game.tool = Some(item);
+            }
+            "take_weapon" => {
+                if let Ok(gear) = serde_json::from_value(wish["gear"].clone()) {
+                    self.game.gear = gear;
+                }
+            }
+            "sheathe" => {}
             "equip" => self.game.gear = serde_json::from_value(wish["gear"].clone()).map_err(|_| "invalid")?,
             // whatever it takes, the sample has it
             "forge" => {

@@ -270,6 +270,17 @@ impl Round {
         !pile.asked && pile.of.is_none_or(|of| self.people.get(&player).is_some_and(|me| me.trip == of))
     }
 
+    /// Moves the heap at `from` that this player may have, as the claw of the tool arm carries it.
+    pub fn drag(&mut self, player: PlayerId, from: Pos, to: Pos) {
+        let mine = |p: &Pile| p.pos == from && self.may_have(player, p);
+        let ids: Vec<PileId> = self.piles.iter().filter(|(_, p)| mine(p)).map(|(id, _)| *id).collect();
+        for id in ids {
+            if let Some(pile) = self.piles.get_mut(&id) {
+                pile.pos = to;
+            }
+        }
+    }
+
     /// Takes `amount` of an item out of the heap that pile `id` belongs to: everything for this player that lies at the
     /// same spot, what is nobody's first. A heap is known by one of its numbers, and keeps that one as long as anything is left of it.
     pub fn take_from_heap(

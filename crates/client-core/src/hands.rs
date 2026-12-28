@@ -33,6 +33,8 @@ const SADDLE_M: f64 = 0.55;
 const LIES_M: f64 = 1.3;
 /// The driver of a steam wagon stands on its deck.
 const DECK_M: f64 = 0.9;
+/// Whoever rows sits on the bench, so much lower than they stand.
+const BENCH_M: f64 = -0.24;
 /// Who crouches has the eyes so much lower.
 const CROUCH_M: f64 = 0.5;
 /// The lens of a clockwork spider is so much lower than the eyes of somebody who stands.
@@ -70,6 +72,12 @@ pub struct Hands {
     rests: f64,
     /// Seconds for which the key has been held at the great clock.
     turning: f64,
+    /// The tick in which the hand last struck at nothing, and with which tool.
+    pub(crate) swung: Option<(u64, Option<ItemId>)>,
+    /// The button went down where nothing is to be had, and still is.
+    strikes: bool,
+    /// The tool that worked last and waits in the hand.
+    pub(crate) tool: Option<ItemId>,
 }
 
 /// What a look shows.
@@ -176,6 +184,8 @@ pub enum Use {
     TurnHour,
     /// The same, while the clock still rests.
     HourRests,
+    /// Drink from the open water one stands at.
+    Drink,
 }
 
 /// What a click would do.
@@ -470,6 +480,15 @@ impl Client {
             let all = if more.is_empty() { vec![command] } else { more };
             all.into_iter().for_each(|c| _ = self.send(c));
         }
+        // Where a click does nothing the hand strikes all the same, and again as long as the button is held.
+        let does = gather_click || bags.is_some() || shown.felt.iter().any(|f| matches!(f, Felt::Uses(_)));
+        if fingers.pressed & key::PLACE != 0 {
+            self.view.hands.strikes = !does;
+        }
+        self.view.hands.strikes &= empty && (fingers.held | fingers.pressed) & key::PLACE != 0;
+        if self.view.hands.strikes {
+            self.swing();
+        }
         let use_would = if empty { would } else { Use::Nothing };
         // Something in hand that needs materials, and a look at an own chest: the key fetches them.
         let fetched = if empty { vec![] } else { self.fetches(plan.as_ref(), &look) };
@@ -556,7 +575,7 @@ impl Client {
             _ => return vec![],
         }
         let left = view.hands.work.left();
-        need(self.price_of(&Section { parts: left.parts, runs: left.runs }), 1);
+        need(self.price_of(&Section { parts: left.parts, runs: left.runs, ..Section::default() }), 1);
         let Some(inside) = self.machine(entity) else { return vec![] };
         let mut all = vec![];
         let mut bag = ff_players::Bag::with_slots(view.slots.clone());
@@ -713,6 +732,7 @@ impl Client {
         let raised = match ridden.and_then(|v| self.view.content.transport(v.kind)).map(|t| t.kind) {
             Some(TransportKind::Mount) => SADDLE_M,
             Some(TransportKind::SteamWagon | TransportKind::Airship) => DECK_M,
+            Some(TransportKind::Skiff) => BENCH_M,
             _ => 0.0,
         };
         let speed = [me.speed.x, me.speed.y, me.speed.z].map(|v| f64::from(v) / 1000.0);
@@ -753,7 +773,7 @@ impl Client {
 }
 
 /// Where a line of sight of the unit length `way` enters a box, if that is within `far`.
-fn enters(low: Pos, high: Pos, eye: [f64; 3], way: [f64; 3], far: f64) -> Option<f64> {
+pub(crate) fn enters(low: Pos, high: Pos, eye: [f64; 3], way: [f64; 3], far: f64) -> Option<f64> {
     let (low, high) = ([low.x, low.y, low.z], [high.x, high.y, high.z]);
     // Where the line of sight enters the box, and where it has left it again.
     let (mut enters, mut leaves) = (0.0_f64, far);
@@ -810,7 +830,7 @@ fn shown_outline(view: &View, outline: EntityId) -> Option<Planned> {
 }
 
 /// The parcel looked at, unless what the look met (`met`, its distance) is well in front of it.
-fn parcel_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<f64>) -> Option<EntityId> {
+pub(crate) fn parcel_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<f64>) -> Option<EntityId> {
     let way = unit(direction);
     let far = met.map_or(HAND_REACH_MM as f64, |m| (m + PARCEL_MM as f64).min(HAND_REACH_MM as f64));
     let near = view.parcels.iter().filter_map(|(&entity, p)| {
@@ -1012,7 +1032,13 @@ fn used(
         let reach = view.walker.pos.within(at, HAND_REACH_MM);
         return (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Chop { at }));
     }
-    let Some(deposit) = ore else { return (Use::Nothing, None) };
+    let Some(deposit) = ore else {
+        // Nothing else to use: whoever is thirsty drinks from the water at their feet.
+        if view.needs.1 < 100 && view.round.is_none() && ff_players::at_water(view.walker.pos, &*view.land) {
+            return (Use::Drink, Some(PlayerCommand::DrinkWater {}));
+        }
+        return (Use::Nothing, None);
+    };
     let reach = view.land.deposit(deposit).is_some_and(|o| view.walker.pos.within(o.pos, GATHER_REACH_MM));
     (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Mine { deposit }))
 }
@@ -1390,7 +1416,9 @@ fn moved(view: &View, p: &Proposal, section: &Section, moving: &Moving) -> Plann
 /// What `command` would put into the bag.
 fn gathered(view: &View, command: Option<&PlayerCommand>) -> (Option<ItemId>, Option<ItemId>) {
     let Some(item) = command.and_then(|c| stands_there(view, c)) else { return (None, None) };
-    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum();
+    // a piece of gear of one's own counts like a tool in the bag
+    let own = |i| u32::from(view.pieces.iter().any(|p| p.item == i));
+    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum::<u32>() + own(i);
     let by = view.content.by_hand(item, in_bag);
     (Some(by.item), by.lacks)
 }

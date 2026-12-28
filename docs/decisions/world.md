@@ -235,6 +235,15 @@ raiders can also break it. While the walls of the dam's team may not be changed 
 it, but opening is always allowed. A broken dam holds nothing and keeps its setting until it is repaired. It is set with
 the keys that raise and lower what is in the hand, looked at with empty hands, so that no engine code was needed.
 
+**2026-12-26, mountains are broad, grey and white.** Seen in the real game they were needles and level walls of sand with
+splinters of snow. The cause of the needles: how steep the rock was hung on its height, so what was steep got higher and
+steeper still. Now it hangs on how far the gentle land is (`BARE` in `world/mountains.py`). Rock is cut into planes of 64
+and 22 m that lean each a little their own way, like a chisel's work, instead of blocks; a crest may not stand up thin
+(`no_teeth`). About places up there slopes are easier, so that a path leads to them. The building land at the edge stood
+up to 170 m high like tables and now lies among the mountains. The stone is grey with little banding, and snow lies in
+closed fields by the lie of the whole slope (ground kind snow above about 262 m), no longer on each ledge by itself.
+Not taken: more noise, and rock models set on the slopes.
+
 **2026-12-26, a country favours its own craft.** Every spot of the map belongs to a country: its home land, or in the wild the nearest one (`Land::country_of`, grown once when the map is read, the same way the ground's colours are). Each country makes a few machines 10% faster (`favours` in `content/source/regions.json`), and a windmill gives 25% more force from 200 m up (`high`). Both reach the factory as `Aid`, as the guild clocks do, so saves and messages stay as they are. Only what works by itself can be favoured, no storage and no engine but wheels and sails. Small on purpose: a reason to build a second site out there, not a must for whoever starts elsewhere.
 
 **2026-12-26, a marsh holds feet.** On marsh ground walking goes at 75%, running at 65% and horses, carts and wagons at half (`Ground::soft`, the same code on server and client). Boards, floors and roads carry, hopping does not help, and water slows by whichever is more. Inside the ring where a team begins the ground is drained, because one of the five starts lies in the marsh and would be slower from its first minute. The HUD says why once, on the first steps. Left out of the first plan: that machines need a floor there, a rule that would only annoy.
@@ -271,9 +280,30 @@ trait a little better than a bought one, and counts towards its limit; it takes 
 after three hours. Only sheep that are led are walked step by step. One that is left where no way leads home is back
 there after five minutes. They keep to the same places by day and night.
 
+**2026-12-27, stone of the mountains.** Seen in the game, the rock looked like rows of scales, and the far range like masonry: its broken faces lay flat and were round. They now stand higher than wide and are nearly plane, in three sizes, and the same relief covers 103 m from afar and is bent in long waves so that it doesn't repeat before the eye. The bend must stay gentle (bend times 2 pi times 103 m over the length of its wave below about a third), or the stone looks like marble. The rock of the Iron Hills is a rusty grey instead of brown earth. The shape of the mountains is unchanged, so the map is the same.
 **2026-12-27, the world's hour.** The one team that is furthest with the great clock may turn it, standing at its
 house: an early night, or a storm of ten minutes. It comes over everybody, itself included. A bell rings for all two
 minutes before, so nobody is caught unawares, and the clock rests for two days of the game after it, whoever leads
 then. At night the sun runs there in forty seconds and the days go on from it, so nothing jumps. Between equals nobody
 leads, and a team alone in its world does after its first stage. Everything that asks for night, rain or wind (strays,
 falling trees and rocks, fire, geese) goes by the turned sky. Expeditions have their own.
+
+
+
+**2026-12-27, what stone is made of shows from close by.** Stones, gravel, earth and rock had nothing finer than about 5 mm: their
+pictures were blurred last, to be calm, and a player who stood before a stone saw a blur. Now they carry a sandy grain, pits, chips
+and a few hairlines (`stonework` and `CLOSE` in `surfaces.py`), at the same mean colours and the same large faces, so nothing changes from afar.
+It costs nothing per frame; the four pictures are about 7 MB larger together.
+**2026-12-27, the shade of the woods.** Pictures of the cost measurement showed the woods almost black: they are taken 40 frames after the camera jumps, long before the eyes are used to the shade (`under_leaves`). `FFLand` now says when the eyes are suddenly elsewhere, and `FFSky` then takes the new brightness at once, for players who begin or travel too. Needles are a warmer green, which the blue light of the shade had turned to teal.
+
+**2026-12-28, light under the trees.** What a player sees in the woods was still nearly black, a median of 11 of 255 against 30 to 45 in shade in the open. Lumen follows light through rough closed shapes, and a crown of single leaves is a solid lump there: it keeps the sky's light out and gives nothing back. What moves in the wind (trees, bushes, plants) is now left out of those shapes; it still throws the sun's shadow and darkens what is close behind it in the picture. Trunks go with their crowns, being one shape. The eyes then need less help, so `under_leaves` is 0.8, and sunny spots don't burn out.
+
+**2026-12-28, night, rain and shade.** Pictures from a real machine showed three faults. By night the sky's light was multiplied by 1.0 where the day had 2.8, on top of a sky that is dark already: it is now about as much as by day, and clouds take a third of the moon's light instead of more than half. In rain the sky was as dark and blue as at dusk with hard sunlight below it, because Unreal's air takes its light from the sun, which `overcast` makes weak: the sky picture now has a closed lid (`Shut`) as bright as the haze, and the sun is weaker still (1.6 instead of 4.5). By day roofs and walls in the shade were nearly black even under open sky, so the sky's light is 4.2 instead of 2.8.
+
+**2026-12-28, room to build in a meadow.** The trodden ground of 12-26 reached only 1.6 m and was half gone after 0.8 m, so buildings
+still stood in tall grass, and the outline of the next one drowned in it. Now the earth is as good as bare for the first 1 to 1.5 m
+around a building and ends after 2 to 4.5 m, farther for larger ones, so that what stands close together shares one yard; belts keep
+a narrow strip. While something to build is in the hand, the grass lies flat under it and 70 cm around (`Site` in `breeze.py`, moved on the
+graphics chip, no plant is put up anew). Taken down again, the meadow comes back as it was. Old plants now stay until the new ones
+stand, so nothing blinks, and the picture of the ground is painted for at most 0.6 ms a frame, however large the factory. Not
+taken: clearing a fixed square per building, which draws straight edges into the land.

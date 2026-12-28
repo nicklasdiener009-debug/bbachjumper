@@ -192,6 +192,15 @@ storage, stage 1, 300 wide, 300 high, 300 deep.
 | belt_out_1 | belt | out | 0, 100, 150 | north |
 
 
+## Trencher Table (`trencher_table`)
+
+storage, stage 1, 200 wide, 200 high, 200 deep.
+
+| Port | Kind | Flow | Position x, y, z | Faces |
+|---|---|---|---|---|
+| belt_in_1 | belt | in | 0, 100, -100 | south |
+
+
 ## Storehouse (`storehouse`)
 
 storage, stage 1, 600 wide, 600 high, 1000 deep.
@@ -554,4 +563,14 @@ storage, stage 2, 1100 wide, 600 high, 1700 deep.
 |---|---|---|---|---|
 | belt_in_1 | belt | in | 0, 100, -850 | south |
 | belt_out_1 | belt | out | 0, 100, 850 | north |
+
+
+## Blending Vat (`blending_vat`)
+
+storage, stage 2, 700 wide, 900 high, 700 deep.
+
+| Port | Kind | Flow | Position x, y, z | Faces |
+|---|---|---|---|---|
+| belt_in_1 | belt | in | -200, 100, -350 | south |
+| belt_in_2 | belt | in | 200, 100, -350 | south |
 

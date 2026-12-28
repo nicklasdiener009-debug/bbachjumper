@@ -12,6 +12,14 @@ public class FFLink : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new[] { "RHI" });
 
+		// Friends through Steam. Its library comes with the engine; nothing of it is in the repository.
+		bool bSteam = Target.Platform == UnrealTargetPlatform.Win64 || Target.Platform == UnrealTargetPlatform.Mac;
+		if (bSteam)
+		{
+			AddEngineThirdPartyPrivateStaticDependencies(Target, "Steamworks");
+		}
+		PrivateDefinitions.Add("FF_STEAM=" + (bSteam ? "1" : "0"));
+
 		// FF_CORE names another checkout of this repository to take the library from.
 		string Core = System.Environment.GetEnvironmentVariable("FF_CORE") ?? Path.Combine(ModuleDirectory, "../../..");
 		string Header = Path.GetFullPath(Path.Combine(Core, "crates/client-core/include"));

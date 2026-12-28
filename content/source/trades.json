@@ -1,5 +1,5 @@
 {
- "note": "Trades (choose two, at home) and meals and drinks (one of each at a time), docs/decisions/depth.md. Percent of the same thing without; every entry gives and takes. bag: bag places. walk, ride: speed outside a fight. breath: how fast breath comes back. knock: how far blows push. heal: how fast own wounds close. tend: how fast wounds of team mates resting close by close. hand: speed of making by hand. wall: what own walls bear while one stands by.",
+ "note": "food, water: what a meal or drink gives back of the 100 of each. Trades (choose two, at home) and meals and drinks (one of each at a time), docs/decisions/depth.md. Percent of the same thing without; every entry gives and takes. bag: bag places. walk, ride: speed outside a fight. breath: how fast breath comes back. knock: how far blows push. heal: how fast own wounds close. tend: how fast wounds of team mates resting close by close. hand: speed of making by hand. wall: what own walls bear while one stands by.",
  "fare_minutes": 30,
  "trades": [
   {"id": "porter", "name": "Porter", "description": "Carries half as much again, and is slower to catch their breath.", "bag_pct": 150, "breath_pct": 85},
@@ -12,19 +12,19 @@
   {"id": "warden", "name": "Warden", "description": "Hard to push around, and walks a little slower.", "knock_pct": 60, "walk_pct": 92}
  ],
  "fare": [
-  {"id": "wild_mushroom", "heal_pct": 115, "walk_pct": 97},
-  {"id": "blackberries", "breath_pct": 110, "heal_pct": 90},
-  {"id": "hazelnuts", "walk_pct": 104, "knock_pct": 105},
-  {"id": "bird_eggs", "hand_pct": 110, "breath_pct": 95},
-  {"id": "barley_bread", "breath_pct": 120, "heal_pct": 75},
-  {"id": "barley_pottage", "heal_pct": 150, "walk_pct": 95},
-  {"id": "smoked_meat", "heal_pct": 125, "knock_pct": 80, "walk_pct": 97},
-  {"id": "small_beer", "drink": true, "walk_pct": 108, "knock_pct": 120},
-  {"id": "strong_ale", "drink": true, "knock_pct": 75, "breath_pct": 90},
-  {"id": "trail_tea", "drink": true, "walk_pct": 110, "heal_pct": 80},
-  {"id": "whey_cup", "drink": true, "hand_pct": 140, "walk_pct": 92},
-  {"id": "marsh_pie", "breath_pct": 135, "ride_pct": 115, "hand_pct": 80},
-  {"id": "field_bowl", "tend_pct": 225, "heal_pct": 140, "breath_pct": 85},
-  {"id": "game_pasties", "walk_pct": 110, "knock_pct": 70, "heal_pct": 80}
+  {"id": "wild_mushroom", "food": 8, "heal_pct": 115, "walk_pct": 97},
+  {"id": "blackberries", "food": 6, "water": 4, "breath_pct": 110, "heal_pct": 90},
+  {"id": "hazelnuts", "food": 9, "walk_pct": 104, "knock_pct": 105},
+  {"id": "bird_eggs", "food": 14, "hand_pct": 110, "breath_pct": 95},
+  {"id": "barley_bread", "food": 35, "breath_pct": 120, "heal_pct": 75},
+  {"id": "barley_pottage", "food": 45, "water": 10, "heal_pct": 150, "walk_pct": 95},
+  {"id": "smoked_meat", "food": 40, "heal_pct": 125, "knock_pct": 80, "walk_pct": 97},
+  {"id": "small_beer", "food": 5, "water": 35, "drink": true, "walk_pct": 108, "knock_pct": 120},
+  {"id": "strong_ale", "food": 8, "water": 25, "drink": true, "knock_pct": 75, "breath_pct": 90},
+  {"id": "trail_tea", "water": 45, "drink": true, "walk_pct": 110, "heal_pct": 80},
+  {"id": "whey_cup", "food": 10, "water": 40, "drink": true, "hand_pct": 140, "walk_pct": 92},
+  {"id": "marsh_pie", "food": 55, "breath_pct": 135, "ride_pct": 115, "hand_pct": 80},
+  {"id": "field_bowl", "food": 50, "water": 20, "tend_pct": 225, "heal_pct": 140, "breath_pct": 85},
+  {"id": "game_pasties", "food": 55, "walk_pct": 110, "knock_pct": 70, "heal_pct": 80}
  ]
 }

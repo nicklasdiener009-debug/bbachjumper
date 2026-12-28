@@ -31,6 +31,11 @@ SCENES = {
              "near": [[-520, -60, 170], [0, -250, 160], 75]},
     "autumn": {"sun": [12, 330], "light": [13.0, 8.6, 5.0], "sky": [2.6, 2.8, 3.6], "wind": [30, 120], "leaves": 0.9, "turned": 1.0,
                "near": [[-520, 60, 170], [300, -60, 190], 70]},
+    # Burst flasks: fire, smoke and tar in front, frost, powder and the decoy behind.
+    "flasks": {"sun": [30, 250], "light": [18.0, 15.0, 11.5], "sky": [4.0, 4.6, 5.8], "wind": [40, 30], "born": 100.6,
+               "near": [[-1750, 3000, 750], [250, 3000, 40], 62]},
+    "flasks-night": {"sun": [35, 200], "light": [0.22, 0.27, 0.38], "sky": [0.10, 0.13, 0.20], "wind": [40, 30], "born": 100.6,
+                     "near": [[-1750, 3000, 750], [250, 3000, 40], 62]},
     "water": {"sun": [30, 250], "light": [18.0, 15.0, 11.5], "sky": [4.0, 4.6, 5.8], "wind": [30, 20], "rings": True,
               "near": [[-420, -4180, 210], [260, -4020, 0], 62]},
 }
@@ -43,8 +48,8 @@ def shader():
 
 def page():
     text = (HERE / "preview.html").read_text("utf-8")
-    kinds = {"puffs": looks.PUFFS, "flames": looks.FLAMES, "sparks": looks.SPARKS, "air": looks.AIR, "water": looks.WATER}
-    lives = {name: looks.lives(p["seconds"]) for name, p in looks.PUFFS.items()}
+    kinds = {"puffs": looks.PUFFS, "flames": looks.FLAMES, "sparks": looks.SPARKS, "clouds": looks.CLOUDS, "blazes": looks.BLAZES, "air": looks.AIR, "water": looks.WATER}
+    lives = {name: looks.lives(p["seconds"]) for name, p in {**looks.PUFFS, **looks.CLOUDS}.items()}
     return text.replace("/*CODE*/", json.dumps(shader())).replace("/*LOOKS*/", json.dumps({**kinds, "lives": lives})) \
         .replace("/*SCENES*/", json.dumps(SCENES))
 

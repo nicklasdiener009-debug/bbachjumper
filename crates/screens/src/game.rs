@@ -522,6 +522,9 @@ pub struct Game {
     pub body: Vec<BodyPart>,
     /// Of 100; who loses all of it falls. None: not known.
     pub life: Option<f64>,
+    /// Of 100. None: not known.
+    pub food: Option<f64>,
+    pub water: Option<f64>,
     pub treating: Option<Treating>,
     /// How the player chose to look: skin, without the cap, clothes dye.
     pub look: [u8; 8],
@@ -537,6 +540,8 @@ pub struct Game {
     /// What the player has eaten or drunk, with the minutes it still lasts.
     pub fed: Vec<(String, u32)>,
     pub treatments: Vec<Treatment>,
+    /// The tool that waits in the hand.
+    pub tool: Option<String>,
     /// What the player fights with and wears: as `ff_api::GearCode` has it.
     pub gear: [u32; 5],
     /// What there is of every good that gear is put on from.
@@ -551,6 +556,10 @@ pub struct Game {
     pub village_waits: bool,
     pub contract: Contract,
     pub deals: Vec<Deal>,
+    /// The page of the whole factory, as the client answers it.
+    pub overview: serde_json::Value,
+    /// The windows of levers, watchers and signal gates, by their entity.
+    pub signals: BTreeMap<u64, serde_json::Value>,
     pub clocks: Vec<ClockState>,
     pub old_machine: Option<crate::map::OldMachine>,
     /// None before the first raid hour.

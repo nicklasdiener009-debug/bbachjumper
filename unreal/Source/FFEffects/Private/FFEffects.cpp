@@ -1,6 +1,7 @@
 #include "FFEffects.h"
 
 #include "Components/DirectionalLightComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
@@ -8,6 +9,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "FFLinkSubsystem.h"
+#include "FFPlace.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -34,6 +36,20 @@ constexpr float Breeze = 40.f;
 constexpr float Storm = 460.f;
 /** Less than this can't be seen, so it isn't drawn. */
 constexpr float Little = 0.01f;
+/** The clouds of flasks: the mesh, the look it is for (CloudSeen's), and how far in cm it reaches unscaled (looks.py). */
+struct FCloudMesh
+{
+	const TCHAR* Name;
+	uint32 Look;
+	float Mouth;
+};
+const FCloudMesh CloudMeshes[] = {{TEXT("cloud_smoke"), 0, 260.f}, {TEXT("cloud_tar"), 1, 270.f}, {TEXT("cloud_fire"), 2, 250.f},
+	{TEXT("cloud_reek"), 2, 220.f}, {TEXT("cloud_blast"), 3, 210.f}, {TEXT("cloud_frost"), 4, 270.f}, {TEXT("cloud_chime"), 5, 220.f}};
+/** FfSpell::spell of a flask's mark, and the looks there are; a higher number is a flask that still lies. */
+constexpr uint32 FlaskMark = 3;
+constexpr uint32 Looks = 6;
+/** Seconds that a cloud takes to thin away, as cloud.hlsl has it. */
+constexpr float Thins = 1.5f;
 }
 
 AFFEffects::AFFEffects()
@@ -62,6 +78,87 @@ void AFFEffects::BeginPlay()
 	Heights->UpdateResource();
 	Rain = Falling(TEXT("rain"));
 	Leaves = Falling(TEXT("leaves"));
+	for (const FCloudMesh& Each : CloudMeshes)
+	{
+		UInstancedStaticMeshComponent* Made = NewObject<UInstancedStaticMeshComponent>(this);
+		// The actor goes with the eye; a cloud stays where it burst.
+		Made->SetUsingAbsoluteLocation(true);
+		Made->SetMobility(EComponentMobility::Movable);
+		Made->bAffectDistanceFieldLighting = false;
+		Made->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Made/Effects/%s.%s"), Each.Name, Each.Name), nullptr, LOAD_NoWarn));
+		Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Made->SetGenerateOverlapEvents(false);
+		Made->SetCanEverAffectNavigation(false);
+		Made->SetCastShadow(false);
+		Made->SetNumCustomDataFloats(4);
+		Made->SetupAttachment(RootComponent);
+		Made->RegisterComponent();
+		Puffs.Add(Made);
+	}
+}
+
+void AFFEffects::ShowClouds(const FfFrame& Frame, float Time)
+{
+	bool bChanged = false;
+	TBitArray<> Told(false, Clouds.Num());
+	const size_t Count = Frame.state == FF_PLAYING ? Frame.fights->spell_count : 0;
+	for (size_t I = 0; I < Count; ++I)
+	{
+		const FfSpell& Is = Frame.fights->spells[I];
+		if (Is.spell != FlaskMark || Is.by >= Looks)
+		{
+			continue;
+		}
+		const FVector At = FFPlace::Vector(Is.at);
+		const int32 Known = Clouds.IndexOfByPredicate(
+			[&](const FCloud& Each) { return Each.Ended < 0.f && Each.Look == Is.by && FVector::DistSquared(Each.At, At) < 100.0; });
+		if (Known == INDEX_NONE)
+		{
+			Clouds.Add({At, Is.radius * 100.f, Is.by, Time, -1.f});
+			Told.Add(true);
+			bChanged = true;
+		}
+		else
+		{
+			Told[Known] = true;
+		}
+	}
+	for (int32 I = Clouds.Num() - 1; I >= 0; --I)
+	{
+		FCloud& Each = Clouds[I];
+		if (Each.Ended < 0.f && !Told[I])
+		{
+			Each.Ended = Time;
+			bChanged = true;
+		}
+		else if (Each.Ended >= 0.f && FMath::Fmod(Time - Each.Ended + float(Period), float(Period)) > Thins)
+		{
+			Clouds.RemoveAt(I);
+			bChanged = true;
+		}
+	}
+	if (!bChanged)
+	{
+		return;
+	}
+	for (int32 Kind = 0; Kind < Puffs.Num(); ++Kind)
+	{
+		UInstancedStaticMeshComponent* Mesh = Puffs[Kind];
+		Mesh->ClearInstances();
+		for (const FCloud& Each : Clouds)
+		{
+			if (Each.Look != CloudMeshes[Kind].Look || !Mesh->GetStaticMesh())
+			{
+				continue;
+			}
+			const FTransform Where(FQuat::Identity, Each.At, FVector(Each.Wide / CloudMeshes[Kind].Mouth));
+			const int32 Copy = Mesh->AddInstance(Where, true);
+			// Its own number comes from where it is, so every player sees the same cloud.
+			const float Own = FMath::Frac(float(Each.At.X * 0.0013 + Each.At.Y * 0.0021));
+			const float Numbers[] = {Own, 0.f, Each.Born, Each.Ended};
+			Mesh->SetCustomData(Copy, MakeArrayView(Numbers), true);
+		}
+	}
 }
 
 UStaticMeshComponent* AFFEffects::Falling(const TCHAR* Name)
@@ -73,6 +170,7 @@ UStaticMeshComponent* AFFEffects::Falling(const TCHAR* Name)
 	}
 	UStaticMeshComponent* Made = NewObject<UStaticMeshComponent>(this);
 	Made->SetMobility(EComponentMobility::Movable);
+	Made->bAffectDistanceFieldLighting = false;
 	Made->SetStaticMesh(Mesh);
 	Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Made->SetGenerateOverlapEvents(false);
@@ -132,7 +230,9 @@ void AFFEffects::Tick(float DeltaTime)
 	const float To = FMath::DegreesToRadians(Weather->wind_to);
 	const float Fast = Breeze + Storm * Weather->wind;
 	Tell(TEXT("Wind"), FVector(FMath::Cos(To) * Fast, FMath::Sin(To) * Fast, 0.0));
-	Tell(TEXT("Now"), float(FMath::Fmod((double(Frame->tick) + Frame->tick_part) / TicksPerSecond, Period)));
+	const float Time = float(FMath::Fmod((double(Frame->tick) + Frame->tick_part) / TicksPerSecond, Period));
+	Tell(TEXT("Now"), Time);
+	ShowClouds(*Frame, Time);
 	Tell(TEXT("Wet"), Weather->wet);
 
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();

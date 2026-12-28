@@ -37,7 +37,14 @@ SPARRING = (-24, 30)
 N = SIZE // CELL
 LAKE = 12.0
 GROUND = {name: i for i, name in enumerate(pack.GROUNDS)}
-PROP = {name: i for i, (name, _, _) in enumerate(pack.PROPS)}
+PROP = {name: i for i, name in enumerate([p[0] for p in pack.PROPS] + pack.BUSHES)}
+# Bushes to pick, for each kind: how many of 1000 squares of 4 m have one where it likes everything; how well it likes
+# woods, open land, heath and marsh; how well each region; its drifts, so many metres wide, and which share of the land they take; its size.
+BUSHES = {
+    "hazel": (640, (1, .40, .35, .15), {"iron_hills": .8, "stonevale": 1, "dyers_meadow": 1, "tar_marsh": .4}, 26, .34, (70, 136)),
+    "bramble": (660, (.9, .40, .75, .30), {"iron_hills": .9, "stonevale": 1, "dyers_meadow": .9, "tar_marsh": .7}, 15, .36, (80, 161)),
+    "shrub": (330, (.7, .8, .8, .35), {"iron_hills": .7, "stonevale": 1, "dyers_meadow": 1, "tar_marsh": .6}, 17, .40, (85, 161)),
+}
 # Share of the land under trees, and how many of them stand on a wooded square.
 LOOK = {
     "iron_hills": {"trees": .24, "pine": .8, "ground": "grass", "patch": "red_rock", "patches": .30},
@@ -528,6 +535,16 @@ def build(plan_dir):
     at = (np.arange(N) * CELL) / COARSE - .5
     h = resample(coarse, at, at)
 
+    # The building land at the edge lay up to 170 m above all about it and stood there like tables. Now the mountains
+    # are high and it lies among them.
+    outer = np.zeros((N, N), np.float32)
+    for s in plan["sites"]:
+        if s["id"].startswith("border_"):
+            outer = np.maximum(outer, 1 - smooth(s["pad_m"] * 1.1, s["pad_m"] * 1.1 + 380, pack.hypot(x - s["x"], z - s["z"])))
+    # Not at the first yard: its brook has a fixed height and must not end up above the land.
+    outer *= smooth(110, 300, pack.hypot(x - shaped["yard"]["x"], z - shaped["yard"]["z"]))
+    h = np.where(h > 100, h - (h - 100) * .6 * outer, h)
+
     # Where something will be built the ground stays gentle.
     calm = np.zeros((N, N), np.float32)
     for s in plan["sites"]:
@@ -545,6 +562,8 @@ def build(plan_dir):
     still = nearest(keep, np.zeros(len(keep)), 60)[0] - 24
     for s in plan["sites"]:
         still = np.minimum(still, pack.hypot(x - s["x"], z - s["z"]) - s["pad_m"] * 1.02)
+    # So does the first yard with its iron and its brook.
+    still = np.minimum(still, pack.hypot(x - shaped["yard"]["x"], z - shaped["yard"]["z"]) - 95)
     shelf = np.full((N, N), FAR, np.float32)
     for p, wide in ([(p, caves.REACH if p.get("kind") == "cave" else mountains.SHELF["place"]) for p in plan["places"] + plan["raid_camps"]]
                     + [(v, mountains.SHELF["vein"]) for v in plan["veins"]]):
@@ -685,10 +704,12 @@ def build(plan_dir):
         pines = np.where(here, look["pine"], pines)
     pines = np.maximum(pines, smooth(110, 220, h))
     steep = slope + .08 * fine
-    ground[(h > 290 + 25 * fine) & (steep < .8)] = GROUND["snow"]
     ground[steep > .62] = GROUND["rock"]
     ground[(looks == 1 + regions.index("iron_hills")) & (steep > .5)] = GROUND["red_rock"]
     ground[(looks == 1 + regions.index("stonevale")) & (steep > .45)] = GROUND["pale_rock"]
+    # Snow lies in closed fields by the lie of the whole slope, not on each ledge by itself.
+    gz, gx = np.gradient(pack.gaussian_filter(h, 5), CELL)
+    ground[(h > 262 + 14 * patch + 5 * fine) & (pack.hypot(gx, gz) + .06 * fine < 1.42) & (steep < 2.2)] = GROUND["snow"]
     shore = (np.isfinite(level) & (h < np.nan_to_num(level) + .9 + .3 * fine)) | (r > 3000) & (h < 2.5 + fine)
     shore &= brook_d > 15
     ground[shore & (steep < .7)] = GROUND["sand"]
@@ -839,6 +860,35 @@ def build(plan_dir):
                                   cKDTree(np.concatenate(lines)), standing)
     props = props[~closes_the_way(h, water, props, start, [(p["x"], p["z"]) for p in goals])]
 
+    # Bushes to pick stop nobody, so they come last and with their own numbers: at most one in each square of 4 m, in
+    # drifts, and right behind the edge of a team's building land more of them, for its first hour.
+    own = np.random.default_rng(plan["seed"] + 2400)
+    m = SIZE // 4
+    bz, bx = np.meshgrid(np.arange(m), np.arange(m), indexing="ij")
+    bz, bx = (((v + own.uniform(.05, .95, (m, m))) * 4 / CELL).ravel() for v in (bz, bx))
+    iz, ix = np.minimum(bz.astype(int), N - 1), np.minimum(bx.astype(int), N - 1)
+    luck, bushes = own.random(m * m), []
+    likes = np.select([ground == GROUND["marsh"], trees >= .3, ground == GROUND["heath"]], [3, 0, 2], 1)
+    soft = np.isin(ground, [GROUND[k] for k in ("grass", "forest", "heath", "marsh", "flowers")]) & (slope < .9)
+    before = np.zeros((N, N))
+    for kind_, (many, liked, regions_, wide, share, _) in BUSHES.items():
+        drift = noise(wide)
+        low = np.quantile(drift[::16, ::16], 1 - share)
+        thick = smooth(low - .1, low + .5, drift) + .5 * rim * smooth(low - .9, low + .2, drift)
+        well = np.array([1.0] + [regions_.get(region, 1.1) for region in regions])[looks]
+        here = np.where(soft & free & ~room, many / 1000 * np.array(liked)[likes] * well * np.minimum(thick, 1), 0) * (1 - smooth(200, 270, h))
+        mine = (luck >= before[iz, ix]) & (luck < (before + here)[iz, ix])
+        before += here
+        bushes.append(np.stack([np.full(mine.sum(), PROP[kind_]), np.round(bx[mine] * CELL * 100), np.round(bz[mine] * CELL * 100)], 1))
+    bushes = np.concatenate(bushes).astype(np.int64)
+    sizes = np.array([BUSHES[name][5] for name in pack.BUSHES])[bushes[:, 0] - len(pack.PROPS)]
+    bushes = np.column_stack([bushes, own.integers(0, 256, len(bushes)), own.integers(sizes[:, 0], sizes[:, 1])])
+    place = bushes[:, 1:3] / 100 - SIZE / 2
+    clear_of = [(props[:, 1:3] / 100 - SIZE / 2, 1.5), (mid, 2.8), (stood, 3.5), (np.array([at_[::2] for *_, at_ in spots]) / 1000, 2.0)]
+    bushes = bushes[np.all([cKDTree(there).query(place)[0] > far_ for there, far_ in clear_of], 0)
+                    & (outside([v - w for v, w in zip(yard["level"], (0, 1, 0, -1))], *in_yard(shaped, *place.T)) > 0)]
+    props = np.concatenate([props, bushes])
+
     site_no = {s["id"]: i for i, s in enumerate(plan["sites"])}
     kinds = list(dict.fromkeys(s["kind"] for s in plan["sites"]))
     resources = sorted({v["resource"] for v in plan["veins"]})
@@ -889,7 +939,7 @@ def main():
     args.out.with_suffix(".ffmodels").write_text(yard_blocks.as_models(models), "utf-8")
     props = parts[5]
     print(json.dumps({"bytes": len(data), "sha256": pack.sha256(data), "lowest_cm": int(parts[1].min()), "highest_cm": int(parts[1].max()),
-                      "props": {name: int((props[:, 0] == i).sum()) for i, (name, _, _) in enumerate(pack.PROPS)}}))
+                      "props": {name: int((props[:, 0] == i).sum()) for name, i in PROP.items()}}))
 
 
 if __name__ == "__main__":

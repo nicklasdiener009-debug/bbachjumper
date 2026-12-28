@@ -2,6 +2,7 @@
 //! it does. A change holds at once; the core refuses it while a sword is drawn nearby.
 
 use super::forge::{extras, plies_name, tint, Bench, Making, Suit};
+use super::parts::Fitting;
 use super::smith::{Looks, Pace, Smithing, Step};
 use crate::kit::*;
 use crate::look::*;
@@ -12,7 +13,7 @@ use serde_json::{json, Value};
 /// The four places in the order of the core, with their names in `text/gear.json`.
 pub(super) const PLACES: [&str; 4] = ["weapon", "head", "body", "limbs"];
 /// As `ff-combat` counts them: the name here, and the one in the balance data.
-pub(super) const WEAPONS: [(&str, &str); 10] = [
+pub(super) const WEAPONS: [(&str, &str); 11] = [
     ("longsword", "weapon"),
     ("axe", "axe"),
     ("mace", "mace"),
@@ -23,6 +24,7 @@ pub(super) const WEAPONS: [(&str, &str); 10] = [
     ("gale", "gale"),
     ("frost", "frost"),
     ("ember", "ember"),
+    ("crossbow", "crossbow"),
 ];
 pub(super) const MAKES: [&str; 4] = ["work", "padded", "riveted", "plate"];
 /// What there is without making it.
@@ -44,6 +46,8 @@ pub struct Gear {
     pub(super) goods: Value,
     /// What is being put together, while the workshop is open.
     making: Option<Making>,
+    /// Components being chosen for what was put together there.
+    fitting: Option<Fitting>,
     /// The piece in the fire or under the hammer.
     smith: Option<(Smithing, Looks)>,
     /// What the core has said that pieces of these parts are like, and those that it shall be asked about.
@@ -95,6 +99,9 @@ impl Gear {
         self.numbers = answer["numbers"].take();
         let answer = door.ask(&json!({"ask": "character"}));
         self.look = std::array::from_fn(|i| answer["look"][i].as_u64().unwrap_or(0) as u8);
+        if let Some(fitting) = &mut self.fitting {
+            fitting.refresh(door);
+        }
     }
 
     /// What the core told of the goods that a choice takes. None: it is free.
@@ -128,7 +135,7 @@ impl Gear {
 
     /// "Oak Hatchet", or only "Axe" for a plain one.
     pub(super) fn name_of(&self, kit: &Kit, way: Way) -> String {
-        let weapon = WEAPONS[way.weapon as usize % 10].0;
+        let weapon = WEAPONS[way.weapon as usize % 11].0;
         let Some(parts) = way.parts else { return kit.say(&format!("gear.{weapon}")) };
         let weapon = match self.kind(way.weapon, parts).0 {
             0 => kit.say(&format!("gear.light.{weapon}")),
@@ -213,7 +220,7 @@ impl Gear {
     }
 
     fn short(kit: &Kit, place: usize, choice: u64) -> String {
-        let name = if place == 0 { WEAPONS[choice as usize % 10].0 } else { MAKES[choice as usize % 4] };
+        let name = if place == 0 { WEAPONS[choice as usize % 11].0 } else { MAKES[choice as usize % 4] };
         kit.say(&format!("gear.{name}"))
     }
 
@@ -228,15 +235,37 @@ impl Gear {
     pub(super) fn picture(&self, place: usize, choice: u64) -> String {
         match self.of(place, choice).filter(|_| place != 0 || self.made(place, choice).is_some()) {
             Some(of) => format!("item.{}", text_of(&of["item"])),
-            None if place == 0 => format!("arms.{}", WEAPONS[choice as usize % 10].0),
+            None if place == 0 => format!("arms.{}", WEAPONS[choice as usize % 11].0),
             None => FREE[place].to_owned(),
         }
+    }
+
+    /// The goods of what is being put together, if components can be fitted to them.
+    pub(super) fn goods_of(&self, making: Making) -> Option<String> {
+        let (place, choice) = match making {
+            Making::Weapon(way) => (0, way.weapon),
+            Making::Armour(suit) => (suit.place, suit.make),
+        };
+        let item = text_of(&self.of(place, choice)?["item"]);
+        (!item.is_empty()).then(|| item.to_owned())
+    }
+
+    fn fit(&self, kit: &Kit, making: Making) -> Option<Fitting> {
+        let item = self.goods_of(making)?;
+        let base = match making {
+            Making::Weapon(way) => way.parts.unwrap_or_default(),
+            Making::Armour(suit) => suit.plies,
+        };
+        let looks = self.looks(kit, making);
+        let sewn = matches!(making, Making::Armour(suit) if suit.make == 1);
+        Some(Fitting::new(item, base, sewn, looks.name, looks.picture, looks.tint))
     }
 
     pub fn show(&mut self, ui: &mut Ui, kit: &Kit) -> Next {
         match self.paint(ui, kit) {
             // something was looked at that the core has to be asked about
             Next::Stay if !self.missing.borrow().is_empty() => Next::Ask,
+            Next::Stay if self.fitting.as_ref().is_some_and(Fitting::changed) => Next::Ask,
             next => next,
         }
     }
@@ -262,6 +291,22 @@ impl Gear {
             }
             return next;
         }
+        if let Some(fitting) = &mut self.fitting {
+            kit.write_in(
+                &p,
+                foot.min + vec2(0.0, 8.0),
+                whole,
+                &kit.say("gear.parts.about"),
+                SMALL,
+                SOFT,
+                Weight::Regular,
+            );
+            let (next, back) = fitting.show(ui, kit, room, &self.numbers);
+            if back {
+                self.fitting = None;
+            }
+            return if back { Next::Stay } else { next };
+        }
         if let Some(making) = self.making {
             let detail = cut_right(&mut room, whole * 0.275);
             room.max.x -= 14.0;
@@ -280,6 +325,7 @@ impl Gear {
             match self.bench(ui, kit, detail, making) {
                 Some(Bench::Back) => self.making = None,
                 Some(Bench::Make(smithing)) => self.smith = Some((smithing, self.looks(kit, making))),
+                Some(Bench::Fit) => self.fitting = self.fit(kit, making),
                 None => {}
             }
             return next;
@@ -360,7 +406,7 @@ impl Gear {
                 Rect::from_center_size(pos2(on.center().x, inner.top() + 20.0 + size / 2.0), Vec2::splat(size));
             let plain = i == 0 && !self.fine;
             let key = if plain {
-                format!("arms.{}", WEAPONS[self.worn[0] as usize % 10].0)
+                format!("arms.{}", WEAPONS[self.worn[0] as usize % 11].0)
             } else {
                 self.picture(i, self.worn[i])
             };
@@ -539,12 +585,12 @@ impl Gear {
 
     pub(super) fn picture_of(&self, way: Way) -> String {
         let made = way.parts.and_then(|_| self.of(0, way.weapon)).map(|of| format!("item.{}", text_of(&of["item"])));
-        made.unwrap_or_else(|| format!("arms.{}", WEAPONS[way.weapon as usize % 10].0))
+        made.unwrap_or_else(|| format!("arms.{}", WEAPONS[way.weapon as usize % 11].0))
     }
 
     /// A weapon and what it does, beside what is in the hand.
     pub(super) fn describe(&self, ui: &Ui, kit: &Kit, room: Rect, way: Way, holds: Option<String>) {
-        let kind = WEAPONS[way.weapon as usize % 10].0;
+        let kind = WEAPONS[way.weapon as usize % 11].0;
         let picture = (self.picture_of(way), tint(way));
         let words = kit.say(&format!("gear.how.{kind}"));
         let of = way.parts.map(|parts| extras(kit, parts));

@@ -85,7 +85,10 @@ namespace
 			: Kind == TEXT("copy") ? FF_COPIER : FF_NOTHING;
 	}
 
-	/// Only what is built can go on a number.
+	/// What the menus call a tool or a weapon on a number. Older versions leave such a number empty.
+	const TCHAR* const Goods = TEXT("item");
+
+	/// What is built. The hands hold it; goods are held by the server's word, which the menus ask for.
 	bool IsPlaced(const FString& Kind)
 	{
 		return Kind == TEXT("machine") || Kind == TEXT("structure") || Kind == TEXT("line") || Kind == TEXT("junction");
@@ -412,8 +415,13 @@ void AFFHands::ReadBar(UFFLinkSubsystem& Game)
 		FString Text, Kind, Id;
 		// The file can hold anything, and a thing can be gone in this version.
 		if (!GConfig->GetString(KeptBar, *FString::Printf(TEXT("Slot%d"), I), Text, GGameUserSettingsIni)
-			|| !Text.Split(TEXT(":"), &Kind, &Id) || !IsPlaced(Kind))
+			|| !Text.Split(TEXT(":"), &Kind, &Id) || !(IsPlaced(Kind) || Kind == Goods))
 		{
+			continue;
+		}
+		if (Kind == Goods)
+		{
+			Now.Slots[I] = {Kind, Id};
 			continue;
 		}
 		const uint32 List = ListOf(Kind);
@@ -450,6 +458,16 @@ void AFFHands::Pick(UFFLinkSubsystem& Game, const FString& Kind, const FString& 
 		{
 			OnShown.Broadcast(Now);
 		}
+	}
+}
+
+void AFFHands::Lay(int32 Slot, const FString& Kind, const FString& Id)
+{
+	// Before the first frame the bar is not read yet.
+	if (KindsOf && Now.Slots.IsValidIndex(Slot))
+	{
+		PutOnBar(Slot, {Kind, Id});
+		OnShown.Broadcast(Now);
 	}
 }
 
@@ -564,8 +582,13 @@ void AFFHands::Follow(UFFLinkSubsystem& Game, const FVector& Eyes, const FVector
 		Pinning = Fingers.Slot;
 		PinningSince = Clock;
 		HeldBefore = Now.Held;
-		const TPair<FString, FString>& Slot = Now.Slots[Fingers.Slot];
+		const TPair<FString, FString> Slot = Now.Slots[Fingers.Slot];
 		if (!Slot.Key.IsEmpty())
+		{
+			// Goods come into the hand by the menus, and a drawn weapon goes away for what is built.
+			OnUse.Broadcast(TEXT("slot"), uint32(Fingers.Slot));
+		}
+		if (IsPlaced(Slot.Key))
 		{
 			const uint32 List = ListOf(Slot.Key);
 			Game.Library().swap(Game.Client(), List, Game.Library().find(Game.Client(), List, TCHAR_TO_UTF8(*Slot.Value)));
@@ -716,6 +739,24 @@ void AFFHands::CallHorse(UFFLinkSubsystem& Game)
 	FfWish Wish = {};
 	Wish.size = sizeof(Wish);
 	Wish.what = FF_CALL_HORSE;
+	Game.Send(Wish);
+}
+
+void AFFHands::Flask(UFFLinkSubsystem& Game, uint32 How)
+{
+	FfWish Wish = {};
+	Wish.size = sizeof(Wish);
+	Wish.what = FF_FLASK;
+	Wish.on = How;
+	Game.Send(Wish);
+}
+
+void AFFHands::GearKey(UFFLinkSubsystem& Game, uint32 Which)
+{
+	FfWish Wish = {};
+	Wish.size = sizeof(Wish);
+	Wish.what = FF_GEAR_KEY;
+	Wish.on = Which;
 	Game.Send(Wish);
 }
 
@@ -892,6 +933,7 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			: Hands.use_would == FF_USE_TAME ? TEXT("offer 5 bales of fodder  ·  the horse is yours")
 			: Hands.use_would == FF_USE_TURN_HOUR ? TEXT("hold: call an early night over everybody")
 			: Hands.use_would == FF_USE_HOUR_RESTS ? TEXT("the great clock was turned not long ago  ·  it rests")
+			: Hands.use_would == FF_USE_DRINK ? TEXT("drink from the water")
 			: Hands.use_would == FF_USE_LOOT ? TEXT("take what is in the chest")
 			: Hands.use_would == FF_USE_TAKE ? TEXT("take the goods off the belt")
 			: Hands.use_would == FF_USE_KNOCK ? TEXT("knock on the floor  ·  a hollow one has a cellar")
@@ -1169,6 +1211,34 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 		break;
 	default:
 		break;
+	}
+
+	// Grass gives way to it. Not to lines: the box around one would lay down half a meadow.
+	if (UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>())
+	{
+		const auto Fill = [Link](const FfPos& At, const FfPos& Extent, uint32 Turn)
+		{
+			// The place is the middle of its floor.
+			const FVector Side = Half(Extent);
+			Link->Site += FBox(FVector(-Side.X, -Side.Y, 0.0), FVector(Side.X, Side.Y, 2.0 * Side.Z)).TransformBy(FTransform(Quarters(Turn), FFPlace::Vector(At)));
+		};
+		if (Look.ghost == FF_GHOST_BLOCK)
+		{
+			for (const FfPos& Piece : MakeArrayView(Look.points, Look.point_count))
+			{
+				Fill(Piece, Look.extent, Look.turn);
+			}
+		}
+		else if (Look.ghost == FF_GHOST_SECTION)
+		{
+			for (const FfPiece& Piece : MakeArrayView(Look.pieces, Look.piece_count))
+			{
+				if (!Piece.point_count)
+				{
+					Fill(Piece.pos, Piece.extent, Piece.turn);
+				}
+			}
+		}
 	}
 
 	// Kept for the flash: the click that places it comes in a later frame.

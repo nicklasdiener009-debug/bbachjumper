@@ -42,7 +42,7 @@ const HAND_BED: Bed = Bed { room: [2, 3, 2], high: 0.8, ahead: 1.0 };
 const WAGON_BED: Bed = Bed { room: [3, 7, 3], high: 1.05, ahead: 0.0 };
 const BARGE_BED: Bed = Bed { room: [6, 14, 3], high: 0.55, ahead: 0.0 };
 /// Behind the one who rows it.
-const SKIFF_BED: Bed = Bed { room: [2, 2, 2], high: 0.2, ahead: -1.1 };
+const SKIFF_BED: Bed = Bed { room: [2, 2, 2], high: 0.29, ahead: -1.1 };
 /// On the steam wagon, behind the driver.
 const STEAM_BED: Bed = Bed { room: [3, 3, 3], high: 1.0, ahead: -1.0 };
 const APART: f32 = 0.45;

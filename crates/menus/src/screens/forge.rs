@@ -95,6 +95,8 @@ impl Parts {
 /// What was pressed beside the workshop.
 pub(super) enum Bench {
     Back,
+    /// On to the components.
+    Fit,
     Make(Smithing),
 }
 
@@ -252,7 +254,7 @@ impl Gear {
     }
 
     fn head(&self, weapon: u64, n: usize) -> Takes {
-        self.takes(OF_HEADS, n, &format!("forge_{}_head", WEAPONS[weapon as usize % 10].1))
+        self.takes(OF_HEADS, n, &format!("forge_{}_head", WEAPONS[weapon as usize % 11].1))
     }
 
     fn shell(&self, suit: Suit, n: usize) -> Takes {
@@ -269,7 +271,11 @@ impl Gear {
                     self.takes(OF_HAFTS, p.haft, &format!("forge_grip_{}", GRIPS[p.grip])),
                     self.takes(OF_WRAPS, p.wrap, "forge_wrap"),
                     if p.fitting > 0 { self.takes(OF_METALS, p.metal, "forge_fitting") } else { None },
-                    if way.weapon >= STAVES { self.takes(OF_STAVES, 0, "forge_salt") } else { None },
+                    if (STAVES..STAVES + 3).contains(&way.weapon) {
+                        self.takes(OF_STAVES, 0, "forge_salt")
+                    } else {
+                        None
+                    },
                 ]
             }
             Making::Armour(suit) => {
@@ -448,6 +454,12 @@ impl Gear {
         let (left, right) = (foot.with_max_x(foot.left() + foot.width() * 0.36), foot);
         if kit.button_at(ui, left, &kit.say("gear.make.back"), Kind::Plain, true).clicked() {
             pressed = Some(Bench::Back);
+        }
+        if self.goods_of(making).is_some() {
+            let line = cut_bottom(&mut room, 34.0);
+            if kit.button_at(ui, line, &kit.say("gear.parts.fit"), Kind::Plain, true).clicked() {
+                pressed = Some(Bench::Fit);
+            }
         }
         let cost = self.cost(making);
         let short = cost.iter().any(|(_, need, have)| have < need);

@@ -23,6 +23,8 @@ const SPRINT: i64 = per_step(SPRINT_MM_S as i64);
 const CREEP: i64 = per_step(CREEP_MM_S as i64);
 /// 6 m/s up against 15 m/s2 down: 1.2 m high, 0.8 s long.
 const JUMP: i64 = per_step(6000);
+/// The most that sprint greaves throw a body up.
+const LEAP: i64 = per_step(10_000);
 const GRAVITY: i64 = per_step(15_000) / STEPS_PER_SECOND as i64;
 const FASTEST_FALL: i64 = per_step(50_000);
 
@@ -99,7 +101,16 @@ wire_struct! {
 
 impl Motion {
     pub fn possible(&self) -> bool {
-        (-FASTEST_FALL..=JUMP).contains(&i64::from(self.up))
+        (-FASTEST_FALL..=LEAP).contains(&i64::from(self.up))
+    }
+
+    /// Throws somebody upwards with so much speed, unless they are in the air already.
+    pub(crate) fn leap(&mut self, mm_per_s: i32) -> bool {
+        let still = self.up == 0 && self.y == 0;
+        if still {
+            self.up = per_step(i64::from(mm_per_s)).clamp(0, LEAP) as i32;
+        }
+        still
     }
 }
 
@@ -137,6 +148,21 @@ impl Ground for Afloat<'_> {
 /// Does the water carry a body here? Then its hands are busy.
 pub fn swims(pos: Pos, ground: &dyn Ground) -> bool {
     Afloat(ground).carries(pos.x, pos.z).is_some_and(|high| pos.y <= high)
+}
+
+/// How far around somebody water is within reach of their hands, and how far below or above their feet.
+const DIP_MM: i32 = 1200;
+const DIP_BELOW_MM: i32 = 1500;
+
+/// Is there open water here to drink from: at the feet, or a step away?
+pub fn at_water(pos: Pos, ground: &dyn Ground) -> bool {
+    let around = [-DIP_MM, 0, DIP_MM];
+    around.iter().any(|dx| {
+        around.iter().any(|dz| {
+            let level = ground.water(pos.x.saturating_add(*dx), pos.z.saturating_add(*dz));
+            level.is_some_and(|w| (-DIP_BELOW_MM..=DIP_BELOW_MM).contains(&w.saturating_sub(pos.y)))
+        })
+    })
 }
 
 /// The ladder that a body holds on to which neither jumps nor falls: the one within its grip, once its feet have left

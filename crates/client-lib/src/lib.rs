@@ -28,8 +28,10 @@ mod signs;
 mod sound;
 mod spider;
 mod twice;
+mod vat;
 mod village;
 mod weather;
+mod workshop;
 
 pub use cover::{cover, FfCover};
 pub use draw::Drawing;

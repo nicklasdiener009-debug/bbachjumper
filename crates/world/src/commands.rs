@@ -51,6 +51,17 @@ pub(crate) struct Going {
     pub(crate) outlines: BTreeSet<EntityId>,
 }
 
+impl Going {
+    /// One building, with nothing joined to it.
+    pub(crate) fn blocks(&self) -> impl Iterator<Item = EntityId> + '_ {
+        self.blocks.iter().copied()
+    }
+
+    pub(crate) fn only_one_block(&self) -> bool {
+        self.lines.is_empty() && self.blocks.len() == 1
+    }
+}
+
 const HOLLOW_HEART: &str = "hollow_heart";
 
 impl World {
@@ -167,6 +178,8 @@ impl World {
         self.left.remove(&player);
         self.raider_is_back(player);
         self.stand_free(player);
+        self.tag_pieces(player);
+        self.retune(player);
         if let Some(progress) = new_team {
             self.progress = progress;
         }
@@ -239,7 +252,7 @@ impl World {
         Ok(())
     }
 
-    fn player(&mut self, id: PlayerId, command: &PlayerCommand) -> Result<(), Refusal> {
+    pub(crate) fn player(&mut self, id: PlayerId, command: &PlayerCommand) -> Result<(), Refusal> {
         let player = self.players.get(id).filter(|p| p.here).ok_or(Refusal::NotInGame {})?;
         let who = Who { id, team: player.team, pos: player.pos };
         // A raider from another world only walks, fights and raids.
@@ -251,6 +264,11 @@ impl World {
         use PlayerCommand::{
             CancelSignUp, Creep, Draw, Fight, Mount, Move, SetCrest, SetLook, Sheathe, SignUp, StopCrafting,
         };
+        // Making, eating and sorting things from a menu puts the weapon away first. In the middle of a blow or a guard
+        // that fails, and so does the command.
+        if command.from_menu() && self.fights.is_armed(id) && self.steers(id).is_none() {
+            return self.hands_free_for(who, command);
+        }
         if let Some(r) = self.round() {
             if r.pocket(id).is_none() {
                 return Err(Refusal::NotInGame {});
@@ -268,6 +286,7 @@ impl World {
                 | PlayerCommand::Arrange { entity: None, .. }
                 | PlayerCommand::SplitStack { .. }
                 | PlayerCommand::Forge { .. } => {}
+                PlayerCommand::Gear { act } if act.away() => {}
                 PlayerCommand::Exit {} => return self.exit(id, who.pos),
                 // The clockwork hound comes along, and needs a free hand as at home.
                 PlayerCommand::Place { kind: BuildKind::Vehicle { id }, .. }
@@ -329,6 +348,7 @@ impl World {
             | SetLook { .. }
             | PlayerCommand::DealEnd { .. } => false,
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => false,
+            PlayerCommand::Gear { act } if act.in_a_fight() => self.fights.has_fallen(id),
             // some skills are for whoever has a weapon in the hand
             Draw {} | Sheathe {} | PlayerCommand::UseSkill {} => self.fights.has_fallen(id),
             // riders are in no fight, so that would be a way out of a blow that has landed
@@ -354,6 +374,7 @@ impl World {
             PlayerCommand::Equip { gear } => self.equip(who, gear),
             PlayerCommand::Mend { item } => self.mend(who, item),
             PlayerCommand::Forge { what, parts, work } => self.forge(who, what, parts, work),
+            PlayerCommand::Gear { ref act } => self.gear_act(who, act),
             PlayerCommand::Sheathe {} => self.sheathe(who),
             PlayerCommand::Fight { seen, yaw, pitch, turn, reach, buttons, right, forward } => {
                 let (right, forward) = if self.is_snared(id) {
@@ -399,6 +420,7 @@ impl World {
             PlayerCommand::Chop { at } => return self.chop(who, at),
             PlayerCommand::ChooseTrades { first, second } => self.choose_trades(who, [first, second]),
             PlayerCommand::Eat { item } => self.eat(who, item),
+            PlayerCommand::DrinkWater {} => self.drink_water(who),
             PlayerCommand::SetSkill { skill, on } => self.set_skill(who, skill, on),
             PlayerCommand::UseSkill {} => self.use_skill(who),
             PlayerCommand::Treat { item, part } => self.treat(who, item, part),
@@ -421,7 +443,8 @@ impl World {
             PlayerCommand::SetRank { entity, rank } => self.set(who, entity, SiteChange::SetRank { entity, rank }),
             PlayerCommand::Wire { from, to, on } => self.wire(who, from, to, on),
             PlayerCommand::SetSignal { entity, signal } => {
-                self.set(who, entity, SiteChange::SetSignal { entity, signal })
+                let change = SiteChange::SetSignal { entity, signal };
+                self.set_from(who, entity, change, self.build_reach(who.id))
             }
             PlayerCommand::Arrange { entity: Some(entity), ref order } => {
                 self.set(who, entity, SiteChange::Arrange { entity, order: order.clone() })
@@ -518,6 +541,9 @@ impl World {
         self.mark_craft(id, command, built);
         self.practise_by(id, command);
         self.players.stop_mining(id);
+        if !matches!(command, PlayerCommand::Gear { .. }) {
+            self.stop_winding(id);
+        }
         if !matches!(command, PlayerCommand::Treat { .. } | PlayerCommand::TreatMate { .. }) {
             self.stop_tending(id); // the hands do something else now
         }
@@ -959,10 +985,12 @@ impl World {
         self.goes(who, entity, &mut going)?;
         let (costs, mut back) = self.gives_back(&going);
         back.extend(stacks(&costs));
+        let flasks = self.flasks_back(who, going.blocks())?;
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &back))?;
 
         self.signs_of_going(who, &going);
         self.set_bag(who, bag);
+        self.take_flasks_back(who, flasks);
         self.count(|b| &mut b.refunded, &costs);
         self.take_down(who, going);
         self.got(who, &back);
@@ -1128,11 +1156,13 @@ impl World {
         Ok(())
     }
 
-    /// A signal rope between two things of the team: the player stands at one of them, and it reaches the other.
+    /// A signal rope between two things of the team. Tying it is part of a copy, like the recipe: the player is as
+    /// near to one of them as for building. To cut it takes a hand at one of them.
     fn wire(&mut self, who: Who, from: EntityId, to: EntityId, on: bool) -> Result<(), Refusal> {
         let site = self.own(who, from, u64::MAX)?;
         let same = self.own(who, to, u64::MAX)? == site;
-        self.own(who, from, HAND_REACH_MM).or_else(|_| self.own(who, to, HAND_REACH_MM))?;
+        let near = if on { self.build_reach(who.id) } else { HAND_REACH_MM };
+        self.own(who, from, near).or_else(|_| self.own(who, to, near))?;
         let change = SiteChange::Wire { from, to, on };
         self.factory.check(&self.content, site, &change)?;
         let reach = self.number("signal_reach", 40) * 1000;
@@ -1553,5 +1583,5 @@ fn guests_may(command: &PlayerCommand) -> bool {
             | C::Treat { .. }
             | C::TreatMate { .. }
             | C::Exit {}
-    )
+    ) || matches!(command, C::Gear { act } if act.away())
 }

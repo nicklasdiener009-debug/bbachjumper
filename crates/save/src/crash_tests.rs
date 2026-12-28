@@ -657,6 +657,29 @@ fn an_operator_can_go_back() {
     }
 }
 
+#[test]
+fn exact_recovery_does_not_round_down_to_another_save() {
+    let life = long_life(11);
+    let back = Recovery { up_to: Some(151), only_that_save: true, ..how() };
+    assert!(matches!(open(&life.disk, &back), Err(Error::NoGoodSave { .. })));
+}
+
+#[test]
+fn exact_recovery_requires_a_target() {
+    let life = long_life(11);
+    let back = Recovery { only_that_save: true, ..how() };
+    assert!(matches!(open(&life.disk, &back), Err(Error::NoGoodSave { .. })));
+}
+
+#[test]
+fn failed_exact_recovery_leaves_the_epoch_alone() {
+    let life = long_life(11);
+    let before = life.disk.read("epoch", 8192).unwrap();
+    let back = Recovery { up_to: Some(153), only_that_save: true, ..how() };
+    assert!(matches!(open(&life.disk, &back), Err(Error::NoGoodSave { .. })));
+    assert!(life.disk.read("epoch", 8192).unwrap() == before);
+}
+
 /// The save of the chosen moment itself is loaded: what came before it may be damaged or play
 /// differently by now. When it can't be read, nothing happens.
 #[test]

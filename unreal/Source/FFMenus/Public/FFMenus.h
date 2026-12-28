@@ -52,8 +52,11 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusSound, const FString&);
 using FFFChangedKeys = TMap<FString, FKey>;
 DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusKeys, const FFFChangedKeys&);
 DECLARE_MULTICAST_DELEGATE(FFFOnMenusUsualKeys);
-DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusPad, const TMap<FString, FString>&);
+// The macro takes a comma inside a template for the next argument.
+using FFFPadNames = TMap<FString, FString>;
+DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnMenusPad, const FFFPadNames&);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FFFOnMenusHold, const FString&, const FString&);
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FFFOnMenusSlot, int32, const FString&, const FString&);
 
 /// The screens and the display during play. All of it is drawn in crates/menus.
 ///
@@ -74,8 +77,9 @@ public:
 	/// Null when this world has none.
 	static AFFMenus* Of(const UWorld* World);
 
-	/// "build_menu", "bag", "stage", "health", "notebook", "map", "planner", "blueprints", "settings", or about an entity
-	/// "machine" or "chest" (tanks too).
+	/// "build_menu", "bag", "craft", "stage", "health", "notebook", "map", "planner", "blueprints", "settings", or about an entity
+	/// "machine" or "chest" (tanks too). "slot" is no screen: the number key `About`, from 0, was pressed, and what is
+	/// on it comes into the hand, except what is built.
 	bool Show(const FString& Screen, uint64 About = 0);
 	void Hide();
 	bool IsOpen() const;
@@ -94,6 +98,9 @@ public:
 	FFFOnMenusOpen OnOpen;
 	/// Something to build was chosen: its kind ("machine", "structure", "line", ...) and its id.
 	FFFOnMenusHold OnHold;
+	/// The player laid something on a number key, from 0, or took it off: then both words are empty. Keep it and
+	/// pass it in with SetPlay. Its kind is one of those of OnHold, or "item" for goods from the bag.
+	FFFOnMenusSlot OnSlot;
 	/// Something was pressed: the name of the sound to play.
 	FFFOnMenusSound OnSound;
 	/// The player changed something; this is all of it as it is now. Carry it out and keep it.

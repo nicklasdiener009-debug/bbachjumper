@@ -5,6 +5,8 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+mod works;
+
 const TICKS_PER_MINUTE: u32 = 1200;
 /// Splitters and mergers are cubes of this size unless the data says otherwise.
 const JUNCTION_MM: i32 = 2000;
@@ -485,7 +487,7 @@ fn entries(files: &BTreeMap<String, Vec<u8>>, kind: &str) -> Result<Vec<(String,
     Ok(all.into_iter().collect())
 }
 
-const KINDS: [&str; 20] = [
+const KINDS: [&str; 25] = [
     "items",
     "recipes",
     "machines",
@@ -506,6 +508,11 @@ const KINDS: [&str; 20] = [
     "treatments",
     "guilds",
     "calls",
+    "traits",
+    "patterns",
+    "components",
+    "reactions",
+    "habits",
 ];
 
 /// The percentages of a trade, a meal or a drink, which must give something and take something, or of a skill,
@@ -857,6 +864,7 @@ impl Content {
                     .maybe::<String>("gives_for_worth")?
                     .map(|i| n.find(&e.at, "items", &i).map(ItemId))
                     .transpose()?,
+                serves: e.or("serves")?,
                 pattern: e.or("pattern")?,
                 farm: e.or("farm")?,
                 loudness: e.or("loudness")?,
@@ -877,6 +885,9 @@ impl Content {
                 if machine.kind != MachineKind::Storage || machine.slots == 0 || !solid {
                     return e.wrong("gives_for_worth: only a storage with slots, and a solid");
                 }
+            }
+            if machine.serves && (machine.kind != MachineKind::Storage || machine.slots == 0) {
+                return e.wrong("serves: only a storage with slots");
             }
             if let Some(flood) = &machine.floods {
                 let form = |i: ItemId| items.get(usize::from(i.0)).map(|i| i.form);
@@ -1249,9 +1260,13 @@ impl Content {
         for (id, mut e) in each("fare") {
             let item = n.all(&e.at, "items", vec![id], ItemId)?[0];
             let drink = e.or("drink")?;
+            let (food, water): (u8, u8) = (e.or("food")?, e.or("water")?);
+            if food > 100 || water > 100 {
+                return e.wrong("food, water: 0 to 100");
+            }
             let knack = knack(&mut e, true)?;
             e.done()?;
-            fare.push(Fare { item, drink, knack });
+            fare.push(Fare { item, drink, food, water, knack });
         }
         fare.sort_by_key(|f| f.item);
 
@@ -1371,6 +1386,9 @@ impl Content {
         }
         guilds.sort_by_key(|g| g.guild);
 
+        let gear = ["traits", "patterns", "components", "reactions", "habits"].map(&mut each);
+        let gear = works::read(n, gear)?;
+
         let mut balance = BTreeMap::new();
         for (id, mut e) in each("balance") {
             let (value, low, high): (i64, i64, i64) = (e.need("value")?, e.need("min")?, e.need("max")?);
@@ -1391,7 +1409,7 @@ impl Content {
         }
 
         let hash = hash32(&hashed);
-        Ok(Self {
+        let content = Self {
             items,
             recipes,
             machines,
@@ -1410,10 +1428,13 @@ impl Content {
             skills,
             treatments,
             guilds,
+            gear,
             titles,
             balance,
             hash,
-        })
+        };
+        works::fair(&content)?;
+        Ok(content)
     }
 }
 

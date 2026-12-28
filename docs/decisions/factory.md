@@ -58,7 +58,6 @@ half its budget again with bigger factories.
 
 **2026-12-22, splitter shares.** An exit of a splitter can have a share of 1 to 8, the others have 1. In each round every exit gets its share; when nothing that is open still has something to get, the next round begins, so a full belt never stops the rest. It is a new kind of filter (`Share`) with the same command, so only a splitter with shares saves anything new and older saves load as before. Filtering stays with sorters.
 
-
 **2026-12-23, how much a pipe carries.** A main is shared out as before, then cut to what fits: its pipes are read as a tree from the spot where most of them meet, pipes side by side add up, and a pipe that closes a ring adds nothing. What is near is served first and what shares a pipe shares it by what each could do. The tree is made only when pipes change and used only when more wants to move than the narrowest pipe takes, so most mains cost nothing extra. With pumps in the body, or openings higher than somebody who gives can reach, what does not fit stays where it is for that second and pumps lift no more than gets on; only a flat main without pumps makes it up from elsewhere, so elsewhere a source behind a thin pipe can leave a taker short for good. A true flow through rings was not chosen: it costs far more in large mains, and a second pipe beside the first already doubles what goes through. Barrels and tanks are as before.
 
 **2026-12-23, the power grid.** A weight tower or millpond wheel holds its charge in watt-ticks, fills from what a net has left over (the millpond wheel also from its river) and gives it back up to its limit before anything slows. A shaft clutch is a gearbox that can be open. It has a rank from never to third: a net that is short opens its lowest ranked clutch before the pin strains, and only a player closes it again. Wind that swings is not built.
@@ -115,6 +114,11 @@ save. For a raider's sack a keepsake weighs what was given for it; at its price 
 off a full house. A site's houses work half a second away from the tick in which players compare their copy of that site.
 The help that machines get from their neighbours had the same fault on every twentieth site and now waits one tick there.
 
+2026-12-26, brewed flasks and bombs: a recipe is the team's own list of parts, not a list we wrote, so the Blending Vat
+takes one ready flask and the parts' costs from its store and makes what the page says. A full flask is one piece with a
+few throws left. It is not worn and no workshop mends it. A cloud acts on both teams, and only the Sure Brew skill spares
+mates. One flask takes at most a quarter of a life from each person it meets.
+
 **2026-12-26, one page for the whole factory.** The page "Our factory" (F3) tells the team what is short, how many machines
 wait for it and how much lies in the stores, and where trouble begins, each with its distance and direction. The server works
 it out, because a client only knows the factory near its player. `Survey` in `crates/factory/src/why.rs` follows every machine
@@ -136,6 +140,10 @@ a player closes it. When a rope is cut the switch stays as it was, and a watcher
 belts may be replaced or split: the new belt is watched on. Not there: ropes are not drawn in the world and not part of a
 blueprint, and a watcher counts nothing, it only says full, empty, carries or works.
 
+**2026-12-27, all belts show from the start.** There are six belts and six lifts (60 to 600 goods a minute, each with its own
+look), but the build menu told only those of the stage a team is in, so a new team saw two. Belts, lifts, pipes and shafts now
+show every tier, one behind the other, each with what it carries and what opens it. Other things of later stages stay hidden.
+
 **2026-12-27. The clockwork apprentice.** It fills the time between work by hand and belts: a player shows it one round
 with their own hands (walk, take, put, chop, mine, craft), and it repeats exactly that, with real goods out of real
 chests. No list of orders and no screen: whoever can do the work can teach it. It never makes anything out of nothing and
@@ -148,3 +156,18 @@ for or how long it still runs. After the review: from
 signing up for a raid on it takes nothing out of a chest, or an apron would be a safe hiding place; what only a player's own
 skill lets them make it doesn't learn; a tree gives it only what is left of the tree; and signs on stolen goods stay on them
 in its apron.
+
+**2026-12-27. Ropes are seen, copied, and a clutch closes again.** The team sees a thin rope from the top of one tied thing to
+the top of the other (from the middle of a watched belt), bright and knotted while it says "on", within 100 m. Nothing new
+is sent: a client already has the ropes in its copy of the team's sites, and it has no copy of anybody else's, so a rival
+sees the buildings as before and no rope. A rope is one stretched piece, left out far away, and only those that changed are
+given to the engine again. A copy, a moved set, a step back and a blueprint keep the ropes among their own pieces and what
+watchers and gates wait for; a rope that leads out of the set stays behind. Blueprints with either are version 2, the others
+are still written as version 1. For a pasted copy to wire itself, tying a rope and setting what is waited for reach as far as
+building, like a recipe; cutting and the switches still take a hand. A clutch now remembers whether it opened by itself for
+want of power: only then does a signal leave it open. One that a signal or a hand opened, the signal closes.
+
+**2026-12-27, water in basins has its own material.** `M_Liquid` takes its colour from the fourth number of each copy. Only
+pipes and the glass of a tank put a colour there; for a machine it is the time it last changed, for a keepsake nothing, so
+the water of fountain, troughs, wells and washer was drawn black. It is `M_Water` now: dark and mirroring where it lies,
+bright where it falls.

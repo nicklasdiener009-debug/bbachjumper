@@ -68,6 +68,16 @@ pub struct Real<'a> {
     client: &'a mut Client,
 }
 
+impl Real<'_> {
+    /// Puts a drawn weapon away. The server says no in a fight.
+    fn sheathe(&mut self) {
+        if self.client.can(&PlayerCommand::Sheathe {}).is_ok() {
+            let number = self.client.send(PlayerCommand::Sheathe {});
+            self.known.sent.insert(number);
+        }
+    }
+}
+
 impl Door for Real<'_> {
     fn ask(&self, question: &Value) -> Value {
         if question["ask"] == "link" {
@@ -112,11 +122,17 @@ impl Door for Real<'_> {
         if question["ask"] == "village" {
             return entity(question).map_or(Value::Null, |e| village::answer(self.client, e));
         }
+        if question["ask"] == "vat" {
+            return entity(question).map_or(Value::Null, |e| crate::vat::answer(self.client, e, &question["draft"]));
+        }
         if question["ask"] == "spider" {
             return spider::spider(self.client);
         }
         if question["ask"] == "season" {
             return season(self.client);
+        }
+        if question["ask"] == "parts" {
+            return crate::workshop::answer(self.client, question);
         }
         if question["ask"] == "blueprints" {
             return self.known.shelf.borrow_mut().answer(self.client, question["chosen"].as_u64());
@@ -174,6 +190,7 @@ impl Door for Real<'_> {
         }
         if let (Some("chest"), Some(here)) = (question["ask"].as_str(), entity(question)) {
             answer["village"] = json!(village::open_here(self.client, here));
+            answer["vat"] = json!(self.client.is_vat(here));
         }
         if question["ask"] == "gear" {
             let one = |asked: &Value| {
@@ -191,6 +208,13 @@ impl Door for Real<'_> {
         }
         if question["ask"] == "bag" {
             answer["signs"] = signs::in_bag(self.client);
+            let content = self.client.content();
+            answer["tool"] = json!(self.client.tool_in_hand().and_then(|t| content.item(t)).map(|i| &i.id));
+            for recipe in answer["by_hand"].as_array_mut().into_iter().flatten() {
+                if !recipe["bench"].is_null() {
+                    recipe["near"] = json!(self.client.bench_near(recipe["recipe"].as_str().unwrap_or_default()));
+                }
+            }
         }
         if question["ask"] == "chest" && !answer.is_null() {
             answer["signs"] = entity(question)
@@ -232,6 +256,15 @@ impl Door for Real<'_> {
     fn send(&mut self, wish: &Value) -> Value {
         // Talking changes nothing in the world, so it is no command.
         let talked = match wish["do"].as_str() {
+            Some("hold_tool") => {
+                // The tool doesn't fit beside a drawn weapon, which goes away for it.
+                let tool = self.client.content().find_item(wish["item"].as_str().unwrap_or_default());
+                let holds = tool.is_some_and(|tool| self.client.hold_tool(tool));
+                if holds {
+                    self.sheathe();
+                }
+                Some(holds)
+            }
             Some("say") => Some(say(self.client, wish["text"].as_str().unwrap_or_default())),
             Some("point") => Some(self.client.point()),
             Some("emote") => {
@@ -240,6 +273,10 @@ impl Door for Real<'_> {
             }
             Some("mute") => {
                 self.client.mute(wish["name"].as_str().unwrap_or_default(), wish["yes"] == true);
+                Some(true)
+            }
+            Some("brew_pick") => {
+                self.client.pick_flask(wish["tag"].as_u64().and_then(|n| u16::try_from(n).ok()).unwrap_or(0));
                 Some(true)
             }
             _ => None,
@@ -269,7 +306,36 @@ impl Door for Real<'_> {
         if let Some(done) = self.known.shelf.get_mut().send(self.client, wish) {
             return done.unwrap_or_else(|why| json!({"refused": why}));
         }
-        let sent = commands(self.client, wish).and_then(|all| {
+        // From a quick slot: whatever is in the hands goes away, the weapon is put on if it isn't yet, and drawn.
+        if wish["do"] == "take_weapon" {
+            let gear = serde_json::from_value(wish["gear"].clone()).ok().map(ff_api::GearCode);
+            // Without it the server would say no to putting it on, and the one before would be drawn.
+            let weapon = gear.unwrap_or(self.client.gear()).0[0] & 0x7f;
+            let has = |a: &ff_client_core::Armed| a.sets == 0 && u32::from(a.choice) == weapon && a.bag + a.own > 0;
+            if !self.client.armory().iter().any(has) {
+                return json!({"refused": "not_enough_items"});
+            }
+            self.client.hold(None);
+            self.sheathe();
+            let all = gear.map(|gear| PlayerCommand::Equip { gear }).into_iter().chain([PlayerCommand::Draw {}]);
+            for command in all {
+                let number = self.client.send(command);
+                self.known.sent.insert(number);
+            }
+            return json!({"ok": true});
+        }
+        if wish["do"] == "sheathe" {
+            self.sheathe();
+            return json!({"ok": true});
+        }
+        let sent = commands(self.client, wish).and_then(|mut all| {
+            // Whoever chooses something on a page has done with the sword: it goes away by itself. With it
+            // drawn, every page said that something else was going on.
+            let drawn = self.client.can(&PlayerCommand::Sheathe {}).is_ok();
+            if drawn && all.iter().any(|c| matches!(self.client.can(c), Err(Refusal::Busy {}))) {
+                all.insert(0, PlayerCommand::Sheathe {});
+                return Ok(all.into_iter().map(|c| self.client.send(c)).collect::<Vec<_>>());
+            }
             // Said at once when it is clear already.
             all.iter().try_for_each(|c| self.client.can(c).map(drop)).map_err(|why| word(&why))?;
             Ok(all.into_iter().map(|c| self.client.send(c)).collect::<Vec<_>>())
@@ -420,6 +486,11 @@ fn part<'a>(content: &'a Content, id: &str) -> Option<&'a SlotPart> {
 
 /// What a friend needs to come into the own team, as one line, and for whoever holds the world who may
 /// come in and who was here. The line is empty without a server and when friends may not come in.
+/// The line for friends, when there is one to give.
+pub(crate) fn invite_line(client: &Client) -> Option<String> {
+    invite(client)["line"].as_str().filter(|line| !line.is_empty()).map(str::to_owned)
+}
+
 fn invite(client: &Client) -> Value {
     let host = client.kept::<Host>();
     let mut about = host.map_or_else(|| json!({}), Host::about);
@@ -945,6 +1016,8 @@ fn body(game: &mut Game, client: &Client) {
     };
     game.body = BODY.iter().zip(&health.parts).zip(&health.wounds).map(part).collect();
     game.life = Some(health.life.into());
+    let (food, water) = client.needs();
+    (game.food, game.water) = (Some(food.into()), Some(water.into()));
     // At a mate's wound the player holds still as well.
     let nursing = client.nursing().map(|(_, item, part, left_s)| (item, part, left_s));
     game.treating = client.treating().or(nursing).map(|(item, part, left_s)| ff_screens::Treating {
@@ -1776,6 +1849,9 @@ fn route(wish: &Value) -> Result<EntityId, &'static str> {
 }
 
 fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'static str> {
+    if let Some(command) = crate::vat::command(client, wish) {
+        return Ok(vec![command]);
+    }
     let content: &Content = client.content();
     let text = |key: &str| wish[key].as_str().unwrap_or_default();
     let entity = || entity(wish).ok_or("no_such_thing");
@@ -1784,6 +1860,9 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
     let amount = wish["amount"].as_f64().unwrap_or(1.0) as u32;
     let carried = client.bag();
     let carries = |i: ItemId| carried.get(&i).copied().unwrap_or(0);
+    if let Some(one) = crate::workshop::command(client, wish) {
+        return Ok(vec![one?]);
+    }
     let one = match text("do") {
         "look" => {
             let chosen = serde_json::from_value(wish["look"].clone()).ok().and_then(ff_api::Look::of);

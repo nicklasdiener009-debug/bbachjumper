@@ -42,6 +42,7 @@ impl World {
                 self.goes(who, entity, &mut going)?;
             }
         }
+        let flasks = self.flasks_back(who, going.blocks())?;
         let (paid, goods) = self.gives_back(&going);
         costs.extend(paid);
         let mut sum = BTreeMap::<ItemId, u32>::new();
@@ -63,6 +64,7 @@ impl World {
         self.signs_of_going(who, &going);
         mounts.iter().for_each(|entity| self.signs_all_to_bag(who, *entity));
         self.set_bag(who, bag);
+        self.take_flasks_back(who, flasks);
         self.count(|b| &mut b.refunded, &costs);
         if let Some((id, next)) = parcel {
             self.next_entity = next;

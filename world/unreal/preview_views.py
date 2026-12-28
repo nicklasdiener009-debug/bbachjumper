@@ -19,6 +19,9 @@ LANDS = {
     # The mountains as a team sees them from its first yard.
     "peaks": ((1925, 1730, 26), (2700, 2560, 190), 22),
     "wall": ((2262, 1890, 4), (2300, 1998, 50), 22),
+    # What stands before the first yard of the Iron Hills.
+    "iron_peak": ((2150, 0, 2.5), (2950, -190, 120), 30),
+    "iron_range": ((2150, 2, 2.5), (2750, 900, 110), 30),
     "above": ((2110, 1912, 1.8), (2030, 1765, 0), 28),
     "iron_hills": ((2561, -240, 1.7), (2587, -209, 2), 24),
     "stonevale": ((1415, 1899, 1.7), (1429, 1936, 2), 24),

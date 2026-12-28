@@ -166,6 +166,7 @@ impl World {
             }
         }
         let Some(guest) = self.guests.here.remove(&player) else { return };
+        self.needs.remove(&player);
         let Some(p) = self.players.get(player) else { return };
         let (slots, here) = (p.bag.slots().len(), p.here);
         let mut carried = Goods::new();

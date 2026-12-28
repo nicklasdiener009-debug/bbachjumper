@@ -3,6 +3,7 @@
 
 mod command;
 mod event;
+mod gear;
 mod site;
 mod space;
 mod trip;
@@ -20,7 +21,8 @@ pub use event::{
     ApprenticeDoes, ApprenticeSign, Audience, DamSign, Event, Help, HoundSign, RaiseSign, SignedOn, SpiderEnd,
     VeinSign, APPRENTICE_STAND,
 };
-pub use ff_content::{Guild, Trade};
+pub use ff_content::{Guild, Trade, Works};
+pub use gear::*;
 pub use site::{
     Barter, Deposit, Filter, PortRef, RouteStop, Signal, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, MOST_INPUTS,
     TILL_FULL,
@@ -35,6 +37,10 @@ pub use trip::{Arrival, Size, TripId};
 pub const LONGEST_NAME: usize = 24;
 /// The clockwork guard of a base that has stepped off is told of as a player with this number plus that of its post.
 pub const BASE_GUARDS: u32 = 3 << 30;
+/// What the claw of the tool arm carries is named by this plus its player, when it is a fallen mate.
+pub const CARRIED_MATES: u32 = 1 << 28;
+/// What lies dropped on an expedition is numbered from here on.
+pub const PILES: u32 = 1 << 31;
 /// From here up to `BASE_GUARDS` are the strays: clockwork guards that walk the home world at night.
 pub const STRAYS: u32 = 5 << 29;
 /// A clockwork spider is told of as a body with this number plus its own. They end where the guards of an expedition begin.
@@ -150,6 +156,7 @@ mod tests {
             (PlayerCommand::Quench { fire: EntityId(5) }, &[85, 5]),
             (PlayerCommand::Coax { animal: 300 }, &[111, 172, 2]),
             (PlayerCommand::TurnHour { storm: true }, &[112, 1]),
+            (PlayerCommand::DrinkWater {}, &[113]),
             (PlayerCommand::Sluice { dam: EntityId(5), held: 75 }, &[95, 5, 75]),
             (PlayerCommand::PickUpFind { at: Pos::new(1, -1, 2) }, &[109, 2, 1, 4]),
             (PlayerCommand::Raise { outline: EntityId(5) }, &[88, 5]),
@@ -270,6 +277,7 @@ mod tests {
                 PlayerCommand::Creep { right: Axis::new(-1), forward: Axis::new(127), turn: 300 },
                 &[90, 1, 254, 1, 172, 2],
             ),
+            (PlayerCommand::Gear { act: GearAct::Wind { act: WindAct::Begin { piece: 300 } } }, &[99, 3, 1, 172, 2]),
             (PlayerCommand::Muffle { machine: EntityId(300), on: true }, &[96, 172, 2, 1]),
             (PlayerCommand::Teach { stand: EntityId(300), on: true }, &[97, 172, 2, 1]),
             (PlayerCommand::Wind { stand: EntityId(300), spring: true }, &[98, 172, 2, 1]),
@@ -286,10 +294,7 @@ mod tests {
             (PlayerCommand::DealEnd { with: PlayerId(5) }, &[106, 5]),
         ];
         golden(cases);
-        tags_with::<PlayerCommand>(
-            18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 98), (100, 109), (111, 112)],
-        );
+        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 113)]);
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },
@@ -323,7 +328,13 @@ mod tests {
             (
                 ServerCommand::CarryPieces {
                     trip,
-                    pieces: vec![Piece { item: ItemId(4), maker: OWN_MAKER, left: 5, parts: 9 }],
+                    pieces: vec![Piece {
+                        item: ItemId(4),
+                        maker: OWN_MAKER,
+                        left: 5,
+                        parts: 9,
+                        works: Works::default(),
+                    }],
                 },
                 &[32, 1, 2, 3, 1, 4, 255, 255, 3, 133, 36],
             ),
@@ -496,6 +507,14 @@ mod tests {
                 Event::SkillUsed { by: PlayerId(1), skill: 2, pos: Pos::new(1, 0, -1), rest: 3 },
                 &[107, 1, 2, 2, 0, 1, 3],
             ),
+            (
+                Event::Gear {
+                    by,
+                    pos: Pos::new(1, 0, -1),
+                    sign: GearSign::Keep { sign: KeepSign::PlateLost { part: 1, plate: 2 } },
+                },
+                &[118, 4, 2, 0, 1, 2, 1, 1, 2],
+            ),
             (Event::Heard { level: 2, metres: 600 }, &[116, 2, 216, 4]),
             (Event::Felled { by, pos: Pos::new(1, 0, -1), turn: 64 }, &[103, 4, 2, 0, 1, 64]),
             (
@@ -523,8 +542,10 @@ mod tests {
             (Event::CallAnswered { kind: 1, team: TeamId(3) }, &[82, 1, 3]),
             (Event::CallOver { kind: 1 }, &[83, 1]),
             (Event::HourTurned { by: TeamId(3), storm: true, seconds: 120 }, &[133, 3, 1, 120]),
+            (Event::Served { item: ItemId(300) }, &[134, 172, 2]),
+            (Event::Needy { drink: true, empty: false }, &[135, 1, 0]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 117), (119, 124), (126, 133)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 135)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);

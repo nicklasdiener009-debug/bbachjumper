@@ -9,7 +9,7 @@ use ff_client_core::carts;
 use ff_client_core::{Client, MachineState, Near, NearMachine, NearStore, Shape};
 use ff_content::{Content, Flow, Form, ItemId, MachineId, MachineKind, PortKind, RecipeId, TransportId, TransportKind};
 use ff_drawing::{
-    read, wrapped, Cycle, Load, Machine, Mover, OnBelt, Scene, State, Store, Table, Vec3, What, Work, TICK,
+    read, wrapped, Cycle, Load, Machine, Mover, OnBelt, Rope, Scene, State, Store, Table, Vec3, What, Work, TICK,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -23,6 +23,9 @@ const GOODS_WITHIN: f64 = 80.0;
 /// Whether machines and belts run is looked up as far as their movement is drawn, but less often.
 const STATES_WITHIN: f64 = 220.0;
 const STATES_EVERY: u64 = 10;
+/// Signal ropes are drawn this near to the player, and looked at as often as signals move on.
+const ROPES_WITHIN: f64 = 100.0;
+const ROPES_EVERY: u64 = 5;
 /// Turns of the drive shaft per second.
 pub const SHAFT: f32 = 0.5;
 /// Litres per second that are drawn at full speed, and that speed in metres per second.
@@ -59,6 +62,8 @@ pub struct Drawing {
     /// `None` after a shaft was built or taken away.
     drives: Option<Drives>,
     tick: Option<u64>,
+    /// The tick at which the ropes were last looked at.
+    roped: u64,
     /// Where all this stands, as soon as the server has said it.
     old_machines: u32,
     world: Option<u64>,
@@ -122,6 +127,7 @@ impl Drawing {
             tracks: BTreeMap::new(),
             drives: None,
             tick: None,
+            roped: 0,
             old_machines: 0,
             world: None,
             now: 0.0,
@@ -552,6 +558,10 @@ impl Drawing {
             self.flow(client.content(), &near);
             self.looks(client, &near);
         }
+        if first || tick >= self.roped + ROPES_EVERY {
+            self.roped = tick;
+            self.ropes(client);
+        }
         let near = client.near(middle, GOODS_WITHIN * 1000.0);
         self.states(client.content(), &near);
         for m in &near.machines {
@@ -566,6 +576,28 @@ impl Drawing {
             goods.extend(on.iter().map(|g| OnBelt { good: g.item as u32, at: g.along }));
             self.scene.line_goods(b.entity, &goods);
         }
+    }
+
+    /// The signal ropes of the own team, from the top of one thing to the top of the other, or from the middle of a
+    /// watched belt.
+    fn ropes(&mut self, client: &Client) {
+        let [off, on] = ["signal_rope", "signal_rope_on"].map(|name| self.scene.model(name));
+        let Some(off) = off else { return };
+        let top = |entity: EntityId| -> Option<Vec3> {
+            if let Shape::Line { points, .. } = &client.building().get(entity)?.shape {
+                let middle = points.len() / 2;
+                let (a, b) = (metres(points.get(middle.checked_sub(1)?)?), metres(points.get(middle)?));
+                return Some(a + (b - a) * 0.5);
+            }
+            let solid = client.building().solid(entity)?;
+            let (low, high) = (metres(&solid.low), metres(&solid.high));
+            Some(Vec3::new((low.x + high.x) / 2.0, high.y, (low.z + high.z) / 2.0))
+        };
+        let seen = client.ropes(client.me().feet, ROPES_WITHIN * 1000.0).into_iter().filter_map(|r| {
+            let model = if r.on { on.unwrap_or(off) } else { off };
+            Some(((r.to.0, r.nth), Rope { model, from: top(r.from)?, to: top(r.to)? }))
+        });
+        self.scene.ropes(seen);
     }
 
     fn states(&mut self, content: &Content, near: &Near) {

@@ -59,19 +59,25 @@ public:
 	void CallHorse(UFFLinkSubsystem& Game);
 	/** A throw, a war cry, bracing the walls and so on: the server knows which. */
 	void UseSkill(UFFLinkSubsystem& Game);
+	/** How: 0 throws the chosen flask, 1 lays it, 2 chooses the next one. */
+	void Flask(UFFLinkSubsystem& Game, uint32 How);
+	/** Which: 0 winds, 1 lets the spring go, 2 is the tool arm, 3 changes its head. */
+	void GearKey(UFFLinkSubsystem& Game, uint32 Which);
 
 	/// Takes something in hand, with the words of the menus: "machine", "junction", "structure",
 	/// "line" or "remove", and the id. Anything else empties the hands.
 	void Hold(UFFLinkSubsystem& Game, const FString& Kind, const FString& Id);
 	/// The same, for a choice from a menu: a thing that is on no number key yet takes the first free one.
 	void Pick(UFFLinkSubsystem& Game, const FString& Kind, const FString& Id);
+	/// Lays something on a number key, from 0, or clears it with two empty words. "item" is a tool or a weapon.
+	void Lay(int32 Slot, const FString& Kind, const FString& Id);
 
 	/// How many things stand that the player knows of.
 	int32 HowMany() const { return Standing.Num(); }
 	const FFFHandsShown& Shown() const { return Now; }
 	/// Only when something changed.
 	FFFOnHandsShown OnShown;
-	/// Open this: "machine" or "chest", and which one.
+	/// Open this: "machine" or "chest", and which one; or "slot" and the number key, from 0, that was pressed.
 	FFFOnHandsUse OnUse;
 
 private:

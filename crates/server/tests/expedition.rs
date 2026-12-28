@@ -381,6 +381,28 @@ fn whoever_never_arrives_turns_the_group_back() {
 }
 
 #[test]
+fn a_missing_round_before_the_ledger_opens_returns_both_bags_on_recovery() {
+    let mut t = Trip::new("expedition-missing");
+    let (ada, bob) = set_off(&mut t);
+    let bags = (t.s.players[ada].has("plank"), t.s.players[bob].has("peg"));
+    t.s.until(20, "departure", |s| s.server().game().world.trips().is_some_and(|x| x.travellers().count() == 2));
+    assert_eq!(t.s.server().ledger().unwrap().lines().count(), 0);
+    t.s.server.take().unwrap().stop().unwrap();
+    t.s.players.clear();
+    let rounds = t.s.folder.0.join("rounds");
+    std::fs::rename(&rounds, t.s.folder.0.join("missing")).unwrap();
+
+    let options = Options { round_maps: vec![t.round_map.clone()], ..open() };
+    let why = Server::open(&t.s.folder.0, t.s.content.clone(), t.s.map.clone(), options.clone()).err().unwrap();
+    assert!(why.contains("a round with players in it is missing"), "{why}");
+    t.s.start(Options { accept_difference: true, ..options });
+    t.s.until(10, "both trips returned", |s| s.server().game().world.trips().unwrap().travellers().count() == 0);
+    let (ada, bob) = (t.join("Ada"), t.join("Bob"));
+    assert_eq!((t.s.players[ada].has("plank"), t.s.players[bob].has("peg")), bags);
+    assert_eq!(t.s.server().game().world.imbalance(), []);
+}
+
+#[test]
 fn a_round_that_does_not_recover_is_given_up_only_by_the_operator() {
     let mut t = Trip::new("expedition-void");
     let (ada, bob) = set_off(&mut t);

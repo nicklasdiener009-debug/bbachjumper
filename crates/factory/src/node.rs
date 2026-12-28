@@ -603,9 +603,12 @@ impl Tower {
 
 /// A clutch in a shaft line. Switched off it cuts the line. With a rank it opens by itself
 /// before a pin would break, the lowest rank first, and only a player closes it again.
+/// One that a player or a signal opened may be closed by a signal.
 #[derive(Clone, Copy, Default)]
 pub struct Clutch {
     pub rank: u8,
+    /// Opened by itself for want of power, and not closed since.
+    pub tripped: bool,
 }
 
 /// No clutch has a higher rank.

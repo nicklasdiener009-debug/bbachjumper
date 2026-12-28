@@ -4,7 +4,7 @@ mod bag;
 mod walk;
 
 pub use bag::Bag;
-pub use walk::{crawl, on_ladder, step as walk, swims, Afloat, Motion, CREEP_MM_S, SPRINT_MM_S, WALK_MM_S};
+pub use walk::{at_water, crawl, on_ladder, step as walk, swims, Afloat, Motion, CREEP_MM_S, SPRINT_MM_S, WALK_MM_S};
 
 use ff_api::{Box3, Ground, PlayerId, Refusal, Solids, Stack, TeamId, LONGEST_NAME};
 use ff_base::{Bad, Pos, Reader, Wire, STEPS_PER_SECOND, STEPS_PER_TICK};
@@ -367,6 +367,11 @@ impl Players {
         }
     }
 
+    /// A leap, as loosed sprint greaves give. False when they are in the air already.
+    pub fn leap(&mut self, player: PlayerId, mm_per_s: i32) -> bool {
+        self.all.get_mut(&player).is_some_and(|who| who.motion.leap(mm_per_s))
+    }
+
     /// They walk on as they did, but don't run.
     pub fn stop_running(&mut self, player: PlayerId) {
         if let Some(who) = self.all.get_mut(&player) {
@@ -399,6 +404,11 @@ impl Players {
     }
 
     /// For the world, when the player does something else with their hands.
+    /// What a player gathers by hand at the moment.
+    pub fn gathering(&self, player: PlayerId) -> Option<ItemId> {
+        Some(self.all.get(&player)?.mining?.0)
+    }
+
     pub fn stop_mining(&mut self, player: PlayerId) {
         if let Some(who) = self.all.get_mut(&player) {
             who.mining = None;

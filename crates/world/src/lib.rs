@@ -45,11 +45,13 @@ mod guilds;
 mod hounds;
 mod hour;
 mod keepsakes;
+mod kit;
 mod lessons;
 mod market;
 mod marks;
 mod mines;
 mod mounts;
+mod needs;
 mod noise;
 mod nursing;
 mod orders;
@@ -99,6 +101,8 @@ pub use gear::Piece;
 pub use guards::Kind as GuardKind;
 pub use guests::{Guest, Guests};
 pub use hour::Hour;
+pub use kit::brews::{Brews, Cloud, Recipe, Vat};
+pub use kit::{Kit, Kits};
 pub use market::{MarketGood, MarketView};
 pub use noise::{Noisy, MOST_HEARD};
 pub use parcels::Parcel;
@@ -157,10 +161,13 @@ pub struct World {
     wild: ff_animals::Wild,
     beasts: beasts::Beasts,
     hounds: hounds::Hounds,
+    /// The flasks and vats, see `kit/`.
+    brews: kit::brews::Brews,
     clock_hounds: BTreeMap<EntityId, clockhound::ClockHound>,
     carts: Carts,
     fights: Fights,
     folk: folk::AllFolk,
+    needs: needs::AllNeeds,
     learners: skills::AllLearners,
     tending: tend::AllTending,
     nursing: nursing::AllNursing,
@@ -268,6 +275,7 @@ impl World {
             carts,
             fights,
             folk: Default::default(),
+            needs: Default::default(),
             learners: Default::default(),
             tending: Default::default(),
             nursing: Default::default(),
@@ -303,6 +311,7 @@ impl World {
             stray_comes: None,
             beasts: Default::default(),
             hounds: Default::default(),
+            brews: Default::default(),
             clock_hounds: Default::default(),
             looks: BTreeMap::new(),
             travel: None,
@@ -380,6 +389,8 @@ impl World {
                     let tree = self.chopping_at(player);
                     self.shows(player, apprentice::Chore::Gather { item, amount, tree });
                     self.chopped(player, item);
+                    self.gear_gathered(player, item);
+                    self.happens(player, ff_content::When::Gather, None, amount);
                 }
                 Done::Crafted { player, recipe, used, made } => {
                     self.shows_making(player, recipe);
@@ -397,6 +408,7 @@ impl World {
         self.things_fall();
         self.grass_burns();
         self.fight();
+        self.kit_step();
         self.tend();
         self.nurse();
         if let Some(before) = before {
@@ -411,6 +423,9 @@ impl World {
         }
         self.collect_returns();
         self.step += 1;
+        if self.step.is_multiple_of(STEPS_PER_SECOND) {
+            self.tick_needs();
+        }
         self.watch_deals();
         self.find_places();
         self.open_caches();
@@ -436,6 +451,8 @@ impl World {
             self.tick_orders();
             self.tick_villages();
             self.tick_keepsakes();
+            self.tick_tables();
+            self.tick_vats();
             self.listen();
             self.watch_sites();
             self.learn();

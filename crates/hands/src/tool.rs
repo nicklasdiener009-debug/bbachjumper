@@ -227,7 +227,7 @@ impl Tool {
             } => {
                 let part =
                     |pos: &Pos| Part { kind: kind.clone(), pos: *pos, turn: *turn, set: self.like.clone(), was: None };
-                Section { parts: places.iter().map(part).collect(), runs: vec![] }
+                Section { parts: places.iter().map(part).collect(), ..Section::default() }
             }
             Ghost::Section { section, .. } => (**section).clone(),
             _ => return,
@@ -272,7 +272,8 @@ impl Tool {
 
     /// Machines built from now on are set like this, until something else is in hand.
     pub fn set_like(&mut self, set: Setting) {
-        self.like = set;
+        // Ropes are copied with a plan, not with a sample.
+        self.like = Setting { tied: vec![], ..set };
     }
 
     /// Whether what is done to one thing is done to all that belong to it.
@@ -665,7 +666,7 @@ impl Tool {
         };
         if let Some((a, b, at)) = sides.and_then(|(a, b)| Some((a, b, meets(look, point, level)?))) {
             let part = Part { kind: kind.clone(), pos: first, turn: self.turn, set: Setting::default(), was: None };
-            let one = Section { parts: vec![part], runs: vec![] };
+            let one = Section { parts: vec![part], ..Section::default() };
             let mut least = 0;
             // Machines and what joins belts may stand apart; before a row of machines a
             // splitter comes to each of them.
@@ -942,7 +943,7 @@ fn along_the_row(scene: &Scene, ends: [EntityId; 2], line: &PlayerCommand, free:
             runs.push(Run { kind: *kind, from: RunEnd::Thing(a), to: RunEnd::Thing(b), points, was: None });
         }
     }
-    (runs.len() > 1).then(|| Arc::new(Section { parts: vec![], runs }))
+    (runs.len() > 1).then(|| Arc::new(Section { runs, ..Section::default() }))
 }
 
 /// A mine in hand, pointed at one of another kind: a click sets it over the old one, which

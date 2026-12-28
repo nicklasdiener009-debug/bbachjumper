@@ -40,7 +40,7 @@ HARD = {i: ("pick", 1) for i in "iron_ore copper_ore limestone".split()} | {i: (
 HARD |= {i: ("axe", 1) for i in ("oak_log", *WOODS)}
 LOOSE = {"axe": "stick", "pick": "loose_stone"}
 # The best one in the bag is used by itself: kind, level, and how fast it is.
-TOOLS = {"stone_axe": ("axe", 1, 60), "iron_axe": ("axe", 2, 100), "steel_axe": ("axe", 3, 160), "stone_pick": ("pick", 1, 60), "iron_pick": ("pick", 2, 100), "steel_pick": ("pick", 3, 160)}
+TOOLS = {"stone_axe": ("axe", 1, 60), "iron_axe": ("axe", 2, 100), "steel_axe": ("axe", 3, 160), "stone_pick": ("pick", 1, 60), "iron_pick": ("pick", 2, 100), "steel_pick": ("pick", 3, 160), "felling_hatchet": ("axe", 2, 125), "miners_pick": ("pick", 2, 125)}
 for r in RAW.split(";"):
     head, st, cat, place = r.split(","); i, name = head.split(" ", 1); st = int(st)
     e = {"id": i, "name": name, "form": "liquid" if cat == "liquid" else "solid", "stage": SID[st-1], "category": cat, "raw": True, "value": 1}
@@ -98,6 +98,7 @@ MACH = {
 "oil_engine": ("Oil Fire Engine",3,"generator",(1800,2000,1800),0,0,1,0,0,"15 gearbox, 10 steel_frame, 30 bronze_bar, 20 lead_sheet",G(source="fuel",generates_w=320000,fuels=[("lamp_oil",200),("heavy_oil",100)])),
 "great_engine": ("Blackfire Engine",4,"generator",(3000,4000,4200),0,1,1,1,0,"100 steel_frame, 60 piston_pump, 200 crucible_steel, 20 clock_movement",G(source="fuel",generates_w=1800000,fuels=[("blackfire_cake",3000)],needs=[{"item":"water","per_min":1000}])),
 "chest": ("Goods Chest",1,"storage",(300,300,300),0,1,0,1,0,"10 plank, 10 peg",G(slots=20)),
+"trencher_table": ("Trencher Table",1,"storage",(200,200,200),0,1,0,0,0,"6 plank, 6 peg",G(slots=6,serves=True,note="Belts or players bring food and drink. Who of the team is hungry or thirsty close by takes a serving, and company makes it go further.")),
 "storehouse": ("Storehouse",1,"storage",(600,600,1000),0,2,0,2,0,"10 timber_frame, 40 brick",G(slots=60)),
 "cistern": ("Cistern",2,"storage",(600,600,600),0,0,1,0,1,"8 brick_panel, 10 copper_foil",G(tank_l=5000)),
 "great_cistern": ("Great Cistern",3,"storage",(1400,1200,1400),0,0,1,0,1,"20 lead_sheet, 10 steel_frame, 20 brick_panel",G(tank_l=30000)),
@@ -118,6 +119,9 @@ MACH = {
 "homing_stone": ("Homing Stone",5,"special",(150,200,150),0,0,0,0,0,"1 homing_core, 2 marble_slab",G(note="Brings a defender home from a raid at once.")),
 "portal": ("World Portal",5,"special",(1800,2000,600),2000000,0,0,0,0,"12 portal_keystone, 40 steel_frame",G(shaft="in")),
 }
+# flasks and the vat that fills them: one file, read here
+BREWS = json.loads((H/"brews.json").read_text())
+MACH |= {i: (v["name"], v["stage"], "storage", tuple(v["size_cm"]), 0, v["belts_in"], 0, 0, 0, v["cost"], G(**v["more"])) for i, v in BREWS["machines"].items()}
 CURVE = [[25,20],[50,44],[100,100],[150,165],[200,240],[250,330]]
 def ports(size, si, li, so, lo, shaft):
     x, y, z = size; out = []
@@ -174,7 +178,7 @@ HAND = "stick loose_stone stone_axe stone_pick iron_axe iron_pick steel_axe stee
 # Basics are made anywhere; these by hand only near their bench.
 AT = {i: "shaping_bench" for i in "iron_axe iron_pick peg nail iron_strap linen_thread rope linen_cloth linen_bandage".split()}
 AT.update(cog_wheel="joiner_bench", splint="joiner_bench", steel_axe="joiner_bench", steel_pick="joiner_bench")
-GEAR = ("padded_", "riveted_", "plate_helm", "plate_breast", "plate_legs", "fine_longsword", "fine_axe", "fine_mace", "fine_dagger", "fine_bow", "fine_shield", "gale_staff", "frost_staff", "ember_staff")
+GEAR = ("padded_", "riveted_", "plate_helm", "plate_breast", "plate_legs", "fine_longsword", "fine_axe", "fine_mace", "fine_dagger", "fine_bow", "fine_shield", "repeating_crossbow", "spring_gauntlet", "sprint_greaves", "gale_staff", "frost_staff", "ember_staff", "felling_hatchet", "miners_pick", "field_sickle", "arm_")
 # What the weathering yard makes comes out right only in one country, or only high up.
 RIPENS = {"bog_oak": {"region": "tar_marsh"}, "hone_stone": {"region": "iron_hills"}, "fullers_earth": {"region": "stonevale"},
     "sun_linen": {"region": "dyers_meadow"}, "knee_timber": {"region": "greatwood"}, "cold_set_steel": {"from_m": 200}}
@@ -225,6 +229,9 @@ items["survey_map"] = {"id":"survey_map","name":"Survey Map","form":"solid","sta
 items["old_drawing"] = {"id":"old_drawing","name":"Old Drawing","form":"solid","stage":SID[0],"category":"find","stack":5}
 # Only the Keepsake House gives these, for the worth of any goods.
 items["keepsake"] = {"id":"keepsake","name":"Keepsake","form":"solid","stage":SID[0],"category":"find","stack":100}
+for i, v in BREWS["goods"].items():
+    items[i] = {"id":i,"name":v["name"],"form":"solid","stage":SID[v["stage"]-1],"category":"gear","stack":v["stack"]}
+    recipe(i,v["name"],v["stage"],v["machines"],v["seconds"],parts(v["inputs"]),[{"item":i,"amount":v["amount"]}])
 for i, (kind, level) in HARD.items(): items[i]["by_tool"] = {"kind": kind, "level": level, "without": LOOSE[kind]}
 found = []
 for sec, c, n in rows("alternates.txt"):
@@ -383,6 +390,9 @@ for sec,c,n in rows("charters.txt"):
     if sec!="start": order[st]=order.get(st,0)+1; u["order"]=order[st]; u["cost"]=scaled(parts(cost),SCALE["unlocks"][st-1])
     if name in LESSON: u["note"]=LESSON[name]
     prev=u["id"]; unlocks.append(u)
+for u in unlocks:
+    if u["id"] == BREWS["unlock"]:
+        u["gives"].setdefault("machines", []).extend(BREWS["machines"]); u["gives"].setdefault("recipes", []).extend(BREWS["goods"])
 giver = {}
 for u in unlocks:
     for k in ("recipes", "machines"):
@@ -510,6 +520,36 @@ balance.append({"id":"fare_minutes","value":TF["fare_minutes"],"unit":"count","m
 # what players learn by doing
 SK=json.loads((H/"skills.json").read_text()); balance+=SK["balance"]
 for s in SK["skills"]: s["stage"]=SID[s["stage"]-1]
+# what gear is put together from: a file for each area, in short forms that are spelled out here
+GEAR={k:[] for k in ("traits","patterns","components","reactions","habits")}; gear_files={k:{} for k in GEAR}
+def strengths(t): return {w.split()[0]:int(w.split()[1]) for w in filter(None,(x.strip() for x in t.split(",")))} if isinstance(t,str) else t
+def gear_act(t):
+    if not isinstance(t,str): return t
+    w=t.split(); more=dict(zip(w[3::2],map(int,w[4::2])))
+    if set(more)-{"for","rest"} or len(w)%2==0: raise SystemExit(f"an act reads 'hit burn 20 for 3 rest 8', not {t!r}")
+    return {"when":w[0],"does":w[1],"amount":int(w[2]),**({"seconds":more["for"]} if "for" in more else {}),**({"rest_s":more["rest"]} if "rest" in more else {})}
+def gear_while(t):
+    if not isinstance(t,str): return t
+    when,stats=t.split(":"); return {"while":when.strip(),"stats":strengths(stats)}
+def gear_gives(e):
+    for k in ("traits","stats","needs","eats"):
+        if k in e: e[k]=strengths(e[k])
+    if "acts" in e: e["acts"]=[gear_act(a) for a in e["acts"]]
+    if "whiles" in e: e["whiles"]=[gear_while(a) for a in e["whiles"]]
+    return e
+for f in sorted((H/"gear").glob("*.json")):
+    one=json.loads(f.read_text()); balance+=one.get("balance",[])
+    if strange:=set(one)-set(GEAR)-{"note","balance"}: raise SystemExit(f"gear/{f.name}: {sorted(strange)}?")
+    for k in GEAR:
+        for e in one.get(k,[]):
+            if k=="patterns": e["sockets"]=[{"id":x} if isinstance(x,str) else x for x in e["sockets"]]
+            if k=="components":
+                e["stage"]=SID[e["stage"]-1]; e.setdefault("name",e["id"].replace("_"," ").title())
+                if "cost" in e: e["cost"]=parts(e["cost"])
+                if not e.get("cost"): e.pop("cost",None)
+            if k in ("components","reactions"): gear_gives(e)
+            if k=="habits": e["levels"]=[gear_gives(l) for l in e["levels"]]
+        if one.get(k): gear_files[k][f.stem]=one[k]
 # what heals wounds
 TR=json.loads((H/"treatments.json").read_text())["treatments"]
 if sorted(t["id"] for t in TR)!=sorted(TREAT): raise SystemExit("treatments.json and TREAT differ")
@@ -539,4 +579,6 @@ for n,(i,nm,col,dealt,taken) in enumerate((("worn","Worn","#8a8a86",100,100),("f
 for one in ("animals","expeditions","factory","fights","orders","players","raids"): put("balance",one,json.loads((H/f"{one}.json").read_text()))
 WF=json.loads((H/"world_finds.json").read_text()); finds=WF["finds"]; calls=WF["calls"]; balance+=WF["balance"]
 for k,l in (("resources",resources),("regions",regions),("stages",stages),("clocks",clocks),("finds",finds),("calls",calls),("rarities",rarities),("guilds",guilds),("trades",TF["trades"]),("fare",TF["fare"]),("skills",SK["skills"]),("treatments",TR),("balance",balance)): put(k,"all" if k!="balance" else "content",l)
+for k,files in gear_files.items():
+    for name,l in files.items(): put(k,name,l)
 print({k:len(v) for k,v in dict(items=items,recipes=recipes,machines=machines,transports=T,unlocks=unlocks).items()})

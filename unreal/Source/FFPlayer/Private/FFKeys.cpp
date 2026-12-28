@@ -97,6 +97,7 @@ namespace
 			{TEXT("crouch"), EKeys::LeftAlt},
 			{TEXT("build_menu"), EKeys::B, TEXT("build_menu")},
 			{TEXT("bag"), EKeys::Tab, TEXT("bag")},
+			{TEXT("craft"), EKeys::CapsLock, TEXT("craft")},
 			{TEXT("map"), EKeys::M, TEXT("map")},
 			{TEXT("chat"), EKeys::Enter, TEXT("chat")},
 			{TEXT("talk"), EKeys::T},
@@ -131,6 +132,9 @@ namespace
 			{TEXT("call_horse"), EKeys::N},
 			{TEXT("eat"), EKeys::F2, TEXT("eat")},
 			{TEXT("use_skill"), EKeys::I},
+			{TEXT("throw_flask"), EKeys::Semicolon},
+			{TEXT("wind_spring"), EKeys::Apostrophe},
+			{TEXT("tool_arm"), EKeys::Backslash},
 			{TEXT("photo"), EKeys::F9},
 		};
 	}

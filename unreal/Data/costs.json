@@ -117,12 +117,16 @@
 			{ "name": "game-hearth", "player": true, "eye": [1, 1, -1], "on": [6, 1, -9] },
 			{ "name": "game-land", "player": true, "eye": [0, 1, 2], "on": [-60, 0, 20] },
 			{ "name": "game-wood", "eye": [1802, 117, -2030], "on": [1780, 116, -2060] },
-				{ "name": "game-meadow", "eye": [-137.0, 43.9, -2413.0], "on": [-110.0, 44.0, -2395.0] },
+				{ "name": "game-meadow", "eye": [-80.0, 44.0, -2200.0], "on": [-53.0, 43.5, -2182.0] },
+				{ "name": "game-bushes", "eye": [-44.3, 44.0, -2362.3], "on": [-44.9, 42.8, -2369.3] },
+				{ "name": "game-bramble", "eye": [-316.1, 44.4, -2175.2], "on": [-318.7, 43.3, -2175.2] },
+				{ "name": "game-hazel", "eye": [36.5, 44.2, -2385.6], "on": [33.1, 43.5, -2385.6] },
+				{ "name": "game-shrub", "eye": [-145.3, 44.0, -1984.6], "on": [-148.3, 43.4, -1984.6] },
 				{ "name": "game-heath", "eye": [731.0, 48.0, -1726.0], "on": [750.0, 51.2, -1750.0] },
 				{ "name": "game-woods", "eye": [-304.1, 44.1, -2169.0], "on": [-271.1, 43.9, -2141.0] },
 				{ "name": "game-start", "eye": [1792.0, 115.9, -2040.0], "on": [1800.0, 113.5, -2012.0] },
 				{ "name": "game-peaks", "eye": [1730.0, 132.4, -1925.0], "on": [2560.0, 296.4, -2700.0] },
-				{ "name": "game-peaks-yard", "eye": [1760.0, 113.8, -1985.0], "on": [1926.0, 281.8, -2668.0] },
+				{ "name": "game-peaks-yard", "eye": [1760.0, 115.6, -1985.0], "on": [1926.0, 281.8, -2668.0] },
 				{ "name": "game-peaks-wall", "eye": [1900.0, 145.3, -2110.0], "on": [1998.0, 202.3, -2258.0] },
 				{ "name": "game-heath", "eye": [731.0, 48.0, -1726.0], "on": [750.0, 51.2, -1750.0] },
 				{ "name": "game-far", "eye": [2100.0, 45.8, -740.0], "on": [2168.0, 53.1, -552.0] },
@@ -157,22 +161,24 @@
 		"pc": { "map": "client/world/maps/world.ffmap", "prepare": "factory.json", "settle": 20, "measure": 20, "views": [
 			{ "name": "pc-hearth", "player": true, "eye": [1, 1, -1], "on": [6, 1, -9] },
 			{ "name": "pc-wood", "eye": [1802, 117, -2030], "on": [1780, 116, -2060] },
-			{ "name": "pc-meadow", "eye": [-137.0, 43.9, -2413.0], "on": [-110.0, 44.0, -2395.0] },
+			{ "name": "pc-meadow", "eye": [-80.0, 44.0, -2200.0], "on": [-53.0, 43.5, -2182.0] },
 			{ "name": "pc-woods", "eye": [-304.1, 44.1, -2169.0], "on": [-271.1, 43.9, -2141.0] },
 			{ "name": "pc-start", "eye": [1792.0, 115.9, -2040.0], "on": [1800.0, 113.5, -2012.0] }
 		], "steps": {
-			"from": "high", "also": {},
+			"from": "high", "also": { "r.Shadow.Virtual.SMRT.RayCountDirectional": 8, "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional": 4, "r.LumenScene.DirectLighting.UpdateFactor": 64, "r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget": 100, "r.Lumen.ScreenProbeGather.ShortRangeAO.HorizonSearch.SliceCount": 2, "r.Lumen.TranslucencyVolume.GridPixelSize": 64, "r.Lumen.TranslucencyVolume.RadianceCache.GridResolution": 24, "r.Lumen.TranslucencyVolume.RadianceCache.NumProbesToTraceBudget": 70, "r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution": 16, "r.TSR.RejectionAntiAliasingQuality": 2, "r.TSR.History.UpdateQuality": 3, "r.TSR.History.ScreenPercentage": 200, "r.Shadow.Virtual.ResolutionLodBiasDirectional": 0 },
 			"sets": [
 				{ "name": "as it is", "set": {} },
-				{ "name": "every pixel", "set": { "r.ScreenPercentage": 100 } },
-				{ "name": "fewer pixels", "set": { "r.ScreenPercentage": 75 } },
-				{ "name": "smoothing of the middle level", "set": { "sg.AntiAliasingQuality": 2 } },
-				{ "name": "sharpened more", "set": { "r.Tonemapper.Sharpen": 1.2 } },
-				{ "name": "bounced light and reflections of the middle level", "set": { "sg.GlobalIlluminationQuality": 1, "sg.ReflectionQuality": 1 } },
-				{ "name": "shadows of the low level", "set": { "sg.ShadowQuality": 1 } },
-				{ "name": "plants end sooner", "set": { "ff.Land.Reach": 0.7 } },
-				{ "name": "plants stand still", "set": { "ff.Land.Wind": 0 } },
-				{ "name": "after-effects and effects lower", "set": { "sg.PostProcessQuality": 2, "sg.EffectsQuality": 1 } }
+				{ "name": "fewer rays for soft shadows", "set": { "r.Shadow.Virtual.SMRT.RayCountDirectional": 4, "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional": 2 } },
+				{ "name": "coarser shadows", "set": { "r.Shadow.Virtual.ResolutionLodBiasDirectional": 0.5 } },
+				{ "name": "bounced light renewed less often", "set": { "r.LumenScene.DirectLighting.UpdateFactor": 128, "r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget": 50, "r.Lumen.ScreenProbeGather.ShortRangeAO.HorizonSearch.SliceCount": 1 } },
+				{ "name": "lighter haze light", "set": { "r.Lumen.TranslucencyVolume.GridPixelSize": 128, "r.Lumen.TranslucencyVolume.RadianceCache.GridResolution": 12, "r.Lumen.TranslucencyVolume.RadianceCache.NumProbesToTraceBudget": 30 } },
+				{ "name": "smaller light probes", "set": { "r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution": 8 } },
+				{ "name": "simpler edges in the smoothing", "set": { "r.TSR.RejectionAntiAliasingQuality": 1 } },
+				{ "name": "simpler blend in the smoothing", "set": { "r.TSR.History.UpdateQuality": 2 } },
+				{ "name": "smoothing at 150%", "set": { "r.TSR.History.ScreenPercentage": 150 } },
+				{ "name": "coarser shapes", "set": { "r.Nanite.MaxPixelsPerEdge": 1.5 } },
+				{ "name": "all of these", "set": { "r.Shadow.Virtual.SMRT.RayCountDirectional": 4, "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional": 2, "r.LumenScene.DirectLighting.UpdateFactor": 128, "r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget": 50, "r.Lumen.ScreenProbeGather.ShortRangeAO.HorizonSearch.SliceCount": 1, "r.Lumen.TranslucencyVolume.GridPixelSize": 128, "r.Lumen.TranslucencyVolume.RadianceCache.GridResolution": 12, "r.Lumen.TranslucencyVolume.RadianceCache.NumProbesToTraceBudget": 30, "r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution": 8, "r.TSR.RejectionAntiAliasingQuality": 1, "r.TSR.History.UpdateQuality": 2, "r.TSR.History.ScreenPercentage": 150, "r.Nanite.MaxPixelsPerEdge": 1.5, "r.Shadow.Virtual.ResolutionLodBiasDirectional": 0.5 } },
+				{ "name": "all of these at 75% of the pixels", "set": { "r.Shadow.Virtual.SMRT.RayCountDirectional": 4, "r.Shadow.Virtual.SMRT.SamplesPerRayDirectional": 2, "r.LumenScene.DirectLighting.UpdateFactor": 128, "r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget": 50, "r.Lumen.ScreenProbeGather.ShortRangeAO.HorizonSearch.SliceCount": 1, "r.Lumen.TranslucencyVolume.GridPixelSize": 128, "r.Lumen.TranslucencyVolume.RadianceCache.GridResolution": 12, "r.Lumen.TranslucencyVolume.RadianceCache.NumProbesToTraceBudget": 30, "r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution": 8, "r.TSR.RejectionAntiAliasingQuality": 1, "r.TSR.History.UpdateQuality": 2, "r.TSR.History.ScreenPercentage": 150, "r.Nanite.MaxPixelsPerEdge": 1.5, "r.Shadow.Virtual.ResolutionLodBiasDirectional": 0.5, "r.ScreenPercentage": 75 } }
 			]
 		} }
 	}

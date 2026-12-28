@@ -81,3 +81,20 @@ Made by the UI area. None of these is a decision of the person.
 2026-12-26. Controller: pages are used with a pointer on the left stick; the menus themselves add button names in place of key names, shoulder buttons for tabs, a second click, and letters to point at. Buttons are not rebindable: in `FFPlayerController.cpp` one button does different things by what is in hand, so the key settings (one key, one action) do not fit them, and a second table of bindings would be a change of the engine code that nobody has tried on the PC yet. Several building actions (fine grid, keep in place, height, copy, undo, redo, pick more) and push to talk have no button; the settings say nothing else.
 
 2026-12-27. Controller buttons can be changed (replaces "not rebindable" of 2026-12-26): one table of action to button, beside the keys, kept by the engine. Actions without a free button are B held plus a button (grid LT, keep RT, height D-pad up/down, copy and pick more D-pad left/right, take back LB, do again RB, take the same R3, talk L3). With a weapon out B stays the step aside. View, Menu and plain D-pad left/right are fixed. Closing the window asks as "leave" does; a second close goes through.
+
+2026-12-27. Everything made by hand is on one screen with its own key (Caps Lock); the bag and every bench lead to it, forged weapons and armour are linked. What is done from a menu (making, eating, splitting, dropping, chest goods) puts a drawn weapon away by itself when the fight allows it; a refused command leaves it out. The line of life is always on the screen, with room for food and water.
+**2026-12-27, sharp pictures of goods.** A good shown alone on the bench was its 256 pixel picture blown up to about 520, and more on larger
+screens. `art/large` has them at 768, with grain on the goods of the first two stages, which had plain colours. WebP (crate `image-webp`, pure Rust) because
+PNG would have been five times as large. `Look::icon` picks the size by itself, so no screen has to ask; a thread reads the picture, six are kept, and until one
+is ready the small one shows. The bench was rendered anew at 2560 x 1440 without a thing on it, where one had been painted out before.
+
+**2026-12-27, the pictures of things are made ready ahead.** The first played game on a PC stood still for 0.15 to 0.7 seconds each time a menu opened. Ten sheets hold the pictures of all models, and each took 280 ms when the first picture on it was drawn. Now three threads make them ready as soon as the menus exist, and the graphics chip gets one with each picture of the game. Whatever isn't ready yet stays blank for that moment instead of stopping the game. Measured on four cores without an engine, 1920 by 1080: the first bag 1395 ms before and 13 after, the first picture in a world 1175 and 27; every other screen opens in under 20. All ten sheets now always lie on the graphics chip, about 220 MB.
+
+**2026-12-27, windows over the game, and numbers for tools and weapons.** The bag, chests, crafting and the build menu no longer cover the world: each is a
+window with a quiet dark ground and the quick slots stay under it, to drag things onto. The other pages stay pages, since one reads them and doesn't come back
+to them every minute. The bag has only the bag and what is worn; crafting has its own window with a button that is held: each run is one wish of its own, sent
+when the one before is done, so the server needs nothing new and letting go never leaves a queue. The line for a number of runs stays beside it. In the build
+menu one press takes a building in hand, without a second button. The engine keeps the numbers as before, `kind:id` in the player's settings file, with the new
+kind `item`; an older version leaves such a number empty. Which tool waits in the hand is told to the server (`Holds`), which checks the bag; for gathering the
+best tool that is carried is still used by itself. The wheel goes through the numbers while nothing to build is in
+hand, where it raises; also with a weapon out, or it could not leave the weapon that it chose.

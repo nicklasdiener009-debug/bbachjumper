@@ -278,7 +278,7 @@ impl Knack {
 }
 
 /// The branches of skills, in the order in which the game tells of them.
-pub const BRANCHES: [&str; 5] = ["fighting", "farming", "building", "defending", "exploring"];
+pub const BRANCHES: [&str; 6] = ["fighting", "farming", "building", "defending", "exploring", "tinkering"];
 
 /// Something a player learns by doing, and the skill that comes before it.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -502,6 +502,13 @@ pub struct Catalogue {
 }
 
 #[derive(Deserialize)]
+struct Told {
+    name: String,
+    #[serde(default)]
+    description: String,
+}
+
+#[derive(Deserialize)]
 struct Number {
     value: f64,
 }
@@ -612,6 +619,13 @@ impl Catalogue {
         let texts = format!("extra/texts/{language}.json");
         if let Some(file) = extra(&texts)? {
             all.texts = typed(&texts, file)?;
+        }
+        // What gear is put together from is told by name; a translation goes before the name in the data.
+        for (folder, kind) in [("components", "component"), ("reactions", "reaction")] {
+            for (id, named) in list::<Told>(files, folder).unwrap_or_default() {
+                all.texts.entry(format!("{kind}.{id}.name")).or_insert(named.name);
+                all.texts.entry(format!("{kind}.{id}.description")).or_insert(named.description);
+            }
         }
         Ok(all)
     }

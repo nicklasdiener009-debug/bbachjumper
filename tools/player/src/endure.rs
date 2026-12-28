@@ -68,6 +68,8 @@ fn content() -> Done<Content> {
     // Nor how they fare at night: its players stand about for days, and would be struck down and wake elsewhere.
     c.balance.insert("stray_most_per_player".into(), 0);
     c.balance.insert("wolf_every_seconds".into(), 0);
+    c.balance.insert("boar_charge_mm".into(), 0);
+    c.balance.insert("stag_charge_mm".into(), 0);
     let first = c.recipes.len();
     let solid = |(_, i): &(usize, &ff_content::Item)| i.form == Form::Solid;
     let by_hand = |id: String, inputs, outputs, stage| Recipe {

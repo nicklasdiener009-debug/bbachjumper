@@ -186,7 +186,7 @@ pub(crate) fn carried(pos: Pos, ground: &dyn Ground, solids: &dyn Solids) -> boo
 const CEILING_PLAY_MM: i32 = 3000;
 /// The room that an airship takes, envelope and all, when it moves.
 const AIR_WIDE_MM: i32 = 3200;
-const AIR_TALL_MM: i32 = 6000;
+const AIR_TALL_MM: i32 = 6600;
 
 /// The room that one of these needs.
 pub(crate) fn space(pos: Pos, limits: &Limits) -> Box3 {

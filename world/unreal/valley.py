@@ -133,9 +133,13 @@ def rock(k, name, size, tint):
         for along in (x, y):
             flat = k.add("CombineXYZ")
             a, up = k.maths("ADD", along, n0 if along is y else e0), k.maths("ADD", z, ground0)
-            wave = lambda one, f, other, g, much: times(sine(plus(times(one, f), times(sine(times(other, g)), much))), looks.ROCK_BEND / wider)
-            k.join(plus(k.maths("DIVIDE", a, long), wave(up, .41, a, .23, 1.7)), flat.inputs[0])
-            k.join(plus(k.maths("DIVIDE", up, long), wave(a, .37, up, .19, 1.3)), flat.inputs[1])
+            bend, turns = looks.ROCK_BEND, (.41, .23, .37, .19)
+            if wider > 1:
+                slow, quick = (6.2832 / one for one in looks.ROCK_WAVE)
+                bend, turns = looks.ROCK_SWAY, (quick, slow, slow, quick)
+            wave = lambda one, f, other, g, much: times(sine(plus(times(one, f), times(sine(times(other, g)), much))), bend)
+            k.join(plus(k.maths("DIVIDE", a, long), wave(up, turns[0], a, turns[1], 1.7)), flat.inputs[0])
+            k.join(plus(k.maths("DIVIDE", up, long), wave(a, turns[2], up, turns[3], 1.3)), flat.inputs[1])
             seen.append(k.picture(f"soil_{name}_{one}.jpg", one == "b", flat.outputs[0]).outputs[0])
         return k.mix("MIX", north, seen[1], seen[0])
 
@@ -205,7 +209,7 @@ def soil():
     rise = k.maths("SUBTRACT", k.maths("DIVIDE", deep, float(looks.ROCK_WIDE)), .5)
     soft = lambda a: k.maths("MULTIPLY", k.maths("MULTIPLY", k.held(a), k.held(a)), k.maths("SUBTRACT", 3.0, times(k.held(a), 2.0)))
     low, high_ = looks.SNOWHOLDS
-    up = soft(k.maths("DIVIDE", k.maths("ADD", k.maths("ADD", z, ground0 - looks.SNOWLINE), k.maths("ADD", times(wide, 34.0), times(rise, 60.0))), float(looks.SNOWFULL)))
+    up = soft(k.maths("DIVIDE", k.maths("ADD", k.maths("ADD", z, ground0 - looks.SNOWLINE), k.maths("ADD", times(wide, 34.0), times(rise, 30.0))), float(looks.SNOWFULL)))
     cap = k.maths("MULTIPLY", up, soft(k.maths("DIVIDE", k.maths("SUBTRACT", k.maths("ADD", level, times(rise, .22)), low), high_ - low)))
     colour = k.mix("MIX", cap, colour, (*looks.SNOW, 1))
     k.join(colour, k.b.inputs["Base Color"])
@@ -314,8 +318,8 @@ def tones(name):
     light = k.maths("ADD", low, k.maths("MULTIPLY", paint[1], 1 - low))
     c = k.mix("MULTIPLY", 1.0, c, grey(k, light))
     k.join(c, k.b.inputs["Base Color"])
-    k.b.inputs["Roughness"].default_value = looks.LEAF_DULL
-    k.b.inputs["Specular IOR Level"].default_value = looks.LEAF_SHINE
+    k.b.inputs["Roughness"].default_value = looks.DULL.get(base, looks.LEAF_DULL)
+    k.b.inputs["Specular IOR Level"].default_value = looks.SHINE.get(base, looks.LEAF_SHINE)
     leafy(k, c, much * .9)
     return k.m
 
@@ -599,7 +603,7 @@ if standing.exists():
 near &= (far > 2.2) | np.isin(np.array(land.names)[grown["plant"]], ["turf", "turf_high"])      # the game parts leaves before the eye
 near &= ~np.isin(np.array(land.names)[grown["plant"]], list(looks.FLIES))      # without the engine's clock they lie on the ground
 for one in grown[near]:
-    names = plants.SHAPES[land.names[one["plant"]]]
+    names = plants.FULL.get(land.names[one["plant"]] + "_full" * bool(land.bushes), plants.SHAPES[land.names[one["plant"]]])
     name, away = names[int(one["pick"]) % len(names)], math.hypot(one["at"][0] - n0, one["at"][1] - e0)
     if name in about["steps"]:
         k = sum(away > start * version["foliage.LODDistanceScale"] for start in about["from"][1:len(about["steps"][name])])

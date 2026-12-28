@@ -7,6 +7,7 @@
 #include "FFLinkSubsystem.generated.h"
 
 class UStaticMesh;
+class FFFSteam;
 
 FFLINK_API DECLARE_LOG_CATEGORY_EXTERN(LogFFLink, Log, All);
 DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnFrame, const FfFrame&);
@@ -90,6 +91,12 @@ public:
 
 	/// How thick the leaves stand above the eyes, 0 to 1. FFLand writes it, FFSky lets the eyes get used to it.
 	float Leaves = 0.f;
+	/// The eyes are suddenly somewhere else: a new start, a journey, a measured view. FFSky then waits for nothing.
+	bool bElsewhere = true;
+
+	/// What the hands are about to build would fill this. FFHands writes it in every frame, FFLand lays the grass down
+	/// there and empties it.
+	FBox Site = FBox(ForceInit);
 
 	/// The horses near the eyes, see FFHorses.h.
 	FFFHorses Horses;
@@ -119,6 +126,12 @@ private:
 	bool LookUp();
 
 	FFFLibrary Lib;
+	/// Friends through Steam. Gone before the library is.
+	TSharedPtr<FFFSteam> Steam;
+	/// An invitation from Steam, until the main menu is there to take it.
+	FString Invited;
+	double SteamTold = 0.0;
+	void Friends(double Seconds);
 	FfClient* Running = nullptr;
 	FString Wrong;
 	FfWeather Sky = {};

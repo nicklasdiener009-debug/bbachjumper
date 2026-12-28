@@ -121,6 +121,8 @@ pub struct News {
     skyline: Option<(u64, Vec<TallSeen>)>,
     /// What everybody was told of horse carts, and what is new.
     carts: CartNews,
+    /// How everybody's gear looks in this step.
+    gear: crate::gear_news::Looks,
     /// What everybody is doing. It goes on from tick to tick.
     pub doings: Doings,
 }
@@ -288,8 +290,12 @@ pub struct Guest {
     game_told: Vec<u16>,
     /// The last `Health`; none yet is a whole one.
     health: Option<ServerMessage>,
+    /// Food and water as last told.
+    needs: (u8, u8),
     /// What was last said in `Gear`.
     gear: ff_api::GearCode,
+    /// And of all that is fitted to gear.
+    gear_told: crate::gear_news::Told,
     /// What was last said in `Pieces`.
     pieces: Vec<ff_api::Piece>,
 }
@@ -716,11 +722,13 @@ impl Guest {
             swords_told: Default::default(),
             game_told: vec![],
             health: None,
+            needs: (100, 100),
             finds: vec![],
             mates_told: false,
             map_told: None,
             skyline_told: vec![],
             gear: <_>::default(),
+            gear_told: <_>::default(),
             pieces: vec![],
             calls: vec![],
         }
@@ -967,6 +975,16 @@ impl Guest {
         if pieces != self.pieces {
             self.pieces.clone_from(&pieces);
             out.push(ServerMessage::Pieces { list: pieces });
+        }
+        let mut told = std::mem::take(&mut self.gear_told);
+        out.extend(
+            told.look(world, &mut news.gear, (self.player, self.team), tick, |team, pos| self.sees(me, team, pos, 0)),
+        );
+        self.gear_told = told;
+        let needs = world.needs(self.player);
+        if needs != self.needs {
+            out.push(ServerMessage::Needs { food: needs.0, water: needs.1 });
+            self.needs = needs;
         }
         let health = fights::health(world, self.player);
         if health != self.health {
@@ -1527,7 +1545,12 @@ impl Guest {
             let (is, old) = (news.doings.of(player), before.remove(&player));
             let told = match old {
                 Some((was, told)) if was == is => told,
-                _ => BodyNews { at: is.at.filter(|e| known.contains(e) || self.knows(news, *e)), ..is },
+                _ => BodyNews {
+                    at: is.at.filter(|e| known.contains(e) || self.knows(news, *e)),
+                    // What comes out of a parcel is for the own team to know.
+                    in_hand: is.in_hand.filter(|_| p.team == self.team || is.doing != ff_protocol::Doing::Stooping {}),
+                    ..is
+                },
             };
             if old.is_none_or(|(_, before)| before != told) {
                 new.push(told);

@@ -15,6 +15,10 @@
      "plank",
      "timber_beam",
      "peg"
+    ],
+    "structures": [
+     "timber_foundation",
+     "timber_foundation_stairs"
     ]
    },
    "tasks": [
@@ -78,8 +82,6 @@
     ],
     "structures": [
      "plank_floor",
-     "timber_foundation",
-     "timber_foundation_stairs",
      "timber_stairs",
      "timber_ladder",
      "timber_post",
@@ -174,7 +176,8 @@
     ],
     "machines": [
      "farmstead",
-     "chest"
+     "chest",
+     "trencher_table"
     ]
    },
    "tasks": [
@@ -877,7 +880,10 @@
      "padded_hose",
      "riveted_coif",
      "riveted_shirt",
-     "riveted_hose"
+     "riveted_hose",
+     "felling_hatchet",
+     "miners_pick",
+     "field_sickle"
     ]
    },
    "tasks": [
@@ -1108,7 +1114,8 @@
      "mud_settling",
      "slag_crushing",
      "tar_rendering",
-     "small_beer"
+     "small_beer",
+     "flask"
     ],
     "machines": [
      "boiling_vat",
@@ -1117,7 +1124,8 @@
      "cistern",
      "ore_washer",
      "rendering_vat",
-     "millpond_wheel"
+     "millpond_wheel",
+     "blending_vat"
     ],
     "transports": [
      "pipe_1",
@@ -2211,7 +2219,10 @@
      "cold_spring",
      "bronze_valve",
      "piston_pump",
-     "pumped_heart"
+     "pumped_heart",
+     "repeating_crossbow",
+     "spring_gauntlet",
+     "sprint_greaves"
     ],
     "machines": [
      "great_cistern",
@@ -2933,6 +2944,9 @@
      "wire_cutters",
      "soft_boots",
      "grappling_hook",
+     "arm_hook",
+     "arm_claw",
+     "arm_drill",
      "clockwork_spider",
      "guard_body",
      "winding_key"
@@ -5091,6 +5105,8 @@
    "copper_foil",
    "cut_stone",
    "ember_staff",
+   "felling_hatchet",
+   "field_sickle",
    "fine_cutter",
    "flax_fibre",
    "fodder",
@@ -5108,6 +5124,7 @@
    "linen_cloth",
    "linen_thread",
    "loose_stone",
+   "miners_pick",
    "mortar",
    "nail",
    "padded_cap",
@@ -5151,6 +5168,7 @@
    "shaping_bench",
    "storehouse",
    "stud_fold",
+   "trencher_table",
    "wall_store",
    "water_wheel",
    "weaving_shed"
@@ -5233,6 +5251,8 @@
    "copper_ore",
    "cut_stone",
    "ember_staff",
+   "felling_hatchet",
+   "field_sickle",
    "fine_cutter",
    "flax",
    "flax_fibre",
@@ -5254,6 +5274,7 @@
    "linen_cloth",
    "linen_thread",
    "loose_stone",
+   "miners_pick",
    "mortar",
    "nail",
    "oak_log",

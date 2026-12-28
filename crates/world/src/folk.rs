@@ -43,12 +43,21 @@ impl World {
         let fare = folk.into_iter().flat_map(|f| [f.meal, f.drink]).filter(|f| self.fare_left(*f) > 0).flatten();
         let fare = fare.filter_map(|(item, _)| Some(&self.content.fare(item)?.knack));
         let skills = self.skills_of(player).map(|s| &s.knack);
-        trades.chain(fare).chain(skills).fold(Knack::default(), |all, one| all.and(one))
+        let mut all = trades.chain(fare).chain(skills).fold(Knack::default(), |all, one| all.and(one));
+        all.walk_pct = all.walk_pct * self.feet_pct(player) / 100;
+        all.breath_pct = all.breath_pct * self.needs_breath_pct(player) / 100;
+        all
+    }
+
+    /// What is on their feet makes somebody walk faster, in percent.
+    fn feet_pct(&self, player: PlayerId) -> u32 {
+        let piece = self.fights.kits.on(player, 5).and_then(|tag| self.fights.tagged(player, tag));
+        piece.map_or(100, |n| self.content.spring_run_pct(&self.as_worn(&self.pieces(player)[n])))
     }
 
     /// Everybody whose knack may differ from the usual.
     pub(crate) fn knacked(&self) -> BTreeSet<PlayerId> {
-        self.folk.keys().chain(self.learners.keys()).copied().collect()
+        self.folk.keys().chain(self.learners.keys()).chain(self.fights.kits.of.keys()).copied().collect()
     }
 
     /// Makes the bag as large as these trades and skills say.
@@ -82,17 +91,15 @@ impl World {
     }
 
     pub(crate) fn eat(&mut self, who: Who, item: ItemId) -> Result<(), Refusal> {
-        let drink = self.content.fare(item).ok_or(Refusal::NotPossibleHere {})?.drink;
+        self.content.fare(item).ok_or(Refusal::NotPossibleHere {})?;
         let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
         bag.take(&vec![(item, 1)])?;
-        let lasts =
-            self.number("fare_minutes", 30) * 60 * STEPS_PER_SECOND * u64::from(self.knack(who.id).fare_pct) / 100;
         self.set_bag(who, bag);
         self.count(|b| &mut b.used, &[(item, 1)]);
-        let until = self.step + lasts;
-        let folk = self.folk.entry(who.id).or_default();
-        *(if drink { &mut folk.drink } else { &mut folk.meal }) = Some((item, until));
+        self.nourish(who.id, item, 100);
+        self.take_in(who.id, item, true);
         if self.able(who.id, Ability::ShareFare) {
+            let Some((drink, until)) = self.fare_until(who.id, item) else { return Ok(()) };
             for mate in self.mates_near(who.team, who.pos, "skill_share_mm") {
                 let had = self.folk.get(&mate).and_then(|f| if drink { f.drink } else { f.meal });
                 // nobody loses what they chose themselves
@@ -105,18 +112,41 @@ impl World {
         Ok(())
     }
 
+    /// Whether this is a drink, and until when it would work in this player.
+    fn fare_until(&self, player: PlayerId, item: ItemId) -> Option<(bool, u64)> {
+        let drink = self.content.fare(item)?.drink;
+        let lasts =
+            self.number("fare_minutes", 30) * 60 * STEPS_PER_SECOND * u64::from(self.knack(player).fare_pct) / 100;
+        Some((drink, self.step + lasts))
+    }
+
+    /// What a meal or drink changes about somebody from now on. Unless they chose it: only where there is none.
+    pub(crate) fn take_in(&mut self, player: PlayerId, item: ItemId, chosen: bool) {
+        let Some((drink, until)) = self.fare_until(player, item) else { return };
+        let had = self.folk.get(&player).and_then(|f| if drink { f.drink } else { f.meal });
+        if chosen || self.fare_left(had) == 0 {
+            let folk = self.folk.entry(player).or_default();
+            *(if drink { &mut folk.drink } else { &mut folk.meal }) = Some((item, until));
+        }
+    }
+
     /// Before the players move: everybody who has a trade or has eaten walks and works at
     /// their own pace, and who has a bad leg limps and doesn't run.
     pub(crate) fn set_paces(&mut self) {
+        // everybody, since whoever takes a tool off has to be slow again
         let all: Vec<PlayerId> = self.players.all().map(|(id, _)| id).collect();
-        for player in all {
-            let (k, gait) = (self.knack(player), self.gait(player));
-            let walk = k.walk_pct * gait.pct / 100;
-            self.players.set_pace(player, Pace { walk, hand: k.hand_pct, gather: k.gather_pct });
-            // a horse runs on its own legs
-            if !gait.runs && !self.animals.carries(player) {
-                self.players.stop_running(player);
-            }
+        all.into_iter().for_each(|p| self.set_pace_of(p));
+    }
+
+    pub(crate) fn set_pace_of(&mut self, player: PlayerId) {
+        let (k, gait) = (self.knack(player), self.gait(player));
+        let walk = k.walk_pct * gait.pct / 100 * self.gear_pace_pct(player) / 100 * self.claw_walk_pct(player) / 100;
+        let by_tool = self.players.gathering(player).map_or(100, |item| self.by_hand(player, item).pace_pct);
+        let gather = self.tool_pace(player, k.gather_pct * by_tool / 100);
+        self.players.set_pace(player, Pace { walk, hand: k.hand_pct, gather });
+        // a horse runs on its own legs
+        if !gait.runs && !self.animals.carries(player) {
+            self.players.stop_running(player);
         }
     }
 
@@ -179,7 +209,7 @@ fn helped(helpers: &[(PlayerId, &ff_players::Player, u32)], id: PlayerId, p: &ff
     helpers.iter().filter(near).map(|(.., tend)| *tend).max().unwrap_or(100)
 }
 
-fn within(a: ff_base::Pos, b: ff_base::Pos, far: i64) -> bool {
+pub(crate) fn within(a: ff_base::Pos, b: ff_base::Pos, far: i64) -> bool {
     let d = |a: i32, b: i32| i64::from(a) - i64::from(b);
     let (x, y, z) = (d(a.x, b.x), d(a.y, b.y), d(a.z, b.z));
     x.abs() <= far && y.abs() <= far && z.abs() <= far && x * x + y * y + z * z <= far * far

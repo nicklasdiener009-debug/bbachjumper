@@ -1,0 +1,3 @@
+[
+  {"id": "blade", "name": "Blades", "place": "weapon", "goods": ["iron_ore"], "sockets": [{"id": "process"}, {"id": "second_process", "takes": "process", "skill": "second_process"}]}
+]

@@ -8,7 +8,7 @@ use crate::look::*;
 use crate::measured as m;
 use crate::record::Record;
 use crate::{Door, Next};
-use egui::{pos2, vec2, Align2, Color32, Rect, Response, Sense, Ui, Vec2};
+use egui::{pos2, vec2, Align, Align2, Color32, Rect, Response, Sense, Ui, Vec2};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -34,7 +34,7 @@ pub struct Machine {
     copied: Option<(String, String, f64)>,
     /// The side of a station that was chosen. None: by hand, unless the machine has work of its own.
     hand: Option<bool>,
-    crafting: super::bag::Crafting,
+    crafting: super::craft::Crafting,
 }
 
 /// The sign and the colour of a state; the words are in machine.json.
@@ -129,6 +129,11 @@ impl Machine {
             let done = self.crafting.show(ui, kit, &title, Some((0, names)), hand);
             if let Some(n) = done.side {
                 self.hand = Some(n == 0);
+            }
+            // From every bench to the one screen with all of it.
+            let all = kit.say("craft.everything");
+            if m::word_button(ui, kit, done.foot, &all, m::LEAST + 1.0, false, true).clicked() {
+                return Next::Open(crate::Screen::Craft);
             }
             return done.next.unwrap_or(if done.close { Next::Close } else { Next::Stay });
         }
@@ -811,40 +816,57 @@ impl Machine {
         next
     }
 
-    /// A lever, watcher or signal gate: what it says and when, and its ropes.
+    /// A lever, watcher or signal gate: the thing itself with what it says, and beside it when it
+    /// says so and its ropes.
     fn signal(&mut self, ui: &mut Ui, kit: &Kit, a: &Value) -> Next {
         let id = text_of(&a["machine"]);
-        let w = kit.window(ui, &kit.words.name("transport", id), vec2(1080.0, 664.0));
+        let w = kit.window(ui, &kit.words.name("transport", id), vec2(1212.0, 720.0));
         let mut next = if w.closed { Next::Close } else { Next::Stay };
         let mut room = w.room;
         let signal = &a["signal"];
         let on = yes(&signal["on"]);
         let sets = list(&signal["sets"]);
-        let head = cut_top(&mut room, 48.0);
-        let at = pos2(head.left(), head.top() + 8.0);
+
+        // At the left what it says: its line is full while it is on.
+        let mut left = cut_left(&mut room, 260.0);
+        room.min.x += 56.0;
+        let says = cut_top(&mut left, 62.0);
         let words = kit.say(if on { "machine.signal.on" } else { "machine.signal.off" });
-        kit.write_in(ui.painter(), at, head.width() - 200.0, &words, BODY, TEXT, Weight::Bold);
-        // Only a lever is thrown by hand.
+        let p = ui.painter();
+        m::words(p, says.min, Align::Min, &words, m::PLACE, m::BONE, Weight::Fell, false);
+        let from = says.min + vec2(0.0, 52.0);
+        let long = 220.0;
+        m::rule(p, from, long, 1, 6.0, 0.4, false);
+        // Only a lever is thrown by hand, and there the line is where one is.
         if sets.is_empty() {
-            let switch = Rect::from_min_size(pos2(head.right() - 180.0, head.top()), vec2(180.0, 40.0));
+            if on {
+                m::chalk(kit, p, from, from + vec2(long, 0.0), m::STROKE, 1.0);
+            }
+            let switch = Rect::from_min_size(from + vec2(0.0, 28.0), vec2(long, 40.0));
             let key = if on { "machine.switch_off" } else { "machine.switch_on" };
-            if kit.button_at(ui, switch, &kit.say(key), Kind::Main, true).clicked() {
+            if m::main_button(ui, kit, switch, &kit.say(key), true).clicked() {
                 next = self.wish(json!({"do": "set_switch", "on": !on}));
             }
         } else {
-            let row = cut_top(&mut room, 48.0);
-            for (n, set) in sets.iter().map(text_of).enumerate() {
-                let place = Rect::from_min_size(pos2(row.left() + n as f32 * 250.0, row.top()), vec2(240.0, 38.0));
-                let kind = if signal["set"] == set { Kind::Chosen } else { Kind::Plain };
-                let label = kit.say(&format!("machine.signal.set_{set}"));
-                if kit.button_at(ui, place, &label, kind, true).clicked() && signal["set"] != set {
-                    next = self.wish(json!({"do": "set_signal", "signal": set}));
-                }
+            if on {
+                m::line(p, from, from + vec2(long, 0.0), m::STROKE, m::BONE, false);
             }
+            let under = cut_top(&mut room, 46.0);
+            inside(ui, under, "sets", |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    for set in sets.iter().map(text_of) {
+                        let label = kit.say(&format!("machine.signal.set_{set}"));
+                        let chosen = signal["set"] == set;
+                        if choice(ui, kit, &label, m::ITEM, chosen) && !chosen {
+                            next = self.wish(json!({"do": "set_signal", "signal": set}));
+                        }
+                    }
+                });
+            });
         }
         if signal["set"] == "carries" {
-            let mut goods = cut_top(&mut room, 150.0);
-            goods.max.y -= 10.0;
+            let mut goods = cut_top(&mut room, 80.0);
+            goods.max.y -= 8.0;
             scrolled(ui, goods, "goods", |ui| {
                 ui.horizontal_wrapped(|ui| {
                     for item in std::iter::once("").chain(list(&signal["choices"]).iter().map(text_of)) {
@@ -852,8 +874,8 @@ impl Machine {
                             "" => kit.say("machine.signal.anything"),
                             item => kit.words.name("item", item),
                         };
-                        let kind = if signal["item"] == item { Kind::Chosen } else { Kind::Plain };
-                        if kit.button(ui, &name, kind, true, vec2(228.0, 34.0)).clicked() && signal["item"] != item {
+                        let chosen = signal["item"] == item;
+                        if choice(ui, kit, &name, m::SENTENCE, chosen) && !chosen {
                             next = self.wish(json!({"do": "set_signal", "signal": "carries", "item": item}));
                         }
                     }
@@ -866,25 +888,24 @@ impl Machine {
             (_, true) => &[("inputs", "machine.signal.watches"), ("outputs", "machine.signal.outputs")],
             _ => &[("inputs", "machine.signal.inputs"), ("outputs", "machine.signal.outputs")],
         };
-        let wide = room.width() / sides.len() as f32;
-        for (side, title) in sides {
-            let mut place = cut_left(&mut room, wide);
-            place.max.x -= 16.0;
+        let wide = (room.width() - 42.0 * (sides.len() - 1) as f32) / sides.len() as f32;
+        for (n, (side, title)) in sides.iter().enumerate() {
+            let at = room.min + vec2(n as f32 * (wide + 42.0), 0.0);
+            let mut place = Rect::from_min_max(at, pos2(at.x + wide, room.bottom()));
+            let top = cut_top(&mut place, 38.0);
+            let p = ui.painter();
+            m::fitted(p, top.min, wide, &kit.say(title), m::ITEM, m::BONE, Weight::Fell);
+            m::rule(p, pos2(at.x, at.y + 30.0), wide, 1, 5.0, 0.55, false);
             scrolled(ui, place, side, |ui| {
-                kit.heading(ui, &kit.say(title));
+                ui.spacing_mut().item_spacing.y = 0.0;
                 let rows = list(&signal[*side]);
                 if rows.is_empty() {
-                    kit.text(ui, kit.say("machine.signal.nothing_near"), BODY, SOFT, Weight::Regular);
+                    ui.add_space(6.0);
+                    kit.text(ui, kit.say("machine.signal.nothing_near"), m::SENTENCE, m::DIM, Weight::Regular);
                 }
                 for row in rows {
-                    let tied = yes(&row["tied"]);
-                    let name = super::glance::placed(kit, row);
-                    let kind = if tied { Kind::Chosen } else { Kind::Plain };
-                    let button = kit.button(ui, &name, kind, true, vec2(ui.available_width() - 14.0, 34.0));
-                    let does = kit.say(if tied { "machine.signal.cut" } else { "machine.signal.tie" });
-                    kit.speak(&button, &format!("{does}: {name}"), true);
-                    if button.clicked() {
-                        let out = *side == "outputs";
+                    if rope(ui, kit, row) {
+                        let (out, tied) = (*side == "outputs", yes(&row["tied"]));
                         next = self.wish(json!({"do": "wire", "with": row["entity"], "out": out, "on": !tied}));
                     }
                 }
@@ -1551,6 +1572,42 @@ fn effects(kit: &Kit, effects: &Value) -> (Vec<String>, Vec<String>) {
         good.push(gift);
     }
     (good, bad)
+}
+
+/// One of several words side by side, with its place in a row that wraps. Says whether it was pressed.
+fn choice(ui: &mut Ui, kit: &Kit, words: &str, size: f32, chosen: bool) -> bool {
+    let weight = if size >= m::ITEM { Weight::Fell } else { Weight::Medium };
+    let wide = ui.painter().layout_no_wrap(words.to_owned(), weight.font(size), m::BONE).size().x;
+    let (place, _) = ui.allocate_exact_size(vec2(wide + 18.0, size + 14.0), Sense::hover());
+    m::word_button(ui, kit, place.min, words, size, chosen, true).clicked()
+}
+
+/// Something that a rope can be tied to, on one line: a rope drawn in front of it when it is
+/// tied, and what a press does at the right. Says whether it was pressed.
+fn rope(ui: &mut Ui, kit: &Kit, row: &Value) -> bool {
+    let tied = yes(&row["tied"]);
+    let name = super::glance::placed(kit, row);
+    let does = kit.say(if tied { "machine.signal.cut" } else { "machine.signal.tie" });
+    let (place, r) = ui.allocate_exact_size(vec2(ui.available_width() - 14.0, 40.0), Sense::click());
+    let near = r.hovered() || r.has_focus();
+    let p = ui.painter();
+    let y = place.center().y;
+    let (from, to) = (pos2(place.left() + 1.0, y), pos2(place.left() + 34.0, y));
+    let ink = m::faded(m::BONE, if tied { 1.0 } else { 0.25 });
+    m::line(p, from, to, if tied { 3.0 } else { 1.0 }, ink, false);
+    for x in [from.x, to.x] {
+        m::line(p, pos2(x, y - 5.0), pos2(x, y + 5.0), 1.0, ink, false);
+    }
+    let action = if near { m::BONE } else { m::FAINT };
+    let at = pos2(place.right(), place.top() + 9.0);
+    let taken = m::words(p, at, Align::Max, &does, m::SENTENCE, action, Weight::Medium, false).width();
+    let colour = if tied || near { m::BONE } else { m::DIM };
+    let at = pos2(place.left() + 48.0, place.top() + 9.0);
+    m::fitted(p, at, place.width() - 62.0 - taken, &name, m::SENTENCE, colour, Weight::Regular);
+    let under = m::faded(m::BONE, if near { 0.8 } else { 0.18 });
+    m::line(p, place.left_bottom(), place.right_bottom(), 1.0, under, false);
+    kit.speak(&r, &format!("{does}: {name}"), true);
+    r.clicked()
 }
 
 #[cfg(test)]

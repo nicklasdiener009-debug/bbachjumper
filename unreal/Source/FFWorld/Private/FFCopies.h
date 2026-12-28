@@ -49,6 +49,8 @@ struct FFFCopies
 	bool Shadow = true;
 	/// Up to so many cm it moves in the wind; 0 never.
 	float Sway = 0.f;
+	/// Leaves and stalks. The rough shapes that Lumen's light runs into are closed: a crown would let none through.
+	bool Leafy = false;
 	/// Single copies may be moved later.
 	bool Moves = false;
 	/// A simpler shape that is never seen, but may throw the shadow instead.

@@ -7,8 +7,10 @@ use egui::{
     pos2, vec2, Color32, ColorImage, Context, FontFamily, FontId, Painter, Rect, TextureHandle, TextureOptions, Vec2,
 };
 use serde_json::Value;
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::BTreeMap;
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
+use std::sync::{Arc, Mutex};
 
 pub const fn rgb(hex: u32) -> Color32 {
     Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
@@ -66,6 +68,8 @@ impl Weight {
 /// Pictures of the models by content id, from `art/models`.
 const MODELS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/models.rs"));
 const MODEL: usize = 256;
+/// The goods again, from `art/large`, each read when it is shown larger than `MODEL`.
+const LARGE: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/large.rs"));
 /// So many beside and below each other on one sheet: 2048 pixels, which every graphics card takes.
 const SHEET: usize = 8;
 
@@ -74,6 +78,7 @@ pub struct Look {
     icons: Sheet,
     /// Pictures of the finished models.
     models: Vec<Models>,
+    large: RefCell<Vec<Large>>,
     pub figure: Figure,
     /// The same person from close by.
     pub bust: Figure,
@@ -81,18 +86,53 @@ pub struct Look {
     pub chalk: TextureHandle,
     pub soft: TextureHandle,
     bench: OnceCell<TextureHandle>,
+    bench_coming: Receiver<ColorImage>,
     backdrop: OnceCell<TextureHandle>,
 }
 
-/// Pictures of models on one sheet, read when the first of them is seen.
+/// Pictures of models on one sheet, read when the first of them is seen, or before by `Look::read_ahead`.
 struct Models {
     files: &'static [(&'static str, &'static [u8])],
     sheet: OnceCell<Sheet>,
+    coming: OnceCell<Receiver<Made>>,
 }
+
+impl Models {
+    /// None: a thread is still at it. A picture that comes a moment later is better than a game that stands still.
+    fn sheet(&self, ctx: &Context) -> Option<&Sheet> {
+        if self.sheet.get().is_none() {
+            let made = match self.coming.get().map(Receiver::try_recv) {
+                Some(Ok(made)) => made,
+                Some(Err(TryRecvError::Empty)) => {
+                    ctx.request_repaint();
+                    return None;
+                }
+                _ => Made::of_files(self.files, MODEL),
+            };
+            let _ = self.sheet.set(made.load(ctx, "models"));
+        }
+        self.sheet.get()
+    }
+}
+
+/// One of `LARGE`, at full and half size. A thread of its own makes it ready, so that no picture of the game waits.
+struct Large {
+    key: &'static str,
+    coming: Receiver<[ColorImage; 2]>,
+    sizes: Option<[TextureHandle; 2]>,
+}
+
+/// So many large pictures are kept, the last ones seen.
+const KEPT: usize = 6;
 
 impl Look {
     pub fn new(ctx: &Context) -> Self {
         letters(ctx);
+        // 2560 wide: read ahead, or the first bench or bag would open late.
+        let (ready, bench_coming) = channel();
+        std::thread::spawn(move || {
+            let _ = ready.send(read_webp(include_bytes!("../art/bench.webp")));
+        });
         let icons = read_png(include_bytes!("../art/icons.png"));
         let cells: Value = serde_json::from_str(include_str!("../art/icons.json")).expect("made by make_icons.py");
         let n = |v: &Value| v.as_f64().unwrap_or(0.0) as f32;
@@ -100,21 +140,61 @@ impl Look {
         let cell_of =
             cells["at"].as_object().into_iter().flatten().map(|(k, at)| (k.clone(), vec2(n(&at[0]), n(&at[1]))));
         Self {
-            icons: Sheet::new(ctx, "icons", icons, cell, cell_of.collect()),
-            models: MODELS.chunks(SHEET * SHEET).map(|files| Models { files, sheet: OnceCell::new() }).collect(),
+            icons: Made::new(icons, cell, cell_of.collect()).load(ctx, "icons"),
+            models: MODELS
+                .chunks(SHEET * SHEET)
+                .map(|files| Models { files, sheet: OnceCell::new(), coming: OnceCell::new() })
+                .collect(),
+            large: RefCell::default(),
             figure: Figure::default(),
             bust: Figure::bust(),
             chalk: ctx.load_texture("chalk", read_png(include_bytes!("../art/chalk.png")), TextureOptions::LINEAR),
             soft: ctx.load_texture("soft shade", soft(), TextureOptions::LINEAR),
             bench: OnceCell::new(),
+            bench_coming,
             backdrop: OnceCell::new(),
+        }
+    }
+
+    /// Makes all sheets of models ready in a few threads. One takes a quarter of a second, and the first bag shows several.
+    pub fn read_ahead(&self) {
+        let mut to = vec![];
+        for m in &self.models {
+            let (ready, coming) = channel();
+            if m.coming.set(coming).is_ok() {
+                to.push((m.files, ready));
+            }
+        }
+        to.reverse(); // the first ones hold what everybody carries
+        let to = Arc::new(Mutex::new(to));
+        for _ in 0..3 {
+            let to = to.clone();
+            std::thread::spawn(move || loop {
+                let next = to.lock().ok().and_then(|mut t| t.pop());
+                let Some((files, ready)) = next else { return };
+                if ready.send(Made::of_files(files, MODEL)).is_err() {
+                    return; // the menus are gone
+                }
+            });
+        }
+    }
+
+    /// Hands one sheet that is ready to the graphics chip. For every picture, so that no menu has to do it.
+    pub fn take_ready(&self, ctx: &Context) {
+        for m in self.models.iter().filter(|m| m.sheet.get().is_none()) {
+            if let Some(made) = m.coming.get().and_then(|c| c.try_recv().ok()) {
+                let _ = m.sheet.set(made.load(ctx, "models"));
+                return;
+            }
         }
     }
 
     /// The painted bench that hand work lies on, read when it is first seen.
     pub fn bench(&self, ctx: &Context) -> &TextureHandle {
         self.bench.get_or_init(|| {
-            ctx.load_texture("bench", read_png(include_bytes!("../art/bench.png")), TextureOptions::LINEAR)
+            // The thread has long been done, and a second one would only do the same.
+            let ready = self.bench_coming.recv().expect("our own picture");
+            ctx.load_texture("bench", ready, TextureOptions::LINEAR)
         })
     }
 
@@ -127,9 +207,7 @@ impl Look {
 
     /// Where the thing lies in the square of its picture, 0 to 1. None: there is no picture of it.
     pub fn model_bounds(&self, ctx: &Context, key: &str) -> Option<Rect> {
-        let m = self.model(key)?;
-        let sheet = m.sheet.get_or_init(|| Sheet::of_files(ctx, "models", m.files, MODEL));
-        sheet.bounds.get(key).copied()
+        self.model(key)?.sheet(ctx)?.bounds.get(key).copied()
     }
 
     pub fn has_icon(&self, key: &str) -> bool {
@@ -143,13 +221,54 @@ impl Look {
 
     pub fn icon(&self, p: &Painter, key: &str, on: Rect, tint: Color32) {
         let sign = key.strip_prefix("ui.");
-        if !sign.is_some_and(|name| crate::fine::sign(p, name, on, tint)) {
-            match self.model(key) {
-                Some(m) => m.sheet.get_or_init(|| Sheet::of_files(p.ctx(), "models", m.files, MODEL)),
-                None => &self.icons,
+        if !sign.is_some_and(|name| crate::fine::sign(p, name, on, tint)) && !self.paint_large(p, key, on, tint) {
+            let sheet = self.model(key).map_or(Some(&self.icons), |m| m.sheet(p.ctx()));
+            if let Some(sheet) = sheet {
+                sheet.paint(p, key, on, tint);
             }
-            .paint(p, key, on, tint);
         }
+    }
+
+    /// Whether it drew the fine picture: only where the usual one would be blown up, and once it is ready.
+    fn paint_large(&self, p: &Painter, key: &str, on: Rect, tint: Color32) -> bool {
+        let pixels = on.width() * p.ctx().pixels_per_point();
+        if pixels <= MODEL as f32 {
+            return false;
+        }
+        let Ok(n) = LARGE.binary_search_by_key(&key, |(k, _)| k) else { return false };
+        let (key, bytes) = LARGE[n];
+        let mut kept = self.large.borrow_mut();
+        let mut one = match kept.iter().position(|l| l.key == key) {
+            Some(at) => kept.remove(at),
+            None => {
+                let (ready, coming) = channel();
+                std::thread::spawn(move || {
+                    let full = fitted(&read_webp(bytes)).0;
+                    let half = halved(&full);
+                    // Nobody may want it any more.
+                    let _ = ready.send([full, half]);
+                });
+                Large { key, coming, sizes: None }
+            }
+        };
+        if one.sizes.is_none() {
+            if let Ok(made) = one.coming.try_recv() {
+                one.sizes =
+                    Some(made.map(|p_| p.ctx().load_texture(format!("large {key}"), p_, TextureOptions::LINEAR)));
+            } else {
+                p.ctx().request_repaint();
+            }
+        }
+        if let Some([full, half]) = &one.sizes {
+            let from = if full.resolution()[0] as f32 > pixels * 1.6 { half } else { full };
+            p.image(from.id(), on, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
+        }
+        let drawn = one.sizes.is_some();
+        kept.push(one);
+        if kept.len() > KEPT {
+            kept.remove(0);
+        }
+        drawn
     }
 
     /// Whether there is a picture of the real thing.
@@ -176,18 +295,31 @@ struct Sheet {
     bounds: BTreeMap<String, Rect>,
 }
 
-impl Sheet {
-    fn new(ctx: &Context, name: &str, full: ColorImage, cell: f32, at: BTreeMap<String, Vec2>) -> Self {
+/// A sheet that the graphics chip doesn't have yet.
+struct Made {
+    sizes: [ColorImage; 3],
+    cells: Vec2,
+    cell: f32,
+    at: BTreeMap<String, Vec2>,
+    bounds: BTreeMap<String, Rect>,
+}
+
+impl Made {
+    fn new(full: ColorImage, cell: f32, at: BTreeMap<String, Vec2>) -> Self {
         let cells = vec2(full.resolution()[0] as f32, full.resolution()[1] as f32) / cell;
         let half = halved(&full);
         let quarter = halved(&half);
-        let all = [full, half, quarter].into_iter().enumerate();
+        Self { sizes: [full, half, quarter], cells, cell, at, bounds: BTreeMap::new() }
+    }
+
+    fn load(self, ctx: &Context, name: &str) -> Sheet {
+        let all = self.sizes.into_iter().enumerate();
         let sizes = all.map(|(i, p)| ctx.load_texture(format!("{name} {i}"), p, TextureOptions::LINEAR)).collect();
-        Self { sizes, cells, cell, at, bounds: BTreeMap::new() }
+        Sheet { sizes, cells: self.cells, cell: self.cell, at: self.at, bounds: self.bounds }
     }
 
     /// Lays single pictures beside each other.
-    fn of_files(ctx: &Context, name: &str, files: &[(&str, &[u8])], cell: usize) -> Self {
+    fn of_files(files: &[(&str, &[u8])], cell: usize) -> Self {
         let across = (files.len() as f32).sqrt().ceil().max(1.0) as usize;
         let down = files.len().div_ceil(across).max(1);
         let mut full = ColorImage::filled([across * cell, down * cell], Color32::TRANSPARENT);
@@ -204,9 +336,11 @@ impl Sheet {
             }
             at.insert((*key).to_owned(), vec2(x as f32, y as f32));
         }
-        Self { bounds, ..Self::new(ctx, name, full, cell as f32, at) }
+        Self { bounds, ..Self::new(full, cell as f32, at) }
     }
+}
 
+impl Sheet {
     fn paint(&self, p: &Painter, key: &str, on: Rect, tint: Color32) {
         let Some(cell) = self.at.get(key) else { return };
         let pixels = on.width() * p.ctx().pixels_per_point();
@@ -360,6 +494,19 @@ pub(crate) fn read_png(bytes: &[u8]) -> ColorImage {
     }
 }
 
+fn read_webp(bytes: &[u8]) -> ColorImage {
+    let mut decoder = image_webp::WebPDecoder::new(std::io::Cursor::new(bytes)).expect("our own picture");
+    let size = decoder.dimensions();
+    let mut out = vec![0; decoder.output_buffer_size().expect("our own picture")];
+    decoder.read_image(&mut out).expect("our own picture");
+    let size = [size.0 as usize, size.1 as usize];
+    if decoder.has_alpha() {
+        ColorImage::from_rgba_unmultiplied(size, &out)
+    } else {
+        ColorImage::from_rgb(size, &out)
+    }
+}
+
 pub(crate) fn halved(p: &ColorImage) -> ColorImage {
     let size = [p.resolution()[0] / 2, p.resolution()[1] / 2];
     let at = |x: usize, y: usize| p.pixels()[y * p.resolution()[0] + x].to_array();
@@ -372,4 +519,35 @@ pub(crate) fn halved(p: &ColorImage) -> ColorImage {
         }
     }
     ColorImage::new(size, pixels)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sheets_are_ready_before_a_menu_needs_them() {
+        let ctx = Context::default();
+        let mut look = Look::new(&ctx);
+        look.models = MODELS[..4]
+            .chunks(2)
+            .map(|files| Models { files, sheet: OnceCell::new(), coming: OnceCell::new() })
+            .collect();
+        look.read_ahead();
+        let ready = |look: &Look| look.models.iter().filter(|m| m.sheet.get().is_some()).count();
+        for _ in 0..600 {
+            let before = ready(&look);
+            look.take_ready(&ctx);
+            assert!(ready(&look) <= before + 1, "one for each picture of the game");
+            if ready(&look) == 2 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert_eq!(ready(&look), 2);
+        // The same as when a menu had to make them itself.
+        let own = Made::of_files(look.models[1].files, MODEL).load(&ctx, "own");
+        assert_eq!(look.models[1].sheet(&ctx).unwrap().bounds, own.bounds);
+        assert_eq!(look.models[1].sheet(&ctx).unwrap().at, own.at);
+    }
 }

@@ -1,4 +1,4 @@
-use crate::{EntityId, PlayerId, RaidSide, SiteId, TeamId};
+use crate::{EntityId, GearSign, PlayerId, RaidSide, SiteId, TeamId};
 use ff_base::{wire_enum, Pos};
 use ff_content::{ClockId, Guild, ItemId, StageId, UnlockId};
 
@@ -169,6 +169,8 @@ wire_enum! {
         /// Somebody used a skill, or it worked by itself. It rests for so many seconds. `pos`: where they are, or what
         /// they found; then only they are told.
         107 SkillUsed { by: PlayerId, skill: u8, pos: Pos, rest: u16 },
+        /// Something of the gear of `by`, see `GearSign` for who is told.
+        118 Gear { by: PlayerId, pos: Pos, sign: GearSign },
         /// A tree falls or a rock breaks: the one whose foot is here. `turn` is where to, 0 north and 64 east.
         103 Felled { by: PlayerId, pos: Pos, turn: u8 },
         /// A tree or rocks come down at `pos` in so many seconds; with none, now. `to` is where the top of the tree
@@ -180,6 +182,10 @@ wire_enum! {
         132 Coaxed { by: PlayerId, kind: u8, pos: Pos },
         /// A team has called a storm, or else an early night, over the whole world. It begins in so many seconds.
         133 HourTurned { by: TeamId, storm: bool, seconds: u8 },
+        /// To a player: a Trencher Table has served them this.
+        134 Served { item: ItemId },
+        /// To a player: they are getting thirsty (`drink`) or hungry, or have nothing left at all (`empty`).
+        135 Needy { drink: bool, empty: bool },
         /// To a team: what happens where it works a vein with fire, or looks for its heart.
         104 Vein { entity: EntityId, sign: VeinSign },
         /// About a Mill Dam: to its team, and to a team it takes water from or that breaks it. `owner` is whose

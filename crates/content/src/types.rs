@@ -276,6 +276,8 @@ pub struct Machine {
     pub upkeep_range_mm: u32,
     /// Of a store: every minute the goods in it become this, for their worth.
     pub gives_for_worth: Option<ItemId>,
+    /// A table: the hungry and thirsty of its team take servings out of it by themselves.
+    pub serves: bool,
     /// How many recipes it works through in turn; 0 or 1: one recipe. A machine that saves
     /// already hold must keep having it or not: the save says more for one that has it.
     pub pattern: u8,
@@ -657,6 +659,8 @@ pub struct Content {
     pub treatments: Vec<Treatment>,
     /// What each guild gives, in the order of [`Guild`].
     pub guilds: Vec<GuildRules>,
+    /// What gear can be put together from and what comes of it.
+    pub gear: crate::GearRules,
     /// The names for people of each list, by the name of its folder. See `title`.
     pub titles: BTreeMap<&'static str, Vec<String>>,
     pub balance: BTreeMap<String, i64>,
@@ -697,6 +701,14 @@ impl Content {
                 ByHand { item: needs.without, tool: None, pace_pct: 100, lacks }
             }
         }
+    }
+
+    /// The tool that waits in the hand: the one that worked last if it is still in the bag, or else the first one there.
+    pub fn tool_at_hand(&self, last: Option<ItemId>, bag: impl Iterator<Item = ItemId> + Clone) -> Option<ItemId> {
+        let is_tool = |item: &ItemId| self.item(*item).is_some_and(|i| i.tool.is_some());
+        let mut tools = bag.filter(is_tool);
+        let first = tools.clone().next();
+        tools.find(|t| Some(*t) == last).or(first)
     }
 
     pub fn trade(&self, trade: Trade) -> Option<&Knack> {
@@ -946,7 +958,8 @@ impl Knack {
 }
 
 /// The branches of the skills, in the order in which practice in them is counted.
-pub const BRANCHES: [&str; 5] = ["fighting", "farming", "building", "defending", "exploring"];
+/// New ones only at the end: saves count them.
+pub const BRANCHES: [&str; 6] = ["fighting", "farming", "building", "defending", "exploring", "tinkering"];
 /// So many ranks a branch has, each worth one of its skills.
 pub const RANKS: u8 = 5;
 
@@ -999,11 +1012,34 @@ pub enum Ability {
     Homing,
     /// More out of every chest.
     Thorough,
+    // Tinkering, docs/plan/GEAR.md.
+    /// Sees at the workbench which reactions a piece is one trait short of.
+    ReadTraits,
+    /// Fills the second process of a piece.
+    SecondProcess,
+    /// Chooses which flaw a piece gets, or keeps the one it has when it is mended.
+    KeepFlaw,
+    /// Changes one component of a finished piece, which keeps its habits.
+    Recast,
+    /// Winds a spring beyond full, for a while and at its peril.
+    Overwind,
+    /// Parrying and stepping aside turn the own spring a little.
+    QuickWind,
+    /// The tool arm carries two heads and changes them in a fight.
+    TwinHeads,
+    /// A mix takes one more reagent.
+    FourthMeasure,
+    /// On the skill key, with a flask in the belt: lays it as a trap that bursts when somebody comes near.
+    LongFuse,
+    /// Own clouds harm and hide mates less than others.
+    SureBrew,
+    /// A plate that falls off takes the whole blow with it.
+    CatchPlate,
 }
 
 impl Ability {
     /// How the content calls them.
-    pub const ALL: [(&'static str, Self); 23] = [
+    pub const ALL: [(&'static str, Self); 34] = [
         ("answer", Self::Answer),
         ("cry", Self::Cry),
         ("hurl", Self::Hurl),
@@ -1027,6 +1063,17 @@ impl Ability {
         ("scan", Self::Scan),
         ("homing", Self::Homing),
         ("thorough", Self::Thorough),
+        ("read_traits", Self::ReadTraits),
+        ("second_process", Self::SecondProcess),
+        ("keep_flaw", Self::KeepFlaw),
+        ("recast", Self::Recast),
+        ("overwind", Self::Overwind),
+        ("quick_wind", Self::QuickWind),
+        ("twin_heads", Self::TwinHeads),
+        ("fourth_measure", Self::FourthMeasure),
+        ("long_fuse", Self::LongFuse),
+        ("sure_brew", Self::SureBrew),
+        ("catch_plate", Self::CatchPlate),
     ];
 }
 
@@ -1075,5 +1122,8 @@ pub struct Fare {
     pub item: ItemId,
     /// A player has one meal and one drink at a time.
     pub drink: bool,
+    /// What it gives back of the 100 of food and of water.
+    pub food: u8,
+    pub water: u8,
     pub knack: Knack,
 }

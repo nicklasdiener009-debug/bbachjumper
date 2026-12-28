@@ -149,7 +149,6 @@ fn hands_are_full() {
     d.act(d.a, PlayerCommand::Draw {}).unwrap();
     d.run(60);
     let recipe = d.w.content().find_recipe("~plank").unwrap();
-    assert_eq!(d.act(d.a, PlayerCommand::CraftByHand { recipe, times: 1 }), Err(Refusal::Busy {}));
     d.act(d.b, PlayerCommand::CraftByHand { recipe, times: 1 }).unwrap();
     // `Move` moves nobody who holds a sword, `Fight` does
     let before = pos(&d.w, d.a);
@@ -168,6 +167,8 @@ fn hands_are_full() {
     d.run(2);
     assert_eq!(d.w.fights().fighter(d.a).unwrap().phase, SWING);
     assert_eq!(d.act(d.a, PlayerCommand::Sheathe {}), Err(Refusal::Busy {}));
+    // nor does a menu put it away in the middle of a strike
+    assert_eq!(d.act(d.a, PlayerCommand::CraftByHand { recipe, times: 1 }), Err(Refusal::Busy {}));
     d.run(120);
     d.act(d.a, PlayerCommand::Sheathe {}).unwrap();
     assert_eq!(d.act(d.a, PlayerCommand::Sheathe {}), Err(Refusal::NotPossibleHere {}));
@@ -179,6 +180,22 @@ fn hands_are_full() {
     d.run(60);
     assert!(pos(&d.w, d.a).z > back.z + 1000);
     assert!(d.w.fights().groups().is_empty(), "no sword, no fight");
+}
+
+/// What is done from a menu puts the weapon away by itself, unless it is refused for another reason.
+#[test]
+fn a_menu_puts_the_weapon_away() {
+    let mut d = Duel::new(true);
+    d.act(d.a, PlayerCommand::Draw {}).unwrap();
+    d.run(60);
+    let recipe = d.w.content().find_recipe("~plank").unwrap();
+    // there is nothing to eat: refused, and the weapon stays out
+    let item = d.w.content().find_item("plank").unwrap();
+    assert!(d.act(d.a, PlayerCommand::Eat { item }).is_err());
+    assert!(d.w.fights().is_armed(d.a));
+    d.act(d.a, PlayerCommand::CraftByHand { recipe, times: 1 }).unwrap();
+    assert!(!d.w.fights().is_armed(d.a));
+    assert_eq!(d.w.players().crafting(d.a).count(), 1);
 }
 
 /// Struck down, somebody lies there, stands at the start of the team again, and nothing is lost. Rest heals.
@@ -971,7 +988,8 @@ fn gear_is_mended_and_travels() {
         craft(&mut d, who, &format!("~{name}"));
     }
     d.act(d.a, PlayerCommand::Mend { item: sword }).unwrap();
-    assert_eq!(d.w.pieces(d.a)[0].left, 60);
+    // a scar stays: never quite as whole again
+    assert_eq!(d.w.pieces(d.a)[0].left, 57);
     assert!(d.w.imbalance().is_empty());
 
     // away with it: the pieces leave with the trip, and what comes back is added once, also when heard twice
@@ -982,7 +1000,7 @@ fn gear_is_mended_and_travels() {
     assert!(d.w.pieces(d.a).is_empty());
     let trip = d.w.trips().unwrap().away(d.a).unwrap().trip;
     let took = d.w.taken_pieces(trip).to_vec();
-    assert_eq!(took.iter().map(|p| (p.maker, p.left)).collect::<Vec<_>>(), [(ff_api::OWN_MAKER, 60)]);
+    assert_eq!(took.iter().map(|p| (p.maker, p.left)).collect::<Vec<_>>(), [(ff_api::OWN_MAKER, 57)]);
     let goods = d.w.trips().unwrap().away(d.a).unwrap().goods.clone();
     let back = vec![ff_api::Piece { left: 41, ..took[0] }];
     for _ in 0..2 {

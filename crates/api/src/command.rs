@@ -1,6 +1,10 @@
-use crate::{Arrival, Barter, DepositId, EntityId, Filter, PlayerId, PortRef, RouteStop, Signal, Size, TeamId, TripId};
+use crate::{
+    Arrival, Barter, DepositId, EntityId, Filter, GearAct, PlayerId, PortRef, RouteStop, Signal, Size, TeamId, TripId,
+};
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, Wire};
-use ff_content::{ClockId, Guild, ItemId, MachineId, RecipeId, StageId, StructureId, Trade, TransportId, UnlockId};
+use ff_content::{
+    ClockId, Guild, ItemId, MachineId, RecipeId, StageId, StructureId, Trade, TransportId, UnlockId, Works,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// One piece of gear that a player owns.
@@ -15,6 +19,8 @@ pub struct Piece {
     pub left: u16,
     /// What it is put together from, as `ff_combat::Parts` and `ff_combat::Plies` pack it. 0 is what the factory makes.
     pub parts: u32,
+    /// What it is beyond that, and what became of it. Nothing for one like any other.
+    pub works: Works,
 }
 
 impl Piece {
@@ -25,7 +31,7 @@ impl Piece {
     }
 
     pub fn unpacked(item: ItemId, maker: TeamId, packed: u32) -> Self {
-        Self { item, maker, left: (packed & 511) as u16, parts: packed >> 9 }
+        Self { item, maker, left: (packed & 511) as u16, parts: packed >> 9, works: Works::default() }
     }
 }
 
@@ -33,6 +39,11 @@ impl Wire for Piece {
     fn put(&self, out: &mut Vec<u8>) {
         self.item.put(out);
         self.maker.put(out);
+        if !self.works.is_plain() {
+            ((self.left & 511) | (MORE_PARTS as u16) << 9).put(out);
+            (self.parts | WITH_WORKS).put(out);
+            return self.works.put(out);
+        }
         // as from when there were fewer parts, which had 7 bits; all of them set says that the parts follow
         let few = self.parts.min(MORE_PARTS);
         ((self.left & 511) | (few as u16) << 9).put(out);
@@ -44,6 +55,15 @@ impl Wire for Piece {
         let mut piece = Self::unpacked(Wire::get(r)?, Wire::get(r)?, u16::get(r)?.into());
         if piece.parts == MORE_PARTS {
             piece.parts = Wire::get(r)?;
+            if piece.parts & WITH_WORKS != 0 {
+                piece.parts &= !WITH_WORKS;
+                piece.works = Wire::get(r)?;
+                // one form for each thing
+                if piece.works.is_plain() || piece.parts >= 1 << 23 {
+                    return Err(Bad::Value);
+                }
+                return Ok(piece);
+            }
             if piece.parts < MORE_PARTS || piece.parts >= 1 << 23 {
                 return Err(Bad::Value);
             }
@@ -54,6 +74,8 @@ impl Wire for Piece {
 
 /// See `Piece::put`.
 const MORE_PARTS: u32 = 127;
+/// In the parts of the longer form: what the piece is beyond them follows.
+const WITH_WORKS: u32 = 1 << 23;
 
 /// What somebody fights with and wears, as `ff_combat::Gear` counts it: the weapon, the armour on head, body and limbs
 /// with what it is of above its make, and what the weapon is put together from.
@@ -267,6 +289,9 @@ wire_enum! {
         86 UseSkill {},
         /// Eats a meal or drinks a drink out of the bag.
         57 Eat { item: ItemId },
+        /// Drinks a few handfuls of open water where one stands. `NotPossibleHere` away from water,
+        /// `Invalid` with no thirst at all.
+        113 DrinkWater {},
         /// Treats an own wound with something out of the bag. It takes some seconds of standing still with empty
         /// hands, and is used up only at the end. `part`: 0 head, 1 chest, 2 belly, 3 left arm, 4 right arm,
         /// 5 left leg, 6 right leg. `NotPossibleHere` when it would not help there.
@@ -292,6 +317,8 @@ wire_enum! {
         /// as `ff_combat::Smithed` and `ff_combat::good_work` have them, `parts` as `Piece::parts`. Refused where `Equip`
         /// is, and on an expedition. Whoever has three of a kind already gives up the most worn one.
         80 Forge { what: u8, parts: u32, work: [u8; 6] },
+        /// Everything else that is done with gear, see `GearAct`.
+        99 Gear { act: GearAct },
         /// A mark on the team's map, at a place on the land in millimetres. `kind` is one of
         /// `MARK_KINDS`.
         47 Mark { x: i32, z: i32, kind: u8 },
@@ -355,6 +382,27 @@ wire_enum! {
         105 DealAgree { with: PlayerId, seen: u64 },
         /// Takes the own lot back, or turns theirs down. Nothing moves.
         106 DealEnd { with: PlayerId },
+    }
+}
+
+impl PlayerCommand {
+    /// Done with the hands from a menu: a drawn weapon is put away by itself for it, when the fight allows that.
+    pub fn from_menu(&self) -> bool {
+        matches!(
+            self,
+            Self::CraftByHand { .. }
+                | Self::Eat { .. }
+                | Self::Treat { .. }
+                | Self::SplitStack { .. }
+                | Self::DropItems { .. }
+                | Self::Pocket { .. }
+                | Self::Take { .. }
+                | Self::Put { .. }
+                | Self::Arrange { .. }
+                | Self::Forge { .. }
+                | Self::Equip { .. }
+                | Self::Mend { .. }
+        )
     }
 }
 

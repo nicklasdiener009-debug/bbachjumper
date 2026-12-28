@@ -66,7 +66,7 @@ for (int i = 0; i < 5; i++)
 }
 Tall = tall;
 float damp = Mask.a;
-c *= 1 - .38 * smoothstep(.72, 1, feet);
+c *= 1 - .38 * smoothstep(.91, 1, feet);
 Rough = saturate(Rough - damp * .30);
 // Dry earth hardly mirrors: with more, a low sun turns the whole plain white. Only mud and wet stones shine.
 Gloss = lerp(.03, .30, damp);
@@ -91,7 +91,7 @@ float soot = smoothstep(.28, .62, burnt + (ragged - .5) * .34) * saturate(burnt 
 c = lerp(c, lerp(float3(.020, .018, .016), float3(.13, .125, .118), smoothstep(.62, .95, 1 - ragged) * smoothstep(.4, .7, relief[2].z) * .8), soot * (.68 + .30 * green));
 Rough = lerp(Rough, .95, soot);
 // The snow of the high mountains, which never melts: on ledges and in gullies, not on the walls.
-float cap = Full * smoothstep(0, 1, (P.z / 100 - SNOWLINE + 34 * (wide - .5) + 60 * rise.y) / SNOWFULL) * smoothstep(SNOWLOW, SNOWHIGH, Level.z + .22 * rise.y);
+float cap = Full * smoothstep(0, 1, (P.z / 100 - SNOWLINE + 34 * (wide - .5) + 30 * rise.y) / SNOWFULL) * smoothstep(SNOWLOW, SNOWHIGH, Level.z + .22 * rise.y);
 c = lerp(c, float3(SNOW), cap);
 Rough = lerp(Rough, .62, cap);
 float lying = saturate(Snow * 1.6 - (1 - wide) * .6) * smoothstep(.55, .85, Level.z) * (1 - damp * .7);
@@ -165,7 +165,8 @@ SCALARS = ("Dry", "Turned", "Snow", "Wet", "Night", "Rain")
 
 
 def year(g, *names):
-    """The season, the weather and the night on the land, 0 to 1, and the wind (Blow, see breeze.py). FFLand sets them as the
+    """The season, the weather and the night on the land, 0 to 1, and the wind and
+    where something is about to be built (Blow and Site, see breeze.py). FFLand sets them as the
     game goes. Without names: the season and how wet the ground is."""
     path = TO + "/Year"
     made = ASSETS.load_asset(path) if ASSETS.does_asset_exist(path) else None
@@ -178,10 +179,13 @@ def year(g, *names):
             one.set_editor_property("default_value", 0.0)
             every.append(one)
         made.set_editor_property("scalar_parameters", every)
-        blow = unreal.CollectionVectorParameter()
-        blow.set_editor_property("parameter_name", "Blow")
-        blow.set_editor_property("default_value", unreal.LinearColor(*numbers.BLOW))
-        made.set_editor_property("vector_parameters", [blow])
+        every = []
+        for name, value in (("Blow", numbers.BLOW), ("Site", numbers.NO_SITE)):
+            one = unreal.CollectionVectorParameter()
+            one.set_editor_property("parameter_name", name)
+            one.set_editor_property("default_value", unreal.LinearColor(*value))
+            every.append(one)
+        made.set_editor_property("vector_parameters", every)
     return {name: g.node("CollectionParameter", collection=made, parameter_name=name) for name in names or SCALARS[:4]}
 
 
@@ -193,7 +197,7 @@ def moved(g, text, most, **sources):
 
 
 def windy(g, text, most):
-    g.end(moved(g, text, most + breeze.PART, P=g.node("WorldPosition"), Eye=g.node("CameraPositionWS"), **year(g, "Blow")), "WORLD_POSITION_OFFSET")
+    g.end(moved(g, text, most + breeze.PART, P=g.node("WorldPosition"), Eye=g.node("CameraPositionWS"), **year(g, "Blow", "Site")), "WORLD_POSITION_OFFSET")
 
 
 def turning(g, colour, kind):
@@ -318,8 +322,8 @@ def tones(name, part, leaf, cut=False):
     c = g.code(text + f"return c * Own * lerp({low}, 1, Paint.g);", sources, name=name)
     c = turning(g, c, part)
     g.end(snowed(g, c, part, -.5, .8), "BASE_COLOR")
-    g.end(g.node("Constant", r=numbers.LEAF_DULL), "ROUGHNESS")
-    g.end(g.node("Constant", r=numbers.LEAF_SHINE), "SPECULAR")
+    g.end(g.node("Constant", r=numbers.DULL.get(part, numbers.LEAF_DULL)), "ROUGHNESS")
+    g.end(g.node("Constant", r=numbers.SHINE.get(part, numbers.LEAF_SHINE)), "SPECULAR")
     leafy(g, c, much)
     if cut:
         # A strip is lit as the round crown it is part of, from both its sides; the engine would turn its back the other way.
@@ -482,9 +486,11 @@ def soil(names):
             tint = g.node("Constant3Vector", constant=unreal.LinearColor(*tint, 1))
             faces = g.code("float2 a = pow(abs(N.xy) + .001, 4); return float3(a.x / (a.x + a.y), 0, 0);", {"N": g.node("VertexNormalWS")}, name="faces")
             sides = [g.mask(g.code(f"float a = P.{axis} / 100, z = P.z / 100; return float3((a / {size} + {numbers.ROCK_BEND} * sin(z * .41 + 1.7 * sin(a * .23))), -(z / {size} + {numbers.ROCK_BEND} * sin(a * .37 + 1.3 * sin(z * .19))), 0);", {"P": place}, name="side"), "rg") for axis in "yx"]
+            long, short = (round(6.2832 / one, 4) for one in numbers.ROCK_WAVE)
+            afar = [g.mask(g.code(f"float a = P.{axis} / 100, z = P.z / 100; return float3(a / {size * numbers.ROCK_WIDE} + {numbers.ROCK_SWAY} * sin(z * {short} + 1.7 * sin(a * {long})), -(z / {size * numbers.ROCK_WIDE} + {numbers.ROCK_SWAY} * sin(a * {long} + 1.3 * sin(z * {short}))), 0);", {"P": place}, name="side from afar"), "rg") for axis in "yx"]
             seen = [(sample(g, f"colour{k}", colour, KINDS.SAMPLERTYPE_COLOR, side), "RGB") for side in sides]
             bumps = [(sample(g, f"relief{k}", relief, KINDS.SAMPLERTYPE_LINEAR_COLOR, side), "RGB") for side in sides]
-            wide = [(sample(g, f"relief{k}", relief, KINDS.SAMPLERTYPE_LINEAR_COLOR, g.of("Multiply", side, g.node("Constant", r=1 / numbers.ROCK_WIDE))), "RGB") for side in sides]
+            wide = [(sample(g, f"relief{k}", relief, KINDS.SAMPLERTYPE_LINEAR_COLOR, side), "RGB") for side in afar]
             far = "float far = smoothstep({}, {}, Far); ".format(*(100 * one for one in numbers.ROCK_FAR))
             felt = {"A": bumps[0], "B": bumps[1], "G": wide[0], "H": wide[1], "W": faces, "Far": sources["Far"]}
             sources[f"C{k}"] = g.code(far + f"return lerp(lerp(B, A, W.x) * ({numbers.ROCK_CRACKS[0]} + {numbers.ROCK_CRACKS[1]} * lerp(J.z, I.z, W.x)), float3{numbers.ROCK_MEAN} * ({numbers.ROCK_DEPTH[0]} + {numbers.ROCK_DEPTH[1]} * lerp(H.z, G.z, W.x)) * lerp(1, {numbers.ROCK_CRACKS[0]} + {numbers.ROCK_CRACKS[1]} * lerp(J.z, I.z, W.x), {numbers.ROCK_CRISP}), far) * T;",
@@ -627,16 +633,16 @@ def shape(name, fine, use="Shapes", voxels=False):
     return meshes[0]
 
 
-def steps(mesh, lighter, start, card=False):
+def steps(mesh, lighter, start, card=False, fruit=False):
     """One mesh with lighter versions of itself that stand in from `start` metres on. With `card` the last one is
-    a flat picture: it brings a material of its own, is one thing to draw and throws no shadow."""
+    a flat picture: it brings a material of its own, is one thing to draw and throws no shadow. `fruit` has one too."""
     edit = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     for k, other in enumerate(lighter, 1):
         if edit.set_lod_from_static_mesh(mesh, k, other, 0, True) != k:
             fail(f"{mesh.get_name()} takes no step {k}")
     if not unreal.FFLandBuilder.set_steps(mesh, [100.0 * far for far in start]):
         fail(f"{mesh.get_name()} keeps its own distances")
-    if len(mesh.get_editor_property("static_materials")) > 2 + card:
+    if len(mesh.get_editor_property("static_materials")) > 2 + card + fruit:
         fail(f"{mesh.get_name()} has a material for each step")
     if card:
         last = len(lighter)
@@ -690,7 +696,7 @@ def make():
     looks["Tar"], looks["Well"], looks["Ore"] = still("M_Tar", numbers.TAR), still("M_Well", numbers.WELL), ore(taken[about["stone"]])
     looks["Grass"] = grass()
     leaf = picture(FROM + "/pictures/leaf.png", TO + "/Pictures")
-    for part, name in {"Leaf": "M_OakLeaf", "Gold": "M_BirchLeaf", "Needle": "M_Needle", "Beard": "M_Beard", "Dead": "M_DeadLeaf", "Herb": "M_Herb"}.items():
+    for part, name in {"Leaf": "M_OakLeaf", "Gold": "M_BirchLeaf", "Needle": "M_Needle", "Beard": "M_Beard", "Dead": "M_DeadLeaf", "Herb": "M_Herb", "Fruit": "M_Fruit"}.items():
         looks[part] = tones(name, part, leaf)
     for part, (base, kind) in numbers.SPRAYS.items():
         looks[part] = tones("M_" + part, base, kept(picture(f"{FROM}/pictures/spray_{kind}.png", TO + "/Pictures")), True)
@@ -708,7 +714,7 @@ def make():
     def dressed(name, mesh):
         for i, slot in enumerate(mesh.get_editor_property("static_materials")):
             called = f"{slot.get_editor_property('material_slot_name')} {slot.get_editor_property('imported_material_slot_name')}"
-            part = next((p for p in ("Card", "Scan", "Grass", *numbers.SPRAYS, "Bark", "Pine", "Birch", "Gold", "Tar", "Well", "Ore", "Leaf", "Needle", "Beard", "Herb", "Guild", "Dead", "Soil", "Water", *numbers.FLIES.values()) if p in called), None) or fail(f"{name}: unknown part {called}")
+            part = next((p for p in ("Card", "Scan", "Grass", *numbers.SPRAYS, "Bark", "Pine", "Birch", "Gold", "Tar", "Well", "Ore", "Leaf", "Needle", "Beard", "Herb", "Fruit", "Guild", "Dead", "Soil", "Water", *numbers.FLIES.values()) if p in called), None) or fail(f"{name}: unknown part {called}")
             tree = name.rsplit("_far", 1)[0]
             mesh.set_material(i, cards[tree] if part == "Card" else looks[max((one for one in wears if f"Scan_{one}" in called), key=len) if part == "Scan" else part])
         return mesh
@@ -722,7 +728,7 @@ def make():
         mesh = shapes[name] = dressed(name, shape(name, name not in ("water", *(one for kind in numbers.FLIES for one in about["growth"][kind]), *stepped, *lighter), voxels=VOXELS and name in about["steps"]))
         unreal.log(f"Brook: {name}, {mesh.get_num_triangles(0)} triangles")
     for name, many in stepped.items():
-        steps(shapes[name], [shapes[f"{name}_far{k}"] for k in range(1, len(many))], about["from"][:len(many)], name in about["cards"])
+        steps(shapes[name], [shapes[f"{name}_far{k}"] for k in range(1, len(many))], about["from"][:len(many)], name in about["cards"], "_full_" in name)
     # Nobody sees how a shadow is simplified, and shadows of shapes without Nanite are the dearest.
     shades = {shapes[name]: dressed(name, shape(f"{name}_shade", True, "Shades")) for name in about["steps"]}
     plain = plain_water(numbers.POOL)

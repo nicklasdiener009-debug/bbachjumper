@@ -238,6 +238,7 @@ impl Offline {
             | PlayerCommand::ChooseTrades { .. }
             | PlayerCommand::SetSkill { .. }
             | PlayerCommand::Eat { .. }
+            | PlayerCommand::DrinkWater {}
             | PlayerCommand::Treat { .. }
             | PlayerCommand::ChooseGuild { .. }
             | PlayerCommand::CraftByHand { .. }
@@ -291,6 +292,7 @@ impl Offline {
             | PlayerCommand::Equip { .. }
             | PlayerCommand::Mend { .. }
             | PlayerCommand::Forge { .. }
+            | PlayerCommand::Gear { .. }
             | PlayerCommand::Fight { .. } => return Err(Refusal::NotPossibleHere {}),
             // Done above.
             PlayerCommand::Mount { .. }

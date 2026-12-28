@@ -203,6 +203,7 @@ pub fn start(version: u32, door: impl FnOnce() -> Option<Box<dyn Door>>) -> *mut
     let made = catch_unwind(AssertUnwindSafe(|| {
         let door = door()?;
         let menus = Menus::new(&*door);
+        menus.read_ahead();
         Some(FfmMenus {
             menus,
             door,
@@ -278,6 +279,11 @@ pub unsafe extern "C" fn ffm_show(menus: *mut FfmMenus, screen: *const c_char, a
             // The same: no screen, the menus know what is in the bag.
             Some(name) if name == "eat" => {
                 m.menus.eat(&mut *m.door);
+                1
+            }
+            // The key of a quick slot, counted from 0.
+            Some(name) if name == "slot" => {
+                m.menus.use_slot(about as usize, &mut *m.door);
                 1
             }
             name => match name.and_then(|name| Screen::named(&name, about)) {
@@ -491,6 +497,7 @@ pub unsafe extern "C" fn ffm_frame(menus: *mut FfmMenus, width: u32, height: u32
             for want in wants {
                 match want {
                     Want::Hold { kind, id } => holds.push([kind, id]),
+                    Want::Slot { slot, kind, id } => m.tell(&json!({"slot": slot, "kind": kind, "id": id})),
                     Want::Set { what, to } => m.tell(&json!({"set": what, "to": to})),
                     Want::Keys(changed) => m.tell(&json!({"keys": changed})),
                     Want::UsualKeys => m.tell(&json!({"usual_keys": true})),
@@ -599,7 +606,8 @@ impl Kept {
                 let egui::ImageData::Color(image) = &change.image;
                 let [width, height] = change.image.resolution();
                 let [x, y] = change.pos.unwrap_or([0, 0]);
-                let bytes: Vec<u8> = image.pixels().iter().flat_map(|c| [c.b(), c.g(), c.r(), c.a()]).collect();
+                let bytes =
+                    image.pixels().iter().map(|c| [c.b(), c.g(), c.r(), c.a()]).collect::<Vec<_>>().into_flattened();
                 self.patches.push(FfmPatch {
                     texture: number(*id),
                     whole: u32::from(change.pos.is_none()),

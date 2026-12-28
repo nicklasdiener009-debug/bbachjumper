@@ -217,6 +217,9 @@ impl Site {
         net.pin = pin;
         if let Some(n) = open {
             self.nodes[n].on = false;
+            if let What::Clutch(c) = &mut self.nodes[n].what {
+                c.tripped = true;
+            }
             self.coupled(n, false);
         }
         changed

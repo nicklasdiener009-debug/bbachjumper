@@ -920,7 +920,8 @@ def near(full, seen, area_of, shapes):
         made = []
         for e in np.unique(error[error > 0]):
             some = only(thing, error == e)
-            new = levels.lighter(some, float(e), keep=make.GLOW)
+            # HIDDEN: what counts as never seen. Above 1 nothing does: for what is walked under and into.
+            new = levels.lighter(some, float(e), hidden=getattr(shapes, "HIDDEN", .97), keep=make.GLOW)
             if new:
                 bpy.context.scene.collection.objects.link(new)
                 make.even(new)

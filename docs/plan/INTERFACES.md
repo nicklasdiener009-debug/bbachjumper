@@ -6,7 +6,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 |---|---|---|---|
 | Content data | project structure now, content data later | [content-format/](../../tools/content-format/FORMAT.md) | 1 |
 | Commands, events, letters | simulation core | `crates/api/` | 2 |
-| Messages | networking and server | `crates/protocol/` | 217 |
+| Messages | networking and server | `crates/protocol/` | 218 |
 | Save file and action log | saving and loading | `crates/save/` | 1 |
 | Trips and ledger | raiding and defence | `crates/trips/`, `crates/ledger/` | 1 |
 | Lobby | networking and server | `crates/lobby/` | 1 |
@@ -27,6 +27,7 @@ Draft 2 follows an independent review with 20 findings; [REVIEW.md](REVIEW.md) s
 | Building | Place {kind, position, 0 to 3 quarter turns}, PlaceLine {kind, from, to, path}, Replace {a belt or lift, another kind}: the goods stay on it, the old price comes back; Remove, RemoveMany {1 to 50 things}: all or none, and what the bag can't hold waits in a parcel, which Take empties; Upgrade, PlaceMany (blueprint) |
 | Machines | Sluice {mill dam, percent held, in steps of 5; others than its team only 0}, SetRecipe, SetSpeed {entity, percent}, SetFilter {entity, exit, filter}, SetSwitch, SetRank {clutch, 0 to 3}, Wire {from, to, tie or cut}, SetSignal {watcher or signal gate, when it says yes}, ResetPin {generator or gearbox}, Upgrade {entity}, PlacePart {machine, item} |
 | Things | Take {from, slot, amount}, Put, Drop, PickUp, CraftByHand, StopCrafting, Mine, Chop: with the best tool in the bag, and without one only what comes loose by hand (`by_tool` of the item); PickUpFind {place}: a small find or a chest of the land |
+| Gear | Gear {act}: one command for making and fitting, plates, springs, the tool arm and flasks, with an enum for each in `crates/api/src/gear/`; the event Gear {by, position, sign} mirrors it. See [GEAR.md](GEAR.md) |
 | Routes | SetRoute {route or a new one, stops: yard, load or unload, only this item, points of the road}, AssignCart {route, cart}. OfferTrade {cart yard, give and want, or none}, RobCart {cart, by a raider}. RobStore {chest, machine or floor, by a raider: the world chooses what fits the sack; at a floor it is a knock for a cellar}. Remove takes away a cart or a route without carts |
 | Progress | GiveForUnlock {unlock, item, amount}, GiveForStage {item, amount}, Sell {market, item, amount}, Buy, ChooseGuild {guild}, AskVillage {store, item or nothing} (a small team only) |
 | Combat | Draw, Sheathe, Equip {weapon and armour on head, body and limbs; not while a sword is drawn nearby; armour not owned yet is made a piece of from its goods in the bag, else refused}, Forge {what: a weapon, or 16 and above for armour: 4 for each place, and its make; parts: head, handle and its material, wrap, fitting and its metal in 17 bits, or what armour is of and its lining, the low 7 bits as before; work: the heat it was taken out at and how far each of five blows was from its beat, 128 is on it; made of goods in the bag and in use at once, good work lasts longer}, Mend {item: the piece of it that is in use is made whole for a share of its materials; not in a fight, riding, raiding or on an expedition}, Fight {where the hand points, facing, reach, strike, guard, step aside, right and forward, step of the others on the player's screen}. Fight comes once a step in place of Move, for whoever has a sword in the hand |
@@ -90,6 +91,7 @@ First message each way, never changed in any version: `magic "FFNW", protocol u1
 | client | Emote (12) | reliable | a gesture, counted from 1 as in `EMOTES`, 0 ends it. It counts with the lines of chat. Whoever sees the body learns of it as `Doing` 16 and on, with the tick it began; work of the hands goes first, and pointing (11) shows as one, too |
 | client | Voice (13) | lossy | 40 ms of the own voice as Opus, at most 160 bytes, numbered; empty when they stop. 30 a second and 40 at once, the rest is dropped. In no log and no save |
 | client | Hears (14) | reliable | whose voices to send: the own team, and others nearby. Until it comes only the own team |
+| client | Holds (16) | reliable | the tool that waits in the hand from now on, an item number. Ignored when it is no tool or not in the bag. No command: it changes nothing in the world, only what others see. In no log and no save |
 | server | Answers | reliable | command number, step at which it was carried out, done, refusal, or "forgotten" for a number too old to be known |
 | server | SiteSnapshot | reliable, in parts | full state of one site at a tick |
 | server | SiteChanges | reliable | what was really changed in a mirrored site from outside, each with its tick |

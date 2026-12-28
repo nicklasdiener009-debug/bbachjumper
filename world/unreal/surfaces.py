@@ -233,8 +233,9 @@ def gravel(luck):
     return s, dict(relief=.9, deep=.95)
 
 
-def facets(luck, many, wide, lean, flat):
-    """Broken faces, one beside the other, each a plane of its own; `flat`: how much wider than high they lie."""
+def facets(luck, many, wide, lean, flat, bow=.55):
+    """Broken faces, one beside the other, each a plane of its own; `flat`: how much wider than high they lie; `bow`: how
+    round they are. Round ones look like scales on a mountain."""
     at = luck.random((many, 2)) * (SIDE / flat, SIDE) if flat != 1 else luck.random((many, 2)) * SIDE
     # Two rows of copies make it repeat in the direction that was drawn out.
     tree = cKDTree(at, boxsize=(SIDE / flat, SIDE))
@@ -248,7 +249,7 @@ def facets(luck, many, wide, lean, flat):
         d = q - at[i]
         d -= np.round(d / (SIDE / flat, SIDE)) * (SIDE / flat, SIDE)
         d = d.astype("f4") / wide
-        high = up[i] + (d * tilt[i]).sum(1) + .55 * (d ** 2).sum(1)
+        high = up[i] + (d * tilt[i]).sum(1) + bow * (d ** 2).sum(1)
         better = high < best
         best, who = np.where(better, high, best), np.where(better, i, who)
     return -best.reshape(SIDE, SIDE), who.reshape(SIDE, SIDE)
@@ -256,16 +257,18 @@ def facets(luck, many, wide, lean, flat):
 
 def rock(luck):
     s = Sheet(5.4, (0, 0, 0), 0)
-    large, who = facets(luck, 60, SIDE / 8, .8, 2)
-    small, which = facets(luck, 700, SIDE / 27, .8, 2)
+    # Higher than wide, as rock splits on a wall: buttresses, faces on them, and splinters.
+    large, who = facets(luck, 26, SIDE / 5, 1.3, .6, .10)
+    middle, _ = facets(luck, 150, SIDE / 12, 1.1, .6, .12)
+    small, which = facets(luck, 1100, SIDE / 33, .9, .8, .3)
     seams = clouds(luck, 5)
-    # Large blocks, broken faces on them, and here and there a face that broke off smooth.
+    # Here and there a face broke off smooth.
     broken = soft(-.35, .45, seams)
-    high = 150 * large + 38 * small * broken + 7 * clouds(luck, 20) * broken
-    s.high = gaussian_filter(high.astype("f4"), 2.2, mode="wrap")
-    tones = np.stack([light(c) for c in ((132, 122, 110), (118, 110, 102), (146, 134, 116), (124, 112, 96))])
-    tone = tones[luck.integers(0, 4, 60)][who] * luck.uniform(.88, 1.12, 60)[who][..., None]
-    tone = tone * (1 + (luck.uniform(-.11, .11, 700)[which] * broken))[..., None]
+    high = 100 * large + 52 * middle + 24 * small * broken + 7 * clouds(luck, 20) * broken
+    s.high = gaussian_filter(high.astype("f4"), 1.8, mode="wrap")
+    tones = np.stack([light(c) for c in ((126, 124, 121), (112, 112, 113), (142, 137, 129), (120, 116, 110))])
+    tone = tones[luck.integers(0, 4, 26)][who] * luck.uniform(.88, 1.12, 26)[who][..., None]
+    tone = tone * (1 + (luck.uniform(-.11, .11, 1100)[which] * broken))[..., None]
     s.colour = np.stack([gaussian_filter(tone[..., k].astype("f4"), 2.5, mode="wrap") for k in range(3)], -1) * (1 + .10 * seams)[..., None]
     return s, dict(relief=.62, deep=.80, edge=.30)
 
@@ -278,7 +281,7 @@ def snow(luck):
 
 # The layers of the ground in their order, each with the mean colour (as light) that the land's tints were chosen for.
 SOIL = {"turf": (turf, (.1092, .0923, .0485)), "leaves": (leaves, (.140, .094, .041)), "earth": (earth, (.088, .061, .036)),
-        "gravel": (gravel, (.1658, .1398, .1112)), "rock": (rock, (.2017, .1263, .0727)), "snow": (snow, (.1577, .1577, .1585))}
+        "gravel": (gravel, (.1658, .1398, .1112)), "rock": (rock, (.150, .141, .133)), "snow": (snow, (.66, .69, .74))}
 
 
 def finished(s, relief, deep, edge=.16):
@@ -299,9 +302,24 @@ def finished(s, relief, deep, edge=.16):
     return colour, np.stack([-one / long for one in slopes], -1)
 
 
+# How rough each ground is from close by: the grain's height in mm, its light and dark, pits, and hairlines on a side.
+CLOSE = {"earth": (.9, .10, .25, 0), "gravel": (.7, .09, .30, 0), "rock": (3.0, .08, .30, 60)}
+
+
+def close_by(luck, s, tall, shade, pitted, lines):
+    """The grain of what the large shapes are made of: without it the ground is one blur at the player's feet."""
+    grain, fine = sand(luck, 2.0), sand(luck, .75)
+    pits = soft(1.5, 2.6, sand(luck, 2.8)) * soft(-.6, .6, clouds(luck, 9))
+    split = cracks(luck, lines, 4) * soft(.1, .7, clouds(luck, 5)) if lines else 0 * pits
+    s.high = s.high + tall * (.5 * grain + .3 * fine - 1.6 * pits - 2.5 * split)
+    s.colour = np.clip(s.colour * (1 + shade * (.6 * grain + .6 * fine) - pitted * pits - .4 * split)[..., None], .002, None)
+
+
 def soil(name, to, tint):
     make, mean = SOIL[name]
     s, how = make(np.random.default_rng(1000 + list(SOIL).index(name)))
+    if name in CLOSE:
+        close_by(np.random.default_rng(3000 + list(SOIL).index(name)), s, *CLOSE[name])
     colour, faces = finished(s, **how)
     # Painted as it should look in the game; the land's tint for this layer comes on top there, so it is taken out here.
     colour = colour / np.asarray(tint, "f4")
@@ -387,17 +405,44 @@ def pine_bark(luck):
     return s, dict(relief=.95, deep=.95, edge=.20)
 
 
+def cracks(luck, many, wide, warp=16):
+    """Hairlines between broken pieces, 1 in the middle of a line and 0 half `wide` points beside it."""
+    at = luck.random((many, 2)) * SIDE
+    rows, cols = np.mgrid[0:SIDE, 0:SIDE].astype("f4")
+    # Bent, or they would look like a drawing of cells.
+    rows, cols = (one + warp * clouds(luck, 14) for one in (rows, cols))
+    near, _ = cKDTree(at, boxsize=SIDE).query(np.stack([cols.ravel(), rows.ravel()], 1) % SIDE, k=2, workers=-1)
+    return np.clip(1 - (near[:, 1] - near[:, 0]) / wide, 0, 1).reshape(SIDE, SIDE).astype("f4")
+
+
+def sand(luck, size):
+    """The grain of a broken face: noise that repeats, `size` points wide."""
+    one = gaussian_filter(luck.standard_normal((SIDE, SIDE)).astype("f4"), size, mode="wrap")
+    return one / one.std()
+
+
 def stonework(luck):
-    """Broken stone as it comes from the hill or out of an old wall: a few broad faces, worn round."""
+    """Broken stone as it comes from the hill or out of an old wall: a few broad faces, worn round. From close by they
+    have what makes stone stone: chipped edges, a sandy grain, pits, and here and there a hairline."""
     s = Sheet(1.6, (0, 0, 0), 0)
     large, who = facets(luck, 46, SIDE / 7, .55, 1.4)
     small, which = facets(luck, 420, SIDE / 20, .7, 1.2)
+    chips, chip = facets(luck, 5200, SIDE / 70, .75, 1.2)
     broken = soft(-.2, .6, clouds(luck, 4))
-    s.high = gaussian_filter(34 * large + 7 * small * broken + 1.6 * clouds(luck, 26), 3.2, mode="wrap")
+    # Rough where it broke lately, smoother where the weather was at it longer.
+    rough = .35 + .65 * soft(-.5, .6, clouds(luck, 6))
+    grain, fine = sand(luck, 2.2), sand(luck, .8)
+    pits = soft(1.5, 2.6, sand(luck, 3.4)) * rough
+    lines = cracks(luck, 34, 5) * soft(.1, .7, clouds(luck, 5))
+    s.high = gaussian_filter(34 * large + 7 * small * broken + 1.6 * clouds(luck, 26), 2, mode="wrap")
+    s.high = s.high + 1.5 * gaussian_filter(chips, .8, mode="wrap") * rough + .34 * grain * rough + .16 * fine - 1.7 * pits - 2.6 * lines
     tones = np.stack([light(c) for c in ((134, 126, 113), (125, 118, 107), (142, 133, 118))])
     tone = tones[luck.integers(0, 3, 46)][who] * (luck.uniform(.92, 1.08, 46)[who] * (1 + luck.uniform(-.07, .07, 420)[which] * broken))[..., None]
-    s.colour = np.stack([gaussian_filter(tone[..., k].astype("f4"), 4, mode="wrap") for k in range(3)], -1) * (1 + .07 * clouds(luck, 7))[..., None]
-    return s, dict(relief=.55, deep=.60, edge=.26)
+    s.colour = np.stack([gaussian_filter(tone[..., k].astype("f4"), 2, mode="wrap") for k in range(3)], -1) * (1 + .07 * clouds(luck, 7))[..., None]
+    # Single grains, darker and paler, and the paler dust of the chips.
+    s.colour *= (1 + luck.uniform(-.06, .06, 5200)[chip] * rough + .045 * grain + .05 * fine - .30 * pits - .45 * lines)[..., None]
+    s.colour = np.clip(s.colour, .002, None)
+    return s, dict(relief=.60, deep=.60, edge=.26)
 
 
 BOARDS = 16         # one below the other in the picture of boards
