@@ -178,7 +178,8 @@ impl Gear {
             (true, false, _) => "gear.own",
             (false, _, true) => "gear.bag",
             _ if place == 0 && self.free() => "gear.plain",
-            _ => "gear.make_it",
+            // Its lines say that it is still to be made.
+            _ => return None,
         };
         Some(kit.words.with(key, &gaps))
     }
@@ -235,6 +236,8 @@ impl Gear {
     pub(super) fn picture(&self, place: usize, choice: u64) -> String {
         match self.of(place, choice).filter(|_| place != 0 || self.made(place, choice).is_some()) {
             Some(of) => format!("item.{}", text_of(&of["item"])),
+            // It has no drawing of its own.
+            None if place == 0 && choice == 10 => "item.repeating_crossbow".to_owned(),
             None if place == 0 => format!("arms.{}", WEAPONS[choice as usize % 11].0),
             None => FREE[place].to_owned(),
         }
@@ -330,7 +333,6 @@ impl Gear {
             }
             return next;
         }
-        kit.write_in(&p, foot.min + vec2(0.0, 8.0), whole, &kit.say("gear.about"), SMALL, SOFT, Weight::Regular);
         let figure = cut_left(&mut room, whole * 0.215);
         let places = cut_left(&mut room, whole * 0.185);
         let detail = cut_right(&mut room, whole * 0.275);
@@ -367,12 +369,10 @@ impl Gear {
         let mut inner = room.shrink2(vec2(6.0, 10.0));
         let foot = cut_bottom(&mut inner, 26.0);
         let slows: f64 = (1..4).map(|place| self.suit_worn(place).map_or(0.0, |s| self.fact(s, "slows"))).sum();
-        let words = if slows > 0.0 {
-            kit.words.with("gear.slows", &[("n", &slows.to_string())])
-        } else {
-            kit.say("gear.light")
-        };
-        kit.write(p, foot.center_bottom(), Align2::CENTER_BOTTOM, &words, SMALL, SOFT, Weight::Medium);
+        if slows > 0.0 {
+            let words = kit.words.with("gear.slows", &[("n", &slows.to_string())]);
+            kit.write(p, foot.center_bottom(), Align2::CENTER_BOTTOM, &words, SMALL, SOFT, Weight::Medium);
+        }
         let on = kit.look.figure.place(inner);
         crate::fine::glow(p, on.center(), on.size() * 0.62, GOLD.gamma_multiply(0.16));
         kit.look.figure.paint(p, on, self.look, [self.worn[1], self.worn[2], self.worn[3]], 1.0);
@@ -496,8 +496,20 @@ impl Gear {
             let under = if holds.is_some() { 38.0 } else { 22.0 };
             let side = (inner.height() - under).min(inner.width());
             let middle = pos2(on.center().x, inner.top() + (inner.height() - under) / 2.0);
-            let tint = if missing { Color32::from_white_alpha(70) } else { Color32::WHITE };
-            kit.draw_icon(&p, &self.picture(self.open, n), Rect::from_center_size(middle, Vec2::splat(side)), tint);
+            let at = Rect::from_center_size(middle, Vec2::splat(side));
+            // What is still to be made is lines, and as good as clear where it has none.
+            let lines = self
+                .of(self.open, n)
+                .filter(|_| missing)
+                .is_some_and(|of| kit.look.pieces.outline(&p, &format!("item.{}", text_of(&of["item"])), at, 0.9));
+            let clear = if lines {
+                25
+            } else if missing {
+                130
+            } else {
+                255
+            };
+            kit.draw_icon(&p, &self.picture(self.open, n), at, Color32::from_white_alpha(clear));
             let name = pos2(on.center().x, inner.bottom() - under + 20.0);
             let ink = if missing { SOFT } else { TEXT };
             let size = if size.x < 100.0 { SMALL } else { BODY };
@@ -715,11 +727,12 @@ fn told(
     facts: Vec<Fact>,
 ) {
     let p = ui.painter().clone();
-    let words = p.layout(words, Weight::Regular.font(BODY), TEXT, room.width());
     // The picture gives way where many numbers meet large letters.
-    let below = 116.0 + words.size().y + 34.0 * facts.len() as f32;
-    let tall = (room.height() - below).clamp(44.0, 128.0);
+    let below = 116.0 + 34.0 * facts.len() as f32;
+    let tall = (room.height() - below).clamp(44.0, 190.0);
     let on = cut_top(&mut room, tall);
+    // How one fights with it is told to whoever points at it.
+    kit.tip(ui.interact(on, ui.scope_id().with("told"), Sense::hover()), &words);
     kit.draw_icon(&p, &picture.0, Rect::from_center_size(on.center(), Vec2::splat(tall - 4.0)), picture.1);
     let head = cut_top(&mut room, 30.0);
     kit.write_in(&p, head.min, head.width(), name, 24.0, HEAD, Weight::Title);
@@ -738,8 +751,7 @@ fn told(
         let line = cut_top(&mut room, words.size().y);
         p.galley(line.min, words, SOFT);
     }
-    let line = cut_top(&mut room, words.size().y + 8.0);
-    p.galley(line.min, words, TEXT);
+    room.min.y += 8.0;
     // Each strip is followed by a gap of 12.
     let step = (room.height() / facts.len().max(1) as f32 - 12.0).clamp(16.0, 34.0);
     for fact in facts {
