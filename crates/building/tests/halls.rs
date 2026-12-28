@@ -108,7 +108,7 @@ fn a_gap_is_found_and_a_door_is_none() {
     y.b.remove(&y.c, walls[1]).unwrap();
     let v = y.hall(bench);
     let gap = v.gap.unwrap();
-    assert_eq!((v.hall, v.shares), (Hall::default(), [0; 3]));
+    assert_eq!((v.hall, v.shares, v.walls.len()), (Hall::default(), [0; 3], 13));
     assert!((16_000..17_000).contains(&gap.x) && (0..4000).contains(&gap.z) && gap.y == 1200, "{gap:?}");
     let door = y.piece("timber_door", (16_000, 0, 2000), 1);
     let v = y.hall(bench);
@@ -130,8 +130,12 @@ fn a_gap_is_found_and_a_door_is_none() {
     assert_eq!((open.gap, open.hall), (None, v.hall));
     assert!(open.shares[2] < v.shares[2]);
     y.b.remove(&y.c, roof[3]).unwrap();
-    let gap = y.hall(bench).gap.unwrap();
-    assert!((12_000..16_000).contains(&gap.x), "{gap:?}");
+    let v = y.hall(bench);
+    assert!((12_000..16_000).contains(&v.gap.unwrap().x), "{v:?}");
+    // the walls are closed, so it is known what they will give
+    assert!(v.hall.is_none() && v.promises == open.hall && v.roof_pct == 84 && v.walls.len() == 28, "{v:?}");
+    // somebody who stands in the room sees the same
+    assert_eq!(y.b.hall_at(&y.c, Pos::new(14_000, 0, 6000)), v);
 }
 
 /// Two squares wide, with a roof that rises to the middle.

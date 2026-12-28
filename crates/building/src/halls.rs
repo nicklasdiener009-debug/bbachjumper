@@ -22,6 +22,8 @@ const LEVEL_MM: u32 = 1000;
 const FLAT_MM: i32 = 500;
 /// The pieces of a roof are four metres wide, so around a machine that reaches through it this much may stay open.
 const THROUGH_MM: i32 = 2000;
+/// While a room is open, the walls that stand this near are told.
+const NEAR_MM: u64 = 24_000;
 /// No hall is wider, whatever the content says.
 const WIDEST_MM: i64 = 64_000;
 const NOBODY: u32 = u32::MAX;
@@ -42,14 +44,21 @@ pub struct HallView {
     pub hall: Hall,
     /// The first place without a roof that somebody comes to who walks out. `None`: it is closed all round.
     pub gap: Option<Pos>,
-    /// How much of the shell gives light, air and calm, in percent.
+    /// How much of the shell gives light, air and calm, in percent. Known as soon as the walls are closed, and with
+    /// it what they will give once the roof is.
     pub shares: [u8; 3],
+    pub promises: Hall,
+    /// How much of the floor lies under a roof, in percent; 0 while the walls are open.
+    pub roof_pct: u8,
     /// All machines that work here are of this guild's craft.
     pub kin: Option<Guild>,
     /// The machines with their floor at the same height, which get the same, in rising order.
     pub machines: Vec<EntityId>,
+    /// Everything of a machine's kind that stands in the room, stores and the like too.
+    pub inside: Vec<EntityId>,
     /// The squares of the floor, by x and z in [`SQUARE_MM`], in rising order.
     pub floor: Vec<(i32, i32)>,
+    /// All that stopped the floor. While it is open: those close by.
     pub walls: Vec<HallWall>,
 }
 
@@ -117,6 +126,17 @@ impl Building {
     pub fn hall(&self, content: &Content, entity: EntityId) -> Option<HallView> {
         let (id, pos) = self.machine_at(entity)?;
         content.machine(id).filter(|m| m.hall != [0; 3])?;
+        self.room_from(content, pos, &self.solid(entity)?)
+    }
+
+    /// The room around somebody who stands here.
+    pub fn hall_at(&self, content: &Content, feet: Pos) -> HallView {
+        let body = Box3::standing(feet, Pos::new(SQUARE_MM, SQUARE_MM, SQUARE_MM), 0);
+        self.room_from(content, feet, &body).unwrap_or_default()
+    }
+
+    /// The room on the floor at the height of `pos`, filled out from what stands on `from`.
+    fn room_from(&self, content: &Content, pos: Pos, from: &Box3) -> Option<HallView> {
         let number = |id: &str, else_: i64| content.balance.get(id).copied().unwrap_or(else_);
         let widest = (number("hall_widest_metres", 60) * 1000).clamp(0, WIDEST_MM) as i32 / SQUARE_MM;
 
@@ -131,7 +151,7 @@ impl Building {
 
         let mut view = HallView::default();
         let footprint = |e: EntityId| self.all.get(&e).and_then(|s| s.solid.as_ref()).map(|s| s.whole);
-        let mut seeds: Vec<usize> = map.under(&footprint(entity)?, false).collect();
+        let mut seeds: Vec<usize> = map.under(from, false).collect();
         // The columns that belong to the room so far, and of the roof: which pieces, how many squares, how many bare.
         let mut room = map.new(false);
         let (mut roof, mut covered, mut bare) = (BTreeSet::new(), [0u64; 4], 0u64);
@@ -160,6 +180,11 @@ impl Building {
             if out {
                 let at = reached.iter().copied().find(|at| is_bare(*at)).or(reached.last().copied())?;
                 view.gap = Some(middle_of(&map, at, y));
+                if storey == 0 {
+                    walls_of(&map, &pieces, y, &there, &shut, &mut sides);
+                    let near = |w: &HallWall| w.space.distance(pos) <= NEAR_MM;
+                    view.walls = walls(&pieces, &sides, &BTreeSet::new()).filter(near).collect();
+                }
                 return Some(view);
             }
             for at in &reached {
@@ -186,25 +211,18 @@ impl Building {
         // Each square of the roof counts once, and each stretch of wall for the storey that it closes.
         const PER_STRETCH: u64 = (STOREY_MM / SQUARE_MM) as u64;
         let mut sums = covered;
-        for (piece, side) in sides {
-            // What touches the room on both sides stands in the middle of it, and the slope of a roof is roof already.
-            let Some(p) = pieces.get(piece as usize).filter(|_| !roof.contains(&piece) && !side.is_inside()) else {
-                continue;
-            };
-            let [light, air, calm] = p.gives.map(u64::from);
+        for (piece, side) in sides.iter().filter(|(n, side)| !roof.contains(n) && !side.is_inside()) {
+            let [light, air, calm] = pieces.get(*piece as usize)?.gives.map(u64::from);
             let (all, open) = (u64::from(side.all) * PER_STRETCH, u64::from(side.open) * PER_STRETCH);
             for (sum, more) in sums.iter_mut().zip([light * open, air * open, calm * all, all]) {
                 *sum += more;
             }
-            let seen = side.open * 2 >= side.all;
-            let gives = if seen { p.gives } else { [0, 0, p.gives[2]] };
-            view.walls.push(HallWall { entity: p.entity, space: p.solid.whole, gives });
         }
-        view.walls.sort_by_key(|w| w.entity);
+        view.walls = walls(&pieces, &sides, &roof).collect();
         let squares = covered[3] + bare;
+        view.roof_pct = (covered[3] * 100 / squares.max(1)) as u8;
         if bare * 100 > squares * (100 - number("hall_roof_pct", 90).clamp(0, 100) as u64) {
             view.gap = first_bare.map(|(at, y)| middle_of(&map, at, y));
-            return Some(view);
         }
 
         let shell = (sums[3] + bare).max(1);
@@ -213,12 +231,12 @@ impl Building {
         for ((step, quality), share) in steps.iter_mut().zip(&content.halls).zip(view.shares) {
             *step = quality.from_pct.iter().filter(|from| **from <= share).count() as u8;
         }
-        let within = |(_, id, p): &&(EntityId, MachineId, Pos)| {
-            let square = map.at(p.x.div_euclid(SQUARE_MM), p.z.div_euclid(SQUARE_MM));
-            let likes = content.machine(*id).is_some_and(|m| m.hall != [0; 3]);
-            likes && square.is_some_and(|at| view.floor.binary_search(&map.square(at)).is_ok())
+        let within = |(_, _, p): &&(EntityId, MachineId, Pos)| {
+            view.floor.binary_search(&(p.x.div_euclid(SQUARE_MM), p.z.div_euclid(SQUARE_MM))).is_ok()
         };
-        let here: Vec<_> = machines.iter().filter(within).collect();
+        let mut here: Vec<_> = machines.iter().filter(within).collect();
+        view.inside = here.iter().map(|m| m.0).collect();
+        here.retain(|(_, id, _)| content.machine(*id).is_some_and(|m| m.hall != [0; 3]));
         view.kin = kin(content, here.iter().map(|m| m.1), number("hall_kin_machines", 3));
         if view.kin.is_some() {
             // The first of the strongest, if there are several.
@@ -227,7 +245,10 @@ impl Building {
                 *step = (most + 1).min(HALL_MOST);
             }
         }
-        view.hall = Hall::new(steps)?;
+        view.promises = Hall::new(steps)?;
+        if view.gap.is_none() {
+            view.hall = view.promises;
+        }
         view.machines = here.iter().filter(|m| m.2.y == pos.y).map(|m| m.0).collect();
         Some(view)
     }
@@ -326,6 +347,21 @@ fn fill(map: &Map, seeds: &[usize], shut: &[u32], widest: i32) -> (Vec<usize>, V
         }
     }
     (reached, there, false)
+}
+
+/// The walls of a room. What touches it on both sides stands in the middle of it, and the slope of a roof is roof
+/// already.
+fn walls<'a>(
+    pieces: &'a [Piece],
+    sides: &'a BTreeMap<u32, Side>,
+    roof: &'a BTreeSet<u32>,
+) -> impl Iterator<Item = HallWall> + 'a {
+    let walls = sides.iter().filter(|(n, side)| !roof.contains(n) && !side.is_inside());
+    walls.filter_map(|(n, side)| {
+        let p = pieces.get(*n as usize)?;
+        let gives = if side.open * 2 >= side.all { p.gives } else { [0, 0, p.gives[2]] };
+        Some(HallWall { entity: p.entity, space: p.solid.whole, gives })
+    })
 }
 
 /// How many squares of the room a wall stops, on its two faces.
