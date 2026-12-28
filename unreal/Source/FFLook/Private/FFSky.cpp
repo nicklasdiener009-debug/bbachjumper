@@ -124,7 +124,6 @@ void AFFSky::BeginPlay()
 		return;
 	}
 	bReady = Read(Light);
-	UE_LOG(LogFFSky, Warning, TEXT("SEARCH begins: ready %d."), int32(bReady));
 	if (!bReady)
 	{
 		UE_LOG(LogTemp, Error, TEXT("%s lacks something that the light needs."), *File);
@@ -331,10 +330,6 @@ float AFFSky::Roofed() const
 
 void AFFSky::Shade()
 {
-	// For the search only: how far it gets.
-	static int32 Calls = 0;
-	const bool bTell = FMath::IsPowerOfTwo(++Calls) || Calls % 500 == 0;
-	UE_CLOG(bTell, LogFFSky, Warning, TEXT("SEARCH call %d: on %d."), Calls, int32(FFFShade::IsOn()));
 	const UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>();
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
 	if (!FFFShade::IsOn())
@@ -359,7 +354,6 @@ void AFFSky::Shade()
 	Light.sun[1] = ToSun.Z;
 	Light.sun[2] = ToSun.X;
 	const int32 Found = Link->Library().shade(Link->Client(), &Light);
-	UE_CLOG(bTell || Found != 0, LogFFSky, Warning, TEXT("SEARCH call %d: found %d, level %d."), Calls, Found, Light.level);
 	// Before the models are there it has nothing to go by yet.
 	UE_CLOG(Found == FF_BAD_CALL && !bNoShade, LogFFSky, Warning, TEXT("The library gives no shade here (yet): eye %s, sun %s."), *Eye.ToString(), *ToSun.ToString());
 	bNoShade = Found == FF_BAD_CALL;
@@ -490,9 +484,6 @@ void AFFSky::EndPlay(const EEndPlayReason::Type Why)
 void AFFSky::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
-	static bool bFirst = true;
-	UE_CLOG(bFirst, LogFFSky, Warning, TEXT("SEARCH first tick: ready %d."), int32(bReady));
-	bFirst = false;
 	if (bReady)
 	{
 		Shade();
