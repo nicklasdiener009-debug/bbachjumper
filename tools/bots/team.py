@@ -52,7 +52,7 @@ if __name__ == "__main__":
     p.add_argument("--stages", type=int, choices=(1, 2, 3), default=1)
     p.add_argument("--crash-hours", type=float, default=0)
     p.add_argument("--seed", type=int, default=1)
-    p.add_argument("--habits", default="", help="yard, horse and kit, joined by commas")
+    p.add_argument("--habits", default="", help="yard, horse, kit and lean (one line for each thing delivered), joined by commas")
     p.add_argument("--spread", type=float, default=1, help="how many times as far apart the ore places are")
     p.add_argument("--full", action="store_true", help="deliver the full amount, whatever the size of the team")
     a = p.parse_args()
