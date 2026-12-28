@@ -39,6 +39,21 @@ The campaign uses the server's `Game` action log with real content. Its only sup
 
 Gate checks cover unlock timing and construction. They do not play through a raid or a crossing. The World Portal is a powered build at the end of the route. No portal trip is needed to finish. The ending check covers the server event and team state. Display of the last story page is outside this test.
 
+## A team of four, and hours by the rules
+
+Run on 2026-12-28: a team of four reaches the ending too, on the same route (`campaign::four`), with no dead end. It delivers the full amounts.
+
+These runs do walk, mine and craft by the rules (stages one and two, hours of game time, planned 10 and 13):
+
+| Who | Stage 1 | Stage 2 |
+|---|---:|---:|
+| Two stand-in bots, one line for each thing delivered | 5.4 | 15.6 |
+| Four stand-in bots, one line for each thing delivered | 6.9 | 17.3 |
+| Four stand-in bots, as many lines as they like | 6.7 | 31 |
+| Two players by the real rules (`tools/bots/pair.py`, stage 1 only) | 14.9 | |
+
+The stand-in bots come from `python3 tools/bots/team.py content/data --bots 4 --stages 2 --habits yard,horse,kit,lean`. Without `lean` they put up several copies of a line of 111 machines and spend most of stage two building them. The bots don't share one building job and fetch every load on foot, and `pair.py` has no riding and a player emptying machines by hand. So none of these is what people will take, and they give no sound reason to change an amount; the content check's estimate (within 15% of plan for four) stands until real play says more. Stage three and later were not measured by the rules.
+
 ## Reproduce
 
 From the repository root with the world builder's Python dependencies installed, run

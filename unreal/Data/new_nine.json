@@ -1,0 +1,22 @@
+{
+	"about": "Six of the nine new models as placed: make.py act --script=unreal/Data/new_nine.json. What should be seen: the three signal posts, the trencher table, the stud fold and the blending vat. The skiff, barge and rail cart need water and rails and are not here.",
+	"seconds": 22,
+	"yard": {
+		"ahead": 1,
+		"steps": [
+			{ "build": "signal_lever", "east": -3, "north": 5 },
+			{ "build": "signal_sensor", "east": 0, "north": 5 },
+			{ "build": "signal_gate", "east": 3, "north": 5 },
+			{ "build": "trencher_table", "east": 7, "north": 3 },
+			{ "build": "stud_fold", "east": -10, "north": 14 },
+			{ "build": "blending_vat", "east": 9, "north": 16 }
+		]
+	},
+	"do": [
+		{ "at": 0, "for": 2, "up": -14 },
+		{ "at": 4, "for": 2, "turn": 60, "up": -4 },
+		{ "at": 8, "for": 3, "turn": -120 },
+		{ "at": 13, "for": 2, "turn": 24, "up": 10 },
+		{ "at": 17, "for": 3, "turn": 66 }
+	]
+}

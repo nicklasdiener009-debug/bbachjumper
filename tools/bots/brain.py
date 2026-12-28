@@ -744,7 +744,9 @@ class StageBot:
         hands = len(self.team.players)
         for item, n in short.items():
             alone, lines = n / self.per_minute(self.tree(item)), self.count_lines(item)       # minutes of one line
-            if lines and (lines >= min(3 * hands, alone / 120 * hands) or alone / lines - alone / (lines + 1) < BUILDS_MIN):
+            enough = lines >= min(3 * hands, alone / 120 * hands) or alone / lines - alone / (lines + 1) < BUILDS_MIN \
+                if lines else False
+            if lines and (enough or "lean" in self.team.habits):
                 continue
             if self.room_for_another(item):
                 return item
