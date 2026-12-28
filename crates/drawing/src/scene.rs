@@ -68,6 +68,8 @@ const FIRST_LEG: f32 = 1.0;
 /// States of a thing's own begin here, in the place of [`State`]: the first word in `states` of its model is 4. An
 /// open door is always the first and a shut one the second. motion.hlsl knows the same number.
 const OWN: f32 = 4.0;
+/// Seconds after which everything has built itself; unreal/Make/factory_parts/bake.py has the same number.
+const RISES: f64 = 7.0;
 /// A movement that repeats would jump when its beginning is forgotten, so that waits for as long as the clock allows.
 const FORGET: f64 = 2000.0;
 /// A belt this close to the ground needs none.
@@ -170,6 +172,8 @@ struct Standing {
     state: State,
     cycle: Cycle,
     switched: f32,
+    /// When it began to build itself, and until when it does.
+    rises: Option<(f32, f64)>,
     settles: f64,
     raised: Option<f32>,
     inside: Inside,
@@ -650,7 +654,17 @@ impl Scene {
         self.building += 1;
         let state = State::Running;
         let inside = Inside::default();
-        let new = Standing { is, state, cycle, switched: -1.0, settles: 0.0, raised: Some(0.0), inside, seen: 0 };
+        let new = Standing {
+            is,
+            state,
+            cycle,
+            switched: -1.0,
+            settles: 0.0,
+            rises: None,
+            raised: Some(0.0),
+            inside,
+            seen: 0,
+        };
         self.machines.insert(id, new);
         self.meet(id, true);
     }
@@ -909,14 +923,33 @@ impl Scene {
         self.left.clear();
         self.crossings.clear();
         let settled: Vec<u32> =
-            self.settling.iter().copied().filter(|id| self.machines.get(id).is_none_or(|m| m.settles <= now)).collect();
+            self.settling.iter().copied().filter(|id| self.machines.get(id).is_none_or(|m| m.over(now))).collect();
         for id in settled {
-            self.settling.remove(&id);
             if let Some(m) = self.machines.get_mut(&id) {
-                m.switched = -1.0;
+                if m.rises.is_some_and(|(_, until)| until <= now) {
+                    m.rises = None;
+                }
+                if m.settles <= now {
+                    m.switched = -1.0;
+                }
+                if m.rises.is_some() || m.settles > now {
+                    self.data_changed(id, false);
+                    continue;
+                }
                 self.data_changed(id, false);
             }
+            self.settling.remove(&id);
         }
+    }
+
+    /// It was just built: its pieces come flying and it builds itself. Only the shader moves them, see `rises` in
+    /// unreal/Make/factory_parts/bake.py.
+    pub fn stands_up(&mut self, id: u32) {
+        let now = self.now;
+        let Some(m) = self.machines.get_mut(&id) else { return };
+        m.rises = Some((wrapped(now) as f32, now + RISES));
+        self.settling.insert(id);
+        self.data_changed(id, false);
     }
 
     pub fn machine_state(&mut self, id: u32, state: State) {
@@ -1339,9 +1372,18 @@ impl Scene {
         Some(Row {
             at: m.is.at + from.turned(m.is.turn) + Vec3::up(m.raised.unwrap_or(0.0)),
             facing: Facing { turn: m.is.turn, rise: 0.0 },
-            length: if m.raised.is_some() { size } else { 0.0 },
-            data: [cycle.phase, cycle.rate, state, m.switched],
+            // Nothing smokes before it stands.
+            length: if m.raised.is_some() && (m.rises.is_none() || effect.is_none()) { size } else { 0.0 },
+            // Below -1 it says when it began to build itself.
+            data: [cycle.phase, cycle.rate, state, m.rises.map_or(m.switched, |(began, _)| -2.0 - began)],
         })
+    }
+}
+
+impl Standing {
+    /// Whether something that it is told for a while is over.
+    fn over(&self, now: f64) -> bool {
+        self.rises.map_or(self.settles <= now, |(_, until)| until <= now || self.switched >= 0.0 && self.settles <= now)
     }
 }
 
@@ -1409,6 +1451,14 @@ model belt
         assert!(some.iter().all(|b| !b.moved && b.rows[0].data[2] == 2.0 && b.rows[0].data[3] >= 0.0));
         s.tick(11.0);
         assert!(s.changes().iter().all(|b| b.rows[0].data[3] == -1.0));
+        // Just built, it says since when, and for the shader nothing else in between.
+        s.stands_up(1);
+        s.machine_state(1, State::Running);
+        assert!(s.changes().iter().any(|b| b.rows[0].data[3] == -13.0));
+        s.tick(18.5);
+        assert!(s.changes().iter().any(|b| b.rows[0].data[3] == 11.0));
+        s.tick(22.0);
+        assert!(s.changes().iter().any(|b| b.rows[0].data[3] == -1.0) && s.settling.is_empty());
 
         s.remove(1);
         s.remove(2);

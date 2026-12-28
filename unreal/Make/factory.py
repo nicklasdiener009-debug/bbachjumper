@@ -175,7 +175,7 @@ def make_surface(clock, pictures, layered):
                    local_origin=unreal.LocalPositionOrigin.INSTANCE)
     moves = g.node("TextureObject", texture=pictures["moves"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
     motion = g.custom("motion", P=place, A=g.coordinate(3), B=g.coordinate(4), C=g.coordinate(5), D=g.coordinate(6),
-                      I=numbers, Time=time, What=what, Moves=moves)
+                      E=g.coordinate(7), I=numbers, Time=time, What=what, Moves=moves)
     g.end(g.turn(g.minus(motion, place), "INSTANCE", "WORLD"), "WORLD_POSITION_OFFSET")
 
     slide = g.node("AppendVector")
@@ -285,7 +285,7 @@ def make_glass(clock, pictures):
                    local_origin=unreal.LocalPositionOrigin.INSTANCE)
     moves = g.node("TextureObject", texture=pictures["moves"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
     motion = g.custom("motion", P=place, A=g.coordinate(3), B=g.coordinate(4), C=g.coordinate(5), D=g.coordinate(6),
-                      I=g.numbers(), Time=g.time(clock), What=g.node("Constant", r=0.0), Moves=moves)
+                      E=g.coordinate(7), I=g.numbers(), Time=g.time(clock), What=g.node("Constant", r=0.0), Moves=moves)
     g.end(g.turn(g.minus(motion, place), "INSTANCE", "WORLD"), "WORLD_POSITION_OFFSET")
     # Old glass: a little green, and thicker to the eye at its edges.
     g.end(g.node("Constant3Vector", constant=unreal.LinearColor(0.10, 0.16, 0.12, 0.0)), "BASE_COLOR")
@@ -456,7 +456,7 @@ def make_mesh(name, levels, surfaces, what):
             fail(f"{name}: level {n} did not go in")
     for n in range(len(parts)):
         settle(mesh, n)
-        if meshes.get_num_uv_channels(mesh, n) != 7:
+        if meshes.get_num_uv_channels(mesh, n) != (8 if what in ("machine", "mover") else 7):
             fail(f"{name}: level {n} lost the coordinates that hold its movement")
     if not meshes.set_lod_screen_sizes(mesh, SCREEN_SIZES[what][:len(parts)]):
         fail(f"{name}: the screen sizes were refused")
