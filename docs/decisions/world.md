@@ -299,3 +299,11 @@ It costs nothing per frame; the four pictures are about 7 MB larger together.
 **2026-12-28, light under the trees.** What a player sees in the woods was still nearly black, a median of 11 of 255 against 30 to 45 in shade in the open. Lumen follows light through rough closed shapes, and a crown of single leaves is a solid lump there: it keeps the sky's light out and gives nothing back. What moves in the wind (trees, bushes, plants) is now left out of those shapes; it still throws the sun's shadow and darkens what is close behind it in the picture. Trunks go with their crowns, being one shape. The eyes then need less help, so `under_leaves` is 0.8, and sunny spots don't burn out.
 
 **2026-12-28, night, rain and shade.** Pictures from a real machine showed three faults. By night the sky's light was multiplied by 1.0 where the day had 2.8, on top of a sky that is dark already: it is now about as much as by day, and clouds take a third of the moon's light instead of more than half. In rain the sky was as dark and blue as at dusk with hard sunlight below it, because Unreal's air takes its light from the sun, which `overcast` makes weak: the sky picture now has a closed lid (`Shut`) as bright as the haze, and the sun is weaker still (1.6 instead of 4.5). By day roofs and walls in the shade were nearly black even under open sky, so the sky's light is 4.2 instead of 2.8.
+
+**2026-12-28, room to build in a meadow.** The trodden ground of 12-26 reached only 1.6 m and was half gone after 0.8 m, so buildings
+still stood in tall grass, and the outline of the next one drowned in it. Now the earth is as good as bare for the first 1 to 1.5 m
+around a building and ends after 2 to 4.5 m, farther for larger ones, so that what stands close together shares one yard; belts keep
+a narrow strip. While something to build is in the hand, the grass lies flat under it and 70 cm around (`Site` in `breeze.py`, moved on the
+graphics chip, no plant is put up anew). Taken down again, the meadow comes back as it was. Old plants now stay until the new ones
+stand, so nothing blinks, and the picture of the ground is painted for at most 0.6 ms a frame, however large the factory. Not
+taken: clearing a fixed square per building, which draws straight edges into the land.
