@@ -367,6 +367,7 @@ pub struct Things {
     pub slowed: EntityId,
     pub touched: EntityId,
     pub geared: EntityId,
+    pub helped: EntityId,
     pub without_part: EntityId,
     pub full: EntityId,
     pub cistern: EntityId,
@@ -543,6 +544,24 @@ fn coke(s: &mut Script, who: PlayerId, at: Near) -> (EntityId, EntityId) {
     (kiln, cistern)
 }
 
+/// A first and a second guild, a master work of each and a machine that is refined.
+fn callings(s: &mut Script, who: PlayerId, at: Near, kiln: EntityId) {
+    let (first, second) = (Guild::Smiths {}, Guild::Weavers {});
+    s.visit(who, at, -160, -60);
+    s.act(who, PlayerCommand::ChooseGuild { guild: first });
+    s.act(who, PlayerCommand::Guild { act: GuildAct::Side { guild: Some(second) } });
+    for (guild, pick) in [(first, 2), (second, 1)] {
+        let price = s.content.guild(guild).unwrap().work(1, pick).unwrap().price.clone();
+        s.get_all(who, &price);
+        s.act(who, PlayerCommand::Guild { act: GuildAct::Work { guild, rank: 1, pick } });
+    }
+    let kind = s.content.find_machine("kiln").unwrap();
+    let (plain, lines) = (Lines::default(), Lines::default().with(0, 1).unwrap());
+    let price = s.content.refine_cost(kind, 1, plain, lines, 100);
+    s.get_all(who, &price);
+    s.act(who, PlayerCommand::Refine { machine: kiln, lines });
+}
+
 impl Script {
     /// Pays for the second tier.
     fn improve(&mut self, who: PlayerId, entity: EntityId, id: &str) {
@@ -710,6 +729,7 @@ pub fn play(content: impl Fn() -> Content) -> (Script, Things) {
         s.run(60);
     }
 
+    callings(&mut s, ada, &red, geared);
     s.until(400, "body put away", |s| s.game.world.players().get(cleo).unwrap().put_away);
     s.until(60, "broken pin", |s| s.state(broken.crucible) == "PinBroken");
 
@@ -757,6 +777,11 @@ pub fn play(content: impl Fn() -> Content) -> (Script, Things) {
     s.until(30, "nail made by hand", |s| s.game.world.players().crafting(ada).count() == 0);
     slowed.feed(&mut s, ada);
     touched.feed(&mut s, emil);
+    // Tuned by him the crucible takes on his craft, and he lends it a hand.
+    let helped = touched.crucible;
+    s.act(emil, PlayerCommand::ChooseGuild { guild: Guild::Smiths {} });
+    s.act(emil, PlayerCommand::SetSpeed { entity: helped, speed: 90 });
+    s.act(emil, PlayerCommand::Guild { act: GuildAct::LendHand { machine: helped } });
     s.act(emil, PlayerCommand::Mount { entity: rope });
     s.act(dora, PlayerCommand::Mount { entity: horse });
     s.run(120);
@@ -783,6 +808,7 @@ pub fn play(content: impl Fn() -> Content) -> (Script, Things) {
         slowed: slowed.crucible,
         touched: touched.mill,
         geared,
+        helped,
         without_part: hearth,
         full: bench,
         cistern,

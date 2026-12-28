@@ -1,0 +1,19 @@
+{
+ "note": "The lines in which a machine can be refined, docs/plan/CALLINGS.md. A machine takes two steps at first and two more with each tier, in one line at most five. Every step gives what stands here, in percent of the plain machine. stage_1 to stage_5: what the first step takes on a machine whose tier is of that stage; the second step takes twice as much, the third three times. number: how saves and messages call a line, so never change one.",
+ "refining": [
+  {"id": "haste", "number": 1, "name": "Haste", "speed_pct": 108, "power_pct": 112, "force_pct": 107, "fuel_pct": 95,
+   "stage_1": "6 gear_shaft, 4 iron_axle", "stage_2": "8 gear_pair, 6 steel_shaft", "stage_3": "10 steel_spring, 8 gearbox", "stage_4": "8 gear_train, 6 mainspring", "stage_5": "4 jewel_bearing, 4 damask_pinion"},
+  {"id": "thrift", "number": 2, "name": "Thrift", "power_pct": 92, "speed_pct": 98, "fuel_pct": 109, "force_pct": 98,
+   "stage_1": "8 cog_wheel, 6 linen_cloth", "stage_2": "6 bronze_bearing, 6 axle_grease", "stage_3": "8 bronze_valve, 6 axle_grease", "stage_4": "10 brass_tube, 8 brass_screw", "stage_5": "4 jewel_bearing, 4 barrel_of_amber_oil"},
+  {"id": "care", "number": 3, "name": "Care", "free_every": 40, "speed_pct": 97,
+   "stage_1": "6 linen_cloth, 6 iron_fitting", "stage_2": "6 fine_sieve, 6 steel_plate", "stage_3": "8 glass_pane, 8 steel_spring", "stage_4": "6 escapement, 8 brass_sheet", "stage_5": "4 optical_glass, 4 sky_wire"},
+  {"id": "catch", "number": 4, "name": "Catch", "waste_pct": 120,
+   "stage_1": "6 copper_foil, 6 brick", "stage_2": "6 tin_bar, 6 glass_pane", "stage_3": "6 lead_sheet, 6 bronze_valve", "stage_4": "8 brass_tube, 4 cooling_coil", "stage_5": "4 optical_glass, 4 fine_gold"},
+  {"id": "room", "number": 5, "name": "Room", "room_pct": 160,
+   "stage_1": "10 plank, 6 iron_strap", "stage_2": "6 steel_plate, 4 barrel", "stage_3": "8 steel_plate, 6 sealed_canvas", "stage_4": "8 brass_sheet, 6 carved_oak", "stage_5": "4 sky_steel, 4 brass_sheet"},
+  {"id": "hush", "number": 6, "name": "Hush", "noise_pct": 86, "speed_pct": 98,
+   "stage_1": "8 linen_cloth, 8 rope", "stage_2": "6 leather, 6 pitch", "stage_3": "8 wool_cloth, 6 tarred_rope", "stage_4": "6 clapper_felt, 6 barrel_of_varnish", "stage_5": "4 silk_robe, 4 barrel_of_amber_oil"},
+  {"id": "lock", "number": 7, "name": "Lock", "pull_pct": 120, "power_pct": 103,
+   "stage_1": "8 iron_fitting, 6 iron_strap", "stage_2": "8 iron_chain, 6 steel_plate", "stage_3": "8 steel_spring, 8 iron_wire", "stage_4": "8 brass_screw, 4 crucible_steel", "stage_5": "4 damask_steel, 4 winding_key"}
+ ]
+}

@@ -537,82 +537,6 @@ pub struct FindKind {
     pub stays_minutes: u32,
 }
 
-wire_enum! {
-    /// The craft a player has chosen. The numbers are in saves and messages.
-    #[derive(Copy, PartialOrd, Ord, Hash)]
-    pub enum Guild {
-        1 Smiths {},
-        2 Weavers {},
-        3 Millwrights {},
-        4 Carters {},
-        5 Alchemists {},
-    }
-}
-
-impl Guild {
-    pub const ALL: [Self; 5] =
-        [Self::Smiths {}, Self::Weavers {}, Self::Millwrights {}, Self::Carters {}, Self::Alchemists {}];
-
-    /// The id in the content.
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Smiths {} => "smiths",
-            Self::Weavers {} => "weavers",
-            Self::Millwrights {} => "millwrights",
-            Self::Carters {} => "carters",
-            Self::Alchemists {} => "alchemists",
-        }
-    }
-
-    pub fn from_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|g| g.id() == id)
-    }
-}
-
-/// What a guild gives. Only ever a gain: outside its craft nothing changes.
-#[derive(Clone, Debug)]
-pub struct GuildRules {
-    pub guild: Guild,
-    /// The machines of its craft, in rising order. One that such a player builds or tunes
-    /// carries the craft.
-    pub machines: Vec<MachineId>,
-    /// Speed of its machines, in percent. 100: no change.
-    pub speed_pct: u32,
-    /// Force that its generators give, in percent, for the same fuel.
-    pub force_pct: u32,
-    /// Every so many runs of its machines one takes nothing. 0: never.
-    pub free_run_every: u8,
-    /// Every so many runs of a recipe with a by-product one gives its first product twice.
-    /// 0: never.
-    pub extra_run_every: u8,
-    /// Room of the carts and saddlebags that this player builds, in percent.
-    pub carry_pct: u32,
-    /// Ticks between two goods on belts that this player lays, in percent; never below two.
-    pub belt_gap_pct: u32,
-    /// What this player makes faster by hand, in rising order, and how fast in percent.
-    pub hand: Vec<ItemId>,
-    pub hand_speed_pct: u32,
-    /// What it takes out of the bag to change over to this guild from another.
-    pub change_cost: Amounts,
-}
-
-impl GuildRules {
-    pub fn has_machine(&self, machine: MachineId) -> bool {
-        self.machines.binary_search(&machine).is_ok()
-    }
-
-    /// The gap of a belt of this craft, from the gap of its kind.
-    pub fn belt_gap(&self, gap: u32) -> u32 {
-        let less = u64::from(gap) * u64::from(self.belt_gap_pct) / 100;
-        u32::try_from(less).unwrap_or(gap).max(2).min(gap)
-    }
-
-    /// The room of a cart of this craft, from the room of its kind.
-    pub fn room(&self, slots: u16) -> u16 {
-        u16::try_from(u32::from(slots) * self.carry_pct / 100).unwrap_or(u16::MAX).max(slots)
-    }
-}
-
 /// A great fair, a plague or a siege: far rarer than a find. Whoever comes gets a gift, and
 /// a team that brings the goods there gets the prize. Saves name it by its text id.
 #[derive(Clone, Debug)]
@@ -659,6 +583,8 @@ pub struct Content {
     pub treatments: Vec<Treatment>,
     /// What each guild gives, in the order of [`Guild`].
     pub guilds: Vec<GuildRules>,
+    /// The lines in which a machine can be refined.
+    pub refining: Vec<Refining>,
     /// What gear can be put together from and what comes of it.
     pub gear: crate::GearRules,
     /// The names for people of each list, by the name of its folder. See `title`.
@@ -891,6 +817,24 @@ pub struct Knack {
     pub fare_pct: u32,
     /// Meat and hides of an animal they bring down.
     pub game_pct: u32,
+    /// How much faster a machine works that they lend a hand, and for how long.
+    pub drive_pct: u32,
+    pub stay_pct: u32,
+    /// How long their flasks work.
+    pub brew_pct: u32,
+    /// What the traps of the own team do while they are there.
+    pub trap_pct: u32,
+    /// How long their weapons, armour and tools last.
+    pub keep_pct: u32,
+    /// The goods that refining a machine takes. Less is better.
+    pub refine_pct: u32,
+    /// How far off a dowsing rod in their hands answers, and how exactly.
+    pub reach_pct: u32,
+    pub sharp_pct: u32,
+    /// From how far they notice ore as they walk by.
+    pub find_pct: u32,
+    /// What each of their heaves counts for at something heavy.
+    pub lift_pct: u32,
 }
 
 impl Default for Knack {
@@ -908,12 +852,22 @@ impl Default for Knack {
             gather_pct: 100,
             fare_pct: 100,
             game_pct: 100,
+            drive_pct: 100,
+            stay_pct: 100,
+            brew_pct: 100,
+            trap_pct: 100,
+            keep_pct: 100,
+            refine_pct: 100,
+            reach_pct: 100,
+            sharp_pct: 100,
+            find_pct: 100,
+            lift_pct: 100,
         }
     }
 }
 
 impl Knack {
-    pub const NAMES: [&'static str; 12] = [
+    pub const NAMES: [&'static str; 22] = [
         "bag_pct",
         "walk_pct",
         "breath_pct",
@@ -926,14 +880,26 @@ impl Knack {
         "gather_pct",
         "fare_pct",
         "game_pct",
+        "drive_pct",
+        "stay_pct",
+        "brew_pct",
+        "trap_pct",
+        "keep_pct",
+        "refine_pct",
+        "reach_pct",
+        "sharp_pct",
+        "find_pct",
+        "lift_pct",
     ];
 
-    pub fn numbers_mut(&mut self) -> [&mut u32; 12] {
+    pub fn numbers_mut(&mut self) -> [&mut u32; 22] {
         let Self { bag_pct, walk_pct, breath_pct, knock_pct, heal_pct, tend_pct, hand_pct, .. } = self;
-        let Self { ride_pct, wall_pct, gather_pct, fare_pct, game_pct, .. } = self;
+        let Self { ride_pct, wall_pct, gather_pct, fare_pct, game_pct, drive_pct, stay_pct, .. } = self;
+        let Self { brew_pct, trap_pct, keep_pct, refine_pct, reach_pct, sharp_pct, find_pct, lift_pct, .. } = self;
         [
             bag_pct, walk_pct, breath_pct, knock_pct, heal_pct, tend_pct, hand_pct, ride_pct, wall_pct, gather_pct,
-            fare_pct, game_pct,
+            fare_pct, game_pct, drive_pct, stay_pct, brew_pct, trap_pct, keep_pct, refine_pct, reach_pct, sharp_pct,
+            find_pct, lift_pct,
         ]
     }
 
@@ -951,7 +917,7 @@ impl Knack {
         let mut copy = *self;
         let better = Self::NAMES.into_iter().zip(copy.numbers_mut()).filter(|(_, n)| **n != 100);
         better.fold((false, false), |(gives, takes), (name, n)| {
-            let good = (*n > 100) != (name == "knock_pct");
+            let good = (*n > 100) != matches!(name, "knock_pct" | "refine_pct");
             (gives || good, takes || !good)
         })
     }
@@ -1035,11 +1001,24 @@ pub enum Ability {
     SureBrew,
     /// A plate that falls off takes the whole blow with it.
     CatchPlate,
+    // Of the guilds, docs/plan/CALLINGS.md.
+    /// Finds ore with a dowsing rod.
+    Dowse,
+    /// Hears the lodes far below as well.
+    DeepEar,
+    /// A reading tells how rich the vein is.
+    Assay,
+    /// A reading tells the quarter of the sky that it comes from.
+    Bearing,
+    /// A machine that they refine takes one step more.
+    ExtraPoint,
+    /// Lending a machine a hand helps those of the craft around it, too.
+    WideDrive,
 }
 
 impl Ability {
     /// How the content calls them.
-    pub const ALL: [(&'static str, Self); 34] = [
+    pub const ALL: [(&'static str, Self); 40] = [
         ("answer", Self::Answer),
         ("cry", Self::Cry),
         ("hurl", Self::Hurl),
@@ -1074,6 +1053,12 @@ impl Ability {
         ("long_fuse", Self::LongFuse),
         ("sure_brew", Self::SureBrew),
         ("catch_plate", Self::CatchPlate),
+        ("dowse", Self::Dowse),
+        ("deep_ear", Self::DeepEar),
+        ("assay", Self::Assay),
+        ("bearing", Self::Bearing),
+        ("extra_point", Self::ExtraPoint),
+        ("wide_drive", Self::WideDrive),
     ];
 }
 

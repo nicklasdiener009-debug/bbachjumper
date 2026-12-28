@@ -11,7 +11,7 @@ def rows(name):
 def parts(t):
     out = []
     for p in filter(None, (x.strip() for x in t.split(","))):
-        a, i = p.split(); liquid = i[0] == "~"
+        a, i = p.split() if " " in p else ("1", p); liquid = i[0] == "~"
         out.append({"item": i.lstrip("~"), "amount": int(a) * (10 if liquid else 1)})
     return out
 def sid(name): return re.sub(r"[^a-z0-9]+", "_", name.lower().replace("'", "")).strip("_")
@@ -553,11 +553,43 @@ for f in sorted((H/"gear").glob("*.json")):
 # what heals wounds
 TR=json.loads((H/"treatments.json").read_text())["treatments"]
 if sorted(t["id"] for t in TR)!=sorted(TREAT): raise SystemExit("treatments.json and TREAT differ")
-# what each guild gives, and what changing to it costs
+# what each guild gives, what its master works give and are made of, and what changing to it costs
+TOUCH={"speed":"speed_pct","power":"power_pct","force":"force_pct","fuel":"fuel_pct","waste":"waste_pct","room":"room_pct","noise":"noise_pct","pull":"pull_pct","free":"free_every","extra":"extra_every"}
+def gives(text):
+    """The words of guild_works.txt as fields of format 1."""
+    e,touches={},[]
+    for group in text.split(";"):
+        t={}; touches.append(t)
+        for one in (x.strip() for x in group.split(",")):
+            while True:
+                first,_,rest=one.partition(" ")
+                if first[0]=="@": t["machines"]=first[1:].split("+")
+                elif first=="each": t["each"],_,rest=rest.partition(" ")
+                elif first=="bare": t["each"]="bare"
+                else: break
+                one=rest
+            if first=="can": e["ability"]=rest
+            elif first=="make": e["by_hand"]=rest.split()
+            elif first.startswith("me."): e[first[3:]+"_pct"]=int(rest)
+            elif first in ("carry","gap"): e[{"carry":"carry_pct","gap":"belt_gap_pct"}[first]]=int(rest)
+            elif first in TOUCH: t[TOUCH[first]]=int(rest)
+            else: raise SystemExit(f"guild_works.txt: {first!r} in {text!r} is unknown")
+    if any(touches): e["touches"]=[t for t in touches if t]
+    return e
+WORKS={}
+for line in (H/"guild_works.txt").read_text().splitlines():
+    if line.startswith("["): own=WORKS.setdefault(line.strip("[]").split()[0],[]); continue
+    if not line.strip() or line[0]=="#": continue
+    i,name,like,cost,what=(x.strip() for x in line.split("|"))
+    if like not in items: raise SystemExit(f"guild_works.txt: {i} looks like {like!r}, which is no item")
+    own.append({"id":i,"name":name,"like":like,"price":parts(cost),**gives(what)})
 guilds=[]
-for g in json.loads((H/"guilds.json").read_text())["guilds"]:
+GU=json.loads((H/"guilds.json").read_text()); balance+=GU["balance"]
+for g in GU["guilds"]:
     g["change_cost"]=parts(g["change_cost"])
-    guilds.append(g)
+    guilds.append({**{k:v for k,v in g.items() if k!="gives"},**gives(g["gives"]),"works":WORKS[g["id"]]})
+# the lines in which machines are refined
+refining=[{k:parts(v) if k.startswith("stage_") else v for k,v in e.items()} for e in json.loads((H/"refining.json").read_text())["refining"]]
 
 if OUT.exists(): shutil.rmtree(OUT)
 def put(kind,name,lst):
@@ -578,7 +610,7 @@ for n,(i,nm,col,dealt,taken) in enumerate((("worn","Worn","#8a8a86",100,100),("f
               {"id":f"weapon_taken_pct_{i}","value":taken,"unit":"percent","min":60,"max":100,"note":"Damage that its owner takes."}]
 for one in ("animals","expeditions","factory","fights","orders","players","raids"): put("balance",one,json.loads((H/f"{one}.json").read_text()))
 WF=json.loads((H/"world_finds.json").read_text()); finds=WF["finds"]; calls=WF["calls"]; balance+=WF["balance"]
-for k,l in (("resources",resources),("regions",regions),("stages",stages),("clocks",clocks),("finds",finds),("calls",calls),("rarities",rarities),("guilds",guilds),("trades",TF["trades"]),("fare",TF["fare"]),("skills",SK["skills"]),("treatments",TR),("balance",balance)): put(k,"all" if k!="balance" else "content",l)
+for k,l in (("resources",resources),("regions",regions),("stages",stages),("clocks",clocks),("finds",finds),("calls",calls),("rarities",rarities),("guilds",guilds),("refining",refining),("trades",TF["trades"]),("fare",TF["fare"]),("skills",SK["skills"]),("treatments",TR),("balance",balance)): put(k,"all" if k!="balance" else "content",l)
 for k,files in gear_files.items():
     for name,l in files.items(): put(k,name,l)
 print({k:len(v) for k,v in dict(items=items,recipes=recipes,machines=machines,transports=T,unlocks=unlocks).items()})

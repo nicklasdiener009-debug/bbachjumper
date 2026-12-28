@@ -41,7 +41,7 @@ mod walker;
 mod work;
 
 pub use ff_animals::{Traits, DECK_MM};
-pub use ff_api::Guild;
+pub use ff_api::{Calling, Guild, GuildAct};
 pub use ff_building::{Building, Built, Kind as BuiltKind, Shape};
 pub use ff_combat::{base_names, Shown, FINE};
 pub use ff_factory::{
@@ -73,7 +73,7 @@ use ff_animals::way::{self, Land, Spot, Ways};
 use ff_api::{EntityId, Filter, Piece, PlayerCommand, Refusal, RouteStop, SignedOn, SiteId, Stack, TeamId};
 use ff_base::{Pos, StateHash};
 use ff_combat::{Gear, DEEP};
-use ff_content::{Amounts, Content, ItemId};
+use ff_content::{Ability, Amounts, Content, Craft, ItemId, EXTRA_POINTS};
 use ff_factory::{Factory, Seen};
 pub use ff_hands::{name_of, named, tidy_name, LONGEST_NAME};
 use ff_protocol::Swing;
@@ -90,6 +90,25 @@ use view::View;
 pub use work::Left;
 
 include!(concat!(env!("OUT_DIR"), "/files.rs"));
+
+/// How far a machine is refined.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Refined {
+    /// As many steps as the own hands could bring it to, in all lines together.
+    pub most: u8,
+    /// As in the content.
+    pub lines: Vec<RefinedLine>,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct RefinedLine {
+    pub steps: u8,
+    /// Whether it does anything for a machine of this kind.
+    pub useful: bool,
+    /// What one step more takes, and what craft and refining make of the machine then.
+    pub cost: Amounts,
+    pub then: ff_content::Touch,
+}
 
 /// The shape of all structs of the C interface, for tests.
 #[doc(hidden)]
@@ -1186,6 +1205,56 @@ impl Client {
         self.factory(entity)?.0.muffling(&self.view.content, entity)
     }
 
+    /// The craft that an own machine carries, and whose it is.
+    pub fn craft(&self, entity: EntityId) -> Option<(Craft, Option<ff_api::PlayerId>)> {
+        self.factory(entity)?.0.craft(entity)
+    }
+
+    /// How far an own machine is refined, and what the own hands could do about it. `None` for one that can't be.
+    pub fn refining(&self, entity: EntityId) -> Option<Refined> {
+        let (content, factory) = (&self.view.content, self.factory(entity)?.0);
+        let Shape::Block { kind: ff_api::BuildKind::Machine { id }, .. } = self.view.building.get(entity)?.shape else {
+            return None;
+        };
+        let (tier, had) = (factory.view(content, entity)?.tier, factory.lines(entity));
+        let points = Some(content.refine_points(id, tier)).filter(|n| *n > 0)?;
+        let extra = if self.view.able(Ability::ExtraPoint) { EXTRA_POINTS } else { 0 };
+        let pct = self.view.own_knack().refine_pct;
+        let line = |line: usize| {
+            let next = had.with(line, had.steps(line) + 1).unwrap_or(had);
+            RefinedLine {
+                steps: had.steps(line),
+                useful: content.may_refine(id, line),
+                cost: content.refine_cost(id, tier, had, next, pct),
+                then: factory.touch(content, entity, next).unwrap_or_default(),
+            }
+        };
+        Some(Refined { most: points + extra, lines: (0..content.refining.len()).map(line).collect() })
+    }
+
+    /// Whether the own player could lend this machine a hand, if their hands did not rest.
+    pub fn may_drive(&self, entity: EntityId) -> bool {
+        let content = &self.view.content;
+        let Some(Shape::Block { kind: ff_api::BuildKind::Machine { id }, .. }) =
+            self.view.building.get(entity).map(|b| &b.shape)
+        else {
+            return false;
+        };
+        let guilds = self.calling().into_iter().flat_map(|c| [c.main, c.side]).flatten();
+        let ours = guilds.filter_map(|g| content.guild(g)).any(|g| g.has_machine(*id));
+        ours && self.factory(entity).is_some_and(|(f, _)| f.aid(entity).is_some())
+    }
+
+    pub fn lines(&self, entity: EntityId) -> ff_content::Lines {
+        self.factory(entity).map(|(f, _)| f.lines(entity)).unwrap_or_default()
+    }
+
+    /// What craft and refining make of an own machine now.
+    pub fn touch_of(&self, entity: EntityId) -> ff_content::Touch {
+        let factory = self.factory(entity).map(|f| f.0);
+        factory.and_then(|f| f.touch(&self.view.content, entity, f.lines(entity))).unwrap_or_default()
+    }
+
     /// How loud each working machine of the site of `entity` is, in hundredths.
     pub fn site_noises(&self, entity: EntityId) -> Vec<(EntityId, u64)> {
         let site = self.view.site_of(entity);
@@ -1363,6 +1432,16 @@ impl Client {
     /// The own skills that rest, by number, with the microseconds left.
     pub fn rests(&self) -> &BTreeMap<u8, u64> {
         &self.view.talk.rests
+    }
+
+    /// How many microseconds the own hands still rest that were lent to a machine.
+    pub fn hands_rest(&self) -> u64 {
+        self.view.talk.hands_rest
+    }
+
+    /// The guilds and master works of the own player. `None`: they never joined one.
+    pub fn calling(&self) -> Option<&Calling> {
+        self.view.calling_of(self.view.player?)
     }
 
     /// The maker's mark on what a team makes, 1 to `ff_api::CRESTS`.

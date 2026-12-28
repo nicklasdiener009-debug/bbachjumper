@@ -1,0 +1,220 @@
+# The master works of the guilds, docs/plan/CALLINGS.md. A member of rank 1 to 5 makes one of the three of each rank.
+# guild and rank stand above their three: id | Name | the item whose picture stands for it | what it is made of | what it gives
+# What it gives, in percent of the same thing without:
+#   of machines of the craft that they build or tune: speed power force fuel waste room noise pull, and free / extra: one more
+#     run for nothing, or with its first product twice, in so many. "@mill+kiln" before it: only these machines of the craft.
+#     "each tier", "each part", "each point" before it: counted once for each tier, part inside or refined point.
+#     "bare" before it: only with no part inside. A ";" ends what these words count for.
+#   of the member: me.<one of the percentages of trades.json>, carry (room of carts), gap (between goods on a belt)
+#   can <an ability>, make <recipes that they make by hand anywhere>
+# Amounts are set by "python3 content/works.py --amounts", so that no work of a rank costs much more than the others.
+
+[smiths 1]
+long_bellows | Long Bellows | bellows | 22 iron_strap, 5 woven_belting, 40 plank | speed 110, power 108
+banked_fire | Banked Fire | charcoal | 25 brick, 22 iron_bar, 35 charcoal | power 82
+true_hammer | True Hammer | strike_hammer | 30 iron_bar, 14 iron_fitting | me.keep 125, me.hand 112
+[smiths 2]
+twin_tuyeres | Twin Tuyeres | brass_tube | 35 steel_plate, 55 bronze_bearing | each tier speed 104
+coke_bed | Coke Bed | coke | 120 coke, 100 pig_iron | free 24
+field_anvil | Field Anvil | steel_bar | 50 steel_bar, 80 cut_gear | can keep_flaw, make steel_bar steel_plate steel_shaft
+[smiths 3]
+trip_hammer | Trip Hammer | leap_cam | 160 steel_spring, 60 steel_shaft, 80 iron_axle | each part speed 106; noise 115
+slag_tap | Slag Tap | slag | 250 slag_block, 80 barrel_of_vitriol, 9 fine_sieve | waste 140, extra 14
+plate_sense | Feel for Plate | plate_breast | 50 steel_plate, 300 glue, 100 wool_cloth | can catch_plate, me.knock 88
+[smiths 4]
+hot_blast | Hot Blast | forced_draught | 100 crucible_steel, 25 iron_grate, 240 brass_tube | @blast_works+crucible+tunnel_oven speed 122, power 110
+deaf_forge | Deaf Forge | clapper_felt | 400 slag_block, 220 clapper_felt, 300 brass_sheet | noise 50, power 88
+second_heat | Second Heat | hot_mantle | 140 crucible_steel, 140 bellows | me.stay 170, me.drive 120
+[smiths 5]
+star_iron | Star Iron | sky_iron | 400 sky_steel, 180 damask_steel | each tier speed 105; free 20
+ever_burning | Ever Burning | sun_lamp | 300 fine_gold, 35 sun_lamp | power 65; each point speed 101
+whole_forge | The Whole Forge | workshop_heart | 180 damask_steel, 400 jewel_bearing | can wide_drive, me.keep 140
+
+[weavers 1]
+tight_warp | Tight Warp | linen_thread | 30 linen_thread, 100 peg, 8 rope | free 30
+flying_shuttle | Flying Shuttle | wool_yarn | 40 plank, 10 iron_fitting, 8 rope | speed 112, noise 112
+strong_seam | Strong Seam | linen_cloth | 14 linen_cloth, 45 linen_thread | me.bag 110
+[weavers 2]
+soft_soap | Soft Soap | potash | 45 potash, 35 linen_cloth, 60 leather | @boiling_vat+rendering_vat waste 135; room 130
+beaters_beam | Beater's Beam | timber_frame | 55 leather_belting, 45 steel_shaft | each part speed 105
+bandage_roll | Bandage Roll | linen_bandage | 55 linen_cloth, 70 boiled_bandage | can steady_treating, me.heal 125
+[weavers 3]
+third_shaft | Third Shaft | steel_shaft | 400 wool_yarn, 250 steel_spring | each tier speed 104
+clean_vat | Clean Vat | alum | 200 alum, 70 bronze_valve | power 78, free 40
+felt_soles | Felt Soles | soft_boots | 100 wool_cloth, 140 leather, 300 glue | can soft_step, me.walk 104
+[weavers 4]
+punched_cards | Punched Cards | paper | 400 paper, 400 brass_sheet, 400 clock_gear | @pattern_loom speed 130; free 20
+muffled_reeds | Muffled Reeds | reed_tongue | 300 clapper_felt, 160 silk_cloth | noise 45, speed 106
+quick_needle | Quick Needle | steel_needle | 400 steel_needle, 400 silk_suture, 140 surgeon_blade | me.tend 150, me.hand 130, make surgeon_kit silk_suture boiled_bandage
+[weavers 5]
+endless_cloth | Endless Cloth | silk_cloth | 60 silk_robe, 300 fine_gold | free 12
+whispering_loom | Whispering Loom | jewel_bearing | 250 jewel_bearing, 350 barrel_of_amber_oil, 50 silk_robe | each point speed 102; power 80
+second_skin | Second Skin | silk_robe | 120 silk_robe, 400 sky_wire | me.bag 120, me.breath 115, can catch_plate
+
+[millwrights 1]
+greased_axle | Greased Axle | axle_grease | 12 iron_axle, 14 linen_cloth | force 106
+broad_blades | Broad Blades | quick_paddle | 40 plank, 22 iron_strap, 3 braced_frame | @water_wheel+windmill force 112
+long_lever | Long Lever | windlass | 18 timber_beam, 8 rope, 2 windlass | me.lift 200, me.hand 110
+[millwrights 2]
+dry_steam | Dry Steam | bronze_valve | 22 steel_plate, 35 bronze_bearing, 200 pitch | @coal_engine+oil_engine+great_engine fuel 118
+free_wheel | Free Wheel | pulley | 25 gear_pair, 250 axle_grease | @mill+joiner_bench+cooperage power 70, speed 106
+pocket_gears | Pocket Gears | cut_gear | 80 cut_gear, 40 steel_shaft | make cut_gear gear_pair gearbox, me.hand 115
+[millwrights 3]
+governor | Governor | speed_spring | 160 steel_spring, 50 bronze_valve, 11 gearbox | each tier force 104
+damped_bed | Damped Bed | stone_bed | 100 wool_cloth, 80 tarred_rope, 4 stone_bed | noise 55
+all_hands | All Hands | mainspring | 22 windlass, 220 steel_spring | me.drive 125, me.stay 130
+[millwrights 4]
+double_action | Double Action | piston_pump | 22 piston_pump, 240 brass_tube, 100 crucible_steel | @oil_engine+great_engine force 112
+lean_mixture | Lean Mixture | choke_plate | 350 brass_tube, 18 wind_regulator | fuel 125
+river_reader | River Reader | reefed_sails | 250 brass_sheet, 200 barrel_of_varnish, 110 crucible_steel | @water_wheel+windmill force 125, can wide_drive
+[millwrights 5]
+perfect_balance | Perfect Balance | balance_rod | 400 jewel_bearing, 60 balance_rod | each tier force 105
+cold_smoke | Cold Smoke | smoke_pot | 300 sky_steel, 350 barrel_of_amber_oil, 110 damask_steel | fuel 130, noise 40
+giants_grip | Giant's Grip | spring_gauntlet | 180 damask_steel, 35 even_force_drive | me.lift 300, me.drive 140, me.keep 125
+
+[carters 1]
+deep_box | Deep Box | goods_cart | 60 plank, 35 iron_strap | carry 110
+close_lay | Close Lay | belt_roller | 8 woven_belting, 18 belt_roller | gap 92
+packers_knot | Packer's Knot | rope | 12 rope, 14 linen_cloth | me.bag 112
+[carters 2]
+iron_tyres | Iron Tyres | cart_wheel | 40 cart_wheel, 100 iron_chain | carry 115
+running_board | Running Board | leather | 90 leather, 40 cart_wheel | me.ride 112, me.walk 104
+long_call | Long Call | trumpet_pipe | 55 leather, 300 hide, 70 bronze_bar | can long_whistle, me.ride 106
+[carters 3]
+false_floor | False Floor | sealed_canvas | 90 sealed_canvas, 16 steel_frame | carry 120
+chain_drive | Chain Drive | iron_chain | 90 leather_belting, 140 steel_spring, 160 iron_chain | gap 85
+far_market | Far Market | survey_map | 220 printed_sheet, 80 red_cloth | can sense_chests, me.bag 108
+[carters 4]
+sprung_axles | Sprung Axles | steel_spring | 160 crucible_steel, 250 mainspring | carry 125, me.ride 110
+no_gaps | No Gaps | woven_belting | 400 brass_bar, 400 clock_gear, 120 crucible_steel | gap 80
+runners_way | Runner's Way | sprint_greaves | 70 road_hamper, 300 barrel_of_varnish | can homing, me.walk 106
+[carters 5]
+hollow_mountain | Hollow Mountain | deep_hopper | 400 sky_steel, 70 feast_table | carry 140
+living_line | Living Line | leather_belting | 350 jewel_bearing, 400 sky_wire, 160 damask_steel | gap 75
+two_places | In Two Places | star_compass | 140 star_compass, 70 silk_robe | me.walk 108, me.ride 115, can long_arm
+
+[alchemists 1]
+second_boil | Second Boil | glass_jar | 35 charcoal, 25 copper_foil, 25 brick | extra 40
+sealed_lid | Sealed Lid | barrel | 60 wet_brick, 30 copper_bar | waste 125
+field_kit | Field Kit | herbal_salve | 20 linen_bandage, 22 copper_foil, 9 rope | me.brew 120, me.heal 110
+[alchemists 2]
+long_neck | Long Neck | amber_oil | 70 glass_pane, 140 copper_foil | @still+boiling_vat+glasshouse speed 115
+wide_kettle | Wide Kettle | coal_tar | 110 tin_bar, 100 bronze_bar | room 160, waste 115
+extra_spoon | Extra Spoon | herb_paste | 60 glass_jar, 100 herb_paste | can fourth_measure
+[alchemists 3]
+acid_tower | Acid Tower | vitriol | 80 barrel_of_vitriol, 350 lead_sheet, 90 red_glass | @still+fractionating_tower speed 112, extra 25
+cold_trap | Cold Trap | glass_pane | 100 glass_pane, 45 bronze_valve, 140 alum | power 78, waste 120
+safe_smoke | Safe Smoke | smoke_pot | 160 wool_cloth, 120 barrel_of_vitriol | can sure_brew, me.brew 125
+[alchemists 4]
+quick_silver | Quick Silver | quicksilver | 400 barrel_of_quicksilver, 250 brass_tube, 100 crucible_steel | each part speed 106
+last_drop | The Last Drop | cooling_coil | 300 barrel_of_varnish, 12 cooling_coil | waste 150, free 30
+buried_flask | Buried Flask | flask | 250 smoke_pot, 300 blackfire_cake | can long_fuse, me.brew 130
+[alchemists 5]
+kings_measure | King's Measure | kings_water | 220 barrel_of_kings_water, 300 optical_glass, 200 fine_gold | extra 15; each tier speed 103
+gold_from_mud | Gold from Mud | gold_ore | 400 fine_gold, 400 glass_dust | waste 180, power 85
+blood_of_amber | Blood of Amber | amber | 400 barrel_of_amber_oil, 300 polished_lens | me.brew 150, me.heal 130, can up_again
+
+[prospectors 1]
+hazel_ear | Hazel Ear | stick | 20 copper_bar, 100 peg, 8 rope | me.reach 125
+steep_drift | Steep Drift | timber_beam | 30 iron_bar, 30 timber_beam | @mine_head_1+mine_head_2+mine_head_3 speed 112
+keen_eye | Keen Eye | ground_lens | 14 iron_fitting, 14 linen_cloth | me.find 170, me.gather 115
+[prospectors 2]
+copper_ear | Copper Ear | copper_bar | 100 bronze_bar, 110 tin_bar | me.sharp 130
+wet_screens | Wet Screens | fine_sieve | 5 fine_sieve, 35 steel_plate | @ore_washer waste 140, speed 110
+deep_ear | Deep Ear | hub_bell | 35 bronze_bearing, 80 lead_bar, 60 leather | can deep_ear
+[prospectors 3]
+assayers_scale | Assayer's Scale | touchstone | 60 silver_bar, 160 glass_pane | can assay, me.reach 115
+timbered_shaft | Timbered Shaft | timber_frame | 240 timber_beam, 220 steel_spring | each tier speed 104
+quiet_picks | Quiet Picks | iron_pick | 110 wool_cloth, 70 steel_shaft, 400 axle_grease | noise 45, power 85
+[prospectors 4]
+silver_ear | Silver Ear | silver_wire | 400 silver_wire, 400 bell_metal | me.sharp 140, me.reach 120
+double_cage | Double Cage | builders_hoist | 100 crucible_steel, 350 iron_chain, 300 brass_bar | @mine_head_3+deep_shaft+oil_well speed 120
+north_and_south | North and South | lodestone_needle | 400 brass_mirror, 400 steel_needle | can bearing, me.walk 105
+[prospectors 5]
+open_mountain | Open Mountain | star_compass | 140 star_compass, 400 sky_steel | me.reach 160, me.sharp 150
+bottomless | Bottomless | arm_drill | 250 damask_steel, 400 garnet_stone | each tier speed 106; power 85
+under_the_skin | Under the Skin | polished_lens | 400 lodestone_needle, 350 polished_lens | me.find 300, me.gather 140, can wide_drive
+
+[masons 1]
+even_course | Even Course | mortar | 30 cut_stone, 35 mortar | me.wall 110
+slow_burn | Slow Burn | brick | 40 brick, 55 charcoal | @kiln+tunnel_oven+charcoal_clamp power 75, speed 105
+stone_back | Stone Back | cut_stone | 22 cut_stone, 8 rope, 40 plank | me.lift 180, me.bag 106
+[masons 2]
+hot_stack | Hot Stack | thick_lining | 180 roof_tile, 35 steel_plate | @kiln+tunnel_oven speed 114
+frost_wedge | Frost Wedge | iron_wedge | 120 quicklime, 6 steel_axe | @weathering_yard speed 130, free 24
+mend_the_ring | Mend the Ring | foundation_course | 14 vault_rib, 140 mortar | can mend_round
+[masons 3]
+lime_and_sand | Lime and Sand | quicklime | 140 glass_pane, 200 alum | room 150, waste 120
+hidden_pins | Hidden Pins | nail | 400 iron_wire, 350 steel_spring | can all_pins, me.wall 108
+deep_quarry | Deep Quarry | limestone | 220 steel_spring, 30 foundation_course | each tier speed 104
+[masons 4]
+cold_chisel | Cold Chisel | broad_cutter | 200 crucible_steel, 400 marble_slab | @carving_shop speed 125, extra 16
+keystone | Keystone | vault_rib | 400 marble_slab, 100 vault_rib | me.wall 120
+hush_stone | Hush Stone | marble_dust | 400 marble_dust, 400 clapper_felt | noise 45, pull 130
+[masons 5]
+living_rock | Living Rock | marble_column | 140 marble_column, 400 garnet_grit | me.wall 130, me.lift 250
+white_heat | White Heat | marble | 300 damask_steel, 400 marble_slab | each tier speed 106
+nothing_wasted | Nothing Wasted | garnet_grit | 400 fine_gold, 400 marble_dust | free 14, waste 140
+
+[clockmakers 1]
+marked_gauge | Marked Gauge | clock_dial | 30 copper_bar, 14 cog_wheel | me.refine 88
+bare_bench | Bare Bench | cog_wheel | 40 plank, 10 iron_fitting, 100 peg | bare speed 114
+fine_file | Fine File | fine_cutter | 30 iron_bar, 14 cog_wheel | me.hand 120, me.keep 112
+[clockmakers 2]
+snug_fit | Snug Fit | bronze_bearing | 50 bronze_bearing, 80 cut_gear | each part speed 105
+cork_feet | Cork Feet | leather | 60 leather, 200 pitch, 4 steel_frame | noise 55, power 90
+ratchet_wheel | Ratchet Wheel | count_wheel | 24 gear_pair, 45 steel_shaft | can quick_wind, me.hand 115
+[clockmakers 3]
+spare_hole | Spare Hole | open_hub | 160 steel_spring, 50 steel_plate, 12 gearbox | can extra_point
+long_spring | Long Spring | mainspring | 300 steel_spring, 400 axle_grease | me.stay 160
+second_barrel | Second Barrel | fusee_drive | 220 steel_spring, 80 bronze_valve | can overwind, me.keep 115
+[clockmakers 4]
+jewelled_bench | Jewelled Bench | jewelled_drive | 400 mainspring, 400 brass_screw | each point speed 102
+one_mans_line | One Man's Line | gear_train | 200 escapement, 400 clock_gear | @clockwork_assembler+grand_workshop speed 125, free 24
+pick_proof | Pick-Proof | locked_hub | 18 locked_hub, 400 brass_screw | pull 160
+[clockmakers 5]
+thirteenth_hour | Thirteenth Hour | zodiac_dial | 11 master_regulator, 400 damask_pinion | each point speed 102; free 24
+master_of_parts | Master of Parts | gearbox | 400 jewel_bearing, 120 winding_key | each part speed 108
+hands_everywhere | Hands Everywhere | automaton_joint | 300 automaton_joint, 400 sky_wire | can wide_drive, me.stay 150, me.refine 80
+
+[growers 1]
+turned_soil | Turned Soil | seed_tray | 40 plank, 9 iron_axle, 8 rope | speed 112
+full_basket | Full Basket | road_hamper | 22 fodder, 9 rope, 9 linen_cloth | can armful, me.gather 112
+long_supper | Long Supper | barley_bread | 18 barley_bread, 14 barley_pottage, 9 linen_cloth | me.fare 125
+[growers 2]
+warm_beds | Warm Beds | compost | 250 compost, 70 glass_pane | @seed_field+farmstead speed 115, power 85
+good_milkers | Good Milkers | milk | 160 fodder, 90 leather | @pasture+stock_pen speed 116, waste 120
+shared_pot | Shared Pot | barley_pottage | 400 barrel, 80 honey | can share_fare, make field_bowl marsh_pie game_pasties
+[growers 3]
+whole_animal | Whole Animal | smoked_meat | 220 leather, 220 steel_spring | waste 140, me.game 125
+night_kitchen | Night Kitchen | oil_lantern | 45 oil_lantern, 70 bronze_valve | @kitchen speed 125, room 150
+hill_walker | Hill Walker | soft_boots | 160 wool_cloth, 200 leather | can tracks, me.walk 105
+[growers 4]
+forest_crown | Forest Crown | oak_log | 250 carved_oak, 300 barrel_of_varnish | @foresters_lodge speed 130, noise 50
+second_harvest | Second Harvest | barley | 300 glass_pane, 300 brass_tube, 400 compost | extra 14, free 24
+light_sleep | Light Sleep | drowsy_bait | 240 drowsy_bait, 160 silk_cloth | can sense_raiders, me.breath 112
+[growers 5]
+garden_of_glass | Garden of Glass | optical_glass | 400 optical_glass, 40 sun_lamp | each tier speed 107
+nothing_dies | Nothing Dies | honey | 400 barrel_of_amber_oil, 350 fine_gold | free 12, power 80
+kings_table | King's Table | feast_table | 120 feast_table, 400 rock_salt | me.fare 200, me.heal 125, me.bag 110
+
+[wardens 1]
+greased_hinges | Greased Hinges | axle_grease | 35 iron_strap, 12 linen_cloth | noise 80
+double_bolt | Double Bolt | iron_fitting | 14 iron_fitting, 30 timber_beam | pull 120
+low_sun | Low Sun | tripwire_set | 14 rope, 14 iron_fitting | can sense_raiders
+[wardens 2]
+hidden_teeth | Hidden Teeth | iron_wedge | 35 steel_plate, 100 iron_chain | me.trap 130
+packed_wool | Packed Wool | wool | 90 leather, 300 pitch | noise 75, power 95
+square_shoulders | Square Shoulders | fine_shield | 35 steel_plate, 90 leather | me.knock 88, me.breath 108
+[wardens 3]
+two_more_teeth | Two More Teeth | snare_lure | 350 steel_spring, 400 iron_wire | can more_traps
+blind_bolt | Blind Bolt | locked_hub | 220 steel_spring, 4 locked_hub | pull 135
+quick_feet | Quick Feet | sprint_greaves | 160 wool_cloth, 220 steel_spring | me.walk 106, can up_again
+[wardens 4]
+wall_of_men | Wall of Men | bell_metal | 160 crucible_steel, 400 bell_metal | me.wall 125
+dead_silence | Dead Silence | clapper_felt | 300 clapper_felt, 300 barrel_of_varnish | noise 55
+last_measure | Last Measure | surgeon_kit | 11 surgeon_kit, 300 barrel_of_varnish | can answer, me.heal 125
+[wardens 5]
+nothing_moves | Nothing Moves | iron_chain | 300 damask_steel, 400 sky_wire | pull 170, noise 75
+cruel_garden | Cruel Garden | broad_cutter | 400 sky_steel, 400 garnet_grit, 180 damask_steel | me.trap 170, can all_pins
+unbroken | Unbroken | plate_breast | 180 damask_steel, 60 silk_robe | me.wall 130, me.knock 80, me.breath 115

@@ -247,7 +247,7 @@ impl World {
                         _ => continue,
                     };
                     if self.ring(player, alarm.on, sign, bell.map(|b| b.on.id)) {
-                        self.spring(player, alarm.on.tool);
+                        self.spring(player, alarm.on.id, alarm.on.tool);
                     }
                 }
             }
@@ -328,7 +328,7 @@ impl World {
                 continue;
             }
             match tool {
-                Tool::SpikeBed {} => self.spiked(id),
+                Tool::SpikeBed {} => self.spiked(id, self.trap_pct(trap)),
                 // The moment it was caught is that of its latest hurt, which is saved with the fights.
                 _ => {
                     if let Some(f) = self.fights.fighter(id).copied() {
@@ -348,10 +348,17 @@ impl World {
         fresh && at.is_some_and(|(at, _)| matches!(self.trap_under(at), Some((_, Tool::Snare {}))))
     }
 
+    /// What this trap does more because one of its team who knows how is there, in percent.
+    fn trap_pct(&self, trap: EntityId) -> u32 {
+        let Some(team) = self.building.get(trap).map(|b| b.team) else { return 100 };
+        let there = self.players.all().filter(|(_, p)| p.team == team && p.here);
+        there.map(|(id, _)| self.knack(id).trap_pct).max().unwrap_or(100).max(100)
+    }
+
     /// What a trap does to the raider who set it off.
-    fn spring(&mut self, raider: PlayerId, tool: Tool) {
+    fn spring(&mut self, raider: PlayerId, trap: EntityId, tool: Tool) {
         match tool {
-            Tool::SpikeBed {} => self.spiked(raider),
+            Tool::SpikeBed {} => self.spiked(raider, self.trap_pct(trap)),
             Tool::Snare {} => {
                 self.stand_still(raider);
                 self.stung(raider, 0);
@@ -365,9 +372,9 @@ impl World {
     pub(crate) fn is_snared(&self, player: PlayerId) -> bool {
         let lasts = self.number("snare_hold_seconds", 5) * TICKS_PER_SECOND;
         self.hounds.hold(player, self.step)
-            || self.hours.raids.rang_within(self.tick(), lasts).any(|id| {
+            || self.hours.raids.rang_within(self.tick(), lasts * 3).any(|(id, ago)| {
                 let snare = self.placed(id).is_some_and(|p| p.on.tool == Tool::Snare {});
-                snare && self.steps_on(player, id)
+                snare && self.steps_on(player, id) && ago < lasts * u64::from(self.trap_pct(id)) / 100
             })
     }
 

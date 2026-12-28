@@ -367,6 +367,11 @@ pub fn thing(kit: &Kit, p: &Painter, middle: Pos2, side: f32, key: &str, strengt
 /// What something takes, around `middle`: each good as its picture with how much is needed, and small under that how much
 /// is there. Red is what is short. `times` is how often it is to be made.
 pub fn costs(p: &Painter, kit: &Kit, middle: Pos2, goods: &[serde_json::Value], times: f64) {
+    costs_in(p, kit, middle, f32::INFINITY, goods, times);
+}
+
+/// The same, closer together where they would be wider than `most`.
+pub fn costs_in(p: &Painter, kit: &Kit, middle: Pos2, most: f32, goods: &[serde_json::Value], times: f64) {
     use crate::kit::{num, text_of};
     const PICTURE: f32 = 50.0;
     let numbers = |g: &serde_json::Value| {
@@ -379,8 +384,11 @@ pub fn costs(p: &Painter, kit: &Kit, middle: Pos2, goods: &[serde_json::Value], 
     };
     let all: Vec<_> = goods.iter().map(|g| (text_of(&g["item"]), numbers(g))).collect();
     let wide = |of: &(std::sync::Arc<egui::Galley>, std::sync::Arc<egui::Galley>)| of.0.size().x.max(of.1.size().x);
+    let own: f32 = all.iter().map(|(_, n)| PICTURE + 8.0 + wide(n)).sum();
+    let gaps = (all.len().max(2) - 1) as f32;
     let gap = if all.len() > 5 { 24.0 } else { 40.0 };
-    let long: f32 = all.iter().map(|(_, n)| PICTURE + 8.0 + wide(n)).sum::<f32>() + gap * (all.len().max(1) - 1) as f32;
+    let gap = ((most - own) / gaps).clamp(8.0, gap);
+    let long = own + gap * (all.len().max(1) - 1) as f32;
     let mut x = middle.x - long / 2.0;
     for (item, (need, have)) in all {
         let on = Rect::from_min_size(pos2(x, middle.y - PICTURE / 2.0), Vec2::splat(PICTURE));

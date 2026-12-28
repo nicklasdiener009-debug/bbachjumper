@@ -362,6 +362,8 @@ impl World {
         match *command {
             PlayerCommand::SetCrest { crest } => self.set_crest(who.team, crest),
             PlayerCommand::ChooseGuild { guild } => self.choose_guild(who, guild),
+            PlayerCommand::Guild { ref act } => self.guild_act(who, act),
+            PlayerCommand::Refine { machine, lines } => self.refine(who, machine, lines),
             PlayerCommand::Draw {} => {
                 self.hours.raids.stop_pulling(id); // both hands are on the weapon
                 self.draw(who)?;
@@ -465,7 +467,7 @@ impl World {
             PlayerCommand::Put { entity, item, amount } => self.put(who, entity, Stack { item, amount }),
             PlayerCommand::CraftByHand { recipe, times } => {
                 self.may_make(who, recipe)?;
-                let skilled = self.skills_of(id).any(|s| s.by_hand.binary_search(&recipe).is_ok());
+                let skilled = self.handy(id, recipe);
                 if !skilled {
                     self.at_its_bench(&who, recipe)?;
                 }

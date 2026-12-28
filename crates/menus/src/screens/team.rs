@@ -132,10 +132,8 @@ fn member(p: &Painter, kit: &Kit, on: Rect, m: &Value) {
         (_, true) => kit.say("team.beside"),
         _ => kit.words.with("team.away", &[("distance", &map::metres(kit, to.length())), ("way", &map::way(kit, to))]),
     };
-    let guild = match text_of(&m["guild"]) {
-        "" => String::new(),
-        id => kit.words.name("guild", id),
-    };
+    let guilds = [&m["guild"], &m["side_guild"]].map(text_of).into_iter().filter(|id| !id.is_empty());
+    let guild = guilds.map(|id| kit.words.name("guild", id)).collect::<Vec<_>>().join(", ");
     let trades: Vec<&str> = list(&m["trades"]).iter().map(text_of).collect();
     let trades = trades.join(", ");
     for (i, (words, ink)) in

@@ -165,6 +165,8 @@ impl Doing {
             | SetLook { .. }
             | ChooseTrades { .. }
             | ChooseGuild { .. }
+            | Guild { .. }
+            | Refine { .. }
             | SetSkill { .. }
             | UseSkill {}
             | GiveForUnlock { .. }

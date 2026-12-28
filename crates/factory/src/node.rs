@@ -7,11 +7,11 @@ use crate::power::Pin;
 use crate::share::Share;
 use crate::slab::Slab;
 use crate::Flows;
-use ff_api::{Deposit, EntityId, Filter, Signal, TeamId};
+use ff_api::{Deposit, EntityId, Filter, PlayerId, Signal, TeamId};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
-    Content, Form, Guild, GuildRules, ItemId, Machine, MachineId, MachineKind, RecipeId, SlotPart, Source, TransportId,
-    Warmth, Yield, BOOST_SLOTS, PART_SLOTS,
+    Content, Craft, Form, ItemId, Lines, Machine, MachineId, MachineKind, RecipeId, SlotPart, Source, Touch,
+    TransportId, Warmth, Yield, BOOST_SLOTS, PART_SLOTS,
 };
 use std::collections::BTreeMap;
 
@@ -110,11 +110,6 @@ pub struct Feeding {
     pub frees: bool,
 }
 
-/// What a guild gives this machine: nothing outside its craft.
-pub fn craft(content: &Content, id: MachineId, guild: Option<Guild>) -> Option<&GuildRules> {
-    content.guild(guild?).filter(|g| g.has_machine(id))
-}
-
 /// The pond of a Mill Dam gives a wheel no more than this, in percent of its river.
 pub const MOST_WATER: u8 = 200;
 
@@ -135,6 +130,29 @@ impl Aid {
     }
 }
 
+/// All that somebody can make of one machine, besides what it is told to do.
+#[derive(Clone, Copy, Default)]
+pub struct Make {
+    pub grade: Grade,
+    pub parts: Slots,
+    pub craft: Option<Craft>,
+    pub lines: Lines,
+    pub aid: Aid,
+    pub muffled: bool,
+}
+
+impl Make {
+    /// The tier that works, the parts that do anything, and what craft and refining make of it.
+    pub fn touch(&self, content: &Content, id: MachineId, m: &Machine) -> Touch {
+        if self.craft.is_none() && self.lines.is_plain() {
+            return Touch::default();
+        }
+        let tier = self.grade.tier - u8::from(self.grade.is_missing(m));
+        let parts = awake(content, id, m, self.grade, self.parts).count() as u32;
+        content.touch(id, self.craft, self.lines, tier, parts)
+    }
+}
+
 /// The parts of a machine that do anything. One in a slot that its tier doesn't give yet, or whose key part is
 /// missing, sleeps.
 pub fn awake<'a>(
@@ -149,33 +167,22 @@ pub fn awake<'a>(
     inside.filter(move |(slot, p)| fits(p, *slot, id).is_some_and(|from| usize::from(from) <= tier)).map(|(_, p)| p)
 }
 
-pub fn effects(
-    content: &Content,
-    id: MachineId,
-    m: &Machine,
-    grade: Grade,
-    parts: &Slots,
-    guild: Option<Guild>,
-    aid: Aid,
-) -> Effects {
+pub fn effects(content: &Content, id: MachineId, m: &Machine, make: &Make) -> Effects {
+    let (Make { grade, parts, aid, .. }, touch) = (make, make.touch(content, id, m));
     let (speed, power) = grade.percent(m);
     let mut e = Effects {
-        speed,
-        power,
-        free_every: 0,
-        extra_every: 0,
+        speed: percent(speed, touch.speed_pct),
+        power: percent(power, touch.power_pct),
+        free_every: touch.free_every,
+        extra_every: touch.extra_every,
         most_setting: u8::MAX,
-        by_product: 100,
-        buffer: 100,
+        by_product: touch.waste_pct,
+        buffer: touch.room_pct,
         feeds: vec![],
     };
-    if let Some(craft) = craft(content, id, guild) {
-        e.speed = percent(e.speed, craft.speed_pct);
-        (e.free_every, e.extra_every) = (craft.free_run_every, craft.extra_run_every);
-    }
     e.speed = percent(e.speed, 100 + u32::from(aid.speed));
     e.power = percent(e.power, 100 - u32::from(aid.force));
-    for part in awake(content, id, m, grade, *parts) {
+    for part in awake(content, id, m, *grade, *parts) {
         e.speed = (u64::from(e.speed) * u64::from(part.speed_pct) / 100).clamp(1, 10_000) as u32;
         e.power = percent(e.power, part.power_pct);
         if part.free_run_every > 0 && (e.free_every == 0 || part.free_run_every < e.free_every) {
@@ -200,9 +207,12 @@ pub struct Node {
     /// Of a machine.
     pub grade: Grade,
     pub parts: Slots,
-    /// Whose craft it carries: that of the last player of a fitting guild who built or
-    /// tuned it.
-    pub guild: Option<Guild>,
+    /// The craft it carries, with the master works of its maker: the last player of a fitting guild who built or tuned it.
+    pub craft: Option<Craft>,
+    /// Who that is, so that it follows when they learn more. Nobody in saves from before there were master works.
+    pub maker: Option<PlayerId>,
+    /// How far it is refined.
+    pub lines: Lines,
     pub aid: Aid,
     /// Of a water wheel or mill pond: how much of its water the river gives it, in percent. 100 but for Mill Dams.
     pub water: u8,
@@ -260,7 +270,7 @@ pub struct Part {
     /// Inputs in the run being worked on. They are `per`, unless the content has changed
     /// since the run began.
     pub taken: u32,
-    /// Most a player can put in, or that products pile up to.
+    /// Most a player can put in, or that products pile up to, with the usual room.
     pub limit: u32,
     /// The most that any recipe of a pattern takes in one run; 0 without a pattern.
     pub most: u32,
@@ -284,7 +294,11 @@ impl Part {
         self
     }
     fn has_room_for(&self, amount: u32) -> bool {
-        u64::from(self.have) + u64::from(amount) <= u64::from(self.limit)
+        u64::from(self.have) + u64::from(amount) <= u64::from(self.holds())
+    }
+    /// Most that it holds.
+    pub fn holds(&self) -> u32 {
+        (u64::from(self.limit) * u64::from(self.buffer) / 100).min(u32::MAX.into()) as u32
     }
     /// Belts bring only enough for two runs, and more with more room.
     fn wanted(&self) -> bool {
@@ -292,10 +306,7 @@ impl Part {
     }
     /// Changes the room it has. What is over stays until it is used.
     fn widen(&mut self, buffer: u32) {
-        if self.buffer != buffer {
-            self.limit = (u64::from(self.limit) * u64::from(buffer) / u64::from(self.buffer.max(1))) as u32;
-            self.buffer = buffer;
-        }
+        self.buffer = buffer;
     }
 }
 
@@ -757,16 +768,21 @@ impl Floor {
 }
 
 impl Node {
+    pub fn make(&self) -> Make {
+        let Self { grade, parts, craft, lines, aid, muffled, .. } = *self;
+        Make { grade, parts, craft, lines, aid, muffled }
+    }
+
     /// Makes speed and power fit to the grade. `repace` has to follow.
     /// `now` is the factory tick: what grows and what turns in water or wind follows the season.
     pub fn fit(&mut self, content: &Content, now: u64) {
         let season = content.season(now);
         let Kind::Machine(id) = self.kind else { return };
         let Some(m) = content.machine(id) else { return };
+        let make = self.make();
         match &mut self.what {
             What::Works(w) => {
-                let (bed, muffled) = (self.bed.as_deref(), self.muffled);
-                w.fit(content, id, m, self.grade, &self.parts, self.guild, self.aid, muffled, bed, now);
+                w.fit(content, id, m, &make, self.bed.as_deref(), now);
                 if w.deposit.is_some_and(|d| content.grows(d.item)) {
                     w.gain = percent(w.gain, content.season_pct(season, Yield::Field));
                 }
@@ -774,14 +790,15 @@ impl Node {
             // One that can't do its work any more has nothing to burn.
             What::Engine(e) if e.free || !e.fuels.is_empty() => {
                 let (speed, power) = self.grade.percent(m);
-                let force = craft(content, id, self.guild).map_or(100, |g| g.force_pct);
-                (e.watts, e.burns) = (percent(percent(m.generates_w, speed), force), power);
+                let touch = make.touch(content, id, m);
+                (e.watts, e.burns) = (percent(percent(m.generates_w, speed), touch.force_pct), power);
+                // Fuel that lasts longer is burnt more slowly.
+                e.burns = (e.burns * 100).div_ceil(touch.fuel_pct);
                 e.watts = percent(e.watts, 100 + u32::from(self.aid.speed));
                 let inside = self.parts.iter().enumerate();
                 let inside = inside.filter_map(|(slot, i)| content.part((*i)?).filter(|p| fits(p, slot, id).is_some()));
                 for part in inside {
                     e.watts = percent(e.watts, part.output_pct);
-                    // Fuel that lasts longer is burnt more slowly.
                     e.burns = (e.burns * 100).div_ceil(part.fuel_time_pct);
                 }
                 let driven = match m.source {
@@ -840,22 +857,9 @@ fn percent(of: u32, pct: u32) -> u32 {
 
 impl Works {
     /// See `Node::fit`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn fit(
-        &mut self,
-        content: &Content,
-        id: MachineId,
-        m: &Machine,
-        grade: Grade,
-        parts: &Slots,
-        guild: Option<Guild>,
-        aid: Aid,
-        muffled: bool,
-        bed: Option<&Bed>,
-        now: u64,
-    ) {
+    pub fn fit(&mut self, content: &Content, id: MachineId, m: &Machine, make: &Make, bed: Option<&Bed>, now: u64) {
         let Effects { speed, power, free_every, extra_every, most_setting, by_product, buffer, feeds } =
-            effects(content, id, m, grade, parts, guild, aid);
+            effects(content, id, m, make);
         self.inputs.iter_mut().chain(&mut self.outputs).for_each(|p| p.widen(buffer));
         self.look_after(content, m, by_product, feeds);
         self.extra_every = extra_every;
@@ -870,7 +874,7 @@ impl Works {
         if let (Some(bed), Some(recipe)) = (bed, id) {
             self.gain = percent(speed, fields::pace(content, recipe, bed, now));
         }
-        if muffled {
+        if make.muffled {
             self.gain = percent(self.gain, content.muffled_speed_pct());
         }
         self.watts = percent(recipe.and_then(|r| r.power_w).unwrap_or(m.power_w), power);
@@ -1112,7 +1116,7 @@ impl Engine {
     fn has_room(&self, fuel: usize) -> bool {
         self.leaves.iter().filter(|l| usize::from(l.fuel) == fuel && l.burnt + 1 >= l.per_fuel).all(|l| {
             let p = &self.outputs[usize::from(l.output)];
-            p.have.saturating_add(l.amount) <= p.limit
+            p.have.saturating_add(l.amount) <= p.holds()
         })
     }
     pub fn parts(&self) -> impl Iterator<Item = &Part> {

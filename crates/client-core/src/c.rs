@@ -1009,7 +1009,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         102 => PlayerCommand::TakeSpider { spider: PlayerId(w.entity) },
         41 => PlayerCommand::Replace { entity, kind: TransportId(id.ok()?) },
         45 => PlayerCommand::Refit { entity, kind: MachineId(id.ok()?) },
-        // `id` is the guild: 1 smiths, 2 weavers, 3 millwrights, 4 carters, 5 alchemists.
+        // `id` is the guild, by its number.
         46 => PlayerCommand::ChooseGuild { guild: *Guild::ALL.get(usize::from(id.ok()?).checked_sub(1)?)? },
         14 => PlayerCommand::Buy { market: entity, item: item(w.id)?, amount: w.amount },
         15 => PlayerCommand::StopCrafting {},
@@ -1526,7 +1526,11 @@ impl FfClient {
                 // It is in `doors`, for everybody who sees it.
                 Event::DoorMoved { .. } => return,
                 // The screens show who has joined what.
-                Event::GuildChosen { .. } => return,
+                Event::GuildChosen { .. } | Event::SideChosen { .. } | Event::WorkMade { .. } => return,
+                Event::HandLent { by, entity, percent, seconds } => {
+                    (new.what, new.player, new.entity) = (137, by.0, entity.0);
+                    (new.amount, new.number) = (percent.into(), seconds.into());
+                }
                 // They are in `fights`.
                 // Engines learn about fights together with the fighters.
                 Event::Struck { .. }

@@ -222,6 +222,10 @@ impl Offline {
                 let (site, entity) = one(view, machine)?;
                 (site, SiteChange::SetPart { entity, slot, item })
             }
+            PlayerCommand::Refine { machine, lines } => {
+                let (site, entity) = one(view, machine)?;
+                (site, SiteChange::Refine { entity, lines })
+            }
             PlayerCommand::Muffle { machine, on } => {
                 let (site, entity) = one(view, machine)?;
                 (site, SiteChange::Muffle { entity, on })
@@ -247,6 +251,7 @@ impl Offline {
             | PlayerCommand::DrinkWater {}
             | PlayerCommand::Treat { .. }
             | PlayerCommand::ChooseGuild { .. }
+            | PlayerCommand::Guild { .. }
             | PlayerCommand::CraftByHand { .. }
             | PlayerCommand::StopCrafting {}
             | PlayerCommand::GiveForUnlock { .. }

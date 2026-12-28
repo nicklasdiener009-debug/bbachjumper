@@ -132,7 +132,7 @@ impl World {
     /// Everything about it has been checked, and the goods are somewhere else already.
     pub(crate) fn give_mount_back(&mut self, who: Who, entity: EntityId) {
         let Some(pos) = self.animals.remove(entity).map(|m| m.pos) else { return };
-        self.guilds.roomy.remove(&entity);
+        self.guilds.forget_vehicle(entity);
         self.clock_hounds.remove(&entity);
         let site = self.map.site_at(pos.x, pos.z);
         self.events.push((Audience::Place { pos }, Event::Removed { entity, site, by: who.id }));

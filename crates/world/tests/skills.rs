@@ -180,7 +180,13 @@ fn all_skills_of_one_kind_together_stay_small() {
     let new = c.skills.iter().filter(|s| s.ability.is_some() || !s.by_hand.is_empty()).count();
     assert!(new * 3 >= c.skills.len() * 2, "{new} of {}", c.skills.len());
     for (name, ability) in ff_content::Ability::ALL {
-        assert_eq!(c.skills.iter().filter(|s| s.ability == Some(ability)).count(), 1, "{name}");
+        let skills = c.skills.iter().filter(|s| s.ability == Some(ability)).count();
+        let gifts = c.guilds.iter().flat_map(|g| g.works.iter().map(|w| &w.gift).chain([&g.gift]));
+        let guilds = gifts.filter(|gift| gift.ability == Some(ability)).count();
+        assert!(
+            skills == 1 || skills == 0 && guilds > 0,
+            "{name}: {skills} skills and {guilds} guilds or works give it"
+        );
     }
     for recipe in c.skills.iter().flat_map(|s| &s.by_hand).map(|r| c.recipe(*r).unwrap()) {
         let mut all = recipe.inputs.iter().chain(&recipe.outputs);
