@@ -141,7 +141,15 @@ impl Work<'_> {
         ];
         let mount =
             || content.find_transport(id).filter(|&id| content.transport(id).is_some_and(|t| mounts.contains(&t.kind)));
-        let found = machine.or_else(structure).or_else(|| mount().map(|id| BuildKind::Vehicle { id }));
+        // A lever, a watcher and a signal gate stand by themselves.
+        let signals = [TransportKind::Lever, TransportKind::Sensor, TransportKind::Gate];
+        let signal = || {
+            content.find_transport(id).filter(|&id| content.transport(id).is_some_and(|t| signals.contains(&t.kind)))
+        };
+        let found = machine
+            .or_else(structure)
+            .or_else(|| mount().map(|id| BuildKind::Vehicle { id }))
+            .or_else(|| signal().map(|id| BuildKind::Junction { id }));
         found.ok_or_else(|| format!("there is no {id}"))
     }
 

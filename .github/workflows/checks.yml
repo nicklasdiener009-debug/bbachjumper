@@ -128,10 +128,15 @@ jobs:
       - run: |
           cargo test --release -p ff-server --test whole_game --no-run --message-format=json > built.json
           cp "$(jq -r 'select(.target.name == "whole_game" and .executable != null) | .executable' built.json)" whole_game.bin
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Handed to the game's machines as a file of this run. As a cache it was thrown out before they started, when
+      # the machines of main had filled GitHub's 10 GB with their builds in between.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: whole-game
           path: whole_game.bin
-          key: whole-game-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
   # The whole game on the real map, from the first stick to the ending, alone and with two players.
   # The longest test has a machine to itself: beside the others it took the job to its time limit.
   game:
@@ -156,11 +161,10 @@ jobs:
           path: world.ffmap
           key: ${{ needs.map.outputs.key }}
           fail-on-cache-miss: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: whole_game.bin
-          key: whole-game-${{ github.sha }}
-          fail-on-cache-miss: true
+          name: whole-game
+      - run: chmod +x whole_game.bin   # a file of a run forgets that it is a program
       - run: FF_MAP=world.ffmap ./whole_game.bin --include-ignored ${{ matrix.tests }}
   # The one that main asks for: green only when every step ran and was green on all machines.
   fast:

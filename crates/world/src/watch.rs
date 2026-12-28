@@ -217,6 +217,7 @@ impl World {
             let Some(p) = self.players.get(id).filter(|p| !p.put_away && !self.fights.has_fallen(id)) else { continue };
             let soft = boots.is_some_and(|b| p.bag.count(b) > 0);
             let seen = if p.input.crouch { self.number("creep_notice_pct", 55) } else { 100 };
+            let seen = seen * self.pct_of(id, "skill_seen_pct") / 100;
             raiders.entry(team).or_default().push(Foe { id, pos: p.pos, soft, seen });
         }
         let out = self.stray_guards().filter(|(id, ..)| !self.fights.has_fallen(*id));

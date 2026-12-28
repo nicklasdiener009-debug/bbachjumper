@@ -18,7 +18,9 @@ mod lesson;
 mod line;
 pub mod map;
 mod plan;
+pub mod road;
 mod simplex;
+mod skills;
 pub mod standin;
 pub mod start;
 

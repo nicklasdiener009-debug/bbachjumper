@@ -7,7 +7,7 @@ use crate::measured::LIT;
 use egui::epaint::Mesh;
 use egui::{pos2, vec2, Color32, ColorImage, Painter, Pos2, Rect, Shape, TextureHandle, TextureOptions, Vec2};
 use std::cell::RefCell;
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
 const PARTS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/parts.rs"));
 /// How wide the sheet is on which the pieces lie beside each other.
@@ -39,8 +39,35 @@ struct Thing {
     made: Option<(Cut, [TextureHandle; 2])>,
 }
 
+/// The lines of a thing, how they are laid into its cell, and where the middle of the picture is.
+type Lines = (ColorImage, f32, [f32; 2]);
+
+/// The edges of one thing alone, small, for pages with many things that aren't there yet.
+struct Outline {
+    key: &'static str,
+    /// So many times smaller than the large picture.
+    finer: usize,
+    /// None once it is here, or if there is none.
+    coming: Option<Receiver<Option<Lines>>>,
+    /// The picture, how it is laid into its cell, and how wide it is in the points of that.
+    made: Option<(TextureHandle, f32, [f32; 2])>,
+}
+
+/// So many outlines are kept.
+const OUTLINES: usize = 192;
+/// And so many are made ready at the same time.
+const AT_ONCE: usize = 8;
+/// How many times smaller than the large picture an outline is: the lines of a small one would fall between its pixels.
+fn finer(pixels: f32) -> usize {
+    match pixels {
+        170.0.. => 3,
+        85.0.. => 6,
+        _ => 12,
+    }
+}
+
 #[derive(Default)]
-pub struct Pieces(RefCell<Vec<Thing>>);
+pub struct Pieces(RefCell<Vec<Thing>>, RefCell<Vec<Outline>>);
 
 impl Pieces {
     /// Draws the thing as far as it is made, `share` from 0 to 1, in the same place as its picture would have; what is
@@ -54,6 +81,63 @@ impl Pieces {
         self.draw(p, key, on, share, lines, true)
     }
 
+    /// Only the lines of a thing, small, in the same place as its picture would have. False: it has none, or they are not
+    /// ready yet.
+    pub fn outline(&self, p: &Painter, key: &str, on: Rect, strength: f32) -> bool {
+        let Ok(n) = PARTS.binary_search_by_key(&key, |(k, _)| k) else { return false };
+        let ((key, parts), finer) = (PARTS[n], finer(on.width() * p.pixels_per_point()));
+        let Ok(n) = LARGE.binary_search_by_key(&key, |(k, _)| k) else { return false };
+        let mut kept = self.1.borrow_mut();
+        // Also those that are out of sight by now, or they would keep the others waiting for ever.
+        for one in kept.iter_mut() {
+            match one.coming.as_ref().map(Receiver::try_recv) {
+                None => continue,
+                Some(Err(TryRecvError::Empty)) => {
+                    p.ctx().request_repaint();
+                    continue;
+                }
+                Some(Ok(Some((image, scale, middle)))) => {
+                    let sheet = p.ctx().load_texture(format!("outline {}", one.key), image, TextureOptions::LINEAR);
+                    one.made = Some((sheet, scale, middle));
+                }
+                Some(_) => {}
+            }
+            one.coming = None;
+        }
+        let one = match kept.iter().position(|o| o.key == key && o.finer == finer) {
+            Some(at) => kept.remove(at),
+            None if kept.iter().filter(|o| o.coming.is_some()).count() >= AT_ONCE => {
+                p.ctx().request_repaint();
+                return false;
+            }
+            None => {
+                let (ready, coming) = channel();
+                std::thread::spawn(move || {
+                    // Nobody may want it any more.
+                    let _ = ready.send(edges(key, &read_webp(LARGE[n].1), &read_webp(parts), finer));
+                });
+                p.ctx().request_repaint();
+                Outline { key, finer, coming: Some(coming), made: None }
+            }
+        };
+        if let Some((sheet, scale, middle)) = &one.made {
+            let side = (sheet.resolution()[0] * finer) as f32;
+            let first = on.center() - vec2(middle[0], middle[1]) * *scale / side * on.width();
+            let place = Rect::from_min_size(first, Vec2::splat(*scale * on.width()));
+            let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+            for by in [vec2(-0.8, 0.0), vec2(0.8, 0.0), vec2(0.0, -0.8), vec2(0.0, 0.8)] {
+                p.image(sheet.id(), place.translate(by), whole, LIT.gamma_multiply(0.2 * strength));
+            }
+            p.image(sheet.id(), place, whole, LIT.gamma_multiply(strength));
+        }
+        let drawn = one.made.is_some();
+        kept.push(one);
+        if kept.len() > OUTLINES {
+            kept.remove(0);
+        }
+        drawn
+    }
+
     fn draw(&self, p: &Painter, key: &str, on: Rect, share: f32, lines: f32, still: bool) -> bool {
         let Ok(n) = PARTS.binary_search_by_key(&key, |(k, _)| k) else { return false };
         let (key, parts) = PARTS[n];
@@ -65,7 +149,7 @@ impl Pieces {
                 let (ready, coming) = channel();
                 std::thread::spawn(move || {
                     // Nobody may want it any more.
-                    let _ = ready.send(cut(&read_webp(LARGE[n].1), &read_webp(parts)));
+                    let _ = ready.send(cut(key, &read_webp(LARGE[n].1), &read_webp(parts)));
                 });
                 Thing { key, coming, made: None }
             }
@@ -80,7 +164,7 @@ impl Pieces {
                     let sheets = [load("pieces", &mut cut.sheet), load("lines", &mut cut.lines)];
                     one.made = Some((cut, sheets));
                 }
-                Err(std::sync::mpsc::TryRecvError::Empty) => p.ctx().request_repaint(),
+                Err(TryRecvError::Empty) => p.ctx().request_repaint(),
                 _ => {}
             }
         }
@@ -150,13 +234,28 @@ impl Cut {
     }
 }
 
+/// The lines alone, made smaller without getting faint.
+fn edges(key: &str, picture: &ColorImage, parts: &ColorImage, finer: usize) -> Option<Lines> {
+    let (scale, middle) = framing(key, picture)?;
+    let [w, h] = parts.resolution();
+    let small = [w / finer, h / finer];
+    let mean = |x: usize, y: usize| {
+        let all = (0..finer * finer).map(|i| parts.pixels()[(y * finer + i / finer) * w + x * finer + i % finer].g());
+        let (sum, most) = all.fold((0, 0), |(sum, most), n| (sum + u32::from(n), most.max(n)));
+        // A line that goes through it once lights it, and many faint ones stay faint.
+        Color32::from_white_alpha((sum / finer as u32).min(u32::from(most)) as u8)
+    };
+    let lines = (0..small[0] * small[1]).map(|i| mean(i % small[0], i / small[0])).collect();
+    Some((ColorImage::new(small, lines), scale, middle))
+}
+
 /// Cuts the picture along the pieces and lays them beside each other.
-fn cut(picture: &ColorImage, parts: &ColorImage) -> Option<Cut> {
+fn cut(key: &str, picture: &ColorImage, parts: &ColorImage) -> Option<Cut> {
     let [w, h] = picture.resolution();
     if parts.resolution() != [w, h] {
         return None;
     }
-    let (scale, middle) = framing(picture)?;
+    let (scale, middle) = framing(key, picture)?;
     let mut of: Vec<u8> = parts.pixels().iter().map(|c| c.r()).collect();
     // The soft rim of the picture belongs to the piece beside it.
     for _ in 0..2 {
@@ -226,7 +325,7 @@ mod tests {
         for key in ["item.barrel", "item.pulley", "item.stone_axe"] {
             let of = |all: &[(&str, &'static [u8])]| read_webp(all.iter().find(|(k, _)| *k == key).expect(key).1);
             let picture = of(LARGE);
-            let cut = cut(&picture, &of(PARTS)).expect(key);
+            let cut = cut(key, &picture, &of(PARTS)).expect(key);
             assert!(cut.pieces.len() > 3, "{key}: {}", cut.pieces.len());
             let seen = |c: &ColorImage| c.pixels().iter().filter(|c| c.a() > 128).count() as f64;
             assert!(seen(&cut.sheet) > 0.99 * seen(&picture), "{key}: {} of {}", seen(&cut.sheet), seen(&picture));

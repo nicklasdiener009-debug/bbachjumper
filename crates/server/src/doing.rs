@@ -239,6 +239,9 @@ impl Doings {
                 (Doing::Treating {}, None)
             } else if outfit.carries {
                 (Doing::Carrying {}, None)
+            } else if world.listens(player).is_some() {
+                in_hand = world.rod(player).map(|(.., item)| item);
+                (Doing::Listening {}, None)
             } else if one.gathers.is_some() {
                 in_hand = world.tool_used(player);
                 one.tool = in_hand.or(one.tool);

@@ -243,7 +243,7 @@ impl World {
                     () => still,
                 };
                 let soft = self.able(id, Ability::SoftStep);
-                let wary = if soft { wary * self.number("skill_soft_pct", 100).min(100) / 100 } else { wary };
+                let wary = if soft { wary * self.number_of(id, "skill_soft_pct", 100).min(100) / 100 } else { wary };
                 (p.pos, wary, !riders.contains(&id) && self.is_gentle(id))
             })
             .collect();
@@ -344,7 +344,7 @@ impl World {
         }
         let at = self.players.get(player)?.pos;
         let here = Pos::new(at.x, 0, at.z);
-        let range = self.number("track_range_mm", 0);
+        let range = self.number_of(player, "track_range_mm", 0);
         let when = self.step.saturating_sub(interval * STEPS_PER_SECOND);
         let foot = |a: &Seen| Pos::new(a.x, 0, a.z);
         let sign = self

@@ -1,0 +1,11 @@
+{
+	"about": "The pages of guilds, ore, skills and stages in the running game: make.py play --script=unreal/Data/depth_pages.json --out=FOLDER --screens. A picture every 5 seconds, from second 1 on: first the world, then one page each. What should be seen: the map with the few veins around the home, the wheel of skills with its lines and pictures.",
+	"seconds": 27,
+	"do": [
+		{ "at": 4, "screen": "map" },
+		{ "at": 9, "screen": "guild" },
+		{ "at": 14, "screen": "skills" },
+		{ "at": 19, "screen": "stage" },
+		{ "at": 24, "screen": "" }
+	]
+}

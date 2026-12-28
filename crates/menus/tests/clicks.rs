@@ -79,6 +79,7 @@ impl Player {
         let map = std::fs::read_to_string(root.join("crates/screens/sample/map.json")).unwrap();
         let mut map: Value = serde_json::from_str(&map).unwrap();
         door.0.game.land = serde_json::from_value(map["land"].take()).unwrap();
+        door.0.game.ground = serde_json::from_value(map["ground"].take()).unwrap();
         door.0.game.around = serde_json::from_value(map["around"].take()).unwrap();
         Self { menus: Menus::new(&door), door, now: 0.0, size: [1280, 720] }
     }
@@ -421,10 +422,38 @@ fn goods_go_to_the_great_delivery() {
     p.open(Screen::Stage);
     let done = |p: &Player| p.door.ask(&json!({"ask": "stage"}))["delivery"][0]["done"].as_f64().unwrap();
     let before = done(&p);
+    // The line over the road is its handle: right before the next stage stands the gate of this one.
+    let next = p.menus.place_of("Windows and Books").unwrap().left_bottom();
+    p.mouse(next + vec2(-14.0, 2.0), true);
+    p.mouse(next + vec2(-14.0, 2.0), false);
+    (0..10).for_each(|_| p.rest());
+    p.click("Walls and Workshops: great delivery");
     p.click("Deliver");
     assert_eq!(done(&p), before + 135.0);
-    p.click("Tin, Lead");
-    assert!(p.menus.place_of("Unlock").is_none(), "it costs more than the player carries");
+}
+
+#[test]
+fn a_goal_is_set_and_what_is_carried_is_brought() {
+    let mut p = Player::new();
+    p.open(Screen::Stage);
+    let step = |p: &Player, id: &str| {
+        let all = p.door.ask(&json!({"ask": "stage"}));
+        all["steps"].as_array().unwrap().iter().find(|s| s["id"] == id).unwrap().clone()
+    };
+    p.click("Walls and Workshops");
+    (0..10).for_each(|_| p.rest());
+    p.click("Tanning");
+    p.click("Set as goal");
+    assert_eq!(p.door.ask(&json!({"ask": "goal"}))["unlock"], "tanning");
+    let brought = |p: &Player| -> f64 {
+        step(p, "tanning")["cost"].as_array().unwrap().iter().map(|c| c["brought"].as_f64().unwrap()).sum()
+    };
+    assert_eq!(brought(&p), 0.0);
+    p.click("Bring");
+    assert_eq!(step(&p, "tanning")["state"], "open", "it costs more than the player carries");
+    assert!(brought(&p) > 0.0);
+    p.click("Our goal");
+    assert!(p.door.ask(&json!({"ask": "goal"})).is_null());
 }
 
 #[test]

@@ -292,14 +292,41 @@ bool AFFLand::Find()
 	const FfCatalogue* All = Link->Library().catalogue(Link->Client());
 	for (size_t i = 0; All && i < Land->ore_count; ++i)
 	{
-		const FfOre& Ore = Land->ores[i];
-		const bool Listed = Ore.resource >= 0 && size_t(Ore.resource) < All->resource_count;
-		if (const FFOre::Look* Look = Listed ? FFOre::LookOf(All->resources[Ore.resource].key) : nullptr)
-		{
-			Ores.Add({Ore.pos.z / 1000.0 - Land->corner, Ore.pos.x / 1000.0 - Land->corner, Look, uint32(Ore.number), Ore.purity});
-		}
+		AddOre(*All, Land->ores[i]);
 	}
 	return true;
+}
+
+void AFFLand::AddOre(const FfCatalogue& All, const FfOre& Ore)
+{
+	const bool Listed = Ore.resource >= 0 && size_t(Ore.resource) < All.resource_count;
+	if (const FFOre::Look* Look = Listed ? FFOre::LookOf(All.resources[Ore.resource].key) : nullptr)
+	{
+		Ores.Add({Ore.pos.z / 1000.0 - Corner / 100.0, Ore.pos.x / 1000.0 - Corner / 100.0, Look, uint32(Ore.number), Ore.purity});
+	}
+}
+
+void AFFLand::ShowLodes(const FfCatalogue& All)
+{
+	const int32 Count = int32(Link->Library().lodes(Link->Client(), nullptr, 0));
+	if (Count == Lodes.Num())
+	{
+		return;
+	}
+	TArray<FfOre> Found;
+	Found.SetNumZeroed(Count);
+	Link->Library().lodes(Link->Client(), Found.GetData(), size_t(Count));
+	for (const FfOre& One : Found)
+	{
+		bool bShown = false;
+		Lodes.Add(uint32(One.number), &bShown);
+		if (!bShown)
+		{
+			AddOre(All, One);
+			// Their rocks may lie in a square that is up already.
+			OrderedFor = FIntPoint(MIN_int32, MIN_int32);
+		}
+	}
 }
 
 void AFFLand::Tick(float Seconds)
@@ -440,6 +467,7 @@ void AFFLand::Clear()
 	Bushes.Empty();
 	HasBushes = false;
 	Ores.Empty();
+	Lodes.Empty();
 	Floors.Empty();
 	FloorsIn.Empty();
 	AddMapFloors();
@@ -488,6 +516,10 @@ void AFFLand::OnFrame(const FfFrame& Frame)
 	}
 	ShowFloods();
 	const FfCatalogue* All = Link->Library().catalogue(Link->Client());
+	if (Tiles && All)
+	{
+		ShowLodes(*All);
+	}
 	const auto Each = [](const FBox2D& Area, auto&& Do)
 	{
 		for (int32 X = FMath::FloorToInt32(Area.Min.X / FloorSquare); X <= FMath::FloorToInt32(Area.Max.X / FloorSquare); ++X)

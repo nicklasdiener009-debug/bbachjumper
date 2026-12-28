@@ -187,9 +187,10 @@ fn the_map_shows_the_running_game() {
     let mut g = Game::new();
     let land = g.ask(json!({"ask": "land"}));
     let map = g.client.land().clone();
-    // The veins of the mines lie under the sites and are not on the map.
+    // The veins of the mines lie under the sites and are not on the map. Without a server nothing has to be found.
     let above = map.deposits().filter(|(_, d)| ff_api::Ground::storey(&*map, d.pos) == 0);
-    assert_eq!(land["ore"].as_array().unwrap().len(), above.count());
+    let ground = g.ask(json!({"ask": "ground"}));
+    assert_eq!(ground["ore"].as_array().unwrap().len(), above.count());
     // What is there to be discovered is kept from the player.
     let hidden = ["cave", "old_workshop", "ruin", "shrine", "watchtower", "wreck"];
     assert!(land["places"].as_array().unwrap().iter().all(|p| !hidden.contains(&p["kind"].as_str().unwrap())));
@@ -227,6 +228,13 @@ fn what_lies_in_all_stores_is_counted_together() {
     let told = g.ask(json!({"ask": "stage"}));
     let one = told["delivery"].as_array().unwrap().iter().find(|d| d["item"] == name.as_str()).unwrap();
     assert_eq!(one["stock"].as_f64().unwrap() - one["carried"].as_f64().unwrap(), 7.0, "{one}");
+    // The goal in the display counts the same goods.
+    assert!(g.ask(json!({"ask": "goal"})).is_null());
+    let at = format!("delivery:{}", told["stage"].as_str().unwrap());
+    assert_eq!(g.send(json!({"do": "aim", "at": at})), json!({"ok": true}));
+    let goal = g.ask(json!({"ask": "goal"}));
+    let same = goal["goods"].as_array().unwrap().iter().find(|d| d["item"] == name.as_str()).unwrap();
+    assert_eq!(same["have"].as_f64().unwrap(), one["done"].as_f64().unwrap() + one["stock"].as_f64().unwrap());
 }
 
 /// The hint of the lesson follows what the player does in the running game.

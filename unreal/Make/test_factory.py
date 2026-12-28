@@ -227,6 +227,12 @@ class Baked(unittest.TestCase):
             self.assertIn("belt_1", laid)
             for name in laid:
                 self.assertIn(f"model {name}_x{bake.LONG}", known)
+            # The import refuses a model that lost some of them.
+            for name, levels in listed.items():
+                for level in levels.values():
+                    made = bake.Glb(Path(folder) / level["file"]).json["meshes"][0]["primitives"]
+                    sets = {sum(key.startswith("TEXCOORD") for key in part["attributes"]) for part in made}
+                    self.assertEqual(sets, {8 if bake.what_is(name) == "machine" else 7}, level["file"])
             long = bake.Glb(Path(folder) / "belt_1_x8_level0.glb")
             one = bake.Glb(Path(folder) / "belt_1_level3.glb")
             size = [[a for a in g.json["accessors"] if "min" in a] for g in (one, long)]

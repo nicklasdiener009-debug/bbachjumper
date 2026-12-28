@@ -1,6 +1,6 @@
-use crate::{EntityId, TeamId};
+use crate::{EntityId, PlayerId, TeamId};
 use ff_base::{id, wire_enum, wire_struct, Pos};
-use ff_content::{Guild, ItemId, MachineId, RecipeId, TransportId};
+use ff_content::{Craft, ItemId, Lines, MachineId, RecipeId, TransportId};
 use std::collections::BTreeSet;
 
 wire_struct! {
@@ -144,8 +144,13 @@ wire_enum! {
         18 Relay { entity: EntityId, new: EntityId, kind: TransportId, travel: u32, gap: u32 },
         /// A machine that digs becomes another kind. Its ground, shafts and belts stay.
         19 Refit { entity: EntityId, kind: MachineId },
-        /// Whose craft a machine carries from now on.
-        20 Craft { entity: EntityId, guild: Option<Guild> },
+        /// Which craft a machine carries from now on, with the master works of its maker, and who that is.
+        20 Craft { entity: EntityId, craft: Option<Craft>, maker: Option<PlayerId> },
+        /// The maker has other master works in use: so have the machines here that carry their craft of this guild. What
+        /// these have in ranks above it, they keep.
+        36 Learnt { maker: PlayerId, craft: Craft },
+        /// How far a machine is refined from now on, in all lines.
+        37 Refine { entity: EntityId, lines: Lines },
         /// What guild clocks nearby and a raid that its team went out on give a machine that works: so many percent
         /// more speed and less force.
         23 Aid { entity: EntityId, speed: u8, force: u8 },

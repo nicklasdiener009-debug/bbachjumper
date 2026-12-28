@@ -1,0 +1,208 @@
+//! What teams know of the ground: veins that are found by walking past, the rod of a prospector, and lodes.
+
+mod common;
+
+use common::*;
+use ff_api::*;
+use ff_base::{Pos, STEPS_PER_SECOND};
+use ff_content::{Ability, ItemId};
+
+const PROSPECTORS: Guild = Guild::Prospectors {};
+
+fn listen() -> PlayerCommand {
+    PlayerCommand::Ground { act: GroundAct::Listen {} }
+}
+
+fn seek(ore: Option<ItemId>) -> PlayerCommand {
+    PlayerCommand::Ground { act: GroundAct::Seek { ore } }
+}
+
+fn flat(a: Pos, b: Pos) -> u64 {
+    Pos { y: b.y, ..a }.distance(b)
+}
+
+/// The first work of the prospectors also teaches to hear what lies deep, and costs next to nothing.
+fn prospector() -> Game {
+    let mut c = easy_content(true);
+    c.balance.insert("raise_by_hand".into(), 1);
+    let guild = c.guilds.iter_mut().find(|g| g.guild == PROSPECTORS).unwrap();
+    guild.works[0].gift.ability = Some(Ability::DeepEar);
+    guild.works[0].price.truncate(1);
+    let mut g = Game::new(c);
+    g.act(PlayerCommand::ChooseGuild { guild: PROSPECTORS });
+    g
+}
+
+/// Listens, and gives what the rod said.
+fn hears(g: &mut Game) -> Reading {
+    g.act(listen());
+    assert!(g.w.listens(g.me).is_some());
+    g.w.take_events();
+    g.run(4 * STEPS_PER_SECOND as u32);
+    assert_eq!(g.w.listens(g.me), None);
+    let said = |e| if let Event::Listened { reading, .. } = e { Some(reading) } else { None };
+    g.w.take_events().into_iter().find_map(said).unwrap()
+}
+
+fn known(g: &Game, team: u16) -> Vec<DepositId> {
+    g.w.team_ground(TeamId(team)).map_or(vec![], |t| t.veins.keys().copied().collect())
+}
+
+fn site_of(g: &Game, vein: DepositId) -> SiteId {
+    g.w.map().deposit(vein).unwrap().site
+}
+
+#[test]
+fn who_walks_past_a_vein_puts_it_on_the_map_of_the_team() {
+    let mut g = Game::new(easy_content(true));
+    g.join("Bob", 1);
+    g.run(120);
+    let (ours, theirs) = (known(&g, 0), known(&g, 1));
+    assert!(!ours.is_empty() && ours.iter().all(|v| site_of(&g, *v) == SiteId(0)), "home is known: {ours:?}");
+    assert!(!theirs.is_empty() && theirs.iter().all(|v| site_of(&g, *v) == SiteId(1)), "{theirs:?}");
+    assert!(g.w.team_ground(TeamId(0)).unwrap().veins.values().all(|rich| *rich));
+
+    // The nearest one of the other site that lies in the ground: a grove is seen from farther off.
+    let (vein, at) = {
+        let (map, c) = (g.w.map().clone(), g.w.content().clone());
+        let hidden = |r| c.resource(r).unwrap().seen_m == 35;
+        let far = map.deposits().filter(|(_, d)| d.site == SiteId(1) && hidden(d.resource)).map(|(id, d)| (id, d.pos));
+        far.min_by_key(|(_, p)| flat(*p, g.pos())).unwrap()
+    };
+    let before = g.w.learner(g.me).map_or(0, |l| l.practice[4]);
+    g.walk(at.x - 60_000, at.z);
+    assert!(!known(&g, 0).contains(&vein), "60 m are too far");
+    g.walk(at.x - 25_000, at.z);
+    g.run(60);
+    assert_eq!(g.w.team_ground(TeamId(0)).unwrap().veins.get(&vein), Some(&false), "found, but how rich is it?");
+    g.walk(at.x - 4_000, at.z);
+    g.run(60);
+    assert_eq!(g.w.team_ground(TeamId(0)).unwrap().veins.get(&vein), Some(&true));
+    assert_eq!(known(&g, 1), theirs, "the other team hears nothing of it");
+    let after = g.w.learner(g.me).map_or(0, |l| l.practice[4]);
+    assert!(after > before, "it is practice in exploring for whoever found it");
+
+    // The same after a save.
+    let again = loaded(&g.w, &g.w.sections()).unwrap();
+    assert_eq!(again.team_ground(TeamId(0)), g.w.team_ground(TeamId(0)));
+}
+
+#[test]
+fn a_world_from_before_knows_every_vein() {
+    let g = {
+        let mut g = Game::new(easy_content(true));
+        g.run(60);
+        g
+    };
+    let mut old = g.w.sections();
+    let all = old.len();
+    old.retain(|s| s.id != 78);
+    assert_eq!(old.len() + 1, all);
+    let again = loaded(&g.w, &old).unwrap();
+    let ground = again.team_ground(TeamId(0)).unwrap();
+    assert_eq!(ground.veins.len(), g.w.map().deposits().filter(|(_, d)| g.w.map().storey(d.pos) == 0).count());
+}
+
+#[test]
+fn a_rod_answers_only_to_prospectors_who_stand_still() {
+    let mut g = Game::new(easy_content(true));
+    g.conjure(&["hazel_rod"]);
+    assert_eq!(g.attempt(listen()), Err(Refusal::NotPossibleHere {}), "a branch, nothing more");
+    g.act(PlayerCommand::ChooseGuild { guild: PROSPECTORS });
+    let tin = g.item("tin_ore");
+    g.act(seek(Some(tin)));
+    assert_eq!(g.attempt(listen()), Err(Refusal::NotUnlocked {}), "hazel doesn't hear tin");
+    g.act(seek(None));
+    g.act(listen());
+    assert_eq!(g.attempt(listen()), Err(Refusal::Busy {}));
+    let from = g.pos();
+    g.walk(from.x + 5_000, from.z);
+    g.run(4 * STEPS_PER_SECOND as u32);
+    assert!(g.w.team_ground(TeamId(0)).unwrap().heard.is_empty(), "whoever walks off hears nothing");
+    let stranger = g.join("Bob", 0);
+    assert_eq!(g.try_as(stranger, listen()), Err(Refusal::NotPossibleHere {}));
+}
+
+#[test]
+fn three_rings_show_where_a_vein_lies() {
+    let mut g = prospector();
+    g.conjure(&["copper_rod"]);
+    // Only what lies at the other site is unknown.
+    let iron = g.item("iron_ore");
+    g.act(seek(Some(iron)));
+    let map = g.w.map().clone();
+    let (vein, at) = {
+        let c = g.w.content();
+        let fits = |d: &ff_terrain::OrePlace| c.resource(d.resource).unwrap().item == iron && d.site == SiteId(1);
+        let mut all = map.deposits().filter(|(_, d)| fits(d)).map(|(id, d)| (id, d.pos));
+        all.next().unwrap()
+    };
+    // The site north of its row is the vein's, the walk stays 70 m away from it.
+    let mut places = vec![];
+    for (x, z) in [(-100_000, 0), (-10_000, -90_000), (0, 30_000)] {
+        let spot = Pos::new(at.x + x, 0, at.z + z);
+        if spot.x.abs() < 240_000 && spot.z.abs() < 240_000 {
+            places.push(spot);
+        }
+    }
+    let mut readings = vec![];
+    for spot in &places {
+        g.walk(spot.x, spot.z);
+        if known(&g, 0).contains(&vein) {
+            break;
+        }
+        let r = hears(&mut g);
+        let far = flat(at, g.pos());
+        assert!(!r.is_quiet() && u64::from(r.near_mm) <= far && far <= u64::from(r.far_mm), "{far} is in {r:?}");
+        readings.push(r);
+    }
+    assert!(readings.len() >= 2, "{readings:?}");
+    assert!(known(&g, 0).contains(&vein), "it is on the map: {readings:?}");
+    let own = g.w.team_ground(TeamId(0)).unwrap();
+    assert!(own.heard.iter().all(|h| h.of != Some(ff_world::Under::Vein { vein })), "its rings are of no more use");
+}
+
+#[test]
+fn a_lode_is_there_only_for_the_team_that_found_it() {
+    let mut g = prospector();
+    g.conjure(&["star_rod"]);
+    g.run(60);
+    let lodes: Vec<_> = (0..).map_while(|n| g.w.lode(n).cloned()).collect();
+    assert!(!lodes.is_empty(), "the ground has room for one");
+    for (n, d) in lodes.iter().enumerate() {
+        assert!((300..=400).contains(&d.purity_pct), "{d:?}");
+        let others = lodes.iter().enumerate().filter(|(m, _)| *m != n).map(|(_, o)| o.pos);
+        let veins = g.w.map().deposits().map(|(_, v)| v.pos);
+        assert!(others.chain(veins).all(|p| flat(p, d.pos) >= 60_000), "{d:?} lies by itself");
+    }
+    let mine = |g: &mut Game, d: &ff_terrain::OrePlace| {
+        g.walk(d.pos.x - 9_000, d.pos.z);
+        let machine = "mine_head_2";
+        g.try_place(machine, d.pos.x, d.pos.z, 0)
+    };
+    let d = lodes[0].clone();
+    assert_eq!(mine(&mut g, &d), Err(Refusal::NotPossibleHere {}), "nobody knows of anything there");
+    // Without the ear for it the rod says nothing of what lies deep.
+    let item = g.w.content().resource(d.resource).unwrap().item;
+    g.act(seek(Some(item)));
+    assert!(!hears(&mut g).deep);
+    let c = g.w.content().clone();
+    let head = c.machines.iter().find(|m| m.id == "mine_head_2").unwrap();
+    for (good, n) in c.guild(PROSPECTORS).unwrap().work(1, 1).unwrap().price.iter().chain(&head.build_cost) {
+        let id = &c.item(*good).unwrap().id;
+        while g.has(id) < *n {
+            g.conjure(&[id]);
+        }
+    }
+    g.act(PlayerCommand::Guild { act: GuildAct::Work { guild: PROSPECTORS, rank: 1, pick: 1 } });
+    // Right above it one time is enough.
+    let r = hears(&mut g);
+    assert!(r.deep, "{r:?}");
+    assert_eq!(g.w.team_ground(TeamId(0)).unwrap().lodes.len(), 1);
+    let head = mine(&mut g, &d).unwrap();
+    assert!(g.w.building().get(head).is_some());
+
+    let again = loaded(&g.w, &g.w.sections()).unwrap();
+    assert_eq!(again.team_ground(TeamId(0)), g.w.team_ground(TeamId(0)));
+    assert_eq!(again.lode(0), Some(&d));
+}

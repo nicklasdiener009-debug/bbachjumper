@@ -1,0 +1,38 @@
+step 15
+state hash 4009216e364f2990943e2fc936289680
+sections core 1, names 1, players 1, progress 1, building 1, site 1, animals 3, carts 3, raids 3, fights 1, finds 1, wild 2, calls 1, skills 1, ground 1, aims 1, people 1
+
+# True with every content
+epoch 1
+team 0: stage settlement
+team 0: has first_camp
+team 1: stage settlement
+team 1: has first_camp
+player 1: Ada of team 0, at -128000 4990 0
+player 1: here true, put away false
+player 1: 3 commands done, 3 answers
+player 2: Bo of team 0, at -128000 4990 0
+player 2: here true, put away false
+player 2: 2 commands done, 2 answers
+player 3: Eve of team 1, at 128000 -4990 0
+player 3: here true, put away false
+player 3: 2 commands done, 2 answers
+goods: plank 9
+raid hour ahead: None
+team 0: bound false, raided false
+team 1: bound false, raided false
+fights: clock since step 0
+
+# True with the content of that day
+team 0: 0 coins
+team 0: first_tools still needs plank 14, iron_bar 10
+team 0: its stage still needs foundation_course 165, braced_frame 330
+team 0: can still buy today nothing
+team 1: 0 coins
+team 1: its stage still needs foundation_course 90, braced_frame 180
+team 1: can still buy today nothing
+player 1: carries plank 2
+player 2: carries plank 2
+player 3: carries plank 5
+in work by hand: nothing
+plank: made by hand 15, delivered 6

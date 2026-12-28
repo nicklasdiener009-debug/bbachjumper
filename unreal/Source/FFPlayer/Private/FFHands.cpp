@@ -1056,21 +1056,21 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 	else if (Look.ghost == FF_GHOST_SECTION && Look.marked_count > 0)
 	{
 		// What is being moved, with the lines that hang on it. A line that finds no way is taken down.
-		int32 Lines = 0;
+		int32 Hanging = 0;
 		for (const uint32 Entity : MakeArrayView(Look.marked, Look.marked_count))
 		{
 			const FStanding* One = Standing.Find(Entity);
-			Lines += One && One->Points.Num() > 1 ? 1 : 0;
+			Hanging += One && One->Points.Num() > 1 ? 1 : 0;
 		}
 		for (const FfPiece& Piece : MakeArrayView(Look.pieces, Look.piece_count))
 		{
-			Lines -= Piece.point_count > 1 ? 1 : 0;
+			Hanging -= Piece.point_count > 1 ? 1 : 0;
 		}
 		Now.Hint = FString::Printf(TEXT("Click to set it down  ·  %s turn  ·  %s leave it"),
 			*Key(TEXT("build_rotate")), *Key(TEXT("build_cancel")));
-		if (Lines > 0)
+		if (Hanging > 0)
 		{
-			Now.Hint += FString::Printf(TEXT("  ·  %d can't come along"), Lines);
+			Now.Hint += FString::Printf(TEXT("  ·  %d can't come along"), Hanging);
 		}
 	}
 	else if (Look.ghost == FF_GHOST_SECTION && Hands.list == FF_TRANSPORT && Now.Held.Key == TEXT("line"))

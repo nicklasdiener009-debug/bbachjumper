@@ -11,7 +11,10 @@ use crate::shelf::Shelf;
 use crate::signals;
 use crate::village;
 use crate::{glance, signs, spider};
-use ff_api::{Barter, BuildKind, EntityId, Filter, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId, Stack};
+use ff_api::{
+    Aim, Barter, BuildKind, EntityId, Filter, GroundAct, GuildAct, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId,
+    Stack,
+};
 use ff_client_core::carts::{yard_kind, YARDS};
 use ff_client_core::{
     BuiltKind, Client, MachineState, MachineView, MarkSeen, Parting as End, Said, Shape, Speaker, State,
@@ -24,6 +27,7 @@ use ff_content::{
 use ff_menus::relief::{Shape as Relief, Spot};
 use ff_menus::Door;
 use ff_protocol::wound;
+use ff_screens::road::DELIVERY;
 use ff_screens::start::{clean, Invitation};
 use ff_screens::{map, Catalogue, Deeds, Files, Game, Screens, Setup, Standing};
 use serde_json::{json, Value};
@@ -201,6 +205,7 @@ impl Door for Real<'_> {
         let record = question["for"] == "record";
         match question["ask"].as_str() {
             Some("land") => screens.game.land = land(self.client),
+            Some("ground") => screens.game.ground = ground(self.client),
             Some("map") if !record => screens.game.around = around(self.client),
             Some("factory") if !record => {
                 screens.game.around = around(self.client);
@@ -209,9 +214,7 @@ impl Door for Real<'_> {
             Some("old_machine") => screens.game.old_machine = old_machine(self.client),
             // A lesson points the way to veins and fields.
             Some("lesson") => {
-                if screens.game.land.ore.is_empty() {
-                    screens.game.land = land(self.client);
-                }
+                screens.game.ground = ground(self.client);
                 screens.game.around.me = somebody(self.client.me().feet, self.client.me().turn);
             }
             Some("finds") => {
@@ -740,31 +743,120 @@ pub(crate) fn screens(language: &str) -> Result<Screens, String> {
     Ok(Screens::new(Catalogue::from_files(&files, language)?, Game::default()))
 }
 
+/// The kinds of ore around each site, without what lies in the mines: they are under it and not on the map.
+fn dug_at(client: &Client) -> BTreeMap<SiteId, BTreeSet<ItemId>> {
+    let (content, land) = (client.content(), client.land());
+    let mut sites: BTreeMap<SiteId, BTreeSet<ItemId>> = BTreeMap::new();
+    for (_, d) in land.deposits().filter(|(_, d)| ff_api::Ground::storey(&**land, d.pos) == 0) {
+        if let Some(resource) = content.resource(d.resource) {
+            sites.entry(d.site).or_default().insert(resource.item);
+        }
+    }
+    sites
+}
+
+/// The first site of each region is its home: there its name stands. And what is dug in this region and not in every
+/// other.
+fn countries(client: &Client) -> Vec<(String, u8, ff_terrain::Site, BTreeSet<ItemId>)> {
+    let (content, land) = (client.content(), client.land());
+    let dug = dug_at(client);
+    let basic = |item: &ItemId| content.resources.iter().any(|r| r.item == *item && r.basic);
+    let countries = land.regions().iter().zip(1u8..).filter_map(|(id, number)| {
+        let home = (0..land.sites()).filter_map(|i| land.site(SiteId(i))).find(|s| s.region == number)?;
+        let here = dug.iter().filter(|(site, _)| land.site(**site).is_some_and(|s| s.region == number));
+        let own = here.flat_map(|(_, items)| items).copied().filter(|i| !basic(i)).collect();
+        Some((id.clone(), number, home.clone(), own))
+    });
+    countries.collect()
+}
+
 /// What never moves on the map.
 fn land(client: &Client) -> map::Land {
     let (content, land) = (client.content(), client.land());
-    // The veins of the mines lie under the sites and are not on the map.
-    let above = |p: ff_base::Pos| ff_api::Ground::storey(&**land, p) == 0;
-    let ore = land.deposits().filter(|(_, d)| above(d.pos)).filter_map(|(_, d)| {
-        let item = content.item(content.resource(d.resource)?.item)?.id.clone();
-        Some(map::Ore { item, purity: d.purity_pct.into(), x: metres(d.pos.x), z: metres(d.pos.z) })
-    });
     let known = land.places().iter().filter(|p| map::KNOWN_PLACES.contains(&p.kind.as_str()));
     let places = known.map(|p| map::Place { kind: p.kind.clone(), x: metres(p.x), z: metres(p.z) });
-    // A region is named where its first site lies, the home.
-    let regions = land.regions().iter().zip(1u8..).filter_map(|(id, number)| {
-        let home = (0..land.sites()).filter_map(|i| land.site(SiteId(i))).find(|s| s.region == number)?;
-        // What is dug in this region and not in every other.
-        let own = land.deposits().filter(|(_, d)| above(d.pos)).filter_map(|(_, d)| {
-            let site = land.site(land.site_at(d.pos.x, d.pos.z))?;
-            let resource = content.resource(d.resource).filter(|r| !r.basic && site.region == number)?;
-            Some(content.item(resource.item)?.id.clone())
-        });
-        let own = own.collect::<BTreeSet<_>>().into_iter().collect();
-        Some(map::Region { id: id.clone(), x: metres(home.x), z: metres(home.z), own })
+    let regions = countries(client).into_iter().map(|(id, _, home, own)| {
+        let own = own.iter().filter_map(|i| Some(content.item(*i)?.id.clone())).collect();
+        map::Region { id, x: metres(home.x), z: metres(home.z), own }
     });
     let side = metres(-2 * land.land().corner_mm());
-    map::Land { side, ore: ore.collect(), places: places.collect(), regions: regions.collect() }
+    map::Land { side, places: places.collect(), regions: regions.collect() }
+}
+
+/// What the own team knows of the ground.
+fn ground(client: &Client) -> map::Underground {
+    let (content, land) = (client.content(), client.land());
+    let id = |item: ItemId| content.item(item).map(|i| i.id.clone());
+    let known = client.known_ground();
+    let above = land.deposits().filter(|(_, d)| ff_api::Ground::storey(&**land, d.pos) == 0);
+    // Where there is nothing to find everything is on the map.
+    let rich = |vein| known.map_or(Some(true), |k| k.veins.get(&vein).copied());
+    let mut found: BTreeSet<(SiteId, ItemId)> = BTreeSet::new();
+    let mut ore = vec![];
+    for (vein, d) in above {
+        let (Some(rich), Some(resource)) = (rich(vein), content.resource(d.resource)) else { continue };
+        found.insert((d.site, resource.item));
+        let purity = if rich { d.purity_pct.into() } else { 0 };
+        ore.extend(id(resource.item).map(|item| map::Ore {
+            item,
+            purity,
+            deep: false,
+            x: metres(d.pos.x),
+            z: metres(d.pos.z),
+        }));
+    }
+    let Some(known) = known else { return map::Underground { ore, ..<_>::default() } };
+    for d in &known.lodes {
+        let item = content.resource(d.resource).and_then(|r| id(r.item));
+        let (x, z) = (metres(d.pos.x), metres(d.pos.z));
+        ore.extend(item.map(|item| map::Ore { item, purity: d.purity_pct.into(), deep: true, x, z }));
+    }
+    // At home and where the team has been people say what is dug at each site; of the rest one knows what every
+    // country is famous for.
+    let home = client.land().start(client.team());
+    let own = land.site(land.site_at(home.x, home.z)).map(|s| s.region);
+    let mut said = vec![];
+    for (site, items) in dug_at(client) {
+        let Some(at) = land.site(site) else { continue };
+        if Some(at.region) != own && !found.iter().any(|(s, _)| *s == site) {
+            continue;
+        }
+        let not_yet = items.into_iter().filter(|i| !found.contains(&(site, *i)));
+        said.extend(not_yet.filter_map(id).map(|item| map::Said { item, x: metres(at.x), z: metres(at.z) }));
+    }
+    for (_, number, at, famous) in countries(client) {
+        let in_it = |s: &SiteId| land.site(*s).is_some_and(|s| s.region == number);
+        let told = famous.into_iter().filter(|i| Some(number) != own && !found.iter().any(|(s, f)| f == i && in_it(s)));
+        said.extend(told.filter_map(id).map(|item| map::Said { item, x: metres(at.x), z: metres(at.z) }));
+    }
+    let heard = known.heard.iter().map(|h| {
+        let r = h.reading;
+        map::Heard {
+            item: r.ore.and_then(id).unwrap_or_default(),
+            x: metres(r.x),
+            z: metres(r.z),
+            near: f64::from(r.near_mm) / 1000.0,
+            far: f64::from(r.far_mm) / 1000.0,
+            quarter: r.quarter,
+            deep: r.deep,
+            voice: h.voice,
+        }
+    });
+    let rod = client.dowses().then(|| {
+        let (best, own) = (client.best_rod(), client.own_rod());
+        let level = best.map_or(0, |(level, ..)| level);
+        let mut hears: Vec<ItemId> = content.resources.iter().map(|r| r.item).collect();
+        hears.retain(|i| content.rod_for(*i) <= level);
+        let (tick, part) = client.moment();
+        let left = |until: u64| (until as f64 - tick as f64 - f64::from(part)) / ff_base::TICKS_PER_SECOND as f64;
+        map::Rod {
+            item: best.and_then(|(.., item)| id(item)).unwrap_or_default(),
+            seeks: own.seeks.and_then(id).unwrap_or_default(),
+            hears: hears.into_iter().filter_map(id).collect(),
+            listens: own.until.map(|until| left(until).max(0.0)),
+        }
+    });
+    map::Underground { ore, said, heard: heard.collect(), rod }
 }
 
 /// Metres within which an old machine is noticed.
@@ -944,7 +1036,8 @@ fn team_here(client: &Client) -> Vec<ff_screens::Mate> {
         ff_screens::Mate {
             name: clean(name, LONGEST_NAME),
             me: player == client.player(),
-            guild: guild.map_or_else(String::new, |(_, g)| g.id().to_owned()),
+            guild: guild.and_then(|(_, c)| c.main).map_or_else(String::new, |g| g.id().to_owned()),
+            side_guild: guild.and_then(|(_, c)| c.side).map_or_else(String::new, |g| g.id().to_owned()),
             trades: folk.into_iter().flat_map(|f| &f.trades).map(|t| t.id().to_owned()).collect(),
             to: [(at[0] - me.feet[0]) / 1000.0, (at[1] - me.feet[2]) / 1000.0],
             seen: does.is_some(),
@@ -1207,6 +1300,14 @@ fn wall_store(client: &Client, entity: EntityId) -> Option<ff_screens::WallStore
     Some(store)
 }
 
+/// What the menus call a goal of the team.
+pub(crate) fn aim_name(content: &Content, at: Aim) -> Option<String> {
+    match at {
+        Aim::Unlock { unlock } => Some(content.unlock(unlock)?.id.clone()),
+        Aim::Delivery { stage } => Some(format!("{DELIVERY}{}", content.stage(stage)?.id)),
+    }
+}
+
 /// As the server has them.
 const HALL: &str = "market_hall";
 const HAND_REACH_MM: u64 = 6000;
@@ -1300,12 +1401,23 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     let brought =
         |d: &ff_client_core::Delivery| Some((content.item(d.item)?.id.clone(), d.all.saturating_sub(d.missing)));
     game.delivered = team.delivery.iter().filter_map(brought).collect();
+    let pct = content.balance.get(&format!("team_delivery_pct_{}", team.members));
+    game.asked_pct = pct.map(|n| (*n).clamp(1, 100) as u32);
+    game.asked = team.delivery.iter().filter_map(|d| Some((content.item(d.item)?.id.clone(), d.all))).collect();
+    let left = |goods: &Vec<(ItemId, u32)>| {
+        goods.iter().filter_map(|(i, n)| Some((content.item(*i)?.id.clone(), *n))).collect::<BTreeMap<_, _>>()
+    };
+    let begun = team.begun.iter().filter_map(|(u, goods)| Some((content.unlock(*u)?.id.clone(), left(goods))));
+    game.begun = begun.collect();
+    game.aim = team.aim.and_then(|at| aim_name(content, at)).unwrap_or_default();
     game.coins = team.coins;
     let folk = client.player().and_then(|p| team.folk.iter().find(|f| f.player == p));
     let trades = folk.into_iter().flat_map(|f| &f.trades);
     game.trades = trades.map(|t| t.id().to_owned()).collect();
     let known = folk.into_iter().flat_map(|f| &f.skills).filter_map(|n| content.skill(*n));
     game.skills = known.map(|s| s.id.clone()).collect();
+    let grown = folk.into_iter().flat_map(|f| &f.grown);
+    game.grown = grown.filter_map(|(n, far)| Some((content.skill(*n)?.id.clone(), *far))).collect();
     let rests = client.rests().iter();
     game.rests = rests.filter_map(|(n, us)| Some((content.skill(*n)?.id.clone(), us.div_ceil(1_000_000)))).collect();
     game.ranks = folk.map(|f| f.ranks.clone()).unwrap_or_default();
@@ -1315,6 +1427,19 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     let (mine, mates) = client.guilds();
     game.guild = mine.map_or_else(String::new, |g| g.id().to_owned());
     game.mates = mates.iter().map(|g| g.id().to_owned()).collect();
+    if let Some(calling) = client.calling() {
+        game.side_guild = calling.side.map_or_else(String::new, |g| g.id().to_owned());
+        game.had_side = calling.sided;
+        for worked in &calling.works {
+            let Some(rules) = content.guild(worked.guild) else { continue };
+            let all = (1..=ff_content::GUILD_RANKS).flat_map(|r| (1..=ff_content::WORKS_PER_RANK).map(move |p| (r, p)));
+            let made = all.filter(|(r, p)| worked.has(*r, *p));
+            game.works_made.extend(made.filter_map(|(r, p)| Some(rules.work(r, p)?.id.clone())));
+            game.works_used.extend(works(content, ff_content::Craft { guild: worked.guild, marks: worked.marks }));
+        }
+    }
+    game.alone = team.members <= 1;
+    game.hands_rest = u32::try_from(client.hands_rest().div_ceil(1_000_000)).unwrap_or(u32::MAX);
     let offer = |o: &ff_client_core::Offer| {
         let item = content.item(o.item)?.id.clone();
         Some(ff_screens::Offer { item, price: o.price, left: o.left })
@@ -1400,7 +1525,7 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
             asked.filter_map(|e| standing(client, e)).collect()
         }
         // Everything the team has stored within sight.
-        "stage" | "lesson" => {
+        "stage" | "lesson" | "goal" if question["ask"] != "goal" || !game.aim.is_empty() => {
             let (told, at) = stores(client, asked);
             game.stores_at = at;
             told
@@ -1491,27 +1616,59 @@ fn carrier(client: &Client, entity: EntityId) -> Option<Standing> {
     Some(Standing {
         entity: u64::from(entity.0),
         machine: kind.id.clone(),
-        work: String::new(),
-        setup: Setup::default(),
-        pattern: Vec::new(),
-        worked: None,
-        key_part_gone: false,
-        craft: String::new(),
-        at: None,
-        country: String::new(),
-        height_m: 0.0,
-        richness_pct: 100.0,
-        on: true,
-        state: "working".to_owned(),
-        about: String::new(),
-        done_pct: 0.0,
         holds: holds.collect(),
         horse: (kind.kind == TransportKind::Mount).then(|| {
             let ff_client_core::Traits { pace, hardy, load } = vehicle.traits;
             ff_screens::Horse { pace, hardy, load, young: vehicle.young }
         }),
-        noise: None,
+        ..Standing::default()
     })
+}
+
+/// The ids of the master works in use, from the first rank on.
+fn works(content: &ff_content::Content, craft: ff_content::Craft) -> Vec<String> {
+    let rules = content.guild(craft.guild).into_iter();
+    let used = |g| (1..=ff_content::GUILD_RANKS).filter_map(move |r| craft_work(g, craft, r));
+    rules.flat_map(used).collect()
+}
+
+fn craft_work(rules: &ff_content::GuildRules, craft: ff_content::Craft, rank: u8) -> Option<String> {
+    Some(rules.work(rank, craft.marks.pick(rank)?)?.id.clone())
+}
+
+/// The name of somebody of the team who is here.
+fn known_as(client: &Client, player: PlayerId) -> Option<String> {
+    let name = client.mates().iter().find(|m| m.player == player).map(|m| m.name.as_str());
+    name.map(|n| clean(n, LONGEST_NAME))
+}
+
+fn touch(t: &ff_content::Touch) -> ff_screens::Touch {
+    ff_screens::Touch {
+        speed_pct: t.speed_pct.into(),
+        power_pct: t.power_pct.into(),
+        force_pct: t.force_pct.into(),
+        fuel_pct: t.fuel_pct.into(),
+        waste_pct: t.waste_pct.into(),
+        room_pct: t.room_pct.into(),
+        noise_pct: t.noise_pct.into(),
+        pull_pct: t.pull_pct.into(),
+        free_every: t.free_every.into(),
+        extra_every: t.extra_every.into(),
+        ..ff_screens::Touch::default()
+    }
+}
+
+fn refine(content: &ff_content::Content, r: ff_client_core::Refined) -> ff_screens::Refine {
+    let stack =
+        |(item, amount): (ItemId, u32)| Some(ff_screens::Stack { item: content.item(item)?.id.clone(), amount });
+    let line = |(l, rules): (ff_client_core::RefinedLine, &ff_content::Refining)| ff_screens::RefineLine {
+        id: rules.id.clone(),
+        steps: l.steps,
+        useful: l.useful,
+        cost: l.cost.into_iter().filter_map(stack).collect(),
+        then: touch(&l.then),
+    };
+    ff_screens::Refine { most: r.most, lines: r.lines.into_iter().zip(&content.refining).map(line).collect() }
 }
 
 /// A machine or chest of the own team. `None` when it is gone, too far away or not ours.
@@ -1559,6 +1716,7 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
         None if kind.kind == MachineKind::Generator => ("waiting", lacks(kind, inside)),
         None => ("waiting", missing()),
     };
+    let craft = client.craft(entity);
     // One entry for each slot, as the bag has them, in the order the players put them in.
     let mut holds = vec![];
     let order = client.order(entity);
@@ -1582,12 +1740,16 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
             speed: f64::from(view.speed),
             tier: view.tier.into(),
             parts: view.parts.into_iter().flatten().map(name).collect(),
-            craft: String::new(),
+            touch: touch(&client.touch_of(entity)),
             aid_speed: view.aid.speed.into(),
             aid_force: view.aid.force.into(),
             muffle_pct: if view.muffled { content.muffled_speed_pct().into() } else { 100.0 },
         },
-        craft: view.guild.map_or_else(String::new, |g| g.id().to_owned()),
+        craft: craft.map_or_else(String::new, |(c, _)| c.guild.id().to_owned()),
+        craft_works: craft.map_or_else(Vec::new, |(c, _)| works(content, c)),
+        maker: craft.and_then(|(_, maker)| known_as(client, maker?)).unwrap_or_default(),
+        refine: client.refining(entity).map(|r| refine(content, r)),
+        may_drive: client.may_drive(entity),
         key_part_gone: view.part_missing,
         at: Some([f64::from(pos.x) / 1000.0, f64::from(pos.z) / 1000.0]),
         richness_pct: richness(client, kind, pos),
@@ -1871,8 +2033,11 @@ fn richness(client: &Client, machine: &Machine, pos: ff_base::Pos) -> f64 {
     let fits =
         client.land().deposits().filter(|(_, d)| machine.extracts.contains(&d.resource) && level(d.pos) == level(pos));
     let flat = ff_base::Pos { y: 0, ..pos };
-    let near = fits.min_by_key(|(id, d)| (ff_base::Pos { y: 0, ..d.pos }.distance2(flat), *id));
-    near.map_or(100.0, |(_, d)| d.purity_pct.into())
+    let lodes = client.known_ground().into_iter().flat_map(|g| &g.lodes);
+    let lodes = lodes.filter(|d| machine.extracts.contains(&d.resource)).map(|d| (d.pos, d.purity_pct));
+    let all = fits.map(|(_, d)| (d.pos, d.purity_pct)).chain(lodes);
+    let near = all.min_by_key(|(at, _)| ff_base::Pos { y: 0, ..*at }.distance2(flat));
+    near.map_or(100.0, |(_, purity)| purity.into())
 }
 
 /// What an engine that stands waits for: a fuel, or else what it uses besides.
@@ -1927,6 +2092,38 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
         "choose_guild" => {
             let guild = ff_client_core::Guild::ALL.into_iter().find(|g| g.id() == text("guild")).ok_or("invalid")?;
             PlayerCommand::ChooseGuild { guild }
+        }
+        // Without one: lets the second guild go.
+        "side_guild" => {
+            let guild = match text("guild") {
+                "" => None,
+                id => Some(ff_client_core::Guild::ALL.into_iter().find(|g| g.id() == id).ok_or("invalid")?),
+            };
+            PlayerCommand::Guild { act: GuildAct::Side { guild } }
+        }
+        "master_work" => {
+            let found = content.guilds.iter().find_map(|g| {
+                let at = g.works.iter().position(|w| w.id == text("work"))? as u8;
+                Some((g.guild, at / ff_content::WORKS_PER_RANK + 1, at % ff_content::WORKS_PER_RANK + 1))
+            });
+            let (guild, rank, pick) = found.ok_or("invalid")?;
+            PlayerCommand::Guild { act: GuildAct::Work { guild, rank, pick } }
+        }
+        // "" for anything.
+        "seek" => PlayerCommand::Ground { act: GroundAct::Seek { ore: item().ok() } },
+        "listen" => PlayerCommand::Ground { act: GroundAct::Listen {} },
+        "lend_hand" => PlayerCommand::Guild { act: GuildAct::LendHand { machine: entity()? } },
+        // One step more or less in one line; the others stay as they are.
+        "refine" => {
+            let machine = entity()?;
+            let at = content.refining.iter().position(|r| r.id == text("line")).ok_or("invalid")?;
+            let had = client.lines(machine);
+            let steps = match wish["less"] == true {
+                true => had.steps(at).checked_sub(1),
+                false => had.steps(at).checked_add(1),
+            };
+            let lines = steps.and_then(|n| had.with(at, n)).ok_or("not_possible_here")?;
+            PlayerCommand::Refine { machine, lines }
         }
         "ask_village" => {
             let item = if text("item").is_empty() { None } else { Some(item()?) };
@@ -2177,14 +2374,24 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
         // All that is carried and still missing.
         "deliver" => {
             let item = item()?;
-            let missing = client.progress().delivery.iter().find(|d| d.item == item).ok_or("invalid")?.missing;
-            let amount = missing.min(carries(item));
-            if amount == 0 {
+            let goods = &client.progress().delivery;
+            let amount = goods.iter().find(|d| d.item == item).ok_or("invalid")?.missing.min(carries(item));
+            // When it asks for less than was brought, the server only waits for a word.
+            if amount == 0 && goods.iter().any(|d| d.missing > 0) {
                 return Err("not_enough_items");
             }
             PlayerCommand::GiveForStage { item, amount }
         }
-        // Item by item: with the last one it is reached.
+        "aim" => {
+            let at = match (text("at"), text("at").strip_prefix(DELIVERY)) {
+                ("", _) => None,
+                (_, Some(stage)) => Some(Aim::Delivery { stage: content.find_stage(stage).ok_or("invalid")? }),
+                (unlock, None) => Some(Aim::Unlock { unlock: content.find_unlock(unlock).ok_or("invalid")? }),
+            };
+            PlayerCommand::Aim { at }
+        }
+        // All that is carried and still missing, item by item: with the last one it is reached. The others of the team
+        // may bring the rest.
         "buy_unlock" => {
             let id = content.find_unlock(text("unlock")).ok_or("invalid")?;
             let unlock = content.unlock(id).ok_or("invalid")?;
@@ -2194,11 +2401,16 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             }
             let begun = client.progress().begun.iter().find(|(u, _)| *u == id);
             let missing = begun.map_or(&unlock.cost, |(_, left)| left);
-            if missing.iter().any(|(item, amount)| carries(*item) < *amount) {
-                return Err("not_enough_items");
+            let part = |&(item, amount): &(ItemId, u32)| {
+                let amount = amount.min(carries(item));
+                (amount > 0).then_some(PlayerCommand::GiveForUnlock { unlock: id, item, amount })
+            };
+            let mut all: Vec<_> = missing.iter().filter_map(part).collect();
+            if let (true, Some((item, _))) = (missing.is_empty(), unlock.cost.first()) {
+                // It has become cheaper than what was brought: the server only waits for a word.
+                all.push(PlayerCommand::GiveForUnlock { unlock: id, item: *item, amount: 0 });
             }
-            let give = |&(item, amount): &(ItemId, u32)| PlayerCommand::GiveForUnlock { unlock: id, item, amount };
-            return Ok(missing.iter().filter(|(_, amount)| *amount > 0).map(give).collect());
+            return if all.is_empty() { Err("not_enough_items") } else { Ok(all) };
         }
         _ => return Err("not_possible_here"),
     };

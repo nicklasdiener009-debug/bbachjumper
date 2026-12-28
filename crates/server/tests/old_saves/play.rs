@@ -8,7 +8,7 @@
 //! it the numbers of the raids are changed, so that new teams may raid at once.
 
 mod war;
-pub use war::{hidden, spiders};
+pub use war::{goals, hidden, spiders, web};
 
 use ff_api::*;
 use ff_base::{Pos, STEPS_PER_SECOND, STEPS_PER_TICK};
@@ -367,6 +367,7 @@ pub struct Things {
     pub slowed: EntityId,
     pub touched: EntityId,
     pub geared: EntityId,
+    pub helped: EntityId,
     pub without_part: EntityId,
     pub full: EntityId,
     pub cistern: EntityId,
@@ -543,6 +544,24 @@ fn coke(s: &mut Script, who: PlayerId, at: Near) -> (EntityId, EntityId) {
     (kiln, cistern)
 }
 
+/// A first and a second guild, a master work of each and a machine that is refined.
+fn callings(s: &mut Script, who: PlayerId, at: Near, kiln: EntityId) {
+    let (first, second) = (Guild::Smiths {}, Guild::Weavers {});
+    s.visit(who, at, -160, -60);
+    s.act(who, PlayerCommand::ChooseGuild { guild: first });
+    s.act(who, PlayerCommand::Guild { act: GuildAct::Side { guild: Some(second) } });
+    for (guild, pick) in [(first, 2), (second, 1)] {
+        let price = s.content.guild(guild).unwrap().work(1, pick).unwrap().price.clone();
+        s.get_all(who, &price);
+        s.act(who, PlayerCommand::Guild { act: GuildAct::Work { guild, rank: 1, pick } });
+    }
+    let kind = s.content.find_machine("kiln").unwrap();
+    let (plain, lines) = (Lines::default(), Lines::default().with(0, 1).unwrap());
+    let price = s.content.refine_cost(kind, 1, plain, lines, 100);
+    s.get_all(who, &price);
+    s.act(who, PlayerCommand::Refine { machine: kiln, lines });
+}
+
 impl Script {
     /// Pays for the second tier.
     fn improve(&mut self, who: PlayerId, entity: EntityId, id: &str) {
@@ -710,6 +729,7 @@ pub fn play(content: impl Fn() -> Content) -> (Script, Things) {
         s.run(60);
     }
 
+    callings(&mut s, ada, &red, geared);
     s.until(400, "body put away", |s| s.game.world.players().get(cleo).unwrap().put_away);
     s.until(60, "broken pin", |s| s.state(broken.crucible) == "PinBroken");
 
@@ -757,6 +777,11 @@ pub fn play(content: impl Fn() -> Content) -> (Script, Things) {
     s.until(30, "nail made by hand", |s| s.game.world.players().crafting(ada).count() == 0);
     slowed.feed(&mut s, ada);
     touched.feed(&mut s, emil);
+    // Tuned by him the crucible takes on his craft, and he lends it a hand.
+    let helped = touched.crucible;
+    s.act(emil, PlayerCommand::ChooseGuild { guild: Guild::Smiths {} });
+    s.act(emil, PlayerCommand::SetSpeed { entity: helped, speed: 90 });
+    s.act(emil, PlayerCommand::Guild { act: GuildAct::LendHand { machine: helped } });
     s.act(emil, PlayerCommand::Mount { entity: rope });
     s.act(dora, PlayerCommand::Mount { entity: horse });
     s.run(120);
@@ -783,6 +808,7 @@ pub fn play(content: impl Fn() -> Content) -> (Script, Things) {
         slowed: slowed.crucible,
         touched: touched.mill,
         geared,
+        helped,
         without_part: hearth,
         full: bench,
         cistern,
@@ -896,6 +922,51 @@ pub fn guests(content: Content) -> Script {
     let help = s.game.world.village_view(TeamId(1));
     assert!(help.goods.iter().any(|g| g.begun) && !help.rest.is_empty(), "goods made for a small team");
     s.run(3);
+    s
+}
+
+/// A prospector who has found a lode, has heard of a vein from two places and listens again. The other team knows no
+/// more than its home.
+pub fn ground(content: Content) -> Script {
+    // The first master work of the guild teaches to hear what lies deep, so that the team need not get far for it.
+    let mut c = content.clone();
+    let guild = Guild::Prospectors {};
+    let work = &mut c.guilds.iter_mut().find(|g| g.guild == guild).unwrap().works[0];
+    work.gift.ability = Some(Ability::DeepEar);
+    let price = work.price.clone();
+    let mut s = Script::new(c);
+    s.server(ServerCommand::Started { epoch: 1 });
+    let (ada, _) = (s.join("Ada", 0), s.join("Bea", 1));
+    s.run(STEPS_PER_SECOND);
+    s.act(ada, PlayerCommand::ChooseGuild { guild });
+    s.get_all(ada, &price);
+    s.act(ada, PlayerCommand::Guild { act: GuildAct::Work { guild, rank: 1, pick: 1 } });
+    s.get(ada, s.item("star_rod"), 1);
+    // something of the most common goods, as in every kept world
+    s.get(ada, s.item("plank"), 5);
+    let act = |act: GroundAct| PlayerCommand::Ground { act };
+    let here = s.pos(ada);
+    let lodes = (0..).map_while(|n| s.game.world.lode(n)).map(|d| (d.pos, d.resource));
+    let (lode, resource) = lodes.min_by_key(|(p, _)| p.distance2(here)).unwrap();
+    let ore = s.content.resource(resource).unwrap().item;
+    s.act(ada, act(GroundAct::Seek { ore: Some(ore) }));
+    s.walk(ada, lode.x + 5 * M, lode.z);
+    s.act(ada, act(GroundAct::Listen {}));
+    s.run(4 * STEPS_PER_SECOND);
+    s.act(ada, act(GroundAct::Seek { ore: None }));
+    for x in [40, 80] {
+        s.walk(ada, lode.x + x * M, lode.z);
+        s.act(ada, act(GroundAct::Listen {}));
+        s.run(4 * STEPS_PER_SECOND);
+    }
+    s.act(ada, act(GroundAct::Seek { ore: Some(s.item("iron_ore")) }));
+    s.go_on_with(content);
+    s.act(ada, act(GroundAct::Listen {}));
+    s.run(STEPS_PER_TICK);
+    let w = &s.game.world;
+    let known = w.team_ground(TeamId(0)).unwrap();
+    assert!(known.lodes.len() == 1 && known.heard.len() > 1 && known.veins.len() > 1);
+    assert!(w.listens(ada).is_some() && w.seeks(ada).is_some());
     s
 }
 

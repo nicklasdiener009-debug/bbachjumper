@@ -409,21 +409,7 @@ fn what_one_sells_at_the_market_is_the_teams_money() {
 #[test]
 fn each_of_two_players_has_a_guild_and_both_see_it() {
     let mut g = Game::new("menus-guild");
-    // Delivers until the team is in its second stage.
-    for _ in 0..200 {
-        let team = g.stage.players[0].client.progress().clone();
-        if g.ask(0, json!({"ask": "guild"}))["open"] == true {
-            break;
-        }
-        let content = g.stage.players[0].client.content().clone();
-        let Some(next) = team.delivery.iter().find(|d| d.missing > 0) else { break };
-        let id = content.item(next.item).unwrap().id.clone();
-        if g.stage.players[0].has(&id) == 0 {
-            g.stage.conjure(0, &[&id]);
-        }
-        assert_eq!(g.send(0, json!({"do": "deliver", "item": id})), json!({"ok": true}));
-        g.run(20);
-    }
+    g.reach_the_guild_stage();
     g.open(0, Screen::Guild);
     g.click(0, "Join");
     g.run(60);
@@ -443,7 +429,33 @@ fn each_of_two_players_has_a_guild_and_both_see_it() {
     let command = g.stage.players[1].placing("hearth", start.x - 7000, start.z);
     let hearth = g.stage.build(1, command);
     g.run(60);
-    assert_eq!(g.ask(0, json!({"ask": "machine", "entity": hearth.0}))["craft"], "smiths");
+    let see = |g: &mut Game, who| g.ask(who, json!({"ask": "machine", "entity": hearth.0}));
+    assert_eq!(see(&mut g, 0)["craft"], "smiths");
+
+    // The smith makes a master work, and it goes on in every furnace of theirs.
+    g.stage.conjure(1, &["plank", "iron_strap", "woven_belting"]);
+    g.open(1, Screen::Guild);
+    g.click(1, "Long Bellows");
+    g.click(1, "Make");
+    g.until("the master work", |g| see(g, 0)["craft_works"][0]["id"] == "long_bellows");
+    let page = g.ask(1, json!({"ask": "guild"}));
+    assert_eq!(page["guilds"][0]["rank"], 1, "{}", page["guilds"][0]);
+
+    // Anybody of the team refines it, and only a smith can lend it a hand.
+    g.stage.conjure(0, &["gear_shaft", "iron_axle"]);
+    g.open(0, Screen::Machine(u64::from(hearth.0)));
+    for words in ["By itself", "Refine", "Haste"] {
+        g.click(0, words);
+        g.run(2);
+    }
+    let steps = |g: &mut Game| see(g, 1)["refine"]["lines"][0]["steps"].clone();
+    assert_eq!(steps(&mut g), 0);
+    assert_eq!(g.send(0, json!({"do": "refine", "entity": hearth.0, "line": "haste"})), json!({"ok": true}));
+    g.until("the step", |g| steps(g) == 1);
+    assert_eq!((&see(&mut g, 0)["may_drive"], &see(&mut g, 1)["may_drive"]), (&json!(false), &json!(true)));
+    assert_eq!(g.send(1, json!({"do": "lend_hand", "entity": hearth.0})), json!({"ok": true}));
+    g.until("the hand", |g| see(g, 0)["aid_speed"].as_f64().is_some_and(|n| n > 0.0));
+    assert!(see(&mut g, 1)["hands_rest"].as_f64().is_some_and(|n| n > 0.0), "the hands rest after that");
 }
 
 #[test]
@@ -1155,7 +1167,48 @@ fn both_see_the_guild_clocks_and_one_far_off_takes_nothing() {
     assert!(g.sees(0, nearest["name"].as_str().unwrap()));
 }
 
+/// Only a prospector hears the rod. What it says and what is found with it is on the map of both.
+#[test]
+fn what_the_rod_tells_one_is_on_the_map_of_both() {
+    let mut g = Game::new("menus-ground");
+    let ground = |g: &mut Game, who| g.ask(who, json!({"ask": "ground"}));
+    assert_eq!(ground(&mut g, 0)["rod"], Value::Null);
+    g.reach_the_guild_stage();
+    assert_eq!(g.send(0, json!({"do": "choose_guild", "guild": "prospectors"})), json!({"ok": true}));
+    g.until("the rod on the map", |g| ground(g, 0)["rod"].is_object());
+    assert_eq!(ground(&mut g, 1)["rod"], Value::Null, "the other is no prospector");
+    g.stage.conjure(0, &["hazel_rod"]);
+    g.run(30);
+    g.open(0, Screen::Map);
+    g.run(30);
+    g.click(0, "Listen");
+    g.until("the rod in the hands", |g| ground(g, 0)["rod"]["listens"].is_number());
+    g.until("an answer for both", |g| [0, 1].iter().all(|who| ground(g, *who)["heard"][0].is_object()));
+    let [mine, theirs] = [0, 1].map(|who| ground(&mut g, who));
+    assert_eq!(mine["heard"], theirs["heard"]);
+    assert!(mine["heard"][0]["far"].as_f64().is_some_and(|m| m > 0.0), "{mine}");
+    assert!(g.stage.players[1].notes.iter().any(|n| matches!(n, Note::Event(ff_api::Event::Listened { .. }))));
+}
+
 impl Game {
+    /// Delivers until the team is far enough for guilds.
+    fn reach_the_guild_stage(&mut self) {
+        for _ in 0..200 {
+            let team = self.stage.players[0].client.progress().clone();
+            if self.ask(0, json!({"ask": "guild"}))["open"] == true {
+                return;
+            }
+            let content = self.stage.players[0].client.content().clone();
+            let Some(next) = team.delivery.iter().find(|d| d.missing > 0) else { return };
+            let id = content.item(next.item).unwrap().id.clone();
+            if self.stage.players[0].has(&id) == 0 {
+                self.stage.conjure(0, &[&id]);
+            }
+            assert_eq!(self.send(0, json!({"do": "deliver", "item": id})), json!({"ok": true}));
+            self.run(20);
+        }
+    }
+
     fn lesson(&mut self, who: usize) -> Value {
         let (d, p) = (&mut self.desks[who], &mut self.stage.players[who]);
         d.known.door(&mut p.client).ask(&json!({"ask": "lesson"}))
@@ -1712,30 +1765,42 @@ fn a_splitter_one_sets_into_a_belt_shows_for_the_other() {
 #[test]
 fn each_of_two_players_learns_skills_by_what_they_do() {
     let mut content = easy_content();
-    content.balance.insert("skill_rank_1".into(), 1);
+    let easy = [("skill_rank_1", 1), ("skill_grade_1", 1), ("skill_grade_2", 100_000), ("skill_grade_3", 100_000)];
+    easy.into_iter().for_each(|(name, n)| _ = content.balance.insert(name.into(), n));
     let mut g = Game::on(Stage::with("menus-skills", FAST, content));
-    let branch = |g: &mut Game, who, n: usize| g.ask(who, json!({"ask": "skills"}))["branches"][n].clone();
-    assert_eq!(branch(&mut g, 0, 2)["rank"], 0);
+    let building = |g: &mut Game, who| g.ask(who, json!({"ask": "skills"}))["branches"][2].clone();
+    let skill = |g: &mut Game, who, id: &str| {
+        let seen = g.ask(who, json!({"ask": "skills"}));
+        seen["skills"].as_array().unwrap().iter().find(|s| s["id"] == id).unwrap().clone()
+    };
+    assert_eq!((&building(&mut g, 0)["id"], &building(&mut g, 0)["rank"]), (&json!("building"), &json!(0)));
+    assert_eq!(skill(&mut g, 0, "long_arm")["why"], "rank");
     g.stage.conjure(0, &["plank"]);
-    g.until("the first rank", |g| branch(g, 0, 2)["rank"] == 1);
+    g.until("the first rank", |g| building(g, 0)["rank"] == 1);
     let heard = |g: &mut Game, who: usize, what: &str| {
         g.draw(who, vec![]);
         g.desks[who].told.iter().rfind(|n| n["what"] == what).cloned()
     };
     assert!(heard(&mut g, 0, "ranked_building").is_some());
     assert!(heard(&mut g, 1, "ranked_building").is_none(), "the other has done nothing");
+    assert_eq!(skill(&mut g, 0, "long_arm")["why"], "");
     g.open(0, Screen::Skills);
-    g.click(0, "Building");
-    g.draw(0, vec![]);
     g.click(0, "Long Arm");
-    g.until("the skill", |g| branch(g, 0, 2)["skills"][0]["mine"] == true);
-    assert_eq!(branch(&mut g, 1, 2)["skills"][0]["mine"], false);
-    // The page asks anew when it is opened.
+    g.draw(0, vec![]);
+    g.click(0, "Learn");
+    g.until("the skill", |g| skill(g, 0, "long_arm")["mine"] == true);
+    let (mine, theirs) = (skill(&mut g, 0, "long_arm"), skill(&mut g, 1, "long_arm"));
+    assert_eq!((&mine["grade"], &theirs["mine"], &theirs["why"]), (&json!(0), &json!(false), &json!("rank")));
+    // It gets better while they build on, and they alone hear of it.
+    g.stage.conjure(0, &["plank"]);
+    g.until("the first grade", |g| skill(g, 0, "long_arm")["grade"] == 1);
+    assert_eq!(heard(&mut g, 0, "skill_grew").unwrap()["skill"], "long_arm");
+    assert!(heard(&mut g, 1, "skill_grew").is_none());
+    // The page asks anew when it is opened, and still shows the skill it showed.
     g.open(0, Screen::Skills);
-    g.click(0, "Building");
-    g.draw(0, vec![]);
-    g.click(0, "Long Arm");
-    g.until("given back", |g| branch(g, 0, 2)["skills"][0]["mine"] == false);
+    g.click(0, "Give back");
+    g.until("given back", |g| skill(g, 0, "long_arm")["mine"] == false);
+    assert_eq!(skill(&mut g, 0, "long_arm")["grade"], 1, "what has grown stays");
 }
 
 /// One learns to share a meal, and the other is fed by it; a cry on the skill key is told to both and rests.
@@ -1744,7 +1809,7 @@ fn a_skill_of_one_of_two_players_reaches_the_other() {
     let mut content = easy_content();
     (1..=5).for_each(|n| _ = content.balance.insert(format!("skill_rank_{n}"), 1));
     for s in content.skills.iter_mut().filter(|s| ["shared_table", "war_cry"].contains(&&*s.id)) {
-        (s.needs, s.branch, s.stage) = (None, 1, 1);
+        (s.needs, s.branch, s.stage) = (vec![], 1, 1);
     }
     let mut g = Game::on(Stage::with("menus-shared", FAST, content));
     g.stage.conjure(0, &["barley_bread", "barley_pottage"]);
@@ -1776,7 +1841,7 @@ fn a_skill_of_one_of_two_players_reaches_the_other() {
             g.desks[who].told.iter().any(|n| n["what"] == "skill" && n["skill"] == "war_cry")
         });
     }
-    let rests = g.ask(0, json!({"ask": "skills"}))["branches"][0]["skills"].clone();
+    let rests = g.ask(0, json!({"ask": "skills"}))["skills"].clone();
     let cry = rests.as_array().unwrap().iter().find(|s| s["id"] == "war_cry").unwrap();
     assert!(cry["rests"].as_u64().unwrap() > 60 && cry["key"] == true);
 }

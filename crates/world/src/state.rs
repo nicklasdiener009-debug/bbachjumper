@@ -89,6 +89,15 @@ const TENDING: u32 = 33;
 const NURSING: u32 = 58;
 /// The guild of each player and the carts of carters. Only there when there are some.
 const GUILDS: u32 = 16;
+/// The second guild and the master works of each player, and whose hands help which machine. Only there when there is
+/// more to say than the section before.
+const CALLINGS: u32 = 77;
+/// The lodes of the world, and what each team knows of the ground. Only there once somebody has played.
+const GROUND: u32 = 78;
+/// How far the skills of players have grown. Only there once somebody has worn one.
+const GROWN: u32 = 79;
+/// What teams work towards. Only there while one has a goal.
+const AIMS: u32 = 80;
 /// What players have chosen to fight with and wear. Only there when somebody has chosen.
 const GEAR: u32 = 15;
 /// Arrows in the air. Only there when there are some.
@@ -154,7 +163,7 @@ const NEEDS: u32 = 76;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 66] = [
+const LAYOUTS: [(u32, u16); 70] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -221,6 +230,10 @@ const LAYOUTS: [(u32, u16); 66] = [
     (FLOCKS, 1),
     (HOUR, 1),
     (NEEDS, 1),
+    (CALLINGS, 1),
+    (GROUND, 1),
+    (GROWN, 1),
+    (AIMS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -333,6 +346,10 @@ impl World {
             !self.flocks.is_empty(),
             self.hour != Default::default(),
             !self.needs.is_empty(),
+            self.guilds.has_more(),
+            self.grounds != Default::default(),
+            !self.grown.is_empty(),
+            !self.aims.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -400,6 +417,10 @@ impl World {
             TENDING => self.tending.put(out),
             NURSING => self.nursing.put(out),
             GUILDS => self.guilds.write(out),
+            CALLINGS => self.guilds.write_more(out),
+            GROUND => self.grounds.put(out),
+            GROWN => self.grown.put(out),
+            AIMS => self.aims.put(out),
             MARKS => self.marks.put(out),
             CARRIED => self.carried.put(out),
             WANTS => self.expedition.as_ref().expect("round section").wants.put(out),
@@ -461,6 +482,10 @@ impl World {
         let folk = parts.remove(&(FOLK, 0));
         let learners = parts.remove(&(SKILLS, 0));
         let guilds = parts.remove(&(GUILDS, 0));
+        let callings = parts.remove(&(CALLINGS, 0));
+        let ground = parts.remove(&(GROUND, 0));
+        let grown = parts.remove(&(GROWN, 0));
+        let aims = parts.remove(&(AIMS, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
         let arrows = parts.remove(&(ARROWS, 0));
@@ -661,6 +686,17 @@ impl World {
             world.needs = read("needs", bytes, None, Wire::get)?;
             world.forget_stray_needs();
         }
+        if let Some(bytes) = aims {
+            world.aims = read("aims", bytes, names, Wire::get)?;
+            // Content may have changed since then.
+            world.settle_aims();
+        }
+        if let Some(bytes) = grown {
+            world.grown = read("grown", bytes, None, Wire::get)?;
+            if !world.grown_fits() {
+                return Err("grown: not possible".into());
+            }
+        }
         if let Some(bytes) = learners {
             world.learners = read("skills", bytes, None, Wire::get)?;
             if !world.learners_fit() {
@@ -793,9 +829,15 @@ impl World {
         }
         if let Some(bytes) = guilds {
             world.guilds = read("guilds", bytes, None, crate::guilds::Guilds::read)?;
-            if world.guilds.is_empty() || !world.guilds_fit() {
-                return Err("guilds: they don't fit to the rest".into());
+            if world.guilds.is_empty() {
+                return Err("guilds: there are none".into());
             }
+        }
+        if let Some(bytes) = callings {
+            read("callings", bytes, None, |r| world.guilds.read_more(r))?;
+        }
+        if !world.guilds_fit() {
+            return Err("guilds: they don't fit to the rest".into());
         }
         if !world.sites.read(&world.building) {
             return Err("building: two teams on one site".into());
@@ -809,6 +851,17 @@ impl World {
         if let Some(bytes) = signs {
             world.signs = read("signs", bytes, names, Wire::get)?;
             world.forget_unknown_signs();
+        }
+        match ground {
+            Some(bytes) => {
+                world.grounds = read("ground", bytes, names, Wire::get)?;
+                if !world.ground_fits() {
+                    return Err("ground: not possible".into());
+                }
+            }
+            // From before there was anything to find.
+            None if world.expedition.is_none() => world.know_all_ground(),
+            None => {}
         }
         world.fits_together()?;
         // Gear chosen before it took goods is left off. On an expedition it may be worn from the pocket, and is looked at

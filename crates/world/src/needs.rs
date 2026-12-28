@@ -84,6 +84,7 @@ impl World {
         let (full_food, full_water) = (self.full_food() as u32, self.full_water() as u32);
         for id in here {
             let spends = if self.works_hard(id) { busy } else { 100 };
+            let spends = (u64::from(spends) * self.pct_of(id, "needs_spend_pct") / 100).max(1) as u32;
             let before = self.needs(id);
             let n = self.needs.entry(id).or_default();
             n.food = n.food.saturating_add(spends).min(full_food);
@@ -110,7 +111,7 @@ impl World {
     }
 
     /// Fills food and water by so much of the 100.
-    fn fill(&mut self, player: PlayerId, food: u32, water: u32) {
+    pub(crate) fn fill(&mut self, player: PlayerId, food: u32, water: u32) {
         let (full_food, full_water) = (self.full_food(), self.full_water());
         if let Some(n) = self.needs.get_mut(&player) {
             let less = |spent: u32, full: u64, pct: u32| spent.saturating_sub((full * u64::from(pct) / 100) as u32);
