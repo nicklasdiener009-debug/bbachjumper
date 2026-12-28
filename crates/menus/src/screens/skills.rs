@@ -38,11 +38,9 @@ impl Skills {
         let side = cut_right(&mut room, m::COLUMN);
         room.max.x -= 42.0;
         let p = ui.painter().clone();
-        let about =
-            m::wrapped(&p, room.min, room.width(), &kit.say("skills.about"), SMALL, m::DIM, Weight::Regular, false);
         let gaps = [("n", &*num(&self.about["have"]).to_string()), ("of", &*num(&self.about["most"]).to_string())];
         let have = kit.words.with("skills.have", &gaps);
-        let at = pos2(room.left(), about.bottom() + 8.0);
+        let at = room.min;
         let have = m::words(&p, at, Align::Min, &have, m::ITEM, m::BONE, Weight::Title, false);
         room.min.y = have.bottom() + 16.0;
         let branches = list(&self.about["branches"]);

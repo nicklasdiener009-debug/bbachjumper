@@ -13,7 +13,7 @@ const PARTS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/parts.rs"));
 /// How wide the sheet is on which the pieces lie beside each other.
 const SHEET: usize = 1024;
 /// So many things are kept, the last ones seen.
-const KEPT: usize = 4;
+const KEPT: usize = 6;
 /// Which part of the whole time one piece flies.
 const FLIES: f32 = 0.3;
 
@@ -46,6 +46,15 @@ impl Pieces {
     /// Draws the thing as far as it is made, `share` from 0 to 1, in the same place as its picture would have; what is
     /// missing is lines, as clear as `lines`. False: there are no pieces of it, or they are not ready yet.
     pub fn paint(&self, p: &Painter, key: &str, on: Rect, share: f32, lines: f32) -> bool {
+        self.draw(p, key, on, share, lines, false)
+    }
+
+    /// The same for something that isn't being made just now: every piece is there or missing, none is on its way.
+    pub fn still(&self, p: &Painter, key: &str, on: Rect, share: f32, lines: f32) -> bool {
+        self.draw(p, key, on, share, lines, true)
+    }
+
+    fn draw(&self, p: &Painter, key: &str, on: Rect, share: f32, lines: f32, still: bool) -> bool {
         let Ok(n) = PARTS.binary_search_by_key(&key, |(k, _)| k) else { return false };
         let (key, parts) = PARTS[n];
         let Ok(n) = LARGE.binary_search_by_key(&key, |(k, _)| k) else { return false };
@@ -76,7 +85,7 @@ impl Pieces {
             }
         }
         if let Some((cut, sheets)) = &one.made {
-            cut.paint(p, sheets, on, share, lines);
+            cut.paint(p, sheets, on, share, lines, still);
         }
         let drawn = one.made.is_some();
         kept.push(one);
@@ -88,7 +97,7 @@ impl Pieces {
 }
 
 impl Cut {
-    fn paint(&self, p: &Painter, sheets: &[TextureHandle; 2], on: Rect, share: f32, lines: f32) {
+    fn paint(&self, p: &Painter, sheets: &[TextureHandle; 2], on: Rect, share: f32, lines: f32, still: bool) {
         let side = sheets[1].resolution()[0] as f32;
         let to = |at: Pos2| {
             let from = vec2(at.x - self.middle[0], at.y - self.middle[1]) * self.scale / side;
@@ -107,7 +116,10 @@ impl Cut {
         let mut mesh = Mesh::with_texture(sheets[0].id());
         for (n, piece) in self.pieces.iter().enumerate() {
             let begins = n as f32 / count.max(1.0) * (1.0 - FLIES);
-            let part = ((share - begins) / FLIES).clamp(0.0, 1.0);
+            let mut part = ((share - begins) / FLIES).clamp(0.0, 1.0);
+            if still {
+                part = part.round();
+            }
             if part <= 0.0 {
                 continue;
             }

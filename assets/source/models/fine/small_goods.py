@@ -601,7 +601,237 @@ def cold_set_steel():
             lathe(tint("dfe9ef"), [(0, 0), (.012, .055), (0, .06)], (s * .205, -.06 + .055 * k, .035), sides=6)
 
 
+def sickle_blade(x):
+    """A thin crescent, its bright edge on the inside."""
+    def arc(r, cx, cy, a, b, n=22):
+        return [(cx + r * math.cos(a + (b - a) * i / n), cy + r * math.sin(a + (b - a) * i / n)) for i in range(n + 1)]
+    outer, inner = arc(.150, .10, .125, -2.0, 2.25), arc(.128, .092, .128, 2.35, -1.95)
+    edge = arc(.124, .092, .128, 2.35, -1.95)
+    plate("iron_forged", outer + inner, .008, (x, 0, .032), edge=.0025)
+    plate("steel", inner[::-1] + edge, .004, (x, 0, .032), edge=.001)
+    tube("iron_forged", (x - .022, 0, .030), (x + .034, 0, .030), .023, .012, 18, .002)
+
+
+def sheet_with_ends(wide, deep, open_):
+    """A sheet of old paper that has been rolled: both ends still curl."""
+    paper = tint("d9c59a")
+    half = wide / 2
+    line = [(-half + wide * i / 20, 0, .012 + .010 * math.sin(i / 20 * pi) * open_) for i in range(21)]
+    for s in (-1, 1):
+        curl = [(s * (half + .026 * math.sin(a)), 0, .012 + .026 * (1 - math.cos(a))) for a in (pi * i / 8 for i in range(1, 15))]
+        line = line + curl if s > 0 else curl[::-1] + line
+    sweep(paper, line, rect(deep, .0035), edge=0)
+
+
+def ink(points, colour, wide=.004):
+    sweep(tint(colour), points, rect(wide, .0016), edge=0)
+
+
+def survey_map():
+    sheet_with_ends(.36, .28, 1)
+    up = .0265
+
+    def at(x, y):
+        return (x, y, .0142 + .010 * math.sin((x / .36 + .5) * pi))
+    ink([at(-.17 + .34 * i / 24, -.03 + .045 * math.sin(i * .42) + .02 * math.sin(i * .9)) for i in range(25)], "3c6a86", .010)
+    for r, x, y in ((.052, .085, .075), (.034, .085, .075), (.017, .085, .075), (.045, -.10, -.075), (.024, -.10, -.075)):
+        sweep(tint("7a5a34"), [at(x + r * 1.25 * math.cos(a), y + r * math.sin(a)) for a in (2 * pi * i / 24 for i in range(24))], rect(.0032, .0016), closed=True, edge=0)
+    for i in range(6):
+        x, y = -.13 + .032 * i, .085 - .022 * i
+        ink([at(x, y), at(x + .017, y - .011)], "a03020", .006)
+    for s in (-1, 1):
+        ink([at(.062 - .016, -.062 - .016 * s), at(.062 + .016, -.062 + .016 * s)], "a03020", .008)
+    lathe("bronze", [(0, 0), (.040, 0), (.042, .012), (.036, .016), (.034, .012), (0, .012)], (.135, -.115, up), sides=36)
+    lathe(tint("efe6cc"), [(0, .0125), (.033, .0125), (0, .0135)], (.135, -.115, up), sides=30)
+    plate("iron_forged", [(-.004, -.026), (.004, -.026), (.007, 0), (0, .028), (-.007, 0)], .002, (.135, -.115, up + .016), turned(0, 0, .5), edge=.0005)
+
+
+def old_drawing():
+    sheet_with_ends(.32, .26, 1)
+
+    def at(x, y):
+        return (x, y, .0142 + .010 * math.sin((x / .32 + .5) * pi))
+
+    def ring(x, y, r, wide=.0034, teeth=0):
+        n = teeth * 4 if teeth else 30
+        far = [r * (1 + (.09 if teeth and i % 4 in (1, 2) else 0)) for i in range(n)]
+        sweep(tint("5a3a22"), [at(x + q * math.cos(2 * pi * i / n), y + q * math.sin(2 * pi * i / n)) for i, q in enumerate(far)], rect(wide, .0016), closed=True, edge=0)
+    ring(-.045, .012, .066, teeth=16)
+    ring(-.045, .012, .018)
+    for i in range(6):
+        a = i * pi / 3
+        ink([at(-.045 + r * math.cos(a), .012 + r * math.sin(a)) for r in (.019, .058)], "5a3a22", .003)
+    ring(.063, -.030, .040, teeth=10)
+    ring(.063, -.030, .011)
+    for i, long in enumerate((.075, .055, .065)):
+        ink([at(.045, .085 - .015 * i), at(.045 + long, .085 - .015 * i)], "8a6a44", .003)
+    ink([at(-.12, -.095), at(.05, -.095)], "a03020", .003)
+    for x in (-.12, .05):
+        ink([at(x, -.103), at(x, -.087)], "a03020", .003)
+
+
+def flask():
+    """A round bottle in a leather sling, corked."""
+    lathe("glass_green", [(0, 0), (.075, .004), (.105, .045), (.110, .085), (.092, .130), (.045, .165), (.030, .185), (.028, .225), (.037, .230), (.037, .242), (0, .242)], sides=48)
+    lathe("oak", [(0, 0), (.022, 0), (.026, .038), (0, .042)], (0, 0, .234), sides=20)
+    lathe("leather", [(0, -.004), (.080, -.002), (.111, .044), (.113, .058), (.106, .058), (.10, .044), (0, .006)], sides=40)
+    for k in range(4):
+        a = k * pi / 2 + .5
+        sweep("leather", [(r * math.cos(a), r * math.sin(a), z) for r, z in ((.112, .055), (.115, .085), (.097, .131), (.050, .168), (.034, .186))], rect(.016, .005), edge=0)
+    tube("leather", (0, 0, .180), (0, 0, .194), .036, .028, 28, .002)
+    sweep("leather", [(-.03, 0, .19), (-.10, .02, .25), (-.06, .03, .33), (.05, .03, .33), (.10, .02, .25), (.03, 0, .19)], rect(.014, .004), edge=0)
+    lathe("brass", [(0, 0), (.014, 0), (.010, .008), (0, .009)], (.112 * math.cos(-1.6), .112 * math.sin(-1.6), .05), turned(pi / 2, 0, 0), sides=16)
+
+
+def repeating_crossbow():
+    """A crossbow with a box of bolts on top, a lever that draws it, and the drum of its spring at the side."""
+    beam("oak_dark", (-.27, 0, .10), (.22, 0, .10), .050, .055, edge=.008)
+    plate("oak_dark", [(-.40, -.075), (-.36, -.085), (-.25, -.030), (-.25, .030), (-.39, .022)], .042, (0, 0, .10), turned(pi / 2, 0, 0), edge=.008)
+    bow = [(.205 - .55 * y * y, y, .115) for y in (-.27 + .54 * i / 18 for i in range(19))]
+    sweep("steel", bow, rect(.012, .034), edge=.002)
+    box("iron_forged", (.050, .075, .062), (.198, 0, .108), edge=.006)
+    for s in (-1, 1):
+        sweep("rope", [bow[0 if s < 0 else -1], (.02, s * .012, .138)], .0042)
+        lathe("brass", [(0, -.012), (.011, -.008), (.011, .008), (0, .012)], bow[0 if s < 0 else -1], sides=14)
+    box("oak", (.215, .058, .100), (.045, 0, .192), edge=.005)
+    for x in (-.045, .135):
+        box("iron_forged", (.014, .064, .106), (x, 0, .192), edge=.003)
+    box("oak_dark", (.225, .064, .010), (.045, 0, .247), edge=.003)
+    for i in range(3):
+        rod("steel", (.152, -.016 + .016 * i, .165), (.176, -.016 + .016 * i, .165), .005, 8)
+    sweep("iron_forged", [(.10, -.040, .215), (.02, -.046, .285), (-.12, -.046, .315), (-.21, -.046, .300)], .010)
+    rod("oak", (-.19, -.046, .304), (-.29, -.046, .286), .017, 16)
+    tube("brass", (-.09, -.028, .105), (-.09, -.072, .105), .058, .046, 36, .003)
+    sweep("steel", [(-.09 + (.010 + .0055 * a / pi) * math.cos(a), -.066, .105 + (.010 + .0055 * a / pi) * math.sin(a)) for a in (i * pi / 10 for i in range(65))], rect(.0022, .010), edge=0)
+    gear("bronze", 20, .0052, .010, (-.09, -.080, .105), turned(pi / 2, 0, 0), spokes=5, bore=.010)
+    sweep("iron_forged", [(-.13, 0, .075), (-.135, 0, .035), (-.10, 0, .025), (-.075, 0, .072)], .006)
+
+
+def coil_along(surface, a, b, radius, turns, wire):
+    """A wound spring from a to b, both on a line along x."""
+    n = turns * 14
+    sweep(surface, [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n + radius * math.cos(2 * pi * turns * i / n), a[2] + (b[2] - a[2]) * i / n + radius * math.sin(2 * pi * turns * i / n)) for i in range(n + 1)], wire)
+
+
+def cuff(z, long=.24, body="leather"):
+    """A sleeve for the forearm along x, bound with straps and buckles."""
+    lathe(body, [(.054, -long / 2), (.070, -long / 2 + .02), (.076, 0), (.088, long / 2 - .02), (.090, long / 2), (.080, long / 2), (.066, 0), (.046, -long / 2)], (-.09, 0, z), turned(0, -pi / 2, 0), sides=40)
+    for x in (-.165, -.05):
+        r = .078 - .10 * (x + .09)
+        tube("oak_dark", (x - .012, 0, z), (x + .012, 0, z), r + .006, r - .006, 36, .002)
+        box("brass", (.030, .008, .030), (x, -r - .005, z), edge=.003)
+
+
+def spring_gauntlet():
+    z = .11
+    cuff(z)
+    box("steel", (.150, .118, .030), (.085, 0, z + .022), turned(0, .12, 0), edge=.012)
+    for i in range(4):
+        y = -.045 + .030 * i
+        box("steel", (.052, .026, .030), (.180, y, z + .010), turned(0, .35, 0), edge=.007)
+        box("steel", (.046, .025, .030), (.205, y, z - .030), turned(0, 1.35, 0), edge=.007)
+        box("leather", (.050, .024, .026), (.180, y, z - .052), turned(0, 2.6, 0), edge=.008)
+        lathe("brass", [(0, 0), (.012, 0), (.009, .010), (0, .012)], (.158, y, z + .030), sides=16)
+    box("leather", (.120, .105, .055), (.090, 0, z - .020), edge=.020)
+    sweep("leather", [(.05, -.050, z - .02), (.10, -.082, z - .03), (.150, -.078, z - .035)], .017)
+    for y in (-.030, .030):
+        rod("iron_forged", (-.170, y, z + .098), (.075, y, z + .070), .0065, 12)
+        coil_along("bronze", (-.150, y, z + .096), (.040, y, z + .074), .017, 9, .0042)
+        lathe("brass", [(0, 0), (.022, 0), (.022, .014), (0, .016)], (-.165, y, z + .097), turned(0, pi / 2, 0), sides=20)
+        lathe("brass", [(0, 0), (.022, 0), (.022, .014), (0, .016)], (.048, y, z + .073), turned(0, pi / 2, 0), sides=20)
+
+
+def sprint_greaves():
+    """A pair for the shins, each with a wound spring behind it."""
+    for x, y, lean in ((-.085, .035, .06), (.085, -.045, -.05)):
+        with placed((x, y, 0), turned(0, lean, -.45)):
+            lathe("steel", [(.050, .02), (.056, .10), (.066, .20), (.070, .29), (.058, .36), (.052, .36), (.062, .29), (.058, .20), (.048, .10), (.042, .02)], sides=30, start=pi * .92, end=pi * 2.08)
+            plate("brass", [(-.022, .315), (0, .400), (.022, .315), (0, .285)], .010, (0, -.066, 0), turned(pi / 2, 0, 0), edge=.003)
+            for z in (.075, .185, .290):
+                tube("leather", (0, 0, z - .011), (0, 0, z + .011), .050 + .055 * z, .043 + .055 * z, 34, .002)
+                box("brass", (.024, .008, .026), (.030 + .02 * z, -.046 - .05 * z, z), turned(0, 0, .5), edge=.002)
+            for s in (-1, 1):
+                n = 9 * 14
+                sweep("bronze", [(s * .072 + .013 * math.cos(2 * pi * 9 * i / n), .010 + .013 * math.sin(2 * pi * 9 * i / n), .10 + .17 * i / n) for i in range(n + 1)], .0036)
+                rod("iron_forged", (s * .072, .010, .07), (s * .072, .010, .30), .005, 10)
+            box("iron_forged", (.100, .120, .014), (0, -.020, .010), edge=.005)
+
+
+def clock_arm(tool):
+    """A forearm of clockwork along x, with something else than a hand at its end."""
+    z = .12
+    cuff(z, .16)
+    tube("brass", (-.02, 0, z), (.115, 0, z), .066, .054, 40, .003)
+    for x in (-.012, .108):
+        tube("iron_forged", (x - .010, 0, z), (x + .010, 0, z), .072, .050, 40, .003)
+        for k in range(8):
+            a = k * pi / 4 + .2
+            lathe("steel", [(0, 0), (.006, 0), (.004, .005), (0, .006)], (x, .071 * math.cos(a), z + .071 * math.sin(a)), turned(-pi / 2 + a, 0, 0), sides=10)
+    gear("bronze", 18, .0050, .010, (.030, -.074, z + .012), turned(pi / 2, 0, 0), spokes=5, bore=.008)
+    gear("steel", 11, .0050, .010, (.092, -.074, z - .024), turned(pi / 2, 0, 0), spokes=4, bore=.007)
+    for s in (-1, 1):
+        sweep("copper", [(-.12, s * .040, z + .085), (-.03, s * .042, z + .092), (.05, s * .036, z + .078), (.112, s * .030, z + .062)], .0075)
+    lathe("iron_forged", [(.062, 0), (.050, .022), (.030, .032), (0, .034)], (.115, 0, z), turned(0, pi / 2, 0), sides=32)
+    tool(z)
+
+
+def hook_tool(z):
+    rod("steel", (.14, 0, z), (.185, 0, z), .017, 20)
+    line = [(.18, 0, z), (.215, 0, z)] + [(.225 + .058 * math.sin(a), 0, z - .058 + .058 * math.cos(a)) for a in (i * pi / 12 for i in range(1, 17))]
+    sweep("steel", line, .0135)
+    end, before = Vector(line[-1]), Vector(line[-2])
+    way = (end - before).normalized()
+    lathe("steel", [(0, 0), (.0135, 0), (0, .045)], end, way.to_track_quat("Z", "Y").to_matrix().to_4x4(), sides=16)
+
+
+def claw_tool(z):
+    for k in range(3):
+        a = k * 2 * pi / 3 + .5
+        c, d = math.cos(a), math.sin(a)
+        path = [(.135 + u, c * r, z + d * r) for u, r in ((0, .030), (.035, .066), (.085, .080), (.130, .058), (.160, .020))]
+        sweep("steel", path, rect(.026, .013), edge=.002)
+        lathe("brass", [(0, -.016), (.012, -.012), (.012, .012), (0, .016)], path[1], turned(a, 0, 0), sides=16)
+
+
+def drill_tool(z):
+    tube("bronze", (.135, 0, z), (.158, 0, z), .050, .010, 36, .003)
+    lathe("steel", [(0, 0), (.044, 0), (.042, .015), (0, .185)], (.156, 0, z), turned(0, pi / 2, 0), sides=36)
+    for s in (0, pi):
+        n = 60
+        sweep("steel", [(.168 + .160 * i / n, (.043 * (1 - i / n) + .004) * math.cos(s + i * .30), z + (.043 * (1 - i / n) + .004) * math.sin(s + i * .30)) for i in range(n + 1)], .0055)
+
+
+def clockwork_spider():
+    lathe("brass", [(0, -.030), (.050, -.028), (.082, -.006), (.086, .012), (.068, .046), (.034, .064), (0, .068)], (-.03, 0, .105), sides=44)
+    tube("iron_forged", (-.03, 0, .100), (-.03, 0, .112), .091, .078, 44, .002)
+    for k in range(10):
+        a = k * pi / 5
+        lathe("steel", [(0, 0), (.005, 0), (.004, .004), (0, .005)], (-.03 + .085 * math.cos(a), .085 * math.sin(a), .112), sides=8)
+    gear("bronze", 20, .0044, .008, (-.045, -.012, .172), spokes=6, bore=.007)
+    rod("steel", (-.045, -.012, .165), (-.045, -.012, .205), .005, 12)
+    for s in (-1, 1):
+        sweep("steel", [(-.045 + s * (.016 - .015 * math.cos(a)), -.012, .214 + .013 * math.sin(a)) for a in (2 * pi * i / 18 for i in range(18))], .0040, closed=True)
+    with placed((.072, 0, .108), turned(0, 1.35, 0)):
+        lathe("iron_forged", [(0, 0), (.036, 0), (.040, .022), (.032, .036), (.026, .036), (.024, .028), (0, .028)], sides=32)
+        lathe("glass_blue", [(0, .026), (.025, .028), (.016, .038), (0, .041)], sides=28)
+    for side in (-1, 1):
+        for k in range(4):
+            a = side * (.55 + .56 * k)
+            c, d = math.cos(a), math.sin(a)
+            knee, foot = (-.03 + .165 * c, .165 * d, .165), (-.03 + .245 * c, .245 * d, .006)
+            rod("steel", (-.03 + .075 * c, .075 * d, .100), knee, .0075, 14)
+            sweep("iron_forged", [knee, (-.03 + .212 * c, .212 * d, .110), foot], .0060)
+            lathe("brass", [(0, -.013), (.012, -.008), (.012, .008), (0, .013)], knee, turned(pi / 2, 0, a), sides=16)
+            lathe("steel", [(0, 0), (.009, .004), (.006, .020), (0, .022)], (foot[0], foot[1], 0), sides=12)
+
+
 GOODS = {
+    "felling_hatchet": plain(lying, axe_head("iron_forged", "steel", .85), .38, "oak", "rope"),
+    "miners_pick": plain(lying, pick_head("iron_forged", "steel", "bronze"), .44, "oak_dark", "rope"),
+    "field_sickle": plain(lying, sickle_blade, .20, "oak"),
+    "survey_map": plain(survey_map), "old_drawing": plain(old_drawing), "flask": plain(flask), "repeating_crossbow": plain(repeating_crossbow),
+    "spring_gauntlet": plain(spring_gauntlet), "sprint_greaves": plain(sprint_greaves), "clockwork_spider": plain(clockwork_spider),
+    "arm_hook": plain(clock_arm, hook_tool), "arm_claw": plain(clock_arm, claw_tool), "arm_drill": plain(clock_arm, drill_tool),
     "stick": plain(sticks), "loose_stone": plain(loose_stones),
     "stone_axe": plain(lying, stone_blade), "stone_pick": plain(lying, stone_points),
     "iron_axe": plain(lying, axe_head("iron_forged", "steel"), .48, "oak", "leather"), "iron_pick": plain(lying, pick_head("iron_forged", "steel"), .48, "oak", "leather"),

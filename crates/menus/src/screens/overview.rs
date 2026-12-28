@@ -9,7 +9,7 @@ use crate::{Door, Next};
 use egui::{pos2, vec2, Align, Color32, Rect, Sense, Ui, Vec2};
 use serde_json::{json, Value};
 
-const ICON: f32 = 44.0;
+const ICON: f32 = 64.0;
 
 #[derive(Default)]
 pub struct Overview {
@@ -111,10 +111,9 @@ fn head(ui: &Ui, place: &mut Rect, name: &str) {
     m::rule(p, pos2(top.left(), y), top.width(), 0.55, false);
 }
 
-/// A picture, a name, what there is to say about it, and a fine line to the next.
+/// A picture, a name and what there is to say about it.
 fn row(ui: &mut Ui, kit: &Kit, icon: &str, name: &str, lines: &[String]) {
     let top = ui.cursor().min;
-    let wide = ui.available_width() - 14.0;
     ui.horizontal_top(|ui| {
         let (on, r) = ui.allocate_exact_size(Vec2::splat(ICON), Sense::hover());
         kit.draw_icon(ui.painter(), icon, on, Color32::WHITE);
@@ -133,7 +132,5 @@ fn row(ui: &mut Ui, kit: &Kit, icon: &str, name: &str, lines: &[String]) {
     // Never lower than its picture.
     let low = ui.cursor().min.y - top.y;
     ui.add_space((ICON - low).max(0.0) + 6.0);
-    let y = ui.cursor().min.y;
-    m::line(ui.painter(), pos2(top.x, y), pos2(top.x + wide, y), 1.0, m::faded(m::BONE, 0.2), false);
-    ui.add_space(8.0);
+    ui.add_space(10.0);
 }

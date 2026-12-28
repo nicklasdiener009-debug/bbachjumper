@@ -17,9 +17,9 @@ const STEP: f32 = 138.0;
 const SIDE: f32 = 100.0;
 const NEAR: f32 = 136.0;
 /// From the lower edge of the screen: the middle of the models, the groups, and what one takes.
-const ROW: f32 = 104.0;
-const GROUPS: f32 = 200.0;
-const PRICE: f32 = 254.0;
+const ROW: f32 = 122.0;
+const GROUPS: f32 = 214.0;
+const PRICE: f32 = 268.0;
 /// So many pictures of what a machine makes are shown.
 const MADE: usize = 8;
 
@@ -203,7 +203,7 @@ impl Build {
         let locked = !text_of(&e["locked_by"]).is_empty();
         let tint = match (locked, ready(e)) {
             (true, _) => Color32::from_rgba_premultiplied(26, 25, 24, 120),
-            (_, false) => Color32::from_gray(120),
+            (_, false) => Color32::from_gray(150),
             _ => Color32::WHITE,
         };
         kit.draw_icon(p, &icon(e), on, tint);

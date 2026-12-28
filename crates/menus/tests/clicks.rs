@@ -908,8 +908,8 @@ fn the_map_moves_zooms_and_finds() {
     let first = sees(&p).expect("the player is in the middle");
     assert!(spot(&p).is_none());
     p.click("Coal");
-    let found = spot(&p).expect("the nearest coal is in sight");
-    assert!(sees(&p).is_some(), "together with the player");
+    assert!(spot(&p).is_some(), "the nearest coal is in sight");
+    let stood = sees(&p).expect("together with the player");
 
     // The land follows the mouse.
     let from = pos2(500.0, 600.0);
@@ -917,7 +917,7 @@ fn the_map_moves_zooms_and_finds() {
     p.frame(vec![Event::PointerMoved(from - egui::vec2(40.0, 30.0))]);
     p.mouse(from - egui::vec2(40.0, 30.0), false);
     p.rest();
-    let moved = spot(&p).unwrap() - found;
+    let moved = sees(&p).unwrap() - stood;
     assert!((moved - egui::vec2(-40.0, -30.0)).length() < 8.0, "{moved:?}");
 
     p.click("Where you are");

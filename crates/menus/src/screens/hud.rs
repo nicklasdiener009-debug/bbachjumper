@@ -930,7 +930,12 @@ fn hands(p: &Painter, kit: &Kit, play: &Play, quick: &Quick, screen: Rect) {
         quick.name(p, kit, play, screen);
         foot = screen.bottom() - quick::FOOT - 74.0;
     }
-    if !play.hint.is_empty() {
+    if let Some(goods) = needed(&play.hint) {
+        let middle = pos2(screen.center().x, foot - 48.0);
+        m::pool(kit, p, middle, vec2(goods.len() as f32 * 80.0 + 60.0, 60.0), 0.7);
+        m::costs(p, kit, middle, &goods, 1.0);
+        foot -= 90.0;
+    } else if !play.hint.is_empty() {
         let colour = if play.hint_is_bad { BAD } else { BONE };
         let galley = p.layout(play.hint.clone(), Weight::Medium.font(m::SENTENCE), colour, 640.0);
         let size = galley.size();
@@ -946,6 +951,17 @@ fn hands(p: &Painter, kit: &Kit, play: &Play, quick: &Quick, screen: Rect) {
         m::line(p, from, from + vec2(190.0, 0.0), 1.0, m::faded(BONE, 0.45), true);
         m::lit_line(p, from, from + vec2(190.0 * play.taking.min(1.0), 0.0), m::STROKE, 1.0);
     }
+}
+
+/// "needs: plank 12 3 rope 2 0": what the thing in hand still lacks, with how many it takes and how many there are. It is
+/// drawn as pictures.
+fn needed(hint: &str) -> Option<Vec<Value>> {
+    let words: Vec<&str> = hint.strip_prefix("needs: ")?.split(' ').collect();
+    let number = |n: &str| n.parse::<u32>().ok();
+    words
+        .chunks(3)
+        .map(|w| Some(json!({"item": w[0], "need": number(w.get(1)?)?, "have": number(w.get(2)?)?})))
+        .collect()
 }
 
 /// The icon of something from the build menu.
@@ -966,7 +982,7 @@ fn clock(s: f64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::Hud;
+    use super::{needed, Hud};
     use serde_json::{json, Map, Value};
 
     #[test]
@@ -982,6 +998,15 @@ mod tests {
         let hud = Hud { body: json!({"parts": parts}), ..Hud::default() };
         assert_eq!(hud.needed(), [("bleeding", "linen_bandage", 2.0), ("broken", "splint", 0.0)]);
         assert!(hud.dizzy() && !Hud::default().dizzy());
+    }
+
+    #[test]
+    fn what_is_lacking_becomes_pictures() {
+        let goods = needed("needs: plank 12 3 rope 2 0").expect("goods");
+        assert_eq!(goods[0], json!({"item": "plank", "need": 12, "have": 3}));
+        assert_eq!(goods[1], json!({"item": "rope", "need": 2, "have": 0}));
+        assert_eq!(needed("Click to connect"), None);
+        assert_eq!(needed("needs: plank"), None);
     }
 
     /// Every gap in a hint is one that `step` fills, and every key is one the settings know.

@@ -34,7 +34,7 @@ const ANSWER: f32 = 40.0 / 60.0;
 /// How long the line of life is.
 pub(super) const LEFT: f32 = 40.0;
 /// The bar of life, from that margin.
-const BAR_FROM: f32 = 67.0;
+const BAR_FROM: f32 = 78.0;
 pub(super) const BAR_TO: f32 = 280.0;
 
 /// What the running game tells of the own fight, once a picture. Numbers as in `FfSword` and

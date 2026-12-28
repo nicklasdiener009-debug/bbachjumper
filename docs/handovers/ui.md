@@ -1,6 +1,6 @@
 # Menus and screens (2026-12-28)
 
-The new look ("built in front of you", see the decisions) is in for play, building, crafting, the bag, chests and machines. The other pages have its lettering and light, and are being simplified.
+The new look ("built in front of you", see the decisions) is in on every page. The planner's drawing, the settings and the chat only have its lettering and light.
 
 **Where things are**
 
@@ -25,6 +25,8 @@ The new look ("built in front of you", see the decisions) is in for play, buildi
 
 - Not compiled or tried in Unreal: `FFMenus`, `FFHands`, `FFPlayerController`, `FFGameMode`. Above all dragging with the mouse and with a controller, and the wheel in a fight: the thrust is the middle button, so a notch can change the weapon.
 - The numbers sit in the settings file without a version; older builds skip what they don't know.
-- Goods without pieces for crafting fill from the foot up instead (`craft.rs`, `fills`): a few tools and the staffs.
+- Goods without pieces for crafting fill from the foot up instead (`craft.rs`, `fills`): the staffs.
+- Drawn in the game and in the menus only as plain shapes (`standin.py`): blending vat, stud fold, trencher table, the signal posts, barge, skiff and rail cart. They need models.
+- What a building in hand lacks comes from the engine as "needs: plank 12 3" and is drawn as pictures (`needed` in `hud.rs`).
 - A stack in a chest can't be split: chests keep counts, not slots.
 - The privacy screen waits for its wording to be approved.
