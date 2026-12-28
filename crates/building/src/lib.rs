@@ -5,6 +5,7 @@
 //! payment, so a wall is either paid and standing or neither.
 
 mod grid;
+mod halls;
 mod line;
 mod marks;
 mod outline;
@@ -16,6 +17,7 @@ use ff_api::{Box3, BuildKind, EntityId, Ground, PortRef, Refusal, SiteId, Solids
 use ff_base::{Bad, Pos, Reader, Wire};
 use ff_content::{Amounts, Content, Flow, MachineId, Port, PortKind, Transport, TransportId, TransportKind};
 use grid::Grid;
+pub use halls::{hall_piece, HallView, HallWall, SQUARE_MM};
 pub use marks::MARK_M;
 pub use outline::{is_heavy, is_raised, outline_space, outlines_clash, still_missing};
 pub use patch::Patch;
@@ -158,8 +160,13 @@ pub struct Building {
     kinds: BTreeMap<(Kind, TeamId), BTreeSet<EntityId>>,
     /// Computed from `all`: where each team has something standing.
     marks: marks::Marks,
+    /// Where blocks were built, taken away, broken or mended since somebody last took this.
+    touched: BTreeSet<(i32, i32)>,
     written: Written,
 }
+
+/// How wide the squares are in which [`Building::touched`] counts.
+pub const TOUCHED_MM: i32 = 8000;
 
 /// So many ids share a piece of the written form.
 const PIECE_IDS: u32 = 1024;
@@ -372,6 +379,7 @@ impl Building {
             lines: BTreeMap::new(),
             kinds: BTreeMap::new(),
             marks: marks::Marks::default(),
+            touched: BTreeSet::new(),
             written: Written::default(),
         }
     }
@@ -892,6 +900,7 @@ impl Building {
             self.kinds.entry((kind, new.built.team)).or_default().insert(entity);
         }
         self.marks.add(new.built.team, &new.built.shape);
+        self.touch(&new.built.shape);
         self.written.drop_piece(entity);
         self.all.insert(entity, new);
     }
@@ -899,6 +908,7 @@ impl Building {
     fn take_out(&mut self, entity: EntityId) -> Option<Standing> {
         let old = self.all.remove(&entity)?;
         self.marks.remove(old.built.team, &old.built.shape);
+        self.touch(&old.built.shape);
         self.written.drop_piece(entity);
         if let Some(solid) = &old.solid {
             self.grid.remove(entity, solid.whole);
@@ -1003,8 +1013,29 @@ impl Building {
     /// Opens a block for everybody, or puts it back as it was. False when nothing changed.
     /// Not in the save: the world knows what is broken, and says it again after loading.
     pub fn set_broken(&mut self, entity: EntityId, broken: bool) -> bool {
-        let solid = self.all.get_mut(&entity).and_then(|s| s.solid.as_mut());
-        solid.is_some_and(|s| std::mem::replace(&mut s.broken, broken) != broken)
+        let Some(standing) = self.all.get_mut(&entity) else { return false };
+        let new = standing.solid.as_mut().is_some_and(|s| std::mem::replace(&mut s.broken, broken) != broken);
+        if let (true, Some(shape)) = (new, self.all.get(&entity).map(|s| s.built.shape.clone())) {
+            self.touch(&shape);
+        }
+        new
+    }
+
+    /// Machines and what houses are made of; belts and the like touch nothing.
+    fn touch(&mut self, shape: &Shape) {
+        if let Shape::Block { kind: BuildKind::Machine { .. } | BuildKind::Structure { .. }, pos, .. } = shape {
+            self.touched.insert((pos.x.div_euclid(TOUCHED_MM), pos.z.div_euclid(TOUCHED_MM)));
+        }
+    }
+
+    /// Where something was built, taken away, broken or mended since the last `take_touched`, in squares of
+    /// [`TOUCHED_MM`]. After `read` that is everywhere.
+    pub fn touched(&self) -> &BTreeSet<(i32, i32)> {
+        &self.touched
+    }
+
+    pub fn take_touched(&mut self) -> BTreeSet<(i32, i32)> {
+        std::mem::take(&mut self.touched)
     }
 
     /// Whether something broken can stand again without shutting anybody in.

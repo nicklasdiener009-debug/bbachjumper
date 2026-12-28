@@ -221,6 +221,7 @@ impl World {
             self.hand_out();
         }
         self.aid_machines();
+        self.look_at_halls();
     }
 
     fn online(&self, team: TeamId) -> u8 {

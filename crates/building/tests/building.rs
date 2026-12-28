@@ -813,7 +813,7 @@ fn use_it(c: &Content, mut b: Building) {
 
 #[test]
 fn damaged_bytes_never_panic() {
-    let s = random_site(11, 90);
+    let s = random_site(13, 90);
     let whole = s.bytes();
     assert!(s.b.all().any(|(_, b)| matches!(b.shape, Shape::Line { .. })));
     assert!(s.b.all().any(|(e, _)| s.b.shut(e) == Some(true)));

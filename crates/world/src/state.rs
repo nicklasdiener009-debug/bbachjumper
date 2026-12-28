@@ -98,6 +98,8 @@ const GROUND: u32 = 78;
 const GROWN: u32 = 79;
 /// What teams work towards. Only there while one has a goal.
 const AIMS: u32 = 80;
+/// The machines whose hall has to be looked at. Only there while there are some.
+const HALLS: u32 = 81;
 /// What players have chosen to fight with and wear. Only there when somebody has chosen.
 const GEAR: u32 = 15;
 /// Arrows in the air. Only there when there are some.
@@ -163,7 +165,7 @@ const NEEDS: u32 = 76;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 70] = [
+const LAYOUTS: [(u32, u16); 71] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -234,6 +236,7 @@ const LAYOUTS: [(u32, u16); 70] = [
     (GROUND, 1),
     (GROWN, 1),
     (AIMS, 1),
+    (HALLS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -350,6 +353,7 @@ impl World {
             self.grounds != Default::default(),
             !self.grown.is_empty(),
             !self.aims.is_empty(),
+            !self.halls_now().is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -421,6 +425,7 @@ impl World {
             GROUND => self.grounds.put(out),
             GROWN => self.grown.put(out),
             AIMS => self.aims.put(out),
+            HALLS => self.halls_now().put(out),
             MARKS => self.marks.put(out),
             CARRIED => self.carried.put(out),
             WANTS => self.expedition.as_ref().expect("round section").wants.put(out),
@@ -486,6 +491,7 @@ impl World {
         let ground = parts.remove(&(GROUND, 0));
         let grown = parts.remove(&(GROWN, 0));
         let aims = parts.remove(&(AIMS, 0));
+        let halls = parts.remove(&(HALLS, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
         let arrows = parts.remove(&(ARROWS, 0));
@@ -877,6 +883,8 @@ impl World {
         if world.expedition.is_some() && !world.imbalance().is_empty() {
             return Err("round: goods do not balance".into());
         }
+        let halls = halls.map_or(Ok(Default::default()), |bytes| read("halls", bytes, None, Wire::get))?;
+        world.halls_after_loading(halls);
         Ok(world)
     }
 

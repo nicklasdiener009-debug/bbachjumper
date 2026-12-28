@@ -45,6 +45,7 @@ mod grown;
 mod guards;
 mod guests;
 mod guilds;
+mod halls;
 mod hounds;
 mod hour;
 mod keepsakes;
@@ -250,6 +251,9 @@ pub struct World {
     changes: Vec<(SiteId, u64, SiteChange)>,
     /// What the machines have from clocks and raids. Not part of the state.
     aided: aid::Aided,
+    halls: halls::Halls,
+    /// Machines whose hall is looked at again after loading. Not part of the state.
+    halls_again: BTreeSet<EntityId>,
     /// Where rocks come down, found at the first look. Not part of the state.
     chutes: Option<Arc<[Vec<ff_base::Pos>]>>,
     /// What was true at the last look at the lessons. Not part of the state.
@@ -290,6 +294,8 @@ impl World {
             tending: Default::default(),
             nursing: Default::default(),
             aided: Default::default(),
+            halls: Default::default(),
+            halls_again: BTreeSet::new(),
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
             deals: Default::default(),
