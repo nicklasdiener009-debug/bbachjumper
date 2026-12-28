@@ -237,6 +237,12 @@ private:
 	/// What a click would place, as it was last drawn; empty when nothing would be placed.
 	FSketch LastGhost;
 	FTransform LastPlace;
+	/// Where the eyes are and look. While they stay on what was just placed, its successor's outline is not drawn.
+	FVector EyesNow = FVector::ZeroVector, WayNow = FVector::ForwardVector;
+	bool bWatches = false;
+	TPair<FString, FString> WatchedHeld;
+	FTransform WatchedPlace;
+	FVector WatchedFrom = FVector::ZeroVector, WatchedWay = FVector::ForwardVector;
 	/// When a click was last refused, and which way the red sketch shakes then.
 	double ShookAt = -1.0;
 	FVector ShakeSide = FVector::RightVector;
