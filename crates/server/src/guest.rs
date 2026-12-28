@@ -575,6 +575,7 @@ fn team_news(game: &Game, team: TeamId) -> TeamNews {
             })
             .collect(),
         crests: world.crests().collect(),
+        aim: world.team_aim(team),
         great_clock: great.built,
         great_shares: (great.shares.into_iter().zip(great.stages))
             .map(|((team, pct), (_, built))| TeamShare { team, pct, built })

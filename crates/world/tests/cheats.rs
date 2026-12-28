@@ -460,7 +460,12 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         91 => C::DrinkWater {},
         _ => match small {
             0 if yes => C::AcceptOrder { market: entity, item },
-            0 => match rng.below(5) {
+            0 => match rng.below(6) {
+                5 => {
+                    let (unlock, stage) = (UnlockId(any(rng, c.unlocks.len())), StageId(any(rng, c.stages.len())));
+                    let at = if small > 1 { Aim::Unlock { unlock } } else { Aim::Delivery { stage } };
+                    C::Aim { at: yes.then_some(at) }
+                }
                 0 => {
                     let lines =
                         [(0, small), (4, 1)].into_iter().filter_map(|(l, n)| Lines::default().with(l, n)).next_back();

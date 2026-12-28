@@ -1155,7 +1155,7 @@ impl Content {
             if let Some(kind) = gives.keys().next() {
                 return e.wrong(&format!("gives: {kind} is not a kind it can give"));
             }
-            e.skip(&["name", "description"]);
+            e.skip(&["name", "description", "like"]);
             e.done()?;
         }
 

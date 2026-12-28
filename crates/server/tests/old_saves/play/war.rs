@@ -254,6 +254,37 @@ pub fn web(content: Content) -> Script {
     s
 }
 
+/// Two of one team on their way to a goal of their own choice: both have brought a part of what a step before it costs.
+/// Another team has a great delivery as its goal.
+pub fn goals(content: Content) -> Script {
+    let mut s = Script::new(content.clone());
+    s.server(ServerCommand::Started { epoch: 1 });
+    let (ada, bo, eve) = (s.join("Ada", 0), s.join("Bo", 0), s.join("Eve", 1));
+    let unlock = |id: &str| content.find_unlock(id).unwrap();
+    let far = Aim::Unlock { unlock: unlock("the_portal") };
+    s.act(ada, PlayerCommand::Aim { at: Some(far) });
+    let stage = content.find_stage("heavens").unwrap();
+    s.act(eve, PlayerCommand::Aim { at: Some(Aim::Delivery { stage }) });
+    let next = unlock("first_tools");
+    let (item, amount) = content.unlock(next).unwrap().cost[0];
+    for who in [ada, bo, eve] {
+        s.get(who, s.item("plank"), 5);
+    }
+    for who in [ada, bo] {
+        s.get(who, item, 3);
+        s.act(who, PlayerCommand::GiveForUnlock { unlock: next, item, amount: 3 });
+    }
+    s.go_on_with(content);
+    while !s.game.world.step().is_multiple_of(STEPS_PER_TICK) {
+        s.run(1);
+    }
+    let w = &s.game.world;
+    let begun = w.progress().team(TeamId(0)).unwrap().begun(w.content());
+    assert!(amount > 6 && begun[0].0 == next && begun[0].1.contains(&(item, amount - 6)), "{begun:?}");
+    assert_eq!((w.team_aim(TeamId(0)), w.team_aim(TeamId(1))), (Some(far), Some(Aim::Delivery { stage })));
+    s
+}
+
 impl Script {
     /// A raider walks to the own land, until they are no guest any more.
     fn goes_home(&mut self, who: PlayerId, team: u16) {

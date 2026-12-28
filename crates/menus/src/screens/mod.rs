@@ -42,6 +42,7 @@ pub mod raid;
 pub mod raid_hud;
 pub mod rail;
 mod refine;
+pub mod road;
 mod round_plan;
 mod rounds;
 pub mod settings;

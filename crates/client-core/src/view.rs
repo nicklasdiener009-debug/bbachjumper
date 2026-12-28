@@ -1746,6 +1746,7 @@ impl View {
             | CancelSignUp {}
             | PlayerCommand::WakeAt { .. }
             | SetCrest { .. }
+            | PlayerCommand::Aim { .. }
             | SetLook { .. } => true,
             Draw {} | Sheathe {} => !self.lies() && self.armed == matches!(command, Sheathe {}),
             // The weapon is put away for these; whether the fight allows it only the server knows.
@@ -2029,7 +2030,8 @@ impl View {
             PlayerCommand::Move { .. }
             | PlayerCommand::Creep { .. }
             | PlayerCommand::StopCrafting {}
-            | PlayerCommand::SetCrest { .. } => {}
+            | PlayerCommand::SetCrest { .. }
+            | PlayerCommand::Aim { .. } => {}
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => {}
             PlayerCommand::SetLook { look } => {
                 ff_api::Look::from_bytes(look.bytes()).ok_or(Refusal::Invalid {})?;

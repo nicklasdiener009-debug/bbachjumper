@@ -13,6 +13,7 @@
 mod abbey;
 mod abilities;
 mod aid;
+mod aims;
 mod apprentice;
 mod arrows;
 mod beasts;
@@ -121,7 +122,7 @@ pub use walls::StoreLook;
 pub use apprentice::ApprenticeView;
 pub use dams::{DamView, Touch};
 use ff_animals::{Animals, Carts};
-use ff_api::{Audience, EntityId, Event, Look, PlayerId, SiteChange, SiteId, Stack, TeamId};
+use ff_api::{Aim, Audience, EntityId, Event, Look, PlayerId, SiteChange, SiteId, Stack, TeamId};
 use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK};
 use ff_building::Building;
 use ff_content::{Content, ItemId, RecipeId, UnlockId};
@@ -199,6 +200,8 @@ pub struct World {
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
+    /// What each team works towards, see `team_aim`.
+    aims: BTreeMap<TeamId, Aim>,
     finds: Finds,
     hunts: blueprints::Hunts,
     guilds: guilds::Guilds,
@@ -292,6 +295,7 @@ impl World {
             deals: Default::default(),
             market,
             crests: BTreeMap::new(),
+            aims: BTreeMap::new(),
             finds: Finds::default(),
             hunts: BTreeMap::new(),
             guilds: guilds::Guilds::default(),

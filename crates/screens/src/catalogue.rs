@@ -476,6 +476,8 @@ pub struct Unlock {
     pub needs: Vec<String>,
     #[serde(default)]
     pub gives: Gives,
+    /// The one of what it gives whose picture stands for it.
+    pub like: Option<String>,
 }
 
 /// One thing a task of a lesson asks for.

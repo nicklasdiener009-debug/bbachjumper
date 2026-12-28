@@ -29,6 +29,7 @@ fn record() {
     record_hidden();
     record_spiders();
     record_web();
+    record_goals();
 }
 
 #[test]
@@ -59,6 +60,12 @@ fn record_gear() {
 #[ignore = "writes into tests/saves"]
 fn record_web() {
     save(crate::play::web(keep::today()), &keep::files_of_today());
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
+fn record_goals() {
+    save(crate::play::goals(keep::today()), &keep::files_of_today());
 }
 
 #[test]

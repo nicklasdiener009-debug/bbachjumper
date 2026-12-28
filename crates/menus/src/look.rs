@@ -66,6 +66,8 @@ const MODELS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/models.rs")
 const MODEL: usize = 256;
 /// The goods again, from `art/large`, each read when it is shown larger than `MODEL`.
 pub(crate) const LARGE: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/large.rs"));
+/// The house of the great clock with none to all five great deliveries made: `clock.0` to `clock.5`.
+pub(crate) const HOUSE: &str = "clock.";
 /// So many beside and below each other on one sheet: 2048 pixels, which every graphics card takes.
 const SHEET: usize = 8;
 
@@ -221,7 +223,7 @@ impl Look {
             None => {
                 let (ready, coming) = channel();
                 std::thread::spawn(move || {
-                    let full = fitted(&read_webp(bytes)).0;
+                    let full = fitted(key, &read_webp(bytes)).0;
                     let half = halved(&full);
                     // Nobody may want it any more.
                     let _ = ready.send([full, half]);
@@ -304,7 +306,7 @@ impl Made {
         let mut at = BTreeMap::new();
         let mut bounds = BTreeMap::new();
         for (n, (key, bytes)) in files.iter().enumerate() {
-            let (picture, covers) = fitted(&read_png(bytes));
+            let (picture, covers) = fitted(key, &read_png(bytes));
             bounds.insert((*key).to_owned(), covers);
             assert_eq!(picture.resolution(), [cell; 2], "{key} has another size");
             let (x, y) = (n % across, n / across);
@@ -337,9 +339,13 @@ impl Sheet {
 
 /// How a model's picture is laid into its cell so that all look equally big: by how much it grows, and which point of
 /// it comes into the middle. None for an empty one.
-pub(crate) fn framing(of: &ColorImage) -> Option<(f32, [f32; 2])> {
+pub(crate) fn framing(key: &str, of: &ColorImage) -> Option<(f32, [f32; 2])> {
     let (low, high) = covered(of)?;
     let [w, h] = of.resolution();
+    // The house of the great clock grows from picture to picture and stays in its place.
+    if key.starts_with(HOUSE) {
+        return Some((1.0, [w as f32 / 2.0, h as f32 / 2.0]));
+    }
     let long = (high[0] - low[0]).max(high[1] - low[1]) as f32;
     let scale = (w.min(h) as f32 * 0.9 / long).clamp(0.9, 1.5);
     Some((scale, [(low[0] + high[0]) as f32 / 2.0, (low[1] + high[1]) as f32 / 2.0]))
@@ -359,9 +365,9 @@ fn covered(of: &ColorImage) -> Option<([usize; 2], [usize; 2])> {
 
 /// A model's picture as the menus show it: as large as its cell allows, so that all look equally
 /// big, in the warm light of the windows, and with a shadow under it.
-fn fitted(of: &ColorImage) -> (ColorImage, Rect) {
+fn fitted(key: &str, of: &ColorImage) -> (ColorImage, Rect) {
     let [w, h] = of.resolution();
-    let (Some((scale, middle)), Some((low, high))) = (framing(of), covered(of)) else {
+    let (Some((scale, middle)), Some((low, high))) = (framing(key, of), covered(of)) else {
         return (of.clone(), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)));
     };
     // Between the four pixels around a point; outside there is nothing.

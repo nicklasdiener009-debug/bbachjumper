@@ -331,7 +331,7 @@ FIELDS = {
                               "transports": list_of(identifier, 1, unique=str),
                               "structures": list_of(identifier, 1, unique=str)})},
         {**COMMON_OPT, "description": text, "cost": stacks, "order": integer(1, 1000),
-         "needs": list_of(identifier, 1, unique=str),
+         "needs": list_of(identifier, 1, unique=str), "like": identifier,
          "tasks": tasks}),
     "clocks": record(
         {"id": identifier, "name": text, "region": identifier, "stage": identifier,
@@ -875,6 +875,8 @@ def check_links(data, problems):
                     ref(f"{where}.tasks {i}", "machines", target)
                 if not possible(c, data):
                     problems.append(f"{where}.tasks {i}: {c} can never come true")
+        if "like" in u and not any(u["like"] in ids for ids in u["gives"].values()):
+            problems.append(f"{where}.like: it doesn't give {u['like']}")
         if u["how"] == "start" and ("cost" in u or "needs" in u):
             problems.append(f"{where}: a start unlock has no cost and needs nothing")
         if (u["how"] == "milestone") != ("order" in u):

@@ -1,6 +1,7 @@
 //! What happened a moment ago, in one list with what the team says, low on the right.
 //! What can't wait is said in red.
 
+use super::stage::DELIVERY;
 use crate::kit::*;
 use crate::look::*;
 use crate::measured as m;
@@ -296,6 +297,14 @@ fn said(w: &Words, what: &str, news: &Value, n: f64) -> String {
     if what == "skill_grew" {
         let skill = w.name("skill", text_of(&news["skill"]));
         return w.with("news.skill_grew", &[("name", &skill), ("n", &w.number(n, 0))]);
+    }
+    if what == "aim" {
+        let aim = text_of(&news["aim"]);
+        let goal = match aim.strip_prefix(DELIVERY) {
+            Some(stage) => w.with("stage.gate", &[("stage", &w.name("stage", stage))]),
+            None => w.name("unlock", aim),
+        };
+        return w.with("news.aim", &[("name", &name), ("goal", &goal)]);
     }
     if what == "skill" {
         let skill = w.name("skill", text_of(&news["skill"]));

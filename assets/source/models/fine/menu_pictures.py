@@ -322,7 +322,8 @@ def polished():
                 tree.links.new(less.outputs[0], rough)
 
 
-def picture(target, turn, front, bright, way=None):
+def picture(target, turn, front, bright, way=None, frame=None):
+    """frame: the corners (low, high) of what it shows, seen from the eye; else all that stands there."""
     scene = bpy.context.scene
     solid = [t for t in scene.objects if t.type in ("MESH", "CURVE")]
     if not solid:
@@ -338,7 +339,9 @@ def picture(target, turn, front, bright, way=None):
     look = (-way).to_track_quat("-Z", "Y")
     back = look.inverted()
     low, high = Vector((1e9,) * 3), Vector((-1e9,) * 3)
-    for thing in solid:
+    if frame:
+        low, high = map(Vector, frame)
+    for thing in solid if not frame else ():
         ready = thing.evaluated_get(deps)
         mesh = ready.to_mesh()
         here = thing.matrix_world

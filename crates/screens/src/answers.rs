@@ -39,6 +39,7 @@ impl Screens {
             "bag" => Some(self.bag()),
             "chest" => self.chest(entity),
             "stage" => Some(self.stage()),
+            "goal" => Some(self.goal()),
             "guild" => Some(self.guild()),
             "lesson" => Some(self.lesson()),
             "notebook" => Some(self.notebook()),
@@ -85,7 +86,7 @@ impl Screens {
     }
 
     /// `now`, or `stage:<id>` for everything up to the end of that stage.
-    fn open(&self, reach: &str) -> Open {
+    pub(crate) fn open(&self, reach: &str) -> Open {
         match until(reach) {
             Some(stage) => {
                 let mut unlocks = self.all.unlocks_until(stage);
@@ -453,61 +454,6 @@ impl Screens {
             .iter()
             .filter(|m| self.all.machines.get(&m.machine).is_some_and(|k| k.kind == "storage"));
         self.game.carries(item) + chests.map(|c| count(&c.holds, item)).sum::<u32>()
-    }
-
-    fn stage(&self) -> Value {
-        let all = &self.all;
-        let makes: BTreeMap<&str, f64> = self
-            .game
-            .lines
-            .iter()
-            .filter_map(|l| line(all, &self.game, &self.open("now"), &l.id, 1.0).map(|a| (l.product.as_str(), a.makes)))
-            .fold(BTreeMap::new(), |mut sum, (item, n)| {
-                *sum.entry(item).or_default() += n;
-                sum
-            });
-        let delivery: Vec<Value> = all
-            .stages
-            .get(&self.game.stage)
-            .into_iter()
-            .filter(|_| !self.game.finished)
-            .flat_map(|s| &s.delivery)
-            .map(|d| {
-                let done = self.game.delivered.get(&d.item).copied().unwrap_or(0);
-                json!({"item": d.item, "need": d.amount, "done": done, "carried": self.game.carries(&d.item),
-                    "stock": self.stock(&d.item), "per_min": makes.get(d.item.as_str()).copied().unwrap_or(0.0)})
-            })
-            .collect();
-        let mut steps: Vec<_> = all
-            .unlocks
-            .values()
-            .filter(|u| u.stage == self.game.stage && matches!(u.how.as_str(), "milestone" | "research"))
-            .collect();
-        steps.sort_by_key(|u| (u.how != "milestone", u.order, &u.id));
-        let steps: Vec<Value> = steps
-            .iter()
-            .map(|u| {
-                let ready = u.needs.iter().all(|n| self.game.unlocked.contains(n));
-                let (mut cost, can_pay) = self.price(&u.cost);
-                for c in &mut cost {
-                    c["stock"] = json!(self.stock(c["item"].as_str().unwrap_or_default()));
-                }
-                let state = match (self.game.unlocked.contains(&u.id), ready) {
-                    (true, _) => "done",
-                    (_, true) => "open",
-                    _ => "locked",
-                };
-                json!({"id": u.id, "state": state, "can_pay": can_pay, "cost": cost, "needs": u.needs,
-                    "gives": {"machine": u.gives.machines, "transport": u.gives.transports,
-                              "structure": u.gives.structures, "recipe": u.gives.recipes}})
-            })
-            .collect();
-        json!({"stage": self.game.stage, "order": all.stage_order(&self.game.stage), "stages": all.stages.len(),
-            "join_code": self.game.join_code, "mark": self.game.mark,
-            "marks_taken": self.game.marks_taken, "delivery": delivery, "steps": steps,
-            "id": self.game.stage, "finished": self.game.finished, "great_clock": self.game.great_clock,
-            "great_share": self.game.great_share,
-                "guild": self.game.guild, "guilds_open": self.guilds_open()})
     }
 
     /// Who of the team is here, with the names of their trades.
