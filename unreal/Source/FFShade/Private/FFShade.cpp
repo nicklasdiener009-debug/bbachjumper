@@ -224,6 +224,7 @@ class FFFShadeModule : public IModuleInterface
 public:
 	virtual void StartupModule() override
 	{
+		UE_LOG(LogFFShade, Warning, TEXT("SEARCH the module starts."));
 		// A finished game has its shaders compiled and no such folder.
 		const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Shaders/Shade"));
 		if (FPaths::DirectoryExists(Folder))
