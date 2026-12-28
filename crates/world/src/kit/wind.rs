@@ -10,7 +10,7 @@ use crate::Piece;
 use ff_api::{Audience, GearSign, PlayerId, Refusal, WindAct, WindSign};
 use ff_base::{wire_struct, Pos, Rng};
 use ff_combat::{lunge, maths, punch, FREE};
-use ff_content::{Ability, Spring, Sprung, Stat, When};
+use ff_content::{Ability, Content, Spring, Sprung, Stat, When, GRADES};
 
 /// Whether pieces have turns that nobody counts down yet is looked at so often, in steps.
 const FIND_STEPS: u64 = 10;
@@ -26,9 +26,6 @@ wire_struct! {
         pub next: u64,
     }
 }
-
-/// No skill makes a balance number larger than this, in percent.
-const MOST_TUNED: u64 = 1000;
 
 impl World {
     pub(super) fn wind_act(&mut self, who: Who, act: &WindAct) -> Result<(), Refusal> {
@@ -69,7 +66,8 @@ impl World {
     /// world that a piece comes to does not know what its owner has learned.
     pub(crate) fn fullest_spring(&self, piece: &Piece) -> u16 {
         let by_gear = self.number("gear_spring_most", 20).min(500) as u16;
-        let most = self.number("overwind_pct", 40) * MOST_TUNED / 100;
+        let most =
+            Content::tuned(self.content.skills.iter(), |_| GRADES, "overwind_pct", self.number("overwind_pct", 40));
         self.spring_of(piece).map_or(0, |s| self.overwound(s, most).max(by_gear))
     }
 
