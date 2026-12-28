@@ -87,7 +87,7 @@ struct FFDay
 		const float Shut = Closed(Cloud, Rain), Lux = Now.Lux;
 		Now = FFMood::Between(Now, Overcast, Shut * (1.f - Night));
 		// Never more light under clouds than without them.
-		Now.Lux = std::min(Now.Lux, Lux) * (1.f - 0.6f * Shut * Night);
+		Now.Lux = std::min(Now.Lux, Lux) * (1.f - 0.35f * Shut * Night);
 		Now.Air *= 1.f + 5.f * Mist + 0.8f * Rain;
 		return Now;
 	}

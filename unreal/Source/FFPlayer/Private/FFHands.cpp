@@ -1240,6 +1240,34 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 		break;
 	}
 
+	// Grass gives way to it. Not to lines: the box around one would lay down half a meadow.
+	if (UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>())
+	{
+		const auto Fill = [Link](const FfPos& At, const FfPos& Extent, uint32 Turn)
+		{
+			// The place is the middle of its floor.
+			const FVector Side = Half(Extent);
+			Link->Site += FBox(FVector(-Side.X, -Side.Y, 0.0), FVector(Side.X, Side.Y, 2.0 * Side.Z)).TransformBy(FTransform(Quarters(Turn), FFPlace::Vector(At)));
+		};
+		if (Look.ghost == FF_GHOST_BLOCK)
+		{
+			for (const FfPos& Piece : MakeArrayView(Look.points, Look.point_count))
+			{
+				Fill(Piece, Look.extent, Look.turn);
+			}
+		}
+		else if (Look.ghost == FF_GHOST_SECTION)
+		{
+			for (const FfPiece& Piece : MakeArrayView(Look.pieces, Look.piece_count))
+			{
+				if (!Piece.point_count)
+				{
+					Fill(Piece.pos, Piece.extent, Piece.turn);
+				}
+			}
+		}
+	}
+
 	// Kept, because the click that places it comes in a later frame. Lines stand at once.
 	const bool bWouldPlace = Look.ready && Look.why == FF_OK && (Look.ghost == FF_GHOST_BLOCK || Look.ghost == FF_GHOST_SECTION);
 	LastGhost = bWouldPlace ? Sketch : FSketch();
