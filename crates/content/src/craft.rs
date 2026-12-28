@@ -349,7 +349,8 @@ impl GuildRules {
 
     /// The gap of a belt of this craft, from the gap of its kind.
     pub fn belt_gap(&self, marks: Marks, gap: u32) -> u32 {
-        let less = self.gifts(marks).filter(|g| g.gap_pct > 0).fold(u64::from(gap), |n, g| n * u64::from(g.gap_pct) / 100);
+        let less =
+            self.gifts(marks).filter(|g| g.gap_pct > 0).fold(u64::from(gap), |n, g| n * u64::from(g.gap_pct) / 100);
         u32::try_from(less).unwrap_or(gap).max(2).min(gap)
     }
 

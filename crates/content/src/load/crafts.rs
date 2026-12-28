@@ -59,8 +59,7 @@ fn gift(names: &Names, e: &mut Entry, craft: &[MachineId]) -> Result<Gift, Strin
         },
     };
     let by_hand = named(names, e, "by_hand", "recipes", RecipeId)?;
-    let gift =
-        Gift { touches, knack, ability, by_hand, carry_pct: e.or("carry_pct")?, gap_pct: e.or("belt_gap_pct")? };
+    let gift = Gift { touches, knack, ability, by_hand, carry_pct: e.or("carry_pct")?, gap_pct: e.or("belt_gap_pct")? };
     let plain = gift.touches.is_empty() && gift.knack == Knack::default() && gift.by_hand.is_empty();
     if plain && ability.is_none() && gift.carry_pct == 0 && gift.gap_pct == 0 {
         return e.wrong("gives nothing");

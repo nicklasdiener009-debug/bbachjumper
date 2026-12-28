@@ -10,8 +10,8 @@ use crate::Flows;
 use ff_api::{Deposit, EntityId, Filter, PlayerId, Signal, TeamId};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
-    Content, Craft, Form, ItemId, Lines, Machine, MachineId, MachineKind, RecipeId, SlotPart, Source, Touch, TransportId,
-    Warmth, Yield, BOOST_SLOTS, PART_SLOTS,
+    Content, Craft, Form, ItemId, Lines, Machine, MachineId, MachineKind, RecipeId, SlotPart, Source, Touch,
+    TransportId, Warmth, Yield, BOOST_SLOTS, PART_SLOTS,
 };
 use std::collections::BTreeMap;
 
@@ -857,15 +857,7 @@ fn percent(of: u32, pct: u32) -> u32 {
 
 impl Works {
     /// See `Node::fit`.
-    pub fn fit(
-        &mut self,
-        content: &Content,
-        id: MachineId,
-        m: &Machine,
-        make: &Make,
-        bed: Option<&Bed>,
-        now: u64,
-    ) {
+    pub fn fit(&mut self, content: &Content, id: MachineId, m: &Machine, make: &Make, bed: Option<&Bed>, now: u64) {
         let Effects { speed, power, free_every, extra_every, most_setting, by_product, buffer, feeds } =
             effects(content, id, m, make);
         self.inputs.iter_mut().chain(&mut self.outputs).for_each(|p| p.widen(buffer));

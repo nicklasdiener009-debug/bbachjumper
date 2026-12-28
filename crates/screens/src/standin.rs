@@ -87,6 +87,31 @@ impl Screens {
         let amount = wish["amount"].as_f64().unwrap_or(1.0) as u32;
         let item = text("item");
         match text("do").as_str() {
+            "choose_guild" | "side_guild" => {
+                let guild = text("guild");
+                if text("do") == "side_guild" {
+                    self.game.side_guild = guild;
+                } else {
+                    if self.game.side_guild == guild {
+                        self.game.side_guild.clone_from(&self.game.guild);
+                    }
+                    self.game.guild = guild;
+                }
+            }
+            "master_work" => {
+                let work = text("work");
+                let mut ranks = self.all.guilds.values().flat_map(|g| g.works.chunks(crate::catalogue::WORKS_PER_RANK));
+                let named = |w: &crate::catalogue::Work| w.gift.knack.id.clone();
+                let rank = ranks.find(|r| r.iter().any(|w| named(w) == work)).ok_or("no_such_thing")?;
+                let others: Vec<String> = rank.iter().map(named).collect();
+                let price = rank.iter().find(|w| named(w) == work).map(|w| w.price.clone()).unwrap_or_default();
+                if !self.game.works_made.contains(&work) {
+                    self.pay(&price)?;
+                }
+                self.game.works_used.retain(|w| !others.contains(w));
+                self.game.works_used.insert(work.clone());
+                self.game.works_made.insert(work);
+            }
             "set_recipe" => {
                 let recipe = text("recipe");
                 let first = self.all.recipes.get(&recipe).and_then(|r| r.inputs.first()).map(|i| i.item.clone());

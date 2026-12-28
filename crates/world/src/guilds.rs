@@ -64,7 +64,12 @@ impl Guilds {
     fn more(&self) -> More {
         More {
             sides: self.callings.iter().filter_map(|(p, c)| Some((*p, c.side?))).collect(),
-            works: self.callings.iter().filter(|(_, c)| !c.works.is_empty()).map(|(p, c)| (*p, c.works.clone())).collect(),
+            works: self
+                .callings
+                .iter()
+                .filter(|(_, c)| !c.works.is_empty())
+                .map(|(p, c)| (*p, c.works.clone()))
+                .collect(),
             makers: self.roomy.iter().filter_map(|(e, m)| Some((*e, (*m)?))).collect(),
             driven: self.driven.clone(),
             tired: self.tired.clone(),
@@ -301,7 +306,9 @@ impl World {
         for site in sites {
             let change = SiteChange::Learnt { maker: who.id, craft };
             // Refused where every machine of theirs has it already.
-            if self.factory.has_craft_of(site, who.id, guild) && self.factory.check(&self.content, site, &change).is_ok() {
+            if self.factory.has_craft_of(site, who.id, guild)
+                && self.factory.check(&self.content, site, &change).is_ok()
+            {
                 self.change(site, change);
             }
         }
@@ -338,7 +345,9 @@ impl World {
             let every = self.content.guild(craft.guild).is_some_and(|g| g.every_machine);
             if (maker, had.guild) == (Some(player), craft.guild) {
                 craft.marks = craft.marks.over(had.marks);
-            } else if maker != Some(player) && had.marks.rank() > craft.marks.rank() || every && had.guild != craft.guild {
+            } else if maker != Some(player) && had.marks.rank() > craft.marks.rank()
+                || every && had.guild != craft.guild
+            {
                 return;
             }
             if (had, maker) == (craft, Some(player)) {
@@ -404,7 +413,10 @@ impl World {
         let mut helped = vec![machine];
         if let Some(space) = self.building.solid(machine).filter(|_| self.able(who.id, Ability::WideDrive)) {
             let far = self.number("lend_hand_wide_mm", 8000).min(50_000) as i32;
-            let area = Box3 { low: space.low.plus(Pos::new(-far, -far, -far)), high: space.high.plus(Pos::new(far, far, far)) };
+            let area = Box3 {
+                low: space.low.plus(Pos::new(-far, -far, -far)),
+                high: space.high.plus(Pos::new(far, far, far)),
+            };
             helped.extend(self.building.blocks_near(&area).filter(|e| {
                 let same = self.building.get(*e).is_some_and(|b| (b.team, b.site) == (who.team, site));
                 let free = *e != machine && !self.guilds.driven.contains_key(e);

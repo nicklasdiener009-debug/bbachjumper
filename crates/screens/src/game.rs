@@ -305,6 +305,7 @@ pub struct Mate {
     pub name: String,
     pub me: bool,
     pub guild: String,
+    pub side_guild: String,
     pub trades: Vec<String>,
     /// Metres from the player to the east and to the north.
     pub to: [f64; 2],

@@ -16,7 +16,8 @@ use crate::Flows;
 use ff_api::{Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, TeamId, MOST_ARRANGED};
 use ff_base::{Bad, Reader, Wire};
 use ff_content::{
-    Content, Craft, Guild, ItemId, Lines, MachineId, MachineKind, Marks, RecipeId, TransportId, TransportKind, BOOST_SLOTS, PART_SLOTS,
+    Content, Craft, Guild, ItemId, Lines, MachineId, MachineKind, Marks, RecipeId, TransportId, TransportKind,
+    BOOST_SLOTS, PART_SLOTS,
 };
 use std::collections::{BTreeMap, BTreeSet};
 

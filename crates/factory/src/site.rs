@@ -4,9 +4,9 @@ use crate::belt::{Belt, LONGEST_TRAVEL};
 use crate::fields;
 use crate::look::rules;
 use crate::node::{
-    boosts, effects, fastest, fits, needed, Aid, Clutch, Engine, Feed, Floor, Grade, Job, Junction, Kind,
-    Leaving, Node, Part, Pump, Run, Slots, Store, Tank, Tower, Turn, What, Works, MOST_EXITS, MOST_RANK, MOST_SHARE,
-    MOST_SPEED, MOST_WATER, NONE,
+    boosts, effects, fastest, fits, needed, Aid, Clutch, Engine, Feed, Floor, Grade, Job, Junction, Kind, Leaving,
+    Node, Part, Pump, Run, Slots, Store, Tank, Tower, Turn, What, Works, MOST_EXITS, MOST_RANK, MOST_SHARE, MOST_SPEED,
+    MOST_WATER, NONE,
 };
 use crate::pipes::Main;
 use crate::power::{Net, Pin};
@@ -16,8 +16,8 @@ use crate::slab::Slab;
 use ff_api::{Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, Stack, TeamId, MOST_ARRANGED};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
-    Content, Craft, Flow, Form, Guild, ItemId, Lines, Machine, MachineId, MachineKind, Port, PortKind, RecipeId, Source, Transport,
-    TransportId, TransportKind, EXTRA_POINTS, REFINE_LINES,
+    Content, Craft, Flow, Form, Guild, ItemId, Lines, Machine, MachineId, MachineKind, Port, PortKind, RecipeId,
+    Source, Transport, TransportId, TransportKind, EXTRA_POINTS, REFINE_LINES,
 };
 use std::collections::{BTreeMap, BTreeSet};
 

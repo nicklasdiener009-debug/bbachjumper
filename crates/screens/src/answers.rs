@@ -118,6 +118,11 @@ impl Screens {
         names("guild", all.guilds.keys().collect());
         names("unlock", all.unlocks.keys().collect());
         names("skill", all.skills.keys().collect());
+        for w in all.guilds.values().flat_map(|g| &g.works) {
+            let id = &w.gift.knack.id;
+            texts.insert(format!("work.{id}.name"), json!(w.gift.knack.name));
+            texts.insert(format!("work.{id}.like"), json!(w.like));
+        }
         for u in all.unlocks.values() {
             let from_data = format!("unlock.{}.name", u.id);
             texts.entry(from_data).or_insert(json!(u.name));
@@ -626,7 +631,8 @@ impl Screens {
                             n if n > rank + 1 => "rank",
                             _ => "",
                         };
-                        let works: Vec<Value> = works.iter().map(|w| self.work(w, most > 0 && why.is_empty())).collect();
+                        let works: Vec<Value> =
+                            works.iter().map(|w| self.work(w, most > 0 && why.is_empty())).collect();
                         json!({"why": why, "works": works})
                     })
                     .collect();
@@ -654,7 +660,8 @@ impl Screens {
     /// The name of a master work with its id.
     fn work_name(&self, id: &str) -> Value {
         let mut works = self.all.guilds.values().flat_map(|g| &g.works);
-        json!({"id": id, "name": works.find(|w| w.gift.knack.id == id).map(|w| &w.gift.knack.name)})
+        let work = works.find(|w| w.gift.knack.id == id);
+        json!({"id": id, "name": work.map(|w| &w.gift.knack.name), "like": work.map(|w| &w.like)})
     }
 
     /// One master work, and whether it can be made or put in use now.
@@ -662,17 +669,25 @@ impl Screens {
         let id = &w.gift.knack.id;
         let (made, used) = (self.game.works_made.contains(id), self.game.works_used.contains(id));
         let (cost, can_pay) = self.price(&w.price);
-        json!({"id": id, "name": w.gift.knack.name, "made": made, "used": used, "gives": gives(&w.gift), "cost": cost,
-            "can": open && !used && (made || can_pay)})
+        json!({"id": id, "name": w.gift.knack.name, "like": w.like, "made": made, "used": used, "gives": gives(&w.gift),
+            "cost": cost, "can": open && !used && (made || can_pay)})
     }
 
     /// How far a machine is refined, with what the next step in each line takes and what the machine makes then.
     fn refining(&self, at: &crate::Standing) -> Option<Value> {
         let refine = at.refine.as_ref()?;
         let used: u8 = refine.lines.iter().map(|l| l.steps).sum();
+        // What an engine gives and how long its fuel lasts say nothing about any other machine, and the other way round.
+        let engine = self.all.machines.get(&at.machine).is_some_and(|m| m.kind == "generator");
+        let fits = |gain: &Value| match gain["of"].as_str() {
+            Some("force" | "fuel") => engine,
+            Some("speed" | "power" | "waste" | "free" | "extra") => !engine,
+            _ => true,
+        };
         let lines: Vec<Value> = (refine.lines.iter())
             .map(|l| {
-                let one = |s: &crate::Stack| Amount { item: s.item.clone(), amount: s.amount.into(), by_product: false };
+                let one =
+                    |s: &crate::Stack| Amount { item: s.item.clone(), amount: s.amount.into(), by_product: false };
                 let (cost, can_pay) = self.price(&l.cost.iter().map(one).collect::<Vec<_>>());
                 let why = match () {
                     () if !l.useful => "useless",
@@ -682,7 +697,8 @@ impl Screens {
                     () => "",
                 };
                 let then = crate::Setup { touch: l.then.clone(), ..at.works_as(&self.all) };
-                let step = self.all.refining.get(&l.id).map(|r| touched(&r.touch)).unwrap_or_default();
+                let mut step = self.all.refining.get(&l.id).map(|r| touched(&r.touch)).unwrap_or_default();
+                step.retain(fits);
                 json!({"id": l.id, "steps": l.steps, "why": why, "cost": cost, "can_pay": can_pay, "gives": step,
                     "then": plan::process(&self.all, &at.work, &at.machine, &then)})
             })

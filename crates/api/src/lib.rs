@@ -18,11 +18,11 @@ pub use command::{
 pub const MILL_DAM: &str = "mill_dam";
 pub const SLUICE_STEP: u8 = 5;
 
+pub use calling::{Calling, GuildAct, Worked};
 pub use event::{
     ApprenticeDoes, ApprenticeSign, Audience, DamSign, Event, Help, HoundSign, RaiseSign, SignedOn, SpiderEnd,
     VeinSign, APPRENTICE_STAND,
 };
-pub use calling::{Calling, GuildAct, Worked};
 pub use ff_content::{Craft, Guild, Lines, Marks, Trade, Works};
 pub use gear::*;
 pub use site::{
@@ -300,7 +300,10 @@ mod tests {
             (PlayerCommand::TreatMate { mate: PlayerId(5) }, &[92, 5]),
             (PlayerCommand::ChooseGuild { guild: Guild::Alchemists {} }, &[46, 5]),
             (PlayerCommand::Guild { act: GuildAct::Side { guild: Some(Guild::Wardens {}) } }, &[114, 1, 1, 10]),
-            (PlayerCommand::Guild { act: GuildAct::Work { guild: Guild::Smiths {}, rank: 2, pick: 3 } }, &[114, 2, 1, 2, 3]),
+            (
+                PlayerCommand::Guild { act: GuildAct::Work { guild: Guild::Smiths {}, rank: 2, pick: 3 } },
+                &[114, 2, 1, 2, 3],
+            ),
             (PlayerCommand::Guild { act: GuildAct::LendHand { machine: EntityId(300) } }, &[114, 3, 172, 2]),
             (PlayerCommand::Refine { machine: EntityId(300), lines: lines() }, &[115, 172, 2, 131, 10]),
             (PlayerCommand::DealOffer { with: PlayerId(300), goods: [(ItemId(3), 4)].into() }, &[104, 172, 2, 1, 3, 4]),
@@ -659,7 +662,10 @@ mod tests {
             (SiteChange::KeyPart { entity, inside: true }, &[16, 172, 2, 1]),
             (SiteChange::SetPart { entity, slot: 0, item: None }, &[17, 172, 2, 0, 0]),
             (SiteChange::Refit { entity, kind: MachineId(5) }, &[19, 172, 2, 5]),
-            (SiteChange::Craft { entity, craft: Some(craft()), maker: Some(PlayerId(5)) }, &[20, 172, 2, 1, 2, 9, 1, 5]),
+            (
+                SiteChange::Craft { entity, craft: Some(craft()), maker: Some(PlayerId(5)) },
+                &[20, 172, 2, 1, 2, 9, 1, 5],
+            ),
             (SiteChange::Learnt { maker: PlayerId(5), craft: craft() }, &[36, 5, 2, 9]),
             (SiteChange::Refine { entity, lines: lines() }, &[37, 172, 2, 131, 10]),
             (SiteChange::Aid { entity, speed: 10, force: 0 }, &[23, 172, 2, 10, 0]),

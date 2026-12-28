@@ -11,7 +11,9 @@ use crate::shelf::Shelf;
 use crate::signals;
 use crate::village;
 use crate::{glance, signs, spider};
-use ff_api::{Barter, BuildKind, EntityId, Filter, GuildAct, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId, Stack};
+use ff_api::{
+    Barter, BuildKind, EntityId, Filter, GuildAct, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId, Stack,
+};
 use ff_client_core::carts::{yard_kind, YARDS};
 use ff_client_core::{
     BuiltKind, Client, MachineState, MachineView, MarkSeen, Parting as End, Said, Shape, Speaker, State,
@@ -945,6 +947,7 @@ fn team_here(client: &Client) -> Vec<ff_screens::Mate> {
             name: clean(name, LONGEST_NAME),
             me: player == client.player(),
             guild: guild.and_then(|(_, c)| c.main).map_or_else(String::new, |g| g.id().to_owned()),
+            side_guild: guild.and_then(|(_, c)| c.side).map_or_else(String::new, |g| g.id().to_owned()),
             trades: folk.into_iter().flat_map(|f| &f.trades).map(|t| t.id().to_owned()).collect(),
             to: [(at[0] - me.feet[0]) / 1000.0, (at[1] - me.feet[2]) / 1000.0],
             seen: does.is_some(),

@@ -39,8 +39,20 @@ struct Thing {
     made: Option<(Cut, [TextureHandle; 2])>,
 }
 
+/// The edges of one thing alone, small, for pages with many things that aren't there yet.
+struct Outline {
+    key: &'static str,
+    coming: Receiver<Option<(ColorImage, f32, [f32; 2])>>,
+    /// The picture, how it is laid into its cell, and how wide it is in the points of that.
+    made: Option<(TextureHandle, f32, [f32; 2])>,
+}
+
+/// So many times smaller than the large picture an outline is, and so many of them are kept.
+const FINER: usize = 3;
+const OUTLINES: usize = 48;
+
 #[derive(Default)]
-pub struct Pieces(RefCell<Vec<Thing>>);
+pub struct Pieces(RefCell<Vec<Thing>>, RefCell<Vec<Outline>>);
 
 impl Pieces {
     /// Draws the thing as far as it is made, `share` from 0 to 1, in the same place as its picture would have; what is
@@ -52,6 +64,52 @@ impl Pieces {
     /// The same for something that isn't being made just now: every piece is there or missing, none is on its way.
     pub fn still(&self, p: &Painter, key: &str, on: Rect, share: f32, lines: f32) -> bool {
         self.draw(p, key, on, share, lines, true)
+    }
+
+    /// Only the lines of a thing, small, in the same place as its picture would have. False: it has none, or they are not
+    /// ready yet.
+    pub fn outline(&self, p: &Painter, key: &str, on: Rect, strength: f32) -> bool {
+        let Ok(n) = PARTS.binary_search_by_key(&key, |(k, _)| k) else { return false };
+        let (key, parts) = PARTS[n];
+        let Ok(n) = LARGE.binary_search_by_key(&key, |(k, _)| k) else { return false };
+        let mut kept = self.1.borrow_mut();
+        let mut one = match kept.iter().position(|o| o.key == key) {
+            Some(at) => kept.remove(at),
+            None => {
+                let (ready, coming) = channel();
+                std::thread::spawn(move || {
+                    // Nobody may want it any more.
+                    let _ = ready.send(edges(&read_webp(LARGE[n].1), &read_webp(parts)));
+                });
+                Outline { key, coming, made: None }
+            }
+        };
+        if one.made.is_none() {
+            match one.coming.try_recv() {
+                Ok(Some((image, scale, middle))) => {
+                    let sheet = p.ctx().load_texture(format!("outline {key}"), image, TextureOptions::LINEAR);
+                    one.made = Some((sheet, scale, middle));
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => p.ctx().request_repaint(),
+                _ => {}
+            }
+        }
+        if let Some((sheet, scale, middle)) = &one.made {
+            let side = (sheet.resolution()[0] * FINER) as f32;
+            let first = on.center() - vec2(middle[0], middle[1]) * *scale / side * on.width();
+            let place = Rect::from_min_size(first, Vec2::splat(*scale * on.width()));
+            let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+            for by in [vec2(-0.8, 0.0), vec2(0.8, 0.0), vec2(0.0, -0.8), vec2(0.0, 0.8)] {
+                p.image(sheet.id(), place.translate(by), whole, LIT.gamma_multiply(0.2 * strength));
+            }
+            p.image(sheet.id(), place, whole, LIT.gamma_multiply(strength));
+        }
+        let drawn = one.made.is_some();
+        kept.push(one);
+        if kept.len() > OUTLINES {
+            kept.remove(0);
+        }
+        drawn
     }
 
     fn draw(&self, p: &Painter, key: &str, on: Rect, share: f32, lines: f32, still: bool) -> bool {
@@ -148,6 +206,21 @@ impl Cut {
         }
         p.add(Shape::mesh(mesh));
     }
+}
+
+/// The lines alone, made smaller without getting faint.
+fn edges(picture: &ColorImage, parts: &ColorImage) -> Option<(ColorImage, f32, [f32; 2])> {
+    let (scale, middle) = framing(picture)?;
+    let [w, h] = parts.resolution();
+    let small = [w / FINER, h / FINER];
+    let mean = |x: usize, y: usize| {
+        let sum: u32 = (0..FINER * FINER)
+            .map(|i| u32::from(parts.pixels()[(y * FINER + i / FINER) * w + x * FINER + i % FINER].g()))
+            .sum();
+        Color32::from_white_alpha((sum * 3 / (FINER * FINER) as u32).min(255) as u8)
+    };
+    let lines = (0..small[0] * small[1]).map(|i| mean(i % small[0], i / small[0])).collect();
+    Some((ColorImage::new(small, lines), scale, middle))
 }
 
 /// Cuts the picture along the pieces and lays them beside each other.

@@ -390,6 +390,8 @@ pub struct Gift {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Work {
+    /// The item whose picture stands for it.
+    pub like: String,
     pub price: Vec<Amount>,
     #[serde(flatten)]
     pub gift: Gift,

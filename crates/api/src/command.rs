@@ -1,5 +1,6 @@
 use crate::{
-    Arrival, Barter, DepositId, EntityId, Filter, GearAct, GuildAct, PlayerId, PortRef, RouteStop, Signal, Size, TeamId, TripId,
+    Arrival, Barter, DepositId, EntityId, Filter, GearAct, GuildAct, PlayerId, PortRef, RouteStop, Signal, Size,
+    TeamId, TripId,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, Wire};
 use ff_content::{
