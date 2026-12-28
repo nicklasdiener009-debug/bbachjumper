@@ -1187,7 +1187,10 @@ fn what_the_rod_tells_one_is_on_the_map_of_both() {
     let [mine, theirs] = [0, 1].map(|who| ground(&mut g, who));
     assert_eq!(mine["heard"], theirs["heard"]);
     assert!(mine["heard"][0]["far"].as_f64().is_some_and(|m| m > 0.0), "{mine}");
-    assert!(g.stage.players[1].notes.iter().any(|n| matches!(n, Note::Event(ff_api::Event::Listened { .. }))));
+    // The news itself can come a moment after the map has it.
+    g.until("the news for the other", |g| {
+        g.stage.players[1].notes.iter().any(|n| matches!(n, Note::Event(ff_api::Event::Listened { .. })))
+    });
 }
 
 impl Game {
