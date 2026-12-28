@@ -268,7 +268,7 @@ fn a_crane_lifts_at_once() {
         let name = g.w.content().item(*item).unwrap().id.clone();
         g.conjure(&[&name]);
         assert!(g.w.building().get(bench).is_none());
-        while g.w.outlines().get(&bench).is_some_and(|o| o.fitted.get(item).is_none()) {
+        while g.w.outlines().get(&bench).is_some_and(|o| !o.fitted.contains_key(item)) {
             g.act(PlayerCommand::Raise { outline: bench });
         }
     }
