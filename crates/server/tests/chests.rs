@@ -55,7 +55,8 @@ fn a_keepsake_house_serves_the_whole_team() {
     s.act(bob, PlayerCommand::Take { entity: house, item, amount: 10 });
     let dial = s.players[bob].placing("sundial", at.x + 3000, at.z - 3000);
     s.build(bob, dial);
-    assert_eq!(s.players[bob].has("keepsake"), 0);
+    // The bag is told a moment after the building.
+    s.until(10, "the dial is paid for", |s| s.players[bob].has("keepsake") == 0);
 }
 
 /// Both arrange one chest and their own bags while goods go in and out: nothing comes or goes by

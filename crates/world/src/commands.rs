@@ -348,6 +348,7 @@ impl World {
             | CancelSignUp {}
             | PlayerCommand::WakeAt { .. }
             | SetCrest { .. }
+            | PlayerCommand::Aim { .. }
             | SetLook { .. }
             | PlayerCommand::DealEnd { .. } => false,
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => false,
@@ -367,6 +368,7 @@ impl World {
             PlayerCommand::ChooseGuild { guild } => self.choose_guild(who, guild),
             PlayerCommand::Guild { ref act } => self.guild_act(who, act),
             PlayerCommand::Ground { ref act } => self.ground_act(who, act),
+            PlayerCommand::Aim { at } => self.set_aim(who, at),
             PlayerCommand::Refine { machine, lines } => self.refine(who, machine, lines),
             PlayerCommand::Draw {} => {
                 self.hours.raids.stop_pulling(id); // both hands are on the weapon
@@ -1406,6 +1408,7 @@ impl World {
             Some(Done::Finished) => Event::Finished {},
         };
         self.events.push((Audience::Team { team: who.team }, event));
+        self.settle_aims();
         Ok(())
     }
 

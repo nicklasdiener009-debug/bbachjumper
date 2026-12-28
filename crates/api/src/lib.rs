@@ -1,6 +1,7 @@
 //! What the areas of the simulation share: ids, commands, events, changes to sites.
 //! Owner: simulation core. A change here is announced to every area.
 
+mod aim;
 mod calling;
 mod command;
 mod event;
@@ -19,6 +20,7 @@ pub use command::{
 pub const MILL_DAM: &str = "mill_dam";
 pub const SLUICE_STEP: u8 = 5;
 
+pub use aim::Aim;
 pub use calling::{Calling, GuildAct, Worked};
 pub use event::{
     ApprenticeDoes, ApprenticeSign, Audience, DamSign, Event, Help, HoundSign, RaiseSign, SignedOn, SpiderEnd,
@@ -310,6 +312,9 @@ mod tests {
             (PlayerCommand::Refine { machine: EntityId(300), lines: lines() }, &[115, 172, 2, 131, 10]),
             (PlayerCommand::Ground { act: GroundAct::Seek { ore: Some(ItemId(3)) } }, &[116, 1, 1, 3]),
             (PlayerCommand::Ground { act: GroundAct::Listen {} }, &[116, 2]),
+            (PlayerCommand::Aim { at: Some(Aim::Unlock { unlock: UnlockId(300) }) }, &[117, 1, 1, 172, 2]),
+            (PlayerCommand::Aim { at: Some(Aim::Delivery { stage: StageId(2) }) }, &[117, 1, 2, 2]),
+            (PlayerCommand::Aim { at: None }, &[117, 0]),
             (PlayerCommand::DealOffer { with: PlayerId(300), goods: [(ItemId(3), 4)].into() }, &[104, 172, 2, 1, 3, 4]),
             (PlayerCommand::DealAgree { with: PlayerId(5), seen: 300 }, &[105, 5, 172, 2]),
             (PlayerCommand::DealEnd { with: PlayerId(5) }, &[106, 5]),
@@ -317,7 +322,8 @@ mod tests {
         golden(cases);
         tags::<GuildAct>(3);
         tags::<GroundAct>(2);
-        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 116)]);
+        tags::<Aim>(2);
+        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 117)]);
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },
@@ -576,6 +582,9 @@ mod tests {
                 &[140, 5, 3, 1, 0, 0],
             ),
             (Event::SkillGrew { skill: 12, grade: 2 }, &[141, 12, 2]),
+            (Event::AimSet { player: by, at: Some(Aim::Delivery { stage: StageId(2) }) }, &[142, 4, 1, 2, 2]),
+            (Event::AimSet { player: by, at: None }, &[142, 4, 0]),
+            (Event::AimSet { player: who, at: Some(Aim::Unlock { unlock: UnlockId(300) }) }, &[142, 5, 1, 1, 172, 2]),
             (Event::Treating { item: ItemId(3), part: 6, until: 300 }, &[84, 3, 6, 172, 2]),
             (Event::Treated { item: ItemId(3), part: 6 }, &[85, 3, 6]),
             (
@@ -594,7 +603,7 @@ mod tests {
             (Event::Served { item: ItemId(300) }, &[134, 172, 2]),
             (Event::Needy { drink: true, empty: false }, &[135, 1, 0]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 141)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 142)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);

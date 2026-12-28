@@ -547,7 +547,15 @@ pub struct Game {
     /// The guilds of the others in the team.
     pub mates: Vec<String>,
     pub unlocked: BTreeSet<String>,
+    /// Unlocks for which a part was brought, with what is still missing.
+    pub begun: BTreeMap<String, BTreeMap<String, u32>>,
+    /// What the team works towards: an unlock, or `delivery:` with a stage. Empty without a goal.
+    pub aim: String,
     pub delivered: BTreeMap<String, u32>,
+    /// What the great delivery of the stage asks of this team. Without a word from the server it is what the content says.
+    pub asked: BTreeMap<String, u32>,
+    /// What part of the full amounts a team of this size is asked for in other stages, in percent. None: all of it.
+    pub asked_pct: Option<u32>,
     pub bag_slots: usize,
     pub bag: Vec<Stack>,
     /// What the team has to spend at its market.

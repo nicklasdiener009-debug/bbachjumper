@@ -96,6 +96,8 @@ const CALLINGS: u32 = 77;
 const GROUND: u32 = 78;
 /// How far the skills of players have grown. Only there once somebody has worn one.
 const GROWN: u32 = 79;
+/// What teams work towards. Only there while one has a goal.
+const AIMS: u32 = 80;
 /// What players have chosen to fight with and wear. Only there when somebody has chosen.
 const GEAR: u32 = 15;
 /// Arrows in the air. Only there when there are some.
@@ -161,7 +163,7 @@ const NEEDS: u32 = 76;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 69] = [
+const LAYOUTS: [(u32, u16); 70] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -231,6 +233,7 @@ const LAYOUTS: [(u32, u16); 69] = [
     (CALLINGS, 1),
     (GROUND, 1),
     (GROWN, 1),
+    (AIMS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -346,6 +349,7 @@ impl World {
             self.guilds.has_more(),
             self.grounds != Default::default(),
             !self.grown.is_empty(),
+            !self.aims.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -416,6 +420,7 @@ impl World {
             CALLINGS => self.guilds.write_more(out),
             GROUND => self.grounds.put(out),
             GROWN => self.grown.put(out),
+            AIMS => self.aims.put(out),
             MARKS => self.marks.put(out),
             CARRIED => self.carried.put(out),
             WANTS => self.expedition.as_ref().expect("round section").wants.put(out),
@@ -480,6 +485,7 @@ impl World {
         let callings = parts.remove(&(CALLINGS, 0));
         let ground = parts.remove(&(GROUND, 0));
         let grown = parts.remove(&(GROWN, 0));
+        let aims = parts.remove(&(AIMS, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
         let arrows = parts.remove(&(ARROWS, 0));
@@ -679,6 +685,11 @@ impl World {
         if let Some(bytes) = needs {
             world.needs = read("needs", bytes, None, Wire::get)?;
             world.forget_stray_needs();
+        }
+        if let Some(bytes) = aims {
+            world.aims = read("aims", bytes, names, Wire::get)?;
+            // Content may have changed since then.
+            world.settle_aims();
         }
         if let Some(bytes) = grown {
             world.grown = read("grown", bytes, None, Wire::get)?;

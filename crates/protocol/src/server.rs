@@ -7,7 +7,7 @@ use crate::{
     MOST_POINTS,
 };
 use ff_api::{
-    ApprenticeDoes, Barter, BuildKind, Calling, DepositId, EntityId, Event, GearCode, Piece, PlayerId, PortRef,
+    Aim, ApprenticeDoes, Barter, BuildKind, Calling, DepositId, EntityId, Event, GearCode, Piece, PlayerId, PortRef,
     QuarterTurn, Reading, Refusal, RouteStop, SignedOn, SiteChange, SiteId, Stack, TeamId, Trade,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, StateHash, Wire};
@@ -902,6 +902,8 @@ wire_struct! {
         pub members: u8,
         /// What the villages make for the team.
         pub village: VillageNews,
+        /// What the team works towards.
+        pub aim: Option<Aim>,
     }
 }
 

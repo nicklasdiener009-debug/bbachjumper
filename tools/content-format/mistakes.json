@@ -54,6 +54,7 @@
   {"mistake": "a vein without purities", "file": "resources/basics.json", "at": [0, "purity_pct"], "to": [], "names": "iron_vein"},
   {"mistake": "a vein of no purity", "file": "resources/basics.json", "at": [0, "purity_pct"], "to": [0], "names": "iron_vein"},
   {"mistake": "an unlock paid with a liquid", "file": "unlocks/basics.json", "at": [1, "cost"], "to": [{"item": "water", "amount": 1}], "names": "smithing"},
+  {"mistake": "an unlock with the picture of something it doesn't give", "file": "unlocks/basics.json", "at": [1, "like"], "to": "chest", "names": "smithing"},
   {"mistake": "a task that names no condition", "file": "unlocks/basics.json", "at": [1, "tasks", 0], "to": [], "names": "smithing"},
   {"mistake": "a stage that ends with a liquid", "file": "stages/basics.json", "at": [0, "delivery"], "to": [{"item": "water", "amount": 1}], "names": "settlement"},
   {"mistake": "a clock mended with a liquid", "file": "clocks/basics.json", "at": [0, "goods"], "to": [{"item": "water", "amount": 1}], "names": "clock"},

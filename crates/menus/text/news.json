@@ -94,6 +94,8 @@
 	"news.spider_apart": "Their clockwork spider is in parts. It taught you nothing new",
 	"news.spider_lost_learned": "Others took your clockwork spider apart and learned: {name}",
 	"news.spider_lost": "Others took your clockwork spider apart and learned nothing new",
+	"news.aim": "{name} has set a goal: {goal}",
+	"news.no_aim": "{name} has taken the goal away",
 	"news.skill_grew": "{name} has grown: {n}",
 	"news.ranked_fighting": "Rank {n} in fighting: choose a skill",
 	"news.ranked_farming": "Rank {n} in farming: choose a skill",

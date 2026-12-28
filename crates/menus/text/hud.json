@@ -28,6 +28,7 @@
 	"hud.marsh": "Soft ground",
 	"hud.marsh.how": "The marsh holds feet and hooves. Boards and floors carry you.",
 	"hud.notebook": "{key}: open the notebook",
+	"hud.goal_next": "{n} to go. Next: {name}",
 	"hud.next": "Next: {name}. Unlock it with {key}.",
 	"hint.for": "For the {for}: {hint}",
 	"hint.gather": "Gather {n} × {item}.",

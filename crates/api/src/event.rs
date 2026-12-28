@@ -1,4 +1,4 @@
-use crate::{EntityId, GearSign, PlayerId, RaidSide, Reading, SiteId, TeamId};
+use crate::{Aim, EntityId, GearSign, PlayerId, RaidSide, Reading, SiteId, TeamId};
 use ff_base::{wire_enum, Pos};
 use ff_content::{ClockId, Guild, ItemId, StageId, UnlockId};
 
@@ -120,6 +120,8 @@ wire_enum! {
         140 VeinFound { player: PlayerId, ore: ItemId, first: bool, by_rod: bool, lode: bool },
         /// Told to its player: a skill that they wear has grown to this grade, 1 to 3.
         141 SkillGrew { skill: u8, grade: u8 },
+        /// Somebody has set or taken away the goal of the team.
+        142 AimSet { player: PlayerId, at: Option<Aim> },
         /// An arrow left a bow at this place. `speed` is in mm in a second; it falls as the content says.
         71 Loosed { by: PlayerId, pos: Pos, speed: Pos },
         /// The oldest arrow of `by` near this place is gone: it met a wall, the ground or somebody.

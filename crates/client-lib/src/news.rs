@@ -235,6 +235,15 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::SkillGrew { skill, grade } => {
             json!({"what": "skill_grew", "skill": content.skill(*skill)?.id, "n": grade + 1})
         }
+        Event::AimSet { player, at } => {
+            // Who set it sees it on the page.
+            if Some(*player) == client.player() {
+                return None;
+            }
+            let what = if at.is_some() { "aim" } else { "no_aim" };
+            let name = client.mates().iter().find(|m| m.player == *player).map_or("", |m| &m.name);
+            json!({"what": what, "player": player.0, "name": name, "aim": at.and_then(|at| crate::real::aim_name(content, at))})
+        }
         Event::Dam { dam, owner, sign } => {
             let what = match sign {
                 DamSign::Set { .. } => "dam_set",

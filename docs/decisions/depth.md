@@ -224,3 +224,11 @@ There were 46 skills in six small trees, and with 14 of them everybody ended up 
 A skill grows while its branch is practised, over three grades, and keeps what it has grown. So giving one back costs nothing for good, trying things out is free, and two players with the same skills still differ. Growth follows what one does anyway: there are no points to earn beside the game, and a player who plays alone reaches everything.
 
 What skills change are percentages and balance numbers of one player, plus abilities. All of them together stay within bounds that a test checks (`the_skills_that_go_together_stay_within_bounds`), and in a fight they give breath, time and knowledge more than harder blows, so a right guard still holds against anybody.
+
+## 2026-12-28: one road through all stages, with a goal
+
+The page of the stages showed one stage as a list of steps with their prices. Nobody could see where a step leads, what waits two stages on, or why a delivery matters. Now all 81 unlocks stand on one road from left to right, each behind what it needs, and between two stages stands the great clock's own house, which every great delivery raises by one more part. What the team has is there; everything else is only its outline in light, and fills from the foot up with what was brought.
+
+A team can set itself a goal anywhere on the road, however far away. The way there lights up on the page, and in the game stands what comes next and what is missing for it, so a group agrees without a word who brings what. A goal is only a sign: it changes no price and closes nothing.
+
+The rules always took the price of an unlock in parts and from several, but the page only offered the whole. Now it shows what was brought and takes what one carries, like a great delivery: with others nobody has to carry everything.

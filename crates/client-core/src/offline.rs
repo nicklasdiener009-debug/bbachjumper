@@ -272,6 +272,10 @@ impl Offline {
                 view.progress.crests = vec![(view.team, crest)];
                 return Ok(());
             }
+            PlayerCommand::Aim { at } => {
+                view.progress.aim = at;
+                return Ok(());
+            }
             // Nobody raids on the made-up land.
             PlayerCommand::SignUp { .. }
             | PlayerCommand::CancelSignUp {}

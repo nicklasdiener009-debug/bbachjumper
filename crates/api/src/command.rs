@@ -1,6 +1,6 @@
 use crate::{
-    Arrival, Barter, DepositId, EntityId, Filter, GearAct, GroundAct, GuildAct, PlayerId, PortRef, RouteStop, Signal,
-    Size, TeamId, TripId,
+    Aim, Arrival, Barter, DepositId, EntityId, Filter, GearAct, GroundAct, GuildAct, PlayerId, PortRef, RouteStop,
+    Signal, Size, TeamId, TripId,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, Wire};
 use ff_content::{
@@ -315,6 +315,8 @@ wire_enum! {
         115 Refine { machine: EntityId, lines: Lines },
         /// What a prospector does with a dowsing rod, see `GroundAct`.
         116 Ground { act: GroundAct },
+        /// Sets what the team works towards, for everybody in it, or takes the goal away. Anybody of the team may.
+        117 Aim { at: Option<Aim> },
         /// Chooses what to fight with and wear, as `ff-combat` counts them: the weapon, then head,
         /// body and limbs. Holds from then on. `Busy` while a sword is drawn nearby.
         44 Equip { gear: GearCode },

@@ -10,6 +10,7 @@ use crate::screens::map;
 use crate::screens::news::News;
 use crate::screens::quick::{self, Quick};
 use crate::screens::raid_hud::RaidHud;
+use crate::screens::road::pennant;
 use crate::{Door, Play};
 use egui::{pos2, vec2, Align, Align2, Color32, Id, Painter, Pos2, Rect, Stroke, Ui, Vec2};
 use serde_json::{json, Value};
@@ -69,6 +70,9 @@ pub struct Hud {
     after_home: Option<Value>,
     /// The answer to the plan kept on the screen.
     plan: Value,
+    /// What the team has set itself, or null, and since when it is that.
+    goal: Value,
+    set: f64,
     /// What is looked at, or null.
     glance: Value,
     since: f64,
@@ -90,6 +94,12 @@ impl Hud {
             self.since = now;
         }
         self.lesson = lesson;
+        let goal = door.ask(&json!({"ask": "goal"}));
+        let which = |g: &Value| (g["unlock"].clone(), g["stage"].clone(), g["next"].clone());
+        if which(&goal) != which(&self.goal) {
+            self.set = now;
+        }
+        self.goal = goal;
         self.body = door.ask(&json!({"ask": "body"}));
         self.old_machine = door.ask(&json!({"ask": "old_machine"}));
         let soft = yes(&door.ask(&json!({"ask": "soft"})));
@@ -134,7 +144,8 @@ impl Hud {
         self.compass(&p, kit, screen);
         self.signs(&p, kit, screen, wide.unwrap_or(USUAL_WIDE) as f32);
         self.news.show(&p, kit, &self.talk, self.looked, screen, now);
-        self.leaf(&p, kit, play, screen, now);
+        let under = self.leaf(&p, kit, play, screen, now);
+        self.goal(&p, kit, screen, under, now);
         self.first_keys(&p, kit, play, screen);
         self.voices(&p, kit, screen, now);
         self.season(&p, kit, screen, now);
@@ -306,19 +317,22 @@ impl Hud {
     }
 
     /// The one thing to do now, at the top right. The rest of the lesson is in the notebook.
-    fn leaf(&self, p: &Painter, kit: &Kit, play: &Play, screen: Rect, now: f64) {
+    /// Returns where it ends.
+    fn leaf(&self, p: &Painter, kit: &Kit, play: &Play, screen: Rect, now: f64) -> f32 {
         let l = &self.lesson;
         let unlock = text_of(&l["unlock"]);
-        // Its tasks wait at home: on an expedition they would only point the wrong way.
-        if unlock.is_empty() || num(&self.expedition["ends_s"]) > 0.0 {
-            return;
+        let top = screen.top() + 40.0;
+        // Its tasks wait at home: on an expedition they would only point the wrong way. And a team that has a goal needs
+        // no other after the lesson.
+        if unlock.is_empty() || num(&self.expedition["ends_s"]) > 0.0 || yes(&l["done"]) && !self.goal.is_null() {
+            return top;
         }
         let w = &kit.words;
         let seen = ((now - self.since) / 0.6).clamp(0.0, 1.0) as f32;
         let mut p = p.clone();
         p.multiply_opacity(seen);
         // It slides in from the side.
-        let at = pos2(screen.right() - 332.0 + (1.0 - seen) * 24.0, screen.top() + 40.0);
+        let at = pos2(screen.right() - 332.0 + (1.0 - seen) * 24.0, top);
         m::pool(kit, &p, pos2(screen.right() - 30.0, screen.top() + 90.0), vec2(600.0, 320.0), 0.72);
         let title = w.name("unlock", unlock);
         m::fitted(&p, at, LEAF, &title, 27.0, BONE, Weight::Title);
@@ -367,6 +381,38 @@ impl Hud {
             counts(kit, &p, at.x, &mut y, cost);
             step(kit, play, &p, at.x, &mut y, &l["hint"]);
         }
+        y + 18.0
+    }
+
+    /// What the team has set itself, below the lesson: the next step of the way there, and what is still missing for it.
+    fn goal(&self, p: &Painter, kit: &Kit, screen: Rect, top: f32, now: f64) {
+        let g = &self.goal;
+        if g.is_null() || num(&self.expedition["ends_s"]) > 0.0 {
+            return;
+        }
+        let w = &kit.words;
+        let seen = ((now - self.set) / 0.6).clamp(0.0, 1.0) as f32;
+        let mut p = p.clone();
+        p.multiply_opacity(seen);
+        let at = pos2(screen.right() - 332.0 + (1.0 - seen) * 24.0, top);
+        m::pool(kit, &p, pos2(screen.right() - 30.0, top + 60.0), vec2(600.0, 240.0), 0.6);
+        let delivery = |stage: &Value| w.with("stage.gate", &[("stage", &w.name("stage", text_of(stage)))]);
+        let named = |unlock: &Value, stage: &Value| match text_of(unlock) {
+            "" => delivery(stage),
+            unlock => w.name("unlock", unlock),
+        };
+        let (goal, next) = (named(&g["unlock"], &g["stage"]), named(&g["next"], &g["now"]));
+        pennant(&p, at + vec2(1.0, 26.0));
+        m::fitted(&p, at + vec2(28.0, 0.0), LEAF - 28.0, &goal, 24.0, BONE, Weight::Title);
+        let mut y = at.y + 36.0;
+        if next != goal {
+            let words = w.with("hud.goal_next", &[("name", &next), ("n", &w.number(num(&g["left"]), 0))]);
+            y += m::fitted(&p, pos2(at.x, y), LEAF, &words, m::SENTENCE, DIM, Weight::Medium).height() + 8.0;
+        }
+        let goods = list(&g["goods"]).iter();
+        let goods = goods
+            .map(|c| (format!("item.{}", text_of(&c["item"])), num(&c["have"]).min(num(&c["need"])), num(&c["need"])));
+        counts(kit, &p, at.x, &mut y, goods);
     }
 
     /// The keys a new player needs, at the top left, through the first lessons.

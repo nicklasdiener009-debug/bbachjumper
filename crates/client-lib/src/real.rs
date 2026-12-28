@@ -12,7 +12,7 @@ use crate::signals;
 use crate::village;
 use crate::{glance, signs, spider};
 use ff_api::{
-    Barter, BuildKind, EntityId, Filter, GroundAct, GuildAct, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId,
+    Aim, Barter, BuildKind, EntityId, Filter, GroundAct, GuildAct, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId,
     Stack,
 };
 use ff_client_core::carts::{yard_kind, YARDS};
@@ -27,6 +27,7 @@ use ff_content::{
 use ff_menus::relief::{Shape as Relief, Spot};
 use ff_menus::Door;
 use ff_protocol::wound;
+use ff_screens::road::DELIVERY;
 use ff_screens::start::{clean, Invitation};
 use ff_screens::{map, Catalogue, Deeds, Files, Game, Screens, Setup, Standing};
 use serde_json::{json, Value};
@@ -1299,6 +1300,14 @@ fn wall_store(client: &Client, entity: EntityId) -> Option<ff_screens::WallStore
     Some(store)
 }
 
+/// What the menus call a goal of the team.
+pub(crate) fn aim_name(content: &Content, at: Aim) -> Option<String> {
+    match at {
+        Aim::Unlock { unlock } => Some(content.unlock(unlock)?.id.clone()),
+        Aim::Delivery { stage } => Some(format!("{DELIVERY}{}", content.stage(stage)?.id)),
+    }
+}
+
 /// As the server has them.
 const HALL: &str = "market_hall";
 const HAND_REACH_MM: u64 = 6000;
@@ -1392,6 +1401,15 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     let brought =
         |d: &ff_client_core::Delivery| Some((content.item(d.item)?.id.clone(), d.all.saturating_sub(d.missing)));
     game.delivered = team.delivery.iter().filter_map(brought).collect();
+    let pct = content.balance.get(&format!("team_delivery_pct_{}", team.members));
+    game.asked_pct = pct.map(|n| (*n).clamp(1, 100) as u32);
+    game.asked = team.delivery.iter().filter_map(|d| Some((content.item(d.item)?.id.clone(), d.all))).collect();
+    let left = |goods: &Vec<(ItemId, u32)>| {
+        goods.iter().filter_map(|(i, n)| Some((content.item(*i)?.id.clone(), *n))).collect::<BTreeMap<_, _>>()
+    };
+    let begun = team.begun.iter().filter_map(|(u, goods)| Some((content.unlock(*u)?.id.clone(), left(goods))));
+    game.begun = begun.collect();
+    game.aim = team.aim.and_then(|at| aim_name(content, at)).unwrap_or_default();
     game.coins = team.coins;
     let folk = client.player().and_then(|p| team.folk.iter().find(|f| f.player == p));
     let trades = folk.into_iter().flat_map(|f| &f.trades);
@@ -1507,7 +1525,7 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
             asked.filter_map(|e| standing(client, e)).collect()
         }
         // Everything the team has stored within sight.
-        "stage" | "lesson" => {
+        "stage" | "lesson" | "goal" if question["ask"] != "goal" || !game.aim.is_empty() => {
             let (told, at) = stores(client, asked);
             game.stores_at = at;
             told
@@ -2356,14 +2374,24 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
         // All that is carried and still missing.
         "deliver" => {
             let item = item()?;
-            let missing = client.progress().delivery.iter().find(|d| d.item == item).ok_or("invalid")?.missing;
-            let amount = missing.min(carries(item));
-            if amount == 0 {
+            let goods = &client.progress().delivery;
+            let amount = goods.iter().find(|d| d.item == item).ok_or("invalid")?.missing.min(carries(item));
+            // When it asks for less than was brought, the server only waits for a word.
+            if amount == 0 && goods.iter().any(|d| d.missing > 0) {
                 return Err("not_enough_items");
             }
             PlayerCommand::GiveForStage { item, amount }
         }
-        // Item by item: with the last one it is reached.
+        "aim" => {
+            let at = match (text("at"), text("at").strip_prefix(DELIVERY)) {
+                ("", _) => None,
+                (_, Some(stage)) => Some(Aim::Delivery { stage: content.find_stage(stage).ok_or("invalid")? }),
+                (unlock, None) => Some(Aim::Unlock { unlock: content.find_unlock(unlock).ok_or("invalid")? }),
+            };
+            PlayerCommand::Aim { at }
+        }
+        // All that is carried and still missing, item by item: with the last one it is reached. The others of the team
+        // may bring the rest.
         "buy_unlock" => {
             let id = content.find_unlock(text("unlock")).ok_or("invalid")?;
             let unlock = content.unlock(id).ok_or("invalid")?;
@@ -2373,11 +2401,16 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             }
             let begun = client.progress().begun.iter().find(|(u, _)| *u == id);
             let missing = begun.map_or(&unlock.cost, |(_, left)| left);
-            if missing.iter().any(|(item, amount)| carries(*item) < *amount) {
-                return Err("not_enough_items");
+            let part = |&(item, amount): &(ItemId, u32)| {
+                let amount = amount.min(carries(item));
+                (amount > 0).then_some(PlayerCommand::GiveForUnlock { unlock: id, item, amount })
+            };
+            let mut all: Vec<_> = missing.iter().filter_map(part).collect();
+            if let (true, Some((item, _))) = (missing.is_empty(), unlock.cost.first()) {
+                // It has become cheaper than what was brought: the server only waits for a word.
+                all.push(PlayerCommand::GiveForUnlock { unlock: id, item: *item, amount: 0 });
             }
-            let give = |&(item, amount): &(ItemId, u32)| PlayerCommand::GiveForUnlock { unlock: id, item, amount };
-            return Ok(missing.iter().filter(|(_, amount)| *amount > 0).map(give).collect());
+            return if all.is_empty() { Err("not_enough_items") } else { Ok(all) };
         }
         _ => return Err("not_possible_here"),
     };

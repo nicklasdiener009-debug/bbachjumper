@@ -390,11 +390,12 @@ for i,(nm,k,st,sz,h,c,u,n) in STRUCT.items():
 LESSON={c[0]:c[1] for _,c,_ in rows("lessons.txt")}
 unlocks=[]; order={}; seen=set(); prev=None
 for sec,c,n in rows("charters.txt"):
-    name,cost,rs,ms,ts=(c+[""]*5)[:5]; built=[x.strip() for x in ms.split(",") if x.strip() in STRUCT]; ms=",".join(x for x in ms.split(",") if x.strip() not in STRUCT); sp=lambda t:[x.strip() for x in t.split(",") if x.strip()]
+    name,cost,rs,ms,ts,like=(c+[""]*6)[:6]; built=[x.strip() for x in ms.split(",") if x.strip() in STRUCT]; ms=",".join(x for x in ms.split(",") if x.strip() not in STRUCT); sp=lambda t:[x.strip() for x in t.split(",") if x.strip()]
     st=1 if sec=="start" else int(sec.split()[1]); rl=[]
     for r in sp(rs): rl += ["fill_"+r[8:],"empty_"+r[8:]] if r.startswith("barrels:") else [r]
     u={"id":sid(name),"name":name,"stage":SID[st-1],"how":"start" if sec=="start" else "milestone","gives":{k:v for k,v in (("recipes",rl),("machines",sp(ms)),("transports",sp(ts)),("structures",built)) if v}}
     if sec!="start": order[st]=order.get(st,0)+1; u["order"]=order[st]; u["cost"]=scaled(parts(cost),SCALE["unlocks"][st-1])
+    if like: u["like"]=like
     if name in LESSON: u["note"]=LESSON[name]
     prev=u["id"]; unlocks.append(u)
 for u in unlocks:

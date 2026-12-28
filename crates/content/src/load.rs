@@ -1124,6 +1124,10 @@ impl Content {
         let mut unlocks = Vec::new();
         for (id, mut e) in each("unlocks") {
             let mut gives: BTreeMap<String, Vec<String>> = e.need("gives")?;
+            // whose picture stands for it, for the menus
+            if let Some(like) = e.maybe::<String>("like")?.filter(|like| !gives.values().flatten().any(|g| g == like)) {
+                return e.wrong(&format!("like: it doesn't give {like}"));
+            }
             let mut take = |kind: &str| gives.remove(kind).unwrap_or_default();
             let (r, m, t, s) = (take("recipes"), take("machines"), take("transports"), take("structures"));
             let needs = e.or("needs")?;

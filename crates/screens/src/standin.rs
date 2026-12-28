@@ -233,10 +233,34 @@ impl Screens {
                 if !u.needs.iter().all(|n| self.game.unlocked.contains(n)) {
                     return Err("not_unlocked");
                 }
-                self.pay(&u.cost)?;
-                self.game.unlocked.insert(u.id);
-                self.game.deeds.made.clear();
+                // As much of it as is carried; the others of the team may bring the rest.
+                let mut left = self
+                    .game
+                    .begun
+                    .remove(&u.id)
+                    .unwrap_or_else(|| u.cost.iter().map(|a| (a.item.clone(), a.amount as u32)).collect());
+                let before: u32 = left.values().sum();
+                for (item, n) in &mut left {
+                    let part = (*n).min(self.game.carries(item));
+                    take(&mut self.game.bag, item, part);
+                    *n -= part;
+                }
+                left.retain(|_, n| *n > 0);
+                if left.is_empty() {
+                    if self.game.aim == u.id {
+                        self.game.aim.clear();
+                    }
+                    self.game.unlocked.insert(u.id);
+                    self.game.deeds.made.clear();
+                } else {
+                    let nothing = left.values().sum::<u32>() == before;
+                    self.game.begun.insert(u.id, left);
+                    if nothing {
+                        return Err("not_enough_items");
+                    }
+                }
             }
+            "aim" => self.game.aim = text("at"),
             "sell" => {
                 let value = self.all.items.get(&item).and_then(|i| i.value).ok_or("not_possible_here")?;
                 if self.game.carries(&item) < amount || amount == 0 {

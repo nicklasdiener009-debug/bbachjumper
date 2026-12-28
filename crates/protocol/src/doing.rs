@@ -164,6 +164,7 @@ impl Doing {
             | Arrange { .. }
             | SplitStack { .. }
             | SetCrest { .. }
+            | Aim { .. }
             | SetLook { .. }
             | ChooseTrades { .. }
             | ChooseGuild { .. }
