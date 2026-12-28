@@ -94,6 +94,10 @@ public:
 	/// The eyes are suddenly somewhere else: a new start, a journey, a measured view. FFSky then waits for nothing.
 	bool bElsewhere = true;
 
+	/// What the hands are about to build would fill this. FFHands writes it in every frame, FFLand lays the grass down
+	/// there and empties it.
+	FBox Site = FBox(ForceInit);
+
 	/// The horses near the eyes, see FFHorses.h.
 	FFFHorses Horses;
 
