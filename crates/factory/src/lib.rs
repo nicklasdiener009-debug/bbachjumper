@@ -60,7 +60,7 @@ pub use why::{Beginning, Overview, Root, Short, Stands, Survey, Traces, Why};
 
 use ff_api::{EntityId, Filter, PlayerId, PortRef, Refusal, SiteChange, SiteId, Stack};
 use ff_base::{Bad, Reader};
-use ff_content::{Amounts, Content, Craft, Guild, ItemId, Lines, Machine, MachineId, RecipeId, Tier};
+use ff_content::{Amounts, Content, Craft, Guild, ItemId, Lines, Machine, MachineId, RecipeId, Tier, Touch};
 pub use node::{Aid, MOST_WATER};
 use node::{Grade, Kind, Node, Slots};
 use site::{Built, Site};
@@ -403,6 +403,13 @@ impl Factory {
     /// How far a machine is refined.
     pub fn lines(&self, entity: EntityId) -> Lines {
         self.made(entity).map_or(Lines::default(), |n| n.lines)
+    }
+
+    /// What its craft makes of a machine together with these lines, whether it has them or not.
+    pub fn touch(&self, content: &Content, entity: EntityId, lines: Lines) -> Option<Touch> {
+        let node = self.made(entity)?;
+        let node::Kind::Machine(id) = node.kind else { return None };
+        Some(node::Make { lines, ..node.make() }.touch(content, id, content.machine(id)?))
     }
 
     /// What a machine that works, or one that the wind or a river drives, gets from outside; `None` for everything else.

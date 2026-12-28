@@ -11,7 +11,7 @@ use crate::shelf::Shelf;
 use crate::signals;
 use crate::village;
 use crate::{glance, signs, spider};
-use ff_api::{Barter, BuildKind, EntityId, Filter, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId, Stack};
+use ff_api::{Barter, BuildKind, EntityId, Filter, GuildAct, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId, Stack};
 use ff_client_core::carts::{yard_kind, YARDS};
 use ff_client_core::{
     BuiltKind, Client, MachineState, MachineView, MarkSeen, Parting as End, Said, Shape, Speaker, State,
@@ -944,7 +944,7 @@ fn team_here(client: &Client) -> Vec<ff_screens::Mate> {
         ff_screens::Mate {
             name: clean(name, LONGEST_NAME),
             me: player == client.player(),
-            guild: guild.map_or_else(String::new, |(_, g)| g.id().to_owned()),
+            guild: guild.and_then(|(_, c)| c.main).map_or_else(String::new, |g| g.id().to_owned()),
             trades: folk.into_iter().flat_map(|f| &f.trades).map(|t| t.id().to_owned()).collect(),
             to: [(at[0] - me.feet[0]) / 1000.0, (at[1] - me.feet[2]) / 1000.0],
             seen: does.is_some(),
@@ -1315,6 +1315,18 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     let (mine, mates) = client.guilds();
     game.guild = mine.map_or_else(String::new, |g| g.id().to_owned());
     game.mates = mates.iter().map(|g| g.id().to_owned()).collect();
+    if let Some(calling) = client.calling() {
+        game.side_guild = calling.side.map_or_else(String::new, |g| g.id().to_owned());
+        for worked in &calling.works {
+            let Some(rules) = content.guild(worked.guild) else { continue };
+            let all = (1..=ff_content::GUILD_RANKS).flat_map(|r| (1..=ff_content::WORKS_PER_RANK).map(move |p| (r, p)));
+            let made = all.filter(|(r, p)| worked.has(*r, *p));
+            game.works_made.extend(made.filter_map(|(r, p)| Some(rules.work(r, p)?.id.clone())));
+            game.works_used.extend(works(content, ff_content::Craft { guild: worked.guild, marks: worked.marks }));
+        }
+    }
+    game.alone = team.members <= 1;
+    game.hands_rest = u32::try_from(client.hands_rest().div_ceil(1_000_000)).unwrap_or(u32::MAX);
     let offer = |o: &ff_client_core::Offer| {
         let item = content.item(o.item)?.id.clone();
         Some(ff_screens::Offer { item, price: o.price, left: o.left })
@@ -1491,27 +1503,59 @@ fn carrier(client: &Client, entity: EntityId) -> Option<Standing> {
     Some(Standing {
         entity: u64::from(entity.0),
         machine: kind.id.clone(),
-        work: String::new(),
-        setup: Setup::default(),
-        pattern: Vec::new(),
-        worked: None,
-        key_part_gone: false,
-        craft: String::new(),
-        at: None,
-        country: String::new(),
-        height_m: 0.0,
-        richness_pct: 100.0,
-        on: true,
-        state: "working".to_owned(),
-        about: String::new(),
-        done_pct: 0.0,
         holds: holds.collect(),
         horse: (kind.kind == TransportKind::Mount).then(|| {
             let ff_client_core::Traits { pace, hardy, load } = vehicle.traits;
             ff_screens::Horse { pace, hardy, load, young: vehicle.young }
         }),
-        noise: None,
+        ..Standing::default()
     })
+}
+
+/// The ids of the master works in use, from the first rank on.
+fn works(content: &ff_content::Content, craft: ff_content::Craft) -> Vec<String> {
+    let rules = content.guild(craft.guild).into_iter();
+    let used = |g| (1..=ff_content::GUILD_RANKS).filter_map(move |r| craft_work(g, craft, r));
+    rules.flat_map(used).collect()
+}
+
+fn craft_work(rules: &ff_content::GuildRules, craft: ff_content::Craft, rank: u8) -> Option<String> {
+    Some(rules.work(rank, craft.marks.pick(rank)?)?.id.clone())
+}
+
+/// The name of somebody of the team who is here.
+fn known_as(client: &Client, player: PlayerId) -> Option<String> {
+    let name = client.mates().iter().find(|m| m.player == player).map(|m| m.name.as_str());
+    name.map(|n| clean(n, LONGEST_NAME))
+}
+
+fn touch(t: &ff_content::Touch) -> ff_screens::Touch {
+    ff_screens::Touch {
+        speed_pct: t.speed_pct.into(),
+        power_pct: t.power_pct.into(),
+        force_pct: t.force_pct.into(),
+        fuel_pct: t.fuel_pct.into(),
+        waste_pct: t.waste_pct.into(),
+        room_pct: t.room_pct.into(),
+        noise_pct: t.noise_pct.into(),
+        pull_pct: t.pull_pct.into(),
+        free_every: t.free_every.into(),
+        extra_every: t.extra_every.into(),
+        ..ff_screens::Touch::default()
+    }
+}
+
+fn refine(content: &ff_content::Content, r: ff_client_core::Refined) -> ff_screens::Refine {
+    let stack =
+        |(item, amount): (ItemId, u32)| Some(ff_screens::Stack { item: content.item(item)?.id.clone(), amount });
+    let line = |(l, rules): (ff_client_core::RefinedLine, &ff_content::Refining)| ff_screens::RefineLine {
+        id: rules.id.clone(),
+        steps: l.steps,
+        useful: l.useful,
+        cost: l.cost.into_iter().filter_map(stack).collect(),
+        then: touch(&l.then),
+    };
+    ff_screens::Refine { most: r.most, lines: r.lines.into_iter().zip(&content.refining).map(line).collect() }
 }
 
 /// A machine or chest of the own team. `None` when it is gone, too far away or not ours.
@@ -1559,6 +1603,7 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
         None if kind.kind == MachineKind::Generator => ("waiting", lacks(kind, inside)),
         None => ("waiting", missing()),
     };
+    let craft = client.craft(entity);
     // One entry for each slot, as the bag has them, in the order the players put them in.
     let mut holds = vec![];
     let order = client.order(entity);
@@ -1582,12 +1627,16 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
             speed: f64::from(view.speed),
             tier: view.tier.into(),
             parts: view.parts.into_iter().flatten().map(name).collect(),
-            craft: String::new(),
+            touch: touch(&client.touch_of(entity)),
             aid_speed: view.aid.speed.into(),
             aid_force: view.aid.force.into(),
             muffle_pct: if view.muffled { content.muffled_speed_pct().into() } else { 100.0 },
         },
-        craft: view.guild.map_or_else(String::new, |g| g.id().to_owned()),
+        craft: craft.map_or_else(String::new, |(c, _)| c.guild.id().to_owned()),
+        craft_works: craft.map_or_else(Vec::new, |(c, _)| works(content, c)),
+        maker: craft.and_then(|(_, maker)| known_as(client, maker?)).unwrap_or_default(),
+        refine: client.refining(entity).map(|r| refine(content, r)),
+        may_drive: client.may_drive(entity),
         key_part_gone: view.part_missing,
         at: Some([f64::from(pos.x) / 1000.0, f64::from(pos.z) / 1000.0]),
         richness_pct: richness(client, kind, pos),
@@ -1927,6 +1976,35 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
         "choose_guild" => {
             let guild = ff_client_core::Guild::ALL.into_iter().find(|g| g.id() == text("guild")).ok_or("invalid")?;
             PlayerCommand::ChooseGuild { guild }
+        }
+        // Without one: lets the second guild go.
+        "side_guild" => {
+            let guild = match text("guild") {
+                "" => None,
+                id => Some(ff_client_core::Guild::ALL.into_iter().find(|g| g.id() == id).ok_or("invalid")?),
+            };
+            PlayerCommand::Guild { act: GuildAct::Side { guild } }
+        }
+        "master_work" => {
+            let found = content.guilds.iter().find_map(|g| {
+                let at = g.works.iter().position(|w| w.id == text("work"))? as u8;
+                Some((g.guild, at / ff_content::WORKS_PER_RANK + 1, at % ff_content::WORKS_PER_RANK + 1))
+            });
+            let (guild, rank, pick) = found.ok_or("invalid")?;
+            PlayerCommand::Guild { act: GuildAct::Work { guild, rank, pick } }
+        }
+        "lend_hand" => PlayerCommand::Guild { act: GuildAct::LendHand { machine: entity()? } },
+        // One step more or less in one line; the others stay as they are.
+        "refine" => {
+            let machine = entity()?;
+            let at = content.refining.iter().position(|r| r.id == text("line")).ok_or("invalid")?;
+            let had = client.lines(machine);
+            let steps = match wish["less"] == true {
+                true => had.steps(at).checked_sub(1),
+                false => had.steps(at).checked_add(1),
+            };
+            let lines = steps.and_then(|n| had.with(at, n)).ok_or("not_possible_here")?;
+            PlayerCommand::Refine { machine, lines }
         }
         "ask_village" => {
             let item = if text("item").is_empty() { None } else { Some(item()?) };

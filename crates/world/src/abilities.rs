@@ -63,7 +63,8 @@ impl World {
         near.map(|(id, _)| id).collect()
     }
 
-    /// The one key for all skills that need a word. Which one follows from what the player is doing.
+    /// The one key for all skills that need a word, and for the hand that is lent to a machine. Which one follows from what
+    /// the player is doing.
     pub(crate) fn use_skill(&mut self, who: Who) -> Result<(), Refusal> {
         use Ability::{Cry, HoldWalls, Hurl, RaiseWall, Scan};
         let armed = self.fights.is_armed(who.id);
@@ -80,6 +81,13 @@ impl World {
         };
         let mut no = Refusal::NotPossibleHere {};
         for ability in choice {
+            // beside a machine of the own craft nobody looks around for old ones
+            if let Some(machine) = Some(ability).filter(|a| *a == Scan).and_then(|_| self.machine_at_hand(who)) {
+                match self.lend_hand(who, machine) {
+                    Ok(()) => return Ok(()),
+                    Err(why) => no = why,
+                }
+            }
             if !self.able(who.id, ability) {
                 continue;
             }

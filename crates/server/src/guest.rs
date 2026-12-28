@@ -562,6 +562,7 @@ fn team_news(game: &Game, team: TeamId) -> TeamNews {
             .filter(|(_, p)| p.team == team)
             .filter_map(|(id, _)| Some((id, world.calling(id)?.clone())))
             .collect(),
+        members: world.players().all().filter(|(_, p)| p.team == team).count().min(255) as u8,
         village: village_news(world.village_view(team)),
     }
 }

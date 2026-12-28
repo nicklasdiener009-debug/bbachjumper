@@ -5,7 +5,7 @@
 //! unless it can be sold or thrown away.
 
 use crate::simplex::{solve, Is, Row};
-use crate::{Amount, Catalogue, Machine, Open, PerMin};
+use crate::{Amount, Catalogue, Machine, Open, PerMin, Touch};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -22,8 +22,8 @@ pub struct Setup {
     pub speed: f64,
     pub tier: usize,
     pub parts: Vec<String>,
-    /// The guild whose craft it carries; empty for none.
-    pub craft: String,
+    /// What the craft it carries and its refining make of it.
+    pub touch: Touch,
     /// What guild clocks nearby and a raid its team went out on give it: percent faster, and percent less force.
     pub aid_speed: f64,
     pub aid_force: f64,
@@ -37,7 +37,7 @@ impl Default for Setup {
             speed: 100.0,
             tier: 0,
             parts: Vec::new(),
-            craft: String::new(),
+            touch: Touch::default(),
             aid_speed: 0.0,
             aid_force: 0.0,
             muffle_pct: 100.0,
@@ -70,6 +70,7 @@ struct Factors {
     power: f64,
     by_product: f64,
     inputs: f64,
+    free_every: f64,
     output: f64,
     fuel_time: f64,
     supply: Vec<PerMin>,
@@ -81,6 +82,7 @@ fn factors(all: &Catalogue, machine: &Machine, setup: &Setup) -> Factors {
         power: machine.power_at(setup.speed),
         by_product: 1.0,
         inputs: 1.0,
+        free_every: f64::INFINITY,
         output: 1.0,
         fuel_time: 1.0,
         supply: Vec::new(),
@@ -96,10 +98,21 @@ fn factors(all: &Catalogue, machine: &Machine, setup: &Setup) -> Factors {
         f.output *= e.output_pct / 100.0;
         f.fuel_time *= e.fuel_time_pct / 100.0;
         if e.free_run_every > 0.0 {
-            f.inputs *= 1.0 - 1.0 / e.free_run_every;
+            f.free_every = f.free_every.min(e.free_run_every);
         }
         f.supply.extend(e.supply.iter().cloned());
     }
+    let t = &setup.touch;
+    f.speed *= t.speed_pct / 100.0;
+    f.power *= t.power_pct / 100.0;
+    f.by_product *= t.waste_pct / 100.0;
+    f.output *= t.force_pct / 100.0;
+    f.fuel_time *= t.fuel_pct / 100.0;
+    if t.free_every > 0.0 {
+        f.free_every = f.free_every.min(t.free_every);
+    }
+    // One run in so many takes nothing, and only the most frequent of all counts.
+    f.inputs = 1.0 - 1.0 / f.free_every;
     f.speed *= 1.0 + setup.aid_speed / 100.0;
     if machine.kind == "generator" {
         f.output *= 1.0 + setup.aid_speed / 100.0;
@@ -109,18 +122,6 @@ fn factors(all: &Catalogue, machine: &Machine, setup: &Setup) -> Factors {
         f.output *= setup.muffle_pct / 100.0;
     } else {
         f.speed *= setup.muffle_pct / 100.0;
-    }
-    let craft = all.guilds.get(&setup.craft);
-    if let Some(g) = craft {
-        if g.speed_pct > 0.0 {
-            f.speed *= g.speed_pct / 100.0;
-        }
-        if g.force_pct > 0.0 {
-            f.output *= g.force_pct / 100.0;
-        }
-        if g.free_run_every > 0.0 {
-            f.inputs *= 1.0 - 1.0 / g.free_run_every;
-        }
     }
     // Rounded down once, at the end. The small extra keeps 70 from becoming 69.99.
     f.speed = (f.speed + TINY).floor().max(1.0);
@@ -184,7 +185,7 @@ pub fn process(all: &Catalogue, of: &str, machine: &str, setup: &Setup) -> Optio
             p.inputs = rates(&r.inputs, runs * f.inputs, 1.0);
             p.outputs = rates(&r.outputs, runs, f.by_product);
             // A craft that gets more out of what leaves something over.
-            let extra = all.guilds.get(&setup.craft).map_or(0.0, |g| g.extra_run_every);
+            let extra = setup.touch.extra_every;
             if extra > 0.0 && p.outputs.len() > 1 {
                 p.outputs[0].per_min *= 1.0 + 1.0 / extra;
             }

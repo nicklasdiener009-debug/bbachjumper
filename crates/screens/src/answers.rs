@@ -1,6 +1,6 @@
 //! Turns a question into an answer. `README.md` lists them.
 
-use crate::catalogue::{Knack, Region, BRANCHES};
+use crate::catalogue::{Gift, Guild, Knack, Region, Touch, Work, BRANCHES, GUILD_RANKS, WORKS_PER_RANK};
 use crate::start::Start;
 use crate::{
     count, line, plan, process, Amount, Catalogue, Clock, ClockState, Game, Open, Setup, Standing, Transport, Wish,
@@ -23,8 +23,6 @@ fn until(reach: &str) -> Option<&str> {
 /// The one machine where goods are sold and bought.
 const MARKET: &str = "market_hall";
 
-/// The first stage from which a player may join a guild; the server holds to the same.
-const GUILDS_FROM: u32 = 2;
 /// What skills give that waits for the skill key.
 const ON_KEY: [&str; 5] = ["cry", "hurl", "raise_wall", "hold_walls", "scan"];
 
@@ -333,7 +331,8 @@ impl Screens {
                 "cost": cost, "can_pay": can_pay, "slower_pct": 100u32.saturating_sub(n.speed_pct)})
         });
         Some(json!({
-            "noise": noise,
+            "noise": noise, "refine": self.refining(at), "maker": at.maker, "may_drive": at.may_drive,
+            "hands_rest": self.game.hands_rest, "craft_works": at.craft_works.iter().map(|w| self.work_name(w)).collect::<Vec<_>>(),
             "entity": entity, "machine": m.id, "kind": m.kind, "tier": tier, "built_tier": at.setup.tier,
             "craft": at.craft, "aid_speed": at.setup.aid_speed, "aid_force": at.setup.aid_force, "tier_name": tier.checked_sub(1).and_then(|t| m.tiers.get(t)).map(|t| &t.name),
             "key_part_have": key_part.as_ref().map_or(0, |k| self.game.carries(k)), "key_part": key_part, "key_part_gone": at.key_part_gone, "next_tier": next,
@@ -358,7 +357,9 @@ impl Screens {
     /// and `bench` names where one has to stand for it. With it: what one makes standing at that machine.
     fn hand(&self, at: Option<&str>) -> Vec<Value> {
         let mine = self.game.skills.iter().filter_map(|s| self.all.skills.get(s));
-        let skilled: Vec<&String> = mine.flat_map(|s| &s.by_hand).collect();
+        let works = self.all.guilds.values().flat_map(|g| &g.works);
+        let works = works.filter(|w| self.game.works_used.contains(&w.gift.knack.id));
+        let skilled: Vec<&String> = mine.flat_map(|s| &s.by_hand).chain(works.flat_map(|w| &w.gift.by_hand)).collect();
         self
             .open("now")
             .recipes
@@ -582,28 +583,111 @@ impl Screens {
         json!({"trades": trades, "fare": fare})
     }
 
-    /// The guilds, what each gives, and which the player and the others are in.
-    pub(crate) fn guilds_open(&self) -> bool {
-        !self.all.guilds.is_empty() && self.all.stage_order(&self.game.stage) >= GUILDS_FROM
+    /// A balance number of the guilds; the server holds to the same.
+    fn guild_number(&self, id: &str, or: u32) -> u32 {
+        self.all.fights.get(id).map_or(or, |n| *n as u32)
     }
 
+    pub(crate) fn guilds_open(&self) -> bool {
+        let from = self.guild_number("guild_from_stage", 1);
+        !self.all.guilds.is_empty() && self.all.stage_order(&self.game.stage) >= from
+    }
+
+    /// The guilds with what each gives and its master works, and which the player and the others are in.
     fn guild(&self) -> Value {
-        let all = &self.all;
-        let order = all.stage_order(&self.game.stage);
-        let guilds: Vec<Value> = all
-            .guilds
-            .values()
+        let (all, game) = (&self.all, &self.game);
+        let order = all.stage_order(&game.stage);
+        let side_rank = self.guild_number("guild_side_rank", 3) as usize;
+        let side_from = self.guild_number("guild_side_from_stage", 3);
+        let mut guilds: Vec<&Guild> = all.guilds.values().collect();
+        // The own ones first, and the others as the game counts them.
+        let place = |g: &Guild| match &g.gift.knack.id {
+            id if *id == game.guild => 0,
+            id if *id == game.side_guild => 1,
+            _ => 2,
+        };
+        guilds.sort_by_key(|g| place(g));
+        let guilds: Vec<Value> = guilds
+            .into_iter()
             .map(|g| {
+                let id = &g.gift.knack.id;
+                let used = |w: &&Work| game.works_used.contains(&w.gift.knack.id);
+                let rank = g.works.chunks(WORKS_PER_RANK).take_while(|r| r.iter().any(|w| used(&w))).count();
+                let most = match () {
+                    () if *id == game.guild => GUILD_RANKS,
+                    () if *id == game.side_guild => side_rank,
+                    () => 0,
+                };
+                let ranks: Vec<Value> = (g.works.chunks(WORKS_PER_RANK).enumerate())
+                    .map(|(at, works)| {
+                        let why = match at + 1 {
+                            n if most > 0 && n > most => "side",
+                            n if n > order as usize => "stage",
+                            n if n > rank + 1 => "rank",
+                            _ => "",
+                        };
+                        let works: Vec<Value> = works.iter().map(|w| self.work(w, most > 0 && why.is_empty())).collect();
+                        json!({"why": why, "works": works})
+                    })
+                    .collect();
                 let (cost, can_pay) = self.price(&g.change_cost);
-                json!({"id": g.id, "description": g.description, "machines": g.machines, "hand": g.hand,
-                    "speed_pct": g.speed_pct, "force_pct": g.force_pct, "free_run_every": g.free_run_every,
-                    "extra_run_every": g.extra_run_every, "carry_pct": g.carry_pct,
-                    "belt_gap_pct": g.belt_gap_pct, "hand_speed_pct": g.hand_speed_pct,
-                    "mates": self.game.mates.iter().filter(|m| **m == g.id).count(),
-                    "cost": cost, "can_pay": can_pay})
+                json!({"id": id, "description": g.gift.knack.description, "machines": g.machines,
+                    "every_machine": g.every_machine, "hand": g.hand, "hand_speed_pct": g.hand_speed_pct,
+                    "gives": gives(&g.gift), "rank": rank, "ranks": ranks,
+                    "mates": game.mates.iter().filter(|m| *m == id).count(), "cost": cost, "can_pay": can_pay})
             })
             .collect();
-        json!({"mine": self.game.guild, "open": order >= GUILDS_FROM, "from": GUILDS_FROM, "guilds": guilds})
+        // Nothing is paid for the first one, nor by anybody while the team is in its first stage.
+        json!({"mine": game.guild, "side": game.side_guild, "open": self.guilds_open(), "order": order,
+            "free": order <= 1 || game.guild.is_empty(),
+            "side_free": order <= 1 || game.side_guild.is_empty() && !self.has_other_works(),
+            "side_open": !game.guild.is_empty() && (game.alone || order >= side_from), "side_from": side_from,
+            "side_rank": side_rank, "guilds": guilds})
+    }
+
+    /// Whether the player has made anything in a guild that isn't their main one.
+    fn has_other_works(&self) -> bool {
+        let others = self.all.guilds.values().filter(|g| g.gift.knack.id != self.game.guild);
+        others.flat_map(|g| &g.works).any(|w| self.game.works_made.contains(&w.gift.knack.id))
+    }
+
+    /// The name of a master work with its id.
+    fn work_name(&self, id: &str) -> Value {
+        let mut works = self.all.guilds.values().flat_map(|g| &g.works);
+        json!({"id": id, "name": works.find(|w| w.gift.knack.id == id).map(|w| &w.gift.knack.name)})
+    }
+
+    /// One master work, and whether it can be made or put in use now.
+    fn work(&self, w: &Work, open: bool) -> Value {
+        let id = &w.gift.knack.id;
+        let (made, used) = (self.game.works_made.contains(id), self.game.works_used.contains(id));
+        let (cost, can_pay) = self.price(&w.price);
+        json!({"id": id, "name": w.gift.knack.name, "made": made, "used": used, "gives": gives(&w.gift), "cost": cost,
+            "can": open && !used && (made || can_pay)})
+    }
+
+    /// How far a machine is refined, with what the next step in each line takes and what the machine makes then.
+    fn refining(&self, at: &crate::Standing) -> Option<Value> {
+        let refine = at.refine.as_ref()?;
+        let used: u8 = refine.lines.iter().map(|l| l.steps).sum();
+        let lines: Vec<Value> = (refine.lines.iter())
+            .map(|l| {
+                let one = |s: &crate::Stack| Amount { item: s.item.clone(), amount: s.amount.into(), by_product: false };
+                let (cost, can_pay) = self.price(&l.cost.iter().map(one).collect::<Vec<_>>());
+                let why = match () {
+                    () if !l.useful => "useless",
+                    () if l.steps >= REFINE_MOST => "most",
+                    () if used >= refine.most => "full",
+                    () if !can_pay => "goods",
+                    () => "",
+                };
+                let then = crate::Setup { touch: l.then.clone(), ..at.works_as(&self.all) };
+                let step = self.all.refining.get(&l.id).map(|r| touched(&r.touch)).unwrap_or_default();
+                json!({"id": l.id, "steps": l.steps, "why": why, "cost": cost, "can_pay": can_pay, "gives": step,
+                    "then": plan::process(&self.all, &at.work, &at.machine, &then)})
+            })
+            .collect();
+        Some(json!({"most": refine.most, "used": used, "each": REFINE_MOST, "lines": lines}))
     }
 
     /// What a weapon or armour of these parts is like, roughly: the game answers this from its own rules.
@@ -781,6 +865,36 @@ impl Screens {
     pub(crate) fn standing(&mut self, entity: u64) -> Option<&mut Standing> {
         self.game.machines.iter_mut().find(|m| m.entity == entity)
     }
+}
+
+/// A line of refining takes no more steps than this.
+const REFINE_MOST: u8 = 5;
+
+/// What one touch changes: how often it counts, and of which machines if not of all.
+fn touched(touch: &Touch) -> Vec<Value> {
+    let one = |(of, n): (&str, f64)| json!({"of": of, "n": n, "each": touch.each, "machines": touch.machines});
+    touch.changes().into_iter().map(one).collect()
+}
+
+/// What a guild or a master work gives, one after the other: numbers of machines and of the player, what it lets them do
+/// and what it lets them make by hand.
+fn gives(gift: &Gift) -> Vec<Value> {
+    let mut all: Vec<Value> = gift.touches.iter().flat_map(touched).collect();
+    all.extend(changes(&gift.knack));
+    if gift.carry_pct > 0.0 {
+        all.push(json!({"of": "carry", "n": gift.carry_pct - 100.0}));
+    }
+    if gift.gap_pct > 0.0 {
+        // a smaller gap: so many more goods pass
+        all.push(json!({"of": "belts", "n": (10_000.0 / gift.gap_pct - 100.0).round()}));
+    }
+    if !gift.ability.is_empty() {
+        all.push(json!({"can": gift.ability}));
+    }
+    if !gift.by_hand.is_empty() {
+        all.push(json!({"makes": gift.by_hand}));
+    }
+    all
 }
 
 /// What a trade, a meal or a skill changes.

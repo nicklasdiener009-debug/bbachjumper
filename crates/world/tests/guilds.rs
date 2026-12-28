@@ -343,8 +343,11 @@ fn a_hand_lent_to_a_machine_makes_it_faster_for_a_while() {
     g.try_as(bea, lend(hearth)).unwrap();
     g.run(3 * second);
     assert_eq!(aid(&g), 25);
+    // With the key for skills, too: it finds the machine by itself.
     g.run(90 * second);
-    follows(&mut g, lend(hearth));
+    follows(&mut g, PlayerCommand::UseSkill {});
+    g.run(3 * second);
+    assert_eq!((aid(&g), g.attempt(PlayerCommand::UseSkill {})), (25, Err(Refusal::NotPossibleHere {})));
 }
 
 #[test]

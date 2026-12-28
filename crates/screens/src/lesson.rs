@@ -138,7 +138,9 @@ impl Screens {
     /// What else is worth knowing just now, as a key in `crates/menus/text/hud.json`: first what
     /// the player can act on, then what belongs to this lesson. Not every lesson has words.
     fn tip(&self, unlock: &str) -> String {
-        let no_guild = self.game.guild.is_empty() && self.guilds_open();
+        // It can be joined at once, but the first days have enough that is new.
+        let settled = self.all.stage_order(&self.game.stage) > 1;
+        let no_guild = settled && self.game.guild.is_empty() && self.guilds_open();
         if self.game.raid.phase == "open" {
             "tip.raid".to_owned()
         } else if no_guild {

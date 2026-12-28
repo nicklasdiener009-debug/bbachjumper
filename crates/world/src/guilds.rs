@@ -370,13 +370,28 @@ impl World {
         true
     }
 
+    /// Whether somebody could lend this machine a hand: it works, and it is of one of their crafts.
+    fn is_theirs_to_drive(&self, player: PlayerId, machine: EntityId) -> bool {
+        let Some(id) = self.machine_kind(machine).filter(|_| self.factory.aid(machine).is_some()) else { return false };
+        self.crafts(player).any(|c| self.content.guild(c.guild).is_some_and(|g| g.has_machine(id)))
+    }
+
+    /// The nearest machine within reach that this player can lend a hand and that nobody does.
+    pub(crate) fn machine_at_hand(&self, who: Who) -> Option<EntityId> {
+        let far = HAND_REACH_MM as i32;
+        let area = Box3 { low: who.pos.plus(Pos::new(-far, -far, -far)), high: who.pos.plus(Pos::new(far, far, far)) };
+        let near = self.building.blocks_near(&area).filter_map(|e| {
+            let ours = self.building.get(e).is_some_and(|b| b.team == who.team) && !self.guilds.driven.contains_key(&e);
+            let far = self.building.distance(&self.content, e, who.pos).filter(|far| *far <= HAND_REACH_MM)?;
+            (ours && self.is_theirs_to_drive(who.id, e)).then_some((far, e))
+        });
+        near.min().map(|(_, e)| e)
+    }
+
     /// Beside a machine of the own craft: it works faster for a while, and then the hands rest.
-    fn lend_hand(&mut self, who: Who, machine: EntityId) -> Result<(), Refusal> {
+    pub(crate) fn lend_hand(&mut self, who: Who, machine: EntityId) -> Result<(), Refusal> {
         let site = self.own(who, machine, HAND_REACH_MM)?;
-        let id = self.machine_kind(machine).ok_or(Refusal::NotPossibleHere {})?;
-        let ours: Vec<Craft> = self.crafts(who.id).collect();
-        let ours = |id| ours.iter().any(|c| self.content.guild(c.guild).is_some_and(|g| g.has_machine(id)));
-        if !ours(id) || self.factory.aid(machine).is_none() {
+        if !self.is_theirs_to_drive(who.id, machine) {
             return Err(Refusal::NotPossibleHere {});
         }
         if self.hands_rest_until(who.id) > self.step || self.guilds.driven.contains_key(&machine) {
@@ -392,8 +407,8 @@ impl World {
             let area = Box3 { low: space.low.plus(Pos::new(-far, -far, -far)), high: space.high.plus(Pos::new(far, far, far)) };
             helped.extend(self.building.blocks_near(&area).filter(|e| {
                 let same = self.building.get(*e).is_some_and(|b| (b.team, b.site) == (who.team, site));
-                let free = *e != machine && !self.guilds.driven.contains_key(e) && self.factory.aid(*e).is_some();
-                same && free && self.machine_kind(*e).is_some_and(ours)
+                let free = *e != machine && !self.guilds.driven.contains_key(e);
+                same && free && self.is_theirs_to_drive(who.id, *e)
             }));
         }
         let until = self.step + seconds * STEPS_PER_SECOND;

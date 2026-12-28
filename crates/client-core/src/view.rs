@@ -8,12 +8,12 @@ use crate::near::{around, Index};
 use crate::walker::Walker;
 use ff_animals::carts::{self, Built as _};
 use ff_api::{
-    ApprenticeDoes, Box3, BuildKind, Deposit, EntityId, Event, Guild, PlayerCommand, PlayerId, PortRef, Refusal,
+    ApprenticeDoes, Box3, BuildKind, Calling, Deposit, EntityId, Event, Guild, GuildAct, PlayerCommand, PlayerId, PortRef, Refusal,
     RouteStop, SiteId, Solids as _, Stack, TeamId, APPRENTICE_STAND, GATHER_REACH_MM, MILL_DAM, SLUICE_STEP,
 };
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::{Building, Built, Plan, Shape};
-use ff_content::{Ability, Does, Knack};
+use ff_content::{Ability, Does, Gift, Knack};
 use ff_content::{
     Amounts, Content, ItemId, MachineId, MachineKind, Source, TransportId, TransportKind, Unlock, UnlockId,
 };
@@ -276,6 +276,8 @@ pub struct Talk {
     pub points: Vec<Point>,
     /// The own skills that rest, with the time left.
     pub rests: BTreeMap<u8, u64>,
+    /// How long the own hands rest that were lent to a machine.
+    pub hands_rest: u64,
     heard: u32,
 }
 
@@ -324,6 +326,7 @@ impl Talk {
         self.points.retain(|p| p.age_us < POINT_US);
         self.rests.values_mut().for_each(|left| *left = left.saturating_sub(us));
         self.rests.retain(|_, left| *left > 0);
+        self.hands_rest = self.hands_rest.saturating_sub(us);
     }
 }
 
@@ -680,12 +683,24 @@ impl View {
     pub fn guilds(&self) -> (Option<Guild>, Vec<Guild>) {
         let mine = self.player.and_then(|p| self.guild_of(p));
         let others = self.progress.guilds.iter().filter(|(p, _)| Some(*p) != self.player);
-        (mine, others.map(|(_, g)| *g).collect())
+        (mine, others.filter_map(|(_, c)| c.main).collect())
     }
 
     /// The guild of the own player, or of a teammate.
     pub fn guild_of(&self, player: PlayerId) -> Option<Guild> {
-        self.progress.guilds.iter().find(|(p, _)| *p == player).map(|(_, g)| *g)
+        self.calling_of(player)?.main
+    }
+
+    /// The guilds and master works of the own player, or of a teammate. `None`: they never joined one.
+    pub fn calling_of(&self, player: PlayerId) -> Option<&Calling> {
+        self.progress.guilds.iter().find(|(p, _)| *p == player).map(|(_, c)| c)
+    }
+
+    /// What the guilds of the own player and their master works give, as the world has it.
+    fn gifts(&self) -> impl Iterator<Item = &Gift> {
+        let side_rank = self.content.balance.get("guild_side_rank").map_or(3, |n| (*n).clamp(0, 5) as u8);
+        let crafts = self.player.and_then(|p| self.calling_of(p)).into_iter().flat_map(move |c| c.crafts(side_rank));
+        crafts.filter_map(|c| Some(self.content.guild(c.guild)?.gifts(c.marks))).flatten()
     }
 
     /// Where the own seat on a cart is drawn: with the cart, not where the last news put us.
@@ -814,7 +829,7 @@ impl View {
         self.learned += 1;
     }
 
-    /// What the trades, the meal and the drink of the own player change.
+    /// What the trades, the skills, the guilds, the meal and the drink of the own player change.
     pub(crate) fn own_knack(&self) -> Knack {
         let mut knack = self.folk_knack();
         if self.kit.arm.holds.is_some() {
@@ -835,13 +850,14 @@ impl View {
     }
 
     fn folk_knack(&self) -> Knack {
+        let guilds = self.gifts().map(|g| &g.knack).fold(Knack::default(), |all, one| all.and(one));
         let folk = self.player.and_then(|p| self.progress.folk.iter().find(|f| f.player == p));
-        let Some(folk) = folk else { return Knack::default() };
+        let Some(folk) = folk else { return guilds };
         let trades = folk.trades.iter().filter_map(|t| self.content.trade(*t));
         let fare = [folk.meal, folk.drink].into_iter().flatten();
         let fare = fare.filter_map(|(item, _)| Some(&self.content.fare(item)?.knack));
         let skills = folk.skills.iter().filter_map(|n| Some(&self.content.skill(*n)?.knack));
-        let mut all = trades.chain(fare).chain(skills).fold(Knack::default(), |all, one| all.and(one));
+        let mut all = trades.chain(fare).chain(skills).fold(guilds, |all, one| all.and(one));
         all.walk_pct = all.walk_pct * self.feet_pct() / 100;
         all
     }
@@ -1176,11 +1192,18 @@ impl View {
         }
     }
 
-    /// Whether the own player has a skill that gives this.
+    /// The own player lent a machine a hand for so many seconds. After that the hands rest.
+    pub fn hand_lent(&mut self, seconds: u16) {
+        let rest = self.far("lend_hand_rest_s", 90);
+        self.talk.hands_rest = (u64::from(seconds) + rest) * 1_000_000;
+    }
+
+    /// Whether the own player has a skill or a master work that gives this.
     pub fn able(&self, ability: Ability) -> bool {
         let folk = self.player.and_then(|p| self.progress.folk.iter().find(|f| f.player == p));
         let skills = folk.into_iter().flat_map(|f| &f.skills);
         skills.filter_map(|n| self.content.skill(*n)).any(|s| s.ability == Some(ability))
+            || self.gifts().any(|g| g.ability == Some(ability))
     }
 
     /// A balance number that is a length, or the usual one.
@@ -1766,11 +1789,31 @@ impl View {
                 if before == Some(*guild) {
                     return Err(Refusal::Invalid {});
                 }
-                if before.is_some() {
+                let stage = self.content.stage(self.progress.stage).map_or(1, |s| s.order);
+                if before.is_some() && stage > 1 {
                     for (item, amount) in &rules.change_cost {
                         self.hold(*item, *amount)?;
                     }
                 }
+            }
+            PlayerCommand::Guild { act: GuildAct::LendHand { machine } } => {
+                self.touch(*machine, HAND_REACH_MM)?;
+                if self.talk.hands_rest > 0 {
+                    return Err(Refusal::Busy {});
+                }
+            }
+            PlayerCommand::Guild { act: GuildAct::Work { guild, rank, pick } } => {
+                let rules = self.content.guild(*guild).ok_or(Refusal::NotPossibleHere {})?;
+                let work = rules.work(*rank, *pick).ok_or(Refusal::NoSuchThing {})?;
+                let worked = self.player.and_then(|p| self.calling_of(p)?.worked(*guild));
+                if !worked.is_some_and(|w| w.has(*rank, *pick)) {
+                    work.price.iter().try_for_each(|(item, amount)| self.hold(*item, *amount))?;
+                }
+            }
+            // What it costs depends on the hands, and the server knows better.
+            PlayerCommand::Guild { act: GuildAct::Side { .. } } => {}
+            PlayerCommand::Refine { machine, .. } => {
+                self.touch(*machine, HAND_REACH_MM)?;
             }
             PlayerCommand::SetSpeed { entity, .. }
             | PlayerCommand::SetFilter { entity, .. }
