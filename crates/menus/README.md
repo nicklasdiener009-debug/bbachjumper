@@ -24,8 +24,9 @@ Questions and wishes go through `Door`, in the words of [crates/screens](../scre
 ## Rules
 
 - 1280 x 720 points at every size of the window; a larger window shows the same, sharper.
-- Smooth, dark and calm: no panels or boxes, fine lines that count something, red chalk for what is chosen or done, one pale button for the work. A colour never says something alone: a word, a number or an icon says the same.
+- One rule for the look: **what is missing is a thin line of warm light, what is there is real.** Large pictures of the goods right on the running game, which darkens softly behind them; no frames, boxes, tiles, textures or rulers; few words. The chosen one has light under it. A colour never says something alone.
+- `Kit::beside` is the usual screen: the things at the left, the chosen one large at the right. `Kit::over` and `Kit::window` are for pages with more to read. Everything else that is shared stands in `measured.rs`.
+- What is made comes together from its own pieces (`pieces.rs`): `art/parts/<item>.webp` holds which piece each point of the large picture belongs to, and the lines, cut from the model by `assets/source/models/fine/menu_parts.py`.
 - No sentence in the code: it goes in `text/`.
 - `text/` and `art/icons.png` are copies of those in `client/ui`, until the Godot client goes.
-- Fonts: Alegreya Sans, SIL Open Font License, cut down to the letters we use by `art/make_fonts.py`.
-- The names of the measured line are IM Fell Double Pica with the figures of Alegreya, both SIL Open Font License, put together and renamed by `art/make_fell.py`. Its chalk is painted by `art/make_chalk.py`, the bench by `art/make_bench.py`, the clock at dawn behind the start screen by `art/make_dawn.py`.
+- Font: Barlow Condensed, SIL Open Font License, cut down to the letters we use by `art/make_fonts.py`.

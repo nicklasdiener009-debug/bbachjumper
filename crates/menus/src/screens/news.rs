@@ -186,8 +186,8 @@ impl News {
         m::pool(kit, &p, pos2(mid, top + 90.0), vec2(520.0, 190.0), 0.85);
         let title = kit.say(m_.title);
         m::words(&p, pos2(mid, top + 12.0), Align::Center, &title, m::SENTENCE, m::DIM, Weight::Bold, true);
-        m::words(&p, pos2(mid, top + 38.0), Align::Center, &m_.name, m::PLACE, m::BONE, Weight::Fell, true);
-        m::rule(&p, pos2(mid - MOMENT_WIDE / 2.0 + 40.0, top + 86.0), MOMENT_WIDE - 80.0, 1, 6.0, 0.9, true);
+        m::words(&p, pos2(mid, top + 38.0), Align::Center, &m_.name, m::PLACE, m::BONE, Weight::Title, true);
+        m::rule(&p, pos2(mid - MOMENT_WIDE / 2.0 + 40.0, top + 86.0), MOMENT_WIDE - 80.0, 0.9, true);
         let mut y = top + 98.0;
         if !gets.is_empty() {
             let mut x = mid - (gets.len() as f32 * 52.0 - 8.0) / 2.0;
@@ -226,12 +226,12 @@ impl News {
         let mut all: Vec<(f64, String, Color32, f64, String)> = news.chain(said).filter(|l| l.0 < l.3).collect();
         all.sort_by(|a, b| a.0.total_cmp(&b.0));
         let right = screen.right() - 56.0;
-        // Above the line of the hands, which may reach this far.
-        let mut foot = screen.bottom() - 146.0;
+        // Above the line of the hands and two lines of help, which may reach this far.
+        let mut foot = screen.bottom() - 210.0;
         for (n, (age, words, colour, stays, item)) in all.into_iter().take(SHOWN).enumerate() {
             let mut p = p.clone();
             p.multiply_opacity(((stays - age) / FADES).clamp(0.0, 1.0) as f32);
-            let (size, weight) = if n == 0 { (m::ITEM, Weight::Fell) } else { (SMALL, Weight::Medium) };
+            let (size, weight) = if n == 0 { (m::ITEM, Weight::Title) } else { (SMALL, Weight::Medium) };
             let galley = p.layout(words.clone(), weight.font(size), colour, WIDE);
             let long = galley.size();
             let picture = if item.is_empty() {

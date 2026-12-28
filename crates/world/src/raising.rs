@@ -1,9 +1,9 @@
-//! Raising machines and houses by hand. Placing one only sets out its outline, which costs nothing and stands in
-//! nobody's way. Everybody of the team can then fit the goods it is made of, and with a few blows of the hammer it stands.
-//! A Raising Crane near by sets up at once what the team has standing already, if the goods for it are in the bag.
+//! Raising machines and houses. With all its goods in the bag it stands at once, and the picture shows it building itself.
+//! Without them placing sets out its outline, which costs nothing and stands in nobody's way. Everybody of the team can
+//! then fit what they have of it with one press, and with the last goods it stands.
 //!
-//! A heavy machine is heaved up instead of hammered. One player alone can always do it; a horse or hand cart beside it, a
-//! Raising Crane near by and above all a second player make each heave count for more.
+//! Only the largest machines are heavy: they are heaved up, unless a Raising Crane near by lifts them at once. One player
+//! alone can always do it; a horse or hand cart beside it and above all a second player make each heave count for more.
 //!
 //! An outline is nothing built: it holds goods like a parcel. All rules of placing are asked twice, when it is set out
 //! and with the last blow, so whatever changed in between is seen. Numbers: `raise_*` in the balance data.
@@ -40,7 +40,7 @@ impl World {
         &self.outlines
     }
 
-    /// Whether placing this only sets out an outline: what a crane can't copy, or what can't be paid yet.
+    /// Whether placing this only sets out an outline: what can't be paid yet, or what is too heavy without a crane.
     pub(crate) fn is_raised(
         &self,
         who: Who,
@@ -58,14 +58,13 @@ impl World {
             return Err(Refusal::Blocked {});
         }
         let paid = self.players.get(who.id).is_some_and(|p| cost.iter().all(|(item, n)| p.bag.count(*item) >= *n));
-        Ok(!(paid && self.has_crane_for(who.team, kind, pos)))
+        Ok(!paid || self.is_heavy(kind) && self.cranes_near(who.team, pos).next().is_none())
     }
 
-    fn has_crane_for(&self, team: TeamId, wanted: &BuildKind, at: Pos) -> bool {
-        let own = self.building.all().filter(|(_, b)| b.team == team);
-        let mut kinds =
-            own.filter_map(|(_, b)| if let Shape::Block { kind, .. } = &b.shape { Some(kind) } else { None });
-        kinds.any(|kind| kind == wanted) && self.cranes_near(team, at).next().is_some()
+    /// Whether it has to be heaved up by hand.
+    fn is_heavy(&self, kind: &BuildKind) -> bool {
+        self.number("raise_heaves", 0) > self.number("raise_blows_machine", 1)
+            && is_heavy(&self.content, kind, self.number("raise_heavy_m3", 3000))
     }
 
     /// Where the cranes of this team stand that reach this place.
@@ -125,38 +124,47 @@ impl World {
         Ok(())
     }
 
-    /// The next step at an outline: the next sort of goods goes in, as much of it as the bag has; or, with everything
-    /// in, a blow of the hammer, or a heave at something heavy. With the last one it stands.
+    /// The next step at an outline: all goods for it that the bag has go in; and with everything in, a blow of the hammer,
+    /// or a heave at something heavy. What stands with one blow, or hangs on a crane, stands with its last goods. With the last one it stands.
     pub(crate) fn raise_outline(&mut self, who: Who, entity: EntityId) -> Result<(), Refusal> {
         let outline = self.near_outline(who, entity, HAND_REACH_MM)?;
         let (pos, turn, kind) = (outline.pos, outline.turn.get(), outline.kind.clone());
+        let done = outline.blows;
         let site = self.map.site_at(pos.x, pos.z);
         if matches!(kind, BuildKind::Structure { .. }) {
             self.may_change_walls(who.team, site)?;
         }
+        let heavy = self.is_heavy(&kind);
+        let mut needed = match kind {
+            BuildKind::Machine { .. } => self.number("raise_blows_machine", 1),
+            _ => self.number("raise_blows_piece", 1),
+        };
         let missing = still_missing(&self.content, &kind, &outline.fitted);
         if !missing.is_empty() {
             let bag = &self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag;
-            let has = missing.iter().map(|(item, n)| (*item, bag.count(*item).min(*n))).find(|(_, n)| *n > 0);
-            let (item, amount) = has.ok_or(Refusal::NotEnoughItems {})?;
-            let bag = self.bag_with(who, |bag| bag.take(&vec![(item, amount)]))?;
-            self.set_bag(who, bag);
-            if let Some(outline) = self.outlines.get_mut(&entity) {
-                *outline.fitted.entry(item).or_default() += amount;
+            let has = missing.iter().map(|(item, n)| (*item, bag.count(*item).min(*n)));
+            let has: Amounts = has.filter(|(_, n)| *n > 0).collect();
+            if has.is_empty() {
+                return Err(Refusal::NotEnoughItems {});
             }
-            self.tell_raised(who.team, entity, pos, RaiseSign::Fitted { item, amount });
+            let bag = self.bag_with(who, |bag| bag.take(&has))?;
+            self.set_bag(who, bag);
+            for &(item, amount) in &has {
+                if let Some(outline) = self.outlines.get_mut(&entity) {
+                    *outline.fitted.entry(item).or_default() += amount;
+                }
+                self.tell_raised(who.team, entity, pos, RaiseSign::Fitted { item, amount });
+            }
+            let lifted = !heavy || self.cranes_near(who.team, pos).next().is_some();
+            if has == missing && lifted && needed <= 1 {
+                // Where it can't stand just now, the goods stay in it and the next press says why.
+                let _ = self.build_block(who, &kind, pos, turn, Some(entity));
+            }
             return Ok(());
         }
-        let done = outline.blows;
-        let mut needed = match kind {
-            BuildKind::Machine { .. } => self.number("raise_blows_machine", 3),
-            _ => self.number("raise_blows_piece", 1),
-        };
-        let heaves = self.number("raise_heaves", 0);
-        let help = (heaves > needed && is_heavy(&self.content, &kind, self.number("raise_heavy_m3", 400)))
-            .then(|| self.help_at(who, &kind, pos, turn));
+        let help = heavy.then(|| self.help_at(who, &kind, pos, turn));
         if help.is_some() {
-            needed = heaves;
+            needed = self.number("raise_heaves", 0);
         }
         let blows = done.saturating_add(help.map_or(1, |(_, counts)| counts.min(255) as u8));
         if u64::from(blows) >= needed {

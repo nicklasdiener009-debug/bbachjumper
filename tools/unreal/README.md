@@ -2,6 +2,7 @@
 
 - `station.py` brings one version to life: compile, levels, tests, the fixed walk.
 - `watch.py` does that day and night, with films and measurements. Its first lines say how to order something.
+- `art.py` brings the models from the branch `art`, only the packs that changed.
 - `windows/setup.ps1` sets a Windows computer up for it, `windows/start.cmd` runs it.
 - `windows/play.cmd` (with `play.py`) ends the round and starts the game that was last built.
 - The round also packages the game (`make.py package`): the desktop icon "Factory fighter" starts the newest one.

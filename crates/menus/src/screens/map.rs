@@ -5,17 +5,18 @@
 use crate::fine;
 use crate::kit::*;
 use crate::look::*;
+use crate::measured;
 use crate::relief::{Painter as Engraver, Part, Shape as Land};
 use crate::{Door, Next};
 use egui::{
-    pos2, vec2, Align2, Color32, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextureHandle,
-    TextureOptions, Ui, Vec2,
+    pos2, vec2, Align2, Color32, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke, TextureHandle, TextureOptions, Ui,
+    Vec2,
 };
 use serde_json::{json, Value};
 use std::f32::consts::TAU;
 use std::sync::Arc;
 
-const SIDE: f32 = 266.0;
+const SIDE: f32 = 290.0;
 /// Metres to a point: the closest look, and the first one.
 const CLOSEST: f32 = 0.35;
 const FIRST: f32 = 2.6;
@@ -143,16 +144,34 @@ impl Map {
     }
 
     pub fn show(&mut self, ui: &mut Ui, kit: &Kit) -> Next {
-        let w = kit.window(ui, &kit.say("map.title"), vec2(1240.0, 690.0));
-        let mut room = w.room;
-        let side = cut_right(&mut room, SIDE);
-        let foot = cut_bottom(&mut room, 32.0);
-        let mut side = side;
-        self.kinds(ui, kit, cut_top(&mut side, 62.0));
-        self.finder(ui, kit, side);
+        // The land goes to the edges of the screen; what is written on it stands on a soft dark.
+        let screen = ui.ctx().content_rect();
+        let edge = margin(screen);
+        let side = Rect::from_min_max(
+            pos2(screen.right() - edge - SIDE, screen.top() + 36.0),
+            pos2(screen.right() - edge, screen.bottom() - 24.0),
+        );
+        let room = Rect::from_min_max(screen.min, pos2(side.left() - 24.0, screen.bottom()));
+        measured::dusk(ui.painter(), screen);
         let over = self.sheet(ui, kit, room);
+        let p = ui.painter().clone();
+        measured::fade_across(
+            &p,
+            screen,
+            &[(screen.left(), 0.0), (room.right() - 150.0, 0.0), (room.right(), 1.0), (screen.right(), 1.0)],
+        );
+        measured::fade_down(&p, room, &[(room.top(), 0.75), (room.top() + 120.0, 0.0)]);
+        measured::fade_down(&p, room, &[(room.bottom() - 100.0, 0.0), (room.bottom(), 0.75)]);
+        let left = screen.left() + edge;
+        kit.title_at(&p, pos2(left, screen.top() + 36.0), 400.0, &kit.say("map.title"));
+        let closed = measured::leave(ui, kit, pos2(left, screen.bottom() - 42.0), &kit.say("kit.close")).clicked();
+        self.measure(kit, &p, &View { room, middle: self.middle, scale: self.scale });
+        let mut side = side;
+        let foot = cut_bottom(&mut side, 32.0);
+        self.kinds(ui, kit, cut_top(&mut side, 48.0));
+        self.finder(ui, kit, side);
         self.foot(ui, kit, foot, room, over);
-        if w.closed {
+        if closed {
             Next::Close
         } else if let Some(wish) = self.wish.take() {
             Next::Wish(wish)
@@ -236,8 +255,6 @@ impl Map {
         self.names(kit, &p, &view);
         self.people(ui, kit, &p, &view);
         self.finds(kit, &p, &view, over, &mut tip);
-        self.measure(kit, &p, &view);
-        p.rect_stroke(room, 0.0, fine::line(&p, 0.6), StrokeKind::Inside);
         if let (Some(at), Some((words, where_))) = (over, tip) {
             let to = where_ - self.me();
             let gaps = [("distance", &*metres(kit, to.length())), ("way", &*way(kit, to))];
@@ -473,10 +490,10 @@ impl Map {
                 &built,
                 crate::measured::ITEM,
                 colour,
-                Weight::Fell,
+                Weight::Title,
                 true,
             );
-            crate::measured::rule(p, at + vec2(-11.0, 11.0), 22.0, 1, 5.0, strength, true);
+            crate::measured::rule(p, at + vec2(-11.0, 11.0), 22.0, strength, true);
             if over.is_some_and(|m| m.distance(at) < 15.0) {
                 let key = if own { "map.clock.own" } else { "map.clock.other" };
                 *tip = Some((kit.words.with(key, &[("n", &*built)]), on));
@@ -498,25 +515,21 @@ impl Map {
         }
     }
 
+    /// What a click on the land sets.
     fn kinds(&mut self, ui: &Ui, kit: &Kit, on: Rect) {
         let set = list(&self.around["marks"]).len();
-        let title = kit.words.with("map.marks", &[("n", &*set.to_string()), ("most", &*MOST_MARKS.to_string())]);
-        kit.write(
-            ui.painter(),
-            on.left_top() + vec2(0.0, 10.0),
-            Align2::LEFT_CENTER,
-            &title,
-            SMALL,
-            SOFT,
-            Weight::Regular,
-        );
-        let wide = (on.width() - 2.0 * 6.0) / 3.0;
+        let about = kit.words.with("map.marks", &[("n", &*set.to_string()), ("most", &*MOST_MARKS.to_string())]);
+        let mut x = on.left();
         for (i, kind) in MARKS.iter().enumerate() {
-            let at = Rect::from_min_size(on.min + vec2(i as f32 * (wide + 6.0), 22.0), vec2(wide, 30.0));
-            let look = if i == self.kind { Kind::Chosen } else { Kind::Plain };
-            if kit.button_at(ui, at, &kit.say(&format!("map.mark.{kind}")), look, true).clicked() {
+            let words = kit.say(&format!("map.mark.{kind}"));
+            flag(ui.painter(), kind, pos2(x + 5.0, on.top() + 30.0));
+            let at = pos2(x + 28.0, on.top() + 8.0);
+            let r = measured::word_button(ui, kit, at, &words, measured::ITEM, i == self.kind, true);
+            x = r.rect.right() + 16.0;
+            if r.clicked() {
                 self.kind = i;
             }
+            kit.tip(r, &about);
         }
     }
 
@@ -589,18 +602,19 @@ impl Map {
         }
     }
 
-    /// A rod of a round length, low on the right.
+    /// A line of a round length, low on the right.
     fn measure(&self, kit: &Kit, p: &Painter, view: &View) {
         let most = 170.0 * view.scale;
         let ten = 10f32.powf(most.log10().floor());
         let long = [5.0, 2.0, 1.0].into_iter().map(|n| n * ten).find(|n| *n <= most).unwrap_or(ten);
         let wide = long / view.scale;
-        let from = pos2(view.room.right() - wide - 20.0, view.room.bottom() - 18.0);
+        let from = pos2(view.room.right() - wide - 90.0, view.room.bottom() - 26.0);
         let words = metres(kit, long);
-        let behind = Rect::from_min_max(from - vec2(10.0, 24.0), pos2(from.x + wide + 10.0, view.room.bottom() - 6.0));
-        p.rect_filled(behind, 0.0, fine::DEEP.gamma_multiply(0.75));
-        fine::marks(p, from, wide, wide / 10.0, 5);
-        kit.write(p, from + vec2(wide / 2.0, -11.0), Align2::CENTER_CENTER, &words, SMALL, HEAD, Weight::Medium);
+        measured::line(p, from, from + vec2(wide, 0.0), 1.5, measured::BONE, true);
+        for x in [0.0, wide] {
+            measured::line(p, from + vec2(x, -5.0), from + vec2(x, 0.0), 1.5, measured::BONE, true);
+        }
+        kit.write(p, from + vec2(wide / 2.0, -12.0), Align2::CENTER_CENTER, &words, SMALL, HEAD, Weight::Medium);
     }
 
     fn foot(&mut self, ui: &Ui, kit: &Kit, on: Rect, room: Rect, over: Option<(Vec2, f32)>) {
@@ -610,14 +624,22 @@ impl Map {
             let high = kit.words.number(f64::from(high), 0);
             Some(kit.words.with("map.high", &[("square", &*square), ("high", &*high), ("distance", &*far)]))
         });
-        let words = words.unwrap_or_else(|| kit.say("map.hint"));
-        kit.write(ui.painter(), on.left_center(), Align2::LEFT_CENTER, &words, SMALL, SOFT, Weight::Regular);
-        let button = |x: f32| Rect::from_min_size(pos2(on.right() - x, on.top()), vec2(132.0, on.height()));
-        if kit.button_at(ui, button(132.0), &kit.say("map.here"), Kind::Plain, true).clicked() {
+        if let Some(words) = words {
+            let at = pos2(room.center().x, on.center().y);
+            measured::words(ui.painter(), at, egui::Align::Center, &words, SMALL, measured::DIM, Weight::Medium, true);
+        }
+        let mut x = on.left();
+        let mut pressed = [false; 2];
+        for (key, pressed) in ["map.here", "map.whole"].iter().zip(&mut pressed) {
+            let r = measured::word_button(ui, kit, pos2(x, on.top()), &kit.say(key), measured::ITEM, false, true);
+            x = r.rect.right() + 26.0;
+            *pressed = r.clicked();
+        }
+        if pressed[0] {
             self.middle = self.me();
             self.scale = self.scale.min(FIRST);
         }
-        if kit.button_at(ui, button(274.0), &kit.say("map.whole"), Kind::Plain, true).clicked() {
+        if pressed[1] {
             self.scale = self.farthest(room);
         }
     }
@@ -637,32 +659,44 @@ impl Map {
         // By name: a list in order of distance would jump about while walking.
         nearest.sort_by_cached_key(|(item, _)| kit.words.name("item", item));
         let mut pressed = None;
-        inside(ui, on, "finder", |ui| {
-            kit.heading(ui, &kit.say("map.find"));
-            kit.text(ui, kit.say("map.find.more"), SMALL, SOFT, Weight::Regular);
-            let rest = ui.available_rect_before_wrap();
-            scrolled(ui, rest, "ores", |ui| {
-                ui.spacing_mut().item_spacing.y = 6.0;
-                for (item, to) in &nearest {
-                    let wide = ui.available_width() - 8.0;
-                    let (row, _) = ui.allocate_exact_size(vec2(wide, 48.0), Sense::hover());
-                    let name = kit.words.name("item", item);
-                    let kind = if *item == self.find { Card::Chosen } else { Card::Plain };
-                    let r = kit.card(ui, row, ui.scope_id().with(("ore", *item)), &name, kind);
-                    let p = ui.painter();
-                    let picture = Rect::from_center_size(row.left_center() + vec2(26.0, 0.0), Vec2::splat(38.0));
-                    kit.draw_icon(p, &format!("item.{item}"), picture, Color32::WHITE);
-                    let (at, wide) = (row.min + vec2(52.0, 4.0), wide - 58.0);
-                    kit.write_in(p, at, wide, &name, BODY, fine::NAME, Weight::Medium);
-                    let gaps = [("distance", &*metres(kit, to.length())), ("way", &*way(kit, *to))];
-                    let words = kit.words.with("map.nearest", &gaps);
-                    kit.write_in(p, at + vec2(0.0, 21.0), wide, &words, SMALL, SOFT, Weight::Regular);
-                    if r.clicked() {
-                        pressed = Some(((*item).to_owned(), *to));
-                    }
+        let mut shown = nearest.iter().find(|(item, _)| *item == self.find);
+        let mut rest = on;
+        let head = cut_top(&mut rest, 56.0);
+        scrolled(ui, rest, "ores", |ui| {
+            const COLUMNS: usize = 5;
+            let step = (ui.available_width() - 10.0) / COLUMNS as f32;
+            let rows = nearest.len().div_ceil(COLUMNS) as f32;
+            let all = ui.allocate_exact_size(vec2(step * COLUMNS as f32, rows * step), Sense::hover()).0;
+            for (i, one) in nearest.iter().enumerate() {
+                let (item, to) = one;
+                let at = all.min + vec2((i % COLUMNS) as f32 * step, (i / COLUMNS) as f32 * step);
+                let place = Rect::from_min_size(at, Vec2::splat(step)).shrink(4.0);
+                let name = kit.words.name("item", item);
+                let kind = if *item == self.find { Card::Chosen } else { Card::Plain };
+                let r = kit.card(ui, place, ui.scope_id().with(("ore", *item)), &name, kind);
+                let near = r.hovered() || r.has_focus();
+                if near {
+                    shown = Some(one);
                 }
-            });
+                let quiet = !near && !self.find.is_empty() && kind != Card::Chosen;
+                let tint = if quiet { Color32::from_white_alpha(130) } else { Color32::WHITE };
+                kit.draw_icon(ui.painter(), &format!("item.{item}"), place.shrink(2.0), tint);
+                if r.clicked() {
+                    pressed = Some(((*item).to_owned(), *to));
+                }
+            }
         });
+        let p = ui.painter();
+        let (name, where_) = match shown {
+            Some((item, to)) => {
+                let gaps = [("distance", &*metres(kit, to.length())), ("way", &*way(kit, *to))];
+                (kit.words.name("item", item), kit.words.with("map.nearest", &gaps))
+            }
+            None => (kit.say("map.find"), String::new()),
+        };
+        measured::fitted(p, head.min, head.width(), &name, measured::ITEM, measured::BONE, Weight::Title);
+        let at = head.min + vec2(0.0, 24.0);
+        measured::words(p, at, egui::Align::Min, &where_, SMALL, measured::DIM, Weight::Regular, false);
         let Some((item, to)) = pressed else { return };
         if self.find == item {
             self.find.clear();

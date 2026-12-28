@@ -12,6 +12,7 @@ the texture coordinates 3 to 6 hold that:
 in metres, in the axes of the engine after import (x north, y east, z up). Kinds are listed in KINDS.
 A part that is only seen in some states of its thing, such as the bell that rings, adds 32 for the first state, 64 for
 the second and so on to its kind, BY_STATE when its movement begins with the state, and ONCE when it ends there too.
+Coordinate 7 of a machine says when each loose piece of it comes when the machine builds itself, see `rises`.
 Kind TABLE is different: 5 holds the row of moves.png and the phase, 6 a nought and how often its row passes in one
 turn of the drive shaft. See Moves.
 It also writes `marks.txt`, the openings and ways of every model for `ff_draw_models`, in the axes
@@ -20,6 +21,8 @@ of the simulation, `models.json`, the list of files with the numbers that a chec
 of its last level in a row, for far away. With content/data
 everything in there that has no finished model gets a plain piece, see standin.py.
 """
+import bisect
+import itertools
 import json
 import math
 import re
@@ -51,6 +54,10 @@ ENDS = 0.02
 MARKS = ("port_belt_", "way_in_", "way_out_", "fire_", "smoke_", "steam_", "sparks_", "dust_", "light_", "gauge_")
 # crates/drawing/src/marks.rs refuses the whole list, and with it every model, for one name that it can't read.
 READABLE = re.compile(r"(port_belt|way)_(in|out)_\d+(_\d+)?$|(fire|smoke|steam|sparks|dust|light|gauge)_")
+# Pieces up to so many metres come with a larger one, which is looked for this far around them.
+SMALL, CELL = 0.45, 1.0
+# Seconds until the last piece of the largest thing comes. `RISES` in crates/drawing/src/scene.rs is a little longer.
+LONGEST = 6.0
 COMPONENTS = {5121: ("B", 255.0), 5123: ("H", 65535.0), 5125: ("I", 1.0), 5126: ("f", 1.0)}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
@@ -253,6 +260,71 @@ def bake(glb, level, shift=0.0, row=0, table=(), states=()):
     return out
 
 
+def rises(levels):
+    """When each loose piece of a machine comes while it builds itself, in seconds, and a number from 0 to 1 by chance. A piece is what hangs together by corners in one place. The small ones, such as nails, come
+    with the larger piece nearest to them. The order goes from the ground up and is the same in every level of detail."""
+    every = [v for baked in levels for m in baked.values() for v in m["at"]]
+    if not every:
+        return
+    lows, highs = ([end(v[k] for v in every) for k in range(3)] for end in (min, max))
+    low, west, (wide, tall) = lows[1], lows[0], (max(b - a, 0.01) for a, b in zip(lows[:2], highs))
+    # A chest is quickly there, a mill takes its time.
+    long, steps = min(0.4 + 0.48 * math.dist(lows, highs), LONGEST), None
+    for baked in levels:
+        first, root = 0, []
+        place = {}
+
+        def top(i):
+            while root[i] != i:
+                root[i] = root[root[i]]
+                i = root[i]
+            return i
+
+        for m in baked.values():
+            for i, v in enumerate(m["at"]):
+                root.append(place.setdefault(tuple(round(c * 1000) for c in v), first + i))
+            for a, b, c in zip(*[iter(m["index"])] * 3):
+                a, b, c = top(first + a), top(first + b), top(first + c)
+                root[b] = a
+                root[top(c)] = a
+            first += len(m["at"])
+        box, at = {}, [v for m in baked.values() for v in m["at"]]
+        for i, v in enumerate(at):
+            b = box.setdefault(top(i), [*v, *v])
+            for k in range(3):
+                b[k], b[k + 3] = min(b[k], v[k]), max(b[k + 3], v[k])
+        middle = {r: [(b[k] + b[k + 3]) / 2 for k in range(3)] for r, b in box.items()}
+        large = [r for r, b in box.items() if math.dist(b[:3], b[3:]) > SMALL] or list(box)
+        cells = {}
+        for r in large:
+            # Every cell that the piece reaches, so that a nail finds the long beam it is in.
+            b = box[r]
+            for cell in itertools.product(*(range(int(b[k] // CELL), int(b[k + 3] // CELL) + 1) for k in range(3))):
+                cells.setdefault(cell, []).append(r)
+
+        def off(r, v):
+            b = box[r]
+            return sum(max(b[k] - v[k], v[k] - b[k + 3], 0.0) ** 2 for k in range(3)), math.dist(middle[r], v)
+
+        goes, big = {}, set(large)
+        for r, v in middle.items():
+            if r in big:
+                goes[r] = r
+                continue
+            cell = [int(c // CELL) for c in v]
+            near = {o for d in itertools.product((-1, 0, 1), repeat=3) for o in cells.get(tuple(c + e for c, e in zip(cell, d)), ())}
+            goes[r] = min(near or large, key=lambda o: off(o, v))
+        when = {r: ((box[r][1] - low) * 0.6 + (middle[r][1] - low) * 0.2) / tall + 0.2 * (middle[r][0] - west) / wide for r in large}
+        # Evenly over the time, as the nearest level counts it.
+        steps = steps or sorted(when.values())
+        pair = {r: (long * bisect.bisect_left(steps, w) / len(steps), zlib.crc32(b"%d %d %d" % tuple(round(c * 20) for c in middle[r])) / 2**32)
+                for r, w in when.items()}
+        first = 0
+        for m in baked.values():
+            m["uv"].append([pair[goes[top(first + i)]] for i in range(len(m["at"]))])
+            first += len(m["at"])
+
+
 def write(path, name, materials):
     data = bytearray()
     views, accessors, primitives = [], [], []
@@ -377,12 +449,16 @@ def make(sources, target, content=None):
             print(f"{name}: {tuple(round(v, 2) for v in corner)} (east, up, north) is outside its boxes in content/data; a plain one is used")
             continue
         text += marks(name, glb)
+        if what_is(name) == "machine":
+            rises(levels.values())
         listed[name] = {number: put(name, number, baked) for number, baked in sorted(levels.items())}
         if LAID.match(name):
             last[name] = levels["3"]
     pieces, same, goods = standin.all_of(Path(content), set(listed)) if content else ({}, {}, {})
     for name, (levels, openings) in pieces.items():
         text += [f"model {name}", *openings]
+        if what_is(name) == "machine":
+            rises(levels)
         listed[name] = {str(number): put(name, number, baked) for number, baked in enumerate(levels)}
         if LAID.match(name):
             last[name] = levels[-1]

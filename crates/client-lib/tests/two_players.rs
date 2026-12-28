@@ -280,7 +280,7 @@ fn two_players_look_at_the_same_machine() {
     let (plank, beam) = (name(&g, "plank"), name(&g, "timber_beam"));
 
     // A bench opens on making by hand; its own running is the other side.
-    (0..2).for_each(|who| g.click(who, "Let it run by itself"));
+    (0..2).for_each(|who| g.click(who, "By itself"));
     // The other side comes with the next picture.
     g.run(1);
 
@@ -699,14 +699,12 @@ fn things_made_by_hand_in_the_bag() {
     let (planks, pegs) = (g.stage.players[0].has("plank"), g.stage.players[0].has("peg"));
     let name = g.desks[0].known.name("recipe", "peg");
     g.click(0, &name);
-    for _ in 0..4 {
-        g.click(0, "+");
-    }
-    g.click(0, "Make 40");
-    g.stage.until(60, "pegs", |s| s.players[0].has("peg") >= pegs + 40);
+    // One press of the key is one run.
+    g.click(0, "Hold");
+    g.stage.until(60, "pegs", |s| s.players[0].has("peg") >= pegs + 8);
     g.run(60);
     let (left, made) = (g.stage.players[0].has("plank"), g.stage.players[0].has("peg"));
-    assert_eq!((planks - left, made - pegs), (10, 40));
+    assert_eq!((planks - left, made - pegs), (2, 8));
 }
 
 #[test]
@@ -718,21 +716,18 @@ fn a_thing_in_the_bag_lists_what_can_be_done_with_it() {
     let carried = |g: &mut Game, item: &str| format!("bag.carry {}", g.desks[0].known.name("item", item));
     let (plank, peg) = (g.desks[0].known.name("recipe", "plank"), g.desks[0].known.name("recipe", "peg"));
 
-    // From the log to the planks: its list leads to the recipe, the button makes them.
+    // From the log to the planks: its list leads to the recipe, the key makes them.
     let had = g.stage.players[0].has("plank");
     let log = carried(&mut g, "oak_log");
     g.right_click(0, &log);
     g.run(6);
     g.click(0, &format!("Make {plank}"));
     g.run(6);
-    assert!(!g.sees(0, "Stop work"), "nothing is being made yet");
-    g.click(0, "Make 3");
-    g.until("work under way", |g| g.sees(0, "Stop work"));
+    g.click(0, "Hold");
     g.stage.until(60, "planks", |s| s.players[0].has("plank") >= had + 3);
-    g.until("work done", |g| !g.sees(0, "Stop work"));
 
     // What needs a bench is shown, says where, and can't be made from here.
-    g.click(0, "Back to the bag");
+    g.click(0, "Bag");
     g.run(6);
     let planks = carried(&mut g, "plank");
     g.right_click(0, &planks);
@@ -742,7 +737,7 @@ fn a_thing_in_the_bag_lists_what_can_be_done_with_it() {
     g.click(0, &peg);
     g.run(6);
     // This world has the bench rule switched off (`craft_at_bench`), so it is made from here.
-    assert!(g.sees(0, "Make 8"), "made anywhere, as the server has it");
+    assert!(g.sees(0, "Hold"), "made anywhere, as the server has it");
 }
 
 #[test]
@@ -1287,7 +1282,7 @@ fn holding_the_button_makes_planks_one_after_the_other() {
     g.open(0, Screen::Craft);
     let name = g.desks[0].known.name("recipe", "plank");
     g.click(0, &name);
-    let pos = g.place(0, "Hold to make");
+    let pos = g.place(0, "Hold");
     let press =
         |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() };
     g.draw(0, vec![Event::PointerMoved(pos)]);

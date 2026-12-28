@@ -1,4 +1,4 @@
-//! The character: how one looks, which others see, and how strong one is now.
+//! The character: how one looks, which others see.
 
 use crate::figure::{BEARDED, DYE, HAIR, SKIN};
 use crate::kit::*;
@@ -6,7 +6,7 @@ use crate::look::*;
 use crate::measured;
 use crate::{Door, Next};
 use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
-use serde_json::{json, Value};
+use serde_json::json;
 
 /// Room for the name of a row, before its choices.
 const NAMES: f32 = 104.0;
@@ -18,7 +18,6 @@ pub struct Character {
     look: [u8; 8],
     /// Chosen here and not yet heard back, so that a quick second choice keeps the first.
     wished: Option<[u8; 8]>,
-    parts: Value,
 }
 
 impl Character {
@@ -29,7 +28,6 @@ impl Character {
             self.wished = None;
         }
         self.look = self.wished.unwrap_or(told);
-        self.parts = door.ask(&json!({"ask": "body"}))["parts"].take();
     }
 
     pub fn show(&mut self, ui: &mut Ui, kit: &Kit) -> Next {
@@ -37,17 +35,19 @@ impl Character {
         let mut next = if w.closed { Next::Close } else { Next::Stay };
         let mut room = w.room;
         let whole = room.width();
-        let figure = cut_left(&mut room, whole * 0.36);
+        let figure = cut_left(&mut room, whole * 0.48);
         room.min.x += 24.0;
-        let side = cut_right(&mut room, whole * 0.24);
-        let on = kit.look.bust.place(figure.shrink(6.0));
+        // The shoulders end where the screen does, beside the way out.
+        let low = w.on.bottom();
+        let figure = Rect::from_min_max(figure.min + vec2(90.0, 0.0), pos2(figure.right() + 20.0, low));
+        let on = kit.look.bust.place(figure);
+        let on = on.translate(vec2(0.0, low - on.bottom()));
         crate::fine::glow(ui.painter(), on.center(), on.size() * 0.62, GOLD.gamma_multiply(0.16));
         kit.look.bust.paint(ui.painter(), on, self.look, [0; 3], 1.0);
         if let Some(look) = self.choices(ui, kit, room) {
             (self.look, self.wished) = (look, Some(look));
             next = Next::Wish(json!({"do": "look", "look": look}));
         }
-        self.strengths(ui, kit, side);
         next
     }
 
@@ -55,11 +55,8 @@ impl Character {
     fn choices(&self, ui: &mut Ui, kit: &Kit, room: Rect) -> Option<[u8; 8]> {
         let p = ui.painter().clone();
         let at = room.min;
-        kit.write(&p, at, Align2::LEFT_TOP, &kit.say("character.look"), 22.0, HEAD, Weight::Title);
-        let about = p.layout(kit.say("character.about"), Weight::Regular.font(SMALL), SOFT, room.width() - 20.0);
-        p.galley(at + vec2(0.0, 28.0), about, SOFT);
         let mut row =
-            Row { ui, kit, p, at: pos2(at.x, at.y + 72.0), wide: room.width() - 16.0, look: self.look, chosen: None };
+            Row { ui, kit, p, at: pos2(at.x, at.y + 6.0), wide: room.width() - 16.0, look: self.look, chosen: None };
         row.colours("skin", 0, &SKIN);
         row.faces("face", 3, 0..5);
         row.words("build", 4, &[("character.slim", 1), ("character.usual", 0), ("character.broad", 2)]);
@@ -71,28 +68,6 @@ impl Character {
         }
         row.colours("dye", 2, &DYE);
         row.chosen
-    }
-
-    /// Life and armour of every part of the body.
-    fn strengths(&self, ui: &mut Ui, kit: &Kit, place: Rect) {
-        let room = kit.hollow(ui.painter(), place);
-        let p = ui.painter().clone();
-        kit.write(&p, room.min, Align2::LEFT_TOP, &kit.say("character.strengths"), 22.0, HEAD, Weight::Title);
-        let mut y = room.top() + 38.0;
-        for part in list(&self.parts) {
-            let name = kit.say(&format!("health.part.{}", text_of(&part["id"])));
-            let armour = match text_of(&part["armour"]) {
-                "" => kit.say("character.no_armour"),
-                item => kit.words.name("item", item),
-            };
-            let points = kit.words.have_of_need(num(&part["health"]), num(&part["most"]));
-            kit.write(&p, pos2(room.left(), y), Align2::LEFT_TOP, &name, BODY, TEXT, Weight::Bold);
-            kit.write(&p, pos2(room.right(), y), Align2::RIGHT_TOP, &points, BODY, TEXT, Weight::Medium);
-            kit.write(&p, pos2(room.left(), y + 20.0), Align2::LEFT_TOP, &armour, SMALL, SOFT, Weight::Regular);
-            y += 46.0;
-        }
-        let how = p.layout(kit.say("character.how"), Weight::Regular.font(SMALL), SOFT, room.width());
-        p.galley(pos2(room.left(), y + 6.0), how, SOFT);
     }
 }
 
@@ -131,7 +106,7 @@ impl Row<'_> {
         paint(self, on);
         if self.look[field] == choice {
             let y = on.bottom() + 5.0;
-            measured::chalk(self.kit, &self.p, pos2(on.left(), y), pos2(on.right(), y), measured::STROKE, 1.0);
+            measured::lit_line(&self.p, pos2(on.left(), y), pos2(on.right(), y), measured::STROKE, 1.0);
         } else if r.hovered() {
             self.p.rect_stroke(on, 0.0, Stroke::new(1.0, TEXT), StrokeKind::Outside);
         }

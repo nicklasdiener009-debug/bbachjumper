@@ -14,7 +14,7 @@
 	"blueprints.first.1": "Press {copy} and pull over part of your factory to copy it.",
 	"blueprints.first.2": "Come back here and save the copy under a name.",
 	"blueprints.first.3": "Or copy the text of a friend's blueprint, then press Paste from clipboard.",
-	"blueprints.how": "Press {copy} and pull over part of your factory to copy it, then come back here to save it. A blueprint a friend sent you: copy their text, then press Paste from clipboard.",
+	"blueprints.how": "Press {copy} and pull over part of your factory, then save it here.",
 	"blueprints.choose": "Choose a blueprint on the left.",
 	"blueprints.size": "{wide} × {deep} m, {high} m high",
 	"blueprints.made_of": "What it is made of",
