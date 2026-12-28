@@ -11,6 +11,9 @@ use ff_content::{ByHand, Does, Habit, ItemId, OwnTool, RodHears, Stat, ToolKind,
 use ff_progress::Work;
 use std::sync::Arc;
 
+/// How much faster a swing makes anybody at most, in percent.
+const MOST_SWING: u32 = 300;
+
 /// The place of the tool, see [`ff_content::PLACES`].
 pub(crate) const TOOL: usize = 8;
 
@@ -84,8 +87,6 @@ impl World {
         if tag == 0 || self.tool_at(player) == Some(n) || self.may_change_gear(player).is_err() {
             return;
         }
-        // the swing of one tool isn't that of another
-        self.fights.kit_mut(player).under.retain(|u| !u.is(Does::Swing));
         self.put_on(player, tag);
     }
 
@@ -104,6 +105,16 @@ impl World {
         was != wants
     }
 
+    /// The own tool with this tag goes before others of its kind, unless another one of them does already.
+    pub(crate) fn choose_if_none(&mut self, player: PlayerId, tag: u16) {
+        let Some(n) = self.fights.tagged(player, tag) else { return };
+        let piece = self.pieces(player)[n];
+        let place = self.content.made(piece.item, piece.parts).map(|m| usize::from(CHOSEN_TOOLS) + m.kind as usize);
+        if place.is_some_and(|place| self.fights.kits.on(player, place).is_none()) {
+            self.choose_tool(player, n, true);
+        }
+    }
+
     /// How fast somebody gathers now, in percent of bare hands. `knack` is what they can by themselves; the tool, its
     /// swing and their gear come on top. The wrong tool in the hand takes away what gear says about gathering.
     pub(crate) fn hand_pace(&self, player: PlayerId, knack: u32) -> u32 {
@@ -113,14 +124,18 @@ impl World {
         let held = self.held_tool(player).map(|p| kind(p.item));
         let fits = held.is_none_or(|held| held == hand.tool.and_then(kind));
         let gear = self.fights.sum(player).filter(|_| fits).map_or(0, |s| i64::from(s.stats[Stat::Gather as usize]));
-        let swing = self.amount_of(player, Does::Swing);
+        // the swing of a scythe helps no axe
+        let own = hand.own.and_then(|n| self.pieces(player).get(n));
+        let made = own.and_then(|p| self.content.made(p.item, p.parts));
+        let swings = made.is_some_and(|m| matches!(m.trick(), Trick::Swing { .. }));
+        let swing = if swings { self.amount_of(player, Does::Swing).min(MOST_SWING) } else { 0 };
         let pace = u64::from(knack) * u64::from(hand.pace_pct) / 100 * (100 + gear).max(10) as u64 / 100;
         (pace * u64::from(100 + swing) / 100).min(10_000) as u32
     }
 
-    /// Whether now is one of the times of which there is one in `every_pct` percent. The same for the same world.
-    fn luck(&self, player: PlayerId, of: &str, every_pct: u64) -> bool {
-        Rng::new(self.seed, &format!("{of} {} {}", player.0, self.step)).below(every_pct.max(100)) < 100
+    /// Whether now is one of the `good` times out of so many. The same for the same world.
+    fn luck(&self, player: PlayerId, of: &str, times: u64, good: u64) -> bool {
+        Rng::new(self.seed, &format!("{of} {} {}", player.0, self.step)).below(times.max(1)) < good
     }
 
     /// A few pieces more for the bag, if there is room for all of them.
@@ -152,12 +167,12 @@ impl World {
                 Trick::Makes { into } => self.turns_into(player, item, *into, amount + more),
                 Trick::Swing { to_pct, pieces } => {
                     let most = to_pct.saturating_sub(100);
-                    let swing = self.amount_of(player, Does::Swing) + most.div_ceil((*pieces).max(1));
+                    let swing = self.amount_of(player, Does::Swing).min(MOST_SWING) + most.div_ceil((*pieces).max(1));
                     self.lay_on(player, Does::Swing, swing.min(most), self.number("tool_swing_seconds", 6) as u32);
                 }
                 Trick::Finds { .. } => {
                     let found = made.finds(&content, item);
-                    let found = found.filter(|(every, _)| self.luck(player, "find", u64::from(*every) * 100));
+                    let found = found.filter(|(every, _)| self.luck(player, "find", u64::from(*every), 1));
                     if let Some((_, found)) = found.filter(|(_, i)| self.gets(player, *i, 1)) {
                         self.count(|b| &mut b.gathered, &[(found, 1)]);
                         self.tell(player, Event::GotItems { item: found, amount: 1 });
@@ -176,8 +191,13 @@ impl World {
         let Some(made) = self.content.made(piece.item, piece.parts) else { return };
         let (habit, wear) = (habit_of(made.kind), u64::from(made.wear_pct()));
         self.gear_used(player, n, habit, 1);
-        if self.luck(player, "tool", self.number(every, 5).max(1) * wear) {
-            self.wear_at(player, n);
+        // What wears very fast is several blows older at once.
+        let per = (self.number(every, 5).max(1) * wear).clamp(1, 1_000_000);
+        let blows = 100 / per + u64::from(self.luck(player, "tool", per, 100 % per));
+        for _ in 0..blows.min(100) {
+            if self.pieces(player).get(n).is_some_and(|p| (p.item, p.works.tag) == (piece.item, piece.works.tag)) {
+                self.wear_at(player, n);
+            }
         }
     }
 

@@ -22,7 +22,7 @@ Every part gives something and takes something, so none is best at everything: a
 - Hands still get everything without a spade or a sickle. Stone, iron and steel axes and picks of the workbench are as they were.
 - Others see exactly the tool that somebody holds (`PieceLook::parts`).
 
-A swing is kept only while somebody goes on: the scythe loses it after `tool_swing_seconds`.
+A swing is kept only while somebody goes on: the scythe loses it after `tool_swing_seconds`, and it helps no other tool. What wears very fast (gold with silk) is more than one blow older at once, so the page's number holds for every make.
 
 ## Where it is
 

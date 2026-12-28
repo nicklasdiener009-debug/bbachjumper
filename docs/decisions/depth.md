@@ -241,4 +241,6 @@ A head is chosen for the work, not for its strength. The splitting head brings p
 
 Changing a part costs only that part, and the tool keeps what it has learned. So a favourite axe grows with its owner through the whole game instead of being thrown away with every tier, and nobody pays twice for trying out a haft.
 
-Two things stay as they were: hands get everything without spade or sickle, and the plain axes and picks of the workbench keep their numbers, so nobody has to use any of this.
+Two things stay as they were: hands get everything without spade or sickle, and the axes and picks of stone, iron and steel keep their numbers, so nobody has to use any of this. Hatchet, pick and sickle of the time before are now the plain ones of their kind. They last for 3 pieces a blow instead of 5, because there are parts now for whoever wants more, and a sickle is for stalks: what grows on animals has a blade of its own.
+
+What helps by being used belongs to the tool it was earned with: the swing of a scythe helps no axe, and who changes the rod while listening gets no answer. Otherwise the best way to play would be to change tools at the right moment.

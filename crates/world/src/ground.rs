@@ -6,7 +6,7 @@ use crate::skills::EXPLORING;
 use crate::World;
 use ff_api::{Audience, DepositId, Event, Ground, GroundAct, PlayerId, Reading, Refusal, SiteId, TeamId};
 use ff_base::{wire_enum, wire_struct, Pos, Rng, STEPS_PER_SECOND};
-use ff_content::{Ability, ItemId};
+use ff_content::{Ability, ItemId, Stat};
 use ff_terrain::OrePlace;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -91,6 +91,10 @@ impl World {
 
     pub fn seeks(&self, player: PlayerId) -> Option<ItemId> {
         self.grounds.seeks.get(&player).copied()
+    }
+
+    pub(crate) fn stop_listening(&mut self, player: PlayerId) {
+        self.grounds.listens.remove(&player);
     }
 
     /// Until which step this player listens to their rod.
@@ -334,7 +338,10 @@ impl World {
             return;
         }
         let knack = self.knack(who.id);
-        let reach = self.number("dowse_reach_mm", 250_000).min(FARTHEST_MM);
+        // An own rod in the hand has what is fitted to it and what it got used to.
+        let gear = self.fights.sum(who.id).filter(|_| rod.own.is_some());
+        let gear = (100 + gear.map_or(0, |s| i64::from(s.stats[Stat::Gather as usize]))).max(10) as u64;
+        let reach = self.number("dowse_reach_mm", 250_000).min(FARTHEST_MM) * gear / 100;
         let reach_of = |rod_pct: u32| {
             (reach * u64::from(rod_pct) / 100 * u64::from(knack.reach_pct) / 100).clamp(1000, FARTHEST_MM)
         };

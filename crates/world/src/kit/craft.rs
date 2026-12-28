@@ -4,11 +4,12 @@
 use super::{place_of, World};
 use crate::commands::Who;
 use crate::gear::{most_of, smithed, whole_wear};
+use crate::tools::TOOL;
 use crate::Piece;
 use ff_api::{Audience, CraftAct, CraftSign, GearSign, PlayerId, Refusal};
 use ff_base::Rng;
 use ff_combat::{good_work, worn_as, Parts, Smithed};
-use ff_content::{Ability, Component, Content, ItemId, Made, Socket, StageId, Works, MOST_SOCKETS};
+use ff_content::{Ability, Component, Content, Does, ItemId, Made, Socket, StageId, Works, MOST_SOCKETS};
 
 /// Nobody chooses these: smithing leaves them.
 const FLAW: &str = "flaw";
@@ -204,9 +205,10 @@ impl World {
             None => self.tool_from(who, item, base)?.cost().into_iter().for_each(|(item, n)| add(&mut cost, item, n)),
             _ => return Err(Refusal::Invalid {}),
         }
-        // nothing that was made with care goes to make room
+        // nothing that was made with care goes to make room, and no tool at all
+        let tool = self.content.made(item, 0).is_some();
         let of_a_kind = self.pieces(who.id).iter().filter(|p| p.item == item);
-        if of_a_kind.filter(|p| has_chosen_parts(&self.content, p)).count() >= most_of(&self.content, item) {
+        if of_a_kind.filter(|p| tool || has_chosen_parts(&self.content, p)).count() >= most_of(&self.content, item) {
             return Err(Refusal::NoRoom {});
         }
         let player = self.players.get(who.id).ok_or(Refusal::NotInGame {})?;
@@ -278,7 +280,10 @@ impl World {
     pub(crate) fn put_on(&mut self, id: PlayerId, tag: u16) {
         let Some(piece) = self.fights.tagged(id, tag).map(|n| self.pieces(id)[n]) else { return };
         let Some(place) = place_of(&self.content, piece.item) else { return };
-        self.fights.kit_mut(id).on.insert(place as u8, tag);
+        let kit = self.fights.kit_mut(id);
+        if kit.on.insert(place as u8, tag) != Some(tag) && place == TOOL {
+            kit.under.retain(|u| !u.is(Does::Swing));
+        }
         let mut gear = self.fights.gear(id);
         match smithed(&self.content, piece.item) {
             Some(Smithed::Weapon(weapon)) => {

@@ -221,6 +221,43 @@ fn tuned(g: &mut Game, names: [&str; 4]) -> u16 {
     g.w.pieces(g.me).last().unwrap().works.tag
 }
 
+/// How many blows older a rod is after so many answers.
+fn wears(g: &mut Game, names: [&str; 4], answers: u32) -> u16 {
+    let tag = tuned(g, names);
+    let left = |g: &Game| g.w.pieces(g.me).iter().find(|p| p.works.tag == tag).unwrap().left;
+    let new = left(g);
+    for _ in 0..answers {
+        g.act(listen());
+        while g.w.listens(g.me).is_some() {
+            g.run(1);
+        }
+    }
+    new - left(g)
+}
+
+#[test]
+fn soft_tips_wear_off_sooner_and_nobody_changes_the_rod_halfway() {
+    let mut g = prospector();
+    g.walk(0, 30_000);
+    let iron = wears(&mut g, ["forked", "metal_iron", "haft_oak", "bare"], 10);
+    let gold = wears(&mut g, ["forked", "metal_gold", "haft_oak", "bare"], 10);
+    assert_eq!(iron, 10);
+    assert!((22..=28).contains(&gold), "{gold}");
+
+    // Begun with a quick rod, no answer comes with the ring of a slow one.
+    let quick = tuned(&mut g, ["forked", "metal_copper", "haft_oak", "bare"]);
+    let fine = tuned(&mut g, ["pendulum", "metal_copper", "haft_oak", "bare"]);
+    let wear = |piece| PlayerCommand::Gear { act: GearAct::Craft { act: CraftAct::Wear { piece, on: true } } };
+    g.act(wear(quick));
+    g.act(listen());
+    g.act(wear(fine));
+    assert_eq!(g.w.listens(g.me), None);
+    g.act(wear(quick));
+    g.act(listen());
+    g.act(PlayerCommand::StopCrafting {});
+    assert!(g.w.listens(g.me).is_some(), "anything else may go on");
+}
+
 #[test]
 fn a_rod_from_parts_hears_by_its_head_and_its_metal() {
     let mut g = prospector();

@@ -313,6 +313,7 @@ impl World {
             }
             self.fights.sums.insert(id, (sum, tuned));
         }
+        self.fights.kits.tidy(id);
         // greaves, haste and chill change how fast somebody walks
         self.set_pace_of(id);
         if self.fights.tuned(id) != before {

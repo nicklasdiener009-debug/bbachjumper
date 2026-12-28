@@ -130,13 +130,44 @@ fn picks_break_two_at_once_or_reach_what_is_too_hard() {
     g.assert_balanced();
 }
 
+/// The test map has no field.
+fn crop(c: &mut Content) {
+    let (ore, flax) = (c.find_item("copper_ore").unwrap(), c.find_item("flax").unwrap());
+    c.resources.iter_mut().filter(|r| r.item == ore).for_each(|r| r.item = flax);
+}
+
+#[test]
+fn the_swing_of_a_scythe_helps_no_axe() {
+    let fells = |mows: bool, own: bool| {
+        let long = |c: &mut Content| {
+            crop(c);
+            c.balance.insert("tool_swing_seconds".into(), 600);
+        };
+        let (mut g, tree, _) = land(long);
+        g.conjure(&["steel_axe"]);
+        let axe = own.then(|| make(&mut g, ["felling", "metal_iron", "haft_iron", "bare"]));
+        make(&mut g, ["scythe", "metal_iron", "haft_iron", "bare"]);
+        if mows {
+            assert!(mine(&mut g, "flax", 30) > 9);
+        }
+        axe.into_iter().for_each(|piece| g.act(craft(CraftAct::Wear { piece, on: true })));
+        g.walk(tree.x - 3000, tree.z);
+        chop(&mut g, tree, 0);
+        let mut steps = 0;
+        while g.w.felled_around(tree, 1000).count() == 0 {
+            g.run(1);
+            steps += 1;
+            assert!(steps < 60 * SECOND);
+        }
+        steps
+    };
+    for own in [true, false] {
+        assert_eq!(fells(true, own), fells(false, own), "own: {own}");
+    }
+}
+
 #[test]
 fn a_scythe_gets_into_its_swing_and_loses_it_again() {
-    let crop = |c: &mut Content| {
-        // the test map has no field
-        let (ore, flax) = (c.find_item("copper_ore").unwrap(), c.find_item("flax").unwrap());
-        c.resources.iter_mut().filter(|r| r.item == ore).for_each(|r| r.item = flax);
-    };
     let (mut g, ..) = land(crop);
     make(&mut g, ["scythe", "metal_iron", "haft_iron", "bare"]);
     let first = mine(&mut g, "flax", 10);
@@ -257,6 +288,37 @@ fn other_parts_go_into_a_tool_for_what_is_new() {
     let gold = refit(&mut g, tag, ["mining", "metal_gold", "haft_oak", "bind_rope"]);
     assert!(matches!(gold, Err(Refusal::NotEnoughItems {})), "{gold:?}");
     g.assert_balanced();
+}
+
+#[test]
+fn no_tool_goes_to_make_room_and_the_chosen_one_comes_home() {
+    let (mut g, tree, _) = land(|_| {});
+    let plain = make(&mut g, ["felling", "metal_iron", "haft_oak", "bare"]);
+    make(&mut g, ["felling", "metal_steel", "haft_iron", "bare"]);
+    make(&mut g, ["notching", "metal_iron", "haft_iron", "bare"]);
+    let split = make(&mut g, ["splitting", "metal_iron", "haft_iron", "bare"]);
+    let (item, base) = tool(g.w.content(), ["hewing", "metal_iron", "haft_iron", "bare"]);
+    g.conjure(&["iron_bar"]);
+    let fifth = craft(CraftAct::Make { item, base, parts: vec![], work: WELL });
+    assert_eq!(g.attempt(fifth), Err(Refusal::NoRoom {}));
+    assert_eq!(piece(&g, plain).parts, 0);
+
+    // It goes along in the hand, and at home it still goes before the faster one.
+    let (me, home) = (g.me, g.w.pieces(g.me).len());
+    let server = |g: &mut Game, command| act(&mut g.w, &Command::Server { command }).unwrap();
+    server(&mut g, ServerCommand::Depart { player: me, home: 1, host: 2 });
+    let away = g.w.trips().unwrap().away(me).unwrap();
+    let (trip, goods) = (away.trip, away.goods.clone());
+    let pieces = g.w.taken_pieces(trip).to_vec();
+    assert_eq!((pieces.len(), g.w.pieces(me).len()), (1, home - 1));
+    loaded(&g.w, &g.w.sections()).unwrap();
+    server(&mut g, ServerCommand::CarryPieces { trip, pieces });
+    server(&mut g, ServerCommand::TripEnded { trip, goods });
+    act(&mut g.w, &join("Ada", 0)).unwrap();
+    assert_eq!(held(&g), Some(split));
+    make(&mut g, ["mining", "metal_iron", "haft_iron", "bare"]);
+    chop(&mut g, tree, 1);
+    assert_eq!(held(&g), Some(split));
 }
 
 #[test]

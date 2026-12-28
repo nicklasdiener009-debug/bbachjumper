@@ -14,7 +14,7 @@ How finding ore hangs together. Why it is so stands in [decisions/depth.md](../d
 
 1. At the start it knows the veins around its home, and how rich they are.
 2. Whoever walks by finds one: from 35 m, or from further off for what stands above the ground (`SEEN` in `build.py`). Standing on it shows how rich it is; whoever assays sees that from afar.
-3. Only prospectors listen (`Ability::Dowse`): with a rod in the bag, standing still for three seconds, on foot and with no weapon out. The answer is a ring around that place, narrower the closer the vein is. Three fine rings from places well apart, which don't lie in a line, name it, or two when the rod also tells the quarter of the sky (`Ability::Bearing`). So does standing nearly on it.
+3. Only prospectors listen (`Ability::Dowse`): with a rod in the bag, standing still for three seconds, on foot and with no weapon out. Changing the rod meanwhile ends it. The answer is a ring around that place, narrower the closer the vein is. Three fine rings from places well apart, which don't lie in a line, name it, or two when the rod also tells the quarter of the sky (`Ability::Bearing`). So does standing nearly on it.
 4. Lodes answer only to somebody with `Ability::DeepEar`, and a rod one level better than the ore needs above. Only a strong mine head reaches one.
 
 What one finds the whole team has on its map. A vein is dug as before, since whoever stands there has found it; a lode only by a team that has found it. The same place always answers the same, so asking twice gives nothing.

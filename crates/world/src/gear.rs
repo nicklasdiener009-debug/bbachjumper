@@ -327,7 +327,11 @@ impl World {
             }
             self.set_gear(player, gear);
         }
-        come.into_iter().for_each(|tag| self.put_on(player, tag));
+        for tag in come {
+            self.put_on(player, tag);
+            // the tool that went along is still the one that goes before others
+            self.choose_if_none(player, tag);
+        }
         self.take_off_missing(player);
     }
 
