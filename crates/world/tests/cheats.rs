@@ -460,7 +460,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         91 => C::DrinkWater {},
         _ => match small {
             0 if yes => C::AcceptOrder { market: entity, item },
-            0 => match rng.below(4) {
+            0 => match rng.below(5) {
                 0 => {
                     let lines =
                         [(0, small), (4, 1)].into_iter().filter_map(|(l, n)| Lines::default().with(l, n)).next_back();
@@ -468,6 +468,8 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                 }
                 1 => C::Guild { act: GuildAct::Side { guild: pick(rng, &guilds) } },
                 2 => C::Guild { act: GuildAct::LendHand { machine: entity } },
+                3 if yes => C::Ground { act: GroundAct::Listen {} },
+                3 => C::Ground { act: GroundAct::Seek { ore: (small > 0).then_some(item) } },
                 _ => {
                     let guild = w.guild_of(player).or_else(|| pick(rng, &guilds)).unwrap();
                     C::Guild { act: GuildAct::Work { guild, rank: small, pick: 1 + rng.below(3) as u8 } }
