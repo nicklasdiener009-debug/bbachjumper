@@ -12,7 +12,9 @@ import os
 FOLDER = "/Game/Made/Sky"
 # Cover, High: share of the sky under low and high clouds. Wind: how fast they drift. Night: 0 by day, 1 at night.
 # Moon: how much of it is there; above 0 the light in the level is the moon and not the sun.
-NUMBERS = {"Cover": 0.5, "High": 0.4, "Wind": 1.0, "Night": 0.0, "Moon": 0.0}
+NUMBERS = {"Cover": 0.5, "High": 0.4, "Wind": 1.0, "Night": 0.0, "Moon": 0.0, "Shut": 0.0}
+# Shut: how much of the light is that of a closed sky, 0 to 1. Then the sun is weak, and with it all of Unreal's air
+# would turn as dark and blue as at dusk; in truth the lid of cloud itself is what gives the light.
 # Haze: what lies in the air far off. Glow: what is added to it towards ToGlow, where the sun is or has just set.
 COLOURS = {"SunLux": (18.0, 14.4, 10.4), "Haze": (0.84, 0.81, 0.80), "Glow": (0.0, 0.0, 0.0), "ToGlow": (-0.67, -0.67, 0.31)}
 
@@ -24,7 +26,8 @@ float3 e = normalize(View);
 float facing = max(dot(e, ToSun), 0.0);
 float warm = max(dot(e, ToGlow), 0.0);
 float up = max(e.z, 0.0), near = pow(facing, 5.0);
-float3 sky = Air + Disk * (Moon > 0.0 ? 0.0 : 1.0);
+float3 lid = Haze * (1.0 + 0.7 * up), around = lerp(Around, lid, Shut);
+float3 sky = lerp(Air, lid, Shut) + Disk * (Moon > 0.0 ? 0.0 : 1.0);
 if (Night > 0.01)
 {
 	// Stars: one in some of the cells of a net round the eye. It turns slowly, as if something still drove it.
@@ -69,13 +72,13 @@ between += 0.2 * max(Texture2DSampleBias(Tex, TexSampler, low + way * 4.0, 3.0).
 float thick = max(here - thin, 0.0);
 float bright = exp(-7.0 * between) * (0.55 + 0.45 * smoothstep(0.0, 0.45, thin + 0.45 - here));
 // Near the sun a cloud glows through where it is thin, and its edge is gold.
-float3 sun = SunLux * 0.16, cloud = Around * (0.80 + 0.40 * (1.0 - body) - 0.24 * smoothstep(0.1, 0.5, thick))
+float3 sun = SunLux * 0.16, cloud = around * (0.80 + 0.40 * (1.0 - body) - 0.24 * smoothstep(0.1, 0.5, thick))
 	+ sun * (bright * (0.55 + 0.5 * near) + near * (0.22 + 1.5 * exp(-9.0 * thick)));
 // High ice clouds: two readings that cross each other, so that neither one's edge nor its steps can be seen.
 float streaks = Texture2DSampleBias(Tex, TexSampler, high * 1.7, 1.0).b * 0.6 + Texture2DSampleBias(Tex, TexSampler, high.yx * 0.55 + 0.21, 2.0).b * 0.4;
 float veil = smoothstep(1.0 - High, 1.55 - 0.5 * High, streaks) * (0.35 + 0.65 * Texture2DSampleBias(Tex, TexSampler, high * 5.3 + 0.4, 1.0).g) * 0.8;
 float clear = smoothstep(0.02, 0.20, e.z);
-float3 c = lerp(sky, Around * 1.15 + sun * (0.16 + 0.55 * near), veil * clear);
+float3 c = lerp(sky, around * 1.15 + sun * (0.16 + 0.55 * near), veil * clear);
 c = lerp(c, cloud, body * clear);
 // Banks along the horizon: heaps on a level foot, higher in some directions than in others, lit from the sun's side.
 if (e.z < 0.34)
@@ -90,7 +93,7 @@ if (e.z < 0.34)
 	float inside = top * (0.45 + 1.0 * puffs) - e.z;
 	float bank = smoothstep(0.0, 0.014, inside);
 	float face = saturate(0.42 + 2.4 * (puffs - next) + 0.7 * (e.z / max(top, 0.02) - 0.4));
-	float3 heaped = Around * (0.50 + 0.36 * face) + sun * (0.75 * face * (0.55 + 0.45 * near) + near * 1.4 * exp(-60.0 * max(inside, 0.0)));
+	float3 heaped = around * (0.50 + 0.36 * face) + sun * (0.75 * face * (0.55 + 0.45 * near) + near * 1.4 * exp(-60.0 * max(inside, 0.0)));
 	c = lerp(c, heaped, bank * 0.90);
 }
 // The land ends in this haze, and so does the sky: there is no line between them.

@@ -70,7 +70,7 @@ HERBS = [(.030, .050, .016), (.085, .120, .032), (.300, .235, .095), (.075, .036
 TONES = {
     "Leaf": ([(0, (.056, .086, .018)), (.80, (.112, .152, .030)), (.95, (.24, .19, .035)), (1, (.34, .15, .03))], True, .34),
     "Gold": ([(0, (.14, .13, .020)), (.45, (.36, .24, .025)), (1, (.52, .33, .035))], True, .50),
-    "Needle": ([(0, (.034, .062, .020)), (1, (.074, .122, .036))], False, .40),
+    "Needle": ([(0, (.046, .066, .017)), (1, (.094, .124, .027))], False, .40),
     "Beard": ([(0, (.07, .085, .06)), (1, (.17, .19, .13))], False, .30),
     "Dead": ([(0, (.10, .045, .015)), (1, (.34, .17, .05))], True, .20),
     "Herb": ([(k / 11, colour) for k, colour in enumerate(HERBS)], False, .40),
@@ -86,6 +86,8 @@ SPRAYS = {"Twig": ("Leaf", "oak"), "Sprig": ("Gold", "birch"), "Bough": ("Needle
 SPRAY_LIGHT, SPRAY_LOW = 2.4, .62
 # The wind before the game says anything, see Blow in breeze.py: a light breeze to the east-north-east.
 BLOW = (.18, .30, 0, 0)
+# No place where something is about to be built, see Site in breeze.py: it ends before it begins.
+NO_SITE = (1e7, 1e7, -1e7, -1e7)
 # How much stalks give way: by the material.
 STIFF = {"M_Grass": .55, "M_Herb": .30}
 # Up to how many metres things and plants are seen to move; what isn't named stands still and costs nothing more.
