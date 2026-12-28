@@ -2,6 +2,7 @@
 
 use crate::kit::*;
 use crate::look::*;
+use crate::measured;
 use crate::{Door, Next};
 use egui::{pos2, vec2, Align2, Color32, Rect, Ui, Vec2};
 use serde_json::{json, Value};
@@ -22,17 +23,15 @@ impl Guild {
         let w = kit.window(ui, &kit.say("guild.title"), vec2(1240.0, 690.0));
         let mut next = if w.closed { Next::Close } else { Next::Stay };
         let mut room = w.room;
-        let top = cut_top(&mut room, 26.0);
-        let words = if yes(&self.about["open"]) {
-            kit.say("guild.about")
-        } else {
-            kit.words.with("guild.locked", &[("n", &num(&self.about["from"]).to_string())])
-        };
-        kit.write_in(ui.painter(), top.min, top.width(), &words, BODY, TEXT, Weight::Medium);
+        if !yes(&self.about["open"]) {
+            let top = cut_top(&mut room, 26.0);
+            let words = kit.words.with("guild.locked", &[("n", &num(&self.about["from"]).to_string())]);
+            kit.write_in(ui.painter(), top.min, top.width(), &words, BODY, TEXT, Weight::Medium);
+        }
 
         let mine = text_of(&self.about["mine"]).to_owned();
         let guilds = list(&self.about["guilds"]).to_vec();
-        let foot = cut_bottom(&mut room, 70.0);
+        let foot = cut_bottom(&mut room, if mine.is_empty() { 22.0 } else { 62.0 });
         self.price(ui, kit, guilds.first(), &mine, foot);
 
         let gap = 10.0;
@@ -69,12 +68,24 @@ impl Guild {
         let id = text_of(&guild["id"]).to_owned();
         let own = id == mine;
         let p = ui.painter().clone();
+        let mut room = on.shrink2(vec2(8.0, 0.0));
+        // What the craft is about, large: its first machine, or what it makes by hand.
+        let (machines, hand) = (list(&guild["machines"]), list(&guild["hand"]));
+        let large = match (id.as_str(), machines.first(), hand.first()) {
+            ("carters", ..) => "transport.cart".to_owned(),
+            (_, Some(m), _) => format!("machine.{}", text_of(m)),
+            (_, _, Some(i)) => format!("item.{}", text_of(i)),
+            _ => "ui.hammer".to_owned(),
+        };
+        let side = (room.width() + 16.0).min(170.0);
+        let stands = cut_top(&mut room, side);
+        measured::thing(kit, &p, stands.center(), side, &large, if own || mine.is_empty() { 1.0 } else { 0.6 });
         if own {
-            kit.look.plate(&p, "card", on);
+            let y = stands.bottom() + 2.0;
+            measured::lit_line(&p, pos2(room.left(), y), pos2(room.right(), y), measured::STROKE, 1.0);
         }
-        let mut room = on.shrink(12.0);
 
-        let head = cut_top(&mut room, 52.0);
+        let head = cut_top(&mut room, if num(&guild["mates"]) > 0.0 { 52.0 } else { 32.0 });
         let name = kit.words.name("guild", &id);
         kit.write_in(&p, head.min, head.width(), &name, 27.0, if own { GOLD } else { HEAD }, Weight::Title);
         let mates = num(&guild["mates"]);
@@ -86,7 +97,6 @@ impl Guild {
         let foot = cut_bottom(&mut room, 38.0);
         scrolled(ui, room, &format!("guild {id}"), |ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
-            kit.text(ui, text_of(&guild["description"]).to_owned(), BODY, TEXT, Weight::Medium);
             // Said as what there is more of, so that every number is a gain.
             let gain = |key: &str| num(&guild[key]) - 100.0;
             let every = |key: &str| num(&guild[key]);
@@ -104,21 +114,17 @@ impl Guild {
             for (key, n) in facts {
                 if n > 0.0 {
                     let words = kit.words.with(key, &[("n", &kit.words.number(n, 0))]);
-                    kit.text(ui, words, SMALL, GOLD, Weight::Medium);
+                    kit.text(ui, words, BODY, GOLD, Weight::Medium);
                 }
             }
-            let machines = list(&guild["machines"]);
-            if !machines.is_empty() {
-                ui.add_space(4.0);
-                kit.text(ui, kit.say("guild.machines"), SMALL, HEAD, Weight::Bold);
+            if machines.len() > 1 {
                 // Pictures rather than a list of names; each says its name when pointed at.
                 pictures(ui, kit, "machine", machines);
             }
-            let hand = list(&guild["hand"]);
             if !hand.is_empty() {
                 ui.add_space(4.0);
                 let n = kit.words.number(gain("hand_speed_pct"), 0);
-                kit.text(ui, kit.words.with("guild.hand", &[("n", &n)]), SMALL, HEAD, Weight::Bold);
+                kit.text(ui, kit.words.with("guild.hand", &[("n", &n)]), BODY, GOLD, Weight::Medium);
                 pictures(ui, kit, "item", hand);
             }
         });
@@ -156,7 +162,7 @@ fn pictures(ui: &mut Ui, kit: &Kit, kind: &str, ids: &[Value]) {
         ui.spacing_mut().item_spacing = Vec2::splat(4.0);
         for id in ids {
             let id = text_of(id);
-            let (place, response) = ui.allocate_exact_size(Vec2::splat(36.0), egui::Sense::hover());
+            let (place, response) = ui.allocate_exact_size(Vec2::splat(40.0), egui::Sense::hover());
             kit.draw_icon(ui.painter(), &format!("{kind}.{id}"), place, Color32::WHITE);
             kit.tip(response, &kit.words.name(kind, id));
         }

@@ -30,7 +30,6 @@ fn a_friend_helps_to_raise_a_machine() {
     assert_eq!(s.players[bob].client.fitted().count(), 1);
     s.conjure(bob, &["iron_bar"]);
     s.act(bob, raise.clone());
-    (0..3).for_each(|n| s.act([ada, bob][n % 2], raise.clone()));
     s.until(10, "the bench", |s| {
         [ada, bob].iter().all(|p| outline(s, *p).is_none() && s.players[*p].client.machine(bench).is_some())
     });

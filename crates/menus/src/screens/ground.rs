@@ -18,13 +18,13 @@ pub fn nothing_yet(kit: &Kit, p: &Painter, room: Rect, picture: &str, what: &str
     let x = left + side + 110.0;
     let wide = (screen.right() - margin(screen) - x).min(500.0);
     let top = screen.top() + 170.0;
-    let head = m::wrapped(p, pos2(x, top), wide, what, m::NAME, m::BONE, Weight::Fell, false);
+    let head = m::wrapped(p, pos2(x, top), wide, what, m::NAME, m::BONE, Weight::Title, false);
     let mut y = head.bottom() + 34.0;
     let mut ticks = vec![];
     for (n, step) in steps.iter().enumerate() {
         ticks.push(y + 11.0);
         let number = (n + 1).to_string();
-        m::words(p, pos2(x + 24.0, y), Align::Min, &number, m::ITEM, m::FAINT, Weight::Fell, false);
+        m::words(p, pos2(x + 24.0, y), Align::Min, &number, m::ITEM, m::FAINT, Weight::Title, false);
         let said =
             m::wrapped(p, pos2(x + 52.0, y + 1.0), wide - 52.0, step, m::SENTENCE, m::DIM, Weight::Regular, false);
         y = said.bottom().max(y + 24.0) + 22.0;
@@ -36,7 +36,7 @@ pub fn nothing_yet(kit: &Kit, p: &Painter, room: Rect, picture: &str, what: &str
         for y in ticks {
             m::line(p, pos2(rail, y), pos2(rail + 10.0, y), 1.0, ink, false);
         }
-        m::chalk(kit, p, pos2(rail, first - 9.0), pos2(rail, first + 9.0), m::STROKE, 1.0);
+        m::lit_line(p, pos2(rail, first - 9.0), pos2(rail, first + 9.0), m::STROKE, 1.0);
     }
     Rect::from_min_max(pos2(x, y + 6.0), pos2(x + wide, room.bottom()))
 }

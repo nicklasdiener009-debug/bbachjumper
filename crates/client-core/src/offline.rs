@@ -143,6 +143,12 @@ impl Offline {
     }
 
     fn run(&mut self, view: &mut View, command: PlayerCommand) -> Result<(), Refusal> {
+        // The cage of a mine needs no server: the films are made without one.
+        if command == (PlayerCommand::Exit {}) {
+            let to = view.land.cage_ride(view.walker.pos).flatten().ok_or(Refusal::NotPossibleHere {})?;
+            view.walker.put(to);
+            return Ok(());
+        }
         view.can(&command)?;
         if let Some(done) = self.use_vehicle(view, &command) {
             return done;
