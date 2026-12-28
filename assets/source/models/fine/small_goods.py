@@ -825,6 +825,109 @@ def clockwork_spider():
             lathe("steel", [(0, 0), (.009, .004), (.006, .020), (0, .022)], (foot[0], foot[1], 0), sides=12)
 
 
+SILVER = tint("d5d8dc")
+
+
+def hazel_rod():
+    """A forked twig, peeled where the hands hold it, bound with cord where it parts."""
+    z = .026
+    arms = [[(.030 - .235 * k / 12, s * (.010 + .098 * (k / 12) ** .72) + .003 * math.sin(k * 1.7 + s), z + .004 * math.sin(k * 1.1 + 2 * s)) for k in range(13)] for s in (-1, 1)]
+    stem = [(.030 + .165 * k / 8, .005 * math.sin(k * .9), z + .003 * math.sin(k * 1.4)) for k in range(9)]
+    sweep("oak_dark", stem, circle(.0105, 10), edge=0)
+    lathe(tint("d8b98a"), [(0, -.002), (.0098, -.002), (.0090, .003), (0, .004)], stem[-1], turned(0, pi / 2, 0), sides=10)
+    for s, line in zip((-1, 1), arms):
+        sweep("oak_dark", line[:8], circle(.0092, 10), edge=0)
+        # the bark is off where a hand goes round it
+        sweep(tint("d2b07c"), line[7:], circle(.0080, 10), edge=0)
+        lathe("oak_dark", [(0, -.004), (.0100, -.004), (.0100, .004), (0, .004)], line[7], turned(0, pi / 2, -s * .32), sides=10)
+        lathe(tint("e6cfa0"), [(0, -.002), (.0074, -.002), (.0066, .002), (0, .003)], line[-1], turned(0, pi / 2, 0), sides=10)
+    for k in range(6):
+        x = .002 + .0085 * k
+        wide = .0205 - .0016 * k
+        sweep("rope", [(x + .002 * math.sin(a), wide * math.cos(a), z + .0135 * math.sin(a)) for a in (2 * pi * i / 18 for i in range(18))], .0043, closed=True)
+    sweep("rope", [(.046, .010, z + .012), (.060, .024, z + .006), (.072, .040, .006), (.090, .046, .005)], .0036)
+    rod("oak_dark", (.120, .004, z), (.140, .034, z + .012), .0042, 7)
+    leaf((.140, .034, z + .012), .75, .062, .032, .020, "6d8a30")
+    leaf((.132, .022, z + .008), -.10, .046, .024, .014, "5c7c28")
+    lathe(tint("7a5a2c"), [(0, -.006), (.0072, -.002), (.0058, .008), (0, .013)], (.158, -.013, z + .002), turned(0, 1.2, -.7), sides=8)
+
+
+def copper_rod():
+    """Two drawn copper arms in turned grips, their ends twisted together, and a copper drop on a thread."""
+    z = .030
+    for s in (-1, 1):
+        line = [(-.075 + .115 * k / 10, s * (.082 * (1 - k / 10) ** .8 + .004), z) for k in range(11)]
+        sweep("copper", [(-.205, s * .100, z)] + line, circle(.0062, 12), edge=0)
+        lathe("oak_dark", [(0, -.062), (.0110, -.062), (.0150, -.050), (.0128, -.020), (.0150, .010), (.0120, .046), (.0142, .054), (.0100, .062), (0, .062)], (-.150, s * .0935, z), turned(0, pi / 2, -s * .10), sides=22)
+        for x in (-.060, .058):
+            tube("brass", (-.150 + x - .005, s * (.0935 - .10 * x), z), (-.150 + x + .005, s * (.0935 - .10 * x), z), .0142, .006, 20, .001)
+    n = 72
+    for turn in (0, pi):
+        sweep("copper", [(.036 + .125 * i / n, .0066 * math.cos(turn + 9 * pi * i / n), z + .0066 * math.sin(turn + 9 * pi * i / n)) for i in range(n + 1)], .0056)
+    lathe("bronze", [(0, -.008), (.0150, -.008), (.0170, 0), (.0150, .008), (0, .010)], (.036, 0, z), turned(0, pi / 2, 0), sides=22)
+    lathe("brass", [(0, 0), (.0105, 0), (.0115, .008), (.0060, .016), (0, .018)], (.160, 0, z), turned(0, pi / 2, 0), sides=20)
+    sweep("linen", [(.170, 0, z + .012), (.182, .016, z + .004), (.176, .040, .004), (.150, .058, .003), (.128, .062, .012)], .0016)
+    lathe("copper", [(0, -.030), (.0040, -.022), (.0135, -.002), (.0150, .008), (.0110, .018), (.0040, .023), (.0040, .030), (0, .031)], (.110, .066, .0150), turned(0, -pi / 2, .16), sides=26)
+
+
+def silver_rod():
+    """Silver arms with ivory-coloured grips, a coil that hums between them, and a needle over a small scale."""
+    z = .034
+    for s in (-1, 1):
+        line = [(-.085 + .135 * k / 12, s * (.080 * math.cos(k / 12 * pi / 2) + .010), z) for k in range(13)]
+        sweep(SILVER, [(-.210, s * .100, z)] + line, circle(.0056, 14), edge=0)
+        lathe(tint("e6dcc2"), [(0, -.060), (.0118, -.060), (.0140, -.040), (.0126, 0), (.0140, .040), (.0118, .060), (0, .060)], (-.152, s * .0965, z), turned(0, pi / 2, -s * .05), sides=24)
+        for x in (-.058, -.02, .02, .058):
+            tube(SILVER, (-.152 + x - .003, s * (.0965 - .05 * x), z), (-.152 + x + .003, s * (.0965 - .05 * x), z), .0148, .006, 24, .0008)
+        lathe("steel", [(0, -.007), (.0090, -.004), (.0090, .004), (0, .007)], (-.214, s * .100, z), turned(0, pi / 2, 0), sides=18)
+    n = 150
+    sweep(SILVER, [(-.060 + .085 * i / n, .021 * math.cos(2 * pi * 9 * i / n), z + .021 * math.sin(2 * pi * 9 * i / n)) for i in range(n + 1)], .0024)
+    rod("brass", (-.074, 0, z), (.190, 0, z), .0046, 14)
+    for x in (-.066, .031):
+        lathe("brass", [(0, -.005), (.0240, -.005), (.0260, 0), (.0240, .005), (0, .005)], (x, 0, z), turned(0, pi / 2, 0), sides=30)
+    # the scale: a bow of silver with its marks, the needle in front of it
+    bow = [(.082 + .046 * math.cos(a), .046 * math.sin(a), z + .010) for a in (-1.25 + 2.5 * i / 20 for i in range(21))]
+    sweep(SILVER, bow, rect(.0115, .0024), edge=0)
+    for i in range(9):
+        a = -1.1 + 2.2 * i / 8
+        out = .046 if i % 4 else .049
+        box("iron_forged", (.0012, .0075 if i % 4 else .0105, .0010), (.082 + out * math.cos(a), out * math.sin(a), z + .0118), turned(0, 0, a - pi / 2), edge=0)
+    lathe("brass", [(0, 0), (.0115, 0), (.0115, .012), (.0070, .017), (0, .018)], (.082, 0, z), sides=26)
+    plate("steel", [(-.012, -.0024), (.040, -.0006), (.040, .0006), (-.012, .0024)], .0016, (.082, 0, z + .0185), turned(0, 0, .42), edge=0)
+    lathe(SILVER, [(0, -.014), (.0060, -.010), (.0110, .004), (.0070, .016), (0, .026)], (.196, 0, z), turned(0, pi / 2, 0), sides=26)
+
+
+def star_rod():
+    """A fork of sky steel strung with sky wire like a harp, and a ball of lodestone turning in two rings at its tip."""
+    z = .046
+    sky = tint("7f93b8")
+    for s in (-1, 1):
+        line = [(-.120 + .200 * k / 14, s * (.012 + .074 * (1 - (k / 14) ** 2.4)), z) for k in range(15)]
+        sweep(sky, [(-.215, s * .092, z)] + line, rect(.0150, .0085), edge=0)
+        lathe("leather", [(0, -.056), (.0125, -.056), (.0148, -.030), (.0148, .030), (.0125, .056), (0, .056)], (-.162, s * .0905, z), turned(0, pi / 2, -s * .05), sides=24)
+        for k in range(8):
+            x = -.162 - .046 + .0132 * k
+            sweep("brass", [(x + .003 * math.sin(a), s * .0905 + .0156 * math.cos(a), z + .0156 * math.sin(a)) for a in (2 * pi * i / 20 for i in range(20))], .0011, closed=True)
+        lathe("brass", [(0, -.008), (.0120, -.004), (.0120, .004), (0, .009)], (-.220, s * .092, z), turned(0, -pi / 2, 0), sides=22)
+    for k in range(7):
+        x = -.092 + .021 * k
+        y = .012 + .074 * (1 - ((x + .120) / .200) ** 2.4)
+        rod(tint("b9d2f4"), (x, -y, z), (x, y, z), .0011, 8)
+        for s in (-1, 1):
+            lathe("brass", [(0, 0), (.0040, 0), (.0040, .005), (0, .006)], (x, s * y, z + .006), sides=12)
+    lathe("brass", [(0, -.012), (.0165, -.012), (.0185, 0), (.0165, .012), (0, .012)], (.086, 0, z), turned(0, pi / 2, 0), sides=28)
+    middle = (.146, 0, z)
+    for r, lean, wire in ((.046, (pi / 2, 0, 0), .0036), (.036, (.35, .5, 0), .0030)):
+        turn = turned(*lean)
+        ring = [turn @ Vector((r * math.cos(a), r * math.sin(a), 0)) for a in (2 * pi * i / 40 for i in range(40))]
+        sweep("brass" if r > .04 else "steel", [tuple(p + Vector(middle)) for p in ring], wire, closed=True)
+    lathe(tint("2a2e3a"), [(.0215 * math.sin(a), -.0215 * math.cos(a)) for a in (pi * i / 14 for i in range(15))], middle, turned(.35, .5, 0), sides=32)
+    needle = turned(.35, .5, 0)
+    for s, colour in ((1, "b9d2f4"), (-1, "b8402c")):
+        a, b = needle @ Vector((s * .020, 0, 0)), needle @ Vector((s * .035, 0, 0))
+        rod(tint(colour), tuple(a + Vector(middle)), tuple(b + Vector(middle)), .0028, 10)
+
+
 GOODS = {
     "felling_hatchet": plain(lying, axe_head("iron_forged", "steel", .85), .38, "oak", "rope"),
     "miners_pick": plain(lying, pick_head("iron_forged", "steel", "bronze"), .44, "oak_dark", "rope"),
@@ -836,6 +939,7 @@ GOODS = {
     "stone_axe": plain(lying, stone_blade), "stone_pick": plain(lying, stone_points),
     "iron_axe": plain(lying, axe_head("iron_forged", "steel"), .48, "oak", "leather"), "iron_pick": plain(lying, pick_head("iron_forged", "steel"), .48, "oak", "leather"),
     "steel_axe": plain(lying, axe_head("steel", "steel", 1.22, "brass"), .50, "oak_dark", "leather"), "steel_pick": plain(lying, pick_head("steel", "steel", "brass"), .50, "oak_dark", "leather"),
+    "hazel_rod": plain(hazel_rod), "copper_rod": plain(copper_rod), "silver_rod": plain(silver_rod), "star_rod": plain(star_rod),
     "bog_oak": plain(bog_oak), "hone_stone": plain(hone_stone), "fullers_earth": plain(fullers_earth), "sun_linen": plain(sun_linen),
     "knee_timber": plain(knee_timber), "cold_set_steel": plain(cold_set_steel),
     "keepsake": (keepsake, 0, True), "folded_hound": plain(folded_hound), "washed_iron_ore": plain(ore, "6e3020", 3), "washed_copper_ore": plain(ore, "2c6a58", 4), "ore_mud": plain(mud), "casting_salt": plain(salt),

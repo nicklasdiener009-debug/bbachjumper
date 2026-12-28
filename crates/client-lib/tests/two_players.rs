@@ -409,21 +409,7 @@ fn what_one_sells_at_the_market_is_the_teams_money() {
 #[test]
 fn each_of_two_players_has_a_guild_and_both_see_it() {
     let mut g = Game::new("menus-guild");
-    // Delivers until the team is in its second stage.
-    for _ in 0..200 {
-        let team = g.stage.players[0].client.progress().clone();
-        if g.ask(0, json!({"ask": "guild"}))["open"] == true {
-            break;
-        }
-        let content = g.stage.players[0].client.content().clone();
-        let Some(next) = team.delivery.iter().find(|d| d.missing > 0) else { break };
-        let id = content.item(next.item).unwrap().id.clone();
-        if g.stage.players[0].has(&id) == 0 {
-            g.stage.conjure(0, &[&id]);
-        }
-        assert_eq!(g.send(0, json!({"do": "deliver", "item": id})), json!({"ok": true}));
-        g.run(20);
-    }
+    g.reach_the_guild_stage();
     g.open(0, Screen::Guild);
     g.click(0, "Join");
     g.run(60);
@@ -1181,7 +1167,48 @@ fn both_see_the_guild_clocks_and_one_far_off_takes_nothing() {
     assert!(g.sees(0, nearest["name"].as_str().unwrap()));
 }
 
+/// Only a prospector hears the rod. What it says and what is found with it is on the map of both.
+#[test]
+fn what_the_rod_tells_one_is_on_the_map_of_both() {
+    let mut g = Game::new("menus-ground");
+    let ground = |g: &mut Game, who| g.ask(who, json!({"ask": "ground"}));
+    assert_eq!(ground(&mut g, 0)["rod"], Value::Null);
+    g.reach_the_guild_stage();
+    assert_eq!(g.send(0, json!({"do": "choose_guild", "guild": "prospectors"})), json!({"ok": true}));
+    g.until("the rod on the map", |g| ground(g, 0)["rod"].is_object());
+    assert_eq!(ground(&mut g, 1)["rod"], Value::Null, "the other is no prospector");
+    g.stage.conjure(0, &["hazel_rod"]);
+    g.run(30);
+    g.open(0, Screen::Map);
+    g.run(30);
+    g.click(0, "Listen");
+    g.until("the rod in the hands", |g| ground(g, 0)["rod"]["listens"].is_number());
+    g.until("an answer for both", |g| [0, 1].iter().all(|who| ground(g, *who)["heard"][0].is_object()));
+    let [mine, theirs] = [0, 1].map(|who| ground(&mut g, who));
+    assert_eq!(mine["heard"], theirs["heard"]);
+    assert!(mine["heard"][0]["far"].as_f64().is_some_and(|m| m > 0.0), "{mine}");
+    assert!(g.stage.players[1].notes.iter().any(|n| matches!(n, Note::Event(ff_api::Event::Listened { .. }))));
+}
+
 impl Game {
+    /// Delivers until the team is far enough for guilds.
+    fn reach_the_guild_stage(&mut self) {
+        for _ in 0..200 {
+            let team = self.stage.players[0].client.progress().clone();
+            if self.ask(0, json!({"ask": "guild"}))["open"] == true {
+                return;
+            }
+            let content = self.stage.players[0].client.content().clone();
+            let Some(next) = team.delivery.iter().find(|d| d.missing > 0) else { return };
+            let id = content.item(next.item).unwrap().id.clone();
+            if self.stage.players[0].has(&id) == 0 {
+                self.stage.conjure(0, &[&id]);
+            }
+            assert_eq!(self.send(0, json!({"do": "deliver", "item": id})), json!({"ok": true}));
+            self.run(20);
+        }
+    }
+
     fn lesson(&mut self, who: usize) -> Value {
         let (d, p) = (&mut self.desks[who], &mut self.stage.players[who]);
         d.known.door(&mut p.client).ask(&json!({"ask": "lesson"}))

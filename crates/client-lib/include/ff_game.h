@@ -227,6 +227,10 @@ size_t ff_rocks(FfClient *client, FfRock *list, size_t room);
  * `at`, both as high as the water stands there now, and returns how many halls it put there. `room` counts corners. */
 size_t ff_floods(FfClient *client, FfPos *at, size_t room);
 
+/* The rich ore deep down that the own team has found, which is not in FfLand.ores: puts at most `room` into `list` and
+ * returns how many there are. `number` stays the same for each and is none of those of FfLand.ores. */
+size_t ff_lodes(FfClient *client, FfOre *list, size_t room);
+
 /* What keeps the rain off around a place: `cells` by `cells` squares of `cell` millimetres, at most 128, from the
  * south-west corner on. `heights` gets the highest roof or land in the middle of each, in metres above nought: first
  * the southernmost row, each from west to east. For the eye only; the game's rules don't know it. */

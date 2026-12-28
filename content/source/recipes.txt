@@ -14,6 +14,8 @@ padded_hose | Padded Sleeves and Hose | weaving_shed 12 | 3 linen_cloth, 3 linen
 riveted_coif | Riveted Coif | joiner_bench 12 | 3 iron_strap, 1 linen_cloth | 1 riveted_coif
 riveted_shirt | Riveted Shirt | joiner_bench 24 | 9 iron_strap, 2 linen_cloth | 1 riveted_shirt
 riveted_hose | Riveted Sleeves and Chausses | joiner_bench 18 | 6 iron_strap, 2 linen_cloth | 1 riveted_hose
+hazel_rod | Hazel Rod | joiner_bench 8 | 4 stick, 1 rope | 1 hazel_rod
+copper_rod | Copper Rod | joiner_bench 14 | 6 copper_bar, 2 linen_thread | 1 copper_rod
 felling_hatchet | Felling Hatchet | joiner_bench 10 | 2 iron_bar, 1 plank | 1 felling_hatchet
 miners_pick | Miner's Pick | joiner_bench 12 | 3 iron_bar, 1 plank | 1 miners_pick
 field_sickle | Field Sickle | joiner_bench 8 | 2 iron_bar, 2 peg | 1 field_sickle
@@ -211,6 +213,7 @@ repeating_crossbow | Repeating Crossbow | joiner_bench 40 | 3 oak_log, 6 steel_s
 spring_gauntlet | Spring Gauntlet | joiner_bench 32 | 2 steel_plate, 6 steel_spring | 1 spring_gauntlet
 sprint_greaves | Sprint Greaves | joiner_bench 32 | 4 steel_spring, 2 leather | 1 sprint_greaves
 cold_spring | Cold-Set Spring | shaping_bench 10 | 2 cold_set_steel | 6 steel_spring
+silver_rod | Silver Rod | joiner_bench 20 | 5 silver_bar, 2 steel_spring | 1 silver_rod
 press_screw | Press Screw | joiner_bench 14 | 2 steel_shaft, 1 bronze_bearing | 2 press_screw
 printing_press | Printing Press | grand_workshop 60 | 2 press_screw, 2 gearbox, 40 movable_type, 2 steel_frame | 1 printing_press
 printed_sheet | Printed Sheet | printing_house 6 | 6 paper, 1 movable_type, 1 ~ink | 6 printed_sheet
@@ -364,6 +367,7 @@ star_varnish | ~Star Varnish | still 12 | 1 fine_gold, 3 ~amber_oil, 2 ~varnish 
 sky_steel | Sky Steel | blast_works 14 | 5 sky_iron, 2 coke, 1 crucible_steel, 2 ~vitriol | 4 sky_steel, 1 slag
 sky_wire | Sky Steel Wire | shaping_bench 8 | 1 sky_steel | 6 sky_wire
 lodestone_needle | Lodestone Needle | joiner_bench 10 | 1 sky_steel, 1 silver_wire | 4 lodestone_needle
+star_rod | Star Rod | grand_workshop 40 | 3 sky_steel, 2 lodestone_needle, 6 silver_wire, 1 garnet_stone | 1 star_rod
 mirror_glass | Silvered Mirror | still 14 | 3 optical_glass, 1 tin_bar, 2 ~quicksilver, 1 ~polishing_paste | 3 mirror_glass
 polished_lens | Polished Lens | boiling_vat 14 | 3 ground_lens, 2 ~polishing_paste | 3 polished_lens, 1 ~dirty_water
 star_tube | Star Tube | grand_workshop 30 | 2 polished_lens, 2 brass_tube, 4 brass_screw, 1 leather | 1 star_tube

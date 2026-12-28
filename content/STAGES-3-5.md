@@ -214,6 +214,7 @@ Silver comes out of lead ore, and most of what you get is still lead. That's luc
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
 | Silver Bar | Crucible Furnace | 60 Lead Ore, 10 Charcoal | 10 Silver Bar, 30 Lead Bar |
+| Silver Rod | Joiner's Bench | 15 Silver Bar, 6 Coiled Spring | 3 Silver Rod |
 | Red Glass | Crucible Furnace | 36 Glass Batch, 6 Copper Bar, 6 Charcoal | 30 Red Glass |
 | Blue Glass | Crucible Furnace | 36 Glass Batch, 6 Silver Bar, 6 Alum Crystal | 30 Blue Glass |
 | Lead Came | Shaping Bench | 20 Lead Bar | 60 Lead Came |
@@ -770,6 +771,7 @@ Sky iron is hard to come by, but one bar gives a lot of wire and needles. Work o
 | Sky Steel | Great Blast Works | 21.43 Sky Iron, 8.571 Hard Coke, 4.286 Crucible Steel, 85.71 l Oil of Vitriol | 17.14 Sky Steel, 4.286 Furnace Slag |
 | Sky Steel Wire | Shaping Bench | 7.5 Sky Steel | 45 Sky Steel Wire |
 | Lodestone Needle | Joiner's Bench | 6 Sky Steel, 6 Silver Wire | 24 Lodestone Needle |
+| Star Rod | Grand Workshop | 4.5 Sky Steel, 3 Lodestone Needle, 9 Silver Wire, 1.5 Cut Garnet | 1.5 Star Rod |
 
 ### 5.6 Star Charts
 

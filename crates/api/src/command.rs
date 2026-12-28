@@ -1,6 +1,6 @@
 use crate::{
-    Arrival, Barter, DepositId, EntityId, Filter, GearAct, GuildAct, PlayerId, PortRef, RouteStop, Signal, Size,
-    TeamId, TripId,
+    Arrival, Barter, DepositId, EntityId, Filter, GearAct, GroundAct, GuildAct, PlayerId, PortRef, RouteStop, Signal,
+    Size, TeamId, TripId,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, Wire};
 use ff_content::{
@@ -313,6 +313,8 @@ wire_enum! {
         /// Refines an own machine: so many steps in each line from now on. What is added is paid for out of the bag, and what
         /// is taken out gives nothing back.
         115 Refine { machine: EntityId, lines: Lines },
+        /// What a prospector does with a dowsing rod, see `GroundAct`.
+        116 Ground { act: GroundAct },
         /// Chooses what to fight with and wear, as `ff-combat` counts them: the weapon, then head,
         /// body and limbs. Holds from then on. `Busy` while a sword is drawn nearby.
         44 Equip { gear: GearCode },

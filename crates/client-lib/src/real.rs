@@ -12,7 +12,8 @@ use crate::signals;
 use crate::village;
 use crate::{glance, signs, spider};
 use ff_api::{
-    Barter, BuildKind, EntityId, Filter, GuildAct, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId, Stack,
+    Barter, BuildKind, EntityId, Filter, GroundAct, GuildAct, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId,
+    Stack,
 };
 use ff_client_core::carts::{yard_kind, YARDS};
 use ff_client_core::{
@@ -203,6 +204,7 @@ impl Door for Real<'_> {
         let record = question["for"] == "record";
         match question["ask"].as_str() {
             Some("land") => screens.game.land = land(self.client),
+            Some("ground") => screens.game.ground = ground(self.client),
             Some("map") if !record => screens.game.around = around(self.client),
             Some("factory") if !record => {
                 screens.game.around = around(self.client);
@@ -211,9 +213,7 @@ impl Door for Real<'_> {
             Some("old_machine") => screens.game.old_machine = old_machine(self.client),
             // A lesson points the way to veins and fields.
             Some("lesson") => {
-                if screens.game.land.ore.is_empty() {
-                    screens.game.land = land(self.client);
-                }
+                screens.game.ground = ground(self.client);
                 screens.game.around.me = somebody(self.client.me().feet, self.client.me().turn);
             }
             Some("finds") => {
@@ -742,31 +742,120 @@ pub(crate) fn screens(language: &str) -> Result<Screens, String> {
     Ok(Screens::new(Catalogue::from_files(&files, language)?, Game::default()))
 }
 
+/// The kinds of ore around each site, without what lies in the mines: they are under it and not on the map.
+fn dug_at(client: &Client) -> BTreeMap<SiteId, BTreeSet<ItemId>> {
+    let (content, land) = (client.content(), client.land());
+    let mut sites: BTreeMap<SiteId, BTreeSet<ItemId>> = BTreeMap::new();
+    for (_, d) in land.deposits().filter(|(_, d)| ff_api::Ground::storey(&**land, d.pos) == 0) {
+        if let Some(resource) = content.resource(d.resource) {
+            sites.entry(d.site).or_default().insert(resource.item);
+        }
+    }
+    sites
+}
+
+/// The first site of each region is its home: there its name stands. And what is dug in this region and not in every
+/// other.
+fn countries(client: &Client) -> Vec<(String, u8, ff_terrain::Site, BTreeSet<ItemId>)> {
+    let (content, land) = (client.content(), client.land());
+    let dug = dug_at(client);
+    let basic = |item: &ItemId| content.resources.iter().any(|r| r.item == *item && r.basic);
+    let countries = land.regions().iter().zip(1u8..).filter_map(|(id, number)| {
+        let home = (0..land.sites()).filter_map(|i| land.site(SiteId(i))).find(|s| s.region == number)?;
+        let here = dug.iter().filter(|(site, _)| land.site(**site).is_some_and(|s| s.region == number));
+        let own = here.flat_map(|(_, items)| items).copied().filter(|i| !basic(i)).collect();
+        Some((id.clone(), number, home.clone(), own))
+    });
+    countries.collect()
+}
+
 /// What never moves on the map.
 fn land(client: &Client) -> map::Land {
     let (content, land) = (client.content(), client.land());
-    // The veins of the mines lie under the sites and are not on the map.
-    let above = |p: ff_base::Pos| ff_api::Ground::storey(&**land, p) == 0;
-    let ore = land.deposits().filter(|(_, d)| above(d.pos)).filter_map(|(_, d)| {
-        let item = content.item(content.resource(d.resource)?.item)?.id.clone();
-        Some(map::Ore { item, purity: d.purity_pct.into(), x: metres(d.pos.x), z: metres(d.pos.z) })
-    });
     let known = land.places().iter().filter(|p| map::KNOWN_PLACES.contains(&p.kind.as_str()));
     let places = known.map(|p| map::Place { kind: p.kind.clone(), x: metres(p.x), z: metres(p.z) });
-    // A region is named where its first site lies, the home.
-    let regions = land.regions().iter().zip(1u8..).filter_map(|(id, number)| {
-        let home = (0..land.sites()).filter_map(|i| land.site(SiteId(i))).find(|s| s.region == number)?;
-        // What is dug in this region and not in every other.
-        let own = land.deposits().filter(|(_, d)| above(d.pos)).filter_map(|(_, d)| {
-            let site = land.site(land.site_at(d.pos.x, d.pos.z))?;
-            let resource = content.resource(d.resource).filter(|r| !r.basic && site.region == number)?;
-            Some(content.item(resource.item)?.id.clone())
-        });
-        let own = own.collect::<BTreeSet<_>>().into_iter().collect();
-        Some(map::Region { id: id.clone(), x: metres(home.x), z: metres(home.z), own })
+    let regions = countries(client).into_iter().map(|(id, _, home, own)| {
+        let own = own.iter().filter_map(|i| Some(content.item(*i)?.id.clone())).collect();
+        map::Region { id, x: metres(home.x), z: metres(home.z), own }
     });
     let side = metres(-2 * land.land().corner_mm());
-    map::Land { side, ore: ore.collect(), places: places.collect(), regions: regions.collect() }
+    map::Land { side, places: places.collect(), regions: regions.collect() }
+}
+
+/// What the own team knows of the ground.
+fn ground(client: &Client) -> map::Underground {
+    let (content, land) = (client.content(), client.land());
+    let id = |item: ItemId| content.item(item).map(|i| i.id.clone());
+    let known = client.known_ground();
+    let above = land.deposits().filter(|(_, d)| ff_api::Ground::storey(&**land, d.pos) == 0);
+    // Where there is nothing to find everything is on the map.
+    let rich = |vein| known.map_or(Some(true), |k| k.veins.get(&vein).copied());
+    let mut found: BTreeSet<(SiteId, ItemId)> = BTreeSet::new();
+    let mut ore = vec![];
+    for (vein, d) in above {
+        let (Some(rich), Some(resource)) = (rich(vein), content.resource(d.resource)) else { continue };
+        found.insert((d.site, resource.item));
+        let purity = if rich { d.purity_pct.into() } else { 0 };
+        ore.extend(id(resource.item).map(|item| map::Ore {
+            item,
+            purity,
+            deep: false,
+            x: metres(d.pos.x),
+            z: metres(d.pos.z),
+        }));
+    }
+    let Some(known) = known else { return map::Underground { ore, ..<_>::default() } };
+    for d in &known.lodes {
+        let item = content.resource(d.resource).and_then(|r| id(r.item));
+        let (x, z) = (metres(d.pos.x), metres(d.pos.z));
+        ore.extend(item.map(|item| map::Ore { item, purity: d.purity_pct.into(), deep: true, x, z }));
+    }
+    // At home and where the team has been people say what is dug at each site; of the rest one knows what every
+    // country is famous for.
+    let home = client.land().start(client.team());
+    let own = land.site(land.site_at(home.x, home.z)).map(|s| s.region);
+    let mut said = vec![];
+    for (site, items) in dug_at(client) {
+        let Some(at) = land.site(site) else { continue };
+        if Some(at.region) != own && !found.iter().any(|(s, _)| *s == site) {
+            continue;
+        }
+        let not_yet = items.into_iter().filter(|i| !found.contains(&(site, *i)));
+        said.extend(not_yet.filter_map(id).map(|item| map::Said { item, x: metres(at.x), z: metres(at.z) }));
+    }
+    for (_, number, at, famous) in countries(client) {
+        let in_it = |s: &SiteId| land.site(*s).is_some_and(|s| s.region == number);
+        let told = famous.into_iter().filter(|i| Some(number) != own && !found.iter().any(|(s, f)| f == i && in_it(s)));
+        said.extend(told.filter_map(id).map(|item| map::Said { item, x: metres(at.x), z: metres(at.z) }));
+    }
+    let heard = known.heard.iter().map(|h| {
+        let r = h.reading;
+        map::Heard {
+            item: r.ore.and_then(id).unwrap_or_default(),
+            x: metres(r.x),
+            z: metres(r.z),
+            near: f64::from(r.near_mm) / 1000.0,
+            far: f64::from(r.far_mm) / 1000.0,
+            quarter: r.quarter,
+            deep: r.deep,
+            voice: h.voice,
+        }
+    });
+    let rod = client.dowses().then(|| {
+        let (best, own) = (client.best_rod(), client.own_rod());
+        let level = best.map_or(0, |(level, ..)| level);
+        let mut hears: Vec<ItemId> = content.resources.iter().map(|r| r.item).collect();
+        hears.retain(|i| content.rod_for(*i) <= level);
+        let (tick, part) = client.moment();
+        let left = |until: u64| (until as f64 - tick as f64 - f64::from(part)) / ff_base::TICKS_PER_SECOND as f64;
+        map::Rod {
+            item: best.and_then(|(.., item)| id(item)).unwrap_or_default(),
+            seeks: own.seeks.and_then(id).unwrap_or_default(),
+            hears: hears.into_iter().filter_map(id).collect(),
+            listens: own.until.map(|until| left(until).max(0.0)),
+        }
+    });
+    map::Underground { ore, said, heard: heard.collect(), rod }
 }
 
 /// Metres within which an old machine is noticed.
@@ -1924,8 +2013,11 @@ fn richness(client: &Client, machine: &Machine, pos: ff_base::Pos) -> f64 {
     let fits =
         client.land().deposits().filter(|(_, d)| machine.extracts.contains(&d.resource) && level(d.pos) == level(pos));
     let flat = ff_base::Pos { y: 0, ..pos };
-    let near = fits.min_by_key(|(id, d)| (ff_base::Pos { y: 0, ..d.pos }.distance2(flat), *id));
-    near.map_or(100.0, |(_, d)| d.purity_pct.into())
+    let lodes = client.known_ground().into_iter().flat_map(|g| &g.lodes);
+    let lodes = lodes.filter(|d| machine.extracts.contains(&d.resource)).map(|d| (d.pos, d.purity_pct));
+    let all = fits.map(|(_, d)| (d.pos, d.purity_pct)).chain(lodes);
+    let near = all.min_by_key(|(at, _)| ff_base::Pos { y: 0, ..*at }.distance2(flat));
+    near.map_or(100.0, |(_, purity)| purity.into())
 }
 
 /// What an engine that stands waits for: a fuel, or else what it uses besides.
@@ -1997,6 +2089,9 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             let (guild, rank, pick) = found.ok_or("invalid")?;
             PlayerCommand::Guild { act: GuildAct::Work { guild, rank, pick } }
         }
+        // "" for anything.
+        "seek" => PlayerCommand::Ground { act: GroundAct::Seek { ore: item().ok() } },
+        "listen" => PlayerCommand::Ground { act: GroundAct::Listen {} },
         "lend_hand" => PlayerCommand::Guild { act: GuildAct::LendHand { machine: entity()? } },
         // One step more or less in one line; the others stay as they are.
         "refine" => {

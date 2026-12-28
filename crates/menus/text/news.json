@@ -1,6 +1,12 @@
 {
 	"news.moment.unlocked": "Unlocked",
 	"news.moment.work": "Your master work",
+	"news.moment.lode": "A lode deep in the ground",
+	"news.vein_found": "{name} found",
+	"news.lode_found": "Lode found: {name}",
+	"news.rod_pulls": "The rod pulls: {n} to {of} m",
+	"news.rod_deep": "It pulls from deep below: {n} to {of} m",
+	"news.rod_quiet": "Nothing within {of} m",
 	"news.work_made": "Made: {work}",
 	"news.work_made_by": "{name} made {work}",
 	"news.moment.stage": "A new stage of your settlement",

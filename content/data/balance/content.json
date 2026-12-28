@@ -56,6 +56,8 @@
   {"id": "skill_for_blow", "value": 2, "unit": "count", "min": 0, "max": 100, "note": "Practice in fighting for a blow that lands."},
   {"id": "skill_for_fitting", "value": 3, "unit": "count", "min": 0, "max": 100, "note": "Practice in tinkering for a piece of gear made with parts fitted to it."},
   {"id": "skill_for_reaction", "value": 15, "unit": "count", "min": 0, "max": 100, "note": "Practice in tinkering for a reaction that the team never had before."},
+  {"id": "skill_for_vein", "value": 4, "unit": "count", "min": 0, "max": 100, "note": "Practice in exploring for a vein put on the map."},
+  {"id": "skill_for_lode", "value": 60, "unit": "count", "min": 0, "max": 1000, "note": "Practice in exploring for a lode found deep down."},
   {"id": "skill_for_winding", "value": 1, "unit": "count", "min": 0, "max": 100, "note": "Practice in tinkering for a spring wound full by hand."},
   {"id": "skill_for_flask", "value": 1, "unit": "count", "min": 0, "max": 100, "note": "Practice in tinkering for a flask that bursts on somebody."},
   {"id": "skill_for_plate", "value": 2, "unit": "count", "min": 0, "max": 100, "note": "Practice in tinkering for a plate put back."},

@@ -182,7 +182,7 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	{
 		// Hands in front of the chest have to come up; raised ones are in the picture by themselves.
 		const float Raises = Now.Gesture == Shows::Claps || Now.Gesture == Shows::Beckons ? 28.f : 0.f;
-		float Lift = bReady ? 0.f : bShows ? Raises : FMath::Max(0.f, In->Below[int32(Now.What == Does::Nothing ? Does::Carrying : Now.What)] - HandsAt);
+		float Lift = bReady ? 0.f : bShows ? Raises : FMath::Max(0.f, In->Below[int32(Now.What == Does::Nothing || Now.bCarries ? Does::Carrying : Now.What)] - HandsAt);
 		if (Bit)
 		{
 			const auto& Is = In->ArmsPose->Now;
