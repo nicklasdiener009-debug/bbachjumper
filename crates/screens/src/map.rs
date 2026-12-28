@@ -3,14 +3,70 @@
 
 use serde::{Deserialize, Serialize};
 
+/// A vein that the own team has found.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
 pub struct Ore {
     /// What is dug there.
     pub item: String,
-    /// 100 is usual.
+    /// 100 is usual; 0: nobody has looked at it closely yet.
     pub purity: u32,
+    /// A lode, far below.
+    pub deep: bool,
     pub x: f64,
     pub z: f64,
+}
+
+/// What people say is dug somewhere around here, and nobody of the own team has found yet.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+pub struct Said {
+    pub item: String,
+    pub x: f64,
+    pub z: f64,
+}
+
+/// What a dowsing rod said in one place.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Heard {
+    /// What it was looking for, or "" for anything.
+    pub item: String,
+    pub x: f64,
+    pub z: f64,
+    /// Metres. Nothing unknown lies within `far` when `near` is 0.
+    pub near: f64,
+    pub far: f64,
+    /// 0: not known, else 1 to 4: north-east, north-west, south-east, south-west.
+    pub quarter: u8,
+    pub deep: bool,
+    /// The same for readings about the same vein; 0 when nothing answered.
+    pub voice: u8,
+}
+
+/// The rod of a prospector.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Rod {
+    /// The best one in the bag, or "".
+    pub item: String,
+    /// What it looks for, or "" for anything.
+    pub seeks: String,
+    /// What it hears.
+    pub hears: Vec<String>,
+    /// Seconds until it answers, while the player stands and listens.
+    pub listens: Option<f64>,
+}
+
+/// What the own team knows of the ground.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Underground {
+    pub ore: Vec<Ore>,
+    pub said: Vec<Said>,
+    /// The oldest first.
+    pub heard: Vec<Heard>,
+    /// `None` for whoever is no prospector.
+    pub rod: Option<Rod>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -36,7 +92,6 @@ pub struct Region {
 pub struct Land {
     /// Metres from one side to the other.
     pub side: f64,
-    pub ore: Vec<Ore>,
     /// Without what is there to be discovered: finding that is part of the game.
     pub places: Vec<Place>,
     pub regions: Vec<Region>,

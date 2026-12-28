@@ -30,14 +30,15 @@ pub struct Item {
     pub by_tool: Option<ByTool>,
 }
 
-/// What hands fell trees or break rock with.
+/// What hands fell trees or break rock with, or hold over the ground to hear what lies in it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ToolKind {
     Axe,
     Pick,
+    Rod,
 }
 
-/// An item that hands gather with. The best one in the bag is used by itself.
+/// An item that hands gather with. The best one in the bag is used by itself. The pace of a rod is how far it hears.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Tool {
     pub kind: ToolKind,
@@ -420,6 +421,10 @@ pub struct Resource {
     /// Sorts of trees and rocks on the map that give this item by hand, wherever they stand, and after how many
     /// pieces one falls.
     pub felled: BTreeMap<String, u16>,
+    /// From so many metres away somebody who walks by notices it.
+    pub seen_m: u16,
+    /// How often a lode deep down is of this, against the others; 0 never.
+    pub lode: u8,
 }
 
 #[derive(Clone, Debug)]
@@ -629,12 +634,23 @@ impl Content {
         }
     }
 
+    /// The level that a rod needs to hear this ore: that of the pick which breaks it.
+    pub fn rod_for(&self, ore: ItemId) -> u8 {
+        self.item(ore).and_then(|i| i.by_tool).filter(|t| t.kind == ToolKind::Pick).map_or(1, |t| t.level.min(200))
+    }
+
     /// The tool that waits in the hand: the one that worked last if it is still in the bag, or else the first one there.
     pub fn tool_at_hand(&self, last: Option<ItemId>, bag: impl Iterator<Item = ItemId> + Clone) -> Option<ItemId> {
         let is_tool = |item: &ItemId| self.item(*item).is_some_and(|i| i.tool.is_some());
         let mut tools = bag.filter(is_tool);
         let first = tools.clone().next();
         tools.find(|t| Some(*t) == last).or(first)
+    }
+
+    /// The best rod among these goods: its level, how far it hears, in percent, and what it is.
+    pub fn best_rod(&self, bag: impl Iterator<Item = ItemId>) -> Option<(u8, u32, ItemId)> {
+        let rods = bag.filter_map(|item| Some((self.item(item)?.tool.filter(|t| t.kind == ToolKind::Rod)?, item)));
+        rods.map(|(tool, item)| (tool.level, tool.pace_pct, item)).max()
     }
 
     pub fn trade(&self, trade: Trade) -> Option<&Knack> {

@@ -5,6 +5,7 @@ mod calling;
 mod command;
 mod event;
 mod gear;
+mod ground;
 mod site;
 mod space;
 mod trip;
@@ -25,6 +26,7 @@ pub use event::{
 };
 pub use ff_content::{Craft, Guild, Lines, Marks, Trade, Works};
 pub use gear::*;
+pub use ground::{GroundAct, Reading};
 pub use site::{
     Barter, Deposit, Filter, PortRef, RouteStop, Signal, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, MOST_INPUTS,
     TILL_FULL,
@@ -306,13 +308,16 @@ mod tests {
             ),
             (PlayerCommand::Guild { act: GuildAct::LendHand { machine: EntityId(300) } }, &[114, 3, 172, 2]),
             (PlayerCommand::Refine { machine: EntityId(300), lines: lines() }, &[115, 172, 2, 131, 10]),
+            (PlayerCommand::Ground { act: GroundAct::Seek { ore: Some(ItemId(3)) } }, &[116, 1, 1, 3]),
+            (PlayerCommand::Ground { act: GroundAct::Listen {} }, &[116, 2]),
             (PlayerCommand::DealOffer { with: PlayerId(300), goods: [(ItemId(3), 4)].into() }, &[104, 172, 2, 1, 3, 4]),
             (PlayerCommand::DealAgree { with: PlayerId(5), seen: 300 }, &[105, 5, 172, 2]),
             (PlayerCommand::DealEnd { with: PlayerId(5) }, &[106, 5]),
         ];
         golden(cases);
         tags::<GuildAct>(3);
-        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 115)]);
+        tags::<GroundAct>(2);
+        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 116)]);
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },
@@ -551,6 +556,25 @@ mod tests {
             ),
             (Event::HandLent { by: who, entity: EntityId(300), percent: 30, seconds: 45 }, &[137, 5, 172, 2, 30, 45]),
             (Event::SideChosen { player: who, guild: Some(ff_content::Guild::Masons {}) }, &[138, 5, 1, 7]),
+            (
+                Event::Listened {
+                    player: who,
+                    reading: Reading {
+                        ore: Some(ItemId(3)),
+                        x: 1,
+                        z: -1,
+                        near_mm: 5,
+                        far_mm: 300,
+                        quarter: 2,
+                        deep: true,
+                    },
+                },
+                &[139, 5, 1, 3, 2, 1, 5, 172, 2, 2, 1],
+            ),
+            (
+                Event::VeinFound { player: who, ore: ItemId(3), first: true, by_rod: false, lode: false },
+                &[140, 5, 3, 1, 0, 0],
+            ),
             (Event::Treating { item: ItemId(3), part: 6, until: 300 }, &[84, 3, 6, 172, 2]),
             (Event::Treated { item: ItemId(3), part: 6 }, &[85, 3, 6]),
             (
@@ -569,7 +593,7 @@ mod tests {
             (Event::Served { item: ItemId(300) }, &[134, 172, 2]),
             (Event::Needy { drink: true, empty: false }, &[135, 1, 0]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 138)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 140)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);

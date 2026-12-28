@@ -31,6 +31,7 @@
   {"id": "sky_steel", "name": "Sky Steel", "form": "solid", "stage": "heavens", "category": "metal", "stack": 100, "value": 6},
   {"id": "sky_wire", "name": "Sky Steel Wire", "form": "solid", "stage": "heavens", "category": "part", "stack": 100, "value": 1},
   {"id": "lodestone_needle", "name": "Lodestone Needle", "form": "solid", "stage": "heavens", "category": "part", "stack": 100, "value": 2},
+  {"id": "star_rod", "name": "Star Rod", "form": "solid", "stage": "heavens", "category": "tool", "stack": 5, "tool": {"kind": "rod", "level": 4, "pace_pct": 220}, "value": 52},
   {"id": "mirror_glass", "name": "Silvered Mirror", "form": "solid", "stage": "heavens", "category": "alchemy", "stack": 100, "value": 12},
   {"id": "polished_lens", "name": "Polished Lens", "form": "solid", "stage": "heavens", "category": "material", "stack": 100, "value": 17},
   {"id": "star_tube", "name": "Star Tube", "form": "solid", "stage": "heavens", "category": "assembly", "stack": 50, "value": 57},

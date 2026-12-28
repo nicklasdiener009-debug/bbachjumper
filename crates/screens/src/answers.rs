@@ -68,6 +68,7 @@ impl Screens {
             "clocks" => Some(self.clocks()),
             "old_machine" => Some(json!(self.game.old_machine)),
             "land" => Some(json!(self.game.land)),
+            "ground" => Some(json!(self.game.ground)),
             "map" => Some(json!(self.game.around)),
             "finds" => Some(json!({"me": self.game.around.me, "list": self.game.finds, "calls": self.game.calls})),
             "wall_store" => self.wall_store(entity),

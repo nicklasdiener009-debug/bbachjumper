@@ -1,4 +1,4 @@
-use crate::{EntityId, GearSign, PlayerId, RaidSide, SiteId, TeamId};
+use crate::{EntityId, GearSign, PlayerId, RaidSide, Reading, SiteId, TeamId};
 use ff_base::{wire_enum, Pos};
 use ff_content::{ClockId, Guild, ItemId, StageId, UnlockId};
 
@@ -113,6 +113,11 @@ wire_enum! {
         137 HandLent { by: PlayerId, entity: EntityId, percent: u8, seconds: u16 },
         /// Somebody of the team has taken a second guild to their side, or let it go.
         138 SideChosen { player: PlayerId, guild: Option<Guild> },
+        /// The rod of somebody of the team has answered.
+        139 Listened { player: PlayerId, reading: Reading },
+        /// Somebody of the team has put a vein on its map: by coming close to it, or by the rod. `first`: the team knew of
+        /// no other one of this ore. `lode`: a rich one deep down that no map shows.
+        140 VeinFound { player: PlayerId, ore: ItemId, first: bool, by_rod: bool, lode: bool },
         /// An arrow left a bow at this place. `speed` is in mm in a second; it falls as the content says.
         71 Loosed { by: PlayerId, pos: Pos, speed: Pos },
         /// The oldest arrow of `by` near this place is gone: it met a wall, the ground or somebody.

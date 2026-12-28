@@ -52,9 +52,9 @@ pub use ff_hands::{
 };
 pub use ff_protocol::{
     ApprenticeSeen, Begins, BodyNews, BuiltAt, CallSeen, DamSeen, DamTouch, Delivery, Doing, FactoryOverview, FindSeen,
-    MarkSeen, MarketGood, MarketNews, Mate, Moving, Offer, RaidAttack, RaidLoot, RaidReport, RaidSight, RaidTaker,
-    SignSeen, SignSold, SpiderSeen, Stopped, SwordDoing, TallSeen, TeamNews, TeamShare, VillageNews, WallStoreSeen,
-    WheelSeen, BUILT_SQUARE_M,
+    HeardSeen, LodeSeen, MarkSeen, MarketGood, MarketNews, Mate, Moving, Offer, RaidAttack, RaidLoot, RaidReport,
+    RaidSight, RaidTaker, SignSeen, SignSold, SpiderSeen, Stopped, SwordDoing, TallSeen, TeamNews, TeamShare,
+    VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M,
 };
 pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
@@ -63,8 +63,8 @@ pub use gear::Kit;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Roped};
 pub use view::{
-    Alarm, AlarmKind, Animal, Cart, Happened, Me, Note, Other, Outline, Parcel, Party, Point, Rockfall, RoundNews,
-    Said, State, TeamMap, Vehicle, POINT_US,
+    Alarm, AlarmKind, Animal, Cart, Happened, KnownGround, Me, Note, Other, Outline, OwnRod, Parcel, Party, Point,
+    Rockfall, RoundNews, Said, State, TeamMap, Vehicle, POINT_US,
 };
 pub use voices::{Speaker, VoicePiece};
 
@@ -73,7 +73,7 @@ use ff_animals::way::{self, Land, Spot, Ways};
 use ff_api::{EntityId, Filter, Piece, PlayerCommand, Refusal, RouteStop, SignedOn, SiteId, Stack, TeamId};
 use ff_base::{Pos, StateHash};
 use ff_combat::{Gear, DEEP};
-use ff_content::{Ability, Amounts, Content, Craft, ItemId, EXTRA_POINTS};
+use ff_content::{Ability, Amounts, Content, Craft, ItemId, ToolKind, EXTRA_POINTS};
 use ff_factory::{Factory, Seen};
 pub use ff_hands::{name_of, named, tidy_name, LONGEST_NAME};
 use ff_protocol::Swing;
@@ -1294,6 +1294,30 @@ impl Client {
     /// Marks, found places and buildings of the own team.
     pub fn team_map(&self) -> &TeamMap {
         &self.view.team_map
+    }
+
+    /// What the own team knows of the ground. `None`: there is nothing to find here, and every vein is on the map.
+    pub fn known_ground(&self) -> Option<&KnownGround> {
+        self.view.ground.as_ref()
+    }
+
+    pub fn own_rod(&self) -> OwnRod {
+        self.view.rod
+    }
+
+    /// The best rod in the bag: its level, how far it hears, in percent, and what it is.
+    pub fn best_rod(&self) -> Option<(u8, u32, ItemId)> {
+        self.view.best_rod()
+    }
+
+    /// Whether a rod answers to this player.
+    pub fn dowses(&self) -> bool {
+        self.view.able(Ability::Dowse) && self.view.ground.is_some()
+    }
+
+    fn rod_in_hand(&self) -> bool {
+        let tool = self.tool_in_hand().and_then(|t| self.view.content.item(t)?.tool);
+        tool.is_some_and(|t| t.kind == ToolKind::Rod)
     }
 
     /// How the whole factory of the team stood a moment ago, and asks the server for how it stands now.

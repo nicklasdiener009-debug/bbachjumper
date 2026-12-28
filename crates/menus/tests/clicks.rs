@@ -79,6 +79,7 @@ impl Player {
         let map = std::fs::read_to_string(root.join("crates/screens/sample/map.json")).unwrap();
         let mut map: Value = serde_json::from_str(&map).unwrap();
         door.0.game.land = serde_json::from_value(map["land"].take()).unwrap();
+        door.0.game.ground = serde_json::from_value(map["ground"].take()).unwrap();
         door.0.game.around = serde_json::from_value(map["around"].take()).unwrap();
         Self { menus: Menus::new(&door), door, now: 0.0, size: [1280, 720] }
     }

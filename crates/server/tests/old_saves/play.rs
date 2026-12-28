@@ -925,6 +925,51 @@ pub fn guests(content: Content) -> Script {
     s
 }
 
+/// A prospector who has found a lode, has heard of a vein from two places and listens again. The other team knows no
+/// more than its home.
+pub fn ground(content: Content) -> Script {
+    // The first master work of the guild teaches to hear what lies deep, so that the team need not get far for it.
+    let mut c = content.clone();
+    let guild = Guild::Prospectors {};
+    let work = &mut c.guilds.iter_mut().find(|g| g.guild == guild).unwrap().works[0];
+    work.gift.ability = Some(Ability::DeepEar);
+    let price = work.price.clone();
+    let mut s = Script::new(c);
+    s.server(ServerCommand::Started { epoch: 1 });
+    let (ada, _) = (s.join("Ada", 0), s.join("Bea", 1));
+    s.run(STEPS_PER_SECOND);
+    s.act(ada, PlayerCommand::ChooseGuild { guild });
+    s.get_all(ada, &price);
+    s.act(ada, PlayerCommand::Guild { act: GuildAct::Work { guild, rank: 1, pick: 1 } });
+    s.get(ada, s.item("star_rod"), 1);
+    // something of the most common goods, as in every kept world
+    s.get(ada, s.item("plank"), 5);
+    let act = |act: GroundAct| PlayerCommand::Ground { act };
+    let here = s.pos(ada);
+    let lodes = (0..).map_while(|n| s.game.world.lode(n)).map(|d| (d.pos, d.resource));
+    let (lode, resource) = lodes.min_by_key(|(p, _)| p.distance2(here)).unwrap();
+    let ore = s.content.resource(resource).unwrap().item;
+    s.act(ada, act(GroundAct::Seek { ore: Some(ore) }));
+    s.walk(ada, lode.x + 5 * M, lode.z);
+    s.act(ada, act(GroundAct::Listen {}));
+    s.run(4 * STEPS_PER_SECOND);
+    s.act(ada, act(GroundAct::Seek { ore: None }));
+    for x in [40, 80] {
+        s.walk(ada, lode.x + x * M, lode.z);
+        s.act(ada, act(GroundAct::Listen {}));
+        s.run(4 * STEPS_PER_SECOND);
+    }
+    s.act(ada, act(GroundAct::Seek { ore: Some(s.item("iron_ore")) }));
+    s.go_on_with(content);
+    s.act(ada, act(GroundAct::Listen {}));
+    s.run(STEPS_PER_TICK);
+    let w = &s.game.world;
+    let known = w.team_ground(TeamId(0)).unwrap();
+    assert!(known.lodes.len() == 1 && known.heard.len() > 1 && known.veins.len() > 1);
+    assert!(w.listens(ada).is_some() && w.seeks(ada).is_some());
+    s
+}
+
 /// Gear with parts, docs/plan/GEAR.md: a fitted coat that lacks a plate, a wound gauntlet, a Blending Vat with a
 /// recipe and a cloud of it in the air or on the ground. Both players who had a hand in it are in the world.
 pub fn gear(content: Content) -> Script {

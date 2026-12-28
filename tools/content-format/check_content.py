@@ -22,7 +22,7 @@ KINDS = ("items", "recipes", "machines", "transports", "structures", "resources"
          "traits", "patterns", "components", "reactions", "habits")
 ID = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*\Z")
 FORMS = ("solid", "liquid", "gas")
-TOOLS = ("axe", "pick")
+TOOLS = ("axe", "pick", "rod")
 FACINGS = ("north", "east", "south", "west", "up", "down")
 
 
@@ -294,7 +294,8 @@ FIELDS = {
          "lift_cm": integer(1), "rules_per_exit": integer(1, 100), "priority": boolean}),
     "resources": record(
         {"id": identifier, "name": text, "item": identifier, "basic": boolean,
-         "purity_pct": list_of(integer(1, 1000), 1)}, {**COMMON_OPT, "falls_after": felled}),
+         "purity_pct": list_of(integer(1, 1000), 1)},
+        {**COMMON_OPT, "falls_after": felled, "seen_m": integer(1, 1000), "lode": integer(0, 100)}),
     "regions": record(
         {"id": identifier, "name": text,
          "resources": list_of(record({"resource": identifier,

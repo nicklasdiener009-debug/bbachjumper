@@ -8,6 +8,7 @@ use crate::apprentices::APPRENTICES;
 use crate::catalogue::{Catalogue, FfCatalogue};
 use crate::feel::{Feel, Now};
 use crate::grip::{eyes, FfEyes, FfFingers, FfHands, Hands};
+pub use crate::land::FfOre;
 use crate::land::{FfLand, FfTile, Land, Tile};
 use crate::layout::c_structs;
 use crate::swords::Swords;
@@ -1530,6 +1531,12 @@ impl FfClient {
                 Event::HandLent { by, entity, percent, seconds } => {
                     (new.what, new.player, new.entity) = (137, by.0, entity.0);
                     (new.amount, new.number) = (percent.into(), seconds.into());
+                }
+                // The map draws it, and the news tell it.
+                Event::Listened { .. } => return,
+                Event::VeinFound { player, ore, lode, .. } => {
+                    (new.what, new.player, new.item) = (140, player.0, ore.0.into());
+                    new.amount = lode.into();
                 }
                 // They are in `fights`.
                 // Engines learn about fights together with the fighters.

@@ -113,9 +113,9 @@ fn mood(what: &str) -> Mood {
         "unlocked" | "stage" | "finished" | "foal" | "raid_on" | "raiding" | "part_back" | "wall_stands"
         | "trip_home" | "find_foretold" | "find_fell" | "find_ours" | "call_foretold" | "call_began" | "call_ours"
         | "vein_glows" | "vein_cracked" | "vein_heart" | "flood_full" | "flood_done" | "logs_landed" | "skill"
-        | "work_made" | "breach" | "floor_hollow" | "guard_rises" | "sign_back" | "spider_here" | "spider_learned"
-        | "contest_ours" | "dam_opened" | "dam_breached" | "apprentice_learned" | "treat_mate_done"
-        | "treated_by_done" | "flock_follows" | "horse_tamed" => Mood::Good,
+        | "work_made" | "lode_found" | "rod_deep" | "breach" | "floor_hollow" | "guard_rises" | "sign_back"
+        | "spider_here" | "spider_learned" | "contest_ours" | "dam_opened" | "dam_breached" | "apprentice_learned"
+        | "treat_mate_done" | "treated_by_done" | "flock_follows" | "horse_tamed" => Mood::Good,
         _ if what.starts_with("ranked_") => Mood::Good,
         _ => Mood::Plain,
     }
@@ -172,6 +172,10 @@ impl News {
                 let gets = vec![("item".to_owned(), text_of(&news["item"]).to_owned())];
                 self.moment = Some(Moment { title: "news.moment.work", name: w.name("work", &work), gets, at: now });
             }
+        }
+        if what == "lode_found" {
+            let (name, gets) = (w.name("item", text_of(&news["item"])), text_of(&news["item"]).to_owned());
+            self.moment = Some(Moment { title: "news.moment.lode", name, gets: vec![("item".into(), gets)], at: now });
         }
         let item = text_of(&news["item"]).to_owned();
         let line = Line { words: said(w, what, &news, n), mood: mood(what), item, same, n, at: now };
