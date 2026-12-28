@@ -48,11 +48,10 @@ fn record_woods() {
     save(crate::play::woods(keep::today()), &keep::files_of_today());
 }
 
-/// Kept as number 67, which was set aside for it (docs/plan/GEAR.md).
 #[test]
 #[ignore = "writes into tests/saves"]
 fn record_gear() {
-    save_as(67, crate::play::gear(keep::today()), &keep::files_of_today());
+    save(crate::play::gear(keep::today()), &keep::files_of_today());
 }
 
 #[test]
@@ -64,10 +63,6 @@ fn record_guests() {
 
 fn save(s: Script, files: &std::collections::BTreeMap<String, Vec<u8>>) {
     let number = keep::all().last().map_or(1, |k| k.number + 1);
-    save_as(number, s, files);
-}
-
-fn save_as(number: u32, s: Script, files: &std::collections::BTreeMap<String, Vec<u8>>) {
     let content = Content::from_files(files).unwrap();
 
     // The power of a network that the next tick weighs anew is not saved, so its last number
@@ -200,6 +195,12 @@ fn everything_is_there(s: &Script, t: &Things) {
     assert!(!w.wild().is_quiet(), "game on the run");
     let skilled = |p: PlayerId| w.learner(p).is_some_and(|l| !l.skills.is_empty());
     assert!(players.iter().any(|(id, _)| skilled(*id)), "somebody has learned a skill");
+
+    let ada = s.game.person("Ada").unwrap().player;
+    let calling = w.calling(ada).unwrap();
+    assert!(calling.side.is_some() && calling.works.len() == 2, "a master work in each of two guilds");
+    assert!(w.factory().aid(t.helped).unwrap().speed > 0, "a hand lent to a machine");
+    assert!(!w.factory().lines(t.geared).is_plain(), "a refined machine");
 
     // Teams.
     let teams = [0, 1].map(|t| w.progress().team(TeamId(t)).unwrap());

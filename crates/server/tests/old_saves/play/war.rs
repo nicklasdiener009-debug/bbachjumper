@@ -96,6 +96,8 @@ pub fn begin(s: &mut Script, blue: Near, callers: &[PlayerId]) -> War {
     s.fill_sack(gil, blue, chest, 20);
     let back = blue(-330, 0);
     s.walk(gil, back.0, back.1);
+    // Goods are handed out once a second. If he gets home in that very tick, wait one more or one less here.
+    s.run(STEPS_PER_TICK);
     s.goes_home(gil, 0);
     s.server(ServerCommand::Leave { player: gil });
 
