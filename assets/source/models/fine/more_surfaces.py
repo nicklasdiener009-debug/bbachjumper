@@ -1,6 +1,7 @@
 """python more_surfaces.py FROM TO [NAME...]: the surfaces of the later stages, made from the shared scans in FROM and one marble scan.
 
     marble, gold, lead, enamel_blue, enamel_white, paper           plain scans, as the shared ones
+    linen_oiled                                                    the linen of windows, with a _glow picture for the light behind it
     glass, glass_clear, glass_red, glass_blue, glass_gold, glass_green          panes. In a picture here light goes through them, see late.py;
                                                                    a game that draws them solid takes their _glow picture too
 
@@ -24,7 +25,10 @@ PLAIN = {
     "enamel_blue": ("brass", (.010, .030, .125), .45, 0, (.17, .5), 0, .35),
     "enamel_white": ("brass", (.63, .59, .49), .25, 0, (.20, .5), 0, .35),
     "paper": ("lime", (.60, .52, .385), .35, .5, (.86, .4), 0, .35),
+    "linen_oiled": ("linen", (.66, .49, .25), .9, .5, (.52, .8), 0, .8),
 }
+# Cloth that light comes through: how much of it.
+LIT = {"linen_oiled": .30}
 PANES = {"glass": (.16, .22, .19), "glass_clear": (.16, .22, .19), "glass_red": (.50, .018, .012), "glass_blue": (.018, .065, .46), "glass_gold": (.80, .36, .04), "glass_green": (.03, .24, .07)}
 
 
@@ -58,7 +62,10 @@ def plain(scans, folder, name):
     mean = light.mean()
     own = c / np.maximum(light, 1e-4) / (c.mean((0, 1)) / mean)
     strength = np.maximum(light / mean, 1e-3) ** contrast
-    write(folder, name, "colour", screen(np.array(tone) * strength / strength.mean() * (1 + (np.clip(own, .3, 3) - 1) * hue)))
+    seen = np.array(tone) * strength / strength.mean() * (1 + (np.clip(own, .3, 3) - 1) * hue)
+    write(folder, name, "colour", screen(seen))
+    if name in LIT:         # the threads stay darker than what is between them
+        write(folder, name, "glow", screen(seen * LIT[name]))
     n = normal * 2 - 1
     n[..., :2] *= bump
     write(folder, name, "normal", n / np.linalg.norm(n, axis=2, keepdims=True) * .5 + .5)

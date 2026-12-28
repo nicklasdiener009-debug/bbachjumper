@@ -427,6 +427,7 @@ CLOSE = {"bedroll": .0003}
 # How far the surface of a part may move near by, as a share of what auto_far allows.
 FINER = {**importlib.import_module("building").FINER, **importlib.import_module("places").FINER,
          **importlib.import_module("signals").FINER, "banner": .3, "battlement": .08, "snare": .15, "spike_bed": .3}
+OPEN = importlib.import_module("building").OPEN
 # The content lays the boardwalk along x.
 TURNED = {"boardwalk": pi / 2}
 
@@ -510,7 +511,7 @@ def one(work, to, name, coarse):
             # Walked round and into, so level 0 keeps every part: thinned or left out where no ray found it, walls get holes.
             near = lambda *a: .001
         # Seen from below and from inside too: a face left out for lying in the dark is a hole in an eave.
-        hidden = 2.0 if name.startswith(("place_", "yard_", "wayside_")) or "foundation" in name or "_belt_floor" in name else .97
+        hidden = 2.0 if name.startswith(("place_", "yard_", "wayside_")) or "foundation" in name or "_belt_floor" in name or name in OPEN else .97
         shapes.__dict__.update(SIZE=1024 if name in ("bound_wall", "gravel_path", "stock_pen", "keepsake_house", "great_orrery", "fountain", "founders_statue", *CLOCK) else 512, GRID=.5, OWN={}, INSIDE={}, POINTS={}, MARKS=Marks(), near=near, HIDDEN=hidden,
                                LEVELS=auto_far.levels())
         if name == "battlement":        # thinned, its single stones leave holes: from far off it is its four blocks

@@ -60,6 +60,11 @@
   "WearRough": 0.9,
   "Dirt": 0.7
  },
+ "linen_oiled": {
+  "Vary": 0.3,
+  "Wear": 0,
+  "Dirt": 0.5
+ },
  "earth": {
   "Vary": 0.2,
   "Wear": 0,

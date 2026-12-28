@@ -53,6 +53,7 @@ FINE = {1: 1.0, 2: .5, 3: .36}      # how finely the picture shows each level, a
 # What may be missing in a level that is not written by hand, see lost(): up to the first its parts by themselves do,
 # beyond that a skin round the masses is made, and beyond the second even that is refused.
 GAPS, HOLES = {1: .1, 2: .25}, {1: .2, 2: .35}
+LIT = ("linen_oiled",)              # surfaces that light comes through, which bring a _glow picture along
 GLOW = 5.0                          # strength of the glow where its picture is white
 V = Vector
 
@@ -1125,7 +1126,7 @@ def far(out, areas, name, folder, surfaces):
                               export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_animations=False)
     if surfaces:
         for surface in used - make.GLOW.keys() - {"liquid"}:
-            for end in ("colour", "normal", "orm"):
+            for end in ("colour", "normal", "orm", *(("glow",) if surface in LIT else ())):
                 shutil.copyfile(make.SURFACES / f"{surface}_{end}.png", folder / f"{surface}_{end}.png")
         file = folder / "layers.json"                       # a folder may hold several models
         layers = json.loads(file.read_text("utf-8")) if file.exists() else {}

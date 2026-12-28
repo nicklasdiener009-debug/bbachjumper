@@ -71,6 +71,18 @@
   ],
   "changes": "made from our own surface lime by more_surfaces.py: colour, contrast and roughness"
  },
+ "linen_oiled": {
+  "metres": 0.4,
+  "sources": [
+   {
+    "name": "rough_linen",
+    "from": "Poly Haven",
+    "page": "https://polyhaven.com/a/rough_linen",
+    "licence": "CC0-1.0"
+   }
+  ],
+  "changes": "made from our own surface linen by more_surfaces.py: colour, contrast and roughness, and a picture of the light that comes through"
+ },
  "glass": {
   "metres": 0.8,
   "sources": [],

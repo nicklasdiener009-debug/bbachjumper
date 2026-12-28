@@ -137,8 +137,9 @@ fn a_full_bag_loses_nothing_and_the_order_does_not_matter() {
         }
         emptied += 1;
         assert!(g.w.parcels().is_empty());
-        // What is heard of the factory (section 62) has its own time to fall silent.
-        let count = |sections: &[Section]| sections.iter().filter(|s| s.id != 62).count();
+        // What is heard of the factory (section 62) has its own time to fall silent, and the halls that are still to be
+        // looked at (section 81) theirs.
+        let count = |sections: &[Section]| sections.iter().filter(|s| s.id != 62 && s.id != 81).count();
         assert_eq!(count(&g.w.sections()), count(&saved) - 1, "without parcels it is a save as before");
         assert_eq!(g.attempt(take(id, item, 1)), Err(Refusal::NoSuchThing {}));
     }
