@@ -260,6 +260,23 @@ fn other_parts_go_into_a_tool_for_what_is_new() {
 }
 
 #[test]
+fn a_plain_tool_comes_from_the_factory_or_of_its_parts() {
+    let (mut g, _, _) = land(|_| {});
+    let plain = ["mining", "metal_iron", "haft_oak", "bare"];
+    let (item, base) = tool(g.w.content(), plain);
+    assert_eq!(base, 0);
+    let make_it = craft(CraftAct::Make { item, base, parts: vec![], work: WELL });
+    g.conjure(&["iron_bar", "plank"]);
+    let had = ["iron_bar", "plank"].map(|i| g.has(i));
+    g.act(make_it.clone());
+    assert_eq!(["iron_bar", "plank"].map(|i| g.has(i)), [had[0] - 4, had[1] - 1]);
+    make(&mut g, plain);
+    assert_eq!(["iron_bar", "plank"].map(|i| g.has(i)), [had[0] - 4, had[1] - 1], "one out of the bag");
+    assert_eq!(g.w.pieces(g.me).len(), 2);
+    g.assert_balanced();
+}
+
+#[test]
 fn later_parts_wait_for_their_stage() {
     let (mut g, ..) = land(|c| {
         let last = tool_part(&real_content(), "metal_sky").stage;

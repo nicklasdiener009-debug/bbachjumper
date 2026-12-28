@@ -55,6 +55,7 @@ impl Screens {
             "character" => Some(json!({"look": self.game.look})),
             "trades" => Some(self.trades()),
             "skills" => Some(self.skills()),
+            "tools" => Some(self.tools(question)),
             "raid" => {
                 let mut answer = json!(self.game.raid);
                 answer["report"] = json!(self.game.raid_report.is_some());

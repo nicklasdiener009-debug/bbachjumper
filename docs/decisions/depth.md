@@ -232,3 +232,13 @@ The page of the stages showed one stage as a list of steps with their prices. No
 A team can set itself a goal anywhere on the road, however far away. The way there lights up on the page, and in the game stands what comes next and what is missing for it, so a group agrees without a word who brings what. A goal is only a sign: it changes no price and closes nothing.
 
 The rules always took the price of an unlock in parts and from several, but the page only offered the whole. Now it shows what was brought and takes what one carries, like a great delivery: with others nobody has to carry everything.
+
+## 2026-12-28: tools are made of parts
+
+There were three axes and three picks, each simply better than the last, and hands did the rest. So everybody had the same tool, and a new one was only a larger number. Now a tool is a head, a metal, a haft and a binding, and the goods for them come from the factory: what one can hold in the hand shows what the factory can make by now.
+
+A head is chosen for the work, not for its strength. The splitting head brings planks instead of logs and saves a saw at the beginning, the slane cuts bricks out of clay, the feather head finds what hides in a seam, a scythe rewards whoever stays in the swing. Metals pull against each other: gold finds, bronze lasts, copper learns, damask remembers, sky steel is fast and stays a stranger. Going over all makes, no part is the best one for everything.
+
+Changing a part costs only that part, and the tool keeps what it has learned. So a favourite axe grows with its owner through the whole game instead of being thrown away with every tier, and nobody pays twice for trying out a haft.
+
+Two things stay as they were: hands get everything without spade or sickle, and the plain axes and picks of the workbench keep their numbers, so nobody has to use any of this.

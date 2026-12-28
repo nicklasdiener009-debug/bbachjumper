@@ -193,12 +193,14 @@ impl World {
         }
         place_of(&self.content, item).ok_or(Refusal::NotPossibleHere {})?;
         let (works, mut cost) = self.chosen(who, item, parts)?;
+        let carried = self.players.get(who.id).map_or(0, |p| p.bag.count(item));
         match smithed(&self.content, item) {
             Some(what) if what.has(base) => {
                 let first = what.cost(&self.content, base).ok_or(Refusal::NotPossibleHere {})?;
                 first.into_iter().for_each(|(item, n)| add(&mut cost, item, n));
             }
-            None if base == 0 => add(&mut cost, item, 1),
+            // a plain tool is what factories make; without one in the bag it is made here, of its parts
+            None if base == 0 && (carried > 0 || self.content.made(item, 0).is_none()) => add(&mut cost, item, 1),
             None => self.tool_from(who, item, base)?.cost().into_iter().for_each(|(item, n)| add(&mut cost, item, n)),
             _ => return Err(Refusal::Invalid {}),
         }

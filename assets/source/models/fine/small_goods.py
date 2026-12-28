@@ -484,6 +484,27 @@ def lying(head, long=.46, haft="oak", binding=None):
     head(long / 2 - .055)
 
 
+def of_parts(tool, head):
+    """A tool with the first of all parts, from tool_parts.py, on its side: the haft along x, the head at the far end."""
+    import bpy
+    import tool_parts
+    shape = tool_parts.shape_of(tool, head)
+    there = set(bpy.data.objects)
+    tool_parts.HEADS[tool][head]()
+    tool_parts.haft(shape, "oak")
+    called = {"metal": "iron_forged", "edge": "steel", "wood": "oak", "fitting": "iron_forged"}
+    made = [thing for thing in bpy.data.objects if thing not in there]
+    bpy.context.view_layer.update()
+    ends = [thing.matrix_world @ Vector(corner) for thing in made for corner in thing.bound_box]
+    middle = (min(p.y for p in ends) + max(p.y for p in ends)) / 2
+    low = min(p.z for p in ends)
+    for thing in made:
+        for slot in thing.material_slots:
+            name = called[slot.material.name.split(".")[0]]
+            slot.material = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+        thing.matrix_world = Matrix.Rotation(-pi / 2, 4, "Z") @ Matrix.Translation((0, -middle, .002 - low)) @ thing.matrix_world
+
+
 def lashing(x):
     """Crossed cord that holds a stone in a split stick."""
     for s in (-1, 1):
@@ -599,17 +620,6 @@ def cold_set_steel():
     for s in (-1, 1):
         for k in range(3):
             lathe(tint("dfe9ef"), [(0, 0), (.012, .055), (0, .06)], (s * .205, -.06 + .055 * k, .035), sides=6)
-
-
-def sickle_blade(x):
-    """A thin crescent, its bright edge on the inside."""
-    def arc(r, cx, cy, a, b, n=22):
-        return [(cx + r * math.cos(a + (b - a) * i / n), cy + r * math.sin(a + (b - a) * i / n)) for i in range(n + 1)]
-    outer, inner = arc(.150, .10, .125, -2.0, 2.25), arc(.128, .092, .128, 2.35, -1.95)
-    edge = arc(.124, .092, .128, 2.35, -1.95)
-    plate("iron_forged", outer + inner, .008, (x, 0, .032), edge=.0025)
-    plate("steel", inner[::-1] + edge, .004, (x, 0, .032), edge=.001)
-    tube("iron_forged", (x - .022, 0, .030), (x + .034, 0, .030), .023, .012, 18, .002)
 
 
 def sheet_with_ends(wide, deep, open_):
@@ -929,9 +939,9 @@ def star_rod():
 
 
 GOODS = {
-    "felling_hatchet": plain(lying, axe_head("iron_forged", "steel", .85), .38, "oak", "rope"),
-    "miners_pick": plain(lying, pick_head("iron_forged", "steel", "bronze"), .44, "oak_dark", "rope"),
-    "field_sickle": plain(lying, sickle_blade, .20, "oak"),
+    "felling_hatchet": plain(of_parts, "axe", "felling"), "miners_pick": plain(of_parts, "pick", "mining"),
+    "field_sickle": plain(of_parts, "sickle", "reaping_head"), "digging_spade": plain(of_parts, "spade", "digging_head"),
+    "tuned_rod": plain(of_parts, "rod", "forked"),
     "survey_map": plain(survey_map), "old_drawing": plain(old_drawing), "flask": plain(flask), "repeating_crossbow": plain(repeating_crossbow),
     "spring_gauntlet": plain(spring_gauntlet), "sprint_greaves": plain(sprint_greaves), "clockwork_spider": plain(clockwork_spider),
     "arm_hook": plain(clock_arm, hook_tool), "arm_claw": plain(clock_arm, claw_tool), "arm_drill": plain(clock_arm, drill_tool),

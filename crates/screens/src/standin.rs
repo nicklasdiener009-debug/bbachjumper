@@ -46,6 +46,10 @@ impl Screens {
         Ok(())
     }
 
+    pub(crate) fn take_from_bag(&mut self, item: &str, amount: u32) {
+        take(&mut self.game.bag, item, amount);
+    }
+
     fn put_in_bag(&mut self, item: &str, amount: u32) -> u32 {
         let stack = self.stack_of(item);
         put(&mut self.game.bag, self.game.bag_slots, stack, item, amount)
@@ -323,6 +327,7 @@ impl Screens {
                 }
             }
             "sheathe" => {}
+            "parts_make" | "parts_refit" | "parts_wear" => self.tool_wish(wish)?,
             "equip" => self.game.gear = serde_json::from_value(wish["gear"].clone()).map_err(|_| "invalid")?,
             // whatever it takes, the sample has it
             "forge" => {

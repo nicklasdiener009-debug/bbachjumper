@@ -970,6 +970,43 @@ pub fn ground(content: Content) -> Script {
     s
 }
 
+/// Tools that were put together from parts: one that is worn and remembers, one that goes before faster ones, one whose
+/// haft was changed, and the plain one of the bench.
+pub fn tools(content: Content) -> Script {
+    let mut s = Script::new(content.clone());
+    s.server(ServerCommand::Started { epoch: 1 });
+    let (ada, ben) = (s.join("Ada", 0), s.join("Ben", 0));
+    s.join("Cleo", 1);
+    let act = |act: CraftAct| PlayerCommand::Gear { act: GearAct::Craft { act } };
+    let work = [90, 128, 128, 128, 128, 128];
+    let base = |s: &Script, names: [&str; 4]| {
+        let number = |id: &str| s.content.tool_parts.iter().find(|p| p.id == id).unwrap().number;
+        ToolMake(names.map(number)).packed()
+    };
+    let make = |s: &mut Script, who, goods: &str, names: [&str; 4]| {
+        let (item, base) = (s.item(goods), base(s, names));
+        let cost = if base == 0 { vec![(item, 1)] } else { s.content.made(item, base).unwrap().cost() };
+        s.get_all(who, &cost);
+        s.act(who, act(CraftAct::Make { item, base, parts: vec![], work }));
+        s.game.world.pieces(who).iter().map(|p| p.works.tag).max().unwrap()
+    };
+    make(&mut s, ada, "felling_hatchet", ["felling", "metal_iron", "haft_iron", "bare"]);
+    let split = make(&mut s, ada, "felling_hatchet", ["splitting", "metal_copper", "haft_birch", "bind_rope"]);
+    make(&mut s, ada, "miners_pick", ["breaking", "metal_iron", "haft_pine", "bare"]);
+    let sickle = make(&mut s, ben, "field_sickle", ["reaping_head", "metal_copper", "haft_oak", "bind_linen"]);
+    make(&mut s, ben, "digging_spade", ["digging_head", "metal_iron", "haft_oak", "bare"]);
+    // The haft of the sickle is another one now, and the slower axe goes first.
+    let (oak, new) = (s.item("birch_log"), base(&s, ["reaping_head", "metal_copper", "haft_birch", "bind_linen"]));
+    s.get(ben, oak, 1);
+    s.act(ben, act(CraftAct::Refit { piece: sickle, base: new, work }));
+    s.act(ada, act(CraftAct::Wear { piece: split, on: true }));
+    // something of the most common goods, as in every kept world
+    let plank = s.item("plank");
+    s.get(ada, plank, 5);
+    s.go_on_with(content);
+    s
+}
+
 /// Gear with parts, docs/plan/GEAR.md: a fitted coat that lacks a plate, a wound gauntlet, a Blending Vat with a
 /// recipe and a cloud of it in the air or on the ground. Both players who had a hand in it are in the world.
 pub fn gear(content: Content) -> Script {

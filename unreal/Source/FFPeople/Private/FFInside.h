@@ -7,6 +7,7 @@
 #include "FFPersonPose.h"
 #include "FFShed.h"
 #include "FFToolArm.h"
+#include "FFToolParts.h"
 #include "FFVillagers.h"
 
 DECLARE_LOG_CATEGORY_EXTERN(LogFFPeople, Log, All);
@@ -30,6 +31,17 @@ struct FFWornArm
 	FVector At = FVector::ZeroVector;
 };
 
+/// A tool that is put together from parts, ready to be shown.
+struct FFHeldTool
+{
+	UStaticMesh* Head = nullptr;
+	UStaticMesh* Haft = nullptr;
+	/// Null: nothing is bound around the haft.
+	UStaticMesh* Wrap = nullptr;
+	FFToolParts::Tool Is;
+	bool bRod = false;
+};
+
 struct AFFPeople::FPerson
 {
 	TUniquePtr<FFPerson::PersonPose> Pose;
@@ -46,6 +58,8 @@ struct AFFPeople::FPerson
 	bool bDraws = false;    // reaching for the weapon, which is not in the hand yet
 	/// They hold what they hold in both arms.
 	bool bInBoth = false;
+	/// It is a dowsing rod that they listen to.
+	bool bRod = false;
 	/// `Crafting` or `Stooping` while the thing itself is in the hands.
 	FFPerson::Does Thing = FFPerson::Does::Nothing;
 	/// How far they have fallen, 0 standing to 1 lying, and reel back.
@@ -79,6 +93,16 @@ struct AFFPeople::FInside
 	TMap<const USkeletalMeshComponent*, TPair<const USkeletalMesh*, uint32>> Toned;
 	/// The same for the metal of each weapon.
 	TMap<const UMeshComponent*, TPair<const UObject*, uint32>> Painted;
+	/// Haft and binding beside a hand's component, which shows the head. They belong to the actor.
+	struct FMade
+	{
+		const UStaticMesh* Head = nullptr;
+		UStaticMeshComponent* Haft = nullptr;
+		UStaticMeshComponent* Wrap = nullptr;
+		bool bWrap = false;
+	};
+	TMap<UStaticMeshComponent*, FMade> Made;
+	TMap<int32, FString> ItemNames;
 	/// Which armour each piece shows and how many of its plates are gone; nothing for what shows everything.
 	TMap<const USkeletalMeshComponent*, TPair<const USkeletalMesh*, uint32>> Plated;
 	/// What fell off somebody and still lies about, in the order of `AFFPeople::Fallen`. `Where` is the point it was reckoned from.

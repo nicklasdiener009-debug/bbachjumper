@@ -5,6 +5,7 @@ The movements are made up here, simple ones on a simple skeleton: the real ones 
 import json
 import math
 import re
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -559,6 +560,47 @@ class Birds(unittest.TestCase):
         self.assertEqual(got["sits"], 7)
         self.assertGreater(got["away"], 80, "crows that were frightened are still there (metres)")
         self.assertLess(got["flight"], 20)
+
+
+class Tools(unittest.TestCase):
+    """Tools that are put together from parts: Source/FFPeople/Private/FFToolParts.h knows as many as the content has."""
+
+    def test_every_part_of_the_content_is_known(self):
+        listed = json.loads(self.ran("list"))
+        parts = [part for file in sorted((UNREAL.parent / "content/data/tool_parts").glob("*.json")) for part in json.loads(file.read_text("utf-8"))]
+
+        def of(slot, tool=None):
+            return [p["id"] for p in sorted(parts, key=lambda p: p["number"]) if p["part"] == slot and (tool is None or tool in p["tools"])]
+        self.assertEqual(listed["metals"], of("metal"))
+        self.assertEqual([f"haft_{one}" for one in listed["hafts"]], of("haft"))
+        self.assertEqual(["bare", *(f"bind_{one}" for one in listed["wraps"][1:])], of("binding"))
+        self.assertEqual(listed["heads"], [of("head", tool) for tool in ("axe", "pick", "spade", "sickle", "rod")])
+        goods = {item["id"] for file in (UNREAL.parent / "content/data/items").glob("*.json") for item in json.loads(file.read_text("utf-8"))}
+        self.assertLessEqual({*listed["items"]}, goods)
+        maker = (UNREAL.parent / "assets/source/models/fine/tool_hands.py").read_text("utf-8")
+        kinds = {slot: re.findall(r'"(\w+)"', of_) for slot, of_ in re.findall(r'"(haft|wrap)": \(([^)]*)\)', maker)}
+        self.assertEqual((sorted(listed["hafts"]), listed["wraps"][1:]), (sorted(kinds["haft"]), kinds["wrap"]))
+
+    def ran(self, how):
+        with tempfile.TemporaryDirectory() as folder:
+            program = Path(folder) / "tools"
+            subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Wshadow", "-Werror", f"-I{SOURCE}", HERE / "people_test/tools.cpp", "-o", program], check=True)
+            return subprocess.run([program, how], capture_output=True, text=True, check=True).stdout
+
+    @unittest.skipUnless(shutil.which("glslangValidator"), "glslangValidator is not installed")
+    def test_their_looks_compile(self):
+        import tool_look
+        with tempfile.TemporaryDirectory() as folder:
+            for edge in (True, False):
+                for name, node in tool_look.nodes(edge).items():
+                    ins = ", ".join([f"{kind} {pin}" for pin, kind in node["in"].items()] + [f"inout {kind} {pin}" for pin, kind in node["out"].items()])
+                    call = ", ".join([f"({kind})X.x" for kind in node["in"].values()] + list(node["out"]))
+                    outs = "".join(f"  {kind} {pin} = 0;\n" for pin, kind in node["out"].items())
+                    file = Path(folder) / f"{name}.frag"
+                    file.write_text(f"float3 Node({ins})\n{{\n{node['code']}\n}}\nfloat4 main(float4 X : TEXCOORD0) : SV_Target\n{{\n{outs}"
+                                    f"  float3 Made = Node({call});\n  return {' + '.join(['Made.x', *node['out']])};\n}}\n", "utf-8")
+                    done = subprocess.run(["glslangValidator", "-D", "-V", "-e", "main", "-o", f"{file}.spv", file], capture_output=True, text=True)
+                    self.assertEqual(done.returncode, 0, f"{name}:\n{done.stdout}")
 
 
 class Files(unittest.TestCase):

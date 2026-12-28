@@ -83,6 +83,7 @@ pub struct Look {
     /// A round soft shade; see `measured.rs`.
     pub soft: TextureHandle,
     pub pieces: crate::pieces::Pieces,
+    pub tools: crate::tool_look::Tools,
     backdrop: OnceCell<TextureHandle>,
 }
 
@@ -141,6 +142,7 @@ impl Look {
             bust: Figure::bust(),
             soft: ctx.load_texture("soft shade", soft(), TextureOptions::LINEAR),
             pieces: Default::default(),
+            tools: Default::default(),
             backdrop: OnceCell::new(),
         }
     }
