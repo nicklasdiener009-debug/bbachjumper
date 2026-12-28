@@ -16,7 +16,7 @@ use crate::Flows;
 use ff_api::{Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, TeamId, MOST_ARRANGED};
 use ff_base::{Bad, Reader, Wire};
 use ff_content::{
-    Content, Craft, Guild, ItemId, Lines, MachineId, MachineKind, Marks, RecipeId, TransportId, TransportKind,
+    Content, Craft, Guild, Hall, ItemId, Lines, MachineId, MachineKind, Marks, RecipeId, TransportId, TransportKind,
     BOOST_SLOTS, PART_SLOTS,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -317,8 +317,18 @@ impl Site {
                 any.then_some((*entity, node.maker, (marks, node.lines), counts))
             })
             .collect();
+        let housed: Vec<(EntityId, Hall)> = self
+            .built
+            .iter()
+            .filter_map(|(entity, b)| {
+                let Built::Node(n) = b else { return None };
+                let hall = self.nodes[*n].hall;
+                (!hall.is_none()).then_some((*entity, hall))
+            })
+            .collect();
         // Each of these lists stands after the ones before it, if need be empty ones.
-        let after_ropes = !wrought.is_empty();
+        let after_wrought = !housed.is_empty();
+        let after_ropes = !wrought.is_empty() || after_wrought;
         let after_muffled = !self.ropes.is_empty() || after_ropes;
         let after_water = !muffled.is_empty() || after_muffled;
         let after_orders = !watered.is_empty() || after_water;
@@ -396,6 +406,9 @@ impl Site {
         }
         if after_ropes {
             wrought.put(out);
+        }
+        if after_wrought {
+            housed.put(out);
         }
     }
 
@@ -616,6 +629,9 @@ impl Site {
         }
         if r.left() > 0 {
             site.read_wrought(content, r)?;
+        }
+        if r.left() > 0 {
+            site.read_housed(content, r)?;
         }
         // The content may have taken the last rope of one that was on.
         for n in 0..site.nodes.len() {
@@ -876,7 +892,7 @@ impl Site {
     /// Who made some machines with which master works, and how far they are refined.
     fn read_wrought(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         let list = Vec::<Wrought>::get(r)?;
-        check(!list.is_empty())?;
+        check(!list.is_empty() || r.left() > 0)?;
         let mut last = None;
         for (entity, maker, (marks, lines), (runs, extras, trays)) in list {
             rising(&mut last, entity)?;
@@ -897,6 +913,25 @@ impl Site {
             }
             node.fit(content, self.floor.clock.now);
             self.repace(n);
+        }
+        Ok(())
+    }
+
+    /// What stands around some machines gives them. One that makes nothing of it any more goes without.
+    fn read_housed(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
+        let list = Vec::<(EntityId, Hall)>::get(r)?;
+        check(!list.is_empty())?;
+        let mut last = None;
+        for (entity, hall) in list {
+            rising(&mut last, entity)?;
+            let n = self.node(entity).map_err(|_| Bad::Value)?;
+            check(!hall.is_none() && matches!(self.nodes[n].kind, Kind::Machine(_)))?;
+            if self.machine_at(content, n).is_ok_and(|m| m.hall != [0; 3]) {
+                let node = &mut self.nodes[n];
+                node.hall = hall;
+                node.fit(content, self.floor.clock.now);
+                self.repace(n);
+            }
         }
         Ok(())
     }

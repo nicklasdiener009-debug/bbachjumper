@@ -210,6 +210,7 @@ Silver comes out of lead ore, and most of what you get is still lead. That's luc
 - **Costs:** 240 Azure Cloth, 600 Clear Glass, 480 Lead Sheet
 - **To pay in 20 minutes:** 3 Draught Kiln, 2 Boiling Vat, 1 Trip Mill, 1 Smelting Hearth, 1 Joiner's Bench, 1 Weaving Shed, 1 Shaping Bench, 1 Alchemist's Still (166 kW)
 - **To build, Street Clock:** 60 Keepsake, 6 Steel-Bound Frame, 2 Gear Case; 600 health
+- **To build, Glass Roof:** 6 Clear Glass, 4 Lead Came, 1 Steel-Bound Frame; 500 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|

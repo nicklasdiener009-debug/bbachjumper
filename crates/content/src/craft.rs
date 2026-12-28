@@ -165,6 +165,55 @@ impl Wire for Lines {
     }
 }
 
+/// The strongest a quality of a hall can be.
+pub const HALL_MOST: u8 = 4;
+/// Somebody who makes this much of a quality gets all of what it gives.
+pub const LIKES_MOST: u8 = 3;
+
+/// The light, air and calm that what stands around a machine gives it, each from 0 to [`HALL_MOST`].
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub struct Hall {
+    pub light: u8,
+    pub air: u8,
+    pub calm: u8,
+}
+
+impl Hall {
+    pub fn new([light, air, calm]: [u8; 3]) -> Option<Self> {
+        (light.max(air).max(calm) <= HALL_MOST).then_some(Self { light, air, calm })
+    }
+
+    pub fn steps(self) -> [u8; 3] {
+        [self.light, self.air, self.calm]
+    }
+
+    pub fn is_none(self) -> bool {
+        self == Self::default()
+    }
+}
+
+/// One byte.
+impl Wire for Hall {
+    fn put(&self, out: &mut Vec<u8>) {
+        let each = HALL_MOST + 1;
+        out.push(self.light + each * (self.air + each * self.calm));
+    }
+    fn get(r: &mut Reader) -> Result<Self, Bad> {
+        let (n, each) = (u8::get(r)?, HALL_MOST + 1);
+        Self::new([n % each, n / each % each, n / each / each]).ok_or(Bad::Value)
+    }
+}
+
+/// Light, air or calm.
+#[derive(Clone, Debug)]
+pub struct HallQuality {
+    pub id: String,
+    /// How much of the walls and the roof has to give it for each step, in percent.
+    pub from_pct: [u8; 4],
+    /// What each step makes of a machine that makes the most of it.
+    pub steps: [Touch; 4],
+}
+
 wire_struct! {
     /// A guild with the master works in use, as machines and players carry them.
     #[derive(Copy, PartialOrd, Ord)]
@@ -258,6 +307,19 @@ impl Touch {
 
     pub fn is_nothing(&self) -> bool {
         self.numbers() == Self::default().numbers() && self.free_every == 0 && self.extra_every == 0
+    }
+
+    /// The same with only so many parts of `of` left of it.
+    fn part(&self, part: u8, of: u8) -> Self {
+        let (part, of) = (u32::from(part), u32::from(of));
+        let mut all = self.clone();
+        for pct in all.numbers_mut() {
+            *pct = (100 * of + *pct * part - 100 * part) / of;
+        }
+        for every in [&mut all.free_every, &mut all.extra_every] {
+            *every = if part == 0 { 0 } else { (u32::from(*every) * of / part).min(255) as u8 };
+        }
+        all
     }
 
     /// Adds another one that counts so many times. Percentages multiply, rounded down; of two that both give a run for
@@ -392,9 +454,9 @@ pub struct Refining {
 }
 
 impl Content {
-    /// What its craft and its refining make of a machine. `tier` and `parts` are those that work.
-    pub fn touch(&self, id: MachineId, craft: Option<Craft>, lines: Lines, tier: u8, parts: u32) -> Touch {
-        let mut all = Touch::default();
+    /// What its craft, its refining and the hall around it make of a machine. `tier` and `parts` are those that work.
+    pub fn touch(&self, id: MachineId, craft: Option<Craft>, lines: Lines, hall: Hall, tier: u8, parts: u32) -> Touch {
+        let mut all = self.hall_touch(id, hall);
         if craft.is_none() && lines.is_plain() {
             return all;
         }
@@ -416,6 +478,18 @@ impl Content {
         }
         for (line, r) in self.refining.iter().enumerate() {
             all.add(&r.touch, lines.steps(line).into());
+        }
+        all
+    }
+
+    /// What such a hall makes of a machine.
+    pub fn hall_touch(&self, id: MachineId, hall: Hall) -> Touch {
+        let mut all = Touch::default();
+        let Some(m) = self.machine(id).filter(|_| !hall.is_none()) else { return all };
+        for ((quality, step), likes) in self.halls.iter().zip(hall.steps()).zip(m.hall) {
+            if let Some(touch) = usize::from(step).checked_sub(1).and_then(|s| quality.steps.get(s)) {
+                all.add(&touch.part(likes, LIKES_MOST), 1);
+            }
         }
         all
     }
@@ -507,7 +581,7 @@ mod tests {
         let hearth = c.find_machine("hearth").unwrap();
         let of = |m: &[u8], tier, parts| {
             let craft = Craft { guild: Guild::Smiths {}, marks: marks(m) };
-            let t = c.touch(hearth, Some(craft), Lines::default(), tier, parts);
+            let t = c.touch(hearth, Some(craft), Lines::default(), Hall::default(), tier, parts);
             (t.speed_pct, t.power_pct, t.free_every)
         };
         assert_eq!(of(&[], 0, 0), (125, 100, 0));
@@ -520,10 +594,51 @@ mod tests {
         // and none of it for a loom
         let loom = c.find_machine("weaving_shed").unwrap();
         let craft = Some(Craft { guild: Guild::Smiths {}, marks: marks(&[1]) });
-        assert!(c.touch(loom, craft, Lines::default(), 0, 0).is_nothing());
+        assert!(c.touch(loom, craft, Lines::default(), Hall::default(), 0, 0).is_nothing());
         // two crafts of free runs add up: one in six and one in thirty is one in five
         let craft = Some(Craft { guild: Guild::Weavers {}, marks: marks(&[1]) });
-        assert_eq!(c.touch(loom, craft, Lines::default(), 0, 0).free_every, 5);
+        assert_eq!(c.touch(loom, craft, Lines::default(), Hall::default(), 0, 0).free_every, 5);
+    }
+
+    #[test]
+    fn what_a_hall_makes_of_a_machine() {
+        let c = content();
+        let of = |id: &str, hall| c.hall_touch(c.find_machine(id).unwrap(), Hall::new(hall).unwrap());
+        // a hearth makes the most of air and little of the others
+        let t = of("hearth", [0, 4, 0]);
+        assert_eq!((t.speed_pct, t.fuel_pct, t.power_pct, t.noise_pct, t.free_every), (112, 116, 100, 100, 0));
+        let t = of("hearth", [4, 0, 4]);
+        assert_eq!((t.speed_pct, t.power_pct, t.noise_pct, t.free_every), (100, 94, 86, 66));
+        // a loom wants light
+        assert_eq!(of("weaving_shed", [4, 1, 0]).free_every, 22);
+        // a windmill stands outdoors, and nothing is nothing
+        assert!(of("windmill", [4, 4, 4]).is_nothing() && of("hearth", [0, 0, 0]).is_nothing());
+        // with a craft they multiply
+        let craft = Some(Craft { guild: Guild::Smiths {}, marks: marks(&[]) });
+        let hearth = c.find_machine("hearth").unwrap();
+        let hall = Hall { light: 0, air: 2, calm: 0 };
+        assert_eq!(c.touch(hearth, craft, Lines::default(), hall, 0, 0).speed_pct, 132);
+        // more is never worse, and no machine that likes nothing says that it does
+        for (m, id) in c.machines.iter().zip(0..).filter(|(m, _)| m.hall != [0; 3]) {
+            for quality in 0..3 {
+                let at = |step| {
+                    let mut hall = [0; 3];
+                    hall[quality] = step;
+                    c.hall_touch(MachineId(id), Hall::new(hall).unwrap())
+                };
+                for step in 1..=HALL_MOST {
+                    let (a, b) = (at(step - 1), at(step));
+                    assert_eq!(a == b, m.hall[quality] == 0, "{} {quality} {step}", m.id);
+                    assert!(b.speed_pct >= a.speed_pct && b.power_pct <= a.power_pct && b.noise_pct <= a.noise_pct);
+                    assert!(a.free_every == 0 || b.free_every < a.free_every || a == b);
+                }
+            }
+        }
+        for n in 0..=255u8 {
+            let hall = Hall::from_bytes(&[n]);
+            assert_eq!(hall.is_ok(), n < 125);
+            assert!(hall.is_err() || hall.unwrap().to_bytes() == [n]);
+        }
     }
 
     #[test]
@@ -538,7 +653,7 @@ mod tests {
         assert_eq!(sum(&c.refine_cost(hearth, 0, one, three, 100)), 5 * first);
         assert!(c.refine_cost(hearth, 0, three, one, 100).is_empty());
         assert_eq!((c.refine_points(hearth, 0), c.refine_points(hearth, 4)), (2, 10));
-        assert_eq!(c.touch(hearth, None, three, 0, 0).speed_pct, 124);
+        assert_eq!(c.touch(hearth, None, three, Hall::default(), 0, 0).speed_pct, 124);
         let chest = c.find_machine("chest").unwrap();
         assert_eq!(c.refine_points(chest, 0), 0);
         // a charcoal clamp draws no force, so there is none to save

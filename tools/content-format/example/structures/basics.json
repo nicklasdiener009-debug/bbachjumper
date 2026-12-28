@@ -1,4 +1,4 @@
 [
-  {"id": "log_wall", "name": "Log wall", "stage": "settlement", "kind": "wall", "size_cm": [400, 400, 50], "build_cost": [{"item": "log", "amount": 8}], "health": 1000, "upkeep": [{"item": "log", "per_day": 2}]},
+  {"id": "log_wall", "name": "Log wall", "hall": [0, 8, 55], "stage": "settlement", "kind": "wall", "size_cm": [400, 400, 50], "build_cost": [{"item": "log", "amount": 8}], "health": 1000, "upkeep": [{"item": "log", "per_day": 2}]},
   {"id": "log_door", "name": "Log door", "stage": "settlement", "kind": "gate", "size_cm": [400, 400, 60], "boxes_cm": [{"from": [-200, 0, -30], "to": [-60, 400, 30]}, {"from": [60, 0, -30], "to": [200, 400, 30]}, {"from": [-60, 250, -30], "to": [60, 400, 30]}], "leaf_cm": {"from": [-60, 0, -5], "to": [60, 250, 5]}, "build_cost": [{"item": "log", "amount": 6}], "health": 800}
 ]

@@ -10,7 +10,7 @@ use crate::Flows;
 use ff_api::{Deposit, EntityId, Filter, PlayerId, Signal, TeamId};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
-    Content, Craft, Form, ItemId, Lines, Machine, MachineId, MachineKind, RecipeId, SlotPart, Source, Touch,
+    Content, Craft, Form, Hall, ItemId, Lines, Machine, MachineId, MachineKind, RecipeId, SlotPart, Source, Touch,
     TransportId, Warmth, Yield, BOOST_SLOTS, PART_SLOTS,
 };
 use std::collections::BTreeMap;
@@ -137,19 +137,20 @@ pub struct Make {
     pub parts: Slots,
     pub craft: Option<Craft>,
     pub lines: Lines,
+    pub hall: Hall,
     pub aid: Aid,
     pub muffled: bool,
 }
 
 impl Make {
-    /// The tier that works, the parts that do anything, and what craft and refining make of it.
+    /// The tier that works, the parts that do anything, and what craft, refining and the hall around it make of it.
     pub fn touch(&self, content: &Content, id: MachineId, m: &Machine) -> Touch {
-        if self.craft.is_none() && self.lines.is_plain() {
+        if self.craft.is_none() && self.lines.is_plain() && self.hall.is_none() {
             return Touch::default();
         }
         let tier = self.grade.tier - u8::from(self.grade.is_missing(m));
         let parts = awake(content, id, m, self.grade, self.parts).count() as u32;
-        content.touch(id, self.craft, self.lines, tier, parts)
+        content.touch(id, self.craft, self.lines, self.hall, tier, parts)
     }
 }
 
@@ -213,6 +214,8 @@ pub struct Node {
     pub maker: Option<PlayerId>,
     /// How far it is refined.
     pub lines: Lines,
+    /// What stands around it gives it.
+    pub hall: Hall,
     pub aid: Aid,
     /// Of a water wheel or mill pond: how much of its water the river gives it, in percent. 100 but for Mill Dams.
     pub water: u8,
@@ -769,8 +772,8 @@ impl Floor {
 
 impl Node {
     pub fn make(&self) -> Make {
-        let Self { grade, parts, craft, lines, aid, muffled, .. } = *self;
-        Make { grade, parts, craft, lines, aid, muffled }
+        let Self { grade, parts, craft, lines, hall, aid, muffled, .. } = *self;
+        Make { grade, parts, craft, lines, hall, aid, muffled }
     }
 
     /// Makes speed and power fit to the grade. `repace` has to follow.

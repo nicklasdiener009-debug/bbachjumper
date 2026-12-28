@@ -1,4 +1,4 @@
-//! Reads the guilds with their master works, and the lines in which machines are refined.
+//! Reads the guilds with their master works, the lines in which machines are refined, and what halls give.
 
 use super::{some_knack, Entry, Json, Names};
 use crate::*;
@@ -148,4 +148,33 @@ pub(super) fn refining(names: &Names, list: Entries, price: Price) -> Result<Vec
         return Err("refining: the numbers have to go from 1 to at most 7".into());
     }
     Ok(lines.into_iter().map(|(_, r)| r).collect())
+}
+
+/// Light, air and calm, in this order. Content without any is fine: a game without halls.
+pub(super) fn halls(names: &Names, list: Entries) -> Result<Vec<HallQuality>, String> {
+    let mut halls = Vec::new();
+    for (id, mut e) in list {
+        let number: usize = e.need("number")?;
+        let from_pct: [u8; 4] = e.need("from_pct")?;
+        let mut steps = Vec::new();
+        for fields in e.need::<Vec<Json>>("steps")? {
+            let mut t = Entry { at: e.at.clone(), fields };
+            steps.push(touch(names, &mut t, &[])?);
+            t.done()?;
+        }
+        let Ok(steps) = <[Touch; 4]>::try_from(steps) else { return e.wrong("needs four steps") };
+        let rising = from_pct.windows(2).all(|w| w[0] < w[1]) && from_pct[0] > 0 && from_pct[3] <= 100;
+        if !rising || steps.iter().any(|t| t.is_nothing() || t.each != Each::Once) {
+            return e.wrong("each step asks for more of the walls than the one before, and gives something");
+        }
+        e.skip(&["name"]);
+        e.done()?;
+        halls.push((number, HallQuality { id, from_pct, steps }));
+    }
+    halls.sort_by_key(|(number, _)| *number);
+    if !halls.is_empty() && !halls.iter().map(|(n, h)| (*n, h.id.as_str())).eq([(1, "light"), (2, "air"), (3, "calm")])
+    {
+        return Err("halls: light, air and calm have the numbers 1 to 3".into());
+    }
+    Ok(halls.into_iter().map(|(_, h)| h).collect())
 }

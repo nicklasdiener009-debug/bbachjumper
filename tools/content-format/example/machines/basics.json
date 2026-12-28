@@ -4,7 +4,7 @@
    "speed_curve": [[50, 40], [100, 100], [200, 260]], "build_cost": [{"item": "log", "amount": 10}]},
   {"id": "water_intake", "name": "Water intake", "stage": "settlement", "kind": "extractor", "size_cm": [300, 300, 300], "extracts": ["river"], "extract_per_min": 1200,
    "ports": [{"id": "out", "kind": "pipe", "flow": "out", "pos_cm": [0, 50, 150], "facing": "north"}], "build_cost": [{"item": "log", "amount": 6}]},
-  {"id": "smelter", "name": "Smelter", "stage": "settlement", "kind": "crafter", "size_cm": [600, 700, 500], "power_w": 4000,
+  {"id": "smelter", "name": "Smelter", "hall": [0, 3, 2], "stage": "settlement", "kind": "crafter", "size_cm": [600, 700, 500], "power_w": 4000,
    "ports": [{"id": "in_a", "kind": "belt", "flow": "in", "pos_cm": [-150, 100, -250], "facing": "south"}, {"id": "in_b", "kind": "belt", "flow": "in", "pos_cm": [150, 100, -250], "facing": "south"}, {"id": "out_a", "kind": "belt", "flow": "out", "pos_cm": [-150, 100, 250], "facing": "north"}, {"id": "out_b", "kind": "belt", "flow": "out", "pos_cm": [150, 100, 250], "facing": "north"}, {"id": "drive", "kind": "shaft", "flow": "in", "pos_cm": [-300, 150, 0], "facing": "west"}],
    "speed_curve": [[50, 40], [100, 100], [200, 260]], "build_cost": [{"item": "log", "amount": 12}, {"item": "iron_ore", "amount": 20}]},
   {"id": "water_hammer", "name": "Water hammer", "stage": "settlement", "kind": "crafter", "size_cm": [500, 400, 500], "power_w": 6000,

@@ -481,6 +481,10 @@
     "machines": [
      "kiln",
      "charcoal_clamp"
+    ],
+    "structures": [
+     "slatted_wall",
+     "smoke_ridge"
     ]
    },
    "tasks": [
@@ -662,7 +666,8 @@
     ],
     "structures": [
      "banner",
-     "pennant_line"
+     "pennant_line",
+     "linen_window"
     ]
    },
    "tasks": [
@@ -1216,7 +1221,8 @@
      "stone_door",
      "stone_belt_wall",
      "stone_belt_floor",
-     "iron_railing"
+     "iron_railing",
+     "brick_lattice"
     ]
    },
    "tasks": [
@@ -1426,6 +1432,9 @@
     ],
     "transports": [
      "pump_1"
+    ],
+    "structures": [
+     "filled_wall"
     ]
    },
    "tasks": [
@@ -1562,6 +1571,9 @@
      "glass_pane",
      "paper_pulp",
      "paper"
+    ],
+    "structures": [
+     "leaded_window"
     ]
    },
    "tasks": [
@@ -2662,7 +2674,8 @@
      "stained_panel"
     ],
     "structures": [
-     "street_clock"
+     "street_clock",
+     "glass_roof"
     ]
    },
    "tasks": [
@@ -5211,6 +5224,7 @@
    "hand_cart",
    "hedge",
    "lamp_post",
+   "linen_window",
    "log_boom",
    "log_slide",
    "mill_dam",
@@ -5224,6 +5238,8 @@
    "raising_crane",
    "shingle_ridge",
    "shingle_roof",
+   "slatted_wall",
+   "smoke_ridge",
    "sounding_stake",
    "sundial",
    "timber_belt_wall",

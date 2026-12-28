@@ -290,6 +290,8 @@ pub struct Machine {
     pub farm: bool,
     /// How loud it is while it works. 0: not heard at all.
     pub loudness: u32,
+    /// How much it makes of the light, air and calm of a hall around it, 0 to 3 each. All 0: it belongs outdoors.
+    pub hall: [u8; 3],
     pub tiers: Vec<Tier>,
 }
 
@@ -407,6 +409,10 @@ pub struct Structure {
     pub raised: bool,
     /// A ladder: who walks against it climbs it.
     pub climb: bool,
+    /// How much light, air and calm a square metre of it gives a hall, in percent. None: no part of any hall.
+    pub hall: Option<[u8; 3]>,
+    /// A roof or floor: what is below it stands dry.
+    pub covers: bool,
     /// A wall, gate, trap or alarm: placing one is practice in defending.
     pub defends: bool,
     pub build_cost: Amounts,
@@ -594,6 +600,8 @@ pub struct Content {
     pub guilds: Vec<GuildRules>,
     /// The lines in which a machine can be refined.
     pub refining: Vec<Refining>,
+    /// Light, air and calm, what halls give.
+    pub halls: Vec<crate::HallQuality>,
     /// What gear can be put together from and what comes of it.
     pub gear: crate::GearRules,
     /// What tools are put together from, by slot, tool and number.

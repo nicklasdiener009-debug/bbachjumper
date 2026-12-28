@@ -60,7 +60,7 @@ pub use why::{Beginning, Overview, Root, Short, Stands, Survey, Traces, Why};
 
 use ff_api::{EntityId, Filter, PlayerId, PortRef, Refusal, SiteChange, SiteId, Stack};
 use ff_base::{Bad, Reader};
-use ff_content::{Amounts, Content, Craft, Guild, ItemId, Lines, Machine, MachineId, RecipeId, Tier, Touch};
+use ff_content::{Amounts, Content, Craft, Guild, Hall, ItemId, Lines, Machine, MachineId, RecipeId, Tier, Touch};
 pub use node::{Aid, MOST_WATER};
 use node::{Grade, Kind, Node, Slots};
 use site::{Built, Site};
@@ -95,6 +95,8 @@ pub struct View {
     pub craft: Option<Craft>,
     /// How far it is refined.
     pub lines: Lines,
+    /// The light, air and calm that what stands around it gives it.
+    pub hall: Hall,
     /// What guild clocks and a raid give it.
     pub aid: Aid,
     /// Wrapped in wool and greased: quieter, but slower.
@@ -405,7 +407,14 @@ impl Factory {
         self.made(entity).map_or(Lines::default(), |n| n.lines)
     }
 
-    /// What its craft makes of a machine together with these lines, whether it has them or not.
+    /// What stands around a machine gives it; `None` for what makes nothing of any hall.
+    pub fn hall(&self, content: &Content, entity: EntityId) -> Option<Hall> {
+        let node = self.made(entity)?;
+        let node::Kind::Machine(id) = node.kind else { return None };
+        content.machine(id).filter(|m| m.hall != [0; 3]).map(|_| node.hall)
+    }
+
+    /// What its craft and its hall make of a machine together with these lines, whether it has them or not.
     pub fn touch(&self, content: &Content, entity: EntityId, lines: Lines) -> Option<Touch> {
         let node = self.made(entity)?;
         let node::Kind::Machine(id) = node.kind else { return None };

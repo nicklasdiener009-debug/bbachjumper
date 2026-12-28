@@ -560,6 +560,10 @@ impl<'a> Maker<'a> {
             }
             return Some(SiteChange::Refine { entity, lines });
         }
+        if self.rng.below(20) == 0 {
+            let hall = Hall::new([(); 3].map(|()| self.rng.below(5) as u8))?;
+            return Some(SiteChange::Housed { entity, hall });
+        }
         if self.rng.below(25) == 0 {
             let (speed, force) = (self.rng.below(3) as u8 * 15, self.rng.below(3) as u8 * 10);
             return Some(SiteChange::Aid { entity, speed, force });

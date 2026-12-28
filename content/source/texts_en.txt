@@ -354,6 +354,9 @@ structure.timber_stairs.description | Goes up exactly one storey, and down again
 structure.timber_ladder.description | A way up where stairs would not fit.
 structure.timber_post.description | Holds up the floor above. Leave enough of them standing.
 structure.timber_wall.description | Keeps out rain and wind. It won't keep out anyone with an axe.
+structure.linen_window.description | Panes of oiled linen in a wall of boards. Light comes in, and nobody looks out.
+structure.slatted_wall.description | Slanted boards with gaps between. The air of hot work goes out, and rain stays outside.
+structure.smoke_ridge.description | The top of a roof, open under a small cap. Smoke and heat leave here first.
 structure.timber_belt_wall.description | Boarded planks around a hole at belt height. Goods get through, people don't.
 structure.timber_door.description | A boarded wall with a door in it. Wide enough for you and whatever you carry.
 structure.shingle_roof.description | A slope of wooden shingles, one storey high. Put it on a wall and the rain stays out.
@@ -371,6 +374,10 @@ structure.stone_foundation.description | A level base of cut stone. It sinks int
 structure.stone_foundation_stairs.description | Low stone steps up onto a foundation.
 structure.stone_post.description | A slim stone pillar. It carries more than it looks like it could.
 structure.stone_wall.description | A thin brick wall for workshops. To stop raiders you need something thicker.
+structure.brick_lattice.description | A wall with every other brick left out. Cool air comes through all of it.
+structure.filled_wall.description | Two walls of boards with sawdust packed between them. Nothing gets through: no sound, no draught, no light.
+structure.leaded_window.description | Glass from side to side, held by lead. It keeps the wind out as well.
+structure.glass_roof.description | A roof of glass on ribs of steel. The middle of a wide hall is as bright as its edge.
 structure.stone_belt_wall.description | A workshop wall with a hole at belt height. Goods get through, people don't.
 structure.stone_door.description | A brick wall with a door in it, on proper iron hinges.
 structure.name_board.description | Say what this corner of the factory is, before anybody has to ask.

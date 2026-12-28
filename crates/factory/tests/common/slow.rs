@@ -49,6 +49,7 @@ struct Node {
     craft: Option<Craft>,
     maker: Option<PlayerId>,
     lines: Lines,
+    hall: Hall,
     extras: u32,
     aid: Aid,
     /// What a Mill Dam leaves a water wheel of its river, in percent.
@@ -650,7 +651,7 @@ impl Slow {
         let (Some(id), Some(m)) = (n.machine, self.machine(n)) else { return Touch::default() };
         let missing = n.tier > 0 && !n.part && m.tiers.get(n.tier - 1).is_some_and(|t| t.key_part.is_some());
         let tier = n.tier.min(m.tiers.len()) - usize::from(missing);
-        self.content.touch(id, n.craft, n.lines, tier as u8, self.working_parts(n).len() as u32)
+        self.content.touch(id, n.craft, n.lines, n.hall, tier as u8, self.working_parts(n).len() as u32)
     }
 
     /// The machines of this player's craft that carry other master works than these, and what they carry then.
@@ -1922,6 +1923,10 @@ impl Slow {
                 let useful = (0..REFINE_LINES).all(|l| lines.steps(l) == 0 || c.may_refine(id, l));
                 points > 0 && useful && n.lines != *lines && lines.points() <= points + EXTRA_POINTS
             }
+            SiteChange::Housed { entity, hall } => {
+                let Some(n) = self.nodes.get(entity) else { return false };
+                self.machine(n).is_some_and(|m| m.hall.iter().any(|likes| *likes > 0)) && n.hall != *hall
+            }
             SiteChange::Aid { entity, speed, force } => {
                 let Some(n) = self.nodes.get(entity) else { return false };
                 let takes = self.machine(n).is_some_and(|m| match m.kind {
@@ -2097,6 +2102,7 @@ impl Slow {
                         craft: n.craft,
                         maker: n.maker,
                         lines: n.lines,
+                        hall: n.hall,
                         extras: n.extras,
                         aid: n.aid,
                         water: n.water,
@@ -2347,6 +2353,10 @@ impl Slow {
                 self.nodes.get_mut(&entity).unwrap().lines = lines;
                 self.refit(entity);
             }
+            SiteChange::Housed { entity, hall } => {
+                self.nodes.get_mut(&entity).unwrap().hall = hall;
+                self.refit(entity);
+            }
             SiteChange::Flow { entity, percent } => {
                 self.nodes.get_mut(&entity).unwrap().water = percent;
                 // Its force has changed.
@@ -2567,6 +2577,7 @@ impl Slow {
             parts: n.parts,
             craft: n.craft,
             lines: n.lines,
+            hall: n.hall,
             aid: n.aid,
             muffled: n.muffled,
             fastest: self.fastest(n),

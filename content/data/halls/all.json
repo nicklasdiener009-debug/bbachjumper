@@ -1,0 +1,5 @@
+[
+  {"id": "light", "number": 1, "name": "Light", "from_pct": [10, 25, 42, 60], "steps": [{"free_every": 60}, {"free_every": 42}, {"free_every": 30}, {"free_every": 22}]},
+  {"id": "air", "number": 2, "name": "Air", "from_pct": [12, 28, 45, 62], "steps": [{"speed_pct": 103, "fuel_pct": 104}, {"speed_pct": 106, "fuel_pct": 108}, {"speed_pct": 109, "fuel_pct": 112}, {"speed_pct": 112, "fuel_pct": 116}]},
+  {"id": "calm", "number": 3, "name": "Calm", "from_pct": [28, 48, 68, 88], "steps": [{"power_pct": 96, "noise_pct": 90}, {"power_pct": 92, "noise_pct": 80}, {"power_pct": 88, "noise_pct": 70}, {"power_pct": 84, "noise_pct": 60}]}
+]

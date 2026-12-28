@@ -18,7 +18,7 @@ TICK_MS = 50          # one simulation tick
 TICKS_PER_MIN = 1200
 MOST_BOXES = 32       # solid boxes of one structure
 KINDS = ("items", "recipes", "machines", "transports", "structures", "resources",
-         "regions", "stages", "unlocks", "clocks", "rarities", "balance", "parts", "finds", "trades", "fare", "skills", "treatments", "guilds", "refining", "calls",
+         "regions", "stages", "unlocks", "clocks", "rarities", "balance", "parts", "finds", "trades", "fare", "skills", "treatments", "guilds", "refining", "halls", "calls",
          "traits", "patterns", "components", "reactions", "habits", "tool_parts")
 ID = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*\Z")
 FORMS = ("solid", "liquid", "gas")
@@ -125,6 +125,15 @@ def vector(low, high):
         list_of(integer(low, high))(v)
         if len(v) != 3:
             raise Bad("must hold exactly 3 whole numbers: x, y, z")
+    return run
+
+
+def triple(high):
+    """How much light, air and calm: something of one at least."""
+    def run(v):
+        list_of(integer(0, high))(v)
+        if len(v) != 3 or not any(v):
+            raise Bad("must hold exactly 3 whole numbers, and not only 0: light, air, calm")
     return run
 
 
@@ -309,7 +318,8 @@ FIELDS = {
                                   "speed_pct": integer(1, 10000), "power_pct": integer(1, 10000),
                                   "build_cost": stacks}, {"key_part": identifier}), 1),
          "slots": integer(1, 1000), "tank_l": integer(1), "pattern": integer(2, 3), "farm": boolean,
-         "upkeep_range_cm": integer(1), "gives_for_worth": identifier, "serves": boolean, "loudness": integer(1)}),
+         "upkeep_range_cm": integer(1), "gives_for_worth": identifier, "serves": boolean, "loudness": integer(1),
+         "hall": triple(3)}),
     "structures": record(
         {"id": identifier, "name": text, "stage": identifier,
          "kind": one_of("floor", "wall", "ladder", "gate", "roof", "stairs", "support", "alarm", "trap", "decoration"),
@@ -317,7 +327,7 @@ FIELDS = {
         {**COMMON_OPT, "description": text, "health": integer(1),
          "boxes_cm": list_of(solid_box, 1), "leaf_cm": solid_box,
          "upkeep": list_of(record({"item": identifier, "per_day": integer(1)}), 1,
-                           unique=lambda u: u["item"])}),
+                           unique=lambda u: u["item"]), "hall": triple(100)}),
     "transports": record(
         {"id": identifier, "name": text, "stage": identifier,
          "kind": one_of("belt", "lift", "splitter", "merger", "sorter", "pipe",
@@ -402,6 +412,9 @@ FIELDS = {
     "refining": record(
         {"id": identifier, "number": integer(1, 7), "name": text, **{f"stage_{n}": stacks for n in range(1, 6)}},
         {**COMMON_OPT, **TOUCH}),
+    "halls": record(
+        {"id": one_of("light", "air", "calm"), "number": integer(1, 3), "name": text,
+         "from_pct": list_of(integer(1, 100), 4), "steps": list_of(record({}, TOUCH), 4)}),
     "traits": record({"id": identifier, "name": text}, {**COMMON_OPT, "description": text, "against": identifier}),
     "patterns": record(
         {"id": identifier, "name": text, "goods": list_of(identifier, unique=str), "sockets": list_of(record(
@@ -718,6 +731,18 @@ def check_links(data, problems):
             solid(f"refining/{r['id']}", x["item"])
     if sorted(r["number"] for r in data["refining"].values()) != list(range(1, len(data["refining"])+1)):
         problems.append("refining: the numbers have to go from 1 on")
+
+    for h in data["halls"].values():
+        if len(h["from_pct"]) != 4 or len(h["steps"]) != 4 or h["from_pct"] != sorted(set(h["from_pct"])):
+            problems.append(f"halls/{h['id']}: needs four steps, each from a larger share on")
+        if any(set(a) != set(h["steps"][0]) or not a for a in h["steps"]):
+            problems.append(f"halls/{h['id']}: every step gives more of the same")
+    if data["halls"] and [h["number"] for h in data["halls"].values()] != [1, 2, 3]:
+        problems.append("halls: light, air and calm have the numbers 1 to 3")
+    for kind, allowed in (("structures", ("wall", "gate", "roof", "floor")), ("machines", ("crafter", "generator"))):
+        for x in data[kind].values():
+            if "hall" in x and x["kind"] not in allowed:
+                problems.append(f"{kind}/{x['id']}: is nothing that a hall can have")
 
     order_of = {}
     for x in data["rarities"].values():

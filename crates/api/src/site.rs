@@ -1,6 +1,6 @@
 use crate::{EntityId, PlayerId, TeamId};
 use ff_base::{id, wire_enum, wire_struct, Pos};
-use ff_content::{Craft, ItemId, Lines, MachineId, RecipeId, TransportId};
+use ff_content::{Craft, Hall, ItemId, Lines, MachineId, RecipeId, TransportId};
 use std::collections::BTreeSet;
 
 wire_struct! {
@@ -154,6 +154,8 @@ wire_enum! {
         /// What guild clocks nearby and a raid that its team went out on give a machine that works: so many percent
         /// more speed and less force.
         23 Aid { entity: EntityId, speed: u8, force: u8 },
+        /// What stands around a machine gives it this light, air and calm from now on.
+        38 Housed { entity: EntityId, hall: Hall },
         /// How much of its water the river gives a water wheel or mill pond, in percent of its own: less below
         /// the Mill Dams upstream, more in the pond of one.
         31 Flow { entity: EntityId, percent: u8 },

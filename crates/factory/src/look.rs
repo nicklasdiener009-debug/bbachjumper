@@ -404,6 +404,7 @@ impl Site {
             tier: node.grade.tier,
             craft: node.craft,
             lines: node.lines,
+            hall: node.hall,
             aid: node.aid,
             muffled: node.muffled,
             tiers: machine.map_or(0, |m| m.tiers.len().min(255) as u8),

@@ -16,7 +16,7 @@ use crate::slab::Slab;
 use ff_api::{Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, Stack, TeamId, MOST_ARRANGED};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
-    Content, Craft, Flow, Form, Guild, ItemId, Lines, Machine, MachineId, MachineKind, Port, PortKind, RecipeId,
+    Content, Craft, Flow, Form, Guild, Hall, ItemId, Lines, Machine, MachineId, MachineKind, Port, PortKind, RecipeId,
     Source, Transport, TransportId, TransportKind, EXTRA_POINTS, REFINE_LINES,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -125,6 +125,7 @@ pub enum Plan {
     Rank(u32, u8),
     Speed(u32, Box<Works>),
     Grade(u32, Grade, Box<What>),
+    Hall(u32, Hall, Box<What>),
     Aid(u32, Aid, Box<What>),
     Water(u32, u8),
     Muffle(u32, bool, Box<What>),
@@ -864,6 +865,22 @@ impl Site {
                 }
                 Ok(Plan::Refine(n, *lines, Box::new(new.what)))
             }
+            SiteChange::Housed { entity, hall } => {
+                let n = self.node(*entity)?;
+                let node = &self.nodes[n];
+                if self.machine_at(content, n)?.hall == [0; 3] {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if node.hall == *hall {
+                    return Err(Refusal::Invalid {});
+                }
+                let mut new = Node { hall: *hall, ..node.clone() };
+                new.fit(content, self.floor.clock.now);
+                if let What::Works(w) = &mut new.what {
+                    w.drop_free_run(self.floor.clock.now);
+                }
+                Ok(Plan::Hall(n, *hall, Box::new(new.what)))
+            }
             SiteChange::Muffle { entity, on } => {
                 let n = self.node(*entity)?;
                 let node = &self.nodes[n];
@@ -1070,7 +1087,7 @@ impl Site {
         }
     }
 
-    fn machine_at<'a>(&self, content: &'a Content, n: u32) -> Result<&'a Machine, Refusal> {
+    pub(crate) fn machine_at<'a>(&self, content: &'a Content, n: u32) -> Result<&'a Machine, Refusal> {
         match self.nodes[n].kind {
             Kind::Machine(id) => content.machine(id).ok_or(Refusal::NoSuchThing {}),
             Kind::Junction(_) => Err(Refusal::NotPossibleHere {}),
@@ -1340,6 +1357,12 @@ impl Site {
                 self.floor.clock.call(n, next);
                 vec![]
             }
+            Plan::Hall(n, hall, what) => {
+                (self.nodes[n].hall, self.nodes[n].what) = (hall, *what);
+                self.repace(n);
+                self.floor.clock.call(n, next);
+                vec![]
+            }
             Plan::Aid(n, aid, what) => {
                 (self.nodes[n].aid, self.nodes[n].what) = (aid, *what);
                 self.repace(n);
@@ -1529,6 +1552,7 @@ pub fn new_node(content: &Content, entity: EntityId, kind: Kind, team: TeamId, w
         craft: None,
         maker: None,
         lines: Lines::default(),
+        hall: Hall::default(),
         entity,
         kind,
         team,

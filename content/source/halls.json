@@ -1,0 +1,23 @@
+{
+ "note": "Halls, docs/plan/HALLS.md. What stands around a machine gives it light, air or calm in up to four steps: from_pct is how much of the shell (walls and roof, by their area) has to give it. pieces: how much of each a square metre of a piece gives, in percent. machines: how much a machine makes of light, air and calm, 0 to 3; one that is not listed belongs outdoors. steps: what a machine gets that makes the most of it. number: how messages call a quality, so never change one.",
+ "halls": [
+  {"id": "light", "number": 1, "name": "Light", "from_pct": [10, 25, 42, 60], "steps": [{"free_every": 60}, {"free_every": 42}, {"free_every": 30}, {"free_every": 22}]},
+  {"id": "air", "number": 2, "name": "Air", "from_pct": [12, 28, 45, 62], "steps": [{"speed_pct": 103, "fuel_pct": 104}, {"speed_pct": 106, "fuel_pct": 108}, {"speed_pct": 109, "fuel_pct": 112}, {"speed_pct": 112, "fuel_pct": 116}]},
+  {"id": "calm", "number": 3, "name": "Calm", "from_pct": [28, 48, 68, 88], "steps": [{"power_pct": 96, "noise_pct": 90}, {"power_pct": 92, "noise_pct": 80}, {"power_pct": 88, "noise_pct": 70}, {"power_pct": 84, "noise_pct": 60}]}
+ ],
+ "pieces": {
+  "timber_wall": [0, 8, 55], "timber_door": [4, 14, 40], "timber_belt_wall": [2, 25, 35], "timber_gable": [0, 10, 50], "timber_gable_half": [0, 10, 50],
+  "shingle_roof": [0, 8, 52], "shingle_ridge": [0, 12, 48], "plank_floor": [0, 0, 55], "plank_belt_floor": [2, 10, 45], "timber_foundation": [0, 0, 60],
+  "linen_window": [62, 6, 20], "slatted_wall": [10, 78, 4], "smoke_ridge": [4, 100, 4],
+  "stone_wall": [0, 2, 78], "stone_door": [4, 10, 60], "stone_belt_wall": [2, 20, 55], "stone_gable": [0, 2, 75], "stone_gable_half": [0, 2, 75],
+  "tile_roof": [0, 10, 66], "tile_ridge": [0, 14, 60], "stone_floor": [0, 0, 80], "stone_belt_floor": [2, 10, 65], "stone_foundation": [0, 0, 85],
+  "brick_lattice": [14, 88, 12], "filled_wall": [0, 0, 100], "leaded_window": [96, 0, 34], "glass_roof": [100, 4, 10],
+  "palisade": [4, 45, 10], "brick_wall": [0, 0, 92], "bound_wall": [0, 0, 98], "bastion_wall": [0, 0, 100], "portcullis": [6, 60, 10]
+ },
+ "machines": {
+  "hearth": [1, 3, 1], "shaping_bench": [3, 1, 1], "mill": [1, 3, 1], "kiln": [0, 3, 2], "joiner_bench": [3, 1, 1], "weaving_shed": [3, 1, 2], "charcoal_clamp": [0, 2, 3], "horse_mill": [0, 3, 1],
+  "tunnel_oven": [0, 3, 2], "waste_heat_forge": [1, 3, 1], "crucible": [1, 3, 2], "boiling_vat": [1, 2, 3], "cooperage": [2, 1, 3], "ore_washer": [2, 2, 1], "rendering_vat": [0, 3, 2], "grand_workshop": [3, 1, 2],
+  "kitchen": [2, 3, 1], "coal_engine": [0, 3, 2], "glasshouse": [2, 3, 1], "still": [1, 2, 3], "printing_house": [3, 1, 2], "fractionating_tower": [0, 2, 3], "oil_engine": [0, 3, 2],
+  "blast_works": [0, 3, 1], "carving_shop": [3, 1, 1], "masters_hall": [3, 1, 3], "clockwork_assembler": [3, 1, 3], "pattern_loom": [3, 1, 2], "great_engine": [0, 3, 2]
+ }
+}

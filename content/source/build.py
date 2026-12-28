@@ -287,10 +287,13 @@ STRUCT = {  # kind, stage, health, pieces a day from the Wall Store. Building pi
  "timber_post": ("Timber Post","support",1,(40,400,40),400,"1 timber_beam",{},""),
  "timber_wall": ("Boarded Wall","wall",1,(400,400,20),350,"5 plank, 3 peg",{},"Keeps out the weather, not a raider."),
  "timber_door": ("Boarded Door","gate",1,(400,400,60),350,"6 plank, 4 peg, 1 iron_bar",{},"A wall with a door in it."),
+ "linen_window": ("Linen Window","wall",1,(400,400,20),300,"4 plank, 4 peg, 2 linen_cloth",{},"Oiled linen lets the light in."),
+ "slatted_wall": ("Slatted Wall","wall",1,(400,400,20),280,"4 plank, 8 peg",{},"Lets the air through, and no rain."),
  "timber_belt_wall": ("Boarded Wall with Opening","wall",1,(400,400,20),300,"4 plank, 3 peg",{},"A belt passes through it."),
  "plank_belt_floor": ("Plank Floor with Opening","floor",1,(400,20,400),350,"4 plank, 4 peg",{},"A lift passes through it."),
  "shingle_roof": ("Shingle Roof","roof",1,(400,400,400),300,"6 plank, 4 peg, 1 timber_beam",{},"Rises one storey."),
  "shingle_ridge": ("Shingle Ridge","roof",1,(400,200,400),300,"5 plank, 4 peg, 1 timber_beam",{},"The top of a roof."),
+ "smoke_ridge": ("Smoke Ridge","roof",1,(400,200,400),300,"6 plank, 4 peg, 2 timber_beam",{},"The top of a roof, open under a cap of its own."),
  "timber_gable": ("Boarded Gable","wall",1,(400,200,20),300,"2 plank, 2 peg",{},"Closes the end of a ridge."),
  "timber_gable_half": ("Boarded Half Gable","wall",1,(400,400,20),300,"3 plank, 2 peg",{},"Closes the side of a roof."),
  "stone_floor": ("Stone Floor","floor",2,(400,20,400),900,"4 cut_stone, 1 mortar",{},""),
@@ -302,8 +305,12 @@ STRUCT = {  # kind, stage, health, pieces a day from the Wall Store. Building pi
  "stone_door": ("Workshop Door","gate",2,(400,400,60),700,"8 brick, 2 mortar, 2 iron_fitting",{},"A wall with a door in it."),
  "stone_belt_wall": ("Workshop Wall with Opening","wall",2,(400,400,20),600,"7 brick, 2 mortar",{},"A belt passes through it."),
  "stone_belt_floor": ("Stone Floor with Opening","floor",2,(400,20,400),800,"4 cut_stone, 1 mortar",{},"A lift passes through it."),
+ "brick_lattice": ("Brick Lattice","wall",2,(400,400,20),600,"6 brick, 2 mortar",{},"Every other brick is left out."),
+ "filled_wall": ("Filled Wall","wall",2,(400,400,40),700,"8 plank, 6 peg, 12 sawdust",{},"Two walls of boards with sawdust between."),
+ "leaded_window": ("Leaded Window","wall",2,(400,400,20),500,"4 brick, 1 mortar, 4 glass_pane, 1 lead_sheet",{},"As much glass as a wall can carry."),
  "tile_roof": ("Tiled Roof","roof",2,(400,400,400),600,"8 roof_tile, 3 plank, 2 timber_beam",{},"Rises one storey."),
  "tile_ridge": ("Tiled Ridge","roof",2,(400,200,400),600,"6 roof_tile, 2 plank, 1 timber_beam",{},"The top of a roof."),
+ "glass_roof": ("Glass Roof","roof",3,(400,400,400),500,"6 glass_pane, 4 lead_came, 1 steel_frame",{},"Rises one storey."),
  "stone_gable": ("Workshop Gable","wall",2,(400,200,20),600,"3 brick, 1 mortar",{},"Closes the end of a ridge."),
  "stone_gable_half": ("Workshop Half Gable","wall",2,(400,400,20),600,"4 brick, 1 mortar",{},"Closes the side of a roof."),
  "palisade": ("Timber Palisade","wall",1,(400,400,60),1200,"6 timber_beam, 4 iron_strap",{'timber_beam': 2},"One 4 m piece."),
@@ -379,6 +386,8 @@ for made_of, wall in (("shingle", "timber"), ("tile", "stone")):
 # What shuts the opening: 10 cm thick, in the middle.
 def leaf(wide, high): return {"from": [-wide//2, 0, -5], "to": [wide//2, high, 5]}
 LEAF = {"timber_door": leaf(120, 250), "stone_door": leaf(120, 250), "portcullis": leaf(200, 300)}
+BOXES |= {"smoke_ridge": BOXES["shingle_ridge"], "glass_roof": BOXES["tile_roof"]}
+HALLS=json.loads((H/"halls.json").read_text())
 structures=[]
 for i,(nm,k,st,sz,h,c,u,n) in STRUCT.items():
     e={"id":i,"name":nm,"stage":SID[st-1],"kind":k,"size_cm":list(sz),"build_cost":parts(c),"health":h}
@@ -386,7 +395,11 @@ for i,(nm,k,st,sz,h,c,u,n) in STRUCT.items():
     if i in LEAF: e["leaf_cm"]=LEAF[i]
     if u: e["upkeep"]=[{"item":a,"per_day":b} for a,b in u.items()]
     if n: e["note"]=n
+    if i in HALLS["pieces"]: e["hall"]=HALLS["pieces"][i]
     structures.append(e)
+for m in machines:
+    if m["id"] in HALLS["machines"]: m["hall"]=HALLS["machines"][m["id"]]
+if gone := (HALLS["pieces"].keys()-STRUCT.keys())|(HALLS["machines"].keys()-MACH.keys()): raise SystemExit(f"halls.json: there is no {', '.join(sorted(gone))}")
 LESSON={c[0]:c[1] for _,c,_ in rows("lessons.txt")}
 unlocks=[]; order={}; seen=set(); prev=None
 for sec,c,n in rows("charters.txt"):
@@ -621,7 +634,7 @@ for n,(i,nm,col,dealt,taken) in enumerate((("worn","Worn","#8a8a86",100,100),("f
               {"id":f"weapon_taken_pct_{i}","value":taken,"unit":"percent","min":60,"max":100,"note":"Damage that its owner takes."}]
 for one in ("animals","expeditions","factory","fights","orders","players","raids"): put("balance",one,json.loads((H/f"{one}.json").read_text()))
 WF=json.loads((H/"world_finds.json").read_text()); finds=WF["finds"]; calls=WF["calls"]; balance+=WF["balance"]
-for k,l in (("resources",resources),("regions",regions),("stages",stages),("clocks",clocks),("finds",finds),("calls",calls),("rarities",rarities),("guilds",guilds),("refining",refining),("trades",TF["trades"]),("fare",TF["fare"]),("skills",SK["skills"]),("treatments",TR),("balance",balance)): put(k,"all" if k!="balance" else "content",l)
+for k,l in (("resources",resources),("regions",regions),("stages",stages),("clocks",clocks),("finds",finds),("calls",calls),("rarities",rarities),("guilds",guilds),("refining",refining),("halls",HALLS["halls"]),("trades",TF["trades"]),("fare",TF["fare"]),("skills",SK["skills"]),("treatments",TR),("balance",balance)): put(k,"all" if k!="balance" else "content",l)
 for k,files in gear_files.items():
     for name,l in files.items(): put(k,name,l)
 print({k:len(v) for k,v in dict(items=items,recipes=recipes,machines=machines,transports=T,unlocks=unlocks).items()})

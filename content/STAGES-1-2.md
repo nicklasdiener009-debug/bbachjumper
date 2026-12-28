@@ -179,6 +179,8 @@ Fire needs fuel. A kiln takes charcoal next to its stone or clay, so bring two b
 - **To pay in 20 minutes:** 1 Shaping Bench (3 kW)
 - **Machine, Draught Kiln:** built from 60 Dressed Stone, 40 Clay Block; uses 6 kW
 - **Machine, Charcoal Clamp:** built from 40 Clay Block, 20 Timber Beam
+- **To build, Slatted Wall:** 4 Plank, 8 Oak Peg; 280 health
+- **To build, Smoke Ridge:** 6 Plank, 4 Oak Peg, 2 Timber Beam; 300 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
@@ -231,6 +233,7 @@ Cloth is a long chain: field, comb, spin, weave. Work back from the loom and cou
 - **Machine, Weaving Shed:** built from 4 Pegged Frame, 6 Rope Pulley, 20 Oak Peg; uses 10 kW
 - **To build, Banner:** 1 Timber Beam, 1 Linen Cloth; 100 health
 - **To build, Pennant Line:** 2 Laid Rope, 1 Linen Cloth; 50 health
+- **To build, Linen Window:** 4 Plank, 4 Oak Peg, 2 Linen Cloth; 300 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
@@ -458,6 +461,7 @@ Steel takes two melts: ore to pig iron, then pig iron to steel. Slag comes out a
 - **To build, Workshop Wall with Opening:** 7 Brick, 2 Lime Mortar; 600 health
 - **To build, Stone Floor with Opening:** 4 Dressed Stone, 1 Lime Mortar; 800 health
 - **To build, Iron Railing:** 3 Iron Bar; 400 health
+- **To build, Brick Lattice:** 6 Brick, 2 Lime Mortar; 600 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
@@ -526,6 +530,7 @@ Leather makes foul water. Settle it with lime, and most of it can go back into t
 - **Machine, Pasture Yard:** built from 20 Pegged Frame, 20 Iron Fitting, 20 Fodder Bale; uses 4 kW; 60 a minute on a normal vein
 - **Machine, Stock Pen:** built from 20 Pegged Frame, 20 Forged Nail, 20 Dressed Stone; uses 5 kW
 - **Transport, Bellows Pump:** 2 Forge Bellows, 4 Copper Foil; 3,000 litres a minute; lifts 15 m, uses 4 kW
+- **To build, Filled Wall:** 8 Plank, 6 Oak Peg, 12 Sawdust; 700 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
@@ -588,6 +593,7 @@ Glass and paper both want potash, and there's never quite enough. Decide who goe
 
 - **Costs:** 90 Oak Barrel, 300 Steel Plate, 450 Linen Cloth
 - **To pay in 20 minutes:** 3 Shaping Bench, 2 Trip Mill, 2 Crucible Furnace, 1 Weaving Shed, 1 Draught Kiln, 1 Joiner's Bench, 1 Smelting Hearth (102 kW)
+- **To build, Leaded Window:** 4 Brick, 1 Lime Mortar, 4 Clear Glass, 1 Lead Sheet; 500 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|

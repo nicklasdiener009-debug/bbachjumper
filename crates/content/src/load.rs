@@ -492,7 +492,7 @@ fn entries(files: &BTreeMap<String, Vec<u8>>, kind: &str) -> Result<Vec<(String,
     Ok(all.into_iter().collect())
 }
 
-const KINDS: [&str; 27] = [
+const KINDS: [&str; 28] = [
     "items",
     "recipes",
     "machines",
@@ -513,6 +513,7 @@ const KINDS: [&str; 27] = [
     "treatments",
     "guilds",
     "refining",
+    "halls",
     "calls",
     "traits",
     "patterns",
@@ -874,6 +875,7 @@ impl Content {
                     Some(Flood { item, litres_per_item: f.litres_per_item, deep_mm: f.deep_cm * 10 })
                 }
             };
+            let hall: Option<[u8; 3]> = e.maybe("hall")?;
             let machine = Machine {
                 id,
                 kind: match e.need::<String>("kind")?.as_str() {
@@ -948,12 +950,17 @@ impl Content {
                 pattern: e.or("pattern")?,
                 farm: e.or("farm")?,
                 loudness: e.or("loudness")?,
+                hall: hall.unwrap_or_default(),
                 tiers,
             };
             if machine.ports.len() > 255 {
                 return e.wrong("more than 255 ports");
             }
             complete(&machine, &e)?;
+            let works = matches!(machine.kind, MachineKind::Crafter | MachineKind::Generator);
+            if hall.is_some_and(|h| !works || h == [0; 3] || h.iter().any(|likes| *likes > crate::LIKES_MOST)) {
+                return e.wrong("hall: only what makes goods or force, and 0 to 3 of each");
+            }
             if (machine.warms.is_some() || machine.neighbours.is_some()) && machine.kind != MachineKind::Crafter {
                 return e.wrong("warms, neighbours: only for a crafter");
             }
@@ -1081,6 +1088,12 @@ impl Content {
             let upkeep: Vec<raw::Upkeep> = e.or("upkeep")?;
             let upkeep = upkeep.into_iter().map(|u| raw::Amount::of(u.item, u.per_day)).collect();
             let kind: String = e.or("kind")?;
+            let hall: Option<[u8; 3]> = e.maybe("hall")?;
+            if hall.is_some_and(|h| h == [0; 3] || h.iter().any(|pct| *pct > 100))
+                || hall.is_some() && !matches!(kind.as_str(), "wall" | "gate" | "roof" | "floor")
+            {
+                return e.wrong("hall: only a wall, gate, roof or floor, and 0 to 100 percent of each");
+            }
             structures.push(Structure {
                 id,
                 stage: stage(&mut e)?,
@@ -1092,6 +1105,8 @@ impl Content {
                 upkeep: all_solid(&e.at, n.amounts(&e.at, upkeep)?)?,
                 climb: kind == "ladder",
                 raised: matches!(kind.as_str(), "floor" | "stairs" | "wall" | "gate" | "roof"),
+                hall,
+                covers: matches!(kind.as_str(), "roof" | "floor"),
                 defends: ["wall", "gate", "trap", "alarm"].contains(&kind.as_str()),
             });
             e.skip(&["name", "description"]);
@@ -1465,6 +1480,7 @@ impl Content {
 
         let guilds = crafts::guilds(n, each("guilds"), &machines, &price)?;
         let refining = crafts::refining(n, each("refining"), &price)?;
+        let halls = crafts::halls(n, each("halls"))?;
 
         let gear = ["traits", "patterns", "components", "reactions", "habits"].map(&mut each);
         let gear = works::read(n, gear)?;
@@ -1515,6 +1531,7 @@ impl Content {
             treatments,
             guilds,
             refining,
+            halls,
             gear,
             tool_parts,
             titles,

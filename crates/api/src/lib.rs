@@ -703,6 +703,7 @@ mod tests {
             (SiteChange::Learnt { maker: PlayerId(5), craft: craft() }, &[36, 5, 2, 9]),
             (SiteChange::Refine { entity, lines: lines() }, &[37, 172, 2, 131, 10]),
             (SiteChange::Aid { entity, speed: 10, force: 0 }, &[23, 172, 2, 10, 0]),
+            (SiteChange::Housed { entity, hall: Hall { light: 1, air: 0, calm: 4 } }, &[38, 172, 2, 101]),
             (SiteChange::Flow { entity, percent: 145 }, &[31, 172, 2, 145, 1]),
             (
                 SiteChange::Split {
@@ -719,7 +720,7 @@ mod tests {
                 &[21, 172, 2, 4, 5, 0, 1, 6, 7, 8, 9],
             ),
         ]);
-        tags_with::<SiteChange>(23, &[(28, 37)]);
+        tags_with::<SiteChange>(23, &[(28, 38)]);
         tags::<Filter>(6);
         tags::<Signal>(7);
     }
