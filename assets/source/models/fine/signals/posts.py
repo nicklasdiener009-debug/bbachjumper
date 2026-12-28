@@ -69,7 +69,7 @@ def signal_lever():
 
 
 def signal_sensor():
-    """A watching eye in a brass drum on a post, under a copper brow, with a listening trumpet to each side."""
+    """A watching lens in a brass drum on a post, under a copper brow, with a listening trumpet to each side."""
     foot(.42)
     box("oak", (.19, .19, 1.0), (0, 0, .62), edge=.02)
     for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1)):
@@ -82,13 +82,17 @@ def signal_sensor():
     for s, turn in ((-1, X90), (1, X90.inverted())):
         here = (0, s * .14, z)
         lathe("iron_forged", [(.235, 0), (.30, 0), (.29, .045), (.245, .045), (.235, 0)], here, turn, sides=32)
-        lathe("enamel_white", [(.24, 0), (.21, .035), (.13, .065), (0, .08)], here, turn, sides=28)
-        lathe("enamel_blue", [(.125, .066), (.085, .087), (0, .098)], here, turn, sides=24)
-        lathe("iron_forged", [(.055, .093), (.035, .108), (0, .112)], here, turn, sides=16)
+        # A ground lens, deep in stepped rings of iron and brass.
+        lathe("iron_forged", [(.24, 0), (.235, .012), (.19, .014), (0, .014)], here, turn, sides=32)
+        lathe("brass", [(.19, .012), (.19, .042), (.17, .05), (.15, .042), (.15, .012)], here, turn, sides=32)
+        lathe("glass_green", [(.15, .014), (.125, .034), (.08, .05), (0, .058)], here, turn, sides=28)
+        for i in range(6):          # the leaves that narrow the sight
+            a = i * pi / 3
+            rivet((.213 * math.cos(a), s * .155, z + .213 * math.sin(a)), towards((0, s, 0)), .016, "brass")
         for i in range(8):
             a = i * pi / 4 + pi / 8
             rivet((.322 * math.cos(a), s * .14, z + .322 * math.sin(a)), towards((0, s, 0)), .022, "brass")
-    # The brow over both faces, open to the eyes below it.
+    # The brow over both faces, open to the lenses below it.
     lathe("copper", [(.343, -.23), (.40, -.23), (.40, .23), (.343, .23), (.343, -.23)], (0, 0, z), X90, sides=40,
           start=pi * .14, end=pi * .86)
     # The ears: trumpets that widen outwards.
