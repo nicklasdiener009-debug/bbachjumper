@@ -112,10 +112,39 @@ jobs:
         with:
           path: world.ffmap
           key: ${{ steps.key.outputs.key }}
-  # The whole game on it, from the first stick to the ending, alone and with two players.
+  # The whole game is built once, beside the map: built on the machines that play it, it took three of their
+  # minutes, and the longest test then ran into their time limit.
+  build:
+    name: whole game build
+    needs: plan
+    if: needs.plan.outputs.game == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install   # reads rust-toolchain.toml
+      - run: |
+          cargo test --release -p ff-server --test whole_game --no-run --message-format=json > built.json
+          cp "$(jq -r 'select(.target.name == "whole_game" and .executable != null) | .executable' built.json)" whole_game.bin
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: whole_game.bin
+          key: whole-game-${{ github.sha }}
+  # The whole game on the real map, from the first stick to the ending, alone and with two players.
+  # The longest test has a machine to itself: beside the others it took the job to its time limit.
   game:
-    name: whole game
-    needs: map
+    name: whole game (${{ matrix.part }})
+    needs: [map, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: two players
+            tests: two_players_get_from_the_first_ore_past_the_first_mine --exact
+          - part: the rest
+            tests: --skip two_players_get_from_the_first_ore_past_the_first_mine
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -127,8 +156,12 @@ jobs:
           path: world.ffmap
           key: ${{ needs.map.outputs.key }}
           fail-on-cache-miss: true
-      - run: rustup toolchain install   # reads rust-toolchain.toml
-      - run: FF_MAP=world.ffmap cargo test --release -p ff-server --test whole_game -- --include-ignored
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: whole_game.bin
+          key: whole-game-${{ github.sha }}
+          fail-on-cache-miss: true
+      - run: FF_MAP=world.ffmap ./whole_game.bin --include-ignored ${{ matrix.tests }}
   # The one that main asks for: green only when every step ran and was green on all machines.
   fast:
     name: fast checks
