@@ -3,7 +3,7 @@
 //! What the team has is there, what it can get now has a ring of light, everything else is only its lines.
 
 use super::guild::{comes, light, missing};
-use super::stage::{gate, way, DELIVERY};
+use super::stage::{gate, gates, way, DELIVERY};
 use crate::fine;
 use crate::kit::*;
 use crate::look::*;
@@ -126,7 +126,9 @@ impl Road {
         };
         // What still lies before the chosen one, or before the goal.
         let to = if passed(of.chosen) { of.aim } else { of.chosen };
-        let on_the_way: BTreeSet<&str> = way(of.about, to).into_iter().chain([to]).collect();
+        let between: Vec<String> = gates(of.about, to).map(|c| gate(text_of(&c["id"]))).collect();
+        let steps_to = way(of.about, to).into_iter().chain([to]);
+        let on_the_way: BTreeSet<&str> = steps_to.chain(between.iter().map(String::as_str)).collect();
 
         let half = |id: &str| if id.starts_with(DELIVERY) { GATE * STEP.x * 0.42 } else { PICTURE / 2.0 + 7.0 };
         let window = seen.expand2(vec2(STEP.x * 1.5, 0.0));

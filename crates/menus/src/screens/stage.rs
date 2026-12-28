@@ -20,19 +20,26 @@ pub fn gate(stage: &str) -> String {
     format!("{DELIVERY}{stage}")
 }
 
-/// What the team has not reached yet of all that a step or a great delivery needs, in the order of the road.
+/// The great deliveries between the team and this step or great delivery, itself among them.
+pub fn gates<'a>(about: &'a Value, to: &str) -> impl Iterator<Item = &'a Value> {
+    let chapters = list(&about["chapters"]);
+    let of = |stage: &str| chapters.iter().position(|c| c["id"] == stage);
+    let step = || list(&about["steps"]).iter().find(|s| s["id"] == to);
+    let before = match to.strip_prefix(DELIVERY) {
+        Some(stage) => of(stage).map(|n| n + 1),
+        None => step().and_then(|s| of(text_of(&s["stage"]))),
+    };
+    chapters.iter().take(before.unwrap_or(0)).filter(|c| c["state"] != "done")
+}
+
+/// What the team has not reached yet of all that a step or a great delivery needs, in the order of the road. The goods
+/// of a great delivery have to be learned too.
 pub fn way<'a>(about: &'a Value, to: &str) -> Vec<&'a str> {
     let steps = list(&about["steps"]);
     let of = |id: &str| steps.iter().find(|s| s["id"] == id);
     let mut left: BTreeSet<&str> = BTreeSet::new();
     let mut open: Vec<&str> = of(to).into_iter().flat_map(|s| list(&s["needs"])).map(text_of).collect();
-    if let Some(stage) = to.strip_prefix(DELIVERY) {
-        // The goods of a delivery are made with what its stage teaches.
-        let goods =
-            list(&about["chapters"]).iter().find(|c| c["id"] == stage).map_or(&[][..], |c| list(&c["delivery"]));
-        let opens = |s: &&Value| goods.iter().any(|g| list(&s["gives"]["recipe"]).contains(&g["item"]));
-        open = steps.iter().filter(opens).map(|s| text_of(&s["id"])).collect();
-    }
+    open.extend(gates(about, to).flat_map(|c| list(&c["teach"])).map(text_of));
     while let Some(id) = open.pop() {
         if let Some(step) = of(id).filter(|s| s["state"] != "done") {
             if left.insert(text_of(&step["id"])) {
@@ -365,9 +372,12 @@ impl Stage {
         y = m::words(&p, pos2(middle.x, y), Align::Center, &name, m::SENTENCE, m::DIM, Weight::Medium, false).bottom();
 
         let own = if state == "open" { list(&about["delivery"]) } else { &[] };
+        // All of it is there when a newer version asks for less than was brought: then a word is enough.
+        let all = own.iter().all(|d| num(&d["done"]) >= num(&d["need"]));
         let gives: Vec<Value> = own
             .iter()
-            .filter(|d| num(&d["carried"]) >= 1.0 && num(&d["done"]) < num(&d["need"]))
+            .filter(|d| all || num(&d["carried"]) >= 1.0 && num(&d["done"]) < num(&d["need"]))
+            .take(if all { 1 } else { own.len() })
             .map(|d| json!({"do": "deliver", "item": d["item"]}))
             .collect();
         let mut next = None;
@@ -446,7 +456,8 @@ fn price(ui: &mut Ui, kit: &Kit, item: &str, need: f64, have: [f64; 3], more: Op
     }
     let words = [kit.words.number(carried, 0), kit.words.number(carried + stored, 0)];
     let words = kit.words.with("stage.stock", &[("carried", &words[0]), ("n", &words[1])]);
-    kit.tip(r, &format!("{name}\n{words}\n{}", kit.words.text("item", item, "description")).trim_end().to_owned());
+    let told = format!("{name}\n{words}\n{}", kit.words.text("item", item, "description"));
+    kit.tip(r, told.trim_end());
 }
 
 /// The contest of the season, beside the heading of the delivery, while one runs.

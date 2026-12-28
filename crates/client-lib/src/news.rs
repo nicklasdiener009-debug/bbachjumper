@@ -241,7 +241,8 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
                 return None;
             }
             let what = if at.is_some() { "aim" } else { "no_aim" };
-            json!({"what": what, "player": player.0, "aim": at.and_then(|at| crate::real::aim_name(content, at))})
+            let name = client.mates().iter().find(|m| m.player == *player).map_or("", |m| &m.name);
+            json!({"what": what, "player": player.0, "name": name, "aim": at.and_then(|at| crate::real::aim_name(content, at))})
         }
         Event::Dam { dam, owner, sign } => {
             let what = match sign {

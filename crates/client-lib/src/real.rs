@@ -1401,6 +1401,8 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     let brought =
         |d: &ff_client_core::Delivery| Some((content.item(d.item)?.id.clone(), d.all.saturating_sub(d.missing)));
     game.delivered = team.delivery.iter().filter_map(brought).collect();
+    let pct = content.balance.get(&format!("team_delivery_pct_{}", team.members));
+    game.asked_pct = pct.map(|n| (*n).clamp(1, 100) as u32);
     game.asked = team.delivery.iter().filter_map(|d| Some((content.item(d.item)?.id.clone(), d.all))).collect();
     let left = |goods: &Vec<(ItemId, u32)>| {
         goods.iter().filter_map(|(i, n)| Some((content.item(*i)?.id.clone(), *n))).collect::<BTreeMap<_, _>>()
@@ -1523,7 +1525,7 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
             asked.filter_map(|e| standing(client, e)).collect()
         }
         // Everything the team has stored within sight.
-        "stage" | "lesson" => {
+        "stage" | "lesson" | "goal" if question["ask"] != "goal" || !game.aim.is_empty() => {
             let (told, at) = stores(client, asked);
             game.stores_at = at;
             told
@@ -2372,9 +2374,10 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
         // All that is carried and still missing.
         "deliver" => {
             let item = item()?;
-            let missing = client.progress().delivery.iter().find(|d| d.item == item).ok_or("invalid")?.missing;
-            let amount = missing.min(carries(item));
-            if amount == 0 {
+            let goods = &client.progress().delivery;
+            let amount = goods.iter().find(|d| d.item == item).ok_or("invalid")?.missing.min(carries(item));
+            // When it asks for less than was brought, the server only waits for a word.
+            if amount == 0 && goods.iter().any(|d| d.missing > 0) {
                 return Err("not_enough_items");
             }
             PlayerCommand::GiveForStage { item, amount }
@@ -2402,7 +2405,11 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
                 let amount = amount.min(carries(item));
                 (amount > 0).then_some(PlayerCommand::GiveForUnlock { unlock: id, item, amount })
             };
-            let all: Vec<_> = missing.iter().filter_map(part).collect();
+            let mut all: Vec<_> = missing.iter().filter_map(part).collect();
+            if let (true, Some((item, _))) = (missing.is_empty(), unlock.cost.first()) {
+                // It has become cheaper than what was brought: the server only waits for a word.
+                all.push(PlayerCommand::GiveForUnlock { unlock: id, item: *item, amount: 0 });
+            }
             return if all.is_empty() { Err("not_enough_items") } else { Ok(all) };
         }
         _ => return Err("not_possible_here"),

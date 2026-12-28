@@ -228,6 +228,13 @@ fn what_lies_in_all_stores_is_counted_together() {
     let told = g.ask(json!({"ask": "stage"}));
     let one = told["delivery"].as_array().unwrap().iter().find(|d| d["item"] == name.as_str()).unwrap();
     assert_eq!(one["stock"].as_f64().unwrap() - one["carried"].as_f64().unwrap(), 7.0, "{one}");
+    // The goal in the display counts the same goods.
+    assert!(g.ask(json!({"ask": "goal"})).is_null());
+    let at = format!("delivery:{}", told["stage"].as_str().unwrap());
+    assert_eq!(g.send(json!({"do": "aim", "at": at})), json!({"ok": true}));
+    let goal = g.ask(json!({"ask": "goal"}));
+    let same = goal["goods"].as_array().unwrap().iter().find(|d| d["item"] == name.as_str()).unwrap();
+    assert_eq!(same["have"].as_f64().unwrap(), one["done"].as_f64().unwrap() + one["stock"].as_f64().unwrap());
 }
 
 /// The hint of the lesson follows what the player does in the running game.

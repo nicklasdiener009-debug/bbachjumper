@@ -39,13 +39,16 @@ struct Thing {
     made: Option<(Cut, [TextureHandle; 2])>,
 }
 
+/// The lines of a thing, how they are laid into its cell, and where the middle of the picture is.
+type Lines = (ColorImage, f32, [f32; 2]);
+
 /// The edges of one thing alone, small, for pages with many things that aren't there yet.
 struct Outline {
     key: &'static str,
     /// So many times smaller than the large picture.
     finer: usize,
     /// None once it is here, or if there is none.
-    coming: Option<Receiver<Option<(ColorImage, f32, [f32; 2])>>>,
+    coming: Option<Receiver<Option<Lines>>>,
     /// The picture, how it is laid into its cell, and how wide it is in the points of that.
     made: Option<(TextureHandle, f32, [f32; 2])>,
 }
@@ -232,7 +235,7 @@ impl Cut {
 }
 
 /// The lines alone, made smaller without getting faint.
-fn edges(key: &str, picture: &ColorImage, parts: &ColorImage, finer: usize) -> Option<(ColorImage, f32, [f32; 2])> {
+fn edges(key: &str, picture: &ColorImage, parts: &ColorImage, finer: usize) -> Option<Lines> {
     let (scale, middle) = framing(key, picture)?;
     let [w, h] = parts.resolution();
     let small = [w / finer, h / finer];

@@ -463,8 +463,8 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
             0 => match rng.below(6) {
                 5 => {
                     let (unlock, stage) = (UnlockId(any(rng, c.unlocks.len())), StageId(any(rng, c.stages.len())));
-                    let at = if small > 1 { Aim::Unlock { unlock } } else { Aim::Delivery { stage } };
-                    C::Aim { at: yes.then_some(at) }
+                    let at = if rng.below(2) == 0 { Aim::Unlock { unlock } } else { Aim::Delivery { stage } };
+                    C::Aim { at: (rng.below(4) > 0).then_some(at) }
                 }
                 0 => {
                     let lines =

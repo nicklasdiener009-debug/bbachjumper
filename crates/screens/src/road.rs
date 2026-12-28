@@ -40,11 +40,12 @@ impl Screens {
     fn asked(&self, stage: &str) -> Vec<(String, u32, u32)> {
         let now = stage == self.game.stage;
         let past = self.game.finished || self.all.stage_order(stage) < self.all.stage_order(&self.game.stage);
+        let pct = self.game.asked_pct.unwrap_or(100);
         let all = self.all.stages.get(stage).into_iter().flat_map(|s| &s.delivery);
         all.map(|d| {
-            let full = d.amount as u32;
-            // Small teams are asked for less; the server says so for the stage of now.
-            let need = if now { self.game.asked.get(&d.item).copied().unwrap_or(full) } else { full };
+            // Small teams are asked for less; the server says how much for the stage of now.
+            let share = (d.amount as u32 * pct).div_ceil(100);
+            let need = if now { self.game.asked.get(&d.item).copied().unwrap_or(share) } else { share };
             let done = if past {
                 need
             } else if now {
@@ -87,7 +88,8 @@ impl Screens {
                 let plans = all.unlocks.values().filter(|u| u.how == "found" && u.stage == id);
                 let (have, of) =
                     plans.fold((0, 0), |(have, of), u| (have + u32::from(game.unlocked.contains(&u.id)), of + 1));
-                json!({"id": id, "state": state, "delivery": goods, "plans": have, "plans_of": of})
+                json!({"id": id, "state": state, "delivery": goods, "teach": self.teach(id), "plans": have,
+                    "plans_of": of})
             })
             .collect();
         let steps: Vec<Value> = (self.steps().into_iter())
@@ -140,7 +142,14 @@ impl Screens {
         u.like.as_ref().or_else(first).map(one).unwrap_or_default()
     }
 
-    /// The steps that are still missing before this one, in the order of the road.
+    /// The steps that teach how the goods of a great delivery are made.
+    fn teach(&self, stage: &str) -> Vec<&str> {
+        let goods = self.all.stages.get(stage).map_or(&[][..], |s| &s.delivery);
+        let gives = |u: &&Unlock| goods.iter().any(|d| u.gives.recipes.contains(&d.item));
+        self.steps().into_iter().filter(gives).map(|u| u.id.as_str()).collect()
+    }
+
+    /// The steps that are still missing before this one.
     fn before<'a>(&'a self, u: &'a Unlock, found: &mut BTreeSet<&'a str>) {
         for need in u.needs.iter().filter(|n| !self.game.unlocked.contains(*n)) {
             if let Some(u) = self.all.unlocks.get(need) {
@@ -151,8 +160,8 @@ impl Screens {
         }
     }
 
-    /// The goal of the team, with the next thing to do for it: a step that can be paid for now, or the great delivery
-    /// where no other step leads on. Null without a goal.
+    /// The goal of the team, with the next thing to do for it: a step that is open now, or the great delivery where no
+    /// other step leads on. The great deliveries on the way need steps of their own. Null without a goal.
     pub(crate) fn goal(&self) -> Value {
         let game = &self.game;
         let stage = |id: &str| self.all.stage_order(id);
@@ -163,12 +172,16 @@ impl Screens {
                 None => return Value::Null,
             },
         };
+        // Those of the stages from now on, up to the goal.
+        let last = stage(to) + u32::from(aimed.is_none());
+        let deliveries = (self.chapters().into_iter()).filter(|s| (stage(&game.stage)..last).contains(&stage(s)));
+        let deliveries: Vec<&str> = deliveries.collect();
+        let teach = deliveries.iter().flat_map(|s| self.teach(s)).filter_map(|id| self.all.unlocks.get(id));
         let mut way = BTreeSet::new();
-        if let Some(u) = aimed.filter(|u| !game.unlocked.contains(&u.id)) {
+        for u in aimed.into_iter().chain(teach).filter(|u| !game.unlocked.contains(&u.id)) {
             way.insert(u.id.as_str());
             self.before(u, &mut way);
         }
-        let deliveries = stage(to).saturating_sub(stage(&game.stage)) + u32::from(aimed.is_none());
         let next = self.steps().into_iter().find(|u| way.contains(u.id.as_str()) && self.state(u) == "open");
         let n = |c: &Value, key: &str| c[key].as_u64().unwrap_or(0);
         let goods: Vec<Value> = match next {
@@ -180,7 +193,7 @@ impl Screens {
                 .collect(),
         };
         json!({"unlock": aimed.map_or("", |u| &u.id), "stage": to, "next": next.map_or("", |u| &u.id),
-            "now": game.stage, "goods": goods, "left": way.len() as u32 + deliveries})
+            "now": game.stage, "goods": goods, "left": way.len() + deliveries.len()})
     }
 }
 
@@ -190,7 +203,7 @@ mod tests {
     use serde_json::{json, Value};
 
     fn screens(game: Value) -> Screens {
-        let content = concat!(env!("CARGO_MANIFEST_DIR"), "/../../content/data");
+        let content = concat!(env!("CARGO_MANIFEST_DIR"), "/../../content");
         let game = serde_json::from_value(game).unwrap();
         Screens::new(Catalogue::load(std::path::Path::new(content), "en").unwrap(), game)
     }
@@ -225,6 +238,27 @@ mod tests {
             "delivered": {"foundation_course": 30}}));
         let all = s.stage();
         assert_eq!((&all["delivery"][0]["need"], &all["delivery"][0]["done"]), (&json!(120), &json!(30)));
+        let later = |s: &Screens| s.stage()["chapters"][1]["delivery"][0]["need"].as_u64().unwrap();
+        let full = later(&s);
+        let s = screens(json!({"stage": "settlement", "asked_pct": 30}));
+        assert_eq!(later(&s), (full * 30).div_ceil(100), "those of the later stages too");
+    }
+
+    #[test]
+    fn a_great_delivery_leads_over_what_its_goods_take() {
+        let s = screens(json!({"stage": "settlement", "unlocked": ["first_camp"], "aim": "delivery:settlement"}));
+        let goal = s.goal();
+        assert_eq!((&goal["unlock"], &goal["next"]), (&json!(""), &json!("first_tools")));
+        assert!(goal["left"].as_u64().unwrap() > 5, "{goal}");
+        // What a delivery on the way needs is on the way too, also when no later step needs it.
+        let mut s = screens(json!({"stage": "windows", "aim": "damask_steel"}));
+        let all = s.all.unlocks.values().filter(|u| u.stage != "heavens" && u.id != "windows_and_libraries");
+        s.game.unlocked = all.map(|u| u.id.clone()).collect();
+        assert_eq!(s.goal()["next"], "windows_and_libraries");
+        // Every great delivery can be learned for.
+        for stage in s.chapters() {
+            assert!(!s.teach(stage).is_empty(), "{stage}");
+        }
     }
 
     #[test]
@@ -239,6 +273,8 @@ mod tests {
         s.game.unlocked.extend(here);
         let goal = s.goal();
         assert_eq!((&goal["next"], &goal["goods"][0]["item"]), (&json!(""), &json!("foundation_course")));
+        let walls: Vec<String> = s.all.unlocks.values().filter(|u| u.stage == "walls").map(|u| u.id.clone()).collect();
+        s.game.unlocked.extend(walls);
         s.game.aim = "delivery:walls".into();
         assert_eq!((&s.goal()["unlock"], &s.goal()["left"]), (&json!(""), &json!(2)));
         s.game.aim.clear();
