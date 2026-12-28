@@ -17,6 +17,8 @@ const AWARDS: &str = "awards";
 pub struct Notebook {
     pages: Value,
     factory: Value,
+    /// The next step of the factory page that is being put together again, one a picture.
+    step: Option<u64>,
     chosen: String,
     awards: Value,
     seen: bool,
@@ -34,8 +36,24 @@ impl Notebook {
             let now = text_of(&lesson["unlock"]);
             self.chosen = if now.is_empty() { newest } else { now }.to_owned();
         }
-        if self.chosen == FACTORY {
+        if self.chosen != FACTORY {
+            self.step = None;
+        } else if self.factory.is_null() {
             self.factory = door.ask(&json!({"ask": "factory"}));
+        } else if self.step.is_none() {
+            self.step = Some(0);
+        }
+    }
+
+    /// Asked every picture: one step of the page that is being put together. In one piece it was
+    /// felt in a large factory.
+    pub fn stride(&mut self, door: &dyn Door) {
+        let Some(step) = self.step else { return };
+        let answer = door.ask(&json!({"ask": "factory", "step": step}));
+        if answer["more"] == true {
+            self.step = Some(step + 1);
+        } else {
+            (self.factory, self.step) = (answer, None);
         }
     }
 

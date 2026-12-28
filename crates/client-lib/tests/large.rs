@@ -152,6 +152,24 @@ fn a_picture_of_a_large_factory() {
                 record.take(|| known.door(&mut client).ask(&part));
             }
             assert!(record.say() < 4.0);
+            // The open page asks again and again, in steps of one a picture.
+            let mut steps = Times("factory, a step of the page", vec![]);
+            let mut pages = vec![];
+            for step in (0..20).flat_map(|_| 0..10) {
+                client.update(FRAME);
+                let part = json!({"ask": ask, "step": step});
+                let answer = steps.take(|| known.door(&mut client).ask(&part));
+                if answer["more"] != true {
+                    pages.push(answer);
+                }
+            }
+            assert_eq!(pages.len(), 20);
+            let whole = known.door(&mut client).ask(&json!({"ask": ask}));
+            for told in ["machines", "working", "items", "troubles", "roots", "noise"] {
+                assert_eq!(pages[19][told], whole[told], "{told}");
+            }
+            steps.say();
+            assert!(steps.1[steps.1.len() - 1] < 16.0);
         }
         // Far above what they are, because computers differ: 1 ms each, and 6 for "factory".
         assert!(middle < if ask == "factory" { 24.0 } else { 4.0 }, "{ask} takes {middle:.1} ms");

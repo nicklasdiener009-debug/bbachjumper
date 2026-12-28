@@ -110,3 +110,5 @@ with their files or the functions that make meshes, pictures with theirs, and ma
 the old asset, so that the meshes go on using them. A file of marks from before is taken over: its meshes and pictures stay.
 
 **2026-12-27, small moving things stay out of the distance field.** Lumen follows its light through one rough shape of the whole land (the global distance field). On the RTX 4060 Ti 0.45 ms of each picture in the wood went to working out again the part of it that may move. Tools, lids, finds, falling trees and rocks, dust, flames, rain and pools are no longer in it (`bAffectDistanceFieldLighting`), as machines and goods never were. What is on the screen still gives and takes bounced light. Not measured since; the next round on the PC will say.
+
+**2026-12-28, the open factory page is put together over several pictures.** At 8,400 things it took 5 to 7 ms in one picture, four times a second. It is now asked in steps (the machines in eight parts, then the page, then where the trouble begins): at most 1.7 ms in a picture on a cloud machine (`large.rs`).
