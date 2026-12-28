@@ -1398,6 +1398,8 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     game.trades = trades.map(|t| t.id().to_owned()).collect();
     let known = folk.into_iter().flat_map(|f| &f.skills).filter_map(|n| content.skill(*n));
     game.skills = known.map(|s| s.id.clone()).collect();
+    let grown = folk.into_iter().flat_map(|f| &f.grown);
+    game.grown = grown.filter_map(|(n, far)| Some((content.skill(*n)?.id.clone(), *far))).collect();
     let rests = client.rests().iter();
     game.rests = rests.filter_map(|(n, us)| Some((content.skill(*n)?.id.clone(), us.div_ceil(1_000_000)))).collect();
     game.ranks = folk.map(|f| f.ranks.clone()).unwrap_or_default();

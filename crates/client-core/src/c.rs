@@ -1534,6 +1534,8 @@ impl FfClient {
                 }
                 // The map draws it, and the news tell it.
                 Event::Listened { .. } => return,
+                // The news tells it, and `Client::progress` how far each has grown.
+                Event::SkillGrew { .. } => return,
                 Event::VeinFound { player, ore, lode, .. } => {
                     (new.what, new.player, new.item) = (140, player.0, ore.0.into());
                     new.amount = lode.into();

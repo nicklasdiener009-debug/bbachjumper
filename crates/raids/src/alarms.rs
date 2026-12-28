@@ -217,6 +217,20 @@ impl Raids {
         self.raids.values().all(|r| r.works(now, tool))
     }
 
+    /// The traps and alarms that raiders have put out of order until now.
+    pub fn out_of_order(&self, now: u64) -> impl Iterator<Item = EntityId> + '_ {
+        self.raids
+            .values()
+            .flat_map(move |r| r.beaten.iter().filter(move |(_, until)| now < **until).map(|(id, _)| *id))
+    }
+
+    /// Its own people have set this trap or alarm again.
+    pub fn work_again(&mut self, tool: EntityId) {
+        for raid in self.raids.values_mut() {
+            raid.beaten.remove(&tool);
+        }
+    }
+
     /// A portcullis is down for a while after a key part was pulled out at its site, for
     /// everybody, also when the part has left. It rises early when the part is back in its
     /// machine or the gate is wedged.

@@ -99,12 +99,13 @@ impl World {
         let (item, amount) = goods[rng.below(goods.len() as u64) as usize];
         let amount = amount.saturating_mul(u32::from(tier) + 1) / 2;
         let more = self.able(player, ff_content::Ability::Thorough);
-        let amount = if more { amount * self.number("skill_chest_pct", 100) as u32 / 100 } else { amount };
+        let amount = if more { amount * self.number_of(player, "skill_chest_pct", 100) as u32 / 100 } else { amount };
         let Some(bag) = self.players.bag_mut(player) else { return Err(Refusal::NotInGame {}) };
         bag.add(&content, &[Stack { item, amount }]).map_err(|_| Refusal::NoRoom {})?;
         self.emptied.insert((at.x, at.y, at.z), self.step + refill);
         self.count(|b| &mut b.gathered, &[(item, amount)]);
         self.practise(player, crate::skills::EXPLORING, "skill_for_chest");
+        self.read_old_map(player, at);
         self.tell(player, Event::GotItems { item, amount });
         Ok(())
     }

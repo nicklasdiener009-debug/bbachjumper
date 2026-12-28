@@ -27,6 +27,9 @@ wire_struct! {
     }
 }
 
+/// No skill makes a balance number larger than this, in percent.
+const MOST_TUNED: u64 = 1000;
+
 impl World {
     pub(super) fn wind_act(&mut self, who: Who, act: &WindAct) -> Result<(), Refusal> {
         match act {
@@ -51,14 +54,14 @@ impl World {
     /// How many turns this player can put on such a spring: more than full for whoever winds past the stop.
     fn most_turns(&self, id: PlayerId, spring: Spring) -> u16 {
         if self.able(id, Ability::Overwind) {
-            self.overwound(spring)
+            self.overwound(spring, self.number_of(id, "overwind_pct", 40))
         } else {
             spring.turns
         }
     }
 
-    fn overwound(&self, spring: Spring) -> u16 {
-        let more = u64::from(spring.turns) * self.number("overwind_pct", 40) / 100;
+    fn overwound(&self, spring: Spring, pct: u64) -> u16 {
+        let more = u64::from(spring.turns) * pct / 100;
         spring.turns + (more.min(30) as u16).max(1)
     }
 
@@ -66,7 +69,8 @@ impl World {
     /// world that a piece comes to does not know what its owner has learned.
     pub(crate) fn fullest_spring(&self, piece: &Piece) -> u16 {
         let by_gear = self.number("gear_spring_most", 20).min(500) as u16;
-        self.spring_of(piece).map_or(0, |s| self.overwound(s).max(by_gear))
+        let most = self.number("overwind_pct", 40) * MOST_TUNED / 100;
+        self.spring_of(piece).map_or(0, |s| self.overwound(s, most).max(by_gear))
     }
 
     /// Nobody winds while they strike, run or lie on the ground.
@@ -146,7 +150,7 @@ impl World {
         }
         if turns >= spring.turns {
             let purpose = format!("spring {} {} {}", id.0, winding.piece, self.step);
-            if Rng::new(self.seed, &purpose).below(100) < self.number("overwind_snap_pct", 15) {
+            if Rng::new(self.seed, &purpose).below(100) < self.number_of(id, "overwind_snap_pct", 15) {
                 return self.snaps(id, n);
             }
         }
@@ -175,7 +179,7 @@ impl World {
 
     /// Whoever has Quick Ratchet winds what they wear a little with every parry.
     pub(super) fn parry_winds(&mut self, id: PlayerId) {
-        let more = self.number("quick_wind_turns", 1).min(30) as u16;
+        let more = self.number_of(id, "quick_wind_turns", 1).min(30) as u16;
         for (_, n) in self.worn_places(id) {
             let piece = self.pieces(id)[n];
             let Some(spring) = self.spring_of(&piece) else { continue };

@@ -16,7 +16,7 @@ const BUILDING: usize = 2;
 /// One thing done is a rank, and every skill is open from the first stage.
 fn quick() -> Content {
     let mut c = easy_content(true);
-    for n in 1..=5 {
+    for n in 1..=8 {
         c.balance.insert(format!("skill_rank_{n}"), n);
     }
     c.skills.iter_mut().for_each(|s| s.stage = 1);
@@ -71,7 +71,7 @@ fn work_by_hand_gives_a_rank_and_a_skill_that_is_kept_and_given_back() {
     assert_eq!(told, [ranked]);
     assert_eq!(g.attempt(learn(&g, "pocket_bench")), Err(Refusal::NotPossibleHere {}), "the one before it is missing");
     assert_eq!(g.attempt(learn(&g, "answering_blade")), Err(Refusal::NotPossibleHere {}), "another branch");
-    assert_eq!(g.attempt(PlayerCommand::SetSkill { skill: 99, on: true }), Err(Refusal::NoSuchThing {}));
+    assert_eq!(g.attempt(PlayerCommand::SetSkill { skill: 250, on: true }), Err(Refusal::NoSuchThing {}));
     g.act(learn(&g, "long_arm"));
     assert_eq!(g.attempt(learn(&g, "long_arm")), Err(Refusal::Invalid {}));
     assert_eq!(g.attempt(learn(&g, "pocket_bench")), Err(Refusal::NotPossibleHere {}), "one rank, one skill");
@@ -172,13 +172,13 @@ fn a_trip_teaches_by_its_length_and_one_that_is_turned_away_nothing() {
     assert_eq!(trip(&mut g, 3 * MINUTE), [8, 0, 0, 0, 16, 0]);
 }
 
-/// Together the percentages are worth about one trade, so that whoever has none is not left behind. Most skills give
-/// something new to do instead.
+/// Nobody stands far above the others: whatever may be worn at the same time gives together no more than so much, at
+/// the highest grade. Most skills give something new to do instead.
 #[test]
-fn all_skills_of_one_kind_together_stay_small() {
+fn the_skills_that_go_together_stay_within_bounds() {
     let c = real_content();
     let new = c.skills.iter().filter(|s| s.ability.is_some() || !s.by_hand.is_empty()).count();
-    assert!(new * 3 >= c.skills.len() * 2, "{new} of {}", c.skills.len());
+    assert!(new * 5 >= c.skills.len() * 3, "{new} of {}", c.skills.len());
     for (name, ability) in ff_content::Ability::ALL {
         let skills = c.skills.iter().filter(|s| s.ability == Some(ability)).count();
         let gifts = c.guilds.iter().flat_map(|g| g.works.iter().map(|w| &w.gift).chain([&g.gift]));
@@ -188,7 +188,7 @@ fn all_skills_of_one_kind_together_stay_small() {
             "{name}: {skills} skills and {guilds} guilds or works give it"
         );
     }
-    for recipe in c.skills.iter().flat_map(|s| &s.by_hand).map(|r| c.recipe(*r).unwrap()) {
+    for recipe in c.skills.iter().flat_map(|s| &s.by_hand).map(|(r, _)| c.recipe(*r).unwrap()) {
         let mut all = recipe.inputs.iter().chain(&recipe.outputs);
         assert!(
             !recipe.by_hand && all.all(|(i, _)| c.item(*i).unwrap().form == ff_content::Form::Solid),
@@ -196,9 +196,23 @@ fn all_skills_of_one_kind_together_stay_small() {
             recipe.id
         );
     }
-    let all = c.skills.iter().fold(ff_content::Knack::default(), |all, s| all.and(&s.knack));
-    assert!(all.walk_pct <= 115 && all.ride_pct <= 120 && all.breath_pct <= 115 && all.wall_pct <= 140, "{all:?}");
-    assert!(all.bag_pct <= 130 && all.hand_pct <= 145 && all.knock_pct >= 75 && all.heal_pct <= 160, "{all:?}");
+    // Each of the two of a choice gives more of one thing than it costs its branch to do without the other one.
+    let both = |s: &ff_content::Skill| s.not_with.is_some_and(|o| c.skill(o).unwrap().not_with == Some(s.number));
+    let choices: Vec<_> = c.skills.iter().filter(|s| s.not_with.is_some()).collect();
+    assert!(choices.len() == 2 * ff_content::BRANCHES.len() && choices.iter().all(|s| both(s) && s.ring == 5));
+    let common = |s: &&ff_content::Skill| s.not_with.is_none();
+    let all = c.skills.iter().filter(common).fold(ff_content::Knack::default(), |all, s| all.and(&s.knacks[3]));
+    let bounds = [
+        ("walk", all.walk_pct, 110),
+        ("ride", all.ride_pct, 160),
+        ("breath", all.breath_pct, 125),
+        ("bag", all.bag_pct, 150),
+        ("hand", all.hand_pct, 170),
+        ("wall", all.wall_pct, 150),
+        ("heal", all.heal_pct, 180),
+    ];
+    let over: Vec<_> = bounds.iter().filter(|(_, pct, most)| pct > most).collect();
+    assert!(over.is_empty() && all.knock_pct >= 55, "{over:?} {}", all.knock_pct);
 }
 
 /// Two of a team at home, the first with these skills.

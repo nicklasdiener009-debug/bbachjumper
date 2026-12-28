@@ -19,6 +19,7 @@ mod line;
 pub mod map;
 mod plan;
 mod simplex;
+mod skills;
 pub mod standin;
 pub mod start;
 

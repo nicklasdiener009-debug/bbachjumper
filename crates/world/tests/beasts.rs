@@ -7,13 +7,19 @@ use common::*;
 use ff_api::*;
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_combat::{maths, Field, BOW, BRACE, POWER};
+use ff_content::Content;
 
 const WOLF: u8 = 3;
 const BOAR: u8 = 1;
 
 /// Ada and Bo of one team, in a night that has always been there, with no strays and no wait.
 fn night(more: &[(&str, i64)]) -> (Game, PlayerId) {
+    night_with(more, |_| {})
+}
+
+fn night_with(more: &[(&str, i64)], change: impl Fn(&mut Content)) -> (Game, PlayerId) {
     let mut c = easy_content(true);
+    change(&mut c);
     let ours = [("stray_dark_permille", 0), ("stray_first_played_minutes", 0), ("stray_most_per_player", 0)];
     for (id, value) in ours.iter().chain([("wolf_every_seconds", 1), ("boar_charge_mm", 0)].iter()).chain(more) {
         assert!(c.balance.insert((*id).into(), *value).is_some(), "{id} is not in the balance files");
@@ -78,6 +84,18 @@ fn wolves_come_at_night_both_see_them_and_they_strike_down() {
     until(&mut g, 60, "never up again", |g| !g.w.fights().has_fallen(down));
     assert_eq!(g.w.players().get(me).unwrap().bag, bag, "nothing is lost at home");
     g.assert_balanced();
+}
+
+#[test]
+fn wolves_leave_a_friend_of_beasts_alone_and_go_for_their_mate() {
+    let (mut g, bo) = night_with(&[], skilled);
+    learns(&mut g.w, g.me, &["friend_of_beasts", "night_ear"]);
+    until(&mut g, 60, "nobody hears a wolf", |g| {
+        g.w.senses(g.me).is_some_and(|(what, at)| what == "a wolf" && flat(at, g.pos()) < 90_000.0)
+    });
+    until(&mut g, 200, "they never bite", |g| g.w.fights().hurt(bo).is_some() || g.w.fights().has_fallen(bo));
+    g.run(60 * STEPS_PER_SECOND as u32);
+    assert!(g.w.fights().hurt(g.me).is_none() && !g.w.fights().has_fallen(g.me));
 }
 
 #[test]

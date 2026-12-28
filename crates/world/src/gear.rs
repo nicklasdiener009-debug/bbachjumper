@@ -201,7 +201,9 @@ impl World {
         bag.take(&cost)?;
         self.count(|b| &mut b.used, &cost);
         let mut new = piece;
-        new.works.past.mends = mends.saturating_add(1);
+        if !self.able(who.id, ff_content::Ability::NoScar) {
+            new.works.past.mends = mends.saturating_add(1);
+        }
         new.left = whole_wear(self, &new, 0);
         if let Some(pieces) = self.fights.pieces.get_mut(&who.id) {
             pieces[n] = new;

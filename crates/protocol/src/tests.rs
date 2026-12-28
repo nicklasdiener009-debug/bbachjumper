@@ -207,6 +207,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
                         drink: None,
                         skills: vec![1, 12],
                         ranks: vec![(1, 4)],
+                        grown: vec![(12, 25)],
                     }],
                     stage: StageId(2),
                     finished: false,

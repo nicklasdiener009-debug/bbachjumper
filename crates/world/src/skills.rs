@@ -8,7 +8,7 @@ use crate::commands::Who;
 use crate::World;
 use ff_api::{BuildKind, Event, PlayerCommand, PlayerId, Refusal};
 use ff_base::{wire_struct, STEPS_PER_SECOND};
-use ff_content::{ItemId, Skill, BRANCHES};
+use ff_content::{ItemId, RecipeId, Skill, BRANCHES};
 use std::collections::BTreeMap;
 
 pub(crate) const FIGHTING: usize = 0;
@@ -19,7 +19,7 @@ pub(crate) const EXPLORING: usize = 4;
 pub(crate) const TINKERING: usize = 5;
 
 /// Nobody gets further, so that sums stay small.
-const MOST_PRACTICE: u32 = 1 << 24;
+pub(crate) const MOST_PRACTICE: u32 = 1 << 24;
 
 wire_struct! {
     #[derive(Default)]
@@ -88,6 +88,9 @@ impl World {
             (learner.minute, learner.lately) = (minute, vec![0; BRANCHES.len()]);
         }
         let points = points.min(most.saturating_sub(learner.lately[branch]));
+        if points == 0 {
+            return;
+        }
         learner.lately[branch] += points;
         let before = learner.practice[branch];
         let now = (before + points).min(MOST_PRACTICE);
@@ -96,6 +99,7 @@ impl World {
         if rank > self.content.skill_rank(before).0 {
             self.tell(player, Event::Ranked { branch: branch as u8, rank });
         }
+        self.grow_skills(player, branch, points);
     }
 
     /// What a command that has succeeded teaches.
@@ -139,6 +143,7 @@ impl World {
         let crop = self.is_crop(item);
         if crop {
             self.practise(player, FARMING, "skill_for_gathering");
+            self.forage(player);
         }
         crop
     }
@@ -173,13 +178,13 @@ impl World {
         } else {
             skills.retain(|n| *n != number);
         }
-        if !self.may_have(who.id, &skills) {
+        if self.too_many(who.id, &skills).is_some() {
             return Err(Refusal::NotPossibleHere {});
         }
         // What only these hands can make is finished or given up first.
         let can = |r| {
             content.recipe(r).is_some_and(|r| r.by_hand)
-                || skills.iter().filter_map(|n| content.skill(*n)).any(|s| s.by_hand.contains(&r))
+                || skills.iter().any(|n| content.skill(*n).is_some_and(|s| s.makes(r, self.grade(who.id, *n))))
                 || self.gifts(who.id).any(|g| g.by_hand.contains(&r))
         };
         if self.players.crafting(who.id).any(|(recipe, _)| !can(recipe)) {
@@ -191,34 +196,49 @@ impl World {
         Ok(())
     }
 
-    /// Whether the practice of this player allows these skills together: each with the one before it, no more in a
-    /// branch than its rank, and no more than a player can keep.
-    fn may_have(&self, player: PlayerId, skills: &[u8]) -> bool {
+    /// The skill that keeps this player from having these together, and `None` when they may. Each comes after others
+    /// further in, excludes one or needs a rank; a branch gives no more of its own than its rank, crossings aside; and
+    /// nobody keeps more than so many.
+    fn too_many(&self, player: PlayerId, skills: &[u8]) -> Option<u8> {
         let practice = self.learners.get(&player).map_or(&[][..], |l| &l.practice);
-        let mut left: Vec<u8> =
-            (0..BRANCHES.len()).map(|b| practice.get(b).map_or(0, |p| self.content.skill_rank(*p).0)).collect();
-        skills.len() as u64 <= self.number("skill_most", 10)
-            && skills.iter().all(|n| {
-                let Some(s) = self.content.skill(*n) else { return false };
-                let rank = &mut left[usize::from(s.branch)];
-                let room = *rank > 0;
-                *rank = rank.saturating_sub(1);
-                room && s.needs.is_none_or(|before| skills.contains(&before))
-            })
+        let rank = |b: u8| practice.get(usize::from(b)).map_or(0, |p| self.content.skill_rank(*p).0);
+        let mut left: Vec<u8> = (0..BRANCHES.len() as u8).map(rank).collect();
+        let most = self.number("skill_most", 10).min(250) as usize;
+        for n in skills {
+            let Some(s) = self.content.skill(*n) else { return Some(*n) };
+            let ranked = rank(s.branch) >= s.rank && s.with.is_none_or(|b| rank(b) >= s.rank);
+            let follows = s.needs.iter().all(|group| group.iter().any(|o| skills.contains(o)));
+            if !ranked || !follows || s.not_with.is_some_and(|o| skills.contains(&o)) {
+                return Some(*n);
+            }
+        }
+        // Last of all what is beyond the ranks, so that the outermost goes first.
+        for s in skills.iter().filter_map(|n| self.content.skill(*n)).filter(|s| s.with.is_none()) {
+            let rank = &mut left[usize::from(s.branch)];
+            let Some(less) = rank.checked_sub(1) else { return self.outermost(skills, Some(s.branch)) };
+            *rank = less;
+        }
+        if skills.len() > most {
+            return self.outermost(skills, None);
+        }
+        None
+    }
+
+    /// The one furthest out, of a branch or of all.
+    fn outermost(&self, skills: &[u8], branch: Option<u8>) -> Option<u8> {
+        let of = skills.iter().filter_map(|n| self.content.skill(*n));
+        let of = of.filter(|s| branch.is_none_or(|b| s.with.is_none() && s.branch == b));
+        of.max_by_key(|s| (s.ring, s.number)).map(|s| s.number)
     }
 
     /// After the content has changed: skills that no longer fit are given back, and can be learned anew.
     pub(crate) fn forget_old_skills(&mut self) {
         let all: Vec<PlayerId> = self.learners.keys().copied().collect();
         for player in all {
-            let learned = std::mem::take(&mut self.learners.get_mut(&player).expect("a learner").skills);
-            let mut kept: Vec<u8> = vec![];
-            // A skill comes after the one it needs, because its number is higher.
-            for number in &learned {
-                kept.push(*number);
-                if !self.may_have(player, &kept) {
-                    kept.pop();
-                }
+            let learned = self.learners.get(&player).map(|l| l.skills.clone()).unwrap_or_default();
+            let mut kept = learned.clone();
+            while let Some(gone) = self.too_many(player, &kept) {
+                kept.retain(|n| *n != gone);
             }
             if kept != learned {
                 // A bag that is too full stays larger until they next choose something.
@@ -229,6 +249,11 @@ impl World {
             }
             self.learners.get_mut(&player).expect("a learner").skills = kept;
         }
+    }
+
+    /// Whether the skills of this player make something that not everybody's hands can.
+    pub(crate) fn skills_make(&self, player: PlayerId, recipe: RecipeId) -> bool {
+        self.graded(player).any(|(n, grade)| self.content.skill(n).is_some_and(|s| s.makes(recipe, grade)))
     }
 
     /// Only what a player can have got to is read from a save.

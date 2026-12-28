@@ -1797,7 +1797,7 @@ fn a_skill_of_one_of_two_players_reaches_the_other() {
     let mut content = easy_content();
     (1..=5).for_each(|n| _ = content.balance.insert(format!("skill_rank_{n}"), 1));
     for s in content.skills.iter_mut().filter(|s| ["shared_table", "war_cry"].contains(&&*s.id)) {
-        (s.needs, s.branch, s.stage) = (None, 1, 1);
+        (s.needs, s.branch, s.stage) = (vec![], 1, 1);
     }
     let mut g = Game::on(Stage::with("menus-shared", FAST, content));
     g.stage.conjure(0, &["barley_bread", "barley_pottage"]);

@@ -17,6 +17,7 @@ use ff_animals::wild::{Seen, STAG};
 use ff_api::{Audience, Event, Ground, PlayerId, Stack, BEASTS};
 use ff_base::{cos, sin, wire_struct, Bad, Pos, Reader, Wire, STEPS_PER_SECOND};
 use ff_combat::{guarding, maths, wound, SWING};
+use ff_content::Ability;
 use std::collections::BTreeMap;
 
 pub(crate) const BOAR: u8 = 1;
@@ -165,6 +166,12 @@ impl World {
         }
     }
 
+    /// Where wolves are out now.
+    pub(crate) fn wolf_places(&self) -> impl Iterator<Item = Pos> + '_ {
+        let wolves = self.beasts.all.values().filter(|b| b.kind == WOLF);
+        wolves.map(|b| Pos::new(b.x, self.map.height(b.x, b.z), b.z))
+    }
+
     /// Wolves near this place, so that strays and wolves together stay few.
     pub(crate) fn wolves_near(&self, pos: Pos) -> usize {
         let near = |b: &&Beast| b.kind == WOLF && flat(Pos::new(b.x, 0, b.z), pos) <= LOST_MM;
@@ -182,7 +189,8 @@ impl World {
         if self.beasts.all.is_empty() && !look {
             return;
         }
-        let prey = self.stray_prey();
+        let mut prey = self.stray_prey();
+        prey.retain(|p| !self.able(p.id, Ability::BeastFriend));
         let ids: Vec<u16> = self.beasts.all.keys().copied().collect();
         for id in ids {
             self.blades_meet(id);

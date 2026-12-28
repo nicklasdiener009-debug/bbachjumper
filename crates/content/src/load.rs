@@ -544,6 +544,79 @@ fn some_knack(e: &mut Entry) -> Result<Knack, String> {
     Ok(knack)
 }
 
+/// What a skill changes at each grade: `grows` adds so many points to a percentage with every grade.
+fn grown_knacks(e: &mut Entry) -> Result<[Knack; GRADES as usize + 1], String> {
+    let first = some_knack(e)?;
+    let grows: BTreeMap<String, i32> = e.or("grows")?;
+    if grows.keys().any(|name| !Knack::NAMES.contains(&name.as_str())) {
+        return e.wrong("grows in something unknown");
+    }
+    let mut all = [first; GRADES as usize + 1];
+    for (knack, grade) in all.iter_mut().zip(0i32..) {
+        for (name, pct) in Knack::NAMES.into_iter().zip(knack.numbers_mut()) {
+            let now = i64::from(*pct) + i64::from(grows.get(name).copied().unwrap_or(0)) * i64::from(grade);
+            let least = if name == "bag_pct" { 100 } else { 50 };
+            if !(least..=300).contains(&now) {
+                return e.wrong("grows out of range");
+            }
+            *pct = now as u32;
+        }
+    }
+    Ok(all)
+}
+
+/// The id of a skill, its ring if it is given, the lists of those before it, and the one it excludes.
+type Threads = (String, Option<u8>, Vec<Vec<String>>, Option<String>);
+
+/// Ties the skills to those they need. What one needs lies further in, so that nothing hangs on itself.
+fn weave(skills: &mut [Skill], webs: Vec<Threads>) -> Result<(), String> {
+    let places: BTreeMap<String, usize> = skills.iter().enumerate().map(|(i, s)| (s.id.clone(), i)).collect();
+    for (own, (id, _, before, not_with)) in webs.iter().enumerate() {
+        for list in before {
+            let mut group = vec![];
+            for other in list {
+                let of = |o: &&usize| {
+                    let (a, b) = (&skills[**o], &skills[own]);
+                    b.is_of(a.branch) || a.with.is_some_and(|w| b.is_of(w))
+                };
+                let Some(place) = places.get(other).filter(of) else {
+                    return Err(format!("skills/{id}: needs {other}, no skill of its branch"));
+                };
+                group.push(skills[*place].number);
+            }
+            if !list.iter().any(|o| skills[places[o]].stage <= skills[own].stage) {
+                return Err(format!("skills/{id}: comes earlier than what it needs"));
+            }
+            skills[own].needs.push(group);
+        }
+        if let Some(other) = not_with {
+            let mutual = |o: &&usize| webs[**o].3.as_ref() == Some(id) && **o != own;
+            let Some(place) = places.get(other).filter(mutual) else {
+                return Err(format!("skills/{id}: not_with {other}, which doesn't say so of it"));
+            };
+            skills[own].not_with = Some(skills[*place].number);
+        }
+    }
+    // From the middle outwards: whatever never gets a ring hangs on itself.
+    for _ in 0..skills.len() {
+        for (own, (_, given, before, _)) in webs.iter().enumerate() {
+            let ring = |list: &Vec<String>| list.iter().map(|o| skills[places[o]].ring).collect::<Vec<u8>>();
+            let rings: Vec<Vec<u8>> = before.iter().map(ring).collect();
+            if rings.iter().flatten().all(|r| *r > 0) {
+                let least = |list: &Vec<u8>| list.iter().max().copied().unwrap_or(0);
+                let inner = rings.iter().map(least).max().unwrap_or(0);
+                skills[own].ring = given.unwrap_or(inner + 1).max(inner + 1);
+            }
+        }
+    }
+    let astray = |own: &usize| skills[*own].ring == 0 || webs[*own].1.is_some_and(|given| given != skills[*own].ring);
+    let lost: Vec<&str> = (0..webs.len()).filter(astray).map(|own| webs[own].0.as_str()).collect();
+    match lost.is_empty() {
+        true => Ok(()),
+        false => Err(format!("skills/{}: needs one that lies no further in", lost.join(", "))),
+    }
+}
+
 impl Content {
     /// Reads a content folder, for example `content/data`.
     pub fn load(folder: &Path) -> Result<Self, String> {
@@ -1276,19 +1349,28 @@ impl Content {
         fare.sort_by_key(|f| f.item);
 
         let mut skills = Vec::new();
-        let mut needs = Vec::new();
+        let mut webs = Vec::new();
         for (id, mut e) in each("skills") {
-            let (number, branch): (u8, String) = (e.need("number")?, e.need("branch")?);
+            let number: u8 = e.need("number")?;
+            let branches: [Option<String>; 2] = [Some(e.need("branch")?), e.maybe("with")?];
+            let place = |b: &String| BRANCHES.iter().position(|name| name == b).map(|n| n as u8);
+            let [Some(branch), with] = branches.each_ref().map(|b| b.as_ref().map(place)) else { unreachable!() };
+            let (Some(branch), with) = (branch, with.flatten()) else { return e.wrong("is of no branch") };
+            if branches[1].is_some() && with.is_none_or(|w| w == branch) {
+                return e.wrong("with is no second branch");
+            }
             let stage: String = e.need("stage")?;
             let stage = n.all(&e.at, "stages", vec![stage], StageId)?[0];
             let stage = stages[usize::from(stage.0)].order;
-            let Some(branch) = BRANCHES.iter().position(|b| *b == branch) else {
-                return e.wrong("is of no branch");
-            };
-            if !(1..=250).contains(&number) {
-                return e.wrong("number is out of range");
+            let rank: u8 = e.maybe("rank")?.unwrap_or(if with.is_some() { 2 } else { 1 });
+            if !(1..=250).contains(&number) || !(1..=RANKS).contains(&rank) {
+                return e.wrong("number or rank is out of range");
             }
-            let before: Option<String> = e.maybe("needs")?;
+            // `needs`: the one before it, where there is only one. `one_of`: one of each of these lists.
+            let one: Option<String> = e.maybe("needs")?;
+            let mut before: Vec<Vec<String>> = e.or("one_of")?;
+            before.extend(one.map(|id| vec![id]));
+            webs.push((id.clone(), e.maybe::<u8>("ring")?, before, e.maybe::<String>("not_with")?));
             let ability = match e.maybe::<String>("ability")? {
                 Some(id) => match Ability::ALL.iter().find(|(name, _)| *name == id) {
                     Some((_, ability)) => Some(*ability),
@@ -1296,32 +1378,50 @@ impl Content {
                 },
                 None => None,
             };
-            let by_hand: Vec<String> = e.maybe("by_hand")?.unwrap_or_default();
-            let mut by_hand = n.all(&e.at, "recipes", by_hand, RecipeId)?;
-            by_hand.sort();
-            let new = ability.is_some() || !by_hand.is_empty();
-            let knack = if new { some_knack(&mut e)? } else { knack(&mut e, false)? };
-            if knack.gives_and_takes().1 {
-                return e.wrong("a skill only gives");
+            let mut by_hand = Vec::new();
+            let first: Vec<String> = e.or("by_hand")?;
+            let later: Vec<Vec<String>> = e.or("later")?;
+            if later.len() > GRADES.into() {
+                return e.wrong("later has a list for each grade");
             }
-            e.skip(&["name", "description"]);
+            for (list, grade) in std::iter::once(first).chain(later).zip(0u8..) {
+                by_hand.extend(n.all(&e.at, "recipes", list, RecipeId)?.into_iter().map(|r| (r, grade)));
+            }
+            by_hand.sort();
+            let tunes: BTreeMap<String, (i32, i32)> = e.or("tunes")?;
+            if tunes.values().any(|(a, b)| !(-90..=300).contains(a) || !(-30..=100).contains(b) || (*a, *b) == (0, 0)) {
+                return e.wrong("tunes is out of range");
+            }
+            let knacks = grown_knacks(&mut e)?;
+            let takes = knacks.iter().any(|k| k.gives_and_takes().1);
+            let gives = knacks[0].gives_and_takes().0 || ability.is_some() || !by_hand.is_empty();
+            let chosen = webs.last().is_some_and(|w| w.3.is_some());
+            if takes && !chosen || !gives && tunes.values().all(|t| t.0 == 0) {
+                return e.wrong("a skill only gives, unless it is one of two that exclude each other");
+            }
+            e.skip(&["name", "description", "like"]);
             e.done()?;
-            needs.push((number, before));
-            skills.push(Skill { number, id, branch: branch as u8, needs: None, stage, knack, ability, by_hand });
+            let (ring, needs, not_with) = (0, vec![], None);
+            skills.push(Skill {
+                number,
+                id,
+                branch,
+                with,
+                ring,
+                needs,
+                not_with,
+                rank,
+                stage,
+                knacks,
+                ability,
+                by_hand,
+                tunes,
+            });
         }
+        weave(&mut skills, webs)?;
         skills.sort_by_key(|s| s.number);
         if let Some(w) = skills.windows(2).find(|w| w[0].number == w[1].number) {
             return Err(format!("skills/{} and skills/{} have the same number", w[0].id, w[1].id));
-        }
-        for (number, before) in needs {
-            let Some(before) = before else { continue };
-            let own = skills.iter().position(|s| s.number == number).expect("just read");
-            let other = skills[..own].iter().find(|s| s.id == before);
-            let fits = |s: &&Skill| s.branch == skills[own].branch && s.stage <= skills[own].stage;
-            let Some(other) = other.filter(fits).map(|s| s.number) else {
-                return Err(format!("skills/{}: needs {before}, no earlier skill of its branch", skills[own].id));
-            };
-            skills[own].needs = Some(other);
         }
 
         let mut treatments = Vec::new();
@@ -1370,6 +1470,11 @@ impl Content {
             e.skip(&["unit"]);
             e.done()?;
             balance.insert(id, value);
+        }
+        for s in &skills {
+            if let Some(number) = s.tunes.keys().find(|n| !balance.contains_key(*n)) {
+                return Err(format!("skills/{}: tunes {number}, which is no balance number", s.id));
+            }
         }
         if transports.iter().any(|t| t.kind.is_signal()) && !balance.contains_key("signal_reach") {
             return Err("balance: signals need signal_reach".into());

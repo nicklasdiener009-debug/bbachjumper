@@ -759,6 +759,7 @@ impl World {
         self.fights.groups = fights;
         for (by, who, ..) in &blows.wounds {
             self.practise_blow(*by, *who);
+            self.spin_thread(*by, *who);
         }
         for (by, who, part, harm) in blows.wounds {
             let weapon = self.fights.gear(by).weapon;
@@ -774,6 +775,7 @@ impl World {
         blows.dodged.into_iter().for_each(|who| self.happens(who, When::Dodge, None, 0));
         for (by, who) in blows.deaths {
             self.happens(by, When::Kill, Some(who), 0);
+            self.struck_down(by, who);
             self.looted(by, who);
         }
         self.loose(shots);
@@ -928,7 +930,7 @@ impl World {
                 (What::Parry, Some(who)) => {
                     self.practise(who, crate::skills::FIGHTING, "skill_for_block");
                     if let Some(i) = e.who.filter(|_| self.able(who, Ability::Answer)) {
-                        g.fight.breathe_in(i, self.number("skill_answer_breath", 0) as i64);
+                        g.fight.breathe_in(i, self.number_of(who, "skill_answer_breath", 0) as i64);
                     }
                     blows.held.push((who, When::Parry, by));
                     Event::Blocked { by, who, parry: true, pos }
@@ -996,8 +998,8 @@ impl World {
     /// Somebody came down on something hard. From high up that takes life, and also the last of it.
     pub(crate) fn lands(&mut self, who: PlayerId, speed: u32) {
         self.happens(who, When::Land, None, speed);
-        let hard = u64::from(speed).saturating_sub(self.number("fall_safe_mm_per_s", 11_000));
-        let pct = (hard * self.number("fall_wound_pct", 6)).div_ceil(1000).min(100) as i64;
+        let hard = u64::from(speed).saturating_sub(self.number_of(who, "fall_safe_mm_per_s", 11_000));
+        let pct = (hard * self.number_of(who, "fall_wound_pct", 6)).div_ceil(1000).min(100) as i64;
         self.wounded_by_land(who, pct);
     }
 
@@ -1026,7 +1028,7 @@ impl World {
         let lies = self.number("fight_lie_s", 8) * STEPS_PER_SECOND;
         let mut until = self.back_after_raid(who).max(self.step + lies);
         if self.able(who, Ability::UpAgain) {
-            until = self.step + (until - self.step) * self.number("skill_lie_pct", 100).min(100) / 100;
+            until = self.step + (until - self.step) * self.number_of(who, "skill_lie_pct", 100).min(100) / 100;
         }
         self.fights.fallen.insert(who, until);
         self.players.stop_mining(who);

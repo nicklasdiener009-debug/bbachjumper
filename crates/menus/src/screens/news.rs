@@ -113,9 +113,9 @@ fn mood(what: &str) -> Mood {
         "unlocked" | "stage" | "finished" | "foal" | "raid_on" | "raiding" | "part_back" | "wall_stands"
         | "trip_home" | "find_foretold" | "find_fell" | "find_ours" | "call_foretold" | "call_began" | "call_ours"
         | "vein_glows" | "vein_cracked" | "vein_heart" | "flood_full" | "flood_done" | "logs_landed" | "skill"
-        | "work_made" | "lode_found" | "rod_deep" | "breach" | "floor_hollow" | "guard_rises" | "sign_back"
-        | "spider_here" | "spider_learned" | "contest_ours" | "dam_opened" | "dam_breached" | "apprentice_learned"
-        | "treat_mate_done" | "treated_by_done" | "flock_follows" | "horse_tamed" => Mood::Good,
+        | "skill_grew" | "work_made" | "lode_found" | "rod_deep" | "breach" | "floor_hollow" | "guard_rises"
+        | "sign_back" | "spider_here" | "spider_learned" | "contest_ours" | "dam_opened" | "dam_breached"
+        | "apprentice_learned" | "treat_mate_done" | "treated_by_done" | "flock_follows" | "horse_tamed" => Mood::Good,
         _ if what.starts_with("ranked_") => Mood::Good,
         _ => Mood::Plain,
     }
@@ -293,6 +293,10 @@ fn said(w: &Words, what: &str, news: &Value, n: f64) -> String {
         return w.with(key, &[("name", &name), ("work", &w.name("work", text_of(&news["work"])))]);
     }
     let hour = format!("{:02}:00", num(&news["hour"]) as u64);
+    if what == "skill_grew" {
+        let skill = w.name("skill", text_of(&news["skill"]));
+        return w.with("news.skill_grew", &[("name", &skill), ("n", &w.number(n, 0))]);
+    }
     if what == "skill" {
         let skill = w.name("skill", text_of(&news["skill"]));
         return if name.is_empty() { format!("{skill}!") } else { format!("{name}: {skill}!") };

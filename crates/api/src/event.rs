@@ -118,6 +118,8 @@ wire_enum! {
         /// Somebody of the team has put a vein on its map: by coming close to it, or by the rod. `first`: the team knew of
         /// no other one of this ore. `lode`: a rich one deep down that no map shows.
         140 VeinFound { player: PlayerId, ore: ItemId, first: bool, by_rod: bool, lode: bool },
+        /// Told to its player: a skill that they wear has grown to this grade, 1 to 3.
+        141 SkillGrew { skill: u8, grade: u8 },
         /// An arrow left a bow at this place. `speed` is in mm in a second; it falls as the content says.
         71 Loosed { by: PlayerId, pos: Pos, speed: Pos },
         /// The oldest arrow of `by` near this place is gone: it met a wall, the ground or somebody.
