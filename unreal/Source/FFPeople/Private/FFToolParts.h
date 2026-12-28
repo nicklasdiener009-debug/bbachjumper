@@ -10,7 +10,7 @@ namespace FFToolParts
 	struct Stuff { float Colour[3]; float Rough, Shine; int Grain; };
 	enum : int { Plain, Waves, Crystals, Tempered, Wood, Thread, Smooth };
 
-	/// In the order of the content (content/data/tool_parts): the numbers of FfTool, less one.
+	/// In the order in which the content lists the parts of tools: the numbers of FfTool, less one.
 	constexpr const char* MetalNames[] = {"metal_iron", "metal_copper", "metal_bronze", "metal_steel", "metal_brass", "metal_silver", "metal_gold", "metal_crucible", "metal_damask", "metal_sky", "metal_lead"};
 	constexpr Stuff Metals[] = {
 		{{0.17f, 0.165f, 0.165f}, 0.52f, 1.f, Plain},   {{0.78f, 0.33f, 0.19f}, 0.36f, 1.f, Plain}, {{0.55f, 0.30f, 0.12f}, 0.40f, 1.f, Plain},
