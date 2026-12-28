@@ -339,23 +339,20 @@ fn a_plan_of_outlines_loses_nothing_and_goes_back() {
     }
     hands.frame(&mut s, 0);
     assert!(!floors(&s).is_empty(), "one stands");
-    s.until(20, "the next outline", |s| outlines(s) == 2 && s.players[ada].client.left().parts.len() < waits);
+    s.until(20, "the ones that wait", |s| s.players[ada].client.left().parts.len() < waits);
 
     // One key takes the whole plan back, what stands and what doesn't.
     hands.press(&mut s, key::UNDO);
     s.until(20, "all of it gone", |s| outlines(s) == 0 && floors(s).is_empty() && quiet(s, ada));
 
-    // Two chests stand and are taken away one after the other. Both come back as outlines, though nobody raises them.
+    // Two chests stand and are taken away one after the other. Both come back, paid from the bag.
     s.conjure(ada, &["plank", "peg"]);
     let at = s.players[ada].client.me().pos;
     for x in [-4000, 4000] {
         let place = s.players[ada].placing("chest", at.x + x, at.z);
         s.act(ada, place);
-        let &outline = s.server().game().world.outlines().keys().next().unwrap();
-        while outlines(&s) > 0 {
-            s.act(ada, PlayerCommand::Raise { outline });
-        }
     }
+    s.until(10, "two chests", |s| floors(s).len() == 2);
     s.players[ada].client.hold(Some(Choice::Remove));
     for x in [-4000.0, 4000.0] {
         hands.at = [x, 0.0];
@@ -369,11 +366,11 @@ fn a_plan_of_outlines_loses_nothing_and_goes_back() {
     }
     hands.press(&mut s, key::UNDO);
     hands.press(&mut s, key::UNDO);
-    s.until(20, "both outlines", |s| outlines(s) == 2);
+    s.until(20, "both chests", |s| floors(s).len() == 2 && outlines(s) == 0);
     // And forth again: they are taken away.
     hands.press(&mut s, key::REDO);
     hands.press(&mut s, key::REDO);
-    s.until(20, "none", |s| outlines(s) == 0);
+    s.until(20, "none", |s| floors(s).is_empty() && outlines(s) == 0);
 }
 
 /// A copy brings its ropes and what its gate waits for, and the other player has them too.

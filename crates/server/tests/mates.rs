@@ -61,6 +61,8 @@ fn walk_up(s: &mut Stage, who: usize, to: usize, near: f64) {
 fn a_heavy_machine_goes_up_faster_with_two() {
     let mut content = easy_content();
     content.balance.insert("raise_by_hand".into(), 1);
+    // So that the bench is a heavy one here.
+    content.balance.insert("raise_heavy_m3".into(), 400);
     let mut took = vec![];
     for together in [false, true] {
         let mut s = Stage::with(&format!("mates_raise_{together}"), REAL, content.clone()).on_the_clock();
