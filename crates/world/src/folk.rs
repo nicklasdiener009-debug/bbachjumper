@@ -42,7 +42,7 @@ impl World {
         let trades = folk.into_iter().flat_map(|f| &f.trades).filter_map(|t| self.content.trade(*t));
         let fare = folk.into_iter().flat_map(|f| [f.meal, f.drink]).filter(|f| self.fare_left(*f) > 0).flatten();
         let fare = fare.filter_map(|(item, _)| Some(&self.content.fare(item)?.knack));
-        let skills = self.graded(player).filter_map(|(n, grade)| Some(self.content.skill(n)?.knack(grade)));
+        let skills = self.skills_of(player).map(|s| s.knack(|| self.grade(player, s.number)));
         let guilds = self.gifts(player).map(|g| &g.knack);
         let mut all = trades.chain(fare).chain(skills).chain(guilds).fold(Knack::default(), |all, one| all.and(one));
         all.walk_pct = all.walk_pct * self.feet_pct(player) / 100;
@@ -91,14 +91,14 @@ impl World {
     }
 
     pub(crate) fn eat(&mut self, who: Who, item: ItemId) -> Result<(), Refusal> {
-        self.content.fare(item).ok_or(Refusal::NotPossibleHere {})?;
+        let meal = !self.content.fare(item).ok_or(Refusal::NotPossibleHere {})?.drink;
         let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
         bag.take(&vec![(item, 1)])?;
         self.set_bag(who, bag);
         self.count(|b| &mut b.used, &[(item, 1)]);
         self.nourish(who.id, item, 100);
         self.take_in(who.id, item, true);
-        self.broth(who.id, who.id);
+        let mut eaters = vec![who.id];
         if self.able(who.id, Ability::ShareFare) {
             let Some((drink, until)) = self.fare_until(who.id, item) else { return Ok(()) };
             for mate in self.mates_near(who.team, who.pos, self.number_of(who.id, "skill_share_mm", 0)) {
@@ -109,9 +109,12 @@ impl World {
                     *(if drink { &mut folk.drink } else { &mut folk.meal }) = Some((item, until));
                 }
                 if mate != who.id {
-                    self.broth(who.id, mate);
+                    eaters.push(mate);
                 }
             }
+        }
+        if meal {
+            self.broth(who.id, &eaters);
         }
         Ok(())
     }

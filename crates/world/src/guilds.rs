@@ -477,10 +477,11 @@ impl World {
             return Err(Refusal::NotUnlocked {});
         }
         let price = self.content.refine_cost(id, tier, had, lines, self.knack(who.id).refine_pct);
-        // What the steps taken out were worth comes back in part.
+        // What the steps taken out were worth comes back in part. Nobody knows in which tier they were put in, so they count
+        // as those of the first: goods of a later age never come out of a machine that was refined with earlier ones.
         let back = if self.able(who.id, Ability::Salvage) {
             let pct = self.number_of(who.id, "skill_salvage_pct", 0).min(100);
-            let worth = self.content.refine_cost(id, tier, lines, had, 100);
+            let worth = self.content.refine_cost(id, 0, lines, had, 100);
             worth
                 .into_iter()
                 .map(|(item, n)| (item, (u64::from(n) * pct / 100) as u32))
@@ -506,7 +507,7 @@ impl World {
     /// How many places the bag has with these trades, skills and guilds.
     pub(crate) fn bag_slots(&self, player: PlayerId, trades: &[Trade], skills: &[u8], calling: &Calling) -> u16 {
         let trades = trades.iter().filter_map(|t| self.content.trade(*t));
-        let skills = skills.iter().filter_map(|n| Some(self.content.skill(*n)?.knack(self.grade(player, *n))));
+        let skills = skills.iter().filter_map(|n| Some(self.content.skill(*n)?.knack(|| self.grade(player, *n))));
         let all = trades.chain(skills).chain(self.gifts_of(calling).map(|g| &g.knack));
         let pct = all.fold(100, |all, k| all * k.bag_pct / 100);
         (u32::from(ff_players::BAG_SLOTS) * pct / 100) as u16

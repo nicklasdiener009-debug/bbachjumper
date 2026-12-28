@@ -3,7 +3,6 @@
 //! for that player alone, see `Skill::tunes`. And the rules of what the outer rings of the skill web let players do.
 //! How the web hangs together: `docs/plan/SKILLS.md`.
 
-use crate::apprentice::Chore;
 use crate::commands::Who;
 use crate::ground::apart;
 use crate::guards::is_guard;
@@ -11,7 +10,7 @@ use crate::World;
 use ff_api::{Box3, BuildKind, EntityId, Event, PlayerId, Refusal, SiteChange, Stack};
 use ff_base::{wire_struct, Pos, STEPS_PER_SECOND};
 use ff_building::Shape;
-use ff_content::{Ability, ItemId, Treatment};
+use ff_content::{Ability, Content, ItemId, Treatment};
 use ff_factory::State;
 use ff_raids::Tool;
 use std::collections::BTreeMap;
@@ -51,15 +50,9 @@ impl World {
         known.map(|(n, worn)| (*n, far(*worn).0 * 10 + far(*worn).1)).collect()
     }
 
-    /// The skills of a player, each with its grade.
-    pub(crate) fn graded(&self, player: PlayerId) -> impl Iterator<Item = (u8, u8)> + '_ {
-        let skills = self.learners.get(&player).into_iter().flat_map(|l| &l.skills);
-        skills.map(move |n| (*n, self.grade(player, *n)))
-    }
-
     /// `value` as the skills of this player change the balance number of that name.
     pub(crate) fn tune(&self, player: PlayerId, name: &str, value: u64) -> u64 {
-        self.content.tuned(self.graded(player), name, value)
+        Content::tuned(self.skills_of(player), |n| self.grade(player, n), name, value)
     }
 
     /// A balance number as it is for this player.
@@ -184,11 +177,23 @@ impl World {
         }
     }
 
-    /// A meal that heals: whoever eats of it, out of a fight.
-    pub(crate) fn broth(&mut self, cook: PlayerId, eater: PlayerId) {
-        if self.able(cook, Ability::Broth) && !self.fights.is_armed(eater) {
-            self.heal_some(eater, self.number_of(cook, "skill_broth_pct", 0).min(100) as u32);
+    /// A meal that heals whoever is hurt and eats of it. Then the cook's meals are only meals for a while; and as with
+    /// rest, raiders don't get well by it.
+    pub(crate) fn broth(&mut self, cook: PlayerId, eaters: &[PlayerId]) {
+        if !self.ready(cook, Ability::Broth) {
+            return;
         }
+        let raiders: Vec<PlayerId> = self.hours.raids.visitors().map(|(player, ..)| player).collect();
+        let hurt = |id: &&PlayerId| {
+            self.fights.hurt(**id).is_some() && !self.fights.is_armed(**id) && !self.fights.has_fallen(**id)
+        };
+        let hurt: Vec<PlayerId> = eaters.iter().filter(hurt).filter(|id| !raiders.contains(*id)).copied().collect();
+        if hurt.is_empty() {
+            return;
+        }
+        let pct = self.number_of(cook, "skill_broth_pct", 0).min(100) as u32;
+        hurt.into_iter().for_each(|eater| self.heal_some(eater, pct));
+        self.used(cook, Ability::Broth, "skill_broth_rest_s");
     }
 
     /// Once a second: around somebody who knows how, one wall after the other that raiders have damaged mends by itself
@@ -276,11 +281,15 @@ impl World {
         let (Some(kind), true) = (self.machine_kind(fed), works(fed) && self.able(who.id, Ability::FeedRound)) else {
             return;
         };
-        let far = self.number_of(who.id, "skill_feed_mm", 0);
+        let far = self.number_of(who.id, "skill_feed_mm", 0).min(100_000);
         let Some((site, from)) = self.building.get(fed).map(|b| b.site).zip(self.place_of(fed)) else { return };
-        let same = self.building.of_team(who.team, ff_building::Kind::Machine(kind));
-        let mut around: Vec<(u128, EntityId)> = same
-            .filter(|e| *e != fed && works(*e) && self.building.get(*e).is_some_and(|b| b.site == site))
+        let most = Pos::new(far as i32, far as i32, far as i32);
+        let area = Box3 { low: from.plus(Pos::new(-most.x, -most.y, -most.z)), high: from.plus(most) };
+        let ours = |e: EntityId| self.building.get(e).is_some_and(|b| (b.team, b.site) == (who.team, site));
+        let mut around: Vec<(u128, EntityId)> = self
+            .building
+            .blocks_near(&area)
+            .filter(|e| *e != fed && ours(*e) && self.machine_kind(*e) == Some(kind) && works(*e))
             .filter_map(|e| Some((e, self.place_of(e)?)))
             .filter(|(_, pos)| pos.within(from, far))
             .map(|(e, pos)| (pos.distance2(from), e))
@@ -301,7 +310,6 @@ impl World {
             self.signs_from_bag(who, Some(entity), stack.item, amount);
             self.set_bag(who, bag);
             self.change(site, change);
-            self.shows(who.id, Chore::Put { entity, item: stack.item, amount });
         }
     }
 

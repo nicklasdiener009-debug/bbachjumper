@@ -253,7 +253,7 @@ impl World {
 
     /// Whether the skills of this player make something that not everybody's hands can.
     pub(crate) fn skills_make(&self, player: PlayerId, recipe: RecipeId) -> bool {
-        self.graded(player).any(|(n, grade)| self.content.skill(n).is_some_and(|s| s.makes(recipe, grade)))
+        self.skills_of(player).any(|s| s.makes(recipe, self.grade(player, s.number)))
     }
 
     /// Only what a player can have got to is read from a save.

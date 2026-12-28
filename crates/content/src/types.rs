@@ -663,32 +663,49 @@ impl Content {
 
     /// The rank that so much practice in a branch gives, and how far the next one is, in tenths.
     pub fn skill_rank(&self, practice: u32) -> (u8, u8) {
-        self.reached(practice, RANKS, "skill_rank")
+        const NAMES: [&str; RANKS as usize] = [
+            "skill_rank_1",
+            "skill_rank_2",
+            "skill_rank_3",
+            "skill_rank_4",
+            "skill_rank_5",
+            "skill_rank_6",
+            "skill_rank_7",
+            "skill_rank_8",
+        ];
+        self.reached(practice, &NAMES)
     }
 
-    /// How many of the steps `<name>_1`, `<name>_2` … are behind, and the tenths of the way to the next one.
-    fn reached(&self, done: u32, steps: u8, name: &str) -> (u8, u8) {
+    /// How many of the steps with these balance numbers are behind, and the tenths of the way to the next one.
+    fn reached(&self, done: u32, steps: &[&str]) -> (u8, u8) {
         let (mut below, done) = (0, i64::from(done));
-        for step in 1..=steps {
-            let need = self.balance.get(&format!("{name}_{step}")).copied().unwrap_or(i64::MAX);
+        for (behind, name) in (0..).zip(steps) {
+            let need = self.balance.get(*name).copied().unwrap_or(i64::MAX);
             if done < need {
-                return (step - 1, ((done - below).max(0) * 10 / (need - below).max(1)).min(9) as u8);
+                return (behind, ((done - below).max(0) * 10 / (need - below).max(1)).min(9) as u8);
             }
             below = need;
         }
-        (steps, 0)
+        (steps.len() as u8, 0)
     }
 
     /// The grade of a skill that was worn for so much practice, and how far the next one is, in tenths.
     pub fn skill_grade(&self, worn: u32) -> (u8, u8) {
-        self.reached(worn, GRADES, "skill_grade")
+        const NAMES: [&str; GRADES as usize] = ["skill_grade_1", "skill_grade_2", "skill_grade_3"];
+        self.reached(worn, &NAMES)
     }
 
-    /// A balance number as it is for somebody with these skills, each with its grade.
-    pub fn tuned(&self, skills: impl Iterator<Item = (u8, u8)>, number: &str, usual: u64) -> u64 {
-        let of = |(skill, grade): (u8, u8)| {
-            let (first, more) = self.skill(skill)?.tunes.get(number)?;
-            Some(i64::from(first + more * i32::from(grade)))
+    /// A balance number as it is for somebody with these skills. How far one has grown is only asked of those that change
+    /// the number: this is called for everybody many times a second.
+    pub fn tuned<'a>(
+        skills: impl Iterator<Item = &'a Skill>,
+        grade: impl Fn(u8) -> u8,
+        number: &str,
+        usual: u64,
+    ) -> u64 {
+        let of = |skill: &Skill| {
+            let (first, more) = skill.tunes.get(number)?;
+            Some(i64::from(first + more * i32::from(grade(skill.number))))
         };
         let pct = (100 + skills.filter_map(of).sum::<i64>()).clamp(10, 1000) as u64;
         (usual.saturating_mul(pct) + 50) / 100
@@ -1188,8 +1205,10 @@ pub struct Skill {
 }
 
 impl Skill {
-    pub fn knack(&self, grade: u8) -> &Knack {
-        &self.knacks[usize::from(grade.min(GRADES))]
+    /// What it makes of whoever wears it. `grade` is only asked of a skill in which that makes a difference.
+    pub fn knack(&self, grade: impl FnOnce() -> u8) -> &Knack {
+        let grows = self.knacks[0] != self.knacks[usize::from(GRADES)];
+        &self.knacks[if grows { usize::from(grade().min(GRADES)) } else { 0 }]
     }
 
     /// Whether hands of this grade can make it.

@@ -1405,11 +1405,15 @@ fn a_broth_closes_wounds() {
     d.near();
     d.strike(None);
     let bread = d.w.content().find_item("barley_bread").unwrap();
-    d.conjure(d.b, &vec![(bread, 1)]);
+    d.conjure(d.b, &vec![(bread, 2)]);
     let hurt = d.life(d.b);
     assert!(hurt < 90_000);
     d.act(d.b, PlayerCommand::Eat { item: bread }).unwrap();
-    assert_eq!(d.life(d.b), hurt + d.w.content().balance["skill_broth_pct"] * 1000);
+    let better = hurt + d.w.content().balance["skill_broth_pct"] * 1000;
+    assert_eq!(d.life(d.b), better);
+    // the next one is only bread for a while
+    d.act(d.b, PlayerCommand::Eat { item: bread }).unwrap();
+    assert_eq!((d.life(d.b), d.w.learner(d.b).unwrap().rests.len()), (better, 1));
 }
 
 #[test]

@@ -6,7 +6,7 @@ mod common;
 use common::*;
 use ff_api::*;
 use ff_base::STEPS_PER_SECOND;
-use ff_content::{Content, Lines};
+use ff_content::{Content, Lines, StageId};
 use ff_world::World;
 use std::collections::BTreeSet;
 
@@ -132,8 +132,13 @@ fn a_skill_grows_while_it_is_worn_and_never_forgets() {
 
 /// The player has these skills, a mate has none.
 fn with(skills: &[&str]) -> (Game, PlayerId) {
+    with_and(skills, |_| ())
+}
+
+fn with_and(skills: &[&str], change: impl FnOnce(&mut Content)) -> (Game, PlayerId) {
     let mut c = easy_content(true);
     skilled(&mut c);
+    change(&mut c);
     let mut g = Game::new(c);
     let bo = g.join("Bo", 0);
     learns(&mut g.w, g.me, skills);
@@ -200,7 +205,14 @@ fn the_friend_of_machines_lends_any_of_them_a_hand_and_a_field_hand_only_farms()
 
 #[test]
 fn nothing_is_lost_of_what_is_taken_out_of_a_refined_machine() {
-    let (mut g, _) = with(&["nothing_lost"]);
+    // The price of a tier is that of its stage. Here the second is the cheaper one, as the team can't have a later one yet.
+    let (mut g, _) = with_and(&["nothing_lost"], |c| {
+        let hearth = c.find_machine("hearth").unwrap();
+        let by_order = |order| StageId(c.stages.iter().position(|s| s.order == order).unwrap() as u16);
+        let (first, second) = (by_order(1), by_order(2));
+        let m = &mut c.machines[usize::from(hearth.0)];
+        (m.stage, m.tiers[0].stage) = (second, first);
+    });
     g.conjure(&["limestone", "plank", "iron_strap", "timber_frame", "peg"]);
     let at = g.pos();
     let hearth = g.place("hearth", at.x + 4000, at.z, 0);
@@ -216,8 +228,25 @@ fn nothing_is_lost_of_what_is_taken_out_of_a_refined_machine() {
     g.act(PlayerCommand::Refine { machine: hearth, lines: one });
     g.act(PlayerCommand::Refine { machine: hearth, lines: Lines::default() });
     let lost: Vec<u32> = had.iter().zip(count(&g)).map(|(had, has)| had - has).collect();
-    let half: Vec<u32> = price.iter().map(|(_, n)| n - n / 2).collect();
-    assert_eq!(lost, half);
+    let pct = c.balance["skill_salvage_pct"] as u32;
+    let back: Vec<u32> = price.iter().map(|(_, n)| n * pct / 100).collect();
+    assert!(back.iter().any(|n| *n > 0));
+    assert_eq!(lost, price.iter().zip(&back).map(|((_, n), back)| n - back).collect::<Vec<_>>());
+
+    // Steps in a machine that is better by now don't turn into goods of another age.
+    g.act(PlayerCommand::Refine { machine: hearth, lines: one });
+    for (item, _) in &c.machine(id).unwrap().tiers[0].build_cost {
+        g.conjure(&[&c.item(*item).unwrap().id]);
+    }
+    g.act(PlayerCommand::Upgrade { entity: hearth });
+    g.run(STEPS_PER_SECOND as u32);
+    let other = c.refine_cost(id, 1, Lines::default(), one, 100);
+    assert_ne!(other, price);
+    let had: Vec<u32> = other.iter().map(|(i, _)| g.has(&c.item(*i).unwrap().id)).collect();
+    let before = count(&g);
+    g.act(PlayerCommand::Refine { machine: hearth, lines: Lines::default() });
+    let has: Vec<u32> = other.iter().map(|(i, _)| g.has(&c.item(*i).unwrap().id)).collect();
+    assert_eq!((has, count(&g)), (had, before.iter().zip(&back).map(|(n, back)| n + back).collect()));
     g.assert_balanced();
 }
 

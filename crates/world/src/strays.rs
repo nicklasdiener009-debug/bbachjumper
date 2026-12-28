@@ -236,9 +236,6 @@ impl World {
             None => (away, whom, goal),
         };
         let look = (self.step + u64::from(id.0 % 64) * 7).is_multiple_of(LOOK);
-        // Some are noticed later than others.
-        let notice =
-            if self.players.get(whom).is_some() { notice * self.pct_of(whom, "skill_seen_pct") / 100 } else { notice };
         let near = away <= 2 * STRIKE_MM && goal.y.abs_diff(pos.y) <= UP_MM && self.stray_sees(pos, goal);
         if (!night || old) && !near {
             return self.fights.forget(id);
@@ -247,6 +244,9 @@ impl World {
         if !look && !near {
             return;
         }
+        // Some are noticed later than others.
+        let notice =
+            if self.players.get(whom).is_some() { notice * self.pct_of(whom, "skill_seen_pct") / 100 } else { notice };
         let light = self.number("stray_light_mm", 14_000);
         let still = Wish { seen: self.step + 1, pitch: 50_000, ..Wish::default() };
         if let Some(lamp) = self.light_at(pos, light) {

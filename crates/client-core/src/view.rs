@@ -14,7 +14,7 @@ use ff_api::{
 };
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::{Building, Built, Plan, Shape};
-use ff_content::{Ability, Does, Gift, Knack};
+use ff_content::{Ability, Does, Gift, Knack, Skill};
 use ff_content::{
     Amounts, Content, ItemId, MachineId, MachineKind, Source, TransportId, TransportKind, Unlock, UnlockId,
 };
@@ -876,11 +876,11 @@ impl View {
 
     fn folk_knack(&self) -> Knack {
         // In the order of the world, as each step rounds down.
-        let folk = self.player.and_then(|p| self.progress.folk.iter().find(|f| f.player == p));
+        let folk = self.own_folk();
         let trades = folk.into_iter().flat_map(|f| &f.trades).filter_map(|t| self.content.trade(*t));
         let fare = folk.into_iter().flat_map(|f| [f.meal, f.drink]).flatten();
         let fare = fare.filter_map(|(item, _)| Some(&self.content.fare(item)?.knack));
-        let skills = self.own_skills().filter_map(|(n, grade)| Some(self.content.skill(n)?.knack(grade)));
+        let skills = self.own_skills().map(|s| s.knack(|| self.own_grade(s.number)));
         let guilds = self.gifts().map(|g| &g.knack);
         let mut all = trades.chain(fare).chain(skills).chain(guilds).fold(Knack::default(), |all, one| all.and(one));
         all.walk_pct = all.walk_pct * self.feet_pct() / 100;
@@ -1223,17 +1223,23 @@ impl View {
         self.talk.hands_rest = (u64::from(seconds) + rest) * 1_000_000;
     }
 
-    /// The own skills, each with its grade.
-    fn own_skills(&self) -> impl Iterator<Item = (u8, u8)> + '_ {
-        let folk = self.player.and_then(|p| self.progress.folk.iter().find(|f| f.player == p));
-        let grade = |f: &FolkNews, n: u8| f.grown.iter().find(|g| g.0 == n).map_or(0, |g| g.1 / 10);
-        folk.into_iter().flat_map(move |f| f.skills.iter().map(move |n| (*n, grade(f, *n))))
+    /// The own skills.
+    fn own_skills(&self) -> impl Iterator<Item = &Skill> {
+        self.own_folk().into_iter().flat_map(|f| &f.skills).filter_map(|n| self.content.skill(*n))
+    }
+
+    /// How far a skill of the own player has grown.
+    fn own_grade(&self, skill: u8) -> u8 {
+        self.own_folk().and_then(|f| f.grown.iter().find(|g| g.0 == skill)).map_or(0, |g| g.1 / 10)
+    }
+
+    fn own_folk(&self) -> Option<&FolkNews> {
+        self.player.and_then(|p| self.progress.folk.iter().find(|f| f.player == p))
     }
 
     /// Whether the own player has a skill or a master work that gives this.
     pub fn able(&self, ability: Ability) -> bool {
-        self.own_skills().filter_map(|(n, _)| self.content.skill(n)).any(|s| s.ability == Some(ability))
-            || self.gifts().any(|g| g.ability == Some(ability))
+        self.own_skills().any(|s| s.ability == Some(ability)) || self.gifts().any(|g| g.ability == Some(ability))
     }
 
     /// See `Content::best_rod`.
@@ -1248,7 +1254,7 @@ impl View {
 
     /// The same as the own skills change it.
     fn own_number(&self, number: &str, usual: u64) -> u64 {
-        self.content.tuned(self.own_skills(), number, self.far(number, usual))
+        Content::tuned(self.own_skills(), |n| self.own_grade(n), number, self.far(number, usual))
     }
 
     /// How far off the own player builds, as in the world.
