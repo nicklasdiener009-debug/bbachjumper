@@ -1187,7 +1187,10 @@ fn what_the_rod_tells_one_is_on_the_map_of_both() {
     let [mine, theirs] = [0, 1].map(|who| ground(&mut g, who));
     assert_eq!(mine["heard"], theirs["heard"]);
     assert!(mine["heard"][0]["far"].as_f64().is_some_and(|m| m > 0.0), "{mine}");
-    assert!(g.stage.players[1].notes.iter().any(|n| matches!(n, Note::Event(ff_api::Event::Listened { .. }))));
+    // The news itself can come a moment after the map has it.
+    g.until("the news for the other", |g| {
+        g.stage.players[1].notes.iter().any(|n| matches!(n, Note::Event(ff_api::Event::Listened { .. })))
+    });
 }
 
 /// One puts an axe together and gives it another haft on the page of tools. The other sees just that axe in the hand.
@@ -1814,7 +1817,8 @@ fn each_of_two_players_learns_skills_by_what_they_do() {
         g.draw(who, vec![]);
         g.desks[who].told.iter().rfind(|n| n["what"] == what).cloned()
     };
-    assert!(heard(&mut g, 0, "ranked_building").is_some());
+    // The news can come a moment after the page has what it tells of.
+    g.until("told of the rank", |g| heard(g, 0, "ranked_building").is_some());
     assert!(heard(&mut g, 1, "ranked_building").is_none(), "the other has done nothing");
     assert_eq!(skill(&mut g, 0, "long_arm")["why"], "");
     g.open(0, Screen::Skills);
@@ -1827,6 +1831,7 @@ fn each_of_two_players_learns_skills_by_what_they_do() {
     // It gets better while they build on, and they alone hear of it.
     g.stage.conjure(0, &["plank"]);
     g.until("the first grade", |g| skill(g, 0, "long_arm")["grade"] == 1);
+    g.until("told of the growth", |g| heard(g, 0, "skill_grew").is_some());
     assert_eq!(heard(&mut g, 0, "skill_grew").unwrap()["skill"], "long_arm");
     assert!(heard(&mut g, 1, "skill_grew").is_none());
     // The page asks anew when it is opened, and still shows the skill it showed.

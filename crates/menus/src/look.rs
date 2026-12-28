@@ -62,7 +62,7 @@ impl Weight {
 }
 
 /// Pictures of the models by content id, from `art/models`.
-const MODELS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/models.rs"));
+pub(crate) const MODELS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/models.rs"));
 const MODEL: usize = 256;
 /// The goods again, from `art/large`, each read when it is shown larger than `MODEL`.
 pub(crate) const LARGE: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/large.rs"));

@@ -337,25 +337,22 @@ impl Hud {
         let title = w.name("unlock", unlock);
         m::fitted(&p, at, LEAF, &title, 27.0, BONE, Weight::Title);
         let mut y = at.y + 36.0;
-        // A new player is told what all of this is for, until the first lesson is over.
-        if num(&l["order"]) == 1.0 {
-            let goal = w.say("hud.goal");
-            let on = m::wrapped(&p, pos2(at.x, y), LEAF, &goal, SMALL, BONE, Weight::Regular, true);
-            y += on.height() + 12.0;
-        }
         let open = list(&l["tasks"]).iter().enumerate().find(|(_, t)| !yes(&t["done"]));
         if let Some((n, task)) = open {
-            let words = w.text("unlock", unlock, &format!("task_{}", n + 1));
-            let on = m::wrapped(&p, pos2(at.x, y), LEAF, words, m::SENTENCE, DIM, Weight::Medium, true);
-            y += on.height() + 10.0;
+            // How to do it is told to beginners, and later to whoever is long at it. It says all that the task does.
+            let told = num(&l["order"]) <= FIRST_LESSONS || now - self.since > STUCK;
+            let told = told && num(&l["hint"]["task"]) as usize == n;
+            if !told {
+                let words = w.text("unlock", unlock, &format!("task_{}", n + 1));
+                let on = m::wrapped(&p, pos2(at.x, y), LEAF, words, m::SENTENCE, DIM, Weight::Medium, true);
+                y += on.height() + 10.0;
+            }
             let parts = list(&task["parts"])
                 .iter()
                 .filter(|c| num(&c["need"]) > 1.0 || num(&c["have"]) < num(&c["need"]))
                 .map(|c| (text_of(&c["icon"]).to_owned(), num(&c["have"]), num(&c["need"])));
             counts(kit, &p, at.x, &mut y, parts);
-            // How to do it is told to beginners, and later to whoever is long at it.
-            let told = num(&l["order"]) <= FIRST_LESSONS || now - self.since > STUCK;
-            if told && num(&l["hint"]["task"]) as usize == n {
+            if told {
                 step(kit, play, &p, at.x, &mut y, &l["hint"]);
             }
             y += 6.0;
@@ -429,8 +426,6 @@ impl Hud {
             (key("interact"), "hud.keys.use"),
             (key("bag"), "hud.keys.bag"),
             (key("build_menu"), "hud.keys.build"),
-            (key("help"), "hud.keys.help"),
-            (key("menu"), "hud.keys.menu"),
         ];
         let mut at = pos2(screen.left() + LEFT, screen.top() + 56.0);
         let tall = rows.len() as f32 * 32.0;
@@ -502,9 +497,11 @@ impl Hud {
         let w = &kit.words;
         let left = w.number(num(&s["left_min"]), 0);
         let title = w.with("hud.season", &[("season", &w.say(&format!("season.{id}"))), ("n", &left)]);
-        let pct = |key: &str| format!("{} %", w.number(num(&s[key]), 0));
+        // Only what the season changes.
+        let changed = |key: &&str| (num(&s[*key]) - 100.0).abs() >= 0.5;
+        let one = |key| w.with(&format!("hud.season.{key}"), &[("n", &w.number(num(&s[key]), 0))]);
         let yields =
-            w.with("hud.season.yields", &[("field", &pct("field")), ("water", &pct("water")), ("wind", &pct("wind"))]);
+            ["field", "water", "wind"].iter().filter(|k| changed(k)).map(|k| one(*k)).collect::<Vec<_>>().join(", ");
         let (middle, top) = (screen.center().x, screen.top() + 66.0);
         m::pool(kit, p, pos2(middle, top + 22.0), vec2(280.0, 60.0), 0.65);
         m::words(p, pos2(middle, top), Align::Center, &title, m::ITEM, BONE, Weight::Title, true);

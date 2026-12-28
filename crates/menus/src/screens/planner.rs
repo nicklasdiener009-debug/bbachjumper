@@ -507,7 +507,8 @@ impl Planner {
         let mut picked = None;
         scrolled(ui, room, "products", |ui| {
             if found.is_empty() {
-                kit.text(ui, kit.say("planner.none_found"), BODY, SOFT, Weight::Regular);
+                let why = if part.is_empty() { "planner.none_yet" } else { "planner.none_found" };
+                kit.text(ui, kit.say(why), BODY, SOFT, Weight::Regular);
             }
             for (title, goal) in [("planner.for_stage", true), ("planner.rest", false)] {
                 let of: Vec<&str> =
