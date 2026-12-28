@@ -26,7 +26,7 @@ pub use client::{
     ClientMessage, Move, Numbered, Token, ANY_TEAM, LAST_MOVES, MOST_COMMANDS, MOST_SAID_BYTES, MOST_VOICE_BYTES,
 };
 pub use code::JoinCode;
-pub use doing::{BodyNews, Doing, Worn, EMOTES, LOOK_UP_DEGREES, MOST_LOOK_UP, ONE_ACT_TICKS};
+pub use doing::{BodyNews, Doing, Worn, EMOTES, LOOK_UP_DEGREES, MOST_LOOK_UP, ONE_ACT_TICKS, SWINGS_AT_NOTHING};
 pub use fight::{wound, Blade, OwnFighter, Swing, SwordDoing, PARTS};
 pub use gear::{
     ArmSeen, CloudSeen, GearLook, GearNews, GearSight, PieceLook, VatSeen, LONGEST_RECIPE_NAME, MOST_GEAR_SEEN,
@@ -58,7 +58,7 @@ pub use snapshot::{SnapshotError, SnapshotParts, LARGEST_SNAPSHOT, MOST_PARTS, P
 pub use ff_api::{Deeds, TripId};
 
 /// Goes up with every change to a message. Both sides must have the same.
-pub const PROTOCOL: u16 = 219;
+pub const PROTOCOL: u16 = 223;
 
 /// No name of a player is longer, in bytes.
 pub const LONGEST_NAME_BYTES: usize = 4 * ff_api::LONGEST_NAME;

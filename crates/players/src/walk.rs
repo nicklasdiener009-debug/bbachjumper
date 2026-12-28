@@ -150,6 +150,21 @@ pub fn swims(pos: Pos, ground: &dyn Ground) -> bool {
     Afloat(ground).carries(pos.x, pos.z).is_some_and(|high| pos.y <= high)
 }
 
+/// How far around somebody water is within reach of their hands, and how far below or above their feet.
+const DIP_MM: i32 = 1200;
+const DIP_BELOW_MM: i32 = 1500;
+
+/// Is there open water here to drink from: at the feet, or a step away?
+pub fn at_water(pos: Pos, ground: &dyn Ground) -> bool {
+    let around = [-DIP_MM, 0, DIP_MM];
+    around.iter().any(|dx| {
+        around.iter().any(|dz| {
+            let level = ground.water(pos.x.saturating_add(*dx), pos.z.saturating_add(*dz));
+            level.is_some_and(|w| (-DIP_BELOW_MM..=DIP_BELOW_MM).contains(&w.saturating_sub(pos.y)))
+        })
+    })
+}
+
 /// The ladder that a body holds on to which neither jumps nor falls: the one within its grip, once its feet have left
 /// whatever is under them.
 pub fn on_ladder(pos: Pos, ground: &dyn Ground, solids: &dyn Solids) -> Option<Box3> {

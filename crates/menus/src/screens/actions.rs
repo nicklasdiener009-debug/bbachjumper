@@ -1,10 +1,11 @@
 //! What can be done with a thing in the bag: a short list beside it, and everything that is made
 //! from it. Every entry sends a command that there is already, or leads to another screen.
 
+use super::quick::handy;
 use crate::kit::*;
 use crate::look::*;
 use crate::measured as m;
-use egui::{pos2, vec2, Align, Id, Rect, Sense, Ui, Vec2};
+use egui::{pos2, vec2, Id, Rect, Sense, Ui, Vec2};
 use serde_json::{json, Value};
 
 const WIDE: f32 = 250.0;
@@ -31,6 +32,8 @@ pub enum Act {
     Wear(Vec<u64>),
     Treat,
     Build,
+    /// On the first free quick slot.
+    Quick,
     Uses,
     Pocket(u64),
     Drop(u64),
@@ -50,6 +53,31 @@ pub struct About<'a> {
     pub room: bool,
     /// The player is on an expedition.
     pub trip: bool,
+}
+
+/// Where gear is worn that is put on from `item`, and all that is worn then, as the command takes it.
+pub fn wear(gear: &Value, item: &str) -> Option<(usize, Vec<u64>)> {
+    let one = list(&gear["armory"]).iter().find(|a| a["item"] == item)?;
+    let place = num(&one["sets"]) as usize;
+    let mut worn: Vec<u64> = list(&gear["gear"]).iter().map(|g| g.as_u64().unwrap_or(0)).collect();
+    if place >= worn.len() || worn.len() != 5 {
+        return None;
+    }
+    worn[place] = num(&one["choice"]) as u64;
+    // A weapon as it comes: the core fits the parts of the own piece.
+    if place == 0 {
+        worn[4] = 0;
+    }
+    Some((place, worn))
+}
+
+/// The goods that the own piece worn at this place counts as; none for bare hands and plain clothes.
+pub fn worn(gear: &Value, place: usize) -> Option<&str> {
+    let now = gear["gear"][place].as_u64()?;
+    // A smithed weapon has one bit more, smithed armour its parts above its make.
+    let now = if place == 0 { now & 0x7f } else { now & 3 };
+    let of = |a: &&Value| a["sets"] == place as u64 && a["choice"] == now && num(&a["own"]) > 0.0;
+    list(&gear["armory"]).iter().find(of).map(|a| text_of(&a["item"]))
 }
 
 /// The entries for `item`, with their words.
@@ -73,19 +101,12 @@ fn entries(kit: &Kit, item: &str, stack: u64, about: &About) -> Vec<(String, Act
             all.push((kit.say("bag.act.treat"), Act::Treat));
         }
     }
-    let gear = &about.gear;
-    if let Some(one) = list(&gear["armory"]).iter().find(|a| a["item"] == item) {
-        let place = num(&one["sets"]) as usize;
-        let mut worn: Vec<u64> = list(&gear["gear"]).iter().map(|g| g.as_u64().unwrap_or(0)).collect();
-        if place < worn.len() && worn.len() == 5 {
-            worn[place] = num(&one["choice"]) as u64;
-            // A weapon as it comes: the core fits the parts of the own piece.
-            if place == 0 {
-                worn[4] = 0;
-            }
-            let key = if place == 0 { "bag.act.hold" } else { "bag.act.wear" };
-            all.push((kit.say(key), Act::Wear(worn)));
-        }
+    if let Some((place, worn)) = wear(about.gear, item) {
+        let key = if place == 0 { "bag.act.hold" } else { "bag.act.wear" };
+        all.push((kit.say(key), Act::Wear(worn)));
+    }
+    if handy(kit, about.gear, item) {
+        all.push((kit.say("bag.act.quick"), Act::Quick));
     }
     let built_of = |e: &Value| e["locked_by"] == "" && list(&e["cost"]).iter().any(|c| c["item"] == item);
     let builds = list(&about.build["groups"]).iter().any(|g| list(&g["entries"]).iter().any(built_of));
@@ -173,7 +194,8 @@ pub fn uses(ui: &mut Ui, kit: &Kit, on: Rect, book: &Value) -> (Option<String>, 
     let p = ui.painter().clone();
     let close = m::word_button(ui, kit, on.left_top(), &kit.say("bag.uses.close"), m::SENTENCE, false, true).clicked();
     let room = Rect::from_min_max(on.min + vec2(0.0, 34.0), on.max);
-    let known: Vec<&Value> = list(&book["used"]).iter().filter(|r| !yes(&r["locked"])).collect();
+    let mut known: Vec<&Value> = list(&book["used"]).iter().filter(|r| !yes(&r["locked"])).collect();
+    known.sort_by_key(|r| !yes(&r["by_hand"]));
     if known.is_empty() && book["used"].is_array() {
         let words = kit.say("bag.uses.none");
         m::wrapped(&p, room.min, room.width(), &words, m::SENTENCE, m::DIM, Weight::Medium, false);
@@ -198,7 +220,7 @@ pub fn uses(ui: &mut Ui, kit: &Kit, on: Rect, book: &Value) -> (Option<String>, 
                 let words = m::fitted(p, at, room.width() - 50.0, &name, m::ITEM, colour, Weight::Fell);
                 let at = pos2(at.x, row.top() + 27.0);
                 let place = made_at(kit, r);
-                m::words(p, at, Align::Min, &place, m::LEAST, m::FAINT, Weight::Medium, false);
+                kit.write_in(p, at, room.width() - 52.0, &place, m::LEAST, m::FAINT, Weight::Medium);
                 if hand && (press.hovered() || press.has_focus()) {
                     m::line(p, words.left_bottom(), words.right_bottom(), 1.0, m::BONE, false);
                 }
@@ -220,6 +242,6 @@ pub fn wish(act: &Act, item: &str) -> Option<Value> {
         Act::Pocket(n) => json!({"do": "pocket", "item": item, "amount": n}),
         Act::Drop(n) => json!({"do": "drop", "item": item, "amount": n}),
         Act::Split(n, stack) => json!({"do": "split", "item": item, "stack": stack, "amount": n}),
-        Act::Make(_) | Act::Treat | Act::Build | Act::Uses => return None,
+        Act::Make(_) | Act::Treat | Act::Build | Act::Quick | Act::Uses => return None,
     })
 }

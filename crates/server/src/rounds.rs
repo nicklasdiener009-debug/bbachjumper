@@ -226,8 +226,11 @@ impl Rounds {
             new.recover(id, options, away.iter().any(|a| a.0 == id), go_back)?;
         }
         for (host, trip) in away {
-            let open =
-                new.ledger.as_ref().and_then(|l| l.book().line(trip)).is_some_and(|l| l.state == LineState::Open {});
+            // Home can have saved the departure before the ledger opened the trip.
+            // With a lobby, a trip missing from this ledger may belong to another server.
+            let line = new.ledger.as_ref().and_then(|l| l.book().line(trip));
+            let pending = options.lobby.is_none() && !new.voided.contains(&host);
+            let open = line.map_or(pending, |l| l.state == LineState::Open {});
             if open && !new.places.contains_key(&host) {
                 let path = new.path(host);
                 if !go_back {

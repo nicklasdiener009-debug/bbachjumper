@@ -597,6 +597,10 @@ void AFFBlocks::PutUp()
 		return;
 	}
 	Library.buildings(Link->Client(), Bytes.GetData(), size_t(Bytes.Num()));
+	// The models were made for the land's own buildings, which come first; the mines under it are not among them.
+	TArray<uint8> Own;
+	Own.SetNumUninitialized(int32(Library.land_buildings(Link->Client(), nullptr, 0)));
+	Library.land_buildings(Link->Client(), Own.GetData(), size_t(Own.Num()));
 	FFBlocksFile::All All;
 	if (!FFBlocksFile::Read(Bytes.GetData(), size_t(Bytes.Num()), All))
 	{
@@ -611,7 +615,7 @@ void AFFBlocks::PutUp()
 		return;
 	}
 	TSet<int32> Hidden;
-	const TArray<FBox2D> Modelled = PutUpModels(this, ModelsFor(Bytes), Hidden);
+	const TArray<FBox2D> Modelled = PutUpModels(this, ModelsFor(Own), Hidden);
 	// The boxes that no model of the factory's draws.
 	std::vector<FFBlocksFile::Block> Shown;
 	for (size_t i = 0; i < All.Blocks.size(); ++i)

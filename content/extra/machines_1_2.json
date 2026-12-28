@@ -1175,6 +1175,32 @@
   "slots": []
  },
  {
+  "id": "trencher_table",
+  "name": "Trencher Table",
+  "kind": "storage",
+  "stage": "settlement",
+  "size_cm": [
+   200,
+   200,
+   200
+  ],
+  "ports": [
+   {
+    "id": "belt_in_1",
+    "kind": "belt",
+    "flow": "in",
+    "pos_cm": [
+     0,
+     100,
+     -100
+    ],
+    "facing": "south"
+   }
+  ],
+  "tiers": [],
+  "slots": []
+ },
+ {
   "id": "storehouse",
   "name": "Storehouse",
   "kind": "storage",

@@ -243,7 +243,8 @@ enum {
     FF_UNSHEATHING = 30,
     FF_SHEATHING = 31,
     FF_WHISTLING = 32, /* calls a horse */
-    FF_SMITHING = 33
+    FF_SMITHING = 33,
+    FF_SWINGING = 34  /* strikes at nothing: with the tool `in_hand`, or the bare fist */
 };
 
 typedef struct FfMe {
@@ -680,7 +681,8 @@ typedef struct FfFrame {
     size_t spider_count;
     uint32_t steers; /* 1: the player steers a clockwork spider. `me` is where it is, FfEyes are its lens, and the
                       * own body is among `bodies` */
-    uint32_t reserved4;
+    uint32_t waits_in_hand; /* what the own right hand holds while it has nothing to do: 0 nothing, 1 the hammer (there is
+                             * something to build in it), otherwise 2 + the item (a tool of the bag) */
 } FfFrame;
 
 /* What a machine is doing, or the first thing that keeps it from working. */
@@ -1138,7 +1140,8 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_LEAD = 43, /* offers fodder to a sheep of a wild flock, which follows then */
        FF_USE_TAME = 44, /* offers fodder to a wild horse, which is the team's then */
        FF_USE_TURN_HOUR = 45, /* held for 1.5 seconds it calls an early night over the whole world, FF_KEY_RAISE a storm */
-       FF_USE_HOUR_RESTS = 46 /* the great clock was turned not long ago */ };
+       FF_USE_HOUR_RESTS = 46, /* the great clock was turned not long ago */
+       FF_USE_DRINK = 47 /* drink from the open water one stands at */ };
 
 typedef struct FfHands {
     uint32_t size;
@@ -1210,6 +1213,9 @@ const FfTile *ff_tile(FfClient *client, uint32_t column, uint32_t row);
  * its lamps, as a .ffblocks file (crates/terrain/PACK.md). Writes up to `room` bytes and gives how many there
  * are, 0 for bare land. Ask anew when FfFrame.land changes. */
 size_t ff_buildings(FfClient *client, uint8_t *bytes, size_t room);
+/* The same without the mines under the land: byte for byte the land's own .ffblocks file, by which its models are
+ * found. Its boxes and spots are the first of those in ff_buildings, in the same order. */
+size_t ff_land_buildings(FfClient *client, uint8_t *bytes, size_t room);
 /* Valid until ff_close; `unlocked` and FfUnlock.state change with ff_update. */
 const FfCatalogue *ff_catalogue(FfClient *client);
 

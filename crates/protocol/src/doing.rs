@@ -69,6 +69,8 @@ wire_enum! {
         32 Whistling {},
         /// Smiths or mends a piece with the hammer.
         33 Smithing {},
+        /// At nothing: with the tool that waits in the hand, or else the bare fist. Comes with `SWINGS_AT_NOTHING`.
+        34 Swinging {},
     }
 }
 
@@ -83,6 +85,9 @@ pub const EMOTES: [Doing; 8] = [
     Doing::Bows {},
     Doing::Dances {},
 ];
+
+/// `ClientMessage::Emote` with this number is no gesture of the page: hands strike where nothing is.
+pub const SWINGS_AT_NOTHING: u8 = 255;
 
 impl Default for Doing {
     fn default() -> Self {
@@ -135,6 +140,7 @@ impl Doing {
             Mine { .. } | Chop { .. } => (Self::Gathering {}, None),
             CraftByHand { .. } => (Self::Crafting {}, None),
             Eat { .. } => (Self::Eating {}, None),
+            DrinkWater {} => (Self::Drinking {}, None),
             Treat { .. } => (Self::Treating {}, None),
             Mount { entity } => (Self::Mounting {}, Some(entity)),
             Dismount {} => (Self::Dismounting {}, None),
@@ -200,6 +206,7 @@ impl Doing {
             Self::Unsheathing {} => 16,
             Self::Sheathing {} => 22,
             Self::Whistling {} => 26,
+            Self::Swinging {} => 13,
             _ => ONE_ACT_TICKS,
         }
     }

@@ -289,6 +289,7 @@ void AFFSky::Turn(const FfWeather& Weather)
 	{
 		Paint->SetScalarParameterValue(TEXT("Night"), Weather.night);
 		Paint->SetScalarParameterValue(TEXT("Moon"), bDay ? 0.f : FMath::Max(Share, 0.001f));
+		Paint->SetScalarParameterValue(TEXT("Shut"), FFDay::Closed(Weather.cloud, Weather.rain) * (1.f - Weather.night));
 		Paint->SetScalarParameterValue(TEXT("Cover"), 0.32f + 0.63f * Weather.cloud);
 		// Where the sun has gone down the sky still glows, so this never follows the moon.
 		Paint->SetVectorParameterValue(TEXT("ToGlow"), FLinearColor(-Away(FMath::Max(Weather.sun_height, 0.f), Weather.sun_from).Vector()));

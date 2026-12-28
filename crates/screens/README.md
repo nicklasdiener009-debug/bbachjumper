@@ -9,7 +9,7 @@ Ids are the text ids of the content. Amounts of liquids are in litres. `per_min`
 | ask | with | answer |
 |---|---|---|
 | `catalogue` | | `texts` by key (`item.plank.name`, `machine.kiln.description`, `unlock.joinery.lesson`), `items` (form, category, stack), `makes` {recipe: its first product}, `stages` in order |
-| `build_menu` | | `groups` [{id: dig, make, force, move, store, special, walls; `entries`}]. Entry: `kind` for the build tool (machine, junction, line, structure, vehicle), `text` (the kind for names: machine, transport, structure), `id`, `cost` [{item, need, have}], `can_pay`, `locked_by` (an unlock, or ""), `facts` |
+| `build_menu` | | `groups` [{id: dig, make, force, move, store, special, walls; `entries`}]. Entry: `kind` for the build tool (machine, junction, line, structure, vehicle), `text` (the kind for names: machine, transport, structure), `id`, `cost` [{item, need, have}], `can_pay`, `locked_by` (an unlock, or ""; of later stages only belts, lifts, pipes and shafts are told), `facts` |
 | `machine` | `entity` | see below |
 | `bag` | | `slots`, `stacks` [{item, amount, stack}], `by_hand` [{recipe, inputs [{item, need, have}], outputs [{item, amount}], seconds, times, bench}] |
 | `chest` | `entity` | `machine`, `slots`, `tank_l`, `stacks` |

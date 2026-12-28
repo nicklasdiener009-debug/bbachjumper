@@ -149,22 +149,36 @@ impl Screens {
         const GROUPS: [&str; 7] = ["dig", "make", "force", "move", "store", "special", "walls"];
         let open = self.open("now");
         let last = self.all.stage_order(&self.game.stage);
-        let mut groups: BTreeMap<&str, Vec<(u32, u32, Value)>> = BTreeMap::new();
+        let mut groups: BTreeMap<&str, Vec<([u32; 5], Value)>> = BTreeMap::new();
         let part = |id: &str| {
             let kind = self.all.structures.get(id).map(|s| s.kind.as_str());
             matches!(kind, Some("floor" | "stairs" | "wall" | "gate" | "roof"))
         };
+        let place_of = |by: &str, id: &str| {
+            let unlock = self.all.given_by(by, id);
+            (unlock.map_or(0, |u| self.all.stage_order(&u.stage)), unlock.map_or(0, |u| u.order))
+        };
+        // Every tier of these shows from the start, behind the first one, so that one sees how far they go.
+        let ladder = |by: &str, id: &str| {
+            let line = self.all.transports.get(id).filter(|_| by == "transport")?;
+            matches!(line.kind.as_str(), "belt" | "lift" | "pipe" | "shaft").then_some(())?;
+            self.all.transports.values().filter(|t| t.kind == line.kind).map(|t| place_of("transport", &t.id)).min()
+        };
         let mut add = |group, kind: &str, by: &str, id: &str, is_open: bool, cost: &[Amount], facts: Value| {
             let unlock = self.all.given_by(by, id);
+            let first = ladder(by, id);
             let stage = unlock.map_or(0, |u| self.all.stage_order(&u.stage));
-            if !is_open && (stage > last || unlock.is_none_or(|u| u.how == "found")) {
+            if !is_open && (stage > last && first.is_none() || unlock.is_none_or(|u| u.how == "found")) {
                 return;
             }
             let (cost, can_pay) = self.price(cost);
             let locked_by = unlock.filter(|_| !is_open).map_or("", |u| u.id.as_str());
             let entry = json!({"kind": kind, "text": by, "id": id, "cost": cost, "can_pay": can_pay, "locked_by": locked_by, "facts": facts,
                 "raised": self.game.raises && (kind == "machine" || kind == "structure" && part(id))});
-            groups.entry(group).or_default().push((stage, unlock.map_or(0, |u| u.order), entry));
+            let own = place_of(by, id);
+            let family = first.unwrap_or(own);
+            let key = [family.0, family.1, first.is_none().into(), own.0, own.1];
+            groups.entry(group).or_default().push((key, entry));
         };
         for m in self.all.machines.values() {
             let group = match m.kind.as_str() {
@@ -215,8 +229,8 @@ impl Screens {
             .iter()
             .filter_map(|g| {
                 let mut list = groups.remove(g)?;
-                list.sort_by_key(|e| (e.0, e.1));
-                Some(json!({"id": g, "entries": list.into_iter().map(|e| e.2).collect::<Vec<_>>()}))
+                list.sort_by_key(|e| e.0);
+                Some(json!({"id": g, "entries": list.into_iter().map(|e| e.1).collect::<Vec<_>>()}))
             })
             .collect();
         json!({"groups": groups})
@@ -372,7 +386,8 @@ impl Screens {
     }
 
     fn bag(&self) -> Value {
-        json!({"slots": self.game.bag_slots, "stacks": self.stacks(&self.game.bag), "by_hand": self.hand(None)})
+        json!({"slots": self.game.bag_slots, "stacks": self.stacks(&self.game.bag), "by_hand": self.hand(None),
+            "tool": self.game.tool})
     }
 
     fn chest(&self, entity: u64) -> Option<Value> {
@@ -638,7 +653,8 @@ impl Screens {
                 json!({"id": p.id, "health": p.health, "most": p.most, "wounds": p.wounds, "armour": p.armour, "treatments": can})
             })
             .collect();
-        json!({"parts": parts, "life": self.game.life, "treating": self.game.treating})
+        json!({"parts": parts, "life": self.game.life, "food": self.game.food, "water": self.game.water,
+            "treating": self.game.treating})
     }
 
     /// Everything that some machine can make, for the planner's list.
@@ -770,4 +786,26 @@ impl Screens {
 /// What a trade, a meal or a skill changes.
 fn changes(knack: &Knack) -> Vec<Value> {
     knack.changes().iter().map(|(of, n)| json!({"of": of, "n": n})).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Catalogue, Game, Screens};
+    use serde_json::json;
+    use std::path::Path;
+
+    #[test]
+    fn a_new_team_sees_every_belt_in_a_row_and_what_opens_it() {
+        let content = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
+        let game: Game = serde_json::from_value(json!({"stage": "settlement"})).unwrap();
+        let menu = Screens::new(Catalogue::load(&content, "en").unwrap(), game).ask(&json!({"ask": "build_menu"}));
+        let groups = menu["groups"].as_array().unwrap();
+        let moves = groups.iter().find(|g| g["id"] == "move").unwrap()["entries"].as_array().unwrap();
+        let first = moves.iter().position(|e| e["id"] == "belt_1").unwrap();
+        let speeds = moves[first..first + 6].iter().map(|e| e["facts"]["per_min"].as_f64().unwrap() as u32);
+        assert_eq!(speeds.collect::<Vec<_>>(), [60, 100, 150, 300, 400, 600]);
+        assert!(moves[first..first + 6].iter().all(|e| e["locked_by"] != ""));
+        // Other things of later stages stay a surprise.
+        assert!(moves.iter().all(|e| e["id"] != "airship"));
+    }
 }

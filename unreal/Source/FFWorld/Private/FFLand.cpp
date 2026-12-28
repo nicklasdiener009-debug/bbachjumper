@@ -446,6 +446,7 @@ void AFFLand::ShowFloods()
 		{
 			UStaticMeshComponent* Pool = NewObject<UStaticMeshComponent>(this);
 			Pool->SetMobility(EComponentMobility::Movable);
+			Pool->bAffectDistanceFieldLighting = false;
 			Pool->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
 			Pool->SetMaterial(0, WaterLook());
 			Pool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -1006,6 +1007,7 @@ bool AFFLand::Grow(const FVector& Eyes)
 		Copies.Reach = float(ReachOf(Next.Z) * 100.0);
 		Copies.Shadow = Look->Shadow && Less.Shadows;
 		// Animals fly as far as they are drawn, or they would drop to the ground.
+		Copies.Leafy = Look->Sway > 0.f;
 		Copies.Sway = Look->Sway * 100.f * (Look->Flies ? 1.f : Less.Wind);
 		Copies.Places.Emplace(FRotator(One.Pitch, One.Yaw, One.Roll), Place, FVector(One.Size * (Bush ? 1.0 : Less.Size()) * (Grows ? (1.f - .45f * Bare) * (1.f - .55f * Burnt) : 1.f)));
 		Copies.Tints.Emplace(One.Tint[0], One.Tint[1], One.Tint[2]);
@@ -1262,7 +1264,9 @@ bool AFFLand::Plant(const FVector& Eyes, double Within)
 		Copies.Places = MoveTemp(Group.Places);
 		Copies.Tints = MoveTemp(Group.Tints);
 		Copies.Shade = Looks->Shades.FindRef(Shape).Get();
-		Copies.Sway = Looks->Things[Sort < 0 ? OreSort : Sorts[Sort]].Sway * 100.f * FFFSpare::Now().Wind;
+		const float Sway = Looks->Things[Sort < 0 ? OreSort : Sorts[Sort]].Sway;
+		Copies.Leafy = Sway > 0.f;
+		Copies.Sway = Sway * 100.f * FFFSpare::Now().Wind;
 		UInstancedStaticMeshComponent* Throws = nullptr;
 		UInstancedStaticMeshComponent* Shown = Copies.PutUp(this, Shape, &Throws);
 		if (Sort >= 0)

@@ -38,6 +38,8 @@ commands (`crates/api`), in fixed steps.
 | Trading face to face with another team at a Market Hall | rules `crates/world/src/deals.rs` (save section 72), screen `menus/src/screens/deals.rs` (tab "Trade" of the team page), told by `Deals` messages in `crates/server/src/guest.rs`; tests `crates/world/tests/cheats.rs`, `crates/server/tests/deals.rs` |
 | Trade contracts | `crates/economy/src/orders.rs` (numbers: `content/source/orders.json`), `crates/world/src/orders.rs`, screen `menus/src/screens/contract.rs` |
 | Trades, meals and drinks | `crates/world/src/folk.rs`, `content/source/trades.json` |
+| Food and water: draining, hunger, drinking by hand, the Trencher Table | `crates/world/src/needs.rs`, numbers `needs_*` and `table_*` in `content/source/players.json`, amounts per meal in `trades.json`, tests `crates/world/tests/needs.rs`, two players `crates/server/tests/needs.rs` |
+| Making by hand: the one screen (key `craft`, from the bag and every bench), progress during play | `crates/menus/src/screens/craft.rs` (`Held`: one after the other while the button is down), which benches are in reach `Client::bench_near`; what puts a weapon away by itself: `PlayerCommand::from_menu` |
 | Skills learned by doing: practice, ranks, abilities, the skill key and page | `crates/world/src/skills.rs`, `crates/world/src/abilities.rs`, `content/source/skills.json`, `crates/menus/src/screens/skills.rs` |
 | Home trips | `crates/world/src/travel.rs`, `crates/trips` |
 | Expedition rounds | `crates/world/src/round.rs`, `crates/expeditions` |
@@ -62,7 +64,7 @@ commands (`crates/api`), in fixed steps.
 | How animals look and move | `unreal/Source/FFPeople/Private/`: `FFBeast.cpp` (bones, gaits, feet), `FFAnimals.cpp` (which does what; horses come through `FFLink/Public/FFHorses.h`); tests `unreal/Make/people_test/beasts.cpp` |
 | Game to hunt | `crates/animals/src/wild.rs`, `crates/world/src/wild.rs` (numbers: `wild_...` in `content/source/animals.json`) |
 | Geese, goats and stags of one country | `LOCAL_HERDS` in `crates/world/src/wild.rs`, the stag's charge in `crates/world/src/beasts.rs`, numbers `wild_goose_*`, `wild_goat_*`, `wild_stag_*`, `stag_*`, tests `crates/world/tests/locals.rs`; flight in `FFBeast.cpp` (`Spread`) |
-| Steam wagon | driven like a horse (`crates/animals/src/lib.rs`, fire and fuel in `step`), numbers `steam_wagon_*` in `content/source/animals.json`, fuels in `content/source/build.py`, model `steam_wagon` in `unreal/Make/factory_parts/standin.py`, two players in `crates/world/tests/steam_wagon.rs` |
+| Steam wagon | driven like a horse (`crates/animals/src/lib.rs`, fire and fuel in `step`), numbers `steam_wagon_*` in `content/source/animals.json`, fuels in `content/source/build.py`, model in `assets/source/models/fine/steam_wagon/` (game files `steam_wagon*` beside the machines', over the stand-in in `standin.py`), two players in `crates/world/tests/steam_wagon.rs` |
 | Airship | flies as a mount (`fly` in `crates/animals/src/gait.rs`; no-fly and no getting off aloft in `crates/world/src/mounts.rs`), numbers `airship_*` in `content/source/animals.json`, model in `assets/source/models/fine/airship/` (game files `airship*` beside the machines', over the stand-in in `standin.py`), tests `crates/world/tests/airship.rs`, film `unreal/Data/airship.json` |
 | Horse breeding | rules `crates/world/src/breeding.rs`, what is inherited `crates/animals/src/blood.rs`, numbers `breed_...` in `content/source/animals.json`, two-player tests `crates/world/tests/breeding.rs` |
 | "While you were away" and the season contests after the great clock | `crates/world/src/seasons.rs` (numbers `away_*`, `contest_*`, save section 71), prizes are recipe drawings (`find_*`), tests `crates/world/tests/contests.rs` |
@@ -101,7 +103,9 @@ commands (`crates/api`), in fixed steps.
 | C interface for engines | `crates/client-core/include/ff_client.h`, `src/c.rs` |
 | Everything with a key, for a controller (hold View) | `crates/menus/src/screens/pages.rs`, the holding in `AFFPlayerController::PlayerTick` |
 | Which pages have keys, and their tabs | `crates/menus/src/screens/rail.rs` |
-| What can be done with a thing in the bag, what is being made by hand | `crates/menus/src/screens/actions.rs`, `making` in `screens/bag.rs` (counted in `lib.rs` from the `crafted` news; the server tells no queue) |
+| The quick slots: tools, weapons and buildings on the number keys | drawn, dragged onto and chosen in `crates/menus/src/screens/quick.rs` (`Menus::use_slot`), kept by the engine in `AFFHands::ReadBar`/`Lay`; the tool that waits in the hand: `ClientMessage::Holds`, `Doings::holds` in `crates/server/src/doing.rs` |
+| Windows over the running game (bag, chest, crafting, building) | `Kit::over` in `crates/menus/src/kit.rs`; whole pages are `Kit::window` |
+| What can be done with a thing in the bag, what is being made by hand | `crates/menus/src/screens/actions.rs`, `making` in `screens/craft.rs` (counted in `lib.rs` from the `crafted` news; the server tells no queue) |
 | Recipe book: what makes and uses a thing | `crates/menus/src/screens/book.rs`, a tab of the planner; answered by `book` in `crates/screens/src/answers.rs` |
 | Up-time, force graph; achievements | `crates/menus/src/record.rs`, `crates/screens/src/awards.rs`, both shown in the notebook |
 | Credits | `crates/menus/src/screens/settings.rs` (`CREDITS`); the code of others and free assets in `crates/menus/text/third_party.txt`, written by `tools/credits/third_party.py` (run it after `Cargo.lock` or an asset list changes) |
@@ -133,7 +137,7 @@ commands (`crates/api`), in fixed steps.
 | Plates that come off armour | `unreal/Source/FFPeople/Private/`: `FFShed.h` (what comes off when, how it falls), `FFPlates.cpp`; the material `worn` in `unreal/Make/people.py`; test `unreal/Make/people_test/run.cpp` |
 | What a fighter sees on the screen (ring, breath, blows) | `crates/menus/src/screens/fight.rs`, told each picture by `Door::fight` in `crates/client-lib/src/c.rs` |
 | Game data | edit `content/source/`, then `python3 content/source/build.py` writes `content/data/` |
-| The start of a real game, played by two on the real land | `crates/server/tests/whole_game.rs` (by hand, needs the map pack: `FF_MAP`) |
+| The start of a real game, played by two on the real land | `crates/server/tests/whole_game.rs` (GitHub plays it on the real map after every change that can affect it; by hand it needs the map pack: `FF_MAP`) |
 | What stands on a land from the start, drawn | `ff_buildings` in `ff_client.h`, `unreal/Source/FFWorld/Private/FFBlocks.cpp`; anew after each crossing |
 | Which land a game from the main menu gets | `unreal/Data/Made/world.ffmap` (put there by `make.py library`), else a small made-up one: `FFLinkSubsystem.cpp` |
 | Very rare finds | `crates/world/src/finds.rs`, numbers in `content/source/world_finds.json`; HUD `crates/menus/src/screens/hud.rs`, Unreal stand-ins `FFFinds` |

@@ -331,6 +331,35 @@ def _leaf(stone):
         kit.box("iron_forged", (.07, .05, .03), (-.605, 0, z - .095), edge=0)
 
 
+def timber_belt_wall():
+    """A wall a belt passes through: the way is 1.2 m wide from 0.6 to 2.2 m, lined with stout oak and iron corners,
+    under the same rail and great pointed arch as its neighbours."""
+    timber_frame()
+    for s in (-1, 1):
+        x0, x1 = sorted((s * .60, s * .76))          # the posts of the way
+        both("oak_dark", rect(x0, x1, .22, 2.40), .14, .022)
+        a, b = sorted((s * .76, s * 1.86))
+        both("oak_dark", rect(a, b, 1.02, 1.16), RAIL, .014)
+        boards(a, b, .22, 1.02, .275)
+        boards(a, b, 1.16, 3.80, .275)
+        both("oak_dark", [(s * 1.86, 1.72), (s * 1.86, 1.92), (s * .76, 2.90), (s * .76, 2.70)], RAIL - .008, .012, grain=2)
+    both("oak_dark", rect(-.60, .60, .46, .60), .14, .018)          # the sill
+    both("oak_dark", rect(-.84, .84, 2.20, 2.40), .15, .026)        # the lintel
+    boards(-.60, .60, .22, .46, .2, flat=True)
+    boards(-.76, .76, 2.40, 3.80, .253)
+    for side in curve(1.46, 2.40, .8, .11, 8):
+        both("oak_dark", side, BRACE, .014, grain=2)
+    cog("iron_forged", 0, 2.86, .22, 10, FRAME + .006, CORE, .004)
+    for s in (-1, 1):            # iron angles keep the way from being knocked about
+        for z, up in ((.60, 1), (2.20, -1)):
+            line = [(s * .60, z), (s * .72, z), (s * .72, z - up * .03), (s * .63, z - up * .03)]
+            x0, x1 = sorted((s * .60, s * .66))
+            both("iron_forged", rect(x0, x1, min(z, z + up * .24), max(z, z + up * .24)), .147, .003, .13)
+            nails([(s * .63, z + up * .05), (s * .63, z + up * .19)], .147)
+    _corner_irons()
+    pegs([(s * .68, z) for s in (-1, 1) for z in (.31, 1.09, 2.30)] + [(s * 1.93, z) for s in (-1, 1) for z in (.11, 1.09, 3.90)])
+
+
 def timber_door():
     timber_frame(sill=False)
     for s in (-1, 1):
@@ -471,6 +500,28 @@ def _stone_wall(second):
         both("stone_cut", rect(-1.34, 1.34, .46, .62), .084, .022, BRICK - .01)
         cog("stone_cut", 0, 2.93, .30, 8, .082, BRICK - .01, .012)
         nails([(0, 2.93)], .076, .06)
+
+
+def stone_belt_wall():
+    """The workshop wall with its way for a belt: dressed jambs, long and short, a lintel of three stones and a relieving
+    arch above with a wheel in it."""
+    stone_frame()
+    for s in (-1, 1):
+        a, b = sorted((s * .60, s * 1.82))
+        brick(a, b, .42, 3.74)
+        h = (2.20 - .60) / 5
+        for i in range(5):
+            x0, x1 = sorted((s * .60, s * (.60 + (.34 if i % 2 == 0 else .22))))
+            ashlar(x0, x1, .60 + i * h, .60 + (i + 1) * h, STONE)
+    brick(-.60, .60, .42, .46)
+    brick(-.60, .60, 2.20, 3.74)
+    run_of_stones((-.98, 0, .98), .42, .60, .098, .024)
+    run_of_stones((-.98, -.30, .30, .98), 2.20, 2.46, .098, .024)
+    arch_of_stones(0, 1.62, 2.46, .82, .17, 2.46, stones=5, legs=0, impost=False)
+    cog("stone_cut", 0, 2.86, .22, 10, .078, BRICK - .01, .012)
+    nails([(0, 2.86)], .076, .045)
+    for x in (-1.30, 1.30):
+        anchor(x, 1.50)
 
 
 def stone_wall():
@@ -753,4 +804,5 @@ def _whole(build):
 FINER = {"brick_wall": 1.6, "stone_wall_2": 1.4}
 
 PIECES = {f.__name__: _whole(f) for f in (timber_wall, timber_wall_2, stone_wall, stone_wall_2, brick_wall, timber_door, stone_door,
-                                  timber_gable, timber_gable_half, stone_gable, stone_gable_half)}
+                                  timber_gable, timber_gable_half, stone_gable, stone_gable_half,
+                                  timber_belt_wall, stone_belt_wall)}

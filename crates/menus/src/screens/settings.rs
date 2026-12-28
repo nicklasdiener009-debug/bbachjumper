@@ -108,7 +108,7 @@ fn credits(ui: &mut Ui, kit: &Kit, open: egui::Id) -> Next {
         // Line by line: one label of all of it would be a great thing to lay out.
         for line in THIRD_PARTY.lines() {
             match line {
-                "Surfaces and plants" | "Code of others" => kit.heading(ui, line),
+                "Surfaces and plants" | "Recordings" | "Code of others" => kit.heading(ui, line),
                 "" => ui.add_space(8.0),
                 _ => drop(kit.text(ui, line, SMALL, TEXT, Weight::Regular)),
             }
@@ -160,6 +160,7 @@ const KEYS: [(&str, &[&str]); 3] = [
             "tool_arm",
             "photo",
             "bag",
+            "craft",
             "map",
             "chat",
             "talk",

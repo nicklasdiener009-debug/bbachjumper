@@ -15,6 +15,10 @@
      "plank",
      "timber_beam",
      "peg"
+    ],
+    "structures": [
+     "timber_foundation",
+     "timber_foundation_stairs"
     ]
    },
    "tasks": [
@@ -78,8 +82,6 @@
     ],
     "structures": [
      "plank_floor",
-     "timber_foundation",
-     "timber_foundation_stairs",
      "timber_stairs",
      "timber_ladder",
      "timber_post",
@@ -174,7 +176,8 @@
     ],
     "machines": [
      "farmstead",
-     "chest"
+     "chest",
+     "trencher_table"
     ]
    },
    "tasks": [
@@ -5165,6 +5168,7 @@
    "shaping_bench",
    "storehouse",
    "stud_fold",
+   "trencher_table",
    "wall_store",
    "water_wheel",
    "weaving_shed"

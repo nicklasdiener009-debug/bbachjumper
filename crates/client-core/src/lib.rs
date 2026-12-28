@@ -76,8 +76,8 @@ use ff_combat::{Gear, DEEP};
 use ff_content::{Amounts, Content, ItemId};
 use ff_factory::{Factory, Seen};
 pub use ff_hands::{name_of, named, tidy_name, LONGEST_NAME};
-use ff_protocol::ClientMessage;
 use ff_protocol::Swing;
+use ff_protocol::{ClientMessage, SWINGS_AT_NOTHING};
 use ff_terrain::{Flood, FloodRules, Map};
 use offline::Offline;
 use online::{Address, Online};
@@ -225,6 +225,11 @@ impl work::Game for Source {
             tied,
         }
     }
+}
+
+/// Hands that do this may strike at nothing in between. What is crafted goes on meanwhile.
+fn may_swing(doing: Doing) -> bool {
+    matches!(doing, Doing::Idle {} | Doing::Swinging {} | Doing::Crafting {}) || doing.lasts().is_some()
 }
 
 impl Client {
@@ -730,7 +735,31 @@ impl Client {
 
     /// The own body, already where the player wants it to be.
     pub fn me(&self) -> Me {
-        self.view.me()
+        let mut me = self.view.me();
+        // The own hand strikes at once, not when the server has told everybody.
+        if me.does.doing == (Doing::Swinging {}) {
+            (me.does.doing, me.does.in_hand) = (Doing::Idle {}, None);
+        }
+        let swing = self.view.hands.swung.filter(|(since, _)| self.moment().0 < since + Doing::Swinging {}.takes());
+        if let Some((since, tool)) = swing.filter(|_| may_swing(me.does.doing)) {
+            (me.does.doing, me.does.since, me.does.in_hand) = (Doing::Swinging {}, since, tool);
+        }
+        me
+    }
+
+    /// Strikes at nothing, with the tool that waits in the hand or the bare fist. The server is told for everybody else.
+    fn swing(&mut self) {
+        let now = self.moment().0;
+        let busy = self.view.hands.swung.is_some_and(|(since, _)| now < since + Doing::Swinging {}.takes());
+        let me = self.view.me();
+        let up = !self.steers() && !self.view.lies() && me.riding.is_none() && self.own_ladder().is_none();
+        // While the line is down the server would take it for nonsense and end the visit.
+        if busy || !up || !may_swing(me.does.doing) || self.state() != &State::Playing {
+            return;
+        }
+        let bag = self.view.slots.iter().flatten().map(|s| s.item);
+        self.view.hands.swung = Some((now, self.view.content.tool_at_hand(self.view.hands.tool, bag)));
+        self.emote(SWINGS_AT_NOTHING);
     }
 
     /// The ladder that we hold on to.
@@ -875,6 +904,11 @@ impl Client {
         let number = |id: &str, else_| self.view.content.balance.get(id).map_or(else_, |n| *n as i32);
         let deep = if spell >= DEEP { number("fight_spell_deep_radius_pct", 100) } else { 100 };
         number(&format!("fight_{name}_radius_mm"), 2000) * deep / 100
+    }
+
+    /// Food and water, 0 to 100.
+    pub fn needs(&self) -> (u8, u8) {
+        self.view.needs
     }
 
     pub fn health(&self) -> &Health {
@@ -1214,6 +1248,33 @@ impl Client {
     /// Shows a gesture to all around: one of `EMOTES`, counted from 1, or 0 to end it.
     pub fn emote(&mut self, kind: u8) -> bool {
         self.tell(&ClientMessage::Emote { kind })
+    }
+
+    /// Takes this tool out of the bag into the hand, where it waits. False when it is none or isn't carried, and while
+    /// the line is being made: the server ends a line that says this before the player is in.
+    pub fn hold_tool(&mut self, tool: ItemId) -> bool {
+        if matches!(self.source, Source::Online(_)) && self.state() != &State::Playing {
+            return false;
+        }
+        let bag = self.view.slots.iter().flatten().map(|s| s.item);
+        if self.view.content.tool_at_hand(Some(tool), bag) != Some(tool) {
+            return false;
+        }
+        self.hold(None);
+        self.view.hands.tool = Some(tool);
+        // The blow or the work before was done with another one.
+        self.view.hands.swung = None;
+        if matches!(self.view.does.doing, Doing::Gathering {} | Doing::Swinging {}) {
+            self.view.does.in_hand = Some(tool);
+        }
+        self.tell(&ClientMessage::Holds { tool });
+        true
+    }
+
+    /// The tool that waits in the hand, as far as nothing to build is in it.
+    pub fn tool_in_hand(&self) -> Option<ItemId> {
+        let bag = self.view.slots.iter().flatten().map(|s| s.item);
+        self.view.content.tool_at_hand(self.view.hands.tool, bag).filter(|_| self.view.hands.grip.choice().is_none())
     }
 
     /// Sends 40 ms of the own voice, or that it ended if `sound` is empty. Lost while the line is down.

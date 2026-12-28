@@ -153,6 +153,8 @@ messages! {
         /// Parcels of the own team in sight: those that are new, fell or had something
         /// taken out, and those that are gone.
         32 Parcels { list: Vec<ParcelSeen>, gone: Vec<EntityId> } Reliable LIST_BYTES;
+        /// How much food and water the player still has, 0 to 100. Whenever that changes; full until told.
+        78 Needs { food: u8, water: u8 } Reliable 8;
         /// What this player fights with and wears, see `PlayerCommand::Equip`. Whenever it changes, and after
         /// `Welcome` unless it is the plain sword and clothes.
         33 Gear { gear: GearCode } Reliable 24;
@@ -1282,6 +1284,7 @@ impl ServerMessage {
                     && wounds.len() == crate::PARTS
                     && parts.iter().chain([life, walk_pct]).all(|p| *p <= 100)
             }
+            Self::Needs { food, water } => *food <= 100 && *water <= 100,
             Self::Gear { gear } => ff_combat::Gear::from_code(*gear).is_some(),
             Self::Doors { list } => list.len() <= MOST_ENTRIES,
             Self::Calls { list } => list.len() <= MOST_CALLS,

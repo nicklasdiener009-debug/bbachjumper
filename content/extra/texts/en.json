@@ -988,6 +988,8 @@
  "machine.storehouse.name": "Storehouse",
  "machine.stud_fold.description": "Put 30 bales of fodder in it and leave two grown horses beside it: they have a foal, a little like both.",
  "machine.stud_fold.name": "Stud Fold",
+ "machine.trencher_table.description": "Lead bread and drink here, or put them in by hand. Whoever of your team is hungry or thirsty close by takes a serving, and a serving goes further in company.",
+ "machine.trencher_table.name": "Trencher Table",
  "machine.tunnel_oven.description": "Goods ride through one long fire. Cold it is slow, hot it beats two kilns. Keep it fed, or it cools.",
  "machine.tunnel_oven.name": "Tunnel Oven",
  "machine.wall_store.description": "Bricks and iron go in, and the walls near it stay strong. When it's empty, they crumble.",

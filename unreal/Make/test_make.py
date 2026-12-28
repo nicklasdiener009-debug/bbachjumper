@@ -76,6 +76,13 @@ class Guest(unittest.TestCase):
         self.assertEqual([r for r in runs if "settings()" not in r],
                          ['"-FFMenu", f"-FFWorlds={player / \'worlds\'}", f"-GameUserSettingsINI={kept}", *the_land(), "-ForceRes", wide=1600 * times, high=900 * times, person=True)'])
 
+    def test_another_screen_and_another_sky(self):
+        with mock.patch.object(sys, "argv", ["make.py", "costs", "--size=2560x1440", "--weather=hour=0,rain=1"]):
+            self.assertEqual(make.screen(), ({"wide": 2560, "high": 1440}, ["-ForceRes"]))
+            self.assertEqual(make.sky(), ["-FFWeather=hour=0,rain=1"])
+        with mock.patch.object(sys, "argv", ["make.py", "costs", "--size=big"]), self.assertRaises(SystemExit):
+            make.screen()
+
     def test_a_person_plays_with_their_own_settings_and_worlds(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(make, "HERE", Path(folder)), \
                 mock.patch.object(make, "game") as game, mock.patch.object(sys, "argv", ["make.py", "play"]):

@@ -63,6 +63,8 @@ const PIPES: f32 = 12.0;
 const ABBEY: usize = 6;
 /// Seconds between two strokes of the oars, or of legs that swim.
 const STROKE_EVERY: f64 = 1.5;
+/// Metres that a skiff goes with one stroke of its oars.
+const OARS_EVERY: f64 = 3.456;
 /// The snow of a season covers the ground from this share of 1000.
 const SNOWED: u16 = 500;
 
@@ -456,7 +458,9 @@ impl Listening {
             let (mut hoof, mut wheels) = self.rolling.get(&key).copied().unwrap_or((self.now, self.now));
             if swims && self.now >= hoof {
                 self.play("splash", Some(at), 0.7);
-                hoof = self.now + STROKE_EVERY;
+                // A stroke of the oars takes the boat as far as one turn of a wheel, see `ff_drawing::moving`.
+                let stroke = if kind == Some(Skiff) { (OARS_EVERY / speed).clamp(0.8, 3.5) } else { STROKE_EVERY };
+                hoof = self.now + stroke;
             }
             if hoofs && self.now >= hoof {
                 self.play("hoof", Some(at), 1.0);
@@ -1130,6 +1134,7 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                     let drink = client.content().fare.iter().any(|f| f.item == item && f.drink);
                     return Some(("PlayerCommand.Eat".into(), drink.into(), None));
                 }
+                PlayerCommand::DrinkWater {} => return Some(("PlayerCommand.Eat".into(), 1, None)),
                 PlayerCommand::Sell { market, .. } | PlayerCommand::Buy { market, .. } => {
                     ("PlayerCommand", Some(market))
                 }

@@ -58,8 +58,6 @@
 	"build.locked": "Your team can't build this yet. Unlock \"{unlock}\" on the stage screen first.",
 	"build.cannot_pay": "You can't pay for this yet. The marked parts are missing from your bag.",
 	"build.fitted_later": "You can set out its outline now and fit the marked parts later.",
-	"build.do": "Build it",
-	"build.do_outline": "Set it out",
-	"build.do_locked": "Locked",
+	"build.how": "Press it to build, or drag it onto a number to keep it at hand.",
 	"build.do_poor": "Parts missing"
 }

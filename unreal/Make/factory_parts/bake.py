@@ -197,7 +197,7 @@ def motion(extras, turn, first=0, table=()):
         elif kind == SIGNAL and extras.get("side", 1) < 0:
             reach = 1.0
         elif kind == ROLL:
-            turns = 1.0
+            turns = float(extras.get("turns", 1.0))  # a smaller wheel turns faster
         elif kind == SCROLL:
             turns = -1.0 if extras.get("sign", 1) < 0 else 1.0
     else:

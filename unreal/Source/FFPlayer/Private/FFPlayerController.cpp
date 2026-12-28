@@ -244,7 +244,8 @@ FFFWish AFFPlayerController::FromKeys() const
 	Wish.bWeapon = WasInputKeyJustPressed(FFKeys::Of(TEXT("weapon"))) || PadPressed(TEXT("weapon"));
 	const UFFLinkSubsystem* Game = Link();
 	const FfFrame* Frame = Game ? Game->Frame() : nullptr;
-	if (Frame && Frame->fights && Frame->fights->armed)
+	const bool bArmed = Frame && Frame->fights && Frame->fights->armed;
+	if (bArmed)
 	{
 		// The same buttons as for building, which has nothing to do while a weapon is out.
 		const bool bThrust = Hit(TEXT("build_pick")) || Pad(TEXT("build_pick")) || Pad(TEXT("crouch"));
@@ -256,9 +257,28 @@ FFFWish AFFPlayerController::FromKeys() const
 		Wish.Thrust = bThrust ? 1 : 0;
 		Wish.bJump = false;
 	}
-	else
+	const FFFFingers Fingers = FingersFromKeys();
+	if (!bArmed)
 	{
-		Wish.Fingers = FingersFromKeys();
+		Wish.Fingers = Fingers;
+	}
+	// Another weapon, a tool or something to build: the numbers work with a weapon out too.
+	Wish.Fingers.Slot = Fingers.Slot;
+	// With nothing to build in hand the wheel goes to the next number that has something.
+	const int32 Notch = int32(WasInputKeyJustPressed(EKeys::MouseScrollDown)) - int32(WasInputKeyJustPressed(EKeys::MouseScrollUp));
+	if (Notch != 0 && Wish.Fingers.Slot == INDEX_NONE && Tool && Tool->Shown().Held.Key.IsEmpty())
+	{
+		const TArray<TPair<FString, FString>>& Bar = Tool->Shown().Slots;
+		for (int32 I = 1; I < Bar.Num(); ++I)
+		{
+			const int32 Next = (PadSlot + I * Notch + Bar.Num()) % Bar.Num();
+			if (!Bar[Next].Key.IsEmpty())
+			{
+				PadSlot = Next;
+				Wish.Fingers.Slot = Next;
+				break;
+			}
+		}
 	}
 	return Wish;
 }
@@ -312,6 +332,7 @@ FFFFingers AFFPlayerController::FingersFromKeys() const
 		if (WasInputKeyJustPressed(Numbers[I]))
 		{
 			Fingers.Slot = I;
+			PadSlot = I;
 		}
 		Fingers.SlotsHeld |= IsInputKeyDown(Numbers[I]) ? 1u << I : 0u;
 	}
@@ -887,6 +908,23 @@ void AFFPlayerController::GoToBeast(const FfFrame& Frame, double Seconds, FFFWis
 	Wish.TurnRight += FMath::Clamp(Off, -Most, Most);
 	Wish.TurnUp += FMath::Clamp(Up - ViewPitch, -Most, Most);
 	Wish.Forward = FMath::Abs(Off) < 30.0 && Away > 7.0 ? 1.0 : 0.0;
+	// A rock or a trunk in the way: who has not come a metre in a second jumps and steps round, the other side each time.
+	if (ActTime - BeastLooked >= 1.0)
+	{
+		const FVector2D Here(Feet.x, Feet.z);
+		if (Wish.Forward > 0.0 && ActTime - BeastLooked < 1.5 && FVector2D::Distance(Here, BeastFrom) < 1.0)
+		{
+			BeastRound = ActTime + 1.2;
+			BeastSide = -BeastSide;
+		}
+		BeastFrom = Here;
+		BeastLooked = ActTime;
+	}
+	if (ActTime < BeastRound)
+	{
+		Wish.Right = BeastSide;
+		Wish.bJump = true;
+	}
 }
 
 void AFFPlayerController::TakePicture()

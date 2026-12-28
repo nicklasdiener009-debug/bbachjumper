@@ -136,6 +136,7 @@ fn everybody_means_the_same_version() {
         .chain(&latest_with(&all, 48))
         .chain(&latest_with(&all, 60))
         .chain(&latest_with(&all, 64))
+        .chain(&latest_with(&all, 66))
         .chain(&latest_with(&all, 69))
         .chain(&latest_with(&all, 70))
         .map(|s| (s.id, s.version))
@@ -157,7 +158,7 @@ fn everybody_means_the_same_version() {
 }
 
 /// The sections of the newest save that has this one (30: raiders from another world, 48: felled trees, 60: a cellar,
-/// 64: gear, 69: stolen goods, 70: clockwork spiders), read with its content.
+/// 64: gear, 66: brews, 69: stolen goods, 70: clockwork spiders), read with its content.
 fn latest_with(all: &[Kept], id: u32) -> Vec<Section> {
     let kept = all.iter().rev().find(|k| k.versions().contains_key(&id)).expect("a kept save with it");
     keep::load(&Arc::new(kept.content().unwrap()), kept.decode().1).unwrap().sections()
