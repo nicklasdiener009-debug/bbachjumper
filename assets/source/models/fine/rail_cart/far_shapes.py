@@ -19,7 +19,7 @@ def near(area, node, low, high, size):
 
 
 def ring(side, y, r, x, n):
-    return [(side * b.ACROSS + x, y + r * math.cos(2 * math.pi * i / n), b.WHEEL + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    return [(side * b.ACROSS + x, y + r * math.cos(2 * math.pi * i / n), b.AXLE + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
 
 
 def wheels(d, n, spokes):
@@ -36,7 +36,7 @@ def wheels(d, n, spokes):
                 for i in range(spokes):
                     a = 2 * math.pi * (i + .5) / spokes
                     out, across = (math.cos(a), math.sin(a)), (-math.sin(a) * .033, math.cos(a) * .033)
-                    p = [(side * b.ACROSS + x * .7, y + out[0] * q + s * across[0], b.WHEEL + out[1] * q + s * across[1])
+                    p = [(side * b.ACROSS + x * .7, y + out[0] * q + s * across[0], b.AXLE + out[1] * q + s * across[1])
                          for q, s in ((0, -1), (r - .08, -1), (r - .08, 1), (0, 1))]
                     quad(d, p, (way, 0, 0), reach=.03)
                 quad(d, ring(side, y, .12, x * 1.8, 8), (way, 0, 0), reach=.03)
@@ -45,7 +45,7 @@ def wheels(d, n, spokes):
         outer, other = ring(side, y, r, -.05, n), ring(side, y, r, .05, n)
         for i in range(n):
             j = (i + 1) % n
-            mid = (0, outer[i][1] + outer[j][1] - 2 * y, outer[i][2] + outer[j][2] - 2 * b.WHEEL)
+            mid = (0, outer[i][1] + outer[j][1] - 2 * y, outer[i][2] + outer[j][2] - 2 * b.AXLE)
             quad(d, [outer[i], outer[j], other[j], other[i]], mid, reach=.04)
     d.node = ""
 

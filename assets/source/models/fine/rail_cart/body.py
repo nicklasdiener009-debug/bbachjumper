@@ -1,12 +1,13 @@
-"""Frame, box and wheels. Wheels, size and floor are those of `wagon` in unreal/Make/factory_parts/standin.py; the
-floor lies 1.05 up, where WAGON_BED of crates/drawing/src/moving.rs lays the goods, and the wheels come a little
-through it under iron hoods."""
+"""Frame, box and wheels. Size and floor are those of `wagon` in unreal/Make/factory_parts/standin.py; the floor lies
+1.05 up, where WAGON_BED of crates/drawing/src/moving.rs lays the goods. The wheels run on the rail heads of `rail_track`
+(x +-.47, .14 up), turn about the height the game rolls about (.55) and so are smaller than a cart's."""
 import math
 from math import pi
 
 from kit import *  # noqa: F403
 
-WHEEL, ACROSS, ENDS = .55, .6, .95
+AXLE, ACROSS, ENDS = .55, .47, .95
+WHEEL = AXLE - .14
 FLOOR, TOP = 1.05, 1.55
 ALONG_X = turned(0, pi / 2, 0)
 
@@ -14,7 +15,7 @@ ALONG_X = turned(0, pi / 2, 0)
 def wheel(name, side, y):
     """A cast iron wheel with eight spokes, a steel tread and its flange towards the middle."""
     # Driving north, a wheel's top goes north: round -x.
-    with moving(name, (side * ACROSS, y, WHEEL), motion="wheel", axis=(-1.0, 0.0, 0.0), turns=1.0):
+    with moving(name, (side * ACROSS, y, AXLE), motion="wheel", axis=(-1.0, 0.0, 0.0), turns=AXLE / WHEEL):     # the game counts turns of a wheel of radius AXLE
         tube("steel", (-.048, 0, 0), (.048, 0, 0), WHEEL, WHEEL - .045, 48)
         tube("iron_forged", (-side * .072, 0, 0), (-side * .045, 0, 0), WHEEL + .035, WHEEL - .06, 48)
         tube("iron_forged", (-.038, 0, 0), (.038, 0, 0), WHEEL - .044, WHEEL - .1, 48)
@@ -33,19 +34,19 @@ def wheel(name, side, y):
 def frame():
     """Two oak sills inside the wheels, axles with their boxes and springs, buffers and hooks."""
     for side in (-1, 1):
-        x = side * .39
+        x = side * .27
         box("oak_dark", (.14, 3.0, .2), (x, 0, .86), edge=.015)
         for y in (-ENDS, ENDS):
-            box("iron_forged", (.13, .2, .18), (x, y, WHEEL), edge=.02)
+            box("iron_forged", (.13, .2, .18), (x, y, AXLE), edge=.02)
             for off in (-.09, .09):
                 box("iron_forged", (.03, .035, .28), (x + side * .06, y + off, .66), edge=.004)
             for leaf, long in enumerate((.56, .44, .3)):
-                sweep("iron_forged", [(side * .46, y - long / 2, .755 - leaf * .022), (side * .46, y, .70 - leaf * .022),
-                                      (side * .46, y + long / 2, .755 - leaf * .022)], rect(.05, .016), round_=0, edge=.002)
+                sweep("iron_forged", [(side * .34, y - long / 2, .755 - leaf * .022), (side * .34, y, .70 - leaf * .022),
+                                      (side * .34, y + long / 2, .755 - leaf * .022)], rect(.05, .016), round_=0, edge=.002)
         for y in (-1.3, -.45, .45, 1.3):
-            rivet((side * .46, y, .87), turned(0, side * pi / 2), .024)
+            rivet((side * .34, y, .87), turned(0, side * pi / 2), .024)
     for y in (-ENDS, ENDS):
-        rod("iron_forged", (-.54, y, WHEEL), (.54, y, WHEEL), .042, 14)
+        rod("iron_forged", (-.43, y, AXLE), (.43, y, AXLE), .042, 14)
     for y in (-1.45, -.5, .5, 1.45):
         box("oak_dark", (.92, .14, .12), (0, y, .88), edge=.012)
     for end in (-1, 1):
@@ -62,12 +63,6 @@ def frame():
 def bed():
     for i in range(12):
         box("oak", (1.32, .248, .06), (0, -1.397 + .254 * i, FLOOR - .03), edge=.008, grain=0)
-    for side in (-1, 1):
-        for y in (-ENDS, ENDS):     # the hood over a wheel
-            path = [(side * .605, y + .37 * math.cos(a), WHEEL + .605 * math.sin(a)) for a in (math.radians(55 + 70 * i / 10) for i in range(11))]
-            sweep("iron_forged", path, rect(.175, .014), round_=0, edge=.003)
-            for a in (55, 125):
-                rivet((side * .605, y + .37 * math.cos(math.radians(a)), FLOOR + .004), None, .018)
 
 
 def walls():
