@@ -66,7 +66,7 @@ for (int i = 0; i < 5; i++)
 }
 Tall = tall;
 float damp = Mask.a;
-c *= 1 - .38 * smoothstep(.72, 1, feet);
+c *= 1 - .38 * smoothstep(.91, 1, feet);
 Rough = saturate(Rough - damp * .30);
 // Dry earth hardly mirrors: with more, a low sun turns the whole plain white. Only mud and wet stones shine.
 Gloss = lerp(.03, .30, damp);
@@ -165,7 +165,8 @@ SCALARS = ("Dry", "Turned", "Snow", "Wet", "Night", "Rain")
 
 
 def year(g, *names):
-    """The season, the weather and the night on the land, 0 to 1, and the wind (Blow, see breeze.py). FFLand sets them as the
+    """The season, the weather and the night on the land, 0 to 1, and the wind and
+    where something is about to be built (Blow and Site, see breeze.py). FFLand sets them as the
     game goes. Without names: the season and how wet the ground is."""
     path = TO + "/Year"
     made = ASSETS.load_asset(path) if ASSETS.does_asset_exist(path) else None
@@ -178,10 +179,13 @@ def year(g, *names):
             one.set_editor_property("default_value", 0.0)
             every.append(one)
         made.set_editor_property("scalar_parameters", every)
-        blow = unreal.CollectionVectorParameter()
-        blow.set_editor_property("parameter_name", "Blow")
-        blow.set_editor_property("default_value", unreal.LinearColor(*numbers.BLOW))
-        made.set_editor_property("vector_parameters", [blow])
+        every = []
+        for name, value in (("Blow", numbers.BLOW), ("Site", numbers.NO_SITE)):
+            one = unreal.CollectionVectorParameter()
+            one.set_editor_property("parameter_name", name)
+            one.set_editor_property("default_value", unreal.LinearColor(*value))
+            every.append(one)
+        made.set_editor_property("vector_parameters", every)
     return {name: g.node("CollectionParameter", collection=made, parameter_name=name) for name in names or SCALARS[:4]}
 
 
@@ -193,7 +197,7 @@ def moved(g, text, most, **sources):
 
 
 def windy(g, text, most):
-    g.end(moved(g, text, most + breeze.PART, P=g.node("WorldPosition"), Eye=g.node("CameraPositionWS"), **year(g, "Blow")), "WORLD_POSITION_OFFSET")
+    g.end(moved(g, text, most + breeze.PART, P=g.node("WorldPosition"), Eye=g.node("CameraPositionWS"), **year(g, "Blow", "Site")), "WORLD_POSITION_OFFSET")
 
 
 def turning(g, colour, kind):

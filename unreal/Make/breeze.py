@@ -5,6 +5,7 @@ clock and from what FFLand says once a picture (the collection Year), so it cost
 
     Blow    x, y: where the wind blows to (north, east), as long as it is strong, 0 to 1. z, w: how far the gusts have
             come, in metres; begins anew at ROUND, where the pattern fits onto itself.
+    Site    where something is about to be built: from north and east, to north and east, cm. Grass lies flat there.
     P       a place in the world, cm. L: a corner in its own shape, cm, z up.
 """
 # Metres after which the pattern of the gusts repeats; FFLand.cpp has the same.
@@ -25,13 +26,19 @@ ASIDE = f"""float3 off = P - Eye;
 float3 aside = off / max(length(off), 1.0) * saturate(1.0 - length(off) / {REACH}.0) * {PART}.0;
 """
 
+# Around a site the grass lies down within so many cm of its edge. The largest copies are half as high again as their
+# shape, so all goes down by more than its height: what is under the ground isn't seen.
+SITE_EDGE, SITE_FLAT = 70, 1.6
+
 # How far a corner is pushed. STIFF: how much a stalk gives way. No stalk gets longer: what is pushed aside comes down.
 BEND = GUST + ASIDE + """float high = max(L.z, 0.0);
 float push = min((.22 + gust) * blows * STIFF * high * high / (high + 30.0), high * .42);
 float shake = sin(Time * 4.3 + dot(P.xy, float2(.041, .057))) * .16 * push;
 float2 way = Blow.xy / max(blows, .001);
-return float3(way * push + float2(-way.y, way.x) * shake, -.5 * (push * push + shake * shake) / max(high, 1.0)) + aside;
-"""
+float3 bent = float3(way * push + float2(-way.y, way.x) * shake, -.5 * (push * push + shake * shake) / max(high, 1.0)) + aside;
+float laid = 1 - smoothstep(0.0, EDGE, length(max(max(Site.xy - P.xy, P.xy - Site.zw), 0)));
+return lerp(bent, float3(0, 0, -FLAT * high), laid);
+""".replace("EDGE", f"{SITE_EDGE}.0").replace("FLAT", str(SITE_FLAT))
 
 # The crown of a tree sways a little, and every leaf trembles. The wood stands still, so that it must stay small.
 LEAF = GUST + ASIDE + """float high = max(L.z, 0.0);

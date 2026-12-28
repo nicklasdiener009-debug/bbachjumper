@@ -77,6 +77,14 @@ class Kept(unittest.TestCase):
         self.assertEqual(made(place), ["brook", "abbey"])
 
 
+    def test_effects_follow_their_parts(self):
+        place = self.place
+        made(place)
+        for name in ("flame.hlsl", "looks.py"):  # read as text, and imported
+            part = place / "unreal/Make/effects_parts" / name
+            write(part, part.read_text("utf-8") + "\n")
+            self.assertEqual(made(place), ["effects"])
+
     def test_missing_or_half_made_assets_are_made_again(self):
         place = self.place
         made(place)

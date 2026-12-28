@@ -200,6 +200,16 @@ pub(crate) fn blocks(mines: &[Mine]) -> [Blocks; 3] {
             lamps.extend([-20 * M, -5 * M, 10 * M, 25 * M].map(|x| lamp(x, 0)));
             lamps.extend(VEINS.map(|(x, z)| lamp(x, z + z.signum() * 6 * M)));
         }
+        // The shaft is lined where it runs through rock, or one would look from it into nothing.
+        for level in 1..=LEVELS {
+            let top = if level == 1 { m.y - M } else { mine.floor_of(level - 1) - M };
+            let y = (mine.floor_of(level) + ROOF + M, top);
+            let (w, e, far) = (SHAFT_X - SHAFT_HALF, SHAFT_X + SHAFT_HALF, SHAFT_HALF);
+            rest.push(block(STONE, (w - M, w), y, (-far - M, far + M)));
+            rest.push(block(STONE, (e, e + M), y, (-far - M, far + M)));
+            rest.push(block(STONE, (w, e), y, (far, far + M)));
+            rest.push(block(STONE, (w, e), y, (-far - M, -far)));
+        }
         // The frame over the shaft: four posts and the beams on them.
         let y = m.y;
         let (w, e, far) = (SHAFT_X - SHAFT_HALF, SHAFT_X + SHAFT_HALF, SHAFT_HALF);

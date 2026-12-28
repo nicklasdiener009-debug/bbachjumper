@@ -13,7 +13,7 @@ from factory_parts import kept
 
 # area: (its folder in Content/Made, the areas whose assets it uses)
 AREAS = {"style": ("Style", ()), "world": ("World", ()), "brook": ("Brook", ()), "abbey": ("Abbey", ("brook",)),
-         "fighters": ("Fighters", ("style",)), "people": ("People", ())}
+         "fighters": ("Fighters", ("style",)), "people": ("People", ()), "effects": ("Effects", ())}
 
 
 def under(*folders):
@@ -22,7 +22,7 @@ def under(*folders):
 
 def scripts(root, area):
     """The script of an area and every script of ours that it imports, directly or not."""
-    places = [root / "unreal/Make", root / "assets/style"]
+    places = [root / "unreal/Make", root / "unreal/Make/effects_parts", root / "assets/style"]
     found, todo = set(), [root / f"unreal/Make/{area}.py"]
     while todo:
         script = todo.pop()
@@ -79,6 +79,8 @@ def inputs(root, area):
         "abbey": lambda: abbey_files(made),
         "fighters": lambda: under(made / "models/fighters"),
         "people": lambda: under(made / "models/people"),
+        "effects": lambda: [*under(made / "models/effects", root / "assets/effects"),
+                            *sorted((root / "unreal/Make/effects_parts").glob("*.hlsl"))],
     }[area]()
     settings = [root / "unreal/FactoryFighter.uproject", root / "unreal/Config/DefaultEngine.ini"]
     return [*code, *classes(root, [f.read_text("utf-8") for f in code]), *data, *(f for f in settings if f.is_file())]
