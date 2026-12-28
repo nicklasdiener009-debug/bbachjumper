@@ -78,6 +78,7 @@ private:
 	int32 Good = 0;
 	int32 Tried = 0;
 	bool bNoPalette = false;
+	bool bNoShade = false;
 	FDelegateHandle Looking;
 	FRotator Turned = FRotator(MAX_flt, 0.f, 0.f);
 };

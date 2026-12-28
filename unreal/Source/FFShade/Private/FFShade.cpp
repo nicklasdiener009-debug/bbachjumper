@@ -181,6 +181,7 @@ void FFFShade::Put(int32 Level, const FVector& Corner, float Cell, const FIntVec
 	if (!ShadeView)
 	{
 		ShadeView = FSceneViewExtensions::NewExtension<FFFShadeView>();
+		UE_LOG(LogFFShade, Display, TEXT("The first box has come."));
 	}
 	const int32 Bytes = Size.X * Size.Y * Size.Z * 4;
 	ENQUEUE_RENDER_COMMAND(FFShadePut)([View = ShadeView, Level, Corner, Cell, Size, Sky = TArray<uint8>(Sky, Bytes), Back = TArray<uint8>(Back, Bytes)](FRHICommandListImmediate& List)

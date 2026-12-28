@@ -347,7 +347,11 @@ void AFFSky::Shade()
 	Light.sun[0] = ToSun.Y;
 	Light.sun[1] = ToSun.Z;
 	Light.sun[2] = ToSun.X;
-	if (Link->Library().shade(Link->Client(), &Light) == 1)
+	const int32 Found = Link->Library().shade(Link->Client(), &Light);
+	// Before the models are there it has nothing to go by yet.
+	UE_CLOG(Found == FF_BAD_CALL && !bNoShade, LogFFSky, Warning, TEXT("The library gives no shade here (yet): eye %s, sun %s."), *Eye.ToString(), *ToSun.ToString());
+	bNoShade = Found == FF_BAD_CALL;
+	if (Found == 1)
 	{
 		const FfPoint& Corner = Light.corner;
 		FFFShade::Put(Light.level, FVector(Corner.z, Corner.x, Corner.y) * 100.0, Light.cell * 100.f, FIntVector(FF_SHADE_WIDE, FF_SHADE_WIDE, FF_SHADE_HIGH), Light.sky, Light.back);
