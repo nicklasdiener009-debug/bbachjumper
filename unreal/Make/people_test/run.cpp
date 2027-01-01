@@ -10,6 +10,7 @@
 #include "FFBetween.h"
 #include "FFDoings.h"
 #include "FFPersonPose.h"
+#include "FFRoutes.h"
 #include "FFSize.h"
 #include "FFShed.h"
 #include "FFToolArm.h"
@@ -850,6 +851,29 @@ static int Sized(const Moves& M, float Rate)
 	return 0;
 }
 
+/// The ways for films: whether they end, how far from the beginning they go, and how large the body is at the end.
+static int Filmed()
+{
+	std::printf("{");
+	for (const auto& [Name, Way] : {std::pair{"eight", &Eight}, {"taps", &Taps}, {"sizes", &Sizes}})
+	{
+		Walker At_, Other;
+		double Long = 0, Ahead = 0, Back = 0, Side = 0, Least = 1;
+		for (const Leg& Is : *Way) { Long += double(Is.Seconds); }
+		for (double T = 0; T < Long; T += 1.0 / 30)
+		{
+			At_.Go(*Way, T);
+			Ahead = std::max(Ahead, At_.Z);
+			Back = std::min(Back, At_.Z);
+			Side = std::max(Side, std::abs(At_.X));
+			Least = std::min(Least, At_.Size);
+		}
+		for (double T = 0; T < Long; T += 1.0 / 144) { Other.Go(*Way, T); }
+		std::printf("\"%s\": {\"seconds\": %f, \"ahead\": %f, \"back\": %f, \"side\": %f, \"least\": %f, \"size\": %f, \"ate\": %f, \"apart\": %f}%s", Name, Long, Ahead, Back, Side, Least, At_.Size, At_.Ate, std::hypot(At_.X - Other.X, At_.Z - Other.Z), Way == &Sizes ? "}\n" : ", ");
+	}
+	return 0;
+}
+
 /// Treads water, swims, and walks out at a bank: where the head, the hands and the feet are.
 static int Swam(const Moves& M, float Rate)
 {
@@ -1129,6 +1153,7 @@ int main(int Count, char** Args)
 	const float Rate = float(std::atof(Args[3]));
 	if (!std::strcmp(Args[2], "fight")) { return Fought(M, Rate); }
 	if (!std::strcmp(Args[2], "sizes")) { return Sized(M, Rate); }
+	if (!std::strcmp(Args[2], "filmed")) { return Filmed(); }
 	if (!std::strcmp(Args[2], "routes")) { return Routed(M, Rate); }
 	if (!std::strcmp(Args[2], "walk")) { return Walked(M, Rate); }
 	if (!std::strcmp(Args[2], "acts")) { return Acted(M, Rate); }

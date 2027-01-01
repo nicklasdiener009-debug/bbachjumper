@@ -902,6 +902,58 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 	}
 }
 
+/// Only with -FFRoutes=eight, taps or sizes, for films: two players go that way across the view of somebody who looks north.
+void AFFPeople::AddWalkers(const UFFLinkSubsystem& Link, const FfFrame& Frame, TArray<FfBody>& To)
+{
+	static const std::vector<FFPerson::Leg>* const Way = []() -> const std::vector<FFPerson::Leg>*
+	{
+		FString Name;
+		FParse::Value(FCommandLine::Get(), TEXT("FFRoutes="), Name);
+		return Name == TEXT("eight") ? &FFPerson::Eight : Name == TEXT("taps") ? &FFPerson::Taps : Name == TEXT("sizes") ? &FFPerson::Sizes : nullptr;
+	}();
+	if (!Way || Frame.me.player < 0)
+	{
+		return;
+	}
+	const double Now = FFPerson::Now(Frame);
+	if (In->WalkSince < 0.0)
+	{
+		In->WalkSince = Now;
+		In->WalkFrom = FFPlace::Vector(Frame.me.feet) / 100.0;
+	}
+	for (int32 I = 0; I < int32(UE_ARRAY_COUNT(In->Walkers)); ++I)
+	{
+		FFPerson::Walker& Is = In->Walkers[I];
+		// The second one a moment later, or both would look like one.
+		Is.Go(*Way, Now - In->WalkSince - 0.35 * I);
+		const double Small = Way == &FFPerson::Sizes ? 0.4 : 1.0;
+		const double North = In->WalkFrom.X + (6.0 + 2.6 * I) * Small + Is.X, East = In->WalkFrom.Y - 6.0 * Small + Is.Z;
+		FfBody Body = {};
+		Body.player = FF_APPRENTICES - 20 - uint32(I);
+		Body.team = uint32(I);
+		Body.feet.x = East / FFPerson::Metre();
+		Body.feet.z = North / FFPerson::Metre();
+		Body.feet.y = Link.Library().height(Link.Client(), FFPerson::Steps(East), FFPerson::Steps(North)) / 1000.0;
+		Body.turn = FFPlace::Turn(90.0 - FMath::RadiansToDegrees(double(Is.Yaw)));
+		Body.moving = Is.bMoves ? FF_WALKS : 0;
+		Body.in_hand = -1;
+		const double Bites = In->WalkSince + 0.35 * I + Is.Ate;
+		if (Is.Ate >= 0.0 && Now - Bites < FFPerson::Takes(FFPerson::Does::Shrinking))
+		{
+			Body.doing = FF_SHRINKING;
+			Body.doing_since = uint64(Bites * 20.0);
+			Body.in_hand = Link.Library().find(Link.Client(), FF_ITEM, "millcap_bite");
+		}
+		for (int32& Piece : Body.worn)
+		{
+			Piece = -1;
+		}
+		Body.look = FFLook::Packed(I == 0 ? FFLook::Choices{0, 0, 0, 0, 0, 0, 0, false} : FFLook::Choices{1, 2, 1, 1, 4, 2, 0, true});
+		FFPerson::SetSize(Body, Is.Size);
+		To.Add(Body);
+	}
+}
+
 /// The people of the villages and the town near the eyes. Nobody else knows them.
 void AFFPeople::AddVillagers(const UFFLinkSubsystem& Link, const FfFrame& Frame, const FVector& From, TArray<FfBody>& To) const
 {
@@ -987,6 +1039,7 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 	TArray<FfBody> Everybody(Frame.bodies, int32(Frame.body_count));
 	AddVillagers(Link, Frame, From, Everybody);
 	AddLineup(Link, Frame, Everybody);
+	AddWalkers(Link, Frame, Everybody);
 	double GleamAway = SeenTo;
 	bool bGleams = false;
 	for (const FfBody& Is : Everybody)

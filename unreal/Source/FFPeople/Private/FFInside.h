@@ -5,6 +5,7 @@
 #include "FFPeople.h"
 #include "FFPersonBody.h"
 #include "FFPersonPose.h"
+#include "FFRoutes.h"
 #include "FFShed.h"
 #include "FFSize.h"
 #include "FFToolArm.h"
@@ -135,6 +136,10 @@ struct AFFPeople::FInside
 	struct FBeside { FFAnimal::Aside Way; double Then = 0.0; int32 Talks = 0; };
 	TMap<uint32, FBeside> Beside;
 	bool bPlacesKnown = false;
+	/// Somebody broad in front and somebody slim behind them, and where and when they began. Only with -FFRoutes.
+	FFPerson::Walker Walkers[2];
+	FVector WalkFrom = FVector::ZeroVector;
+	double WalkSince = -1.0;
 
 	FFFPersonSuit ArmsSuit;
 	FFFPersonSuit GuardSuit, ApprenticeSuit;

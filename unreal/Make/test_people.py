@@ -362,6 +362,19 @@ class People(unittest.TestCase):
                     self.assertLess(got["drags"], 0.03, "a foot is dragged over the ground")
                     self.assertLess(got["air"], 0.15 if route == "eight" else 0.55, "the feet hardly ever stand")
 
+    def test_the_ways_for_films_stay_in_the_picture(self):
+        for name, got in self.measured("filmed").items():
+            with self.subTest(way=name):
+                script = json.loads((UNREAL / f"Data/routes_{name}.json").read_text())
+                self.assertEqual(script["with"], [f"-FFRoutes={name}"])
+                self.assertGreater(script["seconds"], got["seconds"] + 2)
+                self.assertGreater(got["back"], -2)
+                self.assertLess(got["ahead"], 14)
+                self.assertLess(got["side"], 4)
+                self.assertLess(got["apart"], 0.05, "another rate of pictures, another way (metres)")
+                self.assertAlmostEqual(got["size"], 1)
+                self.assertEqual(got["ate"] >= 0, name == "sizes")
+
     def test_a_body_changes_its_size_about_its_feet(self):
         for rate in (30, 60, 144):
             got = self.measured("sizes", rate)

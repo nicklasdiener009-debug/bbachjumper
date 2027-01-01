@@ -2,7 +2,8 @@
 //! flowing line, down a little when landing, with a small sway of walking.
 //!
 //! Knows nothing of keys or rules. The same at any number of frames a second. Metres, seconds
-//! and radians; only for the eyes of this player, never for the simulation.
+//! and radians; only for the eyes of this player, never for the simulation. A head moves in the metres of its
+//! own body: somebody small has the same steps, lag and dip as somebody tall, only smaller.
 
 use std::f64::consts::TAU;
 
@@ -17,26 +18,37 @@ const STRIDE: f64 = 3.1;
 const DIZZY: (f64, f64, f64) = (0.06, 0.05, 2.6);
 
 /// The body in this frame.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Step {
+    /// Metres of the simulation in one of this body's own, in this frame.
+    pub size: f64,
+    /// Metres of the simulation, as `speed` and `aside`.
     pub feet: f64,
     /// Speed east, up and north.
     pub speed: [f64; 3],
     pub on_ground: bool,
     /// The speed to the right, as seen by the player.
     pub aside: f64,
-    /// Somebody who crouches has the eyes so much lower.
+    /// Somebody who crouches has the eyes so much lower, in the body's own metres.
     pub low: f64,
     /// A blow on the head makes everything swim.
     pub dizzy: bool,
+}
+
+impl Default for Step {
+    fn default() -> Self {
+        Step { size: 1.0, feet: 0.0, speed: [0.0; 3], on_ground: false, aside: 0.0, low: 0.0, dizzy: false }
+    }
 }
 
 #[derive(Clone, Debug)]
 pub struct Eyes {
     /// 0 leaves only what is needed against jolts: no sway, no tilt, no dip, no wider view.
     pub motion: f64,
-    /// Where the feet seem to be; the eyes are the height of the body above this.
+    /// Where the feet seem to be, in metres of the simulation; the eyes are the height of the body above this.
     pub height: f64,
+    /// The metres of the simulation in one of the body's own, as last told. All that follows is in its own.
+    pub size: f64,
     /// To the right and up, on top of `height`.
     pub sway: [f64; 2],
     /// The head leans to the left by this.
@@ -69,6 +81,7 @@ impl Default for Eyes {
         Eyes {
             motion: 1.0,
             height: 0.0,
+            size: 1.0,
             sway: [0.0; 2],
             tilt: 0.0,
             haste: 0.0,
@@ -114,8 +127,12 @@ impl Eyes {
         if delta <= 0.0 {
             return;
         }
-        let [east, up, north] = step.speed;
-        let rise = (step.feet - self.feet) / delta;
+        let size = step.size.max(1e-3);
+        let [east, up, north] = step.speed.map(|v| v / size);
+        let rise = (step.feet - self.feet) / size / delta;
+        // How far the head hangs behind the feet stays what it is while the body changes its size.
+        let behind = (self.height - self.feet) / self.size - rise * delta;
+        self.size = size;
         self.feet = step.feet;
         let soon = soft(9.0, delta);
         self.low = toward(self.low, step.low, soft(11.0, delta));
@@ -140,20 +157,20 @@ impl Eyes {
         self.fall = up;
 
         // A spring without bounce, solved exactly, so that it does not depend on the frames.
-        let off = self.height + self.climb * delta - step.feet;
+        let off = behind + self.climb * delta;
         let apart = self.speed - self.climb;
         let fade = (-FOLLOW * delta).exp();
         let pull = apart + FOLLOW * off;
-        self.height = step.feet + ((off + pull * delta) * fade).clamp(-SLACK, SLACK);
+        self.height = step.feet + ((off + pull * delta) * fade).clamp(-SLACK, SLACK) * size;
         self.speed = self.climb + (apart - FOLLOW * pull * delta) * fade;
 
         let pace = east.hypot(north);
         let eased = soft(8.0, delta);
         self.pace = toward(self.pace, if step.on_ground { pace } else { 0.0 }, eased);
         self.stride = (self.stride + pace * delta / STRIDE * TAU) % TAU;
-        let size = (self.pace / 5.0).min(1.35) * self.motion;
-        self.sway = [self.stride.sin() * 0.014 * size, (self.stride * 2.0).sin() * 0.02 * size];
-        self.lean = toward(self.lean, -step.aside / 5.0 * 0.7_f64.to_radians() * self.motion, eased);
+        let much = (self.pace / 5.0).min(1.35) * self.motion;
+        self.sway = [self.stride.sin() * 0.014 * much, (self.stride * 2.0).sin() * 0.02 * much];
+        self.lean = toward(self.lean, -step.aside / size / 5.0 * 0.7_f64.to_radians() * self.motion, eased);
         self.dizzy = toward(self.dizzy, if step.dizzy { self.motion } else { 0.0 }, soft(3.0, delta));
         // Two swings whose times don't fit together, so that the view never seems to run in a loop. Both come
         // round after 5 turns of the first.
@@ -192,6 +209,49 @@ mod tests {
         }
         assert!(most < 0.08, "a jolt of {most} m in one frame");
         assert!((eyes.height - 59.0 * 0.2).abs() < 0.25);
+    }
+
+    /// Somebody twelve times as large feels the same in a world that is twelve times as large.
+    #[test]
+    fn every_size_moves_the_head_alike() {
+        let way = |size: f64| {
+            let mut eyes = Eyes::default();
+            (0..240)
+                .map(|frame| {
+                    let feet = f64::from(frame / 4) * 0.2;
+                    let air = (90..120).contains(&frame);
+                    let step = Step { size, feet: feet * size, speed: [5.0 * size, 0.0, 2.0 * size], aside: size, on_ground: !air, low: 0.5, dizzy: frame > 60 };
+                    eyes.follow(step, FRAME);
+                    [eyes.height / size - feet, eyes.sway[0], eyes.sway[1], eyes.tilt, eyes.haste, eyes.low]
+                })
+                .collect::<Vec<_>>()
+        };
+        for (small, tall) in way(1.0).iter().zip(way(12.0)) {
+            assert!(small.iter().zip(tall).all(|(a, b)| (a - b).abs() < 1e-9), "{small:?} {tall:?}");
+        }
+    }
+
+    #[test]
+    fn changing_the_size_goes_straight_down_and_up_again() {
+        let mut eyes = Eyes::default();
+        let feet = 1368.0;
+        let mut size = 12.0;
+        let mut high = |eyes: &mut Eyes, to: f64, from: f64, frame: i32| {
+            let part = (f64::from(frame) * FRAME / 0.45).min(1.0);
+            size = from * f64::powf(to / from, part * part * (3.0 - 2.0 * part));
+            eyes.follow(Step { size, feet, on_ground: true, ..Step::default() }, FRAME);
+            (eyes.height - feet, eyes.height - feet + 1.66 * eyes.size)
+        };
+        for (from, to) in [(12.0, 1.0), (1.0, 12.0)] {
+            let mut before = 1.66 * from;
+            for frame in 0..60 {
+                let (off, now) = high(&mut eyes, to, from, frame);
+                assert!(off.abs() < 1e-9, "the head bobs by {off}");
+                assert!((now - before) * (to - from) >= 0.0, "the eyes go back on the way");
+                before = now;
+            }
+            assert!((before - 1.66 * to).abs() < 1e-9);
+        }
     }
 
     #[test]

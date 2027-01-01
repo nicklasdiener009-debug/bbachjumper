@@ -121,6 +121,8 @@ private:
 	void Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float Time);
 	void AddVillagers(const UFFLinkSubsystem& Link, const FfFrame& Frame, const FVector& From, TArray<FfBody>& To) const;
 	void AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TArray<FfBody>& To);
+	/// Made-up players who go the ways of FFRoutes.h before the camera. Only with -FFRoutes.
+	void AddWalkers(const UFFLinkSubsystem& Link, const FfFrame& Frame, TArray<FfBody>& To);
 	/// Where it stands, metres east and north.
 	TOptional<FVector2D> Lineup;
 	void DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, float Time);

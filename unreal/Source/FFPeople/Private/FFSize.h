@@ -16,6 +16,11 @@ namespace FFPerson
 		else { return 1.0; }
 	}
 
+	template <class Body> void SetSize(Body& Is, double Size)
+	{
+		if constexpr (requires { Is.body; }) { Is.body = float(Size); }
+	}
+
 	/// Unreal's metres in 1000 steps of the simulation. Only FFPlace.h knows the scale of the world.
 	inline double Metre() { return FFPlace::FromMetres(1, 0, 0).Y / 100.0; }
 	/// Steps of the simulation in so many of Unreal's metres.
