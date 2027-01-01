@@ -32,7 +32,7 @@ impl Incidents {
 
     /// At once if nothing is pending, else as soon as that is settled. Until then the home stays as open as it was.
     pub fn ask_peace(&mut self, homes: &impl Homes, team: TeamId, player: PlayerId) -> Result<Vec<Settled>, No> {
-        if !self.has_agreed(team, player) {
+        if !self.has_agreed(team, player) || !homes.owners(team).contains(&player) {
             return Err(No::Nothing);
         }
         let home = self.homes.entry(team).or_default();
@@ -54,6 +54,15 @@ impl Incidents {
     /// It is being raided, or owes an answer for a raid of its own.
     pub fn is_tied(&self, team: TeamId) -> bool {
         self.running.values().any(|i| i.of == team || i.on == team && i.phase == Phase::Out {})
+    }
+
+    /// Who left the team has no say any more, and has to agree anew if they come back.
+    pub(super) fn forget_who_left(&mut self, homes: &impl Homes) {
+        for (team, home) in &mut self.homes {
+            let owners = homes.owners(*team);
+            home.agreed.retain(|p| owners.contains(p));
+            home.peace.retain(|p| owners.contains(p));
+        }
     }
 
     pub(super) fn make_peace(&mut self, homes: &impl Homes) -> Vec<Settled> {

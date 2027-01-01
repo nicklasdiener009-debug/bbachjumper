@@ -155,9 +155,12 @@ impl Incidents {
         act: &Act,
         stake: Option<Stake>,
     ) -> Result<(u32, Option<Fitted>), No> {
+        // Scratches that came to nothing don't count afterwards, or friends could make a home hard with them.
         let used = |which: fn(&Harm) -> u32| -> u32 {
-            let harms = self.homes.get(&act.on).into_iter().flat_map(|h| h.harms.values());
-            harms.filter(|h| now < h.at + terms.respite).map(which).sum()
+            let harms = self.homes.get(&act.on).into_iter().flat_map(|h| &h.harms);
+            let counts =
+                |(id, h): &(&IncidentId, &Harm)| self.running.contains_key(id) || h.real && now < h.at + terms.respite;
+            harms.filter(counts).map(|(_, h)| which(h)).sum()
         };
         match act.what {
             Deed::Breach { harm: 0, .. } | Deed::Stop { harm: 0 } => Err(No::Nothing),
@@ -209,7 +212,8 @@ impl Incidents {
         match act.what {
             Deed::Breach { opens, .. } => {
                 h.breach += harm;
-                h.broke |= opens;
+                // As much harm as a whole opening is one, also when it is spread over many walls.
+                h.broke |= opens || h.breach >= WHOLE;
             }
             Deed::Stop { .. } => {
                 h.stop += harm;
@@ -230,12 +234,17 @@ impl Incidents {
         }
         h.real |= h.broke;
         if counts {
-            i.acted = now;
+            i.acted = now.max(i.acted);
         }
         if harm > 0 || h.real {
             h.at = now;
         }
-        if h.real && !was_real {
+        let (broke, real) = (h.broke, h.real);
+        if broke {
+            // From now on nobody else begins anything here. Who is at it already may go on.
+            self.leave_alone(terms, now, act.on);
+        }
+        if real && !was_real {
             self.answer_for(terms, now, act.on, &mut settled);
         }
         Ok(Done { harm, settled })
@@ -363,6 +372,7 @@ impl Incidents {
             let running = &self.running;
             home.harms.retain(|id, h| running.get(id).is_some_and(|i| i.on == *team) || now < h.at + respite.max(same));
         }
+        self.forget_who_left(homes);
         out.extend(self.make_peace(homes));
         out
     }
@@ -406,14 +416,13 @@ impl Incidents {
             *grace = until.min(*grace);
         }
         let kept = i.prize.is_some();
-        let home = self.homes.entry(on).or_default();
         let (mut broke, mut real) = (false, false);
-        if let Some(harm) = home.harms.get_mut(&id) {
+        if let Some(harm) = self.homes.get_mut(&on).and_then(|h| h.harms.get_mut(&id)) {
             harm.at = now;
             (broke, real) = (harm.broke, harm.real);
         }
         if broke || kept {
-            home.respite = home.respite.max(now + terms.respite);
+            self.leave_alone(terms, now, on);
         }
         if !self.is_attacked(on) {
             out.push(Settled::Quiet { home: on });
@@ -421,6 +430,11 @@ impl Incidents {
         if !real {
             self.close(id, out);
         }
+    }
+
+    fn leave_alone(&mut self, terms: &Terms, now: u64, team: TeamId) {
+        let home = self.homes.entry(team).or_default();
+        home.respite = home.respite.max(now + terms.respite);
     }
 
     /// The raiders gave up or are gone: whatever they have goes back.
@@ -497,10 +511,12 @@ impl Incidents {
     }
 
     /// Call it when the server starts again. The ticks stood still meanwhile, and the players need a while to come
-    /// back: all that runs out does so later, and nobody counts as gone before that.
+    /// back: all that runs out does so later, and nobody counts as gone before that. A server that stops again in that
+    /// while only gets what is missing of it, so stopping over and over moves nothing far away.
     pub fn server_is_back(&mut self, terms: &Terms, now: u64) {
-        let more = terms.back;
-        self.waking = now + more;
+        let until = now + terms.back;
+        let more = until.saturating_sub(self.waking.max(now));
+        self.waking = until;
         for i in self.running.values_mut() {
             i.began += more;
             i.acted += more;
