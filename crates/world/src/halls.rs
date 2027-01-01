@@ -43,12 +43,38 @@ impl World {
         halls
     }
 
-    /// After loading, when everything stands and what is broken is open. All halls are looked at again as well: the
-    /// save may be older than they are, or the content newer. That changes nothing that was right, and comes last.
+    /// After loading, when everything stands and what is broken is open. The save may be older than halls are, or the
+    /// content newer, so all are looked at, and those that are wrong are due. That is part of the state and saved, so
+    /// that a world loaded from a later save goes on in the same order.
     pub(crate) fn halls_after_loading(&mut self, halls: Halls) {
         self.building.take_touched();
         self.halls = halls;
-        self.halls_again = self.hall_machines();
+        let mut left = self.hall_machines();
+        // What was just built is no surprise: those are found in the next tick.
+        let soon = self.machines_near(&left, &self.halls.places);
+        while let Some(entity) = left.pop_first() {
+            for (other, hall) in self.hall_around(entity) {
+                left.remove(&other);
+                if !soon.contains(&other) && self.factory.hall(&self.content, other).is_some_and(|had| had != hall) {
+                    self.halls.due.insert(other);
+                }
+            }
+        }
+    }
+
+    /// Those of the machines whose hall may reach one of the places.
+    fn machines_near(&self, machines: &BTreeSet<EntityId>, places: &BTreeSet<(i32, i32)>) -> BTreeSet<EntityId> {
+        if places.is_empty() {
+            return BTreeSet::new();
+        }
+        let widest = self.number("hall_widest_metres", 60).clamp(0, 64) as i32 * 1000 / TOUCHED_MM + 1;
+        let near = |entity: &EntityId| {
+            let Some(Shape::Block { pos, .. }) = self.building.get(*entity).map(|b| &b.shape) else { return false };
+            let own = (pos.x.div_euclid(TOUCHED_MM), pos.z.div_euclid(TOUCHED_MM));
+            let mut rows = places.range((own.0 - widest, i32::MIN)..=(own.0 + widest, i32::MAX));
+            rows.any(|(_, z)| z.abs_diff(own.1) <= widest.unsigned_abs())
+        };
+        machines.iter().copied().filter(near).collect()
     }
 
     /// Once every tick, after everything that builds.
@@ -56,14 +82,7 @@ impl World {
         let mut places = std::mem::take(&mut self.halls.places);
         places.extend(self.building.take_touched());
         if !places.is_empty() {
-            let widest = self.number("hall_widest_metres", 60).clamp(0, 64) as i32 * 1000 / TOUCHED_MM + 1;
-            let near = |entity: &EntityId| {
-                let Some(Shape::Block { pos, .. }) = self.building.get(*entity).map(|b| &b.shape) else { return false };
-                let own = (pos.x.div_euclid(TOUCHED_MM), pos.z.div_euclid(TOUCHED_MM));
-                let mut rows = places.range((own.0 - widest, i32::MIN)..=(own.0 + widest, i32::MAX));
-                rows.any(|(_, z)| z.abs_diff(own.1) <= widest.unsigned_abs())
-            };
-            let due: Vec<EntityId> = self.hall_machines().into_iter().filter(near).collect();
+            let due = self.machines_near(&self.hall_machines(), &places);
             self.halls.due.extend(due);
         }
         for _ in 0..LOOKS {
@@ -75,13 +94,6 @@ impl World {
                     self.halls.due.remove(&other);
                     self.house(other, hall);
                 }
-            }
-        }
-        if self.halls.due.is_empty() {
-            if let Some(entity) = self.halls_again.iter().copied().find(|e| !self.is_compared(*e)) {
-                self.halls_again.remove(&entity);
-                let hall = self.hall_around(entity).into_iter().find(|(e, _)| *e == entity);
-                hall.into_iter().for_each(|(e, hall)| self.house(e, hall));
             }
         }
     }

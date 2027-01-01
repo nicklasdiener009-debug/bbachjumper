@@ -73,6 +73,8 @@ pub struct Hud {
     /// What the team has set itself, or null, and since when it is that.
     goal: Value,
     set: f64,
+    /// The room a wall or a roof in hand is for, or null.
+    room: Value,
     /// What is looked at, or null.
     glance: Value,
     since: f64,
@@ -118,6 +120,7 @@ impl Hud {
         }
         self.season = season;
         self.glance = door.ask(&json!({"ask": "glance"}));
+        self.room = door.ask(&json!({"ask": "room"}));
         self.expedition = door.ask(&json!({"ask": "expedition"}));
         self.raid.refresh(door, now);
         self.finds = door.ask(&json!({"ask": "finds"}));
@@ -146,8 +149,16 @@ impl Hud {
         self.news.show(&p, kit, &self.talk, self.looked, screen, now);
         let under = self.leaf(&p, kit, play, screen, now);
         self.goal(&p, kit, screen, under, now);
-        self.first_keys(&p, kit, play, screen);
-        self.voices(&p, kit, screen, now);
+        let mut talking = screen;
+        if self.room.is_object() {
+            talking.min.x += 250.0;
+            let on = Rect::from_min_size(pos2(screen.left() + 40.0, screen.top() + 100.0), vec2(230.0, 280.0));
+            m::pool(kit, &p, on.center() - vec2(40.0, 0.0), vec2(520.0, 560.0), 0.6);
+            super::hall::beside_the_world(&p, kit, &self.room, on, now);
+        } else {
+            self.first_keys(&p, kit, play, screen);
+        }
+        self.voices(&p, kit, talking, now);
         self.season(&p, kit, screen, now);
         self.expedition(&p, kit, screen);
         self.home(&p, kit, screen, now);

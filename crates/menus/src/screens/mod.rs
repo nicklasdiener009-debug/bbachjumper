@@ -23,6 +23,7 @@ pub mod gestures;
 mod glance;
 mod ground;
 pub mod guild;
+mod hall;
 pub mod health;
 pub mod hud;
 pub mod leave;

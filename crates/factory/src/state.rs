@@ -317,13 +317,15 @@ impl Site {
                 any.then_some((*entity, node.maker, (marks, node.lines), counts))
             })
             .collect();
-        let housed: Vec<(EntityId, Hall)> = self
+        // With the runs counted to a free one: without the light nothing else may count them.
+        let housed: Vec<(EntityId, Hall, u8)> = self
             .built
             .iter()
             .filter_map(|(entity, b)| {
                 let Built::Node(n) = b else { return None };
-                let hall = self.nodes[*n].hall;
-                (!hall.is_none()).then_some((*entity, hall))
+                let node = &self.nodes[*n];
+                let runs = if let What::Works(w) = &node.what { w.runs } else { 0 };
+                (!node.hall.is_none()).then_some((*entity, node.hall, runs))
             })
             .collect();
         // Each of these lists stands after the ones before it, if need be empty ones.
@@ -631,14 +633,14 @@ impl Site {
             site.read_wrought(content, r)?;
         }
         if r.left() > 0 {
-            site.read_housed(content, r)?;
+            site.read_housed(content, r, &mut slotted_nodes)?;
         }
         // The content may have taken the last rope of one that was on.
         for n in 0..site.nodes.len() {
             let node = &mut site.nodes[n];
             node.on &= !matches!(node.what, What::Watcher(_) | What::Gate(_)) || site.ropes.contains_key(&node.entity);
         }
-        // Only now is it known which of the slotted machines still give a free run.
+        // Only now is it known which of the slotted machines still give a free run, and which of those in a hall.
         for n in slotted_nodes {
             if let What::Works(w) = &mut site.nodes[n].what {
                 w.drop_free_run(now);
@@ -918,20 +920,25 @@ impl Site {
     }
 
     /// What stands around some machines gives them. One that makes nothing of it any more goes without.
-    fn read_housed(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
-        let list = Vec::<(EntityId, Hall)>::get(r)?;
+    fn read_housed(&mut self, content: &Content, r: &mut Reader, slotted: &mut Vec<u32>) -> Result<(), Bad> {
+        let list = Vec::<(EntityId, Hall, u8)>::get(r)?;
         check(!list.is_empty())?;
         let mut last = None;
-        for (entity, hall) in list {
+        for (entity, hall, runs) in list {
             rising(&mut last, entity)?;
             let n = self.node(entity).map_err(|_| Bad::Value)?;
             check(!hall.is_none() && matches!(self.nodes[n].kind, Kind::Machine(_)))?;
             if self.machine_at(content, n).is_ok_and(|m| m.hall != [0; 3]) {
                 let node = &mut self.nodes[n];
                 node.hall = hall;
+                // Before the hall was known the count began anew.
+                if let What::Works(w) = &mut node.what {
+                    w.runs = runs;
+                }
                 node.fit(content, self.floor.clock.now);
                 self.repace(n);
             }
+            slotted.push(n);
         }
         Ok(())
     }

@@ -164,3 +164,39 @@ fn an_older_world_gets_its_halls() {
     ticks(&mut g, 3);
     assert!(g.w.sections().iter().all(|s| s.id != 81), "nothing is due any more");
 }
+
+/// Every so many runs in good light one takes no goods. A world that is loaded in between goes on counting where it was.
+#[test]
+fn the_count_to_a_free_run_is_saved() {
+    let mut c = easy_content(true);
+    let plank = c.find_item("plank").unwrap();
+    c.structures.iter_mut().for_each(|s| s.build_cost = vec![(plank, 1)]);
+    c.machines.iter_mut().for_each(|m| (m.build_cost, m.power_w) = (vec![(plank, 1)], 0));
+    let mut g = Game::new(c);
+    g.conjure(&["plank", "oak_log"]);
+    let shed = Shed::new(&g);
+    let bench = Shed::put(&mut g, "shaping_bench", shed.at.plus(Pos::new(6000, 0, 6000)), 0);
+    shed.build(&mut g, "leaded_window");
+    ticks(&mut g, 3);
+    g.act(PlayerCommand::SetRecipe { entity: bench, recipe: Some(g.recipe("plank")) });
+    let item = g.item("oak_log");
+    g.act(PlayerCommand::Put { entity: bench, item, amount: 64 });
+    let put = g.inside(bench, "oak_log");
+    let until = |g: &mut Game, planks: u32| {
+        for _ in 0..60 * 300 {
+            if g.inside(bench, "plank") >= planks {
+                return;
+            }
+            g.run(1);
+        }
+        panic!("only {} planks", g.inside(bench, "plank"));
+    };
+    until(&mut g, 3 * 10);
+    let mut again = Game { w: loaded(&g.w, &g.w.sections()).unwrap(), me: g.me };
+    assert!(again.w.sections() == g.w.sections());
+    until(&mut g, 3 * 28);
+    until(&mut again, 3 * 28);
+    assert!(again.w.sections() == g.w.sections());
+    // 28 runs and the one it is at would have taken two logs each
+    assert_eq!(put - g.inside(bench, "oak_log"), 2 * 28, "one of them was free");
+}

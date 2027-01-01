@@ -244,3 +244,11 @@ Changing a part costs only that part, and the tool keeps what it has learned. So
 Two things stay as they were: hands get everything without spade or sickle, and the axes and picks of stone, iron and steel keep their numbers, so nobody has to use any of this. Hatchet, pick and sickle of the time before are now the plain ones of their kind. They last for 3 pieces a blow instead of 5, because there are parts now for whoever wants more, and a sickle is for stalks: what grows on animals has a blade of its own.
 
 What helps by being used belongs to the tool it was earned with: the swing of a scythe helps no axe, and who changes the rod while listening gets no answer. Otherwise the best way to play would be to change tools at the right moment.
+
+## 2026-12-28: a hall does something
+
+Walls and roofs around machines were only for looks and against raiders, so most factories stood in the open. Now a closed room gives its machines light, air and calm, and its pieces decide which. That makes the building a part of the factory to be planned: what stands together, which side gets the windows, whether the kiln gets its own house.
+
+Two things keep it from being a duty. Nothing is worse without a hall, and no quality is good for every machine, so there is no one building that everybody has to copy. What an unfinished room will give is shown while one builds, because nobody should have to close a roof to find out that it was the wrong one.
+
+The client works the room out by itself instead of being told: what stands there it knows already, and the plan can follow the piece in the hand at once. What counts is still only what the server found.

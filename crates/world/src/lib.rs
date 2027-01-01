@@ -252,8 +252,6 @@ pub struct World {
     /// What the machines have from clocks and raids. Not part of the state.
     aided: aid::Aided,
     halls: halls::Halls,
-    /// Machines whose hall is looked at again after loading. Not part of the state.
-    halls_again: BTreeSet<EntityId>,
     /// Where rocks come down, found at the first look. Not part of the state.
     chutes: Option<Arc<[Vec<ff_base::Pos>]>>,
     /// What was true at the last look at the lessons. Not part of the state.
@@ -295,7 +293,6 @@ impl World {
             nursing: Default::default(),
             aided: Default::default(),
             halls: Default::default(),
-            halls_again: BTreeSet::new(),
             parcels: BTreeMap::new(),
             outlines: BTreeMap::new(),
             deals: Default::default(),

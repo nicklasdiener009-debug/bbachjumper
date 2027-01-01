@@ -1,7 +1,7 @@
 //! One machine: what it does now, what goes in and comes out, its recipe, speed, parts and
 //! tier. Extractors and engines use the same window without the parts they don't have.
 
-use super::{gate, glance, refine};
+use super::{gate, glance, hall, refine};
 use crate::fine::{self, NAME};
 use crate::kit::*;
 use crate::look::*;
@@ -43,13 +43,15 @@ pub struct Machine {
     then: Option<Value>,
 }
 
-/// What stands at the left of a machine: what it can make, its tier with all that belongs to that, or how it is refined.
+/// What stands at the left of a machine: what it can make, its tier with all that belongs to that, how it is refined, or
+/// the room around it.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum Side {
     #[default]
     Recipes,
     Tier,
     Refine,
+    Hall,
 }
 
 /// The colour of a state; the words are in machine.json.
@@ -152,6 +154,7 @@ impl Machine {
             // A stolen key part is what matters now.
             _ if yes(&a["key_part_gone"]) => Side::Tier,
             Side::Refine if !refines => Side::Recipes,
+            Side::Hall if a["hall"].is_null() => Side::Recipes,
             s => s,
         };
         let side = if side == Side::Recipes && !choices { Side::Tier } else { side };
@@ -180,6 +183,10 @@ impl Machine {
                     self.then = asked.then.filter(|t| !t.is_null());
                     asked.wish.map_or(Next::Stay, |wish| self.wish(wish))
                 }
+                None if side == Side::Hall => {
+                    hall::show(ui, kit, &a["hall"], left);
+                    Next::Stay
+                }
                 None => self.recipes(ui, kit, &a, left),
             },
             next,
@@ -187,7 +194,16 @@ impl Machine {
         // What it makes, in the middle of what is left, and its parts at the edge.
         let mut on = w.on;
         let edge = cut_right(&mut on, PLACE + 60.0);
-        self.slots(ui, kit, &a, Rect::from_min_size(edge.min + vec2(0.0, 104.0), vec2(PLACE, edge.height() - 160.0)));
+        let mut places = Rect::from_min_size(edge.min + vec2(0.0, 104.0), vec2(PLACE, edge.height() - 160.0));
+        if !a["hall"].is_null() {
+            let room = cut_bottom(&mut places, PLACE);
+            cut_bottom(&mut places, 26.0);
+            if hall::button(ui, kit, &a["hall"], room, side == Side::Hall && self.picking.is_none()) {
+                let shown = side == Side::Hall && self.picking.is_none();
+                (self.side, self.picking) = (if shown { Side::Recipes } else { Side::Hall }, None);
+            }
+        }
+        self.slots(ui, kit, &a, places);
         let head = Rect::from_min_max(pos2(on.left(), on.top() + 36.0), pos2(w.on.right() - 60.0, on.top() + 90.0));
         next = first(self.state(ui, kit, &a, head), next);
         if !a["now"].is_null() {

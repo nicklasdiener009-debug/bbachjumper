@@ -31,6 +31,7 @@ fn record() {
     record_web();
     record_goals();
     record_tools();
+    record_halls();
 }
 
 #[test]
@@ -67,6 +68,12 @@ fn record_web() {
 #[ignore = "writes into tests/saves"]
 fn record_goals() {
     save(crate::play::goals(keep::today()), &keep::files_of_today());
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
+fn record_halls() {
+    save(crate::play::halls(keep::today()), &keep::files_of_today());
 }
 
 #[test]

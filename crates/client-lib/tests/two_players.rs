@@ -5,6 +5,7 @@ mod common;
 
 use common::*;
 use egui::{Event, PointerButton};
+use ff_api::Ground;
 use ff_api::{Axis, EntityId, PlayerCommand, Refusal};
 use ff_client_core::{key, Choice, Felt, Fingers, Note};
 use ff_game::Known;
@@ -1014,6 +1015,58 @@ fn a_team_learns_together() {
         // To the engine it is a store like others.
         let screen = g.engine_opens(who, "chest", store.0.into());
         assert_eq!(screen, Screen::WallStore(store.0.into()));
+    }
+}
+
+#[test]
+fn the_hall_one_builds_is_on_the_page_of_both() {
+    let mut g = Game::new("menus-hall");
+    let start = g.stage.players[0].client.me().pos;
+    let goods = ["plank", "peg", "nail", "timber_beam", "linen_cloth", "oak_log", "rope"];
+    let bench_at = g.stage.players[0].placing("shaping_bench", start.x + 9000, start.z);
+    let PlayerCommand::Place { pos: middle, .. } = bench_at else { unreachable!() };
+    for x in [-7000, 0, 7000] {
+        for z in [-7000, 0, 7000] {
+            middle.y = middle.y.max(g.stage.players[0].client.land().height(middle.x + x, middle.z + z));
+        }
+    }
+    let put = |g: &mut Game, id: &str, [x, y, z]: [i32; 3], turn: u8| {
+        g.stage.conjure(0, &goods);
+        let PlayerCommand::Place { kind, .. } = g.stage.players[0].placing(id, start.x, start.z) else {
+            unreachable!()
+        };
+        let pos = middle.plus(ff_base::Pos::new(x, y, z));
+        g.stage.build(0, PlayerCommand::Place { kind, pos, turn: ff_api::QuarterTurn::new(turn) })
+    };
+    let bench = put(&mut g, "shaping_bench", [0, 0, 0], 0);
+    for a in [-4000, 0, 4000] {
+        for y in [0, 4000] {
+            for (at, turn) in [([-6000, y, a], 1), ([6000, y, a], 1), ([a, y, -6000], 0), ([a, y, 6000], 0)] {
+                put(&mut g, "linen_window", at, turn);
+            }
+        }
+    }
+    let hall = |g: &mut Game, who| g.ask(who, json!({"ask": "machine", "entity": bench.0}))["hall"].clone();
+    g.until("walls", |g| (0..2).all(|who| hall(g, who)["plan"]["walls"].as_array().is_some_and(|w| w.len() == 24)));
+    for who in 0..2 {
+        // All round closed, and open to the sky: what it will be is known.
+        let h = hall(&mut g, who);
+        assert_eq!((&h["closed"], &h["roof_pct"]), (&json!(false), &json!(0)), "{h}");
+        assert_eq!(h["parts"][0]["step"], 0, "{h}");
+        assert!(h["parts"][0]["promise"].as_u64() > Some(0), "{h}");
+    }
+    for x in [-4000, 0, 4000] {
+        for z in [-4000, 0, 4000] {
+            put(&mut g, "plank_floor", [x, 8000, z], 0);
+        }
+    }
+    g.until("hall", |g| (0..2).all(|who| hall(g, who)["closed"] == true));
+    for who in 0..2 {
+        let h = hall(&mut g, who);
+        assert_eq!(h["parts"][0]["step"], 3, "{h}");
+        assert!(h["parts"][0]["gives"].as_array().is_some_and(|all| !all.is_empty()), "{h}");
+        // and the page draws it
+        g.open(who, Screen::Machine(bench.0.into()));
     }
 }
 

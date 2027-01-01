@@ -84,6 +84,10 @@ pub fn plan(p: &Painter, kit: &Kit, room: &Value, on: Rect, most: f32, own: bool
 
     let whole = floor.iter().fold(Rect::NOTHING, |all, r| all.union(*r));
     let inside = if whole.is_positive() { whole } else { on };
+    let sun = match whole.is_positive() {
+        true => p.with_clip_rect(whole.expand(to.scale * SQUARE).intersect(p.clip_rect())),
+        false => p.clone(),
+    };
     for wall in list(&plan["walls"]) {
         let at = to.rect(metres(&wall["at"]));
         let level = at.width() > at.height();
@@ -97,8 +101,8 @@ pub fn plan(p: &Painter, kit: &Kit, room: &Value, on: Rect, most: f32, own: bool
         let into = if level { vec2(0.0, middle.y.signum()) } else { vec2(middle.x.signum(), 0.0) };
         if light >= OPEN {
             let strength = 0.30 * (light as f32 / 100.0);
-            falls(p, [a, b], into * FALLS * to.scale, strength);
-            m::glows(p, a, b, thick * 0.7, m::LIT);
+            falls(&sun, [a, b], into * FALLS * to.scale, strength);
+            m::line(p, a, b, thick, m::LIT, false);
         } else if air >= OPEN {
             louvres(p, [a, b], into, thick, to.scale);
         } else {
@@ -130,8 +134,7 @@ pub fn plan(p: &Painter, kit: &Kit, room: &Value, on: Rect, most: f32, own: bool
 /// Light that comes in along a line and fades on its way.
 fn falls(p: &Painter, [a, b]: [Pos2; 2], into: Vec2, strength: f32) {
     let mut mesh = Mesh::default();
-    let spread = (b - a).normalized() * into.length() * 0.22;
-    for (at, part) in [(a, 1.0), (b, 1.0), (a + into - spread, 0.0), (b + into + spread, 0.0)] {
+    for (at, part) in [(a, 1.0), (b, 1.0), (a + into, 0.0), (b + into, 0.0)] {
         mesh.colored_vertex(at, m::faded(m::LIT, strength * part));
     }
     mesh.add_triangle(0, 1, 2);
@@ -186,7 +189,7 @@ fn steps(p: &Painter, part: &Value, on: Rect) {
         let at = Rect::from_min_size(on.min + vec2(n as f32 * (wide + gap), 0.0), vec2(wide, on.height()));
         let round = at.height() / 2.0;
         if n < step {
-            m::glows(p, at.left_center(), at.right_center(), at.height() * 0.8, m::LIT);
+            p.rect_filled(at, round, m::LIT);
             continue;
         }
         p.rect_filled(at, round, m::shade(0.35));
@@ -224,8 +227,7 @@ pub fn show(ui: &Ui, kit: &Kit, room: &Value, on: Rect) {
     let mut told = cut_bottom(&mut sky, ROW * parts.len() as f32);
     if let Some(words) = missing(kit, room) {
         let line = cut_top(&mut sky, 30.0);
-        let ink = if yes(&room["closed"]) { m::DIM } else { m::LIT };
-        m::words(p, line.min, Align::Min, &words, m::SENTENCE, ink, Weight::Medium, false);
+        m::words(p, line.min, Align::Min, &words, m::SENTENCE, m::LIT, Weight::Medium, false);
     }
     let time = ui.input(|i| i.time);
     plan(p, kit, room, sky.shrink2(vec2(14.0, 18.0)), 40.0, true, time);
@@ -306,8 +308,7 @@ pub fn beside_the_world(p: &Painter, kit: &Kit, room: &Value, on: Rect, time: f6
     let told = cut_bottom(&mut left, 24.0 * list(&room["parts"]).len() as f32 + 6.0);
     if let Some(words) = missing(kit, room) {
         let line = cut_bottom(&mut left, 32.0);
-        let ink = if yes(&room["closed"]) { m::BONE } else { m::LIT };
-        m::words(p, line.min + vec2(0.0, 4.0), Align::Min, &words, m::SENTENCE, ink, Weight::Medium, true);
+        m::words(p, line.min + vec2(0.0, 4.0), Align::Min, &words, m::SENTENCE, m::LIT, Weight::Medium, true);
     }
     plan(p, kit, room, left.shrink(6.0), 14.0, true, time);
     for (n, part) in list(&room["parts"]).iter().enumerate() {

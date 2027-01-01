@@ -1007,6 +1007,48 @@ pub fn tools(content: Content) -> Script {
     s
 }
 
+/// A bench in a closed hall with windows, docs/plan/HALLS.md, and a second one whose last wall went up a moment ago, so
+/// that it is still to be looked at.
+pub fn halls(content: Content) -> Script {
+    let mut s = Script::new(content.clone());
+    s.server(ServerCommand::Started { epoch: 1 });
+    let ada = s.join("Ada", 0);
+    s.join("Ben", 0);
+    let me = s.pos(ada);
+    for (n, side) in [-9000, 9000].into_iter().enumerate() {
+        let middle = s.floor(Pos::new(14_000, 8000, 14_000), me.x + side, me.z, 0);
+        let bench = BuildKind::Machine { id: s.content.find_machine("shaping_bench").unwrap() };
+        let piece = |id: &str| BuildKind::Structure { id: s.content.find_structure(id).unwrap() };
+        let (wall, floor) = (piece("linen_window"), piece("plank_floor"));
+        let mut all = vec![(bench, [0, 0, 0], 0)];
+        for a in [-4000, 0, 4000] {
+            all.extend([-4000, 0, 4000].map(|b| (floor, [a, 8000, b], 0)));
+            for y in [0, 4000] {
+                all.extend([(wall, [-6000, y, a], 1), (wall, [6000, y, a], 1)]);
+                all.extend([(wall, [a, y, -6000], 0), (wall, [a, y, 6000], 0)]);
+            }
+        }
+        for (kind, [x, y, z], turn) in all {
+            let cost = match kind {
+                BuildKind::Machine { id } => s.content.machine(id).unwrap().build_cost.clone(),
+                BuildKind::Structure { id } => s.content.structure(id).unwrap().build_cost.clone(),
+                _ => vec![],
+            };
+            s.get_all(ada, &cost);
+            let pos = middle.plus(Pos::new(x, y, z));
+            s.act(ada, PlayerCommand::Place { kind, pos, turn: QuarterTurn::new(turn) });
+        }
+        if n == 0 {
+            s.run(STEPS_PER_SECOND);
+        }
+    }
+    // something of the most common goods, as in every kept world
+    let plank = s.item("plank");
+    s.get(ada, plank, 5);
+    s.go_on_with(content);
+    s
+}
+
 /// Gear with parts, docs/plan/GEAR.md: a fitted coat that lacks a plate, a wound gauntlet, a Blending Vat with a
 /// recipe and a cloud of it in the air or on the ground. Both players who had a hand in it are in the world.
 pub fn gear(content: Content) -> Script {
