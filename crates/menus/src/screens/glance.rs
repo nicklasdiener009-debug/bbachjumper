@@ -47,18 +47,12 @@ pub fn beginning(kit: &Kit, why: &Value) -> String {
     )
 }
 
-/// Why it stands, in one or two sentences. Empty when there is nothing more to say than its state.
+/// Why it stands, in one sentence: what is missing here, or where that begins. Empty when there is nothing more to say than its state.
 pub fn because(kit: &Kit, why: &Value) -> String {
-    let more = beginning(kit, why);
     if num(&why["steps"]) < 2.0 {
-        return more;
+        return beginning(kit, why);
     }
-    let begins = kit.words.with("glance.begins", &[("root", &placed(kit, why)), ("state", &state(kit, why))]);
-    if more.is_empty() {
-        begins
-    } else {
-        format!("{begins} {more}")
-    }
+    kit.words.with("glance.begins", &[("root", &placed(kit, why)), ("state", &state(kit, why))])
 }
 
 /// One line of the page of the whole factory: where something begins, and how much it holds up.
@@ -136,9 +130,6 @@ fn own_lines(kit: &Kit, a: &Value) -> Vec<(String, Color32)> {
     let because = because(kit, &a["why"]);
     if !because.is_empty() {
         all.push((because, TEXT));
-    }
-    if let Some(n) = a["worked_pct"].as_f64() {
-        all.push((w.with("glance.worked", &[("n", &w.number(n, 0))]), SOFT));
     }
     all
 }
@@ -229,7 +220,7 @@ pub fn show(p: &Painter, kit: &Kit, a: &Value, keys: &BTreeMap<String, String>, 
     } else {
         kit.words.name(kind, id)
     };
-    m::words(p, pos2(left, middle.y - 17.0), Align::Min, &name, 23.0, m::BONE, Weight::Fell, true);
+    m::words(p, pos2(left, middle.y - 17.0), Align::Min, &name, 23.0, m::BONE, Weight::Title, true);
     let mut y = middle.y + 9.0;
     for (words, colour) in lines {
         let on = m::wrapped(p, pos2(left, y), WIDE, &words, 16.0, colour, Weight::Medium, true);

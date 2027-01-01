@@ -6,7 +6,8 @@
 
 class UFFLinkSubsystem;
 class UInstancedStaticMeshComponent;
-class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class UPostProcessComponent;
 class UStaticMesh;
 
 /// What the fingers do in one frame. The keys are FF_KEY_PLACE and so on.
@@ -40,8 +41,25 @@ struct FFFHandsShown
 DECLARE_MULTICAST_DELEGATE_OneParam(FFFOnHandsShown, const FFFHandsShown&);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FFFOnHandsUse, const TCHAR*, uint32);
 
-/// The building tool as one sees it: the thing itself, see-through, where it would stand, with its
-/// outline and openings as lines of light, and a line of help. What fits where, rows, lines and taking away are worked out by the Rust library.
+/// Things that are seen as thin lines of light, because they aren't there yet or shall go. One set of copies for each model.
+USTRUCT()
+struct FFFOutline
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TMap<TObjectPtr<UStaticMesh>, TObjectPtr<UInstancedStaticMeshComponent>> Copies;
+	/// What is drawn, to draw it again only when it changes.
+	TArray<float> Drawn;
+	TArray<const UStaticMesh*> Shapes;
+	/// Which kind of line, as M_Outline in unreal/Make/player.py knows them.
+	int32 Mark = 0;
+	/// When it goes, by the clock of the hands.
+	double Until = 0.0;
+};
+
+/// The building tool as one sees it: the thing itself as thin lines of light where it would stand, with its openings, and
+/// a line of help. What fits where, rows, lines and taking away are worked out by the Rust library.
 UCLASS()
 class FFPLAYER_API AFFHands : public AActor
 {
@@ -118,12 +136,13 @@ private:
 		FLinearColor Colour;
 
 		void Rod(const FVector& From, const FVector& To, double Thick);
-		void Box(const FTransform& Where, const FVector& Half, bool bFloorOnly = false);
+		void Box(const FTransform& Where, const FVector& Half);
 		/// With its model if there is one, or else as a box.
 		void Thing(const FTransform& Where, const FVector& Half, UStaticMesh* Model);
 		void Line(TConstArrayView<FVector> Points, uint32 Sort, UStaticMesh* Model = nullptr);
 		void Arrow(const FVector& From, const FVector& Way);
 		void Ring(const FVector& Middle);
+		bool IsEmpty() const { return Rods.IsEmpty() && Models.IsEmpty(); }
 	};
 
 	void Remember(UFFLinkSubsystem& Game, const FfFrame& Frame);
@@ -142,7 +161,9 @@ private:
 	void DrawPlanned(const FfHands& Hands);
 	/// Both make something anew only when it changed.
 	static void Put(UInstancedStaticMeshComponent& Copies, const FSketch& Sketch, TArray<float>& Before);
-	void PutModels(const FSketch& Sketch, const FLinearColor& Colour);
+	/// `Stays`: where in the world it stands, or null for what glides with the rods.
+	void PutModels(FFFOutline& Into, TConstArrayView<FSketch::FModel> Models, int32 Mark, const FTransform* Stays);
+	static void Clear(FFFOutline& Which);
 	/// The model of a kind of thing, or null: then it is drawn as lines.
 	UStaticMesh* Shape(const FfBuildable* Kind) const;
 	UStaticMesh* Shape(const FString& Name) const;
@@ -152,9 +173,9 @@ private:
 	void Pin(UFFLinkSubsystem& Game, uint32 SlotsHeld);
 	/// Puts a thing on a number key and keeps it for the next time.
 	void PutOnBar(int32 Slot, const TPair<FString, FString>& Thing);
-	/// The outline of what was just placed lights up where it stands, and fades.
-	void StartFlash();
-	void FadeFlash();
+	/// The outline of what was just placed stays until it has built itself inside it.
+	void StartRising();
+	void EndRising();
 	/// Things that are planned, seen from `Place`.
 	void DrawPieces(FSketch& Sketch, TConstArrayView<FfPiece> Pieces, const FTransform& Place, bool bAsLines) const;
 	void DrawLine(FSketch& Sketch, TConstArrayView<FVector> Points, const FfBuildable* Kind, bool bAsLines) const;
@@ -165,19 +186,26 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> Rods;
-	/// Stays where something was placed, while the rods go on with the next one.
-	UPROPERTY()
-	TObjectPtr<UInstancedStaticMeshComponent> Flash;
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> Planned;
-	/// The see-through things, one for each model in the sketch. They hang on the rods and glide with them.
+	/// What is in hand. It hangs on the rods and glides with them.
 	UPROPERTY()
-	TMap<TObjectPtr<UStaticMesh>, TObjectPtr<UInstancedStaticMeshComponent>> Ghosts;
+	FFFOutline Held;
+	/// What is still to come, and what is to go.
 	UPROPERTY()
-	TObjectPtr<UMaterialInstanceDynamic> Ghost;
+	FFFOutline ToCome;
+	UPROPERTY()
+	FFFOutline ToGo;
+	UPROPERTY()
+	TArray<FFFOutline> Rising;
+	/// Draws them where M_Outline finds their edges, and nowhere else.
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> Ghost;
+	/// Puts the lines into the picture, while there are any.
+	UPROPERTY()
+	TObjectPtr<UPostProcessComponent> Lines;
 	/// Those of the game, which lives longer than this.
 	const TMap<FString, TObjectPtr<UStaticMesh>>* Shapes = nullptr;
-	FLinearColor GhostColour = FLinearColor::Transparent;
 
 	/// By list and number. Its texts and tables live as long as the game.
 	TMap<TPair<uint32, int32>, const FfBuildable*> Kinds;
@@ -209,8 +237,11 @@ private:
 	/// What a click would place, as it was last drawn; empty when nothing would be placed.
 	FSketch LastGhost;
 	FTransform LastPlace;
-	TArray<float> FlashColours;
-	double FlashedAt = -1.0;
+	/// Where the eyes are and look. While they stay on what was just placed, its successor's outline is not drawn.
+	FVector EyesNow = FVector::ZeroVector, WayNow = FVector::ForwardVector;
+	bool bWatches = false;
+	TPair<FString, FString> WatchedHeld;
+	FVector WatchedFrom = FVector::ZeroVector, WatchedWay = FVector::ForwardVector;
 	/// When a click was last refused, and which way the red sketch shakes then.
 	double ShookAt = -1.0;
 	FVector ShakeSide = FVector::RightVector;
@@ -220,6 +251,4 @@ private:
 	/// What is drawn, to draw it again only when it changes.
 	TArray<float> Drawn;
 	TArray<float> DrawnPlanned;
-	TArray<float> DrawnModels;
-	TArray<const UStaticMesh*> DrawnShapes;
 };

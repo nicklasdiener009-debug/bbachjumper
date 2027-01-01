@@ -2,7 +2,7 @@
 //! The client core fills this from its mirror. All ids are the text ids of the content.
 
 use crate::map::{Around, Land};
-use crate::{Catalogue, PerMin, Setup};
+use crate::{Catalogue, PerMin, Setup, Touch};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -22,6 +22,27 @@ pub struct Horse {
     pub young: bool,
 }
 
+/// How far a machine is refined, and what the next step in each line takes and does.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Refine {
+    /// As many steps as go in, with what the own hands add to that.
+    pub most: u8,
+    pub lines: Vec<RefineLine>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct RefineLine {
+    pub id: String,
+    pub steps: u8,
+    /// Whether it does anything for a machine of this kind.
+    pub useful: bool,
+    /// What one step more takes, and what the machine would be like then.
+    pub cost: Vec<Stack>,
+    pub then: Touch,
+}
+
 /// A machine that stands in the world.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
@@ -37,6 +58,13 @@ pub struct Standing {
     pub key_part_gone: bool,
     /// The guild whose craft it carries; empty for none.
     pub craft: String,
+    /// The master works of that craft, one for each rank from the first on, and who has it from: empty where nobody knows.
+    pub craft_works: Vec<String>,
+    pub maker: String,
+    /// How far it is refined; `None` for everything that can't be.
+    pub refine: Option<Refine>,
+    /// Whether the own player can lend it a hand.
+    pub may_drive: bool,
     /// The region it stands in; empty where that isn't known.
     pub country: String,
     pub height_m: f64,
@@ -97,6 +125,10 @@ impl Default for Standing {
             setup: Setup::default(),
             key_part_gone: false,
             craft: String::new(),
+            craft_works: Vec::new(),
+            maker: String::new(),
+            refine: None,
+            may_drive: false,
             country: String::new(),
             height_m: 0.0,
             richness_pct: 100.0,
@@ -127,7 +159,7 @@ impl Standing {
             })
         };
         let parts = self.setup.parts.iter().filter(awake).cloned().collect();
-        Setup { tier, parts, craft: self.craft.clone(), ..self.setup.clone() }
+        Setup { tier, parts, ..self.setup.clone() }
     }
 }
 
@@ -273,6 +305,7 @@ pub struct Mate {
     pub name: String,
     pub me: bool,
     pub guild: String,
+    pub side_guild: String,
     pub trades: Vec<String>,
     /// Metres from the player to the east and to the north.
     pub to: [f64; 2],
@@ -500,10 +533,29 @@ pub struct Game {
     pub marks_taken: Vec<u8>,
     /// The guild of the player, by id; empty without one.
     pub guild: String,
+    /// The second one at their side; empty without one.
+    pub side_guild: String,
+    /// Whether they ever had one: only the first is free.
+    pub had_side: bool,
+    /// The master works that the player has ever made, in any guild, and those of them in use.
+    pub works_made: BTreeSet<String>,
+    pub works_used: BTreeSet<String>,
+    /// Nobody else is in the team.
+    pub alone: bool,
+    /// Seconds for which the hands rest that were lent to a machine.
+    pub hands_rest: u32,
     /// The guilds of the others in the team.
     pub mates: Vec<String>,
     pub unlocked: BTreeSet<String>,
+    /// Unlocks for which a part was brought, with what is still missing.
+    pub begun: BTreeMap<String, BTreeMap<String, u32>>,
+    /// What the team works towards: an unlock, or `delivery:` with a stage. Empty without a goal.
+    pub aim: String,
     pub delivered: BTreeMap<String, u32>,
+    /// What the great delivery of the stage asks of this team. Without a word from the server it is what the content says.
+    pub asked: BTreeMap<String, u32>,
+    /// What part of the full amounts a team of this size is asked for in other stages, in percent. None: all of it.
+    pub asked_pct: Option<u32>,
     pub bag_slots: usize,
     pub bag: Vec<Stack>,
     /// What the team has to spend at its market.
@@ -533,6 +585,8 @@ pub struct Game {
     /// The skills of the player, by id, and how many they can have.
     pub skills: Vec<String>,
     pub skills_most: u32,
+    /// How far skills have grown, also those that were given back: ten times the grade, and the tenths to the next.
+    pub grown: BTreeMap<String, u8>,
     /// Those that rest after use, with the seconds left.
     pub rests: BTreeMap<String, u64>,
     /// Of each branch the rank, and the tenths of the way to the next.
@@ -547,6 +601,8 @@ pub struct Game {
     /// What there is of every good that gear is put on from.
     pub armory: Vec<Armed>,
     pub weapons: Vec<OwnWeapon>,
+    /// Their tools that are put together from parts.
+    pub tools: Vec<crate::OwnTool>,
     /// The goods that weapons are put together from, with what is in the bag: in the order of
     /// `ff_combat::part_goods`. None: this one takes nothing.
     pub weapon_goods: Vec<Vec<Option<Stack>>>,
@@ -569,6 +625,7 @@ pub struct Game {
     /// Those of the own team, by the floor above.
     pub cellars: Vec<Parcel>,
     pub land: Land,
+    pub ground: crate::map::Underground,
     pub around: Around,
     pub finds: Vec<crate::map::Find>,
     pub calls: Vec<crate::map::Call>,

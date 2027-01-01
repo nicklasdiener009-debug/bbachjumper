@@ -46,6 +46,10 @@ impl Screens {
         Ok(())
     }
 
+    pub(crate) fn take_from_bag(&mut self, item: &str, amount: u32) {
+        take(&mut self.game.bag, item, amount);
+    }
+
     fn put_in_bag(&mut self, item: &str, amount: u32) -> u32 {
         let stack = self.stack_of(item);
         put(&mut self.game.bag, self.game.bag_slots, stack, item, amount)
@@ -87,6 +91,32 @@ impl Screens {
         let amount = wish["amount"].as_f64().unwrap_or(1.0) as u32;
         let item = text("item");
         match text("do").as_str() {
+            "choose_guild" | "side_guild" => {
+                let guild = text("guild");
+                if text("do") == "side_guild" {
+                    self.game.had_side |= !guild.is_empty();
+                    self.game.side_guild = guild;
+                } else {
+                    if self.game.side_guild == guild {
+                        self.game.side_guild.clone_from(&self.game.guild);
+                    }
+                    self.game.guild = guild;
+                }
+            }
+            "master_work" => {
+                let work = text("work");
+                let mut ranks = self.all.guilds.values().flat_map(|g| g.works.chunks(crate::catalogue::WORKS_PER_RANK));
+                let named = |w: &crate::catalogue::Work| w.gift.knack.id.clone();
+                let rank = ranks.find(|r| r.iter().any(|w| named(w) == work)).ok_or("no_such_thing")?;
+                let others: Vec<String> = rank.iter().map(named).collect();
+                let price = rank.iter().find(|w| named(w) == work).map(|w| w.price.clone()).unwrap_or_default();
+                if !self.game.works_made.contains(&work) {
+                    self.pay(&price)?;
+                }
+                self.game.works_used.retain(|w| !others.contains(w));
+                self.game.works_used.insert(work.clone());
+                self.game.works_made.insert(work);
+            }
             "set_recipe" => {
                 let recipe = text("recipe");
                 let first = self.all.recipes.get(&recipe).and_then(|r| r.inputs.first()).map(|i| i.item.clone());
@@ -207,10 +237,34 @@ impl Screens {
                 if !u.needs.iter().all(|n| self.game.unlocked.contains(n)) {
                     return Err("not_unlocked");
                 }
-                self.pay(&u.cost)?;
-                self.game.unlocked.insert(u.id);
-                self.game.deeds.made.clear();
+                // As much of it as is carried; the others of the team may bring the rest.
+                let mut left = self
+                    .game
+                    .begun
+                    .remove(&u.id)
+                    .unwrap_or_else(|| u.cost.iter().map(|a| (a.item.clone(), a.amount as u32)).collect());
+                let before: u32 = left.values().sum();
+                for (item, n) in &mut left {
+                    let part = (*n).min(self.game.carries(item));
+                    take(&mut self.game.bag, item, part);
+                    *n -= part;
+                }
+                left.retain(|_, n| *n > 0);
+                if left.is_empty() {
+                    if self.game.aim == u.id {
+                        self.game.aim.clear();
+                    }
+                    self.game.unlocked.insert(u.id);
+                    self.game.deeds.made.clear();
+                } else {
+                    let nothing = left.values().sum::<u32>() == before;
+                    self.game.begun.insert(u.id, left);
+                    if nothing {
+                        return Err("not_enough_items");
+                    }
+                }
             }
+            "aim" => self.game.aim = text("at"),
             "sell" => {
                 let value = self.all.items.get(&item).and_then(|i| i.value).ok_or("not_possible_here")?;
                 if self.game.carries(&item) < amount || amount == 0 {
@@ -259,12 +313,21 @@ impl Screens {
                 }
                 self.game.tool = Some(item);
             }
+            "seek" | "listen" => {
+                let rod = self.game.ground.rod.as_mut().ok_or("not_possible_here")?;
+                if wish["do"] == "seek" {
+                    rod.seeks = item;
+                } else {
+                    rod.listens = Some(3.0);
+                }
+            }
             "take_weapon" => {
                 if let Ok(gear) = serde_json::from_value(wish["gear"].clone()) {
                     self.game.gear = gear;
                 }
             }
             "sheathe" => {}
+            "parts_make" | "parts_refit" | "parts_wear" => self.tool_wish(wish)?,
             "equip" => self.game.gear = serde_json::from_value(wish["gear"].clone()).map_err(|_| "invalid")?,
             // whatever it takes, the sample has it
             "forge" => {

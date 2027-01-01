@@ -107,6 +107,8 @@ struct Thief {
     team: TeamId,
     pos: Pos,
     soft: bool,
+    /// From how far off they are smelt, in percent.
+    seen: u64,
     carries: bool,
     /// Hounds may still take hold of them.
     free: bool,
@@ -161,7 +163,8 @@ impl World {
         let there = raids.visitors().filter_map(|(id, _, team)| {
             let p = self.players.get(id).filter(|p| p.here && !self.fights.has_fallen(id))?;
             let soft = boots.is_some_and(|b| p.bag.count(b) > 0);
-            Some(Thief { id, team, pos: p.pos, soft, carries: raids.carries(id).is_some(), free: self.may_hold(id) })
+            let (carries, seen) = (raids.carries(id).is_some(), self.pct_of(id, "skill_seen_pct"));
+            Some(Thief { id, team, pos: p.pos, soft, seen, carries, free: self.may_hold(id) })
         });
         there.collect()
     }
@@ -174,9 +177,9 @@ impl World {
             let reach = if t.carries {
                 far
             } else if t.soft {
-                notice / 2
+                notice * t.seen / 200
             } else {
-                notice
+                notice * t.seen / 100
             };
             t.team == team && flat(from, t.pos) <= reach
         };

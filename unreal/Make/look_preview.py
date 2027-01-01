@@ -52,7 +52,7 @@ def shader():
 #define Texture2DSample(T, S, UV) texture(T, UV)
 #define Texture2DSampleBias(T, S, UV, B) texture(T, UV, B)
 #define Texture2DSampleLevel(T, S, UV, L) textureLod(T, UV, L)
-out vec4 o; uniform sampler2D Tex; uniform vec3 ToSun, ToGlow, SunLux, Around, Haze, Glow, Ahead, Zenith; uniform float Cover, High, Wind, Night, Moon, Time, Exposure;
+out vec4 o; uniform sampler2D Tex; uniform vec3 ToSun, ToGlow, SunLux, Around, Haze, Glow, Ahead, Zenith; uniform float Cover, High, Wind, Night, Moon, Shut, Time, Exposure;
 vec3 paint(vec3 View, vec3 Air, vec3 Disk) {""" + sky.CODE + """}
 void main() {
   vec2 p = (gl_FragCoord.xy / vec2(960.0, 540.0) * 2.0 - 1.0) * vec2(1.0, 0.5625);
@@ -83,7 +83,7 @@ def scene(mood, clouds, towards, night):
     zenith = [c * (.05 if not night else 1) * (mood["lux"] ** .5 / 4 if not night else 1) for c in ((.9, 2.2, 5.6) if not night else (.012, .022, .050))]
     around = [z * 1.5 + s * .035 for z, s in zip(zenith, lux)]
     return {"ToSun": [math.cos(h) * math.cos(a), math.cos(h) * math.sin(a), math.sin(h)], "Ahead": ahead, "ToGlow": [math.cos(h) * math.cos(a), math.cos(h) * math.sin(a), math.sin(h)], "SunLux": lux, "Zenith": zenith, "Around": around,
-            "Haze": mood["fog"], "Glow": mood["glow"], "Cover": clouds["cover"], "High": clouds["high"], "Wind": 1.0, "Night": float(night), "Moon": float(night), "Time": 300.0,
+            "Haze": mood["fog"], "Glow": mood["glow"], "Cover": clouds["cover"], "High": clouds["high"], "Wind": 1.0, "Night": float(night), "Moon": float(night), "Shut": clouds.get("shut", 0.0), "Time": 300.0,
             "Exposure": 1.0}
 
 
@@ -96,7 +96,7 @@ def main():
     scenes, own = {}, {}
     for name, mood in moods.items():
         night = mood["hour"] < 5 or mood["hour"] >= 21
-        clouds = {**light["sky"], **({"cover": .95} if name == "rain" else {})}
+        clouds = {**light["sky"], **({"cover": .95, "shut": 1.0} if name == "rain" else {})}
         for word, turn in (("to", 12), ("from", 150)):
             scenes[f"{name}-{word}"], own[f"{name}-{word}"] = scene(mood, clouds, turn, night), mood
     (out / "scenes.json").write_text(json.dumps(scenes))

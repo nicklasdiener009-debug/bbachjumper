@@ -202,3 +202,45 @@ Practice comes only from what the server itself sees happen, and a minute gives 
 
 ## 2026-12-27: food and water
 Every player has food and water, 100 each, full at the start and in older saves. They drain only for who is here in the own world (not on expeditions, not as a visiting raider): food in about 60 minutes, water in about 40, twice as fast while sprinting, with a weapon out, gathering, felling or carrying a key part. Below 25 of either, breath comes back at 70%. With none left, rest heals nothing and health sinks to 30% over some minutes, never lower, without dice. Every meal and drink of `trades.json` gives some back, little if raw, much if cooked, and keeps its bonus. Open water gives 25 a time with the use key. The Trencher Table (with the first chest) is a small store that belts or hands fill; who of its team has less than 60 and is within 4 m takes a serving by themselves, at most one in 5 s, a quarter more with somebody of the team beside them. A served meal or drink gives its bonus only to who has none. All numbers are `needs_*` and `table_*` in `content/source/players.json`. Command 113, message 78, events 134 and 135, save section 76, protocol 222. The gauges on screen are not drawn yet: `food` and `water` are in the `health` answer.
+
+## 2026-12-28: ore has to be found, and only prospectors hear it
+The map showed every vein to everybody from the first minute, so there was nothing to look for. Now it shows what the own team has found, and for the rest an outline: people say that tin is dug somewhere around there. Walking finds a vein from 35 m, so nobody is ever stuck and nobody needs a guild. A prospector finds it from afar, by listening in three places: every answer is a ring on the map of the whole team, and the vein is where the rings cross. The first ring says which way is worth walking, the last ones are drawn close by, so it is a small riddle on real ground and no bar that fills up. The same place always gives the same answer, or standing still and asking again would be the best way.
+
+Four rods go with the four ages, and the master works of the guild make a prospector's own: hear further, hear finer, know the quarter of the sky, know at once how rich a vein is, or hear the lodes. Those lie deep, are three to four times as rich as a vein, and are on nobody's map: every world draws its own. They want a strong mine head, so they are a goal for later and no shortcut. The home region only holds lodes of ores that every region has, which keeps the reason to leave home.
+
+Old worlds keep all their veins on the map. On an expedition everything is seen, because there the clock is short.
+
+## 2026-12-28: ten guilds, master works and refined machines
+A guild was one number. Now it is a calling: ten guilds, each with its own machines or its own work outside, and five ranks of three master works. A master work is made once from goods of its stage, at about the price of a small unlock, and changes how one plays: a faster engine, a quieter one, runs that take nothing, something new to make by hand, or an ability. One of the three is in use in each rank; the others that were made can be put in use again at no cost, so two smiths are rarely alike. What a work gives a machine sits in the machines its maker builds or tunes, and a new work reaches the ones that already stand. From the third stage, or from the start for somebody alone, a second guild goes along up to its third rank. Members also lend a hand: a machine of their craft runs 25% faster for a minute, then the hands rest.
+
+Refining is for every machine and every player: seven lines, five steps each, two steps in all for a plain machine and two more with every tier. Nothing is best everywhere, because haste takes force and thrift takes speed; steps can be taken out again, without their goods.
+
+Three rules keep it fair: nobody needs a guild for any step of the game; a team that plays together never loses anything to another craft (a better work is not displaced, and a warden's craft never takes the place of another); and a machine keeps the higher ranks it was built with when its maker goes over to another guild. `content/guilds.py` still proves that no guild saves the most in every stage.
+
+## 2026-12-28: one web of skills that grow
+
+There were 46 skills in six small trees, and with 14 of them everybody ended up much alike. Now there are 92 in one web: twelve crossings that need two branches, and in the last ring of each branch two keystones that exclude each other and take something for what they give. The number that can be worn stays at 14, so nobody has more than a seventh of the web, and who somebody is follows from the way they took through it.
+
+A skill grows while its branch is practised, over three grades, and keeps what it has grown. So giving one back costs nothing for good, trying things out is free, and two players with the same skills still differ. Growth follows what one does anyway: there are no points to earn beside the game, and a player who plays alone reaches everything.
+
+What skills change are percentages and balance numbers of one player, plus abilities. All of them together stay within bounds that a test checks (`the_skills_that_go_together_stay_within_bounds`), and in a fight they give breath, time and knowledge more than harder blows, so a right guard still holds against anybody.
+
+## 2026-12-28: one road through all stages, with a goal
+
+The page of the stages showed one stage as a list of steps with their prices. Nobody could see where a step leads, what waits two stages on, or why a delivery matters. Now all 81 unlocks stand on one road from left to right, each behind what it needs, and between two stages stands the great clock's own house, which every great delivery raises by one more part. What the team has is there; everything else is only its outline in light, and fills from the foot up with what was brought.
+
+A team can set itself a goal anywhere on the road, however far away. The way there lights up on the page, and in the game stands what comes next and what is missing for it, so a group agrees without a word who brings what. A goal is only a sign: it changes no price and closes nothing.
+
+The rules always took the price of an unlock in parts and from several, but the page only offered the whole. Now it shows what was brought and takes what one carries, like a great delivery: with others nobody has to carry everything.
+
+## 2026-12-28: tools are made of parts
+
+There were three axes and three picks, each simply better than the last, and hands did the rest. So everybody had the same tool, and a new one was only a larger number. Now a tool is a head, a metal, a haft and a binding, and the goods for them come from the factory: what one can hold in the hand shows what the factory can make by now.
+
+A head is chosen for the work, not for its strength. The splitting head brings planks instead of logs and saves a saw at the beginning, the slane cuts bricks out of clay, the feather head finds what hides in a seam, a scythe rewards whoever stays in the swing. Metals pull against each other: gold finds, bronze lasts, copper learns, damask remembers, sky steel is fast and stays a stranger. Going over all makes, no part is the best one for everything.
+
+Changing a part costs only that part, and the tool keeps what it has learned. So a favourite axe grows with its owner through the whole game instead of being thrown away with every tier, and nobody pays twice for trying out a haft.
+
+Two things stay as they were: hands get everything without spade or sickle, and the axes and picks of stone, iron and steel keep their numbers, so nobody has to use any of this. Hatchet, pick and sickle of the time before are now the plain ones of their kind. They last for 3 pieces a blow instead of 5, because there are parts now for whoever wants more, and a sickle is for stalks: what grows on animals has a blade of its own.
+
+What helps by being used belongs to the tool it was earned with: the swing of a scythe helps no axe, and who changes the rod while listening gets no answer. Otherwise the best way to play would be to change tools at the right moment.

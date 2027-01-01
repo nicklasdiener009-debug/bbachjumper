@@ -426,7 +426,7 @@ impl Site {
             What::Engine(e) => e.parts().find(|p| p.item == item),
             _ => None,
         };
-        part.map_or(0, |p| p.limit.saturating_sub(p.have).into())
+        part.map_or(0, |p| p.holds().saturating_sub(p.have).into())
     }
 }
 

@@ -364,8 +364,8 @@ pub fn machine_of(w: &World, entity: EntityId) -> Option<MachineId> {
 
 /// Every skill can be learned at once, after having made one thing.
 pub fn skilled(c: &mut Content) {
-    (1..=5).for_each(|n| _ = c.balance.insert(format!("skill_rank_{n}"), 0));
-    c.skills.iter_mut().for_each(|s| (s.stage, s.needs) = (1, None));
+    (1..=ff_content::RANKS).for_each(|n| _ = c.balance.insert(format!("skill_rank_{n}"), 0));
+    c.skills.iter_mut().for_each(|s| (s.stage, s.rank, s.needs) = (1, 1, vec![]));
 }
 /// Somebody at home makes a thing and learns these skills.
 pub fn learns(w: &mut World, player: PlayerId, skills: &[&str]) {
@@ -376,4 +376,21 @@ pub fn learns(w: &mut World, player: PlayerId, skills: &[&str]) {
         let skill = w.content().skills.iter().find(|s| s.id == *id).unwrap_or_else(|| panic!("{id}")).number;
         act(w, &Command::Player { player, command: PlayerCommand::SetSkill { skill, on: true } }).unwrap();
     }
+}
+
+pub fn tool_part<'a>(c: &'a Content, id: &str) -> &'a ToolPart {
+    c.tool_parts.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id}"))
+}
+
+/// The goods and first parts of a tool of a head, metal, haft and binding with these names.
+pub fn tool(c: &Content, names: [&str; 4]) -> (ItemId, u32) {
+    let kind = tool_part(c, names[0]).tools[0];
+    (c.tool_goods(kind).unwrap(), ToolMake(names.map(|n| tool_part(c, n).number)).packed())
+}
+
+/// Every part of a tool can be had from the start.
+pub fn all_tool_parts(c: &mut Content) {
+    let first = c.stages.iter().min_by_key(|s| s.order).unwrap().id.clone();
+    let first = c.find_stage(&first).unwrap();
+    c.tool_parts.iter_mut().for_each(|p| p.stage = first);
 }

@@ -295,7 +295,8 @@
     "recipes": [
      "charcoal",
      "birch_charcoal",
-     "pine_charcoal"
+     "pine_charcoal",
+     "hazel_rod"
     ],
     "machines": [
      "mine_head_1",
@@ -883,7 +884,10 @@
      "riveted_hose",
      "felling_hatchet",
      "miners_pick",
-     "field_sickle"
+     "field_sickle",
+     "digging_spade",
+     "tuned_rod",
+     "copper_rod"
     ]
    },
    "tasks": [
@@ -2651,6 +2655,7 @@
    "gives": {
     "recipes": [
      "silver_bar",
+     "silver_rod",
      "red_glass",
      "blue_glass",
      "lead_came",
@@ -4376,7 +4381,8 @@
     "recipes": [
      "sky_steel",
      "sky_wire",
-     "lodestone_needle"
+     "lodestone_needle",
+     "star_rod"
     ]
    },
    "tasks": [
@@ -5103,7 +5109,9 @@
    "cog_wheel",
    "copper_bar",
    "copper_foil",
+   "copper_rod",
    "cut_stone",
+   "digging_spade",
    "ember_staff",
    "felling_hatchet",
    "field_sickle",
@@ -5114,6 +5122,7 @@
    "frost_staff",
    "gale_staff",
    "gear_shaft",
+   "hazel_rod",
    "iron_axe",
    "iron_axle",
    "iron_bar",
@@ -5147,6 +5156,7 @@
    "timber_beam",
    "timber_frame",
    "tourniquet",
+   "tuned_rod",
    "wet_brick",
    "windlass",
    "woven_belting"
@@ -5249,7 +5259,9 @@
    "copper_bar",
    "copper_foil",
    "copper_ore",
+   "copper_rod",
    "cut_stone",
+   "digging_spade",
    "ember_staff",
    "felling_hatchet",
    "field_sickle",
@@ -5261,6 +5273,7 @@
    "frost_staff",
    "gale_staff",
    "gear_shaft",
+   "hazel_rod",
    "iron_axe",
    "iron_axle",
    "iron_bar",
@@ -5298,6 +5311,7 @@
    "timber_beam",
    "timber_frame",
    "tourniquet",
+   "tuned_rod",
    "wet_brick",
    "windlass",
    "woven_belting"

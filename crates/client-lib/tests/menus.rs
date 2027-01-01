@@ -187,9 +187,10 @@ fn the_map_shows_the_running_game() {
     let mut g = Game::new();
     let land = g.ask(json!({"ask": "land"}));
     let map = g.client.land().clone();
-    // The veins of the mines lie under the sites and are not on the map.
+    // The veins of the mines lie under the sites and are not on the map. Without a server nothing has to be found.
     let above = map.deposits().filter(|(_, d)| ff_api::Ground::storey(&*map, d.pos) == 0);
-    assert_eq!(land["ore"].as_array().unwrap().len(), above.count());
+    let ground = g.ask(json!({"ask": "ground"}));
+    assert_eq!(ground["ore"].as_array().unwrap().len(), above.count());
     // What is there to be discovered is kept from the player.
     let hidden = ["cave", "old_workshop", "ruin", "shrine", "watchtower", "wreck"];
     assert!(land["places"].as_array().unwrap().iter().all(|p| !hidden.contains(&p["kind"].as_str().unwrap())));
@@ -227,6 +228,13 @@ fn what_lies_in_all_stores_is_counted_together() {
     let told = g.ask(json!({"ask": "stage"}));
     let one = told["delivery"].as_array().unwrap().iter().find(|d| d["item"] == name.as_str()).unwrap();
     assert_eq!(one["stock"].as_f64().unwrap() - one["carried"].as_f64().unwrap(), 7.0, "{one}");
+    // The goal in the display counts the same goods.
+    assert!(g.ask(json!({"ask": "goal"})).is_null());
+    let at = format!("delivery:{}", told["stage"].as_str().unwrap());
+    assert_eq!(g.send(json!({"do": "aim", "at": at})), json!({"ok": true}));
+    let goal = g.ask(json!({"ask": "goal"}));
+    let same = goal["goods"].as_array().unwrap().iter().find(|d| d["item"] == name.as_str()).unwrap();
+    assert_eq!(same["have"].as_f64().unwrap(), one["done"].as_f64().unwrap() + one["stock"].as_f64().unwrap());
 }
 
 /// The hint of the lesson follows what the player does in the running game.
@@ -254,4 +262,68 @@ fn the_lesson_says_what_to_do_next() {
     assert_eq!(g.send(json!({"do": "set_switch", "entity": bench.0, "on": false})), json!({"ok": true}));
     g.client.update(20_000);
     assert_eq!(hint(&mut g)["say"], "hint.off");
+}
+
+/// The page of tools works out what a tool would be by itself. Here it says the same as the rules, for every tool there is.
+#[test]
+fn the_page_of_tools_says_what_the_rules_say() {
+    use ff_content::{ToolKind, ToolMake, ToolSlot};
+    let g = Game::new();
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
+    let screens =
+        ff_screens::Screens::new(ff_screens::Catalogue::load(&folder, "en").unwrap(), ff_screens::Game::default());
+    let c = g.client.content();
+    let id = |item: ff_content::ItemId| c.item(item).unwrap().id.clone();
+    let usual = c.balance["dowse_reach_mm"] as u32 / 1000;
+    let kinds = [ToolKind::Axe, ToolKind::Pick, ToolKind::Spade, ToolKind::Sickle, ToolKind::Rod];
+    let mut seen = 0;
+    for (kind, name) in kinds.into_iter().zip(["axe", "pick", "spade", "sickle", "rod"]) {
+        let goods = c.tool_goods(kind).unwrap();
+        let numbers = |slot| (0..16).filter(move |n| c.tool_part(kind, slot, *n).is_some());
+        for (head, metal) in numbers(ToolSlot::Head).flat_map(|h| numbers(ToolSlot::Metal).map(move |m| (h, m))) {
+            for (haft, binding) in numbers(ToolSlot::Haft).flat_map(|h| numbers(ToolSlot::Binding).map(move |b| (h, b)))
+            {
+                let make = ToolMake([head, metal, haft, binding]);
+                let told = screens.ask(&json!({"ask": "tools", "tool": name, "make": make.0}));
+                let made = c.made(goods, make.packed()).unwrap();
+                assert_eq!(told["base"], make.packed(), "{name} {make:?}");
+                let own = [ff_content::OwnTool { n: 0, item: goods, parts: make.packed(), chosen: true }];
+                let rod = c.best_rod(None, std::iter::empty(), &own);
+                for one in told["gets"].as_array().unwrap() {
+                    let item = c.find_item(one["item"].as_str().unwrap()).unwrap();
+                    let n = match &rod {
+                        Some(rod) => rod.reach(item, c.rod_for(item)).map(|pct| usual * pct / 100),
+                        None => made.pace_at(c, item),
+                    };
+                    assert_eq!(one["n"], json!(n), "{name} {make:?} {one}");
+                    let with = made.finds(c, item).filter(|_| n.is_some()).map(|(every, found)| (id(found), every));
+                    assert_eq!(
+                        one["with"],
+                        with.map_or(Value::Null, |(item, every)| json!({"item": item, "every": every}))
+                    );
+                    if let Some(into) = one["into"]["item"].as_str() {
+                        assert!(c.makes(item, c.find_item(into).unwrap()).is_some());
+                    }
+                }
+                let number = |id: &str| {
+                    told["numbers"].as_array().unwrap().iter().find(|n| n["id"] == id).map(|n| n["n"].clone())
+                };
+                match &rod {
+                    Some(rod) => assert_eq!(number("time"), Some(json!(rod.time_pct))),
+                    None => {
+                        assert_eq!(number("pace"), Some(json!(made.pace_pct())));
+                        assert_eq!(number("luck"), Some(json!(made.luck_pct())));
+                        assert_eq!(number("learns"), Some(json!(made.learn_pct())));
+                    }
+                }
+                if make.0 != [0; 4] {
+                    let cost: Vec<_> = made.cost().into_iter().map(|(i, n)| (json!(id(i)), json!(n))).collect();
+                    let asked = told["cost"].as_array().unwrap().iter();
+                    assert_eq!(asked.map(|c| (c["item"].clone(), c["need"].clone())).collect::<Vec<_>>(), cost);
+                }
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen > 9000, "{seen}");
 }

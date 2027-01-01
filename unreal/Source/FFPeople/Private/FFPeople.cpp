@@ -850,6 +850,7 @@ void AFFPeople::Tick(float DeltaTime)
 			ArmsTool->SetVisibility(false);
 			ArmsExtra->SetVisibility(false);
 		}
+		FollowTools();
 		return;
 	}
 	Draw(*Link, *Frame, DeltaTime);
@@ -857,6 +858,7 @@ void AFFPeople::Tick(float DeltaTime)
 	{
 		DrawArms(*Link, *Frame, DeltaTime);
 	}
+	FollowTools();
 }
 
 /// Only with -FFLineup, for films: ten players in a row before the place where one began, each with another look.
@@ -875,7 +877,7 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 	static constexpr FFLook::Choices Looks[] = {
 		{0, 0, 0, 0, 0, 0, 0, false}, {1, 2, 1, 1, 4, 2, 0, true}, {3, 3, 0, 2, 1, 1, 2, true}, {0, 5, 4, 0, 3, 4, 0, true}, {2, 1, 2, 0, 0, 4, 3, true},
 		{4, 4, 1, 0, 2, 1, 0, true}, {1, 1, 3, 2, 1, 3, 1, true}, {2, 3, 4, 2, 2, 0, 0, false}, {0, 2, 3, 1, 3, 2, 2, false}, {3, 0, 1, 1, 0, 3, 0, false}};
-	static constexpr uint32 Doings[] = {FF_IDLE, FF_IDLE, FF_BUILDING, FF_IDLE, FF_WORKING, FF_IDLE, FF_CRAFTING, FF_CHOPPING, FF_GATHERING, FF_MINING};
+	static constexpr uint32 Doings[] = {FF_IDLE, FF_IDLE, FF_BUILDING, FF_IDLE, FF_WORKING, FF_LISTENING, FF_CRAFTING, FF_CHOPPING, FF_GATHERING, FF_MINING};
 	static_assert(UE_ARRAY_COUNT(Looks) == UE_ARRAY_COUNT(Doings));
 	for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Looks)); ++I)
 	{
@@ -888,7 +890,7 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 		Body.feet.y = float(Link.Library().height(Link.Client(), FMath::RoundToInt32(X * 1000.0), FMath::RoundToInt32(Z * 1000.0)) / 1000.0);
 		Body.turn = 32768; // to the south, where the eyes are
 		Body.doing = Doings[I];
-		Body.in_hand = -1;
+		Body.in_hand = Doings[I] == FF_LISTENING ? Link.Library().find(Link.Client(), FF_ITEM, "star_rod") : -1;
 		for (int32& Piece : Body.worn)
 		{
 			Piece = -1;
@@ -1160,9 +1162,14 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			// The weapon stays in the hand on its way back over the shoulder.
 			One.bStows = !Sword && One.bArmed && Now.What == Does::Sheathing && What.For < 0.6;
 			One.bDraws = Sword && Now.What == Does::Unsheathing && What.For < DrawnAfter;
-			UStaticMesh* Mesh = Sword ? nullptr : InHand(Link, Now.InHand);
+			// What is made or picked up is only a thing, and drawn as one.
+			FFHeldTool Parts;
+			const bool bParts = !Sword && Now.What != Does::Crafting && Now.What != Does::Stooping && PutTogether(Link, Now.InHand, FFPerson::ToolOf(Frame, Is.player), Parts);
+			UStaticMesh* Mesh = Sword ? nullptr : bParts ? Parts.Head : InHand(Link, Now.InHand);
 			Mesh = HoldsYet(Now.What, What.For) ? Mesh : nullptr;
 			One.bInBoth = Mesh && Now.bCarries;
+			One.bRod = One.bInBoth && bParts && Parts.bRod;
+			const bool bShowsParts = Mesh && bParts;
 			One.Thing = Mesh && (Now.What == Does::Crafting || Now.What == Does::Stooping) ? Now.What : Does::Nothing;
 			Mesh = Mesh ? Mesh : HandTools[int32(One.Pose->Holds())].Get();
 			if (!Sword)
@@ -1173,7 +1180,14 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 				}
 				Tool->SetVisibility(Mesh != nullptr);
 				Extras[One.Body]->SetVisibility(false);
-				Paint(Tool, Tool->GetStaticMesh(), 0);
+				if (bShowsParts)
+				{
+					ShowTool(Tool, Parts);
+				}
+				else
+				{
+					Paint(Tool, Tool->GetStaticMesh(), 0);
+				}
 			}
 		}
 		const Stand& Shows = One.Shown.Now;
@@ -1217,7 +1231,7 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		}
 		else
 		{
-			Tool->SetRelativeTransform(FFPersonSpace::To(One.Fights >= 0 ? In->Moves.Wielded(Shows.Bones) : One.bInBoth ? In->Moves.HeldInBoth(Shows.Bones) : In->Moves.Held(Shows.Bones)));
+			Tool->SetRelativeTransform(One.bRod ? RodInHand(Shows.Bones) : FFPersonSpace::To(One.Fights >= 0 ? In->Moves.Wielded(Shows.Bones) : One.bInBoth ? In->Moves.HeldInBoth(Shows.Bones) : In->Moves.Held(Shows.Bones)));
 			if (One.Thing != Does::Nothing)
 			{
 				Tool->SetRelativeTransform(ThingInHand(Tool->GetStaticMesh(), One.Thing, Shows.Bones));

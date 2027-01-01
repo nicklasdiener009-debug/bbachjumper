@@ -69,6 +69,13 @@
     "ClockChanged": "stage_reached",
     "StageReached": "stage_reached",
     "GuildChosen": "unlock",
+    "SideChosen": "unlock",
+    "WorkMade": "unlock",
+    "HandLent": "ratchet",
+    "Listened": "salt_ping",
+    "VeinFound": "unlock",
+    "SkillGrew": "unlock",
+    "AimSet": "menu_done",
     "Treating": "bandage",
     "Treated": "menu_done",
     "TreatingMate": ["bandage", "menu_done"],
@@ -232,6 +239,10 @@
     "Treat": {"silent": "heard as Event.Treating"},
     "TreatMate": {"silent": "heard as Event.TreatingMate"},
     "ChooseGuild": {"silent": "heard as Event.GuildChosen"},
+    "Guild": {"silent": "heard as Event.SideChosen, WorkMade and HandLent"},
+    "Refine": {"silent": "heard as SiteChange.Refine"},
+    "Aim": {"silent": "heard as Event.AimSet"},
+    "Ground": {"silent": "heard as Event.Listened once the rod answers"},
     "Draw": "sword_draw",
     "Sheathe": "sword_sheathe",
     "Equip": "gear_on",
@@ -306,7 +317,9 @@
     "Split": "upgrade",
     "Aid": {"silent": "the machine only runs at another pace"},
     "Flow": {"silent": "the wheel only turns at another pace"},
-    "Craft": {"silent": "comes with the building or tuning, which is heard"}
+    "Craft": {"silent": "comes with the building or tuning, which is heard"},
+    "Learnt": {"silent": "heard as Event.WorkMade"},
+    "Refine": "upgrade"
   },
   "Refusal": {
     "NoSuchThing": "menu_no",
@@ -329,6 +342,8 @@
   },
   "ServerMessage": {
     "GearNews": {"silent": "state of the own gear"},
+    "GroundSeen": {"silent": "what is on the map; what is new is heard as Event.VeinFound and Event.Listened"},
+    "Rod": {"silent": "what the own rod looks for; its answer is Event.Listened"},
     "GearSight": {"silent": "state of what is in sight"},
     "Voice": {"silent": "It is heard itself."},
     "Hour": {"silent": "the bell is Event.HourTurned, and the sky is heard by itself"},
@@ -463,6 +478,7 @@
   "Screen": {
     "Pages": "menu_open",
     "Gear": "bag_opens",
+    "Tools": "bag_opens",
     "Build": "menu_open",
     "Machine": "menu_open",
     "Bag": "bag_opens",

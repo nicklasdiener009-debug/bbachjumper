@@ -283,11 +283,12 @@ fn belongings(w: &World, team: TeamId) -> String {
     let mut add = |what: &dyn std::fmt::Debug| all += &format!("{what:?}\n");
     for (id, p) in w.players().all().filter(|(_, p)| p.team == team) {
         add(&(id, p.pos, p.bag.slots(), w.look(id)));
-        add(&(w.folk(id), w.guild_of(id), w.pieces(id), w.fights().gear(id)));
+        add(&(w.folk(id), w.calling(id), w.pieces(id), w.fights().gear(id)));
     }
     for (id, b) in w.building().all().filter(|(_, b)| b.team == team) {
         let view = w.factory().view(c, id).map(|v| (v.tier, v.part_missing, v.recipe, v.on, v.rank, v.inside));
         add(&(id, b.site, &b.shape, w.building().shut(id), view, w.factory().parts(id)));
+        add(&(w.factory().craft(id), w.factory().lines(id)));
     }
     for (id, m) in w.animals().all().filter(|(_, m)| m.team == team) {
         add(&(id, m.pos, m.rider, &m.luggage, m.health));
@@ -458,7 +459,27 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         90 => C::TurnHour { storm: yes },
         91 => C::DrinkWater {},
         _ => match small {
-            0 => C::AcceptOrder { market: entity, item },
+            0 if yes => C::AcceptOrder { market: entity, item },
+            0 => match rng.below(6) {
+                5 => {
+                    let (unlock, stage) = (UnlockId(any(rng, c.unlocks.len())), StageId(any(rng, c.stages.len())));
+                    let at = if rng.below(2) == 0 { Aim::Unlock { unlock } } else { Aim::Delivery { stage } };
+                    C::Aim { at: (rng.below(4) > 0).then_some(at) }
+                }
+                0 => {
+                    let lines =
+                        [(0, small), (4, 1)].into_iter().filter_map(|(l, n)| Lines::default().with(l, n)).next_back();
+                    C::Refine { machine: entity, lines: lines.unwrap_or_default() }
+                }
+                1 => C::Guild { act: GuildAct::Side { guild: pick(rng, &guilds) } },
+                2 => C::Guild { act: GuildAct::LendHand { machine: entity } },
+                3 if yes => C::Ground { act: GroundAct::Listen {} },
+                3 => C::Ground { act: GroundAct::Seek { ore: (small > 0).then_some(item) } },
+                _ => {
+                    let guild = w.guild_of(player).or_else(|| pick(rng, &guilds)).unwrap();
+                    C::Guild { act: GuildAct::Work { guild, rank: small, pick: 1 + rng.below(3) as u8 } }
+                }
+            },
             1 => C::DeliverOrder { market: entity, item, amount },
             2 => C::AskVillage { store: entity, item: yes.then_some(item) },
             3 if rng.below(4) == 0 => C::Draw {},
@@ -493,9 +514,11 @@ fn gear(w: &World, me: PlayerId, rng: &mut Rng, at: (EntityId, ItemId, Pos), amo
         parts.push(pick(rng, &numbers).unwrap());
     }
     let (small, yes) = (rng.below(12) as u8, rng.below(2) == 0);
-    match rng.below(19) {
+    let base = if yes { 0 } else { rng.below(1 << 14) as u32 };
+    match rng.below(20) {
+        19 => GearAct::Craft { act: CraftAct::Refit { piece, base, work: [100; 6] } },
         0..=2 => {
-            let act = CraftAct::Make { item: pick(rng, &goods).unwrap_or(item), base: 0, parts, work: [100; 6] };
+            let act = CraftAct::Make { item: pick(rng, &goods).unwrap_or(item), base, parts, work: [100; 6] };
             GearAct::Craft { act }
         }
         3 => GearAct::Craft { act: CraftAct::Swap { piece, socket: small, part: pick(rng, &numbers).unwrap() } },
@@ -581,6 +604,8 @@ fn a_stranger_changes_nothing_that_is_not_theirs() {
         // And one that Ada has only begun to raise, as from now on.
         let mut c = g.w.content().as_ref().clone();
         c.balance.insert("raise_by_hand".into(), 1);
+        // Everything is heavy, so that it stays an outline.
+        c.balance.insert("raise_heavy_m3".into(), 1);
         c.balance.insert("tools_needed".into(), 0);
         g.w = World::from_sections(c.into(), g.w.map().clone(), &g.w.sections()).unwrap();
         let bench = kind(g.w.content(), "shaping_bench");

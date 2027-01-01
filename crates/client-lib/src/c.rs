@@ -11,10 +11,10 @@ use crate::shade::Shade;
 use crate::sound::{Hears, Listening};
 use crate::weather::{turned, weather, FfWeather};
 use crate::Lobby;
-use ff_api::EntityId;
+use ff_api::{EntityId, Event};
 use ff_client_core::c::{
-    ff_frame, read_sized, read_text, round_maps, with, write_text, FfBlow, FfClient, FfFights, FfMe, FfPoint, FfPos,
-    FfRoundMap, FfSpell, FfSword,
+    ff_frame, read_sized, read_text, round_maps, with, write_text, FfBlow, FfClient, FfFights, FfMe, FfOre, FfPoint,
+    FfPos, FfRoundMap, FfSpell, FfSword,
 };
 use ff_drawing::{BatchHead, Good, Moved, Pile, Row};
 use ff_menus::c::{start, FfmMenus};
@@ -134,7 +134,10 @@ pub unsafe extern "C" fn ff_draw(client: *mut FfClient) -> *const FfDraw {
                 if !built.is_empty() || !gone.is_empty() {
                     g.shade.changed();
                 }
-                let t = g.drawing.show(&c.client, &built, &gone);
+                let placed: Vec<EntityId> = (c.events.iter())
+                    .filter_map(|e| if let Event::Placed { entity, .. } = e { Some(*entity) } else { None })
+                    .collect();
+                let t = g.drawing.show(&c.client, &built, &placed, &gone);
                 g.face = FfDraw {
                     clock: t.clock,
                     batches: t.batches.as_ptr(),
@@ -769,6 +772,9 @@ pub unsafe extern "C" fn ffm_open_start(version: u32, start: *mut FfStart) -> *m
     ff_menus::c::start(version, || Some(Box::new(StartDoor(start)) as Box<dyn Door>))
 }
 
+/// Lodes are counted from here on, so that none has the number of an ore place of the map.
+const LODES_FROM: i32 = 1 << 20;
+
 /// `FfNote.what` of an answer to a wish.
 const DONE: u32 = 1;
 const REFUSED: u32 = 2;
@@ -926,6 +932,30 @@ pub unsafe extern "C" fn ff_rocks(client: *mut FfClient, list: *mut FfRock, room
                 list.add(i).write(FfRock { at, heading, roll: r.roll, size: r.size, speed: r.speed });
             }
             rocks.len()
+        })
+    }
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_lodes(client: *mut FfClient, list: *mut FfOre, room: usize) -> usize {
+    // SAFETY: the caller passes a handle that is open, or null, and as much room as it says.
+    unsafe {
+        with(client, 0, |c| {
+            let lodes = c.client.known_ground().map_or(&[][..], |ground| &ground.lodes);
+            for (i, lode) in lodes.iter().take(if list.is_null() { 0 } else { room }).enumerate() {
+                let item = c.client.content().resource(lode.resource).map_or(-1, |r| r.item.0.into());
+                list.add(i).write(FfOre {
+                    number: LODES_FROM + i32::from(lode.place),
+                    resource: lode.resource.0.into(),
+                    item,
+                    purity: lode.purity_pct.into(),
+                    site: lode.site.0.into(),
+                    pos: (&lode.pos).into(),
+                });
+            }
+            lodes.len()
         })
     }
 }

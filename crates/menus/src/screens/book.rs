@@ -3,13 +3,14 @@
 use crate::fine;
 use crate::kit::*;
 use crate::look::*;
+use crate::measured as m;
 use crate::Door;
 use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Ui, Vec2};
 use serde_json::{json, Value};
 
 const LIST: f32 = 300.0;
 const ROW: f32 = 34.0;
-const WAY: f32 = 74.0;
+const WAY: f32 = 84.0;
 
 #[derive(Default)]
 pub struct Book {
@@ -82,15 +83,14 @@ impl Book {
             }
         });
 
-        let head = cut_top(&mut room, 52.0);
+        let head = cut_top(&mut room, 128.0);
         let p = ui.painter().clone();
         if !self.item.is_empty() {
-            let picture = Rect::from_min_size(head.min, Vec2::splat(48.0));
-            kit.draw_icon(&p, &format!("item.{}", self.item), picture, Color32::WHITE);
+            m::thing(kit, &p, head.min + vec2(64.0, 58.0), 136.0, &format!("item.{}", self.item), 1.0);
             let name = kit.words.name("item", &self.item);
-            kit.write_in(&p, head.min + vec2(60.0, 0.0), head.width() - 60.0, &name, 27.0, HEAD, Weight::Title);
+            kit.write_in(&p, head.min + vec2(152.0, 32.0), head.width() - 152.0, &name, 32.0, HEAD, Weight::Title);
             let text = kit.words.text("item", &self.item, "description");
-            kit.write_in(&p, head.min + vec2(60.0, 32.0), head.width() - 60.0, text, SMALL, SOFT, Weight::Regular);
+            kit.write_in(&p, head.min + vec2(152.0, 74.0), head.width() - 152.0, text, BODY, SOFT, Weight::Regular);
         }
         room.min.y += 8.0;
         scrolled(ui, room, &format!("book {}", self.item), |ui| {
@@ -125,7 +125,7 @@ fn way(ui: &mut Ui, kit: &Kit, r: &Value) -> Option<String> {
     let mut things = |ui: &mut Ui, x: &mut f32, key: &str| {
         for part in list(&r[key]) {
             let item = text_of(&part["item"]);
-            let at = Rect::from_min_size(pos2(*x, on.top() + 8.0), Vec2::splat(38.0));
+            let at = Rect::from_min_size(pos2(*x, on.top() + 8.0), Vec2::splat(54.0));
             let response = ui.interact(at, ui.scope_id().with((id, key, item)), Sense::click());
             kit.draw_icon(ui.painter(), &format!("item.{item}"), at, Color32::WHITE);
             let n = kit.words.number(num(&part["amount"]), 0);
@@ -136,7 +136,7 @@ fn way(ui: &mut Ui, kit: &Kit, r: &Value) -> Option<String> {
                 pressed = Some(item.to_owned());
             }
             kit.tip(response, &name);
-            *x += 52.0;
+            *x += 68.0;
         }
     };
     things(ui, &mut x, "inputs");

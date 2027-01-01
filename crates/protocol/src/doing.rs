@@ -71,6 +71,8 @@ wire_enum! {
         33 Smithing {},
         /// At nothing: with the tool that waits in the hand, or else the bare fist. Comes with `SWINGS_AT_NOTHING`.
         34 Swinging {},
+        /// Stands still with a dowsing rod in both hands until it answers.
+        35 Listening {},
     }
 }
 
@@ -162,9 +164,14 @@ impl Doing {
             | Arrange { .. }
             | SplitStack { .. }
             | SetCrest { .. }
+            | Aim { .. }
             | SetLook { .. }
             | ChooseTrades { .. }
             | ChooseGuild { .. }
+            | Guild { .. }
+            | Refine { .. }
+            // The world says how long somebody listens to a rod.
+            | Ground { .. }
             | SetSkill { .. }
             | UseSkill {}
             | GiveForUnlock { .. }

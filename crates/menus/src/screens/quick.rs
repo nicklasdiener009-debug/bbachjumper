@@ -2,6 +2,7 @@
 //! the crafting and the build menu, where things are dragged onto them. The engine keeps them; the server decides what
 //! is really held.
 
+use super::fight::{BAR_TO, LEFT};
 use super::{actions, hud::icon_of};
 use crate::kit::*;
 use crate::look::*;
@@ -11,11 +12,14 @@ use egui::{pos2, vec2, Align, Color32, DragAndDrop, Id, Painter, Pos2, Rect, Res
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
-const SLOT: f32 = 58.8;
-/// From the lower edge of the screen to the line.
-pub const FOOT: f32 = 68.0;
+/// How far the places are apart: as wide as the bars of the body at the left leave room.
+const SLOT: [f32; 2] = [44.0, 62.0];
+/// From the lower edge of the screen to the foot of the pictures.
+pub const FOOT: f32 = 48.0;
 /// What a window over the game leaves free at the foot.
 pub const ROOM: f32 = 140.0;
+/// Seconds that the name of what came into the hand stays.
+const NAMED: f64 = 1.8;
 /// The kind of a slot that holds goods from the bag; the other kinds are those of `Want::Hold`.
 pub const ITEM: &str = "item";
 
@@ -53,16 +57,18 @@ pub fn handy(kit: &Kit, gear: &Value, item: &str) -> bool {
 }
 
 fn place(screen: Rect, count: usize) -> Rect {
-    let long = count as f32 * SLOT;
-    let line = screen.bottom() - FOOT;
+    let wide = ((screen.width() - 2.0 * (LEFT + BAR_TO + 22.0)) / count.max(1) as f32).clamp(SLOT[0], SLOT[1]);
+    let long = count as f32 * wide;
+    let foot = screen.bottom() - FOOT;
     Rect::from_min_max(
-        pos2(screen.center().x - long / 2.0, line - 66.0),
-        pos2(screen.center().x + long / 2.0, line + 26.0),
+        pos2(screen.center().x - long / 2.0, foot - 62.0),
+        pos2(screen.center().x + long / 2.0, foot + 36.0),
     )
 }
 
-fn slot(all: Rect, n: usize) -> Rect {
-    Rect::from_min_size(all.min + vec2(n as f32 * SLOT, 0.0), vec2(SLOT, all.height()))
+fn slot(all: Rect, n: usize, count: usize) -> Rect {
+    let wide = all.width() / count.max(1) as f32;
+    Rect::from_min_size(all.min + vec2(n as f32 * wide, 0.0), vec2(wide, all.height()))
 }
 
 /// Lets `r` be dragged as `thing`, whose picture then hangs on the pointer.
@@ -114,59 +120,72 @@ impl Quick {
         play.held.0.is_empty() && !id.is_empty() && if self.armed { self.weapon == id } else { self.tool == id }
     }
 
-    /// The line with one place for each number, the held one in chalk. `over`: the place that would take what hangs on
-    /// the pointer.
+    /// A picture for each number and nothing around it, the held one larger, with light under its number. `over`: the
+    /// place that would take what hangs on the pointer.
     pub fn paint(&self, p: &Painter, kit: &Kit, play: &Play, screen: Rect, over: Option<usize>) {
-        let all = place(screen, play.slots.len());
-        let line = screen.bottom() - FOOT;
-        m::rule(p, pos2(all.left(), line), all.width(), play.slots.len(), -6.0, 0.8, true);
+        let count = play.slots.len();
+        let all = place(screen, count);
+        let foot = screen.bottom() - FOOT;
         for (i, (kind, id)) in play.slots.iter().enumerate() {
-            let x = all.left() + i as f32 * SLOT;
+            let on = slot(all, i, count);
+            let x = on.center().x;
             let held = self.holds(play, kind, id);
-            if !id.is_empty() {
-                let side = if held { 62.0 } else { 52.0 };
-                let lift = if held { 5.0 } else { 3.0 };
-                let on = Rect::from_min_size(pos2(x + (SLOT - side) / 2.0, line - side - lift), Vec2::splat(side));
+            let near = over == Some(i);
+            if id.is_empty() {
+                p.circle_stroke(pos2(x, foot - 27.0), 2.2, egui::Stroke::new(1.0, m::faded(m::BONE, 0.4)));
+            } else {
+                let side = (if held { 1.12 } else { 0.9 }) * on.width().min(60.0);
+                let middle = pos2(x, foot - 27.0 - if held { 5.0 } else { 0.0 });
+                let picture = Rect::from_center_size(middle, Vec2::splat(side));
                 if kind == ITEM && !self.have.contains(id) {
-                    kit.draw_icon(p, &icon_of(kind, id), on, Color32::from_white_alpha(80));
+                    kit.draw_icon(p, &icon_of(kind, id), picture, Color32::from_white_alpha(80));
                 } else {
-                    m::lit(kit, p, &icon_of(kind, id), on, 40);
+                    m::lit(kit, p, &icon_of(kind, id), picture, 30);
                 }
             }
             let number = ((i + 1) % 10).to_string();
-            let at = pos2(x + SLOT / 2.0, line + 8.0);
-            let colour = if held { m::BONE } else { m::FAINT };
-            m::words(p, at, Align::Center, &number, m::LEAST, colour, Weight::Medium, true);
-            let ends = (pos2(x + 1.0, line), pos2(x + SLOT - 1.0, line));
-            if held {
-                m::chalk(kit, p, ends.0, ends.1, m::STROKE, 1.0);
-            } else if over == Some(i) {
-                m::line(p, ends.0, ends.1, 3.0, m::BONE, true);
+            let colour = if held || near { m::BONE } else { m::FAINT };
+            m::words(p, pos2(x, foot + 7.0), Align::Center, &number, m::LEAST + 1.0, colour, Weight::Medium, true);
+            if held || near {
+                let y = foot + 28.0;
+                m::lit_line(p, pos2(x - 12.0, y), pos2(x + 12.0, y), 2.0, 1.0);
             }
         }
     }
 
-    /// The name over the held one, during play.
+    /// The name over the held one, for a moment after it came into the hand.
     pub fn name(&self, p: &Painter, kit: &Kit, play: &Play, screen: Rect) {
         let held = play.slots.iter().position(|(kind, id)| self.holds(play, kind, id));
-        let Some(i) = held else { return };
+        let now = p.ctx().input(|i| i.time);
+        let last: Option<(usize, f64)> = p.ctx().data(|d| d.get_temp(Id::unique("held slot"))).flatten();
+        let Some(i) = held else {
+            p.ctx().data_mut(|d| d.insert_temp(Id::unique("held slot"), None::<(usize, f64)>));
+            return;
+        };
+        let since = last.filter(|(slot, _)| *slot == i).map_or(now, |(_, since)| since);
+        p.ctx().data_mut(|d| d.insert_temp(Id::unique("held slot"), Some((i, since))));
+        let clear = ((NAMED - (now - since)) / 0.4).clamp(0.0, 1.0) as f32;
+        if clear <= 0.0 {
+            return;
+        }
+        let mut p = p.clone();
+        p.multiply_opacity(clear);
         let (kind, id) = &play.slots[i];
-        let (x, line) = (place(screen, play.slots.len()).left() + i as f32 * SLOT, screen.bottom() - FOOT);
-        m::pool(kit, p, pos2(x + SLOT / 2.0, line - 88.0), vec2(150.0, 36.0), 0.6);
-        let at = pos2(x + 2.0, line - 100.0);
-        m::words(p, at, Align::Min, &name_of(kit, kind, id), 22.0, m::BONE, Weight::Fell, true);
+        let at =
+            pos2(slot(place(screen, play.slots.len()), i, play.slots.len()).center().x, screen.bottom() - FOOT - 92.0);
+        m::pool(kit, &p, at + vec2(0.0, 12.0), vec2(150.0, 36.0), 0.5);
+        m::words(&p, at, Align::Center, &name_of(kit, kind, id), 22.0, m::BONE, Weight::Title, true);
     }
 
     /// The same under an open window: things are laid into the places, moved, and dragged or right-clicked out again.
     pub fn show(&self, ui: &mut Ui, kit: &Kit, play: &Play) -> Vec<Put> {
         let screen = ui.ctx().content_rect();
         let all = place(screen, play.slots.len());
-        let b = screen.bottom();
-        m::fade_down(ui.painter(), screen, &[(b - 200.0, 0.0), (b - 90.0, 0.6), (b, 0.8)]);
+        m::pool(kit, ui.painter(), all.center(), vec2(all.width() * 0.62, 90.0), 0.7);
         let mut put = vec![];
         let mut dragged = None;
         for (i, (kind, id)) in play.slots.iter().enumerate() {
-            let r = ui.interact(slot(all, i), Id::unique(("quick", i)), Sense::click_and_drag());
+            let r = ui.interact(slot(all, i, play.slots.len()), Id::unique(("quick", i)), Sense::click_and_drag());
             kit.speak(&r, &format!("quick {}", (i + 1) % 10), true);
             if id.is_empty() {
                 continue;
@@ -180,8 +199,9 @@ impl Quick {
         }
         let at = ui.input(|i| i.pointer.latest_pos());
         let thing = DragAndDrop::payload::<Thing>(ui.ctx());
-        let over =
-            at.filter(|_| thing.is_some()).and_then(|at| (0..play.slots.len()).find(|i| slot(all, *i).contains(at)));
+        let over = at
+            .filter(|_| thing.is_some())
+            .and_then(|at| (0..play.slots.len()).find(|i| slot(all, *i, play.slots.len()).contains(at)));
         self.paint(ui.painter(), kit, play, screen, over);
         if let (Some(thing), true) = (thing, ui.input(|i| i.pointer.primary_released())) {
             match (over, thing.from) {

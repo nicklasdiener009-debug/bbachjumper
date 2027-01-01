@@ -6,7 +6,7 @@ use crate::work::Game;
 use crate::work::{section_of, Left, Work};
 use crate::{Client, Shape, Source};
 use ff_api::{
-    Box3, BuildKind, DepositId, EntityId, Help, Marked, PlayerCommand, PlayerId, Refusal, SignedOn, Stack,
+    Box3, BuildKind, DepositId, EntityId, GroundAct, Help, Marked, PlayerCommand, PlayerId, Refusal, SignedOn, Stack,
     GATHER_REACH_MM,
 };
 use ff_base::Pos;
@@ -470,7 +470,9 @@ impl Client {
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
         let gathers = gathered(&self.view, command.as_ref().filter(|_| would == Use::Gather));
         // A click with nothing in hand gathers like the use key: that is what everybody tries first.
-        let gather_click = empty && matches!(would, Use::Gather | Use::PickFind) && fingers.pressed & key::PLACE != 0;
+        let dowses = empty && self.rod_in_hand() && self.dowses();
+        let gather_click =
+            empty && !dowses && matches!(would, Use::Gather | Use::PickFind) && fingers.pressed & key::PLACE != 0;
         // A click with empty hands on a horse or cart opens what it carries.
         let clicked = empty && fingers.pressed & key::PLACE != 0 && look.hit.and_then(|h| h.entity).is_none();
         let bags = clicked.then(|| bags_at(&self.view, eye, direction)).flatten();
@@ -481,7 +483,18 @@ impl Client {
             all.into_iter().for_each(|c| _ = self.send(c));
         }
         // Where a click does nothing the hand strikes all the same, and again as long as the button is held.
-        let does = gather_click || bags.is_some() || shown.felt.iter().any(|f| matches!(f, Felt::Uses(_)));
+        let mut does = gather_click || bags.is_some() || shown.felt.iter().any(|f| matches!(f, Felt::Uses(_)));
+        // With a rod in the hand it listens to the ground.
+        if dowses && !does && fingers.pressed & key::PLACE != 0 {
+            does = true;
+            let listen = PlayerCommand::Ground { act: GroundAct::Listen {} };
+            match self.view.can(&listen) {
+                Ok(_) => _ = self.send(listen),
+                // One click more while it listens is no mistake.
+                Err(Refusal::Busy {}) => {}
+                Err(why) => shown.felt.push(Felt::Refuses(Some(why))),
+            }
+        }
         if fingers.pressed & key::PLACE != 0 {
             self.view.hands.strikes = !does;
         }
@@ -1416,10 +1429,8 @@ fn moved(view: &View, p: &Proposal, section: &Section, moving: &Moving) -> Plann
 /// What `command` would put into the bag.
 fn gathered(view: &View, command: Option<&PlayerCommand>) -> (Option<ItemId>, Option<ItemId>) {
     let Some(item) = command.and_then(|c| stands_there(view, c)) else { return (None, None) };
-    // a piece of gear of one's own counts like a tool in the bag
-    let own = |i| u32::from(view.pieces.iter().any(|p| p.item == i));
-    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum::<u32>() + own(i);
-    let by = view.content.by_hand(item, in_bag);
+    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum::<u32>();
+    let by = view.content.by_hand(item, in_bag, &view.own_tools());
     (Some(by.item), by.lacks)
 }
 

@@ -7,7 +7,8 @@ use crate::floating::Drift;
 use crate::mirror::Mirror;
 use crate::times::Times;
 use crate::view::{
-    AlarmKind, Animal, Cart, Note, Other, Outline, Parcel, Party, Rockfall, RoundNews, State, TeamMap, Vehicle, View,
+    AlarmKind, Animal, Cart, KnownGround, Note, Other, Outline, OwnRod, Parcel, Party, Rockfall, RoundNews, State,
+    TeamMap, Vehicle, View,
 };
 use crate::voices::VoicePiece;
 use crate::walker::{fade, offset, Limp, Riding, Walker};
@@ -743,6 +744,9 @@ impl Online {
                         ff_api::Event::SkillUsed { by, skill, pos, rest } if view.player == Some(by) => {
                             view.skill_used(skill, pos, rest);
                         }
+                        ff_api::Event::HandLent { by, seconds, .. } if view.player == Some(by) => {
+                            view.hand_lent(seconds);
+                        }
                         _ => {}
                     }
                 }
@@ -846,7 +850,12 @@ impl Online {
                 if let GearNews::Kit { tuned, .. } = &news {
                     self.fights.tune(*tuned);
                 }
+                let held = view.held_tool();
                 view.kit.hear(news);
+                // Whatever own tool comes into the hand waits there from now on.
+                if view.held_tool() != held {
+                    view.hands.tool = view.held_tool().map(|p| p.item).or(view.hands.tool);
+                }
                 view.refit();
             }
             ServerMessage::GearSight { sight } => view.kit.see(sight),
@@ -883,6 +892,10 @@ impl Online {
                 view.cellars = cellars.into_iter().collect();
                 view.wound = wound.into_iter().collect();
             }
+            ServerMessage::GroundSeen { veins, lodes, heard } => {
+                view.ground = Some(KnownGround { veins: veins.into_iter().collect(), lodes, heard });
+            }
+            ServerMessage::Rod { seeks, until } => view.rod = OwnRod { seeks, until },
             ServerMessage::Spider { own } => view.spider = own,
             ServerMessage::Signs { seen, sold, makers } => {
                 (view.signs, view.signs_sold) = (seen, sold);
@@ -1130,6 +1143,7 @@ impl Online {
         view.forget_hidden();
         (view.raid_report, view.raid_sight) = (None, None);
         (view.waking, view.fell_by) = Default::default();
+        (view.ground, view.rod) = Default::default();
         // The server sends these only when they differ from nothing.
         view.deals.clear();
         view.skyline.clear();

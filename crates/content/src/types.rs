@@ -30,14 +30,18 @@ pub struct Item {
     pub by_tool: Option<ByTool>,
 }
 
-/// What hands fell trees or break rock with.
+/// What hands fell trees or break rock with, or hold over the ground to hear what lies in it. Without a spade or a
+/// sickle they get the same, only slower.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ToolKind {
     Axe,
     Pick,
+    Rod,
+    Spade,
+    Sickle,
 }
 
-/// An item that hands gather with. The best one in the bag is used by itself.
+/// An item that hands gather with. The best one in the bag is used by itself. The pace of a rod is how far it hears.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Tool {
     pub kind: ToolKind,
@@ -57,8 +61,9 @@ pub struct ByTool {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ByHand {
     pub item: ItemId,
-    /// The tool they use.
+    /// The tool they use, and which of their own ones it is, if it is one.
     pub tool: Option<ItemId>,
+    pub own: Option<usize>,
     pub pace_pct: u32,
     /// The simplest tool that would get what is really here, if they have none that does.
     pub lacks: Option<ItemId>,
@@ -420,6 +425,10 @@ pub struct Resource {
     /// Sorts of trees and rocks on the map that give this item by hand, wherever they stand, and after how many
     /// pieces one falls.
     pub felled: BTreeMap<String, u16>,
+    /// From so many metres away somebody who walks by notices it.
+    pub seen_m: u16,
+    /// How often a lode deep down is of this, against the others; 0 never.
+    pub lode: u8,
 }
 
 #[derive(Clone, Debug)]
@@ -537,82 +546,6 @@ pub struct FindKind {
     pub stays_minutes: u32,
 }
 
-wire_enum! {
-    /// The craft a player has chosen. The numbers are in saves and messages.
-    #[derive(Copy, PartialOrd, Ord, Hash)]
-    pub enum Guild {
-        1 Smiths {},
-        2 Weavers {},
-        3 Millwrights {},
-        4 Carters {},
-        5 Alchemists {},
-    }
-}
-
-impl Guild {
-    pub const ALL: [Self; 5] =
-        [Self::Smiths {}, Self::Weavers {}, Self::Millwrights {}, Self::Carters {}, Self::Alchemists {}];
-
-    /// The id in the content.
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Smiths {} => "smiths",
-            Self::Weavers {} => "weavers",
-            Self::Millwrights {} => "millwrights",
-            Self::Carters {} => "carters",
-            Self::Alchemists {} => "alchemists",
-        }
-    }
-
-    pub fn from_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|g| g.id() == id)
-    }
-}
-
-/// What a guild gives. Only ever a gain: outside its craft nothing changes.
-#[derive(Clone, Debug)]
-pub struct GuildRules {
-    pub guild: Guild,
-    /// The machines of its craft, in rising order. One that such a player builds or tunes
-    /// carries the craft.
-    pub machines: Vec<MachineId>,
-    /// Speed of its machines, in percent. 100: no change.
-    pub speed_pct: u32,
-    /// Force that its generators give, in percent, for the same fuel.
-    pub force_pct: u32,
-    /// Every so many runs of its machines one takes nothing. 0: never.
-    pub free_run_every: u8,
-    /// Every so many runs of a recipe with a by-product one gives its first product twice.
-    /// 0: never.
-    pub extra_run_every: u8,
-    /// Room of the carts and saddlebags that this player builds, in percent.
-    pub carry_pct: u32,
-    /// Ticks between two goods on belts that this player lays, in percent; never below two.
-    pub belt_gap_pct: u32,
-    /// What this player makes faster by hand, in rising order, and how fast in percent.
-    pub hand: Vec<ItemId>,
-    pub hand_speed_pct: u32,
-    /// What it takes out of the bag to change over to this guild from another.
-    pub change_cost: Amounts,
-}
-
-impl GuildRules {
-    pub fn has_machine(&self, machine: MachineId) -> bool {
-        self.machines.binary_search(&machine).is_ok()
-    }
-
-    /// The gap of a belt of this craft, from the gap of its kind.
-    pub fn belt_gap(&self, gap: u32) -> u32 {
-        let less = u64::from(gap) * u64::from(self.belt_gap_pct) / 100;
-        u32::try_from(less).unwrap_or(gap).max(2).min(gap)
-    }
-
-    /// The room of a cart of this craft, from the room of its kind.
-    pub fn room(&self, slots: u16) -> u16 {
-        u16::try_from(u32::from(slots) * self.carry_pct / 100).unwrap_or(u16::MAX).max(slots)
-    }
-}
-
 /// A great fair, a plague or a siege: far rarer than a find. Whoever comes gets a gift, and
 /// a team that brings the goods there gets the prize. Saves name it by its text id.
 #[derive(Clone, Debug)]
@@ -659,8 +592,12 @@ pub struct Content {
     pub treatments: Vec<Treatment>,
     /// What each guild gives, in the order of [`Guild`].
     pub guilds: Vec<GuildRules>,
+    /// The lines in which a machine can be refined.
+    pub refining: Vec<Refining>,
     /// What gear can be put together from and what comes of it.
     pub gear: crate::GearRules,
+    /// What tools are put together from, by slot, tool and number.
+    pub tool_parts: Vec<crate::ToolPart>,
     /// The names for people of each list, by the name of its folder. See `title`.
     pub titles: BTreeMap<&'static str, Vec<String>>,
     pub balance: BTreeMap<String, i64>,
@@ -687,20 +624,9 @@ impl Content {
         logs.or_else(|| self.resources.iter().find_map(|r| r.felled.get(sort).map(|f| (r.item, *f))))
     }
 
-    /// What hands get where `item` is, with what is in the bag.
-    pub fn by_hand(&self, item: ItemId, in_bag: impl Fn(ItemId) -> u32) -> ByHand {
-        let plain = ByHand { item, tool: None, pace_pct: 100, lacks: None };
-        let switched_on = self.balance.get("tools_needed").is_some_and(|n| *n > 0);
-        let Some(needs) = self.item(item).and_then(|i| i.by_tool).filter(|_| switched_on) else { return plain };
-        let tools = self.items.iter().enumerate().filter_map(|(n, i)| Some((ItemId(n as u16), i.tool?)));
-        let good = || tools.clone().filter(|(_, t)| t.kind == needs.kind && t.level >= needs.level);
-        match good().filter(|(i, _)| in_bag(*i) > 0).max_by_key(|(_, t)| (t.pace_pct, t.level)) {
-            Some((tool, t)) => ByHand { item, tool: Some(tool), pace_pct: t.pace_pct, lacks: None },
-            None => {
-                let lacks = good().min_by_key(|(_, t)| t.level).map(|(i, _)| i);
-                ByHand { item: needs.without, tool: None, pace_pct: 100, lacks }
-            }
-        }
+    /// The level that a rod needs to hear this ore: that of the pick which breaks it.
+    pub fn rod_for(&self, ore: ItemId) -> u8 {
+        self.item(ore).and_then(|i| i.by_tool).filter(|t| t.kind == ToolKind::Pick).map_or(1, |t| t.level.min(200))
     }
 
     /// The tool that waits in the hand: the one that worked last if it is still in the bag, or else the first one there.
@@ -721,16 +647,52 @@ impl Content {
 
     /// The rank that so much practice in a branch gives, and how far the next one is, in tenths.
     pub fn skill_rank(&self, practice: u32) -> (u8, u8) {
-        let mut below = 0;
-        for rank in 1..=RANKS {
-            let need = self.balance.get(&format!("skill_rank_{rank}")).copied().unwrap_or(i64::MAX);
-            let done = i64::from(practice);
+        const NAMES: [&str; RANKS as usize] = [
+            "skill_rank_1",
+            "skill_rank_2",
+            "skill_rank_3",
+            "skill_rank_4",
+            "skill_rank_5",
+            "skill_rank_6",
+            "skill_rank_7",
+            "skill_rank_8",
+        ];
+        self.reached(practice, &NAMES)
+    }
+
+    /// How many of the steps with these balance numbers are behind, and the tenths of the way to the next one.
+    fn reached(&self, done: u32, steps: &[&str]) -> (u8, u8) {
+        let (mut below, done) = (0, i64::from(done));
+        for (behind, name) in (0..).zip(steps) {
+            let need = self.balance.get(*name).copied().unwrap_or(i64::MAX);
             if done < need {
-                return (rank - 1, ((done - below).max(0) * 10 / (need - below).max(1)).min(9) as u8);
+                return (behind, ((done - below).max(0) * 10 / (need - below).max(1)).min(9) as u8);
             }
             below = need;
         }
-        (RANKS, 0)
+        (steps.len() as u8, 0)
+    }
+
+    /// The grade of a skill that was worn for so much practice, and how far the next one is, in tenths.
+    pub fn skill_grade(&self, worn: u32) -> (u8, u8) {
+        const NAMES: [&str; GRADES as usize] = ["skill_grade_1", "skill_grade_2", "skill_grade_3"];
+        self.reached(worn, &NAMES)
+    }
+
+    /// A balance number as it is for somebody with these skills. How far one has grown is only asked of those that change
+    /// the number: this is called for everybody many times a second.
+    pub fn tuned<'a>(
+        skills: impl Iterator<Item = &'a Skill>,
+        grade: impl Fn(u8) -> u8,
+        number: &str,
+        usual: u64,
+    ) -> u64 {
+        let of = |skill: &Skill| {
+            let (first, more) = skill.tunes.get(number)?;
+            Some(i64::from(first + more * i32::from(grade(skill.number))))
+        };
+        let pct = (100 + skills.filter_map(of).sum::<i64>()).clamp(10, 1000) as u64;
+        (usual.saturating_mul(pct) + 50) / 100
     }
 
     pub fn fare(&self, item: ItemId) -> Option<&Fare> {
@@ -891,6 +853,24 @@ pub struct Knack {
     pub fare_pct: u32,
     /// Meat and hides of an animal they bring down.
     pub game_pct: u32,
+    /// How much faster a machine works that they lend a hand, and for how long.
+    pub drive_pct: u32,
+    pub stay_pct: u32,
+    /// How long their flasks work.
+    pub brew_pct: u32,
+    /// What the traps of the own team do while they are there.
+    pub trap_pct: u32,
+    /// How long their weapons, armour and tools last.
+    pub keep_pct: u32,
+    /// The goods that refining a machine takes. Less is better.
+    pub refine_pct: u32,
+    /// How far off a dowsing rod in their hands answers, and how exactly.
+    pub reach_pct: u32,
+    pub sharp_pct: u32,
+    /// From how far they notice ore as they walk by.
+    pub find_pct: u32,
+    /// What each of their heaves counts for at something heavy.
+    pub lift_pct: u32,
 }
 
 impl Default for Knack {
@@ -908,12 +888,22 @@ impl Default for Knack {
             gather_pct: 100,
             fare_pct: 100,
             game_pct: 100,
+            drive_pct: 100,
+            stay_pct: 100,
+            brew_pct: 100,
+            trap_pct: 100,
+            keep_pct: 100,
+            refine_pct: 100,
+            reach_pct: 100,
+            sharp_pct: 100,
+            find_pct: 100,
+            lift_pct: 100,
         }
     }
 }
 
 impl Knack {
-    pub const NAMES: [&'static str; 12] = [
+    pub const NAMES: [&'static str; 22] = [
         "bag_pct",
         "walk_pct",
         "breath_pct",
@@ -926,14 +916,26 @@ impl Knack {
         "gather_pct",
         "fare_pct",
         "game_pct",
+        "drive_pct",
+        "stay_pct",
+        "brew_pct",
+        "trap_pct",
+        "keep_pct",
+        "refine_pct",
+        "reach_pct",
+        "sharp_pct",
+        "find_pct",
+        "lift_pct",
     ];
 
-    pub fn numbers_mut(&mut self) -> [&mut u32; 12] {
+    pub fn numbers_mut(&mut self) -> [&mut u32; 22] {
         let Self { bag_pct, walk_pct, breath_pct, knock_pct, heal_pct, tend_pct, hand_pct, .. } = self;
-        let Self { ride_pct, wall_pct, gather_pct, fare_pct, game_pct, .. } = self;
+        let Self { ride_pct, wall_pct, gather_pct, fare_pct, game_pct, drive_pct, stay_pct, .. } = self;
+        let Self { brew_pct, trap_pct, keep_pct, refine_pct, reach_pct, sharp_pct, find_pct, lift_pct, .. } = self;
         [
             bag_pct, walk_pct, breath_pct, knock_pct, heal_pct, tend_pct, hand_pct, ride_pct, wall_pct, gather_pct,
-            fare_pct, game_pct,
+            fare_pct, game_pct, drive_pct, stay_pct, brew_pct, trap_pct, keep_pct, refine_pct, reach_pct, sharp_pct,
+            find_pct, lift_pct,
         ]
     }
 
@@ -951,7 +953,7 @@ impl Knack {
         let mut copy = *self;
         let better = Self::NAMES.into_iter().zip(copy.numbers_mut()).filter(|(_, n)| **n != 100);
         better.fold((false, false), |(gives, takes), (name, n)| {
-            let good = (*n > 100) != (name == "knock_pct");
+            let good = (*n > 100) != matches!(name, "knock_pct" | "refine_pct");
             (gives || good, takes || !good)
         })
     }
@@ -961,7 +963,9 @@ impl Knack {
 /// New ones only at the end: saves count them.
 pub const BRANCHES: [&str; 6] = ["fighting", "farming", "building", "defending", "exploring", "tinkering"];
 /// So many ranks a branch has, each worth one of its skills.
-pub const RANKS: u8 = 5;
+pub const RANKS: u8 = 8;
+/// So many grades a skill grows while it is worn.
+pub const GRADES: u8 = 3;
 
 /// Something new that a skill lets a player do. The rules are in `crates/world/src/abilities.rs`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1035,11 +1039,63 @@ pub enum Ability {
     SureBrew,
     /// A plate that falls off takes the whole blow with it.
     CatchPlate,
+    // Of the guilds, docs/plan/CALLINGS.md.
+    /// Finds ore with a dowsing rod.
+    Dowse,
+    /// Hears the lodes far below as well.
+    DeepEar,
+    /// A reading tells how rich the vein is.
+    Assay,
+    /// A reading tells the quarter of the sky that it comes from.
+    Bearing,
+    /// A machine that they refine takes one step more.
+    ExtraPoint,
+    /// Lending a machine a hand helps those of the craft around it, too.
+    WideDrive,
+    // Of the outer rings of the skill web, docs/plan/SKILLS.md.
+    /// Whoever strikes somebody down has breath again.
+    SecondWind,
+    /// Is shown where somebody is whom they have just wounded.
+    RedThread,
+    /// Struck down, they give their mates near by their full breath.
+    LastWord,
+    /// Whoever strikes somebody down gets a part of their life back.
+    BloodPrice,
+    /// The nearest stray or wolf is pointed out.
+    SenseStrays,
+    /// One damaged wall after the other mends by itself while they are on their own land.
+    SlowMending,
+    /// Striking down a raider at home ends the rest of all their skills.
+    Sally,
+    /// The nearest own machine that stands still is pointed out.
+    Overseer,
+    /// What is put into a machine goes into those of its kind around it as well.
+    FeedRound,
+    /// Lends every machine a hand, whatever its craft.
+    AnyCraft,
+    /// Mending leaves no scar on a piece.
+    NoScar,
+    /// A meal also closes light wounds and gives life back.
+    Broth,
+    /// Lends the machines of a farm a hand without the guild for it.
+    FarmHand,
+    /// An opened chest tells of a vein that the team doesn't know yet.
+    OldMaps,
+    /// Striking somebody down on the own land gives breath to every mate near by.
+    Rally,
+    /// On the skill key, during a raid: traps and alarms that raiders have put out of order work again.
+    ResetTraps,
+    /// Steps taken out of a refined machine give a part of their goods back.
+    Salvage,
+    /// Wolves and boar leave them alone.
+    BeastFriend,
+    /// A crop gathered by hand also feeds.
+    Forage,
 }
 
 impl Ability {
     /// How the content calls them.
-    pub const ALL: [(&'static str, Self); 34] = [
+    pub const ALL: [(&'static str, Self); 59] = [
         ("answer", Self::Answer),
         ("cry", Self::Cry),
         ("hurl", Self::Hurl),
@@ -1074,10 +1130,35 @@ impl Ability {
         ("long_fuse", Self::LongFuse),
         ("sure_brew", Self::SureBrew),
         ("catch_plate", Self::CatchPlate),
+        ("dowse", Self::Dowse),
+        ("deep_ear", Self::DeepEar),
+        ("assay", Self::Assay),
+        ("bearing", Self::Bearing),
+        ("extra_point", Self::ExtraPoint),
+        ("wide_drive", Self::WideDrive),
+        ("second_wind", Self::SecondWind),
+        ("red_thread", Self::RedThread),
+        ("last_word", Self::LastWord),
+        ("blood_price", Self::BloodPrice),
+        ("sense_strays", Self::SenseStrays),
+        ("slow_mending", Self::SlowMending),
+        ("sally", Self::Sally),
+        ("overseer", Self::Overseer),
+        ("feed_round", Self::FeedRound),
+        ("any_craft", Self::AnyCraft),
+        ("no_scar", Self::NoScar),
+        ("broth", Self::Broth),
+        ("farm_hand", Self::FarmHand),
+        ("old_maps", Self::OldMaps),
+        ("rally", Self::Rally),
+        ("reset_traps", Self::ResetTraps),
+        ("salvage", Self::Salvage),
+        ("beast_friend", Self::BeastFriend),
+        ("forage", Self::Forage),
     ];
 }
 
-/// Something that players learn by doing. It only gives.
+/// Something that players learn by doing. See `docs/plan/SKILLS.md`.
 #[derive(Clone, Debug)]
 pub struct Skill {
     /// How saves and messages call it.
@@ -1085,14 +1166,44 @@ pub struct Skill {
     pub id: String,
     /// Its place in [`BRANCHES`].
     pub branch: u8,
-    /// The number of the skill of the same branch that comes before it.
-    pub needs: Option<u8>,
+    /// A crossing lies between two branches. It takes a rank in both, and uses up none of either.
+    pub with: Option<u8>,
+    /// How far out it lies in the web. All that it needs lies further in.
+    pub ring: u8,
+    /// One skill of each of these groups comes before it.
+    pub needs: Vec<Vec<u8>>,
+    /// Whoever has this one can't have it. Only these take something, too.
+    pub not_with: Option<u8>,
+    /// The least rank in its branches.
+    pub rank: u8,
     /// From which stage of the team it can be learned, counted from 1.
     pub stage: u32,
-    pub knack: Knack,
+    /// What it changes at each grade, from the first day on.
+    pub knacks: [Knack; GRADES as usize + 1],
     pub ability: Option<Ability>,
-    /// What such hands can make besides what everybody can. Rising.
-    pub by_hand: Vec<RecipeId>,
+    /// What such hands can make besides what everybody can, and with which grade.
+    pub by_hand: Vec<(RecipeId, u8)>,
+    /// Balance numbers that are different for such a player: in percent more or less from the first day on, and with
+    /// each grade.
+    pub tunes: BTreeMap<String, (i32, i32)>,
+}
+
+impl Skill {
+    /// What it makes of whoever wears it. `grade` is only asked of a skill in which that makes a difference.
+    pub fn knack(&self, grade: impl FnOnce() -> u8) -> &Knack {
+        let grows = self.knacks[0] != self.knacks[usize::from(GRADES)];
+        &self.knacks[if grows { usize::from(grade().min(GRADES)) } else { 0 }]
+    }
+
+    /// Whether hands of this grade can make it.
+    pub fn makes(&self, recipe: RecipeId, grade: u8) -> bool {
+        self.by_hand.iter().any(|(r, from)| *r == recipe && *from <= grade)
+    }
+
+    /// Whether practice in this branch is practice for it.
+    pub fn is_of(&self, branch: u8) -> bool {
+        self.branch == branch || self.with == Some(branch)
+    }
 }
 
 /// Something that heals. Percentages are of a whole life and of a whole part of the body.

@@ -39,6 +39,8 @@ const GOODS_APART: f32 = 0.6;
 const LOADS_WITHIN: f32 = 6.0;
 /// Millimetres; blocks are looked up by the squares they touch.
 const SQUARE: i32 = 8000;
+/// Of so many things built just now it waits until they are in sight.
+const PLACED_MOST: usize = 200;
 
 pub struct Drawing {
     scene: Scene,
@@ -50,6 +52,8 @@ pub struct Drawing {
     blocks: BTreeMap<(i32, i32), BTreeSet<EntityId>>,
     /// Doors and gates.
     doors: BTreeSet<EntityId>,
+    /// Told to be just built, but not in sight yet.
+    placed: BTreeSet<EntityId>,
     /// The posts whose clockwork guard has stepped off. They are not drawn, or it would be seen twice.
     off_post: BTreeSet<EntityId>,
     /// As the client told them when the signs were last put up.
@@ -120,6 +124,7 @@ impl Drawing {
             known: BTreeMap::new(),
             blocks: BTreeMap::new(),
             doors: BTreeSet::new(),
+            placed: BTreeSet::new(),
             off_post: BTreeSet::new(),
             crests: vec![],
             pipes: BTreeMap::new(),
@@ -139,7 +144,8 @@ impl Drawing {
     }
 
     /// Everything for the next picture. `built` and `gone`: what the client told since the last call.
-    pub fn show(&mut self, client: &Client, built: &[EntityId], gone: &[EntityId]) -> &Table {
+    /// `placed`: what of it was built just now, not only came into sight; it builds itself before everybody's eyes.
+    pub fn show(&mut self, client: &Client, built: &[EntityId], placed: &[EntityId], gone: &[EntityId]) -> &Table {
         let (tick, part) = client.moment();
         gone.iter().for_each(|&e| self.take_away(e));
         let crossed = client.world_id().is_some_and(|w| self.world.replace(w).is_some_and(|before| before != w));
@@ -159,6 +165,14 @@ impl Drawing {
         // Lines last, because they stand on the others.
         new.sort_by_key(|(_, shape)| matches!(shape, Shape::Line { .. }));
         new.into_iter().for_each(|(e, shape)| self.put_up(client, e, shape));
+        self.placed.extend(placed);
+        let here: Vec<EntityId> = self.placed.iter().copied().filter(|e| self.known.contains_key(e)).collect();
+        here.into_iter().for_each(|e| self.scene.stands_up(e.0));
+        // The news and the thing itself may come one after the other, but not long.
+        self.placed.retain(|e| !self.known.contains_key(e));
+        if self.placed.len() > PLACED_MOST {
+            self.placed.clear();
+        }
         if client.progress().crests != self.crests {
             self.crests.clone_from(&client.progress().crests);
             let signed: Vec<EntityId> = self.known.iter().filter(|k| k.1.crest.is_some()).map(|k| *k.0).collect();

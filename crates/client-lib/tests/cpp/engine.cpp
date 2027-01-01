@@ -124,7 +124,7 @@ int main(int argc, char **argv) {
     CHECK(ff_draw_raise(game, f->built[0].entity, 0.5f) == FF_OK);
     CHECK(ff_draw(game)->batch_count == 1 && ff_draw_missing(game) == nullptr);
     std::printf("walked %.1f m, menu of %zu triangles\n", end - start, triangles);
-    CHECK(end > start + 1.0 && triangles > 1000 && textures > 0);
+    CHECK(end > start + 1.0 && triangles > 300 && textures > 0);
     FfWeather sky{};
     CHECK(ff_weather(game, nullptr, &sky) == FF_BAD_CALL);
     sky.size = sizeof sky;

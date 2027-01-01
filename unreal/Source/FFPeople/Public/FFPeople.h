@@ -15,10 +15,16 @@ class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
 class UPointLightComponent;
 class UFFLinkSubsystem;
+struct FFHeldTool;
 struct FFPlates;
 struct FFWornArm;
 struct FfBody;
 struct FfFrame;
+struct FfTool;
+namespace FFToolParts
+{
+	struct Stuff;
+}
 namespace FFPerson
 {
 	enum class Does : uint32_t;
@@ -61,6 +67,15 @@ private:
 	UStaticMeshComponent* NewTool();
 	/// What is drawn for an item in somebody's hand, or null.
 	UStaticMesh* InHand(const UFFLinkSubsystem& Link, int32 Item);
+	/// A part of a tool by its name, or null while the pack has none.
+	UStaticMesh* ToolPart(const FString& Name);
+	/// The parts of a tool that is put together from some; `Made` is null for a plain one. False: it isn't such goods.
+	bool PutTogether(const UFFLinkSubsystem& Link, int32 Item, const FfTool* Made, FFHeldTool& Out);
+	void PaintTool(UStaticMeshComponent* On, UStaticMesh* Mesh, const FFToolParts::Stuff& Stuff, uint32 Known);
+	/// Shows it in the hand that this component is in.
+	void ShowTool(UStaticMeshComponent* Tool, const FFHeldTool& Held_);
+	void FollowTools();
+	FTransform RodInHand(const std::vector<FFPerson::Place>& Bones) const;
 	void Learn(const UFFLinkSubsystem& Link);
 	void Remember(const FfFrame& Frame);
 	/// Weapons stick for a moment in what they meet, and who is struck jerks away.
@@ -155,6 +170,8 @@ private:
 	UPROPERTY() TArray<TObjectPtr<USkeletalMeshComponent>> Beards;
 	/// By item, as far as somebody held it. Null when the pack has none.
 	UPROPERTY() TMap<int32, TObjectPtr<UStaticMesh>> Held;
+	/// Heads, hafts and bindings of tools by their names, null when the pack has none.
+	UPROPERTY() TMap<FString, TObjectPtr<UStaticMesh>> ToolParts;
 	/// Bodies with what they hold in the right hand; those that nobody uses are hidden.
 	UPROPERTY() TArray<TObjectPtr<USkeletalMeshComponent>> Bodies;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Tools;

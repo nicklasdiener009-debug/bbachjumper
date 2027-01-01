@@ -18,6 +18,7 @@ use crate::strays::is_stray;
 use crate::World;
 pub use ff_api::Piece;
 use ff_api::{GearCode, PlayerId, Refusal, OWN_MAKER};
+use ff_base::Rng;
 use ff_combat::{
     armour_item, armour_of, fine_item, good_work, make_of, most_wear, plies_of, scarred_full, scarred_mend_cost,
     weapon_of, worn_as, Gear, Parts, Smithed, Tuned, FISTS, MAKES, PIECE, WEAPONS,
@@ -27,6 +28,15 @@ use ff_players::Bag;
 
 /// So many pieces of one kind a player can own; a fourth stays with whoever wore it.
 pub(crate) const MOST_OF_A_KIND: usize = 3;
+
+/// Of tools one for every kind of head, since each does something else.
+pub(crate) fn most_of(content: &Content, item: ItemId) -> usize {
+    if content.made(item, 0).is_some() {
+        4
+    } else {
+        MOST_OF_A_KIND
+    }
+}
 
 /// The goods of every kind of piece there is in this content.
 pub(crate) fn kinds(content: &Content) -> impl Iterator<Item = ItemId> + '_ {
@@ -56,6 +66,9 @@ pub(crate) fn whole_wear(world: &World, piece: &Piece, good: u32) -> u16 {
         Some(kind) => world.number(&format!("gear_wear_{}", kind.id), 60),
         None => most_wear(&world.content, piece.item, piece.parts, good).into(),
     };
+    // good work makes a tool last longer too
+    let smithed = world.content.made(piece.item, piece.parts).map_or(0, |_| u64::from(good.min(100)));
+    let blows = blows * (10_000 + smithed * world.number("smith_wear_pct", 0).min(100)) / 10_000;
     // a plain one is as it always was
     let more = if piece.works.parts == Works::default().parts { 0 } else { world.own_number(piece, Stat::Wear) };
     let whole = (blows as i64 * (100 + more) / 100).clamp(1, 500) as u16;
@@ -64,7 +77,8 @@ pub(crate) fn whole_wear(world: &World, piece: &Piece, good: u32) -> u16 {
 
 /// Is this put together from parts that there are?
 pub(crate) fn has_parts(content: &Content, p: &Piece) -> bool {
-    smithed(content, p.item).map_or(p.parts == 0, |what| what.has(p.parts)) && content.gear.fits(p.item, &p.works)
+    let tool = || p.parts == 0 || content.made(p.item, p.parts).is_some();
+    smithed(content, p.item).map_or_else(tool, |what| what.has(p.parts)) && content.gear.fits(p.item, &p.works)
 }
 
 /// What a choice comes to: what is really worn, and what making the missing pieces costs.
@@ -147,8 +161,9 @@ impl World {
     /// Of one kind nobody keeps more than three: the most worn go, those with something fitted to them last, but not one
     /// that was `just_made`.
     pub(crate) fn leave_the_best(&mut self, id: PlayerId, item: ItemId, just_made: bool) {
+        let most = most_of(&self.content, item);
         let Some(pieces) = self.fights.pieces.get_mut(&id) else { return };
-        while pieces.iter().filter(|q| q.item == item).count() > MOST_OF_A_KIND {
+        while pieces.iter().filter(|q| q.item == item).count() > most {
             let old = pieces.len() - usize::from(just_made);
             let fitted = |p: &Piece| crate::kit::has_chosen_parts(&self.content, p);
             let worst =
@@ -200,7 +215,9 @@ impl World {
         bag.take(&cost)?;
         self.count(|b| &mut b.used, &cost);
         let mut new = piece;
-        new.works.past.mends = mends.saturating_add(1);
+        if !self.able(who.id, ff_content::Ability::NoScar) {
+            new.works.past.mends = mends.saturating_add(1);
+        }
         new.left = whole_wear(self, &new, 0);
         if let Some(pieces) = self.fights.pieces.get_mut(&who.id) {
             pieces[n] = new;
@@ -310,7 +327,11 @@ impl World {
             }
             self.set_gear(player, gear);
         }
-        come.into_iter().for_each(|tag| self.put_on(player, tag));
+        for tag in come {
+            self.put_on(player, tag);
+            // the tool that went along is still the one that goes before others
+            self.choose_if_none(player, tag);
+        }
         self.take_off_missing(player);
     }
 
@@ -423,8 +444,20 @@ impl World {
     pub(crate) fn wear(&mut self, id: PlayerId, item: Option<&str>, parts: u32) {
         let Some(item) = item.and_then(|name| self.content.find_item(name)) else { return };
         let on = crate::kit::place_of(&self.content, item).and_then(|place| self.fights.kits.on(id, place));
+        if let Some(n) = in_use(self.pieces(id), on, item, parts) {
+            self.wear_at(id, n);
+        }
+    }
+
+    /// The own piece at `n` is a blow older.
+    pub(crate) fn wear_at(&mut self, id: PlayerId, n: usize) {
+        let Some(item) = self.pieces(id).get(n).map(|p| p.item) else { return };
+        // Who takes good care of their things has blows that wear nothing.
+        let keep = u64::from(self.knack(id).keep_pct);
+        if keep > 100 && Rng::new(self.seed, &format!("keep {} {} {}", id.0, item.0, self.step)).below(keep) >= 100 {
+            return;
+        }
         let Some(pieces) = self.fights.pieces.get_mut(&id) else { return };
-        let Some(n) = in_use(pieces, on, item, parts) else { return };
         pieces[n].left -= 1;
         if pieces[n].left == 0 {
             pieces.remove(n);
@@ -448,7 +481,7 @@ impl World {
         for tag in self.worn_places(who).into_iter().map(|(_, n)| self.pieces(who)[n].works.tag).collect::<Vec<_>>() {
             let Some(n) = self.fights.tagged(who, tag) else { continue };
             let item = self.pieces(who)[n].item;
-            if self.pieces(by).iter().filter(|p| p.item == item).count() >= MOST_OF_A_KIND {
+            if self.pieces(by).iter().filter(|p| p.item == item).count() >= most_of(&self.content, item) {
                 continue;
             }
             let Some(pieces) = self.fights.pieces.get_mut(&who) else { break };

@@ -250,6 +250,9 @@ pub fn command(client: &Client, wish: &Value) -> Option<Result<PlayerCommand, &'
             }
             act(CraftAct::Make { item, base: number("base") as u32, parts, work })
         })(),
+        "parts_refit" => serde_json::from_value(wish["work"].clone())
+            .map_err(|_| "invalid")
+            .and_then(|work| act(CraftAct::Refit { piece: number("piece") as u16, base: number("base") as u32, work })),
         "parts_wear" => act(CraftAct::Wear { piece: number("piece") as u16, on: wish["on"] == true }),
         "parts_swap" => {
             let (piece, socket) = (number("piece") as u16, number("socket") as u8);

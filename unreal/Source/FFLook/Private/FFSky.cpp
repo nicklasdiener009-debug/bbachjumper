@@ -290,6 +290,7 @@ void AFFSky::Turn(const FfWeather& Weather)
 	{
 		Paint->SetScalarParameterValue(TEXT("Night"), Weather.night);
 		Paint->SetScalarParameterValue(TEXT("Moon"), bDay ? 0.f : FMath::Max(Share, 0.001f));
+		Paint->SetScalarParameterValue(TEXT("Shut"), FFDay::Closed(Weather.cloud, Weather.rain) * (1.f - Weather.night));
 		Paint->SetScalarParameterValue(TEXT("Cover"), 0.32f + 0.63f * Weather.cloud);
 		// Where the sun has gone down the sky still glows, so this never follows the moon.
 		Paint->SetVectorParameterValue(TEXT("ToGlow"), FLinearColor(-Away(FMath::Max(Weather.sun_height, 0.f), Weather.sun_from).Vector()));
@@ -490,7 +491,7 @@ void AFFSky::Tick(float Seconds)
 		Colours();
 		Look(Seconds);
 	}
-	const UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>();
+	UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>();
 	const FfWeather* Weather = Link ? Link->Weather() : nullptr;
 	if (!bReady || !Weather)
 	{
@@ -502,6 +503,12 @@ void AFFSky::Tick(float Seconds)
 		Next = Every;
 		Turn(*Weather);
 		RoofHere = Roofed();
+	}
+	if (Link->bElsewhere)
+	{
+		Link->bElsewhere = false;
+		Roof = RoofHere = Roofed();
+		Leaves = Link->Leaves * (1.f - Weather->night);
 	}
 	// Eyes take a moment to get used to a dark room.
 	Roof = FMath::FInterpTo(Roof, RoofHere, Seconds, 1.5f);

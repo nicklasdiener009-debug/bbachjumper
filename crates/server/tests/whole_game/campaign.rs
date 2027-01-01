@@ -42,7 +42,7 @@ impl Run {
         let c = Arc::new(c);
         let map = Arc::new(Map::from_pack(&c, &super::pack("FF_MAP")).unwrap());
         let mut game = Game::new(c.clone(), map.clone(), 7).unwrap();
-        for name in ["Ada", "Bob"].into_iter().take(size) {
+        for name in ["Ada", "Bob", "Cara", "Dan"].into_iter().take(size) {
             game.carry_out(&Entry::Join { name: name.into(), team: TEAM, token: [0; 32], run: 1, code: None }).unwrap();
         }
         let player = game.person("Ada").unwrap().player;
@@ -130,7 +130,7 @@ impl Run {
     /// The simplest tool that hands need for this, made by hand if there is none yet, the first from what comes loose.
     fn tool_for(&mut self, item: ItemId) -> Vec<(ItemId, u32)> {
         let c = self.c.clone();
-        let Some(tool) = c.by_hand(item, |_| 0).lacks else { return vec![] };
+        let Some(tool) = c.by_hand(item, |_| 0, &[]).lacks else { return vec![] };
         if !self.made.contains(&tool) {
             let recipe = c.recipes.iter().position(|r| r.by_hand && r.outputs[0].0 == tool).unwrap();
             let recipe = RecipeId(recipe as u16);
@@ -467,6 +467,11 @@ fn solo() {
 #[ignore = "needs FF_MAP from world/build_map.py"]
 fn pair() {
     Run::new(2).play();
+}
+#[test]
+#[ignore = "needs FF_MAP from world/build_map.py"]
+fn four() {
+    Run::new(4).play();
 }
 
 // Check the planned stage and position even without a generated land pack.

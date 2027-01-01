@@ -117,7 +117,8 @@ enum {
                              * sword is drawn nearby */
     FF_REFIT = 45,        /* entity (a machine that digs), id (the machine to set there instead) */
     FF_CALL_HORSE = 77,   /* the nearest free horse of the team comes */
-    FF_USE_SKILL = 86,    /* the skill that fits what the player is doing; the server chooses */
+    FF_USE_SKILL = 86,    /* the skill that fits what the player is doing; the server chooses. Beside a machine of the own
+                           * guild it lends it a hand */
     FF_STEER_SPIDER = 101, /* on 1: set a clockwork spider down, or go on with the one that waits; 0: let go of it */
     FF_TAKE_SPIDER = 102, /* entity (FfSpider.spider): stop it, take it apart, or put an own one into the bag */
     FF_FLASK = 99,        /* the chosen flask: on 0 throws it where the player looks, 1 lays it at the feet,
@@ -244,7 +245,8 @@ enum {
     FF_SHEATHING = 31,
     FF_WHISTLING = 32, /* calls a horse */
     FF_SMITHING = 33,
-    FF_SWINGING = 34  /* strikes at nothing: with the tool `in_hand`, or the bare fist */
+    FF_SWINGING = 34, /* strikes at nothing: with the tool `in_hand`, or the bare fist */
+    FF_LISTENING = 35 /* stands still with the dowsing rod `in_hand` held out in both hands, until it answers */
 };
 
 typedef struct FfMe {
@@ -303,6 +305,13 @@ typedef struct FfAnimal {
     uint32_t heading; /* 1/65536 of a turn */
     uint32_t fleeing; /* 1: it runs; a hound: it is on its way home */
 } FfAnimal;
+
+/* A tool that is put together from parts, in somebody's hand: each one more than its number in the content, so 0 is none.
+ * The heads count for each kind of tool by itself. */
+typedef struct FfTool {
+    uint32_t player; /* as in FfBody */
+    uint8_t head, metal, haft, binding;
+} FfTool;
 
 /* A clockwork spider, not the one that the player steers. */
 typedef struct FfSpider {
@@ -415,6 +424,8 @@ enum {
     FF_WAS_FALSE = 60,      /* entity */
     FF_WAS_REAL = 61,       /* entity */
     FF_FLOOR_TRIED = 113,   /* entity: the floor this player knocked on; amount is 1 when it was hollow */
+    FF_HAND_LENT = 137,     /* player lends entity (a machine) a hand: amount percent faster for number seconds */
+    FF_VEIN_FOUND = 140,    /* player put a vein with item on the map of the own team; amount is 1 when it is a lode */
     FF_GUARD_RISES = 114,   /* entity: the own post, wound up before, whose guard gets up again */
     FF_SPIDER_STOPPED = 122, /* player (FfSpider.spider); amount is 1 when it is of the own team; number says why: 1 a
                               * hand, 2 a trap or guard, 3 something came down on it, 4 water, 5 the spring has run
@@ -683,6 +694,9 @@ typedef struct FfFrame {
                       * own body is among `bodies` */
     uint32_t waits_in_hand; /* what the own right hand holds while it has nothing to do: 0 nothing, 1 the hammer (there is
                              * something to build in it), otherwise 2 + the item (a tool of the bag) */
+    const FfTool *tools; /* of the `bodies` whose `in_hand` is a tool that is put together from parts */
+    size_t tool_count;
+    FfTool own_tool; /* the same for `me.in_hand`, or for what waits in the hand */
 } FfFrame;
 
 /* What a machine is doing, or the first thing that keeps it from working. */

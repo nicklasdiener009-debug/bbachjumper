@@ -18,12 +18,16 @@ mod lesson;
 mod line;
 pub mod map;
 mod plan;
+pub mod road;
 mod simplex;
+mod skills;
 pub mod standin;
 pub mod start;
+mod tools;
 
 pub use answers::Screens;
 pub use catalogue::*;
 pub use game::*;
 pub use line::{line, LineAnswer};
 pub use plan::*;
+pub use tools::{OwnTool, Pattern, ToolPart, TOOL_SLOTS};

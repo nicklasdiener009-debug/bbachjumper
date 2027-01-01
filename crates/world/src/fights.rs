@@ -501,7 +501,9 @@ impl Fights {
     pub(crate) fn read_pieces(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         self.pieces = Wire::get(r)?;
         let kinds: BTreeSet<ItemId> = crate::gear::kinds(content).collect();
-        let few = |list: &[Piece], item| list.iter().filter(|p| p.item == item).count() <= crate::gear::MOST_OF_A_KIND;
+        let few = |list: &[Piece], item| {
+            list.iter().filter(|p| p.item == item).count() <= crate::gear::most_of(content, item)
+        };
         let good = |list: &Vec<Piece>| {
             !list.is_empty()
                 && list.iter().all(|p| {
@@ -759,6 +761,7 @@ impl World {
         self.fights.groups = fights;
         for (by, who, ..) in &blows.wounds {
             self.practise_blow(*by, *who);
+            self.spin_thread(*by, *who);
         }
         for (by, who, part, harm) in blows.wounds {
             let weapon = self.fights.gear(by).weapon;
@@ -774,6 +777,7 @@ impl World {
         blows.dodged.into_iter().for_each(|who| self.happens(who, When::Dodge, None, 0));
         for (by, who) in blows.deaths {
             self.happens(by, When::Kill, Some(who), 0);
+            self.struck_down(by, who);
             self.looted(by, who);
         }
         self.loose(shots);
@@ -928,7 +932,7 @@ impl World {
                 (What::Parry, Some(who)) => {
                     self.practise(who, crate::skills::FIGHTING, "skill_for_block");
                     if let Some(i) = e.who.filter(|_| self.able(who, Ability::Answer)) {
-                        g.fight.breathe_in(i, self.number("skill_answer_breath", 0) as i64);
+                        g.fight.breathe_in(i, self.number_of(who, "skill_answer_breath", 0) as i64);
                     }
                     blows.held.push((who, When::Parry, by));
                     Event::Blocked { by, who, parry: true, pos }
@@ -972,14 +976,14 @@ impl World {
     }
 
     /// The spikes of a trap go into a leg. They never take the last of anybody's life.
-    pub(crate) fn spiked(&mut self, who: PlayerId) {
+    pub(crate) fn spiked(&mut self, who: PlayerId, trap_pct: u32) {
         let Some(body) = self.body_of(who) else { return };
         let place = self.fights.place(who);
         let mut struck = match place {
             Some((g, i)) => self.fights.groups[g].fight.fighters[i],
             None => self.fights.newcomer(who, body, &Field { middle: body.pos }),
         };
-        let pct = self.number("spike_wound_pct", 20) as i64;
+        let pct = self.number("spike_wound_pct", 20) as i64 * i64::from(trap_pct) / 100;
         // a blow takes ten times its damage from a life of a thousand times the number
         let damage = (self.fights.rules.life * pct).min((struck.life - 1) / 10).max(0);
         struck.health[LEG] = (struck.health[LEG] - damage).max(0);
@@ -996,8 +1000,8 @@ impl World {
     /// Somebody came down on something hard. From high up that takes life, and also the last of it.
     pub(crate) fn lands(&mut self, who: PlayerId, speed: u32) {
         self.happens(who, When::Land, None, speed);
-        let hard = u64::from(speed).saturating_sub(self.number("fall_safe_mm_per_s", 11_000));
-        let pct = (hard * self.number("fall_wound_pct", 6)).div_ceil(1000).min(100) as i64;
+        let hard = u64::from(speed).saturating_sub(self.number_of(who, "fall_safe_mm_per_s", 11_000));
+        let pct = (hard * self.number_of(who, "fall_wound_pct", 6)).div_ceil(1000).min(100) as i64;
         self.wounded_by_land(who, pct);
     }
 
@@ -1026,7 +1030,7 @@ impl World {
         let lies = self.number("fight_lie_s", 8) * STEPS_PER_SECOND;
         let mut until = self.back_after_raid(who).max(self.step + lies);
         if self.able(who, Ability::UpAgain) {
-            until = self.step + (until - self.step) * self.number("skill_lie_pct", 100).min(100) / 100;
+            until = self.step + (until - self.step) * self.number_of(who, "skill_lie_pct", 100).min(100) / 100;
         }
         self.fights.fallen.insert(who, until);
         self.players.stop_mining(who);

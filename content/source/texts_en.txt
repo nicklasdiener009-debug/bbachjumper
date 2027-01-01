@@ -15,6 +15,10 @@ item.stone_pick.description | A pointed stone on a stick. Breaks stone, iron and
 item.iron_axe.description | Bites deep and stays sharp. Fells trees much faster than stone.
 item.iron_pick.description | Breaks what stone can't: coal, tin, lead and brimstone.
 item.steel_axe.description | The best axe there is. A tree is down before your factory misses you.
+item.hazel_rod.description | A forked branch that twitches over iron, copper and stone. Only prospectors feel it.
+item.copper_rod.description | Hears coal, tin, lead and brimstone, and iron where it lies deep.
+item.silver_rod.description | Hears gold, garnet and salt, and coal and tin where they lie deep.
+item.star_rod.description | Hears everything there is in the ground, however deep it lies.
 item.steel_pick.description | Breaks everything in the ground, gold, marble and sky iron too.
 item.birch_log.description | Pale, light and quick to work. Smiths like it for handles that must be fast.
 item.pine_log.description | The lightest wood there is, and the softest. It is easy on the arms and soon worn.
@@ -134,9 +138,11 @@ item.padded_hose.description | Quilting for arms and legs. Good against blunt bl
 item.riveted_coif.description | A hood of riveted iron. Good against cuts.
 item.riveted_shirt.description | A shirt of riveted iron. Good against cuts.
 item.riveted_hose.description | Riveted iron for arms and legs. Good against cuts.
-item.felling_hatchet.description | A hatchet for felling. On the belt of your tools it makes hands quicker at logs.
-item.miners_pick.description | A pick for veins and rock. With it on, ore comes faster.
-item.field_sickle.description | A sickle for the harvest. With it on, crops come faster.
+item.felling_hatchet.description | A plain hatchet. Every part of it can be another one.
+item.miners_pick.description | A plain pick for veins and rock. Every part of it can be another one.
+item.field_sickle.description | A plain sickle for the harvest. Every part of it can be another one.
+item.digging_spade.description | A plain spade for clay and sand. Every part of it can be another one.
+item.tuned_rod.description | A plain rod with an iron tip. What the tip is of, it hears. Only prospectors feel it.
 item.plate_helm.description | A steel helm. Good against cuts and thrusts, weak to a mace.
 item.plate_breast.description | Steel for chest and belly. Good against cuts and thrusts, weak to a mace.
 item.plate_legs.description | Steel for arms and legs. Good against cuts and thrusts, weak to a mace.
@@ -370,7 +376,7 @@ structure.stone_door.description | A brick wall with a door in it, on proper iro
 structure.name_board.description | Say what this corner of the factory is, before anybody has to ask.
 structure.fingerpost.description | Points the way. Useful the day your factory outgrows your memory.
 structure.lamp_post.description | Two lanterns on an iron post. Strays stay out of its light at night.
-structure.raising_crane.description | A treadwheel, a jib and a good rope. What your team has raised by hand once, it sets up near here in one go.
+structure.raising_crane.description | Lifts the largest machines at once.
 structure.fire_stack.description | Logs stacked against bare rock, and two buckets of cold water beside them. Light it, wait for the glow, and stand back.
 structure.flood_gate.description | A little dam above soft ground. It fills by itself; open it, and the flood washes the vein out. A gate left alone until it is full gives by far the most.
 structure.apprentice_stand.description | Wind it up, show it a round of work once, and it does the same again and again: fetching, bringing, gathering, making. Slower than you.

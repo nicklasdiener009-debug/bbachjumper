@@ -77,7 +77,7 @@ impl World {
                 continue;
             }
             let study = self.able(id, ff_content::Ability::QuickStudy);
-            let counts = if study { self.number("skill_study", 1).clamp(1, 10) as u32 } else { 1 };
+            let counts = if study { self.number_of(id, "skill_study", 1).clamp(1, 10) as u32 } else { 1 };
             // A clockwork spider looks at it for whoever steers it.
             let eyes = self.eyes_of(id).unwrap_or(p.pos);
             if let Some(at) = map.old_machines().find(|m| self.by(eyes, (m.x, m.z))) {

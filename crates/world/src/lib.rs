@@ -13,6 +13,7 @@
 mod abbey;
 mod abilities;
 mod aid;
+mod aims;
 mod apprentice;
 mod arrows;
 mod beasts;
@@ -39,6 +40,8 @@ mod flocks;
 mod floods;
 mod folk;
 mod gear;
+mod ground;
+mod grown;
 mod guards;
 mod guests;
 mod guilds;
@@ -119,7 +122,7 @@ pub use walls::StoreLook;
 pub use apprentice::ApprenticeView;
 pub use dams::{DamView, Touch};
 use ff_animals::{Animals, Carts};
-use ff_api::{Audience, EntityId, Event, Look, PlayerId, SiteChange, SiteId, Stack, TeamId};
+use ff_api::{Aim, Audience, EntityId, Event, Look, PlayerId, SiteChange, SiteId, Stack, TeamId};
 use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK};
 use ff_building::Building;
 use ff_content::{Content, ItemId, RecipeId, UnlockId};
@@ -131,6 +134,7 @@ use ff_progress::Progress;
 #[cfg(feature = "campaign-test")]
 pub use ff_progress::{Goal, Progress};
 use ff_terrain::Map;
+pub use ground::{Heard, TeamGround, Under, MOST_READINGS};
 pub use marks::{Mark, TeamMarks};
 pub use orders::OrderView;
 use raids::RaidHours;
@@ -169,6 +173,7 @@ pub struct World {
     folk: folk::AllFolk,
     needs: needs::AllNeeds,
     learners: skills::AllLearners,
+    grown: grown::AllGrown,
     tending: tend::AllTending,
     nursing: nursing::AllNursing,
     parcels: BTreeMap<EntityId, Parcel>,
@@ -195,6 +200,8 @@ pub struct World {
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
+    /// What each team works towards, see `team_aim`.
+    aims: BTreeMap<TeamId, Aim>,
     finds: Finds,
     hunts: blueprints::Hunts,
     guilds: guilds::Guilds,
@@ -232,6 +239,8 @@ pub struct World {
     looks: BTreeMap<PlayerId, Look>,
     travel: Option<travel::Travel>,
     marks: marks::Marks,
+    /// What each team knows of the ground.
+    grounds: ground::Grounds,
     balance: BTreeMap<ItemId, Balance>,
     /// Everybody whose body still stands there without them, with the step at which they
     /// left.
@@ -277,6 +286,7 @@ impl World {
             folk: Default::default(),
             needs: Default::default(),
             learners: Default::default(),
+            grown: Default::default(),
             tending: Default::default(),
             nursing: Default::default(),
             aided: Default::default(),
@@ -285,6 +295,7 @@ impl World {
             deals: Default::default(),
             market,
             crests: BTreeMap::new(),
+            aims: BTreeMap::new(),
             finds: Finds::default(),
             hunts: BTreeMap::new(),
             guilds: guilds::Guilds::default(),
@@ -316,6 +327,7 @@ impl World {
             looks: BTreeMap::new(),
             travel: None,
             marks: BTreeMap::new(),
+            grounds: ground::Grounds::default(),
             emptied: BTreeMap::new(),
             woods: Default::default(),
             veins: Default::default(),
@@ -355,43 +367,22 @@ impl World {
         // Trees and rocks belong to the land.
         let solids = (&self.woods.cleared(&self.map), &self.building);
         // Work that belongs to a bench waits while its maker is away from it.
-        let mut away = BTreeSet::new();
+        // What a guild member makes faster by hand: in percent of the usual speed. 0: it waits.
+        let mut paces = BTreeMap::new();
         for (id, p) in self.bodies() {
             let who = commands::Who { id, team: p.team, pos: p.pos };
             for (recipe, _) in self.players.crafting(id) {
-                let skilled = || self.skills_of(id).any(|s| s.by_hand.binary_search(&recipe).is_ok());
-                if self.at_its_bench(&who, recipe).is_err() && !skilled() {
-                    away.insert((id, recipe));
-                }
+                let away = self.at_its_bench(&who, recipe).is_err() && !self.handy(id, recipe);
+                let item = self.content.recipe(recipe).and_then(|r| r.outputs.first()).map(|(item, _)| *item);
+                let speed = item.filter(|_| !away).map_or(0, |item| self.hand_speed(id, item));
+                paces.insert((id, recipe), speed);
             }
         }
-        // What a guild member makes faster by hand, in percent of the usual speed. 0: it waits.
-        let pace = |player, id: RecipeId, recipe: &ff_content::Recipe| {
-            if away.contains(&(player, id)) {
-                return 0;
-            }
-            let rules = self.guilds.joined.get(&player).and_then(|g| self.content.guild(*g));
-            let item = recipe.outputs.first().map(|o| o.0);
-            match rules {
-                Some(g) if item.is_some_and(|i| g.hand.binary_search(&i).is_ok()) => g.hand_speed_pct,
-                _ => 100,
-            }
-        };
+        let pace = |player, id: RecipeId, _: &ff_content::Recipe| paces.get(&(player, id)).copied().unwrap_or(100);
         for done in self.players.step(&self.content, &carried, &*self.map, &solids, &pace) {
             match done {
                 Done::Landed { player, speed } => self.lands(player, speed),
-                Done::Mined { player, item, amount } => {
-                    self.count(|b| &mut b.gathered, &[(item, amount)]);
-                    self.tell(player, Event::GotItems { item, amount });
-                    if self.practise_gathering(player, item) {
-                        self.armful(player, item);
-                    }
-                    let tree = self.chopping_at(player);
-                    self.shows(player, apprentice::Chore::Gather { item, amount, tree });
-                    self.chopped(player, item);
-                    self.gear_gathered(player, item);
-                    self.happens(player, ff_content::When::Gather, None, amount);
-                }
+                Done::Mined { player, item, amount } => self.mined(player, item, amount),
                 Done::Crafted { player, recipe, used, made } => {
                     self.shows_making(player, recipe);
                     self.learn_by_hand(player, recipe);
@@ -425,9 +416,11 @@ impl World {
         self.step += 1;
         if self.step.is_multiple_of(STEPS_PER_SECOND) {
             self.tick_needs();
+            self.mend_slowly();
         }
         self.watch_deals();
         self.find_places();
+        self.tick_ground();
         self.open_caches();
         self.work_veins();
         self.drift();

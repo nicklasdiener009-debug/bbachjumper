@@ -8,6 +8,7 @@ use crate::apprentices::APPRENTICES;
 use crate::catalogue::{Catalogue, FfCatalogue};
 use crate::feel::{Feel, Now};
 use crate::grip::{eyes, FfEyes, FfFingers, FfHands, Hands};
+pub use crate::land::FfOre;
 use crate::land::{FfLand, FfTile, Land, Tile};
 use crate::layout::c_structs;
 use crate::swords::Swords;
@@ -136,6 +137,15 @@ c_structs! {
         pub feet: FfPoint,
         pub heading: u32,
         pub fleeing: u32,
+    }
+
+    #[derive(Clone, Copy, Default)]
+    pub struct FfTool {
+        pub player: u32,
+        pub head: u8,
+        pub metal: u8,
+        pub haft: u8,
+        pub binding: u8,
     }
 
     pub struct FfSpider {
@@ -344,6 +354,10 @@ c_structs! {
         pub steers: u32,
         /// See `Client::waits_in_hand`.
         pub waits_in_hand: u32,
+        /// What the tools that the others hold are put together from, and the own one.
+        pub tools: *const FfTool,
+        pub tool_count: usize,
+        pub own_tool: FfTool,
     }
 
     pub struct FfDoor {
@@ -532,6 +546,7 @@ pub struct FfClient {
     look: Look,
     hands: Hands,
     waits_in_hand: u32,
+    tools: Vec<FfTool>,
     eyes: Option<Box<FfEyes>>,
     /// Made when somebody asks for them.
     catalogue: Option<Catalogue>,
@@ -851,6 +866,11 @@ fn item_or_none(item: Option<ItemId>) -> i32 {
     item.map_or(-1, |i| i.0.into())
 }
 
+fn tool(player: u32, make: Option<[u8; 4]>) -> FfTool {
+    let [head, metal, haft, binding] = make.unwrap_or_default();
+    FfTool { player, head, metal, haft, binding }
+}
+
 /// `FF_CLIMBING` of the header.
 const CLIMBING: u32 = 8;
 
@@ -1009,7 +1029,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         102 => PlayerCommand::TakeSpider { spider: PlayerId(w.entity) },
         41 => PlayerCommand::Replace { entity, kind: TransportId(id.ok()?) },
         45 => PlayerCommand::Refit { entity, kind: MachineId(id.ok()?) },
-        // `id` is the guild: 1 smiths, 2 weavers, 3 millwrights, 4 carters, 5 alchemists.
+        // `id` is the guild, by its number.
         46 => PlayerCommand::ChooseGuild { guild: *Guild::ALL.get(usize::from(id.ok()?).checked_sub(1)?)? },
         14 => PlayerCommand::Buy { market: entity, item: item(w.id)?, amount: w.amount },
         15 => PlayerCommand::StopCrafting {},
@@ -1165,6 +1185,9 @@ impl FfClient {
             spider_count: 0,
             steers: 0,
             waits_in_hand: 0,
+            tools: null(),
+            tool_count: 0,
+            own_tool: FfTool::default(),
             doors: null(),
             door_count: 0,
             end: 0,
@@ -1203,6 +1226,7 @@ impl FfClient {
             look: Look::default(),
             hands: Hands::default(),
             waits_in_hand: 0,
+            tools: vec![],
             eyes: None,
             catalogue: None,
             land: None,
@@ -1312,6 +1336,12 @@ impl FfClient {
         let empty = FfStack { item: -1, amount: 0 };
         self.slots = self.client.slots().iter().map(|s| s.as_ref().map_or(empty, stack)).collect();
         self.waits_in_hand = self.client.waits_in_hand();
+        let view = &self.client.view;
+        let held = self.client.others().iter().filter_map(|o| {
+            let make = view.kit.make_of(&view.content, o.player, o.does.in_hand?)?;
+            Some(tool(o.player.0, Some(make)))
+        });
+        self.tools = held.collect();
 
         let vehicle = |v: &crate::Vehicle| FfVehicle {
             entity: v.entity.0,
@@ -1462,6 +1492,8 @@ impl FfClient {
         (f.spiders, f.spider_count) = (self.spiders.as_ptr(), self.spiders.len());
         f.steers = self.client.steers().into();
         f.waits_in_hand = self.waits_in_hand;
+        (f.tools, f.tool_count) = (self.tools.as_ptr(), self.tools.len());
+        f.own_tool = tool(0, self.client.own_make_shown());
         f.riding = now.riding.map_or(0, |e| e.0);
         let keys = &self.client.view.walker.input;
         let goes = now.riding.is_none() && (now.speed.x != 0 || now.speed.z != 0);
@@ -1526,7 +1558,21 @@ impl FfClient {
                 // It is in `doors`, for everybody who sees it.
                 Event::DoorMoved { .. } => return,
                 // The screens show who has joined what.
-                Event::GuildChosen { .. } => return,
+                Event::GuildChosen { .. } | Event::SideChosen { .. } | Event::WorkMade { .. } => return,
+                Event::HandLent { by, entity, percent, seconds } => {
+                    (new.what, new.player, new.entity) = (137, by.0, entity.0);
+                    (new.amount, new.number) = (percent.into(), seconds.into());
+                }
+                // The map draws it, and the news tell it.
+                Event::Listened { .. } => return,
+                // The news tells it, and `Client::progress` how far each has grown.
+                Event::SkillGrew { .. } => return,
+                // `Client::progress` has it.
+                Event::AimSet { .. } => return,
+                Event::VeinFound { player, ore, lode, .. } => {
+                    (new.what, new.player, new.item) = (140, player.0, ore.0.into());
+                    new.amount = lode.into();
+                }
                 // They are in `fights`.
                 // Engines learn about fights together with the fighters.
                 Event::Struck { .. }

@@ -404,7 +404,11 @@ void AFFPlayerController::Act(const FFFWish& Wish, double Seconds)
 			FfWish Weapon = {};
 			Weapon.size = sizeof(Weapon);
 			Weapon.what = bArmed ? FF_SHEATHE : FF_DRAW;
-			Game->Send(Weapon);
+			const uint32 Sent = Game->Send(Weapon);
+			if (bActing)
+			{
+				UE_LOG(LogFFLink, Display, TEXT("act: weapon %s, number %u (0: refused here)"), bArmed ? TEXT("away") : TEXT("out"), Sent);
+			}
 		}
 		Game->Send(Move);
 	}
@@ -774,6 +778,10 @@ FFFWish AFFPlayerController::FromAct(double Seconds)
 	}
 	if (ActTime >= 5.0 * NextPicture + 1.0)
 	{
+		// What a film alone can't tell: where the player is, whether a weapon is out and who else has one out.
+		const bool bOut = Frame->fights && Frame->fights->armed;
+		UE_LOG(LogFFLink, Display, TEXT("act: %.0f s, feet %.1f %.1f %.1f, weapon out %d, swords %d"), ActTime, Frame->me.feet.x,
+			Frame->me.feet.y, Frame->me.feet.z, int32(bOut), Frame->fights ? int32(Frame->fights->sword_count) : 0);
 		TakePicture();
 	}
 	if (ActTime >= Script.Seconds)

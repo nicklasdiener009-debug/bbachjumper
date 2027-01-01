@@ -6,17 +6,21 @@
 //! to a save without the list of names beside them.
 
 mod caches;
+mod craft;
 mod load;
 mod loot;
 mod noise;
 mod season;
 mod springs;
+mod tools;
 mod types;
 mod works;
 
+pub use craft::*;
 pub use loot::{Crate, Loot, Rare, Wagon, DRAWING, SURVEY_MAP};
 pub use season::{Season, Yield};
 pub use springs::{Spring, Sprung};
+pub use tools::*;
 pub use types::*;
 pub use works::*;
 

@@ -70,7 +70,13 @@ impl World {
         match command {
             Command::Server { command } => self.server(command),
             Command::Player { player, command } => {
-                self.watch_homing(|world| world.player(*player, command)).map(|()| None)
+                let rod = self.listens(*player).map(|_| self.rod(*player));
+                self.watch_homing(|world| world.player(*player, command))?;
+                // nobody begins with a quick rod and hears the answer with a fine one
+                if rod.is_some_and(|rod| rod != self.rod(*player)) {
+                    self.stop_listening(*player);
+                }
+                Ok(None)
             }
         }
     }
@@ -176,6 +182,9 @@ impl World {
             e.round.connected(player);
         }
         self.left.remove(&player);
+        if self.round().is_none() {
+            self.begin_ground(team);
+        }
         self.raider_is_back(player);
         self.stand_free(player);
         self.tag_pieces(player);
@@ -345,6 +354,7 @@ impl World {
             | CancelSignUp {}
             | PlayerCommand::WakeAt { .. }
             | SetCrest { .. }
+            | PlayerCommand::Aim { .. }
             | SetLook { .. }
             | PlayerCommand::DealEnd { .. } => false,
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => false,
@@ -362,6 +372,10 @@ impl World {
         match *command {
             PlayerCommand::SetCrest { crest } => self.set_crest(who.team, crest),
             PlayerCommand::ChooseGuild { guild } => self.choose_guild(who, guild),
+            PlayerCommand::Guild { ref act } => self.guild_act(who, act),
+            PlayerCommand::Ground { ref act } => self.ground_act(who, act),
+            PlayerCommand::Aim { at } => self.set_aim(who, at),
+            PlayerCommand::Refine { machine, lines } => self.refine(who, machine, lines),
             PlayerCommand::Draw {} => {
                 self.hours.raids.stop_pulling(id); // both hands are on the weapon
                 self.draw(who)?;
@@ -465,7 +479,7 @@ impl World {
             PlayerCommand::Put { entity, item, amount } => self.put(who, entity, Stack { item, amount }),
             PlayerCommand::CraftByHand { recipe, times } => {
                 self.may_make(who, recipe)?;
-                let skilled = self.skills_of(id).any(|s| s.by_hand.binary_search(&recipe).is_ok());
+                let skilled = self.handy(id, recipe);
                 if !skilled {
                     self.at_its_bench(&who, recipe)?;
                 }
@@ -669,7 +683,7 @@ impl World {
                 }
                 let deposit = match machine.kind {
                     MachineKind::Extractor => {
-                        Some(self.deposit_under(machine, &space).ok_or(Refusal::NotPossibleHere {})?)
+                        Some(self.deposit_under(who.team, machine, &space).ok_or(Refusal::NotPossibleHere {})?)
                     }
                     _ => None,
                 };
@@ -771,7 +785,7 @@ impl World {
     }
 
     /// What an extractor in this place digs out: the nearest deposit of its kind below it.
-    fn deposit_under(&self, machine: &Machine, space: &Box3) -> Option<Deposit> {
+    fn deposit_under(&self, team: TeamId, machine: &Machine, space: &Box3) -> Option<Deposit> {
         let (low, high) = (space.low, space.high);
         // Without the high sides, so that two neighbours never share a deposit between them.
         let under = |p: Pos| {
@@ -784,8 +798,11 @@ impl World {
             twice(low.x, high.x, p.x).pow(2) + twice(low.z, high.z, p.z).pow(2)
         };
         let digs = |d: &OrePlace| machine.extracts.contains(&d.resource) && self.map.digs(&self.content, machine, d);
-        let fitting = self.map.deposits().filter(|(_, d)| under(d.pos) && digs(d));
-        let (_, ore) = fitting.min_by_key(|(id, d)| (middle(d.pos), *id))?;
+        let fitting = self.map.deposits().map(|(_, d)| d).filter(|d| under(d.pos) && digs(d));
+        // What lies deep wants as strong a machine as the second level of a mine.
+        let strong = i64::from(machine.extract_per_min) >= self.number("mine_level_2_rate", 0) as i64;
+        let lodes = self.known_lodes(team).filter(|d| strong && under(d.pos) && machine.extracts.contains(&d.resource));
+        let ore = fitting.chain(lodes).min_by_key(|d| middle(d.pos))?;
         Some(Deposit { item: self.content.resource(ore.resource)?.item, purity_pct: ore.purity_pct })
     }
 
@@ -1371,6 +1388,7 @@ impl World {
         self.set_bag(who, bag);
         self.change(site, change);
         self.shows(who.id, Chore::Put { entity, item: stack.item, amount: stack.amount });
+        self.feed_round(who, entity, stack);
         Ok(())
     }
 
@@ -1396,6 +1414,7 @@ impl World {
             Some(Done::Finished) => Event::Finished {},
         };
         self.events.push((Audience::Team { team: who.team }, event));
+        self.settle_aims();
         Ok(())
     }
 

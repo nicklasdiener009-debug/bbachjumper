@@ -16,9 +16,12 @@ pub use mine::{Mine, LEVELS, SHAFT_REACH_MM};
 pub use pack::{Pack, PackDeposit, Place, Site};
 
 use ff_api::{Box3, BuildKind, DepositId, Ground, SiteId, Solids, TeamId};
-use ff_base::{Bad, Pos, StateHash};
+use ff_base::{wire_struct, Bad, Pos, StateHash};
 use ff_content::{Content, Machine, ResourceId};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+/// Who has stepped out of the cage stands so far from the middle of the shaft, on the half they took it from.
+const CAGE_STEP_MM: i32 = 2000;
 
 /// The foundations of the great clock: half the width east and north, the height over the
 /// ground at their middle, and how far they reach down, so that no hollow shows under them.
@@ -26,12 +29,13 @@ const CLOCK_HALF_MM: (i32, i32) = (11_000, 9_000);
 const CLOCK_PLINTH_MM: i32 = 2_000;
 const CLOCK_ROOT_MM: i32 = 4_000;
 
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct OrePlace {
-    pub pos: Pos,
-    pub resource: ResourceId,
-    pub purity_pct: u16,
-    pub site: SiteId,
+wire_struct! {
+    pub struct OrePlace {
+        pub pos: Pos,
+        pub resource: ResourceId,
+        pub purity_pct: u16,
+        pub site: SiteId,
+    }
 }
 
 /// Rivers are looked at on points this far apart.
@@ -186,6 +190,28 @@ impl Map {
     /// Whether this machine can dig the vein: what lies deep wants more.
     pub fn digs(&self, content: &Content, machine: &Machine, vein: &OrePlace) -> bool {
         mine::digs(content, machine, self.storey(vein.pos))
+    }
+
+    /// Where the cage takes somebody who stands here: `None` away from every shaft, `Some(None)` at the bottom when
+    /// asked to go further down. Down from the land and the east half of the shaft, up from its west half.
+    pub fn cage_ride(&self, pos: Pos) -> Option<Option<Pos>> {
+        let near = |m: &&Mine| m.shaft_at(pos.y).distance(pos) <= SHAFT_REACH_MM;
+        let mine = *self.mines.iter().find(near)?;
+        let level = self.storey(pos);
+        // Not in the air high over the shaft, or somewhere far below it that is no level.
+        if level == 0 && pos.y.abs_diff(self.height(pos.x, pos.z)) > 4000 {
+            return None;
+        }
+        let middle = mine.shaft_at(pos.y);
+        let down = level == 0 || pos.x >= middle.x;
+        if down && level == LEVELS {
+            return Some(None);
+        }
+        let next = if down { level + 1 } else { level - 1 };
+        // The step out says which half they stand on there: the same key goes on the same way.
+        let x = middle.x + if down { CAGE_STEP_MM } else { -CAGE_STEP_MM };
+        let y = if next == 0 { self.height(x, middle.z) } else { mine.floor_of(next) };
+        Some(Some(Pos::new(x, y, middle.z)))
     }
 
     /// Everything that is drawn as standing from the start: the buildings of the land and the mines under it.

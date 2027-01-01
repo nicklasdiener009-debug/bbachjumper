@@ -10,7 +10,7 @@ use crate::{stacks, World};
 use ff_api::{Audience, Box3, EntityId, Event, PlayerId, Solids as _};
 use ff_base::{wire_struct, Pos, Wire as _, STEPS_PER_SECOND};
 use ff_building::Shape;
-use ff_content::ItemId;
+use ff_content::{ItemId, Trick};
 use ff_terrain::{Cleared, Felled, Map};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -145,36 +145,49 @@ impl World {
         }
     }
 
-    /// Somebody has gathered a piece. If it came from a tree, that has one less, and falls with the last.
-    pub(crate) fn chopped(&mut self, player: PlayerId, item: ItemId) {
-        let Some(&foot) = self.woods.at.get(&player) else { return };
+    /// Somebody has gathered so many pieces. If they came from a tree, that has so many less, and falls with the last.
+    /// `trick` is what the head of their tool does. Gives how many more of them came with the fall.
+    pub(crate) fn chopped(&mut self, player: PlayerId, item: ItemId, amount: u32, trick: &Trick) -> u32 {
+        let Some(&foot) = self.woods.at.get(&player) else { return 0 };
         let at = Pos::new(foot.0, foot.1, foot.2);
         let near = self.players.get(player).is_some_and(|p| p.pos.within(at, HAND_REACH_MM + 1000));
         let Some((_, pieces)) = self.to_fell(at).filter(|(gives, _)| near && *gives == item) else {
             // Somebody else had the last piece in the same step, or something carried them off.
             self.players.stop_mining(player);
-            return;
+            return 0;
         };
         let back = self.back_at();
-        let taken = self.woods.hurt.get(&foot).map_or(0, |h| h.taken).saturating_add(1);
+        let new = u16::try_from(amount).unwrap_or(u16::MAX);
+        let taken = self.woods.hurt.get(&foot).map_or(0, |h| h.taken).saturating_add(new);
         let from = self.players.get(player).map_or(at, |p| p.pos);
         let turn = (towards(from, at) >> 8) as u8;
-        self.woods.set(foot, Some(Hurt { taken, down: taken >= pieces, turn, back }));
-        if taken < pieces {
-            return;
+        let falls = match trick {
+            Trick::Notch { pct } => (u32::from(pieces) * pct).div_ceil(100) as u16,
+            _ => pieces,
+        };
+        self.woods.set(foot, Some(Hurt { taken, down: taken >= falls, turn, back }));
+        if taken < falls {
+            return 0;
         }
         self.stop_chopping(foot);
         self.events.push((Audience::Place { pos: at }, Event::Felled { by: player, pos: at, turn }));
-        let more = u64::from(pieces) * self.number("felled_bonus_pct", 50) / 100;
+        let bonus = self.number("felled_bonus_pct", 50);
+        let more = match trick {
+            // the rest of it, and nothing more
+            Trick::Notch { .. } => u64::from(pieces.saturating_sub(taken)),
+            Trick::Crown { pct } => u64::from(pieces) * (bonus + u64::from(*pct)) / 100,
+            _ => u64::from(pieces) * bonus / 100,
+        };
         let content = Arc::clone(&self.content);
         // As much of it as there is room for.
-        let Some(bag) = self.players.bag_mut(player) else { return };
+        let Some(bag) = self.players.bag_mut(player) else { return 0 };
         let fits =
             (1..=more as u32).rev().find(|n| bag.add(&content, &stacks(&[(item, *n)]).collect::<Vec<_>>()).is_ok());
         if let Some(amount) = fits {
             self.count(|b| &mut b.gathered, &[(item, amount)]);
             self.tell(player, Event::GotItems { item, amount });
         }
+        fits.unwrap_or(0)
     }
 
     /// Nobody goes on at what is down.

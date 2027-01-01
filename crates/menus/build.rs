@@ -8,6 +8,10 @@ fn main() {
     list("art/models", "png", "models.rs");
     // The same things three times as fine, for where one is shown alone.
     list("art/large", "webp", "large.rs");
+    // What each of those is put together from.
+    list("art/parts", "webp", "parts.rs");
+    // The parts of tools, one over the other, and their lines.
+    list("art/tools", "webp", "tools.rs");
 }
 
 fn list(folder: &str, kind: &str, to: &str) {

@@ -364,6 +364,70 @@
   ]
  },
  {
+  "id": "plan_hazel_rod",
+  "name": "Plan: Hazel Rod",
+  "stage": "settlement",
+  "makes": "hazel_rod",
+  "per_min": 60.0,
+  "slowest_supply_busy_pct": 89,
+  "machines": [
+   {
+    "recipe": "hazel_rod",
+    "count": 8
+   },
+   {
+    "recipe": "stick",
+    "count": 3
+   },
+   {
+    "recipe": "rope",
+    "count": 3
+   }
+  ],
+  "needs": [
+   {
+    "item": "oak_log",
+    "per_min": 40.0
+   },
+   {
+    "item": "linen_thread",
+    "per_min": 180.0
+   }
+  ]
+ },
+ {
+  "id": "plan_copper_rod",
+  "name": "Plan: Copper Rod",
+  "stage": "settlement",
+  "makes": "copper_rod",
+  "per_min": 21.43,
+  "slowest_supply_busy_pct": 86,
+  "machines": [
+   {
+    "recipe": "copper_rod",
+    "count": 5
+   },
+   {
+    "recipe": "copper_bar",
+    "count": 5
+   },
+   {
+    "recipe": "linen_thread",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "copper_ore",
+    "per_min": 192.86
+   },
+   {
+    "item": "flax_fibre",
+    "per_min": 28.57
+   }
+  ]
+ },
+ {
   "id": "plan_felling_hatchet",
   "name": "Plan: Felling Hatchet",
   "stage": "settlement",
@@ -456,6 +520,70 @@
    {
     "item": "plank",
     "per_min": 18.75
+   }
+  ]
+ },
+ {
+  "id": "plan_digging_spade",
+  "name": "Plan: Digging Spade",
+  "stage": "settlement",
+  "makes": "digging_spade",
+  "per_min": 48.0,
+  "slowest_supply_busy_pct": 90,
+  "machines": [
+   {
+    "recipe": "digging_spade",
+    "count": 8
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 5
+   },
+   {
+    "recipe": "peg",
+    "count": 2
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 216.0
+   },
+   {
+    "item": "plank",
+    "per_min": 36.0
+   }
+  ]
+ },
+ {
+  "id": "plan_tuned_rod",
+  "name": "Plan: Tuned Rod",
+  "stage": "settlement",
+  "makes": "tuned_rod",
+  "per_min": 30.0,
+  "slowest_supply_busy_pct": 75,
+  "machines": [
+   {
+    "recipe": "tuned_rod",
+    "count": 5
+   },
+   {
+    "recipe": "iron_bar",
+    "count": 1
+   },
+   {
+    "recipe": "peg",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "iron_ore",
+    "per_min": 45.0
+   },
+   {
+    "item": "plank",
+    "per_min": 15.0
    }
   ]
  },
@@ -5820,6 +5948,42 @@
    {
     "item": "tannin",
     "per_min": 112.5
+   }
+  ]
+ },
+ {
+  "id": "plan_silver_rod",
+  "name": "Plan: Silver Rod",
+  "stage": "windows",
+  "makes": "silver_rod",
+  "per_min": 15.0,
+  "slowest_supply_busy_pct": 94,
+  "machines": [
+   {
+    "recipe": "silver_rod",
+    "count": 5
+   },
+   {
+    "recipe": "silver_bar",
+    "count": 8
+   },
+   {
+    "recipe": "steel_spring",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "lead_ore",
+    "per_min": 450.0
+   },
+   {
+    "item": "charcoal",
+    "per_min": 75.0
+   },
+   {
+    "item": "steel_bar",
+    "per_min": 15.0
    }
   ]
  },
@@ -11972,6 +12136,62 @@
    {
     "item": "silver_bar",
     "per_min": 10.67
+   }
+  ]
+ },
+ {
+  "id": "plan_star_rod",
+  "name": "Plan: Star Rod",
+  "stage": "heavens",
+  "makes": "star_rod",
+  "per_min": 9.0,
+  "slowest_supply_busy_pct": 75,
+  "machines": [
+   {
+    "recipe": "star_rod",
+    "count": 6
+   },
+   {
+    "recipe": "sky_steel",
+    "count": 2
+   },
+   {
+    "recipe": "lodestone_needle",
+    "count": 1
+   },
+   {
+    "recipe": "silver_wire",
+    "count": 1
+   },
+   {
+    "recipe": "garnet_stone",
+    "count": 1
+   }
+  ],
+  "needs": [
+   {
+    "item": "sky_iron",
+    "per_min": 39.38
+   },
+   {
+    "item": "coke",
+    "per_min": 15.75
+   },
+   {
+    "item": "crucible_steel",
+    "per_min": 7.88
+   },
+   {
+    "item": "vitriol",
+    "per_min": 157.5
+   },
+   {
+    "item": "silver_bar",
+    "per_min": 13.0
+   },
+   {
+    "item": "rough_garnet",
+    "per_min": 18.0
    }
   ]
  },

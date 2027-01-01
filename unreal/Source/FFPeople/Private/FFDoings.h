@@ -33,7 +33,7 @@ namespace FFPerson
 		Now.What = DoesOf(uint32_t(Is.doing));
 		if (uint32_t(Is.doing) >= uint32_t(Shows::Waves) && uint32_t(Is.doing) < uint32_t(Shows::End)) { Now.Gesture = Shows(uint32_t(Is.doing)); }
 		Now.For = std::max(0.0, Time - double(Is.doing_since) * 0.05);
-		Now.bCarries = Now.What == Does::Carrying;
+		Now.bCarries = Now.What == Does::Carrying || Now.What == Does::Listening;
 		if constexpr (requires { Is.look_up; }) { Now.LookUp = LooksUp(Is.look_up); } // the own eyes are the camera
 		Now.InHand = int32_t(Is.in_hand);
 		Now.At = uint32_t(Is.at);
@@ -101,6 +101,16 @@ namespace FFPerson
 		for (size_t I = 0; I < Frame.fights->sword_count; ++I)
 		{
 			if (Frame.fights->swords[I].player == Player) { return &Frame.fights->swords[I]; }
+		}
+		return nullptr;
+	}
+
+	/// What the tool in somebody's hand is put together from, or null.
+	inline const FfTool* ToolOf(const FfFrame& Frame, uint32_t Player)
+	{
+		for (size_t I = 0; I < Frame.tool_count; ++I)
+		{
+			if (Frame.tools[I].player == Player) { return &Frame.tools[I]; }
 		}
 		return nullptr;
 	}

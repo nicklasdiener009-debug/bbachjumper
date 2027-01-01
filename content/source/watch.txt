@@ -10,6 +10,7 @@ stick | cut | A log is split along its grain, again and again, until only straig
 loose_stone | hammer | A hammer drops on a block and it bursts into fist-sized stones.
 stone_axe | fit | A split stone is set into a forked stick and bound tight.
 stone_pick | fit | A long pointed stone is laid across a stick and bound tight.
+hazel_rod | fit | A forked hazel branch is peeled, and its grip bound with cord.
 iron_axe | hammer | Bars are beaten into a broad blade, and a wooden handle is driven through its eye.
 iron_pick | hammer | Bars are drawn out to two points, and a wooden handle is driven through the middle.
 iron_bar | melt | Red ore is tipped into the fire, glowing iron runs into the mould and two dull red bars slide out.
@@ -67,8 +68,11 @@ riveted_coif | hammer | Small iron pieces are riveted onto a hood.
 riveted_shirt | hammer | Iron pieces are riveted row by row onto a shirt.
 riveted_hose | hammer | Sleeves and leggings are laid out and riveted.
 felling_hatchet | hammer | A head is forged and wedged onto its haft.
+copper_rod | hammer | Copper is drawn out round, bent into a fork and wound with thread.
 miners_pick | hammer | Two points are drawn out and fitted to a haft.
 field_sickle | hammer | A curved blade is drawn thin and set in its grip.
+digging_spade | hammer | A plate is beaten into a blade with a socket, and a haft driven in.
+tuned_rod | hammer | A tip is drawn fine and set where a split branch comes together.
 plate_helm | hammer | A plate is beaten into a helm and lined with leather.
 plate_breast | hammer | Two plates are beaten round and strapped together.
 plate_legs | hammer | Narrow plates are bent and hinged for arms and legs.
@@ -226,6 +230,7 @@ red_cloth | dip | Pale cloth sinks in red dye and is drawn out over a roller, dr
 blue_cloth | dip | Pale cloth sinks in the dye, comes out green and turns blue in the air.
 tapestry | weave | Strips of red and blue cloth are woven through each other, and a picture grows row by row.
 silver_bar | melt | Lead ore melts in a bowl, the lead runs off and a bright drop of silver is left for the mould.
+silver_rod | fit | A fork of bright silver is sprung on two coils that set it humming.
 red_glass | melt | Glass melts, a copper bar sinks in, the pot turns red and sheets are poured.
 blue_glass | melt | Glass melts with silver and alum, the pot turns blue and sheets are poured.
 lead_came | roll | A lead bar is drawn between two grooved rollers and comes out as long thin strips.
@@ -422,6 +427,7 @@ mirror_glass | distil | Glass is polished with paste, tin and quicksilver spread
 polished_lens | stir | Lenses turn slowly in red paste, are rinsed, and come out clear.
 star_tube | fit | A lens is set in each end of a brass tube, leather is wrapped around it and it slides long and short.
 star_compass | fit | A needle is set over a small star chart under glass, and it swings until it finds north.
+star_rod | fit | Needles float in a ring of sky steel, and silver wire runs down both arms of the fork.
 observatory_frame | fit | A star tube is mounted on a marble column between two mirrors, and it follows a point across the sky.
 sun_lamp | fit | Two lanterns are set between mirrors and lenses, oil is let in, and a warm light fills the hall.
 sun_sphere | fit | A lamp is closed inside a golden ball, wires are drawn like rays, and it glows.

@@ -1,0 +1,4 @@
+[
+  {"id": "spade", "name": "Digging Spades", "place": "tool", "goods": ["digging_spade"], "sockets": [{"id": "origin"}, {"id": "process"}, {"id": "second_process", "takes": "process", "skill": "second_process"}, {"id": "shape"}, {"id": "heart"}, {"id": "inlay"}, {"id": "flaw"}]},
+  {"id": "rod", "name": "Tuned Rods", "place": "tool", "goods": ["tuned_rod"], "sockets": [{"id": "origin"}, {"id": "process"}, {"id": "second_process", "takes": "process", "skill": "second_process"}, {"id": "shape"}, {"id": "heart"}, {"id": "inlay"}, {"id": "flaw"}]}
+]

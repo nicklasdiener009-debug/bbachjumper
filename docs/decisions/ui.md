@@ -98,3 +98,20 @@ menu one press takes a building in hand, without a second button. The engine kee
 kind `item`; an older version leaves such a number empty. Which tool waits in the hand is told to the server (`Holds`), which checks the bag; for gathering the
 best tool that is carried is still used by itself. The wheel goes through the numbers while nothing to build is in
 hand, where it raises; also with a weapon out, or it could not leave the weapon that it chose.
+
+**2026-12-28, built in front of you: one look for every screen.** What is missing is a thin line of warm light, what is there is real. So a machine that is placed
+is an outline first and puts itself together from its own loose parts; a thing made by hand does the same at the right of the crafting screen while the key is
+held; and a machine's screen shows its product coming together as far as its run is. The bag, chests, crafting and machines are large pictures right on the running
+game, without boxes, with the chosen one large beside them; what used to be sentences is under the pointer. Frames, wood and stone grounds, benches and rulers were
+tried and turned down as copied, cheap or too much. The pieces come from the models themselves: a script splits each good into at most 24 loose parts and stores
+which point of its picture belongs to which part, about 10 KB a good, so no model has to be drawn in a menu. Health, food and water are three slim bars in their
+own colours; hints of keys go once they are known and return only after a long halt.
+
+**2026-12-28, the other pages.** Every page follows the same rule and says less. The land fills the screen on the map, and what can be dug is a grid of pictures. The
+great delivery shows each good as far as the team has brought it, the rest as a line of light. A guild is one large machine and one line of gain. Food is a grid of
+pictures with the chosen meal told about under it. Prices are pictures with numbers everywhere, also over the quick slots for a building in hand. Sentences that
+explained a page are gone; what a picture means is under the pointer.
+
+2026-12-28 (first look in Unreal): What a player can't have yet is drawn as its lines on every page, also in the building row and among the weapons; a darkened picture is lost on grass. Right after something is placed, the outline of the next one waits until the player looks elsewhere, walks, turns it or takes something else, so that the machine is seen building itself. A door that is used while it still builds itself moves at once. Pages say nothing about what is well: the health page shows numbers only for hurt parts, and how one fights with a weapon is told on pointing at its picture. A lesson shows either its task or the next step, never both. The game without a server also reports what was placed, so films show the same as play.
+
+2026-12-28 (second look in Unreal): The outline of the next thing stays away until the player looks elsewhere, walks, presses a building key or takes something else; what the hands propose no longer counts, because they propose nothing for a tenth of a second after every placing. The press that brings the outline back places nothing. A thing without cut pieces (walls, floors, staffs) gets its lines from its own small picture, `traced` in `crates/menus/src/pieces.rs`. The season names only what it changes.

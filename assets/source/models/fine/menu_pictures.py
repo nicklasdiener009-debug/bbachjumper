@@ -63,6 +63,38 @@ def goods():
     return found
 
 
+PLAIN = {"dark_oak": "oak_dark", "pale_oak": "oak", "black_wood": "oak_dark", "clay_tile": "tile_clay", "green_shingle": "shingle_laid",
+         "stone": "stone_cut", "brick": "brick_laid", "iron": "iron_forged", "white_cloth": "linen", "plaster": "lime", "liquid": "glass_blue"}
+
+
+def plain_one(kind, name):
+    """What the game draws for something without a finished model, see unreal/Make/factory_parts/standin.py."""
+    sys.path.append(str(ROOT / "unreal" / "Make" / "factory_parts"))
+    import standin
+    rows = {one["id"]: one for one in standin.read(ROOT / "content" / "data", FOLDERS[kind])}
+    one = rows[name]
+    movers = {"rail": standin.wagon, "boat": standin.barge, "skiff": standin.skiff}
+    if kind == "machine":
+        made = standin.machine(one, 0)
+    elif one["kind"] in ("lever", "sensor", "gate"):
+        made = standin.signaller(one["kind"], 0)
+    elif one["kind"] in movers:
+        made = movers[one["kind"]](0)
+    else:
+        return False
+    for material, m in made.out.items():
+        flat, plain = m["index"], material.removeprefix("plain_")
+        points = [(e, n, u) for n, u, e in m["at"]]
+        faces = [tuple(flat[i:i + 3]) for i in range(0, len(flat), 3)]
+        mesh = kit.raw(points, faces)
+        sides = [Vector(m["normal"][f[0]]) for f in faces]
+        for face, (n, u, e) in zip(list(mesh.polygons), sides):
+            if face.normal.dot(Vector((e, n, u))) < 0:
+                face.flip()
+        kit.finish(mesh, PLAIN.get(plain, plain), edge=0, sharp=30)
+    return True
+
+
 SHOWN = {"weathering_yard": "sun_linen"}        # the state that tells most, where it isn't the usual one
 
 
@@ -223,7 +255,75 @@ def plain(material, name):
         put["Base Color"].default_value = (.1, .02, .01, 1)
 
 
-def picture(target, turn, front, bright, way=None):
+# What a thing mirrors, seen from the camera: the way to each lamp, how wide it is, how soft its edge, its colour and its strength.
+LAMPS = (((-.75, .62, .35), .30, .22, (1, .95, .88), 3.2),      # a large window at the upper left
+         ((.95, .25, .10), .10, .10, (.80, .89, 1), 2.6),       # a tall cool strip at the right, for the edge
+         ((.10, 1, -.15), .26, .30, (.96, .97, 1), 1.5),        # the light ceiling
+         ((-.25, -.95, .35), .16, .30, (1, .82, .62), .55))     # what comes back from a warm table
+
+
+def studio(scene, look):
+    """A dark room with a few soft lamps: bare metal shows what stands around it, and under an even sky it looks like plaster."""
+    world = bpy.data.worlds.new("sky")
+    world.use_nodes = True
+    scene.world = world
+    tree = world.node_tree
+    where = tree.nodes.new("ShaderNodeTexCoord").outputs["Generated"]
+    total = tree.nodes.new("ShaderNodeRGB")
+    total.outputs[0].default_value = (.17, .165, .16, 1)
+    total = total.outputs[0]
+    for way, wide, soft, colour, power in LAMPS:
+        dot = tree.nodes.new("ShaderNodeVectorMath")
+        dot.operation = "DOT_PRODUCT"
+        dot.inputs[1].default_value = look @ Vector(way).normalized()
+        tree.links.new(where, dot.inputs[0])
+        edge = tree.nodes.new("ShaderNodeMapRange")
+        edge.interpolation_type = "SMOOTHSTEP"
+        edge.inputs[1].default_value, edge.inputs[2].default_value = 1 - wide - soft, 1 - wide
+        edge.inputs[3].default_value, edge.inputs[4].default_value = 0, 1
+        tree.links.new(dot.outputs["Value"], edge.inputs[0])
+        add = tree.nodes.new("ShaderNodeMix")
+        add.data_type, add.blend_type, add.clamp_result = "RGBA", "ADD", False
+        tree.links.new(edge.outputs[0], add.inputs[0])
+        tree.links.new(total, add.inputs[6])
+        add.inputs[7].default_value = (*(c * power for c in colour), 1)
+        total = add.outputs[2]
+    tree.links.new(total, tree.nodes["Background"].inputs[0])
+    tree.nodes["Background"].inputs[1].default_value = 1.0
+
+
+# Goods whose plain colour is that of a bare metal.
+METAL_TINTS = {"d5d8dc", "c9ccd2", "c8ccd2", "8fa0c0", "7f93b8"}
+
+
+def polished():
+    """The scans are of large old sheets. A small good is smoother, and bare metal is metal whatever its colour."""
+    for material in bpy.data.materials:
+        if not material.users or not material.use_nodes:
+            continue
+        name = material.name.split(".")[0]
+        shade = next((n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if not shade:
+            continue
+        rough = shade.inputs["Roughness"]
+        if name.startswith("tint_") and name[5:11] in METAL_TINTS:
+            shade.inputs["Metallic"].default_value, rough.default_value = 1, .22
+        elif name in ("steel", "brass", "bronze", "copper", "iron_forged", "iron_cast"):
+            tree = material.node_tree
+            shade.inputs["Metallic"].default_value = 1
+            for link in list(shade.inputs["Metallic"].links):
+                tree.links.remove(link)
+            if rough.is_linked:
+                less = tree.nodes.new("ShaderNodeMath")
+                less.operation, less.use_clamp = "MULTIPLY_ADD", True
+                least = {"iron_forged": .20, "iron_cast": .26}.get(name, .08)
+                less.inputs[1].default_value, less.inputs[2].default_value = .55, least
+                tree.links.new(rough.links[0].from_socket, less.inputs[0])
+                tree.links.new(less.outputs[0], rough)
+
+
+def picture(target, turn, front, bright, way=None, frame=None):
+    """frame: the corners (low, high) of what it shows, seen from the eye; else all that stands there."""
     scene = bpy.context.scene
     solid = [t for t in scene.objects if t.type in ("MESH", "CURVE")]
     if not solid:
@@ -239,7 +339,9 @@ def picture(target, turn, front, bright, way=None):
     look = (-way).to_track_quat("-Z", "Y")
     back = look.inverted()
     low, high = Vector((1e9,) * 3), Vector((-1e9,) * 3)
-    for thing in solid:
+    if frame:
+        low, high = map(Vector, frame)
+    for thing in solid if not frame else ():
         ready = thing.evaluated_get(deps)
         mesh = ready.to_mesh()
         here = thing.matrix_world
@@ -268,21 +370,7 @@ def picture(target, turn, front, bright, way=None):
     # From the upper left as the menus are lit, and a thin cool light from behind for the edge.
     sun(4.4, (1, .93, .84), (-.55, .75, .7), .12)
     sun(2.2, (.72, .84, 1), (.8, .5, -.45), .2)
-    world = bpy.data.worlds.new("sky")
-    world.use_nodes = True
-    scene.world = world
-    tree = world.node_tree
-    run, step, half = (tree.nodes.new(f"ShaderNode{n}") for n in ("ValToRGB", "SeparateXYZ", "Math"))
-    half.operation, half.inputs[1].default_value, half.inputs[2].default_value = "MULTIPLY_ADD", .5, .5
-    tree.links.new(tree.nodes.new("ShaderNodeTexCoord").outputs["Generated"], step.inputs[0])
-    tree.links.new(step.outputs[2], half.inputs[0])
-    tree.links.new(half.outputs[0], run.inputs[0])
-    points = run.color_ramp.elements
-    points[0].position, points[0].color = .3, (.16, .14, .12, 1)
-    points[1].position, points[1].color = .9, (.62, .70, .82, 1)
-    points.new(.52).color = (.95, .9, .82, 1)
-    tree.links.new(run.outputs[0], tree.nodes["Background"].inputs[0])
-    tree.nodes["Background"].inputs[1].default_value = 1.0
+    studio(scene, look)
     scene.render.engine, scene.cycles.device = "CYCLES", "CPU"
     scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.max_bounces = RAYS, True, 4
     scene.cycles.use_adaptive_sampling, scene.cycles.adaptive_threshold = True, .04
@@ -346,12 +434,15 @@ def main():
             if kind in ("item", "arms"):
                 build, turn, front = builders[one if kind == "arms" else name]
                 build()
-            elif not fetch(FILES.get(one, name)):
+            elif name == "bedroll":
+                importlib.import_module("bedroll.body").make()
+            elif not fetch(FILES.get(one, name)) and not plain_one(kind, name):
                 raise ValueError("no game file")
             dressed()
             if name in first_ones:
                 broken()
                 warm()
+            polished()
             used = {m.name.split(".")[0] for m in bpy.data.materials if m.users}
             more = 1.0 if any(m.startswith("oak") for m in used) else .8 if used & set(ROCKS) else .25
             picture(out / f"{one}.png", turn, front, *((more, FIRST_WAY) if name in first_ones else (.35,) if kind in ("item", "arms") else (.8,)))

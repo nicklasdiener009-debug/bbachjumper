@@ -1,6 +1,6 @@
 //! The running game, as it is handed out to be drawn.
 
-use ff_api::{Axis, BuildKind, EntityId, Ground, PlayerCommand, PortRef, QuarterTurn};
+use ff_api::{Axis, BuildKind, EntityId, Event, Ground, PlayerCommand, PortRef, QuarterTurn};
 use ff_base::Pos;
 use ff_client_core::{content, Client, Note};
 use ff_content::{Flow, PortKind};
@@ -58,16 +58,17 @@ impl Game {
 
     fn frame(&mut self) -> Vec<EntityId> {
         self.client.update(FRAME);
-        let (mut built, mut gone) = (vec![], vec![]);
+        let (mut built, mut placed, mut gone) = (vec![], vec![], vec![]);
         for note in self.client.notes() {
             match note {
+                Note::Event(Event::Placed { entity, .. }) => placed.push(entity),
                 Note::Built { entity, .. } => built.push(entity),
                 Note::Gone { entity, .. } => gone.push(entity),
                 Note::Refused { .. } => panic!("{note:?}"),
                 _ => {}
             }
         }
-        let t = self.drawing.show(&self.client, &built, &gone);
+        let t = self.drawing.show(&self.client, &built, &placed, &gone);
         take(&mut self.rows, t);
         built
     }
@@ -227,7 +228,7 @@ fn a_door_shuts_and_opens() {
     let kind = BuildKind::Structure { id };
     let door = g.send(PlayerCommand::Place { kind, pos, turn: QuarterTurn::new(0) }).expect("it is built");
     let data = |g: &Game| g.rows.iter().find(|(k, _)| k.1 == 10).unwrap().1[0].data;
-    assert_eq!(data(&g)[2..], [4.0, -1.0], "new ones stand open");
+    assert!(data(&g)[2] == 4.0 && data(&g)[3] < -1.5, "new ones stand open and build themselves");
     for (shut, state) in [(true, 5.0), (false, 4.0)] {
         g.send(PlayerCommand::SetDoor { entity: door, shut });
         (0..6).for_each(|_| _ = g.frame());
@@ -236,7 +237,7 @@ fn a_door_shuts_and_opens() {
     }
     let mut later = Drawing::new(MARKS).unwrap();
     let mut rows = BTreeMap::new();
-    take(&mut rows, later.show(&g.client, &[], &[]));
+    take(&mut rows, later.show(&g.client, &[], &[], &[]));
     assert!(rows.values().flatten().any(|r| r.data[2..] == [4.0, -1.0]), "who comes later sees it rest");
     g.send(PlayerCommand::Remove { entity: door });
     assert!(g.rows.keys().all(|k| k.1 != 10));
@@ -303,7 +304,7 @@ fn it_can_begin_later() {
     g.belt(from, to);
     let mut later = Drawing::new(MARKS).unwrap();
     let mut rows = BTreeMap::new();
-    take(&mut rows, later.show(&g.client, &[], &[]));
+    take(&mut rows, later.show(&g.client, &[], &[], &[]));
     let places = |rows: &BTreeMap<_, Vec<ff_drawing::Row>>| -> Vec<_> {
         rows.iter()
             .map(|(k, r): (&(u32, u32, i32, i32), _)| (*k, r.iter().map(|r| (r.at, r.length)).collect::<Vec<_>>()))
@@ -311,7 +312,7 @@ fn it_can_begin_later() {
     };
     assert!(!rows.is_empty());
     assert_eq!(places(&rows), places(&g.rows));
-    assert!(later.show(&g.client, &[a, b], &[]).batches.is_empty(), "told twice");
+    assert!(later.show(&g.client, &[a, b], &[], &[]).batches.is_empty(), "told twice");
 }
 
 #[test]
@@ -512,4 +513,20 @@ fn a_clamp_shows_how_far_its_batch_is() {
         }
     }
     assert_eq!(seen, [0, 1, 2, 0], "closed, burning, opened, closed again");
+}
+
+/// What is placed says since when it builds itself, until it stands.
+#[test]
+fn a_placed_machine_builds_itself() {
+    let mut g = Game::new();
+    g.frame();
+    g.machine("hearth", 6000);
+    let rising = |g: &Game| {
+        g.rows.iter().filter(|(k, r)| k.0 == Kind::Machine as u32 && r.iter().any(|r| r.data[3] < -1.5)).count()
+    };
+    assert_eq!(rising(&g), 1);
+    (0..100).for_each(|_| _ = g.frame());
+    assert_eq!(rising(&g), 1);
+    (0..400).for_each(|_| _ = g.frame());
+    assert_eq!(rising(&g), 0);
 }
