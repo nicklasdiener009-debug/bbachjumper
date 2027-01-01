@@ -54,6 +54,8 @@ const FIRST_LOOKS: u32 = 4;
 /// Commands a second, and how many may come at once.
 const COMMANDS_PER_SECOND: u64 = 40;
 const MOST_AT_ONCE: u64 = 40;
+/// See `Guest::takes_down_many`.
+const MANY: usize = 6;
 /// Kilometres of road are looked at for a route, so there may be one a second, and never
 /// two at once.
 const ROUTE_COUNTS_AS: u64 = MOST_AT_ONCE;
@@ -794,6 +796,12 @@ impl Guest {
 
     /// The next command that may be carried out in this step. `walked`: the number of the
     /// last movement that is inside the body already.
+    /// The next command takes down so much that the player may want the world of before it back.
+    pub fn takes_down_many(&self) -> bool {
+        let next = self.waiting.front().map(|(_, n)| &n.command);
+        matches!(next, Some(PlayerCommand::RemoveMany { entities }) if entities.iter().count() >= MANY)
+    }
+
     pub fn next_command(&mut self, step: u64, walked: u32) -> Option<(u32, PlayerCommand)> {
         let counts = match &self.waiting.front()?.1.command {
             PlayerCommand::SetRoute { .. } => ROUTE_COUNTS_AS,

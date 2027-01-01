@@ -699,6 +699,12 @@ fn a_player_goes_back_to_one_save() {
     let state = r.state().clone();
     drop(r.start().unwrap());
     assert_eq!(open(&disk, &how()).unwrap().state(), &state);
+    // That was not far enough.
+    let step = crate::file::check(&life.disk.read(before, crate::MAX_FILE).unwrap()).unwrap().step;
+    let r = open(&disk, &Recovery { up_to: Some(step), ..back.clone() }).unwrap();
+    assert_eq!((r.report().is_older, r.state().step), (true, step));
+    drop(r.start().unwrap());
+    assert_eq!(open(&disk, &how()).unwrap().state().step, step);
 
     let disk = life.disk.copy();
     disk.change(chosen, |f| *f.last_mut().unwrap() ^= 1);

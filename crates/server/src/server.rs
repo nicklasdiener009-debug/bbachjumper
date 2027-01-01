@@ -86,6 +86,9 @@ pub struct Options {
     pub open_teams: bool,
     /// Only the first player founds a team; everybody else needs its join code.
     pub one_team: bool,
+    /// With `new`: the home of one team for good, invite only, without raids. The save keeps it, so
+    /// a world that is there already stays what it is.
+    pub private: bool,
     /// Only who has the token with this hash founds the first team. Until then all others wait.
     pub owner: Option<[u8; 32]>,
     /// Where the owner's wishes come from, when they run this in their own program.
@@ -121,6 +124,7 @@ impl Default for Options {
             recover_only_there: false,
             open_teams: false,
             one_team: false,
+            private: false,
             owner: None,
             desk: None,
             shut: false,
@@ -222,7 +226,7 @@ pub struct Server {
 
 impl Server {
     /// Opens the world in `folder`: recovers it from save and log, or makes a new one.
-    pub fn open(folder: &Path, content: Arc<Content>, map: Arc<Map>, options: Options) -> Result<Self, String> {
+    pub fn open(folder: &Path, content: Arc<Content>, map: Arc<Map>, mut options: Options) -> Result<Self, String> {
         if options.found_at.len() > ff_protocol::MOST_PLACES
             || !options.found_at.iter().all(|p| ff_protocol::is_place(p))
         {
@@ -238,7 +242,10 @@ impl Server {
         };
         let (game, store, world) = match (ff_save::recover(folder, &how, make), options.new) {
             (Err(ff_save::Error::NoSave), Some(seed)) => {
-                let game = Game::new(content.clone(), map.clone(), seed)?;
+                let mut game = Game::new(content.clone(), map.clone(), seed)?;
+                if options.private {
+                    game.make_private();
+                }
                 let (world, sections) = (files::new_world_id(seed), game.sections());
                 let head = Head::new(game.step(), world, content.hash, &sections);
                 files::make_private(folder)?;
@@ -264,6 +271,12 @@ impl Server {
                 (game, store, world)
             }
         };
+        if game.is_private() {
+            if options.lobby.is_some() {
+                return Err("this is a private home: it takes no part in raids between worlds".into());
+            }
+            (options.one_team, options.open_teams) = (true, false);
+        }
         let home = Place::new(world, game, store);
         let identity = files::identity(folder)?;
         let listener = Listener::open(options.listen, &identity, options.limits.clone())
@@ -522,7 +535,15 @@ impl Server {
                 return Ok(());
             };
             let step = place.game.step();
+            // A lot is taken down at once: the world is saved first, which it can be only between two ticks.
+            let big = guest.at.is_none() && guest.takes_down_many() && place.needs_point();
+            if big && !step.is_multiple_of(STEPS_PER_TICK) {
+                return Ok(());
+            }
             let Some((number, command)) = guest.next_command(step, walked) else { return Ok(()) };
+            if big && matches!(command, PlayerCommand::RemoveMany { .. }) {
+                place.save_point(self.opening.content)?;
+            }
             let (player, name) = (guest.player, guest.name.clone());
             // Before it is carried out: an emptied parcel is gone afterwards.
             let world = &place.game.world;

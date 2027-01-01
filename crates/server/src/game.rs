@@ -18,6 +18,9 @@ const PEOPLE: u32 = 100;
 /// Only new rounds carry this section. Legacy replays must keep their original hashes.
 const DESTINATION: u32 = 31;
 
+/// Only a private home carries this section, so every other world keeps its hashes.
+const PRIVATE: u32 = 82;
+
 /// Of the layout of this section. How to raise it: `tests/saves/README.md`.
 const PEOPLE_VERSION: u16 = 1;
 /// So many answers of each player are kept. A client never has more commands under way.
@@ -135,6 +138,8 @@ pub(crate) fn destination(sections: &[Section]) -> Result<Option<StateHash>, Str
 pub struct Game {
     pub world: World,
     pub(crate) destination: Option<StateHash>,
+    /// The home of one team for good: no other team is founded here, and nobody raids it or from it.
+    private: bool,
     /// By name: a name is used once in a world.
     people: BTreeMap<String, Person>,
     /// Of every team that has been founded.
@@ -145,6 +150,7 @@ impl Game {
     pub fn new(content: Arc<Content>, map: Arc<Map>, seed: u64) -> Result<Self, String> {
         Ok(Self {
             destination: None,
+            private: false,
             world: World::new(content, map, seed)?,
             people: BTreeMap::new(),
             codes: BTreeMap::new(),
@@ -160,13 +166,27 @@ impl Game {
             let at = sections.iter().position(|s| s.id == DESTINATION).ok_or("missing destination")?;
             sections.remove(at);
         }
+        let private = sections.iter().position(|s| s.id == PRIVATE).map(|at| sections.remove(at));
+        if private.as_ref().is_some_and(|s| s.version != 1 || s.instance != 0 || !s.bytes.is_empty()) {
+            return Err("unknown kind of private home".into());
+        }
         let at = sections.iter().position(|s| s.id == PEOPLE).ok_or("the list of people is missing")?;
         let list = sections.remove(at);
         if list.version != PEOPLE_VERSION {
             return Err(format!("the list of people has the unknown version {}", list.version));
         }
         let (people, codes) = Wire::from_bytes(&list.bytes).map_err(|e| format!("people: {e}"))?;
-        Ok(Self { destination, world: World::from_sections(content, map, &sections)?, people, codes })
+        let world = World::from_sections(content, map, &sections)?;
+        Ok(Self { destination, private: private.is_some(), world, people, codes })
+    }
+
+    /// Only before anything is played here.
+    pub fn make_private(&mut self) {
+        self.private = true;
+    }
+
+    pub fn is_private(&self) -> bool {
+        self.private
     }
 
     /// Does this name belong to somebody with another token?
@@ -283,6 +303,7 @@ impl Game {
                 }
                 done
             }
+            Entry::Visit { .. } if self.private => Err(Refusal::NotPossibleHere {}),
             Entry::Visit { raid, name, trip, goods, token, run } => {
                 let visit =
                     ServerCommand::VisitRaid { raid: *raid, name: name.clone(), trip: *trip, goods: goods.clone() };
@@ -338,6 +359,10 @@ impl Game {
     }
 
     fn act(&mut self, player: PlayerId, command: &PlayerCommand) -> Result<(), Refusal> {
+        // Whoever wants to be raided and to raid plays in a shared world.
+        if self.private && matches!(command, PlayerCommand::SignUp { .. } | PlayerCommand::Cross { .. }) {
+            return Err(Refusal::NotPossibleHere {});
+        }
         self.world.apply(&Command::Player { player, command: command.clone() }).map(|_| ())
     }
 }
@@ -379,6 +404,9 @@ impl State for Game {
         self.codes.put(&mut bytes);
         if let Some(hash) = self.destination {
             all.push(Section { id: DESTINATION, instance: 0, version: 1, bytes: hash.0.to_vec() });
+        }
+        if self.private {
+            all.push(Section { id: PRIVATE, instance: 0, version: 1, bytes: vec![] });
         }
         all.push(Section { id: PEOPLE, instance: 0, version: PEOPLE_VERSION, bytes });
         all
