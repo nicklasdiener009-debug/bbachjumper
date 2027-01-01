@@ -843,14 +843,14 @@ fn ground(client: &Client) -> map::Underground {
         }
     });
     let rod = client.dowses().then(|| {
-        let (best, own) = (client.best_rod(), client.own_rod());
-        let level = best.map_or(0, |(level, ..)| level);
+        let own = client.own_rod();
+        let best = client.rod_for(own.seeks);
         let mut hears: Vec<ItemId> = content.resources.iter().map(|r| r.item).collect();
-        hears.retain(|i| content.rod_for(*i) <= level);
+        hears.retain(|i| client.rod_for(Some(*i)).is_some_and(|r| r.reach(*i, content.rod_for(*i)).is_some()));
         let (tick, part) = client.moment();
         let left = |until: u64| (until as f64 - tick as f64 - f64::from(part)) / ff_base::TICKS_PER_SECOND as f64;
         map::Rod {
-            item: best.and_then(|(.., item)| id(item)).unwrap_or_default(),
+            item: best.and_then(|r| id(r.item)).unwrap_or_default(),
             seeks: own.seeks.and_then(id).unwrap_or_default(),
             hears: hears.into_iter().filter_map(id).collect(),
             listens: own.until.map(|until| left(until).max(0.0)),
@@ -1379,6 +1379,33 @@ fn contract(client: &Client) -> ff_screens::Contract {
     }
 }
 
+/// The own tools that are put together from parts.
+fn tools(client: &Client) -> Vec<ff_screens::OwnTool> {
+    let (pieces, kit) = client.own_gear();
+    let is = |p: &&ff_api::Piece| p.works.tag > 0 && client.content().made(p.item, p.parts).is_some();
+    let content = client.content();
+    // Mending always takes the most worn one of these goods.
+    let worst =
+        |p: &ff_api::Piece| pieces.iter().filter(|o| o.item == p.item).min_by_key(|o| o.left).map(|o| o.works.tag);
+    let mend = |p: &ff_api::Piece| {
+        let cost = client.mend_cost(p.item).filter(|_| worst(p) == Some(p.works.tag)).unwrap_or_default();
+        let one =
+            |(item, amount): (ItemId, u32)| Some(ff_screens::Stack { item: content.item(item)?.id.clone(), amount });
+        cost.into_iter().filter_map(one).collect()
+    };
+    let own = pieces.iter().filter(is).map(|p| ff_screens::OwnTool {
+        full: client.new_wear(p.item, p.parts).into(),
+        mend: mend(p),
+        tag: p.works.tag.into(),
+        item: content.item(p.item).map(|i| i.id.clone()).unwrap_or_default(),
+        parts: p.parts,
+        left: p.left.into(),
+        on: kit.chosen.iter().any(|(_, tag)| *tag == p.works.tag),
+        fitted: p.works.parts.iter().filter(|n| **n > 0).count() as u32,
+    });
+    own.collect()
+}
+
 /// Brings up to date what this question needs. `asked` are the machines a lesson is about: their
 /// state tells what to do next.
 fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<String>) {
@@ -1484,6 +1511,7 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
         ff_screens::OwnWeapon { weapon, parts, class, tier, left, full, mark, held }
     };
     game.weapons = client.own_weapons().into_iter().map(whole).collect();
+    game.tools = tools(client);
     let good = |g: Option<(ItemId, u32)>| {
         let (item, amount) = g?;
         stack(&Stack { item, amount })

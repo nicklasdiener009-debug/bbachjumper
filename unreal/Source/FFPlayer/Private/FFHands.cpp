@@ -57,6 +57,9 @@ namespace
 	const TCHAR* const KeptBar = TEXT("FactoryFighter.Bar");
 	/// So long the outline of what was placed stays: by then everything has built itself, see RISES in crates/drawing.
 	constexpr double RisesFor = 7.0;
+	/** Whoever looks at what was just placed sees it build itself: the next outline comes once they look or walk
+	 *  further than this (cosine of 3 degrees, centimetres). */
+	constexpr double WatchesWithin = 0.9986, WatchesNear = 60.0;
 	constexpr int32 RisingMost = 8;
 	/// A refused click: how long the sketch shakes, how often it swings and how far in cm.
 	constexpr double ShakeFor = 0.2;
@@ -620,11 +623,24 @@ void AFFHands::Follow(UFFLinkSubsystem& Game, const FVector& Eyes, const FVector
 		Pin(Game, bAway ? 0 : Fingers.SlotsHeld);
 	}
 	ShakeSide = FVector::CrossProduct(FVector::UpVector, Way).GetSafeNormal();
+	EyesNow = Eyes;
+	WayNow = Way;
 
 	FfFingers Down = {};
 	Down.size = sizeof(Down);
 	Down.held = Fingers.Held;
 	Down.pressed = Fingers.Pressed;
+	if (bWatches)
+	{
+		// What the hands propose says nothing here: right after a placing they propose nothing for a moment.
+		bWatches = !Fingers.Pressed && !Fingers.Raise && Now.Held == WatchedHeld && (Way | WatchedWay) > WatchesWithin
+			&& FVector::Dist(Eyes, WatchedFrom) < WatchesNear;
+		if (!bWatches)
+		{
+			// Nobody places what they can't see: this click only brings the outline back.
+			Down.pressed &= ~uint32(FF_KEY_PLACE);
+		}
+	}
 	Down.raise = Fingers.Raise;
 	Down.seconds = Seconds;
 	Down.away = bAway;
@@ -976,12 +992,6 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			}
 			return;
 		}
-		if (Standing.IsEmpty())
-		{
-			Now.Hint = FString::Printf(TEXT("%s %s %s %s walk  ·  %s jump  ·  %s run  ·  %s bag  ·  %s build"),
-				*Key(TEXT("move_forward")), *Key(TEXT("move_left")), *Key(TEXT("move_back")), *Key(TEXT("move_right")),
-				*Key(TEXT("jump")), *Key(TEXT("sprint")), *Key(TEXT("bag")), *Key(TEXT("build_menu")));
-		}
 		return;
 	}
 	if (Hands.list == FF_REMOVER)
@@ -1241,10 +1251,43 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 		break;
 	}
 
+	// Grass gives way to it. Not to lines: the box around one would lay down half a meadow.
+	if (UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>())
+	{
+		const auto Fill = [Link](const FfPos& At, const FfPos& Extent, uint32 Turn)
+		{
+			// The place is the middle of its floor.
+			const FVector Side = Half(Extent);
+			Link->Site += FBox(FVector(-Side.X, -Side.Y, 0.0), FVector(Side.X, Side.Y, 2.0 * Side.Z)).TransformBy(FTransform(Quarters(Turn), FFPlace::Vector(At)));
+		};
+		if (Look.ghost == FF_GHOST_BLOCK)
+		{
+			for (const FfPos& Piece : MakeArrayView(Look.points, Look.point_count))
+			{
+				Fill(Piece, Look.extent, Look.turn);
+			}
+		}
+		else if (Look.ghost == FF_GHOST_SECTION)
+		{
+			for (const FfPiece& Piece : MakeArrayView(Look.pieces, Look.piece_count))
+			{
+				if (!Piece.point_count)
+				{
+					Fill(Piece.pos, Piece.extent, Piece.turn);
+				}
+			}
+		}
+	}
+
 	// Kept, because the click that places it comes in a later frame. Lines stand at once.
 	const bool bWouldPlace = Look.ready && Look.why == FF_OK && (Look.ghost == FF_GHOST_BLOCK || Look.ghost == FF_GHOST_SECTION);
 	LastGhost = bWouldPlace ? Sketch : FSketch();
 	LastPlace = Place;
+
+	if (bWatches)
+	{
+		Sketch = FSketch();
+	}
 
 	DrawPlanned(Hands);
 
@@ -1477,6 +1520,10 @@ void AFFHands::StartRising()
 	FFFOutline& New = Rising.AddDefaulted_GetRef();
 	PutModels(New, LastGhost.Models, MarkRising, &LastPlace);
 	New.Until = Clock + RisesFor;
+	bWatches = true;
+	WatchedHeld = Now.Held;
+	WatchedFrom = EyesNow;
+	WatchedWay = WayNow;
 	// One outline for one placing.
 	LastGhost = FSketch();
 }

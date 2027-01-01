@@ -560,7 +560,10 @@ impl Offline {
             self.factory.change(content, plan.built.site, &change)?;
         }
         self.next_entity += 1;
+        let site = plan.built.site;
         view.show(entity, plan.built);
+        // As from a server, so that it builds itself and is heard.
+        view.notes.push(Note::Event(Event::Placed { entity, site, by: PlayerId(1) }));
         Ok(())
     }
 

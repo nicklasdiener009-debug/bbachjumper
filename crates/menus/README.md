@@ -28,5 +28,6 @@ Questions and wishes go through `Door`, in the words of [crates/screens](../scre
 - `Kit::beside` is the usual screen: the things at the left, the chosen one large at the right. `Kit::over` and `Kit::window` are for pages with more to read. Everything else that is shared stands in `measured.rs`.
 - What is made comes together from its own pieces (`pieces.rs`): `art/parts/<item>.webp` holds which piece each point of the large picture belongs to, and the lines, cut from the model by `assets/source/models/fine/menu_parts.py`.
 - No sentence in the code: it goes in `text/`.
+- Tools are laid together from the pictures of their parts (`tool_look.rs`): `art/tools/`, made by `assets/source/models/fine/tool_pictures.py`; `layers.json` says where each lies in the square of its shape.
 - `text/` and `art/icons.png` are copies of those in `client/ui`, until the Godot client goes.
 - Font: Barlow Condensed, SIL Open Font License, cut down to the letters we use by `art/make_fonts.py`.

@@ -219,7 +219,7 @@ class World(unittest.TestCase):
             self.assertGreater(land_numbers.SWAY[name], 30, "an animal that no longer moves lies on the ground")
         for text in (breeze.bend(.3), breeze.LEAF, *map(breeze.fly, breeze.FLYERS)):
             self.assertEqual(text.count("{"), text.count("}"))
-            self.assertNotRegex(text, r"STIFF|PACE|PATH|FLAP|AWAKE")
+            self.assertNotRegex(text, r"STIFF|PACE|PATH|FLAP|AWAKE|EDGE")
 
     def test_every_ore_has_its_look(self):
         looks = set(re.findall(r'^\t\t\{"(\w+)", \{\{', (UNREAL / "Source/FFWorld/Public/FFOre.h").read_text("utf-8"), re.M))

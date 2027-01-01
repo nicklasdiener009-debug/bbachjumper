@@ -1,0 +1,44 @@
+step 29
+state hash 44a231df6fb563861e6d997f5363a0b8
+sections core 1, names 1, players 1, progress 1, building 1, site 1, animals 3, carts 3, raids 3, fights 1, finds 1, pieces 1, wild 2, calls 1, skills 1, kits 1, ground 1, people 1
+
+# True with every content
+epoch 1
+team 0: stage settlement
+team 0: has first_camp
+team 1: stage settlement
+team 1: has first_camp
+player 1: Ada of team 0, at -128000 4990 0
+player 1: here true, put away false
+player 1: 11 commands done, 11 answers
+player 2: Ben of team 0, at -128000 4990 0
+player 2: here true, put away false
+player 2: 8 commands done, 8 answers
+player 3: Cleo of team 1, at 128000 -4990 0
+player 3: here true, put away false
+player 3: 0 commands done, 0 answers
+goods: plank 5
+raid hour ahead: None
+team 0: bound false, raided false
+team 1: bound false, raided false
+fights: clock since step 0
+
+# True with the content of that day
+team 0: 0 coins
+team 0: its stage still needs foundation_course 165, braced_frame 330
+team 0: can still buy today nothing
+team 1: 0 coins
+team 1: its stage still needs foundation_course 90, braced_frame 180
+team 1: can still buy today nothing
+player 1: carries plank 5
+player 2: carries nothing
+player 3: carries nothing
+in work by hand: nothing
+birch_log: made by hand 2, used by hand 2
+copper_bar: made by hand 6, used by hand 6
+digging_spade: made by hand 1, used by hand 1
+iron_bar: made by hand 11, used by hand 11
+linen_cloth: made by hand 1, used by hand 1
+pine_log: made by hand 1, used by hand 1
+plank: made by hand 6, used by hand 1
+rope: made by hand 1, used by hand 1

@@ -797,8 +797,10 @@ void AFFBlocks::PutUp()
 		Lamp->SetRelativeLocation(FVector(At.X, At.Y, At.Z));
 		Lamp->SetLightColor(FLinearColor(1.f, .62f, .30f));
 		Lamp->SetIntensityUnits(ELightUnits::Lumens);
-		Lamp->SetIntensity(1800.f);
-		Lamp->SetAttenuationRadius(1600.f);
+		// Down a mine no daylight helps, and the eyes are set for the day above: its lamps burn brighter and reach further.
+		const bool bDeep = Spot.In == "mine";
+		Lamp->SetIntensity(bDeep ? 9000.f : 1800.f);
+		Lamp->SetAttenuationRadius(bDeep ? 2400.f : 1600.f);
 		// There are dozens of them, and shadows of lamps are among the dearest things.
 		Lamp->SetCastShadows(false);
 		// A lamp this far off lights nothing that anybody can make out.

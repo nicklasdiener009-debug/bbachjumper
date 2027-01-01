@@ -56,7 +56,12 @@ fn anything(w: &World, me: PlayerId, home: Pos, rng: &mut Rng) -> PlayerCommand 
     let act = match rng.below(32) {
         0 | 1 => {
             let item = pick(rng, &kinds).unwrap();
-            let base = if rng.below(4) == 0 { rng.below(1 << 23) as u32 } else { rng.below(2) as u32 };
+            let tool = c.made(item, 0).is_some();
+            let base = match rng.below(4) {
+                0 => rng.below(1 << 23) as u32,
+                _ if tool => rng.below(1 << 13) as u32,
+                _ => rng.below(2) as u32,
+            };
             let work = std::array::from_fn(|_| rng.below(256) as u8);
             GearAct::Craft { act: CraftAct::Make { item, base, parts: parts(w, item, rng), work } }
         }
@@ -64,6 +69,10 @@ fn anything(w: &World, me: PlayerId, home: Pos, rng: &mut Rng) -> PlayerCommand 
             let numbers: Vec<u16> = c.gear.components.iter().map(|c| c.number).chain([0, u16::MAX]).collect();
             let part = pick(rng, &numbers).unwrap();
             GearAct::Craft { act: CraftAct::Swap { piece, socket: rng.below(12) as u8, part } }
+        }
+        3 if rng.below(3) == 0 => {
+            let (base, work) = (rng.below(1 << 13) as u32, std::array::from_fn(|_| rng.below(256) as u8));
+            GearAct::Craft { act: CraftAct::Refit { piece, base, work } }
         }
         3 => GearAct::Craft { act: CraftAct::Wear { piece, on: rng.below(3) > 0 } },
         4 => GearAct::Keep { act: KeepAct::Plate { piece, plate: rng.below(9) as u8 } },

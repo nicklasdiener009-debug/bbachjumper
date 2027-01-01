@@ -93,8 +93,6 @@ enum Condition {
 #[derive(Default)]
 pub struct Health {
     parts: Value,
-    /// Of the whole body, when the game knows it.
-    life: Value,
     /// The treatment that is going on.
     treating: Value,
     chosen: String,
@@ -104,7 +102,6 @@ impl Health {
     pub fn refresh(&mut self, door: &dyn Door) {
         let mut body = door.ask(&json!({"ask": "body"}));
         self.parts = body["parts"].take();
-        self.life = body["life"].take();
         self.treating = body["treating"].take();
         if self.part(&self.chosen).is_none() {
             self.chosen = self.worst();
@@ -130,7 +127,7 @@ impl Health {
         let w = kit.window(ui, &kit.say("health.title"), vec2(1140.0, 676.0));
         let mut next = if w.closed { Next::Close } else { Next::Stay };
         let mut room = w.room;
-        let top = cut_top(&mut room, 72.0);
+        let top = cut_top(&mut room, 56.0);
         self.summary(ui.painter(), kit, top);
         let wide = room.width();
         let side = cut_right(&mut room, 500.0_f32.min(wide * 0.43));
@@ -150,31 +147,25 @@ impl Health {
             .filter(|p| list(&p["wounds"]).iter().any(|w| sign(text_of(w)) == "ui.bleed"))
             .map(|p| kit.say(&format!("health.part.{}", text_of(&p["id"]))))
             .collect();
-        let life = self.life.as_f64().unwrap_or(100.0);
-        let hurt = life < 100.0 || parts.iter().any(|p| condition(p) != Condition::Well);
         let (icon, key) = if !self.treating.is_null() {
-            ("ui.clock", "health.treating")
+            ("ui.clock", "health.treating.more")
         } else if !bleeding.is_empty() {
-            ("ui.bleed", "health.you_bleed")
-        } else if hurt {
-            ("ui.pain", "health.you_hurt")
+            ("ui.bleed", "health.you_bleed.more")
         } else {
-            ("ui.tick", "health.all_well")
+            // Who is well sees that on the figure.
+            return;
         };
-        let lamp = on.left_center() + vec2(42.0, 0.0);
-        kit.draw_icon(p, icon, Rect::from_center_size(lamp, Vec2::splat(42.0)), Color32::WHITE);
-        let more = kit.words.with(
-            &format!("{key}.more"),
+        let lamp = on.left_center() + vec2(20.0, 0.0);
+        kit.draw_icon(p, icon, Rect::from_center_size(lamp, Vec2::splat(36.0)), Color32::WHITE);
+        let words = kit.words.with(
+            key,
             &[
                 ("parts", &bleeding.join(&kit.say("health.and"))),
-                ("life", &kit.words.number(life, 0)),
                 ("item", &kit.words.name("item", text_of(&self.treating["item"]))),
                 ("n", &kit.words.number(num(&self.treating["left_s"]).ceil(), 0)),
             ],
         );
-        kit.write(p, on.min + vec2(82.0, 10.0), Align2::LEFT_TOP, &kit.say(key), 25.0, TEXT, Weight::Bold);
-        let below = on.min + vec2(82.0, 41.0);
-        kit.write_in(p, below, on.width() - 640.0, &more, BODY, SOFT, Weight::Regular);
+        kit.write(p, on.left_center() + vec2(50.0, 0.0), Align2::LEFT_CENTER, &words, 22.0, TEXT, Weight::Bold);
     }
 
     fn body(&mut self, ui: &mut Ui, kit: &Kit, room: Rect) {
@@ -240,15 +231,6 @@ fn colour(part: &Value) -> Color32 {
         Condition::Bad => BAD,
         Condition::Gone => rgb(0x7A6C60),
     }
-}
-
-fn condition_words(kit: &Kit, part: &Value) -> String {
-    kit.say(match condition(part) {
-        Condition::Well => "health.condition.well",
-        Condition::Hurt => "health.condition.hurt",
-        Condition::Bad => "health.condition.bad",
-        Condition::Gone => "health.condition.gone",
-    })
 }
 
 /// The picture of a wound; its words are in `text/health.json`.
@@ -349,39 +331,42 @@ fn card(ui: &Ui, kit: &Kit, part: &Value, id: &str, on: Rect, hot: bool) -> bool
         let at = pos2(room.right() - 10.0 - i as f32 * 23.0, room.top() + 11.0);
         kit.draw_icon(p, sign(text_of(w)), Rect::from_center_size(at, Vec2::splat(21.0)), Color32::WHITE);
     }
-    let bar = Rect::from_min_size(room.min + vec2(0.0, 25.0), vec2(room.width(), 10.0));
-    kit.bar(p, bar, share(part), if colour(part) == BAD { BAD } else { crate::look::SOFT });
-    let y = room.bottom() + 1.0;
-    let words = condition_words(kit, part);
-    kit.write(p, pos2(room.left(), y), Align2::LEFT_BOTTOM, &words, SMALL, SOFT, Weight::Regular);
-    kit.write(p, pos2(room.right(), y), Align2::RIGHT_BOTTOM, &count(kit, part), SMALL, TEXT, Weight::Medium);
+    if condition(part) != Condition::Well {
+        let bar = Rect::from_min_size(room.min + vec2(0.0, 25.0), vec2(room.width(), 10.0));
+        kit.bar(p, bar, share(part), if colour(part) == BAD { BAD } else { crate::look::SOFT });
+        let low = pos2(room.right(), room.bottom() + 1.0);
+        kit.write(p, low, Align2::RIGHT_BOTTOM, &count(kit, part), SMALL, TEXT, Weight::Medium);
+    }
     r.clicked()
 }
 
 /// The chosen part: how it is and what helps. Gives the treatment that is to be used.
 fn detail(ui: &mut Ui, kit: &Kit, part: &Value, place: Rect, free: bool) -> Option<String> {
+    let (armour, well) = (text_of(&part["armour"]), condition(part) == Condition::Well);
+    if well && armour.is_empty() {
+        return None;
+    }
     let mut room = kit.hollow(ui.painter(), place);
     let head = cut_top(&mut room, 76.0);
     let p = ui.painter().clone();
     let id = text_of(&part["id"]);
     let name = kit.say(&format!("health.part.{id}"));
     kit.write(&p, head.min, Align2::LEFT_TOP, &name, 27.0, HEAD, Weight::Title);
-    let points = kit.words.with("health.points", &[("count", &count(kit, part))]);
-    kit.write(&p, head.right_top() + vec2(0.0, 9.0), Align2::RIGHT_TOP, &points, BODY, TEXT, Weight::Bold);
-    let bar = Rect::from_min_size(head.min + vec2(0.0, 37.0), vec2(head.width(), 14.0));
+    if !armour.is_empty() {
+        let on = Rect::from_min_size(head.right_top() - vec2(50.0, 8.0), Vec2::splat(44.0));
+        kit.draw_icon(&p, &format!("item.{armour}"), on, Color32::WHITE);
+        kit.tip(ui.interact(on, ui.scope_id().with("armour"), Sense::hover()), &kit.words.name("item", armour));
+    }
+    if well {
+        return None;
+    }
+    let bar = Rect::from_min_size(head.min + vec2(0.0, 40.0), vec2(head.width(), 14.0));
     kit.bar(&p, bar, share(part), if colour(part) == BAD { BAD } else { crate::look::SOFT });
-    let worn = match text_of(&part["armour"]) {
-        "" => kit.say("health.no_armour"),
-        armour => kit.words.with("health.armour", &[("name", &kit.words.name("item", armour))]),
-    };
-    kit.write(&p, head.left_bottom() + vec2(0.0, 1.0), Align2::LEFT_BOTTOM, &worn, BODY, SOFT, Weight::Regular);
 
     let mut used = None;
     // Each part starts at its own top.
     scrolled(ui, room, &format!("part {id}"), |ui| {
-        kit.heading(ui, &kit.say("health.wounds"));
         let wounds = list(&part["wounds"]);
-        let well = condition(part) == Condition::Well;
         for w in wounds {
             let w = text_of(w);
             picture_beside(ui, kit, sign(w), |ui| {
@@ -390,15 +375,7 @@ fn detail(ui: &mut Ui, kit: &Kit, part: &Value, place: Rect, free: bool) -> Opti
                 kit.text(ui, wound_words(kit, w, ".does"), BODY, SOFT, Weight::Regular);
             });
         }
-        if wounds.is_empty() {
-            let (icon, key) = if well { ("ui.tick", "health.no_wounds") } else { ("ui.pain", "health.only_sore") };
-            picture_beside(ui, kit, icon, |ui| {
-                ui.add_space(8.0);
-                kit.text(ui, kit.say(key), BODY, TEXT, Weight::Regular);
-            });
-        }
         ui.add_space(6.0);
-        kit.heading(ui, &kit.say("health.treatments"));
         let mut all: Vec<&Value> = list(&part["treatments"]).iter().collect();
         // Carried ones first, and among them those that end a wound.
         all.sort_by_key(|t| (num(&t["have"]) <= 0.0, list(&t["cures"]).is_empty()));
@@ -408,8 +385,7 @@ fn detail(ui: &mut Ui, kit: &Kit, part: &Value, place: Rect, free: bool) -> Opti
             }
         }
         if all.is_empty() {
-            let key = if well { "health.nothing_needed" } else { "health.nothing_helps" };
-            kit.text(ui, kit.say(key), BODY, SOFT, Weight::Regular);
+            kit.text(ui, kit.say("health.nothing_helps"), BODY, SOFT, Weight::Regular);
         }
     });
     used

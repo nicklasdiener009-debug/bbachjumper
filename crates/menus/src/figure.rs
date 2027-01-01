@@ -4,7 +4,7 @@
 use crate::look::{read_png, rgb};
 use egui::{pos2, vec2, Color32, Context, Painter, Rect, TextureHandle, TextureOptions, Vec2};
 use serde_json::Value;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
 /// The colours to choose from, in the order of `ff_api::Look`. `FFPeople` in the engine paints
@@ -42,6 +42,8 @@ pub struct Figure {
     size: Vec2,
     pictures: Pictures,
     layers: BTreeMap<&'static str, Layer>,
+    /// Whether the sides fade out just now.
+    fades: Cell<bool>,
 }
 
 impl Default for Figure {
@@ -69,6 +71,7 @@ impl Figure {
             size: two(&told["size"]),
             pictures,
             layers: pictures.iter().map(|(name, _)| (*name, layer(name))).collect(),
+            fades: Cell::default(),
         }
     }
 
@@ -76,6 +79,13 @@ impl Figure {
     pub fn place(&self, room: Rect) -> Rect {
         let grow = (room.width() / self.size.x).min(room.height() / self.size.y);
         Rect::from_center_size(room.center(), self.size * grow)
+    }
+
+    /// The same with soft sides, where the picture ends and the body doesn't.
+    pub fn paint_fading(&self, p: &Painter, on: Rect, look: [u8; 8], worn: [u64; 3], seen: f32) {
+        self.fades.set(true);
+        self.paint(p, on, look, worn, seen);
+        self.fades.set(false);
     }
 
     /// `look` as `ff_api::Look::choices` gives it, `worn` the makes on head, body and limbs. `seen` below 1 is a shadow of it.
@@ -129,7 +139,29 @@ impl Figure {
         let grow = on.width() / self.size.x;
         let small = usize::from(grow * p.ctx().pixels_per_point() < 0.62);
         let place = Rect::from_min_size(on.min + layer.at * grow, layer.size * grow);
-        p.image(sizes[small].id(), place, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
+        let id = sizes[small].id();
+        if !self.fades.get() {
+            p.image(id, place, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
+            return;
+        }
+        // Columns, each side of one as clear as it is far from the end of the whole picture.
+        const COLUMNS: u32 = 24;
+        let mut mesh = egui::Mesh::with_texture(id);
+        for n in 0..=COLUMNS {
+            let u = n as f32 / COLUMNS as f32;
+            let x = egui::lerp(place.left()..=place.right(), u);
+            let in_ = ((x - on.left()).min(on.right() - x) / (on.width() * 0.16)).clamp(0.0, 1.0);
+            let colour = tint.gamma_multiply(in_ * in_ * (3.0 - 2.0 * in_));
+            for (y, v) in [(place.top(), 0.0), (place.bottom(), 1.0)] {
+                mesh.vertices.push(egui::epaint::Vertex { pos: pos2(x, y), uv: pos2(u, v), color: colour });
+            }
+            if n > 0 {
+                let i = n * 2;
+                mesh.add_triangle(i - 2, i - 1, i);
+                mesh.add_triangle(i - 1, i + 1, i);
+            }
+        }
+        p.add(egui::Shape::mesh(mesh));
     }
 }
 

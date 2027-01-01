@@ -13,7 +13,7 @@ Everything in the game that is a thing or a number lives here, not in code.
     <folder>/format.json          {"format": 1}
     <folder>/<kind>/<any>.json    a list of entries
 
-Kinds: `items recipes machines transports structures resources regions stages unlocks clocks rarities balance parts finds trades fare skills treatments guilds refining calls traits patterns components reactions habits`.
+Kinds: `items recipes machines transports structures resources regions stages unlocks clocks rarities balance parts finds trades fare skills treatments guilds refining calls traits patterns components reactions habits tool_parts`.
 Split a kind over as many files as you like (one per stage works well), so that people can work side by side.
 
 ## Rules for every entry
@@ -121,6 +121,12 @@ The next five are about gear, [GEAR.md](../../docs/plan/GEAR.md). The words of s
 **reactions**: `id* number* name* description* needs*`, `without`, `eats` (traits that are used up), `scope` (`piece`, or `worn` to look at everything that is worn together).
 
 **habits**: `id*` (one of `HABITS`) `name* description* levels*`: `[{"at": uses, ...what it gives}]`, rising.
+
+**tool_parts**: `id* part* number* stage* name* description tools item amount pace_pct wear_pct luck_pct learn_pct level hears good_for trick base`. What a tool is put together from, [TOOLS.md](../../docs/plan/TOOLS.md). `part` is `head`, `metal`, `haft` or `binding`; `number` counts within it (for a head within its tool), stands in saves and messages, and is never changed or used again; 0 is what the factory uses, so every kind of tool has a head, a metal, a haft and a binding with the number 0. `tools` are those it fits, all without it; a head names one. The four percentages multiply over the four parts: how fast, how long it lasts, how often it finds something, how fast it takes on habits. A haft or a binding other than the plain one gives and takes.
+- A head: `amount*` of its metal, `good_for` (goods that need no tool, and that this one gets faster), `trick` (`{"does": ...}` and its numbers): `makes into` (turns what it got into these goods by the recipe with that one input), `crown pct`, `notch pct`, `deeper levels pace_pct`, `twice upto`, `finds every what` (`{goods: what comes along}`), `swing to_pct pieces`, and of rods `needle reach_pct`, `fine ring_pct time_pct`.
+- A metal: `item*`, `level*` (as `by_tool` counts) and for the tip of a rod `hears` (`level reach_pct calls`: the ores it hears from further off).
+- A haft or binding: `item` and `amount`, both or none.
+- `base` is the first part (a component of the socket `base`) that it is for the reactions of gear.
 
 ## Changing the format
 
