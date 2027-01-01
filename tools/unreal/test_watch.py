@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -45,7 +46,7 @@ def place(tmp_path, monkeypatch):
             subprocess.run(["git", *words], cwd=source, check=True)
         return station.git("rev-parse", "HEAD", folder=source)
 
-    one = watch.Watch(tmp_path / "work", repository=str(source), pause=0.05)
+    one = watch.Watch(tmp_path / "work", repository=str(source), pause=0.05, art=(tmp_path / "art").as_uri() + "/{commit}/{file}")
     one.commit, one.first, one.source = commit, commit(), source
     monkeypatch.setattr(one, "wait", lambda seconds: one.ask_stop())
     monkeypatch.setattr(one, "film", lambda target, log: None if list(target.glob("*.png")) else "no pictures were made")
@@ -175,7 +176,7 @@ def test_packaging_keeps_the_newest_two_builds(tmp_path, monkeypatch):
     assert len(left) == 2 and left[0] == "20000102-000000-b"
 
 
-def test_the_art_branch_fills_the_packs(place, tmp_path):
+def test_the_art_branch_fills_the_packs(place, tmp_path, monkeypatch):
     packed = tmp_path / "one.zip"
     with zipfile.ZipFile(packed, "w") as inside:
         inside.writestr("a.glb", "model")
@@ -186,10 +187,19 @@ def test_the_art_branch_fills_the_packs(place, tmp_path):
     (source / "p0").write_bytes(data[:10])
     (source / "p1").write_bytes(data[10:])
     (source / "manifest").write_text(f"models-3 {hashlib.sha256(data).hexdigest()} p0 p1\n")
-    place.commit()
+    commit = place.commit()
+    served = tmp_path / "art" / commit
+    shutil.copytree(source, served, ignore=shutil.ignore_patterns(".git"))
     subprocess.run(["git", "checkout", "-q", "main"], cwd=source, check=True)
+    (served / "p1").rename(served / "late")
+    monkeypatch.setattr(art.time, "sleep", lambda seconds: None)
+    assert place.once() == 0 and not (place.work / "packs/art/models-3").exists(), "the line dropped: no round yet"
+    assert not list((place.work / "results").iterdir())
+    (served / "late").rename(served / "p1")
     assert place.once() == 0
     assert (place.work / "packs/art/models-3/a.glb").read_text() == "model"
+    assert list((place.work / "results").iterdir())
+    assert "origin/art" not in station.git("branch", "-r", folder=place.code), "git itself never fetches the packs"
 
 
 def test_a_shared_folder_gets_only_what_changed(tmp_path):
