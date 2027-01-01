@@ -145,6 +145,8 @@ namespace FFPerson
 			bool bLocked = false, bLetGo = false; // let go: the leg did not reach any more, so not again in this step
 			Vec At, From, Shift, Goes, Normal = Up; // goes: metres a second while it is in the air
 			float Yaw = 0, FromYaw = 0, ShiftYaw = 0, Lift = 0, FromLift = 0, Y = 0, Under = 0, Step = -1, Takes = 1, Wrong = 0, HeelUp = 0, Soft = 0;
+			Quat Sole;  // how the foot was turned in the air, in the world
+			Vec Rolled; // what is left of that after coming out of the water
 		};
 		struct Goal { Vec Ankle, Ball; Quat Foot, Toe; };
 

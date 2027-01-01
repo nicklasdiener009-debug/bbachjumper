@@ -498,6 +498,7 @@ namespace FFPerson
 			FootState F;
 			F.At = Sole.P;
 			F.Yaw = YawOf(Here.R * Now[M.Leg[Side][Foot]].R * M.Rest[M.Leg[Side][Foot]].R.Back());
+			F.Sole = Here.R * Now[M.Leg[Side][Foot]].R;
 			F.Y = F.Under = Here.P.Y;
 			F.Lift = std::max(0.f, Sole.P.Y - Here.P.Y - M.Rest[M.Leg[Side][Ball]].P.Y);
 			Feet[Side] = F;
@@ -666,6 +667,16 @@ namespace FFPerson
 		G.Ankle = G.Ball + Turn * (Ankle.P - Aim);
 		G.Foot = Turn * Ankle.R;
 		G.Toe = Turn * Sole.R;
+		// A swimmer's toes point back: the foot turns from there as it finds the ground.
+		if (bLands) { F.Rolled = (F.Sole * G.Foot.Back()).Turned(); }
+		if (F.Rolled.Dot(F.Rolled) > 1e-5f)
+		{
+			const Quat Roll = Quat::By(F.Rolled);
+			G.Ankle = G.Ball + Roll * (G.Ankle - G.Ball);
+			G.Foot = Roll * G.Foot;
+			G.Toe = Roll * G.Toe;
+			F.Rolled = F.Rolled * std::exp(-Time * 12);
+		}
 		// The heel must not go through the ground either.
 		const Vec Heel = G.Ankle + G.Foot * (FlatFoot.R.Back() * Vec{0, -FlatFoot.P.Y, -0.05f});
 		const float Least = F.Y - (F.Normal.X * (Heel.X - F.At.X) + F.Normal.Z * (Heel.Z - F.At.Z)) / F.Normal.Y;
