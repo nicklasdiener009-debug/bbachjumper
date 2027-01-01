@@ -70,6 +70,17 @@ fn hands_gather_only_while_the_key_is_held() {
         (0..150).for_each(|_| _ = frame(&mut s, ada, at, Some((0, 0))));
         assert_eq!((logs(&s), works(&s)), (0, false));
     }
+    // Let go and pressed again before the news of the end is here: the new press counts.
+    for short in [1, 4, 7, 10] {
+        frame(&mut s, ada, at, Some((key::USE, key::USE)));
+        (0..35).for_each(|_| _ = frame(&mut s, ada, at, Some((key::USE, 0))));
+        assert!(works(&s));
+        (0..short).for_each(|_| _ = frame(&mut s, ada, at, Some((0, 0))));
+        frame(&mut s, ada, at, Some((key::USE, key::USE)));
+        (0..35).for_each(|_| _ = frame(&mut s, ada, at, Some((key::USE, 0))));
+        assert_eq!((logs(&s), works(&s)), (0, true), "again after {short} frames");
+        (0..60).for_each(|_| _ = frame(&mut s, ada, at, Some((0, 0))));
+    }
     // Held, it goes on from one piece to the next, until a screen opens.
     frame(&mut s, ada, at, Some((key::USE, key::USE)));
     for n in 0.. {

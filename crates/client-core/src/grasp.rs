@@ -11,6 +11,10 @@ use ff_protocol::Doing;
 /// So many seconds the look may slip off what is being gathered: a head moves while the hands work.
 const SLIPS: f64 = 0.25;
 
+/// The news of the hands comes late: work seen before this many seconds may still be that of the last press, unless
+/// they were seen at rest in between.
+const LATE: f64 = 1.0;
+
 /// What the hands gather while a key is held.
 #[derive(Clone, Debug)]
 pub(crate) struct Grasp {
@@ -19,8 +23,11 @@ pub(crate) struct Grasp {
     at: PlayerCommand,
     /// The server was asked. Before that the player still comes to a stop.
     asked: bool,
-    /// The hands were seen at work.
+    /// The hands were seen at work, and before that at rest.
     works: bool,
+    rested: bool,
+    /// Seconds since the press.
+    lasts: f64,
     /// Seconds for which the look has been elsewhere.
     away: f64,
     /// What comes into the bag, how much of it was there, the seconds since the last piece and how long a piece takes.
@@ -34,7 +41,19 @@ impl Grasp {
     pub(crate) fn new(key: u32, at: PlayerCommand, by: Option<ByHand>) -> Self {
         let (item, pace_pct) = (by.map(|b| b.item), by.map_or(100, |b| b.pace_pct));
         let takes = 100.0 / f64::from(pace_pct.max(1));
-        Self { key, at, asked: false, works: false, away: 0.0, item, had: 0, spent: 0.0, takes }
+        Self {
+            key,
+            at,
+            asked: false,
+            works: false,
+            rested: false,
+            lasts: 0.0,
+            away: 0.0,
+            item,
+            had: 0,
+            spent: 0.0,
+            takes,
+        }
     }
 
     /// 0 to 1: how far the next piece has come.
@@ -53,14 +72,18 @@ impl Grasp {
         if fingers.held & self.key == 0 || self.away > SLIPS || (self.asked && !stands) {
             return false;
         }
-        let works = view.does.doing == Doing::Gathering {};
-        if self.works && !works {
+        self.lasts += seconds;
+        let sees = view.does.doing == Doing::Gathering {};
+        self.rested |= !sees;
+        // A meal at the table is served while the hands go on.
+        let meal = matches!(view.does.doing, Doing::Eating {} | Doing::Drinking {});
+        if self.works && !sees && !meal {
             // The last piece, a full bag, a blow from somebody: the server has ended it.
             return false;
         }
         let has = self.item.map_or(0, |item| view.count(item));
-        if works && !self.works {
-            (self.works, self.spent, self.had) = (true, 0.0, has);
+        if sees && !self.works && (self.rested || self.lasts > LATE) {
+            (self.works, self.spent, self.had) = (true, if self.rested { 0.0 } else { self.lasts }, has);
         }
         self.spent += seconds;
         if has > self.had && self.works {
