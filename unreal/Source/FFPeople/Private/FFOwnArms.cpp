@@ -24,6 +24,12 @@ namespace
 	constexpr double MostLate = 3.0;
 	/// From the feet to the eyes, in centimetres. Farther away the camera shows something else than what the player sees.
 	constexpr double EyesNear = 350.0;
+	/// In a fight the own hands are drawn so much farther out, in centimetres, than the rules have them, and up to so much
+	/// higher. There, at the height of the belt, somebody who looks ahead sees neither their fists nor the hilt.
+	constexpr double FightUp = 26.0, FightOn = 14.0;
+	/// The full height is for hands so far below the eyes. Nearer to them it is less, and nothing at their height: an arm
+	/// that is raised for a blow would hide the other one.
+	constexpr double FightLow = 43.0;
 }
 
 void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, float Time)
@@ -105,7 +111,12 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 			ArmsTool->SetVisibility(false);
 			ArmsExtra->SetVisibility(false);
 		}
-		Arms->SetWorldLocationAndRotation(FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn));
+		const FQuat Faces = FFPersonSpace::Facing(Sword->turn);
+		const std::vector<Place>& Shape = In->ArmsPose->Now;
+		const double Hands = FMath::Max(Shape[In->Moves.Arm[0][Wrist]].P.Y, Shape[In->Moves.Arm[1][Wrist]].P.Y) * 100.0;
+		const double Below = Camera->GetComponentLocation().Z - FFPlace::Vector(Sword->feet).Z - Hands;
+		const double Raised = FightUp * FMath::Clamp(Below / FightLow, 0.0, 1.0);
+		Arms->SetWorldLocationAndRotation(FFPlace::Vector(Sword->feet) + Faces.RotateVector(FVector(0.0, FightOn, Raised)), Faces);
 		// One's own plates fall before one's feet, too.
 		LosePlates(Link, In->OwnPlates, FFPerson::Held(*Sword), FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn), In->Moves.Rest);
 		return;
