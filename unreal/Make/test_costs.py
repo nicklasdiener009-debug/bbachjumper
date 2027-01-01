@@ -106,7 +106,7 @@ class Costs(unittest.TestCase):
 
     def test_the_yard_is_where_the_game_has_it(self):
         said = (HERE.parent / "Source/FFLink/Public/FFPlace.h").read_text("utf-8")
-        found = re.search(r"Yard\(\) \{ return FromMillimetres\((\d+), (\d+), (\d+)\)", said)
+        found = re.search(r"Yard\(\) \{ return FromLandMillimetres\((\d+), (\d+), (\d+)\)", said)
         self.assertEqual(tuple(int(n) / 1000 for n in found.groups()), costs.YARD)
 
     def test_a_computer_that_warms_up_does_not_blame_the_trials(self):
