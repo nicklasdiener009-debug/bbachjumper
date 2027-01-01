@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use ff_api::{Box3, Event, PlayerCommand, Refusal, Solids};
 use ff_base::Pos;
-use ff_terrain::Map;
+use ff_terrain::{Map, Pack};
 use ff_world::World;
 use std::sync::Arc;
 
@@ -90,4 +90,55 @@ fn what_is_built_has_no_tree_in_it() {
     assert_eq!(g.w.felled_around(at, 1000).count(), 1);
     g.run(60 * 60 * (g.w.content().balance["felled_back_minutes"] as u32 + 2));
     assert_eq!(g.w.felled_around(at, 1000).count(), 1, "nor later");
+}
+
+/// A bramble, which unlike a tree has no box.
+fn bush() -> (Game, Pos) {
+    let mut content = easy_content(true);
+    content.balance.insert("felled_back_minutes".into(), 1);
+    content.balance.insert("tools_needed".into(), 1);
+    let test = Map::test_map(&content);
+    let start = test.start(ff_api::TeamId(0));
+    let (x, z) = (start.x + 4000, start.z + 4000);
+    let mut pack = Pack::read(&test.to_pack()).unwrap();
+    pack.land.plant("bramble", 0, 0, x, z);
+    let map = Arc::new(Map::new(&content, pack).unwrap());
+    let at = map.land().on_ground(x, z);
+    (Game::on(World::new(Arc::new(content), map, 7).unwrap()), at)
+}
+
+#[test]
+fn a_bush_is_picked_bare_for_everybody_with_bare_hands_and_grows_again() {
+    let (mut g, at) = bush();
+    let (ada, bo) = (g.me, g.join("Bo", 0));
+    g.walk(at.x, at.z - 2000);
+    g.act(PlayerCommand::Chop { at });
+    g.run(60 * 6 + 10);
+    let berries = g.item("blackberries");
+    // Six pieces, and half as many again.
+    assert_eq!(g.w.players().get(ada).unwrap().bag.count(berries), 9);
+    assert_eq!(g.w.felled_around(at, 1000).count(), 1);
+    g.me = bo;
+    g.walk(at.x + 1500, at.z - 1500);
+    assert_eq!(g.attempt(PlayerCommand::Chop { at }), Err(Refusal::NoSuchThing {}));
+    g.assert_balanced();
+
+    for who in [bo, ada] {
+        g.me = who;
+        g.walk(at.x, at.z - 40_000);
+    }
+    g.run(60 * 62);
+    assert_eq!(g.w.felled_around(at, 1000).count(), 0);
+    g.walk(at.x, at.z - 2000);
+    g.act(PlayerCommand::Chop { at });
+}
+
+#[test]
+fn a_bush_that_is_built_over_gives_nothing() {
+    let (mut g, at) = bush();
+    g.conjure(&["plank", "peg"]);
+    g.walk(at.x, at.z - 4000);
+    g.place("chest", at.x, at.z, 0);
+    g.walk(at.x, at.z - 2000);
+    assert_eq!(g.attempt(PlayerCommand::Chop { at }), Err(Refusal::NoSuchThing {}));
 }

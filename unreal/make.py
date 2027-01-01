@@ -269,10 +269,13 @@ def assets(**more):
 
 
 def test():
+    """The tests look at a running game, so it has to be one: without a place and -game only the editor opens, and every
+    test waits for a player in vain. It draws out of sight, because without a picture the menus stand still."""
     report = HERE / "Saved/Report"
     shutil.rmtree(report, ignore_errors=True)
-    subprocess.run([str(editor()), str(PROJECT), *cache(), "-ExecCmds=Automation RunTests FactoryFighter;Quit", f"-ReportExportPath={report}",
-                    "-unattended", "-nosplash", "-nopause", "-nullrhi", "-stdout"])
+    subprocess.run([str(editor()), str(PROJECT), "/Game/Made/Maps/Yard", "-game", *cache(), settings(), "-ExecCmds=Automation RunTests FactoryFighter;Quit", f"-ReportExportPath={report}",
+                    "-unattended", "-nosplash", "-nopause", "-nosound", "-RenderOffScreen", "-windowed", "-ResX=1280", "-ResY=720",
+                    "-stdout"])
     # On a Mac the exit code says nothing; the report does.
     file = report / "index.json"
     if not file.exists():
