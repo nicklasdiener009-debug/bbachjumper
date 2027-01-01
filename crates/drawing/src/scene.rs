@@ -26,7 +26,7 @@ pub const SQUARE: f32 = 64.0;
 pub const FAR: f32 = 260.0;
 /// From here on belts, pipes, their legs and everything else that is thin is too small to see.
 pub const SMALL_GONE: f32 = 600.0;
-/// From here on nothing built in a square is given.
+/// From here on nothing built in a square is given, unless [`Scene::begin`] says otherwise.
 pub const ALL_GONE: f32 = 1200.0;
 /// A near square becomes far only this much further, so that nobody walks to and fro over the border.
 const FAR_AGAIN: f32 = 40.0;
@@ -229,6 +229,9 @@ struct Sliding {
 #[derive(Default)]
 pub struct Scene {
     models: Vec<Model>,
+    /// Where nought is, in squares east and north, and how far away all is gone.
+    origin: [i32; 2],
+    end: f32,
     machines: BTreeMap<u32, Standing>,
     lines: BTreeMap<u32, Line>,
     /// By what they lead to and their number there. No line has the number of something with a switch.
@@ -317,10 +320,11 @@ fn parts(id: u32, keys: impl Iterator<Item = Key>) -> Vec<(Key, Part)> {
 }
 
 /// A number that every player gets for this place, whatever was built there before or in what order.
-fn dice(at: Vec3) -> u64 {
+fn dice(at: Vec3, origin: [i32; 2]) -> u64 {
     let mut out = 0u64;
-    for v in [at.x, at.y, at.z] {
-        out = (out ^ (v * 100.0).round() as i64 as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    let squares = |n: i32| i64::from(n) * (SQUARE * 100.0) as i64;
+    for (v, from) in [(at.x, squares(origin[0])), (at.y, 0), (at.z, squares(origin[1]))] {
+        out = (out ^ ((v * 100.0).round() as i64 + from) as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
         out ^= out >> 29;
     }
     out >> 8
@@ -336,8 +340,9 @@ fn distance(eye: Vec3, square: (i32, i32)) -> f32 {
 }
 
 /// Behind how many borders a square is, that was behind `was` of them: going away takes [`FAR_AGAIN`] longer.
-fn step(away: f32, was: u8) -> u8 {
-    let borders = [FAR, SMALL_GONE, ALL_GONE].into_iter().enumerate();
+/// The last one is at `end`.
+fn step(away: f32, was: u8, end: f32) -> u8 {
+    let borders = [FAR, SMALL_GONE, end].into_iter().enumerate();
     borders.filter(|&(n, at)| away > at + if usize::from(was) > n { 0.0 } else { FAR_AGAIN }).count() as u8
 }
 
@@ -374,7 +379,13 @@ impl Scene {
         let corners_of = models.iter().map(corners).collect();
         let joint_of = models.iter().map(|m| part(m, "joint")).collect();
         let gauge = named("gauge".into());
-        Self { models, long, versions, ends_of, corners_of, joint_of, gauge, ..Default::default() }
+        Self { models, long, versions, ends_of, corners_of, joint_of, gauge, end: ALL_GONE, ..Default::default() }
+    }
+
+    /// Forgets everything that stands, and begins anew with nought this many squares east and north, so that places
+    /// far out in a large world stay exact. Nothing is given from `end` metres on.
+    pub fn begin(&mut self, origin: [i32; 2], end: f32) {
+        *self = Self { origin, end, ..Self::new(std::mem::take(&mut self.models)) };
     }
 
     /// Where the eye is, for every picture. Without it nothing is far.
@@ -385,7 +396,7 @@ impl Scene {
         let mut turns: Vec<_> = (self.squares.iter())
             .map(|(&square, &was)| {
                 let away = distance(eye, square);
-                (away, square, was, step(away, was))
+                (away, square, was, step(away, was, self.end))
             })
             .filter(|&(_, _, was, is)| was != is)
             .collect();
@@ -412,9 +423,9 @@ impl Scene {
 
     fn join(&mut self, key: Key, part: Part) {
         let square = (key.east, key.north);
-        let eye = self.eye;
+        let (eye, end) = (self.eye, self.end);
         // As if it came from farthest away, so that it starts exactly by the borders.
-        self.squares.entry(square).or_insert_with(|| eye.map_or(0, |e| step(distance(e, square), 3)));
+        self.squares.entry(square).or_insert_with(|| eye.map_or(0, |e| step(distance(e, square), 3, end)));
         self.batches.entry(key).or_default().insert(part);
         self.changed.insert(key, true);
     }
@@ -644,7 +655,7 @@ impl Scene {
     pub fn build_structure(&mut self, id: u32, model: u32, at: Vec3, turn: f32) {
         self.remove(id);
         let versions = self.versions.get(model as usize);
-        let model = versions.map_or(model, |v| v[(dice(at) % v.len() as u64) as usize]);
+        let model = versions.map_or(model, |v| v[(dice(at, self.origin) % v.len() as u64) as usize]);
         self.build(id, Machine { model, at, turn, speed: 0.0 }, Cycle::default());
     }
 

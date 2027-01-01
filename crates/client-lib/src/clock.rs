@@ -1,6 +1,7 @@
 //! The house of the great clock at the town: which of its pictures stands, and where its hands
 //! are. All of it follows from what the server told the team (`great_clock`).
 
+use crate::places::Places;
 use ff_client_core::{Client, TeamNews};
 use ff_drawing::{Machine, Scene, Vec3};
 
@@ -23,9 +24,8 @@ pub(crate) struct House {
 }
 
 impl House {
-    pub(crate) fn show(&mut self, scene: &mut Scene, client: &Client, now: f64) {
-        let at = client.land().great_clock();
-        let at = at.map(|at| Vec3::new(at.x as f32 / 1000.0, at.y as f32 / 1000.0, at.z as f32 / 1000.0));
+    pub(crate) fn show(&mut self, scene: &mut Scene, client: &Client, places: Places, now: f64) {
+        let at = client.land().great_clock().map(|at| places.of(&at));
         self.follow(scene, at, client.progress(), now);
     }
 
