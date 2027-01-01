@@ -20,9 +20,13 @@ fn the_first_of_two_players_gets_the_goods_and_the_chest_fills_again() {
     let at = g.w.map().blocks().spots[0].pos;
     let before = [goods(&g, ada), goods(&g, bo)];
 
+    let take = PlayerCommand::PickUpFind { at };
+
     g.walk(at.x, at.z);
-    g.run(STEPS_PER_SECOND as u32);
-    assert!(goods(&g, ada) > before[0], "Ada stands at the chest");
+    g.run(STEPS_PER_SECOND as u32 * 3);
+    assert!(goods(&g, ada) == before[0] && !g.w.cache_is_empty(at), "walking past takes nothing");
+    g.act(take.clone());
+    assert!(goods(&g, ada) > before[0], "Ada reached for it");
     assert!(g.w.cache_is_empty(at));
     let had = goods(&g, ada);
 
@@ -31,11 +35,14 @@ fn the_first_of_two_players_gets_the_goods_and_the_chest_fills_again() {
     g.walk(at.x, at.z);
     g.w = loaded(&g.w, &g.w.sections()).unwrap();
     g.run(STEPS_PER_SECOND as u32 * 5);
+    assert_eq!(g.attempt(take.clone()), Err(Refusal::NoSuchThing {}));
     assert_eq!((goods(&g, ada), goods(&g, bo)), (had, before[1]));
 
-    // After the time it takes, it is full again for whoever stands there.
+    // After the time it takes, it is full again for whoever reaches for it.
     let refill = g.w.content().cache_refill_minutes("old_workshop") * 60 * STEPS_PER_SECOND as u32;
     g.run(refill);
+    assert!(!g.w.cache_is_empty(at));
+    g.act(take);
     assert!(goods(&g, ada) + goods(&g, bo) > had + before[1], "it filled again");
 }
 

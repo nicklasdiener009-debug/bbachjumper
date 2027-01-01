@@ -1033,6 +1033,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         46 => PlayerCommand::ChooseGuild { guild: *Guild::ALL.get(usize::from(id.ok()?).checked_sub(1)?)? },
         14 => PlayerCommand::Buy { market: entity, item: item(w.id)?, amount: w.amount },
         15 => PlayerCommand::StopCrafting {},
+        118 => PlayerCommand::StopGathering {},
         54 => PlayerCommand::SetCrest { crest: w.amount.try_into().ok()? },
         16 => PlayerCommand::SetSpeed { entity, speed: w.amount.try_into().ok()? },
         17 => PlayerCommand::ResetPin { entity },

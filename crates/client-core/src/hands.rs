@@ -1,6 +1,7 @@
 //! What the player looks at, holds and would build with a click. `ff-hands` finds out what
 //! is meant; whether it is allowed says the same code as for every other wish.
 
+use crate::grasp::Grasp;
 use crate::view::{Outline, View, HAND_REACH_MM};
 use crate::work::Game;
 use crate::work::{section_of, Left, Work};
@@ -10,7 +11,7 @@ use ff_api::{
     GATHER_REACH_MM,
 };
 use ff_base::Pos;
-use ff_content::{Amounts, ItemId, MachineId, MachineKind, TransportId, TransportKind};
+use ff_content::{Amounts, ByHand, ItemId, MachineId, MachineKind, TransportId, TransportKind};
 use ff_hands::{
     key, Choice, Eyes, Felt, Fingers, Ghost, Grip, Hit, Look, Moving, Proposal, Scene, Section, Setting, Step, Unread,
     REACH,
@@ -70,6 +71,10 @@ pub struct Hands {
     looking: Option<([f64; 3], [f64; 3])>,
     /// Seconds until the next step at an outline, while the key is held.
     rests: f64,
+    /// What the use key went down at, until it is let go: a held key does no other thing than that.
+    from: Use,
+    /// What is gathered while a key is held.
+    pub(crate) grasp: Option<crate::grasp::Grasp>,
     /// Seconds for which the key has been held at the great clock.
     turning: f64,
     /// The tick in which the hand last struck at nothing, and with which tool.
@@ -186,6 +191,14 @@ pub enum Use {
     HourRests,
     /// Drink from the open water one stands at.
     Drink,
+}
+
+impl Use {
+    /// A step at an outline. Held, the key goes from one step to the next.
+    fn raises(self) -> bool {
+        use Use::{Fit, Hammer, Heave, HeaveBeast, HeaveCrane, HeaveTogether};
+        matches!(self, Fit | Hammer | Heave | HeaveBeast | HeaveCrane | HeaveTogether)
+    }
 }
 
 /// What a click would do.
@@ -340,6 +353,8 @@ impl Client {
         }
         let (Some(look), Some(fingers)) = (look, fingers) else {
             view.hands.grip.rest();
+            (view.hands.from, view.hands.strikes) = (Use::Nothing, false);
+            self.let_go();
             return Default::default();
         };
         if view.walker.crawls.is_some() {
@@ -396,7 +411,13 @@ impl Client {
                 });
             }
         }
-        let held = outline.filter(|_| empty && (fingers.held | fingers.pressed) & key::USE != 0);
+        if fingers.pressed & (key::USE | key::RAISE) != 0 {
+            self.view.hands.from = would;
+        } else if fingers.held & (key::USE | key::RAISE) == 0 {
+            self.view.hands.from = Use::Nothing;
+        }
+        let from = self.view.hands.from;
+        let held = outline.filter(|_| empty && from.raises() && (fingers.held | fingers.pressed) & key::USE != 0);
         self.view.hands.rests = if held.is_some() { self.view.hands.rests - seconds } else { 0.0 };
         if let Some(outline) = held.filter(|_| self.view.hands.rests <= 0.0) {
             let raise = PlayerCommand::Raise { outline };
@@ -457,7 +478,7 @@ impl Client {
         // It changes the world for everybody, so the key at the great clock is held for a while: one for the night,
         // the one that raises for the storm.
         let turns = fingers.held & (key::USE | key::RAISE);
-        if would != Use::TurnHour || !empty || turns == 0 {
+        if would != Use::TurnHour || from != Use::TurnHour || !empty || turns == 0 {
             self.view.hands.turning = 0.0;
         } else {
             let before = self.view.hands.turning;
@@ -469,6 +490,8 @@ impl Client {
         }
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
         let gathers = gathered(&self.view, command.as_ref().filter(|_| would == Use::Gather));
+        let full = self.grasp_on(fingers, command.as_ref().filter(|_| would == Use::Gather), seconds);
+        shown.felt.extend(full.map(|why| Felt::Refuses(Some(why))));
         // A click with nothing in hand gathers like the use key: that is what everybody tries first.
         let dowses = empty && self.rod_in_hand() && self.dowses();
         let gather_click =
@@ -476,11 +499,18 @@ impl Client {
         // A click with empty hands on a horse or cart opens what it carries.
         let clicked = empty && fingers.pressed & key::PLACE != 0 && look.hit.and_then(|h| h.entity).is_none();
         let bags = clicked.then(|| bags_at(&self.view, eye, direction)).flatten();
-        if let Some(command) = command.filter(|_| fingers.pressed & key::USE != 0 || gather_click) {
-            // One press empties the chest of an expedition, as far as the bag has room.
-            let more = if would == Use::Loot { self.view.loot_near() } else { vec![] };
-            let all = if more.is_empty() { vec![command] } else { more };
-            all.into_iter().for_each(|c| _ = self.send(c));
+        let begins = if fingers.pressed & key::USE != 0 { key::USE } else { key::PLACE };
+        if let Some(command) = command.filter(|_| begins == key::USE || gather_click) {
+            if would == Use::Gather {
+                self.let_go();
+                self.view.hands.grasp = Some(Grasp::new(begins, command.clone(), by_hand(&self.view, &command)));
+                self.grasp_on(Fingers { held: begins, ..fingers }, Some(&command), 0.0);
+            } else {
+                // One press empties the chest of an expedition, as far as the bag has room.
+                let more = if would == Use::Loot { self.view.loot_near() } else { vec![] };
+                let all = if more.is_empty() { vec![command] } else { more };
+                all.into_iter().for_each(|c| _ = self.send(c));
+            }
         }
         // Where a click does nothing the hand strikes all the same, and again as long as the button is held.
         let mut does = gather_click || bags.is_some() || shown.felt.iter().any(|f| matches!(f, Felt::Uses(_)));
@@ -1428,10 +1458,12 @@ fn moved(view: &View, p: &Proposal, section: &Section, moving: &Moving) -> Plann
 
 /// What `command` would put into the bag.
 fn gathered(view: &View, command: Option<&PlayerCommand>) -> (Option<ItemId>, Option<ItemId>) {
-    let Some(item) = command.and_then(|c| stands_there(view, c)) else { return (None, None) };
+    command.and_then(|c| by_hand(view, c)).map_or((None, None), |by| (Some(by.item), by.lacks))
+}
+
+fn by_hand(view: &View, command: &PlayerCommand) -> Option<ByHand> {
     let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum::<u32>();
-    let by = view.content.by_hand(item, in_bag, &view.own_tools());
-    (Some(by.item), by.lacks)
+    Some(view.content.by_hand(stands_there(view, command)?, in_bag, &view.own_tools()))
 }
 
 fn stands_there(view: &View, command: &PlayerCommand) -> Option<ItemId> {
