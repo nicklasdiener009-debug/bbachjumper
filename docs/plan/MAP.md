@@ -115,6 +115,7 @@ commands (`crates/api`), in fixed steps.
 | What can be done with a thing in the bag, what is being made by hand | `crates/menus/src/screens/actions.rs`, `making` in `screens/craft.rs` (counted in `lib.rs` from the `crafted` news; the server tells no queue) |
 | Recipe book: what makes and uses a thing | `crates/menus/src/screens/book.rs`, a tab of the planner; answered by `book` in `crates/screens/src/answers.rs` |
 | Up-time, force graph; achievements | `crates/menus/src/record.rs`, `crates/screens/src/awards.rs`, both shown in the notebook |
+| Everything that has a look, with its states and what is missing | `tools/inventory/assets.py` (a table made from the content, the world and the finished models) |
 | Credits | `crates/menus/src/screens/settings.rs` (`CREDITS`); the code of others and free assets in `crates/menus/text/third_party.txt`, written by `tools/credits/third_party.py` (run it after `Cargo.lock` or an asset list changes) |
 | "Really?" before leaving or the main menu | `crates/menus/src/screens/leave.rs` |
 | What a controller changes on the screens (button names, prompts, letters) | `crates/menus/src/screens/pad.rs`, `pad_button` in `lib.rs`; which button does what is in `FFKeys.cpp` (usual ones also in `pad.rs`), changed on the settings page, carried out by `PadDown`/`PadPressed` in `FFPlayerController.cpp`, device watch and right stick in `SFFMenus.cpp` |
