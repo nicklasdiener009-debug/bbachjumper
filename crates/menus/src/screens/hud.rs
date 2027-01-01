@@ -47,6 +47,8 @@ pub struct Hud {
     lesson: Value,
     body: Value,
     old_machine: Value,
+    /// Since when the player is small.
+    shrank: Option<f64>,
     /// Since when the feet sink into marsh, and when they last did.
     sinks: Option<f64>,
     sank: Option<f64>,
@@ -84,6 +86,15 @@ pub struct Hud {
 }
 
 impl Hud {
+    /// How the body is. Asked with a page open, too: it says what a refusal is about.
+    pub fn feel(&mut self, door: &dyn Door, now: f64) {
+        let body = door.ask(&json!({"ask": "body"}));
+        if yes(&body["small"]) != yes(&self.body["small"]) {
+            self.shrank = yes(&body["small"]).then_some(now);
+        }
+        self.body = body;
+    }
+
     /// `followed` is the question of a plan that stays on the screen, or null.
     pub fn refresh(&mut self, door: &dyn Door, followed: &Value, now: f64) {
         self.looked = now;
@@ -100,7 +111,6 @@ impl Hud {
             self.set = now;
         }
         self.goal = goal;
-        self.body = door.ask(&json!({"ask": "body"}));
         self.old_machine = door.ask(&json!({"ask": "old_machine"}));
         let soft = yes(&door.ask(&json!({"ask": "soft"})));
         if soft {
@@ -166,6 +176,7 @@ impl Hud {
         if !raid {
             self.old(&p, kit, screen);
             self.marsh(&p, kit, screen, now);
+            self.small(&p, kit, play, screen, now);
         }
         if !self.call(&p, kit, screen) {
             self.find(&p, kit, screen);
@@ -438,6 +449,27 @@ impl Hud {
             m::words(p, pos2(x + 8.0, at.y + 1.0), Align::Min, &kit.say(does), m::SENTENCE, BONE, Weight::Medium, true);
             at.y += 32.0;
         }
+    }
+
+    /// What makes a tall player small, or null where nobody is small or the player is already.
+    pub fn bite(&self) -> Value {
+        if yes(&self.body["small"]) {
+            return Value::Null;
+        }
+        self.body["bite"].clone()
+    }
+
+    /// Just become small: the key that ends it.
+    fn small(&self, p: &Painter, kit: &Kit, play: &Play, screen: Rect, now: f64) {
+        let since = self.shrank.map_or(f64::INFINITY, |since| now - since);
+        if since > TELLS_S || !play.keys.contains_key("grow") {
+            return;
+        }
+        let mut p = p.clone();
+        p.multiply_opacity(((TELLS_S - since) / 0.6).clamp(0.0, 1.0) as f32);
+        let at = pos2(screen.center().x, screen.top() + 104.0);
+        m::pool(kit, &p, at + vec2(0.0, 12.0), vec2(360.0, 56.0), 0.7);
+        m::words(&p, at, Align::Center, &keyed(kit, play, "hud.small"), m::NAME, BONE, Weight::Title, true);
     }
 
     /// For the first steps into a marsh: why they are slow, and what helps.

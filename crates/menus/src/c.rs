@@ -281,6 +281,10 @@ pub unsafe extern "C" fn ffm_show(menus: *mut FfmMenus, screen: *const c_char, a
                 m.menus.eat(&mut *m.door);
                 1
             }
+            Some(name) if name == "grow" => {
+                m.menus.grow(&mut *m.door);
+                1
+            }
             // The key of a quick slot, counted from 0.
             Some(name) if name == "slot" => {
                 m.menus.use_slot(about as usize, &mut *m.door);

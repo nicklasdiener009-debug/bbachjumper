@@ -152,6 +152,7 @@ const KEYS: [(&str, &[&str]); 3] = [
             "weapon",
             "go_home",
             "eat",
+            "grow",
             "call_horse",
             "use_skill",
             "throw_flask",
