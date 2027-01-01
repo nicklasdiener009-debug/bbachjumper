@@ -1,5 +1,8 @@
 //! How a horse and a hand cart move, in whole numbers.
 //!
+//! Every measure here is in millimetres of the land. `Limits::scale` says how many steps of `Pos` one of them is, and
+//! the speeds in `Limits` are in those already.
+//!
 //! As with walking, two things hold after every step: the body shares no space with a
 //! solid, and it is not below the land. Every place is checked before the body goes there.
 
@@ -42,15 +45,17 @@ pub struct Reins {
     pub pct: u32,
 }
 
-/// Speeds in parts of a millimetre in one step, turns in parts of a full turn.
+/// Speeds in parts of a step of `Pos` in one step of time, turns in parts of a full turn.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Limits {
+    /// Steps of `Pos` in one millimetre of the land.
+    pub scale: i32,
     /// A rider can get more speed out of it: a horse, not a hand cart.
     pub spurred: bool,
     pub fastest: i32,
     /// The same while water carries it.
     pub afloat: i32,
-    /// How deep it lies in the water, in millimetres. `i32::MAX` for what doesn't float.
+    /// How deep it lies in the water, in steps of `Pos`. `i32::MAX` for what doesn't float.
     pub draught: i32,
     /// How much of the fastest it does without sprinting.
     pub easy_pct: u32,
@@ -64,11 +69,34 @@ pub struct Limits {
     pub climb: i32,
     /// 0 for all that stays on the ground. What flies comes down this fast when left alone.
     pub sink: i32,
-    /// No higher than this above what is under it, in millimetres.
+    /// No higher than this above what is under it, in steps of `Pos`.
     pub ceiling: i32,
 }
 
 impl Limits {
+    /// The same on land of this scale.
+    pub(crate) fn at_scale(self, scale: i32) -> Self {
+        let of = |v: i32| v.saturating_mul(scale);
+        Self {
+            scale,
+            fastest: of(self.fastest),
+            afloat: of(self.afloat),
+            draught: of(self.draught),
+            back: of(self.back),
+            gain: of(self.gain),
+            brake: of(self.brake),
+            climb: of(self.climb),
+            sink: of(self.sink),
+            ceiling: of(self.ceiling),
+            ..self
+        }
+    }
+
+    /// A length in millimetres of the land, in steps.
+    fn of(&self, mm: i32) -> i32 {
+        mm * self.scale
+    }
+
     /// A wagon without fire goes nowhere, and its front wheels stay as they are. An airship
     /// without fire only comes down.
     pub fn cold(self) -> Self {
@@ -104,11 +132,14 @@ wire_struct! {
 }
 
 impl Gait {
-    pub fn mm_per_s(&self) -> i32 {
-        (i64::from(self.speed) * STEPS_PER_SECOND as i64 / i64::from(PARTS)) as i32
+    /// In millimetres of a land of this scale.
+    pub fn mm_per_s(&self, scale: i32) -> i32 {
+        (i64::from(self.speed) * STEPS_PER_SECOND as i64 / i64::from(PARTS) / i64::from(scale)) as i32
     }
-    pub fn possible(&self) -> bool {
-        (-FASTEST..=FASTEST).contains(&self.speed) && (-FASTEST_FALL..=FASTEST).contains(&self.up)
+    /// On land of this scale.
+    pub fn possible(&self, scale: i32) -> bool {
+        let (fast, fall) = (FASTEST * scale, FASTEST_FALL * scale);
+        (-fast..=fast).contains(&self.speed) && (-fall..=fast).contains(&self.up)
     }
     pub(crate) fn rests(&self) -> bool {
         self.speed == 0 && self.up == 0 && self.y == 0
@@ -134,6 +165,9 @@ impl Afloat<'_> {
 }
 
 impl Ground for Afloat<'_> {
+    fn scale(&self) -> i32 {
+        self.ground.scale()
+    }
     fn height(&self, x: i32, z: i32) -> i32 {
         self.carries(x, z).unwrap_or_else(|| self.ground.height(x, z))
     }
@@ -142,12 +176,14 @@ impl Ground for Afloat<'_> {
     }
 }
 
-pub fn body(pos: Pos) -> Box3 {
-    Box3::standing(pos, Pos::new(2 * HALF_MM, TALL_MM, 2 * HALF_MM), 0)
+/// The space of a horse or a hand cart on land of this scale.
+pub fn body(pos: Pos, scale: i32) -> Box3 {
+    let wide = 2 * HALF_MM * scale;
+    Box3::standing(pos, Pos::new(wide, TALL_MM * scale, wide), 0)
 }
 
-fn person(pos: Pos) -> Box3 {
-    Box3::standing(pos, Pos::new(600, 1800, 600), 0)
+fn person(pos: Pos, factor: i32) -> Box3 {
+    Box3::standing(pos, Pos::new(600 * factor, 1800 * factor, 600 * factor), 0)
 }
 
 fn free(space: &Box3, solids: &dyn Solids) -> bool {
@@ -156,24 +192,25 @@ fn free(space: &Box3, solids: &dyn Solids) -> bool {
     free
 }
 
-/// Whether a horse has room here.
+/// Whether a cart on a route has room here: it is as small as what is built.
 pub(crate) fn room(pos: Pos, solids: &dyn Solids) -> bool {
-    free(&body(pos), solids)
+    free(&body(pos, 1), solids)
 }
 
-pub(crate) fn person_fits(pos: Pos, solids: &dyn Solids) -> bool {
-    free(&person(pos), solids)
+pub(crate) fn person_fits(pos: Pos, factor: i32, solids: &dyn Solids) -> bool {
+    free(&person(pos, factor), solids)
 }
 
 pub(crate) fn fits(pos: Pos, ground: &dyn Ground, solids: &dyn Solids) -> bool {
-    ground.inside(pos.x, pos.z) && pos.y >= ground.height(pos.x, pos.z) && free(&body(pos), solids)
+    ground.inside(pos.x, pos.z) && pos.y >= ground.height(pos.x, pos.z) && free(&body(pos, ground.scale()), solids)
 }
 
 /// Whether something carries it here: a new one is never put into the air.
 pub(crate) fn carried(pos: Pos, ground: &dyn Ground, solids: &dyn Solids) -> bool {
-    let near = pos.y.saturating_sub(STAIR_MM);
-    let sides = [-HALF_MM, 0, HALF_MM];
-    let mut under = body(pos);
+    let scale = ground.scale();
+    let near = pos.y.saturating_sub(STAIR_MM * scale);
+    let sides = [-HALF_MM * scale, 0, HALF_MM * scale];
+    let mut under = body(pos, scale);
     (under.low.y, under.high.y) = (near.saturating_sub(1), pos.y);
     let land = |x: i32, z: i32| {
         let p = pos.plus(Pos::new(x, 0, z));
@@ -191,8 +228,11 @@ const AIR_TALL_MM: i32 = 6600;
 /// The room that one of these needs.
 pub(crate) fn space(pos: Pos, limits: &Limits) -> Box3 {
     match limits.flies() {
-        true => Box3::standing(pos, Pos::new(AIR_WIDE_MM, AIR_TALL_MM, AIR_WIDE_MM), 0),
-        false => body(pos),
+        true => {
+            let wide = limits.of(AIR_WIDE_MM);
+            Box3::standing(pos, Pos::new(wide, limits.of(AIR_TALL_MM), wide), 0)
+        }
+        false => body(pos, limits.scale),
     }
 }
 
@@ -206,31 +246,33 @@ pub(crate) fn clear(pos: Pos, limits: &Limits, solids: &dyn Solids) -> bool {
 pub(crate) fn landed(pos: Pos, limits: &Limits, ground: &dyn Ground, solids: &dyn Solids) -> bool {
     let room = space(pos, limits);
     let (half, tall) = ((room.high.x - room.low.x) / 2, room.high.y - room.low.y);
-    let mut near = Near { ground, solids: Vec::new(), half, tall };
+    let mut near = Near { ground, solids: Vec::new(), half, tall, scale: limits.scale };
     near.gather(solids, pos, 0, 0);
-    pos.y.saturating_sub(near.floor(pos)) <= STAIR_MM
+    pos.y.saturating_sub(near.floor(pos)) <= limits.of(STAIR_MM)
 }
 
 /// The nearest place above, or this one, where no solid is in the way.
-pub(crate) fn raised(mut pos: Pos, solids: &dyn Solids) -> Pos {
+pub(crate) fn raised(mut pos: Pos, scale: i32, solids: &dyn Solids) -> Pos {
     loop {
-        let (space, mut top) = (body(pos), None);
+        let (space, mut top) = (body(pos, scale), None);
         solids.solids(&space, &mut |b| top = top.max(b.overlaps(&space).then_some(b.high.y)));
         let Some(top) = top else { return pos };
         pos.y = top;
     }
 }
 
-/// Whether a person gets from one place to the other without passing through a solid.
+/// Whether a person of this factor gets from one place to the other without passing through a solid.
 /// Looks above kerbs and steps. For places within reach of each other.
-pub fn free_way(from: Pos, to: Pos, solids: &dyn Solids) -> bool {
+pub fn free_way(from: Pos, to: Pos, factor: i32, solids: &dyn Solids) -> bool {
     let far = i64::from(from.x.abs_diff(to.x).max(from.y.abs_diff(to.y)).max(from.z.abs_diff(to.z)));
     // Half the width of a person, so that one place overlaps the next.
-    let pieces = (far + 299) / 300 + i64::from(far == 0);
+    let half = 300 * i64::from(factor);
+    let pieces = (far + half - 1) / half + i64::from(far == 0);
     let between = |a: i32, b: i32, k: i64| (i64::from(a) + (i64::from(b) - i64::from(a)) * k / pieces) as i32;
     (0..=pieces).all(|k| {
-        let mut space = person(Pos::new(between(from.x, to.x, k), between(from.y, to.y, k), between(from.z, to.z, k)));
-        space.low.y = space.low.y.saturating_add(600);
+        let at = Pos::new(between(from.x, to.x, k), between(from.y, to.y, k), between(from.z, to.z, k));
+        let mut space = person(at, factor);
+        space.low.y = space.low.y.saturating_add(600 * factor);
         free(&space, solids)
     })
 }
@@ -240,14 +282,19 @@ struct Near<'a> {
     solids: Vec<Box3>,
     half: i32,
     tall: i32,
+    scale: i32,
 }
 
 impl Near<'_> {
+    fn stair(&self) -> i32 {
+        STAIR_MM * self.scale
+    }
+
     /// Everything that a step of `far` can reach: each piece goes down by at most a stair,
     /// and up by at most one for each of its two directions.
     fn gather(&mut self, solids: &dyn Solids, pos: Pos, far: i32, fall: i32) {
         let side = self.half + far + 1;
-        let stairs = (far / PIECE_MM + 1) * STAIR_MM;
+        let stairs = (far / (PIECE_MM * self.scale) + 1) * self.stair();
         let low = Pos::new(-side, -fall - stairs - 2, -side);
         let high = Pos::new(side, self.tall + 2 * stairs, side);
         self.solids.clear();
@@ -280,8 +327,9 @@ impl Near<'_> {
             let p = pos.plus(Pos::new(x, 0, z));
             i64::from(self.ground.height(p.x, p.z))
         };
-        let (x, z) = (h(SLOPE_MM, 0) - h(-SLOPE_MM, 0), h(0, SLOPE_MM) - h(0, -SLOPE_MM));
-        let most = i128::from(2 * SLOPE_MM) * 84 / 100;
+        let side = SLOPE_MM * self.scale;
+        let (x, z) = (h(side, 0) - h(-side, 0), h(0, side) - h(0, -side));
+        let most = i128::from(2 * side) * 84 / 100;
         i128::from(x).pow(2) + i128::from(z).pow(2) > most * most
     }
 
@@ -295,14 +343,14 @@ impl Near<'_> {
             return None;
         }
         let land = self.ground.height(to.x, to.z);
-        if land > to.y && (land.saturating_sub(to.y) > STAIR_MM || self.steep(to)) {
+        if land > to.y && (land.saturating_sub(to.y) > self.stair() || self.steep(to)) {
             return None;
         }
         let there = Pos { y: to.y.max(land), ..to };
         let Some(top) = self.blocked(there) else { return Some(there) };
         let kerb = Pos { y: top, ..to };
         let good = standing
-            && top.saturating_sub(from.y) <= STAIR_MM
+            && top.saturating_sub(from.y) <= self.stair()
             && self.blocked(kerb).is_none()
             && self.blocked(Pos { y: top, ..from }).is_none();
         good.then_some(kerb)
@@ -319,7 +367,7 @@ fn whole(rest: u16, parts: i64) -> (i32, u16) {
 fn wish(reins: &Reins, heading: u16, limits: &Limits) -> (i32, u16) {
     let (right, forward) = (i32::from(reins.right).clamp(-FULL, FULL), i32::from(reins.forward).clamp(-FULL, FULL));
     if forward < 0 {
-        return (limits.back * forward / FULL, heading);
+        return ((i64::from(limits.back) * i64::from(forward) / i64::from(FULL)) as i32, heading);
     }
     if right == 0 && forward == 0 {
         return (0, heading);
@@ -347,7 +395,7 @@ fn fly(near: &mut Near, p: &mut Pos, gait: &mut Gait, reins: &Reins, limits: &Li
         _ => 0,
     };
     let over = p.y.saturating_sub(near.floor(*p));
-    if limits.climb > 0 && over > limits.ceiling.saturating_add(CEILING_PLAY_MM) {
+    if limits.climb > 0 && over > limits.ceiling.saturating_add(limits.of(CEILING_PLAY_MM)) {
         want = -limits.sink; // the land fell away under it
     } else if want > 0 && over >= limits.ceiling {
         want = 0;
@@ -360,9 +408,10 @@ fn fly(near: &mut Near, p: &mut Pos, gait: &mut Gait, reins: &Reins, limits: &Li
     let (dy, y) = whole(gait.y, i64::from(gait.up));
     (gait.x, gait.y, gait.z) = (x, y, z);
     let longest = dx.abs().max(dz.abs()).max(dy.abs());
-    let pieces = (longest + PIECE_MM - 1).max(PIECE_MM) / PIECE_MM;
+    let piece = limits.of(PIECE_MM);
+    let pieces = (longest + piece - 1).max(piece) / piece;
     let part = |all: i32, k: i32| all * (k + 1) / pieces - all * k / pieces;
-    let gondola = |to: Pos| all.iter().all(|b| !b.overlaps(&body(to)));
+    let gondola = |to: Pos| all.iter().all(|b| !b.overlaps(&body(to, limits.scale)));
     let room = |to: Pos| near.ground.inside(to.x, to.z) && near.blocked(to).is_none() && gondola(to);
     let mut hits = 0;
     for k in 0..pieces {
@@ -373,7 +422,7 @@ fn fly(near: &mut Near, p: &mut Pos, gait: &mut Gait, reins: &Reins, limits: &Li
             let mut to = p.plus(way);
             let land = near.ground.height(to.x, to.z);
             // A gentle rise lifts it, a wall or a hillside stops it.
-            if land > to.y && land - to.y <= STAIR_MM {
+            if land > to.y && land - to.y <= near.stair() {
                 to.y = land;
             }
             if land <= to.y && room(to) {
@@ -400,7 +449,7 @@ fn fly(near: &mut Near, p: &mut Pos, gait: &mut Gait, reins: &Reins, limits: &Li
     }
 }
 
-/// One step of one body. Gives the speed in mm/s at which it has just hit the ground, 0
+/// One step of one body. Gives the speed in millimetres of the land a second at which it has just hit the ground, 0
 /// otherwise. Clients use it, too, to show their own steps without waiting.
 pub fn ride(
     pos: &mut Pos,
@@ -417,13 +466,13 @@ pub fn ride(
     let water = Afloat { ground, draught: limits.draught };
     let ground: &dyn Ground = &water;
     // Just above the water it is still in it, and falls no harder than that.
-    let floats = |p: Pos| water.carries(p.x, p.z).is_some_and(|high| p.y.saturating_sub(high) <= STAIR_MM);
+    let floats = |p: Pos| water.carries(p.x, p.z).is_some_and(|high| p.y.saturating_sub(high) <= STAIR_MM * limits.scale);
     if floats(*pos) {
         limits.fastest = limits.afloat;
     }
     if limits.spurred && reins.pct > 0 {
         let fast = i64::from(limits.fastest) * i64::from(reins.pct) / 100;
-        limits.fastest = fast.min(i64::from(FASTEST)) as i32;
+        limits.fastest = fast.min(i64::from(FASTEST) * i64::from(limits.scale)) as i32;
     }
     let limits = &limits;
     let (asked, way) = wish(reins, gait.heading, limits);
@@ -439,7 +488,8 @@ pub fn ride(
     gait.speed += (asked - gait.speed).clamp(-change, change);
 
     let (half, tall) = if limits.flies() { (AIR_WIDE_MM / 2, AIR_TALL_MM) } else { (HALF_MM, TALL_MM) };
-    let mut near = Near { ground, solids: Vec::new(), half, tall };
+    let scale = limits.scale;
+    let mut near = Near { ground, solids: Vec::new(), half: half * scale, tall: tall * scale, scale };
     let mut p = *pos;
     // The land or a solid may have come to where the body is: up it goes.
     p.y = p.y.max(ground.height(p.x, p.z));
@@ -449,7 +499,7 @@ pub fn ride(
     // What flies is only lifted out of what its gondola is in: whatever is built into the
     // room of its envelope leaves it where it is.
     let lift = |near: &Near, p: Pos| match limits.flies() {
-        true => near.blocked_in(&body(p)),
+        true => near.blocked_in(&body(p, limits.scale)),
         false => near.blocked(p),
     };
     while let Some(top) = lift(&near, p) {
@@ -470,7 +520,8 @@ pub fn ride(
     let (dx, x) = whole(gait.x, along(sin(gait.heading)));
     let (dz, z) = whole(gait.z, along(cos(gait.heading)));
     (gait.x, gait.z) = (x, z);
-    let pieces = (dx.abs().max(dz.abs()) + PIECE_MM - 1).max(PIECE_MM) / PIECE_MM;
+    let piece = limits.of(PIECE_MM);
+    let pieces = (dx.abs().max(dz.abs()) + piece - 1).max(piece) / piece;
     let part = |all: i32, k: i32| all * (k + 1) / pieces - all * k / pieces;
     let mut hits = 0;
     for k in 0..pieces {
@@ -481,7 +532,7 @@ pub fn ride(
             }
         }
         let floor = near.floor(p);
-        if standing && p.y.saturating_sub(floor) <= STAIR_MM {
+        if standing && p.y.saturating_sub(floor) <= near.stair() {
             p.y = floor;
         } else {
             standing = false;
@@ -496,12 +547,12 @@ pub fn ride(
     let mut landed = 0;
     if !standing {
         let floor = near.floor(p);
-        let (dy, rest) = whole(gait.y, i64::from(gait.up) - i64::from(GRAVITY / 2));
-        (gait.y, gait.up) = (rest, (gait.up - GRAVITY).max(-FASTEST_FALL));
+        let (dy, rest) = whole(gait.y, i64::from(gait.up) - i64::from(GRAVITY * scale / 2));
+        (gait.y, gait.up) = (rest, (gait.up - GRAVITY * scale).max(-FASTEST_FALL * scale));
         p.y = p.y.saturating_add(dy);
         if p.y <= floor {
             p.y = floor;
-            landed = (i64::from(-gait.up) * STEPS_PER_SECOND as i64 / i64::from(PARTS)) as u32;
+            landed = (i64::from(-gait.up) * STEPS_PER_SECOND as i64 / i64::from(PARTS) / i64::from(scale)) as u32;
             (gait.y, gait.up) = (0, 0);
             if floats(p) {
                 landed = 0;

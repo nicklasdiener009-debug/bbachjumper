@@ -6,7 +6,7 @@ mod walk;
 pub use bag::Bag;
 pub use walk::{at_water, crawl, on_ladder, step as walk, swims, Afloat, Motion, CREEP_MM_S, SPRINT_MM_S, WALK_MM_S};
 
-use ff_api::{Box3, Ground, PlayerId, Refusal, Solids, Stack, TeamId, LONGEST_NAME};
+use ff_api::{BodySize, Box3, Ground, PlayerId, Refusal, Solids, Stack, TeamId, LONGEST_NAME};
 use ff_base::{Bad, Pos, Reader, Wire, STEPS_PER_SECOND, STEPS_PER_TICK};
 use ff_content::{Amounts, Content, Form, ItemId, Recipe, RecipeId};
 use std::collections::{BTreeMap, VecDeque};
@@ -21,6 +21,8 @@ const MOST_TIMES: u16 = 100;
 const MOST_QUEUED: usize = 10;
 /// Whoever comes down slower has only jumped.
 const HARD_MM_S: u32 = 7000;
+/// No body is bigger than so many times its own measures, whatever the scale of the land.
+pub const MOST_FACTOR: i32 = 16;
 /// No recipe in the content takes longer than a day.
 const LONGEST_RUN: u32 = 24 * 3600 * STEPS_PER_SECOND as u32;
 
@@ -42,6 +44,8 @@ pub struct Player {
     pub team: TeamId,
     /// The middle between the feet.
     pub pos: Pos,
+    /// Not written with the rest: the world keeps who is small.
+    pub size: BodySize,
     pub input: Input,
     /// False when the connection is gone. The body stays and stands still.
     pub here: bool,
@@ -72,9 +76,9 @@ pub enum Done {
     },
 }
 
-/// Size of a body: a square of 600 mm, 1800 mm high.
-pub fn body(pos: Pos) -> Box3 {
-    walk::PERSON.at(pos)
+/// The space of a body of this factor: a square of 600 of its own mm, 1800 mm high.
+pub fn body(pos: Pos, factor: i32) -> Box3 {
+    walk::PERSON.sized(factor).at(pos)
 }
 
 /// The space of a clockwork spider that stands there.
@@ -158,6 +162,7 @@ impl Who {
                 name: name.to_string(),
                 team,
                 pos,
+                size: BodySize::default(),
                 input: Input::default(),
                 here: true,
                 put_away: false,
@@ -238,7 +243,7 @@ impl Who {
     }
 
     fn write(&self, out: &mut Vec<u8>) {
-        let Player { name, team, pos, input, here, put_away, bag } = &self.player;
+        let Player { name, team, pos, size: _, input, here, put_away, bag } = &self.player;
         (name.clone(), *team, *pos, (*here, *put_away)).put(out);
         (input.right, input.forward, input.turn).put(out);
         // one number for both, as old saves have it for running alone
@@ -260,7 +265,7 @@ impl Who {
         let input = Input { right, forward, turn, jump, sprint: gait == 1, crouch: gait == 2 };
         let bag = Bag::read(content, r, BAG_SLOTS)?;
         let new = Self {
-            player: Player { name, team, pos, input, here, put_away, bag },
+            player: Player { name, team, pos, size: BodySize::default(), input, here, put_away, bag },
             motion: Wire::get(r)?,
             mining: Wire::get(r)?,
             queue: Wire::get(r)?,
@@ -274,7 +279,7 @@ impl Who {
         let known = |s: &Stack| s.amount > 0 && content.item(s.item).is_some();
         let possible = |(left, taken): &(u32, Vec<Stack>)| *left <= LONGEST_RUN && taken.iter().all(known);
         let working = new.working.as_ref().is_none_or(|r| possible(r) && !new.queue.is_empty());
-        let good = good_name(&new.player.name) && new.motion.possible() && mining && away && queue && working;
+        let good = good_name(&new.player.name) && new.motion.possible(MOST_FACTOR) && mining && away && queue && working;
         good.then_some(new).ok_or(Bad::Value)
     }
 }
@@ -367,9 +372,10 @@ impl Players {
         }
     }
 
-    /// A leap, as loosed sprint greaves give. False when they are in the air already.
-    pub fn leap(&mut self, player: PlayerId, mm_per_s: i32) -> bool {
-        self.all.get_mut(&player).is_some_and(|who| who.motion.leap(mm_per_s))
+    /// A leap, as loosed sprint greaves give, on land of this scale. False when they are in the air already.
+    pub fn leap(&mut self, player: PlayerId, mm_per_s: i32, scale: i32) -> bool {
+        let one = self.all.get_mut(&player);
+        one.is_some_and(|who| who.motion.leap(mm_per_s, who.player.size.factor(scale)))
     }
 
     /// They walk on as they did, but don't run.
@@ -488,7 +494,8 @@ impl Players {
         for (&player, who) in self.all.iter_mut().filter(|(_, w)| !w.player.put_away) {
             if !carried.contains_key(&player) {
                 let (pace, input) = (who.pace.walk, &who.player.input);
-                let speed = walk::step(&mut who.player.pos, &mut who.motion, input, pace, ground, solids);
+                let factor = who.player.size.factor(ground.scale());
+                let speed = walk::step(factor, &mut who.player.pos, &mut who.motion, input, pace, ground, solids);
                 if speed > HARD_MM_S {
                     done.push(Done::Landed { player, speed });
                 }
