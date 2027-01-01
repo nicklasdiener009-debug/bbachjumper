@@ -54,6 +54,7 @@ material alone (`Make/factory_parts/motion.hlsl`), from four numbers per copy, s
 - The import keeps what hasn't changed. `FF_ONLY=hearth,belt_*,plank` makes only those new; what was never made is then not drawn, and is named in the log.
 - `-FFFactorySample` shows a made-up line of hearths south of the yard, without the client core; `-FFFactorySample=40000` so many of them, to measure.
 - `ff.Quality` 0, 1 or 2 on the console: low, middle or high, see `Data/quality.json`. `make.py costs --place=yard --out=FOLDER --levels` measures all three and says which one reaches 60 on this computer.
+- `make.py route --out=FOLDER` times every picture on fixed ways (`Data/routes.json`): field, riverside, and the same factory with 1, 20 and 100 running hearths. It gives the middle, the slowest 5 and 1 in 100 and the worst, for standing, walking, turning fast, opening the bag and building a belt.
 - `stat FFFactory` on the console shows what it costs.
 - Tests without Unreal: `python3 -m unittest -q test_factory` in `Make`.
 

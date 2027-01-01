@@ -1,0 +1,93 @@
+{
+	"about": "The fixed ways of `make.py route`, the same for every version of the game, so never move them: add new ones. `stand` is where the way begins, in metres east and north of the middle of the big map, and `hearths` the factories of running iron hearths that stand there, one run for each (Make/route.py). `bar` is what lies on the player's bar. `do` is explained in act.json. `parts` say what the player does from one second to another; each gets a row in the table.",
+	"factory": { "east": 2269, "north": -2218, "across": 10 },
+	"routes": [
+		{
+			"name": "field",
+			"stand": { "east": -80, "north": 2200 },
+			"seconds": 46,
+			"do": [
+				{ "at": 8, "screen": "bag" },
+				{ "at": 14, "screen": "" },
+				{ "at": 16, "for": 10, "forward": 1 },
+				{ "at": 26, "for": 10, "forward": 1, "sprint": true },
+				{ "at": 37, "for": 1, "turn": 180 },
+				{ "at": 38.5, "for": 1, "turn": -180 },
+				{ "at": 40, "for": 1, "turn": 180 },
+				{ "at": 41.5, "for": 1, "turn": -180 }
+			],
+			"parts": [
+				{ "name": "standing", "from": 2, "to": 8 },
+				{ "name": "opening the bag", "from": 8, "to": 9 },
+				{ "name": "bag open", "from": 9, "to": 14 },
+				{ "name": "walking", "from": 16, "to": 26 },
+				{ "name": "sprinting", "from": 26, "to": 36 },
+				{ "name": "turning fast", "from": 37, "to": 43 }
+			]
+		},
+		{
+			"name": "riverside",
+			"stand": { "east": 484, "north": -2884 },
+			"seconds": 46,
+			"do": [
+				{ "at": 0, "for": 1.5, "turn": 165, "up": -6 },
+				{ "at": 8, "screen": "bag" },
+				{ "at": 14, "screen": "" },
+				{ "at": 16, "for": 10, "forward": 0.6 },
+				{ "at": 26, "for": 10, "forward": 1, "sprint": true },
+				{ "at": 37, "for": 1, "turn": 180 },
+				{ "at": 38.5, "for": 1, "turn": -180 },
+				{ "at": 40, "for": 1, "turn": 180 },
+				{ "at": 41.5, "for": 1, "turn": -180 }
+			],
+			"parts": [
+				{ "name": "standing", "from": 2, "to": 8 },
+				{ "name": "opening the bag", "from": 8, "to": 9 },
+				{ "name": "bag open", "from": 9, "to": 14 },
+				{ "name": "walking", "from": 16, "to": 26 },
+				{ "name": "sprinting", "from": 26, "to": 36 },
+				{ "name": "turning fast", "from": 37, "to": 43 }
+			]
+		},
+		{
+			"name": "factory",
+			"stand": { "east": 2269, "north": -2278 },
+			"hearths": [1, 20, 100],
+			"bar": ["line:belt_1"],
+			"yard": [
+				{ "build": "chest", "east": 5, "north": -2 },
+				{ "build": "chest", "east": 5, "north": 10 }
+			],
+			"seconds": 62,
+			"do": [
+				{ "at": 2, "screen": "bag" },
+				{ "at": 7, "screen": "" },
+				{ "at": 8, "slot": 1 },
+				{ "at": 8, "for": 1.5, "turn": 125, "up": -8 },
+				{ "at": 10.5, "press": "place" },
+				{ "at": 11, "for": 2, "turn": -95, "up": 3 },
+				{ "at": 14, "press": "place" },
+				{ "at": 15, "press": "back" },
+				{ "at": 16, "for": 1.5, "turn": -30, "up": 5 },
+				{ "at": 18, "for": 9, "forward": 1, "sprint": true },
+				{ "at": 28, "for": 12, "forward": 0.5 },
+				{ "at": 28, "for": 3, "turn": 50 },
+				{ "at": 32, "for": 3, "turn": -50 },
+				{ "at": 41, "for": 1, "turn": 180 },
+				{ "at": 42.5, "for": 1, "turn": -180 },
+				{ "at": 44, "for": 1, "turn": 180 },
+				{ "at": 45.5, "for": 1, "turn": -180 },
+				{ "at": 48, "for": 1.5, "turn": 60, "up": -5 }
+			],
+			"parts": [
+				{ "name": "opening the bag", "from": 2, "to": 3 },
+				{ "name": "bag open", "from": 3, "to": 7 },
+				{ "name": "building a belt", "from": 8, "to": 16 },
+				{ "name": "coming closer", "from": 18, "to": 27 },
+				{ "name": "walking through", "from": 28, "to": 40 },
+				{ "name": "turning fast", "from": 41, "to": 47 },
+				{ "name": "beside a hearth", "from": 50, "to": 61 }
+			]
+		}
+	]
+}

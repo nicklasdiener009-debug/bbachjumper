@@ -22,6 +22,8 @@ Steps:
     land      pictures of a level of land without the rest of the game: --out=FOLDER [--level=/Game/Made/Brook/L_Brook];
               --fast takes them as the game itself draws, to see how long a picture takes;
               --set=NAME=VALUE,... changes single settings on top, to see what each costs
+    route     how long every picture takes while a player walks, turns, opens the bag and builds, with the slowest ones:
+              --out=FOLDER --levels=high,middle --runs=2, see Data/routes.json; about a minute and a half a way
     costs     what takes the time in a picture, setting by setting: --place=brook, yard, hearths, factory,
               or stage with --job=FOLDER, a folder as for look; --views=NAME,NAME takes only those;
               --out=FOLDER, see Data/costs.json. About five minutes a view;
@@ -562,6 +564,56 @@ def costs():
         stop("the game ended before the last trial; costs.txt holds what it got to")
 
 
+def route():
+    """How long every picture takes while a player walks, turns, opens the bag and builds (Data/routes.json), not only the
+    middle one as `costs`. --only=NAME,NAME for some of the ways, --levels=high,middle, --runs=2: the first run of a version
+    is a cold one. --size and --game as for `costs`. --screens takes pictures on the way instead, to see what was measured."""
+    sys.path.insert(0, str(HERE / "Make"))
+    import route as part
+    target = out()
+    given = dict(w[2:].split("=", 1) for w in sys.argv[1:] if w.startswith("--") and "=" in w)
+    names = [level["name"] for level in json.loads((HERE / "Data/quality.json").read_text("utf-8"))["levels"]]
+    levels = given.get("levels", "high").split(",")
+    if unknown := [level for level in levels if level not in names]:
+        stop(f"there is no level {unknown[0]}, only {' '.join(names)}")
+    ways = part.scripts(json.loads((HERE / "Data/routes.json").read_text("utf-8")))
+    only = given["only"].split(",") if "only" in given else list(ways)
+    if unknown := [name for name in only if name not in ways]:
+        stop(f"there is no way {unknown[0]}, only {' '.join(ways)}")
+    size, force = screen()
+    log = HERE / "Saved/Logs/FactoryFighter.log"
+    found, card, before = [], "", condition()
+    for level in levels:
+        for run_ in range(1, int(given.get("runs", 1)) + 1):
+            for name in only:
+                script = target / f"{name}.json"
+                script.write_text(json.dumps(ways[name]), "utf-8")
+                frames = target / f"{name}-{level}-{run_}.csv"
+                kept = settings()
+                with open(HERE / "Saved/Runs/GameUserSettings.ini", "a", encoding="utf-8") as file:
+                    file.write(part.bar(ways[name]["bar"]))
+                shots = target / f"{name}-{level}"
+                shots.mkdir(exist_ok=True)
+                seen = [f"-FFPictures={shots}"] if "--screens" in sys.argv else [f"-FFFrames={frames}"]
+                log.unlink(missing_ok=True)
+                # Nothing is drawn beforehand, nothing eased: the level as it is, as fast as it goes, by the real clock.
+                game("-RenderOffScreen", kept, f"-FFAct={script}", f"-FFPrepare={script}", *the_land(), *sky(), *force, "-unattended", *seen,
+                     f"-ExecCmds=ff.Adapt 0,ff.Quality {names.index(level)},r.VSync 0,t.MaxFPS 0", **size)
+                if "--screens" in sys.argv:
+                    continue
+                shots.rmdir()
+                if not frames.exists():
+                    stop(f"{name}: no picture was measured")
+                pictures, card = part.read(frames.read_text("utf-8"), log.read_text("utf-8-sig", "replace"))
+                found += part.rows(name, level, run_, ways[name], pictures)
+                # After every way, so that a crash leaves what was measured before it.
+                (target / "route.md").write_text(f"{part.table(found)}\n{card}, {size.get('wide', 1920)}x{size.get('high', 1080)}, "
+                                                 f"{'packaged' if 'game' in given else 'editor'} game. Before: {before}. Times in ms.\n", "utf-8")
+                (target / "route.tsv").write_text(part.sheet(found), "utf-8")
+    if found:
+        print((target / "route.md").read_text("utf-8"))
+
+
 def looks():
     """One job after the other. A job is ready when it holds a file called `ready`, which is copied last."""
     if "FF_HOME" not in os.environ:
@@ -653,7 +705,7 @@ def open_editor():
 
 
 STEPS = {"models": models, "library": library, "compile": compile_, "assets": assets, "test": test,
-         "space": space, "walk": walk, "act": act, "duel": duel, "pictures": pictures, "play": play, "menu": menu, "look": look, "land": land, "costs": costs, "looks": looks, "editor": open_editor, "package": package}
+         "space": space, "walk": walk, "act": act, "duel": duel, "pictures": pictures, "play": play, "menu": menu, "look": look, "land": land, "costs": costs, "route": route, "looks": looks, "editor": open_editor, "package": package}
 
 if __name__ == "__main__":
     chosen = [a for a in sys.argv[1:] if not a.startswith("--")] or FIRST

@@ -6,6 +6,6 @@ public class FFLook : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine" });
-		PrivateDependencyModuleNames.AddRange(new[] { "FFLink", "Json" });
+		PrivateDependencyModuleNames.AddRange(new[] { "FFLink", "Json", "RenderCore", "RHI" });
 	}
 }
