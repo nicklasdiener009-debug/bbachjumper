@@ -82,7 +82,7 @@ ask = {}; owned = {"recipes": set(), "machines": set(), "transports": set(), "st
 if {u["id"] for u in steps} != F: bad.append("lessons: every unlock of the path has tasks, and no other one")
 steps = [u for u in steps if u["id"] in F]
 UPKEEP = {p["item"] for e in ST.values() for p in e.get("upkeep", [])}
-RAW = {r["item"] for r in RES.values()} | {i for i, e in I.items() if e.get("falls_after")}; seen_raw = set()
+RAW = {r["item"] for r in RES.values()} | {i for i, e in I.items() if e.get("falls_after") or e.get("raw") and e["category"] == "food"}; seen_raw = set()
 for u in steps:
     for k in owned: owned[k] |= set(u["gives"].get(k, []))
     can = {p["item"] for r in owned["recipes"] for p in R[r]["outputs"]} | RAW

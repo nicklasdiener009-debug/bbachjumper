@@ -23,6 +23,10 @@ You start with bare hands. Break sticks off a tree and knock loose stones off a 
 |---|---|---|---|
 | Stick (also by hand) | Shaping Bench | 15 Oak Log | 90 Stick |
 | Loose Stone (also by hand) | Shaping Bench | 15 Limestone | 60 Loose Stone |
+| Millcap Bite (also by hand) | Copper Kitchen | 15 Millcap, 15 Blackberries | 15 Millcap Bite |
+| Millcap Bite with Hazelnut (also by hand) | Copper Kitchen | 15 Millcap, 15 Hazelnuts | 15 Millcap Bite |
+| Millcap Bite with Mushroom (also by hand) | Copper Kitchen | 15 Millcap, 15 Wild Mushrooms | 15 Millcap Bite |
+| Millcap Bite with Egg (also by hand) | Copper Kitchen | 15 Millcap, 15 Bird Eggs | 15 Millcap Bite |
 | Stone Axe (also by hand) | Joiner's Bench | 50 Stick, 50 Loose Stone | 10 Stone Axe |
 | Stone Pickaxe (also by hand) | Joiner's Bench | 50 Stick, 80 Loose Stone | 10 Stone Pickaxe |
 | Iron Bar (also by hand) | Smelting Hearth | 45 Iron Ore | 30 Iron Bar |

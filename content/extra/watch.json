@@ -144,6 +144,62 @@
     "loose_stone"
    ]
   },
+  "millcap_bite": {
+   "machines": [
+    "kitchen"
+   ],
+   "motion": "press",
+   "line": "A speckled cap is folded around a dark berry and pressed flat into one small bite.",
+   "in": [
+    "millcap",
+    "blackberries"
+   ],
+   "out": [
+    "millcap_bite"
+   ]
+  },
+  "nut_bite": {
+   "machines": [
+    "kitchen"
+   ],
+   "motion": "press",
+   "line": "A speckled cap is folded around a cracked hazelnut and pressed flat into one small bite.",
+   "in": [
+    "millcap",
+    "hazelnuts"
+   ],
+   "out": [
+    "millcap_bite"
+   ]
+  },
+  "mushroom_bite": {
+   "machines": [
+    "kitchen"
+   ],
+   "motion": "press",
+   "line": "A speckled cap is folded around a brown mushroom and pressed flat into one small bite.",
+   "in": [
+    "millcap",
+    "wild_mushroom"
+   ],
+   "out": [
+    "millcap_bite"
+   ]
+  },
+  "egg_bite": {
+   "machines": [
+    "kitchen"
+   ],
+   "motion": "press",
+   "line": "A speckled cap is dipped in beaten egg, folded and pressed flat into one small bite.",
+   "in": [
+    "millcap",
+    "bird_eggs"
+   ],
+   "out": [
+    "millcap_bite"
+   ]
+  },
   "stone_axe": {
    "machines": [
     "joiner_bench"
