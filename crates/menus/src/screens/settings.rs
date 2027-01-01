@@ -72,6 +72,7 @@ const KNOBS: [(&str, &[Knob]); 3] = [
         &[
             range("text", SMALLEST, LARGEST, 5.0, "settings.percent"),
             range("camera", 0.0, 100.0, 5.0, "settings.percent"),
+            range("hide_names", 0.0, 1.0, 1.0, "settings.on_off"),
         ],
     ),
 ];

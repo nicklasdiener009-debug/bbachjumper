@@ -437,6 +437,7 @@ impl Menus {
             made: None,
             near: Default::default(),
             pad: false,
+            hides: false,
             use_key: "E".into(),
             clicked: Default::default(),
             top: Default::default(),
@@ -1114,6 +1115,7 @@ impl Menus {
     }
 
     fn show(&mut self, ui: &mut Ui) -> Next {
+        self.kit.hides = self.settings.get("hide_names").and_then(Value::as_f64) == Some(1.0);
         // Before the game there is nothing to turn to.
         let page = self.open.filter(|s| !self.before && rail::entry(*s).is_some());
         self.kit.top.set(None);

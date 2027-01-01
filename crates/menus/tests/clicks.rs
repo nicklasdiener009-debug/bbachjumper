@@ -726,6 +726,58 @@ fn a_new_player_starts_a_world() {
     assert!(p.menus.place_of("Join friends").is_some());
 }
 
+#[test]
+fn a_private_world_is_begun_resumed_and_joined() {
+    // Somebody new finds no old one there, and begins alone.
+    let mut p = at_the_start(false);
+    p.click("Private team world");
+    assert!(p.menus.place_of("Resume").is_none(), "there is none yet");
+    p.click("How friends see you");
+    p.frame(vec![Event::Text("Ada".into())]);
+    p.click("Such as Copper Valley");
+    p.frame(vec![Event::Text("Hollow Oak".into())]);
+    assert!(p.menus.place_of("Other teams").is_none(), "nobody else ever begins there");
+    p.click("Begin");
+    p.wait(0.3);
+    let world = &p.door.0.start.book.worlds[0];
+    assert!(world.private && world.mine && !world.friends && !world.open);
+    assert_eq!(world.name, "Hollow Oak");
+
+    // The three ways of before are where they were, and the new one comes after them.
+    let mut p = at_the_start(true);
+    let places = ["My worlds", "Start a world", "Join friends", "Private team world", "Settings"];
+    let heights = places.map(|words| p.menus.place_of(words).unwrap().top());
+    assert!(heights.is_sorted(), "{heights:?}");
+    p.click("Private team world");
+    assert!(p.menus.place_of("Copper Valley").is_none(), "that one is shared");
+    p.click("Friends may come in by invitation");
+    assert!(!p.door.0.start.book.worlds[3].friends);
+    p.click("Ash and Ada");
+    assert!(p.menus.place_of("Friends may come in").is_none(), "its host says who comes in");
+    p.click("Hollow Oak");
+    p.click("Play");
+    p.wait(0.3);
+    assert_eq!(p.door.0.start.link.name, "Hollow Oak");
+
+    let mut p = at_the_start(true);
+    p.click("Private team world");
+    p.click("Join by invitation");
+    p.menus.paste(&format!("{FRIENDS}/ABCDEFGH"));
+    p.rest();
+    p.click("Join them");
+    assert_eq!(p.door.0.start.book.worlds.last().unwrap().address, FRIENDS);
+}
+
+#[test]
+fn nothing_tells_who_plays_while_others_watch() {
+    let mut p = at_the_start(true);
+    p.click("My worlds");
+    assert!(p.menus.place_of("Copper Valley").is_some());
+    p.menus.set(json!({"hide_names": 1.0}).as_object().unwrap().clone(), Default::default());
+    p.rest();
+    assert!(p.menus.place_of("Copper Valley").is_none());
+}
+
 /// With few pictures a second a whole click, the way to the next place and some typing come in one picture.
 #[test]
 fn a_click_counts_although_the_mouse_is_gone_again() {
@@ -880,10 +932,10 @@ fn worlds_are_played_again_and_only_those_of_friends_forgotten() {
     assert!(!p.door.0.start.book.worlds[0].friends);
     p.click("World of friends");
     p.click("Forget");
-    assert_eq!(p.door.0.start.book.worlds.len(), 3, "asks first");
+    assert_eq!(p.door.0.start.book.worlds.len(), 5, "asks first");
     p.wait(0.7);
     p.click("Really forget");
-    assert_eq!(p.door.0.start.book.worlds.len(), 2);
+    assert_eq!(p.door.0.start.book.worlds.len(), 4);
     p.click("The old mill");
     // Other settings than the world's are changed from here too, and lead back.
     p.click("Settings");
