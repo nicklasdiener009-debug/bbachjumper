@@ -16,6 +16,7 @@ use ff_hands::{
     REACH,
 };
 use ff_protocol::Doing;
+use ff_terrain::ThingKind;
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 use std::path::{Path, PathBuf};
@@ -1429,10 +1430,8 @@ fn moved(view: &View, p: &Proposal, section: &Section, moving: &Moving) -> Plann
 /// What `command` would put into the bag.
 fn gathered(view: &View, command: Option<&PlayerCommand>) -> (Option<ItemId>, Option<ItemId>) {
     let Some(item) = command.and_then(|c| stands_there(view, c)) else { return (None, None) };
-    // a piece of gear of one's own counts like a tool in the bag
-    let own = |i| u32::from(view.pieces.iter().any(|p| p.item == i));
-    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum::<u32>() + own(i);
-    let by = view.content.by_hand(item, in_bag);
+    let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum::<u32>();
+    let by = view.content.by_hand(item, in_bag, &view.own_tools());
     (Some(by.item), by.lacks)
 }
 
@@ -1441,7 +1440,11 @@ fn stands_there(view: &View, command: &PlayerCommand) -> Option<ItemId> {
         PlayerCommand::Mine { deposit } => Some(view.content.resource(view.land.deposit(*deposit)?.resource)?.item),
         PlayerCommand::Chop { at } => {
             let mut item = None;
-            view.land.land().standing(&Box3 { low: *at, high: *at }, &mut |kind, _, _| {
+            let here = Box3 { low: *at, high: *at };
+            view.land.land().standing(&here, &mut |kind, _, _| {
+                item = item.or(view.content.felled(&kind.name).map(|f| f.0));
+            });
+            view.land.land().growing(&here, &mut |kind, _| {
                 item = item.or(view.content.felled(&kind.name).map(|f| f.0));
             });
             item
@@ -1469,7 +1472,7 @@ fn find_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Opti
         .map(|(_, at)| at)
 }
 
-/// The foot of the tree within reach that the look meets first, before the land behind it.
+/// The foot of the tree or bush within reach that the look meets first, before the land behind it.
 fn tree_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Option<Pos> {
     // A little more than arm's reach, so that one a step too far is still told as a tree.
     let far = HAND_REACH_MM as i32 + 2000;
@@ -1478,7 +1481,7 @@ fn tree_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Opti
     let end = look.hit.map_or(REACH, |h| h.distance);
     let way = unit(direction);
     let mut first: Option<(f64, Pos)> = None;
-    view.land.land().standing(&area, &mut |kind, foot, solid| {
+    let mut meet = |kind: &ThingKind, foot: Pos, solid: &Box3| {
         if view.content.felled(&kind.name).is_none() || view.felled.contains(&(foot.x, foot.y, foot.z)) {
             return;
         }
@@ -1493,6 +1496,14 @@ fn tree_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Opti
         if near <= leave && first.is_none_or(|f| near < f.0) {
             first = Some((near, foot));
         }
+    };
+    view.land.land().standing(&area, &mut meet);
+    // A bush stops nobody and so has no box: it is aimed at as one of about its size.
+    view.land.land().growing(&area, &mut |kind, foot| {
+        let half = i32::from(kind.half_mm).clamp(300, 900);
+        let high = i32::from(kind.height_mm).clamp(500, 2000);
+        let solid = Box3 { low: foot.plus(Pos::new(-half, 0, -half)), high: foot.plus(Pos::new(half, high, half)) };
+        meet(kind, foot, &solid);
     });
     first.map(|f| f.1)
 }

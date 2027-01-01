@@ -138,9 +138,11 @@ item.padded_hose.description | Quilting for arms and legs. Good against blunt bl
 item.riveted_coif.description | A hood of riveted iron. Good against cuts.
 item.riveted_shirt.description | A shirt of riveted iron. Good against cuts.
 item.riveted_hose.description | Riveted iron for arms and legs. Good against cuts.
-item.felling_hatchet.description | A hatchet for felling. On the belt of your tools it makes hands quicker at logs.
-item.miners_pick.description | A pick for veins and rock. With it on, ore comes faster.
-item.field_sickle.description | A sickle for the harvest. With it on, crops come faster.
+item.felling_hatchet.description | A plain hatchet. Every part of it can be another one.
+item.miners_pick.description | A plain pick for veins and rock. Every part of it can be another one.
+item.field_sickle.description | A plain sickle for the harvest. Every part of it can be another one.
+item.digging_spade.description | A plain spade for clay and sand. Every part of it can be another one.
+item.tuned_rod.description | A plain rod with an iron tip. What the tip is of, it hears. Only prospectors feel it.
 item.plate_helm.description | A steel helm. Good against cuts and thrusts, weak to a mace.
 item.plate_breast.description | Steel for chest and belly. Good against cuts and thrusts, weak to a mace.
 item.plate_legs.description | Steel for arms and legs. Good against cuts and thrusts, weak to a mace.

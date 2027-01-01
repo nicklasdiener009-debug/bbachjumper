@@ -624,11 +624,14 @@ pub struct Catalogue {
     pub trades: BTreeMap<String, Knack>,
     pub skills: BTreeMap<String, Skill>,
     pub fare: BTreeMap<String, Knack>,
+    /// What tools are put together from, and the goods that are.
+    pub tool_parts: BTreeMap<String, crate::ToolPart>,
+    pub patterns: BTreeMap<String, crate::Pattern>,
     pub parts: BTreeMap<String, Part>,
     pub slots: Vec<Slot>,
     pub texts: BTreeMap<String, String>,
     pub lessons: Vec<Lesson>,
-    /// The balance numbers of fights and gear, for the page that compares weapons and armour, of keepsakes and of cellars.
+    /// The balance numbers of fights and gear, for the page that compares weapons and armour, of keepsakes, tools and cellars.
     pub fights: BTreeMap<String, f64>,
     /// How many ranks a branch of skills has.
     pub skill_ranks: usize,
@@ -742,13 +745,26 @@ impl Catalogue {
             trades: list(files, "trades").unwrap_or_default(),
             skills: list(files, "skills").unwrap_or_default(),
             fare: list(files, "fare").unwrap_or_default(),
+            tool_parts: list(files, "tool_parts").unwrap_or_default(),
+            patterns: list(files, "patterns").unwrap_or_default(),
             fights: list::<Number>(files, "balance")
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|(id, _)| {
-                    ["fight_", "gear_", "forge_", "smith_", "keepsake_", "cellar_", "guild_", "lend_hand_"]
-                        .iter()
-                        .any(|start| id.starts_with(start))
+                    [
+                        "fight_",
+                        "gear_",
+                        "forge_",
+                        "smith_",
+                        "keepsake_",
+                        "cellar_",
+                        "guild_",
+                        "lend_hand_",
+                        "tool_",
+                        "dowse_",
+                    ]
+                    .iter()
+                    .any(|start| id.starts_with(start))
                 })
                 .map(|(id, n)| (id, n.value))
                 .collect(),
@@ -783,7 +799,7 @@ impl Catalogue {
             all.texts = typed(&texts, file)?;
         }
         // What gear is put together from is told by name; a translation goes before the name in the data.
-        for (folder, kind) in [("components", "component"), ("reactions", "reaction")] {
+        for (folder, kind) in [("components", "component"), ("reactions", "reaction"), ("tool_parts", "tool_part")] {
             for (id, named) in list::<Told>(files, folder).unwrap_or_default() {
                 all.texts.entry(format!("{kind}.{id}.name")).or_insert(named.name);
                 all.texts.entry(format!("{kind}.{id}.description")).or_insert(named.description);

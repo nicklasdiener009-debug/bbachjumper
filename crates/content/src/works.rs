@@ -160,6 +160,8 @@ words! {
         Tire "tire",
         /// Mates within ten metres get so much breath, in percent.
         Rally "rally",
+        /// Gathers so many percent faster as long as it goes on without a break of `seconds`, each time more.
+        Swing "swing",
     }
     /// What has to be so for a number to count. The world looks a few times a second.
     While WHILES {
@@ -202,6 +204,10 @@ words! {
         Throwing "throwing",
         Fetching "fetching",
         Travelling "travelling",
+        /// A spade.
+        Digging "digging",
+        /// A rod.
+        Listening "listening",
     }
 }
 

@@ -202,7 +202,7 @@ impl Two {
         let ground = c.resources.iter().filter(|r| r.item == id).map(|r| r.id.clone()).next();
         if let Some(kind) = ground {
             let has = |i: ItemId| self.s.players[who].has(&c.item(i).unwrap().id);
-            if let Some(tool) = c.by_hand(id, has).lacks {
+            if let Some(tool) = c.by_hand(id, has, &[]).lacks {
                 self.obtain(who, &c.item(tool).unwrap().id, 1);
             }
             return self.gather(who, &kind, item, amount);
@@ -210,7 +210,8 @@ impl Two {
         // What comes loose where there is no tool yet.
         let loose = |r: &&ff_content::Resource| {
             let has = |i: ItemId| self.s.players[who].has(&c.item(i).unwrap().id);
-            c.item(r.item).unwrap().by_tool.is_some_and(|t| t.without == id) && c.by_hand(r.item, has).lacks.is_some()
+            c.item(r.item).unwrap().by_tool.is_some_and(|t| t.without == id)
+                && c.by_hand(r.item, has, &[]).lacks.is_some()
         };
         let near = c.resources.iter().filter(loose).min_by_key(|r| self.away(who, &r.id));
         if let Some(from) = near.map(|r| r.id.clone()) {

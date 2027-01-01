@@ -1,0 +1,4 @@
+[
+  {"id": "digging", "name": "Digging", "description": "Its edge is worn to the shape of the ground.", "levels": [{"at": 100, "stats": {"gather": 5, "harm": -1}}, {"at": 400, "stats": {"gather": 10, "harm": -2}, "traits": {"hard": 1}}, {"at": 1200, "stats": {"gather": 16, "harm": -4}, "traits": {"hard": 1}}]},
+  {"id": "listening", "name": "Listening", "description": "It knows your hands, and they know it.", "levels": [{"at": 12, "stats": {"gather": 5, "harm": -1}}, {"at": 40, "stats": {"gather": 10, "harm": -2}, "traits": {"true": 1}}, {"at": 120, "stats": {"gather": 16, "harm": -4}, "traits": {"true": 1}}]}
+]

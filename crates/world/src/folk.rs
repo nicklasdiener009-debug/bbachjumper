@@ -148,8 +148,7 @@ impl World {
     pub(crate) fn set_pace_of(&mut self, player: PlayerId) {
         let (k, gait) = (self.knack(player), self.gait(player));
         let walk = k.walk_pct * gait.pct / 100 * self.gear_pace_pct(player) / 100 * self.claw_walk_pct(player) / 100;
-        let by_tool = self.players.gathering(player).map_or(100, |item| self.by_hand(player, item).pace_pct);
-        let gather = self.tool_pace(player, k.gather_pct * by_tool / 100);
+        let gather = self.hand_pace(player, k.gather_pct);
         self.players.set_pace(player, Pace { walk, hand: k.hand_pct, gather });
         // a horse runs on its own legs
         if !gait.runs && !self.animals.carries(player) {

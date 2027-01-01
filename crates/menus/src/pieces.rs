@@ -2,7 +2,7 @@
 //! the pieces fly in and close it. The pieces lie in `art/parts`, cut by `assets/source/models/fine/menu_parts.py`; their
 //! colours are those of the large picture.
 
-use crate::look::{framing, read_webp, LARGE};
+use crate::look::{framing, read_png, read_webp, LARGE, MODELS};
 use crate::measured::LIT;
 use egui::epaint::Mesh;
 use egui::{pos2, vec2, Color32, ColorImage, Painter, Pos2, Rect, Shape, TextureHandle, TextureOptions, Vec2};
@@ -81,12 +81,18 @@ impl Pieces {
         self.draw(p, key, on, share, lines, true)
     }
 
-    /// Only the lines of a thing, small, in the same place as its picture would have. False: it has none, or they are not
-    /// ready yet.
+    /// Only the lines of a thing, small, in the same place as its picture would have. False: there is no picture of it, or
+    /// they are not ready yet.
     pub fn outline(&self, p: &Painter, key: &str, on: Rect, strength: f32) -> bool {
-        let Ok(n) = PARTS.binary_search_by_key(&key, |(k, _)| k) else { return false };
-        let ((key, parts), finer) = (PARTS[n], finer(on.width() * p.pixels_per_point()));
-        let Ok(n) = LARGE.binary_search_by_key(&key, |(k, _)| k) else { return false };
+        let of =
+            |all: &[(&'static str, &'static [u8])]| all.binary_search_by_key(&key, |(k, _)| k).ok().map(|n| all[n]);
+        let pixels = on.width() * p.pixels_per_point();
+        let (key, finer, from) = match (of(PARTS), of(LARGE), of(MODELS)) {
+            (Some((key, parts)), Some((_, large)), _) => (key, finer(pixels), Err((large, parts))),
+            // Without pieces its small picture has to do.
+            (_, _, Some((key, small))) => (key, if pixels < 110.0 { 2 } else { 1 }, Ok(small)),
+            _ => return false,
+        };
         let mut kept = self.1.borrow_mut();
         // Also those that are out of sight by now, or they would keep the others waiting for ever.
         for one in kept.iter_mut() {
@@ -114,7 +120,13 @@ impl Pieces {
                 let (ready, coming) = channel();
                 std::thread::spawn(move || {
                     // Nobody may want it any more.
-                    let _ = ready.send(edges(key, &read_webp(LARGE[n].1), &read_webp(parts), finer));
+                    let _ = ready.send(match from {
+                        Err((large, parts)) => edges(key, &read_webp(large), &read_webp(parts), finer),
+                        Ok(small) => {
+                            let picture = read_png(small);
+                            edges(key, &picture, &traced(&picture), finer)
+                        }
+                    });
                 });
                 p.ctx().request_repaint();
                 Outline { key, finer, coming: Some(coming), made: None }
@@ -249,6 +261,64 @@ fn edges(key: &str, picture: &ColorImage, parts: &ColorImage, finer: usize) -> O
     Some((ColorImage::new(small, lines), scale, middle))
 }
 
+/// Lines for a thing that was never cut into pieces: where its picture ends, and where light and dark meet in it.
+fn traced(picture: &ColorImage) -> ColorImage {
+    let [w, h] = picture.resolution();
+    let mut soft: Vec<[f32; 2]> = picture
+        .pixels()
+        .iter()
+        .map(|c| [f32::from(c.a()), 0.3 * f32::from(c.r()) + 0.6 * f32::from(c.g()) + 0.1 * f32::from(c.b())])
+        .collect();
+    let near = |of: &[[f32; 2]], x: usize, y: usize, dx: i32, dy: i32| {
+        let (x, y) = (x as i32 + dx, y as i32 + dy);
+        let inside = x >= 0 && y >= 0 && x < w as i32 && y < h as i32;
+        if inside {
+            of[y as usize * w + x as usize]
+        } else {
+            [0.0; 2]
+        }
+    };
+    // Grain of wood and straw is no line.
+    for (dx, dy) in [(1, 0), (0, 1), (1, 0), (0, 1)] {
+        let old = soft.clone();
+        for (i, to) in soft.iter_mut().enumerate() {
+            let [a, b, c] = [-1, 0, 1].map(|n| near(&old, i % w, i / w, dx * n, dy * n));
+            *to = [0, 1].map(|k| 0.25 * a[k] + 0.5 * b[k] + 0.25 * c[k]);
+        }
+    }
+    let slope: Vec<[f32; 2]> = (0..w * h)
+        .map(|i| {
+            let at = |dx, dy| near(&soft, i % w, i / w, dx, dy);
+            let (right, left, down, up) = (at(1, 0), at(-1, 0), at(0, 1), at(0, -1));
+            // The rim counts as much as the strongest line inside.
+            let [rim, inner] = [0, 1].map(|k| [right[k] - left[k], down[k] - up[k]]);
+            if rim[0].hypot(rim[1]) > 40.0 {
+                rim
+            } else {
+                inner.map(|v| 2.0 * v)
+            }
+        })
+        .collect();
+    let steep = |x: usize, y: usize, dx: i32, dy: i32| {
+        let [a, b] = near(&slope, x, y, dx, dy);
+        a.hypot(b)
+    };
+    let line = |i: usize| {
+        let (x, y, [a, b]) = (i % w, i / w, slope[i]);
+        let here = a.hypot(b);
+        // Only the crest, so that a line stays thin.
+        let way = |v: f32| if v.abs() > 0.38 * here { v.signum() as i32 } else { 0 };
+        let (dx, dy) = (way(a), way(b));
+        let crest = here >= steep(x, y, dx, dy) && here > steep(x, y, -dx, -dy);
+        if crest {
+            ((here - 26.0) * 4.0).clamp(0.0, 255.0) as u8
+        } else {
+            0
+        }
+    };
+    ColorImage::new([w, h], (0..w * h).map(|i| Color32::from_rgb(0, line(i), 0)).collect())
+}
+
 /// Cuts the picture along the pieces and lays them beside each other.
 fn cut(key: &str, picture: &ColorImage, parts: &ColorImage) -> Option<Cut> {
     let [w, h] = picture.resolution();
@@ -329,6 +399,17 @@ mod tests {
             assert!(cut.pieces.len() > 3, "{key}: {}", cut.pieces.len());
             let seen = |c: &ColorImage| c.pixels().iter().filter(|c| c.a() > 128).count() as f64;
             assert!(seen(&cut.sheet) > 0.99 * seen(&picture), "{key}: {} of {}", seen(&cut.sheet), seen(&picture));
+        }
+    }
+
+    /// A thing without pieces has lines too: thin ones, along its rim and inside it.
+    #[test]
+    fn every_picture_has_lines() {
+        for key in ["structure.plank_floor", "arms.gale", "machine.hearth"] {
+            let picture = read_png(MODELS.iter().find(|(k, _)| *k == key).expect(key).1);
+            let lit = traced(&picture).pixels().iter().filter(|c| c.g() > 100).count();
+            let seen = picture.pixels().iter().filter(|c| c.a() > 128).count();
+            assert!(lit > 150 && lit * 2 < seen, "{key}: {lit} of {seen}");
         }
     }
 }

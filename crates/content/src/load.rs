@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 mod crafts;
+mod tools;
 mod works;
 
 const TICKS_PER_MINUTE: u32 = 1200;
@@ -201,6 +202,8 @@ fn tool_kind(e: &Entry, kind: &str) -> Result<ToolKind, String> {
         "axe" => Ok(ToolKind::Axe),
         "pick" => Ok(ToolKind::Pick),
         "rod" => Ok(ToolKind::Rod),
+        "spade" => Ok(ToolKind::Spade),
+        "sickle" => Ok(ToolKind::Sickle),
         k => e.wrong(&format!("tool {k}")),
     }
 }
@@ -489,7 +492,7 @@ fn entries(files: &BTreeMap<String, Vec<u8>>, kind: &str) -> Result<Vec<(String,
     Ok(all.into_iter().collect())
 }
 
-const KINDS: [&str; 26] = [
+const KINDS: [&str; 27] = [
     "items",
     "recipes",
     "machines",
@@ -516,6 +519,7 @@ const KINDS: [&str; 26] = [
     "components",
     "reactions",
     "habits",
+    "tool_parts",
 ];
 
 /// The percentages of a trade, a meal or a drink, which must give something and take something, or of a skill,
@@ -1464,6 +1468,7 @@ impl Content {
 
         let gear = ["traits", "patterns", "components", "reactions", "habits"].map(&mut each);
         let gear = works::read(n, gear)?;
+        let tool_parts = tools::read(n, each("tool_parts"))?;
 
         let mut balance = BTreeMap::new();
         for (id, mut e) in each("balance") {
@@ -1511,11 +1516,13 @@ impl Content {
             guilds,
             refining,
             gear,
+            tool_parts,
             titles,
             balance,
             hash,
         };
         works::fair(&content)?;
+        tools::whole(&content)?;
         Ok(content)
     }
 }

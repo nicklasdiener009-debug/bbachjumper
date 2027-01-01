@@ -30,12 +30,15 @@ pub struct Item {
     pub by_tool: Option<ByTool>,
 }
 
-/// What hands fell trees or break rock with, or hold over the ground to hear what lies in it.
+/// What hands fell trees or break rock with, or hold over the ground to hear what lies in it. Without a spade or a
+/// sickle they get the same, only slower.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ToolKind {
     Axe,
     Pick,
     Rod,
+    Spade,
+    Sickle,
 }
 
 /// An item that hands gather with. The best one in the bag is used by itself. The pace of a rod is how far it hears.
@@ -58,8 +61,9 @@ pub struct ByTool {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ByHand {
     pub item: ItemId,
-    /// The tool they use.
+    /// The tool they use, and which of their own ones it is, if it is one.
     pub tool: Option<ItemId>,
+    pub own: Option<usize>,
     pub pace_pct: u32,
     /// The simplest tool that would get what is really here, if they have none that does.
     pub lacks: Option<ItemId>,
@@ -592,6 +596,8 @@ pub struct Content {
     pub refining: Vec<Refining>,
     /// What gear can be put together from and what comes of it.
     pub gear: crate::GearRules,
+    /// What tools are put together from, by slot, tool and number.
+    pub tool_parts: Vec<crate::ToolPart>,
     /// The names for people of each list, by the name of its folder. See `title`.
     pub titles: BTreeMap<&'static str, Vec<String>>,
     pub balance: BTreeMap<String, i64>,
@@ -618,22 +624,6 @@ impl Content {
         logs.or_else(|| self.resources.iter().find_map(|r| r.felled.get(sort).map(|f| (r.item, *f))))
     }
 
-    /// What hands get where `item` is, with what is in the bag.
-    pub fn by_hand(&self, item: ItemId, in_bag: impl Fn(ItemId) -> u32) -> ByHand {
-        let plain = ByHand { item, tool: None, pace_pct: 100, lacks: None };
-        let switched_on = self.balance.get("tools_needed").is_some_and(|n| *n > 0);
-        let Some(needs) = self.item(item).and_then(|i| i.by_tool).filter(|_| switched_on) else { return plain };
-        let tools = self.items.iter().enumerate().filter_map(|(n, i)| Some((ItemId(n as u16), i.tool?)));
-        let good = || tools.clone().filter(|(_, t)| t.kind == needs.kind && t.level >= needs.level);
-        match good().filter(|(i, _)| in_bag(*i) > 0).max_by_key(|(_, t)| (t.pace_pct, t.level)) {
-            Some((tool, t)) => ByHand { item, tool: Some(tool), pace_pct: t.pace_pct, lacks: None },
-            None => {
-                let lacks = good().min_by_key(|(_, t)| t.level).map(|(i, _)| i);
-                ByHand { item: needs.without, tool: None, pace_pct: 100, lacks }
-            }
-        }
-    }
-
     /// The level that a rod needs to hear this ore: that of the pick which breaks it.
     pub fn rod_for(&self, ore: ItemId) -> u8 {
         self.item(ore).and_then(|i| i.by_tool).filter(|t| t.kind == ToolKind::Pick).map_or(1, |t| t.level.min(200))
@@ -645,12 +635,6 @@ impl Content {
         let mut tools = bag.filter(is_tool);
         let first = tools.clone().next();
         tools.find(|t| Some(*t) == last).or(first)
-    }
-
-    /// The best rod among these goods: its level, how far it hears, in percent, and what it is.
-    pub fn best_rod(&self, bag: impl Iterator<Item = ItemId>) -> Option<(u8, u32, ItemId)> {
-        let rods = bag.filter_map(|item| Some((self.item(item)?.tool.filter(|t| t.kind == ToolKind::Rod)?, item)));
-        rods.map(|(tool, item)| (tool.level, tool.pace_pct, item)).max()
     }
 
     pub fn trade(&self, trade: Trade) -> Option<&Knack> {

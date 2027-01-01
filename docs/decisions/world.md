@@ -128,7 +128,6 @@ up to eight pieces of a load float along it, so nothing is sent while they are u
 are drawn as goods lying in the world, so no engine code was needed. Other teams are not told, as they would learn where a
 team has its booms.
 
-
 **2026-12-26, caves to explore.** The small mound at each cave on the planning map is now a hill of great rocks with passages, a chamber, side nooks with things to pick up, two chests and a richer one at the far end (`deepcave` in `content/source/caches.json`: silver, gold ore, garnets). There are twenty, from two plans and their mirror images (`world/caves.py`). The land has one height at a place, so a cave stands on level ground and its hill is built round it: no new rule in the simulation, no change to the map pack or to saves, no new engine code. Rock is a box of the kind `crag`, which `FFBlocks` already draws as one of the land's rocks; a plain stone box inside each closes the gaps between them, and a floor slab just under the ground keeps plants out. Roads stay 34 m away and trees 28 m. Rejected: holes in the land's surface, which would need a rule in `crates/terrain` and `FFLand` and a new map pack. Not seen in Unreal yet: how dark it is inside and what the many rocks cost are unmeasured.
 
 **2026-12-26, noisy factories.** Every machine has a loudness in the data, worked out from its power with a few set by hand.
@@ -299,6 +298,8 @@ the eye as before.
 
 **2026-12-27, no land plants under water.** Bushes stood in the river, because stones on its bed counted as bare
 ground, which they like a little. Bare ground under water is now a ground of its own (`Sunken`), for stones only.
+
+2026-12-27: Bushes are picked like a tree is chopped, by the same command at the foot: hazel gives hazelnuts, bramble blackberries, shrub sticks, all with bare hands. A picked bush is on the same list as a felled tree, so it is bare for everybody and fills again after the same time. One with something built over it gives nothing.
 
 **2026-12-27, what stone is made of shows from close by.** Stones, gravel, earth and rock had nothing finer than about 5 mm: their
 pictures were blurred last, to be calm, and a player who stood before a stone saw a blur. Now they carry a sandy grain, pits, chips

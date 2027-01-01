@@ -62,7 +62,7 @@ impl Weight {
 }
 
 /// Pictures of the models by content id, from `art/models`.
-const MODELS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/models.rs"));
+pub(crate) const MODELS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/models.rs"));
 const MODEL: usize = 256;
 /// The goods again, from `art/large`, each read when it is shown larger than `MODEL`.
 pub(crate) const LARGE: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/large.rs"));
@@ -83,6 +83,7 @@ pub struct Look {
     /// A round soft shade; see `measured.rs`.
     pub soft: TextureHandle,
     pub pieces: crate::pieces::Pieces,
+    pub tools: crate::tool_look::Tools,
     backdrop: OnceCell<TextureHandle>,
 }
 
@@ -141,6 +142,7 @@ impl Look {
             bust: Figure::bust(),
             soft: ctx.load_texture("soft shade", soft(), TextureOptions::LINEAR),
             pieces: Default::default(),
+            tools: Default::default(),
             backdrop: OnceCell::new(),
         }
     }

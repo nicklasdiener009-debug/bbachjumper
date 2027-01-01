@@ -11,6 +11,8 @@ wire_enum! {
         2 Swap { piece: u16, socket: u8, part: u16 },
         /// Puts an own piece on, or takes it off.
         3 Wear { piece: u16, on: bool },
+        /// Puts other first parts into an own tool. `base` and `work` as in `Make`. The piece keeps its habits.
+        4 Refit { piece: u16, base: u32, work: [u8; 6] },
     }
 }
 

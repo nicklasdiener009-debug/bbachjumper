@@ -1,0 +1,9 @@
+[
+  {"id": "cleaving", "name": "Cleaving Head", "part": "head", "number": 0, "stage": "settlement", "tools": ["axe"], "amount": 3},
+  {"id": "splitting", "name": "Splitting Head", "part": "head", "number": 1, "stage": "settlement", "tools": ["axe"], "amount": 4, "pace_pct": 80, "trick": {"does": "makes", "into": "charcoal"}},
+  {"id": "sifting", "name": "Sifting Blade", "part": "head", "number": 0, "stage": "settlement", "tools": ["spade"], "amount": 3, "good_for": ["iron_ore"], "trick": {"does": "finds", "every": 20, "what": {"iron_ore": "slag"}}},
+  {"id": "metal_iron", "name": "Iron", "part": "metal", "number": 0, "stage": "settlement", "item": "iron_bar", "level": 2, "pace_pct": 125, "hears": {"level": 1, "reach_pct": 80, "calls": ["iron_ore"]}},
+  {"id": "haft_log", "name": "Whole Log", "part": "haft", "number": 0, "stage": "settlement", "item": "log", "amount": 1},
+  {"id": "bare", "name": "Bare", "part": "binding", "number": 0, "stage": "settlement"},
+  {"id": "bind_slag", "name": "Slag Wool", "part": "binding", "number": 1, "stage": "settlement", "item": "slag", "amount": 1, "wear_pct": 120, "pace_pct": 95}
+]

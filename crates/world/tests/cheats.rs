@@ -514,9 +514,11 @@ fn gear(w: &World, me: PlayerId, rng: &mut Rng, at: (EntityId, ItemId, Pos), amo
         parts.push(pick(rng, &numbers).unwrap());
     }
     let (small, yes) = (rng.below(12) as u8, rng.below(2) == 0);
-    match rng.below(19) {
+    let base = if yes { 0 } else { rng.below(1 << 14) as u32 };
+    match rng.below(20) {
+        19 => GearAct::Craft { act: CraftAct::Refit { piece, base, work: [100; 6] } },
         0..=2 => {
-            let act = CraftAct::Make { item: pick(rng, &goods).unwrap_or(item), base: 0, parts, work: [100; 6] };
+            let act = CraftAct::Make { item: pick(rng, &goods).unwrap_or(item), base, parts, work: [100; 6] };
             GearAct::Craft { act }
         }
         3 => GearAct::Craft { act: CraftAct::Swap { piece, socket: small, part: pick(rng, &numbers).unwrap() } },

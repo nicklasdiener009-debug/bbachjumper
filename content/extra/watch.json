@@ -368,6 +368,34 @@
     "field_sickle"
    ]
   },
+  "digging_spade": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "A plate is beaten into a blade with a socket, and a haft driven in.",
+   "in": [
+    "iron_bar",
+    "peg"
+   ],
+   "out": [
+    "digging_spade"
+   ]
+  },
+  "tuned_rod": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "A tip is drawn fine and set where a split branch comes together.",
+   "in": [
+    "iron_bar",
+    "peg"
+   ],
+   "out": [
+    "tuned_rod"
+   ]
+  },
   "iron_bar": {
    "machines": [
     "hearth"

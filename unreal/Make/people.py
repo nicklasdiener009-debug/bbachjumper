@@ -10,6 +10,7 @@ import unreal
 
 from common import ASSETS, MODELS, bring, fail, fresh, picture, save
 from graph import Graph
+import tool_look
 
 FOLDER = "/Game/Made/People"
 FROM = os.path.join(MODELS, "people")
@@ -148,6 +149,22 @@ def steel(name, tex):
     look.g.end(look.g.scalar("Rough", rough), "ROUGHNESS")
     look.g.end(look.g.scalar("Shine", metal), "METALLIC")
     return look.g.done()
+
+
+def tool(name, tex):
+    """The parts of tools. The game sets "Metal", "Rough" and "Shine" as in `steel`, and "Grain"."""
+    look = Look(name, tex)
+    look.set(two_sided=True, tangent_space_normal=False)
+    g, nodes = look.g, tool_look.nodes(name == "tool_edge")
+    place = g.of("VertexInterpolator", g.node("LocalPosition", included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS, local_origin=unreal.LocalPositionOrigin.INSTANCE))
+    ins = {"P": place, "Grain": g.scalar("Grain", 0.0), "C": g.vector("Metal", (0.16, 0.155, 0.155)), "R": g.scalar("Rough", 0.52),
+           "V": g.node("VertexNormalWS"), "W": g.node("WorldPosition")}
+    seen, skin = (g.code(node["code"], {pin: ins[pin] for pin in node["in"]}, outs=tuple(node["out"]), name=which) for which, node in nodes.items())
+    g.end(seen, "BASE_COLOR")
+    g.end((seen, "rough"), "ROUGHNESS")
+    g.end(g.scalar("Shine", 1.0), "METALLIC")
+    g.end(skin, "NORMAL")
+    return g.done()
 
 
 # Scratches in three directions and broad dents, all more of them the more "Worn" is: `cut`, `high` and `dirt` from 0 to 1.
@@ -289,7 +306,7 @@ def feather():
     return look.g.done()
 
 
-KINDS = {**{name: plain for name in PLAIN}, **{name: shine for name in SHINE}, "steel": steel, "team": team, "coat": coat, "beast_lamp": lamp, "folk": folk, "folk_hair": folk, "head": skin, "head_soft": skin, "head_old": skin, "head_round": skin, "head_matron": skin, "hand": skin, "eye": eye, "hair": hair, "lash": hair, "cloth": cloth, "glass": glass}
+KINDS = {**{name: plain for name in PLAIN}, **{name: shine for name in SHINE}, "steel": steel, **{f"tool_{part}": tool for part in ("metal", "edge", "haft", "fitting", "wrap")}, "team": team, "coat": coat, "beast_lamp": lamp, "folk": folk, "folk_hair": folk, "head": skin, "head_soft": skin, "head_old": skin, "head_round": skin, "head_matron": skin, "hand": skin, "eye": eye, "hair": hair, "lash": hair, "cloth": cloth, "glass": glass}
 
 
 def farther(name, mesh):
