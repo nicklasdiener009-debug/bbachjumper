@@ -97,18 +97,22 @@ fn what_grows_about_is_taken_once_and_grows_back() {
     let bo = g.join("Bo", 0);
 
     g.walk(at.x, at.z);
+    let take = PlayerCommand::PickUpFind { at };
     g.run(STEPS_PER_SECOND as u32);
+    assert_eq!(g.has("wild_herb"), 0, "walking past takes nothing");
+    g.act(take.clone());
     assert_eq!(g.has("wild_herb"), 3);
     assert!(g.w.cache_is_empty(at));
     g.me = bo;
     g.walk(at.x, at.z);
     g.w = ff_world::World::from_sections(content.clone(), map, &g.w.sections()).unwrap();
     g.run(STEPS_PER_SECOND as u32 * 5);
-    assert_eq!(g.has("wild_herb"), 0, "Bo came too late");
+    assert_eq!(g.attempt(take.clone()), Err(Refusal::NoSuchThing {}), "Bo came too late");
 
     let grows = content.cache_refill_minutes("herbs");
     assert!(grows < content.cache_refill_minutes("ruin"));
     g.run(grows * 60 * STEPS_PER_SECOND as u32);
+    g.act(take);
     let bag = |p| g.w.players().get(p).unwrap().bag.count(g.item("wild_herb"));
     assert_eq!(bag(me) + bag(bo), 6, "they grew back");
 }
