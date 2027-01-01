@@ -3,7 +3,8 @@
 use crate::catalogue::{Gift, Guild, Knack, Region, Skill, Touch, Work, GUILD_RANKS, WORKS_PER_RANK};
 use crate::start::Start;
 use crate::{
-    count, line, plan, process, Amount, Catalogue, Clock, ClockState, Game, Open, Setup, Standing, Transport, Wish,
+    count, line, plan, process, Amount, Catalogue, Clock, ClockState, Game, Hall, HallPart, Open, Setup, Standing,
+    Transport, Wish,
 };
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -45,6 +46,7 @@ impl Screens {
             "notebook" => Some(self.notebook()),
             "factory" => Some(self.factory(question["for"] == "record")),
             "body" => Some(self.body()),
+            "room" => self.game.room.as_ref().map(|hall| self.hall(hall)),
             "gear" => Some(json!({"gear": self.game.gear, "armory": self.game.armory, "numbers": self.all.fights,
                 "weapons": self.game.weapons, "goods": self.game.weapon_goods, "held": self.like(0, 0),
                 "shown": question["show"].as_array().into_iter().flatten().map(|asked| {
@@ -336,7 +338,7 @@ impl Screens {
                 "cost": cost, "can_pay": can_pay, "slower_pct": 100u32.saturating_sub(n.speed_pct)})
         });
         Some(json!({
-            "noise": noise, "refine": self.refining(at), "maker": at.maker, "may_drive": at.may_drive,
+            "noise": noise, "hall": at.hall.as_ref().map(|h| self.hall(h)), "refine": self.refining(at), "maker": at.maker, "may_drive": at.may_drive,
             "hands_rest": self.game.hands_rest, "craft_works": at.craft_works.iter().map(|w| self.work_name(w)).collect::<Vec<_>>(),
             "entity": entity, "machine": m.id, "kind": m.kind, "tier": tier, "built_tier": at.setup.tier,
             "craft": at.craft, "aid_speed": at.setup.aid_speed, "aid_force": at.setup.aid_force, "tier_name": tier.checked_sub(1).and_then(|t| m.tiers.get(t)).map(|t| &t.name),
@@ -566,17 +568,23 @@ impl Screens {
             "cost": cost, "can": open && !used && (made || can_pay)})
     }
 
+    /// The room around a machine, with what each quality of it gives. A quality the machine makes nothing of gives nothing.
+    fn hall(&self, hall: &Hall) -> Value {
+        let engine = self.all.machines.get(&hall.machine).is_some_and(|m| m.kind == "generator");
+        let gives = |touch: &Touch| touched(touch).into_iter().filter(|g| fits(engine, g)).collect::<Vec<_>>();
+        let part = |p: &HallPart| {
+            json!({"id": p.id, "step": p.step, "promise": p.promise, "share": p.share, "from": p.from, "likes": p.likes,
+                "gives": gives(&p.gives), "then": gives(&p.then)})
+        };
+        json!({"machine": hall.machine, "parts": hall.parts.iter().map(part).collect::<Vec<_>>(), "closed": hall.closed,
+            "roof_pct": hall.roof_pct, "high": hall.high, "kin": hall.kin, "plan": hall.plan})
+    }
+
     /// How far a machine is refined, with what the next step in each line takes and what the machine makes then.
     fn refining(&self, at: &crate::Standing) -> Option<Value> {
         let refine = at.refine.as_ref()?;
         let used: u8 = refine.lines.iter().map(|l| l.steps).sum();
-        // What an engine gives and how long its fuel lasts say nothing about any other machine, and the other way round.
         let engine = self.all.machines.get(&at.machine).is_some_and(|m| m.kind == "generator");
-        let fits = |gain: &Value| match gain["of"].as_str() {
-            Some("force" | "fuel") => engine,
-            Some("speed" | "power" | "waste" | "free" | "extra") => !engine,
-            _ => true,
-        };
         let lines: Vec<Value> = (refine.lines.iter())
             .map(|l| {
                 let one =
@@ -591,7 +599,7 @@ impl Screens {
                 };
                 let then = crate::Setup { touch: l.then.clone(), ..at.works_as(&self.all) };
                 let mut step = self.all.refining.get(&l.id).map(|r| touched(&r.touch)).unwrap_or_default();
-                step.retain(fits);
+                step.retain(|gain| fits(engine, gain));
                 json!({"id": l.id, "steps": l.steps, "why": why, "cost": cost, "can_pay": can_pay, "gives": step,
                     "then": plan::process(&self.all, &at.work, &at.machine, &then)})
             })
@@ -778,6 +786,15 @@ impl Screens {
 
 /// A line of refining takes no more steps than this.
 const REFINE_MOST: u8 = 5;
+
+/// What an engine gives and how long its fuel lasts say nothing about any other machine, and the other way round.
+fn fits(engine: bool, gain: &Value) -> bool {
+    match gain["of"].as_str() {
+        Some("force" | "fuel") => engine,
+        Some("speed" | "power" | "waste" | "free" | "extra") => !engine,
+        _ => true,
+    }
+}
 
 /// What one touch changes: how often it counts, and of which machines if not of all.
 fn touched(touch: &Touch) -> Vec<Value> {

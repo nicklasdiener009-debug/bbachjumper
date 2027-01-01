@@ -10,7 +10,7 @@ use crate::raid;
 use crate::shelf::Shelf;
 use crate::signals;
 use crate::village;
-use crate::{glance, signs, spider};
+use crate::{glance, hall, signs, spider};
 use ff_api::{
     Aim, Barter, BuildKind, EntityId, Filter, GroundAct, GuildAct, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId,
     Stack,
@@ -211,6 +211,7 @@ impl Door for Real<'_> {
                 screens.game.around = around(self.client);
                 screens.game.noise = factory_noise(self.client);
             }
+            Some("room") => screens.game.room = hall::being_built(self.client),
             Some("old_machine") => screens.game.old_machine = old_machine(self.client),
             // A lesson points the way to veins and fields.
             Some("lesson") => {
@@ -1529,9 +1530,11 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     };
     game.cellars = client.cellars().iter().map(cellar).collect();
     game.machines = match question["ask"].as_str().unwrap_or_default() {
-        // Only this page tells of noise: summing up a site for each of thousands of machines takes too long.
+        // Only this page tells of noise and of the room: for each of thousands of machines both take too long.
         "machine" => {
-            let shown = |e| standing(client, e).map(|s| Standing { noise: noise(client, e), ..s });
+            let shown = |e| {
+                standing(client, e).map(|s| Standing { noise: noise(client, e), hall: hall::around(client, e), ..s })
+            };
             entity(question).and_then(shown).into_iter().collect()
         }
         "wall_store" => {
@@ -1670,7 +1673,7 @@ fn known_as(client: &Client, player: PlayerId) -> Option<String> {
     name.map(|n| clean(n, LONGEST_NAME))
 }
 
-fn touch(t: &ff_content::Touch) -> ff_screens::Touch {
+pub(crate) fn touch(t: &ff_content::Touch) -> ff_screens::Touch {
     ff_screens::Touch {
         speed_pct: t.speed_pct.into(),
         power_pct: t.power_pct.into(),
@@ -1791,6 +1794,7 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
         holds,
         horse: None,
         noise: None,
+        hall: None,
     })
 }
 

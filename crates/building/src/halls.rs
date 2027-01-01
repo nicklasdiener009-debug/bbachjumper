@@ -26,6 +26,8 @@ const THROUGH_MM: i32 = 2000;
 const NEAR_MM: u64 = 24_000;
 /// No hall is wider, whatever the content says.
 const WIDEST_MM: i64 = 64_000;
+/// Two walls that stop further from each other have nothing to do with each other: that is five squares.
+const OPENING_MM: u64 = 20_000;
 const NOBODY: u32 = u32::MAX;
 
 /// A wall that stopped the floor.
@@ -56,10 +58,39 @@ pub struct HallView {
     pub machines: Vec<EntityId>,
     /// Everything of a machine's kind that stands in the room, stores and the like too.
     pub inside: Vec<EntityId>,
-    /// The squares of the floor, by x and z in [`SQUARE_MM`], in rising order.
+    /// The squares of the floor, by x and z in [`SQUARE_MM`], in rising order; none while the walls are open.
     pub floor: Vec<(i32, i32)>,
+    /// Those that no roof lies over, in rising order.
+    pub bare: Vec<(i32, i32)>,
     /// All that stopped the floor. While it is open: those close by.
     pub walls: Vec<HallWall>,
+}
+
+impl HallView {
+    /// Where the walls on the floor of the room stop and don't go on: each time the two ends of what is missing, the
+    /// shortest first. A wall more between them closes it.
+    pub fn openings(&self) -> Vec<(Pos, Pos)> {
+        let mut ends: BTreeMap<(i32, i32), (u32, Pos)> = BTreeMap::new();
+        let low = self.walls.iter().map(|w| w.space.low.y).min().unwrap_or(0);
+        for Box3 { low: a, high: b } in self.walls.iter().map(|w| w.space).filter(|s| s.low.y < low + EYE_MM) {
+            let middle = Pos::new(a.x + (b.x - a.x) / 2, low, a.z + (b.z - a.z) / 2);
+            let along = b.x - a.x >= b.z - a.z;
+            let at = |end: i32| if along { Pos::new(end, low, middle.z) } else { Pos::new(middle.x, low, end) };
+            for end in if along { [a.x, b.x] } else { [a.z, b.z] }.map(at) {
+                // Walls of any thickness meet on the same line.
+                let near = |v: i32| (v + SQUARE_MM / 2).div_euclid(SQUARE_MM);
+                ends.entry((near(end.x), near(end.z))).or_insert((0, end)).0 += 1;
+            }
+        }
+        let loose: Vec<Pos> = ends.into_values().filter(|(walls, _)| *walls == 1).map(|(_, end)| end).collect();
+        let pairs = loose.iter().enumerate().flat_map(|(n, a)| loose.iter().skip(n + 1).map(move |b| (*a, *b)));
+        let mut pairs: Vec<(u64, Pos, Pos)> = pairs.map(|(a, b)| (a.distance(b), a, b)).collect();
+        pairs.retain(|(long, ..)| *long <= OPENING_MM);
+        pairs.sort_unstable();
+        let mut used = BTreeSet::new();
+        pairs.retain(|(_, a, b)| !used.contains(a) && !used.contains(b) && used.insert(*a) && used.insert(*b));
+        pairs.into_iter().map(|(_, a, b)| (a, b)).collect()
+    }
 }
 
 /// Something that walls or covers.
@@ -193,6 +224,7 @@ impl Building {
                 let new = !std::mem::replace(&mut room[*at], true);
                 let piece = cover.piece[*at];
                 if new && is_bare(*at) {
+                    view.bare.push(map.square(*at));
                     first_bare = first_bare.or(Some((*at, y)));
                     bare += 1;
                 } else if let (true, Some(p)) = (new, pieces.get(piece as usize)) {
@@ -221,6 +253,7 @@ impl Building {
             }
         }
         view.walls = walls(&pieces, &sides, &roof).collect();
+        view.bare.sort_unstable();
         let squares = covered[3] + bare;
         view.roof_pct = (covered[3] * 100 / squares.max(1)) as u8;
         if bare * 100 > squares * (100 - number("hall_roof_pct", 90).clamp(0, 100) as u64) {

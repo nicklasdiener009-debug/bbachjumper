@@ -110,6 +110,8 @@ fn a_gap_is_found_and_a_door_is_none() {
     let gap = v.gap.unwrap();
     assert_eq!((v.hall, v.shares, v.walls.len()), (Hall::default(), [0; 3], 13));
     assert!((16_000..17_000).contains(&gap.x) && (0..4000).contains(&gap.z) && gap.y == 1200, "{gap:?}");
+    let ends = (Pos::new(16_000, 0, 0), Pos::new(16_000, 0, 4000));
+    assert_eq!(v.openings(), [ends]);
     let door = y.piece("timber_door", (16_000, 0, 2000), 1);
     let v = y.hall(bench);
     assert_eq!((v.gap, v.hall), (None, whole.hall));
@@ -134,6 +136,10 @@ fn a_gap_is_found_and_a_door_is_none() {
     assert!((12_000..16_000).contains(&v.gap.unwrap().x), "{v:?}");
     // the walls are closed, so it is known what they will give
     assert!(v.hall.is_none() && v.promises == open.hall && v.roof_pct == 85 && v.walls.len() == 28, "{v:?}");
+    // what lies under the open sky is told square by square
+    let (floor, bare) = (v.floor.len(), v.bare.len());
+    assert_eq!(((floor - bare) * 100 / floor, v.openings()), (85, vec![]));
+    assert!(v.bare.iter().all(|(x, _)| (24..32).contains(x)), "{:?}", v.bare);
     // somebody who stands in the room sees the same, and the part of the gap that is nearest
     let mut seen = y.b.hall_at(&y.c, Pos::new(14_000, 0, 6000));
     assert!((12_000..16_000).contains(&seen.gap.unwrap().x));

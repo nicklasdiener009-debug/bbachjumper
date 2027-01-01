@@ -13,6 +13,7 @@ mod draw;
 mod fallen;
 mod far;
 mod glance;
+mod hall;
 mod host;
 mod lobby;
 mod looks;

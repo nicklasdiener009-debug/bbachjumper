@@ -250,6 +250,12 @@ impl Client {
         self.view.hands.grip.tool_mut().set_fine(fine);
     }
 
+    /// Whether a wall, a roof or another part of halls is in hand to be built.
+    pub fn holds_hall_piece(&self) -> bool {
+        let Some(Choice::Block(BuildKind::Structure { id })) = self.view.hands.grip.choice() else { return false };
+        self.view.content.structure(*id).is_some_and(|s| s.hall.is_some())
+    }
+
     /// One step back: the last point of a line, its start, then what is in hand. Gives
     /// whether something is still in hand.
     pub fn back(&mut self) -> bool {

@@ -43,6 +43,74 @@ pub struct RefineLine {
     pub then: Touch,
 }
 
+/// The room around a machine, docs/plan/HALLS.md.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Hall {
+    /// The machine it is told for.
+    pub machine: String,
+    /// Light, air and calm.
+    pub parts: Vec<HallPart>,
+    /// The walls are closed all round, and enough of the roof is.
+    pub closed: bool,
+    pub roof_pct: u8,
+    /// What is still open lies above the walls of the ground floor.
+    pub high: bool,
+    /// The guild whose craft all machines in it are; empty for none.
+    pub kin: String,
+    pub plan: HallPlan,
+}
+
+/// One of the qualities of a room: what it gives a machine now, and one step further.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct HallPart {
+    pub id: String,
+    /// How far it is now, and how far it will be as soon as the room is closed.
+    pub step: u8,
+    pub promise: u8,
+    /// How much of the shell gives it, in percent, and from how much on each step counts.
+    pub share: u8,
+    pub from: Vec<u8>,
+    /// How much the machine makes of it, up to 3.
+    pub likes: u8,
+    /// What the machine gets from the step that is promised, and from the one after it.
+    pub gives: Touch,
+    pub then: Touch,
+}
+
+/// A room from above. Squares are half a metre wide: so many in a row, from this one on.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct HallPlan {
+    /// `[row, first, count]`: the floor, and what of it lies under the open sky.
+    pub floor: Vec<[i32; 3]>,
+    pub bare: Vec<[i32; 3]>,
+    pub walls: Vec<HallWall>,
+    /// Where a wall is missing: a line in metres.
+    pub openings: Vec<[f64; 4]>,
+    pub machines: Vec<HallMachine>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct HallWall {
+    /// West, south, east and north, in metres.
+    pub at: [f64; 4],
+    /// Light, air and calm, in percent.
+    pub gives: [u8; 3],
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct HallMachine {
+    pub at: [f64; 4],
+    /// The one that the room is told for.
+    pub own: bool,
+    /// It makes something of the room.
+    pub likes: bool,
+}
+
 /// A machine that stands in the world.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
@@ -63,6 +131,8 @@ pub struct Standing {
     pub maker: String,
     /// How far it is refined; `None` for everything that can't be.
     pub refine: Option<Refine>,
+    /// The room it stands in; `None` for what belongs outdoors, and where nobody asked.
+    pub hall: Option<Hall>,
     /// Whether the own player can lend it a hand.
     pub may_drive: bool,
     /// The region it stands in; empty where that isn't known.
@@ -128,6 +198,7 @@ impl Default for Standing {
             craft_works: Vec::new(),
             maker: String::new(),
             refine: None,
+            hall: None,
             may_drive: false,
             country: String::new(),
             height_m: 0.0,
@@ -523,6 +594,8 @@ pub struct Game {
     pub great_share: u8,
     /// How far the factory is heard; none while it is silent.
     pub noise: Option<FactoryNoise>,
+    /// The room that is being built: none unless a wall or a roof is in hand near a machine that makes something of one.
+    pub room: Option<Hall>,
     /// Lets others into the team. Empty without a server.
     pub join_code: String,
     /// Who of the team is here, the player first. Only the page of the team reads it.

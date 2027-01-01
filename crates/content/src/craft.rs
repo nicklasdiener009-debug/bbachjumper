@@ -310,7 +310,7 @@ impl Touch {
     }
 
     /// The same with only so many parts of `of` left of it.
-    fn part(&self, part: u8, of: u8) -> Self {
+    pub fn part(&self, part: u8, of: u8) -> Self {
         let (part, of) = (u32::from(part), u32::from(of));
         let mut all = self.clone();
         for pct in all.numbers_mut() {
