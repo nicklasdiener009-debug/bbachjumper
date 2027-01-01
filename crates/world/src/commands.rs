@@ -272,6 +272,7 @@ impl World {
         }
         use PlayerCommand::{
             CancelSignUp, Creep, Draw, Fight, Mount, Move, SetCrest, SetLook, Sheathe, SignUp, StopCrafting,
+            StopGathering,
         };
         // Making, eating and sorting things from a menu puts the weapon away first. In the middle of a blow or a guard
         // that fails, and so does the command.
@@ -350,6 +351,7 @@ impl World {
             | Creep { .. }
             | Fight { .. }
             | StopCrafting {}
+            | StopGathering {}
             | SignUp { .. }
             | CancelSignUp {}
             | PlayerCommand::WakeAt { .. }
@@ -490,6 +492,11 @@ impl World {
                 self.players.stop_crafting(id);
                 return Ok(());
             }
+            PlayerCommand::StopGathering {} => {
+                self.players.stop_mining(id);
+                self.chops(id, None);
+                return Ok(());
+            }
             PlayerCommand::GiveForUnlock { unlock, item, amount } => {
                 self.give(who, Goal::Unlock(unlock), Stack { item, amount })
             }
@@ -590,6 +597,10 @@ impl World {
     fn gather(&mut self, who: Who, item: ItemId) -> Result<(), Refusal> {
         if self.content.item(item).is_none_or(|i| i.form != Form::Solid) {
             return Err(Refusal::NotPossibleHere {});
+        }
+        let bag = self.players.get(who.id).map(|p| &p.bag);
+        if !bag.is_some_and(|bag| bag.fits(&self.content, &[Stack { item, amount: 1 }])) {
+            return Err(Refusal::NoRoom {});
         }
         self.players.mine(who.id, item)?;
         self.stop_tending(who.id);
