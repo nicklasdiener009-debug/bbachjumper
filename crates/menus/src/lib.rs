@@ -409,6 +409,8 @@ pub struct Menus {
     asked: f64,
     now: f64,
     notice: (String, f64),
+    /// The player had no room to grow: where there is some is still to be asked.
+    blocked: bool,
     wants: Vec<Want>,
     pasted: Vec<egui::Event>,
     /// What came after a click in the same picture; see `one_click`.
@@ -503,6 +505,7 @@ impl Menus {
             asked: f64::NEG_INFINITY,
             now: 0.0,
             notice: (String::new(), 0.0),
+            blocked: false,
             wants: vec![],
             pasted: vec![],
         }
@@ -577,6 +580,17 @@ impl Menus {
         }
     }
 
+    /// The key that ends being small, during play. It costs nothing; who is tall already hears nothing.
+    pub fn grow(&mut self, door: &mut dyn Door) {
+        if self.open.is_some() || !kit::yes(&door.ask(&json!({"ask": "body"}))["small"]) {
+            return;
+        }
+        if let Some(why) = door.send(&json!({"do": "grow"}))["refused"].as_str() {
+            self.refuse(why);
+        }
+        self.asked = f64::NEG_INFINITY;
+    }
+
     /// The key of a quick slot, counted from 0, during play. Goods come into the hand here; what is built the engine
     /// takes in hand itself, and only a drawn weapon goes away for it.
     pub fn use_slot(&mut self, slot: usize, door: &mut dyn Door) {
@@ -584,7 +598,8 @@ impl Menus {
         let Some((kind, id)) = thing.cloned() else { return };
         let armed = self.hud.quick.armed;
         let wish = if kind == quick::ITEM {
-            quick::wish(&id, &door.ask(&json!({"ask": "gear"})), armed)
+            let bite = door.ask(&json!({"ask": "body"}))["bite"]["item"].take();
+            quick::wish(&id, &door.ask(&json!({"ask": "gear"})), &bite, armed)
         } else if armed {
             json!({"do": "sheathe"})
         } else {
@@ -677,6 +692,14 @@ impl Menus {
 
     /// Says shortly why something didn't work, by a word of `Refusal`.
     pub fn refuse(&mut self, why: &str) {
+        let bite = self.hud.bite();
+        if why == "only_small" && !bite.is_null() {
+            self.hud.news.only_small(&self.kit, &bite, self.now);
+            return;
+        }
+        // Where there is room is asked next.
+        self.blocked = why == "no_room_to_grow";
+        self.asked = if self.blocked { f64::NEG_INFINITY } else { self.asked };
         let key = format!("refused.{why}");
         let key = if self.kit.words.knows(&key) { &key } else { "refused.other" };
         self.notice = (self.kit.say(key), self.now + NOTICE);
@@ -1070,6 +1093,7 @@ impl Menus {
         self.asked = self.now;
         if !self.before {
             self.link.refresh(door, self.now);
+            self.hud.feel(door, self.now);
         }
         if self.before {
             self.record = Default::default();
@@ -1112,6 +1136,15 @@ impl Menus {
             self.hud.quick.refresh(door, &self.play, self.open.is_some());
         }
         self.watch_the_work(door);
+        if std::mem::take(&mut self.blocked) {
+            let clear = door.ask(&json!({"ask": "body"}))["clear"].take();
+            if !clear.is_null() {
+                let way = self.kit.say(&format!("notebook.way.{}", kit::num(&clear["eighth"])));
+                let m = self.kit.words.number(kit::num(&clear["m"]), 1);
+                let words = self.kit.words.with("hud.small.clear", &[("m", &m), ("way", &way)]);
+                self.notice = (words, self.now + 2.0 * NOTICE);
+            }
+        }
     }
 
     fn show(&mut self, ui: &mut Ui) -> Next {

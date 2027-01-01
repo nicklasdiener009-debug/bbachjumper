@@ -1521,6 +1521,47 @@ fn food_is_eaten_from_the_bag_and_by_its_key() {
     assert_eq!(have(&p, "barley_bread"), 0, "both run: the meal is renewed, and then there is nothing");
 }
 
+/// Where players have two sizes, a tall one builds nothing and is shown what helps; the bite is eaten from the bag or by
+/// its number, never by the eating key, and the way back costs nothing.
+#[test]
+fn a_bite_makes_small_and_only_the_small_build() {
+    let mut p = Player::new();
+    p.door.0.game.bag.insert(0, ff_screens::Stack { item: "millcap_bite".into(), amount: 2 });
+    let have = |p: &Player| p.door.0.game.carries("millcap_bite");
+    p.open(Screen::Build);
+    assert!(p.menus.place_of("Only small hands build").is_none(), "nothing is said where all have one size");
+    p.door.0.game.two_sizes = true;
+    p.menus.close();
+    p.open(Screen::Build);
+    p.click("Dig");
+    p.wants();
+    p.click("Farmstead");
+    assert_eq!(p.wants(), vec![], "too tall");
+    assert!(p.menus.is_open());
+    p.menus.close();
+    for _ in 0..3 {
+        p.menus.eat(&mut p.door);
+    }
+    assert_eq!((have(&p), p.door.0.game.small), (2, false));
+    p.open(Screen::Bag);
+    // By its id, until the content names it.
+    let named = ["bag.carry Millcap Bite", "bag.carry millcap bite"];
+    p.click(named.iter().find(|n| p.menus.place_of(n).is_some()).unwrap());
+    p.click("Eat");
+    assert_eq!((have(&p), p.door.0.game.small), (1, true));
+    p.menus.close();
+    p.open(Screen::Build);
+    p.click("Farmstead");
+    assert_eq!(p.wants().len(), 1, "small hands build");
+    p.menus.close();
+    p.menus.grow(&mut p.door);
+    assert!(!p.door.0.game.small);
+    p.menus.play.slots = vec![("item".to_owned(), "millcap_bite".to_owned())];
+    p.rest();
+    p.menus.use_slot(0, &mut p.door);
+    assert_eq!((have(&p), p.door.0.game.small), (0, true));
+}
+
 /// The list that a controller's View button opens: a page, an action of the engine and eating.
 #[test]
 fn the_list_for_a_controller_leads_everywhere() {

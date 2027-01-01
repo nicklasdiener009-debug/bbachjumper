@@ -191,6 +191,16 @@ impl Screens {
                 };
                 stacks.sort_by_key(|s| place(&s.item));
             }
+            "eat" if item == crate::BITE => {
+                match (self.game.two_sizes, self.game.small) {
+                    (false, _) => return Err("not_possible_here"),
+                    (_, true) => return Err("already_small"),
+                    _ => {}
+                }
+                self.pay(&[Amount { item, amount: 1.0, by_product: false }])?;
+                self.game.small = true;
+            }
+            "grow" => self.game.small = false,
             "eat" => {
                 let fare = self.all.fare.get(&item).ok_or("not_possible_here")?;
                 let drink = fare.drink;
