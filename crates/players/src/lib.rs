@@ -279,7 +279,8 @@ impl Who {
         let known = |s: &Stack| s.amount > 0 && content.item(s.item).is_some();
         let possible = |(left, taken): &(u32, Vec<Stack>)| *left <= LONGEST_RUN && taken.iter().all(known);
         let working = new.working.as_ref().is_none_or(|r| possible(r) && !new.queue.is_empty());
-        let good = good_name(&new.player.name) && new.motion.possible(MOST_FACTOR) && mining && away && queue && working;
+        let good =
+            good_name(&new.player.name) && new.motion.possible(MOST_FACTOR) && mining && away && queue && working;
         good.then_some(new).ok_or(Bad::Value)
     }
 }

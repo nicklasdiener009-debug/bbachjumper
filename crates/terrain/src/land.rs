@@ -364,7 +364,9 @@ impl Land {
             self.kinds.len() - 1
         });
         let corner = self.corner_mm();
-        let split = |v: i32| (((v / self.scale - corner) / TILE_MM) as usize, (((v / self.scale - corner) % TILE_MM) / 10) as u16);
+        let split = |v: i32| {
+            (((v / self.scale - corner) / TILE_MM) as usize, (((v / self.scale - corner) % TILE_MM) / 10) as u16)
+        };
         let ((column, x_cm), (row, z_cm)) = (split(x), split(z));
         let things = &mut self.things[row * self.side + column];
         let at = things.partition_point(|t| t.z_cm <= z_cm);

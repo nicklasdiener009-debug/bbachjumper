@@ -798,7 +798,7 @@ impl Client {
 
     fn ladder(&self, pos: Pos) -> Option<EntityId> {
         let (building, land): (_, &Map) = (self.building(), self.land());
-        let at = ff_players::on_ladder(pos, land, building)?;
+        let at = ff_players::on_ladder(pos, land.scale(), land, building)?;
         building.blocks_near(&at).find(|e| building.solid(*e) == Some(at))
     }
 

@@ -334,7 +334,8 @@ impl Map {
     pub fn water_fall(&self, from: Pos) -> Option<(i32, u64)> {
         let level = self.river_level(self.water_beside(from)?)?;
         let lower = |p| self.river_level(p).is_some_and(|l| l < level.saturating_sub(LEVEL_MM * self.scale()));
-        let far = self.down_river(from, lower).map_or(u64::MAX, |way| (way.len() as u64 - 1) * self.river_grid() as u64);
+        let far =
+            self.down_river(from, lower).map_or(u64::MAX, |way| (way.len() as u64 - 1) * self.river_grid() as u64);
         Some((level, far))
     }
 

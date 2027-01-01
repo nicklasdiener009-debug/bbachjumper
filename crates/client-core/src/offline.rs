@@ -58,7 +58,7 @@ impl Offline {
             // Nobody else has said so before.
             let _ = factory.change(&view.content, site, &online);
         }
-        let animals = Rules::new(&view.content).ok().map(Animals::new);
+        let animals = Rules::new(&view.content, view.land.scale()).ok().map(Animals::new);
         Self {
             factory,
             animals,
@@ -467,7 +467,7 @@ impl Offline {
                 feet: [m.pos.x.into(), m.pos.y.into(), m.pos.z.into()],
                 pos: m.pos,
                 heading: m.gait.heading,
-                speed: m.gait.mm_per_s(),
+                speed: m.gait.mm_per_s(view.land.scale()),
                 rider: m.rider,
                 rider_away: false,
                 health_pct: animals.health_pct(&view.content, entity),

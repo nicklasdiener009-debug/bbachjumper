@@ -53,7 +53,9 @@ impl Map {
         while let Some(&at) = way.last().filter(|_| way.len() < POINTS) {
             let ahead = (0..WAYS.len()).filter(|n| last.is_none_or(|l| matches!((n + 16 - l) % 16, 0..=2 | 14..)));
             let lowest = ahead
-                .map(|n| (land.on_ground(at.x.saturating_add(WAYS[n].0 * scale), at.z.saturating_add(WAYS[n].1 * scale)), n))
+                .map(|n| {
+                    (land.on_ground(at.x.saturating_add(WAYS[n].0 * scale), at.z.saturating_add(WAYS[n].1 * scale)), n)
+                })
                 // straight on where it is all the same
                 .min_by_key(|(p, n)| (p.y, last.map_or(0, |l| (n + 24 - l) % 16).abs_diff(8), *n));
             let Some((next, n)) = lowest else { break };

@@ -224,7 +224,11 @@ impl Wild {
             let run = self.run_steps(id, s);
             if t < run {
                 let part = (t.min(run - t) * RISE).min(run) as i64;
-                let up = if self.kind(id) == GOOSE { (FLY_MM * i64::from(self.rules.scale) * part / run as i64) as i32 } else { 0 };
+                let up = if self.kind(id) == GOOSE {
+                    (FLY_MM * i64::from(self.rules.scale) * part / run as i64) as i32
+                } else {
+                    0
+                };
                 return Some((way::along(&self.flight(land, id, from, to), t, run), true, up));
             }
             let back = self.back_steps(raw, s);
@@ -409,8 +413,7 @@ impl Wild {
         // A flight longer than any the game makes would have every look at it search for ages.
         let longest = way::LONGEST_MM * self.rules.scale as u64;
         let long = |s: &Scare| length(i64::from(s.tx) - i64::from(s.fx), i64::from(s.tz) - i64::from(s.fz));
-        let wrong =
-            |s: &Scare| s.at > step || [s.fx, s.fz, s.tx, s.tz].into_iter().any(far) || long(s) > longest;
+        let wrong = |s: &Scare| s.at > step || [s.fx, s.fz, s.tx, s.tz].into_iter().any(far) || long(s) > longest;
         if self.scares.values().any(wrong) {
             return Err(Bad::Value);
         }
@@ -452,8 +455,13 @@ mod tests {
 
     fn wild() -> Wild {
         let kind = Kind { hits: 2, meat: 4, hide: 2, run_mm_per_s: 8000, wary_pct: 100, flee_mm: 30_000 };
-        let rules =
-            WildRules { scale: 1, animals: 5, kinds: [Some(kind); KINDS.len()], respawn_steps: 600, ..WildRules::default() };
+        let rules = WildRules {
+            scale: 1,
+            animals: 5,
+            kinds: [Some(kind); KINDS.len()],
+            respawn_steps: 600,
+            ..WildRules::default()
+        };
         Wild::new(rules, 7, vec![(0, 0); 5], vec![(GOOSE, (0, 0))])
     }
 

@@ -1404,7 +1404,7 @@ fn a_damaged_fight_does_no_harm() {
 #[test]
 fn a_fight_lies_right_in_the_world() {
     let r = Field::rules(rules());
-    let field = Field { middle: Pos::new(1_200_000, 35_000, -800_000) };
+    let field = Field { middle: Pos::new(1_200_000, 35_000, -800_000), scale: 1 };
     let mut rng = Rng::new(11, "field");
     for _ in 0..5000 {
         let mut any = || between(&mut rng, -130_000, 130_000) as i32;
@@ -1417,7 +1417,7 @@ fn a_fight_lies_right_in_the_world() {
     }
     let mut f = Fighter::new(&r, 0);
     assert!(!field.put(&mut f, field.middle.plus(Pos::new(0, 0, 190_001)), 0) && f == Fighter::new(&r, 0));
-    let corner = Field { middle: Pos::new(i32::MIN, 0, i32::MIN) };
+    let corner = Field { middle: Pos::new(i32::MIN, 0, i32::MIN), scale: 1 };
     assert!(!corner.holds(Pos::new(i32::MAX, 0, i32::MIN)) && !corner.holds(Pos::new(i32::MAX, 0, i32::MAX)));
     // looks north and walks forward: north. Walks to the left: west, so x falls.
     for (looks, left, forward, east, north) in
@@ -1591,7 +1591,7 @@ fn a_doorway_leaves_room_for_some_strikes() {
 #[test]
 fn walls_of_the_world_lie_right_in_a_fight() {
     let r = Field::rules(rules());
-    let field = Field { middle: Pos::new(500_000, 20_000, 70_000) };
+    let field = Field { middle: Pos::new(500_000, 20_000, 70_000), scale: 1 };
     // a post 2 m east and 1 m north of the middle, and one far away
     let post = |x: i32| ff_api::Box3::standing(field.middle.plus(Pos::new(x, 0, 1000)), Pos::new(400, 3000, 600), 0);
     let built = Built(vec![post(2000), post(90_000)]);
@@ -1791,7 +1791,7 @@ const EAST: u16 = 16_384;
 /// One fighter who walks east for so many steps; the heights of the feet in mm.
 fn walks(land: i32, solids: &[ff_api::Box3], from: Pos, steps: usize) -> (Vec<i32>, Pos) {
     let r = Field::rules(rules());
-    let field = Field { middle: Pos::new(0, 0, 0) };
+    let field = Field { middle: Pos::new(0, 0, 0), scale: 1 };
     let mut f = Fighter::new(&r, 0);
     assert!(field.put(&mut f, from, EAST));
     let mut fight = Fight::default();
@@ -1843,7 +1843,7 @@ fn feet_follow_stairs_land_and_edges() {
 #[test]
 fn a_fight_upstairs_is_the_same_fight() {
     let r = Field::rules(rules());
-    let field = Field { middle: Pos::new(0, 0, 0) };
+    let field = Field { middle: Pos::new(0, 0, 0), scale: 1 };
     let floor = Built(vec![built((-40_000, 2700, -40_000), (40_000, 3000, 40_000))]);
     for seed in 0..4 {
         let mut fights = [Fight::default(), Fight::default(), Fight::default()];
@@ -1904,7 +1904,7 @@ fn free(at: Pos, solids: &[ff_api::Box3], land: &dyn ff_api::Ground) -> bool {
 #[test]
 fn a_fight_can_end_at_any_place() {
     let r = Field::rules(rules());
-    let field = Field { middle: Pos::new(0, 0, 0) };
+    let field = Field { middle: Pos::new(0, 0, 0), scale: 1 };
     let mut house: Vec<_> = (0..16).map(|k| built((k * 250, 0, -2000), (k * 250 + 250, 250 * (k + 1), 2000))).collect();
     house.extend([
         // an upper floor, partly over the stairs, walls with a door on both floors, a low room, a gap in the floor
@@ -1957,7 +1957,7 @@ fn a_fight_can_end_at_any_place() {
 fn feet_slide_along_and_stop_calmly() {
     let slide = |land: i32, solids: &[ff_api::Box3], from: Pos| {
         let r = Field::rules(rules());
-        let field = Field { middle: Pos::new(0, 0, 0) };
+        let field = Field { middle: Pos::new(0, 0, 0), scale: 1 };
         let mut f = Fighter::new(&r, 0);
         assert!(field.put(&mut f, from, EAST / 2));
         let mut fight = Fight::default();
@@ -1988,7 +1988,7 @@ fn feet_slide_along_and_stop_calmly() {
 #[test]
 fn an_edge_or_a_wall_saves_nobody() {
     let r = Field::rules(rules());
-    let field = Field { middle: Pos::new(0, 0, 0) };
+    let field = Field { middle: Pos::new(0, 0, 0), scale: 1 };
     let west = EAST * 3;
     // what is built, is the one who is struck shoved when the blow lands, and do they walk backwards all the time?
     let ledge = built((-9000, 0, -9000), (420, 5000, 9000));
@@ -2031,7 +2031,7 @@ fn an_edge_or_a_wall_saves_nobody() {
 #[test]
 fn a_fall_is_no_way_out() {
     let r = Field::rules(rules());
-    let field = Field { middle: Pos::new(0, 0, 0) };
+    let field = Field { middle: Pos::new(0, 0, 0), scale: 1 };
     let mut landed = 0;
     for late in [0u32, 14] {
         for from in (0..4500).step_by(30) {
@@ -2084,7 +2084,7 @@ fn a_fall_is_no_way_out() {
 #[test]
 fn whoever_has_no_sword_can_still_be_struck() {
     let r = Field::rules(rules());
-    let field = Field { middle: Pos::new(5000, 0, 5000) };
+    let field = Field { middle: Pos::new(5000, 0, 5000), scale: 1 };
     let run = |away: i32| {
         let mut fight = Fight::default();
         let [mut a, mut b] = [stands(&r, 0, 0, 0, 0), stands(&r, 1, 0, 0, 0)];
@@ -2231,7 +2231,10 @@ fn fights_come_together_and_part() {
 #[test]
 fn a_field_can_move() {
     let r = Field::rules(rules());
-    let (a, b) = (Field { middle: Pos::new(1000, 200, -3000) }, Field { middle: Pos::new(-40_000, 900, 60_000) });
+    let (a, b) = (
+        Field { middle: Pos::new(1000, 200, -3000), scale: 1 },
+        Field { middle: Pos::new(-40_000, 900, 60_000), scale: 1 },
+    );
     let at = Pos::new(-9000, 400, 20_000);
     let [mut x, mut y] = [Fighter::new(&r, 0); 2];
     assert!(a.put(&mut x, at, 7) && b.put(&mut y, at, 7));
@@ -2242,7 +2245,7 @@ fn a_field_can_move() {
 /// However far somebody without a sword is moved in one step, their fight can be saved and read again.
 #[test]
 fn whoever_is_put_somewhere_can_be_saved() {
-    let field = Field { middle: Pos::new(0, 0, 0) };
+    let field = Field { middle: Pos::new(0, 0, 0), scale: 1 };
     for far in (0..1000).step_by(7).chain([5000, 200_000]) {
         let mut f = Fighter { bare: true, ..Fighter::default() };
         field.follow(&mut f, Pos::new(-far, 0, far), 0);

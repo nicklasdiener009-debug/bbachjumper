@@ -153,7 +153,8 @@ pub fn blocked(land: Land, spot: Spot) -> bool {
 /// Whether nothing of `land` is on the straight line from `from` to `to`.
 pub fn clear(land: Land, from: Spot, to: Spot) -> bool {
     let ends = |f: fn(i32, i32) -> i32| (i64::from(f(from.0, to.0)), i64::from(f(from.1, to.1)));
-    flat(from, to) <= land.longest() && !obstacles(land, ends(i32::min), ends(i32::max)).iter().any(|o| o.crosses(from, to))
+    flat(from, to) <= land.longest()
+        && !obstacles(land, ends(i32::min), ends(i32::max)).iter().any(|o| o.crosses(from, to))
 }
 
 /// How long a way is.

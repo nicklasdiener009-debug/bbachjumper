@@ -466,7 +466,8 @@ pub fn ride(
     let water = Afloat { ground, draught: limits.draught };
     let ground: &dyn Ground = &water;
     // Just above the water it is still in it, and falls no harder than that.
-    let floats = |p: Pos| water.carries(p.x, p.z).is_some_and(|high| p.y.saturating_sub(high) <= STAIR_MM * limits.scale);
+    let floats =
+        |p: Pos| water.carries(p.x, p.z).is_some_and(|high| p.y.saturating_sub(high) <= STAIR_MM * limits.scale);
     if floats(*pos) {
         limits.fastest = limits.afloat;
     }

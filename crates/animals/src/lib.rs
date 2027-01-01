@@ -345,8 +345,8 @@ impl Animals {
         if self.all.values().filter(|m| m.team == team).count() >= self.rules.each_team {
             return Err(Refusal::NoRoom {});
         }
-        let free =
-            fits(pos, &self.limits(content, kind), ground, solids) && self.boxes().all(|b| !b.overlaps(&body(pos, self.rules.scale)));
+        let free = fits(pos, &self.limits(content, kind), ground, solids)
+            && self.boxes().all(|b| !b.overlaps(&body(pos, self.rules.scale)));
         free.then_some(()).ok_or(Refusal::Blocked {})
     }
 

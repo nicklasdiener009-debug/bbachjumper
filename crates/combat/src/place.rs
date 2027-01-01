@@ -2,6 +2,9 @@
 //!
 //! The world counts whole millimetres from the middle of the map, x to the east and z to the north. A fight counts
 //! 1/100 mm from its own middle, and x to the LEFT of somebody who looks along z. So x turns round on the way.
+//!
+//! Where the land has more steps of a place than one to the millimetre, a fight still counts in the millimetres of who
+//! fights: weapons, bodies and ways are the same there, and only the field knows how many steps one of them has.
 use crate::contact::{self, Contact, Ghost, Pairs};
 use crate::feet::Around;
 use crate::fight::{Event, Fight};
@@ -24,6 +27,8 @@ const CUT: i64 = (REACH + 60_000) * MM;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Field {
     pub middle: Pos,
+    /// Steps of a place in one millimetre of who fights.
+    pub scale: i32,
 }
 
 impl Field {
@@ -36,7 +41,13 @@ impl Field {
     pub fn holds(&self, at: Pos) -> bool {
         let (x, z) = self.away(at);
         let up = i64::from(at.y) - i64::from(self.middle.y);
-        up.abs() <= REACH && x.abs() <= REACH && z.abs() <= REACH && x * x + z * z <= REACH * REACH
+        let reach = REACH * i64::from(self.scale);
+        up.abs() <= reach && x.abs() <= reach && z.abs() <= reach && x * x + z * z <= reach * reach
+    }
+    /// A length of the world in a fight, to the nearest 1/100 mm.
+    fn fine(&self, steps: i64) -> i64 {
+        let scale = i64::from(self.scale);
+        (2 * steps * MM + scale).div_euclid(2 * scale)
     }
     fn away(&self, at: Pos) -> (i64, i64) {
         (i64::from(at.x) - i64::from(self.middle.x), i64::from(at.z) - i64::from(self.middle.z))
@@ -50,8 +61,8 @@ impl Field {
         }
         let (x, z) = self.away(at);
         (fighter.floor, fighter.sunk, fighter.fall) = (self.up(at.y), 0, 0);
-        fighter.x = -x * MM;
-        fighter.z = z * MM;
+        fighter.x = self.fine(-x);
+        fighter.z = self.fine(z);
         fighter.body = Self::angle(looks);
         true
     }
@@ -75,7 +86,7 @@ impl Field {
     /// What has to be added to places of a fight in this field for one whose middle is elsewhere.
     pub fn shift(&self, to: &Field) -> V3 {
         let (x, z) = to.away(self.middle);
-        v(-x * MM, (i64::from(self.middle.y) - i64::from(to.middle.y)) * MM, z * MM)
+        v(self.fine(-x), self.fine(i64::from(self.middle.y) - i64::from(to.middle.y)), self.fine(z))
     }
     /// Where the feet of a fighter are in the world, and where the body looks.
     pub fn stands(&self, fighter: &Fighter) -> (Pos, u16) {
@@ -127,22 +138,23 @@ impl Field {
     }
     /// A height of the world in the fight. Nothing of a fight can be further away than the limit.
     fn up(&self, y: i32) -> i64 {
-        ((i64::from(y) - i64::from(self.middle.y)) * MM).clamp(-CUT, CUT)
+        self.fine(i64::from(y) - i64::from(self.middle.y)).clamp(-CUT, CUT)
     }
     /// A place of the fight, such as where a blow landed, in the world.
     pub fn place(&self, p: V3) -> Pos {
-        // to the nearest millimetre
-        let mm = |n: i64| ((n + MM / 2).div_euclid(MM)).clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
+        // to the nearest step
+        let scale = i64::from(self.scale);
+        let mm = |n: i64| ((n * scale + MM / 2).div_euclid(MM)).clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
         self.middle.plus(Pos::new(mm(-p.x), mm(p.y), mm(p.z)))
     }
     /// Everything solid that these fighters can touch in the next step, each once and always in the same order.
     pub fn walls(&self, solids: &dyn Solids, fighters: &[Fighter]) -> Vec<Wall> {
         // far enough up for whoever is lifted by something that is built around them, and down for a fall during a strike
-        let room = Pos::new(3000, 8000, 3000);
+        let room = Pos::new(3000 * self.scale, 8000 * self.scale, 3000 * self.scale);
         let mut found = BTreeSet::new();
         for f in fighters {
             let at = self.stands(f).0;
-            let area = Box3 { low: at.plus(Pos::new(-room.x, -6000, -room.z)), high: at.plus(room) };
+            let area = Box3 { low: at.plus(Pos::new(-room.x, -6000 * self.scale, -room.z)), high: at.plus(room) };
             solids.solids(&area, &mut |solid| {
                 found.extend(self.wall(solid));
             });
@@ -156,8 +168,8 @@ impl Field {
             let near = |p: i64| p.clamp(-CUT, CUT);
             v(near(p.x), near(p.y), near(p.z))
         };
-        let low_corner = cut(v(-high.0 * MM, self.up(solid.low.y), low.1 * MM));
-        let high_corner = cut(v(-low.0 * MM, self.up(solid.high.y), high.1 * MM));
+        let low_corner = cut(v(self.fine(-high.0), self.up(solid.low.y), self.fine(low.1)));
+        let high_corner = cut(v(self.fine(-low.0), self.up(solid.high.y), self.fine(high.1)));
         let room = high_corner - low_corner;
         (room.x > 0 && room.y > 0 && room.z > 0).then_some(Wall { low: low_corner, high: high_corner })
     }

@@ -91,12 +91,7 @@ impl Blocks {
     }
 
     /// Like `new`, for places in steps of a land of this scale.
-    pub(crate) fn scaled(
-        kinds: Vec<String>,
-        all: Vec<Block>,
-        spots: Vec<Spot>,
-        scale: i32,
-    ) -> Result<Self, Bad> {
+    pub(crate) fn scaled(kinds: Vec<String>, all: Vec<Block>, spots: Vec<Spot>, scale: i32) -> Result<Self, Bad> {
         let far = FAR_MM.saturating_mul(scale);
         let (square, find) = (SQUARE_MM * scale, FINDS_MM * scale);
         let inside = |p: &Pos| [p.x, p.y, p.z].iter().all(|v| (-far..=far).contains(v));
@@ -115,7 +110,9 @@ impl Blocks {
         }
         let mut squares: BTreeMap<_, Vec<u32>> = BTreeMap::new();
         for (i, b) in (0..).zip(&all) {
-            for at in touched(b.low.x, b.high.x, square).flat_map(|x| touched(b.low.z, b.high.z, square).map(move |z| (x, z))) {
+            for at in
+                touched(b.low.x, b.high.x, square).flat_map(|x| touched(b.low.z, b.high.z, square).map(move |z| (x, z)))
+            {
                 squares.entry(at).or_default().push(i);
             }
         }
