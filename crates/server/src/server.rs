@@ -897,7 +897,8 @@ impl Server {
         };
         let mut name = self.options.name.clone();
         name.truncate(name.floor_char_boundary(LONGEST_WORLD_NAME));
-        ServerMessage::World { name, teams: teams.take(MOST_TEAMS_TOLD).map(count).collect() }
+        let teams = teams.take(MOST_TEAMS_TOLD).map(count).collect();
+        ServerMessage::World { name, teams, private: self.home.game.is_private() }
     }
 
     /// The first message: compares versions and content.

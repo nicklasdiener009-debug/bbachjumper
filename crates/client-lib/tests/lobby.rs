@@ -183,6 +183,90 @@ fn friends_play_in_a_world_of_our_own() {
     assert_eq!(ada.game().team(), bob.game().team());
 }
 
+/// Two private homes and a shared world on one computer, and a friend of one of them: after every restart each
+/// has its own people where they were, and stays the kind of world that it is.
+#[test]
+fn private_homes_and_a_shared_world_stay_apart() {
+    let _ports = all_ports();
+    let folder = Folder::new("lobby-private");
+    let (mut ada, mut bob, mut eve) = (Home::new(&folder, "Ada"), Home::new(&folder, "Bob"), Home::new(&folder, "Eve"));
+    let private = |name: &str| json!({"do": "start_world", "name": name, "friends": true, "private": true});
+    let join = |line: &str| json!({"do": "join_world", "invitation": line});
+    let kind = |home: &Home, id: usize| {
+        let world = home.worlds().into_iter().find(|w| w["id"] == id).unwrap();
+        (world["name"].clone(), world["private"].clone())
+    };
+    let mut homes = vec![];
+    for (n, wish) in [private("Ours"), private("Mine"), new_world("Shared", true)].into_iter().enumerate() {
+        assert_eq!(ada.send(wish), json!({"ok": true}));
+        until(&mut [&mut ada], "a code", |h| h[0].game.as_ref().is_some_and(|g| g.join_code().is_some()));
+        assert_eq!(ada.game().is_private(), n < 2);
+        if n == 0 {
+            let line = nearby(&ada.invitation());
+            // Without the code nobody gets in, as there is never a second team.
+            assert_eq!(eve.send(join(line.rsplit_once('/').unwrap().0)), json!({"ok": true}));
+            until(&mut [&mut ada, &mut eve], "Eve is told", |h| h[1].link()["state"] == "ended");
+            assert_eq!(eve.link()["why"], "needs_code");
+            assert_eq!(bob.send(join(&line)), json!({"ok": true}));
+            until(&mut [&mut ada, &mut bob], "both see each other", |h| {
+                h[1].game.is_some() && (0..2).all(|n| h[n].game().others().len() == 1)
+            });
+            assert_eq!(kind(&bob, 1), (json!("Ours"), json!(true)), "a friend's book learns it at the door");
+            bob.leave();
+        }
+        // So far in each, as a mark.
+        let begin = ada.game().me().pos.z;
+        let walk =
+            |f| PlayerCommand::Move { right: Axis::new(0), forward: Axis::new(f), turn: 0, jump: false, sprint: false };
+        ada.game.as_mut().unwrap().send(walk(127));
+        let far = 1500 * (n as i32 + 1);
+        until(&mut [&mut ada], "Ada walks", |h| (h[0].game().me().pos.z - begin).abs() > far);
+        ada.game.as_mut().unwrap().send(walk(0));
+        let from = Instant::now();
+        until(&mut [&mut ada], "Ada stands", |_| from.elapsed() > Duration::from_millis(700));
+        homes.push((ada.game().world_id(), ada.game().me().pos));
+        ada.leave();
+    }
+    assert!(homes[0].0 != homes[1].0 && homes[1].0 != homes[2].0 && homes[0].0 != homes[2].0);
+    drop((ada, bob));
+
+    // Whatever the book says: a private home is none for others, and a shared world stays open.
+    for file in ["worlds.json", "worlds.second.json"] {
+        let path = folder.0.join("Ada").join(file);
+        let mut book: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        for (n, private) in [false, true, true].into_iter().enumerate() {
+            book["worlds"][n]["private"] = json!(private);
+        }
+        std::fs::write(path, serde_json::to_vec(&book).unwrap()).unwrap();
+    }
+    for round in 0..2 {
+        let mut ada = Home { lobby: lobby(folder.0.join("Ada")), game: None };
+        for n in [2, 0, 1] {
+            let saved = ada.lobby.ask(&json!({"ask": "saved", "world": n + 1}));
+            assert!(saved["minutes"].as_u64().is_some_and(|m| m < 10), "{saved}");
+            assert_eq!(ada.send(json!({"do": "play_world", "world": n + 1})), json!({"ok": true}));
+            until(&mut [&mut ada], "Ada is back", |h| h[0].game.as_ref().is_some_and(|g| !g.slots().is_empty()));
+            let (id, pos) = homes[n];
+            assert_eq!(ada.game().world_id(), id);
+            let now = ada.game().me().pos;
+            let off = (now.x - pos.x).abs().max((now.z - pos.z).abs());
+            assert!(off < 300, "world {n}, round {round}: {now:?}, not {pos:?}");
+            assert_eq!(kind(&ada, n + 1), (json!(["Ours", "Mine", "Shared"][n]), json!(n < 2)));
+            if n == 0 {
+                // Bob goes on as who he was, without the invitation.
+                let mut bob = Home { lobby: lobby(folder.0.join("Bob")), game: None };
+                assert_eq!(bob.send(json!({"do": "play_world", "world": 1})), json!({"ok": true}));
+                until(&mut [&mut ada, &mut bob], "Bob is back", |h| {
+                    h[1].game.is_some() && h[0].game().others().len() == 1
+                });
+                assert_eq!((bob.game().world_id(), bob.game().team()), (id, ada.game().team()));
+                assert_eq!(bob.lobby.ask(&json!({"ask": "saved", "world": 1})), json!({"minutes": null}));
+            }
+            ada.leave();
+        }
+    }
+}
+
 /// The invitation names every way to the host. A friend for whom the first leads nowhere, as the
 /// address at home does from another house, comes in by the next one, and comes back that way.
 #[test]

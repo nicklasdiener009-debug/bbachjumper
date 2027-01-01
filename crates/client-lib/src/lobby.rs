@@ -191,6 +191,7 @@ fn open_at_a_port(
             new: (new && !ff_save::has_world(folder)).then(random),
             name: world.name.clone(),
             one_team: !world.open,
+            private: world.private,
             owner: Some(ff_base::hash32(world.token.as_bytes())),
             desk: Some(owner.clone()),
             shut: !world.friends,
@@ -621,7 +622,8 @@ impl Lobby {
         }
         let client = self.client.as_mut()?;
         client.update(microseconds);
-        let (named, book_name) = (client.world().map(|(name, _)| name.to_owned()), self.start.book.name.clone());
+        let (named, book_name) =
+            (client.world().map(|(name, _)| (name.to_owned(), client.is_private())), self.start.book.name.clone());
         match client.state().clone() {
             State::Connecting => None,
             State::Ended(_) => {
@@ -637,8 +639,12 @@ impl Lobby {
                     if world.who.is_empty() {
                         world.who = book_name;
                     }
-                    if let Some(name) = named.filter(|_| !world.mine) {
-                        world.name = ff_screens::start::tidy(&name);
+                    if let Some((name, private)) = named {
+                        // Also of our own: what the save says counts, not what the book remembers.
+                        world.private = private;
+                        if !world.mine {
+                            world.name = ff_screens::start::tidy(&name);
+                        }
                     }
                 }
                 // It is played all the same.
@@ -716,6 +722,12 @@ impl Lobby {
         all.filter(|m| m.minutes > 0).collect()
     }
 
+    /// Minutes since a world of our own was saved last. Nothing for one that isn't here.
+    fn saved(&self, world: u64) -> Option<u64> {
+        let moments = ff_save::moments(&self.place(world));
+        moments.first().map(|m| m.written.elapsed().map_or(0, |d| d.as_secs() / 60))
+    }
+
     fn link(&self) -> Value {
         let mut link = match (&self.client, &self.ended) {
             (Some(client), _) => link(client),
@@ -742,6 +754,9 @@ impl Door for Lobby {
         }
         if question["ask"] == "older" {
             return json!(question["world"].as_u64().map_or(vec![], |world| self.older(world)));
+        }
+        if question["ask"] == "saved" {
+            return json!({"minutes": question["world"].as_u64().and_then(|world| self.saved(world))});
         }
         self.start.ask(question).unwrap_or_else(|| self.screens.ask(question))
     }

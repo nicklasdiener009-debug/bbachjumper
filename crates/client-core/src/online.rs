@@ -1076,9 +1076,9 @@ impl Online {
             // Turned away over there: that doesn't end the game, we go home.
             ServerMessage::Bye { again: false, .. } if self.away_from.is_some() => self.crossing = true,
             ServerMessage::Bye { reason, again: false, end } => view.end(end, reason),
-            ServerMessage::World { name, teams } => {
+            ServerMessage::World { name, teams, private } => {
                 self.answered = true;
-                view.world = Some((name, teams));
+                (view.world, view.private) = (Some((name, teams)), private);
             }
             ServerMessage::Bye { again: true, end: End::WorldFull {} | End::Other {}, .. } => {
                 self.wait_us = TURNED_AWAY_US;
