@@ -1472,6 +1472,40 @@ fn find_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Opti
         .map(|(_, at)| at)
 }
 
+/// Half the width and the height in mm in which a bush is aimed at; drawn by `world/unreal/undergrowth.py`.
+fn bush_size(name: &str) -> (i32, i32) {
+    match name {
+        "hazel" => (800, 2100),
+        "bramble" => (800, 700),
+        _ => (600, 1300),
+    }
+}
+
+/// Keeps this thing when the look meets it before `end`, and before the one that was kept.
+fn meet_one(
+    view: &View,
+    eye: [f64; 3],
+    way: [f64; 3],
+    end: f64,
+    (kind, foot, solid): (&ThingKind, Pos, &Box3),
+    first: &mut Option<(f64, Pos)>,
+) {
+    if view.content.felled(&kind.name).is_none() || view.felled.contains(&(foot.x, foot.y, foot.z)) {
+        return;
+    }
+    let (low, high) = ([solid.low.x, solid.low.y, solid.low.z], [solid.high.x, solid.high.y, solid.high.z]);
+    let (mut near, mut leave) = (0.0_f64, end);
+    for axis in 0..3 {
+        let [a, b] = [low[axis], high[axis]].map(|side| (f64::from(side) - eye[axis]) / way[axis]);
+        // A look along a side divides by nothing: min and max pass over what is no number.
+        near = near.max(a.min(b));
+        leave = leave.min(a.max(b));
+    }
+    if near <= leave && first.is_none_or(|f| near < f.0) {
+        *first = Some((near, foot));
+    }
+}
+
 /// The foot of the tree or bush within reach that the look meets first, before the land behind it.
 fn tree_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Option<Pos> {
     // A little more than arm's reach, so that one a step too far is still told as a tree.
@@ -1481,30 +1515,18 @@ fn tree_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Opti
     let end = look.hit.map_or(REACH, |h| h.distance);
     let way = unit(direction);
     let mut first: Option<(f64, Pos)> = None;
-    let mut meet = |kind: &ThingKind, foot: Pos, solid: &Box3| {
-        if view.content.felled(&kind.name).is_none() || view.felled.contains(&(foot.x, foot.y, foot.z)) {
-            return;
-        }
-        let (low, high) = ([solid.low.x, solid.low.y, solid.low.z], [solid.high.x, solid.high.y, solid.high.z]);
-        let (mut near, mut leave) = (0.0_f64, end);
-        for axis in 0..3 {
-            let [a, b] = [low[axis], high[axis]].map(|side| (f64::from(side) - eye[axis]) / way[axis]);
-            // A look along a side divides by nothing: min and max pass over what is no number.
-            near = near.max(a.min(b));
-            leave = leave.min(a.max(b));
-        }
-        if near <= leave && first.is_none_or(|f| near < f.0) {
-            first = Some((near, foot));
-        }
-    };
-    view.land.land().standing(&area, &mut meet);
-    // A bush stops nobody and so has no box: it is aimed at as one of about its size.
-    view.land.land().growing(&area, &mut |kind, foot| {
-        let half = i32::from(kind.half_mm).clamp(300, 900);
-        let high = i32::from(kind.height_mm).clamp(500, 2000);
-        let solid = Box3 { low: foot.plus(Pos::new(-half, 0, -half)), high: foot.plus(Pos::new(half, high, half)) };
-        meet(kind, foot, &solid);
+    view.land.land().standing(&area, &mut |kind, foot, solid| {
+        meet_one(view, eye, way, end, (kind, foot, solid), &mut first);
     });
+    // A bush stops nobody and so has no box: it is aimed at where most of its leaves are. Its boughs hang over what
+    // stands beside it, so a tree or rock that the look meets comes first.
+    if first.is_none() {
+        view.land.land().growing(&area, &mut |kind, foot| {
+            let (half, high) = bush_size(&kind.name);
+            let solid = Box3 { low: foot.plus(Pos::new(-half, 0, -half)), high: foot.plus(Pos::new(half, high, half)) };
+            meet_one(view, eye, way, end, (kind, foot, &solid), &mut first);
+        });
+    }
     first.map(|f| f.1)
 }
 
