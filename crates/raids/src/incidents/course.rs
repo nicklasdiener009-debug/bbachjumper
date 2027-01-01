@@ -1,6 +1,7 @@
 //! An incident from its first act to its end.
 
 use super::state::{Fitted, Harm};
+use super::terms::FAR;
 use super::{
     Act, Deed, Grace, Homes, Incident, IncidentId, Incidents, No, Phase, Place, Prize, Settled, Stake, Standing, Terms,
     WHOLE,
@@ -11,6 +12,8 @@ use std::collections::BTreeSet;
 
 /// Blows keep an incident going only with each further tenth of an opening.
 const COUNTS: u32 = WHOLE / 10;
+/// Far more than any home takes. Above this a save is damaged.
+const ABSURD: u32 = 1000 * WHOLE;
 
 /// What came of an act. `harm` is what the wall or line really takes: the home may hold against part of it.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -85,27 +88,31 @@ impl Incidents {
         if self.wants_peace(homes, act.of) {
             return Err(No::NotOpen);
         }
-        if self.is_attacked(act.of) {
+        // Whoever was really harmed may answer for it with nothing more at stake: they have paid already.
+        let answers = self.may_answer(act.of, act.on);
+        // And nobody's scratches keep them from it.
+        if self.is_attacked(act.of, answers) {
             return Err(No::UnderAttack);
         }
-        if homes.pause_in().is_some_and(|left| left < terms.settles_within()) {
+        // Who owes an answer can be raided until the alert is there. What is not settled by then is called off.
+        let needs = if self.backs(act.on).is_some() { 1 } else { terms.settles_within() };
+        if homes.pause_in().is_some_and(|left| left < needs) {
             return Err(No::Pause);
         }
-        // Whoever was really harmed may answer for it with nothing more at stake: they have paid already.
-        let stake = if self.may_answer(act.of, act.on) {
+        let stake = if answers {
             None
         } else if self.homes[&act.of].respite > now {
             return Err(No::OwnRespite);
         } else {
             Some(self.stake(terms, now, homes, act.of).ok_or(No::NothingAtStake)?)
         };
-        if !self.can_be_raided(terms, now, homes, act) {
+        if !self.can_be_raided(terms, now, homes, act, answers) {
             return Err(No::Protected);
         }
         Ok((None, stake))
     }
 
-    fn can_be_raided(&self, terms: &Terms, now: u64, homes: &impl Homes, act: &Act) -> bool {
+    fn can_be_raided(&self, terms: &Terms, now: u64, homes: &impl Homes, act: &Act, answers: bool) -> bool {
         let Some(home) = self.homes.get(&act.on).filter(|h| h.open && h.respite <= now) else { return false };
         // Who wants peace is spared new raids, unless their own raid is still to be answered for.
         let owes = self.backs(act.on);
@@ -116,7 +123,10 @@ impl Incidents {
             let same = h.of == act.of || h.by.contains(&act.by);
             same && now < h.at + if h.real { terms.same } else { terms.again }
         };
-        homes.owners(act.on).iter().any(|p| homes.is_here(*p)) && !home.harms.values().any(stays_away)
+        // An answer is open to whoever did something here before that raid, but only once.
+        let raid = owes.map(|(id, _)| id);
+        let kept_away = home.harms.iter().any(|(id, h)| !(answers && Some(*id) < raid) && stays_away(h));
+        homes.owners(act.on).iter().any(|p| homes.is_here(*p)) && !kept_away
     }
 
     fn may_answer(&self, of: TeamId, on: TeamId) -> bool {
@@ -142,8 +152,10 @@ impl Incidents {
         !lost && !self.running.values().any(|i| i.on == team && i.prize.is_some())
     }
 
-    fn is_attacked(&self, team: TeamId) -> bool {
-        self.running.values().any(|i| i.on == team && i.phase == Phase::Out {})
+    /// `really`: more than scratches.
+    fn is_attacked(&self, team: TeamId, really: bool) -> bool {
+        let real = |id, i| !really || self.harm_of(id, i).is_some_and(|h| h.real);
+        self.running().any(|(id, i)| i.on == team && i.phase == Phase::Out {} && real(id, i))
     }
 
     /// The harm that this act does, and the part it is after.
@@ -160,7 +172,7 @@ impl Incidents {
             let harms = self.homes.get(&act.on).into_iter().flat_map(|h| &h.harms);
             let counts =
                 |(id, h): &(&IncidentId, &Harm)| self.running.contains_key(id) || h.real && now < h.at + terms.respite;
-            harms.filter(counts).map(|(_, h)| which(h)).sum()
+            harms.filter(counts).fold(0, |sum, (_, h)| sum.saturating_add(which(h)))
         };
         match act.what {
             Deed::Breach { harm: 0, .. } | Deed::Stop { harm: 0 } => Err(No::Nothing),
@@ -343,7 +355,7 @@ impl Incidents {
         }
         let mut out = vec![];
         self.leave(terms, now, id, &mut out);
-        self.settle(terms, now, homes, &mut out);
+        self.settle(terms, now, homes, id, &mut out);
         Ok(out)
     }
 
@@ -351,6 +363,15 @@ impl Incidents {
     pub fn tick(&mut self, terms: &Terms, now: u64, homes: &impl Homes) -> Vec<Settled> {
         let mut out = vec![];
         let ids: Vec<IncidentId> = self.running.keys().copied().collect();
+        // Who carries a part and is gone has lost it. The world says so itself when a line breaks, but after a restart
+        // somebody may never have come back.
+        let carriers = self.running.values().filter_map(|i| match i.prize?.place {
+            Place::Carried { by } if now >= self.waking && !homes.is_here(by) => Some(by),
+            _ => None,
+        });
+        for by in carriers.collect::<Vec<_>>() {
+            out.extend(self.drop_part(terms, now, by).unwrap_or_default());
+        }
         for id in &ids {
             let Some(i) = self.running.get(id) else { continue };
             let over = match i.prize.map(|p| p.place) {
@@ -363,10 +384,12 @@ impl Incidents {
             }
         }
         // Before anything is settled: who is gone when the time runs out has left.
-        for id in ids {
-            self.look_for_raiders(terms, now, homes, id, &mut out);
+        for id in &ids {
+            self.look_for_raiders(terms, now, homes, *id, &mut out);
         }
-        self.settle(terms, now, homes, &mut out);
+        for id in ids {
+            self.settle(terms, now, homes, id, &mut out);
+        }
         let (respite, same) = (terms.respite, terms.same);
         for (team, home) in &mut self.homes {
             let running = &self.running;
@@ -424,7 +447,7 @@ impl Incidents {
         if broke || kept {
             self.leave_alone(terms, now, on);
         }
-        if !self.is_attacked(on) {
+        if !self.is_attacked(on, false) {
             out.push(Settled::Quiet { home: on });
         }
         if !real {
@@ -453,19 +476,21 @@ impl Incidents {
         }
     }
 
-    /// Ends what is due, except where the raiders' home is still under an attack that had begun before.
-    fn settle(&mut self, terms: &Terms, now: u64, homes: &impl Homes, out: &mut Vec<Settled>) {
-        for id in self.running.keys().copied().collect::<Vec<_>>() {
-            let Some(i) = self.running.get(&id) else { continue };
-            let closes = match i.phase {
-                Phase::Out {} => continue,
-                Phase::Answer { until } if now < until => continue,
-                Phase::Answer { until: at } | Phase::Left { since: at } => at,
-            };
-            let under_way = |j: &Incident| j.on == i.of && j.phase == Phase::Out {} && j.began <= closes;
-            if !self.running.values().any(under_way) {
-                self.finish(terms, now, homes, id, out);
-            }
+    /// Ends it if it is due. An attack on the raiders' home that had begun before is waited for: one that did real harm,
+    /// and if a forfeit is pending any, because it may still clear that. Scratches keep nobody's home open longer.
+    fn settle(&mut self, terms: &Terms, now: u64, homes: &impl Homes, id: IncidentId, out: &mut Vec<Settled>) {
+        let Some(i) = self.running.get(&id) else { return };
+        let closes = match i.phase {
+            Phase::Out {} => return,
+            Phase::Answer { until } if now < until => return,
+            Phase::Answer { until: at } | Phase::Left { since: at } => at,
+        };
+        let weighs = |id, j: &Incident| has_left(i) || self.harm_of(id, j).is_some_and(|h| h.real);
+        let under_way = |(id, j): (IncidentId, &Incident)| {
+            j.on == i.of && j.phase == Phase::Out {} && j.began <= closes && weighs(id, j)
+        };
+        if !self.running().any(under_way) {
+            self.finish(terms, now, homes, id, out);
         }
     }
 
@@ -493,19 +518,21 @@ impl Incidents {
         out.push(Settled::Closed { incident: id });
     }
 
-    /// An alert that pauses raids came without the usual warning. Nobody can answer any more, so every prize goes
-    /// back and no stake is forfeited; only who has already answered for it keeps what they won.
+    /// Call it when an alert pauses raids, also one that came without the usual warning. Nobody can answer any more, so
+    /// every prize that is not settled goes back and no stake is forfeited. Only who has answered for it, or owes no
+    /// answer, keeps what they won. Nothing runs afterwards.
     pub fn call_off(&mut self, terms: &Terms, now: u64, homes: &impl Homes) -> Vec<Settled> {
         let mut out = vec![];
         for id in self.running.keys().copied().collect::<Vec<_>>() {
             self.end_out(terms, now, id, &mut out);
-            if self.running.get(&id).is_some_and(|i| !i.answered) {
+            if self.running.get(&id).is_some_and(|i| !i.answered && i.stake.is_some()) {
                 self.take_back(id, &mut out);
                 self.close(id, &mut out);
             }
         }
-        // Nothing is `Out` any more, so what is left waits for nothing.
-        self.settle(terms, now, homes, &mut out);
+        for id in self.running.keys().copied().collect::<Vec<_>>() {
+            self.finish(terms, now, homes, id, &mut out);
+        }
         out.extend(self.make_peace(homes));
         out
     }
@@ -544,9 +571,12 @@ impl Incidents {
     }
 
     /// What a save has to fulfil. `Err` says what is wrong.
-    pub fn check(&self, terms: &Terms, now: u64) -> Result<(), &'static str> {
-        let latest = now + terms.length + terms.answer + terms.grace + terms.lies + terms.back * 2;
-        let (mut backing, mut parts) = (BTreeSet::new(), BTreeSet::new());
+    pub fn check(&self, now: u64) -> Result<(), &'static str> {
+        let latest = now.saturating_add(FAR);
+        if self.last > u64::MAX / 2 || self.waking > latest {
+            return Err("a number that can't be");
+        }
+        let (mut backing, mut parts, mut robbed) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
         for (id, i) in self.running() {
             let harm = self.harm_of(id, i).ok_or("an incident without its harm")?;
             if id.0 == 0 || id.0 > self.last || i.of == i.on || harm.of != i.of || !backing.insert(i.of) {
@@ -558,7 +588,7 @@ impl Incidents {
                 Phase::Answer { .. } => matches!(prize, None | Some(Place::Kept {})) && harm.real,
                 Phase::Left { .. } => prize.is_none() && harm.real,
             };
-            if !fits || i.prize.is_some_and(|p| !harm.real || !parts.insert(p.part.number)) {
+            if !fits || i.prize.is_some_and(|p| !harm.real || !parts.insert(p.part.number) || !robbed.insert(i.on)) {
                 return Err("a key part where it can't be");
             }
             let mut times = vec![i.began, i.acted];
@@ -578,8 +608,11 @@ impl Incidents {
         }
         for home in self.homes.values() {
             let late = home.harms.values().any(|h| h.at > now) || home.lost.is_some_and(|at| at > now);
-            if late || home.respite > now + terms.respite || self.waking > now + terms.back {
+            if late || home.respite > latest {
                 return Err("harm in the future");
+            }
+            if home.harms.values().any(|h| h.breach > ABSURD || h.stop > ABSURD) {
+                return Err("more harm than there is");
             }
             if home.harms.keys().any(|id| id.0 > self.last) {
                 return Err("harm of no incident");

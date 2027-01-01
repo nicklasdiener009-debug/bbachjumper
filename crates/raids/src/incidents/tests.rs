@@ -107,7 +107,7 @@ impl Play {
         if result.is_err() {
             assert_eq!(self.rules, before, "a refused call changed something");
         }
-        self.rules.check(&self.terms, self.now).unwrap();
+        self.rules.check(self.now).unwrap();
         let mut saved = vec![];
         self.rules.put(&mut saved);
         let mut reader = Reader::new(&saved);
@@ -463,14 +463,74 @@ fn an_answer_that_had_begun_may_finish() {
     let mut p = Play::new();
     p.rob(one(A), B, 1);
     p.wait(39);
-    p.scratch(one(C), A, 10).unwrap();
-    p.wait(1);
-    assert_eq!(p.won(), []);
-    assert_eq!(p.scratch(one(D), A, 10), Ok(10), "until it is settled the home is open");
+    p.open(one(C), A).unwrap();
     p.wait(29);
     assert_eq!(p.won(), []);
-    p.wait(2);
+    p.wait(1);
     assert_eq!(p.won(), [(A, 21)]);
+}
+
+#[test]
+fn a_touch_keeps_no_home_open_longer() {
+    let mut p = Play::new();
+    p.rob(one(A), B, 1);
+    p.wait(39);
+    p.act(one(C), A, Deed::Pull { machine: machine(A, 1) }).unwrap();
+    p.scratch(one(C), A, 300).unwrap();
+    p.wait(1);
+    assert_eq!(p.won(), [(A, 21)]);
+}
+
+#[test]
+fn nobodys_scratches_keep_the_robbed_from_answering() {
+    let mut p = Play::new();
+    // B once scratched at A itself, which would keep it away for a while.
+    p.scratch(one(B), A, 1).unwrap();
+    p.give_up(B).unwrap();
+    p.scratch(one(C), B, 100).unwrap();
+    p.rob(one(A), B, 1);
+    assert_eq!(p.scratch(one(B), D, 10), Err(No::UnderAttack));
+    p.scratch(one(B), A, 999).unwrap();
+    p.give_up(B).unwrap();
+    assert_eq!(p.scratch(one(B), A, 999), Err(No::Protected), "one answer and no more");
+
+    let mut p = Play::new();
+    p.scratch(one(B), A, 1).unwrap();
+    p.give_up(B).unwrap();
+    p.rob(one(A), B, 1);
+    assert_eq!(p.take(one(B), A, 1), Ok(0));
+}
+
+#[test]
+fn after_a_restart_a_carrier_who_stays_away_has_lost_it() {
+    let mut p = Play::new();
+    p.take(one(A), B, 1).unwrap();
+    p.world.away.insert(one(A));
+    p.restart();
+    p.wait(19);
+    assert!(p.rules.carries(one(A)).is_some());
+    p.wait(1);
+    assert!(p.rules.carries(one(A)).is_none());
+    p.wait(12);
+    assert_eq!(p.world.fitted[&B].len(), 3);
+}
+
+#[test]
+fn who_gives_up_settles_nothing_for_others() {
+    let mut p = Play::new();
+    p.rob(one(A), B, 1);
+    p.scratch(one(D), C, 10).unwrap();
+    p.wait(20);
+    p.open(one(D), C).unwrap();
+    p.wait(15);
+    p.leaves(A);
+    p.wait(4);
+    p.now += 1;
+    p.give_up(D).unwrap();
+    p.now -= 1;
+    p.wait(1);
+    assert_eq!(p.won(), []);
+    assert_eq!(p.forfeits().len(), 2);
 }
 
 #[test]
@@ -680,12 +740,19 @@ fn an_alert_pauses_raids() {
     p.world.pause = Some(p.terms.settles_within());
     p.rob(one(A), B, 1);
     p.open(one(C), D).unwrap();
-    // One that came without warning.
+    p.world.pause = Some(1);
+    assert_eq!(p.scratch(two(D), C, 10), Err(No::UnderAttack));
+    assert_eq!(p.take(one(B), A, 1), Ok(0), "who raided late can still be answered");
+    p.escape(one(B)).unwrap();
+    p.restart();
+    p.world.pause = Some(0);
     let settled = p.call(|r, t, now, w| Ok(r.call_off(t, now, w))).unwrap();
     p.hear(settled);
     assert!(p.is_quiet());
-    assert_eq!((p.won(), p.forfeits()), (vec![], vec![]));
-    assert!(HOMES.iter().all(|t| p.world.fitted[t].len() == 3));
+    assert_eq!(p.forfeits(), []);
+    assert_eq!(p.won(), [(A, 21), (B, 11)], "answered for; what nobody answered goes back");
+    assert_eq!([A, B, C, D].map(|t| p.world.fitted[&t].len()), [2, 2, 3, 3]);
+    assert_eq!(p.scratch(one(D), B, 10), Err(No::Pause));
 }
 
 #[test]
@@ -702,11 +769,28 @@ fn a_save_that_cannot_be_is_refused() {
     for harm in broken {
         let mut rules = p.rules.clone();
         harm(rules.running.get_mut(&id).unwrap());
-        assert!(rules.check(&p.terms, p.now).is_err());
+        assert!(rules.check(p.now).is_err());
     }
-    let mut rules = p.rules.clone();
-    rules.last = 0;
-    assert!(rules.check(&p.terms, p.now).is_err());
+    let broken: [fn(&mut Incidents); 5] = [
+        |r| r.last = 0,
+        |r| r.last = u64::MAX,
+        |r| r.waking = u64::MAX,
+        |r| r.homes.get_mut(&B).unwrap().harms.values_mut().for_each(|h| h.breach = u32::MAX),
+        |r| {
+            // A second part of the same home.
+            let second = Incident { of: C, prize: None, ..r.running[&IncidentId(1)].clone() };
+            let harm = Harm { of: C, ..r.homes[&B].harms[&IncidentId(1)].clone() };
+            let prize = Prize { machine: machine(B, 2), part: part(B, 2), place: Place::Kept {} };
+            r.last = 2;
+            r.running.insert(IncidentId(2), Incident { prize: Some(prize), ..second });
+            r.homes.get_mut(&B).unwrap().harms.insert(IncidentId(2), harm);
+        },
+    ];
+    for harm in broken {
+        let mut rules = p.rules.clone();
+        harm(&mut rules);
+        assert!(rules.check(p.now).is_err());
+    }
 }
 
 /// Where each part is, followed only from what the rules tell the world.

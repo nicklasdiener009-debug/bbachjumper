@@ -5,6 +5,8 @@ use ff_content::Content;
 pub const WHOLE: u32 = 1000;
 /// No number may stand for more than ten years, so no sum of two can overflow.
 const LONGEST: u64 = 10 * 366 * 86_400;
+/// No time in a save lies further ahead. Not the numbers of today: those may be smaller than when it was saved.
+pub(super) const FAR: u64 = 2 * LONGEST * TICKS_PER_SECOND;
 
 /// The numbers of incidents, times in ticks. All from `content/source/raids.json`.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -68,8 +70,7 @@ impl Terms {
         Ok(terms)
     }
 
-    /// Once nothing new may begin, all that runs is settled within this. So that is how long before an alert that
-    /// pauses raids nothing new begins.
+    /// A raid and the time to answer it. So that is how long before an alert that pauses raids nothing new begins.
     pub fn settles_within(&self) -> u64 {
         self.length + self.answer
     }
