@@ -115,8 +115,8 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 		const std::vector<Place>& Shape = In->ArmsPose->Now;
 		const double Hands = FMath::Max(Shape[In->Moves.Arm[0][Wrist]].P.Y, Shape[In->Moves.Arm[1][Wrist]].P.Y) * 100.0;
 		const double Below = Camera->GetComponentLocation().Z - FFPlace::Vector(Sword->feet).Z - Hands;
-		const double Up = FightUp * FMath::Clamp(Below / FightLow, 0.0, 1.0);
-		Arms->SetWorldLocationAndRotation(FFPlace::Vector(Sword->feet) + Faces.RotateVector(FVector(0.0, FightOn, Up)), Faces);
+		const double Raised = FightUp * FMath::Clamp(Below / FightLow, 0.0, 1.0);
+		Arms->SetWorldLocationAndRotation(FFPlace::Vector(Sword->feet) + Faces.RotateVector(FVector(0.0, FightOn, Raised)), Faces);
 		// One's own plates fall before one's feet, too.
 		LosePlates(Link, In->OwnPlates, FFPerson::Held(*Sword), FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn), In->Moves.Rest);
 		return;
