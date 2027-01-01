@@ -37,6 +37,7 @@ struct World {
     pause: Option<u64>,
     owners: BTreeMap<TeamId, Vec<PlayerId>>,
     away: BTreeSet<PlayerId>,
+    friends: BTreeSet<(TeamId, TeamId)>,
     fitted: BTreeMap<TeamId, Vec<Fitted>>,
 }
 
@@ -52,6 +53,9 @@ impl Homes for World {
     }
     fn fitted(&self, team: TeamId) -> Vec<Fitted> {
         self.fitted.get(&team).cloned().unwrap_or_default()
+    }
+    fn were_together(&self, one: TeamId, other: TeamId) -> bool {
+        self.friends.contains(&(one.min(other), one.max(other)))
     }
     fn pause_in(&self) -> Option<u64> {
         self.pause
@@ -90,6 +94,7 @@ impl Play {
             pause: None,
             owners: HOMES.map(|t| (t, vec![one(t), two(t)])).into(),
             away: BTreeSet::new(),
+            friends: BTreeSet::new(),
             fitted: HOMES.map(|t| (t, fitted(t))).into(),
         };
         let mut play = Self { terms: terms(), now: 1000, world, rules: Incidents::default(), told: vec![] };
@@ -398,8 +403,7 @@ fn a_third_home_finds_the_thiefs_home() {
     p.wait(20);
     assert_eq!(p.take(one(C), A, 2), Err(No::NotThis), "only what is at stake");
     p.take(one(C), A, 1).unwrap();
-    assert!(p.rules.backs(A).unwrap().1.answered);
-    assert_eq!(p.give_up(A), Err(No::Nothing), "it owes nothing more");
+    assert!(!p.rules.backs(A).unwrap().1.answered);
     p.wait(25);
     assert_eq!(p.won(), [], "first who has a part in hand");
     p.escape(one(C)).unwrap();
@@ -411,19 +415,115 @@ fn a_third_home_finds_the_thiefs_home() {
 }
 
 #[test]
-fn a_counter_raid_ends_the_raid_that_still_runs() {
+fn others_end_no_raid_before_the_stake_is_lost() {
     let mut p = Play::new();
     p.take(one(A), B, 1).unwrap();
-    p.scratch(one(C), A, 10).unwrap();
-    assert!(p.rules.carries(one(A)).is_some(), "a scratch is no answer");
-    p.open(one(C), A).unwrap();
-    assert!(p.rules.carries(one(A)).is_none());
-    assert_eq!(p.scratch(one(A), B, 10), Err(No::Busy));
-    assert_eq!(p.world.fitted[&B].len(), 3);
+    p.open(one(D), A).unwrap();
+    assert!(p.rules.carries(one(A)).is_some(), "a break-in by others ends nothing");
+    p.take(one(D), A, 1).unwrap();
+    p.escape(one(D)).unwrap();
+    p.wait(39);
+    assert!(p.rules.carries(one(A)).is_some());
+    p.wait(1);
+    assert_eq!(p.won(), [(D, 11)]);
+    assert!(p.rules.carries(one(A)).is_none(), "now it has paid");
     p.leaves(A);
-    p.wait(200);
+    p.wait(100);
+    assert_eq!((p.won().len(), p.forfeits()), (1, vec![]));
+}
+
+#[test]
+fn a_break_in_by_others_shields_nobody_from_the_robbed() {
+    let mut p = Play::new();
+    p.rob(one(A), B, 1);
+    p.open(one(C), A).unwrap();
+    p.open(one(C), A).unwrap();
+    assert_eq!(p.scratch(one(D), A, 10), Err(No::Protected));
+    p.take(one(B), A, 1).unwrap();
+    assert!(p.rules.backs(A).unwrap().1.answered);
+}
+
+#[test]
+fn friends_stage_nothing_for_each_other() {
+    let mut p = Play::new();
+    p.world.friends.insert((A, C));
+    assert_eq!(p.open(one(C), A), Err(No::Protected));
+    p.rob(one(A), B, 1);
+    assert_eq!(p.take(one(C), A, 1), Err(No::Protected));
+    p.world.friends.insert((A, B));
+    assert_eq!(p.take(one(B), A, 1), Ok(0), "no new friendship keeps the robbed away");
+
+    // Friends only since it runs: what they take ends nothing early either.
+    let mut p = Play::new();
+    p.take(one(A), B, 1).unwrap();
+    p.take(one(C), A, 1).unwrap();
+    p.escape(one(C)).unwrap();
+    p.world.friends.insert((A, C));
+    p.wait(40);
+    assert_eq!(p.won(), [(C, 11)]);
+    assert!(p.rules.carries(one(A)).is_some());
+}
+
+#[test]
+fn a_stake_that_comes_back_is_still_forfeited() {
+    let mut p = Play::new();
+    p.rob(one(A), B, 1);
+    p.take(one(C), A, 1).unwrap();
+    p.escape(one(C)).unwrap();
+    p.give_up(A).unwrap();
+    p.wait(20);
+    assert_eq!(p.forfeits(), []);
+    p.give_up(C).unwrap();
+    p.wait(1);
+    assert_eq!(p.forfeits().iter().filter(|f| f.0 == A).count(), 1);
     assert!(p.is_quiet());
-    assert_eq!((p.won(), p.forfeits()), (vec![], vec![]));
+}
+
+#[test]
+fn a_stake_that_comes_back_in_the_same_tick_is_forfeited() {
+    let mut p = Play::new();
+    p.rob(one(A), B, 1);
+    p.take(one(C), A, 1).unwrap();
+    p.give_up(A).unwrap();
+    p.wait(100);
+    assert_eq!(p.forfeits().iter().filter(|f| f.0 == A).count(), 1);
+    assert_eq!(p.world.fitted[&A].len(), 2);
+}
+
+#[test]
+fn what_the_raiders_win_does_not_end_the_answer() {
+    let mut p = Play::new();
+    p.rob(one(A), B, 1);
+    p.wait(39);
+    p.scratch(one(B), A, 900).unwrap();
+    p.wait(1);
+    assert_eq!(p.won(), [(A, 21)]);
+    assert_eq!(p.take(one(B), A, 1), Ok(0));
+}
+
+#[test]
+fn an_accomplice_keeps_nobody_from_answering() {
+    let mut p = Play::new();
+    p.scratch(one(D), B, 10).unwrap();
+    p.rob(one(A), B, 1);
+    p.open(one(D), B).unwrap();
+    p.open(one(C), A).unwrap();
+    p.open(one(C), A).unwrap();
+    assert_eq!(p.open(one(C), A), Err(No::Holds));
+    assert_eq!(p.open(one(B), A), Ok(1000), "one opening is always left for the robbed");
+    assert_eq!(p.open(one(B), A), Err(No::Holds));
+}
+
+#[test]
+fn nobody_has_to_stay_after_the_time_to_answer() {
+    let mut p = Play::new();
+    p.rob(one(A), B, 1);
+    p.wait(35);
+    p.open(one(C), A).unwrap();
+    p.wait(6);
+    p.leaves(A);
+    p.wait(40);
+    assert_eq!((p.won(), p.forfeits()), (vec![(A, 21)], vec![]));
 }
 
 #[test]
@@ -861,7 +961,7 @@ impl Books {
         let opened = self.opened.entry(home).or_default();
         opened.push((p.now, harm));
         let lately: u32 = opened.iter().filter(|(at, _)| p.now < at + p.terms.respite).map(|(_, h)| h).sum();
-        assert!(lately <= p.terms.breach, "walls gave way for {lately} within the respite");
+        assert!(lately <= p.terms.breach + WHOLE, "walls gave way for {lately} within the respite");
     }
 }
 
@@ -918,6 +1018,12 @@ fn whatever_happens_every_part_is_in_one_place() {
                     let settled = p.call(|r, t, now, w| Ok(r.call_off(t, now, w))).unwrap();
                     p.hear(settled);
                     assert!(p.is_quiet());
+                }
+                28 if rng.below(5) == 0 => {
+                    let pair = (team.min(on), team.max(on));
+                    if !p.world.friends.remove(&pair) {
+                        p.world.friends.insert(pair);
+                    }
                 }
                 27 => {
                     let ticks = rng.below(60);
