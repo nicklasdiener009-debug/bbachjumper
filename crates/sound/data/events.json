@@ -255,6 +255,7 @@
     "OfferTrade": "quill_word",
     "DealOffer": "quill_word",
     "DealAgree": "quill_word",
+    "GiveToCall": "quill_word",
     "DealEnd": {"silent": "the news says that the trade is off"},
     "RobCart": {"silent": "heard as Event.InSack and CartRobbed"},
     "RobStore": {"silent": "heard as Event.InSack, on a floor as FloorTried"},

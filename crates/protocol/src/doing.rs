@@ -183,6 +183,7 @@ impl Doing {
             | DealOffer { .. }
             | DealAgree { .. }
             | DealEnd { .. }
+            | GiveToCall { .. }
             | AcceptOrder { .. }
             | AskVillage { .. }
             | Mark { .. }

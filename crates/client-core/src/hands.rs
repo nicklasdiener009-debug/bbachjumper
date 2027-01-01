@@ -186,6 +186,8 @@ pub enum Use {
     HourRests,
     /// Drink from the open water one stands at.
     Drink,
+    /// Hand over what the great event asks for that one stands at.
+    Give,
 }
 
 /// What a click would do.
@@ -1046,6 +1048,9 @@ fn used(
         return (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Chop { at }));
     }
     let Some(deposit) = ore else {
+        if let Some((item, amount, _)) = view.call_takes(source.moment().0) {
+            return (Use::Give, Some(PlayerCommand::GiveToCall { item, amount }));
+        }
         // Nothing else to use: whoever is thirsty drinks from the water at their feet.
         if view.needs.1 < 100 && view.round.is_none() && ff_players::at_water(view.walker.pos, &*view.land) {
             return (Use::Drink, Some(PlayerCommand::DrinkWater {}));
