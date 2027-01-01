@@ -135,6 +135,7 @@
 	"settings.key.help": "Notebook",
 	"settings.key.menu": "Close, or settings",
 	"settings.subtitles": "Subtitles",
+	"settings.hide_names": "Streaming: hide names and codes",
 	"settings.on_off.0": "Off",
 	"settings.on_off.1": "On",
 	"settings.brightness": "Brightness",
