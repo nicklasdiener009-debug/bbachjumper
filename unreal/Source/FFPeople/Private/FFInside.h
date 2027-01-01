@@ -6,6 +6,7 @@
 #include "FFPersonBody.h"
 #include "FFPersonPose.h"
 #include "FFShed.h"
+#include "FFSize.h"
 #include "FFToolArm.h"
 #include "FFToolParts.h"
 #include "FFVillagers.h"
@@ -80,6 +81,8 @@ struct AFFPeople::FPerson
 	/// Somebody of a village: what they wear, how tall they are, and whether they look at somebody who came near.
 	TOptional<FFVillage::Clothes> Wears;
 	double Tall = 1.0, Wide = 1.0;
+	/// From the world to the metres of this body, which are smaller for somebody who ate a Millcap Bite.
+	FFPerson::BodySpace Space;
 	bool bMeets = false;
 };
 
@@ -106,7 +109,7 @@ struct AFFPeople::FInside
 	/// Which armour each piece shows and how many of its plates are gone; nothing for what shows everything.
 	TMap<const USkeletalMeshComponent*, TPair<const USkeletalMesh*, uint32>> Plated;
 	/// What fell off somebody and still lies about, in the order of `AFFPeople::Fallen`. `Where` is the point it was reckoned from.
-	struct FFallen { FFPerson::Shed Way; FVector Where; float Age = 0.f; bool bLies = false; };
+	struct FFallen { FFPerson::Shed Way; FVector Where; double Size = 1.0; float Age = 0.f; bool bLies = false; };
 	TArray<FFallen> Fallen;
 	uint32 Fell = 0;
 	FFPlates OwnPlates;
@@ -114,7 +117,7 @@ struct AFFPeople::FInside
 	/// Which sets of `AFFPeople::ArmPieces` somebody wears.
 	TArray<bool> ArmSets;
 	/// Everything that stands in sight, for hands that work at it. In the space of the poses, metres. Kept only if the library
-	/// says what somebody works at.
+	/// says what somebody works at. North, up and east, as the poses count.
 	struct FThing { double Low[3], High[3]; };
 	TMap<uint32, FThing> Things;
 	/// Half of the size of what can be built, by list and number, in millimetres as in the library.
