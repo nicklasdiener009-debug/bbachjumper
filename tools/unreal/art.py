@@ -10,6 +10,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -76,10 +77,25 @@ def update(art, manifest, get, say=print):
                 (have / name).write_text("\n".join([packs[name][0], *files]) + "\n", "utf-8")
 
 
+def download(url, file):
+    """Three times, for a line that drops."""
+    start = file.tell()
+    for left in (2, 1, 0):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as answer:
+                shutil.copyfileobj(answer, file)
+            return
+        except OSError:
+            if not left:
+                raise
+            file.seek(start)
+            file.truncate()
+            time.sleep(2)
+
+
 def main(art, url):
     def get(piece, file):
-        with urllib.request.urlopen(f"{url.rstrip('/')}/{piece}", timeout=600) as answer:
-            shutil.copyfileobj(answer, file)
+        download(f"{url.rstrip('/')}/{piece}", file)
 
     with urllib.request.urlopen(f"{url.rstrip('/')}/manifest", timeout=60) as answer:
         update(art, answer.read().decode(), get)
