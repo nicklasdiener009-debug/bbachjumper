@@ -90,8 +90,8 @@ impl Incidents {
         }
         // Whoever was really harmed may answer for it with nothing more at stake: they have paid already.
         let answers = self.may_answer(act.of, act.on);
-        // And nobody's scratches keep them from it.
-        if self.is_attacked(act.of, answers) {
+        // And no attack of others at their home keeps them from it.
+        if !answers && self.is_attacked(act.of) {
             return Err(No::UnderAttack);
         }
         // Who owes an answer can be raided until the alert is there. What is not settled by then is called off.
@@ -113,7 +113,11 @@ impl Incidents {
     }
 
     fn can_be_raided(&self, terms: &Terms, now: u64, homes: &impl Homes, act: &Act, answers: bool) -> bool {
-        let Some(home) = self.homes.get(&act.on).filter(|h| h.open && h.respite <= now) else { return false };
+        let Some(home) = self.homes.get(&act.on).filter(|h| h.open) else { return false };
+        // What others did to the raiders' home keeps nobody from answering whom it has really harmed.
+        if !answers && (home.respite > now || homes.were_together(act.of, act.on)) {
+            return false;
+        }
         // Who wants peace is spared new raids, unless their own raid is still to be answered for.
         let owes = self.backs(act.on);
         if owes.is_none() && self.wants_peace(homes, act.on) || owes.is_some_and(|(_, i)| has_left(i)) {
@@ -152,10 +156,8 @@ impl Incidents {
         !lost && !self.running.values().any(|i| i.on == team && i.prize.is_some())
     }
 
-    /// `really`: more than scratches.
-    fn is_attacked(&self, team: TeamId, really: bool) -> bool {
-        let real = |id, i| !really || self.harm_of(id, i).is_some_and(|h| h.real);
-        self.running().any(|(id, i)| i.on == team && i.phase == Phase::Out {} && real(id, i))
+    fn is_attacked(&self, team: TeamId) -> bool {
+        self.running.values().any(|i| i.on == team && i.phase == Phase::Out {})
     }
 
     /// The harm that this act does, and the part it is after.
@@ -177,7 +179,12 @@ impl Incidents {
         match act.what {
             Deed::Breach { harm: 0, .. } | Deed::Stop { harm: 0 } => Err(No::Nothing),
             Deed::Breach { harm, opens } => {
-                let left = terms.breach.saturating_sub(used(|h| h.breach));
+                let mut left = terms.breach.saturating_sub(used(|h| h.breach));
+                if stake.is_none() {
+                    // An answer. Whatever others broke there, one opening is left for those who were robbed.
+                    let own = self.backs(act.of).and_then(|(id, i)| self.harm_of(id, i)).map_or(0, |h| h.breach);
+                    left = left.max(WHOLE.saturating_sub(own));
+                }
                 if left == 0 || opens && harm > left {
                     return Err(No::Holds);
                 }
@@ -256,7 +263,9 @@ impl Incidents {
             // From now on nobody else begins anything here. Who is at it already may go on.
             self.leave_alone(terms, now, act.on);
         }
-        if real && !was_real {
+        // A break-in by others ends nothing early, or a friend could stage one.
+        let answers = self.backs(act.on).is_some_and(|(_, i)| i.on == act.of);
+        if real && !was_real && answers {
             self.answer_for(terms, now, act.on, &mut settled);
         }
         Ok(Done { harm, settled })
@@ -283,8 +292,7 @@ impl Incidents {
         id
     }
 
-    /// Somebody broke into this home. With that it has answered for its own raid: what its raiders still hold goes
-    /// back, and they owe nothing more.
+    /// This home has answered for its own raid: what its raiders still hold goes back, and they owe nothing more.
     fn answer_for(&mut self, terms: &Terms, now: u64, team: TeamId, out: &mut Vec<Settled>) {
         let Some((id, _)) = self.backs(team).filter(|(_, i)| !i.answered) else { return };
         self.end_out(terms, now, id, out);
@@ -410,7 +418,8 @@ impl Incidents {
         out: &mut Vec<Settled>,
     ) {
         let Some(i) = self.running.get(&id).filter(|i| !i.answered && !has_left(i)) else { return };
-        if now < self.waking {
+        // After the time to answer it only waits for an attack that still runs. Nobody has to be there for that.
+        if now < self.waking || matches!(i.phase, Phase::Answer { until } if now > until) {
             return;
         }
         let there = homes.owners(i.of).into_iter().any(|p| homes.is_here(p) && self.has_agreed(i.of, p));
@@ -447,7 +456,7 @@ impl Incidents {
         if broke || kept {
             self.leave_alone(terms, now, on);
         }
-        if !self.is_attacked(on, false) {
+        if !self.is_attacked(on) {
             out.push(Settled::Quiet { home: on });
         }
         if !real {
@@ -485,11 +494,13 @@ impl Incidents {
             Phase::Answer { until } if now < until => return,
             Phase::Answer { until: at } | Phase::Left { since: at } => at,
         };
+        // A stake that is on its way out may still come back, and is forfeited then.
+        let taken = self.running.values().any(|j| j.on == i.of && j.prize.is_some());
         let weighs = |id, j: &Incident| has_left(i) || self.harm_of(id, j).is_some_and(|h| h.real);
         let under_way = |(id, j): (IncidentId, &Incident)| {
             j.on == i.of && j.phase == Phase::Out {} && j.began <= closes && weighs(id, j)
         };
-        if !self.running().any(under_way) {
+        if !self.running().any(under_way) && !(has_left(i) && taken) {
             self.finish(terms, now, homes, id, out);
         }
     }
@@ -500,10 +511,17 @@ impl Incidents {
         if let Some(prize) = i.prize.take() {
             out.push(Settled::Won { team: of, part: prize.part });
             self.homes.entry(on).or_default().lost = Some(now);
+            let was_at_stake = |s: Stake| s.part.number == prize.part.number;
+            let paid = self.backs(on).is_some_and(|(_, i)| i.stake.is_some_and(was_at_stake));
+            if paid && !homes.were_together(of, on) {
+                self.answer_for(terms, now, on, out);
+            }
         }
         if let Some(stake) = self.running[&id].stake.filter(|_| owes) {
             let sits = |f: &Fitted| f.machine == stake.machine && f.part.number == stake.part.number;
-            if homes.fitted(of).iter().any(sits) && self.can_lose_part(terms, now, of) {
+            // The world may still have to put it back, in this very step.
+            let back = Settled::Back { home: of, machine: stake.machine, part: stake.part };
+            if (homes.fitted(of).iter().any(sits) || out.contains(&back)) && self.can_lose_part(terms, now, of) {
                 let harm = self.homes.get(&on).and_then(|h| h.harms.get(&id)).map_or(0, |h| h.breach + h.stop);
                 let worth = harm.min(terms.worth(stake.part.tier));
                 out.push(Settled::Forfeit { home: of, machine: stake.machine, part: stake.part, to: on, worth });

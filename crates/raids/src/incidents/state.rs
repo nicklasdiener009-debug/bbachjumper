@@ -18,6 +18,9 @@ pub trait Homes {
     fn is_here(&self, player: PlayerId) -> bool;
     /// The key parts that sit in machines of this home, a pledged one too.
     fn fitted(&self, team: TeamId) -> Vec<Fitted>;
+    /// Members of the two shared a team, a party or a home in the last days. They can't raid each other, so nobody
+    /// stages a break-in for a friend.
+    fn were_together(&self, one: TeamId, other: TeamId) -> bool;
     /// Ticks until an alert that pauses raids, 0 while it lasts.
     fn pause_in(&self) -> Option<u64>;
 }
@@ -224,7 +227,8 @@ wire_struct! {
         /// What the raiders' home stands to lose. `None`: this answers an incident the other home began.
         pub stake: Option<Stake>,
         pub prize: Option<Prize>,
-        /// Somebody broke into the raiders' home in return, so they owe nothing more.
+        /// Those they harmed broke into the raiders' home in return, or the stake was lost to others. So they owe
+        /// nothing more.
         pub answered: bool,
         /// The machines whose part somebody had their hands on.
         pub pulled: BTreeSet<EntityId>,
