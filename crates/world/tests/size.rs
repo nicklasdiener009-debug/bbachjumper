@@ -80,3 +80,73 @@ fn where_the_land_is_built_on_as_drawn_both_sizes_build() {
     let start = g.pos();
     g.place("chest", start.x + 3000, start.z, 0);
 }
+
+fn jump() -> PlayerCommand {
+    let (right, forward) = (Axis::default(), Axis::default());
+    PlayerCommand::Move { right, forward, turn: 0, jump: true, sprint: false }
+}
+
+#[test]
+fn nobody_changes_size_in_mid_air() {
+    let (mut g, _) = game();
+    provide(&mut g);
+    for change in [bite(&g), PlayerCommand::Grow {}] {
+        let floor = g.pos().y;
+        g.act(jump());
+        g.run(2);
+        assert!(g.pos().y > floor, "in the air");
+        assert_eq!(g.try_as(PlayerId(1), change.clone()), Err(Refusal::NotPossibleHere {}));
+        g.act(stand());
+        g.run(200);
+        assert_eq!(g.pos().y, floor, "landed");
+        g.act(change);
+    }
+    assert_eq!(size(&g), BodySize::Tall);
+}
+
+#[test]
+fn whoever_grows_lets_go_of_the_crank() {
+    let (mut g, _) = game();
+    provide(&mut g);
+    let crank = g.w.content().machine(g.w.content().find_machine("hand_crank").unwrap()).unwrap();
+    let cost: Vec<String> = crank.build_cost.iter().map(|(i, _)| g.w.content().item(*i).unwrap().id.clone()).collect();
+    g.conjure(&cost.iter().map(String::as_str).collect::<Vec<_>>());
+    let eat = bite(&g);
+    g.act(eat);
+    let start = g.pos();
+    // Beyond where a full body stands, and within reach of the small one.
+    let crank = g.place("hand_crank", start.x + 5000, start.z, 0);
+    let take = |g: &mut Game| {
+        let refused = g.try_as(PlayerId(1), PlayerCommand::Crank { machine: crank, on: true });
+        assert_eq!(refused, Ok(()));
+    };
+    take(&mut g);
+    g.act(PlayerCommand::Grow {});
+    // Another takes hold at once, so the first holds it no longer.
+    let bo = g.join("Bo", 0);
+    g.me = bo;
+    g.conjure(&["millcap_bite"]);
+    let eat = bite(&g);
+    g.act(eat);
+    g.act(PlayerCommand::Crank { machine: crank, on: true });
+}
+
+#[test]
+fn growing_moves_nobody_else() {
+    let (mut g, _) = game();
+    provide(&mut g);
+    let first = g.me;
+    let bo = g.join("Bo", 0);
+    let eat = bite(&g);
+    g.act(eat);
+    g.me = bo;
+    g.conjure(&["millcap_bite"]);
+    let eat = bite(&g);
+    g.act(eat);
+    let stood = g.pos();
+    g.me = first;
+    g.act(PlayerCommand::Grow {});
+    g.run(40);
+    g.me = bo;
+    assert_eq!(g.pos(), stood);
+}
