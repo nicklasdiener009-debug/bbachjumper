@@ -119,7 +119,7 @@ impl World {
             return;
         }
         let wheels: BTreeMap<EntityId, Pos> = self.water_wheels().into_iter().map(|(id, _, pos)| (id, pos)).collect();
-        let metres = |name: &str, else_| self.number(name, else_) * 1000;
+        let metres = |name: &str, else_| self.length(name, else_) * 1000;
         let (down, pond) = (metres("dam_reach_metres", 2500), metres("dam_pond_metres", 250));
         let mut waters = std::mem::take(&mut self.waters);
         waters.dams.retain(|id, r| dams.get(id) == Some(&r.pos));
@@ -158,7 +158,7 @@ impl World {
             dam.above.get(&point)?;
             held * self.number("dam_pond_gain_pct", 60) / 100
         } else {
-            let reach = (self.number("dam_reach_metres", 2500) * 1000).max(1);
+            let reach = (self.length("dam_reach_metres", 2500) * 1000).max(1);
             held * reach.saturating_sub(*dam.below.get(&point)?) / reach
         };
         let pct = u8::try_from(pct.min(100)).unwrap_or(100);
@@ -306,7 +306,7 @@ impl World {
         if !dam(kind) {
             return false;
         }
-        let apart = self.number("dam_apart_metres", 60) * 1000;
+        let apart = self.length("dam_apart_metres", 60) * 1000;
         let near = |p: Pos| Pos { y: at.y, ..p }.distance(at) < apart;
         self.standing_dams().any(|(.., pos)| near(pos))
             || self.outlines.iter().any(|(id, o)| Some(*id) != but && dam(&o.kind) && near(o.pos))

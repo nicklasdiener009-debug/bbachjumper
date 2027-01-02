@@ -47,7 +47,7 @@ impl World {
         if turn > 3 {
             return Err(Refusal::Invalid {});
         }
-        if ff_animals::body(pos, self.scale()).distance(who.pos) > BUILD_REACH_MM {
+        if ff_animals::body(pos, self.scale()).distance(who.pos) > self.arm(who.id, BUILD_REACH_MM) {
             return Err(Refusal::TooFar {});
         }
         let hound = is_hound(&content, kind);
@@ -120,7 +120,7 @@ impl World {
     pub(crate) fn mount_back(&self, who: Who, entity: EntityId) -> Result<(Amounts, Vec<Stack>), Refusal> {
         let mount = self.animals.check_remove(&self.content, entity, who.team)?;
         self.minds(who.id, entity)?;
-        if ff_animals::body(mount.pos, self.scale()).distance(who.pos) > self.build_reach(who.id) {
+        if ff_animals::body(mount.pos, self.scale()).distance(who.pos) > self.arm(who.id, self.build_reach(who.id)) {
             return Err(Refusal::TooFar {});
         }
         // One born in a fold was never paid for.
@@ -143,7 +143,7 @@ impl World {
         self.animals.may_open(entity, who.team)?;
         self.minds(who.id, entity)?;
         let mount = self.animals.get(entity).ok_or(Refusal::NoSuchThing {})?;
-        if ff_animals::body(mount.pos, self.scale()).distance(who.pos) > HAND_REACH_MM {
+        if ff_animals::body(mount.pos, self.scale()).distance(who.pos) > self.arm(who.id, HAND_REACH_MM) {
             return Err(Refusal::TooFar {});
         }
         Ok(mount.luggage.clone())
@@ -226,13 +226,13 @@ impl World {
         if self.animals.leave(player).is_none() {
             return;
         }
-        let solids = Roomy { solids: (&self.woods.cleared(&self.map), &self.building), aside: 0, below: 500 };
+        let solids = Roomy { solids: (&self.woods.cleared(&self.map), &self.building), aside: 0, below: self.far(500) };
         let land = Land { ground: &*self.map, solids: &solids };
         let good = |(x, z): (i32, i32)| {
-            let head = self.map.land().on_ground(x, z).plus(Pos::new(0, 1600, 0));
+            let head = self.map.land().on_ground(x, z).plus(Pos::new(0, self.arm(player, 1600), 0));
             !self.is_foreign(team, head) && !self.building.wall_between(pos, head, EntityId::default())
         };
-        let (x, z) = free_near_where(land, (pos.x, pos.z), OFF_MM, &good).unwrap_or((pos.x, pos.z));
+        let (x, z) = free_near_where(land, (pos.x, pos.z), self.far(OFF_MM), &good).unwrap_or((pos.x, pos.z));
         self.players.carry_to(player, self.map.land().on_ground(x, z));
         self.stand_free(player);
     }
@@ -244,19 +244,24 @@ impl World {
         if self.animals.carries(who.id) {
             return Err(Refusal::Busy {});
         }
-        let mut reach = self.number("horse_call_mm", ff_animals::CALL_MM);
+        let mut reach = self.length("horse_call_mm", ff_animals::CALL_MM);
         if self.able(who.id, ff_content::Ability::LongWhistle) {
-            reach = reach.max(self.number_of(who.id, "skill_whistle_mm", 0));
+            reach = reach.max(self.own_length(who.id, "skill_whistle_mm", 0));
         }
-        let solids = Roomy { solids: (&self.woods.cleared(&self.map), &self.building), aside: 300, below: 1000 };
+        let solids = Roomy {
+            solids: (&self.woods.cleared(&self.map), &self.building),
+            aside: self.far(300),
+            below: self.far(1000),
+        };
         let land = Land { ground: &*self.map, solids: &solids };
         let to = (who.pos.x, who.pos.z);
         // Where no way around is found it goes straight on, as far as it gets.
         let leg = |from, to| Ways::default().find(land, from, to).unwrap_or_else(|| vec![to]);
+        let leg_mm = self.far(LEG_MM);
         let way = |from: Pos| {
             // From far off it comes in legs, each as long as a way can be looked for.
             let (x, z) = (i64::from(to.0) - i64::from(from.x), i64::from(to.1) - i64::from(from.z));
-            let legs = (x.abs().max(z.abs()) / LEG_MM + 1).min(MOST_LEGS);
+            let legs = (x.abs().max(z.abs()) / leg_mm + 1).min(MOST_LEGS);
             let mut all = vec![];
             let mut at = (from.x, from.z);
             for n in 1..=legs {

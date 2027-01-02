@@ -1027,7 +1027,9 @@ impl Server {
         let (player, done, same_run) = (person.player, person.done, person.done_by == person.run);
         let code = self.home.game.code(team).cloned().unwrap_or_default();
         let step = place.game.step();
-        let welcome = ServerMessage::Welcome { player, team, step, done, same_run, map, code, world: place.world };
+        let scale = u8::try_from(place.game.world.map().scale()).unwrap_or(u8::MAX);
+        let welcome =
+            ServerMessage::Welcome { player, team, step, done, same_run, map, code, world: place.world, scale };
         let mut guest = Guest::new(&place.game, who.name.clone(), player, team, welcome);
         guest.at = at;
         self.clients.insert(id, Client::Playing(Box::new(guest)));

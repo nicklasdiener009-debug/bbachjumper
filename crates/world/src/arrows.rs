@@ -64,7 +64,7 @@ impl World {
                 self.happens(by, ff_content::When::Shoot, None, 0);
                 continue;
             }
-            let speed = self.sent(&f, yaw, pitch, self.fights.rules.arrow_speed(&f));
+            let speed = self.sent(&f, yaw, pitch, self.far(self.fights.rules.arrow_speed(&f)));
             // a bolt takes a turn of the spring, an arrow one from the bag
             if f.gear.weapon == CROSSBOW {
                 if !self.takes_bolt(by) {
@@ -96,8 +96,8 @@ impl World {
 
     pub(crate) fn let_fly(&mut self, by: PlayerId, field: Field, f: &Fighter, speed: Pos) {
         let long = maths::hyp(maths::hyp(speed.x.into(), speed.z.into()), speed.y.into()).max(1);
-        let out = |n: i32| (i64::from(n) * OUT_MM / long) as i32;
-        let shoulder = field.stands(f).0.plus(Pos::new(0, UP_MM, 0));
+        let out = |n: i32| (i64::from(n) * self.arm(by, OUT_MM) / long) as i32;
+        let shoulder = field.stands(f).0.plus(Pos::new(0, self.arm(by, UP_MM), 0));
         let at = shoulder.plus(Pos::new(out(speed.x), out(speed.y), out(speed.z)));
         if self.fights.arrows.len() >= MOST_ARROWS {
             self.fights.arrows.remove(0);
@@ -128,8 +128,9 @@ impl World {
 
     /// One step of every arrow, after everybody has walked and fought.
     pub(crate) fn fly(&mut self) {
-        let steps = STEPS_PER_SECOND as i32;
-        let (drop, life) = (self.fights.rules.bow.drop_mm_s2 as i32 / steps, self.fights.rules.bow.life_steps as u64);
+        let (steps, scale) = (STEPS_PER_SECOND as i32, self.scale());
+        let (drop, life) =
+            (self.fights.rules.bow.drop_mm_s2 as i32 * scale / steps, self.fights.rules.bow.life_steps as u64);
         for mut arrow in std::mem::take(&mut self.fights.arrows) {
             // an arrow before this one may have sent them home
             if self.body_of(arrow.by).is_none() {
@@ -152,9 +153,11 @@ impl World {
         let (mut first, mut hit) = self.first_met(arrow.by, from, to);
         let mut game = None;
         if self.expedition.is_none() {
-            for a in self.game_near(self.step, &[(from.x, from.z)], 5000) {
+            for a in self.game_near(self.step, &[(from.x, from.z)], self.far(5000)) {
                 // only those the arrow can reach in this step are looked at closely
-                if !Pos::new(a.x, 0, a.z).within(Pos::new(from.x, 0, from.z), 5000) || self.is_spared(a.id, arrow.by) {
+                if !Pos::new(a.x, 0, a.z).within(Pos::new(from.x, 0, from.z), self.far(5000))
+                    || self.is_spared(a.id, arrow.by)
+                {
                     continue;
                 }
                 let (half, tall) = ff_animals::Wild::size(a.kind, self.scale());
@@ -198,8 +201,9 @@ impl World {
         });
         let mut hit = None;
         for (id, pos) in self.targets(by) {
-            let low = pos.plus(Pos::new(-HALF_MM, 0, -HALF_MM));
-            let high = pos.plus(Pos::new(HALF_MM, TALL_MM, HALF_MM));
+            let [half, tall] = [HALF_MM, TALL_MM].map(|mm| self.arm(id, mm));
+            let low = pos.plus(Pos::new(-half, 0, -half));
+            let high = pos.plus(Pos::new(half, tall, half));
             if let Some(part) = enters(from, to, low, high).filter(|part| first.is_none_or(|f| *part < f)) {
                 first = Some(part);
                 hit = Some(id);
@@ -298,7 +302,7 @@ impl World {
         let Some(feet) = self.body_of(who).map(|b| b.pos.y) else { return };
         let Some((place, mut struck)) = self.meet(who) else { return };
         let rules = &self.fights.rules;
-        let part = match at.y.saturating_sub(feet) {
+        let part = match at.y.saturating_sub(feet) / self.factor(who) {
             1500.. => 0,
             1150.. => 1,
             900.. => 2,
@@ -319,7 +323,7 @@ impl World {
             let rules = &self.fights.rules;
             // no arrow takes half of a whole life
             // a slow arrow hurts less, one of a bow held long hurts more
-            let (s, full) = (arrow.speed, rules.bow.speed_mm_s.max(1));
+            let (s, full) = (arrow.speed, self.far(rules.bow.speed_mm_s.max(1)));
             let fast = maths::hyp(maths::hyp(s.x.into(), s.z.into()), s.y.into()) * 100 / full;
             let fast = fast.clamp(rules.bow.quick_pct.min(100), rules.bow.steady_pct.max(100));
             let bolt = if self.fights.gear(by).weapon == CROSSBOW { rules.crossbow.harm_pct } else { 100 };

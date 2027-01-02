@@ -4,7 +4,7 @@ use crate::fires::Fires;
 use crate::woods::Woods;
 use crate::{Fights, LoadError, World};
 use ff_animals::{Animals, Carts, Rules};
-use ff_api::{Box3, BuildKind, Look, PlayerId, Refusal, SiteChange, SiteId, Solids};
+use ff_api::{BodySize, Box3, BuildKind, Look, PlayerId, Refusal, SiteChange, SiteId, Solids};
 use ff_base::{wire_struct, Bad, Reader, Renumber, Section, Wire};
 use ff_building::{Building, Shape};
 use ff_content::{Content, ItemId};
@@ -159,11 +159,13 @@ const FLOCKS: u32 = 74;
 /// How the great clock was turned. Only there once it was.
 const HOUR: u32 = 75;
 const NEEDS: u32 = 76;
+/// The steps of a place in a millimetre of the land, and who is small. Only where one of the two is not as usual.
+const SCALE: u32 = 83;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 70] = [
+const LAYOUTS: [(u32, u16); 71] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -234,6 +236,7 @@ const LAYOUTS: [(u32, u16); 70] = [
     (GROUND, 1),
     (GROWN, 1),
     (AIMS, 1),
+    (SCALE, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -273,6 +276,10 @@ fn read<T>(
 }
 
 impl World {
+    fn small(&self) -> impl Iterator<Item = PlayerId> + '_ {
+        self.players.all().filter(|(_, p)| p.size == BodySize::Small).map(|(id, _)| id)
+    }
+
     /// The whole state. Events and changes that nobody has taken yet are not in it.
     pub fn sections(&self) -> Vec<Section> {
         (0..self.section_count()).map(|n| self.section(n)).collect()
@@ -350,6 +357,7 @@ impl World {
             self.grounds != Default::default(),
             !self.grown.is_empty(),
             !self.aims.is_empty(),
+            self.scale() != 1 || self.small().next().is_some(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -421,6 +429,7 @@ impl World {
             GROUND => self.grounds.put(out),
             GROWN => self.grown.put(out),
             AIMS => self.aims.put(out),
+            SCALE => (self.scale(), self.small().collect::<BTreeSet<_>>()).put(out),
             MARKS => self.marks.put(out),
             CARRIED => self.carried.put(out),
             WANTS => self.expedition.as_ref().expect("round section").wants.put(out),
@@ -465,6 +474,15 @@ impl World {
                 return Err(format!("section {}/{} is there twice", s.id, s.instance));
             }
         }
+        // The land comes at the scale of its pack; the world says how much finer it is built on.
+        let (scale, small) = match parts.remove(&(SCALE, 0)) {
+            Some(bytes) => read::<(i32, BTreeSet<PlayerId>)>("scale", bytes, None, Wire::get)?,
+            None => (1, BTreeSet::new()),
+        };
+        let map = match map.scale() == scale {
+            true => map,
+            false => Arc::new(map.at_scale(&content, scale).map_err(|e| format!("scale: {e}"))?),
+        };
         let round = parts.remove(&(ROUND, 0));
         let trips = parts.remove(&(TRIPS, 0));
         let alarm = parts.remove(&(ALARM, 0));
@@ -546,6 +564,12 @@ impl World {
         let c = Arc::clone(&world.content);
         let scale = world.scale();
         world.players = read("players", part(PLAYERS, 0)?, names, |r| Players::read(&c, scale, r))?;
+        for player in small {
+            if world.players.get(player).is_none() {
+                return Err("scale: a player that there is not".into());
+            }
+            world.players.set_size(player, BodySize::Small);
+        }
         // The reader already gives today's numbers, so progress needs no table of its own.
         let now = world.tick();
         world.progress = read("progress", part(PROGRESS, 0)?, names, |r| Progress::read(&c, now, r))?;

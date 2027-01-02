@@ -67,14 +67,15 @@ struct Rules {
     radius_mm: i64,
 }
 
-fn rules(content: &Content) -> Rules {
+fn rules(content: &Content, scale: i32) -> Rules {
+    let metre = 1000 * i64::from(scale);
     let n = |id: &str, else_: i64| content.balance.get(id).copied().unwrap_or(else_).clamp(0, 1_000_000) as u64;
     let minutes = |id, else_| n(id, else_) * 60 * TICKS_PER_SECOND;
     let shortest = minutes("call_gap_min_minutes", 2400).max(1);
     Rules {
         gap: (shortest, minutes("call_gap_max_minutes", 4200).max(shortest)),
         warning: minutes("call_warning_minutes", 20),
-        radius_mm: n("call_radius_m", 12).max(1) as i64 * 1000,
+        radius_mm: n("call_radius_m", 12).max(1) as i64 * metre,
     }
 }
 
@@ -108,7 +109,7 @@ impl World {
         if self.content.calls.is_empty() || !self.players.all().any(|(_, p)| p.here) {
             return;
         }
-        let rules = rules(&self.content);
+        let rules = rules(&self.content, self.scale());
         self.calls.played += 1;
         let played = self.calls.played;
         if self.calls.next == 0 {

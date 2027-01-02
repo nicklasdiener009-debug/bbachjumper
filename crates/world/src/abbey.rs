@@ -3,7 +3,7 @@ use crate::{
     commands::{Who, HAND_REACH_MM},
     World,
 };
-use ff_api::{Box3, Refusal, Solids};
+use ff_api::{Box3, PlayerId, Refusal, Solids};
 use ff_base::Pos;
 use ff_building::{Kind, Shape};
 use ff_content::RecipeId;
@@ -18,8 +18,8 @@ impl World {
     }
 
     /// Can a hand get from where somebody stands to a thing there?
-    pub(crate) fn reaches(&self, pos: Pos, at: Pos) -> Result<(), Refusal> {
-        if at.distance(pos) > HAND_REACH_MM {
+    pub(crate) fn reaches(&self, player: PlayerId, pos: Pos, at: Pos) -> Result<(), Refusal> {
+        if at.distance(pos) > self.arm(player, HAND_REACH_MM) {
             return Err(Refusal::TooFar {});
         }
         // Keep the whole reach clear of walls, including those between adjacent rooms.
@@ -27,7 +27,7 @@ impl World {
             low: Pos::new(pos.x.min(at.x), pos.y.min(at.y) + 1, pos.z.min(at.z)),
             high: Pos::new(
                 pos.x.max(at.x) + 1,
-                pos.y.max(at.y) + ff_players::body(pos, self.scale()).high.y - pos.y,
+                pos.y.max(at.y) + ff_players::body(pos, self.factor(player)).high.y - pos.y,
                 pos.z.max(at.z) + 1,
             ),
         };
@@ -48,7 +48,7 @@ impl World {
         let half = self.content.machine(bench).map_or(0, |m| u64::from(m.size.x.max(m.size.z).unsigned_abs()) / 2);
         let near = self.building.of_team(who.team, Kind::Machine(bench)).any(|e| {
             matches!(self.building.get(e).map(|b| &b.shape),
-                Some(Shape::Block { pos, .. }) if pos.distance(who.pos) <= half + BENCH_REACH_MM)
+                Some(Shape::Block { pos, .. }) if pos.distance(who.pos) <= half + self.arm(who.id, BENCH_REACH_MM))
         });
         if near {
             Ok(())

@@ -49,6 +49,8 @@ enum Over {
 struct Way {
     points: Vec<Pos>,
     wide: i64,
+    /// Steps of a place in one of the land's millimetres.
+    scale: i32,
 }
 
 impl Way {
@@ -63,7 +65,7 @@ impl Way {
             let (on, beside) = ((px * x + pz * z) / long, (px * z - pz * x).abs() / long);
             if (0..=long).contains(&on) && beside <= self.wide {
                 let y = i64::from(a.y) + i64::from(b.y - a.y) * on / long;
-                if (y - i64::from(at.y)).unsigned_abs() <= u64::from(HIGH_MM) {
+                if (y - i64::from(at.y)).unsigned_abs() <= u64::from(HIGH_MM) * self.scale as u64 {
                     return Some(before + on);
                 }
             }
@@ -78,12 +80,12 @@ impl Way {
 
     /// The boxes along the way, each with how far along it begins.
     fn boxes(&self) -> impl Iterator<Item = (i64, Box3)> + '_ {
-        let wide = self.wide as i32;
+        let (wide, high) = (self.wide as i32, 3000 * self.scale);
         self.points.windows(2).scan(0, move |before, p| {
             let from = *before;
             *before += flat_way(p[0], p[1]);
             let low = Pos::new(p[0].x.min(p[1].x) - wide, p[0].y.min(p[1].y), p[0].z.min(p[1].z) - wide);
-            let high = Pos::new(p[0].x.max(p[1].x) + wide, p[0].y.max(p[1].y) + 3000, p[0].z.max(p[1].z) + wide);
+            let high = Pos::new(p[0].x.max(p[1].x) + wide, p[0].y.max(p[1].y) + high, p[0].z.max(p[1].z) + wide);
             Some((from, Box3 { low, high }))
         })
     }
@@ -131,8 +133,8 @@ impl World {
             .bodies()
             .flat_map(|(_, p)| {
                 let of = |v: i32| {
-                    v.saturating_sub(TREE_NEAR).div_euclid(SQUARE_MM)
-                        ..=v.saturating_add(TREE_NEAR).div_euclid(SQUARE_MM)
+                    v.saturating_sub(self.far(TREE_NEAR)).div_euclid(self.far(SQUARE_MM))
+                        ..=v.saturating_add(self.far(TREE_NEAR)).div_euclid(self.far(SQUARE_MM))
                 };
                 of(p.pos.z).flat_map(move |z| of(p.pos.x).map(move |x| (x, z)))
             })
@@ -156,16 +158,21 @@ impl World {
 
     /// One of the tall trees of a square creaks, goes over or lands. What stands under it decides whether it may.
     fn tree_falls(&mut self, (x, z): (i32, i32), mut dice: Rng, turn: u16, over: Over) {
-        let (west, south) = (x.saturating_mul(SQUARE_MM), z.saturating_mul(SQUARE_MM));
+        let (west, south) = (x.saturating_mul(self.far(SQUARE_MM)), z.saturating_mul(self.far(SQUARE_MM)));
         let area = Box3 {
             low: Pos::new(west, i32::MIN, south),
-            high: Pos::new(west.saturating_add(SQUARE_MM), i32::MAX, south.saturating_add(SQUARE_MM)),
+            high: Pos::new(
+                west.saturating_add(self.far(SQUARE_MM)),
+                i32::MAX,
+                south.saturating_add(self.far(SQUARE_MM)),
+            ),
         };
         let mut tall = vec![];
         self.map.land().standing(&area, &mut |kind, foot, solid| {
             let high = solid.high.y - foot.y;
-            let inside = (west..west + SQUARE_MM).contains(&foot.x) && (south..south + SQUARE_MM).contains(&foot.z);
-            if inside && high >= TALL_MM && self.content.felled(&kind.name).is_some() {
+            let inside = (west..west + self.far(SQUARE_MM)).contains(&foot.x)
+                && (south..south + self.far(SQUARE_MM)).contains(&foot.z);
+            if inside && high >= self.far(TALL_MM) && self.content.felled(&kind.name).is_some() {
                 tall.push((foot, high));
             }
         });
@@ -185,7 +192,7 @@ impl World {
         }
         let out = |part: i32| (i64::from(part) * i64::from(high) / i64::from(ff_base::UNIT)) as i32;
         let top = self.map.land().on_ground(foot.x + out(sin(turn)), foot.z + out(cos(turn)));
-        let way = Way { points: vec![foot, top], wide: TREE_WIDE_MM };
+        let way = Way { points: vec![foot, top], wide: self.far(TREE_WIDE_MM), scale: self.scale() };
         let hit: Vec<EntityId> = self.under(&way).into_iter().map(|(_, e)| e).collect();
         if hit.iter().any(|e| self.is_away(*e)) {
             return;
@@ -204,7 +211,7 @@ impl World {
         let pct = self.number("windfall_hurt_pct", 25);
         for (who, pos) in self.on_the_way(&way, 0, i64::MAX) {
             // whoever has something solid over the head only hears it
-            if !self.has_roof(pos) {
+            if !self.has_roof(who, pos) {
                 self.hit_by_fall(who, pct);
             }
         }
@@ -217,7 +224,7 @@ impl World {
         let near: Vec<Pos> = self.bodies().map(|(_, p)| p.pos).collect();
         for (n, points) in (0u64..).zip(chutes.iter()) {
             let (top, end) = (points[0], points[points.len() - 1]);
-            if !near.iter().any(|p| flat_way(*p, top).min(flat_way(*p, end)) < ROCKS_NEAR) {
+            if !near.iter().any(|p| flat_way(*p, top).min(flat_way(*p, end)) < self.far(ROCKS_NEAR)) {
                 continue;
             }
             for ahead in [PEBBLES, 0] {
@@ -230,15 +237,15 @@ impl World {
                     continue;
                 }
                 let begins = self.step.is_multiple_of(STEPS_PER_SECOND) && at == second + ahead;
-                let way = Way { points: points.to_vec(), wide: ROCKS_WIDE_MM };
+                let way = Way { points: points.to_vec(), wide: self.far(ROCKS_WIDE_MM), scale: self.scale() };
                 if begins {
                     let to = self.rocks_end(&way).1;
                     let event = Event::Falls { pos: top, to, rocks: true, seconds: ahead as u8 };
                     self.events.push((Audience::Place { pos: top }, event));
                 }
-                let from = (ticks - (at * STEPS_PER_SECOND / STEPS_PER_TICK) as i64) * ROCKS_MM_PER_TICK;
+                let from = (ticks - (at * STEPS_PER_SECOND / STEPS_PER_TICK) as i64) * self.far(ROCKS_MM_PER_TICK);
                 if ahead == 0 && (0..way.long()).contains(&from) {
-                    self.rocks_come(&way, from, from + ROCKS_MM_PER_TICK);
+                    self.rocks_come(&way, from, from + self.far(ROCKS_MM_PER_TICK));
                 }
             }
         }
@@ -318,8 +325,12 @@ impl World {
         self.building.get(entity).is_some_and(|b| !self.is_online(b.team))
     }
 
-    fn has_roof(&self, at: Pos) -> bool {
-        let over = Box3 { low: at.plus(Pos::new(-100, 2000, -100)), high: at.plus(Pos::new(100, 8000, 100)) };
+    fn has_roof(&self, who: PlayerId, at: Pos) -> bool {
+        let half = self.arm(who, 100);
+        let over = Box3 {
+            low: at.plus(Pos::new(-half, self.arm(who, 2000), -half)),
+            high: at.plus(Pos::new(half, self.far(8000), half)),
+        };
         let mut met = false;
         ff_api::Solids::solids(&self.building, &over, &mut |_| met = true);
         met
@@ -341,15 +352,17 @@ impl World {
 
 /// How far along a way it first meets a box, looked at once every metre.
 fn first_met(way: &Way, solid: &Box3) -> Option<i64> {
-    let wide = way.wide.min(2_000) as i32;
+    let wide = way.wide.min(2_000 * i64::from(way.scale)) as i32;
     let mut before = 0;
     for p in way.points.windows(2) {
         let long = flat_way(p[0], p[1]);
-        for at in (0..=long).step_by(1000) {
+        for at in (0..=long).step_by(1000 * way.scale as usize) {
             let part = |a: i32, b: i32| a + (i64::from(b - a) * at / long.max(1)) as i32;
             let (x, y, z) = (part(p[0].x, p[1].x), part(p[0].y, p[1].y), part(p[0].z, p[1].z));
-            let area =
-                Box3 { low: Pos::new(x - wide, y - 1000, z - wide), high: Pos::new(x + wide, y + 3000, z + wide) };
+            let area = Box3 {
+                low: Pos::new(x - wide, y - 1000 * way.scale, z - wide),
+                high: Pos::new(x + wide, y + 3000 * way.scale, z + wide),
+            };
             if solid.overlaps(&area) {
                 return Some(before + at);
             }

@@ -58,7 +58,7 @@ impl World {
     }
 
     fn on_land(&self, x: i32, z: i32) -> bool {
-        let edge = self.map.land().corner_mm().saturating_neg();
+        let edge = self.map.land().edge();
         (-edge..=edge).contains(&x) && (-edge..=edge).contains(&z)
     }
 
@@ -71,7 +71,7 @@ impl World {
             let at = (place.x, place.z);
             for (_, p) in self.players.all().filter(|(_, p)| p.here && !p.put_away) {
                 let flat = Pos::new(place.x, p.pos.y, place.z);
-                if p.pos.within(flat, FOUND_MM) {
+                if p.pos.within(flat, self.far(FOUND_MM)) {
                     let found = &mut self.marks.entry(p.team).or_default().found;
                     if found.len() < MOST_FOUND {
                         found.insert(at);

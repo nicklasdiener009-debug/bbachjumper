@@ -73,14 +73,15 @@ impl World {
     pub(crate) fn wake_up(&mut self, player: PlayerId, team: TeamId) {
         let bed = self.wakes_at(player).and_then(|id| Some((id, self.bedroll(id, team)?)));
         let beside = bed.and_then(|(id, bed)| {
-            let sides = [(BESIDE_MM, 0), (-BESIDE_MM, 0), (0, BESIDE_MM + 400), (0, -BESIDE_MM - 400)];
+            let [off, along] = [BESIDE_MM, BESIDE_MM + 400].map(|mm| self.arm(player, mm));
+            let sides = [(off, 0), (-off, 0), (0, along), (0, -along)];
             let places = sides.map(|(x, z)| {
                 let (x, z) = (bed.x + x, bed.z + z);
                 Pos::new(x, bed.y.max(self.map.floor(Pos::new(x, bed.y, z))), z)
             });
             let over = Pos::new(0, 1000, 0);
             places.into_iter().find(|at| {
-                self.is_free(*at)
+                self.is_free(*at, self.factor(player))
                     && self.may_sleep_at(team, self.map.site_at(at.x, at.z))
                     && !self.building.wall_between(bed.plus(over), at.plus(over), id)
             })

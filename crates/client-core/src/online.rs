@@ -675,7 +675,7 @@ impl Online {
 
     fn news(&mut self, view: &mut View, message: ServerMessage) {
         match message {
-            ServerMessage::Welcome { player, team, step, done, same_run, map, code, world } => {
+            ServerMessage::Welcome { player, team, step, done, same_run, map, code, world, scale } => {
                 if done > u32::MAX / 2 {
                     return self.impossible(view);
                 }
@@ -684,10 +684,14 @@ impl Online {
                     view.end(End::Map {}, "this server has another map than your game".into());
                     return;
                 };
+                // The pack is the same at every scale; the world says how much finer it is built on.
+                let Ok((land, fights, rules)) = at_scale(view, land, scale.into()) else {
+                    return self.impossible(view);
+                };
                 if self.world.replace(world).is_some_and(|before| before != world) {
                     self.cross(view);
                 }
-                view.land = land;
+                (view.land, self.fights, self.rules) = (land, fights, rules);
                 (view.player, view.team) = (Some(player), team);
                 view.join_code(code);
                 self.come_in(view, step, done, same_run);
@@ -1533,6 +1537,18 @@ fn keep_way(new: &mut CartSeen, old: CartSeen, now: f64) {
 }
 
 /// A cart at a moment, in ticks: on the straight line between two points of its way.
+/// The land at this scale, and what is worked out from it.
+fn at_scale(view: &View, land: Arc<Map>, scale: i32) -> Result<(Arc<Map>, Fights, Rules), ff_base::Bad> {
+    let land = match land.scale() == scale {
+        true => land,
+        false => Arc::new(land.at_scale(&view.content, scale)?),
+    };
+    let bad = |_| ff_base::Bad::Value;
+    let fights = Fights::new(&view.content, scale).map_err(bad)?;
+    let rules = Rules::new(&view.content, scale).map_err(bad)?;
+    Ok((land, fights, rules))
+}
+
 fn drive(seen: &CartSeen, now: f64, land: &ff_terrain::Map) -> Cart {
     let next = seen.way.iter().position(|(at, _)| *at as f64 > now);
     let last = seen.way.len().saturating_sub(1);

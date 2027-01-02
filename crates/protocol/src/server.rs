@@ -88,10 +88,11 @@ messages! {
         /// since the last connection, so the numbers up to `done` mean the same to both
         /// sides. `map` is the hash of the map pack: walking is only predicted
         /// rightly on the same land. `code` lets others into this team. `world` is the number of
-        /// the world this is: when it is another than before, the player has crossed over.
+        /// the world this is: when it is another than before, the player has crossed over. `scale`
+        /// is how many steps of `Pos` a millimetre of the land is in this world.
         1 Welcome {
             player: PlayerId, team: TeamId, step: u64, done: u32, same_run: bool, map: StateHash, code: JoinCode,
-            world: u64,
+            world: u64, scale: u8,
         } Reliable 128;
         /// What became of commands. Sent only when it is safely on the server's disk.
         2 Answers { list: Vec<Answered> } Reliable 2048;

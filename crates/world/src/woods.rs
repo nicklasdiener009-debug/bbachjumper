@@ -160,7 +160,7 @@ impl World {
     pub(crate) fn chopped(&mut self, player: PlayerId, item: ItemId, amount: u32, trick: &Trick) -> u32 {
         let Some(&foot) = self.woods.at.get(&player) else { return 0 };
         let at = Pos::new(foot.0, foot.1, foot.2);
-        let near = self.players.get(player).is_some_and(|p| p.pos.within(at, HAND_REACH_MM + 1000));
+        let near = self.players.get(player).is_some_and(|p| p.pos.within(at, self.arm(player, HAND_REACH_MM + 1000)));
         let Some((_, pieces)) = self.to_fell(at).filter(|(gives, _)| near && *gives == item) else {
             // Somebody else had the last piece in the same step, or something carried them off.
             self.players.stop_mining(player);
@@ -253,8 +253,8 @@ impl World {
         for foot in whole {
             let at = Pos::new(foot.0, foot.1, foot.2);
             let mut free = !self.woods.felled.contains(&foot)
-                || !(self.bodies().any(|(_, p)| p.pos.within(at, COMES_BACK_MM))
-                    || self.animals.all().any(|(_, m)| m.pos.within(at, COMES_BACK_MM)));
+                || !(self.bodies().any(|(_, p)| p.pos.within(at, self.far(COMES_BACK_MM)))
+                    || self.animals.all().any(|(_, m)| m.pos.within(at, self.far(COMES_BACK_MM))));
             if free {
                 self.map.land().standing(&Box3 { low: at, high: at }, &mut |_, _, solid| {
                     self.building.solids(solid, &mut |b| free &= !b.overlaps(solid));

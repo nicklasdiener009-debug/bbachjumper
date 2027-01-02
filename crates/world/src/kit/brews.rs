@@ -325,8 +325,8 @@ impl World {
         let body = self.body_of(who.id).ok_or(Refusal::NotInGame {})?;
         let (_, fighter) = self.meet(who.id).ok_or(Refusal::NotInGame {})?;
         let sum = sum_of(&self.content, &mix_of(&piece)).ok_or(Refusal::NotPossibleHere {})?;
-        let speed = scaled(&sum, Stat::Throw, self.number_of(who.id, "brew_throw_mm_s", 13_000)) as i64;
-        let shoulder = body.pos.plus(Pos::new(0, UP_MM, 0));
+        let speed = scaled(&sum, Stat::Throw, self.own_length(who.id, "brew_throw_mm_s", 13_000)) as i64;
+        let shoulder = body.pos.plus(Pos::new(0, self.arm(who.id, UP_MM), 0));
         let mut cloud = self.new_cloud(who, &piece, shoulder);
         cloud.speed = self.sent(&fighter, yaw.into(), pitch.into(), speed);
         cloud.until = self.step + MOST_FLIGHT_S * STEPS_PER_SECOND;
@@ -390,7 +390,7 @@ impl World {
     fn flask_flies(&mut self, cloud: &mut Cloud) {
         if cloud.speed != Pos::default() {
             let steps = STEPS_PER_SECOND as i32;
-            cloud.speed.y -= self.fights.rules.bow.drop_mm_s2 as i32 / steps;
+            cloud.speed.y -= self.arm(cloud.by, self.fights.rules.bow.drop_mm_s2 as i32) / steps;
             let s = cloud.speed;
             let to = cloud.at.plus(Pos::new(s.x / steps, s.y / steps, s.z / steps));
             let met = match self.first_met(cloud.by, cloud.at, to).0 {
@@ -421,7 +421,7 @@ impl World {
         if !self.step.is_multiple_of(6) {
             return true;
         }
-        let far = self.number_of(cloud.by, "brew_trip_mm", 1500);
+        let far = self.own_length(cloud.by, "brew_trip_mm", 1500);
         let trips = self.targets(cloud.by).into_iter().any(|(who, pos)| {
             pos.within(cloud.at, far)
                 && self.takes_life(cloud.by, who)
@@ -444,11 +444,12 @@ impl World {
         cloud.speed = Pos::default();
         cloud.born = self.step;
         cloud.until = self.step + scaled(&sum, Stat::Lasting, lasting);
-        cloud.radius = scaled(&sum, Stat::Radius, self.number_of(cloud.by, "brew_radius_mm", 3000)).min(20_000) as u32;
+        cloud.radius =
+            scaled(&sum, Stat::Radius, self.own_length(cloud.by, "brew_radius_mm", 3000)).min(self.far(20_000)) as u32;
         let is = |word| has(&self.content, &sum, word);
         cloud.kind = u8::from(is("smoky")) * HIDES + u8::from(is("ringing") && is("hollow")) * CALLS;
         if !is("muffled") {
-            let heard = scaled(&sum, Stat::Loud, self.number("brew_heard_mm", 12_000));
+            let heard = scaled(&sum, Stat::Loud, self.length("brew_heard_mm", 12_000));
             self.alert(cloud.at, cloud.at, heard, 2, false);
         }
         let base = cloud.mix.parts.first().copied().unwrap_or(0);
@@ -462,7 +463,7 @@ impl World {
     fn cloud_acts(&mut self, cloud: &mut Cloud) {
         let age = self.step - cloud.born;
         if cloud.kind & CALLS != 0 && age.is_multiple_of(STEPS_PER_SECOND) {
-            let far = self.number("brew_decoy_mm", 20_000);
+            let far = self.length("brew_decoy_mm", 20_000);
             let most = self.number("brew_decoy_guards", 4) as usize;
             self.alert(cloud.at, cloud.at, far, most, false);
         }
@@ -487,14 +488,21 @@ impl World {
         let sure = self.able(cloud.by, Ability::SureBrew);
         for (who, pos) in inside {
             let spared = sure && self.players.get(who).is_some_and(|p| p.team == cloud.team);
-            if !spared && self.is_in(cloud, pos) && !self.walled(cloud.at.plus(Pos::new(0, 1000, 0)), chest(pos)) {
+            if !spared
+                && self.is_in(cloud, pos)
+                && !self.walled(cloud.at.plus(Pos::new(0, self.far(1000), 0)), self.chest_of(who, pos))
+            {
                 self.cloud_meets(cloud, (who, pos), &due, power);
             }
         }
     }
 
+    fn chest_of(&self, who: PlayerId, pos: Pos) -> Pos {
+        pos.plus(Pos::new(0, self.arm(who, 1200), 0))
+    }
+
     fn is_in(&self, cloud: &Cloud, pos: Pos) -> bool {
-        pos.y.abs_diff(cloud.at.y) <= HIGH_MM
+        pos.y.abs_diff(cloud.at.y) <= self.far(HIGH_MM)
             && Pos::new(pos.x, 0, pos.z).within(Pos::new(cloud.at.x, 0, cloud.at.z), cloud.radius.into())
     }
 
@@ -541,7 +549,7 @@ impl World {
             // the world counts to the right, a fight to the left
             let away = maths::v(i64::from(cloud.at.x) - i64::from(pos.x), 0, i64::from(pos.z) - i64::from(cloud.at.z));
             let died = burst(&self.fights.rules, &mut struck, &spell, damage, away);
-            self.blow_done((cloud.by, who, chest(pos)), (place, struck), (1, damage, died), None);
+            self.blow_done((cloud.by, who, self.chest_of(who, pos)), (place, struck), (1, damage, died), None);
         } else if let Some((g, i)) = place {
             self.fights.groups[g].fight.fighters[i] = struck;
         }
@@ -625,10 +633,6 @@ impl World {
             })
             && self.brews.books.values().all(|b| !b.is_empty() && b.keys().all(|page| *page < MOST_RECIPES))
     }
-}
-
-fn chest(pos: Pos) -> Pos {
-    pos.plus(Pos::new(0, 1200, 0))
 }
 
 /// What one flask of this mix takes from a vat: the empty flask and what its components cost.

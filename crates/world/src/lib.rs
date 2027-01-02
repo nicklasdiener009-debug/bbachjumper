@@ -530,7 +530,27 @@ impl World {
     }
     /// Steps of a place in one millimetre of this player. Everybody else who walks the world is tall.
     pub(crate) fn factor(&self, player: PlayerId) -> i32 {
+        // The clockwork apprentice, which acts as nobody, is a thing of the small ones.
+        if player == PlayerId(0) {
+            return 1;
+        }
         self.players.get(player).map_or(self.scale(), |p| p.size.factor(self.scale()))
+    }
+    /// A length as the player's own body measures it, in steps of a place.
+    pub(crate) fn arm<T: std::ops::Mul<Output = T> + From<u8>>(&self, player: PlayerId, mm: T) -> T {
+        mm * T::from(self.factor(player) as u8)
+    }
+    /// The same for a number of the content, with what the skills of the player add.
+    pub(crate) fn own_length(&self, player: PlayerId, name: &str, else_: u64) -> u64 {
+        self.arm(player, self.number_of(player, name, else_))
+    }
+    /// A length of the landscape, and of everybody tall, in steps of a place.
+    pub(crate) fn far<T: std::ops::Mul<Output = T> + From<u8>>(&self, mm: T) -> T {
+        mm * T::from(self.scale() as u8)
+    }
+    /// The same for a number of the content.
+    pub(crate) fn length(&self, id: &str, else_: u64) -> u64 {
+        self.far(self.number(id, else_))
     }
     /// From the balance files. The other number is for a content that lacks it.
     pub(crate) fn number(&self, id: &str, else_: u64) -> u64 {

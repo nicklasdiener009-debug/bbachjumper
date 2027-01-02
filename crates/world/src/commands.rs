@@ -574,7 +574,7 @@ impl World {
 
     fn mine(&mut self, who: Who, deposit: DepositId) -> Result<(), Refusal> {
         let ore = self.map.deposit(deposit).ok_or(Refusal::NoSuchThing {})?;
-        if !who.pos.within(ore.pos, GATHER_REACH_MM) {
+        if !who.pos.within(ore.pos, self.arm(who.id, GATHER_REACH_MM)) {
             return Err(Refusal::TooFar {});
         }
         let item = self.content.resource(ore.resource).ok_or(Refusal::NoSuchThing {})?.item;
@@ -585,7 +585,7 @@ impl World {
 
     fn chop(&mut self, who: Who, at: Pos) -> Result<(), Refusal> {
         let (item, _) = self.to_fell(at).ok_or(Refusal::NoSuchThing {})?;
-        if !who.pos.within(at, HAND_REACH_MM) {
+        if !who.pos.within(at, self.arm(who.id, HAND_REACH_MM)) {
             return Err(Refusal::TooFar {});
         }
         // Breaking off sticks takes nothing from the tree.
@@ -656,7 +656,7 @@ impl World {
         };
         let size = size.ok_or(Refusal::NoSuchThing {})?;
         let space = Box3::standing(pos, size, turn);
-        if space.distance(who.pos) > self.build_reach(who.id) {
+        if space.distance(who.pos) > self.arm(who.id, self.build_reach(who.id)) {
             return Err(Refusal::TooFar {});
         }
         if !unlocked {
@@ -834,7 +834,9 @@ impl World {
         }
         let plan = self.building.plan_line(&content, &*self.map, who.team, kind, from, to, via)?;
         let ends = [from, to].map(|end| self.building.port(&content, end).map(|p| p.pos));
-        let Some(near) = ends.into_iter().flatten().find(|p| p.within(who.pos, self.build_reach(who.id))) else {
+        let Some(near) =
+            ends.into_iter().flatten().find(|p| p.within(who.pos, self.arm(who.id, self.build_reach(who.id))))
+        else {
             return Err(Refusal::TooFar {});
         };
         // Both ends stand on the own site; the way between them must not lead over another's.
@@ -1435,7 +1437,7 @@ impl World {
         let c = self.content.clock(clock).ok_or(Refusal::NoSuchThing {})?;
         // Over the ground: the content gives a clock no height.
         let at = Pos::new(c.x, who.pos.y, c.z);
-        if at.within(who.pos, CLOCK_REACH_MM) {
+        if at.within(who.pos, self.far(CLOCK_REACH_MM)) {
             Ok(())
         } else {
             Err(Refusal::TooFar {})
@@ -1507,14 +1509,15 @@ impl World {
         }
     }
 
-    /// The site of something that this player's team has built and that is within reach.
+    /// The site of something that this player's team has built and that is within reach: so far in the
+    /// measure of their own body.
     pub(crate) fn own(&self, who: Who, entity: EntityId, reach_mm: u64) -> Result<SiteId, Refusal> {
         let built = self.building.get(entity).ok_or(Refusal::NoSuchThing {})?;
         if built.team != who.team {
             return Err(Refusal::NotYours {});
         }
         match self.building.distance(&self.content, entity, who.pos) {
-            Some(far) if far <= reach_mm => Ok(built.site),
+            Some(far) if far <= reach_mm.saturating_mul(self.factor(who.id) as u64) => Ok(built.site),
             _ => Err(Refusal::TooFar {}),
         }
     }
