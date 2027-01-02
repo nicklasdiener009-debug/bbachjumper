@@ -760,7 +760,10 @@ impl Hud {
         } else if falls > 0.0 {
             (w.with("find.coming", &[("time", &clock(falls))]), String::new(), BONE)
         } else {
-            let when = w.with("find.lies", &[("time", &clock(num(&f["gone_s"])))]);
+            // Past its time it waits only for those who have begun: one short last stretch, never a second.
+            let gone = num(&f["gone_s"]);
+            let when =
+                if gone > 0.0 { w.with("find.lies", &[("time", &clock(gone))]) } else { w.say("find.last") };
             match holder {
                 _ if yes(&f["contested"]) => (when, w.say("find.contested"), BAD),
                 "us" => (when, w.with("find.ours", &[("n", &percent)]), BONE),

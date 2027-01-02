@@ -32,6 +32,8 @@ const FAR: f64 = 220.0;
 /// So far off a rumble is played, and so often, in seconds.
 const RUMBLE_M: f32 = 40.0;
 const RUMBLES: f64 = 9.0;
+/// Below this share of a full breath it is heard.
+const SHORT_OF_BREATH: f32 = 0.5;
 /// Seconds between two looks at what is near, and at everything else.
 const LOOKS: f64 = 0.1;
 const FAR_LOOKS: f64 = 1.0;
@@ -153,6 +155,8 @@ pub struct Listening {
     ended: bool,
     /// Who holds a sword: 1 while bare hands wind up, 2 while they strike or draw a bow.
     armed: BTreeMap<u32, u8>,
+    /// When the own heavy breath is heard again.
+    next_gasp: f64,
     events: Vec<String>,
     /// When the next hoof or stroke falls and the wheels roll on, by horse, cart or boat.
     rolling: BTreeMap<u32, (f64, f64)>,
@@ -192,6 +196,7 @@ impl Listening {
             cue: (0, 0.0),
             ended: false,
             armed: BTreeMap::new(),
+            next_gasp: 0.0,
             events: vec![],
             rolling: BTreeMap::new(),
             went: None,
@@ -376,6 +381,18 @@ impl Listening {
             }
         }
         self.armed = armed;
+    }
+
+    /// The own breath is heard while it is short: faster and louder the less is left.
+    fn gasps(&mut self, client: &Client) {
+        let Some((wait, strength)) = gasp(client.breath().0) else {
+            self.next_gasp = self.now;
+            return;
+        };
+        if self.now >= self.next_gasp && self.sound_as("breath_heavy", None, strength, 1.0) {
+            self.events.push("breath_heavy".into());
+            self.next_gasp = self.now + f64::from(wait);
+        }
     }
 
     /// Events, and what the own player's wishes did, once after each update.
@@ -683,6 +700,7 @@ impl Listening {
         self.spiders(client);
         self.clogs(client);
         self.swords(client);
+        self.gasps(client);
         self.riding(client);
         self.beds(client);
         self.noises(client);
@@ -832,6 +850,14 @@ impl Listening {
 
 /// The cue for how the hour went: 2 won, 3 lost. A key part decides first. Else it is lost by
 /// whoever had goods taken, and by raiders who bring nothing home.
+/// Seconds until the next heavy breath and how loud it is, by how much of a full breath is left.
+fn gasp(breath: f32) -> Option<(f32, f32)> {
+    (breath < SHORT_OF_BREATH).then(|| {
+        let left = (breath / SHORT_OF_BREATH).clamp(0.0, 1.0);
+        (1.2 + 1.4 * left, 1.0 - 0.6 * left)
+    })
+}
+
 fn raid_cue(report: &RaidReport) -> Option<u8> {
     if report.by.is_none() && report.at.is_none() {
         return None;
@@ -1417,7 +1443,7 @@ fn land(client: &Client, head: Place) -> Land {
 
 #[cfg(test)]
 mod tests {
-    use super::{blocked, expedition, struck, GearCode, Later, LATER_LOOKS};
+    use super::{blocked, expedition, gasp, struck, GearCode, Later, LATER_LOOKS};
     use ff_client_core::NearMachine;
     use ff_terrain::Place;
     use std::collections::BTreeSet;
@@ -1445,6 +1471,13 @@ mod tests {
         let mut later = Later::default();
         later.far_look(&[machine(1, 0), machine(2, 0)], |_| false);
         assert_eq!(later.look(&[machine(1, 3)]), [machine(1, 3)]);
+    }
+
+    #[test]
+    fn breath_is_heard_only_when_short_and_more_when_shorter() {
+        assert_eq!(gasp(1.0), None);
+        let (some, none) = (gasp(0.4).unwrap(), gasp(0.0).unwrap());
+        assert!(none.0 < some.0 && none.1 > some.1);
     }
 
     #[test]
