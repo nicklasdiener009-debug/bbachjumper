@@ -1272,13 +1272,13 @@ fn a_public_work_is_given_what_one_carries() {
     p.door.1.insert(
         "works",
         json!({"bag": [{"item": "plank", "amount": 30}], "works": [
-            {"work": 0, "stage": 0, "stages": 3, "goods": [{"item": "plank", "need": 40, "have": 25, "pay": 2}]},
+            {"work": 0, "stage": 0, "stages": 3, "goods": [{"item": "plank", "need": 40, "have": 25, "pay": 1.2}]},
             {"work": 3, "stage": 2, "stages": 2, "goods": []},
         ]}),
     );
     p.open(Screen::Contract);
     p.click("Public works");
-    assert!(p.menus.place_of("Plank: 25 of 40").is_some());
+    assert!(p.menus.place_of("Plank: 25 of 40 · 1.2 coins each").is_some());
     assert!(p.menus.place_of("Give 15 Plank").is_some(), "only what still fits");
     p.click("Order");
     assert!(p.menus.place_of("Plank: 25 of 40").is_none());

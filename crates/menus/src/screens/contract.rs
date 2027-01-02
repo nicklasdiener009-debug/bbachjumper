@@ -168,7 +168,7 @@ impl Contract {
                     ("item", kit.words.name("item", item)),
                     ("have", number(have)),
                     ("need", number(need)),
-                    ("pay", kit.words.number(num(&good["pay"]), 0)),
+                    ("pay", kit.words.number(num(&good["pay"]), 1)),
                 ];
                 let gaps = gaps.each_ref().map(|(k, v)| (*k, v.as_str()));
                 let words = kit.words.with("contract.good", &gaps);
