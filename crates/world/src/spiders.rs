@@ -282,7 +282,7 @@ impl World {
     pub(crate) fn take_spider(&mut self, who: Who, spider: PlayerId) -> Result<(), Refusal> {
         let found = self.spiders.all.iter().find(|(n, _)| told_as(**n) == spider);
         let (number, s) = found.map(|(n, s)| (*n, s.clone())).ok_or(Refusal::NoSuchThing {})?;
-        if !who.pos.within(s.pos, HAND_REACH_MM) {
+        if !who.pos.within(s.pos, self.arm(who.id, HAND_REACH_MM)) {
             return Err(Refusal::TooFar {});
         }
         // At the spider itself: a point higher up would reach through the floor it clings under.

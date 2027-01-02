@@ -58,3 +58,21 @@ fn surplus_becomes_keepsakes_and_they_pay_for_a_sundial() {
     assert_eq!(g.has("keepsake"), 0);
     g.assert_balanced();
 }
+
+/// A house that takes only what it is meant to has no room for the keepsake either: then nothing is used up.
+#[test]
+fn a_house_without_room_for_keepsakes_uses_nothing() {
+    let mut g = Game::new(easy_content(true));
+    let worth = u32::try_from(g.w.content().balance["keepsake_worth"]).unwrap();
+    g.conjure(&["braced_frame", "brick", "linen_cloth", "gear_pair"]);
+    let at = g.pos();
+    let house = g.place("keepsake_house", at.x + 8000, at.z, 0);
+    let pair = g.item("gear_pair");
+    let pairs = (2 * worth).div_ceil(g.w.content().item(pair).unwrap().value);
+    g.act(PlayerCommand::SetStoreLimit { entity: house, item: Some(pair), most: Some(pairs) });
+    g.act(PlayerCommand::SetStoreLimit { entity: house, item: None, most: Some(0) });
+    g.act(PlayerCommand::Put { entity: house, item: pair, amount: pairs });
+    g.run(3 * MINUTE);
+    assert_eq!((g.inside(house, "gear_pair"), g.inside(house, "keepsake")), (pairs, 0));
+    g.assert_balanced();
+}

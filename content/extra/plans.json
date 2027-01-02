@@ -853,7 +853,7 @@
  },
  {
   "id": "plan_flax_fibre",
-  "name": "Plan: Combed Flax",
+  "name": "Plan: Combed Fibre",
   "stage": "settlement",
   "makes": "flax_fibre",
   "per_min": 280.0,

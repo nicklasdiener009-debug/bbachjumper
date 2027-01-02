@@ -1,1 +1,1 @@
-"""The Clockwork Assembler, 14 x 12 m, 11 high: three arms that go in together under a great crook."""
+"""The clockwork assembler, 18 x 18 x 10 m: two arms on a long beam set four kinds of parts together on a turning table."""

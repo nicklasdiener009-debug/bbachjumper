@@ -74,7 +74,8 @@ fn a_belt_by_two_clicks() {
 
     // Taking it away again.
     c.hold(Some(Choice::Remove));
-    assert_eq!(look_at(&mut c, a).ghost.unwrap().ghost, Ghost::Mark { entities: vec![a], area: None });
+    // The belt goes along, and shows it before the click.
+    assert_eq!(look_at(&mut c, a).ghost.unwrap().ghost, Ghost::Mark { entities: vec![a, line], area: None });
     assert!(c.click() > 0);
     c.update(FRAME);
     assert!(c.building().get(a).is_none() && c.building().get(line).is_none());

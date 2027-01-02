@@ -3,17 +3,25 @@
 use crate::fine;
 use crate::kit::*;
 use crate::look::*;
+use crate::screens::start::field;
 use crate::{Door, Next, Want};
 use egui::{pos2, vec2, Align2, Color32, Rect, Ui};
 use serde_json::{json, Value};
 
 const ROW: f32 = 46.0;
+/// What a guest of a private world may be let do, as its wishes name it.
+const RIGHTS: [&str; 3] = ["store", "dismantle", "trade"];
 
 #[derive(Default)]
 pub struct Friends {
     about: Value,
     /// Whom the player was asked about before they are sent out.
     sure: String,
+    /// The invitation that is being written: for whom, what they may do, and whether it ends after a day.
+    name: String,
+    /// What the guest is not to do; a new member may do all.
+    barred: [bool; 3],
+    for_a_day: bool,
 }
 
 impl Friends {
@@ -37,7 +45,15 @@ impl Friends {
         }
         let mut left = cut_left(&mut room, 400.0);
         left.max.x -= 26.0;
-        inside(ui, left, "who", |ui| {
+        // Into a private world one comes by name only.
+        let private = yes(&self.about["private"]);
+        scrolled(ui, left, "who", |ui| {
+            if private {
+                kit.text(ui, kit.say("friends.protected"), BODY, TEXT, Weight::Bold);
+                ui.add_space(8.0);
+                next = self.invitations(ui, kit, std::mem::replace(&mut next, Next::Stay));
+                ui.add_space(12.0);
+            }
             kit.heading(ui, &kit.say("friends.who"));
             let (friends, far) = (yes(&self.about["friends"]), yes(&self.about["far"]));
             if kit.check(ui, &kit.say("friends.friends"), friends).clicked() {
@@ -66,6 +82,11 @@ impl Friends {
                 if let Some(wish) = person(ui, kit, one, &mut self.sure) {
                     next = wish;
                 }
+                if private && !yes(&one["me"]) && !yes(&one["out"]) {
+                    if let Some(wish) = rights(ui, kit, one) {
+                        next = wish;
+                    }
+                }
             }
             if people.len() < 2 {
                 kit.text(ui, kit.say("friends.nobody"), BODY, SOFT, Weight::Regular);
@@ -75,6 +96,80 @@ impl Friends {
         });
         next
     }
+
+    /// A new invitation for one name, and those that wait to be used.
+    fn invitations(&mut self, ui: &mut Ui, kit: &Kit, mut next: Next) -> Next {
+        kit.heading(ui, &kit.say("friends.invite"));
+        let (place, _) = ui.allocate_exact_size(vec2(ui.available_width() - 8.0, 34.0), egui::Sense::hover());
+        let entered = field(ui, kit, place, &mut self.name, "friends.their_name", 32);
+        for (n, key) in RIGHTS.iter().enumerate() {
+            if kit.check(ui, &kit.say(&format!("friends.may.{key}")), !self.barred[n]).clicked() {
+                self.barred[n] = !self.barred[n];
+            }
+        }
+        if kit.check(ui, &kit.say("friends.for_a_day"), self.for_a_day).clicked() {
+            self.for_a_day = !self.for_a_day;
+        }
+        let (place, _) = ui.allocate_exact_size(vec2(220.0, 38.0), egui::Sense::hover());
+        let name = self.name.trim().to_owned();
+        let words = kit.say("friends.make_invitation");
+        if kit.button_at(ui, place, &words, Kind::Plain, !name.is_empty()).clicked() || entered && !name.is_empty() {
+            let mut wish = json!({"do": "invite", "name": name});
+            for (key, barred) in RIGHTS.iter().zip(self.barred) {
+                wish[*key] = json!(!barred);
+            }
+            if self.for_a_day {
+                wish["hours"] = json!(24);
+            }
+            next = Next::Wish(wish);
+            self.name.clear();
+        }
+        for one in list(&self.about["invited"]) {
+            let name = text_of(&one["name"]);
+            ui.add_space(8.0);
+            let shown = match one["hours_left"].as_f64() {
+                Some(h) => {
+                    let hours = kit.words.number(h.ceil(), 0);
+                    kit.words.with("friends.waits_hours", &[("name", &kit.secret(name)), ("n", &hours)])
+                }
+                None => kit.secret(name),
+            };
+            kit.text(ui, shown, BODY, TEXT, Weight::Medium);
+            let (place, _) = ui.allocate_exact_size(vec2(ui.available_width() - 8.0, 34.0), egui::Sense::hover());
+            let half = (place.width() - 8.0) / 2.0;
+            let line = text_of(&one["line"]);
+            let left = Rect::from_min_size(place.min, vec2(half, 32.0));
+            let right = left.translate(vec2(half + 8.0, 0.0));
+            let (copy, revoke) = (kit.say("friends.copy_theirs"), kit.say("friends.revoke"));
+            ui.push_id(name, |ui| {
+                if kit.button_at(ui, left, &copy, Kind::Plain, !line.is_empty()).clicked() {
+                    next = Next::Want(Want::Copy(line.to_owned()));
+                }
+                if kit.button_at(ui, right, &revoke, Kind::Plain, true).clicked() {
+                    next = Next::Wish(json!({"do": "revoke", "name": name}));
+                }
+            });
+        }
+        next
+    }
+}
+
+/// What one who has been here may do, each to switch.
+fn rights(ui: &mut Ui, kit: &Kit, one: &Value) -> Option<Next> {
+    let name = text_of(&one["name"]);
+    let mut wish = None;
+    ui.push_id((name, "rights"), |ui| {
+        for key in RIGHTS {
+            if kit.check(ui, &kit.say(&format!("friends.may.{key}")), yes(&one[key])).clicked() {
+                let mut all = json!({"do": "set_rights", "name": name});
+                for other in RIGHTS {
+                    all[other] = json!(yes(&one[other]) != (other == key));
+                }
+                wish = Some(Next::Wish(all));
+            }
+        }
+    });
+    wish
 }
 
 fn person(ui: &mut Ui, kit: &Kit, one: &Value, sure: &mut String) -> Option<Next> {

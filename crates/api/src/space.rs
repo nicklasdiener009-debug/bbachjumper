@@ -85,6 +85,15 @@ pub trait Ground {
     fn floor(&self, at: Pos) -> i32 {
         self.height(at.x, at.z)
     }
+    /// What a building at `at` may rest on: that ground, or a part of the landscape that is made to be built on and lies
+    /// right under `at`, such as an old stump.
+    fn bearing(&self, at: Pos) -> i32 {
+        self.floor(at)
+    }
+    /// Whether a spring to drink from wells up this close, over the ground and in height.
+    fn spring(&self, _at: Pos, _reach: [i32; 2]) -> bool {
+        false
+    }
     /// 0 above ground, else the level of the mine that this place is in.
     fn storey(&self, _at: Pos) -> u8 {
         0
@@ -103,6 +112,11 @@ pub trait Ground {
 pub trait Solids {
     /// Calls `each` for every solid box that overlaps `area`, always in the same order.
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3));
+    /// `solids` for a body on foot, which also gets into the open corners of a machine. Only
+    /// walking asks this; shots, room for building and everything else ask `solids`.
+    fn walking(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
+        self.solids(area, each);
+    }
     /// Calls `each` for every ladder that overlaps `area`, in the same way. A ladder is
     /// solid as well, so `solids` names it too.
     fn ladders(&self, _area: &Box3, _each: &mut dyn FnMut(&Box3)) {}
@@ -116,6 +130,10 @@ impl<A: Solids + ?Sized, B: Solids + ?Sized> Solids for (&A, &B) {
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         self.0.solids(area, each);
         self.1.solids(area, each);
+    }
+    fn walking(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
+        self.0.walking(area, each);
+        self.1.walking(area, each);
     }
     fn ladders(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         self.0.ladders(area, each);

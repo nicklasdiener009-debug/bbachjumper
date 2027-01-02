@@ -67,7 +67,7 @@ impl World {
     fn stop_near(&self, who: Who, stops: &[RouteStop]) -> Result<usize, Refusal> {
         let far = |s: &RouteStop| self.building.distance(&self.content, s.yard, who.pos).unwrap_or(u64::MAX);
         let nearest = stops.iter().take(MOST_STOPS).enumerate().map(|(i, s)| (far(s), i)).min();
-        nearest.filter(|(far, _)| *far <= BUILD_REACH_MM).map(|(_, i)| i).ok_or(Refusal::TooFar {})
+        nearest.filter(|(far, _)| *far <= self.arm(who.id, BUILD_REACH_MM)).map(|(_, i)| i).ok_or(Refusal::TooFar {})
     }
 
     pub(crate) fn set_route(&mut self, who: Who, old: Option<EntityId>, stops: &[RouteStop]) -> Result<(), Refusal> {
@@ -130,7 +130,8 @@ impl World {
         if !self.is_yard(yard, who.team) {
             return Err(Refusal::NotPossibleHere {});
         }
-        if self.building.distance(&self.content, yard, who.pos).is_none_or(|far| far > BUILD_REACH_MM) {
+        if self.building.distance(&self.content, yard, who.pos).is_none_or(|far| far > self.arm(who.id, BUILD_REACH_MM))
+        {
             return Err(Refusal::TooFar {});
         }
         if let Some(Barter { give, want }) = offer {
@@ -258,7 +259,7 @@ impl World {
             Some(stop) => Of(self, who.team).distance(stop.yard, who.pos),
             None => self.cart_on_the_way(cart).distance(who.pos),
         };
-        (far <= reach).then_some(()).ok_or(Refusal::TooFar {})
+        (far <= self.arm(who.id, reach)).then_some(()).ok_or(Refusal::TooFar {})
     }
 
     pub(crate) fn cart_on_the_way(&self, cart: &Cart) -> Pos {
@@ -337,6 +338,9 @@ impl Yards for World {
     }
     fn put(&mut self, yard: EntityId, s: Stack) -> bool {
         self.trade(SiteChange::Put { entity: yard, item: s.item, amount: s.amount }, yard)
+    }
+    fn limit(&self, yard: EntityId, item: ItemId) -> Option<u32> {
+        self.factory.limit(yard, item)
     }
     fn passed(&mut self, from: EntityId, to: EntityId, s: Stack, had: u32) {
         let [from, to] = [from, to].map(|entity| Keeper::Thing { entity });

@@ -2,6 +2,7 @@
 //! server asks for it, never anybody over the network: there is no message for any of it.
 
 use crate::game::{Entry, Game};
+use crate::invite::Rights;
 use crate::server::{say, Client, Server};
 use ff_base::STEPS_PER_SECOND;
 use ff_net::ConnectionId;
@@ -9,6 +10,7 @@ use ff_protocol::{End, JoinCode, ServerMessage};
 use ff_save::State;
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The goodbye must be out before the server stops to listen outside.
 const GOODBYE_STEPS: u64 = STEPS_PER_SECOND;
@@ -25,6 +27,21 @@ pub enum Wish {
     /// Whoever then comes under the name with the new code is them again, with all that is theirs: so it
     /// also lets somebody back in who has a new computer.
     SendOut(String),
+    /// A private home only: a new invitation for one person, by the name they will play under, good for so many hours.
+    Invite { name: String, rights: Rights, hours: u32 },
+    /// Takes back the invitation for this name.
+    Revoke(String),
+    /// What this player of a private home may do from now on.
+    SetRights { name: String, rights: Rights },
+}
+
+/// An invitation that waits.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Invited {
+    pub name: String,
+    pub code: JoinCode,
+    pub rights: Rights,
+    pub hours_left: u32,
 }
 
 /// Somebody who has played here.
@@ -36,12 +53,17 @@ pub struct Person {
     pub owner: bool,
     /// Sent out: the code of their team lets them back in, which can be another team than the owner's.
     pub back_with: Option<JoinCode>,
+    /// What they may do in a private home. All of it in every other world.
+    pub rights: Rights,
+    /// Sent out of a private home: only an invitation lets them back.
+    pub out: bool,
 }
 
 #[derive(Default)]
 struct Desk {
     wishes: Vec<Wish>,
     people: Vec<Person>,
+    invited: Vec<Invited>,
     /// The port could not be opened to others.
     failed: bool,
     /// The last save failed.
@@ -64,6 +86,11 @@ impl Owner {
     /// In the order of their names, as of a moment ago.
     pub fn people(&self) -> Vec<Person> {
         self.desk().people.clone()
+    }
+
+    /// Of a private home, in the order of their names, without those that have ended.
+    pub fn invited(&self) -> Vec<Invited> {
+        self.desk().invited.clone()
     }
 
     /// Letting friends in didn't work. Says so once.
@@ -93,6 +120,15 @@ impl Server {
                 }
                 Wish::FoundAt(_) => {}
                 Wish::SendOut(name) => self.send_out(&name)?,
+                Wish::Invite { name, rights, hours } => self.invite(name, rights, hours)?,
+                Wish::Revoke(name) => {
+                    let _ = self.home.carry_out(&Entry::Revoke { name })?;
+                }
+                Wish::SetRights { name, rights } => {
+                    if !self.is_owner(&name) {
+                        let _ = self.home.carry_out(&Entry::Rights { name, rights: rights.0 })?;
+                    }
+                }
             }
         }
         let step = self.home.game.step();
@@ -112,8 +148,9 @@ impl Server {
             }
         }
         if changed || step.is_multiple_of(STEPS_PER_SECOND) {
-            let people = self.people();
-            owner.desk().people = people;
+            let (people, invited) = (self.people(), self.invited());
+            let mut desk = owner.desk();
+            (desk.people, desk.invited) = (people, invited);
         }
         Ok(())
     }
@@ -123,11 +160,33 @@ impl Server {
         let online = |name: &str| self.clients.values().any(|c| c.name() == Some(name));
         let all = game.people().filter_map(|(name, p)| {
             let team = game.world.players().get(p.player)?.team.0;
-            let back_with = if game.has_key(name) { None } else { Game::code(game, ff_api::TeamId(team)).cloned() };
+            let private = game.is_private();
+            let out = !game.has_key(name);
+            let back_with = Game::code(game, ff_api::TeamId(team)).cloned().filter(|_| out && !private);
             let owner = Some(p.token) == self.options.owner;
-            Some(Person { name: name.into(), team, online: online(name), owner, back_with })
+            let rights = game.rights_of(name);
+            Some(Person { name: name.into(), team, online: online(name), owner, back_with, rights, out })
         });
         all.collect()
+    }
+
+    fn invited(&self) -> Vec<Invited> {
+        let now = now();
+        let waiting = self.home.game.invites().filter(|(_, i)| now < i.until);
+        let all = waiting.map(|(name, i)| Invited {
+            name: name.clone(),
+            code: i.code.clone(),
+            rights: Rights(i.rights),
+            hours_left: u32::try_from((i.until - now).div_ceil(3600)).unwrap_or(u32::MAX),
+        });
+        all.collect()
+    }
+
+    fn invite(&mut self, name: String, rights: Rights, hours: u32) -> Result<(), String> {
+        let code = JoinCode::from_random(crate::files::random());
+        let until = now().saturating_add(u64::from(hours) * 3600);
+        let _ = self.home.carry_out(&Entry::Invite { name, code, rights: rights.0, until })?;
+        Ok(())
     }
 
     fn let_friends_in(&mut self, yes: bool, owner: &Owner) -> Result<(), String> {
@@ -210,4 +269,9 @@ impl Server {
             self.tell(id, &ServerMessage::WayIn { code, places: self.places.clone() }, Some((None, step)));
         }
     }
+}
+
+/// Seconds since 1970, by which invitations end.
+pub(crate) fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }

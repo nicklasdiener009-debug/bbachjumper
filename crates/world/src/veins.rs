@@ -215,8 +215,8 @@ impl World {
             return self.tell_vein(team, stake, VeinSign::Silent {});
         }
         let far = Pos { y: pos.y, ..self.heart(vein, count) }.distance(pos);
-        if far > HIT_MM {
-            return self.tell_vein(team, stake, VeinSign::Rings { metres: (far / 1000).min(255) as u8 });
+        if far > self.far(HIT_MM) {
+            return self.tell_vein(team, stake, VeinSign::Rings { metres: (far / self.far(1000)).min(255) as u8 });
         }
         let (item, most) = self.gives(vein, VeinWork::Fire);
         let amount = (most * self.number("pocket_pct", 250) / 100).max(1) as u32;
@@ -243,14 +243,14 @@ impl World {
     pub fn heart(&self, vein: DepositId, count: u32) -> Pos {
         let Some(middle) = self.map.deposit(vein).map(|d| d.pos) else { return Pos::default() };
         let mut rng = Rng::new(self.seed, &format!("heart {} {count}", vein.0));
-        let [near, far] = POCKET_MM;
+        let [near, far] = POCKET_MM.map(|mm| self.far(mm));
         for _ in 0..40 {
             let [x, z] = [0; 2].map(|_| rng.below(2 * far as u64 + 1) as i32 - far);
             let off = Pos::new(x, 0, z).distance(Pos::default()) as i32;
             let (x, z) = (middle.x + x, middle.z + z);
             let y = self.map.height(x, z);
             let dry = self.map.land().water(x, z).is_none_or(|w| w < y);
-            if (near..=far).contains(&off) && dry && y.abs_diff(middle.y) <= POCKET_STEEP_MM {
+            if (near..=far).contains(&off) && dry && y.abs_diff(middle.y) <= self.far(POCKET_STEEP_MM) {
                 return Pos::new(x, y, z);
             }
         }

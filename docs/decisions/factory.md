@@ -187,3 +187,30 @@ burn by it in steps of 5 percent; before, 2 kW cost as much feed as 20. Steps, s
 with every small machine. Saves keep the step of each net in a last list of the site; one without it starts at full fire
 and is right within a second. Lessons ask for "a drive" (`drive`, `driven` in first_hour.txt), not for a kind: any engine, mill
 or wheel counts.
+
+**2027-01-02, shaft ratings are real.** A shaft that would have to carry more than it can slips: every machine of the network
+goes only so fast that the weakest such shaft can carry what goes through it, the fires burn less with it, and no pin
+suffers. A coupling or clutch at an end limits the shafts on it. Only a shaft that is the one way between two parts can
+slip; where force can go round it does, so nothing depends on how force would split between two ways. Breaking something
+instead was rejected: old factories keep running, only slower, and a second engine at the far end or a stronger shaft at the
+root cures it. The clutch went to 20 MW so that it never is the weakest part of a line shaft.
+
+**2027-01-02, one answer for a power page.** `{"ask":"network","entity":..,"with":..}` tells made, asked, free, fuel time,
+drives, loads, what slips, what was built last and open clutches, and what a shaft to `with` would do before it is laid. It
+is worked out on the client from its copy of the team's sites, so nothing new is sent and a rival learns nothing.
+
+**2027-01-02, a flywheel.** Stage 2, with carts and roads: 60 kJ, 20 kW in and out, shafts on both sides. It is the weight
+tower's rule in small, so nothing new in the simulation. 60 kJ instead of 30 so that the first iron line (12 kW) runs on for
+5 seconds when its drive stops. A spring store was left out: it would be the same rule a third time.
+
+**2027-01-02, limits of a store.** A store holds a number for single goods and one for all others; zero there keeps
+everything else out, so one rule covers choosing goods and capping them. It is one check in the store's own room, so belts,
+hands and wagons obey it alike. Goods already inside stay. No priorities between stores: belts decide where goods go, and
+the sorter's overflow exit stays the way to send a surplus on.
+
+**2027-01-02, doubled lines and rings.** This replaces "only a shaft that is the one way between two parts can slip": a
+second way round let a line carry any load. Now every part of a network counts: what it asks and doesn't give itself has to
+come through the shafts around it, and what flows into flywheels and towers gets only the room that is left. Ends of lines
+are folded away in one pass; the flow is worked out only among rings of weak shafts. A very large grid of weak shafts full
+of rings would be slow to weigh; nothing builds one yet.
+2027-01-02: The hand crank is a generator without fuel that gives 3 kW, just what one Shaping Bench takes, for as long as somebody holds it. It is joined by a shaft like every drive, so a shaft from an engine replaces it without losing recipe, goods or work done. It comes with First Tools. A foot treadle would be a second machine with the same source and needs only data and a model; the human wheel is left out until the crank has been played.

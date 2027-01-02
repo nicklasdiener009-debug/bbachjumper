@@ -567,9 +567,9 @@ impl Players {
     }
 
     /// Makes a body this big where it stands. The caller has checked that it has the room.
-    pub fn set_size(&mut self, player: PlayerId, size: BodySize) {
-        if let Some(who) = self.all.get_mut(&player) {
-            (who.player.size, who.motion) = (size, Motion::default());
+    pub fn set_size(&mut self, id: PlayerId, size: BodySize) {
+        if let Some(who) = self.all.get_mut(&id) {
+            who.player.size = size;
         }
     }
 

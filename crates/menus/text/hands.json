@@ -27,5 +27,11 @@
 	"hands.why.not_yours": "Belongs to another team",
 	"hands.why.too_many_sites": "Your team has all the sites it may have",
 	"hands.why.no_way_out": "You could not get out from under the hedge",
+	"hands.why.only_small": "Only small hands can do that",
+	"hands.why.no_room_to_grow": "No room to grow here",
+	"hands.why.not_while_riding": "Get down first",
+	"hands.why.not_while_hauling": "Put down what you haul first",
+	"hands.why.not_while_fighting": "Not in a fight",
+	"hands.why.already_small": "You are small already",
 	"hands.why.other": "Not possible here"
 }
