@@ -1191,6 +1191,7 @@ impl Online {
         (view.ground, view.rod) = Default::default();
         // The server sends these only when they differ from nothing.
         view.deals.clear();
+        view.team_blueprints.clear();
         view.skyline.clear();
         self.times.start(step);
         self.heard_us = self.now_us;
