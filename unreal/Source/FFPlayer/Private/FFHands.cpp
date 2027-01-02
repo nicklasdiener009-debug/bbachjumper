@@ -121,7 +121,7 @@ namespace
 	FfPoint Point(const FVector& V)
 	{
 		// The other way round than FFPlace::FromMetres.
-		return {V.Y / 100.0, V.Z / 100.0, V.X / 100.0};
+		return {FFPlace::Metres(V.Y), FFPlace::Metres(V.Z), FFPlace::Metres(V.X)};
 	}
 
 	FRotator Quarters(uint32 Turn)
@@ -129,10 +129,23 @@ namespace
 		return FRotator(0.0, 90.0 * Turn, 0.0);
 	}
 
+	/// Where a sketch stands. Inside it everything is in centimetres of what is built: in a world with a scale the whole
+	/// sketch is drawn smaller, its lines too.
+	FTransform Stand(const FVector& At, const FRotator& Turn = FRotator::ZeroRotator)
+	{
+		return FTransform(Turn, At, FVector(FFPlace::Built()));
+	}
+
+	/// A length or a place counted from the middle of a thing, in centimetres of what is built.
+	FVector Own(const FfPos& From)
+	{
+		return FFPlace::Vector(From) * FFPlace::Scale();
+	}
+
 	/// Half of what a thing fills, before turning.
 	FVector Half(const FfPos& Extent)
 	{
-		return FFPlace::Vector(Extent) / 2.0;
+		return Own(Extent) / 2.0;
 	}
 
 	void NeverInTheWay(UInstancedStaticMeshComponent& Copies)
@@ -634,7 +647,7 @@ void AFFHands::Follow(UFFLinkSubsystem& Game, const FVector& Eyes, const FVector
 	{
 		// What the hands propose says nothing here: right after a placing they propose nothing for a moment.
 		bWatches = !Fingers.Pressed && !Fingers.Raise && Now.Held == WatchedHeld && (Way | WatchedWay) > WatchesWithin
-			&& FVector::Dist(Eyes, WatchedFrom) < WatchesNear;
+			&& FVector::Dist(Eyes, WatchedFrom) < WatchesNear * FFPlace::Built();
 		if (!bWatches)
 		{
 			// Nobody places what they can't see: this click only brings the outline back.
@@ -1017,6 +1030,14 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 	{
 		const FString Missing = Look.why == FF_NOT_ENOUGH_ITEMS ? Lacking(Game, Frame, Look) : FString();
 		Now.Hint = Missing.IsEmpty() ? Why(Look.why) : Missing;
+		if (Look.why == FF_TOO_STEEP && Look.steep_mm)
+		{
+			// The mark in the sketch shows where.
+			const double By = FMath::Abs(Look.steep_mm) / 1000.0, Most = FMath::Abs(Look.steep_most_mm) / 1000.0;
+			Now.Hint = Look.steep_mm > 0
+				? FString::Printf(TEXT("Too steep: at the mark the ground rises %.1f m into it, %.1f m at most"), By, Most)
+				: FString::Printf(TEXT("Too steep: at the mark the ground lies %.1f m below it, %.1f m at most"), By, Most);
+		}
 		Now.bHintIsBad = true;
 	}
 	else if (Look.ghost == FF_GHOST_LINE)
@@ -1038,7 +1059,12 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			Length += FVector::Dist(FFPlace::Vector(Look.points[I - 1]), FFPlace::Vector(Look.points[I]));
 		}
 		Now.Hint = FString::Printf(TEXT("%s  ·  %.0f m"),
-			Look.ready ? TEXT("Click to connect") : TEXT("Click an opening or a corner"), Length / 100.0);
+			Look.ready ? TEXT("Click to connect") : TEXT("Click an opening or a corner"), FFPlace::Metres(Length));
+		const FfBuildable* Line = Buildable(Look.list, Look.id);
+		if (Line && (Line->sort == FF_BELT || Line->sort == FF_LIFT) && Line->per_minute)
+		{
+			Now.Hint += FString::Printf(TEXT("  ·  carries %u a minute"), Line->per_minute);
+		}
 		if (Look.ready)
 		{
 			Now.Hint += FString::Printf(TEXT("  ·  %s the whole row"), *Key(TEXT("build_many")));
@@ -1110,7 +1136,7 @@ void AFFHands::DrawPorts(FSketch& Sketch, const FfBuildable& Kind) const
 {
 	for (const FfOpening& Port : MakeArrayView(Kind.ports, Kind.port_count))
 	{
-		const FVector At = FFPlace::Vector(Port.pos);
+		const FVector At = Own(Port.pos);
 		const FVector Way = FFPlace::Vector(Port.way).GetSafeNormal();
 		Sketch.Colour = Port.out ? GoingOut : Into;
 		Sketch.Arrow(Port.out ? At + Way * 8.0 : At + Way * 68.0, Port.out ? Way : -Way);
@@ -1163,6 +1189,101 @@ void AFFHands::DrawPieces(FSketch& Sketch, TConstArrayView<FfPiece> Pieces, cons
 	}
 }
 
+void AFFHands::DrawWay(FSketch& Sketch, TConstArrayView<FVector> Points, const FfLook& Look, const FfBuildable* Kind) const
+{
+	// A shaft turns, but nothing runs along it. Before an opening is caught there is no saying which way it goes.
+	const FStanding* Start = Look.from.entity ? Standing.Find(Look.from.entity) : nullptr;
+	const FfBuildable* From = Start ? Buildable(Start->List, Start->Id) : nullptr;
+	if (!Kind || Kind->sort == FF_SHAFT || !From || Look.from.port >= From->port_count)
+	{
+		return;
+	}
+	// Goods run from an exit. A line begun at an entrance is filled from its other end.
+	DrawArrows(Sketch, Points, !From->ports[Look.from.port].out);
+}
+
+void AFFHands::DrawArrows(FSketch& Sketch, TConstArrayView<FVector> Points, bool bBack) const
+{
+	// Builder's centimetres between two arrows, and the most there are.
+	constexpr double Apart = 300.0;
+	constexpr int32 Most = 12;
+	double Whole = 0.0;
+	for (int32 I = 1; I < Points.Num(); ++I)
+	{
+		Whole += FVector::Dist(Points[I - 1], Points[I]);
+	}
+	const int32 Count = FMath::Clamp(FMath::RoundToInt32(Whole / Apart), Whole > 1.0 ? 1 : 0, Most);
+	double Passed = 0.0;
+	int32 Next = 0;
+	for (int32 I = 1; I < Points.Num() && Next < Count; ++I)
+	{
+		const double Long = FVector::Dist(Points[I - 1], Points[I]);
+		const FVector Way = (Points[I] - Points[I - 1]).GetSafeNormal() * (bBack ? -1.0 : 1.0);
+		for (double At = Whole * (Next + 0.5) / Count; Next < Count && At <= Passed + Long; At = Whole * (Next + 0.5) / Count)
+		{
+			const FVector On = FMath::Lerp(Points[I - 1], Points[I], Long > 0.0 ? (At - Passed) / Long : 0.0);
+			Sketch.Arrow(On - Way * 30.0 + FVector(0.0, 0.0, 45.0), Way);
+			++Next;
+		}
+		Passed += Long;
+	}
+}
+
+void AFFHands::DrawLooked(FSketch& Sketch, const FfLook& Look, FTransform& Place) const
+{
+	// Which way a belt or pipe that stands runs, and which openings of a splitter or sorter give and take.
+	const FStanding* One = Look.entity ? Standing.Find(Look.entity) : nullptr;
+	const FfBuildable* Kind = One ? Buildable(One->List, One->Id) : nullptr;
+	if (!Kind)
+	{
+		return;
+	}
+	Sketch.Colour = Good;
+	if (One->Points.Num() > 1)
+	{
+		if (Kind->sort == FF_BELT || Kind->sort == FF_LIFT || Kind->sort == FF_PIPE)
+		{
+			Place = Stand(One->Points[0]);
+			DrawArrows(Sketch, One->From(One->Points[0]).Points, false);
+		}
+	}
+	else if (Kind->sort == FF_SPLITTER || Kind->sort == FF_MERGER || Kind->sort == FF_SORTER)
+	{
+		Place = Stand(One->Place, Quarters(One->Turn));
+		DrawPorts(Sketch, *Kind);
+	}
+}
+
+void AFFHands::DrawFooting(FSketch& Sketch, const FfLook& Look, const FTransform& Place) const
+{
+	// The openings before it had colours of their own.
+	Sketch.Colour = Look.why == FF_OK ? Good : Bad;
+	const FQuat Upright = Place.InverseTransformRotation(FQuat::Identity);
+	for (const FfFoot& Foot : MakeArrayView(Look.feet, Look.foot_count))
+	{
+		// The same two models, and the same height between them, as in crates/client-lib/src/feet.rs.
+		const bool bPost = Foot.high_mm >= 500;
+		const FVector At = Place.InverseTransformPosition(FFPlace::Vector(Foot.pos)).GridSnap(0.1);
+		const double High = Foot.high_mm / 10.0;
+		UStaticMesh* Model = Sketch.Models.Num() < ModelsMost ? Shape(FString(bPost ? TEXT("machine_post") : TEXT("machine_foot"))) : nullptr;
+		if (Model)
+		{
+			Sketch.Models.Add({Model, FTransform(Upright, At, FVector(1.0, 1.0, High / (bPost ? 100.0 : 25.0)))});
+		}
+		else
+		{
+			Sketch.Rod(At, At + FVector(0.0, 0.0, High), Thick);
+		}
+	}
+	if (Look.why == FF_TOO_STEEP && Look.steep_mm)
+	{
+		// From the worst place of the land to the underside.
+		const FVector At = Place.InverseTransformPosition(FFPlace::Vector(Look.steep)).GridSnap(0.1);
+		Sketch.Ring(At);
+		Sketch.Rod(At, At - FVector(0.0, 0.0, Look.steep_mm / 10.0), 2.0 * Thick);
+	}
+}
+
 void AFFHands::Draw(const FfHands& Hands, double Seconds)
 {
 	const FfLook& Look = *Hands.look;
@@ -1174,11 +1295,16 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 	bool bGlides = false;
 	const FfBuildable* Kind = Buildable(Look.list, Look.id);
 
+	if (Look.ghost == FF_NO_GHOST && Hands.list == FF_NOTHING)
+	{
+		DrawLooked(Sketch, Look, Place);
+	}
+
 	switch (Look.ghost)
 	{
 	case FF_GHOST_BLOCK:
 		// A sketch in its own space, so that moving and turning it makes nothing anew.
-		Place = FTransform(Quarters(Look.turn), FFPlace::Vector(Look.pos));
+		Place = Stand(FFPlace::Vector(Look.pos), Quarters(Look.turn));
 		bGlides = true;
 		for (const FfPos& Piece : MakeArrayView(Look.points, Look.point_count))
 		{
@@ -1188,6 +1314,17 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 		if (Kind)
 		{
 			DrawPorts(Sketch, *Kind);
+		}
+		// What stands in its way is boxed in the same red.
+		for (const uint32 Entity : MakeArrayView(Look.marked, Look.marked_count))
+		{
+			const FStanding* One = Standing.Find(Entity);
+			const FfBuildable* Blocker = One && One->Points.Num() <= 1 ? Buildable(One->List, One->Id) : nullptr;
+			if (Blocker)
+			{
+				const FQuat Turn = Place.InverseTransformRotation(Quarters(One->Turn).Quaternion());
+				Sketch.Box(FTransform(Turn, Place.InverseTransformPosition(One->Place).GridSnap(0.1)), Half(Blocker->extent) + 2.0);
+			}
 		}
 		break;
 	case FF_GHOST_LINE:
@@ -1202,12 +1339,13 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 			break;
 		}
 		// Relative to its start: single numbers are not exact enough so far from the middle.
-		Place = FTransform(Points[0]);
+		Place = Stand(Points[0]);
 		for (int32 I = Points.Num() - 1; I >= 0; --I)
 		{
-			Points[I] -= Points[0];
+			Points[I] = (Points[I] - Points[0]) * FFPlace::Scale();
 		}
 		DrawLine(Sketch, Points, Kind, false);
+		DrawWay(Sketch, Points, Look, Kind);
 		Sketch.Colour = Caught;
 		if (Look.from.entity || Points.Num() == 1)
 		{
@@ -1220,7 +1358,7 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 		break;
 	}
 	case FF_GHOST_SECTION:
-		Place = FTransform(Quarters(Look.turn), FFPlace::Vector(Look.pos));
+		Place = Stand(FFPlace::Vector(Look.pos), Quarters(Look.turn));
 		bGlides = true;
 		DrawPieces(Sketch, MakeArrayView(Look.pieces, Look.piece_count), Place, false);
 		break;
@@ -1228,8 +1366,8 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 		if (Look.point_count == 2)
 		{
 			// The area pulled open so far, a hand above the ground.
-			const FVector A = FFPlace::Vector(Look.points[0]), B = FFPlace::Vector(Look.points[1]) - A;
-			Place = FTransform(A);
+			const FVector A = FFPlace::Vector(Look.points[0]), B = (FFPlace::Vector(Look.points[1]) - A) * FFPlace::Scale();
+			Place = Stand(A);
 			const FVector Corners[] = {{0.0, 0.0, 10.0}, {B.X, 0.0, 10.0}, {B.X, B.Y, 10.0}, {0.0, B.Y, 10.0}};
 			for (int32 I = 0; I < 4; ++I)
 			{
@@ -1242,7 +1380,7 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 			{
 				if (Sketch.IsEmpty())
 				{
-					Place = FTransform(One->Place);
+					Place = Stand(One->Place);
 				}
 				DrawStanding(Sketch, One->From(Place.GetLocation()));
 			}
@@ -1252,6 +1390,8 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 		break;
 	}
 
+	DrawFooting(Sketch, Look, Place);
+
 	// Grass gives way to it. Not to lines: the box around one would lay down half a meadow.
 	if (UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>())
 	{
@@ -1259,7 +1399,7 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 		{
 			// The place is the middle of its floor.
 			const FVector Side = Half(Extent);
-			Link->Site += FBox(FVector(-Side.X, -Side.Y, 0.0), FVector(Side.X, Side.Y, 2.0 * Side.Z)).TransformBy(FTransform(Quarters(Turn), FFPlace::Vector(At)));
+			Link->Site += FBox(FVector(-Side.X, -Side.Y, 0.0), FVector(Side.X, Side.Y, 2.0 * Side.Z)).TransformBy(Stand(FFPlace::Vector(At), Quarters(Turn)));
 		};
 		if (Look.ghost == FF_GHOST_BLOCK)
 		{
@@ -1320,7 +1460,8 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 	}
 
 	const FTransform Old = GetActorTransform();
-	if (bGlides && bWas && FVector::Dist(Old.GetLocation(), Place.GetLocation()) < GlideMost)
+	SetActorScale3D(Place.GetScale3D());
+	if (bGlides && bWas && FVector::Dist(Old.GetLocation(), Place.GetLocation()) < GlideMost * FFPlace::Built())
 	{
 		const double Part = 1.0 - FMath::Exp(-Seconds / Glide);
 		SetActorLocationAndRotation(FMath::Lerp(Old.GetLocation(), Place.GetLocation(), Part),
@@ -1349,7 +1490,7 @@ void AFFHands::DrawPlanned(const FfHands& Hands)
 	FTransform Place = FTransform::Identity;
 	if (Hands.left_count > 0)
 	{
-		Place = FTransform(FFPlace::Vector(Hands.left[0].pos));
+		Place = Stand(FFPlace::Vector(Hands.left[0].pos));
 		Sketch.Colour = Coming;
 		// The next ones only: drawing hundreds anew in every frame costs too much.
 		DrawPieces(Sketch, MakeArrayView(Hands.left, FMath::Min<size_t>(Hands.left_count, 100)), Place, Hands.left_count > ModelsComing);
@@ -1366,7 +1507,7 @@ void AFFHands::DrawPlanned(const FfHands& Hands)
 			{
 				if (Sketch.IsEmpty() && !bAnyNext)
 				{
-					Place = FTransform(One->Place);
+					Place = Stand(One->Place);
 				}
 				DrawStanding(Sketch, One->From(Place.GetLocation()));
 			}
@@ -1378,6 +1519,7 @@ void AFFHands::DrawPlanned(const FfHands& Hands)
 	if (!Sketch.Rods.IsEmpty())
 	{
 		Planned->SetWorldLocation(Place.GetLocation());
+		Planned->SetWorldScale3D(Place.GetScale3D());
 		Put(*Planned, Sketch, DrawnPlanned);
 	}
 }

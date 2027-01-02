@@ -261,6 +261,10 @@ impl Door for Real<'_> {
             answer["signs"] = signs::in_bag(self.client);
             let content = self.client.content();
             answer["tool"] = json!(self.client.tool_in_hand().and_then(|t| content.item(t)).map(|i| &i.id));
+            // making by hand takes from the chests in reach what the bag lacks
+            let near = self.client.goods_in_reach().into_iter();
+            let near = near.filter_map(|(item, n)| Some((content.item(item)?.id.clone(), json!(n))));
+            answer["near"] = Value::Object(near.collect());
             for recipe in answer["by_hand"].as_array_mut().into_iter().flatten() {
                 if !recipe["bench"].is_null() {
                     recipe["near"] = json!(self.client.bench_near(recipe["recipe"].as_str().unwrap_or_default()));

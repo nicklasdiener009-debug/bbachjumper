@@ -949,6 +949,7 @@ impl Content {
                     .map(|i| n.find(&e.at, "items", &i).map(ItemId))
                     .transpose()?,
                 serves: e.or("serves")?,
+                for_hands: e.or("for_hands")?,
                 pattern: e.or("pattern")?,
                 farm: e.or("farm")?,
                 loudness: e.or("loudness")?,
@@ -970,8 +971,8 @@ impl Content {
                     return e.wrong("gives_for_worth: only a storage with slots, and a solid");
                 }
             }
-            if machine.serves && (machine.kind != MachineKind::Storage || machine.slots == 0) {
-                return e.wrong("serves: only a storage with slots");
+            if (machine.serves || machine.for_hands) && (machine.kind != MachineKind::Storage || machine.slots == 0) {
+                return e.wrong("serves, for_hands: only a storage with slots");
             }
             if let Some(flood) = &machine.floods {
                 let form = |i: ItemId| items.get(usize::from(i.0)).map(|i| i.form);

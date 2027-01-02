@@ -1822,6 +1822,51 @@ fn both_read_where_the_trouble_begins() {
     g.run(30);
 }
 
+/// Both who look at a machine that waits read how many are still missing, and that more is on its belt.
+#[test]
+fn both_read_how_many_are_missing_and_what_is_on_its_way() {
+    let mut g = Game::new("menus-lacks");
+    (0..2).for_each(|_| g.stage.conjure(0, &GOODS));
+    let store = g.put_up("chest", -3000);
+    let bench = g.put_up("shaping_bench", 3500);
+    g.run(30);
+    let content = g.stage.players[0].client.content().clone();
+    g.stage.act(0, PlayerCommand::SetRecipe { entity: bench, recipe: content.find_recipe("iron_strap") });
+    let port = |machine: &str, flow, entity| {
+        let ports = &content.machine(content.find_machine(machine).unwrap()).unwrap().ports;
+        let fits = |p: &ff_content::Port| p.kind == ff_content::PortKind::Belt && p.flow == flow;
+        ff_api::PortRef { entity, port: ports.iter().position(fits).unwrap() as u8 }
+    };
+    let (from, to) = (port("chest", ff_content::Flow::Out, store), port("shaping_bench", ff_content::Flow::In, bench));
+    let kind = content.find_transport("belt_1").unwrap();
+    g.stage.build(0, PlayerCommand::PlaceLine { kind, from, to, via: vec![] });
+    let glance = |g: &mut Game, who: usize| {
+        let b = g.stage.players[who].client.building().solid(bench).unwrap();
+        let to = [(b.low.x, b.high.x), (b.low.y, b.high.y), (b.low.z, b.high.z)].map(|(a, b)| f64::from((a + b) / 2));
+        let eye = [to[0], to[1] + 6000.0, to[2] - 100.0];
+        let way = std::array::from_fn(|i| to[i] - eye[i]);
+        g.stage.players[who].client.handle(eye, way, Some(Fingers::default()), 1.0 / 60.0);
+        g.ask(who, json!({"ask": "glance"}))
+    };
+    let missing = |g: &mut Game, n: u32| (0..2).all(|who| glance(g, who)["lacks"] == n);
+    g.until("all three missing", |g| missing(g, 3));
+    // One put in by hand, and one sent from the chest.
+    let put = g.stage.players[0].put(bench, "iron_bar", 1);
+    g.stage.act(0, put);
+    g.until("two missing", |g| missing(g, 2));
+    for who in 0..2 {
+        let a = glance(&mut g, who);
+        assert_eq!((&a["about"], &a["on_way"]), (&json!("iron_bar"), &Value::Null), "{a}");
+    }
+    let put = g.stage.players[0].put(store, "iron_bar", 1);
+    g.stage.act(0, put);
+    g.until("one on its way", |g| (0..2).all(|who| glance(g, who)["on_way"] == true));
+    g.until("it has come in", |g| missing(g, 1));
+    for who in 0..2 {
+        assert_eq!(glance(&mut g, who)["on_way"], Value::Null);
+    }
+}
+
 /// One sets a splitter into the belt of the other, by looking at it, and takes it out again.
 #[test]
 fn a_splitter_one_sets_into_a_belt_shows_for_the_other() {
