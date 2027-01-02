@@ -211,6 +211,7 @@ def trough(t, long=2.0):
 
 
 def well(t):
+    t.spots.append(("spring", "yard_well", 1, [round(v * 1000) for v in (t.x, t.floor, t.z)]))   # water to drink
     ring = ((0, .75, .7, .28), (0, -.75, .7, .28), (.75, 0, .28, .7), (-.75, 0, .28, .7),
             (.52, .52, .42, .42), (-.52, .52, .42, .42), (.52, -.52, .42, .42), (-.52, -.52, .42, .42))
     for x, z, w, d in ring:

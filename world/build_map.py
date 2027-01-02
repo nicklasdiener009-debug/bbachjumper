@@ -526,9 +526,13 @@ def tread(h, shaped, brook_d, veins, noise):
     return h + w * (.11 * noise(11) + .06 * noise(5))
 
 
-def build(plan_dir):
+def build(plan_dir, variant=0):
+    """`variant`: another land for a private world. It draws hills, crags, villages, small places, plants and finds anew;
+    what the plan fixes, the rim and the start yard stay. 0 is the shared land."""
     shaped = json.load(open(ROOT / "world/shaped.json"))
     plan = json.load(open(plan_dir / "map.json"))
+    fixed = plan["seed"]
+    plan["seed"] = fixed + 100_003 * variant
     coarse = np.load(plan_dir / "heights_cm.npy").astype(np.float32) / 100
     home = np.load(plan_dir / "home_land.npy")
     regions = plan["regions"]
@@ -573,7 +577,7 @@ def build(plan_dir):
                     + [(v, mountains.SHELF["vein"]) for v in plan["veins"]]):
         near_it = tuple(slice(max(0, int((p[k] + SIZE / 2 - 200) / CELL)), int((p[k] + SIZE / 2 + 200) / CELL)) for k in ("z", "x"))
         shelf[near_it] = np.minimum(shelf[near_it], pack.hypot(axis[near_it[1]][None, :] - p["x"], axis[near_it[0]][:, None] - p["z"]) - wide)
-    h, peaks = mountains.raise_up(h, r, still, shelf, Noise(plan["seed"] + 9000), resample)
+    h, peaks = mountains.raise_up(h, r, still, shelf, Noise(fixed + 9000), resample)
 
     # Crags: hillsides break into steep steps with ledges between them. Where the rock is
     # softer the slope stays whole, so there is always a way up.
@@ -611,7 +615,7 @@ def build(plan_dir):
     in_channel = inland & (river_d < RIVER_HALF + 5) & (h > river_level - 2)
     h = np.where(in_channel, np.minimum(h, channel), h)
 
-    h = shape_yard(h, shaped, x, z, Noise(plan["seed"] + 3000))
+    h = shape_yard(h, shaped, x, z, Noise(fixed + 3000))
     water = np.where(inland & (river_d < RIVER_HALF + 14), river_level, np.where(r < 960, LAKE, np.where(r > 3000, 0, -FAR)))
     move_off_the_ways(plan, shaped, h, water)
     villages = place_villages(plan, shaped, h, water)
@@ -967,7 +971,11 @@ def stand_oak(parts, shaped):
     place = props[:, 1:3] / 100 - SIZE / 2
     bush = props[:, 0] >= len(pack.PROPS)
     props = props[~((far(from_oak, place) < np.where(bush, great_oak.LEVEL, great_oak.LEVEL + 7)) | (far(brook_d, place) < np.where(bush, 3.5, 5)))]
-    moved = aside(spots, lambda x, z: min(far(from_oak, (x, z)) - 13.5, far(brook_d, (x, z)) - 4.5) > 0, at, lambda a, b: float(heights_at(old, a, b)))
+    def under(x, z):                                                            # would the brook's new water cover it?
+        iz, ix = (int((v + SIZE / 2) / CELL / 4) for v in (z, x))
+        return brook_d[(iz * 4, ix * 4)] < 20 and water[iz:iz + 2, ix:ix + 2].max() / 100 > at(x, z) - .05
+    moved = aside(spots, lambda x, z: min(far(from_oak, (x, z)) - 13.5, far(brook_d, (x, z)) - 4.5) > 0 and not under(x, z),
+                  at, lambda a, b: float(heights_at(old, a, b)))
 
     thing = places_blocks.Thing("great_oak", oak["x"], oak["z"], at, great_oak.SEED, 0)
     with thing.model(great_oak.MODEL):
@@ -1080,6 +1088,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("out", type=pathlib.Path)
     a.add_argument("--plan", type=pathlib.Path, help="a folder already made by mapgen.py")
+    a.add_argument("--variant", type=int, default=0, help="another land for a private world (build)")
     args = a.parse_args()
     with tempfile.TemporaryDirectory() as t:
         plan = args.plan or pathlib.Path(t)
@@ -1087,7 +1096,7 @@ def main():
             tools = ROOT / "docs/plan/world-art/map/tools"
             subprocess.run([sys.executable, tools / "mapgen.py", tools / "map_config_walls_and_wild.json",
                             ROOT / "content/data", plan], check=True)
-        parts = finished(build(plan), json.load(open(ROOT / "world/shaped.json")))
+        parts = finished(build(plan, args.variant), json.load(open(ROOT / "world/shaped.json")))
     *parts, standing, models = parts
     boxes = yard_blocks.encode(*standing)
     data = pack.write(*parts) + boxes
