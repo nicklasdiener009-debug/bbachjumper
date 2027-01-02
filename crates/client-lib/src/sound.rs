@@ -1200,6 +1200,8 @@ fn heard(client: &Client, h: &Happened) -> Option<Heard> {
 
 /// As `ff_combat` counts the weapons.
 const FISTS: u8 = 4;
+/// Its place in `Event.Struck`.
+const LEATHER: usize = 8;
 /// `FF_TOUCHED` of `FfBlow.what`.
 const TOUCHED: u32 = 12;
 const BOW: u8 = 5;
@@ -1221,6 +1223,10 @@ fn struck(by: Option<GearCode>, who: Option<GearCode>, part: i32) -> usize {
         _ => g.0[3],
     });
     // what it is of stands above the make
+    // `GearCode`: the make in two bits, the lining in three, then what it is of. Make 1 is padded, cloth 3 leather.
+    if worn & 3 == 1 && (worn >> 5) & 15 == 3 {
+        return LEATHER;
+    }
     let worn = worn & 3;
     worn.saturating_sub(1).min(2) as usize
 }
@@ -1417,7 +1423,7 @@ fn land(client: &Client, head: Place) -> Land {
 
 #[cfg(test)]
 mod tests {
-    use super::{blocked, expedition, struck, GearCode, Later, LATER_LOOKS};
+    use super::{blocked, expedition, struck, GearCode, Later, LATER_LOOKS, LEATHER};
     use ff_client_core::NearMachine;
     use ff_terrain::Place;
     use std::collections::BTreeSet;
@@ -1454,6 +1460,8 @@ mod tests {
         assert_eq!([0, 1, 2, 3, 6].map(|part| struck(of([0; 4]), plate_legs, part)), [0, 1, 1, 2, 2]);
         assert_eq!([4, 5].map(|with| struck(of([with, 0, 0, 0]), plate_legs, 6)), [3, 4]);
         assert_eq!(struck(None, None, -1), 0);
+        // a padded jack of linen and one of leather
+        assert_eq!([0, 3].map(|cloth| struck(of([0; 4]), of([0, 0, 1 | cloth << 5, 0]), 1)), [0, LEATHER]);
         assert_eq!([0, 4, 5].map(|with| blocked(of([with, 0, 0, 0]), of([6, 0, 0, 0]))), [0, 1, 2]);
     }
 
