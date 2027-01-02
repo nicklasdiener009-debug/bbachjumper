@@ -40,6 +40,9 @@ model machine_foot
 model machine_post
 model tier_mark_1
 model tier_mark_2
+model tier_mark_0
+model part_mark_tool
+model part_mark_mount
 ";
 
 struct Game {
@@ -243,6 +246,37 @@ fn an_improved_machine_has_its_post() {
 
     g.send(PlayerCommand::Remove { entity: hearth });
     assert_eq!(posts(&g), (0, 0));
+}
+
+#[test]
+fn what_is_fitted_hangs_on_the_post() {
+    let mut content = content().unwrap();
+    content.machines.iter_mut().for_each(|m| m.power_w = 0);
+    // Made by hand from nothing, so that the test need not gather its goods.
+    let id = content.find_recipe("broad_cutter").unwrap();
+    let recipe = &mut content.recipes[usize::from(id.0)];
+    (recipe.by_hand, recipe.hand_at, recipe.inputs, recipe.ticks) = (true, None, Default::default(), 1);
+    let item = content.find_item("broad_cutter").unwrap();
+    let mut g = Game::with(content);
+    let bench = g.machine("shaping_bench", 4000);
+    let marks = |g: &Game| {
+        let of = |name: &str| MARKS.lines().filter_map(|l| l.strip_prefix("model ")).position(|m| m == name).unwrap();
+        ["tier_mark_0", "part_mark_tool", "part_mark_mount"].map(|n| g.count(Kind::Machine, of(n) as u32))
+    };
+    g.send(PlayerCommand::CraftByHand { recipe: id, times: 1 });
+    (0..60).for_each(|_| _ = g.frame());
+    assert_eq!(marks(&g), [0, 0, 0]);
+
+    g.send(PlayerCommand::SetPart { machine: bench, slot: 0, item: Some(item) });
+    (0..600).for_each(|_| _ = g.frame());
+    assert_eq!(marks(&g), [1, 1, 0]);
+    g.send(PlayerCommand::SetPart { machine: bench, slot: 0, item: None });
+    (0..600).for_each(|_| _ = g.frame());
+    assert_eq!(marks(&g), [0, 0, 0]);
+    g.send(PlayerCommand::SetPart { machine: bench, slot: 0, item: Some(item) });
+    (0..600).for_each(|_| _ = g.frame());
+    g.send(PlayerCommand::Remove { entity: bench });
+    assert_eq!(marks(&g), [0, 0, 0]);
 }
 
 /// Turns of the first shaft in a second, by its engine: 0 while nothing works.

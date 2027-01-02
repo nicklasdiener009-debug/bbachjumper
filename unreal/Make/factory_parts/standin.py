@@ -1242,6 +1242,32 @@ def rank(bands, level):
     return p
 
 
+def fitted(kind, level):
+    """What hangs on the post of a machine for a part in one of its slots. Each kind keeps to its own
+    height and side, so any of them can hang together."""
+    p = Piece()
+    if kind == "tool":
+        # A hammer on a peg.
+        p.box("dark_oak", (0.06, 0.24, -0.015), (0.09, 0.44, 0.015))
+        p.box("iron", (0.05, 0.4, -0.06), (0.11, 0.47, 0.06))
+    elif kind == "drive":
+        # A toothed wheel: a square with a second one across it.
+        p.box("bronze", (-0.17, 0.27, -0.015), (-0.06, 0.38, 0.015))
+        if level < 2:
+            p.box("bronze", (-0.14, 0.25, -0.012), (-0.09, 0.4, 0.012))
+            p.box("bronze", (-0.19, 0.3, -0.012), (-0.04, 0.35, 0.012))
+    elif kind == "mount":
+        # A broad iron foot.
+        p.box("iron", (-0.13, 0.0, -0.13), (0.13, 0.07, 0.13))
+    else:
+        # Two weights of a governor above the cap.
+        p.box("iron", (-0.1, 1.23, -0.012), (0.1, 1.25, 0.012))
+        p.box("iron", (-0.012, 1.18, -0.012), (0.012, 1.25, 0.012))
+        for side in (-0.1, 0.1):
+            p.box("bronze", (side - 0.035, 1.2, -0.035), (side + 0.035, 1.28, 0.035))
+    return p
+
+
 def all_of(data, finished):
     """What `finished` lacks. Pieces: {id: (four levels, its marks)}. Same: {id: id of what is drawn in
     its place}. Goods: {item: id of its piece}."""
@@ -1263,8 +1289,10 @@ def all_of(data, finished):
         add(name, make)
     for number, rows in json.loads((data.parent / "crests.json").read_text("utf-8")).items():
         add(f"makers_mark_{number}", lambda n, r=rows: sign(r, n))
-    for bands in (1, 2, 3):
+    for bands in (0, 1, 2, 3):
         add(f"tier_mark_{bands}", lambda n, b=bands: rank(b, n))
+    for kind in ("tool", "drive", "mount", "speed"):
+        add(f"part_mark_{kind}", lambda n, k=kind: fitted(k, n))
     add("rail_track", lambda n: line("track", n))
     add("signal_rope", lambda n: line("rope", n))
     add("signal_rope_on", lambda n: line("rope_on", n))
