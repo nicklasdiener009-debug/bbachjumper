@@ -220,7 +220,7 @@ fn on_ground(r: &Rules, f: &mut Fighter, i: &Input) {
 }
 
 /// So much of a blow somebody feels who is on the ground: less if they cover up, and one fall has an end.
-fn on_the_fallen(r: &Rules, f: &Fighter, damage: i64) -> i64 {
+pub(crate) fn on_the_fallen(r: &Rules, f: &Fighter, damage: i64) -> i64 {
     if !matches!(f.phase, DOWN | HOLD) {
         return damage;
     }

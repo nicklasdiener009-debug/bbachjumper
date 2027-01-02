@@ -851,7 +851,7 @@ fn limits_hold_in_both_directions() {
         ClientMessage::Swings { list: vec![Swing { yaw: 180_001, ..swing(1) }] },
         ClientMessage::Swings { list: vec![Swing { pitch: i32::MIN, ..swing(1) }] },
         ClientMessage::Swings { list: vec![Swing { reach: 2, ..swing(1) }] },
-        ClientMessage::Swings { list: vec![Swing { buttons: 8, ..swing(1) }] },
+        ClientMessage::Swings { list: vec![Swing { buttons: 32, ..swing(1) }] },
     ];
     for message in bad {
         assert!(message.encode().is_err(), "{message:?}");
@@ -1407,7 +1407,8 @@ fn a_blade_makes_the_fighter_it_was_made_of() {
         SwordDoing::Down { how: 3 },
         SwordDoing::Holds { role: 0, act: 3 },
         SwordDoing::Holds { role: 5, act: 5 },
-        SwordDoing::Ducks { lean: -25 },
+        SwordDoing::Ducks { lean: -25, guards: false },
+        SwordDoing::Ducks { lean: 12, guards: true },
         SwordDoing::Kicks { which: 1 },
     ];
     for doing in all {
@@ -1416,4 +1417,11 @@ fn a_blade_makes_the_fighter_it_was_made_of() {
     }
     // from very far away it takes no part
     assert!(!blade().fighter(&ff_combat::Field { middle: Pos::new(300_000, 0, 0), scale: 1 }, whole).alive);
+}
+
+/// Every button of a fight gets to the server.
+#[test]
+fn all_buttons_of_a_swing_are_possible() {
+    assert!(Swing { buttons: 31, ..swing(1) }.possible());
+    assert!(!Swing { buttons: 32, ..swing(1) }.possible());
 }

@@ -52,7 +52,7 @@ impl Swing {
         angle(self.yaw)
             && angle(self.pitch)
             && (-1..=1).contains(&self.reach)
-            && self.buttons < 8
+            && self.buttons < 32
             && self.right > i8::MIN
             && self.forward > i8::MIN
     }
@@ -145,7 +145,7 @@ ff_base::wire_enum! {
         /// `ff_combat::hold`.
         9 Holds { role: u8, act: u8 },
         /// Ducked, head and chest so far to the left of the fighter, in cm.
-        10 Ducks { lean: i8 },
+        10 Ducks { lean: i8, guards: bool },
         /// Kicks or shoves: which, as in `ff_combat::kick`.
         11 Kicks { which: u8 },
     }
@@ -178,11 +178,12 @@ impl Blade {
             }
             DOWN => SwordDoing::Down { how: f.spent.clamp(LIES, RISES) as u8 },
             _ if f.dodge > 0 => SwordDoing::StepsAside {},
+            // a guard held from a duck is told as both: the body there is what can be hit
+            _ if f.low > 0 => SwordDoing::Ducks { lean: (f.lean / 10).clamp(-127, 127) as i8, guards: f.braced },
             _ if f.braced => SwordDoing::Guards {},
-            _ if f.low > 0 => SwordDoing::Ducks { lean: (f.lean / 10).clamp(-127, 127) as i8 },
             _ => SwordDoing::Nothing {},
         };
-        let guards = doing == SwordDoing::Guards {};
+        let guards = matches!(doing, SwordDoing::Guards {} | SwordDoing::Ducks { guards: true, .. });
         Self {
             gear: f.gear.code(),
             player,
@@ -249,9 +250,12 @@ impl Blade {
                 f.spent = i64::from(which).min(SHOVE);
                 KICK_PHASE
             }
-            SwordDoing::Ducks { lean } => {
+            SwordDoing::Ducks { lean, guards } => {
                 // as low as the rules let anybody be
                 (f.low, f.lean) = (1000, i64::from(lean) * 10);
+                if guards {
+                    (f.braced, f.guard, f.guard_side) = (true, f.t, f.side);
+                }
                 FREE
             }
             SwordDoing::StepsAside {} => {

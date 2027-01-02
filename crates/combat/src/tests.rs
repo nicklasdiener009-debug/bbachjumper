@@ -3192,3 +3192,23 @@ fn kicks_and_the_shove() {
     // it costs breath and one can't follow the other at once
     assert!(stood.fighters[0].stamina < 100_000);
 }
+
+/// Two kicks in the same step both land, a wall stops one, and covering up on the ground helps against it.
+#[test]
+fn kicks_are_fair() {
+    let r = rules();
+    let both = |walls: &[Wall]| {
+        let mut duel = Fight::duel(&r);
+        (duel.fighters[0].z, duel.fighters[1].z) = (-500 * MM, 500 * MM);
+        duel.fighters.iter_mut().for_each(|f| f.gear.weapon = FISTS);
+        for n in 1..40u32 {
+            let i = Input { buttons: if n < 4 { KICK } else { 0 }, seen: n, ..Input::default() };
+            duel.step(&r, &Around::level(walls), &[i, Input { face: 180_000, ..i }]);
+        }
+        duel
+    };
+    let open = both(&[]);
+    assert!(open.fighters.iter().all(|f| f.life < r.life * 1000));
+    let wall = Wall { low: v(-2000 * MM, 0, -20 * MM), high: v(2000 * MM, 2000 * MM, 20 * MM) };
+    assert!(both(&[wall]).fighters.iter().all(|f| f.life == r.life * 1000));
+}

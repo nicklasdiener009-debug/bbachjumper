@@ -521,7 +521,9 @@ enum {
     /* head and chest down; `spent` is 1 while they lean to the left and 2 to the right */
     FF_DUCKS = 18,
     /* a kick to the body, a low one to a leg, a shove with both hands */
-    FF_KICKS = 19, FF_KICKS_LOW = 20, FF_SHOVES = 21
+    FF_KICKS = 19, FF_KICKS_LOW = 20, FF_SHOVES = 21,
+    /* ducked with the guard up; `spent` as for FF_DUCKS */
+    FF_DUCKS_GUARDING = 22
 };
 
 /* Somebody with a sword in the hand, at the moment that is drawn. Whoever is also in FfFrame.bodies has
