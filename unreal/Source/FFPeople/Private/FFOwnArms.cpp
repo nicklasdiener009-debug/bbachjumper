@@ -37,10 +37,12 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
 	const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
 	UCameraComponent* Camera = Pawn && Player->GetViewTarget() == Pawn ? Pawn->FindComponentByClass<UCameraComponent>() : nullptr;
+	// In third person the whole body is drawn, see Draw.
+	const bool bBehind = Camera && Camera->ComponentHasTag(TEXT("FFBehind"));
 	// Through the lens of a clockwork spider nobody sees the own hands.
 	// Everything about the hands is in the body's own centimetres; `Size` takes them to those of the world.
 	const double Size = FFPerson::SizeOf(Frame.me);
-	const bool bOwnEyes = Camera && Frame.me.player >= 0 && !Frame.steers && FVector::Dist(Camera->GetComponentLocation(), FFPlace::Vector(Frame.me.feet)) < EyesNear * Size;
+	const bool bOwnEyes = Camera && !bBehind && Frame.me.player >= 0 && !Frame.steers && FVector::Dist(Camera->GetComponentLocation(), FFPlace::Vector(Frame.me.feet)) < EyesNear * Size;
 	DrawOwnToolArm(Link, Frame, bOwnEyes ? Camera : nullptr, Time);
 	const FfSword* Sword = bOwnEyes ? FFPerson::SwordOf(Frame, uint32(Frame.me.player)) : nullptr;
 	Work Now = bOwnEyes && !Sword ? FFPerson::Own(Frame) : Work{};
