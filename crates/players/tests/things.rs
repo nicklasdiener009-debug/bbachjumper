@@ -205,6 +205,64 @@ fn crafting_by_hand() {
 }
 
 #[test]
+fn room_is_looked_at_before_goods_are_taken() {
+    let c = content();
+    let (log, plank, ore) = (item(&c, "oak_log"), item(&c, "plank"), item(&c, "iron_ore"));
+    let recipe = c.find_recipe("plank").unwrap(); // 2 logs, 3 planks
+    let long = c.recipe(recipe).unwrap().ticks * 3;
+    let all_but_one = (u32::from(BAG_SLOTS) - 1) * c.item(ore).unwrap().stack;
+    let mut p = Players::new();
+    let a = p.join("a", TeamId(0), Pos::default(), 4).unwrap();
+    p.bag_mut(a).unwrap().add(&c, &[stack(log, 5), stack(ore, all_but_one)]).unwrap();
+    // Three logs, and then two, would be left in the last place: no room for planks.
+    assert_eq!(p.craft(&c, a, recipe, 1, false), Err(Refusal::NoRoom {}));
+    // With two logs the planks take the place of the logs.
+    p.bag_mut(a).unwrap().take(&vec![(log, 1)]).unwrap();
+    assert_eq!(p.craft(&c, a, recipe, 1, false), Err(Refusal::NoRoom {}));
+    p.bag_mut(a).unwrap().take(&vec![(log, 2)]).unwrap();
+    p.craft(&c, a, recipe, 2, false).unwrap();
+    assert_eq!(steps(&mut p, &c, long).len(), 1);
+    assert_eq!(p.get(a).unwrap().bag.count(plank), 3);
+    // The second run has its logs but no room: they stay in the bag until there is some.
+    let one = c.item(ore).unwrap().stack;
+    p.bag_mut(a).unwrap().take(&vec![(ore, one), (plank, 3)]).unwrap();
+    p.bag_mut(a).unwrap().add(&c, &[stack(ore, one), stack(log, 3)]).unwrap();
+    assert_eq!(steps(&mut p, &c, 2 * long), []);
+    assert_eq!((p.get(a).unwrap().bag.count(log), p.items_in_work()), (3, vec![]));
+    p.bag_mut(a).unwrap().take(&vec![(ore, one)]).unwrap();
+    assert_eq!(steps(&mut p, &c, long).len(), 1);
+    assert_eq!((p.get(a).unwrap().bag.count(log), p.get(a).unwrap().bag.count(plank)), (1, 3));
+}
+
+#[test]
+fn work_that_is_put_off_keeps_its_room() {
+    let c = content();
+    let (log, peg, ore) = (item(&c, "oak_log"), item(&c, "peg"), item(&c, "iron_ore"));
+    let (planks, pegs) = (c.find_recipe("plank").unwrap(), c.find_recipe("peg").unwrap());
+    let mut p = Players::new();
+    let a = p.join("a", TeamId(0), Pos::default(), 4).unwrap();
+    let all_but_one = (u32::from(BAG_SLOTS) - 1) * c.item(ore).unwrap().stack;
+    let needs = c.recipe(pegs).unwrap().inputs.clone();
+    let bring: Vec<Stack> = needs.iter().map(|(i, n)| stack(*i, *n)).collect();
+    p.bag_mut(a).unwrap().add(&c, &[stack(log, 2)]).unwrap();
+    p.craft(&c, a, planks, 1, false).unwrap();
+    assert_eq!(steps(&mut p, &c, 1), []);
+    // The logs are in the work. Now only the other work could go on, but the logs need the last place.
+    p.craft(&c, a, pegs, 1, false).unwrap();
+    p.bag_mut(a).unwrap().add(&c, &bring).unwrap();
+    p.bag_mut(a).unwrap().add(&c, &[stack(ore, all_but_one)]).unwrap();
+    let away = |p: &mut Players, n: u32| {
+        let pace = |_, r: RecipeId, _: &ff_content::Recipe| if r == planks { 0 } else { 100 };
+        (0..n).flat_map(|_| p.step(&c, &BTreeMap::new(), &Slope(0), &(), &pace)).collect::<Vec<_>>()
+    };
+    assert_eq!(away(&mut p, 2000), []);
+    assert_eq!(p.get(a).unwrap().bag.count(needs[0].0), needs[0].1);
+    p.bag_mut(a).unwrap().take(&vec![(ore, all_but_one)]).unwrap();
+    assert_eq!(away(&mut p, 2000).len(), 1);
+    assert!(p.get(a).unwrap().bag.count(peg) > 0 && p.get(a).unwrap().bag.count(log) == 2);
+}
+
+#[test]
 fn a_run_keeps_what_it_was_given() {
     let mut c = content();
     let (log, plank, rope) = (item(&c, "oak_log"), item(&c, "plank"), item(&c, "rope"));

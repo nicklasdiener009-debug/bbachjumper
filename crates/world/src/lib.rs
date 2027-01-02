@@ -76,9 +76,11 @@ mod spells;
 mod spiders;
 mod spoils;
 mod state;
+mod stores;
 mod strays;
 mod tend;
 mod tools;
+mod traces;
 mod travel;
 mod veins;
 mod village;
@@ -143,6 +145,7 @@ use raids::RaidHours;
 use sites::Sites;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+pub use traces::TeamTraces;
 pub use village::{VillageGood, VillageView, Villages};
 pub use wharf::Book;
 pub use wounds::{Gait, Wounds, BLEEDS, BLEEDS_HEAVILY, BROKEN, SPLINTED};
@@ -244,6 +247,7 @@ pub struct World {
     looks: BTreeMap<PlayerId, Look>,
     travel: Option<travel::Travel>,
     marks: marks::Marks,
+    traces: traces::Traces,
     /// What each team knows of the ground.
     grounds: ground::Grounds,
     balance: BTreeMap<ItemId, Balance>,
@@ -334,6 +338,7 @@ impl World {
             looks: BTreeMap::new(),
             travel: None,
             marks: BTreeMap::new(),
+            traces: BTreeMap::new(),
             grounds: ground::Grounds::default(),
             emptied: BTreeMap::new(),
             woods: Default::default(),
@@ -371,18 +376,6 @@ impl World {
                 carried.entry(player).or_insert(p.pos);
             }
         }
-        // Trees and rocks belong to the land.
-        let nature = self.woods.cleared(&self.map);
-        let (solids, hard) = ((&nature, &self.building), (&nature, &self.skins));
-        let (above, hard) = (Above { land: &*self.map, skins: &self.skins }, (&hard, &self.building));
-        let walks: BTreeMap<PlayerId, covers::Walks> = match self.skins.is_empty() {
-            true => BTreeMap::new(),
-            false => self.bodies().map(|(id, p)| (id, self.skin_walk(id, p))).collect(),
-        };
-        let around = |id: PlayerId, _: &Player| {
-            let walks = walks.get(&id).copied().unwrap_or(covers::Walks::Under);
-            Self::ground_of(walks, (&*self.map, &above), (&solids, &hard))
-        };
         // Work that belongs to a bench waits while its maker is away from it.
         // What a guild member makes faster by hand: in percent of the usual speed. 0: it waits.
         let mut paces = BTreeMap::new();
@@ -395,6 +388,19 @@ impl World {
                 paces.insert((id, recipe), speed);
             }
         }
+        self.work_from_chests(&paces, &carried);
+        // Trees and rocks belong to the land.
+        let nature = self.woods.cleared(&self.map);
+        let (solids, hard) = ((&nature, &self.building), (&nature, &self.skins));
+        let (above, hard) = (Above { land: &*self.map, skins: &self.skins }, (&hard, &self.building));
+        let walks: BTreeMap<PlayerId, covers::Walks> = match self.skins.is_empty() {
+            true => BTreeMap::new(),
+            false => self.bodies().map(|(id, p)| (id, self.skin_walk(id, p))).collect(),
+        };
+        let around = |id: PlayerId, _: &Player| {
+            let walks = walks.get(&id).copied().unwrap_or(covers::Walks::Under);
+            Self::ground_of(walks, (&*self.map, &above), (&solids, &hard))
+        };
         let pace = |player, id: RecipeId, _: &ff_content::Recipe| paces.get(&(player, id)).copied().unwrap_or(100);
         for done in self.players.step_where(&self.content, &carried, &around, &pace) {
             match done {
