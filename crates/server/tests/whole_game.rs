@@ -141,7 +141,7 @@ impl Two {
                 let (mut p, mut m) = (at, motion);
                 for _ in 0..30 {
                     let solid = (&*self.s.map, world.building());
-                    ff_players::walk(&mut p, &mut m, &input, 100, &*self.s.map, &solid);
+                    ff_players::walk(1, &mut p, &mut m, &input, 100, &*self.s.map, &solid);
                 }
                 if seen.insert((p.x / 2000, p.z / 2000)) {
                     let mut next = path.clone();

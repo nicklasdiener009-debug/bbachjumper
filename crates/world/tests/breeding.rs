@@ -163,7 +163,7 @@ fn a_horse_that_is_ridden_or_far_off_breeds_nothing() {
 fn a_faster_horse_covers_more_ground() {
     let s = stud();
     let c = s.g.w.content().clone();
-    let rules = ff_animals::Rules::new(&c).unwrap();
+    let rules = ff_animals::Rules::new(&c, 1).unwrap();
     let kind = s.g.w.animals().get(s.parents[0]).unwrap().kind;
     let plain = rules.limits(&c, kind);
     assert_eq!(plain.paced(100), plain);

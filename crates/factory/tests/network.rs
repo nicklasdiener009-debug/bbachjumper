@@ -115,3 +115,17 @@ fn a_shaft_that_carries_too_much_slows_all_and_breaks_nothing() {
     l.run(41);
     assert_eq!((net(&l, 1).slip, l.pct(3)), (None, 100));
 }
+
+/// A pump has no rating of its own: the shaft to it carries what the shaft can.
+#[test]
+fn a_shaft_to_a_pump_doesnt_slip() {
+    let mut l = row(0);
+    l.junction(2, "pump_1").unwrap();
+    let ports = &l.c.transport(l.c.find_transport("pump_1").unwrap()).unwrap().ports;
+    let port = ports.iter().position(|p| p.kind == PortKind::Shaft).unwrap() as u8;
+    let from = shaft_at(&l, 1, "wood_engine", 0);
+    l.shaft(102, from, (2, port)).unwrap();
+    l.run(41);
+    let n = net(&l, 1);
+    assert_eq!((n.slip, l.f.network(&l.c, EntityId(2)).unwrap().strength), (None, Strength::Enough), "{n:?}");
+}

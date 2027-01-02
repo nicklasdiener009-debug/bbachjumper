@@ -456,11 +456,11 @@ impl World {
         let most = from.y.saturating_add(self.number("raid_hook_reach_mm", 9000) as i32);
         let heights = (space.high.y.max(from.y)..=most).step_by(100);
         let up = heights.into_iter().map(|y| Pos::new(x, y, z)).find(|to| self.is_free(*to))?;
-        let top = Pos::new(from.x, up.y, from.z);
-        let rope = Box3 { high: body(top).high, ..body(from) };
+        let (top, scale) = (Pos::new(from.x, up.y, from.z), self.scale());
+        let rope = Box3 { high: body(top, scale).high, ..body(from, scale) };
         let across = (0..=ACROSS_STEPS).map(|n| {
             let part = |a: i32, b: i32| a + (b - a) * n / ACROSS_STEPS;
-            body(Pos::new(part(top.x, up.x), up.y, part(top.z, up.z)))
+            body(Pos::new(part(top.x, up.x), up.y, part(top.z, up.z)), scale)
         });
         let mut free = true;
         for space in across.chain([rope]) {
@@ -521,7 +521,7 @@ impl World {
 
     pub(crate) fn is_free(&self, pos: Pos) -> bool {
         let mut free = true;
-        (&self.woods.cleared(&self.map), &self.building).solids(&body(pos), &mut |_| free = false);
+        (&self.woods.cleared(&self.map), &self.building).solids(&body(pos, self.scale()), &mut |_| free = false);
         free
     }
 
