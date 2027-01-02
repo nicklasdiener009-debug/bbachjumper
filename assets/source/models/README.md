@@ -77,6 +77,8 @@ What several of your machines share goes into one file of `parts/` or one folder
     def split(thing, film=True):
         return None
 
+`parts/works.py` has the lever that shows a machine's state (`lever`, once on every machine, where people come by), parts that are only there while it runs (`while_runs`, a signal without an axis), falling water, troughs, streams of lumps and the dial that tells how full a store is (`fill_dial`).
+
 `parts/machine.py` lists what else is there. Look at `pump/` for a small machine that is complete, at `hearth/` for a large one.
 
 **4. The openings.** All of them end exactly at the edge that the data gives.

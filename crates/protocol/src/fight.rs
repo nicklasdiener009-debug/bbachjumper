@@ -4,7 +4,10 @@ use crate::packed::{self, Packed};
 use crate::{ServerMessage, LARGEST_LOSSY};
 use ff_api::{Axis, GearCode, PlayerCommand, PlayerId, TeamId};
 use ff_base::{wire_struct, Bad, Pos, Reader, Wire};
-use ff_combat::{Field, Fighter, FREE, OPEN, RECOVER, SWING, WIND};
+use ff_combat::{
+    Field, Fighter, DOWN, FREE, FRONT, HOLD, HOLDS, KICK_PHASE, LIES, OPEN, PINNED, RECOVER, RISES, SHOVE, SWING,
+    TURNS, WAITS, WIND,
+};
 
 /// The parts of a body that can be hurt.
 pub const PARTS: usize = ff_combat::PARTS_OF_BODY.len();
@@ -49,7 +52,7 @@ impl Swing {
         angle(self.yaw)
             && angle(self.pitch)
             && (-1..=1).contains(&self.reach)
-            && self.buttons < 8
+            && self.buttons < 32
             && self.right > i8::MIN
             && self.forward > i8::MIN
     }
@@ -134,8 +137,17 @@ ff_base::wire_enum! {
         4 Reels {},
         5 Guards {},
         6 StepsAside {},
-        /// Lies on the ground.
+        /// Lies on the ground and is out of the fight.
         7 Lies {},
+        /// Was knocked down and is still in it: lies there, covers up, rolls away or gets up, as `ff_combat` counts `spent`.
+        8 Down { how: u8 },
+        /// Joined to the nearest other one in a hold: what they are in it, and what they are about to do, as in
+        /// `ff_combat::hold`.
+        9 Holds { role: u8, act: u8 },
+        /// Ducked, head and chest so far to the left of the fighter, in cm.
+        10 Ducks { lean: i8, guards: bool },
+        /// Kicks or shoves: which, as in `ff_combat::kick`.
+        11 Kicks { which: u8 },
     }
 }
 
@@ -160,11 +172,18 @@ impl Blade {
             SWING => SwordDoing::Strikes { stab: f.stab, spent: f.spent != 0 },
             RECOVER => SwordDoing::Recovers {},
             OPEN => SwordDoing::Reels {},
+            KICK_PHASE => SwordDoing::Kicks { which: f.spent.clamp(FRONT, SHOVE) as u8 },
+            HOLD => {
+                SwordDoing::Holds { role: f.spent.clamp(HOLDS, PINNED) as u8, act: f.act.clamp(WAITS, TURNS) as u8 }
+            }
+            DOWN => SwordDoing::Down { how: f.spent.clamp(LIES, RISES) as u8 },
             _ if f.dodge > 0 => SwordDoing::StepsAside {},
+            // a guard held from a duck is told as both: the body there is what can be hit
+            _ if f.low > 0 => SwordDoing::Ducks { lean: (f.lean / 10).clamp(-127, 127) as i8, guards: f.braced },
             _ if f.braced => SwordDoing::Guards {},
             _ => SwordDoing::Nothing {},
         };
-        let guards = doing == SwordDoing::Guards {};
+        let guards = matches!(doing, SwordDoing::Guards {} | SwordDoing::Ducks { guards: true, .. });
         Self {
             gear: f.gear.code(),
             player,
@@ -213,8 +232,30 @@ impl Blade {
             }
             SwordDoing::Recovers {} => RECOVER,
             SwordDoing::Reels {} => OPEN,
+            SwordDoing::Down { how } => {
+                // only what they do now is told: whoever rolls or gets up has lain there
+                let how = i64::from(how).min(RISES);
+                (f.spent, f.down) = (how, if how == LIES { f.t } else { 1000 });
+                DOWN
+            }
+            SwordDoing::Holds { role, act } => {
+                (f.spent, f.act, f.down) = (i64::from(role).min(PINNED), i64::from(act).min(TURNS), 1000);
+                HOLD
+            }
             SwordDoing::Guards {} => {
                 (f.braced, f.guard, f.guard_side) = (true, f.t, f.side);
+                FREE
+            }
+            SwordDoing::Kicks { which } => {
+                f.spent = i64::from(which).min(SHOVE);
+                KICK_PHASE
+            }
+            SwordDoing::Ducks { lean, guards } => {
+                // as low as the rules let anybody be
+                (f.low, f.lean) = (1000, i64::from(lean) * 10);
+                if guards {
+                    (f.braced, f.guard, f.guard_side) = (true, f.t, f.side);
+                }
                 FREE
             }
             SwordDoing::StepsAside {} => {

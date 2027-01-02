@@ -179,7 +179,7 @@ impl Index {
     }
 
     /// Everything that reaches into a ball, sorted by site and entity.
-    fn within(&self, middle: [f64; 3], radius: f64) -> Vec<Entry> {
+    fn within(&self, middle: [f64; 3], radius: f64, lines: bool) -> Vec<Entry> {
         let gap = |v: f64, low: i32, high: i32| (f64::from(low) - v).max(v - f64::from(high)).max(0.0);
         let near = |b: &Box3| {
             let [x, y, z] = middle;
@@ -198,7 +198,8 @@ impl Index {
             } else if z > north {
                 at = (x + 1, south);
             } else {
-                found.extend(there.iter().filter(|e| near(&e.bounds)));
+                // A belt or pipe is an entry with a length.
+                found.extend(there.iter().filter(|e| (lines || e.length == 0.0) && near(&e.bounds)));
                 at = (x, z + 1);
             }
         }
@@ -220,7 +221,7 @@ pub fn ropes<'a>(
     if !(radius >= 0.0 && middle.iter().all(|v| v.is_finite())) {
         return out;
     }
-    for list in view.index.within(middle, radius).chunk_by(|a, b| a.site == b.site) {
+    for list in view.index.within(middle, radius, true).chunk_by(|a, b| a.site == b.site) {
         let Some((factory, _)) = factory(list[0].site) else { continue };
         for to in list.iter().map(|e| e.entity) {
             if view.building.get(to).is_none_or(|b| b.team != view.team) {
@@ -236,17 +237,39 @@ pub fn ropes<'a>(
 /// `factory` gives the copy of a site and its tick.
 pub fn near<'a>(
     view: &View,
+    moment: (u64, f32),
+    factory: impl Fn(SiteId) -> Option<(&'a Factory, u64)>,
+    middle: [f64; 3],
+    radius: f64,
+) -> Near {
+    gather(view, moment, factory, middle, radius, true)
+}
+
+/// Only the machines, however far away: what a sign on a machine needs. Belts and pipes, which
+/// are most of a large factory, are left out, and so is their cost.
+pub fn machines<'a>(
+    view: &View,
+    moment: (u64, f32),
+    factory: impl Fn(SiteId) -> Option<(&'a Factory, u64)>,
+    middle: [f64; 3],
+) -> Near {
+    gather(view, moment, factory, middle, 1e12, false)
+}
+
+fn gather<'a>(
+    view: &View,
     (tick, part): (u64, f32),
     factory: impl Fn(SiteId) -> Option<(&'a Factory, u64)>,
     middle: [f64; 3],
     radius: f64,
+    lines: bool,
 ) -> Near {
     let mut out = Near { tick, part, ..Near::default() };
     // Also refuses what is no number.
     if !(radius >= 0.0 && middle.iter().all(|v| v.is_finite())) {
         return out;
     }
-    let found = view.index.within(middle, radius);
+    let found = view.index.within(middle, radius, lines);
     for list in found.chunk_by(|a, b| a.site == b.site) {
         let site = list[0].site;
         let Some((factory, at)) = factory(site) else { continue };

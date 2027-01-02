@@ -289,7 +289,7 @@ FIELDS = {
                         "power_storage", "special"),
          "size_cm": vector(1, 10000), "ports": ports, "build_cost": stacks},
         {**COMMON_OPT, "description": text, "power_w": integer(0),
-         "speed_curve": curve,
+         "speed_curve": curve, "walk_cm": list_of(solid_box, 1),
          "extracts": list_of(identifier, 1, unique=str),
          "extract_per_min": integer(1, TICKS_PER_MIN),
          "floods": record({"item": identifier, "litres_per_item": integer(1, 1000),
@@ -298,7 +298,7 @@ FIELDS = {
          "neighbours": record({"kinds": list_of(identifier, 1, unique=str), "speed_pct": integer(1, 90),
                                "most": integer(1, 4), "reach_cm": integer(0, 2000)}),
          "high": record({"from_m": integer(1, 2000), "speed_pct": integer(1, 50)}),
-         "generates_w": integer(1), "source": one_of("fuel", "water", "wind", "animal"),
+         "generates_w": integer(1), "source": one_of("fuel", "water", "wind", "animal", "hand"),
          "fuels": list_of(record({"item": identifier, "duration_ms": duration},
                                  {"leaves": leftovers}), 1, unique=lambda f: f["item"]),
          "needs": list_of(record({"item": identifier, "per_min": integer(1)}), 1,
@@ -763,13 +763,15 @@ def check_links(data, problems):
         if all(s.get("by_product") for s in r["outputs"]):
             problems.append(f"{where}: at least one output must be the main product")
 
-    for s in data["structures"].values():
-        (w, h, d), where = s["size_cm"], f"structures/{s['id']}"
+    shaped = [("structures", "boxes_cm", s) for s in data["structures"].values()]
+    shaped += [("machines", "walk_cm", m) for m in data["machines"].values()]
+    for kind, key, s in shaped:
+        (w, h, d), where = s["size_cm"], f"{kind}/{s['id']}"
         # Doubled, so that an odd size has its middle at a whole number too.
         low, high = (-w, 0, -d), (w, 2 * h, d)
-        if len(s.get("boxes_cm", ())) > MOST_BOXES:
+        if len(s.get(key, ())) > MOST_BOXES:
             problems.append(f"{where}: more than {MOST_BOXES} boxes")
-        solids = {f"box {i}": b for i, b in enumerate(s.get("boxes_cm", ()))}
+        solids = {f"box {i}": b for i, b in enumerate(s.get(key, ()))}
         if "leaf_cm" in s:
             solids["leaf"] = s["leaf_cm"]
             if "boxes_cm" not in s:

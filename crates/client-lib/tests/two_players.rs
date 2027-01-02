@@ -1651,6 +1651,70 @@ fn a_blueprint_goes_from_one_player_to_the_other() {
     assert!(held.contains("splitter") && held.contains("merger"), "{held}");
 }
 
+/// One builds an engine and a hearth, and both read what a shaft between them would do, and then how they stand.
+#[test]
+fn both_read_how_the_shafts_stand() {
+    let mut content = easy_content();
+    content.machines.iter_mut().filter(|m| m.id == "hearth").for_each(|m| m.power_w = 5000);
+    let mut g = Game::on(Stage::with("menus-force", FAST, content));
+    (0..3).for_each(|_| g.stage.conjure(0, &[&GOODS[..], &["limestone"]].concat()));
+    // Side by side from west to east, for their openings look that way.
+    let start = g.stage.players[0].client.me().pos;
+    let mut put = |id, east| {
+        let command = g.stage.players[0].placing(id, start.x + east, start.z + 6000);
+        g.stage.build(0, command)
+    };
+    let (engine, hearth) = (put("wood_engine", 3000), put("hearth", -4000));
+    let content = g.stage.players[0].client.content().clone();
+    let recipe = content.find_recipe("iron_bar");
+    g.stage.act(0, PlayerCommand::SetRecipe { entity: hearth, recipe });
+    let of = |g: &mut Game, who| g.ask(who, json!({"ask": "network", "entity": engine.0, "with": hearth.0}));
+    g.until("word of a shaft that isn't there", |g| (0..2).all(|who| of(g, who)["joined"]["state"] == "still"));
+    for who in 0..2 {
+        let n = of(&mut g, who);
+        assert_eq!(
+            (&n["all_drives"], &n["all_loads"], &n["drives"][0]["could_kw"]),
+            (&json!(1), &json!(0), &json!(15.0))
+        );
+        assert_eq!(n["joined"]["most_kw"], json!(5.0), "{n}");
+    }
+    let port = |machine: &str, entity, east: bool| {
+        let ports = &content.machine(content.find_machine(machine).unwrap()).unwrap().ports;
+        let side = |p: &ff_content::Port| {
+            p.kind == ff_content::PortKind::Shaft && if east { p.out.x > 0 } else { p.out.x < 0 }
+        };
+        ff_api::PortRef { entity, port: ports.iter().position(side).unwrap() as u8 }
+    };
+    let (from, to) = (port("wood_engine", engine, false), port("hearth", hearth, true));
+    let kind = content.find_transport("shaft_1").unwrap();
+    g.stage.build(0, PlayerCommand::PlaceLine { kind, from, to, via: vec![] });
+    g.stage.conjure(1, &["charcoal"]);
+    let put = g.stage.players[1].put(engine, "charcoal", 10);
+    g.stage.act(1, put);
+    // An engine with nothing to do burns nothing: the hearth has to work.
+    g.stage.conjure(1, &["iron_ore"]);
+    let put = g.stage.players[1].put(hearth, "iron_ore", 20);
+    g.stage.act(1, put);
+    g.until("the fire", |g| (0..2).all(|who| of(g, who)["state"] == "enough" && !of(g, who)["fuel_s"].is_null()));
+    for who in 0..2 {
+        let n = of(&mut g, who);
+        assert_eq!((&n["made_kw"], &n["most_kw"], &n["asked_kw"]), (&json!(15.0), &json!(5.0), &json!(5.0)), "{n}");
+        assert_eq!((&n["joined"], &n["working"]), (&Value::Null, &json!(1)), "{n}");
+        assert_eq!((&n["newest"]["entity"], &n["drives"][0]["id"]), (&json!(hearth.0), &json!("wood_engine")), "{n}");
+    }
+    // The page of the shafts stands at the engine and at what it turns.
+    for (who, machine) in [(0, engine), (1, hearth)] {
+        g.open(who, Screen::Machine(u64::from(machine.0)));
+        g.run(6);
+        if g.desks[who].menus.place_of("By itself").is_some() {
+            g.click(who, "By itself");
+        }
+        g.click(who, "Power");
+        g.run(6);
+        assert!(g.desks[who].menus.place_of("Made now: 15 kW").is_some(), "what the engine gives");
+    }
+}
+
 /// One builds and the other breaks the chain: both read where the trouble begins.
 #[test]
 fn both_read_where_the_trouble_begins() {

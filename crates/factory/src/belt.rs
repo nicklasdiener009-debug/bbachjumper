@@ -1,4 +1,5 @@
 use crate::clock::NEVER;
+use crate::tally::Tally;
 use ff_content::ItemId;
 use std::collections::VecDeque;
 
@@ -35,6 +36,9 @@ pub struct Belt {
     pub to: u32,
     /// The start is blocked for good until an item leaves; then wake `from`.
     pub waiting: bool,
+    /// Items put on it by its start, and taken off by its end. For showing.
+    pub sent: Tally,
+    pub got: Tally,
     /// Tick at which the last item left; 0 if none has.
     left: u64,
     riders: VecDeque<Rider>,

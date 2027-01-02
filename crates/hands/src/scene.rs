@@ -214,7 +214,7 @@ fn land(ground: &dyn Ground, eye: [f64; 3], way: [f64; 3], reach: f64) -> Option
     let at = |d: f64| mm(std::array::from_fn(|i| eye[i] + way[i] * d));
     let below = |d: f64| {
         let p = at(d);
-        ground.inside(p.x, p.z) && p.y <= ground.floor(p)
+        ground.inside(p.x, p.z) && p.y <= ground.bearing(p)
     };
     let mut far = 0.0;
     while far < reach {

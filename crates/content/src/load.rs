@@ -879,7 +879,9 @@ impl Content {
                     Some(Flood { item, litres_per_item: f.litres_per_item, deep_mm: f.deep_cm * 10 })
                 }
             };
+            let size_mm = size(e.need("size_cm")?, &e.at)?;
             let machine = Machine {
+                walk: boxes(e.or("walk_cm")?, size_mm, &e.at)?,
                 id,
                 kind: match e.need::<String>("kind")?.as_str() {
                     "extractor" => MachineKind::Extractor,
@@ -891,7 +893,7 @@ impl Content {
                     k => return e.wrong(&format!("kind {k}")),
                 },
                 stage: stage(&mut e)?,
-                size: size(e.need("size_cm")?, &e.at)?,
+                size: size_mm,
                 ports: ports(e.need("ports")?, &e.at)?,
                 build_cost: price(&mut e, "build_cost")?,
                 power_w: e.or("power_w")?,
@@ -902,6 +904,7 @@ impl Content {
                     Some("water") => Some(Source::Water),
                     Some("wind") => Some(Source::Wind),
                     Some("animal") => Some(Source::Animal),
+                    Some("hand") => Some(Source::Hand),
                     Some(s) => return e.wrong(&format!("source {s}")),
                 },
                 fuels,

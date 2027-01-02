@@ -26,6 +26,7 @@ mod carts;
 mod cellars;
 mod clockhound;
 mod commands;
+mod crank;
 mod crests;
 mod dams;
 mod danger;
@@ -69,6 +70,7 @@ mod round;
 mod seasons;
 mod signs;
 mod sites;
+mod size;
 mod skills;
 mod sparring;
 mod spells;
@@ -80,6 +82,8 @@ mod strays;
 mod tend;
 mod tools;
 mod traces;
+
+mod tracks;
 mod travel;
 mod veins;
 mod village;
@@ -91,6 +95,7 @@ mod ways;
 mod wharf;
 mod wild;
 mod woods;
+mod works;
 mod wounds;
 
 pub use arrows::Arrow;
@@ -119,6 +124,7 @@ pub use reports::{RaidReport, Taken, Taker, MOST_LINES as MOST_REPORT_LINES, MOS
 pub use signs::{Keeper, SignSeen, Signs, Sold, MOST_SIGNS, MOST_SOLD};
 pub use spiders::Spider;
 pub use state::{Balance, SITE};
+pub use tracks::Track;
 pub use walls::StoreLook;
 
 pub use apprentice::ApprenticeView;
@@ -146,6 +152,7 @@ use std::sync::Arc;
 pub use traces::TeamTraces;
 pub use village::{VillageGood, VillageView, Villages};
 pub use wharf::Book;
+pub use works::WorkView;
 pub use wounds::{Gait, Wounds, BLEEDS, BLEEDS_HEAVILY, BROKEN, SPLINTED};
 
 /// What a loaded world can't be: damaged, or made with something that no longer exists.
@@ -198,13 +205,21 @@ pub struct World {
     noises: noise::Noises,
     apprentices: apprentice::Apprentices,
     fires: fires::Fires,
+    tracks: tracks::Tracks,
     flocks: flocks::Flocks,
     hour: hour::Hour,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
+    /// What villages want built, from `ff-economy`; and how far each is.
+    works: ff_economy::works::Works,
+    built: works::State,
+    /// Coins that the market's shop has taken out of the world.
+    retired: u64,
     crests: BTreeMap<TeamId, u8>,
     /// What each team works towards, see `team_aim`.
     aims: BTreeMap<TeamId, Aim>,
+    /// Who holds which hand crank.
+    cranks: BTreeMap<ff_api::EntityId, ff_api::PlayerId>,
     finds: Finds,
     hunts: blueprints::Hunts,
     guilds: guilds::Guilds,
@@ -270,6 +285,7 @@ impl World {
         let sites = Sites::new(&map);
         let hours = RaidHours::new(&content)?;
         let wild = wild::wild(&content, &map, seed);
+        let works = works::new(&content);
         let market = market::new(&content, &map);
         let sparring = sparring::sparring(&map);
         Ok(Self {
@@ -298,8 +314,12 @@ impl World {
             outlines: BTreeMap::new(),
             deals: Default::default(),
             market,
+            works,
+            built: Default::default(),
+            retired: 0,
             crests: BTreeMap::new(),
             aims: BTreeMap::new(),
+            cranks: BTreeMap::new(),
             finds: Finds::default(),
             hunts: BTreeMap::new(),
             guilds: guilds::Guilds::default(),
@@ -342,6 +362,7 @@ impl World {
             noises: Default::default(),
             apprentices: Default::default(),
             fires: Default::default(),
+            tracks: Default::default(),
             flocks: Default::default(),
             hour: Default::default(),
             balance: BTreeMap::new(),
@@ -402,6 +423,7 @@ impl World {
             }
         }
         self.tick_woods();
+        self.tick_cranks();
         self.things_fall();
         self.grass_burns();
         self.fight();
@@ -430,6 +452,7 @@ impl World {
         self.tick_ground();
         self.work_veins();
         self.drift();
+        self.wear_tracks();
         let stays = self.number("away_body_seconds", 300) * STEPS_PER_SECOND;
         let long_gone = self.left.iter().filter(|(_, left)| self.step >= **left + stays).map(|(player, _)| *player);
         let going: Vec<PlayerId> = long_gone.filter(|player| !self.body_has_to_stay(*player)).collect();
@@ -536,7 +559,27 @@ impl World {
     }
     /// Steps of a place in one millimetre of this player. Everybody else who walks the world is tall.
     pub(crate) fn factor(&self, player: PlayerId) -> i32 {
+        // The clockwork apprentice, which acts as nobody, is a thing of the small ones.
+        if player == PlayerId(0) {
+            return 1;
+        }
         self.players.get(player).map_or(self.scale(), |p| p.size.factor(self.scale()))
+    }
+    /// A length as the player's own body measures it, in steps of a place.
+    pub(crate) fn arm<T: std::ops::Mul<Output = T> + From<u8>>(&self, player: PlayerId, mm: T) -> T {
+        mm * T::from(self.factor(player) as u8)
+    }
+    /// The same for a number of the content, with what the skills of the player add.
+    pub(crate) fn own_length(&self, player: PlayerId, name: &str, else_: u64) -> u64 {
+        self.arm(player, self.number_of(player, name, else_))
+    }
+    /// A length of the landscape, and of everybody tall, in steps of a place.
+    pub(crate) fn far<T: std::ops::Mul<Output = T> + From<u8>>(&self, mm: T) -> T {
+        mm * T::from(self.scale() as u8)
+    }
+    /// The same for a number of the content.
+    pub(crate) fn length(&self, id: &str, else_: u64) -> u64 {
+        self.far(self.number(id, else_))
     }
     /// From the balance files. The other number is for a content that lacks it.
     pub(crate) fn number(&self, id: &str, else_: u64) -> u64 {

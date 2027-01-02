@@ -169,7 +169,7 @@ impl World {
                 });
                 let Some((resource, _)) = ore else { continue };
                 let purity_pct = 300 + 50 * rng.below(3) as u16;
-                let far = LODE_MM[1];
+                let far = self.far(LODE_MM[1]);
                 let spots = (0..60).map(|_| [0; 2].map(|_| rng.below(2 * far as u64 + 1) as i32 - far));
                 let spot =
                     spots.map(|[x, z]| (place.x + x, place.z + z)).find(|at| self.holds_a_lode(site, *at, &lodes));
@@ -190,22 +190,22 @@ impl World {
         let Some(place) = self.map.site(site) else { return false };
         let pos = Pos::new(x, self.map.height(x, z), z);
         let off = apart(Pos::new(place.x, pos.y, place.z), pos);
-        let edge = self.map.land().corner_mm().saturating_neg() - LODE_EDGE_MM;
+        let edge = self.map.land().edge() - self.far(LODE_EDGE_MM);
         if x.abs().max(z.abs()) > edge {
             return false;
         }
-        if off < LODE_MM[0] as u64 || off > LODE_MM[1] as u64 || self.map.site_at(x, z) != site {
+        if off < self.far(LODE_MM[0]) as u64 || off > self.far(LODE_MM[1]) as u64 || self.map.site_at(x, z) != site {
             return false;
         }
         let corners = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)];
         let even = corners.iter().all(|(a, b)| {
-            let (x, z) = (x + a * LODE_HALF_MM, z + b * LODE_HALF_MM);
+            let (x, z) = (x + a * self.far(LODE_HALF_MM), z + b * self.far(LODE_HALF_MM));
             let y = self.map.height(x, z);
-            y.abs_diff(pos.y) <= LODE_EVEN_MM && self.map.land().water(x, z).is_none_or(|w| w < y)
+            y.abs_diff(pos.y) <= self.far(LODE_EVEN_MM) && self.map.land().water(x, z).is_none_or(|w| w < y)
         });
-        even && self.map.deposits().all(|(_, d)| apart(d.pos, pos) >= LODE_APART_MM)
-            && others.iter().all(|d| apart(d.pos, pos) >= LODE_APART_MM)
-            && self.map.places().iter().all(|p| apart(Pos::new(p.x, pos.y, p.z), pos) >= LODE_APART_MM)
+        even && self.map.deposits().all(|(_, d)| apart(d.pos, pos) >= self.far(LODE_APART_MM))
+            && others.iter().all(|d| apart(d.pos, pos) >= self.far(LODE_APART_MM))
+            && self.map.places().iter().all(|p| apart(Pos::new(p.x, pos.y, p.z), pos) >= self.far(LODE_APART_MM))
     }
 
     pub(crate) fn ground_act(&mut self, who: Who, act: &GroundAct) -> Result<(), Refusal> {
@@ -253,7 +253,8 @@ impl World {
         if !self.grounds.listens.is_empty() {
             let due: Vec<_> = self.grounds.listens.iter().map(|(id, (until, pos))| (*id, *until, *pos)).collect();
             for (id, until, from) in due {
-                let stands = self.players.get(id).filter(|p| p.here && !p.put_away && p.pos.within(from, STILL_MM));
+                let stands =
+                    self.players.get(id).filter(|p| p.here && !p.put_away && p.pos.within(from, self.far(STILL_MM)));
                 let Some((team, pos)) = stands.map(|p| (p.team, p.pos)) else {
                     self.grounds.listens.remove(&id);
                     continue;
@@ -281,8 +282,8 @@ impl World {
             let close: Vec<_> = (self.map.deposits())
                 .filter_map(|(id, d)| {
                     let (far, seen) = (apart(who.pos, d.pos), self.content.resource(d.resource)?.seen_m);
-                    let near = far <= u64::from(seen) * 10 * pct && self.on_the_land(d);
-                    near.then_some((id, assays || far <= STANDS_MM))
+                    let near = far <= self.far(u64::from(seen)) * 10 * pct && self.on_the_land(d);
+                    near.then_some((id, assays || far <= self.far(STANDS_MM)))
                 })
                 .collect();
             for (vein, rich) in close {
@@ -341,9 +342,10 @@ impl World {
         // An own rod in the hand has what is fitted to it and what it got used to.
         let gear = self.fights.sum(who.id).filter(|_| rod.own.is_some());
         let gear = (100 + gear.map_or(0, |s| i64::from(s.stats[Stat::Gather as usize]))).max(10) as u64;
-        let reach = self.number("dowse_reach_mm", 250_000).min(FARTHEST_MM) * gear / 100;
+        let reach = self.length("dowse_reach_mm", 250_000).min(self.far(FARTHEST_MM)) * gear / 100;
         let reach_of = |rod_pct: u32| {
-            (reach * u64::from(rod_pct) / 100 * u64::from(knack.reach_pct) / 100).clamp(1000, FARTHEST_MM)
+            (reach * u64::from(rod_pct) / 100 * u64::from(knack.reach_pct) / 100)
+                .clamp(self.far(1000), self.far(FARTHEST_MM))
         };
         let Some(ground) = self.grounds.teams.get(&who.team) else { return };
         // What lies deep wants a rod one level better.
@@ -380,13 +382,13 @@ impl World {
             return self.rod_did(who.id, rod.own);
         };
         // About the same place always gives the same answer, so nobody gets a finer one by asking again.
-        let [across, along] = [x, z].map(|at| at.div_euclid(SAME_PLACE_MM as i32));
+        let [across, along] = [x, z].map(|at| at.div_euclid(self.far(SAME_PLACE_MM) as i32));
         let mut rng = Rng::new(self.seed, &format!("rod {of:?} {across} {along}"));
         let blur = self.number("dowse_blur_pct", 22).min(100) * u64::from(rod.ring_pct) / 100;
         let blurred = |far: u64| far * blur / u64::from(knack.sharp_pct).max(1);
         // The ring is as wide as its own middle says and not as the true distance, which nobody can work out from it.
         let middle = far - blurred(far) / 2 + rng.below(blurred(far) + 1);
-        let half = blurred(middle).max(FINEST_MM);
+        let half = blurred(middle).max(self.far(FINEST_MM));
         let low = middle.saturating_sub(half).max(1);
         let quarter =
             if self.able(who.id, Ability::Bearing) { 1 + u8::from(at.x < x) + 2 * u8::from(at.z < z) } else { 0 };
@@ -394,7 +396,7 @@ impl World {
         let reading = Reading { near_mm, far_mm, quarter, deep: kind == 1, ..quiet(ore) };
         self.note(who, Heard { reading, of: Some(of.clone()) });
         self.rod_did(who.id, rod.own);
-        if far > STANDS_MM * 2 && !self.is_pinned(who.team, &of) {
+        if far > self.far(STANDS_MM) * 2 && !self.is_pinned(who.team, &of) {
             return;
         }
         match of {
@@ -411,6 +413,7 @@ impl World {
     }
 
     fn note(&mut self, who: Who, new: Heard) {
+        let same_place = self.far(SAME_PLACE_MM);
         let Some(ground) = self.grounds.teams.get_mut(&who.team) else { return };
         let r = new.reading;
         let at = Pos::new(r.x, 0, r.z);
@@ -418,7 +421,7 @@ impl World {
         ground.heard.retain(|h| {
             let old = h.reading;
             let same = h.of == new.of && (old.ore == r.ore || h.of.is_some());
-            !same || apart(Pos::new(old.x, 0, old.z), at) > SAME_PLACE_MM
+            !same || apart(Pos::new(old.x, 0, old.z), at) > same_place
         });
         if ground.heard.len() >= MOST_READINGS {
             ground.heard.remove(0);
@@ -431,10 +434,10 @@ impl World {
     /// whose quarter of the sky is known too.
     fn is_pinned(&self, team: TeamId, of: &Under) -> bool {
         let Some(ground) = self.grounds.teams.get(&team) else { return false };
-        let fine = 2 * self.number("dowse_pin_mm", 45_000) as u32;
+        let fine = 2 * self.length("dowse_pin_mm", 45_000) as u32;
         let about = ground.heard.iter().filter(|h| h.of.as_ref() == Some(of)).map(|h| h.reading);
         let good: Vec<Reading> = about.filter(|r| r.far_mm - r.near_mm <= fine).collect();
-        let least = self.number("dowse_apart_mm", 80_000);
+        let least = self.length("dowse_apart_mm", 80_000);
         let off = |a: &Reading, b: &Reading| Pos::new(a.x, 0, a.z).distance(Pos::new(b.x, 0, b.z));
         let pairs = |a: usize, b: usize| off(&good[a], &good[b]) >= least;
         for a in 0..good.len() {
@@ -456,7 +459,7 @@ impl World {
     /// For a save: everything it names exists.
     pub(crate) fn ground_fits(&mut self) -> bool {
         let (map, content) = (&self.map, &self.content);
-        let edge = map.land().corner_mm().saturating_neg();
+        let edge = map.land().edge();
         let on = |x: i32, z: i32| (-edge..=edge).contains(&x) && (-edge..=edge).contains(&z);
         let grounds = &mut self.grounds;
         // Another map may have fewer veins.

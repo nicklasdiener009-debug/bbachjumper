@@ -1154,6 +1154,32 @@
   ]
  },
  {
+  "id": "hand_crank",
+  "name": "Hand Crank",
+  "kind": "generator",
+  "stage": "settlement",
+  "size_cm": [
+   200,
+   200,
+   200
+  ],
+  "ports": [
+   {
+    "id": "drive",
+    "kind": "shaft",
+    "flow": "out",
+    "pos_cm": [
+     -100,
+     100,
+     0
+    ],
+    "facing": "west"
+   }
+  ],
+  "tiers": [],
+  "slots": []
+ },
+ {
   "id": "wood_engine",
   "name": "Wood Fire Engine",
   "kind": "generator",
@@ -3376,6 +3402,43 @@
      300
     ],
     "facing": "north"
+   }
+  ],
+  "tiers": [],
+  "slots": []
+ },
+ {
+  "id": "flywheel",
+  "name": "Flywheel",
+  "kind": "power_storage",
+  "stage": "walls",
+  "size_cm": [
+   300,
+   300,
+   200
+  ],
+  "ports": [
+   {
+    "id": "feed",
+    "kind": "shaft",
+    "flow": "in",
+    "pos_cm": [
+     150,
+     150,
+     0
+    ],
+    "facing": "east"
+   },
+   {
+    "id": "drive",
+    "kind": "shaft",
+    "flow": "out",
+    "pos_cm": [
+     -150,
+     150,
+     0
+    ],
+    "facing": "west"
    }
   ],
   "tiers": [],

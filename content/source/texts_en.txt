@@ -73,7 +73,7 @@ item.copper_bar.description | Warm in colour and soft in the hand. Good for pots
 item.copper_foil.description | Copper beaten thin. It lines vats and becomes pipe.
 item.braced_frame.description | Wood and iron, finally on the same side. Needed for almost everything bigger than a shed.
 # ---- cloth, rope and leather
-item.flax_fibre.description | Flax with the straw combed out. Soft, pale and ready to spin.
+item.flax_fibre.description | Long fibres, combed clean and ready to spin. Flax gives the most, oak bark will do.
 item.chaff.description | Straw left over from combing. Horses eat it, and it keeps the horse mill turning.
 item.raw_meat.description | Fresh from the pen or the hunt. Smoke it before it turns.
 item.smoked_meat.description | Cured over charcoal. It keeps for weeks and sells well.
@@ -203,8 +203,10 @@ machine.tunnel_oven.description | Goods ride through one long fire. Cold it is s
 machine.waste_heat_forge.description | Lives on the heat of others. Up to three furnaces at work against its walls each make it faster.
 machine.water_intake.description | Draws water from a spring and pushes it into your pipes.
 machine.horse_mill.description | A horse walks in circles and your machines turn. Keep the feed box full.
+machine.hand_crank.description | A handle on a wooden wheel. While somebody holds it, it turns one small machine.
 machine.wood_engine.description | A log fire swells a great leather bellows, and its rod turns the shaft. It runs wherever there are trees.
 machine.water_wheel.description | The river does the work and never asks for food. Build it where the water runs.
+machine.flywheel.description | A heavy wheel on the shaft: it spins up when force is to spare and carries the line through a short gap.
 machine.millpond_wheel.description | Saves the river's water while nobody needs it, and pours it out in a surge when the line runs short.
 machine.windmill.description | Strong in a gale, lazy in a calm. Count on its weakest moment, not its best.
 machine.coal_engine.description | Burns coal and boils water for steady force anywhere. If either runs dry, everything on its shaft stops.
@@ -266,9 +268,8 @@ unlock.the_first_field.task_2 | Build a Goods Chest and store the rest in it.
 unlock.fire_and_iron.lesson | One product feeds the next. Ore becomes bars, and bars become nails and straps. That is a chain, and you will build many.
 unlock.fire_and_iron.task_1 | Build a Smelting Hearth and make iron bars.
 unlock.fire_and_iron.task_2 | Turn the bars into iron straps on a Shaping Bench.
-unlock.first_mine.lesson | A mine head keeps digging while you do something else. Every machine needs force, so watch your shaft: one small engine is no longer enough.
+unlock.first_mine.lesson | A mine head keeps digging while you do something else. It needs force like every machine, so give its shaft enough of it.
 unlock.first_mine.task_1 | Build a Timber Mine Head on an iron vein.
-unlock.first_mine.task_2 | Build a second engine, mill or wheel on the same shaft.
 unlock.moving_goods.lesson | A belt carries goods from one machine to the next, so you don't have to. The slowest part sets the speed of the whole line.
 unlock.moving_goods.task_1 | Lay a Rope Belt from a mine head to a hearth.
 unlock.moving_goods.task_2 | Lay another from the hearth to a Shaping Bench, and watch it run by itself.
