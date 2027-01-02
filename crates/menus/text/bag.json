@@ -89,6 +89,7 @@
 	"rounds.toward.nw": "northwest",
 	"craft.title": "Craft",
 	"craft.all": "All",
+	"bag.none_such": "You carry nothing like that.",
 	"craft.search": "Search",
 	"craft.nothing": "Nothing of that kind.",
 	"craft.queue_full": "The queue is full",
