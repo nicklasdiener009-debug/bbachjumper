@@ -67,10 +67,20 @@ tourniquet | fit | A band is cut to length, looped, and a peg is pushed through 
 arrow | cut | A plank is split into shafts, and each gets a point and its flights.
 padded_cap | weave | Layers of linen are stitched into a round cap.
 padded_jack | weave | Layers of linen are quilted into a thick coat.
-padded_hose | weave | Long strips of linen are quilted for arms and legs.
+padded_hose | weave | Long strips of linen are quilted into hose.
+padded_mantle | weave | Linen is quilted into a short cape for the shoulders.
+padded_sleeves | weave | Long strips of linen are quilted into sleeves.
+padded_gloves | weave | Small pieces of linen are stitched into gloves.
+padded_belt | weave | Layers of linen are stitched into a broad belt.
+padded_shoes | weave | Thick linen soles are stitched to soft uppers.
 riveted_coif | hammer | Small iron pieces are riveted onto a hood.
 riveted_shirt | hammer | Iron pieces are riveted row by row onto a shirt.
 riveted_hose | hammer | Sleeves and leggings are laid out and riveted.
+riveted_mantle | hammer | Small iron pieces are riveted onto a short cape.
+riveted_sleeves | hammer | Small iron pieces are riveted onto sleeves.
+riveted_mitts | hammer | Small iron pieces are riveted onto mitts.
+riveted_skirt | hammer | Small iron pieces are riveted into a short skirt.
+riveted_shoes | hammer | Small iron pieces are riveted onto shoes.
 felling_hatchet | hammer | A head is forged and wedged onto its haft.
 copper_rod | hammer | Copper is drawn out round, bent into a fork and wound with thread.
 miners_pick | hammer | Two points are drawn out and fitted to a haft.
@@ -79,7 +89,12 @@ digging_spade | hammer | A plate is beaten into a blade with a socket, and a haf
 tuned_rod | hammer | A tip is drawn fine and set where a split branch comes together.
 plate_helm | hammer | A plate is beaten into a helm and lined with leather.
 plate_breast | hammer | Two plates are beaten round and strapped together.
-plate_legs | hammer | Narrow plates are bent and hinged for arms and legs.
+plate_legs | hammer | Narrow plates are bent and hinged for the legs.
+plate_pauldrons | hammer | Plates are beaten into domes and strapped together.
+plate_bracers | hammer | Plates are rolled round the forearm and strapped.
+plate_gauntlets | hammer | Narrow plates are hinged finger by finger.
+plate_tassets | hammer | Overlapping plates are hung from a leather belt.
+plate_sabatons | hammer | Plates are bent to the shape of a foot.
 fine_longsword | hammer | A steel bar is drawn out into a blade and gripped in leather.
 fine_axe | hammer | A head is forged and wedged onto its haft.
 fine_mace | hammer | Steel flanges are fitted round the head.

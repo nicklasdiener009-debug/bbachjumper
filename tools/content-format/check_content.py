@@ -408,7 +408,7 @@ FIELDS = {
         {"id": identifier, "name": text, "goods": list_of(identifier, unique=str), "sockets": list_of(record(
             {"id": identifier}, {"takes": identifier, "skill": one_of(*ABILITIES)}), 0, unique=lambda s: s["id"])},
         {**COMMON_OPT, "description": text, "plates": integer(0, 8),
-         "place": one_of("weapon", "head", "body", "limbs", "hands", "feet", "back", "belt", "tool")}),
+         "place": one_of("weapon", "head", "body", "limbs", "hands", "feet", "back", "belt", "tool", "shoulders", "arms", "second")}),
     "components": record(
         {"id": identifier, "number": integer(1, 65535), "name": text, "socket": identifier, "stage": identifier},
         {**COMMON_OPT, "description": text, "fits": list_of(identifier, unique=str), "skill": one_of(*ABILITIES),
