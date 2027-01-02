@@ -799,6 +799,25 @@ fn a_new_player_starts_a_world() {
 }
 
 #[test]
+fn into_a_private_world_one_is_invited_by_name() {
+    let mut p = Player::new();
+    p.door.1.insert(
+        "invite",
+        json!({"mine": true, "private": true, "friends": true, "line": "", "people": [
+            {"name": "Ada", "me": true, "online": true, "team": 0},
+            {"name": "Bo", "online": true, "team": 0, "store": true, "dismantle": false, "trade": false},
+        ], "invited": [{"name": "Cy", "line": "here#1", "hours_left": 3.5}]}),
+    );
+    p.open(Screen::Friends);
+    p.click("Their name");
+    p.frame(vec![Event::Text("Dee".into())]);
+    p.click("May trade");
+    p.click("Make the invitation");
+    assert!(p.menus.place_of("Cy, 4 h left").is_some() || p.menus.place_of("Copy").is_some());
+    p.click("Call off");
+}
+
+#[test]
 fn a_private_world_is_begun_resumed_and_joined() {
     // Somebody new finds no old one there, and begins alone.
     let mut p = at_the_start(false);
