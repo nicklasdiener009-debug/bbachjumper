@@ -142,6 +142,9 @@ fn own_lines(kit: &Kit, a: &Value) -> Vec<(String, Color32)> {
     if !because.is_empty() {
         all.push((because, TEXT));
     }
+    if !a["step"].is_null() {
+        all.push((super::machine::step_words(kit, &a["step"], yes(&a["step"]["here"])), HEAD));
+    }
     all
 }
 

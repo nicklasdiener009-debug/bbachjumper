@@ -1858,6 +1858,7 @@ fn both_read_how_many_are_missing_and_what_is_on_its_way() {
     for who in 0..2 {
         let a = glance(&mut g, who);
         assert_eq!((&a["about"], &a["on_way"]), (&json!("iron_bar"), &Value::Null), "{a}");
+        assert!(a["step"]["do"].is_string(), "one next step stands with it: {a}");
     }
     let put = g.stage.players[0].put(store, "iron_bar", 1);
     g.stage.act(0, put);
