@@ -75,6 +75,8 @@ pub struct Hands {
     from: Use,
     /// What is gathered while a key is held.
     pub(crate) grasp: Option<crate::grasp::Grasp>,
+    /// The hand crank that the held key turns.
+    cranking: Option<EntityId>,
     /// Seconds for which the key has been held at the great clock.
     turning: f64,
     /// The tick in which the hand last struck at nothing, and with which tool.
@@ -193,6 +195,8 @@ pub enum Use {
     Drink,
     /// Hand over what the great event asks for that one stands at.
     Give,
+    /// Turn a hand crank, for as long as the key is held.
+    Crank,
 }
 
 impl Use {
@@ -211,6 +215,8 @@ pub struct Planned {
     pub ready: bool,
     /// The line would run back over itself, and a click does nothing.
     pub turns_back: bool,
+    /// With it: the corner that can't be built, and the nearest end that would work.
+    pub bend: Option<(Pos, Option<Pos>)>,
     pub allowed: Result<(), Refusal>,
     /// Also what can't be paid or isn't allowed has a price.
     pub cost: Amounts,
@@ -272,6 +278,12 @@ impl Client {
         hands.proposal = None;
         hands.grip.tool_mut().back();
         hands.grip.choice().is_some()
+    }
+
+    fn let_crank_go(&mut self) {
+        if let Some(machine) = self.view.hands.cranking.take() {
+            self.send(PlayerCommand::Crank { machine, on: false });
+        }
     }
 
     /// What the use key does with empty hands. The false key part comes first: it needs to
@@ -357,8 +369,15 @@ impl Client {
             view.hands.grip.rest();
             (view.hands.from, view.hands.strikes) = (Use::Nothing, false);
             self.let_go();
+            self.let_crank_go();
             return Default::default();
         };
+        // A crank turns while the key is down and the eyes are on it.
+        let held_on = view.hands.cranking.is_some_and(|c| look.hit.and_then(|h| h.entity) == Some(c));
+        if !held_on || fingers.held & key::USE == 0 {
+            self.let_crank_go();
+        }
+        let view = &mut self.view;
         if view.walker.crawls.is_some() {
             // A spider has no hands.
             view.hands.grip.choose(None);
@@ -509,6 +528,9 @@ impl Client {
                 self.grasp_on(Fingers { held: begins, ..fingers }, Some(&command), 0.0);
             } else {
                 // One press empties the chest of an expedition, as far as the bag has room.
+                if let PlayerCommand::Crank { machine, on: true } = command {
+                    self.view.hands.cranking = Some(machine);
+                }
                 let more = if would == Use::Loot { self.view.loot_near() } else { vec![] };
                 let all = if more.is_empty() { vec![command] } else { more };
                 all.into_iter().for_each(|c| _ = self.send(c));
@@ -877,7 +899,7 @@ fn shown_outline(view: &View, outline: EntityId) -> Option<Planned> {
     let size = ff_hands::size_of(&view.content, &o.kind)?;
     let ghost = Ghost::Block { kind: o.kind.clone(), places: vec![o.pos], turn: o.turn, size };
     let allowed = view.can(&PlayerCommand::Raise { outline }).map(|_| ());
-    Some(Planned { ghost, ready: false, turns_back: false, allowed, cost, goes: vec![] })
+    Some(Planned { ghost, ready: false, turns_back: false, bend: None, allowed, cost, goes: vec![] })
 }
 
 /// The parcel looked at, unless what the look met (`met`, its distance) is well in front of it.
@@ -961,6 +983,10 @@ fn used(
     }
     if let Some(entity) = hit {
         let reach = view.building.distance(&view.content, entity, view.walker.pos).is_some_and(near);
+        if view.is_crank(entity) && view.building.get(entity).is_some_and(|b| b.team == view.team) {
+            let turn = PlayerCommand::Crank { machine: entity, on: true };
+            return (if reach { Use::Crank } else { Use::Nothing }, Some(turn));
+        }
         // Only the server knows whether a raid is on, so the wish goes out and it decides.
         if let Some(built) = view.building.get(entity).filter(|b| b.team != view.team) {
             // A wall is struck looking ahead, and climbed looking up.
@@ -1366,7 +1392,7 @@ fn changed(view: &View, p: &Proposal) -> Planned {
     let paid = sum.iter().all(|(item, n)| view.count(*item) >= *n);
     let allowed = allowed.and(paid.then_some(()).ok_or(Refusal::NotEnoughItems {}));
     let cost = sum.into_iter().collect();
-    Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, allowed, cost, goes: vec![] }
+    Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, bend: None, allowed, cost, goes: vec![] }
 }
 
 /// Whether this can be set out without having paid for it.
@@ -1400,12 +1426,28 @@ fn judged(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
         let mut answers = p.commands.iter().map(|c| view.can(c).map(|_| ()));
         let first = answers.next().unwrap_or(Ok(()));
         let allowed = first.or_else(|why| answers.any(|a| a.is_ok()).then_some(()).ok_or(why));
-        return Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, allowed, cost: vec![], goes: vec![] };
+        return Planned {
+            ghost: p.ghost.clone(),
+            ready: true,
+            turns_back: false,
+            bend: None,
+            allowed,
+            cost: vec![],
+            goes: vec![],
+        };
     }
     if let Ghost::Section { section, .. } = &p.ghost {
         let Some(moving) = moving else {
             let (allowed, cost) = view.ask_section(section);
-            return Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, allowed, cost, goes: vec![] };
+            return Planned {
+                ghost: p.ghost.clone(),
+                ready: true,
+                turns_back: false,
+                bend: None,
+                allowed,
+                cost,
+                goes: vec![],
+            };
         };
         return moved(view, p, section, moving);
     }
@@ -1425,7 +1467,7 @@ fn judged(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
         let start = section.runs.first().and_then(|r| r.points.first()).map_or((Pos::default(), 0), |p| (*p, 0));
         let first = section.parts.first().map_or(start, |p| (p.pos, p.turn));
         let ghost = Ghost::Section { section: section.clone(), pos: first.0, turn: first.1 };
-        return Planned { ghost, ready: true, turns_back: false, allowed, cost, goes: vec![] };
+        return Planned { ghost, ready: true, turns_back: false, bend: None, allowed, cost, goes: vec![] };
     }
     // Floors and walls of an area hold each other up, and the far ones are built on the way.
     let many = Some(&p.commands).filter(|c| c.len() > 1).and_then(|c| section_of(view, c, &Setting::default()));
@@ -1433,7 +1475,15 @@ fn judged(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
         let (allowed, cost) = view.ask_section(&section);
         let paid = raised(view, &section) || cost.iter().all(|(item, n)| view.count(*item) >= *n);
         let allowed = allowed.and(paid.then_some(()).ok_or(Refusal::NotEnoughItems {}));
-        return Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, allowed, cost, goes: vec![] };
+        return Planned {
+            ghost: p.ghost.clone(),
+            ready: true,
+            turns_back: false,
+            bend: None,
+            allowed,
+            cost,
+            goes: vec![],
+        };
     }
     let mut allowed = Ok(());
     let mut cost: Amounts = vec![];
@@ -1468,7 +1518,15 @@ fn judged(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
     if let (true, Ghost::Line { kind, points, .. }) = (p.commands.is_empty(), &p.ghost) {
         cost = view.line_price(*kind, points);
     }
-    Planned { ghost: p.ghost.clone(), ready: !p.commands.is_empty(), turns_back: p.folded, allowed, cost, goes: vec![] }
+    Planned {
+        ghost: p.ghost.clone(),
+        ready: !p.commands.is_empty(),
+        turns_back: p.folded,
+        bend: p.bend,
+        allowed,
+        cost,
+        goes: vec![],
+    }
 }
 
 /// Setting down what stands elsewhere now. What it is made of comes back first, so only longer
@@ -1488,7 +1546,7 @@ fn moved(view: &View, p: &Proposal, section: &Section, moving: &Moving) -> Plann
     let allowed = moving.from.iter().try_for_each(ours).and(allowed);
     let allowed = allowed.and(paid.then_some(()).ok_or(Refusal::NotEnoughItems {}));
     let goes = moving.gone.iter().copied().collect();
-    Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, allowed, cost, goes }
+    Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, bend: None, allowed, cost, goes }
 }
 
 /// What `command` would put into the bag.

@@ -207,6 +207,10 @@ impl Offline {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::SetFilter { entity, port, filter })
             }
+            PlayerCommand::SetStoreLimit { entity, item, most } => {
+                let (site, entity) = one(view, entity)?;
+                (site, SiteChange::SetStoreLimit { entity, item, most })
+            }
             PlayerCommand::Upgrade { entity } => {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::Upgrade { entity })
@@ -256,6 +260,7 @@ impl Offline {
             | PlayerCommand::CraftByHand { .. }
             | PlayerCommand::StopCrafting {}
             | PlayerCommand::StopGathering {}
+            | PlayerCommand::Grow {}
             | PlayerCommand::GiveForUnlock { .. }
             | PlayerCommand::GiveForStage { .. }
             | PlayerCommand::GiveForClock { .. }
@@ -335,6 +340,8 @@ impl Offline {
             | PlayerCommand::DealEnd { .. }
             // Nor anything great that calls.
             | PlayerCommand::GiveToCall { .. }
+            // Nor hands that hold a crank.
+            | PlayerCommand::Crank { .. }
             | PlayerCommand::RobCart { .. }
             | PlayerCommand::RobStore { .. } => return Err(Refusal::NotPossibleHere {}),
             PlayerCommand::Move { .. } | PlayerCommand::Creep { .. } => return Err(Refusal::Invalid {}),

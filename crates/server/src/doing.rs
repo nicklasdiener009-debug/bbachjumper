@@ -124,6 +124,13 @@ impl Doings {
         }
     }
 
+    /// They bit into a Millcap Bite, after `did` was told of the eating.
+    pub fn bit(&mut self, player: PlayerId, item: ItemId, step: u64) {
+        let until = step / STEPS_PER_TICK + 1 + Doing::Shrinking {}.takes();
+        let one = self.one(player);
+        (one.act, one.held) = (Some((Doing::Shrinking {}, None, until)), Some(item));
+    }
+
     /// What they just took lay on the ground: `thing` comes up in the hand.
     pub fn stooped(&mut self, player: PlayerId, thing: Option<ItemId>) {
         let one = self.one(player);
@@ -223,7 +230,7 @@ impl Doings {
             let (doing, at) = if !body.here {
                 (Doing::Idle {}, None)
             } else if let Some((doing, at, _)) = one.act {
-                if matches!(doing, Doing::Swinging {} | Doing::Stooping {}) {
+                if matches!(doing, Doing::Swinging {} | Doing::Stooping {} | Doing::Shrinking {}) {
                     in_hand = one.held;
                     (doing, at)
                 } else if doing != (Doing::Eating {}) {

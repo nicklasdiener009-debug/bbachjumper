@@ -130,7 +130,8 @@ enum {
     FF_LOOK = 58,         /* amount (as FfMe.look): how to look from now on */
     FF_TREAT = 60         /* id (item: a bandage and the like), amount (the part of the body: 0 head, chest, belly,
                            * left arm, right arm, left leg, 6 right leg). A step, a blow or a drawn sword ends it */,
-    FF_TREAT_MATE = 92    /* id (a wounded player of the own team close by): the server chooses the wound and the item */
+    FF_TREAT_MATE = 92,   /* id (a wounded player of the own team close by): the server chooses the wound and the item */
+    FF_GROW = 120         /* nothing: a small player returns to full size, where there is room */
 };
 
 /* What an exit of a sorter or splitter lets through. */
@@ -188,6 +189,9 @@ enum {
     FF_NO_ROOM = 6, FF_BLOCKED = 7, FF_PORT_TAKEN = 8, FF_WRONG_PORT = 9, FF_TOO_LONG = 10, FF_TOO_STEEP = 11,
     FF_ACROSS_SITES = 12, FF_NOT_POSSIBLE_HERE = 13, FF_BUSY = 14, FF_NOT_IN_GAME = 15, FF_INVALID = 16,
     FF_TOO_MANY_SITES = 17,
+    FF_ONLY_SMALL = 18, /* building and working what is built is for small hands */
+    FF_NO_ROOM_TO_GROW = 20, FF_NOT_WHILE_RIDING = 21, FF_NOT_WHILE_HAULING = 22, FF_NOT_WHILE_FIGHTING = 23,
+    FF_ALREADY_SMALL = 24,
     FF_TURNS_BACK = 100, /* only FfLook: the line would run back over itself */
     FF_BAD_CALL = -1 /* a NULL handle, a wrong size, or a mistake inside the library */
 };
@@ -247,7 +251,8 @@ enum {
     FF_WHISTLING = 32, /* calls a horse */
     FF_SMITHING = 33,
     FF_SWINGING = 34, /* strikes at nothing: with the tool `in_hand`, or the bare fist */
-    FF_LISTENING = 35 /* stands still with the dowsing rod `in_hand` held out in both hands, until it answers */
+    FF_LISTENING = 35, /* stands still with the dowsing rod `in_hand` held out in both hands, until it answers */
+    FF_SHRINKING = 36 /* bites into the Millcap Bite `in_hand`; the body is small 0.8 s later */
 };
 
 typedef struct FfMe {
@@ -1097,6 +1102,9 @@ typedef struct FfLook {
                        * giving anything if the place is allowed; 2 stands against it, and anybody may fell it: its
                        * stump then stays as dead support. 0: none */
     FfPos leans_at;   /* its foot */
+    uint32_t bend;       /* with FF_TURNS_BACK: 1 when bend_at is the corner that can't be built, 2 when bend_end is */
+    FfPos bend_at;       /* also the nearest place to end the line that would work */
+    FfPos bend_end;
 } FfLook;
 
 /* ---- The hands and the eyes, frame by frame ---- */
@@ -1194,7 +1202,8 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_TURN_HOUR = 45, /* held for 1.5 seconds it calls an early night over the whole world, FF_KEY_RAISE a storm */
        FF_USE_HOUR_RESTS = 46, /* the great clock was turned not long ago */
        FF_USE_DRINK = 47, /* drink from the open water one stands at */
-       FF_USE_GIVE = 48 /* hand over what the great event asks for that one stands at */ };
+       FF_USE_GIVE = 48, /* hand over what the great event asks for that one stands at */
+       FF_USE_CRANK = 49 /* the hand crank looked at turns for as long as the use key is held */ };
 
 typedef struct FfHands {
     uint32_t size;

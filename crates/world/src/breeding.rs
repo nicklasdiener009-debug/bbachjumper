@@ -40,14 +40,16 @@ impl World {
             if has < u64::from(cost) || !self.animals.has_room(team) {
                 continue;
             }
-            let Some(parents) = self.animals.parents(&self.content, team, pos, rules.reach_mm) else { continue };
+            let Some(parents) = self.animals.parents(&self.content, team, pos, self.far(rules.reach_mm)) else {
+                continue;
+            };
             let Some((kind, mother)) = self.animals.get(parents[0]).map(|m| (m.kind, m.pos)) else { continue };
             let free = |at: &Pos| {
                 let solids = (&*self.map, &self.building);
                 let fits = self.animals.check_add(&self.content, kind, team, *at, &*self.map, &solids);
                 fits.is_ok() && ff_animals::free_way(mother, *at, self.scale(), &solids)
             };
-            let sides = BESIDE_MM.into_iter().flat_map(|far| {
+            let sides = BESIDE_MM.map(|mm| self.far(mm)).into_iter().flat_map(|far| {
                 [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, 1), (-1, -1), (1, -1)]
                     .map(|(x, z)| mother.plus(Pos::new(x * far, 0, z * far)))
             });

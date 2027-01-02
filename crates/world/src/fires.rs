@@ -60,12 +60,18 @@ impl Fires {
     }
 }
 
-fn square(at: Pos) -> Square {
-    (at.x.div_euclid(BURN_MM), at.z.div_euclid(BURN_MM))
+/// How long the side of a square is, in steps of a place.
+fn side(scale: i32) -> i32 {
+    BURN_MM * scale
 }
 
-fn middle((x, z): Square) -> (i32, i32) {
-    (x.saturating_mul(BURN_MM).saturating_add(BURN_MM / 2), z.saturating_mul(BURN_MM).saturating_add(BURN_MM / 2))
+fn square(at: Pos, scale: i32) -> Square {
+    (at.x.div_euclid(side(scale)), at.z.div_euclid(side(scale)))
+}
+
+fn middle((x, z): Square, scale: i32) -> (i32, i32) {
+    let side = side(scale);
+    (x.saturating_mul(side).saturating_add(side / 2), z.saturating_mul(side).saturating_add(side / 2))
 }
 
 impl World {
@@ -76,8 +82,8 @@ impl World {
 
     /// The squares around a place that burn or are burnt: by their numbers, and the seconds that each still burns.
     pub fn burnt_around(&self, at: Pos, reach_mm: i32) -> impl Iterator<Item = (Square, u8)> + '_ {
-        let (x, z) = square(at);
-        let far = reach_mm / BURN_MM;
+        let (x, z) = square(at, self.scale());
+        let far = reach_mm / side(self.scale());
         let near = self.fires.squares.range((x.saturating_sub(far), i32::MIN)..=(x.saturating_add(far), i32::MAX));
         near.filter(move |((_, sz), _)| sz.abs_diff(z) <= far.unsigned_abs()).map(|(s, b)| {
             let left = self.burns_for().saturating_sub(self.step.saturating_sub(b.lit)).div_ceil(STEPS_PER_SECOND);
@@ -97,8 +103,8 @@ impl World {
     /// Something hot meets the ground here. Whether anything takes fire is up to the grass.
     pub(crate) fn sets_alight(&mut self, at: Pos, by: PlayerId) {
         let Some(team) = self.players.get(by).map(|p| p.team) else { return };
-        let on_land = self.map.land().on_ground(at.x, at.z).y.abs_diff(at.y) < FLAMES_MM as u32;
-        let from = square(at);
+        let on_land = self.map.land().on_ground(at.x, at.z).y.abs_diff(at.y) < self.far(FLAMES_MM) as u32;
+        let from = square(at, self.scale());
         let going: BTreeSet<Square> =
             self.fires.squares.values().filter(|b| self.is_alight(b)).map(|b| b.from).collect();
         let most = self.number("grass_fire_most", 2) as usize;
@@ -113,15 +119,15 @@ impl World {
         let Some(solid) = self.building.solid(stack) else { return };
         let (mx, mz) = (solid.low.x.midpoint(solid.high.x), solid.low.z.midpoint(solid.high.z));
         // One in a mine sets nothing alight above it.
-        if self.map.land().on_ground(mx, mz).y.abs_diff(solid.low.y) > FLAMES_MM as u32 {
+        if self.map.land().on_ground(mx, mz).y.abs_diff(solid.low.y) > self.far(FLAMES_MM) as u32 {
             return;
         }
-        let (x, z) = square(Pos::new(mx, 0, mz));
+        let (x, z) = square(Pos::new(mx, 0, mz), self.scale());
         let wind = self.wind_goes();
         let mut beside = [(0, 1), (1, 0), (0, -1), (-1, 0)];
         beside.sort_by_key(|way| Some(*way) != wind);
         for (dx, dz) in beside {
-            let (mx, mz) = middle((x + dx, z + dz));
+            let (mx, mz) = middle((x + dx, z + dz), self.scale());
             let before = self.fires.changes;
             self.sets_alight(self.map.land().on_ground(mx, mz), by);
             if self.fires.changes != before {
@@ -155,23 +161,23 @@ impl World {
 
     /// Whether this square has only dry grass, and a fire of this team may go there.
     fn may_burn(&self, at: Square, team: TeamId) -> bool {
-        let (x, z) = middle(at);
+        let (x, z) = middle(at, self.scale());
         if self.fires.squares.contains_key(&at) || !self.map.inside(x, z) || self.map.country(x, z) != Some(COUNTRY) {
             return false;
         }
         if !self.enters(x, z, team) {
             return false;
         }
-        let half = BURN_MM / 2;
+        let (half, metre) = (side(self.scale()) / 2, self.far(1000));
         let land = self.map.land();
         // every two metres, so that no road slips through
-        let spots = (0..16).map(|n| (x - half + 1000 + n % 4 * 2000, z - half + 1000 + n / 4 * 2000));
+        let spots = (0..16).map(|n| (x - half + metre + n % 4 * 2 * metre, z - half + metre + n / 4 * 2 * metre));
         let dry = |(x, z): (i32, i32)| {
             matches!(land.ground(x, z), Kind::Grass | Kind::Heath | Kind::Flowers) && land.water(x, z).is_none()
         };
         let ground = land.on_ground(x, z).y;
-        let low = Pos::new(x - half, ground.saturating_sub(BURN_MM), z - half);
-        let high = Pos::new(x + half, ground.saturating_add(BURN_MM), z + half);
+        let low = Pos::new(x - half, ground.saturating_sub(side(self.scale())), z - half);
+        let high = Pos::new(x + half, ground.saturating_add(side(self.scale())), z + half);
         spots.into_iter().all(dry) && self.building.blocks_near(&Box3 { low, high }).next().is_none()
     }
 
@@ -184,12 +190,12 @@ impl World {
     fn takes_fire(&mut self, at: Square, burn: Burn) {
         self.fires.squares.insert(at, burn);
         self.fires.changes += 1;
-        let (x, z) = middle(at);
-        let far = BURN_MM / 2 + TOUCHES_MM;
+        let (x, z) = middle(at, self.scale());
+        let far = side(self.scale()) / 2 + self.far(TOUCHES_MM);
         let ground = self.map.land().on_ground(x, z).y;
         let area = Box3 {
-            low: Pos::new(x - far, ground.saturating_sub(FLAMES_MM), z - far),
-            high: Pos::new(x + far, ground.saturating_add(2 * FLAMES_MM), z + far),
+            low: Pos::new(x - far, ground.saturating_sub(self.far(FLAMES_MM)), z - far),
+            high: Pos::new(x + far, ground.saturating_add(2 * self.far(FLAMES_MM)), z + far),
         };
         let near: Vec<EntityId> = self.building.blocks_near(&area).collect();
         for entity in near {
@@ -252,8 +258,8 @@ impl World {
         let land = self.map.land();
         // Not whoever is in a mine beneath it.
         let in_it = |p: Pos| {
-            let flames = p.y.abs_diff(land.on_ground(p.x, p.z).y) < FLAMES_MM as u32;
-            alight.iter().find(|(s, _)| flames && *s == square(p)).map(|(_, b)| b.team)
+            let flames = p.y.abs_diff(land.on_ground(p.x, p.z).y) < self.far(FLAMES_MM) as u32;
+            alight.iter().find(|(s, _)| flames && *s == square(p, self.scale())).map(|(_, b)| b.team)
         };
         let burnt: Vec<PlayerId> = self
             .bodies()
@@ -272,9 +278,9 @@ impl World {
 
     /// Whether the smoke of a grass fire reaches this place.
     pub(crate) fn in_fire_smoke(&self, at: Pos) -> bool {
-        let reach = self.number("grass_fire_smoke_mm", 60_000);
+        let reach = self.length("grass_fire_smoke_mm", 60_000);
         self.fires.squares.iter().filter(|(_, b)| self.is_alight(b)).any(|(s, _)| {
-            let (x, z) = middle(*s);
+            let (x, z) = middle(*s, self.scale());
             Pos::new(x, at.y, z).within(at, reach)
         })
     }
@@ -283,7 +289,7 @@ impl World {
     pub(crate) fn fires_fit(&self) -> bool {
         self.fires.squares.len() <= MOST_SAVED
             && self.fires.squares.iter().all(|(s, b)| {
-                let (x, z) = middle(*s);
+                let (x, z) = middle(*s, self.scale());
                 self.map.inside(x, z)
                     && b.lit <= self.step
                     && b.from.0.abs_diff(s.0) < 1000

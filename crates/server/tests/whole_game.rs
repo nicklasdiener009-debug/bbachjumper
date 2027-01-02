@@ -217,7 +217,9 @@ impl Two {
         if let Some(from) = near.map(|r| r.id.clone()) {
             return self.gather(who, &from, item, amount);
         }
-        let Some(recipe) = c.recipes.iter().find(|r| r.by_hand && r.outputs[0].0 == id) else {
+        // The plain recipe carries the name of what it makes: planks of oak, not those of another wood.
+        let mut by_hand = c.recipes.iter().filter(|r| r.by_hand && r.outputs[0].0 == id);
+        let Some(recipe) = by_hand.clone().find(|r| r.id == item).or_else(|| by_hand.next()) else {
             return self.make(who, item, amount);
         };
         let times = (amount - had).div_ceil(recipe.outputs[0].1);

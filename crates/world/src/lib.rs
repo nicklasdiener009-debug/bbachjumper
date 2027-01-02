@@ -26,6 +26,7 @@ mod carts;
 mod cellars;
 mod clockhound;
 mod commands;
+mod crank;
 mod crests;
 mod dams;
 mod danger;
@@ -69,6 +70,7 @@ mod round;
 mod seasons;
 mod signs;
 mod sites;
+mod size;
 mod skills;
 mod sparring;
 mod spells;
@@ -211,9 +213,13 @@ pub struct World {
     /// What villages want built, from `ff-economy`; and how far each is.
     works: ff_economy::works::Works,
     built: works::State,
+    /// Coins that the market's shop has taken out of the world.
+    retired: u64,
     crests: BTreeMap<TeamId, u8>,
     /// What each team works towards, see `team_aim`.
     aims: BTreeMap<TeamId, Aim>,
+    /// Who holds which hand crank.
+    cranks: BTreeMap<ff_api::EntityId, ff_api::PlayerId>,
     finds: Finds,
     hunts: blueprints::Hunts,
     guilds: guilds::Guilds,
@@ -310,8 +316,10 @@ impl World {
             market,
             works,
             built: Default::default(),
+            retired: 0,
             crests: BTreeMap::new(),
             aims: BTreeMap::new(),
+            cranks: BTreeMap::new(),
             finds: Finds::default(),
             hunts: BTreeMap::new(),
             guilds: guilds::Guilds::default(),
@@ -415,6 +423,7 @@ impl World {
             }
         }
         self.tick_woods();
+        self.tick_cranks();
         self.things_fall();
         self.grass_burns();
         self.fight();
@@ -550,7 +559,27 @@ impl World {
     }
     /// Steps of a place in one millimetre of this player. Everybody else who walks the world is tall.
     pub(crate) fn factor(&self, player: PlayerId) -> i32 {
+        // The clockwork apprentice, which acts as nobody, is a thing of the small ones.
+        if player == PlayerId(0) {
+            return 1;
+        }
         self.players.get(player).map_or(self.scale(), |p| p.size.factor(self.scale()))
+    }
+    /// A length as the player's own body measures it, in steps of a place.
+    pub(crate) fn arm<T: std::ops::Mul<Output = T> + From<u8>>(&self, player: PlayerId, mm: T) -> T {
+        mm * T::from(self.factor(player) as u8)
+    }
+    /// The same for a number of the content, with what the skills of the player add.
+    pub(crate) fn own_length(&self, player: PlayerId, name: &str, else_: u64) -> u64 {
+        self.arm(player, self.number_of(player, name, else_))
+    }
+    /// A length of the landscape, and of everybody tall, in steps of a place.
+    pub(crate) fn far<T: std::ops::Mul<Output = T> + From<u8>>(&self, mm: T) -> T {
+        mm * T::from(self.scale() as u8)
+    }
+    /// The same for a number of the content.
+    pub(crate) fn length(&self, id: &str, else_: u64) -> u64 {
+        self.far(self.number(id, else_))
     }
     /// From the balance files. The other number is for a content that lacks it.
     pub(crate) fn number(&self, id: &str, else_: u64) -> u64 {

@@ -75,7 +75,8 @@ namespace FFPerson
 		if constexpr (requires { Is.spent; Is.since; })
 		{
 			if (F.bDucks) { F.Leans = uint32_t(Is.spent) == 1 ? 1.f : uint32_t(Is.spent) == 2 ? -1.f : 0.f; }
-			if (F.Kick) { F.Since = Is.since; }
+			if constexpr (requires { Is.weapon; }) { F.bLooses = uint32_t(Is.weapon) == 5 && Is.doing == FF_RECOVERS; }
+			if (F.Kick || F.bLooses) { F.Since = Is.since; }
 		}
 		// Older libraries end with lying out of the fight.
 		if (uint32_t(Is.doing) >= Grips::KnockedDown && uint32_t(Is.doing) <= Grips::IsPinned)

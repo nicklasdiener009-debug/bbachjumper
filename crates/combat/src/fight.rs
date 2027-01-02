@@ -5,7 +5,7 @@ use crate::fighter::*;
 use crate::hold::{closing, grabbed, runs};
 use crate::maths::*;
 use crate::numbers::{Rules, FISTS};
-use crate::strike::{blocked, can_be_thrown, covers, faces, held, landed, left_to_take, wound};
+use crate::strike::{blocked, can_be_thrown, covers, elbow, faces, held, landed, left_to_take, wound};
 use std::collections::VecDeque;
 
 /// Steps of the past that are kept, to ask where a blade was on the defender's screen.
@@ -486,9 +486,14 @@ impl Fight {
                 }
                 // a punch to the body takes the wind out of them
                 let (puncher, torso) = (self.fighters[b.by].gear.weapon == FISTS, matches!(b.part, 1 | 2));
-                if puncher && torso && !grabs && !died {
+                if puncher && !grabs && !died {
                     let f = &mut self.fighters[struck];
-                    f.stamina = (f.stamina - rules.punch.body_breath * 1000).max(0);
+                    let mut breath = if torso { rules.punch.body_breath } else { 0 };
+                    if !b.stab && elbow(rules, b.stood, f) {
+                        breath += rules.arm.elbow_breath;
+                        f.rest = 0;
+                    }
+                    f.stamina = (f.stamina - breath * 1000).max(0);
                 }
                 if died {
                     self.fell(struck, b.at);

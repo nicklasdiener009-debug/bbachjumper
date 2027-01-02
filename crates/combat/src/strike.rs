@@ -163,6 +163,34 @@ pub const LOOSED_LONG: i64 = 4;
 fn heavy(r: &Rules, f: &Fighter) -> bool {
     f.act == 1 && matches!(f.phase, SWING | RECOVER) && r.weapon_is_fists(f)
 }
+/// Does a punch come from above (`0`) or from below (half a turn)?
+fn from(f: &Fighter, side: i64) -> bool {
+    turn(f.side, side).abs() <= 45_000
+}
+/// A heavy punch from above.
+fn overhand(r: &Rules, f: &Fighter) -> bool {
+    heavy(r, f) && from(f, 0)
+}
+/// How much more, in percent, a blow of the bare arm takes than a plain punch: from below into one who is down low,
+/// and from above when it was held back.
+fn arm_pct(r: &Rules, by: &Fighter, struck: &Fighter) -> i64 {
+    if !r.weapon_is_fists(by) || by.stab {
+        return 100;
+    }
+    let a = &r.arm;
+    let mut pct = 100;
+    if from(by, TURN / 2) && (struck.low > 0 || struck.is_open()) {
+        pct += a.uppercut_more_pct;
+    }
+    if overhand(r, by) {
+        pct += a.overhand_more_pct;
+    }
+    pct
+}
+/// Did a bare arm land from so close that it was the elbow? `stood` is where its owner was when it touched.
+pub(crate) fn elbow(r: &Rules, stood: (i64, i64), struck: &Fighter) -> bool {
+    hyp(stood.0 - struck.x, stood.1 - struck.z) <= r.arm.elbow_mm * MM
+}
 /// Puts somebody on the ground, unless they have only just got up. Says whether it did.
 pub fn knock_down(r: &Rules, f: &mut Fighter) -> bool {
     if !f.alive || f.bare || matches!(f.phase, DOWN | HOLD) || f.steady > 0 || r.ground.lie_steps == 0 {
@@ -307,7 +335,9 @@ fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
             }
         }
         RECOVER => {
-            if f.t >= k.next_after && wind_up(r, f, i, side) {
+            // after an overhand the arm is slow to do anything, not only to come to rest
+            let slow = if overhand(r, f) { 100 + r.arm.overhand_slow_pct } else { 100 };
+            if f.t * 100 >= k.next_after * slow && wind_up(r, f, i, side) {
                 return;
             }
             let long = match (f.spent, f.stab) {
@@ -318,10 +348,12 @@ fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
                 / 100
                 * if heavy(r, f) { r.punch.heavy_recover_pct } else { 100 }
                 / 100
+                * slow
+                / 100
                 // whoever is weighed down is slower to be ready again
                 * 100
                 / r.light(f).max(1);
-            if guard && f.t >= k.guard_after || f.t >= long {
+            if guard && f.t * 100 >= k.guard_after * slow || f.t >= long {
                 f.enter(FREE);
                 f.spent = 0;
             }
@@ -761,6 +793,7 @@ pub fn damage(r: &Rules, by: &Fighter, struck: &Fighter, part: usize) -> i64 {
     if r.grabs(by, by.stab) {
         more = more * r.grab.harm_pct / 100;
     }
+    more = more * arm_pct(r, by, struck) / 100;
     let back = r.weapon(by).back_pct;
     if back != 100 && turn(atan2(by.x - struck.x, by.z - struck.z), struck.body).abs() > BEHIND {
         more = more * back / 100;
@@ -795,7 +828,8 @@ pub fn wound(r: &Rules, f: &mut Fighter, part: usize, damage: i64, d: V3) -> boo
     // a blow breaks off a wind-up, but never a strike that is already committed: that would reward the faster connection
     if matches!(f.phase, WIND | FREE | KICK_PHASE) {
         f.enter(RECOVER);
-        f.spent = 1;
+        // a flinch is not the end of the blow before
+        (f.spent, f.act) = (1, 0);
         f.t = r.strike.next_after.min(r.strike.guard_after) - r.strike.flinch
     }
     if f.life == 0 {
