@@ -452,6 +452,8 @@ pub struct View {
     pub searched: BTreeSet<(i32, i32)>,
     /// The one the player stands at, and how far the search is in percent.
     pub searching: Option<((i32, i32), u8)>,
+    pub clocks_seen: BTreeSet<(ff_content::ClockId, bool)>,
+    pub places_seen: BTreeMap<(i32, i32), u8>,
     pub building: Building,
     /// The same things to point at, and what the player holds.
     pub hands: Hands,
@@ -588,6 +590,8 @@ impl View {
             noises: vec![],
             alone: false,
             searched: BTreeSet::new(),
+            clocks_seen: BTreeSet::new(),
+            places_seen: BTreeMap::new(),
             searching: None,
             vehicles: vec![],
             animals: vec![],
