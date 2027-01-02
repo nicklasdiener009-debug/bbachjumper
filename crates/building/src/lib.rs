@@ -5,6 +5,7 @@
 //! payment, so a wall is either paid and standing or neither.
 
 mod cover;
+mod footing;
 mod grid;
 mod line;
 mod marks;
@@ -18,6 +19,7 @@ pub use cover::{Cover, NoCover, Woven};
 use ff_api::{Box3, BuildKind, EntityId, Ground, PortRef, Refusal, SiteId, Solids, TeamId};
 use ff_base::{Bad, Pos, Reader, Wire};
 use ff_content::{Amounts, Content, Flow, MachineId, Port, PortKind, Transport, TransportId, TransportKind};
+pub use footing::{Foot, Steep};
 use grid::Grid;
 pub use marks::MARK_M;
 pub use outline::{is_heavy, is_raised, outline_space, outlines_clash, still_missing};
@@ -449,12 +451,8 @@ impl Building {
             return Err(Refusal::NotPossibleHere {});
         }
         let solid = solid(content, kind, pos, size, turn);
-        let (low, high) = (solid.whole.low, solid.whole.high);
-        // The middle of each floor first, then all of it with its edges.
-        let every = |low: i32, high: i32| (low..high).step_by(LAND_MM).chain([high]);
-        let floor = every(low.x, high.x).flat_map(|x| every(low.z, high.z).map(move |z| (x, z)));
         let mut above = Vec::new();
-        for (x, z) in std::iter::once((pos.x, pos.z)).chain(floor) {
+        for (x, z) in footing::counts(pos, &solid.whole) {
             if !ground.inside(x, z) {
                 return Err(Refusal::NotPossibleHere {});
             }
@@ -463,11 +461,7 @@ impl Building {
         if above[0] > HIGHEST_MM {
             return Err(Refusal::NotPossibleHere {});
         }
-        let sinks = match kind {
-            BuildKind::Structure { id } => content.structure(*id).is_some_and(|s| foundation(&s.id)),
-            _ => false,
-        };
-        let most_under = if sinks { i64::from(size.y) } else { MOST_UNDER_MM };
+        let most_under = footing::most_under(content, kind, size);
         if above.iter().any(|a| *a < -most_under) {
             return Err(Refusal::TooSteep {});
         }

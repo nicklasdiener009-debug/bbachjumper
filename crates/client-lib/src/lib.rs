@@ -12,6 +12,7 @@ mod crash;
 mod draw;
 mod fallen;
 mod far;
+mod feet;
 mod glance;
 mod host;
 mod lobby;
