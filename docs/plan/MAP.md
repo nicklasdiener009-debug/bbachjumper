@@ -38,6 +38,7 @@ commands (`crates/api`), in fixed steps.
 | Contract chains, regional freight and call honours | `crates/world/src/wharf.rs`, `crates/economy/market.json`, two clients in `crates/server/tests/wharf.rs` |
 | Trading face to face with another team at a Market Hall | rules `crates/world/src/deals.rs` (save section 72), screen `menus/src/screens/deals.rs` (tab "Trade" of the team page), told by `Deals` messages in `crates/server/src/guest.rs`; tests `crates/world/tests/cheats.rs`, `crates/server/tests/deals.rs` |
 | Trade contracts | `crates/economy/src/orders.rs` (numbers: `content/source/orders.json`), `crates/world/src/orders.rs`, screen `menus/src/screens/contract.rs` |
+| The Millcap and its bite, which makes small | `FORAGE` and `HAND` in `content/source/build.py`, `content/source/recipes.txt`, find `millcaps` in `content/source/caches.json`; way from each start: `content/millcap_walk.py` |
 | Trades, meals and drinks | `crates/world/src/folk.rs`, `content/source/trades.json` |
 | Food and water: draining, hunger, drinking by hand, the Trencher Table | `crates/world/src/needs.rs`, numbers `needs_*` and `table_*` in `content/source/players.json`, amounts per meal in `trades.json`, tests `crates/world/tests/needs.rs`, two players `crates/server/tests/needs.rs` |
 | Making by hand: the one screen (key `craft`, from the bag and every bench), progress during play | `crates/menus/src/screens/craft.rs` (`Held`: one after the other while the key is down), which benches are in reach `Client::bench_near`; what puts a weapon away by itself: `PlayerCommand::from_menu` |
@@ -52,7 +53,7 @@ commands (`crates/api`), in fixed steps.
 | The caves of the big map: plans of their passages, their rock and what is inside | `world/caves.py`; two players walk them in `crates/world/tests/caves.rs` |
 | Models that stand in place of the boxes of places and yard | `world/specs.py` (what each must fit), `assets/source/models/fine/places/`; placed by `as_models` in `world/yard_blocks.py`, drawn by `FFBlocks.cpp` |
 | Tools of the hands: what they can take without, with stone, iron and steel; how fast | `crates/world/src/tools.rs`, `Content::by_hand` in `crates/content/src/types.rs`, tables HARD, LOOSE and TOOLS in `content/source/build.py` (the gear's hatchet and pick are tools too, also once put on); hints in `FFHands.cpp`, meshes in the hand from `FFPeople.cpp` |
-| Smaller places, things beside the roads, small finds ("forage") | `world/small_places.py`, goods in `content/source/caches.json`, taken in `crates/world/src/caches.rs`, drawn by `FFBlocks.cpp` |
+| Smaller places, things beside the roads, small finds ("forage"), Millcap patches | `world/small_places.py`, goods in `content/source/caches.json`, taken in `crates/world/src/caches.rs`, drawn by `FFBlocks.cpp` |
 | Villagers by the hour, animals of the villages, birds | `unreal/Source/FFPeople/Private/`: `FFVillagers.h`, `FFAnimals.cpp` (`Settle`), `FFFlocks.h`; tests `unreal/Make/test_people.py` |
 | What an import or a download may leave as it is | `unreal/Make/areas.py` (areas of `assets.py`, by what they read), `unreal/Make/factory_parts/kept.py` (factory), `tools/unreal/art.py` (packs of the branch `art`) |
 | Chests on expeditions, what guards leave, old drawings | `crates/world/src/spoils.rs`, tables `crates/content/src/loot.rs`, numbers `content/source/loot.json`; spots `world/build_abbey.py` |
@@ -89,6 +90,7 @@ commands (`crates/api`), in fixed steps.
 | Refining machines in seven lines | `content/source/refining.json`, `crates/content/src/craft.rs`, `World::refine` in `crates/world/src/guilds.rs`, page `crates/menus/src/screens/refine.rs` |
 | Goods the villages make for a small team | `crates/world/src/village.rs` (numbers: `village_*` in `content/source/team_sizes.json`; what they make and how fast: `village_recipe` and `village_rate` in `crates/content/src/types.rs`), screen `menus/src/screens/village.rs`, answers `crates/client-lib/src/village.rs` |
 | What stands of a kind, what is joined to what | `crates/building/src/ways.rs`; use it instead of `building.all()` in anything that runs every tick. Where each team has something, for its map: `marks.rs` |
+| What belongs to one workshop, its ground, what it keeps from other teams | `crates/building/src/workshop.rs`; not yet asked by `crates/world/src/sites.rs`. The skin of a Hedgeweaver over it, as a field of heights, with the way out: `crates/building/src/cover.rs`; tests of both in `crates/building/tests/workshop.rs` |
 | Factory simulation | `crates/factory/src/` (slow reference for tests: `tests/common/slow.rs`) |
 | Own world, invitations, joining from the menu | `crates/client-lib/src/lobby.rs`, `crates/screens/src/start.rs` (the invitation), `crates/client-core/src/online.rs` (`Address`) |
 | Friends while the world runs: who may come in, sending out, the router | `crates/server/src/owner.rs`, `crates/client-lib/src/host.rs`, `router.rs`, page `crates/menus/src/screens/friends.rs`; tests `crates/server/tests/owner.rs`, `crates/client-lib/tests/lobby.rs` |
@@ -107,7 +109,9 @@ commands (`crates/api`), in fixed steps.
 | Server program | `crates/server/src/program.rs`, `server.rs` |
 | Shared rounds on the live server (gate availability, team admission, ledger, crossing) | `crates/server/src/rounds.rs`, one world each: `place.rs`; the ledger on its own thread: `clerk.rs`; test `crates/server/tests/expedition.rs` |
 | How play feels on bad lines and slow disks (dead lines, rejoining, trips, traffic) | `crates/server/tests/feel.rs`, `crates/server/tests/slow_disk.rs`, `crates/server/tests/waits/`; lines of the tests: `crates/net/src/clockwork.rs`; their time of day: `with_its_own_day` in `crates/server/tests/common/clocked.rs` (without it a run on a bad line depends on how busy the machine is) |
+| Private home: one team, invite only, no raids | `is_private` in `crates/server/src/game.rs` (save section 82), `Options::private`; tests `crates/server/tests/private_home.rs` |
 | Saves: writing, recovery, older saves to go back to | `crates/save/src/store.rs` (explained at its top), upgrades `upgrade.rs`, kept old worlds `tests/saves/`, what the content must keep `tools/ci/old_worlds.py`; the player's list of worlds, "Rescue the world" and "Older saves": `crates/client-lib/src/lobby.rs` |
+| Shape of the skin that hides a workshop, from its heights | `unreal/Source/FFLook/Public/FFSkinShape.h`, test `unreal/Tests/skin.cpp` (run by `Make/test_sky.py`) |
 | What the game itself computes for a picture in a very large factory, measured | `crates/client-lib/tests/large.rs` (by hand, in release) |
 | C interface for engines | `crates/client-core/include/ff_client.h`, `src/c.rs` |
 | Everything with a key, for a controller (hold View) | `crates/menus/src/screens/pages.rs`, the holding in `AFFPlayerController::PlayerTick` |
@@ -129,6 +133,7 @@ commands (`crates/api`), in fixed steps.
 | Subtitles | the ear keeps what was heard (`Ear::take_heard`), words `news.caption_<sound>` in `crates/menus/text/news.json` |
 | Pictures in the menus, and the player's figure | `assets/source/models/fine/menu_pictures.py` and `figure_pictures.py`, shown by `crates/menus/src/look.rs` and `figure.rs` |
 | How a player chose to look | `Look` in `crates/api/src/command.rs`; chosen in `crates/menus/src/screens/character.rs`; on the body `unreal/Source/FFPeople/Private/FFLook.h` and `AFFPeople::Dress` |
+| Bodies, own arms, eyes and steps at both sizes | `unreal/Source/FFPeople/Private/FFSize.h`, `UFFEyes` in `unreal/Source/FFPlayer/Public/FFBody.h`, `crates/hands/src/eyes.rs`, `crates/sound/src/ear.rs`; tests `unreal/Make/people_test/run.cpp` (`sizes`), routes to film `FFRoutes.h` |
 | News during play: raids, alarms, comings and goings | picked in `crates/client-lib/src/news.rs`, shown by `crates/menus/src/screens/news.rs`, words in `text/news.json`. Also rare finds, great events and traps |
 | Team page | `crates/menus/src/screens/team.rs`, told by `team_here` in `crates/client-lib/src/real.rs` |
 | Copy, undo, blueprints | `crates/hands` (`section.rs`, `blueprint.rs`), `crates/client-core/src/work.rs`, kept by `crates/client-lib/src/shelf.rs`, screen in `crates/menus` |
@@ -159,6 +164,7 @@ commands (`crates/api`), in fixed steps.
 | Scripted films of the game | `unreal/make.py`: `act` has no server (no weapons, guards or animals that fight), `play --script=` starts a real world |
 | Free local model that writes tests overnight | `tools/local-ai/` (start in its README) |
 | Land and maps | `world/build_map.py`, `crates/terrain`; solid things at the team start: `world/yard_blocks.py`; 2 km packs: `world/build_extraction.py --packs-only`, mine chambers: `world/abbey/export.py` |
+| The great oak and its brook | lines and blocks `world/great_oak.py`, model `world/unreal/old_oak.py`, place and brook `oak` in `world/shaped.json`, put in by `stand_oak` in `world/build_map.py` |
 | The land at a finer scale, bodies of two sizes | `Map::at_scale`, `Map::scale` and `Map::far` in `crates/terrain/src/lib.rs`, `BodySize` in `crates/api/src/space.rs`, the factor of a body in `crates/players/src/walk.rs`, `crates/animals/src/gait.rs` and `crates/combat/src/place.rs`; why: `docs/decisions/world.md` (2027-01-02) |
 | Machine models and their game files | `assets/source/models/` (`fine/<id>/`, all in one go: `fine/game.py`) |
 

@@ -54,6 +54,8 @@ const FIRST_LOOKS: u32 = 4;
 /// Commands a second, and how many may come at once.
 const COMMANDS_PER_SECOND: u64 = 40;
 const MOST_AT_ONCE: u64 = 40;
+/// See `Guest::takes_down_many`.
+const MANY: usize = 6;
 /// Kilometres of road are looked at for a route, so there may be one a second, and never
 /// two at once.
 const ROUTE_COUNTS_AS: u64 = MOST_AT_ONCE;
@@ -790,6 +792,13 @@ impl Guest {
             return Err("Your game sent too many commands.");
         }
         Ok(())
+    }
+
+    /// The next command takes down so much that the player may want the world of before it back.
+    /// `is_ours` tells what of it stands and is the team's own: the rest would be refused.
+    pub fn takes_down_many(&self, is_ours: impl Fn(EntityId) -> bool) -> bool {
+        let next = self.waiting.front().map(|(_, n)| &n.command);
+        matches!(next, Some(PlayerCommand::RemoveMany { entities }) if entities.iter().filter(|e| is_ours(*e)).count() >= MANY)
     }
 
     /// The next command that may be carried out in this step. `walked`: the number of the

@@ -71,7 +71,8 @@ impl Machine {
         Self { entity, ..Self::default() }
     }
 
-    pub fn refresh(&mut self, door: &dyn Door) {
+    pub fn refresh(&mut self, door: &dyn Door, followed: &Value) {
+        self.crafting.refresh(door, followed);
         self.about = door.ask(&json!({"ask": "machine", "entity": self.entity}));
         self.carried.clear();
         for s in list(&door.ask(&json!({"ask": "bag"}))["stacks"]) {

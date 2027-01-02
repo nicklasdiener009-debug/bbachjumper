@@ -124,7 +124,9 @@ fn a_damaged_world_can_be_opened_by_going_back() {
     let said = text(&done.stderr);
     assert!(done.status.success() && said.contains("dropped: 0000000001.log"), "{said}");
     assert!(said.contains("the world goes on from step "), "{said}");
-    assert_eq!(files(&world, ".save.dropped").len(), 1);
+    // Both logs are out of the way, the damaged one and the one of the last save. The save of before the damage stays, to go back further.
+    assert_eq!((files(&world, ".log.dropped").len(), files(&world, ".save.dropped").len()), (2, 0));
+    assert_eq!(files(&world, ".older").len(), 1);
     assert_eq!(code(&[&run[..], &["--ticks", "10"]].concat()), 0);
 }
 
