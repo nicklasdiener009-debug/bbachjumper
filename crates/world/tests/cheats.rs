@@ -489,7 +489,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                     Some(pieces) => C::Exhibit { pieces, detail: entity },
                     None => C::EndExhibit {},
                 },
-                1 => C::ShowExhibit { open: yes, crest: small % 2 == 0 },
+                1 => C::ShowExhibit { open: yes, crest: small.is_multiple_of(2) },
                 _ => C::EndExhibit {},
             },
             1 => C::DeliverOrder { market: entity, item, amount },
