@@ -414,6 +414,15 @@ class StandIns(unittest.TestCase):
         table = {"motion": "table", "row": 0}
         self.assertEqual([bake.motion({**table, **more}, (0, 0, 0, 1), 0, [4.0])[2] for more in ({}, {"runs": "state"})], [0.25, 4.0])
 
+    def test_what_works_says_how_it_does(self):
+        """An arm of kind 4 that turns about the way north, so that it goes up when it works."""
+        one = {"id": "mill", "kind": "crafter", "size_cm": [800, 800, 1000], "ports": []}
+        for made, arms in ((one, True), ({**one, "id": "chest", "kind": "storage"}, False)):
+            out = standin.machine(made, 1).out.values()
+            moving = [i for m in out for i in zip(m["uv"][4], m["uv"][5]) if int(i[0][1]) & 31 == bake.SIGNAL]
+            self.assertEqual(bool(moving), arms)
+            self.assertTrue(all(axis == (1.0, 0.0) for _, axis in moving))
+
     def test_new_machines_have_their_states(self):
         for name in standin.NEW:
             one = {"id": name, "kind": "crafter", "size_cm": [800, 800, 1000],

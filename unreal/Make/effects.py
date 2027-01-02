@@ -114,9 +114,13 @@ class Effect(graph.Graph):
         second = self.of("TextureSample", self.of("AppendVector", (place, "NextX"), (place, "NextY")), texture=picture, sampler_type=sampler)
         return self.of("LinearInterpolate", (first, "RGBA"), (second, "RGBA"), (place, "Between"))
 
+    def finer(self):
+        return common.finer(self.owner, -1200, -400)
+
     def nearly_inside(self):
         """Less of it when the eye is almost in it."""
-        return self.mask(self.code("return saturate((Depth - 90.0) / 250.0);", {"Depth": self.node("PixelDepth")}, name="near"), "r")
+        return self.mask(self.code("return saturate((Depth * Finer - 90.0) / 250.0);",
+                                   {"Depth": self.node("PixelDepth"), "Finer": self.finer()}, name="near"), "r")
 
 
 def make_puffs(name, p, air, picture):
@@ -146,7 +150,9 @@ def puffed(g, puff, p, picture):
                      **g.numbers(p, {"Tint": "tint", "Fire": "fire", "Dense": "dense"}))
     g.end(light, "EMISSIVE_COLOR")
     # No hard line where it goes through a wall.
-    g.end(g.of("DepthFade", (light, "Cover"), fade_distance_default=60.0), "OPACITY")
+    within = g.node("Divide", const_a=60.0)
+    g.link(g.finer(), within, 1)
+    g.end(g.of("DepthFade", (light, "Cover"), within), "OPACITY")
     return g.done()
 
 

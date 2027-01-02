@@ -26,7 +26,7 @@ pub const SQUARE: f32 = 64.0;
 pub const FAR: f32 = 260.0;
 /// From here on belts, pipes, their legs and everything else that is thin is too small to see.
 pub const SMALL_GONE: f32 = 600.0;
-/// From here on nothing built in a square is given.
+/// From here on nothing built in a square is given, unless [`Scene::begin`] says otherwise.
 pub const ALL_GONE: f32 = 1200.0;
 /// A near square becomes far only this much further, so that nobody walks to and fro over the border.
 const FAR_AGAIN: f32 = 40.0;
@@ -64,6 +64,10 @@ const NEW: u8 = u8::MAX;
 const MAKES_UP: f32 = 3.0;
 /// Steps of the liquid in the glass of a tank.
 const LEVELS: f32 = 64.0;
+/// The third number of a machine is its state, and in the fraction how full it is, below a half so that rounding gives
+/// the state. Its [`Sign`] is added times 16. motion.hlsl takes them apart.
+const FILLED: [f32; 2] = [0.01, 0.47];
+const SIGNS: f32 = 16.0;
 const FIRST_LEG: f32 = 1.0;
 /// States of a thing's own begin here, in the place of [`State`]: the first word in `states` of its model is 4. An
 /// open door is always the first and a shut one the second. motion.hlsl knows the same number.
@@ -84,6 +88,28 @@ pub enum State {
     Waiting = 1,
     Blocked = 2,
     NoPower = 3,
+}
+
+/// What the arm on a machine says, in more words than [`State`]: how it moves depends on no more than that one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Sign {
+    Works = 1,
+    /// Nobody asks anything of it.
+    Rests = 2,
+    /// It lacks goods or fuel.
+    Hungry = 3,
+    /// What it made can't leave.
+    Full = 4,
+    NoPower = 5,
+    /// A player switched it off, so it isn't a fault.
+    Off = 6,
+    /// Its pin is broken.
+    Broken = 7,
+    /// A player has to choose something first.
+    Asks = 8,
+    /// It works with less power than it needs.
+    Strained = 9,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -170,6 +196,10 @@ pub struct Good {
 struct Standing {
     is: Machine,
     state: State,
+    /// See [`Sign`], 0 while nobody told.
+    sign: u8,
+    /// How full it is, while it may turn.
+    fill: Option<f32>,
     cycle: Cycle,
     switched: f32,
     /// When it began to build itself, and until when it does.
@@ -229,6 +259,9 @@ struct Sliding {
 #[derive(Default)]
 pub struct Scene {
     models: Vec<Model>,
+    /// Where nought is, in squares east and north, and how far away all is gone.
+    origin: [i32; 2],
+    end: f32,
     machines: BTreeMap<u32, Standing>,
     lines: BTreeMap<u32, Line>,
     /// By what they lead to and their number there. No line has the number of something with a switch.
@@ -317,10 +350,11 @@ fn parts(id: u32, keys: impl Iterator<Item = Key>) -> Vec<(Key, Part)> {
 }
 
 /// A number that every player gets for this place, whatever was built there before or in what order.
-fn dice(at: Vec3) -> u64 {
+fn dice(at: Vec3, origin: [i32; 2]) -> u64 {
     let mut out = 0u64;
-    for v in [at.x, at.y, at.z] {
-        out = (out ^ (v * 100.0).round() as i64 as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    let squares = |n: i32| i64::from(n) * (SQUARE * 100.0) as i64;
+    for (v, from) in [(at.x, squares(origin[0])), (at.y, 0), (at.z, squares(origin[1]))] {
+        out = (out ^ ((v * 100.0).round() as i64 + from) as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
         out ^= out >> 29;
     }
     out >> 8
@@ -336,8 +370,9 @@ fn distance(eye: Vec3, square: (i32, i32)) -> f32 {
 }
 
 /// Behind how many borders a square is, that was behind `was` of them: going away takes [`FAR_AGAIN`] longer.
-fn step(away: f32, was: u8) -> u8 {
-    let borders = [FAR, SMALL_GONE, ALL_GONE].into_iter().enumerate();
+/// The last one is at `end`.
+fn step(away: f32, was: u8, end: f32) -> u8 {
+    let borders = [FAR, SMALL_GONE, end].into_iter().enumerate();
     borders.filter(|&(n, at)| away > at + if usize::from(was) > n { 0.0 } else { FAR_AGAIN }).count() as u8
 }
 
@@ -374,7 +409,13 @@ impl Scene {
         let corners_of = models.iter().map(corners).collect();
         let joint_of = models.iter().map(|m| part(m, "joint")).collect();
         let gauge = named("gauge".into());
-        Self { models, long, versions, ends_of, corners_of, joint_of, gauge, ..Default::default() }
+        Self { models, long, versions, ends_of, corners_of, joint_of, gauge, end: ALL_GONE, ..Default::default() }
+    }
+
+    /// Forgets everything that stands, and begins anew with nought this many squares east and north, so that places
+    /// far out in a large world stay exact. Nothing is given from `end` metres on.
+    pub fn begin(&mut self, origin: [i32; 2], end: f32) {
+        *self = Self { origin, end, ..Self::new(std::mem::take(&mut self.models)) };
     }
 
     /// Where the eye is, for every picture. Without it nothing is far.
@@ -385,7 +426,7 @@ impl Scene {
         let mut turns: Vec<_> = (self.squares.iter())
             .map(|(&square, &was)| {
                 let away = distance(eye, square);
-                (away, square, was, step(away, was))
+                (away, square, was, step(away, was, self.end))
             })
             .filter(|&(_, _, was, is)| was != is)
             .collect();
@@ -412,9 +453,9 @@ impl Scene {
 
     fn join(&mut self, key: Key, part: Part) {
         let square = (key.east, key.north);
-        let eye = self.eye;
+        let (eye, end) = (self.eye, self.end);
         // As if it came from farthest away, so that it starts exactly by the borders.
-        self.squares.entry(square).or_insert_with(|| eye.map_or(0, |e| step(distance(e, square), 3)));
+        self.squares.entry(square).or_insert_with(|| eye.map_or(0, |e| step(distance(e, square), 3, end)));
         self.batches.entry(key).or_default().insert(part);
         self.changed.insert(key, true);
     }
@@ -512,6 +553,21 @@ impl Scene {
             (m.cycle, m.is.speed) = (cycle, 0.0);
             self.data_changed(id, false);
         }
+    }
+
+    /// How full something is that turns meanwhile, 0 to 1: a wheel with its force, an engine with its wood.
+    pub fn fill(&mut self, id: u32, full: f32) {
+        let full = Some((full.clamp(0.0, 1.0) * LEVELS).round() / LEVELS);
+        let Some(m) = self.machines.get_mut(&id).filter(|m| m.fill != full) else { return };
+        m.fill = full;
+        self.data_changed(id, false);
+    }
+
+    /// What the arm on a machine says, also on one whose model has states of its own.
+    pub fn sign(&mut self, id: u32, sign: Sign) {
+        let Some(m) = self.machines.get_mut(&id).filter(|m| m.sign != sign as u8) else { return };
+        m.sign = sign as u8;
+        self.data_changed(id, false);
     }
 
     /// A door or gate opens or shuts. `at_once`: it stood so before anybody looked.
@@ -644,7 +700,7 @@ impl Scene {
     pub fn build_structure(&mut self, id: u32, model: u32, at: Vec3, turn: f32) {
         self.remove(id);
         let versions = self.versions.get(model as usize);
-        let model = versions.map_or(model, |v| v[(dice(at) % v.len() as u64) as usize]);
+        let model = versions.map_or(model, |v| v[(dice(at, self.origin) % v.len() as u64) as usize]);
         self.build(id, Machine { model, at, turn, speed: 0.0 }, Cycle::default());
     }
 
@@ -662,6 +718,8 @@ impl Scene {
         let new = Standing {
             is,
             state,
+            sign: 0,
+            fill: None,
             cycle,
             switched: -1.0,
             settles: 0.0,
@@ -1375,7 +1433,12 @@ impl Scene {
             };
         }
         let (from, size) = effect.map_or((Vec3::ZERO, 1.0), |e| (e.at, e.size));
-        let state = self.own.get(&part.id).map_or(m.state as u32 as f32, |&n| OWN + f32::from(n));
+        let plain = m.state as u32 as f32;
+        let state = self.own.get(&part.id).map_or(plain, |&n| OWN + f32::from(n));
+        // What works smokes while it works, whatever its model calls that.
+        let state = if effect.is_some() && m.sign > 0 { plain } else { state };
+        let more = m.fill.map_or(0.0, |f| FILLED[0] + FILLED[1] * f) + SIGNS * f32::from(m.sign);
+        let state = if effect.is_none() { state + more } else { state };
         Some(Row {
             at: m.is.at + from.turned(m.is.turn) + Vec3::up(m.raised.unwrap_or(0.0)),
             facing: Facing { turn: m.is.turn, rise: 0.0 },
@@ -1441,6 +1504,24 @@ model belt
             copy(&mut engine, &mut s);
             assert_eq!(kinds(&engine), seen, "from {away} m");
         }
+    }
+
+    #[test]
+    fn one_number_tells_state_fill_and_sign() {
+        let mut s = scene();
+        s.changes();
+        let of = |s: &mut Scene| s.changes().iter().map(|b| b.rows[0].data).collect::<Vec<_>>();
+        s.machine_state(1, State::Waiting);
+        s.sign(1, Sign::Hungry);
+        s.fill(1, 1.0);
+        let told = of(&mut s);
+        // The machine has it all, what it gives off only whether it works.
+        assert!((told[0][2] - (1.0 + 3.0 * 16.0 + 0.48)).abs() < 1e-4, "{told:?}");
+        assert!(told.len() == 2 && told[1][2] == 1.0, "{told:?}");
+        assert_eq!((told[0][2] % SIGNS).round(), 1.0);
+        s.sign(1, Sign::Hungry);
+        s.fill(1, 0.999);
+        assert!(s.changes().is_empty(), "nothing new");
     }
 
     #[test]
