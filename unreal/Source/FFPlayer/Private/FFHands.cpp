@@ -1199,7 +1199,11 @@ void AFFHands::DrawWay(FSketch& Sketch, TConstArrayView<FVector> Points, const F
 		return;
 	}
 	// Goods run from an exit. A line begun at an entrance is filled from its other end.
-	const bool bBack = !From->ports[Look.from.port].out;
+	DrawArrows(Sketch, Points, !From->ports[Look.from.port].out);
+}
+
+void AFFHands::DrawArrows(FSketch& Sketch, TConstArrayView<FVector> Points, bool bBack) const
+{
 	// Builder's centimetres between two arrows, and the most there are.
 	constexpr double Apart = 300.0;
 	constexpr int32 Most = 12;
@@ -1222,6 +1226,31 @@ void AFFHands::DrawWay(FSketch& Sketch, TConstArrayView<FVector> Points, const F
 			++Next;
 		}
 		Passed += Long;
+	}
+}
+
+void AFFHands::DrawLooked(FSketch& Sketch, const FfLook& Look, FTransform& Place) const
+{
+	// Which way a belt or pipe that stands runs, and which openings of a splitter or sorter give and take.
+	const FStanding* One = Look.entity ? Standing.Find(Look.entity) : nullptr;
+	const FfBuildable* Kind = One ? Buildable(One->List, One->Id) : nullptr;
+	if (!Kind)
+	{
+		return;
+	}
+	Sketch.Colour = Good;
+	if (One->Points.Num() > 1)
+	{
+		if (Kind->sort == FF_BELT || Kind->sort == FF_LIFT || Kind->sort == FF_PIPE)
+		{
+			Place = Stand(One->Points[0]);
+			DrawArrows(Sketch, One->From(One->Points[0]).Points, false);
+		}
+	}
+	else if (Kind->sort == FF_SPLITTER || Kind->sort == FF_MERGER || Kind->sort == FF_SORTER)
+	{
+		Place = Stand(One->Place, Quarters(One->Turn));
+		DrawPorts(Sketch, *Kind);
 	}
 }
 
@@ -1265,6 +1294,11 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 	FTransform Place = FTransform::Identity;
 	bool bGlides = false;
 	const FfBuildable* Kind = Buildable(Look.list, Look.id);
+
+	if (Look.ghost == FF_NO_GHOST && Hands.list == FF_NOTHING)
+	{
+		DrawLooked(Sketch, Look, Place);
+	}
 
 	switch (Look.ghost)
 	{
