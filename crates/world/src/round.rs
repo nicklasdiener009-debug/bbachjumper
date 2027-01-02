@@ -240,7 +240,7 @@ impl World {
             places.map(|p| self.map.land().on_ground(p.x, p.z))
         };
         [("stairs", "stairs_down"), ("stairs_down", "stairs")].into_iter().find_map(|(from, to)| {
-            let n = all(from).position(|at| at.distance(pos) <= HAND_REACH_MM)?;
+            let n = all(from).position(|at| at.distance(pos) <= self.far(HAND_REACH_MM))?;
             all(to).nth(n)
         })
     }
@@ -254,10 +254,11 @@ impl World {
             self.players.put(id, to);
             return Ok(());
         }
+        let reach = self.far(HAND_REACH_MM);
         let e = self.expedition.as_mut().ok_or(Refusal::NotPossibleHere {})?;
         if !self.map.places().iter().any(|p| {
             matches!(p.kind.as_str(), "exit" | "deep_exit")
-                && self.map.land().on_ground(p.x, p.z).distance(pos) <= HAND_REACH_MM
+                && self.map.land().on_ground(p.x, p.z).distance(pos) <= reach
         }) {
             return Err(Refusal::TooFar {});
         }
@@ -301,7 +302,7 @@ impl World {
     ) -> Result<(), Refusal> {
         let now = self.tick();
         let (_, pile) = self.dropped().find(|(id, _)| *id == entity).ok_or(Refusal::NoSuchThing {})?;
-        self.reaches(pos, pile.pos)?;
+        self.reaches(player, pos, pile.pos)?;
         let e = self.expedition.as_mut().ok_or(Refusal::NotPossibleHere {})?;
         let id = PileId(entity.0 - PILES);
         let bags = Carried(&self.players, &self.content);

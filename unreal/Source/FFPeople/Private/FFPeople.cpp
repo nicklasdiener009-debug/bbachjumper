@@ -1268,6 +1268,7 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			if (Ride && In->Wagons.Contains((*Ride)->id))
 			{
 				What.Y += WagonDeck * FFPerson::Metre() / Space.Size[1];
+				What.bBraces = true; // knees soft, as on anything that moves underfoot
 			}
 			What.bRows = Ride && In->Skiffs.Contains((*Ride)->id);
 			if (const FFFHorses::FSkiff* Skiff = What.bRows ? Link.Horses.Skiffs.Find((*Ride)->entity) : nullptr)
@@ -1354,7 +1355,23 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		const FQuat Jerk = FRotator(-FMath::RadiansToDegrees(One.Jerk.Ahead), 0.0, FMath::RadiansToDegrees(One.Jerk.Right)).Quaternion();
 		const FQuat Facing = FRotator(0.0, Faces, 0.0).Quaternion();
 		const FQuat Leans = Facing * Jerk * Facing.Inverse();
-		const FQuat Stands = Tip > 0.01 ? FRotator(Tip, Faces, 0.0).Quaternion() * FRotator(0.0, -90.0, 0.0).Quaternion() * FQuat(FVector::UpVector, Rolled) : FQuat(FFPersonSpace::Facing(Faces));
+		FQuat Stands = Tip > 0.01 ? FRotator(Tip, Faces, 0.0).Quaternion() * FRotator(0.0, -90.0, 0.0).Quaternion() * FQuat(FVector::UpVector, Rolled) : FQuat(FFPersonSpace::Facing(Faces));
+		// Who lies on the open land lies along its slope, and gets up out of it.
+		if (One.Down > 0.01f)
+		{
+			const auto GroundAt = [&Link](const FVector& Place) // height of the land in centimetres
+			{
+				return Link.Library().height(Link.Client(), FFPerson::Steps(Place.Y / 100.0), FFPerson::Steps(Place.X / 100.0)) / 1000.0 * FFPerson::Metre() * 100.0;
+			};
+			const double Feet_ = GroundAt(Where), Length_ = 170.0 * Size;
+			const FVector HeadWay = Stands.RotateVector(FVector::UpVector).GetSafeNormal2D();
+			if (FMath::Abs(Where.Z - 14.0 * Size * One.Down - Feet_) < 15.0 && !HeadWay.IsNearlyZero())
+			{
+				const double Rises = FMath::Clamp((GroundAt(Where + HeadWay * Length_) - Feet_) / Length_, -0.6, 0.6);
+				const FQuat Along = FQuat::FindBetweenNormals(HeadWay, FVector(HeadWay.X, HeadWay.Y, Rises).GetSafeNormal());
+				Stands = FQuat::Slerp(FQuat::Identity, Along, One.Down) * Stands;
+			}
+		}
 		Body->SetWorldLocationAndRotation(Where, Leans * Stands);
 		if (UFFPersonBody* Drawn = Cast<UFFPersonBody>(Body->GetAnimInstance()))
 		{

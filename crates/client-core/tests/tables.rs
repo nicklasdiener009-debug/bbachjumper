@@ -249,7 +249,7 @@ fn the_header_names_everything_by_its_number() {
         let name = if *tag == 10 { "FF_CRAFT".into() } else { constant("FF", command) };
         says(name, i32::from(*tag));
     }
-    assert_eq!((refusals.len(), filters.len(), commands.len()), (18, 6, 19));
+    assert_eq!((refusals.len(), filters.len(), commands.len()), (24, 6, 19));
 
     // The compiler asks for a new state here, and then it belongs into the list too.
     let last = |s| match s {

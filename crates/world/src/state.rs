@@ -5,7 +5,7 @@ use crate::tracks::Tracks;
 use crate::woods::Woods;
 use crate::{Fights, LoadError, World};
 use ff_animals::{Animals, Carts, Rules};
-use ff_api::{Box3, BuildKind, Look, PlayerId, Refusal, SiteChange, SiteId, Solids};
+use ff_api::{BodySize, Box3, BuildKind, Look, PlayerId, Refusal, SiteChange, SiteId, Solids};
 use ff_base::{wire_struct, Bad, Reader, Renumber, Section, Wire};
 use ff_building::{Building, Shape};
 use ff_content::{Content, ItemId};
@@ -15,7 +15,7 @@ use ff_terrain::Map;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-struct Foundations<'a>(&'a Map);
+pub(crate) struct Foundations<'a>(pub(crate) &'a Map);
 
 impl Solids for Foundations<'_> {
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
@@ -107,6 +107,8 @@ const TRACKS: u32 = 87;
 const KEEPS: u32 = 92;
 /// Who makes by the piece, and the pieces they are owed. Only there when somebody does or is.
 const PORTIONS: u32 = 94;
+/// Who holds which hand crank. Only there when somebody does.
+const CRANKS: u32 = 95;
 /// What players have chosen to fight with and wear. Only there when somebody has chosen.
 const GEAR: u32 = 15;
 /// Arrows in the air. Only there when there are some.
@@ -170,13 +172,17 @@ const FLOCKS: u32 = 74;
 /// How the great clock was turned. Only there once it was.
 const HOUR: u32 = 75;
 const NEEDS: u32 = 76;
+/// The steps of a place in a millimetre of the land, and who is small. Only where one of the two is not as usual.
+const SCALE: u32 = 83;
 /// Public works that somebody brought goods for. Only there once somebody has.
 const WORKS: u32 = 88;
+/// Coins the shop has taken. Only there once somebody has bought.
+const RETIRED: u32 = 93;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 76] = [
+const LAYOUTS: [(u32, u16); 79] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -253,6 +259,9 @@ const LAYOUTS: [(u32, u16); 76] = [
     (TRUNKS, 1),
     (KEEPS, 1),
     (PORTIONS, 1),
+    (CRANKS, 1),
+    (SCALE, 1),
+    (RETIRED, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -292,6 +301,10 @@ fn read<T>(
 }
 
 impl World {
+    fn small(&self) -> impl Iterator<Item = PlayerId> + '_ {
+        self.players.all().filter(|(_, p)| p.size == BodySize::Small).map(|(id, _)| id)
+    }
+
     /// The whole state. Events and changes that nobody has taken yet are not in it.
     pub fn sections(&self) -> Vec<Section> {
         (0..self.section_count()).map(|n| self.section(n)).collect()
@@ -375,6 +388,9 @@ impl World {
             !self.woods.trunks().is_empty(),
             !self.keeps.is_empty(),
             !self.players.portions().is_empty(),
+            !self.cranks.is_empty(),
+            self.scale() != 1 || self.small().next().is_some(),
+            self.retired > 0,
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -450,6 +466,8 @@ impl World {
             TRACKS => self.tracks.squares().put(out),
             KEEPS => self.keeps.put(out),
             PORTIONS => self.players.portions().put(out),
+            CRANKS => self.cranks.put(out),
+            SCALE => (self.scale(), self.small().collect::<BTreeSet<_>>()).put(out),
             MARKS => self.marks.put(out),
             TRACES => self.traces.put(out),
             CARRIED => self.carried.put(out),
@@ -474,6 +492,7 @@ impl World {
             FLOCKS => self.flocks.write(out),
             HOUR => self.hour.put(out),
             WORKS => self.built.put(out),
+            RETIRED => self.retired.put(out),
             NEEDS => self.needs.put(out),
             WAKING => self.waking.put(out),
             DEALS => self.deals.put(out),
@@ -496,6 +515,15 @@ impl World {
                 return Err(format!("section {}/{} is there twice", s.id, s.instance));
             }
         }
+        // The land comes at the scale of its pack; the world says how much finer it is built on.
+        let (scale, small) = match parts.remove(&(SCALE, 0)) {
+            Some(bytes) => read::<(i32, BTreeSet<PlayerId>)>("scale", bytes, None, Wire::get)?,
+            None => (1, BTreeSet::new()),
+        };
+        let map = match map.scale() == scale {
+            true => map,
+            false => Arc::new(map.at_scale(&content, scale).map_err(|e| format!("scale: {e}"))?),
+        };
         let round = parts.remove(&(ROUND, 0));
         let trips = parts.remove(&(TRIPS, 0));
         let alarm = parts.remove(&(ALARM, 0));
@@ -521,6 +549,7 @@ impl World {
         let tracks = parts.remove(&(TRACKS, 0));
         let keeps = parts.remove(&(KEEPS, 0));
         let portions = parts.remove(&(PORTIONS, 0));
+        let cranks = parts.remove(&(CRANKS, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
         let arrows = parts.remove(&(ARROWS, 0));
@@ -560,6 +589,7 @@ impl World {
         let hour = parts.remove(&(HOUR, 0));
         let needs = parts.remove(&(NEEDS, 0));
         let built = parts.remove(&(WORKS, 0));
+        let retired = parts.remove(&(RETIRED, 0));
         let waking = parts.remove(&(WAKING, 0));
         let deals = parts.remove(&(DEALS, 0));
         let mut part =
@@ -583,6 +613,12 @@ impl World {
         let c = Arc::clone(&world.content);
         let scale = world.scale();
         world.players = read("players", part(PLAYERS, 0)?, names, |r| Players::read(&c, scale, r))?;
+        for player in small {
+            if world.players.get(player).is_none() {
+                return Err("scale: a player that there is not".into());
+            }
+            world.players.set_size(player, BodySize::Small);
+        }
         // The reader already gives today's numbers, so progress needs no table of its own.
         let now = world.tick();
         world.progress = read("progress", part(PROGRESS, 0)?, names, |r| Progress::read(&c, now, r))?;
@@ -720,6 +756,9 @@ impl World {
             world.built = read("works", bytes, names, Wire::get)?;
             world.settle_works();
         }
+        if let Some(bytes) = retired {
+            world.retired = read("money", bytes, None, Wire::get)?;
+        }
         if let Some(bytes) = folk {
             world.folk = read("folk", bytes, names, Wire::get)?;
             world.forget_old_fare();
@@ -751,6 +790,9 @@ impl World {
             if !world.players.set_portions(&world.content, portions) {
                 return Err("portions: they don't fit the players".into());
             }
+        }
+        if let Some(bytes) = cranks {
+            world.cranks = read("cranks", bytes, None, Wire::get)?;
         }
         if let Some(bytes) = grown {
             world.grown = read("grown", bytes, None, Wire::get)?;

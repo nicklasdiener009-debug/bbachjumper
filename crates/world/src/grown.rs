@@ -210,7 +210,7 @@ impl World {
             if !(second + u64::from(id.0)).is_multiple_of(every) || self.fights.has_fallen(id) {
                 continue;
             }
-            let far = self.number_of(id, "skill_slow_mend_mm", 0);
+            let far = self.own_length(id, "skill_slow_mend_mm", 0);
             let near = |w: EntityId| {
                 self.building.get(w).filter(|b| b.team == who.team)?;
                 let away = self.building.distance(&self.content, w, who.pos).filter(|d| *d <= far)?;
@@ -226,7 +226,7 @@ impl World {
 
     /// During a raid: what raiders have put out of order around this player works again.
     pub(crate) fn reset_traps(&mut self, who: Who) -> Result<(), Refusal> {
-        let far = self.number_of(who.id, "skill_reset_mm", 0);
+        let far = self.own_length(who.id, "skill_reset_mm", 0);
         let now = self.tick();
         let own = |t: &EntityId| {
             // A hollow heart that was seen through stays so, and a guard on a wound back post rests.
@@ -248,7 +248,7 @@ impl World {
 
     /// The nearest stray or wolf that is out for somebody.
     pub(crate) fn sense_strays(&self, player: PlayerId, from: Pos) -> Option<(String, Pos)> {
-        let far = self.number_of(player, "skill_sense_stray_mm", 0);
+        let far = self.own_length(player, "skill_sense_stray_mm", 0);
         let strays = self.stray_guards().filter(|(id, ..)| !self.fights.has_fallen(*id));
         let strays = strays.map(|(_, pos, _)| (pos.distance2(from), 0, pos));
         let wolves = self.wolf_places().map(|pos| (pos.distance2(from), 1, pos));
@@ -262,7 +262,7 @@ impl World {
         if !self.stands_on_land_of(player, me.team) {
             return None;
         }
-        let far = self.number_of(player, "skill_oversee_mm", 0).min(1_000_000) as i32;
+        let far = self.own_length(player, "skill_oversee_mm", 0).min(16_000_000) as i32;
         let area = Box3 { low: from.plus(Pos::new(-far, -far, -far)), high: from.plus(Pos::new(far, far, far)) };
         let idle = self.building.blocks_near(&area).filter_map(|e| {
             let built = self.building.get(e).filter(|b| b.team == me.team)?;
@@ -281,7 +281,7 @@ impl World {
         let (Some(kind), true) = (self.machine_kind(fed), works(fed) && self.able(who.id, Ability::FeedRound)) else {
             return;
         };
-        let far = self.number_of(who.id, "skill_feed_mm", 0).min(100_000);
+        let far = self.own_length(who.id, "skill_feed_mm", 0).min(1_600_000);
         let Some((site, from)) = self.building.get(fed).map(|b| b.site).zip(self.place_of(fed)) else { return };
         let most = Pos::new(far as i32, far as i32, far as i32);
         let area = Box3 { low: from.plus(Pos::new(-most.x, -most.y, -most.z)), high: from.plus(most) };
@@ -320,7 +320,7 @@ impl World {
         }
         let Some(who) = self.players.get(player).map(|p| Who { id: player, team: p.team, pos: p.pos }) else { return };
         self.begin_ground(who.team);
-        let far = self.number_of(player, "skill_maps_mm", 0);
+        let far = self.own_length(player, "skill_maps_mm", 0);
         let known = self.grounds.teams.get(&who.team).map(|t| &t.veins);
         let new =
             self.map.deposits().filter(|(id, d)| known.is_some_and(|k| !k.contains_key(id)) && self.on_the_land(d));

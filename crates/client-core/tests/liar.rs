@@ -47,8 +47,17 @@ fn told(step: u64, done_before: u32, lies: Vec<ServerMessage>) -> (State, Durati
                     let map = StateHash::of(&map.to_pack());
                     let (player, team, done_now, same_run) = (PlayerId(1), TeamId(0), done_before, true);
                     let code = JoinCode::default();
-                    let welcome =
-                        ServerMessage::Welcome { player, team, step, done: done_now, same_run, map, code, world: 1 };
+                    let welcome = ServerMessage::Welcome {
+                        player,
+                        team,
+                        step,
+                        done: done_now,
+                        same_run,
+                        map,
+                        code,
+                        world: 1,
+                        scale: 1,
+                    };
                     for message in std::iter::once(&welcome).chain(&lies) {
                         let (channel, bytes) = message.encode().unwrap();
                         server.send(from, channel, bytes).unwrap();

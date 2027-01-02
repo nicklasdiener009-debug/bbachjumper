@@ -216,7 +216,7 @@ impl World {
         };
         let walked = if walks { self.step } else { kit.map_or(self.step, |k| k.walked) };
         let mate =
-            !self.mates_near(player.team, body.pos, self.number("gear_mate_mm", 0)).iter().all(|other| *other == id);
+            !self.mates_near(player.team, body.pos, self.length("gear_mate_mm", 0)).iter().all(|other| *other == id);
         let away = self.expedition.is_some() || self.is_guest(id) || {
             let mut raiders = self.hours.raids.visitors();
             raiders.any(|(raider, ..)| raider == id)

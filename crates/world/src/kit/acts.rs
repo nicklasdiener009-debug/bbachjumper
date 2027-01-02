@@ -108,7 +108,7 @@ impl World {
                 let Some(me) = self.body_of(id) else { return false };
                 let mates: Vec<PlayerId> = self.players.all().map(|(mate, _)| mate).filter(|m| *m != id).collect();
                 let near = |m: &PlayerId| {
-                    self.body_of(*m).is_some_and(|b| b.team == me.team && b.pos.within(me.pos, RALLY_MM))
+                    self.body_of(*m).is_some_and(|b| b.team == me.team && b.pos.within(me.pos, self.far(RALLY_MM)))
                 };
                 let near: Vec<PlayerId> = mates.into_iter().filter(near).collect();
                 near.into_iter().fold(false, |did, mate| self.breathes(mate, pct) | did)
@@ -209,7 +209,7 @@ impl World {
     pub(crate) fn gear_lights(&self, at: Pos) -> impl Iterator<Item = Pos> + '_ {
         let lit = self.fights.kits.of.keys().copied();
         lit.filter_map(move |id| {
-            let reach = u64::from(self.amount_of(id, Does::Light).min(100)) * 1000;
+            let reach = u64::from(self.amount_of(id, Does::Light).min(100)) * self.far(1000);
             let pos = self.body_of(id)?.pos;
             (reach > 0 && pos.within(at, reach)).then_some(pos)
         })

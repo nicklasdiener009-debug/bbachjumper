@@ -407,11 +407,14 @@ impl World {
 
     /// The nearest machine within reach that this player can lend a hand and that nobody does.
     pub(crate) fn machine_at_hand(&self, who: Who) -> Option<EntityId> {
-        let far = HAND_REACH_MM as i32;
+        let far = self.arm(who.id, HAND_REACH_MM) as i32;
         let area = Box3 { low: who.pos.plus(Pos::new(-far, -far, -far)), high: who.pos.plus(Pos::new(far, far, far)) };
         let near = self.building.blocks_near(&area).filter_map(|e| {
             let ours = self.building.get(e).is_some_and(|b| b.team == who.team) && !self.guilds.driven.contains_key(&e);
-            let far = self.building.distance(&self.content, e, who.pos).filter(|far| *far <= HAND_REACH_MM)?;
+            let far = self
+                .building
+                .distance(&self.content, e, who.pos)
+                .filter(|far| *far <= self.arm(who.id, HAND_REACH_MM))?;
             (ours && self.is_theirs_to_drive(who.id, e)).then_some((far, e))
         });
         near.min().map(|(_, e)| e)

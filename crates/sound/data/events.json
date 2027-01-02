@@ -194,6 +194,7 @@
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},
     "StopGathering": {"silent": "the tool simply falls silent"},
+    "Grow": {"silent": "growing back has no sound of its own yet"},
     "CraftByHand": "tool_hammer",
     "CraftPieces": "tool_hammer",
     "GiveForUnlock": "part_set",
@@ -211,6 +212,7 @@
     "SetSpeed": {"silent": "heard as SiteChange.SetSpeed"},
     "ResetPin": {"silent": "heard as SiteChange.ResetPin"},
     "SetFilter": {"silent": "heard as SiteChange.SetFilter"},
+    "SetStoreLimit": {"silent": "heard as SiteChange.SetStoreLimit"},
     "UseHomingStone": "portal_cross",
     "SignUp": {"silent": "heard as Event.SignedUp"},
     "CancelSignUp": "menu_close",
@@ -266,6 +268,7 @@
     "RobStore": {"silent": "heard as Event.InSack, on a floor as FloorTried"},
     "DigCellar": "tool_shovel",
     "SteerSpider": "ratchet",
+    "Crank": "ratchet",
     "TakeSpider": "pick_up"
   },
   "ServerCommand": {
@@ -314,6 +317,7 @@
     "BreakPin": {"silent": "heard as Event.Falls, and the machines stop"},
     "Online": {"silent": "bookkeeping; who comes and goes is Event.Joined and Left"},
     "SetFilter": "lever",
+    "SetStoreLimit": "lever",
     "Upgrade": "upgrade",
     "Muffle": "upgrade",
     "KeyPart": ["part_set", "part_pulled"],
@@ -345,7 +349,13 @@
     "NotInGame": "menu_no",
     "Invalid": "menu_no",
     "TooManySites": "menu_no",
-    "Locked": "menu_no"
+    "Locked": "menu_no",
+    "OnlySmall": "menu_no",
+    "NoRoomToGrow": "menu_no",
+    "NotWhileRiding": "menu_no",
+    "NotWhileHauling": "menu_no",
+    "NotWhileFighting": "menu_no",
+    "AlreadySmall": "menu_no"
   },
   "ServerMessage": {
     "GearNews": {"silent": "state of the own gear"},
@@ -395,6 +405,7 @@
     "Outlines": {"silent": "state; raising has its own sounds: RaiseSign.*"},
     "Dams": {"silent": "state; what happens to a dam is heard from DamSign.*"},
     "Apprentices": {"silent": "its feet and hands say it"},
+    "Sizes": {"silent": "what changes a size is heard by the act that does it"},
     "Noises": {"silent": "state; a rumble from each way is played while it is heard"},
     "Drifts": {"silent": "state; letting go and landing have sounds of their own: VeinSign.*"},
     "Overview": {"silent": "state for a screen"},

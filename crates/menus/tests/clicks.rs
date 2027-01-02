@@ -1983,8 +1983,9 @@ fn a_bench_recipe_is_made_only_where_its_bench_is_near() {
         let mut p = Player::new();
         let mut bag = p.door.ask(&json!({"ask": "bag"}));
         let all = bag["by_hand"].as_array_mut().unwrap();
-        all.retain(|r| r["recipe"] == "peg");
+        all.retain(|r| r["recipe"] == "nail");
         all[0]["near"] = json!(near);
+        (all[0]["room"], all[0]["times"]) = (json!(true), json!(3)); // whatever else the bag of the sample holds
         p.door.1.insert("bag", bag);
         p.open(Screen::Craft);
         assert_eq!(p.menus.place_of("Craft ").is_some(), near);

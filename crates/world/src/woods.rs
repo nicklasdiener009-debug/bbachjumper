@@ -351,8 +351,8 @@ impl World {
             let at = Pos::new(foot.0, foot.1, foot.2);
             let down = self.woods.felled.contains(&foot);
             let mut free = !down
-                || !(self.bodies().any(|(_, p)| p.pos.within(at, COMES_BACK_MM))
-                    || self.animals.all().any(|(_, m)| m.pos.within(at, COMES_BACK_MM)));
+                || !(self.bodies().any(|(_, p)| p.pos.within(at, self.far(COMES_BACK_MM)))
+                    || self.animals.all().any(|(_, m)| m.pos.within(at, self.far(COMES_BACK_MM))));
             if free && down {
                 // Its stump stays as long as something built leans on it.
                 self.map.land().standing(&Box3 { low: at, high: at }, &mut |_, _, solid| {

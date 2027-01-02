@@ -79,7 +79,7 @@ impl World {
         let Shape::Line { points, .. } = shape else { return BTreeSet::new() };
         let mut all = BTreeSet::new();
         for (a, b) in points.iter().zip(points.iter().skip(1)) {
-            let metres = (a.distance(*b) / 1000 + 1) as i64;
+            let metres = (a.distance(*b) / self.far(1000) + 1) as i64;
             let at = |a: i32, b: i32, n: i64| (i64::from(a) + (i64::from(b) - i64::from(a)) * n / metres) as i32;
             all.extend((0..=metres).map(|n| self.map.site_at(at(a.x, b.x, n), at(a.z, b.z, n))));
         }

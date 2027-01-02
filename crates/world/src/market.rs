@@ -43,6 +43,14 @@ impl World {
         MarketView { next_bell: m.next_bell(), full_left, goods: m.goods().filter_map(good).collect() }
     }
 
+    /// All coins made so far (what every team has, and what was spent), and those taken out again by buying. Nothing
+    /// else moves or removes coins: teams trade goods, never money.
+    pub fn money(&self) -> (u64, u64) {
+        let teams = self.progress.teams().filter_map(|t| self.progress.team(t));
+        let held = teams.fold(0u64, |sum, t| sum.saturating_add(t.coins()));
+        (held.saturating_add(self.retired), self.retired)
+    }
+
     /// After the factories have computed a tick: the bell, and what their machines made.
     pub(crate) fn tick_market(&mut self) {
         let tick = self.tick();
