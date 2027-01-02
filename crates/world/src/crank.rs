@@ -37,7 +37,7 @@ impl World {
         Ok(())
     }
 
-    fn is_crank(&self, entity: EntityId) -> bool {
+    pub(crate) fn is_crank(&self, entity: EntityId) -> bool {
         let kind = self.machine_kind(entity).and_then(|id| self.content.machine(id));
         kind.is_some_and(|m| m.source == Some(Source::Hand))
     }
@@ -54,7 +54,7 @@ impl World {
         held.into_iter().for_each(|machine| self.let_crank_go(machine));
     }
 
-    /// Whoever has walked off, is gone or lies on the ground holds nothing any more.
+    /// Whoever has walked off, is gone, lies on the ground, draws a weapon or steers a spider holds nothing any more.
     pub(crate) fn tick_cranks(&mut self) {
         let lets_go: Vec<EntityId> = self
             .cranks
@@ -62,7 +62,9 @@ impl World {
             .filter(|(machine, by)| {
                 let near = self.players.get(**by).filter(|p| p.here).and_then(|p| {
                     let far = self.building.distance(&self.content, **machine, p.pos)?;
-                    Some(far <= HAND_REACH_MM + SWAY_MM && !self.fights.has_fallen(**by))
+                    let free =
+                        !self.fights.has_fallen(**by) && !self.fights.is_armed(**by) && self.steers(**by).is_none();
+                    Some(far <= HAND_REACH_MM + SWAY_MM && free)
                 });
                 near != Some(true)
             })

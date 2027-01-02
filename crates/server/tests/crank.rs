@@ -14,6 +14,11 @@ fn one_cranks_and_the_other_sees_the_bench_work() {
     let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
     let at = s.players[ada].client.me().pos;
     let crank = build_paid(&mut s, ada, "hand_crank", at.x + 1500, at.z + 5500);
+    // Held at once, before anything else has happened to it: it stays held.
+    s.act(ada, PlayerCommand::Crank { machine: crank, on: true });
+    s.run(40);
+    assert_eq!(s.server().game().world.factory().water(&s.content, crank), Some(101));
+    s.act(ada, PlayerCommand::Crank { machine: crank, on: false });
     // A bench beside it, joined by a shaft.
     let bench = build_paid(&mut s, ada, "shaping_bench", at.x - 3000, at.z + 5500);
     let kind = s.content.find_transport("shaft_1").unwrap();

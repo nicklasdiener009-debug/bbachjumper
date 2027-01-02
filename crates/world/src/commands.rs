@@ -336,6 +336,7 @@ impl World {
                 Move { right, forward, turn, .. } => (right, forward, turn, false),
                 Creep { right, forward, turn } => (right, forward, turn, true),
                 PlayerCommand::SteerSpider { on: false } => return self.steer_spider(who, false),
+                PlayerCommand::Crank { machine, on: false } => return self.crank(who, machine, false),
                 PlayerCommand::Mark { x, z, kind } => return self.set_mark(who.team, x, z, kind),
                 PlayerCommand::Unmark { mark } => return self.unmark(who.team, mark),
                 PlayerCommand::SignUp { hour } => return self.sign_up(who, hour),
@@ -360,7 +361,9 @@ impl World {
             | SetCrest { .. }
             | PlayerCommand::Aim { .. }
             | SetLook { .. }
-            | PlayerCommand::DealEnd { .. } => false,
+            | PlayerCommand::DealEnd { .. }
+            // Letting go is always possible.
+            | PlayerCommand::Crank { on: false, .. } => false,
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => false,
             PlayerCommand::Gear { act } if act.in_a_fight() => self.fights.has_fallen(id),
             // some skills are for whoever has a weapon in the hand

@@ -187,3 +187,5 @@ burn by it in steps of 5 percent; before, 2 kW cost as much feed as 20. Steps, s
 with every small machine. Saves keep the step of each net in a last list of the site; one without it starts at full fire
 and is right within a second. Lessons ask for "a drive" (`drive`, `driven` in first_hour.txt), not for a kind: any engine, mill
 or wheel counts.
+
+2027-01-02: The hand crank is a generator without fuel that gives 3 kW, just what one Shaping Bench takes, for as long as somebody holds it. It is joined by a shaft like every drive, so a shaft from an engine replaces it without losing recipe, goods or work done. It comes with First Tools. A foot treadle would be a second machine with the same source and needs only data and a model; the human wheel is left out until the crank has been played.
