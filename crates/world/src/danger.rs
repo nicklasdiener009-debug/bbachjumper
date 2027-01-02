@@ -17,8 +17,9 @@ const FAR_MM: u64 = 140_000;
 const WARNING: u64 = 20 * STEPS_PER_SECOND;
 /// So long hunters stay after somebody.
 const HUNT: u64 = 90 * STEPS_PER_SECOND;
-/// However high the heap, the plain goods of the crates count as this many chests at most: guards look out, no more.
-const PLAIN_MOST_CHESTS: u64 = 2;
+/// However high the heap, the plain goods of the crates count as this many chests at most: that draws hunters,
+/// but never the worst of the danger.
+const PLAIN_MOST_CHESTS: u64 = 4;
 /// No more than this are after one group.
 const MOST_HUNTERS: usize = 4;
 /// So many guards look who leaves at one place, and so near to each other two places are the same.
@@ -273,8 +274,7 @@ mod tests {
         }
     }
 
-    /// A great heap of plain goods makes the guards look out and no more, also when two share it; what is rare counts
-    /// fully.
+    /// A great heap of plain goods never brings the worst danger, also when two share it; what is rare counts fully.
     #[test]
     fn a_heap_of_plain_goods_is_no_vault_prize() {
         let content = Content::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/data")).unwrap();
@@ -313,14 +313,14 @@ mod tests {
         }
         w.step = 0;
         w.danger_grows();
-        assert_eq!(w.danger(players[0]), 1);
+        assert_eq!(w.danger(players[0]), 2);
         let goods: BTreeSet<_> = loot.crates().flat_map(|(.., c)| &c.goods).map(|(item, _)| *item).collect();
         let items = (0u16..).map(ff_content::ItemId).zip(&content.items);
         let (rare, best) = items.filter(|(id, _)| !goods.contains(id)).max_by_key(|(_, i)| i.value).unwrap();
         let bag = w.players.bag_mut(players[1]).unwrap();
         bag.add(&content, &[ff_api::Stack { item: rare, amount: best.stack * 20 }]).unwrap();
         w.danger_grows();
-        assert!(w.danger(players[0]) > 1, "{}", w.danger(players[0]));
+        assert_eq!(w.danger(players[0]), MOST_DANGER);
     }
 
     /// Times that no round can lead to are refused, or adding to them would stop the server.

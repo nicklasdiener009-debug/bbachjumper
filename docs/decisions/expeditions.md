@@ -69,4 +69,4 @@ FF_DESTINATIONS="$PWD/target/expeditions" cargo test -p ff-server --test destina
 
 **2027-01-02, one level per round.** Every chest of a round is filled from one level, that of the first team announced to it, so all teams see the same in the same chest. What a player asks for at the gate changes no chest; the gate names the places where such things are known to be found, from the map and the loot tables. Danger is measured against chests of the same level.
 
-**2027-01-02, a heap of plain goods is no vault prize.** For the danger, the plain goods of the crates count for a group as two chests at most, so they alone bring level 1: guards look out, nobody hunts. Rare finds count fully, and sharing a heap between mates changes nothing.
+**2027-01-02, a heap of plain goods is no vault prize.** For the danger, the plain goods of the crates count for a group as four chests at most, so they alone bring level 2 and never the worst danger (late in a round one more, as ever). Rare finds count fully, and sharing a heap between mates changes nothing.
