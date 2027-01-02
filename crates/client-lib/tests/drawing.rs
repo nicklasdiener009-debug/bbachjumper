@@ -10,6 +10,8 @@ use ff_terrain::{Block, Blocks, Map, Pack};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+/// A machine at work, whose arm says so: 16 times `Sign::Works` and nothing more.
+const WORKS: f32 = 16.0;
 const FRAME: u64 = 16_667;
 const MARKS: &str = "model belt_1
 model chest
@@ -194,7 +196,7 @@ fn goods_ride_through_a_hearth() {
             now.insert(pile.item, goods.iter().map(|g| g.at).collect());
         }
         last = now;
-        ran |= g.rows.iter().any(|(k, r)| (k.0, k.1) == (Kind::Machine as u32, 3) && r[0].data[2] == 0.0);
+        ran |= g.rows.iter().any(|(k, r)| (k.0, k.1) == (Kind::Machine as u32, 3) && r[0].data[2] == WORKS);
     }
     assert!(most > 0.005 && most < 0.12, "{most} m in one picture");
     assert!(bars > 100 && hot > 100 && ran, "{bars} {hot} {ran}");
@@ -537,7 +539,7 @@ fn a_clamp_shows_how_far_its_batch_is() {
     let mut g = Game::with(content);
     let clamp = g.machine("charcoal_clamp", 9000);
     g.send(PlayerCommand::SetRecipe { entity: clamp, recipe: Some(recipe) });
-    let look = |g: &Game| g.rows.iter().find(|(k, _)| k.1 == 15).unwrap().1[0].data[2] as i32 - 4;
+    let look = |g: &Game| g.rows.iter().find(|(k, _)| k.1 == 15).unwrap().1[0].data[2] as i32 % 16 - 4;
     (0..60).for_each(|_| _ = g.frame());
     assert_eq!(look(&g), 0);
     for (item, amount) in inputs {
