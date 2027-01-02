@@ -1066,6 +1066,71 @@
   ]
  },
  {
+  "id": "garden_plot",
+  "name": "Garden Plot",
+  "kind": "crafter",
+  "stage": "settlement",
+  "size_cm": [
+   600,
+   200,
+   600
+  ],
+  "ports": [
+   {
+    "id": "belt_in_1",
+    "kind": "belt",
+    "flow": "in",
+    "pos_cm": [
+     -150,
+     100,
+     -300
+    ],
+    "facing": "south"
+   },
+   {
+    "id": "belt_in_2",
+    "kind": "belt",
+    "flow": "in",
+    "pos_cm": [
+     150,
+     100,
+     -300
+    ],
+    "facing": "south"
+   },
+   {
+    "id": "belt_out_1",
+    "kind": "belt",
+    "flow": "out",
+    "pos_cm": [
+     0,
+     100,
+     300
+    ],
+    "facing": "north"
+   }
+  ],
+  "tiers": [
+   {
+    "name": "Geared Garden Plot",
+    "key_part": "workshop_heart"
+   },
+   {
+    "name": "Pumped Garden Plot",
+    "key_part": "pumped_heart"
+   },
+   {
+    "name": "Striking Garden Plot",
+    "key_part": "striking_heart"
+   },
+   {
+    "name": "Star Garden Plot",
+    "key_part": "star_heart"
+   }
+  ],
+  "slots": []
+ },
+ {
   "id": "horse_mill",
   "name": "Horse Mill",
   "kind": "generator",

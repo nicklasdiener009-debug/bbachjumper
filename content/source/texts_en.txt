@@ -194,6 +194,7 @@ machine.grand_workshop.description | A long hall where up to four products becom
 machine.mine_head_1.description | A timber tower over a vein. It digs day and night while you do something else.
 machine.mine_head_2.description | A stronger winch and deeper buckets. Swap it in when the old one can't keep up.
 machine.foresters_lodge.description | Fells oak and plants new ones. The grove never runs out, but it gives only so much a minute.
+machine.garden_plot.description | A dug patch for a few rows. Sow some of the crop and gather it back many times over. No power needed.
 machine.farmstead.description | Grows flax, barley, herbs or poppies, depending on the field it stands on.
 machine.pasture.description | A fenced yard with animals. Gives hides for leather.
 machine.ore_washer.description | Washes ore before the hearth, so the same ore gives more metal. Needs water and leaves mud behind.

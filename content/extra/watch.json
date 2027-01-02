@@ -22,6 +22,9 @@
   "seed_field": [
    "dig"
   ],
+  "garden_plot": [
+   "dig"
+  ],
   "kitchen": [
    "bake",
    "stir",
@@ -184,6 +187,48 @@
    ],
    "out": [
     "millcap_bite"
+   ]
+  },
+  "barley_patch": {
+   "machines": [
+    "garden_plot"
+   ],
+   "motion": "dig",
+   "line": "A few rows of barley stand up green, then hang heavy.",
+   "in": [
+    "barley",
+    "stick"
+   ],
+   "out": [
+    "barley"
+   ]
+  },
+  "flax_patch": {
+   "machines": [
+    "garden_plot"
+   ],
+   "motion": "dig",
+   "line": "Thin flax stalks grow tall and flower blue.",
+   "in": [
+    "flax",
+    "stick"
+   ],
+   "out": [
+    "flax"
+   ]
+  },
+  "berry_patch": {
+   "machines": [
+    "garden_plot"
+   ],
+   "motion": "dig",
+   "line": "Canes climb their sticks and dark berries ripen.",
+   "in": [
+    "blackberries",
+    "stick"
+   ],
+   "out": [
+    "blackberries"
    ]
   },
   "egg_bite": {

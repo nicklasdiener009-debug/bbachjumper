@@ -162,6 +162,18 @@ extractor, stage 1, 1200 wide, 600 high, 1200 deep.
 - Slot **mount**, from tier 2 (Pumped Farmstead): stone_bed, locked_hub, open_hub, deep_hopper, hub_bell
 - Better tiers: Geared Farmstead (key part workshop_heart), Pumped Farmstead (key part pumped_heart), Striking Farmstead (key part striking_heart), Star Farmstead (key part star_heart)
 
+## Garden Plot (`garden_plot`)
+
+crafter, stage 1, 600 wide, 200 high, 600 deep.
+
+| Port | Kind | Flow | Position x, y, z | Faces |
+|---|---|---|---|---|
+| belt_in_1 | belt | in | -150, 100, -300 | south |
+| belt_in_2 | belt | in | 150, 100, -300 | south |
+| belt_out_1 | belt | out | 0, 100, 300 | north |
+
+- Better tiers: Geared Garden Plot (key part workshop_heart), Pumped Garden Plot (key part pumped_heart), Striking Garden Plot (key part striking_heart), Star Garden Plot (key part star_heart)
+
 ## Horse Mill (`horse_mill`)
 
 generator, stage 1, 1000 wide, 500 high, 1000 deep.
