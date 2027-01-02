@@ -418,6 +418,46 @@ fn a_finer_land_has_no_stairs() {
     }
 }
 
+/// Where the land is larger than what is built on it, a tree is a landmark: nothing goes into it, and its stump stays.
+#[test]
+fn a_stump_of_a_large_land_holds_what_is_built_against_it() {
+    let c = content();
+    for (scale, stays) in [(1, false), (12, true)] {
+        let mut map = Map::test_map(&c).at_scale(&c, scale).unwrap();
+        let (x, z) = (4000 * scale, 4000 * scale);
+        map.plant("dead_tree", x, z);
+        let foot = map.land().on_ground(x, z);
+        let space =
+            |up: i32| Box3 { low: foot.plus(Pos::new(-100, up, -100)), high: foot.plus(Pos::new(100, up + 200, 100)) };
+        let met = |felled: &Felled, up: i32| {
+            let cleared = Cleared { map: &map, felled };
+            let mut met = false;
+            cleared.solids(&space(up), &mut |_| met = true);
+            (met, cleared.taken(&space(up)))
+        };
+        let down: Felled = [(foot.x, foot.y, foot.z)].into();
+        assert_eq!(met(&Felled::new(), 100), (true, stays), "standing, at {scale}");
+        assert_eq!(met(&down, 100 * scale), (stays, stays), "its stump, at {scale}");
+        assert_eq!(met(&down, 1000 * scale), (false, false), "above the stump, at {scale}");
+    }
+}
+
+#[test]
+fn roads_water_and_what_stands_from_the_start_stay_public() {
+    let c = content();
+    let mut land = Land::made_up(4, |_, _| 0);
+    land.cover_with(Kind::Road);
+    let map = Map::new(&c, Pack::bare(land)).unwrap();
+    assert_eq!(map.public(0, 0), Some(Public::Road));
+    let over = |high: i32| Box3 { low: Pos::new(0, high, 0), high: Pos::new(4000, high + 200, 4000) };
+    assert!(map.bridges(&over(2500)) && !map.bridges(&over(0)), "only with room to walk under it");
+    let mut land = Land::made_up(4, |_, _| 0);
+    land.cover_with(Kind::Grass);
+    let map = Map::new(&c, Pack::bare(land)).unwrap();
+    assert_eq!(map.public(0, 0), None);
+    assert!(!map.bridges(&over(2500)));
+}
+
 #[test]
 fn a_land_too_large_for_its_numbers_is_refused() {
     let c = content();

@@ -121,6 +121,8 @@ const ALARM: u32 = 35;
 const VILLAGES: u32 = 41;
 /// Felled trees and broken rocks. Only there when there are some.
 const WOODS: u32 = 48;
+/// What is left in the trunks that lie there. Only there while one does.
+const TRUNKS: u32 = 85;
 /// The chests of a round and how far its teams are. Rounds from before that have goods in the round itself.
 const SPOILS: u32 = 43;
 /// Wolves and angry boar. Only there while some are.
@@ -170,7 +172,7 @@ const WORKS: u32 = 88;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 73] = [
+const LAYOUTS: [(u32, u16); 74] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -244,6 +246,7 @@ const LAYOUTS: [(u32, u16); 73] = [
     (AIMS, 1),
     (TRACKS, 1),
     (WORKS, 1),
+    (TRUNKS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -363,6 +366,7 @@ impl World {
             !self.aims.is_empty(),
             !self.tracks.is_empty(),
             !self.built.is_empty(),
+            !self.woods.trunks().is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -422,6 +426,7 @@ impl World {
             CRESTS => self.crests.put(out),
             CACHES => self.emptied.put(out),
             WOODS => self.woods.write(out),
+            TRUNKS => self.woods.trunks().put(out),
             LOOKS => self.looks.iter().map(|(p, look)| (*p, look.bytes())).collect::<BTreeMap<_, _>>().put(out),
             FINDS => self.finds.put(out),
             BLUEPRINTS => self.hunts.put(out),
@@ -491,6 +496,7 @@ impl World {
         let crests = parts.remove(&(CRESTS, 0));
         let emptied = parts.remove(&(CACHES, 0));
         let woods = parts.remove(&(WOODS, 0));
+        let trunks = parts.remove(&(TRUNKS, 0));
         let looks = parts.remove(&(LOOKS, 0));
         let finds = parts.remove(&(FINDS, 0));
         let hunts = parts.remove(&(BLUEPRINTS, 0));
@@ -681,6 +687,9 @@ impl World {
         }
         if let Some(bytes) = woods {
             world.woods = Woods::new(read("woods", bytes, None, Wire::get)?);
+            if let Some(bytes) = trunks {
+                world.woods.lay(read("trunks", bytes, None, Wire::get)?);
+            }
             if !world.woods_fit() {
                 return Err("woods: not possible".into());
             }

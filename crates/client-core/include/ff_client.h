@@ -1080,6 +1080,10 @@ typedef struct FfLook {
     FfPos steep;      /* with FF_TOO_STEEP of a block or section: the worst place of the land under it, */
     int32_t steep_mm; /* how far the land lies above the underside there, or below it when negative; 0: it is not the land */
     int32_t steep_most_mm; /* and how far it may */
+    uint32_t leans;   /* a living tree or rock that a block or section meets: 1 stands in its place, and goes without
+                       * giving anything if the place is allowed; 2 stands against it, and anybody may fell it: its
+                       * stump then stays as dead support. 0: none */
+    FfPos leans_at;   /* its foot */
 } FfLook;
 
 /* ---- The hands and the eyes, frame by frame ---- */

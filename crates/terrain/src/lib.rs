@@ -7,6 +7,7 @@ mod land;
 mod mine;
 mod pack;
 mod test_map;
+mod trees;
 
 pub use blocks::{Block, Blocks, Spot};
 pub use chute::flat_way;
@@ -15,11 +16,12 @@ pub use land::{Kind, Land, Thing, ThingKind, CELL_MM, TILE_CELLS, TILE_MM, WATER
 use mine::SHAFT_REACH_MM;
 pub use mine::{Mine, LEVELS};
 pub use pack::{Pack, PackDeposit, Place, Site};
+pub use trees::{Cleared, Felled, Public, Trunk};
 
 use ff_api::{Box3, BuildKind, DepositId, Ground, SiteId, Solids, TeamId};
 use ff_base::{wire_struct, Bad, Pos, StateHash};
 use ff_content::{Content, Machine, ResourceId};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 
 /// Who has stepped out of the cage stands so far from the middle of the shaft, on the half they took it from.
 const CAGE_STEP_MM: i32 = 2000;
@@ -519,27 +521,5 @@ impl Map {
         if let Some(house) = self.great_clock_foundations().filter(|h| h.overlaps(area)) {
             each(&house);
         }
-    }
-}
-
-/// The feet of the trees and rocks that are down just now: x, y and z.
-pub type Felled = BTreeSet<(i32, i32, i32)>;
-
-/// The solid things of a map without those that were felled. The map itself never changes, so
-/// that worlds can share one.
-#[derive(Clone, Copy)]
-pub struct Cleared<'a> {
-    pub map: &'a Map,
-    pub felled: &'a Felled,
-}
-
-impl Solids for Cleared<'_> {
-    fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
-        self.map.land().standing(area, &mut |_, foot, solid| {
-            if !self.felled.contains(&(foot.x, foot.y, foot.z)) {
-                each(solid);
-            }
-        });
-        self.map.stands_from_the_start(area, each);
     }
 }

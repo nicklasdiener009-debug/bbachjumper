@@ -37,6 +37,8 @@ pub use space::{BodySize, Box3, Ground, Solids};
 
 /// How near to the middle of an ore patch or grove a player gathers from it: all over it.
 pub const GATHER_REACH_MM: u64 = 14_000;
+/// What is built this close to a tree or rock leans on it: when it goes, its stump stays there as dead support.
+pub const LEANS_MM: i32 = 500;
 pub use trip::{Arrival, Size, TripId};
 
 /// No name of a player has more characters. One takes at most 4 bytes.
