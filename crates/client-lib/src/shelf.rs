@@ -15,9 +15,12 @@ pub const MOST: usize = 200;
 /// A file that is longer than this is not ours.
 const LARGEST_FILE: u64 = 8 << 20;
 
+#[derive(Clone)]
 struct Kept {
     id: u64,
     name: String,
+    /// What the player filed it under; empty for none.
+    category: String,
     text: String,
     pieces: usize,
 }
@@ -45,9 +48,9 @@ impl Shelf {
                 self.next = next;
                 self.list = list
                     .into_iter()
-                    .map(|(id, name, text)| {
+                    .map(|(id, name, category, text)| {
                         let pieces = client.read_blueprint(&text).map_or(0, |s| s.len());
-                        Kept { id, name, text, pieces }
+                        Kept { id, name, category, text, pieces }
                     })
                     .collect();
             }
@@ -62,8 +65,11 @@ impl Shelf {
     /// The answer to `{"ask": "blueprints", "chosen": id}`.
     pub fn answer(&mut self, client: &Client, chosen: Option<u64>) -> Value {
         self.open(client);
-        let entries: Vec<Value> =
-            self.list.iter().map(|k| json!({"id": k.id, "name": k.name, "pieces": k.pieces})).collect();
+        let entries: Vec<Value> = self
+            .list
+            .iter()
+            .map(|k| json!({"id": k.id, "name": k.name, "category": k.category, "pieces": k.pieces}))
+            .collect();
         let chosen = chosen.and_then(|id| self.list.iter().find(|k| k.id == id)).map(|k| {
             let mut about = match client.read_blueprint(&k.text) {
                 Ok(section) => about(client, &section),
@@ -121,6 +127,21 @@ impl Shelf {
                 Some(name) => self.change(|list| list[at].name = name),
                 None => Err("not_possible_here"),
             },
+            ("file", Some(at)) => {
+                let category = tidy_name(wish["category"].as_str().unwrap_or_default());
+                self.change(|list| list[at].category = category)
+            }
+            // The copy in hand takes the place of a kept one; its name and category stay.
+            ("save_over", Some(at)) => match client.blueprint() {
+                Some(text) => match client.read_blueprint(&text) {
+                    Ok(section) => {
+                        let pieces = section.len();
+                        self.change(|list| (list[at].text, list[at].pieces) = (text, pieces))
+                    }
+                    Err(_) => Err("no_blueprint"),
+                },
+                None => Err("not_possible_here"),
+            },
             ("delete", Some(at)) => self.change(|list| drop(list.remove(at))),
             _ => Err("not_possible_here"),
         })
@@ -134,19 +155,18 @@ impl Shelf {
         let id = self.next + 1;
         let text = text.to_owned();
         self.next = id;
-        self.change(|list| list.push(Kept { id, name, text, pieces }))?;
+        self.change(|list| list.push(Kept { id, name, category: String::new(), text, pieces }))?;
         Ok(json!({"ok": true, "id": id}))
     }
 
     /// Changes the list and writes it. When that fails, nothing has changed.
     fn change(&mut self, act: impl FnOnce(&mut Vec<Kept>)) -> Result<Value, &'static str> {
         let Some(file) = self.file.clone().filter(|_| !self.damaged) else { return Err("not_kept") };
-        let old: Vec<(u64, String, String, usize)> =
-            self.list.iter().map(|k| (k.id, k.name.clone(), k.text.clone(), k.pieces)).collect();
+        let old = self.list.clone();
         act(&mut self.list);
         if let Err(why) = write(&file, self.next, &self.list) {
             eprintln!("{}: {why}", file.display());
-            self.list = old.into_iter().map(|(id, name, text, pieces)| Kept { id, name, text, pieces }).collect();
+            self.list = old;
             return Err("not_kept");
         }
         Ok(json!({"ok": true}))
@@ -187,18 +207,23 @@ fn row(client: &mut Client, wish: &Value) -> Result<Value, &'static str> {
     Ok(json!({"ok": true}))
 }
 
-type Entries = (u64, Vec<(u64, String, String)>);
+/// The next number, and of each: its number, name, category and text.
+type Entries = (u64, Vec<(u64, String, String, String)>);
 
 fn read(bytes: &[u8]) -> Result<Entries, String> {
     let book: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
     let next = book["next"].as_u64().ok_or("no next number")?;
-    let entry = |e: &Value| Some((e["id"].as_u64()?, tidy_name(e["name"].as_str()?), e["text"].as_str()?.to_owned()));
+    let entry = |e: &Value| {
+        let category = tidy_name(e["category"].as_str().unwrap_or_default());
+        Some((e["id"].as_u64()?, tidy_name(e["name"].as_str()?), category, e["text"].as_str()?.to_owned()))
+    };
     let list = book["blueprints"].as_array().ok_or("no list")?.iter().map(entry).collect::<Option<_>>();
     Ok((next, list.ok_or("a broken entry")?))
 }
 
 fn write(file: &Path, next: u64, list: &[Kept]) -> std::io::Result<()> {
-    let entries: Vec<Value> = list.iter().map(|k| json!({"id": k.id, "name": k.name, "text": k.text})).collect();
+    let entry = |k: &Kept| json!({"id": k.id, "name": k.name, "category": k.category, "text": k.text});
+    let entries: Vec<Value> = list.iter().map(entry).collect();
     let bytes = serde_json::to_vec_pretty(&json!({"next": next, "blueprints": entries}))?;
     // What couldn't be read again must not be written.
     if bytes.len() as u64 > LARGEST_FILE {
@@ -310,10 +335,16 @@ mod tests {
         assert_eq!(take(&mut shelf, &mut me, "rubbish"), Err("no_blueprint"));
         let rename = json!({"do": "blueprint_rename", "id": id, "name": "  Bars\n "});
         assert_eq!(shelf.send(&mut me, &rename).unwrap(), Ok(json!({"ok": true})));
+        let filed = json!({"do": "blueprint_file", "id": id, "category": " Smelting "});
+        assert_eq!(shelf.send(&mut me, &filed).unwrap(), Ok(json!({"ok": true})));
+        // Nothing in hand to save over it with.
+        let over = json!({"do": "blueprint_save_over", "id": id});
+        assert_eq!(shelf.send(&mut me, &over).unwrap(), Err("not_possible_here"));
 
         let mut later = Shelf::default();
         let again = later.answer(&client(file.clone()), id);
         assert_eq!(again["entries"][0]["name"], "Bars");
+        assert_eq!(again["entries"][0]["category"], "Smelting");
         assert_eq!(again["entries"][0]["pieces"], 1);
         assert!(again["chosen"]["text"].as_str().unwrap().contains("speed=50"));
         assert!(!again["chosen"]["cost"].as_array().unwrap().is_empty());
@@ -321,6 +352,18 @@ mod tests {
         let mut me = client(file.clone());
         assert_eq!(later.send(&mut me, &json!({"do": "blueprint_hold", "id": id})).unwrap(), Ok(json!({"ok": true})));
         assert!(me.blueprint().unwrap().contains("iron_bar speed=50"));
+        // A changed copy replaces what was kept, under the same name and category.
+        me.hold_blueprint("factory fighter blueprint 1\nmachine hearth 0 0 0 0 iron_bar speed=100\n").unwrap();
+        assert_eq!(
+            later.send(&mut me, &json!({"do": "blueprint_save_over", "id": id})).unwrap(),
+            Ok(json!({"ok": true}))
+        );
+        let changed = Shelf::default().answer(&me, id);
+        assert_eq!(
+            (&changed["chosen"]["name"], &changed["entries"][0]["category"]),
+            (&json!("Bars"), &json!("Smelting"))
+        );
+        assert!(changed["chosen"]["text"].as_str().unwrap().contains("speed=100"));
         assert_eq!(later.send(&mut me, &json!({"do": "blueprint_delete", "id": id})).unwrap(), Ok(json!({"ok": true})));
         assert_eq!(Shelf::default().answer(&me, None)["entries"].as_array().unwrap().len(), 0);
         _ = fs::remove_dir_all(&dir);

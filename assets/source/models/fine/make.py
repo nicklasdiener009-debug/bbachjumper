@@ -330,8 +330,10 @@ def surface(material, name, metres):
 
     bsdf = node("BsdfPrincipled")
     tree.links.new(bsdf.outputs[0], node("OutputMaterial").inputs[0])
-    if name == "liquid":                # the game gives it its colour and lets it run
-        bsdf.inputs["Base Color"].default_value, bsdf.inputs["Roughness"].default_value = (.05, .13, .17, 1), .12
+    if name == "liquid":                # the game gives it its colour and lets it run: dark where it lies, bright where it falls
+        up = sum_("ABSOLUTE", node("SeparateXYZ", node("NewGeometry").outputs["Normal"]).outputs[2])
+        tree.links.new(mix(sum_("MULTIPLY", sum_("SUBTRACT", up, .35), 2.2, True), (.48, .62, .66, 1), (.05, .13, .17, 1)), bsdf.inputs["Base Color"])
+        bsdf.inputs["Roughness"].default_value = .12
         return
     if name.startswith("tint_"):        # concept models only: a plain colour, "tint_8a2b20"
         colour = [(int(name[i:i + 2], 16) / 255) ** 2.2 for i in (5, 7, 9)]

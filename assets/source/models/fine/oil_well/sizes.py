@@ -8,6 +8,9 @@ THROW = .55
 ROD = PIVOT[2] - CRANK[2]        # length of the connecting rod
 M, PINION, WHEEL = .075, 13, 39  # teeth: one stroke in three turns of the shaft
 
+TROUGH = (-1.75, -2.35)          # middle of the settling trough
+SPOUT = (-1.16, PIVOT[1] - HEAD - .03, 1.84)
+
 
 def pin(u):
     """Crank pin after u of a stroke."""

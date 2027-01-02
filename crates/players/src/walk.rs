@@ -178,15 +178,16 @@ pub fn swims(pos: Pos, factor: i32, ground: &dyn Ground) -> bool {
 const DIP_MM: i32 = 1200;
 const DIP_BELOW_MM: i32 = 1500;
 
-/// Is there open water here to drink from: at the feet, or a step away?
+/// Is there open water or a spring here to drink from: at the feet, or a step away?
 pub fn at_water(pos: Pos, factor: i32, ground: &dyn Ground) -> bool {
     let (around, below) = ([-DIP_MM, 0, DIP_MM].map(|mm| mm * factor), DIP_BELOW_MM * factor);
-    around.iter().any(|dx| {
-        around.iter().any(|dz| {
-            let level = ground.water(pos.x.saturating_add(*dx), pos.z.saturating_add(*dz));
-            level.is_some_and(|w| (-below..=below).contains(&w.saturating_sub(pos.y)))
+    ground.spring(pos, [around[2], below])
+        || around.iter().any(|dx| {
+            around.iter().any(|dz| {
+                let level = ground.water(pos.x.saturating_add(*dx), pos.z.saturating_add(*dz));
+                level.is_some_and(|w| (-below..=below).contains(&w.saturating_sub(pos.y)))
+            })
         })
-    })
 }
 
 /// The ladder that a body holds on to which neither jumps nor falls: the one within its grip, once its feet have left

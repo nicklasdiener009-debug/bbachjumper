@@ -1,4 +1,4 @@
-"""Crank and wheels spin; beam, connecting rod and pump rod follow the crank pin."""
+"""Crank and wheels spin; beam, connecting rod and pump rod follow the crank pin, and oil gushes at each stroke."""
 import math
 
 from mathutils import Matrix
@@ -26,6 +26,11 @@ def special(name, does, rest, film=True):
         return Row(name, 3, place)
     if name == "pump_rod":
         return Row(name, 3, lambda u: (Matrix.Translation((0, 0, -s.HEAD * s.beam(u))) @ rest, 1.0))
+    if name == "gush":              # oil comes while the rod goes up, and thins out to nothing while it sinks
+        def pour(u):
+            up = (s.beam(u - .01) - s.beam(u + .01)) * 12
+            return rest, 1.0 if up > .08 else 0.0
+        return Row(name, 3, pour)
     return None
 
 

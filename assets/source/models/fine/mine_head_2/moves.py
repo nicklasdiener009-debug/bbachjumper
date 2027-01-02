@@ -1,28 +1,38 @@
 """The winch turns one way and back: one bucket comes up as the other goes down. Rope paid out equals the turn of each wheel."""
-import math
+from mathutils import Matrix
 
+from mine_head_2.way import *
 from moves import Row, moved
 
-PERIOD = 12
-WAY = 3.6 / 2            # metres a bucket goes up and down from the middle
 
-
-def up(k, u):
-    """How far the bucket k stands above where it was built, at share u of the period."""
-    return (1 if k == "west" else -1) * WAY * (1 - math.cos(2 * math.pi * u))
+def at(x, y, z, angle=0.0):
+    return Matrix.Translation((x, y, z)) @ Matrix.Rotation(angle, 4, "X")
 
 
 def special(name, does, rest, film=True):
     k = name.split("_")[-1]
     if "hang" in does:
-        return Row(name, PERIOD, lambda u: (rest, does["hang"] - up(k, u)))
-    if "bucket" in does:
-        return Row(name, PERIOD, lambda u: (moved(rest, z=up(k, u)), 1.0))
+        return Row(name, PERIOD, lambda u: (rest, does["hang"] + eye(k, 0) - eye(k, u)))
+    if "bail" in does:
+        return Row(name, PERIOD, lambda u: (at(X[k], Y, eye(k, u)), 1.0))
+    if "tips" in does:
+        return Row(name, PERIOD, lambda u: (at(X[k], Y, eye(k, u) - PIVOT, -tilt(k, u)), 1.0))
+    if "load" in does:
+        return Row(name, PERIOD, lambda u: (at(X[k], Y, eye(k, u) - PIVOT, -tilt(k, u)), load(k, u)))
+    if "lump" in does:
+        k, way = does["lump"], ore(does["lump"], does["side"])
+
+        def place(u):
+            v = own(k, u)
+            if not START < v < END:
+                return Matrix.Translation(way(0)[0]), 0.0
+            spot, roll = way((v - START) / (END - START))
+            return at(*spot, roll), 1.0
+        return Row(f"lump_{k}_{does['side']}", PERIOD, place, phase=does["phase"])
     if "sheave" in does:
-        k = "west" if k == "top" else k
-        return Row(name, PERIOD, lambda u: (moved(rest, axis="x", angle=up(k, u) / does["sheave"]), 1.0))
+        return Row(name, PERIOD, lambda u: (moved(rest, axis="x", angle=(eye(k, u) - eye(k, 0)) / does["sheave"]), 1.0))
     if "drum" in does:
-        return Row(name, PERIOD, lambda u: (moved(rest, axis="x", angle=up("west", u) / does["drum"]), 1.0))
+        return Row(name, PERIOD, lambda u: (moved(rest, axis="x", angle=(eye("west", u) - LOW) / does["drum"]), 1.0))
     return None
 
 
