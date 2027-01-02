@@ -515,6 +515,8 @@
   "Next": {
     "Stay": {"silent": "nothing happens"},
     "Craft": {"silent": "heard as Screen.Craft"},
+    "Bag": "menu_open",
+    "Follow": "menu_over",
     "Sure": "menu_over",
     "Close": "menu_close",
     "Wish": {"silent": "what becomes of the wish is heard"},
