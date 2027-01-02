@@ -1,7 +1,7 @@
 //! Making a piece with components, putting it on, and finding out which reactions there are. Package A of
 //! docs/plan/GEAR.md.
 
-use super::{place_of, World};
+use super::{place_of, World, SECOND};
 use crate::commands::Who;
 use crate::gear::{most_of, smithed, whole_wear};
 use crate::tools::TOOL;
@@ -21,6 +21,8 @@ impl World {
             CraftAct::Swap { piece, socket, part } => self.swap_part(who, *piece, *socket, *part),
             CraftAct::Wear { piece, on } => self.wear_piece(who, *piece, *on),
             CraftAct::Refit { piece, base, work } => self.refit_tool(who, *piece, *base, *work),
+            CraftAct::Second { piece, on } => self.second_weapon(who, *piece, *on),
+            CraftAct::Change {} => self.change_weapons(who),
         }
     }
 
@@ -85,10 +87,8 @@ impl World {
         if piece.parts == base {
             return Err(Refusal::Invalid {});
         }
-        let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
-        bag.take(&cost)?;
-        self.count(|b| &mut b.used, &cost);
-        self.set_bag(who, bag);
+        let paid = self.can_pay(who, &cost)?;
+        self.pay(who, paid);
         piece.parts = base;
         if head {
             piece.works.past.mends = 0;
@@ -132,11 +132,8 @@ impl World {
         if !self.content.gear.fits(piece.item, &piece.works) {
             return Err(Refusal::Invalid {});
         }
-        let player = self.players.get(who.id).ok_or(Refusal::NotInGame {})?;
-        let mut bag = player.bag.clone();
-        bag.take(&cost)?;
-        self.count(|b| &mut b.used, &cost);
-        self.set_bag(who, bag);
+        let paid = self.can_pay(who, &cost)?;
+        self.pay(who, paid);
         piece.left = piece.left.min(whole_wear(self, &piece, 100));
         if let Some(pieces) = self.fights.pieces.get_mut(&who.id) {
             pieces[n] = piece;
@@ -211,11 +208,8 @@ impl World {
         if of_a_kind.filter(|p| tool || has_chosen_parts(&self.content, p)).count() >= most_of(&self.content, item) {
             return Err(Refusal::NoRoom {});
         }
-        let player = self.players.get(who.id).ok_or(Refusal::NotInGame {})?;
-        let (mut bag, maker) = (player.bag.clone(), player.team);
-        bag.take(&cost)?;
-        self.count(|b| &mut b.used, &cost);
-        self.set_bag(who, bag);
+        let (paid, maker) = (self.can_pay(who, &cost)?, who.team);
+        self.pay(who, paid);
         let mut piece = Piece { item, maker, left: 1, parts: base, works };
         let good = good_work(&self.content, work);
         piece.left = whole_wear(self, &piece, good);
@@ -276,6 +270,56 @@ impl World {
         Ok(())
     }
 
+    /// Where among the own pieces the second weapon is.
+    pub(crate) fn second(&self, id: PlayerId) -> Option<usize> {
+        self.fights.tagged(id, self.fights.kits.on(id, SECOND)?)
+    }
+
+    fn second_weapon(&mut self, who: Who, tag: u16, on: bool) -> Result<(), Refusal> {
+        self.may_change_gear(who.id)?;
+        let n = self.fights.tagged(who.id, tag).ok_or(Refusal::NoSuchThing {})?;
+        if !matches!(smithed(&self.content, self.pieces(who.id)[n].item), Some(Smithed::Weapon(_))) {
+            return Err(Refusal::NotPossibleHere {});
+        }
+        if !on {
+            if self.fights.kits.on(who.id, SECOND) != Some(tag) {
+                return Err(Refusal::Invalid {});
+            }
+            self.fights.kit_mut(who.id).on.remove(&(SECOND as u8));
+        } else if self.worn_places(who.id).contains(&(0, n)) {
+            return Err(Refusal::Invalid {});
+        } else {
+            self.fights.kit_mut(who.id).on.insert(SECOND as u8, tag);
+        }
+        Ok(())
+    }
+
+    /// Takes the second weapon in hand. Near a fight this goes too, with the weapon put away, but not in the middle of
+    /// being struck, on the ground or in the saddle.
+    fn change_weapons(&mut self, who: Who) -> Result<(), Refusal> {
+        if self.fights.has_fallen(who.id) || self.fights.is_open(who.id) {
+            return Err(Refusal::Busy {});
+        }
+        if self.animals.carries(who.id) {
+            return Err(Refusal::NotPossibleHere {});
+        }
+        // an arrow strikes with what its archer has in hand when it lands
+        if self.fights.arrows.iter().any(|a| a.by == who.id) {
+            return Err(Refusal::Busy {});
+        }
+        let second = self.second(who.id).ok_or(Refusal::NoSuchThing {})?;
+        let tag = self.pieces(who.id)[second].works.tag;
+        let held = self.worn_places(who.id).into_iter().find(|(place, _)| *place == 0);
+        let held = held.map(|(_, n)| self.pieces(who.id)[n].works.tag);
+        self.fights.kit_mut(who.id).on.remove(&(SECOND as u8));
+        self.put_on(who.id, tag);
+        if let Some(held) = held {
+            self.fights.kit_mut(who.id).on.insert(SECOND as u8, held);
+        }
+        self.discover(who);
+        Ok(())
+    }
+
     /// Puts on one of the own pieces, in place of what was there.
     pub(crate) fn put_on(&mut self, id: PlayerId, tag: u16) {
         let Some(piece) = self.fights.tagged(id, tag).map(|n| self.pieces(id)[n]) else { return };
@@ -290,7 +334,12 @@ impl World {
                 (gear.weapon, gear.fine) = (weapon, true);
                 gear.parts = Parts::from_packed(piece.parts).unwrap_or_default();
             }
-            Some(Smithed::Armour { part, make }) => gear.armour[part] = worn_as(make, piece.parts),
+            Some(Smithed::Armour { part, make }) => {
+                // what is on a further place is told by the piece itself
+                if let Some(armour) = gear.armour.get_mut(part) {
+                    *armour = worn_as(make, piece.parts);
+                }
+            }
             None => {}
         }
         self.set_gear(id, gear);

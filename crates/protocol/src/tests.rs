@@ -908,13 +908,13 @@ fn limits_hold_in_both_directions() {
         assert_eq!(ServerMessage::decode(Channel::Reliable, &bytes), Err(Bad::Value));
     }
 
-    // Nine places for what is worn, and five kinds of tools of which one goes first.
+    // Twelve places for what is worn, and five kinds of tools of which one goes first.
     let on = |place| {
         let news = crate::GearNews::Kit { on: vec![(place, 7)], now: 0, tuned: Default::default() };
         ServerMessage::GearNews { news }.encode()
     };
     let good: Vec<u8> = (0..=255).filter(|place| on(*place).is_ok()).collect();
-    assert_eq!(good, [0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 17, 18, 19, 20]);
+    assert_eq!(good, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 20]);
 }
 
 #[test]

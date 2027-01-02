@@ -416,6 +416,7 @@ impl PlayerCommand {
                 | Self::Forge { .. }
                 | Self::Equip { .. }
                 | Self::Mend { .. }
+                | Self::Gear { act: GearAct::Craft { act: crate::CraftAct::Change {} } }
         )
     }
 }
