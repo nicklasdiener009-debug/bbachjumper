@@ -63,8 +63,26 @@ if (What > 1.5)
     float heat = saturate(I.x * (1.0 - 0.42 * crust - 0.30 * saturate(Edge)) - 0.10 * (1.0 - I.x) * crust);
     return lerp(float3(0.55, 0.015, 0.0), float3(1.10, 0.22, 0.015), heat) * heat * heat * 1.9;
 }
-return Sheet * (What > 0.5 ? 0.0 : 3.0) * (I.z > 0.5 && I.z < 3.5 ? 0.12 : 1.0) * (0.85 + 0.15 * sin(Time * 9.0 + I.x * 50.0));
+return Sheet * (What > 0.5 ? 0.0 : 3.0) * (fmod(I.z, 16.0) > 0.5 && fmod(I.z, 16.0) < 3.5 ? 0.12 : 1.0) * (0.85 + 0.15 * sin(Time * 9.0 + I.x * 50.0));
 """, "in": {"Sheet": "float3", "I": "float4", "Time": "float", "What": "float", "P": "float3", "Edge": "float"}, "out": {}},
+    # The paint of the arm on a machine, by what it says: see `Sign` in crates/drawing. Everything else keeps its
+    # colour. In the dark the arm shines a little, and blinks when something is broken or somebody must choose.
+    "painted": {"text": """
+int Says = What < 0.5 && Slide > 7.5 ? (int)round(Slide) - 8 : 0;
+Shine = float3(0.0, 0.0, 0.0);
+if (Says < 1 || Says == 6)
+{
+    return C;
+}
+float3 Paint = Says == 1 ? float3(0.07, 0.34, 0.06)
+             : Says == 2 ? float3(0.62, 0.60, 0.54)
+             : Says == 3 || Says == 8 ? float3(0.72, 0.43, 0.03)
+             : Says == 4 ? float3(0.72, 0.17, 0.02)
+             : float3(0.48, 0.02, 0.015);
+float Blinks = Says == 7 || Says == 8 ? step(0.5, frac(Time)) : 0.5;
+Shine = Paint * (0.1 + 0.5 * Blinks);
+return lerp(C, Paint, 0.85);
+""", "in": {"C": "float3", "Slide": "float", "Time": "float", "What": "float"}, "out": {"Shine": "float3"}},
 }
 
 

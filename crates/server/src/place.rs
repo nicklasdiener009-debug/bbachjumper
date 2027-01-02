@@ -16,6 +16,10 @@ pub(crate) const ROOM_FOR_PARTS: usize = 256 << 10;
 /// still, everything waits for it.
 const MOST_AHEAD: u64 = 2 * STEPS_PER_SECOND;
 
+/// The save before something big may be as old as this, so that many such things in a row don't push
+/// the other saves out.
+const POINT_STEPS: u64 = 60 * STEPS_PER_SECOND;
+
 /// What the guests of a place are to be told.
 pub(crate) type Out = Vec<(ConnectionId, Vec<ServerMessage>)>;
 
@@ -29,13 +33,15 @@ pub(crate) struct Place {
     /// Something waits for the disk, so the next tick is flushed also when nobody plays here.
     pub hurry: bool,
     pub news: News,
+    /// The step of the newest save of this run.
+    saved: Option<u64>,
     /// Since this step saves fail, so only the log goes on.
     pub unsaved: Option<u64>,
 }
 
 impl Place {
     pub fn new(world: u64, game: Game, store: Store) -> Self {
-        Self { world, game, store, safe: 0, hurry: false, news: News::default(), unsaved: None }
+        Self { world, game, store, safe: 0, hurry: false, news: News::default(), saved: None, unsaved: None }
     }
 
     /// Notes an entry, then carries it out. The outer error means that nothing is safe any
@@ -119,14 +125,32 @@ impl Place {
     }
 
     fn save(&mut self, head: Head, sections: Vec<Section>) -> Result<(), String> {
+        let step = head.step;
         match self.store.begin_save_soon(head, sections) {
-            Ok(()) => Ok(()),
+            Ok(()) => {
+                self.saved = Some(step);
+                Ok(())
+            }
             Err(e @ ff_save::Error::SaveRunning) => {
                 say(&format!("no save now: {e}"));
                 Ok(())
             }
             Err(e) => Err(e.to_string()),
         }
+    }
+
+    /// Is the newest save too old to go back to, should the next thing turn out to be a mistake?
+    pub fn needs_point(&self) -> bool {
+        !self.store.is_saving() && self.saved.is_none_or(|at| at + POINT_STEPS <= self.game.step())
+    }
+
+    /// A save before something big, between two ticks. It takes its turn with the others in `older`.
+    pub fn save_point(&mut self, content: [u8; 32]) -> Result<(), String> {
+        if !self.needs_point() {
+            return Ok(());
+        }
+        let sections = self.game.sections();
+        self.save(Head::new(self.game.step(), self.world, content, &sections), sections)
     }
 
     /// In good order: a last save is written and the log is closed.

@@ -81,7 +81,7 @@ struct Game {
 impl Game {
     fn new(land: Land) -> Self {
         let c = content();
-        let mut a = Animals::new(Rules::new(&c).unwrap());
+        let mut a = Animals::new(Rules::new(&c, 1).unwrap());
         a.add(&c, HORSE, kind(&c, "riding_horse"), RED, Pos::new(0, land.height(0, 0), 0), 0);
         a.add(&c, CART, kind(&c, "cargo_rope"), RED, Pos::new(5000, land.height(5000, 0), 0), 0);
         Self { c, land, a, now: 0 }
@@ -293,7 +293,7 @@ fn a_horse_swims_and_a_cart_walks_on_the_bed() {
         assert!(g.run(1, GALLOP).is_empty(), "nobody is hurt");
         let (horse, cart) = (g.a.get(HORSE).unwrap(), g.a.get(CART).unwrap());
         if horse.pos.z > 60_000 && horse.pos.z < 65_000 {
-            (swam, fastest) = (swam + 1, fastest.max(horse.gait.mm_per_s()));
+            (swam, fastest) = (swam + 1, fastest.max(horse.gait.mm_per_s(1)));
             assert_eq!(horse.pos.y, WATER - 1500);
         }
         deepest = deepest.min(cart.pos.y);
@@ -320,11 +320,11 @@ fn a_skiff_is_rowed_on_water_and_pushed_on_land() {
     assert_eq!(g.mount(id, ANN, RED, bed), Ok(None));
     g.run(600, Reins { turn: 16_384, ..GALLOP });
     let rowed = g.a.get(id).unwrap();
-    assert_eq!((rowed.pos.y, rowed.gait.mm_per_s()), (WATER - 250, 6999));
+    assert_eq!((rowed.pos.y, rowed.gait.mm_per_s(1)), (WATER - 250, 6999));
     // Onto the bank it runs aground and is only pushed from there.
     g.run(1200, GALLOP);
     let aground = g.a.get(id).unwrap();
-    assert!(aground.pos.z > 79_000 && aground.gait.mm_per_s() <= 800, "{aground:?}");
+    assert!(aground.pos.z > 79_000 && aground.gait.mm_per_s(1) <= 800, "{aground:?}");
     assert_eq!(aground.pos.y, river(0, aground.pos.z));
 }
 
@@ -426,7 +426,7 @@ fn wild(rng: &mut Rng) -> Land {
         let (x, y, z) = (v(-30_000, 30_000), v(-1000, 5000), v(-30_000, 30_000));
         solids.push(wall((x, y, z), (x + v(20, 6000), y + v(100, 3000), z + v(20, 6000))));
     }
-    let starts = [body(Pos::default()), body(Pos::new(5000, 0, 0))];
+    let starts = [body(Pos::default(), 1), body(Pos::new(5000, 0, 0), 1)];
     solids.retain(|b| starts.iter().all(|s| !b.overlaps(s)));
     Land { height, solids, water: None, soft: false }
 }
@@ -463,7 +463,7 @@ fn random_rides_stay_out_of_everything() {
             }
             for (id, m) in g.a.all() {
                 assert!(m.pos.y >= g.land.height(m.pos.x, m.pos.z), "seed {seed} step {step} {id:?}");
-                free(&body(m.pos));
+                free(&body(m.pos, 1));
             }
             if step % 500 == 0 {
                 let mut bytes = vec![];
@@ -479,7 +479,7 @@ fn random_rides_stay_out_of_everything() {
 
 fn read(c: &Content, bytes: &[u8]) -> Result<Animals, ff_base::Bad> {
     let mut r = Reader::new(bytes);
-    let animals = Animals::read(Rules::new(c).unwrap(), c, 9, &mut r)?;
+    let animals = Animals::read(Rules::new(c, 1).unwrap(), c, 9, &mut r)?;
     r.end().map(|()| animals)
 }
 
@@ -535,16 +535,16 @@ fn damaged_bytes_are_refused_or_read_but_never_panic() {
 fn a_missing_number_is_named() {
     let mut c = content();
     c.balance.remove("horse_health");
-    assert!(Rules::new(&c).unwrap_err().contains("horse_health"));
+    assert!(Rules::new(&c, 1).unwrap_err().contains("horse_health"));
     c.balance.insert("horse_health".into(), -1);
-    assert!(Rules::new(&c).unwrap_err().contains("horse_health"));
+    assert!(Rules::new(&c, 1).unwrap_err().contains("horse_health"));
 }
 
 /// A client takes the same steps ahead of the server's answer.
 #[test]
 fn the_riders_own_steps_are_the_servers() {
     let mut g = Game::ridden(flat(vec![wall((-9000, 0, 30_000), (3000, 3000, 30_500))]));
-    let limits = Rules::new(&g.c).unwrap().limits(&g.c, g.horse().kind);
+    let limits = Rules::new(&g.c, 1).unwrap().limits(&g.c, g.horse().kind);
     let (mut pos, mut gait) = (g.horse().pos, g.horse().gait);
     for step in 0..600_u16 {
         let reins = Reins { turn: step * 40, ..GALLOP };
@@ -572,7 +572,7 @@ fn a_gallop_on_steep_land_never_ends_in_a_solid() {
         }
     }
     let c = content();
-    let mut limits = Rules::new(&c).unwrap().limits(&c, kind(&c, "riding_horse"));
+    let mut limits = Rules::new(&c, 1).unwrap().limits(&c, kind(&c, "riding_horse"));
     let mut rng = Rng::new(5, "hills");
     for run in 0..6000 {
         // Also at the most that the rules allow, 40 m/s.
@@ -589,7 +589,7 @@ fn a_gallop_on_steep_land_never_ends_in_a_solid() {
         let mut gait = ff_animals::Gait { speed: limits.fastest, ..Default::default() };
         for step in 0..70 {
             ride(&mut pos, &mut gait, &GALLOP, &limits, &hill, &hill);
-            let inside = hill.1.iter().any(|b| b.overlaps(&body(pos))) || pos.y < hill.height(pos.x, pos.z);
+            let inside = hill.1.iter().any(|b| b.overlaps(&body(pos, 1))) || pos.y < hill.height(pos.x, pos.z);
             assert!(!inside, "slope {slope} run {run} step {step}: {pos:?}");
         }
     }
@@ -630,7 +630,7 @@ fn a_hurt_one_heals_before_it_is_given_back() {
 #[test]
 fn the_highest_speed_has_a_number() {
     let gait = ff_animals::Gait { speed: 43_690_666, ..Default::default() };
-    assert_eq!((gait.possible(), gait.mm_per_s()), (true, 39_999));
+    assert_eq!((gait.possible(1), gait.mm_per_s(1)), (true, 39_999));
 }
 
 #[test]
@@ -693,4 +693,87 @@ fn an_airship_rests_only_where_one_may_get_off_and_building_near_it_does_not_thr
     g.run(1200, Reins { climb: -1, ..Reins::default() });
     assert_eq!(g.a.get(ship).unwrap().pos.y, 3000, "on the block");
     assert!(!g.a.aloft(&g.c, ANN, &g.land, &g.land), "what it rests on, one gets off at");
+}
+
+/// The land twelve times finer: a horse, its way round a wall and a deer are as on the plain one, twelve times as far.
+#[test]
+fn on_a_finer_land_everything_goes_the_same_way() {
+    use ff_animals::way::{self, Ways};
+    use ff_animals::{Wild, WildRules};
+    const N: i32 = 12;
+    struct Fine<'a>(&'a Land);
+    impl Ground for Fine<'_> {
+        fn scale(&self) -> i32 {
+            N
+        }
+        fn height(&self, x: i32, z: i32) -> i32 {
+            self.0.height(x.div_euclid(N), z.div_euclid(N)) * N
+        }
+        fn inside(&self, x: i32, z: i32) -> bool {
+            self.0.inside(x / N, z / N)
+        }
+        fn water(&self, x: i32, z: i32) -> Option<i32> {
+            self.0.water(x.div_euclid(N), z.div_euclid(N)).map(|w| w * N)
+        }
+    }
+    let big = |p: Pos| Pos::new(p.x * N, p.y * N, p.z * N);
+    impl Solids for Fine<'_> {
+        fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
+            let big = |p: Pos| Pos::new(p.x * N, p.y * N, p.z * N);
+            let all = self.0.solids.iter().map(|b| Box3 { low: big(b.low), high: big(b.high) });
+            all.filter(|b| b.overlaps(area)).for_each(|b| each(&b));
+        }
+    }
+    let c = content();
+    let walls = vec![wall((-3000, 0, 20_000), (6000, 2500, 20_400)), wall((-9000, 0, 9000), (-7000, 250, 12_000))];
+    let plain = Land { height: river, solids: walls, water: Some(WATER), soft: false };
+    let fine = Fine(&plain);
+
+    let ride = |land: (&dyn Ground, &dyn Solids)| {
+        let scale = land.0.scale();
+        let mut a = Animals::new(Rules::new(&c, scale).unwrap());
+        a.add(&c, HORSE, kind(&c, "riding_horse"), RED, Pos::new(0, 9000 * scale, 0), 0);
+        let mut seen = vec![];
+        let (mut falls, mut now) = (0, 0);
+        assert_eq!(a.mount(HORSE, (ANN, RED, a.get(HORSE).unwrap().pos), &|_| true, land.0, land.1), Ok(None));
+        for (steps, reins) in [
+            (100, Reins::default()),
+            (200, GALLOP),
+            (900, Reins { turn: 49_152, ..TROT }),
+            (500, GALLOP),
+            (200, Reins { turn: 9000, ..GALLOP }),
+        ] {
+            for _ in 0..steps {
+                falls += a.step(&c, now, &|_| Some(reins), land.0, land.1).len();
+                now += 1;
+            }
+            seen.push((a.get(HORSE).unwrap().pos, a.get(HORSE).unwrap().gait.mm_per_s(scale)));
+        }
+        (seen, falls, a.health_pct(&c, HORSE))
+    };
+    let (one, other) = (ride((&plain, &plain)), ride((&fine, &fine)));
+    assert_eq!((one.1, one.2), (other.1, other.2));
+    assert!(one.0.iter().any(|(p, _)| p.z > 40_000), "{one:?}");
+    for ((a, speed), (b, fast)) in one.0.iter().zip(&other.0) {
+        assert!(big(*a).distance(*b) < 150 * N as u64 && speed.abs_diff(*fast) < 20, "{one:?} {other:?}");
+    }
+
+    let (from, to) = ((0, 15_000), (500, 26_000));
+    let of = |(x, z): (i32, i32)| (x * N, z * N);
+    let way = |land: way::Land, from, to| Ways::default().find(land, from, to).unwrap();
+    let (near, far) = (way::Land { ground: &plain, solids: &plain }, way::Land { ground: &fine, solids: &fine });
+    let round = way(near, from, to);
+    assert!(round.len() > 2);
+    assert_eq!(way(far, of(from), of(to)), round.iter().map(|p| of(*p)).collect::<Vec<_>>());
+
+    let wild = |scale| Wild::new(WildRules::new(&c, scale), 7, vec![(1000 * scale, 21_000 * scale); 5], vec![]);
+    let (mut few, mut many) = (wild(1), wild(N));
+    for step in (0..6000).step_by(50) {
+        if step == 2000 {
+            few.scare(near, 0, step, (0, 9000), |_, _| true);
+            many.scare(far, 0, step, of((0, 9000)), |_, _| true);
+        }
+        let (a, b) = (few.look(near, 0, step).unwrap(), many.look(far, 0, step).unwrap());
+        assert!(a.x.abs_diff(b.x / N) < 150 && a.z.abs_diff(b.z / N) < 150 && a.fleeing == b.fleeing, "{a:?} {b:?}");
+    }
 }

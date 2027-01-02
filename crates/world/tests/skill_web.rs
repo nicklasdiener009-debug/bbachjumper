@@ -273,7 +273,7 @@ fn a_chest_holds_a_map_of_the_nearest_unknown_vein() {
     let before = known(&g);
     g.walk(at.x, at.z);
     g.w.take_events();
-    g.run(2 * STEPS_PER_SECOND as u32);
+    g.act(PlayerCommand::PickUpFind { at });
     assert!(g.w.cache_is_empty(at));
     assert_eq!(known(&g), before + 1);
     let _ = bo;

@@ -27,7 +27,7 @@ impl World {
             low: Pos::new(pos.x.min(at.x), pos.y.min(at.y) + 1, pos.z.min(at.z)),
             high: Pos::new(
                 pos.x.max(at.x) + 1,
-                pos.y.max(at.y) + ff_players::body(pos).high.y - pos.y,
+                pos.y.max(at.y) + ff_players::body(pos, self.scale()).high.y - pos.y,
                 pos.z.max(at.z) + 1,
             ),
         };
