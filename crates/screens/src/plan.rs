@@ -516,9 +516,21 @@ pub fn plan(all: &Catalogue, open: &Open, wish: &Wish) -> Plan {
         let bound = all.recipes.get(&p.of).is_some_and(|r| r.region.is_some() || r.from_m.is_some());
         !bound || p.outputs.iter().any(|o| o.item == wish.product) || wish.pins.get(&p.main) == Some(&p.id)
     };
+    // A patch that gives back more of what was sown in it is for starting by hand: where there is another way to get
+    // the same, no plan counts on it unless chosen.
+    let sows = |p: &Process| p.inputs.iter().any(|i| i.item == p.main);
+    let sown = |p: &Process| {
+        sows(p) && wish.pins.get(&p.main) != Some(&p.id) && every.iter().any(|q| q.main == p.main && !sows(q))
+    };
     let allowed: Vec<Process> = every
         .iter()
-        .filter(|p| anywhere(p) && pinned(p) && powered(p) && !(wish.bring.contains(&p.main) && p.main != wish.product))
+        .filter(|p| {
+            anywhere(p)
+                && !sown(p)
+                && pinned(p)
+                && powered(p)
+                && !(wish.bring.contains(&p.main) && p.main != wish.product)
+        })
         .cloned()
         .collect();
     let mut list = relevant(all, allowed, wish);

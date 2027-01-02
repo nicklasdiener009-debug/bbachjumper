@@ -1,7 +1,7 @@
 {
   "note": "What the chests at the places of the big map hold. A chest gives one of its lines, times (tier + 1) / 2, to whoever walks up to it, and fills again after refill_minutes of play. The last kinds are no chests but lie or grow about on the land (world/small_places.py).",
   "refill_minutes": 120,
-  "refill_minutes_of": {"millcaps": 10, "mushrooms": 45, "berries": 45, "nuts": 45, "nest": 60, "herbs": 45, "poppies": 45, "branches": 45, "flax_tufts": 45, "stones": 60, "clay_lumps": 60, "iron_bits": 60, "copper_bits": 60, "lost_bundle": 180},
+  "refill_minutes_of": {"millcaps": 10, "mushrooms": 45, "berries": 45, "nuts": 45, "nest": 60, "herbs": 45, "poppies": 45, "branches": 45, "flax_tufts": 45, "grass_tufts": 45, "stones": 60, "clay_lumps": 60, "iron_bits": 60, "copper_bits": 60, "lost_bundle": 180},
   "kinds": {
     "ruin": [["cut_stone", 20], ["brick", 30], ["mortar", 20], ["nail", 30]],
     "cave": [["iron_ore", 40], ["copper_ore", 40], ["coal", 30], ["limestone", 40]],
@@ -22,6 +22,7 @@
     "fishing_hut": [["rope", 20], ["linen_thread", 25], ["barrel", 4], ["plank", 25]],
     "roadside_camp": [["nail", 30], ["rope", 12], ["plank", 20], ["linen_bandage", 6]],
     "herbs": [["wild_herb", 3]],
+    "grass_tufts": [["meadow_grass", 8]],
     "millcaps": [["millcap", 2]],
     "flax_tufts": [["flax", 2]],
     "mushrooms": [["wild_mushroom", 3]],

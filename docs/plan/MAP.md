@@ -69,6 +69,7 @@ commands (`crates/api`), in fixed steps.
 | Old machines that give plans (blueprint hunting) | `crates/world/src/blueprints.rs`, `Map::old_machines`, HUD in `crates/menus/src/screens/hud.rs` |
 | Two-player ledger crossing | `crates/crossing-tests/tests/crossing.rs` (set `FF_ABBEY` to the generated pack) |
 | Bedded fields, Stock Pen produce and Copper Kitchen | `content/source/recipes.txt`, `trades.json`, ground, neighbours and seed in `crates/factory/src/fields.rs`, who stands beside whom in `crates/world/src/aid.rs`, shown in `crates/menus/src/screens/machine.rs`, tracks in `crates/world/src/wild.rs`, two-player tests in `crates/server/tests/workshops.rs` |
+| Garden Plot (grows without power) | machine in `content/source/build.py`, `*_patch` in `recipes.txt`, unlocked in `charters.txt`; test `a_garden_plot_grows_without_power` in `crates/server/tests/workshops.rs` |
 | How animals look and move | `unreal/Source/FFPeople/Private/`: `FFBeast.cpp` (bones, gaits, feet), `FFAnimals.cpp` (which does what; horses come through `FFLink/Public/FFHorses.h`); tests `unreal/Make/people_test/beasts.cpp` |
 | Game to hunt | `crates/animals/src/wild.rs`, `crates/world/src/wild.rs` (numbers: `wild_...` in `content/source/animals.json`) |
 | Geese, goats and stags of one country | `LOCAL_HERDS` in `crates/world/src/wild.rs`, the stag's charge in `crates/world/src/beasts.rs`, numbers `wild_goose_*`, `wild_goat_*`, `wild_stag_*`, `stag_*`, tests `crates/world/tests/locals.rs`; flight in `FFBeast.cpp` (`Spread`) |

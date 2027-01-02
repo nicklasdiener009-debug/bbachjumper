@@ -4,7 +4,7 @@
 First Camp | | stick, loose_stone, millcap_bite, nut_bite, mushroom_bite, egg_bite, stone_axe, stone_pick, iron_bar, plank, timber_beam, peg | work_bench, clay_hearth, camp_chest, timber_foundation, timber_foundation_stairs | | stone_axe
 ## stage 1
 First Tools | 20 plank, 10 iron_bar | nail, iron_axe, iron_pick, flax_fibre, oak_bast, linen_thread, rope | shaping_bench, chest, hand_crank, wood_engine, horse_mill, plank_floor, timber_stairs, timber_ladder, timber_post, timber_wall, timber_door, timber_belt_wall, plank_belt_floor, shingle_roof, shingle_ridge, timber_gable, timber_gable_half, name_board, fingerpost, raising_crane, fire_stack, sounding_stake, flood_gate, log_slide, log_boom, lamp_post, rail_fence, hedge, flower_box, bench, trestle_table, boardwalk | shaft_1, belt_1, goods_post | shaping_bench
-The First Field | 40 plank, 30 nail | birch_plank, pine_plank | farmstead, trencher_table | | farmstead
+The First Field | 40 plank, 30 nail | birch_plank, pine_plank, barley_patch, flax_patch, berry_patch | farmstead, trencher_table, garden_plot | | farmstead
 Fire and Iron | 30 iron_bar, 20 timber_beam | iron_strap | hearth, bedroll, brazier, rain_barrel | | hearth
 First Mine | 20 timber_beam, 60 nail, 8 rope | charcoal, birch_charcoal, pine_charcoal, hazel_rod | mine_head_1, foresters_lodge | cargo_rope | mine_head_1
 Moving Goods | 80 plank, 20 iron_strap, 16 rope | wet_brick, cut_stone | |  | cut_stone
