@@ -282,7 +282,12 @@ impl World {
                 (gear.weapon, gear.fine) = (weapon, true);
                 gear.parts = Parts::from_packed(piece.parts).unwrap_or_default();
             }
-            Some(Smithed::Armour { part, make }) => gear.armour[part] = worn_as(make, piece.parts),
+            Some(Smithed::Armour { part, make }) => {
+                // what is on a further place is told by the piece itself
+                if let Some(armour) = gear.armour.get_mut(part) {
+                    *armour = worn_as(make, piece.parts);
+                }
+            }
             None => {}
         }
         self.set_gear(id, gear);

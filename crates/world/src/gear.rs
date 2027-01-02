@@ -21,7 +21,7 @@ use ff_api::{GearCode, PlayerId, Refusal, OWN_MAKER};
 use ff_base::Rng;
 use ff_combat::{
     armour_item, armour_of, fine_item, good_work, make_of, most_wear, plies_of, scarred_full, scarred_mend_cost,
-    weapon_of, worn_as, Gear, Parts, Smithed, Tuned, FISTS, MAKES, PIECE, WEAPONS,
+    weapon_of, worn_as, Gear, Parts, Smithed, Tuned, FISTS, MAKES, PIECE, PLACES_OF_ARMOUR, WEAPONS,
 };
 use ff_content::{Content, ItemId, Stat, Works};
 use ff_players::Bag;
@@ -40,7 +40,8 @@ pub(crate) fn most_of(content: &Content, item: ItemId) -> usize {
 
 /// The goods of every kind of piece there is in this content.
 pub(crate) fn kinds(content: &Content) -> impl Iterator<Item = ItemId> + '_ {
-    let armour = (0..3).flat_map(|part| (1..MAKES.len() as u8).filter_map(move |make| armour_item(part, make)));
+    let parts = 0..PLACES_OF_ARMOUR.len();
+    let armour = parts.flat_map(|part| (1..MAKES.len() as u8).filter_map(move |make| armour_item(part, make)));
     let weapons = (0..WEAPONS.len() as u8).filter_map(fine_item);
     let fitted = content.gear.patterns.iter().flat_map(|p| p.goods.iter().copied());
     armour.chain(weapons).filter_map(|name| content.find_item(name)).chain(fitted)
@@ -149,7 +150,16 @@ impl World {
         let mut gear = self.fights.gear(who.id);
         match what {
             Smithed::Weapon(weapon) => (gear.weapon, gear.fine, gear.parts) = (weapon, true, parts),
-            Smithed::Armour { part, make } => gear.armour[part] = worn_as(make, packed),
+            Smithed::Armour { part, make } => match gear.armour.get_mut(part) {
+                Some(piece) => *piece = worn_as(make, packed),
+                // a further place is known by the piece that is on in it
+                None => {
+                    if let Some(tag) = self.pieces(who.id).last().map(|p| p.works.tag) {
+                        self.put_on(who.id, tag);
+                    }
+                    return Ok(());
+                }
+            },
         }
         self.set_gear(who.id, gear);
         Ok(())
@@ -182,8 +192,8 @@ impl World {
         // the one that is worn or held, else the most worn of its kind
         let gear = self.fights.gear(who.id);
         let armour = armour_of(&self.content, item)
-            .filter(|(part, make)| make_of(gear.armour[*part]) == *make)
-            .map(|(part, _)| plies_of(gear.armour[part]));
+            .filter(|(part, make)| make_of(gear.worn(*part)) == *make)
+            .map(|(part, _)| plies_of(gear.worn(part)));
         let weapon = gear.fine && weapon_of(&self.content, item) == Some(gear.weapon);
         let on = crate::kit::place_of(&self.content, item).and_then(|place| self.fights.kits.on(who.id, place));
         let held = armour.or(weapon.then_some(gear.parts.packed())).and_then(|parts| in_use(pieces, on, item, parts));
@@ -312,7 +322,9 @@ impl World {
             let mut gear = self.fights.gear(player);
             for p in on {
                 if let Some((part, make)) = armour_of(&self.content, p.item) {
-                    gear.armour[part] = worn_as(make, p.parts);
+                    if let Some(piece) = gear.armour.get_mut(part) {
+                        *piece = worn_as(make, p.parts);
+                    }
                 }
             }
             let weapon =
@@ -424,16 +436,28 @@ impl World {
     /// a blow older. `weapon` is what struck, if it can wear out.
     /// True when a plate that was torn off took the whole blow with it.
     pub(crate) fn worn(&mut self, by: PlayerId, who: PlayerId, part: usize, weapon: Option<u8>, harm: u32) -> bool {
-        let caught = self.armour_struck(who, part, harm);
+        let piece = self.struck_piece(who, part);
+        let caught = piece.is_some_and(|piece| self.armour_struck(who, piece, part, harm));
         if let Some(weapon) = weapon {
             self.weapon_struck(by, weapon);
         }
-        let worn = self.fights.gear(who);
-        let piece = PIECE.get(part).and_then(|&p| armour_item(p, make_of(worn.armour[p])));
-        self.wear(who, piece, PIECE.get(part).map_or(0, |&p| plies_of(worn.armour[p])));
+        if let Some(piece) = piece {
+            let worn = self.fights.gear(who).worn(piece);
+            self.wear(who, armour_item(piece, make_of(worn)), plies_of(worn));
+        }
         let held = self.fights.gear(by);
         self.wear(by, weapon.filter(|w| held.fine && *w == held.weapon).and_then(fine_item), held.parts.packed());
         caught
+    }
+
+    /// The armour part that takes a blow on this part of the body. Where two cover it, chance says which, by what they
+    /// cover of it.
+    fn struck_piece(&self, who: PlayerId, part: usize) -> Option<usize> {
+        PIECE.get(part)?;
+        let (main, further) = self.fights.rules.layers(&self.fights.gear(who), part);
+        let Some((further, share)) = further else { return Some(main) };
+        let mut rng = Rng::new(self.seed, &format!("cover {} {part} {}", who.0, self.step));
+        Some(if rng.below(100) < share as u64 { further } else { main })
     }
 
     pub(crate) fn wear(&mut self, id: PlayerId, item: Option<&str>, parts: u32) {
