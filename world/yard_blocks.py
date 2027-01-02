@@ -541,15 +541,15 @@ def shift(models, by):
 
 
 def as_models(models):
-    """The .ffmodels file the game draws the blocks by (FFBlocks.cpp): the factory's meshes by name, where each
-    stands (metres east, up, north; degrees from east towards north), and which blocks it hides."""
+    """The .ffmodels file the game draws the blocks by (FFBlocks.cpp): the factory's meshes by name (one with a path
+    of its own by that), where each stands (metres east, up, north; degrees from east towards north), and which blocks it hides."""
     names = list(dict.fromkeys(one[0] for one in models))
     copies, hidden = [], []
     for name, x, y, z, turn, mine in models:
         row = names.index(name)
         copies.append([row, round(x, 3), round(y, 3), round(z, 3), turn, 1, 1, 1])
         hidden += [[k, row] for k in mine]
-    return json.dumps({"meshes": [f"/Game/Made/Factory/Models/{name}" for name in names], "copies": copies, "over": [],
+    return json.dumps({"meshes": [name if name.startswith("/") else f"/Game/Made/Factory/Models/{name}" for name in names], "copies": copies, "over": [],
                        "hidden": sorted(hidden)}, separators=(",", ":"))
 
 

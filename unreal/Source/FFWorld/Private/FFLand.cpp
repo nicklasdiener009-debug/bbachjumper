@@ -45,8 +45,9 @@ namespace
 	/// Plants keep so far from a floor's edge, and grow freely under one that lies this high above them.
 	constexpr double FloorEdge = 12.0, FloorHigh = 150.0;
 	/// Beside whatever is built the ground is trodden: this far in cm beside the smallest things, by this share of its longer
-	/// side farther beside large ones, and nowhere farther than FeetWide. FeetFull of it is as good as bare at first.
-	constexpr double FeetLeast = 180.0, FeetShare = .4, FeetWide = 450.0;
+	/// side farther beside large ones, and nowhere farther than FeetWide. What small players build is no larger than a tuft:
+	/// there it is FeetSmall, as far as a piece of turf reaches. FeetFull of it is as good as bare at first.
+	constexpr double FeetLeast = 180.0, FeetSmall = 90.0, FeetShare = .4, FeetWide = 450.0;
 	constexpr float FeetFull = .9f, FeetFalls = 1.2f;
 	/// Along a belt from so far beside its middle on, so far, and less.
 	constexpr double WayWide = 45.0, WayFeet = 200.0;
@@ -302,7 +303,8 @@ void AFFLand::AddOre(const FfCatalogue& All, const FfOre& Ore)
 	const bool Listed = Ore.resource >= 0 && size_t(Ore.resource) < All.resource_count;
 	if (const FFOre::Look* Look = Listed ? FFOre::LookOf(All.resources[Ore.resource].key) : nullptr)
 	{
-		Ores.Add({Ore.pos.z / 1000.0 - Corner / 100.0, Ore.pos.x / 1000.0 - Corner / 100.0, Look, uint32(Ore.number), Ore.purity});
+		const FFPlace::Cm At = FFPlace::FromMillimetres(Ore.pos.x, Ore.pos.y, Ore.pos.z);
+		Ores.Add({(At.X - Corner) / 100.0, (At.Y - Corner) / 100.0, Look, uint32(Ore.number), Ore.purity});
 	}
 }
 
@@ -499,11 +501,11 @@ void AFFLand::ShowFloods()
 			continue;
 		}
 		// Unreal's X is north, and the plane is 1 m wide.
-		const FfPos& Low = Corners[2 * i];
-		const FfPos& High = Corners[2 * i + 1];
-		const FVector Middle((double(Low.z) + High.z) / 20.0, (double(Low.x) + High.x) / 20.0, Low.y / 10.0);
+		const FFPlace::Cm Low = FFPlace::FromMillimetres(Corners[2 * i].x, Corners[2 * i].y, Corners[2 * i].z);
+		const FFPlace::Cm High = FFPlace::FromMillimetres(Corners[2 * i + 1].x, Corners[2 * i + 1].y, Corners[2 * i + 1].z);
+		const FVector Middle((Low.X + High.X) / 2.0, (Low.Y + High.Y) / 2.0, Low.Z);
 		Pool->SetWorldLocationAndRotation(Middle, FRotator::ZeroRotator);
-		Pool->SetWorldScale3D(FVector((double(High.z) - Low.z) / 1000.0, (double(High.x) - Low.x) / 1000.0, 1.0));
+		Pool->SetWorldScale3D(FVector((High.X - Low.X) / 100.0, (High.Y - Low.Y) / 100.0, 1.0));
 	}
 }
 
@@ -562,8 +564,8 @@ void AFFLand::OnFrame(const FfFrame& Frame)
 			FFloor Floor{FBox2D(ForceInit), 0.0, {}};
 			for (size_t k = 0; k < One.point_count; ++k)
 			{
-				// In mm: x to the east, y up, z to the north.
-				Floor.Way.Emplace(One.points[k].z / 10.0, One.points[k].x / 10.0, One.points[k].y / 10.0);
+				const FFPlace::Cm Point = FFPlace::FromMillimetres(One.points[k].x, One.points[k].y, One.points[k].z);
+				Floor.Way.Emplace(Point.X, Point.Y, Point.Z);
 				Floor.Area += FVector2D(Floor.Way.Last());
 			}
 			Stand(One.entity, MoveTemp(Floor));
@@ -578,8 +580,9 @@ void AFFLand::OnFrame(const FfFrame& Frame)
 			}
 			// In mm: x to the east, z to the north.
 			const FVector2D Half = One.turn % 2 ? FVector2D(What.extent.x, What.extent.z) : FVector2D(What.extent.z, What.extent.x);
-			const FVector2D Middle(One.pos.z / 10.0, One.pos.x / 10.0);
-			Stand(One.entity, {FBox2D(Middle - Half / 20.0, Middle + Half / 20.0).ExpandBy(FloorEdge), One.pos.y / 10.0, {}});
+			const FFPlace::Cm At = FFPlace::FromMillimetres(One.pos.x, One.pos.y, One.pos.z);
+			const FVector2D Middle(At.X, At.Y), Reach = Half / 20.0 * FFPlace::Built() + FloorEdge * FFPlace::Built();
+			Stand(One.entity, {FBox2D(Middle - Reach, Middle + Reach), At.Z, {}});
 			break;
 		}
 	}
@@ -613,7 +616,7 @@ float AFFLand::FFloor::Trodden(const FVector& Foot) const
 			return 0.f;
 		}
 		const double Away = FMath::Sqrt(Area.ComputeSquaredDistanceToPoint(Flat));
-		const double Wide = FMath::Min(FeetWide, FeetLeast + FeetShare * Area.GetSize().GetMax());
+		const double Wide = FMath::Min(FeetWide, (FFPlace::Scale() > 1.0 ? FeetSmall : FeetLeast) + FeetShare * Area.GetSize().GetMax());
 		return Away <= 0.0 ? 1.f : FMath::Clamp(FeetFalls * float(1.0 - Away / Wide), 0.f, FeetFull);
 	}
 	const auto Worn = [](double Away) { return float(1.0 - FMath::Clamp(Away / WayFeet, 0.0, 1.0)); };
@@ -1066,6 +1069,8 @@ bool AFFLand::Grow(const FVector& Eyes)
 		const FString Name = UTF8_TO_TCHAR(Plants[One.Plant].Name);
 		// Berries, nuts and dry sticks show on a bush until someone has picked it.
 		const FFFGrowthLook* Look = Bush && !Empty[i - Sown] ? Looks->Growth.Find(FName(Name + TEXT("_full"))) : nullptr;
+		// Turf is made for an eye above it. Whoever is small walks between its blades.
+		Look = Look || FFPlace::Scale() <= 1.0 ? Look : Looks->Growth.Find(FName(Name + TEXT("_small")));
 		Look = Look ? Look : Looks->Growth.Find(FName(Name));
 		UStaticMesh* Shape = Look && Look->Shapes.Num() ? Look->Shapes[One.Pick % Look->Shapes.Num()].Get() : nullptr;
 		if (!Shape || (Plants[One.Plant].Clutter && !Less.Clutter) || (Look->Flies && Less.Wind <= 0.f))
