@@ -421,11 +421,11 @@ impl World {
         if self.step.is_multiple_of(STEPS_PER_SECOND) {
             self.tick_needs();
             self.mend_slowly();
+            self.refill_caches();
         }
         self.watch_deals();
         self.find_places();
         self.tick_ground();
-        self.open_caches();
         self.work_veins();
         self.drift();
         self.wear_tracks();

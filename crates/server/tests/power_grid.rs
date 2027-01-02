@@ -79,7 +79,7 @@ fn a_tower_carries_a_bench_and_a_clutch_saves_the_pin() {
     let mut content = easy_content();
     let bench = content.find_machine("shaping_bench").unwrap();
     // More than the horse gives.
-    content.machines[usize::from(bench.0)].power_w = 30_000;
+    content.machines[usize::from(bench.0)].power_w = 36_000;
     let recipe = content.recipes.iter().position(|r| r.machines.contains(&bench)).unwrap();
     let recipe = RecipeId(recipe as u16);
     let inputs = content.recipe(recipe).unwrap().inputs.clone();
@@ -126,7 +126,7 @@ fn a_tower_carries_a_bench_and_a_clutch_saves_the_pin() {
     s.until(30, "the tower helps", |s| {
         both.iter().all(|p| {
             let power = s.players[*p].client.power(table);
-            power.is_some_and(|p| p.demand == 30_000 && p.supply == 30_000)
+            power.is_some_and(|p| p.demand == 36_000 && p.supply == 36_000)
         })
     });
 
@@ -136,7 +136,7 @@ fn a_tower_carries_a_bench_and_a_clutch_saves_the_pin() {
     s.until(120, "the clutch opens", |s| both.iter().all(|p| !closed(s, *p)));
     for p in both {
         let power = s.players[p].client.power(mill).unwrap();
-        assert_eq!((power.supply, power.demand), (20_000, 0));
+        assert_eq!((power.supply, power.demand), (24_000, 0));
     }
     // A signal doesn't close what opened for want of power.
     let lever = put_up(&mut s, ada, "signal_lever", at.x - 5000, at.z + 3000);

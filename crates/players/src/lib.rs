@@ -177,12 +177,17 @@ impl Who {
             self.mining = None;
             return None;
         }
+        let one = Stack { item, amount: 1 };
+        // No stroke begins whose piece would have no place.
+        if spent == 0 && !self.player.bag.fits(content, &[one]) {
+            self.mining = None;
+            return None;
+        }
         let done = (u64::from(spent) + 1) * u64::from(self.pace.gather) >= u64::from(MINE_STEPS) * 100;
         if !done && spent + 1 < SLOWEST_STEPS {
             self.mining = Some((item, spent + 1));
             return None;
         }
-        let one = Stack { item, amount: 1 };
         let fits = self.player.bag.add(content, &[one]).is_ok();
         self.mining = fits.then_some((item, 0));
         fits.then_some(one)

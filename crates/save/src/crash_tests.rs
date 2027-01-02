@@ -182,8 +182,8 @@ impl Life {
         let names = self.disk.names();
         let count = |end: &str| names.iter().filter(|n| n.ends_with(end)).count();
         assert!(count(".save") <= KEPT_SAVES + 1 && count(".tmp") == 0, "{names:?}");
-        // One for each span, and the spans double: 10 steps in tests.
-        assert!(count(".older") <= 8, "{names:?}");
+        // The newest few, and one for each span; the spans double: 10 steps in tests.
+        assert!(count(".older") <= 8 + crate::store::KEPT_OLDER, "{names:?}");
     }
 
     /// Every way of falling back to an older save ends in the same state.
@@ -454,7 +454,7 @@ fn a_few_older_saves_stay_from_the_whole_game() {
     for n in 1..=60 {
         life.play(&Session { steps: 21, save_every: 6, finish: true });
         let (now, older) = (n * 21, steps_of_older(&life.disk));
-        assert!(older.len() <= 9 && older.is_sorted(), "{older:?}");
+        assert!(older.len() <= 9 + crate::store::KEPT_OLDER && older.is_sorted(), "{older:?}");
         assert!(n < 4 || older[0] <= now / 2 + 21, "{older:?} at {now}");
         // No gap is much longer than the time since.
         assert!(older.windows(2).all(|w| w[1] - w[0] <= 3 * (now - w[1]) + 42), "{older:?} at {now}");
@@ -526,7 +526,11 @@ fn older_saves_make_room_on_a_full_disk() {
     let last = disk.names().iter().filter(|n| n.ends_with(".older")).map(number).max().unwrap();
     drop(open(&disk, &Recovery { up_to: Some(u64::MAX), ..how() }).unwrap().start().unwrap());
     assert!(number(&saves(&disk)[0]) > last);
-    assert!(life.disk.was_full() && after.len() < before.len() && before.ends_with(&after), "{before:?} {after:?}");
+    // The oldest went first. What has become an older one since stands behind them, and thinning, which goes on, may
+    // take one from the middle.
+    let of_before: Vec<u64> = after.iter().copied().filter(|step| Some(step) <= before.last()).collect();
+    assert!(life.disk.was_full() && of_before.len() < before.len(), "{before:?} {after:?}");
+    assert!(after[0] > before[0] && of_before.iter().all(|step| before.contains(step)), "{before:?} {after:?}");
 }
 
 fn saves(disk: &Sim) -> Vec<String> {
@@ -699,6 +703,12 @@ fn a_player_goes_back_to_one_save() {
     let state = r.state().clone();
     drop(r.start().unwrap());
     assert_eq!(open(&disk, &how()).unwrap().state(), &state);
+    // That was not far enough.
+    let step = crate::file::check(&life.disk.read(before, crate::MAX_FILE).unwrap()).unwrap().step;
+    let r = open(&disk, &Recovery { up_to: Some(step), ..back.clone() }).unwrap();
+    assert_eq!((r.report().is_older, r.state().step), (true, step));
+    drop(r.start().unwrap());
+    assert_eq!(open(&disk, &how()).unwrap().state().step, step);
 
     let disk = life.disk.copy();
     disk.change(chosen, |f| *f.last_mut().unwrap() ^= 1);

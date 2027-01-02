@@ -64,6 +64,8 @@ pub struct Kit {
     pub hides: bool,
     /// What is written on the key that uses things.
     pub use_key: String,
+    /// What is written on the key of each action.
+    pub keys: std::collections::BTreeMap<String, String>,
     /// The room beside the title of the last window, for the tabs.
     pub top: std::cell::Cell<Option<Rect>>,
 }

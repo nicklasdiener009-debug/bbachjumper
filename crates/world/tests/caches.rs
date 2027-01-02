@@ -20,9 +20,13 @@ fn the_first_of_two_players_gets_the_goods_and_the_chest_fills_again() {
     let at = g.w.map().blocks().spots[0].pos;
     let before = [goods(&g, ada), goods(&g, bo)];
 
+    let take = PlayerCommand::PickUpFind { at };
+
     g.walk(at.x, at.z);
-    g.run(STEPS_PER_SECOND as u32);
-    assert!(goods(&g, ada) > before[0], "Ada stands at the chest");
+    g.run(STEPS_PER_SECOND as u32 * 3);
+    assert!(goods(&g, ada) == before[0] && !g.w.cache_is_empty(at), "walking past takes nothing");
+    g.act(take.clone());
+    assert!(goods(&g, ada) > before[0], "Ada reached for it");
     assert!(g.w.cache_is_empty(at));
     let had = goods(&g, ada);
 
@@ -31,11 +35,14 @@ fn the_first_of_two_players_gets_the_goods_and_the_chest_fills_again() {
     g.walk(at.x, at.z);
     g.w = loaded(&g.w, &g.w.sections()).unwrap();
     g.run(STEPS_PER_SECOND as u32 * 5);
+    assert_eq!(g.attempt(take.clone()), Err(Refusal::NoSuchThing {}));
     assert_eq!((goods(&g, ada), goods(&g, bo)), (had, before[1]));
 
-    // After the time it takes, it is full again for whoever stands there.
+    // After the time it takes, it is full again for whoever reaches for it.
     let refill = g.w.content().cache_refill_minutes("old_workshop") * 60 * STEPS_PER_SECOND as u32;
     g.run(refill);
+    assert!(!g.w.cache_is_empty(at));
+    g.act(take);
     assert!(goods(&g, ada) + goods(&g, bo) > had + before[1], "it filled again");
 }
 
@@ -90,18 +97,22 @@ fn what_grows_about_is_taken_once_and_grows_back() {
     let bo = g.join("Bo", 0);
 
     g.walk(at.x, at.z);
+    let take = PlayerCommand::PickUpFind { at };
     g.run(STEPS_PER_SECOND as u32);
+    assert_eq!(g.has("wild_herb"), 0, "walking past takes nothing");
+    g.act(take.clone());
     assert_eq!(g.has("wild_herb"), 3);
     assert!(g.w.cache_is_empty(at));
     g.me = bo;
     g.walk(at.x, at.z);
     g.w = ff_world::World::from_sections(content.clone(), map, &g.w.sections()).unwrap();
     g.run(STEPS_PER_SECOND as u32 * 5);
-    assert_eq!(g.has("wild_herb"), 0, "Bo came too late");
+    assert_eq!(g.attempt(take.clone()), Err(Refusal::NoSuchThing {}), "Bo came too late");
 
     let grows = content.cache_refill_minutes("herbs");
     assert!(grows < content.cache_refill_minutes("ruin"));
     g.run(grows * 60 * STEPS_PER_SECOND as u32);
+    g.act(take);
     let bag = |p| g.w.players().get(p).unwrap().bag.count(g.item("wild_herb"));
     assert_eq!(bag(me) + bag(bo), 6, "they grew back");
 }

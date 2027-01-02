@@ -3,6 +3,10 @@
 ## stage 1
 stick | Stick | shaping_bench 4 | 1 oak_log | 6 stick
 loose_stone | Loose Stone | shaping_bench 4 | 1 limestone | 4 loose_stone
+millcap_bite | Millcap Bite | joiner_bench 4 | 1 millcap, 1 blackberries | 1 millcap_bite
+nut_bite | Millcap Bite with Hazelnut | joiner_bench 4 | 1 millcap, 1 hazelnuts | 1 millcap_bite
+mushroom_bite | Millcap Bite with Mushroom | joiner_bench 4 | 1 millcap, 1 wild_mushroom | 1 millcap_bite
+egg_bite | Millcap Bite with Egg | joiner_bench 4 | 1 millcap, 1 bird_eggs | 1 millcap_bite
 stone_axe | Stone Axe | joiner_bench 6 | 5 stick, 5 loose_stone | 1 stone_axe
 stone_pick | Stone Pickaxe | joiner_bench 6 | 5 stick, 8 loose_stone | 1 stone_pick
 iron_axe | Iron Woodaxe | joiner_bench 12 | 6 iron_bar, 2 plank | 1 iron_axe
