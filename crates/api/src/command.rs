@@ -364,6 +364,13 @@ wire_enum! {
         53 DeliverOrder { market: EntityId, item: ItemId, amount: u32 },
         /// At the own Market Hall: goods from the bag for a public work, by its number. Only what it still needs is taken.
         122 GiveForWork { market: EntityId, work: u8, item: ItemId, amount: u32 },
+        /// Takes a picture of these own buildings for the team's exhibit, closed to others, in place of the one before.
+        /// `detail` is the piece to look at first and must be among them. Later changes to the buildings don't show.
+        135 Exhibit { pieces: Marked, detail: EntityId },
+        /// Opens the team's exhibit to other teams, or closes it again. `crest`: signed with the maker's mark.
+        136 ShowExhibit { open: bool, crest: bool },
+        /// Takes the exhibit away.
+        137 EndExhibit {},
         /// Has the villages bring a good to this chest from now on, for a small team, or nothing any more.
         76 AskVillage { store: EntityId, item: Option<ItemId> },
         /// The team's maker's mark, 1 to [`CRESTS`]. No two teams have the same.
@@ -514,6 +521,9 @@ impl PlayerCommand {
             | Self::TreatMate { .. }
             | Self::Ground { .. }
             | Self::Aim { .. }
+            | Self::Exhibit { .. }
+            | Self::ShowExhibit { .. }
+            | Self::EndExhibit {}
             | Self::Equip { .. }
             | Self::Mend { .. }
             | Self::Forge { .. }

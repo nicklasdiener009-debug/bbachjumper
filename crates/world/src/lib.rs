@@ -83,6 +83,7 @@ mod tend;
 mod tools;
 mod traces;
 
+mod exhibit;
 mod tracks;
 mod travel;
 mod veins;
@@ -213,6 +214,8 @@ pub struct World {
     /// What villages want built, from `ff-economy`; and how far each is.
     works: ff_economy::works::Works,
     built: works::State,
+    /// The picture each team took of some of its buildings, see `exhibits`.
+    exhibits: exhibit::State,
     /// Coins that the market's shop has taken out of the world.
     retired: u64,
     crests: BTreeMap<TeamId, u8>,
@@ -315,6 +318,7 @@ impl World {
             deals: Default::default(),
             market,
             works,
+            exhibits: Default::default(),
             built: Default::default(),
             retired: 0,
             crests: BTreeMap::new(),

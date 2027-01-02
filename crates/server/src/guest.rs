@@ -281,6 +281,7 @@ pub struct Guest {
     /// What it was last told about trading face to face.
     deals: Vec<DealSeen>,
     works: Vec<ff_protocol::WorkSeen>,
+    exhibits: Vec<ff_api::ShowSeen>,
     unlocks: usize,
     told: Option<TeamNews>,
     /// The finds, as it was told.
@@ -804,6 +805,7 @@ impl Guest {
             waking: Default::default(),
             deals: Vec::new(),
             works: Vec::new(),
+            exhibits: Vec::new(),
             unlocks: 0,
             told: None,
             old_machines: old_machines(None, None),
@@ -1014,6 +1016,14 @@ impl Guest {
         // The first time only when all else in sight has been told. A sale is told at once: its event has no name.
         let sold = news.events.iter().any(|(_, event)| matches!(event, Event::SignSold { .. }));
         let turn = (tick + u64::from(self.player.0)).is_multiple_of(LOOK_EVERY_TICKS);
+        // Gathering them costs more than most news, and nobody waits on them.
+        if turn {
+            let exhibits = world.exhibits(self.team);
+            if self.exhibits != exhibits {
+                self.exhibits.clone_from(&exhibits);
+                out.push(ServerMessage::Exhibits { list: exhibits });
+            }
+        }
         if self.looked.is_some() && (sold || turn) {
             self.look_at_signs(world, &mut out);
         }

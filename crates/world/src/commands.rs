@@ -465,6 +465,9 @@ impl World {
             PlayerCommand::PlaceLine { kind, from, to, ref via } => self.place_line(who, kind, from, to, via),
             PlayerCommand::Remove { entity } => self.remove(who, entity),
             PlayerCommand::RemoveMany { ref entities } => self.remove_many(who, entities),
+            PlayerCommand::Exhibit { ref pieces, detail } => self.exhibit(who, pieces, detail),
+            PlayerCommand::ShowExhibit { open, crest } => self.show_exhibit(who.team, open, crest),
+            PlayerCommand::EndExhibit {} => self.end_exhibit(who.team),
             PlayerCommand::SetRecipe { entity, recipe } => self.set_recipe(who, entity, recipe),
             PlayerCommand::SetSwitch { entity, on: true } if self.hours.decoys.contains(&entity) => {
                 self.take_heart_out(who, entity)

@@ -177,6 +177,12 @@ impl Door for Real<'_> {
         if question["ask"] == "spider" {
             return spider::spider(self.client);
         }
+        if question["ask"] == "exhibit_near" {
+            return near_to_show(self.client);
+        }
+        if question["ask"] == "exhibits" {
+            return exhibits(self.client);
+        }
         if question["ask"] == "season" {
             return season(self.client);
         }
@@ -1378,6 +1384,55 @@ fn public_works(client: &Client) -> Value {
     client.works().iter().map(one).collect()
 }
 
+/// So close a thing of the own team must stand to be taken for the exhibition, in millimetres.
+const SHOW_WITHIN_MM: f64 = 15_000.0;
+
+/// The machines and structures of the own team round the player that an exhibit could take, the nearest first.
+fn near_to_show(client: &Client) -> Value {
+    let content = client.content();
+    let machines = (0..).map(MachineId).zip(&content.machines).map(|(id, m)| (BuiltKind::Machine(id), &m.id));
+    let structures = (0..).map(StructureId).zip(&content.structures).map(|(id, s)| (BuiltKind::Structure(id), &s.id));
+    let feet = client.me().feet;
+    let mut near = vec![];
+    for (kind, id) in machines.chain(structures) {
+        for entity in client.building().of_team(client.team(), kind) {
+            let Some(Shape::Block { pos, .. }) = client.building().get(entity).map(|b| &b.shape) else { continue };
+            let far = (f64::from(pos.x) - feet[0]).hypot(f64::from(pos.z) - feet[2]);
+            if far <= SHOW_WITHIN_MM && !client.outlines().contains_key(&entity) {
+                near.push((far as u64, entity.0, id));
+            }
+        }
+    }
+    near.sort();
+    near.truncate(ff_api::Marked::MOST);
+    near.into_iter().map(|(_, entity, id)| json!({"entity": entity, "id": id})).collect()
+}
+
+/// The exhibits for the screens and the drawing: places are millimetres from the exhibit's low corner.
+fn exhibits(client: &Client) -> Value {
+    use ff_api::{BuildKind, ShowPiece};
+    let content = client.content();
+    let machine = |m| content.machine(m).map(|m| m.id.as_str());
+    let transport = |t| content.transport(t).map(|t| t.id.as_str());
+    let kind = |k: &BuildKind| match *k {
+        BuildKind::Machine { id } => machine(id),
+        BuildKind::Junction { id } | BuildKind::Vehicle { id } => transport(id),
+        BuildKind::Structure { id } => content.structure(id).map(|s| s.id.as_str()),
+    };
+    let piece = |p: &ShowPiece| match p {
+        ShowPiece::Block { kind: k, at, turn } => json!({"kind": kind(k), "at": [at.x, at.y, at.z], "turn": turn}),
+        ShowPiece::Line { kind: k, points } => {
+            let points: Vec<_> = points.iter().map(|p| [p.x, p.y, p.z]).collect();
+            json!({"kind": transport(*k), "points": points})
+        }
+    };
+    let one = |s: &ff_api::ShowSeen| {
+        let pieces: Vec<Value> = s.pieces.iter().map(piece).collect();
+        json!({"own": s.own, "open": s.open, "crest": s.crest, "detail": s.detail, "pieces": pieces})
+    };
+    client.exhibits().iter().map(one).collect()
+}
+
 fn deals(client: &Client) -> Vec<ff_screens::Deal> {
     let lot = |l: &Option<Vec<(ItemId, u32)>>| {
         let stack = |(item, n): &(ItemId, u32)| {
@@ -2220,6 +2275,16 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             market: market(client).ok_or("too_far")?,
             item: client.progress().order.as_ref().ok_or("not_possible_here")?.item,
         },
+        "exhibit_pick" => {
+            let list = wish["entities"].as_array().ok_or("invalid")?;
+            let marked: Option<Vec<EntityId>> =
+                list.iter().map(|e| u32::try_from(e.as_u64()?).ok().map(EntityId)).collect();
+            let pieces = marked.and_then(|m| ff_api::Marked::new(&m)).ok_or("invalid")?;
+            let detail = wish["detail"].as_u64().and_then(|e| u32::try_from(e).ok()).ok_or("invalid")?;
+            PlayerCommand::Exhibit { pieces, detail: EntityId(detail) }
+        }
+        "exhibit_show" => PlayerCommand::ShowExhibit { open: wish["open"] == true, crest: wish["crest"] == true },
+        "exhibit_end" => PlayerCommand::EndExhibit {},
         "work_give" => {
             let work = u8::try_from(wish["work"].as_u64().ok_or("invalid")?).map_err(|_| "invalid")?;
             let item = item()?;

@@ -200,6 +200,21 @@ fn two_players_use_the_same_chest() {
 }
 
 #[test]
+fn what_one_takes_for_the_exhibition_the_team_sees() {
+    let mut g = Game::new("menus-exhibit");
+    g.stage.conjure(0, &GOODS);
+    let chest = g.put_up("chest", 0);
+    g.run(30);
+    let near = g.ask(0, json!({"ask": "exhibit_near"}));
+    assert!(near.as_array().unwrap().iter().any(|one| one["entity"] == chest.0), "{near}");
+    let wish = json!({"do": "exhibit_pick", "entities": [chest.0], "detail": chest.0});
+    assert_eq!(g.send(0, wish)["ok"], true);
+    g.until("the exhibit for the other", |g| g.ask(1, json!({"ask": "exhibits"}))[0]["own"] == true);
+    assert_eq!(g.send(0, json!({"do": "exhibit_show", "open": true, "crest": false}))["ok"], true);
+    g.until("it stands open", |g| g.ask(1, json!({"ask": "exhibits"}))[0]["open"] == true);
+}
+
+#[test]
 fn the_villages_bring_two_players_what_one_of_them_chose() {
     let mut g = Game::new("menus-village");
     g.stage.conjure(0, &GOODS);

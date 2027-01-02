@@ -12,6 +12,7 @@ pub mod clocks;
 pub mod contract;
 pub mod craft;
 pub mod deals;
+pub(crate) mod exhibit;
 pub mod fallen;
 pub mod fight;
 pub mod forge;
