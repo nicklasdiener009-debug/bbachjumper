@@ -507,6 +507,7 @@ machine.windmill | drive | The sails turn with the wind, fast in a gale and slow
 machine.coal_engine | drive | Coal slides in the fire, steam pushes the beam up and down, and the great wheel turns.
 machine.oil_engine | drive | Oil drips in the fire, the flame roars, and two beams push the great wheel in turn.
 machine.great_engine | drive | Black cakes drop in a blue fire, four beams push in turn, and clinker falls out below.
+machine.flywheel | drive | Spare force spins the heavy wheel up, and it slows again while it carries the line.
 machine.millpond_wheel | drive | The pond rises behind its gate. When force runs short the gate lifts and the wheel spins hard.
 machine.weight_tower | drive | Spare force winds a huge stone up the tower, and it sinks again when force is short.
 wire_cutters | fit | Two steel jaws are laid crosswise, a pin goes through and a spring pushes them open.

@@ -114,6 +114,7 @@ MACH = {
 "storehouse": ("Storehouse",1,"storage",(600,600,1000),0,2,0,2,0,"10 timber_frame, 40 brick",G(slots=60,for_hands=True)),
 "cistern": ("Cistern",2,"storage",(600,600,600),0,0,1,0,1,"8 brick_panel, 10 copper_foil",G(tank_l=5000)),
 "great_cistern": ("Great Cistern",3,"storage",(1400,1200,1400),0,0,1,0,1,"20 lead_sheet, 10 steel_frame, 20 brick_panel",G(tank_l=30000)),
+"flywheel": ("Flywheel",2,"power_storage",(300,300,200),0,0,0,0,0,"8 timber_beam, 4 iron_axle, 2 cog_wheel, 40 brick",G(stores_kj=60,max_in_w=20000,max_out_w=20000,shaft="both")),
 "millpond_wheel": ("Millpond Wheel",2,"power_storage",(400,900,900),0,0,0,0,0,"16 timber_frame, 8 cog_wheel, 4 iron_axle, 80 brick",G(source="water",generates_w=30000,stores_kj=36000,max_in_w=0,max_out_w=90000,shaft="both")),
 "weight_tower": ("Weight Tower",3,"power_storage",(600,2400,600),0,0,0,0,0,"20 steel_frame, 20 iron_chain, 10 gearbox",G(stores_kj=300000,max_in_w=80000,max_out_w=160000,shaft="both")),
 "market_hall": ("Market Hall",1,"special",(1600,1200,1300),20000,1,0,0,0,"20 braced_frame, 40 brick, 10 linen_cloth",G(note="Takes any product that has a value. The way to get rid of surplus.")),

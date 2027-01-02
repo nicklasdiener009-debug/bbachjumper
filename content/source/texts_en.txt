@@ -205,6 +205,7 @@ machine.water_intake.description | Draws water from a spring and pushes it into 
 machine.horse_mill.description | A horse walks in circles and your machines turn. Keep the feed box full.
 machine.wood_engine.description | A log fire swells a great leather bellows, and its rod turns the shaft. It runs wherever there are trees.
 machine.water_wheel.description | The river does the work and never asks for food. Build it where the water runs.
+machine.flywheel.description | A heavy wheel on the shaft: it spins up when force is to spare and carries the line through a short gap.
 machine.millpond_wheel.description | Saves the river's water while nobody needs it, and pours it out in a surge when the line runs short.
 machine.windmill.description | Strong in a gale, lazy in a calm. Count on its weakest moment, not its best.
 machine.coal_engine.description | Burns coal and boils water for steady force anywhere. If either runs dry, everything on its shaft stops.

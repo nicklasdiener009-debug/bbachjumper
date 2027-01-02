@@ -116,6 +116,22 @@ fn a_shaft_that_carries_too_much_slows_all_and_breaks_nothing() {
     assert_eq!((net(&l, 1).slip, l.pct(3)), (None, 100));
 }
 
+/// A flywheel holds the line over a short gap of its drive.
+#[test]
+fn a_flywheel_carries_the_line_through_a_short_gap() {
+    let mut l = row(2);
+    l.machine(20, "flywheel");
+    let (from, to) = (shaft_at(&l, 3, "hearth", 1), shaft_at(&l, 20, "flywheel", 0));
+    l.shaft(120, from, to).unwrap();
+    l.run(20 * 20);
+    assert_eq!(net(&l, 1).charge, 60_000);
+    l.change(SiteChange::SetSwitch { entity: EntityId(1), on: false });
+    l.run(20 * 5);
+    assert_eq!(l.pct(2), 100);
+    l.run(20 * 5);
+    assert_eq!(l.pct(2), 0);
+}
+
 /// A pump has no rating of its own: the shaft to it carries what the shaft can.
 #[test]
 fn a_shaft_to_a_pump_doesnt_slip() {
