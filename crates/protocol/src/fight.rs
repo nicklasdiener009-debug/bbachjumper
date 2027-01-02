@@ -143,6 +143,8 @@ ff_base::wire_enum! {
         /// Joined to the nearest other one in a hold: what they are in it, and what they are about to do, as in
         /// `ff_combat::hold`.
         9 Holds { role: u8, act: u8 },
+        /// Ducked, head and chest so far to the left of the fighter, in cm.
+        10 Ducks { lean: i8 },
     }
 }
 
@@ -173,6 +175,7 @@ impl Blade {
             DOWN => SwordDoing::Down { how: f.spent.clamp(LIES, RISES) as u8 },
             _ if f.dodge > 0 => SwordDoing::StepsAside {},
             _ if f.braced => SwordDoing::Guards {},
+            _ if f.low > 0 => SwordDoing::Ducks { lean: (f.lean / 10).clamp(-127, 127) as i8 },
             _ => SwordDoing::Nothing {},
         };
         let guards = doing == SwordDoing::Guards {};
@@ -236,6 +239,11 @@ impl Blade {
             }
             SwordDoing::Guards {} => {
                 (f.braced, f.guard, f.guard_side) = (true, f.t, f.side);
+                FREE
+            }
+            SwordDoing::Ducks { lean } => {
+                // as low as the rules let anybody be
+                (f.low, f.lean) = (1000, i64::from(lean) * 10);
                 FREE
             }
             SwordDoing::StepsAside {} => {

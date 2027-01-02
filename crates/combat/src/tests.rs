@@ -2547,6 +2547,8 @@ fn old_content_fights_as_before() {
             .iter()
             .any(|end| id.starts_with("fight_") && id.ends_with(end))
             || [
+                "fight_duck_",
+                "fight_punch_",
                 "fight_ground_",
                 "fight_hold_",
                 "fight_grab_",
@@ -3124,4 +3126,27 @@ fn armour_slows_the_start() {
         (z - duel.fighters[0].z).abs()
     };
     assert!(after("plate") < after("work"));
+}
+
+/// Ducking lets a high blow pass and leaning takes the head out of line, both at a price.
+#[test]
+fn ducking_and_leaning() {
+    let r = rules();
+    let after = |input: Input, n: u32| {
+        let mut duel = Fight::duel(&r);
+        for seen in 1..=n {
+            duel.step(&r, &Around::level(&[]), &[Input { seen, ..input }]);
+        }
+        duel.fighters[0]
+    };
+    let stood = after(Input::default(), 40);
+    let low = after(Input { buttons: DUCK, ..Input::default() }, 40);
+    let leaned = after(Input { buttons: DUCK, left: 100, ..Input::default() }, 40);
+    let head = |f: &Fighter| f.part(&r, 0).1;
+    assert!(head(&low).y < head(&stood).y - 300 * MM);
+    assert!(low.stamina < stood.stamina);
+    assert_eq!((leaned.x, leaned.z), (stood.x, stood.z), "the feet stay");
+    assert!(hyp(head(&leaned).x - head(&stood).x, head(&leaned).z - head(&stood).z) > 200 * MM);
+    assert_eq!(after(Input::default(), 40).low, 0);
+    assert_eq!(Fighter::from_bytes(&leaned.to_bytes()), Ok(leaned));
 }

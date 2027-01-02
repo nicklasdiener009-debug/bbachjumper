@@ -112,6 +112,7 @@ pub fn decide(r: &Rules, f: &mut Fighter, i: &Input) -> Plan {
         f.aim_vy = 0;
         f.aim_vp = 0;
         f.guard = 0;
+        (f.low, f.lean) = (0, 0);
         f.phase = FREE;
         let weak = r.strength_pct.light;
         return Plan { yaw: f.yaw, pitch: r.limits.pitch_low * 1000, reach: 0, accel: weak, top: weak, lift: 0 };
@@ -129,6 +130,7 @@ pub fn decide(r: &Rules, f: &mut Fighter, i: &Input) -> Plan {
     f.quick = (f.quick - 1).max(0);
     let side = side_of(i64::from(i.yaw), i64::from(i.pitch));
     next_phase(r, f, i, side);
+    duck(r, f, i);
     raise_guard(r, f, i, side);
     if f.phase != HOLD {
         f.braced = f.guard > 0;
@@ -320,6 +322,20 @@ fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
             }
         }
     }
+}
+
+/// Head and chest go down while nothing else is under way, and to a side with a step there that is not taken.
+fn duck(r: &Rules, f: &mut Fighter, i: &Input) {
+    let d = &r.duck;
+    let down = d.steps > 0 && i.buttons & DUCK != 0 && f.phase == FREE && f.stamina > 0;
+    f.low = if down { (f.low + 1).min(d.steps) } else { (f.low - 1).max(0) };
+    // the same side as a step would go to
+    let to = if down && leans(i) { i64::from(i.left.signum()) * d.lean_mm } else { 0 };
+    f.lean = toward(f.lean, to, (d.lean_mm / d.steps.max(1)).max(1));
+}
+/// A step to a side that keeps the feet where they are.
+fn leans(i: &Input) -> bool {
+    i.left.unsigned_abs() > 50 && i.forward.unsigned_abs() <= 20
 }
 
 /// A bow is drawn as long as strike is held and looses when it is let go; a staff's spell is called the same way. Let
@@ -571,6 +587,13 @@ pub fn legs(r: &Rules, f: &mut Fighter, i: &Input) {
             }
         }
         / 100;
+    // low, they creep; leaning, the feet stay
+    if i.buttons & DUCK != 0 && f.low > 0 {
+        if leans(i) {
+            l = 0;
+        }
+        (l, w) = (l * r.duck.step_pct / 100, w * r.duck.step_pct / 100);
+    }
     let rolls = f.phase == DOWN && f.spent == ROLLS;
     let leg = if rolls { 100 } else { leg };
     let (sl, sf, acc) = if rolls {
@@ -608,6 +631,10 @@ pub fn legs(r: &Rules, f: &mut Fighter, i: &Input) {
         f.turning = toward(f.turning, want, top / 8);
     }
     // stamina
+    if f.low > 0 {
+        f.stamina = (f.stamina - r.duck.tire_per_s * 1000 / HZ).max(0);
+        f.rest = 0;
+    }
     // breath comes back only while neither striking nor guarding
     if f.phase == WIND || f.phase == SWING {
         f.rest = 0

@@ -169,6 +169,15 @@ numbers! {
         // so long after getting up nothing puts them down or staggers them again
         steady_steps,
     }
+    /// Ducking and leaning.
+    Duck "duck" {
+        // steps all the way down; 0: nobody ducks
+        steps,
+        tall_pct,
+        step_pct,
+        lean_mm,
+        tire_per_s,
+    }
     /// What a punch does beyond its wound.
     Punch "punch" {
         // breath that one to the body takes
@@ -750,6 +759,7 @@ pub struct Rules {
     pub ground: Floor,
     pub hold: Joined,
     pub punch: Punch,
+    pub duck: Duck,
     pub armour: [Make; 4],
     pub lines: [Line; 6],
     pub shells: [Shell; 10],
@@ -883,6 +893,7 @@ impl Rules {
             } else {
                 Punch::default()
             },
+            duck: if content.balance.contains_key("fight_duck_steps") { Duck::read(content)? } else { Duck::default() },
             guard: Guard::read(content)?,
             mv: Move::read(content)?,
             net: Net::read(content)?,
