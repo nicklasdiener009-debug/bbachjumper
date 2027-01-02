@@ -85,6 +85,9 @@ pub fn spider(pos: Pos) -> Box3 {
     walk::SPIDER.at(pos)
 }
 
+/// Which jobs of a queue count pieces, and what is owed, see `Players::portions`.
+pub type Portions = (Vec<bool>, BTreeMap<RecipeId, u16>);
+
 /// A player with everything only this crate needs to know.
 #[derive(Clone, PartialEq, Eq, Debug)]
 struct Who {
@@ -92,8 +95,10 @@ struct Who {
     motion: Motion,
     /// What they gather, and the steps already spent on the next one.
     mining: Option<(ItemId, u8)>,
-    /// What to make by hand, and how many times.
-    queue: VecDeque<(RecipeId, u16)>,
+    /// What to make by hand, how many times, and whether that counts pieces instead of runs.
+    queue: VecDeque<(RecipeId, u16, bool)>,
+    /// Pieces made in runs of several that have not been handed over yet.
+    owed: BTreeMap<RecipeId, u16>,
     /// Steps left of the first run in the queue, once it has begun, and what has left the
     /// bag for it. Its recipe may ask for something else by now.
     /// How fast they walk and make things, in percent. It comes from their trades and their
@@ -147,15 +152,24 @@ fn by_hand(content: &Content, recipe: &Recipe, skilled: bool) -> bool {
 }
 
 /// What a run makes fits into the bag once its goods have left it. Without the goods it doesn't either.
-fn leaves_room(content: &Content, bag: &Bag, recipe: &Recipe) -> bool {
+fn leaves_room(content: &Content, bag: &Bag, recipe: &Recipe, piece: bool) -> bool {
     let has_all = recipe.inputs.iter().all(|(item, n)| bag.count(*item) >= *n);
-    has_all && leaves_room_without(content, bag, recipe, &recipe.inputs)
+    has_all && leaves_room_without(content, bag, recipe, &recipe.inputs, piece)
+}
+
+/// What one turn of a job puts into the bag: a run, or one piece of it with whatever else the run gives.
+fn handed(recipe: &Recipe, piece: bool) -> Vec<Stack> {
+    let mut made = stacks(&recipe.outputs);
+    if let Some(first) = made.first_mut().filter(|_| piece) {
+        first.amount = 1;
+    }
+    made
 }
 
 /// The same, when only so much of its goods comes out of the bag.
-fn leaves_room_without(content: &Content, bag: &Bag, recipe: &Recipe, from_bag: &Amounts) -> bool {
+fn leaves_room_without(content: &Content, bag: &Bag, recipe: &Recipe, from_bag: &Amounts, piece: bool) -> bool {
     let mut after = bag.clone();
-    after.take(from_bag).is_ok() && after.fits(content, &stacks(&recipe.outputs))
+    after.take(from_bag).is_ok() && after.fits(content, &handed(recipe, piece))
 }
 
 fn stacks(list: &Amounts) -> Vec<Stack> {
@@ -186,6 +200,7 @@ impl Who {
             motion: Motion::default(),
             mining: None,
             queue: VecDeque::new(),
+            owed: BTreeMap::new(),
             working: None,
             pace: Pace::default(),
         }
@@ -232,31 +247,55 @@ impl Who {
         let begun = self.working.is_some();
         // For another job than the one that was begun, the goods of that one come back into the bag first.
         let bag = self.bag_for_another(content);
-        let goes = |(k, (id, _)): (usize, &(RecipeId, u16))| {
-            let Some(recipe) = content.recipe(*id).filter(|r| pace(*id, r) > 0) else { return false };
-            (k == 0 && begun) || bag.as_ref().is_some_and(|bag| leaves_room(content, bag, recipe))
+        let goes = |(k, &(id, _, piece)): (usize, &(RecipeId, u16, bool))| {
+            let Some(recipe) = content.recipe(id).filter(|r| pace(id, r) > 0) else { return false };
+            if piece && self.owed.contains_key(&id) {
+                return bag.as_ref().is_some_and(|bag| bag.fits(content, &handed(recipe, true)[..1]));
+            }
+            (k == 0 && begun) || bag.as_ref().is_some_and(|bag| leaves_room(content, bag, recipe, piece))
         };
         let next = self.queue.iter().enumerate().position(goes)?;
         self.bring_forward(content, next)?;
-        let id = self.queue.front()?.0;
+        let &(id, _, piece) = self.queue.front()?;
         let recipe = content.recipe(id)?;
+        // A piece that is owed has been made already: it takes no goods and no time.
+        if piece && self.owed.contains_key(&id) {
+            let one = handed(recipe, true)[..1].to_vec();
+            self.player.bag.add(content, &one).ok()?;
+            match self.owed.get_mut(&id) {
+                Some(left) if *left > 1 => *left -= 1,
+                _ => drop(self.owed.remove(&id)),
+            }
+            self.done_one();
+            return Some((id, vec![], one));
+        }
         if self.working.is_none() {
             self.player.bag.take(&recipe.inputs).ok()?;
             self.start(recipe, pace(id, recipe));
         }
         let (steps_left, _) = self.working.as_mut()?;
         *steps_left = steps_left.saturating_sub(1);
-        let made = stacks(&recipe.outputs);
+        let made = handed(recipe, piece);
         if *steps_left > 0 || self.player.bag.add(content, &made).is_err() {
             return None;
         }
         let (_, used) = self.working.take()?;
-        let (_, times) = self.queue.front_mut()?;
+        let left_over = recipe.outputs.first().map_or(0, |(_, n)| n.saturating_sub(1));
+        if piece && left_over > 0 {
+            let owed = self.owed.entry(id).or_default();
+            *owed = owed.saturating_add(left_over.try_into().unwrap_or(u16::MAX));
+        }
+        self.done_one();
+        Some((id, used, made))
+    }
+
+    /// One turn of the first job is done.
+    fn done_one(&mut self) {
+        let Some((_, times, _)) = self.queue.front_mut() else { return };
         *times -= 1;
         if *times == 0 {
             self.queue.pop_front();
         }
-        Some((id, used, made))
     }
 
     /// This job of the queue goes first now. What had left the bag for the one that was begun comes back.
@@ -291,7 +330,7 @@ impl Who {
         bag.write(out);
         self.motion.put(out);
         self.mining.put(out);
-        self.queue.put(out);
+        self.queue.iter().map(|&(r, n, _)| (r, n)).collect::<Vec<_>>().put(out);
         self.working.put(out);
     }
 
@@ -308,13 +347,14 @@ impl Who {
             player: Player { name, team, pos, size: BodySize::default(), input, here, put_away, bag },
             motion: Wire::get(r)?,
             mining: Wire::get(r)?,
-            queue: Wire::get(r)?,
+            queue: Vec::<(RecipeId, u16)>::get(r)?.into_iter().map(|(r, n)| (r, n, false)).collect(),
+            owed: BTreeMap::new(),
             working: Wire::get(r)?,
             pace: Pace::default(),
         };
         let mining = new.mining.is_none_or(|(i, n)| content.item(i).is_some() && n < SLOWEST_STEPS);
         let away = if here { !put_away } else { input == Input::default() && new.mining.is_none() };
-        let times = |(r, n): &(RecipeId, u16)| content.recipe(*r).is_some() && (1..=MOST_TIMES).contains(n);
+        let times = |(r, n, _): &(RecipeId, u16, bool)| content.recipe(*r).is_some() && (1..=MOST_TIMES).contains(n);
         let queue = new.queue.len() <= MOST_QUEUED && new.queue.iter().all(times);
         let known = |s: &Stack| s.amount > 0 && content.item(s.item).is_some();
         let possible = |(left, taken): &(u32, Vec<Stack>)| *left <= LONGEST_RUN && taken.iter().all(known);
@@ -471,6 +511,7 @@ impl Players {
         player: PlayerId,
         recipe: RecipeId,
         times: u16,
+        piece: bool,
         skilled: bool,
     ) -> Result<(), Refusal> {
         let who = self.here(player)?;
@@ -481,17 +522,27 @@ impl Players {
         if !by_hand(content, made, skilled) {
             return Err(Refusal::NotPossibleHere {});
         }
-        if who.queue.len() >= MOST_QUEUED {
+        // One press after the other on the same thing stays one job.
+        let more = who.queue.back().filter(|&&(r, n, p)| piece && p && r == recipe && n + times <= MOST_TIMES).is_some();
+        if who.queue.len() >= MOST_QUEUED && !more {
             return Err(Refusal::Busy {});
         }
         let bag = &who.player.bag;
         let has_all = made.inputs.iter().all(|(item, n)| bag.count(*item) >= *n);
         // Goods that are locked don't count as missing room: the job waits, as for goods that aren't here.
         let locked = made.inputs.iter().any(|(item, _)| bag.is_locked(*item));
-        if who.queue.is_empty() && has_all && !locked && !leaves_room(content, bag, made) {
+        let owed = piece && who.owed.contains_key(&recipe);
+        let no_room = match owed {
+            true => !bag.fits(content, &handed(made, true)[..1]),
+            false => has_all && !locked && !leaves_room(content, bag, made, piece),
+        };
+        if who.queue.is_empty() && no_room {
             return Err(Refusal::NoRoom {});
         }
-        who.queue.push_back((recipe, times));
+        match who.queue.back_mut() {
+            Some((_, n, _)) if more => *n += times,
+            _ => who.queue.push_back((recipe, times, piece)),
+        }
         who.mining = None;
         Ok(())
     }
@@ -506,14 +557,21 @@ impl Players {
     ) -> (Vec<(usize, Amounts)>, bool) {
         let mut all = vec![];
         let Some(who) = self.all.get(&player).filter(|w| w.player.here) else { return (all, false) };
-        for (place, (id, _)) in who.queue.iter().enumerate() {
-            let Some(recipe) = content.recipe(*id).filter(|_| pace(*id) > 0) else { continue };
+        for (place, &(id, _, piece)) in who.queue.iter().enumerate() {
+            let Some(recipe) = content.recipe(id).filter(|_| pace(id) > 0) else { continue };
             let bag = &who.player.bag;
-            if (place == 0 && who.working.is_some()) || leaves_room(content, bag, recipe) {
+            // Nothing has to be brought for a piece that is owed.
+            if piece && who.owed.contains_key(&id) {
+                match bag.fits(content, &handed(recipe, true)[..1]) {
+                    true => return (all, true),
+                    false => continue,
+                }
+            }
+            if (place == 0 && who.working.is_some()) || leaves_room(content, bag, recipe, piece) {
                 return (all, true);
             }
             let (from_bag, lacking) = bag.share(&recipe.inputs);
-            if !lacking.is_empty() && leaves_room_without(content, bag, recipe, &from_bag) {
+            if !lacking.is_empty() && leaves_room_without(content, bag, recipe, &from_bag, piece) {
                 all.push((place, lacking));
             }
         }
@@ -524,7 +582,7 @@ impl Players {
     /// changed, when what was begun before has no way back into the bag.
     pub fn begin(&mut self, content: &Content, player: PlayerId, place: usize, pace: &dyn Fn(RecipeId) -> u32) -> bool {
         let Some(who) = self.all.get_mut(&player) else { return false };
-        let Some(&(id, _)) = who.queue.get(place) else { return false };
+        let Some(&(id, _, piece)) = who.queue.get(place) else { return false };
         let Some(recipe) = content.recipe(id) else { return false };
         let mut new = who.clone();
         let (from_bag, _) = new.player.bag.share(&recipe.inputs);
@@ -532,7 +590,7 @@ impl Players {
         let taken = new.player.bag.take(&from_bag);
         if taken.is_err()
             || new.bring_forward(content, place).is_none()
-            || !new.player.bag.fits(content, &stacks(&recipe.outputs))
+            || !new.player.bag.fits(content, &handed(recipe, piece))
         {
             return false;
         }
@@ -543,15 +601,39 @@ impl Players {
 
     /// What a player still has to make, the current recipe first.
     pub fn crafting(&self, player: PlayerId) -> impl Iterator<Item = (RecipeId, u16)> + '_ {
-        self.all.get(&player).into_iter().flat_map(|w| w.queue.iter().copied())
+        self.all.get(&player).into_iter().flat_map(|w| w.queue.iter().map(|&(r, n, _)| (r, n)))
     }
 
     /// Empties the queue. A run that has begun is still finished.
     pub fn stop_crafting(&mut self, player: PlayerId) {
         if let Some(who) = self.all.get_mut(&player) {
             who.queue.truncate(usize::from(who.working.is_some()));
-            who.queue.iter_mut().for_each(|(_, times)| *times = 1);
+            who.queue.iter_mut().for_each(|(_, times, _)| *times = 1);
         }
+    }
+
+    /// Which jobs in a player's queue count pieces, and what is owed to them: what `write` leaves out. None for who
+    /// has neither.
+    pub fn portions(&self) -> BTreeMap<PlayerId, Portions> {
+        let of = |w: &Who| {
+            let pieces: Vec<bool> = w.queue.iter().map(|&(_, _, piece)| piece).collect();
+            (pieces.contains(&true) || !w.owed.is_empty()).then(|| (pieces, w.owed.clone()))
+        };
+        self.all.iter().filter_map(|(id, w)| of(w).map(|p| (*id, p))).collect()
+    }
+
+    /// Gives back what `portions` said, after reading. False when it doesn't fit these players.
+    pub fn set_portions(&mut self, content: &Content, portions: BTreeMap<PlayerId, Portions>) -> bool {
+        portions.into_iter().all(|(id, (pieces, owed))| {
+            let Some(who) = self.all.get_mut(&id) else { return false };
+            let known = owed.iter().all(|(r, n)| content.recipe(*r).is_some() && *n > 0);
+            if !known || pieces.len() != who.queue.len() {
+                return false;
+            }
+            who.queue.iter_mut().zip(pieces).for_each(|(job, piece)| job.2 = piece);
+            who.owed = owed;
+            true
+        })
     }
 
     /// Inputs of all runs in progress: they are in no bag, but still in the world.

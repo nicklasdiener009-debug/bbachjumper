@@ -100,6 +100,8 @@ const GROWN: u32 = 79;
 const AIMS: u32 = 80;
 /// What players have marked in their bags. Only there when somebody has.
 const KEEPS: u32 = 92;
+/// Who makes by the piece, and the pieces they are owed. Only there when somebody does or is.
+const PORTIONS: u32 = 94;
 /// What players have chosen to fight with and wear. Only there when somebody has chosen.
 const GEAR: u32 = 15;
 /// Arrows in the air. Only there when there are some.
@@ -165,7 +167,7 @@ const NEEDS: u32 = 76;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 71] = [
+const LAYOUTS: [(u32, u16); 72] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -237,6 +239,7 @@ const LAYOUTS: [(u32, u16); 71] = [
     (GROWN, 1),
     (AIMS, 1),
     (KEEPS, 1),
+    (PORTIONS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -354,6 +357,7 @@ impl World {
             !self.grown.is_empty(),
             !self.aims.is_empty(),
             !self.keeps.is_empty(),
+            !self.players.portions().is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -426,6 +430,7 @@ impl World {
             GROWN => self.grown.put(out),
             AIMS => self.aims.put(out),
             KEEPS => self.keeps.put(out),
+            PORTIONS => self.players.portions().put(out),
             MARKS => self.marks.put(out),
             CARRIED => self.carried.put(out),
             WANTS => self.expedition.as_ref().expect("round section").wants.put(out),
@@ -492,6 +497,7 @@ impl World {
         let grown = parts.remove(&(GROWN, 0));
         let aims = parts.remove(&(AIMS, 0));
         let keeps = parts.remove(&(KEEPS, 0));
+        let portions = parts.remove(&(PORTIONS, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
         let arrows = parts.remove(&(ARROWS, 0));
@@ -703,6 +709,12 @@ impl World {
             let odd = |marks: &crate::keeps::Marks| marks.is_empty() || marks.values().any(|m| !(crate::keeps::FAVOURITE..=crate::keeps::LOCKED).contains(m));
             if world.keeps.values().any(odd) {
                 return Err("keeps: not a mark".into());
+            }
+        }
+        if let Some(bytes) = portions {
+            let portions = read("portions", bytes, names, Wire::get)?;
+            if !world.players.set_portions(&world.content, portions) {
+                return Err("portions: they don't fit the players".into());
             }
         }
         if let Some(bytes) = grown {

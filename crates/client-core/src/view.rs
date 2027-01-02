@@ -2047,7 +2047,7 @@ impl View {
                     return Err(Refusal::TooFar {});
                 }
             }
-            PlayerCommand::CraftByHand { recipe, .. } => self.may(|u| u.recipes.contains(recipe))?,
+            PlayerCommand::CraftByHand { recipe, .. } | PlayerCommand::CraftPieces { recipe, .. } => self.may(|u| u.recipes.contains(recipe))?,
             PlayerCommand::Draw {} if self.walker.riding.is_some() => return Err(Refusal::NotPossibleHere {}),
             PlayerCommand::Draw {} | PlayerCommand::Sheathe {} | PlayerCommand::Fight { .. } => {}
             PlayerCommand::Equip { .. } | PlayerCommand::Mend { .. } | PlayerCommand::Forge { .. } => {}

@@ -254,6 +254,7 @@ impl Offline {
             | PlayerCommand::Guild { .. }
             | PlayerCommand::Ground { .. }
             | PlayerCommand::CraftByHand { .. }
+            | PlayerCommand::CraftPieces { .. }
             | PlayerCommand::StopCrafting {}
             | PlayerCommand::StopGathering {}
             | PlayerCommand::GiveForUnlock { .. }

@@ -131,6 +131,7 @@ commands (`crates/api`), in fixed steps.
 | Order of the bag and chests | `Arrange` in `crates/world/src/commands.rs`, `Bag::arrange`, `SiteChange::Arrange` in `crates/factory`; test `crates/server/tests/chests.rs` |
 | Splitting a stack of the bag, laying things down | `Bag::split`, `drop_from_bag` in `crates/world/src/parcels.rs` (at home a parcel of the team), `drop_items` in `round.rs` (expedition) |
 | Favourites and locks on things in the bag | marks and their bags `crates/world/src/keeps.rs`, what a locked thing refuses `Bag::take` in `crates/players/src/bag.rs`, checks before a side effect in `commands.rs` (drop on an expedition, trade, pocket); test `crates/world/tests/locks.rs` |
+| One press makes one piece | `CraftPieces`, `handed` and `portions` in `crates/players/src/lib.rs`; test `crates/world/tests/pieces.rs` |
 | Subtitles | the ear keeps what was heard (`Ear::take_heard`), words `news.caption_<sound>` in `crates/menus/text/news.json` |
 | Pictures in the menus, and the player's figure | `assets/source/models/fine/menu_pictures.py` and `figure_pictures.py`, shown by `crates/menus/src/look.rs` and `figure.rs` |
 | How a player chose to look | `Look` in `crates/api/src/command.rs`; chosen in `crates/menus/src/screens/character.rs`; on the body `unreal/Source/FFPeople/Private/FFLook.h` and `AFFPeople::Dress` |

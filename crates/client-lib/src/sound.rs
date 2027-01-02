@@ -1107,6 +1107,7 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 PlayerCommand::Mine { .. }
                 | PlayerCommand::Chop { .. }
                 | PlayerCommand::CraftByHand { .. }
+                | PlayerCommand::CraftPieces { .. }
                 | PlayerCommand::Draw {}
                 | PlayerCommand::Sheathe {}
                 | PlayerCommand::Damage { .. }
