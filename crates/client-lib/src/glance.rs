@@ -105,6 +105,8 @@ fn told(client: &Client, why: &Why) -> Value {
         Beginning::TakesTooLittle(e) => ("takes_too_little", Some(e)),
         Beginning::FullStore(e) => ("full_store", Some(e)),
         Beginning::WrongGoods(_) => ("wrong_goods", None),
+        Beginning::TooHigh => ("too_high", None),
+        Beginning::SlowPiece(e) => ("slow_piece", Some(e)),
     };
     answer["state"] = json!(state);
     answer["about"] = json!(about);
@@ -187,6 +189,8 @@ pub fn overview(client: &Client) -> Value {
                 one["goods"] = json!(item(client, *goods));
                 ("wrong_goods", None)
             }
+            Begins::TooHigh {} => ("too_high", None),
+            Begins::SlowPiece { into } => ("slow_piece", Some(into)),
         };
         one["beginning"] = json!(begins);
         one["other"] = other.map_or(Value::Null, seen);

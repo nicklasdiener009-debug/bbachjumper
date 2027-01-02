@@ -713,3 +713,24 @@ fn seed_to_supper_on_belts() {
     assert_eq!(l.count(50, "marsh_pie"), 12);
     assert_conserved(&l.f, "supper");
 }
+
+#[test]
+fn a_vat_that_stands_too_high_says_so() {
+    let mut l = Lab::new();
+    let c = l.c.clone();
+    let (water, vat) = (l.item("water"), c.find_machine("boiling_vat").unwrap());
+    let boil = c.recipes.iter().find(|r| r.machines.contains(&vat) && r.inputs.iter().any(|i| i.0 == water)).unwrap();
+    intake(&mut l, 1);
+    driven(&mut l, 10, "boiling_vat", &boil.id);
+    for (item, amount) in boil.inputs.clone() {
+        if item != water {
+            l.change(SiteChange::Put { entity: EntityId(10), item, amount });
+        }
+    }
+    let (from, to) = (out(&l, 1, "water_intake"), into(&l, 10, "boiling_vat"));
+    l.pipe_at(20, from, to, (0, 100)).unwrap();
+    l.run(1200);
+    assert_eq!(l.count(10, "water"), 0);
+    let why = l.f.why(&l.c, EntityId(10), &mut Default::default()).unwrap();
+    assert_eq!(why.beginning, ff_factory::Beginning::TooHigh, "{why:?}");
+}

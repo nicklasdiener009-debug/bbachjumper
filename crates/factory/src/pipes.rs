@@ -239,6 +239,20 @@ impl Site {
         })
     }
 
+    /// Whether a liquid this machine waits for could be brought to it, were it not for its height: there is someone
+    /// who gives it, and neither the push of the pipes nor a pump gets it up to the opening.
+    pub(crate) fn too_high(&self, content: &Content, entity: EntityId) -> bool {
+        let Ok(node) = self.node(entity) else { return false };
+        let height = |name| balance(content, name).map(|cm| i64::from(cm) * 10);
+        let push = Push { push: height("pipe_push_cm"), suck: height("pump_suck_cm").unwrap_or(0) };
+        let openings = PortRef { entity, port: 0 }..=PortRef { entity, port: u8::MAX };
+        self.mains_at.range(openings).any(|(_, k)| {
+            // The body of all that pumps join is kept by one of its mains.
+            let mut bodies = self.body_of(*k).into_iter().filter_map(|k| self.mains[k].body.as_deref());
+            bodies.next().is_some_and(|body| self.out_of_reach(body, push, node))
+        })
+    }
+
     /// The heights of a pipe here are new.
     pub(crate) fn measure(&mut self, port: PortRef) {
         if let Some(k) = self.mains_at.get(&self.spot(port)).copied() {
