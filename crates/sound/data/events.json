@@ -346,6 +346,9 @@
     "NoWayOut": "menu_no"
   },
   "ServerMessage": {
+    "Cover": {"silent": "the shape of a skin; its weaving is heard at the loom"},
+    "CoverPart": {"silent": "how far a skin is; its weaving is heard at the loom"},
+    "CoverGone": {"silent": "a skin that is no longer there or in sight"},
     "GearNews": {"silent": "state of the own gear"},
     "GroundSeen": {"silent": "what is on the map; what is new is heard as Event.VeinFound and Event.Listened"},
     "Rod": {"silent": "what the own rod looks for; its answer is Event.Listened"},
@@ -411,6 +414,11 @@
     "Skyline": {"silent": "state for drawing far things; a finished stage is heard as its own event"},
     "Deals": {"silent": "state for a screen; news and the goods that arrive are heard"},
     "RaidReport": {"silent": "state for a screen; the end is heard as Event.RaidEnded"}
+  },
+  "SkinNow": {
+    "Grows": {"silent": "the weaving is heard at the loom"},
+    "Woven": {"silent": "the loom falls quiet"},
+    "Opens": {"silent": "the weaving is heard at the loom"}
   },
   "End": {
     "Other": "link_lost",
