@@ -214,7 +214,7 @@ fn random_walks_stay_in_the_map_and_out_of_everything() {
         for (i, pos) in now.iter().enumerate() {
             assert!(hills.inside(pos.x, pos.z), "{pos:?}");
             assert!(pos.y >= hills.height(pos.x, pos.z), "sunk: {pos:?}");
-            town.solids(&body(*pos), &mut |b| panic!("{pos:?} is inside {b:?}"));
+            town.solids(&body(*pos, 1), &mut |b| panic!("{pos:?} is inside {b:?}"));
             if let Some(old) = last.get(i) {
                 let far = pos.distance(Pos { y: pos.y, ..*old });
                 assert!(far <= 118, "too fast: {far}");
@@ -278,7 +278,7 @@ fn nobody_trembles_at_a_corner() {
         };
         let (mut pos, mut motion) = (Pos::new(-300 + rng.below(240) as i32, 0, -600), Motion::default());
         let mut step = || {
-            walk(&mut pos, &mut motion, &input, 100, &Slope(0), &boxes);
+            walk(1, &mut pos, &mut motion, &input, 100, &Slope(0), &boxes);
             pos
         };
         let start = (0..600).map(|_| step()).last().unwrap();
@@ -323,7 +323,7 @@ fn up_and_down_a_ladder() {
     let (mut pos, mut motion) = (Pos::new(0, 0, 0), Motion::default());
     let mut go = |built: &Ladders, forward, steps| {
         (0..steps).for_each(|_| {
-            walk(&mut pos, &mut motion, &input(forward), 100, &Slope(0), built);
+            walk(1, &mut pos, &mut motion, &input(forward), 100, &Slope(0), built);
         });
         pos
     };
@@ -333,12 +333,12 @@ fn up_and_down_a_ladder() {
     let higher = go(&built, 127, 120);
     assert_eq!((higher.y - foot.y, higher.z), (2400, 700));
     // Whoever hangs there holds this ladder, for the picture; a step beside it, none.
-    assert_eq!(ff_players::on_ladder(higher, &Slope(0), &built), Some(ladder));
-    assert_eq!(ff_players::on_ladder(Pos::new(900, higher.y, 700), &Slope(0), &built), None);
-    assert_eq!(ff_players::on_ladder(Pos::new(0, higher.y, 0), &Slope(0), &built), None);
-    assert_eq!(ff_players::on_ladder(Pos::new(0, 4200, 1600), &Slope(0), &built), None);
+    assert_eq!(ff_players::on_ladder(higher, 1, &Slope(0), &built), Some(ladder));
+    assert_eq!(ff_players::on_ladder(Pos::new(900, higher.y, 700), 1, &Slope(0), &built), None);
+    assert_eq!(ff_players::on_ladder(Pos::new(0, higher.y, 0), 1, &Slope(0), &built), None);
+    assert_eq!(ff_players::on_ladder(Pos::new(0, 4200, 1600), 1, &Slope(0), &built), None);
     // Who only stands at its foot doesn't hold it.
-    assert_eq!(ff_players::on_ladder(Pos::new(0, 0, 700), &Slope(0), &built), None);
+    assert_eq!(ff_players::on_ladder(Pos::new(0, 0, 700), 1, &Slope(0), &built), None);
     // Who lets go of the keys hangs there; who steps back goes down to the ground.
     assert_eq!(go(&built, 0, 60), higher);
     assert_eq!(go(&built, -127, 60), Pos::new(0, higher.y - 1200, 700));
@@ -351,12 +351,12 @@ fn up_and_down_a_ladder() {
     // A ladder that is taken away under somebody lets them fall.
     let (mut pos, mut motion) = (Pos::new(0, 0, 700), Motion::default());
     (0..90).for_each(|_| {
-        walk(&mut pos, &mut motion, &input(127), 100, &Slope(0), &built);
+        walk(1, &mut pos, &mut motion, &input(127), 100, &Slope(0), &built);
     });
     assert!(pos.y > 1500);
     (built.all, built.ladders) = (List(vec![floor]), vec![]);
     (0..90).for_each(|_| {
-        walk(&mut pos, &mut motion, &input(0), 100, &Slope(0), &built);
+        walk(1, &mut pos, &mut motion, &input(0), 100, &Slope(0), &built);
     });
     assert_eq!(pos.y, 0);
 }
@@ -370,7 +370,7 @@ fn a_ladder_catches_nobody() {
     let mut motion = Motion::default();
     let mut go = |pos: &mut Pos, forward, jump, steps| {
         (0..steps).fold(0, |highest, _| {
-            walk(pos, &mut motion, &input(forward, jump), 100, &Slope(0), &built);
+            walk(1, pos, &mut motion, &input(forward, jump), 100, &Slope(0), &built);
             pos.y.max(highest)
         })
     };
@@ -393,7 +393,7 @@ fn past_a_ladder() {
     let input = Input { right: 127, forward: 0, turn: 0, jump: false, sprint: false, crouch: false };
     let (mut pos, mut motion) = (Pos::new(-2000, 0, 700), Motion::default());
     (0..120).for_each(|_| {
-        walk(&mut pos, &mut motion, &input, 100, &Slope(0), &built);
+        walk(1, &mut pos, &mut motion, &input, 100, &Slope(0), &built);
     });
     assert!(pos.y == 0 && pos.x > 1000, "{pos:?}");
 }
@@ -540,4 +540,56 @@ fn a_marsh_slows_feet_and_boards_carry_them() {
     // Hopping is no way round it, and on a boardwalk nobody sinks.
     assert!(part(hop) <= 76, "{}", part(hop));
     assert_eq!(far(EAST, &Bog, &boards, 200), far(EAST, &Slope(0), &boards, 200));
+}
+
+/// A body twelve times as big on land and among walls twelve times as big goes the same way, twelve times as far.
+#[test]
+fn a_big_body_moves_like_a_small_one() {
+    const N: i32 = 12;
+    struct Big(i32);
+    impl Ground for Big {
+        fn scale(&self) -> i32 {
+            N
+        }
+        fn height(&self, x: i32, _: i32) -> i32 {
+            (i64::from(x) * i64::from(self.0) / 100) as i32
+        }
+        fn inside(&self, _: i32, _: i32) -> bool {
+            true
+        }
+    }
+    let wall = |n: i32, x: i32, high: i32| {
+        Box3::standing(Pos::new(x * n, -3000 * n, 900 * n), Pos::new(400 * n, (3000 + high) * n, 1900 * n), 0)
+    };
+    for slope in [0, 30] {
+        let (mut one, mut big) = (Boxes::default(), Boxes::default());
+        for (x, high) in [(4000, 400), (9000, 2200), (-5000, 900)] {
+            one.add(wall(1, x, high));
+            big.add(wall(N, x, high));
+        }
+        let (mut a, mut b) = ((Pos::default(), Motion::default()), (Pos::default(), Motion::default()));
+        let (mut fell, mut highest) = (0, 0);
+        for step in 0..1500u32 {
+            let leg = step / 300;
+            let forward = [127, 127, -127, 90, 127][leg as usize];
+            let turn = [16384, 15000, 16384, 2000, 50_000][leg as usize];
+            let input = Input { forward, turn, jump: step % 200 < 3, sprint: leg != 1, ..Input::default() };
+            let land = walk(1, &mut a.0, &mut a.1, &input, 100, &Slope(slope), &one);
+            let hard = walk(N, &mut b.0, &mut b.1, &input, 100, &Big(slope), &big);
+            assert!(b.1.possible(N) && hard.abs_diff(land) < 300, "{step}: {land} {hard}");
+            fell += land;
+            highest = highest.max(a.0.y);
+            let far = Pos::new(a.0.x * N, a.0.y * N, a.0.z * N).distance(b.0);
+            assert!(far < 100 * N as u64, "{slope} {step}: {:?} {:?}", a.0, b.0);
+        }
+        assert!(fell > 10_000 && highest > 900, "{fell} {highest}");
+        // And a small one goes one twelfth of the way there.
+        let (mut small, mut tall) = ((Pos::default(), Motion::default()), (Pos::default(), Motion::default()));
+        for _ in 0..30 {
+            let input = Input { forward: 127, turn: 32768, ..Input::default() };
+            walk(1, &mut small.0, &mut small.1, &input, 100, &Big(slope), &());
+            walk(N, &mut tall.0, &mut tall.1, &input, 100, &Big(slope), &());
+        }
+        assert_eq!((small.0.z, tall.0.z), (-2000, -2000 * N));
+    }
 }
