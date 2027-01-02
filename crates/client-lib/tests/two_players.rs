@@ -1701,6 +1701,17 @@ fn both_read_how_the_shafts_stand() {
         assert_eq!((&n["joined"], &n["working"]), (&Value::Null, &json!(1)), "{n}");
         assert_eq!((&n["newest"]["entity"], &n["drives"][0]["id"]), (&json!(hearth.0), &json!("wood_engine")), "{n}");
     }
+    // The page of the shafts stands at the engine and at what it turns.
+    for (who, machine) in [(0, engine), (1, hearth)] {
+        g.open(who, Screen::Machine(u64::from(machine.0)));
+        g.run(6);
+        if g.desks[who].menus.place_of("By itself").is_some() {
+            g.click(who, "By itself");
+        }
+        g.click(who, "Power");
+        g.run(6);
+        assert!(g.desks[who].menus.place_of("Made now: 15 kW").is_some(), "what the engine gives");
+    }
 }
 
 /// One builds and the other breaks the chain: both read where the trouble begins.

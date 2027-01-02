@@ -381,6 +381,11 @@ Take names a chest by its one-based index among all pack spots. The round saves 
 
 **A private home says so.** Protocol 233. The answer to `Ask` (server message 16, `World`) ends with `private`: the home of one team for good (save section 82). `Client::is_private` gives it. The start menu keeps it for each world, and the save wins over what the list of worlds says. `{"ask":"saved","world":id}` answers `{"minutes": n}` since the newest save of a world of one's own, or null.
 
+**Invitations to a private home.** Save section 89 (only when there is something in it): the invitations that wait, by name (code, rights, end in seconds since 1970), and the rights of those who have some. The rights are a byte: 1 stores, 2 taking down, 4 trade; who has no entry has all. Owner wishes `Invite`, `Revoke`, `SetRights`; menu wishes `invite` `{name, store, dismantle, trade, hours}`, `revoke` `{name}`, `set_rights`; `{"ask":"invite"}` also gives `private`, `invited` (name, store, dismantle, trade, hours_left, line) and for each person `store`, `dismantle`, `trade` and `out`. In a private home the answer to `Ask` holds no name and no teams, and the full `World` message comes before `Welcome`.
+
+**The land of a private home.** Save section 90 (only private homes): the hash of the map pack it was begun on. `Server::land_changed` is true when the map of now is another; the menu then says `land_changed`.
+
 **Giving at a great event.** Protocol 231. `GiveToCall {item, amount}` (command 119) hands goods from the player's own bag over for the team at the great event where they stand; before, they left every bag there by themselves. The server takes no more than is still asked for and refuses it from afar, outside the event's time, with another good and once the prize is won. The client works out from `Calls` and the bag what the use key would give and what stays: `Client::call_takes`, `FF_USE_GIVE`, and `gives` and `keeps` in the screens' `Call`. No change to saves.
 
 **Figure.** Protocol 235. `Look` has a ninth choice, `figure` (0 the worker with the other choices, 1 the Smith, 2 the Millwright), in the two highest bits of its first byte, which were always 0: old looks and saves read the same. The menus and `ff_api::Look::of` take nine numbers.
+
