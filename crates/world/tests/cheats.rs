@@ -473,7 +473,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                     C::Refine { machine: entity, lines: lines.unwrap_or_default() }
                 }
                 1 => C::Guild { act: GuildAct::Side { guild: pick(rng, &guilds) } },
-                2 if yes => C::Crank { machine: entity, on: rng.below(2) == 0 },
+                2 if rng.below(2) == 0 => C::Crank { machine: entity, on: rng.below(2) == 0 },
                 2 => C::Guild { act: GuildAct::LendHand { machine: entity } },
                 3 if yes => C::Ground { act: GroundAct::Listen {} },
                 3 => C::Ground { act: GroundAct::Seek { ore: (small > 0).then_some(item) } },
