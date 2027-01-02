@@ -1039,7 +1039,17 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 				? FString::Printf(TEXT("Too steep: at the mark the ground rises %.1f m into it, %.1f m at most"), By, Most)
 				: FString::Printf(TEXT("Too steep: at the mark the ground lies %.1f m below it, %.1f m at most"), By, Most);
 		}
+		if (Look.why == FF_BLOCKED && Look.leans == 1)
+		{
+			Now.Hint = TEXT("A tree or rock stands here");
+		}
 		Now.bHintIsBad = true;
+	}
+	else if (Look.leans)
+	{
+		Now.Hint = Look.leans == 1
+			? TEXT("This clears the tree or rock in its place, and you get nothing for it")
+			: TEXT("Anyone can take the tree or rock beside it. A stump stays");
 	}
 	else if (Look.ghost == FF_GHOST_LINE)
 	{

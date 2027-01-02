@@ -482,6 +482,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                     C::Guild { act: GuildAct::Work { guild, rank: small, pick: 1 + rng.below(3) as u8 } }
                 }
             },
+            1 if yes => C::GiveForWork { market: entity, work: small % 6, item, amount },
             1 => C::DeliverOrder { market: entity, item, amount },
             2 => C::AskVillage { store: entity, item: yes.then_some(item) },
             3 if rng.below(4) == 0 => C::Draw {},

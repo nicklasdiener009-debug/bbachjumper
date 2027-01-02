@@ -612,7 +612,9 @@ impl Site {
                 if !gap_fits(content, t, *gap) || *gap == 0 || !(*gap..=LONGEST_TRAVEL).contains(travel) {
                     return Err(Refusal::Invalid {});
                 }
-                if !self.floor.belts[*at].fits(*travel, *gap) {
+                // Goods pushed apart to the new gap cannot have travelled longer than the world is old.
+                let room = u64::from(*travel).min(self.floor.clock.now) as u32;
+                if !self.floor.belts[*at].fits(room, *gap) {
                     return Err(Refusal::NoRoom {});
                 }
                 Ok(Plan::Relay(*entity, *new, *kind, *travel, *gap))
@@ -1186,7 +1188,14 @@ impl Site {
                 self.built.insert(entity, Built::Shaft { kind, a: a.port, b: b.port });
                 self.ports.insert(a.port, entity);
                 self.ports.insert(b.port, entity);
-                self.link(a.node, b.node);
+                let junctions = [a.node, b.node].into_iter().filter_map(|n| match self.nodes[n].kind {
+                    Kind::Junction(id) => Some(id),
+                    Kind::Machine(_) => None,
+                });
+                let all = junctions.chain([kind]).filter_map(|id| content.transport(id)).map(|t| t.max_power_w);
+                // A pump and the like have no rating: they only take force.
+                let carries = all.filter(|w| *w > 0).min().unwrap_or(0);
+                self.link(entity, carries, a.node, b.node);
                 vec![]
             }
             Plan::Pipe { entity, kind, ends: [a, b], heights } => {
@@ -1477,7 +1486,7 @@ impl Site {
                 self.ports.remove(&a);
                 self.ports.remove(&b);
                 if let (Ok(a), Ok(b)) = (self.node(a.entity), self.node(b.entity)) {
-                    self.unlink(a, b);
+                    self.unlink(entity, a, b);
                 }
             }
             Some(Built::Pipe { from, to, .. }) => {

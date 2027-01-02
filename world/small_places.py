@@ -5,6 +5,7 @@ and what stands beside the roads. Plain boxes like all the rest, each place turn
 `choose` says where they lie, `build` puts them up, `beside_the_roads` does the roads. Called by build_map.py.
 """
 import math
+import zlib
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -274,14 +275,21 @@ MAKERS = {"farmstead": farmstead, "windmill": windmill, "stone_circle": stone_ci
           "roadside_camp": roadside_camp}
 
 
+def stream(plan, name, *more):
+    """A stream of random numbers of its own for the thing called `name` (and `more` numbers that never move): what
+    happens to one thing never moves another."""
+    return np.random.default_rng([plan["seed"], zlib.crc32(name.encode()), *more])
+
+
 def choose(plan, h, water, index, roads, rivers, taken, yard):
     """Where they lie: [{kind, x, z}]. `taken`: (x, z, metres to keep off). The rarest wishes go first."""
-    rng = np.random.default_rng(plan["seed"] + 7000)
     others = np.array(taken, float)
     found = []
-    for kind in sorted(MANY, key=lambda k: ROAD[k][1] - ROAD[k][0] + (k == "fishing_hut") * -5000):
+    wishes = [(kind, nth) for kind in sorted(MANY, key=lambda k: ROAD[k][1] - ROAD[k][0] + (k == "fishing_hut") * -5000)
+              for nth in range(MANY[kind])]
+    for kind, nth in wishes:
         near, far = ROAD[kind]
-        own = 0
+        rng = stream(plan, kind, nth)
         for _ in range(60000):
             x, z = (int(v) for v in rng.integers(-3700, 3700, 2))
             if kind == "roadside_camp":                                         # beside a point of a road
@@ -313,11 +321,9 @@ def choose(plan, h, water, index, roads, rivers, taken, yard):
                 if h[row, col] < h[wide].mean() + 2:
                     continue
             found.append({"kind": kind, "x": x, "z": z, "turn": int(rng.integers(4))})
-            own += 1
-            if own == MANY[kind]:
-                break
-        if own < MANY[kind]:
-            raise SystemExit(f"only {own} of {MANY[kind]} places for a {kind}")
+            break
+        else:
+            raise SystemExit(f"only {nth} of {MANY[kind]} places for a {kind}")
     return found
 
 
@@ -380,9 +386,9 @@ BESIDE = (_milestone, _signpost, _cross, _broken_cart, _load, _timber, _bench)
 
 def beside_the_roads(plan, lines, height, fits, every=230, models=None):
     """Something small every so often, 5.5 m from the middle of a road. `fits(x, z)` says whether there is room."""
-    rng = np.random.default_rng(plan["seed"] + 7100)
     blocks, spots, stood = [], [], []
     for line in lines:
+        rng = stream(plan, "wayside", *(int(v) & 0xFFFFFFFF for v in (*line[0], *line[-1])))
         step, k = every // 2, int(rng.integers(30, 90))
         while k + 1 < len(line):
             (x, z), (a, b) = line[k], line[k] - line[k - 1]
@@ -413,27 +419,31 @@ FINDS = {"grass": ("herbs", "poppies", "berries", "nest"), "flowers": ("herbs", 
 
 def scatter(plan, height, water, ground, names, slope, free, index, roads, blocks, many=24_000):
     """Small finds all over the land, more of them near the roads: spots of the kind "forage"."""
-    rng = np.random.default_rng(plan["seed"] + 7200)
     boxes = np.array([b for _, b in blocks]) / 1000
     built = cKDTree((boxes[:, [0, 2]] + boxes[:, [3, 5]]) / 2)
     out, at = [], set()
-    while len(out) < many:
-        if rng.random() < .35:
-            a, b = roads.data[rng.integers(len(roads.data))]
-            x, z = a + rng.uniform(-60, 60), b + rng.uniform(-60, 60)
+    for number in range(many):
+        rng = stream(plan, "forage", number)
+        for _ in range(400):
+            if rng.random() < .35:
+                a, b = roads.data[rng.integers(len(roads.data))]
+                x, z = a + rng.uniform(-60, 60), b + rng.uniform(-60, 60)
+            else:
+                x, z = rng.uniform(-3800, 3800, 2)
+            row, col = index((x, z))
+            square = (int(x // 14), int(z // 14))
+            kinds = FINDS.get(names[ground[row, col]])
+            lost = roads.query((x, z))[0] < 12
+            if not free[row, col] or slope[row, col] > .5 or not kinds or square in at or built.query((x, z))[0] < 3:
+                continue
+            if water(x, z) > height(x, z) - .05:
+                continue
+            at.add(square)
+            kind = "lost_bundle" if lost else kinds[rng.integers(len(kinds))]
+            out.append(("forage", f"{kind}_{number}", 1, [round(v * 1000) for v in (x, height(x, z), z)]))
+            break
         else:
-            x, z = rng.uniform(-3800, 3800, 2)
-        row, col = index((x, z))
-        square = (int(x // 14), int(z // 14))
-        kinds = FINDS.get(names[ground[row, col]])
-        lost = roads.query((x, z))[0] < 12
-        if not free[row, col] or slope[row, col] > .5 or not kinds or square in at or built.query((x, z))[0] < 3:
-            continue
-        if water(x, z) > height(x, z) - .05:
-            continue
-        at.add(square)
-        kind = "lost_bundle" if lost else kinds[rng.integers(len(kinds))]
-        out.append(("forage", f"{kind}_{len(out)}", 1, [round(v * 1000) for v in (x, height(x, z), z)]))
+            raise SystemExit(f"no room for find {number}")
     return out
 
 
@@ -445,35 +455,36 @@ MILLCAPS, MILLCAPS_ON = 2_600, ("forest", "heath", "marsh", "sand")
 
 def millcaps(plan, height, water, ground, names, slope, free, index, blocks, others):
     """The Millcap patches, after all `others` and with their own numbers, so that no other find moves for them."""
-    rng = np.random.default_rng(plan["seed"] + 7300)
     boxes = np.array([b for _, b in blocks]) / 1000
     built = cKDTree((boxes[:, [0, 2]] + boxes[:, [3, 5]]) / 2)
     taken = cKDTree(np.array([at[::2] for *_, at in others]) / 1000)
-    out = []
+    out, homes = [], 0
 
     def fits(x, z, apart):
         row, col = index((x, z))
         return (free[row, col] and slope[row, col] < .30 and built.query((x, z))[0] > 3 and taken.query((x, z))[0] > 3
-                and not water(x, z) > height(x, z) - .15 and all(math.hypot(x - a, z - b) > apart for a, b in out[-40:]))
+                and not water(x, z) > height(x, z) - .15 and all(math.hypot(x - a, z - b) > apart for _, a, b in out[-40:]))
 
     for home in (s for s in plan["sites"] if s["kind"] == "home"):
         for many, near, far in MILLCAPS_HOME:
-            first = rng.uniform(0, math.tau)
+            first = stream(plan, home["id"], near).uniform(0, math.tau)
             for k in range(many):                                               # one to each side
+                rng = stream(plan, home["id"], near, k)
                 for _ in range(400):
                     a, d = first + (k + rng.uniform(-.35, .35)) * math.tau / many, rng.uniform(near, far)
                     x, z = home["x"] + math.sin(a) * d, home["z"] + math.cos(a) * d
                     if fits(x, z, 12):
-                        out.append((x, z))
+                        out.append((homes, x, z))
                         break
                 else:
                     raise SystemExit(f"no room for a Millcap patch between {near} and {far} m from {home['id']}")
-    wild, tries = 0, 0
-    while wild < MILLCAPS and tries < 200_000:
-        x, z = rng.uniform(-3800, 3800, 2)
-        row, col = index((x, z))
-        tries += 1
-        if names[ground[row, col]] in MILLCAPS_ON and fits(x, z, 30):
-            out.append((x, z))
-            wild += 1
-    return [("forage", f"millcaps_{i}", 1, [round(v * 1000) for v in (x, height(x, z), z)]) for i, (x, z) in enumerate(out)]
+                homes += 1
+    for number in range(MILLCAPS):
+        rng = stream(plan, "millcap", number)
+        for _ in range(400):
+            x, z = rng.uniform(-3800, 3800, 2)
+            row, col = index((x, z))
+            if names[ground[row, col]] in MILLCAPS_ON and fits(x, z, 30):
+                out.append((homes + number, x, z))
+                break
+    return [("forage", f"millcaps_{i}", 1, [round(v * 1000) for v in (x, height(x, z), z)]) for i, x, z in out]

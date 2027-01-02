@@ -1,5 +1,6 @@
-"""An eight-sided vessel of lead plates on a stone plinth, held by eight carved buttresses with flying arches. A railed
-walk runs round its brim, under a steep slate cap with a lantern. Four lancet windows show how full it is.
+"""An eight-sided vessel of copper plates on a stone plinth, held by eight carved buttresses with flying arches. A railed
+walk runs round its brim, under a steep cap of red tiles with a lantern. It has the gauge of the small cistern four times,
+so large that it is read from afar: a broad lancet window with the water behind it, a scale and a pointer.
 
 The water in the windows is one node of kind `level`: it stands at empty and rises by RISE.
 """
@@ -8,7 +9,8 @@ from power.common import pipe, pipe_end, tiles
 
 R = 4.6                                 # middle of a flat of the vessel
 FLOOR, BRIM = 1.2, 7.4
-LOW, RISE = 2.4, 4.2                    # the windows
+LOW, RISE = 3.45, 3.35                  # the windows; the water waits below them in the plinth, so LOW > RISE
+WIDE = .46                              # half a window
 OUT = 6.3                               # where the buttresses stand
 SIDE_HALF = R * math.tan(pi / 8)
 WINDOWS = (0, 2, 4, 6)                  # flats with a window, 0 looks east, counting anticlockwise
@@ -45,20 +47,26 @@ def vessel():
     for k in range(8):
         with at_side(k):
             high = BRIM - FLOOR
-            sheet = box("iron_cast", (2 * SIDE_HALF - .02, .12, high), (0, .06, FLOOR + high / 2), edge=.01)
+            sheet = box("copper_old", (2 * SIDE_HALF - .02, .12, high), (0, .06, FLOOR + high / 2), edge=.01)
             if k in WINDOWS:
-                cut(sheet, plate("iron_cast", [(-.22, LOW), (.22, LOW), (.22, LOW + RISE - .25), (0, LOW + RISE + .15), (-.22, LOW + RISE - .25)], .5, turn=FRONT, edge=0))
-                sweep("bronze", [(x, -.03, z) for x, z in ((-.25, LOW - .03), (.25, LOW - .03), (.25, LOW + RISE - .25), (0, LOW + RISE + .19), (-.25, LOW + RISE - .25))], rect(.07, .07), closed=True, edge=.006)
-                for i in range(1, 5):
-                    beam("iron_forged", (-.26, -.07, LOW + i * .8), (.26, -.07, LOW + i * .8), .03, .02, edge=.004)
+                cut(sheet, plate("copper_old", [(-WIDE, LOW), (WIDE, LOW), (WIDE, LOW + RISE - .5), (0, LOW + RISE), (-WIDE, LOW + RISE - .5)], .5, turn=FRONT, edge=0))
+                sweep("bronze", [(x, -.03, z) for x, z in ((-WIDE - .04, LOW - .04), (WIDE + .04, LOW - .04), (WIDE + .04, LOW + RISE - .49), (0, LOW + RISE + .05), (-WIDE - .04, LOW + RISE - .49))], rect(.11, .10), closed=True, edge=.006)
+                box("iron_forged", (2 * WIDE + .4, .03, RISE + .3), (0, .42, LOW + RISE / 2), edge=0)        # the dark behind
+                for i in range(1, 4):
+                    beam("iron_forged", (-WIDE - .05, -.08, LOW + i * .75), (WIDE + .05, -.08, LOW + i * .75), .035, .025, edge=.004)
+                x = WIDE + .34                      # the scale
+                box("brass", (.26, .03, RISE + .1), (x, -.03, LOW + RISE / 2), edge=.008)
+                for i in range(21):
+                    z = LOW + (RISE - .5) * i / 20
+                    box("iron_forged", (.20 if i % 5 == 0 else .11, .012, .03), (x, -.05, z), edge=0)
             else:                                   # a cast rose in a ring
                 for q, rad in ((2.6, .62), (5.2, .62)):
-                    tube("iron_cast", (0, -.0, q + .2), (0, -.05, q + .2), rad, rad - .09, 32, .006)
+                    tube("copper_old", (0, -.0, q + .2), (0, -.05, q + .2), rad, rad - .09, 32, .006)
                     for j in range(8):
                         a = pi / 4 * j
-                        beam("iron_cast", (0, -.03, q + .2), ((rad - .08) * math.cos(a), -.03, q + .2 + (rad - .08) * math.sin(a)), .07, .045, edge=.006)
+                        beam("copper_old", (0, -.03, q + .2), ((rad - .08) * math.cos(a), -.03, q + .2 + (rad - .08) * math.sin(a)), .07, .045, edge=.006)
                     lathe("bronze", [(0, 0), (.13, 0), (.09, .08), (0, .11)], (0, -.04, q + .2), towards((0, -1, 0)), sides=16)
-            for z in (FLOOR + .15, 3.9, BRIM - .2):
+            for z in (FLOOR + .15, 3.15, BRIM - .2):
                 box("iron_forged", (2 * SIDE_HALF + .06, .05, .16), (0, -.025, z), edge=.008)
                 for i in range(9):
                     rivet((-SIDE_HALF + 2 * SIDE_HALF / 9 * (i + .5), -.05, z), towards((0, -1, 0)), .025)
@@ -68,10 +76,11 @@ def vessel():
 
 
 def water():
-    with moving("fill", (0, 0, 0), motion="level", axis=(0.0, 1.0, 0.0), rise=RISE):
+    with moving("fill", (0, 0, 0), motion="level", axis="z", rise=RISE - .5):
         for k in WINDOWS:
             with at_side(k):
-                box("liquid", (.60, .02, RISE), (0, .17, LOW - RISE / 2), edge=0)
+                box("liquid", (2 * WIDE + .3, .02, RISE - .1), (0, .24, LOW - RISE / 2 + .05), edge=0)
+                plate("bronze", [(-.26, 0), (-.06, .11), (.10, .11), (.10, -.11), (-.06, -.11)], .05, (WIDE + .36, -.09, LOW), turn=FRONT, edge=.006)
 
 
 def buttress(a):
@@ -111,7 +120,7 @@ def cap():
     for k in range(8):
         with at_side(k, foot):
             w = foot * math.tan(pi / 8)
-            tiles("slate", [(-w, 0), (w, 0), (.05, run), (-.05, run)], wide=.40, show=.34, long=.62,
+            tiles("tile_clay", [(-w, 0), (w, 0), (.05, run), (-.05, run)], wide=.40, show=.34, long=.62,
                   place=(0, 0, BRIM + .25), turn=turned(slope))
         a = pi / 8 + pi / 4 * k
         r = foot / math.cos(pi / 8)
@@ -120,7 +129,7 @@ def cap():
     for k in range(8):
         a = pi / 4 * k
         rod("bronze", (.42 * math.cos(a), .42 * math.sin(a), top - .5), (.42 * math.cos(a), .42 * math.sin(a), top + .25), .04, 8)
-    lathe("slate", [(.66, top + .25), (.30, top + .55), (.04, 11.7), (0, 11.95)], sides=8)
+    lathe("tile_clay", [(.66, top + .25), (.30, top + .55), (.04, 11.7), (0, 11.95)], sides=8)
 
 
 def pipes():

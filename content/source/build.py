@@ -115,6 +115,7 @@ MACH = {
 "storehouse": ("Storehouse",1,"storage",(600,600,1000),0,2,0,2,0,"10 timber_frame, 40 brick",G(slots=60,for_hands=True)),
 "cistern": ("Cistern",2,"storage",(600,600,600),0,0,1,0,1,"8 brick_panel, 10 copper_foil",G(tank_l=5000)),
 "great_cistern": ("Great Cistern",3,"storage",(1400,1200,1400),0,0,1,0,1,"20 lead_sheet, 10 steel_frame, 20 brick_panel",G(tank_l=30000)),
+"flywheel": ("Flywheel",2,"power_storage",(300,300,200),0,0,0,0,0,"8 timber_beam, 4 iron_axle, 2 cog_wheel, 40 brick",G(stores_kj=60,max_in_w=20000,max_out_w=20000,shaft="both")),
 "millpond_wheel": ("Millpond Wheel",2,"power_storage",(400,900,900),0,0,0,0,0,"16 timber_frame, 8 cog_wheel, 4 iron_axle, 80 brick",G(source="water",generates_w=30000,stores_kj=36000,max_in_w=0,max_out_w=90000,shaft="both")),
 "weight_tower": ("Weight Tower",3,"power_storage",(600,2400,600),0,0,0,0,0,"20 steel_frame, 20 iron_chain, 10 gearbox",G(stores_kj=300000,max_in_w=80000,max_out_w=160000,shaft="both")),
 "market_hall": ("Market Hall",1,"special",(1600,1200,1300),20000,1,0,0,0,"20 braced_frame, 40 brick, 10 linen_cloth",G(note="Takes any product that has a value. The way to get rid of surplus.")),
@@ -272,7 +273,7 @@ tr("pump_2","Piston Lift Pump",3,"pump","2 piston_pump, 4 lead_sheet",litres_per
 tr("signal_lever","Signal Lever",2,"lever","2 plank, 1 iron_strap, 2 rope",note="Switches what hangs on its ropes. Nothing runs through it.")
 tr("signal_sensor","Signal Watcher",2,"sensor","1 cog_wheel, 1 copper_foil, 2 rope",note="Watches one store, tank, belt or machine.")
 tr("signal_gate","Signal Gate",2,"gate","2 cog_wheel, 1 iron_strap, 2 rope",note="On when all, any or none of its inputs are.")
-tr("clutch","Shaft Clutch",2,"clutch","2 cog_wheel, 2 iron_axle, 1 pulley",max_power_w=2000000)
+tr("clutch","Shaft Clutch",2,"clutch","2 cog_wheel, 2 iron_axle, 1 pulley",max_power_w=20000000)
 for n,(nm,st,w,cost,gc) in enumerate([("Oak Driveshaft",1,200000,"2 plank, 1 peg","2 cog_wheel, 1 iron_axle"),("Steel Driveshaft",2,2000000,"1 steel_shaft","4 gear_pair, 2 bronze_bearing"),("Line Driveshaft",4,20000000,"1 crucible_steel, 1 bronze_bearing","4 gearbox, 4 crucible_steel")],1):
     tr(f"shaft_{n}",nm,st,"shaft",cost,max_power_w=w,cost_per_cm=400); tr(f"gearbox_{n}",nm.replace("Driveshaft","Shaft Coupling"),st,"gearbox",gc,max_power_w=w)
 tr("cargo_rope","Hand Cart",1,"hand_cart","10 plank, 4 peg, 2 iron_strap",speed_cm_per_s=400,slots=24,note="Pushed by a player. A chest on wheels.")

@@ -171,7 +171,7 @@ def dial():
             with placed((.41 * math.sin(a), .41 * math.cos(a), .044), turned(0, 0, -a)):
                 big = 2.3 if i % 3 == 0 else 1.6
                 plate("bronze", [(-.018 * big, -.04 * big), (.018 * big, -.04 * big), (.018 * big, .005), (0, .045 * big), (-.018 * big, .005)], .012, (0, 0, .006), edge=0)
-    with moving("dial_hand", (0, y - .075, DIAL_Z), motion="level", axis="z", amplitude=-270.0):
+    with moving("dial_hand", (0, y - .075, DIAL_Z), motion="level", axis="y", amplitude=270.0):
         with placed(turn=X90):
             with placed(turn=turned(0, 0, 2.356)):
                 plate("bronze", [(-.022, -.10), (.022, -.10), (.016, .30), (.07, .30), (0, .47), (-.07, .30), (-.016, .30)], .012, edge=.0015, rounds=1)

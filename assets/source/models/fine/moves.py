@@ -59,6 +59,14 @@ def plain(name, does, rest):
     return Row(name, 1 / abs(ratio), lambda u: (moved(rest, **{does["slide"]: way(u)}), 1.0))
 
 
+def belt(name, does, rest, film):
+    """The ends of belts inside a machine, which run by its shaft also where the machine's own moves.py says nothing of them."""
+    if "way" not in does or "motion" in does:
+        return None
+    from parts.machine import belt_moves
+    return belt_moves(name, does, rest, film)
+
+
 class Moves:
     """All movements of a machine. things: its meshes as make.fetch gives them; chains are cut into their links."""
 
@@ -75,7 +83,8 @@ class Moves:
             else:
                 name = thing.name.split(".")[0]
                 does = dict(thing.items())
-                row = does and (self.own.special(name, does, thing.matrix_world.copy(), film) or plain(name, does, thing.matrix_world.copy()))
+                row = does and (self.own.special(name, does, thing.matrix_world.copy(), film) or plain(name, does, thing.matrix_world.copy())
+                                or belt(name, does, thing.matrix_world.copy(), film))
                 if row:
                     self.rows[thing] = row
 
