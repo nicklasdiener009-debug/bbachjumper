@@ -144,6 +144,12 @@ impl Ground for Cleared<'_> {
     fn floor(&self, at: Pos) -> i32 {
         self.map.floor(at)
     }
+    fn bearing(&self, at: Pos) -> i32 {
+        self.map.bearing(at)
+    }
+    fn spring(&self, at: Pos, reach: [i32; 2]) -> bool {
+        self.map.spring(at, reach)
+    }
     fn storey(&self, at: Pos) -> u8 {
         self.map.storey(at)
     }
