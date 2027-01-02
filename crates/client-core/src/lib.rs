@@ -1137,8 +1137,8 @@ impl Client {
     /// Would this succeed right now, and what would it cost? The server has the last word.
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
         use PlayerCommand::{
-            AssignCart, CallHorse, DigCellar, Draw, DropItems, Equip, Fight, Forge, Gear, GiveToCall, Heel, Mend,
-            OfferTrade, Pocket, RobCart, RobStore, SetRoute, Sheathe, SteerSpider, TakeSpider, UseSkill,
+            AssignCart, CallHorse, Crank, DigCellar, Draw, DropItems, Equip, Fight, Forge, Gear, GiveToCall, Heel,
+            Mend, OfferTrade, Pocket, RobCart, RobStore, SetRoute, Sheathe, SteerSpider, TakeSpider, UseSkill,
         };
         use PlayerCommand::{DealAgree, DealEnd, DealOffer};
         let needs_server = matches!(
@@ -1158,6 +1158,7 @@ impl Client {
                 | DealAgree { .. }
                 | DealEnd { .. }
                 | GiveToCall { .. }
+                | Crank { .. }
                 | RobCart { .. }
                 | RobStore { .. }
                 | Draw {}

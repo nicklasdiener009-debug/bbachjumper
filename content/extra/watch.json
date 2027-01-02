@@ -8477,6 +8477,10 @@
    "motion": "drive",
    "line": "A horse walks in a circle and pulls the beam, the shaft turns, and the feed box slowly empties."
   },
+  "hand_crank": {
+   "motion": "drive",
+   "line": "A wheel with a handle goes round while somebody holds it, and stands still as soon as they let go."
+  },
   "wood_engine": {
    "motion": "drive",
    "line": "Logs burn in the firebox, the bellows swells and sinks, and its rod swings the heavy wheel round."

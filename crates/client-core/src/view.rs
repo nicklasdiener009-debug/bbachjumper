@@ -933,6 +933,13 @@ impl View {
         self.content.balance.get("signal_reach").map_or(40, |n| (*n).max(0) as u64) * 1000
     }
 
+    /// Whether this is a hand crank.
+    pub(crate) fn is_crank(&self, entity: EntityId) -> bool {
+        let built = self.building.get(entity).map(|b| &b.shape);
+        let Some(Shape::Block { kind: BuildKind::Machine { id }, .. }) = built else { return false };
+        self.content.machine(*id).is_some_and(|m| m.source == Some(ff_content::Source::Hand))
+    }
+
     fn touch(&self, entity: EntityId, reach_mm: u64) -> Result<&Built, Refusal> {
         let built = self.building.get(entity).ok_or(Refusal::NoSuchThing {})?;
         if built.team != self.team {
@@ -1891,6 +1898,14 @@ impl View {
                     work.price.iter().try_for_each(|(item, amount)| self.hold(*item, *amount))?;
                 }
             }
+            // Who else holds it, the server knows.
+            PlayerCommand::Crank { machine, on: true } => {
+                self.touch(*machine, HAND_REACH_MM)?;
+                if !self.is_crank(*machine) {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+            }
+            PlayerCommand::Crank { .. } => {}
             // What it costs depends on the hands, and the server knows better.
             PlayerCommand::Guild { act: GuildAct::Side { .. } } => {}
             PlayerCommand::Ground { act } => {

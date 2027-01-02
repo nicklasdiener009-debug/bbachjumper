@@ -334,6 +334,8 @@ impl Offline {
             | PlayerCommand::DealEnd { .. }
             // Nor anything great that calls.
             | PlayerCommand::GiveToCall { .. }
+            // Nor hands that hold a crank.
+            | PlayerCommand::Crank { .. }
             | PlayerCommand::RobCart { .. }
             | PlayerCommand::RobStore { .. } => return Err(Refusal::NotPossibleHere {}),
             PlayerCommand::Move { .. } | PlayerCommand::Creep { .. } => return Err(Refusal::Invalid {}),

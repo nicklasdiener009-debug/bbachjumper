@@ -251,6 +251,7 @@ impl World {
             self.tell_sites(team, false);
         }
         self.let_go(player);
+        self.let_cranks_of(player);
         self.let_spider_go(player);
         if let Some(team) = self.players.get(player).map(|p| p.team) {
             self.note_absence(player, team);
@@ -512,6 +513,7 @@ impl World {
             PlayerCommand::DealAgree { with, seen } => self.agree(who, with, seen),
             PlayerCommand::DealEnd { with } => self.call_off(id, with),
             PlayerCommand::GiveToCall { item, amount } => self.give_to_call(who, item, amount),
+            PlayerCommand::Crank { machine, on } => self.crank(who, machine, on),
             PlayerCommand::AcceptOrder { market, item } => self.accept_order(who, market, item),
             PlayerCommand::AskVillage { store, item } => self.ask_village(who, store, item),
             PlayerCommand::DeliverOrder { market, item, amount } => {

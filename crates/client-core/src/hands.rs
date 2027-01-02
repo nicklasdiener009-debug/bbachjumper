@@ -76,6 +76,8 @@ pub struct Hands {
     from: Use,
     /// What is gathered while a key is held.
     pub(crate) grasp: Option<crate::grasp::Grasp>,
+    /// The hand crank that the held key turns.
+    cranking: Option<EntityId>,
     /// Seconds for which the key has been held at the great clock.
     turning: f64,
     /// The tick in which the hand last struck at nothing, and with which tool.
@@ -194,6 +196,8 @@ pub enum Use {
     Drink,
     /// Hand over what the great event asks for that one stands at.
     Give,
+    /// Turn a hand crank, for as long as the key is held.
+    Crank,
 }
 
 impl Use {
@@ -273,6 +277,12 @@ impl Client {
         hands.proposal = None;
         hands.grip.tool_mut().back();
         hands.grip.choice().is_some()
+    }
+
+    fn let_crank_go(&mut self) {
+        if let Some(machine) = self.view.hands.cranking.take() {
+            self.send(PlayerCommand::Crank { machine, on: false });
+        }
     }
 
     /// What the use key does with empty hands. The false key part comes first: it needs to
@@ -358,8 +368,15 @@ impl Client {
             view.hands.grip.rest();
             (view.hands.from, view.hands.strikes) = (Use::Nothing, false);
             self.let_go();
+            self.let_crank_go();
             return Default::default();
         };
+        // A crank turns while the key is down and the eyes are on it.
+        let held_on = view.hands.cranking.is_some_and(|c| look.hit.and_then(|h| h.entity) == Some(c));
+        if !held_on || fingers.held & key::USE == 0 {
+            self.let_crank_go();
+        }
+        let view = &mut self.view;
         if view.walker.crawls.is_some() {
             // A spider has no hands.
             view.hands.grip.choose(None);
@@ -510,6 +527,9 @@ impl Client {
                 self.grasp_on(Fingers { held: begins, ..fingers }, Some(&command), 0.0);
             } else {
                 // One press empties the chest of an expedition, as far as the bag has room.
+                if let PlayerCommand::Crank { machine, on: true } = command {
+                    self.view.hands.cranking = Some(machine);
+                }
                 let more = if would == Use::Loot { self.view.loot_near() } else { vec![] };
                 let all = if more.is_empty() { vec![command] } else { more };
                 all.into_iter().for_each(|c| _ = self.send(c));
@@ -962,6 +982,10 @@ fn used(
     }
     if let Some(entity) = hit {
         let reach = view.building.distance(&view.content, entity, view.walker.pos).is_some_and(near);
+        if view.is_crank(entity) && view.building.get(entity).is_some_and(|b| b.team == view.team) {
+            let turn = PlayerCommand::Crank { machine: entity, on: true };
+            return (if reach { Use::Crank } else { Use::Nothing }, Some(turn));
+        }
         // Only the server knows whether a raid is on, so the wish goes out and it decides.
         if let Some(built) = view.building.get(entity).filter(|b| b.team != view.team) {
             // A wall is struck looking ahead, and climbed looking up.

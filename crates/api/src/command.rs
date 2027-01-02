@@ -396,6 +396,8 @@ wire_enum! {
         /// Hands goods from the bag over for the team at the great event where the player stands: no more than it still
         /// asks for.
         119 GiveToCall { item: ItemId, amount: u32 },
+        /// Takes hold of a hand crank, or lets it go. It turns only while held.
+        126 Crank { machine: EntityId, on: bool },
     }
 }
 
