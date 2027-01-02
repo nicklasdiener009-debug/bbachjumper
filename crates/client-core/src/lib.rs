@@ -50,7 +50,7 @@ mod work;
 pub use ff_animals::{Traits, DECK_MM};
 pub use ff_api::{Calling, Guild, GuildAct};
 pub use ff_building::{Building, Built, Foot, Kind as BuiltKind, Shape};
-pub use ff_combat::{base_names, make_of, plies_of, worn_as, Plies, Shown, CLOTHS, FINE};
+pub use ff_combat::{base_names, Shown, FINE};
 pub use ff_factory::{
     Beginning, BeltView, Drive, Joined, Network, Power, Signals, Stands, State as MachineState, Strength, Traces,
     View as MachineView, Why, STRENGTHS,

@@ -1223,9 +1223,8 @@ fn struck(by: Option<GearCode>, who: Option<GearCode>, part: i32) -> usize {
         _ => g.0[3],
     });
     // what it is of stands above the make
-    let (make, plies) = (ff_client_core::make_of(worn as u16), ff_client_core::plies_of(worn as u16));
-    let sewn = ff_client_core::Plies::from_packed(make, plies).filter(|_| make == 1);
-    if sewn.is_some_and(|p| ff_client_core::CLOTHS[usize::from(p.shell)] == "leather") {
+    // `GearCode`: the make in two bits, the lining in three, then what it is of. Make 1 is padded, cloth 3 leather.
+    if worn & 3 == 1 && (worn >> 5) & 15 == 3 {
         return LEATHER;
     }
     let worn = worn & 3;
@@ -1461,16 +1460,8 @@ mod tests {
         assert_eq!([0, 1, 2, 3, 6].map(|part| struck(of([0; 4]), plate_legs, part)), [0, 1, 1, 2, 2]);
         assert_eq!([4, 5].map(|with| struck(of([with, 0, 0, 0]), plate_legs, 6)), [3, 4]);
         assert_eq!(struck(None, None, -1), 0);
-        let jack = |cloth| {
-            of([
-                0,
-                0,
-                u8::try_from(ff_client_core::worn_as(1, ff_client_core::Plies { shell: cloth, line: 0 }.packed()))
-                    .unwrap(),
-                0,
-            ])
-        };
-        assert_eq!([0, 3].map(|cloth| struck(of([0; 4]), jack(cloth), 1)), [0, LEATHER]);
+        // a padded jack of linen and one of leather
+        assert_eq!([0, 3].map(|cloth| struck(of([0; 4]), of([0, 0, 1 | cloth << 5, 0]), 1)), [0, LEATHER]);
         assert_eq!([0, 4, 5].map(|with| blocked(of([with, 0, 0, 0]), of([6, 0, 0, 0]))), [0, 1, 2]);
     }
 
