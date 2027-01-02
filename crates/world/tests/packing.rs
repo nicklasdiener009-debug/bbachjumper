@@ -103,6 +103,19 @@ fn two_players_never_pack_the_same_goods_and_a_list_survives_a_save() {
 }
 
 #[test]
+fn what_does_not_fit_stays_in_the_bag() {
+    let (mut g, near) = with_list(5);
+    g.act(PlayerCommand::Pack { list: 0, take: vec![logs(&g, 5)] });
+    // Room for two logs only.
+    let item = g.item("oak_log");
+    g.act(PlayerCommand::SetStoreLimit { entity: near, item: Some(item), most: Some(2) });
+    g.act(PlayerCommand::Unpack { list: 0, chest: near });
+    assert_eq!((g.has("oak_log"), g.inside(near, "oak_log")), (3, 2));
+    assert_eq!(g.attempt(PlayerCommand::Unpack { list: 0, chest: near }), Err(Refusal::NoRoom {}));
+    g.assert_balanced();
+}
+
+#[test]
 fn somebody_of_another_team_gets_nothing_out_of_it() {
     let (mut g, near) = with_list(8);
     let eve = g.join("Eve", 1);

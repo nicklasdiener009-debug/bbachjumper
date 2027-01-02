@@ -90,7 +90,9 @@ impl World {
         let goods = self.packing_list(who.id, list).to_vec();
         let mut put = false;
         for (item, most) in goods {
-            let amount = self.players.get(who.id).map_or(0, |p| p.bag.count(item)).min(most);
+            // as much as there is room for
+            let room = self.factory.room(&self.content, chest, item).unwrap_or(u32::MAX);
+            let amount = self.players.get(who.id).map_or(0, |p| p.bag.count(item)).min(most).min(room);
             let change = SiteChange::Put { entity: chest, item, amount };
             if amount == 0 || self.factory.check(&self.content, site, &change).is_err() {
                 continue;
