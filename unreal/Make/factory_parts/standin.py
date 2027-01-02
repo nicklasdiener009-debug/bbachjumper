@@ -238,7 +238,7 @@ WORKS = {
     "still": "fire steam", "blast_works": "fire smoke sparks", "coal_engine": "fire smoke steam",
     "oil_engine": "smoke", "great_engine": "smoke steam",
     "shaping_bench": "sparks", "masters_hall": "sparks",
-    "mill": "dust", "horse_mill": "dust", "joiner_bench": "dust", "cooperage": "dust", "grand_workshop": "dust",
+    "wood_engine": "fire smoke", "mill": "dust", "horse_mill": "dust", "joiner_bench": "dust", "cooperage": "dust", "grand_workshop": "dust",
     "carving_shop": "dust", "mine_head_1": "dust", "mine_head_2": "dust", "mine_head_3": "dust",
     "deep_shaft": "dust",
 }

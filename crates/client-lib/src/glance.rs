@@ -5,7 +5,7 @@ use crate::real::{metres, standing};
 use crate::signs;
 use ff_api::{ApprenticeDoes, BuildKind, EntityId, SignedOn};
 use ff_base::Pos;
-use ff_client_core::{Beginning, Begins, BuiltAt, Client, MachineState, Shape, Stopped, Traces, Why};
+use ff_client_core::{Beginning, Begins, BuiltAt, Client, MachineState, Shape, Stopped, Strength, Traces, Why};
 use ff_content::{ItemId, MachineKind, Source, TransportKind};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -194,6 +194,69 @@ pub fn overview(client: &Client) -> Value {
     });
     let stuck: Vec<Value> = stuck.collect();
     json!({"machines": all.machines, "working": all.working, "short": short, "stuck": stuck})
+}
+
+/// So many drives and so many machines of a shaft network are told.
+const MOST_ON_SHAFTS: usize = 16;
+
+/// Something on the shafts as [`place`] tells it, or only its number where it is out of sight.
+fn on_shafts(client: &Client, entity: EntityId) -> Value {
+    match place(client, entity) {
+        Value::Null => json!({"entity": entity.0}),
+        there => there,
+    }
+}
+
+/// The shaft network that something hangs on, in kilowatts, kilojoules and seconds, and what a shaft from there to `with`
+/// would do. `state` is broken, still, short, slips, tight, enough, or none for what has to do with no force. Free is what
+/// is left of all there is: less than nothing when too much is asked. First in the lists stand the fires that go out
+/// soonest, and the machines that ask for most.
+pub fn network(client: &Client, of: EntityId, with: &Value) -> Value {
+    let kw = |w: u64| w as f64 / 1000.0;
+    let left = |made: u64, asked: u64| kw(made) - kw(asked);
+    let word = |s: Strength| match s {
+        Strength::Broken => "broken",
+        Strength::Still => "still",
+        Strength::Short => "short",
+        Strength::Slips => "slips",
+        Strength::Tight => "tight",
+        Strength::Enough => "enough",
+    };
+    let with = with.as_u64().and_then(|e| u32::try_from(e).ok()).map(EntityId);
+    let joined = with.and_then(|w| client.if_joined(of, w)).map(|j| {
+        let p = j.power;
+        json!({"state": word(j.strength), "made_kw": kw(p.supply), "asked_kw": kw(p.demand), "most_kw": kw(p.most),
+            "free_kw": left(p.supply, p.demand), "free_at_most_kw": left(p.supply, p.most), "breaks_in_s": j.breaks_in_s})
+    });
+    let Some(mut n) = client.network(of) else { return json!({"state": "none", "joined": joined}) };
+    let all = n.made + n.stored;
+    let lasts = |d: &ff_client_core::Drive| d.piece_s.zip(d.stock_s).map(|(piece, stock)| piece + stock);
+    n.drives.sort_by_key(|d| (d.gives > 0, lasts(d).unwrap_or(u64::MAX)));
+    let drives = n.drives.iter().take(MOST_ON_SHAFTS).map(|d| {
+        let mut one = on_shafts(client, d.entity);
+        (one["gives_kw"], one["could_kw"]) = (json!(kw(d.gives)), json!(kw(d.could)));
+        (one["fire_pct"], one["lasts_s"]) = (json!(d.fire_pct), json!(lasts(d)));
+        one
+    });
+    let loads = n.loads.iter().take(MOST_ON_SHAFTS).map(|l| {
+        let mut one = on_shafts(client, l.entity);
+        (one["asks_kw"], one["most_kw"]) = (json!(kw(l.asks)), json!(kw(l.most)));
+        one
+    });
+    let slip = n.slip.map(|s| {
+        let mut one = on_shafts(client, s.shaft);
+        (one["needs_kw"], one["carries_kw"], one["pct"]) = (json!(kw(s.needs)), json!(kw(s.carries)), json!(s.pct));
+        one
+    });
+    let (drives, loads): (Vec<Value>, Vec<Value>) = (drives.collect(), loads.collect());
+    let open: Vec<Value> = n.open.iter().take(MOST_ON_SHAFTS).map(|e| on_shafts(client, *e)).collect();
+    json!({"state": word(n.strength), "made_kw": kw(n.made), "stored_kw": kw(n.stored), "asked_kw": kw(n.asked),
+        "most_kw": kw(n.most), "free_kw": left(all, n.asked), "free_at_most_kw": left(all, n.most),
+        "strained_s": n.strained_s, "breaks_after_s": n.breaks_after_s, "slip": slip, "fuel_s": n.fuel_s,
+        "charge_kj": kw(n.charge), "most_charge_kj": kw(n.most_charge), "charge_s": n.charge_s,
+        "all_drives": n.drives.len(), "all_loads": n.loads.len(),
+        "working": n.loads.iter().filter(|l| l.asks > 0).count(), "drives": drives, "loads": loads,
+        "newest": n.newest.map(|e| on_shafts(client, e)), "open": open, "joined": joined})
 }
 
 /// What is looked at with empty hands. Null for land, walls and what isn't ours, unless goods there bear a sign.

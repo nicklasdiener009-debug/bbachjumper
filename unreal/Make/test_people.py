@@ -350,6 +350,18 @@ class People(unittest.TestCase):
             self.assertGreater(got["low"], -0.01, "a foot goes through the ground (metres)")
             self.assertGreater(got["knees"], -0.001, "a knee bends the wrong way")
 
+    def test_feet_stand_on_every_way_a_player_goes(self):
+        """Starts, stops, taps, turns, sidesteps and slopes at the speeds of the rules, which change at once."""
+        for rate in (30, 60, 144):
+            for route, got in self.measured("routes", rate).items():
+                with self.subTest(route=route, rate=rate):
+                    self.assertLess(got["slide"], 0.03, "a standing foot slides (metres a second)")
+                    self.assertGreater(got["low"], 0, "a foot goes through the ground (metres)")
+                    self.assertLess(got["limbs"], 0.001, "a leg grows (metres)")
+                    self.assertGreater(got["knees"], 0, "a knee bends the wrong way")
+                    self.assertLess(got["drags"], 0.03, "a foot is dragged over the ground")
+                    self.assertLess(got["air"], 0.15 if route == "eight" else 0.55, "the feet hardly ever stand")
+
     def test_a_swimmer_keeps_the_head_out(self):
         for rate in (30, 144):
             got = self.measured("swim", rate)

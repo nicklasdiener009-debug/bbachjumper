@@ -354,6 +354,45 @@ fn relaid_belts_equal_the_slow_reference() {
     assert!(relaid > 300 && full > 50, "{relaid} {full}");
 }
 
+/// Shafts that hardly carry anything slip all the time, with switches, clutches and ways round that come and go.
+#[test]
+fn weak_shafts_equal_the_slow_reference() {
+    let mut c = fast(with_wide_tanks());
+    c.transports
+        .iter_mut()
+        .filter(|t| t.max_power_w > 0)
+        .for_each(|t| t.max_power_w = t.max_power_w.min(3_000_000) / 50);
+    let (mut seen, mut slips, mut looks) = (Seen::default(), BTreeSet::new(), 0);
+    for seed in 200..212 {
+        let (mut f, mut s) = (Factory::new(&c, 1), Slow::new(&c));
+        let mut m = Maker::new(&c, seed, 0);
+        m.grid = true;
+        m.build(&mut f, 60, &mut |change, _| {
+            s.change(change);
+        });
+        for tick in 1..=1000 {
+            f.tick(&c);
+            s.tick();
+            if tick % 9 == 0 {
+                compare(&f, &s, &m, &format!("seed {seed}, tick {tick}"), &mut seen);
+                for e in s.entities() {
+                    looks += 1;
+                    slips.extend(f.network(&c, e).and_then(|n| n.slip).map(|s| s.pct));
+                }
+            }
+            if m.rng.below(3) == 0 {
+                if let Some(change) = m.random(&f) {
+                    if change_both(&mut f, &mut s, &c, &change, &format!("seed {seed}, tick {tick}")).is_some() {
+                        m.done(&change);
+                    }
+                }
+            }
+        }
+    }
+    println!("{looks} looks, slips {slips:?}");
+    assert!(slips.len() > 5, "{slips:?}");
+}
+
 /// Mines of all kinds go over each other while they dig, with their belts and shafts on them.
 #[test]
 fn refitted_mines_equal_the_slow_reference() {

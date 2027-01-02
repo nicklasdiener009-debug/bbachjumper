@@ -44,6 +44,20 @@ impl Door for Sample {
             return json!({"machine": id, "signal": {"on": true, "set": set, "sets": sets, "item": "iron_ore",
                 "choices": ["iron_ore", "plank"], "inputs": rows, "outputs": rows}});
         }
+        if q["ask"] == "network" && q["entity"] == 106 {
+            let thing = |e: u32, id: &str| json!({"entity": e, "kind": "machine", "id": id, "m": 4.0, "eighth": 2});
+            let mut engine = thing(101, "wood_engine");
+            let mut works = thing(106, "bloomery");
+            for (key, value) in [("gives_kw", 15), ("could_kw", 15), ("fire_pct", 100), ("lasts_s", 240)] {
+                engine[key] = json!(value);
+            }
+            (works["asks_kw"], works["most_kw"]) = (json!(20), json!(20));
+            return json!({"state": "short", "made_kw": 15, "stored_kw": 0, "asked_kw": 20, "most_kw": 20,
+                "free_kw": -5, "free_at_most_kw": -5, "strained_s": 10, "breaks_after_s": 60, "fuel_s": 240,
+                "most_charge_kj": 0, "all_drives": 1, "all_loads": 3, "working": 1, "drives": [engine],
+                "loads": [works, {"entity": 77, "asks_kw": 0, "most_kw": 5}], "newest": thing(106, "bloomery"),
+                "open": [], "slip": null, "joined": null});
+        }
         let own = q["ask"].as_str().and_then(|a| self.1.get(a));
         own.cloned().unwrap_or_else(|| self.0.ask(q))
     }
@@ -306,6 +320,23 @@ fn a_machine_shows_its_flow_and_the_recipes_again() {
     assert!(p.menus.place_of("Steel Bar: about").is_some());
     p.click("Flow");
     assert!(p.menus.place_of("Steel Bar: about").is_none());
+}
+
+#[test]
+fn the_power_page_tells_what_is_lacking_and_leads_to_the_engine() {
+    let mut p = Player::new();
+    p.open(Screen::Machine(106));
+    p.click("Power");
+    assert!(p.menus.place_of("Too little force").is_none(), "a headline is only read");
+    for words in ["Made now: 15", "Lacking now: 5", "Something out of sight", "Wood-Fired Engine, 4 m east: gives 15"] {
+        assert!(p.menus.place_of(words).is_some(), "{words}");
+    }
+    p.click("Back to the machine");
+    assert!(p.menus.place_of("Made now: 15").is_none());
+    p.click("Power");
+    p.click("Wood-Fired Engine, 4 m east: gives 15");
+    p.rest();
+    assert!(p.menus.place_of("Made now: 15").is_none(), "the engine's own window");
 }
 
 #[test]

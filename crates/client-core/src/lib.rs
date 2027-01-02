@@ -29,6 +29,7 @@ mod mirror;
 mod near;
 mod offline;
 mod online;
+mod sizes;
 #[cfg(test)]
 mod speed;
 mod swords;
@@ -45,7 +46,8 @@ pub use ff_api::{Calling, Guild, GuildAct};
 pub use ff_building::{Building, Built, Kind as BuiltKind, Shape};
 pub use ff_combat::{base_names, Shown, FINE};
 pub use ff_factory::{
-    Beginning, BeltView, Power, Signals, Stands, State as MachineState, Traces, View as MachineView, Why, STRENGTHS,
+    Beginning, BeltView, Drive, Joined, Network, Power, Signals, Stands, State as MachineState, Strength, Traces,
+    View as MachineView, Why, STRENGTHS,
 };
 pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Rope, Run, Section, Setting, Tie, Unread,
@@ -62,6 +64,7 @@ pub use gathers::Gathers;
 pub use gear::Kit;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Roped};
+pub use sizes::SizeSeen;
 pub use view::{
     Alarm, AlarmKind, Animal, Cart, Happened, KnownGround, Me, Note, Other, Outline, OwnRod, Parcel, Party, Point,
     Rockfall, RoundNews, Said, State, TeamMap, Vehicle, POINT_US,
@@ -995,13 +998,12 @@ impl Client {
         &self.view.carts
     }
 
-    /// Where the last picture has them, the horse before its cart: feet in metres, heading in radians and
-    /// metres a second.
-    pub fn set_drawn_carts(&mut self, drawn: impl Iterator<Item = (EntityId, [f32; 3], f32, f32)>) {
+    /// Where the last picture has them, the horse before its cart: feet in millimetres, heading in radians and
+    /// millimetres a second.
+    pub fn set_drawn_carts(&mut self, drawn: impl Iterator<Item = (EntityId, [f64; 3], f32, f64)>) {
         let turns = |turn: f32| (f64::from(turn) / std::f64::consts::TAU * 65536.0) as i32 as u16;
-        let mm = |m: f32| f64::from(m) * 1000.0;
-        let cart = |at: [f32; 3], turn, speed| DrawnCart { feet: at.map(mm), heading: turns(turn), speed: mm(speed) };
-        self.view.drawn_carts = drawn.map(|(entity, at, turn, speed)| (entity, cart(at, turn, speed))).collect();
+        let cart = |(entity, feet, turn, speed)| (entity, DrawnCart { feet, heading: turns(turn), speed });
+        self.view.drawn_carts = drawn.map(cart).collect();
     }
 
     /// A cart, train or barge where it is seen and as fast, which is a little behind its news. One that no
@@ -1631,6 +1633,16 @@ impl Client {
     /// What the power network of a machine or gearbox gives and needs.
     pub fn power(&self, entity: EntityId) -> Option<Power> {
         self.factory(entity)?.0.power(entity)
+    }
+
+    /// All about the shaft network that something of the own team hangs on. Walks through the whole network.
+    pub fn network(&self, entity: EntityId) -> Option<Network> {
+        self.factory(entity)?.0.network(self.content(), entity)
+    }
+
+    /// What a shaft between these two would do, before it is laid.
+    pub fn if_joined(&self, a: EntityId, b: EntityId) -> Option<Joined> {
+        self.factory(a)?.0.if_joined(self.content(), a, b)
     }
 
     /// The goods on a belt in ticks along it, from its end to its start.

@@ -149,6 +149,45 @@ int main()
 		CHECK(Shares_ > 50);
 	}
 	CHECK(Leaning > 20);
+	// Under water, whatever its bed is, nothing of the land grows: no bush, no young tree.
+	{
+		Field Sunk(0, 0, Where);
+		for (float& Up_ : Sunk.Heights) Up_ = 57 + (Up_ - 60) * .05f;
+		std::fill(Sunk.Levels.begin(), Sunk.Levels.end(), 60.f);
+		const std::vector<Point> There = Of(Sunk.Table);
+		std::vector<Sprout> All;
+		for (int Q = 0; Q < 4; ++Q) Grow(Sunk.Table, There.data(), 2, Q / 2, Q % 2, All);
+		int Stones_ = 0;
+		for (const Sprout& S : All)
+		{
+			CHECK(Plants[S.Plant].Tint != AsLeaf && std::strcmp(Plants[S.Plant].Name, "sapling") && std::strcmp(Plants[S.Plant].Name, "heather"));
+			Stones_ += Plants[S.Plant].Tint == AsRock;
+		}
+		CHECK(Stones_ > 5);
+	}
+	// Bushes that the map places grow nowhere else then, and nothing else changes; each stands on its foot.
+	{
+		Tile Own = Here.Table;
+		Own.Bushes = true;
+		std::vector<Sprout> All, Rest;
+		for (int Q = 0; Q < 4; ++Q)
+		{
+			Grow(Here.Table, A.data(), 2, Q / 2, Q % 2, All);
+			Grow(Own, A.data(), 2, Q / 2, Q % 2, Rest);
+		}
+		All.erase(std::remove_if(All.begin(), All.end(), [](const Sprout& S) { return Plants[S.Plant].Picked; }), All.end());
+		CHECK(!Rest.empty() && All.size() == Rest.size() && !std::memcmp(All.data(), Rest.data(), All.size() * sizeof(Sprout)));
+		for (const char* Name : {"hazel", "bramble", "shrub"})
+		{
+			const int K = PickedOf(Name);
+			CHECK(K >= 0 && PickedOf("fern") < 0);
+			const Sprout S = Planted(Own, A.data(), K, 40.25f, 90.5f, .25f, 1.2f);
+			float High_, North, East;
+			Stand(Own.Heights, 40.25f, 90.5f, High_, North, East);
+			CHECK(S.X == 4025 && S.Y == 9050 && S.Yaw == 90 && S.Size == 1.2f && std::abs(S.Z / 100 + Plants[K].Sunk * 1.2f - High_) < 1e-3f);
+			for (const float Tone : S.Tint) CHECK(Tone > .05f && Tone < 4);
+		}
+	}
 	// What belongs to one region only is looked for in a level marsh there, and must not grow in the same marsh elsewhere.
 	for (int K = 0; K < PlantCount; ++K)
 	{

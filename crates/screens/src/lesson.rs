@@ -57,6 +57,12 @@ impl Screens {
             Condition::Feed { machine, item } => {
                 (u32::from(deeds.fed.contains(&pair(machine, item))), 1, format!("item.{item}"))
             }
+            Condition::Drive { like, amount } => {
+                // One that stands without fuel doesn't count yet, and only the server knows which do.
+                let stand = self.drives().count() as u32;
+                (deeds.drives.max(stand.min(amount.saturating_sub(1))), *amount, format!("machine.{like}"))
+            }
+            Condition::Driven { machine, .. } => (u32::from(deeds.driven.contains(machine)), 1, "ui.belt".to_owned()),
         }
     }
 
@@ -87,6 +93,8 @@ impl Screens {
                 Condition::Build { machine, .. } | Condition::Run { machine, .. } | Condition::Feed { machine, .. } => {
                     all.insert(machine.clone());
                 }
+                Condition::Drive { like, .. } => drop(all.insert(like.clone())),
+                Condition::Driven { machine, like } => all.extend([machine.clone(), like.clone()]),
                 Condition::Join { from, to } => all.extend(to.iter().chain([from]).cloned()),
                 Condition::Hold { .. } | Condition::Make { .. } | Condition::ByHand { .. } => {}
             }

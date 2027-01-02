@@ -171,3 +171,30 @@ want of power: only then does a signal leave it open. One that a signal or a han
 pipes and the glass of a tank put a colour there; for a machine it is the time it last changed, for a keepsake nothing, so
 the water of fountain, troughs, wells and washer was drawn black. It is `M_Water` now: dark and mirroring where it lies,
 bright where it falls.
+
+**2027-01-02, a first engine that works anywhere.** The Wood Fire Engine (stage 1, 5 x 5 x 6 m, 15 kW) comes with the first
+machines: planks, pegs, hand-made bars and field stone to build, and logs or charcoal to burn. No water, crop, animal or wind.
+Compared by numbers. A treadwheel needs a player in it all the time. Hoisted stones: a tonne falling ten metres is 98 kJ,
+6.5 seconds of 15 kW. A horse mill on gathered feed keeps the field as a condition. So wood: an oak log burns 8 seconds at full
+force, 120 kJ. The iron line of mine, hearth and nail bench (12 kW) leaves 3 kW spare and burns 6 logs a minute. The others
+keep their reasons: a barley gives 144 kJ and the horse mill 24 kW, a wheel 40 kW for nothing, charcoal in the Coal Fire
+Engine 420 kJ against 135 kJ here. It has no tiers. It has no warm-up either: while it gave less than is asked, the pin would
+break after 15 seconds, and that for the very player it is there for. The horse mill went from 20 to 24 kW, because the first
+five machines together ask for 21.
+
+**2027-01-02, fires burn by what is asked.** Water and wind give first. The engines with fuel share the rest in proportion, and
+burn by it in steps of 5 percent; before, 2 kW cost as much feed as 20. Steps, so that a large net doesn't set its engines anew
+with every small machine. Saves keep the step of each net in a last list of the site; one without it starts at full fire
+and is right within a second. Lessons ask for "a drive" (`drive`, `driven` in first_hour.txt), not for a kind: any engine, mill
+or wheel counts.
+
+**2027-01-02, shaft ratings are real.** A shaft that would have to carry more than it can slips: every machine of the network
+goes only so fast that the weakest such shaft can carry what goes through it, the fires burn less with it, and no pin
+suffers. A coupling or clutch at an end limits the shafts on it. Only a shaft that is the one way between two parts can
+slip; where force can go round it does, so nothing depends on how force would split between two ways. Breaking something
+instead was rejected: old factories keep running, only slower, and a second engine at the far end or a stronger shaft at the
+root cures it. The clutch went to 20 MW so that it never is the weakest part of a line shaft.
+
+**2027-01-02, one answer for a power page.** `{"ask":"network","entity":..,"with":..}` tells made, asked, free, fuel time,
+drives, loads, what slips, what was built last and open clutches, and what a shaft to `with` would do before it is laid. It
+is worked out on the client from its copy of the team's sites, so nothing new is sent and a rival learns nothing.

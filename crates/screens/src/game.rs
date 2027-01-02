@@ -279,6 +279,10 @@ pub struct Deeds {
     pub joined: BTreeSet<(String, String)>,
     /// Kinds of machine and an item that lies in one of them.
     pub fed: BTreeSet<(String, String)>,
+    /// So many engines, mills or wheels stand and have what they burn.
+    pub drives: u32,
+    /// Kinds of machine that a shaft from any of those leads to.
+    pub driven: BTreeSet<String>,
     /// Items of which the team carries as many as an open task asks.
     pub held: BTreeSet<String>,
     /// Tasks that were done once, as `<unlock>.<number>`. They stay done when the goods are spent.

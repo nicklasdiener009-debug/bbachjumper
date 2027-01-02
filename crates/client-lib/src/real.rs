@@ -164,6 +164,9 @@ impl Door for Real<'_> {
         if question["ask"] == "overview" {
             return glance::overview(self.client);
         }
+        if question["ask"] == "network" {
+            return entity(question).map_or(Value::Null, |e| glance::network(self.client, e, &question["with"]));
+        }
         if question["ask"] == "village" {
             return entity(question).map_or(Value::Null, |e| village::answer(self.client, e));
         }
@@ -1627,6 +1630,8 @@ fn deeds(client: &Client) -> Deeds {
                     Condition::Feed { machine: m, item: i } if have > 0 => {
                         deeds.fed.insert((machine(m), item(i)));
                     }
+                    Condition::Drive { amount, .. } if have > 0 => deeds.drives = deeds.drives.max(*amount),
+                    Condition::Driven { machine: m, .. } if have > 0 => drop(deeds.driven.insert(machine(m))),
                     _ => {}
                 }
             }
