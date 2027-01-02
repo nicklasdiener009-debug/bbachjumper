@@ -31,7 +31,7 @@ impl World {
 
     /// Takes the pieces a player has on into the trip that starts.
     pub(crate) fn pack_for(&mut self, trip: TripId, player: PlayerId) {
-        let took = self.worn_pieces(player);
+        let took = self.pieces_for_trip(player);
         if !took.is_empty() {
             self.drop_pieces(player, &took);
             // as a loaded world would see it

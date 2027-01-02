@@ -177,7 +177,11 @@ impl World {
             let worst =
                 (0..old).filter(|n| pieces[*n].item == item).min_by_key(|n| (fitted(&pieces[*n]), pieces[*n].left));
             let Some(worst) = worst else { return };
-            pieces.remove(worst);
+            // a new piece may get its tag, and would be on where it was
+            let tag = pieces.remove(worst).works.tag;
+            if let Some(kit) = self.fights.kits.of.get_mut(&id) {
+                kit.on.retain(|_, on| *on != tag);
+            }
         }
     }
 
@@ -257,10 +261,19 @@ impl World {
         // flasks are worn in no place, but hang on the belt
         let flasks = pieces.iter().filter(|p| self.is_flask(p.item));
         let worn = self.worn_places(player).into_iter().map(|(_, n)| &pieces[n]);
-        // after what is worn, so that of two weapons the one in the hand comes first
-        let second = self.second(player).map(|n| &pieces[n]);
-        let mut all = self.marked_own(player, worn.chain(second).chain(flasks).copied());
+        let mut all = self.marked_own(player, worn.chain(flasks).copied());
         all.extend(self.head_pieces(player));
+        all
+    }
+
+    /// What goes along on a trip: the pieces a player has on, and behind them the second weapon. Without a weapon in the
+    /// hand the second one stays home, or it would arrive in the hand.
+    pub(crate) fn pieces_for_trip(&self, player: PlayerId) -> Vec<Piece> {
+        let mut all = self.worn_pieces(player);
+        if self.worn_places(player).iter().any(|(place, _)| *place == 0) {
+            let second = self.second(player).map(|n| self.pieces(player)[n]);
+            all.extend(self.marked_own(player, second.into_iter()));
+        }
         all
     }
 

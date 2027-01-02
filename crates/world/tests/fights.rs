@@ -912,13 +912,13 @@ fn a_second_weapon_is_taken_in_hand_and_can_be_won() {
     assert_eq!(d.w.wears(b).iter().map(|(_, p)| p.works.tag).collect::<Vec<_>>(), [sword]);
     let again = loaded(&d.w, &d.w.sections()).unwrap();
     assert_eq!((again.sections(), again.fights().gear(b)), (d.w.sections(), d.w.fights().gear(b)));
-    // what goes on a trip: the one in the hand first, then the one that waits
-    assert_eq!(d.w.worn_pieces(b).iter().map(|p| p.works.tag).collect::<Vec<_>>(), [sword, other]);
     // and on the way home each is where it was
     let server = |d: &mut Duel, command| act(&mut d.w, &Command::Server { command }).map(drop);
     server(&mut d, ff_api::ServerCommand::Depart { player: b, home: 1, host: 2 }).unwrap();
     let trip = d.w.trips().unwrap().away(b).unwrap().trip;
     let pieces = d.w.taken_pieces(trip).to_vec();
+    // the one in the hand first, then the one that waits
+    assert_eq!(pieces.iter().map(|p| p.works.tag).collect::<Vec<_>>(), [sword, other]);
     let goods = d.w.trips().unwrap().away(b).unwrap().goods.clone();
     server(&mut d, ff_api::ServerCommand::CarryPieces { trip, pieces }).unwrap();
     server(&mut d, ff_api::ServerCommand::TripEnded { trip, goods }).unwrap();

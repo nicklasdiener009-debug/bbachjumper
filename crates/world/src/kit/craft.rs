@@ -303,6 +303,10 @@ impl World {
         if self.animals.carries(who.id) {
             return Err(Refusal::NotPossibleHere {});
         }
+        // an arrow strikes with what its archer has in hand when it lands
+        if self.fights.arrows.iter().any(|a| a.by == who.id) {
+            return Err(Refusal::Busy {});
+        }
         let second = self.second(who.id).ok_or(Refusal::NoSuchThing {})?;
         let tag = self.pieces(who.id)[second].works.tag;
         let held = self.worn_places(who.id).into_iter().find(|(place, _)| *place == 0);
