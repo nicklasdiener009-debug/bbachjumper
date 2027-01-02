@@ -1,11 +1,14 @@
 //! Shafts that would have to carry more than they can: they slip, and all machines of the network slow down until the weakest
-//! of them can just carry what goes through it. So a longer line wants its engines spread, or stronger shafts at its root.
-//! Nothing breaks by it.
+//! part of it can just be served. So a longer line wants its engines spread, or stronger shafts at its root. Nothing
+//! breaks by it.
 //!
-//! Only a shaft that is the one way between two parts of a network can slip. Where force can go round, it does. What flows
-//! into towers doesn't count: they take only what is left over.
+//! The rule is about parts of a network: what a part asks and doesn't give itself has to come through the shafts around
+//! it. So a doubled line slips too, only later. What flows into towers doesn't make a shaft slip: they get only what the
+//! shafts have room left for.
+//!
+//! Ends of lines are folded away first, which settles a network without rings in one pass. The flow of force is only
+//! worked out among the nodes that rings of weak shafts leave.
 
-use crate::node::Link;
 use crate::site::Site;
 use ff_api::EntityId;
 
@@ -20,18 +23,6 @@ pub struct Slip {
     pub pct: u8,
 }
 
-/// A node on the walk through a network.
-struct Step {
-    /// The place in the walk it was reached from, and by which shaft.
-    from: usize,
-    by: Option<Link>,
-    /// The earliest place that can be reached from here and from all behind it without `by`.
-    low: usize,
-    /// What is asked and given here, and by all behind it.
-    asked: u64,
-    given: u64,
-}
-
 impl Site {
     /// `given` is what each of `towers` gives now.
     pub(crate) fn slip(&self, members: &[u32], towers: &[u32], given: &[u64]) -> Option<Slip> {
@@ -40,49 +31,323 @@ impl Site {
         if !members.iter().any(|n| self.nodes[*n].links.iter().any(|l| u64::from(l.carries) < asked)) {
             return None;
         }
-        let mut order: Vec<u32> = members.to_vec();
-        order.sort_unstable();
         // Looked up once for each node: a large factory has many stores.
         let mut gives: Vec<(u32, u64)> = towers.iter().copied().zip(given.iter().copied()).collect();
         gives.sort_unstable();
-        let mut places = vec![None; order.len()];
-        let mut steps: Vec<Step> = vec![];
-        let mut next = vec![(*members.first()?, 0, None::<Link>)];
-        // Deep first, so that every other shaft leads back to a place on the way here.
-        while let Some((node, from, by)) = next.pop() {
-            let Ok(i) = order.binary_search(&node) else { continue };
-            if let Some(there) = places[i] {
-                // Another way round: seen from both its ends, and the later one counts.
-                steps[from].low = steps[from].low.min(there);
-                continue;
+        let grid = Grid::new(self, members, asked, &gives);
+        let (mut pct, mut worst) = (100, None);
+        let none = vec![0; grid.gives.len()];
+        while let Some(short) = grid.short(pct, &none) {
+            let next = ((short.gives + short.carries) * 100 / short.asks.max(1)).max(1);
+            if next >= pct {
+                break;
             }
-            let here = steps.len();
-            places[i] = Some(here);
-            let weight = self.nodes[node].weight();
-            let tower = gives.binary_search_by_key(&node, |g| g.0).map_or(0, |i| gives[i].1);
-            steps.push(Step { from, by, low: here, asked: weight.demand, given: weight.supply + tower });
-            let others = self.nodes[node].links.iter().filter(|l| by.is_none_or(|b| b.shaft != l.shaft));
-            next.extend(others.map(|l| (l.to, here, Some(*l))));
+            pct = next;
+            // Without a shaft around it there is just too little force, which slows it all anyway.
+            worst = short.shaft.map(|shaft| Slip {
+                shaft,
+                needs: short.asks - short.gives,
+                carries: short.carries,
+                pct: pct as u8,
+            });
         }
-        let given = steps.iter().map(|s| s.given).sum::<u64>();
-        let mut worst: Option<Slip> = None;
-        for i in (1..steps.len()).rev() {
-            let Step { from, by, low, asked: behind, given: gives, .. } = steps[i];
-            let up = &mut steps[from];
-            (up.low, up.asked, up.given) = (up.low.min(low), up.asked + behind, up.given + gives);
-            let Some(link) = by.filter(|_| low == i) else { continue };
-            let carries = u64::from(link.carries);
-            for (asks, gives) in [(behind, gives), (asked - behind, given - gives)] {
-                let needs = asks.saturating_sub(gives);
-                if needs > carries {
-                    let pct = ((carries + gives) * 100 / asks).max(1) as u8;
-                    let slip = Slip { shaft: link.shaft, needs, carries, pct };
-                    // Of two alike the side that needs more, so that the answer does not hang on where the walk began.
-                    let first = |w: &Slip| (pct, link.shaft, w.needs) < (w.pct, w.shaft, needs);
-                    worst = Some(worst.filter(|w| !first(w)).unwrap_or(slip));
+        worst
+    }
+
+    /// How much of `surplus` gets to each of `towers`, filled one after the other, each with at most what it `wants`,
+    /// while the machines run at `pct` percent. `None` where no shaft could be in the way.
+    pub(crate) fn arrives(
+        &self,
+        members: &[u32],
+        towers: &[u32],
+        wants: &[u64],
+        mut surplus: u64,
+        pct: u64,
+    ) -> Option<Vec<u64>> {
+        let asked: u64 = members.iter().map(|n| self.nodes[*n].weight().demand).sum();
+        let limit = asked + wants.iter().sum::<u64>();
+        if !members.iter().any(|n| self.nodes[*n].links.iter().any(|l| u64::from(l.carries) < limit)) {
+            return None;
+        }
+        let grid = Grid::new(self, members, limit, &[]);
+        let mut taken = vec![0; grid.gives.len()];
+        let arrived = towers.iter().zip(wants).map(|(n, want)| {
+            let Ok(i) = grid.order.binary_search(n) else { return 0 };
+            let (node, before) = (grid.place[i], taken[grid.place[i]]);
+            // The most that still leaves every part served; mostly all of it.
+            let (mut least, mut most) = (0, (*want).min(surplus));
+            let mut try_out = most;
+            while least < most {
+                taken[node] = before + try_out;
+                if grid.short(pct, &taken).is_none() {
+                    least = try_out;
+                } else {
+                    most = try_out - 1;
+                }
+                try_out = (least + most).div_ceil(2);
+            }
+            taken[node] = before + least;
+            surplus -= least;
+            least
+        });
+        Some(arrived.collect())
+    }
+}
+
+/// A part of a network that can't be served.
+struct Short {
+    /// In watts: what it asks, what gives inside it, and what the shafts around it carry.
+    asks: u64,
+    gives: u64,
+    carries: u64,
+    /// The first of those shafts.
+    shaft: Option<EntityId>,
+}
+
+/// What is known of a node and of all folded into it.
+#[derive(Clone, Copy)]
+struct Part {
+    /// What is left over, or wanted if below nothing, in hundredths of a watt.
+    left: i64,
+    asks: u64,
+    gives: u64,
+    /// The shafts by which more is left behind than they bring.
+    carries: u64,
+    shaft: Option<EntityId>,
+}
+
+impl Part {
+    fn around(&mut self, shaft: EntityId, carries: u64) {
+        self.carries += carries;
+        self.shaft = Some(self.shaft.map_or(shaft, |s| s.min(shaft)));
+    }
+
+    fn add(&mut self, other: Part) {
+        self.asks += other.asks;
+        self.gives += other.gives;
+        self.carries += other.carries;
+        self.shaft = self.shaft.into_iter().chain(other.shaft).min();
+    }
+
+    fn short(self) -> Short {
+        Short { asks: self.asks, gives: self.gives, carries: self.carries, shaft: self.shaft }
+    }
+}
+
+/// A network as nodes and the weak shafts between them. Nodes joined by shafts that could never be too weak count as one.
+struct Grid {
+    /// The members, sorted, and the node of each.
+    order: Vec<u32>,
+    place: Vec<usize>,
+    gives: Vec<u64>,
+    asks: Vec<u64>,
+    shafts: Vec<(EntityId, usize, usize, u64)>,
+    /// The shafts at each node.
+    at: Vec<Vec<usize>>,
+}
+
+impl Grid {
+    /// A shaft that carries `limit` or more is never in the way.
+    fn new(site: &Site, members: &[u32], limit: u64, towers: &[(u32, u64)]) -> Grid {
+        fn top(up: &mut [usize], mut i: usize) -> usize {
+            while up[i] != i {
+                up[i] = up[up[i]];
+                i = up[i];
+            }
+            i
+        }
+        let mut order = members.to_vec();
+        order.sort_unstable();
+        let links = |i: usize| {
+            let order = &order;
+            site.nodes[order[i]].links.iter().filter_map(move |l| Some((i, order.binary_search(&l.to).ok()?, *l)))
+        };
+        let mut up: Vec<usize> = (0..order.len()).collect();
+        for (i, j, link) in (0..order.len()).flat_map(links) {
+            if u64::from(link.carries) >= limit {
+                let (a, b) = (top(&mut up, i), top(&mut up, j));
+                up[a.max(b)] = a.min(b);
+            }
+        }
+        let mut names = vec![usize::MAX; order.len()];
+        let mut count = 0;
+        let place: Vec<usize> = (0..order.len())
+            .map(|i| {
+                let t = top(&mut up, i);
+                if names[t] == usize::MAX {
+                    (names[t], count) = (count, count + 1);
+                }
+                names[t]
+            })
+            .collect();
+        let (mut gives, mut asks) = (vec![0; count], vec![0; count]);
+        for (i, n) in order.iter().enumerate() {
+            let weight = site.nodes[*n].weight();
+            let tower = towers.binary_search_by_key(n, |g| g.0).map_or(0, |t| towers[t].1);
+            gives[place[i]] += weight.supply + tower;
+            asks[place[i]] += weight.demand;
+        }
+        let (mut shafts, mut at) = (vec![], vec![vec![]; count]);
+        // Each shaft is seen from both its ends.
+        for (i, j, link) in (0..order.len()).flat_map(links) {
+            let (a, b) = (place[i], place[j]);
+            if i < j && a != b {
+                at[a].push(shafts.len());
+                at[b].push(shafts.len());
+                shafts.push((link.shaft, a, b, u64::from(link.carries)));
+            }
+        }
+        Grid { order, place, gives, asks, shafts, at }
+    }
+
+    /// A part that can't be served with all that asks at `pct` percent and `taken` on top, if there is one.
+    fn short(&self, pct: u64, taken: &[u64]) -> Option<Short> {
+        let mut parts: Vec<Part> = (0..self.gives.len())
+            .map(|n| Part {
+                left: (self.gives[n] * 100) as i64 - (self.asks[n] * pct + taken[n] * 100) as i64,
+                asks: self.asks[n],
+                gives: self.gives[n],
+                carries: 0,
+                shaft: None,
+            })
+            .collect();
+        let mut ends: Vec<usize> = self.at.iter().map(Vec::len).collect();
+        let mut folded = vec![false; self.gives.len()];
+        let mut gone = vec![false; self.shafts.len()];
+        let mut next: Vec<usize> = (0..self.gives.len()).filter(|n| ends[*n] == 1).collect();
+        while let Some(n) = next.pop() {
+            // The last of a line has no shaft left.
+            let Some(&k) = self.at[n].iter().find(|k| !gone[**k]) else { continue };
+            let (shaft, a, b, carries) = self.shafts[k];
+            let other = a + b - n;
+            let (part, room) = (parts[n], (carries * 100) as i64);
+            if part.left < -room {
+                let mut part = part;
+                part.around(shaft, carries);
+                return Some(part.short());
+            }
+            if part.left > room {
+                parts[other].left += room;
+                parts[other].around(shaft, carries);
+            } else {
+                parts[other].left += part.left;
+                parts[other].add(part);
+            }
+            (gone[k], folded[n]) = (true, true);
+            ends[other] -= 1;
+            if ends[other] == 1 {
+                next.push(other);
+            }
+        }
+        // What is left are rings and single nodes.
+        let mut flow = Flow::new(self.gives.len());
+        for (n, part) in parts.iter().enumerate().filter(|(n, _)| !folded[*n]) {
+            flow.join(flow.source, n, part.left.max(0) as u64, 0);
+            flow.join(n, flow.sink, (-part.left).max(0) as u64, 0);
+        }
+        for (k, &(_, a, b, carries)) in self.shafts.iter().enumerate() {
+            if !gone[k] {
+                flow.join(a, b, carries * 100, carries * 100);
+            }
+        }
+        let wanted: u64 = (0..parts.len()).filter(|n| !folded[*n]).map(|n| (-parts[n].left).max(0) as u64).sum();
+        if flow.augment() == wanted {
+            return None;
+        }
+        let short = flow.short_side();
+        let mut sum = Part { left: 0, asks: 0, gives: 0, carries: 0, shaft: None };
+        for n in (0..parts.len()).filter(|n| !folded[*n] && short[*n]) {
+            sum.add(parts[n]);
+        }
+        for (k, &(shaft, a, b, carries)) in self.shafts.iter().enumerate() {
+            if !gone[k] && short[a] != short[b] {
+                sum.around(shaft, carries);
+            }
+        }
+        Some(sum.short())
+    }
+}
+
+/// A way for force in one direction; the way back is the one next to it, and the room of one grows as the other is used.
+struct Arc {
+    to: usize,
+    room: u64,
+}
+
+/// A flow of force, in hundredths of a watt: from a source to what has some left over, through the shafts, to a sink
+/// behind what wants some.
+struct Flow {
+    arcs: Vec<Arc>,
+    from: Vec<Vec<usize>>,
+    source: usize,
+    sink: usize,
+}
+
+impl Flow {
+    fn new(nodes: usize) -> Flow {
+        Flow { arcs: vec![], from: vec![vec![]; nodes + 2], source: nodes, sink: nodes + 1 }
+    }
+
+    fn join(&mut self, a: usize, b: usize, there: u64, back: u64) {
+        if there == 0 && back == 0 {
+            return;
+        }
+        self.from[a].push(self.arcs.len());
+        self.arcs.push(Arc { to: b, room: there });
+        self.from[b].push(self.arcs.len());
+        self.arcs.push(Arc { to: a, room: back });
+    }
+
+    /// Shortest ways first, until nothing more gets from the source to the sink.
+    fn augment(&mut self) -> u64 {
+        let (source, sink) = (self.source, self.sink);
+        let mut sent = 0;
+        loop {
+            let mut by = vec![usize::MAX; self.from.len()];
+            let mut next = vec![source];
+            let mut i = 0;
+            while i < next.len() && by[sink] == usize::MAX {
+                for &a in &self.from[next[i]] {
+                    let Arc { to, room } = self.arcs[a];
+                    if room > 0 && to != source && by[to] == usize::MAX {
+                        by[to] = a;
+                        next.push(to);
+                    }
+                }
+                i += 1;
+            }
+            if by[sink] == usize::MAX {
+                return sent;
+            }
+            let (mut at, mut room) = (sink, u64::MAX);
+            while at != source {
+                room = room.min(self.arcs[by[at]].room);
+                at = self.arcs[by[at] ^ 1].to;
+            }
+            at = sink;
+            while at != source {
+                self.arcs[by[at]].room -= room;
+                self.arcs[by[at] ^ 1].room += room;
+                at = self.arcs[by[at] ^ 1].to;
+            }
+            sent += room;
+        }
+    }
+
+    /// The nodes from which the sink can still be reached: the smallest part that is short.
+    fn short_side(&self) -> Vec<bool> {
+        let mut short = vec![false; self.from.len()];
+        short[self.sink] = true;
+        let mut next = vec![self.sink];
+        while let Some(at) = next.pop() {
+            for &a in &self.from[at] {
+                let back = self.arcs[a].to;
+                if !short[back] && self.arcs[a ^ 1].room > 0 {
+                    short[back] = true;
+                    next.push(back);
                 }
             }
         }
-        worst
+        short
     }
 }
