@@ -399,7 +399,23 @@ impl Site {
         if best.iter().all(|h| *h == NOWHERE) {
             return false;
         }
-        let best = self.ways(body, push, true).climb(best);
+        let ways = self.ways(body, push, true);
+        let mut best = ways.climb(best);
+        // A tank that can be filled gives from its own height, also while it is empty.
+        let mut raised = true;
+        while raised {
+            raised = false;
+            for m in body.members.iter().filter(|m| m.role == Role::Tank) {
+                let reach = Self::reach(m, push);
+                if m.high <= best[m.zone] && reach > best[m.zone] {
+                    best[m.zone] = reach;
+                    raised = true;
+                }
+            }
+            if raised {
+                best = ways.climb(best);
+            }
+        }
         takes.all(|m| m.high > best[m.zone])
     }
 

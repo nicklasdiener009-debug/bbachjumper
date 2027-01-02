@@ -3,7 +3,7 @@
 //! has no coal. And the same for a whole team at once, a little in each tick: [`Survey`].
 
 use crate::node::Kind;
-use crate::site::{Built, Site};
+use crate::site::{is_solid, Built, Site};
 use crate::{Factory, MachineLook, State};
 use ff_api::{EntityId, PortRef, TeamId};
 use ff_base::TICKS_PER_SECOND;
@@ -122,7 +122,11 @@ impl<'a> Look<'a> {
                     if let Some(item) = self.wrong_goods(last.entity) {
                         break Beginning::WrongGoods(item);
                     }
-                    if self.site.too_high(self.content, last.entity) {
+                    // Only for a liquid; a look at a large body of pipes counts like many.
+                    let liquid = |i: &ItemId| !is_solid(self.content, *i);
+                    if self.wanted(last).iter().any(liquid)
+                        && self.site.too_high(self.content, last.entity, &mut known.looks)
+                    {
                         break Beginning::TooHigh;
                     }
                     self.search(last.entity, Way::Makers, &self.wanted(last), &mut known.looks)
@@ -203,6 +207,11 @@ impl<'a> Look<'a> {
         let mut open = VecDeque::from([from]);
         let mut standing = None;
         let mut full = None;
+        // Looked for once: the walk it takes is as long as this one.
+        let mut sought = false;
+        let mut slow = |maker, taker, looks: &mut usize| {
+            (!std::mem::replace(&mut sought, true)).then(|| self.slow_piece(maker, taker, looks)).flatten()
+        };
         while let Some(at) = open.pop_front() {
             for (next, solid) in self.beside(at, way) {
                 if seen.len() >= MOST_SEEN || !seen.insert(next) {
@@ -244,8 +253,8 @@ impl<'a> Look<'a> {
                             open.push_back(next);
                         } else if self.makes(machine, view.recipe, items) {
                             // A maker that is backed up may be so for want of a faster way.
-                            if !stopped(view.state) || view.state == State::OutputFull {
-                                if let Some(end) = self.slow_piece(next, from) {
+                            if view.state == State::OutputFull {
+                                if let Some(end) = slow(next, from, looks) {
                                     return Found::End(Beginning::SlowPiece(end));
                                 }
                             }
@@ -261,7 +270,7 @@ impl<'a> Look<'a> {
                             open.push_back(next);
                         } else if self.uses(machine, view.recipe, items) {
                             if !stopped(view.state) || view.state == State::WaitsForInput {
-                                if let Some(end) = self.slow_piece(from, next) {
+                                if let Some(end) = slow(from, next, looks) {
                                     return Found::End(Beginning::SlowPiece(end));
                                 }
                             }
@@ -285,7 +294,7 @@ impl<'a> Look<'a> {
 
     /// Where the slowest belt or lift leads on the shortest way from `maker` to `taker`, if it is slower than another on that way
     /// and carried nearly all it can in the last minutes.
-    fn slow_piece(self, maker: EntityId, taker: EntityId) -> Option<EntityId> {
+    fn slow_piece(self, maker: EntityId, taker: EntityId, looks: &mut usize) -> Option<EntityId> {
         // Backwards from the taker; each place remembers the belt that leads on from it.
         let mut on: BTreeMap<EntityId, Option<(EntityId, EntityId)>> = BTreeMap::from([(taker, None)]);
         let mut open = VecDeque::from([taker]);
@@ -299,6 +308,7 @@ impl<'a> Look<'a> {
                 }
             }
         }
+        *looks += on.len();
         let mut way = vec![];
         let mut at = maker;
         while let Some(Some((line, next))) = on.get(&at) {
