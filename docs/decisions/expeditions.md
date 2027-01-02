@@ -67,4 +67,4 @@ FF_DESTINATIONS="$PWD/target/expeditions" cargo test -p ff-server --test destina
 
 **2027-01-02, a way out calls two guards, not two each time.** While two guards are on their way to a way out, or after somebody there, neither breaking off and beginning again nor a mate who begins as well calls more. Once they have given up, leaving is heard anew. Ways out within 15 m of each other count as one.
 
-**2027-01-02, a lost trip says why.** Whoever loses a trip is told the cause (a guard, another player, the water, the clock, away too long) and what was carried, on a card once home. Nothing tells where anybody else is or who it was. Protocol 265, event `TripLost` (146).
+**2027-01-02, a lost trip says why.** Whoever loses a trip is told the cause (a guard, another player, the water, the clock, a fall) and what was carried, on a card once home. Nothing tells where anybody else is or who it was. Protocol 265, event `TripLost` (146).

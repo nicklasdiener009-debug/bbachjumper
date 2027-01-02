@@ -797,8 +797,8 @@ impl World {
         // a raider is taken home at once, so no fight may hold on to their body
         for who in fell {
             if self.expedition.is_some() {
-                let guard = blows.deaths.iter().any(|(by, dead)| *dead == who && is_guard(*by));
-                self.died(who, if guard { ff_api::LOST_GUARD } else { ff_api::LOST_PLAYER });
+                let by = blows.deaths.iter().find(|(_, dead)| *dead == who).map_or(PlayerId(0), |(by, _)| *by);
+                self.died(who, lost_to(by));
             } else if is_watch(who) {
                 self.watch_fell(who);
             } else {
@@ -1195,5 +1195,14 @@ impl Fights {
     pub(crate) fn note(&mut self, id: PlayerId, f: &Fighter, step: u64) {
         let since = self.hurt.get(&id).map_or(step, |h| h.since);
         self.hurt.insert(id, Hurt { life: f.life, parts: f.health.to_vec(), since: since.max(step) });
+    }
+}
+
+/// Why somebody in a round who was struck down by `by` is lost. Nobody, number 0, is a fall.
+pub(crate) fn lost_to(by: PlayerId) -> u8 {
+    match by {
+        PlayerId(0) => ff_api::LOST_FALL,
+        by if crate::guards::is_guard(by) => ff_api::LOST_GUARD,
+        _ => ff_api::LOST_PLAYER,
     }
 }

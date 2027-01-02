@@ -2,12 +2,12 @@ use crate::{Aim, EntityId, GearSign, PlayerId, RaidSide, Reading, SiteId, TeamId
 use ff_base::{wire_enum, Pos};
 use ff_content::{ClockId, Guild, ItemId, StageId, UnlockId};
 
-/// Why an expedition was lost: struck down by a guard, by a player, drowned, the round ended, or away too long.
+/// Why an expedition was lost: struck down by a guard, by a player, drowned, the round ended, or a fall.
 pub const LOST_GUARD: u8 = 0;
 pub const LOST_PLAYER: u8 = 1;
 pub const LOST_DROWNED: u8 = 2;
 pub const LOST_TIME: u8 = 3;
-pub const LOST_AWAY: u8 = 4;
+pub const LOST_FALL: u8 = 4;
 
 wire_enum! {
     /// Who may learn about an event.

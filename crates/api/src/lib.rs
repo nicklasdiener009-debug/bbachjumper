@@ -24,7 +24,7 @@ pub use aim::Aim;
 pub use calling::{Calling, GuildAct, Worked};
 pub use event::{
     ApprenticeDoes, ApprenticeSign, Audience, DamSign, Event, Help, HoundSign, RaiseSign, SignedOn, SpiderEnd,
-    VeinSign, APPRENTICE_STAND, LOST_AWAY, LOST_DROWNED, LOST_GUARD, LOST_PLAYER, LOST_TIME,
+    VeinSign, APPRENTICE_STAND, LOST_DROWNED, LOST_FALL, LOST_GUARD, LOST_PLAYER, LOST_TIME,
 };
 pub use ff_content::{Craft, Guild, Lines, Marks, Trade, Works};
 pub use gear::*;

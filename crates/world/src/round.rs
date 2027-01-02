@@ -2,7 +2,7 @@
 use crate::clockhound::Laden;
 use crate::{commands::HAND_REACH_MM, guards, spoils::Spoils, wagons::Road, World};
 use ff_api::{Arrival, EntityId, Event, Ground, PlayerId, Refusal, Stack, TeamId, TripId};
-use ff_api::{LOST_AWAY, LOST_TIME, PILES};
+use ff_api::{LOST_TIME, PILES};
 use ff_base::{Bad, Pos, Reader, Wire};
 use ff_content::{Content, ItemId, Loot};
 use ff_expeditions::{Bags, Goods, Outcome, Pile, PileId, Round, Rules, Settle, Size};
@@ -376,10 +376,10 @@ impl World {
             animals: &self.animals,
             hounds: &self.clock_hounds,
         };
-        let why = if now >= e.round.ends() { LOST_TIME } else { LOST_AWAY };
         let outcomes = e.round.tick(&e.rules, now, &bags, &at);
+        // Whoever was away too long is not there to be told, so the clock is the only cause said here.
         for outcome in outcomes {
-            self.finish(outcome, why);
+            self.finish(outcome, LOST_TIME);
         }
     }
 

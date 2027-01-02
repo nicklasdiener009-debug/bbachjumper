@@ -61,7 +61,7 @@
 	"hud.lost.player": "Another player struck you down. What you carried stayed there.",
 	"hud.lost.drowned": "The water rose over you. What you carried stayed down there.",
 	"hud.lost.time": "The round ended before you were out. What you carried is gone.",
-	"hud.lost.away": "You were away too long. What you carried stayed there.",
+	"hud.lost.fall": "You fell too far. What you carried stayed there.",
 	"hud.home.learnt": "An old drawing taught your team: {name}",
 	"hud.home.places": "A survey map put new places on your team's map: {n}",
 	"hud.away": "While you were away ({time} min)",
