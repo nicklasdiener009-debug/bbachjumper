@@ -67,6 +67,7 @@ mod raising;
 mod reports;
 mod river;
 mod round;
+mod sealed;
 mod seasons;
 mod signs;
 mod sites;

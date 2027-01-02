@@ -375,3 +375,6 @@ to walk between, and a third fewer triangles. Grass keeps 90 cm away from what s
 **2027-01-02, rules on a finer land.** Every distance and speed in the rules is read as what it measures. Between built things (belts, signals, cranes, upkeep stores) it keeps its number. Of the land, of wild things and of tall bodies (sight, noise, herds, villages, smoke, rivers, places the content names, such as clocks) it is multiplied by the scale. A reach of a player (hand, build, jumps of gear, steps of the body) follows that player's own size. A fault from this rule shows at scale 12 only, so tests for a rule of the land belong at both scales.
 
 **2027-01-02, changing size.** One Millcap Bite from the bag makes small; `Grow` makes full size again, free, where a full body is clear of everything, and else names the nearest clear place. Neither in a saddle, hauling, on the ground or within `size_calm_s` (10) of a blow. At scale 1 nothing is refused for size. What raiders do to others is ruled with the raids.
+
+**2027-01-02, nobody is built in.** A block is refused as in the way where a small player could walk 6 m from where they stand and could not with it there. The search goes square by square over floors and stairs; it knows no ladder and no jump. A new door is open, so a door still closes a room.
+

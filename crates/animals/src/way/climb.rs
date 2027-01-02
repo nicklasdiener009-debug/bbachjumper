@@ -6,7 +6,7 @@ use super::Land;
 use ff_api::Box3;
 use ff_base::Pos;
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BinaryHeap};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
 /// The side of a square of the search, in millimetres of the land as the next ones.
 const SQUARE: i32 = 500;
@@ -53,6 +53,27 @@ impl Climb<'_> {
         let floor = near.iter().map(|b| b.1).filter(|top| *top <= y + stair).fold(land, i32::max);
         let free = near.iter().all(|(low, high)| *low >= floor + tall || *high <= floor);
         (free && (floor - y).abs() <= stair).then_some(floor)
+    }
+
+    /// Does a body get so many squares away to some side, going square by square? For the small grid that `way` is too
+    /// coarse for, the square is given. Nobody climbs a ladder or jumps in this.
+    pub fn gets_out(&self, from: Pos, square: i32, squares: i32) -> bool {
+        let storey = |y: i32| y.div_euclid(STOREY);
+        let mut seen = BTreeSet::from([(0, 0, storey(from.y))]);
+        let mut next = vec![(0_i32, 0_i32, from.y)];
+        while let Some((c, r, y)) = next.pop() {
+            if c.abs().max(r.abs()) >= squares {
+                return true;
+            }
+            for (a, b) in [(1, 0), (0, 1), (-1, 0), (0, -1)] {
+                let (c, r) = (c + a, r + b);
+                let Some(y) = self.stands_at(from.x + c * square, from.z + r * square, y) else { continue };
+                if seen.insert((c, r, storey(y))) {
+                    next.push((c, r, y));
+                }
+            }
+        }
+        false
     }
 
     /// Can a body walk from one place to the other without turning, and not only to below or above it?
