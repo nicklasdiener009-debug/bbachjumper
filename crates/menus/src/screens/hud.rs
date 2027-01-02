@@ -34,6 +34,9 @@ const FIRST_LESSONS: f64 = 2.0;
 const STUCK: f64 = 90.0;
 /// Seconds that the leaf of an expedition stays, how many kinds it shows, and how wide each is.
 const HOME_STAYS: f64 = 14.0;
+/// How long the leaf about the time away is up before it asks what stands still, and how much of that it lists.
+const ASK_STANDS: f64 = 3.0;
+const STANDS_SHOWN: usize = 3;
 const HOME_SHOWN: usize = 8;
 const HOME_STEP: f32 = 60.0;
 /// The engine's view when the player has set none, in degrees.
@@ -589,6 +592,20 @@ impl Hud {
         }
     }
 
+    /// Whether the leaf about the time away is up and has yet to hear what stands still. It asks a
+    /// moment after it came up: right after joining, the machines are not all there yet.
+    pub fn wants_stands(&self, now: f64) -> bool {
+        matches!(&self.home, Some((home, Some(since)))
+            if home["what"] == "while_away" && home.get("stands").is_none() && now - since >= ASK_STANDS)
+    }
+
+    /// What stands still, as the factory page tells it.
+    pub fn stands(&mut self, troubles: Value) {
+        if let Some((home, _)) = &mut self.home {
+            home["stands"] = troubles;
+        }
+    }
+
     /// Home from an expedition: what it was good for. Or what happened while away.
     fn home(&mut self, p: &Painter, kit: &Kit, screen: Rect, now: f64) {
         let Some((home, since)) = &mut self.home else { return };
@@ -643,6 +660,15 @@ impl Hud {
                 if n > 0.0 {
                     lines.push((w.with(key, &[("n", &w.number(n, 0))]), BONE));
                 }
+            }
+            let stands = list(&home["stands"]);
+            for t in stands.iter().take(STANDS_SHOWN) {
+                let trouble = super::notebook::trouble(kit, t);
+                lines.push((w.with("hud.away.stands", &[("trouble", &trouble)]), BONE));
+            }
+            if stands.len() > STANDS_SHOWN {
+                let n = (stands.len() - STANDS_SHOWN).to_string();
+                lines.push((w.with("hud.away.stands.more", &[("n", &n)]), DIM));
             }
         }
         let places = num(&home["places"]);

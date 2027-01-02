@@ -2122,6 +2122,20 @@ fn one_press_makes_one() {
     assert!(p.menus.place_of("Craft 2").is_some(), "the next is one again");
 }
 
+/// The leaf about the time away also says what stands still, a moment after it came up.
+#[test]
+fn the_time_away_tells_what_stands() {
+    let painted = |troubles: Value| {
+        let mut p = Player::new();
+        p.door.1.insert("factory", json!({ "troubles": troubles }));
+        p.menus.hear(&json!({"what": "while_away", "minutes": 90, "goods": [], "lost": [], "walls": 0, "pins": 1}));
+        p.wait(5.0);
+        p.frame(vec![])
+    };
+    let stuck = json!([{"machine": "saw_bench", "state": "waiting", "about": "log", "count": 3, "nearest": null}]);
+    assert!(painted(stuck) > painted(json!([])), "a line about the standstill is painted");
+}
+
 /// A thing that is missing tells where it comes from, and what is kept in sight shows during play.
 #[test]
 fn a_missing_thing_tells_where_it_comes_from() {

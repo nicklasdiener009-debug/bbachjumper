@@ -1142,6 +1142,10 @@ impl Menus {
             self.hud.quick.refresh(door, &self.play, self.open.is_some());
         }
         self.watch_the_work(door);
+        if self.hud.wants_stands(self.now) {
+            let mut factory = door.ask(&json!({"ask": "factory"}));
+            self.hud.stands(factory["troubles"].take());
+        }
         if std::mem::take(&mut self.blocked) {
             let clear = door.ask(&json!({"ask": "body"}))["clear"].take();
             if !clear.is_null() {
