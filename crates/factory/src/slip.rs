@@ -42,6 +42,9 @@ impl Site {
         }
         let mut order: Vec<u32> = members.to_vec();
         order.sort_unstable();
+        // Looked up once for each node: a large factory has many stores.
+        let mut gives: Vec<(u32, u64)> = towers.iter().copied().zip(given.iter().copied()).collect();
+        gives.sort_unstable();
         let mut places = vec![None; order.len()];
         let mut steps: Vec<Step> = vec![];
         let mut next = vec![(*members.first()?, 0, None::<Link>)];
@@ -56,7 +59,7 @@ impl Site {
             let here = steps.len();
             places[i] = Some(here);
             let weight = self.nodes[node].weight();
-            let tower = towers.iter().position(|t| *t == node).map_or(0, |t| given[t]);
+            let tower = gives.binary_search_by_key(&node, |g| g.0).map_or(0, |i| gives[i].1);
             steps.push(Step { from, by, low: here, asked: weight.demand, given: weight.supply + tower });
             let others = self.nodes[node].links.iter().filter(|l| by.is_none_or(|b| b.shaft != l.shaft));
             next.extend(others.map(|l| (l.to, here, Some(*l))));
@@ -74,7 +77,9 @@ impl Site {
                 if needs > carries {
                     let pct = ((carries + gives) * 100 / asks).max(1) as u8;
                     let slip = Slip { shaft: link.shaft, needs, carries, pct };
-                    worst = Some(worst.map_or(slip, |w| if (pct, link.shaft) < (w.pct, w.shaft) { slip } else { w }));
+                    // Of two alike the side that needs more, so that the answer does not hang on where the walk began.
+                    let first = |w: &Slip| (pct, link.shaft, w.needs) < (w.pct, w.shaft, needs);
+                    worst = Some(worst.filter(|w| !first(w)).unwrap_or(slip));
                 }
             }
         }
