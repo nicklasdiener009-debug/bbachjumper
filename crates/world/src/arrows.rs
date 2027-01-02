@@ -288,7 +288,7 @@ impl World {
             self.looted(by, who);
             self.events.push((Audience::Place { pos: at }, Event::Fell { who, by }));
             if self.expedition.is_some() {
-                self.died(who);
+                self.died(who, crate::fights::lost_to(by));
             } else {
                 self.fall(who);
                 if is_watch(who) {

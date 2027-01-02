@@ -242,7 +242,7 @@ mod tests {
         let captain = w.guards().next().unwrap().0;
         assert_eq!(w.guard_kind(captain), Kind::Captain);
         for _ in 0..2 {
-            w.died(captain);
+            w.died(captain, ff_api::LOST_PLAYER);
             assert_eq!((w.guards().count(), w.dropped().count()), (0, 1));
             assert!(w.imbalance().is_empty());
             let again = World::from_sections(content.clone(), map.clone(), &w.sections()).unwrap();

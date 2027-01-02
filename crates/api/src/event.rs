@@ -2,6 +2,13 @@ use crate::{Aim, EntityId, GearSign, PlayerId, RaidSide, Reading, SiteId, TeamId
 use ff_base::{wire_enum, Pos};
 use ff_content::{ClockId, Guild, ItemId, StageId, UnlockId};
 
+/// Why an expedition was lost: struck down by a guard, by a player, drowned, the round ended, or a fall.
+pub const LOST_GUARD: u8 = 0;
+pub const LOST_PLAYER: u8 = 1;
+pub const LOST_DROWNED: u8 = 2;
+pub const LOST_TIME: u8 = 3;
+pub const LOST_FALL: u8 = 4;
+
 wire_enum! {
     /// Who may learn about an event.
     pub enum Audience {
@@ -147,6 +154,9 @@ wire_enum! {
         /// A player's trip into a round is over: `out` alive, or else lost. Told only to them,
         /// before they are sent home.
         74 TripOver { out: bool },
+        /// To the player alone, before `TripOver { out: false }`: why the trip was lost, one of the `LOST_*`, and what
+        /// was carried and now lies out there. The safe pocket is not in it.
+        146 TripLost { why: u8, goods: Vec<(ItemId, u32)> },
         /// To the player alone, back after so long away: what the team's machines made meanwhile, the most first,
         /// what raiders took, walls broken, and machines that stand behind a broken pin.
         126 WhileAway { minutes: u32, made: Vec<(ItemId, u32)>, lost: Vec<(ItemId, u32)>, walls: u32, pins: u32 },

@@ -589,7 +589,7 @@ impl Hud {
         }
     }
 
-    /// Home from an expedition: what it was good for. Or what happened while away.
+    /// Home from an expedition: what it was good for, or why it was lost. Or what happened while away.
     fn home(&mut self, p: &Painter, kit: &Kit, screen: Rect, now: f64) {
         let Some((home, since)) = &mut self.home else { return };
         let age = now - *since.get_or_insert(now);
@@ -606,8 +606,10 @@ impl Hud {
         let (middle, top) = (screen.center().x, screen.top() + 150.0);
         m::pool(kit, &p, pos2(middle, top + 90.0), vec2(460.0, 190.0), 0.8);
         let away = home["what"] == "while_away";
+        let lost_out_there = home["what"] == "trip_report";
         let title = match away {
             true => w.with("hud.away", &[("time", &w.number(num(&home["minutes"]), 0))]),
+            false if lost_out_there => w.say("hud.lost"),
             false => w.say("hud.home"),
         };
         m::words(&p, pos2(middle, top), Align::Center, &title, 30.0, BONE, Weight::Title, true);
@@ -627,6 +629,9 @@ impl Hud {
             y += 12.0;
         }
         let mut lines: Vec<(String, Color32)> = vec![];
+        if lost_out_there {
+            lines.push((w.say(&format!("hud.lost.{}", text_of(&home["why"]))), BONE));
+        }
         if goods.len() > shown {
             lines.push((w.with("hud.home.more", &[("n", &(goods.len() - shown).to_string())]), DIM));
         }

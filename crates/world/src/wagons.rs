@@ -395,7 +395,7 @@ mod tests {
         let (mut w, ada) = round();
         run(&mut w, 200);
         for k in 0..crew(1).len() {
-            w.died(crew_id(1, k));
+            w.died(crew_id(1, k), ff_api::LOST_PLAYER);
         }
         assert!(w.dropped().next().is_some(), "a captain leaves something");
         let before = fronts(&w);

@@ -152,6 +152,11 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
             }
         }
         Event::TripOver { out } => json!({"what": if *out { "trip_home" } else { "trip_lost" }}),
+        Event::TripLost { why, goods } => {
+            let goods: Vec<Value> = goods.iter().map(|(id, n)| json!({"item": item(id), "amount": n})).collect();
+            let why = ["guard", "player", "drowned", "time", "fall"].get(usize::from(*why));
+            json!({"what": "trip_report", "why": why, "goods": goods, "learnt": [], "places": 0})
+        }
         Event::BroughtHome { goods, learnt, places } => {
             let goods: Vec<Value> = goods.iter().map(|(id, n)| json!({"item": item(id), "amount": n})).collect();
             let learnt: Vec<&str> = learnt.iter().filter_map(|u| content.unlock(*u)).map(|u| &*u.id).collect();
