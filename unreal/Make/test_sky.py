@@ -59,11 +59,18 @@ class Sky(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("c++"), "needs a C++ compiler")
     def test_the_day_goes_round(self):
+        self.runs("mood")
+
+    @unittest.skipUnless(shutil.which("c++"), "needs a C++ compiler")
+    def test_the_skin_over_a_workshop(self):
+        self.runs("skin")
+
+    def runs(self, name):
         with tempfile.TemporaryDirectory() as folder:
-            program = Path(folder) / "mood"
-            subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror", f"-I{LOOK / 'Public'}", str(LOOK.parents[1] / "Tests/mood.cpp"),
+            program = Path(folder) / name
+            subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror", f"-I{LOOK / 'Public'}", str(LOOK.parents[1] / f"Tests/{name}.cpp"),
                             "-o", str(program)], check=True)
-            self.assertEqual(subprocess.run([str(program)]).returncode, 0)
+            self.assertEqual(subprocess.run([str(program)], stdout=subprocess.DEVNULL).returncode, 0)
 
     @unittest.skipUnless(TOOL, "needs glslangValidator")
     def test_the_code_compiles(self):
