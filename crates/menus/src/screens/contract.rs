@@ -1,34 +1,58 @@
-//! The trade contract of this bell: what is wanted, by when, and what it pays.
+//! The trade contract of this bell: what is wanted, by when, and what it pays. Beside it the public works, which take
+//! goods in stages.
 
 use crate::kit::*;
 use crate::look::*;
+use crate::measured as m;
 use crate::screens::ground;
 use crate::{Door, Next};
-use egui::{vec2, Align2, Color32, Rect, Ui, Vec2};
+use egui::{vec2, Align2, Color32, Rect, Sense, Ui, Vec2};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub struct Contract {
     about: Value,
+    works: Value,
+    /// The public works are looked at, not the order.
+    public: bool,
 }
 
 impl Contract {
     pub fn refresh(&mut self, door: &dyn Door) {
         self.about = door.ask(&json!({"ask": "contract"}));
+        self.works = door.ask(&json!({"ask": "works"}));
     }
 
-    pub fn show(&self, ui: &mut Ui, kit: &Kit) -> Next {
+    pub fn show(&mut self, ui: &mut Ui, kit: &Kit) -> Next {
         let w = kit.window(ui, &kit.say("contract.title"), vec2(720.0, 600.0));
         let mut next = if w.closed { Next::Close } else { Next::Stay };
+        let mut room = w.room;
+        if !list(&self.works["works"]).is_empty() {
+            let head = cut_top(&mut room, 34.0);
+            let mut at = head.min;
+            for (public, key) in [(false, "contract.order"), (true, "contract.works")] {
+                let r = m::word_button(ui, kit, at, &kit.say(key), m::ITEM, self.public == public, true);
+                if r.clicked() {
+                    self.public = public;
+                }
+                at.x = r.rect.right() + 20.0;
+            }
+            if self.public {
+                scrolled(ui, room, "works", |ui| {
+                    next = self.public_works(ui, kit, std::mem::replace(&mut next, Next::Stay))
+                });
+                return next;
+            }
+        }
         let c = &self.about;
         let item = text_of(&c["item"]);
         if item.is_empty() {
             let steps = [1, 2, 3].map(|n| kit.say(&format!("contract.how.{n}")));
             let what = kit.say("contract.none");
-            ground::nothing_yet(kit, ui.painter(), w.room, "machine.market_hall", &what, &steps);
+            ground::nothing_yet(kit, ui.painter(), room, "machine.market_hall", &what, &steps);
             return next;
         }
-        let mut room = w.room;
         let foot = cut_bottom(&mut room, 44.0);
         let top = cut_top(&mut room, 72.0);
         let p = ui.painter();
@@ -107,6 +131,61 @@ impl Contract {
                 let at = button.left_center() - vec2(16.0, 0.0);
                 let words = kit.say("contract.at_market");
                 kit.write(ui.painter(), at, Align2::RIGHT_CENTER, &words, BODY, SOFT, Weight::Medium);
+            }
+        }
+        next
+    }
+
+    /// Each work with what its next stage still takes, and a button that gives what one carries of it.
+    fn public_works(&self, ui: &mut Ui, kit: &Kit, mut next: Next) -> Next {
+        let mut carried = BTreeMap::new();
+        for s in list(&self.works["bag"]) {
+            *carried.entry(text_of(&s["item"])).or_insert(0.0) += num(&s["amount"]);
+        }
+        let number = |n: f64| kit.words.number(n, 0);
+        kit.text(ui, kit.say("contract.works_how"), BODY, SOFT, Weight::Regular);
+        for work in list(&self.works["works"]) {
+            let id = num(&work["work"]);
+            let (stage, stages) = (num(&work["stage"]), num(&work["stages"]));
+            let name = kit.say(&format!("contract.work.{id}"));
+            ui.add_space(10.0);
+            kit.heading(ui, &name);
+            if stage >= stages {
+                kit.text(ui, kit.say("contract.finished"), BODY, TEXT, Weight::Medium);
+                continue;
+            }
+            let gaps = [("n", number(stage + 1.0)), ("all", number(stages))];
+            let gaps = gaps.each_ref().map(|(k, v)| (*k, v.as_str()));
+            kit.text(ui, kit.words.with("contract.stage", &gaps), BODY, SOFT, Weight::Regular);
+            for good in list(&work["goods"]) {
+                let item = text_of(&good["item"]);
+                let (need, have) = (num(&good["need"]), num(&good["have"]));
+                let (on, r) = ui.allocate_exact_size(vec2(ui.available_width() - 14.0, 40.0), Sense::hover());
+                let p = ui.painter();
+                let picture = Rect::from_center_size(on.left_center() + vec2(18.0, 0.0), Vec2::splat(32.0));
+                kit.draw_icon(p, &format!("item.{item}"), picture, Color32::WHITE);
+                let gaps = [
+                    ("item", kit.words.name("item", item)),
+                    ("have", number(have)),
+                    ("need", number(need)),
+                    ("pay", kit.words.number(num(&good["pay"]), 1)),
+                ];
+                let gaps = gaps.each_ref().map(|(k, v)| (*k, v.as_str()));
+                let words = kit.words.with("contract.good", &gaps);
+                kit.write_in(p, on.min + vec2(44.0, 11.0), on.width() - 200.0, &words, BODY, TEXT, Weight::Medium);
+                kit.speak(&r, &words, true);
+                let give = carried.get(item).copied().unwrap_or(0.0).min(need - have).max(0.0);
+                if need > have {
+                    let label = kit.words.with("contract.give", &[("n", &number(give))]);
+                    let place = Rect::from_min_size(on.right_top() + vec2(-140.0, 4.0), vec2(140.0, 32.0));
+                    let button = ui
+                        .push_id((id as u64, item), |ui| kit.button_at(ui, place, &label, Kind::Plain, give >= 1.0))
+                        .inner;
+                    kit.speak(&button, &format!("{label} {}", kit.words.name("item", item)), give >= 1.0);
+                    if button.clicked() {
+                        next = Next::Wish(json!({"do": "work_give", "work": id as u64, "item": item, "amount": give}));
+                    }
+                }
             }
         }
         next

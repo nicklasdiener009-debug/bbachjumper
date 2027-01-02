@@ -275,7 +275,7 @@ wire_enum! {
         /// What somebody with a sword in the hand wants in one step. Holds until the next one.
         /// Angles in 1/1000 degree: where the hand points, `yaw` to the right and `pitch` up as
         /// seen from the body. `turn` is where the body wants to face. `reach` 1 for a thrust, -1
-        /// for hands held close. `buttons`: 1 strike, 2 guard, 4 step aside. `seen` is the step in
+        /// for hands held close. `buttons`: 1 strike, 2 guard, 4 step aside, 8 duck, 16 kick. `seen` is the step in
         /// which the others were as the player's screen shows them now.
         38 Fight { seen: u64, yaw: i32, pitch: i32, turn: u16, reach: i8, buttons: u8, right: Axis, forward: Axis },
         /// Takes all of them down together, each with the lines that hang on it, or none.
@@ -358,6 +358,8 @@ wire_enum! {
         52 AcceptOrder { market: EntityId, item: ItemId },
         /// Hands goods from the bag over for that order.
         53 DeliverOrder { market: EntityId, item: ItemId, amount: u32 },
+        /// At the own Market Hall: goods from the bag for a public work, by its number. Only what it still needs is taken.
+        122 GiveForWork { market: EntityId, work: u8, item: ItemId, amount: u32 },
         /// Has the villages bring a good to this chest from now on, for a small team, or nothing any more.
         76 AskVillage { store: EntityId, item: Option<ItemId> },
         /// The team's maker's mark, 1 to [`CRESTS`]. No two teams have the same.
@@ -447,6 +449,7 @@ impl PlayerCommand {
             | Self::Buy { .. }
             | Self::AcceptOrder { .. }
             | Self::DeliverOrder { .. }
+            | Self::GiveForWork { .. }
             | Self::AskVillage { .. }
             | Self::Quench { .. } => true,
             // What is made or changed at a built workshop or vat, and a hand lent to a machine.

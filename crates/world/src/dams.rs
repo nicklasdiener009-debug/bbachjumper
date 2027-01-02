@@ -186,7 +186,27 @@ impl World {
                 Touch::Helps(pct) => gain = gain.max(u64::from(pct)),
             }
         }
-        u8::try_from(left * (100 + gain) / 10_000).unwrap_or(u8::MAX).min(ff_factory::MOST_WATER)
+        let of_dams = left * (100 + gain) / 10_000;
+        let now = of_dams * self.river_pct() / 100;
+        u8::try_from(now).unwrap_or(u8::MAX).min(ff_factory::MOST_WATER)
+    }
+
+    /// How high the rivers run now. An expedition has still water.
+    pub fn river(&self) -> ff_weather::River {
+        if self.expedition.is_some() {
+            return ff_weather::River::Normal;
+        }
+        let dry = self.content.season_look(self.tick())[0] >= 500;
+        self.hour.turned.river(self.tick(), dry)
+    }
+
+    /// What the rivers give every wheel, in percent of the usual. Never nothing.
+    fn river_pct(&self) -> u64 {
+        match self.river() {
+            ff_weather::River::Normal => 100,
+            ff_weather::River::Low => self.number("river_low_pct", 75).clamp(10, 100),
+            ff_weather::River::High => self.number("river_high_pct", 115).clamp(100, 150),
+        }
     }
 
     /// The wheels of this team that a dam touches, how much of its river each has, and by which dams.

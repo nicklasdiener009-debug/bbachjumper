@@ -179,15 +179,21 @@ impl Default for Swords {
 }
 
 fn sword(s: &crate::Sword, me: Option<ff_api::PlayerId>, plates: u8) -> FfSword {
-    let (doing, stab, spent, length) = match s.doing {
-        SwordDoing::Nothing {} => (0, false, false, 0),
-        SwordDoing::WindsUp { stab, steps } => (1, stab, false, steps),
-        SwordDoing::Strikes { stab, spent } => (2, stab, spent, 0),
-        SwordDoing::Recovers {} => (3, false, false, 0),
-        SwordDoing::Reels {} => (4, false, false, 0),
-        SwordDoing::Guards {} => (5, false, false, 0),
-        SwordDoing::StepsAside {} => (6, false, false, 0),
-        SwordDoing::Lies {} => (7, false, false, 0),
+    let (doing, stab, spent, length): (u32, bool, u32, u8) = match s.doing {
+        SwordDoing::Nothing {} => (0, false, 0, 0),
+        SwordDoing::WindsUp { stab, steps } => (1, stab, 0, steps),
+        SwordDoing::Strikes { stab, spent } => (2, stab, spent.into(), 0),
+        SwordDoing::Recovers {} => (3, false, 0, 0),
+        SwordDoing::Reels {} => (4, false, 0, 0),
+        SwordDoing::Guards {} => (5, false, 0, 0),
+        SwordDoing::StepsAside {} => (6, false, 0, 0),
+        SwordDoing::Lies {} => (7, false, 0, 0),
+        SwordDoing::Down { how } => (8 + u32::from(how.min(3)), false, 0, 0),
+        SwordDoing::Holds { role, act } => (12 + u32::from(role.min(5)), false, act.into(), 0),
+        SwordDoing::Kicks { which } => (19 + u32::from(which.min(2)), false, 0, 0),
+        SwordDoing::Ducks { lean, guards } => {
+            (18 + 4 * u32::from(guards), false, u32::from(lean.unsigned_abs() > 5) + u32::from(lean < -5), 0)
+        }
     };
     let seconds = |steps: f64| (steps / ff_base::STEPS_PER_SECOND as f64) as f32;
     FfSword {
@@ -201,7 +207,7 @@ fn sword(s: &crate::Sword, me: Option<ff_api::PlayerId>, plates: u8) -> FfSword 
         lift: (s.lift / 1000.0) as f32,
         doing,
         stab: stab.into(),
-        spent: spent.into(),
+        spent,
         since: seconds(s.since),
         length: seconds(length.into()),
         side: s.side.into(),

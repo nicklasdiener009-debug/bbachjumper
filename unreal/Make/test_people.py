@@ -192,6 +192,20 @@ class People(unittest.TestCase):
             self.assertEqual(named, {name for name, is_ in kinds.items() if is_ == kind})
             self.assertTrue(named)
 
+    def test_knocked_down_and_joined(self):
+        measured = self.measured("grapple")
+        self.assertLess(measured["most"], 0.25)       # no hand jumps from one doing to the next
+        self.assertGreater(measured["reach"], 0.2)    # who is held has hands on the other one
+        self.assertGreater(measured["covers"], -0.2)  # forearms before the head
+
+    def test_ducking_kicking_and_shoving(self):
+        measured = self.measured("kick")
+        self.assertGreater(measured["down"], 0.25)    # the head goes down
+        self.assertGreater(measured["aside"], 0.08)   # left and right are apart
+        self.assertGreater(measured["foot"], 0.6)     # the kick is up
+        self.assertGreater(measured["ahead"], 0.4)    # and out
+        self.assertGreater(measured["hands"], 0.35)   # both hands out
+
     def test_a_long_walk(self):
         """Starts, stops, curves, sideways, back, work, a load and a leap."""
         for rate in (30, 60, 144):

@@ -70,7 +70,6 @@ impl World {
         });
         runs || self.fights.stands(id).is_some()
             || self.players.gathering(id).is_some()
-            || self.chopping_at(id).is_some()
             || self.hours.raids.carries(id).is_some()
     }
 

@@ -441,7 +441,8 @@ def brace(corner, way, reach=.75, drop=.85, wide=.12, thick=.085, surface="oak")
     ring = ring if area(ring) > 0 else ring[::-1]
     thing = plate(surface, ring, thick, corner, turn, edge=.005, rounds=1, grain=1)
     side = way.cross(V((0, 0, 1)))
-    for u, h in ((.045, -drop + .14), (reach - .16, -.045)):
+    low = min(line, key=lambda c: abs(c[1] + drop * .62))          # where its foot is wide enough for a peg
+    for u, h in ((low[0] * .5, low[1]), (reach - .16, -.045)):
         for s in (-1, 1):
             peg(V(corner) + way * u + V((0, 0, h)) + side * s * thick / 2, side * s, .012)
     return thing

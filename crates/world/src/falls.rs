@@ -202,8 +202,10 @@ impl World {
             self.events
                 .push((Audience::Place { pos: foot }, Event::Falls { pos: foot, to: top, rocks: false, seconds }));
             if over == Over::Goes {
+                let left = self.to_fell(foot).map_or(0, |(item, _)| self.left_of(foot, item));
                 self.woods.set(key, Some(falls));
                 self.stop_chopping(key);
+                self.trunk_falls(foot, left);
             }
             return;
         }

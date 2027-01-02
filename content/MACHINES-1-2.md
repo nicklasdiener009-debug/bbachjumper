@@ -556,6 +556,16 @@ storage, stage 2, 600 wide, 600 high, 600 deep.
 | pipe_out_1 | pipe | out | -150, 250, 300 | north |
 
 
+## Flywheel (`flywheel`)
+
+power_storage, stage 2, 300 wide, 300 high, 200 deep.
+
+| Port | Kind | Flow | Position x, y, z | Faces |
+|---|---|---|---|---|
+| feed | shaft | in | 150, 150, 0 | east |
+| drive | shaft | out | -150, 150, 0 | west |
+
+
 ## Millpond Wheel (`millpond_wheel`)
 
 power_storage, stage 2, 400 wide, 900 high, 900 deep.

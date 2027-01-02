@@ -1,6 +1,6 @@
 """A tall round copper vessel on a stepped stone drum, bound with forged hoops, under a domed lid with a small lantern.
-Six half pointed arches of iron rise from stone feet and meet in a collar over the lid. Facing south-east a long lancet
-window shows how full it is, beside a brass scale with a pointer.
+Six half pointed arches of iron rise from stone feet and meet in a collar over the lid. Three broad lancet windows, south-east, north-east
+and west, show how full it is, each beside a brass scale with a pointer.
 
 The liquid and the pointer are nodes of kind `level`: they stand at empty and rise by RISE.
 """
@@ -8,9 +8,9 @@ from power.common import *
 
 R, WALL = 1.90, .030                        # outside of the copper, its thickness
 FLOOR, BRIM = .80, 4.40                     # bottom and top of the vessel
-LOW, RISE = 1.60, 2.20                      # where the window begins and how high it is
-FACE = math.radians(-60)                    # the window looks this way
-HALF = math.radians(7)                      # half the angle of the window
+LOW, RISE = 2.10, 2.16                      # where the window begins and how high it is; the water waits below, so LOW > RISE - .16
+FACES = [math.radians(a) for a in (-60, 60, 180)]       # the windows look this way
+HALF = math.radians(11)                     # half the angle of the window
 FEET, FOOT_R, TOP = 6, 2.72, 5.80
 
 
@@ -21,7 +21,9 @@ def around(r, a, z):
 def make():
     base()
     vessel()
-    window()
+    for face in FACES:
+        window(face)
+    levels()
     lid()
     for k in range(FEET):
         rib(math.pi / FEET + 2 * math.pi * k / FEET)
@@ -38,21 +40,22 @@ def base():
 
 def vessel():
     shell = lathe("copper_old", [(R - WALL, FLOOR), (R, FLOOR), (R, BRIM), (R - WALL, BRIM), (R - WALL, FLOOR)], sides=72)
-    tool = box("copper_old", (.5, 2 * R * math.sin(HALF), RISE - .16), around(R, FACE, LOW + (RISE - .16) / 2), turned(0, 0, FACE), edge=0)
-    cut(shell, tool)
-    for z in (FLOOR + .10, LOW - .14, LOW + RISE + .10, BRIM - .09):
+    for face in FACES:
+        cut(shell, box("copper_old", (.5, 2 * R * math.sin(HALF), RISE - .16), around(R, face, LOW + (RISE - .16) / 2), turned(0, 0, face), edge=0))
+    lathe("iron_forged", [(R - .16, FLOOR), (R - .16, BRIM)], sides=48)       # the dark behind the windows
+    for z in (FLOOR + .10, LOW - .14, BRIM - .09):
         lathe("iron_forged", [(R - .002, z - .055), (R + .016, z - .050), (R + .016, z + .050), (R - .002, z + .055)], sides=72)
         for k in range(36):
             a = 2 * math.pi * (k + .5) / 36
             rivet(around(R + .016, a, z), towards(around(1, a, 0)), .016)
     for k in range(12):                      # seams of the sheets
         a = 2 * math.pi * (k + .25) / 12
-        if abs(math.atan2(math.sin(a - FACE), math.cos(a - FACE))) > .2:
+        if all(abs(math.remainder(a - face, 2 * pi)) > .28 for face in FACES):
             beam("copper_old", around(R + .006, a, FLOOR), around(R + .006, a, BRIM), .05, .014, edge=.004, roll=a + pi / 2)
 
 
-def window():
-    """Bronze frame round the slot, three staples over it, the liquid behind and the scale beside it."""
+def window(FACE):
+    """Bronze frame round the slot, three staples over it, the scale beside it."""
     lo, hi = LOW, LOW + RISE - .16
     for s in (-1, 1):
         beam("bronze", around(R + .012, FACE + s * HALF, lo), around(R + .012, FACE + s * HALF, hi), .05, edge=.006, roll=FACE)
@@ -63,17 +66,26 @@ def window():
     for i in range(1, 4):
         z = lo + (hi - lo) * i / 4
         sweep("iron_forged", [around(R + .048, FACE + HALF * (i_ / 4 - 1) * 1.15, z) for i_ in range(9)], rect(.014, .010), edge=.002)
-    with moving("fill", (0, 0, 0), motion="level", axis=(0.0, 1.0, 0.0), rise=RISE - .16):
-        a0, a1 = FACE - HALF * 1.2, FACE + HALF * 1.2
-        lathe("liquid", [(R - .11, LOW - RISE + .16), (R - .05, LOW - RISE + .16), (R - .05, LOW), (R - .11, LOW), (R - .11, LOW - RISE + .16)],
-              sides=10, start=a0, end=a1)
     s = FACE + HALF + math.radians(5)
-    beam("brass", around(R + .03, s, lo - .05), around(R + .03, s, hi + .10), .07, .014, edge=.004, roll=s + pi / 2)
+    beam("brass", around(R + .03, s, lo - .05), around(R + .03, s, hi + .10), .13, .014, edge=.004, roll=s + pi / 2)
     for i in range(11):
         z = lo + (hi - lo) * i / 10
-        box("iron_forged", (.008, .05 if i % 5 == 0 else .03, .008), around(R + .044, s, z), turned(0, 0, s))
-    with moving("pointer", around(R + .06, s, lo), turned(0, 0, s), motion="level", axis=(0.0, 1.0, 0.0), rise=hi - lo):
-        plate("bronze", [(-.09, 0), (-.02, .035), (.02, .035), (.02, -.035), (-.02, -.035)], .016, (0, 0, 0), turned(0, pi / 2) @ turned(0, 0, pi / 2), edge=.003)
+        box("iron_forged", (.012, .09 if i % 5 == 0 else .05, .016), around(R + .044, s, z), turned(0, 0, s))
+
+
+def levels():
+    """The liquid behind the windows, and the pointers."""
+    lo, hi = LOW, LOW + RISE - .16
+    with moving("fill", (0, 0, 0), motion="level", axis="z", rise=RISE - .16):
+        for FACE in FACES:
+            a0, a1 = FACE - HALF * 1.2, FACE + HALF * 1.2
+            lathe("liquid", [(R - .11, LOW - RISE + .16), (R - .05, LOW - RISE + .16), (R - .05, LOW), (R - .11, LOW), (R - .11, LOW - RISE + .16)],
+                  sides=10, start=a0, end=a1)
+    with moving("pointer", (0, 0, lo), motion="level", axis="z", rise=hi - lo):
+        for FACE in FACES:
+            s = FACE + HALF + math.radians(5)
+            with placed(around(R + .06, s, 0), turned(0, 0, s)):
+                plate("bronze", [(-.16, 0), (-.04, .06), (.04, .06), (.04, -.06), (-.04, -.06)], .024, (0, 0, 0), turned(0, pi / 2) @ turned(0, 0, pi / 2), edge=.003)
 
 
 def lid():

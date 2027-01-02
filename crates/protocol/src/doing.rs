@@ -136,6 +136,7 @@ impl Doing {
             | Sell { market: entity, .. }
             | Buy { market: entity, .. }
             | DeliverOrder { market: entity, .. }
+            | GiveForWork { market: entity, .. }
             | RobCart { cart: entity }
             | RobStore { store: entity }
             | Quench { fire: entity } => (Self::Handling {}, Some(entity)),

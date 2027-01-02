@@ -624,11 +624,17 @@ impl World {
         pos: Pos,
         goal: Pos,
     ) -> ((i32, i32), u8, i8) {
-        use ff_combat::{BRACE, FREE, OPEN, POWER, RECOVER, SWING, WIND};
+        use ff_combat::{BRACE, DODGE, FREE, HOLD, OPEN, POWER, RECOVER, SWING, WIND};
         let own = |what: &str, else_: u64| self.number(&format!("expedition_{}_{what}", h.kind.name()), else_);
         let every = own("strike_every_steps", 150).max(30);
         let clock = self.step + u64::from(h.id.0 % 64) * 17;
         let winding = me.phase == WIND;
+        if me.phase == HOLD {
+            // it braces, strikes, and the better ones get out of it
+            let frees = matches!(h.kind, Kind::Captain | Kind::Sentinel) || clock.is_multiple_of(3);
+            let does = [BRACE, POWER, if frees { DODGE } else { POWER }][(clock / 40 % 3) as usize];
+            return ((0, 0), does, 0);
+        }
         if h.kind == Kind::Archer {
             let up = i64::from(goal.y) - i64::from(pos.y) - self.far(400);
             let flies = h.away as i64 * 1000 / self.far(self.fights.rules().bow.speed_mm_s.max(1));

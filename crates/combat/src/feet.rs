@@ -17,6 +17,16 @@ const SMOOTH: i64 = 60 * MM;
 const GRAVITY: i64 = 15_000 * MM;
 const FASTEST_FALL: i64 = 50_000 * MM;
 
+/// How far what somebody does goes with somebody else. The same for a blade, an arrow, a spell and a grab.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Reach {
+    /// They are no part of it: a blade goes past them as if they were not there.
+    Nothing,
+    /// It pushes, staggers and breaks off what they do, and takes no life.
+    Pushes,
+    Wounds,
+}
+
 /// What is around a fight, in its own places.
 #[derive(Clone, Copy)]
 pub struct Around<'a> {
@@ -24,13 +34,13 @@ pub struct Around<'a> {
     /// The height of the land under a place, and whether that is on the map. The height of the place tells the floor
     /// of a mine from the land above it.
     pub land: &'a dyn Fn(V3) -> (i64, bool),
-    /// Does a blade of the first fighter in the list wound the second one? If not, a hit only pushes.
-    pub wounds: &'a dyn Fn(usize, usize) -> bool,
+    /// What a blade of the first fighter in the list does to the second one.
+    pub reach: &'a dyn Fn(usize, usize) -> Reach,
 }
 impl<'a> Around<'a> {
     /// Level land with these walls on it.
     pub fn level(walls: &'a [Wall]) -> Self {
-        Self { walls, land: &|_| (0, true), wounds: &|_, _| true }
+        Self { walls, land: &|_| (0, true), reach: &|_, _| Reach::Wounds }
     }
 }
 

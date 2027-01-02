@@ -8501,6 +8501,10 @@
    "motion": "drive",
    "line": "Black cakes drop in a blue fire, four beams push in turn, and clinker falls out below."
   },
+  "flywheel": {
+   "motion": "drive",
+   "line": "Spare force spins the heavy wheel up, and it slows again while it carries the line."
+  },
   "millpond_wheel": {
    "motion": "drive",
    "line": "The pond rises behind its gate. When force runs short the gate lifts and the wheel spins hard."

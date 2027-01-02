@@ -432,7 +432,7 @@ PIECES = {
     "raising_crane": raising_crane,
     "flood_gate": flood_gate, "log_slide": log_slide, "log_boom": log_boom, "mill_dam": mill_dam,
     **{name: _clock(name.removeprefix("great_clock_")) for name in CLOCK},
-    "rail_track": rail_track, "stock_pen": lambda: importlib.import_module("stock_pen.body").make(),
+    "rail_track": rail_track, "stock_pen": lambda: [importlib.import_module("stock_pen." + a).make() for a in ("body", "state")],
     **{name: _keepsake(name) for name in ("keepsake_house", "fountain", "street_clock", "founders_statue", "great_orrery")},
     "hand_cart": _decor("more", "hand_cart"), "vine_trellis": _decor("more", "vine_trellis"), "sundial": _decor("more", "sundial"),
     "weather_vane": _decor("more", "weather_vane"),

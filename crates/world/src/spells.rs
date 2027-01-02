@@ -4,7 +4,7 @@ use crate::arrows::{along, enters};
 use crate::World;
 use ff_api::{Audience, Box3, Event, Ground, PlayerId, Solids};
 use ff_base::{wire_struct, Pos};
-use ff_combat::{burst, is_stave, maths, spell_damage, Field, Fighter, DEEP, GALE, LOOSED, LOOSED_LONG, WIND};
+use ff_combat::{burst, is_stave, maths, spell_damage, Field, Fighter, Reach, DEEP, GALE, LOOSED, LOOSED_LONG, WIND};
 
 wire_struct! {
     /// A spell on its way. `spell` counts the staves from the first, and after the last one their deep spells.
@@ -184,7 +184,8 @@ impl World {
         let radius = self.arm(cast.by, numbers.radius_mm);
         let at = cast.at;
         let mut met = vec![];
-        for (id, pos) in self.targets(cast.by) {
+        for (id, pos) in self.targets(cast.by).into_iter().filter(|(id, _)| self.reach(cast.by, *id) != Reach::Nothing)
+        {
             let near = maths::hyp(i64::from(pos.x) - i64::from(at.x), i64::from(pos.z) - i64::from(at.z));
             let level =
                 pos.y >= at.y.saturating_sub(self.far(BELOW_MM)) && pos.y <= at.y.saturating_add(self.far(ABOVE_MM));

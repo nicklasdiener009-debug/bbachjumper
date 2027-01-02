@@ -523,6 +523,9 @@ impl World {
             PlayerCommand::GiveToCall { item, amount } => self.give_to_call(who, item, amount),
             PlayerCommand::AcceptOrder { market, item } => self.accept_order(who, market, item),
             PlayerCommand::AskVillage { store, item } => self.ask_village(who, store, item),
+            PlayerCommand::GiveForWork { market, work, item, amount } => {
+                self.give_for_work(who, market, work, Stack { item, amount })
+            }
             PlayerCommand::DeliverOrder { market, item, amount } => {
                 self.deliver_order(who, market, Stack { item, amount })
             }
@@ -594,8 +597,8 @@ impl World {
     }
 
     fn chop(&mut self, who: Who, at: Pos) -> Result<(), Refusal> {
-        let (item, _) = self.to_fell(at).ok_or(Refusal::NoSuchThing {})?;
-        if !who.pos.within(at, self.arm(who.id, HAND_REACH_MM)) {
+        let (item, _) = self.trunk_gives(at).or_else(|| self.to_fell(at)).ok_or(Refusal::NoSuchThing {})?;
+        if !self.reaches_tree(who.id, at, 0) {
             return Err(Refusal::TooFar {});
         }
         // Breaking off sticks takes nothing from the tree.
@@ -684,7 +687,7 @@ impl World {
             return Err(Refusal::NoRoom {});
         }
         let bodies = self.in_the_way(who.team);
-        let plan = self.building.plan_block(&content, &*self.map, &bodies, who.team, site, kind, pos, turn);
+        let plan = self.building.plan_block(&content, &self.cleared(), &bodies, who.team, site, kind, pos, turn);
         let plan = match (plan, kind) {
             // Where a belt is in the way, a junction goes onto it.
             (Err(Refusal::Blocked {}), BuildKind::Junction { id }) => {
@@ -749,7 +752,7 @@ impl World {
         let (junction, next) = self.new_entity()?;
         let bodies = self.in_the_way(who.team);
         let on = (who.team, site);
-        let split = self.building.plan_onto_belt(&content, &*self.map, &bodies, on, kind, pos, turn, junction)?;
+        let split = self.building.plan_onto_belt(&content, &self.cleared(), &bodies, on, kind, pos, turn, junction)?;
         let belt = split.belt;
         let ids = [EntityId(next), EntityId(next.checked_add(1).ok_or(Refusal::NoRoom {})?)];
         let after = next.checked_add(2).ok_or(Refusal::NoRoom {})?;
@@ -842,7 +845,7 @@ impl World {
         if !self.progress.team(who.team).is_some_and(|t| t.may_build_transport(kind)) {
             return Err(Refusal::NotUnlocked {});
         }
-        let plan = self.building.plan_line(&content, &*self.map, who.team, kind, from, to, via)?;
+        let plan = self.building.plan_line(&content, &self.cleared(), who.team, kind, from, to, via)?;
         let ends = [from, to].map(|end| self.building.port(&content, end).map(|p| p.pos));
         let Some(near) =
             ends.into_iter().flatten().find(|p| p.within(who.pos, self.arm(who.id, self.build_reach(who.id))))
@@ -937,7 +940,8 @@ impl World {
         let change = SiteChange::Refit { entity, kind };
         self.factory.check(&content, site, &change)?;
         let bodies = self.in_the_way(who.team);
-        let (block, lines) = self.building.plan_refit(&content, &*self.map, &bodies, entity, kind)?;
+        let (block, lines) =
+            self.building.plan_refit(&content, &self.woods.cleared(&self.map), &bodies, entity, kind)?;
 
         let (kept, out) = self.factory.refit_keeps(&content, entity, kind)?;
         let mut refund = self.building.cost(&content, entity).unwrap_or_default();
