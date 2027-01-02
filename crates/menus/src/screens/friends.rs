@@ -47,6 +47,10 @@ impl Friends {
         // Into a private world one comes by name only.
         let private = yes(&self.about["private"]);
         scrolled(ui, left, "who", |ui| {
+            if private {
+                next = self.invitations(ui, kit, std::mem::replace(&mut next, Next::Stay));
+                ui.add_space(12.0);
+            }
             kit.heading(ui, &kit.say("friends.who"));
             let (friends, far) = (yes(&self.about["friends"]), yes(&self.about["far"]));
             if kit.check(ui, &kit.say("friends.friends"), friends).clicked() {
@@ -66,10 +70,6 @@ impl Friends {
                 let colour = if matches!(door, "shared" | "no") { BAD } else { TEXT };
                 ui.add_space(8.0);
                 kit.text(ui, kit.say(&format!("friends.door.{door}")), BODY, colour, Weight::Regular);
-            }
-            if private {
-                ui.add_space(12.0);
-                next = self.invitations(ui, kit, std::mem::replace(&mut next, Next::Stay));
             }
         });
         let people = list(&self.about["people"]);
