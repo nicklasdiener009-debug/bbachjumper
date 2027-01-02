@@ -121,7 +121,8 @@ impl Settings {
             found_at: places,
             one_team,
             private,
-            by_invitation: private,
+            // Whatever the setting says today: a world that is private stays so.
+            by_invitation: true,
             lobby: Some(self.get("lobby").to_owned()).filter(|l| !l.is_empty()),
             round_maps: rounds.to_vec(),
             build: crate::program::build(),
@@ -185,13 +186,17 @@ fn invite(folder: &Path, desk: &Owner, options: &Options, secret: &str) {
     }
     let mut done = String::new();
     for name in &names {
+        let code_of =
+            |name: &str| desk.invited().into_iter().find(|i| i.name == name).map(|i| i.code.text().to_owned());
+        // A waiting invitation is renewed: its old code is dead.
+        let before = code_of(name);
         desk.wish(Wish::Invite { name: name.clone(), rights: Rights::ALL, hours: INVITED_HOURS });
         let code = (0..30).find_map(|_| {
             std::thread::sleep(Duration::from_millis(100));
-            desk.invited().into_iter().find(|i| &i.name == name).map(|i| i.code.text().to_owned())
+            code_of(name).filter(|code| Some(code) != before.as_ref())
         });
         let Some(code) = code else {
-            done += &format!("{name} can't be invited: no private home, no name to play under, or playing here\n");
+            done += &format!("{name} can't be invited: no private home, no name to play under, playing here, or 32 invitations wait\n");
             continue;
         };
         let port = options.listen.port();
@@ -200,7 +205,9 @@ fn invite(folder: &Path, desk: &Owner, options: &Options, secret: &str) {
         places.for_each(|place| done += &format!("    {place}#{secret}/{code}\n"));
     }
     say(&format!("invitations written for {} names", names.len()));
+    // The newest last: lines that are not handed on yet stay.
     let note = folder.join("invited.txt");
+    let done = fs::read_to_string(&note).unwrap_or_default() + &done;
     write_private(&note, done.as_bytes()).unwrap_or_else(|e| say(&format!("{}: {e}", note.display())));
 }
 

@@ -40,8 +40,9 @@ them out, and writes sent_out.txt. Their team gets a new code, without which the
 sent_out.txt names it: keep it if they were the last of their team.
 
 A PRIVATE HOME
-Before the first start, put private = yes into settings.txt: a world for one team that only invited people
-enter, also the first. While the server runs, make a file invite.txt beside settings.txt with a name a line,
+A world for one team that only invited people enter, also the first. It is decided when the world is made,
+which is at the first start: so make settings.txt with the line private = yes before that. (Too late? Stop the
+server, move the folder world away, change the line and start again.) While the server runs, make a file invite.txt beside settings.txt with a name a line,
 exactly as that person is called in the game. The server takes the file and writes invited.txt with a line for
 each, good once and for 72 hours. Give each line only to the person it is for.
 
