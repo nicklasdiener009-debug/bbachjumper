@@ -32,6 +32,9 @@ fn a_locked_thing_stays_where_it_is_and_only_for_who_locked_it() {
     let put = PlayerCommand::Put { entity: chest, item: plank, amount: 1 };
     assert_eq!(g.attempt(put.clone()), Err(Refusal::Locked {}));
     assert_eq!(g.has("plank"), had - 1);
+    // Nor is it offered to somebody in a trade.
+    let offer = PlayerCommand::DealOffer { with: bob, goods: [(plank, 1)].into() };
+    assert_eq!(g.attempt(offer), Err(Refusal::Locked {}));
     // A job by hand that needs it waits, and takes nothing.
     let solid = |i| g.w.content().item(i).is_some_and(|i| i.form == Form::Solid);
     let (id, recipe) = g.w.content().recipes.iter().enumerate().find(|(_, r)| {

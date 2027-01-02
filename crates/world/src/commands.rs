@@ -519,7 +519,13 @@ impl World {
             PlayerCommand::KeepDrawing { clock, unlock } => self.keep_drawing(who, clock, unlock),
             PlayerCommand::Sell { market, item, amount } => self.sell(who, market, Stack { item, amount }),
             PlayerCommand::Buy { market, item, amount } => self.buy(who, market, Stack { item, amount }),
-            PlayerCommand::DealOffer { with, ref goods } => self.lay_out(who, with, goods),
+            // what is locked isn't sold, and the other side could do nothing about it
+            PlayerCommand::DealOffer { with, ref goods } => {
+                if self.players.get(id).is_some_and(|p| goods.keys().any(|item| p.bag.is_locked(*item))) {
+                    return Err(Refusal::Locked {});
+                }
+                self.lay_out(who, with, goods)
+            }
             PlayerCommand::DealAgree { with, seen } => self.agree(who, with, seen),
             PlayerCommand::DealEnd { with } => self.call_off(id, with),
             PlayerCommand::GiveToCall { item, amount } => self.give_to_call(who, item, amount),
