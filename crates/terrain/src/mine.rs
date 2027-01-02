@@ -1,6 +1,9 @@
 //! The mines under the places where teams live: three levels of galleries below each other, a shaft down to them, and
 //! veins that are richer the deeper they lie. The land above is as before; who is below stands on the floor of a level.
 //!
+//! A mine is as big as what is built in it: its measures are in steps of `Pos` at every scale of the land. Only where its
+//! mouth comes up and how high the land is there follow the scale.
+//!
 //! Which veins lie on which level is balance data: `mine_vein_<level>_<resource>` is the purity in percent.
 
 use crate::{Block, Blocks, Land, OrePlace, Pack, Spot};
@@ -91,7 +94,8 @@ pub(crate) fn mines(pack: &Pack) -> Vec<Mine> {
         .zip(&pack.sites)
         .filter(|(_, s)| home(s.kind))
         .map(|(i, s)| {
-            let (x, z) = (s.x.saturating_add(MOUTH.0), s.z.saturating_sub(MOUTH.1));
+            let scale = pack.land.scale();
+            let (x, z) = (s.x.saturating_add(MOUTH.0 * scale), s.z.saturating_sub(MOUTH.1 * scale));
             // As high as the land at its shaft.
             Mine { site: SiteId(i), middle: Pos::new(x.saturating_sub(SHAFT_X), pack.land.height(x, z), z) }
         })
@@ -135,7 +139,7 @@ pub(crate) fn digs(content: &Content, machine: &Machine, level: u8) -> bool {
 
 /// The rock, floors and lamps of all mines, and the timber frame over each shaft.
 /// The frame is only to look at: a team may build over the mouth of its shaft, and walks through between the posts.
-pub(crate) fn blocks(mines: &[Mine]) -> [Blocks; 3] {
+pub(crate) fn blocks(mines: &[Mine], scale: i32) -> [Blocks; 3] {
     let mut frame = Vec::new();
     let mut rock = Vec::new();
     let mut rest = Vec::new();
@@ -225,7 +229,7 @@ pub(crate) fn blocks(mines: &[Mine]) -> [Blocks; 3] {
     }
     let kinds: Vec<String> = KINDS.map(String::from).into();
     let fits = "a mine stands on its land";
-    let of = |all, spots| Blocks::new(kinds.clone(), all, spots).expect(fits);
+    let of = |all, spots| Blocks::scaled(kinds.clone(), all, spots, scale).expect(fits);
     [of(rock, vec![]), of(rest, lamps), of(frame, vec![])]
 }
 

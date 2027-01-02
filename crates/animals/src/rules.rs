@@ -29,6 +29,8 @@ impl Kind {
 /// All numbers from the content's balance.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Rules {
+    /// Steps of `Pos` in one millimetre of the land.
+    pub(crate) scale: i32,
     /// Horses and hand carts together.
     pub(crate) each_team: usize,
     /// From getting off to getting on again. At least 1.
@@ -43,8 +45,8 @@ pub struct Rules {
 }
 
 impl Rules {
-    /// Names the first number that is missing or impossible.
-    pub fn new(content: &Content) -> Result<Self, String> {
+    /// For land of this scale. Names the first number that is missing or impossible.
+    pub fn new(content: &Content, scale: i32) -> Result<Self, String> {
         let number = |id: &str, most: u32| {
             let value = content.balance.get(id).ok_or(format!("balance: {id} is missing"))?;
             u32::try_from(*value).ok().filter(|v| *v <= most).ok_or(format!("balance: {id} is out of range"))
@@ -57,6 +59,7 @@ impl Rules {
         let limits = |who: &str| {
             let get = |what: &str, most| number(&format!("{who}_{what}"), most);
             Ok::<_, String>(Limits {
+                scale: 1,
                 spurred: who == "horse",
                 fastest: 0,
                 afloat: 0,
@@ -84,6 +87,7 @@ impl Rules {
         horse.afloat = per_step(newer("horse_swim_mm_per_s", 10_000, 3000)?);
         horse.draught = newer("horse_draught_mm", 2000, 1500)? as i32;
         let skiff = Limits {
+            scale: 1,
             spurred: false,
             // On land it is only pushed.
             fastest: per_step(newer("skiff_push_mm_per_s", 3000, 800)?),
@@ -130,6 +134,7 @@ impl Rules {
             }),
         };
         let hound = Limits {
+            scale: 1,
             spurred: false,
             fastest: 0,
             // It is heavy, but the bellows in its belly keep it up.
@@ -147,6 +152,7 @@ impl Rules {
         };
         let again = number("mount_again_ms", 60_000)?;
         Ok(Self {
+            scale,
             each_team: number("mounts_each_team", 1000)? as usize,
             again_steps: (again * steps / 1000).max(1),
             horse: Kind {
@@ -181,6 +187,7 @@ impl Rules {
             Some(TransportKind::Airship) => (rules.limits.fastest, rules.limits.afloat) = (speed, speed),
             _ => rules.limits.fastest = speed,
         }
+        rules.limits = rules.limits.at_scale(self.scale);
         rules
     }
 

@@ -32,11 +32,26 @@ const MOST_KEPT: usize = 2048;
 /// Ends farther apart than this have no way: not even the straight line is looked along.
 pub const LONGEST_MM: u64 = 250_000;
 
-/// What walks take account of.
+/// The measures above are in millimetres of the land. What walks take account of.
 #[derive(Clone, Copy)]
 pub struct Land<'a> {
     pub ground: &'a dyn Ground,
     pub solids: &'a dyn Solids,
+}
+
+impl Land<'_> {
+    /// A length in millimetres of the land, in steps of `Pos`.
+    fn of(&self, mm: i32) -> i32 {
+        mm * self.ground.scale()
+    }
+
+    fn cell(&self) -> i64 {
+        CELL_MM * i64::from(self.ground.scale())
+    }
+
+    fn longest(&self) -> u64 {
+        LONGEST_MM * self.ground.scale() as u64
+    }
 }
 
 /// Where a body's middle may not be: inside one of these.
@@ -79,7 +94,8 @@ impl Rect {
 /// What is in the way inside the area from `low` to `high`, grown by half a body.
 fn obstacles(land: Land, low: (i64, i64), high: (i64, i64)) -> Vec<Rect> {
     let clamp = |v: i64| v.clamp(i32::MIN.into(), i32::MAX.into()) as i32;
-    let half = i64::from(HALF_MM);
+    let wide = land.of(HALF_MM);
+    let half = i64::from(wide);
     let area = Box3 {
         low: Pos::new(clamp(low.0 - half), i32::MIN, clamp(low.1 - half)),
         high: Pos::new(clamp(high.0 + half + 1), i32::MAX, clamp(high.1 + half + 1)),
@@ -90,10 +106,10 @@ fn obstacles(land: Land, low: (i64, i64), high: (i64, i64)) -> Vec<Rect> {
         let x = middle(b.low.x, b.high.x, area.low.x, area.high.x);
         let z = middle(b.low.z, b.high.z, area.low.z, area.high.z);
         let ground = land.ground.height(x, z);
-        if b.high.y > ground.saturating_add(STEP_MM) && b.low.y < ground.saturating_add(TALL_MM) {
+        if b.high.y > ground.saturating_add(land.of(STEP_MM)) && b.low.y < ground.saturating_add(land.of(TALL_MM)) {
             found.push(Rect {
-                low: (b.low.x.saturating_sub(HALF_MM), b.low.z.saturating_sub(HALF_MM)),
-                high: (b.high.x.saturating_add(HALF_MM), b.high.z.saturating_add(HALF_MM)),
+                low: (b.low.x.saturating_sub(wide), b.low.z.saturating_sub(wide)),
+                high: (b.high.x.saturating_add(wide), b.high.z.saturating_add(wide)),
             });
         }
     });
@@ -114,8 +130,9 @@ pub fn free_near_where(land: Land, spot: Spot, reach: i32, good: &dyn Fn(Spot) -
     }
     let rects = obstacles(land, (x - r, z - r), (x + r, z + r));
     let free = |p: Spot| !rects.iter().any(|o| o.holds(p));
-    for ring in 1..=r / CELL_MM {
-        let at = |dx: i64, dz: i64| ((x + dx * CELL_MM) as i32, (z + dz * CELL_MM) as i32);
+    let cell = land.cell();
+    for ring in 1..=r / cell {
+        let at = |dx: i64, dz: i64| ((x + dx * cell) as i32, (z + dz * cell) as i32);
         let found = (-ring..=ring)
             .flat_map(|i| [(i, -ring), (i, ring), (-ring, i), (ring, i)])
             .filter(|(dx, dz)| free(at(*dx, *dz)) && good(at(*dx, *dz)))
@@ -136,7 +153,8 @@ pub fn blocked(land: Land, spot: Spot) -> bool {
 /// Whether nothing of `land` is on the straight line from `from` to `to`.
 pub fn clear(land: Land, from: Spot, to: Spot) -> bool {
     let ends = |f: fn(i32, i32) -> i32| (i64::from(f(from.0, to.0)), i64::from(f(from.1, to.1)));
-    flat(from, to) <= LONGEST_MM && !obstacles(land, ends(i32::min), ends(i32::max)).iter().any(|o| o.crosses(from, to))
+    flat(from, to) <= land.longest()
+        && !obstacles(land, ends(i32::min), ends(i32::max)).iter().any(|o| o.crosses(from, to))
 }
 
 /// How long a way is.
@@ -199,7 +217,7 @@ impl Ways {
     /// The corners of a way from `from` to `to`, both included. `None` if there is none
     /// near. Who starts inside something, because it was just built there, walks out of it.
     pub fn find(&self, land: Land, from: Spot, to: Spot) -> Option<Vec<Spot>> {
-        if flat(from, to) > LONGEST_MM {
+        if flat(from, to) > land.longest() {
             return None;
         }
         let ends = |f: fn(i32, i32) -> i32| (i64::from(f(from.0, to.0)), i64::from(f(from.1, to.1)));
@@ -208,9 +226,10 @@ impl Ways {
         if !straight.iter().any(|o| !o.holds(from) && o.crosses(from, to)) {
             return Some(vec![from, to]);
         }
-        let low = (low.0 - ASIDE_MM, low.1 - ASIDE_MM);
-        let high = (high.0 + ASIDE_MM, high.1 + ASIDE_MM);
-        if high.0 - low.0 >= MOST_CELLS * CELL_MM || high.1 - low.1 >= MOST_CELLS * CELL_MM {
+        let (aside, most) = (ASIDE_MM * i64::from(land.ground.scale()), MOST_CELLS * land.cell());
+        let low = (low.0 - aside, low.1 - aside);
+        let high = (high.0 + aside, high.1 + aside);
+        if high.0 - low.0 >= most || high.1 - low.1 >= most {
             return None;
         }
         let rects = obstacles(land, low, high);
@@ -236,16 +255,17 @@ fn search(
     from: Spot,
     to: Spot,
 ) -> Option<Vec<Spot>> {
-    let first = (low.0.div_euclid(CELL_MM), low.1.div_euclid(CELL_MM));
-    let wide = high.0.div_euclid(CELL_MM) - first.0 + 2;
-    let deep = high.1.div_euclid(CELL_MM) - first.1 + 2;
-    let spot = |i: i64| (((first.0 + i % wide) * CELL_MM) as i32, ((first.1 + i / wide) * CELL_MM) as i32);
+    let cell = CELL_MM * i64::from(ground.scale());
+    let first = (low.0.div_euclid(cell), low.1.div_euclid(cell));
+    let wide = high.0.div_euclid(cell) - first.0 + 2;
+    let deep = high.1.div_euclid(cell) - first.1 + 2;
+    let spot = |i: i64| (((first.0 + i % wide) * cell) as i32, ((first.1 + i / wide) * cell) as i32);
     let mut shut = vec![false; (wide * deep) as usize];
     for r in rects {
         // The points strictly inside.
         let span = |low: i32, high: i32, first: i64, many: i64| {
-            let a = (i64::from(low).div_euclid(CELL_MM) + 1 - first).max(0);
-            let b = ((i64::from(high) - 1).div_euclid(CELL_MM) - first).min(many - 1);
+            let a = (i64::from(low).div_euclid(cell) + 1 - first).max(0);
+            let b = ((i64::from(high) - 1).div_euclid(cell) - first).min(many - 1);
             a..=b
         };
         for z in span(r.low.1, r.high.1, first.1, deep) {
@@ -261,7 +281,7 @@ fn search(
     let open = |x: i64, z: i64| x >= 0 && z >= 0 && x < wide && z < deep && !shut[(z * wide + x) as usize];
     // The open point nearest an end that can be reached from it in a straight line.
     let beside = |end: Spot| {
-        let at = (i64::from(end.0).div_euclid(CELL_MM) - first.0, i64::from(end.1).div_euclid(CELL_MM) - first.1);
+        let at = (i64::from(end.0).div_euclid(cell) - first.0, i64::from(end.1).div_euclid(cell) - first.1);
         (-3..=4)
             .flat_map(|dx| (-3..=4).map(move |dz| (at.0 + dx, at.1 + dz)))
             .filter(|(x, z)| open(*x, *z))

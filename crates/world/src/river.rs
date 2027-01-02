@@ -8,7 +8,6 @@ use ff_api::{BuildKind, EntityId, Refusal, TeamId, VeinSign};
 use ff_base::{wire_struct, Pos, STEPS_PER_SECOND};
 use ff_building::Shape;
 use ff_content::{Amounts, Form, ItemId};
-use ff_terrain::{river_points, RIVER_GRID_MM};
 use std::collections::{BTreeMap, BTreeSet};
 
 wire_struct! {
@@ -108,7 +107,7 @@ impl World {
         let mut booms: BTreeMap<(i32, i32), (EntityId, Pos)> = BTreeMap::new();
         for (entity, _) in self.building.all() {
             if let Some((_, pos)) = self.stands_as(entity, "log_boom").filter(|(t, _)| *t == team) {
-                for spot in river_points(pos) {
+                for spot in self.map.river_points(pos) {
                     booms.entry(spot).or_insert((entity, pos));
                 }
             }
@@ -118,6 +117,6 @@ impl World {
         }
         let way = self.map.down_river(from, |here| booms.contains_key(&here))?;
         let (boom, pos) = booms.get(way.last()?)?;
-        Some((*boom, *pos, (way.len() as u64 - 1) * RIVER_GRID_MM as u64))
+        Some((*boom, *pos, (way.len() as u64 - 1) * self.map.river_grid() as u64))
     }
 }

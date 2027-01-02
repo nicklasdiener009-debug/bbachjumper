@@ -45,6 +45,9 @@ struct Fenced<'a> {
 }
 
 impl Ground for Fenced<'_> {
+    fn scale(&self) -> i32 {
+        self.ground.scale()
+    }
     fn height(&self, x: i32, z: i32) -> i32 {
         self.ground.height(x, z)
     }
@@ -139,14 +142,16 @@ pub fn fits(pos: Pos, limits: &Limits, ground: &dyn Ground, solids: &dyn Solids)
     gait::fits(pos, ground, solids) && gait::carried(pos, ground, solids) && gait::clear(pos, limits, solids)
 }
 
-/// Whether a player here can take hold of what stands there. What floats is reached from the
+/// Whether a tall player here can take hold of what stands there. What floats is reached from the
 /// ground below it, too.
 pub fn in_reach(player: Pos, mount: Pos, ground: &dyn Ground) -> bool {
     let level = Pos { y: mount.y, ..player };
     let high = mount.y.abs_diff(player.y);
     let below = player.y < mount.y && ground.water(mount.x, mount.z).is_some_and(|w| w >= mount.y);
     let far = if below { level } else { player };
-    mount.within(far, HOLD_REACH_MM) && high <= if below { SWIM_MM } else { HOLD_HEIGHT_MM }
+    let scale = ground.scale().unsigned_abs();
+    let most = if below { SWIM_MM } else { HOLD_HEIGHT_MM };
+    mount.within(far, HOLD_REACH_MM * u64::from(scale)) && high <= most * scale
 }
 
 /// Where a new one of this kind goes: a skiff onto the water, all others where they were put.
@@ -295,7 +300,7 @@ impl Animals {
         }
         // Already on its way to here.
         let coming = self.calls.get(&id).and_then(|c| c.way.last());
-        if coming.is_some_and(|&(x, z)| Pos { x, z, ..to }.within(to, COMES_MM)) {
+        if coming.is_some_and(|&(x, z)| Pos { x, z, ..to }.within(to, COMES_MM * self.rules.scale as u64)) {
             return Ok(id);
         }
         self.calls.insert(id, Call { way: way(pos), left: CALL_STEPS });
@@ -304,19 +309,19 @@ impl Animals {
 
     /// The space they take up.
     fn boxes(&self) -> impl Iterator<Item = Box3> + '_ {
-        self.all.values().map(|m| body(m.pos))
+        self.all.values().map(|m| body(m.pos, self.rules.scale))
     }
 
     /// Those that this team can't build into. What strangers leave standing around is not
     /// in the way: it is lifted onto what is built (`make_way`).
     pub fn in_the_way(&self, team: TeamId) -> impl Iterator<Item = Box3> + '_ {
-        self.all.values().filter(move |m| m.team == team || m.rider.is_some()).map(|m| body(m.pos))
+        self.all.values().filter(move |m| m.team == team || m.rider.is_some()).map(|m| body(m.pos, self.rules.scale))
     }
 
     /// Something new was built: whatever stands in it now stands on it.
     pub fn make_way(&mut self, solids: &dyn Solids) {
         for mount in self.all.values_mut() {
-            let pos = gait::raised(mount.pos, solids);
+            let pos = gait::raised(mount.pos, self.rules.scale, solids);
             if pos != mount.pos {
                 (mount.pos, mount.gait.y, mount.gait.up) = (pos, 0, 0);
             }
@@ -340,8 +345,8 @@ impl Animals {
         if self.all.values().filter(|m| m.team == team).count() >= self.rules.each_team {
             return Err(Refusal::NoRoom {});
         }
-        let free =
-            fits(pos, &self.limits(content, kind), ground, solids) && self.boxes().all(|b| !b.overlaps(&body(pos)));
+        let free = fits(pos, &self.limits(content, kind), ground, solids)
+            && self.boxes().all(|b| !b.overlaps(&body(pos, self.rules.scale)));
         free.then_some(()).ok_or(Refusal::Blocked {})
     }
 
@@ -434,7 +439,7 @@ impl Animals {
         if mount.down > 0 || mount.rider.is_some_and(here) {
             return Err(Refusal::Busy {});
         }
-        if !gait::free_way(pos, mount.pos, solids) {
+        if !gait::free_way(pos, mount.pos, ground.scale(), solids) {
             return Err(Refusal::Blocked {});
         }
         let before = mount.rider.replace(player);
@@ -550,7 +555,7 @@ impl Animals {
                 }
             }
             if let Some(call) = self.calls.get_mut(&entity) {
-                held = follow(call, mount.pos);
+                held = follow(call, mount.pos, self.rules.scale);
                 if held.is_none() {
                     self.calls.remove(&entity);
                 }
@@ -622,7 +627,7 @@ impl Animals {
             let rising = new.all.last_key_value().is_none_or(|(before, _)| *before < id) && id.0 < next;
             let lonely = down == 0 || rider.is_none();
             let once = rider.is_none_or(|p| new.held_by(p).is_none());
-            if !(rising && lonely && once && gait.possible()) {
+            if !(rising && lonely && once && gait.possible(new.rules.scale)) {
                 return Err(Bad::Value);
             }
             new.all.insert(id, Mount { kind, team, pos, gait, rider, luggage, health, down });
@@ -657,8 +662,8 @@ impl Animals {
 }
 
 /// What a called horse does next, or `None` when it is there or gives up.
-fn follow(call: &mut Call, at: Pos) -> Option<Reins> {
-    let far = |(x, z): (i32, i32)| Pos { x, z, ..at }.distance(at);
+fn follow(call: &mut Call, at: Pos, scale: i32) -> Option<Reins> {
+    let far = |(x, z): (i32, i32)| Pos { x, z, ..at }.distance(at) / scale as u64;
     while call.way.len() > 1 && far(call.way[0]) <= CORNER_MM {
         call.way.remove(0);
     }
@@ -685,7 +690,8 @@ fn toward(at: Pos, (x, z): (i32, i32)) -> u16 {
 fn beside(mount: &Mount, ground: &dyn Ground, solids: &dyn Solids) -> Pos {
     let spots = [49152, 16384, 32768, 0].map(|side: u16| {
         let turn = mount.gait.heading.wrapping_add(side);
-        let way = |v: i32| (i64::from(BESIDE_MM) * i64::from(v) / i64::from(ff_base::UNIT)) as i32;
+        let side = i64::from(BESIDE_MM * ground.scale());
+        let way = |v: i32| (side * i64::from(v) / i64::from(ff_base::UNIT)) as i32;
         let spot = mount.pos.plus(Pos::new(way(ff_base::sin(turn)), 0, way(ff_base::cos(turn))));
         // Off a boat it goes into the water, and the next step lifts who can swim there.
         let wet = ground.water(spot.x, spot.z).is_some_and(|w| w >= spot.y);
@@ -694,9 +700,9 @@ fn beside(mount: &Mount, ground: &dyn Ground, solids: &dyn Solids) -> Pos {
     });
     let good = |spot: &Pos| {
         ground.inside(spot.x, spot.z)
-            && spot.y.saturating_sub(mount.pos.y) <= gait::STAIR_MM
-            && gait::free_way(*spot, mount.pos, solids)
-            && gait::person_fits(*spot, solids)
+            && spot.y.saturating_sub(mount.pos.y) <= gait::STAIR_MM * ground.scale()
+            && gait::free_way(*spot, mount.pos, ground.scale(), solids)
+            && gait::person_fits(*spot, ground.scale(), solids)
     };
     spots.into_iter().find(good).unwrap_or(mount.pos)
 }

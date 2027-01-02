@@ -1089,7 +1089,10 @@ fn used(
             return (Use::Give, Some(PlayerCommand::GiveToCall { item, amount }));
         }
         // Nothing else to use: whoever is thirsty drinks from the water at their feet.
-        if view.needs.1 < 100 && view.round.is_none() && ff_players::at_water(view.walker.pos, &*view.land) {
+        if view.needs.1 < 100
+            && view.round.is_none()
+            && ff_players::at_water(view.walker.pos, view.walker.factor(&view.land), &*view.land)
+        {
             return (Use::Drink, Some(PlayerCommand::DrinkWater {}));
         }
         return (Use::Nothing, None);
@@ -1176,7 +1179,7 @@ const NEARLY_DOWN_PCT: u8 = 25;
 fn bags_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
     let entity = vehicle_at(view, eye, direction)?;
     let v = view.vehicle(entity)?;
-    let near = ff_animals::body(v.pos).distance(view.walker.pos) <= HAND_REACH_MM;
+    let near = ff_animals::body(v.pos, view.land.scale()).distance(view.walker.pos) <= HAND_REACH_MM;
     (v.luggage.is_some() && near).then_some(entity)
 }
 
@@ -1199,7 +1202,7 @@ fn wounded_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<f64>)
 
 /// The horse or cart looked at, the nearest one within reach of the eye.
 fn vehicle_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
-    looked_at(view.vehicles.iter().map(|v| (v.entity, v.pos)), eye, direction)
+    looked_at(view.land.scale(), view.vehicles.iter().map(|v| (v.entity, v.pos)), eye, direction)
 }
 
 /// A cart on its round that is looked at, within reach: one of our own, or of the others.
@@ -1208,7 +1211,7 @@ fn cart_at(view: &View, eye: [f64; 3], direction: [f64; 3], own: bool) -> Option
     let all = view.carts.iter().filter(|c| view.round.is_none() && (c.team == view.team) == own);
     // Where it is seen, a little behind its news, or where the news has it.
     let places = all.flat_map(|c| [view.cart_drawn(c).0, c.feet].map(|f| (c.entity, f)));
-    looked_at(places.map(|(e, f)| (e, Pos::new(f[0] as i32, f[1] as i32, f[2] as i32))), eye, direction)
+    looked_at(1, places.map(|(e, f)| (e, Pos::new(f[0] as i32, f[1] as i32, f[2] as i32))), eye, direction)
 }
 
 /// Whether they are on that horse, in that chest or with that player: see [`Client::signs_ahead`].
@@ -1232,7 +1235,7 @@ pub(crate) fn signs_ahead(view: &View) -> Option<SignedOn> {
             }
         };
         let [x, y, z] = feet.map(|mm| mm as i32);
-        let body = ff_animals::body(Pos::new(x, y, z));
+        let body = ff_animals::body(Pos::new(x, y, z), view.land.scale());
         Some((enters(body.low, body.high, eye, way, SIGNS_MM)?, on))
     });
     near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, on)| on)
@@ -1283,7 +1286,7 @@ fn animal_at(
             ff_animals::wild::HORSE => Use::Tame,
             _ => return None,
         };
-        let (wide, high) = ff_animals::wild::Wild::size(a.kind);
+        let (wide, high) = ff_animals::wild::Wild::size(a.kind, view.land.scale());
         let feet = Pos::new(a.feet[0] as i32, a.feet[1] as i32, a.feet[2] as i32);
         let (low, high) = (feet.plus(Pos::new(-wide, 0, -wide)), feet.plus(Pos::new(wide, high, wide)));
         Some((enters(low, high, eye, way, far)?, would, a.id))
@@ -1292,10 +1295,15 @@ fn animal_at(
     Some((would, Some(PlayerCommand::Coax { animal })))
 }
 
-fn looked_at(all: impl Iterator<Item = (EntityId, Pos)>, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
+fn looked_at(
+    scale: i32,
+    all: impl Iterator<Item = (EntityId, Pos)>,
+    eye: [f64; 3],
+    direction: [f64; 3],
+) -> Option<EntityId> {
     let way = unit(direction);
     let near = all.filter_map(|(entity, pos)| {
-        let body = ff_animals::body(pos);
+        let body = ff_animals::body(pos, scale);
         Some((enters(body.low, body.high, eye, way, MOUNT_MM)?, entity))
     });
     near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, entity)| entity)
