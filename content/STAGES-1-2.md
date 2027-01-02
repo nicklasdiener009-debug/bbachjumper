@@ -34,7 +34,7 @@ You start with bare hands. Break sticks off a tree and knock loose stones off a 
 | Plank (also by hand) | Shaping Bench | 30 Oak Log | 45 Plank |
 | Timber Beam (also by hand) | Shaping Bench | 30 Oak Log | 20 Timber Beam |
 | Oak Peg (also by hand) | Shaping Bench | 20 Plank | 80 Oak Peg |
-| Folded Hedgeweaver (also by hand) | Grand Workshop | 10 Plank, 10 Oak Peg, 25 Flax | 5 Folded Hedgeweaver |
+| Folded Hedgeweaver (also by hand) | Joiner's Bench | 15 Plank, 25 Flax | 5 Folded Hedgeweaver |
 
 ### 1.1 First Tools
 
@@ -122,8 +122,8 @@ One product feeds the next. Ore becomes bars, and bars become nails and straps. 
 | Combed Flax (also by hand) | Trip Mill | 50 Flax | 40 Combed Flax, 20 Chaff |
 | Linen Thread (also by hand) | Shaping Bench | 30 Combed Flax | 45 Linen Thread |
 | Laid Rope (also by hand) | Shaping Bench | 60 Linen Thread | 20 Laid Rope |
-| Hedgeweaver of Combed Flax (also by hand) | Grand Workshop | 10 Plank, 10 Oak Peg, 10 Combed Flax | 5 Folded Hedgeweaver |
-| Hedgeweaver of Rope (also by hand) | Grand Workshop | 10 Plank, 10 Oak Peg, 5 Laid Rope | 5 Folded Hedgeweaver |
+| Hedgeweaver of Combed Flax (also by hand) | Joiner's Bench | 15 Plank, 10 Combed Flax | 5 Folded Hedgeweaver |
+| Hedgeweaver of Rope (also by hand) | Joiner's Bench | 15 Plank, 5 Laid Rope | 5 Folded Hedgeweaver |
 
 ### 1.4 First Mine
 
