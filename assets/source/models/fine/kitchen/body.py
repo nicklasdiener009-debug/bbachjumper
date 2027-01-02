@@ -1,5 +1,5 @@
 """An open kitchen on a stone floor. The drive shaft runs through at the back of two copper pots: bevel wheels turn standing
-shafts over them, and a pair of spur wheels carries each to the spoon that stirs. Between them a cam on the shaft rocks a
+shafts over them, and a pair of spur wheels carries each to the spoon that stirs, and a copper lid lifts when the pot boils over. Between them a cam on the shaft rocks a
 beam that lets a stone weight sink onto the curd board. Behind the shaft stands the brick oven under its tiled roof. Goods
 come by belt from the south, water by pipe to the western pot, and what is cooked leaves under two hoods in the north.
 """
@@ -68,6 +68,20 @@ def pot(n, x):
         beam("oak", (-.55, 0, 1.02), (.55, 0, 1.02), .06, .07, edge=.012)
         for s in (-1, 1):
             beam("oak", (s * .55, 0, .86), (s * .55, 0, 1.3), .12, .05, edge=.014)
+    # half the pot has a lid, hinged beside the spoon; a ball on its arm keeps it light
+    with moving("lid_" + n, (x, POT_Y - .13, 1.50), lid=POTS.index(x)):
+        line = [(.90 * math.cos(a), .90 * math.sin(a) + .10) for a in (pi + pi * i / 24 for i in range(25))]
+        plate("copper", [(px, pz) for px, pz in line if pz < .0], .022, (0, 0, 0), edge=.005)
+        for r, h in ((.72, .03), (.50, .055), (.28, .075)):      # it rises a little towards the handle
+            plate("copper", [(r * math.cos(a), r * math.sin(a) * .8 - .06) for a in (pi + pi * i / 20 for i in range(21))], .03, (0, 0, h - .01), edge=.006)
+        rod("iron_forged", (-.93, 0, 0), (.93, 0, 0), .022, 10)
+        for s in (-1, 1):
+            beam("iron_forged", (s * .30, 0, .02), (s * .30, -.62, .06), .05, .02, edge=.004)
+        sweep("bronze", [(-.14, -.42, .08), (-.14, -.44, .20), (.14, -.44, .20), (.14, -.42, .08)], circle(.018, 8))
+        beam("iron_forged", (.86, 0, 0), (.86, .46, .12), .045, .03, edge=.005)
+        lathe("iron_cast", [(0, -.10), (.08, -.07), (.10, 0), (.08, .07), (0, .10)], (.86, .50, .13), sides=18)
+    for s in (-1, 1):
+        box("iron_forged", (.05, .09, .12), (x + s * .88, POT_Y - .13, 1.47), edge=.008)
     for y in (0, POT_Y):
         small_bearing((x, y, TOP - .22), (0, 0, 1), bore=.055, size=1.0, h=.14)
     for s in (-1, 1):

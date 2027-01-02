@@ -124,10 +124,16 @@ struct Known {
     solid: Option<Box3>,
     /// The maker's mark that stands by it.
     crest: Option<u8>,
+    /// How often it has been improved, as far as that was asked.
+    tier: Option<u8>,
 }
 
 /// A sign is drawn as a thing of its own, under the number of its machine with this bit.
 const SIGN: u32 = 1 << 31;
+/// So is the post with a brass band for each time it was improved.
+const RANK: u32 = 1 << 30;
+/// A machine's tier is asked again at every this many looks at the states, a few machines each time.
+const RANKED_EVERY: u64 = 8;
 /// Numbers in the scene for what belongs to the land: far above any that a world gives out.
 const OLD_MACHINES: u32 = 0xf000_0000;
 
@@ -553,6 +559,9 @@ impl Drawing {
             self.scene.remove(entity.0 | SIGN);
         }
         known.solid.into_iter().for_each(|place| self.feet.changed(entity, place));
+        if known.tier.is_some_and(|t| t > 0) {
+            self.scene.remove(entity.0 | RANK);
+        }
         for square in known.squares {
             if let Some(here) = self.blocks.get_mut(&square) {
                 here.remove(&entity);
@@ -629,7 +638,10 @@ impl Drawing {
             squares = (from.0..=to.0).flat_map(|x| (from.1..=to.1).map(move |z| (x, z))).collect();
             squares.iter().for_each(|s| _ = self.blocks.entry(*s).or_default().insert(entity));
         }
-        self.known.insert(entity, Known { shape: shape.clone(), drawn: model.is_some(), squares, solid, crest: None });
+        self.known.insert(
+            entity,
+            Known { shape: shape.clone(), drawn: model.is_some(), squares, solid, crest: None, tier: None },
+        );
         self.sign(client, entity);
     }
 
@@ -704,6 +716,7 @@ impl Drawing {
             self.shafts(client.content(), &near);
             self.flow(client.content(), &near);
             self.looks(client, &near);
+            self.ranks(client, &near, tick / STATES_EVERY);
         }
         if first || tick >= self.roped + ROPES_EVERY {
             self.roped = tick;
@@ -800,6 +813,40 @@ impl Drawing {
             self.scene.becomes(m.entity, now, ago);
             self.looks.insert(m.entity, now);
         }
+    }
+
+    /// Puts a post by each improved machine, outside the corner beside that of the maker's mark.
+    fn ranks(&mut self, client: &Client, near: &Near, round: u64) {
+        for m in &near.machines {
+            let content = client.content();
+            let Some(of) = self.machine(m.entity).and_then(|id| content.machine(id)) else { continue };
+            let Some(known) = self.known.get(&EntityId(m.entity)) else { continue };
+            let turn = u64::from(m.entity) % RANKED_EVERY == round % RANKED_EVERY;
+            if of.tiers.is_empty() || (known.tier.is_some() && !turn) {
+                continue;
+            }
+            let Some(view) = client.machine(EntityId(m.entity)) else { continue };
+            self.rank(client, EntityId(m.entity), view.tier);
+        }
+    }
+
+    fn rank(&mut self, client: &Client, entity: EntityId, tier: u8) {
+        let Some(known) = self.known.get_mut(&entity) else { return };
+        if known.tier == Some(tier) {
+            return;
+        }
+        if known.tier.replace(tier).is_some_and(|t| t > 0) {
+            self.scene.remove(entity.0 | RANK);
+        }
+        if tier == 0 {
+            return;
+        }
+        // There are posts for three bands, which is as far as any machine goes.
+        let model = self.scene.model(&format!("tier_mark_{}", tier.min(3)));
+        let (Some(model), Some(solid)) = (model, client.building().solid(entity)) else { return };
+        let (low, high) = (self.built.of(&solid.low), self.built.of(&solid.high));
+        let at = Vec3::new(high.x + 0.15, low.y, low.z - 0.15);
+        self.scene.build_structure(entity.0 | RANK, model, at, std::f32::consts::FRAC_PI_4);
     }
 
     /// A shaft turns while an engine on it runs, or while a machine works that needs one.

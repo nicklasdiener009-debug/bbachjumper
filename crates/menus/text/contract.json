@@ -23,5 +23,17 @@
 	"contract.export": "Filling it also brings you {n} {item}",
 	"contract.import": "Extra parts for selling {item} meanwhile: {have} of {all}",
 	"contract.then": "Can open an order for {item}",
-	"contract.honours": "Calls you have answered: {n} kinds"
+	"contract.honours": "Calls you have answered: {n} kinds",
+	"contract.order": "Order",
+	"contract.works": "Public works",
+	"contract.works_how": "Stand at your Market Hall to give. Only what still fits is taken, and it is paid at once.",
+	"contract.work.0": "Ford bridge",
+	"contract.work.1": "Hill causeway",
+	"contract.work.2": "Vale granary",
+	"contract.work.3": "Mill race",
+	"contract.work.4": "Marsh boardwalk",
+	"contract.stage": "Stage {n} of {all}",
+	"contract.finished": "Finished",
+	"contract.good": "{item}: {have} of {need} \u00b7 {pay} coins each",
+	"contract.give": "Give {n}"
 }

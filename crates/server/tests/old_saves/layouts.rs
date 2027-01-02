@@ -118,10 +118,13 @@ fn everybody_means_the_same_version() {
     // One world can't have them all, so each of these is in the newest save that has it. 40: the whole script, 14: the
     // expedition, 30: raiders from another world, 48: felled trees, 66: brews, 70: clockwork spiders, 78: what teams
     // know of the ground, 79: skills that have grown, 80: a goal of a team,
-    // 82: a private home, 92: marks on things in a bag, 94: pieces owed.
+    // 82: a private home, 87: tracks that a cart wore, 89: its invitations, 90: its land, 92: marks on
+    // things in a bag, 94: pieces owed.
     let all = keep::all();
-    let kept: Vec<Section> =
-        [40, 14, 30, 48, 66, 70, 78, 79, 80, 82, 92, 94].iter().flat_map(|id| latest_with(&all, *id)).collect();
+    let kept: Vec<Section> = [40, 14, 30, 48, 66, 70, 78, 79, 80, 82, 87, 89, 90, 92, 94]
+        .iter()
+        .flat_map(|id| latest_with(&all, *id))
+        .collect();
     let written: BTreeMap<u32, u16> = game.sections().iter().chain(&kept).map(|s| (s.id, s.version)).collect();
     assert_eq!(
         written.keys().copied().collect::<Vec<_>>(),

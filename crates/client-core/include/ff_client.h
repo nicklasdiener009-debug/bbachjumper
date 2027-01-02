@@ -177,11 +177,11 @@ typedef struct FfWish {
     float yaw, pitch; /* only FF_FIGHT: where the hand points as seen from the body, in degrees, to the
                        * right and up; 0 and 50 is a blade at rest */
     int32_t reach;    /* 1 for a thrust, -1 for hands held close, else 0 */
-    uint32_t buttons; /* a sum of FF_STRIKE, FF_GUARD and FF_STEP_ASIDE */
+    uint32_t buttons; /* a sum of FF_STRIKE, FF_GUARD, FF_STEP_ASIDE, FF_DUCK and FF_KICK */
 } FfWish;
 
 /* FfWish.buttons */
-enum { FF_STRIKE = 1, FF_GUARD = 2, FF_STEP_ASIDE = 4 };
+enum { FF_STRIKE = 1, FF_GUARD = 2, FF_STEP_ASIDE = 4, FF_DUCK = 8, FF_KICK = 16 };
 
 /* Answers of ff_can and ff_machine, FfNote.why and FfLook.why. */
 enum {
@@ -521,7 +521,18 @@ enum {
     FF_AT_REST = 0, FF_WINDS_UP = 1, FF_STRIKES = 2, FF_RECOVERS = 3,
     FF_REELS = 4, /* beaten back or exhausted */
     FF_GUARDS = 5, FF_STEPS_ASIDE = 6,
-    FF_LIES = 7   /* on the ground */
+    FF_LIES = 7,  /* on the ground and out of the fight */
+    /* knocked down, still in the fight: lies there, covers up, rolls away, gets up */
+    FF_KNOCKED_DOWN = 8, FF_COVERS_UP = 9, FF_ROLLS_AWAY = 10, FF_RISES = 11,
+    /* joined to the nearest other one who is the other half of it: a hold on the feet, carried back after
+     * somebody ran into them, and on the ground. The first of each two is the one who has hold */
+    FF_HAS_HOLD = 12, FF_IS_HELD = 13, FF_CARRIES = 14, FF_IS_CARRIED = 15, FF_PINS = 16, FF_IS_PINNED = 17,
+    /* head and chest down; `spent` is 1 while they lean to the left and 2 to the right */
+    FF_DUCKS = 18,
+    /* a kick to the body, a low one to a leg, a shove with both hands */
+    FF_KICKS = 19, FF_KICKS_LOW = 20, FF_SHOVES = 21,
+    /* ducked with the guard up; `spent` as for FF_DUCKS */
+    FF_DUCKS_GUARDING = 22
 };
 
 /* Somebody with a sword in the hand, at the moment that is drawn. Whoever is also in FfFrame.bodies has
@@ -535,7 +546,9 @@ typedef struct FfSword {
     float reach, lift;  /* how much further out and higher the hands are, in metres */
     uint32_t doing;
     uint32_t stab;      /* 1: a thrust, 0: a cut */
-    uint32_t spent;     /* 1: this strike has met something and does no more harm */
+    uint32_t spent;     /* 1: this strike has met something and does no more harm. In a hold (FF_HAS_HOLD and on): what
+                         * they begin to do, 0 nothing, 1 a punch, 2 a knee, 3 a takedown, 4 getting free, 5 turning it
+                         * round */
     float since;        /* seconds since `doing` began */
     float length;       /* seconds that FF_WINDS_UP takes in all */
     float side;         /* from where on the clock a strike comes or a guard covers, in degrees: 0 above,
@@ -1082,6 +1095,10 @@ typedef struct FfLook {
     FfPos steep;      /* with FF_TOO_STEEP of a block or section: the worst place of the land under it, */
     int32_t steep_mm; /* how far the land lies above the underside there, or below it when negative; 0: it is not the land */
     int32_t steep_most_mm; /* and how far it may */
+    uint32_t leans;   /* a living tree or rock that a block or section meets: 1 stands in its place, and goes without
+                       * giving anything if the place is allowed; 2 stands against it, and anybody may fell it: its
+                       * stump then stays as dead support. 0: none */
+    FfPos leans_at;   /* its foot */
 } FfLook;
 
 /* ---- The hands and the eyes, frame by frame ---- */

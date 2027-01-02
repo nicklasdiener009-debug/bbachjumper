@@ -638,6 +638,11 @@ impl Players {
         }
     }
 
+    /// Pieces that are made and waiting for a player's next presses, by recipe.
+    pub fn owed(&self, player: PlayerId) -> impl Iterator<Item = (RecipeId, u16)> + '_ {
+        self.all.get(&player).into_iter().flat_map(|w| w.owed.iter().map(|(r, n)| (*r, *n)))
+    }
+
     /// Which jobs in a player's queue count pieces, and what is owed to them: what `write` leaves out. None for who
     /// has neither.
     pub fn portions(&self) -> BTreeMap<PlayerId, Portions> {

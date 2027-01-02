@@ -32,6 +32,7 @@ fn a_press_makes_one_and_the_rest_of_the_run_is_owed_to_who_paid() {
     g.act(press(1));
     g.run(2000);
     assert_eq!((g.has(&from), g.has(&to)), (had - need, made + 1));
+    assert_eq!(g.w.players().owed(ada).collect::<Vec<_>>(), [(recipe, n as u16 - 1)]);
     g.assert_balanced();
     // Bob is owed nothing: a press costs him a run of his own.
     g.me = bob;

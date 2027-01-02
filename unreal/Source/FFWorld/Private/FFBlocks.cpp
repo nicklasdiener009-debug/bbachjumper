@@ -131,6 +131,9 @@ namespace
 		{TEXT("copper_bits"), TEXT("rock"), 4, 40.f, .30f, FVector3f(.5f, .95f, .78f)},
 		{TEXT("mushrooms"), TEXT("rock"), 5, 40.f, .14f, FVector3f(.85f, .5f, .3f)},
 		{TEXT("millcaps"), TEXT("millcaps"), 1, 0.f, 1.f, FVector3f(1.f, 1.f, 1.f), TEXT("millcap_bough")},
+		{TEXT("flax_tufts"), TEXT("flax"), 3, 30.f, .8f, FVector3f(1.f, 1.f, 1.f)},
+		// Dew in a hollow of the ground, to drink from: nobody takes it away.
+		{TEXT("spring"), TEXT("spring"), 1, 0.f, .45f, FVector3f(1.f, 1.f, 1.f)},
 		{TEXT("berries"), TEXT("herbs"), 3, 40.f, .9f, FVector3f(.5f, .35f, .75f)},
 		{TEXT("nuts"), TEXT("rock"), 6, 35.f, .09f, FVector3f(.75f, .5f, .25f)},
 		{TEXT("nest"), TEXT("rock"), 3, 14.f, .11f, FVector3f(1.4f, 1.35f, 1.2f)},
@@ -665,7 +668,7 @@ void AFFBlocks::PutUp()
 	TArray<TPair<FString, FIntVector>> Lying;
 	for (const FFBlocksFile::Spot& Spot : All.Spots)
 	{
-		if (Spot.Kind == "forage")
+		if (Spot.Kind == "forage" || Spot.Kind == "spring")
 		{
 			Lying.Emplace(UTF8_TO_TCHAR(Spot.In.c_str()), FIntVector(Spot.At.X, Spot.At.Y, Spot.At.Z));
 		}

@@ -40,6 +40,16 @@ impl Default for Kind {
     }
 }
 
+/// A shaft, as the node at one end sees it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Link {
+    /// The node at the other end.
+    pub to: u32,
+    pub shaft: EntityId,
+    /// In watts, without slipping: of the weakest of the shaft and the couplings or clutches at its ends.
+    pub carries: u32,
+}
+
 /// How far a machine has been improved.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub struct Grade {
@@ -231,8 +241,8 @@ pub struct Node {
     /// The belt at each belt port, entrances and exits apart, in the order of the ports.
     pub ins: Vec<u32>,
     pub outs: Vec<u32>,
-    /// The node at the other end of each shaft.
-    pub links: Vec<u32>,
+    /// Its shafts.
+    pub links: Vec<Link>,
     /// Items from before the content changed that have no use here any more. They wait for
     /// a player and hinder nothing. Only machines that work and generators have them.
     pub parked: BTreeMap<ItemId, u32>,

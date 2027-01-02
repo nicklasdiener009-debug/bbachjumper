@@ -1,4 +1,5 @@
 //! One fighter: what is known about it, and where its blade and body are.
+use crate::hold::{PINNED, PINS};
 use crate::maths::*;
 use crate::numbers::Rules;
 use crate::numbers::{make_of, CLOTHS, FITTINGS, GRIPS, HAFTS, HEADS, LINES, MAKES, METALS, SHELLS, WEAPONS, WRAPS};
@@ -11,6 +12,10 @@ pub const PARTS: i64 = 4;
 pub const POWER: u8 = 1;
 pub const BRACE: u8 = 2;
 pub const DODGE: u8 = 4;
+/// Head and chest go down under what comes high, and with a step to a side they lean out of its way.
+pub const DUCK: u8 = 8;
+/// A kick; ducked it goes low, and with the guard up it is a shove.
+pub const KICK: u8 = 16;
 /// What a client may send for one step. `seen` = the enemy step its screen showed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Input {
@@ -31,7 +36,7 @@ impl Input {
         self.pitch = self.pitch.clamp((l.pitch_low * 1000) as i32, (l.pitch_high * 1000) as i32);
         self.face = (self.face as i64).rem_euclid(TURN) as i32;
         self.reach = self.reach.clamp(-1, 1);
-        self.buttons &= 7;
+        self.buttons &= 31;
         self.left = self.left.clamp(-100, 100);
         self.forward = self.forward.clamp(-100, 100);
         self
@@ -172,6 +177,20 @@ macro_rules! fighter {
             $($(#[$doc])* $(pub $field: i64,)*)*
             $($(#[$list_doc])* pub $list: [i64; $n],)*
             $($(#[$flag_doc])* pub $flag: bool,)*
+            /// Steps left after getting up in which nothing puts them on the ground or staggers them again.
+            pub steady: i64,
+            /// Steps since they were knocked down.
+            pub down: i64,
+            /// What they have lost since then, in hundredths of a point.
+            pub taken: i64,
+            /// Whom they have hold of or who has hold of them, as their number in the list and one more; 0 is nobody.
+            pub with: i64,
+            /// What they are about to do in a hold, see `hold`.
+            pub act: i64,
+            /// Steps into a duck, up to what the rules say.
+            pub low: i64,
+            /// How far head and chest are out of line, in mm to the left of the fighter.
+            pub lean: i64,
             /// What they fight with and wear. It belongs to the player, not to the fight: it is not in the bytes, and
             /// whoever reads a fight gives it again with `Fight::arm`.
             pub gear: Gear,
@@ -188,6 +207,9 @@ macro_rules! fighter {
                 $($(let _ = stringify!($field); longest($low, $high).put(out);)*)*
                 $((0..$n).for_each(|_| longest($least, $most).put(out));)*
                 $(let _ = stringify!($flag); true.put(out);)*
+                out.pop();
+                LATER.put(out);
+                LATE.iter().for_each(|(low, high)| longest(*low, *high).put(out));
             }
         }
         /// The least and most of every number, in the order of the bytes.
@@ -203,19 +225,45 @@ macro_rules! fighter {
                 $($(self.$field.put(out);)*)*
                 $(self.$list.iter().for_each(|n| n.put(out));)*
                 $(self.$flag.put(out);)*
+                let late = [self.steady, self.down, self.taken, self.with, self.act, self.low, self.lean];
+                if late != [0; LATE.len()] {
+                    // the last flag carries the news that more follows
+                    out.pop();
+                    (LATER + u8::from(self.bare)).put(out);
+                    late.iter().for_each(|n| n.put(out));
+                }
             }
             /// Bytes may come from a damaged file: a number that no fight can lead to is refused.
             fn get(r: &mut Reader) -> Result<Self, Bad> {
                 let mut f = Self::default();
                 $($(f.$field = within(r, $low, $high)?;)*)*
                 $(for n in &mut f.$list { *n = within(r, $least, $most)?; })*
-                $(f.$flag = bool::get(r)?;)*
+                let mut flag;
+                $(flag = u8::get(r)?; f.$flag = flag & 1 == 1; if flag > 1 && stringify!($flag) != "bare" { return Err(Bad::Value) })*
+                if flag > LATER + 1 {
+                    return Err(Bad::Value);
+                }
+                if flag >= LATER {
+                    let mut late = [0; LATE.len()];
+                    for (n, (low, high)) in late.iter_mut().zip(LATE) { *n = within(r, low, high)?; }
+                    if late == [0; LATE.len()] {
+                        return Err(Bad::Value);
+                    }
+                    [f.steady, f.down, f.taken, f.with, f.act, f.low, f.lean] = late;
+                }
                 // the gear stays the plain one
                 Ok(f)
             }
         }
     };
 }
+
+/// Saves from before fighters could be knocked down lack seven numbers. They only follow when one of them isn't zero,
+/// and then the last flag says so.
+const LATER: u8 = 2;
+/// The least and most of `steady`, `down`, `taken`, `with`, `act`, `low` and `lean`.
+pub(crate) const LATE: [(i64, i64); 7] =
+    [(0, 1000), (0, 10_000), (0, 1_000_000), (0, 64), (0, 5), (0, 1000), (-1000, 1000)];
 
 fn longest(low: i64, high: i64) -> i64 {
     if low.abs() > high {
@@ -273,14 +321,14 @@ fighter! {
     dodge [-200 200],
     /// The way of the dodge, in percent.
     dodge_x dodge_z [-100 100],
-    /// Which part of a strike this is: `FREE` to `OPEN`.
-    phase [0 4],
+    /// Which part of a strike this is: `FREE` to `KICK_PHASE`.
+    phase [0 7],
     /// For how many steps.
     t [-100 1_000_000],
     /// From where on the clock it comes.
     side [-180_000 180_000],
     /// 1 once this strike has met something. During the wind-up: minus its length. More after a shot, see `LOOSED`.
-    spent [-600 4],
+    spent [-600 5],
     /// Steps left in which a stopped blade waits to hear what became of it.
     caught [0 100],
     /// Steps left in which no strike can begin, because the other one is still waiting.
@@ -312,6 +360,21 @@ pub const WIND: i64 = 1;
 pub const SWING: i64 = 2;
 pub const RECOVER: i64 = 3;
 pub const OPEN: i64 = 4;
+/// Knocked down. What they do there is in `spent`, from `LIES` to `RISES`; `down` counts all steps of it.
+pub const DOWN: i64 = 5;
+/// Joined to somebody else, see `hold`. What they are in it is in `spent`.
+pub const HOLD: i64 = 6;
+/// Kicking or shoving, see `kick`. Which is in `spent`.
+pub const KICK_PHASE: i64 = 7;
+pub const LIES: i64 = 0;
+pub const COVERS: i64 = 1;
+pub const ROLLS: i64 = 2;
+pub const RISES: i64 = 3;
+/// A body takes this long to fall, and is then this high, in percent.
+const FALLS: i64 = 12;
+const FLAT: i64 = 40;
+/// So high is somebody who kneels over another one.
+const KNEELS: i64 = 65;
 /// Where on the clock a blade direction lies: 0 above, 90 left, -90 right, 180 below. None in the middle.
 pub fn side_of(yaw: i64, pitch: i64) -> Option<i64> {
     let y = pitch - 30_000;
@@ -352,6 +415,21 @@ impl Fighter {
         (self.guard, self.beat, self.quick, self.dodge) = (0, 0, 0, 0);
         (self.kx, self.kz, self.sunk, self.fall) = (0, 0, 0, 0);
         (self.braced, self.power) = (false, false);
+    }
+    /// How high the body is, in percent: less for somebody on the ground.
+    pub fn tall(&self, r: &Rules) -> i64 {
+        match self.phase {
+            DOWN if self.spent == RISES => {
+                FLAT + (100 - FLAT) * self.t.clamp(0, r.ground.rise_steps) / r.ground.rise_steps.max(1)
+            }
+            DOWN => 100 - (100 - FLAT) * self.down.min(FALLS) / FALLS,
+            HOLD if self.spent == PINNED => 100 - (100 - FLAT) * self.down.min(FALLS) / FALLS,
+            HOLD if self.spent == PINS => 100 - (100 - KNEELS) * self.down.min(FALLS) / FALLS,
+            _ if self.low > 0 && r.duck.steps > 0 => {
+                100 - (100 - r.duck.tall_pct) * self.low.min(r.duck.steps) / r.duck.steps
+            }
+            _ => 100,
+        }
     }
     /// The height at which the feet are seen.
     pub fn feet(&self) -> i64 {
@@ -405,7 +483,7 @@ impl Fighter {
         let a = &r.arms;
         let hd =
             dir(self.body + yaw * a.hand_yaw_pct / 100, pitch * a.hand_pitch_pct / 100 + a.hand_pitch_offset * 1000);
-        let hand = v(self.x, self.feet() + a.shoulder_height * MM + self.lift, self.z)
+        let hand = v(self.x, self.feet() + a.shoulder_height * self.tall(r) / 100 * MM + self.lift, self.z)
             + hd.mul(a.hand_distance * MM + self.reach, Q);
         Pose { hand, tip: hand + dir(self.body + yaw, pitch).mul(r.weapon(self).length * MM, Q), hand_dir: hd }
     }
@@ -423,35 +501,39 @@ impl Fighter {
         let m = (self.health[5] * 100 / (r.health[5] * 100)).min(self.health[6] * 100 / (r.health[6] * 100)).max(0);
         r.strength_pct.leg_hurt + (100 - r.strength_pct.leg_hurt) * m / 100
     }
-    fn local(&self, left: i64, up: i64, front: i64) -> V3 {
+    fn local(&self, left: i64, up: i64, front: i64, tall: i64) -> V3 {
         let (s, c) = (sin(self.body), cos(self.body));
         v(
             self.x + ((left * MM * c + front * MM * s) >> 20),
-            self.feet() + up * MM,
+            self.feet() + up * tall / 100 * MM,
             self.z + ((-left * MM * s + front * MM * c) >> 20),
         )
     }
     /// Seven hit parts: start, end, radius in mm.
     pub fn part(&self, r: &Rules, i: usize) -> (V3, V3, i64) {
-        self.part_with(&self.pose(r), i)
+        self.part_with(&self.pose(r), i, self.tall(r))
     }
-    pub(crate) fn part_with(&self, pose: &Pose, i: usize) -> (V3, V3, i64) {
-        match i {
-            0 => (self.local(0, 1610, 30), self.local(0, 1720, 30), 105),
-            1 => (self.local(0, 1200, 0), self.local(0, 1420, 0), 165),
-            2 => (self.local(0, 960, 0), self.local(0, 1130, 0), 150),
+    pub(crate) fn part_with(&self, pose: &Pose, i: usize, tall: i64) -> (V3, V3, i64) {
+        // head, chest and shoulders go out of line
+        let out = if matches!(i, 0 | 1 | 3 | 4) { self.lean } else { 0 };
+        let part = match i {
+            0 => (self.local(0, 1610, 30, tall), self.local(0, 1720, 30, tall), 105),
+            1 => (self.local(0, 1200, 0, tall), self.local(0, 1420, 0, tall), 165),
+            2 => (self.local(0, 960, 0, tall), self.local(0, 1130, 0, tall), 150),
             3 => {
                 let d = (pose.hand - pose.tip).unit();
-                let s = self.local(190, 1420, 0);
+                let s = self.local(190, 1420, 0, tall);
                 (s, s.lerp(pose.hand + d.mul(160 * MM, Q), 4, 5), 50)
             }
             4 => {
-                let s = self.local(-190, 1420, 0);
+                let s = self.local(-190, 1420, 0, tall);
                 (s, s.lerp(pose.hand, 4, 5), 50)
             }
-            5 => (self.local(100, 880, 0), self.local(130, 90, 170), 75),
-            _ => (self.local(-100, 880, 0), self.local(-140, 90, -150), 75),
-        }
+            5 => (self.local(100, 880, 0, tall), self.local(130, 90, 170, tall), 75),
+            _ => (self.local(-100, 880, 0, tall), self.local(-140, 90, -150, tall), 75),
+        };
+        let side = self.local(out, 0, 0, 100) - self.local(0, 0, 0, 100);
+        (part.0 + side, part.1 + side, part.2)
     }
 }
 

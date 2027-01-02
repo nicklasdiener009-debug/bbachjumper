@@ -66,7 +66,7 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 		(Frame.moving & FF_SWIMS) != 0, Frame.waits_in_hand);
 	const float Before = Sword ? 0.f : In->ArmsUp;
 	In->ArmsUp = Sword ? 0.f : bOwnEyes ? FMath::FInterpConstantTo(In->ArmsUp, bUp ? 1.f : 0.f, Time, bBusy ? 7.f : 4.f) : 0.f;
-	const bool bFights = Sword && Sword->doing != FF_LIES;
+	const bool bFights = Sword && Sword->doing != FF_LIES && !FFPerson::Grips::Lies(Sword->doing);
 	Arms->SetVisibility(bFights || In->ArmsUp > 0.f);
 	Tone(Arms, Frame.me.look);
 	for (UStaticMeshComponent* Strap : Reins)
@@ -120,6 +120,11 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 			In->ArmsSuit.Fill(In->ArmsPose->Now, Shown->Bones);
 		}
 		Arm(ArmsTool, ArmsExtra, Fighter.Fight, In->ArmsPose->Now);
+		if (Sword->doing >= FFPerson::Grips::HasHold)
+		{
+			ArmsTool->SetVisibility(false);
+			ArmsExtra->SetVisibility(false);
+		}
 		if (Fighter.What == Does::Unsheathing && Fighter.For < DrawnAfter)
 		{
 			ArmsTool->SetVisibility(false);
