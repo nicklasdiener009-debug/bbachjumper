@@ -253,6 +253,8 @@ impl Bag {
                 next = actions::wish(&Act::Split(amount / 2, amount), item).map_or(next, Next::Wish);
             } else if let Some((_, worn)) = actions::wear(&self.gear, item).filter(|_| touched.twice) {
                 next = actions::wish(&Act::Wear(worn), item).map_or(next, Next::Wish);
+            } else if touched.twice && actions::dons(&self.gear, item) {
+                next = actions::wish(&Act::Don, item).map_or(next, Next::Wish);
             }
         }
         if let Some(order) = touched.moved.filter(|_| all).and_then(|(from, to)| moved(&stacks, from, to)) {
@@ -267,7 +269,8 @@ impl Bag {
                 let act = if trip {
                     Some(Act::Pocket(amount as u64))
                 } else {
-                    actions::wear(&self.gear, item).map(|(_, worn)| Act::Wear(worn))
+                    let worn = actions::wear(&self.gear, item).map(|(_, worn)| Act::Wear(worn));
+                    worn.or_else(|| actions::dons(&self.gear, item).then_some(Act::Don))
                 };
                 next = act.and_then(|act| actions::wish(&act, item)).map_or(next, Next::Wish);
             } else if at.x > w.room.right() + 40.0 && !quick::takes(ui.ctx().content_rect(), at) {
@@ -295,6 +298,7 @@ impl Bag {
                 have: total(&stacks, &menu.item) as u64,
                 room: (stacks.len() as f64) < num(&self.bag["slots"]),
                 trip,
+                mark: text_of(&self.bag["marks"][menu.item.as_str()]),
             };
             let (chosen, stays) = menu.show(ui, kit, &about);
             match chosen {
@@ -386,6 +390,9 @@ impl Bag {
             Some(fare) => {
                 let words = kit.say(if yes(&fare["drink"]) { "trades.drink" } else { "trades.eat" });
                 Some((words, json!({"do": "eat", "item": self.item})))
+            }
+            None if actions::dons(&self.gear, &self.item) => {
+                Some((kit.say("bag.act.wear"), json!({"do": "parts_don", "item": self.item})))
             }
             None => actions::wear(&self.gear, &self.item).and_then(|(place, worn)| {
                 let words = kit.say(if place == 0 { "bag.act.hold" } else { "bag.act.wear" });
@@ -862,7 +869,14 @@ fn places(
             m::words(&p, at, Align::Max, &amount, m::SENTENCE + 1.0, m::BONE, Weight::Title, true);
         }
         let name = kit.words.name("item", item);
-        let marks: Vec<String> = marked().map(|s| super::signs::words(kit, "sign.goods", s)).collect();
+        let mut marks: Vec<String> = marked().map(|s| super::signs::words(kit, "sign.goods", s)).collect();
+        // What the player keeps: a diamond for a favourite, a lock for a locked one.
+        let kept = text_of(&answer["marks"][item]);
+        if !kept.is_empty() {
+            let middle = on.left_bottom() + vec2(small * 0.5 + 3.0, -small * 0.5 - 3.0);
+            keeps(&p, middle, small, kept == "locked");
+            marks.push(kit.say(&format!("bag.mark.{kept}")));
+        }
         kit.speak(&r, &[&[format!("{title} {name}")][..], &marks].concat().join(", "), true);
         if r.clicked() || r.secondary_clicked() {
             touched.pressed = Some((i, r.secondary_clicked()));
@@ -873,6 +887,19 @@ fn places(
         kit.tip(r, &[&[name][..], &marks].concat().join("\n"));
     }
     touched
+}
+
+fn keeps(p: &egui::Painter, middle: egui::Pos2, size: f32, locked: bool) {
+    let half = size * 0.4;
+    if locked {
+        let body = Rect::from_center_size(middle + vec2(0.0, half * 0.35), vec2(half * 1.7, half * 1.3));
+        p.circle_stroke(pos2(middle.x, body.top()), half * 0.55, egui::Stroke::new(2.0, m::BONE));
+        p.rect_filled(body, 1.0, m::BONE);
+    } else {
+        let point = |x: f32, y: f32| middle + vec2(x, y) * half;
+        let points = vec![point(0.0, -1.0), point(1.0, 0.0), point(0.0, 1.0), point(-1.0, 0.0)];
+        p.add(egui::Shape::convex_polygon(points, m::BONE, egui::Stroke::NONE));
+    }
 }
 
 fn slots_of(answer: &Value) -> usize {

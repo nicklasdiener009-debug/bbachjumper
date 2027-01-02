@@ -423,7 +423,8 @@ impl Screens {
                 let have = r.outputs.first().map_or(0, |o| self.game.carries(&o.item));
                 let bench = r.hand_at.as_ref().filter(|_| at.is_none() && !skilled.contains(&&r.id));
                 json!({"recipe": r.id, "bench": bench, "category": category, "inputs": inputs, "outputs": r.outputs, "seconds": r.duration_ms / 1000.0,
-                    "times": times.fold(f64::INFINITY, f64::min), "have": have, "room": self.room_for(r)})
+                    "times": times.fold(f64::INFINITY, f64::min), "have": have, "room": self.room_for(r),
+                    "owed": self.game.owed.get(&r.id).copied().unwrap_or(0)})
             })
             .collect()
     }

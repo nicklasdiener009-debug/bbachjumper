@@ -371,3 +371,54 @@ impl Script {
         panic!("the sword stays in the hand");
     }
 }
+
+/// Two of one team mark things in their bags: one locks and favours, the other only favours.
+pub fn keeps(content: Content) -> Script {
+    let mut s = Script::new(content.clone());
+    s.server(ServerCommand::Started { epoch: 1 });
+    let (ada, bo) = (s.join("Ada", 0), s.join("Bo", 0));
+    let (plank, nail) = (s.item("plank"), s.item("nail"));
+    for who in [ada, bo] {
+        s.get(who, plank, 5);
+    }
+    s.act(ada, PlayerCommand::Keep { item: plank, mark: 2 });
+    s.act(ada, PlayerCommand::Keep { item: nail, mark: 1 });
+    s.act(bo, PlayerCommand::Keep { item: plank, mark: 1 });
+    s.go_on_with(content);
+    while !s.game.world.step().is_multiple_of(STEPS_PER_TICK) {
+        s.run(1);
+    }
+    assert_eq!((s.game.world.marks(ada).count(), s.game.world.marks(bo).count()), (2, 1));
+    s
+}
+
+/// Two who make by the piece: one is owed the rest of a run and has a press waiting, the other has one waiting for
+/// its goods.
+pub fn portions(content: Content) -> Script {
+    let mut s = Script::new(content.clone());
+    s.server(ServerCommand::Started { epoch: 1 });
+    let (ada, bo) = (s.join("Ada", 0), s.join("Bo", 0));
+    let open = |k: usize| {
+        let id = ff_content::RecipeId(k as u16);
+        content.unlocks.iter().any(|u| u.how == ff_content::How::Start && u.recipes.contains(&id))
+    };
+    let several = |(k, r): &(usize, &ff_content::Recipe)| {
+        open(*k) && r.by_hand && r.inputs.len() == 1 && r.outputs.len() == 1 && r.outputs[0].1 > 2 && r.ticks > 0
+    };
+    let (k, recipe) = content.recipes.iter().enumerate().find(several).expect("a recipe by hand that gives several");
+    let id = ff_content::RecipeId(k as u16);
+    let (from, need) = recipe.inputs[0];
+    // every kept save holds planks
+    let plank = s.item("plank");
+    s.get(bo, plank, 5);
+    s.get(ada, from, need);
+    s.act(ada, PlayerCommand::CraftPieces { recipe: id, times: 1 });
+    s.run(2000);
+    s.act(bo, PlayerCommand::CraftPieces { recipe: id, times: 2 });
+    s.go_on_with(content);
+    while !s.game.world.step().is_multiple_of(STEPS_PER_TICK) {
+        s.run(1);
+    }
+    assert_eq!(s.game.world.players().portions().len(), 2);
+    s
+}

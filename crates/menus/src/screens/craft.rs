@@ -287,7 +287,11 @@ impl Crafting {
         let first = outputs.first().unwrap_or(&none);
         let item = format!("item.{}", text_of(&first["item"]));
         let recipe = text_of(&r["recipe"]);
-        let most = num(&r["times"]).max(0.0) as u64;
+        // Runs that there are goods for. One press makes one piece, and what a run gave beyond is owed and waits.
+        let runs = num(&r["times"]).max(0.0) as u64;
+        let each = num(&first["amount"]).max(1.0) as u64;
+        let owed = num(&r["owed"]).max(0.0) as u64;
+        let most = runs * each + owed;
         // Where its bench is in reach, it is made like anything else.
         let bench = r["bench"].as_str().filter(|_| !yes(&r["near"])).map(|b| w.name("machine", b));
         let room = r["room"] != false;
@@ -368,8 +372,9 @@ impl Crafting {
         }
         // More than one only when asked for, and never more than there are goods for.
         self.times = self.times.clamp(1, most.clamp(1, MOST_TIMES));
+        let wanted = self.times.saturating_sub(owed).div_ceil(each).max(1);
         let inputs = list(&r["inputs"]);
-        let places = m::costs_in(&p, kit, pos2(x, y + 28.0), on.width() - 80.0, inputs, self.times as f64);
+        let places = m::costs_in(&p, kit, pos2(x, y + 28.0), on.width() - 80.0, inputs, wanted as f64);
         for (i, place) in inputs.iter().zip(places) {
             let item = text_of(&i["item"]);
             let press = ui.interact(place.expand(4.0), ui.scope_id().with(("takes", item)), Sense::click());
@@ -380,7 +385,7 @@ impl Crafting {
                 m::line(&p, a, b, 1.0, m::faded(m::BONE, 0.7), false);
             }
             if press.clicked() {
-                self.missing = Some((item.to_owned(), (num(&i["need"]) * self.times as f64) as u64));
+                self.missing = Some((item.to_owned(), (num(&i["need"]) * wanted as f64) as u64));
                 self.source = Value::Null;
                 next = Some(Next::Ask);
             }
@@ -388,7 +393,7 @@ impl Crafting {
         }
 
         let foot = pos2(x, y + 94.0);
-        let question = json!({"ask": "pinned", "recipe": recipe, "times": self.times});
+        let question = json!({"ask": "pinned", "recipe": recipe, "times": wanted});
         let pinned = self.followed["ask"] == "pinned" && self.followed["recipe"] == recipe;
         let pin = kit.say(if pinned { "craft.unpin" } else { "craft.pin" });
         let at = pos2(x - long(&pin, Weight::Medium, size) / 2.0, foot.y + 30.0);
@@ -408,7 +413,7 @@ impl Crafting {
             m::words(&p, foot - vec2(0.0, 13.0), Align::Center, &why, m::ITEM, m::DIM, Weight::Title, true);
             return next;
         }
-        let text = w.with("craft.make", &[("n", &w.number(self.times as f64 * gives, 0))]);
+        let text = w.with("craft.make", &[("n", &w.number(self.times as f64, 0))]);
         let more = most > 1;
         let all = kit.say("craft.most");
         let wide = 44.0 + long(&text, Weight::Title, m::ITEM);
@@ -433,7 +438,7 @@ impl Crafting {
         }
         if can && (clicked || pressed) {
             let times = std::mem::replace(&mut self.times, 1);
-            next = Some(Next::Wish(json!({"do": "craft_by_hand", "recipe": recipe, "times": times})));
+            next = Some(Next::Wish(json!({"do": "craft_by_hand", "recipe": recipe, "times": times, "pieces": true})));
         }
         next
     }

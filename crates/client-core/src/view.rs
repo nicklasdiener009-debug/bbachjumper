@@ -420,6 +420,10 @@ pub struct View {
     pub health: Health,
     /// Food and water, 0 to 100.
     pub needs: (u8, u8),
+    /// What the own player has marked in their bag, by kind of thing: 1 a favourite, 2 locked.
+    pub marks: Vec<(ItemId, u8)>,
+    /// Pieces that are made and wait for the next presses, by recipe.
+    pub owed: Vec<(ff_content::RecipeId, u16)>,
     /// What the own player fights with and wears: weapon, head, body, limbs, as `ff_combat` counts them.
     pub gear: ff_api::GearCode,
     /// The pieces of gear the own player owns.
@@ -592,6 +596,8 @@ impl View {
             swords: vec![],
             health: Health::default(),
             needs: (100, 100),
+            marks: Vec::new(),
+            owed: Vec::new(),
             gear: <_>::default(),
             pieces: vec![],
             kit: <_>::default(),
@@ -1812,6 +1818,7 @@ impl View {
             | CancelSignUp {}
             | PlayerCommand::WakeAt { .. }
             | SetCrest { .. }
+            | PlayerCommand::Keep { .. }
             | PlayerCommand::Aim { .. }
             | SetLook { .. } => true,
             Draw {} | Sheathe {} => !self.lies() && self.armed == matches!(command, Sheathe {}),
@@ -2122,7 +2129,7 @@ impl View {
                     return Err(Refusal::TooFar {});
                 }
             }
-            PlayerCommand::CraftByHand { recipe, .. } => self.may(|u| u.recipes.contains(recipe))?,
+            PlayerCommand::CraftByHand { recipe, .. } | PlayerCommand::CraftPieces { recipe, .. } => self.may(|u| u.recipes.contains(recipe))?,
             PlayerCommand::Draw {} if self.walker.riding.is_some() => return Err(Refusal::NotPossibleHere {}),
             PlayerCommand::Draw {} | PlayerCommand::Sheathe {} | PlayerCommand::Fight { .. } => {}
             PlayerCommand::Equip { .. } | PlayerCommand::Mend { .. } | PlayerCommand::Forge { .. } => {}
@@ -2134,6 +2141,7 @@ impl View {
             | PlayerCommand::StopGathering {}
             | PlayerCommand::Grow {}
             | PlayerCommand::SetCrest { .. }
+            | PlayerCommand::Keep { .. }
             | PlayerCommand::Aim { .. } => {}
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => {}
             PlayerCommand::SetLook { look } => {

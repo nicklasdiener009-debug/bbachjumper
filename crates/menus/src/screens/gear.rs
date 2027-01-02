@@ -10,8 +10,14 @@ use crate::{Door, Next, Want};
 use egui::{pos2, vec2, Align2, Color32, Painter, Rect, Sense, Stroke, Ui, Vec2};
 use serde_json::{json, Value};
 
-/// The four places in the order of the core, with their names in `text/gear.json`.
-pub(super) const PLACES: [&str; 4] = ["weapon", "head", "body", "limbs"];
+/// The weapon and the eight places of armour in the order of the core, with their names in `text/gear.json`.
+pub(super) const PLACES: [&str; 9] = ["weapon", "head", "body", "limbs", "shoulders", "arms", "hands", "belt", "feet"];
+/// The further places of armour begin here: the code of gear doesn't hold them, their own pieces are put on by tag.
+const FURTHER: usize = 4;
+/// The second weapon, as a place to open beside those of `PLACES`.
+const SECOND: usize = 9;
+/// The places as they stand beside the figure, two in a row.
+const GRID: [usize; 10] = [0, SECOND, 1, 4, 2, 5, 3, 6, 8, 7];
 /// As `ff-combat` counts them: the name here, and the one in the balance data.
 pub(super) const WEAPONS: [(&str, &str); 11] = [
     ("longsword", "weapon"),
@@ -36,10 +42,12 @@ const FINE: u64 = 0x80;
 
 #[derive(Default)]
 pub struct Gear {
-    /// Weapon, head, body, limbs.
-    worn: [u64; 4],
-    /// What the armour of head, body and limbs is of, see `Suit`.
-    plies: [u32; 3],
+    /// The weapon and what is worn in each place of `PLACES`: which weapon, or the make of armour.
+    worn: [u64; 9],
+    /// What the armour of each place from the head on is of, see `Suit`.
+    plies: [u32; 8],
+    /// The second weapon: its tag, and the own weapons that can be it.
+    second: Value,
     /// The weapon in the hand is a made one, and of these parts, see `Way`.
     fine: bool,
     parts: u32,
@@ -98,12 +106,25 @@ impl Gear {
         self.in_hand = answer["held"].take();
         let gear: [u32; 5] = std::array::from_fn(|i| answer["gear"][i].as_u64().unwrap_or(0) as u32);
         self.fine = u64::from(gear[0]) & FINE != 0;
-        self.worn = [u64::from(gear[0]) & !FINE, gear[1] as u64 & 3, gear[2] as u64 & 3, gear[3] as u64 & 3];
+        self.worn = [0; 9];
+        self.plies = [0; 8];
+        self.worn[0] = u64::from(gear[0]) & !FINE;
         // what a piece of armour is of stands above its make
-        (self.plies, self.parts) = ([gear[1] >> 2, gear[2] >> 2, gear[3] >> 2], gear[4]);
+        for (n, g) in gear.into_iter().enumerate().take(FURTHER).skip(1) {
+            (self.worn[n], self.plies[n - 1]) = (u64::from(g) & 3, g >> 2);
+        }
+        self.parts = gear[4];
+        self.second = answer["second"].take();
         self.weapons = answer["weapons"].as_array().cloned().unwrap_or_default();
         self.goods = answer["goods"].take();
         self.armory = answer["armory"].as_array().cloned().unwrap_or_default();
+        for one in answer["further"].as_array().into_iter().flatten() {
+            let place = num(&one["sets"]) as usize;
+            if one["on"] == true && (FURTHER..PLACES.len()).contains(&place) {
+                (self.worn[place], self.plies[place - 1]) = (num(&one["choice"]) as u64, num(&one["parts"]) as u32);
+            }
+            self.armory.push(one.clone());
+        }
         self.numbers = answer["numbers"].take();
         let answer = door.ask(&json!({"ask": "character"}));
         self.look = std::array::from_fn(|i| answer["look"][i].as_u64().unwrap_or(0) as u8);
@@ -207,17 +228,36 @@ impl Gear {
         let way = weapon.unwrap_or_else(|| self.held());
         let mut gear = [way.weapon, 0, 0, 0, way.parts.unwrap_or(0).into()];
         gear[0] |= if way.parts.is_some() { FINE } else { 0 };
-        for n in 0..3 {
-            gear[n + 1] = self.worn[n + 1] | u64::from(self.plies[n]) << 2;
+        for (n, g) in gear.iter_mut().enumerate().take(FURTHER).skip(1) {
+            *g = self.worn[n] | u64::from(self.plies[n - 1]) << 2;
         }
         gear
     }
 
     /// The same for the open place, which is one of armour.
     fn dress(&self, make: u64, plies: u32) -> Next {
+        if self.open >= FURTHER {
+            return self.put_further(make, plies);
+        }
         let mut gear = self.wish(None);
         gear[self.open] = make | u64::from(plies) << 2;
         Next::Wishes(vec![json!({"do": "equip", "gear": gear})])
+    }
+
+    /// In a further place an own piece goes on or comes off by its tag. Of those that are alike the most worn one.
+    fn put_further(&self, make: u64, plies: u32) -> Next {
+        let shown = if make == 0 { self.worn[self.open] } else { make };
+        let Some(of) = self.of(self.open, shown) else { return Next::Stay };
+        // None of the own: one of the factory's from the bag.
+        if make > 0 && num(&of["own"]) == 0.0 {
+            return Next::Wishes(vec![json!({"do": "parts_don", "item": of["item"]})]);
+        }
+        let pieces = of["pieces"].as_array().into_iter().flatten();
+        let like = pieces.filter(|p| make > 0 && num(&p["parts"]) as u32 == plies);
+        let tag = like
+            .min_by_key(|p| num(&p["left"]) as u64)
+            .map_or_else(|| num(&of["tag"]) as u64, |p| num(&p["tag"]) as u64);
+        Next::Wishes(vec![json!({"do": "parts_wear", "piece": tag, "on": make > 0})])
     }
 
     fn choices(place: usize) -> usize {
@@ -229,6 +269,10 @@ impl Gear {
     }
 
     fn short(kit: &Kit, place: usize, choice: u64) -> String {
+        // There are no work clothes for the further places.
+        if place >= FURTHER && choice == 0 {
+            return kit.say("gear.none");
+        }
         let name = if place == 0 { WEAPONS[choice as usize % 11].0 } else { MAKES[choice as usize % 4] };
         kit.say(&format!("gear.{name}"))
     }
@@ -236,7 +280,7 @@ impl Gear {
     pub(super) fn name(&self, kit: &Kit, place: usize, choice: u64) -> String {
         match self.of(place, choice).filter(|_| place != 0 || self.made(place, choice).is_some()) {
             Some(of) => kit.words.name("item", text_of(&of["item"])),
-            None if place != 0 && choice == 0 => kit.say(&format!("gear.free.{}", PLACES[place])),
+            None if (1..FURTHER).contains(&place) && choice == 0 => kit.say(&format!("gear.free.{}", PLACES[place])),
             None => Self::short(kit, place, choice),
         }
     }
@@ -247,7 +291,7 @@ impl Gear {
             // It has no drawing of its own.
             None if place == 0 && choice == 10 => "item.repeating_crossbow".to_owned(),
             None if place == 0 => format!("arms.{}", WEAPONS[choice as usize % 11].0),
-            None => FREE[place].to_owned(),
+            None => FREE.get(place).copied().unwrap_or_default().to_owned(),
         }
     }
 
@@ -341,12 +385,15 @@ impl Gear {
             }
             return next;
         }
-        let figure = cut_left(&mut room, whole * 0.215);
-        let places = cut_left(&mut room, whole * 0.185);
+        let figure = cut_left(&mut room, whole * 0.17);
+        let places = cut_left(&mut room, whole * 0.24);
         let detail = cut_right(&mut room, whole * 0.275);
         self.figure(ui, kit, figure);
         self.places(ui, kit, places);
         room.max.x -= 8.0;
+        if self.open == SECOND {
+            return self.seconds(ui, kit, room.union(detail)).unwrap_or(next);
+        }
         let (pressed, twice) = self.cards(ui, kit, room);
         self.looked = pressed.or(self.looked);
         let shown = self.looked.unwrap_or(self.worn[self.open]);
@@ -398,41 +445,62 @@ impl Gear {
                 y if y < 0.56 => 2,
                 _ => 3,
             };
+            self.looked = None;
         }
     }
 
-    /// The four places, each with what is on it.
+    /// The three places of old are always there; a further one once the game has goods for it.
+    pub(super) fn has_place(&self, place: usize) -> bool {
+        place < FURTHER || self.armory.iter().any(|a| a["sets"] == place as u64)
+    }
+
+    /// The places, each with what is on it.
     fn places(&mut self, ui: &Ui, kit: &Kit, room: Rect) {
-        let room = room.shrink2(vec2(12.0, 0.0));
-        let tall = (room.height() - 30.0) / 4.0;
-        for (i, place) in PLACES.into_iter().enumerate() {
-            let on = Rect::from_min_size(room.min + vec2(0.0, i as f32 * (tall + 10.0)), vec2(room.width(), tall));
+        let room = room.shrink2(vec2(8.0, 0.0));
+        let size = vec2((room.width() - 8.0) / 2.0, (room.height() - 32.0) / 5.0);
+        let shown: Vec<usize> = GRID.into_iter().filter(|i| *i == SECOND || self.has_place(*i)).collect();
+        for (n, i) in shown.into_iter().enumerate() {
+            let at = vec2((n % 2) as f32 * (size.x + 8.0), (n / 2) as f32 * (size.y + 8.0));
+            let on = Rect::from_min_size(room.min + at, size);
             let kind = if self.open == i { Card::Chosen } else { Card::Plain };
-            let name = kit.say(&format!("gear.{place}"));
-            if kit.card(ui, on, ui.scope_id().with(("place", place)), &name, kind).clicked() {
+            let name = kit.say(&format!("gear.{}", PLACES.get(i).unwrap_or(&"second")));
+            if kit.card(ui, on, ui.scope_id().with(("place", i)), &name, kind).clicked() {
                 (self.open, self.looked) = (i, None);
             }
             let p = ui.painter();
-            let inner = on.shrink2(vec2(10.0, 7.0));
+            let inner = on.shrink2(vec2(6.0, 5.0));
             kit.write_in(p, inner.min, inner.width(), &name, SMALL, SOFT, Weight::Medium);
-            let size = (tall - 58.0).min(inner.width());
+            let side = (size.y - 52.0).min(inner.width());
             let picture =
-                Rect::from_center_size(pos2(on.center().x, inner.top() + 20.0 + size / 2.0), Vec2::splat(size));
-            let plain = i == 0 && !self.fine;
-            let key = if plain {
-                format!("arms.{}", WEAPONS[self.worn[0] as usize % 11].0)
+                Rect::from_center_size(pos2(on.center().x, inner.top() + 16.0 + side / 2.0), Vec2::splat(side));
+            let foot = pos2(inner.left(), inner.bottom() - 20.0);
+            let (key, tint, words, left) = if i == SECOND {
+                let Some(way) = self.second_way() else {
+                    kit.write_in(p, foot, inner.width(), &kit.say("gear.none"), SMALL, SOFT, Weight::Regular);
+                    continue;
+                };
+                (self.picture_of(way), tint(way), self.name_of(kit, way), None)
+            } else if i >= FURTHER && self.worn[i] == 0 {
+                kit.write_in(p, foot, inner.width(), &kit.say("gear.none"), SMALL, SOFT, Weight::Regular);
+                continue;
             } else {
-                self.picture(i, self.worn[i])
+                let plain = i == 0 && !self.fine;
+                let key = if plain {
+                    format!("arms.{}", WEAPONS[self.worn[0] as usize % 11].0)
+                } else {
+                    self.picture(i, self.worn[i])
+                };
+                let color =
+                    if i == 0 { tint(self.held()) } else { self.suit_worn(i).map_or(Color32::WHITE, Suit::tint) };
+                let words = match i {
+                    0 => self.name_of(kit, self.held()),
+                    _ => self.suit_worn(i).map_or_else(|| self.name(kit, i, 0), |suit| self.suit_name(kit, suit)),
+                };
+                (key, color, words, self.left(i).filter(|_| !plain))
             };
-            let tint = if i == 0 { tint(self.held()) } else { self.suit_worn(i).map_or(Color32::WHITE, Suit::tint) };
             kit.draw_icon(p, &key, picture, tint);
-            let words = match i {
-                0 => self.name_of(kit, self.held()),
-                _ => self.suit_worn(i).map_or_else(|| self.name(kit, i, 0), |suit| self.suit_name(kit, suit)),
-            };
-            let foot = pos2(inner.left(), inner.bottom() - 24.0);
-            kit.write_in(p, foot, inner.width(), &words, BODY, TEXT, Weight::Bold);
-            if let Some(part) = self.left(i).filter(|_| !plain) {
+            kit.write_in(p, foot, inner.width(), &words, SMALL, TEXT, Weight::Bold);
+            if let Some(part) = left {
                 let bar = Rect::from_min_max(
                     pos2(inner.left(), inner.bottom() - 2.0),
                     pos2(inner.right(), inner.bottom() + 2.0),
@@ -440,6 +508,57 @@ impl Gear {
                 kit.bar(p, bar, part, if part < 0.25 { BAD } else { SOFT });
             }
         }
+    }
+
+    /// The own weapon that is the second one, as the screen names and draws it.
+    fn second_way(&self) -> Option<Way> {
+        let on = num(&self.second["on"]);
+        let own = self.second["own"].as_array()?.iter().find(|w| on > 0.0 && num(&w["tag"]) == on)?;
+        Some(Way { weapon: num(&own["weapon"]) as u64, parts: Some(num(&own["parts"]) as u32) })
+    }
+
+    /// The own weapons that can wait as the second one, and the change to it.
+    fn seconds(&self, ui: &Ui, kit: &Kit, mut room: Rect) -> Option<Next> {
+        let head = cut_top(&mut room, 30.0);
+        let words = kit.say("gear.for.second");
+        kit.write(ui.painter(), head.min, Align2::LEFT_TOP, &words, 18.0, HEAD, Weight::Bold);
+        room.min.y += 8.0;
+        let mut next = None;
+        let foot = cut_bottom(&mut room, 38.0);
+        let button = Rect::from_min_size(foot.min, vec2(260.0, foot.height()));
+        let waits = self.second_way().is_some();
+        if kit.button_at(ui, button, &kit.say("gear.change"), Kind::Main, waits).clicked() && waits {
+            next = Some(Next::Wishes(vec![json!({"do": "parts_change"})]));
+        }
+        room.max.y -= 8.0;
+        let own: Vec<&Value> = self.second["own"].as_array().into_iter().flatten().collect();
+        if own.is_empty() {
+            let words = kit.say("gear.second.none");
+            kit.write_in(ui.painter(), room.min, room.width(), &words, BODY, SOFT, Weight::Regular);
+        }
+        let size = vec2((room.width() - 20.0) / 3.0, 62.0);
+        for (n, w) in own.into_iter().enumerate().take(18) {
+            let at = vec2((n % 3) as f32 * (size.x + 10.0), (n / 3) as f32 * (size.y + 8.0));
+            let on = Rect::from_min_size(room.min + at, size);
+            let way = Way { weapon: num(&w["weapon"]) as u64, parts: Some(num(&w["parts"]) as u32) };
+            let words = self.name_of(kit, way);
+            let is = num(&w["tag"]) == num(&self.second["on"]);
+            let card = if is { Card::Chosen } else { Card::Plain };
+            if kit.card(ui, on, ui.scope_id().with(("second", n)), &words, card).clicked() {
+                let wish = json!({"do": "parts_second", "piece": num(&w["tag"]) as u64, "on": !is});
+                next = Some(Next::Wishes(vec![wish]));
+            }
+            let p = ui.painter();
+            let inner = on.shrink2(vec2(8.0, 6.0));
+            let icon = Rect::from_min_size(inner.min, Vec2::splat(44.0));
+            kit.draw_icon(p, &self.picture_of(way), icon, tint(way));
+            let text = pos2(icon.right() + 8.0, inner.top());
+            kit.write_in(p, text, inner.right() - text.x, &words, SMALL, TEXT, Weight::Bold);
+            let bar = Rect::from_min_max(pos2(text.x, inner.bottom() - 5.0), inner.max);
+            let part = (num(&w["left"]) / num(&w["full"]).max(1.0)) as f32;
+            kit.bar(p, bar, part, if part < 0.25 { BAD } else { SOFT });
+        }
+        next
     }
 
     /// What is worn at this place of the body, if that is armour.

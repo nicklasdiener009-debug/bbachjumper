@@ -236,6 +236,31 @@ pub fn answer(client: &Client, question: &Value) -> Value {
            "out": outcome(client, pattern, worn)})
 }
 
+/// The places of armour beyond head, body and limbs, as the gear screen takes them beside `armory`: one entry for
+/// each place (`sets`, from 4) and make, with the own pieces of it.
+pub fn further(client: &Client) -> Vec<Value> {
+    let content = client.content();
+    let one = |f: ff_client_core::Further| {
+        // the one that is on, else the most worn one, which is put on next
+        let on = f.own.iter().find(|p| Some(p.works.tag) == f.on);
+        let used = on.or_else(|| f.own.iter().min_by_key(|p| p.left));
+        let list = f.own.iter().map(|p| json!({"tag": p.works.tag, "parts": p.parts, "left": p.left}));
+        let bag = client.bag().get(&f.item).copied().unwrap_or(0);
+        json!({"sets": f.part + 1, "choice": f.make, "item": name_of(content, f.item), "bag": bag, "own": f.own.len(),
+               "mark": 0, "left": used.map_or(0, |p| p.left), "tag": used.map_or(0, |p| p.works.tag),
+               "parts": used.map_or(0, |p| p.parts), "on": on.is_some(), "pieces": list.collect::<Vec<_>>()})
+    };
+    client.further_gear().into_iter().map(one).collect()
+}
+
+/// The second weapon and the own weapons that can be it: `{"on": <tag or 0>, "own": [..]}`.
+pub fn second(client: &Client) -> Value {
+    let (on, own) = client.second_gear();
+    let own =
+        own.iter().map(|w| json!({"tag": w.tag, "weapon": w.weapon, "parts": w.parts, "left": w.left, "full": w.full}));
+    json!({"on": on, "own": own.collect::<Vec<_>>()})
+}
+
 /// The wishes of the workshop. None: it is another screen's wish.
 pub fn command(client: &Client, wish: &Value) -> Option<Result<PlayerCommand, &'static str>> {
     let number = |key: &str| wish[key].as_u64().unwrap_or(0);
@@ -253,7 +278,13 @@ pub fn command(client: &Client, wish: &Value) -> Option<Result<PlayerCommand, &'
         "parts_refit" => serde_json::from_value(wish["work"].clone())
             .map_err(|_| "invalid")
             .and_then(|work| act(CraftAct::Refit { piece: number("piece") as u16, base: number("base") as u32, work })),
+        "parts_don" => {
+            let item = client.content().find_item(wish["item"].as_str().unwrap_or_default()).ok_or("invalid");
+            item.and_then(|item| act(CraftAct::Don { item }))
+        }
         "parts_wear" => act(CraftAct::Wear { piece: number("piece") as u16, on: wish["on"] == true }),
+        "parts_second" => act(CraftAct::Second { piece: number("piece") as u16, on: wish["on"] == true }),
+        "parts_change" => act(CraftAct::Change {}),
         "parts_swap" => {
             let (piece, socket) = (number("piece") as u16, number("socket") as u8);
             act(CraftAct::Swap { piece, socket, part: number("part") as u16 })

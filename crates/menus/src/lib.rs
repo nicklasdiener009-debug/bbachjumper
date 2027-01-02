@@ -767,14 +767,22 @@ impl Menus {
     /// Keeps count of what was wished to be made by hand: the server tells only of each run that is done.
     fn keep_count(&mut self, wish: &Value) {
         match wish["do"].as_str() {
-            Some("craft_by_hand") => self.kit.making.push(kit::Making {
-                recipe: wish["recipe"].as_str().unwrap_or_default().to_owned(),
-                times: wish["times"].as_u64().unwrap_or(1),
-                done: 0,
-                seconds: 1.0,
-                since: None,
-                waits: None,
-            }),
+            Some("craft_by_hand") => {
+                let recipe = wish["recipe"].as_str().unwrap_or_default();
+                let times = wish["times"].as_u64().unwrap_or(1);
+                // One press after the other on the same thing stays one job, as on the server.
+                match self.kit.making.last_mut().filter(|m| m.recipe == recipe && m.times + times <= 100) {
+                    Some(last) => last.times += times,
+                    None => self.kit.making.push(kit::Making {
+                        recipe: recipe.to_owned(),
+                        times,
+                        done: 0,
+                        seconds: 1.0,
+                        since: None,
+                        waits: None,
+                    }),
+                }
+            }
             Some("stop_crafting") => self.kit.making.clear(),
             _ => {}
         }

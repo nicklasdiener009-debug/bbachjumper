@@ -565,6 +565,8 @@ pub struct Game {
     pub asked_pct: Option<u32>,
     pub bag_slots: usize,
     pub bag: Vec<Stack>,
+    /// Pieces that are made and wait to be handed out, by recipe.
+    pub owed: BTreeMap<String, u32>,
     /// What the team has to spend at its market.
     pub coins: u64,
     /// What the market sells to the team today.

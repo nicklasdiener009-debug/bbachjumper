@@ -250,6 +250,8 @@ impl Door for Real<'_> {
             };
             answer["shown"] = question["show"].as_array().into_iter().flatten().map(one).collect();
             answer["held"] = json!(like(self.client.shown_held()));
+            answer["further"] = json!(crate::workshop::further(self.client));
+            answer["second"] = crate::workshop::second(self.client);
         }
         if question["ask"] == "factory" && !record {
             answer["roots"] = glance::roots(self.client);
@@ -265,7 +267,14 @@ impl Door for Real<'_> {
             let near = self.client.goods_in_reach().into_iter();
             let near = near.filter_map(|(item, n)| Some((content.item(item)?.id.clone(), json!(n))));
             answer["near"] = Value::Object(near.collect());
+            let marks = self.client.marks().iter().filter_map(|(item, mark)| {
+                let mark = if *mark == 2 { "locked" } else { "favourite" };
+                Some((content.item(*item)?.id.clone(), json!(mark)))
+            });
+            answer["marks"] = Value::Object(marks.collect());
             for recipe in answer["by_hand"].as_array_mut().into_iter().flatten() {
+                let id = recipe["recipe"].as_str().and_then(|id| content.find_recipe(id));
+                recipe["owed"] = json!(id.map_or(0, |id| self.client.owed(id)));
                 if !recipe["bench"].is_null() {
                     recipe["near"] = json!(self.client.bench_near(recipe["recipe"].as_str().unwrap_or_default()));
                 }
@@ -2348,6 +2357,11 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             let crest = wish["mark"].as_u64().and_then(|m| u8::try_from(m).ok()).ok_or("invalid")?;
             PlayerCommand::SetCrest { crest }
         }
+        "keep" => {
+            let item = content.find_item(text("item")).ok_or("invalid")?;
+            let mark = ["", "favourite", "locked"].iter().position(|m| *m == text("mark")).ok_or("invalid")?;
+            PlayerCommand::Keep { item, mark: mark as u8 }
+        }
         "raid_agree" => match wish["yes"].as_bool() {
             Some(true) => PlayerCommand::SignUp { hour: client.progress().raid.hour },
             _ => PlayerCommand::CancelSignUp {},
@@ -2474,7 +2488,10 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
         "craft_by_hand" => {
             let recipe = content.find_recipe(text("recipe")).ok_or("invalid")?;
             let times = wish["times"].as_f64().unwrap_or(1.0) as u16;
-            PlayerCommand::CraftByHand { recipe, times }
+            match wish["pieces"].as_bool() {
+                Some(true) => PlayerCommand::CraftPieces { recipe, times },
+                _ => PlayerCommand::CraftByHand { recipe, times },
+            }
         }
         // All that is carried and still missing.
         "deliver" => {
@@ -2533,6 +2550,7 @@ fn word(why: &Refusal) -> &'static str {
         Refusal::NoRoom {} => "no_room",
         Refusal::NotPossibleHere {} => "not_possible_here",
         Refusal::Busy {} => "busy",
+        Refusal::Locked {} => "locked",
         _ => "other",
     }
 }

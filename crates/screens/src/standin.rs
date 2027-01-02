@@ -230,12 +230,32 @@ impl Screens {
             }
             "craft_by_hand" => {
                 let r = self.all.recipes.get(&text("recipe")).ok_or("invalid")?.clone();
-                let times = wish["times"].as_f64().unwrap_or(1.0);
+                let mut times = wish["times"].as_f64().unwrap_or(1.0);
+                // One press makes one piece: a run that gives several is paid whole, the rest waits.
+                let each = r.outputs.first().map_or(1.0, |o| o.amount).max(1.0);
+                let mut outputs = r.outputs.clone();
+                if wish["pieces"] == true && each > 1.0 {
+                    let owed = f64::from(self.game.owed.get(&r.id).copied().unwrap_or(0));
+                    let wanted = times;
+                    times = ((wanted - owed).max(0.0) / each).ceil();
+                    self.game.owed.insert(r.id.clone(), (owed + times * each - wanted) as u32);
+                    if let Some(first) = outputs.first_mut() {
+                        first.amount = wanted;
+                    }
+                }
                 let all = |list: &[Amount]| -> Vec<Amount> {
                     list.iter().map(|a| Amount { amount: a.amount * times, ..a.clone() }).collect()
                 };
                 self.pay(&all(&r.inputs))?;
-                for o in all(&r.outputs) {
+                let made = match outputs.first() {
+                    Some(first) if wish["pieces"] == true && each > 1.0 => {
+                        let mut made = all(&outputs);
+                        made[0].amount = first.amount;
+                        made
+                    }
+                    _ => all(&outputs),
+                };
+                for o in made {
                     for list in [&mut self.game.deeds.by_hand, &mut self.game.deeds.made] {
                         *list.entry(o.item.clone()).or_default() += o.amount as u32;
                     }
