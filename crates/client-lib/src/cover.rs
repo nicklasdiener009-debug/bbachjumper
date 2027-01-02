@@ -32,18 +32,22 @@ const TREES_EVERY: usize = 8;
 /// Fills in the metres above nought of every cell's middle, rows from south to north, and the share of forest.
 pub fn cover(drawing: &Drawing, client: &Client, about: &mut FfCover, heights: &mut [f32]) {
     const FOREST: usize = 1;
-    let (n, cell) = (about.cells as usize, about.cell);
-    let east = |i: usize| about.east + cell / 2 + i as i32 * cell;
-    let north = |i: usize| about.north + cell / 2 + i as i32 * cell;
+    // It is asked in millimetres of the land.
+    let scale = client.scale();
+    let [from_east, from_north, cell] = [about.east, about.north, about.cell].map(|mm| mm.saturating_mul(scale));
+    let n = about.cells as usize;
+    let east = |i: usize| from_east + cell / 2 + i as i32 * cell;
+    let north = |i: usize| from_north + cell / 2 + i as i32 * cell;
+    let metres = |mm: i32| mm as f32 / 1000.0 / scale as f32;
     let land = client.land();
     let (mut forest, mut looked) = (0, 0);
     for row in 0..n {
         for column in 0..n {
             let (x, z) = (east(column), north(row));
-            heights[row * n + column] = land.height(x, z) as f32 / 1000.0;
+            heights[row * n + column] = metres(land.height(x, z));
             if row % TREES_EVERY == 0 && column % TREES_EVERY == 0 {
                 looked += 1;
-                forest += usize::from(land.land().ground(x, z) as usize == FOREST);
+                forest += usize::from(land.land().ground(x / scale, z / scale) as usize == FOREST);
             }
         }
     }
@@ -58,9 +62,9 @@ pub fn cover(drawing: &Drawing, client: &Client, about: &mut FfCover, heights: &
     let (from, to) = (square(east(0), north(0)), square(east(n - 1), north(n - 1)));
     let near = (from.0..=to.0).flat_map(|x| (from.1..=to.1).map(move |z| (x, z)));
     let mut under = |b: &Box3| {
-        let top = b.high.y as f32 / 1000.0;
-        for row in held(b.low.z, b.high.z, about.north) {
-            for height in &mut heights[row * n..][held(b.low.x, b.high.x, about.east)] {
+        let top = metres(b.high.y);
+        for row in held(b.low.z, b.high.z, from_north) {
+            for height in &mut heights[row * n..][held(b.low.x, b.high.x, from_east)] {
                 *height = height.max(top);
             }
         }
@@ -70,7 +74,7 @@ pub fn cover(drawing: &Drawing, client: &Client, about: &mut FfCover, heights: &
         .filter_map(|block| client.building().solid(*block))
         .for_each(|b| under(&b));
     // What stands on the land from the start, such as the halls of an abbey.
-    let deep = 1_000_000;
+    let deep = 1_000_000 * scale;
     let all = Box3 { low: Pos::new(east(0), -deep, north(0)), high: Pos::new(east(n - 1) + 1, deep, north(n - 1) + 1) };
     land.blocks().solids(&all, &mut under);
 }

@@ -105,6 +105,16 @@ def node(of, kind, x, y, **settings):
     return made
 
 
+def finer(of, x, y):
+    """How many of a copy's own centimetres are one in the world: more than 1 for what small players built. FFFactory writes it
+    into the first number of what it draws; whoever draws the same material otherwise leaves 0 there, which means 1."""
+    said = node(of, "ScalarParameter", x - 200, y, parameter_name="Finer", default_value=1.0, use_custom_primitive_data=True,
+                primitive_data_index=0)
+    made = node(of, "Max", x, y, const_b=1.0)
+    link(said, "", made, "A")
+    return made
+
+
 def link(a, out, b, into):
     if not MATERIALS.connect_material_expressions(a, out, b, into):
         fail(f"{a.get_name()}.{out} does not fit {b.get_name()}.{into}")
