@@ -1,5 +1,5 @@
 //! Blades against blades and bodies, and one step for a pair of fighters.
-use crate::feet::{carry, Around};
+use crate::feet::{carry, Around, Reach};
 use crate::fighter::*;
 use crate::maths::*;
 use crate::numbers::Rules;
@@ -145,12 +145,15 @@ pub fn step(
         *g = ghost.0
     }
     for (i, plan) in plans.iter_mut().enumerate() {
-        for a in f.iter().filter(|a| a.team != f[i].team) {
-            meet(r, &f[i], a, plan)
+        for a in (0..f.len()).filter(|a| foes(f, place, i, *a)) {
+            meet(r, &f[i], &f[a], plan)
         }
     }
+    let all = &*f;
     let mut meetings: Vec<Meeting> = (0..live)
-        .flat_map(|a| (a + 1..f.len()).map(move |b| Meeting { a, b, touching: false, clash: 0 }))
+        .flat_map(|a| {
+            (a + 1..f.len()).map(move |b| Meeting { a, b, foes: foes(all, place, a, b), touching: false, clash: 0 })
+        })
         .filter(|m| {
             // too far apart for anything to happen within one step
             let (a, b) = (&f[m.a], &f[m.b]);
@@ -242,6 +245,12 @@ pub fn step(
     });
 }
 
+/// Can the blades of these two touch each other and their bodies at all?
+fn foes(f: &[Fighter], place: &Around, a: usize, b: usize) -> bool {
+    let reaches = |a, b| (place.reach)(a, b) != Reach::Nothing;
+    f[a].team != f[b].team && (reaches(a, b) || reaches(b, a))
+}
+
 /// A strike that meets a wall ends there. Not while it is only being raised: then the sword is held closer.
 fn strikes_wall(r: &Rules, walls: &[Wall], g: &mut Fighter) -> Option<Contact> {
     if g.phase != SWING || g.spent != 0 || g.t <= r.strike.hang {
@@ -311,7 +320,7 @@ fn touch(
 ) {
     let mut two = [f[one.a], f[one.b]];
     let apart = hyp(two[0].x - two[1].x, two[0].z - two[1].z);
-    if two[0].team == two[1].team || !(two[0].alive && two[1].alive) || apart > 330_000 {
+    if !one.foes || !(two[0].alive && two[1].alive) || apart > 330_000 {
         return;
     }
     let ghost = ghosts.map(|g| &g[one.b - 1]);
@@ -348,6 +357,7 @@ fn drag(r: &Rules, f: &mut [Fighter], one: &Meeting, live: usize) {
 struct Meeting {
     a: usize,
     b: usize,
+    foes: bool,
     touching: bool,
     clash: i64,
 }

@@ -252,10 +252,65 @@ fn falling_getting_up_and_healing() {
 fn nobody_is_wounded_at_home() {
     let mut d = Duel::new(false);
     d.act(d.a, PlayerCommand::Draw {}).unwrap();
+    d.act(d.b, PlayerCommand::Draw {}).unwrap();
+    d.run(60);
     let hit = d.strike(None);
     assert!(hit.iter().any(|e| matches!(e, Event::Struck { damage: 0, .. })), "{hit:?}");
     assert_eq!(d.life(d.b), 100_000);
     assert_eq!(real_content().balance["fight_wounds_at_home"], 0);
+}
+
+/// Whoever has no weapon in the hand and no raid on them has no part in a fight at home: a blade, an arrow and a spell
+/// change nothing for them, neither where they are nor what they are making.
+#[test]
+fn a_bystander_is_neither_moved_nor_interrupted() {
+    for weapon in [0, BOW, GALE] {
+        let mut d = Duel::new(false);
+        let (a, b) = (d.a, d.b);
+        d.act(a, PlayerCommand::Equip { gear: [weapon, 0, 0, 0].into() }).unwrap();
+        for goods in ["~arrow", "~casting_salt"] {
+            craft(&mut d, a, goods);
+        }
+        d.run(60);
+        let plank = d.w.content().find_recipe("~plank").unwrap();
+        d.act(a, PlayerCommand::Draw {}).unwrap();
+        d.run(60);
+        d.act(b, PlayerCommand::CraftByHand { recipe: plank, times: 99 }).unwrap();
+        let (at, had) = (pos(&d.w, b), held(&d, b, "plank"));
+        d.events.clear();
+        for n in 0..200 {
+            // a strike from the left, a shot straight on, or a spell at the feet
+            let hand = [LEFT, (0, 0), DOWN][[0, BOW, GALE].iter().position(|w| *w == weapon).unwrap()];
+            let command = wish(&d.w, 0, hand, if n < 110 && (weapon != 0 || n < 20) { POWER } else { 0 }, 0);
+            d.act(a, command).unwrap();
+            d.run(1);
+        }
+        let told = |e: &Event| match e {
+            Event::Struck { who, .. } | Event::Blocked { who, .. } => *who == b,
+            Event::SpellBurst { met, .. } => *met > 0,
+            _ => false,
+        };
+        assert!(!d.events.iter().any(told), "{weapon}: {:?}", d.events);
+        let went = |e: &Event| matches!(e, Event::Loosed { .. } | Event::SpellBurst { .. });
+        assert!(weapon == 0 || d.events.iter().any(went), "{weapon} did something: {:?}", d.events);
+        assert_eq!(pos(&d.w, b), at);
+        assert!(d.w.fights().hurt(b).is_none());
+        assert!(held(&d, b, "plank") > had, "{weapon}: still at work");
+        // the same with a weapon in the hand of both reaches them, and takes no life
+        d.act(b, PlayerCommand::StopCrafting {}).unwrap();
+        d.act(b, PlayerCommand::Draw {}).unwrap();
+        d.run(150);
+        d.events.clear();
+        for n in 0..200 {
+            let hand = [LEFT, (0, 0), DOWN][[0, BOW, GALE].iter().position(|w| *w == weapon).unwrap()];
+            let command = wish(&d.w, 0, hand, if n < 110 && (weapon != 0 || n < 20) { POWER } else { 0 }, 0);
+            d.act(a, command).unwrap();
+            d.run(1);
+        }
+        let hit = |e: &Event| matches!(e, Event::Struck { who, damage: 0, .. } if *who == b);
+        assert!(d.events.iter().any(hit), "{weapon}: {:?}", d.events);
+        assert_eq!(d.life(b), 100_000);
+    }
 }
 
 /// Whoever loses the connection stands there with the sword until the fight lets them put it away, and can be struck.

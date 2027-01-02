@@ -6,7 +6,7 @@
 //! Where the land has more steps of a place than one to the millimetre, a fight still counts in the millimetres of who
 //! fights: weapons, bodies and ways are the same there, and only the field knows how many steps one of them has.
 use crate::contact::{self, Contact, Ghost, Pairs};
-use crate::feet::Around;
+use crate::feet::{Around, Reach};
 use crate::fight::{Event, Fight};
 use crate::fighter::{Fighter, Input, HZ};
 use crate::maths::{turn, v, MM, TURN, V3};
@@ -99,7 +99,7 @@ impl Field {
         rules: &Rules,
         ground: &dyn Ground,
         solids: &dyn Solids,
-        wounds: &dyn Fn(usize, usize) -> bool,
+        reach: &dyn Fn(usize, usize) -> Reach,
         input: &[Input],
     ) -> Vec<Event> {
         let walls = self.walls(solids, &fight.fighters);
@@ -107,7 +107,7 @@ impl Field {
             let at = self.place(v(x, 0, z));
             (self.up(ground.floor(Pos { y: self.middle.y, ..at })), ground.inside(at.x, at.z))
         };
-        fight.step(rules, &Around { walls: &walls, land: &land, wounds }, input)
+        fight.step(rules, &Around { walls: &walls, land: &land, reach }, input)
     }
     /// One step of a client for its own fighter alone: the server's word on what a blow does comes later. `ghosts` are
     /// the others as the screen shows them, before and after this step.
@@ -130,7 +130,7 @@ impl Field {
             let at = self.place(v(x, 0, z));
             (self.up(ground.floor(Pos { y: self.middle.y, ..at })), ground.inside(at.x, at.z))
         };
-        let around = Around { walls: &walls, land: &land, wounds: &|_, _| false };
+        let around = Around { walls: &walls, land: &land, reach: &|_, _| Reach::Pushes };
         let mut out = vec![];
         contact::step(rules, &mut all, pairs, &[input.clean(rules)], Some(ghosts), &around, &mut out);
         *own = all[0];

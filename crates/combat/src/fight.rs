@@ -1,6 +1,6 @@
 //! The server's side of a fight: also fair between two of whom one has a slow connection.
 use crate::contact::{step, Contact, Kind, Pairs, NEAR};
-use crate::feet::Around;
+use crate::feet::{Around, Reach};
 use crate::fighter::*;
 use crate::maths::*;
 use crate::numbers::Rules;
@@ -462,7 +462,7 @@ impl Fight {
             } else if !verdict.near {
                 events.push(event(What::Missed, 0));
             } else {
-                let damage = if (place.wounds)(b.by, struck) { b.damage } else { 0 };
+                let damage = if (place.reach)(b.by, struck) == Reach::Wounds { b.damage } else { 0 };
                 events.push(event(What::Wound, damage));
                 let throws = grabs.then(|| can_be_thrown(rules, &self.fighters[struck]));
                 let died = wound(rules, &mut self.fighters[struck], b.part, damage, b.way);
@@ -544,6 +544,7 @@ fn goes_on(
     let mut fighters = who.map(|i| before[i]);
     let mut input = who.map(|i| input[i]);
     let mut pairs = Pairs { first, ..Pairs::default() };
+    let place = &Around { reach: &|a, b| (place.reach)(who[a], who[b]), ..*place };
     input[on].buttons &= !(BRACE | POWER);
     fighters[on].guard = 0;
     while fighters[by].phase == SWING && fighters[by].spent == 0 {

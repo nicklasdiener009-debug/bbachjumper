@@ -18,7 +18,7 @@ mod walls;
 
 pub use contact::{reached, step, Contact, Ghost, Kind, Pairs};
 pub use crossbow::{is_stave, Crossbow, CROSSBOW};
-pub use feet::Around;
+pub use feet::{Around, Reach};
 pub use fight::{Event, Fight, What, MOST_FIGHTERS};
 pub use fighter::{
     blend, side_of, Fighter, Gear, Input, Parts, Plies, Pose, BRACE, DODGE, FREE, OPEN, POWER, RECOVER, SWING, WIND,

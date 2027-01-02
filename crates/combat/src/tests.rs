@@ -1800,7 +1800,7 @@ fn walks(land: i32, solids: &[ff_api::Box3], from: Pos, steps: usize) -> (Vec<i3
     let go = Input { forward: 100, face: Field::angle(EAST) as i32, ..Input::default() };
     let mut heights = vec![];
     for _ in 0..steps {
-        field.step(&mut fight, &r, &Land(land), &solids, &|_, _| true, &[go]);
+        field.step(&mut fight, &r, &Land(land), &solids, &|_, _| Reach::Wounds, &[go]);
         heights.push((fight.fighters[0].feet() / MM) as i32)
     }
     (heights, field.stands(&fight.fighters[0]).0)
@@ -1859,8 +1859,8 @@ fn a_fight_upstairs_is_the_same_fight() {
         for step in 0..900 {
             let input = crowd.input(&fights[0].fighters, fights[0].step);
             let twice: Vec<_> = input.iter().chain(&input).copied().collect();
-            let below = field.step(&mut fights[0], &r, &Land(0), &Built(vec![]), &|_, _| true, &input);
-            let above = field.step(&mut fights[1], &r, &Land(0), &floor, &|_, _| true, &input);
+            let below = field.step(&mut fights[0], &r, &Land(0), &Built(vec![]), &|_, _| Reach::Wounds, &input);
+            let above = field.step(&mut fights[1], &r, &Land(0), &floor, &|_, _| Reach::Wounds, &input);
             assert_eq!(above.len(), below.len());
             for (a, b) in above.iter().zip(&below) {
                 assert_eq!((a.what, a.by, a.damage, a.place.y), (b.what, b.by, b.damage, b.place.y + 3000 * MM));
@@ -1868,7 +1868,7 @@ fn a_fight_upstairs_is_the_same_fight() {
             for (a, b) in fights[1].fighters.iter().zip(&fights[0].fighters) {
                 assert_eq!(Fighter { floor: 0, ..*a }, *b, "{seed} {step}");
             }
-            field.step(&mut fights[2], &r, &Land(0), &floor, &|_, _| true, &twice);
+            field.step(&mut fights[2], &r, &Land(0), &floor, &|_, _| Reach::Wounds, &twice);
             assert!(fights[2].fighters[..4].iter().all(|f| f.floor == 3000 * MM));
             for e in &fights[2].fighters[4..] {
                 assert_eq!(e.floor, 0);
@@ -1937,7 +1937,7 @@ fn a_fight_can_end_at_any_place() {
                 (i.forward, i.face) = (100, ((step / 90 * 137 + k as i32 * 40) % 360) * 1000);
             }
             let was: Vec<_> = fight.fighters.iter().map(|f| (field.stands(f).0, f.fall)).collect();
-            field.step(&mut fight, &r, &land, &solids, &|_, _| true, &input);
+            field.step(&mut fight, &r, &land, &solids, &|_, _| Reach::Wounds, &input);
             for (f, (was, fell)) in fight.fighters.iter_mut().zip(was) {
                 f.life = 100_000;
                 let at = field.stands(f).0;
@@ -1964,7 +1964,7 @@ fn feet_slide_along_and_stop_calmly() {
         fight.join(f);
         let go = Input { forward: 100, face: Field::angle(EAST / 2) as i32, ..Input::default() };
         for _ in 0..200 {
-            field.step(&mut fight, &r, &Land(land), &Built(solids.to_vec()), &|_, _| true, &[go]);
+            field.step(&mut fight, &r, &Land(land), &Built(solids.to_vec()), &|_, _| Reach::Wounds, &[go]);
         }
         field.stands(&fight.fighters[0]).0
     };
@@ -2014,7 +2014,14 @@ fn an_edge_or_a_wall_saves_nobody() {
                     let face = Field::angle(west) as i32;
                     let b = Input { yaw: 10_000, pitch: 55_000, seen, face, forward: back, ..Input::default() };
                     let had = fight.blows.len();
-                    said.extend(field.step(&mut fight, &r, &Land(0), &Built(solids.clone()), &|_, _| true, &[a, b]));
+                    said.extend(field.step(
+                        &mut fight,
+                        &r,
+                        &Land(0),
+                        &Built(solids.clone()),
+                        &|_, _| Reach::Wounds,
+                        &[a, b],
+                    ));
                     if shoved && fight.blows.len() > had {
                         fight.fighters[1].push(&r, -3000 * MM, 0)
                     }
@@ -2053,7 +2060,7 @@ fn a_fall_is_no_way_out() {
                 let a = Input { yaw, pitch, buttons, seen, face: Field::angle(EAST) as i32, ..Input::default() };
                 let face = Field::angle(EAST * 3) as i32;
                 let b = Input { yaw: 10_000, pitch: 55_000, seen, face, ..Input::default() };
-                said.extend(field.step(&mut fight, &r, &Land(0), &Built(vec![]), &|_, _| true, &[a, b]));
+                said.extend(field.step(&mut fight, &r, &Land(0), &Built(vec![]), &|_, _| Reach::Wounds, &[a, b]));
             }
             assert!(said.iter().all(|e| e.what != What::Missed), "{late} late, from {from}: {said:?}");
             landed += said.iter().filter(|e| e.what == What::Wound).count();
@@ -2074,7 +2081,7 @@ fn a_fall_is_no_way_out() {
         }
     }
     for _ in 0..400 {
-        field.step(&mut fight, &r, &Deep, &Built(vec![]), &|_, _| true, &[Input::default()]);
+        field.step(&mut fight, &r, &Deep, &Built(vec![]), &|_, _| Reach::Wounds, &[Input::default()]);
     }
     assert!(Fight::from_bytes(&fight.to_bytes()).is_ok_and(|copy| copy == fight));
 }
@@ -2102,7 +2109,7 @@ fn whoever_has_no_sword_can_still_be_struck() {
             let b = Input { yaw, pitch, seen, buttons: BRACE | POWER, forward: 100, ..Input::default() };
             let at = field.middle.plus(Pos::new(0, 0, 1100 + (n - 40).clamp(0, 30) * away));
             field.follow(&mut fight.fighters[1], at, 0);
-            events.extend(field.step(&mut fight, &r, &Land(0), &Built(vec![]), &|_, _| true, &[a, b]));
+            events.extend(field.step(&mut fight, &r, &Land(0), &Built(vec![]), &|_, _| Reach::Wounds, &[a, b]));
             let stands = field.stands(&fight.fighters[1]).0;
             assert!(stands.distance(at) <= 60, "{stands:?} {at:?}");
             assert!(fight.fighters[1].phase == FREE || fight.fighters[1].life < 100_000);
@@ -2178,13 +2185,14 @@ fn fights_come_together_and_part() {
         let inputs = [crowds[0].input(&one.fighters, one.step), crowds[1].input(&two.fighters, two.step)];
         let level = |_: i64, _: i64| (0, true);
         let raised = |_: i64, _: i64| (3000 * MM, true);
-        let mut expected = one.step(&r, &Around { walls: &[], land: &level, wounds: &|_, _| true }, &inputs[0]);
-        expected.extend(two.step(&r, &Around { walls: &[], land: &level, wounds: &|_, _| true }, &inputs[1]));
+        let mut expected = one.step(&r, &Around { walls: &[], land: &level, reach: &|_, _| Reach::Wounds }, &inputs[0]);
+        expected.extend(two.step(&r, &Around { walls: &[], land: &level, reach: &|_, _| Reach::Wounds }, &inputs[1]));
         let mut got = match &mut parted {
-            None => both.step(&r, &Around { walls: &[], land: &level, wounds: &|_, _| true }, &inputs.concat()),
+            None => both.step(&r, &Around { walls: &[], land: &level, reach: &|_, _| Reach::Wounds }, &inputs.concat()),
             Some((a, b)) => {
-                let mut got = a.step(&r, &Around { walls: &[], land: &level, wounds: &|_, _| true }, &inputs[0]);
-                got.extend(b.step(&r, &Around { walls: &[], land: &raised, wounds: &|_, _| true }, &inputs[1]));
+                let mut got =
+                    a.step(&r, &Around { walls: &[], land: &level, reach: &|_, _| Reach::Wounds }, &inputs[0]);
+                got.extend(b.step(&r, &Around { walls: &[], land: &raised, reach: &|_, _| Reach::Wounds }, &inputs[1]));
                 got
             }
         };
