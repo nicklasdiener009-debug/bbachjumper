@@ -1070,7 +1070,8 @@ typedef struct FfLook {
     int32_t why;      /* FF_OK, or why it can't be done */
     const FfStack *cost; /* of all of it, also when it can't be done */
     size_t cost_count;
-    const uint32_t *marked; /* of FF_GHOST_SECTION: what moves, where it still stands. Empty for a copy */
+    const uint32_t *marked; /* of FF_GHOST_SECTION: what moves, where it still stands. Empty for a copy.
+                             * Of a FF_GHOST_BLOCK that is FF_BLOCKED: what stands in its way */
     size_t marked_count;
     const FfPiece *pieces; /* of FF_GHOST_SECTION: where everything would stand. `pos` and `turn` are its middle */
     size_t piece_count;

@@ -765,6 +765,9 @@ impl Look {
                 (f.ghost, f.turn, f.extent) = (1, (*turn).into(), size.into());
                 f.pos = places.first().map_or(FfPos::default(), FfPos::from);
                 new.points = places.iter().map(FfPos::from).collect();
+                if matches!(plan.allowed, Err(ff_api::Refusal::Blocked {})) {
+                    new.marked = client.in_the_way(kind, places, *turn, *size).iter().map(|e| e.0).collect();
+                }
             }
             Ghost::Line { kind, points, from, to } => {
                 (f.ghost, f.list, f.id) = (2, 4, kind.0.into());
