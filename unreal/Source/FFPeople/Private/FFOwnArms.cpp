@@ -43,7 +43,12 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	const bool bOwnEyes = Camera && Frame.me.player >= 0 && !Frame.steers && FVector::Dist(Camera->GetComponentLocation(), FFPlace::Vector(Frame.me.feet)) < EyesNear * Size;
 	DrawOwnToolArm(Link, Frame, bOwnEyes ? Camera : nullptr, Time);
 	const FfSword* Sword = bOwnEyes ? FFPerson::SwordOf(Frame, uint32(Frame.me.player)) : nullptr;
-	const Work Now = bOwnEyes && !Sword ? FFPerson::Own(Frame) : Work{};
+	Work Now = bOwnEyes && !Sword ? FFPerson::Own(Frame) : Work{};
+	if (char Name[64] = {}; Now.What == Does::Gathering && Now.InHand >= 0)
+	{
+		Link.Library().name(Link.Client(), FF_ITEM, Now.InHand, Name, sizeof(Name));
+		Now.What = FFPerson::ByTool(Now.What, Name);
+	}
 	const bool bShows = Now.Gesture != Shows::Nothing && Now.Gesture != Shows::Nods && Now.Gesture != Shows::ShakesHead;
 	const bool bBusy = Now.What != Does::Nothing || Now.bCarries || bShows;
 	// The hands on the reins stay over the horse's neck when the rider looks around, and those on the oars stay on them.

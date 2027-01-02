@@ -1,6 +1,7 @@
 #pragma once
 // What everybody does with their hands, out of what the library tells: the only file of this module that knows how the
 // library says it. Plain C++, tested without the engine (unreal/Make/test_people.py).
+#include <cstring>
 #include <type_traits>
 
 #include "FFPersonPose.h"
@@ -25,6 +26,14 @@ namespace FFPerson
 
 	/// The library says degrees, up is positive; drawing counts in radians.
 	inline float LooksUp(float Degrees) { return Degrees * (Whole / 360); }
+
+	/// Gathering with a spade or a sickle, by the name of what is in the hand: the library tells only felling and mining apart.
+	inline Does ByTool(Does What, const char* Item)
+	{
+		const size_t Long = Item ? std::strlen(Item) : 0;
+		const auto Ends = [&](const char* With) { const size_t N = std::strlen(With); return Long >= N && std::strcmp(Item + Long - N, With) == 0; };
+		return What != Does::Gathering ? What : Ends("_spade") ? Does::Digging : Ends("_sickle") ? Does::Reaping : What;
+	}
 
 	/// Out of a body that says it itself.
 	template <class Body> Work Told(const Body& Is, double Time)

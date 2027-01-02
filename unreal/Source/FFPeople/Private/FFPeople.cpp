@@ -218,7 +218,7 @@ bool AFFPeople::Load()
 		{
 			// On a ladder the hands hold the rungs a little under the eyes: of somebody who looks level they are lifted into the picture.
 			// A swing goes from behind the head to the feet, so what counts is where the blow lands: a little below the middle.
-			New->Below[I] = I >= uint32(Does::Opening) ? ActBelow(Does(I)) : Does(I) == Does::Climbing ? 52.f : Does(I) == Does::Chopping ? 59.f : Does(I) == Does::Mining ? 66.f : FMath::RadiansToDegrees(New->Moves.Below(Does(I)));
+			New->Below[I] = I >= uint32(Does::Opening) && I <= uint32(Does::Shrinking) ? ActBelow(Does(I)) : Does(I) == Does::Climbing ? 52.f : Does(I) == Does::Chopping ? 59.f : Does(I) == Does::Mining || Does(I) == Does::Digging ? 66.f : Does(I) == Does::Reaping ? 62.f : FMath::RadiansToDegrees(New->Moves.Below(Does(I)));
 		}
 		Arms = NewBody(Mesh);
 		ArmsTool = NewTool();
@@ -1175,7 +1175,12 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		// To the nearest picture, not always to the one after.
 		if (bNew || One.Waited >= Every - Time * 0.5f)
 		{
-			const Work Now = FFPerson::Of(Is, Frame);
+			Work Now = FFPerson::Of(Is, Frame);
+			if (char Name[64] = {}; Now.What == Does::Gathering && Now.InHand >= 0)
+			{
+				Link.Library().name(Link.Client(), FF_ITEM, Now.InHand, Name, sizeof(Name));
+				Now.What = FFPerson::ByTool(Now.What, Name);
+			}
 			// Whoever wasn't seen for a while, or got on or off, is there at once.
 			const float Until = bNew || One.Waited > 0.25f || One.bRode != (Ride != nullptr) ? 0.f : Every;
 			const FFPerson::Fighting Fight = Sword ? One.Stop.Step(FFPerson::Held(*Sword), One.Waited) : FFPerson::Fighting{};
