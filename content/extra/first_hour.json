@@ -80,14 +80,21 @@
     "recipes": [
      "nail",
      "iron_axe",
-     "iron_pick"
+     "iron_pick",
+     "flax_fibre",
+     "linen_thread",
+     "rope"
     ],
     "machines": [
      "shaping_bench",
+     "chest",
+     "wood_engine",
      "horse_mill"
     ],
     "transports": [
-     "shaft_1"
+     "shaft_1",
+     "belt_1",
+     "goods_post"
     ],
     "structures": [
      "plank_floor",
@@ -124,14 +131,9 @@
      "text": "unlock.first_tools.task_1",
      "done_when": [
       {
-       "kind": "build",
-       "machine": "horse_mill",
+       "kind": "drive",
+       "like": "wood_engine",
        "amount": 1
-      },
-      {
-       "kind": "feed",
-       "machine": "horse_mill",
-       "item": "barley"
       }
      ]
     },
@@ -144,11 +146,9 @@
        "amount": 1
       },
       {
-       "kind": "join",
-       "from": "horse_mill",
-       "to": [
-        "shaping_bench"
-       ]
+       "kind": "driven",
+       "machine": "shaping_bench",
+       "like": "wood_engine"
       }
      ]
     },
@@ -185,7 +185,6 @@
     ],
     "machines": [
      "farmstead",
-     "chest",
      "trencher_table"
     ]
    },
@@ -199,11 +198,9 @@
        "amount": 1
       },
       {
-       "kind": "join",
-       "from": "horse_mill",
-       "to": [
-        "farmstead"
-       ]
+       "kind": "driven",
+       "machine": "farmstead",
+       "like": "wood_engine"
       }
      ]
     },
@@ -214,11 +211,6 @@
        "kind": "build",
        "machine": "chest",
        "amount": 1
-      },
-      {
-       "kind": "hold",
-       "item": "barley",
-       "amount": 40
       }
      ]
     }
@@ -239,10 +231,7 @@
    ],
    "gives": {
     "recipes": [
-     "iron_strap",
-     "flax_fibre",
-     "linen_thread",
-     "rope"
+     "iron_strap"
     ],
     "machines": [
      "hearth"
@@ -325,21 +314,9 @@
        "amount": 1
       },
       {
-       "kind": "join",
-       "from": "horse_mill",
-       "to": [
-        "mine_head_1"
-       ]
-      }
-     ]
-    },
-    {
-     "text": "unlock.first_mine.task_2",
-     "done_when": [
-      {
-       "kind": "build",
-       "machine": "horse_mill",
-       "amount": 2
+       "kind": "driven",
+       "machine": "mine_head_1",
+       "like": "wood_engine"
       }
      ]
     }
@@ -366,10 +343,6 @@
     "recipes": [
      "wet_brick",
      "cut_stone"
-    ],
-    "transports": [
-     "belt_1",
-     "goods_post"
     ]
    },
    "tasks": [
@@ -5197,6 +5170,7 @@
    "wall_store",
    "water_wheel",
    "weaving_shed",
+   "wood_engine",
    "work_bench"
   ],
   "transports": [

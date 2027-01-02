@@ -1998,6 +1998,10 @@
     "from_tier": 0
    },
    {
+    "machine": "wood_engine",
+    "from_tier": 0
+   },
+   {
     "machine": "coal_engine",
     "from_tier": 0
    },
@@ -2019,6 +2023,10 @@
   "fits": [
    {
     "machine": "horse_mill",
+    "from_tier": 0
+   },
+   {
+    "machine": "wood_engine",
     "from_tier": 0
    },
    {

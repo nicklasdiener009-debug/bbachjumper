@@ -77,9 +77,20 @@ fn a_team_learns_what_it_does() {
 #[test]
 fn a_shaft_leads_on_through_a_machine() {
     let mut g = Game::new(easy_content(true));
-    g.conjure(&["barley", "plank", "peg", "iron_bar", "nail", "iron_strap", "timber_beam", "rope", "plank"]);
+    g.conjure(&[
+        "limestone",
+        "oak_log",
+        "plank",
+        "peg",
+        "iron_bar",
+        "nail",
+        "iron_strap",
+        "timber_beam",
+        "rope",
+        "plank",
+    ]);
     let at = g.pos();
-    let mill = g.place("horse_mill", at.x + 12_000, at.z + 8000, 0);
+    let mill = g.place("wood_engine", at.x + 12_000, at.z + 8000, 0);
     let press = g.place("joiner_bench", at.x, at.z + 8000, 0);
     let bench = g.place("shaping_bench", at.x - 12_000, at.z + 8000, 0);
     let ports = |g: &Game, e: EntityId| {
@@ -88,8 +99,10 @@ fn a_shaft_leads_on_through_a_machine() {
         (side(-1).unwrap() as u8, side(1).unwrap() as u8)
     };
     let (west, east) = ports(&g, press);
+    g.run(90);
+    assert_eq!(done(&g.w, &g, "first_tools"), [false; 3], "a cold engine turns nothing");
     g.connect("shaft_1", port(mill, 1), port(press, east));
-    let item = g.item("barley");
+    let item = g.item("oak_log");
     g.walk(at.x + 8000, at.z);
     g.act(PlayerCommand::Put { entity: mill, item, amount: 20 });
     g.run(90);

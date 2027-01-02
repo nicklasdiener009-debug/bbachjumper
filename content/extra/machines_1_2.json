@@ -1154,6 +1154,52 @@
   ]
  },
  {
+  "id": "wood_engine",
+  "name": "Wood Fire Engine",
+  "kind": "generator",
+  "stage": "settlement",
+  "size_cm": [
+   500,
+   500,
+   600
+  ],
+  "ports": [
+   {
+    "id": "belt_in_1",
+    "kind": "belt",
+    "flow": "in",
+    "pos_cm": [
+     0,
+     100,
+     -300
+    ],
+    "facing": "south"
+   },
+   {
+    "id": "drive",
+    "kind": "shaft",
+    "flow": "out",
+    "pos_cm": [
+     -250,
+     150,
+     0
+    ],
+    "facing": "west"
+   }
+  ],
+  "tiers": [],
+  "slots": [
+   {
+    "slot": "works",
+    "from_tier": 0,
+    "parts": [
+     "choke_plate",
+     "forced_draught"
+    ]
+   }
+  ]
+ },
+ {
   "id": "water_wheel",
   "name": "Water Wheel",
   "kind": "generator",

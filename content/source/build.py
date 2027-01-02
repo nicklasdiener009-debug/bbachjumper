@@ -105,7 +105,8 @@ MACH = {
 "pasture": ("Pasture Yard",2,"extractor",(1600,500,1600),4000,0,0,1,0,"20 timber_frame, 20 iron_fitting, 20 fodder",G(extracts=GROUP["pasture"],extract_per_min=60)),
 "water_intake": ("Water Intake",2,"extractor",(1000,800,1000),15000,0,0,0,1,"10 windlass, 20 copper_foil, 8 brick_panel",G(extracts=GROUP["spring"],extract_per_min=1000)),
 "oil_well": ("Rock Oil Well",3,"extractor",(1000,2000,1200),32000,0,0,0,1,"10 steel_frame, 10 gearbox, 20 lead_sheet",G(extracts=GROUP["seep"],extract_per_min=900)),
-"horse_mill": ("Horse Mill",1,"generator",(1000,500,1000),0,1,0,0,0,"30 plank, 20 peg",G(source="fuel",generates_w=20000,fuels=[("barley",6000),("chaff",4000),("fodder",20000)])),
+"horse_mill": ("Horse Mill",1,"generator",(1000,500,1000),0,1,0,0,0,"30 plank, 20 peg",G(source="fuel",generates_w=24000,fuels=[("barley",6000),("chaff",4000),("fodder",20000)])),
+"wood_engine": ("Wood Fire Engine",1,"generator",(500,500,600),0,1,0,0,0,"15 plank, 10 peg, 6 iron_bar, 20 limestone",G(source="fuel",generates_w=15000,fuels=[("oak_log",8000),("birch_log",7000),("pine_log",6000),("charcoal",9000)])),
 "water_wheel": ("Water Wheel",1,"generator",(300,900,900),0,0,0,0,0,"10 timber_frame, 8 cog_wheel, 4 iron_axle, 40 brick",G(source="water",generates_w=40000)),
 "windmill": ("Windmill",2,"generator",(1200,2600,1200),0,0,0,0,0,"12 linen_cloth, 6 gear_pair, 20 cut_stone, 10 braced_frame",G(source="wind",generates_w=60000,min_w=20000,max_w=100000,high={"from_m":200,"speed_pct":25})),
 "coal_engine": ("Coal Fire Engine",2,"generator",(1000,1800,2400),0,1,1,0,0,"12 brick_panel, 10 braced_frame, 30 copper_foil",G(source="fuel",generates_w=140000,fuels=[("coal",4000),("coke",5500),("charcoal",3000)],needs=[{"item":"water","per_min":300}])),
@@ -174,7 +175,7 @@ for i,(name,st,kind,size,w,si,li,so,lo,cost,x) in MACH.items():
     if kind in ("crafter","extractor"):  # better tiers, each run by a key part
         e["tiers"] = [{"name":f"{t} {name}","stage":SID[n-1],"speed_pct":sp,"power_pct":pw,"build_cost":parts(c),"key_part":k} for t,n,sp,pw,k,c in TIERS if n > st]
         if not e["tiers"]: del e["tiers"]
-    if kind == "generator" and "fuels" in x and i != "horse_mill":   # engines are rebuilt with better materials. No key part: a raid must never stop a whole factory
+    if kind == "generator" and "fuels" in x and i not in ("horse_mill", "wood_engine"):   # engines are rebuilt with better materials. No key part: a raid must never stop a whole factory
         e["tiers"] = [{"name":f"{t} {name}","stage":SID[n-1],"speed_pct":sp,"power_pct":fu,"build_cost":parts(c)} for t,n,sp,fu,c in ENGINE_TIERS if n > st]
         if not e["tiers"]: del e["tiers"]
     machines.append(e)
@@ -437,6 +438,7 @@ for u in unlocks:
     if u["how"] == "start": closure[u["id"]] = set(); continue
     d = {x for x in direct(u) if pos[x] < pos[u["id"]]} or {unlocks[0]["id"]}
     if u["id"] in EARLY - {"first_camp"}: d = {unlocks[pos[u["id"]]-1]["id"]}   # the first steps are one path
+    if u["id"] == "fire_and_iron": d = {"first_tools"}   # farming is its own way beside industry, never a gate
     closure[u["id"]] = set().union(d, *(closure[x] for x in d))
     u["needs"] = sorted((x for x in d if not any(x in closure[y] for y in d if y != x)), key=pos.get)
 FINDS = [("tripwire",3),("goose_pen",3),("alarm_bell",4),("mirror_tower",4),("portcullis",4),("kennel",4),("clockwork_guard",3),("homing_stone",5)]
@@ -508,7 +510,7 @@ balance+=[{"id":"sites_per_team","value":5,"unit":"sites","min":1,"max":20,"note
  {"id":"site_lapse_hours","value":24,"unit":"hours","min":1,"max":720,"note":"So long the empty start site of a team stays its own when no machine works there."}]
 
 # when each task of a lesson counts as done
-FIELDS={"hold":("item","amount"),"make":("item","amount"),"by_hand":("item","amount"),"build":("machine","amount"),"join":("from","to"),"run":("machine","recipe","runs"),"feed":("machine","item")}
+FIELDS={"hold":("item","amount"),"make":("item","amount"),"by_hand":("item","amount"),"build":("machine","amount"),"join":("from","to"),"run":("machine","recipe","runs"),"feed":("machine","item"),"drive":("like","amount"),"driven":("machine","like")}
 for l in (H/"first_hour.txt").read_text().splitlines():
     if not l or l.startswith("#"): continue
     u,n,cs=l.split(" | "); tasks=next(x for x in unlocks if x["id"]==u).setdefault("tasks",[])

@@ -2,17 +2,17 @@
 # hold item n: so many in the bags and chests of the team. make item n: so many made since the lesson began, by hand or by a machine.
 # by_hand item n: made by hand. build thing n: the team has so many standing. join a b: a shaft or belt path leads from an a to a b; b/c means one of the two.
 # run machine recipe n: a machine of that kind finished n runs of that recipe. feed machine item: the item lies in that machine.
+# drive like n: so many engines, mills or wheels of any kind stand, those that burn something with some of it inside; the hints speak of `like`. driven machine like: a shaft leads from any of them to that machine.
 first_camp | 1 | hold stone_axe 1, hold stone_pick 1
 first_camp | 2 | by_hand plank 20, by_hand iron_bar 10
-first_tools | 1 | build horse_mill 1, feed horse_mill barley
-first_tools | 2 | build shaping_bench 1, join horse_mill shaping_bench
+first_tools | 1 | drive wood_engine 1
+first_tools | 2 | build shaping_bench 1, driven shaping_bench wood_engine
 first_tools | 3 | run shaping_bench plank 5
-the_first_field | 1 | build farmstead 1, join horse_mill farmstead
-the_first_field | 2 | build chest 1, hold barley 40
+the_first_field | 1 | build farmstead 1, driven farmstead wood_engine
+the_first_field | 2 | build chest 1
 fire_and_iron | 1 | build hearth 1, run hearth iron_bar 5
 fire_and_iron | 2 | run shaping_bench iron_strap 5
-first_mine | 1 | build mine_head_1 1, join horse_mill mine_head_1
-first_mine | 2 | build horse_mill 2
+first_mine | 1 | build mine_head_1 1, driven mine_head_1 wood_engine
 moving_goods | 1 | join mine_head_1 hearth
 moving_goods | 2 | join hearth shaping_bench, run shaping_bench nail 10
 flax_and_copper | 1 | build mill 1, run mill flax_fibre 10

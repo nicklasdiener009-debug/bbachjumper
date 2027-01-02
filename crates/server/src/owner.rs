@@ -180,6 +180,7 @@ impl Server {
         for id in theirs {
             self.throw_out(id, SENT_OUT)?;
         }
+        self.home.save_point(self.opening.content)?;
         let entry = Entry::Vacate { name: name.into(), code: JoinCode::from_random(crate::files::random()) };
         let _ = self.home.carry_out(&entry)?;
         // A trip that is under way goes on for whoever comes back.
