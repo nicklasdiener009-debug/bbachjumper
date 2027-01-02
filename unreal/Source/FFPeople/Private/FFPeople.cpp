@@ -940,7 +940,7 @@ void AFFPeople::AddWalkers(const UFFLinkSubsystem& Link, const FfFrame& Frame, T
 		const double Bites = In->WalkSince + 0.35 * I + Is.Ate;
 		if (Is.Ate >= 0.0 && Now - Bites < FFPerson::Takes(FFPerson::Does::Shrinking))
 		{
-			Body.doing = FF_SHRINKING;
+			Body.doing = FFPerson::LastTold; // shrinking
 			Body.doing_since = uint64(Bites * 20.0);
 			Body.in_hand = Link.Library().find(Link.Client(), FF_ITEM, "millcap_bite");
 		}
