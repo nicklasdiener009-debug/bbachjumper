@@ -87,6 +87,16 @@ impl Machine {
         }
     }
 
+    /// One example with the real recipe, for the first shaping machine.
+    pub fn example(&self, kit: &Kit) -> Option<String> {
+        let now = &self.about["now"];
+        if self.about["machine"] != "shaping_bench" || list(&now["inputs"]).is_empty() {
+            return None;
+        }
+        let (inputs, outputs) = (spoken(kit, &now["inputs"]), spoken(kit, &now["outputs"]));
+        Some(kit.words.with("first.shape", &[("inputs", &inputs), ("outputs", &outputs)]))
+    }
+
     fn wish(&self, mut what: Value) -> Next {
         what["entity"] = json!(self.entity);
         Next::Wish(what)

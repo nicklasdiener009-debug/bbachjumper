@@ -582,6 +582,11 @@ impl Hud {
     }
 
     /// Home from an expedition, or back after being away: a leaf of its own.
+    /// Which of the lessons runs, 0 while that is not known.
+    pub fn lesson_order(&self) -> u32 {
+        num(&self.lesson["order"]) as u32
+    }
+
     pub fn tell_home(&mut self, news: Value) {
         match &self.home {
             Some(_) => self.after_home = Some(news),

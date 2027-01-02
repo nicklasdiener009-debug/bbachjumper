@@ -2122,6 +2122,21 @@ fn one_press_makes_one() {
     assert!(p.menus.place_of("Craft 2").is_some(), "the next is one again");
 }
 
+/// In the first lesson the crafting page says how one thing is made; the player puts the tip away for good.
+#[test]
+fn the_first_tip_is_put_away() {
+    let mut p = Player::new();
+    p.door.1.insert("lesson", json!({"order": 1, "unlock": "", "tasks": []}));
+    p.rest();
+    p.open(Screen::Craft);
+    assert!(p.menus.place_of("Got it").is_some());
+    p.click("Got it");
+    p.rest();
+    assert!(p.menus.place_of("Got it").is_none(), "put away");
+    let kept = p.wants().iter().any(|w| matches!(w, Want::Set { what, .. } if what == "tip_make"));
+    assert!(kept, "the engine is asked to keep it");
+}
+
 /// A thing that is missing tells where it comes from, and what is kept in sight shows during play.
 #[test]
 fn a_missing_thing_tells_where_it_comes_from() {

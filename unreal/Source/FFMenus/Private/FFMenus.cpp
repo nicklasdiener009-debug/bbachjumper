@@ -59,6 +59,9 @@ namespace
 		{TEXT("music"), 0.0, 100.0, TEXT("ff.VolumeMusic")},
 		{TEXT("voices"), 0.0, 100.0, TEXT("ff.VolumeVoices")},
 		{TEXT("voice_others"), 0.0, 1.0, TEXT("ff.VoiceOthers"), 0.0, 1.0, true},
+		// Tips of the first minutes that were put away.
+		{TEXT("tip_make"), 0.0, 1.0, nullptr},
+		{TEXT("tip_shape"), 0.0, 1.0, nullptr},
 		// The library draws all menus in this size.
 		{TEXT("text"), 80.0, 115.0, nullptr},
 		// -1 leaves the picture as the game came.
