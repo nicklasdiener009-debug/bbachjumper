@@ -89,6 +89,8 @@ pub struct Options {
     /// With `new`: the home of one team for good, invite only, without raids. The save keeps it, so
     /// a world that is there already stays what it is.
     pub private: bool,
+    /// A private home is founded only by somebody who is invited: a server that has no owner of its own.
+    pub by_invitation: bool,
     /// Only who has the token with this hash founds the first team. Until then all others wait.
     pub owner: Option<[u8; 32]>,
     /// Where the owner's wishes come from, when they run this in their own program.
@@ -127,6 +129,7 @@ impl Default for Options {
             open_teams: false,
             one_team: false,
             private: false,
+            by_invitation: false,
             owner: None,
             desk: None,
             shut: false,
@@ -974,6 +977,11 @@ impl Server {
         if self.shut && self.options.owner != Some(hash) {
             return self.shut_out(id);
         }
+        let game = &self.home.game;
+        if self.options.by_invitation && game.is_private() && game.teams().0.next().is_none() && !game.has_invites() {
+            self.part(id, "Nobody has been invited to this home yet.", true, End::Other {});
+            return Ok(());
+        }
         if self.options.owner.is_some_and(|owner| owner != hash) && self.home.game.teams().0.next().is_none() {
             self.part(id, "The owner of this world has not begun yet.", true, End::Other {});
             return Ok(());
@@ -1100,6 +1108,10 @@ impl Server {
             self.send(id, &world);
         }
         self.clients.insert(id, Client::Playing(Box::new(guest)));
+    }
+
+    pub fn is_private(&self) -> bool {
+        self.home.game.is_private()
     }
 
     /// See `Game::land_changed`.

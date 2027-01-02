@@ -39,6 +39,12 @@ line, exactly as they are called in the game). After a moment the server takes t
 them out, and writes sent_out.txt. Their team gets a new code, without which they don't come back.
 sent_out.txt names it: keep it if they were the last of their team.
 
+A PRIVATE HOME
+Before the first start, put private = yes into settings.txt: a world for one team that only invited people
+enter, also the first. While the server runs, make a file invite.txt beside settings.txt with a name a line,
+exactly as that person is called in the game. The server takes the file and writes invited.txt with a line for
+each, good once and for 72 hours. Give each line only to the person it is for.
+
 COPIES
 Once a day, when nobody plays, the world is copied to the folder copies. The newest 7 are kept.
 To go back to one: stop the server (never while it runs), move the folder world away, copy the one you want in its

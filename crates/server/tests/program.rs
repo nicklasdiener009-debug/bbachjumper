@@ -234,3 +234,65 @@ fn a_kept_server_comes_back() {
     }
     assert!(waits.0.try_wait().unwrap().is_none());
 }
+
+/// A kept server of a private home: nobody founds it without an invitation, which is written by a file.
+#[test]
+fn a_kept_private_home_is_founded_by_invitation() {
+    let folder = Folder::new("kept-private");
+    let own = |name: &str| folder.0.join(name);
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/data");
+    std::fs::create_dir_all(own("maps")).unwrap();
+    copy_all(&data, &own("content/data"));
+    let content = Arc::new(ff_content::Content::load(&own("content/data")).unwrap());
+    let map = Arc::new(ff_terrain::Map::test_map(&content));
+    std::fs::write(own("maps/world.ffmap"), map.to_pack()).unwrap();
+    let port = std::net::UdpSocket::bind("0.0.0.0:0").unwrap().local_addr().unwrap().port();
+    let settings = format!("port = {port}\nfound-at = localhost:{port}\nprivate = yes\ncopies = 0\n");
+    std::fs::write(own("settings.txt"), settings).unwrap();
+    let mut call = Command::new(env!("CARGO_BIN_EXE_ff-server"));
+    let child = call.arg("keep").arg(&folder.0).stdout(std::process::Stdio::null()).spawn().unwrap();
+    struct Running(std::process::Child);
+    impl Drop for Running {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+    let _running = Running(child);
+    let wait_for = |name: &str| {
+        for _ in 0..600 {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            if let Ok(words) = std::fs::read_to_string(own(name)) {
+                return words;
+            }
+        }
+        panic!("no {name}");
+    };
+    let line_in = |words: &str| {
+        words.lines().map(str::trim).find(|l| l.starts_with("localhost:")).unwrap().replace("localhost", "127.0.0.1")
+    };
+    let open = wait_for("invitation.txt");
+    assert!(open.contains("invite.txt"), "{open}");
+    let come = |line: &str| {
+        let (address, code) = line.split_once('/').unwrap_or((line, ""));
+        let token = "a token that is long enough";
+        let (content, map) = (content.clone(), map.clone());
+        let mut client =
+            ff_client_core::Client::connect_with_code(content, map, address, "Ada", TeamId(u16::MAX), token, code)
+                .unwrap();
+        for _ in 0..600 {
+            client.update(16_667);
+            std::thread::sleep(FAST);
+            if client.state() != &ff_client_core::State::Connecting {
+                break;
+            }
+        }
+        client.state().clone()
+    };
+    let early = come(&line_in(&open));
+    assert!(early != ff_client_core::State::Playing, "nobody is invited yet: {early:?}");
+    std::fs::write(own("invite.txt"), "Ada\n").unwrap();
+    let invited = wait_for("invited.txt");
+    assert!(come(&line_in(&open)) != ff_client_core::State::Playing, "the address alone opens nothing");
+    assert_eq!(come(&line_in(&invited)), ff_client_core::State::Playing);
+}

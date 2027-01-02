@@ -336,8 +336,8 @@ impl Game {
         if self.has_key(name) {
             return Ok(());
         }
-        // A private home that somebody has begun: a new key comes by an invitation, and by nothing else.
-        if self.private && !self.codes.is_empty() {
+        // A private home that somebody has begun or is invited to: a new key comes by an invitation, and by nothing else.
+        if self.private && !(self.codes.is_empty() && self.invites.is_empty()) {
             let code = code.ok_or(No::NeedsCode)?;
             if code.is_empty() {
                 return Err(No::NeedsCode);
@@ -392,6 +392,11 @@ impl Game {
             return Err(No::TooManyPlayers);
         }
         Ok(())
+    }
+
+    /// Whether anybody has an invitation, ended or not.
+    pub(crate) fn has_invites(&self) -> bool {
+        !self.invites.is_empty()
     }
 
     /// What lets others into a team. `None` before its first member.
