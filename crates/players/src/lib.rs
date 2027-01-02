@@ -9,6 +9,7 @@ pub use walk::{at_water, crawl, on_ladder, step as walk, swims, Afloat, Motion, 
 use ff_api::{BodySize, Box3, Ground, PlayerId, Refusal, Solids, Stack, TeamId, LONGEST_NAME};
 use ff_base::{Bad, Pos, Reader, Wire, STEPS_PER_SECOND, STEPS_PER_TICK};
 use ff_content::{Amounts, Content, Form, ItemId, Recipe, RecipeId};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};
 
 /// Slots in the bag of a player (starting value).
@@ -200,6 +201,14 @@ impl Who {
         fits.then_some(one)
     }
 
+    /// The bag with the goods of the run that was begun back in it. `None` when they have no room there.
+    fn bag_for_another(&self, content: &Content) -> Option<Cow<'_, Bag>> {
+        let Some((_, taken)) = &self.working else { return Some(Cow::Borrowed(&self.player.bag)) };
+        let mut bag = self.player.bag.clone();
+        bag.add(content, taken).ok()?;
+        Some(Cow::Owned(bag))
+    }
+
     /// Gives what was used and made by a run that ends in this step.
     fn craft(
         &mut self,
@@ -208,10 +217,12 @@ impl Who {
     ) -> Option<(RecipeId, Vec<Stack>, Vec<Stack>)> {
         // No speed at all: the work waits, as when its bench is out of reach. The first job that can go on now goes
         // first, so that none without its bench, its goods or room for what it makes holds up the others.
-        let (bag, begun) = (&self.player.bag, self.working.is_some());
+        let begun = self.working.is_some();
+        // For another job than the one that was begun, the goods of that one come back into the bag first.
+        let bag = self.bag_for_another(content);
         let goes = |(k, (id, _)): (usize, &(RecipeId, u16))| {
             let Some(recipe) = content.recipe(*id).filter(|r| pace(*id, r) > 0) else { return false };
-            (k == 0 && begun) || leaves_room(content, bag, recipe)
+            (k == 0 && begun) || bag.as_ref().is_some_and(|bag| leaves_room(content, bag, recipe))
         };
         let next = self.queue.iter().enumerate().position(goes)?;
         if next > 0 {
