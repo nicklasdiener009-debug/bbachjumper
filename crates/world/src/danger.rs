@@ -17,6 +17,9 @@ const FAR_MM: u64 = 140_000;
 const WARNING: u64 = 20 * STEPS_PER_SECOND;
 /// So long hunters stay after somebody.
 const HUNT: u64 = 90 * STEPS_PER_SECOND;
+/// However high the heap, the plain goods of the crates count as this many chests at most: that draws hunters,
+/// but never the worst of the danger.
+const PLAIN_MOST_CHESTS: u64 = 4;
 /// No more than this are after one group.
 const MOST_HUNTERS: usize = 4;
 /// So many guards look who leaves at one place, and so near to each other two places are the same.
@@ -47,11 +50,24 @@ wire_struct! {
 }
 
 impl World {
-    fn worth(&self, goods: &BTreeMap<ff_content::ItemId, u32>) -> u64 {
-        let one = |(item, n): (&ff_content::ItemId, &u32)| {
-            u64::from(self.content.item(*item).map_or(0, |i| i.value)) * u64::from(*n)
-        };
-        goods.iter().map(one).sum()
+    /// What finds are worth to the guards, measured against a `chest`: of the `plain` goods that lie in the crates
+    /// only so much counts, everything else fully.
+    fn worth(
+        &self,
+        goods: &BTreeMap<ff_content::ItemId, u32>,
+        plain: &BTreeSet<ff_content::ItemId>,
+        chest: u64,
+    ) -> u64 {
+        let mut sum = (0, 0);
+        for (item, n) in goods {
+            let value = u64::from(self.content.item(*item).map_or(0, |i| i.value)) * u64::from(*n);
+            if plain.contains(item) {
+                sum.0 += value;
+            } else {
+                sum.1 += value;
+            }
+        }
+        sum.0.min(PLAIN_MOST_CHESTS.saturating_mul(chest)) + sum.1
     }
 
     /// The danger that a player's group is in, 0 outside of rounds.
@@ -69,11 +85,16 @@ impl World {
         if e.alarm.chest == 0 {
             return;
         }
-        // by group: what all of them have found, and who has most of it
-        let mut groups: BTreeMap<u32, (u64, u64, Vec<PlayerId>)> = BTreeMap::new();
+        // richer rounds hold richer things: what counts is how many of its chests they fill
+        let chest = self.round_chest_worth(e.alarm.chest);
+        let plain: BTreeSet<_> = e.loot.crates().flat_map(|(.., c)| &c.goods).map(|(item, _)| *item).collect();
+        // by group: what all of them have found, so that sharing out a heap changes nothing, and who has most of it
+        let mut groups: BTreeMap<u32, (BTreeMap<ff_content::ItemId, u32>, u64, Vec<PlayerId>)> = BTreeMap::new();
         for id in e.round.inside_players() {
             let Some(group) = e.round.group(id) else { continue };
-            let found = self.worth(&e.round.found(id, &self.carried()));
+            let goods = e.round.found(id, &self.carried());
+            // uncapped: whoever carries most is who they come after
+            let found = self.worth(&goods, &BTreeSet::new(), chest);
             let all = groups.entry(group).or_default();
             // the first in the list is who has most
             if all.2.is_empty() || found > all.1 {
@@ -82,7 +103,10 @@ impl World {
             } else {
                 all.2.push(id);
             }
-            all.0 += found;
+            for (item, n) in goods {
+                let sum = all.0.entry(item).or_default();
+                *sum = sum.saturating_add(n);
+            }
         }
         let left = (e.round.ends().saturating_mul(STEPS_PER_TICK)).saturating_sub(self.step);
         let late = left < self.number("expedition_danger_late_seconds", 480) * STEPS_PER_SECOND;
@@ -100,10 +124,9 @@ impl World {
         let old = e.alarm.groups.clone();
         let mut new = BTreeMap::new();
         let (mut told, mut hunts) = (vec![], vec![]);
-        for (group, (found, _, who)) in groups {
+        for (group, (goods, _, who)) in groups {
             let was = old.get(&group).copied().unwrap_or_default();
-            // a rich team finds richer things: what counts is how many chests of its own time they fill
-            let chest = self.chest_worth_for(who[0], e.alarm.chest);
+            let found = self.worth(&goods, &plain, chest);
             let mut level = from.iter().filter(|least| found >= **least * chest && found > 0).count() as u8;
             if late && level > 0 {
                 level = (level + 1).min(MOST_DANGER);
@@ -250,6 +273,55 @@ mod tests {
             assert!(w.send_hunters(player, 1));
             assert_eq!(w.guard_kind(captain), Kind::Captain);
         }
+    }
+
+    /// A great heap of plain goods never brings the worst danger, also when two share it; what is rare counts fully.
+    #[test]
+    fn a_heap_of_plain_goods_is_no_vault_prize() {
+        let content = Content::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/data")).unwrap();
+        let content = Arc::new(content);
+        let map = Map::test_map(&content);
+        let from = map.start(TeamId(1));
+        let mut pack = Pack::read(&map.to_pack()).unwrap();
+        pack.places.push(Place { kind: "entrance".into(), x: from.x, z: from.z });
+        let spot = Spot { kind: "chest".into(), place: "church".into(), tier: 4, pos: from };
+        pack.blocks = Blocks::new(vec![], vec![], vec![spot]).unwrap();
+        let map = Arc::new(Map::from_pack(&content, &pack.write()).unwrap());
+        let mut w = World::new(content.clone(), map, 7).unwrap();
+        let server = |w: &mut World, command| w.apply(&Command::Server { command }).unwrap();
+        server(&mut w, ServerCommand::Started { epoch: 1 });
+        server(&mut w, ServerCommand::OpenRound { size: Size::Duo {} });
+        let group: Vec<Arrival> = ["Ada", "Bo"]
+            .iter()
+            .enumerate()
+            .map(|(n, name)| {
+                let join = ServerCommand::Join { name: (*name).into(), team: TeamId(0) };
+                let player = server(&mut w, join).unwrap();
+                let trip = TripId { home: 1, epoch: 1, counter: n as u32 + 1 };
+                Arrival { player, trip, goods: Default::default() }
+            })
+            .collect();
+        let players: Vec<PlayerId> = group.iter().map(|a| a.player).collect();
+        server(&mut w, ServerCommand::Admit { group });
+        let loot = content.expedition_loot().unwrap();
+        let plain = loot.crates().flat_map(|(.., c)| &c.goods).next().unwrap().0;
+        for id in &players {
+            let bag = w.players.bag_mut(*id).unwrap();
+            *bag = ff_players::Bag::with_slots(vec![None; 200]);
+            let stack = content.item(plain).unwrap().stack;
+            let heap = ff_api::Stack { item: plain, amount: stack * 150 };
+            bag.add(&content, &[heap]).unwrap();
+        }
+        w.step = 0;
+        w.danger_grows();
+        assert_eq!(w.danger(players[0]), 2);
+        let goods: BTreeSet<_> = loot.crates().flat_map(|(.., c)| &c.goods).map(|(item, _)| *item).collect();
+        let items = (0u16..).map(ff_content::ItemId).zip(&content.items);
+        let (rare, best) = items.filter(|(id, _)| !goods.contains(id)).max_by_key(|(_, i)| i.value).unwrap();
+        let bag = w.players.bag_mut(players[1]).unwrap();
+        bag.add(&content, &[ff_api::Stack { item: rare, amount: best.stack * 20 }]).unwrap();
+        w.danger_grows();
+        assert_eq!(w.danger(players[0]), MOST_DANGER);
     }
 
     /// Times that no round can lead to are refused, or adding to them would stop the server.

@@ -1,10 +1,10 @@
 //! What is to be had on an expedition. A chest stays sealed until somebody takes from it. What is in it follows from the
-//! round, the chest and the stage of the team that opens it, so a team finds goods of its own time, and what a player
-//! is shown is what they get. Then it is drawn for good, and what they leave is there for the next.
+//! round, the chest and the one level of the round, which is that of the first team that was announced: everybody sees
+//! the same in the same chest, whoever looks first. Then it is drawn for good, and what they leave is there for the next.
 //!
 //! Drawings are the finds that count at home: each teaches the team one recipe or plan that nobody can research.
 
-use crate::guards::{flat, Kind};
+use crate::guards::Kind;
 use crate::wagons::crate_of;
 use crate::World;
 use ff_api::{EntityId, Event, PlayerId, Refusal, ServerCommand, Stack, TeamId};
@@ -99,7 +99,10 @@ impl World {
     pub(crate) fn team_ahead(&mut self, team: TeamId, stage: StageId, makes: &[ItemId]) -> Result<(), Refusal> {
         self.content.stage(stage).ok_or(Refusal::Invalid {})?;
         let e = self.expedition.as_mut().ok_or(Refusal::NotPossibleHere {})?;
-        e.spoils.teams.insert(team, Ahead { stage, makes: makes.iter().copied().collect() });
+        // the level of the round is fixed once; a team that comes later raises and lowers nothing
+        if e.spoils.teams.is_empty() {
+            e.spoils.teams.insert(team, Ahead { stage, makes: makes.iter().copied().collect() });
+        }
         Ok(())
     }
 
@@ -112,10 +115,15 @@ impl World {
         Ok(())
     }
 
-    /// Draws what lies in a chest of this tier for a team. `rare_pct`: how much more likely rare things are.
-    fn draw_loot(&self, team: TeamId, tier: u8, rare_pct: u64, sure: Option<Sure>, rng: &mut Rng) -> Vec<Stack> {
+    /// The level that the chests of the round are filled from, once a team has been announced.
+    fn level(&self) -> Option<&Ahead> {
+        self.expedition.as_ref().and_then(|e| e.spoils.teams.values().next())
+    }
+
+    /// Draws what lies in a chest of this tier. `rare_pct`: how much more likely rare things are.
+    fn draw_loot(&self, tier: u8, rare_pct: u64, sure: Option<Sure>, rng: &mut Rng) -> Vec<Stack> {
         let Some(e) = &self.expedition else { return vec![] };
-        let ahead = e.spoils.teams.get(&team);
+        let ahead = self.level();
         let Some(stage) = ahead.map(|a| a.stage).or_else(|| self.first_stage()) else { return vec![] };
         // the goods of the latest stage of which the team makes something: it never finds what it has yet to learn
         let mut stages: Vec<StageId> = e.loot.crates().filter(|c| c.1 == tier).map(|c| c.0).collect();
@@ -134,7 +142,6 @@ impl World {
             found.insert(item, amount);
         }
         let map = self.map.site(ff_api::SiteId(0)).map_or("", |s| s.id.as_str());
-        let wants = e.wants.get(&team).cloned().unwrap_or_default();
         let is_sure = |r: &Rare| sure.is_some_and(|(kind, _)| r.kind == kind);
         let mut rares: Vec<&Rare> = e.loot.of(stage, tier).into_iter().flat_map(|c| &c.rare).collect();
         if sure.is_some() && !rares.iter().any(|r| is_sure(r)) {
@@ -144,8 +151,8 @@ impl World {
             rares.extend(later.iter().flat_map(|(.., c)| &c.rare).find(|r| is_sure(r)));
         }
         for rare in rares {
-            let pct = u64::from(e.loot.strength(map, rare.kind)) * u64::from(e.loot.asked(&wants, rare.kind));
-            let chance = u64::from(rare.chance) * pct * rare_pct / 1_000_000;
+            let pct = u64::from(e.loot.strength(map, rare.kind));
+            let chance = u64::from(rare.chance) * pct * rare_pct / 10_000;
             let key = sure.filter(|_| rare.kind == "key_part").map_or(0, |(_, pct)| u64::from(pct) * ALL / 100);
             let hit = rng.below(ALL) < chance.max(key) || is_sure(rare);
             let mut at = rng.below(rare.one_of.iter().map(|(.., w)| u64::from(*w)).sum::<u64>().max(1));
@@ -160,7 +167,7 @@ impl World {
         found.into_iter().map(|(item, amount)| Stack { item, amount }).collect()
     }
 
-    fn in_chest(&self, team: TeamId, chest: EntityId) -> Option<Vec<Stack>> {
+    fn in_chest(&self, chest: EntityId) -> Option<Vec<Stack>> {
         let e = self.expedition.as_ref()?;
         if !e.spoils.sealed.contains(&chest) {
             return e.spoils.open.get(&chest).cloned();
@@ -170,19 +177,19 @@ impl World {
             Some(w) => (w.tier, Some((w.sure.as_str(), w.key_part_chance_pct))),
             None => (self.map.blocks().spots[chest.0 as usize - 1].tier, None),
         };
-        let stage = e.spoils.teams.get(&team).map_or(0, |a| order(&self.content, a.stage));
+        let stage = self.level().map_or(0, |a| order(&self.content, a.stage));
         let mut rng = Rng::new(self.seed, &format!("chest {} {stage}", chest.0));
-        Some(self.draw_loot(team, tier, 100, sure, &mut rng))
+        Some(self.draw_loot(tier, 100, sure, &mut rng))
     }
 
     /// What a player sees in the chests that are this near, one line for each thing.
     pub fn chests(&self, player: PlayerId, within_mm: u64) -> impl Iterator<Item = (EntityId, Pos, Stack)> + '_ {
-        let me = self.players.get(player).map(|p| (p.team, p.pos));
+        let me = self.players.get(player).map(|p| p.pos);
         let all = self.expedition.iter().flat_map(|e| e.spoils.sealed.iter().chain(e.spoils.open.keys()));
         let spots = all.filter_map(|id| Some((*id, self.chest_at(*id)?)));
         spots.flat_map(move |(id, at)| {
-            let near = me.filter(|(_, pos)| at.within(*pos, within_mm));
-            let what = near.and_then(|(team, _)| self.in_chest(team, id)).unwrap_or_default();
+            let near = me.is_some_and(|pos| at.within(pos, within_mm));
+            let what = near.then(|| self.in_chest(id)).flatten().unwrap_or_default();
             what.into_iter().map(move |stack| (id, at, stack))
         })
     }
@@ -212,8 +219,8 @@ impl World {
         entity: EntityId,
         stack: Stack,
     ) -> Result<(), Refusal> {
-        let team = self.players.get(player).ok_or(Refusal::NotInGame {})?.team;
-        let mut inside = self.in_chest(team, entity).ok_or(Refusal::NoSuchThing {})?;
+        self.players.get(player).ok_or(Refusal::NotInGame {})?;
+        let mut inside = self.in_chest(entity).ok_or(Refusal::NoSuchThing {})?;
         // before anything else, or the answers would tell what lies in a chest far away
         self.reaches(player, pos, self.chest_at(entity).ok_or(Refusal::Busy {})?)?;
         let line = inside.iter_mut().find(|s| s.item == stack.item && stack.amount > 0 && s.amount >= stack.amount);
@@ -261,28 +268,29 @@ impl World {
         self.first_stage().map_or(0, |stage| self.chest_worth(loot, stage))
     }
 
-    /// The same for the team of this player, or `else_` when nobody has told how far it is.
-    pub(crate) fn chest_worth_for(&self, player: PlayerId, else_: u64) -> u64 {
+    /// The same at the level of the round, or `else_` when no team has been announced.
+    pub(crate) fn round_chest_worth(&self, else_: u64) -> u64 {
         let Some(e) = &self.expedition else { return else_ };
-        let team = self.players.get(player).map(|p| p.team);
-        let ahead = team.and_then(|t| e.spoils.teams.get(&t));
-        ahead.map_or(else_, |a| self.chest_worth(&e.loot, a.stage).max(1))
+        self.level().map_or(else_, |a| self.chest_worth(&e.loot, a.stage).max(1))
     }
 
-    /// What a guard leaves when it falls for the first time, for the team of whoever stands nearest: a captain a
-    /// chest's worth of its building with better luck, another now and then something small.
+    /// What a guard leaves when it falls for the first time: a captain a chest's worth of its building with better
+    /// luck, another now and then something small.
     pub(crate) fn guard_leaves(&self, id: PlayerId) -> Vec<Stack> {
         let Some(e) = &self.expedition else { return vec![] };
-        let Some(at) = e.guards.get(&id).map(|g| g.pos) else { return vec![] };
-        let near = e.round.inside_players().filter_map(|p| self.players.get(p));
-        let Some(team) = near.min_by_key(|p| flat(p.pos, at)).map(|p| p.team) else { return vec![] };
+        if !e.guards.contains_key(&id) {
+            return vec![];
+        }
+        if e.round.inside_players().next().is_none() {
+            return vec![];
+        }
         let of_wagon = crate::wagons::crew_of(id).and_then(|(n, _)| e.loot.wagons.get(usize::from(n))).map(|w| w.tier);
         let of_spot = || self.guard_places().find(|(other, _)| *other == id).map(|(_, spot)| spot.tier);
         let Some(tier) = of_wagon.or_else(of_spot) else { return vec![] };
         let mut rng = Rng::new(self.seed, &format!("guard {}", id.0));
         let kind = self.guard_kind(id);
         if kind == Kind::Captain {
-            return self.draw_loot(team, tier, self.number("expedition_captain_rare_pct", 300), None, &mut rng);
+            return self.draw_loot(tier, self.number("expedition_captain_rare_pct", 300), None, &mut rng);
         }
         if rng.below(100) >= self.number("expedition_guard_leaves_pct", 30) {
             return vec![];
@@ -290,7 +298,7 @@ impl World {
         if kind == Kind::Archer {
             return self.content.find_item("arrow").map(|item| Stack { item, amount: QUIVER }).into_iter().collect();
         }
-        let stage = e.spoils.teams.get(&team).map(|a| a.stage).or_else(|| self.first_stage());
+        let stage = self.level().map(|a| a.stage).or_else(|| self.first_stage());
         let of = stage.and_then(|s| e.loot.of(s, tier));
         let Some(cures) = of.and_then(|c| c.rare.iter().find(|r| r.kind == "treatment")) else { return vec![] };
         let (item, ..) = cures.one_of[rng.below(cures.one_of.len() as u64) as usize];

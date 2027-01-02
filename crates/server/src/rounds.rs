@@ -787,9 +787,6 @@ impl Server {
             let ahead = self.home.game.world.ahead(team);
             let group = arrivals.iter().map(|a| a.2.clone()).collect();
             let Some(place) = self.rounds.places.get_mut(&id) else { continue };
-            if let Some(command) = ahead {
-                place.carry_out(&Entry::Server { command })?.map_err(|why| format!("a team's stage: {why:?}"))?;
-            }
             if let Some(kinds) = self.rounds.wants.get(&(id, team)).filter(|k| !k.is_empty()) {
                 let command = ServerCommand::TeamWants { team, kinds: kinds.iter().copied().collect() };
                 place.carry_out(&Entry::Server { command })?.map_err(|why| format!("a team's wishes: {why:?}"))?;
@@ -805,6 +802,11 @@ impl Server {
                     self.turn_away(id, *trip)?;
                 }
                 continue;
+            }
+            // only a team that came in may set the level of the round
+            if let Some(command) = ahead {
+                let place = self.rounds.places.get_mut(&id).expect("admitted there");
+                place.carry_out(&Entry::Server { command })?.map_err(|why| format!("a team's stage: {why:?}"))?;
             }
             for (client, waiting, _) in arrivals {
                 self.welcome(client, Some(id), &waiting, team);

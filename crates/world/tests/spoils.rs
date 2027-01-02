@@ -68,23 +68,28 @@ fn take(w: &mut World, player: PlayerId, entity: EntityId, s: Stack) -> Result<(
 }
 
 #[test]
-fn a_chest_is_for_the_stage_of_the_team_that_opens_it() {
-    let (mut w, [ada, bo]) = round(7, ["settlement", "windows"], |_, _| true);
+fn a_chest_is_the_same_for_every_team_at_the_level_of_the_first() {
     let stage = |w: &World, s: &Stack| w.content().stage(w.content().item(s.item).unwrap().stage).unwrap().order;
-    let (poor, rich) = (seen(&w, ada), seen(&w, bo));
-    assert_eq!((poor.len(), rich.len()), (CHESTS, CHESTS));
     let latest = |w: &World, all: &BTreeMap<_, Vec<Stack>>| all.values().flatten().map(|s| stage(w, s)).max().unwrap();
-    // of the later stages the new team finds nothing but a good weapon, which is of the second
-    assert_eq!((latest(&w, &poor), latest(&w, &rich)), (2, 3));
+    // a new team that was first: the round is for new teams, also for the one that came after and is further
+    let (w, [ada, bo]) = round(7, ["settlement", "windows"], |_, _| true);
+    assert_eq!(seen(&w, ada), seen(&w, bo));
+    // of the later stages nothing but a good weapon, which is of the second
+    assert_eq!(latest(&w, &seen(&w, bo)), 2);
+    let (mut w, [ada, bo]) = round(7, ["windows", "settlement"], |_, _| true);
+    let all = seen(&w, ada);
+    assert_eq!((all.len(), &all), (CHESTS, &seen(&w, bo)));
+    assert_eq!(latest(&w, &all), 3);
     // the best chests nearly always hold more than goods, and not always the same
-    let more = rich.values().filter(|c| c.len() > 1).count();
+    let more = all.values().filter(|c| c.len() > 1).count();
     assert!(more > CHESTS / 2, "{more} of {CHESTS} hold more");
     let drawing = w.content().find_item(DRAWING).unwrap();
-    assert!(rich.values().flatten().any(|s| s.item == drawing));
-    checked(&w);
+    assert!(all.values().flatten().any(|s| s.item == drawing));
+    w = checked(&w);
+    assert_eq!(seen(&w, bo), all, "nothing is drawn anew after loading");
 
-    // What Bo leaves is what the others find, whatever their stage.
-    let (&chest, inside) = rich.iter().find(|(_, c)| c.len() > 1).unwrap();
+    // What one leaves is what the other finds.
+    let (&chest, inside) = all.iter().find(|(_, c)| c.len() > 1).unwrap();
     take(&mut w, bo, chest, inside[0]).unwrap();
     w = checked(&w);
     assert_eq!(seen(&w, ada)[&chest], inside[1..]);
@@ -101,11 +106,11 @@ fn a_chest_is_for_the_stage_of_the_team_that_opens_it() {
 fn no_chest_holds_goods_that_the_team_has_yet_to_learn() {
     // of the third stage this team makes nothing yet, so it finds goods of the second
     let old = |c: &Content, i: ItemId| c.stage(c.item(i).unwrap().stage).unwrap().order < 3;
-    let (w, [_, bo]) = round(8, ["settlement", "windows"], old);
+    let (w, [ada, _]) = round(8, ["windows", "settlement"], old);
     let loot = w.content().expedition_loot().unwrap();
     let walls = w.content().find_stage("walls").unwrap();
     let goods = &loot.of(walls, 5).unwrap().goods;
-    for (_, chest) in seen(&w, bo) {
+    for (_, chest) in seen(&w, ada) {
         assert!(chest.iter().any(|s| goods.contains(&(s.item, s.amount))), "{chest:?}");
     }
 }
@@ -279,30 +284,21 @@ fn a_trip_that_found_something_is_told_once_after_coming_home() {
     }
 }
 
-/// What a team asks for at the gate lies in more of its chests, and nothing else changes for the other team.
+/// A wish is a note for the players. No chest holds anything else because of it.
 #[test]
-fn a_commission_makes_its_kind_likelier() {
+fn a_wish_changes_no_chest() {
     let content = real_content();
     let loot = content.expedition_loot().unwrap();
     let paper = 1 + loot.kinds().iter().position(|k| k == "paper").unwrap() as u8;
-    let map = content.find_item(SURVEY_MAP).unwrap();
-    let maps = |w: &World, id| seen(w, id).values().flatten().filter(|s| s.item == map).count();
-    let mut found = [0; 3];
-    for seed in 0..20 {
+    for seed in 0..5 {
         let (mut w, [ada, bo]) = round(seed, ["walls", "walls"], |_, _| true);
-        found[0] += maps(&w, ada);
-        let others = seen(&w, bo);
+        let before = (seen(&w, ada), seen(&w, bo));
         let wants = |kinds| ServerCommand::TeamWants { team: TeamId(0), kinds };
         assert!(w.apply(&Command::Server { command: wants(vec![9]) }).is_err());
         server(&mut w, wants(vec![paper]));
         w = checked(&w);
-        found[1] += maps(&w, ada);
-        found[2] += 1;
-        assert_eq!(seen(&w, bo), others);
+        assert_eq!((seen(&w, ada), seen(&w, bo)), before);
     }
-    // 30% of the best chests, and half as much again
-    let all = found[2] * CHESTS;
-    assert!((all / 4..all * 35 / 100).contains(&found[0]) && found[1] > found[0] * 13 / 10, "{found:?}");
 }
 
 #[test]
