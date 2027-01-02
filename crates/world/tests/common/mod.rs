@@ -32,6 +32,12 @@ pub fn easy_content(all_unlocked: bool) -> Content {
     made_easy(plain_weapons(), all_unlocked)
 }
 
+/// The real content as it is, for the tests of plate for the shoulders and the feet.
+pub fn with_plate() -> Content {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/data");
+    made_easy(Content::load(&root).unwrap(), true)
+}
+
 /// The same for other content.
 pub fn made_easy(mut c: Content, all_unlocked: bool) -> Content {
     c.balance.insert("fight_weapons_are_made".into(), 0);

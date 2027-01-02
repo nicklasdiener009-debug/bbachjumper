@@ -8,7 +8,7 @@ use ff_combat::{worn_as, Smithed};
 
 #[test]
 fn plate_for_shoulders_and_feet_is_smithed_worn_and_saved() {
-    let mut g = Game::new(easy_content(true));
+    let mut g = Game::new(with_plate());
     let bob = g.join("Bob", 0);
     let shoulders = Smithed::Armour { part: 3, make: 3 };
     let feet = Smithed::Armour { part: 7, make: 3 };
