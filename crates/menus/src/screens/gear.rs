@@ -58,6 +58,8 @@ pub struct Gear {
     /// The same for the weapon in the hand.
     in_hand: Value,
     look: [u8; 9],
+    /// How near the figure is looked at.
+    close: crate::figure::Close,
     /// What there is of every good that gear is put on from, as the core answered.
     armory: Vec<Value>,
     /// The balance numbers of fights.
@@ -373,11 +375,23 @@ impl Gear {
             let words = kit.words.with("gear.slows", &[("n", &slows.to_string())]);
             kit.write(p, foot.center_bottom(), Align2::CENTER_BOTTOM, &words, SMALL, SOFT, Weight::Medium);
         }
-        let on = kit.look.figure.place(inner);
-        crate::fine::glow(p, on.center(), on.size() * 0.62, GOLD.gamma_multiply(0.16));
-        kit.look.figure.paint(p, on, self.look, [self.worn[1], self.worn[2], self.worn[3]], 1.0);
+        let window = kit.look.figure.place(inner);
+        crate::fine::glow(p, window.center(), window.size() * 0.62, GOLD.gamma_multiply(0.16));
+        // The wheel brings the figure nearer, pulling it moves to another part of it.
+        let touch = ui.interact(window, ui.scope_id().with("figure"), Sense::click_and_drag());
+        if let Some(at) = touch.hover_pos() {
+            let turned = ui.input(|i| i.smooth_scroll_delta().y);
+            if turned != 0.0 {
+                self.close.wheel(window, at, turned / crate::c::NOTCH);
+            }
+        }
+        if touch.dragged() {
+            self.close.drag(window, touch.drag_delta());
+        }
+        let on = self.close.place(window);
+        let cut = p.with_clip_rect(window.intersect(p.clip_rect()));
+        kit.look.figure.paint(&cut, on, self.look, [self.worn[1], self.worn[2], self.worn[3]], 1.0);
         // A press on the body shows what there is for that part of it.
-        let touch = ui.interact(on, ui.scope_id().with("figure"), Sense::click());
         if let Some(at) = touch.interact_pointer_pos().filter(|_| touch.clicked()) {
             self.open = match (at.y - on.top()) / on.height() {
                 y if y < 0.19 => 1,

@@ -8,10 +8,25 @@ void UFFEyes::SetBody(double Size)
 	Near = Size < 1.0 ? float(GNearClippingPlane * Size) : -1.f;
 }
 
+void UFFEyes::SetBehind(const FVector& Out)
+{
+	Behind = Out;
+	const FName Tag(TEXT("FFBehind"));
+	if (Out.IsZero())
+	{
+		ComponentTags.Remove(Tag);
+	}
+	else
+	{
+		ComponentTags.AddUnique(Tag);
+	}
+}
+
 void UFFEyes::GetCameraView(float DeltaTime, FMinimalViewInfo& DesiredView)
 {
 	Super::GetCameraView(DeltaTime, DesiredView);
 	DesiredView.PerspectiveNearClipPlane = Near;
+	DesiredView.Location += Behind;
 }
 
 AFFBody::AFFBody()
