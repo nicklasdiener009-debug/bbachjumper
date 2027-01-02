@@ -157,6 +157,8 @@ private:
 	FString Gathering(UFFLinkSubsystem& Game, const FfHands& Hands) const;
 	void Say(const FString& Text, bool bBad);
 	void Draw(const FfHands& Hands, double Seconds);
+	/// Arrows along a planned belt or pipe: which way it will run.
+	void DrawWay(FSketch& Sketch, TConstArrayView<FVector> Points, const FfLook& Look, const FfBuildable* Kind) const;
 	/// The feet it would get on uneven land, and the worst place of the land when that is too steep.
 	void DrawFooting(FSketch& Sketch, const FfLook& Look, const FTransform& Place) const;
 	/// What is still to come, and what leaves its place. It stands still while the sketch glides.
