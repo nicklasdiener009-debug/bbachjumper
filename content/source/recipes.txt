@@ -39,7 +39,8 @@ mortar | Lime Mortar | joiner_bench 6 | 2 quicklime, 5 sand | 6 mortar
 nail | Forged Nail | shaping_bench 6 | 1 iron_bar | 6 nail
 iron_strap | Iron Strap | shaping_bench 6 | 3 iron_bar | 4 iron_strap
 iron_axle | Iron Axle | shaping_bench 8 | 4 iron_bar | 2 iron_axle
-flax_fibre | Combed Flax | mill 6 | 5 flax | 4 flax_fibre, 2 chaff
+flax_fibre | Combed Fibre | mill 6 | 5 flax | 4 flax_fibre, 2 chaff
+oak_bast | Oak Bast | mill 10 | 6 oak_log | 3 flax_fibre
 = chaff | Chaff
 fodder | Fodder Bale | joiner_bench 6 | 2 barley, 4 chaff | 3 fodder
 linen_thread | Linen Thread | shaping_bench 4 | 2 flax_fibre | 3 linen_thread

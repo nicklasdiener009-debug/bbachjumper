@@ -647,6 +647,19 @@
     "chaff"
    ]
   },
+  "oak_bast": {
+   "machines": [
+    "mill"
+   ],
+   "motion": "hammer",
+   "line": "The hammer beats the bark off a log, a comb draws out long pale fibres and the wood falls away.",
+   "in": [
+    "oak_log"
+   ],
+   "out": [
+    "flax_fibre"
+   ]
+  },
   "fodder": {
    "machines": [
     "joiner_bench"

@@ -89,6 +89,20 @@ for u in order:
     todo = set().union(*(U[x]["gives"].get("machines", []) for x in got), []); spread()
     while (ok := {m for m in todo if all(p["item"] in have for p in M[m]["build_cost"])}): machs |= ok; todo -= ok; spread()
     for p in u["cost"]: need(p["item"] in have, f"unlock {u['id']} taken early: cost {p['item']} cannot be made")
+# 1c. Nothing needed early asks for water, wind, a crop or an animal (what lies in those is only an advantage).
+have = HANDPICK - {"flax", "barley"}
+early = [u for u in order if S[u["stage"]]["order"] == 1]
+recs = set().union(*(u["gives"].get("recipes", []) for u in early))
+todo = {m for u in early for m in u["gives"].get("machines", []) if M[m].get("source", "fuel") == "fuel"
+        and not any(I[RES[r]["item"]]["category"] in ("crop", "liquid") for r in M[m].get("extracts", []))}
+machs = set(); spread()
+while (ok := {m for m in todo if all(p["item"] in have for p in M[m]["build_cost"])}): machs |= ok; todo -= ok; spread()
+need(any(M[m].get("source") == "fuel" and any(f["item"] in have for f in M[m]["fuels"]) for m in machs), "no early drive runs without water, wind, a crop or an animal")
+for m in sorted(todo - {"stud_fold"}): need(False, f"{m} needs a crop, an animal or water: {[p['item'] for p in M[m]['build_cost'] if p['item'] not in have]}")
+for u in early:
+    if u["id"] == "into_the_saddle": continue   # horses: an animal is the point of it
+    for p in u.get("cost", []): need(p["item"] in have, f"unlock {u['id']}: cost {p['item']} needs a crop, an animal or water")
+for p in next(s for s in S.values() if s["order"] == 1)["delivery"]: need(p["item"] in have, f"delivery {p['item']} needs a crop, an animal or water")
 # 2. Every item is wanted somewhere, and by-products can be used by a normal recipe or as fuel.
 use = collections.defaultdict(set)
 for r in R.values():

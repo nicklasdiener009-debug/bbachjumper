@@ -106,15 +106,16 @@ One product feeds the next. Ore becomes bars, and bars become nails and straps. 
 - **Costs:** 30 Iron Bar, 20 Timber Beam
 - **By hand:** about 2 minutes of making and 75 raw pieces to gather, for one player
 - **Machine, Smelting Hearth:** built from 12 Plank, 8 Iron Strap, 20 Limestone; uses 5 kW
-- **To build, Bedroll:** 6 Linen Thread, 10 Combed Flax; 80 health
+- **To build, Bedroll:** 6 Linen Thread, 10 Combed Fibre; 80 health
 - **To build, Brazier:** 2 Iron Strap; 150 health
 - **To build, Rain Barrel:** 4 Plank, 1 Iron Strap; 150 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
 | Iron Strap (also by hand) | Shaping Bench | 30 Iron Bar | 40 Iron Strap |
-| Combed Flax (also by hand) | Trip Mill | 50 Flax | 40 Combed Flax, 20 Chaff |
-| Linen Thread (also by hand) | Shaping Bench | 30 Combed Flax | 45 Linen Thread |
+| Combed Fibre (also by hand) | Trip Mill | 50 Flax | 40 Combed Fibre, 20 Chaff |
+| Oak Bast (also by hand) | Trip Mill | 36 Oak Log | 18 Combed Fibre |
+| Linen Thread (also by hand) | Shaping Bench | 30 Combed Fibre | 45 Linen Thread |
 | Laid Rope (also by hand) | Shaping Bench | 60 Linen Thread | 20 Laid Rope |
 
 ### 1.4 First Mine
@@ -686,7 +687,7 @@ Bigger machines have a second slot, for gears. Think about the place. By a river
 | Brisk Gears | Joiner's Bench | 12.5 Meshed Gear Pair, 5 Steel Plate | 2.5 Brisk Gears |
 | Patient Gears | Joiner's Bench | 17.14 Wooden Cog, 6.429 Steel Rod Shaft | 2.143 Patient Gears |
 | Greased Drive | Grand Workshop | 4 Meshed Gear Pair, 6 Bronze Bearing, 4 Leather Belting, 8 Axle Grease | 2 Greased Drive |
-| Strong Yoke | Grand Workshop | 10 Leather Belting, 15 Combed Flax, 5 Timber Beam, 7.5 Iron Fitting | 2.5 Strong Yoke |
+| Strong Yoke | Grand Workshop | 10 Leather Belting, 15 Combed Fibre, 5 Timber Beam, 7.5 Iron Fitting | 2.5 Strong Yoke |
 | Light Yoke | Grand Workshop | 7.5 Tanned Leather, 10 Rope Pulley, 15 Laid Rope | 2.5 Light Yoke |
 
 - **Part, Brisk Gears** (gears slot): Small wheel on big wheel. The whole machine runs faster and eats more force.
