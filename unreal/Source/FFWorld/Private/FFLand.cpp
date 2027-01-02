@@ -45,8 +45,9 @@ namespace
 	/// Plants keep so far from a floor's edge, and grow freely under one that lies this high above them.
 	constexpr double FloorEdge = 12.0, FloorHigh = 150.0;
 	/// Beside whatever is built the ground is trodden: this far in cm beside the smallest things, by this share of its longer
-	/// side farther beside large ones, and nowhere farther than FeetWide. FeetFull of it is as good as bare at first.
-	constexpr double FeetLeast = 180.0, FeetShare = .4, FeetWide = 450.0;
+	/// side farther beside large ones, and nowhere farther than FeetWide. What small players build is no larger than a tuft:
+	/// there it is FeetSmall, as far as a piece of turf reaches. FeetFull of it is as good as bare at first.
+	constexpr double FeetLeast = 180.0, FeetSmall = 90.0, FeetShare = .4, FeetWide = 450.0;
 	constexpr float FeetFull = .9f, FeetFalls = 1.2f;
 	/// Along a belt from so far beside its middle on, so far, and less.
 	constexpr double WayWide = 45.0, WayFeet = 200.0;
@@ -282,7 +283,9 @@ bool AFFLand::Find()
 	{
 		const FName Sort(UTF8_TO_TCHAR(Land->thing_kinds[i].id));
 		Sorts.Add(Sort);
-		if (!Looks->Things.Contains(Sort))
+		Bushes.Add(FFGrowth::PickedOf(Land->thing_kinds[i].id));
+		HasBushes |= Bushes.Last() >= 0;
+		if (Bushes.Last() < 0 && !Looks->Things.Contains(Sort))
 		{
 			UE_LOG(LogFFLand, Error, TEXT("No shape for %s."), *Sort.ToString());
 		}
@@ -300,7 +303,8 @@ void AFFLand::AddOre(const FfCatalogue& All, const FfOre& Ore)
 	const bool Listed = Ore.resource >= 0 && size_t(Ore.resource) < All.resource_count;
 	if (const FFOre::Look* Look = Listed ? FFOre::LookOf(All.resources[Ore.resource].key) : nullptr)
 	{
-		Ores.Add({Ore.pos.z / 1000.0 - Corner / 100.0, Ore.pos.x / 1000.0 - Corner / 100.0, Look, uint32(Ore.number), Ore.purity});
+		const FFPlace::Cm At = FFPlace::FromMillimetres(Ore.pos.x, Ore.pos.y, Ore.pos.z);
+		Ores.Add({(At.X - Corner) / 100.0, (At.Y - Corner) / 100.0, Look, uint32(Ore.number), Ore.purity});
 	}
 }
 
@@ -405,6 +409,22 @@ void AFFLand::Tick(float Seconds)
 	if (!Opening)
 	{
 		Felled.Tick(*this, *Link, *Looks, Eyes, Height, Seconds);
+		for (const FIntPoint& Foot : Felled.Changed)
+		{
+			// A bush that was picked or bears again is drawn anew with its square, if that is up.
+			const double Side = FFGrowth::Square[FFGrowth::Bands - 1] * 100.0;
+			const FIntVector At(FMath::FloorToInt32((Foot.X - Corner) / Side), FMath::FloorToInt32((Foot.Y - Corner) / Side), FFGrowth::Bands - 1);
+			if (!HasBushes || !Grown.Contains(At))
+			{
+				continue;
+			}
+			const int32 Every = FMath::RoundToInt32(FFGrowth::TileSide / FFGrowth::Square[FFGrowth::Bands - 1]);
+			const FRaw* Raw = Read(FIntPoint(At.X / Every, At.Y / Every));
+			if (Raw && Raw->Bushes.ContainsByPredicate([&Foot](const FRaw::FBush& One) { return One.Foot == Foot; }))
+			{
+				Stale.Add(At);
+			}
+		}
 		Rocks.Tick(*this, *Link, *Looks, Seconds);
 		for (const FBox2D& Square : Fire.Tick(*this, *Link, Soil, Height, Seconds))
 		{
@@ -446,6 +466,8 @@ void AFFLand::Clear()
 	Order.Empty();
 	Todo.Empty();
 	Sorts.Empty();
+	Bushes.Empty();
+	HasBushes = false;
 	Ores.Empty();
 	Lodes.Empty();
 	Floors.Empty();
@@ -479,11 +501,11 @@ void AFFLand::ShowFloods()
 			continue;
 		}
 		// Unreal's X is north, and the plane is 1 m wide.
-		const FfPos& Low = Corners[2 * i];
-		const FfPos& High = Corners[2 * i + 1];
-		const FVector Middle((double(Low.z) + High.z) / 20.0, (double(Low.x) + High.x) / 20.0, Low.y / 10.0);
+		const FFPlace::Cm Low = FFPlace::FromMillimetres(Corners[2 * i].x, Corners[2 * i].y, Corners[2 * i].z);
+		const FFPlace::Cm High = FFPlace::FromMillimetres(Corners[2 * i + 1].x, Corners[2 * i + 1].y, Corners[2 * i + 1].z);
+		const FVector Middle((Low.X + High.X) / 2.0, (Low.Y + High.Y) / 2.0, Low.Z);
 		Pool->SetWorldLocationAndRotation(Middle, FRotator::ZeroRotator);
-		Pool->SetWorldScale3D(FVector((double(High.z) - Low.z) / 1000.0, (double(High.x) - Low.x) / 1000.0, 1.0));
+		Pool->SetWorldScale3D(FVector((High.X - Low.X) / 100.0, (High.Y - Low.Y) / 100.0, 1.0));
 	}
 }
 
@@ -542,8 +564,8 @@ void AFFLand::OnFrame(const FfFrame& Frame)
 			FFloor Floor{FBox2D(ForceInit), 0.0, {}};
 			for (size_t k = 0; k < One.point_count; ++k)
 			{
-				// In mm: x to the east, y up, z to the north.
-				Floor.Way.Emplace(One.points[k].z / 10.0, One.points[k].x / 10.0, One.points[k].y / 10.0);
+				const FFPlace::Cm Point = FFPlace::FromMillimetres(One.points[k].x, One.points[k].y, One.points[k].z);
+				Floor.Way.Emplace(Point.X, Point.Y, Point.Z);
 				Floor.Area += FVector2D(Floor.Way.Last());
 			}
 			Stand(One.entity, MoveTemp(Floor));
@@ -558,8 +580,9 @@ void AFFLand::OnFrame(const FfFrame& Frame)
 			}
 			// In mm: x to the east, z to the north.
 			const FVector2D Half = One.turn % 2 ? FVector2D(What.extent.x, What.extent.z) : FVector2D(What.extent.z, What.extent.x);
-			const FVector2D Middle(One.pos.z / 10.0, One.pos.x / 10.0);
-			Stand(One.entity, {FBox2D(Middle - Half / 20.0, Middle + Half / 20.0).ExpandBy(FloorEdge), One.pos.y / 10.0, {}});
+			const FFPlace::Cm At = FFPlace::FromMillimetres(One.pos.x, One.pos.y, One.pos.z);
+			const FVector2D Middle(At.X, At.Y), Reach = Half / 20.0 * FFPlace::Built() + FloorEdge * FFPlace::Built();
+			Stand(One.entity, {FBox2D(Middle - Reach, Middle + Reach), At.Z, {}});
 			break;
 		}
 	}
@@ -593,7 +616,7 @@ float AFFLand::FFloor::Trodden(const FVector& Foot) const
 			return 0.f;
 		}
 		const double Away = FMath::Sqrt(Area.ComputeSquaredDistanceToPoint(Flat));
-		const double Wide = FMath::Min(FeetWide, FeetLeast + FeetShare * Area.GetSize().GetMax());
+		const double Wide = FMath::Min(FeetWide, (FFPlace::Scale() > 1.0 ? FeetSmall : FeetLeast) + FeetShare * Area.GetSize().GetMax());
 		return Away <= 0.0 ? 1.f : FMath::Clamp(FeetFalls * float(1.0 - Away / Wide), 0.f, FeetFull);
 	}
 	const auto Worn = [](double Away) { return float(1.0 - FMath::Clamp(Away / WayFeet, 0.0, 1.0)); };
@@ -809,6 +832,12 @@ const AFFLand::FRaw* AFFLand::Read(FIntPoint At)
 	for (size_t k = 0; k < Tile->thing_count; ++k)
 	{
 		const FfThing& Thing = Tile->things[k];
+		if (Bushes.IsValidIndex(Thing.kind) && Bushes[Thing.kind] >= 0)
+		{
+			Raw.Bushes.Add({Bushes[Thing.kind], float(Thing.z - Corner / 100.0 - double(At.Y) * FF_TILE), float(Thing.x - Corner / 100.0 - double(At.X) * FF_TILE),
+				Thing.turn, Thing.scale, FIntPoint(FMath::RoundToInt32(Thing.x * 100.0), FMath::RoundToInt32(Thing.z * 100.0))});
+			continue;
+		}
 		const FFFLandLook* Look = Sorts.IsValidIndex(Thing.kind) ? Looks->Things.Find(Sorts[Thing.kind]) : nullptr;
 		if (Look && (Look->Follows == 1 || Look->Follows == 2))
 		{
@@ -900,6 +929,7 @@ TSharedPtr<AFFLand::FWhole> AFFLand::Whole(FIntPoint At, int32 Every)
 	Table.Where = Where;
 	Table.Lodes = Out->Lodes.GetData();
 	Table.LodeCount = size_t(Out->Lodes.Num());
+	Table.Bushes = HasBushes;
 	Out->Cover = FFCover::Of(Table, Every);
 	Table.Trees = nullptr;
 	Table.TreeCount = 0;
@@ -1000,6 +1030,21 @@ bool AFFLand::Grow(const FVector& Eyes)
 	}
 	std::vector<Sprout> Sprouts;
 	FFGrowth::Grow(Tile->Table, Tile->Cover.data(), Next.Z, Next.Y % Every, Next.X % Every, Sprouts);
+	// The bushes of the map stand among the plants that are seen from farthest, and like them give way to what is built.
+	const size_t Sown = Sprouts.size();
+	std::vector<bool> Empty;
+	if (const FRaw* Own = HasBushes && Next.Z == Bands - 1 ? Read(At) : nullptr)
+	{
+		const float Side = Square[Next.Z], South = Next.Y % Every * Side, West = Next.X % Every * Side;
+		for (const FRaw::FBush& One : Own->Bushes)
+		{
+			if (One.North >= South && One.North < South + Side && One.East >= West && One.East < West + Side)
+			{
+				Sprouts.push_back(Planted(Tile->Table, Tile->Cover.data(), One.Plant, One.North, One.East, One.Turn, One.Size));
+				Empty.push_back(Felled.IsDown(One.Foot));
+			}
+		}
+	}
 	const FVector Foot(Corner + double(At.Y) * FF_TILE * 100, Corner + double(At.X) * FF_TILE * 100, 0.0);
 	const FFFSpare Less = FFFSpare::Now();
 	static const TArray<int32> Trash = []
@@ -1017,16 +1062,24 @@ bool AFFLand::Grow(const FVector& Eyes)
 	}();
 	uint32 Number = 0;
 	TMap<UStaticMesh*, FFFCopies> Shapes;
-	for (const Sprout& One : Sprouts)
+	for (size_t i = 0; i < Sprouts.size(); ++i)
 	{
-		const FFFGrowthLook* Look = Looks->Growth.Find(FName(UTF8_TO_TCHAR(Plants[One.Plant].Name)));
+		const Sprout& One = Sprouts[i];
+		const bool Bush = i >= Sown;
+		const FString Name = UTF8_TO_TCHAR(Plants[One.Plant].Name);
+		// Berries, nuts and dry sticks show on a bush until someone has picked it.
+		const FFFGrowthLook* Look = Bush && !Empty[i - Sown] ? Looks->Growth.Find(FName(Name + TEXT("_full"))) : nullptr;
+		// Turf is made for an eye above it. Whoever is small walks between its blades.
+		Look = Look || FFPlace::Scale() <= 1.0 ? Look : Looks->Growth.Find(FName(Name + TEXT("_small")));
+		Look = Look ? Look : Looks->Growth.Find(FName(Name));
 		UStaticMesh* Shape = Look && Look->Shapes.Num() ? Look->Shapes[One.Pick % Look->Shapes.Num()].Get() : nullptr;
 		if (!Shape || (Plants[One.Plant].Clutter && !Less.Clutter) || (Look->Flies && Less.Wind <= 0.f))
 		{
 			continue;
 		}
 		const FVector Place = Foot + FVector(One.X, One.Y, One.Z);
-		if (!Less.Keeps(Number++))
+		// A bush is there to be picked, on slower computers too.
+		if (!Bush && !Less.Keeps(Number++))
 		{
 			continue;
 		}
@@ -1034,7 +1087,7 @@ bool AFFLand::Grow(const FVector& Eyes)
 		// What grows is shorter and thinner the nearer it stands to a machine or a wall; beneath, nothing does. No straight edge.
 		const uint32 Chance = Bare > 0.f ? FFCover::Mix(uint32(FMath::FloorToInt32(Place.X * 2.0)), uint32(FMath::FloorToInt32(Place.Y * 2.0))) : 0;
 		const bool Grows = Plants[One.Plant].Tint == AsGrass || Plants[One.Plant].Tint == AsLeaf;
-		if (Bare >= .999f || (Grows && Bare * 1.5f > .15f + float(Chance % 1000) / 1000.f))
+		if (Bare >= .999f || (Grows && !Bush && Bare * 1.5f > .15f + float(Chance % 1000) / 1000.f))
 		{
 			// Here and there lies a stone in its place, or what falls off when people work.
 			const uint32 Which = Chance / 1000;
@@ -1060,7 +1113,7 @@ bool AFFLand::Grow(const FVector& Eyes)
 		}
 		// Where the grass has burnt, single stalks are left at the ragged edge, and they come back one by one.
 		const float Burnt = Grows ? Fire.Black(Place) : 0.f;
-		if (Burnt > 0.f && Burnt * 1.7f > .2f + float(FFCover::Mix(uint32(FMath::FloorToInt32(Place.X)), uint32(FMath::FloorToInt32(Place.Y))) % 1000) / 1000.f)
+		if (Burnt > 0.f && !Bush && Burnt * 1.7f > .2f + float(FFCover::Mix(uint32(FMath::FloorToInt32(Place.X)), uint32(FMath::FloorToInt32(Place.Y))) % 1000) / 1000.f)
 		{
 			continue;
 		}
@@ -1070,7 +1123,7 @@ bool AFFLand::Grow(const FVector& Eyes)
 		// Animals fly as far as they are drawn, or they would drop to the ground.
 		Copies.Leafy = Look->Sway > 0.f;
 		Copies.Sway = Look->Sway * 100.f * (Look->Flies ? 1.f : Less.Wind);
-		Copies.Places.Emplace(FRotator(One.Pitch, One.Yaw, One.Roll), Place, FVector(One.Size * Less.Size() * (Grows ? (1.f - .45f * Bare) * (1.f - .55f * Burnt) : 1.f)));
+		Copies.Places.Emplace(FRotator(One.Pitch, One.Yaw, One.Roll), Place, FVector(One.Size * (Bush ? 1.0 : Less.Size()) * (Grows ? (1.f - .45f * Bare) * (1.f - .55f * Burnt) : 1.f)));
 		Copies.Tints.Emplace(One.Tint[0], One.Tint[1], One.Tint[2]);
 	}
 	for (const auto& [Shape, Copies] : Shapes)

@@ -38,7 +38,7 @@ TURNED = (2.30, .88, .24)
 SNOW = (.72, .77, .85)
 # How much of the dry summer, the turned autumn and the snow each kind of thing takes on: by the part
 # of a leaf, else "turf" for low growth, "plant" for larger ones, "solid" for rock, bark and walls.
-YEAR = {"Leaf": (.25, 1.0, .65), "Gold": (.25, .80, .65), "Needle": (0, .10, .75), "Beard": (0, 0, .5), "Dead": (0, 0, .8), "Herb": (.8, .8, .8),
+YEAR = {"Leaf": (.25, 1.0, .65), "Hazel": (.25, 1.0, .65), "Gold": (.25, .80, .65), "Needle": (0, .10, .75), "Beard": (0, 0, .5), "Dead": (0, 0, .8), "Herb": (.8, .8, .8), "Fruit": (0, 0, .5),
         "turf": (1.0, .75, .85), "plant": (.6, .9, .7), "solid": (0, 0, 1.0)}
 # How much lighter a meadow is with its blades than its bare ground, for where they are too far to draw.
 MEADOW = (1.38, 1.36, 1.22)
@@ -69,15 +69,21 @@ TINT = {"log_end": (.74, .68, .58)}
 HERBS = [(.030, .050, .016), (.085, .120, .032), (.300, .235, .095), (.075, .036, .016), (.200, .060, .135), (.420, .270, .020), (.070, .095, .260), (.300, .035, .025), (.560, .520, .420), (.460, .330, .110), (.012, .010, .009), (.150, .140, .125)]
 TONES = {
     "Leaf": ([(0, (.056, .086, .018)), (.80, (.112, .152, .030)), (.95, (.24, .19, .035)), (1, (.34, .15, .03))], True, .34),
+    # The single leaves of a bush close by, as light as its branches of leaves are from afar.
+    "Hazel": ([(0, (.105, .155, .034)), (.80, (.205, .270, .056)), (.95, (.42, .33, .064)), (1, (.60, .27, .055))], True, .34),
     "Gold": ([(0, (.14, .13, .020)), (.45, (.36, .24, .025)), (1, (.52, .33, .035))], True, .50),
     "Needle": ([(0, (.046, .066, .017)), (1, (.094, .124, .027))], False, .40),
     "Beard": ([(0, (.07, .085, .06)), (1, (.17, .19, .13))], False, .30),
     "Dead": ([(0, (.10, .045, .015)), (1, (.34, .17, .05))], True, .20),
     "Herb": ([(k / 11, colour) for k, colour in enumerate(HERBS)], False, .40),
+    # What can be picked from a bush: a ripe blackberry, one that is still red, a nut, its husk, a dry stick.
+    "Fruit": ([(0, (.022, .010, .034)), (.25, (.34, .030, .028)), (.5, (.23, .105, .034)), (.75, (.17, .22, .055)), (1, (.26, .185, .12))], False, 0),
 }
 # How rough leaves and needles are and how much they mirror. Hardly at all: a crown is lit as one round thing, and with
 # more of it the sun lays a white sheen over all of it, that turns deep green into mint and whole trees white against the light.
 LEAF_DULL, LEAF_SHINE = .8, .03
+# Fruit shines a little, so that one sees it among the leaves. No light comes through it: it would look like paper.
+DULL, SHINE, SOLID = {"Fruit": .50}, {"Fruit": .25}, {"Fruit"}
 # The colour of the light that comes through a leaf, as parts of its own.
 THROUGH = (1.2, 1.3, .6)
 # Leafy branches (world/unreal/sprays.py): whose colours they have, and which picture. Then what evens out that the
@@ -91,7 +97,7 @@ NO_SITE = (1e7, 1e7, -1e7, -1e7)
 # How much stalks give way: by the material.
 STIFF = {"M_Grass": .55, "M_Herb": .30}
 # Up to how many metres things and plants are seen to move; what isn't named stands still and costs nothing more.
-SWAY = {"oak": 45, "birch": 45, "pine": 45, "sapling": 40, "hazel": 40, "bramble": 26, "young_tree": 45, "turf": 26, "turf_high": 32, "tuft": 22, "weed": 26, "fern": 26, "nettle": 26, "celandine": 16,
+SWAY = {"oak": 45, "birch": 45, "pine": 45, "sapling": 40, "hazel": 40, "bramble": 26, "young_tree": 45, "turf": 26, "turf_high": 32, "turf_small": 16, "turf_high_small": 20, "tuft": 22, "weed": 26, "fern": 26, "nettle": 26, "celandine": 16,
         "blossom": 26, "heather": 22, "reed": 45, "spring_reed": 45, "shrub": 32, "barley": 45, "flax": 40, "herbs": 26, "poppy": 32, "woad": 32,
         "madder": 32, "daisy": 16, "clover": 12, "butterfly": 40, "dragonfly": 40, "firefly": 40}
 # Plants of FFGrowth.h that are animals in the air, and their materials.

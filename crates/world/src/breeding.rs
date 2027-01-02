@@ -45,7 +45,7 @@ impl World {
             let free = |at: &Pos| {
                 let solids = (&*self.map, &self.building);
                 let fits = self.animals.check_add(&self.content, kind, team, *at, &*self.map, &solids);
-                fits.is_ok() && ff_animals::free_way(mother, *at, &solids)
+                fits.is_ok() && ff_animals::free_way(mother, *at, self.scale(), &solids)
             };
             let sides = BESIDE_MM.into_iter().flat_map(|far| {
                 [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, 1), (-1, -1), (1, -1)]

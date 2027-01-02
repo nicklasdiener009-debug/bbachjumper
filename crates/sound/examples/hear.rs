@@ -224,7 +224,7 @@ fn scenes(book: &Arc<Book>) -> Result<Vec<(String, Vec<f32>)>, String> {
         for speed in [1.8, 5.4] {
             for f in 0..2 * FPS {
                 let at = [f as f32 / FPS as f32 * speed - speed, 0.0, 6.0];
-                let w = Walker { key: 1, at, ground, in_air: false, armour: 0.0, own: false, friend: false };
+                let w = Walker { key: 1, size: 1.0, at, ground, in_air: false, armour: 0.0, own: false, friend: false };
                 s.frame(&[w]);
             }
             (0..20).for_each(|_| s.frame(&[]));
@@ -251,6 +251,7 @@ fn steps(book: &Arc<Book>) -> Result<Vec<(String, Vec<f32>)>, String> {
         let mut x = 0.0;
         let me = |x: f32, y: f32, in_air| Walker {
             key: 0,
+            size: 1.0,
             at: [x, y, 0.0],
             ground,
             in_air,
@@ -401,11 +402,28 @@ fn walk(book: &Arc<Book>) -> Result<Vec<f32>, String> {
         z += if t < 30.0 { 1.9 / 60.0 } else { 0.0 };
         s.head = Head { at: [0.0, 1.7, z], turn: if t > 30.0 { (t - 30.0) * 0.5 } else { 0.0 } };
         let ground = if z > 18.0 { 5 } else { 0 };
-        let me = Walker { key: 0, at: [0.0, 0.0, z], ground, in_air: false, armour: 0.3, own: true, friend: false };
+        let me = Walker {
+            key: 0,
+            size: 1.0,
+            at: [0.0, 0.0, z],
+            ground,
+            in_air: false,
+            armour: 0.3,
+            own: true,
+            friend: false,
+        };
         let mut near = vec![me];
         if t > 33.0 {
             runner += 5.4 / 60.0;
-            near.push(Walker { key: 1, at: [runner - 15.0, 0.0, z + 9.0], own: false, armour: 0.0, ground: 12, ..me });
+            near.push(Walker {
+                key: 1,
+                size: 1.0,
+                at: [runner - 15.0, 0.0, z + 9.0],
+                own: false,
+                armour: 0.0,
+                ground: 12,
+                ..me
+            });
         }
         match f {
             1200 => s.put(3, "hearth", [6.0, 1.5, 40.0], State::Blocked)?,

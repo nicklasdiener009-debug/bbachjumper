@@ -86,6 +86,8 @@ struct Standing {
 pub struct Walker {
     pub key: u64,
     pub at: Place,
+    /// Metres of the simulation in one of this body's own: whoever is so much larger has longer steps, heard farther.
+    pub size: f32,
     /// Place in [`Book::grounds`].
     pub ground: usize,
     pub in_air: bool,
@@ -98,7 +100,7 @@ pub struct Walker {
 
 struct Walk {
     at: Place,
-    /// Metres since the last step.
+    /// Metres since the last step, the body's own, and so a second in `pace`.
     went: f32,
     pace: f32,
     in_air: bool,
@@ -419,11 +421,11 @@ impl Ear {
             let old = self.walks.get(&w.key);
             let (from, went) = old.map_or((w.at, 0.0), |o| (o.at, o.went));
             // Off the ground and upwards is a jump; a ledge walked off is not.
-            let jumped = w.in_air && old.is_some_and(|o| !o.in_air) && w.at[1] > from[1] + 0.005;
+            let jumped = w.in_air && old.is_some_and(|o| !o.in_air) && w.at[1] > from[1] + 0.005 * w.size;
             // A stair or a bump that lifts the feet for a moment is no landing.
             let fell = !w.in_air && old.is_some_and(|o| o.in_air && o.air >= 0.15);
             let air = if w.in_air { old.map_or(0.0, |o| o.air) + seconds } else { 0.0 };
-            let moved = apart([w.at[0], 0.0, w.at[2]], [from[0], 0.0, from[2]]);
+            let moved = apart([w.at[0], 0.0, w.at[2]], [from[0], 0.0, from[2]]) / w.size;
             let fast = if seconds > 0.0 { moved / seconds } else { 0.0 };
             // Somebody who is suddenly elsewhere didn't walk there.
             let (moved, fast) = if fast > 15.0 { (0.0, 0.0) } else { (moved, fast) };
@@ -502,7 +504,7 @@ impl Ear {
         }
         s.gain *= soft;
         s.pitch *= pitch;
-        (s.reach, s.warns) = (reach, !w.own && !w.friend);
+        (s.reach, s.warns) = (reach * w.size, !w.own && !w.friend);
     }
 
     /// Decides. `clock`: seconds on the clock of the drawing, starting again after 4096; `played`:

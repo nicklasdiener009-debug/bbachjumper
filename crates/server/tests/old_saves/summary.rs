@@ -204,7 +204,9 @@ pub fn that_day(game: &Game) -> Vec<String> {
     let (w, c) = (&game.world, game.world.content());
     let mut lines = vec![];
     for team in (0..w.map().starts()).map(ff_api::TeamId) {
-        let (t, who) = (w.progress().team(team).unwrap(), format!("team {}", team.0));
+        // A private home has one team.
+        let Some(t) = w.progress().team(team) else { continue };
+        let who = format!("team {}", team.0);
         lines.push(format!("{who}: {} coins", t.coins()));
         for (unlock, missing) in t.begun(c) {
             lines.push(format!("{who}: {} still needs {}", c.unlock(unlock).unwrap().id, amounts(c, missing)));

@@ -92,6 +92,7 @@ impl Screens {
                     "plans_of": of})
             })
             .collect();
+        let needed = self.needed();
         let steps: Vec<Value> = (self.steps().into_iter())
             .map(|u| {
                 let cost = self.goods(u);
@@ -100,6 +101,7 @@ impl Screens {
                 let state = self.state(u);
                 let open = state == "open";
                 json!({"id": u.id, "stage": u.stage, "state": state, "needs": u.needs, "like": self.stands_for(u),
+                    "optional": !needed.contains(u.id.as_str()),
                     "can_pay": open && cost.iter().all(|c| n(c, "have") + n(c, "brought") >= n(c, "need")),
                     "can_bring": open && cost.iter().filter(left).any(|c| n(c, "have") > 0),
                     "cost": cost,
@@ -147,6 +149,18 @@ impl Screens {
         let goods = self.all.stages.get(stage).map_or(&[][..], |s| &s.delivery);
         let gives = |u: &&Unlock| goods.iter().any(|d| u.gives.recipes.contains(&d.item));
         self.steps().into_iter().filter(gives).map(|u| u.id.as_str()).collect()
+    }
+
+    /// The steps that the great deliveries of all stages take, with everything before them. All others are optional.
+    fn needed(&self) -> BTreeSet<&str> {
+        let mut needed = BTreeSet::new();
+        let mut open: Vec<&str> = self.chapters().into_iter().flat_map(|stage| self.teach(stage)).collect();
+        while let Some(u) = open.pop().and_then(|id| self.all.unlocks.get(id)) {
+            if needed.insert(u.id.as_str()) {
+                open.extend(u.needs.iter().map(String::as_str));
+            }
+        }
+        needed
     }
 
     /// The steps that are still missing before this one.
@@ -201,6 +215,7 @@ impl Screens {
 mod tests {
     use crate::{Catalogue, Screens};
     use serde_json::{json, Value};
+    use std::collections::BTreeSet;
 
     fn screens(game: Value) -> Screens {
         let content = concat!(env!("CARGO_MANIFEST_DIR"), "/../../content");
@@ -230,6 +245,39 @@ mod tests {
         assert_eq!(first["like"], "machine.shaping_bench");
         assert_eq!(step(&all, "the_portal")["state"], "locked");
         assert_eq!(step(&all, "strong_frames")["like"], "item.braced_frame");
+    }
+
+    #[test]
+    fn without_the_optional_steps_everything_asked_for_can_be_made() {
+        let s = screens(json!({"stage": "settlement"}));
+        let (all, needed) = (&s.all, s.needed());
+        let steps = s.steps();
+        let optional: Vec<&str> = steps.iter().map(|u| u.id.as_str()).filter(|id| !needed.contains(id)).collect();
+        assert!(optional.contains(&"faster_belts") && !optional.contains(&"first_camp"), "{optional:?}");
+        assert_eq!(step(&s.stage(), "faster_belts")["optional"], true);
+        assert_eq!(step(&s.stage(), "first_tools")["optional"], false);
+        // What comes out of the recipes and machines of the other steps, beginning with what lies about.
+        let taken = || steps.iter().filter(|u| needed.contains(u.id.as_str()));
+        let mut have: BTreeSet<&str> = all.items.values().filter(|i| i.raw).map(|i| i.id.as_str()).collect();
+        loop {
+            let before = have.len();
+            let there = |goods: &[crate::Amount]| goods.iter().all(|a| have.contains(a.item.as_str()));
+            let stands = |id: &String| {
+                taken().any(|u| u.gives.machines.contains(id))
+                    && all.machines.get(id).is_some_and(|m| there(&m.build_cost))
+            };
+            let recipes = taken().flat_map(|u| &u.gives.recipes).filter_map(|id| all.recipes.get(id));
+            let made = recipes.filter(|r| there(&r.inputs) && (r.by_hand || r.machines.iter().any(stands)));
+            let new: Vec<&str> = made.flat_map(|r| &r.outputs).map(|o| o.item.as_str()).collect();
+            have.extend(new);
+            if have.len() == before {
+                break;
+            }
+        }
+        let asked = s.chapters().into_iter().flat_map(|stage| &all.stages[stage].delivery);
+        for a in asked.chain(taken().flat_map(|u| &u.cost)) {
+            assert!(have.contains(a.item.as_str()), "{} takes an optional step", a.item);
+        }
     }
 
     #[test]

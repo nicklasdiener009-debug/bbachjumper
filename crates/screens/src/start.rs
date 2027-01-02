@@ -11,8 +11,6 @@ pub const LONGEST_NAME: usize = 24;
 const LONGEST_HOST: usize = 253;
 /// Places in one invitation, as many as the client core tries.
 const MOST_PLACES: usize = 8;
-/// More worlds than this and the oldest invitation is forgotten.
-const MOST_WORLDS: usize = 50;
 /// On so many days of play a deleted world of our own can be brought back.
 const DAYS_DELETED: u64 = 7;
 
@@ -83,6 +81,9 @@ pub struct World {
     pub far: bool,
     /// In a world of our own: other teams may begin here, too.
     pub open: bool,
+    /// A land for one team alone: nobody else ever begins there, and nobody raids a home. Chosen when it begins and never
+    /// changed. The world of a friend tells it once we are in.
+    pub private: bool,
     pub address: String,
     pub code: String,
     /// From a new invitation, until it has let us in: anybody can write one.
@@ -184,6 +185,8 @@ pub struct Start {
     pub link: Link,
     /// For samples. The game reads them from the folder of a world.
     pub older: Vec<Older>,
+    /// For samples, too: minutes since a world of our own was saved last.
+    pub saved: Option<u64>,
     /// Seconds since 1970.
     pub now: u64,
 }
@@ -217,7 +220,7 @@ impl Book {
 }
 
 impl Start {
-    /// Answers `start`, `invitation`, `older` and `link`.
+    /// Answers `start`, `invitation`, `older`, `saved` and `link`.
     pub fn ask(&self, question: &Value) -> Option<Value> {
         match question["ask"].as_str()? {
             "start" => {
@@ -226,7 +229,7 @@ impl Start {
                 let shown = worlds.iter().map(|w| {
                     let days = (w.played > 0).then(|| self.now.saturating_sub(w.played) / 86_400);
                     let host = w.address.split(['#', ',']).next().unwrap_or_default();
-                    json!({"id": w.id, "name": w.name, "mine": w.mine, "open": w.open, "friends": w.friends, "far": w.far, "host": host, "days": days, "deleted": w.deleted})
+                    json!({"id": w.id, "name": w.name, "mine": w.mine, "open": w.open, "private": w.private, "who": w.who, "friends": w.friends, "far": w.far, "host": host, "days": days, "deleted": w.deleted})
                 });
                 Some(json!({"name": self.book.name, "worlds": shown.collect::<Vec<_>>()}))
             }
@@ -240,6 +243,7 @@ impl Start {
                 })
             }
             "older" => Some(json!(self.older)),
+            "saved" => Some(json!({"minutes": self.saved})),
             "link" => Some(json!(self.link)),
             _ => None,
         }
@@ -311,9 +315,19 @@ impl Start {
                     return Some(Err("no_world_name"));
                 }
                 let friends = wish["friends"].as_bool().unwrap_or(false);
-                let open = friends && wish["open"].as_bool().unwrap_or(false);
+                let private = wish["private"].as_bool().unwrap_or(false);
+                let open = friends && !private && wish["open"].as_bool().unwrap_or(false);
                 let far = friends && wish["far"].as_bool().unwrap_or(false);
-                Ok(Some(self.add(World { name, mine: true, friends, far, open, token: secret(), ..World::default() })))
+                Ok(Some(self.add(World {
+                    name,
+                    mine: true,
+                    friends,
+                    far,
+                    open,
+                    private,
+                    token: secret(),
+                    ..World::default()
+                })))
             }
             "join_world" => match text("invitation").parse::<Invitation>() {
                 Err(()) => Err("bad_invitation"),
@@ -358,10 +372,6 @@ impl Start {
         let worlds = &mut self.book.worlds;
         self.book.next = worlds.iter().map(|w| w.id).max().unwrap_or(0).max(self.book.next) + 1;
         world.id = self.book.next;
-        if worlds.len() >= MOST_WORLDS {
-            let old = (0..worlds.len()).filter(|n| !worlds[*n].mine).min_by_key(|n| worlds[*n].played);
-            old.map(|n| worlds.remove(n));
-        }
         worlds.push(world);
         Enter { world: self.book.next, new: true }
     }
@@ -502,7 +512,7 @@ mod tests {
     }
 
     #[test]
-    fn many_invitations_never_push_out_a_world_of_our_own() {
+    fn no_world_is_pushed_out_by_others() {
         let mut s = Start::default();
         s.book.name = "Ada".into();
         // Where no friends come in, no other teams do either.
@@ -514,9 +524,26 @@ mod tests {
             let invitation = format!("host:4020#{n:064x}");
             send(&mut s, json!({"do": "join_world", "invitation": invitation})).unwrap();
         }
-        assert_eq!(s.book.worlds.len(), MOST_WORLDS);
+        // In each of them somebody waits for us: our character and all that is theirs.
+        assert_eq!(s.book.worlds.len(), 81);
         assert!(s.book.worlds[0].mine);
         assert_eq!(s.book.worlds.last().unwrap().id, 81);
+    }
+
+    #[test]
+    fn a_private_world_is_for_one_team() {
+        let mut s = Start::default();
+        s.book.name = "Ada".into();
+        let begin = json!({"do": "start_world", "name": "Ours", "friends": true, "open": true, "private": true});
+        assert_eq!(send(&mut s, begin), Ok(Some(Enter { world: 1, new: true })));
+        send(&mut s, json!({"do": "start_world", "name": "Ours", "friends": true, "open": true})).unwrap();
+        let [ours, shared] = &s.book.worlds[..] else { panic!() };
+        assert!(ours.private && ours.friends && !ours.open);
+        assert!(!shared.private && shared.open);
+        assert_ne!(ours.token, shared.token, "somebody else in each of them");
+        // Books of before know none.
+        let old: World = serde_json::from_value(json!({"id": 4, "mine": true})).unwrap();
+        assert!(!old.private);
     }
 
     #[test]
