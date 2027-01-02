@@ -120,6 +120,7 @@ impl Hud {
             }
             self.sank = Some(now);
         }
+        self.news.count(door, now);
         self.talk = door.ask(&json!({"ask": "talk"}));
         self.spider = door.ask(&json!({"ask": "spider"}));
         let season = door.ask(&json!({"ask": "season"}));
@@ -364,7 +365,7 @@ impl Hud {
                 .map(|c| (text_of(&c["icon"]).to_owned(), num(&c["have"]), num(&c["need"])));
             counts(kit, &p, at.x, &mut y, parts);
             if told {
-                step(kit, play, &p, at.x, &mut y, &l["hint"]);
+                step(kit, &play.keys, &p, at.x, &mut y, &l["hint"]);
             }
             y += 6.0;
         }
@@ -387,7 +388,7 @@ impl Hud {
                 .iter()
                 .map(|c| (format!("item.{}", text_of(&c["item"])), num(&c["have"]), num(&c["need"])));
             counts(kit, &p, at.x, &mut y, cost);
-            step(kit, play, &p, at.x, &mut y, &l["hint"]);
+            step(kit, &play.keys, &p, at.x, &mut y, &l["hint"]);
         }
         y + 18.0
     }
@@ -766,6 +767,21 @@ impl Hud {
     /// What the plan kept on the screen still needs: each machine with how many stand of
     /// how many, on a line that the light fills.
     fn plan(&self, p: &Painter, kit: &Kit, screen: Rect) {
+        // Or of a recipe: each of its goods in the bag.
+        let goods = list(&self.plan["goods"]);
+        if !goods.is_empty() {
+            let at = screen.min + vec2(56.0, 40.0);
+            m::pool(kit, p, screen.min + vec2(60.0, 120.0), vec2(520.0, 280.0), 0.65);
+            let title = kit.words.name("recipe", text_of(&self.plan["recipe"]));
+            m::fitted(p, at, LEAF, &title, 27.0, BONE, Weight::Title);
+            let mut y = at.y + 40.0;
+            let goods = goods.iter().map(|g| {
+                let (have, need) = (num(&g["have"]), num(&g["need"]));
+                (format!("item.{}", text_of(&g["item"])), have.min(need), need)
+            });
+            counts(kit, p, at.x, &mut y, goods);
+            return;
+        }
         let steps: Vec<&Value> = list(&self.plan["steps"]).iter().filter(|s| s["process"]["kind"] != "power").collect();
         if steps.is_empty() {
             return;
@@ -907,12 +923,19 @@ fn spaced(words: String) -> String {
 }
 
 /// The very next step, with the keys that belong to it.
-fn step(kit: &Kit, play: &Play, p: &Painter, x: f32, y: &mut f32, hint: &Value) {
+pub(super) fn step(
+    kit: &Kit,
+    keys: &std::collections::BTreeMap<String, String>,
+    p: &Painter,
+    x: f32,
+    y: &mut f32,
+    hint: &Value,
+) {
     let (w, say) = (&kit.words, text_of(&hint["say"]));
     if say.is_empty() {
         return;
     }
-    let mut gaps: Vec<(String, String)> = play.keys.iter().map(|(k, v)| (format!("k_{k}"), v.clone())).collect();
+    let mut gaps: Vec<(String, String)> = keys.iter().map(|(k, v)| (format!("k_{k}"), v.clone())).collect();
     for (gap, kind) in [
         ("item", "item"),
         ("recipe", "recipe"),
