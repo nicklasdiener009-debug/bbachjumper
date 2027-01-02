@@ -156,11 +156,14 @@ FARMS = "farmstead foresters_lodge pasture seed_field stock_pen kitchen glasshou
 # Machines that are louder or quieter than their force says.
 LOUD = {"mill":15, "crucible":60, "grand_workshop":90, "blast_works":500, "deep_shaft":90, "coal_engine":80, "oil_engine":150, "great_engine":500,
         "weaving_shed":3, "pattern_loom":8, "kitchen":2, "seed_field":0, "stock_pen":1, "pasture":1, "farmstead":1, "glasshouse":1}
+# What stops a walking body where that is less than the whole size, read off the models (tools/content-format/walk_boxes.py).
+WALK = json.loads((H/"walk.json").read_text())
 machines = []
 for i,(name,st,kind,size,w,si,li,so,lo,cost,x) in MACH.items():
     x = dict(x); shaft = x.pop("shaft", "out" if kind == "generator" else "in" if w else None)
     e = {"id":i,"name":name,"stage":SID[st-1],"kind":kind,"size_cm":list(size),"ports":ports(size,si,li,so,lo,shaft),"build_cost":parts(cost)}
     if w or kind == "crafter": e["power_w"] = w
+    if i in WALK: e["walk_cm"] = WALK[i]
     if "fuels" in x: x["fuels"] = [{"item":a,"duration_ms":b, **({"leaves":[{"item":"clinker","amount":1,"per_fuel":4}]} if a == "blackfire_cake" else {})} for a,b in x["fuels"]]
     e.update(x)
     # How loud it is at work, heard by strays and neighbours: a kilowatt drawn is 1, ten kilowatts given are 1; some differ.

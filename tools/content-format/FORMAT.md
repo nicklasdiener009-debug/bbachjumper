@@ -69,6 +69,7 @@ Optional: `cost_per_cm` (one `build_cost` per this many centimetres of length), 
 
 **structures**: `id* name* stage* kind* size_cm* build_cost*`, `health`, `upkeep` as `[{"item", "per_day"}]`, `boxes_cm`, `leaf_cm`. `kind` is floor, wall, gate, roof, stairs, support, alarm, trap or decoration. Upkeep is paid from a storage with `upkeep_range_cm`, which belts can fill; it pays for everything in that range.
 
+- `walk_cm` (machines, optional): boxes like `boxes_cm` that stop a walking body, where the model leaves room. Building, reach and everything else take the whole size. Written by `tools/content-format/walk_boxes.py` from the models.
 - `boxes_cm`: `[{"from": [x,y,z], "to": [x,y,z]}]`, the parts that stop a body, at most 32, inside `size_cm` and measured like ports. So one can climb stairs and walk through a doorway. Without it the whole size is one solid box. A step that is climbed without jumping is at most 50 cm high. A person is 60 cm wide and 180 cm tall.
 - `leaf_cm`: `{"from": [x,y,z], "to": [x,y,z]}`, what fills the opening in `boxes_cm` while the door or gate is shut. Whatever has it can be opened and shut, and is built open.
 
