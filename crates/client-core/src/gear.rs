@@ -157,11 +157,69 @@ impl crate::view::View {
     }
 }
 
+/// The place of a second weapon in `ff_content::PLACES`.
+const SECOND: usize = 11;
+
+/// One make of armour for a place beyond head, body and limbs, and the own pieces of it.
+pub struct Further {
+    /// As `ff_combat::PLACES_OF_ARMOUR` counts, from 3.
+    pub part: usize,
+    pub make: u8,
+    pub item: ItemId,
+    /// The tag of the piece that is on in that place, whatever it is.
+    pub on: Option<u16>,
+    pub own: Vec<ff_api::Piece>,
+}
+
+/// An own weapon that can wait as the second one.
+pub struct OwnSecond {
+    pub tag: u16,
+    pub weapon: u8,
+    pub parts: u32,
+    pub left: u16,
+    pub full: u16,
+}
+
 /// What the workshop for components asks of the client.
 impl crate::Client {
     /// The pieces the own player owns, and what is told of their gear.
     pub fn own_gear(&self) -> (&[ff_api::Piece], &Kit) {
         (&self.view.pieces, &self.view.kit)
+    }
+
+    /// Every piece of armour of the places beyond head, body and limbs, with the own ones of each. Only those can be
+    /// put on there.
+    pub fn further_gear(&self) -> Vec<Further> {
+        let content = &self.view.content;
+        let all = (3..ff_combat::PLACES_OF_ARMOUR.len()).flat_map(|part| (1..4u8).map(move |make| (part, make)));
+        let one = |(part, make): (usize, u8)| {
+            let item = content.find_item(ff_combat::armour_item(part, make)?)?;
+            let on = self.on_in(ff_combat::PLACE_OF_ARMOUR[part]);
+            let own = self.view.pieces.iter().filter(|p| p.item == item).copied().collect();
+            Some(Further { part, make, item, on, own })
+        };
+        all.filter_map(one).collect()
+    }
+
+    /// The tag of the second weapon, or 0, and the own weapons that can be it.
+    pub fn second_gear(&self) -> (u16, Vec<OwnSecond>) {
+        let content = &self.view.content;
+        // the one in the hand: of those like it the chosen one, else the most worn
+        let gear = self.view.gear.0;
+        let hand = (gear[0] & u32::from(ff_combat::FINE) != 0).then(|| {
+            let like = self.view.pieces.iter().filter(|p| {
+                ff_combat::weapon_of(content, p.item).map(u32::from) == Some(gear[0] & 0x7f) && p.parts == gear[4]
+            });
+            like.min_by_key(|p| (Some(p.works.tag) != self.on_in(0), p.left)).map(|p| p.works.tag)
+        });
+        let hand = hand.flatten();
+        let own = self.view.pieces.iter().filter(|p| p.works.tag > 0 && Some(p.works.tag) != hand);
+        let own = own.filter_map(|p| {
+            let weapon = ff_combat::weapon_of(content, p.item)?;
+            let full = ff_combat::full_wear(content, p.item, p.parts);
+            Some(OwnSecond { tag: p.works.tag, weapon, parts: p.parts, left: p.left, full })
+        });
+        (self.on_in(SECOND).unwrap_or(0), own.collect())
     }
 
     /// Whether the own player has a skill that gives this.

@@ -2383,3 +2383,31 @@ fn ropes_that_one_ties_show_for_the_other() {
     });
     g.until("the gate a step later", |g| see(g, 0, gate)["signal"]["on"] == false);
 }
+
+#[test]
+fn a_lock_on_a_thing_holds_for_the_own_bag_only() {
+    let mut g = Game::new("menus-keep");
+    g.stage.conjure(0, &["plank"]);
+    g.stage.conjure(1, &["plank"]);
+    g.run(30);
+    g.open(0, Screen::Bag);
+    let plank = format!("bag.carry {}", g.desks[0].known.name("item", "plank"));
+    g.right_click(0, &plank);
+    g.run(6);
+    g.click(0, "Lock it");
+    g.until("the lock", |g| g.sees(0, &format!("{plank}, locked")));
+    assert_eq!(g.ask(0, json!({"ask": "bag"}))["marks"]["plank"], "locked");
+    assert!(g.ask(1, json!({"ask": "bag"}))["marks"]["plank"].is_null());
+    g.right_click(0, &format!("{plank}, locked"));
+    g.run(6);
+    assert!(!g.sees(0, "Drop one"));
+    // What the gear screen takes beside the three old places is there for both. The content has no goods for the
+    // further places yet, so none is shown.
+    for who in 0..2 {
+        let gear = g.ask(who, json!({"ask": "gear"}));
+        assert_eq!(gear["further"], json!([]));
+        assert_eq!(gear["second"]["on"], 0);
+    }
+    g.open(0, Screen::Gear);
+    assert!(g.sees(0, "Second weapon") && !g.sees(0, "Feet"));
+}

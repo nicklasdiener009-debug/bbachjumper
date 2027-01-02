@@ -63,6 +63,7 @@ pub use ff_protocol::{End as Parting, TeamCount};
 pub use fights::{Health, Sword, Touch};
 pub use gathers::Gathers;
 pub use gear::Kit;
+pub use gear::{Further, OwnSecond};
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Roped};
 pub use sizes::SizeSeen;

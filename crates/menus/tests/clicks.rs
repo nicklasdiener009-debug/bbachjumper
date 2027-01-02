@@ -2084,3 +2084,82 @@ fn the_windows_leave_the_game_in_sight() {
         }
     }
 }
+
+/// A game whose wishes are only written down.
+struct Written(Player, Vec<Value>);
+
+impl Door for Written {
+    fn ask(&self, question: &Value) -> Value {
+        self.0.door.ask(question)
+    }
+    fn send(&mut self, wish: &Value) -> Value {
+        self.1.push(wish.clone());
+        json!({"ok": true})
+    }
+}
+
+impl Written {
+    fn press(&mut self, words: &str, button: PointerButton) {
+        let pos = self.0.menus.place_of(words).unwrap_or_else(|| panic!("nothing says {words}")).center();
+        let mut events = vec![vec![Event::PointerMoved(pos)]];
+        for pressed in [true, false] {
+            events.push(vec![Event::PointerButton { pos, button, pressed, modifiers: Default::default() }]);
+        }
+        events.extend(std::iter::repeat_n(vec![], 6));
+        for events in events {
+            self.rest_one(events);
+        }
+    }
+
+    fn rest_one(&mut self, events: Vec<Event>) {
+        self.0.now += 1.0 / 60.0;
+        let (mut menus, size, now) =
+            (std::mem::replace(&mut self.0.menus, Menus::new(&self.0.door)), self.0.size, self.0.now);
+        menus.frame(self, size, now, events).textures.clear();
+        self.0.menus = menus;
+    }
+}
+
+#[test]
+fn own_pieces_go_to_the_further_places_and_a_second_weapon_waits() {
+    let mut p = Player::new();
+    let mut gear = p.door.ask(&json!({"ask": "gear"}));
+    let pieces = json!([{"tag": 7, "parts": 0, "left": 20}]);
+    gear["further"] = json!([{"sets": 8, "choice": 3, "item": "plate_sabatons", "bag": 0, "own": 1, "left": 20,
+        "mark": 0, "tag": 7, "parts": 0, "on": false, "pieces": pieces}]);
+    gear["second"] = json!({"on": 0, "own": [{"tag": 9, "weapon": 2, "parts": 0, "left": 10, "full": 30}]});
+    p.door.1.insert("gear", gear);
+    p.open(Screen::Gear);
+    let mut p = Written(p, vec![]);
+    for _ in 0..6 {
+        p.rest_one(vec![]);
+    }
+    p.press("Feet", PointerButton::Primary);
+    p.press("Plate", PointerButton::Primary);
+    p.press("Wear it", PointerButton::Primary);
+    assert_eq!(p.1, [json!({"do": "parts_wear", "piece": 7, "on": true})]);
+    p.press("Second weapon", PointerButton::Primary);
+    assert!(p.0.menus.place_of("Change weapons").is_none(), "nothing waits yet");
+    p.press("Steel Mace", PointerButton::Primary);
+    assert_eq!(p.1[1], json!({"do": "parts_second", "piece": 9, "on": true}));
+}
+
+#[test]
+fn a_thing_in_the_bag_is_marked_and_locked() {
+    let mut p = Player::new();
+    let mut bag = p.door.ask(&json!({"ask": "bag"}));
+    let item = bag["stacks"][0]["item"].as_str().unwrap().to_owned();
+    bag["marks"] = json!({ item.clone(): "locked" });
+    p.door.1.insert("bag", bag);
+    p.open(Screen::Bag);
+    let name = p.door.ask(&json!({"ask": "catalogue"}))["texts"][format!("item.{item}.name")].clone();
+    let words = format!("bag.carry {}, locked", name.as_str().unwrap());
+    let mut p = Written(p, vec![]);
+    for _ in 0..6 {
+        p.rest_one(vec![]);
+    }
+    p.press(&words, PointerButton::Secondary);
+    assert!(p.0.menus.place_of("Drop one").is_none(), "a locked thing stays");
+    p.press("Mark as favourite", PointerButton::Primary);
+    assert_eq!(p.1, [json!({"do": "keep", "item": item, "mark": "favourite"})]);
+}

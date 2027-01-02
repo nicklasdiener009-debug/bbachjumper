@@ -118,7 +118,7 @@ pub(super) struct Suit {
 impl Suit {
     /// As the core counts what is made, above the weapons.
     pub fn what(self) -> u64 {
-        16 | (self.place as u64 - 1) << 2 | self.make
+        16 + ((self.place as u64 - 1) << 2) + self.make
     }
     /// The same with the lining of another.
     fn lined(self, other: Self) -> Self {
@@ -381,29 +381,40 @@ impl Gear {
         let p = ui.painter().clone();
         let mut about = format!("gear.how.{}", MAKES[suit.make as usize % 4]);
         title(ui, kit, &mut room, "gear.make.place");
-        let line = cut_top(&mut room, 118.0);
-        for n in 0..6 {
-            // first where it is worn, then how it is made
-            let on = split(line, n, 6);
-            let place = n < 3;
-            let (key, chosen) =
-                if place { (PLACES[n + 1], suit.place == n + 1) } else { (MAKES[n - 2], suit.make == n as u64 - 2) };
-            let name = kit.say(&format!("gear.{key}"));
-            let card = if chosen { Card::Chosen } else { Card::Plain };
-            let r = kit.card(ui, on, ui.scope_id().with(("suit", n)), &name, card);
-            if r.clicked() && place {
+        // first where it is worn, then how it is made
+        let places = cut_top(&mut room, 62.0);
+        let there: Vec<usize> = (0..8).filter(|n| self.has_place(n + 1)).collect();
+        for (at, &n) in there.iter().enumerate() {
+            let on = split(places, at, there.len());
+            let name = kit.say(&format!("gear.{}", PLACES[n + 1]));
+            let card = if suit.place == n + 1 { Card::Chosen } else { Card::Plain };
+            let r = kit.card(ui, on, ui.scope_id().with(("suit_place", n)), &name, card);
+            if r.clicked() {
                 suit.place = n + 1;
-            } else if r.clicked() {
-                // cloth is no metal
-                suit = self.suit_at_hand(suit.place, n as u64 - 2).lined(suit);
             }
-            if r.hovered() && !place {
+            let inner = on.shrink2(vec2(2.0, 4.0));
+            let icon = Rect::from_center_size(pos2(on.center().x, inner.top() + 20.0), Vec2::splat(38.0));
+            kit.draw_icon(&p, &self.picture(n + 1, suit.make), icon, Color32::WHITE);
+            kit.write(&p, inner.center_bottom(), Align2::CENTER_BOTTOM, &name, 12.0, TEXT, Weight::Bold);
+        }
+        let line = cut_top(&mut room, 84.0).shrink2(vec2(0.0, 4.0));
+        for n in 0..3 {
+            let on = split(line, n, 3);
+            let key = MAKES[n + 1];
+            let make = n as u64 + 1;
+            let name = kit.say(&format!("gear.{key}"));
+            let card = if suit.make == make { Card::Chosen } else { Card::Plain };
+            let r = kit.card(ui, on, ui.scope_id().with(("suit_make", n)), &name, card);
+            if r.clicked() {
+                // cloth is no metal
+                suit = self.suit_at_hand(suit.place, make).lined(suit);
+            }
+            if r.hovered() {
                 about = format!("gear.how.{key}");
             }
-            let inner = on.shrink2(vec2(4.0, 7.0));
-            let icon = Rect::from_center_size(pos2(on.center().x, inner.top() + 40.0), Vec2::splat(76.0));
-            let (at, make) = if place { (n + 1, suit.make) } else { (suit.place, n as u64 - 2) };
-            kit.draw_icon(&p, &self.picture(at, make), icon, Color32::WHITE);
+            let inner = on.shrink2(vec2(4.0, 5.0));
+            let icon = Rect::from_center_size(pos2(on.center().x, inner.top() + 26.0), Vec2::splat(50.0));
+            kit.draw_icon(&p, &self.picture(suit.place, make), icon, Color32::WHITE);
             kit.write(&p, inner.center_bottom(), Align2::CENTER_BOTTOM, &name, SMALL, TEXT, Weight::Bold);
         }
         title(ui, kit, &mut room, "gear.make.make");

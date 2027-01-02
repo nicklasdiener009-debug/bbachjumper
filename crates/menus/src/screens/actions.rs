@@ -39,6 +39,8 @@ pub enum Act {
     Drop(u64),
     /// So many off the pressed stack, which has so many.
     Split(u64, u64),
+    /// A favourite, locked or neither, as the command takes it.
+    Keep(&'static str),
 }
 
 /// What the list is put together from, as the core answered.
@@ -55,6 +57,8 @@ pub struct About<'a> {
     pub room: bool,
     /// The player is on an expedition.
     pub trip: bool,
+    /// "favourite", "locked" or empty.
+    pub mark: &'a str,
 }
 
 /// Where gear is worn that is put on from `item`, and all that is worn then, as the command takes it.
@@ -134,7 +138,14 @@ fn entries(kit: &Kit, item: &str, stack: u64, about: &About) -> Vec<(String, Act
             all.push((kit.say(&format!("bag.act.split_{which}")), Act::Split(n, stack)));
         }
     }
-    for (which, n) in amounts {
+    let favourite = about.mark == "favourite";
+    let (key, mark) = if favourite { ("bag.act.unfavourite", "") } else { ("bag.act.favourite", "favourite") };
+    all.push((kit.say(key), Act::Keep(mark)));
+    let locked = about.mark == "locked";
+    let (key, mark) = if locked { ("bag.act.unlock", "") } else { ("bag.act.lock", "locked") };
+    all.push((kit.say(key), Act::Keep(mark)));
+    // A locked thing stays where it is.
+    for (which, n) in amounts.into_iter().filter(|_| !locked) {
         all.push((kit.say(&format!("bag.act.drop_{which}")), Act::Drop(n)));
     }
     all
@@ -244,6 +255,7 @@ pub fn wish(act: &Act, item: &str) -> Option<Value> {
     Some(match act {
         Act::Eat => json!({"do": "eat", "item": item}),
         Act::Wear(gear) => json!({"do": "equip", "gear": gear}),
+        Act::Keep(mark) => json!({"do": "keep", "item": item, "mark": mark}),
         Act::Pocket(n) => json!({"do": "pocket", "item": item, "amount": n}),
         Act::Drop(n) => json!({"do": "drop", "item": item, "amount": n}),
         Act::Split(n, stack) => json!({"do": "split", "item": item, "stack": stack, "amount": n}),

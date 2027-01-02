@@ -295,6 +295,7 @@ impl Bag {
                 have: total(&stacks, &menu.item) as u64,
                 room: (stacks.len() as f64) < num(&self.bag["slots"]),
                 trip,
+                mark: text_of(&self.bag["marks"][menu.item.as_str()]),
             };
             let (chosen, stays) = menu.show(ui, kit, &about);
             match chosen {
@@ -862,7 +863,14 @@ fn places(
             m::words(&p, at, Align::Max, &amount, m::SENTENCE + 1.0, m::BONE, Weight::Title, true);
         }
         let name = kit.words.name("item", item);
-        let marks: Vec<String> = marked().map(|s| super::signs::words(kit, "sign.goods", s)).collect();
+        let mut marks: Vec<String> = marked().map(|s| super::signs::words(kit, "sign.goods", s)).collect();
+        // What the player keeps: a diamond for a favourite, a lock for a locked one.
+        let kept = text_of(&answer["marks"][item]);
+        if !kept.is_empty() {
+            let middle = on.left_bottom() + vec2(small * 0.5 + 3.0, -small * 0.5 - 3.0);
+            keeps(&p, middle, small, kept == "locked");
+            marks.push(kit.say(&format!("bag.mark.{kept}")));
+        }
         kit.speak(&r, &[&[format!("{title} {name}")][..], &marks].concat().join(", "), true);
         if r.clicked() || r.secondary_clicked() {
             touched.pressed = Some((i, r.secondary_clicked()));
@@ -873,6 +881,19 @@ fn places(
         kit.tip(r, &[&[name][..], &marks].concat().join("\n"));
     }
     touched
+}
+
+fn keeps(p: &egui::Painter, middle: egui::Pos2, size: f32, locked: bool) {
+    let half = size * 0.4;
+    if locked {
+        let body = Rect::from_center_size(middle + vec2(0.0, half * 0.35), vec2(half * 1.7, half * 1.3));
+        p.circle_stroke(pos2(middle.x, body.top()), half * 0.55, egui::Stroke::new(2.0, m::BONE));
+        p.rect_filled(body, 1.0, m::BONE);
+    } else {
+        let point = |x: f32, y: f32| middle + vec2(x, y) * half;
+        let points = vec![point(0.0, -1.0), point(1.0, 0.0), point(0.0, 1.0), point(-1.0, 0.0)];
+        p.add(egui::Shape::convex_polygon(points, m::BONE, egui::Stroke::NONE));
+    }
 }
 
 fn slots_of(answer: &Value) -> usize {

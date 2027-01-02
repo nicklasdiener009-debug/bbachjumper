@@ -246,6 +246,8 @@ impl Door for Real<'_> {
             };
             answer["shown"] = question["show"].as_array().into_iter().flatten().map(one).collect();
             answer["held"] = json!(like(self.client.shown_held()));
+            answer["further"] = json!(crate::workshop::further(self.client));
+            answer["second"] = crate::workshop::second(self.client);
         }
         if question["ask"] == "factory" && !record {
             answer["roots"] = glance::roots(self.client);
