@@ -96,11 +96,15 @@ Picking barley by hand gets old. A farmstead grows it for you, and a chest keeps
 - **Machine, Farmstead:** built from 30 Plank, 20 Forged Nail; uses 4 kW; 60 a minute on a normal vein
 - **Machine, Goods Chest:** built from 10 Plank, 10 Oak Peg; holds 20 places
 - **Machine, Trencher Table:** built from 6 Plank, 6 Oak Peg; holds 6 places
+- **Machine, Garden Plot:** built from 6 Stick
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
 | Birch Planks | Shaping Bench | 30 Birch Log | 45 Plank |
 | Pine Planks | Shaping Bench | 30 Pine Log | 45 Plank |
+| Barley Patch | Garden Plot | 0.3 Barley, 0.2 Stick | 1.2 Barley |
+| Flax Patch | Garden Plot | 0.3 Flax, 0.2 Stick | 1.2 Flax |
+| Berry Patch | Garden Plot | 0.4 Blackberries, 0.2 Stick | 1.2 Blackberries |
 
 ### 1.3 Fire and Iron
 

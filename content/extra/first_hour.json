@@ -186,12 +186,16 @@
    "gives": {
     "recipes": [
      "birch_plank",
-     "pine_plank"
+     "pine_plank",
+     "barley_patch",
+     "flax_patch",
+     "berry_patch"
     ],
     "machines": [
      "farmstead",
      "chest",
-     "trencher_table"
+     "trencher_table",
+     "garden_plot"
     ]
    },
    "tasks": [
@@ -5106,8 +5110,10 @@
   "recipes": [
    "arrow",
    "barley_bread",
+   "barley_patch",
    "barley_pottage",
    "belt_roller",
+   "berry_patch",
    "birch_charcoal",
    "birch_plank",
    "braced_frame",
@@ -5132,6 +5138,7 @@
    "field_sickle",
    "fine_cutter",
    "flax_fibre",
+   "flax_patch",
    "fodder",
    "foundation_course",
    "frost_staff",
@@ -5187,6 +5194,7 @@
    "expedition_gate",
    "farmstead",
    "foresters_lodge",
+   "garden_plot",
    "hearth",
    "horse_mill",
    "joiner_bench",

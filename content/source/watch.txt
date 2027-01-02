@@ -496,6 +496,9 @@ machine.mine_head_2 | dig | Two buckets pass each other in the shaft, and each t
 machine.deep_shaft | dig | A bucket sinks past the water line and comes up dripping and full. When nobody pumps, the water climbs and it hangs still.
 machine.mine_head_3 | dig | A long chain of buckets climbs out of the deep without a stop and pours ore on the belt.
 machine.foresters_lodge | dig | A saw fells a trunk, a crane swings it over the block, and logs roll on the belt while saplings grow behind.
+barley_patch | dig | A few rows of barley stand up green, then hang heavy.
+flax_patch | dig | Thin flax stalks grow tall and flower blue.
+berry_patch | dig | Canes climb their sticks and dark berries ripen.
 machine.farmstead | dig | A row of blades runs over the field, sheaves are thrown on the cart and forked on the belt.
 machine.pasture | dig | Animals walk through the gate, and hides, wool or cocoons are carried from the shed to the belt.
 machine.water_intake | pump | A wheel of buckets dips in the water, lifts it and pours it in the pipe.

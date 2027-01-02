@@ -99,6 +99,7 @@ MACH = {
 "deep_shaft": ("Deep Shaft",3,"extractor",(1000,2000,1000),26000,0,0,1,1,"24 steel_frame, 30 iron_chain, 12 piston_pump, 20 brick_panel",G(extracts=GROUP["vein"],extract_per_min=180,floods={"item":"water","litres_per_item":4,"deep_cm":500},note="Water runs in while it digs. A pump has to lift it out, or the digging stops.")),
 "foresters_lodge": ("Forester's Lodge",1,"extractor",(900,600,900),5000,0,0,1,0,"20 timber_beam, 20 nail, 4 iron_strap",G(extracts=GROUP["grove"],extract_per_min=80)),
 "farmstead": ("Farmstead",1,"extractor",(1200,600,1200),4000,0,0,1,0,"30 plank, 20 nail",G(extracts=GROUP["field"],extract_per_min=60)),
+"garden_plot": ("Garden Plot",1,"crafter",(600,150,600),0,2,0,1,0,"6 stick",{}),
 "seed_field": ("Bedded Field",2,"crafter",(1200,300,1200),3000,2,1,1,0,"20 plank, 10 copper_foil, 8 cut_stone",{}),
 "kitchen": ("Copper Kitchen",2,"crafter",(900,600,900),6000,3,1,2,0,"12 brick_panel, 10 copper_foil, 6 iron_fitting",{}),
 "stock_pen": ("Stock Pen",2,"crafter",(900,500,900),5000,1,0,2,0,"20 timber_frame, 20 nail, 20 cut_stone",{}),
@@ -154,10 +155,10 @@ def ports(size, si, li, so, lo, shaft):
 TIERS = [("Geared",2,130,140,"workshop_heart","2 steel_frame, 20 iron_strap, 10 brick_panel"),("Pumped",3,170,200,"pumped_heart","4 steel_frame, 4 vault_rib, 10 bronze_valve"),("Striking",4,220,290,"striking_heart","20 crucible_steel, 4 gear_train, 4 gilded_panel, 2 stained_panel"),("Star",5,300,440,"star_heart","20 damask_steel, 10 jewel_bearing, 10 enamel, 2 planet_arm")]
 # Engines: name, stage, force %, fuel and water %, cost.
 ENGINE_TIERS = [("Pumped",3,170,150,"20 steel_frame, 20 piston_pump, 20 bronze_valve"),("Striking",4,240,200,"30 steel_frame, 60 crucible_steel, 10 clock_movement"),("Star",5,340,270,"40 steel_frame, 80 damask_steel, 40 jewel_bearing, 20 brass_mirror")]
-FARMS = "farmstead foresters_lodge pasture seed_field stock_pen kitchen glasshouse".split()   # placing them, and gathering what they bring, is practice in farming
+FARMS = "farmstead foresters_lodge pasture seed_field stock_pen kitchen glasshouse garden_plot".split()   # placing them, and gathering what they bring, is practice in farming
 # Machines that are louder or quieter than their force says.
 LOUD = {"mill":15, "crucible":60, "grand_workshop":90, "blast_works":500, "deep_shaft":90, "coal_engine":80, "oil_engine":150, "great_engine":500,
-        "weaving_shed":3, "pattern_loom":8, "kitchen":2, "seed_field":0, "stock_pen":1, "pasture":1, "farmstead":1, "glasshouse":1}
+        "weaving_shed":3, "pattern_loom":8, "kitchen":2, "seed_field":0, "garden_plot":0, "stock_pen":1, "pasture":1, "farmstead":1, "glasshouse":1}
 machines = []
 for i,(name,st,kind,size,w,si,li,so,lo,cost,x) in MACH.items():
     x = dict(x); shaft = x.pop("shaft", "out" if kind == "generator" else "in" if w else None)
@@ -196,7 +197,7 @@ GEAR = ("padded_", "riveted_", "plate_helm", "plate_breast", "plate_legs", "fine
 # What the weathering yard makes comes out right only in one country, or only high up.
 RIPENS = {"bog_oak": {"region": "tar_marsh"}, "hone_stone": {"region": "iron_hills"}, "fullers_earth": {"region": "stonevale"},
     "sun_linen": {"region": "dyers_meadow"}, "knee_timber": {"region": "greatwood"}, "cold_set_steel": {"from_m": 200}}
-CAT = {"weathering_yard":"material","hearth":"metal","crucible":"metal","blast_works":"metal","shaping_bench":"part","joiner_bench":"part","mill":"material","kiln":"material","weaving_shed":"textile","boiling_vat":"material","still":"alchemy","fractionating_tower":"alchemy","pattern_loom":"textile","clockwork_assembler":"assembly","grand_workshop":"assembly","masters_hall":"masterwork","printing_house":"material","carving_shop":"part","ore_washer":"material","rendering_vat":"material","stock_pen":"material","seed_field":"crop","kitchen":"material","charcoal_clamp":"material","tunnel_oven":"material","waste_heat_forge":"part","glasshouse":"crop"}
+CAT = {"weathering_yard":"material","hearth":"metal","crucible":"metal","blast_works":"metal","shaping_bench":"part","joiner_bench":"part","mill":"material","kiln":"material","weaving_shed":"textile","boiling_vat":"material","still":"alchemy","fractionating_tower":"alchemy","pattern_loom":"textile","clockwork_assembler":"assembly","grand_workshop":"assembly","masters_hall":"masterwork","printing_house":"material","carving_shop":"part","ore_washer":"material","rendering_vat":"material","stock_pen":"material","seed_field":"crop","garden_plot":"crop","kitchen":"material","charcoal_clamp":"material","tunnel_oven":"material","waste_heat_forge":"part","glasshouse":"crop"}
 for sec, c, n in rows("recipes.txt"):
     st = int(sec.split()[1])
     if c[0].startswith("="):
