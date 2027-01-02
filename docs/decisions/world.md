@@ -321,6 +321,13 @@ graphics chip, no plant is put up anew). Taken down again, the meadow comes back
 stand, so nothing blinks, and the picture of the ground is painted for at most 0.6 ms a frame, however large the factory. Not
 taken: clearing a fixed square per building, which draws straight edges into the land.
 
+**2027-01-02, a clear warm day.** The land was to be calm and a little cool. The wish is now a friendly, sunny land where the far hills
+invite one to go there. Shadows and black are those made for the small eye;
+leaves and grass keep four fifths of their strength and their own hue, neither blue-green nor olive. The picture by day is a seventh of
+a stop lighter, its colours are a little stronger, the sky's own light is a seventh stronger, the sky is bluer with fewer clouds and the
+haze is a quarter thinner; under trees the eye opens more. Night, dawn and rain stay as they were. Tried on earlier pictures of the game
+by turning the old grade back and putting the new one on; to be judged in the engine with the other pictures.
+
 **2027-01-02, Millcap patches bring their own bough.** The homes' building land has no tree within 130 m, and the cap has to be found there in the first minute, in winter too. So each patch is a fallen mossy bough with pale, furrowed caps in its shade, in three rings around every home (12 patches within 146 m, none on a road, in water or in a building) and 2,600 more in woods, on heath, marsh and sand. They are drawn from numbers of their own, after all other finds, so no older find moved. The bough stays when the caps are taken. Other way: caps under real trees only; then the nearest would have been several minutes from some homes.
 
 **2027-01-02, the great oak is a place.** In the Greatwood, at 2030 m west and 1285 m north of the middle, stands one oak of 27 m with a

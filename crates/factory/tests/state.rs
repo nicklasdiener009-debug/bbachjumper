@@ -758,4 +758,29 @@ fn the_network_of_entity_0_survives_saving() {
     let mut g = Factory::new(&c, 1);
     load(&c, &mut g, 0, &saved);
     assert_eq!(bytes(&g, 0), saved);
+
+    // An engine beside the wheel, whose fire is turned down, and work for both.
+    let [engine, hearth] = ["wood_engine", "hearth"].map(|m| c.find_machine(m).unwrap());
+    let shaft = |m: ff_content::MachineId| {
+        c.machine(m).unwrap().ports.iter().position(|p| p.kind == ff_content::PortKind::Shaft).unwrap() as u8
+    };
+    let (log, ore) = (c.find_item("oak_log").unwrap(), c.find_item("iron_ore").unwrap());
+    for change in [
+        SiteChange::AddMachine { entity: EntityId(6), kind: engine, deposit: None, team: TeamId(0) },
+        SiteChange::AddMachine { entity: EntityId(7), kind: hearth, deposit: None, team: TeamId(0) },
+        SiteChange::AddShaft { entity: EntityId(14), kind, a: port(3, 1), b: port(6, shaft(engine)) },
+        SiteChange::AddShaft { entity: EntityId(15), kind, a: port(3, 2), b: port(7, shaft(hearth)) },
+        SiteChange::SetRecipe { entity: EntityId(7), recipe: c.find_recipe("iron_bar") },
+        SiteChange::Put { entity: EntityId(6), item: log, amount: 9 },
+        SiteChange::Put { entity: EntityId(7), item: ore, amount: 50 },
+    ] {
+        f.change(&c, SiteId(0), &change).unwrap();
+    }
+    (0..50).for_each(|_| f.tick(&c));
+    let saved = bytes(&f, 0);
+    let mut g = Factory::new(&c, 1);
+    load(&c, &mut g, 0, &saved);
+    (0..60).for_each(|_| [&mut f, &mut g].into_iter().for_each(|x| x.tick(&c)));
+    assert_eq!(bytes(&g, 0), bytes(&f, 0));
+    assert_eq!(f.flows().get(&log).map_or(0, |f| f.burnt), 0, "the wheel is enough");
 }

@@ -8477,6 +8477,10 @@
    "motion": "drive",
    "line": "A horse walks in a circle and pulls the beam, the shaft turns, and the feed box slowly empties."
   },
+  "wood_engine": {
+   "motion": "drive",
+   "line": "Logs burn in the firebox, the bellows swells and sinks, and its rod swings the heavy wheel round."
+  },
   "water_wheel": {
    "motion": "drive",
    "line": "Water falls in the buckets, the wheel turns slowly and the shaft with it."

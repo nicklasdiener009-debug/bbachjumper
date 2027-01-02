@@ -121,6 +121,7 @@ void AFFPeople::DrawOwnToolArm(const UFFLinkSubsystem& Link, const FfFrame& Fram
 	const int32 Skull = In->Moves.KeyBone[Head];
 	// The body hangs under the own eyes, whether they stand or crouch, and looks ahead when they look up or down.
 	const FQuat Faces = Camera ? FFPersonSpace::Facing(Camera->GetComponentRotation().Yaw) : FQuat::Identity;
-	const FVector Feet = Camera ? Camera->GetComponentLocation() - Faces.RotateVector(FFPersonSpace::To(In->Moves.Rest[Skull].P + EyesAt)) : FVector::ZeroVector;
-	DrawToolArm(Link, In->OwnToolArm, Is, Place{}, FTransform(Faces, Feet), nullptr, Time);
+	const double Size = FFPerson::SizeOf(Frame.me);
+	const FVector Feet = Camera ? Camera->GetComponentLocation() - Faces.RotateVector(FFPersonSpace::To(In->Moves.Rest[Skull].P + EyesAt)) * Size : FVector::ZeroVector;
+	DrawToolArm(Link, In->OwnToolArm, Is, Place{}, FTransform(Faces, Feet, FVector(Size)), nullptr, Time);
 }

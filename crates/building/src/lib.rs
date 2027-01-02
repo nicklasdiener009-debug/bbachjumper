@@ -4,6 +4,7 @@
 //! `commit` carries out a plan and can't fail. Between the two the world takes the
 //! payment, so a wall is either paid and standing or neither.
 
+mod cover;
 mod grid;
 mod line;
 mod marks;
@@ -11,7 +12,9 @@ mod outline;
 mod patch;
 mod record;
 mod ways;
+mod workshop;
 
+pub use cover::{Cover, NoCover, Woven};
 use ff_api::{Box3, BuildKind, EntityId, Ground, PortRef, Refusal, SiteId, Solids, TeamId};
 use ff_base::{Bad, Pos, Reader, Wire};
 use ff_content::{Amounts, Content, Flow, MachineId, Port, PortKind, Transport, TransportId, TransportKind};
@@ -24,6 +27,7 @@ use record::Record;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, PoisonError};
 pub use ways::Kind;
+pub use workshop::{claims_at, Square, Workshop, SQUARE_MM};
 
 /// A floor may hang this far above the land (starting value).
 const MOST_ABOVE_MM: i64 = 3000;
