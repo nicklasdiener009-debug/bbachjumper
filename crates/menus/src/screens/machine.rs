@@ -704,7 +704,7 @@ impl Machine {
     }
 
     /// The way to that page from a window that has no sides.
-    fn to_power(&mut self, ui: &Ui, kit: &Kit, at: egui::Pos2) {
+    fn power_button(&mut self, ui: &Ui, kit: &Kit, at: egui::Pos2) {
         if self.powered() && m::word_button(ui, kit, at, &kit.say("power.title"), m::ITEM, false, true).clicked() {
             self.side = Side::Power;
         }
@@ -748,7 +748,7 @@ impl Machine {
             }
         }
         cut_top(&mut room, 16.0);
-        self.to_power(ui, kit, room.min);
+        self.power_button(ui, kit, room.min);
         next
     }
 
@@ -766,7 +766,7 @@ impl Machine {
             let row = cut_top(&mut room, 56.0);
             kit.write_in(ui.painter(), row.min, row.width(), &line, BODY, SOFT, Weight::Regular);
         }
-        self.to_power(ui, kit, room.min);
+        self.power_button(ui, kit, room.min);
         if w.closed {
             return Next::Close;
         }

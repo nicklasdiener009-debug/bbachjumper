@@ -328,13 +328,13 @@ fn the_power_page_tells_what_is_lacking_and_leads_to_the_engine() {
     p.open(Screen::Machine(106));
     p.click("Power");
     assert!(p.menus.place_of("Too little force").is_none(), "a headline is only read");
-    for words in ["Made now: 15", "Lacking now: 5", "Something out of sight", "Wood-Fired Engine, 4 m east: gives 15"] {
+    for words in ["Made now: 15", "Lacking now: 5", "Something out of sight", "Wood Fire Engine, 4 m east: gives 15"] {
         assert!(p.menus.place_of(words).is_some(), "{words}");
     }
     p.click("Back to the machine");
     assert!(p.menus.place_of("Made now: 15").is_none());
     p.click("Power");
-    p.click("Wood-Fired Engine, 4 m east: gives 15");
+    p.click("Wood Fire Engine, 4 m east: gives 15");
     p.rest();
     assert!(p.menus.place_of("Made now: 15").is_none(), "the engine's own window");
 }

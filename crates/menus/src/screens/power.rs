@@ -34,7 +34,8 @@ fn body(ui: &mut Ui, kit: &Kit, net: &Value, mut next: Next) -> Next {
         kit.text(ui, line, m::SENTENCE, m::BONE, Weight::Medium);
         ui.add_space(4.0);
     }
-    if let (true, Some(newest)) = (matches!(state, "broken" | "short"), Some(&net["newest"]).filter(|n| n.is_object())) {
+    if let (true, Some(newest)) = (matches!(state, "broken" | "short"), Some(&net["newest"]).filter(|n| n.is_object()))
+    {
         let words = kit.words.with("power.newest", &[("name", &named(kit, newest))]);
         next = link(ui, kit, newest, &words, next);
     }
