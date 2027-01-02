@@ -21,7 +21,7 @@ use ff_api::{GearCode, PlayerId, Refusal, OWN_MAKER};
 use ff_base::Rng;
 use ff_combat::{
     armour_item, armour_of, fine_item, good_work, make_of, most_wear, plies_of, scarred_full, scarred_mend_cost,
-    weapon_of, worn_as, Gear, Parts, Smithed, Tuned, FISTS, MAKES, PIECE, PLACES_OF_ARMOUR, WEAPONS,
+    weapon_of, worn_as, Gear, Parts, Smithed, Tuned, FISTS, MAKES, PIECE, PLACES_OF_ARMOUR, PLACE_OF_ARMOUR, WEAPONS,
 };
 use ff_content::{Content, ItemId, Stat, Works};
 use ff_players::Bag;
@@ -468,9 +468,24 @@ impl World {
         }
     }
 
+    /// Is this a piece of a further place that is on now? Those are on by their tag alone.
+    fn on_further(&self, id: PlayerId, piece: &Piece) -> bool {
+        let further = armour_of(&self.content, piece.item).filter(|(part, _)| *part >= 3);
+        further.is_some_and(|(part, _)| self.fights.kits.on(id, PLACE_OF_ARMOUR[part]) == Some(piece.works.tag))
+    }
+
+    /// A piece that was on in a further place has gone: the most worn other one of its kind comes to hand.
+    fn hand_next(&mut self, id: PlayerId, item: ItemId) {
+        let next = self.pieces(id).iter().filter(|p| p.item == item).min_by_key(|p| p.left);
+        if let Some(tag) = next.map(|p| p.works.tag) {
+            self.put_on(id, tag);
+        }
+    }
+
     /// The own piece at `n` is a blow older.
     pub(crate) fn wear_at(&mut self, id: PlayerId, n: usize) {
-        let Some(item) = self.pieces(id).get(n).map(|p| p.item) else { return };
+        let Some(piece) = self.pieces(id).get(n).copied() else { return };
+        let (item, further) = (piece.item, self.on_further(id, &piece));
         // Who takes good care of their things has blows that wear nothing.
         let keep = u64::from(self.knack(id).keep_pct);
         if keep > 100 && Rng::new(self.seed, &format!("keep {} {} {}", id.0, item.0, self.step)).below(keep) >= 100 {
@@ -484,6 +499,9 @@ impl World {
                 self.fights.pieces.remove(&id);
             }
             self.take_off_missing(id);
+            if further {
+                self.hand_next(id, item);
+            }
         }
     }
 
@@ -497,9 +515,13 @@ impl World {
             return;
         }
         self.tag_pieces(who);
+        let mut gone = vec![];
         for tag in self.worn_places(who).into_iter().map(|(_, n)| self.pieces(who)[n].works.tag).collect::<Vec<_>>() {
             let Some(n) = self.fights.tagged(who, tag) else { continue };
             let item = self.pieces(who)[n].item;
+            if self.on_further(who, &self.pieces(who)[n]) {
+                gone.push(item);
+            }
             if self.pieces(by).iter().filter(|p| p.item == item).count() >= most_of(&self.content, item) {
                 continue;
             }
@@ -515,5 +537,11 @@ impl World {
         }
         self.retune(by);
         self.take_off_missing(who);
+        // what is left of their own comes to hand, as it does for head, body and limbs
+        for item in gone {
+            if !self.pieces(who).iter().any(|p| self.on_further(who, p) && p.item == item) {
+                self.hand_next(who, item);
+            }
+        }
     }
 }

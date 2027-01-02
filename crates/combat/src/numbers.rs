@@ -687,6 +687,8 @@ pub fn scarred_mend_cost(
 
 /// The piece that covers each part of the body: head, body or limbs.
 pub const PIECE: [usize; 7] = [0, 1, 1, 2, 2, 2, 2];
+/// Where each armour part is worn, as `ff_content::PLACES` counts.
+pub const PLACE_OF_ARMOUR: [usize; 8] = [1, 2, 3, 9, 10, 4, 7, 5];
 /// Of the three pieces that covered everything once, the one under each place of armour.
 pub fn under(piece: usize) -> usize {
     [0, 1, 2, 1, 2, 2, 1, 2][piece.min(7)]
@@ -1268,6 +1270,18 @@ impl Rules {
         // whatever is hung onto somebody, they can still move
         (100 - sum / 200).max(35)
     }
+    /// How much of a piece's weight counts, in halves of a percent: a further one weighs on what it covers.
+    fn share_of_weight(&self, piece: usize) -> i64 {
+        let p = &self.places;
+        match piece {
+            3 => p.shoulders_pct,
+            5 => p.hands_pct,
+            6 => p.belt_pct,
+            7 => p.feet_pct,
+            4 => 100,
+            _ => 200,
+        }
+    }
     fn weighs(&self, f: &Fighter, piece: usize) -> i64 {
         let (line, shell) = self.plies(f, piece);
         // the lightest metal still weighs nothing less than nothing
@@ -1315,7 +1329,7 @@ impl Rules {
                     ("cut", 100 - self.keeps_out(&f, part, sword, false)),
                     ("stab", 100 - self.keeps_out(&f, part, sword, true)),
                     ("blunt", 100 - self.keeps_out(&f, part, mace, false)),
-                    ("slows", self.weighs(&f, part)),
+                    ("slows", (self.weighs(&f, part) * self.share_of_weight(part) + 100) / 200),
                 ];
                 facts.extend(armour_item(part, make).and_then(lasts));
                 let weight = worth(content, &shell_name(make, Plies::from_packed(make, parts)?)).weight;

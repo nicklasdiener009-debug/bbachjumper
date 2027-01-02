@@ -856,8 +856,9 @@ fn further_armour_counts_and_is_won() {
     c.balance.insert("fight_wounds_at_home".into(), 1);
     let mut d = Duel::with(c);
     let (a, b) = (d.a, d.b);
+    // two for the shoulders, one for the feet
     let places = [3, 7];
-    for part in places {
+    for part in [3, 3, 7] {
         let what = Smithed::Armour { part, make: 3 };
         for (item, n) in what.cost(d.w.content(), 0).unwrap() {
             let id = d.w.content().item(item).unwrap().id.clone();
@@ -871,7 +872,9 @@ fn further_armour_counts_and_is_won() {
     d.act(a, PlayerCommand::Draw {}).unwrap();
     d.strike_down();
     assert_eq!(d.w.pieces(a).len(), 2, "{:?}", d.w.pieces(b));
-    assert_eq!(places.map(|p| d.w.fights().gear(b).worn(p)), [0; 2]);
+    // the other one for the shoulders comes to hand
+    assert_eq!(d.w.pieces(b).len(), 1);
+    assert_eq!(places.map(|p| d.w.fights().gear(b).worn(p)), [worn_as(3, 0), 0]);
     assert!(d.w.imbalance().is_empty());
 }
 

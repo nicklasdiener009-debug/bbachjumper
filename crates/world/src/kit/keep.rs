@@ -97,7 +97,7 @@ impl World {
         let worn = self.fights.gear(who).worn(p);
         let item = armour_item(p, make_of(worn)).and_then(|name| self.content.find_item(name));
         let Some(item) = item else { return false };
-        let on = self.fights.kits.on(who, super::PLACE_OF_ARMOUR[p]);
+        let on = self.fights.kits.on(who, ff_combat::PLACE_OF_ARMOUR[p]);
         let Some(n) = in_use(self.pieces(who), on, item, plies_of(worn)) else { return false };
         let piece = self.pieces(who)[n];
         self.gear_used(who, n, Habit::Bearing, 1);

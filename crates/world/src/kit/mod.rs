@@ -23,7 +23,9 @@ use crate::gear::{in_use, whole_wear};
 use crate::{Fights, Piece, World};
 use ff_api::{Audience, Event, GearAct, GearSign, PlayerId, Refusal, TeamId};
 use ff_base::{wire_struct, STEPS_PER_SECOND};
-use ff_combat::{armour_item, armour_of, base_names, fine_item, make_of, plies_of, worn_as, Gear, Tuned};
+use ff_combat::{
+    armour_item, armour_of, base_names, fine_item, make_of, plies_of, worn_as, Gear, Tuned, PLACE_OF_ARMOUR,
+};
 use ff_content::{
     Ability, Content, Does, ItemId, Season, Sprung, Stat, Sum, When, While, Worn, CHOSEN_TOOLS, PLACES, STAT_COUNT,
     WHILES,
@@ -83,9 +85,6 @@ impl Kits {
         self.of.get(&id)?.on.get(&(place as u8)).copied()
     }
 }
-
-/// The place in [`PLACES`] of each armour part, see `ff_combat::PLACES_OF_ARMOUR`.
-pub(crate) const PLACE_OF_ARMOUR: [usize; 8] = [1, 2, 3, 9, 10, 4, 7, 5];
 
 /// Where a piece of these goods is worn, see [`PLACES`]. `None`: it isn't, like a flask.
 pub(crate) fn place_of(content: &Content, item: ItemId) -> Option<usize> {
