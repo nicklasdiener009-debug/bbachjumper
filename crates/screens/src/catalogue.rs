@@ -516,6 +516,17 @@ pub enum Condition {
         machine: String,
         item: String,
     },
+    /// So many engines, mills or wheels of any kind, each with something to burn if it burns anything. `like` is the
+    /// one that the hints speak of.
+    Drive {
+        like: String,
+        amount: u32,
+    },
+    /// A shaft leads from any of them to this.
+    Driven {
+        machine: String,
+        like: String,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize)]

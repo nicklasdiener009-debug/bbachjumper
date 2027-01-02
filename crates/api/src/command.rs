@@ -173,8 +173,10 @@ wire_enum! {
         /// Sets how much a Mill Dam holds back, in percent, in steps of 5. Its own team sets what it likes;
         /// anybody else may only force it open (0), and only while a wheel of theirs loses water to it.
         95 Sluice { dam: EntityId, held: u8 },
-        /// Takes a small find that lies or grows here, or what is in a chest of the land. Walking over it does the
-        /// same. `NoRoom` when the bag is full.
+        /// The hands let go of what they gather, at once and in the middle of a stroke. Fine when they gather nothing.
+        118 StopGathering {},
+        /// Takes a small find that lies or grows here, or what is in a chest of the land. Nothing is taken by walking
+        /// past. `NoRoom` when the bag is full.
         109 PickUpFind { at: Pos },
         /// The next step at an own outline: goods go in, or a blow of the hammer falls.
         88 Raise { outline: EntityId },
@@ -391,6 +393,9 @@ wire_enum! {
         105 DealAgree { with: PlayerId, seen: u64 },
         /// Takes the own lot back, or turns theirs down. Nothing moves.
         106 DealEnd { with: PlayerId },
+        /// Hands goods from the bag over for the team at the great event where the player stands: no more than it still
+        /// asks for.
+        119 GiveToCall { item: ItemId, amount: u32 },
     }
 }
 

@@ -33,7 +33,7 @@ pub use site::{
     Barter, Deposit, Filter, PortRef, RouteStop, Signal, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, MOST_INPUTS,
     TILL_FULL,
 };
-pub use space::{Box3, Ground, Solids};
+pub use space::{BodySize, Box3, Ground, Solids};
 
 /// How near to the middle of an ore patch or grove a player gathers from it: all over it.
 pub const GATHER_REACH_MM: u64 = 14_000;
@@ -315,15 +315,17 @@ mod tests {
             (PlayerCommand::Aim { at: Some(Aim::Unlock { unlock: UnlockId(300) }) }, &[117, 1, 1, 172, 2]),
             (PlayerCommand::Aim { at: Some(Aim::Delivery { stage: StageId(2) }) }, &[117, 1, 2, 2]),
             (PlayerCommand::Aim { at: None }, &[117, 0]),
+            (PlayerCommand::StopGathering {}, &[118]),
             (PlayerCommand::DealOffer { with: PlayerId(300), goods: [(ItemId(3), 4)].into() }, &[104, 172, 2, 1, 3, 4]),
             (PlayerCommand::DealAgree { with: PlayerId(5), seen: 300 }, &[105, 5, 172, 2]),
             (PlayerCommand::DealEnd { with: PlayerId(5) }, &[106, 5]),
+            (PlayerCommand::GiveToCall { item: ItemId(2), amount: 300 }, &[119, 2, 172, 2]),
         ];
         golden(cases);
         tags::<GuildAct>(3);
         tags::<GroundAct>(2);
         tags::<Aim>(2);
-        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 117)]);
+        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 119)]);
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },

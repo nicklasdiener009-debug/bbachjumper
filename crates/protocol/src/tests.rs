@@ -263,9 +263,9 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         ),
         (Doors { list: vec![(EntityId(200), true), (EntityId(3), false)] }, Reliable, vec![15, 2, 200, 1, 1, 3, 0]),
         (
-            World { name: "ab".into(), teams: vec![TeamCount { members: 2, online: 1, places: 4 }] },
+            World { name: "ab".into(), teams: vec![TeamCount { members: 2, online: 1, places: 4 }], private: true },
             Reliable,
-            vec![16, 2, 97, 98, 1, 2, 1, 4],
+            vec![16, 2, 97, 98, 1, 2, 1, 4, 1],
         ),
         (
             Mounts { step: 300, list: vec![mount], gone: vec![EntityId(6)] },
@@ -1390,7 +1390,7 @@ fn a_join_code_can_be_read_out() {
 #[test]
 fn a_blade_makes_the_fighter_it_was_made_of() {
     let whole = ff_combat::Fighter { alive: true, ..<_>::default() };
-    let field = ff_combat::Field { middle: Pos::new(5000, 100, -7000) };
+    let field = ff_combat::Field { middle: Pos::new(5000, 100, -7000), scale: 1 };
     let all = [
         SwordDoing::Nothing {},
         SwordDoing::WindsUp { stab: true, steps: 30 },
@@ -1407,5 +1407,5 @@ fn a_blade_makes_the_fighter_it_was_made_of() {
         assert_eq!(Blade::of(one.player, &field, &one.fighter(&field, whole)), one);
     }
     // from very far away it takes no part
-    assert!(!blade().fighter(&ff_combat::Field { middle: Pos::new(300_000, 0, 0) }, whole).alive);
+    assert!(!blade().fighter(&ff_combat::Field { middle: Pos::new(300_000, 0, 0), scale: 1 }, whole).alive);
 }

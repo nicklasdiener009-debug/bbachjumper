@@ -460,6 +460,23 @@ fn a_goal_is_set_and_what_is_carried_is_brought() {
 }
 
 #[test]
+fn optional_steps_and_those_before_the_goal_say_so() {
+    let mut p = Player::new();
+    p.open(Screen::Stage);
+    let all = p.door.ask(&json!({"ask": "stage"}));
+    let step = |id: &str| all["steps"].as_array().unwrap().iter().find(|s| s["id"] == id).unwrap();
+    assert_eq!((&step("fire_and_sieve")["optional"], &step("tanning")["optional"]), (&json!(true), &json!(false)));
+    p.click("Walls and Workshops");
+    (0..10).for_each(|_| p.rest());
+    assert!(p.menus.place_of("Tanning").is_some());
+    assert!(p.menus.place_of("Tanning, On the way to our goal").is_none());
+    p.click("Tanning");
+    p.click("Set as goal");
+    assert!(p.menus.place_of("Tanning, On the way to our goal").is_some());
+    assert!(p.menus.place_of("Fire and Sieve, Optional").is_some());
+}
+
+#[test]
 fn a_wound_is_treated_by_pressing_the_figure() {
     let mut p = Player::new();
     p.open(Screen::Health);

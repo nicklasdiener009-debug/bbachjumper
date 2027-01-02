@@ -1,6 +1,7 @@
 //! The road through the stages as it is drawn: one way from left to right, on which every step stands behind what it
 //! needs, and at the end of each stage the gate, where the great delivery builds the house of the great clock further.
 //! What the team has is there, what it can get now has a ring of light, everything else is only its lines.
+//! What no great delivery takes is smaller, on a broken line; the way to the goal of the team is bright, with points.
 
 use super::guild::{comes, light, missing};
 use super::stage::{gate, gates, way, DELIVERY};
@@ -15,6 +16,8 @@ use std::collections::{BTreeMap, BTreeSet};
 /// From one step to the next, across and down, and how large its picture is.
 const STEP: Vec2 = vec2(142.0, 128.0);
 const PICTURE: f32 = 80.0;
+/// And how large that of a step is that no great delivery takes.
+const OPTIONAL: f32 = 58.0;
 /// How many steps across a gate takes.
 const GATE: f32 = 2.0;
 /// The most steps below each other.
@@ -124,13 +127,15 @@ impl Road {
             Some(stage) => stages.iter().any(|s| s["id"] == stage && s["state"] == "done"),
             None => done.contains(id),
         };
-        // What still lies before the chosen one, or before the goal.
-        let to = if passed(of.chosen) { of.aim } else { of.chosen };
-        let between: Vec<String> = gates(of.about, to).map(|c| gate(text_of(&c["id"]))).collect();
-        let steps_to = way(of.about, to).into_iter().chain([to]);
-        let on_the_way: BTreeSet<&str> = steps_to.chain(between.iter().map(String::as_str)).collect();
+        let optional: BTreeSet<&str> =
+            steps.iter().filter(|s| yes(&s["optional"])).map(|s| text_of(&s["id"])).collect();
+        // What still lies before the goal of the team, and before the chosen one.
+        let (to_goal, to_chosen) = (before(of.about, of.aim), before(of.about, of.chosen));
+        let leads =
+            |on: &BTreeSet<String>, from: &str, to: &str| on.contains(to) && (passed(from) || on.contains(from));
 
-        let half = |id: &str| if id.starts_with(DELIVERY) { GATE * STEP.x * 0.42 } else { PICTURE / 2.0 + 7.0 };
+        let size = |id: &str| if optional.contains(id) { OPTIONAL } else { PICTURE };
+        let half = |id: &str| if id.starts_with(DELIVERY) { GATE * STEP.x * 0.42 } else { size(id) / 2.0 + 7.0 };
         let window = seen.expand2(vec2(STEP.x * 1.5, 0.0));
         let mut lit = vec![];
         for (from, to) in &self.ties {
@@ -144,12 +149,24 @@ impl Road {
                 lit.push(line);
                 continue;
             }
+            if leads(&to_goal, from, to) {
+                // The way to the goal: bright, and it says where it goes.
+                p.add(Shape::line(line.clone(), Stroke::new(8.0, m::faded(m::LIT, 0.13))));
+                p.add(Shape::line(line.clone(), Stroke::new(2.0, m::LIT)));
+                arrow(&p, line[line.len() / 2], b - a);
+                continue;
+            }
             let (wide, strength) = match () {
-                () if on_the_way.contains(&**to) && (passed(from) || on_the_way.contains(&**from)) => (1.6, 0.85),
+                () if leads(&to_chosen, from, to) => (1.6, 0.85),
                 () if passed(from) && open.contains(&**to) => (1.2, 0.5),
                 () => (1.0, 0.15),
             };
-            p.add(Shape::line(line, Stroke::new(wide, m::faded(m::LIT, strength))));
+            let stroke = Stroke::new(wide, m::faded(m::LIT, strength));
+            if optional.contains(&**to) {
+                p.extend(Shape::dashed_line(&line, stroke, 5.0, 5.0));
+            } else {
+                p.add(Shape::line(line, stroke));
+            }
         }
         let run = ((of.time - of.since) / RUNS).clamp(0.0, 1.0) as f32;
         if run < 1.0 {
@@ -172,27 +189,35 @@ impl Road {
         for step in steps {
             let id = text_of(&step["id"]);
             let Some(middle) = at(id).filter(|at| window.contains(*at)) else { continue };
+            let size = size(id);
             let r = ui.interact(
-                Rect::from_center_size(middle, Vec2::splat(PICTURE + 10.0)),
+                Rect::from_center_size(middle, Vec2::splat(size + 10.0)),
                 ui.scope_id().with(id),
                 Sense::click(),
             );
             let name = kit.words.name("unlock", id);
-            kit.speak(&r, &name, true);
+            let mut told = name.clone();
+            if optional.contains(id) {
+                told = format!("{told}, {}", kit.say("stage.optional"));
+            }
+            if to_goal.contains(id) {
+                told = format!("{told}, {}", kit.say("stage.leads"));
+            }
+            kit.speak(&r, &told, true);
             if r.gained_focus() {
                 r.scroll_to_me(Some(Align::Center));
             }
             let (here, near) = (of.chosen == id, r.hovered() || r.has_focus());
             let grown = ui.ctx().animate_bool_with_time(r.id.with("size"), near || here, 0.1);
-            let on = Rect::from_center_size(middle, Vec2::splat(PICTURE + 8.0 * grown));
-            fine::glow(&p, middle, Vec2::splat(PICTURE * 0.95), Color32::from_black_alpha(200));
+            let on = Rect::from_center_size(middle, Vec2::splat(size + 8.0 * grown));
+            fine::glow(&p, middle, Vec2::splat(size * 0.95), Color32::from_black_alpha(200));
             if here {
-                fine::glow(&p, middle, Vec2::splat(PICTURE * 1.1), m::faded(m::LIT, 0.3));
+                fine::glow(&p, middle, Vec2::splat(size * 1.1), m::faded(m::LIT, 0.3));
             }
             let key = kit.icon_key(text_of(&step["like"]));
             let state = text_of(&step["state"]);
             let strength = match () {
-                () if state == "open" || on_the_way.contains(id) => 1.0,
+                () if state == "open" || to_goal.contains(id) || to_chosen.contains(id) => 1.0,
                 () if near || here => 0.9,
                 () => 0.5,
             };
@@ -202,7 +227,7 @@ impl Road {
                 None => partly(kit, &p, &key, on, brought(step), strength),
             }
             if state == "open" {
-                let ring = PICTURE / 2.0 + 7.0 + 4.0 * grown;
+                let ring = size / 2.0 + 7.0 + 4.0 * grown;
                 let ready = yes(&step["can_pay"]);
                 let wide = if ready { 2.4 } else { 1.3 };
                 p.circle_stroke(middle, ring, Stroke::new(wide, m::faded(m::LIT, if ready { 1.0 } else { 0.75 })));
@@ -214,16 +239,16 @@ impl Road {
                 pennant(&p, on.right_top() + vec2(-8.0, -6.0));
             }
             if state == "open" && !near {
-                named(&p, middle, &name, if here { m::BONE } else { m::DIM });
+                named(&p, middle, size, &name, if here { m::BONE } else { m::DIM });
             } else if near || here {
-                over = Some((middle, name));
+                over = Some((middle, size, name));
             }
             if r.clicked() {
                 *pressed = Some(id.to_owned());
             }
         }
-        if let Some((middle, name)) = over {
-            named(&p, middle, &name, m::BONE);
+        if let Some((middle, size, name)) = over {
+            named(&p, middle, size, &name, m::BONE);
         }
     }
 
@@ -349,6 +374,22 @@ pub fn house(kit: &Kit, p: &Painter, on: Rect, order: usize, share: f32, strengt
     partly(kit, p, &key, on, share, strength);
 }
 
+/// Everything between the team and a step or a great delivery, this one among it. Nothing when it is reached already.
+fn before(about: &Value, to: &str) -> BTreeSet<String> {
+    if list(&about["steps"]).iter().any(|s| s["id"] == to && s["state"] == "done") {
+        return BTreeSet::new();
+    }
+    let gates = gates(about, to).map(|c| gate(text_of(&c["id"])));
+    way(about, to).into_iter().chain([to]).map(str::to_owned).chain(gates).collect()
+}
+
+/// A small point on a line that says which way it goes.
+fn arrow(p: &Painter, at: Pos2, to: Vec2) {
+    let ahead = to.normalized() * 5.0;
+    let side = ahead.rot90();
+    p.add(Shape::convex_polygon(vec![at + ahead, at - ahead + side, at - ahead - side], m::LIT, Stroke::NONE));
+}
+
 /// The sign of the team's goal.
 pub fn pennant(p: &Painter, foot: Pos2) {
     let mast = foot - vec2(0.0, 24.0);
@@ -357,10 +398,10 @@ pub fn pennant(p: &Painter, foot: Pos2) {
     p.add(Shape::convex_polygon(cloth, m::LIT, Stroke::NONE));
 }
 
-fn named(p: &Painter, middle: Pos2, name: &str, ink: Color32) {
+fn named(p: &Painter, middle: Pos2, size: f32, name: &str, ink: Color32) {
     let galley = p.layout(name.to_owned(), Weight::Title.font(m::SENTENCE), ink, STEP.x - 8.0);
     let lines = galley.rows.len();
-    let mut y = middle.y + PICTURE / 2.0 + 13.0;
+    let mut y = middle.y + size / 2.0 + 13.0;
     for row in 0..lines {
         // Each line in the middle under the picture.
         let words = galley.rows[row].text();

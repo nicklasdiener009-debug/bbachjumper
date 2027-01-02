@@ -155,8 +155,9 @@ fn nobody_who_is_away_blocks_a_door() {
     // Back again, they are not inside the leaf.
     g.w.apply(&join("Ada", 0)).unwrap();
     g.run(60);
-    g.w.building()
-        .solids(&body(g.pos()), &mut |b| panic!("{:?} is inside {b:?}", g.w.players().get(PlayerId(1)).unwrap().pos));
+    g.w.building().solids(&body(g.pos(), 1), &mut |b| {
+        panic!("{:?} is inside {b:?}", g.w.players().get(PlayerId(1)).unwrap().pos)
+    });
 }
 
 #[test]
@@ -182,8 +183,8 @@ fn trees_and_rocks_stop_players() {
         w.apply(&Command::Player { player: me, command }).unwrap();
         w.advance();
         let at = w.players().get(me).unwrap().pos;
-        map.solids(&body(at), &mut |b| panic!("{at:?} is inside {b:?}"));
-        let near = body(at);
+        map.solids(&body(at, 1), &mut |b| panic!("{at:?} is inside {b:?}"));
+        let near = body(at, 1);
         let around = Box3 { low: near.low.plus(Pos::new(-1, 0, -1)), high: near.high.plus(Pos::new(1, 0, 1)) };
         map.solids(&around, &mut |_| touched += 1);
     }
@@ -215,7 +216,7 @@ fn climb(ground: &dyn Ground, start: Pos, rounds: usize) -> Vec<Pos> {
                     let (mut pos, mut motion) = (*from, *motion);
                     let input = Input { right: 0, forward: 127, turn, jump, sprint: true, crouch: false };
                     (0..steps).for_each(|_| {
-                        walk(&mut pos, &mut motion, &input, 100, ground, &());
+                        walk(1, &mut pos, &mut motion, &input, 100, ground, &());
                     });
                     let best = next.entry((pos.x.div_euclid(300), pos.z.div_euclid(300))).or_insert((pos, motion));
                     if pos.y > best.0.y {
