@@ -2533,6 +2533,8 @@ fn word(why: &Refusal) -> &'static str {
         Refusal::NoRoom {} => "no_room",
         Refusal::NotPossibleHere {} => "not_possible_here",
         Refusal::Busy {} => "busy",
+        Refusal::NotWhileRiding {} => "not_while_riding",
+        Refusal::NotWhileFighting {} => "not_while_fighting",
         _ => "other",
     }
 }
