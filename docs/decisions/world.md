@@ -322,3 +322,5 @@ stand, so nothing blinks, and the picture of the ground is painted for at most 0
 taken: clearing a fixed square per building, which draws straight edges into the land.
 
 2027-01-02: Carts wear tracks: patches of 2 m, only on the cart's own team ground or a road of the land, so no one can draw a way to another's home. Patches off the road are told only to the team that owns them. They grow over in hours of play, ten times faster in rain, and no rule reads them. Foot contact, dust and traces of work are left to the drawing side, which can work them out without saving anything.
+
+2027-01-02: Rivers run low, as usual or high. It follows from the weather alone, so everyone sees the same and nothing is saved. Low (a summer without rain) gives water wheels three quarters, high (much rain of late) a little more; never nothing, and no route closes.

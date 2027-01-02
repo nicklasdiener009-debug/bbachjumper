@@ -15,6 +15,8 @@
   {"id": "track_wear_per_pass", "value": 40, "unit": "thousandths", "min": 0, "max": 1000, "note": "So much a passing cart wears a patch of 2 m on its own ground or a road. 0 turns tracks off."},
   {"id": "track_fade_per_minute", "value": 2, "unit": "thousandths", "min": 1, "max": 1000, "note": "So much of the wear grows over again each minute."},
   {"id": "track_rain_fade_per_minute", "value": 20, "unit": "thousandths", "min": 1, "max": 1000, "note": "And so much while it rains: rain softens the dirt and fills the ruts."},
+  {"id": "river_low_pct", "value": 75, "unit": "percent", "min": 10, "max": 100, "note": "In a dry summer the rivers run low: every water wheel turns with so much of its force."},
+  {"id": "river_high_pct", "value": 115, "unit": "percent", "min": 100, "max": 150, "note": "After much rain the rivers run high, and every water wheel turns harder."},
   {"id": "windfall_from_wind", "value": 600, "unit": "thousandths", "min": 0, "max": 999, "note": "In the Greatwood the wind takes old trees when it blows harder than this; a storm has 750 to 1000."},
   {"id": "windfall_chance_pct", "value": 60, "unit": "percent", "min": 0, "max": 1000000, "note": "In the strongest wind so many of a hundred turns have a tree fall: every square of 48 m has a turn every two minutes. Fewer in less wind."},
   {"id": "windfall_hurt_pct", "value": 25, "unit": "percent", "min": 0, "max": 100, "note": "A falling tree takes so much of a whole life from whoever stands under it. Five seconds before it creaks. A roof helps."},
