@@ -408,6 +408,9 @@ pub fn portions(content: Content) -> Script {
     let (k, recipe) = content.recipes.iter().enumerate().find(several).expect("a recipe by hand that gives several");
     let id = ff_content::RecipeId(k as u16);
     let (from, need) = recipe.inputs[0];
+    // every kept save holds planks
+    let plank = s.item("plank");
+    s.get(bo, plank, 5);
     s.get(ada, from, need);
     s.act(ada, PlayerCommand::CraftPieces { recipe: id, times: 1 });
     s.run(2000);
