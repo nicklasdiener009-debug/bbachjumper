@@ -1331,7 +1331,7 @@ bool AFFLand::Plant(const FVector& Eyes, double Within)
 					continue;
 				}
 				const double Size = Look->Size * Thing.scale;
-				const FFPlace::Cm Foot = FFPlace::FromMetres(Thing.x, Thing.y, Thing.z);
+				const FFPlace::Cm Foot = FFPlace::FromLand(Thing.x, Thing.y, Thing.z);
 				const FVector Place(Foot.X, Foot.Y, Foot.Z - Look->Sunk * Size);
 				const FIntPoint Square(FMath::FloorToInt32(Place.X / FFFCopies::Square), FMath::FloorToInt32(Place.Y / FFFCopies::Square));
 				// The same shape every time, whatever is drawn first.
