@@ -79,7 +79,10 @@ fn only_the_small_one_builds_and_both_see_it() {
     s.until(20, "Bob sees it gone", |s| s.players[bob].client.building().get(bench).is_none());
     // No room to grow beside a chest; without it there is. The tall one steps aside first: nothing is built into a body.
     let there = s.players[bob].client.me().pos;
-    walk_to(&mut s, bob, Pos::new(there.x, there.y, there.z + 40_000));
+    // (Their strides are too long for `walk_to`, which wants to stop within a metre.)
+    s.players[bob].client.send(walk(0, 127));
+    s.until(20, "out of the way", |s| (s.players[bob].client.me().pos.z - there.z).abs() > 40_000);
+    s.players[bob].client.send(walk(0, 0));
     let cost = s.content.machine(s.content.find_machine("chest").unwrap()).unwrap().build_cost.clone();
     let names: Vec<String> = cost.iter().map(|(i, _)| s.content.item(*i).unwrap().id.clone()).collect();
     s.conjure(ada, &names.iter().map(String::as_str).collect::<Vec<_>>());

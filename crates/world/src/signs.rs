@@ -246,7 +246,7 @@ impl World {
     }
 
     /// So many pieces of this kind are there now.
-    fn kept(&self, keeper: Keeper, item: ItemId) -> u64 {
+    pub(crate) fn kept(&self, keeper: Keeper, item: ItemId) -> u64 {
         let raiders = &self.hours.raiders;
         let loot = |goods: Option<&BTreeMap<ItemId, u64>>| goods.and_then(|g| g.get(&item)).copied().unwrap_or(0);
         let entity = match keeper {

@@ -13,7 +13,7 @@ uint32_t before = 0, built = 0, gone = 0;
 FfPoint eye, down = {0, -1, 0.05};
 
 // One frame with these keys down.
-const FfHands *frame(uint32_t held, uint32_t away = 0) {
+const FfHands *frame(uint32_t held, uint32_t away = 0, int32_t raise = 0) {
     ff_update(client, 16667);
     const FfFrame *f = ff_frame(client);
     if (f->built_count) built = f->built[0].entity;
@@ -24,6 +24,7 @@ const FfHands *frame(uint32_t held, uint32_t away = 0) {
     fingers.pressed = held & ~before;
     fingers.seconds = 1.0 / 60.0;
     fingers.away = away;
+    fingers.raise = raise;
     before = held;
     const FfHands *hands = ff_hands(client, &eye, &down, &fingers);
     CHECK(hands && hands->size == sizeof(FfHands) && hands->look && hands->look->size == sizeof(FfLook));
@@ -49,10 +50,25 @@ int main() {
     const FfEyes *eyes = ff_eyes(client, 1.0 / 60.0, 1.0, 0);
     CHECK(eyes->size == sizeof(FfEyes) && std::fabs(eyes->place.y - feet.y - 1.66) < 0.05);
 
+    /* Third person: behind the eyes, which keep the aim. */
+    const FfCamera *behind = ff_camera(client, 1.0, 0, 0.0, 2.5, 0.5);
+    CHECK(behind->size == sizeof(FfCamera) && behind->aim.z > feet.z && behind->place.z <= eyes->place.z);
+
     const int32_t chest = ff_find(client, FF_MACHINE, "chest");
     CHECK(ff_swap(client, FF_MACHINE, chest) == 1 && frame(0)->id == chest);
     CHECK(ff_swap(client, FF_MACHINE, chest) == 1 && frame(0)->list == FF_NOTHING);
     CHECK(ff_swap(client, FF_MACHINE, 60000) == 0 && ff_hold(client, FF_MACHINE, chest) == 1);
+
+    // Held over the land it shows its feet, and sunk into it where and why that won't do.
+    const FfLook *over = frame(0, 0, 2)->look;
+    CHECK(over->why == FF_OK && over->foot_count > 0 && over->steep_mm == 0);
+    for (size_t i = 0; i < over->foot_count; i++)
+        CHECK(over->feet[i].pos.y + over->feet[i].high_mm == over->pos.y && over->feet[i].high_mm > 0);
+    const FfLook *sunk = frame(0, 0, -6)->look;
+    CHECK(sunk->why == FF_TOO_STEEP && sunk->foot_count == 0 && sunk->steep_mm > sunk->steep_most_mm);
+    CHECK(sunk->steep_most_mm == 500 && sunk->steep.y - sunk->steep_mm == sunk->pos.y);
+    CHECK(ff_swap(client, FF_MACHINE, chest) == 1 && ff_hold(client, FF_MACHINE, chest) == 1);
+    frame(0, 0, 4);
 
     // A click that belongs to a screen builds nothing, the next one does.
     CHECK(frame(FF_KEY_PLACE, 1)->look->ghost == FF_NO_GHOST);
@@ -138,6 +154,7 @@ int main() {
     }
 
     CHECK(ff_hands(client, &eye, &down, nullptr) == nullptr && ff_hands(nullptr, &eye, &down, nullptr) == nullptr);
+    CHECK(ff_camera(nullptr, 0, 0, 0, 0, 0) == nullptr);
     CHECK(ff_eyes(nullptr, 0, 0, 0) == nullptr && ff_swap(nullptr, 0, 0) == 0);
     ff_close(client);
     std::printf("good\n");

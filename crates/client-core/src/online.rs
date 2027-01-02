@@ -967,6 +967,10 @@ impl Online {
                 view.searched = searched.into_iter().collect();
                 view.searching = at.map(|at| (at, percent));
             }
+            ServerMessage::Discoveries { clocks, places } => {
+                view.clocks_seen = clocks.into_iter().collect();
+                view.places_seen = places.into_iter().map(|(x, z, season)| ((x, z), season)).collect();
+            }
             ServerMessage::Parcels { list, gone } => {
                 gone.iter().for_each(|e| drop(view.parcels.remove(e)));
                 for mut parcel in list {
@@ -1199,6 +1203,8 @@ impl Online {
         view.finds.clear();
         view.searched.clear();
         view.searching = None;
+        view.clocks_seen.clear();
+        view.places_seen.clear();
         view.calls.clear();
         self.asked.clear();
         self.sent_sites.clear();

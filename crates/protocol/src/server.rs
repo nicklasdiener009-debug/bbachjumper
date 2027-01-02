@@ -187,6 +187,9 @@ messages! {
         /// The old machines the team has learned from, by x and z, and the one this player
         /// stands at with how far the search is in percent, whenever that changes.
         40 OldMachines { searched: Vec<(i32, i32)>, at: Option<(i32, i32)>, percent: u8 } Reliable 16 * 1024;
+        /// What the own team has seen with its own eyes: the clocks looked at closely, each with whether the eye was
+        /// a small one, and for each place it had to find the season it was last there, 0 to 3 from spring.
+        82 Discoveries { clocks: Vec<(ClockId, bool)>, places: Vec<(i32, i32, u8)> } Reliable 16 * 1024;
         /// Before a `Bye` with `Crossing`: the other world's server is at `address`, and
         /// `ticket` is the token to come in with. Its next `Bye` with `Crossing` means home.
         45 Abroad { address: String, ticket: String } Reliable 512;
@@ -1327,6 +1330,9 @@ impl ServerMessage {
             Self::Calls { list } => list.len() <= MOST_CALLS,
             Self::Finds { list } => list.len() <= MOST_FINDS && list.iter().all(|f| f.percent <= 100),
             Self::OldMachines { searched, percent, .. } => searched.len() <= MOST_ENTRIES && *percent <= 100,
+            Self::Discoveries { clocks, places } => {
+                clocks.len() <= MOST_ENTRIES && places.len() <= MOST_ENTRIES && places.iter().all(|p| p.2 < 4)
+            }
             Self::Said { name, text, .. } => name.len() <= LONGEST_NAME_BYTES && text.len() <= crate::MOST_SAID_BYTES,
             Self::Pointed { name, .. } => name.len() <= LONGEST_NAME_BYTES,
             Self::Mates { list } => {
