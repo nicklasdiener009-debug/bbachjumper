@@ -40,7 +40,7 @@ fn one_swims_and_falls_and_the_other_sees_it() {
     let start = s.map.start(TeamId(0));
 
     s.players[ada].client.send(north(0));
-    s.until(20, "deep water", |s| ff_players::swims(real(s, ada), &*s.map));
+    s.until(20, "deep water", |s| ff_players::swims(real(s, ada), 1, &*s.map));
     s.run(60);
     assert_eq!(s.attempt(ada, PlayerCommand::Draw {}), Err(Refusal::NotPossibleHere {}));
     s.players[ada].client.send(walk(0, 0));
@@ -49,7 +49,7 @@ fn one_swims_and_falls_and_the_other_sees_it() {
     let far = |feet: [f64; 3]| {
         (feet[0] - f64::from(there.x)).hypot(feet[2] - f64::from(there.z)).max((feet[1] - f64::from(there.y)).abs())
     };
-    assert!(ff_players::swims(there, &*s.map), "{there:?}");
+    assert!(ff_players::swims(there, 1, &*s.map), "{there:?}");
     assert!(far(s.players[ada].client.me().feet) < 1.0);
     let seen = s.players[bo].client.others().first().expect("a team mate").feet;
     assert!(far(seen) < 50.0, "{seen:?} {there:?}");
@@ -67,7 +67,7 @@ fn one_swims_and_falls_and_the_other_sees_it() {
     let (right, forward) = (Axis::new(0), Axis::new(127));
     let guard = PlayerCommand::Fight { seen: 0, yaw, pitch, turn, reach: 0, buttons: 2, right, forward };
     s.players[ada].client.send(guard);
-    s.until(30, "deep water again", |s| ff_players::swims(real(s, ada), &*s.map));
+    s.until(30, "deep water again", |s| ff_players::swims(real(s, ada), 1, &*s.map));
     s.until(2, "the weapon put away", |s| !armed(s, ada));
 
     let life = |s: &Stage| s.server().game().world.fights().hurt(id(s, bo)).map(|h| h.life);

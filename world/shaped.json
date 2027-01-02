@@ -52,6 +52,12 @@
    ]
   }
  ],
+ "oak": {
+  "about": "The great oak of the Greatwood (great_oak.py) and its brook, put into the finished map: nothing else of it moves.",
+  "x": -2030,
+  "z": 1285,
+  "points": [[-2085, 1345], [-2071, 1325], [-2056, 1308], [-2047.5, 1294], [-2046.5, 1280], [-2054, 1264], [-2067, 1248], [-2084, 1231], [-2102, 1213], [-2117, 1198], [-2130, 1185], [-2141, 1174]]
+ },
  "yard": {
   "x": 1769.6,
   "z": 2040,

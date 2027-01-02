@@ -153,6 +153,10 @@ pub enum Next {
     Refused(String),
     /// The screen for making by hand, with this recipe laid out.
     Craft(String),
+    /// The bag, with this thing chosen.
+    Bag(String),
+    /// What the display shows of a plan or a recipe during play: the answer to this question. Asked again, nothing.
+    Follow(Value),
     /// Onto the first quick slot that is free.
     Quick(Thing),
     Want(Want),
@@ -409,6 +413,8 @@ pub struct Menus {
     asked: f64,
     now: f64,
     notice: (String, f64),
+    /// The player had no room to grow: where there is some is still to be asked.
+    blocked: bool,
     wants: Vec<Want>,
     pasted: Vec<egui::Event>,
     /// What came after a click in the same picture; see `one_click`.
@@ -439,6 +445,7 @@ impl Menus {
             pad: false,
             hides: false,
             use_key: "E".into(),
+            keys: Default::default(),
             clicked: Default::default(),
             top: Default::default(),
         };
@@ -503,6 +510,7 @@ impl Menus {
             asked: f64::NEG_INFINITY,
             now: 0.0,
             notice: (String::new(), 0.0),
+            blocked: false,
             wants: vec![],
             pasted: vec![],
         }
@@ -577,6 +585,17 @@ impl Menus {
         }
     }
 
+    /// The key that ends being small, during play. It costs nothing; who is tall already hears nothing.
+    pub fn grow(&mut self, door: &mut dyn Door) {
+        if self.open.is_some() || !kit::yes(&door.ask(&json!({"ask": "body"}))["small"]) {
+            return;
+        }
+        if let Some(why) = door.send(&json!({"do": "grow"}))["refused"].as_str() {
+            self.refuse(why);
+        }
+        self.asked = f64::NEG_INFINITY;
+    }
+
     /// The key of a quick slot, counted from 0, during play. Goods come into the hand here; what is built the engine
     /// takes in hand itself, and only a drawn weapon goes away for it.
     pub fn use_slot(&mut self, slot: usize, door: &mut dyn Door) {
@@ -584,7 +603,8 @@ impl Menus {
         let Some((kind, id)) = thing.cloned() else { return };
         let armed = self.hud.quick.armed;
         let wish = if kind == quick::ITEM {
-            quick::wish(&id, &door.ask(&json!({"ask": "gear"})), armed)
+            let bite = door.ask(&json!({"ask": "body"}))["bite"]["item"].take();
+            quick::wish(&id, &door.ask(&json!({"ask": "gear"})), &bite, armed)
         } else if armed {
             json!({"do": "sheathe"})
         } else {
@@ -677,6 +697,14 @@ impl Menus {
 
     /// Says shortly why something didn't work, by a word of `Refusal`.
     pub fn refuse(&mut self, why: &str) {
+        let bite = self.hud.bite();
+        if why == "only_small" && !bite.is_null() {
+            self.hud.news.only_small(&self.kit, &bite, self.now);
+            return;
+        }
+        // Where there is room is asked next.
+        self.blocked = why == "no_room_to_grow";
+        self.asked = if self.blocked { f64::NEG_INFINITY } else { self.asked };
         let key = format!("refused.{why}");
         let key = if self.kit.words.knows(&key) { &key } else { "refused.other" };
         self.notice = (self.kit.say(key), self.now + NOTICE);
@@ -787,6 +815,7 @@ impl Menus {
         self.play.keys = if self.pad { screens::pad::labels(&self.labels, &self.buttons) } else { self.labels.clone() };
         self.kit.pad = self.pad;
         self.kit.use_key = self.play.keys.get("interact").map_or("E", |k| k).to_owned();
+        self.kit.keys.clone_from(&self.play.keys);
     }
 
     /// A button of the controller that the engine passes on while a page is open.
@@ -1070,15 +1099,16 @@ impl Menus {
         self.asked = self.now;
         if !self.before {
             self.link.refresh(door, self.now);
+            self.hud.feel(door, self.now);
         }
         if self.before {
             self.record = Default::default();
         }
         match self.open {
             Some(Screen::Build) => self.build.refresh(door),
-            Some(Screen::Machine(_)) => self.machine.refresh(door),
+            Some(Screen::Machine(_)) => self.machine.refresh(door, &self.planner.followed),
             Some(Screen::Bag | Screen::Chest(_)) => self.bag.refresh(door),
-            Some(Screen::Craft) => self.craft.refresh(door),
+            Some(Screen::Craft) => self.craft.refresh(door, &self.planner.followed),
             Some(Screen::Stage) => self.stage.refresh(door),
             Some(Screen::Contract) => self.contract.refresh(door),
             Some(Screen::Deals) => self.deals.refresh(door),
@@ -1112,6 +1142,15 @@ impl Menus {
             self.hud.quick.refresh(door, &self.play, self.open.is_some());
         }
         self.watch_the_work(door);
+        if std::mem::take(&mut self.blocked) {
+            let clear = door.ask(&json!({"ask": "body"}))["clear"].take();
+            if !clear.is_null() {
+                let way = self.kit.say(&format!("notebook.way.{}", kit::num(&clear["eighth"])));
+                let m = self.kit.words.number(kit::num(&clear["m"]), 1);
+                let words = self.kit.words.with("hud.small.clear", &[("m", &m), ("way", &way)]);
+                self.notice = (words, self.now + 2.0 * NOTICE);
+            }
+        }
     }
 
     fn show(&mut self, ui: &mut Ui) -> Next {
@@ -1313,6 +1352,16 @@ impl Menus {
             Next::Craft(recipe) => {
                 self.open(Screen::Craft);
                 self.craft.crafting.choose(&recipe);
+                self.ask(door);
+            }
+            Next::Bag(item) => {
+                self.open(Screen::Bag);
+                self.bag.choose(&item);
+                self.ask(door);
+            }
+            Next::Follow(question) => {
+                let same = self.planner.followed == question;
+                self.planner.followed = if same { Value::Null } else { question };
                 self.ask(door);
             }
             Next::Quick(thing) => {

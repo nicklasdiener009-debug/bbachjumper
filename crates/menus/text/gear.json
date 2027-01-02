@@ -23,6 +23,8 @@
 	"gear.theirs": "team {team}'s mark, {left} left",
 	"gear.bag": "{n} in bag",
 	"gear.mend": "Mend it",
+	"gear.off": "Take it off",
+	"gear.empty_hands": "Put the weapon away",
 	"gear.plain": "plain, free",
 	"gear.several": "{n} of yours",
 	"gear.made": "{head} {weapon}",

@@ -7,6 +7,9 @@ use ff_base::{wire_struct, Bad, Reader, Wire};
 const MAGIC: [u8; 4] = *b"FFMP";
 const VERSION: u16 = 1;
 const MAX_SIDE: usize = 64;
+/// The map reaches no further from its middle than this, in steps, so that sums of places fit their numbers.
+const FARTHEST: i32 = 100_000_000;
+const MOST_SCALE: i32 = 16;
 
 wire_struct! {
     /// A place for a factory, with its ore.
@@ -18,6 +21,7 @@ wire_struct! {
         pub region: u8,
         pub x: i32,
         pub z: i32,
+        /// Thousands of steps of `Pos`: metres in a pack as it is read.
         pub radius_m: u16,
     }
 }
@@ -49,6 +53,34 @@ pub struct Pack {
 }
 
 impl Pack {
+    /// Everything in it that lies somewhere, with every place put through `each`.
+    fn places_by(&mut self, each: impl Fn(i32) -> i32) {
+        let sites = self.sites.iter_mut().map(|s| (&mut s.x, &mut s.z));
+        let deposits = self.deposits.iter_mut().map(|d| (&mut d.x, &mut d.z));
+        let places = self.places.iter_mut().map(|p| (&mut p.x, &mut p.z));
+        let roads = self.roads.iter_mut().flatten().map(|(x, z)| (x, z));
+        for (x, z) in sites.chain(deposits).chain(places).chain(roads) {
+            (*x, *z) = (each(*x), each(*z));
+        }
+    }
+
+    /// The same land with `scale` steps of `Pos` to each of its millimetres. Refused when it gets too large.
+    pub(crate) fn at_scale(mut self, scale: i32) -> Result<Self, Bad> {
+        let before = self.land.scale;
+        let radius = |s: &Site| i32::from(s.radius_m) / before * scale;
+        let fits = (1..=MOST_SCALE).contains(&scale)
+            && -self.land.corner_mm() <= FARTHEST / scale.max(1)
+            && self.sites.iter().all(|s| radius(s) <= i32::from(u16::MAX));
+        if !fits {
+            return Err(Bad::Value);
+        }
+        self.sites.iter_mut().for_each(|s| s.radius_m = (i32::from(s.radius_m) / before * scale) as u16);
+        self.places_by(|v| v / before * scale);
+        self.blocks = self.blocks.at_scale(scale);
+        self.land.scale = scale;
+        Ok(self)
+    }
+
     /// A pack with nothing but land, to fill in by hand.
     pub fn bare(land: Land) -> Self {
         Self {
@@ -65,7 +97,11 @@ impl Pack {
         }
     }
 
+    /// The bytes of the pack. They are the same at every scale.
     pub fn write(&self) -> Vec<u8> {
+        if self.land.scale != 1 {
+            return self.clone().at_scale(1).map(|p| p.write()).unwrap_or_default();
+        }
         let land = &self.land;
         let mut out = MAGIC.to_vec();
         out.extend_from_slice(&VERSION.to_le_bytes());
@@ -121,6 +157,7 @@ impl Pack {
         }
         let points = side * TILE_CELLS;
         let mut land = Land {
+            scale: 1,
             side,
             base_cm,
             heights: vec![0; points * points],
