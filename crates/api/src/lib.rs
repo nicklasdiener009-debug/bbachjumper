@@ -24,7 +24,7 @@ pub use aim::Aim;
 pub use calling::{Calling, GuildAct, Worked};
 pub use event::{
     ApprenticeDoes, ApprenticeSign, Audience, DamSign, Event, Help, HoundSign, RaiseSign, SignedOn, SpiderEnd,
-    VeinSign, APPRENTICE_STAND,
+    VeinSign, APPRENTICE_STAND, LOST_AWAY, LOST_DROWNED, LOST_GUARD, LOST_PLAYER, LOST_TIME,
 };
 pub use ff_content::{Craft, Guild, Lines, Marks, Trade, Works};
 pub use gear::*;
@@ -524,6 +524,7 @@ mod tests {
             (Event::NewBreath { who, life: 300 }, &[55, 5, 172, 2]),
             (Event::CartRobbed { cart: EntityId(7), pos }, &[73, 7, 2, 1, 4]),
             (Event::TripOver { out: true }, &[74, 1]),
+            (Event::TripLost { why: LOST_DROWNED, goods: vec![(ItemId(5), 200)] }, &[146, 2, 1, 5, 200, 1]),
             (
                 Event::Raised { entity, pos: Pos::new(1, -1, 2), sign: RaiseSign::Hammered { left: 2 } },
                 &[108, 172, 2, 2, 1, 4, 3, 2],
@@ -627,7 +628,7 @@ mod tests {
             (Event::Served { item: ItemId(300) }, &[134, 172, 2]),
             (Event::Needy { drink: true, empty: false }, &[135, 1, 0]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 142)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 142), (146, 146)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);

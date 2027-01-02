@@ -788,7 +788,7 @@ impl World {
             self.happens(who, when, Some(by), 0);
         }
         blows.dodged.into_iter().for_each(|who| self.happens(who, When::Dodge, None, 0));
-        for (by, who) in blows.deaths {
+        for &(by, who) in &blows.deaths {
             self.happens(by, When::Kill, Some(who), 0);
             self.struck_down(by, who);
             self.looted(by, who);
@@ -797,7 +797,8 @@ impl World {
         // a raider is taken home at once, so no fight may hold on to their body
         for who in fell {
             if self.expedition.is_some() {
-                self.died(who);
+                let guard = blows.deaths.iter().any(|(by, dead)| *dead == who && is_guard(*by));
+                self.died(who, if guard { ff_api::LOST_GUARD } else { ff_api::LOST_PLAYER });
             } else if is_watch(who) {
                 self.watch_fell(who);
             } else {

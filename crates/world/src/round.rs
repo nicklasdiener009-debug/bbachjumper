@@ -1,8 +1,8 @@
 //! One short-lived world. Round owns admission and settlement, Players owns bags.
 use crate::clockhound::Laden;
 use crate::{commands::HAND_REACH_MM, guards, spoils::Spoils, wagons::Road, World};
-use ff_api::PILES;
 use ff_api::{Arrival, EntityId, Event, Ground, PlayerId, Refusal, Stack, TeamId, TripId};
+use ff_api::{LOST_AWAY, LOST_TIME, PILES};
 use ff_base::{Bad, Pos, Reader, Wire};
 use ff_content::{Content, ItemId, Loot};
 use ff_expeditions::{Bags, Goods, Outcome, Pile, PileId, Round, Rules, Settle, Size};
@@ -376,13 +376,15 @@ impl World {
             animals: &self.animals,
             hounds: &self.clock_hounds,
         };
+        let why = if now >= e.round.ends() { LOST_TIME } else { LOST_AWAY };
         let outcomes = e.round.tick(&e.rules, now, &bags, &at);
         for outcome in outcomes {
-            self.finish(outcome);
+            self.finish(outcome, why);
         }
     }
 
-    pub(crate) fn died(&mut self, id: PlayerId) {
+    /// `why` is one of the `LOST_*`.
+    pub(crate) fn died(&mut self, id: PlayerId, why: u8) {
         if guards::is_guard(id) {
             return self.guard_falls(id);
         }
@@ -395,7 +397,7 @@ impl World {
             hounds: &self.clock_hounds,
         };
         if let Some(outcome) = e.round.died(id, pos, &bags) {
-            self.finish(outcome);
+            self.finish(outcome, why);
         }
     }
 
@@ -421,12 +423,17 @@ impl World {
         self.expedition.as_ref().map(|e| e.round.began().saturating_add(e.rules.first_exit))
     }
 
-    fn finish(&mut self, outcome: Outcome) {
+    fn finish(&mut self, outcome: Outcome, why: u8) {
         let (id, trip, out) = match outcome {
             Outcome::GotOut { player, trip } => (player, trip, true),
             Outcome::Lost { player, trip } => (player, trip, false),
             Outcome::Got { .. } => unreachable!("no handover in a tick"),
         };
+        if !out {
+            // still in the bag here: what lies on the ground now is a copy of it
+            let goods = self.carried().all(id).into_iter().collect();
+            self.tell(id, Event::TripLost { why, goods });
+        }
         self.tell(id, Event::TripOver { out });
         self.hounds_go_with(id);
         let bag = self.players.bag_mut(id).expect("admitted");

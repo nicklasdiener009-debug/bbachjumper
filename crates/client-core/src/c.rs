@@ -1676,6 +1676,7 @@ impl FfClient {
                 Event::Danger { level, hunted } => (new.what, new.amount, new.item) = (87, level.into(), hunted.into()),
                 // The screens show it.
                 Event::BroughtHome { .. }
+                | Event::TripLost { .. }
                 | Event::WagonsSetOut {}
                 | Event::FloodRises { .. }
                 | Event::WhileAway { .. }

@@ -713,7 +713,7 @@ impl Menus {
     /// Something happened. It stands in the list during play, and what can't wait also shows over an open page.
     pub fn hear(&mut self, news: &Value) {
         // More than a line can say: it has a leaf of its own.
-        if news["what"] == "brought_home" || news["what"] == "while_away" {
+        if ["brought_home", "while_away", "trip_report"].iter().any(|w| news["what"] == *w) {
             self.hud.tell_home(news.clone());
             return;
         }

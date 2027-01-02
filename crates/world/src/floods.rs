@@ -60,7 +60,7 @@ impl World {
         self.events.push((Audience::Place { pos: at }, struck));
         if !body.alive {
             self.events.push((Audience::Place { pos: at }, Event::Fell { who, by: nobody }));
-            self.died(who);
+            self.died(who, ff_api::LOST_DROWNED);
         }
     }
 }
@@ -130,8 +130,19 @@ mod tests {
         for w in [&mut w, &mut again] {
             w.apply(&Command::Player { player: ada, command: PlayerCommand::Exit {} }).unwrap();
             run(w, 25);
-            let (home, lost): (Vec<_>, Vec<_>) = w
-                .take_events_with_audience()
+            let events = w.take_events_with_audience();
+            // the drowned is told why, and what stayed below; the one who got out is not
+            let told: Vec<_> = events
+                .iter()
+                .filter_map(|(who, e)| match (who, e) {
+                    (Audience::Player { player }, Event::TripLost { why, goods }) => {
+                        Some((*player, *why, goods.iter().map(|(_, n)| *n).sum::<u32>()))
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(told, [(bob, ff_api::LOST_DROWNED, 5)]);
+            let (home, lost): (Vec<_>, Vec<_>) = events
                 .into_iter()
                 .filter_map(|(who, e)| match (who, e) {
                     (Audience::Player { player }, Event::TripOver { out }) => Some((player, out)),
