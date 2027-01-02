@@ -271,6 +271,10 @@ impl World {
         if self.is_guest(id) && (!guests_may(command) || elsewhere) {
             return Err(Refusal::NotYours {});
         }
+        // Building and working what is built is for small hands, where the sizes differ.
+        if self.scale() > 1 && command.needs_small() && !self.is_small(id) {
+            return Err(Refusal::OnlySmall {});
+        }
         use PlayerCommand::{
             CancelSignUp, Creep, Draw, Fight, Mount, Move, SetCrest, SetLook, Sheathe, SignUp, StopCrafting,
             StopGathering,
@@ -436,7 +440,9 @@ impl World {
             PlayerCommand::Raise { outline } => self.raise_outline(who, outline),
             PlayerCommand::Chop { at } => return self.chop(who, at),
             PlayerCommand::ChooseTrades { first, second } => self.choose_trades(who, [first, second]),
+            PlayerCommand::Eat { item } if self.is_bite(item) => self.eat_bite(who, item),
             PlayerCommand::Eat { item } => self.eat(who, item),
+            PlayerCommand::Grow {} => self.grow(who),
             PlayerCommand::DrinkWater {} => self.drink_water(who),
             PlayerCommand::SetSkill { skill, on } => self.set_skill(who, skill, on),
             PlayerCommand::UseSkill {} => self.use_skill(who),

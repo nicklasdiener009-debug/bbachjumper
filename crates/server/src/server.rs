@@ -561,6 +561,12 @@ impl Server {
             let answer = place.game.person(&name).and_then(|p| p.answer(number)).cloned();
             if answer.as_ref().is_some_and(|a| a.answer == Answer::Done {}) {
                 place.news.doings.did(player, &command, step);
+                // A bite is not a meal to those who look: one bites and shrinks.
+                if let PlayerCommand::Eat { item } = command {
+                    if place.game.world.content().find_item("millcap_bite") == Some(item) {
+                        place.news.doings.bit(player, item, step);
+                    }
+                }
                 if let Some(thing) = floor {
                     place.news.doings.stooped(player, thing);
                 }

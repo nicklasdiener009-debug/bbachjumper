@@ -69,6 +69,7 @@ mod round;
 mod seasons;
 mod signs;
 mod sites;
+mod size;
 mod skills;
 mod sparring;
 mod spells;

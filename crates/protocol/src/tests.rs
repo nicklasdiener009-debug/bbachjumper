@@ -669,6 +669,11 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         ),
         (Noises { list: vec![crate::NoiseSeen { way: 6, strength: 3 }] }, Reliable, vec![68, 1, 6, 3]),
         (
+            Sizes { step: 5, list: vec![crate::SizeNews { player: PlayerId(4), small: true, changed: false }] },
+            Reliable,
+            vec![85, 5, 1, 4, 1, 0],
+        ),
+        (
             Apprentices {
                 list: vec![crate::ApprenticeSeen {
                     stand: EntityId(3),

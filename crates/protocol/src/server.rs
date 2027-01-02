@@ -257,6 +257,9 @@ messages! {
         /// The factories of other teams that this player hears, the loudest first, whenever that changes. Empty once
         /// none is within hearing.
         68 Noises { list: Vec<NoiseSeen> } Reliable 32;
+        /// Who in sight is small, and who of them just became something else: only what is new to this player. Whoever
+        /// was never named is full size.
+        85 Sizes { step: u64, list: Vec<SizeNews> } Reliable 4096;
         /// The clockwork apprentices of the own team and those in sight, whenever one of them does something else.
         /// The list replaces the one before.
         69 Apprentices { list: Vec<ApprenticeSeen> } Reliable 8 * 1024;
@@ -268,6 +271,12 @@ messages! {
         /// The gear of others near by, cloth and clouds, whenever one of them changes.
         71 GearSight { sight: GearSight } Reliable 32 * 1024;
     }
+}
+
+wire_struct! {
+    /// `changed`: it happened just now before this player's eyes, so it is shown as a change.
+    #[derive(Copy)]
+    pub struct SizeNews { pub player: PlayerId, pub small: bool, pub changed: bool }
 }
 
 wire_struct! {
@@ -1256,6 +1265,7 @@ impl ServerMessage {
             }
             Self::Bag { slots } => slots.len() <= MOST_SLOTS,
             Self::Pieces { list } => list.len() <= MOST_PIECES,
+            Self::Sizes { list, .. } => list.len() <= MOST_BODIES,
             Self::GearNews { news } => news.fits(),
             Self::GearSight { sight } => sight.fits(),
             Self::Bodies { list, .. } => list.len() <= MOST_BODIES && list.iter().all(|b| good_look(b.look_up)),

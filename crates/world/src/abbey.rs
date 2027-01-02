@@ -42,6 +42,10 @@ impl World {
     /// Some things are made by hand only near their bench: one of the player's own team, within a few steps.
     pub(crate) fn at_its_bench(&self, who: &Who, recipe: RecipeId) -> Result<(), Refusal> {
         let Some(bench) = self.content.recipe(recipe).and_then(|r| r.hand_at) else { return Ok(()) };
+        // A full-size hand can't use a small bench.
+        if self.scale() > 1 && !self.is_small(who.id) {
+            return Err(Refusal::OnlySmall {});
+        }
         if self.content.balance.get("craft_at_bench").is_none_or(|v| *v == 0) {
             return Ok(());
         }

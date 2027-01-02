@@ -320,12 +320,13 @@ mod tests {
             (PlayerCommand::DealAgree { with: PlayerId(5), seen: 300 }, &[105, 5, 172, 2]),
             (PlayerCommand::DealEnd { with: PlayerId(5) }, &[106, 5]),
             (PlayerCommand::GiveToCall { item: ItemId(2), amount: 300 }, &[119, 2, 172, 2]),
+            (PlayerCommand::Grow {}, &[120]),
         ];
         golden(cases);
         tags::<GuildAct>(3);
         tags::<GroundAct>(2);
         tags::<Aim>(2);
-        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 119)]);
+        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 120)]);
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },
@@ -450,7 +451,11 @@ mod tests {
         for (tag, refusal) in (1..).zip(all) {
             golden(vec![(refusal, &[tag])]);
         }
-        tags::<Refusal>(17);
+        golden(vec![(OnlySmall {}, &[18])]);
+        golden(vec![(NoRoomToGrow { clear: None }, &[20, 0]), (NotWhileRiding {}, &[21])]);
+        golden(vec![(NotWhileHauling {}, &[22]), (NotWhileFighting {}, &[23]), (AlreadySmall {}, &[24])]);
+        // 19 is kept for what hides workshops.
+        tags_with::<Refusal>(18, &[(20, 24)]);
     }
 
     #[test]

@@ -7,13 +7,13 @@ use crate::floating::Drift;
 use crate::mirror::Mirror;
 use crate::times::Times;
 use crate::view::{
-    AlarmKind, Animal, Cart, KnownGround, Note, Other, Outline, OwnRod, Parcel, Party, Rockfall, RoundNews, State,
-    TeamMap, Vehicle, View,
+    AlarmKind, Animal, Cart, KnownGround, Note, Other, Outline, OwnRod, Parcel, Party, Rockfall, RoundNews, Sized,
+    State, TeamMap, Vehicle, View,
 };
 use crate::voices::VoicePiece;
 use crate::walker::{fade, offset, Limp, Riding, Walker};
 use ff_animals::{Gait, Rules};
-use ff_api::{Box3, EntityId, Ground, PlayerCommand, PlayerId, SiteId, Stack, TeamId};
+use ff_api::{BodySize, Box3, EntityId, Ground, PlayerCommand, PlayerId, SiteId, Stack, TeamId};
 use ff_base::{Pos, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_building::{Built, Shape};
 use ff_combat::Fighter;
@@ -693,6 +693,9 @@ impl Online {
                 }
                 (view.land, self.fights, self.rules) = (land, fights, rules);
                 (view.player, view.team) = (Some(player), team);
+                // The server names the small ones anew.
+                view.sizes.clear();
+                view.walker.size = BodySize::Tall;
                 view.join_code(code);
                 self.come_in(view, step, done, same_run);
             }
@@ -1016,6 +1019,26 @@ impl Online {
                 view.dams = dams.into_iter().map(|d| (d.dam, d)).collect();
                 view.wheels = wheels.into_iter().map(|w| (w.wheel, w)).collect();
             }
+            ServerMessage::Sizes { step, list } => {
+                if step.saturating_sub(self.times.last()) > MOST_JUMP {
+                    return self.impossible(view);
+                }
+                let tick = step / STEPS_PER_TICK + 1;
+                for news in list {
+                    let was = view.sizes.get(&news.player).is_some_and(|s| s.small);
+                    // A bite works after 0.8 s; growing shows at once.
+                    let changed = match (news.changed, news.small) {
+                        (false, _) => 0,
+                        (true, true) => tick + TICKS_PER_SECOND * 4 / 5,
+                        (true, false) => tick,
+                    };
+                    let before = if news.changed { was } else { news.small };
+                    view.sizes.insert(news.player, Sized { small: news.small, before, changed });
+                    if view.player == Some(news.player) {
+                        view.walker.size = if news.small { BodySize::Small } else { BodySize::Tall };
+                    }
+                }
+            }
             ServerMessage::Apprentices { list } => {
                 let (tick, mut before) = (self.moment().0, std::mem::take(&mut view.apprentices));
                 for a in list {
@@ -1247,7 +1270,7 @@ impl Online {
         }
         // Walk again from there what the server hasn't seen yet.
         let mut again = Walker::at(you.pos);
-        (again.motion, again.crawls) = (motion, crawls);
+        (again.motion, again.crawls, again.size) = (motion, crawls, view.walker.size);
         (again.knack, again.limp) = (view.walker.knack, view.walker.limp);
         again.riding = you.ride.zip(ride).map(|(r, (entity, gait))| {
             let pace = self.vehicles.get(&entity).map_or(100, |v| v.what.traits.0);

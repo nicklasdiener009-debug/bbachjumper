@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use ff_api::*;
-use ff_base::STEPS_PER_SECOND;
+use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_content::ClockId;
 use ff_factory::Aid;
 use ff_terrain::Map;
@@ -40,7 +40,7 @@ fn a_save_remembers_how_finely_the_land_is_built_on() {
 }
 
 #[test]
-fn a_tall_one_reaches_as_far_as_their_arm() {
+fn a_hand_reaches_as_far_as_the_body_is_large() {
     let (mut g, _) = game();
     let cost = g.w.content().machine(g.w.content().find_machine("chest").unwrap()).unwrap().build_cost.clone();
     for (item, _) in cost {
@@ -48,10 +48,13 @@ fn a_tall_one_reaches_as_far_as_their_arm() {
         g.conjure(&[&id]);
     }
     let start = g.pos();
-    // Far beyond what the small could reach, and an arm's length for someone as big as the land.
-    g.place("chest", start.x + 60_000, start.z, 0);
-    let far = g.try_place("chest", start.x + 30_000 * SCALE, start.z, 0);
-    assert_eq!(far, Err(Refusal::TooFar {}));
+    // Far beyond the small hand, and an arm's length for someone as large as the land: it finds no tree there
+    // instead of being too far.
+    let at = Pos::new(start.x + 40_000, start.y, start.z);
+    assert_ne!(g.try_as(PlayerId(1), PlayerCommand::Chop { at }), Err(Refusal::TooFar {}));
+    g.shrink();
+    assert_eq!(g.try_place("chest", start.x + 30_000, start.z, 0), Err(Refusal::TooFar {}));
+    g.place("chest", start.x + 20_000, start.z, 0);
 }
 
 #[test]
@@ -83,6 +86,7 @@ fn a_clock_is_mended_where_the_land_has_it() {
     let bench = g.w.content().machine(g.w.content().find_machine("joiner_bench").unwrap()).unwrap();
     let cost: Vec<String> = bench.build_cost.iter().map(|(i, _)| g.w.content().item(*i).unwrap().id.clone()).collect();
     g.conjure(&cost.iter().map(String::as_str).collect::<Vec<_>>());
+    g.shrink();
     let built = g.place("joiner_bench", spawn.x + 20_000, spawn.z + 20_000, 0);
     let (item, _) = goods[0];
     g.conjure(&[&names[0]]);

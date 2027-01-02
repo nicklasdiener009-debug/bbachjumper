@@ -278,6 +278,9 @@ impl World {
         if self.carts.get(entity).is_some() {
             return self.board(who, entity);
         }
+        if self.is_tiny(who.id) {
+            return Err(Refusal::NotPossibleHere {}); // nobody so small rides a horse or a wagon
+        }
         if self.clock_hounds.contains_key(&entity) {
             return Err(Refusal::NotPossibleHere {}); // nobody rides that
         }

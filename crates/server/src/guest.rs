@@ -6,8 +6,8 @@ use crate::fights;
 use crate::game::{Game, KEPT_ANSWERS};
 use ff_animals::Gait;
 use ff_api::{
-    ApprenticeDoes, BuildKind, EntityId, Event, Ground, GuildAct, PlayerCommand, PlayerId, SignedOn, SiteChange,
-    SiteId, Stack, TeamId,
+    ApprenticeDoes, BodySize, BuildKind, EntityId, Event, Ground, GuildAct, PlayerCommand, PlayerId, SignedOn,
+    SiteChange, SiteId, Stack, TeamId,
 };
 use ff_base::{Pos, Section, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_building::{Built, Kind as BuiltKind};
@@ -18,8 +18,8 @@ use ff_protocol::{
     DealSeen, Delivery, DriftSeen, Fallen, FindSeen, FolkNews, GameSeen, HeardSeen, HoundSeen, HourSeen, LessonNews,
     LodeSeen, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer,
     OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport,
-    RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TallSeen, TeamNews,
-    TeamShare, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM,
+    RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SizeNews, SpiderSeen, TallSeen,
+    TeamNews, TeamShare, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM,
     MOST_APPRENTICES, MOST_BUILT_SQUARES, MOST_BURNT, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN,
     MOST_GAME, MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TOUCHES,
     MOST_VEINS, MOST_WHEELS, MOST_WOUND,
@@ -251,6 +251,8 @@ pub struct Guest {
     carts: BTreeMap<EntityId, CartSeen>,
     /// What the bodies in sight do, the own one too: as it is, and as this client was told.
     doings: BTreeMap<PlayerId, (BodyNews, BodyNews)>,
+    /// Whom this one was told to be small.
+    small: BTreeSet<PlayerId>,
     sites: BTreeMap<SiteId, Mirrored>,
     bag: Option<Vec<Option<Stack>>>,
     /// Where the empty chests near by stand, as last told.
@@ -737,6 +739,7 @@ impl Guest {
             offers: Vec::new(),
             carts: BTreeMap::new(),
             doings: BTreeMap::new(),
+            small: BTreeSet::new(),
             sites: BTreeMap::new(),
             bag: None,
             empty_chests: Vec::new(),
@@ -1603,9 +1606,15 @@ impl Guest {
     ) {
         let mut before = std::mem::take(&mut self.doings);
         let mut new = Vec::new();
+        let mut sizes = Vec::new();
         for (player, p) in game.world.bodies() {
             if player != self.player && !self.sees(me, p.team, p.pos, 0) {
                 continue;
+            }
+            let small = p.size == BodySize::Small;
+            if small != self.small.contains(&player) {
+                sizes.push(SizeNews { player, small, changed: before.contains_key(&player) });
+                let _ = if small { self.small.insert(player) } else { self.small.remove(&player) };
             }
             let (is, old) = (news.doings.of(player), before.remove(&player));
             let told = match old {
@@ -1621,6 +1630,9 @@ impl Guest {
                 new.push(told);
             }
             self.doings.insert(player, (is, told));
+        }
+        if !sizes.is_empty() {
+            out.push(ServerMessage::Sizes { step: game.world.step(), list: sizes });
         }
         out.extend(ServerMessage::doing(game.world.step(), new));
     }

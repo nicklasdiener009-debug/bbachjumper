@@ -14,7 +14,7 @@ use ff_terrain::Map;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-struct Foundations<'a>(&'a Map);
+pub(crate) struct Foundations<'a>(pub(crate) &'a Map);
 
 impl Solids for Foundations<'_> {
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
