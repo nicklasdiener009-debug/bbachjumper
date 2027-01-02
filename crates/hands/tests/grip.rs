@@ -3,6 +3,7 @@ use ff_base::Pos;
 use ff_content::{Content, StructureId, TransportId, TransportKind};
 use ff_hands::*;
 use std::path::Path;
+use std::sync::Arc;
 
 const FRAME: f64 = 1.0 / 60.0;
 
@@ -359,4 +360,56 @@ fn the_height_comes_back_with_the_same_piece_until_it_is_put_away() {
     me.frame(key::BACK, 0, FRAME);
     me.grip.choose(Some(floor));
     assert_eq!(height(&mut me), low);
+}
+
+/// In a tight room a post just in front of an opening does not keep a line from it.
+#[test]
+fn an_opening_behind_a_post_is_reached() {
+    let mut me = Player::new();
+    let hearth = me.content.find_machine("hearth").unwrap();
+    // Turned until the exit looks at the player.
+    let (turn, port) = (0..4u8)
+        .find_map(|t| {
+            let ports = &me.content.machine(hearth).unwrap().ports;
+            let toward = |p: &&ff_content::Port| p.flow == ff_content::Flow::Out && p.out.quarter_turns(t).z == -1;
+            ports.iter().find(toward).map(|p| (t, p.pos.quarter_turns(t)))
+        })
+        .expect("a hearth has an exit");
+    let pos = Pos::new(-port.x, 0, 9000 - port.z);
+    let kind = BuildKind::Machine { id: hearth };
+    me.scene.add(&me.content, EntityId(1), What::Block { kind, pos, turn });
+    // A post half way along the look at the exit.
+    let exit = [0.0, f64::from(port.y) / 1000.0, 9.0];
+    let post = What::Block { kind: me.piece("timber_post"), pos: Pos::new(0, 0, 8000), turn: 0 };
+    me.scene.add(&me.content, EntityId(2), post);
+    me.at = exit;
+    me.grip.choose(Some(Choice::Line(me.content.find_transport("belt_1").unwrap())));
+    let shown = me.frame(0, 0, FRAME);
+    let ghost = shown.proposal.map(|p| p.ghost);
+    let Some(Ghost::Line { from: Some(from), .. }) = ghost else { panic!("{ghost:?}") };
+    assert_eq!(from.port.entity, EntityId(1));
+}
+
+/// The key for many with the turn key mirrors a house in hand, and never a machine.
+#[test]
+fn a_house_in_hand_is_mirrored_and_a_machine_is_not() {
+    let mut me = Player::new();
+    let part = |kind, pos, turn| Part { kind, pos, turn, set: Default::default(), was: None };
+    let stairs = me.piece("timber_stairs");
+    let house = Section { parts: vec![part(stairs, Pos::new(3000, 0, 1000), 1)], ..Section::default() };
+    let gable = me.piece("timber_gable_half");
+    let end = Section { parts: vec![part(gable, Pos::new(3000, 0, 1000), 0)], ..Section::default() };
+    assert_eq!(end.mirrored(&me.content).map(|s| s.parts[0].turn), Some(2));
+    me.grip.choose(Some(Choice::Section(Arc::new(house))));
+    let held = |me: &Player| match me.grip.tool().choice() {
+        Some(Choice::Section(s)) => (s.parts[0].pos, s.parts[0].turn),
+        other => panic!("{other:?}"),
+    };
+    me.frame(key::MANY, 0, FRAME);
+    me.frame(key::MANY | key::TURN, 0, FRAME);
+    assert_eq!(held(&me), (Pos::new(-3000, 0, 1000), 3));
+
+    let hearth = BuildKind::Machine { id: me.content.find_machine("hearth").unwrap() };
+    let works = Section { parts: vec![part(hearth, Pos::new(3000, 0, 1000), 0)], ..Section::default() };
+    assert!(works.mirrored(&me.content).is_none());
 }

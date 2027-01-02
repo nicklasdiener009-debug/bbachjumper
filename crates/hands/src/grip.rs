@@ -214,7 +214,7 @@ impl Grip {
         let mut out = Shown::default();
         let had = self.tool.choice().cloned();
         let again = self.repeats(fingers, seconds);
-        self.keys(fingers, again, &mut out.felt);
+        self.keys(sight.content, fingers, again, &mut out.felt);
         let mut many = fingers.held & key::MANY != 0;
         if fingers.pressed & key::PLACE != 0 && !self.row {
             self.row_many = many;
@@ -264,12 +264,15 @@ impl Grip {
         })
     }
 
-    fn keys(&mut self, fingers: Fingers, again: [i32; REPEATS.len()], felt: &mut Vec<Felt>) {
+    fn keys(&mut self, content: &Content, fingers: Fingers, again: [i32; REPEATS.len()], felt: &mut Vec<Felt>) {
         let pressed = |key| fingers.pressed & key != 0;
         let holds = self.tool.choice().is_some();
         for (key, more, quarters) in [(key::TURN, again[0], 1), (key::TURN_BACK, again[1], -1)] {
             let times = i32::from(pressed(key)) + if holds { more } else { 0 };
-            if times > 0 {
+            // With the key for many down, turning back and forth mirrors a house in hand.
+            if fingers.pressed & key != 0 && fingers.held & key::MANY != 0 && self.tool.mirror(content) {
+                felt.push(Felt::Ticks);
+            } else if times > 0 {
                 self.tool.rotate((times % 4) as i8 * quarters);
                 felt.extend(holds.then_some(Felt::Ticks));
             }

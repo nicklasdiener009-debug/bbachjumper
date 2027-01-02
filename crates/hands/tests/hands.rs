@@ -623,3 +623,48 @@ fn an_impossible_bend_shows_its_corner_and_the_nearest_end_that_works() {
     let p = tool.propose(&c, &Flat, &scene, &aim(&scene, ex, ez)).unwrap();
     assert!(!p.folded && p.bend.is_none(), "{:?} {:?}", end, p.ghost);
 }
+
+/// A machine held beside another one stands so that their openings look straight at each other,
+/// also when the look is a little off.
+#[test]
+fn openings_of_neighbours_are_lined_up() {
+    let c = content();
+    let (scene, kind, _) = two_machines(&c);
+    let first = scene.get(EntityId(1)).unwrap();
+    let exit = first.ports.iter().find(|p| p.flow == ff_content::Flow::Out && p.kind == ff_content::PortKind::Belt);
+    let exit = *exit.unwrap();
+    let mut tool = Tool::default();
+    tool.choose(Some(Choice::Block(kind)));
+    let (size, ports) = match tool.choice() {
+        Some(Choice::Block(BuildKind::Machine { id })) => {
+            let m = c.machine(*id).unwrap();
+            (m.size, m.ports.clone())
+        }
+        _ => panic!("no machine"),
+    };
+    // The one that takes in is turned so that it looks back at the exit.
+    let want = Pos::new(-exit.out.x, 0, -exit.out.z);
+    let entry = ports.iter().find(|p| p.flow == ff_content::Flow::In && p.kind == ff_content::PortKind::Belt).unwrap();
+    let turn = (0..4u8).find(|t| entry.out.quarter_turns(*t) == want).unwrap();
+    tool.rotate(turn as i8);
+    let half = f64::from(size.x.max(size.z)) / 2000.0;
+    let across = [f64::from(exit.out.z.abs()), f64::from(exit.out.x.abs())];
+    let away = half + 3.0;
+    let spot = |aside: f64| {
+        [
+            f64::from(exit.pos.x) / 1000.0 + f64::from(exit.out.x) * away + across[0] * aside,
+            0.0,
+            f64::from(exit.pos.z) / 1000.0 + f64::from(exit.out.z) * away + across[1] * aside,
+        ]
+    };
+    let stands = |aside: f64| {
+        let at = spot(aside);
+        let p = tool.propose(&c, &Flat, &scene, &look(&scene, [at[0], 12.0, at[2] - 6.0], at)).unwrap();
+        let Some(PlayerCommand::Place { pos, .. }) = p.command() else { panic!("no place") };
+        let opening = pos.plus(entry.pos.quarter_turns(turn));
+        let off = Pos::new(opening.x - exit.pos.x, 0, opening.z - exit.pos.z);
+        off.x * across[0] as i32 + off.z * across[1] as i32
+    };
+    assert_eq!(stands(0.4), 0);
+    assert_eq!(stands(-0.4), 0);
+}

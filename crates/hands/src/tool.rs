@@ -311,6 +311,14 @@ impl Tool {
         self.choice.as_ref()
     }
 
+    /// Turns the house in hand left for right. False when what is held has a side that matters.
+    pub(crate) fn mirror(&mut self, content: &Content) -> bool {
+        let Some(Choice::Section(section)) = &self.choice else { return false };
+        let Some(other) = section.mirrored(content).filter(|_| self.moving.is_none()) else { return false };
+        self.choice = Some(Choice::Section(Arc::new(other)));
+        true
+    }
+
     pub fn rotate(&mut self, quarters: i8) {
         self.turn = (i16::from(self.turn) + i16::from(quarters)).rem_euclid(4) as u8;
     }
@@ -811,8 +819,23 @@ impl Tool {
             new.turned(turn);
             return Some(new);
         }
-        let x = exact[0].unwrap_or_else(|| self.snap_middle(at[0], wide));
-        let z = exact[1].unwrap_or_else(|| self.snap_middle(at[2], deep));
+        let mut x = exact[0].unwrap_or_else(|| self.snap_middle(at[0], wide));
+        let mut z = exact[1].unwrap_or_else(|| self.snap_middle(at[2], deep));
+        let mine = matches!(kind, BuildKind::Machine { .. } | BuildKind::Junction { .. });
+        // Beside another machine, the front or back edges come flush when they are nearly so.
+        if let Some(thing) = target.filter(|_| mine && !self.fine && hit.side.y == 0) {
+            let (low, high) = (thing.bounds.low, thing.bounds.high);
+            let flush = |v: i32, low: i32, high: i32, wide: i32| {
+                let edges = [low + wide / 2, high - wide / 2];
+                edges.into_iter().filter(|e| (e - v).abs() < GRID).min_by_key(|e| (e - v).abs()).unwrap_or(v)
+            };
+            let standing = matches!(&thing.what, What::Block { kind: BuildKind::Machine { .. }, .. });
+            if standing && hit.side.x != 0 && exact[1].is_none() {
+                z = flush(z, low.z, high.z, deep);
+            } else if standing && hit.side.z != 0 && exact[0].is_none() {
+                x = flush(x, low.x, high.x, wide);
+            }
+        }
         let floor = floor.unwrap_or_else(|| {
             let mut top = i32::MIN;
             for i in 0..=4 {
@@ -825,7 +848,11 @@ impl Tool {
             let sunk = if foundation(content, kind) { size.y / 2 } else { 0 };
             self.on_land(top) - sunk
         });
-        let pos = Pos::new(x, floor + self.lift_mm, z);
+        let mut pos = Pos::new(x, floor + self.lift_mm, z);
+        // Openings are lined up, not only middles.
+        if mine && !self.fine {
+            pos = join::line_up(content, scene, kind, pos, self.turn).unwrap_or(pos);
+        }
         Some(self.placed(kind, vec![pos], size))
     }
 
