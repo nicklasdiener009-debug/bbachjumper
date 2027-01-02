@@ -18,8 +18,6 @@ pub struct Terms {
     /// An incident without a new act of weight ends after this, and at the latest after `length`.
     pub idle: u64,
     pub length: u64,
-    /// How long the raiders' own home stays open afterwards.
-    pub answer: u64,
     /// Once in an incident nobody of the raiders' home may be there for so long.
     pub grace: u64,
     /// How long a home is left alone after real harm, and in which it loses one key part at most.
@@ -27,14 +25,14 @@ pub struct Terms {
     /// The same attackers stay away from it for this long, and for `again` when nothing came of it.
     pub same: u64,
     pub again: u64,
+    /// How long a home waits after its raid before it begins another.
+    pub rest: u64,
     /// A part that lies on the ground goes back after this.
     pub lies: u64,
     /// All times run so much longer after the server was away, and nobody counts as gone.
     pub back: u64,
-    /// The lowest tier whose key part can be taken or be at stake.
+    /// The lowest tier whose key part can be taken.
     pub tier: u8,
-    /// The most a home gets for harm out of a forfeited part of tier 3, 4 and 5.
-    pub worth: [u32; 3],
 }
 
 impl Terms {
@@ -51,15 +49,14 @@ impl Terms {
             stop: small("incident_stop_permille")?,
             idle: time("incident_idle_seconds")?,
             length: time("incident_length_seconds")?,
-            answer: time("incident_answer_seconds")?,
             grace: time("incident_grace_seconds")?,
             respite: time("incident_respite_seconds")?,
             same: time("incident_same_seconds")?,
             again: time("incident_again_seconds")?,
+            rest: time("incident_rest_seconds")?,
             lies: time("raid_dropped_returns_seconds")?,
             back: time("incident_back_seconds")?,
             tier: u8::try_from(some("raid_steal_tier")?).map_err(|_| "raid_steal_tier")?,
-            worth: [small("incident_worth_tier_3")?, small("incident_worth_tier_4")?, small("incident_worth_tier_5")?],
         };
         if terms.idle > terms.length {
             return Err("incident_idle_seconds".into());
@@ -68,14 +65,5 @@ impl Terms {
             return Err("incident_same_seconds".into());
         }
         Ok(terms)
-    }
-
-    /// A raid and the time to answer it. So that is how long before an alert that pauses raids nothing new begins.
-    pub fn settles_within(&self) -> u64 {
-        self.length + self.answer
-    }
-
-    pub(crate) fn worth(&self, tier: u8) -> u32 {
-        self.worth[usize::from(tier.clamp(3, 5)) - 3]
     }
 }

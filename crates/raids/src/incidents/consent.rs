@@ -1,7 +1,7 @@
 //! Who is open to raids. A home is peaceful until all its owners agree, and again as soon as one of them no longer
 //! does and nothing is pending.
 
-use super::{Homes, Incidents, No, Phase, Settled};
+use super::{Homes, Incidents, No, Settled};
 use ff_api::{PlayerId, TeamId};
 
 impl Incidents {
@@ -51,9 +51,9 @@ impl Incidents {
         owners.is_empty() || !home.peace.is_empty() || owners.iter().any(|p| !home.agreed.contains(p))
     }
 
-    /// It is being raided, or owes an answer for a raid of its own.
+    /// It raids or is being raided.
     pub fn is_tied(&self, team: TeamId) -> bool {
-        self.running.values().any(|i| i.of == team || i.on == team && i.phase == Phase::Out {})
+        self.running.values().any(|i| i.of == team || i.on == team)
     }
 
     /// Who left the team has no say any more, and has to agree anew if they come back.

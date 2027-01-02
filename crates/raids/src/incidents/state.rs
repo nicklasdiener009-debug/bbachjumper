@@ -16,7 +16,7 @@ pub trait Homes {
     fn owners(&self, team: TeamId) -> Vec<PlayerId>;
     /// Connected and in the shared world, wherever there.
     fn is_here(&self, player: PlayerId) -> bool;
-    /// The key parts that sit in machines of this home, a pledged one too.
+    /// The key parts that sit in machines of this home.
     fn fitted(&self, team: TeamId) -> Vec<Fitted>;
     /// Members of the two shared a team, a party or a home in the last days. They can't raid each other, so nobody
     /// stages a break-in for a friend.
@@ -25,19 +25,18 @@ pub trait Homes {
     fn pause_in(&self) -> Option<u64>;
 }
 
-/// A key part in its machine. `works`: the machine did real work in the last days, so it is no empty shed.
+/// A key part in its machine.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Fitted {
     pub machine: EntityId,
     pub part: KeyPart,
-    pub works: bool,
 }
 
 /// One hostile act at the home of `on`. The world has checked that the hands of `by` really reach the thing.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Act {
     pub by: PlayerId,
-    /// The team of `by`. Its home backs the act.
+    /// The team of `by`.
     pub of: TeamId,
     pub on: TeamId,
     /// The size `by` had when the act began, not when it lands.
@@ -70,12 +69,8 @@ pub enum No {
     OwnRespite,
     /// The own home is under attack.
     UnderAttack,
-    /// The own home already stands for another incident.
+    /// The own home is raiding elsewhere, or rests after a raid.
     Busy,
-    /// No working machine at home with a key part that could be lost.
-    NothingAtStake,
-    /// This part is of a higher tier than the one at stake.
-    StakeTooSmall,
     /// An alert pauses raids, or will before this could be settled.
     Pause,
     /// The home is not to be harmed now.
@@ -105,11 +100,6 @@ pub enum Settled {
         by: PlayerId,
         part: KeyPart,
     },
-    /// It is out of reach and nobody's until the incident is settled.
-    Kept {
-        incident: IncidentId,
-        part: KeyPart,
-    },
     /// It goes back into its machine, or to its team if that is gone.
     Back {
         home: TeamId,
@@ -120,15 +110,6 @@ pub enum Settled {
     Won {
         team: TeamId,
         part: KeyPart,
-    },
-    /// The part comes out of its machine for good, and `to` gets means to mend harm, of this worth and for nothing
-    /// else.
-    Forfeit {
-        home: TeamId,
-        machine: EntityId,
-        part: KeyPart,
-        to: TeamId,
-        worth: u32,
     },
     /// Nobody attacks this home any more: make openings safe and let out whoever is shut in.
     Quiet {
@@ -153,6 +134,8 @@ wire_struct! {
         pub peace: BTreeSet<PlayerId>,
         /// Nobody begins anything here before this.
         pub respite: u64,
+        /// Its members begin no raid before this.
+        pub rests: u64,
         /// When it last lost a key part for good.
         pub lost: Option<u64>,
         pub harms: BTreeMap<IncidentId, Harm>,
@@ -176,18 +159,6 @@ wire_struct! {
 
 wire_enum! {
     #[derive(Copy)]
-    pub enum Phase {
-        /// The raiders may go on.
-        1 Out {},
-        /// Over, but their own home stays open until then.
-        2 Answer { until: u64 },
-        /// They gave up or stayed away. What was under way at their home at this time is settled first.
-        3 Left { since: u64 },
-    }
-}
-
-wire_enum! {
-    #[derive(Copy)]
     pub enum Grace {
         1 Unused {},
         2 Runs { until: u64 },
@@ -201,13 +172,7 @@ wire_enum! {
     pub enum Place {
         1 Carried { by: PlayerId },
         2 Lies { until: u64 },
-        3 Kept {},
     }
-}
-
-wire_struct! {
-    #[derive(Copy)]
-    pub struct Stake { pub machine: EntityId, pub part: KeyPart }
 }
 
 wire_struct! {
@@ -217,19 +182,13 @@ wire_struct! {
 
 wire_struct! {
     pub struct Incident {
-        /// Whose home backs it, and whose home it is about.
+        /// Who raids, and whom.
         pub of: TeamId,
         pub on: TeamId,
         pub began: u64,
         pub acted: u64,
-        pub phase: Phase,
         pub grace: Grace,
-        /// What the raiders' home stands to lose. `None`: this answers an incident the other home began.
-        pub stake: Option<Stake>,
         pub prize: Option<Prize>,
-        /// Those they harmed broke into the raiders' home in return, or the stake was lost to others. So they owe
-        /// nothing more.
-        pub answered: bool,
         /// The machines whose part somebody had their hands on.
         pub pulled: BTreeSet<EntityId>,
     }
