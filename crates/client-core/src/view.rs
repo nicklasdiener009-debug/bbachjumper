@@ -407,6 +407,8 @@ pub struct View {
     pub health: Health,
     /// Food and water, 0 to 100.
     pub needs: (u8, u8),
+    /// What the own player has marked in their bag, by kind of thing: 1 a favourite, 2 locked.
+    pub marks: Vec<(ItemId, u8)>,
     /// What the own player fights with and wears: weapon, head, body, limbs, as `ff_combat` counts them.
     pub gear: ff_api::GearCode,
     /// The pieces of gear the own player owns.
@@ -564,6 +566,7 @@ impl View {
             swords: vec![],
             health: Health::default(),
             needs: (100, 100),
+            marks: Vec::new(),
             gear: <_>::default(),
             pieces: vec![],
             kit: <_>::default(),
@@ -1745,6 +1748,7 @@ impl View {
             | CancelSignUp {}
             | PlayerCommand::WakeAt { .. }
             | SetCrest { .. }
+            | PlayerCommand::Keep { .. }
             | PlayerCommand::Aim { .. }
             | SetLook { .. } => true,
             Draw {} | Sheathe {} => !self.lies() && self.armed == matches!(command, Sheathe {}),
@@ -2031,6 +2035,7 @@ impl View {
             | PlayerCommand::StopCrafting {}
             | PlayerCommand::StopGathering {}
             | PlayerCommand::SetCrest { .. }
+            | PlayerCommand::Keep { .. }
             | PlayerCommand::Aim { .. } => {}
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => {}
             PlayerCommand::SetLook { look } => {

@@ -98,6 +98,8 @@ const GROUND: u32 = 78;
 const GROWN: u32 = 79;
 /// What teams work towards. Only there while one has a goal.
 const AIMS: u32 = 80;
+/// What players have marked in their bags. Only there when somebody has.
+const KEEPS: u32 = 92;
 /// What players have chosen to fight with and wear. Only there when somebody has chosen.
 const GEAR: u32 = 15;
 /// Arrows in the air. Only there when there are some.
@@ -163,7 +165,7 @@ const NEEDS: u32 = 76;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 70] = [
+const LAYOUTS: [(u32, u16); 71] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -234,6 +236,7 @@ const LAYOUTS: [(u32, u16); 70] = [
     (GROUND, 1),
     (GROWN, 1),
     (AIMS, 1),
+    (KEEPS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -350,6 +353,7 @@ impl World {
             self.grounds != Default::default(),
             !self.grown.is_empty(),
             !self.aims.is_empty(),
+            !self.keeps.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -421,6 +425,7 @@ impl World {
             GROUND => self.grounds.put(out),
             GROWN => self.grown.put(out),
             AIMS => self.aims.put(out),
+            KEEPS => self.keeps.put(out),
             MARKS => self.marks.put(out),
             CARRIED => self.carried.put(out),
             WANTS => self.expedition.as_ref().expect("round section").wants.put(out),
@@ -486,6 +491,7 @@ impl World {
         let ground = parts.remove(&(GROUND, 0));
         let grown = parts.remove(&(GROWN, 0));
         let aims = parts.remove(&(AIMS, 0));
+        let keeps = parts.remove(&(KEEPS, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
         let arrows = parts.remove(&(ARROWS, 0));
@@ -692,6 +698,13 @@ impl World {
             // Content may have changed since then.
             world.settle_aims();
         }
+        if let Some(bytes) = keeps {
+            world.keeps = read("keeps", bytes, names, Wire::get)?;
+            let odd = |marks: &crate::keeps::Marks| marks.is_empty() || marks.values().any(|m| !(crate::keeps::FAVOURITE..=crate::keeps::LOCKED).contains(m));
+            if world.keeps.values().any(odd) {
+                return Err("keeps: not a mark".into());
+            }
+        }
         if let Some(bytes) = grown {
             world.grown = read("grown", bytes, None, Wire::get)?;
             if !world.grown_fits() {
@@ -875,6 +888,7 @@ impl World {
         owners.extend(world.fights.kits.of.keys());
         owners.into_iter().for_each(|id| world.retune(id));
         world.fights.arm_all();
+        world.lock_bags();
         if world.expedition.is_some() && !world.imbalance().is_empty() {
             return Err("round: goods do not balance".into());
         }

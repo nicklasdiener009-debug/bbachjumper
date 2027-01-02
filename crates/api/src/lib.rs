@@ -449,7 +449,7 @@ mod tests {
         for (tag, refusal) in (1..).zip(all) {
             golden(vec![(refusal, &[tag])]);
         }
-        tags::<Refusal>(17);
+        tags::<Refusal>(18);
     }
 
     #[test]

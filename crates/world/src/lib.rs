@@ -27,6 +27,7 @@ mod cellars;
 mod clockhound;
 mod commands;
 mod crests;
+mod keeps;
 mod dams;
 mod danger;
 mod deals;
@@ -201,6 +202,8 @@ pub struct World {
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
     crests: BTreeMap<TeamId, u8>,
+    /// What each player has marked in their bag, see keeps.rs.
+    keeps: BTreeMap<PlayerId, keeps::Marks>,
     /// What each team works towards, see `team_aim`.
     aims: BTreeMap<TeamId, Aim>,
     finds: Finds,
@@ -296,6 +299,7 @@ impl World {
             deals: Default::default(),
             market,
             crests: BTreeMap::new(),
+            keeps: BTreeMap::new(),
             aims: BTreeMap::new(),
             finds: Finds::default(),
             hunts: BTreeMap::new(),
@@ -352,6 +356,7 @@ impl World {
     /// One step of a 60th of a second.
     pub fn advance(&mut self) {
         self.watch_homing(Self::advance_by_one);
+        self.lock_bags();
     }
 
     fn advance_by_one(&mut self) {

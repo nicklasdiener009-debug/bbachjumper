@@ -486,7 +486,9 @@ impl Players {
         }
         let bag = &who.player.bag;
         let has_all = made.inputs.iter().all(|(item, n)| bag.count(*item) >= *n);
-        if who.queue.is_empty() && has_all && !leaves_room(content, bag, made) {
+        // Goods that are locked don't count as missing room: the job waits, as for goods that aren't here.
+        let locked = made.inputs.iter().any(|(item, _)| bag.is_locked(*item));
+        if who.queue.is_empty() && has_all && !locked && !leaves_room(content, bag, made) {
             return Err(Refusal::NoRoom {});
         }
         who.queue.push_back((recipe, times));

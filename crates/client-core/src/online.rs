@@ -834,6 +834,7 @@ impl Online {
                 view.health = Health { life, parts, lies_until: lies, wounds };
                 view.walker.limp = Limp { pct: walk_pct.into(), runs };
             }
+            ServerMessage::Marks { list } => view.marks = list,
             ServerMessage::Needs { food, water } => {
                 view.needs = (food, water);
                 view.refit();
@@ -1130,6 +1131,7 @@ impl Online {
         self.fights.forget();
         (view.health, view.walker.limp) = (Health::default(), Limp::default());
         view.needs = (100, 100);
+        view.marks.clear();
         view.gear = <_>::default();
         view.pieces.clear();
         view.kit = <_>::default();

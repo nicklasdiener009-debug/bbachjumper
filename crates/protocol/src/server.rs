@@ -159,6 +159,9 @@ messages! {
         32 Parcels { list: Vec<ParcelSeen>, gone: Vec<EntityId> } Reliable LIST_BYTES;
         /// How much food and water the player still has, 0 to 100. Whenever that changes; full until told.
         78 Needs { food: u8, water: u8 } Reliable 8;
+        /// What the player has marked in their bag, see `PlayerCommand::Keep`: 1 a favourite, 2 locked. Whenever it
+        /// changes, and after `Welcome` unless there are none.
+        86 Marks { list: Vec<(ItemId, u8)> } Reliable 4 * 1024;
         /// What this player fights with and wears, see `PlayerCommand::Equip`. Whenever it changes, and after
         /// `Welcome` unless it is the plain sword and clothes.
         33 Gear { gear: GearCode } Reliable 24;
@@ -1311,6 +1314,7 @@ impl ServerMessage {
                     && parts.iter().chain([life, walk_pct]).all(|p| *p <= 100)
             }
             Self::Needs { food, water } => *food <= 100 && *water <= 100,
+            Self::Marks { list } => list.len() <= MOST_ENTRIES && list.iter().all(|(_, m)| (1..=2).contains(m)),
             Self::Gear { gear } => ff_combat::Gear::from_code(*gear).is_some(),
             Self::Doors { list } => list.len() <= MOST_ENTRIES,
             Self::Calls { list } => list.len() <= MOST_CALLS,

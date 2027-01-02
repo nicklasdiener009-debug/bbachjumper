@@ -945,6 +945,11 @@ impl Client {
         self.view.needs
     }
 
+    /// What the own player has marked in their bag, see `PlayerCommand::Keep`.
+    pub fn marks(&self) -> &[(ItemId, u8)] {
+        &self.view.marks
+    }
+
     pub fn health(&self) -> &Health {
         &self.view.health
     }
