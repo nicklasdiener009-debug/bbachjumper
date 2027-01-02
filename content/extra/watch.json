@@ -144,6 +144,107 @@
     "loose_stone"
    ]
   },
+  "millcap_bite": {
+   "machines": [
+    "kitchen"
+   ],
+   "motion": "press",
+   "line": "A speckled cap is folded around a dark berry and pressed flat into one small bite.",
+   "in": [
+    "millcap",
+    "blackberries"
+   ],
+   "out": [
+    "millcap_bite"
+   ]
+  },
+  "nut_bite": {
+   "machines": [
+    "kitchen"
+   ],
+   "motion": "press",
+   "line": "A speckled cap is folded around a cracked hazelnut and pressed flat into one small bite.",
+   "in": [
+    "millcap",
+    "hazelnuts"
+   ],
+   "out": [
+    "millcap_bite"
+   ]
+  },
+  "mushroom_bite": {
+   "machines": [
+    "kitchen"
+   ],
+   "motion": "press",
+   "line": "A speckled cap is folded around a brown mushroom and pressed flat into one small bite.",
+   "in": [
+    "millcap",
+    "wild_mushroom"
+   ],
+   "out": [
+    "millcap_bite"
+   ]
+  },
+  "egg_bite": {
+   "machines": [
+    "kitchen"
+   ],
+   "motion": "press",
+   "line": "A speckled cap is dipped in beaten egg, folded and pressed flat into one small bite.",
+   "in": [
+    "millcap",
+    "bird_eggs"
+   ],
+   "out": [
+    "millcap_bite"
+   ]
+  },
+  "folded_hedgeweaver": {
+   "machines": [
+    "grand_workshop"
+   ],
+   "motion": "fit",
+   "line": "A wooden drum is hung between two posts, a comb is pegged above it and raw flax is wound on.",
+   "in": [
+    "plank",
+    "peg",
+    "flax"
+   ],
+   "out": [
+    "folded_hedgeweaver"
+   ]
+  },
+  "combed_hedgeweaver": {
+   "machines": [
+    "grand_workshop"
+   ],
+   "motion": "fit",
+   "line": "A wooden drum is hung between two posts, a comb is pegged above it and combed flax is wound on.",
+   "in": [
+    "plank",
+    "peg",
+    "flax_fibre"
+   ],
+   "out": [
+    "folded_hedgeweaver"
+   ]
+  },
+  "roped_hedgeweaver": {
+   "machines": [
+    "grand_workshop"
+   ],
+   "motion": "fit",
+   "line": "A wooden drum is hung between two posts, a comb is pegged above it and a rope is untwisted onto it.",
+   "in": [
+    "plank",
+    "peg",
+    "rope"
+   ],
+   "out": [
+    "folded_hedgeweaver"
+   ]
+  },
   "stone_axe": {
    "machines": [
     "joiner_bench"

@@ -258,6 +258,11 @@ storage, stage 1, 600 wide, 700 high, 600 deep.
 special, stage 1, 600 wide, 600 high, 300 deep.
 
 
+## Hedgeweaver (`hedgeweaver`)
+
+special, stage 1, 200 wide, 250 high, 200 deep.
+
+
 ## Tunnel Oven (`tunnel_oven`)
 
 crafter, stage 2, 700 wide, 700 high, 1800 deep.
