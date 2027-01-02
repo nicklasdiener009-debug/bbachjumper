@@ -1,6 +1,8 @@
 {
 	"glance.place": "{name}, {m} m {way}",
 	"glance.state.no_exit": "No exit lets {item} through",
+	"glance.state.lacks": "Waits for {n} more: {item}",
+	"glance.on_way": "On its way: {item}",
 	"glance.begins": "It begins at the {root}: {state}.",
 	"glance.nobody_brings": "Nothing brings {item} here.",
 	"glance.nobody_brings.any": "Nothing brings what it needs.",

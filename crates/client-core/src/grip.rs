@@ -1,6 +1,7 @@
 //! The hands and the eyes of the player, as C sees them.
 
 use crate::c::{code, numbers, FfLook, FfPiece, FfPoint, Pieces, COPIER, REMOVER, SECTION, TURNS_BACK};
+use crate::camera::Seen;
 use crate::layout::c_structs;
 use crate::{Choice, Client, Eyes, Felt, Fingers, Sight};
 use std::ptr::null;
@@ -55,6 +56,13 @@ c_structs! {
         pub haste: f32,
         pub jolt: f32,
         pub place: FfPoint,
+    }
+
+    pub struct FfCamera {
+        pub size: u32,
+        pub behind: u32,
+        pub place: FfPoint,
+        pub aim: FfPoint,
     }
 }
 
@@ -163,6 +171,16 @@ fn one(felt: &Felt) -> FfFelt {
         Felt::Back { again, any } => (new.what, new.on) = (if *again { 10 } else { 9 }, (*any).into()),
     }
     new
+}
+
+pub fn camera(seen: Seen) -> FfCamera {
+    let point = |[x, y, z]: [f64; 3]| FfPoint { x, y, z };
+    FfCamera {
+        size: size_of::<FfCamera>() as u32,
+        behind: seen.behind.into(),
+        place: point(seen.place),
+        aim: point(seen.aim),
+    }
 }
 
 /// `feet` in millimetres, `turn` where the player looks.

@@ -38,8 +38,12 @@ impl Game {
     }
 
     fn put_up(&mut self, name: &str, east: i32) -> EntityId {
+        self.put_up_at(name, east, 0)
+    }
+
+    fn put_up_at(&mut self, name: &str, east: i32, north: i32) -> EntityId {
         let (me, id) = (self.client.me().pos, self.client.content().find_machine(name).unwrap());
-        let (x, z) = (me.x + east, me.z);
+        let (x, z) = (me.x + east, me.z + north);
         let pos = Pos::new(x, self.client.land().height(x, z), z);
         self.client.notes();
         self.client.send(PlayerCommand::Place { kind: BuildKind::Machine { id }, pos, turn: QuarterTurn::new(0) });
@@ -326,4 +330,45 @@ fn the_page_of_tools_says_what_the_rules_say() {
         }
     }
     assert!(seen > 9000, "{seen}");
+}
+
+/// A bench that wants more planks than the saw before it makes: the page says by how much, and what helps.
+#[test]
+fn too_little_says_what_helps() {
+    let mut g = Game::new();
+    let [saw, bench] = [-4000, 5000].map(|north| g.put_up_at("shaping_bench", 4000, north));
+    let content = g.client.content().clone();
+    for (entity, recipe) in [(saw, "plank"), (bench, "peg")] {
+        assert_eq!(g.send(json!({"do": "set_recipe", "entity": entity.0, "recipe": recipe})), json!({"ok": true}));
+    }
+    let port = |entity, flow| {
+        let ports = &content.machine(content.find_machine("shaping_bench").unwrap()).unwrap().ports;
+        let fits = |p: &ff_content::Port| p.kind == ff_content::PortKind::Belt && p.flow == flow;
+        ff_api::PortRef { entity, port: ports.iter().position(fits).unwrap() as u8 }
+    };
+    let (from, to) = (port(saw, ff_content::Flow::Out), port(bench, ff_content::Flow::In));
+    let kind = content.find_transport("belt_1").unwrap();
+    g.client.notes();
+    g.client.send(PlayerCommand::PlaceLine { kind, from, to, via: vec![] });
+    g.client.update(20_000);
+    let notes = g.client.notes();
+    assert!(notes.iter().any(|n| matches!(n, Note::Built { .. })), "{notes:?}");
+    assert_eq!(g.send(json!({"do": "set_speed", "entity": saw.0, "speed": 25})), json!({"ok": true}));
+    assert_eq!(g.send(json!({"do": "put", "entity": saw.0, "item": "oak_log", "amount": 60})), json!({"ok": true}));
+    let see = |g: &mut Game, of: EntityId| g.ask(json!({"ask": "machine", "entity": of.0}));
+    let mut waits = Value::Null;
+    for _ in 0..2400 {
+        g.client.update(50_000);
+        waits = see(&mut g, bench);
+        if waits["steps"][0]["do"] == "faster" {
+            break;
+        }
+    }
+    let (first, second) = (&waits["steps"][0], &waits["steps"][1]);
+    assert_eq!((&first["do"], &first["at"]["entity"]), (&json!("faster"), &json!(saw.0)), "{waits}");
+    assert_eq!(second["do"], "another", "{waits}");
+    let n = |v: &Value| v.as_f64().unwrap();
+    assert!(n(&first["makes"]) < n(&first["needs"]) && n(&second["n"]) >= 1.0, "{waits}");
+    let got = &waits["flows"]["inputs"][0];
+    assert!(n(&got["measured"]) < n(&got["rated"]), "{got}");
 }

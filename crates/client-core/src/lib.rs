@@ -13,6 +13,7 @@ mod apprentices;
 mod blockers;
 #[doc(hidden)]
 pub mod c;
+mod camera;
 mod catalogue;
 mod doings;
 mod feel;
@@ -35,6 +36,7 @@ mod online;
 mod sizes;
 #[cfg(test)]
 mod speed;
+mod stores;
 mod swords;
 mod texts;
 mod times;
@@ -1052,6 +1054,16 @@ impl Client {
     /// The old machine the player stands at, and how far the search is in percent.
     pub fn searching(&self) -> Option<((i32, i32), u8)> {
         self.view.searching
+    }
+
+    /// The clocks the own team has looked at closely, each with whether the eye was a small one.
+    pub fn clocks_seen(&self) -> &BTreeSet<(ff_content::ClockId, bool)> {
+        &self.view.clocks_seen
+    }
+
+    /// For each public place the team was at, by x and z: the season it was last there, 0 to 3 from spring.
+    pub fn places_seen(&self) -> &BTreeMap<(i32, i32), u8> {
+        &self.view.places_seen
     }
 
     /// What the own team is raising, in sight. `PlayerCommand::Raise` goes on with it.

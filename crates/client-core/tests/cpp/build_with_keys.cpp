@@ -50,6 +50,10 @@ int main() {
     const FfEyes *eyes = ff_eyes(client, 1.0 / 60.0, 1.0, 0);
     CHECK(eyes->size == sizeof(FfEyes) && std::fabs(eyes->place.y - feet.y - 1.66) < 0.05);
 
+    /* Third person: behind the eyes, which keep the aim. */
+    const FfCamera *behind = ff_camera(client, 1.0, 0, 0.0, 2.5, 0.5);
+    CHECK(behind->size == sizeof(FfCamera) && behind->aim.z > feet.z && behind->place.z <= eyes->place.z);
+
     const int32_t chest = ff_find(client, FF_MACHINE, "chest");
     CHECK(ff_swap(client, FF_MACHINE, chest) == 1 && frame(0)->id == chest);
     CHECK(ff_swap(client, FF_MACHINE, chest) == 1 && frame(0)->list == FF_NOTHING);
@@ -150,6 +154,7 @@ int main() {
     }
 
     CHECK(ff_hands(client, &eye, &down, nullptr) == nullptr && ff_hands(nullptr, &eye, &down, nullptr) == nullptr);
+    CHECK(ff_camera(nullptr, 0, 0, 0, 0, 0) == nullptr);
     CHECK(ff_eyes(nullptr, 0, 0, 0) == nullptr && ff_swap(nullptr, 0, 0) == 0);
     ff_close(client);
     std::printf("good\n");
