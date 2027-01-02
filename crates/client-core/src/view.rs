@@ -1766,6 +1766,10 @@ impl View {
     /// What the great event that is on and where the player stands would take out of the bag now: the item, how many,
     /// and how many stay in the bag.
     pub(crate) fn call_takes(&self, tick: u64) -> Option<(ItemId, u32, u32)> {
+        // Who rides gets off first: that is what the use key does then.
+        if self.walker.riding.is_some() {
+            return None;
+        }
         let near = self.content.balance.get("call_radius_m").map_or(12_000, |m| (*m).max(1) as u64 * 1000);
         let at = self.walker.pos;
         let here = |c: &&CallSeen| {
