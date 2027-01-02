@@ -275,9 +275,23 @@ impl World {
         // A team that has begun may finish, for as long as one alone needs. Two that hold each other up have no more
         // than that either.
         if played >= ends && (there.is_empty() || played >= ends + rules.open) {
+            // A draw to the end: no top prize, but one key part for each team that stayed.
+            if there.len() > 1 {
+                self.console(at, &there);
+            }
             self.finds.list.remove(at);
             self.events.push((Audience::World {}, Event::FindGone { kind: which }));
             self.draw_next(rules);
+        }
+    }
+
+    /// One key part into the bags of each team. What no bag holds is lost with the find.
+    fn console(&mut self, at: usize, there: &BTreeMap<TeamId, Vec<PlayerId>>) {
+        let number = self.finds.list[at].number;
+        for (&team, members) in there {
+            let mut rng = Rng::new(self.seed, &format!("find-draw {number} {}", team.0));
+            let mut one = self.rare_goods(team, &mut rng, 0, 1);
+            self.share_out(members, &mut one);
         }
     }
 

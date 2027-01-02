@@ -167,6 +167,11 @@ fn two_teams_do_not_keep_it_there_for_ever() {
     assert_eq!(seen.iter().filter(|e| matches!(e, Event::FindGone { .. })).count(), 1);
     assert!(!seen.iter().any(|e| matches!(e, Event::FindOpened { .. })));
     assert!(g.w.finds().is_empty());
+    for who in [ada, eve] {
+        let parts: u32 = g.w.players().get(who).unwrap().bag.slots().iter().flatten().map(|s| s.amount).sum();
+        assert_eq!(parts, 1, "a draw leaves one key part");
+    }
+    assert!(g.w.imbalance().is_empty(), "{:?}", g.w.imbalance());
     assert_eq!(lands(&mut g).number, f.number + 1);
 }
 
