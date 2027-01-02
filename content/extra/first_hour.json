@@ -75,6 +75,7 @@
     ],
     "machines": [
      "shaping_bench",
+     "wood_engine",
      "horse_mill"
     ],
     "transports": [
@@ -115,14 +116,9 @@
      "text": "unlock.first_tools.task_1",
      "done_when": [
       {
-       "kind": "build",
-       "machine": "horse_mill",
+       "kind": "drive",
+       "like": "wood_engine",
        "amount": 1
-      },
-      {
-       "kind": "feed",
-       "machine": "horse_mill",
-       "item": "barley"
       }
      ]
     },
@@ -135,11 +131,9 @@
        "amount": 1
       },
       {
-       "kind": "join",
-       "from": "horse_mill",
-       "to": [
-        "shaping_bench"
-       ]
+       "kind": "driven",
+       "machine": "shaping_bench",
+       "like": "wood_engine"
       }
      ]
     },
@@ -190,11 +184,9 @@
        "amount": 1
       },
       {
-       "kind": "join",
-       "from": "horse_mill",
-       "to": [
-        "farmstead"
-       ]
+       "kind": "driven",
+       "machine": "farmstead",
+       "like": "wood_engine"
       }
      ]
     },
@@ -205,11 +197,6 @@
        "kind": "build",
        "machine": "chest",
        "amount": 1
-      },
-      {
-       "kind": "hold",
-       "item": "barley",
-       "amount": 40
       }
      ]
     }
@@ -316,11 +303,9 @@
        "amount": 1
       },
       {
-       "kind": "join",
-       "from": "horse_mill",
-       "to": [
-        "mine_head_1"
-       ]
+       "kind": "driven",
+       "machine": "mine_head_1",
+       "like": "wood_engine"
       }
      ]
     },
@@ -328,8 +313,8 @@
      "text": "unlock.first_mine.task_2",
      "done_when": [
       {
-       "kind": "build",
-       "machine": "horse_mill",
+       "kind": "drive",
+       "like": "wood_engine",
        "amount": 2
       }
      ]
@@ -5181,7 +5166,8 @@
    "trencher_table",
    "wall_store",
    "water_wheel",
-   "weaving_shed"
+   "weaving_shed",
+   "wood_engine"
   ],
   "transports": [
    "belt_1",

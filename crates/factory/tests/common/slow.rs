@@ -82,6 +82,8 @@ struct Node {
     given: Vec<u8>,
     /// Percent of power, and whether anybody draws power; without a network `None`.
     net: Option<(u8, bool)>,
+    /// Of its full fire, in percent, if it burns something.
+    fire: i64,
     team: TeamId,
     /// Seconds with too little power, and whether the pin is broken; the same in all of a
     /// network.
@@ -803,14 +805,14 @@ impl Slow {
                         * i64::from(n.speed)
                         * if *watts == 0 { 100 } else { i64::from(n.net.map_or(0, |x| x.0)) }
                 }
-                None if n.burning.is_some() && n.net.is_some_and(|x| x.1) => {
+                None if n.burning.is_some() && n.net.is_some_and(|x| x.1) && n.fire > 0 => {
                     let slower = |b: i64, p: &SlotPart| {
                         let t = i64::from(p.fuel_time_pct);
                         (b * 100 + t - 1) / t
                     };
                     let t = i64::from(self.touch(n).fuel_pct);
                     let burns = (i64::from(self.percent(n).1) * 100 + t - 1) / t;
-                    self.working_parts(n).into_iter().fold(burns, slower)
+                    self.working_parts(n).into_iter().fold(burns, slower) * n.fire / 100
                 }
                 None => 0,
             };
@@ -1424,7 +1426,7 @@ impl Slow {
                 }
             }
             MachineKind::Generator => {
-                let wanted = n.on && n.net.is_some_and(|x| x.1);
+                let wanted = n.on && n.net.is_some_and(|x| x.1) && n.fire > 0;
                 let mut left = n.left.unwrap_or(0);
                 while left <= 0 {
                     (n.left, n.burning) = (None, None);
@@ -1643,7 +1645,7 @@ impl Slow {
     }
 
     fn weigh(&mut self, net: &BTreeSet<EntityId>, seconds: u32) {
-        let (mut supply, mut demand) = (0u64, 0u64);
+        let (mut supply, mut demand, mut fires) = (0u64, 0u64, 0u64);
         for e in net {
             let n = &self.nodes[e];
             if n.on && self.is_pump(n) {
@@ -1651,7 +1653,9 @@ impl Slow {
             }
             let Some(m) = self.machine(n).filter(|_| n.on) else { continue };
             if m.kind == MachineKind::Generator {
-                supply += if self.has_fuel(n, m) { self.gives(n, m) } else { 0 };
+                let gives = if self.has_fuel(n, m) { self.gives(n, m) } else { 0 };
+                supply += gives;
+                fires += if m.source == Some(Source::Fuel) { gives } else { 0 };
             } else if m.kind == MachineKind::Storage && m.slots > 0 {
                 // A station that works by force draws it all the time.
                 demand += u64::from(m.power_w);
@@ -1695,19 +1699,24 @@ impl Slow {
         };
         // What the generators have left over goes into the towers that have room.
         let mut surplus = made.saturating_sub(demand);
-        let mut charging = false;
+        let mut charging = 0;
         for (&(_, e), give) in stores.iter().zip(gives) {
             let (max_in, _, inflow, most) = self.store(&self.nodes[&e]).unwrap();
             let n = self.nodes.get_mut(&e).unwrap();
             let take = if n.on && !broken && n.charge < most { max_in.min(surplus) } else { 0 };
             surplus -= take;
-            charging |= take > 0;
+            charging += take;
             let inflow = if n.on { inflow } else { 0 };
             n.flow = inflow + take as i64 - if broken { 0 } else { give as i64 };
         }
+        // Water and wind give first. What is left to ask of the fires counts in twentieths.
+        let asked = (demand + charging).saturating_sub(made - fires).min(fires);
+        let fire = if fires == 0 { 100 } else { (1..=20).find(|k| asked * 20 <= fires * k).unwrap() * 5 };
+        let fire = if fires > 0 && asked == 0 { 0 } else { fire as i64 };
         for e in net {
             let n = self.nodes.get_mut(e).unwrap();
-            n.net = Some((pct as u8, (demand > 0 || charging) && !broken));
+            n.net = Some((pct as u8, (demand > 0 || charging > 0) && !broken));
+            n.fire = fire;
             // A clutch that opens takes the strain of the moment before with it.
             (n.strain, n.broken) = (strain, broken);
         }
@@ -2679,7 +2688,9 @@ impl Slow {
             MachineKind::Generator if m.fuels.is_empty() => State::Runs,
             MachineKind::Generator if !busy && !m.fuels.iter().any(|f| count(&n.input, f.item) > 0) => State::NoFuel,
             MachineKind::Generator if !busy && self.next_fuel(m, n).is_none() => State::WaitsForInput,
-            MachineKind::Generator if n.net.is_some_and(|x| x.1) => State::Runs,
+            MachineKind::Generator if n.net.is_some_and(|x| x.1) && (n.fire > 0 || m.source != Some(Source::Fuel)) => {
+                State::Runs
+            }
             _ => rests,
         };
         (plain, None)

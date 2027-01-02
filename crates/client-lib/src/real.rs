@@ -1623,6 +1623,8 @@ fn deeds(client: &Client) -> Deeds {
                     Condition::Feed { machine: m, item: i } if have > 0 => {
                         deeds.fed.insert((machine(m), item(i)));
                     }
+                    Condition::Drive { amount, .. } if have > 0 => deeds.drives = deeds.drives.max(*amount),
+                    Condition::Driven { machine: m, .. } if have > 0 => drop(deeds.driven.insert(machine(m))),
                     _ => {}
                 }
             }

@@ -26,6 +26,9 @@ pub struct Net {
     pub pct: u8,
     /// Somebody draws power, so generators burn fuel.
     pub drawn: bool,
+    /// So many percent of their full fire the engines that burn something are spared: water and
+    /// wind give first, and the fires share the rest. Saves from before this have 0.
+    pub spared: u8,
     /// While it is stale the nodes hold this, each for itself: they may be in different
     /// networks when it is settled.
     pub pin: Pin,
@@ -144,11 +147,11 @@ impl Site {
         (given, short - left)
     }
 
-    /// Sets how fast each tower fills or empties until the next weighing. Gives back whether
-    /// one of them takes force from the generators.
-    fn move_towers(&mut self, towers: &[u32], given: &[u64], mut surplus: u64, broken: bool) -> bool {
+    /// Sets how fast each tower fills or empties until the next weighing. Gives back how much
+    /// they take from the generators.
+    fn move_towers(&mut self, towers: &[u32], given: &[u64], mut surplus: u64, broken: bool) -> u64 {
         let now = self.floor.clock.now;
-        let mut charging = false;
+        let mut taken = 0;
         for (&n, &give) in towers.iter().zip(given) {
             let node = &mut self.nodes[n];
             let on = node.on;
@@ -156,12 +159,12 @@ impl Site {
             let room = t.at(now) < t.most;
             let take = if on && !broken && room { u64::from(t.max_in).min(surplus) } else { 0 };
             surplus -= take;
-            charging |= take > 0;
+            taken += take;
             let inflow = if on { i64::from(t.inflow) } else { 0 };
             let give = if broken { 0 } else { give as i64 };
             t.set(now, inflow + take as i64 - give);
         }
-        charging
+        taken
     }
 
     /// The closed clutch of a network that has to open next.
@@ -210,11 +213,15 @@ impl Site {
             (pin.strain, pct) = (0, 0);
         }
         let charging = self.move_towers(&towers, &given, made.saturating_sub(demand), pin.broken);
-        let new = (pct as u8, (demand > 0 || charging) && !pin.broken);
+        let new = (pct as u8, (demand > 0 || charging > 0) && !pin.broken);
+        let spared = self.spared(k, made, demand + charging);
         let net = &mut self.nets[k];
         let changed = (net.pct, net.drawn) != new;
         (net.pct, net.drawn) = new;
         net.pin = pin;
+        if std::mem::replace(&mut net.spared, spared) != spared && !changed {
+            self.repace_fires(k);
+        }
         if let Some(n) = open {
             self.nodes[n].on = false;
             if let What::Clutch(c) = &mut self.nodes[n].what {
@@ -223,6 +230,32 @@ impl Site {
             self.coupled(n, false);
         }
         changed
+    }
+
+    /// How much less than at full fire the engines with fuel have to burn, in steps of 5 percent,
+    /// so that they don't change with every small machine.
+    fn spared(&self, k: u32, made: u64, asked: u64) -> u8 {
+        let nodes = self.nets[k].members.iter().map(|&n| &self.nodes[n]);
+        let fires = nodes.filter_map(|node| match &node.what {
+            What::Engine(e) if node.on && !e.free && e.fuelled() => Some(u64::from(e.watts)),
+            _ => None,
+        });
+        let fires: u64 = fires.sum();
+        if fires == 0 || asked == 0 {
+            return 0;
+        }
+        let asked = asked.saturating_sub(made.saturating_sub(fires)).min(fires);
+        100 - (asked * 20).div_ceil(fires) as u8 * 5
+    }
+
+    fn repace_fires(&mut self, k: u32) {
+        let members = std::mem::take(&mut self.nets[k].members);
+        for &n in &members {
+            if matches!(&self.nodes[n].what, What::Engine(e) if !e.free) {
+                self.repace(n);
+            }
+        }
+        self.nets[k].members = members;
     }
 
     /// How much of its force gets to a node, in percent.
@@ -304,8 +337,10 @@ impl Site {
     /// Lets a machine go on at the pace that its switch and its network now allow.
     pub(crate) fn repace(&mut self, n: u32) {
         let node = &mut self.nodes[n];
-        let (pct, drawn) =
-            if node.net == NONE { (0, false) } else { (self.nets[node.net].pct, self.nets[node.net].drawn) };
+        let (pct, drawn, load) = match node.net {
+            NONE => (0, false, 0),
+            k => (self.nets[k].pct, self.nets[k].drawn, 100 - u64::from(self.nets[k].spared)),
+        };
         let now = self.floor.clock.now;
         match &mut node.what {
             What::Works(w) => {
@@ -322,7 +357,7 @@ impl Site {
                 }
             }
             What::Engine(e) => {
-                let pace = if node.on && drawn && !e.free { u64::from(e.burns) } else { 0 };
+                let pace = if node.on && drawn && !e.free { u64::from(e.burns) * load / 100 } else { 0 };
                 if pace != e.run.pace {
                     e.run.set_pace(now, pace, e.burning.is_some());
                     self.floor.clock.call(n, now + 1);
