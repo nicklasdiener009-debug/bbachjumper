@@ -207,6 +207,9 @@
     "StopCrafting": "menu_press",
     "StopGathering": {"silent": "the hands stop, and with them the sound of the work"},
     "SetCrest": "menu_press",
+    "Exhibit": "menu_press",
+    "ShowExhibit": "menu_press",
+    "EndExhibit": "menu_press",
     "SetSpeed": {"silent": "heard as SiteChange.SetSpeed"},
     "ResetPin": {"silent": "heard as SiteChange.ResetPin"},
     "SetFilter": {"silent": "heard as SiteChange.SetFilter"},
@@ -423,6 +426,7 @@
     "Skyline": {"silent": "state for drawing far things; a finished stage is heard as its own event"},
     "Deals": {"silent": "state for a screen; news and the goods that arrive are heard"},
     "Works": {"silent": "state for a screen; handing goods over is heard"},
+    "Exhibits": {"silent": "state for a screen"},
     "RaidReport": {"silent": "state for a screen; the end is heard as Event.RaidEnded"}
   },
   "End": {

@@ -558,6 +558,11 @@ impl Client {
         &self.view.deals
     }
 
+    /// The exhibits this player may see, the own team's first.
+    pub fn exhibits(&self) -> &[ff_api::ShowSeen] {
+        &self.view.exhibits
+    }
+
     /// The public works as the server last told them.
     pub fn works(&self) -> &[ff_protocol::WorkSeen] {
         &self.view.works

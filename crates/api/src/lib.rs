@@ -5,6 +5,7 @@ mod aim;
 mod calling;
 mod command;
 mod event;
+mod exhibit;
 mod gear;
 mod ground;
 mod site;
@@ -15,6 +16,7 @@ pub use command::{
     crest_of, Axis, BuildKind, Command, Deeds, GearCode, Look, Marked, Piece, PlayerCommand, QuarterTurn, RaidSide,
     Refusal, ServerCommand, CRESTS, DEAL_ASKED, DEAL_OFF, DEAL_STRUCK, MARK_KINDS, MOST_DEALT, MOST_MARKS, OWN_MAKER,
 };
+pub use exhibit::{ShowPiece, ShowSeen};
 /// The structure that holds a river back, see `PlayerCommand::Sluice`; its sluice is set in steps of so many
 /// percent.
 pub const MILL_DAM: &str = "mill_dam";
@@ -213,6 +215,12 @@ mod tests {
                 PlayerCommand::GiveForWork { market: EntityId(1), work: 2, item: ItemId(3), amount: 4 },
                 &[122, 1, 2, 3, 4],
             ),
+            (
+                PlayerCommand::Exhibit { pieces: Marked::new(&[EntityId(7)]).unwrap(), detail: EntityId(7) },
+                &[135, 1, 7, 7],
+            ),
+            (PlayerCommand::ShowExhibit { open: true, crest: false }, &[136, 1, 0]),
+            (PlayerCommand::EndExhibit {}, &[137]),
             (PlayerCommand::AskVillage { store: EntityId(1), item: Some(ItemId(2)) }, &[76, 1, 1, 2]),
             (PlayerCommand::SetSkill { skill: 12, on: true }, &[79, 12, 1]),
             (PlayerCommand::UseSkill {}, &[86]),
@@ -342,7 +350,18 @@ mod tests {
         tags::<Aim>(2);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 120), (122, 123), (126, 126)],
+            &[
+                (19, 58),
+                (60, 62),
+                (76, 77),
+                (79, 86),
+                (88, 90),
+                (92, 109),
+                (111, 120),
+                (122, 123),
+                (126, 126),
+                (135, 137),
+            ],
         );
         golden(vec![
             (

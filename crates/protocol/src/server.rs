@@ -8,7 +8,7 @@ use crate::{
 };
 use ff_api::{
     Aim, ApprenticeDoes, Barter, BuildKind, Calling, DepositId, EntityId, Event, GearCode, Piece, PlayerId, PortRef,
-    QuarterTurn, Reading, Refusal, RouteStop, SignedOn, SiteChange, SiteId, Stack, TeamId, Trade,
+    QuarterTurn, Reading, Refusal, RouteStop, ShowSeen, SignedOn, SiteChange, SiteId, Stack, TeamId, Trade,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, StateHash, Wire};
 use ff_content::{ClockId, ItemId, MachineId, ResourceId, StageId, StructureId, TransportId, UnlockId};
@@ -36,6 +36,7 @@ const MOST_BEDS: usize = 32;
 pub const MOST_DEALS: usize = 32;
 /// No list of public works is longer, and no stage of one asks for more kinds.
 pub const MOST_WORKS: usize = 16;
+pub const MOST_EXHIBITS: usize = 16;
 pub const MOST_WORK_GOODS: usize = 8;
 const MOST_BODIES: usize = 128;
 /// A road has at most 16 points between two yards.
@@ -245,6 +246,9 @@ messages! {
         74 Deals { list: Vec<DealSeen> } Reliable 16 * 1024;
         /// The public works, whenever one changes. Each list replaces the one before.
         84 Works { list: Vec<WorkSeen> } Reliable 4 * 1024;
+        /// The exhibits this player may see, the own team's first, whenever that changes. Each list replaces the one
+        /// before.
+        92 Exhibits { list: Vec<ShowSeen> } Reliable 64 * 1024;
         /// Trees and rocks within `FALLEN_MM` that are down: those that fell or came into that reach, and those that
         /// stand again or are out of it. One that is near when it is told for the first time falls just now.
         59 Fallen { list: Vec<Fallen>, up: Vec<Pos> } Reliable LIST_BYTES;
@@ -1450,6 +1454,9 @@ impl ServerMessage {
                     && makers.iter().all(|(_, people)| people.len() <= MOST_FOES && people.iter().all(name))
             }
             Self::Waking { beds, .. } => beds.len() <= MOST_BEDS,
+            Self::Exhibits { list } => {
+                list.len() <= MOST_EXHIBITS && list.iter().all(|s| s.pieces.len() <= ff_api::Marked::MOST)
+            }
             Self::Works { list } => list.len() <= MOST_WORKS && list.iter().all(|w| w.goods.len() <= MOST_WORK_GOODS),
             Self::Deals { list } => {
                 let lot = |l: &Option<Vec<(ItemId, u32)>>| l.as_ref().is_none_or(|l| l.len() <= ff_api::MOST_DEALT);

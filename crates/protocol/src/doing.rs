@@ -173,6 +173,9 @@ impl Doing {
             | SplitStack { .. }
             | SetCrest { .. }
             | Aim { .. }
+            | Exhibit { .. }
+            | ShowExhibit { .. }
+            | EndExhibit {}
             | SetLook { .. }
             | ChooseTrades { .. }
             | ChooseGuild { .. }

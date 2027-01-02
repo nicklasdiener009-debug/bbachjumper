@@ -920,6 +920,7 @@ impl Online {
             ServerMessage::Waking { bed, beds } => view.waking = (bed, beds),
             ServerMessage::Deals { list } => view.deals = list,
             ServerMessage::Works { list } => view.works = list,
+            ServerMessage::Exhibits { list } => view.exhibits = list,
             ServerMessage::Doors { list } => list.into_iter().for_each(|(e, shut)| view.set_door(e, shut)),
             ServerMessage::Bodies { step, your_move, you, list } => {
                 if self.phase != Phase::Playing {

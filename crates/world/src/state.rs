@@ -174,11 +174,13 @@ const SCALE: u32 = 83;
 const WORKS: u32 = 88;
 /// Coins the shop has taken. Only there once somebody has bought.
 const RETIRED: u32 = 93;
+/// The exhibit of each team. Only there while a team has one.
+const EXHIBITS: u32 = 99;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 77] = [
+const LAYOUTS: [(u32, u16); 78] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -256,6 +258,7 @@ const LAYOUTS: [(u32, u16); 77] = [
     (CRANKS, 1),
     (SCALE, 1),
     (RETIRED, 1),
+    (EXHIBITS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -383,6 +386,7 @@ impl World {
             !self.cranks.is_empty(),
             self.scale() != 1 || self.small().next().is_some(),
             self.retired > 0,
+            !self.exhibits.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -482,6 +486,7 @@ impl World {
             FLOCKS => self.flocks.write(out),
             HOUR => self.hour.put(out),
             WORKS => self.built.put(out),
+            EXHIBITS => self.exhibits.put(out),
             RETIRED => self.retired.put(out),
             NEEDS => self.needs.put(out),
             WAKING => self.waking.put(out),
@@ -577,6 +582,7 @@ impl World {
         let hour = parts.remove(&(HOUR, 0));
         let needs = parts.remove(&(NEEDS, 0));
         let built = parts.remove(&(WORKS, 0));
+        let exhibits = parts.remove(&(EXHIBITS, 0));
         let retired = parts.remove(&(RETIRED, 0));
         let waking = parts.remove(&(WAKING, 0));
         let deals = parts.remove(&(DEALS, 0));
@@ -743,6 +749,12 @@ impl World {
         if let Some(bytes) = built {
             world.built = read("works", bytes, names, Wire::get)?;
             world.settle_works();
+        }
+        if let Some(bytes) = exhibits {
+            world.exhibits = read("exhibits", bytes, names, Wire::get)?;
+            if !world.exhibits_fit() {
+                return Err("exhibits: not possible".into());
+            }
         }
         if let Some(bytes) = retired {
             world.retired = read("money", bytes, None, Wire::get)?;
