@@ -135,8 +135,10 @@ impl World {
                 found = self.content.felled(&kind.name).map(|(item, pieces)| (item, by_size(pieces)));
             }
         });
-        if found.is_some() {
-            return found;
+        if let Some((item, pieces)) = found {
+            // A save from before size counted may hold more blows than it now gives: one is left then.
+            let taken = self.woods.hurt.get(&(at.x, at.y, at.z)).map_or(0, |h| h.taken);
+            return Some((item, pieces.max(taken.saturating_add(1))));
         }
         // A bush has no box, so what is built over it is looked for just above its foot.
         let above = Box3 { low: at.plus(Pos::new(-1, 0, -1)), high: at.plus(Pos::new(1, 200, 1)) };
@@ -347,10 +349,11 @@ impl World {
         let whole: Vec<Foot> = self.woods.hurt.iter().filter(|(_, h)| h.back <= step).map(|(foot, _)| *foot).collect();
         for foot in whole {
             let at = Pos::new(foot.0, foot.1, foot.2);
-            let mut free = !self.woods.felled.contains(&foot)
+            let down = self.woods.felled.contains(&foot);
+            let mut free = !down
                 || !(self.bodies().any(|(_, p)| p.pos.within(at, COMES_BACK_MM))
                     || self.animals.all().any(|(_, m)| m.pos.within(at, COMES_BACK_MM)));
-            if free {
+            if free && down {
                 // Its stump stays as long as something built leans on it.
                 self.map.land().standing(&Box3 { low: at, high: at }, &mut |_, _, solid| {
                     let beside = Pos::new(LEANS_MM, LEANS_MM, LEANS_MM);

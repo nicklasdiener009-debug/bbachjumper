@@ -109,6 +109,26 @@ fn a_felled_tree_leaves_its_load_in_the_trunk_until_somebody_saws_it() {
     g.assert_balanced();
 }
 
+/// What is built beside a tree keeps a stump, not the blows on one that still stands.
+#[test]
+fn a_tree_with_something_beside_it_still_heals() {
+    let (mut g, _, at) = land();
+    g.conjure(&["plank", "peg", "limestone"]);
+    g.walk(at.x, at.z - 4000);
+    g.place("chest", at.x + 2100, at.z, 0);
+    assert!(stands(&g.w, at));
+    g.walk(at.x, at.z - 2000);
+    g.act(PlayerCommand::Chop { at });
+    g.run(60 + 10);
+    g.act(PlayerCommand::StopGathering {});
+    g.run(60 * 60 * (g.w.content().balance["felled_back_minutes"] as u32 + 2));
+    g.walk(at.x, at.z - 2000);
+    let had = g.has("oak_log");
+    g.act(PlayerCommand::Chop { at });
+    g.run(60 * 10);
+    assert_eq!(g.has("oak_log") - had, 6, "four from the tree and two from its trunk");
+}
+
 #[test]
 fn what_is_built_has_no_tree_in_it() {
     let (mut g, _, at) = land();
