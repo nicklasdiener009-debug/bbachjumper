@@ -481,6 +481,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                     C::Guild { act: GuildAct::Work { guild, rank: small, pick: 1 + rng.below(3) as u8 } }
                 }
             },
+            1 if yes => C::GiveForWork { market: entity, work: small % 6, item, amount },
             1 => C::DeliverOrder { market: entity, item, amount },
             2 => C::AskVillage { store: entity, item: yes.then_some(item) },
             3 if rng.below(4) == 0 => C::Draw {},
@@ -495,6 +496,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                 0 => C::DealOffer { with: PlayerId(small.into()), goods: [(item, amount)].into() },
                 1 => C::DealAgree { with: PlayerId(rng.below(4) as u32), seen: rng.below(8) },
                 2 => C::DealEnd { with: PlayerId(rng.below(4) as u32) },
+                3 => C::GiveToCall { item, amount },
                 _ => C::SplitStack { item, stack: amount.saturating_add(u32::from(small)), amount },
             },
             _ => C::Sheathe {},

@@ -200,8 +200,10 @@
     "Sell": "market_coins",
     "AcceptOrder": "part_set",
     "DeliverOrder": "part_set",
+    "GiveForWork": "part_set",
     "Buy": "market_coins",
     "StopCrafting": "menu_press",
+    "StopGathering": {"silent": "the hands stop, and with them the sound of the work"},
     "SetCrest": "menu_press",
     "SetSpeed": {"silent": "heard as SiteChange.SetSpeed"},
     "ResetPin": {"silent": "heard as SiteChange.ResetPin"},
@@ -255,6 +257,7 @@
     "OfferTrade": "quill_word",
     "DealOffer": "quill_word",
     "DealAgree": "quill_word",
+    "GiveToCall": "quill_word",
     "DealEnd": {"silent": "the news says that the trade is off"},
     "RobCart": {"silent": "heard as Event.InSack and CartRobbed"},
     "RobStore": {"silent": "heard as Event.InSack, on a floor as FloorTried"},
@@ -405,6 +408,7 @@
     "Waking": {"silent": "state for a screen"},
     "Skyline": {"silent": "state for drawing far things; a finished stage is heard as its own event"},
     "Deals": {"silent": "state for a screen; news and the goods that arrive are heard"},
+    "Works": {"silent": "state for a screen; handing goods over is heard"},
     "RaidReport": {"silent": "state for a screen; the end is heard as Event.RaidEnded"}
   },
   "End": {
@@ -512,6 +516,8 @@
   "Next": {
     "Stay": {"silent": "nothing happens"},
     "Craft": {"silent": "heard as Screen.Craft"},
+    "Bag": "menu_open",
+    "Follow": "menu_over",
     "Sure": "menu_over",
     "Close": "menu_close",
     "Wish": {"silent": "what becomes of the wish is heard"},

@@ -32,7 +32,10 @@ fn two_teams_build_one_work_and_only_what_fits_is_taken() {
         [a, b].iter().all(|&p| s.players[p].client.works().first().is_some_and(|w| w.stage == 1))
     });
     assert_eq!((s.players[a].has("plank"), s.players[b].has("plank")), (held_a - 40, held_b - 8));
-    assert!([a, b].iter().all(|&p| s.players[p].client.progress().coins > 0));
+    // A plank is worth one coin, and a work pays a fifth more for it.
+    s.until(10, "both are paid", |s| {
+        [(a, 48), (b, 9)].iter().all(|&(p, coins)| s.players[p].client.progress().coins == coins)
+    });
     assert_eq!(s.attempt(b, give(b, plank, 1)), Err(Refusal::Invalid {}));
     let world = &s.server().game().world;
     assert!(world.imbalance().is_empty());

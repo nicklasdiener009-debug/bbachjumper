@@ -87,9 +87,9 @@ mod walls;
 mod watch;
 mod ways;
 mod wharf;
-mod works;
 mod wild;
 mod woods;
+mod works;
 mod wounds;
 
 pub use arrows::Arrow;

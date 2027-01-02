@@ -927,8 +927,10 @@ pub(crate) fn calls(client: &Client) -> Vec<map::Call> {
     let per_second = (ff_base::STEPS_PER_SECOND / ff_base::STEPS_PER_TICK) as f64;
     let until = |at: u64| ((at.saturating_sub(tick) as f64 - f64::from(part)) / per_second).max(0.0);
     let content = client.content();
+    let takes = client.call_takes();
     let known = |c: &ff_client_core::CallSeen| {
         let kind = content.calls.get(usize::from(c.kind))?;
+        let takes = takes.filter(|t| t.0 == kind.wants && !c.answered);
         Some(map::Call {
             id: kind.id.clone(),
             x: metres(c.pos.x),
@@ -942,6 +944,8 @@ pub(crate) fn calls(client: &Client) -> Vec<map::Call> {
             left: c.left,
             fresh: c.fresh,
             no_raids: kind.pauses_raids,
+            gives: takes.map_or(0, |t| t.1),
+            keeps: takes.map_or(0, |t| t.2),
         })
     };
     client.calls().iter().filter_map(known).collect()
@@ -1041,7 +1045,7 @@ fn team_here(client: &Client) -> Vec<ff_screens::Mate> {
             trades: folk.into_iter().flat_map(|f| &f.trades).map(|t| t.id().to_owned()).collect(),
             to: [(at[0] - me.feet[0]) / 1000.0, (at[1] - me.feet[2]) / 1000.0],
             seen: does.is_some(),
-            look: does.map_or([0; 8], |d| d.look.choices()),
+            look: does.map_or([0; 9], |d| d.look.choices()),
             worn: [make(0), make(1), make(3)],
         }
     };
@@ -1331,7 +1335,7 @@ fn public_works(client: &Client) -> Value {
     let item = |i: ff_content::ItemId| content.item(i).map_or("", |i| i.id.as_str());
     let one = |w: &ff_protocol::WorkSeen| {
         let goods: Vec<Value> = (w.goods.iter())
-            .map(|&(i, need, have, pay)| json!({"item": item(i), "need": need, "have": have, "pay": pay}))
+            .map(|&(i, need, have, pay)| json!({"item": item(i), "need": need, "have": have, "pay": f64::from(pay) / 100.0}))
             .collect();
         json!({"work": w.work, "stage": w.stage, "stages": w.stages, "goods": goods})
     };
@@ -1637,6 +1641,8 @@ fn deeds(client: &Client) -> Deeds {
                     Condition::Feed { machine: m, item: i } if have > 0 => {
                         deeds.fed.insert((machine(m), item(i)));
                     }
+                    Condition::Drive { amount, .. } if have > 0 => deeds.drives = deeds.drives.max(*amount),
+                    Condition::Driven { machine: m, .. } if have > 0 => drop(deeds.driven.insert(machine(m))),
                     _ => {}
                 }
             }
@@ -2177,12 +2183,15 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             market: market(client).ok_or("too_far")?,
             item: client.progress().order.as_ref().ok_or("not_possible_here")?.item,
         },
-        "work_give" => PlayerCommand::GiveForWork {
-            market: market(client).ok_or("too_far")?,
-            work: u8::try_from(wish["work"].as_u64().ok_or("invalid")?).map_err(|_| "invalid")?,
-            item: item()?,
-            amount,
-        },
+        "work_give" => {
+            let work = u8::try_from(wish["work"].as_u64().ok_or("invalid")?).map_err(|_| "invalid")?;
+            let item = item()?;
+            // No more than the stage still needs and the bag holds, as the server would take it.
+            let row = client.works().iter().find(|w| w.work == work).and_then(|w| w.goods.iter().find(|g| g.0 == item));
+            let missing = row.map_or(0, |g| g.1.saturating_sub(g.2));
+            let amount = amount.min(missing).min(carries(item));
+            PlayerCommand::GiveForWork { market: market(client).ok_or("too_far")?, work, item, amount }
+        }
         "contract_deliver" => {
             let news = client.progress().order.as_ref().ok_or("not_possible_here")?;
             let open = if news.second { news.need } else { news.first }.saturating_sub(news.delivered);

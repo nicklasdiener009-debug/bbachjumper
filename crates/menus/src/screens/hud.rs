@@ -120,6 +120,7 @@ impl Hud {
             }
             self.sank = Some(now);
         }
+        self.news.count(door, now);
         self.talk = door.ask(&json!({"ask": "talk"}));
         self.spider = door.ask(&json!({"ask": "spider"}));
         let season = door.ask(&json!({"ask": "season"}));
@@ -178,7 +179,7 @@ impl Hud {
             self.marsh(&p, kit, screen, now);
             self.small(&p, kit, play, screen, now);
         }
-        if !self.call(&p, kit, screen) {
+        if !self.call(&p, kit, play, screen) {
             self.find(&p, kit, screen);
         }
     }
@@ -369,7 +370,7 @@ impl Hud {
                 .map(|c| (text_of(&c["icon"]).to_owned(), num(&c["have"]), num(&c["need"])));
             counts(kit, &p, at.x, &mut y, parts);
             if told {
-                step(kit, play, &p, at.x, &mut y, &l["hint"]);
+                step(kit, &play.keys, &p, at.x, &mut y, &l["hint"]);
             }
             y += 6.0;
         }
@@ -392,7 +393,7 @@ impl Hud {
                 .iter()
                 .map(|c| (format!("item.{}", text_of(&c["item"])), num(&c["have"]), num(&c["need"])));
             counts(kit, &p, at.x, &mut y, cost);
-            step(kit, play, &p, at.x, &mut y, &l["hint"]);
+            step(kit, &play.keys, &p, at.x, &mut y, &l["hint"]);
         }
         y + 18.0
     }
@@ -658,7 +659,7 @@ impl Hud {
     }
     /// Where the great fair, plague or siege is, and what is asked. It takes the place of the
     /// find while there is one to take part in. Says whether it drew.
-    fn call(&self, p: &Painter, kit: &Kit, screen: Rect) -> bool {
+    fn call(&self, p: &Painter, kit: &Kit, play: &Play, screen: Rect) -> bool {
         let all = list(&self.finds["calls"]);
         let on = all.iter().find(|c| num(&c["ends_s"]) > 0.0);
         let waits = || all.iter().find(|c| num(&c["left"]) > 0.0);
@@ -689,6 +690,11 @@ impl Hud {
         if !answered && num(&c["fresh"]) > 0.0 {
             let (n, amount) = (w.number(num(&c["fresh"]), 0), w.number(num(&c["amount"]), 0));
             lines.push((w.with("call.fresh", &[("n", &n), ("amount", &amount)]), DIM));
+        }
+        if num(&c["gives"]) > 0.0 {
+            let (n, keeps) = (w.number(num(&c["gives"]), 0), w.number(num(&c["keeps"]), 0));
+            let key = play.keys.get("interact").map_or("", String::as_str);
+            lines.push((w.with("call.give", &[("k_interact", key), ("n", &n), ("keeps", &keeps)]), BONE));
         }
         if yes(&c["no_raids"]) && ends > 0.0 {
             lines.push((w.say("call.no_raids"), CALM));
@@ -771,6 +777,21 @@ impl Hud {
     /// What the plan kept on the screen still needs: each machine with how many stand of
     /// how many, on a line that the light fills.
     fn plan(&self, p: &Painter, kit: &Kit, screen: Rect) {
+        // Or of a recipe: each of its goods in the bag.
+        let goods = list(&self.plan["goods"]);
+        if !goods.is_empty() {
+            let at = screen.min + vec2(56.0, 40.0);
+            m::pool(kit, p, screen.min + vec2(60.0, 120.0), vec2(520.0, 280.0), 0.65);
+            let title = kit.words.name("recipe", text_of(&self.plan["recipe"]));
+            m::fitted(p, at, LEAF, &title, 27.0, BONE, Weight::Title);
+            let mut y = at.y + 40.0;
+            let goods = goods.iter().map(|g| {
+                let (have, need) = (num(&g["have"]), num(&g["need"]));
+                (format!("item.{}", text_of(&g["item"])), have.min(need), need)
+            });
+            counts(kit, p, at.x, &mut y, goods);
+            return;
+        }
         let steps: Vec<&Value> = list(&self.plan["steps"]).iter().filter(|s| s["process"]["kind"] != "power").collect();
         if steps.is_empty() {
             return;
@@ -912,12 +933,19 @@ fn spaced(words: String) -> String {
 }
 
 /// The very next step, with the keys that belong to it.
-fn step(kit: &Kit, play: &Play, p: &Painter, x: f32, y: &mut f32, hint: &Value) {
+pub(super) fn step(
+    kit: &Kit,
+    keys: &std::collections::BTreeMap<String, String>,
+    p: &Painter,
+    x: f32,
+    y: &mut f32,
+    hint: &Value,
+) {
     let (w, say) = (&kit.words, text_of(&hint["say"]));
     if say.is_empty() {
         return;
     }
-    let mut gaps: Vec<(String, String)> = play.keys.iter().map(|(k, v)| (format!("k_{k}"), v.clone())).collect();
+    let mut gaps: Vec<(String, String)> = keys.iter().map(|(k, v)| (format!("k_{k}"), v.clone())).collect();
     for (gap, kind) in [
         ("item", "item"),
         ("recipe", "recipe"),

@@ -153,6 +153,10 @@ pub enum Next {
     Refused(String),
     /// The screen for making by hand, with this recipe laid out.
     Craft(String),
+    /// The bag, with this thing chosen.
+    Bag(String),
+    /// What the display shows of a plan or a recipe during play: the answer to this question. Asked again, nothing.
+    Follow(Value),
     /// Onto the first quick slot that is free.
     Quick(Thing),
     Want(Want),
@@ -441,6 +445,7 @@ impl Menus {
             pad: false,
             hides: false,
             use_key: "E".into(),
+            keys: Default::default(),
             clicked: Default::default(),
             top: Default::default(),
         };
@@ -810,6 +815,7 @@ impl Menus {
         self.play.keys = if self.pad { screens::pad::labels(&self.labels, &self.buttons) } else { self.labels.clone() };
         self.kit.pad = self.pad;
         self.kit.use_key = self.play.keys.get("interact").map_or("E", |k| k).to_owned();
+        self.kit.keys.clone_from(&self.play.keys);
     }
 
     /// A button of the controller that the engine passes on while a page is open.
@@ -1100,9 +1106,9 @@ impl Menus {
         }
         match self.open {
             Some(Screen::Build) => self.build.refresh(door),
-            Some(Screen::Machine(_)) => self.machine.refresh(door),
+            Some(Screen::Machine(_)) => self.machine.refresh(door, &self.planner.followed),
             Some(Screen::Bag | Screen::Chest(_)) => self.bag.refresh(door),
-            Some(Screen::Craft) => self.craft.refresh(door),
+            Some(Screen::Craft) => self.craft.refresh(door, &self.planner.followed),
             Some(Screen::Stage) => self.stage.refresh(door),
             Some(Screen::Contract) => self.contract.refresh(door),
             Some(Screen::Deals) => self.deals.refresh(door),
@@ -1346,6 +1352,16 @@ impl Menus {
             Next::Craft(recipe) => {
                 self.open(Screen::Craft);
                 self.craft.crafting.choose(&recipe);
+                self.ask(door);
+            }
+            Next::Bag(item) => {
+                self.open(Screen::Bag);
+                self.bag.choose(&item);
+                self.ask(door);
+            }
+            Next::Follow(question) => {
+                let same = self.planner.followed == question;
+                self.planner.followed = if same { Value::Null } else { question };
                 self.ask(door);
             }
             Next::Quick(thing) => {

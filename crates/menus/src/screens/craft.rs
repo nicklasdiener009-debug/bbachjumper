@@ -1,6 +1,6 @@
 //! Making things by hand, beside the running game: everything that can be made as large pictures at the left, the chosen
-//! thing hanging at the right as thin lines of light, and a key to hold while it is put together from its own pieces. The
-//! same at every bench. What is forged or mixed has its own screen, which is linked from the top.
+//! thing hanging at the right as thin lines of light, and a key that puts it together from its own pieces: one press, one
+//! run. The same at every bench. What is forged or mixed has its own screen, which is linked from the top.
 
 use crate::fine;
 use crate::kit::*;
@@ -17,6 +17,10 @@ const ROW: f32 = 102.0;
 const COMES_OUT: f64 = 0.9;
 /// So many wishes wait at most, as `ff-players` has it.
 const MOST_QUEUED: usize = 10;
+/// And so many runs in one wish.
+const MOST_TIMES: u64 = 100;
+/// So many ways to a missing thing are shown.
+const MOST_WAYS: usize = 4;
 /// The key that opened the bench may still be down: until it was let go it makes nothing.
 const FRESH: f64 = 0.7;
 
@@ -32,7 +36,8 @@ impl Craft {
         self.crafting.whole();
     }
 
-    pub fn refresh(&mut self, door: &dyn Door) {
+    pub fn refresh(&mut self, door: &dyn Door, followed: &Value) {
+        self.crafting.refresh(door, followed);
         self.bag = door.ask(&json!({"ask": "bag"}));
         self.trip = door.ask(&json!({"ask": "expedition"}));
         let lesson = door.ask(&json!({"ask": "lesson"}));
@@ -99,37 +104,18 @@ pub struct Crafting {
     /// Which kind the list shows: 0 all, then `KINDS`.
     only: usize,
     search: String,
-    /// The key is held down, and what became of the last wish that it sent.
-    held: Held,
+    /// How many runs the key makes: one, until the player asks for more. Each thing begins with one again.
+    times: u64,
+    /// The thing it takes that was pressed, with how many are needed, and where that comes from.
+    missing: Option<(String, u64)>,
+    source: Value,
+    /// The recipe that stays in sight during play, as the display asks for it.
+    followed: Value,
+    /// The key was down on the frame before.
+    down: bool,
     /// When it was opened, and whether the key was already down then.
     opened: Option<f64>,
     stale: bool,
-}
-
-/// Making one after the other while the button is down.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-enum Held {
-    #[default]
-    No,
-    /// A run was wished for and is not under work yet.
-    Asked,
-    Works,
-    /// It was refused: nothing more is asked until the button is pressed anew.
-    Refused,
-}
-
-impl Held {
-    /// The next state, and whether one more run is to be asked for.
-    fn next(self, down: bool, may: bool, idle: bool) -> (Self, bool) {
-        match self {
-            _ if !down => (Self::No, false),
-            Self::No if may => (Self::Asked, true),
-            Self::Asked if idle => (Self::Refused, false),
-            Self::Asked => (Self::Works, false),
-            Self::Works if idle && may => (Self::Asked, true),
-            other => (other, false),
-        }
-    }
 }
 
 impl Crafting {
@@ -143,6 +129,18 @@ impl Crafting {
     /// Lays this recipe on the table, as if it had been pressed in the list.
     pub fn choose(&mut self, recipe: &str) {
         *self = Self { recipe: recipe.to_owned(), seek: true, whole: self.whole, ..Self::default() };
+    }
+
+    pub fn refresh(&mut self, door: &dyn Door, followed: &Value) {
+        self.followed.clone_from(followed);
+        if let Some((item, need)) = &self.missing {
+            self.source = door.ask(&json!({"ask": "source", "item": item, "need": need}));
+        }
+    }
+
+    fn take(&mut self, recipe: &str, now: f64) {
+        self.recipe = recipe.to_owned();
+        (self.since, self.times, self.missing) = (now, 1, None);
     }
 
     /// `title` names the place; `sides` are words to choose between beside it, the first number
@@ -159,20 +157,28 @@ impl Crafting {
         // What there are the materials for stands first, then the rest; both by kind.
         let mut shown: Vec<&Value> = all.iter().collect();
         // What the lesson asks for comes first, so that a beginner opens on it.
-        shown.sort_by_key(|r| (!yes(&r["asked"]), num(&r["times"]) < 1.0, kind_of(r), !r["bench"].is_null()));
+        shown.sort_by_key(|r| {
+            (!yes(&r["asked"]), num(&r["times"]) < 1.0, kind_of(text_of(&r["category"])), !r["bench"].is_null())
+        });
         let words = self.search.trim().to_lowercase();
         shown.retain(|r| {
-            let of_kind = self.only == 0 || kind_of(r) == self.only - 1;
-            // What is just being made stays while its last goods go into it.
-            let held = self.held != Held::No && r["recipe"] == self.recipe.as_str();
-            held || of_kind
-                && (words.is_empty() || kit.words.name("recipe", text_of(&r["recipe"])).to_lowercase().contains(&words))
+            let of_kind = self.only == 0 || kind_of(text_of(&r["category"])) == self.only - 1;
+            let named = |kind: &str, id: &Value| kit.words.name(kind, text_of(id)).to_lowercase().contains(&words);
+            of_kind && (words.is_empty() || named("recipe", &r["recipe"]) || named("item", &r["outputs"][0]["item"]))
         });
         if !shown.iter().any(|r| r["recipe"] == self.recipe.as_str()) {
             let first = shown.iter().find(|r| num(&r["times"]) >= 1.0).or(shown.first());
-            self.recipe = first.map_or("", |r| text_of(&r["recipe"])).to_owned();
-            self.since = now;
+            self.take(first.map_or("", |r| text_of(&r["recipe"])), now);
         }
+        // Several ways to one thing are one picture; which way is chosen beside it.
+        let mut grouped: Vec<Vec<&Value>> = vec![];
+        for r in shown {
+            match grouped.iter_mut().find(|ways| ways[0]["outputs"][0]["item"] == r["outputs"][0]["item"]) {
+                Some(ways) => ways.push(r),
+                None => grouped.push(vec![r]),
+            }
+        }
+        let shown = grouped;
         let w = kit.beside(ui, title);
         let mut out = Crafted { close: w.closed, top: w.top.min, ..Crafted::default() };
         if let Some((open, names)) = sides {
@@ -186,18 +192,24 @@ impl Crafting {
         }
         let mut things = w.room;
         if self.whole {
-            things.min.y = self.filters(ui, kit, things.min, things.width());
+            let (foot, other) = sift(ui, kit, things.min, things.width(), &mut self.only, &mut self.search);
+            things.min.y = foot;
+            self.seek |= other;
         }
         if shown.is_empty() {
             let words = kit.say(if all.is_empty() { "bag.no_recipes" } else { "craft.nothing" });
             m::wrapped(ui.painter(), things.min, things.width(), &words, m::ITEM, m::DIM, Weight::Medium, false);
         } else if let Some(recipe) = self.things(ui, kit, things, &shown).filter(|r| *r != self.recipe) {
-            self.recipe = recipe;
-            self.since = now;
-            self.held = Held::No;
+            self.take(&recipe, now);
         }
-        if let Some(r) = all.iter().find(|r| r["recipe"] == self.recipe.as_str()) {
-            out.next = self.detail(ui, kit, r, w.on, now);
+        if self.missing.is_some() {
+            out.next = self.origin(ui, kit, all, w.on, now);
+        } else if let Some(r) = all.iter().find(|r| r["recipe"] == self.recipe.as_str()) {
+            let mut ways: Vec<&Value> =
+                all.iter().filter(|o| o["outputs"][0]["item"] == r["outputs"][0]["item"]).collect();
+            // In an order of their own: the one that can be made now may be another each time.
+            ways.sort_by_key(|r| text_of(&r["recipe"]));
+            out.next = self.detail(ui, kit, r, &ways, w.on, now);
         }
         let foot = Rect::from_min_max(pos2(w.on.right() - 380.0, w.on.bottom() - 46.0), w.on.max - vec2(40.0, 20.0));
         if let Some(stop) = making(ui, kit, foot) {
@@ -206,37 +218,8 @@ impl Crafting {
         out
     }
 
-    /// The kinds to choose between, and a search, on one line from `at`. Returns where the things begin.
-    fn filters(&mut self, ui: &mut Ui, kit: &Kit, at: Pos2, wide: f32) -> f32 {
-        let mut x = at.x;
-        for (n, name) in ["craft.all"].into_iter().chain(KINDS.iter().map(|(name, _)| *name)).enumerate() {
-            let r = m::word_button(ui, kit, pos2(x, at.y), &kit.say(name), m::SENTENCE, n == self.only, true);
-            if r.clicked() {
-                (self.only, self.seek) = (n, true);
-            }
-            x = r.rect.right() + 14.0;
-        }
-        let place = Rect::from_min_max(pos2(x + 6.0, at.y - 4.0), pos2((at.x + wide).max(x + 120.0), at.y + 24.0));
-        m::line(ui.painter(), place.left_bottom(), place.right_bottom(), 1.0, m::faded(m::BONE, 0.45), false);
-        fine::lens(ui.painter(), place.left_center() + vec2(9.0, 0.0));
-        let hint = kit.say("craft.search");
-        if self.search.is_empty() {
-            let at = place.min + vec2(26.0, 4.0);
-            m::words(ui.painter(), at, Align::Min, &hint, m::SENTENCE, m::OFF, Weight::Medium, false);
-        }
-        let edit = egui::TextEdit::singleline(&mut self.search)
-            .char_limit(30)
-            .frame(egui::Frame::NONE)
-            .font(Weight::Medium.font(m::SENTENCE))
-            .text_color(m::BONE)
-            .desired_width(place.width() - 28.0);
-        let r = ui.put(Rect::from_min_max(place.min + vec2(24.0, 2.0), place.max - vec2(2.0, 2.0)), edit);
-        kit.spoken.borrow_mut().push((hint, r.rect, true));
-        place.bottom() + 16.0
-    }
-
     /// Everything as pictures: bright what there are the materials for, dark the rest, light under the chosen one.
-    fn things(&mut self, ui: &mut Ui, kit: &Kit, on: Rect, shown: &[&Value]) -> Option<String> {
+    fn things(&mut self, ui: &mut Ui, kit: &Kit, on: Rect, shown: &[Vec<&Value>]) -> Option<String> {
         let mut chosen = None;
         inside(ui, on, "crafts", |ui| {
             ui.set_clip_rect(on.expand2(vec2(12.0, 0.0)));
@@ -249,11 +232,12 @@ impl Crafting {
                 let step = on.width() / COLUMNS as f32;
                 let rows = shown.len().div_ceil(COLUMNS) as f32;
                 let all = ui.allocate_exact_size(vec2(on.width(), rows * ROW), Sense::hover()).0;
-                for (i, r) in shown.iter().enumerate() {
+                for (i, ways) in shown.iter().enumerate() {
+                    let r = ways[0];
                     let corner = vec2((i % COLUMNS) as f32 * step, (i / COLUMNS) as f32 * ROW);
                     let cell = Rect::from_min_size(all.min + corner, vec2(step, ROW));
                     let id = text_of(&r["recipe"]);
-                    let here = id == self.recipe;
+                    let here = ways.iter().any(|r| r["recipe"] == self.recipe.as_str());
                     let press = ui.interact(cell, ui.scope_id().with(id), Sense::click());
                     if press.gained_focus() || here && std::mem::take(&mut self.seek) {
                         press.scroll_to_me(None);
@@ -277,9 +261,14 @@ impl Crafting {
                         let middle = pos2(cell.center().x, y);
                         m::lit_line(&p, middle - half, middle + half, 2.0, 1.0);
                     }
-                    let name = kit.words.name("recipe", id);
+                    let name = if ways.len() > 1 {
+                        kit.words.name("item", text_of(&r["outputs"][0]["item"]))
+                    } else {
+                        kit.words.name("recipe", id)
+                    };
                     kit.speak(&press, &name, true);
-                    if press.clicked() {
+                    // The way that was chosen stays chosen.
+                    if press.clicked() && !here {
                         chosen = Some(id.to_owned());
                     }
                     kit.tip(press, &name);
@@ -289,8 +278,8 @@ impl Crafting {
         chosen
     }
 
-    /// The chosen thing, what it takes, and the key that makes it.
-    fn detail(&mut self, ui: &mut Ui, kit: &Kit, r: &Value, on: Rect, now: f64) -> Option<Next> {
+    /// The chosen thing, what it takes, and the key that makes it. `ways` are all recipes of it that the hands know.
+    fn detail(&mut self, ui: &mut Ui, kit: &Kit, r: &Value, ways: &[&Value], on: Rect, now: f64) -> Option<Next> {
         let p = ui.painter().clone();
         let w = &kit.words;
         let outputs = list(&r["outputs"]);
@@ -301,13 +290,16 @@ impl Crafting {
         let most = num(&r["times"]).max(0.0) as u64;
         // Where its bench is in reach, it is made like anything else.
         let bench = r["bench"].as_str().filter(|_| !yes(&r["near"])).map(|b| w.name("machine", b));
-        let can = most >= 1 && bench.is_none();
+        let room = r["room"] != false;
+        let can = most >= 1 && bench.is_none() && room;
+        let mut next = None;
         let works = kit.making.first().filter(|m| m.recipe == recipe);
         let made = kit.made.as_ref().filter(|(of, at)| of == recipe && now - at < COMES_OUT);
 
         let x = on.center().x;
-        let side = (on.width() * 0.62).min(on.height() * 0.5);
-        let middle = pos2(x, on.top() + on.height() * 0.4);
+        let many = ways.len() > 1;
+        let side = (on.width() * 0.62).min(on.height() * if many { 0.38 } else { 0.44 });
+        let middle = pos2(x, on.top() + on.height() * if many { 0.31 } else { 0.35 });
         let place = Rect::from_center_size(middle, Vec2::splat(side));
         let come = ((now - self.since) / 0.25).clamp(0.0, 1.0) as f32;
         let mut hung = p.clone();
@@ -338,81 +330,221 @@ impl Crafting {
             m::words(&p, at, Align::Center, &words, m::PLACE, m::BONE, Weight::Title, true);
         }
 
-        let y = middle.y + side * 0.5 + 14.0;
+        let mut y = middle.y + side * 0.5 + 14.0;
         let gives = num(&first["amount"]).max(1.0);
-        let mut name = w.name("recipe", recipe);
+        let mut name = if many { w.name("item", text_of(&first["item"])) } else { w.name("recipe", recipe) };
         if gives > 1.0 {
             name = format!("{name} × {}", w.number(gives, 0));
         }
         m::words(&p, pos2(x, y), Align::Center, &name, 31.0, m::BONE, Weight::Title, true);
-        let also: Vec<String> = (outputs.iter().filter(|o| yes(&o["by_product"])))
-            .map(|o| {
-                let name = w.name("item", text_of(&o["item"]));
-                w.with("bag.also", &[("n", &w.number(num(&o["amount"]), 0)), ("name", &name)])
-            })
-            .collect();
-        if !also.is_empty() {
-            let at = pos2(x, y + 38.0);
-            m::words(&p, at, Align::Center, &also.join("  ·  "), m::LEAST + 1.0, m::DIM, Weight::Medium, true);
-        }
-        m::costs(&p, kit, pos2(x, y + 82.0), list(&r["inputs"]), 1.0);
-
-        let foot = pos2(x, y + 144.0);
-        if let Some(bench) = &bench {
-            let words = w.with("bag.bench", &[("machine", bench)]);
-            m::words(&p, foot - vec2(0.0, 13.0), Align::Center, &words, m::ITEM, m::DIM, Weight::Title, true);
-            self.held = Held::No;
-            return None;
-        }
-        // As many as there are goods for, for whoever doesn't want to stand by.
-        let full = kit.making.len() >= MOST_QUEUED;
-        let words = if full {
-            kit.say("craft.queue_full")
-        } else {
-            w.with("bag.make", &[("n", &w.number(most as f64 * gives, 0))])
+        y += 42.0;
+        // How long it takes, what comes with it, and how many there are already, which leads to them in the bag.
+        let size = m::SENTENCE;
+        let long = |words: &str, weight: Weight, size: f32| {
+            p.layout_no_wrap(words.to_owned(), weight.font(size), m::BONE).size().x
         };
-        let all = (most > 1).then_some(words);
-        let hold = kit.say("craft.hold");
-        let long = |words: &str| p.layout_no_wrap(words.to_owned(), Weight::Title.font(m::ITEM), m::BONE).size().x;
-        let wide = 44.0 + long(&hold) + all.as_ref().map_or(0.0, |a| 40.0 + long(a));
-        let from = pos2(foot.x - wide / 2.0, foot.y);
-        let (down, pressed) = self.hold(ui, kit, from, place, &hold, can && !full, works.map(|m| run_share(m, now)));
-        let (held, more) = self.held.next(down, can && !full, kit.making.is_empty());
-        self.held = held;
-        let mut next = (more || pressed).then_some(1);
-        if let Some(words) = all {
-            let at = pos2(from.x + 44.0 + long(&hold) + 40.0, foot.y - m::ITEM * 0.62);
-            if m::word_button(ui, kit, at, &words, m::ITEM, false, !full).clicked() {
-                next = Some(most);
+        let mut facts = vec![w.with("craft.seconds", &[("n", &w.number(num(&r["seconds"]), 0))])];
+        facts.extend(outputs.iter().filter(|o| yes(&o["by_product"])).map(|o| {
+            let name = w.name("item", text_of(&o["item"]));
+            w.with("bag.also", &[("n", &w.number(num(&o["amount"]), 0)), ("name", &name)])
+        }));
+        let facts = facts.join("  ·  ");
+        let have = num(&r["have"]);
+        let held = (have > 0.0).then(|| w.with("craft.in_bag", &[("n", &w.number(have, 0))]));
+        let wide =
+            long(&facts, Weight::Medium, size) + held.as_ref().map_or(0.0, |h| 24.0 + long(h, Weight::Medium, size));
+        let from = pos2(x - wide / 2.0, y);
+        m::words(&p, from, Align::Min, &facts, size, m::DIM, Weight::Medium, true);
+        if let Some(held) = held {
+            let at = from + vec2(wide - long(&held, Weight::Medium, size), 0.0);
+            if m::word_button(ui, kit, at, &held, size, false, true).clicked() {
+                next = Some(Next::Bag(text_of(&first["item"]).to_owned()));
             }
         }
-        next.map(|times| Next::Wish(json!({"do": "craft_by_hand", "recipe": recipe, "times": times})))
+        y += 34.0;
+        if many {
+            self.ways(ui, kit, ways, pos2(x, y + 20.0), now);
+            y += 50.0;
+        }
+        // More than one only when asked for, and never more than there are goods for.
+        self.times = self.times.clamp(1, most.clamp(1, MOST_TIMES));
+        let inputs = list(&r["inputs"]);
+        let places = m::costs_in(&p, kit, pos2(x, y + 28.0), on.width() - 80.0, inputs, self.times as f64);
+        for (i, place) in inputs.iter().zip(places) {
+            let item = text_of(&i["item"]);
+            let press = ui.interact(place.expand(4.0), ui.scope_id().with(("takes", item)), Sense::click());
+            let name = w.name("item", item);
+            kit.speak(&press, &w.with("craft.takes", &[("name", &name)]), true);
+            if press.hovered() || press.has_focus() {
+                let (a, b) = (place.left_bottom() + vec2(0.0, 6.0), place.right_bottom() + vec2(0.0, 6.0));
+                m::line(&p, a, b, 1.0, m::faded(m::BONE, 0.7), false);
+            }
+            if press.clicked() {
+                self.missing = Some((item.to_owned(), (num(&i["need"]) * self.times as f64) as u64));
+                self.source = Value::Null;
+                next = Some(Next::Ask);
+            }
+            kit.tip(press, &name);
+        }
+
+        let foot = pos2(x, y + 94.0);
+        let question = json!({"ask": "pinned", "recipe": recipe, "times": self.times});
+        let pinned = self.followed["ask"] == "pinned" && self.followed["recipe"] == recipe;
+        let pin = kit.say(if pinned { "craft.unpin" } else { "craft.pin" });
+        let at = pos2(x - long(&pin, Weight::Medium, size) / 2.0, foot.y + 30.0);
+        if m::word_button(ui, kit, at, &pin, size, pinned, true).clicked() {
+            next = Some(Next::Follow(if pinned { self.followed.clone() } else { question }));
+        }
+        let full = kit.making.len() >= MOST_QUEUED;
+        let why = match &bench {
+            Some(bench) => Some(w.with("bag.bench", &[("machine", bench)])),
+            None if most >= 1 && !room => Some(kit.say("craft.no_room")),
+            None if full => Some(kit.say("craft.queue_full")),
+            None => None,
+        };
+        let down = self.key_down(ui, kit);
+        let pressed = down && !std::mem::replace(&mut self.down, down);
+        if let Some(why) = why {
+            m::words(&p, foot - vec2(0.0, 13.0), Align::Center, &why, m::ITEM, m::DIM, Weight::Title, true);
+            return next;
+        }
+        let text = w.with("craft.make", &[("n", &w.number(self.times as f64 * gives, 0))]);
+        let more = most > 1;
+        let all = kit.say("craft.most");
+        let wide = 44.0 + long(&text, Weight::Title, m::ITEM);
+        let steps = if more { 100.0 + long(&all, Weight::Medium, size) } else { 0.0 };
+        let from = pos2(foot.x - (wide + steps) / 2.0, foot.y);
+        let clicked = self.key(ui, kit, from, &text, can, works.map(|m| run_share(m, now)));
+        if more {
+            let top = foot.y - m::ITEM * 0.62;
+            let mut at = pos2(from.x + wide + 32.0, top);
+            for (sign, on, to) in
+                [("-", self.times > 1, self.times - 1), ("+", self.times < most.min(MOST_TIMES), self.times + 1)]
+            {
+                let r = m::word_button(ui, kit, at, sign, m::ITEM, false, on);
+                if r.clicked() {
+                    self.times = to;
+                }
+                at.x += 28.0;
+            }
+            if m::word_button(ui, kit, pos2(at.x + 8.0, top + 3.0), &all, size, false, true).clicked() {
+                self.times = most.min(MOST_TIMES);
+            }
+        }
+        if can && (clicked || pressed) {
+            let times = std::mem::replace(&mut self.times, 1);
+            next = Some(Next::Wish(json!({"do": "craft_by_hand", "recipe": recipe, "times": times})));
+        }
+        next
     }
 
-    /// The key to hold, with a ring around it that closes with each run. The mouse holds it there or on the thing itself.
-    /// Says whether it is held down, and whether it was pressed by something that can't hold.
-    #[allow(clippy::too_many_arguments)]
-    fn hold(
-        &mut self,
-        ui: &Ui,
-        kit: &Kit,
-        at: Pos2,
-        thing: Rect,
-        text: &str,
-        on: bool,
-        share: Option<f32>,
-    ) -> (bool, bool) {
+    /// The ways to one thing, each as the goods that the others don't take.
+    fn ways(&mut self, ui: &Ui, kit: &Kit, ways: &[&Value], middle: Pos2, now: f64) {
+        const SIDE: f32 = 40.0;
+        let takes = |r: &Value, item: &Value| list(&r["inputs"]).iter().any(|i| i["item"] == *item);
+        let mut x = middle.x - (ways.len() as f32 * (SIDE + 14.0) - 14.0) / 2.0;
+        for r in ways {
+            let id = text_of(&r["recipe"]);
+            let own = list(&r["inputs"]).iter().find(|i| !ways.iter().all(|o| takes(o, &i["item"])));
+            let item = text_of(&own.unwrap_or(&r["inputs"][0])["item"]);
+            let on = Rect::from_min_size(pos2(x, middle.y - SIDE / 2.0), Vec2::splat(SIDE));
+            let press = ui.interact(on.expand(5.0), ui.scope_id().with(("way", id)), Sense::click());
+            let tint = if num(&r["times"]) >= 1.0 { Color32::WHITE } else { Color32::from_gray(120) };
+            kit.draw_icon(ui.painter(), &format!("item.{item}"), on, tint);
+            let under = on.bottom() + 5.0;
+            if id == self.recipe {
+                m::lit_line(ui.painter(), pos2(on.left() + 6.0, under), pos2(on.right() - 6.0, under), 2.0, 1.0);
+            }
+            let name = kit.words.with("craft.way", &[("name", &kit.words.name("item", item))]);
+            kit.speak(&press, &name, true);
+            if press.clicked() && id != self.recipe {
+                self.take(id, now);
+            }
+            kit.tip(press, &name);
+            x += SIDE + 14.0;
+        }
+    }
+
+    /// Where the thing that was pressed comes from: the next step to it, and every way to make it.
+    fn origin(&mut self, ui: &mut Ui, kit: &Kit, by_hand: &[Value], on: Rect, now: f64) -> Option<Next> {
+        let p = ui.painter().clone();
+        let (w, about) = (&kit.words, self.source.clone());
+        let (item, need) = self.missing.clone()?;
+        let left = on.center().x - 190.0;
+        let mut y = on.top() + 104.0;
+        if m::word_button(ui, kit, pos2(left, y), &kit.say("craft.back"), m::ITEM, false, true).clicked() {
+            self.missing = None;
+            return None;
+        }
+        y += 44.0;
+        let picture = Rect::from_min_size(pos2(left, y), Vec2::splat(84.0));
+        m::pool(kit, &p, picture.center(), Vec2::splat(130.0), 0.5);
+        kit.draw_icon(&p, &format!("item.{item}"), picture, Color32::WHITE);
+        m::fitted(&p, pos2(left + 100.0, y + 10.0), 300.0, &w.name("item", &item), 31.0, m::BONE, Weight::Title);
+        if about.is_null() {
+            return None;
+        }
+        let have = num(&about["have"]);
+        let colour = if have < need as f64 { BAD } else { m::DIM };
+        let words = if have < need as f64 {
+            w.have_of_need(have, need as f64)
+        } else {
+            w.with("craft.in_bag", &[("n", &w.number(have, 0))])
+        };
+        m::words(&p, pos2(left + 100.0, y + 50.0), Align::Min, &words, m::ITEM, colour, Weight::Title, true);
+        y += 104.0;
+        super::hud::step(kit, &kit.keys, &p, left, &mut y, &about["step"]);
+        y += 22.0;
+        let hands = |way: &Value| by_hand.iter().any(|r| r["recipe"] == way["recipe"]);
+        let mut made: Vec<&Value> = list(&about["made"]).iter().collect();
+        // One's own hands are always there.
+        made.sort_by_key(|way| (yes(&way["locked"]), !hands(way)));
+        for way in made.into_iter().take(MOST_WAYS) {
+            let recipe = text_of(&way["recipe"]);
+            let hands = hands(way);
+            let machine = text_of(&way["machines"][0]);
+            let (icon, mut words) = if hands || machine.is_empty() {
+                (format!("item.{item}"), kit.say("craft.from.hand"))
+            } else {
+                (format!("machine.{machine}"), w.name("machine", machine))
+            };
+            let locked = yes(&way["locked"]);
+            if locked {
+                let unlock = text_of(&way["unlock"]);
+                words = w.with("craft.from.locked", &[("way", &words), ("unlock", &w.name("unlock", unlock))]);
+            }
+            let row = Rect::from_min_size(pos2(left, y), vec2(380.0, 44.0));
+            let tint = if locked { Color32::from_gray(110) } else { Color32::WHITE };
+            kit.draw_icon(&p, &icon, Rect::from_min_size(row.min, Vec2::splat(40.0)), tint);
+            let at = row.min + vec2(52.0, 0.0);
+            if hands {
+                if m::word_button(ui, kit, at, &words, m::SENTENCE, false, true).clicked() {
+                    self.take(recipe, now);
+                    self.seek = true;
+                }
+            } else {
+                m::fitted(&p, at, 320.0, &words, m::SENTENCE, if locked { m::FAINT } else { m::BONE }, Weight::Medium);
+            }
+            let goods = list(&way["inputs"])
+                .iter()
+                .map(|i| format!("{} {}", w.number(num(&i["amount"]), 0), w.name("item", text_of(&i["item"]))));
+            let goods = goods.collect::<Vec<_>>().join(", ");
+            m::fitted(&p, at + vec2(0.0, 22.0), 320.0, &goods, m::LEAST, m::FAINT, Weight::Medium);
+            y += 54.0;
+        }
+        None
+    }
+
+    /// The key that makes it, with a ring around it that closes with each run. Says whether it was clicked.
+    fn key(&self, ui: &Ui, kit: &Kit, at: Pos2, text: &str, on: bool, share: Option<f32>) -> bool {
         let p = ui.painter();
         let ink = if on || share.is_some() { m::BONE } else { m::OFF };
         let galley = p.layout_no_wrap(text.to_owned(), Weight::Title.font(m::ITEM), ink);
         let place = Rect::from_min_size(at - vec2(4.0, 20.0), vec2(48.0 + galley.size().x, 40.0));
-        // As a drag: a press alone ends after a second.
-        let sense = if on { Sense::click_and_drag() } else { Sense::hover() };
-        let r = ui.interact(place, ui.scope_id().with("hold"), sense);
-        let on_it =
-            ui.interact(thing, ui.scope_id().with("hold thing"), if on { Sense::drag() } else { Sense::hover() });
+        let sense = if on { Sense::click() } else { Sense::hover() };
+        let r = ui.interact(place, ui.scope_id().with("make"), sense);
         let middle = at + vec2(17.0, 0.0);
-        let near = on && (r.hovered() || r.has_focus() || on_it.hovered());
+        let near = on && (r.hovered() || r.has_focus());
         p.circle_filled(middle, 17.0, m::shade(0.45));
         p.circle_stroke(middle, 17.0, egui::Stroke::new(2.0, m::faded(ink, if near { 0.8 } else { 0.35 })));
         if let Some(share) = share {
@@ -430,13 +562,14 @@ impl Crafting {
         let words = pos2(at.x + 44.0, at.y - m::ITEM * 0.62);
         m::words(p, words, Align::Min, text, m::ITEM, ink, Weight::Title, true);
         kit.speak(&r, text, on);
-        let mouse = on && (r.is_pointer_button_down_on() || on_it.is_pointer_button_down_on());
-        let key = !kit.pad && on && self.key_down(ui, kit);
-        (mouse || key, r.clicked() && !ui.input(|i| i.pointer.primary_released()))
+        r.clicked()
     }
 
     /// The use key, unless somebody is writing or it still is down from opening the bench.
     fn key_down(&mut self, ui: &Ui, kit: &Kit) -> bool {
+        if kit.pad {
+            return false;
+        }
         let now = ui.input(|i| i.time);
         let opened = *self.opened.get_or_insert(now);
         let key = egui::Key::from_name(&kit.use_key);
@@ -489,6 +622,41 @@ fn making(ui: &Ui, kit: &Kit, on: Rect) -> Option<Next> {
     r.clicked().then(|| Next::Wish(json!({"do": "stop_crafting"})))
 }
 
+/// The kinds to choose between, and a search, on one line from `at`. Returns where the things begin, and whether another
+/// kind was chosen.
+pub(super) fn sift(ui: &mut Ui, kit: &Kit, at: Pos2, wide: f32, only: &mut usize, search: &mut String) -> (f32, bool) {
+    let (mut x, mut other) = (at.x, false);
+    for (n, name) in ["craft.all"].into_iter().chain(KINDS.iter().map(|(name, _)| *name)).enumerate() {
+        let r = m::word_button(ui, kit, pos2(x, at.y), &kit.say(name), m::SENTENCE, n == *only, true);
+        if r.clicked() {
+            (*only, other) = (n, true);
+        }
+        x = r.rect.right() + 14.0;
+    }
+    let place = Rect::from_min_max(pos2(x + 6.0, at.y - 4.0), pos2((at.x + wide).max(x + 120.0), at.y + 24.0));
+    seek(ui, kit, place, search);
+    (place.bottom() + 16.0, other)
+}
+
+/// A line to write on what is looked for.
+pub(super) fn seek(ui: &mut Ui, kit: &Kit, place: Rect, search: &mut String) {
+    m::line(ui.painter(), place.left_bottom(), place.right_bottom(), 1.0, m::faded(m::BONE, 0.45), false);
+    fine::lens(ui.painter(), place.left_center() + vec2(9.0, 0.0));
+    let hint = kit.say("craft.search");
+    if search.is_empty() {
+        let at = place.min + vec2(26.0, 4.0);
+        m::words(ui.painter(), at, Align::Min, &hint, m::SENTENCE, m::OFF, Weight::Medium, false);
+    }
+    let edit = egui::TextEdit::singleline(search)
+        .char_limit(30)
+        .frame(egui::Frame::NONE)
+        .font(Weight::Medium.font(m::SENTENCE))
+        .text_color(m::BONE)
+        .desired_width(place.width() - 28.0);
+    let r = ui.put(Rect::from_min_max(place.min + vec2(24.0, 2.0), place.max - vec2(2.0, 2.0)), edit);
+    kit.spoken.borrow_mut().push((hint, r.rect, true));
+}
+
 /// The kinds of things made by hand, with the categories of the content that each holds.
 const KINDS: [(&str, &[&str]); 4] = [
     ("bag.kind.material", &["metal", "material", "textile", "ore", "wood", "liquid", "alchemy", "reagent"]),
@@ -498,26 +666,6 @@ const KINDS: [(&str, &[&str]); 4] = [
 ];
 
 /// A category that is in none of the lists counts as a part.
-fn kind_of(r: &Value) -> usize {
-    let category = text_of(&r["category"]);
+pub(super) fn kind_of(category: &str) -> usize {
     KINDS.iter().position(|(_, of)| of.contains(&category)).unwrap_or(1)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::Held::*;
-
-    #[test]
-    fn holding_makes_one_after_the_other_and_a_refusal_ends_it() {
-        assert_eq!(No.next(true, true, true), (Asked, true));
-        assert_eq!(Asked.next(true, true, false), (Works, false));
-        assert_eq!(Works.next(true, true, false), (Works, false), "one at a time");
-        assert_eq!(Works.next(true, true, true), (Asked, true));
-        assert_eq!(Asked.next(true, true, true), (Refused, false));
-        assert_eq!(Refused.next(true, true, true), (Refused, false), "not again and again");
-        assert_eq!(Works.next(true, false, true), (Works, false), "the goods are used up");
-        for held in [No, Asked, Works, Refused] {
-            assert_eq!(held.next(false, true, true), (No, false));
-        }
-    }
 }

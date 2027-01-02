@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FFFires.h"
 #include "GameFramework/Actor.h"
 #include "FFFactory.generated.h"
 
@@ -191,6 +192,8 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UPointLightComponent>> Lights;
+	/** Which fire each of them is at. */
+	FFFires::Lights Shining;
 
 	/** Items that were looked for and have no model, each told once. */
 	TSet<uint32> Unknown;
