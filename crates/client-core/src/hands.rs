@@ -1212,14 +1212,17 @@ fn bags_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> 
 /// The wounded mate looked at and close enough, before what the look met, if there is anything in the bag for a wound.
 fn wounded_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<f64>) -> Option<PlayerId> {
     let hurt = |player| view.mates.iter().any(|m| m.player == player && m.well < 100);
-    let reach = view.content.balance.get("treat_mate_mm").map_or(0, |mm| (*mm).max(0) as u64);
+    let reach = view.own(view.content.balance.get("treat_mate_mm").map_or(0, |mm| (*mm).max(0) as u64));
     if view.walker.riding.is_some() || !view.carries_treatment() {
         return None;
     }
-    let (way, far) = (unit(direction), met.unwrap_or(REACH));
+    let (way, far) = (unit(direction), met.unwrap_or(REACH.max(reach as f64)));
     let near = view.others.iter().filter(|o| o.team == view.team && hurt(o.player)).filter_map(|o| {
         let feet = Pos::new(o.feet[0] as i32, o.feet[1] as i32, o.feet[2] as i32);
-        let body = Box3::standing(feet, MATE_MM, 0);
+        // A mate is as large as their size, and one looks as far for them as one can reach.
+        let tall = view.sizes.get(&o.player).is_none_or(|s| !s.small);
+        let factor = if tall { view.land.scale() } else { 1 };
+        let body = Box3::standing(feet, Pos::new(MATE_MM.x * factor, MATE_MM.y * factor, MATE_MM.z * factor), 0);
         let at = enters(body.low, body.high, eye, way, far)?;
         view.walker.pos.within(feet, reach).then_some((at, o.player))
     });
