@@ -602,6 +602,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             Reliable,
             vec![84, 1, 1, 1, 2, 1, 3, 48, 12, 7],
         ),
+        (TeamBlueprint { name: "a".into(), text: "b".into() }, Reliable, vec![91, 1, 97, 1, 98]),
         (
             Fallen {
                 list: vec![crate::Fallen { at: Pos::new(1, -1, 2), turn: 64, lies: true }],

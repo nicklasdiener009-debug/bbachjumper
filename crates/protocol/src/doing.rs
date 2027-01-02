@@ -195,6 +195,8 @@ impl Doing {
             | AcceptOrder { .. }
             | AskVillage { .. }
             | Mark { .. }
+            | ShareBlueprint { .. }
+            | DropBlueprint { .. }
             | Unmark { .. }
             | SignUp { .. }
             | CancelSignUp {}

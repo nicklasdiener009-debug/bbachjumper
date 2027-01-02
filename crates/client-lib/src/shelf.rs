@@ -2,7 +2,7 @@
 //! That file is there twice, see `twice.rs`. What one is, is `ff_hands`' text; here they are listed, read, saved and handed to the menus.
 
 use crate::twice;
-use ff_api::BuildKind;
+use ff_api::{BuildKind, PlayerCommand, LONGEST_TEAM_BLUEPRINT};
 use ff_client_core::{name_of, named, tidy_name, Client, Fittings, Section};
 use ff_content::{Content, ItemId, TransportId, TransportKind, UnlockId};
 use serde_json::{json, Value};
@@ -65,19 +65,26 @@ impl Shelf {
     /// The answer to `{"ask": "blueprints", "chosen": id}`.
     pub fn answer(&mut self, client: &Client, chosen: Option<u64>) -> Value {
         self.open(client);
-        let entries: Vec<Value> = self
-            .list
-            .iter()
-            .map(|k| json!({"id": k.id, "name": k.name, "category": k.category, "pieces": k.pieces}))
-            .collect();
-        let chosen = chosen.and_then(|id| self.list.iter().find(|k| k.id == id)).map(|k| {
-            let mut about = match client.read_blueprint(&k.text) {
+        let mine =
+            self.list.iter().map(|k| json!({"id": k.id, "name": k.name, "category": k.category, "pieces": k.pieces}));
+        let team = client.team_blueprints().iter().map(|(name, text)| {
+            let pieces = client.read_blueprint(text).map_or(0, |s| s.len());
+            json!({"id": team_id(name), "name": name, "category": "", "pieces": pieces, "team": true})
+        });
+        let entries: Vec<Value> = mine.chain(team).collect();
+        let found = chosen.and_then(|id| {
+            let own = self.list.iter().find(|k| k.id == id).map(|k| (id, k.name.as_str(), k.text.as_str(), false));
+            own.or_else(|| shared(client, id).map(|(n, t)| (id, n, t, true)))
+        });
+        let chosen = found.map(|(id, name, text, team)| {
+            let mut about = match client.read_blueprint(text) {
                 Ok(section) => about(client, &section),
                 Err(_) => json!({"unreadable": true}),
             };
-            about["id"] = json!(k.id);
-            about["name"] = json!(k.name);
-            about["text"] = json!(named(&k.text, &k.name));
+            about["id"] = json!(id);
+            about["name"] = json!(name);
+            about["text"] = json!(named(text, name));
+            about["team"] = json!(team);
             about
         });
         let hand = client.blueprint().and_then(|t| client.read_blueprint(&t).ok()).map(|s| about(client, &s));
@@ -102,7 +109,21 @@ impl Shelf {
         let id = wish["id"].as_u64();
         let at = id.and_then(|id| self.list.iter().position(|k| k.id == id));
         let name = wish["name"].as_str().map(tidy_name).filter(|n| !n.is_empty());
+        if let Some((name, text)) = id.and_then(|id| shared(client, id)).map(|(n, t)| (n.to_owned(), t.to_owned())) {
+            return Some(match what {
+                "hold" => client.hold_blueprint(&text).map(|()| json!({"ok": true})).map_err(|_| "not_possible_here"),
+                "unshare" => tell(client, PlayerCommand::DropBlueprint { name }),
+                _ => Err("not_possible_here"),
+            });
+        }
         Some(match (what, at) {
+            ("share", Some(at)) => {
+                let Kept { name, text, .. } = self.list[at].clone();
+                if text.len() > LONGEST_TEAM_BLUEPRINT {
+                    return Some(Err("too_large_to_share"));
+                }
+                tell(client, PlayerCommand::ShareBlueprint { name, text })
+            }
             ("hold", Some(at)) => client
                 .hold_blueprint(&self.list[at].text)
                 .map(|()| json!({"ok": true}))
@@ -171,6 +192,24 @@ impl Shelf {
         }
         Ok(json!({"ok": true}))
     }
+}
+
+/// The number a blueprint of the team's shelf goes by: far from those of the own, and from its name, so that it stays
+/// when others come and go.
+fn team_id(name: &str) -> u64 {
+    let hash = name.bytes().fold(0xcbf2_9ce4_u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193));
+    (1 << 40) | u64::from(hash)
+}
+
+fn shared(client: &Client, id: u64) -> Option<(&str, &str)> {
+    let all = client.team_blueprints();
+    all.iter().find(|(n, _)| team_id(n) == id).map(|(n, t)| (n.as_str(), t.as_str()))
+}
+
+fn tell(client: &mut Client, wish: PlayerCommand) -> Result<Value, &'static str> {
+    client.can(&wish).map_err(|_| "not_possible_here")?;
+    client.send(wish);
+    Ok(json!({"ok": true}))
 }
 
 /// A step of the factory planner comes into the hands: its machines side by side, with the

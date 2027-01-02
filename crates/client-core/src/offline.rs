@@ -333,6 +333,8 @@ impl Offline {
             // A team's map is the server's.
             | PlayerCommand::Mark { .. }
             | PlayerCommand::Unmark { .. }
+            | PlayerCommand::ShareBlueprint { .. }
+            | PlayerCommand::DropBlueprint { .. }
             | PlayerCommand::OfferTrade { .. }
             // There is nobody to trade with.
             | PlayerCommand::DealOffer { .. }

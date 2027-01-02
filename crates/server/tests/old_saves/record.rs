@@ -91,6 +91,12 @@ fn record_tracks() {
 
 #[test]
 #[ignore = "writes into tests/saves"]
+fn record_shelf() {
+    save(crate::play::shelf(keep::today()), &keep::files_of_today());
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
 fn record_ground() {
     save(crate::play::ground(keep::today()), &keep::files_of_today());
 }

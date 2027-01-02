@@ -245,6 +245,9 @@ messages! {
         74 Deals { list: Vec<DealSeen> } Reliable 16 * 1024;
         /// The public works, whenever one changes. Each list replaces the one before.
         84 Works { list: Vec<WorkSeen> } Reliable 4 * 1024;
+        /// A blueprint on the team's shelf, new or changed, and all of them after `Welcome`. An empty text:
+        /// it was taken down.
+        91 TeamBlueprint { name: String, text: String } Reliable 8 * 1024;
         /// Trees and rocks within `FALLEN_MM` that are down: those that fell or came into that reach, and those that
         /// stand again or are out of it. One that is near when it is told for the first time falls just now.
         59 Fallen { list: Vec<Fallen>, up: Vec<Pos> } Reliable LIST_BYTES;
@@ -1451,6 +1454,9 @@ impl ServerMessage {
             }
             Self::Waking { beds, .. } => beds.len() <= MOST_BEDS,
             Self::Works { list } => list.len() <= MOST_WORKS && list.iter().all(|w| w.goods.len() <= MOST_WORK_GOODS),
+            Self::TeamBlueprint { name, text } => {
+                name.len() <= ff_api::LONGEST_BLUEPRINT_NAME && text.len() <= ff_api::LONGEST_TEAM_BLUEPRINT
+            }
             Self::Deals { list } => {
                 let lot = |l: &Option<Vec<(ItemId, u32)>>| l.as_ref().is_none_or(|l| l.len() <= ff_api::MOST_DEALT);
                 list.len() <= MOST_DEALS

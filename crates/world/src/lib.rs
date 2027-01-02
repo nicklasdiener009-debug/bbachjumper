@@ -68,6 +68,7 @@ mod reports;
 mod river;
 mod round;
 mod seasons;
+mod shelf;
 mod signs;
 mod sites;
 mod size;
@@ -215,6 +216,7 @@ pub struct World {
     built: works::State,
     /// Coins that the market's shop has taken out of the world.
     retired: u64,
+    shelves: shelf::Shelves,
     crests: BTreeMap<TeamId, u8>,
     /// What each team works towards, see `team_aim`.
     aims: BTreeMap<TeamId, Aim>,
@@ -317,6 +319,7 @@ impl World {
             works,
             built: Default::default(),
             retired: 0,
+            shelves: Default::default(),
             crests: BTreeMap::new(),
             aims: BTreeMap::new(),
             cranks: BTreeMap::new(),

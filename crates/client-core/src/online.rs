@@ -920,6 +920,12 @@ impl Online {
             ServerMessage::Waking { bed, beds } => view.waking = (bed, beds),
             ServerMessage::Deals { list } => view.deals = list,
             ServerMessage::Works { list } => view.works = list,
+            ServerMessage::TeamBlueprint { name, text } if text.is_empty() => {
+                view.team_blueprints.remove(&name);
+            }
+            ServerMessage::TeamBlueprint { name, text } => {
+                view.team_blueprints.insert(name, text);
+            }
             ServerMessage::Doors { list } => list.into_iter().for_each(|(e, shut)| view.set_door(e, shut)),
             ServerMessage::Bodies { step, your_move, you, list } => {
                 if self.phase != Phase::Playing {
@@ -1185,6 +1191,7 @@ impl Online {
         (view.ground, view.rod) = Default::default();
         // The server sends these only when they differ from nothing.
         view.deals.clear();
+        view.team_blueprints.clear();
         view.skyline.clear();
         self.times.start(step);
         self.heard_us = self.now_us;

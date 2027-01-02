@@ -882,6 +882,21 @@ pub fn tracks(content: Content) -> Script {
 }
 
 /// The home of one team, which nobody raids.
+/// A blueprint on a team's shelf.
+pub fn shelf(content: Content) -> Script {
+    let mut s = Script::new(content.clone());
+    s.server(ServerCommand::Started { epoch: 1 });
+    let ada = s.join("Ada", 0);
+    let text = "factory fighter blueprint 1\nstructure timber_wall 0 0 0 0\n".to_owned();
+    s.act(ada, PlayerCommand::ShareBlueprint { name: "Wall".into(), text });
+    // something of the most common goods, as in every kept world
+    s.get(ada, s.item("plank"), 5);
+    s.go_on_with(content);
+    s.run(STEPS_PER_TICK);
+    assert!(s.game.world.team_blueprints(TeamId(0)).next().is_some());
+    s
+}
+
 pub fn private(content: Content) -> Script {
     let mut s = Script::new(content.clone());
     s.game.make_private();

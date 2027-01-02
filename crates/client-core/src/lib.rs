@@ -558,6 +558,11 @@ impl Client {
         &self.view.deals
     }
 
+    /// The team's shelf of blueprints: name and text.
+    pub fn team_blueprints(&self) -> &std::collections::BTreeMap<String, String> {
+        &self.view.team_blueprints
+    }
+
     /// The public works as the server last told them.
     pub fn works(&self) -> &[ff_protocol::WorkSeen] {
         &self.view.works

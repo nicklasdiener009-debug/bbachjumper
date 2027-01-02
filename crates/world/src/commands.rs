@@ -346,6 +346,10 @@ impl World {
                 PlayerCommand::Crank { machine, on: false } => return self.crank(who, machine, false),
                 PlayerCommand::Mark { x, z, kind } => return self.set_mark(who.team, x, z, kind),
                 PlayerCommand::Unmark { mark } => return self.unmark(who.team, mark),
+                PlayerCommand::ShareBlueprint { ref name, ref text } => {
+                    return self.share_blueprint(who.team, name, text)
+                }
+                PlayerCommand::DropBlueprint { ref name } => return self.drop_blueprint(who.team, name),
                 PlayerCommand::SignUp { hour } => return self.sign_up(who, hour),
                 PlayerCommand::CancelSignUp {} => return self.cancel_sign_up(who),
                 _ => return Err(Refusal::Busy {}),
@@ -372,6 +376,7 @@ impl World {
             // Letting go is always possible.
             | PlayerCommand::Crank { on: false, .. } => false,
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => false,
+            PlayerCommand::ShareBlueprint { .. } | PlayerCommand::DropBlueprint { .. } => false,
             PlayerCommand::Gear { act } if act.in_a_fight() => self.fights.has_fallen(id),
             // some skills are for whoever has a weapon in the hand
             Draw {} | Sheathe {} | PlayerCommand::UseSkill {} => self.fights.has_fallen(id),
@@ -540,6 +545,8 @@ impl World {
             // Words, not work: whatever the hands do goes on.
             PlayerCommand::Mark { x, z, kind } => return self.set_mark(who.team, x, z, kind),
             PlayerCommand::Unmark { mark } => return self.unmark(who.team, mark),
+            PlayerCommand::ShareBlueprint { ref name, ref text } => return self.share_blueprint(who.team, name, text),
+            PlayerCommand::DropBlueprint { ref name } => return self.drop_blueprint(who.team, name),
             PlayerCommand::SignUp { hour } => return self.sign_up(who, hour),
             PlayerCommand::CancelSignUp {} => return self.cancel_sign_up(who),
             PlayerCommand::WakeAt { bed } => return self.wake_at(who, bed),

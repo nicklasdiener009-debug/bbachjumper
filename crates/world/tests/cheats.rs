@@ -307,6 +307,7 @@ fn belongings(w: &World, team: TeamId) -> String {
     add(&(t.coins(), t.unlocked(), t.begun(c), t.delivery(c), w.trade_offers().filter(|o| o.1.team == team).count()));
     add(&w.crests().find(|(t, _)| *t == team));
     add(&w.team_marks(team).map(|t| &t.marks));
+    add(&w.team_blueprints(team).collect::<Vec<_>>());
     all
 }
 
@@ -488,10 +489,12 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
             2 => C::AskVillage { store: entity, item: yes.then_some(item) },
             3 if rng.below(4) == 0 => C::Draw {},
             3 if yes => C::Creep { right: Axis::new(127), forward: Axis::new(-127), turn: amount as u16 },
-            4 => match rng.below(4) {
+            4 => match rng.below(6) {
                 0 => C::UseSkill {},
                 1 => C::SetSkill { skill: rng.below(50) as u8, on: yes },
                 2 => C::Pocket { item, amount, out: yes },
+                3 => C::ShareBlueprint { name: "a".repeat(usize::from(yes)), text: "x".repeat(amount as usize % 9000) },
+                4 => C::DropBlueprint { name: "a".into() },
                 _ => C::DropItems { item, amount },
             },
             5 => match rng.below(6) {

@@ -13,7 +13,8 @@ mod trip;
 
 pub use command::{
     crest_of, Axis, BuildKind, Command, Deeds, GearCode, Look, Marked, Piece, PlayerCommand, QuarterTurn, RaidSide,
-    Refusal, ServerCommand, CRESTS, DEAL_ASKED, DEAL_OFF, DEAL_STRUCK, MARK_KINDS, MOST_DEALT, MOST_MARKS, OWN_MAKER,
+    Refusal, ServerCommand, CRESTS, DEAL_ASKED, DEAL_OFF, DEAL_STRUCK, LONGEST_BLUEPRINT_NAME, LONGEST_TEAM_BLUEPRINT,
+    MARK_KINDS, MOST_DEALT, MOST_MARKS, MOST_TEAM_BLUEPRINTS, OWN_MAKER,
 };
 /// The structure that holds a river back, see `PlayerCommand::Sluice`; its sluice is set in steps of so many
 /// percent.
@@ -221,6 +222,8 @@ mod tests {
             (PlayerCommand::WakeAt { bed: Some(EntityId(5)) }, &[84, 1, 5]),
             (PlayerCommand::Mark { x: 1, z: -1, kind: 2 }, &[47, 2, 1, 2]),
             (PlayerCommand::Unmark { mark: EntityId(5) }, &[48, 5]),
+            (PlayerCommand::ShareBlueprint { name: "a".into(), text: "b".into() }, &[129, 1, 97, 1, 98]),
+            (PlayerCommand::DropBlueprint { name: "a".into() }, &[130, 1, 97]),
             (PlayerCommand::SetCrest { crest: 7 }, &[54, 7]),
             (PlayerCommand::Damage { structure: EntityId(5) }, &[22, 5]),
             (PlayerCommand::Steal { machine: EntityId(5) }, &[23, 5]),
@@ -342,7 +345,7 @@ mod tests {
         tags::<Aim>(2);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 120), (122, 123), (126, 126)],
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 120), (122, 123), (126, 126), (129, 130)],
         );
         golden(vec![
             (
