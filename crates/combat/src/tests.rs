@@ -2176,8 +2176,8 @@ fn fights_come_together_and_part() {
     let (mut events, mut moves, mut under_way) = (0, 0, 0);
     for _ in 0..3000 {
         let inputs = [crowds[0].input(&one.fighters, one.step), crowds[1].input(&two.fighters, two.step)];
-        let level = |_: i64, _: i64| (0, true);
-        let raised = |_: i64, _: i64| (3000 * MM, true);
+        let level = |_: V3| (0, true);
+        let raised = |_: V3| (3000 * MM, true);
         let mut expected = one.step(&r, &Around { walls: &[], land: &level, wounds: &|_, _| true }, &inputs[0]);
         expected.extend(two.step(&r, &Around { walls: &[], land: &level, wounds: &|_, _| true }, &inputs[1]));
         let mut got = match &mut parted {
@@ -2240,6 +2240,56 @@ fn a_field_can_move() {
     assert!(a.put(&mut x, at, 7) && b.put(&mut y, at, 7));
     let by = a.shift(&b);
     assert_eq!((x.x + by.x, x.floor + by.y, x.z + by.z), (y.x, y.floor, y.z));
+}
+
+/// On a finer land, too, whoever stands at a wall stands at it in the next field, to the last 1/100 mm.
+#[test]
+fn a_wall_is_where_it_was_in_every_field() {
+    let r = Field::rules(rules());
+    for scale in 1..=16 {
+        let mut n = 0;
+        let mut spot = || {
+            n += 1;
+            Pos::new(n * 7919i32 % 100_003 - 50_000, n * 31 % 997, n * 104_729 % 99_991 - 50_000)
+        };
+        for _ in 0..200 {
+            let (a, b, at) = (Field::around(spot(), scale), Field::around(spot(), scale), spot());
+            let [mut x, mut y] = [Fighter::new(&r, 0); 2];
+            assert!(a.put(&mut x, at, 7) && b.put(&mut y, at, 7));
+            let by = a.shift(&b);
+            assert_eq!((x.x + by.x, x.floor + by.y, x.z + by.z), (y.x, y.floor, y.z), "scale {scale}");
+            assert_eq!(b.stands(&y).0, at);
+        }
+    }
+}
+
+/// A field asks for the floor at the height of who stands there, not at its own middle: under a hill may be a mine.
+#[test]
+fn a_mine_below_does_not_pull_anybody_in() {
+    struct Mined;
+    impl ff_api::Ground for Mined {
+        fn height(&self, _: i32, _: i32) -> i32 {
+            9000
+        }
+        fn floor(&self, at: Pos) -> i32 {
+            if at.y < 5000 {
+                0
+            } else {
+                9000
+            }
+        }
+        fn inside(&self, _: i32, _: i32) -> bool {
+            true
+        }
+    }
+    let r = Field::rules(rules());
+    let field = Field::around(Pos::new(20_000, 4000, 0), 1);
+    let (mut fight, at) = (Fight::default(), Pos::new(0, 9000, 0));
+    let mut f = Fighter::new(&r, 0);
+    assert!(field.put(&mut f, at, 0));
+    fight.join(f);
+    (0..60).for_each(|_| drop(field.step(&mut fight, &r, &Mined, &Built(vec![]), &|_, _| true, &[Input::default()])));
+    assert_eq!(field.stands(&fight.fighters[0]).0, at);
 }
 
 /// However far somebody without a sword is moved in one step, their fight can be saved and read again.

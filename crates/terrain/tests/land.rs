@@ -374,6 +374,19 @@ fn a_finer_land_is_the_same_land() {
             let (low, high) = (at.plus(Pos::new(-9000, -9000, -9000)), at.plus(Pos::new(9000, 9000, 9000)));
             assert_eq!(count(&plain, low, high), count(&fine, big(low), big(high)), "solids at {x}, {z}");
         }
+        // Bushes stand where they stood, and are found by their foot there, too.
+        let bushes = |m: &Map, area: &Box3| {
+            let mut found = vec![];
+            m.land().growing(area, &mut |kind, foot| found.push((kind.name.clone(), foot)));
+            found
+        };
+        let all = Box3 { low: Pos::new(-1 << 30, -1 << 30, -1 << 30), high: Pos::new(1 << 30, 1 << 30, 1 << 30) };
+        let (one, other) = (bushes(&plain, &all), bushes(&fine, &all));
+        assert_eq!(one.len(), other.len());
+        for ((name, a), (same, b)) in one.iter().zip(&other) {
+            assert_eq!((name, a.x * N, a.z * N), (same, b.x, b.z));
+            assert!(bushes(&fine, &Box3 { low: *b, high: *b }).contains(&(name.clone(), *b)));
+        }
         for ((_, a), (_, b)) in plain.deposits().zip(fine.deposits()) {
             assert_eq!((a.resource, plain.storey(a.pos)), (b.resource, fine.storey(b.pos)));
             if plain.storey(a.pos) == 0 {

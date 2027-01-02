@@ -312,7 +312,7 @@ fn a_nose_for_treasure_points_at_a_full_chest_and_finds_more_in_it() {
     assert_eq!(sensed(&mut g, me), Some(("a chest".to_string(), at)));
     g.w.take_events();
     g.walk(at.x, at.z);
-    g.run(STEPS_PER_SECOND as u32);
+    g.act(PlayerCommand::PickUpFind { at });
     assert!(g.w.cache_is_empty(at));
     assert_eq!(sensed(&mut g, me), None);
 }

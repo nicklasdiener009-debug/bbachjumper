@@ -224,7 +224,8 @@ fn nobody_gathers_into_a_full_bag() {
     s.until(10, "full bag", |s| free(s) == 0);
     let seen = film(&mut s, bob, ada, 150);
     assert_eq!(doings(&seen), [(Doing::Gathering {}, None), IDLE]);
-    assert!((50..=80).contains(&seen[0].1), "{} frames", seen[0].1);
+    // The hands stop with the piece that fills the bag, and the others see it at once.
+    assert!(seen[0].1 <= 15, "{} frames", seen[0].1);
 }
 
 #[test]
