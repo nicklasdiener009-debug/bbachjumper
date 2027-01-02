@@ -201,6 +201,17 @@ typedef struct FfFallen {
  * again. */
 size_t ff_fallen(FfClient *client, FfFallen *list, size_t room);
 
+/* A patch of 2 m that carts have worn: its middle on the land, and how deep, from above 0 to 1. Nothing else depends
+ * on it: it is only for the eye. */
+typedef struct FfTrack {
+    FfPos at;
+    float wear;
+} FfTrack;
+
+/* Those near the player, at most 100 m off, in rising order of x, then z: puts at most `room` into `list` and returns
+ * how many there are. */
+size_t ff_tracks(FfClient *client, FfTrack *list, size_t room);
+
 /* A square of grass, 8 m wide, that burns or is burnt: its middle on the land, how high the flames are from 0 to 1, and
  * how black the ground is from 0 to 1. */
 typedef struct FfBurnt {

@@ -915,7 +915,33 @@ pub unsafe extern "C" fn ff_burnt(client: *mut FfClient, list: *mut FfBurnt, roo
     }
 }
 
-/// A rock that comes down a slope, as in the header.
+/// A patch that carts have worn, as in the header.
+#[repr(C)]
+pub struct FfTrack {
+    at: FfPos,
+    wear: f32,
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_tracks(client: *mut FfClient, list: *mut FfTrack, room: usize) -> usize {
+    // SAFETY: the caller passes a handle that is open, or null, and room for so many.
+    unsafe {
+        with(client, 0, |c| {
+            let tracks = c.client.tracks();
+            for (i, ((x, z), wear)) in tracks.iter().take(if list.is_null() { 0 } else { room }).enumerate() {
+                let middle = |n: i32| n.saturating_mul(ff_api::TRACK_MM).saturating_add(ff_api::TRACK_MM / 2);
+                list.add(i).write(FfTrack {
+                    at: FfPos::from(&c.client.land().land().on_ground(middle(*x), middle(*z))),
+                    wear: f32::from(*wear) / f32::from(ff_api::TRACK_LEVELS),
+                });
+            }
+            tracks.len()
+        })
+    }
+}
+
 #[repr(C)]
 pub struct FfRock {
     at: FfPos,

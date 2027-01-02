@@ -1,6 +1,7 @@
 //! How a world is written and read, and where every item went.
 
 use crate::fires::Fires;
+use crate::tracks::Tracks;
 use crate::woods::Woods;
 use crate::{Fights, LoadError, World};
 use ff_animals::{Animals, Carts, Rules};
@@ -100,6 +101,8 @@ const GROUND: u32 = 78;
 const GROWN: u32 = 79;
 /// What teams work towards. Only there while one has a goal.
 const AIMS: u32 = 80;
+/// Patches that carts have worn. Only there when there are some.
+const TRACKS: u32 = 87;
 /// What players have chosen to fight with and wear. Only there when somebody has chosen.
 const GEAR: u32 = 15;
 /// Arrows in the air. Only there when there are some.
@@ -237,6 +240,7 @@ const LAYOUTS: [(u32, u16); 71] = [
     (GROUND, 1),
     (GROWN, 1),
     (AIMS, 1),
+    (TRACKS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -354,6 +358,7 @@ impl World {
             self.grounds != Default::default(),
             !self.grown.is_empty(),
             !self.aims.is_empty(),
+            !self.tracks.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -425,6 +430,7 @@ impl World {
             GROUND => self.grounds.put(out),
             GROWN => self.grown.put(out),
             AIMS => self.aims.put(out),
+            TRACKS => self.tracks.squares().put(out),
             MARKS => self.marks.put(out),
             TRACES => self.traces.put(out),
             CARRIED => self.carried.put(out),
@@ -491,6 +497,7 @@ impl World {
         let ground = parts.remove(&(GROUND, 0));
         let grown = parts.remove(&(GROWN, 0));
         let aims = parts.remove(&(AIMS, 0));
+        let tracks = parts.remove(&(TRACKS, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
         let arrows = parts.remove(&(ARROWS, 0));
@@ -815,6 +822,12 @@ impl World {
         if let Some(bytes) = flocks {
             let longest = world.led_longest();
             world.flocks = read("flocks", bytes, None, |r| crate::flocks::Flocks::read(step, longest, &world.wild, r))?;
+        }
+        if let Some(bytes) = tracks {
+            world.tracks = Tracks::new(read("tracks", bytes, None, Wire::get)?);
+            if world.tracks.is_empty() || !world.tracks_fit() {
+                return Err("tracks: not possible".into());
+            }
         }
         if let Some(bytes) = fires {
             world.fires = Fires::new(read("fires", bytes, None, Wire::get)?);

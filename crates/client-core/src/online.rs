@@ -875,6 +875,7 @@ impl Online {
                 }
             }
             ServerMessage::Hour { hour } => view.hour = hour,
+            ServerMessage::Tracks { list } => view.tracks = list.into_iter().map(|t| ((t.x, t.z), t.wear)).collect(),
             ServerMessage::Burnt { list } => {
                 let now = self.moment().0;
                 let before = std::mem::take(&mut view.burnt);
