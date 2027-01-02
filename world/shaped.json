@@ -142,6 +142,7 @@
     "trace_wheelwrights": {"x": -2638.5, "z": 1309.6, "level": 0, "ground": "forest", "clear": 1.5},
     "trace_silkworm": {"x": -2346.2, "z": -58, "level": 0, "ground": "forest", "clear": 1.5},
     "trace_carvers": {"x": -2280.2, "z": 2557.7, "level": 0, "ground": "forest", "clear": 1.5},
-    "trace_amber": {"x": -3109.2, "z": -846, "level": 0, "ground": "forest", "clear": 1.5}
- }
+    "trace_amber": {"x": -3109.2, "z": -846, "level": 0, "ground": "forest", "clear": 1.5},
+    "quarry_arch": {"at": [[-54.8, 2221.4], [2023.0, 746.1], [1253.6, -1659.7], [-1270.5, -1788.6], [-2061.8, 601.2]], "level": 6, "ground": "pale_rock"}
+  }
 }

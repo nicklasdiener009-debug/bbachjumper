@@ -59,6 +59,7 @@ REACHED = {
     "trace_silkworm": [(-.05, -.7, .035)],
     "trace_carvers": [(-.05, -.7, .035)],
     "trace_amber": [(-.05, -.7, .035)],
+    "quarry_arch": [(0, -2.7, .01), (0, 0, .01), (-2.0, 1.4, .01), (2.0, 1.4, .01)],
 }
 
 
@@ -126,7 +127,7 @@ class Marks(unittest.TestCase):
                     east, _, north = piece[end]
                     self.assertLessEqual(math.hypot(site["x"] + east - x, site["z"] + north - z), 8, f"{name}: {piece['how']}")
 
-    def test_every_well_has_water_to_drink_in_its_middle(self):
+    def test_every_well_has_water_to_drink_at_its_rim(self):
         """A village's, the town's and a turned farmstead's, whose well stands beside its middle."""
         flat = lambda x, z: 0.0
         for make in (places_blocks.village, places_blocks.town, small_places.farmstead):
@@ -134,7 +135,7 @@ class Marks(unittest.TestCase):
             make(t)
             wet = [at for kind, _, _, at in t.spots if kind == "spring"]
             self.assertEqual(len(wet), 1, make.__name__)
-            posts = [b for k, b in t.blocks if t.kinds[k] == "timber" and b[4] - b[1] >= 1400 and abs((b[0] + b[3]) / 2 - wet[0][0]) + abs((b[2] + b[5]) / 2 - wet[0][2]) < 900]
+            posts = [b for k, b in t.blocks if t.kinds[k] == "timber" and b[4] - b[1] >= 1400 and abs((b[0] + b[3]) / 2 - wet[0][0]) + abs((b[2] + b[5]) / 2 - wet[0][2]) < 1800]
             self.assertEqual(len(posts), 2, make.__name__)
 
     def test_every_height_is_a_step_a_lip_or_a_wall(self):

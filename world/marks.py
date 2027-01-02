@@ -327,7 +327,7 @@ def stone_viaduct():
         m.stones(a, -.4, c, b, 1.0, d, "stone")
     m.stones(x0, 1.0, z0, x1, 1.2, z1, "ledge")
     m.stones(-3.2, .5, z0, -2.6, 1.0, z0 + .2, "stone")
-    m.spring(-2.9, -2.4)
+    m.spring(-2.9, -3.1)                                                      # just inside, so that tall hands reach it too
     m.look("moss", -3.5, 0, -2.0, 1.2)
     m.look("fern", -4.3, 0, -3.0, .8)
     # The quarry's face, cut in benches, pale where it was last worked.
@@ -706,7 +706,40 @@ def traces():
 TOP, FOOT, DECK = 4.8, -6.0, 4.2
 MILL_BROOK = 3.0
 
-MARKS = {make.__name__: make for make in (fallen_trunk, old_wall, stump_steps, oak_mill, iron_ridge, stone_viaduct, dye_terraces, tar_landing, *traces())}
+def quarry_arch():
+    """A dry chamber cut back into a quarry step, for who is a hand high: a paved floor, a roof that closes in two steps,
+    a mouth to the south and a hole in the roof for daylight. Room inside for a saw line; too low for a tall body."""
+    m = Mark(13)
+    m.stones(-3.2, -.4, -3.0, 3.2, .01, 2.6, "ledge")                           # the paving, in and before the mouth
+    for x0, x1 in ((-3.0, -2.5), (2.5, 3.0)):                                   # the side walls
+        m.stones(x0, -.4, -2.4, x1, .8, 2.0, "stone")
+    m.stones(-3.0, -.4, 2.0, 3.0, .8, 2.5, "stone")                             # the back
+    for x0, x1 in ((-2.5, -.6), (.6, 2.5)):                                     # the front, each side of the mouth
+        m.stones(x0, -.4, -2.4, x1, .8, -2.0, "stone")
+    m.stones(-3.0, .8, -2.4, -1.8, .95, 2.5, "stone")                           # the roof closes in two steps
+    m.stones(1.8, .8, -2.4, 3.0, .95, 2.5, "stone")
+    m.stones(-3.0, .95, -2.4, -1.0, 1.1, 2.5, "stone")
+    m.stones(1.0, .95, -2.4, 3.0, 1.1, 2.5, "stone")
+    m.stones(-.6, .72, -2.4, .6, 1.1, -2.0, "stone")                            # the lintel over the mouth
+    m.put("arch", -.62, .42, -2.46, .62, 1.04, -2.38, None, stops=False)
+    # The cap, with the daylight hole left in it and a low collar round the hole.
+    for a, b, c, d in ((-3.0, .2, -2.4, 2.5), (.6, 3.0, -2.4, 2.5), (.2, .6, -2.4, .4), (.2, .6, .8, 2.5)):
+        m.stones(a, 1.1, c, b, 1.3, d, "ledge")
+    for a, b, c, d in ((.1, .2, .3, .9), (.6, .7, .3, .9), (.2, .6, .3, .4), (.2, .6, .8, .9)):
+        m.stones(a, 1.3, c, b, 1.5, d, "stone")
+    # The quarry's face behind, cut in benches, and what was left lying.
+    for c, d, high in ((2.5, 3.4, 1.7), (3.4, 4.4, 2.5)):
+        for a, b, off in ((-3.6, -1.2, 0), (-1.2, 1.4, .16), (1.4, 3.6, -.14)):
+            m.stones(a, -.4, c, b, high + off, d, "stone", worn=True)
+    for x, z, size in ((-3.9, -1.6, .34), (3.8, -.4, .28), (3.6, -2.8, .22), (-3.7, 2.2, .3)):
+        m.look("rubble", x, 0, z, size)
+    m.look("moss", -2.0, 1.3, 1.4, 1.6)
+    m.look("fern", -3.9, 0, -2.9, .8)
+    m.lamp(-1.6, .6, 1.2)
+    return m
+
+
+MARKS = {make.__name__: make for make in (fallen_trunk, old_wall, stump_steps, oak_mill, iron_ridge, stone_viaduct, dye_terraces, tar_landing, *traces(), quarry_arch)}
 
 
 def solid(mark, thing):
