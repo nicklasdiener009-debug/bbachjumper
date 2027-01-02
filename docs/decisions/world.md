@@ -320,3 +320,5 @@ a narrow strip. While something to build is in the hand, the grass lies flat und
 graphics chip, no plant is put up anew). Taken down again, the meadow comes back as it was. Old plants now stay until the new ones
 stand, so nothing blinks, and the picture of the ground is painted for at most 0.6 ms a frame, however large the factory. Not
 taken: clearing a fixed square per building, which draws straight edges into the land.
+
+**2027-01-02, Millcap patches bring their own bough.** The homes' building land has no tree within 130 m, and the cap has to be found there in the first minute, in winter too. So each patch is a fallen mossy bough with pale, furrowed caps in its shade, in three rings around every home (12 patches within 146 m, none on a road, in water or in a building) and 2,600 more in woods, on heath, marsh and sand. They are drawn from numbers of their own, after all other finds, so no older find moved. The bough stays when the caps are taken. Other way: caps under real trees only; then the nearest would have been several minutes from some homes.

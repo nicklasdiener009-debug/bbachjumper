@@ -333,7 +333,7 @@ def main():
     gear.log_end(OUT / "pictures")
     for name, (many, worn) in {**gear.main(OUT / "shapes"), **wild.main(OUT / "shapes")}.items():
         about["shapes"][name], about["wears"][name] = many, worn
-    about["growth"] = plants.SHAPES | plants.FULL
+    about["growth"] = plants.SHAPES | plants.FULL | plants.FINDS
     wanted = {k[2:] for k in data if k.startswith("s_")} | {name for many in about["growth"].values() for name in many}
     leaf, uv, tri = trees.leaf_shape()
     about["shapes"]["fallen_leaf"] = trees.write({"Dead": dict(p=leaf, n=np.tile([0., 1, 0], (len(leaf), 1)), uv=uv, i=tri, c=np.ones((len(leaf), 4)))},
