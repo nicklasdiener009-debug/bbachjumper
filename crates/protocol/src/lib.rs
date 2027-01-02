@@ -42,7 +42,7 @@ pub use opening::{NotOurs, Opening, Reply};
 pub use packed::Packed;
 pub use server::{
     is_place, Answer, Answered, ApprenticeSeen, Begins, Blob, Body, BuiltAt, BurntSeen, CallSeen, CartSeen, CartTrip,
-    ClockNews, DamSeen, DamTouch, DealSeen, Delivery, DriftSeen, End, FactoryOverview, Fallen, FindSeen, FolkNews,
+    ClockNews, DamSeen, DamTouch, DealSeen, WorkSeen, MOST_WORKS, MOST_WORK_GOODS, Delivery, DriftSeen, End, FactoryOverview, Fallen, FindSeen, FolkNews,
     GameSeen, HeardSeen, HoundSeen, HourSeen, LessonNews, LodeSeen, MarkSeen, MarketGood, MarketNews, Mate, Mount,
     MountPlace, Moving, NoiseSeen, Offer, OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack,
     RaidLoot, RaidNews, RaidReport, RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, ShortSeen, SignSeen,
@@ -59,7 +59,8 @@ pub use snapshot::{SnapshotError, SnapshotParts, LARGEST_SNAPSHOT, MOST_PARTS, P
 pub use ff_api::{Deeds, TripId};
 
 /// Goes up with every change to a message. Both sides must have the same.
-pub const PROTOCOL: u16 = 230;
+pub const PROTOCOL: u16 = 242;
+
 
 /// No name of a player is longer, in bytes.
 pub const LONGEST_NAME_BYTES: usize = 4 * ff_api::LONGEST_NAME;

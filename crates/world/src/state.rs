@@ -159,11 +159,13 @@ const FLOCKS: u32 = 74;
 /// How the great clock was turned. Only there once it was.
 const HOUR: u32 = 75;
 const NEEDS: u32 = 76;
+/// Public works that somebody brought goods for. Only there once somebody has.
+const WORKS: u32 = 88;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 70] = [
+const LAYOUTS: [(u32, u16); 71] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -234,6 +236,7 @@ const LAYOUTS: [(u32, u16); 70] = [
     (GROUND, 1),
     (GROWN, 1),
     (AIMS, 1),
+    (WORKS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -350,6 +353,7 @@ impl World {
             self.grounds != Default::default(),
             !self.grown.is_empty(),
             !self.aims.is_empty(),
+            !self.built.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -443,6 +447,7 @@ impl World {
             FIRES => self.fires.squares().put(out),
             FLOCKS => self.flocks.write(out),
             HOUR => self.hour.put(out),
+            WORKS => self.built.put(out),
             NEEDS => self.needs.put(out),
             WAKING => self.waking.put(out),
             DEALS => self.deals.put(out),
@@ -523,6 +528,7 @@ impl World {
         let flocks = parts.remove(&(FLOCKS, 0));
         let hour = parts.remove(&(HOUR, 0));
         let needs = parts.remove(&(NEEDS, 0));
+        let built = parts.remove(&(WORKS, 0));
         let waking = parts.remove(&(WAKING, 0));
         let deals = parts.remove(&(DEALS, 0));
         let mut part =
@@ -675,6 +681,10 @@ impl World {
         }
         if let Some(bytes) = orders {
             read("orders", bytes, names, |r| world.contracts.read(r))?;
+        }
+        if let Some(bytes) = built {
+            world.built = read("works", bytes, names, Wire::get)?;
+            world.settle_works();
         }
         if let Some(bytes) = folk {
             world.folk = read("folk", bytes, names, Wire::get)?;

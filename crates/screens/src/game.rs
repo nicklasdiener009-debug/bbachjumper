@@ -617,6 +617,8 @@ pub struct Game {
     /// The villages would make goods for this small team, and it has asked for none yet.
     pub village_waits: bool,
     pub contract: Contract,
+    /// The public works, each with the goods its next stage takes.
+    pub works: serde_json::Value,
     pub deals: Vec<Deal>,
     /// The page of the whole factory, as the client answers it.
     pub overview: serde_json::Value,

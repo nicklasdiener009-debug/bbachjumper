@@ -513,6 +513,9 @@ impl World {
             PlayerCommand::DealEnd { with } => self.call_off(id, with),
             PlayerCommand::AcceptOrder { market, item } => self.accept_order(who, market, item),
             PlayerCommand::AskVillage { store, item } => self.ask_village(who, store, item),
+            PlayerCommand::GiveForWork { market, work, item, amount } => {
+                self.give_for_work(who, market, work, Stack { item, amount })
+            }
             PlayerCommand::DeliverOrder { market, item, amount } => {
                 self.deliver_order(who, market, Stack { item, amount })
             }

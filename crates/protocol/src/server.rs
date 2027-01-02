@@ -34,6 +34,9 @@ pub const MOST_NOISES: usize = 3;
 const MOST_BEDS: usize = 32;
 /// So many of other teams can stand at one hall and be told about.
 pub const MOST_DEALS: usize = 32;
+/// No list of public works is longer, and no stage of one asks for more kinds.
+pub const MOST_WORKS: usize = 16;
+pub const MOST_WORK_GOODS: usize = 8;
 const MOST_BODIES: usize = 128;
 /// A road has at most 16 points between two yards.
 const MOST_WAY: usize = 18;
@@ -233,6 +236,8 @@ messages! {
         58 Waking { bed: Option<EntityId>, beds: Vec<(EntityId, Pos)> } Reliable 512;
         /// The players of other teams who stand at the same Market Hall, and what is laid out between them and you.
         74 Deals { list: Vec<DealSeen> } Reliable 16 * 1024;
+        /// The public works, whenever one changes. Each list replaces the one before.
+        84 Works { list: Vec<WorkSeen> } Reliable 4 * 1024;
         /// Trees and rocks within `FALLEN_MM` that are down: those that fell or came into that reach, and those that
         /// stand again or are out of it. One that is near when it is told for the first time falls just now.
         59 Fallen { list: Vec<Fallen>, up: Vec<Pos> } Reliable LIST_BYTES;
@@ -930,6 +935,18 @@ wire_struct! {
 }
 
 wire_struct! {
+    pub struct WorkSeen {
+        /// Its number in `GiveForWork`.
+        pub work: u8,
+        /// Stages that stand, and all of them.
+        pub stage: u8,
+        pub stages: u8,
+        /// Of the stage being built: item, pieces in all, pieces there, coins for a piece.
+        pub goods: Vec<(ItemId, u32, u32, u32)>,
+    }
+}
+
+wire_struct! {
     pub struct OrderNews {
         pub item: ItemId,
         /// Pieces in all, and those due by the half hour.
@@ -1393,6 +1410,7 @@ impl ServerMessage {
                     && makers.iter().all(|(_, people)| people.len() <= MOST_FOES && people.iter().all(name))
             }
             Self::Waking { beds, .. } => beds.len() <= MOST_BEDS,
+            Self::Works { list } => list.len() <= MOST_WORKS && list.iter().all(|w| w.goods.len() <= MOST_WORK_GOODS),
             Self::Deals { list } => {
                 let lot = |l: &Option<Vec<(ItemId, u32)>>| l.as_ref().is_none_or(|l| l.len() <= ff_api::MOST_DEALT);
                 list.len() <= MOST_DEALS

@@ -49,6 +49,7 @@ pub const DATA: &str = include_str!("../market.json");
 
 mod content;
 pub mod orders;
+pub mod works;
 mod save;
 use ff_api::TeamId;
 use ff_content::ItemId;

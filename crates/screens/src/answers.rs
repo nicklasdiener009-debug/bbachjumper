@@ -65,6 +65,7 @@ impl Screens {
                 Some(answer)
             }
             "contract" => Some(json!(self.game.contract)),
+            "works" => Some(json!({"works": self.game.works, "bag": self.stacks(&self.game.bag)})),
             "deals" => Some(json!({"partners": self.game.deals, "bag": self.stacks(&self.game.bag)})),
             "raid_report" => self.game.raid_report.as_ref().map(|r| json!(r)),
             "clocks" => Some(self.clocks()),

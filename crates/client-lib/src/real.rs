@@ -1325,6 +1325,19 @@ fn market(client: &Client) -> Option<EntityId> {
 }
 
 /// Who of other teams stands at the same Market Hall, as the server tells it.
+/// The public works for the screens: the work's id is its number, as `work_give` takes it back.
+fn public_works(client: &Client) -> Value {
+    let content = client.content();
+    let item = |i: ff_content::ItemId| content.item(i).map_or("", |i| i.id.as_str());
+    let one = |w: &ff_protocol::WorkSeen| {
+        let goods: Vec<Value> = (w.goods.iter())
+            .map(|&(i, need, have, pay)| json!({"item": item(i), "need": need, "have": have, "pay": pay}))
+            .collect();
+        json!({"work": w.work, "stage": w.stage, "stages": w.stages, "goods": goods})
+    };
+    client.works().iter().map(one).collect()
+}
+
 fn deals(client: &Client) -> Vec<ff_screens::Deal> {
     let lot = |l: &Option<Vec<(ItemId, u32)>>| {
         let stack = |(item, n): &(ItemId, u32)| {
@@ -1484,6 +1497,7 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     game.raid = raid(client);
     game.contract = contract(client);
     game.deals = deals(client);
+    game.works = public_works(client);
     game.raid_report = client.raid_report().map(|r| raid_report(content, r));
     if question["ask"] == "body" {
         body(game, client);
@@ -2162,6 +2176,12 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
         "contract_accept" => PlayerCommand::AcceptOrder {
             market: market(client).ok_or("too_far")?,
             item: client.progress().order.as_ref().ok_or("not_possible_here")?.item,
+        },
+        "work_give" => PlayerCommand::GiveForWork {
+            market: market(client).ok_or("too_far")?,
+            work: u8::try_from(wish["work"].as_u64().ok_or("invalid")?).map_err(|_| "invalid")?,
+            item: item()?,
+            amount,
         },
         "contract_deliver" => {
             let news = client.progress().order.as_ref().ok_or("not_possible_here")?;
