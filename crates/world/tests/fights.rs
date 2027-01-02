@@ -848,6 +848,36 @@ fn armour_is_smithed_and_good_work_lasts_longer() {
     assert!(d.w.imbalance().is_empty());
 }
 
+/// Armour in the further places goes the way of all armour: it counts in the fight and goes to who wins it.
+#[test]
+fn further_armour_counts_and_is_won() {
+    use ff_combat::{worn_as, Smithed};
+    let mut c = with_plate();
+    c.balance.insert("fight_wounds_at_home".into(), 1);
+    let mut d = Duel::with(c);
+    let (a, b) = (d.a, d.b);
+    // two for the shoulders, one for the feet
+    let places = [3, 7];
+    for part in [3, 3, 7] {
+        let what = Smithed::Armour { part, make: 3 };
+        for (item, n) in what.cost(d.w.content(), 0).unwrap() {
+            let id = d.w.content().item(item).unwrap().id.clone();
+            while held(&d, b, &id) < n {
+                craft(&mut d, b, &format!("~{id}"));
+            }
+        }
+        d.act(b, PlayerCommand::Forge { what: what.number(), parts: 0, work: [0; 6] }).unwrap();
+    }
+    assert_eq!(places.map(|p| d.w.fights().gear(b).worn(p)), [worn_as(3, 0); 2]);
+    d.act(a, PlayerCommand::Draw {}).unwrap();
+    d.strike_down();
+    assert_eq!(d.w.pieces(a).len(), 2, "{:?}", d.w.pieces(b));
+    // the other one for the shoulders comes to hand
+    assert_eq!(d.w.pieces(b).len(), 1);
+    assert_eq!(places.map(|p| d.w.fights().gear(b).worn(p)), [worn_as(3, 0), 0]);
+    assert!(d.w.imbalance().is_empty());
+}
+
 /// Nobody is given a weapon: it is put together by hand from parts, each of which makes it fight in its own way. It
 /// wears out, goes to whoever wins it and is chosen among the others that one has.
 #[test]
