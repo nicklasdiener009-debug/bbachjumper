@@ -353,10 +353,108 @@ def stone_viaduct():
     return m
 
 
+def dye_terraces():
+    """Cloth bleaching on terraces over a millpond. Somebody small finds the hollow reel shaft above the damp channel and
+    the dry loft under the shed's eaves."""
+    m = Mark(7)
+    # Three terraces, each a wall high, with steps between them at the east end.
+    for a, b, high in ((-2.0, 0, .45), (0, 2.0, .90), (2.0, 4.6, 1.35)):
+        m.stones(-6.0, -.4, a, 6.0, high, b, "ledge", worn=True)
+    for z, y0, y1 in ((-2.0, 0, .45), (0, .45, .90), (2.0, .90, 1.35)):
+        m.stairs(6.55, z + .4 - math.ceil((y1 - y0) / RISE - 1e-9) * RUN, "N", y0, y1, wide=.8, floor=y0 - .2)
+        m.stones(6.0, -.4, z + .4, 6.95, y1, z + 2.0, "ledge")
+    # The drying frames with their lengths of cloth, the dyes' colours on them.
+    for z, y in ((-1.0, .45), (1.0, .90)):
+        for x in (-5.4, -1.8, 1.8, 5.4):
+            m.beam(x - .07, y, z - .07, x + .07, y + 2.4, z + .07)
+        m.beam(-5.5, y + 2.4, z - .05, 5.5, y + 2.53, z + .05)
+        for k, x in enumerate((-4.6, -3.1, -.8, .9, 2.6, 4.2)):
+            m.cloth(x - .55, y + .9 + .25 * (k % 3), z - .01, x + .55, y + 2.4, z + .01, dye=k % 4)
+    # The millpond below: a low rim with a gap, and water to drink in it.
+    for a, b, c, d in ((-5.0, -2.2, -5.4, -5.2), (-5.0, -2.2, -3.0, -2.8), (-5.0, -4.8, -5.2, -3.0), (-2.4, -2.2, -5.2, -4.1)):
+        m.stones(a, -.4, c, b, .07, d, "ledge", worn=True)
+    m.spring(-3.6, -4.1)
+    m.put("pool", -4.8, 0, -5.2, -2.4, .02, -3.0, None, stops=False)
+    # The damp channel that leads from it, and over it the reel shaft: a drum as long as a lane, hollow all through.
+    for z in (-4.9, -3.95):
+        m.stones(-2.2, -.4, z, 1.6, .06, z + .12, "ledge", worn=True)
+    for k, x in enumerate((-1.5, -.3, .9)):
+        m.beam(x - .07, -.4, -5.05, x + .07, .52, -4.9)
+        m.beam(x - .07, -.4, -3.68, x + .07, .52, -3.53)
+    m.boards(-2.0, .40, -5.0, 1.4, .46, -3.6, along="x")
+    m.boards(-2.0, .76, -4.8, 1.4, .82, -3.8, along="x")
+    for z in (-4.86, -3.80):
+        m.boards(-2.0, .46, z, 1.4, .76, z + .06, "timber", along="x", upright=True)
+    for x in (-2.0, 1.34):
+        m.put("cog", x, .24, -4.75, x + .06, .96, -3.9, None, stops=False)
+    # The shed with its loft under the eaves, reached by a stair along its back.
+    x0, x1, z0, z1 = 2.6, 6.2, -6.6, -4.2
+    for x in (x0, x1):
+        for z in (z0, z1):
+            m.beam(x - .09, -.4, z - .09, x + .09, 2.2, z + .09)
+    m.boards(x0, .04, z0, x1, .06, z1, along="x")
+    m.boards(x0, 1.20, z0, x1, 1.26, z1, along="x")
+    m.stairs(x0 + .1, z0 - .25, "E", 0, 1.26, wide=.4, floor=-.2)
+    m.put("roof", x0 - .4, 2.2, z0 - .5, x1 + .4, 3.3, z1 + .4, None, stops=False)
+    for k in range(5):
+        m.put("-", x0 - .4 + k * .2, 2.2 + k * .22, z0 - .5, x1 + .4 - k * .2, 2.42 + k * .22, z1 + .4, "roof", seen=False)
+    for x, z in ((3.4, -5.2), (4.6, -4.8)):
+        m.look("sack", x, 1.26, z, .6)
+    m.look("crate", 5.4, .06, -5.0, .7)
+    for x, z in ((-5.8, -5.8), (-1.6, -2.7), (.6, -6.1)):
+        m.look("fern", x, 0, z, .9)
+    return m
+
+
+def tar_landing():
+    """A causeway over black pools with lanterns, and a pitch barrel on trestles. Somebody small finds the barge landing
+    under the planks, out of sight of anybody who is tall."""
+    m = Mark(8)
+    # The causeway: stone, a step high, with lamp posts.
+    for k in range(16):
+        x = -9.0 + k * 1.15
+        m.stones(x, -.4, 2.0, x + 1.1, .035, 4.4, "ledge", worn=True)
+    for x in (-8.6, -4.0, .6, 5.2, 8.6):
+        m.beam(x - .06, -.4, 4.4, x + .06, 1.6, 4.52)
+        m.iron(x - .10, 1.6, 4.36, x + .10, 1.86, 4.56)
+        m.lamp(x, 1.5, 4.2)
+    for x0, z0, x1, z1 in ((-10.5, -6.5, -7.0, -2.0), (2.8, -6.4, 6.8, -3.4), (-6.5, 5.2, -1.5, 8.0)):
+        m.put("pool", x0, 0, z0, x1, .02, z1, None, stops=False, of="Tar")
+    # The planks of the landing over the water's edge, a man's knee high, and the hidden quay beneath them.
+    m.boards(-6.0, .50, -2.4, 3.0, .56, 2.0, along="x")
+    for x in (-5.8, -3.6, -1.4, .8, 2.8):
+        for z in (-2.2, 0, 1.8):
+            m.beam(x - .07, -.6, z - .07, x + .07, .50, z + .07)
+    m.stairs(3.0 + math.ceil(.56 / RISE) * RUN, .6, "W", 0, .56, wide=.6, floor=-.2)
+    for a in (-4.6, -2.4, -.2):
+        m.boards(a, -.04, -1.9, a + 1.4, .035, -.5, along="x")
+        m.look("rope", a + .4, .035, -1.2, .6)
+    m.look("sack", -3.3, .035, -1.0, .6)
+    m.look("crate", 1.4, .035, -1.4, .5)
+    # A barge drawn up beside it, its hold open.
+    m.boards(-5.0, -.4, -4.4, 2.0, .035, -2.9, "ledge", along="x")
+    for x0, x1, z in ((-5.0, 2.0, -4.46), (-5.0, -2.0, -2.96), (-1.0, 2.0, -2.96)):       # a gap to step in by
+        m.boards(x0, .035, z, x1, .62, z + .10, "timber", along="x", upright=True)
+    for x in (-5.06, 2.0):
+        m.boards(x, .035, -4.4, x + .08, .62, -2.9, "timber", along="z", upright=True)
+    # The sealed barrel of pitch on its trestles, high over the quay.
+    for x in (3.9, 5.7):
+        for z in (-2.4, -.6):
+            m.beam(x - .09, -.4, z - .09, x + .09, 1.5, z + .09)
+        m.beam(x - .12, 1.5, -2.6, x + .12, 1.7, -.4)
+    m.put("cask", 3.6, 1.7, -2.5, 6.0, 3.3, -.5, None, stops=False)
+    m.put("-", 3.7, 1.7, -2.4, 5.9, 3.2, -.6, "timber", seen=False)
+    for x, z in ((-7.8, -1.0), (-7.0, -3.6), (7.0, -2.8), (3.6, 1.0), (-8.6, .8), (8.0, .6)):
+        m.look("fern", x, 0, z, 1.1)
+    for x, z in ((-7.2, -2.4), (5.4, -4.2), (.2, -5.6)):
+        m.look("moss", x, 0, z, 1.8)
+    return m
+
+
 TOP, FOOT, DECK = 4.8, -6.0, 4.2
 MILL_BROOK = 3.0
 
-MARKS = {make.__name__: make for make in (fallen_trunk, old_wall, stump_steps, oak_mill, iron_ridge, stone_viaduct)}
+MARKS = {make.__name__: make for make in (fallen_trunk, old_wall, stump_steps, oak_mill, iron_ridge, stone_viaduct, dye_terraces, tar_landing)}
 
 
 def solid(mark, thing):

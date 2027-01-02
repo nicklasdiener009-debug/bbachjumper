@@ -14,6 +14,8 @@
 
 **Nor this (map e0c9aac4):** Stonevale's viaduct (`stone_viaduct`). Look whether the pale stone reads as pale and the cistern's water shows.
 
+**Nor these (map 0b1c1cdc):** `dye_terraces` and `tar_landing`. Look whether the cloth lengths can be told apart (they differ only in light and dark), and whether the black pools and the pond show.
+
 **Test pictures without Unreal:** `world/unreal/valley.py VIEW OUT [width] [samples]`, places in `preview_views.py`; `iron_peak` and `iron_range` show the mountains. Judge shapes, colours and stone by them, not the light; the haze there hides far mountains.
 
 **Changing the map:** build it with `world/build_map.py`, put the new checksum into `world/map.json`, run `playable`, `caves`, `first_minute` and `caches` with `FF_MAP`. The map must be with both the server and the game. Old worlds open on the new land; what was built where the ground changed can float or be buried, so leave the ground at building places alone.

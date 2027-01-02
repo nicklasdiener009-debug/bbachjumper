@@ -18,10 +18,14 @@ from trees import UP, unit  # noqa: E402
 AXES = {"x": 2, "y": 1, "z": 0}                                     # of the pieces, among those of a shape
 
 
+# How light each dyed length is: the dyes themselves are the material's.
+DYES = (.95, .55, .75, .38)
+
+
 class Look:
     def __init__(self, seed):
         self.h, self.herb, self.rng = gear.Heap(seed), plants.Herb(seed), np.random.default_rng(seed + 1)
-        self.grown = []
+        self.grown, self.water = [], {}
 
     def block(self, low, high, scan, edge, rough=0.0, light=None):
         """A block with broken edges, squared but for `rough`. Its picture lies on it from all six sides."""
@@ -120,6 +124,31 @@ class Look:
             # The highest of them end flush with the top; those under reach up into the next.
             scale[1] = (min(at[1] + cell[1] * 1.3, high[1]) - at[1]) / max(most[1], 1e-6)
             self.h.add(ROCK, p * scale + at, unit(n / scale), uv * scale.mean() , tri, light=self.rng.uniform(.25, .42))
+
+    def pool(self, low, high, of="Well"):
+        """Still water, the same as at a spring, or black as a seep of tar."""
+        part = plants.pool(int(self.rng.integers(1000)), of=of)[of]
+        span = part["p"].max(0) - part["p"].min(0)
+        scale = (high - low) / [span[0], 1, span[2]]
+        scale[1] = .5
+        self.water.setdefault(of, []).append(dict(part, p=part["p"] * scale + (low + high) / 2 * [1, 0, 1] + [0, high[1] - .02, 0]))
+
+    def cask(self, low, high):
+        """A great barrel on its side, staves and iron bands, both ends shut."""
+        middle, long, far = (low + high) / 2, high[0] - low[0], (high[1] - low[1]) / 2
+        for k in range(18):
+            a = 2 * np.pi * (k + .5) / 18
+            at = [middle[0], middle[1] + np.sin(a) * far, middle[2] + np.cos(a) * far]
+            self.h.bar([long, .05, 2 * np.pi * far / 18 + .01], at, 0, 0, np.pi / 2 - a, worn=.002, ends=False)
+        for x in (low[0] + .2, middle[0], high[0] - .2):
+            for k in range(18):
+                a = 2 * np.pi * (k + .5) / 18
+                at = [x, middle[1] + np.sin(a) * (far + .035), middle[2] + np.cos(a) * (far + .035)]
+                self.h.bar([.09, .014, 2 * np.pi * far / 18 + .03], at, 0, 0, np.pi / 2 - a, scan=IRON, worn=.001, ends=False)
+        for x in (low[0] + .07, high[0] - .07):
+            for z in np.arange(-far + .12, far, .19):
+                up = np.sqrt(max(.01, far ** 2 - z ** 2))
+                self.h.bar([.05, 2 * up, .18], [x, middle[1], middle[2] + z], 0, 0, 0, worn=.002)
 
     def arch(self, low, high):
         """Wedge stones in a half ring across an opening that is as wide as the piece and as high as half of that."""
@@ -268,6 +297,9 @@ class Look:
         if herbs:
             first = np.cumsum([0] + [len(one["p"]) for one in herbs[:-1]])
             out["Herb"] = {k: np.concatenate([one[k] + f if k == "i" else one[k] for one, f in zip(herbs, first)]) for k in ("p", "n", "uv", "i", "c")}
+        for of, some in self.water.items():
+            first = np.cumsum([0] + [len(one["p"]) for one in some[:-1]])
+            out[of] = {k: np.concatenate([one[k] + f if k == "i" else one[k] for one, f in zip(some, first)]) for k in ("p", "n", "uv", "i", "c")}
         return out
 
 
@@ -401,6 +433,14 @@ def drawn(mark, seed):
             look.lumps(low, high, EARTH, .62, .9)
         elif how == "rails":
             look.rails(low, high)
+        elif how == "cloth":
+            # A length hung over a pole: thin, its foot uneven.
+            low = low + [0, look.rng.uniform(-.06, .06), 0]
+            look.block(low, high, gear.CLOTH, .004, .002, light=DYES[p.get("dye", 0)])
+        elif how == "pool":
+            look.pool(low, high, p.get("of", "Well"))
+        elif how == "cask":
+            look.cask(low, high)
         elif how == "trunk":
             trunk(look, low, high)
         elif how == "wheel":

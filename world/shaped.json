@@ -110,6 +110,8 @@
   "fallen_trunk": {"x": -1825, "z": 626, "level": 11, "ground": "forest"},
   "old_wall": {"x": -2083, "z": 920, "level": 10, "ground": "grass"},
     "iron_ridge": {"x": -138, "z": 2138, "level": 15, "ground": "red_rock"},
-    "stone_viaduct": {"x": 1910, "z": 690, "level": 17, "ground": "pale_rock"}
+    "stone_viaduct": {"x": 1910, "z": 690, "level": 17, "ground": "pale_rock"},
+    "dye_terraces": {"x": 1132, "z": -1739, "level": 10, "ground": "grass"},
+    "tar_landing": {"x": -1336, "z": -1859, "level": 13, "ground": "marsh"}
  }
 }

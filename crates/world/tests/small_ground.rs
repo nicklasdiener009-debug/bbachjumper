@@ -100,6 +100,8 @@ fn the_marks_of_the_greatwood_have_room_for_small_workshops() {
         ("in the saw shed", (-2050.0, 1285.0), (3.0, 3.0), (0.2, 0.4), 10),
         ("up on the iron ridge", (-133.2, 2142.5), (3.5, 2.5), (4.7, 4.9), 8),
         ("on the viaduct", (1906.0, 690.0), (5.0, 1.0), (4.1, 4.3), 5),
+        ("on the dye terraces", (1132.0, -1739.0), (5.5, 3.0), (0.4, 1.4), 20),
+        ("on the tar landing", (-1337.5, -1859.2), (4.4, 2.0), (0.5, 0.7), 10),
     ];
     let bench = kind(&c, "shaping_bench");
     let wide = size(&c, &bench).unwrap();
