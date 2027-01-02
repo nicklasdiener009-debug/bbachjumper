@@ -74,6 +74,41 @@ def turf(seed, blades, wide, tall, broad, heads=0):
                           c=np.concatenate([c, np.tile([0., 1], (len(p), 1))], 1))}
 
 
+def turf_small(seed, tufts, wide, tall, broad):
+    """The same piece of meadow for an eye a hand above the ground: single blades with a crease and a point, a few to a
+    tuft, and room for a small body between the tufts. No more triangles than `turf`."""
+    rng = np.random.default_rng(seed)
+    k = np.arange(tufts)
+    far, a = wide * np.sqrt((k + .5) / tufts), k * 2.39996 + rng.normal(0, .25, tufts)
+    many = rng.integers(3, 7, tufts)
+    foot = np.repeat(np.stack([far * np.cos(a), far * np.sin(a)], 1), many, 0)
+    blades = len(foot)
+    turn = np.concatenate([np.arange(n) * 2 * np.pi / n for n in many]) + rng.normal(0, .5, blades)
+    out = np.stack([np.cos(turn), np.sin(turn)], 1)
+    foot = foot + out * rng.uniform(.004, .016, (blades, 1))
+    high = rng.uniform(*tall, blades) * np.repeat(rng.uniform(.75, 1.15, tufts), many)
+    t = np.linspace(0, 1, 9)
+    lean = rng.uniform(.2, 1.25, blades)[:, None] * t ** 1.9
+    middle = np.concatenate([foot[:, None] + out[:, None] * (high[:, None] * t * np.sin(lean))[..., None], (high[:, None] * t * np.cos(lean * .9))[..., None]], -1)[..., [0, 2, 1]]
+    middle[..., 1] -= .012 * (1 - t)
+    twist = turn[:, None] + np.pi / 2 + rng.uniform(-.8, .8, (blades, 1)) * t
+    side = np.stack([np.cos(twist), 0 * twist, np.sin(twist)], -1)
+    half = broad * rng.uniform(.75, 1.25, (blades, 1)) / 2 * np.minimum(.62 + 1.3 * t, 1) * np.minimum((1 - t) * 2.2, 1)
+    way = unit(np.gradient(middle, axis=1))
+    face = unit(np.cross(side, way))
+    p = np.stack([middle - side * half[..., None], middle - face * half[..., None] * .45, middle + side * half[..., None]], 2)
+    # Softer than the blade really is, or the meadow glitters; but the crease shows.
+    n = unit(np.stack([face - side * .45, face, face + side * .45], 2) * np.sign(face[..., 1:2] + 1e-9)[:, :, None] + [0, .9, 0])
+    j, r = np.meshgrid(np.arange(2), np.arange(8))
+    q = (r * 3 + j).ravel()
+    tri = np.concatenate([np.stack([q, q + 1, q + 3], 1), np.stack([q + 1, q + 4, q + 3], 1)])
+    light = (rng.uniform(.70, 1.0, blades)[:, None] * (.62 + .38 * t)).repeat(3, 1)
+    dry = np.where(rng.random(blades) < .12, rng.uniform(.3, .8, blades), 0)[:, None] + .35 * np.maximum(t - .85, 0) / .15 * (rng.random((blades, 1)) < .4)
+    p = p.reshape(-1, 3)
+    c = np.stack([light.ravel(), np.minimum(dry, 1).repeat(3, 1).ravel(), np.zeros(len(p)), np.ones(len(p))], 1)
+    return {"Grass": dict(p=p, n=n.reshape(-1, 3), uv=p[:, [0, 1]], i=(tri + 27 * np.arange(blades)[:, None, None]).reshape(-1, 3), c=c)}
+
+
 class Herb:
     """Collects blades, stalks and little lumps."""
 
@@ -482,6 +517,77 @@ def mushroom(seed, many=6):
     return h.done()
 
 
+def millcaps(seed, many=7):
+    """What a Millcap patch gives: broad pale caps, furrowed from the middle like a millstone and speckled, in a row
+    along the shady side of the bough of `millcap_bough`. Nothing else on the land is pale and as wide as a hand."""
+    h, rng = Herb(seed), np.random.default_rng(seed + 1)
+    for k in range(many):
+        wide, high = rng.uniform(.045, .085), rng.uniform(.07, .15)
+        foot = np.array([-.36 + .72 * (k + rng.uniform(.25, .75)) / many, 0, .13 + .075 * (k % 2) + rng.uniform(-.015, .015)])
+        top = foot + [rng.normal(0, .010), high, .022]
+        t = np.linspace(0, 1, 6)
+        h.tube(foot + t[:, None] * (top - foot), np.array([.017, .014, .0105, .0095, .0095, .011]), PALE, .80, 10)
+        # A skirt around the stem, and the cap: nearly flat, with a dent in the middle where a millstone has its eye.
+        h.tube([foot + .62 * (top - foot), foot + .54 * (top - foot)], [.011, .021], PALE, .95, 12)
+        round_, up = 36, np.array([0, .10, .20, .28, .31, .27, .22])
+        r = np.repeat(np.arange(7), round_)
+        h.tube(top + np.outer(up * wide, [0, 1, 0]), np.array([.97, 1, .88, .62, .34, .15, .01]) * wide, PALE, 1, round_)
+        h.n[-1] = unit(h.n[-1] * (1 - up[r] / .34)[:, None] + np.array([0, 1, 0]) * (.2 + up[r] * 4)[:, None])
+        furrow = np.where(np.tile(np.arange(round_), 7) % 3 == 0, .66, 1.0)
+        h.c[-1][:, 1] = np.where((r > 1) & (r < 5), furrow, .9) * np.where(r >= 5, .55, 1)
+        h.tube([top + [0, .002, 0], top - [0, .004, 0]], [wide * .96, .010], STRAW, .8, round_)
+        for _ in range(11):
+            b, e = rng.uniform(0, 6.28), rng.uniform(.34, .92)
+            h.lump(top + [np.cos(b) * e * wide, wide * np.interp(e, [.34, .62, .88, 1], [.31, .28, .20, .10]), np.sin(b) * e * wide], rng.uniform(.0025, .005), BROWN, .9)
+    return h.done()
+
+
+def millcap_bough(seed):
+    """The home that a Millcap patch brings along, so that it also shows where no tree stands: a fallen mossy bough, held
+    up in the middle by its own crook, so that a hand, or somebody a hand high, gets in under it. It stays when the caps are gone."""
+    h, rng = Herb(seed), np.random.default_rng(seed + 1)
+    many, x = 44, np.linspace(-.80, .74, 44)
+    lie = np.stack([x, .035 + .15 * np.cos(x * 1.75) ** 2, .035 * np.sin(x * 4 + seed)], 1)
+    thick = np.interp(x, [-.80, -.3, .74], [.088, .078, .040]) * (1 + .05 * np.sin(x * 17 + seed))
+    # Bark: ridges that run along it and wander a little.
+    h.tube(lie, thick, BROWN, 1, 26)
+    ring, side = np.repeat(np.arange(many), 26), np.tile(np.arange(26), many)
+    ridge = np.where((side + (ring // 7) % 2) % 2, 1.0, .42) * rng.uniform(.75, 1, len(ring))
+    h.p[-1] += h.n[-1] * ((ridge - .6) * .014)[:, None]
+    h.c[-1][:, 1] = np.minimum(ridge * 1.15, 1)
+    # A coat of moss over its back, with a ragged edge.
+    edge = rng.uniform(.75, 1.25, many)
+    a = np.linspace(-1, 1, 9)[None] * (edge * np.interp(x, [-.8, -.6, .5, .74], [.3, 1, .9, .15]))[:, None] + .12
+    out = np.stack([0 * a, np.cos(a), np.sin(a)], -1)
+    coat = lie[:, None] + out * (thick[:, None] + .014 * np.cos(np.linspace(-1.5, 1.5, 9)) + rng.normal(0, .0025, a.shape))[..., None]
+    r, q = (v.ravel() for v in np.meshgrid(np.arange(many - 1), np.arange(8), indexing="ij"))
+    e = r * 9 + q
+    h.add(coat.reshape(-1, 3), out.reshape(-1, 3), np.concatenate([np.stack([e, e + 1, e + 9], 1), np.stack([e + 1, e + 10, e + 9], 1)]), GREEN, rng.uniform(.5, .85, a.size))
+    # The broken end, pale and splintered.
+    h.tube([lie[0] + [.01, 0, 0], lie[0] - [.018, 0, 0]], [thick[0] * .96, .01], STRAW, .8, 14)
+    for _ in range(9):
+        b, e = rng.uniform(0, 6.28), rng.uniform(.2, .8) * thick[0]
+        h.tube([lie[0] + [0, np.sin(b) * e, np.cos(b) * e], lie[0] + [-rng.uniform(.03, .09), np.sin(b) * e, np.cos(b) * e]], [.009, .001], STRAW, .9, 4)
+    # The crook that holds it up, and what is left of its twigs.
+    for at, to, wide in ((16, [-.16, -.01, -.30], .036), (26, [.34, .30, -.16], .022), (34, [.62, .22, .20], .016), (39, [.95, .03, -.14], .018)):
+        to = np.array(to, float)
+        bend = lie[at] + (to - lie[at]) * .5 + rng.normal(0, .02, 3)
+        h.tube([lie[at], bend, to], [wide, wide * .8, wide * .35], BROWN, .85, 8)
+        rough(h, rng, .0015)
+    # Its stars, thick in the middle, hanging over on the shady side.
+    for _ in range(1500):
+        u = np.clip(rng.normal(.45, .24), .02, .97)
+        k = u * (many - 1)
+        middle = np.array([np.interp(k, np.arange(many), lie[:, a]) for a in range(3)])
+        a = rng.normal(.15, .62)
+        out = np.array([0, np.cos(a), np.sin(a)])
+        r = np.interp(k, np.arange(many), thick) + .009
+        h.leaf(middle + out * r * .97, rng.uniform(0, 6.3), rng.uniform(.2, 1.2), rng.uniform(.012, .024), .008, GREEN if rng.random() < .8 else DEEP, rng.uniform(.6, 1.15) * (1 - .25 * abs(a)))
+    for k in range(13):
+        h.leaf([rng.uniform(-.7, .7), .012, rng.choice((-1, 1)) * rng.uniform(.10, .34)], rng.uniform(0, 6.3), rng.uniform(-.05, .25), .075, .045, rng.choice((BROWN, GOLD)), rng.uniform(.6, 1))
+    return h.done()
+
+
 def daisy(seed, many=14):
     h, rng = Herb(seed), np.random.default_rng(seed + 1)
     for k in range(many):
@@ -645,6 +751,8 @@ def flyers(kind, colours):
 OWN = {
     "turf_1": lambda: turf(40, 430, .62, (.13, .33), .013), "turf_2": lambda: turf(41, 460, .66, (.12, .36), .012), "turf_3": lambda: turf(42, 420, .60, (.10, .30), .014),
     "turf_high_1": lambda: turf(43, 330, .52, (.22, .46), .010, 14), "turf_high_2": lambda: turf(44, 360, .60, (.20, .42), .011, 10),
+    "turf_small_1": lambda: turf_small(45, 17, .62, (.13, .33), .012), "turf_small_2": lambda: turf_small(46, 15, .60, (.11, .36), .013),
+    "turf_small_3": lambda: turf_small(47, 16, .64, (.16, .42), .011),
     "fern_1": lambda: fern(151, 11, .52), "fern_2": lambda: fern(152, 9, .44), "fern_3": lambda: fern(153, 7, .33),
     "nettle_1": lambda: nettle(155), "nettle_2": lambda: nettle(156, 4, .75),
     "clover_1": lambda: clover(161), "clover_2": lambda: clover(162, 48), "moss_1": lambda: moss(163), "moss_2": lambda: moss(164, 3),
@@ -661,6 +769,7 @@ OWN = {
     "silk_1": lambda: silk(45), "silk_2": lambda: silk(46, 20),
     "straw_1": lambda: straw(53), "straw_2": lambda: straw(54, 26),
     "mushroom_1": lambda: mushroom(57), "mushroom_2": lambda: mushroom(58, 4),
+    "millcaps_1": lambda: millcaps(171), "millcaps_2": lambda: millcaps(172, 5), "millcap_bough_1": lambda: millcap_bough(173), "millcap_bough_2": lambda: millcap_bough(174),
     "daisy_1": lambda: daisy(59), "daisy_2": lambda: daisy(60, 9),
     "bones": lambda: bones(73), "feathers_1": lambda: feathers(74), "feathers_2": lambda: feathers(75, 9), "nest": lambda: nest(76),
     "hoofprints": lambda: hoofprints(101),
@@ -690,6 +799,15 @@ SHAPES = {
     "rut": ["rut_1", "rut_2"], "spring": ["spring_1", "spring_2"], "spring_reed": ["reed_1", "reed_2"], "seep": ["tar_1", "tar_2"],
     "butterfly": ["butterfly_1", "butterfly_2"], "dragonfly": ["dragonfly"], "firefly": ["firefly"],
 }
+
+# The bushes of the map (pack.BUSHES) as long as there is something to pick; picked bare they look as above.
+FULL = {f"{kind}_full": [name.replace("_", "_full_") for name in SHAPES[kind]] for kind in ("hazel", "bramble", "shrub")}
+
+# What FFBlocks.cpp puts up where a find lies and nothing grows by itself.
+FINDS = {"millcaps": ["millcaps_1", "millcaps_2"], "millcap_bough": ["millcap_bough_1", "millcap_bough_2"]}
+
+# What grows in the place of these where the players are small (FFLand.cpp): seen from a hand above the ground.
+SMALL = {"turf_small": ["turf_small_1", "turf_small_2"], "turf_high_small": ["turf_small_3", "turf_small_1"]}
 
 
 def main(to):

@@ -128,7 +128,6 @@ up to eight pieces of a load float along it, so nothing is sent while they are u
 are drawn as goods lying in the world, so no engine code was needed. Other teams are not told, as they would learn where a
 team has its booms.
 
-
 **2026-12-26, caves to explore.** The small mound at each cave on the planning map is now a hill of great rocks with passages, a chamber, side nooks with things to pick up, two chests and a richer one at the far end (`deepcave` in `content/source/caches.json`: silver, gold ore, garnets). There are twenty, from two plans and their mirror images (`world/caves.py`). The land has one height at a place, so a cave stands on level ground and its hill is built round it: no new rule in the simulation, no change to the map pack or to saves, no new engine code. Rock is a box of the kind `crag`, which `FFBlocks` already draws as one of the land's rocks; a plain stone box inside each closes the gaps between them, and a floor slab just under the ground keeps plants out. Roads stay 34 m away and trees 28 m. Rejected: holes in the land's surface, which would need a rule in `crates/terrain` and `FFLand` and a new map pack. Not seen in Unreal yet: how dark it is inside and what the many rocks cost are unmeasured.
 
 **2026-12-26, noisy factories.** Every machine has a loudness in the data, worked out from its power with a few set by hand.
@@ -288,10 +287,26 @@ then. At night the sun runs there in forty seconds and the days go on from it, s
 leads, and a team alone in its world does after its first stage. Everything that asks for night, rain or wind (strays,
 falling trees and rocks, fire, geese) goes by the turned sky. Expeditions have their own.
 
+**2026-12-27, bushes that can be picked.** Hazel, bramble and shrub were plants of `FFGrowth.h`, which the server
+doesn't know; now the map places them (`pack.BUSHES`, last step of `build_map.py`), as things with a box 0 wide. They
+still stop nobody and give way to what is built. `Land::growing` finds them by their foot, `standing` and `solids` leave
+them out, so felling, walking and arrows are as before. They keep off water, roads, ore and places, grow in the same
+kind of drifts, and there are more of them right behind the edge of a team's building land. The engine draws them with
+its far plants, so they cost what the old ones did: with blackberries, nuts or dry sticks on them until the list of
+felled things names their foot, then bare. Maps without bushes, such as older ones and the expeditions, grow them for
+the eye as before.
+
+**2026-12-27, no land plants under water.** Bushes stood in the river, because stones on its bed counted as bare
+ground, which they like a little. Bare ground under water is now a ground of its own (`Sunken`), for stones only.
+
+2026-12-27: Bushes are picked like a tree is chopped, by the same command at the foot: hazel gives hazelnuts, bramble blackberries, shrub sticks, all with bare hands. A picked bush is on the same list as a felled tree, so it is bare for everybody and fills again after the same time. One with something built over it gives nothing.
+
 **2026-12-27, what stone is made of shows from close by.** Stones, gravel, earth and rock had nothing finer than about 5 mm: their
 pictures were blurred last, to be calm, and a player who stood before a stone saw a blur. Now they carry a sandy grain, pits, chips
 and a few hairlines (`stonework` and `CLOSE` in `surfaces.py`), at the same mean colours and the same large faces, so nothing changes from afar.
 It costs nothing per frame; the four pictures are about 7 MB larger together.
+
+**2026-12-28, what grows on the bushes.** Seen in the game, the berries were blue and pink hexagons as thick as an egg, and the nuts paper lanterns: they had 20 faces, and light came through them as through leaves. They are now of 80 faces, smaller, solid, blackberries with beads and nuts brown in a green husk. The single leaves of a bush close by were darker than the same bush from afar, by almost half; they have tones of their own (`Hazel`). A player who stands in a bush no longer has a leaf across the view: pushed straight away from the eye a leaf looks no smaller, so leaves closer than about half a metre aren't drawn.
 **2026-12-27, the shade of the woods.** Pictures of the cost measurement showed the woods almost black: they are taken 40 frames after the camera jumps, long before the eyes are used to the shade (`under_leaves`). `FFLand` now says when the eyes are suddenly elsewhere, and `FFSky` then takes the new brightness at once, for players who begin or travel too. Needles are a warmer green, which the blue light of the shade had turned to teal.
 
 **2026-12-28, light under the trees.** What a player sees in the woods was still nearly black, a median of 11 of 255 against 30 to 45 in shade in the open. Lumen follows light through rough closed shapes, and a crown of single leaves is a solid lump there: it keeps the sky's light out and gives nothing back. What moves in the wind (trees, bushes, plants) is now left out of those shapes; it still throws the sun's shadow and darkens what is close behind it in the picture. Trunks go with their crowns, being one shape. The eyes then need less help, so `under_leaves` is 0.8, and sunny spots don't burn out.
@@ -305,5 +320,27 @@ a narrow strip. While something to build is in the hand, the grass lies flat und
 graphics chip, no plant is put up anew). Taken down again, the meadow comes back as it was. Old plants now stay until the new ones
 stand, so nothing blinks, and the picture of the ground is painted for at most 0.6 ms a frame, however large the factory. Not
 taken: clearing a fixed square per building, which draws straight edges into the land.
+
+**2027-01-02, a clear warm day.** The land was to be calm and a little cool. The wish is now a friendly, sunny land where the far hills
+invite one to go there. Shadows and black are those made for the small eye;
+leaves and grass keep four fifths of their strength and their own hue, neither blue-green nor olive. The picture by day is a seventh of
+a stop lighter, its colours are a little stronger, the sky's own light is a seventh stronger, the sky is bluer with fewer clouds and the
+haze is a quarter thinner; under trees the eye opens more. Night, dawn and rain stay as they were. Tried on earlier pictures of the game
+by turning the old grade back and putting the new one on; to be judged in the engine with the other pictures.
+
+**2027-01-02, Millcap patches bring their own bough.** The homes' building land has no tree within 130 m, and the cap has to be found there in the first minute, in winter too. So each patch is a fallen mossy bough with pale, furrowed caps in its shade, in three rings around every home (12 patches within 146 m, none on a road, in water or in a building) and 2,600 more in woods, on heath, marsh and sand. They are drawn from numbers of their own, after all other finds, so no older find moved. The bough stays when the caps are taken. Other way: caps under real trees only; then the nearest would have been several minutes from some homes.
+
+**2027-01-02, the great oak is a place.** In the Greatwood, at 2030 m west and 1285 m north of the middle, stands one oak of 27 m with a
+hollow trunk, arched roots with a way through below them for somebody a hand high, a cellar between two roots and an old stump: three
+kinds of room for a workshop. One new brook springs above it, runs along its level ground 17 m from the trunk and falls 15 m to the river.
+`stand_oak` puts both into the finished map, after all else is laid out: so no place, road, chest, find or tree elsewhere moves, and what
+counts finds by their number still fits. Only the land within 30 m of the trunk and along the brook changes, by 3.5 m at most. The
+nearest thing of the map stands 66 m from the brook. A world saved on the map before loads and goes on with every byte the same; what
+somebody had built where the brook now runs stays at its old height. Not taken: a brook in `brooks`, which would draw every later number at
+random anew. What stops a body and what is seen come from the same lines (`world/great_oak.py`).
+
+**2027-01-02, turf for a small eye.** Turf is a mat for an eye at 1.7 m; from a hand above the ground it was a green wall. In a world where
+players are small other pieces take its place (`SMALL` in `plants.py`): single blades with a crease and a point, a few to a tuft, with room
+to walk between, and a third fewer triangles. Grass keeps 90 cm away from what small players build. In all other worlds nothing changes.
 
 **2027-01-02, one land, two scales.** A land has a whole number `scale`: how many steps of `Pos` make one millimetre of the landscape. Today's worlds and every expedition have 1, where nothing changes. At more, the land, its water, plants, rocks, roads and places, and everybody who is as large as the land (tall players, animals, villagers, guards) grow in steps, while everything built keeps its numbers: one step is then a millimetre as a small builder measures it. `Map::at_scale` makes the finer land from the same pack; the pack file is unchanged. Heights are worked out at the finer step, so a small body walks on slopes and not on stairs. Mines under homes are built things: only the place of their mouth and the height of the land there follow the scale. Walking, riding and fighting take a factor, the steps in one millimetre of the body that moves, and count in that body's own millimetres, so balance numbers hold for both sizes. The scale is at most 16, which keeps the largest land within the numbers.

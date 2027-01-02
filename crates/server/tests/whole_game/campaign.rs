@@ -146,7 +146,7 @@ impl Run {
         vec![(tool, 1)]
     }
 
-    /// Wood that no machine digs: from the nearest tree of its kind.
+    /// What no machine digs: from the nearest tree or bush of its kind.
     fn chop(&mut self, item: ItemId) {
         let tool = self.tool_for(item);
         let c = self.c.clone();
@@ -158,11 +158,13 @@ impl Run {
             high: Pos::new(around.high.x, 1_000_000, around.high.z),
         };
         let mut trees = vec![];
-        self.map.land().standing(&area, &mut |kind, foot, _| {
+        let mut gives = |kind: &ff_terrain::ThingKind, foot| {
             if c.felled(&kind.name).is_some_and(|(gives, _)| gives == item) {
                 trees.push(foot);
             }
-        });
+        };
+        self.map.land().standing(&area, &mut |kind, foot, _| gives(kind, foot));
+        self.map.land().growing(&area, &mut gives);
         trees.sort_by_key(|t| t.distance(feet));
         let name = &c.item(item).unwrap().id;
         let tree = trees.into_iter().take(40).find(|&t| self.try_walk(t, 2500)).unwrap_or_else(|| panic!("no {name}"));
@@ -171,6 +173,24 @@ impl Run {
         self.act(Cmd::Chop { at: tree });
         self.step(120);
         assert!(self.game.world.players().get(self.player).unwrap().bag.count(item) > 0, "no {name}");
+        self.made.insert(item);
+    }
+
+    /// What only lies or grows about on the land: from the nearest find that always holds it.
+    fn pick_up(&mut self, item: ItemId, finds: &[(Pos, ItemId)]) {
+        let feet = self.feet();
+        let name = self.c.item(item).unwrap().id.clone();
+        let mut places: Vec<_> = finds.iter().filter(|f| f.1 == item).map(|f| f.0).collect();
+        places.sort_by_key(|p| p.distance(feet));
+        let near = places.into_iter().take(40).find(|&at| self.try_walk(at, 2500));
+        let at = near.unwrap_or_else(|| panic!("no way to {name}"));
+        println!("pick up {name} at {at:?}");
+        let has = |run: &Self| run.game.world.players().get(run.player).unwrap().bag.count(item);
+        // Whoever comes very near has it already.
+        if has(self) == 0 {
+            self.act(Cmd::PickUpFind { at });
+        }
+        assert!(has(self) > 0, "no {name}");
         self.made.insert(item);
     }
 
@@ -374,6 +394,14 @@ impl Run {
             for (i, item) in c.items.iter().enumerate() {
                 if item.stage == stage && !item.felled.is_empty() {
                     self.chop(ItemId(i as u16));
+                }
+            }
+            let about = self.map.blocks().finds_near(self.feet(), 1_500_000);
+            let finds: Vec<_> = about.filter_map(|s| Some((s.pos, self.game.world.goods_at(s.pos)?))).collect();
+            let lying: BTreeSet<_> = finds.iter().map(|f| f.1).collect();
+            for item in lying {
+                if c.item(item).unwrap().stage == stage && !self.made.contains(&item) {
+                    self.pick_up(item, &finds);
                 }
             }
             let mut steps: Vec<_> = c

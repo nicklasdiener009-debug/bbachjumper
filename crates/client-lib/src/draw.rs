@@ -3,13 +3,15 @@
 use crate::clock::House;
 use crate::far::Far;
 use crate::looks::look;
+use crate::places::Places;
 use ff_api::{BuildKind, EntityId, Ground};
 use ff_base::Pos;
 use ff_client_core::carts;
 use ff_client_core::{Client, MachineState, Near, NearMachine, NearStore, Shape};
 use ff_content::{Content, Flow, Form, ItemId, MachineId, MachineKind, PortKind, RecipeId, TransportId, TransportKind};
 use ff_drawing::{
-    read, wrapped, Cycle, Load, Machine, Mover, OnBelt, Rope, Scene, State, Store, Table, Vec3, What, Work, TICK,
+    read, wrapped, Cycle, Load, Machine, Mover, OnBelt, Rope, Scene, Sign, State, Store, Table, Vec3, What, Work,
+    ALL_GONE, TICK,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -26,6 +28,8 @@ const STATES_EVERY: u64 = 10;
 /// Signal ropes are drawn this near to the player, and looked at as often as signals move on.
 const ROPES_WITHIN: f64 = 100.0;
 const ROPES_EVERY: u64 = 5;
+/// Logs in rivers are drawn within so many metres.
+const LOGS_WITHIN: f32 = 250.0;
 /// Turns of the drive shaft per second.
 pub const SHAFT: f32 = 0.5;
 /// Litres per second that are drawn at full speed, and that speed in metres per second.
@@ -39,11 +43,19 @@ const GOODS_APART: f32 = 0.6;
 const LOADS_WITHIN: f32 = 6.0;
 /// Millimetres; blocks are looked up by the squares they touch.
 const SQUARE: i32 = 8000;
+/// In a world with a scale nothing that was built hides behind haze at [`ALL_GONE`], which is no more than 100 m of the
+/// land there. So many metres of a small builder are needed until a machine is as good as invisible to everybody.
+const BUILT_GONE: f32 = 3000.0;
 /// Of so many things built just now it waits until they are in sight.
 const PLACED_MOST: usize = 200;
 
 pub struct Drawing {
+    /// What was built.
     scene: Scene,
+    /// The land's own things, in a world with a scale. In every other they are in `scene` too.
+    land: Scene,
+    scale: i32,
+    built: Places,
     /// Text ids of what was built and has no model, and how many of them were told.
     missing: Vec<String>,
     told: usize,
@@ -78,6 +90,7 @@ pub struct Drawing {
     /// The look each machine shows that has several.
     looks: BTreeMap<u32, &'static str>,
     pub table: Table,
+    pub land_table: Table,
 }
 
 /// What hangs together on drive shafts.
@@ -117,8 +130,15 @@ const OLD_MACHINES: u32 = 0xf000_0000;
 impl Drawing {
     /// `marks` is the text that `ff_drawing::read` explains.
     pub fn new(marks: &str) -> Result<Self, String> {
-        Ok(Self {
-            scene: Scene::new(read(marks)?),
+        Ok(Self::with(Scene::new(read(marks)?), Scene::new(read(marks)?)))
+    }
+
+    fn with(scene: Scene, land: Scene) -> Self {
+        Self {
+            scene,
+            land,
+            scale: 1,
+            built: Places::PLAIN,
             missing: vec![],
             told: 0,
             known: BTreeMap::new(),
@@ -140,18 +160,75 @@ impl Drawing {
             far: Far::default(),
             looks: BTreeMap::new(),
             table: Table::default(),
+            land_table: Table::default(),
+        }
+    }
+
+    /// Draws everything anew, from another nought or in a world of another scale. The engine sees that by
+    /// [`Self::scale`] and [`Self::origin`], and drops what it has.
+    fn begin(&mut self, scale: i32, built: Places) {
+        let (mut scene, mut land) = (std::mem::take(&mut self.scene), std::mem::take(&mut self.land));
+        scene.begin(built.origin, if scale == 1 { ALL_GONE } else { BUILT_GONE });
+        land.begin([0, 0], ALL_GONE);
+        let old = std::mem::replace(self, Self::with(scene, land));
+        (self.scale, self.built) = (scale, built);
+        (self.missing, self.told) = (old.missing, old.told);
+        (self.placed, self.world, self.now) = (old.placed, old.world, old.now);
+    }
+
+    /// So many times larger than a metre of what was built is one of the land.
+    pub fn scale(&self) -> i32 {
+        self.scale
+    }
+
+    /// Where nought of `table` is, in squares of 64 m east and north. That of `land_table` is always nought of the world.
+    pub fn origin(&self) -> [i32; 2] {
+        self.built.origin
+    }
+
+    /// The picture that the land's own things belong in, and its places.
+    fn of_land(&mut self) -> (&mut Scene, Places) {
+        (if self.scale == 1 { &mut self.scene } else { &mut self.land }, Places::of_land(self.scale))
+    }
+
+    /// Horses and carts of the last picture: feet in steps of `Pos`, which way they face, and steps a second.
+    pub fn carts(&self) -> impl Iterator<Item = (EntityId, [f64; 3], f32, f64)> + '_ {
+        let all = [(&self.table, self.built), (&self.land_table, Places::of_land(self.scale))];
+        all.into_iter().flat_map(|(table, places)| {
+            table.moved.iter().map(move |m| {
+                let speed = f64::from(m.data[1].abs() * std::f32::consts::TAU * ff_drawing::WHEEL);
+                (EntityId(m.entity), places.exact(m.at), m.facing.turn, speed * 1000.0 * f64::from(places.unit))
+            })
         })
     }
 
     /// Everything for the next picture. `built` and `gone`: what the client told since the last call.
     /// `placed`: what of it was built just now, not only came into sight; it builds itself before everybody's eyes.
     pub fn show(&mut self, client: &Client, built: &[EntityId], placed: &[EntityId], gone: &[EntityId]) -> &Table {
+        self.show_at(client, client.scale(), built, placed, gone)
+    }
+
+    /// The same as if the world had this scale.
+    #[doc(hidden)]
+    pub fn show_at(
+        &mut self,
+        client: &Client,
+        scale: i32,
+        built: &[EntityId],
+        placed: &[EntityId],
+        gone: &[EntityId],
+    ) -> &Table {
         let (tick, part) = client.moment();
         gone.iter().for_each(|&e| self.take_away(e));
         let crossed = client.world_id().is_some_and(|w| self.world.replace(w).is_some_and(|before| before != w));
         if crossed {
             // A crossing: everything of the world before is gone, and this one counts its own ticks. A round is younger.
             (self.tick, self.now) = (None, 0.0);
+        }
+        let feet = client.me().feet;
+        let built_from = if scale == self.scale { self.built } else { Places::PLAIN }.of_built(scale, feet);
+        if (scale, built_from) != (self.scale, self.built) {
+            self.begin(scale, built_from);
         }
         let first = self.tick.is_none();
         if first {
@@ -181,6 +258,7 @@ impl Drawing {
         if self.tick.is_none_or(|t| tick > t) {
             self.now = self.now.max(tick as f64 * TICK);
             self.scene.tick(self.now);
+            self.land.tick(self.now);
             for &door in &self.doors {
                 self.scene.door(door.0, client.building().shut(door) == Some(true), false);
             }
@@ -190,27 +268,65 @@ impl Drawing {
         }
         self.now = self.now.max((tick as f64 + f64::from(part)) * TICK);
         // From far away it draws with fewer copies.
-        let [x, y, z] = client.me().feet.map(|mm| (mm / 1000.0) as f32);
-        self.scene.look(Vec3::new(x, y, z));
-        self.house.show(&mut self.scene, client, self.now);
-        self.far.show(&mut self.scene, client);
+        self.scene.look(self.built.point(feet));
+        self.land.look(Places::of_land(scale).point(feet));
+        let (place, now) = (self.built, self.now);
+        let (land, earth) =
+            if scale == 1 { (&mut self.scene, place) } else { (&mut self.land, Places::of_land(scale)) };
+        self.house.show(land, client, earth, now);
+        self.far.signs(land, client, earth);
+        self.far.tall(&mut self.scene, client, place);
         self.lay_track(client);
-        let movers = self.moving(client);
-        let ground = |at: Vec3| client.land().height((at.x * 1000.0) as i32, (at.z * 1000.0) as i32) as f32 / 1000.0;
-        self.scene.moving(self.now, Vec3::new(x, y, z), &movers, ground);
-        let heaps = client.parcels().values().map(|p| {
-            let holds = p.items.iter().map(|&(item, n)| (u32::from(item.0), n)).collect();
-            (metres(&p.pos), holds)
-        });
-        let fitted = client.fitted().map(|(at, item, n)| (metres(&at), vec![(u32::from(item.0), n)]));
-        // Logs in a river, as far as anyone makes out a log.
-        let near = |at: &[f32; 3]| (at[0] - x).hypot(at[2] - z) < 250.0;
-        let floating = client.floating().filter(|(at, _)| near(at));
-        let floating = floating.map(|([x, y, z], item)| (Vec3::new(x, y, z), vec![(u32::from(item.0), 1)]));
-        self.scene.loose(heaps.chain(fitted).chain(floating));
+        self.show_moving(client, feet);
+        self.show_loose(client, feet);
         self.table.fill(&mut self.scene, self.now);
-        self.table.clock = wrapped(self.now) as f32;
+        self.land_table.fill(&mut self.land, self.now);
+        for table in [&mut self.table, &mut self.land_table] {
+            table.clock = wrapped(self.now) as f32;
+        }
         &self.table
+    }
+
+    /// Horses, carts and boats.
+    fn show_moving(&mut self, client: &Client, feet: [f64; 3]) {
+        let (now, built, earth) = (self.now, self.built, Places::of_land(self.scale));
+        let (mut small, mut large) = (self.moving(client, false), self.moving(client, true));
+        let ground = |places: Places| {
+            move |at: Vec3| {
+                let [x, _, z] = places.steps(at);
+                places.metres(client.land().height(x, z))
+            }
+        };
+        if self.scale == 1 {
+            small.append(&mut large);
+        }
+        self.scene.moving(now, built.point(feet), &small, ground(built));
+        self.land.moving(now, earth.point(feet), &large, ground(earth));
+    }
+
+    /// Heaps of goods, what was fitted into outlines, and logs in rivers.
+    fn show_loose(&mut self, client: &Client, feet: [f64; 3]) {
+        let one = |at: Vec3, item: ItemId, n: u32| (at, vec![(u32::from(item.0), n)]);
+        let (built, earth) = (self.built, Places::of_land(self.scale));
+        // Nobody tall could find a heap of goods that are as small as a factory's, so it is as large as who looks.
+        let heaps = |places: Places| {
+            client.parcels().values().map(move |p| {
+                (places.of(&p.pos), p.items.iter().map(|&(item, n)| (u32::from(item.0), n)).collect::<Vec<_>>())
+            })
+        };
+        let small = self.scale == 1 || client.size_of(None).factor == 1;
+        let fitted = client.fitted().map(|(at, item, n)| one(built.of(&at), item, n));
+        // Logs in a river, as far as anyone makes out a log.
+        let eye = earth.point(feet);
+        let logs = client.floating().map(|(at, item)| (earth.point(at.map(|m| f64::from(m) * 1000.0)), item));
+        let logs = logs.filter(|(at, _)| (at.x - eye.x).hypot(at.z - eye.z) < LOGS_WITHIN);
+        let logs = logs.map(|(at, item)| one(at, item, 1));
+        if self.scale == 1 {
+            self.scene.loose(heaps(built).chain(fitted).chain(logs));
+            return;
+        }
+        self.scene.loose(heaps(built).filter(|_| small).chain(fitted));
+        self.land.loose(heaps(earth).filter(|_| !small).chain(logs));
     }
 
     /// The blocks that reach into a square of `square`.
@@ -252,18 +368,19 @@ impl Drawing {
         model
     }
 
-    /// Horses, hand carts and horse carts, where they are in this picture.
-    fn moving(&mut self, client: &Client) -> Vec<Mover> {
+    /// Horses, hand carts and horse carts, where they are in this picture: those as large as the land, or those as small
+    /// as what was built.
+    fn moving(&mut self, client: &Client, large: bool) -> Vec<Mover> {
         let content = client.content();
-        let place = |feet: [f64; 3]| {
-            let [x, y, z] = feet.map(|mm| (mm / 1000.0) as f32);
-            Vec3::new(x, y, z)
-        };
+        let places = if large { Places::of_land(self.scale) } else { self.built };
+        let wanted = |kind: TransportId| content.transport(kind).is_some_and(|t| of_the_land(t.kind) == large);
+        let place = |feet: [f64; 3]| places.point(feet);
+        let per_second = |mm: f64| (mm / 1000.0 / f64::from(places.unit)) as f32;
         let heading = |h: u16| f32::from(h) / 65536.0 * std::f32::consts::TAU;
         let me = place(client.me().feet);
         let mut out = vec![];
         // The animals' part of the engine draws a clockwork hound on its bones.
-        for v in client.vehicles().iter().filter(|v| v.hound.is_none()) {
+        for v in client.vehicles().iter().filter(|v| v.hound.is_none() && wanted(v.kind)) {
             let Some(model) = self.mover(content, v.kind) else { continue };
             let at = place(v.feet);
             out.push(Mover {
@@ -280,7 +397,7 @@ impl Drawing {
                 model,
                 at,
                 turn: heading(v.heading),
-                speed: v.speed as f32 / 1000.0,
+                speed: per_second(v.speed.into()),
                 down: v.down,
                 load: load(
                     content,
@@ -296,12 +413,12 @@ impl Drawing {
         }
         let horse = (0..).map(TransportId).zip(&content.transports).find(|(_, t)| t.kind == TransportKind::Mount);
         let horse = horse.and_then(|(id, _)| self.mover(content, id));
-        for c in client.carts() {
+        for c in client.carts().iter().filter(|c| wanted(c.kind)) {
             let Some(model) = self.mover(content, c.kind) else { continue };
             // At a stop goods come from the yard, or go there.
             let stop = c.trip.as_ref().and_then(|t| client.routes().get(&t.route)?.get(usize::from(t.stop)));
             let yard = stop.filter(|_| c.speed == 0.0).and_then(|s| match &client.building().get(s.yard)?.shape {
-                Shape::Block { pos, .. } => Some(metres(pos)),
+                Shape::Block { pos, .. } => Some(places.of(pos)),
                 Shape::Line { .. } => None,
             });
             // Only a cart on the road has a horse in front.
@@ -317,7 +434,7 @@ impl Drawing {
                 model,
                 at: place(c.feet),
                 turn: heading(c.heading),
-                speed: (c.speed / 1000.0) as f32,
+                speed: per_second(c.speed),
                 down: false,
                 load: load(content, c.kind, 100, c.trip.as_ref().map(|t| t.luggage.iter().copied())),
                 beside: yard,
@@ -337,20 +454,22 @@ impl Drawing {
     /// The broken machines of the land, which stand there from the start. Stand-ins: a machine
     /// that there is a model for, at rest and turned by where it lies.
     fn stand_old_machines(&mut self, client: &Client) {
-        let models: Vec<u32> = client.content().machines.iter().filter_map(|m| self.scene.model(&m.id)).collect();
+        let mut count = std::mem::take(&mut self.old_machines);
+        let (scene, places) = self.of_land();
+        let models: Vec<u32> = client.content().machines.iter().filter_map(|m| scene.model(&m.id)).collect();
         if models.is_empty() {
             return;
         }
         // After a crossing those of the land before are gone.
-        (0..std::mem::take(&mut self.old_machines)).for_each(|n| self.scene.remove(OLD_MACHINES + n));
+        (0..std::mem::take(&mut count)).for_each(|n| scene.remove(OLD_MACHINES + n));
         for (n, place) in client.land().old_machines().enumerate() {
-            self.old_machines += 1;
+            count += 1;
             let any = place.x.unsigned_abs().wrapping_mul(31).wrapping_add(place.z.unsigned_abs()) as usize;
-            let y = client.land().height(place.x, place.z);
-            let at = Vec3::new(place.x as f32 / 1000.0, y as f32 / 1000.0, place.z as f32 / 1000.0);
+            let at = places.of(&Pos::new(place.x, client.land().height(place.x, place.z), place.z));
             let turn = (any % 360) as f32 * std::f32::consts::PI / 180.0;
-            self.scene.build_structure(OLD_MACHINES + n as u32, models[any % models.len()], at, turn);
+            scene.build_structure(OLD_MACHINES + n as u32, models[any % models.len()], at, turn);
         }
+        self.old_machines = count;
     }
 
     /// The rails of the team's rail routes, along the land from each stop to the next.
@@ -385,10 +504,11 @@ impl Drawing {
         for route in self.tracks.keys() {
             self.scene.remove(route.0);
         }
+        let places = self.built;
         let ground = |x: i32, z: i32| {
             let land = client.land().height(x, z);
             let y = client.land().land().water(x, z).map_or(land, |w| w.max(land));
-            Vec3::new(x as f32, y as f32, z as f32) * 0.001
+            places.of(&Pos::new(x, y, z))
         };
         for (route, points) in &now {
             let points = bent(points);
@@ -454,7 +574,7 @@ impl Drawing {
         if let Some(model) = model {
             match shape {
                 Shape::Block { kind, pos, turn } => {
-                    let (at, turn) = (metres(pos), f32::from(*turn) * std::f32::consts::FRAC_PI_2);
+                    let (at, turn) = (self.built.of(pos), f32::from(*turn) * std::f32::consts::FRAC_PI_2);
                     match kind {
                         BuildKind::Structure { .. } => {
                             self.scene.build_structure(entity.0, model, at, turn);
@@ -470,7 +590,7 @@ impl Drawing {
                     }
                 }
                 Shape::Line { kind, points, .. } => {
-                    let points: Vec<Vec3> = points.iter().map(metres).collect();
+                    let points: Vec<Vec3> = points.iter().map(|p| self.built.of(p)).collect();
                     if is_shaft(content, *kind) {
                         self.drives = None;
                         self.scene.build_shaft(entity.0, model, &points);
@@ -514,7 +634,7 @@ impl Drawing {
             self.scene.remove(entity.0 | SIGN);
         }
         // Just outside the corner, across it.
-        let at = metres(&solid.low) + Vec3::new(-0.15, 0.0, -0.15);
+        let at = self.built.of(&solid.low) + Vec3::new(-0.15, 0.0, -0.15);
         self.scene.build_structure(entity.0 | SIGN, model, at, -std::f32::consts::FRAC_PI_4);
     }
 
@@ -527,9 +647,9 @@ impl Drawing {
             _ => return,
         };
         let Some(leg) = self.scene.model(name) else { return };
-        let Self { scene, blocks, known, .. } = self;
+        let Self { scene, blocks, known, built, .. } = self;
         scene.stand_line(line.0, leg, made, |at| {
-            let [x, y, z] = [at.x, at.y, at.z].map(|m| (m * 1000.0) as i32);
+            let [x, y, z] = built.steps(at);
             let below = blocks.get(&square(x, z)).into_iter().flatten().filter_map(|block| {
                 let b = client.building().solid(*block)?;
                 if !(b.low.x..=b.high.x).contains(&x) || !(b.low.z..=b.high.z).contains(&z) || b.low.y > y {
@@ -539,7 +659,7 @@ impl Drawing {
                     matches!(known.get(block)?.shape, Shape::Block { kind: BuildKind::Structure { .. }, .. });
                 Some((b.high.y, structure && b.high.y <= y))
             });
-            rests_on(client.land().height(x, z), below).map(|mm| mm as f32 / 1000.0)
+            rests_on(client.land().height(x, z), below).map(|mm| built.metres(mm))
         });
     }
 
@@ -597,14 +717,15 @@ impl Drawing {
     fn ropes(&mut self, client: &Client) {
         let [off, on] = ["signal_rope", "signal_rope_on"].map(|name| self.scene.model(name));
         let Some(off) = off else { return };
+        let places = self.built;
         let top = |entity: EntityId| -> Option<Vec3> {
             if let Shape::Line { points, .. } = &client.building().get(entity)?.shape {
                 let middle = points.len() / 2;
-                let (a, b) = (metres(points.get(middle.checked_sub(1)?)?), metres(points.get(middle)?));
+                let (a, b) = (places.of(points.get(middle.checked_sub(1)?)?), places.of(points.get(middle)?));
                 return Some(a + (b - a) * 0.5);
             }
             let solid = client.building().solid(entity)?;
-            let (low, high) = (metres(&solid.low), metres(&solid.high));
+            let (low, high) = (places.of(&solid.low), places.of(&solid.high));
             Some(Vec3::new((low.x + high.x) / 2.0, high.y, (low.z + high.z) / 2.0))
         };
         let seen = client.ropes(client.me().feet, ROPES_WITHIN * 1000.0).into_iter().filter_map(|r| {
@@ -622,6 +743,12 @@ impl Drawing {
                 self.scene.machine_speed(m.entity, SHAFT * pace(speed, m) / 100.0);
             }
             self.scene.machine_state(m.entity, state(kind, m));
+            if kind != Some(MachineKind::Storage) {
+                self.scene.sign(m.entity, sign(kind, m));
+            }
+            if let Some(full) = held(content, self.machine(m.entity), near, m) {
+                self.scene.fill(m.entity, full);
+            }
             if kind == Some(MachineKind::Storage) {
                 let stores = &near.stores[m.first_store as usize..][..m.store_count as usize];
                 let liquid = stores.iter().filter(|s| s.most > 0).find_map(|s| Some((s, color(content, s.item)?)));
@@ -797,6 +924,46 @@ fn pace(set: u32, m: &NearMachine) -> f32 {
     set as f32 * power as f32 / 100.0
 }
 
+/// What its arm says. Every state of a machine has a sign of its own, but a wheel without a shaft to turn rests.
+fn sign(kind: Option<MachineKind>, m: &NearMachine) -> Sign {
+    let is = |state: MachineState| m.state == state as u32;
+    if is(MachineState::Slowed) {
+        Sign::Strained
+    } else if is(MachineState::SwitchedOff) {
+        Sign::Off
+    } else if is(MachineState::PinBroken) {
+        Sign::Broken
+    } else if is(MachineState::NoRecipe) || is(MachineState::NoExit) {
+        Sign::Asks
+    } else {
+        match state(kind, m) {
+            State::Running => Sign::Works,
+            State::Blocked => Sign::Full,
+            State::NoPower => Sign::NoPower,
+            State::Waiting if is(MachineState::Rests) => Sign::Rests,
+            State::Waiting => Sign::Hungry,
+        }
+    }
+}
+
+/// How full something is that turns meanwhile: the force in a tower or pond, the fuel beside an engine.
+fn held(content: &Content, id: Option<MachineId>, near: &Near, m: &NearMachine) -> Option<f32> {
+    let of = content.machine(id?)?;
+    if of.kind == MachineKind::PowerStorage {
+        return Some(m.progress.max(0) as f32 / 1000.0);
+    }
+    if of.fuels.is_empty() {
+        return None;
+    }
+    let stores = &near.stores[m.first_store as usize..][..m.store_count as usize];
+    let full = stores.iter().filter_map(|s| {
+        let item = ItemId(u16::try_from(s.item).ok()?);
+        let burns = of.fuels.iter().any(|f| f.item == item);
+        burns.then_some(s.amount as f32 / content.item(item)?.stack.max(1) as f32)
+    });
+    Some(full.sum::<f32>().min(1.0))
+}
+
 pub fn state(kind: Option<MachineKind>, m: &NearMachine) -> State {
     let is = |state: MachineState| m.state == state as u32;
     if works(m) {
@@ -822,9 +989,10 @@ pub fn square(x: i32, z: i32) -> (i32, i32) {
     (x.div_euclid(SQUARE), z.div_euclid(SQUARE))
 }
 
-pub(crate) fn metres(p: &Pos) -> Vec3 {
-    let m = |mm: i32| (f64::from(mm) / 1000.0) as f32;
-    Vec3::new(m(p.x), m(p.y), m(p.z))
+/// Whether it is as large as the land, like the animals that draw it and the water that carries it. Rails are laid by
+/// those who build, for wagons of their own size.
+fn of_the_land(kind: TransportKind) -> bool {
+    kind != TransportKind::Rail
 }
 
 /// 0xrrggbb. `None` for what is no liquid, or for nothing.
@@ -880,9 +1048,41 @@ fn belt_speed(content: &Content, kind: TransportId) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{pace, rests_on, state, works};
-    use ff_client_core::NearMachine;
-    use ff_drawing::State;
+    use super::{held, pace, rests_on, sign, state, works};
+    use ff_client_core::{MachineState, Near, NearMachine, NearStore};
+    use ff_content::MachineKind;
+    use ff_drawing::{Sign, State};
+
+    fn near(is: MachineState, progress: i32, store_count: u32) -> NearMachine {
+        NearMachine { entity: 1, state: is as u32, progress, power: 100, recipe: -1, first_store: 0, store_count }
+    }
+
+    #[test]
+    fn every_trouble_has_a_sign_of_its_own() {
+        use MachineState::*;
+        let of = |is| sign(Some(MachineKind::Crafter), &near(is, 0, 0)) as u8;
+        let all = [Runs, Slowed, WaitsForInput, OutputFull, NoPower, SwitchedOff, PinBroken, NoRecipe];
+        let signs: std::collections::BTreeSet<u8> = all.into_iter().map(of).collect();
+        assert_eq!(signs.len(), all.len());
+        // An engine that nobody needs isn't hungry, one without wood is.
+        assert_eq!(sign(Some(MachineKind::Generator), &near(Rests, -1, 0)), Sign::Rests);
+        assert_eq!(sign(Some(MachineKind::Generator), &near(NoFuel, -1, 0)), Sign::Hungry);
+    }
+
+    #[test]
+    fn what_turns_tells_how_full_it_is() {
+        let content = ff_client_core::content().unwrap();
+        let find = |name: &str| content.find_machine(name);
+        let engine = find("coal_engine");
+        let fuel = content.machine(engine.unwrap()).unwrap().fuels[0].item;
+        let amount = content.item(fuel).unwrap().stack / 4;
+        let mut all = Near::default();
+        all.stores.push(NearStore { port: 0, item: i32::from(fuel.0), amount, most: 0 });
+        let full = held(&content, engine, &all, &near(MachineState::Runs, 0, 1)).unwrap();
+        assert!((full - 0.25).abs() < 0.02, "{full}");
+        assert_eq!(held(&content, find("weight_tower"), &all, &near(MachineState::Rests, 400, 0)), Some(0.4));
+        assert_eq!(held(&content, find("mill"), &all, &near(MachineState::Runs, 400, 0)), None);
+    }
 
     #[test]
     fn a_machine_short_of_power_is_seen_working_slowly() {

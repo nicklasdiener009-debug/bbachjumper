@@ -1,5 +1,9 @@
 {
 	"character.title": "Looks",
+	"character.figure": "Figure",
+	"character.worker": "Worker",
+	"character.smith": "Smith",
+	"character.wright": "Millwright",
 	"character.skin": "Skin",
 	"character.face": "Face",
 	"character.build": "Build",

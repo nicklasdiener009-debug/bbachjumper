@@ -27,7 +27,10 @@ namespace FFPerson
 		/// `FfSword.doing` from `KnockedDown` on, else 0: down but still in the fight, or joined to another one.
 		uint32_t Hold = 0;
 		uint32_t Begins = 0;     // in a hold, what they begin to do: 1 a punch, 2 a knee, 3 a takedown, 4 getting free, 5 turning it round
-		float Since = 0;         // seconds since `Hold` began
+		float Since = 0;         // seconds since `Hold`, or a kick or shove, began
+		bool bDucks = false;     // head and chest down
+		float Leans = 0;         // of somebody who ducks: 1 to the left, -1 to the right
+		uint32_t Kick = 0;       // `Grips::Kicks` to `Grips::Shoves`, else 0
 	};
 
 	/// The numbers of the rules for what knocked down and joined people do, as `FfSword.doing`.
@@ -35,6 +38,10 @@ namespace FFPerson
 	{
 		constexpr uint32_t KnockedDown = 8, CoversUp = 9, RollsAway = 10, Rises = 11, HasHold = 12, IsHeld = 13, Carries = 14, IsCarried = 15,
 			Pins = 16, IsPinned = 17;
+		/// On their own feet: ducked, ducked with the guard up, and the moves without a weapon.
+		constexpr uint32_t Ducks = 18, Kicks = 19, KicksLow = 20, Shoves = 21, DucksGuarding = 22;
+		/// Seconds until a kick or shove lands, as the rules usually have them.
+		constexpr float Wind = 1.0f;
 		/// Somebody who lies on the ground.
 		inline bool Lies(uint32_t Doing) { return Doing == KnockedDown || Doing == CoversUp || Doing == RollsAway || Doing == IsPinned; }
 		/// Seconds of a roll over and of getting up, as the rules usually have them.
@@ -131,6 +138,7 @@ namespace FFPerson
 			case Does::Mining: return HandTool::Pick;
 			case Does::Smithing: return HandTool::Hammer;
 			case Does::Eating: return HandTool::Bread;
+			case Does::Shrinking: return HandTool::None; // the bite is the thing in the hand
 			case Does::Drinking: return HandTool::Mug;
 			case Does::Treating: return HandTool::Roll;
 			case Does::Opening: case Does::Switching: case Does::Handling: case Does::Mounting: case Does::Dismounting: case Does::Stooping:
@@ -158,8 +166,10 @@ namespace FFPerson
 		struct FootState
 		{
 			bool bLocked = false, bLetGo = false; // let go: the leg did not reach any more, so not again in this step
-			Vec At, From, Shift, Normal = Up;
-			float Yaw = 0, FromYaw = 0, ShiftYaw = 0, Lift = 0, FromLift = 0, Y = 0, Step = -1, Wrong = 0, HeelUp = 0, Soft = 0;
+			Vec At, From, Shift, Goes, Normal = Up; // goes: metres a second while it is in the air
+			float Yaw = 0, FromYaw = 0, ShiftYaw = 0, Lift = 0, FromLift = 0, Y = 0, Under = 0, Step = -1, Takes = 1, Wrong = 0, HeelUp = 0, Soft = 0;
+			Quat Sole;  // how the foot was turned in the air, in the world
+			Vec Rolled; // what is left of that after coming out of the water
 		};
 		struct Goal { Vec Ankle, Ball; Quat Foot, Toe; };
 
@@ -173,7 +183,7 @@ namespace FFPerson
 		void FeetInAir();
 		void FeetOnGround(const Ground& Floor, float Time);
 		Goal PlaceFoot(int Side, const Ground& Floor, float Time);
-		bool StandsInClip(int Side) const;
+		bool StandsInClip(int Side, float Later) const;
 		void BendLeg(int Side, const Goal& To, float Time);
 		void BendArm(int Side, Vec To);
 		void ReachOut(float Time);
@@ -186,6 +196,7 @@ namespace FFPerson
 		/// Down on the ground or joined to another one: where the hands are then.
 		void Grapple();
 		void Unsheathe();
+		void Boot();
 		void Strike(float Time);
 		void WorkSeen(float Time);
 		bool Swings() const;
@@ -216,8 +227,11 @@ namespace FFPerson
 		bool bStarted = false;
 		double AnchorX = 0, AnchorZ = 0;             // places in here count from there, or they would be too coarse
 		Place Here;
-		Vec Velocity;
-		float LastYaw = 0, Pace = 0, SinceStart = 0, Clock = 0, AirTime = 0, Landing = 0, Leap = 0, FallSpeed = 0;
+		Vec Velocity, Going;                         // of the weight, which takes its time, and of the legs, which don't
+		Vec Stepping;                                // where to and how long, in the world
+		float Cadence = 1;                           // steps of both feet in a second, below 0 going back
+		float Strides = 1;                           // how long the steps are against those of the clips
+		float LastYaw = 0, Pace = 0, SinceStart = 0, Still = 0, Steep = 0, Clock = 0, AirTime = 0, Landing = 0, Leap = 0, FallSpeed = 0;
 		std::vector<Quat> Pose, Shown, ShownBefore, Upper, Next;
 		Vec Hip, ShownHip, ShownHipBefore;
 		// what is left of the previous movement
@@ -234,6 +248,7 @@ namespace FFPerson
 		float Crouched = 0, Hang = 0;                     // how far somebody has gone down who crouches, and their free arms with them
 		Vec Gripped[2];                                   // where `Grapple` has the hands, going there without a jump
 		uint32_t Had = 0;                                 // the hold of the picture before
+		float Leant = 0;                             // how far the chest is to the side in a duck, 1 to the left
 		bool bLeftStrikes = false;                   // the fist whose turn it is
 		float Struck = 60;                           // seconds since the last blow at nothing began
 		Does Seen_ = Does::Nothing;                  // the work that the own eyes see now

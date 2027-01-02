@@ -27,6 +27,8 @@ static TAutoConsoleVariable<int32> ShadowReach(TEXT("ff.Factory.MovingShadows"),
 	TEXT("Up to how many metres the parts of machines move in their shadows too."), ECVF_Scalability);
 static TAutoConsoleVariable<int32> GoodsShadowReach(TEXT("ff.Factory.GoodsShadows"), 20,
 	TEXT("Up to how many metres goods on belts throw a shadow."), ECVF_Scalability);
+static TAutoConsoleVariable<int32> FireShadows(TEXT("ff.Factory.FireShadows"), 4,
+	TEXT("So many of the nearest fires throw shadows. The others light up only what is close to them."), ECVF_Scalability);
 
 namespace
 {
@@ -59,11 +61,25 @@ bool IsEffect(uint32 Kind)
 	return Algo::AnyOf(EffectNames, [Kind](const TPair<uint32, const TCHAR*>& Each) { return Each.Key == Kind; });
 }
 
-/** Metres east, up, north to centimetres north, east, up. */
+/** Metres east, up, north to centimetres north, east, up, from the root of a view and in its size. */
 FVector Place(const float* At)
 {
-	const FFPlace::Cm P = FFPlace::FromMetres(At[0], At[1], At[2]);
-	return FVector(P.X, P.Y, P.Z);
+	return FFPlace::Vector(FFPlace::FromLand(At[0], At[1], At[2]));
+}
+
+/** In the world. */
+FVector InWorld(const FFFSizedView& In, const float* At)
+{
+	return In.Root->GetComponentTransform().TransformPosition(Place(At));
+}
+
+void TakeAway(TObjectPtr<UInstancedStaticMeshComponent>& Copies)
+{
+	if (Copies)
+	{
+		Copies->DestroyComponent();
+		Copies = nullptr;
+	}
 }
 
 uint64 KeyOf(uint32 Kind, uint32 Model, int32 East, int32 North)
@@ -240,31 +256,93 @@ void AFFFactory::Show(const FfDraw& Draw, const FVector& From)
 {
 	SetClock(Draw.clock);
 	Seen = From;
+	if (UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>(); Link && Link->Horses.Within > 0.0)
+	{
+		Link->Horses.Near.Reset();
+		Link->Horses.Skiffs.Reset();
+	}
+	ShowList(Built, Draw);
+	if (Draw.land)
+	{
+		ShowList(Land, *Draw.land);
+	}
+	else if (Land.Scale != 0)
+	{
+		Drop(Land);
+		Land.Scale = 0;
+	}
+	ShowLights(From, Draw.clock);
+}
+
+void AFFFactory::Drop(FFFSizedView& In)
+{
+	for (TPair<uint64, FFFBatchView>& Each : In.Batches)
+	{
+		TakeAway(Each.Value.Copies);
+	}
+	for (TPair<uint64, FFFFarView>& Each : In.Fars)
+	{
+		TakeAway(Each.Value.Copies);
+	}
+	for (TPair<uint64, FFFPileView>& Each : In.Piles)
+	{
+		TakeAway(Each.Value.Copies);
+	}
+	for (TPair<uint32, FFFMovedView>& Each : In.Moved)
+	{
+		TakeAway(Each.Value.Copies);
+	}
+	In.Batches.Reset();
+	In.Fars.Reset();
+	In.Piles.Reset();
+	In.Moved.Reset();
+	In.Burning.Reset();
+	In.bNewBatches = true;
+}
+
+void AFFFactory::ShowList(FFFSizedView& In, const FfDraw& Draw)
+{
+	const int32 Scale = FMath::Max(1, Draw.scale);
+	const FIntPoint Origin(Draw.north, Draw.east);
+	if (Scale != In.Scale || Origin != In.Origin)
+	{
+		Drop(In);
+		In.Scale = Scale;
+		In.Origin = Origin;
+		if (!In.Root)
+		{
+			In.Root = NewObject<USceneComponent>(this);
+			In.Root->SetMobility(EComponentMobility::Movable);
+			In.Root->SetupAttachment(RootComponent);
+			In.Root->RegisterComponent();
+		}
+		In.Root->SetRelativeTransform(FTransform(FQuat::Identity, CornerOf(Origin) / Scale, FVector(1.0 / Scale)));
+	}
+	In.Seen = (Seen - In.Root->GetComponentLocation()) * Scale;
 	{
 		SCOPE_CYCLE_COUNTER(STAT_FFFactoryBatches);
 		INC_DWORD_STAT_BY(STAT_FFFactoryChanged, Draw.batch_count);
 		for (size_t i = 0; i < Draw.batch_count; ++i)
 		{
-			ShowBatch(Draw.batches[i], Draw.rows + Draw.batches[i].first);
+			ShowBatch(In, Draw.batches[i], Draw.rows + Draw.batches[i].first);
 		}
 	}
-	SortByDistance(From);
+	SortByDistance(In);
 	int32 Filled = 0;
 	bool bNumbers = false;
-	for (TPair<uint64, FFFFarView>& Each : Fars)
+	for (TPair<uint64, FFFFarView>& Each : In.Fars)
 	{
 		const FFFFarView::ENeeds Needs = Each.Value.Needs;
 		// Whether a far machine runs is hardly seen: one group in a picture is enough for that.
 		if (Needs == FFFFarView::ENeeds::PlacesNow || (Needs == FFFFarView::ENeeds::Places && Filled < FarAtOnce) || (Needs == FFFFarView::ENeeds::Numbers && !bNumbers))
 		{
 			bNumbers |= Needs == FFFFarView::ENeeds::Numbers;
-			FillFar(Each.Key, Each.Value);
+			FillFar(In, Each.Key, Each.Value);
 			Filled += Each.Value.Copies ? Each.Value.Copies->GetInstanceCount() : 0;
 		}
 	}
-	ShowGoods(Draw, From);
-	ShowMoved(Draw);
-	ShowLights(From, Draw.clock);
+	ShowGoods(In, Draw);
+	ShowMoved(In, Draw);
 }
 
 void AFFFactory::SetClock(float Clock)
@@ -281,24 +359,25 @@ void AFFFactory::SetClock(float Clock)
 	LastClock = Clock;
 }
 
-void AFFFactory::SortByDistance(const FVector& From)
+void AFFFactory::SortByDistance(FFFSizedView& In)
 {
+	const FVector& From = In.Seen;
 	const FIntPoint Here(FMath::FloorToInt32(From.X / ShadowStep), FMath::FloorToInt32(From.Y / ShadowStep));
 	const int32 Within = ShadowReach.GetValueOnGameThread();
-	if (Here == ShadowsFor && Within == ShadowsWithin && !bNewBatches)
+	if (Here == In.ShadowsFor && Within == In.ShadowsWithin && !In.bNewBatches)
 	{
 		return;
 	}
-	ShadowsFor = Here;
-	ShadowsWithin = Within;
-	bNewBatches = false;
-	for (TPair<uint64, FFFBatchView>& Each : Batches)
+	In.ShadowsFor = Here;
+	In.ShadowsWithin = Within;
+	In.bNewBatches = false;
+	for (TPair<uint64, FFFBatchView>& Each : In.Batches)
 	{
 		FFFBatchView& View = Each.Value;
 		if (const bool bFar = IsFar(View, From); bFar != View.bFar)
 		{
 			View.bFar = bFar;
-			FFFFarView& Far = Fars.FindOrAdd(FarKeyOf(Each.Key, View.Square));
+			FFFFarView& Far = In.Fars.FindOrAdd(FarKeyOf(Each.Key, View.Square));
 			Far.Ask(FFFFarView::ENeeds::PlacesNow);
 			if (bFar)
 			{
@@ -309,7 +388,7 @@ void AFFFactory::SortByDistance(const FVector& From)
 			else
 			{
 				Far.Squares.Remove(Each.Key);
-				PutUp(Each.Key, View);
+				PutUp(In, Each.Key, View);
 			}
 		}
 		if (!View.Copies || !View.Copies->CastShadow)
@@ -333,23 +412,23 @@ bool AFFFactory::IsFar(const FFFBatchView& View, const FVector& From) const
 	return !View.bEffect && AwayFrom(View.Square, From) > MovesWithin + (View.bFar ? 0.0 : FarAgain);
 }
 
-void AFFFactory::PutUp(uint64 Key, FFFBatchView& View)
+void AFFFactory::PutUp(FFFSizedView& In, uint64 Key, FFFBatchView& View)
 {
 	UStaticMesh* Mesh = MeshOf(uint32(Key >> 60), uint32(Key >> 44) & 0xffff);
-	View.Copies = NewCopies(Mesh, CornerOf(View.Square), 4);
+	View.Copies = NewCopies(In, Mesh, CornerOf(View.Square), 4);
 	View.Copies->SetLODDistanceScale(LevelsWithin);
-	View.Copies->SetWorldPositionOffsetDisableDistance(View.bEffect ? 0 : MovesWithin);
+	View.Copies->SetWorldPositionOffsetDisableDistance(View.bEffect ? 0 : MovesWithin / In.Scale);
 	if (View.bEffect)
 	{
 		View.Copies->SetCastShadow(false);
-		View.Copies->SetCullDistances(EffectsWithin * 9 / 10, EffectsWithin);
+		View.Copies->SetCullDistances(EffectsWithin * 9 / 10 / In.Scale, EffectsWithin / In.Scale);
 	}
 	View.bShadowMoves = true;
 	View.Copies->AddInstances(View.Places, false, false, false);
 	SetNumbers(*View.Copies, 0, View.Numbers, true);
 }
 
-void AFFFactory::FillFar(uint64 Key, FFFFarView& View)
+void AFFFactory::FillFar(FFFSizedView& In, uint64 Key, FFFFarView& View)
 {
 	const bool bPlaces = View.Needs != FFFFarView::ENeeds::Numbers;
 	View.Needs = FFFFarView::ENeeds::Nothing;
@@ -357,7 +436,7 @@ void AFFFactory::FillFar(uint64 Key, FFFFarView& View)
 	FVector Corner = FVector::ZeroVector;
 	for (const uint64 One : View.Squares)
 	{
-		const FFFBatchView& Square = Batches[One];
+		const FFFBatchView& Square = In.Batches[One];
 		if (Places.IsEmpty())
 		{
 			Corner = CornerOf(FIntPoint(FMath::FloorToInt32(double(Square.Square.X) / FarSquares), FMath::FloorToInt32(double(Square.Square.Y) / FarSquares)) * FarSquares);
@@ -379,7 +458,7 @@ void AFFFactory::FillFar(uint64 Key, FFFFarView& View)
 	}
 	if (!View.Copies)
 	{
-		View.Copies = NewCopies(MeshOf(uint32(Key >> 60), uint32(Key >> 44) & 0xffff), Corner, 4);
+		View.Copies = NewCopies(In, MeshOf(uint32(Key >> 60), uint32(Key >> 44) & 0xffff), Corner, 4);
 		View.Copies->SetLODDistanceScale(LevelsWithin);
 		// Nothing moves so far away, so it need not be drawn once more for its movement.
 		View.Copies->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid;
@@ -397,7 +476,7 @@ void AFFFactory::FillFar(uint64 Key, FFFFarView& View)
 	int32 First = 0;
 	for (const uint64 One : View.Squares)
 	{
-		const FFFBatchView& Square = Batches[One];
+		const FFFBatchView& Square = In.Batches[One];
 		SetNumbers(*View.Copies, First, Square.Numbers, First + Square.Places.Num() == Places.Num());
 		First += Square.Places.Num();
 	}
@@ -412,7 +491,7 @@ UStaticMesh* AFFFactory::MeshOf(uint32 Kind, uint32 Model) const
 	return Models->Models.IsValidIndex(Model) ? Models->Models[Model].Get() : nullptr;
 }
 
-UInstancedStaticMeshComponent* AFFFactory::NewCopies(UStaticMesh* Mesh, const FVector& At, int32 Numbers)
+UInstancedStaticMeshComponent* AFFFactory::NewCopies(FFFSizedView& In, UStaticMesh* Mesh, const FVector& At, int32 Numbers)
 {
 	UInstancedStaticMeshComponent* Copies = NewObject<UInstancedStaticMeshComponent>(this);
 	Copies->SetMobility(EComponentMobility::Movable);
@@ -428,17 +507,19 @@ UInstancedStaticMeshComponent* AFFFactory::NewCopies(UStaticMesh* Mesh, const FV
 	Copies->bAffectDistanceFieldLighting = false;
 	// Every copy has its own level of detail, so one square can hold near and far machines.
 	Copies->bUseGpuLodSelection = true;
-	Copies->SetupAttachment(RootComponent);
+	// For the materials that measure in the world, see `finer` in Make/common.py.
+	Copies->SetDefaultCustomPrimitiveDataFloat(0, In.Scale);
+	Copies->SetupAttachment(In.Root);
 	Copies->SetRelativeLocation(At);
 	Copies->RegisterComponent();
 	return Copies;
 }
 
-void AFFFactory::ShowBatch(const FfBatch& Batch, const FfRow* Rows)
+void AFFFactory::ShowBatch(FFFSizedView& In, const FfBatch& Batch, const FfRow* Rows)
 {
 	if (Batch.kind == FF_DRAW_LIGHT)
 	{
-		TArray<FVector>& Fires = Burning.FindOrAdd(FIntPoint(Batch.east, Batch.north));
+		TArray<FVector>& Fires = In.Burning.FindOrAdd(FIntPoint(Batch.east, Batch.north));
 		Fires.Reset();
 		for (uint32 i = 0; i < Batch.count; ++i)
 		{
@@ -455,7 +536,7 @@ void AFFFactory::ShowBatch(const FfBatch& Batch, const FfRow* Rows)
 	if (Batch.count == 0)
 	{
 		FFFBatchView Gone;
-		if (Batches.RemoveAndCopyValue(Key, Gone))
+		if (In.Batches.RemoveAndCopyValue(Key, Gone))
 		{
 			if (Gone.Copies)
 			{
@@ -463,30 +544,30 @@ void AFFFactory::ShowBatch(const FfBatch& Batch, const FfRow* Rows)
 			}
 			if (Gone.bFar)
 			{
-				FFFFarView& Far = Fars.FindChecked(FarKeyOf(Key, Square));
+				FFFFarView& Far = In.Fars.FindChecked(FarKeyOf(Key, Square));
 				Far.Squares.Remove(Key);
 				Far.Ask(FFFFarView::ENeeds::Places);
 			}
 		}
 		return;
 	}
-	const bool bNew = !Batches.Contains(Key);
+	const bool bNew = !In.Batches.Contains(Key);
 	if (bNew && !MeshOf(Batch.kind, Batch.model))
 	{
 		return;
 	}
-	FFFBatchView& View = Batches.FindOrAdd(Key);
+	FFFBatchView& View = In.Batches.FindOrAdd(Key);
 	if (bNew)
 	{
 		View.Square = Square;
 		View.bMachine = Batch.kind == FF_DRAW_MACHINE;
 		View.bEffect = IsEffect(Batch.kind);
-		View.bFar = IsFar(View, Seen);
+		View.bFar = IsFar(View, In.Seen);
 		if (View.bFar)
 		{
-			Fars.FindOrAdd(FarKeyOf(Key, Square)).Squares.Add(Key);
+			In.Fars.FindOrAdd(FarKeyOf(Key, Square)).Squares.Add(Key);
 		}
-		bNewBatches = true;
+		In.bNewBatches = true;
 	}
 	const bool bSameCount = View.Places.Num() == static_cast<int32>(Batch.count);
 	const bool bPlaces = bNew || Batch.moved || !bSameCount;
@@ -512,12 +593,12 @@ void AFFFactory::ShowBatch(const FfBatch& Batch, const FfRow* Rows)
 	}
 	if (View.bFar)
 	{
-		Fars.FindChecked(FarKeyOf(Key, Square)).Ask(bPlaces ? FFFFarView::ENeeds::Places : FFFFarView::ENeeds::Numbers);
+		In.Fars.FindChecked(FarKeyOf(Key, Square)).Ask(bPlaces ? FFFFarView::ENeeds::Places : FFFFarView::ENeeds::Numbers);
 		return;
 	}
 	if (!View.Copies)
 	{
-		PutUp(Key, View);
+		PutUp(In, Key, View);
 		return;
 	}
 	if (bPlaces && bSameCount)
@@ -532,7 +613,7 @@ void AFFFactory::ShowBatch(const FfBatch& Batch, const FfRow* Rows)
 	SetNumbers(*View.Copies, 0, View.Numbers, true);
 }
 
-void AFFFactory::ShowGoods(const FfDraw& Draw, const FVector& From)
+void AFFFactory::ShowGoods(FFFSizedView& In, const FfDraw& Draw)
 {
 	SCOPE_CYCLE_COUNTER(STAT_FFFactoryGoods);
 	INC_DWORD_STAT_BY(STAT_FFFactoryGoodsShown, Draw.good_count);
@@ -546,17 +627,17 @@ void AFFFactory::ShowGoods(const FfDraw& Draw, const FVector& From)
 		for (uint32 i = 0; i < Pile.count; ++i)
 		{
 			const FfGood& Good = Draw.goods[Pile.first + i];
-			Sides[FVector::DistSquared(Place(Good.at), From) < Within].Add(&Good);
+			Sides[FVector::DistSquared(Place(Good.at), In.Seen) < Within].Add(&Good);
 		}
-		ShowPile(Pile.item, false, Sides[0]);
-		ShowPile(Pile.item, true, Sides[1]);
+		ShowPile(In, Pile.item, false, Sides[0]);
+		ShowPile(In, Pile.item, true, Sides[1]);
 	}
 }
 
-void AFFFactory::ShowPile(uint32 Item, bool bShadow, TConstArrayView<const FfGood*> Goods)
+void AFFFactory::ShowPile(FFFSizedView& In, uint32 Item, bool bShadow, TConstArrayView<const FfGood*> Goods)
 {
 	const int32 Count = Goods.Num();
-	FFFPileView& View = Piles.FindOrAdd(uint64(Item) << 1 | uint64(bShadow));
+	FFFPileView& View = In.Piles.FindOrAdd(uint64(Item) << 1 | uint64(bShadow));
 	if (Count == 0 && View.Used == 0)
 	{
 		return;
@@ -574,7 +655,7 @@ void AFFFactory::ShowPile(uint32 Item, bool bShadow, TConstArrayView<const FfGoo
 			}
 			return;
 		}
-		View.Copies = NewCopies(Mesh, FVector::ZeroVector, 1);
+		View.Copies = NewCopies(In, Mesh, FVector::ZeroVector, 1);
 		View.Copies->SetCastShadow(bShadow);
 	}
 	if (Count > View.Now.Num())
@@ -614,27 +695,17 @@ bool AFFFactory::IsCalled(uint32 Model, const TCHAR* Name) const
 	return Mesh && Mesh->GetName().Contains(Name);
 }
 
-void AFFFactory::ShowMoved(const FfDraw& Draw)
+void AFFFactory::ShowMoved(FFFSizedView& In, const FfDraw& Draw)
 {
-	// A library made before there were horses gives a shorter list of lists.
-	if (Draw.size < sizeof(FfDraw))
-	{
-		return;
-	}
-	for (TPair<uint32, FFFMovedView>& Each : Moved)
+	for (TPair<uint32, FFFMovedView>& Each : In.Moved)
 	{
 		Each.Value.Count = 0;
 	}
 	UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>();
 	FFFHorses* Horses = Link && Link->Horses.Within > 0.0 ? &Link->Horses : nullptr;
-	if (Horses)
+	const auto Near = [this, Horses, &In](const FfMoved& One, const TCHAR* Name)
 	{
-		Horses->Near.Reset();
-		Horses->Skiffs.Reset();
-	}
-	const auto Near = [this, Horses](const FfMoved& One, const TCHAR* Name)
-	{
-		return Horses && IsCalled(One.model, Name) && FVector::DistSquared(Place(One.at), Seen) < FMath::Square(Horses->Within);
+		return Horses && IsCalled(One.model, Name) && FVector::DistSquared(InWorld(In, One.at), Seen) < FMath::Square(Horses->Within);
 	};
 	// FFPeople draws those near the eyes with bones.
 	const auto Elsewhere = [&Near](const FfMoved& One) { return Near(One, TEXT("riding_horse")); };
@@ -645,17 +716,17 @@ void AFFFactory::ShowMoved(const FfDraw& Draw)
 		{
 			// The horse of a cart comes right before it, under the same number.
 			const bool bCart = i + 1 < Draw.moved_count && Draw.moved[i + 1].entity == Is.entity;
-			Horses->Near.Add({Is.entity, Place(Is.at), FMath::RadiansToDegrees(double(Is.turn)), bCart});
+			Horses->Near.Add({Is.entity, InWorld(In, Is.at), FMath::RadiansToDegrees(double(Is.turn)), bCart});
 			continue;
 		}
 		if (Near(Is, TEXT("skiff")))
 		{
 			// As the material turns them, see factory_parts/motion.hlsl.
-			Horses->Skiffs.Add(Is.entity, {Place(Is.at), FMath::RadiansToDegrees(double(Is.turn)), FMath::Frac(Is.data[0] + Is.data[1] * Draw.clock), Is.data[1]});
+			Horses->Skiffs.Add(Is.entity, {InWorld(In, Is.at), FMath::RadiansToDegrees(double(Is.turn)), FMath::Frac(Is.data[0] + Is.data[1] * Draw.clock), Is.data[1]});
 		}
-		++Moved.FindOrAdd(Is.model).Count;
+		++In.Moved.FindOrAdd(Is.model).Count;
 	}
-	for (TPair<uint32, FFFMovedView>& Each : Moved)
+	for (TPair<uint32, FFFMovedView>& Each : In.Moved)
 	{
 		FFFMovedView& View = Each.Value;
 		if (!View.Copies)
@@ -666,7 +737,7 @@ void AFFFactory::ShowMoved(const FfDraw& Draw)
 				View.Count = 0;
 				continue;
 			}
-			View.Copies = NewCopies(Mesh, FVector::ZeroVector, 4);
+			View.Copies = NewCopies(In, Mesh, FVector::ZeroVector, 4);
 		}
 		if (View.Count > View.Now.Num())
 		{
@@ -687,7 +758,7 @@ void AFFFactory::ShowMoved(const FfDraw& Draw)
 		{
 			continue;
 		}
-		FFFMovedView& View = Moved[Is.model];
+		FFFMovedView& View = In.Moved[Is.model];
 		if (View.Copies)
 		{
 			View.Now[View.Count] = FTransform(Facing(Is.turn, Is.rise), Place(Is.at));
@@ -696,7 +767,7 @@ void AFFFactory::ShowMoved(const FfDraw& Draw)
 			++View.Count;
 		}
 	}
-	for (TPair<uint32, FFFMovedView>& Each : Moved)
+	for (TPair<uint32, FFFMovedView>& Each : In.Moved)
 	{
 		FFFMovedView& View = Each.Value;
 		if (!View.Copies || (View.Count == 0 && View.Used == 0))
@@ -714,33 +785,48 @@ void AFFFactory::ShowMoved(const FfDraw& Draw)
 
 void AFFFactory::ShowLights(const FVector& From, float Clock)
 {
-	TArray<TPair<float, FVector>> Near;
-	for (const TPair<FIntPoint, TArray<FVector>>& Square : Burning)
+	struct FNear
 	{
-		const FVector2D Middle((Square.Key.Y + 0.5) * SquareSide, (Square.Key.X + 0.5) * SquareSide);
-		if (FVector2D::Distance(Middle, FVector2D(From)) > LightsWithin + SquareSide)
+		/** In the size of its fire, as it looks. */
+		float Far;
+		FVector At;
+		int32 Scale;
+	};
+	TArray<FNear> Near;
+	for (const FFFSizedView* In : {&Built, &Land})
+	{
+		for (const TPair<FIntPoint, TArray<FVector>>& Square : In->Burning)
 		{
-			continue;
-		}
-		for (const FVector& At : Square.Value)
-		{
-			const float Far = FVector::Dist(At, From);
-			if (Far < LightsWithin)
+			const FVector2D Middle((Square.Key.Y + 0.5) * SquareSide, (Square.Key.X + 0.5) * SquareSide);
+			if (FVector2D::Distance(Middle, FVector2D(In->Seen)) > LightsWithin + SquareSide)
 			{
-				Near.Emplace(Far, At);
+				continue;
+			}
+			for (const FVector& At : Square.Value)
+			{
+				const float Far = FVector::Dist(At, In->Seen);
+				if (Far < LightsWithin)
+				{
+					Near.Add({Far, In->Root->GetComponentTransform().TransformPosition(At), In->Scale});
+				}
 			}
 		}
 	}
-	Near.Sort([](const TPair<float, FVector>& A, const TPair<float, FVector>& B) { return A.Key < B.Key; });
-	// Lights at the edge are dim, so that nobody sees them come and go.
-	const float Edge = Near.IsValidIndex(MostLights) ? Near[MostLights].Key : LightsWithin;
-	const int32 Count = FMath::Min(Near.Num(), MostLights);
-	while (Lights.Num() < Count)
+	Near.Sort([](const FNear& A, const FNear& B) { return A.Far < B.Far; });
+	std::vector<FFFires::Lights::Fire> Told;
+	Told.reserve(Near.Num());
+	for (const FNear& Each : Near)
+	{
+		// In millimetres of the land; 16 km each way and 65 m up before two could be taken for one.
+		const auto Whole = [](double Cm, uint64 Most) { return uint64(FMath::RoundToInt64(Cm * 10.0)) & Most; };
+		Told.push_back({Whole(Each.At.X, 0xffffff) << 40 | Whole(Each.At.Y, 0xffffff) << 16 | Whole(Each.At.Z, 0xffff), Each.Far});
+	}
+	const std::vector<FFFires::Lit>& Given = Shining.Give(Told, size_t(FMath::Max(MostLights, 0)), size_t(FMath::Max(FireShadows.GetValueOnGameThread(), 0)), LightsWithin);
+	while (Lights.Num() < int32(Given.size()))
 	{
 		UPointLightComponent* Light = NewObject<UPointLightComponent>(this);
 		Light->SetMobility(EComponentMobility::Movable);
 		Light->SetCastShadows(false);
-		Light->SetAttenuationRadius(700.f);
 		Light->SetLightColor(FLinearColor(1.f, 0.42f, 0.13f));
 		Light->SetIntensityUnits(ELightUnits::Candelas);
 		Light->SetupAttachment(RootComponent);
@@ -749,14 +835,23 @@ void AFFFactory::ShowLights(const FVector& From, float Clock)
 	}
 	for (int32 i = 0; i < Lights.Num(); ++i)
 	{
-		const bool bUsed = i < Count;
-		Lights[i]->SetVisibility(bUsed);
-		if (bUsed)
+		const FFFires::Lit Is = Given[i];
+		UPointLightComponent& Light = *Lights[i];
+		Light.SetVisibility(Is.Fire >= 0);
+		if (Is.Fire < 0)
 		{
-			const float Flicker = 0.85f + 0.15f * FMath::Sin(Clock * 9.f + i * 2.4f) * FMath::Cos(Clock * 23.f + i);
-			const float Strength = FMath::Clamp((Edge - Near[i].Key) / (Edge * 0.3f), 0.f, 1.f);
-			Lights[i]->SetWorldLocation(Near[i].Value);
-			Lights[i]->SetIntensity(40.f * Strength * Flicker);
+			continue;
 		}
+		const FNear& Fire = Near[Is.Fire];
+		const float Flicker = 0.85f + 0.15f * FMath::Sin(Clock * 9.f + i * 2.4f) * FMath::Cos(Clock * 23.f + i);
+		// Only what is new: a light that stays as it is keeps its shadows.
+		if (!Light.GetComponentLocation().Equals(Fire.At, 0.01))
+		{
+			Light.SetWorldLocation(Fire.At);
+		}
+		Light.SetCastShadows(Is.bShadows);
+		// A small fire lights up what is near it as brightly as a large one, and no more than that.
+		Light.SetAttenuationRadius(Is.Within / Fire.Scale);
+		Light.SetIntensity(40.f * Is.Strength * Flicker / FMath::Square(float(Fire.Scale)));
 	}
 }

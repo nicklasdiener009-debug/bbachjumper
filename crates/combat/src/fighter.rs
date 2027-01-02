@@ -12,6 +12,10 @@ pub const PARTS: i64 = 4;
 pub const POWER: u8 = 1;
 pub const BRACE: u8 = 2;
 pub const DODGE: u8 = 4;
+/// Head and chest go down under what comes high, and with a step to a side they lean out of its way.
+pub const DUCK: u8 = 8;
+/// A kick; ducked it goes low, and with the guard up it is a shove.
+pub const KICK: u8 = 16;
 /// What a client may send for one step. `seen` = the enemy step its screen showed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Input {
@@ -32,7 +36,7 @@ impl Input {
         self.pitch = self.pitch.clamp((l.pitch_low * 1000) as i32, (l.pitch_high * 1000) as i32);
         self.face = (self.face as i64).rem_euclid(TURN) as i32;
         self.reach = self.reach.clamp(-1, 1);
-        self.buttons &= 7;
+        self.buttons &= 31;
         self.left = self.left.clamp(-100, 100);
         self.forward = self.forward.clamp(-100, 100);
         self
@@ -178,6 +182,10 @@ macro_rules! fighter {
             pub with: i64,
             /// What they are about to do in a hold, see `hold`.
             pub act: i64,
+            /// Steps into a duck, up to what the rules say.
+            pub low: i64,
+            /// How far head and chest are out of line, in mm to the left of the fighter.
+            pub lean: i64,
             /// What they fight with and wear. It belongs to the player, not to the fight: it is not in the bytes, and
             /// whoever reads a fight gives it again with `Fight::arm`.
             pub gear: Gear,
@@ -212,7 +220,7 @@ macro_rules! fighter {
                 $($(self.$field.put(out);)*)*
                 $(self.$list.iter().for_each(|n| n.put(out));)*
                 $(self.$flag.put(out);)*
-                let late = [self.steady, self.down, self.taken, self.with, self.act];
+                let late = [self.steady, self.down, self.taken, self.with, self.act, self.low, self.lean];
                 if late != [0; LATE.len()] {
                     // the last flag carries the news that more follows
                     out.pop();
@@ -236,7 +244,7 @@ macro_rules! fighter {
                     if late == [0; LATE.len()] {
                         return Err(Bad::Value);
                     }
-                    [f.steady, f.down, f.taken, f.with, f.act] = late;
+                    [f.steady, f.down, f.taken, f.with, f.act, f.low, f.lean] = late;
                 }
                 // the gear stays the plain one
                 Ok(f)
@@ -245,11 +253,12 @@ macro_rules! fighter {
     };
 }
 
-/// Saves from before fighters could be knocked down lack five numbers. They only follow when one of them isn't zero,
+/// Saves from before fighters could be knocked down lack seven numbers. They only follow when one of them isn't zero,
 /// and then the last flag says so.
 const LATER: u8 = 2;
-/// The least and most of `steady`, `down`, `taken`, `with` and `act`.
-pub(crate) const LATE: [(i64, i64); 5] = [(0, 1000), (0, 10_000), (0, 1_000_000), (0, 64), (0, 5)];
+/// The least and most of `steady`, `down`, `taken`, `with`, `act`, `low` and `lean`.
+pub(crate) const LATE: [(i64, i64); 7] =
+    [(0, 1000), (0, 10_000), (0, 1_000_000), (0, 64), (0, 5), (0, 1000), (-1000, 1000)];
 
 fn longest(low: i64, high: i64) -> i64 {
     if low.abs() > high {
@@ -307,8 +316,8 @@ fighter! {
     dodge [-200 200],
     /// The way of the dodge, in percent.
     dodge_x dodge_z [-100 100],
-    /// Which part of a strike this is: `FREE` to `HOLD`.
-    phase [0 6],
+    /// Which part of a strike this is: `FREE` to `KICK_PHASE`.
+    phase [0 7],
     /// For how many steps.
     t [-100 1_000_000],
     /// From where on the clock it comes.
@@ -350,6 +359,8 @@ pub const OPEN: i64 = 4;
 pub const DOWN: i64 = 5;
 /// Joined to somebody else, see `hold`. What they are in it is in `spent`.
 pub const HOLD: i64 = 6;
+/// Kicking or shoving, see `kick`. Which is in `spent`.
+pub const KICK_PHASE: i64 = 7;
 pub const LIES: i64 = 0;
 pub const COVERS: i64 = 1;
 pub const ROLLS: i64 = 2;
@@ -409,6 +420,9 @@ impl Fighter {
             DOWN => 100 - (100 - FLAT) * self.down.min(FALLS) / FALLS,
             HOLD if self.spent == PINNED => 100 - (100 - FLAT) * self.down.min(FALLS) / FALLS,
             HOLD if self.spent == PINS => 100 - (100 - KNEELS) * self.down.min(FALLS) / FALLS,
+            _ if self.low > 0 && r.duck.steps > 0 => {
+                100 - (100 - r.duck.tall_pct) * self.low.min(r.duck.steps) / r.duck.steps
+            }
             _ => 100,
         }
     }
@@ -495,7 +509,9 @@ impl Fighter {
         self.part_with(&self.pose(r), i, self.tall(r))
     }
     pub(crate) fn part_with(&self, pose: &Pose, i: usize, tall: i64) -> (V3, V3, i64) {
-        match i {
+        // head, chest and shoulders go out of line
+        let out = if matches!(i, 0 | 1 | 3 | 4) { self.lean } else { 0 };
+        let part = match i {
             0 => (self.local(0, 1610, 30, tall), self.local(0, 1720, 30, tall), 105),
             1 => (self.local(0, 1200, 0, tall), self.local(0, 1420, 0, tall), 165),
             2 => (self.local(0, 960, 0, tall), self.local(0, 1130, 0, tall), 150),
@@ -510,7 +526,9 @@ impl Fighter {
             }
             5 => (self.local(100, 880, 0, tall), self.local(130, 90, 170, tall), 75),
             _ => (self.local(-100, 880, 0, tall), self.local(-140, 90, -150, tall), 75),
-        }
+        };
+        let side = self.local(out, 0, 0, 100) - self.local(0, 0, 0, 100);
+        (part.0 + side, part.1 + side, part.2)
     }
 }
 

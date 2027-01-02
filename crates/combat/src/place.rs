@@ -37,6 +37,12 @@ impl Field {
         rules.mv.arena_radius = REACH;
         rules
     }
+    /// A field around this place. Its middle lies on a whole millimetre of who fights: then what stands at a wall still
+    /// stands at it, to the last 1/100 mm, when a fight goes over from one field to another.
+    pub fn around(at: Pos, scale: i32) -> Self {
+        let whole = |n: i32| n.div_euclid(scale) * scale;
+        Self { middle: Pos::new(whole(at.x), whole(at.y), whole(at.z)), scale }
+    }
     /// Is this place near enough to take part?
     pub fn holds(&self, at: Pos) -> bool {
         let (x, z) = self.away(at);
@@ -103,9 +109,9 @@ impl Field {
         input: &[Input],
     ) -> Vec<Event> {
         let walls = self.walls(solids, &fight.fighters);
-        let land = |x: i64, z: i64| {
-            let at = self.place(v(x, 0, z));
-            (self.up(ground.floor(Pos { y: self.middle.y, ..at })), ground.inside(at.x, at.z))
+        let land = |p: V3| {
+            let at = self.place(p);
+            (self.up(ground.floor(at)), ground.inside(at.x, at.z))
         };
         fight.step(rules, &Around { walls: &walls, land: &land, reach }, input)
     }
@@ -126,9 +132,9 @@ impl Field {
         // a ghost that isn't alive is not near, and nothing around it matters
         let near: Vec<Fighter> = [*own].into_iter().chain(ghosts.iter().map(|g| g.0).filter(|g| g.alive)).collect();
         let walls = self.walls(solids, &near);
-        let land = |x: i64, z: i64| {
-            let at = self.place(v(x, 0, z));
-            (self.up(ground.floor(Pos { y: self.middle.y, ..at })), ground.inside(at.x, at.z))
+        let land = |p: V3| {
+            let at = self.place(p);
+            (self.up(ground.floor(at)), ground.inside(at.x, at.z))
         };
         let around = Around { walls: &walls, land: &land, reach: &|_, _| Reach::Pushes };
         let mut out = vec![];

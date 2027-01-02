@@ -357,7 +357,9 @@ fn any_input_is_harmless() {
                 // the arms' limits, and what a blade can turn further in a quarter of a step
                 assert!(b.yaw.abs() <= 123_000 && (-83_000..=123_000).contains(&b.pitch), "{} {}", b.yaw, b.pitch);
                 assert!(turn(b.body, a.body).abs() <= 4_100);
-                assert!((0..=100_000).contains(&b.stamina) && b.life <= a.life && (FREE..=HOLD).contains(&b.phase));
+                assert!(
+                    (0..=100_000).contains(&b.stamina) && b.life <= a.life && (FREE..=KICK_PHASE).contains(&b.phase)
+                );
                 assert!(b.lift.abs() <= 300 * MM && b.reach.abs() <= 300 * MM);
             }
         }
@@ -2183,8 +2185,8 @@ fn fights_come_together_and_part() {
     let (mut events, mut moves, mut under_way) = (0, 0, 0);
     for _ in 0..3000 {
         let inputs = [crowds[0].input(&one.fighters, one.step), crowds[1].input(&two.fighters, two.step)];
-        let level = |_: i64, _: i64| (0, true);
-        let raised = |_: i64, _: i64| (3000 * MM, true);
+        let level = |_: V3| (0, true);
+        let raised = |_: V3| (3000 * MM, true);
         let mut expected = one.step(&r, &Around { walls: &[], land: &level, reach: &|_, _| Reach::Wounds }, &inputs[0]);
         expected.extend(two.step(&r, &Around { walls: &[], land: &level, reach: &|_, _| Reach::Wounds }, &inputs[1]));
         let mut got = match &mut parted {
@@ -2248,6 +2250,56 @@ fn a_field_can_move() {
     assert!(a.put(&mut x, at, 7) && b.put(&mut y, at, 7));
     let by = a.shift(&b);
     assert_eq!((x.x + by.x, x.floor + by.y, x.z + by.z), (y.x, y.floor, y.z));
+}
+
+/// On a finer land, too, whoever stands at a wall stands at it in the next field, to the last 1/100 mm.
+#[test]
+fn a_wall_is_where_it_was_in_every_field() {
+    let r = Field::rules(rules());
+    for scale in 1..=16 {
+        let mut n = 0;
+        let mut spot = || {
+            n += 1;
+            Pos::new(n * 7919i32 % 100_003 - 50_000, n * 31 % 997, n * 104_729 % 99_991 - 50_000)
+        };
+        for _ in 0..200 {
+            let (a, b, at) = (Field::around(spot(), scale), Field::around(spot(), scale), spot());
+            let [mut x, mut y] = [Fighter::new(&r, 0); 2];
+            assert!(a.put(&mut x, at, 7) && b.put(&mut y, at, 7));
+            let by = a.shift(&b);
+            assert_eq!((x.x + by.x, x.floor + by.y, x.z + by.z), (y.x, y.floor, y.z), "scale {scale}");
+            assert_eq!(b.stands(&y).0, at);
+        }
+    }
+}
+
+/// A field asks for the floor at the height of who stands there, not at its own middle: under a hill may be a mine.
+#[test]
+fn a_mine_below_does_not_pull_anybody_in() {
+    struct Mined;
+    impl ff_api::Ground for Mined {
+        fn height(&self, _: i32, _: i32) -> i32 {
+            9000
+        }
+        fn floor(&self, at: Pos) -> i32 {
+            if at.y < 5000 {
+                0
+            } else {
+                9000
+            }
+        }
+        fn inside(&self, _: i32, _: i32) -> bool {
+            true
+        }
+    }
+    let r = Field::rules(rules());
+    let field = Field::around(Pos::new(20_000, 4000, 0), 1);
+    let (mut fight, at) = (Fight::default(), Pos::new(0, 9000, 0));
+    let mut f = Fighter::new(&r, 0);
+    assert!(field.put(&mut f, at, 0));
+    fight.join(f);
+    (0..60).for_each(|_| drop(field.step(&mut fight, &r, &Mined, &Built(vec![]), &|_, _| Reach::Wounds, &[Input::default()])));
+    assert_eq!(field.stands(&fight.fighters[0]).0, at);
 }
 
 /// However far somebody without a sword is moved in one step, their fight can be saved and read again.
@@ -2547,6 +2599,9 @@ fn old_content_fights_as_before() {
             .iter()
             .any(|end| id.starts_with("fight_") && id.ends_with(end))
             || [
+                "fight_kick_",
+                "fight_duck_",
+                "fight_punch_",
                 "fight_ground_",
                 "fight_hold_",
                 "fight_grab_",
@@ -3124,4 +3179,86 @@ fn armour_slows_the_start() {
         (z - duel.fighters[0].z).abs()
     };
     assert!(after("plate") < after("work"));
+}
+
+/// Ducking lets a high blow pass and leaning takes the head out of line, both at a price.
+#[test]
+fn ducking_and_leaning() {
+    let r = rules();
+    let after = |input: Input, n: u32| {
+        let mut duel = Fight::duel(&r);
+        for seen in 1..=n {
+            duel.step(&r, &Around::level(&[]), &[Input { seen, ..input }]);
+        }
+        duel.fighters[0]
+    };
+    let stood = after(Input::default(), 40);
+    let low = after(Input { buttons: DUCK, ..Input::default() }, 40);
+    let leaned = after(Input { buttons: DUCK, left: 100, ..Input::default() }, 40);
+    let head = |f: &Fighter| f.part(&r, 0).1;
+    assert!(head(&low).y < head(&stood).y - 300 * MM);
+    assert!(low.stamina < stood.stamina);
+    assert_eq!((leaned.x, leaned.z), (stood.x, stood.z), "the feet stay");
+    assert!(hyp(head(&leaned).x - head(&stood).x, head(&leaned).z - head(&stood).z) > 200 * MM);
+    assert_eq!(after(Input::default(), 40).low, 0);
+    assert_eq!(Fighter::from_bytes(&leaned.to_bytes()), Ok(leaned));
+}
+
+/// Two an arm's length apart; the first kicks with these buttons while the other does this.
+fn kicks(r: &Rules, buttons: u8, other: Input) -> (Fight, Vec<Event>) {
+    let mut duel = Fight::duel(r);
+    (duel.fighters[0].z, duel.fighters[1].z) = (-500 * MM, 500 * MM);
+    // empty hands, or their swords push the two apart before the foot is up
+    duel.fighters.iter_mut().for_each(|f| f.gear.weapon = FISTS);
+    let mut all = vec![];
+    for n in 1..80u32 {
+        let a = Input { buttons: if n < 4 { buttons } else { 0 }, seen: n, ..Input::default() };
+        all.extend(duel.step(r, &Around::level(&[]), &[a, Input { face: 180_000, seen: n, ..other }]));
+    }
+    (duel, all)
+}
+
+/// A kick hurts a little and makes room, a guard takes most of it, a low one passes the guard, a shove hurts nobody, and
+/// out of reach nothing happens.
+#[test]
+fn kicks_and_the_shove() {
+    let r = rules();
+    let full = r.life * 1000;
+    let stood = kicks(&r, KICK, Input::default()).0;
+    assert!(stood.fighters[1].life < full && stood.fighters[1].z > 700 * MM);
+    let guard = Input { buttons: BRACE, ..Input::default() };
+    let (held, events) = kicks(&r, KICK, guard);
+    assert!(held.fighters[1].life > stood.fighters[1].life);
+    assert!(events.iter().any(|e| e.what == What::Block));
+    let low = kicks(&r, KICK | DUCK, guard).0;
+    assert!(low.fighters[1].health[5] + low.fighters[1].health[6] < 12_000);
+    let (shoved, _) = kicks(&r, KICK | BRACE, Input::default());
+    assert!(shoved.fighters[1].life == full && shoved.fighters[1].z > 700 * MM);
+    let mut far = Fight::duel(&r);
+    let events = (1..80)
+        .flat_map(|n| far.step(&r, &Around::level(&[]), &[Input { buttons: KICK, seen: n, ..Input::default() }]))
+        .count();
+    assert_eq!(events, 0);
+    // it costs breath and one can't follow the other at once
+    assert!(stood.fighters[0].stamina < 100_000);
+}
+
+/// Two kicks in the same step both land, a wall stops one, and covering up on the ground helps against it.
+#[test]
+fn kicks_are_fair() {
+    let r = rules();
+    let both = |walls: &[Wall]| {
+        let mut duel = Fight::duel(&r);
+        (duel.fighters[0].z, duel.fighters[1].z) = (-500 * MM, 500 * MM);
+        duel.fighters.iter_mut().for_each(|f| f.gear.weapon = FISTS);
+        for n in 1..40u32 {
+            let i = Input { buttons: if n < 4 { KICK } else { 0 }, seen: n, ..Input::default() };
+            duel.step(&r, &Around::level(walls), &[i, Input { face: 180_000, ..i }]);
+        }
+        duel
+    };
+    let open = both(&[]);
+    assert!(open.fighters.iter().all(|f| f.life < r.life * 1000));
+    let wall = Wall { low: v(-2000 * MM, 0, -20 * MM), high: v(2000 * MM, 2000 * MM, 20 * MM) };
+    assert!(both(&[wall]).fighters.iter().all(|f| f.life == r.life * 1000));
 }

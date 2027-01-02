@@ -24,6 +24,12 @@ namespace
 	constexpr double MostLate = 3.0;
 	/// From the feet to the eyes, in centimetres. Farther away the camera shows something else than what the player sees.
 	constexpr double EyesNear = 350.0;
+	/// In a fight the own hands are drawn so much farther out, in centimetres, than the rules have them, and up to so much
+	/// higher. There, at the height of the belt, somebody who looks ahead sees neither their fists nor the hilt.
+	constexpr double FightUp = 26.0, FightOn = 14.0;
+	/// The full height is for hands so far below the eyes. Nearer to them it is less, and nothing at their height: an arm
+	/// that is raised for a blow would hide the other one.
+	constexpr double FightLow = 43.0;
 }
 
 void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, float Time)
@@ -32,7 +38,9 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
 	UCameraComponent* Camera = Pawn && Player->GetViewTarget() == Pawn ? Pawn->FindComponentByClass<UCameraComponent>() : nullptr;
 	// Through the lens of a clockwork spider nobody sees the own hands.
-	const bool bOwnEyes = Camera && Frame.me.player >= 0 && !Frame.steers && FVector::Dist(Camera->GetComponentLocation(), FFPlace::Vector(Frame.me.feet)) < EyesNear;
+	// Everything about the hands is in the body's own centimetres; `Size` takes them to those of the world.
+	const double Size = FFPerson::SizeOf(Frame.me);
+	const bool bOwnEyes = Camera && Frame.me.player >= 0 && !Frame.steers && FVector::Dist(Camera->GetComponentLocation(), FFPlace::Vector(Frame.me.feet)) < EyesNear * Size;
 	DrawOwnToolArm(Link, Frame, bOwnEyes ? Camera : nullptr, Time);
 	const FfSword* Sword = bOwnEyes ? FFPerson::SwordOf(Frame, uint32(Frame.me.player)) : nullptr;
 	const Work Now = bOwnEyes && !Sword ? FFPerson::Own(Frame) : Work{};
@@ -46,7 +54,8 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	const bool bReady = bOwnEyes && !Sword && (!bBusy || bSwings) && !Frame.riding && !(Frame.fights && Frame.fights->lies);
 	const bool bUp = bBusy || bReady || Bit || Skiff;
 	const FfPoint& Speed = Frame.me.speed;
-	In->ArmsReady.Go(Time, bReady, Frame.riding ? 0.f : float(FMath::Sqrt(Speed.x * Speed.x + Speed.z * Speed.z)), float(Speed.y), Frame.me.on_ground != 0,
+	const double Pace = FFPerson::Metre() / Size;
+	In->ArmsReady.Go(Time, bReady, Frame.riding ? 0.f : float(FMath::Sqrt(Speed.x * Speed.x + Speed.z * Speed.z) * Pace), float(Speed.y * Pace), Frame.me.on_ground != 0,
 		(Frame.moving & FF_SWIMS) != 0, Frame.waits_in_hand);
 	const float Before = Sword ? 0.f : In->ArmsUp;
 	In->ArmsUp = Sword ? 0.f : bOwnEyes ? FMath::FInterpConstantTo(In->ArmsUp, bUp ? 1.f : 0.f, Time, bBusy ? 7.f : 4.f) : 0.f;
@@ -64,6 +73,10 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 		return;
 	}
 	const FRotator View = Camera->GetComponentRotation();
+	if (Arms->GetRelativeScale3D().X != Size)
+	{
+		Arms->SetRelativeScale3D(FVector(Size));
+	}
 	if (Eyes != Camera || Arms->GetAttachParent() != Camera)
 	{
 		Eyes = Camera;
@@ -110,9 +123,14 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 			ArmsTool->SetVisibility(false);
 			ArmsExtra->SetVisibility(false);
 		}
-		Arms->SetWorldLocationAndRotation(FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn));
+		const FQuat Faces = FFPersonSpace::Facing(Sword->turn);
+		const std::vector<Place>& Shape = In->ArmsPose->Now;
+		const double Hands = FMath::Max(Shape[In->Moves.Arm[0][Wrist]].P.Y, Shape[In->Moves.Arm[1][Wrist]].P.Y) * 100.0;
+		const double Below = (Camera->GetComponentLocation().Z - FFPlace::Vector(Sword->feet).Z) / Size - Hands;
+		const double Raised = FightUp * FMath::Clamp(Below / FightLow, 0.0, 1.0);
+		Arms->SetWorldLocationAndRotation(FFPlace::Vector(Sword->feet) + Faces.RotateVector(FVector(0.0, FightOn, Raised)) * Size, Faces);
 		// One's own plates fall before one's feet, too.
-		LosePlates(Link, In->OwnPlates, FFPerson::Held(*Sword), FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn), In->Moves.Rest);
+		LosePlates(Link, In->OwnPlates, FFPerson::Held(*Sword), FFPlace::Vector(Sword->feet), FFPersonSpace::Facing(Sword->turn), Size, In->Moves.Rest);
 		return;
 	}
 	if (Skiff)
@@ -149,10 +167,10 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	What.bWithTool = Now.InHand >= 0;
 	What.Gesture = Now.Gesture;
 	What.GestureFor = Now.For;
-	What.Y = Frame.me.feet.y; // rungs stay where they are
+	What.Y = FFPlace::Vector(Frame.me.feet).Z / 100.0 / Size; // rungs stay where they are
 	if (const FInside::FThing* Thing = In->Things.Find(Now.At))
 	{
-		What.RungsFrom = Thing->Low[1];
+		What.RungsFrom = Thing->Low[1] / Size;
 	}
 	What.Own = In->ArmsReady;
 	What.bOwn = true;
@@ -222,7 +240,7 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	const FQuat Turn = Ahead * FFPersonSpace::Facing(0.0);
 	const float Down = 35.f * (1.f - FMath::SmoothStep(0.f, 1.f, In->ArmsUp));
 	const FVector From = -Turn.RotateVector(Eye) - FVector(0.0, 0.0, Down);
-	Arms->SetRelativeLocationAndRotation(From, Turn);
+	Arms->SetRelativeLocationAndRotation(From * Size, Turn);
 	if (!Bit)
 	{
 		return;
@@ -232,9 +250,9 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	for (int32 Side = 0; Side < Reins.Num(); ++Side)
 	{
 		const Place& Hand = In->ArmsPose->Now[In->Moves.Arm[Side][Wrist]];
-		const FVector Fist = (Turn.RotateVector(FFPersonSpace::To(Hand * In->Moves.GripOf(Side).P)) + From) * Smaller;
+		const FVector Fist = (Turn.RotateVector(FFPersonSpace::To(Hand * In->Moves.GripOf(Side).P)) + From) * Smaller * Size;
 		const FVector Holds = Camera->GetComponentTransform().TransformPositionNoScale(Fist * FVector(1.0, Wider, Wider));
 		const FVector Way = Horse->At + FFPersonSpace::Facing(Horse->Yaw).RotateVector(Side == 0 ? Bit->Left : Bit->Right) - Holds;
-		Reins[Side]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZX(Way, FVector::UpVector).ToQuat(), Holds, FVector(1.0, 1.0, Way.Size() / 100.0)));
+		Reins[Side]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZX(Way, FVector::UpVector).ToQuat(), Holds, FVector(Size, Size, Way.Size() / 100.0)));
 	}
 }

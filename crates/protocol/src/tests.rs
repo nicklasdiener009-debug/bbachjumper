@@ -142,7 +142,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         at: Some(EntityId(200)),
         in_hand: Some(ItemId(3)),
         worn: Worn([Some(ItemId(5)), None, None, None, None, None, Some(ItemId(300))]),
-        look: ff_api::Look::of([1, 1, 3, 0, 0, 0, 0, 0]).unwrap(),
+        look: ff_api::Look::of([1, 1, 3, 0, 0, 0, 0, 0, 0]).unwrap(),
     };
     vec![
         (
@@ -263,9 +263,9 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         ),
         (Doors { list: vec![(EntityId(200), true), (EntityId(3), false)] }, Reliable, vec![15, 2, 200, 1, 1, 3, 0]),
         (
-            World { name: "ab".into(), teams: vec![TeamCount { members: 2, online: 1, places: 4 }] },
+            World { name: "ab".into(), teams: vec![TeamCount { members: 2, online: 1, places: 4 }], private: true },
             Reliable,
-            vec![16, 2, 97, 98, 1, 2, 1, 4],
+            vec![16, 2, 97, 98, 1, 2, 1, 4, 1],
         ),
         (
             Mounts { step: 300, list: vec![mount], gone: vec![EntityId(6)] },
@@ -851,7 +851,7 @@ fn limits_hold_in_both_directions() {
         ClientMessage::Swings { list: vec![Swing { yaw: 180_001, ..swing(1) }] },
         ClientMessage::Swings { list: vec![Swing { pitch: i32::MIN, ..swing(1) }] },
         ClientMessage::Swings { list: vec![Swing { reach: 2, ..swing(1) }] },
-        ClientMessage::Swings { list: vec![Swing { buttons: 8, ..swing(1) }] },
+        ClientMessage::Swings { list: vec![Swing { buttons: 32, ..swing(1) }] },
     ];
     for message in bad {
         assert!(message.encode().is_err(), "{message:?}");
@@ -1029,7 +1029,7 @@ fn long_lists_are_split() {
             at: Some(EntityId(u32::MAX)),
             in_hand: Some(ItemId(u16::MAX)),
             worn: Worn([Some(ItemId(u16::MAX)); 7]),
-            look: ff_api::Look::of([4, 1, 5, 4, 2, 4, 4, 3]).unwrap(),
+            look: ff_api::Look::of([4, 1, 5, 4, 2, 4, 4, 3, 2]).unwrap(),
         })
         .collect();
     let mut back = Vec::new();
@@ -1407,6 +1407,9 @@ fn a_blade_makes_the_fighter_it_was_made_of() {
         SwordDoing::Down { how: 3 },
         SwordDoing::Holds { role: 0, act: 3 },
         SwordDoing::Holds { role: 5, act: 5 },
+        SwordDoing::Ducks { lean: -25, guards: false },
+        SwordDoing::Ducks { lean: 12, guards: true },
+        SwordDoing::Kicks { which: 1 },
     ];
     for doing in all {
         let one = Blade { doing, ..blade() };
@@ -1414,4 +1417,11 @@ fn a_blade_makes_the_fighter_it_was_made_of() {
     }
     // from very far away it takes no part
     assert!(!blade().fighter(&ff_combat::Field { middle: Pos::new(300_000, 0, 0), scale: 1 }, whole).alive);
+}
+
+/// Every button of a fight gets to the server.
+#[test]
+fn all_buttons_of_a_swing_are_possible() {
+    assert!(Swing { buttons: 31, ..swing(1) }.possible());
+    assert!(!Swing { buttons: 32, ..swing(1) }.possible());
 }

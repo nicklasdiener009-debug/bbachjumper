@@ -274,7 +274,7 @@ impl Fights {
                 groups.push(Err(g));
                 continue;
             }
-            let field = Field { middle, scale: self.scale };
+            let field = Field::around(middle, self.scale);
             let clock = (step - self.began) as u32;
             // whoever is new comes from a fight of their own
             let alone = |id: PlayerId| {
@@ -630,7 +630,7 @@ const FALLS: i32 = 1500 * 65536 / STEPS_PER_SECOND as i32;
 impl World {
     /// A fight of its own around this place.
     pub(crate) fn field_at(&self, middle: Pos) -> Field {
-        Field { middle, scale: self.scale() }
+        Field::around(middle, self.scale())
     }
 
     /// Everybody whose body stands here can be in a fight. Who rides can't, for now.

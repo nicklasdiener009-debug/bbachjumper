@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-#define FF_CLIENT_VERSION 7
+#define FF_CLIENT_VERSION 8
 
 typedef struct FfClient FfClient;
 
@@ -55,7 +55,8 @@ typedef struct FfOpen {
     size_t round_map_count;
 } FfOpen;
 
-/* A place in millimetres, exactly as in the simulation. */
+/* A place in millimetres, exactly as in the simulation: those of a builder, see FfFrame.scale. Only the land
+ * itself (ff_land, ff_tile, ff_buildings) is told in its own. */
 typedef struct FfPos { int32_t x, y, z; } FfPos;
 /* A place to draw at, in metres. */
 typedef struct FfPoint { double x, y, z; } FfPoint;
@@ -174,11 +175,11 @@ typedef struct FfWish {
     float yaw, pitch; /* only FF_FIGHT: where the hand points as seen from the body, in degrees, to the
                        * right and up; 0 and 50 is a blade at rest */
     int32_t reach;    /* 1 for a thrust, -1 for hands held close, else 0 */
-    uint32_t buttons; /* a sum of FF_STRIKE, FF_GUARD and FF_STEP_ASIDE */
+    uint32_t buttons; /* a sum of FF_STRIKE, FF_GUARD, FF_STEP_ASIDE, FF_DUCK and FF_KICK */
 } FfWish;
 
 /* FfWish.buttons */
-enum { FF_STRIKE = 1, FF_GUARD = 2, FF_STEP_ASIDE = 4 };
+enum { FF_STRIKE = 1, FF_GUARD = 2, FF_STEP_ASIDE = 4, FF_DUCK = 8, FF_KICK = 16 };
 
 /* Answers of ff_can and ff_machine, FfNote.why and FfLook.why. */
 enum {
@@ -269,6 +270,8 @@ typedef struct FfMe {
     FfPos arm_at;
     int32_t arm_carries;
     uint8_t plates, arm, arm_does, arm_reserved;
+    float body, body_before; /* as in FfBody */
+    uint64_t body_changed;
 } FfMe;
 
 /* Somebody else. The clockwork apprentices are among them: `player` is FF_APPRENTICES and the number of the stand. */
@@ -295,6 +298,10 @@ typedef struct FfBody {
     uint8_t arm;          /* tool arm: 0 none, 1 hook, 2 claw, 3 drill */
     uint8_t arm_does;     /* 0 rests, 1 reaches out, 2 holds on or works, 3 comes back */
     uint8_t arm_reserved;
+    float body;            /* how large to draw them beside the land: 1, or 1 / FfFrame.scale for a small builder, and
+                            * in between for a moment while that changes */
+    float body_before;     /* the same before the last change */
+    uint64_t body_changed; /* the tick of 50 ms of that change; 0: never */
 } FfBody;
 
 /* A deer, boar or hare in the wild. An arrow hunts it. */
@@ -517,7 +524,13 @@ enum {
     FF_KNOCKED_DOWN = 8, FF_COVERS_UP = 9, FF_ROLLS_AWAY = 10, FF_RISES = 11,
     /* joined to the nearest other one who is the other half of it: a hold on the feet, carried back after
      * somebody ran into them, and on the ground. The first of each two is the one who has hold */
-    FF_HAS_HOLD = 12, FF_IS_HELD = 13, FF_CARRIES = 14, FF_IS_CARRIED = 15, FF_PINS = 16, FF_IS_PINNED = 17
+    FF_HAS_HOLD = 12, FF_IS_HELD = 13, FF_CARRIES = 14, FF_IS_CARRIED = 15, FF_PINS = 16, FF_IS_PINNED = 17,
+    /* head and chest down; `spent` is 1 while they lean to the left and 2 to the right */
+    FF_DUCKS = 18,
+    /* a kick to the body, a low one to a leg, a shove with both hands */
+    FF_KICKS = 19, FF_KICKS_LOW = 20, FF_SHOVES = 21,
+    /* ducked with the guard up; `spent` as for FF_DUCKS */
+    FF_DUCKS_GUARDING = 22
 };
 
 /* Somebody with a sword in the hand, at the moment that is drawn. Whoever is also in FfFrame.bodies has
@@ -704,6 +717,8 @@ typedef struct FfFrame {
     const FfTool *tools; /* of the `bodies` whose `in_hand` is a tool that is put together from parts */
     size_t tool_count;
     FfTool own_tool; /* the same for `me.in_hand`, or for what waits in the hand */
+    uint32_t scale;  /* so many times larger than what is built is the land, and 1 in most worlds. All places and
+                      * lengths here count what a builder measures: divided by this they are those of the land */
 } FfFrame;
 
 /* What a machine is doing, or the first thing that keeps it from working. */
@@ -1162,7 +1177,8 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_TAME = 44, /* offers fodder to a wild horse, which is the team's then */
        FF_USE_TURN_HOUR = 45, /* held for 1.5 seconds it calls an early night over the whole world, FF_KEY_RAISE a storm */
        FF_USE_HOUR_RESTS = 46, /* the great clock was turned not long ago */
-       FF_USE_DRINK = 47 /* drink from the open water one stands at */ };
+       FF_USE_DRINK = 47, /* drink from the open water one stands at */
+       FF_USE_GIVE = 48 /* hand over what the great event asks for that one stands at */ };
 
 typedef struct FfHands {
     uint32_t size;
