@@ -272,7 +272,8 @@ pub struct Pattern {
 }
 
 /// Where pieces are worn. The first four are what a fight has always known.
-pub const PLACES: [&str; 9] = ["weapon", "head", "body", "limbs", "hands", "feet", "back", "belt", "tool"];
+pub const PLACES: [&str; 12] =
+    ["weapon", "head", "body", "limbs", "hands", "feet", "back", "belt", "tool", "shoulders", "arms", "second"];
 
 /// Something that is fitted to a piece, or a material of its first parts (`socket` "base").
 #[derive(Clone, Debug)]

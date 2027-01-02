@@ -26,6 +26,9 @@ fn number(content: &Content, id: &str) -> Result<i64, String> {
 }
 
 numbers! {
+    /// What the further pieces of armour cover, in percent of what lies under them: shoulders of the chest, a belt of
+    /// the belly, hands of each arm and feet of each leg. Arms of their own cover the arms in place of the limbs.
+    Places "place" { shoulders_pct, belt_pct, hands_pct, feet_pct }
     /// One weapon: lengths in mm, turning in degrees a second.
     Weapon "weapon" {
         length,
@@ -503,21 +506,29 @@ pub const FINE: u8 = 0x80;
 
 /// The goods from which a piece of armour is put on, by head, body or limbs and by make. Work clothes are free.
 pub fn armour_item(part: usize, make: u8) -> Option<&'static str> {
-    const ITEMS: [[&str; 3]; 3] = [
+    // in the order of `PLACES_OF_ARMOUR`
+    const ITEMS: [[&str; 3]; 8] = [
         ["padded_cap", "riveted_coif", "plate_helm"],
         ["padded_jack", "riveted_shirt", "plate_breast"],
         ["padded_hose", "riveted_hose", "plate_legs"],
+        ["padded_mantle", "riveted_mantle", "plate_pauldrons"],
+        ["padded_sleeves", "riveted_sleeves", "plate_bracers"],
+        ["padded_gloves", "riveted_mitts", "plate_gauntlets"],
+        ["padded_belt", "riveted_skirt", "plate_tassets"],
+        ["padded_shoes", "riveted_shoes", "plate_sabatons"],
     ];
     ITEMS.get(part)?.get(usize::from(make).checked_sub(1)?).copied()
 }
-/// The piece of armour that goods are, if they are one: for head, body or limbs, and its make.
+/// The piece of armour that goods are, if they are one: its place in `PLACES_OF_ARMOUR` and its make.
 pub fn armour_of(content: &Content, item: ItemId) -> Option<(usize, u8)> {
     let id = &content.item(item)?.id;
-    (0..3).flat_map(|part| (1..4).map(move |make| (part, make))).find(|(p, m)| armour_item(*p, *m) == Some(id))
+    (0..PLACES_OF_ARMOUR.len())
+        .flat_map(|part| (1..4).map(move |make| (part, make)))
+        .find(|(p, m)| armour_item(*p, *m) == Some(id))
 }
 
-/// What is smithed by hand, in one number: a weapon as `Gear` counts it, or from 16 on armour, 4 for each part of the body
-/// and in it the make.
+/// What is smithed by hand, in one number: a weapon as `Gear` counts it, or from 16 on armour, 4 for each place of
+/// armour and in it the make.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Smithed {
     Weapon(u8),
@@ -528,14 +539,14 @@ impl Smithed {
     pub fn from_number(n: u8) -> Option<Self> {
         match n {
             0..=15 => fine_item(n).map(|_| Self::Weapon(n)),
-            16..=27 => Some(Self::Armour { part: usize::from(n - 16) / 4, make: n & 3 }).filter(|s| s.item().is_some()),
+            16..=47 => Some(Self::Armour { part: usize::from(n - 16) / 4, make: n & 3 }).filter(|s| s.item().is_some()),
             _ => None,
         }
     }
     pub fn number(self) -> u8 {
         match self {
             Self::Weapon(n) => n,
-            Self::Armour { part, make } => 16 | (part as u8) << 2 | make,
+            Self::Armour { part, make } => 16 + ((part as u8) << 2) + make,
         }
     }
     /// The goods that it counts as.
@@ -559,7 +570,7 @@ impl Smithed {
             Self::Armour { part, make } => (part, make),
         };
         self.item().and_then(|item| content.find_item(item))?;
-        let place = ["head", "body", "limbs"].get(part)?;
+        let place = PLACES_OF_ARMOUR.get(part)?;
         let plies = Plies::from_packed(make, parts)?;
         let line = OF_LINES[usize::from(plies.line)];
         let shell = if make == 1 { OF_CLOTHS[usize::from(plies.shell)] } else { OF_SHELLS[usize::from(plies.shell)] };
@@ -773,6 +784,15 @@ pub fn scarred_mend_cost(
 
 /// The piece that covers each part of the body: head, body or limbs.
 pub const PIECE: [usize; 7] = [0, 1, 1, 2, 2, 2, 2];
+/// Where each armour part is worn, as `ff_content::PLACES` counts.
+pub const PLACE_OF_ARMOUR: [usize; 8] = [1, 2, 3, 9, 10, 4, 7, 5];
+/// Of the three pieces that covered everything once, the one under each place of armour.
+pub fn under(piece: usize) -> usize {
+    [0, 1, 2, 1, 2, 2, 1, 2][piece.min(7)]
+}
+/// The places for armour by their names in the balance data, as armour parts are numbered: first head, body and limbs,
+/// then the further ones.
+pub const PLACES_OF_ARMOUR: [&str; 8] = ["head", "body", "limbs", "shoulders", "arms", "hands", "belt", "feet"];
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Rules {
@@ -790,6 +810,7 @@ pub struct Rules {
     pub duck: Duck,
     pub kick: Kick,
     pub armour: [Make; 4],
+    pub places: Places,
     pub lines: [Line; 6],
     pub shells: [Shell; 10],
     pub cloths: [Shell; 4],
@@ -871,6 +892,11 @@ impl Rules {
         let mut rules = Self {
             weapons: Default::default(),
             armour: Default::default(),
+            // content from before there were further places has nothing to put on them
+            places: match content.balance.contains_key("fight_place_shoulders_pct") {
+                true => Places::read(content)?,
+                false => Places::default(),
+            },
             lines: Default::default(),
             shells: Default::default(),
             cloths: Default::default(),
@@ -1312,24 +1338,37 @@ impl Rules {
         Cow::Owned(w)
     }
     fn make(&self, f: &Fighter, piece: usize) -> &Make {
-        &self.armour[usize::from(make_of(f.gear.armour[piece]))]
+        &self.armour[usize::from(make_of(f.gear.worn(piece)))]
     }
     /// Its lining, and what it is of.
     fn plies(&self, f: &Fighter, piece: usize) -> (&Line, &Shell) {
-        let worn = f.gear.armour[piece];
+        let worn = f.gear.worn(piece);
         let plies = Plies::from_packed(make_of(worn), plies_of(worn)).unwrap_or_default();
         let shell = usize::from(plies.shell);
         let shell = if make_of(worn) > 1 { &self.shells[shell] } else { &self.cloths[shell] };
         (&self.lines[usize::from(plies.line)], shell)
     }
+    /// The armour parts over a part of the body: the one that covers it, and one that covers so much percent of it in
+    /// its stead. Arms of their own go before what covers the limbs.
+    pub fn layers(&self, gear: &Gear, part: usize) -> (usize, Option<(usize, i64)>) {
+        let p = &self.places;
+        let (main, extra, share) = match part {
+            0 => return (0, None),
+            1 => (1, 3, p.shoulders_pct),
+            2 => (1, 6, p.belt_pct),
+            3 | 4 if gear.worn(4) != 0 => (4, 5, p.hands_pct),
+            3 | 4 => (2, 5, p.hands_pct),
+            _ => (2, 7, p.feet_pct),
+        };
+        (main, (gear.worn(extra) != 0).then_some((extra, share.clamp(0, 100))))
+    }
     /// How much of a blow of `by` gets through to this part of `struck`, in percent.
     pub(crate) fn lets(&self, by: &Fighter, struck: &Fighter, part: usize) -> i64 {
-        self.keeps_out(
-            struck,
-            PIECE[part],
-            &self.weapons[usize::from(by.gear.weapon).min(self.weapons.len() - 1)],
-            by.stab,
-        )
+        let weapon = &self.weapons[usize::from(by.gear.weapon).min(self.weapons.len() - 1)];
+        let (main, extra) = self.layers(&struck.gear, part);
+        let under = self.keeps_out(struck, main, weapon, by.stab);
+        let Some((piece, share)) = extra else { return under };
+        (under * (100 - share) + self.keeps_out(struck, piece, weapon, by.stab) * share) / 100
     }
     fn keeps_out(&self, struck: &Fighter, piece: usize, weapon: &Weapon, stab: bool) -> i64 {
         let (line, shell) = self.plies(struck, piece);
@@ -1347,8 +1386,31 @@ impl Rules {
         f.gear.weapon == FISTS
     }
     pub(crate) fn light(&self, f: &Fighter) -> i64 {
+        // The head weighs as it is. Chest and belly are each half of what is on the body, arms and legs of what is on
+        // the limbs, and a further piece weighs on the share that it covers.
+        let mut sum = self.weighs(f, 0) * 200;
+        for part in [1, 2, 3, 5] {
+            let (main, extra) = self.layers(&f.gear, part);
+            let under = self.weighs(f, main);
+            sum += match extra {
+                Some((piece, share)) => under * (100 - share) + self.weighs(f, piece) * share,
+                None => under * 100,
+            };
+        }
         // whatever is hung onto somebody, they can still move
-        (100 - (0..3).map(|piece| self.weighs(f, piece)).sum::<i64>()).max(35)
+        (100 - sum / 200).max(35)
+    }
+    /// How much of a piece's weight counts, in halves of a percent: a further one weighs on what it covers.
+    fn share_of_weight(&self, piece: usize) -> i64 {
+        let p = &self.places;
+        match piece {
+            3 => p.shoulders_pct,
+            5 => p.hands_pct,
+            6 => p.belt_pct,
+            7 => p.feet_pct,
+            4 => 100,
+            _ => 200,
+        }
     }
     fn weighs(&self, f: &Fighter, piece: usize) -> i64 {
         let (line, shell) = self.plies(f, piece);
@@ -1386,13 +1448,18 @@ impl Rules {
             }
             Smithed::Armour { part, make } => {
                 let mut f = Fighter::new(self, 0);
-                f.gear.armour[part] = worn_as(make, parts);
+                match f.gear.armour.get_mut(part) {
+                    Some(piece) => *piece = worn_as(make, parts),
+                    None => {
+                        f.gear.tuned = f.gear.tuned.with_extra(part, worn_as(make, parts), &[0; ff_content::STAT_COUNT])
+                    }
+                }
                 let [sword, mace] = [0, 2].map(|w: usize| &self.weapons[w]);
                 let mut facts = vec![
                     ("cut", 100 - self.keeps_out(&f, part, sword, false)),
                     ("stab", 100 - self.keeps_out(&f, part, sword, true)),
                     ("blunt", 100 - self.keeps_out(&f, part, mace, false)),
-                    ("slows", self.weighs(&f, part)),
+                    ("slows", (self.weighs(&f, part) * self.share_of_weight(part) + 100) / 200),
                 ];
                 facts.extend(armour_item(part, make).and_then(lasts));
                 let weight = worth(content, &shell_name(make, Plies::from_packed(make, parts)?)).weight;

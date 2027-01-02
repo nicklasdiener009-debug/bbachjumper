@@ -322,10 +322,20 @@ Machines have a slot for a tool, and you choose what goes in. Nothing is best ev
 | Arrow (also by hand) | Joiner's Bench | 15 Plank, 30 Forged Nail | 60 Arrow |
 | Padded Cap (also by hand) | Weaving Shed | 15 Linen Cloth, 15 Linen Thread | 7.5 Padded Cap |
 | Padded Jack (also by hand) | Weaving Shed | 18.75 Linen Cloth, 15 Linen Thread | 3.75 Padded Jack |
-| Padded Sleeves and Hose (also by hand) | Weaving Shed | 15 Linen Cloth, 15 Linen Thread | 5 Padded Sleeves and Hose |
+| Padded Hose (also by hand) | Weaving Shed | 15 Linen Cloth, 15 Linen Thread | 5 Padded Hose |
+| Padded Mantle (also by hand) | Weaving Shed | 15 Linen Cloth, 15 Linen Thread | 7.5 Padded Mantle |
+| Padded Sleeves (also by hand) | Weaving Shed | 15 Linen Cloth, 15 Linen Thread | 7.5 Padded Sleeves |
+| Padded Gloves (also by hand) | Weaving Shed | 7.5 Linen Cloth, 15 Linen Thread | 7.5 Padded Gloves |
+| Padded Belt (also by hand) | Weaving Shed | 15 Linen Cloth, 7.5 Linen Thread | 7.5 Padded Belt |
+| Padded Shoes (also by hand) | Weaving Shed | 15 Linen Cloth, 15 Linen Thread | 7.5 Padded Shoes |
 | Riveted Coif | Joiner's Bench | 15 Iron Strap, 5 Linen Cloth | 5 Riveted Coif |
 | Riveted Shirt | Joiner's Bench | 22.5 Iron Strap, 5 Linen Cloth | 2.5 Riveted Shirt |
-| Riveted Sleeves and Chausses | Joiner's Bench | 20 Iron Strap, 6.667 Linen Cloth | 3.333 Riveted Sleeves and Chausses |
+| Riveted Chausses | Joiner's Bench | 20 Iron Strap, 6.667 Linen Cloth | 3.333 Riveted Chausses |
+| Riveted Mantle | Joiner's Bench | 18 Iron Strap, 6 Linen Cloth | 6 Riveted Mantle |
+| Riveted Sleeves | Joiner's Bench | 18 Iron Strap, 6 Linen Cloth | 6 Riveted Sleeves |
+| Riveted Mitts | Joiner's Bench | 12 Iron Strap, 6 Linen Cloth | 6 Riveted Mitts |
+| Riveted Skirt | Joiner's Bench | 24 Iron Strap, 6 Linen Cloth | 6 Riveted Skirt |
+| Riveted Shoes | Joiner's Bench | 18 Iron Strap, 6 Linen Cloth | 6 Riveted Shoes |
 | Felling Hatchet (also by hand) | Joiner's Bench | 12 Iron Bar, 6 Plank | 6 Felling Hatchet |
 | Miner's Pick (also by hand) | Joiner's Bench | 15 Iron Bar, 5 Plank | 5 Miner's Pick |
 | Field Sickle (also by hand) | Joiner's Bench | 15 Iron Bar, 15 Oak Peg | 7.5 Field Sickle |
@@ -581,7 +591,12 @@ Bronze wants a lot of copper and only a little tin. When several products share 
 | Tunnel-Baked Roof Tile | Tunnel Oven | 22.5 Clay, 1.875 Lead Bar | 30 Glazed Roof Tile |
 | Plate Helm | Joiner's Bench | 6 Steel Plate, 3 Tanned Leather | 3 Plate Helm |
 | Breast and Back Plate | Joiner's Bench | 7.5 Steel Plate, 3 Tanned Leather | 1.5 Breast and Back Plate |
-| Arm and Leg Harness | Joiner's Bench | 8 Steel Plate, 4 Tanned Leather | 2 Arm and Leg Harness |
+| Leg Harness | Joiner's Bench | 8 Steel Plate, 4 Tanned Leather | 2 Leg Harness |
+| Plate Pauldrons | Joiner's Bench | 7.5 Steel Plate, 3.75 Tanned Leather | 3.75 Plate Pauldrons |
+| Plate Bracers | Joiner's Bench | 7.5 Steel Plate, 3.75 Tanned Leather | 3.75 Plate Bracers |
+| Plate Gauntlets | Joiner's Bench | 3.75 Steel Plate, 3.75 Tanned Leather | 3.75 Plate Gauntlets |
+| Plate Tassets | Joiner's Bench | 7.5 Steel Plate, 3.75 Tanned Leather | 3.75 Plate Tassets |
+| Plate Sabatons | Joiner's Bench | 7.5 Steel Plate, 3.75 Tanned Leather | 3.75 Plate Sabatons |
 | Fine Longsword | Joiner's Bench | 6 Steel Bar, 1.5 Tanned Leather | 1.5 Fine Longsword |
 | Fine Axe | Joiner's Bench | 5.625 Steel Bar, 3.75 Timber Beam | 1.875 Fine Axe |
 | Fine Mace | Joiner's Bench | 7.5 Steel Bar, 1.875 Timber Beam | 1.875 Fine Mace |

@@ -1350,6 +1350,9 @@ fn a_plan_kept_on_the_screen_stays_during_play() {
     let mut p = Player::new();
     p.open(Screen::Planner);
     p.rest();
+    // The list of products is longer than the screen.
+    let x = p.menus.place_of("Iron Bar").expect("Iron Bar").center().x;
+    p.scroll(pos2(x, 450.0), -400.0);
     p.click("Iron Bar");
     p.rest();
     p.click("Keep on screen");

@@ -102,8 +102,9 @@ fn equals_the_slow_reference() {
     // has a sorter with two exits for what is too much.
     // Games 2, 4 and 16 build too little to tell anything, and 105 now makes a recipe with two liquids, which the
     // reference can't follow: changes of the content shuffled them.
-    // 42 and 56 buy a second tier, which none of the others does since the content grew.
-    for seed in [1, 3].into_iter().chain(5..16).chain(17..21).chain([102, 26, 131, 42, 56]) {
+    // 42 and 56 buy a second tier, which none of the others does since the content grew. 57 was added for a second tier
+    // without its key part, which the others no longer reach since the content grew again.
+    for seed in [1, 3].into_iter().chain(5..16).chain(17..21).chain([102, 26, 131, 42, 56, 57]) {
         let (mut f, mut s) = (Factory::new(&c, 1), Slow::new(&c));
         let mut m = Maker::new(&c, seed, 0);
         m.grid = true;
