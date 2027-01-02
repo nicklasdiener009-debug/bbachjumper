@@ -789,7 +789,11 @@ impl Rules {
         let mut rules = Self {
             weapons: Default::default(),
             armour: Default::default(),
-            places: Places::read(content)?,
+            // content from before there were further places has nothing to put on them
+            places: match content.balance.contains_key("fight_place_shoulders_pct") {
+                true => Places::read(content)?,
+                false => Places::default(),
+            },
             lines: Default::default(),
             shells: Default::default(),
             cloths: Default::default(),
@@ -1028,9 +1032,6 @@ fn before_gear(content: &Content) -> Content {
     let held = [("quick_steps", NEVER), ("quick_pct", 100), ("quick_reload_steps", 90), ("steady_steps", NEVER)];
     for (field, value) in held.into_iter().chain([("steady_pct", 100), ("tire_per_s", 0)]) {
         put(format!("fight_bow_{field}"), value);
-    }
-    for field in ["shoulders", "belt", "hands", "feet"] {
-        put(format!("fight_place_{field}_pct"), 0);
     }
     for make in MAKES {
         for (field, value) in [("cut", 100), ("blunt", 100), ("stab", 100), ("weight", 0)] {
