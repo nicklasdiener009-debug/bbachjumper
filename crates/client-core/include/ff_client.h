@@ -1070,7 +1070,8 @@ typedef struct FfLook {
     int32_t why;      /* FF_OK, or why it can't be done */
     const FfStack *cost; /* of all of it, also when it can't be done */
     size_t cost_count;
-    const uint32_t *marked; /* of FF_GHOST_SECTION: what moves, where it still stands. Empty for a copy */
+    const uint32_t *marked; /* of FF_GHOST_SECTION: what moves, where it still stands. Empty for a copy.
+                             * Of a FF_GHOST_BLOCK that is FF_BLOCKED: what stands in its way */
     size_t marked_count;
     const FfPiece *pieces; /* of FF_GHOST_SECTION: where everything would stand. `pos` and `turn` are its middle */
     size_t piece_count;
@@ -1218,6 +1219,14 @@ typedef struct FfEyes {
     FfPoint place; /* metres */
 } FfEyes;
 
+/* The camera behind the own body. Only what is seen changes: aim and reach stay with the eyes. */
+typedef struct FfCamera {
+    uint32_t size;
+    uint32_t behind; /* 0: there is no room behind, so `place` is the eyes */
+    FfPoint place;   /* metres, where to look from, in the direction of the eyes */
+    FfPoint aim;     /* metres, what the eyes aim at, to mark it on the screen */
+} FfCamera;
+
 /* The FF_CLIENT_VERSION the library was built with. */
 uint32_t ff_version(void);
 
@@ -1291,6 +1300,10 @@ int32_t ff_swap(FfClient *client, uint32_t list, int32_t id);
  * wants to see. `turn`: where they look, 1/65536 of a turn. Valid until the next ff_eyes or
  * ff_close. */
 const FfEyes *ff_eyes(FfClient *client, double seconds, double motion, uint32_t turn);
+/* For third person, once a frame after ff_eyes. `pitch` is upwards in radians; `distance` behind and
+ * `shoulder` to the right (below 0: left) in metres of the own body. Nothing solid comes between,
+ * and no land. NULL before the first ff_eyes. Valid until the next ff_camera or ff_close. */
+const FfCamera *ff_camera(FfClient *client, double seconds, uint32_t turn, double pitch, double distance, double shoulder);
 
 /* A machine, chest, junction, horse or cart, and up to `room` stacks of what is inside. */
 int32_t ff_machine(FfClient *client, uint32_t entity, FfMachine *machine, FfStack *inside, size_t room, size_t *count);

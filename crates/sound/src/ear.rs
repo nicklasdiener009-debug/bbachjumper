@@ -3,7 +3,7 @@
 //! Costs nothing for machines far away: they lie in cells of 32 m, and only the cells around the
 //! player are looked at. What runs beyond is one low murmur, from counts per tile of 128 m.
 
-use crate::book::{Book, By};
+use crate::book::{Book, By, Group};
 use crate::mixer::{Bed, Head, Room, Strike};
 use crate::{apart, Dice, Place, RATE};
 use std::collections::{BTreeMap, HashMap};
@@ -167,9 +167,9 @@ struct Own {
 }
 
 /// Remembers a sound for the subtitles, unless it is too far off to be heard.
-fn note(heard: &mut Vec<(usize, bool)>, book: &Book, head: Place, sound: usize, at: Option<Place>) {
+fn note(heard: &mut Vec<(usize, bool)>, book: &Book, head: Place, sound: usize, at: Option<Place>, size: f32) {
     let reach = book.sounds[sound].reach;
-    let near = at.is_none_or(|at| reach <= 0.0 || apart(at, head) < reach);
+    let near = at.is_none_or(|at| reach <= 0.0 || apart(at, head) < reach * size);
     // Nobody reads more than this between two looks; without a reader nothing piles up.
     if near && heard.len() < HEARD && !heard.contains(&(sound, at.is_none())) {
         heard.push((sound, at.is_none()));
@@ -177,6 +177,7 @@ fn note(heard: &mut Vec<(usize, bool)>, book: &Book, head: Place, sound: usize, 
 }
 
 pub struct Ear {
+    scale: f32,
     book: Arc<Book>,
     own: Own,
     machines: HashMap<u64, Standing>,
@@ -251,6 +252,7 @@ impl Ear {
             ],
         };
         Ok(Self {
+            scale: 1.0,
             book,
             own,
             machines: HashMap::new(),
@@ -381,8 +383,20 @@ impl Ear {
         self.snow = if snow.is_finite() { snow.clamp(0.0, 1.0) } else { 0.0 };
     }
 
-    /// Something that just happened. `strength`: 0 to 1, but no limit.
+    /// How many times larger the land is than what is built. Places stay in metres of what is built.
+    pub fn scale(&mut self, scale: f32) {
+        self.scale = scale;
+    }
+
+    /// Something that just happened. `strength`: 0 to 1, but no limit. What is built, and its menus, sound at their
+    /// size; people and the land at that of the land.
     pub fn happen(&mut self, sound: usize, at: Option<Place>, strength: f32) {
+        let of_land = self.book.sounds.get(sound).is_some_and(|s| matches!(s.group, Group::People | Group::Around));
+        self.happen_as(sound, at, strength, if of_land { self.scale } else { 1.0 });
+    }
+
+    /// The same of something that is `size` times as large as what is built.
+    pub fn happen_as(&mut self, sound: usize, at: Option<Place>, strength: f32, size: f32) {
         let Some(s) = self.book.sounds.get(sound) else { return };
         let takes = s.takes.len();
         let new = Strike {
@@ -393,10 +407,11 @@ impl Ear {
             gain: strength,
             pitch: self.dice.between(0.96, 1.04),
             reach: 1.0,
+            size,
             warns: true,
         };
         self.strikes.push(new);
-        note(&mut self.heard, &self.book, self.head.at, sound, at);
+        note(&mut self.heard, &self.book, self.head.at, sound, at, size);
     }
 
     /// The names of the sounds that happened within earshot since the last call, each with
@@ -410,9 +425,17 @@ impl Ear {
     /// A game event by its name in `data/events.json`; `which` of its sounds, when it has several.
     /// `false`: it has none.
     pub fn event(&mut self, name: &str, which: usize, at: Option<Place>) -> bool {
+        self.sound_of(name, which).inspect(|&s| self.happen(s, at, 1.0)).is_some()
+    }
+
+    /// The same of something that is `size` times as large as what is built.
+    pub fn event_as(&mut self, name: &str, which: usize, at: Option<Place>, size: f32) -> bool {
+        self.sound_of(name, which).inspect(|&s| self.happen_as(s, at, 1.0, size)).is_some()
+    }
+
+    fn sound_of(&self, name: &str, which: usize) -> Option<usize> {
         let sounds = self.book.event(name);
-        let sound = sounds.get(which).or_else(|| sounds.first()).copied();
-        sound.inspect(|&s| self.happen(s, at, 1.0)).is_some()
+        sounds.get(which).or_else(|| sounds.first()).copied()
     }
 
     /// Everybody on foot who may be heard, for this picture.
@@ -494,7 +517,7 @@ impl Ear {
 
     /// A sound of somebody's body: never the same take twice running.
     fn foot(&mut self, w: &Walker, sound: usize, gain: f32, pitch: f32, reach: f32) {
-        self.happen(sound, (!w.own).then_some(w.at), if w.own { gain * 0.5 } else { gain });
+        self.happen_as(sound, (!w.own).then_some(w.at), if w.own { gain * 0.5 } else { gain }, w.size);
         let takes = self.book.sounds[sound].takes.len();
         let soft = self.dice.between(0.85, 1.1);
         let Some(s) = self.strikes.last_mut() else { return };
@@ -504,7 +527,7 @@ impl Ear {
         }
         s.gain *= soft;
         s.pitch *= pitch;
-        (s.reach, s.warns) = (reach * w.size, !w.own && !w.friend);
+        (s.reach, s.warns) = (reach, !w.own && !w.friend);
     }
 
     /// Decides. `clock`: seconds on the clock of the drawing, starting again after 4096; `played`:
@@ -618,7 +641,8 @@ impl Ear {
                 let pitch = pitch * (1.0 + (dice.between(0.985, 1.015) - 1.0) * loose);
                 let at = Some(is.at);
                 let warns = false;
-                self.strikes.push(Strike { sound, take, when: sample(when), at, gain, pitch, reach: 1.0, warns });
+                let when = sample(when);
+                self.strikes.push(Strike { sound, take, when, at, gain, pitch, reach: 1.0, size: 1.0, warns });
             };
             if is.state == State::Running {
                 let turns = f64::from(is.rate) * TURNS;
@@ -677,7 +701,7 @@ impl Ear {
             }
             // That a machine stands still is news, unlike the noise of those that run.
             for s in &self.strikes[told..] {
-                note(&mut self.heard, &self.book, self.head.at, s.sound, s.at);
+                note(&mut self.heard, &self.book, self.head.at, s.sound, s.at, s.size);
             }
         }
     }
@@ -718,7 +742,7 @@ impl Ear {
             // As loud as all of them where they stand: the mixer takes the distance off again.
             let alone = 1.0 / apart(at, head).max(2.5).powi(2);
             let gain = (near / alone).sqrt().min(3.0);
-            self.beds.push(Bed { sound, at: Some(at), gain, pitch: pitch / near });
+            self.beds.push(Bed { sound, at: Some(at), gain, pitch: pitch / near, size: 1.0 });
         }
 
         // Everything that runs beyond, heard as one.
@@ -738,11 +762,11 @@ impl Ear {
             let away = apart(at, head).max(1.0);
             let near = std::array::from_fn(|n| head[n] + (at[n] - head[n]) * (2.0 / away).min(1.0));
             let gain = (loud / 40.0).sqrt().min(1.0);
-            self.beds.push(Bed { sound: self.own.murmur, at: Some(near), gain, pitch: 1.0 });
+            self.beds.push(Bed { sound: self.own.murmur, at: Some(near), gain, pitch: 1.0, size: 1.0 });
         }
 
         if let Some(at) = self.air.water {
-            self.beds.push(Bed { sound: self.own.water, at: Some(at), gain: 1.0, pitch: 1.0 });
+            self.beds.push(Bed { sound: self.own.water, at: Some(at), gain: 1.0, pitch: 1.0, size: self.scale });
         }
     }
 
@@ -755,7 +779,7 @@ impl Ear {
             Room::Cave => 0.0,
         };
         if self.air.room == Room::Cave {
-            self.beds.push(Bed { sound: self.own.cave, at: None, gain: 1.0, pitch: 1.0 });
+            self.beds.push(Bed { sound: self.own.cave, at: None, gain: 1.0, pitch: 1.0, size: 1.0 });
         }
         // On the ground around the player, or on the roof above.
         let falls = match self.air.room {
@@ -770,7 +794,7 @@ impl Ear {
             // Twice the drops are half as loud again; hard rain also falls in bigger drops, which sound lower.
             let gain = much * wet * self.rain.sqrt();
             if gain > 0.01 {
-                self.beds.push(Bed { sound, at: None, gain, pitch: 1.1 - 0.2 * self.rain });
+                self.beds.push(Bed { sound, at: None, gain, pitch: 1.1 - 0.2 * self.rain, size: 1.0 });
             }
         }
         let breath = 0.75 + 0.25 * (self.now * 0.21).sin() as f32 * (self.now * 0.083).cos() as f32;
@@ -780,7 +804,7 @@ impl Ear {
             let gain = gain * self.air.share(by, self.rain, self.snow) * open * if windy { breath } else { 1.0 };
             if gain > 0.01 {
                 let pitch = if windy { 0.9 + 0.2 * self.air.wind } else { 1.0 };
-                self.beds.push(Bed { sound: *sound, at: None, gain, pitch });
+                self.beds.push(Bed { sound: *sound, at: None, gain, pitch, size: 1.0 });
             }
         }
     }
@@ -808,10 +832,11 @@ impl Ear {
         }
     }
 
-    /// Somewhere around the player.
+    /// Somewhere around the player, in metres of the land.
     fn call(&mut self, sound: usize, away: f32, high: f32, gain: f32) {
         let turn = self.dice.between(0.0, std::f32::consts::TAU);
-        let [x, y, z] = self.head.at;
-        self.happen(sound, Some([x + away * turn.sin(), y + high, z + away * turn.cos()]), gain);
+        let ([x, y, z], scale) = (self.head.at, self.scale);
+        let (away, high) = (away * scale, high * scale);
+        self.happen_as(sound, Some([x + away * turn.sin(), y + high, z + away * turn.cos()]), gain, scale);
     }
 }

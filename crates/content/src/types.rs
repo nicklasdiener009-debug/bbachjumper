@@ -286,6 +286,8 @@ pub struct Machine {
     pub gives_for_worth: Option<ItemId>,
     /// A table: the hungry and thirsty of its team take servings out of it by themselves.
     pub serves: bool,
+    /// A chest: what somebody of its team makes by hand near it takes what the bag lacks out of it.
+    pub for_hands: bool,
     /// How many recipes it works through in turn; 0 or 1: one recipe. A machine that saves
     /// already hold must keep having it or not: the save says more for one that has it.
     pub pattern: u8,

@@ -52,6 +52,8 @@ pub struct Strike {
     pub pitch: f32,
     /// Stretches how far it is heard.
     pub reach: f32,
+    /// How large what sounds is beside what is built: all its distances count in metres of its own.
+    pub size: f32,
     /// Turns the rest down, if its rank says so.
     pub warns: bool,
 }
@@ -62,6 +64,8 @@ pub struct Bed {
     pub at: Option<Place>,
     pub gain: f32,
     pub pitch: f32,
+    /// As that of a [`Strike`].
+    pub size: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -224,7 +228,7 @@ impl Mixer {
         let same = |v: &Voice| self.book.sounds[v.strike.sound].group == group;
         if self.strikes.iter().filter(|v| same(v)).count() >= LIMITS[group as usize] {
             // The quietest of its group makes room, or it is the new one itself.
-            let loud = |s: &Strike| s.gain * self.weight(s.at, carries(&self.book.sounds[s.sound], s.reach));
+            let loud = |s: &Strike| s.gain * self.weight(s.at, s.size, carries(&self.book.sounds[s.sound], s.reach));
             let left = |v: &Voice| {
                 let take = &self.book.sounds[v.strike.sound].takes[v.strike.take];
                 1.0 - (v.at / take.len() as f64) as f32
@@ -256,8 +260,8 @@ impl Mixer {
     }
 
     /// How much of a sound is left at its distance.
-    fn weight(&self, at: Option<Place>, reach: (f32, f32)) -> f32 {
-        at.map_or(1.0, |at| fades(apart(at, self.head.at), reach))
+    fn weight(&self, at: Option<Place>, size: f32, reach: (f32, f32)) -> f32 {
+        at.map_or(1.0, |at| fades(apart(at, self.head.at) / size, reach))
     }
 
     /// Fills left and right in turn.
@@ -276,7 +280,7 @@ impl Mixer {
 
         for v in &self.strikes {
             let s = &book.sounds[v.strike.sound];
-            let heard = self.weight(v.strike.at, carries(s, v.strike.reach)) > 0.03;
+            let heard = self.weight(v.strike.at, v.strike.size, carries(s, v.strike.reach)) > 0.03;
             if s.fight && v.strike.when <= now && heard {
                 self.peace = now + FIGHT * RATE as u64;
             }
@@ -316,13 +320,13 @@ impl Mixer {
         let undone = 1.0 / (volumes.factory * ducked * held).max(1e-3);
 
         for v in &mut self.strikes {
-            let Strike { when, at, .. } = v.strike;
+            let Strike { when, at, size, .. } = v.strike;
             let from = when.saturating_sub(now) as usize;
             if from >= frames {
                 continue;
             }
             let s = &book.sounds[v.strike.sound];
-            let to = places(&head, at, carries(s, v.strike.reach), v.strike.gain, turned(s.group, s.rank));
+            let to = places(&head, (at, size), carries(s, v.strike.reach), v.strike.gain, turned(s.group, s.rank));
             if s.group == Group::Factory && s.rank > 4 {
                 let take = &s.takes[v.strike.take];
                 factory += power(take, v.at, frames) * (to[0].gain.powi(2) + to[1].gain.powi(2)) * 0.5;
@@ -341,7 +345,7 @@ impl Mixer {
         for f in &mut self.beds {
             f.gain += (f.goal - f.gain) * (1.0 - (-(frames as f32) / (0.25 * RATE as f32)).exp());
             let s = &book.sounds[f.bed.sound];
-            let to = places(&head, f.bed.at, carries(s, 1.0), f.gain, turned(s.group, s.rank));
+            let to = places(&head, (f.bed.at, f.bed.size), carries(s, 1.0), f.gain, turned(s.group, s.rank));
             if s.group == Group::Factory && s.rank > 4 {
                 factory += power(&s.takes[0], f.at, frames) * (to[0].gain.powi(2) + to[1].gain.powi(2)) * 0.5;
             }
@@ -395,15 +399,21 @@ fn fades(distance: f32, (reach, near): (f32, f32)) -> f32 {
     near / distance.max(near) * (edge * 3.0).min(1.0)
 }
 
-fn places(head: &Head, at: Option<Place>, reach: (f32, f32), gain: f32, (turned, most): (f32, f32)) -> [Side; 2] {
+fn places(
+    head: &Head,
+    (at, size): (Option<Place>, f32),
+    reach: (f32, f32),
+    gain: f32,
+    (turned, most): (f32, f32),
+) -> [Side; 2] {
     let gain = gain * turned;
     let Some(at) = at else {
         return [Side { gain, clear: most, late: 0.0, last: 0.0 }; 2];
     };
-    let away = apart(at, head.at);
+    let away = apart(at, head.at) / size;
     let gain = gain * fades(away, reach);
     let (sin, cos) = head.turn.sin_cos();
-    let (x, z) = (at[0] - head.at[0], at[2] - head.at[2]);
+    let (x, z) = ((at[0] - head.at[0]) / size, (at[2] - head.at[2]) / size);
     // Things at the feet or right here come from everywhere.
     let near = (away / 0.8).min(1.0);
     let right = (x * cos - z * sin) / away.max(0.01) * near;

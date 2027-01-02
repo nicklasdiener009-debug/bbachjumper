@@ -724,11 +724,38 @@ fn a_tall_body_makes_long_steps() {
             let w = Walker { key: 1, size, at, ground: 5, in_air: false, armour: 0.0, own: false, friend: false };
             y.ear.walkers(&[w], 1.0 / FPS as f32);
         }
-        (y.ear.strikes.len(), y.ear.strikes[0].reach)
+        (y.ear.strikes.len(), y.ear.strikes[0].size)
     };
     let (small, tall) = (steps(1.0), steps(12.0));
     assert!(small.0 > 10 && small.0.abs_diff(tall.0) <= 2, "{small:?} {tall:?}");
     assert!((tall.1 / small.1 - 12.0).abs() < 0.1, "{small:?} {tall:?}");
+}
+
+/// In a land twelve times as large a tall player hears the bird as before, and a machine only a twelfth as far.
+#[test]
+fn everything_is_heard_at_its_size() {
+    let loud = |scale: f32, sound: &str, size: Option<f32>, away: f32| {
+        let mut y = Yard::new();
+        y.ear.scale(scale);
+        let (sound, at) = (book().find(sound).unwrap(), Some([away, 1.7, 0.0]));
+        match size {
+            Some(size) => y.ear.happen_as(sound, at, 1.0, size),
+            None => y.ear.happen(sound, at, 1.0),
+        }
+        y.seconds(0.5);
+        (y.all.iter().fold(0.0f32, |m, x| m.max(x.abs())), !y.ear.take_heard().is_empty())
+    };
+    for sound in ["raven", "tree_falls"] {
+        let (usual, large) = (loud(1.0, sound, None, 20.0), loud(12.0, sound, None, 240.0));
+        assert!(usual.0 > 0.0 && usual.1 && large.1 && (large.0 / usual.0 - 1.0).abs() < 0.01, "{usual:?} {large:?}");
+    }
+    // Built: as far in its own metres whatever the land, so nothing of it is left where the bird still sings.
+    assert_eq!(loud(1.0, "hammer", None, 10.0), loud(12.0, "hammer", None, 10.0));
+    let beyond = loud(12.0, "hammer", None, 240.0);
+    // The filters leave a number too small to mean anything.
+    assert!(beyond.0 < 1e-9 && !beyond.1, "{beyond:?}");
+    // A small builder's axe beside a tall one's.
+    assert!(loud(12.0, "tool_axe", Some(1.0), 100.0).0 < loud(12.0, "tool_axe", Some(12.0), 100.0).0);
 }
 
 #[test]

@@ -321,6 +321,8 @@ graphics chip, no plant is put up anew). Taken down again, the meadow comes back
 stand, so nothing blinks, and the picture of the ground is painted for at most 0.6 ms a frame, however large the factory. Not
 taken: clearing a fixed square per building, which draws straight edges into the land.
 
+**2027-01-02, looking is enough.** Somebody who comes within 8 m of landscape of a stopped clock has looked at it, once for a tall eye and once for a small one; nothing is marked, asked or paid for it. The team also keeps the season in which it last was at each place it had to find (not the town, gates and camps that everybody knows). Reaching a place now counts 80 m of landscape at every scale.
+
 **2027-01-02, a clear warm day.** The land was to be calm and a little cool. The wish is now a friendly, sunny land where the far hills
 invite one to go there. Shadows and black are those made for the small eye;
 leaves and grass keep four fifths of their strength and their own hue, neither blue-green nor olive. The picture by day is a seventh of

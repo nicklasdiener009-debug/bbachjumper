@@ -12,6 +12,7 @@ mod marks;
 mod outline;
 mod patch;
 mod record;
+mod stores;
 mod ways;
 mod workshop;
 
