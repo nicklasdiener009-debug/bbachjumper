@@ -72,7 +72,7 @@ namespace
 	const TCHAR* const Kept = TEXT("FactoryFighter.Looking");
 	/// Third person: how near and far the camera may be set, and by how much one notch of the wheel moves it. Metres
 	/// of the own body.
-	constexpr double Nearest = 1.2, Farthest = 5.0, OneNotch = 0.3;
+	constexpr double ZoomNearest = 1.2, ZoomFarthest = 5.0, OneNotch = 0.3;
 	/// To the side of the eyes, in the same metres.
 	constexpr double Shoulder = 0.45;
 }
@@ -90,7 +90,7 @@ void FFFLooking::Load()
 	View = FMath::Clamp(View, 70.0, 120.0);
 	Mouse = FMath::Clamp(Mouse, 20.0, 400.0);
 	Camera = FMath::Clamp(Camera, 0.0, 100.0);
-	Distance = FMath::Clamp(Distance, Nearest, Farthest);
+	Distance = FMath::Clamp(Distance, ZoomNearest, ZoomFarthest);
 }
 
 void FFFLooking::Keep() const
@@ -638,7 +638,7 @@ void AFFPlayerController::LookFromBehind()
 	{
 		bViewWheeled = true;
 		Looking.bBehind = true;
-		Looking.Distance = FMath::Clamp(Looking.Distance + Notch * OneNotch, Nearest, Farthest);
+		Looking.Distance = FMath::Clamp(Looking.Distance + Notch * OneNotch, ZoomNearest, ZoomFarthest);
 	}
 	if (WasInputKeyJustReleased(View))
 	{
