@@ -55,6 +55,7 @@ mod spider;
 pub mod stage;
 pub mod start;
 pub mod team;
+pub(crate) mod tip;
 pub mod toolbench;
 pub mod trades;
 mod vat;

@@ -658,6 +658,29 @@ impl Menus {
         }
     }
 
+    /// The tip of the first minutes that belongs to the open page, if it was not put away: how one thing is made,
+    /// and one example beside the first shaping machine. Both only while those lessons run.
+    fn tip(&self) -> Option<(&'static str, String)> {
+        let order = self.hud.lesson_order();
+        let (name, words) = match self.open? {
+            Screen::Craft | Screen::Bag if order == 1 => {
+                let key = self.kit.keys.get("bag").map_or("I", |k| k);
+                ("tip_make", self.kit.words.with("first.make", &[("k_bag", key)]))
+            }
+            Screen::Machine(_) if (1..=2).contains(&order) => ("tip_shape", self.machine.example(&self.kit)?),
+            _ => return None,
+        };
+        (!self.settings.get(name).is_some_and(|v| kit::num(v) == 1.0)).then_some((name, words))
+    }
+
+    /// Kept like a setting, so that it does not come again.
+    fn put_away(&mut self, tip: &str) {
+        if !self.settings.get(tip).is_some_and(|v| kit::num(v) == 1.0) {
+            self.settings.insert(tip.into(), json!(1.0));
+            self.wants.push(Want::Set { what: tip.into(), to: json!(1.0) });
+        }
+    }
+
     pub fn close(&mut self) {
         self.end_mic_test();
         match self.open {
@@ -725,6 +748,7 @@ impl Menus {
             self.contest = Value::Null;
         }
         if news["what"] == "crafted" {
+            self.put_away("tip_make");
             self.made(news["item"].as_str().unwrap_or_default());
         }
         let subtitles = self.settings.get("subtitles").and_then(Value::as_f64) == Some(1.0);
@@ -1258,6 +1282,11 @@ impl Menus {
             return next;
         }
         self.show_notice(ui);
+        if let Some((name, words)) = self.tip() {
+            if screens::tip::show(ui.ctx(), &self.kit, &words) {
+                self.put_away(name);
+            }
+        }
         if self.settings.get("counter").is_some_and(kit::yes) {
             self.counter.show(ui, &self.kit, self.open.is_some());
         }
