@@ -314,6 +314,23 @@ def make_glass(clock, pictures):
     return g.done()
 
 
+def make_skin():
+    """The skin that a Hedgeweaver lays over a workshop: woven leaves, browner where it hangs down and on its cut edges.
+    The corners tell when they grow (red), how far down the fringe they are (green) and whether it is a wall (blue)."""
+    g = Graph("M_Skin")
+    g.owner.set_editor_property("two_sided", True)
+    colour = g.code(
+        "float2 At = WP.xy + WP.z * 0.37;\n"
+        "float Patch = 0.5 + 0.25 * sin(At.x / 31.0 + sin(At.y / 17.0)) + 0.25 * sin(At.y / 23.0 + sin(At.x / 13.0));\n"
+        "float3 Leaf = lerp(float3(0.035, 0.075, 0.018), float3(0.11, 0.17, 0.04), Patch);\n"
+        "float3 Root = float3(0.09, 0.06, 0.032) * (0.8 + 0.4 * Patch);\n"
+        "return lerp(Leaf, Root, saturate(max(C.g - 0.4, C.b)));\n",
+        {"WP": g.node("WorldPosition"), "C": g.node("VertexColor")}, name="skin")
+    g.end(colour, "BASE_COLOR")
+    g.end(g.node("Constant", r=0.92), "ROUGHNESS")
+    return g.done()
+
+
 class Assets:
     """Loads what is still good, and makes the rest."""
 
@@ -575,6 +592,7 @@ def make():
     liquid = assets.get("M_Liquid", "", lambda _: make_liquid(clock))
     water = assets.get("M_Water", "", lambda _: make_water(clock))
     glass = assets.get("M_Glass", "", lambda _: make_glass(clock, pictures))
+    assets.get("M_Skin", kept.mark(kept.code(__file__, "make_skin")), lambda old: (old and files.delete_asset(TO + "/M_Skin"), make_skin())[1])
     made = make_meshes(assets, listed, Surfaces(assets, painted, layered, liquid, water, glass, pictures, used), same)
 
     factory = unreal.DataAssetFactory()

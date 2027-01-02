@@ -200,6 +200,48 @@
     "millcap_bite"
    ]
   },
+  "folded_hedgeweaver": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "A wooden drum is hung between two posts, a comb is pegged above it and raw flax is wound on.",
+   "in": [
+    "plank",
+    "flax"
+   ],
+   "out": [
+    "folded_hedgeweaver"
+   ]
+  },
+  "combed_hedgeweaver": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "A wooden drum is hung between two posts, a comb is pegged above it and combed flax is wound on.",
+   "in": [
+    "plank",
+    "flax_fibre"
+   ],
+   "out": [
+    "folded_hedgeweaver"
+   ]
+  },
+  "roped_hedgeweaver": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "fit",
+   "line": "A wooden drum is hung between two posts, a comb is pegged above it and a rope is untwisted onto it.",
+   "in": [
+    "plank",
+    "rope"
+   ],
+   "out": [
+    "folded_hedgeweaver"
+   ]
+  },
   "stone_axe": {
    "machines": [
     "joiner_bench"

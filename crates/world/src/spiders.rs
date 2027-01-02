@@ -195,7 +195,7 @@ impl World {
 
     fn spider_step(&mut self, number: u32) {
         let Some(mut s) = self.spiders.all.get(&number).cloned() else { return };
-        let solids = (&self.woods.cleared(&self.map), &self.building);
+        let solids = (&(&self.woods.cleared(&self.map), &self.skins.from(s.pos)), &self.building);
         // Checked before it moves: what shuts on somebody else lifts them on top, and that would be a way through.
         let mut free = true;
         solids.solids(&space(s.pos), &mut |_| free = false);

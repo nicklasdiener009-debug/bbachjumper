@@ -68,6 +68,7 @@ fn gear(c: &Content, item: ItemId) -> bool {
         || id == "smoked_meat"
         || id == "grappling_hook"
         || id == "folded_hound"
+        || id == "folded_hedgeweaver"
         || [
             "barley_bread",
             "barley_pottage",
@@ -123,8 +124,8 @@ pub fn rebalanced(c: &Content, rng: &mut Rng) -> Content {
             _ => {}
         }
     }
-    // The shaft, the stock pen and the blending vat are in none of these factories, and one more would change this draw.
-    let later = |id: &str| ["deep_shaft", "stock_pen", "blending_vat", "hand_crank"].contains(&id);
+    // The shaft, the stock pen, the blending vat, the crank and the Hedgeweaver are in none of these factories, and one more would change this draw.
+    let later = |id: &str| ["deep_shaft", "stock_pen", "blending_vat", "hand_crank", "hedgeweaver"].contains(&id);
     for m in new.machines.iter_mut().filter(|m| !later(&m.id)) {
         match rng.below(6) {
             0 => m.tiers.truncate(1),
@@ -173,7 +174,9 @@ fn as_before(n: u16, later: &mut [u16]) -> u16 {
 fn machine_before(n: u16) -> MachineId {
     static LATER: std::sync::OnceLock<Vec<u16>> = std::sync::OnceLock::new();
     let later = LATER.get_or_init(|| {
-        ["deep_shaft", "blending_vat", "hand_crank"].map(|m| content().find_machine(m).unwrap().0).to_vec()
+        ["deep_shaft", "blending_vat", "hand_crank", "hedgeweaver"]
+            .map(|m| content().find_machine(m).unwrap().0)
+            .to_vec()
     });
     MachineId(as_before(n, &mut later.clone()))
 }
@@ -348,6 +351,7 @@ impl<'a> Maker<'a> {
                 && !is(m, "stud_fold")
                 && !is(m, "trencher_table")
                 && !is(m, "blending_vat")
+                && !is(m, "hedgeweaver")
                 && (self.grid || !is(m, "millpond_wheel"))
         });
         let machines: Vec<MachineId> = machines.collect();

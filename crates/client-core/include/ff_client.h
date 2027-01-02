@@ -101,6 +101,7 @@ enum {
     FF_DISMOUNT = 31,    /* nothing else */
     FF_SET_ROUTE = 32,   /* stops, stop_count; entity (an old route without carts) or 0 for a new one */
     FF_ASSIGN_CART = 33, /* entity (a route), id (transport); FF_REMOVE takes away carts and routes */
+    FF_PULL_WEAVER = 121, /* entity (a Hedgeweaver), on (1: weave, 0: open). Only somebody small at it */
     FF_SET_DOOR = 34,    /* entity (a door or gate), on (1: shut). ff_hands does it by itself */
     FF_UPGRADE = 35,     /* entity (a machine): pays for its next tier; see ff_settings */
     FF_DRAW = 36,        /* nothing: takes the sword in the hand */
@@ -190,6 +191,7 @@ enum {
     FF_ACROSS_SITES = 12, FF_NOT_POSSIBLE_HERE = 13, FF_BUSY = 14, FF_NOT_IN_GAME = 15, FF_INVALID = 16,
     FF_TOO_MANY_SITES = 17,
     FF_ONLY_SMALL = 18, /* building and working what is built is for small hands */
+    FF_NO_WAY_OUT = 19, /* a Hedgeweaver: nobody would get out from under the skin */
     FF_NO_ROOM_TO_GROW = 20, FF_NOT_WHILE_RIDING = 21, FF_NOT_WHILE_HAULING = 22, FF_NOT_WHILE_FIGHTING = 23,
     FF_ALREADY_SMALL = 24,
     FF_TURNS_BACK = 100, /* only FfLook: the line would run back over itself */
@@ -1238,6 +1240,16 @@ typedef struct FfEyes {
     FfPoint place; /* metres */
 } FfEyes;
 
+/* The skin of a Hedgeweaver as a field of heights, see FFSkinShape.h: rows from south to north, columns from west to
+ * east. Lengths are millimetres of a small builder, `low_x` and `low_z` the south west corner of the first square. */
+typedef struct FfSkin {
+    uint32_t loom;   /* the entity of its loom */
+    uint32_t change; /* another one whenever the shape is: only then read the arrays again */
+    int32_t low_x, low_z;
+    int32_t rows, columns;
+    int32_t part; /* a square is there when its order is no more than this; -1: none is */
+} FfSkin;
+
 /* The camera behind the own body. Only what is seen changes: aim and reach stay with the eyes. */
 typedef struct FfCamera {
     uint32_t size;
@@ -1285,6 +1297,13 @@ const FfTile *ff_tile(FfClient *client, uint32_t column, uint32_t row);
 size_t ff_buildings(FfClient *client, uint8_t *bytes, size_t room);
 /* The same without the mines under the land: byte for byte the land's own .ffblocks file, by which its models are
  * found. Its boxes and spots are the first of those in ff_buildings, in the same order. */
+/* The skin number `index`, from 0, of those near; 0 if there is none. Fills `head`, and of the arrays as far as there is
+ * room: for `rows * columns` squares `kinds` (0 the land, 1 skin, 2 fringe, 3 kept free), `tops` (for skin) and
+ * `orders` (0 grows first, 1000 last), and for `(rows + 1) * (columns + 1)` corners the `land` under them. Arrays
+ * may be NULL with no room, to ask for the size first. */
+uint32_t ff_skin(FfClient *client, size_t index, FfSkin *head, uint8_t *kinds, int32_t *tops, uint16_t *orders,
+                 size_t squares, int32_t *land, size_t corners);
+
 size_t ff_land_buildings(FfClient *client, uint8_t *bytes, size_t room);
 /* Valid until ff_close; `unlocked` and FfUnlock.state change with ff_update. */
 const FfCatalogue *ff_catalogue(FfClient *client);

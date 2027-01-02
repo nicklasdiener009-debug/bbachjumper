@@ -50,6 +50,17 @@ const TICKS_PER_SECOND: f32 = (ff_base::STEPS_PER_SECOND / ff_base::STEPS_PER_TI
 c_structs! {
     LAYOUT
 
+    /// One skin of a Hedgeweaver, without its arrays.
+    pub struct FfSkin {
+        pub loom: u32,
+        pub change: u32,
+        pub low_x: i32,
+        pub low_z: i32,
+        pub rows: i32,
+        pub columns: i32,
+        pub part: i32,
+    }
+
     pub struct FfRoundMap {
         pub data: *const u8,
         pub size: usize,
@@ -1124,6 +1135,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
             PlayerCommand::SetFilter { entity, port, filter }
         }
         34 => PlayerCommand::SetDoor { entity, shut: w.on != 0 },
+        121 => PlayerCommand::PullWeaver { entity, weave: w.on != 0 },
         36 => PlayerCommand::Draw {},
         60 => PlayerCommand::Treat { item: item(w.id)?, part: w.amount.try_into().ok()? },
         92 => PlayerCommand::TreatMate { mate: ff_api::PlayerId(w.id.try_into().ok()?) },
@@ -1633,6 +1645,8 @@ impl FfClient {
                 Event::Raised { .. } | Event::Heard { .. } => return,
                 // The picture shows what a hound does.
                 Event::Hound { .. } => return,
+                // The menus say it.
+                Event::WeaverGaveUp { .. } => return,
                 // The menus show the trade and say what became of it.
                 Event::Deal { .. } => return,
                 Event::ClockChanged { clock } => (new.what, new.item) = (13, clock.0.into()),
@@ -2121,6 +2135,44 @@ pub unsafe extern "C" fn ff_tile(client: *mut FfClient, column: u32, row: u32) -
 #[no_mangle]
 pub unsafe extern "C" fn ff_buildings(client: *mut FfClient, bytes: *mut u8, room: usize) -> usize {
     unsafe { with(client, 0, |c| write_list(c.client.land().drawn_blocks().write().into_iter(), bytes, room)) }
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_skin(
+    client: *mut FfClient,
+    index: usize,
+    head: *mut FfSkin,
+    kinds: *mut u8,
+    tops: *mut i32,
+    orders: *mut u16,
+    squares: usize,
+    land: *mut i32,
+    corners: usize,
+) -> u32 {
+    unsafe {
+        with(client, 0, |c| {
+            let view = &c.client.view;
+            let field = view.covers.looms().nth(index).and_then(|loom| view.covers.field(loom, &*view.land));
+            let Some(f) = field.filter(|_| !head.is_null()) else { return 0 };
+            // SAFETY: `head` points to one `FfSkin`, and the arrays have the room that is said.
+            head.write(FfSkin {
+                loom: f.loom.0,
+                change: f.change,
+                low_x: f.low.0,
+                low_z: f.low.1,
+                rows: f.rows,
+                columns: f.columns,
+                part: f.part,
+            });
+            write_list(f.kinds.into_iter(), kinds, squares);
+            write_list(f.tops.into_iter(), tops, squares);
+            write_list(f.orders.into_iter(), orders, squares);
+            write_list(f.land.into_iter(), land, corners);
+            1
+        })
+    }
 }
 
 /// # Safety

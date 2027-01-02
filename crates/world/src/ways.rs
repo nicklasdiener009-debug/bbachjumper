@@ -22,7 +22,10 @@ impl World {
     fn climbing<R>(&self, search: impl FnOnce(Climb) -> R) -> R {
         let deep = |x, z| self.map.land().water(x, z).is_some_and(|w| w - self.map.height(x, z) > WADES);
         search(Climb {
-            land: Land { ground: &*self.map, solids: &(&self.woods.cleared(&self.map), &self.building) },
+            land: Land {
+                ground: &*self.map,
+                solids: &(&(&self.woods.cleared(&self.map), &self.skins), &self.building),
+            },
             closed: &deep,
             half: HALF,
             tall: TALL,

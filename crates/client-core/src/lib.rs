@@ -15,6 +15,7 @@ mod blockers;
 pub mod c;
 mod camera;
 mod catalogue;
+mod covers;
 mod doings;
 mod feel;
 mod feet;
@@ -47,6 +48,7 @@ mod voices;
 mod walker;
 mod work;
 
+pub use covers::{Covers, Field as SkinField};
 pub use ff_animals::{Traits, DECK_MM};
 pub use ff_api::{Calling, Guild, GuildAct};
 pub use ff_building::{Building, Built, Foot, Kind as BuiltKind, Shape};

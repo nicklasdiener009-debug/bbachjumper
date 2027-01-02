@@ -80,6 +80,7 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         Event::RaidStarted { side: RaidSide::Raided {}, .. } => json!({"what": "raiders"}),
         Event::RaidStarted { .. } => json!({"what": "raiding"}),
         Event::RaidEnded { counted, .. } => json!({"what": if *counted { "raid_over" } else { "raid_void" }}),
+        Event::WeaverGaveUp { pos, .. } => json!({"what": "weaver_gave_up", "at": place_at(client, *pos)}),
         Event::WallAttacked { structure } => json!({"what": "wall_attacked", "at": place(client, *structure)}),
         // Raiders are told of the walls they break, too: for them it is the way in.
         Event::WallBroken { structure } => {

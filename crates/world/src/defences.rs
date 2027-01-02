@@ -468,7 +468,8 @@ impl World {
         });
         let mut free = true;
         for space in across.chain([rope]) {
-            (&self.woods.cleared(&self.map), &self.building).solids(&space, &mut |b| free &= !space.overlaps(b));
+            (&(&self.woods.cleared(&self.map), &self.skins), &self.building)
+                .solids(&space, &mut |b| free &= !space.overlaps(b));
         }
         free.then_some(up)
     }
@@ -525,7 +526,8 @@ impl World {
 
     pub(crate) fn is_free(&self, pos: Pos, factor: i32) -> bool {
         let mut free = true;
-        (&self.woods.cleared(&self.map), &self.building).solids(&body(pos, factor), &mut |_| free = false);
+        (&(&self.woods.cleared(&self.map), &self.skins), &self.building)
+            .solids(&body(pos, factor), &mut |_| free = false);
         free
     }
 
