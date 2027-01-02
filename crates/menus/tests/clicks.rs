@@ -1054,6 +1054,7 @@ fn the_map_moves_zooms_and_finds() {
 #[test]
 fn everything_stays_in_sight_at_every_size_of_text() {
     let mut p = Player::new();
+    p.door.1.insert("works", json!({"bag": [], "works": [{"work": 0, "stage": 0, "stages": 3, "goods": []}]}));
     for (size, text) in [([1280, 720], 115), ([1280, 720], 80), ([1024, 768], 115), ([2560, 1080], 115)] {
         p.size = size;
         p.menus.settings.insert("text".into(), json!(text));
@@ -1074,6 +1075,7 @@ fn everything_stays_in_sight_at_every_size_of_text() {
             (Screen::Team, vec!["Close", "Maker's mark 12"]),
             (Screen::Notebook, vec!["Close"]),
             (Screen::Overview, vec!["Close", "Iron Ore", "Horse Mill"]),
+            (Screen::Contract, vec!["Close", "Order", "Public works"]),
         ] {
             p.open(screen);
             let points = p.menus.points();
@@ -1305,6 +1307,24 @@ fn a_plan_kept_on_the_screen_stays_during_play() {
     p.menus.close();
     p.rest();
     assert!(p.frame(vec![]) < with, "the list is gone from the screen");
+}
+
+#[test]
+fn a_public_work_is_given_what_one_carries() {
+    let mut p = Player::new();
+    p.door.1.insert(
+        "works",
+        json!({"bag": [{"item": "plank", "amount": 30}], "works": [
+            {"work": 0, "stage": 0, "stages": 3, "goods": [{"item": "plank", "need": 40, "have": 25, "pay": 1.2}]},
+            {"work": 3, "stage": 2, "stages": 2, "goods": []},
+        ]}),
+    );
+    p.open(Screen::Contract);
+    p.click("Public works");
+    assert!(p.menus.place_of("Plank: 25 of 40 · 1.2 coins each").is_some());
+    assert!(p.menus.place_of("Give 15 Plank").is_some(), "only what still fits");
+    p.click("Order");
+    assert!(p.menus.place_of("Plank: 25 of 40").is_none());
 }
 
 #[test]
