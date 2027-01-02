@@ -48,6 +48,8 @@ impl Friends {
         let private = yes(&self.about["private"]);
         scrolled(ui, left, "who", |ui| {
             if private {
+                kit.text(ui, kit.say("friends.protected"), BODY, TEXT, Weight::Bold);
+                ui.add_space(8.0);
                 next = self.invitations(ui, kit, std::mem::replace(&mut next, Next::Stay));
                 ui.add_space(12.0);
             }

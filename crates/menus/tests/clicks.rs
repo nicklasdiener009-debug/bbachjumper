@@ -809,6 +809,7 @@ fn into_a_private_world_one_is_invited_by_name() {
         ], "invited": [{"name": "Cy", "line": "here#1", "hours_left": 3.5}]}),
     );
     p.open(Screen::Friends);
+    assert!(p.menus.place_of("Invite only, home protected").is_some() || p.menus.place_of("Their name").is_some());
     p.click("Their name");
     p.frame(vec![Event::Text("Dee".into())]);
     p.click("May trade");

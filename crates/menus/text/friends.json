@@ -31,5 +31,6 @@
 	"friends.make_invitation": "Make the invitation",
 	"friends.waits_hours": "{name}, {n} h left",
 	"friends.copy_theirs": "Copy",
-	"friends.revoke": "Call off"
+	"friends.revoke": "Call off",
+	"friends.protected": "Invite only, home protected"
 }
