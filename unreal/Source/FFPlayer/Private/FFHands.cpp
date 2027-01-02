@@ -1192,13 +1192,13 @@ void AFFHands::DrawWay(FSketch& Sketch, TConstArrayView<FVector> Points, const F
 {
 	// A shaft turns, but nothing runs along it. Before an opening is caught there is no saying which way it goes.
 	const FStanding* Start = Look.from.entity ? Standing.Find(Look.from.entity) : nullptr;
-	const FfBuildable* Held = Start ? Buildable(Start->List, Start->Id) : nullptr;
-	if (!Kind || Kind->sort == FF_SHAFT || !Held || Look.from.port >= Held->port_count)
+	const FfBuildable* From = Start ? Buildable(Start->List, Start->Id) : nullptr;
+	if (!Kind || Kind->sort == FF_SHAFT || !From || Look.from.port >= From->port_count)
 	{
 		return;
 	}
 	// Goods run from an exit. A line begun at an entrance is filled from its other end.
-	const bool bBack = !Held->ports[Look.from.port].out;
+	const bool bBack = !From->ports[Look.from.port].out;
 	// Builder's centimetres between two arrows, and the most there are.
 	constexpr double Apart = 300.0;
 	constexpr int32 Most = 12;
