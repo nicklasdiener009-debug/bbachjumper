@@ -580,6 +580,8 @@ pub struct FfStartHow {
     round_map_size: usize,
     round_maps: *const FfRoundMap,
     round_map_count: usize,
+    shelf_maps: *const FfRoundMap,
+    shelf_map_count: usize,
 }
 
 /// # Safety
@@ -610,6 +612,9 @@ pub unsafe extern "C" fn ff_start_open(
         // SAFETY: the caller supplies all listed map buffers for this call.
         let maps =
             unsafe { round_maps(&content, how.round_map, how.round_map_size, how.round_maps, how.round_map_count) }?;
+        // SAFETY: the caller supplies all listed map buffers for this call.
+        let shelf = unsafe { round_maps(&content, std::ptr::null(), 0, how.shelf_maps, how.shelf_map_count) }?;
+        let lobby = shelf.into_iter().fold(lobby, Lobby::with_shelf_land);
         Ok(maps.into_iter().fold(lobby, Lobby::with_round_land))
     };
     match calm(Err("a mistake inside the library".into()), make) {

@@ -97,6 +97,8 @@ pub struct Options {
     pub shut: bool,
     /// Destination packs, also carried by the clients.
     pub round_maps: Vec<Arc<Map>>,
+    /// The tested lands of private homes, also carried by the clients. A new one takes one by its seed and keeps it.
+    pub shelf: Vec<Arc<Map>>,
     /// `ADDRESS#FINGERPRINT` of the lobby, which finds raids with other worlds and keeps
     /// the ledger of the trips there. Without one, the teams here raid each other.
     pub lobby: Option<String>,
@@ -129,6 +131,7 @@ impl Default for Options {
             desk: None,
             shut: false,
             round_maps: vec![],
+            shelf: vec![],
             lobby: None,
             found_at: vec![],
             clock: hours::clock,
@@ -232,7 +235,16 @@ impl Server {
         {
             return Err("the places where this server is found are not up to 8 HOST:PORT".into());
         }
-        let make = |_: Head, sections| Game::from_sections(content.clone(), map.clone(), sections);
+        let shelf: Vec<_> = options.shelf.iter().map(|m| (StateHash::of(&m.to_pack()), m.clone())).collect();
+        let lacking = std::cell::Cell::new(false);
+        let make = |_: Head, sections: Vec<ff_save::Section>| {
+            let kept = crate::game::land_of(&sections)?;
+            let found = kept.and_then(|(hash, _)| shelf.iter().find(|l| l.0 == hash));
+            if found.is_none() && kept.is_some_and(|(hash, shelved)| shelved && hash != StateHash::of(&map.to_pack())) {
+                lacking.set(true);
+            }
+            Game::from_sections(content.clone(), found.map_or_else(|| map.clone(), |l| l.1.clone()), sections)
+        };
         let how = Recovery {
             accept_other_build: options.accept_other_build,
             accept_difference: options.accept_difference,
@@ -242,9 +254,19 @@ impl Server {
         };
         let (game, store, world) = match (ff_save::recover(folder, &how, make), options.new) {
             (Err(ff_save::Error::NoSave), Some(seed)) => {
-                let mut game = Game::new(content.clone(), map.clone(), seed)?;
+                let pick = shelf.get((seed % shelf.len().max(1) as u64) as usize).filter(|_| options.private);
+                let mut land = pick.map_or_else(|| map.clone(), |l| l.1.clone());
+                // A new private home is begun at the finer scale, for bodies of two sizes. The save keeps it.
+                if options.private {
+                    let scale = content.balance.get("home_scale").map_or(1, |v| (*v).clamp(1, 16) as i32);
+                    land = Arc::new(land.at_scale(&content, scale).map_err(|e| format!("scale: {e}"))?);
+                }
+                let mut game = Game::new(content.clone(), land, seed)?;
                 if options.private {
                     game.make_private();
+                }
+                if pick.is_some() {
+                    game.mark_shelf();
                 }
                 let (world, sections) = (files::new_world_id(seed), game.sections());
                 let head = Head::new(game.step(), world, content.hash, &sections);
@@ -253,6 +275,7 @@ impl Server {
                 (game, store, world)
             }
             (Err(ff_save::Error::NoSave), None) => return Err("there is no world in this folder yet".into()),
+            (Err(_), _) if lacking.get() => return Err(crate::game::NO_LAND.into()),
             (Err(e), _) => return Err(e.to_string()),
             (Ok(_), Some(_)) => return Err("there is a world in this folder already".into()),
             (Ok(old), None) => {
@@ -277,6 +300,7 @@ impl Server {
             }
             (options.one_team, options.open_teams) = (true, false);
         }
+        let land_hash = StateHash::of(&game.world.map().to_pack());
         let home = Place::new(world, game, store);
         let identity = files::identity(folder)?;
         let listener = Listener::open(options.listen, &identity, options.limits.clone())
@@ -297,7 +321,7 @@ impl Server {
             talk: BTreeMap::new(),
             overviews: Overviews::default(),
             opening: Opening::ours(content.hash),
-            map: StateHash::of(&map.to_pack()),
+            map: land_hash,
             fingerprint: identity.fingerprint(),
             shut: options.shut,
             leaves_at: None,

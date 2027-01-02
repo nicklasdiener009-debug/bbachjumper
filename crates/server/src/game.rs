@@ -28,6 +28,22 @@ const MOST_INVITES: usize = 32;
 /// Which land a private home was begun on: the hash of its map pack. Only private homes carry it, as other worlds have
 /// always gone on whatever the land became.
 const LAND: u32 = 90;
+/// Empty: the land is one from the shelf of private lands, and the world opens on no other.
+const SHELF: u32 = 96;
+
+/// A world from the shelf whose land this game does not have.
+pub(crate) const NO_LAND: &str = "the land this world was made on is not in this game";
+
+/// The land of a private home, and whether it is from the shelf.
+pub(crate) fn land_of(sections: &[Section]) -> Result<Option<(StateHash, bool)>, String> {
+    let shelf = sections.iter().find(|s| s.id == SHELF);
+    if shelf.is_some_and(|s| s.version != 1 || s.instance != 0 || !s.bytes.is_empty()) {
+        return Err("unknown kind of shelf land".into());
+    }
+    let Some(s) = sections.iter().find(|s| s.id == LAND) else { return Ok(None) };
+    let hash = s.bytes.as_slice().try_into().ok().filter(|_| s.version == 1 && s.instance == 0);
+    Ok(Some((StateHash(hash.ok_or("unknown kind of land")?), shelf.is_some())))
+}
 
 /// Of the layout of this section. How to raise it: `tests/saves/README.md`.
 const PEOPLE_VERSION: u16 = 1;
@@ -157,6 +173,7 @@ pub struct Game {
     /// The land that a private home was begun on, and whether the map of now is another.
     land: Option<StateHash>,
     land_changed: bool,
+    shelf: bool,
     /// Of a private home, by the name of who is invited.
     invites: BTreeMap<String, Invite>,
     /// Of those who came by an invitation, or whose rights the owner changed. Everybody else has all.
@@ -174,6 +191,7 @@ impl Game {
             private: false,
             land: None,
             land_changed: false,
+            shelf: false,
             invites: BTreeMap::new(),
             rights: BTreeMap::new(),
             world: World::new(content, map, seed)?,
@@ -201,12 +219,12 @@ impl Game {
             Some(s) => Wire::from_bytes(&s.bytes).map_err(|e| format!("invitations: {e}"))?,
             None => Default::default(),
         };
-        let land = sections.iter().position(|s| s.id == LAND).map(|at| sections.remove(at));
-        let land = match land {
-            Some(s) if s.version != 1 || s.instance != 0 => return Err("unknown kind of land".into()),
-            Some(s) => Some(StateHash(s.bytes.as_slice().try_into().map_err(|_| "unknown kind of land")?)),
-            None => None,
-        };
+        let found = land_of(&sections)?;
+        sections.retain(|s| s.id != LAND && s.id != SHELF);
+        let (land, shelf) = (found.map(|l| l.0), found.is_some_and(|l| l.1));
+        if shelf && land != Some(StateHash::of(&map.to_pack())) {
+            return Err(NO_LAND.into());
+        }
         let land_changed = land.is_some_and(|land| land != StateHash::of(&map.to_pack()));
         let at = sections.iter().position(|s| s.id == PEOPLE).ok_or("the list of people is missing")?;
         let list = sections.remove(at);
@@ -215,13 +233,29 @@ impl Game {
         }
         let (people, codes) = Wire::from_bytes(&list.bytes).map_err(|e| format!("people: {e}"))?;
         let world = World::from_sections(content, map, &sections)?;
-        Ok(Self { destination, private: private.is_some(), land, land_changed, invites, rights, world, people, codes })
+        Ok(Self {
+            destination,
+            private: private.is_some(),
+            land,
+            land_changed,
+            shelf,
+            invites,
+            rights,
+            world,
+            people,
+            codes,
+        })
     }
 
     /// Only before anything is played here.
     pub fn make_private(&mut self) {
         self.private = true;
         self.land = Some(StateHash::of(&self.world.map().to_pack()));
+    }
+
+    /// The land that this private home was just begun on is one from the shelf.
+    pub(crate) fn mark_shelf(&mut self) {
+        self.shelf = true;
     }
 
     /// The map of now is not the one that this private home was begun on.
@@ -548,6 +582,9 @@ impl State for Game {
         }
         if let Some(land) = self.land {
             all.push(Section { id: LAND, instance: 0, version: 1, bytes: land.0.to_vec() });
+        }
+        if self.shelf {
+            all.push(Section { id: SHELF, instance: 0, version: 1, bytes: vec![] });
         }
         if !self.invites.is_empty() || !self.rights.is_empty() {
             let invited = (self.invites.clone(), self.rights.clone());

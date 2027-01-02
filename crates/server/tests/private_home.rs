@@ -5,10 +5,12 @@ mod common;
 
 use common::*;
 use ff_api::{EntityId, Marked, PlayerCommand, Refusal};
-use ff_client_core::State;
+use ff_client_core::{Client, State};
 use ff_protocol::ANY_TEAM;
 use ff_save::State as _;
 use ff_server::{Options, Owner, Rights, Server, Wish};
+use ff_terrain::{Map, Pack, Place};
+use std::sync::Arc;
 
 /// As the game opens a world of its own player.
 fn home(private: bool) -> Options {
@@ -246,9 +248,16 @@ fn the_world_is_saved_before_a_lot_is_taken_down() {
 fn a_private_home_remembers_its_land() {
     let mut s = stage("land", true);
     knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
+    let fine = s.content.balance["home_scale"] as i32;
+    assert_eq!(s.server().game().world.map().scale(), fine, "a new private home is finer");
+    // What an engine draws is told in millimetres of the land, as its files have it.
+    let there = s.server().game().world.map();
+    assert_eq!(there.blocks().unscaled().write(), s.map.blocks().write());
+    assert_eq!(there.drawn_blocks().unscaled().write().is_empty(), s.map.drawn_blocks().write().is_empty());
     assert!(!s.server().land_changed());
     restart(&mut s, home(true));
     assert!(!s.server().land_changed(), "the same land");
+    assert_eq!(s.server().game().world.map().scale(), fine, "and stays so");
     let sections = s.server().game().sections();
     let mut other = sections.clone();
     let land = other.iter_mut().find(|x| x.id == 90).expect("the land is saved");
@@ -256,4 +265,62 @@ fn a_private_home_remembers_its_land() {
     let game = ff_server::Game::from_sections(s.content.clone(), s.map.clone(), other).unwrap();
     assert!(game.land_changed());
     assert!(!ff_server::Game::from_sections(s.content.clone(), s.map.clone(), sections).unwrap().land_changed());
+}
+
+/// Another tested land: the test land with one place more.
+fn variant(s: &Stage, n: i32) -> Arc<Map> {
+    let mut pack = Pack::read(&s.map.to_pack()).unwrap();
+    let from = s.map.start(ff_api::TeamId(0));
+    pack.places.push(Place { kind: "entrance".into(), x: from.x, z: from.z + n * 40_000 });
+    Arc::new(Map::from_pack(&s.content, &pack.write()).unwrap())
+}
+
+#[test]
+fn a_private_home_takes_a_land_from_the_shelf_and_keeps_it() {
+    let mut s = stage("shelf", true);
+    let shelf = vec![variant(&s, 1), variant(&s, 2)];
+    let with = |private| Options { shelf: shelf.clone(), ..home(private) };
+    // Another world in this folder, begun with lands on the shelf.
+    s.server.take().unwrap().stop().unwrap();
+    std::fs::remove_dir_all(&s.folder.0).unwrap();
+    s.start(Options { new: Some(7), ..with(true) });
+    let taken = s.server().game().world.map().to_pack();
+    assert!(taken == shelf[1].to_pack(), "the seed chooses");
+
+    // A friend with the same packs comes in, one without is told before anything else.
+    let door = |s: &Stage, lands: &[Arc<Map>]| {
+        let token = "the token of Ada, long enough";
+        let address = s.server().invitation();
+        let team = ff_api::TeamId(ANY_TEAM.0);
+        let client = Client::connect_with_code(s.content.clone(), s.map.clone(), &address, "Ada", team, token, "");
+        lands.iter().cloned().fold(client.unwrap(), Client::with_shelf_land)
+    };
+    for (lands, state) in [(&[][..], None), (&shelf[..], Some(State::Playing))] {
+        s.players.clear();
+        let client = door(&s, lands);
+        s.players.push(Player { client, notes: vec![] });
+        s.until(30, "an answer at the door", |s| *s.players[0].client.state() != State::Connecting);
+        match state {
+            Some(state) => assert_eq!(*s.players[0].client.state(), state),
+            None => assert!(matches!(s.players[0].client.state(), State::Ended(why) if why.contains("another map"))),
+        }
+    }
+
+    restart(&mut s, with(true));
+    assert!(s.server().game().world.map().to_pack() == taken && !s.server().land_changed());
+
+    // Without its land it does not open, and says so. The world is not touched.
+    s.players.clear();
+    s.server.take().unwrap().stop().unwrap();
+    let bare = Server::open(&s.folder.0, s.content.clone(), s.map.clone(), home(true));
+    assert_eq!(bare.err().unwrap(), "the land this world was made on is not in this game");
+    s.start(with(true));
+    assert!(s.server().game().world.map().to_pack() == taken);
+
+    // A shared world takes none.
+    s.server.take().unwrap().stop().unwrap();
+    std::fs::remove_dir_all(&s.folder.0).unwrap();
+    s.start(Options { new: Some(7), ..with(false) });
+    assert!(s.server().game().world.map().to_pack() == s.map.to_pack());
+    assert_eq!(s.server().game().world.map().scale(), 1, "a shared world is as ever");
 }
