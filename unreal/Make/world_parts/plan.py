@@ -37,6 +37,17 @@ def material_of(shape, part):
     return ("M_Solid", SOLIDS[part])
 
 
+# The bushes that can be picked have shapes of their own only in the game's land (brook.py). Here each is the plain
+# bush, and as many as they are they end as far off, in m.
+BUSHES = ("hazel", "bramble", "shrub")
+BUSH_REACH = 110
+
+
+def shape_of(thing):
+    """The shape that stands for one kind of thing on the map."""
+    return "bush" if thing in BUSHES else thing
+
+
 def shapes(land):
     """Every shape that is brought in: those on the map and those that are strewn."""
-    return sorted(set(land["things"]) | {name for name, *_ in PLANTS})
+    return sorted({shape_of(name) for name in land["things"]} | {name for name, *_ in PLANTS})

@@ -1,7 +1,7 @@
 [
   {"id": "wild_mushroom", "name": "Wild Mushrooms", "form": "solid", "stage": "settlement", "category": "food", "raw": true, "value": 1, "stack": 20},
-  {"id": "blackberries", "name": "Blackberries", "form": "solid", "stage": "settlement", "category": "food", "raw": true, "value": 1, "stack": 20},
-  {"id": "hazelnuts", "name": "Hazelnuts", "form": "solid", "stage": "settlement", "category": "food", "raw": true, "value": 1, "stack": 20},
+  {"id": "blackberries", "name": "Blackberries", "form": "solid", "stage": "settlement", "category": "food", "raw": true, "value": 1, "stack": 20, "falls_after": {"bramble": 6}},
+  {"id": "hazelnuts", "name": "Hazelnuts", "form": "solid", "stage": "settlement", "category": "food", "raw": true, "value": 1, "stack": 20, "falls_after": {"hazel": 6}},
   {"id": "bird_eggs", "name": "Bird Eggs", "form": "solid", "stage": "settlement", "category": "food", "raw": true, "value": 1, "stack": 20},
   {"id": "birch_log", "name": "Birch Log", "form": "solid", "stage": "settlement", "category": "wood", "raw": true, "value": 1, "stack": 100, "falls_after": {"birch": 6}, "by_tool": {"kind": "axe", "level": 1, "without": "stick"}},
   {"id": "pine_log", "name": "Pine Log", "form": "solid", "stage": "settlement", "category": "wood", "raw": true, "value": 1, "stack": 100, "falls_after": {"pine": 8}, "by_tool": {"kind": "axe", "level": 1, "without": "stick"}},
@@ -13,7 +13,7 @@
   {"id": "oak_log", "name": "Oak Log", "form": "solid", "stage": "settlement", "category": "wood", "raw": true, "value": 1, "stack": 100, "by_tool": {"kind": "axe", "level": 1, "without": "stick"}},
   {"id": "flax", "name": "Flax", "form": "solid", "stage": "settlement", "category": "crop", "raw": true, "value": 1, "stack": 100},
   {"id": "barley", "name": "Barley", "form": "solid", "stage": "settlement", "category": "crop", "raw": true, "value": 1, "stack": 100},
-  {"id": "stick", "name": "Stick", "form": "solid", "stage": "settlement", "category": "part", "stack": 100, "value": 1},
+  {"id": "stick", "name": "Stick", "form": "solid", "stage": "settlement", "category": "part", "stack": 100, "falls_after": {"shrub": 4}, "value": 1},
   {"id": "loose_stone", "name": "Loose Stone", "form": "solid", "stage": "settlement", "category": "part", "stack": 100, "value": 1},
   {"id": "stone_axe", "name": "Stone Axe", "form": "solid", "stage": "settlement", "category": "tool", "stack": 5, "tool": {"kind": "axe", "level": 1, "pace_pct": 60}, "value": 4},
   {"id": "stone_pick", "name": "Stone Pickaxe", "form": "solid", "stage": "settlement", "category": "tool", "stack": 5, "tool": {"kind": "pick", "level": 1, "pace_pct": 60}, "value": 5},

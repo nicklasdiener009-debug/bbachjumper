@@ -168,8 +168,8 @@ def check(project, engine, out, frames=True, graphics_card=platform.system() == 
     if why := no_room(project):
         result["checks"] = {name: judged("not measured", why) for name in (*TESTS, "nothing broken in the log", "frame time")}
         return written(result, out)
-    # The null renderer needs no graphics card and opens no window.
-    ended = run([*start, *settings(project, out), "-nullrhi", "-ExecCmds=Automation RunTests FactoryFighter;Quit", f"-ReportExportPath={out / 'report'}"],
+    # Out of sight, but drawn: without a picture the menus stand still and wait for nothing.
+    ended = run([*start, *settings(project, out), "-RenderOffScreen", "-windowed", "-ResX=1280", "-ResY=720", "-ExecCmds=Automation RunTests FactoryFighter;Quit", f"-ReportExportPath={out / 'report'}"],
                 out / "tests.log", minutes)
     result["checks"] = judge_tests(out / "report/index.json", ended)
     result["checks"]["nothing broken in the log"] = judge_log((out / "tests.log").read_text("utf-8", "replace"))

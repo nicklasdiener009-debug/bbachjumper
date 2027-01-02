@@ -47,6 +47,8 @@ pub struct Quick {
     tool: String,
     weapon: String,
     have: BTreeSet<String>,
+    /// What makes one small, where players have two sizes: no thing for the hand, its number eats it.
+    bite: String,
     /// Everything that is held as a weapon.
     weapons: BTreeSet<String>,
 }
@@ -96,6 +98,7 @@ impl Quick {
         }
         let bag = door.ask(&json!({"ask": "bag"}));
         let gear = door.ask(&json!({"ask": "gear"}));
+        self.bite = text_of(&door.ask(&json!({"ask": "body"}))["bite"]["item"]).to_owned();
         self.tool = text_of(&bag["tool"]).to_owned();
         self.weapon = actions::worn(&gear, 0).unwrap_or_default().to_owned();
         let own = list(&gear["armory"]).iter().filter(|a| num(&a["own"]) > 0.0);
@@ -104,10 +107,13 @@ impl Quick {
         self.have = list(&bag["stacks"]).iter().chain(own).map(|s| text_of(&s["item"]).to_owned()).collect();
     }
 
-    /// Only what one can hold, and what can be built.
+    /// Only what one can hold, the bite that makes small, and what can be built.
     pub fn fits(&self, kit: &Kit, thing: &Thing) -> bool {
         match thing.kind.as_str() {
-            ITEM => kit.words.category(&thing.id) == "tool" || self.weapons.contains(&thing.id),
+            ITEM => {
+                let hand = kit.words.category(&thing.id) == "tool" || self.weapons.contains(&thing.id);
+                hand || !self.bite.is_empty() && thing.id == self.bite
+            }
             // What the engine takes in hand by a number.
             kind => matches!(kind, "machine" | "structure" | "line" | "junction"),
         }
@@ -235,8 +241,11 @@ fn name_of(kit: &Kit, kind: &str, id: &str) -> String {
     kit.words.name(what, id)
 }
 
-/// What the key of a slot with goods wishes for: the weapon drawn or put away, or the tool in the hand.
-pub fn wish(item: &str, gear: &Value, armed: bool) -> Value {
+/// What the key of a slot with goods wishes for: the weapon drawn or put away, the tool in the hand, or the `bite` eaten.
+pub fn wish(item: &str, gear: &Value, bite: &Value, armed: bool) -> Value {
+    if *bite == item {
+        return json!({"do": "eat", "item": item});
+    }
     match actions::wear(gear, item) {
         Some((0, _)) if actions::worn(gear, 0) == Some(item) => {
             if armed {
