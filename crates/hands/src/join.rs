@@ -190,6 +190,48 @@ pub(crate) fn joins(content: &Content, scene: &Scene, section: &Section, lines: 
     new
 }
 
+/// How far sideways a thing in hand moves so that its openings look straight at a neighbour's.
+const NUDGE: i32 = 1000;
+
+/// Where a machine or junction held at `pos` stands if one of its openings is to look straight at
+/// one of a thing that stands and fits it: the smallest move sideways, then the nearest opening.
+/// `None` when it is lined up already, nothing is near enough, or the move would put it into
+/// something.
+pub(crate) fn line_up(content: &Content, scene: &Scene, kind: &BuildKind, pos: Pos, turn: u8) -> Option<Pos> {
+    let (size, ports) = body_of(content, kind)?;
+    let mut best: Option<((i32, i32), Pos)> = None;
+    for p in ports {
+        let (at, out) = (pos.plus(p.pos.quarter_turns(turn)), p.out.quarter_turns(turn));
+        if out.y != 0 {
+            continue;
+        }
+        let across = Pos::new(out.z.abs(), 0, out.x.abs());
+        let far = at.plus(Pos::new(out.x * LONGEST, 0, out.z * LONGEST));
+        let around = reach(at, far, NUDGE, UNEVEN);
+        for s in scene.sockets(&around, p.kind) {
+            let back = s.out == Pos::new(-out.x, 0, -out.z);
+            let fits = p.kind == PortKind::Shaft
+                || p.flow.fits(Flow::Out) && s.flow.fits(Flow::In)
+                || p.flow.fits(Flow::In) && s.flow.fits(Flow::Out);
+            let d = Pos::new(s.pos.x - at.x, s.pos.y - at.y, s.pos.z - at.z);
+            let distance = d.x * out.x + d.z * out.z;
+            let off = d.x * across.x + d.z * across.z;
+            if !back || !fits || !(SHORTEST..=LONGEST).contains(&distance) || off.abs() > NUDGE {
+                continue;
+            }
+            let moved = pos.plus(Pos::new(across.x * off, 0, across.z * off));
+            let rank = (off.abs(), distance);
+            if best.is_none_or(|(b, _)| rank < b) {
+                best = Some((rank, moved));
+            }
+        }
+    }
+    let (_, moved) = best.filter(|(_, moved)| *moved != pos)?;
+    let space = Box3::standing(moved, size, turn);
+    let blocked = scene.near(&space).iter().any(|e| scene.get(*e).is_some_and(|t| t.bounds.overlaps(&space)));
+    (!blocked).then_some(moved)
+}
+
 /// How far apart junctions of a row have to stand to feed the same opening of one machine after
 /// the other, when the first of them looks straight at such a machine. `way` is where the row goes.
 pub(crate) fn step_beside(content: &Content, scene: &Scene, first: &Section, way: Pos, least: i32) -> Option<i32> {

@@ -101,7 +101,7 @@ impl Screens {
                 let state = self.state(u);
                 let open = state == "open";
                 json!({"id": u.id, "stage": u.stage, "state": state, "needs": u.needs, "like": self.stands_for(u),
-                    "optional": !needed.contains(u.id.as_str()),
+                    "optional": !needed.contains(u.id.as_str()), "subject": u.subject,
                     "can_pay": open && cost.iter().all(|c| n(c, "have") + n(c, "brought") >= n(c, "need")),
                     "can_bring": open && cost.iter().filter(left).any(|c| n(c, "have") > 0),
                     "cost": cost,

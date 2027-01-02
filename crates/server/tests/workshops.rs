@@ -239,3 +239,43 @@ fn a_shared_supper_and_a_private_trail() {
     s.run(60 * 15);
     assert!(!signs(&s, b));
 }
+
+/// A dug patch needs no shaft and no power: one sows it, and both see the harvest that gives the seed back many times.
+#[test]
+fn a_garden_plot_grows_without_power() {
+    let mut content = easy_content();
+    let recipe = content.find_recipe("barley_patch").unwrap();
+    assert_eq!(content.machine(content.find_machine("garden_plot").unwrap()).unwrap().power_w, 0);
+    assert_eq!(content.recipes[usize::from(recipe.0)].ticks, 600 * 20);
+    content.recipes[usize::from(recipe.0)].ticks = 40; // ten minutes of growing are not waited for here
+    let mut s = Stage::with("garden_plot", FAST, content);
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    let at = s.players[ada].client.me().pos;
+    let plot = build_paid(&mut s, ada, "garden_plot", at.x + 5_000, at.z);
+    s.until(20, "Bob's sight of it", |s| s.players[bob].client.machine(plot).is_some());
+    s.act(bob, PlayerCommand::SetRecipe { entity: plot, recipe: Some(recipe) });
+    for (good, n) in [("barley", 3), ("stick", 2)] {
+        while s.players[bob].has(good) < n {
+            s.conjure(bob, &[good]);
+        }
+        let put = s.players[bob].put(plot, good, n);
+        s.act(bob, put);
+    }
+    s.until(120, "the harvest", |s| [ada, bob].iter().all(|p| s.players[*p].inside(plot, "barley") >= 12));
+}
+
+/// A horse at the mill takes cut grass: one player builds the mill, the other feeds it, and both see it in the trough.
+#[test]
+fn a_horse_mill_runs_on_meadow_grass() {
+    let mut s = Stage::with("meadow_grass", FAST, easy_content());
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    let at = s.players[ada].client.me().pos;
+    let mill = build_paid(&mut s, ada, "horse_mill", at.x + 7_000, at.z);
+    s.until(20, "Bob's sight of it", |s| s.players[bob].client.machine(mill).is_some());
+    while s.players[bob].has("meadow_grass") < 8 {
+        s.conjure(bob, &["meadow_grass"]);
+    }
+    let put = s.players[bob].put(mill, "meadow_grass", 8);
+    s.act(bob, put);
+    s.until(20, "grass in the mill", |s| [ada, bob].iter().all(|p| s.players[*p].inside(mill, "meadow_grass") == 8));
+}

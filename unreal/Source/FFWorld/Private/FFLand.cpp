@@ -52,6 +52,12 @@ namespace
 	/// Along a belt from so far beside its middle on, so far, and less.
 	constexpr double WayWide = 45.0, WayFeet = 200.0;
 	constexpr float WayWorn = .75f;
+	/// A patch that carts have worn is this wide (ff_tracks). The list is asked for every so many seconds.
+	constexpr double TrackWide = 200.0;
+	constexpr float TrackEvery = 2.f;
+	/// How far the water rises or falls for a river that runs high or low, in cm: at the shared homes, whose land is made
+	/// large against its builders, and in an older world. And how fast it comes there, in cm a second.
+	constexpr double RiseSmall = 8.0, RiseLarge = 25.0, RiseSpeed = .5;
 	/// The picture of it: so many points a side, each so many cm. Painted anew after so many cm on the way, and not more
 	/// often than so many seconds, for at most so many seconds a frame. brook.py has its size and looks no farther than
 	/// half of it, less that way.
@@ -201,6 +207,27 @@ void AFFLand::AddMapFloors()
 void AFFLand::TellSeason(float Seconds)
 {
 	const FfWeather* Weather = Link ? Link->Weather() : nullptr;
+	if (Weather)
+	{
+		const double To = Weather->river * (FFPlace::Scale() > 1.0 ? RiseSmall : RiseLarge);
+		const double Was = Rise;
+		Rise = FMath::FInterpConstantTo(Rise, To, double(Seconds), RiseSpeed);
+		if (Rise != Was)
+		{
+			for (TMap<FIntPoint, FTile>* Map : {&Drawn, &Distant})
+			{
+				for (auto& [At, Tile] : *Map)
+				{
+					if (UStaticMeshComponent* Pool = Tile.Water.Get())
+					{
+						FVector Place = Pool->GetRelativeLocation();
+						Place.Z = Rise;
+						Pool->SetRelativeLocation(Place);
+					}
+				}
+			}
+		}
+	}
 	if (Year && Weather)
 	{
 		UKismetMaterialLibrary::SetScalarParameterValue(this, Year, TEXT("Dry"), Weather->dry);
@@ -378,6 +405,7 @@ void AFFLand::Tick(float Seconds)
 		return true;
 	};
 	const bool Done = Lay(NearTiles);
+	ReadTracks(Seconds);
 	PaintTrodden(Eyes, Seconds);
 	LayDown(Seconds);
 	while (Done && InTime() && Grow(Eyes))
@@ -472,6 +500,8 @@ void AFFLand::Clear()
 	Lodes.Empty();
 	Floors.Empty();
 	FloorsIn.Empty();
+	Tracks.Empty();
+	TracksIn = 0.f;
 	AddMapFloors();
 	Opening = true;
 }
@@ -633,9 +663,59 @@ float AFFLand::FFloor::Trodden(const FVector& Foot) const
 	return Most;
 }
 
+void AFFLand::ReadTracks(float Seconds)
+{
+	TracksIn -= Seconds;
+	if (TracksIn > 0.f || !Link || !Link->Client() || !Link->Library().tracks)
+	{
+		return;
+	}
+	TracksIn = TrackEvery;
+	TArray<FfTrack> List;
+	List.SetNumUninitialized(512);
+	size_t Count = Link->Library().tracks(Link->Client(), List.GetData(), List.Num());
+	if (Count > size_t(List.Num()))
+	{
+		List.SetNumUninitialized(int32(Count));
+		Count = FMath::Min(Count, Link->Library().tracks(Link->Client(), List.GetData(), List.Num()));
+	}
+	TMap<FIntPoint, float> Now;
+	for (size_t i = 0; i < Count; ++i)
+	{
+		const FFPlace::Cm At = FFPlace::FromMillimetres(List[i].at.x, List[i].at.y, List[i].at.z);
+		Now.Add(FIntPoint(FMath::FloorToInt32(At.X / TrackWide), FMath::FloorToInt32(At.Y / TrackWide)), List[i].wear);
+	}
+	// Grass is laid anew only where a patch came or went; one that only grew deeper just darkens.
+	const auto Square = [](FIntPoint At) { return FBox2D(FVector2D(At) * TrackWide, FVector2D(At + FIntPoint(1, 1)) * TrackWide); };
+	bool Changed = false;
+	for (const auto& [At, Wear] : Now)
+	{
+		const float* Was = Tracks.Find(At);
+		if (!Was)
+		{
+			Regrow(Square(At));
+		}
+		Changed = Changed || !Was || FMath::Abs(*Was - Wear) > .05f;
+	}
+	for (const auto& [At, Wear] : Tracks)
+	{
+		if (!Now.Contains(At))
+		{
+			Regrow(Square(At));
+			Changed = true;
+		}
+	}
+	if (Changed)
+	{
+		Tracks = MoveTemp(Now);
+		FeetOld = true;
+	}
+}
+
 float AFFLand::Trodden(const FVector& Foot) const
 {
-	float Most = 0.f;
+	const float* Worn = Tracks.Find(FIntPoint(FMath::FloorToInt32(Foot.X / TrackWide), FMath::FloorToInt32(Foot.Y / TrackWide)));
+	float Most = Worn ? WayWorn * *Worn : 0.f;
 	if (const TArray<uint32>* Here = FloorsIn.Find(FIntPoint(FMath::FloorToInt32(Foot.X / FloorSquare), FMath::FloorToInt32(Foot.Y / FloorSquare))))
 	{
 		for (const uint32 Entity : *Here)
@@ -665,6 +745,23 @@ void AFFLand::PaintTrodden(const FVector& Eyes, float Seconds)
 		FeetAt = Here;
 		FeetNew.SetNumZeroed(FeetPoints * FeetPoints);
 		Floors.GetKeys(FeetTodo);
+		// The tracks first, all at once: there are few of them near.
+		const FIntPoint Low(FMath::FloorToInt32(FeetAt.X / FeetPoint) - FeetPoints / 2, FMath::FloorToInt32(FeetAt.Y / FeetPoint) - FeetPoints / 2);
+		for (const auto& [At, Wear] : Tracks)
+		{
+			const FIntPoint From(FMath::FloorToInt32(At.X * TrackWide / FeetPoint), FMath::FloorToInt32(At.Y * TrackWide / FeetPoint));
+			const int32 Across = FMath::RoundToInt32(TrackWide / FeetPoint);
+			for (int32 X = From.X; X < From.X + Across; ++X)
+			{
+				for (int32 Y = From.Y; Y < From.Y + Across; ++Y)
+				{
+					if (X >= Low.X && X < Low.X + FeetPoints && Y >= Low.Y && Y < Low.Y + FeetPoints)
+					{
+						FeetNew[(X & (FeetPoints - 1)) * FeetPoints + (Y & (FeetPoints - 1))] = uint8(WayWorn * Wear * 255.f);
+					}
+				}
+			}
+		}
 	}
 	const FIntPoint First(FMath::FloorToInt32(FeetAt.X / FeetPoint) - FeetPoints / 2, FMath::FloorToInt32(FeetAt.Y / FeetPoint) - FeetPoints / 2);
 	const FBox2D All(FVector2D(First) * FeetPoint, FVector2D(First + FIntPoint(FeetPoints, FeetPoints)) * FeetPoint);
@@ -1407,6 +1504,7 @@ void AFFLand::OnFrame(const FfFrame&) {}
 void AFFLand::Regrow(const FBox2D&) {}
 float AFFLand::Trodden(const FVector&) const { return 0.f; }
 void AFFLand::PaintTrodden(const FVector&, float) {}
+void AFFLand::ReadTracks(float) {}
 void AFFLand::LayDown(float) {}
 bool AFFLand::Mine() { return false; }
 TOptional<float> AFFLand::HeightAt(double, double) { return {}; }
@@ -1498,7 +1596,7 @@ UStaticMeshComponent* AFFLand::Build(const FFTileShape::Shape& Shape, FIntPoint 
 	Part->SetCanEverAffectNavigation(false);
 	Part->SetupAttachment(RootComponent);
 	const double Wide = FFTileShape::Cell * (FFTileShape::Points - 1);
-	Part->SetRelativeLocation(FVector(Corner + At.Y * Wide, Corner + At.X * Wide, 0.0));
+	Part->SetRelativeLocation(FVector(Corner + At.Y * Wide, Corner + At.X * Wide, FCString::Strcmp(Slot, TEXT("Water")) == 0 ? Rise : 0.0));
 	Part->RegisterComponent();
 	return Part;
 }

@@ -1914,7 +1914,8 @@ impl Slow {
                         let old = c.transport(b.kind).unwrap().kind;
                         t.is_some_and(|t| t.kind == old && carried_gap(c, t, *gap))
                             && (*gap..=100_000).contains(travel)
-                            && (b.items.len().saturating_sub(1) as u64) * u64::from(*gap) <= u64::from(*travel)
+                            && (b.items.len().saturating_sub(1) as u64) * u64::from(*gap)
+                                <= u64::from(*travel).min(self.now)
                     })
             }
             SiteChange::AddShaft { entity, kind, a, b } => {

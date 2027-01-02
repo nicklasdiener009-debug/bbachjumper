@@ -6,13 +6,14 @@ mod common;
 use common::*;
 use ff_api::{BuildKind, Marked, PlayerCommand, PlayerId, QuarterTurn, Refusal};
 use ff_base::Pos;
+use ff_client_core::Use;
 use std::sync::Arc;
 
 const SCALE: i32 = 12;
 
 /// A world built on twelve times as finely as the land is drawn. The players have the land as their pack draws it.
-fn stage() -> Stage {
-    let mut s = Stage::new("two-sizes", FAST);
+fn stage(name: &str) -> Stage {
+    let mut s = Stage::new(name, FAST);
     s.server.take();
     std::fs::remove_dir_all(&s.folder.0).unwrap();
     let drawn = s.map.clone();
@@ -35,7 +36,7 @@ fn provide(s: &mut Stage, who: usize, extra: &[&str]) {
 
 #[test]
 fn only_the_small_one_builds_and_both_see_it() {
-    let mut s = stage();
+    let mut s = stage("two-sizes");
     let ada = s.join("Ada", 0);
     let bob = s.join("Bob", 0);
     let (ada_id, bob_id) = (PlayerId(1), PlayerId(2));
@@ -104,4 +105,27 @@ fn only_the_small_one_builds_and_both_see_it() {
     let ada = s.join("Ada", 0);
     s.until(20, "still small", |s| factor(s, ada, None) == 1);
     assert_eq!(s.players[ada].client.scale(), SCALE);
+}
+
+#[test]
+fn the_tall_one_is_offered_a_parcel_as_far_off_as_the_server_takes_it() {
+    let mut s = stage("tall-reach");
+    let bob = s.join("Bob", 0);
+    s.conjure(bob, &["plank"]);
+    s.run(20);
+    let item = s.content.find_item("plank").unwrap();
+    s.act(bob, PlayerCommand::DropItems { item, amount: 1 });
+    s.until(20, "it lies there", |s| !s.players[bob].client.parcels().is_empty());
+    let lies = s.players[bob].client.parcels().values().next().unwrap().pos;
+    // Away, beyond a small hand's six metres and well within a tall one's.
+    s.players[bob].client.send(walk(0, 127));
+    s.until(40, "a few steps off", |s| s.players[bob].client.me().pos.distance(lies) > 15_000);
+    s.players[bob].client.send(walk(0, 0));
+    s.run(20);
+    let at = s.players[bob].client.me().pos;
+    let far = lies.distance(at);
+    assert!((10_000..60_000).contains(&far), "{far} mm off");
+    let eye = [f64::from(at.x), f64::from(at.y) + 1700.0 * f64::from(SCALE), f64::from(at.z)];
+    let way = [f64::from(lies.x) - eye[0], f64::from(lies.y) + 300.0 - eye[1], f64::from(lies.z) - eye[2]];
+    assert_eq!(s.players[bob].client.look(eye, way).use_would, Use::Open, "{far} mm off");
 }

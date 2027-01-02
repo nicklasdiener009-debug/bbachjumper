@@ -50,10 +50,10 @@ mod work;
 pub use ff_animals::{Traits, DECK_MM};
 pub use ff_api::{Calling, Guild, GuildAct};
 pub use ff_building::{Building, Built, Foot, Kind as BuiltKind, Shape};
-pub use ff_combat::{base_names, Shown, FINE};
+pub use ff_combat::{base_names, make_of, plies_of, worn_as, Plies, Shown, CLOTHS, FINE};
 pub use ff_factory::{
-    Beginning, BeltView, Drive, Joined, Network, Power, Signals, Stands, State as MachineState, Strength, Traces,
-    View as MachineView, Why, STRENGTHS,
+    Beginning, BeltView, Counted, Drive, Joined, Network, Power, Signals, Stands, State as MachineState, Strength,
+    Traces, View as MachineView, Why, STRENGTHS,
 };
 pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Rope, Run, Section, Setting, Tie, Unread,
@@ -872,6 +872,11 @@ impl Client {
         armour.chain(weapons).filter_map(has).collect()
     }
 
+    /// The tag of the own piece that is on in a place.
+    fn on_in(&self, place: usize) -> Option<u16> {
+        self.view.kit.on.iter().find(|(p, _)| usize::from(*p) == place).map(|(_, tag)| *tag)
+    }
+
     /// The weapons and the armour that the player owns, those of one kind beside each other.
     pub fn own_weapons(&self) -> Vec<OwnWeapon> {
         let (content, own) = (&self.view.content, self.view.team);
@@ -882,7 +887,11 @@ impl Client {
             let weapon = ff_combat::weapon_of(content, p.item).or_else(armour)?;
             let full = ff_combat::full_wear(content, p.item, p.parts);
             let mark = if p.maker == own { 0 } else { p.maker.0 + 1 };
-            Some(OwnWeapon { weapon, parts: p.parts, left: p.left, full, mark, held: false })
+            // what is on in a further place is told by its tag
+            let further = ff_combat::armour_of(content, p.item).filter(|(part, _)| *part >= 3);
+            let held =
+                further.is_some_and(|(part, _)| self.on_in(ff_combat::PLACE_OF_ARMOUR[part]) == Some(p.works.tag));
+            Some(OwnWeapon { weapon, parts: p.parts, left: p.left, full, mark, held })
         };
         let mut all: Vec<OwnWeapon> = self.view.pieces.iter().filter_map(whole).collect();
         all.sort_by_key(|w| (w.weapon, w.parts, w.left));
@@ -928,12 +937,15 @@ impl Client {
     /// What mending the own piece of these goods costs that is in use. `None` when there is nothing to mend.
     pub fn mend_cost(&self, item: ItemId) -> Option<Vec<(ItemId, u32)>> {
         let gear = Gear::from_code(self.view.gear).unwrap_or_default();
-        let armour = ff_combat::armour_of(&self.view.content, item).map(|(part, make)| (gear.armour[part], make));
+        let armour = ff_combat::armour_of(&self.view.content, item);
+        let armour = armour.and_then(|(part, make)| Some((*gear.armour.get(part)?, make)));
         let armour = armour.filter(|(worn, make)| ff_combat::make_of(*worn) == *make);
         let armour = armour.map(|(worn, _)| ff_combat::plies_of(worn));
         let weapon = gear.fine && ff_combat::weapon_of(&self.view.content, item) == Some(gear.weapon);
         let used = armour.or(weapon.then_some(gear.parts.packed()));
-        let held = |p: &&Piece| Some(p.parts) == used;
+        let further = ff_combat::armour_of(&self.view.content, item).filter(|(part, _)| *part >= 3);
+        let on = further.and_then(|(part, _)| self.on_in(ff_combat::PLACE_OF_ARMOUR[part]));
+        let held = |p: &&Piece| if further.is_some() { Some(p.works.tag) == on } else { Some(p.parts) == used };
         let kind = || self.view.pieces.iter().filter(|p| p.item == item);
         let worst = kind().min_by_key(|p| p.left)?;
         let used = kind().filter(held).min_by_key(|p| p.left).unwrap_or(worst);
@@ -1633,6 +1645,11 @@ impl Client {
     /// belongs to another team.
     pub fn machine(&self, entity: EntityId) -> Option<MachineView> {
         self.factory(entity)?.0.view(&self.view.content, entity)
+    }
+
+    /// What a machine or junction of the own team made, sent on and received in the last five minutes.
+    pub fn counted(&self, entity: EntityId) -> Option<ff_factory::Counted> {
+        self.factory(entity)?.0.counted(entity)
     }
 
     /// The limits set on a store of the own team: see `PlayerCommand::SetStoreLimit`.

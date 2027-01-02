@@ -214,3 +214,5 @@ come through the shafts around it, and what flows into flywheels and towers gets
 are folded away in one pass; the flow is worked out only among rings of weak shafts. A very large grid of weak shafts full
 of rings would be slow to weigh; nothing builds one yet.
 2027-01-02: The hand crank is a generator without fuel that gives 3 kW, just what one Shaping Bench takes, for as long as somebody holds it. It is joined by a shaft like every drive, so a shaft from an engine replaces it without losing recipe, goods or work done. It comes with First Tools. A foot treadle would be a second machine with the same source and needs only data and a model; the human wheel is left out until the crank has been played.
+
+2027-01-02: A belt can only be relaid to a wider gap if the world is old enough for its goods to have stood that far apart (`travel` counts at most as the ticks so far). Before, goods in a world a few seconds old ended up closer than the gap. Found by the random belt games.

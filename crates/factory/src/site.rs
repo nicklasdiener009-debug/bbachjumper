@@ -618,7 +618,9 @@ impl Site {
                 if !gap_fits(content, t, *gap) || *gap == 0 || !(*gap..=LONGEST_TRAVEL).contains(travel) {
                     return Err(Refusal::Invalid {});
                 }
-                if !self.floor.belts[*at].fits(*travel, *gap) {
+                // Goods pushed apart to the new gap cannot have travelled longer than the world is old.
+                let room = u64::from(*travel).min(self.floor.clock.now) as u32;
+                if !self.floor.belts[*at].fits(room, *gap) {
                     return Err(Refusal::NoRoom {});
                 }
                 Ok(Plan::Relay(*entity, *new, *kind, *travel, *gap))

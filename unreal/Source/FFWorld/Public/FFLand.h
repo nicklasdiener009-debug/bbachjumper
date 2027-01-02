@@ -45,6 +45,16 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialParameterCollection> Year;
 
+	/// How high the water stands over the map's, in cm: rivers run high after rain and low in a dry summer (ff_weather).
+	/// Only for the eye.
+	double Rise = 0.0;
+
+	/// What carts have worn (ff_tracks): how deep, from above 0 to 1, by the square of TrackWide it lies in. Asked anew
+	/// every TrackEvery seconds.
+	TMap<FIntPoint, float> Tracks;
+	float TracksIn = 0.f;
+	void ReadTracks(float Seconds);
+
 	/// How far the gusts have come, in metres north and east.
 	FVector2D Gusts = FVector2D::ZeroVector;
 

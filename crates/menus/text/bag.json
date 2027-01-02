@@ -131,6 +131,14 @@
 	"bag.act.pocket_all": "Pocket all",
 	"bag.act.split_half": "Split in half",
 	"bag.act.split_one": "Split off one",
+	"bag.limit": "Limits",
+	"bag.limit.done": "Close limits",
+	"bag.limit.other": "Every other good, each",
+	"bag.limit.most": "at most {n}",
+	"bag.limit.none": "no limit",
+	"bag.limit.less": "-",
+	"bag.limit.more": "+",
+	"bag.limit.lift": "Lift",
 	"bag.act.drop_one": "Drop one",
 	"bag.act.drop_half": "Drop half",
 	"bag.act.drop_all": "Drop all",
@@ -158,5 +166,9 @@
 	"bag.give_back": "Give back",
 	"parcel.title": "Left on the ground",
 	"cellar.title": "Hidden cellar",
-	"parcel.stayed": "Your bag is full. The rest stays on the ground."
+	"parcel.stayed": "Your bag is full. The rest stays on the ground.",
+	"bag.grams": "{n} g",
+	"bag.kilos": "{n} kg",
+	"bag.weight": "{each} each, {all} in all",
+	"bag.weight_one": "{each}"
 }

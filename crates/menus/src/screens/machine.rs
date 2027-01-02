@@ -1101,6 +1101,18 @@ impl Machine {
                 let words = kit.words.with("machine.flow.worked", &[("n", &percent(kit, n))]);
                 kit.text(ui, words, m::SENTENCE, m::DIM, Weight::Regular);
             }
+            let counted = &a["counted"];
+            if !counted.is_null() {
+                ui.add_space(12.0);
+                kit.heading(ui, &kit.say("machine.flow.five"));
+                for key in ["made", "arrived", "left"] {
+                    if let Some(n) = counted[key].as_f64() {
+                        let n = kit.words.number(n, 0);
+                        let words = kit.words.with(&format!("machine.flow.five.{key}"), &[("n", &n)]);
+                        kit.text(ui, words, m::SENTENCE, m::DIM, Weight::Regular);
+                    }
+                }
+            }
         });
     }
 
