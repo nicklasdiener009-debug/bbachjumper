@@ -70,25 +70,27 @@ impl Site {
             return None;
         }
         let grid = Grid::new(self, members, limit, &[]);
-        let mut taken = vec![0; grid.gives.len()];
+        // The machines first; every tower then gets what can still be brought to it without taking from them.
+        let nodes = grid.gives.len();
+        let mut flow = Flow::new(nodes);
+        for n in 0..nodes {
+            let left = (grid.gives[n] * 100) as i64 - (grid.asks[n] * pct) as i64;
+            flow.join(flow.source, n, left.max(0) as u64, 0);
+            flow.join(n, flow.sink, (-left).max(0) as u64, 0);
+        }
+        for &(_, a, b, carries) in &grid.shafts {
+            flow.join(a, b, carries * 100, carries * 100);
+        }
+        flow.augment();
         let arrived = towers.iter().zip(wants).map(|(n, want)| {
-            let Ok(i) = grid.order.binary_search(n) else { return 0 };
-            let (node, before) = (grid.place[i], taken[grid.place[i]]);
-            // The most that still leaves every part served; mostly all of it.
-            let (mut least, mut most) = (0, (*want).min(surplus));
-            let mut try_out = most;
-            while least < most {
-                taken[node] = before + try_out;
-                if grid.short(pct, &taken).is_none() {
-                    least = try_out;
-                } else {
-                    most = try_out - 1;
-                }
-                try_out = (least + most).div_ceil(2);
-            }
-            taken[node] = before + least;
-            surplus -= least;
-            least
+            let most = (*want).min(surplus) * 100;
+            let Some(i) = grid.member(*n).filter(|_| most > 0) else { return 0 };
+            // A sink of its own, so that only it takes more.
+            flow.sink = flow.node();
+            flow.join(grid.place[i], flow.sink, most, 0);
+            let take = flow.augment() / 100;
+            surplus -= take;
+            take
         });
         Some(arrived.collect())
     }
@@ -136,8 +138,8 @@ impl Part {
 
 /// A network as nodes and the weak shafts between them. Nodes joined by shafts that could never be too weak count as one.
 struct Grid {
-    /// The members, sorted, and the node of each.
-    order: Vec<u32>,
+    /// Where each member is in the order of entities, sorted by member, and the node of each place.
+    index: Vec<(u32, usize)>,
     place: Vec<usize>,
     gives: Vec<u64>,
     asks: Vec<u64>,
@@ -147,6 +149,10 @@ struct Grid {
 }
 
 impl Grid {
+    fn member(&self, n: u32) -> Option<usize> {
+        self.index.binary_search_by_key(&n, |m| m.0).ok().map(|i| self.index[i].1)
+    }
+
     /// A shaft that carries `limit` or more is never in the way.
     fn new(site: &Site, members: &[u32], limit: u64, towers: &[(u32, u64)]) -> Grid {
         fn top(up: &mut [usize], mut i: usize) -> usize {
@@ -156,11 +162,17 @@ impl Grid {
             }
             i
         }
+        // In the order of entities, so that a saved site and a client name the same shaft.
         let mut order = members.to_vec();
-        order.sort_unstable();
+        order.sort_unstable_by_key(|n| site.nodes[*n].entity);
+        let mut index: Vec<(u32, usize)> = order.iter().copied().zip(0..).collect();
+        index.sort_unstable();
         let links = |i: usize| {
-            let order = &order;
-            site.nodes[order[i]].links.iter().filter_map(move |l| Some((i, order.binary_search(&l.to).ok()?, *l)))
+            let index = &index;
+            site.nodes[order[i]].links.iter().filter_map(move |l| {
+                let found = index.binary_search_by_key(&l.to, |m| m.0).ok()?;
+                Some((i, index[found].1, *l))
+            })
         };
         let mut up: Vec<usize> = (0..order.len()).collect();
         for (i, j, link) in (0..order.len()).flat_map(links) {
@@ -197,7 +209,7 @@ impl Grid {
                 shafts.push((link.shaft, a, b, u64::from(link.carries)));
             }
         }
-        Grid { order, place, gives, asks, shafts, at }
+        Grid { index, place, gives, asks, shafts, at }
     }
 
     /// A part that can't be served with all that asks at `pct` percent and `taken` on top, if there is one.
@@ -298,39 +310,72 @@ impl Flow {
         self.arcs.push(Arc { to: a, room: back });
     }
 
-    /// Shortest ways first, until nothing more gets from the source to the sink.
+    fn node(&mut self) -> usize {
+        self.from.push(vec![]);
+        self.from.len() - 1
+    }
+
+    /// How many arcs with room each node is from the source, as far as the sink.
+    fn levels(&self) -> Vec<usize> {
+        let mut level = vec![usize::MAX; self.from.len()];
+        level[self.source] = 0;
+        let mut next = vec![self.source];
+        let mut i = 0;
+        while i < next.len() && level[self.sink] == usize::MAX {
+            let at = next[i];
+            for &a in &self.from[at] {
+                let Arc { to, room } = self.arcs[a];
+                if room > 0 && level[to] == usize::MAX {
+                    level[to] = level[at] + 1;
+                    next.push(to);
+                }
+            }
+            i += 1;
+        }
+        level
+    }
+
+    /// Fills all shortest ways at once, then the next longer ones, until nothing more gets to the sink.
     fn augment(&mut self) -> u64 {
-        let (source, sink) = (self.source, self.sink);
         let mut sent = 0;
         loop {
-            let mut by = vec![usize::MAX; self.from.len()];
-            let mut next = vec![source];
-            let mut i = 0;
-            while i < next.len() && by[sink] == usize::MAX {
-                for &a in &self.from[next[i]] {
-                    let Arc { to, room } = self.arcs[a];
-                    if room > 0 && to != source && by[to] == usize::MAX {
-                        by[to] = a;
-                        next.push(to);
-                    }
-                }
-                i += 1;
-            }
-            if by[sink] == usize::MAX {
+            let mut level = self.levels();
+            if level[self.sink] == usize::MAX {
                 return sent;
             }
-            let (mut at, mut room) = (sink, u64::MAX);
-            while at != source {
-                room = room.min(self.arcs[by[at]].room);
-                at = self.arcs[by[at] ^ 1].to;
+            // The first arc of each node that may still lead to the sink.
+            let mut tried = vec![0; self.from.len()];
+            let mut way: Vec<usize> = vec![];
+            loop {
+                let at = way.last().map_or(self.source, |&a| self.arcs[a].to);
+                if at == self.sink {
+                    let room = way.iter().map(|&a| self.arcs[a].room).min().unwrap_or(0);
+                    for &a in &way {
+                        self.arcs[a].room -= room;
+                        self.arcs[a ^ 1].room += room;
+                    }
+                    sent += room;
+                    let full = way.iter().position(|&a| self.arcs[a].room == 0).unwrap_or(0);
+                    way.truncate(full);
+                    continue;
+                }
+                let on = |a: &usize| {
+                    let Arc { to, room } = self.arcs[*a];
+                    room > 0 && level[to] == level[at] + 1
+                };
+                match self.from[at][tried[at]..].iter().position(on) {
+                    Some(k) => {
+                        tried[at] += k;
+                        way.push(self.from[at][tried[at]]);
+                    }
+                    None => {
+                        level[at] = usize::MAX;
+                        if way.pop().is_none() {
+                            break;
+                        }
+                    }
+                }
             }
-            at = sink;
-            while at != source {
-                self.arcs[by[at]].room -= room;
-                self.arcs[by[at] ^ 1].room += room;
-                at = self.arcs[by[at] ^ 1].to;
-            }
-            sent += room;
         }
     }
 
