@@ -2424,7 +2424,10 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
         "craft_by_hand" => {
             let recipe = content.find_recipe(text("recipe")).ok_or("invalid")?;
             let times = wish["times"].as_f64().unwrap_or(1.0) as u16;
-            PlayerCommand::CraftByHand { recipe, times }
+            match wish["pieces"].as_bool() {
+                Some(true) => PlayerCommand::CraftPieces { recipe, times },
+                _ => PlayerCommand::CraftByHand { recipe, times },
+            }
         }
         // All that is carried and still missing.
         "deliver" => {

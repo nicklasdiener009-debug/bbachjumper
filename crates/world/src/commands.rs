@@ -491,13 +491,17 @@ impl World {
             PlayerCommand::SetLook { look } => self.set_look(id, look),
             PlayerCommand::Take { entity, item, amount } => self.take(who, entity, Stack { item, amount }),
             PlayerCommand::Put { entity, item, amount } => self.put(who, entity, Stack { item, amount }),
-            PlayerCommand::CraftByHand { recipe, times } => {
+            PlayerCommand::CraftByHand { recipe, times } | PlayerCommand::CraftPieces { recipe, times } => {
+                let piece = matches!(command, PlayerCommand::CraftPieces { .. });
                 self.may_make(who, recipe)?;
                 let skilled = self.handy(id, recipe);
                 if !skilled {
                     self.at_its_bench(&who, recipe)?;
                 }
-                self.players.craft(&self.content, id, recipe, times, skilled)
+                match piece {
+                    true => self.players.craft_pieces(&self.content, id, recipe, times, skilled),
+                    false => self.players.craft(&self.content, id, recipe, times, skilled),
+                }
             }
             // Says nothing about what the hands do now, so gathering goes on.
             PlayerCommand::StopCrafting {} => {

@@ -277,6 +277,10 @@ pub fn command(client: &Client, wish: &Value) -> Option<Result<PlayerCommand, &'
         "parts_refit" => serde_json::from_value(wish["work"].clone())
             .map_err(|_| "invalid")
             .and_then(|work| act(CraftAct::Refit { piece: number("piece") as u16, base: number("base") as u32, work })),
+        "parts_don" => {
+            let item = client.content().find_item(wish["item"].as_str().unwrap_or_default()).ok_or("invalid");
+            item.and_then(|item| act(CraftAct::Don { item }))
+        }
         "parts_wear" => act(CraftAct::Wear { piece: number("piece") as u16, on: wish["on"] == true }),
         "parts_second" => act(CraftAct::Second { piece: number("piece") as u16, on: wish["on"] == true }),
         "parts_change" => act(CraftAct::Change {}),

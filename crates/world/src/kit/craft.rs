@@ -23,6 +23,7 @@ impl World {
             CraftAct::Refit { piece, base, work } => self.refit_tool(who, *piece, *base, *work),
             CraftAct::Second { piece, on } => self.second_weapon(who, *piece, *on),
             CraftAct::Change {} => self.change_weapons(who),
+            CraftAct::Don { item } => self.don(who, *item),
         }
     }
 

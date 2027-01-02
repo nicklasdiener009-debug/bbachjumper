@@ -31,6 +31,7 @@ fn record() {
     record_web();
     record_goals();
     record_keeps();
+    record_portions();
     record_tools();
     record_private();
 }
@@ -262,4 +263,10 @@ fn everything_is_there(s: &Script, t: &Things) {
 #[ignore = "writes into tests/saves"]
 fn record_keeps() {
     save(crate::play::keeps(keep::today()), &keep::files_of_today());
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
+fn record_portions() {
+    save(crate::play::portions(keep::today()), &keep::files_of_today());
 }

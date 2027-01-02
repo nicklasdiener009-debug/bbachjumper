@@ -491,12 +491,13 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                 2 => C::Pocket { item, amount, out: yes },
                 _ => C::DropItems { item, amount },
             },
-            5 => match rng.below(7) {
+            5 => match rng.below(8) {
                 0 => C::DealOffer { with: PlayerId(small.into()), goods: [(item, amount)].into() },
                 1 => C::DealAgree { with: PlayerId(rng.below(4) as u32), seen: rng.below(8) },
                 2 => C::DealEnd { with: PlayerId(rng.below(4) as u32) },
                 3 => C::GiveToCall { item, amount },
                 4 => C::Keep { item, mark: rng.below(4) as u8 },
+                5 => C::CraftPieces { recipe: RecipeId(any(rng, c.recipes.len())), times: amount as u16 },
                 _ => C::SplitStack { item, stack: amount.saturating_add(u32::from(small)), amount },
             },
             _ => C::Sheathe {},

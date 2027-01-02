@@ -176,6 +176,7 @@ mod tests {
             (PlayerCommand::Raise { outline: EntityId(5) }, &[88, 5]),
             (PlayerCommand::Chop { at: Pos::new(1, 0, -1) }, &[83, 2, 0, 1]),
             (PlayerCommand::CraftByHand { recipe: RecipeId(4), times: 5 }, &[10, 4, 5]),
+            (PlayerCommand::CraftPieces { recipe: RecipeId(4), times: 5 }, &[125, 4, 5]),
             (PlayerCommand::GiveForUnlock { unlock: UnlockId(7), item: ItemId(2), amount: 200 }, &[11, 7, 2, 200, 1]),
             (PlayerCommand::GiveForStage { item: ItemId(2), amount: 3 }, &[12, 2, 3]),
             (
@@ -326,7 +327,7 @@ mod tests {
         tags::<GuildAct>(3);
         tags::<GroundAct>(2);
         tags::<Aim>(2);
-        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 119), (124, 124)]);
+        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 119), (124, 125)]);
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },

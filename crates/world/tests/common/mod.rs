@@ -35,7 +35,10 @@ pub fn easy_content(all_unlocked: bool) -> Content {
 /// The real content with plate for the shoulders and the feet.
 pub fn with_plate() -> Content {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/data");
-    let copy = std::env::temp_dir().join(format!("ff-armour-places-{}", std::process::id()));
+    // tests run side by side, so each has a copy of its own
+    static COPIES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let copy = std::env::temp_dir().join(format!("ff-armour-places-{}-{n}", std::process::id()));
     copy_all(&root, &copy);
     let items = copy.join("items/stage_2.json");
     let text = std::fs::read_to_string(&items).unwrap();

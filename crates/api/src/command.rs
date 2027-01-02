@@ -365,6 +365,9 @@ wire_enum! {
         58 SetLook { look: Look },
         /// Marks a thing of the own bag, by its kind: 0 nothing, 1 a favourite, 2 locked.
         124 Keep { item: ItemId, mark: u8 },
+        /// Like `CraftByHand`, but `times` counts single pieces of what the recipe makes. A run that gives several
+        /// hands over one; the rest is kept for the player and given out on the next ones, with no goods and no time.
+        125 CraftPieces { recipe: RecipeId, times: u16 },
         /// The nearest free horse of the team comes here, if it hears it: within `horse_call_mm`.
         77 CallHorse {},
         /// Walks bent low, until the next `Move`: slow, quiet and seen later. As there, relative to the view.
@@ -407,6 +410,7 @@ impl PlayerCommand {
         matches!(
             self,
             Self::CraftByHand { .. }
+                | Self::CraftPieces { .. }
                 | Self::Eat { .. }
                 | Self::Treat { .. }
                 | Self::SplitStack { .. }
@@ -418,7 +422,7 @@ impl PlayerCommand {
                 | Self::Forge { .. }
                 | Self::Equip { .. }
                 | Self::Mend { .. }
-                | Self::Gear { act: GearAct::Craft { act: crate::CraftAct::Change {} } }
+                | Self::Gear { act: GearAct::Craft { act: crate::CraftAct::Change {} | crate::CraftAct::Don { .. } } }
         )
     }
 }

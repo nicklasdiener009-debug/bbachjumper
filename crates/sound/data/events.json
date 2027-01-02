@@ -194,6 +194,7 @@
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},
     "CraftByHand": "tool_hammer",
+    "CraftPieces": "tool_hammer",
     "GiveForUnlock": "part_set",
     "GiveForStage": "part_set",
     "GiveForClock": "part_set",
