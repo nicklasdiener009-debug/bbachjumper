@@ -248,9 +248,12 @@ fn the_world_is_saved_before_a_lot_is_taken_down() {
 fn a_private_home_remembers_its_land() {
     let mut s = stage("land", true);
     knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
+    let fine = s.content.balance["home_scale"] as i32;
+    assert_eq!(s.server().game().world.map().scale(), fine, "a new private home is finer");
     assert!(!s.server().land_changed());
     restart(&mut s, home(true));
     assert!(!s.server().land_changed(), "the same land");
+    assert_eq!(s.server().game().world.map().scale(), fine, "and stays so");
     let sections = s.server().game().sections();
     let mut other = sections.clone();
     let land = other.iter_mut().find(|x| x.id == 90).expect("the land is saved");
@@ -315,4 +318,5 @@ fn a_private_home_takes_a_land_from_the_shelf_and_keeps_it() {
     std::fs::remove_dir_all(&s.folder.0).unwrap();
     s.start(Options { new: Some(7), ..with(false) });
     assert!(s.server().game().world.map().to_pack() == s.map.to_pack());
+    assert_eq!(s.server().game().world.map().scale(), 1, "a shared world is as ever");
 }

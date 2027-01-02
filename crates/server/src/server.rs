@@ -255,7 +255,12 @@ impl Server {
         let (game, store, world) = match (ff_save::recover(folder, &how, make), options.new) {
             (Err(ff_save::Error::NoSave), Some(seed)) => {
                 let pick = shelf.get((seed % shelf.len().max(1) as u64) as usize).filter(|_| options.private);
-                let land = pick.map_or_else(|| map.clone(), |l| l.1.clone());
+                let mut land = pick.map_or_else(|| map.clone(), |l| l.1.clone());
+                // A new private home is begun at the finer scale, for bodies of two sizes. The save keeps it.
+                if options.private {
+                    let scale = content.balance.get("home_scale").map_or(1, |v| (*v).clamp(1, 16) as i32);
+                    land = Arc::new(land.at_scale(&content, scale).map_err(|e| format!("scale: {e}"))?);
+                }
                 let mut game = Game::new(content.clone(), land, seed)?;
                 if options.private {
                     game.make_private();
