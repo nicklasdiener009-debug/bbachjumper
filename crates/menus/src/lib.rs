@@ -406,6 +406,9 @@ pub struct Menus {
     link: Link,
     /// Leaving, which waits for a yes.
     leaving: Option<screens::leave::Asked>,
+    /// The last wish that liquid may stand against, and the question about it while it is open.
+    spillable: Option<Value>,
+    spill: Option<screens::spill::Asked>,
     /// Is there a server.
     online: bool,
     friends: Friends,
@@ -504,6 +507,8 @@ impl Menus {
             before: false,
             link: Link::default(),
             leaving: None,
+            spillable: None,
+            spill: None,
             online: false,
             friends: Friends::default(),
             hud: Hud::default(),
@@ -659,6 +664,7 @@ impl Menus {
     }
 
     pub fn close(&mut self) {
+        self.spill = None;
         self.end_mic_test();
         match self.open {
             // Closing it changes nothing.
@@ -697,6 +703,13 @@ impl Menus {
 
     /// Says shortly why something didn't work, by a word of `Refusal`.
     pub fn refuse(&mut self, why: &str) {
+        // On an open page the player is asked; during play there is only the line that says why.
+        if why == "would_spill" && self.open.is_some() {
+            if let Some(wish) = self.spillable.take() {
+                self.spill = Some(screens::spill::Asked::new(wish));
+                return;
+            }
+        }
         let bite = self.hud.bite();
         if why == "only_small" && !bite.is_null() {
             self.hud.news.only_small(&self.kit, &bite, self.now);
@@ -1142,6 +1155,9 @@ impl Menus {
             self.hud.quick.refresh(door, &self.play, self.open.is_some());
         }
         self.watch_the_work(door);
+        if let Some(asked) = &mut self.spill {
+            asked.refresh(door);
+        }
         if std::mem::take(&mut self.blocked) {
             let clear = door.ask(&json!({"ask": "body"}))["clear"].take();
             if !clear.is_null() {
@@ -1242,6 +1258,23 @@ impl Menus {
         }
         if !self.before {
             next = self.link.show(ui, &self.kit, self.now).unwrap_or(next);
+        }
+        if let Some(asked) = &self.spill {
+            let answer = asked.show(ui, &self.kit);
+            let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+            let next = match answer {
+                Next::Stay if !escape => Next::Stay,
+                Next::Wish(wish) => {
+                    self.spill = None;
+                    Next::Wish(wish)
+                }
+                _ => {
+                    self.spill = None;
+                    Next::Stay
+                }
+            };
+            self.show_notice(ui);
+            return next;
         }
         if let Some(asked) = &self.leaving {
             let answer = asked.show(ui, &self.kit);
@@ -1424,6 +1457,9 @@ impl Menus {
                 self.wants.push(want);
             }
             Next::Wish(wish) => {
+                if matches!(wish["do"].as_str(), Some("set_recipe" | "give_back")) {
+                    self.spillable = Some(wish.clone());
+                }
                 let answer = door.send(&wish);
                 match answer["refused"].as_str() {
                     Some(why) => self.refuse(why),

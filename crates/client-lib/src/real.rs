@@ -165,6 +165,13 @@ impl Door for Real<'_> {
         if question["ask"] == "overview" {
             return glance::overview(self.client);
         }
+        // What taking a thing down, or giving it another recipe, would cost in liquid.
+        if question["ask"] == "at_risk" {
+            let content = self.client.content();
+            let risk = entity(question).map_or(vec![], |e| self.client.liquid_at_risk(e));
+            let one = |(item, kept, lost): (ItemId, u32, u32)| json!({"item": content.items[item.0 as usize].id, "kept": kept, "lost": lost});
+            return risk.into_iter().filter(|r| r.2 > 0).map(one).collect();
+        }
         if question["ask"] == "network" {
             return entity(question).map_or(Value::Null, |e| glance::network(self.client, e, &question["with"]));
         }
@@ -242,6 +249,12 @@ impl Door for Real<'_> {
         if let (Some("chest"), Some(here)) = (question["ask"].as_str(), entity(question)) {
             answer["village"] = json!(village::open_here(self.client, here));
             answer["vat"] = json!(self.client.is_vat(here));
+            // A store of the own team can be given a name on the sign.
+            let content = self.client.content();
+            let kind = content.find_machine(answer["machine"].as_str().unwrap_or_default());
+            if kind.is_some_and(|m| content.machines[m.0 as usize].kind == MachineKind::Storage) {
+                answer["label"] = json!(self.client.store_label(here));
+            }
         }
         if question["ask"] == "gear" {
             let one = |asked: &Value| {

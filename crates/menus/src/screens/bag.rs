@@ -27,10 +27,15 @@ enum All {
     Stored,
 }
 
+/// As many signs as a store's label may have.
+const LABEL_SIGNS: usize = 24;
+
 #[derive(Default)]
 pub struct Bag {
     /// The chest that is open, or none for the bag alone.
     chest_id: Option<u64>,
+    /// The sign of a store while it is being written.
+    label: Option<String>,
     bag: Value,
     chest: Value,
     /// The clock and the safe pocket of an expedition, or null at home.
@@ -541,6 +546,26 @@ impl Bag {
             let words = kit.words.with(key, &[("n", &soon), ("worth", &worth_), ("each", &each_), ("item", &item)]);
             m::words(&p, pos2(middle.x, y), Align::Center, &words, m::ITEM, m::BONE, Weight::Title, true);
             y += 36.0;
+        }
+        if let Some(told) = self.chest["label"].as_str() {
+            let mut text = self.label.clone().unwrap_or_else(|| told.to_owned());
+            let on = Rect::from_center_size(pos2(middle.x, y + 12.0), vec2(220.0, 28.0));
+            kit.look.plate(ui.painter(), "field", on);
+            let edit = egui::TextEdit::singleline(&mut text)
+                .id_salt("store.label")
+                .hint_text(egui::RichText::new(kit.say("bag.label")).color(SOFT))
+                .char_limit(LABEL_SIGNS)
+                .font(Weight::Regular.font(BODY))
+                .text_color(TEXT)
+                .frame(egui::Frame::NONE)
+                .align(egui::Align2::CENTER_CENTER);
+            let field = ui.put(on.shrink2(vec2(8.0, 2.0)), edit);
+            kit.speak(&field, &kit.say("bag.label"), true);
+            y += 38.0;
+            if field.lost_focus() && text.trim() != told {
+                next = Next::Wish(json!({"do": "label", "entity": self.chest_id, "text": text.trim()}));
+            }
+            self.label = field.has_focus().then_some(text);
         }
         let mut word = |ui: &mut Ui, key: &str| {
             let words = kit.say(key);
