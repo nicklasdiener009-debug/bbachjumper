@@ -31,12 +31,14 @@ pub use gear::*;
 pub use ground::{GroundAct, Reading};
 pub use site::{
     Barter, Deposit, Filter, PortRef, RouteStop, Signal, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, MOST_INPUTS,
-    TILL_FULL,
+    MOST_LIMITS, TILL_FULL,
 };
 pub use space::{BodySize, Box3, Ground, Solids};
 
 /// How near to the middle of an ore patch or grove a player gathers from it: all over it.
 pub const GATHER_REACH_MM: u64 = 14_000;
+/// What is built this close to a tree or rock leans on it: when it goes, its stump stays there as dead support.
+pub const LEANS_MM: i32 = 500;
 pub use trip::{Arrival, Size, TripId};
 
 /// No name of a player has more characters. One takes at most 4 bytes.
@@ -53,6 +55,9 @@ pub const STRAYS: u32 = 5 << 29;
 pub const SPIDERS: u32 = 3 << 29;
 /// Grass burns in squares of this size.
 pub const BURN_MM: i32 = 8_000;
+/// The side of a patch that carts wear into the ground, and how many depths of it are told apart.
+pub const TRACK_MM: i32 = 2_000;
+pub const TRACK_LEVELS: u8 = 4;
 /// Who struck or came, when it was a wild beast: this plus its kind (1 a boar, 3 a wolf).
 pub const BEASTS: u32 = 1 << 30;
 /// So many kinds of game there are, see `ff_animals::wild::KINDS`. A message with one more is refused as a whole.
@@ -189,6 +194,10 @@ mod tests {
             (PlayerCommand::Arrange { entity: Some(EntityId(300)), order: vec![ItemId(2)] }, &[94, 1, 172, 2, 1, 2]),
             (PlayerCommand::SetSpeed { entity: EntityId(1), speed: 200 }, &[16, 1, 200, 1]),
             (PlayerCommand::ResetPin { entity: EntityId(200) }, &[17, 200, 1]),
+            (
+                PlayerCommand::SetStoreLimit { entity: EntityId(1), item: Some(ItemId(2)), most: Some(30) },
+                &[123, 1, 1, 2, 1, 30],
+            ),
             (PlayerCommand::SetFilter { entity: EntityId(1), port: 2, filter: Filter::Overflow {} }, &[18, 1, 2, 5]),
             (
                 PlayerCommand::SetFilter { entity: EntityId(1), port: 2, filter: Filter::Share { parts: 3 } },
@@ -200,6 +209,10 @@ mod tests {
             (PlayerCommand::Refit { entity: EntityId(5), kind: MachineId(6) }, &[45, 5, 6]),
             (PlayerCommand::AcceptOrder { market: EntityId(1), item: ItemId(2) }, &[52, 1, 2]),
             (PlayerCommand::DeliverOrder { market: EntityId(1), item: ItemId(2), amount: 3 }, &[53, 1, 2, 3]),
+            (
+                PlayerCommand::GiveForWork { market: EntityId(1), work: 2, item: ItemId(3), amount: 4 },
+                &[122, 1, 2, 3, 4],
+            ),
             (PlayerCommand::AskVillage { store: EntityId(1), item: Some(ItemId(2)) }, &[76, 1, 1, 2]),
             (PlayerCommand::SetSkill { skill: 12, on: true }, &[79, 12, 1]),
             (PlayerCommand::UseSkill {}, &[86]),
@@ -321,6 +334,8 @@ mod tests {
             (PlayerCommand::DealAgree { with: PlayerId(5), seen: 300 }, &[105, 5, 172, 2]),
             (PlayerCommand::DealEnd { with: PlayerId(5) }, &[106, 5]),
             (PlayerCommand::GiveToCall { item: ItemId(2), amount: 300 }, &[119, 2, 172, 2]),
+            (PlayerCommand::Grow {}, &[120]),
+            (PlayerCommand::Crank { machine: EntityId(300), on: true }, &[126, 172, 2, 1]),
         ];
         golden(cases);
         tags::<GuildAct>(3);
@@ -328,7 +343,7 @@ mod tests {
         tags::<Aim>(2);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 119), (121, 121)],
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 123), (126, 126)],
         );
         golden(vec![
             (
@@ -454,8 +469,11 @@ mod tests {
         for (tag, refusal) in (1..).zip(all) {
             golden(vec![(refusal, &[tag])]);
         }
+        golden(vec![(OnlySmall {}, &[18])]);
         golden(vec![(Refusal::NoWayOut { pos: Pos::new(1, 2, -1) }, &[19, 2, 4, 1])]);
-        tags_with::<Refusal>(17, &[(19, 19)]);
+        golden(vec![(NoRoomToGrow { clear: None }, &[20, 0]), (NotWhileRiding {}, &[21])]);
+        golden(vec![(NotWhileHauling {}, &[22]), (NotWhileFighting {}, &[23]), (AlreadySmall {}, &[24])]);
+        tags_with::<Refusal>(18, &[(19, 24)]);
     }
 
     #[test]
@@ -685,6 +703,7 @@ mod tests {
             ),
             (SiteChange::SetSpeed { entity, speed: 250 }, &[11, 172, 2, 250, 1]),
             (SiteChange::ResetPin { entity }, &[12, 172, 2]),
+            (SiteChange::SetStoreLimit { entity, item: None, most: Some(0) }, &[39, 172, 2, 0, 1, 0]),
             (SiteChange::BreakPin { entity }, &[35, 172, 2]),
             (SiteChange::Online { team: TeamId(3), online: true }, &[13, 3, 1]),
             (
@@ -726,7 +745,7 @@ mod tests {
                 &[21, 172, 2, 4, 5, 0, 1, 6, 7, 8, 9],
             ),
         ]);
-        tags_with::<SiteChange>(23, &[(28, 37)]);
+        tags_with::<SiteChange>(23, &[(28, 37), (39, 39)]);
         tags::<Filter>(6);
         tags::<Signal>(7);
     }

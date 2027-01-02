@@ -81,6 +81,55 @@ fn a_tree_falls_for_everybody_after_its_last_piece() {
 }
 
 #[test]
+fn a_felled_tree_leaves_its_load_in_the_trunk_until_somebody_saws_it() {
+    let (mut g, map, at) = land();
+    g.walk(at.x, at.z - 2000);
+    g.act(PlayerCommand::Chop { at });
+    for _ in 0..60 * 10 {
+        g.run(1);
+        if g.w.felled_around(at, 1000).count() > 0 {
+            break;
+        }
+    }
+    // Four pieces by blows, and no trunk goes into the bag with the fall.
+    assert_eq!(g.has("oak_log"), 4);
+    assert!(g.w.trunk_lies(at));
+    g.act(PlayerCommand::StopGathering {});
+    // The trunk is still there after a save, and reached along its length.
+    let again = loaded(&g.w, &g.w.sections()).unwrap();
+    assert_eq!(again.sections(), g.w.sections());
+    assert!(again.trunk_lies(at));
+    let end = map.land().trunk(at, again.felled_around(at, 1000).next().unwrap().1).unwrap().to;
+    g.walk(end.x + 1500, end.z);
+    g.act(PlayerCommand::Chop { at });
+    g.run(60 * 3);
+    assert_eq!(g.has("oak_log"), 6, "half as many again were in the trunk");
+    assert!(!g.w.trunk_lies(at));
+    assert_eq!(g.attempt(PlayerCommand::Chop { at }), Err(Refusal::NoSuchThing {}));
+    g.assert_balanced();
+}
+
+/// What is built beside a tree keeps a stump, not the blows on one that still stands.
+#[test]
+fn a_tree_with_something_beside_it_still_heals() {
+    let (mut g, _, at) = land();
+    g.conjure(&["plank", "peg", "limestone"]);
+    g.walk(at.x, at.z - 4000);
+    g.place("chest", at.x + 2100, at.z, 0);
+    assert!(stands(&g.w, at));
+    g.walk(at.x, at.z - 2000);
+    g.act(PlayerCommand::Chop { at });
+    g.run(60 + 10);
+    g.act(PlayerCommand::StopGathering {});
+    g.run(60 * 60 * (g.w.content().balance["felled_back_minutes"] as u32 + 2));
+    g.walk(at.x, at.z - 2000);
+    let had = g.has("oak_log");
+    g.act(PlayerCommand::Chop { at });
+    g.run(60 * 10);
+    assert_eq!(g.has("oak_log") - had, 6, "four from the tree and two from its trunk");
+}
+
+#[test]
 fn what_is_built_has_no_tree_in_it() {
     let (mut g, _, at) = land();
     g.conjure(&["plank", "peg", "limestone"]);
@@ -141,4 +190,50 @@ fn a_bush_that_is_built_over_gives_nothing() {
     g.place("chest", at.x, at.z, 0);
     g.walk(at.x, at.z - 2000);
     assert_eq!(g.attempt(PlayerCommand::Chop { at }), Err(Refusal::NoSuchThing {}));
+}
+
+#[test]
+fn a_big_tree_gives_two_players_more_than_a_small_one() {
+    let mut content = easy_content(true);
+    content.balance.insert("felled_bonus_pct".into(), 0);
+    let mut map = Map::test_map(&content);
+    let start = map.start(ff_api::TeamId(0));
+    let (x, z) = (start.x + 4000, start.z + 4000);
+    map.plant_sized("dead_tree", 50, x, z);
+    map.plant_sized("dead_tree", 150, x + 8000, z);
+    let (content, map) = (Arc::new(content), Arc::new(map));
+    let (small, big) = (map.land().on_ground(x, z), map.land().on_ground(x + 8000, z));
+    let mut g = Game::on(World::new(content, map, 7).unwrap());
+    let bo = g.join("Bo", 0);
+    let ada = g.me;
+    let log = g.item("oak_log");
+    // A dead tree of the usual size gives four: the small one two, the big one six.
+    for (who, tree, gives) in [(ada, small, 2), (bo, big, 6)] {
+        g.me = who;
+        g.walk(tree.x, tree.z - 2000);
+        g.act(PlayerCommand::Chop { at: tree });
+        g.run(60 * 10);
+        assert_eq!(g.w.players().get(who).unwrap().bag.count(log), gives);
+        assert_eq!(g.attempt(PlayerCommand::Chop { at: tree }), Err(Refusal::NoSuchThing {}));
+    }
+    g.assert_balanced();
+}
+
+#[test]
+fn a_rock_of_its_usual_size_gives_what_the_content_says() {
+    // A boulder is nearly as wide as it is high: its box reaching under the ground must not count.
+    let mut content = easy_content(true);
+    content.balance.insert("felled_bonus_pct".into(), 0);
+    let mut map = Map::test_map(&content);
+    let start = map.start(ff_api::TeamId(0));
+    let (x, z) = (start.x + 4000, start.z + 4000);
+    map.plant("boulder", x, z);
+    let (content, map) = (Arc::new(content), Arc::new(map));
+    let rock = map.land().on_ground(x, z);
+    let mut g = Game::on(World::new(content, map, 7).unwrap());
+    g.walk(rock.x, rock.z - 2500);
+    g.act(PlayerCommand::Chop { at: rock });
+    g.run(60 * 20);
+    assert_eq!(g.has("limestone"), 10);
+    g.assert_balanced();
 }

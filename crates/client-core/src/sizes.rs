@@ -2,6 +2,7 @@
 //! docs/plan/INTERFACES.md, "Two sizes".
 
 use crate::Client;
+use ff_api::PlayerId;
 use ff_base::TICKS_PER_SECOND;
 
 /// The size of one player, as everybody sees it.
@@ -34,13 +35,16 @@ impl SizeSeen {
 impl Client {
     /// Steps of `Pos` in one millimetre of the land. 1: whatever is built is as large as the land.
     pub fn scale(&self) -> i32 {
-        1
+        self.view.land.scale()
     }
 
     /// `None`: the own player.
-    pub fn size_of(&self, _player: Option<u32>) -> SizeSeen {
+    pub fn size_of(&self, player: Option<u32>) -> SizeSeen {
         let tall = self.scale();
-        SizeSeen { factor: tall, before: tall, changed: 0 }
+        let told = player.map(PlayerId).or(self.view.player).and_then(|id| self.view.sizes.get(&id).copied());
+        let one = told.unwrap_or_default();
+        let factor = |small| if small { 1 } else { tall };
+        SizeSeen { factor: factor(one.small), before: factor(one.before), changed: one.changed }
     }
 }
 

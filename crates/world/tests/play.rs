@@ -7,7 +7,8 @@ use common::*;
 use ff_api::*;
 use ff_content::How;
 
-struct Robot(Game);
+/// The game, and where it began: benches go up there, on ground that is nobody's.
+struct Robot(Game, ff_base::Pos);
 
 impl Robot {
     /// Gets the bag to hold `n` of an item: from the ground, or by hand from other things.
@@ -25,14 +26,16 @@ impl Robot {
             return;
         }
         let c = self.0.w.content().clone();
-        let mut by_hand = c.recipes.iter().enumerate().filter(|(_, r)| r.by_hand);
-        let made = by_hand.find(|(_, r)| r.outputs[0].0 == item).unwrap_or_else(|| panic!("{id}"));
+        let mut by_hand = c.recipes.iter().enumerate().filter(|(_, r)| r.by_hand && r.outputs[0].0 == item);
+        // The plain recipe carries the name of what it makes.
+        let plain = by_hand.clone().find(|(_, r)| r.id == id);
+        let made = plain.or_else(|| by_hand.next()).unwrap_or_else(|| panic!("{id}"));
         let (recipe, r) = (ff_content::RecipeId(made.0 as u16), made.1);
         let times = (n - self.0.has(id)).div_ceil(r.outputs[0].1);
         let inputs: Vec<(&str, u32)> =
             r.inputs.iter().map(|(i, n)| (c.item(*i).unwrap().id.as_str(), n * times)).collect();
         self.get_all(&inputs);
-        let bench = r.hand_at.map(|_| self.put_up_a_bench(&inputs));
+        let bench = r.hand_at.map(|at| self.put_up_a_bench(at, &inputs));
         for part in (0..times).step_by(100) {
             let times = (times - part).min(100) as u16;
             self.0.act(PlayerCommand::CraftByHand { recipe, times });
@@ -61,9 +64,9 @@ impl Robot {
 
     /// Some things are made only at their bench: puts one up where it stands, to be taken down again, with what the
     /// recipe takes still in the bag beside it.
-    fn put_up_a_bench(&mut self, inputs: &[(&str, u32)]) -> EntityId {
+    fn put_up_a_bench(&mut self, at: ff_content::MachineId, inputs: &[(&str, u32)]) -> EntityId {
         let c = self.0.w.content().clone();
-        let bench = c.machines.iter().find(|m| m.id == "shaping_bench").unwrap();
+        let bench = c.machine(at).unwrap();
         let mut wanted: Vec<(&str, u32)> = inputs.to_vec();
         for (item, n) in &bench.build_cost {
             let id = c.item(*item).unwrap().id.as_str();
@@ -73,8 +76,9 @@ impl Robot {
             }
         }
         self.get_all(&wanted);
+        self.0.walk(self.1.x, self.1.z);
         let at = self.0.pos();
-        self.0.place("shaping_bench", at.x + 5000, at.z, 0)
+        self.0.place(&bench.id, at.x + 2000, at.z, 0)
     }
 
     /// Making one thing can use up another, so it goes round until all are there.
@@ -101,7 +105,9 @@ impl Robot {
 
 #[test]
 fn from_bare_hands_to_a_working_factory() {
-    let mut r = Robot(Game::new(real_content()));
+    let g = Game::new(real_content());
+    let home = g.pos();
+    let mut r = Robot(g, home);
     let c = r.0.w.content().clone();
     assert!(r.0.w.players().get(r.0.me).unwrap().bag.slots().iter().all(Option::is_none));
 

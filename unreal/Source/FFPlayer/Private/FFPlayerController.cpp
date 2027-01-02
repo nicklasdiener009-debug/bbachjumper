@@ -267,7 +267,11 @@ FFFWish AFFPlayerController::FromKeys() const
 		const bool bAside = IsInputKeyDown(FFKeys::PadHold()) || WasInputKeyJustPressed(FFKeys::PadHold());
 		Wish.Blows = (Hit(TEXT("build_place")) || bThrust || Pad(TEXT("build_place")) ? FF_STRIKE : 0)
 			| (Hit(TEXT("build_cancel")) || Pad(TEXT("build_cancel")) ? FF_GUARD : 0)
-			| (Hit(TEXT("jump")) || bAside ? FF_STEP_ASIDE : 0);
+			| (Hit(TEXT("jump")) || bAside ? FF_STEP_ASIDE : 0)
+			// The key that crouches on foot; with a step to a side head and chest lean out of the way.
+			| (Down(TEXT("crouch")) ? FF_DUCK : 0)
+			// The key that turns what is being built: a kick, low from a duck, and with the guard up a shove.
+			| (Hit(TEXT("build_rotate")) ? FF_KICK : 0);
 		Wish.Thrust = bThrust ? 1 : 0;
 		Wish.bJump = false;
 	}

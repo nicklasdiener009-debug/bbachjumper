@@ -1,9 +1,9 @@
 # What the player learns at each unlock of stages 1 and 2. Name | lesson
 First Camp | Gather by hand, make parts by hand, read what a recipe needs.
 First Tools | Build your first machine and give it turning force: feed a horse mill and join it with a shaft.
-The First Field | A farmstead feeds the horses, so nobody has to pick barley. Store the rest in a chest.
+The First Field | A farmstead grows your food and fodder, so nobody has to pick barley. Farming can wait: industry does not need it.
 Fire and Iron | One product feeds the next: ore becomes bars, bars become nails and straps.
-First Mine | A mine head works while you do something else. One horse mill is no longer enough, so build a second. A hand cart holds what your bag can't.
+First Mine | A mine head works while you do something else. A hand cart holds what your bag can't.
 Moving Goods | Join machines with a belt. The slowest part sets the speed of the line.
 Flax and Copper | A machine can give two products. Chaff is left over, and the horses eat it. From here you choose what to unlock next.
 Stone and Lime | Fuel is an input too: a kiln needs charcoal next to its stone or clay.

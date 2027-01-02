@@ -1033,6 +1033,97 @@ static int Fought(const Moves& M, float Rate)
 	return 0;
 }
 
+/// Knocked down and joined people: how far the hands move in one picture, how far forward those of somebody are
+/// who has hold, and how high those are who covers the head. Metres.
+static int Grappled(const Moves& M, float Rate)
+{
+	PersonPose Body(M, 7);
+	Seen S;
+	S.Seconds = 1 / Rate;
+	float Most = 0, Reach = 0, Covers = 0;
+	Vec Was[2];
+	int Step = 0;
+	for (uint32_t Doing : {Grips::HasHold, Grips::IsHeld, Grips::Carries, Grips::IsCarried, Grips::Pins, Grips::IsPinned, Grips::KnockedDown, Grips::CoversUp, Grips::RollsAway, Grips::Rises})
+	{
+		for (int I = 0; I < int(Rate * 1.5f); ++I, ++Step)
+		{
+			FfSword Is{};
+			Is.doing = Doing;
+			Is.since = I / Rate;
+			Is.spent = Doing == Grips::HasHold ? 1 : 0;
+			S.Fight = Held(Is);
+			Body.Step(S);
+			for (int Side = 0; Side < 2; ++Side)
+			{
+				const Vec Hand = Body.Now[M.KeyBone[Side == 0 ? HandL : HandR]].P;
+				if (Step > 0) { Most = std::max(Most, (Hand - Was[Side]).Length()); }
+				Was[Side] = Hand;
+			}
+		}
+		const Vec Left = Body.Now[M.KeyBone[HandL]].P, Head_ = Body.Now[M.KeyBone[Head]].P;
+		if (Doing == Grips::IsHeld) { Reach = Left.Z; }
+		if (Doing == Grips::CoversUp) { Covers = Left.Y - Head_.Y; }
+	}
+	std::printf("{\"most\": %f, \"reach\": %f, \"covers\": %f}\n", Most, Reach, Covers);
+	return 0;
+}
+
+/// Ducking takes the head down and to the side, a kick takes the right foot up and forward, a shove both hands.
+static int Kicked(const Moves& M, float Rate)
+{
+	float Head_[3] = {}, Side_[3] = {}, Foot_ = 0, Ahead = 0, Hands = 0;
+	const uint32_t Doings[] = {0, Grips::Ducks, Grips::DucksGuarding, Grips::Kicks, Grips::Shoves};
+	for (int D = 0; D < 5; ++D)
+	{
+		PersonPose Body(M, 7);
+		Seen S;
+		S.Seconds = 1 / Rate;
+		for (int I = 0; I <= int(Rate); ++I)
+		{
+			FfSword Is{};
+			Is.doing = Doings[D];
+			Is.since = I / Rate;
+			Is.spent = D == 1 ? 1 : D == 2 ? 2 : 0;
+			S.Fight = Held(Is);
+			Body.Step(S);
+		}
+		const Vec Top = Body.Now[M.KeyBone[Head]].P, Right = Body.Now[M.Leg[1][Foot]].P;
+		if (D < 3) { Head_[D] = Top.Y; Side_[D] = Top.X; }
+		if (D == 3) { Foot_ = Right.Y; Ahead = Right.Z; }
+		if (D == 4) { Hands = std::min(Body.Now[M.KeyBone[HandL]].P.Z, Body.Now[M.KeyBone[HandR]].P.Z); }
+	}
+	std::printf("{\"down\": %f, \"aside\": %f, \"foot\": %f, \"ahead\": %f, \"hands\": %f}\n", Head_[0] - Head_[1], Side_[1] - Side_[2], Foot_, Ahead, Hands);
+	return 0;
+}
+
+/// After the arrow is off, the string hand goes to the hip and comes back up.
+static int Loosed(const Moves& M, float Rate)
+{
+	PersonPose Body(M, 7);
+	Seen S;
+	S.Seconds = 1 / Rate;
+	float Low = 10, Up_ = 0, Most = 0;
+	Vec Was;
+	for (int I = 0; I < int(Rate * 2.5f); ++I)
+	{
+		const float At = I / Rate;
+		FfSword Is{};
+		Is.weapon = 5;
+		Is.doing = At < 1 ? FF_WINDS_UP : FF_RECOVERS;
+		Is.since = At < 1 ? At : At - 1;
+		Is.length = At < 1 ? 1.f : 0.f;
+		S.Fight = Held(Is);
+		Body.Step(S);
+		const Vec Hand = Body.Now[M.KeyBone[HandL]].P;
+		if (I > 0) { Most = std::max(Most, (Hand - Was).Length()); }
+		Was = Hand;
+		if (At > 1) { Low = std::min(Low, Hand.Y); }
+		Up_ = Hand.Y;
+	}
+	std::printf("{\"low\": %f, \"up\": %f, \"most\": %f}\n", Low, Up_, Most);
+	return 0;
+}
+
 /// What comes off armour starts where it was worn, never jumps, comes to lie flat on the ground, and goes.
 static int PlatesFall(const Moves& M)
 {
@@ -1152,6 +1243,9 @@ int main(int Count, char** Args)
 	if (!M.Read(Bytes.data(), Bytes.size(), Why)) { std::fprintf(stderr, "%s\n", Why.c_str()); return 2; }
 	const float Rate = float(std::atof(Args[3]));
 	if (!std::strcmp(Args[2], "fight")) { return Fought(M, Rate); }
+	if (!std::strcmp(Args[2], "grapple")) { return Grappled(M, Rate); }
+	if (!std::strcmp(Args[2], "kick")) { return Kicked(M, Rate); }
+	if (!std::strcmp(Args[2], "loose")) { return Loosed(M, Rate); }
 	if (!std::strcmp(Args[2], "sizes")) { return Sized(M, Rate); }
 	if (!std::strcmp(Args[2], "filmed")) { return Filmed(); }
 	if (!std::strcmp(Args[2], "routes")) { return Routed(M, Rate); }

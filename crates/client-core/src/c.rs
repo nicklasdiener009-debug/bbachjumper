@@ -448,6 +448,11 @@ c_structs! {
         pub steep: FfPos,
         pub steep_mm: i32,
         pub steep_most_mm: i32,
+        pub leans: u32,
+        pub leans_at: FfPos,
+        pub bend: u32,
+        pub bend_at: FfPos,
+        pub bend_end: FfPos,
     }
 
     #[derive(Clone, Copy)]
@@ -756,6 +761,11 @@ impl Default for Look {
             steep: FfPos::default(),
             steep_mm: 0,
             steep_most_mm: 0,
+            leans: 0,
+            leans_at: FfPos::default(),
+            bend: 0,
+            bend_at: FfPos::default(),
+            bend_end: FfPos::default(),
         };
         Self { points: vec![], cost: vec![], marked: vec![], pieces: Pieces::default(), feet: vec![], face }
     }
@@ -805,6 +815,10 @@ impl Look {
             Ok(()) => 0,
             Err(why) => code(why),
         };
+        if let Some((at, end)) = &plan.bend {
+            (f.bend, f.bend_at) = (1 + u32::from(end.is_some()), at.into());
+            f.bend_end = end.map_or_else(FfPos::default, |end| (&end).into());
+        }
         new.cost = plan.cost.iter().map(amount).collect();
         let (feet, steep) = client.footing(plan);
         new.feet = feet.iter().map(|foot| FfFoot { pos: (&foot.at).into(), high_mm: foot.high_mm }).collect();
@@ -812,6 +826,11 @@ impl Look {
             (f.steep, f.steep_mm, f.steep_most_mm) = ((&s.at).into(), s.rises_mm, s.most_mm);
         }
         (f.feet, f.foot_count) = (new.feet.as_ptr(), new.feet.len());
+        (f.leans, f.leans_at) = match client.leaning(plan) {
+            Some(crate::trees::Leans::Through(at)) => (1, (&at).into()),
+            Some(crate::trees::Leans::Beside(at)) => (2, (&at).into()),
+            None => (0, FfPos::default()),
+        };
         (f.points, f.point_count) = (new.points.as_ptr(), new.points.len());
         (f.cost, f.cost_count) = (new.cost.as_ptr(), new.cost.len());
         (f.marked, f.marked_count) = (new.marked.as_ptr(), new.marked.len());
@@ -1093,6 +1112,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         14 => PlayerCommand::Buy { market: entity, item: item(w.id)?, amount: w.amount },
         15 => PlayerCommand::StopCrafting {},
         118 => PlayerCommand::StopGathering {},
+        120 => PlayerCommand::Grow {},
         54 => PlayerCommand::SetCrest { crest: w.amount.try_into().ok()? },
         16 => PlayerCommand::SetSpeed { entity, speed: w.amount.try_into().ok()? },
         17 => PlayerCommand::ResetPin { entity },
@@ -1131,7 +1151,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
                 pitch: angle(w.pitch),
                 turn: w.turn as u16,
                 reach: w.reach.clamp(-1, 1) as i8,
-                buttons: (w.buttons & 7) as u8,
+                buttons: (w.buttons & 31) as u8,
                 right: axis(w.right),
                 forward: axis(w.forward),
             }

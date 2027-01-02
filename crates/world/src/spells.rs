@@ -4,7 +4,7 @@ use crate::arrows::{along, enters};
 use crate::World;
 use ff_api::{Audience, Box3, Event, Ground, PlayerId, Solids};
 use ff_base::{wire_struct, Pos};
-use ff_combat::{burst, is_stave, maths, spell_damage, Field, Fighter, DEEP, GALE, LOOSED, LOOSED_LONG, WIND};
+use ff_combat::{burst, is_stave, maths, spell_damage, Field, Fighter, Reach, DEEP, GALE, LOOSED, LOOSED_LONG, WIND};
 
 wire_struct! {
     /// A spell on its way. `spell` counts the staves from the first, and after the last one their deep spells.
@@ -89,10 +89,10 @@ impl World {
         let limits = &self.fights.rules.limits;
         let yaw = yaw.clamp(-limits.yaw * 1000, limits.yaw * 1000);
         let pitch = pitch.clamp(limits.pitch_low * 1000, limits.pitch_high * 1000);
-        let range = self.fights.rules.casting.range_mm;
+        let range = self.arm(by, self.fights.rules.casting.range_mm);
         let d = maths::dir(f.body + yaw, pitch);
         let way = |n: i64| ((n * range) >> 20) as i32;
-        let eye = stands.plus(Pos::new(0, UP_MM, 0));
+        let eye = stands.plus(Pos::new(0, self.arm(by, UP_MM), 0));
         // the world counts to the right, a fight to the left
         let at = self.looked_at(by, eye, eye.plus(Pos::new(-way(d.x), way(d.y), way(d.z))));
         if self.fights.spells.len() >= MOST_SPELLS {
@@ -109,15 +109,16 @@ impl World {
         let long =
             maths::hyp(i64::from(far.x - eye.x), i64::from(far.z - eye.z)).max(i64::from(far.y - eye.y).abs()).max(1);
         // the land, looked at every quarter metre
-        for n in 1..=long / 250 {
-            let part = n * 250 * (1 << 20) / long;
+        let quarter = self.far(250);
+        for n in 1..=long / quarter {
+            let part = n * quarter * (1 << 20) / long;
             let p = along(eye, far, part);
             if p.y <= self.map.floor(p) {
                 met = Some(met.map_or(part, |m| m.min(part)));
                 break;
             }
         }
-        let end = met.map_or(1 << 20, |m| (m - BACK_MM * (1 << 20) / long).max(0));
+        let end = met.map_or(1 << 20, |m| (m - self.far(BACK_MM) * (1 << 20) / long).max(0));
         let at = along(eye, far, end);
         // from there straight down to what is under it
         let ground = self.map.floor(at);
@@ -157,12 +158,12 @@ impl World {
         if self.fights.rules.casting.stirs == 0 {
             return vec![];
         }
-        let up = Pos::new(0, 1000, 0);
+        let up = Pos::new(0, self.far(1000), 0);
         let within = |c: &Cast| {
             let far = maths::hyp(i64::from(c.at.x) - i64::from(cast.at.x), i64::from(c.at.z) - i64::from(cast.at.z));
-            let level = c.at.y.abs_diff(cast.at.y) <= BELOW_MM as u32;
+            let level = c.at.y.abs_diff(cast.at.y) <= self.far(BELOW_MM) as u32;
             c.spell % DEEP == EMBER
-                && far <= numbers.radius_mm
+                && far <= self.arm(cast.by, numbers.radius_mm)
                 && level
                 && !self.walled(cast.at.plus(up), c.at.plus(up))
         };
@@ -180,15 +181,17 @@ impl World {
     fn bursts(&mut self, cast: Cast) {
         let numbers = self.fights.rules.cast(cast.spell);
         let Some(numbers) = numbers else { return };
-        let radius = numbers.radius_mm;
+        let radius = self.arm(cast.by, numbers.radius_mm);
         let at = cast.at;
         let mut met = vec![];
-        for (id, pos) in self.targets(cast.by) {
+        for (id, pos) in self.targets(cast.by).into_iter().filter(|(id, _)| self.reach(cast.by, *id) != Reach::Nothing)
+        {
             let near = maths::hyp(i64::from(pos.x) - i64::from(at.x), i64::from(pos.z) - i64::from(at.z));
-            let level = pos.y >= at.y.saturating_sub(BELOW_MM) && pos.y <= at.y.saturating_add(ABOVE_MM);
+            let level =
+                pos.y >= at.y.saturating_sub(self.far(BELOW_MM)) && pos.y <= at.y.saturating_add(self.far(ABOVE_MM));
             // no wall or floor between the middle of the burst and the chest
-            let from = at.plus(Pos::new(0, 1000, 0));
-            if near <= radius && level && !self.walled(from, pos.plus(Pos::new(0, 1200, 0))) {
+            let from = at.plus(Pos::new(0, self.far(1000), 0));
+            if near <= radius && level && !self.walled(from, pos.plus(Pos::new(0, self.arm(id, 1200), 0))) {
                 met.push((id, pos));
             }
         }
@@ -207,7 +210,7 @@ impl World {
             // the world counts to the right, a fight to the left
             let away = maths::v(i64::from(at.x) - i64::from(pos.x), 0, i64::from(pos.z) - i64::from(at.z));
             let died = burst(&self.fights.rules, &mut struck, &numbers, damage, away);
-            let chest = pos.plus(Pos::new(0, 1200, 0));
+            let chest = pos.plus(Pos::new(0, self.arm(who, 1200), 0));
             self.blow_done((cast.by, who, chest), (place, struck), (1, damage, died), None);
         }
         if cast.spell % DEEP == EMBER {

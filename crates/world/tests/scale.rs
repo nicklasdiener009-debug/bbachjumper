@@ -4,6 +4,7 @@ mod common;
 
 use common::*;
 use ff_api::*;
+use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_content::ClockId;
 use ff_factory::Aid;
 use ff_terrain::Map;
@@ -11,6 +12,50 @@ use ff_world::World;
 use std::sync::Arc;
 
 const SCALE: i32 = 12;
+
+/// The game, and the land as its pack draws it.
+fn game() -> (Game, Arc<Map>) {
+    let c = Arc::new(easy_content(true));
+    let drawn = Arc::new(Map::test_map(&c));
+    let fine = Arc::new(drawn.at_scale(&c, SCALE).unwrap());
+    (Game::on(World::new(c, fine, 7).unwrap()), drawn)
+}
+
+#[test]
+fn a_save_remembers_how_finely_the_land_is_built_on() {
+    let (mut g, drawn) = game();
+    g.run(20 * STEPS_PER_SECOND as u32);
+    let sections = g.w.sections();
+    let mut again = World::from_sections(g.w.content().clone(), drawn.clone(), &sections).unwrap();
+    assert_eq!(again.map().scale(), SCALE);
+    assert!(again.sections() == sections);
+    for _ in 0..20 * STEPS_PER_SECOND {
+        g.w.advance();
+        again.advance();
+    }
+    assert!(again.sections() == g.w.sections(), "the loaded world goes its own way");
+    // Without a word about it, a world is built on as its land is drawn.
+    let usual = World::new(g.w.content().clone(), drawn.clone(), 7).unwrap();
+    assert!(usual.sections().len() < World::new(g.w.content().clone(), g.w.map().clone(), 7).unwrap().sections().len());
+}
+
+#[test]
+fn a_hand_reaches_as_far_as_the_body_is_large() {
+    let (mut g, _) = game();
+    let cost = g.w.content().machine(g.w.content().find_machine("chest").unwrap()).unwrap().build_cost.clone();
+    for (item, _) in cost {
+        let id = g.w.content().item(item).unwrap().id.clone();
+        g.conjure(&[&id]);
+    }
+    let start = g.pos();
+    // Far beyond the small hand, and an arm's length for someone as large as the land: it finds no tree there
+    // instead of being too far.
+    let at = Pos::new(start.x + 40_000, start.y, start.z);
+    assert_ne!(g.try_as(PlayerId(1), PlayerCommand::Chop { at }), Err(Refusal::TooFar {}));
+    g.shrink();
+    assert_eq!(g.try_place("chest", start.x + 30_000, start.z, 0), Err(Refusal::TooFar {}));
+    g.place("chest", start.x + 20_000, start.z, 0);
+}
 
 #[test]
 fn a_clock_is_mended_where_the_land_has_it() {
@@ -41,6 +86,7 @@ fn a_clock_is_mended_where_the_land_has_it() {
     let bench = g.w.content().machine(g.w.content().find_machine("joiner_bench").unwrap()).unwrap();
     let cost: Vec<String> = bench.build_cost.iter().map(|(i, _)| g.w.content().item(*i).unwrap().id.clone()).collect();
     g.conjure(&cost.iter().map(String::as_str).collect::<Vec<_>>());
+    g.shrink();
     let built = g.place("joiner_bench", spawn.x + 20_000, spawn.z + 20_000, 0);
     let (item, _) = goods[0];
     g.conjure(&[&names[0]]);

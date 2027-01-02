@@ -17,7 +17,6 @@ use ff_hands::{
     REACH,
 };
 use ff_protocol::Doing;
-use ff_terrain::ThingKind;
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 use std::path::{Path, PathBuf};
@@ -76,6 +75,8 @@ pub struct Hands {
     from: Use,
     /// What is gathered while a key is held.
     pub(crate) grasp: Option<crate::grasp::Grasp>,
+    /// The hand crank that the held key turns.
+    cranking: Option<EntityId>,
     /// Seconds for which the key has been held at the great clock.
     turning: f64,
     /// The tick in which the hand last struck at nothing, and with which tool.
@@ -194,6 +195,8 @@ pub enum Use {
     Drink,
     /// Hand over what the great event asks for that one stands at.
     Give,
+    /// Turn a hand crank, for as long as the key is held.
+    Crank,
 }
 
 impl Use {
@@ -212,6 +215,8 @@ pub struct Planned {
     pub ready: bool,
     /// The line would run back over itself, and a click does nothing.
     pub turns_back: bool,
+    /// With it: the corner that can't be built, and the nearest end that would work.
+    pub bend: Option<(Pos, Option<Pos>)>,
     pub allowed: Result<(), Refusal>,
     /// Also what can't be paid or isn't allowed has a price.
     pub cost: Amounts,
@@ -273,6 +278,12 @@ impl Client {
         hands.proposal = None;
         hands.grip.tool_mut().back();
         hands.grip.choice().is_some()
+    }
+
+    fn let_crank_go(&mut self) {
+        if let Some(machine) = self.view.hands.cranking.take() {
+            self.send(PlayerCommand::Crank { machine, on: false });
+        }
     }
 
     /// What the use key does with empty hands. The false key part comes first: it needs to
@@ -358,8 +369,15 @@ impl Client {
             view.hands.grip.rest();
             (view.hands.from, view.hands.strikes) = (Use::Nothing, false);
             self.let_go();
+            self.let_crank_go();
             return Default::default();
         };
+        // A crank turns while the key is down and the eyes are on it.
+        let held_on = view.hands.cranking.is_some_and(|c| look.hit.and_then(|h| h.entity) == Some(c));
+        if !held_on || fingers.held & key::USE == 0 {
+            self.let_crank_go();
+        }
+        let view = &mut self.view;
         if view.walker.crawls.is_some() {
             // A spider has no hands.
             view.hands.grip.choose(None);
@@ -510,6 +528,9 @@ impl Client {
                 self.grasp_on(Fingers { held: begins, ..fingers }, Some(&command), 0.0);
             } else {
                 // One press empties the chest of an expedition, as far as the bag has room.
+                if let PlayerCommand::Crank { machine, on: true } = command {
+                    self.view.hands.cranking = Some(machine);
+                }
                 let more = if would == Use::Loot { self.view.loot_near() } else { vec![] };
                 let all = if more.is_empty() { vec![command] } else { more };
                 all.into_iter().for_each(|c| _ = self.send(c));
@@ -836,7 +857,7 @@ pub(crate) fn enters(low: Pos, high: Pos, eye: [f64; 3], way: [f64; 3], far: f64
     (enters <= leaves).then_some(enters)
 }
 
-fn unit(direction: [f64; 3]) -> [f64; 3] {
+pub(crate) fn unit(direction: [f64; 3]) -> [f64; 3] {
     let long = direction.iter().map(|d| d * d).sum::<f64>().sqrt();
     direction.map(|d| d / long)
 }
@@ -878,7 +899,7 @@ fn shown_outline(view: &View, outline: EntityId) -> Option<Planned> {
     let size = ff_hands::size_of(&view.content, &o.kind)?;
     let ghost = Ghost::Block { kind: o.kind.clone(), places: vec![o.pos], turn: o.turn, size };
     let allowed = view.can(&PlayerCommand::Raise { outline }).map(|_| ());
-    Some(Planned { ghost, ready: false, turns_back: false, allowed, cost, goes: vec![] })
+    Some(Planned { ghost, ready: false, turns_back: false, bend: None, allowed, cost, goes: vec![] })
 }
 
 /// The parcel looked at, unless what the look met (`met`, its distance) is well in front of it.
@@ -962,6 +983,10 @@ fn used(
     }
     if let Some(entity) = hit {
         let reach = view.building.distance(&view.content, entity, view.walker.pos).is_some_and(near);
+        if view.is_crank(entity) && view.building.get(entity).is_some_and(|b| b.team == view.team) {
+            let turn = PlayerCommand::Crank { machine: entity, on: true };
+            return (if reach { Use::Crank } else { Use::Nothing }, Some(turn));
+        }
         // Only the server knows whether a raid is on, so the wish goes out and it decides.
         if let Some(built) = view.building.get(entity).filter(|b| b.team != view.team) {
             // A wall is struck looking ahead, and climbed looking up.
@@ -1080,8 +1105,8 @@ fn used(
     if view.at_great_clock(eye, direction) {
         return (if view.hour.rests { Use::HourRests } else { Use::TurnHour }, None);
     }
-    if let Some(at) = tree_at(view, eye, direction, look) {
-        let reach = view.walker.pos.within(at, HAND_REACH_MM);
+    if let Some(at) = crate::trees::tree_at(view, eye, direction, look) {
+        let reach = view.reaches_tree(at);
         return (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Chop { at }));
     }
     let Some(deposit) = ore else {
@@ -1367,7 +1392,7 @@ fn changed(view: &View, p: &Proposal) -> Planned {
     let paid = sum.iter().all(|(item, n)| view.count(*item) >= *n);
     let allowed = allowed.and(paid.then_some(()).ok_or(Refusal::NotEnoughItems {}));
     let cost = sum.into_iter().collect();
-    Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, allowed, cost, goes: vec![] }
+    Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, bend: None, allowed, cost, goes: vec![] }
 }
 
 /// Whether this can be set out without having paid for it.
@@ -1376,7 +1401,23 @@ fn raised(view: &View, section: &Section) -> bool {
 }
 
 fn planned(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
-    let takes = |c: &PlayerCommand| matches!(c, PlayerCommand::Remove { .. });
+    let mut plan = judged(view, p, moving);
+    // What is about to be taken away shows with the lines that go along with it.
+    if p.commands.iter().any(takes) {
+        if let Ghost::Mark { entities, .. } = &mut plan.ghost {
+            let hung: BTreeSet<EntityId> = entities.iter().flat_map(|e| view.building.removal(*e)).collect();
+            let more: Vec<EntityId> = hung.into_iter().filter(|e| !entities.contains(e)).collect();
+            entities.extend(more);
+        }
+    }
+    plan
+}
+
+fn takes(command: &PlayerCommand) -> bool {
+    matches!(command, PlayerCommand::Remove { .. })
+}
+
+fn judged(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
     if matches!(p.ghost, Ghost::Mark { .. }) && p.commands.first().is_some_and(|c| !takes(c)) {
         return changed(view, p);
     }
@@ -1385,12 +1426,28 @@ fn planned(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
         let mut answers = p.commands.iter().map(|c| view.can(c).map(|_| ()));
         let first = answers.next().unwrap_or(Ok(()));
         let allowed = first.or_else(|why| answers.any(|a| a.is_ok()).then_some(()).ok_or(why));
-        return Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, allowed, cost: vec![], goes: vec![] };
+        return Planned {
+            ghost: p.ghost.clone(),
+            ready: true,
+            turns_back: false,
+            bend: None,
+            allowed,
+            cost: vec![],
+            goes: vec![],
+        };
     }
     if let Ghost::Section { section, .. } = &p.ghost {
         let Some(moving) = moving else {
             let (allowed, cost) = view.ask_section(section);
-            return Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, allowed, cost, goes: vec![] };
+            return Planned {
+                ghost: p.ghost.clone(),
+                ready: true,
+                turns_back: false,
+                bend: None,
+                allowed,
+                cost,
+                goes: vec![],
+            };
         };
         return moved(view, p, section, moving);
     }
@@ -1410,7 +1467,7 @@ fn planned(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
         let start = section.runs.first().and_then(|r| r.points.first()).map_or((Pos::default(), 0), |p| (*p, 0));
         let first = section.parts.first().map_or(start, |p| (p.pos, p.turn));
         let ghost = Ghost::Section { section: section.clone(), pos: first.0, turn: first.1 };
-        return Planned { ghost, ready: true, turns_back: false, allowed, cost, goes: vec![] };
+        return Planned { ghost, ready: true, turns_back: false, bend: None, allowed, cost, goes: vec![] };
     }
     // Floors and walls of an area hold each other up, and the far ones are built on the way.
     let many = Some(&p.commands).filter(|c| c.len() > 1).and_then(|c| section_of(view, c, &Setting::default()));
@@ -1418,7 +1475,15 @@ fn planned(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
         let (allowed, cost) = view.ask_section(&section);
         let paid = raised(view, &section) || cost.iter().all(|(item, n)| view.count(*item) >= *n);
         let allowed = allowed.and(paid.then_some(()).ok_or(Refusal::NotEnoughItems {}));
-        return Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, allowed, cost, goes: vec![] };
+        return Planned {
+            ghost: p.ghost.clone(),
+            ready: true,
+            turns_back: false,
+            bend: None,
+            allowed,
+            cost,
+            goes: vec![],
+        };
     }
     let mut allowed = Ok(());
     let mut cost: Amounts = vec![];
@@ -1453,7 +1518,15 @@ fn planned(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
     if let (true, Ghost::Line { kind, points, .. }) = (p.commands.is_empty(), &p.ghost) {
         cost = view.line_price(*kind, points);
     }
-    Planned { ghost: p.ghost.clone(), ready: !p.commands.is_empty(), turns_back: p.folded, allowed, cost, goes: vec![] }
+    Planned {
+        ghost: p.ghost.clone(),
+        ready: !p.commands.is_empty(),
+        turns_back: p.folded,
+        bend: p.bend,
+        allowed,
+        cost,
+        goes: vec![],
+    }
 }
 
 /// Setting down what stands elsewhere now. What it is made of comes back first, so only longer
@@ -1473,7 +1546,7 @@ fn moved(view: &View, p: &Proposal, section: &Section, moving: &Moving) -> Plann
     let allowed = moving.from.iter().try_for_each(ours).and(allowed);
     let allowed = allowed.and(paid.then_some(()).ok_or(Refusal::NotEnoughItems {}));
     let goes = moving.gone.iter().copied().collect();
-    Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, allowed, cost, goes }
+    Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, bend: None, allowed, cost, goes }
 }
 
 /// What `command` would put into the bag.
@@ -1521,64 +1594,6 @@ fn find_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Opti
         .filter(|(off, _)| *off < 700.0)
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, at)| at)
-}
-
-/// Half the width and the height in mm in which a bush is aimed at; drawn by `world/unreal/undergrowth.py`.
-fn bush_size(name: &str) -> (i32, i32) {
-    match name {
-        "hazel" => (800, 2100),
-        "bramble" => (800, 700),
-        _ => (600, 1300),
-    }
-}
-
-/// Keeps this thing when the look meets it before `end`, and before the one that was kept.
-fn meet_one(
-    view: &View,
-    eye: [f64; 3],
-    way: [f64; 3],
-    end: f64,
-    (kind, foot, solid): (&ThingKind, Pos, &Box3),
-    first: &mut Option<(f64, Pos)>,
-) {
-    if view.content.felled(&kind.name).is_none() || view.felled.contains(&(foot.x, foot.y, foot.z)) {
-        return;
-    }
-    let (low, high) = ([solid.low.x, solid.low.y, solid.low.z], [solid.high.x, solid.high.y, solid.high.z]);
-    let (mut near, mut leave) = (0.0_f64, end);
-    for axis in 0..3 {
-        let [a, b] = [low[axis], high[axis]].map(|side| (f64::from(side) - eye[axis]) / way[axis]);
-        // A look along a side divides by nothing: min and max pass over what is no number.
-        near = near.max(a.min(b));
-        leave = leave.min(a.max(b));
-    }
-    if near <= leave && first.is_none_or(|f| near < f.0) {
-        *first = Some((near, foot));
-    }
-}
-
-/// The foot of the tree or bush within reach that the look meets first, before the land behind it.
-fn tree_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Option<Pos> {
-    // A little more than arm's reach, so that one a step too far is still told as a tree.
-    let far = HAND_REACH_MM as i32 + 2000;
-    let feet = view.walker.pos;
-    let area = Box3 { low: feet.plus(Pos::new(-far, -far, -far)), high: feet.plus(Pos::new(far, far, far)) };
-    let end = look.hit.map_or(REACH, |h| h.distance);
-    let way = unit(direction);
-    let mut first: Option<(f64, Pos)> = None;
-    view.land.land().standing(&area, &mut |kind, foot, solid| {
-        meet_one(view, eye, way, end, (kind, foot, solid), &mut first);
-    });
-    // A bush stops nobody and so has no box: it is aimed at where most of its leaves are. Its boughs hang over what
-    // stands beside it, so a tree or rock that the look meets comes first.
-    if first.is_none() {
-        view.land.land().growing(&area, &mut |kind, foot| {
-            let (half, high) = bush_size(&kind.name);
-            let solid = Box3 { low: foot.plus(Pos::new(-half, 0, -half)), high: foot.plus(Pos::new(half, high, half)) };
-            meet_one(view, eye, way, end, (kind, foot, &solid), &mut first);
-        });
-    }
-    first.map(|f| f.1)
 }
 
 fn ore_at(view: &View, hit: &Hit) -> Option<DepositId> {

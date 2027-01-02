@@ -74,7 +74,8 @@ struct Rules {
     clear_mm: i64,
 }
 
-fn rules(content: &Content) -> Rules {
+fn rules(content: &Content, scale: i32) -> Rules {
+    let metre = 1000 * i64::from(scale);
     let n = |id: &str, else_: i64| content.balance.get(id).copied().unwrap_or(else_).clamp(0, 1_000_000) as u64;
     let minutes = |id, else_| n(id, else_) * 60 * TICKS_PER_SECOND;
     let shortest = minutes("find_gap_min_minutes", 1200).max(1);
@@ -83,10 +84,10 @@ fn rules(content: &Content) -> Rules {
         warning: minutes("find_warning_minutes", 10),
         open: n("find_open_seconds", 90).max(1) * TICKS_PER_SECOND,
         most_helpers: n("find_most_helpers", 4).max(1) as u32,
-        radius_mm: n("find_radius_m", 6).max(1) as i64 * 1000,
-        near_mm: n("find_near_m", 250) as i64 * 1000,
-        far_mm: n("find_far_m", 900).max(1) as i64 * 1000,
-        clear_mm: n("find_clear_m", 120) as i64 * 1000,
+        radius_mm: n("find_radius_m", 6).max(1) as i64 * metre,
+        near_mm: n("find_near_m", 250) as i64 * metre,
+        far_mm: n("find_far_m", 900).max(1) as i64 * metre,
+        clear_mm: n("find_clear_m", 120) as i64 * metre,
     }
 }
 
@@ -109,13 +110,13 @@ impl World {
 
     /// How far the holder of a find has come, in percent.
     pub fn find_percent(&self, find: &Find) -> u8 {
-        (u64::from(find.held) * 100 / rules(&self.content).open).min(100) as u8
+        (u64::from(find.held) * 100 / rules(&self.content, self.scale()).open).min(100) as u8
     }
 
     /// Whether something here would stand too close to a find: nobody may wall one in, nor
     /// keep its team from what is left in it.
     pub(crate) fn find_in_the_way(&self, pos: Pos) -> bool {
-        let clear = rules(&self.content).clear_mm;
+        let clear = rules(&self.content, self.scale()).clear_mm;
         let calls = self.calls.list.iter().map(|c| c.pos);
         self.finds.list.iter().map(|f| f.pos).chain(calls).any(|at| apart(at, pos) <= clear)
     }
@@ -124,7 +125,7 @@ impl World {
         if self.content.finds.is_empty() || !self.players.all().any(|(_, p)| p.here) {
             return;
         }
-        let rules = rules(&self.content);
+        let rules = rules(&self.content, self.scale());
         self.finds.played += 1;
         if self.finds.next == 0 {
             self.draw_next(&rules);
@@ -173,7 +174,7 @@ impl World {
     /// Dry, level and open ground, some way from where the teams that are here began, so
     /// that no team has it at its door.
     pub(crate) fn rare_place(&self, rng: &mut Rng) -> Pos {
-        let rules = rules(&self.content);
+        let rules = rules(&self.content, self.scale());
         let teams: BTreeSet<TeamId> = self.players.all().filter(|(_, p)| p.here).map(|(_, p)| p.team).collect();
         let starts: Vec<Pos> = teams.iter().map(|t| self.map.start(*t)).collect();
         let n = starts.len().max(1) as i64;
@@ -198,13 +199,13 @@ impl World {
 
     fn can_come_down(&self, at: Pos) -> bool {
         let land = self.map.land();
-        let around = [(0, 0), (3000, 0), (-3000, 0), (0, 3000), (0, -3000)];
+        let around = [(0, 0), (3, 0), (-3, 0), (0, 3), (0, -3)].map(|(x, z)| (x * self.far(1000), z * self.far(1000)));
         let dry_and_level = around.iter().all(|(dx, dz)| {
             let (x, z) = (at.x + dx, at.z + dz);
             land.inside(x, z) && land.water(x, z).is_none() && land.slope(x, z) <= STEEPEST
         });
         // Not in or by anybody's base: walls that stand already would keep others out.
-        let clear = rules(&self.content).clear_mm;
+        let clear = rules(&self.content, self.scale()).clear_mm;
         let close = |shape: &Shape| match shape {
             Shape::Block { pos, .. } => apart(*pos, at) <= clear,
             Shape::Line { points, .. } => points.iter().any(|p| apart(*p, at) <= clear),
@@ -213,8 +214,8 @@ impl World {
             return false;
         }
         // No tree, rock or building where one would stand.
-        let low = Pos::new(at.x - 2000, at.y + 500, at.z - 2000);
-        let high = Pos::new(at.x + 2000, at.y + 2500, at.z + 2000);
+        let low = Pos::new(at.x - self.far(2000), at.y + self.far(500), at.z - self.far(2000));
+        let high = Pos::new(at.x + self.far(2000), at.y + self.far(2500), at.z + self.far(2000));
         let mut free = true;
         (&(&self.woods.cleared(&self.map), &self.skins), &self.building)
             .solids(&Box3 { low, high }, &mut |_| free = false);

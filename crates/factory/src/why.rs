@@ -3,9 +3,10 @@
 //! has no coal. And the same for a whole team at once, a little in each tick: [`Survey`].
 
 use crate::node::Kind;
-use crate::site::{Built, Site};
+use crate::site::{is_solid, Built, Site};
 use crate::{Factory, MachineLook, State};
 use ff_api::{EntityId, PortRef, TeamId};
+use ff_base::TICKS_PER_SECOND;
 use ff_content::{Content, ItemId, Machine, MachineKind, TransportKind};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -39,6 +40,10 @@ pub enum Beginning {
     FullStore(EntityId),
     /// This lies at the end of its belt, and it has no use for it.
     WrongGoods(ItemId),
+    /// Its liquid is there, but nothing brings it as high as its opening.
+    TooHigh,
+    /// The belt or lift that ends at this is slower than others on the way and is at its limit.
+    SlowPiece(EntityId),
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -116,6 +121,13 @@ impl<'a> Look<'a> {
                 State::WaitsForInput | State::NoFuel => {
                     if let Some(item) = self.wrong_goods(last.entity) {
                         break Beginning::WrongGoods(item);
+                    }
+                    // Only for a liquid; a look at a large body of pipes counts like many.
+                    let liquid = |i: &ItemId| !is_solid(self.content, *i);
+                    if self.wanted(last).iter().any(liquid)
+                        && self.site.too_high(self.content, last.entity, &mut known.looks)
+                    {
+                        break Beginning::TooHigh;
                     }
                     self.search(last.entity, Way::Makers, &self.wanted(last), &mut known.looks)
                 }
@@ -195,6 +207,11 @@ impl<'a> Look<'a> {
         let mut open = VecDeque::from([from]);
         let mut standing = None;
         let mut full = None;
+        // Looked for once: the walk it takes is as long as this one.
+        let mut sought = false;
+        let mut slow = |maker, taker, looks: &mut usize| {
+            (!std::mem::replace(&mut sought, true)).then(|| self.slow_piece(maker, taker, looks)).flatten()
+        };
         while let Some(at) = open.pop_front() {
             for (next, solid) in self.beside(at, way) {
                 if seen.len() >= MOST_SEEN || !seen.insert(next) {
@@ -235,6 +252,12 @@ impl<'a> Look<'a> {
                             }
                             open.push_back(next);
                         } else if self.makes(machine, view.recipe, items) {
+                            // A maker that is backed up may be so for want of a faster way.
+                            if view.state == State::OutputFull {
+                                if let Some(end) = slow(next, from, looks) {
+                                    return Found::End(Beginning::SlowPiece(end));
+                                }
+                            }
                             if !stopped(view.state) {
                                 return Found::End(Beginning::TooLittle(next));
                             }
@@ -246,6 +269,11 @@ impl<'a> Look<'a> {
                             full = full.or(self.beside(next, way).is_empty().then_some(next));
                             open.push_back(next);
                         } else if self.uses(machine, view.recipe, items) {
+                            if !stopped(view.state) || view.state == State::WaitsForInput {
+                                if let Some(end) = slow(from, next, looks) {
+                                    return Found::End(Beginning::SlowPiece(end));
+                                }
+                            }
                             if !stopped(view.state) {
                                 return Found::End(Beginning::TakesTooLittle(next));
                             }
@@ -262,6 +290,40 @@ impl<'a> Look<'a> {
             (None, None, Way::Takers) => Found::End(Beginning::NobodyTakes),
             (None, None, Way::Engines) => Found::End(Beginning::Itself),
         }
+    }
+
+    /// Where the slowest belt or lift leads on the shortest way from `maker` to `taker`, if it is slower than another on that way
+    /// and carried nearly all it can in the last minutes.
+    fn slow_piece(self, maker: EntityId, taker: EntityId, looks: &mut usize) -> Option<EntityId> {
+        // Backwards from the taker; each place remembers the belt that leads on from it.
+        let mut on: BTreeMap<EntityId, Option<(EntityId, EntityId)>> = BTreeMap::from([(taker, None)]);
+        let mut open = VecDeque::from([taker]);
+        while let Some(at) = open.pop_front().filter(|_| !on.contains_key(&maker) && on.len() < MOST_SEEN) {
+            let ports = PortRef { entity: at, port: 0 }..=PortRef { entity: at, port: u8::MAX };
+            for (_, line) in self.site.ports.range(ports) {
+                let Some(Built::Belt { from, to, .. }) = self.site.built.get(line) else { continue };
+                if to.entity == at && !on.contains_key(&from.entity) {
+                    on.insert(from.entity, Some((*line, at)));
+                    open.push_back(from.entity);
+                }
+            }
+        }
+        *looks += on.len();
+        let mut way = vec![];
+        let mut at = maker;
+        while let Some(Some((line, next))) = on.get(&at) {
+            let Some(Built::Belt { kind, at: belt, .. }) = self.site.built.get(line) else { break };
+            way.push((self.content.transport(*kind)?.gap_ticks, *next, *belt));
+            at = *next;
+        }
+        // The longer the gap between two items, the slower.
+        let fastest = way.iter().map(|w| w.0).min()?;
+        let (gap, end, belt) = way.into_iter().max()?;
+        let (sent, ticks) = self.site.floor.belts[belt].sent.over(self.site.floor.clock.now);
+        // A minute or more, so that a burst is not taken for its pace.
+        let minute = 60 * TICKS_PER_SECOND;
+        let full = u64::from(sent) * u64::from(gap) * 10 >= ticks * 9;
+        (gap > fastest && ticks >= minute && full).then_some(end)
     }
 
     /// What hangs on the other ends of the lines that go this way, and whether solid goods run there.

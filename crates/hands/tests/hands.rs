@@ -189,6 +189,7 @@ fn going_back_takes_one_step_at_a_time() {
         ghost: from,
         commands: vec![],
         folded: false,
+        bend: None,
         single: false,
         set: Default::default(),
         joined: None,
@@ -572,4 +573,53 @@ fn steps_turn_to_the_foundation_and_roofs_climb() {
     // Its upper half: the next course. Its lower half: along the eaves.
     assert_eq!(snapped(&c, &roof, "shingle_roof", [0.0, 9.0, -6.0], [0.0, 3.0, 0.8]).0, Pos::new(0, 4000, 4000));
     assert_eq!(snapped(&c, &roof, "shingle_roof", [0.0, 9.0, -6.0], [0.6, 1.0, -1.2]).0, Pos::new(4000, 0, 0));
+}
+
+/// One grid step between two facing openings gives a short straight belt, by hand too.
+#[test]
+fn one_grid_step_apart_is_a_short_straight_belt() {
+    let c = real_content();
+    let depth = c.machines[c.find_machine("hearth").unwrap().0 as usize].size.z;
+    for turn_out_first in [true, false] {
+        for x in [0, 5_000] {
+            let mut scene = Scene::default();
+            scene.add(&c, EntityId(1), machine(&c, "hearth", x, 0, 0));
+            scene.add(&c, EntityId(2), machine(&c, "hearth", x, depth + 500, 0));
+            let mut ends = [socket(&scene, 1, ff_content::Flow::Out), socket(&scene, 2, ff_content::Flow::In)];
+            if !turn_out_first {
+                ends.reverse();
+            }
+            let mut tool = belt(&c);
+            let p = tool.propose(&c, &Flat, &scene, &at(&ends[0])).unwrap();
+            tool.click(&p);
+            let p = tool.propose(&c, &Flat, &scene, &at(&ends[1])).unwrap();
+            let Ghost::Line { points, .. } = &p.ghost else { panic!("no line") };
+            assert!(!p.folded && points.len() == 2, "{points:?}");
+            assert!(matches!(p.command(), Some(PlayerCommand::PlaceLine { ref via, .. }) if via.is_empty()));
+        }
+    }
+}
+
+/// A line that would run back over itself is refused with the corner and an end that works.
+#[test]
+fn an_impossible_bend_shows_its_corner_and_the_nearest_end_that_works() {
+    let c = real_content();
+    let mut scene = Scene::default();
+    scene.add(&c, EntityId(1), machine(&c, "hearth", 0, 0, 0));
+    let out = socket(&scene, 1, ff_content::Flow::Out);
+    let (x, z) = (f64::from(out.pos.x) / 1000.0, f64::from(out.pos.z) / 1000.0);
+    let aim = |scene: &Scene, dx: f64, dz: f64| look(scene, [x + dx, 6.0, z + dz + 2.0], [x + dx, 0.0, z + dz]);
+    let mut tool = belt(&c);
+    let p = tool.propose(&c, &Flat, &scene, &at(&out)).unwrap();
+    tool.click(&p);
+    let p = tool.propose(&c, &Flat, &scene, &aim(&scene, 0.0, 8.0)).unwrap();
+    tool.click(&p);
+    let p = tool.propose(&c, &Flat, &scene, &aim(&scene, 0.0, 1.0)).unwrap();
+    let Some((corner, works)) = p.bend else { panic!("no corner: {:?}", p.ghost) };
+    assert!(p.folded && corner.x.abs() <= 2000 && corner.z > out.pos.z, "{corner:?}");
+    // Aiming at the shown end gives a line that can be built.
+    let end = works.expect("an end that works");
+    let (ex, ez) = (f64::from(end.x) / 1000.0 - x, f64::from(end.z) / 1000.0 - z);
+    let p = tool.propose(&c, &Flat, &scene, &aim(&scene, ex, ez)).unwrap();
+    assert!(!p.folded && p.bend.is_none(), "{:?} {:?}", end, p.ghost);
 }

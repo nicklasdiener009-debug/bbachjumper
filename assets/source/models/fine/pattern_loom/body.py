@@ -1,18 +1,19 @@
-"""The Pattern Loom, 12 x 10 m, 9 high, stage 4. A concept: outline, the movement, the three patterns and the change.
+"""The pattern loom, 9 x 14 x 9 m. A tall upright loom in a frame shaped like a lyre: two arms of dark oak with gilded edges
+swell out and draw in again, and carry between them, high up, a drum of three sides. Each side bears one of the three
+patterns: a wheel, a pointed arch, a star. The side that looks south is the one being woven, and the same figure stands on
+the broad web below. When the loom goes on to its next recipe (`first`, `second`, `third`) the drum turns by a third.
 
-A tall upright loom in a frame shaped like a lyre: two arms of dark oak with gilded edges swell out and draw in again,
-and carry between them, high up, a drum of three sides. Each side bears one of the three patterns: a wheel, a pointed
-arch, a star. The side that looks south is the one being woven, and the same figure grows on the broad web below. When
-the loom goes on to its next recipe (`first`, `second`, `third`) the drum turns by a third and brings the next side round.
+Thread comes from the south on three belts. The outer two end at racks of bobbins, whose yarn climbs to the top beam; the
+middle one ends at the great bobbin for the shuttle. The bobbins turn as they are drawn off. The cloth is wound on a small
+roller behind the web, rolls on to the belt in the north, and the next roll begins.
 
 Drive: the shaft runs behind the web. A crank disc near each end lifts a slotted crosshead, and both heads carry the comb
-that beats the weft down. A 12 tooth pinion turns the cloth beam by a 72 tooth wheel, so the web is wound up slowly. The
-shuttle runs to and fro above the comb, led by a long pendulum hung under the drum.
-Goods: thread comes in on the south west belt to a rack of spools, from which it climbs to the top beam; cloth leaves
-rolled on the north east belt.
+that beats the weft down. A 12 tooth pinion turns the cloth beam by a 72 tooth wheel. The shuttle runs to and fro above the
+comb, led by a long pendulum hung under the drum.
 """
 from blast_works.thrift import diet
 from parts.machine import *
+from parts.works import *
 
 # near twins drawn as one surface
 SAME = {"oak": "oak_dark", "leather": "oak_dark", "steel": "iron_forged"}
@@ -23,6 +24,7 @@ CRANK = .12
 CLOTH = (1.2, 1.5, 3.9)         # beam, foot of the figure, the fell of the web
 TOP = 6.2               # the warp beam above
 SHUTTLE, SWAY = 4.36, 1.9
+ROLL = (.78, 1.33)                              # y, z of the roller the cloth is wound on
 PIVOT = 6.55            # of the pendulum
 DRUM = V((0, .45, 7.75))
 MOD = 2 * math.hypot(BACK, SHAFT - CLOTH[0]) / 84
@@ -67,18 +69,18 @@ def motif(kind, size, place=(0, 0, 0), turn=None):
 
 def lyre():
     for side in (-1, 1):
-        line = spline([(side * x, .45, z) for x, z in ((3.75, .5), (4.05, 1.8), (5.0, 3.6), (4.75, 5.3), (3.65, 6.5), (3.15, 7.6), (3.55, 8.45), (4.15, 8.6), (4.35, 8.2), (4.0, 7.95))])
+        line = spline([(side * x, .45, z) for x, z in ((3.70, .5), (3.80, 1.8), (4.20, 3.6), (4.12, 5.3), (3.52, 6.5), (3.15, 7.6), (3.50, 8.42), (3.98, 8.56), (4.18, 8.2), (3.86, 7.95))])
         sweep("oak_dark", line, [(-.17, -.24), (.17, -.24), (.24, 0), (.17, .24), (-.17, .24), (-.24, 0)], edge=.012)
         for y in (-.25, .25):
             sweep("gold", [p + V((0, y, 0)) for p in line], .026, round_=1)
         for p in (line[8], line[24], line[40]):                 # forged bands
             tube("iron_forged", p - V((0, 0, .09)), p + V((0, 0, .09)), .31, .2, 12)
-        stack("stone_cut", [(0, 0), (0, .2), (.12, .34), (.12, .5), (.2, .62)], 1.25, 1.5, (side * 3.75, .45, 0))
-        lathe("gold", [(0, -.2), (.14, -.14), (.2, 0), (.14, .14), (0, .2)], (side * 4.0, .45, 7.95), sides=24)
+        stack("stone_cut", [(0, 0), (0, .2), (.12, .34), (.12, .5), (.2, .62)], 1.15, 1.5, (side * 3.72, .45, 0))
+        lathe("gold", [(0, -.2), (.14, -.14), (.2, 0), (.14, .14), (0, .2)], (side * 3.86, .45, 7.95), sides=24)
         # inner post carrying beams and shuttle rail
         stopped("oak_dark", .28, .28, 0, 6.6, place=(side * 2.95, .45, 0))
         for z in (1.2, 4.9, TOP, 6.6):
-            end = 4.0 if z < 2 else 4.9 if z < 5.5 else 3.9 if z < 6.4 else 3.5
+            end = 3.8 if z < 2 else 4.1 if z < 5.5 else 3.7 if z < 6.4 else 3.5
             beam("oak_dark", (side * 2.95, .45, z), (side * end, .45, z), .16, .18)
     beam("oak_dark", (-3.5, .45, 6.48), (3.5, .45, 6.48), .24, .28)
     for x in (-3.0, 3.0):
@@ -199,11 +201,11 @@ def drum():
 def drive():
     with placed((0, BACK, 0)):
         with moving("main_shaft", (0, 0, SHAFT), spin="x", ratio=-1.0):
-            shaft(6.0, (-5.6, -2.4, 2.4, 5.6))
+            shaft(4.5, (-4.15, -2.4, 2.4, 4.15))
             for x in (-3.3, 3.3):
                 lathe("iron_forged", [(0, -.05), (.23, -.05), (.23, .05), (0, .05)], (x, 0, CRANK), Y90, 28)
             gear("bronze", 12, MOD, .1, (2.66, 0, 0), Y90, spokes=0, bore=.045)
-        for x in (-5.6, -2.4, 2.4, 5.6):
+        for x in (-4.15, -2.4, 2.4, 4.15):
             stand(x, 0, braced=False)
     with moving("cloth_wheel", (2.82 - .16, 0, CLOTH[0]), spin="x", ratio=1 / 6):
         gear("bronze", 72, MOD, .08, turn=Y90, bore=.05)
@@ -213,40 +215,96 @@ def drive():
             tube("iron_forged", (x - .05, 0, 0), (x + .05, 0, 0), .25, .18, 24)
 
 
-def goods():
-    belt_in("belt_in_1", -5.3, -5.0, 3.55)
-    belt_out("belt_out_1", 5.3, 5.0, 3.55)
-    # the rack of spools at the end of the thread belt, the yarn climbs to the top beam
-    for x in (-5.65, -4.0):
-        for y in (-.95, -.35):
-            beam("oak_dark", (x, y, 0), (x, y, 2.9), .09)
-    for z in (1.5, 2.1, 2.7):
-        for y in (-.95, -.35):
-            beam("oak_dark", (-5.65, y, z), (-4.0, y, z), .07)
+def bobbin(x, r, half, dark):
+    """A bobbin on a rod along x: two cheeks of oak and the yarn between them."""
+    surface = "enamel_blue" if dark else "paper"
+    lathe(surface, [(0, -half), (r * .86, -half), (r, -half * .5), (r, half * .5), (r * .86, half), (0, half)], (x, 0, 0), Y90, 20)
+    for k in range(4):                              # the windings
+        tube(surface, (x - half * .8 + half * .45 * k, 0, 0), (x - half * .8 + half * .45 * k + half * .2, 0, 0), r * 1.03, r * .8, 20, 0)
+    for s in (-1, 1):
+        lathe("oak", [(0, -.014), (r * 1.18, -.014), (r * 1.18, .014), (0, .014)], (x + s * (half + .012), 0, 0), Y90, 20)
+
+
+def rack(side):
+    """Three rows of bobbins at the end of a thread belt, higher the further back; each row turns on its rod."""
+    x, y = side * 3.0, -3.25
+    for s in (-1, 1):
+        a = x + s * .72
+        timber("oak_dark", (a, y - .22, .16), (a, y + .22, 2.95), .11, .13, .014, .12)
+        timber("oak_dark", (a, y + .62, .16), (a, y + .30, 2.2), .10, .11, .014, .12)
+        box("stone_cut", (.30, 1.20, .16), (a, y + .2, .08), edge=.025)
+        lathe("gold", [(0, 0), (.08, .02), (.05, .09), (0, .15)], (a, y + .225, 2.95), sides=12)
+    timber("oak_dark", (x - .8, y + .2, 2.82), (x + .8, y + .2, 2.82), .09, .10, .012, .1)
+    for row, z in enumerate((1.42, 1.98, 2.54)):
+        at_y = y - .22 + .44 * (z - .16) / 2.79 - .17
+        for s in (-1, 1):
+            box("bronze", (.05, .24, .10), (x + s * .72, at_y + .08, z), edge=.01)
+        with moving(f"bobbins_{'e' if side > 0 else 'w'}{row + 1}", (x, at_y, z), spin="x", ratio=-(.24 + .05 * row)):
+            rod("iron_forged", (-.76, 0, 0), (.76, 0, 0), .022, 8)
+            for k in range(4):
+                bobbin(-.48 + .32 * k, .175, .115, (k + row) % 2)
         for k in range(4):
-            x = -5.45 + .42 * k
-            rod("iron_forged", (x, -.95, z), (x, -.35, z), .014, 6)
-            lathe("paper" if k % 2 else "enamel_blue", [(0, -.2), (.08, -.19), (.17, -.04), (.17, .04), (.08, .19), (0, .2)], (x, -.65, z), X90, 16)
-            sweep("paper", [(x, -.5, z + .16), (-3.9, -.3, 4.9), (-2.7, .05, TOP + .2)], .007, round_=0)
-    # rolled cloth leaving
-    for k, y in enumerate((2.0, 3.6)):
-        lathe("paper", [(0, -.4), (.26, -.4), (.28, -.36), (.28, .36), (.26, .4), (0, .4)], (5.3, y, 1.31), Y90, 24)
-        rod("oak", (4.82, y, 1.31), (5.78, y, 1.31), .06, 10)
-        for x in (-.2, .2):
-            tube("leather", (5.3 + x - .03, y, 1.31), (5.3 + x + .03, y, 1.31), .295, .26, 24)
-    mark("way_in_1_1", (-5.3, -5, 1.0))
-    mark("way_out_1_1", (5.3, 5, 1.0))
+            sweep("paper", [(x - .48 + .32 * k, at_y - .05, z + .17), (side * (2.72 + .05 * k), -1.55 - .05 * row, 4.9), (side * (2.55 + .05 * k), -1.15, TOP + .2)], .009, round_=0)
+
+
+def goods():
+    for i, (x, long) in enumerate(((-3.0, 3.15), (0.0, 2.35), (3.0, 3.15))):
+        belt_in(f"belt_in_{i + 1}", x, -7.0, long)
+        with placed((x, -7.0 + long - .5, 0)):
+            belt_trestle.make()
+        mark(f"port_belt_in_{i + 1}", (x, -7.0, 1.0))
+        mark(f"way_in_{i + 1}_1", (x, -7.0 + long - .65, 1.0), wait=True)
+        mark(f"way_in_{i + 1}_2", (x, -7.0 + long, 1.02))
+    for side in (-1, 1):
+        rack(side)
+    # the great bobbin for the weft, low enough to look over
+    for s in (-1, 1):
+        timber("oak_dark", (s * .62, -4.10, .14), (s * .46, -4.10, 1.40), .12, .14, .014, .12)
+        box("stone_cut", (.34, .60, .14), (s * .62, -4.10, .07), edge=.025)
+        box("bronze", (.06, .22, .20), (s * .46, -4.10, 1.34), edge=.012)
+    beam("oak_dark", (-.58, -4.10, .42), (.58, -4.10, .42), .10, edge=.012)
+    with moving("weft_bobbin", (0, -4.10, 1.34), spin="x", ratio=-.4):
+        rod("iron_forged", (-.50, 0, 0), (.50, 0, 0), .03, 10)
+        bobbin(0, .27, .30, True)
+    sweep("paper", [(.1, -4.05, 1.60), (1.6, -2.4, 2.9), (2.82, -1.48, SHUTTLE - .1)], .010, round_=0)
+    # the cloth goes under the shaft to the roller behind the loom
+    w = .40
+    solid("paper", [[(-w, y, z), (w, y, z), (w, y, z - .012), (-w, y, z - .012)][::-1] for y, z in ((-1.25, 1.00), (.10, .98), (.72, 1.03))], sharp=30)
+    for s in (-1, 1):
+        timber("oak_dark", (s * .58, .78, .0), (s * .58, .78, 1.52), .11, .13, .014, .12)
+        box("bronze", (.06, .20, .16), (s * .55, .78, 1.33), edge=.012)
+    for y in (-.45, .45):
+        rod("iron_forged", (-.55, y, .95), (.55, y, .95), .035, 10)
+        for s in (-1, 1):
+            beam("iron_forged", (s * .55, y, 0), (s * .55, y, .98), .06, edge=.01)
+    with moving("roll", (-.40, ROLL[0], ROLL[1]), Y90, roll=1):
+        lathe("paper", [(0, 0), (.24, 0), (.27, .03), (.27, .77), (.24, .80), (0, .80)], sides=28)
+        for z in (.14, .66):
+            tube("enamel_blue", (0, 0, z - .05), (0, 0, z + .05), .276, .25, 28, .003)
+        for z in (.235, .565):
+            tube("gold", (0, 0, z - .015), (0, 0, z + .015), .276, .25, 28, .002)
+    belt_out("belt_out_1", 0, 7.0, 5.75)
+    for y in (1.55, 4.1):
+        with placed((0, y, 0)):
+            belt_trestle.make()
+    mark("port_belt_out_1", (0, 7.0, 1.0))
+    mark("way_out_1_1", (0, ROLL[0], 1.05))
+    mark("way_out_1_2", (0, 1.6, 1.0))
 
 
 def make():
-    with moving("states_mark", (3.75, .45, .66), states=" ".join(STATES)):
-        lathe("bronze", [(0, 0), (.06, 0), (.04, .04), (0, .05)], sides=8)
-    lyre()
-    web()
-    heddles()
-    comb()
-    shuttle()
-    drum()
-    drive()
+    with placed((0, -BACK, 0)):
+        with moving("states_mark", (3.72, .45, .66), states=" ".join(STATES)):
+            lathe("bronze", [(0, 0), (.06, 0), (.04, .04), (0, .05)], sides=8)
+        lyre()
+        web()
+        heddles()
+        comb()
+        shuttle()
+        drum()
+        drive()
     goods()
+    mark("slot_drive", (-3.3, 0, SHAFT))
+    mark("slot_mount", (3.0, -1.0, 4.9))
+    mark("slot_key_part", (-3.72, -.8, 1.3))
     diet(SAME, small=.2, thin=.004, grid=.35)
