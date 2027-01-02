@@ -147,6 +147,22 @@ impl Section {
         new
     }
 
+    /// Left for right, for houses. `None` when there is a machine, a junction or a line in it:
+    /// their openings can't change sides.
+    pub fn mirrored(&self, content: &Content) -> Option<Self> {
+        let house = self.parts.iter().all(|p| matches!(p.kind, BuildKind::Structure { .. }));
+        if !house || !self.runs.is_empty() {
+            return None;
+        }
+        let mut new = self.clone();
+        for part in &mut new.parts {
+            // A piece with a high side, as half a gable, is its own mirror image turned about.
+            let about = if one_sided(content, &part.kind) { 2 } else { 0 };
+            (part.pos.x, part.turn) = (-part.pos.x, (4 - part.turn + about) % 4);
+        }
+        Some(new)
+    }
+
     pub fn len(&self) -> usize {
         self.parts.len() + self.runs.len()
     }
@@ -248,4 +264,13 @@ impl Section {
                 && me.low.z < b.high.z
         })
     }
+}
+
+/// Whether the left of a structure differs from its right.
+fn one_sided(content: &Content, kind: &BuildKind) -> bool {
+    let BuildKind::Structure { id } = kind else { return false };
+    content.structure(*id).is_some_and(|s| {
+        let mirror = |(low, high): &(Pos, Pos)| (Pos::new(-high.x, low.y, low.z), Pos::new(-low.x, high.y, high.z));
+        s.boxes.iter().any(|b| !s.boxes.contains(&mirror(b)))
+    })
 }

@@ -3,6 +3,7 @@ use ff_base::Pos;
 use ff_content::{Content, StructureId, TransportId, TransportKind};
 use ff_hands::*;
 use std::path::Path;
+use std::sync::Arc;
 
 const FRAME: f64 = 1.0 / 60.0;
 
@@ -387,4 +388,28 @@ fn an_opening_behind_a_post_is_reached() {
     let ghost = shown.proposal.map(|p| p.ghost);
     let Some(Ghost::Line { from: Some(from), .. }) = ghost else { panic!("{ghost:?}") };
     assert_eq!(from.port.entity, EntityId(1));
+}
+
+/// The key for many with the turn key mirrors a house in hand, and never a machine.
+#[test]
+fn a_house_in_hand_is_mirrored_and_a_machine_is_not() {
+    let mut me = Player::new();
+    let part = |kind, pos, turn| Part { kind, pos, turn, set: Default::default(), was: None };
+    let stairs = me.piece("timber_stairs");
+    let house = Section { parts: vec![part(stairs, Pos::new(3000, 0, 1000), 1)], ..Section::default() };
+    let gable = me.piece("timber_gable_half");
+    let end = Section { parts: vec![part(gable, Pos::new(3000, 0, 1000), 0)], ..Section::default() };
+    assert_eq!(end.mirrored(&me.content).map(|s| s.parts[0].turn), Some(2));
+    me.grip.choose(Some(Choice::Section(Arc::new(house))));
+    let held = |me: &Player| match me.grip.tool().choice() {
+        Some(Choice::Section(s)) => (s.parts[0].pos, s.parts[0].turn),
+        other => panic!("{other:?}"),
+    };
+    me.frame(key::MANY, 0, FRAME);
+    me.frame(key::MANY | key::TURN, 0, FRAME);
+    assert_eq!(held(&me), (Pos::new(-3000, 0, 1000), 3));
+
+    let hearth = BuildKind::Machine { id: me.content.find_machine("hearth").unwrap() };
+    let works = Section { parts: vec![part(hearth, Pos::new(3000, 0, 1000), 0)], ..Section::default() };
+    assert!(works.mirrored(&me.content).is_none());
 }

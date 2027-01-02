@@ -311,6 +311,14 @@ impl Tool {
         self.choice.as_ref()
     }
 
+    /// Turns the house in hand left for right. False when what is held has a side that matters.
+    pub(crate) fn mirror(&mut self, content: &Content) -> bool {
+        let Some(Choice::Section(section)) = &self.choice else { return false };
+        let Some(other) = section.mirrored(content).filter(|_| self.moving.is_none()) else { return false };
+        self.choice = Some(Choice::Section(Arc::new(other)));
+        true
+    }
+
     pub fn rotate(&mut self, quarters: i8) {
         self.turn = (i16::from(self.turn) + i16::from(quarters)).rem_euclid(4) as u8;
     }
