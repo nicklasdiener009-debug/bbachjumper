@@ -531,7 +531,8 @@ impl Server {
         let mut teams: BTreeMap<TeamId, Vec<(PlayerId, Option<StateHash>, u8)>> = BTreeMap::new();
         for client in self.clients.values() {
             if let Client::Playing(g) = client {
-                if g.at.is_none() {
+                // A guest only looks around: they neither set off nor hold the others back.
+                if g.at.is_none() && self.home.game.rights_of_player(g.player).is_member() {
                     teams.entry(g.team).or_default().push((g.player, g.ready, g.wants));
                 }
             }

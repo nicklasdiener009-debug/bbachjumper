@@ -744,7 +744,8 @@ impl Server {
             return match message {
                 ClientMessage::Ask {} if !asked => {
                     self.clients.insert(id, Client::Known { since, asked: true });
-                    let world = self.about();
+                    // A private home tells nothing of itself to who has not got in.
+                    let world = self.about(!self.home.game.is_private());
                     self.send(id, &world);
                     Ok(())
                 }
@@ -888,7 +889,7 @@ impl Server {
     }
 
     /// What anybody may know who has found this server.
-    fn about(&self) -> ServerMessage {
+    fn about(&self, all: bool) -> ServerMessage {
         let (teams, places) = self.home.game.teams();
         let few = |n: usize| n.try_into().unwrap_or(u8::MAX);
         let online = |team| self.clients.values().filter(|c| matches!(c, Client::Playing(g) if g.team == team)).count();
@@ -900,7 +901,9 @@ impl Server {
         let mut name = self.options.name.clone();
         name.truncate(name.floor_char_boundary(LONGEST_WORLD_NAME));
         let teams = teams.take(MOST_TEAMS_TOLD).map(count).collect();
-        ServerMessage::World { name, teams, private: self.home.game.is_private() }
+        let private = self.home.game.is_private();
+        let (name, teams) = if all { (name, teams) } else { (String::new(), vec![]) };
+        ServerMessage::World { name, teams, private }
     }
 
     /// The first message: compares versions and content.
@@ -958,12 +961,15 @@ impl Server {
             // Whoever is known stays in their team.
             _ if known || self.options.open_teams && team != ANY_TEAM => Ok(team),
             ANY_TEAM if self.options.open_teams => Ok(TeamId(0)),
+            // An invitation's code is none of the teams'.
+            ANY_TEAM if self.home.game.is_private() => Ok(TeamId(0)),
             ANY_TEAM => self.home.game.find_team(code, self.options.one_team),
             _ if self.options.one_team && team.0 != 0 => Err(No::UnknownTeam),
             _ => Ok(team),
         };
         let asked = (!self.options.open_teams).then_some(code);
-        let may = team.and_then(|team| self.home.game.may_join(&name, team, &hash, asked).map(|()| team));
+        let may = team
+            .and_then(|team| self.home.game.may_join(&name, team, &hash, asked, crate::owner::now()).map(|()| team));
         let team = may.as_ref().copied().unwrap_or(ANY_TEAM);
         if let Err(no) = may {
             if let (No::WrongCode, Some(from)) = (no, from) {
@@ -1054,6 +1060,10 @@ impl Server {
         let welcome = ServerMessage::Welcome { player, team, step, done, same_run, map, code, world: place.world };
         let mut guest = Guest::new(&place.game, who.name.clone(), player, team, welcome);
         guest.at = at;
+        if self.home.game.is_private() {
+            let world = self.about(true);
+            self.send(id, &world);
+        }
         self.clients.insert(id, Client::Playing(Box::new(guest)));
     }
 

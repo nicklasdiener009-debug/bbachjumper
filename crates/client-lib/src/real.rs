@@ -30,6 +30,7 @@ use ff_protocol::wound;
 use ff_screens::road::DELIVERY;
 use ff_screens::start::{clean, Invitation};
 use ff_screens::{map, Catalogue, Deeds, Files, Game, Screens, Setup, Standing};
+use ff_server::Rights;
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -544,15 +545,24 @@ fn invite(client: &Client) -> Value {
     let shut = host.is_some_and(|h| !h.open().friends) || client.address().is_empty();
     let code = client.join_code().unwrap_or_default().to_owned();
     let line = Invitation { address: client.address(), code }.to_string();
-    // Whoever was sent out comes back with the code of their own team.
+    let line_of = |code: &str| json!(Invitation { address: client.address(), code: code.to_owned() }.to_string());
+    // Whoever was sent out comes back with the code of their own team. In a private home only an invitation lets them.
     for one in about["people"].as_array_mut().into_iter().flatten() {
         let code = one["code"].take();
         if let Some(code) = code.as_str().filter(|_| !shut) {
-            one["line"] = json!(Invitation { address: client.address(), code: code.to_owned() }.to_string());
+            one["line"] = line_of(code);
         }
-        one["out"] = json!(!code.is_null());
     }
-    about["line"] = json!(if shut { "" } else { &line });
+    // One line for one person each.
+    for one in about["invited"].as_array_mut().into_iter().flatten() {
+        let code = one["code"].take();
+        if let Some(code) = code.as_str().filter(|_| !shut) {
+            one["line"] = line_of(code);
+        }
+    }
+    about["private"] = json!(client.is_private());
+    // The code of the team opens no private home.
+    about["line"] = json!(if shut || client.is_private() { "" } else { &line });
     about["online"] = json!(client.join_code().is_some());
     about["mine"] = json!(host.is_some());
     about
@@ -560,11 +570,29 @@ fn invite(client: &Client) -> Value {
 
 /// What the owner of the world wishes. `None`: it is not one of these.
 fn as_host(client: &Client, wish: &Value) -> Option<Result<(), &'static str>> {
-    let what = wish["do"].as_str().filter(|what| matches!(*what, "let_friends_in" | "send_out"))?;
+    let what = wish["do"]
+        .as_str()
+        .filter(|what| matches!(*what, "let_friends_in" | "send_out" | "invite" | "revoke" | "set_rights"))?;
     let Some(host) = client.kept::<Host>() else { return Some(Err("not_possible_here")) };
-    if what == "send_out" {
-        let Some(name) = wish["name"].as_str() else { return Some(Err("no_such_thing")) };
-        host.owner.wish(ff_server::Wish::SendOut(name.to_owned()));
+    if what != "let_friends_in" {
+        let Some(name) = wish["name"].as_str().map(str::to_owned) else { return Some(Err("no_such_thing")) };
+        if what != "send_out" && !client.is_private() {
+            return Some(Err("not_possible_here"));
+        }
+        // What isn't said is allowed to a member.
+        let may = |key: &str| wish[key].as_bool().unwrap_or(true);
+        let rights = match wish["guest"].as_bool() {
+            Some(true) => Rights::GUEST,
+            _ => Rights::member(may("store"), may("dismantle"), may("trade")),
+        };
+        // Long enough to pass on, short enough not to lie around.
+        let hours = wish["hours"].as_u64().map_or(72, |h| h.min(24 * 30) as u32);
+        host.owner.wish(match what {
+            "invite" => ff_server::Wish::Invite { name, rights, hours },
+            "revoke" => ff_server::Wish::Revoke(name),
+            "set_rights" => ff_server::Wish::SetRights { name, rights },
+            _ => ff_server::Wish::SendOut(name),
+        });
         return Some(Ok(()));
     }
     let now = host.open();
