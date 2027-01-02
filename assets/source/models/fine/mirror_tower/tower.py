@@ -185,7 +185,7 @@ def head():
         sweep("gold", [polar(.82, a, 16.22).lerp(polar(.82, b, 16.22), t) - V((0, 0, .1 * (1 - abs(2 * t - 1) ** 1.6))) for t in (j / 8 for j in range(9))], .016, round_=1)
         rod("iron_forged", polar(.08, a, 16.2), polar(.8, a, 16.22), .016, 6, edge=0)
     lathe("gold", [(.1, 17.22), (.14, 17.3), (.05, 17.4), (.028, 17.5), (.028, 17.6), (.08, 17.68), (.02, 17.78), (.012, 17.99), (0, 18.0)], sides=12)
-    mark("light_1", (0, 0, 15.4))
+    mark("light_1", polar(LANTERN_R, pi / 4, 15.55))
 
 
 def dial():
