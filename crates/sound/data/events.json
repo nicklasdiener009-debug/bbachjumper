@@ -202,6 +202,7 @@
     "DeliverOrder": "part_set",
     "Buy": "market_coins",
     "StopCrafting": "menu_press",
+    "StopGathering": {"silent": "the hands stop, and with them the sound of the work"},
     "SetCrest": "menu_press",
     "SetSpeed": {"silent": "heard as SiteChange.SetSpeed"},
     "ResetPin": {"silent": "heard as SiteChange.ResetPin"},
