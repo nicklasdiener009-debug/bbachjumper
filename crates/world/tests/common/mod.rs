@@ -29,7 +29,43 @@ pub fn plain_weapons() -> Content {
 /// of machine works without power. The conservation of
 /// items is checked as strictly as ever: what hands make is counted. Swords wound everywhere.
 pub fn easy_content(all_unlocked: bool) -> Content {
-    let mut c = plain_weapons();
+    made_easy(plain_weapons(), all_unlocked)
+}
+
+/// The real content with plate for the shoulders and the feet.
+pub fn with_plate() -> Content {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/data");
+    let copy = std::env::temp_dir().join(format!("ff-armour-places-{}", std::process::id()));
+    copy_all(&root, &copy);
+    let items = copy.join("items/stage_2.json");
+    let text = std::fs::read_to_string(&items).unwrap();
+    let helm = text.lines().find(|l| l.contains("\"plate_helm\"")).unwrap();
+    let more: Vec<String> =
+        ["plate_pauldrons", "plate_sabatons"].map(|id| helm.replace("plate_helm", id).replace("Plate Helm", id)).into();
+    let text = text.replace(helm, &format!("{helm}\n{}", more.join("\n")));
+    std::fs::write(&items, text).unwrap();
+    let content = Content::load(&copy).unwrap();
+    std::fs::remove_dir_all(&copy).unwrap();
+    made_easy(content, true)
+}
+
+fn copy_all(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let there = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_all(&entry.path(), &there);
+        } else {
+            std::fs::copy(entry.path(), there).unwrap();
+        }
+    }
+}
+
+/// The same for other content.
+pub fn made_easy(mut c: Content, all_unlocked: bool) -> Content {
+    c.balance.insert("fight_weapons_are_made".into(), 0);
+    c.balance.insert("craft_at_bench".into(), 0);
     c.balance.insert("fight_wounds_at_home".into(), 1);
     // Only the tests of raising raise by hand.
     c.balance.insert("raise_by_hand".into(), 0);

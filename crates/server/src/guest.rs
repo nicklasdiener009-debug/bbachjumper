@@ -297,6 +297,7 @@ pub struct Guest {
     health: Option<ServerMessage>,
     /// Food and water as last told.
     needs: (u8, u8),
+    marks: Vec<(ff_content::ItemId, u8)>,
     /// What was last said in `Gear`.
     gear: ff_api::GearCode,
     /// And of all that is fitted to gear.
@@ -755,6 +756,7 @@ impl Guest {
             game_told: vec![],
             health: None,
             needs: (100, 100),
+            marks: vec![],
             finds: vec![],
             mates_told: false,
             map_told: None,
@@ -1036,6 +1038,11 @@ impl Guest {
         if needs != self.needs {
             out.push(ServerMessage::Needs { food: needs.0, water: needs.1 });
             self.needs = needs;
+        }
+        let marks: Vec<_> = world.marks(self.player).collect();
+        if marks != self.marks {
+            out.push(ServerMessage::Marks { list: marks.clone() });
+            self.marks = marks;
         }
         let health = fights::health(world, self.player);
         if health != self.health {

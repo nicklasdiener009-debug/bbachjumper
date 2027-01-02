@@ -13,6 +13,10 @@ wire_enum! {
         3 Wear { piece: u16, on: bool },
         /// Puts other first parts into an own tool. `base` and `work` as in `Make`. The piece keeps its habits.
         4 Refit { piece: u16, base: u32, work: [u8; 6] },
+        /// Makes an own weapon the second one, or no longer.
+        5 Second { piece: u16, on: bool },
+        /// Takes the second weapon in hand, and the one from the hand is the second then.
+        6 Change {},
     }
 }
 

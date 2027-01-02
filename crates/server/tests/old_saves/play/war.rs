@@ -371,3 +371,23 @@ impl Script {
         panic!("the sword stays in the hand");
     }
 }
+
+/// Two of one team mark things in their bags: one locks and favours, the other only favours.
+pub fn keeps(content: Content) -> Script {
+    let mut s = Script::new(content.clone());
+    s.server(ServerCommand::Started { epoch: 1 });
+    let (ada, bo) = (s.join("Ada", 0), s.join("Bo", 0));
+    let (plank, nail) = (s.item("plank"), s.item("nail"));
+    for who in [ada, bo] {
+        s.get(who, plank, 5);
+    }
+    s.act(ada, PlayerCommand::Keep { item: plank, mark: 2 });
+    s.act(ada, PlayerCommand::Keep { item: nail, mark: 1 });
+    s.act(bo, PlayerCommand::Keep { item: plank, mark: 1 });
+    s.go_on_with(content);
+    while !s.game.world.step().is_multiple_of(STEPS_PER_TICK) {
+        s.run(1);
+    }
+    assert_eq!((s.game.world.marks(ada).count(), s.game.world.marks(bo).count()), (2, 1));
+    s
+}

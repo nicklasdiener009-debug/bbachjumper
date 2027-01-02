@@ -88,6 +88,7 @@ enum {
     FF_SELL = 13,        /* entity (a market hall), id (item), amount */
     FF_BUY = 14,         /* entity (a market hall), id (item), amount */
     FF_SET_CREST = 54,     /* amount: the maker's mark of the team, 1 to 12 */
+    FF_KEEP = 124,         /* id (item), amount: 0 no mark, 1 a favourite, 2 locked */
     FF_STOP_CRAFTING = 15, /* nothing: empties the queue of FF_CRAFT; what has begun is finished */
     FF_SET_SPEED = 16,   /* entity (a crafter or extractor), amount (percent): see ff_settings */
     FF_RESET_PIN = 17,   /* entity (a generator or gearbox that is FF_PIN_BROKEN); costs nothing */
@@ -187,7 +188,7 @@ enum {
     FF_NO_SUCH_THING = 1, FF_TOO_FAR = 2, FF_NOT_YOURS = 3, FF_NOT_UNLOCKED = 4, FF_NOT_ENOUGH_ITEMS = 5,
     FF_NO_ROOM = 6, FF_BLOCKED = 7, FF_PORT_TAKEN = 8, FF_WRONG_PORT = 9, FF_TOO_LONG = 10, FF_TOO_STEEP = 11,
     FF_ACROSS_SITES = 12, FF_NOT_POSSIBLE_HERE = 13, FF_BUSY = 14, FF_NOT_IN_GAME = 15, FF_INVALID = 16,
-    FF_TOO_MANY_SITES = 17,
+    FF_TOO_MANY_SITES = 17, FF_LOCKED = 18,
     FF_TURNS_BACK = 100, /* only FfLook: the line would run back over itself */
     FF_BAD_CALL = -1 /* a NULL handle, a wrong size, or a mistake inside the library */
 };

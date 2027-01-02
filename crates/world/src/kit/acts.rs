@@ -43,7 +43,8 @@ impl Under {
 }
 
 /// What lasts, in the numbers of a fight.
-pub(super) fn lasting_on(under: &[Under], whole: &mut Stats, armour: &mut [Stats; 3]) {
+pub(super) fn lasting_on<'a>(under: &[Under], whole: &mut Stats, armour: impl Iterator<Item = &'a mut Stats>) {
+    let mut armour: Vec<&mut Stats> = armour.collect();
     for u in under {
         let amount = u.amount.min(100) as i32;
         if u.is(Does::Chill) {
@@ -255,7 +256,12 @@ impl World {
             let Some(pieces) = self.fights.pieces.get_mut(&who) else { break };
             pieces[n].works.lost |= 1 << plate;
             // head, body and limbs, then the shield
-            let part = if place == 0 { 3 } else { place as u8 - 1 };
+            let piece = self.pieces(who)[n].item;
+            let part = match ff_combat::armour_of(&self.content, piece) {
+                Some((part, _)) => ff_combat::under(part) as u8,
+                None if place == 0 => 3,
+                None => place as u8 - 1,
+            };
             self.gear_sign(None, who, GearSign::Keep { sign: KeepSign::PlateLost { part, plate } });
             self.retune(who);
             self.happens(who, When::PlateLost, Some(by), 0);

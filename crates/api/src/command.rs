@@ -363,6 +363,8 @@ wire_enum! {
         54 SetCrest { crest: u8 },
         /// Chooses how to look, to others and in the own hands. Holds from then on; at any time.
         58 SetLook { look: Look },
+        /// Marks a thing of the own bag, by its kind: 0 nothing, 1 a favourite, 2 locked.
+        124 Keep { item: ItemId, mark: u8 },
         /// The nearest free horse of the team comes here, if it hears it: within `horse_call_mm`.
         77 CallHorse {},
         /// Walks bent low, until the next `Move`: slow, quiet and seen later. As there, relative to the view.
@@ -416,6 +418,7 @@ impl PlayerCommand {
                 | Self::Forge { .. }
                 | Self::Equip { .. }
                 | Self::Mend { .. }
+                | Self::Gear { act: GearAct::Craft { act: crate::CraftAct::Change {} } }
         )
     }
 }
@@ -523,6 +526,8 @@ wire_enum! {
         16 Invalid {},
         /// The team has as many sites as it may.
         17 TooManySites {},
+        /// The thing is locked: it is not dropped, sold, used up or put away until the lock is off.
+        18 Locked {},
     }
 }
 

@@ -30,6 +30,7 @@ fn record() {
     record_spiders();
     record_web();
     record_goals();
+    record_keeps();
     record_tools();
     record_private();
 }
@@ -255,4 +256,10 @@ fn everything_is_there(s: &Script, t: &Things) {
     assert!(flows.iter().any(|f| f.extracted > 0) && flows.iter().any(|f| f.made > 0));
     assert!(flows.iter().any(|f| f.used > 0) && flows.iter().any(|f| f.burnt > 0));
     assert!(flows.iter().any(|f| f.put > 0) && flows.iter().any(|f| f.taken > 0));
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
+fn record_keeps() {
+    save(crate::play::keeps(keep::today()), &keep::files_of_today());
 }

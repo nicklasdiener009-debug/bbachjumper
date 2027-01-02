@@ -8,7 +8,7 @@
 //! it the numbers of the raids are changed, so that new teams may raid at once.
 
 mod war;
-pub use war::{goals, hidden, spiders, web};
+pub use war::{goals, hidden, keeps, spiders, web};
 
 use ff_api::*;
 use ff_base::{Pos, STEPS_PER_SECOND, STEPS_PER_TICK};

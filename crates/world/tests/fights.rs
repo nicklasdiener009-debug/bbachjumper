@@ -4,6 +4,7 @@ mod common;
 
 use common::*;
 use ff_api::*;
+use ff_api::{CraftAct, GearAct};
 use ff_base::Pos;
 use ff_combat::{side_of, BOW, BRACE, DODGE, GALE, OPEN, POWER, RECOVER, SHIELD, SWING};
 use ff_world::World;
@@ -845,6 +846,93 @@ fn armour_is_smithed_and_good_work_lasts_longer() {
     assert_eq!((again.sections(), again.fights().gear(a)), (d.w.sections(), d.w.fights().gear(a)));
     d.act(a, wear(0)).unwrap();
     assert_eq!(d.w.fights().gear(a).armour[1], worn_as(2, 3), "the most worn one");
+    assert!(d.w.imbalance().is_empty());
+}
+
+/// Armour in the further places goes the way of all armour: it counts in the fight and goes to who wins it.
+#[test]
+fn further_armour_counts_and_is_won() {
+    use ff_combat::{worn_as, Smithed};
+    let mut c = with_plate();
+    c.balance.insert("fight_wounds_at_home".into(), 1);
+    let mut d = Duel::with(c);
+    let (a, b) = (d.a, d.b);
+    // two for the shoulders, one for the feet
+    let places = [3, 7];
+    for part in [3, 3, 7] {
+        let what = Smithed::Armour { part, make: 3 };
+        for (item, n) in what.cost(d.w.content(), 0).unwrap() {
+            let id = d.w.content().item(item).unwrap().id.clone();
+            while held(&d, b, &id) < n {
+                craft(&mut d, b, &format!("~{id}"));
+            }
+        }
+        d.act(b, PlayerCommand::Forge { what: what.number(), parts: 0, work: [0; 6] }).unwrap();
+    }
+    assert_eq!(places.map(|p| d.w.fights().gear(b).worn(p)), [worn_as(3, 0); 2]);
+    d.act(a, PlayerCommand::Draw {}).unwrap();
+    d.strike_down();
+    assert_eq!(d.w.pieces(a).len(), 2, "{:?}", d.w.pieces(b));
+    // the other one for the shoulders comes to hand
+    assert_eq!(d.w.pieces(b).len(), 1);
+    assert_eq!(places.map(|p| d.w.fights().gear(b).worn(p)), [worn_as(3, 0), 0]);
+    assert!(d.w.imbalance().is_empty());
+}
+
+/// A second weapon waits: it counts for nothing until it is taken in hand, and is lost with the rest.
+#[test]
+fn a_second_weapon_is_taken_in_hand_and_can_be_won() {
+    use ff_combat::{Parts, Smithed};
+    let mut d = Duel::new(true);
+    let (a, b) = (d.a, d.b);
+    let change = || PlayerCommand::Gear { act: GearAct::Craft { act: CraftAct::Change {} } };
+    let second = |piece, on| PlayerCommand::Gear { act: GearAct::Craft { act: CraftAct::Second { piece, on } } };
+    assert_eq!(d.act(b, change()), Err(Refusal::NoSuchThing {}));
+    for weapon in [0, 2] {
+        let what = Smithed::Weapon(weapon);
+        for (item, n) in what.cost(d.w.content(), 0).unwrap() {
+            let id = d.w.content().item(item).unwrap().id.clone();
+            while held(&d, b, &id) < n {
+                craft(&mut d, b, &format!("~{id}"));
+            }
+        }
+        d.act(b, PlayerCommand::Forge { what: what.number(), parts: Parts::default().packed(), work: [0; 6] }).unwrap();
+    }
+    let [sword, other] = [0, 1].map(|n| d.w.pieces(b)[n].works.tag);
+    assert_eq!(d.act(b, second(other, true)), Err(Refusal::Invalid {}), "it is in the hand");
+    d.act(b, second(sword, true)).unwrap();
+    assert_eq!((d.w.fights().gear(b).weapon, d.w.wears(b).len()), (2, 1));
+    // With the weapon drawn, it is put away first.
+    d.act(b, PlayerCommand::Draw {}).unwrap();
+    d.run(120);
+    d.act(b, change()).unwrap();
+    d.run(120);
+    assert!(!d.w.fights().is_armed(b));
+    assert_eq!(d.w.fights().gear(b).weapon, 0);
+    assert_eq!(d.w.wears(b).iter().map(|(_, p)| p.works.tag).collect::<Vec<_>>(), [sword]);
+    let again = loaded(&d.w, &d.w.sections()).unwrap();
+    assert_eq!((again.sections(), again.fights().gear(b)), (d.w.sections(), d.w.fights().gear(b)));
+    // and on the way home each is where it was
+    let server = |d: &mut Duel, command| act(&mut d.w, &Command::Server { command }).map(drop);
+    server(&mut d, ff_api::ServerCommand::Depart { player: b, home: 1, host: 2 }).unwrap();
+    let trip = d.w.trips().unwrap().away(b).unwrap().trip;
+    let pieces = d.w.taken_pieces(trip).to_vec();
+    // the one in the hand first, then the one that waits
+    assert_eq!(pieces.iter().map(|p| p.works.tag).collect::<Vec<_>>(), [sword, other]);
+    let goods = d.w.trips().unwrap().away(b).unwrap().goods.clone();
+    server(&mut d, ff_api::ServerCommand::CarryPieces { trip, pieces }).unwrap();
+    server(&mut d, ff_api::ServerCommand::TripEnded { trip, goods }).unwrap();
+    server(&mut d, ff_api::ServerCommand::Join { name: "Bo".into(), team: TeamId(1) }).unwrap();
+    assert_eq!(d.w.fights().gear(b).weapon, 0);
+    let on = d.w.fights().kit(b).unwrap().on.clone();
+    assert_eq!(on.len(), 2, "{on:?}");
+    d.act(b, change()).unwrap();
+    assert_eq!(d.w.fights().gear(b).weapon, 2);
+    d.act(b, change()).unwrap();
+    d.near();
+    d.act(a, PlayerCommand::Draw {}).unwrap();
+    d.strike_down();
+    assert_eq!((d.w.pieces(a).len(), d.w.pieces(b).len()), (2, 0));
     assert!(d.w.imbalance().is_empty());
 }
 
