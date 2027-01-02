@@ -5,6 +5,7 @@ use ff_api::{EntityId, PlayerId, SiteId, TeamId};
 use ff_base::TICKS_PER_SECOND;
 use ff_building::Kind;
 use ff_content::{Condition, ItemId, MachineId, MachineKind, RecipeId};
+use ff_factory::State;
 use ff_progress::{LessonLook, Work};
 use std::collections::BTreeMap;
 
@@ -103,6 +104,12 @@ impl World {
         items
     }
 
+    /// All kinds that give force.
+    fn drives(&self) -> impl Iterator<Item = MachineId> + '_ {
+        let kinds = self.content.machines.iter().zip(0..);
+        kinds.filter(|(m, _)| m.kind == MachineKind::Generator).map(|(_, id)| MachineId(id))
+    }
+
     fn machines_of(&self, team: TeamId, kind: MachineId) -> impl Iterator<Item = (SiteId, EntityId)> + '_ {
         self.building.of_team(team, Kind::Machine(kind)).filter_map(|e| Some((self.building.get(e)?.site, e)))
     }
@@ -120,6 +127,20 @@ impl World {
                 found
             }),
             Condition::Join { from, to } => self.building.leads(&self.content, team, *from, to),
+            Condition::Drive { amount, .. } => {
+                let mut ready = 0;
+                for kind in self.drives() {
+                    for (_, entity) in self.machines_of(team, kind) {
+                        let state = self.factory.view(&self.content, entity).map(|v| v.state);
+                        let turns = matches!(state, Some(State::Runs | State::Rests | State::PinBroken));
+                        ready += u32::from(turns);
+                    }
+                }
+                ready >= *amount
+            }
+            Condition::Driven { machine, .. } => {
+                self.drives().any(|kind| self.building.leads(&self.content, team, kind, &[*machine]))
+            }
             Condition::Make { .. } | Condition::ByHand { .. } | Condition::Run { .. } => false,
         }
     }

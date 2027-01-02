@@ -125,6 +125,13 @@ class Make(unittest.TestCase):
                             str(UNREAL / "Tests/place.cpp"), "-o", str(program)], check=True)
             subprocess.run([str(program)], check=True)
 
+    def test_lights_stay_at_their_fires(self):
+        with tempfile.TemporaryDirectory() as folder:
+            program = Path(folder) / "fires"
+            subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror", f"-I{UNREAL / 'Source/FFFactory/Public'}",
+                            str(UNREAL / "Tests/fires.cpp"), "-o", str(program)], check=True)
+            subprocess.run([str(program)], check=True)
+
     def test_blows_and_the_aim(self):
         with tempfile.TemporaryDirectory() as folder:
             program = Path(folder) / "feel"

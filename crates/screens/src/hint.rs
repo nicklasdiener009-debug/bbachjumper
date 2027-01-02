@@ -43,7 +43,37 @@ impl Screens {
             Condition::Run { machine, .. } => self.build(machine),
             Condition::Feed { machine, item } if self.stands(machine) => self.feed(machine, item),
             Condition::Feed { machine, .. } => self.build(machine),
+            Condition::Drive { like, amount } => {
+                if (self.drives().count() as u32) < *amount {
+                    return self.build(like);
+                }
+                let fuels = |m: &Standing| self.all.machines.get(&m.machine).map_or(&[][..], |k| &k.fuels);
+                let cold = |m: &&Standing| !fuels(m).is_empty() && m.state == "waiting";
+                let Some(m) = self.drives().find(cold).or_else(|| self.drives().find(|m| !fuels(m).is_empty())) else {
+                    return self.build(like);
+                };
+                let carried = fuels(m).iter().find(|f| self.game.carries(&f.item) > 0);
+                self.feed(&m.machine, &carried.or(fuels(m).first()).expect("it burns something").item)
+            }
+            Condition::Driven { machine, like } => {
+                if !self.stands(machine) {
+                    return self.build(machine);
+                }
+                let Some(from) = self.drives().next() else { return self.build(like) };
+                json!({"say": "hint.join", "machine": from.machine, "to": machine, "tool": self.tool("shaft")})
+            }
         }
+    }
+
+    /// The next step to `n` more of an item.
+    pub(crate) fn step_to(&self, item: &str, n: u32) -> Value {
+        self.get(item, n, DEEP)
+    }
+
+    /// The engines, mills and wheels of the team that stand.
+    pub(crate) fn drives(&self) -> impl Iterator<Item = &Standing> {
+        let gives = |m: &&Standing| self.all.machines.get(&m.machine).is_some_and(|k| k.kind == "generator");
+        self.game.machines.iter().filter(gives)
     }
 
     /// What is still to be brought together for a price. Null when all of it is in the bag.
@@ -94,12 +124,15 @@ impl Screens {
         let Some(m) = self.all.machines.get(machine).filter(|m| m.kind == "extractor") else { return plain };
         let taken: Vec<&str> =
             m.extracts.iter().filter_map(|r| self.all.resources.get(r)).map(|r| r.item.as_str()).collect();
-        // What the lesson asks for comes first: a farm for the mill's barley, not the flax nearby.
+        // What the lesson asks for comes first, then the first kind that a place is known of: no crop is a must.
         let asked = self.lesson_items();
-        let item = taken.iter().find(|i| asked.contains(**i)).or(taken.first());
-        let Some(item) = item else { return plain };
-        let Some(resource) = self.resource_of(item) else { return plain };
-        self.lead(json!({"say": "hint.build_on", "machine": machine, "resource": resource}), item)
+        let to = |item: &&str| {
+            let resource = self.resource_of(item)?;
+            Some(self.lead(json!({"say": "hint.build_on", "machine": machine, "resource": resource}), item))
+        };
+        let ask = taken.iter().find(|i| asked.contains(**i)).and_then(to);
+        let known = || taken.iter().filter_map(to).find(|hint| !hint["m"].is_null());
+        ask.or_else(known).or_else(|| taken.first().and_then(to)).unwrap_or(plain)
     }
 
     /// The items the tasks of the lesson of now are about.
@@ -327,7 +360,7 @@ mod tests {
     }
 
     #[test]
-    fn a_farm_goes_on_the_field_the_lesson_wants() {
+    fn a_farm_goes_on_whatever_field_is_known() {
         let content = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
         let all = Catalogue::load(&content, "en").unwrap();
         let bag: Vec<Value> = all.machines["farmstead"]
@@ -335,15 +368,20 @@ mod tests {
             .iter()
             .map(|a| json!({"item": a.item, "amount": a.amount as u32}))
             .collect();
-        let game: Game = serde_json::from_value(json!({"stage": "settlement", "bag": bag,
-            "unlocked": ["first_camp", "first_tools", "the_first_field"],
-            "ground": {"ore": [{"item": "flax", "purity": 100, "x": 5.0, "z": 0.0}, {"item": "barley", "purity": 100, "x": 0.0, "z": -60.0}]}}))
-        .unwrap();
-        let s = Screens::new(all, game);
-        let farm =
-            s.hint(&serde_json::from_value(json!({"kind": "build", "machine": "farmstead", "amount": 1})).unwrap());
-        assert_eq!((&farm["say"], &farm["resource"]), (&json!("hint.build_on"), &json!("barley_field")));
-        assert_eq!((&farm["m"], &farm["bearing"]), (&json!(60.0), &json!(0.5)));
+        let barley = json!({"item": "barley", "purity": 100, "x": 0.0, "z": -60.0});
+        let flax = json!({"item": "flax", "purity": 100, "x": 5.0, "z": 0.0});
+        for (fields, resource, far, bearing) in
+            [(json!([barley, flax]), "flax_field", 5.0, 0.25), (json!([barley]), "barley_field", 60.0, 0.5)]
+        {
+            let game: Game = serde_json::from_value(json!({"stage": "settlement", "bag": bag,
+                "unlocked": ["first_camp", "first_tools", "the_first_field"], "ground": {"ore": fields}}))
+            .unwrap();
+            let s = Screens::new(all.clone(), game);
+            let farm =
+                s.hint(&serde_json::from_value(json!({"kind": "build", "machine": "farmstead", "amount": 1})).unwrap());
+            assert_eq!((&farm["say"], &farm["resource"]), (&json!("hint.build_on"), &json!(resource)));
+            assert_eq!((&farm["m"], &farm["bearing"]), (&json!(far), &json!(bearing)));
+        }
     }
 
     #[test]
