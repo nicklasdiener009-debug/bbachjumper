@@ -80,6 +80,7 @@ mod stores;
 mod strays;
 mod tend;
 mod tools;
+mod traces;
 mod travel;
 mod veins;
 mod village;
@@ -143,6 +144,7 @@ use raids::RaidHours;
 use sites::Sites;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+pub use traces::TeamTraces;
 pub use village::{VillageGood, VillageView, Villages};
 pub use wharf::Book;
 pub use wounds::{Gait, Wounds, BLEEDS, BLEEDS_HEAVILY, BROKEN, SPLINTED};
@@ -243,6 +245,7 @@ pub struct World {
     looks: BTreeMap<PlayerId, Look>,
     travel: Option<travel::Travel>,
     marks: marks::Marks,
+    traces: traces::Traces,
     /// What each team knows of the ground.
     grounds: ground::Grounds,
     balance: BTreeMap<ItemId, Balance>,
@@ -332,6 +335,7 @@ impl World {
             looks: BTreeMap::new(),
             travel: None,
             marks: BTreeMap::new(),
+            traces: BTreeMap::new(),
             grounds: ground::Grounds::default(),
             emptied: BTreeMap::new(),
             woods: Default::default(),

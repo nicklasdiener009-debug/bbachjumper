@@ -67,6 +67,8 @@ const MARKS: u32 = 18;
 /// The market's prices and what was made and sold since its last bell. Only there once
 /// somebody has.
 const MARKET: u32 = 20;
+/// What teams have seen with their own eyes. Only there when somebody has.
+const TRACES: u32 = 86;
 /// Chosen maker's marks. Only there when a team has chosen one.
 const CRESTS: u32 = 22;
 /// Chests at places that were taken from. Only there when there are some.
@@ -165,7 +167,7 @@ const NEEDS: u32 = 76;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 71] = [
+const LAYOUTS: [(u32, u16); 72] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -194,6 +196,7 @@ const LAYOUTS: [(u32, u16); 71] = [
     (SPELLS, 1),
     (PIECES, 1),
     (MARKS, 1),
+    (TRACES, 1),
     (CARRIED, 1),
     (WILD, 2),
     (ALARM, 1),
@@ -311,6 +314,7 @@ impl World {
             !self.fights.spells().is_empty(),
             self.fights.has_pieces(),
             !self.marks.is_empty(),
+            !self.traces.is_empty(),
             !self.carried.is_empty(),
             !self.wild.is_quiet(),
             self.expedition.is_some(),
@@ -427,6 +431,7 @@ impl World {
             AIMS => self.aims.put(out),
             KEEPS => self.keeps.put(out),
             MARKS => self.marks.put(out),
+            TRACES => self.traces.put(out),
             CARRIED => self.carried.put(out),
             WANTS => self.expedition.as_ref().expect("round section").wants.put(out),
             WAGONS => self.expedition.as_ref().expect("round section").wagons.put(out),
@@ -497,6 +502,7 @@ impl World {
         let arrows = parts.remove(&(ARROWS, 0));
         let spells = parts.remove(&(SPELLS, 0));
         let marks = parts.remove(&(MARKS, 0));
+        let traces = parts.remove(&(TRACES, 0));
         let carried = parts.remove(&(CARRIED, 0));
         let homecomings = parts.remove(&(HOMECOMINGS, 0));
         let wants = parts.remove(&(WANTS, 0));
@@ -720,6 +726,9 @@ impl World {
         }
         if let Some(bytes) = marks {
             world.marks = read("marks", bytes, None, Wire::get)?;
+        }
+        if let Some(bytes) = traces {
+            world.traces = read("traces", bytes, names, Wire::get)?;
         }
         if let Some(bytes) = wounds {
             read("wounds", bytes, None, |r| world.fights.read_wounds(step, r))?;
@@ -951,6 +960,9 @@ impl World {
             return Err("spiders: they don't fit to the rest".into());
         }
         self.outlines_fit()?;
+        if !self.traces_fit() {
+            return Err("traces: they don't fit to the rest".into());
+        }
         if !self.marks_fit() {
             return Err("marks: they don't fit to the rest".into());
         }

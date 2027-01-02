@@ -17,7 +17,7 @@ pub const HOLD: &str = "Hold+";
 pub const ROW: &str = "pad:";
 
 /// The actions that have a button of their own, with the usual one, as in `FFKeys.cpp`.
-pub const USUAL: [(&str, &str); 21] = [
+pub const USUAL: [(&str, &str); 22] = [
     ("jump", "Gamepad_FaceButton_Bottom"),
     ("sprint", "Gamepad_LeftThumbstick"),
     ("crouch", "Gamepad_RightThumbstick"),
@@ -39,6 +39,7 @@ pub const USUAL: [(&str, &str); 21] = [
     ("build_many", "Hold+Gamepad_DPad_Right"),
     ("build_undo", "Hold+Gamepad_LeftShoulder"),
     ("build_redo", "Hold+Gamepad_RightShoulder"),
+    ("grow", "Hold+Gamepad_FaceButton_Left"),
 ];
 
 pub fn usual() -> BTreeMap<String, String> {
