@@ -112,6 +112,20 @@ fn a_ghost_says_why_not_and_what_it_costs() {
 }
 
 #[test]
+fn what_is_in_the_way_of_a_piece_lights_up() {
+    let mut c = land();
+    let standing = place(&mut c, "chest", 6000.0);
+    let choice = machine(&c, "chest");
+    c.hold(Some(choice));
+    // Aimed at the ground just before it, where the two would share room.
+    let ghost = look(&mut c, 0.0, 0.0, 4000.0).ghost.unwrap();
+    assert_eq!((ghost.allowed, ghost.goes), (Err(Refusal::Blocked {}), vec![standing]));
+    // Only your own body in the way: nothing to point at.
+    let ghost = look(&mut c, 0.0, 0.0, 300.0).ghost.unwrap();
+    assert_eq!((ghost.allowed, ghost.goes), (Err(Refusal::Blocked {}), vec![]));
+}
+
+#[test]
 fn ore_is_seen_where_it_lies() {
     let mut c = land();
     let (id, ore) = c.land().deposits().map(|(id, o)| (id, o.clone())).next().unwrap();

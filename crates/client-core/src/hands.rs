@@ -212,7 +212,8 @@ pub struct Planned {
     pub allowed: Result<(), Refusal>,
     /// Also what can't be paid or isn't allowed has a price.
     pub cost: Amounts,
-    /// What would be taken away for it, because it moves.
+    /// What would be taken away for it, because it moves. Of blocks that find no room: what
+    /// stands in their way, to be lit up.
     pub goes: Vec<EntityId>,
 }
 
@@ -1398,7 +1399,8 @@ fn planned(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
         let (allowed, cost) = view.ask_section(&section);
         let paid = raised(view, &section) || cost.iter().all(|(item, n)| view.count(*item) >= *n);
         let allowed = allowed.and(paid.then_some(()).ok_or(Refusal::NotEnoughItems {}));
-        return Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, allowed, cost, goes: vec![] };
+        let goes = blocked(view, &p.commands, &allowed);
+        return Planned { ghost: p.ghost.clone(), ready: true, turns_back: false, allowed, cost, goes };
     }
     let mut allowed = Ok(());
     let mut cost: Amounts = vec![];
@@ -1433,7 +1435,17 @@ fn planned(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
     if let (true, Ghost::Line { kind, points, .. }) = (p.commands.is_empty(), &p.ghost) {
         cost = view.line_price(*kind, points);
     }
-    Planned { ghost: p.ghost.clone(), ready: !p.commands.is_empty(), turns_back: p.folded, allowed, cost, goes: vec![] }
+    let goes = blocked(view, &p.commands, &allowed);
+    Planned { ghost: p.ghost.clone(), ready: !p.commands.is_empty(), turns_back: p.folded, allowed, cost, goes }
+}
+
+/// What stands in the way of blocks that are refused for want of room.
+fn blocked(view: &View, commands: &[PlayerCommand], allowed: &Result<(), Refusal>) -> Vec<EntityId> {
+    if *allowed != Err(Refusal::Blocked {}) {
+        return vec![];
+    }
+    let all: BTreeSet<EntityId> = commands.iter().flat_map(|c| view.in_the_way(c)).collect();
+    all.into_iter().collect()
 }
 
 /// Setting down what stands elsewhere now. What it is made of comes back first, so only longer

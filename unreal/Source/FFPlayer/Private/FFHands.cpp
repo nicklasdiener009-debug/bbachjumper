@@ -1391,9 +1391,10 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 void AFFHands::DrawPlanned(const FfHands& Hands)
 {
 	const FfLook& Look = *Hands.look;
-	// What is being moved is still where it was: it lights up there until it is set down.
+	// What is being moved is still where it was: it lights up there until it is set down. So does what stands in the
+	// way of a block that finds no room.
 	TConstArrayView<uint32> Moving;
-	if (Look.ghost == FF_GHOST_SECTION)
+	if (Look.ghost == FF_GHOST_SECTION || Look.ghost == FF_GHOST_BLOCK)
 	{
 		Moving = MakeArrayView(Look.marked, Look.marked_count);
 	}

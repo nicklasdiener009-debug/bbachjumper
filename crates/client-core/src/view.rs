@@ -1048,6 +1048,12 @@ impl View {
         size.ok_or(Refusal::NoSuchThing {})
     }
 
+    /// The buildings and lines that share room with a block this wish would place.
+    pub fn in_the_way(&self, command: &PlayerCommand) -> Vec<EntityId> {
+        let PlayerCommand::Place { kind, pos, turn } = command else { return vec![] };
+        self.building.in_the_way(&self.content, kind, *pos, turn.get(), &BTreeSet::new())
+    }
+
     /// Checks something to build and says what it takes.
     pub fn plan(&self, command: &PlayerCommand) -> Result<Plan, Refusal> {
         let (content, land) = (&*self.content, &*self.land);
