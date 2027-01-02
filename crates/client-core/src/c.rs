@@ -1128,7 +1128,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
                 pitch: angle(w.pitch),
                 turn: w.turn as u16,
                 reach: w.reach.clamp(-1, 1) as i8,
-                buttons: (w.buttons & 7) as u8,
+                buttons: (w.buttons & 31) as u8,
                 right: axis(w.right),
                 forward: axis(w.forward),
             }
