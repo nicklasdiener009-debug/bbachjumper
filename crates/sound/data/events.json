@@ -192,7 +192,6 @@
     "PickUpFind": {"silent": "heard as GotItems"},
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},
-    "StopGathering": {"silent": "the tool simply falls silent"},
     "CraftByHand": "tool_hammer",
     "GiveForUnlock": "part_set",
     "GiveForStage": "part_set",
@@ -203,6 +202,7 @@
     "DeliverOrder": "part_set",
     "Buy": "market_coins",
     "StopCrafting": "menu_press",
+    "StopGathering": {"silent": "the hands stop, and with them the sound of the work"},
     "SetCrest": "menu_press",
     "SetSpeed": {"silent": "heard as SiteChange.SetSpeed"},
     "ResetPin": {"silent": "heard as SiteChange.ResetPin"},
@@ -515,6 +515,8 @@
   "Next": {
     "Stay": {"silent": "nothing happens"},
     "Craft": {"silent": "heard as Screen.Craft"},
+    "Bag": "menu_open",
+    "Follow": "menu_over",
     "Sure": "menu_over",
     "Close": "menu_close",
     "Wish": {"silent": "what becomes of the wish is heard"},
@@ -527,9 +529,7 @@
     "Refused": "menu_no",
     "Report": "menu_over",
     "Want": {"silent": "heard as Want.*"},
-    "Quick": {"silent": "heard as Want.Slot"},
-    "Bag": "menu_open",
-    "Follow": "menu_press"
+    "Quick": {"silent": "heard as Want.Slot"}
   },
   "Want": {
     "Act": "menu_press",
