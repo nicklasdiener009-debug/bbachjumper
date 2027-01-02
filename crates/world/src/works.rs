@@ -22,7 +22,7 @@ pub struct WorkView {
     pub work: u8,
     pub stage: u8,
     pub stages: u8,
-    /// Of the stage being built: item, pieces in all, pieces there, coins for a piece.
+    /// Of the stage being built: item, pieces in all, pieces there, hundredths of a coin for a piece.
     pub goods: Vec<(ItemId, u32, u32, u32)>,
 }
 
@@ -32,9 +32,10 @@ impl World {
         self.works.list.get(usize::from(work)).map(|w| w.id.as_str())
     }
 
+    /// Hundredths of a coin for a piece: most goods are worth one or two coins, so whole coins would drop the extra.
     fn work_pay(&self, item: ItemId) -> u64 {
         let value = self.content.item(item).map_or(0, |i| i.value);
-        u64::from(value) * u64::from(self.works.pay_pct) / 100
+        u64::from(value) * u64::from(self.works.pay_pct)
     }
 
     pub fn works_view(&self) -> Vec<WorkView> {
@@ -58,7 +59,7 @@ impl World {
         let id = row.id.clone();
         let items = vec![(stack.item, amount)];
         let bag = self.bag_with(who, |bag| bag.take(&items))?;
-        let gross = u128::from(self.work_pay(stack.item)) * u128::from(amount) * 100;
+        let gross = u128::from(self.work_pay(stack.item)) * u128::from(amount);
         // Paid once, through the same hourly allowance as everything else that the wharf buys.
         let mut wharf = self.market.clone().filter(|m| m.full_left(who.team).is_some());
         let coins = match &mut wharf {

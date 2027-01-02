@@ -941,7 +941,7 @@ wire_struct! {
         /// Stages that stand, and all of them.
         pub stage: u8,
         pub stages: u8,
-        /// Of the stage being built: item, pieces in all, pieces there, coins for a piece.
+        /// Of the stage being built: item, pieces in all, pieces there, hundredths of a coin for a piece.
         pub goods: Vec<(ItemId, u32, u32, u32)>,
     }
 }

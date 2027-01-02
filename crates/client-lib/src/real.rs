@@ -1331,7 +1331,7 @@ fn public_works(client: &Client) -> Value {
     let item = |i: ff_content::ItemId| content.item(i).map_or("", |i| i.id.as_str());
     let one = |w: &ff_protocol::WorkSeen| {
         let goods: Vec<Value> = (w.goods.iter())
-            .map(|&(i, need, have, pay)| json!({"item": item(i), "need": need, "have": have, "pay": pay}))
+            .map(|&(i, need, have, pay)| json!({"item": item(i), "need": need, "have": have, "pay": f64::from(pay) / 100.0}))
             .collect();
         json!({"work": w.work, "stage": w.stage, "stages": w.stages, "goods": goods})
     };
@@ -2177,12 +2177,15 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             market: market(client).ok_or("too_far")?,
             item: client.progress().order.as_ref().ok_or("not_possible_here")?.item,
         },
-        "work_give" => PlayerCommand::GiveForWork {
-            market: market(client).ok_or("too_far")?,
-            work: u8::try_from(wish["work"].as_u64().ok_or("invalid")?).map_err(|_| "invalid")?,
-            item: item()?,
-            amount,
-        },
+        "work_give" => {
+            let work = u8::try_from(wish["work"].as_u64().ok_or("invalid")?).map_err(|_| "invalid")?;
+            let item = item()?;
+            // No more than the stage still needs and the bag holds, as the server would take it.
+            let row = client.works().iter().find(|w| w.work == work).and_then(|w| w.goods.iter().find(|g| g.0 == item));
+            let missing = row.map_or(0, |g| g.1.saturating_sub(g.2));
+            let amount = amount.min(missing).min(carries(item));
+            PlayerCommand::GiveForWork { market: market(client).ok_or("too_far")?, work, item, amount }
+        }
         "contract_deliver" => {
             let news = client.progress().order.as_ref().ok_or("not_possible_here")?;
             let open = if news.second { news.need } else { news.first }.saturating_sub(news.delivered);
