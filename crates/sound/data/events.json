@@ -114,7 +114,7 @@
     "SignSold": "market_coins",
     "SpiderStopped": ["clunk", "tick"],
     "SpiderApart": "part_pulled",
-    "Struck": ["hit_body", "hit_mail", "hit_plate", "hit_fist", "hit_arrow", "flood_gulp", "hound_snarl", "wolf_snarl"],
+    "Struck": ["hit_body", "hit_mail", "hit_plate", "hit_fist", "hit_arrow", "flood_gulp", "hound_snarl", "wolf_snarl", "hit_leather"],
     "Blocked": ["blade_guard", "fists_block", "arrow_on_shield"],
     "Clashed": "blade_clash",
     "Fell": "body_falls",
