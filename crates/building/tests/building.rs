@@ -944,6 +944,15 @@ fn feet_go_where_the_land_falls_away() {
     assert_eq!(feet(&s, &FLAT, &bench, 100), []);
     assert!(feet(&s, &FLAT, &bench, 600).iter().all(|f| f.high_mm == 500 && f.at.y == 100));
     assert_eq!(feet(&s, &FLAT, &structure(&s.c, "plank_floor"), 3000), [], "a storey");
+    // A machine under the floor above it is no matter: the feet stand on the floor.
+    let mut s = Site::new();
+    s.put(bench.clone(), 0, 0, 0, 0);
+    let top = s.b.solid(EntityId(2)).unwrap().high.y;
+    for (x, z) in [(-2000, -2000), (2000, -2000), (-2000, 2000), (2000, 2000)] {
+        s.put(path.clone(), x, top, z, 0);
+    }
+    let found = feet(&s, &FLAT, &bench, top + 600);
+    assert!(found.len() >= 4 && found.iter().all(|f| f.at.y == top + 100), "{found:?}");
 }
 
 #[test]

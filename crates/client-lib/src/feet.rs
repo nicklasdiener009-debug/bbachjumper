@@ -21,24 +21,34 @@ pub(crate) struct Feet {
     /// Only what has some.
     stand: BTreeMap<EntityId, Vec<Foot>>,
     /// What was built or went, and where.
-    changed: Vec<(EntityId, Box3)>,
+    changed: Vec<(EntityId, Option<Box3>)>,
+    /// Guards that have stepped off their posts: their feet are not to be seen either.
+    off: BTreeSet<EntityId>,
 }
 
 impl Feet {
     pub fn changed(&mut self, entity: EntityId, place: Box3) {
-        self.changed.push((entity, place));
+        self.changed.push((entity, Some(place)));
+    }
+
+    /// The next picture is without the feet of this, or has them again.
+    pub fn step_off(&mut self, entity: EntityId, off: bool) {
+        _ = if off { self.off.insert(entity) } else { self.off.remove(&entity) };
+        self.changed.push((entity, None));
     }
 
     /// Once a picture, after everything has been put up and taken away.
     pub fn show(&mut self, scene: &mut Scene, client: &Client, built: Places) {
         let mut look: BTreeSet<EntityId> = BTreeSet::new();
-        for (entity, mut above) in std::mem::take(&mut self.changed) {
-            above.high.y = above.high.y.saturating_add(ABOVE_MM);
+        for (entity, place) in std::mem::take(&mut self.changed) {
             look.insert(entity);
-            look.extend(client.building().blocks_near(&above));
+            if let Some(mut above) = place {
+                above.high.y = above.high.y.saturating_add(ABOVE_MM);
+                look.extend(client.building().blocks_near(&above));
+            }
         }
         for entity in look {
-            let feet = client.feet_of(entity);
+            let feet = if self.off.contains(&entity) { vec![] } else { client.feet_of(entity) };
             if self.stand.get(&entity).map_or(&[][..], |f| f) == feet {
                 continue;
             }

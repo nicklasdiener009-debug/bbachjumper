@@ -114,15 +114,15 @@ impl Building {
         for (i, x) in xs.iter().enumerate() {
             for (k, z) in zs.iter().enumerate() {
                 let edge = [0, xs.len() - 1].contains(&i) || [0, zs.len() - 1].contains(&k);
-                let (mut on, mut free) = (ground.floor(Pos::new(*x, pos.y, *z)), edge);
+                let (mut on, mut free) = (ground.floor(Pos::new(*x, pos.y, *z)), true);
+                // Only the highest thing there counts: what lies under a floor is no matter.
                 for (b, holds) in tops.values() {
                     if (b.low.x..=b.high.x).contains(x) && (b.low.z..=b.high.z).contains(z) && b.high.y > on {
-                        free &= *holds && b.high.y <= low.y;
-                        on = b.high.y;
+                        (on, free) = (b.high.y, *holds);
                     }
                 }
                 let high_mm = low.y.saturating_sub(on);
-                if free && (LEAST_MM..=highest).contains(&high_mm) {
+                if edge && free && (LEAST_MM..=highest).contains(&high_mm) {
                     feet.push(Foot { at: Pos::new(*x, on, *z), high_mm });
                 }
             }

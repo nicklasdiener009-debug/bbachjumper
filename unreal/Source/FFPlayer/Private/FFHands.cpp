@@ -1032,9 +1032,10 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 		if (Look.why == FF_TOO_STEEP && Look.steep_mm)
 		{
 			// The mark in the sketch shows where.
-			Now.Hint = FString::Printf(Look.steep_mm > 0 ? TEXT("Too steep: at the mark the ground rises %.1f m into it, %.1f m at most")
-				: TEXT("Too steep: at the mark the ground lies %.1f m below it, %.1f m at most"),
-				FMath::Abs(Look.steep_mm) / 1000.0, FMath::Abs(Look.steep_most_mm) / 1000.0);
+			const double By = FMath::Abs(Look.steep_mm) / 1000.0, Most = FMath::Abs(Look.steep_most_mm) / 1000.0;
+			Now.Hint = Look.steep_mm > 0
+				? FString::Printf(TEXT("Too steep: at the mark the ground rises %.1f m into it, %.1f m at most"), By, Most)
+				: FString::Printf(TEXT("Too steep: at the mark the ground lies %.1f m below it, %.1f m at most"), By, Most);
 		}
 		Now.bHintIsBad = true;
 	}
@@ -1184,6 +1185,8 @@ void AFFHands::DrawPieces(FSketch& Sketch, TConstArrayView<FfPiece> Pieces, cons
 
 void AFFHands::DrawFooting(FSketch& Sketch, const FfLook& Look, const FTransform& Place) const
 {
+	// The openings before it had colours of their own.
+	Sketch.Colour = Look.why == FF_OK ? Good : Bad;
 	const FQuat Upright = Place.InverseTransformRotation(FQuat::Identity);
 	for (const FfFoot& Foot : MakeArrayView(Look.feet, Look.foot_count))
 	{

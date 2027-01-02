@@ -452,8 +452,12 @@ impl Drawing {
     fn step_off(&mut self, client: &Client) {
         let post = |player: u32| player.checked_sub(ff_api::BASE_GUARDS).map(EntityId);
         let off: BTreeSet<EntityId> = client.others().iter().filter_map(|o| post(o.player.0)).collect();
-        off.difference(&self.off_post).for_each(|post| self.scene.raise(post.0, None));
-        self.off_post.difference(&off).for_each(|post| self.scene.raise(post.0, Some(0.0)));
+        for (posts, by) in [(off.difference(&self.off_post), None), (self.off_post.difference(&off), Some(0.0))] {
+            for post in posts {
+                self.scene.raise(post.0, by);
+                self.feet.step_off(*post, by.is_none());
+            }
+        }
         self.off_post = off;
     }
 
