@@ -153,6 +153,14 @@ impl World {
         let made = piece.and_then(|p| content.made(p.item, p.parts));
         let trick = made.map_or(&Trick::Plain, |m| m.trick());
         let tree = self.chopping_at(player);
+        // Somebody else had the last of it in this very step. There is one yield, and no piece more.
+        if tree.is_some_and(|at| self.left_of(at, item) == 0) {
+            if let Some(bag) = self.players.bag_mut(player) {
+                let _ = bag.take(&vec![(item, amount)]); // it went in a moment ago
+            }
+            self.players.stop_mining(player);
+            return;
+        }
         let two = matches!(trick, Trick::Twice { .. }) && tree.is_none_or(|at| self.left_of(at, item) > amount);
         let amount = amount + u32::from(two && self.gets(player, item, 1));
         self.count(|b| &mut b.gathered, &[(item, amount)]);

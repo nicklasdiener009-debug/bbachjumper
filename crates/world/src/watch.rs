@@ -94,12 +94,12 @@ impl World {
         let size = self.content.machine(machine)?.size;
         let beside = |way: u8| {
             let deep = if way.is_multiple_of(2) { size.z } else { size.x };
-            let step = Pos::new(0, 0, deep / 2 + STEP_MM).quarter_turns(turn + way);
+            let step = Pos::new(0, 0, deep / 2 + self.far(STEP_MM)).quarter_turns(turn + way);
             let at = pos.plus(step);
             Pos::new(at.x, at.y.max(self.map.height(at.x, at.z)), at.z)
         };
         // To the front, or where there is room.
-        let home = [0, 1, 3, 2].map(beside).into_iter().find(|at| self.is_free(*at))?;
+        let home = [0, 1, 3, 2].map(beside).into_iter().find(|at| self.is_free(*at, self.scale()))?;
         let faces = towards(pos, pos.plus(Pos::new(0, 0, 1000).quarter_turns(turn)));
         let on = Standing { id: entity, tool: Tool::Clockwork {}, site: built.site, owner: built.team };
         Some(Post { home, faces, on })
@@ -229,9 +229,9 @@ impl World {
         let posts = raiders.keys().flat_map(|team| self.building.of_team(*team, Kind::Machine(kind)));
         let mut all: BTreeSet<PlayerId> = posts.filter_map(guard_of).chain(known).collect();
         let n = Numbers {
-            notice: self.number("clockwork_guard_notice_mm", 14_000),
-            feels: self.number("clockwork_guard_feels_mm", 4500),
-            leash: self.number("clockwork_guard_leash_mm", 25_000),
+            notice: self.length("clockwork_guard_notice_mm", 14_000),
+            feels: self.length("clockwork_guard_feels_mm", 4500),
+            leash: self.length("clockwork_guard_leash_mm", 25_000),
             drill: Drill {
                 every: self.number("clockwork_guard_strike_every_steps", 120).max(1),
                 blocks: self.number("clockwork_guard_blocks_of_ten", 5),
@@ -265,7 +265,7 @@ impl World {
 
     /// Neither land nor a wall between the eyes of the two.
     fn watch_sees(&self, id: PlayerId, from: Pos, to: Pos) -> bool {
-        let eyes = Pos::new(0, EYES_MM, 0);
+        let eyes = Pos::new(0, self.far(EYES_MM), 0);
         self.sees(from, to) && !self.building.wall_between(from.plus(eyes), to.plus(eyes), post_of(id))
     }
 
@@ -277,7 +277,7 @@ impl World {
         let notices = |r: &&Foe| {
             let away = flat(pos, r.pos);
             let ahead = || between(towards(pos, r.pos), post.faces).unsigned_abs() < SIDEWAYS;
-            r.pos.y.abs_diff(pos.y) <= UP_MM
+            r.pos.y.abs_diff(pos.y) <= self.far(UP_MM)
                 && flat(r.pos, post.home) <= n.leash
                 && away <= n.notice * if out.is_some() { 100 } else { r.seen } / 100
                 && (out.is_some()
@@ -296,19 +296,19 @@ impl World {
         let after = foes.iter().filter(notices).min_by_key(|r| (flat(pos, r.pos), r.id));
         let goal = after.map_or(post.home, |r| r.pos);
         let away = flat(pos, goal);
-        if after.is_none() && away <= 600 {
+        if after.is_none() && away <= self.far(600) {
             // Whatever it was about to do, it lets go of: a sword held back or up is not put away.
             let wish = Wish { seen: self.step + 1, turn: looks, pitch: 50_000, ..Wish::default() };
             self.fights.wish_for(id, wish);
             return self.guard_rests(id);
         }
-        let near = after.filter(|r| away <= 2 * STRIKE_MM && self.watch_sees(id, pos, r.pos));
+        let near = after.filter(|r| away <= 2 * self.far(STRIKE_MM) && self.watch_sees(id, pos, r.pos));
         let (turn, walks) = match near {
-            Some(_) => (towards(pos, goal), away > CLOSE_MM),
+            Some(_) => (towards(pos, goal), away > self.far(CLOSE_MM)),
             // From one look to the next it goes on as it was.
             None if !look => return,
-            None if self.walks_straight(pos, goal) => (towards(pos, goal), away > 300),
-            None => match self.way(pos, goal).into_iter().find(|corner| flat(pos, *corner) > 350) {
+            None if self.walks_straight(pos, goal) => (towards(pos, goal), away > self.far(300)),
+            None => match self.way(pos, goal).into_iter().find(|corner| flat(pos, *corner) > self.far(350)) {
                 Some(corner) => (towards(pos, corner), true),
                 None => (towards(pos, goal), false),
             },

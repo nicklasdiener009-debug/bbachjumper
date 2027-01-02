@@ -193,6 +193,8 @@
     "PickUpFind": {"silent": "heard as GotItems"},
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},
+    "StopGathering": {"silent": "the tool simply falls silent"},
+    "Grow": {"silent": "growing back has no sound of its own yet"},
     "CraftByHand": "tool_hammer",
     "GiveForUnlock": "part_set",
     "GiveForStage": "part_set",
@@ -201,6 +203,7 @@
     "Sell": "market_coins",
     "AcceptOrder": "part_set",
     "DeliverOrder": "part_set",
+    "GiveForWork": "part_set",
     "Buy": "market_coins",
     "StopCrafting": "menu_press",
     "StopGathering": {"silent": "the hands stop, and with them the sound of the work"},
@@ -208,6 +211,7 @@
     "SetSpeed": {"silent": "heard as SiteChange.SetSpeed"},
     "ResetPin": {"silent": "heard as SiteChange.ResetPin"},
     "SetFilter": {"silent": "heard as SiteChange.SetFilter"},
+    "SetStoreLimit": {"silent": "heard as SiteChange.SetStoreLimit"},
     "UseHomingStone": "portal_cross",
     "SignUp": {"silent": "heard as Event.SignedUp"},
     "CancelSignUp": "menu_close",
@@ -264,6 +268,7 @@
     "RobStore": {"silent": "heard as Event.InSack, on a floor as FloorTried"},
     "DigCellar": "tool_shovel",
     "SteerSpider": "ratchet",
+    "Crank": "ratchet",
     "TakeSpider": "pick_up"
   },
   "ServerCommand": {
@@ -312,6 +317,7 @@
     "BreakPin": {"silent": "heard as Event.Falls, and the machines stop"},
     "Online": {"silent": "bookkeeping; who comes and goes is Event.Joined and Left"},
     "SetFilter": "lever",
+    "SetStoreLimit": "lever",
     "Upgrade": "upgrade",
     "Muffle": "upgrade",
     "KeyPart": ["part_set", "part_pulled"],
@@ -343,7 +349,13 @@
     "NotInGame": "menu_no",
     "Invalid": "menu_no",
     "TooManySites": "menu_no",
-    "NoWayOut": "menu_no"
+    "NoWayOut": "menu_no",
+    "OnlySmall": "menu_no",
+    "NoRoomToGrow": "menu_no",
+    "NotWhileRiding": "menu_no",
+    "NotWhileHauling": "menu_no",
+    "NotWhileFighting": "menu_no",
+    "AlreadySmall": "menu_no"
   },
   "ServerMessage": {
     "GearNews": {"silent": "state of the own gear"},
@@ -354,6 +366,7 @@
     "Hour": {"silent": "the bell is Event.HourTurned, and the sky is heard by itself"},
     "Needs": {"silent": "a number of the player's own; hunger is told by Event.Needy"},
     "Burnt": {"silent": "the fire is heard where it burns, and its start is Event.GrassFire"},
+    "Tracks": {"silent": "worn ground is only seen"},
     "Gear": {"silent": "only says what was chosen"},
     "Pieces": {"silent": "what a player owns; shown on the gear screen"},
     "Welcome": {"silent": "the own arrival is Event.Joined"},
@@ -390,6 +403,7 @@
     "Outlines": {"silent": "state; raising has its own sounds: RaiseSign.*"},
     "Dams": {"silent": "state; what happens to a dam is heard from DamSign.*"},
     "Apprentices": {"silent": "its feet and hands say it"},
+    "Sizes": {"silent": "what changes a size is heard by the act that does it"},
     "Noises": {"silent": "state; a rumble from each way is played while it is heard"},
     "Drifts": {"silent": "state; letting go and landing have sounds of their own: VeinSign.*"},
     "Overview": {"silent": "state for a screen"},
@@ -411,6 +425,7 @@
     "Waking": {"silent": "state for a screen"},
     "Skyline": {"silent": "state for drawing far things; a finished stage is heard as its own event"},
     "Deals": {"silent": "state for a screen; news and the goods that arrive are heard"},
+    "Works": {"silent": "state for a screen; handing goods over is heard"},
     "RaidReport": {"silent": "state for a screen; the end is heard as Event.RaidEnded"}
   },
   "End": {

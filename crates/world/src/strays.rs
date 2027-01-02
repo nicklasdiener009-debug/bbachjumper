@@ -141,9 +141,9 @@ impl World {
     fn stray_appears(&mut self, prey: &[Prey], most: usize) {
         let second = self.step / STEPS_PER_SECOND;
         let every = self.number("stray_every_seconds", 90).max(1);
-        let light = self.number("stray_light_mm", 14_000);
+        let light = self.length("stray_light_mm", 14_000);
         for p in prey {
-            let strays = self.stray_guards().filter(|(_, at, _)| flat(*at, p.pos) <= LOST_MM).count();
+            let strays = self.stray_guards().filter(|(_, at, _)| flat(*at, p.pos) <= self.far(LOST_MM)).count();
             let near = strays + self.wolves_near(p.pos);
             // Where a loud factory is in hearing, more come, and sooner.
             let more = self.noise_draws(p.pos).0.min(self.number("stray_more_for_noise", 2) as usize);
@@ -170,7 +170,7 @@ impl World {
 
     /// A place around somebody, 35 to 55 metres off.
     pub(crate) fn stray_place(&self, around: Pos, drawn: u64) -> Pos {
-        let (way, far) = (drawn as u16, 35_000 + (drawn >> 16 & 255) as i64 * 78);
+        let (way, far) = (drawn as u16, self.far(35_000 + (drawn >> 16 & 255) as i64 * 78));
         let part = |n: i32| (i64::from(n) * far / i64::from(cos(0))) as i32;
         let (x, z) = (around.x.saturating_add(part(sin(way))), around.z.saturating_add(part(cos(way))));
         Pos::new(x, if self.map.land().inside(x, z) { self.map.height(x, z) } else { 0 }, z)
@@ -179,26 +179,26 @@ impl World {
     /// On dry open land, away from light and from all that is built, and nobody looks there.
     pub(crate) fn stray_fits(&self, at: Pos, prey: &[Prey], light: u64) -> bool {
         let land = self.map.land();
-        let around = Pos::new(BUILT_MM, BUILT_MM, BUILT_MM);
+        let around = Pos::new(self.far(BUILT_MM), self.far(BUILT_MM), self.far(BUILT_MM));
         let area = Box3 { low: at.plus(Pos::new(-around.x, -around.y, -around.z)), high: at.plus(around) };
         land.inside(at.x, at.z)
             && land.water(at.x, at.z).is_none()
             && land.slope(at.x, at.z) <= STEEPEST
-            && self.is_free(at)
+            && self.is_free(at, self.scale())
             && self.building.blocks_near(&area).next().is_none()
-            && self.light_at(at, light + 2000).is_none()
+            && self.light_at(at, light + self.far(2000)).is_none()
             && !self.walled_in(at)
             && prey.iter().all(|p| {
                 let away = flat(p.pos, at);
                 let ahead = between(towards(p.pos, at), p.turn).unsigned_abs() < IN_VIEW;
-                away >= 30_000 && (away > 70_000 || !ahead || !self.sees(p.pos, at))
+                away >= self.far(30_000) && (away > self.far(70_000) || !ahead || !self.sees(p.pos, at))
             })
     }
 
     /// Walls to nearly every side: a yard, however large.
     fn walled_in(&self, at: Pos) -> bool {
-        let eyes = at.plus(Pos::new(0, 1000, 0));
-        let far = |n: i32| (i64::from(n) * 60_000 / i64::from(cos(0))) as i32;
+        let eyes = at.plus(Pos::new(0, self.far(1000), 0));
+        let far = |n: i32| (i64::from(n) * self.far(60_000) / i64::from(cos(0))) as i32;
         let walled = |way: &u16| {
             let turn = way * 8192;
             self.building.wall_between(eyes, eyes.plus(Pos::new(far(sin(turn)), 0, far(cos(turn)))), EntityId(0))
@@ -217,26 +217,27 @@ impl World {
         if self.fights.has_fallen(id) {
             return;
         }
-        let notice = self.number("stray_notice_mm", 24_000);
-        let there = prey.iter().filter(|p| p.pos.y.abs_diff(pos.y) <= 4 * UP_MM);
+        let notice = self.length("stray_notice_mm", 24_000);
+        let there = prey.iter().filter(|p| p.pos.y.abs_diff(pos.y) <= 4 * self.far(UP_MM));
         let after = there.map(|p| (flat(pos, p.pos), p.id, p.pos)).min();
         // The spring runs down: after a while, and with the morning, those go that are in no fight.
         let came = u64::from(id.0 - STRAYS);
         let old = (self.step / STEPS_PER_SECOND).saturating_sub(came) >= self.number("stray_stays_seconds", 300);
-        let Some((away, whom, goal)) = after.filter(|(away, ..)| *away <= LOST_MM) else {
+        let Some((away, whom, goal)) = after.filter(|(away, ..)| *away <= self.far(LOST_MM)) else {
             return self.fights.forget(id);
         };
         // A clockwork guard that has come up to it is dealt with first.
         let guards = self
             .watch_guards()
-            .filter(|(guard, at, _)| at.y.abs_diff(pos.y) <= UP_MM && self.watch_meets_stray(*guard, id));
+            .filter(|(guard, at, _)| at.y.abs_diff(pos.y) <= self.far(UP_MM) && self.watch_meets_stray(*guard, id));
         let guard = guards.map(|(guard, at, _)| (flat(pos, at), guard, at)).min();
-        let (away, whom, goal) = match guard.filter(|g| g.0 <= away.min(2 * STRIKE_MM)) {
+        let (away, whom, goal) = match guard.filter(|g| g.0 <= away.min(2 * self.far(STRIKE_MM))) {
             Some(guard) => guard,
             None => (away, whom, goal),
         };
         let look = (self.step + u64::from(id.0 % 64) * 7).is_multiple_of(LOOK);
-        let near = away <= 2 * STRIKE_MM && goal.y.abs_diff(pos.y) <= UP_MM && self.stray_sees(pos, goal);
+        let near =
+            away <= 2 * self.far(STRIKE_MM) && goal.y.abs_diff(pos.y) <= self.far(UP_MM) && self.stray_sees(pos, goal);
         if (!night || old) && !near {
             return self.fights.forget(id);
         }
@@ -247,35 +248,36 @@ impl World {
         // Some are noticed later than others.
         let notice =
             if self.players.get(whom).is_some() { notice * self.pct_of(whom, "skill_seen_pct") / 100 } else { notice };
-        let light = self.number("stray_light_mm", 14_000);
+        let light = self.length("stray_light_mm", 14_000);
         let still = Wish { seen: self.step + 1, pitch: 50_000, ..Wish::default() };
         if let Some(lamp) = self.light_at(pos, light) {
             let wish = Wish { turn: towards(lamp, pos), forward: Axis::new(127), ..still };
             return self.fights.wish_for(id, wish);
         }
         // One that has noticed nobody goes towards the noise, if it hears any. It stops short of light.
-        let noise = self.noise_draws(pos).1.filter(|at| !near && away > notice && flat(pos, *at) > CLOSE_NOISE_MM);
+        let noise =
+            self.noise_draws(pos).1.filter(|at| !near && away > notice && flat(pos, *at) > self.far(CLOSE_NOISE_MM));
         if let Some(at) = noise {
             let turn = towards(pos, at);
-            let step = |n: i32| (i64::from(n) * 1200 / i64::from(cos(0))) as i32;
+            let step = |n: i32| (i64::from(n) * self.far(1200) / i64::from(cos(0))) as i32;
             let next = pos.plus(Pos::new(step(sin(turn)), 0, step(cos(turn))));
             let forward = if self.light_at(next, light).is_some() { 0 } else { WANDERS };
             return self.fights.wish_for(id, Wish { turn, forward: Axis::new(forward), ..still });
         }
         let (turn, walks) = if near || self.walks_straight(pos, goal) {
-            (towards(pos, goal), away > CLOSE_MM)
+            (towards(pos, goal), away > self.far(CLOSE_MM))
         } else {
             if !*may_search || !(self.step / LOOK).is_multiple_of(2) {
                 return;
             }
             *may_search = false;
-            match self.way(pos, goal).into_iter().find(|corner| flat(pos, *corner) > 350) {
+            match self.way(pos, goal).into_iter().find(|corner| flat(pos, *corner) > self.far(350)) {
                 Some(corner) => (towards(pos, corner), true),
                 None => (towards(pos, goal), false),
             }
         };
         // It stops where the light begins, and looks in.
-        let step = |n: i32| (i64::from(n) * 1200 / i64::from(cos(0))) as i32;
+        let step = |n: i32| (i64::from(n) * self.far(1200) / i64::from(cos(0))) as i32;
         let next = pos.plus(Pos::new(step(sin(turn)), 0, step(cos(turn))));
         let lit = walks && self.light_at(next, light).is_some();
         // Shot at from inside, it goes back into the dark for a while.
@@ -307,7 +309,7 @@ impl World {
 
     /// Neither land nor a wall between the eyes of the two.
     pub(crate) fn stray_sees(&self, from: Pos, to: Pos) -> bool {
-        let eyes = Pos::new(0, EYES_MM, 0);
+        let eyes = Pos::new(0, self.far(EYES_MM), 0);
         self.sees(from, to) && !self.building.wall_between(from.plus(eyes), to.plus(eyes), EntityId(0))
     }
 

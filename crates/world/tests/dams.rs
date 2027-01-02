@@ -193,3 +193,28 @@ fn a_forged_save_is_refused() {
     forged[at].bytes.truncate(1);
     assert!(loaded(&g.w, &forged).is_err());
 }
+
+#[test]
+fn after_much_rain_every_wheel_gets_more_and_less_again_later() {
+    let mut g = river();
+    goods(&mut g);
+    let wheel = build(&mut g, "water_wheel", -600_000);
+    g.run(120);
+    assert_eq!((g.w.river(), water(&g, wheel)), (ff_weather::River::Normal, 100));
+    let mut mirror = Mirror::new(&g.w);
+    mirror.start(&g.w);
+    g.w.take_changes();
+    // A spell of weather is 8 minutes: on to the first time the river runs high, and out of it again.
+    for (level, gets) in [(ff_weather::River::High, 115), (ff_weather::River::Normal, 100)] {
+        let mut spells = 0;
+        while g.w.river() != level {
+            g.run(60 * 60);
+            spells += 1;
+            assert!(spells < 2000, "the river never ran {level:?}");
+        }
+        g.run(120);
+        assert_eq!(water(&g, wheel), gets);
+        let changes = g.w.take_changes();
+        mirror.follow(&g.w, changes);
+    }
+}

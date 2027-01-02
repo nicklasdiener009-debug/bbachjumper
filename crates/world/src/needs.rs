@@ -70,7 +70,6 @@ impl World {
         });
         runs || self.fights.stands(id).is_some()
             || self.players.gathering(id).is_some()
-            || self.chopping_at(id).is_some()
             || self.hours.raids.carries(id).is_some()
     }
 
@@ -173,7 +172,7 @@ impl World {
         if tables.is_empty() {
             return;
         }
-        let reach = self.number("table_reach_mm", 4000) as i64;
+        let reach = self.length("table_reach_mm", 4000) as i64;
         let company = self.number("table_company_pct", 125) as u32;
         let mut served = BTreeSet::new();
         for (table, site, team, at) in tables {

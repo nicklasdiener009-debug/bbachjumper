@@ -130,6 +130,8 @@ pub trait Yards {
     /// Take out or put in. All or nothing: `false` when nothing happened.
     fn take(&mut self, yard: EntityId, stack: Stack) -> bool;
     fn put(&mut self, yard: EntityId, stack: Stack) -> bool;
+    /// The most of this good that its team lets the yard hold; `None` without a limit.
+    fn limit(&self, yard: EntityId, item: ItemId) -> Option<u32>;
     /// These goods went from a yard to a cart or back, out of `had` of them, for whoever keeps count of single pieces.
     fn passed(&mut self, _from: EntityId, _to: EntityId, _stack: Stack, _had: u32) {}
     /// The liquid in the tank of a yard, and how much of which one it would take: `None` for
@@ -886,7 +888,9 @@ fn barter(
             let fits = luggage.take(&vec![(want.item, paid)]).is_ok()
                 && luggage.put(content, &vec![(give.item, got)]).is_ok()
                 && after.take(&vec![(give.item, got)]).is_ok()
-                && after.room(content, want.item) >= paid;
+                && after.room(content, want.item) >= paid
+                // Checked before anything is taken: what is taken may not be able to go back.
+                && yards.limit(yard, want.item).is_none_or(|l| there.count(want.item).saturating_add(paid) <= l);
             if fits && yards.take(yard, Stack { item: give.item, amount: got }) {
                 let pays = Stack { item: want.item, amount: paid };
                 if yards.put(yard, pays) {
@@ -925,7 +929,10 @@ fn trade(
     let (mut to, mut left_over) = (to.clone(), false);
     let items: Vec<(ItemId, u32)> = from.items().filter(|(i, _)| wanted(*i)).collect();
     for (item, there) in items {
-        let amount = there.min(to.room(content, item));
+        let mut amount = there.min(to.room(content, item));
+        if let Some(limit) = (!stop.load).then(|| yards.limit(stop.yard, item)).flatten() {
+            amount = amount.min(limit.saturating_sub(to.count(item)));
+        }
         left_over |= amount < there;
         if amount == 0 {
             continue;

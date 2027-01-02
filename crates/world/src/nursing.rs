@@ -46,7 +46,7 @@ impl World {
         if other.team != who.team {
             return Err(Refusal::NotYours {});
         }
-        if !other.pos.within(who.pos, self.number("treat_mate_mm", 2500)) {
+        if !other.pos.within(who.pos, self.own_length(who.id, "treat_mate_mm", 2500)) {
             return Err(Refusal::TooFar {});
         }
         let busy = self.fights.is_armed(mate)
@@ -110,7 +110,7 @@ impl World {
                 let here = self.players.get(id).filter(|p| p.here && !p.put_away);
                 here.filter(|_| !self.fights.is_armed(id) && !self.fights.has_fallen(id)).map(|p| p.pos)
             };
-            let near = calm(by).zip(calm(now.mate)).is_some_and(|(a, b)| a.within(b, reach));
+            let near = calm(by).zip(calm(now.mate)).is_some_and(|(a, b)| a.within(b, self.arm(by, reach)));
             let struck = self.fights.hurt(now.mate).is_none_or(|h| h.since != now.blows.1)
                 || self.fights.hurt(by).is_some_and(|h| h.since != 0 && now.blows.0 != Some(h.since));
             if !near || struck {

@@ -241,7 +241,7 @@ impl World {
             }
             let theirs = self.players.all().filter(|(_, p)| p.team == m.raiders && p.here);
             for player in theirs.map(|(player, _)| player).collect::<Vec<_>>() {
-                let reach = if inside.contains_key(&player) { AWAY_MM } else { AMBUSH_MM };
+                let reach = if inside.contains_key(&player) { self.far(AWAY_MM) } else { self.far(AMBUSH_MM) };
                 let pos = self.players.get(player).map(|p| p.pos);
                 let there = self.stands_on_land_of(player, m.raided)
                     // Somebody at home isn't drawn in by a cart that is driven past.
@@ -451,7 +451,7 @@ impl World {
 
     pub(crate) fn within_reach(&self, who: Who, entity: EntityId) -> Result<(), Refusal> {
         let far = self.building.distance(&self.content, entity, who.pos).ok_or(Refusal::NoSuchThing {})?;
-        (far <= HAND_REACH_MM && !self.is_covered(who, entity)).then_some(()).ok_or(Refusal::TooFar {})
+        (far <= self.arm(who.id, HAND_REACH_MM) && !self.is_covered(who, entity)).then_some(()).ok_or(Refusal::TooFar {})
     }
 
     /// Within reach, and no wall is in the way of hand and eye. A client that says otherwise lies.
@@ -474,7 +474,7 @@ impl World {
             BuildKind::Structure { id } => self.content.structure(id).map(|s| s.size),
         };
         let space = Box3::standing(*pos, size.unwrap_or_default(), *turn);
-        let eye = who.pos.plus(Pos::new(0, EYES_MM, 0));
+        let eye = who.pos.plus(Pos::new(0, self.arm(who.id, EYES_MM), 0));
         let near = |y: i32| Pos::new(eye.x.clamp(space.low.x, space.high.x), y, eye.z.clamp(space.low.z, space.high.z));
         let middle = |y: i32| Pos::new(space.low.x.midpoint(space.high.x), y, space.low.z.midpoint(space.high.z));
         let (level, half) = (eye.y.clamp(space.low.y, space.high.y), space.low.y.midpoint(space.high.y));
@@ -484,20 +484,20 @@ impl World {
 
     /// One of these places is free to the eye. `but`: a thing that is not in the way.
     pub(crate) fn not_behind_a_wall(&self, who: Who, spots: &[Pos], but: EntityId) -> Result<(), Refusal> {
-        let eye = who.pos.plus(Pos::new(0, EYES_MM, 0));
+        let eye = who.pos.plus(Pos::new(0, self.arm(who.id, EYES_MM), 0));
         let free = spots.iter().any(|spot| !self.building.wall_between(eye, *spot, but));
         free.then_some(()).ok_or(Refusal::Blocked {})
     }
 
     /// The same for what lies or stands at a place without being built there.
     pub(crate) fn sees_there(&self, who: Who, pos: Pos) -> Result<(), Refusal> {
-        let spots = [300, EYES_MM].map(|up| pos.plus(Pos::new(0, up, 0)));
+        let spots = [300, EYES_MM].map(|up| self.arm(who.id, up)).map(|up| pos.plus(Pos::new(0, up, 0)));
         self.not_behind_a_wall(who, &spots, EntityId::default())
     }
 
     /// What a wall can take just now, with the defenders beside it.
     pub(crate) fn wall_state(&self, wall: EntityId, owner: TeamId, id: StructureId) -> Option<WallNow> {
-        let near = |pos| self.building.distance(&self.content, wall, pos).is_some_and(|far| far <= GUARD_MM);
+        let near = |pos| self.building.distance(&self.content, wall, pos).is_some_and(|far| far <= self.far(GUARD_MM));
         let by = self.players.all().filter(|(_, p)| p.here && p.team == owner && near(p.pos));
         let by: Vec<PlayerId> = by.map(|(id, _)| id).collect();
         let health = self.content.structure(id)?.health.saturating_mul(self.wall_pct(&by)) / 100;
@@ -792,7 +792,7 @@ impl World {
         let defends = |m: &(&u64, &Match)| m.1.raided == who.team && self.hours.lying.contains_key(m.0);
         let raid = visit.map(|r| r.0).or_else(|| self.hours.raiders.matches.iter().find(defends).map(|(id, _)| *id));
         let pos = raid.and_then(|id| self.hours.lying.get(&id)).copied().ok_or(Refusal::NoSuchThing {})?;
-        if !who.pos.within(pos, HAND_REACH_MM) {
+        if !who.pos.within(pos, self.arm(who.id, HAND_REACH_MM)) {
             return Err(Refusal::TooFar {});
         }
         match visit {

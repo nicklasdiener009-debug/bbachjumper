@@ -247,13 +247,15 @@ impl World {
                 };
                 let soft = self.able(id, Ability::SoftStep);
                 let wary = if soft { wary * self.number_of(id, "skill_soft_pct", 100).min(100) / 100 } else { wary };
+                // Somebody small is noticed as much later.
+                let wary = wary * self.factor(id) as u64 / self.scale() as u64;
                 (p.pos, wary, !riders.contains(&id) && self.is_gentle(id))
             })
             .collect();
         if people.is_empty() {
             return;
         }
-        let step = self.step;
+        let (step, alarm) = (self.step, self.far(ALARM_MM));
         let places: Vec<(i32, i32)> = people.iter().map(|(p, ..)| (p.x, p.z)).collect();
         let dark = self.darkness() as u64;
         let wary_pct = |kind: u8| {
@@ -268,7 +270,7 @@ impl World {
         let widest = LOCAL_HERDS.iter().map(|(kind, ..)| wary_pct(*kind)).max().unwrap_or(0).max(100);
         let farthest = people.iter().map(|(_, wary, _)| *wary * widest / 100).max().unwrap_or(0);
         let calm: Vec<Seen> = self
-            .game_near(step, &places, farthest + ALARM_MM)
+            .game_near(step, &places, farthest + alarm)
             .into_iter()
             .filter(|a| self.is_game(a) && !a.fleeing && !(a.kind == STAG && self.is_rut()))
             .collect();
@@ -289,14 +291,14 @@ impl World {
         let first: Vec<(Seen, (i32, i32))> =
             scared.iter().filter_map(|(id, from)| Some((*calm.iter().find(|a| a.id == *id)?, *from))).collect();
         for a in calm.iter().filter(|a| first.iter().all(|(f, _)| f.id != a.id)) {
-            let sees = |f: &Seen| together(f, a) && Pos::new(f.x, 0, f.z).within(Pos::new(a.x, 0, a.z), ALARM_MM);
+            let sees = |f: &Seen| together(f, a) && Pos::new(f.x, 0, f.z).within(Pos::new(a.x, 0, a.z), alarm);
             scared.extend(first.iter().find(|(f, _)| sees(f)).map(|(_, from)| (a.id, *from)));
         }
         // Geese that rise call, and give away whoever startled them. One call for all that rise together.
         let mut calls: Vec<Pos> = vec![];
         for (goose, _) in first.iter().filter(|(a, _)| a.kind == GOOSE) {
             let pos = Pos::new(goose.x, self.map.height(goose.x, goose.z), goose.z);
-            if calls.iter().all(|c| !c.within(pos, ALARM_MM)) {
+            if calls.iter().all(|c| !c.within(pos, alarm)) {
                 calls.push(pos);
             }
         }
@@ -347,7 +349,7 @@ impl World {
         }
         let at = self.players.get(player)?.pos;
         let here = Pos::new(at.x, 0, at.z);
-        let range = self.number_of(player, "track_range_mm", 0);
+        let range = self.own_length(player, "track_range_mm", 0);
         let when = self.step.saturating_sub(interval * STEPS_PER_SECOND);
         let foot = |a: &Seen| Pos::new(a.x, 0, a.z);
         let sign = self
@@ -362,7 +364,7 @@ impl World {
 
     /// The same word as for a blow on a person, so that screen and ears answer the one who struck.
     pub(crate) fn tell_beast_hit(&mut self, seen: Seen, by: PlayerId) {
-        let pos = Pos::new(seen.x, self.map.height(seen.x, seen.z) + BEAST_MIDDLE_MM, seen.z);
+        let pos = Pos::new(seen.x, self.map.height(seen.x, seen.z) + self.far(BEAST_MIDDLE_MM), seen.z);
         let damage = u32::try_from(self.fights.rules.life * BEAST_HIT_PCT).unwrap_or(0);
         let who = attacker(seen.kind);
         self.events.push((Audience::Place { pos }, Event::Struck { by, who, part: CHEST, damage, pos }));
@@ -441,7 +443,10 @@ impl World {
         let mut waits = vec![];
         if !left.is_empty() {
             // One heap for one spot, or a full bag would soon use up the team's parcels.
-            let near = self.parcels.iter().find(|(_, p)| p.team == who.team && p.pos.within(who.pos, HAND_REACH_MM));
+            let near = self
+                .parcels
+                .iter()
+                .find(|(_, p)| p.team == who.team && p.pos.within(who.pos, self.arm(who.id, HAND_REACH_MM)));
             let heap = match near.map(|(id, _)| *id) {
                 Some(id) => Some(id),
                 // With no room for one more parcel either, the rest stays in the wild.

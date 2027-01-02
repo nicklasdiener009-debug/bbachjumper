@@ -102,15 +102,10 @@ impl World {
         &self.skins
     }
 
-    /// Built to the small scale, in a world that has two.
-    pub(crate) fn is_small(&self, player: PlayerId) -> bool {
-        self.scale() > 1 && self.factor(player) == 1
-    }
-
     /// The lever at the loom.
     pub(crate) fn pull_weaver(&mut self, who: Who, loom: EntityId, weave: bool) -> Result<(), Refusal> {
         let site = self.own(who, loom, HAND_REACH_MM)?;
-        if !self.is_loom(loom) || !self.is_small(who.id) {
+        if !self.is_loom(loom) || !self.is_tiny(who.id) {
             return Err(Refusal::NotPossibleHere {});
         }
         self.may_change_walls(who.team, site)?;
@@ -264,7 +259,7 @@ impl World {
                 (w.done, w.cover, w.failed) = (w.whole, cover, BTreeSet::new());
                 let outside: Vec<(PlayerId, Pos)> = self
                     .bodies()
-                    .filter(|(id, p)| self.is_small(*id) && !self.skins.beneath_of(loom, p.pos))
+                    .filter(|(id, p)| self.is_tiny(*id) && !self.skins.beneath_of(loom, p.pos))
                     .map(|(id, p)| (id, p.pos))
                     .collect();
                 self.lay(loom, &w.cover);
@@ -305,7 +300,7 @@ impl World {
         if self.skins.is_empty() {
             return Walks::Under;
         }
-        if !self.is_small(id) {
+        if !self.is_tiny(id) {
             return Walks::Against;
         }
         if self.skins.beneath(p.pos) {
@@ -324,7 +319,7 @@ impl World {
 
     /// A body that was put somewhere stands on a skin that it may not be under.
     pub(crate) fn out_of_skins(&self, id: PlayerId, pos: Pos) -> Pos {
-        let (Some((loom, top)), true) = (self.skins.over(pos.x, pos.z), self.is_small(id)) else { return pos };
+        let (Some((loom, top)), true) = (self.skins.over(pos.x, pos.z), self.is_tiny(id)) else { return pos };
         let team = self.players.get(id).map(|p| p.team);
         let in_it = top > pos.y && self.map.storey(pos) == 0;
         match in_it && !team.is_some_and(|team| self.may_go_under(id, team, pos, loom)) {
@@ -520,7 +515,7 @@ mod tests {
         let (ada, eve) = (y.ada, y.eve);
         assert_eq!(y.pull(eve, true), Err(Refusal::NotYours {}));
         y.w.players.set_size(ada, BodySize::Tall {});
-        assert_eq!(y.pull(ada, true), Err(Refusal::NotPossibleHere {}));
+        assert_eq!(y.pull(ada, true), Err(Refusal::OnlySmall {}));
         y.small(ada, 0, -8000);
         assert_eq!(y.pull(ada, true), Err(Refusal::TooFar {}));
         y.small(ada, 0, -1700);

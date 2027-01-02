@@ -21,6 +21,7 @@ FURTHEST = 300 * HOUR
 LIES = 9 * SECOND                  # whoever is struck down gets up again within this
 MOST_BY_HAND = 90                  # times one recipe is queued
 KINDS = ("shaping_bench", "mill", "kiln", "joiner_bench", "weaving_shed", "hearth")
+BENCHES = ("work_bench", "clay_hearth")   # small ones, for work by hand: they stand between the two rows of the workshop
 
 
 class Alone:
@@ -224,8 +225,10 @@ class Player:
 
     def spot(self, kind):
         """Six places on the flat ground around the start: two beside each other, three behind each other."""
-        k = KINDS.index(kind)
         x, y, z = self.home
+        if kind in BENCHES:
+            return [x - 8_000, y, z - 18_000 + 8_000 * BENCHES.index(kind)]
+        k = KINDS.index(kind)
         return [x - 21_000 + 26_000 * (k % 2), y, z - 18_000 + 17_000 * (k // 2)]
 
     def standing(self, kind, spot=None):
