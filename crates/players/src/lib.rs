@@ -148,9 +148,18 @@ fn by_hand(content: &Content, recipe: &Recipe, skilled: bool) -> bool {
 
 /// What a run makes fits into the bag once its goods have left it. Without the goods it doesn't either.
 fn leaves_room(content: &Content, bag: &Bag, recipe: &Recipe) -> bool {
+    let has_all = recipe.inputs.iter().all(|(item, n)| bag.count(*item) >= *n);
+    has_all && leaves_room_without(content, bag, recipe, &recipe.inputs)
+}
+
+/// The same, when only so much of its goods comes out of the bag.
+fn leaves_room_without(content: &Content, bag: &Bag, recipe: &Recipe, from_bag: &Amounts) -> bool {
     let mut after = bag.clone();
-    let made: Vec<Stack> = recipe.outputs.iter().map(|&(item, amount)| Stack { item, amount }).collect();
-    after.take(&recipe.inputs).is_ok() && after.fits(content, &made)
+    after.take(from_bag).is_ok() && after.fits(content, &stacks(&recipe.outputs))
+}
+
+fn stacks(list: &Amounts) -> Vec<Stack> {
+    list.iter().map(|&(item, amount)| Stack { item, amount }).collect()
 }
 
 impl Input {
@@ -228,26 +237,12 @@ impl Who {
             (k == 0 && begun) || bag.as_ref().is_some_and(|bag| leaves_room(content, bag, recipe))
         };
         let next = self.queue.iter().enumerate().position(goes)?;
-        if next > 0 {
-            if let Some((_, taken)) = &self.working {
-                self.player.bag.add(content, taken).ok()?;
-                self.working = None;
-            }
-            let job = self.queue.remove(next)?;
-            self.queue.push_front(job);
-        }
-        let (id, times) = self.queue.front_mut()?;
-        let id = *id;
+        self.bring_forward(content, next)?;
+        let id = self.queue.front()?.0;
         let recipe = content.recipe(id)?;
-        let stacks = |list: &Amounts| list.iter().map(|&(item, amount)| Stack { item, amount }).collect::<Vec<_>>();
         if self.working.is_none() {
             self.player.bag.take(&recipe.inputs).ok()?;
-            // `pace` is how fast this player makes it, in percent of the usual.
-            let by_trade = u64::from(self.pace.hand.max(1));
-            let by_guild = u64::from(pace(id, recipe).max(100));
-            let steps = u64::from(recipe.ticks) * STEPS_PER_TICK * 100 * 100 / (by_trade * by_guild);
-            let steps_left = u32::try_from(steps.max(1)).unwrap_or(u32::MAX);
-            self.working = Some((steps_left, stacks(&recipe.inputs)));
+            self.start(recipe, pace(id, recipe));
         }
         let (steps_left, _) = self.working.as_mut()?;
         *steps_left = steps_left.saturating_sub(1);
@@ -256,11 +251,35 @@ impl Who {
             return None;
         }
         let (_, used) = self.working.take()?;
+        let (_, times) = self.queue.front_mut()?;
         *times -= 1;
         if *times == 0 {
             self.queue.pop_front();
         }
         Some((id, used, made))
+    }
+
+    /// This job of the queue goes first now. What had left the bag for the one that was begun comes back.
+    fn bring_forward(&mut self, content: &Content, place: usize) -> Option<()> {
+        if place > 0 {
+            if let Some((_, taken)) = &self.working {
+                self.player.bag.add(content, taken).ok()?;
+                self.working = None;
+            }
+            let job = self.queue.remove(place)?;
+            self.queue.push_front(job);
+        }
+        Some(())
+    }
+
+    /// Begins a run, for which the goods have been taken from somewhere. `pace` is how fast this player makes it, in
+    /// percent of the usual.
+    fn start(&mut self, recipe: &Recipe, pace: u32) {
+        let by_trade = u64::from(self.pace.hand.max(1));
+        let by_guild = u64::from(pace.max(100));
+        let steps = u64::from(recipe.ticks) * STEPS_PER_TICK * 100 * 100 / (by_trade * by_guild);
+        let steps_left = u32::try_from(steps.max(1)).unwrap_or(u32::MAX);
+        self.working = Some((steps_left, stacks(&recipe.inputs)));
     }
 
     fn write(&self, out: &mut Vec<u8>) {
@@ -473,6 +492,51 @@ impl Players {
         who.queue.push_back((recipe, times));
         who.mining = None;
         Ok(())
+    }
+
+    /// The jobs that could begin now if somebody brought what the bag lacks for them, in order: the place in the queue
+    /// and what is lacking. Nothing behind a job that can go on by itself; whether there is one. `pace` as for `step`.
+    pub fn lacks(
+        &self,
+        content: &Content,
+        player: PlayerId,
+        pace: &dyn Fn(RecipeId) -> u32,
+    ) -> (Vec<(usize, Amounts)>, bool) {
+        let mut all = vec![];
+        let Some(who) = self.all.get(&player).filter(|w| w.player.here) else { return (all, false) };
+        for (place, (id, _)) in who.queue.iter().enumerate() {
+            let Some(recipe) = content.recipe(*id).filter(|_| pace(*id) > 0) else { continue };
+            let bag = &who.player.bag;
+            if (place == 0 && who.working.is_some()) || leaves_room(content, bag, recipe) {
+                return (all, true);
+            }
+            let (from_bag, lacking) = bag.share(&recipe.inputs);
+            if !lacking.is_empty() && leaves_room_without(content, bag, recipe, &from_bag) {
+                all.push((place, lacking));
+            }
+        }
+        (all, false)
+    }
+
+    /// Begins a job that `lacks` has just named, with what the bag lacks brought from elsewhere. False, and nothing has
+    /// changed, when what was begun before has no way back into the bag.
+    pub fn begin(&mut self, content: &Content, player: PlayerId, place: usize, pace: &dyn Fn(RecipeId) -> u32) -> bool {
+        let Some(who) = self.all.get_mut(&player) else { return false };
+        let Some(&(id, _)) = who.queue.get(place) else { return false };
+        let Some(recipe) = content.recipe(id) else { return false };
+        let mut new = who.clone();
+        let (from_bag, _) = new.player.bag.share(&recipe.inputs);
+        // The goods of the job that waits come back last, so they can't be what this one was short of.
+        let taken = new.player.bag.take(&from_bag);
+        if taken.is_err()
+            || new.bring_forward(content, place).is_none()
+            || !new.player.bag.fits(content, &stacks(&recipe.outputs))
+        {
+            return false;
+        }
+        new.start(recipe, pace(id));
+        *who = new;
+        true
     }
 
     /// What a player still has to make, the current recipe first.

@@ -35,6 +35,7 @@ mod online;
 mod sizes;
 #[cfg(test)]
 mod speed;
+mod stores;
 mod swords;
 mod texts;
 mod times;

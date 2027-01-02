@@ -75,6 +75,7 @@ mod spells;
 mod spiders;
 mod spoils;
 mod state;
+mod stores;
 mod strays;
 mod tend;
 mod tools;
@@ -368,8 +369,6 @@ impl World {
                 carried.entry(player).or_insert(p.pos);
             }
         }
-        // Trees and rocks belong to the land.
-        let solids = (&self.woods.cleared(&self.map), &self.building);
         // Work that belongs to a bench waits while its maker is away from it.
         // What a guild member makes faster by hand: in percent of the usual speed. 0: it waits.
         let mut paces = BTreeMap::new();
@@ -382,6 +381,9 @@ impl World {
                 paces.insert((id, recipe), speed);
             }
         }
+        self.work_from_chests(&paces, &carried);
+        // Trees and rocks belong to the land.
+        let solids = (&self.woods.cleared(&self.map), &self.building);
         let pace = |player, id: RecipeId, _: &ff_content::Recipe| paces.get(&(player, id)).copied().unwrap_or(100);
         for done in self.players.step(&self.content, &carried, &*self.map, &solids, &pace) {
             match done {
