@@ -173,13 +173,13 @@ commands (`crates/api`), in fixed steps.
 | Free local model that writes tests overnight | `tools/local-ai/` (start in its README) |
 | Land and maps | `world/build_map.py`, `crates/terrain`; solid things at the team start: `world/yard_blocks.py`; 2 km packs: `world/build_extraction.py --packs-only`, mine chambers: `world/abbey/export.py` |
 | Knockdown, run-in, hold on the feet and on the ground | `crates/combat/src/hold.rs`, `on_ground` and `duck` in `strike.rs`, kicks and the shove in `kick.rs`; numbers `fight_ground_*`, `fight_hold_*`, `fight_punch_*`, `fight_duck_*`, `fight_kick_*` in `content/source/fights.json` |
-| The great oak and its brook | lines and blocks `world/great_oak.py`, model `world/unreal/old_oak.py`, place and brook `oak` in `world/shaped.json`, put in by `stand_oak` in `world/build_map.py` |
 | The fallen trunk, the old wall, the stump's steps, the saw shed by the oak brook, the Iron Hills' ridge, Stonevale's viaduct, the dyers' terraces, the tar landing | pieces `world/marks.py` (what stops a body and what is seen), models `world/unreal/marks_look.py`, places `marks` in `world/shaped.json`, put in by `stand_marks`; checked by `unreal/Make/test_marks.py` and `crates/world/tests/small_ground.rs` |
 | The traces of the first mill beside the thirty stopped clocks, each with its district stamp | `traces` in `world/marks.py` (`trace_<clock>`), places in `world/shaped.json`; `unreal/Make/test_marks.py` keeps each within 8 m of its clock |
 | Another land for a private world | `world/build_map.py OUT --variant N` (0 is the shared land); a shelf of variants is only what passes the map checks |
 | First goods near each home | `first_goods` in `world/build_map.py`; flax tufts in `content/source/caches.json`, dew `Map::spring` in `crates/terrain/src/lib.rs` |
 | What of the landscape carries buildings | blocks of the kind `ledge`: `Map::bearing` and `taken` in `crates/terrain/src/lib.rs` |
 | The land at a finer scale, bodies of two sizes | `Map::at_scale`, `Map::scale` and `Map::far` in `crates/terrain/src/lib.rs`, `BodySize` in `crates/api/src/space.rs`, the factor of a body in `crates/players/src/walk.rs`, `crates/animals/src/gait.rs` and `crates/combat/src/place.rs`; why: `docs/decisions/world.md` (2027-01-02) |
+| The great oak and its brook | lines and blocks `world/great_oak.py`, model `world/unreal/old_oak.py`, place and brook `oak` in `world/shaped.json`, put in by `stand_oak` in `world/build_map.py` |
 | Machine models and their game files | `assets/source/models/` (`fine/<id>/`, all in one go: `fine/game.py`) |
 
 ## Crates

@@ -321,6 +321,8 @@ graphics chip, no plant is put up anew). Taken down again, the meadow comes back
 stand, so nothing blinks, and the picture of the ground is painted for at most 0.6 ms a frame, however large the factory. Not
 taken: clearing a fixed square per building, which draws straight edges into the land.
 
+**2027-01-02, one land, two scales.** A land has a whole number `scale`: how many steps of `Pos` make one millimetre of the landscape. Today's worlds and every expedition have 1, where nothing changes. At more, the land, its water, plants, rocks, roads and places, and everybody who is as large as the land (tall players, animals, villagers, guards) grow in steps, while everything built keeps its numbers: one step is then a millimetre as a small builder measures it. `Map::at_scale` makes the finer land from the same pack; the pack file is unchanged. Heights are worked out at the finer step, so a small body walks on slopes and not on stairs. Mines under homes are built things: only the place of their mouth and the height of the land there follow the scale. Walking, riding and fighting take a factor, the steps in one millimetre of the body that moves, and count in that body's own millimetres, so balance numbers hold for both sizes. The scale is at most 16, which keeps the largest land within the numbers.
+
 **2027-01-02, looking is enough.** Somebody who comes within 8 m of landscape of a stopped clock has looked at it, once for a tall eye and once for a small one; nothing is marked, asked or paid for it. The team also keeps the season in which it last was at each place it had to find (not the town, gates and camps that everybody knows). Reaching a place now counts 80 m of landscape at every scale.
 
 **2027-01-02, a clear warm day.** The land was to be calm and a little cool. The wish is now a friendly, sunny land where the far hills
@@ -345,9 +347,13 @@ random anew. What stops a body and what is seen come from the same lines (`world
 players are small other pieces take its place (`SMALL` in `plants.py`): single blades with a crease and a point, a few to a tuft, with room
 to walk between, and a third fewer triangles. Grass keeps 90 cm away from what small players build. In all other worlds nothing changes.
 
+<<<<<<< HEAD
 2027-01-02: Carts wear tracks: patches of 2 m, only on the cart's own team ground or a road of the land, so no one can draw a way to another's home. Patches off the road are told only to the team that owns them. They grow over in hours of play, ten times faster in rain, and no rule reads them. Foot contact, dust and traces of work are left to the drawing side, which can work them out without saving anything.
 
 2027-01-02: Rivers run low, as usual or high. It follows from the weather alone, so everyone sees the same and nothing is saved. Low (a summer without rain) gives water wheels three quarters, high (much rain of late) a little more; never nothing, and no route closes.
+=======
+
+>>>>>>> origin/claude/project-thread-ukeq8x
 
 **2027-01-02, one land, two scales.** A land has a whole number `scale`: how many steps of `Pos` make one millimetre of the landscape. Today's worlds and every expedition have 1, where nothing changes. At more, the land, its water, plants, rocks, roads and places, and everybody who is as large as the land (tall players, animals, villagers, guards) grow in steps, while everything built keeps its numbers: one step is then a millimetre as a small builder measures it. `Map::at_scale` makes the finer land from the same pack; the pack file is unchanged. Heights are worked out at the finer step, so a small body walks on slopes and not on stairs. Mines under homes are built things: only the place of their mouth and the height of the land there follow the scale. Walking, riding and fighting take a factor, the steps in one millimetre of the body that moves, and count in that body's own millimetres, so balance numbers hold for both sizes. The scale is at most 16, which keeps the largest land within the numbers.
 
