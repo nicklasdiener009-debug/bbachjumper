@@ -41,3 +41,24 @@ fn plate_for_shoulders_and_feet_is_smithed_worn_and_saved() {
     );
     g.assert_balanced();
 }
+
+#[test]
+fn armour_for_a_further_place_goes_on_as_it_comes_from_the_bag() {
+    let mut g = Game::new(with_plate());
+    let bob = g.join("Bob", 0);
+    let don = |item| PlayerCommand::Gear { act: GearAct::Craft { act: CraftAct::Don { item } } };
+    let shoes = g.item("plate_sabatons");
+    assert_eq!(g.attempt(don(shoes)), Err(Refusal::NotEnoughItems {}));
+    g.conjure(&["plate_sabatons"]);
+    let had = g.has("plate_sabatons");
+    g.act(PlayerCommand::Keep { item: shoes, mark: 2 });
+    assert_eq!(g.attempt(don(shoes)), Err(Refusal::Locked {}));
+    g.act(PlayerCommand::Keep { item: shoes, mark: 0 });
+    g.act(don(shoes));
+    assert_eq!((g.has("plate_sabatons"), g.w.fights().gear(g.me).worn(7)), (had - 1, worn_as(3, 0)));
+    assert_eq!((g.w.pieces(bob).len(), g.w.fights().gear(bob).worn(7)), (0, 0));
+    let saved = g.w.sections();
+    g.w = loaded(&g.w, &saved).unwrap();
+    assert_eq!((g.w.sections(), g.w.fights().gear(g.me).worn(7)), (saved, worn_as(3, 0)));
+    g.assert_balanced();
+}

@@ -125,6 +125,32 @@ impl World {
         Ok(())
     }
 
+    /// Goods for a further place go on as they come from the bag, and are a piece from then on.
+    pub(crate) fn don(&mut self, who: Who, item: ItemId) -> Result<(), Refusal> {
+        self.may_change_gear(who.id)?;
+        let further = armour_of(&self.content, item).is_some_and(|(part, _)| part >= 3);
+        // out on an expedition, or raiding, a piece made of it could not come home
+        if !further || self.expedition.is_some() || self.is_guest(who.id) {
+            return Err(Refusal::NotPossibleHere {});
+        }
+        let bag = self.bag_with(who, |bag| bag.take(&vec![(item, 1)]))?;
+        let mut piece = Piece { item, maker: who.team, left: 1, parts: 0, works: Works::default() };
+        piece.left = whole_wear(self, &piece, 0);
+        // made by others and stolen, it stays theirs to see
+        if let Some((maker, _)) = self.signs_from_bag(who, None, item, 1).first() {
+            piece.maker = *maker;
+        }
+        self.set_bag(who, bag);
+        self.count(|b| &mut b.used, &[(item, 1)]);
+        self.fights.pieces.entry(who.id).or_default().push(piece);
+        self.leave_the_best(who.id, item, true);
+        self.tag_pieces(who.id);
+        if let Some(tag) = self.pieces(who.id).last().map(|p| p.works.tag) {
+            self.put_on(who.id, tag);
+        }
+        Ok(())
+    }
+
     /// Smiths a weapon or a piece of armour from goods in the bag, and it is in use at once. The better the `work`, the
     /// longer it lasts.
     pub(crate) fn forge(&mut self, who: Who, what: u8, packed: u32, work: [u8; 6]) -> Result<(), Refusal> {

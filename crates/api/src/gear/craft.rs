@@ -17,6 +17,9 @@ wire_enum! {
         5 Second { piece: u16, on: bool },
         /// Takes the second weapon in hand, and the one from the hand is the second then.
         6 Change {},
+        /// Takes one of these goods from the bag and puts it on in its place: armour for a further place, which the
+        /// gear code has no room for. It is a piece of the own from then on.
+        7 Don { item: ItemId },
     }
 }
 
