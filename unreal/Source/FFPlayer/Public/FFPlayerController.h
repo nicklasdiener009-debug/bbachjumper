@@ -9,6 +9,7 @@
 #include "FFPlayerController.generated.h"
 
 class UFFLinkSubsystem;
+struct FfPoint;
 
 /// Everything a player can do in one frame. Keys fill it, and so can a test.
 struct FFFWish
@@ -39,6 +40,10 @@ struct FFPLAYER_API FFFLooking
 	/// Percent of the head's movement while walking.
 	double Camera = 100.0;
 	bool bUpsideDown = false;
+	/// Third person: on, how far behind and over which shoulder. Metres of the own body.
+	bool bBehind = false;
+	double Distance = 2.5;
+	bool bLeftShoulder = false;
 
 	void Load();
 	void Keep() const;
@@ -107,6 +112,13 @@ private:
 	mutable int32 PadSlot = 0;
 	/// How long the View button of a controller has been down, or less than 0.
 	double ViewHeld = -1.0;
+	/// The keys for third person.
+	void LookFromBehind();
+	/// The wheel was turned while the key for third person was down: letting it go then switches nothing.
+	bool bViewWheeled = false;
+	/// Places the camera behind the body, or not, and marks what the eyes aim at.
+	void FollowBehind(UFFLinkSubsystem& Game, const FfPoint& EyePlace, const FVector& Place, double Seconds);
+	TSharedPtr<class SFFAimDot> AimDot;
 	/// Eyes and hands, where the library says they are now.
 	void FollowBody(UFFLinkSubsystem& Game, const FFFFingers& Fingers, double Seconds);
 	/// Blows that concern the own player move the view.

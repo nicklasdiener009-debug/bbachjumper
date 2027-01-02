@@ -27,6 +27,11 @@ pub fn placed(kit: &Kit, thing: &Value) -> String {
 pub fn state(kit: &Kit, thing: &Value) -> String {
     let (state, about) = (text_of(&thing["state"]), text_of(&thing["about"]));
     let any = if about.is_empty() && matches!(state, "waiting" | "blocked") { ".any" } else { "" };
+    let lacks = num(&thing["lacks"]);
+    if state == "waiting" && any.is_empty() && lacks >= 1.0 {
+        let item = kit.words.name("item", about);
+        return kit.words.with("glance.state.lacks", &[("n", &kit.words.number(lacks, 0)), ("item", &item)]);
+    }
     let key =
         if state == "no_exit" { "glance.state.no_exit".to_owned() } else { format!("machine.state.{state}{any}") };
     kit.words.with(&key, &[("item", &kit.words.name("item", about))])
@@ -127,7 +132,13 @@ fn own_lines(kit: &Kit, a: &Value) -> Vec<(String, Color32)> {
     } else if !a["why"].is_null() {
         all.push((state(kit, a), BAD));
     }
-    let because = because(kit, &a["why"]);
+    // What rides towards it says more than that too little comes.
+    let on_way = a["on_way"] == true;
+    if on_way {
+        all.push((w.with("glance.on_way", &[("item", &w.name("item", text_of(&a["about"])))]), TEXT));
+    }
+    let here = num(&a["why"]["steps"]) < 2.0;
+    let because = if on_way && here { String::new() } else { because(kit, &a["why"]) };
     if !because.is_empty() {
         all.push((because, TEXT));
     }
