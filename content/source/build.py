@@ -396,13 +396,21 @@ for i,(nm,k,st,sz,h,c,u,n) in STRUCT.items():
     if n: e["note"]=n
     structures.append(e)
 LESSON={c[0]:c[1] for _,c,_ in rows("lessons.txt")}
+MAKE_S={}
+for r in recipes:
+    if not r.get("alternate") and not r["id"].startswith(("fill_","empty_")):
+        for p in r["outputs"]: MAKE_S.setdefault(p["item"], r["duration_ms"]/1000/p["amount"])
+def capped(cost):
+    """No step asks one machine for more than SCALE["step_minutes"] of one good, so that nobody waits on the same part."""
+    most = SCALE.get("step_minutes", 0)*60
+    return [{"item":p["item"],"amount":min(p["amount"], max(10, int(most/MAKE_S[p["item"]])//10*10))} if most and p["item"] in MAKE_S else p for p in cost]
 unlocks=[]; order={}; seen=set(); prev=None
 for sec,c,n in rows("charters.txt"):
     name,cost,rs,ms,ts,like=(c+[""]*6)[:6]; built=[x.strip() for x in ms.split(",") if x.strip() in STRUCT]; ms=",".join(x for x in ms.split(",") if x.strip() not in STRUCT); sp=lambda t:[x.strip() for x in t.split(",") if x.strip()]
     st=1 if sec=="start" else int(sec.split()[1]); rl=[]
     for r in sp(rs): rl += ["fill_"+r[8:],"empty_"+r[8:]] if r.startswith("barrels:") else [r]
     u={"id":sid(name),"name":name,"stage":SID[st-1],"how":"start" if sec=="start" else "milestone","gives":{k:v for k,v in (("recipes",rl),("machines",sp(ms)),("transports",sp(ts)),("structures",built)) if v}}
-    if sec!="start": order[st]=order.get(st,0)+1; u["order"]=order[st]; u["cost"]=scaled(parts(cost),SCALE["unlocks"][st-1])
+    if sec!="start": order[st]=order.get(st,0)+1; u["order"]=order[st]; u["cost"]=capped(scaled(parts(cost),SCALE["unlocks"][st-1]))
     if like: u["like"]=like
     if name in LESSON: u["note"]=LESSON[name]
     prev=u["id"]; unlocks.append(u)
