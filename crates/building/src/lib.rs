@@ -91,6 +91,13 @@ pub struct Plan {
     solid: Option<Solid>,
 }
 
+impl Plan {
+    /// What will stop a body once this stands. A new door is open.
+    pub fn stops(&self) -> impl Iterator<Item = &Box3> {
+        self.solid.iter().flat_map(Solid::parts)
+    }
+}
+
 /// The space a block takes.
 #[derive(Clone, PartialEq, Eq, Debug)]
 struct Solid {

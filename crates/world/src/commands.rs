@@ -703,6 +703,7 @@ impl World {
             }
             (plan, _) => plan?,
         };
+        self.seals_nobody(plan.stops().copied().collect())?;
         let (entity, next) = match raised {
             Some(entity) => (entity, self.next_entity),
             None => self.new_entity()?,

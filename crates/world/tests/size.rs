@@ -80,3 +80,25 @@ fn where_the_land_is_built_on_as_drawn_both_sizes_build() {
     let start = g.pos();
     g.place("chest", start.x + 3000, start.z, 0);
 }
+
+#[test]
+fn nobody_is_built_in() {
+    let (mut g, _) = game();
+    let chest = g.w.content().machine(g.w.content().find_machine("chest").unwrap()).unwrap();
+    let (wide, cost) = (chest.size.x, chest.build_cost.clone());
+    let cost: Vec<String> = cost.iter().map(|(i, _)| g.w.content().item(*i).unwrap().id.clone()).collect();
+    for _ in 0..4 {
+        g.conjure(&cost.iter().map(String::as_str).collect::<Vec<_>>());
+    }
+    g.conjure(&["millcap_bite"]);
+    let eat = bite(&g);
+    g.act(eat);
+    let stood = g.pos();
+    // A chest on each side leaves a room of one chest, which the last would shut.
+    for (x, z) in [(1, 0), (-1, 0), (0, 1)] {
+        g.place("chest", stood.x + x * wide, stood.z + z * wide, 0);
+    }
+    assert_eq!(g.try_place("chest", stood.x, stood.z - wide, 0), Err(Refusal::Blocked {}));
+    // A step farther out there is a way round it.
+    g.place("chest", stood.x, stood.z - wide - 1000, 0);
+}
