@@ -489,6 +489,7 @@ mod tests {
             (Event::Unlocked { unlock: UnlockId(7) }, &[7, 7]),
             (Event::StageReached { stage: StageId(2) }, &[8, 2]),
             (Event::Finished {}, &[9]),
+            (Event::CraftStopped { recipe: ff_content::RecipeId(4) }, &[145, 4]),
             (Event::DoorMoved { entity, shut: true, by }, &[10, 172, 2, 1, 4]),
             (Event::HorseDown { entity, thrown: Some(by) }, &[40, 172, 2, 1, 4]),
             (Event::HorseUp { entity }, &[41, 172, 2]),
@@ -627,7 +628,7 @@ mod tests {
             (Event::Served { item: ItemId(300) }, &[134, 172, 2]),
             (Event::Needy { drink: true, empty: false }, &[135, 1, 0]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 142)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 142), (145, 145)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);

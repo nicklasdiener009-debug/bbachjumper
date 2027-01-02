@@ -502,6 +502,7 @@ impl World {
                 if !skilled {
                     self.at_its_bench(&who, recipe)?;
                 }
+                self.has_for(who, recipe, skilled)?;
                 self.players.craft(&self.content, id, recipe, times, skilled)
             }
             // Says nothing about what the hands do now, so gathering goes on.

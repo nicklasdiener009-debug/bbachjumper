@@ -1,6 +1,6 @@
 use crate::{Aim, EntityId, GearSign, PlayerId, RaidSide, Reading, SiteId, TeamId};
 use ff_base::{wire_enum, Pos};
-use ff_content::{ClockId, Guild, ItemId, StageId, UnlockId};
+use ff_content::{ClockId, Guild, ItemId, RecipeId, StageId, UnlockId};
 
 wire_enum! {
     /// Who may learn about an event.
@@ -122,6 +122,8 @@ wire_enum! {
         141 SkillGrew { skill: u8, grade: u8 },
         /// Somebody has set or taken away the goal of the team.
         142 AimSet { player: PlayerId, at: Option<Aim> },
+        /// What was still to be made by hand is given up: its goods are neither in the bag nor in a chest in reach.
+        145 CraftStopped { recipe: RecipeId },
         /// An arrow left a bow at this place. `speed` is in mm in a second; it falls as the content says.
         71 Loosed { by: PlayerId, pos: Pos, speed: Pos },
         /// The oldest arrow of `by` near this place is gone: it met a wall, the ground or somebody.

@@ -182,10 +182,11 @@ fn nobody_crafts_without_ingredients() {
     let needy = s.content.find_recipe("~~needy").unwrap();
     s.players[ada].client.send(PlayerCommand::CraftByHand { recipe: needy, times: 2 });
     let seen = film(&mut s, bob, ada, 500);
-    // The second one shows for as long as it would take, and no longer.
+    // The second one has no goods and is given up, so it is not shown.
     assert_eq!(doings(&seen), [IDLE, (Doing::Crafting {}, None), IDLE]);
-    assert!((235..=250).contains(&seen[1].1), "{} frames", seen[1].1);
-    assert_eq!(s.server().game().world.players().crafting(PlayerId(1)).next(), Some((needy, 1)));
+    assert!((115..=135).contains(&seen[1].1), "{} frames", seen[1].1);
+    // The wish for it is given up: no plank that turns up later is taken.
+    assert_eq!(s.server().game().world.players().crafting(PlayerId(1)).next(), None);
 }
 
 /// The first tools are slow: more than a second passes between two pieces, and it is one long work all the same.

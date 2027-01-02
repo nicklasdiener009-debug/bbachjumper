@@ -27,6 +27,10 @@ pub fn news(client: &Client, event: &Event) -> Option<Value> {
         }
         Event::Left { player } => json!({"what": "left", "player": player.0}),
         Event::Crafted { item: id, amount } => json!({"what": "crafted", "item": item(id), "n": amount}),
+        Event::CraftStopped { recipe } => {
+            let (made, _) = content.recipe(*recipe)?.outputs.first()?;
+            json!({"what": "craft_stopped", "item": item(made)})
+        }
         Event::Unlocked { unlock } => {
             let u = content.unlock(*unlock)?;
             // What it opens, as the path's page names it, for the pictures of the moment.
