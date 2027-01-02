@@ -869,6 +869,14 @@ pub fn private(content: Content) -> Script {
     s.go_on_with(content);
     s.run(STEPS_PER_TICK);
     assert_eq!(s.has(ada, plank), 5);
+    let code = JoinCode::from_random(4);
+    for (name, rights) in [("Cy", ff_server::Rights::ALL), ("Dee", ff_server::Rights(0))] {
+        let invite = Entry::Invite { name: name.into(), code: code.clone(), rights: rights.0, until: 2_000_000_000 };
+        s.game.carry_out(&invite).unwrap();
+    }
+    s.game
+        .carry_out(&Entry::Rights { name: "Bob".into(), rights: ff_server::Rights::new(true, false, true).0 })
+        .unwrap();
     assert!(s.game.is_private());
     s
 }
