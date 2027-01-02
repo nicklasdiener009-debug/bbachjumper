@@ -38,25 +38,25 @@ void AFFPeople::DrawRipples(const FfFrame& Frame, const FVector& From, float Tim
 			Ripples->SetCustomDataValue(Which, K, Four[K], K == 3);
 		}
 	};
-	const auto Look = [&](int64 Who, const FfPoint& Feet, bool bSwims)
+	const auto Look = [&](int64 Who, const FfPoint& Feet, bool bSwims, double Size)
 	{
 		const FVector At = FFPlace::Vector(Feet);
-		if (!bSwims || FVector::Dist(At, From) > RingsTo)
+		if (!bSwims || FVector::Dist(At, From) > RingsTo * Size)
 		{
 			return;
 		}
 		FInside::FSwimmer* Known = In->Swimmers.Find(Who);
-		const FVector Water = At + FVector(0.0, 0.0, Deep);
+		const FVector Water = At + FVector(0.0, 0.0, Deep * Size);
 		if (!Known)
 		{
 			In->Swimmers.Add(Who).At = At;
-			Lay(Water, 260.f, 1.f);
+			Lay(Water, 260.f * float(Size), 1.f);
 			return;
 		}
 		const FVector Step = At - Known->At;
 		Known->At = At;
 		Known->bStillThere = true;
-		Known->Speed = FMath::FInterpTo(Known->Speed, Time > 0.f ? float(Step.Size2D()) / Time / 100.f : 0.f, Time, 4.f);
+		Known->Speed = FMath::FInterpTo(Known->Speed, Time > 0.f ? float(Step.Size2D() / Size) / Time / 100.f : 0.f, Time, 4.f);
 		// With the strokes of PersonPose::Swum: slow in one place, quicker the faster somebody goes.
 		const float Goes = FMath::Clamp((Known->Speed - 0.3f) / 0.9f, 0.f, 1.f);
 		Known->Stroke += Time * FMath::Lerp(1.f, FMath::Clamp(0.32f + 0.17f * Known->Speed, 0.5f, 0.85f) * 2.f, Goes);
@@ -64,7 +64,7 @@ void AFFPeople::DrawRipples(const FfFrame& Frame, const FVector& From, float Tim
 		{
 			Known->Stroke = FMath::Frac(Known->Stroke);
 			// Before the chest, where the hands go through the water.
-			Lay(Water + Step.GetSafeNormal2D() * (45.0 * Goes), FMath::Lerp(120.f, 185.f, Goes), FMath::Lerp(0.55f, 0.85f, Goes));
+			Lay(Water + Step.GetSafeNormal2D() * (45.0 * Goes * Size), FMath::Lerp(120.f, 185.f, Goes) * float(Size), FMath::Lerp(0.55f, 0.85f, Goes));
 		}
 	};
 	for (TPair<int64, FInside::FSwimmer>& One : In->Swimmers)
@@ -83,11 +83,11 @@ void AFFPeople::DrawRipples(const FfFrame& Frame, const FVector& From, float Tim
 	for (size_t I = 0; I < Frame.body_count; ++I)
 	{
 		const FfBody& Is = Frame.bodies[I];
-		Look(Is.player, Is.feet, (Is.moving & FF_SWIMS) != 0 && !Hidden.Contains(Is.player) && !Riders.Contains(Is.player));
+		Look(Is.player, Is.feet, (Is.moving & FF_SWIMS) != 0 && !Hidden.Contains(Is.player) && !Riders.Contains(Is.player), FFPerson::SizeOf(Is));
 	}
 	if (Frame.me.player >= 0)
 	{
-		Look(Frame.me.player, Frame.me.feet, (Frame.moving & FF_SWIMS) != 0);
+		Look(Frame.me.player, Frame.me.feet, (Frame.moving & FF_SWIMS) != 0, FFPerson::SizeOf(Frame.me));
 	}
 	for (auto One = In->Swimmers.CreateIterator(); One; ++One)
 	{

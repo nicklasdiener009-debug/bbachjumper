@@ -1,6 +1,7 @@
 //! What the player looks at, holds and would build with a click. `ff-hands` finds out what
 //! is meant; whether it is allowed says the same code as for every other wish.
 
+use crate::grasp::Grasp;
 use crate::view::{Outline, View, HAND_REACH_MM};
 use crate::work::Game;
 use crate::work::{section_of, Left, Work};
@@ -10,7 +11,7 @@ use ff_api::{
     GATHER_REACH_MM,
 };
 use ff_base::Pos;
-use ff_content::{Amounts, ItemId, MachineId, MachineKind, TransportId, TransportKind};
+use ff_content::{Amounts, ByHand, ItemId, MachineId, MachineKind, TransportId, TransportKind};
 use ff_hands::{
     key, Choice, Eyes, Felt, Fingers, Ghost, Grip, Hit, Look, Moving, Proposal, Scene, Section, Setting, Step, Unread,
     REACH,
@@ -71,6 +72,10 @@ pub struct Hands {
     looking: Option<([f64; 3], [f64; 3])>,
     /// Seconds until the next step at an outline, while the key is held.
     rests: f64,
+    /// What the use key went down at, until it is let go: a held key does no other thing than that.
+    from: Use,
+    /// What is gathered while a key is held.
+    pub(crate) grasp: Option<crate::grasp::Grasp>,
     /// Seconds for which the key has been held at the great clock.
     turning: f64,
     /// The tick in which the hand last struck at nothing, and with which tool.
@@ -187,6 +192,16 @@ pub enum Use {
     HourRests,
     /// Drink from the open water one stands at.
     Drink,
+    /// Hand over what the great event asks for that one stands at.
+    Give,
+}
+
+impl Use {
+    /// A step at an outline. Held, the key goes from one step to the next.
+    fn raises(self) -> bool {
+        use Use::{Fit, Hammer, Heave, HeaveBeast, HeaveCrane, HeaveTogether};
+        matches!(self, Fit | Hammer | Heave | HeaveBeast | HeaveCrane | HeaveTogether)
+    }
 }
 
 /// What a click would do.
@@ -341,6 +356,8 @@ impl Client {
         }
         let (Some(look), Some(fingers)) = (look, fingers) else {
             view.hands.grip.rest();
+            (view.hands.from, view.hands.strikes) = (Use::Nothing, false);
+            self.let_go();
             return Default::default();
         };
         if view.walker.crawls.is_some() {
@@ -397,7 +414,13 @@ impl Client {
                 });
             }
         }
-        let held = outline.filter(|_| empty && (fingers.held | fingers.pressed) & key::USE != 0);
+        if fingers.pressed & (key::USE | key::RAISE) != 0 {
+            self.view.hands.from = would;
+        } else if fingers.held & (key::USE | key::RAISE) == 0 {
+            self.view.hands.from = Use::Nothing;
+        }
+        let from = self.view.hands.from;
+        let held = outline.filter(|_| empty && from.raises() && (fingers.held | fingers.pressed) & key::USE != 0);
         self.view.hands.rests = if held.is_some() { self.view.hands.rests - seconds } else { 0.0 };
         if let Some(outline) = held.filter(|_| self.view.hands.rests <= 0.0) {
             let raise = PlayerCommand::Raise { outline };
@@ -458,7 +481,7 @@ impl Client {
         // It changes the world for everybody, so the key at the great clock is held for a while: one for the night,
         // the one that raises for the storm.
         let turns = fingers.held & (key::USE | key::RAISE);
-        if would != Use::TurnHour || !empty || turns == 0 {
+        if would != Use::TurnHour || from != Use::TurnHour || !empty || turns == 0 {
             self.view.hands.turning = 0.0;
         } else {
             let before = self.view.hands.turning;
@@ -470,6 +493,8 @@ impl Client {
         }
         let command = command.filter(|c| empty || !(spends(c) || would == Use::Take));
         let gathers = gathered(&self.view, command.as_ref().filter(|_| would == Use::Gather));
+        let full = self.grasp_on(fingers, command.as_ref().filter(|_| would == Use::Gather), seconds);
+        shown.felt.extend(full.map(|why| Felt::Refuses(Some(why))));
         // A click with nothing in hand gathers like the use key: that is what everybody tries first.
         let dowses = empty && self.rod_in_hand() && self.dowses();
         let gather_click =
@@ -477,11 +502,18 @@ impl Client {
         // A click with empty hands on a horse or cart opens what it carries.
         let clicked = empty && fingers.pressed & key::PLACE != 0 && look.hit.and_then(|h| h.entity).is_none();
         let bags = clicked.then(|| bags_at(&self.view, eye, direction)).flatten();
-        if let Some(command) = command.filter(|_| fingers.pressed & key::USE != 0 || gather_click) {
-            // One press empties the chest of an expedition, as far as the bag has room.
-            let more = if would == Use::Loot { self.view.loot_near() } else { vec![] };
-            let all = if more.is_empty() { vec![command] } else { more };
-            all.into_iter().for_each(|c| _ = self.send(c));
+        let begins = if fingers.pressed & key::USE != 0 { key::USE } else { key::PLACE };
+        if let Some(command) = command.filter(|_| begins == key::USE || gather_click) {
+            if would == Use::Gather {
+                self.let_go();
+                self.view.hands.grasp = Some(Grasp::new(begins, command.clone(), by_hand(&self.view, &command)));
+                self.grasp_on(Fingers { held: begins, ..fingers }, Some(&command), 0.0);
+            } else {
+                // One press empties the chest of an expedition, as far as the bag has room.
+                let more = if would == Use::Loot { self.view.loot_near() } else { vec![] };
+                let all = if more.is_empty() { vec![command] } else { more };
+                all.into_iter().for_each(|c| _ = self.send(c));
+            }
         }
         // Where a click does nothing the hand strikes all the same, and again as long as the button is held.
         let mut does = gather_click || bags.is_some() || shown.felt.iter().any(|f| matches!(f, Felt::Uses(_)));
@@ -741,10 +773,14 @@ impl Client {
     /// Moves the head on, once a frame. `motion` from 0 to 1 is how much of its movement the
     /// player wants to see, `turn` where they look.
     pub fn eyes(&mut self, seconds: f64, motion: f64, turn: u16) -> &Eyes {
+        let (tick, part) = self.moment();
+        // What one of the own millimetres is in the steps of `Pos`, on the way from one size to the other, too.
+        let drawn = self.size_of(None).drawn(tick as f64 + f64::from(part));
+        let land = f64::from(self.scale());
         let me = self.view.me();
         let ridden = me.riding.and_then(|e| self.view.vehicle(e));
         let raised = match ridden.and_then(|v| self.view.content.transport(v.kind)).map(|t| t.kind) {
-            Some(TransportKind::Mount) => SADDLE_M,
+            Some(TransportKind::Mount) => SADDLE_M * land, // a horse is of the land, the others are built
             Some(TransportKind::SteamWagon | TransportKind::Airship) => DECK_M,
             Some(TransportKind::Skiff) => BENCH_M,
             _ => 0.0,
@@ -760,8 +796,10 @@ impl Client {
             None if walker.input.crouch && me.riding.is_none() => CROUCH_M,
             None => 0.0,
         };
+        let size = if walker.crawls.is_some() { 1.0 } else { drawn };
         let dizzy = self.view.health.dizzy();
-        let step = Step { feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low, dizzy };
+        let step =
+            Step { size, feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low, dizzy };
         let eyes = &mut self.view.hands.eyes;
         eyes.motion = if motion.is_finite() { motion.clamp(0.0, 1.0) } else { 1.0 };
         eyes.follow(step, if seconds.is_finite() { seconds.clamp(0.0, 1.0) } else { 0.0 });
@@ -1047,8 +1085,14 @@ fn used(
         return (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Chop { at }));
     }
     let Some(deposit) = ore else {
+        if let Some((item, amount, _)) = view.call_takes(source.moment().0) {
+            return (Use::Give, Some(PlayerCommand::GiveToCall { item, amount }));
+        }
         // Nothing else to use: whoever is thirsty drinks from the water at their feet.
-        if view.needs.1 < 100 && view.round.is_none() && ff_players::at_water(view.walker.pos, &*view.land) {
+        if view.needs.1 < 100
+            && view.round.is_none()
+            && ff_players::at_water(view.walker.pos, view.walker.factor(&view.land), &*view.land)
+        {
             return (Use::Drink, Some(PlayerCommand::DrinkWater {}));
         }
         return (Use::Nothing, None);
@@ -1135,7 +1179,7 @@ const NEARLY_DOWN_PCT: u8 = 25;
 fn bags_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
     let entity = vehicle_at(view, eye, direction)?;
     let v = view.vehicle(entity)?;
-    let near = ff_animals::body(v.pos).distance(view.walker.pos) <= HAND_REACH_MM;
+    let near = ff_animals::body(v.pos, view.land.scale()).distance(view.walker.pos) <= HAND_REACH_MM;
     (v.luggage.is_some() && near).then_some(entity)
 }
 
@@ -1158,7 +1202,7 @@ fn wounded_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<f64>)
 
 /// The horse or cart looked at, the nearest one within reach of the eye.
 fn vehicle_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
-    looked_at(view.vehicles.iter().map(|v| (v.entity, v.pos)), eye, direction)
+    looked_at(view.land.scale(), view.vehicles.iter().map(|v| (v.entity, v.pos)), eye, direction)
 }
 
 /// A cart on its round that is looked at, within reach: one of our own, or of the others.
@@ -1167,7 +1211,7 @@ fn cart_at(view: &View, eye: [f64; 3], direction: [f64; 3], own: bool) -> Option
     let all = view.carts.iter().filter(|c| view.round.is_none() && (c.team == view.team) == own);
     // Where it is seen, a little behind its news, or where the news has it.
     let places = all.flat_map(|c| [view.cart_drawn(c).0, c.feet].map(|f| (c.entity, f)));
-    looked_at(places.map(|(e, f)| (e, Pos::new(f[0] as i32, f[1] as i32, f[2] as i32))), eye, direction)
+    looked_at(1, places.map(|(e, f)| (e, Pos::new(f[0] as i32, f[1] as i32, f[2] as i32))), eye, direction)
 }
 
 /// Whether they are on that horse, in that chest or with that player: see [`Client::signs_ahead`].
@@ -1191,7 +1235,7 @@ pub(crate) fn signs_ahead(view: &View) -> Option<SignedOn> {
             }
         };
         let [x, y, z] = feet.map(|mm| mm as i32);
-        let body = ff_animals::body(Pos::new(x, y, z));
+        let body = ff_animals::body(Pos::new(x, y, z), view.land.scale());
         Some((enters(body.low, body.high, eye, way, SIGNS_MM)?, on))
     });
     near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, on)| on)
@@ -1242,7 +1286,7 @@ fn animal_at(
             ff_animals::wild::HORSE => Use::Tame,
             _ => return None,
         };
-        let (wide, high) = ff_animals::wild::Wild::size(a.kind);
+        let (wide, high) = ff_animals::wild::Wild::size(a.kind, view.land.scale());
         let feet = Pos::new(a.feet[0] as i32, a.feet[1] as i32, a.feet[2] as i32);
         let (low, high) = (feet.plus(Pos::new(-wide, 0, -wide)), feet.plus(Pos::new(wide, high, wide)));
         Some((enters(low, high, eye, way, far)?, would, a.id))
@@ -1251,10 +1295,15 @@ fn animal_at(
     Some((would, Some(PlayerCommand::Coax { animal })))
 }
 
-fn looked_at(all: impl Iterator<Item = (EntityId, Pos)>, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
+fn looked_at(
+    scale: i32,
+    all: impl Iterator<Item = (EntityId, Pos)>,
+    eye: [f64; 3],
+    direction: [f64; 3],
+) -> Option<EntityId> {
     let way = unit(direction);
     let near = all.filter_map(|(entity, pos)| {
-        let body = ff_animals::body(pos);
+        let body = ff_animals::body(pos, scale);
         Some((enters(body.low, body.high, eye, way, MOUNT_MM)?, entity))
     });
     near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, entity)| entity)
@@ -1429,10 +1478,12 @@ fn moved(view: &View, p: &Proposal, section: &Section, moving: &Moving) -> Plann
 
 /// What `command` would put into the bag.
 fn gathered(view: &View, command: Option<&PlayerCommand>) -> (Option<ItemId>, Option<ItemId>) {
-    let Some(item) = command.and_then(|c| stands_there(view, c)) else { return (None, None) };
+    command.and_then(|c| by_hand(view, c)).map_or((None, None), |by| (Some(by.item), by.lacks))
+}
+
+fn by_hand(view: &View, command: &PlayerCommand) -> Option<ByHand> {
     let in_bag = |i| view.slots.iter().flatten().filter(|s| s.item == i).map(|s| s.amount).sum::<u32>();
-    let by = view.content.by_hand(item, in_bag, &view.own_tools());
-    (Some(by.item), by.lacks)
+    Some(view.content.by_hand(stands_there(view, command)?, in_bag, &view.own_tools()))
 }
 
 fn stands_there(view: &View, command: &PlayerCommand) -> Option<ItemId> {
@@ -1538,4 +1589,47 @@ fn ore_at(view: &View, hit: &Hit) -> Option<DepositId> {
     let at = Pos::new(point[0] as i32, point[1] as i32, point[2] as i32);
     let near = view.land.deposits().map(|(id, ore)| (at.distance(ore.pos), id));
     near.min().filter(|(far, _)| *far <= ORE_MM).map(|(_, id)| id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    /// At a great event the key hands over what is asked for and no more, and only while it is on.
+    #[test]
+    fn the_key_offers_to_give_only_at_a_great_event_that_is_on() {
+        let mut c = Client::offline(Arc::new(crate::content().unwrap()));
+        let kind = c.content().calls[0].clone();
+        let given = kind.amount - 1;
+        let pos = c.view.walker.pos;
+        let call = crate::CallSeen {
+            number: 1,
+            kind: 0,
+            pos,
+            begins: 0,
+            ends: u64::MAX,
+            given,
+            answered: false,
+            left: 0,
+            fresh: 0,
+        };
+        let far = Pos::new(pos.x + 100_000, pos.y, pos.z);
+        let has = c.view.count(kind.wants);
+        assert!(has > 1);
+        for (call, gives) in [
+            (call, true),
+            (crate::CallSeen { begins: u64::MAX - 1, ..call }, false),
+            (crate::CallSeen { ends: 0, ..call }, false),
+            (crate::CallSeen { answered: true, ..call }, false),
+            (crate::CallSeen { given: kind.amount, ..call }, false),
+            (crate::CallSeen { pos: far, ..call }, false),
+        ] {
+            c.view.calls = vec![call];
+            let eye = [f64::from(pos.x), f64::from(pos.y) + 1700.0, f64::from(pos.z)];
+            let sight = c.look(eye, [0.0, 1.0, 0.0]);
+            assert_eq!(sight.use_would == Use::Give, gives, "{call:?}");
+            assert_eq!(c.call_takes(), gives.then_some((kind.wants, 1, has - 1)), "{call:?}");
+        }
+    }
 }

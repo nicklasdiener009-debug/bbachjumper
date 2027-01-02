@@ -226,10 +226,11 @@ impl World {
     /// it stands on top.
     pub(crate) fn stand_free(&mut self, player: PlayerId) {
         let Some(old) = self.players.get(player).map(|p| p.pos) else { return };
-        let mut pos = old;
+        let (mut pos, factor) = (old, self.factor(player));
         loop {
             let mut top = pos.y;
-            (&self.woods.cleared(&self.map), &self.building).solids(&body(pos), &mut |b| top = top.max(b.high.y));
+            (&self.woods.cleared(&self.map), &self.building)
+                .solids(&body(pos, factor), &mut |b| top = top.max(b.high.y));
             if top == pos.y {
                 break;
             }
@@ -272,6 +273,7 @@ impl World {
         }
         use PlayerCommand::{
             CancelSignUp, Creep, Draw, Fight, Mount, Move, SetCrest, SetLook, Sheathe, SignUp, StopCrafting,
+            StopGathering,
         };
         // Making, eating and sorting things from a menu puts the weapon away first. In the middle of a blow or a guard
         // that fails, and so does the command.
@@ -350,6 +352,7 @@ impl World {
             | Creep { .. }
             | Fight { .. }
             | StopCrafting {}
+            | StopGathering {}
             | SignUp { .. }
             | CancelSignUp {}
             | PlayerCommand::WakeAt { .. }
@@ -490,6 +493,11 @@ impl World {
                 self.players.stop_crafting(id);
                 return Ok(());
             }
+            PlayerCommand::StopGathering {} => {
+                self.players.stop_mining(id);
+                self.chops(id, None);
+                return Ok(());
+            }
             PlayerCommand::GiveForUnlock { unlock, item, amount } => {
                 self.give(who, Goal::Unlock(unlock), Stack { item, amount })
             }
@@ -503,6 +511,7 @@ impl World {
             PlayerCommand::DealOffer { with, ref goods } => self.lay_out(who, with, goods),
             PlayerCommand::DealAgree { with, seen } => self.agree(who, with, seen),
             PlayerCommand::DealEnd { with } => self.call_off(id, with),
+            PlayerCommand::GiveToCall { item, amount } => self.give_to_call(who, item, amount),
             PlayerCommand::AcceptOrder { market, item } => self.accept_order(who, market, item),
             PlayerCommand::AskVillage { store, item } => self.ask_village(who, store, item),
             PlayerCommand::DeliverOrder { market, item, amount } => {
@@ -590,6 +599,10 @@ impl World {
     fn gather(&mut self, who: Who, item: ItemId) -> Result<(), Refusal> {
         if self.content.item(item).is_none_or(|i| i.form != Form::Solid) {
             return Err(Refusal::NotPossibleHere {});
+        }
+        let bag = self.players.get(who.id).map(|p| &p.bag);
+        if !bag.is_some_and(|bag| bag.fits(&self.content, &[Stack { item, amount: 1 }])) {
+            return Err(Refusal::NoRoom {});
         }
         self.players.mine(who.id, item)?;
         self.stop_tending(who.id);
@@ -1098,12 +1111,13 @@ impl World {
 
     /// What this team can't build into or shut a door on.
     pub(crate) fn in_the_way(&self, team: TeamId) -> Vec<Box3> {
-        let people = self.bodies().map(|(_, p)| body(p.pos));
+        let scale = self.scale();
+        let people = self.bodies().map(|(_, p)| body(p.pos, p.size.factor(scale)));
         // A sparring guard keeps its place, also while it is away from it.
         let guards = self
             .sparring
             .iter()
-            .flat_map(|(id, home)| [body(*home), body(self.fights.stands(*id).map_or(*home, |s| s.0))]);
+            .flat_map(|(id, home)| [*home, self.fights.stands(*id).map_or(*home, |s| s.0)].map(|at| body(at, scale)));
         people.chain(guards).chain(self.animals.in_the_way(team)).collect()
     }
 
@@ -1421,8 +1435,9 @@ impl World {
     fn at_clock(&self, who: Who, clock: ClockId) -> Result<(), Refusal> {
         let c = self.content.clock(clock).ok_or(Refusal::NoSuchThing {})?;
         // Over the ground: the content gives a clock no height.
-        let at = Pos::new(c.x, who.pos.y, c.z);
-        if at.within(who.pos, CLOCK_REACH_MM) {
+        // The content knows the clock by millimetres of the land.
+        let at = Pos::new(c.x * self.scale(), who.pos.y, c.z * self.scale());
+        if at.within(who.pos, CLOCK_REACH_MM * self.scale() as u64) {
             Ok(())
         } else {
             Err(Refusal::TooFar {})

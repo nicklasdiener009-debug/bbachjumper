@@ -745,6 +745,7 @@
    "slot": "works",
    "fits": [
     "horse_mill",
+    "wood_engine",
     "coal_engine",
     "oil_engine",
     "great_engine"
@@ -760,6 +761,7 @@
    "slot": "works",
    "fits": [
     "horse_mill",
+    "wood_engine",
     "coal_engine",
     "oil_engine",
     "great_engine"
@@ -932,6 +934,11 @@
   },
   {
    "machine": "horse_mill",
+   "slot": "works",
+   "from_tier": 0
+  },
+  {
+   "machine": "wood_engine",
    "slot": "works",
    "from_tier": 0
   },

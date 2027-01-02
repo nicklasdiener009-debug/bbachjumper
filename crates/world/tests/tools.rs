@@ -165,3 +165,52 @@ fn a_crafted_hatchet_and_pick_count_by_level_and_pace_in_the_bag_and_on() {
     g.run(60 * 3);
     assert_eq!(g.has("oak_log"), 0);
 }
+
+/// Two at one rock: who lets go stops in the middle of a stroke and gets nothing for it, and the other goes on.
+#[test]
+fn letting_go_stops_at_once_and_only_the_own_hands() {
+    let (mut g, _, rock) = land();
+    let (ada, bo) = (g.me, g.join("Bo", 0));
+    g.walk(rock.x, rock.z - 2500);
+    g.me = bo;
+    g.walk(rock.x + 1000, rock.z - 2500);
+    for who in [ada, bo] {
+        g.try_as(who, PlayerCommand::Chop { at: rock }).unwrap();
+    }
+    g.run(60 + 30);
+    g.try_as(ada, PlayerCommand::StopGathering {}).unwrap();
+    g.run(60 * 3);
+    assert_eq!((has(&g, ada, "loose_stone"), has(&g, bo, "loose_stone")), (1, 4));
+    // Once more, with nothing to stop, and what was begun before doesn't count.
+    g.try_as(ada, PlayerCommand::StopGathering {}).unwrap();
+    g.try_as(ada, PlayerCommand::Chop { at: rock }).unwrap();
+    g.run(50);
+    g.try_as(ada, PlayerCommand::StopGathering {}).unwrap();
+    g.run(60);
+    assert_eq!(has(&g, ada, "loose_stone"), 1);
+    g.assert_balanced();
+}
+
+#[test]
+fn a_full_bag_begins_no_stroke() {
+    let (mut g, _, rock) = land();
+    let stone = g.item("loose_stone");
+    let stack = g.w.content().item(stone).unwrap().stack;
+    g.walk(rock.x, rock.z - 2500);
+    g.conjure(&["loose_stone"]);
+    while g.w.players().get(g.me).unwrap().bag.slots().iter().any(|s| s.is_none()) {
+        g.conjure(&["loose_stone"]);
+    }
+    // Room for one piece, and for no other.
+    while g.has("loose_stone") % stack != stack - 1 {
+        let amount = (g.has("loose_stone") % stack + 1) % stack;
+        g.act(PlayerCommand::DropItems { item: stone, amount: amount.max(1) });
+    }
+    let had = g.has("loose_stone");
+    g.act(PlayerCommand::Chop { at: rock });
+    g.run(60 + 1);
+    assert_eq!(g.has("loose_stone"), had + 1);
+    g.run(2);
+    assert_eq!(g.w.players().gathering(g.me), None, "the next stroke would be for nothing");
+    assert_eq!(g.attempt(PlayerCommand::Chop { at: rock }), Err(Refusal::NoRoom {}));
+}

@@ -149,6 +149,7 @@ bool AFFSky::Read(const TSharedPtr<FJsonObject>& Light)
 	Seen = K->GetNumberField(TEXT("seen"));
 	Dense = F->GetNumberField(TEXT("density"));
 	Rays = Light->GetNumberField(TEXT("rays"));
+	RaysUnderLeaves = Light->GetNumberField(TEXT("rays_under_leaves"));
 	UnderRoof = Light->GetNumberField(TEXT("under_roof"));
 	UnderLeaves = Light->GetNumberField(TEXT("under_leaves"));
 	for (const TSharedPtr<FJsonValue>& Each : Light->GetArrayField(TEXT("hours")))
@@ -265,8 +266,8 @@ void AFFSky::Wear(const FFMood& Mood, float Share)
 		Paint->SetVectorParameterValue(TEXT("Haze"), Linear(Mood.Fog));
 		Paint->SetVectorParameterValue(TEXT("Glow"), Linear(Mood.Glow));
 	}
-	// Light that streams past what stands before the sun. The moon is too weak for it.
-	const float Stream = Rays * FMath::Clamp((Mood.Lux * Share - 3.f) / 6.f, 0.f, 1.f);
+	// Light that streams past what stands before the sun, most where a crown leaves gaps. The moon is too weak for it.
+	const float Stream = (Rays + RaysUnderLeaves * Leaves) * FMath::Clamp((Mood.Lux * Share - 3.f) / 6.f, 0.f, 1.f);
 	Sun->SetEnableLightShaftBloom(Stream > 0.f);
 	Sun->SetBloomScale(Stream);
 }
@@ -285,6 +286,10 @@ void AFFSky::Turn(const FfWeather& Weather)
 	const float Share = FMath::Clamp(FMath::Abs(Weather.sun_height) / FullFrom, 0.f, 1.f);
 	const FFMood Now = Day.At(Weather.hour, Weather.night, Weather.cloud, Weather.rain, Weather.fog);
 	Wear(FFMood::Season(Now, Weather.turned, Weather.snow), Share);
+	FPostProcessSettings& P = Picture->Settings;
+	// Only for a small eye, so that whoever is tall keeps what their quality level says.
+	P.LumenSceneDetail = FFEye::Detail(Body());
+	P.bOverride_LumenSceneDetail = P.LumenSceneDetail > 1.f;
 	if (Paint)
 	{
 		Paint->SetScalarParameterValue(TEXT("Night"), Weather.night);
@@ -294,6 +299,13 @@ void AFFSky::Turn(const FfWeather& Weather)
 		// Where the sun has gone down the sky still glows, so this never follows the moon.
 		Paint->SetVectorParameterValue(TEXT("ToGlow"), FLinearColor(-Away(FMath::Max(Weather.sun_height, 0.f), Weather.sun_from).Vector()));
 	}
+}
+
+float AFFSky::Body() const
+{
+	const UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>();
+	const FfFrame* Frame = Link ? Link->Frame() : nullptr;
+	return Frame && Frame->me.body > 0.f ? Frame->me.body : 1.f;
 }
 
 float AFFSky::Roofed() const
@@ -307,14 +319,14 @@ float AFFSky::Roofed() const
 	FVector Eye;
 	FRotator Way;
 	Player->GetPlayerViewPoint(Eye, Way);
-	// Four by four metres around the eye.
+	// Four by four metres around the eye, metres as its own body has them.
 	constexpr uint32 Cells = 4;
 	FfCover About = {};
 	About.size = sizeof(About);
-	About.cell = 1000;
+	About.cell = FFEye::Cell(Body());
 	About.cells = Cells;
-	About.north = FMath::RoundToInt32(Eye.X * 10.0) - 2000;
-	About.east = FMath::RoundToInt32(Eye.Y * 10.0) - 2000;
+	About.north = FMath::RoundToInt32(Eye.X * 10.0) - About.cell * int32(Cells / 2);
+	About.east = FMath::RoundToInt32(Eye.Y * 10.0) - About.cell * int32(Cells / 2);
 	float Metres[Cells * Cells];
 	if (Link->Library().cover(Link->Client(), &About, Metres) != FF_OK)
 	{
@@ -323,7 +335,7 @@ float AFFSky::Roofed() const
 	int32 Under = 0;
 	for (const float Each : Metres)
 	{
-		Under += Each * 100.f > Eye.Z + 30.f;
+		Under += Each * 100.f > Eye.Z + FFEye::Headroom(Body());
 	}
 	return FFMood::Smooth(0.3f, 0.9f, float(Under) / (Cells * Cells));
 }

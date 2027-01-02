@@ -15,9 +15,9 @@ const HEAD_AT: Rect = Rect { min: pos2(0.24, 0.08), max: pos2(0.80, 0.53) };
 
 #[derive(Default)]
 pub struct Character {
-    look: [u8; 8],
+    look: [u8; 9],
     /// Chosen here and not yet heard back, so that a quick second choice keeps the first.
-    wished: Option<[u8; 8]>,
+    wished: Option<[u8; 9]>,
 }
 
 impl Character {
@@ -52,18 +52,25 @@ impl Character {
     }
 
     /// The rows of choices. Gives the whole new look when one was pressed.
-    fn choices(&self, ui: &mut Ui, kit: &Kit, room: Rect) -> Option<[u8; 8]> {
+    fn choices(&self, ui: &mut Ui, kit: &Kit, room: Rect) -> Option<[u8; 9]> {
         let p = ui.painter().clone();
         let at = room.min;
         let mut row =
             Row { ui, kit, p, at: pos2(at.x, at.y + 6.0), wide: room.width() - 16.0, look: self.look, chosen: None };
+        row.words("figure", 8, &[("character.worker", 0), ("character.smith", 1), ("character.wright", 2)]);
         row.colours("skin", 0, &SKIN);
-        row.faces("face", 3, 0..5);
+        // The others have a face and hair of their own.
+        let own = self.look[8] == 0;
+        if own {
+            row.faces("face", 3, 0..5);
+        }
         row.words("build", 4, &[("character.slim", 1), ("character.usual", 0), ("character.broad", 2)]);
         row.words("head", 1, &[("character.cap", 0), ("character.bare", 1)]);
-        row.faces("hair", 5, 0..5);
-        row.colours("tint", 6, &HAIR);
-        if BEARDED.contains(&self.look[3]) {
+        if own {
+            row.faces("hair", 5, 0..5);
+            row.colours("tint", 6, &HAIR);
+        }
+        if own && BEARDED.contains(&self.look[3]) {
             row.faces("beard", 7, 0..4);
         }
         row.colours("dye", 2, &DYE);
@@ -78,8 +85,8 @@ struct Row<'a> {
     p: egui::Painter,
     at: egui::Pos2,
     wide: f32,
-    look: [u8; 8],
-    chosen: Option<[u8; 8]>,
+    look: [u8; 9],
+    chosen: Option<[u8; 9]>,
 }
 
 impl Row<'_> {
@@ -93,7 +100,7 @@ impl Row<'_> {
         (label, from)
     }
 
-    fn with(&self, field: usize, choice: u8) -> [u8; 8] {
+    fn with(&self, field: usize, choice: u8) -> [u8; 9] {
         let mut look = self.look;
         look[field] = choice;
         look

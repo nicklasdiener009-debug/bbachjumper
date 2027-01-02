@@ -4,7 +4,8 @@
 
 FF_PEOPLE is the pack of people (worker.glb, armour_*.glb). The menus lay the layers over each other: `whole` first, `skin` (the hands) and
 `cloth` over it in the chosen colours, the chosen `face` with its `tone`, then hair and beard, `cap` or the armour. A layer leaves out what the body hides of it. Put what comes out
-into crates/menus/art/figure. With FF_BUST=1 it makes the larger one of the character page, without armour, for crates/menus/art/bust.
+into crates/menus/art/figure. The Smith and the Millwright (guild_*.glb) have a face, hair, cap and armour of their own, in layers that begin
+with their name; `_field` is what they wear under armour. With FF_BUST=1 it makes the larger one of the character page, without armour, for crates/menus/art/bust.
 """
 import json
 import math
@@ -24,6 +25,13 @@ PLAIN = {"linen": ((.36, .30, .21), 0, .9), "quilt": ((.30, .23, .14), 0, .9), "
          "leather": ((.11, .055, .025), 0, .6), "hide": ((.16, .09, .045), 0, .7), "hide_dark": ((.07, .04, .022), 0, .7),
          "steel": ((.45, .45, .46), 1, .42), "mail": ((.22, .22, .23), 1, .55), "plate": ((.30, .30, .32), 1, .4),
          "black": ((.035, .035, .04), 1, .35), "brass": ((.65, .45, .17), 1, .35),
+         "twill": ((.055, .052, .05), 0, .86), "oxblood": ((.195, .029, .012), 0, .63), "verdigris": ((.019, .117, .123), 0, .59),
+         "binding": ((.54, .273, .058), .38, .52), "goldwork": ((.9, .6, .18), .82, .32), "coal": ((.025, .013, .01), 0, .68), "auburn": ((.16, .026, .008), 0, .64),
+         "gunmetal": ((.0253, .0427, .0711), .35, .48), "ironblue": ((.0638, .1063, .1389), .42, .45), "pewter": ((.2272, .3026, .3324), .52, .41),
+         "welt": ((.7445, .3839, .0839), .54, .4), "saddle": ((.1168, .0289, .0097), .05, .61), "bronze": ((.4046, .1548, .0382), .48, .42),
+         "ink": ((.0143, .0200, .0303), .08, .6), "felt": ((.0400, .0346, .0266), 0, .63), "moss": ((.0090, .1304, .1142), .12, .58),
+         "wine": ((.2538, .0266, .0104), .12, .58), "jade": ((.0071, .1275, .1219), .1, .59), "russet": ((.2591, .0446, .0127), .1, .59),
+         "links": ((.22, .22, .23), 1, .55),
          "iron_cast": ((.07, .07, .075), 1, .6), "wood": ((.22, .12, .05), 0, .7), "void": ((.002, .002, .002), 0, 1)}
 OF = {"skin": ("hand",), "cloth": ("cloth",)}
 HEADS = ("head", "eye")
@@ -32,6 +40,8 @@ FACES = ("worker_bare", "player_woman", "player_old", "player_round", "player_ma
 HAIR = ("hair", "cropped", "bob", "bun", "braid")
 BEARDS = ("moustache", "beard", "longbeard")
 PALE = (.25, .25, .25)
+# Then the choices of `figure`, and what is hair on them.
+GUILD = {"smith": "coal", "wright": "auburn"}
 
 
 def fetch(name):
@@ -92,6 +102,29 @@ def nothing():
     tree.nodes.clear()
     tree.links.new(tree.nodes.new("ShaderNodeHoldout").outputs[0], tree.nodes.new("ShaderNodeOutputMaterial").inputs[0])
     return material
+
+
+def split(things, above):
+    """What is not of the head and is higher than this, as things of its own: the cap of a whole body."""
+    caps = []
+    for thing in things:
+        names = [s.material.name.split(".")[0] for s in thing.material_slots]
+        mesh = thing.data
+        part = [(thing.matrix_world @ f.center).z > above and not names[f.material_index].startswith(HEADS) for f in mesh.polygons]
+        if any(part):
+            bpy.context.scene.tool_settings.mesh_select_mode = False, False, True
+            mesh.vertices.foreach_set("select", [False] * len(mesh.vertices))
+            mesh.edges.foreach_set("select", [False] * len(mesh.edges))
+            mesh.polygons.foreach_set("select", part)
+            bpy.ops.object.select_all(action="DESELECT")
+            thing.select_set(True)
+            bpy.context.view_layer.objects.active = thing
+            before = set(bpy.data.objects)
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.separate(type="SELECTED")
+            bpy.ops.object.mode_set(mode="OBJECT")
+            caps += set(bpy.data.objects) - before
+    return caps
 
 
 def studio():
@@ -159,7 +192,7 @@ def layer(out, name, things, seen):
         slot.material = material
     picture = Image.open(file).convert("RGBA")
     tone = None
-    if name in OF or name.startswith(("tone_", "hair_", "beard_")):
+    if name in OF or name.startswith(("tone_", "hair_", "beard_")) or name.endswith(("_tone", "_cloth", "_skin")):
         # As light as it goes, so that a lighter colour than the painted one can be laid over it, too.
         bands, tone = list(picture.split()), []
         for i in range(3):
@@ -188,13 +221,24 @@ def main():
     for things in (capped, *grown.values()):
         pale(things)
     pieces = {f"{make}_{part}": fetch(f"armour_{make}_{part}") for make in (() if BUST else ("padded", "riveted", "plate")) for part in ("head", "body", "limbs")}
+    guild = {}
+    for who in GUILD:
+        of = {"": fetch(f"guild_{who}_helm"), "_hair": fetch(f"guild_{who}"), "_cap": fetch(f"guild_{who}_cap")}
+        cap = split(of["_cap"], 1.66)
+        if not BUST:
+            of["_field"] = fetch(f"guild_{who}_helm_field")
+            for part in [f"{make}_{part}" for make in ("padded", "riveted", "plate") for part in ("head", "body", "limbs")] + ["liner_body", "liner_limbs"]:
+                of[f"_{part}"] = fetch(f"guild_{who}_{part}")
+        guild[who] = of, cap
     nothing()
     for name in [m.name for m in bpy.data.materials]:
         painted(name)
+    # These have no pictures inside: skin, cloth and tools are those of the worker.
+    own = {t for of, cap in guild.values() for t in [*cap, *(t for things in of.values() for t in things)]}
     for thing in [t for t in bpy.data.objects if t.type == "MESH"]:
         for slot in thing.material_slots:
             first = slot.material.name.split(".")[0]
-            if first in PLAIN:
+            if first in PLAIN or thing in own:
                 slot.material = bpy.data.materials[first]
     studio()
     def head(m):
@@ -211,6 +255,22 @@ def main():
     todo["cap"] = (bare + capped, lambda t, m: t in capped and m != "folk_hair")
     for name, things in pieces.items():
         todo[name] = (bare + things, lambda t, m, things=things: t in things)
+    for who, (of, cap) in guild.items():
+        body, field = of[""], of.get("_field")
+        todo[who] = (body, lambda t, m: not head(m) and m not in ("hand", "cloth"))
+        todo[f"{who}_skin"] = (body, lambda t, m: m == "hand")
+        todo[f"{who}_cloth"] = (body, lambda t, m: m == "cloth")
+        todo[f"{who}_face"] = (body, lambda t, m: head(m))
+        todo[f"{who}_tone"] = (body, lambda t, m: m.startswith("head"))
+        todo[f"{who}_hair"] = (of["_hair"], lambda t, m, hair=GUILD[who]: m == hair)
+        todo[f"{who}_cap"] = (of["_cap"] + cap, lambda t, m, cap=cap: t in cap)
+        if field:
+            todo[f"{who}_field"] = (field, lambda t, m: not head(m))
+            for name in of:
+                if name.endswith(("_head", "_body", "_limbs")):
+                    todo[who + name] = (field + of[name], lambda t, m, things=of[name]: t in things)
+    if BUST:
+        todo = {name: what for name, what in todo.items() if not name.endswith("_skin")}
     places = {name: layer(out, name, *what) for name, what in todo.items() if not wanted or name in wanted}
     told = out / "figure.json"
     before = json.loads(told.read_text("utf-8"))["layers"] if wanted and told.exists() else {}
