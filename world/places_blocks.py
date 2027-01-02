@@ -286,6 +286,7 @@ def well(t, x, z):
 
 
 def _well(t, x, z):
+    t.spot("spring", x + t.moved[0], z + t.moved[1])                               # its water is there to drink
     for a, b, wide, deep in ((0, .8, 1.9, .3), (0, -.8, 1.9, .3), (.8, 0, .3, 1.3), (-.8, 0, .3, 1.3)):
         t.at("stone", x + a, z + b, wide, deep, 0, .9)
     for a in (-.85, .85):

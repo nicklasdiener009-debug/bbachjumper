@@ -1230,6 +1230,18 @@ def sign(rows, level):
     return p
 
 
+def rank(bands, level):
+    """How often a machine was improved: a post of dark oak with as many broad brass bands, under a brass cap."""
+    p = Piece()
+    p.box("dark_oak", (-0.06, 0.0, -0.06), (0.06, 1.16, 0.06))
+    for band in range(bands):
+        up = 0.98 - 0.22 * band
+        p.box("bronze", (-0.085, up, -0.085), (0.085, up + 0.11, 0.085))
+    if level < 3:
+        p.box("bronze", (-0.075, 1.16, -0.075), (0.075, 1.2, 0.075))
+    return p
+
+
 def all_of(data, finished):
     """What `finished` lacks. Pieces: {id: (four levels, its marks)}. Same: {id: id of what is drawn in
     its place}. Goods: {item: id of its piece}."""
@@ -1251,6 +1263,8 @@ def all_of(data, finished):
         add(name, make)
     for number, rows in json.loads((data.parent / "crests.json").read_text("utf-8")).items():
         add(f"makers_mark_{number}", lambda n, r=rows: sign(r, n))
+    for bands in (1, 2, 3):
+        add(f"tier_mark_{bands}", lambda n, b=bands: rank(b, n))
     add("rail_track", lambda n: line("track", n))
     add("signal_rope", lambda n: line("rope", n))
     add("signal_rope_on", lambda n: line("rope_on", n))

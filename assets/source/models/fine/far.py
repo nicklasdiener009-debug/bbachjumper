@@ -1055,6 +1055,9 @@ def far(out, areas, name, folder, surfaces):
         if "motion" in does and "axis" in does and thing.name not in extras:
             axis = does["axis"]
             way = {"x": (1, 0, 0), "y": (0, 0, -1), "z": (0, 1, 0)}[axis] if isinstance(axis, str) else (axis[0], axis[2], -axis[1])
+            # of a node that stands upright, the script's z; a turned one has its own directions
+            if "rise" in does and does["motion"] == "level" and thing.matrix_world.to_3x3().col[2].z > .99 and abs(way[1]) < .99:
+                raise ValueError(f"{thing.name}: the axis is in the directions of the script, and this level moves sideways")
             extras[thing.name] = does | {"axis": [float(v) for v in way]}
     for thing in zero:                  # in which states a part is there, whether it moves or not
         does = dict(thing.items())

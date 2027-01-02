@@ -201,8 +201,9 @@ def motion(extras, turn, first=0, table=()):
         elif kind == LEVEL:
             # The same for how full a store is.
             kind, reach = (CLIMB, extras["rise"]) if "rise" in extras else (LEVEL, -math.radians(extras.get("amplitude", 90.0)))
-        elif kind == SIGNAL and extras.get("side", 1) < 0:
-            reach = 1.0
+        elif kind == SIGNAL:
+            # An arm that reaches along +x from a pin along "y" goes up with the angle of motion.hlsl; side -1 is its mirror.
+            reach = -1.0 if extras.get("side", 1) < 0 else 1.0
         elif kind == ROLL:
             turns = float(extras.get("turns", 1.0))  # a smaller wheel turns faster
         elif kind == SCROLL:

@@ -40,6 +40,7 @@ mod stores;
 mod swords;
 mod texts;
 mod times;
+mod trees;
 pub mod tunnel;
 mod view;
 mod voices;
@@ -51,7 +52,8 @@ pub use ff_api::{Calling, Guild, GuildAct};
 pub use ff_building::{Building, Built, Foot, Kind as BuiltKind, Shape};
 pub use ff_combat::{base_names, Shown, FINE};
 pub use ff_factory::{
-    Beginning, BeltView, Power, Signals, Stands, State as MachineState, Traces, View as MachineView, Why, STRENGTHS,
+    Beginning, BeltView, Drive, Joined, Network, Power, Signals, Stands, State as MachineState, Strength, Traces,
+    View as MachineView, Why, STRENGTHS,
 };
 pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Rope, Run, Section, Setting, Tie, Unread,
@@ -69,6 +71,7 @@ pub use gear::Kit;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Roped};
 pub use sizes::SizeSeen;
+pub use trees::Leans;
 pub use view::{
     Alarm, AlarmKind, Animal, Cart, Happened, KnownGround, Me, Note, Other, Outline, OwnRod, Parcel, Party, Point,
     Rockfall, RoundNews, Said, State, TeamMap, Vehicle, POINT_US,
@@ -478,6 +481,11 @@ impl Client {
     /// each goes out or went out.
     pub fn burnt(&self) -> &BTreeMap<(i32, i32), u64> {
         &self.view.burnt
+    }
+
+    /// Patches near by that carts have worn: squares of 2 m, by their number, and how deep, 1 to 4.
+    pub fn tracks(&self) -> &BTreeMap<(i32, i32), u8> {
+        &self.view.tracks
     }
 
     /// Where the chests of the big map stand that are empty, near the player.
@@ -1668,6 +1676,16 @@ impl Client {
     /// What the power network of a machine or gearbox gives and needs.
     pub fn power(&self, entity: EntityId) -> Option<Power> {
         self.factory(entity)?.0.power(entity)
+    }
+
+    /// All about the shaft network that something of the own team hangs on. Walks through the whole network.
+    pub fn network(&self, entity: EntityId) -> Option<Network> {
+        self.factory(entity)?.0.network(self.content(), entity)
+    }
+
+    /// What a shaft between these two would do, before it is laid.
+    pub fn if_joined(&self, a: EntityId, b: EntityId) -> Option<Joined> {
+        self.factory(a)?.0.if_joined(self.content(), a, b)
     }
 
     /// The goods on a belt in ticks along it, from its end to its start.

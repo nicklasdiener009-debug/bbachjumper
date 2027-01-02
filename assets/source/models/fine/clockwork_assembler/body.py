@@ -1,227 +1,250 @@
-"""The Clockwork Assembler, 14 x 12 m, 11 high, stage 4. A concept: outline, the movement, the waiting and the meeting.
+"""Four belts bring plates, wheels, spring barrels and bridges from the south. Two arms run along a long beam of oak: each
+takes a part from its belts and sets it on the table, which turns a quarter after every part. The finished movement slides
+out of the table to the belt in the north. While one kind of part is missing nothing goes on: the arms stand still and the
+red flags beside the belts stand out level.
 
-Three belts bring three kinds of part: wheels from the south west, springs from the south, plates from the south east.
-At the end of each stands an arm with a counterweight, pivoted halfway between its belt and the round setting table.
-The arms only move together: while one belt is still empty the others hold their part, the queue stands behind it and
-the empty place shows a raised flag. Then all three swing up and over at once, set their parts on the table, and the
-ram comes down from under the great crook that reaches over from the north and carries the master wheel.
-
-Drive: the shaft runs north of the table, between the legs of the crook. Each arm carries a 48 tooth wheel on its axle,
-turned to and fro by a 24 tooth pinion that the cam wheel under the table rocks. The finished movement leaves north.
+The main shaft runs along the back; two leather belts lift its turning to the shaft on the beam. The dial in the gable shows
+how far the movement is. The numbers of the round stand in way.py.
 """
-from blast_works.thrift import diet
+import random
+
+from clockwork_assembler.way import *
+from parts.house import gable_roof, paving
 from parts.machine import *
+from parts.works import *
+from power.common import bearing
 
-# near twins drawn as one surface
-SAME = {"oak_dark": "oak", "steel": "iron_forged"}
-
-BACK = 3.4                              # y of the main shaft
-TABLE = V((0, 1.0, 1.02))
-PIN = 1.6                               # height of the arms' axles and of the pins at their ends
-LIE = (1.14, 1.2, 1.05)                 # middle of a wheel, a spring, a plate lying on belt or table; the claws grip it there
-ARMS = (("w", V((-4.5, 1.0, 0)), V((-.45, 1.0, 0))), ("s", V((0, -3.2, 0)), V((0, .55, 0))), ("e", V((4.5, 1.0, 0)), V((.45, 1.0, 0))))
-MOD = .02
-SIDE = .55                              # an arm stands so far beside the line of its parts, which hang clear of it
-RAM = 3.3                               # foot of the ram at rest
-PITCH = 1.4                             # between two waiting parts
-
-
-def arm_frame(i):
-    """Its axle, its turn (local x from the table to the belt) and its length."""
-    _, c, t = ARMS[i]
-    mid, out = (c + t) / 2, c - t
-    turn = turned(0, 0, math.atan2(out.y, out.x))
-    return V((mid.x, mid.y, PIN)) + turn @ V((0, SIDE, 0)), turn, out.length / 2
-
-
-def spline(points, steps=8):
-    p = [V(points[0])] + [V(q) for q in points] + [V(points[-1])]
-    out = []
-    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
-        for i in range(steps):
-            t = i / steps
-            out.append(b + (c - a) * t / 2 + (a - b * 2.5 + c * 2 - d / 2) * t * t + (-a / 2 + b * 1.5 - c * 1.5 + d / 2) * t ** 3)
-    return out + [V(points[-1])]
-
-
-def piece(kind, place=(0, 0, 0)):
-    """A part with its middle here: a wheel, a spring or a plate."""
-    with placed(place):
-        if kind == 0:
-            gear("bronze", 24, .022, .08, spokes=4, bore=.05)
-            rod("steel", (0, 0, -.12), (0, 0, .14), .045, 10)
-        elif kind == 1:
-            sweep("steel", [(.19 * math.cos(a), .19 * math.sin(a), -.14 + .28 * q / 120) for q in range(121) for a in (2 * pi * q / 24,)], .024, round_=0)
-            for z in (-.16, .16):
-                tube("bronze", (0, 0, z - .02), (0, 0, z + .02), .23, .12, 20)
-        else:
-            plate("iron_forged", circle(.3, 8, start=pi / 8), .06, holes=[circle(.09, 12)], edge=.01)
-            for a in range(4):
-                c, s = math.cos(pi * a / 2), math.sin(pi * a / 2)
-                lathe("gold", [(0, .03), (.035, .03), (.02, .1), (0, .11)], (c * .18, s * .18, 0), sides=8)
-
-
-def arm(i):
-    name = ARMS[i][0]
-    pivot, turn, r = arm_frame(i)
-    with moving(f"arm_{name}", pivot, turn, cycle=1):
-        for y in (-.17, .17):
-            plate("iron_forged", [(-.75, -.09), (0, -.22), (r, -.08), (r + .09, 0), (r, .08), (0, .22), (-.75, .09)], .06, (0, y, 0), X90, edge=.012)
-        for x in (r * .35, r * .68):
-            box("bronze", (.09, .42, .07), (x, 0, 0))
-        for y in (-.21, .21):
-            sweep("gold", [(0, y, .2), (r, y, .07)], .022, round_=1)
-        rod("steel", (0, -.66, 0), (0, .66, 0), .055, 12)
-        rod("steel", (r, -SIDE - .1, 0), (r, .24, 0), .035, 10)
-        lathe("stone_cut", [(0, -.23), (.2, -.21), (.27, 0), (.2, .21), (0, .23)], (-.72, 0, 0), X90, 20)
-        for y in (-.19, .19):
-            tube("bronze", (-.72, y - .03, 0), (-.72, y + .03, 0), .285, .25, 20)
-        gear("bronze", 48, MOD, .08, (0, .34, 0), X90, spokes=6, bore=.06)
-    with moving(f"hand_{name}", pivot, turn, cycle=1):
-        tube("bronze", (r, -SIDE - .08, 0), (r, -SIDE + .08, 0), .075, .038, 16)
-        rod("iron_forged", (r, -SIDE, -.06), (r, -SIDE, -.3), .045, 10)
-        for s in (-1, 1):
-            sweep("iron_forged", [(r, -SIDE, -.28), (r + s * .28, -SIDE, -.31), (r + s * .36, -SIDE, -.4), (r + s * .31, -SIDE, -.5)], .022, round_=1)
-    with placed(pivot, turn):
-        for y in (-.57, .57):
-            sweep("oak", [(-.45, y, -PIN), (-.06, y, -.1), (0, y, 0)], .085, round_=1)
-            sweep("oak", [(.45, y, -PIN), (.06, y, -.1), (0, y, 0)], .085, round_=1)
-            tube("bronze", (0, y - .07, 0), (0, y + .07, 0), .12, .06, 16)
-        stack("stone_cut", [(0, 0), (0, .1), (.05, .18)], 1.15, 1.4, (0, 0, -PIN))
-    drop = 72 * MOD / 2
-    with moving(f"pinion_{name}", placed_at(pivot, turn, (0, .34, -drop)), turn, cycle=1):
-        gear("iron_forged", 24, MOD, .1, turn=X90, spokes=0, bore=.035, phase=pi / 24)
-        rod("steel", (0, .28, 0), (0, .76, 0), .035, 10)
-    low = placed_at(pivot, turn, (0, .72, -drop))
-    box("iron_forged", (.16, .16, drop), (low.x, low.y, (PIN - drop) / 2))
-    rod("iron_forged", (low.x, low.y, .2), (TABLE.x, TABLE.y, .2), .05, 8)
-
-
-def placed_at(place, turn, p):
-    return place + turn @ V(p)
-
-
-def parts_on_belts():
-    for i in (0, 2):
-        _, c, _ = ARMS[i]
-        with moving(f"held_{ARMS[i][0]}", (c.x, c.y, LIE[i]), cycle=1):
-            piece(i)
-        for k in range(1, 6):
-            with moving(f"queue_{ARMS[i][0]}_{k}", (c.x, max(-6 + .3, c.y - PITCH * k), LIE[i]), cycle=1):
-                piece(i)
-    c = ARMS[1][1]
-    with moving("held_s", (c.x, c.y, LIE[1]), cycle=1):
-        piece(1)
-
-
-def flags():
-    for name, x, y in (("w", -5.6, 1.6), ("s", 1.2, -3.6), ("e", 5.6, 1.6)):
-        stack("stone_cut", [(0, 0), (0, .14), (.06, .24)], .42, .42, (x, y, 0))
-        rod("iron_forged", (x, y, .2), (x, y, 3.3), .045, 10)
-        lathe("gold", [(0, 3.3), (.09, 3.38), (0, 3.55)], (x, y, 0), sides=12)
-        with moving(f"flag_{name}", (x, y, 2.15), cycle=1):
-            tube("bronze", (0, 0, -.1), (0, 0, .5), .08, .05, 12)
-            plate("leather", [(.07, -.05), (.85, .08), (.6, .22), (.85, .38), (.07, .48)], .025, (0, 0, 0), X90)
-            rod("gold", (.05, 0, .5), (.8, 0, .4), .018, 8)
-
-
-def table():
-    x, y, z = TABLE
-    stack("stone_cut", [(0, 0), (0, .1), (.1, .2)], 1.9, 1.9, (x, y, 0))
-    with placed((x, y, 0)):
-        for a in range(6):
-            c, s = math.cos(pi * a / 3), math.sin(pi * a / 3)
-            sweep("iron_forged", [(c * .72, s * .72, .2), (c * .46, s * .46, .7), (c * .68, s * .68, .9)], .045, round_=1)
-        lathe("oak", [(0, .88), (.82, .88), (.86, .95), (.82, z), (0, z)], sides=32)
-        tube("bronze", (0, 0, .91), (0, 0, .99), .9, .84, 40)
-    with moving("cam_wheel", (x, y, .52), spin="z", ratio=1 / 8):
-        gear("bronze", 36, .024, .09, spokes=6, bore=.05)
-        for a in range(3):
-            c, s = math.cos(2 * pi * a / 3), math.sin(2 * pi * a / 3)
-            lathe("iron_forged", [(0, .04), (.11, .04), (.08, .17), (0, .18)], (c * .28, s * .28, 0), sides=12)
-    with moving("product", (x, y, z + .06), cycle=1):
-        for dz, r in ((0, .36), (.22, .3)):
-            plate("gold", circle(r, 12), .045, (0, 0, dz), holes=[circle(.07, 12)], edge=.008)
-        for a, (dx, dy, t) in enumerate(((-.16, .05, 16), (.14, .08, 12), (.02, -.17, 10))):
-            gear("bronze", t, .022, .05, (dx, dy, .11), spokes=0, bore=.02)
-        for a in range(4):
-            c, s = math.cos(pi * a / 2 + pi / 4), math.sin(pi * a / 2 + pi / 4)
-            rod("steel", (c * .25, s * .25, 0), (c * .25, s * .25, .22), .022, 8)
-
-
-def crook():
-    for side in (-1, 1):
-        leg = spline([(side * 1.25, 4.7, .3), (side * .95, 4.6, 2.2), (side * .25, 4.35, 4.2), (side * .06, 4.2, 5.4)])
-        sweep("iron_forged", leg, [(-.17, -.2), (.17, -.2), (.17, .2), (-.17, .2)], edge=.03)
-        sweep("gold", [p + V((side * .19, 0, 0)) for p in leg], .03, round_=1)
-        stack("stone_cut", [(0, 0), (0, .25), (.12, .4), (.18, .55)], .95, 1.1, (side * 1.25, 4.7, 0))
-    spine = spline([(0, 4.2, 5.2), (0, 3.95, 7.4), (0, 3.35, 9.5), (0, 1.9, 10.65), (0, .35, 10.2), (0, -.45, 8.9), (0, -.2, 7.7), (0, .45, 7.55), (0, .65, 8.05)], 10)
-    for k, (a, b) in enumerate(zip(spine[::5], spine[5::5])):       # tapering to the curl
-        thick = max(.09, .3 * (1 - k / 20))
-        seg = spine[k * 5:k * 5 + 6]
-        sweep("iron_forged", seg, [(-thick, -thick * .8), (thick, -thick * .8), (thick, thick * .8), (-thick, thick * .8)], edge=.02)
-        sweep("gold", [p + V((thick + .015, 0, 0)) for p in seg], .025, round_=1)
-        sweep("gold", [p - V((thick + .015, 0, 0)) for p in seg], .025, round_=1)
-        if k % 2 == 0:
-            tube("bronze", seg[0] - V((0, 0, .09)), seg[0] + V((0, 0, .09)), thick + .12, thick - .02, 16)
-    lathe("gold", [(0, -.28), (.2, -.2), (.28, 0), (.2, .2), (0, .28)], spine[-1], sides=24)
-    # the master wheel in the curl, on an axle from the spine
-    hub = V((0, 1.6, 8.75))
-    rod("steel", hub + V((0, -.25, 0)), (0, 3.6, hub.z), .09, 16)
-    with moving("master_wheel", hub, spin="y", ratio=1 / 8):
-        gear("bronze", 72, .034, .14, turn=X90, spokes=12, bore=.1)
-        tube("gold", (0, -.12, 0), (0, -.07, 0), .72, .62, 48)
-        for k in range(12):
-            a = pi * k / 6
-            lathe("gold", [(0, 0), (.07, 0), (0, .09)], (.95 * math.cos(a), -.08, .95 * math.sin(a)), X90, 8)
-    # the bracket that holds the ram
-    x, y, z = TABLE
-    for s in (-.3, .3):
-        beam("iron_forged", (s * .5, 4.15, 6.1), (s, y, 5.35), .12, .16)
-        sweep("iron_forged", [(s * .5, 4.3, 4.5), (s, 2.9, 4.9), (s, 1.6, 5.3)], .06, round_=1)
-        rod("steel", (s, y, 4.27), (s, y, 5.4), .045, 10)
-    for h in (4.27, 5.35):
-        box("bronze", (.84, .3, .12), (0, y, h))
-    mark("light_1", (0, y - .3, 5.6))
-    lathe("heart", [(0, -.18), (.13, -.1), (.13, .06), (0, .2)], (0, y - .36, 5.55), sides=16)
-    for a in range(6):
-        c, s = math.cos(pi * a / 3), math.sin(pi * a / 3)
-        sweep("iron_forged", [(c * q, y - .36 + s * q, 5.55 + h) for q, h in ((.04, -.24), (.2, -.08), (.19, .12), (.03, .28))], .014, round_=1)
-    with moving("ram", (0, y, RAM), cycle=1):
-        lathe("stone_cut", [(0, 0), (.34, 0), (.38, .08), (.3, .3), (0, .3)], sides=24)
-        tube("bronze", (0, 0, .24), (0, 0, .32), .34, .1, 24)
-        rod("iron_forged", (0, 0, .3), (0, 0, 2.5), .075, 12)
-        box("iron_forged", (.66, .1, .09), (0, 0, .62))
-        lathe("gold", [(0, 2.45), (.13, 2.55), (0, 2.75)], sides=16)
-
-
-def drive():
-    with placed((0, BACK, 0)):
-        with moving("main_shaft", (0, 0, SHAFT), spin="x", ratio=-1.0):
-            shaft(7.0, (-6.5, -3.5, -.7, .7, 3.5, 6.5))
-            gear("bronze", 12, .03, .1, (-1.1, 0, 0), Y90, spokes=0, bore=.045)
-        for x in (-6.5, -3.5, -.7, .7, 3.5, 6.5):
-            stand(x, 0, braced=False)
-    rod("iron_forged", (-1.1, BACK - .2, .9), (-.25, TABLE.y + .9, .52), .05, 8)
-
-
-def goods():
-    belt_in("belt_in_1", -4.5, -6.0, 6.95)
-    belt_in("belt_in_2", 0, -6.0, 2.75)
-    belt_in("belt_in_3", 4.5, -6.0, 6.95)
-    belt_out("belt_out_1", 0, 6.0, 4.05)
-    for k, (x, y) in enumerate(((-4.5, -6), (0, -6), (4.5, -6))):
-        mark(f"way_in_{k + 1}_1", (x, y, 1.0))
-    mark("way_out_1_1", (0, 6, 1.0))
+BEAM_Y, LOW, HIGH = -1.95, 4.35, 5.15           # the beam: its middle, its lower and upper side
+OVER = 5.62                                     # height of the shaft on the beam
+FRONT_Y = BEAM_Y - .30
+DIAL_Z = 7.15
 
 
 def make():
-    table()
-    for i in range(3):
-        arm(i)
-    parts_on_belts()
-    flags()
-    crook()
-    drive()
-    goods()
-    diet(SAME, small=.3, thin=.006, grid=.35)
+    table_()
+    belts()
+    gantry()
+    for arm in ("west", "east"):
+        carriage(arm)
+    for name in PARTS:
+        spot, _, _ = part(name, 0)
+        with moving(f"part_{name}", tuple(spot), part=name):
+            piece(name)
+    drive_()
+    gable()
+    lever(-4.75, -7.7, 0, big=1.25)
+    for x, s in ((-7.0, 1), (-2.5, 1), (2.5, -1), (7.0, -1)):
+        flag(x + s * .82, -4.9, 2.1, f"signal_flag_{'abcd'[[-7.0, -2.5, 2.5, 7.0].index(x)]}", s)
+    mark("slot_drive", (-7.6, 0, SHAFT))
+    mark("slot_mount", (-4.6, -1.75, 3.2))
+    mark("slot_key_part", (1.9, -.9, 1.5))
+    same(steel="iron_forged", iron_cast="iron_forged", oak_dark="oak")
+
+
+def belts():
+    for i, x in enumerate((-7.0, -2.5, 2.5, 7.0)):
+        long = 9.0 + LINE_Y + .50
+        belt_in(f"belt_in_{i + 1}", x, -9.0, long)
+        with placed((x, LINE_Y + .1, 0)):
+            belt_trestle.make()
+        with placed((x, -5.9, 0)):
+            belt_trestle.make()
+        mark(f"port_belt_in_{i + 1}", (x, -9.0, 1.0))
+        mark(f"way_in_{i + 1}_1", (x, LINE_Y - .75, 1.0), wait=True)
+        mark(f"way_in_{i + 1}_2", (x, LINE_Y, 1.0))
+    belt_out("belt_out_1", 0, 9.0, 9.0 - SOUTH_END - .25)
+    for y in (.45, 3.3, 6.1):
+        with placed((0, y, 0)):
+            belt_trestle.make()
+    mark("port_belt_out_1", (0, 9.0, 1.0))
+    mark("way_out_1_1", (0, SOUTH_END, 1.07))
+    mark("way_out_1_2", (0, SOUTH_END + .5, 1.0))
+
+
+def table_():
+    paving(-4.0, 4.0, -5.3, .9, .10, .95)
+    with placed((0, LINE_Y, 0)):
+        round_wall("stone_cut", lambda t: (1.42 - .12 * math.sin(pi * t), .10 + .66 * t), 2, 14, deep=.34)
+        lathe("stone_cut", [(1.1, .76), (1.56, .76), (1.56, .84), (1.48, .88), (0, .88)], sides=48)
+    m, teeth = .05, 72
+    r = m * teeth / 2
+    with moving("table", (0, LINE_Y, 0), table=1.0):
+        gear("bronze", teeth, m, .10, (0, 0, .95), spokes=0, bore=.2, hub=.5)
+        lathe("iron_forged", [(0, 1.0), (1.66, 1.0), (1.66, 1.05), (1.62, TOP), (0, TOP)], sides=64)
+        for q in (1.58, 1.10, .62):
+            tube("bronze", (0, 0, TOP - .01), (0, 0, TOP + .018), q, q - .055, 72, .005)
+        for k in range(4):                          # jaws that hold the movement, and the wheels between them
+            a = pi / 4 + pi / 2 * k
+            with placed(turn=turned(0, 0, a)):
+                box("bronze", (.30, .16, .14), (.66, 0, TOP + .06), edge=.018)
+                box("iron_forged", (.44, .08, .07), (.88, 0, TOP + .05), edge=.012)
+                bolt((.66, 0, TOP + .13), None, .05, "iron_forged")
+                gear("bronze", 20, .030, .045, (1.34, 0, TOP + .05), spokes=4, bore=.04)
+                lathe("iron_forged", [(0, TOP), (.09, TOP), (.07, TOP + .10), (0, TOP + .13)], (1.34, 0, 0), sides=16)
+            with placed(turn=turned(0, 0, a + pi / 4)):
+                gear("bronze", 14, .030, .045, (1.34, 0, TOP + .05), spokes=0, bore=.03)
+                for s in (-1, 1):                   # two rails that lead out between the jaws
+                    box("iron_forged", (.95, .035, .05), (1.08, s * .50, TOP + .02), edge=.006) if k % 2 == 0 else None
+    # the pinion that turns it, from the main shaft
+    mate, a = 18, math.radians(52)
+    far = m * (teeth + mate) / 2
+    px, py = far * math.cos(a), LINE_Y + far * math.sin(a)
+    with moving("table_pinion", (px, py, 0), table=-teeth / mate):
+        gear("iron_forged", mate, m, .16, (0, 0, .95), spokes=0, bore=.04, hub=.2, phase=a + pi + pi / mate)
+        rod("iron_forged", (0, 0, .2), (0, 0, 1.72), .055, 14)
+        gear("iron_forged", 14, .045, .12, (0, 0, 1.5), spokes=0, bore=.05, hub=.16)
+    box("stone_cut", (.44, .44, .22), (px, py, .11), edge=.03)
+    for s in (-1, 1):                               # the smooth way from the table to the belt
+        box("iron_forged", (.05, .50, .08), (s * .50, -.80, TOP + .0), edge=.008)
+    box("iron_forged", (.96, .52, .03), (0, -.76, TOP - .025), edge=.006)
+    for s in (-1, 1):
+        beam("iron_forged", (s * .40, -.72, .10), (s * .40, -.72, TOP - .04), .06, edge=.01)
+
+
+def gantry():
+    for s in (-1, 1):
+        x = s * 8.40
+        box("stone_cut", (1.10, 1.30, .36), (x, BEAM_Y, .18), edge=.04)
+        box("stone_cut", (.92, 1.10, .70), (x, BEAM_Y, .70), edge=.035)
+        box("bronze", (.80, .94, .12), (x, BEAM_Y, 1.10), edge=.02)
+        timber("oak", (x, BEAM_Y, 1.1), (x, BEAM_Y, HIGH + .25), .70, .78, .05, .45)
+        box("bronze", (.80, .88, .34), (x, BEAM_Y, HIGH + .22), edge=.03)
+        box("bronze", (.78, .86, .10), (x, BEAM_Y, LOW - .35), edge=.02)
+        timber("oak", (x, BEAM_Y + .36, 4.05), (x, 2.30, .42), .34, .34, .035, .3)
+        box("stone_cut", (.72, .72, .44), (x, 2.45, .22), edge=.04)
+        arch(x - s * .34, -s, 1.9, 1.55)
+        for z in (1.9, 2.9):
+            for q in (-.2, .2):
+                bolt((x + q, BEAM_Y - .40, z), towards((0, -1, 0)), .07, "bronze")
+        px = s * 4.75                               # posts from behind, clear of the arms
+        box("stone_cut", (.72, .62, .40), (px, BEAM_Y + .12, .20), edge=.04)
+        timber("oak", (px, BEAM_Y + .12, .4), (px, BEAM_Y + .12, LOW), .40, .34, .035, .3)
+        box("bronze", (.46, .40, .14), (px, BEAM_Y + .12, .50), edge=.015)
+        box("bronze", (.46, .40, .14), (px, BEAM_Y + .12, LOW - .12), edge=.015)
+        arch(px - .20, -1, 1.15, 1.0, .05)
+        arch(px + .20, 1, 1.15, 1.0, .05)
+    for z in (LOW + .20, HIGH - .20):
+        timber("oak", (-8.1, BEAM_Y, z), (8.1, BEAM_Y, z), .50, .38, .03, .5)
+    box("iron_forged", (16.1, .44, .03), (0, BEAM_Y, (LOW + HIGH) / 2), edge=.004)
+    # the rail on top, the toothed rack in front and the scale below it
+    box("iron_forged", (15.9, .12, .09), (0, BEAM_Y - .16, HIGH + .045), edge=.012)
+    teeth_ = []
+    step = .03 * pi
+    n = int(15.6 / step)
+    for k in range(n):
+        x = -7.8 + k * step
+        teeth_ += [(x, 0), (x + step * .18, .06), (x + step * .45, .06), (x + step * .63, 0)]
+    plate("iron_forged", [(-7.8, -.09)] + [(7.8, -.09)] + teeth_[::-1], .07, (0, FRONT_Y + .02, LOW + .40), FRONT, edge=0)
+    box("bronze", (15.0, .03, .16), (0, FRONT_Y + .035, LOW + .13), edge=.006)
+    for k in range(61):
+        box("iron_forged", (.02, .02, .13 if k % 5 == 0 else .07), (-7.35 + .245 * k, FRONT_Y + .018, LOW + .13), edge=0)
+    for x in (-6.0, -3.4, 3.4, 6.0):
+        for z in (HIGH - .12,):
+            bolt((x, FRONT_Y + .05, z), towards((0, -1, 0)), .07, "bronze")
+
+
+def arch(x, way, reach, drop, out=0.0):
+    """Half a pointed arch of oak under the beam, from a post at x."""
+    line = [(x + way * reach * (1 - math.cos(t)), LOW - drop * (1 - math.sin(t))) for t in (pi / 2 * i / 10 for i in range(11))]
+    sweep("oak", [(a, BEAM_Y + out, b - .10) for a, b in line], rect(.26, .24), edge=.02)
+
+
+def carriage(arm):
+    x0 = across(arm, 0)
+    y = LINE_Y
+    with moving(f"arm_{arm}", (0, 0, 0), arm=arm):
+        for s in (-1, 1):                           # two cheeks with the slide between them, hung on the rail by wheels
+            box("iron_forged", (.10, .62, 1.05), (s * .46, y + .17, 4.78), edge=.02)
+            box("bronze", (.13, .66, .12), (s * .46, y + .17, 4.34), edge=.015)
+            box("bronze", (.13, .66, .12), (s * .46, y + .17, 5.26), edge=.015)
+            beam("iron_forged", (s * .46, y + .30, 5.36), (s * .46, BEAM_Y - .06, 5.36), .10, .12, edge=.012)
+            lathe("bronze", [(0, -.06), (.17, -.06), (.17, -.045), (.13, -.035), (.13, .035), (.17, .045), (.17, .06), (0, .06)], (s * .30, BEAM_Y - .16, HIGH + .22), X90, sides=28)
+            rod("iron_forged", (s * .30, BEAM_Y - .30, HIGH + .22), (s * .30, BEAM_Y - .02, HIGH + .22), .04, 12)
+        box("iron_forged", (1.02, .08, .60), (0, y - .16, 4.72), edge=.018)
+        box("bronze", (1.06, .10, .10), (0, y - .165, 5.04), edge=.012)
+        box("bronze", (1.06, .10, .10), (0, y - .165, 4.42), edge=.012)
+        for a in (-.40, .40):
+            for z in (4.55, 4.90):
+                bolt((a, y - .205, z), towards((0, -1, 0)), .05, "bronze")
+        box("oak", (.84, .36, .26), (0, y + .04, 5.42), edge=.02)
+        box("bronze", (.16, .03, .34), (0, y - .21, 4.72), edge=.008)
+    r = .30
+    with moving(f"pinion_{arm}", (x0, FRONT_Y - .03, LOW + .46 + r), pinion=arm, radius=r):
+        gear("bronze", 20, .03, .09, turn=X90, spokes=5, bore=.04)
+        rod("iron_forged", (0, -.06, 0), (0, .05, 0), .045, 12)
+    with moving(f"claw_{arm}", (x0, y, TOP + high(arm, 0)), claw=arm):
+        timber("iron_forged", (0, .02, .62), (0, .02, 4.65), .17, .17, .02, .1)
+        for z in (.9, 1.9, 2.9):
+            box("bronze", (.20, .20, .07), (0, .02, z), edge=.01)
+        lathe("bronze", [(0, .36), (.17, .36), (.24, .42), (.24, .54), (.15, .62), (.12, .70), (0, .70)], (0, 0, 0), sides=32)
+        for k in range(3):                          # three fingers
+            a = 2 * pi * k / 3 + .5
+            c, s = math.cos(a), math.sin(a)
+            sweep("iron_forged", [(c * .18, s * .18, .48), (c * .40, s * .40, .46), (c * .47, s * .47, .30), (c * .44, s * .44, .04), (c * .36, s * .36, .0)], rect(.05, .07), edge=.008)
+            lathe("bronze", [(0, -.05), (.05, -.05), (.05, .05), (0, .05)], (c * .40, s * .40, .46), towards((-s, c, 0)), sides=14)
+
+
+def piece(name):
+    if name == "plate":
+        plate("iron_forged", circle(.40, 28), .05, holes=[circle(.07, 12)] + [circle(.06, 10, (.30 * math.cos(a), .30 * math.sin(a))) for a in (.8, 2.36, 3.94, 5.5)], edge=.008)
+        tube("bronze", (0, 0, .02), (0, 0, .035), .395, .36, 40, .003)
+    elif name == "wheel":
+        gear("bronze", 22, .0145, .05, spokes=4, bore=.03)
+        rod("iron_forged", (0, 0, -.06), (0, 0, .09), .022, 10)
+    elif name == "barrel":
+        lathe("bronze", [(0, -.075), (.155, -.075), (.155, .055), (.14, .07), (.12, .07), (.12, .05), (0, .05)], sides=28)
+        sweep("iron_forged", [((.03 + .0125 * t) * math.cos(t * 1.57), (.03 + .0125 * t) * math.sin(t * 1.57), .055) for t in range(8)], .008)
+    else:
+        plate("bronze", hull([(-.27, 0, .09), (0, .05, .13), (.27, 0, .09)]), .035, holes=[circle(.035, 10, (-.27, 0)), circle(.05, 12, (0, .05)), circle(.035, 10, (.27, 0))], edge=.006)
+        for x in (-.27, .27):
+            rod("iron_forged", (x, 0, -.13), (x, 0, .035), .032, 12)
+        lathe("tile_clay", [(0, .0), (.05, .0), (.04, .03), (0, .04)], (0, .05, .0), sides=12)
+
+
+def drive_():
+    with moving("main_shaft", (0, 0, SHAFT), spin="x", ratio=-1.0):
+        shaft(9.0, (-7.6, -4.6, -1.6, 1.6, 4.6, 7.6))
+        for x in (-6.1, 6.1):
+            pulley(x, .32, .20, 5)
+        gear("iron_forged", 20, .045, .12, (2.05, 0, 0), Y90, spokes=5, bore=.05)
+    for x in (-7.6, -4.6, -1.6, 1.6, 4.6, 7.6):
+        stand(x, 0, braced=True)
+    with moving("top_shaft", (0, BEAM_Y, OVER), spin="x", ratio=-.32 / .62):
+        rod("iron_forged", (-7.9, 0, 0), (7.9, 0, 0), .065, 16)
+        for x in (-6.1, 6.1):
+            pulley(x, .62, .20, 6, .065)
+        for x in (-2.3, 2.3):
+            gear("bronze", 24, .035, .10, (x, 0, 0), Y90, spokes=5, bore=.06)
+    for x in (-7.5, -5.3, -2.7, 2.7, 5.3, 7.5):
+        bearing((x, BEAM_Y, OVER), "x", .065, .24, OVER - HIGH)
+    for x in (-6.1, 6.1):
+        strap((x, 0, SHAFT), .32, (x, BEAM_Y, OVER), .62, .18, .012)
+
+
+def gable():
+    """A small house on the middle of the beam for the dial, whose hand goes round once for every movement."""
+    w, y0, y1, eaves = 1.62, -2.85, -1.05, 8.05
+    for s in (-1, 1):
+        for y in (y0 + .1, y1 - .1):
+            timber("oak", (s * w, y, HIGH - .25), (s * w, y, eaves), .22, .22, .022, .2)
+        timber("oak", (s * w, y0, eaves), (s * w, y1, eaves), .22, .22, .022, .2)
+        timber("oak", (s * w, y0, HIGH + .02), (s * w, y1, HIGH + .02), .20, .22, .022, .2)
+    for y in (y0 + .1, y1 - .1):
+        timber("oak", (-w - .2, y, eaves - .02), (w + .2, y, eaves - .02), .20, .22, .022, .2)
+    with placed((0, (y0 + y1) / 2, 0), turned(0, 0, pi / 2)):
+        gable_roof("tile", y1 - y0, 2 * w + .2, eaves + .08, 44, .24, .22, step=.5, seed=8, most=3500)
+    z, y = DIAL_Z - .25, y0 + .1
+    with placed((0, y, z)):
+        tube("bronze", (0, -.14, 0), (0, .10, 0), 1.34, 1.16, 64, .02)
+        lathe("enamel_white", [(0, -.05), (1.18, -.05), (1.18, .05), (0, .05)], turn=X90, sides=64)
+        for k in range(12):
+            a = pi / 6 * k
+            box("iron_forged", (.07 if k % 3 == 0 else .035, .02, .26 if k % 3 == 0 else .15), (.98 * math.sin(a), -.06, .98 * math.cos(a)), turned(0, a, 0), edge=.003)
+        for k, (_, _, _, put, _, _) in enumerate(PARTS.values()):       # a red stud for every part that is set down
+            a = 2 * pi * put
+            lathe("tile_clay", [(0, 0), (.07, 0), (.05, .04), (0, .05)], (.74 * math.sin(a), -.05, .74 * math.cos(a)), FRONT, sides=16)
+        for a in (.79, 2.36, 3.93, 5.50):
+            beam("oak", (1.28 * math.sin(a), 0, 1.28 * math.cos(a)), (1.66 * math.sin(a), 0, 1.5 * math.cos(a)), .12, edge=.012)
+    with moving("dial_hand", (0, y - .10, z), spin="y", ratio=1 / PERIOD):
+        plate("iron_forged", [(-.05, -.34), (.05, -.34), (.03, .60), (.10, .68), (0, .98), (-.10, .68), (-.03, .60)], .025, turn=FRONT, edge=.004)
+        lathe("bronze", [(0, -.03), (.11, -.03), (.09, .03), (0, .05)], turn=towards((0, -1, 0)), sides=24)

@@ -144,6 +144,7 @@ namespace FFPerson
 		ReachOut(Time);
 		Gesture(Time);
 		Unsheathe();
+		Boot();
 		Wait();
 		Strike(Time);
 		WorkSeen(Time);
@@ -378,7 +379,9 @@ namespace FFPerson
 		Extra[Head] = Yawed(-Against * 0.5f) * Extra[Head];
 
 		// Bent low: the hips go down and back over bent knees, the back leans over them, the eyes stay ahead.
-		const bool bLow = W.bCrouches && !Mode.bFlying && !Mode.bRides && !Mode.bClimbs && !Mode.bSwims && Mode.What != Does::Gathering && Mode.What != Does::Stooping && Mode.What != Does::Digging && Mode.What != Does::Reaping;
+		// Who pins another kneels over them, and who gets up goes through a crouch.
+		const bool bBent = W.bCrouches || W.Fight.bDucks || W.Fight.Hold == Grips::Pins || (W.Fight.Hold == Grips::Rises && W.Fight.Since < Grips::Rise * 0.8f);
+		const bool bLow = bBent && !Mode.bFlying && !Mode.bRides && !Mode.bClimbs && !Mode.bSwims && Mode.What != Does::Gathering && Mode.What != Does::Stooping && Mode.What != Does::Digging && Mode.What != Does::Reaping;
 		Crouched += ((bLow ? 1.f : 0.f) - Crouched) * (bStarted ? Ease(9, Time) : 1);
 		Hang += ((bLow && Mode.What == Does::Nothing && !Mode.bCarries && !W.Fight.bHeld ? 1.f : 0.f) - Hang) * (bStarted ? Ease(9, Time) : 1);
 		const auto Bow = [this](int Bone, float Much) { Extra[Bone] = Quat::Round({1, 0, 0}, Crouched * Much) * Extra[Bone]; };
@@ -386,6 +389,10 @@ namespace FFPerson
 		Bow(Spine1, 0.16f);
 		Bow(Spine2, 0.14f);
 		Bow(Neck, -0.20f);
+		// A duck takes head and chest further down, and to the side they lean to.
+		Leant += ((W.Fight.bDucks ? W.Fight.Leans : 0.f) - Leant) * (bStarted ? Ease(9, Time) : 1);
+		if (W.Fight.bDucks) { Bow(Spine3, 0.18f); }
+		for (const int Bone : {Spine1, Spine2}) { Extra[Bone] = Quat::Round({0, 0, 1}, -0.22f * Leant) * Extra[Bone]; }
 		Bow(Head, -0.32f);
 
 		// Knees and back take up a landing.
@@ -444,6 +451,11 @@ namespace FFPerson
 		const Vec Side = Yawed(Hips * 0.1f) * Vec{1, 0, 0};
 		const float Look = Clamp(W.LookUp + GazeUp.At, -1.2f, 1.2f);
 		Extra[Spine3] = Quat::Round(Side, -Look * 0.15f) * Extra[Spine3];
+		// Who carries somebody back or pins them leans into it.
+		if (const float Into = W.Fight.Hold == Grips::Carries ? 0.22f : W.Fight.Hold == Grips::Pins ? 0.18f : 0.f; Into > 0)
+		{
+			for (const int Bone : {Spine1, Spine2, Spine3}) { Extra[Bone] = Quat::Round({1, 0, 0}, Into) * Extra[Bone]; }
+		}
 		Extra[Neck] = Quat::Round(Side, -Look * 0.35f) * Extra[Neck];
 		Extra[Head] = Quat::Round(Side, -Look * 0.50f) * Extra[Head];
 		Gestured(Time);
@@ -1338,7 +1350,25 @@ namespace FFPerson
 	void PersonPose::Wield()
 	{
 		const Fighting& F = W.Fight;
-		if (!F.bHeld || F.bLies) { return; }
+		if (!F.bHeld) { return; }
+		if (F.Hold)
+		{
+			Grapple();
+			return;
+		}
+		Had = 0;
+		if (F.bLies) { return; }
+		if (F.Kick == Grips::Shoves)
+		{
+			// Both open hands from the chest out to where the other one stands.
+			const float Out_ = Smooth(0.5f, Grips::Wind, F.Since) * (1 - Smooth(1.1f, 1.8f, F.Since));
+			for (int Side = 0; Side < 2; ++Side)
+			{
+				const Vec At{Side == 0 ? 0.17f : -0.17f, 1.34f, 0.22f + 0.38f * Out_};
+				LooseHand(Side, Now[M.Arm[Side][Wrist]].P.To(At, Smooth(0, 0.35f, F.Since)), 0, 0.15f);
+			}
+			return;
+		}
 		CloseHand(0);
 		CloseHand(1);
 		const Vec Way_ = F.Way.Unit();
@@ -1367,6 +1397,54 @@ namespace FFPerson
 			return;
 		}
 		if (F.Weapon != 3) { HoldHand(0, F.Hand - Way_ * LeftGrip, Way_); }
+	}
+
+	void PersonPose::Grapple()
+	{
+		const Fighting& F = W.Fight;
+		// In the space of the body: x to the left, y up, z ahead, where the other one stands 0.48 m away, pinned 0.24 m.
+		// Of somebody who lies on the back, ahead is up from the ground. The left hand first.
+		Vec At[2];
+		float Curls = 0.75f;
+		switch (F.Hold)
+		{
+		case Grips::KnockedDown: At[0] = {0.42f, 1.02f, 0.06f}; At[1] = {-0.46f, 0.92f, 0.02f}; Curls = 0.2f; break;
+		case Grips::CoversUp: At[0] = {0.07f, 1.58f, 0.24f}; At[1] = {-0.07f, 1.52f, 0.28f}; Curls = 0.9f; break;
+		case Grips::RollsAway: At[0] = {0.06f, 1.18f, 0.2f}; At[1] = {-0.06f, 1.1f, 0.2f}; Curls = 0.6f; break;
+		case Grips::Rises:
+		{
+			// One hand pushes off the ground, then both come before the chest.
+			const float Up_ = Smooth(0.3f, 1.f, F.Since / Grips::Rise);
+			At[0] = Vec{0.2f, 1.1f, 0.28f};
+			At[1] = Vec{-0.34f, 0.35f, 0.24f}.To(Vec{-0.2f, 1.1f, 0.28f}, Up_);
+			Curls = 0.4f;
+			break;
+		}
+		case Grips::HasHold: At[0] = {0.17f, 1.38f, 0.4f}; At[1] = {-0.17f, 1.34f, 0.42f}; break;
+		case Grips::IsHeld: At[0] = {0.24f, 1.22f, 0.3f}; At[1] = {-0.24f, 1.18f, 0.3f}; break;
+		case Grips::Carries: At[0] = {0.17f, 0.98f, 0.4f}; At[1] = {-0.17f, 0.98f, 0.4f}; break;
+		case Grips::IsCarried: At[0] = {0.2f, 1.36f, 0.24f}; At[1] = {-0.2f, 1.32f, 0.24f}; break;
+		case Grips::Pins: At[0] = {0.14f, 0.62f, 0.34f}; At[1] = {-0.14f, 0.58f, 0.36f}; break;
+		default: At[0] = {0.13f, 1.24f, 0.4f}; At[1] = {-0.13f, 1.18f, 0.42f}; break;
+		}
+		// What is begun: a short move again and again for as long as it is told.
+		const float Beat = 0.5f - 0.5f * std::cos(F.Since * Pi * 4.f);
+		switch (F.Begins)
+		{
+		case 1: At[1] = At[1].To({-0.04f, 1.46f, 0.52f}, Beat); Curls = 0.95f; break;  // a punch
+		case 2: At[0].Y -= 0.12f * Beat; At[1].Y -= 0.12f * Beat; At[0].Z -= 0.08f * Beat; At[1].Z -= 0.08f * Beat; break; // pulled down onto the knee
+		case 3: At[0].Y -= 0.26f * Beat; At[1].Y -= 0.26f * Beat; break;              // down they go
+		case 4: At[0].X += 0.22f * Beat; At[1].X -= 0.22f * Beat; break;              // throwing the arms apart
+		case 5: At[0].X -= 0.2f * Beat; At[1].X -= 0.2f * Beat; break;                // turning it round
+		default: break;
+		}
+		for (int Side = 0; Side < 2; ++Side)
+		{
+			const Vec Hand = Now[M.Arm[Side][Wrist]].P;
+			Gripped[Side] = Had ? Gripped[Side].To(At[Side], Ease(12, W.Seconds)) : Hand.To(At[Side], 0.35f);
+			LooseHand(Side, Gripped[Side], 0, Curls);
+		}
+		Had = F.Hold;
 	}
 
 	/// On a ladder everything follows from the height: a hand or foot stays on its rung, then goes on by two.
@@ -1507,6 +1585,27 @@ namespace FFPerson
 		// From the saddle to the reins, or from the reins to the saddle.
 		Reined = Smooth(0.65f, 1, Up_);
 		TakeReins(Sat, Seat, Reined);
+	}
+
+	/// The right leg comes up to the body, shoots out and comes back: a low kick ends at the knees of the other one.
+	void PersonPose::Boot()
+	{
+		const Fighting& F = W.Fight;
+		if (F.Kick != Grips::Kicks && F.Kick != Grips::KicksLow) { return; }
+		const Place &FlatFoot = M.Rest[M.Leg[1][Foot]], &FlatBall = M.Rest[M.Leg[1][Ball]];
+		const float Up_ = Smooth(0, 0.5f, F.Since) * (1 - Smooth(1.4f, 2.f, F.Since));
+		const float Out_ = Smooth(0.6f, Grips::Wind, F.Since) * (1 - Smooth(1.1f, 1.7f, F.Since));
+		const bool bLow = F.Kick == Grips::KicksLow;
+		const Vec Stands = FlatBall.P, Drawn_{Stands.X, bLow ? 0.25f : 0.45f, 0.12f}, Ends{Stands.X * 0.5f, bLow ? 0.42f : 0.95f, 0.78f};
+		const Vec Sole = Stands.To(Drawn_, Up_).To(Ends, Out_);
+		const Quat Turned_ = Quat::Round({1, 0, 0}, -0.9f * Out_);
+		Feet[1].bLocked = false;
+		Goal G;
+		G.Ball = Here * Sole;
+		G.Ankle = Here * (Sole + Turned_ * (FlatFoot.P - FlatBall.P));
+		G.Foot = Here.R * Turned_ * FlatFoot.R;
+		G.Toe = Here.R * Turned_ * FlatBall.R;
+		BendLeg(1, G, W.Seconds);
 	}
 
 	/// Out of a drawn weapon's movement, the arms go on to where the rules have it.

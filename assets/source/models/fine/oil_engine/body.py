@@ -1,8 +1,10 @@
 """Two oak beams on a stone bridge of pointed arches. In the south each draws the piston of a bronze cylinder, in the
 north each pushes a crank of the same axle, a quarter round apart. The great wheel on that axle turns the pinion of the
-drive shaft that leaves west. Behind the cylinders two copper boilers stand on a brick burner house, with two slim stacks.
+drive shaft that leaves west. Behind the cylinders two copper boilers stand on a brick burner house, with two slim stacks. Three oil burners
+blow their flames into its doors, fed from a copper tank that stands high on a trestle in the west.
 """
 from parts.machine import *
+from parts.works import while_runs
 from power.common import pipe, pipe_end, tiles, ridge
 from oil_engine import sizes as s
 
@@ -17,6 +19,7 @@ def make():
     for side, (x, lead) in s.SIDES.items():
         beam_(side, x, lead)
     burner()
+    burners()
     stacks()
     drive_()
     hall()
@@ -127,7 +130,39 @@ def burner():
                 rivet((x + 1.21 * math.cos(a), y + 1.21 * math.sin(a), z), towards((math.cos(a), math.sin(a), 0)), .028)
         pipe([(x, y, 6.85), (x, y, 7.5), (math.copysign(1.7, x), CYL, 7.5), (math.copysign(1.7, x), CYL, 6.2)], radius=.14, bend=.45)
     pipe_end((-4.5, -9.0, 2.5), (0, -1, 0))
-    pipe([(-4.5, -8.86, 2.5), (-4.5, -7.0, 2.5), (-3.1, -7.0, 2.9)], bend=.4)
+    pipe([(-4.5, -8.86, 2.5), (-4.5, -5.9, 2.5), (-5.7, -4.55, 4.9), (-6.9, -4.55, 4.9), (-6.9, -4.55, 4.3)], bend=.3)
+
+
+def burners():
+    """Bronze bowls on iron legs before the fire doors, each with its valve, and the tank that feeds them."""
+    y = -8.35
+    for n, x in enumerate((-2.4, 0, 2.4)):
+        lathe("iron_cast", [(0, 0), (.24, 0), (.22, .05), (.06, .12), (.05, .42), (0, .42)], (x, y, 0), sides=20)
+        lathe("bronze", [(.05, -.24), (.20, -.22), (.25, -.10), (.25, .10), (.19, .26), (.13, .30), (.13, .22), (.17, .08), (.17, -.08), (0, -.12)], (x, y, .60), towards((0, 1, 0)), sides=28)
+        with while_runs(f"flame_{n + 1}"):
+            lathe("fire", [(.12, .24), (.19, .42), (.15, .68), (.06, .95), (0, 1.10)], (x, y, .60), towards((0, 1, .10)), sides=14)
+            for a in (.4, 2.5, 4.4):
+                lathe("fire", [(.06, .25), (.09, .45), (.04, .72), (0, .85)], (x + .08 * math.cos(a), y, .60 + .08 * math.sin(a)), towards((.16 * math.cos(a), 1, .16 * math.sin(a) + .12)), sides=8)
+        pipe([(x, y - .18, .60), (x, y - .40, .60), (x, y - .40, .30)], radius=.045, bend=.08)
+        with placed((x, y - .40, .84)):
+            rod("iron_forged", (0, 0, -.20), (0, 0, 0), .018, 8)
+            lathe("bronze", [(.10, -.015), (.13, 0), (.10, .015), (.10, -.015)], sides=24)
+            for k in range(3):
+                beam("bronze", (0, 0, 0), (.11 * math.cos(2.09 * k), .11 * math.sin(2.09 * k), 0), .025, .015, edge=.003)
+        box("bronze", (.13, .13, .15), (x, y - .40, .58), edge=.02)
+    pipe([(2.4, y - .40, .28), (-6.0, y - .40, .28), (-6.0, -4.3, .28), (-6.9, -4.3, .28), (-6.9, -4.3, 3.2)], radius=.06, bend=.2, rings=[((q, y - .40, .28), (1, 0, 0)) for q in (-3.6, -1.2, 1.2)])
+    # the tank on its trestle; a strip of glass shows that there is oil in it
+    with placed((-6.9, -4.3, 0)):
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                box("stone_cut", (.42, .42, .25), (sx * .55, sy * .55, .125), edge=.03)
+                beam("oak", (sx * .55, sy * .55, .25), (sx * .45, sy * .55, 3.05), .18, edge=.014)
+            beam("oak", (sx * .45, -.75, 3.10), (sx * .45, .75, 3.10), .20, .18, edge=.014)
+            beam("oak", (sx * .54, -.55, .7), (sx * .46, .55, 2.7), .10, .12, edge=.010)
+        lathe("copper", [(0, -.82), (.38, -.80), (.62, -.70), (.66, -.60), (.66, .60), (.62, .70), (.38, .80), (0, .82)], (0, 0, 3.80), X90, sides=40)
+        for y_ in (-.5, 0, .5):
+            tube("iron_forged", (0, y_ - .05, 3.80), (0, y_ + .05, 3.80), .685, .655, 40, .004)
+        lathe("bronze", [(.16, 0), (.18, .10), (.20, .12), (.20, .17), (0, .22)], (0, .25, 4.42), sides=20)
 
 
 def stacks():
@@ -168,7 +203,7 @@ def hall():
     run = math.hypot(top - eave, (y1 - y0) / 2) + .35
     for side, turn in ((y0, 0.0), (y1, pi)):
         with placed((0, mid, 0), turned(0, 0, turn)):
-            tiles("slate", [(-half - .45, 0), (half + .45, 0), (half + .45, run), (-half - .45, run)], wide=.42, show=.36, long=.66,
+            tiles("tile_clay", [(-half - .45, 0), (half + .45, 0), (half + .45, run), (-half - .45, run)], wide=.42, show=.36, long=.66,
                   place=(0, -(y1 - y0) / 2 - .35 * math.cos(slope), eave + .18 - .35 * math.sin(slope)), turn=turned(slope))
     beam("iron_forged", (-half - .5, mid, top + .30), (half + .5, mid, top + .30), .22, .12, edge=.03)
     for x in (-half - .5, half + .5):

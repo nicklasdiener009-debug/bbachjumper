@@ -80,6 +80,8 @@ mod strays;
 mod tend;
 mod tools;
 mod traces;
+
+mod tracks;
 mod travel;
 mod veins;
 mod village;
@@ -120,6 +122,7 @@ pub use reports::{RaidReport, Taken, Taker, MOST_LINES as MOST_REPORT_LINES, MOS
 pub use signs::{Keeper, SignSeen, Signs, Sold, MOST_SIGNS, MOST_SOLD};
 pub use spiders::Spider;
 pub use state::{Balance, SITE};
+pub use tracks::Track;
 pub use walls::StoreLook;
 
 pub use apprentice::ApprenticeView;
@@ -200,6 +203,7 @@ pub struct World {
     noises: noise::Noises,
     apprentices: apprentice::Apprentices,
     fires: fires::Fires,
+    tracks: tracks::Tracks,
     flocks: flocks::Flocks,
     hour: hour::Hour,
     /// None for a content that the market's tuning doesn't fit.
@@ -350,6 +354,7 @@ impl World {
             noises: Default::default(),
             apprentices: Default::default(),
             fires: Default::default(),
+            tracks: Default::default(),
             flocks: Default::default(),
             hour: Default::default(),
             balance: BTreeMap::new(),
@@ -438,6 +443,7 @@ impl World {
         self.tick_ground();
         self.work_veins();
         self.drift();
+        self.wear_tracks();
         let stays = self.number("away_body_seconds", 300) * STEPS_PER_SECOND;
         let long_gone = self.left.iter().filter(|(_, left)| self.step >= **left + stays).map(|(player, _)| *player);
         let going: Vec<PlayerId> = long_gone.filter(|player| !self.body_has_to_stay(*player)).collect();

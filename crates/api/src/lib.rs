@@ -37,6 +37,8 @@ pub use space::{BodySize, Box3, Ground, Solids};
 
 /// How near to the middle of an ore patch or grove a player gathers from it: all over it.
 pub const GATHER_REACH_MM: u64 = 14_000;
+/// What is built this close to a tree or rock leans on it: when it goes, its stump stays there as dead support.
+pub const LEANS_MM: i32 = 500;
 pub use trip::{Arrival, Size, TripId};
 
 /// No name of a player has more characters. One takes at most 4 bytes.
@@ -53,6 +55,9 @@ pub const STRAYS: u32 = 5 << 29;
 pub const SPIDERS: u32 = 3 << 29;
 /// Grass burns in squares of this size.
 pub const BURN_MM: i32 = 8_000;
+/// The side of a patch that carts wear into the ground, and how many depths of it are told apart.
+pub const TRACK_MM: i32 = 2_000;
+pub const TRACK_LEVELS: u8 = 4;
 /// Who struck or came, when it was a wild beast: this plus its kind (1 a boar, 3 a wolf).
 pub const BEASTS: u32 = 1 << 30;
 /// So many kinds of game there are, see `ff_animals::wild::KINDS`. A message with one more is refused as a whole.
