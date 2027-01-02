@@ -15,9 +15,10 @@ from pathlib import Path
 import numpy as np
 
 CONTENT = Path(__file__).resolve().parents[2] / "content"
-MOST = 32  # boxes of one machine, as of a structure
+MOST = 6  # boxes of one machine: a simple outline, on whose edges nobody catches
 BODY = 0.6  # a person's width, metres
 BAND = (0.15, 1.85)  # heights at which something stops a walking person
+NOTCH = 1.5  # a recess narrower than this is filled, so that nobody catches on an edge
 GAIN = 0.15  # less of the floor opened than this isn't worth the boxes
 
 
@@ -116,6 +117,13 @@ def reached(grid, cell):
     return (grown(seen, by) & ~pad)[edge:-edge, edge:-edge]
 
 
+def closed(grid, cell):
+    """`grid` with its narrow recesses filled; never past its own outline."""
+    by = int(np.ceil(NOTCH / cell / 2))
+    pad = np.pad(grid, 2 * by)
+    return (~grown(~grown(pad, by), by))[2 * by : -2 * by, 2 * by : -2 * by] | grid
+
+
 def rectangles(need):
     """Few rectangles that together are exactly the cells of `need`, the largest first."""
     left, out = need.copy(), []
@@ -148,11 +156,12 @@ def rectangles(need):
 
 def boxes(found, size):
     wide, high, deep = (v / 100 for v in size)
-    for cell in (0.25, 0.5):
+    for cell in (1.0, 1.5):
         grid = filled(found, wide, deep, cell)
         open_ = reached(grid, cell)
-        some = rectangles(~open_)
-        if not open_.any() or open_.mean() < GAIN or len(some) > MOST:
+        solid = closed(~open_, cell)
+        some = rectangles(solid)
+        if solid.mean() > 1 - GAIN or len(some) > MOST:
             continue
         nx, nz = grid.shape
 

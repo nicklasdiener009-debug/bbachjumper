@@ -294,7 +294,9 @@ impl Game {
             self.w.apply(&Command::Player { player: self.me, command }).unwrap();
             self.run(1);
         }
-        panic!("stuck at {:?} on the way to {x}, {z}", self.pos());
+        let mut near = vec![];
+        ff_api::Solids::solids(self.w.building(), &ff_players::body(self.pos(), 3), &mut |b| near.push(*b));
+        panic!("stuck at {:?} on the way to {x}, {z}: {near:?}", self.pos());
     }
 
     /// The nearest place in the ground with this item, not counting the mines.

@@ -5,6 +5,7 @@ mod common;
 
 use common::*;
 use ff_animals::carts::{Cart, Phase, Wait, LEAST_TICKS};
+use ff_api::Solids;
 use ff_api::*;
 use ff_base::{Pos, Rng};
 use ff_content::TransportId;
@@ -631,8 +632,10 @@ fn the_team_rides_along_and_gets_off_on_free_ground() {
     f.g.act(PlayerCommand::Dismount {});
     let off = at(&f, me);
     assert_eq!(off, f.g.w.map().land().on_ground(off.x, off.z));
-    let solid = f.g.w.building().solid(f.home).unwrap();
-    assert!(!solid.overlaps(&ff_players::body(off, 1)), "it isn't in the fence");
+    // The stop is open between its posts: what counts is that nothing solid is where the body is.
+    let mut inside = vec![];
+    f.g.w.building().solids(&ff_players::body(off, 1), &mut |b| inside.push(*b));
+    assert!(inside.is_empty(), "it isn't in the fence: {inside:?}");
 }
 
 #[test]
