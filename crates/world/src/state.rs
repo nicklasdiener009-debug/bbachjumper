@@ -175,7 +175,7 @@ const WORKS: u32 = 88;
 /// Coins the shop has taken. Only there once somebody has bought.
 const RETIRED: u32 = 93;
 /// Which fights are among the small. Only there while there is one.
-const SMALL_FIGHTS: u32 = 100;
+const SMALL_FIGHTS: u32 = 101;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
@@ -1123,5 +1123,18 @@ impl World {
     /// What became of each item outside the factories.
     pub fn balance(&self) -> &BTreeMap<ItemId, Balance> {
         &self.balance
+    }
+}
+
+#[cfg(test)]
+mod numbers {
+    use super::*;
+
+    /// The server writes its own sections behind those of the world (`ff-server`, `game.rs`). One number for two of
+    /// them and no save can be written.
+    #[test]
+    fn no_section_of_the_world_has_a_number_of_the_server() {
+        let of_the_server = [31, 82, 89, 90, 100];
+        assert!(LAYOUTS.iter().all(|(id, _)| !of_the_server.contains(id)));
     }
 }
