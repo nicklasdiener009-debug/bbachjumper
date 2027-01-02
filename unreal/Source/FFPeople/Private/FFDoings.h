@@ -108,6 +108,8 @@ namespace FFPerson
 	/// What the tool in somebody's hand is put together from, or null.
 	inline const FfTool* ToolOf(const FfFrame& Frame, uint32_t Player)
 	{
+		// The own one is not in the list of the others: it is drawn when one looks at oneself.
+		if (int64_t(Player) == Frame.me.player) { return Frame.own_tool.head ? &Frame.own_tool : nullptr; }
 		for (size_t I = 0; I < Frame.tool_count; ++I)
 		{
 			if (Frame.tools[I].player == Player) { return &Frame.tools[I]; }

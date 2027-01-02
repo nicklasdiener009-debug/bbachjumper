@@ -136,6 +136,8 @@ namespace
 			{TEXT("wind_spring"), EKeys::Apostrophe},
 			{TEXT("tool_arm"), EKeys::Backslash},
 			{TEXT("photo"), EKeys::F9},
+			{TEXT("view"), EKeys::LeftBracket},
+			{TEXT("shoulder"), EKeys::RightBracket},
 		};
 	}
 

@@ -120,6 +120,8 @@ private:
 	void Tone(USkeletalMeshComponent* Body, uint32 Look);
 	void Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float Time);
 	void AddVillagers(const UFFLinkSubsystem& Link, const FfFrame& Frame, const FVector& From, TArray<FfBody>& To) const;
+	/// The own player, while they look at themselves from behind: the camera then has the tag `FFBehind`.
+	void AddSelf(const FfFrame& Frame, TArray<FfBody>& To) const;
 	void AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TArray<FfBody>& To);
 	/// Made-up players who go the ways of FFRoutes.h before the camera. Only with -FFRoutes.
 	void AddWalkers(const UFFLinkSubsystem& Link, const FfFrame& Frame, TArray<FfBody>& To);

@@ -1,5 +1,6 @@
 #include "FFPeople.h"
 
+#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -13,6 +14,7 @@
 #include "FFLinkSubsystem.h"
 #include "FFLook.h"
 #include "FFVillagers.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
@@ -903,6 +905,40 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 }
 
 /// Only with -FFRoutes=eight, taps or sizes, for films: two players go that way across the view of somebody who looks north.
+void AFFPeople::AddSelf(const FfFrame& Frame, TArray<FfBody>& To) const
+{
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
+	const UCameraComponent* Camera = Pawn && Player->GetViewTarget() == Pawn ? Pawn->FindComponentByClass<UCameraComponent>() : nullptr;
+	const FfMe& Me = Frame.me;
+	if (!Camera || !Camera->ComponentHasTag(TEXT("FFBehind")) || Me.player < 0)
+	{
+		return;
+	}
+	FfBody Own = {};
+	Own.player = uint32(Me.player);
+	Own.turn = Me.turn;
+	Own.moving = Frame.moving;
+	Own.team = Frame.team->team;
+	Own.feet = Me.feet;
+	Own.look_up = Me.look_up;
+	Own.doing = Me.doing;
+	Own.doing_since = Me.doing_since;
+	Own.at = Me.at;
+	Own.in_hand = Me.in_hand;
+	FMemory::Memcpy(Own.worn, Me.worn, sizeof(Own.worn));
+	Own.look = Me.look;
+	Own.arm_at = Me.arm_at;
+	Own.arm_carries = Me.arm_carries;
+	Own.plates = Me.plates;
+	Own.arm = Me.arm;
+	Own.arm_does = Me.arm_does;
+	Own.body = Me.body;
+	Own.body_before = Me.body_before;
+	Own.body_changed = Me.body_changed;
+	To.Add(Own);
+}
+
 void AFFPeople::AddWalkers(const UFFLinkSubsystem& Link, const FfFrame& Frame, TArray<FfBody>& To)
 {
 	static const std::vector<FFPerson::Leg>* const Way = []() -> const std::vector<FFPerson::Leg>*
@@ -1040,6 +1076,7 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 	AddVillagers(Link, Frame, From, Everybody);
 	AddLineup(Link, Frame, Everybody);
 	AddWalkers(Link, Frame, Everybody);
+	AddSelf(Frame, Everybody);
 	double GleamAway = SeenTo;
 	bool bGleams = false;
 	for (const FfBody& Is : Everybody)
