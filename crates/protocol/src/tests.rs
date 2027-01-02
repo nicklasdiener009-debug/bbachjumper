@@ -109,7 +109,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
     let mut welcome = vec![1, 4, 3, 172, 2, 200, 1, 1];
     welcome.extend([7; 16]);
     welcome.extend(b"\x08JBAAAAAA");
-    welcome.extend([172, 2]);
+    welcome.extend([172, 2, 12]);
     let answered = |number, answer| Answered { number, step: 300, answer };
     let you = OwnBody { pos: Pos::new(1, -1, 2), rest: (1, 2, 300), up: -1, ride: None, crawls: true };
     let place = MountPlace {
@@ -155,6 +155,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
                 map: StateHash([7; 16]),
                 code: JoinCode::from_random(28),
                 world: 300,
+                scale: 12,
             },
             Reliable,
             welcome,
@@ -682,6 +683,11 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         ),
         (Noises { list: vec![crate::NoiseSeen { way: 6, strength: 3 }] }, Reliable, vec![68, 1, 6, 3]),
         (
+            Sizes { step: 5, list: vec![crate::SizeNews { player: PlayerId(4), small: true, changed: false }] },
+            Reliable,
+            vec![85, 5, 1, 4, 1, 0],
+        ),
+        (
             Apprentices {
                 list: vec![crate::ApprenticeSeen {
                     stand: EntityId(3),
@@ -988,6 +994,7 @@ fn the_largest_values_fit() {
         map,
         code: JoinCode::typed(&"x".repeat(100)),
         world: u64::MAX,
+        scale: u8::MAX,
     }
     .encode()
     .is_ok());

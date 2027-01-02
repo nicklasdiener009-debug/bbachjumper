@@ -53,7 +53,7 @@ impl Client {
         let level = ff_api::Ground::storey(&**self.land(), at);
         let here = |p: Pos| ff_api::Ground::storey(&**self.land(), p) == level;
         let nearest = self.land().deposits().filter(|(_, ore)| here(ore.pos)).min_by_key(|(_, ore)| flat(&ore.pos));
-        let within = nearest.filter(|(_, ore)| flat(&ore.pos) <= GATHER_REACH_MM);
+        let within = nearest.filter(|(_, ore)| flat(&ore.pos) <= self.view.own(GATHER_REACH_MM));
         let is = within.and_then(|(_, ore)| self.content().resources.get(usize::from(ore.resource.0)));
         is.map(|r| tool_for(&r.id)).or_else(|| self.tool_for_standing(at)).unwrap_or(Gathers::Axe)
     }

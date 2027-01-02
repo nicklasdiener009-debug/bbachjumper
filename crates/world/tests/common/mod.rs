@@ -246,6 +246,13 @@ impl Game {
         }
     }
 
+    /// Makes a Millcap Bite and eats it: only the small build where the sizes differ.
+    pub fn shrink(&mut self) {
+        self.conjure(&["millcap_bite"]);
+        let item = self.w.content().find_item("millcap_bite").unwrap();
+        self.act(PlayerCommand::Eat { item });
+    }
+
     pub fn try_place(&mut self, id: &str, x: i32, z: i32, turn: u8) -> Result<EntityId, Refusal> {
         let kind = kind(self.w.content(), id);
         let pos = floor(&self.w, size(self.w.content(), &kind).unwrap(), x, z, turn);
@@ -294,7 +301,9 @@ impl Game {
             self.w.apply(&Command::Player { player: self.me, command }).unwrap();
             self.run(1);
         }
-        panic!("stuck at {:?} on the way to {x}, {z}", self.pos());
+        let mut near = vec![];
+        ff_api::Solids::solids(self.w.building(), &ff_players::body(self.pos(), 3), &mut |b| near.push(*b));
+        panic!("stuck at {:?} on the way to {x}, {z}: {near:?}", self.pos());
     }
 
     /// The nearest place in the ground with this item, not counting the mines.

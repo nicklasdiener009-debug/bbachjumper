@@ -83,19 +83,19 @@ impl World {
     /// What lifts along at something heavy, and for how many heaves one counts with it.
     fn help_at(&self, who: Who, kind: &BuildKind, pos: Pos, turn: u8) -> (Help, u64) {
         let Some(space) = outline_space(&self.content, kind, pos, turn) else { return (Help::Nobody {}, 1) };
-        let mates: Vec<Pos> = (self.players.all())
+        let mates: Vec<(Pos, u64)> = (self.players.all())
             .filter(|(id, p)| *id != who.id && p.team == who.team && p.here && !p.put_away)
             .filter(|(id, _)| !self.fights.has_fallen(*id) && !self.fights.is_armed(*id))
-            .map(|(_, p)| p.pos)
+            .map(|(id, p)| (p.pos, self.arm(id, HAND_REACH_MM)))
             .collect();
-        let beside = mates.iter().any(|m| space.distance(*m) <= HAND_REACH_MM);
+        let beside = mates.iter().any(|(m, arm)| space.distance(*m) <= *arm);
         let cranes: Vec<Pos> = self.cranes_near(who.team, pos).collect();
-        let worked = cranes.iter().any(|c| mates.iter().any(|m| c.within(*m, HAND_REACH_MM)));
+        let worked = cranes.iter().any(|c| mates.iter().any(|(m, arm)| c.within(*m, *arm)));
         let pulls = |id| {
             let kind = self.content.transport(id).map(|t| t.kind);
             matches!(kind, Some(TransportKind::Mount | TransportKind::HandCart))
         };
-        let far = self.number("raise_beast_mm", 0);
+        let far = self.length("raise_beast_mm", 0);
         let beast = || {
             let mut own = self.animals.all().filter(|(_, m)| m.team == who.team && pulls(m.kind));
             own.any(|(_, m)| space.distance(m.pos) <= far)
@@ -210,7 +210,7 @@ impl World {
             return Err(Refusal::NotYours {});
         }
         let space = outline_space(&self.content, &outline.kind, outline.pos, outline.turn.get());
-        if space.ok_or(Refusal::NoSuchThing {})?.distance(who.pos) > reach_mm {
+        if space.ok_or(Refusal::NoSuchThing {})?.distance(who.pos) > self.arm(who.id, reach_mm) {
             return Err(Refusal::TooFar {});
         }
         Ok(outline)

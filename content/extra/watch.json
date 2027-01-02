@@ -703,6 +703,19 @@
     "chaff"
    ]
   },
+  "oak_bast": {
+   "machines": [
+    "mill"
+   ],
+   "motion": "hammer",
+   "line": "The hammer beats the bark off a log, a comb draws out long pale fibres and the wood falls away.",
+   "in": [
+    "oak_log"
+   ],
+   "out": [
+    "flax_fibre"
+   ]
+  },
   "fodder": {
    "machines": [
     "joiner_bench"
@@ -8476,6 +8489,10 @@
   "horse_mill": {
    "motion": "drive",
    "line": "A horse walks in a circle and pulls the beam, the shaft turns, and the feed box slowly empties."
+  },
+  "hand_crank": {
+   "motion": "drive",
+   "line": "A wheel with a handle goes round while somebody holds it, and stands still as soon as they let go."
   },
   "wood_engine": {
    "motion": "drive",

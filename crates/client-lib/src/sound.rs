@@ -1168,6 +1168,7 @@ fn heard(client: &Client, h: &Happened) -> Option<Heard> {
                 | PlayerCommand::Put { entity, .. }
                 | PlayerCommand::ResetPin { entity }
                 | PlayerCommand::SetFilter { entity, .. }
+                | PlayerCommand::SetStoreLimit { entity, .. }
                 | PlayerCommand::Wire { to: entity, .. }
                 | PlayerCommand::SetSignal { entity, .. }
                 | PlayerCommand::Refit { entity, .. } => ("SiteChange", Some(entity)),
