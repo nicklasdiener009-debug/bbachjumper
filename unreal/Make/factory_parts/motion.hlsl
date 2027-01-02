@@ -18,6 +18,19 @@ if (What > 1.5 && !bMover)
     return P;
 }
 bool bBelt = What > 0.5 && !bMover;
+// A machine tells more in its third number: 16 times what its arm says (Sign in crates/drawing, 0 while nobody told),
+// its state, and in the fraction how full it is. From here on I.z is only the state.
+int Says = 0;
+float Full = saturate(I.x);
+if (!bBelt && !bMover)
+{
+    Says = (int)floor(I.z / 16.0);
+    I.z -= 16.0 * Says;
+    float Part = frac(I.z);
+    // What doesn't turn has it in place of its phase. What turns and never told stands at half.
+    Full = Part > 0.005 ? saturate((Part - 0.01) / 0.47) : I.y == 0.0 ? Full : 0.5;
+    I.z = floor(I.z);
+}
 // Below -1 the fourth number says when the machine began to build itself: its pieces fall into place, from the ground
 // up. One that isn't there yet shrinks to a point.
 float Lands = 1.0;
@@ -81,8 +94,22 @@ else if (Kind == 2)
 }
 else if (Kind == 4)
 {
-    // Up: it runs. Level: it waits for goods. Down: it is blocked. Folded away: no power.
-    Angle = I.z < 0.5 ? 0.9 : I.z < 1.5 ? 0.0 : -0.9;
+    // Read by its place and by how it moves, so that nobody depends on colour. Up and still: it works. Level and
+    // still: nobody needs it. Level and nodding: it is hungry. Down and still: it is full. It hangs limp without
+    // power, and jerks there when its pin is broken. Half up and trembling: too little power. It waves when somebody
+    // must choose. Folded away: switched off.
+    float Beat = 6.2831853 * Time;
+    Angle = Says == 0 ? (I.z < 0.5 ? 0.9 : I.z < 1.5 ? 0.0 : -0.7)
+          : Says == 1 ? 0.9
+          : Says == 2 ? 0.0
+          : Says == 3 ? -0.35 * max(0.0, sin(Beat * 0.5))
+          : Says == 4 ? -0.7
+          : Says == 7 ? -1.1 + 0.3 * sin(Beat * 2.5) * step(0.5, frac(Time * 0.5))
+          : Says == 8 ? 0.6 * sin(Beat * 0.75)
+          : Says == 9 ? 0.45 + 0.07 * sin(Beat * 4.0)
+          : -1.4;
+    // Its picture repeats, so whole numbers don't show; they tell the colour what the arm says, see `painted`.
+    Slide = dot(Axis, Axis) > 0.0 ? 8.0 + Says : 0.0;
 }
 else if (Kind == 10 || Kind == 11)
 {
@@ -104,11 +131,11 @@ else if (Kind == 12)
 {
     // A pointer that shows how full a store is, which such a thing has in place of its phase.
     Reach = max(length(Axis), 0.0001);
-    Angle = Reach * saturate(I.x);
+    Angle = Reach * Full;
 }
 else if (Kind == 13)
 {
-    To += Axis * 100.0 * saturate(I.x);
+    To += Axis * 100.0 * Full;
     bTurns = false;
 }
 else if (Kind == 7)
@@ -182,7 +209,7 @@ if (bTurns)
     Turn = float4(Axis / Reach * HalfSin, HalfCos);
     float3 From = To - Pivot;
     From += 2.0 * cross(Turn.xyz, cross(Turn.xyz, From) + Turn.w * From);
-    To = Pivot + (Kind == 4 && I.z > 2.5 ? 0.0 : From);
+    To = Pivot + (Kind == 4 && (Says == 6 || (Says == 0 && I.z > 2.5)) ? 0.0 : From);
 }
 if (bBelt)
 {

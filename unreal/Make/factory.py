@@ -192,7 +192,8 @@ def make_surface(clock, pictures, layered):
     g.end(g.turn(g.minus(motion, place), "INSTANCE", "WORLD"), "WORLD_POSITION_OFFSET")
 
     slide = g.node("AppendVector")
-    g.link(g.between((motion, "Slide")), slide, 0)
+    slides = g.between((motion, "Slide"))
+    g.link(slides, slide, 0)
     g.link(g.node("Constant", r=0.0), slide, 1)
     at = g.node("Add")
     g.link(g.coordinate(0), at, 0)
@@ -207,8 +208,17 @@ def make_surface(clock, pictures, layered):
     normal = g.turn(normal, "INSTANCE", "WORLD")
     g.end(normal, "NORMAL")
 
+    def ends(colour, light):
+        """The arm of a machine has the colour of what it says."""
+        painted = g.custom("painted", C=colour, Slide=slides, Time=time, What=what)
+        g.end(painted, "BASE_COLOR")
+        both = g.node("Add")
+        g.link(light, both, 0)
+        g.link((painted, "Shine"), both, 1)
+        g.end(both, "EMISSIVE_COLOR")
+
     if layered:
-        traces_of_use(g, tone, orm, glow, g.between(place), numbers, time, what)
+        traces_of_use(g, tone, orm, glow, g.between(place), numbers, time, what, ends)
         return g.done()
     look = unreal_style.LOOKS["surface"]
     # Where the noise of the paint comes from must not move with the parts.
@@ -221,7 +231,6 @@ def make_surface(clock, pictures, layered):
         "E1": g.coordinate(1), "E2": g.coordinate(2), "Edges": g.scalar("Edges", 0.0), "Edge": g.scalar("Edge", look["edge"]),
         "EdgeWidth": g.scalar("EdgeWidth", look["edge_width"]), "Shade": g.scalar("Shade", look["shade"]),
         "Damp": g.scalar("Damp", look["damp"])}, name="paint")
-    g.end(painted, "BASE_COLOR")
 
     rough = g.node("Multiply")
     g.link((orm, "G"), rough, 0)
@@ -232,12 +241,12 @@ def make_surface(clock, pictures, layered):
     g.link(g.scalar("Metal", 0.0), metal, 1)
     g.end(metal, "METALLIC")
     g.end((orm, "R"), "AMBIENT_OCCLUSION")
-    g.end(g.custom("glow", Sheet=(glow, "RGB"), I=numbers, Time=time, What=what, P=g.between(place), Edge=g.node("Constant", r=0.0)),
-          "EMISSIVE_COLOR")
+    ends(painted, g.custom("glow", Sheet=(glow, "RGB"), I=numbers, Time=time, What=what, P=g.between(place),
+                           Edge=g.node("Constant", r=0.0)))
     return g.done()
 
 
-def traces_of_use(g, tone, orm, glow, place, numbers, time, what):
+def traces_of_use(g, tone, orm, glow, place, numbers, time, what, ends):
     """The colour of layers.py. The place is the one before the part moved, so nothing swims."""
     marks = g.node("VertexColor")
     numbered = {}
@@ -248,13 +257,12 @@ def traces_of_use(g, tone, orm, glow, place, numbers, time, what):
     numbered.pop("Relief")
     made = g.code(layers.CODE, {"C": (tone, "RGB"), "ORM": (orm, "RGB"), "V": marks, "Piece": (marks, "A"), "P": place, **numbered},
                   {"Rough": "float", "Metal": "float", "Shade": "float"}, "traces of use")
-    g.end(made, "BASE_COLOR")
     for pin, end in (("Rough", "ROUGHNESS"), ("Metal", "METALLIC"), ("Shade", "AMBIENT_OCCLUSION")):
         g.end((made, pin), end)
     # The part of `glow` below that knows whether the fire is fed multiplies by 3.
     sheet = g.code("return S * Glow / 3.0 * (1.0 - Cool * saturate(V.r * 0.8 + (1.0 - V.g) * 0.5));",
                    {"S": (glow, "RGB"), "V": marks, **heat}, name="heat")
-    g.end(g.custom("glow", Sheet=sheet, I=numbers, Time=time, What=what, P=place, Edge=(marks, "R")), "EMISSIVE_COLOR")
+    ends(made, g.custom("glow", Sheet=sheet, I=numbers, Time=time, What=what, P=place, Edge=(marks, "R")))
 
 
 def make_water(clock):
@@ -452,6 +460,20 @@ def settle(mesh, level):
     meshes.set_lod_build_settings(mesh, level, settings)
 
 
+def lets_light_out(surface):
+    """Glass, and what glows: a lamp stands inside its glass, a fire inside its coals. With a shadow they would be dark."""
+    return surface.removeprefix("plain_").startswith(("coals", "glass", "melt"))
+
+
+def open_to_light(mesh, levels):
+    for n in range(levels):
+        for section in range(mesh.get_num_sections(n)):
+            slot = meshes.get_lod_material_slot(mesh, n, section)
+            surface = mesh.get_material(slot).get_name().removeprefix("MI_")
+            if surface == "M_Glass" or lets_light_out(surface):
+                meshes.enable_section_cast_shadow(mesh, False, n, section)
+
+
 def make_mesh(name, levels, surfaces, what):
     """All levels as one mesh. The first becomes the mesh, the others are put into it."""
     parts = [bring_in(levels[str(n)]["file"]) for n in range(len(levels))]
@@ -471,6 +493,8 @@ def make_mesh(name, levels, surfaces, what):
             fail(f"{name}: level {n} lost the coordinates that hold its movement")
     if not meshes.set_lod_screen_sizes(mesh, SCREEN_SIZES[what][:len(parts)]):
         fail(f"{name}: the screen sizes were refused")
+    if any(lets_light_out(m) for level in levels.values() for m in level["materials"]):
+        open_to_light(mesh, len(parts))
     # Parts move out of the box around the mesh: hammers rise, belts are cut slanted.
     reach = {"machine": 60.0, "mover": 60.0, "belt": 20.0, "good": 5.0}[what]
     # In one step, because each one builds the mesh again.
@@ -503,6 +527,9 @@ def make_meshes(assets, listed, surfaces, same):
         # A mesh keeps the materials it was made with, so another choice of them is another mesh. For glass there was never
         # another one, so the marks don't speak of it.
         own = sorted({surfaces.own(material, name) for material in used} - {None, "M_Glass"})
+
+        if any(map(lets_light_out, used)):
+            own.append("lets light out")
 
         def new(old):
             if old:

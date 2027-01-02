@@ -334,6 +334,57 @@ def mushrooms():
         broad((.12 - .1 * k, -.13 + .02 * k, .004), 2.2 * k + .4, .12, .07, "5a3612")
 
 
+def speckled(at, r, lean, turn):
+    """A pale cap with dark specks and two fine rings, on a stem that widens below."""
+    with placed(at, turned(lean, lean * .5, turn)):
+        lathe(tint("b9a67c"), [(0, 0), (r * .36, 0), (r * .38, r * .18), (r * .22, r * .6), (r * .20, r * 1.15), (0, r * 1.2)], sides=22)
+        lathe(tint("a98f6a"), [(0, r * 1.10), (r * .9, r * 1.02), (r * .95, r * 1.08), (0, r * 1.3)], sides=36)
+        dome = [(r * .92, r * 1.02), (r * 1.02, r * 1.08), (r * .97, r * 1.34), (r * .74, r * 1.62), (r * .40, r * 1.78), (0, r * 1.84)]
+        lathe(tint("cdbd94"), dome, sides=40)
+        for out, high in ((.985, 1.27), (.80, 1.56)):
+            sweep(tint("8f6f3c"), [(r * out * math.cos(a), r * out * math.sin(a), r * high) for a in (i * pi / 20 for i in range(40))], r * .014, closed=True)
+        for i in range(34):
+            far = .16 + .78 * math.sqrt((i + .5) / 34)
+            a = i * 2.4 + turn
+            # On the dome: between the two corners of its line that lie about it.
+            up = next(p[1] + (q[1] - p[1]) * (p[0] - far * r) / (p[0] - q[0]) for p, q in zip(dome[1:], dome[2:]) if q[0] <= far * r <= p[0] + 1e-9)
+            size = r * (.030 + .022 * ((i * 7) % 5) / 4)
+            lathe(tint("4a3526"), [(0, -size * .5), (size, 0), (0, size * .55)], (far * r * math.cos(a), far * r * math.sin(a), up), sides=9)
+
+
+def millcaps():
+    """Three speckled caps beside a piece of the fallen branch they grew under."""
+    rod("bark", (-.24, .13, .035), (.22, .17, .045), .036, 14)
+    rod("bark", (.05, .155, .05), (.13, .25, .12), .014, 9)
+    for i in range(9):
+        broad((-.2 + .05 * i, .15, .062), i * 2.4, .05, .034, ("5f7a2c", "76903a")[i % 2])
+    for x, y, r, lean, turn in ((-.07, .01, .098, -.12, .4), (.105, .005, .074, .18, 1.9), (.01, -.125, .056, -.16, 3.1)):
+        speckled((x, y, 0), r, lean, turn)
+
+
+def millcap_bite():
+    """A cap folded over a dark berry and pressed flat, held by a blade of grass: made by hand, no meal."""
+    sides = 40
+    for low, high, out, colour in ((0, .040, .150, "b9a67c"), (.052, .100, .146, "cdbd94")):
+        mid = (low + high) / 2
+        lathe(tint(colour), [(0, low), (out * .86, low), (out, mid), (out * .88, high), (out * .5, high + .012), (0, high + .016)], sides=sides)
+    lathe(tint("2f1238"), [(0, .034), (.128, .034), (.142, .046), (.128, .060), (0, .060)], sides=sides)
+    for i in range(20):
+        a = i * 2 * pi / 20
+        bead = .017 + .003 * (i % 3)
+        lathe(tint(("3a1644", "1f0c28")[i % 2]), [(0, -bead), (bead * .87, -bead * .5), (bead * .87, bead * .5), (0, bead)], (.138 * math.cos(a), .138 * math.sin(a), .046), sides=9)
+    for i in range(22):
+        a, far = i * 2.4, .03 + .092 * math.sqrt((i + .5) / 22)
+        size = .0045 + .003 * ((i * 7) % 5) / 4
+        up = .117 - far * .055 if far < .073 else .113 - (far - .073) * .216
+        lathe(tint("4a3526"), [(0, -size * .5), (size, 0), (0, size * .5)], (far * math.cos(a), far * math.sin(a), up), sides=9)
+    for way in (0, pi / 2):
+        c, s = math.cos(way + .5), math.sin(way + .5)
+        sweep(tint("7f9a3a"), [(c * u, s * u, z) for u, z in ((-.10, .004), (-.155, .03), (-.155, .075), (-.125, .106), (-.06, .119), (0, .124), (.06, .119), (.125, .106), (.155, .075), (.155, .03), (.10, .004))], .0055)
+    for turn in (.9, 2.6):
+        broad((0, 0, .124), turn, .075, .030, "7f9a3a")
+
+
 def berry(at, r, colour, seed):
     """Many small beads around a core."""
     x, y, z = at
@@ -955,6 +1006,6 @@ GOODS = {
     "keepsake": (keepsake, 0, True), "folded_hound": plain(folded_hound), "washed_iron_ore": plain(ore, "6e3020", 3), "washed_copper_ore": plain(ore, "2c6a58", 4), "ore_mud": plain(mud), "casting_salt": plain(salt),
          "barley_bread": plain(bread), "barley_pottage": plain(bowl), "small_beer": plain(tankard, "c98a2c", .22), "strong_ale": plain(tankard, "5a2c12", .28),
          "raw_meat": plain(ham, "701a20", "e8c9b4", False), "smoked_meat": plain(ham, "42180e", "a8643a", True), "speed_spring": plain(spring),
-         "wild_mushroom": plain(mushrooms), "blackberries": plain(blackberries), "hazelnuts": plain(hazelnuts), "bird_eggs": plain(bird_eggs),
+         "wild_mushroom": plain(mushrooms), "millcap": plain(millcaps), "millcap_bite": plain(millcap_bite), "blackberries": plain(blackberries), "hazelnuts": plain(hazelnuts), "bird_eggs": plain(bird_eggs),
          "seed_tray": plain(seed_tray), "compost": plain(compost), "pea": plain(pea), "squash": plain(squash), "turnip": plain(turnip), "egg": plain(egg), "honey": plain(honey), "trout": plain(trout), "curd": plain(curd), "whey": plain(whey), "whey_cup": plain(whey_cup), "trail_tea": plain(trail_tea), "marsh_pie": plain(marsh_pie), "field_bowl": plain(field_bowl), "game_pasties": plain(game_pasties), "snare_lure": plain(snare_lure), "grappling_hook": plain(grappling_hook), "linen_cloth": plain(folded_cloth, "linen"),
          "milk": plain(jug, "f8f4e8"), "road_hamper": plain(hamper, "c8b896", "bread"), "ward_hamper": plain(hamper, "e8e4da", "herbs")}

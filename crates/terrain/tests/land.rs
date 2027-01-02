@@ -179,7 +179,8 @@ fn trees_and_rocks_like_a_plain_search() {
         land.solids(&everything, &mut |b| all.push(*b));
         all
     };
-    let stored: usize = (0..4).map(|i| land.things(i % 2, i / 2).len()).sum();
+    let solid = |t: &&Thing| land.thing_kinds()[usize::from(t.kind)].half_mm > 0;
+    let stored: usize = (0..4).map(|i| land.things(i % 2, i / 2).iter().filter(solid).count()).sum();
     assert_eq!(all.len(), stored);
     assert!(stored > 300);
     let mut rng = Rng::new(5, "land test");
@@ -268,6 +269,38 @@ fn numbers_out_of_range_are_refused() {
 }
 
 #[test]
+fn bushes_are_found_by_their_foot_and_stop_nobody() {
+    let mut land = Land::made_up(2, |x, _| x / 40);
+    land.plant("oak", 350, 6000, 0, 0);
+    land.plant("bramble", 0, 0, 1000, -2000);
+    land.plant("hazel", 0, 0, 3000, -2000);
+    let everywhere = Box3 { low: Pos::new(-100_000, -100_000, -100_000), high: Pos::new(100_000, 100_000, 100_000) };
+    let found = |area: &Box3| {
+        let mut found = vec![];
+        land.growing(area, &mut |kind, foot| found.push((kind.name.clone(), foot)));
+        found
+    };
+    let bramble = ("bramble".to_string(), land.on_ground(1000, -2000));
+    assert_eq!(found(&everywhere), [bramble.clone(), ("hazel".to_string(), land.on_ground(3000, -2000))]);
+    let mut small = Box3 { low: bramble.1, high: bramble.1 };
+    assert_eq!(found(&small), [bramble]);
+    small.low.x += 1;
+    small.high.x += 1;
+    assert_eq!(found(&small), []);
+    let mut stands = vec![];
+    land.standing(&everywhere, &mut |kind, _, _| stands.push(kind.name.clone()));
+    assert_eq!(stands, ["oak"]);
+
+    // The tool writes them too.
+    let mut many = 0;
+    golden().land.growing(
+        &Box3 { low: Pos::new(-1 << 30, -1 << 30, -1 << 30), high: Pos::new(1 << 30, 1 << 30, 1 << 30) },
+        &mut |_, _| many += 1,
+    );
+    assert_eq!(many, 60);
+}
+
+#[test]
 fn as_many_ore_places_as_allowed_can_be_counted() {
     let mut pack = golden();
     pack.deposits = vec![pack.deposits[0]; 65_534];
@@ -293,4 +326,101 @@ fn a_place_belongs_to_the_nearest_site() {
         let s = map.site(SiteId(i)).unwrap();
         assert_eq!(map.site_at(s.x, s.z), SiteId(i));
     }
+}
+
+/// A land of twelve steps to the millimetre is the same land, seen twelve times finer.
+#[test]
+fn a_finer_land_is_the_same_land() {
+    const N: i32 = 12;
+    let c = content();
+    for plain in [Map::from_pack(&c, GOLDEN).unwrap(), Map::test_map(&c)] {
+        let fine = plain.at_scale(&c, N).unwrap();
+        assert_eq!((plain.scale(), fine.scale(), fine.land().edge()), (1, N, plain.land().edge() * N));
+        assert!(fine.to_pack() == plain.to_pack(), "the pack is the same at every scale");
+        assert!(fine.at_scale(&c, 1).unwrap() == plain);
+        let big = |p: Pos| Pos::new(p.x * N, p.y * N, p.z * N);
+        let mut rng = Rng::new(5, "fine land");
+        let edge = plain.land().edge() as u64;
+        for _ in 0..4000 {
+            let (x, z) = (rng.below(2 * edge) as i32 - edge as i32, rng.below(2 * edge) as i32 - edge as i32);
+            let (a, b) = (plain.land(), fine.land());
+            // Finer, so up to one of the old millimetres more, never less.
+            assert!((0..N).contains(&(b.height(x * N, z * N) - a.height(x, z) * N)), "height at {x}, {z}");
+            match (a.water(x, z), b.water(x * N, z * N)) {
+                (Some(a), Some(b)) => assert!((0..N).contains(&(b - a * N)), "water at {x}, {z}"),
+                // At the very shore one of the two may still be dry.
+                (None, Some(w)) | (Some(w), None) => {
+                    let w = if a.water(x, z).is_some() { w * N } else { w };
+                    assert!((w - b.height(x * N, z * N)).abs() <= 2 * N, "shore at {x}, {z}");
+                }
+                (None, None) => {}
+            }
+            assert_eq!(a.slope(x, z), b.slope(x * N, z * N));
+            assert_eq!(a.ground(x, z), b.ground(x * N, z * N));
+            assert_eq!(a.country_of(x, z), b.country_of(x * N, z * N));
+            assert_eq!(a.inside(x, z), b.inside(x * N, z * N));
+            assert_eq!(plain.site_at(x, z), fine.site_at(x * N, z * N));
+            let at = a.on_ground(x, z);
+            assert_eq!(plain.river_point(at), fine.river_point(big(at)));
+            let count = |m: &Map, low: Pos, high: Pos| {
+                let mut many = 0;
+                m.solids(&Box3 { low, high }, &mut |_| many += 1);
+                many
+            };
+            // A mine keeps its own size, so what stands over and in it is counted below.
+            if plain.mines().iter().any(|m| m.middle.distance(Pos { y: m.middle.y, ..at }) < 60_000) {
+                continue;
+            }
+            let (low, high) = (at.plus(Pos::new(-9000, -9000, -9000)), at.plus(Pos::new(9000, 9000, 9000)));
+            assert_eq!(count(&plain, low, high), count(&fine, big(low), big(high)), "solids at {x}, {z}");
+        }
+        // Bushes stand where they stood, and are found by their foot there, too.
+        let bushes = |m: &Map, area: &Box3| {
+            let mut found = vec![];
+            m.land().growing(area, &mut |kind, foot| found.push((kind.name.clone(), foot)));
+            found
+        };
+        let all = Box3 { low: Pos::new(-1 << 30, -1 << 30, -1 << 30), high: Pos::new(1 << 30, 1 << 30, 1 << 30) };
+        let (one, other) = (bushes(&plain, &all), bushes(&fine, &all));
+        assert_eq!(one.len(), other.len());
+        for ((name, a), (same, b)) in one.iter().zip(&other) {
+            assert_eq!((name, a.x * N, a.z * N), (same, b.x, b.z));
+            assert!(bushes(&fine, &Box3 { low: *b, high: *b }).contains(&(name.clone(), *b)));
+        }
+        for ((_, a), (_, b)) in plain.deposits().zip(fine.deposits()) {
+            assert_eq!((a.resource, plain.storey(a.pos)), (b.resource, fine.storey(b.pos)));
+            if plain.storey(a.pos) == 0 {
+                assert_eq!((a.pos.x * N, a.pos.z * N), (b.pos.x, b.pos.z));
+            }
+        }
+        // A mine is as big as what is built in it, and its mouth lies where it lay.
+        for (a, b) in plain.mines().iter().zip(fine.mines()) {
+            let (one, other) = (a.shaft_at(0), b.shaft_at(0));
+            assert_eq!((one.x * N, one.z * N), (other.x, other.z));
+            assert!((0..N).contains(&(b.middle.y - a.middle.y * N)));
+            assert_eq!(a.middle.y - a.floor_of(3), b.middle.y - b.floor_of(3));
+            let down = fine.cage_ride(b.shaft_at(b.middle.y)).flatten().unwrap();
+            assert_eq!((fine.storey(down), down.y), (1, b.floor_of(1)));
+        }
+        assert_eq!(plain.drawn_blocks().all().len(), fine.drawn_blocks().all().len());
+        assert_eq!(plain.great_clock().map(big), fine.great_clock().map(|p| big(Pos::new(p.x / N, p.y / N, p.z / N))));
+    }
+}
+
+/// A small body walks on a smooth slope, not on stairs of a millimetre of the landscape.
+#[test]
+fn a_finer_land_has_no_stairs() {
+    let c = content();
+    let fine = Map::test_map(&c).at_scale(&c, 12).unwrap();
+    for x in -40_000..40_000 {
+        let rise = fine.land().height(x + 1, 777) - fine.land().height(x, 777);
+        assert!(rise.abs() <= 2, "{rise} at {x}");
+    }
+}
+
+#[test]
+fn a_land_too_large_for_its_numbers_is_refused() {
+    let c = content();
+    let map = Map::new(&c, Pack::bare(Land::made_up(64, |_, _| 0))).unwrap();
+    assert!(map.at_scale(&c, 16).is_ok() && map.at_scale(&c, 64).is_err() && map.at_scale(&c, 0).is_err());
 }

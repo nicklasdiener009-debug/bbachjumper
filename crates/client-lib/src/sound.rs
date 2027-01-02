@@ -970,7 +970,8 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 }
                 Event::Felled { pos, .. } => {
                     let tree = client.tool_for_standing(pos).is_none_or(|tool| tool == Gathers::Axe);
-                    return Some(("Event.Felled".into(), usize::from(!tree), Some(metres(&pos))));
+                    let which = if client.is_bush(pos) { 2 } else { usize::from(!tree) };
+                    return Some(("Event.Felled".into(), which, Some(metres(&pos))));
                 }
                 // The own one is heard where one listens, that of others where it lies.
                 Event::SpiderStopped { team, pos, why, .. } => {
@@ -1284,7 +1285,8 @@ pub fn walkers(client: &Client) -> Vec<Walker> {
         // Armour is only known of those who have a weapon in the hand; the others wear cloth.
         let sword = client.swords().iter().find(|s| Some(s.player) == player);
         let armour = sword.map_or(0.0, |s| f32::from(((s.gear.0[2] & 3) as u8).max((s.gear.0[3] & 3) as u8)) / 3.0);
-        Walker { key, at, ground: ground(client, feet), in_air, armour, own, friend }
+        let size = client.size_of(player.filter(|_| !own).map(|p| p.0)).factor as f32;
+        Walker { key, at, size, ground: ground(client, feet), in_air, armour, own, friend }
     };
     // Nobody walks as high above the road as those who sit on a cart.
     let sits = |feet: [f64; 3]| {
