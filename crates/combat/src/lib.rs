@@ -9,6 +9,7 @@ mod crossbow;
 mod feet;
 mod fight;
 mod fighter;
+mod hold;
 pub mod maths;
 mod numbers;
 mod place;
@@ -21,9 +22,10 @@ pub use crossbow::{is_stave, Crossbow, CROSSBOW};
 pub use feet::{Around, Reach};
 pub use fight::{Event, Fight, What, MOST_FIGHTERS};
 pub use fighter::{
-    blend, side_of, Fighter, Gear, Input, Parts, Plies, Pose, BRACE, COVERS, DODGE, DOWN, FREE, LIES, OPEN, POWER,
-    RECOVER, RISES, ROLLS, SWING, WIND,
+    blend, side_of, Fighter, Gear, Input, Parts, Plies, Pose, BRACE, COVERS, DODGE, DOWN, FREE, HOLD, LIES, OPEN,
+    POWER, RECOVER, RISES, ROLLS, SWING, WIND,
 };
+pub use hold::{rush, Rush, CARRIED, CARRIES, FELLS, FREES, HELD, HOLDS, KNEES, PINNED, PINS, PUNCHES, TURNS, WAITS};
 pub use numbers::{
     armour_item, armour_of, fine_item, forge_cost, full_wear, good_work, make_of, mend_cost, most_wear, part_goods,
     plies_of, scarred_full, scarred_mend_cost, weapon_of, worn_as, Rules, Shown, Smithed, Spell, BLOWS, BOW, CLASSES,

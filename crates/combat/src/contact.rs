@@ -1,6 +1,7 @@
 //! Blades against blades and bodies, and one step for a pair of fighters.
 use crate::feet::{carry, Around, Reach};
 use crate::fighter::*;
+use crate::hold::{closing, runs};
 use crate::maths::*;
 use crate::numbers::Rules;
 use crate::strike::*;
@@ -331,12 +332,41 @@ fn touch(
     if stopped > 0 {
         pairs.stopped.insert(one.b, stopped);
     }
+    for by in [pairs.first, 1 - pairs.first].into_iter().filter(|by| !walls.lost[*by]) {
+        found.extend(run_into(r, &mut two, by));
+    }
     one.touching |= clash > 0;
     one.clash = one.clash.max(clash);
     let who = [one.a, one.b];
     out.extend(found.into_iter().map(|c| Contact { by: who[c.by], on: who[c.on], ..c }));
     (f[one.a], f[one.b]) = (two[0], two[1]);
 }
+/// Whoever grabs on the run has the other one as soon as the bodies meet, wherever the hands are.
+fn run_into(r: &Rules, f: &mut [Fighter; 2], by: usize) -> Option<Contact> {
+    let (g, other) = (f[by], f[1 - by]);
+    if g.phase != SWING || g.spent != 0 || g.t <= r.strike.hang || !runs(r, &g, closing(&g, &other)) {
+        return None;
+    }
+    let (x, z) = (other.x - g.x, other.z - g.z);
+    let meets = hyp(x, z) < (r.mv.body_gap + CATCH) * MM && (g.floor - other.floor).abs() < TALL;
+    if !meets || turn(atan2(x, z), g.body).abs() > AHEAD {
+        return None;
+    }
+    f[by].spent = 1;
+    Some(Contact {
+        kind: Kind::Hit,
+        by,
+        on: 1 - by,
+        part: 1,
+        pos: v(other.x, other.feet() + 1200 * MM, other.z),
+        dir: v(x, 0, z).unit(),
+        speed: closing(&g, &other) * MM,
+        damage: damage(r, &g, &other, 1),
+    })
+}
+/// Arms reach so much further round somebody than the bodies are apart, in mm, and so far to each side.
+const CATCH: i64 = 60;
+const AHEAD: i64 = 45_000;
 /// What blades that lie against each other do to the arms.
 fn drag(r: &Rules, f: &mut [Fighter], one: &Meeting, live: usize) {
     let strikes = |g: &Fighter| g.phase == SWING && g.spent == 0;
@@ -508,7 +538,9 @@ fn keep_apart(r: &Rules, f: &mut [Fighter], a: usize, b: usize, both: bool) {
     let d = hyp(dx, dz);
     let g = r.mv.body_gap * MM;
     let beside = (f[a].floor - f[b].floor).abs() < TALL;
-    if d < g && beside && f[a].alive && f[b].alive {
+    // two who have hold of each other are kept in place by that
+    let joined = f[a].phase == HOLD && f[a].with == b as i64 + 1 && f[b].with == a as i64 + 1;
+    if !joined && d < g && beside && f[a].alive && f[b].alive {
         let (nx, nz) = if d == 0 { (0, -Q) } else { (dx * Q / d, dz * Q / d) };
         let p = (g - d) / if both { 2 } else { 1 } + 1;
         f[a].x += nx * p / Q;

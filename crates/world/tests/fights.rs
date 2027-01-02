@@ -313,6 +313,48 @@ fn a_bystander_is_neither_moved_nor_interrupted() {
     }
 }
 
+/// A run into somebody and a hold out in the world: both are joined, a save keeps that, and it ends by itself with both at
+/// places where they can stand. At home it takes no life.
+#[test]
+fn two_are_joined_and_part_again() {
+    use ff_combat::{FISTS, FREE, HOLD};
+    for forward in [0, 127] {
+        let mut d = Duel::new(false);
+        let (a, b) = (d.a, d.b);
+        d.act(a, PlayerCommand::Equip { gear: [FISTS, 0, 0, 0].into() }).unwrap();
+        d.act(a, PlayerCommand::Draw {}).unwrap();
+        d.act(b, PlayerCommand::Draw {}).unwrap();
+        d.run(60);
+        let phase = |d: &Duel, who| d.w.fights().fighter(who).unwrap().phase;
+        let (mut steps, mut n) = (0, 0);
+        while n < 1200 && (steps == 0 || phase(&d, b) != FREE) {
+            let near = pos(&d.w, a).distance(pos(&d.w, b)) < if forward > 0 { 2400 } else { 800 };
+            let go = if near && steps == 0 && n % 60 < 20 { POWER } else { 0 };
+            let PlayerCommand::Fight { seen, yaw, pitch, turn, buttons, right, forward: on, .. } =
+                wish(&d.w, 0, (0, 90_000), go, if near { forward } else { 127 })
+            else {
+                unreachable!()
+            };
+            d.act(a, PlayerCommand::Fight { seen, yaw, pitch, turn, reach: 1, buttons, right, forward: on }).unwrap();
+            d.run(1);
+            n += 1;
+            assert_eq!(phase(&d, a) == HOLD, phase(&d, b) == HOLD);
+            if phase(&d, a) == HOLD {
+                steps += 1;
+                if steps == 5 {
+                    let again = loaded(&d.w, &d.w.sections()).unwrap();
+                    assert_eq!(again.sections(), d.w.sections());
+                }
+            }
+        }
+        assert!(steps > 5, "{forward}: never joined");
+        assert!(phase(&d, b) == FREE && d.life(b) == 100_000, "{forward}");
+        let apart = pos(&d.w, a).distance(pos(&d.w, b));
+        assert!(apart < 3000, "{forward}: {apart}");
+        d.act(b, PlayerCommand::Sheathe {}).unwrap();
+    }
+}
+
 /// Whoever loses the connection stands there with the sword until the fight lets them put it away, and can be struck.
 #[test]
 fn leaving_is_no_way_out() {

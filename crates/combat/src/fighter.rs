@@ -1,4 +1,5 @@
 //! One fighter: what is known about it, and where its blade and body are.
+use crate::hold::{PINNED, PINS};
 use crate::maths::*;
 use crate::numbers::Rules;
 use crate::numbers::{make_of, CLOTHS, FITTINGS, GRIPS, HAFTS, HEADS, LINES, MAKES, METALS, SHELLS, WEAPONS, WRAPS};
@@ -173,6 +174,10 @@ macro_rules! fighter {
             pub down: i64,
             /// What they have lost since then, in hundredths of a point.
             pub taken: i64,
+            /// Whom they have hold of or who has hold of them, as their number in the list and one more; 0 is nobody.
+            pub with: i64,
+            /// What they are about to do in a hold, see `hold`.
+            pub act: i64,
             /// What they fight with and wear. It belongs to the player, not to the fight: it is not in the bytes, and
             /// whoever reads a fight gives it again with `Fight::arm`.
             pub gear: Gear,
@@ -207,7 +212,7 @@ macro_rules! fighter {
                 $($(self.$field.put(out);)*)*
                 $(self.$list.iter().for_each(|n| n.put(out));)*
                 $(self.$flag.put(out);)*
-                let late = [self.steady, self.down, self.taken];
+                let late = [self.steady, self.down, self.taken, self.with, self.act];
                 if late != [0; LATE.len()] {
                     // the last flag carries the news that more follows
                     out.pop();
@@ -231,7 +236,7 @@ macro_rules! fighter {
                     if late == [0; LATE.len()] {
                         return Err(Bad::Value);
                     }
-                    [f.steady, f.down, f.taken] = late;
+                    [f.steady, f.down, f.taken, f.with, f.act] = late;
                 }
                 // the gear stays the plain one
                 Ok(f)
@@ -240,11 +245,11 @@ macro_rules! fighter {
     };
 }
 
-/// Saves from before fighters could be knocked down lack three numbers. They only follow when one of them isn't zero,
+/// Saves from before fighters could be knocked down lack five numbers. They only follow when one of them isn't zero,
 /// and then the last flag says so.
 const LATER: u8 = 2;
-/// The least and most of `steady`, `down` and `taken`.
-pub(crate) const LATE: [(i64, i64); 3] = [(0, 1000), (0, 10_000), (0, 1_000_000)];
+/// The least and most of `steady`, `down`, `taken`, `with` and `act`.
+pub(crate) const LATE: [(i64, i64); 5] = [(0, 1000), (0, 10_000), (0, 1_000_000), (0, 64), (0, 5)];
 
 fn longest(low: i64, high: i64) -> i64 {
     if low.abs() > high {
@@ -302,14 +307,14 @@ fighter! {
     dodge [-200 200],
     /// The way of the dodge, in percent.
     dodge_x dodge_z [-100 100],
-    /// Which part of a strike this is: `FREE` to `DOWN`.
-    phase [0 5],
+    /// Which part of a strike this is: `FREE` to `HOLD`.
+    phase [0 6],
     /// For how many steps.
     t [-100 1_000_000],
     /// From where on the clock it comes.
     side [-180_000 180_000],
     /// 1 once this strike has met something. During the wind-up: minus its length. More after a shot, see `LOOSED`.
-    spent [-600 4],
+    spent [-600 5],
     /// Steps left in which a stopped blade waits to hear what became of it.
     caught [0 100],
     /// Steps left in which no strike can begin, because the other one is still waiting.
@@ -343,6 +348,8 @@ pub const RECOVER: i64 = 3;
 pub const OPEN: i64 = 4;
 /// Knocked down. What they do there is in `spent`, from `LIES` to `RISES`; `down` counts all steps of it.
 pub const DOWN: i64 = 5;
+/// Joined to somebody else, see `hold`. What they are in it is in `spent`.
+pub const HOLD: i64 = 6;
 pub const LIES: i64 = 0;
 pub const COVERS: i64 = 1;
 pub const ROLLS: i64 = 2;
@@ -350,6 +357,8 @@ pub const RISES: i64 = 3;
 /// A body takes this long to fall, and is then this high, in percent.
 const FALLS: i64 = 12;
 const FLAT: i64 = 40;
+/// So high is somebody who kneels over another one.
+const KNEELS: i64 = 65;
 /// Where on the clock a blade direction lies: 0 above, 90 left, -90 right, 180 below. None in the middle.
 pub fn side_of(yaw: i64, pitch: i64) -> Option<i64> {
     let y = pitch - 30_000;
@@ -398,6 +407,8 @@ impl Fighter {
                 FLAT + (100 - FLAT) * self.t.clamp(0, r.ground.rise_steps) / r.ground.rise_steps.max(1)
             }
             DOWN => 100 - (100 - FLAT) * self.down.min(FALLS) / FALLS,
+            HOLD if self.spent == PINNED => 100 - (100 - FLAT) * self.down.min(FALLS) / FALLS,
+            HOLD if self.spent == PINS => 100 - (100 - KNEELS) * self.down.min(FALLS) / FALLS,
             _ => 100,
         }
     }

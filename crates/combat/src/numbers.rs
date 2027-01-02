@@ -169,6 +169,39 @@ numbers! {
         // so long after getting up nothing puts them down or staggers them again
         steady_steps,
     }
+    /// Two bodies that are joined, see `hold`.
+    Joined "hold" {
+        // 0 in a world without holds
+        most_steps,
+        carry_steps,
+        pin_steps,
+        gap_mm,
+        push_mm_s,
+        carry_mm_s,
+        // a grab at this speed is run into somebody; with so much force it carries them back or brings both down
+        rush_mm_s,
+        drive_mm_s,
+        fell_mm_s,
+        ready_pct,
+        aside_pct,
+        // so long stands open whose run failed or who was pushed off
+        fail_steps,
+        off_steps,
+        rest_steps,
+        punch_steps,
+        punch_cost,
+        punch_harm_pct,
+        knee_steps,
+        knee_cost,
+        knee_harm_pct,
+        knee_breath,
+        fell_steps,
+        fell_cost,
+        free_steps,
+        free_cost,
+        turn_cost,
+        wall_harm_pct,
+    }
     /// What a piece of armour lets through of each kind of blow, and what its weight costs in speed and breath,
     /// all in percent.
     Make "armour" {
@@ -705,6 +738,7 @@ pub struct Rules {
     pub casting: Casting,
     pub grab: Grab,
     pub ground: Floor,
+    pub hold: Joined,
     pub armour: [Make; 4],
     pub lines: [Line; 6],
     pub shells: [Shell; 10],
@@ -827,6 +861,11 @@ impl Rules {
                 Floor::read(content)?
             } else {
                 Floor::default()
+            },
+            hold: if content.balance.contains_key("fight_hold_most_steps") {
+                Joined::read(content)?
+            } else {
+                Joined::default()
             },
             guard: Guard::read(content)?,
             mv: Move::read(content)?,

@@ -514,7 +514,10 @@ enum {
     FF_GUARDS = 5, FF_STEPS_ASIDE = 6,
     FF_LIES = 7,  /* on the ground and out of the fight */
     /* knocked down, still in the fight: lies there, covers up, rolls away, gets up */
-    FF_KNOCKED_DOWN = 8, FF_COVERS_UP = 9, FF_ROLLS_AWAY = 10, FF_RISES = 11
+    FF_KNOCKED_DOWN = 8, FF_COVERS_UP = 9, FF_ROLLS_AWAY = 10, FF_RISES = 11,
+    /* joined to the nearest other one who is the other half of it: a hold on the feet, carried back after
+     * somebody ran into them, and on the ground. The first of each two is the one who has hold */
+    FF_HAS_HOLD = 12, FF_IS_HELD = 13, FF_CARRIES = 14, FF_IS_CARRIED = 15, FF_PINS = 16, FF_IS_PINNED = 17
 };
 
 /* Somebody with a sword in the hand, at the moment that is drawn. Whoever is also in FfFrame.bodies has
@@ -528,7 +531,9 @@ typedef struct FfSword {
     float reach, lift;  /* how much further out and higher the hands are, in metres */
     uint32_t doing;
     uint32_t stab;      /* 1: a thrust, 0: a cut */
-    uint32_t spent;     /* 1: this strike has met something and does no more harm */
+    uint32_t spent;     /* 1: this strike has met something and does no more harm. In a hold (FF_HAS_HOLD and on): what
+                         * they begin to do, 0 nothing, 1 a punch, 2 a knee, 3 a takedown, 4 getting free, 5 turning it
+                         * round */
     float since;        /* seconds since `doing` began */
     float length;       /* seconds that FF_WINDS_UP takes in all */
     float side;         /* from where on the clock a strike comes or a guard covers, in degrees: 0 above,

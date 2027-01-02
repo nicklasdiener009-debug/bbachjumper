@@ -4,7 +4,9 @@ use crate::packed::{self, Packed};
 use crate::{ServerMessage, LARGEST_LOSSY};
 use ff_api::{Axis, GearCode, PlayerCommand, PlayerId, TeamId};
 use ff_base::{wire_struct, Bad, Pos, Reader, Wire};
-use ff_combat::{Field, Fighter, DOWN, FREE, LIES, OPEN, RECOVER, RISES, SWING, WIND};
+use ff_combat::{
+    Field, Fighter, DOWN, FREE, HOLD, HOLDS, LIES, OPEN, PINNED, RECOVER, RISES, SWING, TURNS, WAITS, WIND,
+};
 
 /// The parts of a body that can be hurt.
 pub const PARTS: usize = ff_combat::PARTS_OF_BODY.len();
@@ -138,6 +140,9 @@ ff_base::wire_enum! {
         7 Lies {},
         /// Was knocked down and is still in it: lies there, covers up, rolls away or gets up, as `ff_combat` counts `spent`.
         8 Down { how: u8 },
+        /// Joined to the nearest other one in a hold: what they are in it, and what they are about to do, as in
+        /// `ff_combat::hold`.
+        9 Holds { role: u8, act: u8 },
     }
 }
 
@@ -162,6 +167,9 @@ impl Blade {
             SWING => SwordDoing::Strikes { stab: f.stab, spent: f.spent != 0 },
             RECOVER => SwordDoing::Recovers {},
             OPEN => SwordDoing::Reels {},
+            HOLD => {
+                SwordDoing::Holds { role: f.spent.clamp(HOLDS, PINNED) as u8, act: f.act.clamp(WAITS, TURNS) as u8 }
+            }
             DOWN => SwordDoing::Down { how: f.spent.clamp(LIES, RISES) as u8 },
             _ if f.dodge > 0 => SwordDoing::StepsAside {},
             _ if f.braced => SwordDoing::Guards {},
@@ -221,6 +229,10 @@ impl Blade {
                 let how = i64::from(how).min(RISES);
                 (f.spent, f.down) = (how, if how == LIES { f.t } else { 1000 });
                 DOWN
+            }
+            SwordDoing::Holds { role, act } => {
+                (f.spent, f.act, f.down) = (i64::from(role).min(PINNED), i64::from(act).min(TURNS), 1000);
+                HOLD
             }
             SwordDoing::Guards {} => {
                 (f.braced, f.guard, f.guard_side) = (true, f.t, f.side);
