@@ -360,3 +360,31 @@ fn the_height_comes_back_with_the_same_piece_until_it_is_put_away() {
     me.grip.choose(Some(floor));
     assert_eq!(height(&mut me), low);
 }
+
+/// In a tight room a post just in front of an opening does not keep a line from it.
+#[test]
+fn an_opening_behind_a_post_is_reached() {
+    let mut me = Player::new();
+    let hearth = me.content.find_machine("hearth").unwrap();
+    // Turned until the exit looks at the player.
+    let (turn, port) = (0..4u8)
+        .find_map(|t| {
+            let ports = &me.content.machine(hearth).unwrap().ports;
+            let toward = |p: &&ff_content::Port| p.flow == ff_content::Flow::Out && p.out.quarter_turns(t).z == -1;
+            ports.iter().find(toward).map(|p| (t, p.pos.quarter_turns(t)))
+        })
+        .expect("a hearth has an exit");
+    let pos = Pos::new(-port.x, 0, 9000 - port.z);
+    let kind = BuildKind::Machine { id: hearth };
+    me.scene.add(&me.content, EntityId(1), What::Block { kind, pos, turn });
+    // A post half way along the look at the exit.
+    let exit = [0.0, f64::from(port.y) / 1000.0, 9.0];
+    let post = What::Block { kind: me.piece("timber_post"), pos: Pos::new(0, 0, 8000), turn: 0 };
+    me.scene.add(&me.content, EntityId(2), post);
+    me.at = exit;
+    me.grip.choose(Some(Choice::Line(me.content.find_transport("belt_1").unwrap())));
+    let shown = me.frame(0, 0, FRAME);
+    let ghost = shown.proposal.map(|p| p.ghost);
+    let Some(Ghost::Line { from: Some(from), .. }) = ghost else { panic!("{ghost:?}") };
+    assert_eq!(from.port.entity, EntityId(1));
+}
