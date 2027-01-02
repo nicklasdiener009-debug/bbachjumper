@@ -1,4 +1,4 @@
-//! Armour for the further places. The goods are data that may not be there yet, so the test adds them to a copy.
+//! Armour for the further places.
 
 mod common;
 
@@ -8,7 +8,7 @@ use ff_combat::{worn_as, Smithed};
 
 #[test]
 fn plate_for_shoulders_and_feet_is_smithed_worn_and_saved() {
-    let mut g = Game::new(with_plate());
+    let mut g = Game::new(easy_content(true));
     let bob = g.join("Bob", 0);
     let shoulders = Smithed::Armour { part: 3, make: 3 };
     let feet = Smithed::Armour { part: 7, make: 3 };
