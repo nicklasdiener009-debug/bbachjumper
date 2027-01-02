@@ -712,14 +712,15 @@ impl Lobby {
         self.home.as_mut().filter(|_| self.inside)?.ended().inspect(|_| self.home = None)
     }
 
-    /// Where a world of our own can go back to. Not to where it is.
+    /// Where a world of our own can go back to. Not to where it is. One of less than a minute ago counts, too: the
+    /// server saves just before a lot is taken down.
     fn older(&self, world: u64) -> Vec<Older> {
         let moments = ff_save::moments(&self.place(world));
         let newest = moments.first().map_or(0, |m| m.step);
         let days = |m: &ff_save::Moment| m.written.elapsed().map_or(0, |d| d.as_secs() / 86_400);
         let minutes = |step| (newest - step) / (60 * ff_base::STEPS_PER_SECOND);
-        let all = moments.iter().map(|m| Older { step: m.step, minutes: minutes(m.step), days: days(m) });
-        all.filter(|m| m.minutes > 0).collect()
+        let all = moments.iter().skip(1).map(|m| Older { step: m.step, minutes: minutes(m.step), days: days(m) });
+        all.collect()
     }
 
     /// Minutes since a world of our own was saved last. Nothing for one that isn't here.

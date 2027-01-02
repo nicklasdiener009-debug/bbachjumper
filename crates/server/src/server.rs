@@ -536,7 +536,9 @@ impl Server {
             };
             let step = place.game.step();
             // A lot is taken down at once: the world is saved first, which it can be only between two ticks.
-            let big = guest.at.is_none() && guest.takes_down_many() && place.needs_point();
+            let (building, team) = (place.game.world.building(), guest.team);
+            let is_ours = |e| building.get(e).is_some_and(|b| b.team == team);
+            let big = guest.at.is_none() && place.needs_point() && guest.takes_down_many(is_ours);
             if big && !step.is_multiple_of(STEPS_PER_TICK) {
                 return Ok(());
             }

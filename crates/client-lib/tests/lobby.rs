@@ -701,11 +701,11 @@ fn a_healthy_world_goes_back_when_the_player_chooses() {
     assert!(later > evening);
 
     let mut ada = Home { lobby: lobby(folder.0.join("Ada")), game: None };
-    assert_eq!(
-        ada.lobby.ask(&json!({"ask": "older", "world": 1})),
-        json!([]),
-        "less than a minute is not worth a line"
-    );
+    // Less than a minute ago counts, too: it may be the save of just before a mistake. Not where the world is now.
+    let older = ada.lobby.ask(&json!({"ask": "older", "world": 1}));
+    let older = older.as_array().unwrap();
+    assert!(older.iter().any(|m| m["step"] == evening && m["minutes"] == 0), "{older:?}");
+    assert!(older.iter().all(|m| m["step"] != later), "{older:?}");
     // A moment that isn't there: the world stays, and is not called damaged.
     ada.send(json!({"do": "play_world", "world": 1, "back_to": evening + 3}));
     until(&mut [&mut ada], "it is told", |h| h[0].link()["state"] == "ended");

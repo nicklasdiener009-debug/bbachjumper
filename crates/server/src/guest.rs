@@ -794,14 +794,15 @@ impl Guest {
         Ok(())
     }
 
-    /// The next command that may be carried out in this step. `walked`: the number of the
-    /// last movement that is inside the body already.
     /// The next command takes down so much that the player may want the world of before it back.
-    pub fn takes_down_many(&self) -> bool {
+    /// `is_ours` tells what of it stands and is the team's own: the rest would be refused.
+    pub fn takes_down_many(&self, is_ours: impl Fn(EntityId) -> bool) -> bool {
         let next = self.waiting.front().map(|(_, n)| &n.command);
-        matches!(next, Some(PlayerCommand::RemoveMany { entities }) if entities.iter().count() >= MANY)
+        matches!(next, Some(PlayerCommand::RemoveMany { entities }) if entities.iter().filter(|e| is_ours(*e)).count() >= MANY)
     }
 
+    /// The next command that may be carried out in this step. `walked`: the number of the
+    /// last movement that is inside the body already.
     pub fn next_command(&mut self, step: u64, walked: u32) -> Option<(u32, PlayerCommand)> {
         let counts = match &self.waiting.front()?.1.command {
             PlayerCommand::SetRoute { .. } => ROUTE_COUNTS_AS,

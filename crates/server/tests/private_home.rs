@@ -143,6 +143,9 @@ fn the_world_is_saved_before_a_lot_is_taken_down() {
     let count = |s: &Stage| s.server().game().world.building().all().count();
     let (before, moments) = (count(&s), |s: &Stage| ff_save::moments(&s.folder.0));
     let old = moments(&s)[0].step;
+    // Nobody fills the folder with saves by naming what isn't there.
+    let invented: Vec<EntityId> = (900_000..900_010).map(EntityId).collect();
+    assert!(s.attempt(ada, PlayerCommand::RemoveMany { entities: Marked::new(&invented).unwrap() }).is_err());
     s.act(ada, PlayerCommand::RemoveMany { entities: Marked::new(&chests[..2]).unwrap() });
     s.run(30);
     assert_eq!(moments(&s)[0].step, old, "not for a few");

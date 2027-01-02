@@ -32,10 +32,11 @@
 //! anywhere so never pushes out the older saves.
 //!
 //! **Older saves:** one that is no longer among those is renamed to `.older`, and thinned out
-//! by how much was played since: the oldest from the last half hour, one from up to an hour
-//! ago, up to two, four, eight and so on. So a world of any age has a few, and a mistake that
-//! nobody noticed for hours can still be undone. They have no logs. Only going back uses
-//! them, when no save above will do. When the disk is full they are the first to go.
+//! by how much was played since: the newest four stay, because after going back the player may
+//! want to go one step further. Of those before them stay the oldest from half an hour, one from
+//! up to an hour, up to two, four, eight and so on. So a world of any age has a few, and a
+//! mistake that nobody noticed for hours can still be undone. They have no logs. Only going back
+//! uses them, when no save above will do. When the disk is full they are the first to go.
 //!
 //! **Recovery** takes the newest save it can read, say 7, and replays *all* logs from 7
 //! on, in order. So it makes no difference how far step 3 came: without save 8, logs 7
@@ -97,6 +98,9 @@ pub const KEPT_SAVES: usize = 5;
 /// and so on. Tests play only a few steps.
 const FIRST_SPAN: u64 = if cfg!(test) { 10 } else { 30 * 60 * STEPS_PER_SECOND };
 
+/// The newest of the older saves stay, whatever their span.
+pub(crate) const KEPT_OLDER: usize = 4;
+
 fn save_name(number: u64) -> String {
     format!("{number:010}.save")
 }
@@ -123,14 +127,24 @@ fn older_saves(files: &[String]) -> BTreeSet<(u64, u64)> {
     files.iter().filter_map(read).collect()
 }
 
-/// Which of them stay when the world is at step `now`: the oldest one of each span.
-fn thinned(older: &BTreeSet<(u64, u64)>, now: u64) -> BTreeSet<(u64, u64)> {
-    let mut spans = BTreeMap::new();
-    for save in older {
+/// Which of them stay: the newest few, and of the others the oldest one of each span before those.
+fn thinned(older: &BTreeSet<(u64, u64)>) -> BTreeSet<(u64, u64)> {
+    let (mut newest, mut spans) = (older.clone(), BTreeMap::new());
+    let others: Vec<_> = (KEPT_OLDER..older.len()).filter_map(|_| newest.pop_first()).collect();
+    let now = newest.first().map_or(0, |save| save.0);
+    for save in &others {
         let spans_ago = now.saturating_sub(save.0) / FIRST_SPAN;
         spans.entry(spans_ago.checked_ilog2().map_or(0, |n| n + 1)).or_insert(*save);
     }
-    spans.into_values().collect()
+    spans.into_values().chain(newest).collect()
+}
+
+#[test]
+fn the_newest_older_saves_stay() {
+    // All of one span, as after going back behind a few saves of five minutes each.
+    let older: BTreeSet<(u64, u64)> = (1..=8).map(|n| (n, n)).collect();
+    let stay: Vec<u64> = thinned(&older).into_iter().map(|(step, _)| step).collect();
+    assert_eq!(stay, [1, 5, 6, 7, 8]);
 }
 
 /// Saves that somebody went back behind, when setting them aside was cut short: numbers only
@@ -240,7 +254,7 @@ fn clean(disk: &dyn Disk, unusable: &BTreeSet<u64>) -> Result<(), Error> {
         }
     }
     let all = steps.len() == KEPT_SAVES;
-    let stay = thinned(&(&there | &leaving), steps.last().copied().unwrap_or(0));
+    let stay = thinned(&(&there | &leaving));
     old_saves.extend(leaving.difference(&stay).map(|&(_, number)| save_name(number)));
     old_saves.extend(there.difference(&stay).map(|&(step, number)| older_name(number, step)));
     for &(step, number) in leaving.intersection(&stay) {
