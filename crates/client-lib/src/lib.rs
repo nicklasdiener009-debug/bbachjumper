@@ -17,6 +17,7 @@ mod host;
 mod lobby;
 mod looks;
 mod news;
+mod places;
 mod prepare;
 mod raid;
 mod real;

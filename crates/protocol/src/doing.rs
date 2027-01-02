@@ -161,6 +161,7 @@ impl Doing {
             | Fight { .. }
             | Gear { .. }
             | StopCrafting {}
+            | StopGathering {}
             | Arrange { .. }
             | SplitStack { .. }
             | SetCrest { .. }

@@ -48,6 +48,8 @@ struct Moment {
     name: String,
     /// What it opens: kind and id.
     gets: Vec<(String, String)>,
+    /// Said under it, in place of the key that leads to the path.
+    foot: Option<String>,
     at: f64,
 }
 
@@ -158,12 +160,12 @@ impl News {
         let staged = |m: &Moment| m.title == "news.moment.stage" && now - m.at < 1.0;
         if what == "stage" {
             let name = w.name("stage", text_of(&news["stage"]));
-            self.moment = Some(Moment { title: "news.moment.stage", name, gets: vec![], at: now });
+            self.moment = Some(Moment { title: "news.moment.stage", name, gets: vec![], foot: None, at: now });
         } else if what == "unlocked" && !self.moment.as_ref().is_some_and(staged) {
             let pair = |g: &Value| (text_of(&g[0]).to_owned(), text_of(&g[1]).to_owned());
             let gets = list(&news["gets"]).iter().map(pair).collect();
             let name = w.name("unlock", text_of(&news["unlock"]));
-            self.moment = Some(Moment { title: "news.moment.unlocked", name, gets, at: now });
+            self.moment = Some(Moment { title: "news.moment.unlocked", name, gets, foot: None, at: now });
         }
         let work = text_of(&news["work"]).to_owned();
         if what == "work_made" {
@@ -171,12 +173,14 @@ impl News {
             news["item"] = json!(w.text("work", &work, "like"));
             if yes(&news["me"]) {
                 let gets = vec![("item".to_owned(), text_of(&news["item"]).to_owned())];
-                self.moment = Some(Moment { title: "news.moment.work", name: w.name("work", &work), gets, at: now });
+                let name = w.name("work", &work);
+                self.moment = Some(Moment { title: "news.moment.work", name, gets, foot: None, at: now });
             }
         }
         if what == "lode_found" {
             let (name, gets) = (w.name("item", text_of(&news["item"])), text_of(&news["item"]).to_owned());
-            self.moment = Some(Moment { title: "news.moment.lode", name, gets: vec![("item".into(), gets)], at: now });
+            let gets = vec![("item".into(), gets)];
+            self.moment = Some(Moment { title: "news.moment.lode", name, gets, foot: None, at: now });
         }
         let item = text_of(&news["item"]).to_owned();
         let line = Line { words: said(w, what, &news, n), mood: mood(what), item, same, n, at: now };
@@ -185,6 +189,23 @@ impl News {
         let old = self.lines.len().saturating_sub(4 * SHOWN);
         self.lines.drain(..old);
         Some(line)
+    }
+
+    /// A tall player tried what only small hands can do: the bite that helps, or what it is made of and where that grows.
+    pub fn only_small(&mut self, kit: &Kit, bite: &Value, now: f64) {
+        let thing = |item: &Value| ("item".to_owned(), text_of(item).to_owned());
+        let has = num(&bite["have"]) > 0.0;
+        let gets = if has { vec![thing(&bite["item"])] } else { list(&bite["from"]).iter().map(thing).collect() };
+        let title = "news.moment.only_small";
+        // Tried again while it stands there, it stays and doesn't come anew.
+        let stands = self.moment.as_ref().is_some_and(|m| m.title == title && now - m.at < MOMENT - FADES);
+        self.moment = Some(Moment {
+            title,
+            name: kit.words.with("news.moment.bite", &[("item", &kit.words.name("item", text_of(&bite["item"])))]),
+            gets,
+            foot: Some(kit.say(if has { "news.moment.bite_bag" } else { "news.moment.bite_where" })),
+            at: if stands { now - COMES } else { now },
+        });
     }
 
     /// Something new, large and high in the middle. `key` leads to the path's page.
@@ -217,8 +238,8 @@ impl News {
             }
             y += 56.0;
         }
-        if let Some(key) = key {
-            let words = kit.words.with("news.moment.see", &[("key", key)]);
+        let see = || key.map(|key| kit.words.with("news.moment.see", &[("key", key)]));
+        if let Some(words) = m_.foot.clone().or_else(see) {
             m::words(&p, pos2(mid, y), Align::Center, &words, SMALL, m::DIM, Weight::Regular, true);
         }
     }

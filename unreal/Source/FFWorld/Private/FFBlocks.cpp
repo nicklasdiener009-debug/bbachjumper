@@ -137,7 +137,7 @@ namespace
 
 	FFPlace::Cm ToCm(const FFBlocksFile::Place& At)
 	{
-		return FFPlace::FromMetres(At.X / 1000.0, At.Y / 1000.0, At.Z / 1000.0);
+		return FFPlace::FromLand(At.X / 1000.0, At.Y / 1000.0, At.Z / 1000.0);
 	}
 
 	/// A bare box of ten metres and more has no size to the eye. So it gets a foot, a course of stone every few metres and
@@ -358,7 +358,7 @@ namespace
 			{
 				continue;
 			}
-			const FFPlace::Cm At = FFPlace::FromMetres(Of[1]->AsNumber(), Of[2]->AsNumber(), Of[3]->AsNumber());
+			const FFPlace::Cm At = FFPlace::FromLand(Of[1]->AsNumber(), Of[2]->AsNumber(), Of[3]->AsNumber());
 			if (!Shapes[Shape])
 			{
 				continue;

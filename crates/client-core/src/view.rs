@@ -1732,12 +1732,15 @@ impl View {
             return matches!(command, Move { .. } | Creep { .. } | SteerSpider { on: false })
                 || matches!(command, Mark { .. } | Unmark { .. } | SignUp { .. } | CancelSignUp {});
         }
-        use PlayerCommand::{CancelSignUp, Creep, Draw, Fight, Move, SetCrest, SetLook, Sheathe, SignUp, StopCrafting};
+        use PlayerCommand::{
+            CancelSignUp, Creep, Draw, Fight, Move, SetCrest, SetLook, Sheathe, SignUp, StopCrafting, StopGathering,
+        };
         match command {
             Move { .. }
             | Creep { .. }
             | Fight { .. }
             | StopCrafting {}
+            | StopGathering {}
             | SignUp { .. }
             | CancelSignUp {}
             | PlayerCommand::WakeAt { .. }
@@ -2026,6 +2029,7 @@ impl View {
             PlayerCommand::Move { .. }
             | PlayerCommand::Creep { .. }
             | PlayerCommand::StopCrafting {}
+            | PlayerCommand::StopGathering {}
             | PlayerCommand::SetCrest { .. }
             | PlayerCommand::Aim { .. } => {}
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => {}

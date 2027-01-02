@@ -15,7 +15,7 @@ fn stack(item: ItemId, amount: u32) -> Stack {
 }
 fn read(c: &Content, bytes: &[u8]) -> Result<Players, ff_base::Bad> {
     let mut r = Reader::new(bytes);
-    let p = Players::read(c, &mut r)?;
+    let p = Players::read(c, 1, &mut r)?;
     r.end().map(|()| p)
 }
 fn bytes(p: &Players) -> Vec<u8> {

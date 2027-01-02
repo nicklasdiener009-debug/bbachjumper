@@ -58,6 +58,10 @@ fn way(map: &Map, from: Pos, to: Pos) -> Vec<Pos> {
     panic!("no way from {from:?} to {to:?}");
 }
 
+fn reach(w: &mut World, player: PlayerId, at: Pos) -> Result<(), Refusal> {
+    w.apply(&Command::Player { player, command: PlayerCommand::PickUpFind { at } }).map(|_| ())
+}
+
 /// Walks them all along their ways at once, and then lets them stand for two seconds.
 fn walk(w: &mut World, players: &[PlayerId], ways: &[Vec<Pos>]) {
     let mut next = vec![0; players.len()];
@@ -131,13 +135,17 @@ fn two_players_explore_every_cave() {
 
         let ways = vec![way(&map, pos(&w, ada), deep.pos)];
         walk(&mut w, &[ada], &ways);
+        assert!(!w.cache_is_empty(deep.pos), "walking past takes nothing");
+        reach(&mut w, ada, deep.pos).unwrap();
         assert!(w.cache_is_empty(deep.pos) && bag(&w, ada) > had[0], "Ada at the far chest of {}", deep.place);
         let before = bag(&w, bo);
         let ways = vec![way(&map, pos(&w, bo), deep.pos)];
         walk(&mut w, &[bo], &ways);
+        assert_eq!(reach(&mut w, bo, deep.pos), Err(Refusal::NoSuchThing {}));
         assert_eq!(bag(&w, bo), before, "Bo came too late to {}", deep.place);
         let ways = vec![way(&map, pos(&w, bo), other.pos)];
         walk(&mut w, &[bo], &ways);
+        reach(&mut w, bo, other.pos).unwrap();
         assert!(w.cache_is_empty(other.pos) && bag(&w, bo) > had[1], "Bo at the other chest of {}", other.place);
         println!("{}: both in, {} chests", other.place, chests.len());
     }

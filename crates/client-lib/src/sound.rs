@@ -970,7 +970,8 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 }
                 Event::Felled { pos, .. } => {
                     let tree = client.tool_for_standing(pos).is_none_or(|tool| tool == Gathers::Axe);
-                    return Some(("Event.Felled".into(), usize::from(!tree), Some(metres(&pos))));
+                    let which = if client.is_bush(pos) { 2 } else { usize::from(!tree) };
+                    return Some(("Event.Felled".into(), which, Some(metres(&pos))));
                 }
                 // The own one is heard where one listens, that of others where it lies.
                 Event::SpiderStopped { team, pos, why, .. } => {

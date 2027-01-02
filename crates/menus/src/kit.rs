@@ -60,6 +60,8 @@ pub struct Kit {
     pub near: std::cell::RefCell<Option<Thing>>,
     /// A controller is in use: its button is shown where a key would be.
     pub pad: bool,
+    /// Others watch the screen: names, codes and addresses are not shown.
+    pub hides: bool,
     /// What is written on the key that uses things.
     pub use_key: String,
     /// The room beside the title of the last window, for the tabs.
@@ -136,6 +138,15 @@ impl Kit {
     /// Words that wrap at the edge.
     pub fn text(&self, ui: &mut Ui, words: impl Into<String>, size: f32, colour: Color32, weight: Weight) -> Response {
         ui.add(egui::Label::new(rich(words, size, colour, weight)).wrap().selectable(false))
+    }
+
+    /// What tells who plays or where: dots while others watch.
+    pub fn secret(&self, words: &str) -> String {
+        if self.hides && !words.is_empty() {
+            "\u{2022}".repeat(6)
+        } else {
+            words.to_owned()
+        }
     }
 
     /// One line that ends in dots when there is no room.

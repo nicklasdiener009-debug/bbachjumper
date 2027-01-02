@@ -67,7 +67,7 @@ impl Team {
         let mut room = kit.hollow(ui.painter(), place);
         let p = ui.painter();
         kit.write(p, room.min, Align2::LEFT_TOP, &kit.say("team.code"), BODY, HEAD, Weight::Bold);
-        let words = format!("{} {}", &code[..half], &code[half..]);
+        let words = kit.secret(&format!("{} {}", &code[..half], &code[half..]));
         kit.write(p, room.right_top() - vec2(0.0, 6.0), Align2::RIGHT_TOP, &words, 28.0, TEXT, Weight::Bold);
         let foot = cut_bottom(&mut room, 38.0);
         if self.line.is_empty() {
