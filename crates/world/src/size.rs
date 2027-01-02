@@ -86,7 +86,7 @@ impl World {
         let full = body(feet, self.scale());
         let mut free = true;
         let cleared = self.woods.cleared(&self.map);
-        (&(&cleared, &self.building), &Foundations(&self.map)).solids(&full, &mut |b| free &= !b.overlaps(&full));
+        (&(&cleared, &self.building), &Foundations(&self.map)).walking(&full, &mut |b| free &= !b.overlaps(&full));
         // The land itself may rise under a wider body by no more than a step.
         let step = 400 * self.scale();
         let corners = [(full.low.x, full.low.z), (full.low.x, full.high.z), (full.high.x, full.low.z)];
