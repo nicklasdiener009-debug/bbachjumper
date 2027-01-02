@@ -88,6 +88,7 @@ commands (`crates/api`), in fixed steps.
 | What stands of a kind, what is joined to what | `crates/building/src/ways.rs`; use it instead of `building.all()` in anything that runs every tick. Where each team has something, for its map: `marks.rs` |
 | Factory simulation | `crates/factory/src/` (slow reference for tests: `tests/common/slow.rs`) |
 | Own world, invitations, joining from the menu | `crates/client-lib/src/lobby.rs`, `crates/screens/src/start.rs` (the invitation), `crates/client-core/src/online.rs` (`Address`) |
+| What a machine page says to do when it stands or gets too little | `crates/client-lib/src/steps.rs` (next steps), flows a minute `flows` in `crates/screens/src/answers.rs`, side `Flow` in `crates/menus/src/screens/machine.rs` |
 | Friends while the world runs: who may come in, sending out, the router | `crates/server/src/owner.rs`, `crates/client-lib/src/host.rs`, `router.rs`, page `crates/menus/src/screens/friends.rs`; tests `crates/server/tests/owner.rs`, `crates/client-lib/tests/lobby.rs` |
 | Friends through Steam: the way Steam carries the game, joining from the friends list | `crates/client-core/src/tunnel.rs` (a socket per friend), `ff_tunnel_*` and `ff_start_join` in `crates/client-lib`, the only calls of Steam in `unreal/Source/FFLink/Private/FFSteam.cpp`; app number `[FFSteam]` in `unreal/Config/DefaultGame.ini`; test `crates/client-lib/tests/steam.rs` |
 | Putting the game on Steam (nothing published) | `tools/steam/` |

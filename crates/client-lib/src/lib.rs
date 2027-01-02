@@ -27,6 +27,7 @@ mod signals;
 mod signs;
 mod sound;
 mod spider;
+mod steps;
 mod twice;
 mod vat;
 mod village;

@@ -79,6 +79,8 @@ pub struct Standing {
     pub done_pct: f64,
     /// How much of the last minute it has worked, in percent; `None` where the core doesn't say.
     pub worked: Option<u8>,
+    /// How much of the force it asks for its shafts give it, in percent.
+    pub force_pct: f64,
     /// What lies inside. A chest has one entry for each slot in use.
     pub holds: Vec<Stack>,
     /// Where it stands, metres east and north. `None` where the core doesn't say.
@@ -137,6 +139,7 @@ impl Default for Standing {
             about: String::new(),
             done_pct: 0.0,
             worked: None,
+            force_pct: 100.0,
             holds: Vec::new(),
             at: None,
             horse: None,

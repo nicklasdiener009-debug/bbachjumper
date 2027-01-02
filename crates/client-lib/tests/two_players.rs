@@ -1682,6 +1682,15 @@ fn both_read_where_the_trouble_begins() {
         let w = why(&mut g, who);
         assert_eq!((&w["entity"], &w["steps"]), (&json!(saw.0), &json!(2)), "{w}");
         assert_eq!((&w["state"], &w["beginning"]), (&json!("waiting"), &json!("nobody_brings")), "{w}");
+        // What helps is told for where it begins, not for the bench that was asked about.
+        let steps = g.ask(who, json!({"ask": "machine", "entity": bench.0}))["steps"].clone();
+        assert_eq!((&steps[0]["do"], &steps[0]["at"]["entity"]), (&json!("bring"), &json!(saw.0)), "{steps}");
+        g.open(who, Screen::Machine(u64::from(bench.0)));
+        g.run(6);
+        g.click(who, "By itself");
+        g.click(who, "Flow");
+        g.run(6);
+        assert!(g.desks[who].menus.place_of("Plank: about").is_some(), "what it got of what it could use");
     }
     // The friend switches the saw off: now that is where it begins, and the page counts what it holds up.
     g.stage.act(1, PlayerCommand::SetSwitch { entity: saw, on: false });
@@ -1689,6 +1698,8 @@ fn both_read_where_the_trouble_begins() {
     for who in 0..2 {
         let w = why(&mut g, who);
         assert_eq!((&w["entity"], &w["state"], &w["beginning"]), (&json!(saw.0), &json!("off"), &json!("")), "{w}");
+        let steps = g.ask(who, json!({"ask": "machine", "entity": bench.0}))["steps"].clone();
+        assert_eq!((&steps[0]["do"], &steps[0]["at"]["entity"]), (&json!("switch_on"), &json!(saw.0)), "{steps}");
         let roots = g.ask(who, json!({"ask": "factory"}))["roots"].clone();
         assert_eq!((roots.as_array().unwrap().len(), &roots[0]["others"]), (1, &json!(1)), "{roots}");
     }
