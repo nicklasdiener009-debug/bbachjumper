@@ -1,6 +1,6 @@
-step 12
-state hash c32dcff414520bf621cd86cbeb8a1a58
-sections core 1, names 1, players 1, progress 1, building 1, site 1, animals 3, carts 3, raids 3, fights 1, finds 1, calls 1, skills 1, ground 1, keeps 1, people 1
+step 8
+state hash 413149466ca2a255c690790f2c64b509
+sections core 1, names 1, players 1, progress 1, building 1, site 1, animals 3, carts 3, raids 3, fights 1, finds 1, calls 1, skills 1, ground 1, private 1, invitations 1, land 1, people 1
 
 # True with every content
 epoch 1
@@ -8,11 +8,11 @@ team 0: stage settlement
 team 0: has first_camp
 player 1: Ada of team 0, at -128000 4990 0
 player 1: here true, put away false
-player 1: 3 commands done, 3 answers
-player 2: Bo of team 0, at -128000 4990 0
+player 1: 1 commands done, 1 answers
+player 2: Bob of team 0, at -128000 4990 0
 player 2: here true, put away false
-player 2: 2 commands done, 2 answers
-goods: plank 10
+player 2: 0 commands done, 0 answers
+goods: plank 5
 raid hour ahead: None
 team 0: bound false, raided false
 team 1: bound false, raided false
@@ -23,6 +23,6 @@ team 0: 0 coins
 team 0: its stage still needs foundation_course 165, braced_frame 330
 team 0: can still buy today nothing
 player 1: carries plank 5
-player 2: carries plank 5
+player 2: carries nothing
 in work by hand: nothing
-plank: made by hand 10
+plank: made by hand 5

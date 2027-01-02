@@ -1,7 +1,7 @@
 //! One machine: what it does now, what goes in and comes out, its recipe, speed, parts and
 //! tier. Extractors and engines use the same window without the parts they don't have.
 
-use super::{gate, glance, refine};
+use super::{gate, glance, power, refine};
 use crate::fine::{self, NAME};
 use crate::kit::*;
 use crate::look::*;
@@ -41,6 +41,8 @@ pub struct Machine {
     star: refine::Star,
     /// What it would make with one step more, while the pointer is on the button for that.
     then: Option<Value>,
+    /// The shaft network it hangs on.
+    net: Value,
 }
 
 /// What stands at the left of a machine: what it can make, its tier with all that belongs to that, or how it is refined.
@@ -52,6 +54,8 @@ enum Side {
     Flow,
     Tier,
     Refine,
+    /// The whole shaft network, in a window of its own.
+    Power,
 }
 
 /// The colour of a state; the words are in machine.json.
@@ -76,6 +80,7 @@ impl Machine {
     pub fn refresh(&mut self, door: &dyn Door, followed: &Value) {
         self.crafting.refresh(door, followed);
         self.about = door.ask(&json!({"ask": "machine", "entity": self.entity}));
+        self.net = door.ask(&json!({"ask": "network", "entity": self.entity}));
         self.carried.clear();
         for s in list(&door.ask(&json!({"ask": "bag"}))["stacks"]) {
             *self.carried.entry(text_of(&s["item"]).to_owned()).or_default() += num(&s["amount"]);
@@ -93,6 +98,13 @@ impl Machine {
             let w = kit.window(ui, &kit.say("machine.gone.title"), vec2(560.0, 230.0));
             inside(ui, w.room, "gone", |ui| kit.text(ui, kit.say("machine.gone"), BODY, TEXT, Weight::Regular));
             return if w.closed { Next::Close } else { Next::Stay };
+        }
+        if self.side == Side::Power {
+            let (next, back) = power::show(ui, kit, &self.net);
+            if back {
+                self.side = Side::Recipes;
+            }
+            return next;
         }
         if !a["clutch"].is_null() {
             return self.clutch(ui, kit, &a);
@@ -160,9 +172,11 @@ impl Machine {
         let side = if side == Side::Recipes && !choices { Side::Tier } else { side };
         let flows = !list(&a["flows"]["inputs"]).is_empty() || !list(&a["flows"]["outputs"]).is_empty();
         let side = if side == Side::Flow && !flows { Side::Tier } else { side };
-        if !yes(&a["key_part_gone"]) && (choices || refines || flows) {
+        let powered = self.powered();
+        if !yes(&a["key_part_gone"]) && (choices || refines || flows || powered) {
             let sides = [
                 (Side::Flow, "machine.flow", flows),
+                (Side::Power, "power.title", powered),
                 (Side::Tier, "machine.tier_heading", true),
                 (Side::Refine, "refine.title", refines),
             ];
@@ -269,6 +283,9 @@ impl Machine {
             let season = kit.say(&format!("season.{season}"));
             let pct = format!("{} %", kit.words.number(num(&a["season"]["pct"]), 0));
             lines.push((kit.words.with("machine.season", &[("season", &season), ("pct", &pct)]), m::DIM));
+        }
+        if text_of(&self.net["state"]) == "tight" {
+            lines.push((kit.say("power.tight"), m::DIM));
         }
         // What to do about it. All the steps stand on the page of its flow.
         if let Some(step) = list(&a["steps"]).first() {
@@ -681,8 +698,20 @@ impl Machine {
         next
     }
 
+    /// Whether it has anything to do with force, and so a page for it.
+    fn powered(&self) -> bool {
+        !matches!(text_of(&self.net["state"]), "" | "none")
+    }
+
+    /// The way to that page from a window that has no sides.
+    fn power_button(&mut self, ui: &Ui, kit: &Kit, at: egui::Pos2) {
+        if self.powered() && m::word_button(ui, kit, at, &kit.say("power.title"), m::ITEM, false, true).clicked() {
+            self.side = Side::Power;
+        }
+    }
+
     /// A clutch: open or close the line, and when it opens by itself.
-    fn clutch(&self, ui: &mut Ui, kit: &Kit, a: &Value) -> Next {
+    fn clutch(&mut self, ui: &mut Ui, kit: &Kit, a: &Value) -> Next {
         let w = kit.window(ui, &kit.words.name("transport", text_of(&a["machine"])), vec2(760.0, 320.0));
         let mut next = if w.closed { Next::Close } else { Next::Stay };
         let mut room = w.room;
@@ -718,11 +747,13 @@ impl Machine {
                 next = self.wish(json!({"do": "set_rank", "rank": n}));
             }
         }
+        cut_top(&mut room, 16.0);
+        self.power_button(ui, kit, room.min);
         next
     }
 
     /// A pump: whether it runs, what it could do, and what it lacks for that.
-    fn pump(&self, ui: &mut Ui, kit: &Kit, a: &Value) -> Next {
+    fn pump(&mut self, ui: &mut Ui, kit: &Kit, a: &Value) -> Next {
         let w = kit.window(ui, &kit.words.name("transport", text_of(&a["machine"])), vec2(1000.0, 330.0));
         let mut room = w.room;
         let next = self.state(ui, kit, a, cut_top(&mut room, 60.0));
@@ -735,6 +766,7 @@ impl Machine {
             let row = cut_top(&mut room, 56.0);
             kit.write_in(ui.painter(), row.min, row.width(), &line, BODY, SOFT, Weight::Regular);
         }
+        self.power_button(ui, kit, room.min);
         if w.closed {
             return Next::Close;
         }
@@ -1256,9 +1288,12 @@ fn deal(ui: &mut Ui, kit: &Kit, side: &str, row: &Value, coins: f64) -> Option<f
     let price = kit.words.number(each, if selling && each.fract() != 0.0 { 1 } else { 0 });
     let moving = if row["percent"].is_null() { "" } else { "_moving" };
     let percent = number(num(&row["percent"]));
+    // A sale is paid at the price of the next piece or less, for the price only falls while one sells.
+    let pay = number((most.min(100.0) * each).ceil());
+    let lot = number(most.min(100.0));
     let about = kit.words.with(
         &format!("machine.market.{side}_line{moving}"),
-        &[("n", &count), ("price", &price), ("percent", &percent)],
+        &[("n", &count), ("price", &price), ("percent", &percent), ("lot", &lot), ("pay", &pay)],
     );
     let mut chosen = None;
     let (on, _) = ui.allocate_exact_size(vec2(ui.available_width() - 14.0, 52.0), Sense::hover());

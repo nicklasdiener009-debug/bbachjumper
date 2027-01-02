@@ -835,6 +835,7 @@ impl Online {
                 view.walker.limp = Limp { pct: walk_pct.into(), runs };
             }
             ServerMessage::Marks { list } => view.marks = list,
+            ServerMessage::Owed { list } => view.owed = list,
             ServerMessage::Needs { food, water } => {
                 view.needs = (food, water);
                 view.refit();
@@ -869,13 +870,20 @@ impl Online {
                 for p in up {
                     view.fallen.remove(&(p.x, p.y, p.z));
                     view.felled.remove(&(p.x, p.y, p.z));
+                    view.trunks.remove(&(p.x, p.y, p.z));
                 }
                 for f in list {
                     view.fallen.insert((f.at.x, f.at.y, f.at.z), f.turn);
                     view.felled.insert((f.at.x, f.at.y, f.at.z));
+                    if f.lies {
+                        view.trunks.insert((f.at.x, f.at.y, f.at.z));
+                    } else {
+                        view.trunks.remove(&(f.at.x, f.at.y, f.at.z));
+                    }
                 }
             }
             ServerMessage::Hour { hour } => view.hour = hour,
+            ServerMessage::Tracks { list } => view.tracks = list.into_iter().map(|t| ((t.x, t.z), t.wear)).collect(),
             ServerMessage::Burnt { list } => {
                 let now = self.moment().0;
                 let before = std::mem::take(&mut view.burnt);
@@ -906,6 +914,7 @@ impl Online {
             ServerMessage::RaidSight { sight } => view.raid_sight = sight,
             ServerMessage::Waking { bed, beds } => view.waking = (bed, beds),
             ServerMessage::Deals { list } => view.deals = list,
+            ServerMessage::Works { list } => view.works = list,
             ServerMessage::Doors { list } => list.into_iter().for_each(|(e, shut)| view.set_door(e, shut)),
             ServerMessage::Bodies { step, your_move, you, list } => {
                 if self.phase != Phase::Playing {
@@ -1136,6 +1145,7 @@ impl Online {
         (view.health, view.walker.limp) = (Health::default(), Limp::default());
         view.needs = (100, 100);
         view.marks.clear();
+        view.owed.clear();
         view.gear = <_>::default();
         view.pieces.clear();
         view.kit = <_>::default();

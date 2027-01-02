@@ -37,6 +37,7 @@
 	"refused.bad_invitation": "That is not a whole invitation.",
 	"refused.updated": "The game was updated after a crash. The last minutes may look a little different.",
 	"refused.mended": "You are back at the last good moment of your world.",
+	"refused.land_changed": "The land has changed since your world was begun. Some places may look different.",
 	"refused.went_back": "Your world is as it was then. A copy of how it was before is kept.",
 	"refused.not_kept": "Your worlds can't be saved. Is the disk full?",
 	"refused.not_saved": "Your world could not be saved. Is the disk full? Make room soon, or it has to stop.",

@@ -3,9 +3,9 @@
 mod common;
 
 use common::*;
-use ff_api::PlayerCommand;
+use ff_api::{BuildKind, PlayerCommand};
 use ff_base::Pos;
-use ff_client_core::{key, Fingers, Use};
+use ff_client_core::{key, Choice, Fingers, Leans, Use};
 use ff_protocol::Doing;
 use ff_terrain::Map;
 
@@ -115,7 +115,51 @@ fn hands_gather_only_while_the_key_is_held() {
     let had = logs(&s);
     (0..150).for_each(|_| _ = frame(&mut s, ada, next, Some((key::USE, 0))));
     assert_eq!((logs(&s), works(&s)), (had, false));
+    // Its trunk lies there for both, and is sawn up: the key again, as long as there is something in it.
+    for who in [ada, bo] {
+        assert!(s.players[who].client.trunk_lies(foot));
+        assert_eq!(frame(&mut s, who, at, Some((0, 0))), Use::Gather);
+    }
+    frame(&mut s, ada, at, Some((key::USE, key::USE)));
+    for n in 0.. {
+        assert!(n < 600, "sawn up");
+        frame(&mut s, ada, at, Some((key::USE, 0)));
+        if [ada, bo].iter().all(|who| !s.players[*who].client.trunk_lies(foot)) {
+            break;
+        }
+    }
+    assert!(logs(&s) > had);
+    (0..60).for_each(|_| _ = frame(&mut s, ada, at, Some((0, 0))));
     for who in [ada, bo] {
         assert_eq!(frame(&mut s, who, at, Some((0, 0))), Use::Nothing, "nothing is left to gather there");
     }
+}
+
+/// Before a piece goes where a tree stands, or against one, the outline says so.
+#[test]
+fn the_builder_is_warned_before_a_tree_is_built_against() {
+    let content = easy_content();
+    let mut map = Map::test_map(&content);
+    let start = map.start(ff_api::TeamId(0));
+    let at = map.land().on_ground(start.x, start.z + 7000);
+    map.plant("dead_tree", at.x, at.z);
+    let mut s = Stage::on("woods-lean", FAST, content, map);
+    let address = s.invitation();
+    let ada = s.join_at(&address, "Ada", 0);
+    s.run(30);
+    let client = &mut s.players[ada].client;
+    let id = client.content().find_structure("timber_foundation").unwrap();
+    client.hold(Some(Choice::Block(BuildKind::Structure { id })));
+    // Looked at from above, ever further east of the tree.
+    let mut seen = Vec::new();
+    for east in (0..9000).step_by(250) {
+        let spot = [f64::from(at.x + east), f64::from(at.y), f64::from(at.z)];
+        let eye = [spot[0], spot[1] + 6000.0, spot[2] - 4000.0];
+        let (sight, _) = client.handle(eye, [0.0, -6.0, 4.0], Some(Fingers::default()), 1.0 / 60.0);
+        let leans = client.leaning(&sight.ghost.expect("an outline"));
+        if seen.last() != Some(&leans) {
+            seen.push(leans);
+        }
+    }
+    assert_eq!(seen, [Some(Leans::Through(at)), Some(Leans::Beside(at)), None]);
 }

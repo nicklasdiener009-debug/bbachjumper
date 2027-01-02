@@ -33,6 +33,7 @@ fn record() {
     record_keeps();
     record_portions();
     record_tools();
+    record_tracks();
     record_private();
 }
 
@@ -82,6 +83,12 @@ fn record_goals() {
 #[ignore = "writes into tests/saves"]
 fn record_tools() {
     save(crate::play::tools(keep::today()), &keep::files_of_today());
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
+fn record_tracks() {
+    save(crate::play::tracks(keep::today()), &keep::files_of_today());
 }
 
 #[test]

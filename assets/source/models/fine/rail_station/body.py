@@ -12,6 +12,7 @@ from mathutils import Vector as V
 from farmfar.yard import bucket
 from parts.house import *
 from parts.machine import SHAFT, belt_in, belt_out, shaft
+from power.common import pipe_end
 
 COL = 6.9
 FRAMES = (-15.6, -10.8, -6.0, -1.2, 3.6, 8.4, 13.2)
@@ -19,6 +20,8 @@ EAVES, PITCH = 6.45, 38
 HIGH = 6.0                              # the line shafts
 APEX_CENTRE, APEX_DROP = 2.0, 1.48      # the arch: two arcs, centres 2 m past the middle at this height
 RADIUS = math.hypot(COL + APEX_CENTRE, 6.3 - APEX_DROP)
+TIP, BLADE = -16.3, 2.3                 # the points: where their blades end, how long they are
+STAND = (1.72, TIP + .25)               # what sets them
 HOOD, HOOD_PITCH = 7.0, 44              # the tiled gables at both ends
 
 
@@ -37,6 +40,33 @@ def track():
         beam("oak", (x, 16.25, .12), (x, 15.45, .90), .20, .16, edge=.012)
         lathe("leather", [(0, 0), (.20, 0), (.24, .08), (.20, .17), (0, .20)], (x, 15.22, .95), towards((0, -1, 0)), sides=24, edge=.008)
     beam("oak", (-1.15, 15.35, .95), (1.15, 15.35, .95), .26, .30, edge=.020)
+
+
+def points():
+    """Trap points in front of the southern gate: a runaway wagon is led off the line. The disc turns as they are set."""
+    for s in (-1, 1):
+        with moving(f"blade_{s + 1}", (s * .63, TIP + BLADE, 0), blade=s):
+            plate("steel", [(-.030, 0), (.030, 0), (.030, -.5), (s * .030, -BLADE), (s * .012, -BLADE), (-.030, -.5)], .075, (0, 0, .175), edge=.004)
+        line = [(s * .63, TIP + BLADE + .02, .205), (s * .63 + .10, TIP + BLADE + .9, .205), (s * .63 + .34, TIP + BLADE + 1.9, .205)]
+        sweep("steel", line[:2] if s > 0 else line, rect(.06, .07), edge=.004)
+        box("iron_cast", (.34, .30, .03), (s * .66, TIP + BLADE, .155), edge=.005)
+        for k in range(3):                                   # the chairs the blades slide on
+            box("iron_cast", (.36, .16, .022), (s * .60, TIP + .15 + k * .62, .153), edge=.004)
+    with moving("stretcher", (0, TIP + .25, .19), slide=1):
+        rod("iron_forged", (-.66, 0, 0), (1.62, 0, 0), .022, 10)
+        for x in (-.58, .58):
+            box("bronze", (.10, .09, .07), (x, 0, 0), edge=.008)
+    x, y = STAND
+    box("oak_dark", (.9, .5, .14), (x - .1, y, .10), edge=.010)
+    lathe("iron_cast", [(0, 0), (.20, 0), (.19, .06), (.10, .14), (.075, .62), (.11, .66), (0, .66)], (x, y, .17), sides=24)
+    with moving("stand", (x, y, .83), stand=1):
+        rod("iron_forged", (0, 0, -.1), (0, 0, 1.35), .028, 12)
+        beam("iron_forged", (0, 0, .06), (.10, -.52, .18), .05, .035, edge=.006)
+        lathe("iron_cast", [(0, -.10), (.09, -.07), (.11, 0), (.09, .07), (0, .10)], (.10, -.55, .185), X90, sides=18)
+        plate("tile_clay", circle(.27, 32), .025, (0, 0, 1.15), X90, edge=.004)
+        for q in (-.020, .020):
+            plate("bronze", circle(.13, 24), .016, (0, q, 1.15), X90, edge=.003)
+        plate("bronze", [(0, .30), (-.11, .12), (.11, .12)], .03, (0, 0, 1.28), X90, edge=.003)
 
 
 def platforms():
@@ -396,13 +426,17 @@ def gantry():
 
 def pipe_and_signals():
     for y0, y1, name in ((-17.0, -12.0, "in"), (6.6, 17.0, "out")):
-        tube("copper", (-5.2, y0, 2.5), (-5.2, y1, 2.5), .14, .11, 24)
-        y = y0 + .02
-        while y < y1:
+        tube("copper", (-5.2, y0 + (1.35 if y0 < 0 else 0), 2.5), (-5.2, y1 - (1.35 if y0 > 0 else 0), 2.5), .14, .11, 24)
+        y = y0 + (1.5 if y0 < 0 else .02)
+        while y < y1 - (1.4 if y0 > 0 else 0):
             lathe("iron_forged", [(.14, -.04), (.19, -.04), (.19, .04), (.14, .04)], (-5.2, min(y1 - .04, max(y0 + .04, y)), 2.5), X90, sides=24)
             y += 2.6
-        for y in (y0 + 1.6, (y0 + y1) / 2, y1 - 1.0):
+        for y in (y0 + 1.6, (y0 + y1) / 2, y1 - (1.7 if y0 > 0 else 1.0)):
             beam("oak", (-5.2, y, 1.0), (-5.2, y, 2.36), .12, .12, edge=.008)
+        end = math.copysign(17.0, y0 if y0 < 0 else y1)      # its end stands over the belt, where the yard's pipe comes
+        k = math.copysign(1, end)
+        pipe_end((-4.0, end, 2.5), (0, k, 0))
+        sweep("copper", [(-4.0, end - k * .10, 2.5), (-4.0, end - k * .34, 2.5), (-4.1, end - k * .50, 2.5), (-4.95, end - k * .95, 2.5), (-5.15, end - k * 1.1, 2.5), (-5.2, end - k * 1.4, 2.5)], circle(.14, 20))
     post(-5.2, -11.7, 1.0, 3.6, .20, stone=.16)              # the filling arm
     sweep("copper", [(-5.2, -12.0, 2.5), (-5.2, -11.75, 2.7), (-5.2, -11.7, 3.3), (-4.0, -11.7, 3.6), (-2.4, -11.7, 3.6), (-2.0, -11.7, 3.4), (-1.9, -11.7, 3.0)], circle(.11, 16))
     rod("iron_forged", (-5.2, -11.7, 3.6), (-2.6, -11.7, 3.6), .018, 8)
@@ -454,6 +488,7 @@ def life():
 
 def make():
     track()
+    points()
     platforms()
     frames()
     aisles()

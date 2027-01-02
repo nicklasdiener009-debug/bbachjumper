@@ -418,9 +418,75 @@ fn a_finer_land_has_no_stairs() {
     }
 }
 
+/// Where the land is larger than what is built on it, a tree is a landmark: nothing goes into it, and its stump stays.
+#[test]
+fn a_stump_of_a_large_land_holds_what_is_built_against_it() {
+    let c = content();
+    for (scale, stays) in [(1, false), (12, true)] {
+        let mut map = Map::test_map(&c).at_scale(&c, scale).unwrap();
+        let (x, z) = (4000 * scale, 4000 * scale);
+        map.plant("dead_tree", x, z);
+        let foot = map.land().on_ground(x, z);
+        let space =
+            |up: i32| Box3 { low: foot.plus(Pos::new(-100, up, -100)), high: foot.plus(Pos::new(100, up + 200, 100)) };
+        let met = |felled: &Felled, up: i32| {
+            let cleared = Cleared { map: &map, felled };
+            let mut met = false;
+            cleared.solids(&space(up), &mut |_| met = true);
+            (met, cleared.taken(&space(up)))
+        };
+        let down: Felled = [(foot.x, foot.y, foot.z)].into();
+        assert_eq!(met(&Felled::new(), 100), (true, stays), "standing, at {scale}");
+        assert_eq!(met(&down, 100 * scale), (stays, stays), "its stump, at {scale}");
+        assert_eq!(met(&down, 1000 * scale), (false, false), "above the stump, at {scale}");
+    }
+}
+
+#[test]
+fn roads_water_and_what_stands_from_the_start_stay_public() {
+    let c = content();
+    let mut land = Land::made_up(4, |_, _| 0);
+    land.cover_with(Kind::Road);
+    let map = Map::new(&c, Pack::bare(land)).unwrap();
+    assert_eq!(map.public(0, 0), Some(Public::Road));
+    let over = |high: i32| Box3 { low: Pos::new(0, high, 0), high: Pos::new(4000, high + 200, 4000) };
+    assert!(map.bridges(&over(2500)) && !map.bridges(&over(0)), "only with room to walk under it");
+    let mut land = Land::made_up(4, |_, _| 0);
+    land.cover_with(Kind::Grass);
+    let map = Map::new(&c, Pack::bare(land)).unwrap();
+    assert_eq!(map.public(0, 0), None);
+    assert!(!map.bridges(&over(2500)));
+}
+
 #[test]
 fn a_land_too_large_for_its_numbers_is_refused() {
     let c = content();
     let map = Map::new(&c, Pack::bare(Land::made_up(64, |_, _| 0))).unwrap();
     assert!(map.at_scale(&c, 16).is_ok() && map.at_scale(&c, 64).is_err() && map.at_scale(&c, 0).is_err());
+}
+
+/// A stump half a metre high with a spring beside it, on flat land.
+fn with_a_stump(scale: i32) -> Map {
+    let content = content();
+    let mut pack = Pack::bare(Land::made_up(2, |_, _| 100));
+    let at = |x, y, z| Pos::new(x, 1000 + y, z);
+    let stump = Block { kind: 0, low: at(-1000, -400, -1000), high: at(1000, 500, 1000) };
+    let spring = Spot { kind: "spring".into(), place: "spring_0".into(), tier: 1, pos: at(5000, 0, 0) };
+    pack.blocks = Blocks::new(vec!["ledge".into()], vec![stump], vec![spring]).unwrap();
+    Map::new(&content, pack).unwrap().at_scale(&content, scale).unwrap()
+}
+
+#[test]
+fn a_building_rests_on_a_stump_and_a_body_drinks_at_a_spring_at_every_scale() {
+    for scale in [1, 12] {
+        let map = with_a_stump(scale);
+        let at = |x: i32, y: i32| Pos::new(x * scale, y * scale, 0);
+        assert_eq!(map.bearing(at(0, 1500)), 1500 * scale, "on top of it");
+        assert_eq!(map.bearing(at(0, 1000)), 1000 * scale, "what stands on the land stays there");
+        assert_eq!(map.bearing(at(1001, 1500)), 1000 * scale, "beside it");
+        assert_eq!(map.floor(at(0, 1500)), 1000 * scale, "bodies find their feet as before");
+        let drinks = |x| map.spring(at(x, 1000), [1200 * scale, 1500 * scale]);
+        assert!(drinks(4000) && !drinks(3000));
+        assert!(!map.spring(at(5000, 4000), [1200 * scale, 1500 * scale]), "not from high above");
+    }
 }

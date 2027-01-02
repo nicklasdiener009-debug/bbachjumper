@@ -548,7 +548,8 @@ impl Players {
             return Err(Refusal::NotPossibleHere {});
         }
         // One press after the other on the same thing stays one job.
-        let more = who.queue.back().filter(|&&(r, n, p)| piece && p && r == recipe && n + times <= MOST_TIMES).is_some();
+        let more =
+            who.queue.back().filter(|&&(r, n, p)| piece && p && r == recipe && n + times <= MOST_TIMES).is_some();
         if who.queue.len() >= MOST_QUEUED && !more {
             return Err(Refusal::Busy {});
         }
@@ -635,6 +636,11 @@ impl Players {
             who.queue.truncate(usize::from(who.working.is_some()));
             who.queue.iter_mut().for_each(|(_, times, _)| *times = 1);
         }
+    }
+
+    /// Pieces that are made and waiting for a player's next presses, by recipe.
+    pub fn owed(&self, player: PlayerId) -> impl Iterator<Item = (RecipeId, u16)> + '_ {
+        self.all.get(&player).into_iter().flat_map(|w| w.owed.iter().map(|(r, n)| (*r, *n)))
     }
 
     /// Which jobs in a player's queue count pieces, and what is owed to them: what `write` leaves out. None for who

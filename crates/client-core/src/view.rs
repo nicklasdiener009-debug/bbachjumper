@@ -411,6 +411,8 @@ pub struct View {
     pub needs: (u8, u8),
     /// What the own player has marked in their bag, by kind of thing: 1 a favourite, 2 locked.
     pub marks: Vec<(ItemId, u8)>,
+    /// Pieces that are made and wait for the next presses, by recipe.
+    pub owed: Vec<(ff_content::RecipeId, u16)>,
     /// What the own player fights with and wears: weapon, head, body, limbs, as `ff_combat` counts them.
     pub gear: ff_api::GearCode,
     /// The pieces of gear the own player owns.
@@ -505,10 +507,14 @@ pub struct View {
     pub fallen: BTreeMap<(i32, i32, i32), u8>,
     /// Their feet.
     pub felled: Felled,
+    /// The feet of those whose trunks lie there and can be sawn up.
+    pub trunks: Felled,
     /// Rocks that come down near by, or lie there since a moment ago.
     pub rockfalls: Vec<Rockfall>,
     /// Grass that burns or is burnt near by, by the number of the square of 8 m: the tick at which it goes out.
     pub burnt: BTreeMap<(i32, i32), u64>,
+    /// Patches of 2 m near by that carts have worn, by their number: how deep, 1 to 4.
+    pub tracks: BTreeMap<(i32, i32), u8>,
     /// How the hour of the world was turned, and whether the own team may.
     pub hour: ff_protocol::HourSeen,
     /// What the wall stores of the own team feed and guard.
@@ -536,6 +542,7 @@ pub struct View {
     /// The bedroll this player wakes beside, and all of the own team.
     pub waking: (Option<EntityId>, Vec<(EntityId, Pos)>),
     pub deals: Vec<ff_protocol::DealSeen>,
+    pub works: Vec<ff_protocol::WorkSeen>,
     /// Who struck this player down the last time.
     pub fell_by: Option<PlayerId>,
     pub notes: Vec<Note>,
@@ -573,6 +580,7 @@ impl View {
             health: Health::default(),
             needs: (100, 100),
             marks: Vec::new(),
+            owed: Vec::new(),
             gear: <_>::default(),
             pieces: vec![],
             kit: <_>::default(),
@@ -627,9 +635,11 @@ impl View {
             empty_chests: Vec::new(),
             fallen: BTreeMap::new(),
             burnt: BTreeMap::new(),
+            tracks: BTreeMap::new(),
             hour: Default::default(),
             rockfalls: vec![],
             felled: Felled::new(),
+            trunks: Felled::new(),
             wall_stores: Vec::new(),
             cellars: BTreeMap::new(),
             spider: None,
@@ -643,6 +653,7 @@ impl View {
             raid_sight: None,
             waking: Default::default(),
             deals: Vec::new(),
+            works: Vec::new(),
             fell_by: None,
             notes: vec![],
             asked: BTreeMap::new(),
@@ -677,6 +688,7 @@ impl View {
         (self.waking, self.fell_by) = Default::default();
         (self.ground, self.rod) = Default::default();
         self.deals.clear();
+        self.works.clear();
         self.talk.alarms.clear();
         self.learned += 1;
     }
@@ -708,8 +720,10 @@ impl View {
         self.fallen.clear();
         self.rockfalls.clear();
         self.burnt.clear();
+        self.tracks.clear();
         self.hour = Default::default();
         self.felled.clear();
+        self.trunks.clear();
     }
 
     pub fn end(&mut self, why: End, words: String) {
@@ -1049,7 +1063,7 @@ impl View {
         self.wheels.values().any(takes).then_some(()).ok_or(Refusal::NotPossibleHere {})
     }
 
-    fn size(&self, kind: &BuildKind) -> Result<Pos, Refusal> {
+    pub(crate) fn size(&self, kind: &BuildKind) -> Result<Pos, Refusal> {
         let c = &self.content;
         let size = match *kind {
             BuildKind::Machine { id } => c.machine(id).map(|m| m.size),
@@ -1078,12 +1092,23 @@ impl View {
                 }
                 let bodies = self.bodies();
                 let site = land.site_at(pos.x, pos.z);
-                let plan = self.building.plan_block(content, land, &bodies, self.team, site, kind, *pos, turn.get());
+                let plan = self.building.plan_block(
+                    content,
+                    &self.cleared(),
+                    &bodies,
+                    self.team,
+                    site,
+                    kind,
+                    *pos,
+                    turn.get(),
+                );
                 let plan = match (plan, kind) {
                     // Onto a belt: what it shows and costs is the junction.
                     (Err(Refusal::Blocked {}), BuildKind::Junction { id }) => {
                         let (on, new) = ((self.team, site), EntityId(u32::MAX));
-                        self.building.plan_onto_belt(content, land, &bodies, on, *id, *pos, turn.get(), new)?.block
+                        self.building
+                            .plan_onto_belt(content, &self.cleared(), &bodies, on, *id, *pos, turn.get(), new)?
+                            .block
                     }
                     (plan, _) => plan?,
                 };
@@ -1099,7 +1124,7 @@ impl View {
             }
             PlayerCommand::PlaceLine { kind, from, to, via } => {
                 self.may(|u| u.transports.contains(kind))?;
-                let plan = self.building.plan_line(content, land, self.team, *kind, *from, *to, via)?;
+                let plan = self.building.plan_line(content, &self.cleared(), self.team, *kind, *from, *to, via)?;
                 let near = |end: &PortRef| {
                     let port = self.building.port(content, *end);
                     port.is_some_and(|p| p.pos.within(self.walker.pos, self.build_reach()))
@@ -1598,7 +1623,7 @@ impl View {
     }
 
     fn may_build(&self, section: &Section, gone: &BTreeSet<EntityId>) -> Result<(), Refusal> {
-        let (content, land, me) = (&*self.content, &*self.land, self.walker.pos);
+        let (content, me) = (&*self.content, self.walker.pos);
         for part in &section.parts {
             self.may_have(&part.kind)?;
         }
@@ -1613,7 +1638,16 @@ impl View {
         let all: Vec<usize> = (0..section.parts.len()).collect();
         for (i, p) in section.parts.iter().enumerate() {
             let stands = |carried| {
-                self.building.may_stand_without(content, land, &bodies, &p.kind, p.pos, p.turn, carried, gone)
+                self.building.may_stand_without(
+                    content,
+                    &self.cleared(),
+                    &bodies,
+                    &p.kind,
+                    p.pos,
+                    p.turn,
+                    carried,
+                    gone,
+                )
             };
             // Looking for what carries it takes longer.
             stands(false).or_else(|why| match why {
@@ -1627,7 +1661,7 @@ impl View {
         }
         section.runs.iter().try_for_each(|r| {
             let ends = [r.from, r.to].map(standing);
-            self.building.way_free_without(land, &r.points, ends, gone)
+            self.building.way_free_without(&self.cleared(), &r.points, ends, gone)
         })
     }
 
@@ -1643,7 +1677,7 @@ impl View {
         let ours = |e: &EntityId| self.building.get(*e).is_some_and(|b| b.team == self.team);
         self.may(|u| u.transports.contains(&kind)).is_ok()
             && ends.iter().flatten().all(ours)
-            && self.building.line_fits(&self.content, &*self.land, kind, points, ends, gone).is_ok()
+            && self.building.line_fits(&self.content, &self.cleared(), kind, points, ends, gone).is_ok()
     }
 
     /// The price of a line of this way. For ghosts of lines that can't be built or aren't
@@ -1669,7 +1703,8 @@ impl View {
         let PlayerCommand::Place { kind: BuildKind::Junction { id }, pos, turn } = command else { return None };
         let on = (self.team, self.land.site_at(pos.x, pos.z));
         let (bodies, new) = (self.bodies(), EntityId(u32::MAX));
-        let split = self.building.plan_onto_belt(&self.content, &*self.land, &bodies, on, *id, *pos, turn.get(), new);
+        let split =
+            self.building.plan_onto_belt(&self.content, &self.cleared(), &bodies, on, *id, *pos, turn.get(), new);
         split.ok().map(|s| s.belt)
     }
 
@@ -2031,7 +2066,8 @@ impl View {
             PlayerCommand::Arrange { entity: None, .. } => {}
             PlayerCommand::Put { entity, item, amount }
             | PlayerCommand::Sell { market: entity, item, amount }
-            | PlayerCommand::DeliverOrder { market: entity, item, amount } => {
+            | PlayerCommand::DeliverOrder { market: entity, item, amount }
+            | PlayerCommand::GiveForWork { market: entity, item, amount, .. } => {
                 self.touch(*entity, HAND_REACH_MM)?;
                 self.hold(*item, *amount)?;
             }
@@ -2049,7 +2085,7 @@ impl View {
                 }
             }
             PlayerCommand::Chop { at } => {
-                if !self.walker.pos.within(*at, HAND_REACH_MM) {
+                if !self.reaches_tree(*at) {
                     return Err(Refusal::TooFar {});
                 }
             }
