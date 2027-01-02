@@ -722,6 +722,8 @@ impl Screens {
             .iter()
             .filter_map(|r| self.all.recipes.get(r))
             .filter(|r| r.machines.iter().any(|m| open.machines.contains(m)))
+            // a patch makes more of what is sown in it: the planner plans no lines of those
+            .filter(|r| r.inputs.iter().all(|i| i.item != Self::made(r)))
             .map(Self::made)
             .collect();
         let goals: BTreeSet<&str> = self
