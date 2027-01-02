@@ -1105,3 +1105,29 @@ fn a_blocked_line_fills_every_piece_and_the_posts_hold_nothing() {
     assert_eq!(on_the_line(&l)[..9], [11; 9]);
     assert_conserved(&l.f, "with an open end");
 }
+
+/// The second the pin breaks in, to the tick: 15 seconds of too little hold, the 16th does not.
+#[test]
+fn a_pin_holds_for_15_seconds_and_no_longer() {
+    let mut l = benches(5);
+    l.online(0, true);
+    l.run(15 * 20);
+    assert_eq!(l.state(200), State::Slowed);
+    l.run(20);
+    assert_eq!(l.state(200), State::PinBroken);
+}
+
+/// When the last piece of fuel is burnt there is no supply at all, and that strains nothing.
+#[test]
+fn the_last_piece_of_fuel_breaks_no_pin() {
+    let mut l = Lab::new();
+    l.online(0, true);
+    l.machine(1, "horse_mill");
+    l.machine(2, "hearth");
+    l.recipe(2, "iron_bar").unwrap();
+    l.put(2, "iron_ore", 90).unwrap();
+    l.shaft(3, (1, 1), (2, 2)).unwrap();
+    l.put(1, "barley", 1).unwrap();
+    assert_eq!(l.breaks_after(2, 1000), None);
+    assert_eq!((l.state(2), l.state(1)), (State::NoPower, State::NoFuel));
+}
