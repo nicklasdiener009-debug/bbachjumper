@@ -4,42 +4,38 @@
   "name": "Plan: Folded Hedgeweaver",
   "stage": "settlement",
   "makes": "folded_hedgeweaver",
-  "per_min": 35.0,
-  "slowest_supply_busy_pct": 88,
+  "per_min": 25.0,
+  "slowest_supply_busy_pct": 83,
   "machines": [
    {
     "recipe": "folded_hedgeweaver",
-    "count": 7
+    "count": 5
    },
    {
     "recipe": "plank",
     "count": 2
    },
    {
-    "recipe": "peg",
-    "count": 1
-   },
-   {
     "recipe": "glass_flax",
-    "count": 4
+    "count": 3
    }
   ],
   "needs": [
    {
     "item": "oak_log",
-    "per_min": 58.33
+    "per_min": 50.0
    },
    {
     "item": "charcoal",
-    "per_min": 14.58
+    "per_min": 10.42
    },
    {
     "item": "wood_ash",
-    "per_min": 14.58
+    "per_min": 10.42
    },
    {
     "item": "water",
-    "per_min": 729.17
+    "per_min": 520.83
    }
   ]
  },
