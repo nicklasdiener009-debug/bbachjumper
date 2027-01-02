@@ -130,7 +130,7 @@ impl World {
 
     /// A few handfuls of open water.
     pub(crate) fn drink_water(&mut self, who: Who) -> Result<(), ff_api::Refusal> {
-        if self.expedition.is_some() || !ff_players::at_water(who.pos, &*self.map) {
+        if self.expedition.is_some() || !ff_players::at_water(who.pos, self.factor(who.id), &*self.map) {
             return Err(ff_api::Refusal::NotPossibleHere {});
         }
         if self.needs(who.id).1 >= 100 {

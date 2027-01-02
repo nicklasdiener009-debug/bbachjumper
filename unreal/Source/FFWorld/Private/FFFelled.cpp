@@ -29,10 +29,11 @@ namespace
 	/// The slope under a tree is taken so far ahead.
 	constexpr double SlopeOver = 700.0;
 
-	/// Things stand on whole cm of the map; the key is in mm.
+	/// Things stand on whole cm of the map; the key is in mm of the simulation.
 	FIntPoint FootOf(const FIntVector& Key)
 	{
-		return FIntPoint(Key.X / 10, Key.Z / 10);
+		const FFPlace::Cm At = FFPlace::FromMillimetres(Key.X, Key.Y, Key.Z);
+		return FIntPoint(FMath::RoundToInt32(At.Y), FMath::RoundToInt32(At.X));
 	}
 
 	FVector WayOf(float Turn)

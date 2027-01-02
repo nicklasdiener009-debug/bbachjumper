@@ -19,6 +19,7 @@ fn both_players_are_told_of_the_chest_that_one_of_them_emptied() {
     s.players[ada].client.send(walk(0, -127));
     s.until(60, "Ada near it", |s| s.players[ada].client.me().pos.z <= at.z + 500);
     s.players[ada].client.send(walk(0, 0));
+    s.act(ada, PlayerCommand::PickUpFind { at });
     s.until(60, "Ada has the goods", |s| !s.players[ada].client.empty_chests().is_empty());
     assert!(s.players[bo].client.empty_chests().is_empty());
 

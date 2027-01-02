@@ -770,7 +770,7 @@ fn a_body_is_put_away_and_comes_back() {
     let now = g.w.players().get(bob).unwrap().pos;
     assert!((now.x, now.z) == (at.x, at.z) && now.y > at.y, "{now:?}");
     let mut inside = 0;
-    g.w.building().solids(&ff_players::body(now), &mut |_| inside += 1);
+    g.w.building().solids(&ff_players::body(now, 1), &mut |_| inside += 1);
     assert_eq!(inside, 0);
 }
 

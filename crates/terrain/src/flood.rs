@@ -13,6 +13,7 @@ pub struct FloodRules {
     pub first: u64,
     pub next: u64,
     pub rises: u64,
+    /// In millimetres of the landscape.
     pub deep_mm: i32,
 }
 
@@ -22,6 +23,7 @@ pub struct Flood {
     /// The south-west and the north-east corner, both on the ground.
     pub low: Pos,
     pub high: Pos,
+    pub scale: i32,
     /// The step of the round at which the first water comes.
     pub from: u64,
 }
@@ -47,7 +49,7 @@ impl Flood {
     /// How high the water stands so many steps into the round, `None` before it comes.
     pub fn level(&self, step: u64, rules: &FloodRules) -> Option<i32> {
         let since = step.checked_sub(self.from)?.min(rules.rises);
-        let deep = u64::from(rules.deep_mm.unsigned_abs()) * since / rules.rises;
+        let deep = u64::from(rules.deep_mm.unsigned_abs()) * u64::from(self.scale.unsigned_abs()) * since / rules.rises;
         Some(self.low.y.saturating_add(deep as i32))
     }
 }
@@ -62,6 +64,7 @@ impl Map {
             Flood {
                 low: Pos::new(a.x.min(b.x), floor, a.z.min(b.z)),
                 high: Pos::new(a.x.max(b.x), floor, a.z.max(b.z)),
+                scale: self.scale(),
                 from: rules.first + n * rules.next,
             }
         };

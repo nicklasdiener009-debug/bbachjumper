@@ -1286,7 +1286,8 @@ pub fn walkers(client: &Client) -> Vec<Walker> {
         // Armour is only known of those who have a weapon in the hand; the others wear cloth.
         let sword = client.swords().iter().find(|s| Some(s.player) == player);
         let armour = sword.map_or(0.0, |s| f32::from(((s.gear.0[2] & 3) as u8).max((s.gear.0[3] & 3) as u8)) / 3.0);
-        Walker { key, at, ground: ground(client, feet), in_air, armour, own, friend }
+        let size = client.size_of(player.filter(|_| !own).map(|p| p.0)).factor as f32;
+        Walker { key, at, size, ground: ground(client, feet), in_air, armour, own, friend }
     };
     // Nobody walks as high above the road as those who sit on a cart.
     let sits = |feet: [f64; 3]| {

@@ -10,8 +10,8 @@ use ff_client_core::carts;
 use ff_client_core::{Client, MachineState, Near, NearMachine, NearStore, Shape};
 use ff_content::{Content, Flow, Form, ItemId, MachineId, MachineKind, PortKind, RecipeId, TransportId, TransportKind};
 use ff_drawing::{
-    read, wrapped, Cycle, Load, Machine, Mover, OnBelt, Rope, Scene, State, Store, Table, Vec3, What, Work, ALL_GONE,
-    TICK,
+    read, wrapped, Cycle, Load, Machine, Mover, OnBelt, Rope, Scene, Sign, State, Store, Table, Vec3, What, Work,
+    ALL_GONE, TICK,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -749,6 +749,12 @@ impl Drawing {
                 self.scene.machine_speed(m.entity, SHAFT * pace(speed, m) / 100.0);
             }
             self.scene.machine_state(m.entity, state(kind, m));
+            if kind != Some(MachineKind::Storage) {
+                self.scene.sign(m.entity, sign(kind, m));
+            }
+            if let Some(full) = held(content, self.machine(m.entity), near, m) {
+                self.scene.fill(m.entity, full);
+            }
             if kind == Some(MachineKind::Storage) {
                 let stores = &near.stores[m.first_store as usize..][..m.store_count as usize];
                 let liquid = stores.iter().filter(|s| s.most > 0).find_map(|s| Some((s, color(content, s.item)?)));
@@ -924,6 +930,46 @@ fn pace(set: u32, m: &NearMachine) -> f32 {
     set as f32 * power as f32 / 100.0
 }
 
+/// What its arm says. Every state of a machine has a sign of its own, but a wheel without a shaft to turn rests.
+fn sign(kind: Option<MachineKind>, m: &NearMachine) -> Sign {
+    let is = |state: MachineState| m.state == state as u32;
+    if is(MachineState::Slowed) {
+        Sign::Strained
+    } else if is(MachineState::SwitchedOff) {
+        Sign::Off
+    } else if is(MachineState::PinBroken) {
+        Sign::Broken
+    } else if is(MachineState::NoRecipe) || is(MachineState::NoExit) {
+        Sign::Asks
+    } else {
+        match state(kind, m) {
+            State::Running => Sign::Works,
+            State::Blocked => Sign::Full,
+            State::NoPower => Sign::NoPower,
+            State::Waiting if is(MachineState::Rests) => Sign::Rests,
+            State::Waiting => Sign::Hungry,
+        }
+    }
+}
+
+/// How full something is that turns meanwhile: the force in a tower or pond, the fuel beside an engine.
+fn held(content: &Content, id: Option<MachineId>, near: &Near, m: &NearMachine) -> Option<f32> {
+    let of = content.machine(id?)?;
+    if of.kind == MachineKind::PowerStorage {
+        return Some(m.progress.max(0) as f32 / 1000.0);
+    }
+    if of.fuels.is_empty() {
+        return None;
+    }
+    let stores = &near.stores[m.first_store as usize..][..m.store_count as usize];
+    let full = stores.iter().filter_map(|s| {
+        let item = ItemId(u16::try_from(s.item).ok()?);
+        let burns = of.fuels.iter().any(|f| f.item == item);
+        burns.then_some(s.amount as f32 / content.item(item)?.stack.max(1) as f32)
+    });
+    Some(full.sum::<f32>().min(1.0))
+}
+
 pub fn state(kind: Option<MachineKind>, m: &NearMachine) -> State {
     let is = |state: MachineState| m.state == state as u32;
     if works(m) {
@@ -1008,9 +1054,41 @@ fn belt_speed(content: &Content, kind: TransportId) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{pace, rests_on, state, works};
-    use ff_client_core::NearMachine;
-    use ff_drawing::State;
+    use super::{held, pace, rests_on, sign, state, works};
+    use ff_client_core::{MachineState, Near, NearMachine, NearStore};
+    use ff_content::MachineKind;
+    use ff_drawing::{Sign, State};
+
+    fn near(is: MachineState, progress: i32, store_count: u32) -> NearMachine {
+        NearMachine { entity: 1, state: is as u32, progress, power: 100, recipe: -1, first_store: 0, store_count }
+    }
+
+    #[test]
+    fn every_trouble_has_a_sign_of_its_own() {
+        use MachineState::*;
+        let of = |is| sign(Some(MachineKind::Crafter), &near(is, 0, 0)) as u8;
+        let all = [Runs, Slowed, WaitsForInput, OutputFull, NoPower, SwitchedOff, PinBroken, NoRecipe];
+        let signs: std::collections::BTreeSet<u8> = all.into_iter().map(of).collect();
+        assert_eq!(signs.len(), all.len());
+        // An engine that nobody needs isn't hungry, one without wood is.
+        assert_eq!(sign(Some(MachineKind::Generator), &near(Rests, -1, 0)), Sign::Rests);
+        assert_eq!(sign(Some(MachineKind::Generator), &near(NoFuel, -1, 0)), Sign::Hungry);
+    }
+
+    #[test]
+    fn what_turns_tells_how_full_it_is() {
+        let content = ff_client_core::content().unwrap();
+        let find = |name: &str| content.find_machine(name);
+        let engine = find("coal_engine");
+        let fuel = content.machine(engine.unwrap()).unwrap().fuels[0].item;
+        let amount = content.item(fuel).unwrap().stack / 4;
+        let mut all = Near::default();
+        all.stores.push(NearStore { port: 0, item: i32::from(fuel.0), amount, most: 0 });
+        let full = held(&content, engine, &all, &near(MachineState::Runs, 0, 1)).unwrap();
+        assert!((full - 0.25).abs() < 0.02, "{full}");
+        assert_eq!(held(&content, find("weight_tower"), &all, &near(MachineState::Rests, 400, 0)), Some(0.4));
+        assert_eq!(held(&content, find("mill"), &all, &near(MachineState::Runs, 400, 0)), None);
+    }
 
     #[test]
     fn a_machine_short_of_power_is_seen_working_slowly() {

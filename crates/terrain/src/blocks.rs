@@ -44,6 +44,8 @@ wire_struct! {
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Blocks {
+    /// Steps of `Pos` in one millimetre of the landscape, less one: 0 as in a file.
+    finer: i32,
     pub kinds: Vec<String>,
     all: Vec<Block>,
     pub spots: Vec<Spot>,
@@ -67,11 +69,32 @@ impl Blocks {
             all.push(Block { kind: kind as u8, ..*b });
         }
         let spots = self.spots.iter().chain(&more.spots).cloned().collect();
-        Blocks::new(kinds, all, spots).unwrap_or_else(|_| self.clone())
+        Blocks::scaled(kinds, all, spots, self.finer + 1).unwrap_or_else(|_| self.clone())
     }
 
     pub fn new(kinds: Vec<String>, all: Vec<Block>, spots: Vec<Spot>) -> Result<Self, Bad> {
-        let inside = |p: &Pos| [p.x, p.y, p.z].iter().all(|v| (-FAR_MM..=FAR_MM).contains(v));
+        Self::scaled(kinds, all, spots, 1)
+    }
+
+    /// The same buildings with so many steps of `Pos` to each of their millimetres.
+    pub(crate) fn at_scale(mut self, scale: i32) -> Self {
+        let before = self.finer + 1;
+        let to = |p: &mut Pos| *p = Pos::new(p.x / before * scale, p.y / before * scale, p.z / before * scale);
+        self.all.iter_mut().for_each(|b| {
+            to(&mut b.low);
+            to(&mut b.high);
+        });
+        self.spots.iter_mut().for_each(|s| to(&mut s.pos));
+        // The squares grow with them, so each thing stays in its own.
+        self.finer = scale - 1;
+        self
+    }
+
+    /// Like `new`, for places in steps of a land of this scale.
+    pub(crate) fn scaled(kinds: Vec<String>, all: Vec<Block>, spots: Vec<Spot>, scale: i32) -> Result<Self, Bad> {
+        let far = FAR_MM.saturating_mul(scale);
+        let (square, find) = (SQUARE_MM * scale, FINDS_MM * scale);
+        let inside = |p: &Pos| [p.x, p.y, p.z].iter().all(|v| (-far..=far).contains(v));
         let right = |b: &Block| {
             let thick = b.low.x < b.high.x && b.low.y < b.high.y && b.low.z < b.high.z;
             thick && inside(&b.low) && inside(&b.high) && usize::from(b.kind) < kinds.len()
@@ -82,27 +105,29 @@ impl Blocks {
         {
             return Err(Bad::Value);
         }
-        if all.iter().map(|b| squares_of(&b.low, &b.high)).sum::<i64>() > MOST_SQUARES {
+        if all.iter().map(|b| squares_of(&b.low, &b.high, square)).sum::<i64>() > MOST_SQUARES {
             return Err(Bad::Value);
         }
         let mut squares: BTreeMap<_, Vec<u32>> = BTreeMap::new();
         for (i, b) in (0..).zip(&all) {
-            for at in touched(b.low.x, b.high.x).flat_map(|x| touched(b.low.z, b.high.z).map(move |z| (x, z))) {
+            for at in
+                touched(b.low.x, b.high.x, square).flat_map(|x| touched(b.low.z, b.high.z, square).map(move |z| (x, z)))
+            {
                 squares.entry(at).or_default().push(i);
             }
         }
         let mut finds: BTreeMap<_, Vec<u32>> = BTreeMap::new();
         for (i, s) in (0..).zip(&spots).filter(|(_, s)| TAKEN_FROM.contains(&s.kind.as_str())) {
-            finds.entry((s.pos.x.div_euclid(FINDS_MM), s.pos.z.div_euclid(FINDS_MM))).or_default().push(i);
+            finds.entry((s.pos.x.div_euclid(find), s.pos.z.div_euclid(find))).or_default().push(i);
         }
-        Ok(Self { kinds, all, spots, squares, finds })
+        Ok(Self { finer: scale - 1, kinds, all, spots, squares, finds })
     }
 
     /// The spots within `reach` of a place, over the ground, from which something can be taken.
     pub fn finds_near(&self, at: Pos, reach: u32) -> impl Iterator<Item = &Spot> {
-        let reach = reach.min(FAR_MM as u32) as i32;
-        let along =
-            move |v: i32| v.saturating_sub(reach).div_euclid(FINDS_MM)..=v.saturating_add(reach).div_euclid(FINDS_MM);
+        let side = FINDS_MM * (self.finer + 1);
+        let reach = reach.min(FAR_MM.saturating_mul(self.finer + 1) as u32) as i32;
+        let along = move |v: i32| v.saturating_sub(reach).div_euclid(side)..=v.saturating_add(reach).div_euclid(side);
         let squares = along(at.x).flat_map(move |x| along(at.z).map(move |z| (x, z)));
         let near = move |s: &&Spot| Pos::new(s.pos.x, 0, s.pos.z).within(Pos::new(at.x, 0, at.z), reach as u64);
         squares.filter_map(|q| self.finds.get(&q)).flatten().map(|i| &self.spots[*i as usize]).filter(near)
@@ -145,14 +170,14 @@ impl Blocks {
 }
 
 /// The squares between two edges; touching is not in.
-fn touched(low: i32, high: i32) -> std::ops::RangeInclusive<i32> {
-    low.div_euclid(SQUARE_MM)..=high.saturating_sub(1).div_euclid(SQUARE_MM)
+fn touched(low: i32, high: i32, square: i32) -> std::ops::RangeInclusive<i32> {
+    low.div_euclid(square)..=high.saturating_sub(1).div_euclid(square)
 }
 
 /// How many squares an area touches.
-fn squares_of(low: &Pos, high: &Pos) -> i64 {
+fn squares_of(low: &Pos, high: &Pos, square: i32) -> i64 {
     let side = |low, high| {
-        let along = touched(low, high);
+        let along = touched(low, high, square);
         (i64::from(*along.end()) - i64::from(*along.start()) + 1).max(0)
     };
     side(low.x, high.x) * side(low.z, high.z)
@@ -167,12 +192,13 @@ impl Solids for Blocks {
             }
         };
         // Somebody may ask for the whole world: then the blocks are fewer than the squares.
-        if squares_of(&area.low, &area.high) > self.all.len() as i64 {
+        let square = SQUARE_MM * (self.finer + 1);
+        if squares_of(&area.low, &area.high, square) > self.all.len() as i64 {
             return self.all.iter().for_each(say);
         }
         let mut found: Vec<u32> = vec![];
-        for x in touched(area.low.x, area.high.x) {
-            for z in touched(area.low.z, area.high.z) {
+        for x in touched(area.low.x, area.high.x, square) {
+            for z in touched(area.low.z, area.high.z, square) {
                 found.extend(self.squares.get(&(x, z)).into_iter().flatten());
             }
         }

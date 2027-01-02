@@ -183,7 +183,7 @@ impl Actions {
 }
 
 /// Where a recipe is made, in words.
-fn made_at(kit: &Kit, r: &Value) -> String {
+pub(super) fn made_at(kit: &Kit, r: &Value) -> String {
     let w = &kit.words;
     let at = |key: &str, machine: &str| w.with(key, &[("machine", &w.name("machine", machine))]);
     match (yes(&r["by_hand"]), r["hand_at"].as_str(), list(&r["machines"]).first().and_then(Value::as_str)) {

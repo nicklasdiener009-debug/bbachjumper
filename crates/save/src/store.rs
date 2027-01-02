@@ -32,10 +32,11 @@
 //! anywhere so never pushes out the older saves.
 //!
 //! **Older saves:** one that is no longer among those is renamed to `.older`, and thinned out
-//! by how much was played since: the oldest from the last half hour, one from up to an hour
-//! ago, up to two, four, eight and so on. So a world of any age has a few, and a mistake that
-//! nobody noticed for hours can still be undone. They have no logs. Only going back uses
-//! them, when no save above will do. When the disk is full they are the first to go.
+//! by how much was played since: the newest four stay, because after going back the player may
+//! want to go one step further. Of those before them stay the oldest from half an hour, one from
+//! up to an hour, up to two, four, eight and so on. So a world of any age has a few, and a
+//! mistake that nobody noticed for hours can still be undone. They have no logs. Only going back
+//! uses them, when no save above will do. When the disk is full they are the first to go.
 //!
 //! **Recovery** takes the newest save it can read, say 7, and replays *all* logs from 7
 //! on, in order. So it makes no difference how far step 3 came: without save 8, logs 7
@@ -57,7 +58,8 @@
 //! anybody noticing. So a log that has work in it is refused then, unless accepted.
 //!
 //! **Going back** (`Recovery::up_to`) is for an operator, when a log is damaged or something
-//! went badly wrong. `start` writes the new save first and then sets all older files aside,
+//! went badly wrong. `start` writes the new save first, makes the saves of before that step older
+//! ones, so that one can go back further, and then sets all other files aside,
 //! because replaying them would bring back what was dropped. If that is cut short, the next save
 //! finishes it for the saves: they have a lower number and a higher step.
 //!
@@ -96,6 +98,9 @@ pub const KEPT_SAVES: usize = 5;
 /// and so on. Tests play only a few steps.
 const FIRST_SPAN: u64 = if cfg!(test) { 10 } else { 30 * 60 * STEPS_PER_SECOND };
 
+/// The newest of the older saves stay, whatever their span.
+pub(crate) const KEPT_OLDER: usize = 4;
+
 fn save_name(number: u64) -> String {
     format!("{number:010}.save")
 }
@@ -122,14 +127,27 @@ fn older_saves(files: &[String]) -> BTreeSet<(u64, u64)> {
     files.iter().filter_map(read).collect()
 }
 
-/// Which of them stay when the world is at step `now`: the oldest one of each span.
-fn thinned(older: &BTreeSet<(u64, u64)>, now: u64) -> BTreeSet<(u64, u64)> {
-    let mut spans = BTreeMap::new();
-    for save in older {
+/// Which of them stay: the newest few, and of the others the oldest one of each span before those.
+fn thinned(older: &BTreeSet<(u64, u64)>) -> BTreeSet<(u64, u64)> {
+    // After going back there may be two of one step, which are one to go back to.
+    let one_each: BTreeMap<u64, u64> = older.iter().copied().collect();
+    let (mut newest, mut spans) = (BTreeSet::from_iter(one_each), BTreeMap::new());
+    let others: Vec<_> = (KEPT_OLDER..newest.len()).filter_map(|_| newest.pop_first()).collect();
+    let now = newest.first().map_or(0, |save| save.0);
+    for save in &others {
         let spans_ago = now.saturating_sub(save.0) / FIRST_SPAN;
         spans.entry(spans_ago.checked_ilog2().map_or(0, |n| n + 1)).or_insert(*save);
     }
-    spans.into_values().collect()
+    spans.into_values().chain(newest).collect()
+}
+
+#[test]
+fn the_newest_older_saves_stay() {
+    // All of one span, as after going back behind a few saves of five minutes each.
+    let mut older: BTreeSet<(u64, u64)> = (1..=8).map(|n| (n, n)).collect();
+    older.insert((7, 9));
+    let stay: Vec<u64> = thinned(&older).into_iter().map(|(step, _)| step).collect();
+    assert_eq!(stay, [1, 5, 6, 7, 8]);
 }
 
 /// Saves that somebody went back behind, when setting them aside was cut short: numbers only
@@ -224,7 +242,7 @@ fn clean(disk: &dyn Disk, unusable: &BTreeSet<u64>) -> Result<(), Error> {
     let older = there.iter().filter(|(_, number)| undone.contains(number)).map(|&(step, n)| older_name(n, step));
     let left: Vec<String> = left.into_iter().chain(older).collect();
     if !left.is_empty() {
-        set_aside(disk, &left)?;
+        set_aside(disk, &left, &[])?;
         there.retain(|(_, number)| !undone.contains(number));
     }
     let (mut steps, mut oldest, mut old_saves, mut leaving) = (BTreeSet::new(), 0, Vec::new(), BTreeSet::new());
@@ -239,7 +257,7 @@ fn clean(disk: &dyn Disk, unusable: &BTreeSet<u64>) -> Result<(), Error> {
         }
     }
     let all = steps.len() == KEPT_SAVES;
-    let stay = thinned(&(&there | &leaving), steps.last().copied().unwrap_or(0));
+    let stay = thinned(&(&there | &leaving));
     old_saves.extend(leaving.difference(&stay).map(|&(_, number)| save_name(number)));
     old_saves.extend(there.difference(&stay).map(|&(step, number)| older_name(number, step)));
     for &(step, number) in leaving.intersection(&stay) {
@@ -263,7 +281,12 @@ fn readable(disk: &dyn Disk, number: u64) -> Option<Head> {
 }
 
 /// Renames files, so that nothing here reads them any more.
-fn set_aside(disk: &dyn Disk, files: &[String]) -> Result<(), Error> {
+fn set_aside(disk: &dyn Disk, files: &[String], earlier: &[(u64, u64)]) -> Result<(), Error> {
+    // Without their logs they are older saves. First, because a save without its log must not stay under its name.
+    for &(step, number) in earlier {
+        let name = save_name(number);
+        doing(disk.rename(&name, &older_name(number, step)), "renaming", &name)?;
+    }
     for name in files {
         doing(disk.rename(name, &format!("{name}.dropped")), "renaming", name)?;
     }
@@ -433,8 +456,12 @@ impl Store {
         check_writable(head, sections)?;
         let mut saved = write_save(&*disk, number, head, sections)?;
         // Before the log: a full disk may need the space.
-        saved.cleaning =
-            if old.dropped.is_empty() { clean(&*disk, &old.unusable) } else { set_aside(&*disk, &old.dropped) }.err();
+        saved.cleaning = if old.dropped.is_empty() {
+            clean(&*disk, &old.unusable)
+        } else {
+            set_aside(&*disk, &old.dropped, &old.earlier)
+        }
+        .err();
         let log_head = LogHead { build, content: head.content, state: head.hash };
         let log = LogWriter::start(&*disk, &log_name(number), &log_head, head.step)?;
         Ok(Self {
@@ -802,6 +829,8 @@ struct Leftover {
     unusable: BTreeSet<u64>,
     /// Files to set aside.
     dropped: Vec<String>,
+    /// Saves of before the step that somebody went back to, by step and number.
+    earlier: Vec<(u64, u64)>,
 }
 
 /// A recovered world that isn't open for playing yet.
@@ -970,8 +999,16 @@ pub(crate) fn recover_on<S: State, E: Display>(
     let tick = state.step().next_multiple_of(STEPS_PER_TICK);
     advance_to(&mut state, tick)?;
     let later = older.iter().filter(|(step, _)| *step > state.step()).map(|&(step, n)| older_name(n, step));
-    let aside = saves.iter().map(|&n| save_name(n)).chain(logs.iter().map(|&n| log_name(n))).chain(later);
-    let old = Leftover { unusable, dropped: aside.filter(|_| went_back).collect() };
+    // Somebody who didn't go back far enough can go further.
+    let now = state.step();
+    let earlier = |&n: &u64| {
+        let head = readable(&*disk, n).filter(|h| h.step < now && !unusable.contains(&n))?;
+        Some((head.step, n))
+    };
+    let earlier: Vec<_> = if went_back { saves.iter().filter_map(earlier).collect() } else { vec![] };
+    let gone = saves.iter().filter(|n| !earlier.iter().any(|(_, e)| e == *n));
+    let aside = gone.map(|&n| save_name(n)).chain(logs.iter().map(|&n| log_name(n))).chain(later);
+    let old = Leftover { unusable, dropped: aside.filter(|_| went_back).collect(), earlier };
     let report = Report { save, save_step: head.step, is_older, refused, logs: reports, differs: run.differs, dropped };
     Ok(Recovered { disk, lock, epoch, how: how.clone(), state, world: head.world, next, report, old })
 }

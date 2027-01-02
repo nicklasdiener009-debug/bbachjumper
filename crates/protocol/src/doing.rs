@@ -162,6 +162,7 @@ impl Doing {
             | Fight { .. }
             | Gear { .. }
             | StopCrafting {}
+            | StopGathering {}
             | Arrange { .. }
             | SplitStack { .. }
             | SetCrest { .. }
@@ -184,6 +185,7 @@ impl Doing {
             | DealOffer { .. }
             | DealAgree { .. }
             | DealEnd { .. }
+            | GiveToCall { .. }
             | AcceptOrder { .. }
             | AskVillage { .. }
             | Mark { .. }

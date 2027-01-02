@@ -58,7 +58,7 @@ impl Offline {
             // Nobody else has said so before.
             let _ = factory.change(&view.content, site, &online);
         }
-        let animals = Rules::new(&view.content).ok().map(Animals::new);
+        let animals = Rules::new(&view.content, view.land.scale()).ok().map(Animals::new);
         Self {
             factory,
             animals,
@@ -259,6 +259,7 @@ impl Offline {
             | PlayerCommand::Ground { .. }
             | PlayerCommand::CraftByHand { .. }
             | PlayerCommand::StopCrafting {}
+            | PlayerCommand::StopGathering {}
             | PlayerCommand::GiveForUnlock { .. }
             | PlayerCommand::GiveForStage { .. }
             | PlayerCommand::GiveForClock { .. }
@@ -335,6 +336,8 @@ impl Offline {
             | PlayerCommand::DealOffer { .. }
             | PlayerCommand::DealAgree { .. }
             | PlayerCommand::DealEnd { .. }
+            // Nor anything great that calls.
+            | PlayerCommand::GiveToCall { .. }
             | PlayerCommand::RobCart { .. }
             | PlayerCommand::RobStore { .. } => return Err(Refusal::NotPossibleHere {}),
             PlayerCommand::Move { .. } | PlayerCommand::Creep { .. } => return Err(Refusal::Invalid {}),
@@ -471,7 +474,7 @@ impl Offline {
                 feet: [m.pos.x.into(), m.pos.y.into(), m.pos.z.into()],
                 pos: m.pos,
                 heading: m.gait.heading,
-                speed: m.gait.mm_per_s(),
+                speed: m.gait.mm_per_s(view.land.scale()),
                 rider: m.rider,
                 rider_away: false,
                 health_pct: animals.health_pct(&view.content, entity),

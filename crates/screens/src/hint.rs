@@ -65,6 +65,11 @@ impl Screens {
         }
     }
 
+    /// The next step to `n` more of an item.
+    pub(crate) fn step_to(&self, item: &str, n: u32) -> Value {
+        self.get(item, n, DEEP)
+    }
+
     /// The engines, mills and wheels of the team that stand.
     pub(crate) fn drives(&self) -> impl Iterator<Item = &Standing> {
         let gives = |m: &&Standing| self.all.machines.get(&m.machine).is_some_and(|k| k.kind == "generator");

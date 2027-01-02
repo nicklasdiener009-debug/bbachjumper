@@ -54,6 +54,8 @@ const FIRST_LOOKS: u32 = 4;
 /// Commands a second, and how many may come at once.
 const COMMANDS_PER_SECOND: u64 = 40;
 const MOST_AT_ONCE: u64 = 40;
+/// See `Guest::takes_down_many`.
+const MANY: usize = 6;
 /// Kilometres of road are looked at for a route, so there may be one a second, and never
 /// two at once.
 const ROUTE_COUNTS_AS: u64 = MOST_AT_ONCE;
@@ -792,6 +794,13 @@ impl Guest {
         Ok(())
     }
 
+    /// The next command takes down so much that the player may want the world of before it back.
+    /// `is_ours` tells what of it stands and is the team's own: the rest would be refused.
+    pub fn takes_down_many(&self, is_ours: impl Fn(EntityId) -> bool) -> bool {
+        let next = self.waiting.front().map(|(_, n)| &n.command);
+        matches!(next, Some(PlayerCommand::RemoveMany { entities }) if entities.iter().filter(|e| is_ours(*e)).count() >= MANY)
+    }
+
     /// The next command that may be carried out in this step. `walked`: the number of the
     /// last movement that is inside the body already.
     pub fn next_command(&mut self, step: u64, walked: u32) -> Option<(u32, PlayerCommand)> {
@@ -1295,6 +1304,7 @@ impl Guest {
         let world = &game.world;
         let (mut new, mut places) = (Vec::new(), Vec::new());
         let mut before = std::mem::take(&mut self.mounts);
+        let scale = world.map().scale();
         for (entity, m) in world.animals().all() {
             let old = before.remove(&entity);
             // Everybody knows where the own horses are, to find them again.
@@ -1302,13 +1312,13 @@ impl Guest {
                 before.extend(old.map(|o| (entity, o)));
                 continue;
             }
-            let near = m.team == self.team || ff_animals::body(m.pos).distance(me.pos) <= LOOK_INTO_MM;
+            let near = m.team == self.team || ff_animals::body(m.pos, scale).distance(me.pos) <= LOOK_INTO_MM;
             let open = near && world.animals().may_open(entity, self.team).is_ok();
             let place = MountPlace {
                 entity,
                 pos: m.pos,
                 heading: m.gait.heading,
-                speed: m.gait.mm_per_s().clamp(i16::MIN.into(), i16::MAX.into()) as i16,
+                speed: m.gait.mm_per_s(scale).clamp(i16::MIN.into(), i16::MAX.into()) as i16,
                 rider: m.rider,
                 rider_away: m.rider.and_then(|p| world.players().get(p)).is_some_and(|p| !p.here),
                 health_pct: world.animals().health_pct(world.content(), entity),

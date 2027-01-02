@@ -123,6 +123,8 @@ struct Own {
 
 pub struct Fights {
     rules: Rules,
+    /// Steps of a place in one millimetre of who fights.
+    scale: i32,
     own: Option<Own>,
     others: BTreeMap<PlayerId, VecDeque<(u64, Blade)>>,
     /// The newest step of which we have heard.
@@ -253,18 +255,18 @@ impl Own {
             .filter_map(|(name, places)| {
                 let one = |step| ghost(places, step, &self.field, whole);
                 let (mut a, mut b) = (one(swing.seen)?, one(swing.seen.saturating_add(1))?);
-                let near = places.back().is_some_and(|(_, b)| b.pos.within(me, NEAR_MM));
+                let near = places.back().is_some_and(|(_, b)| b.pos.within(me, NEAR_MM * self.field.scale as u64));
                 (a.alive, b.alive) = (a.alive && near, b.alive && near);
                 Some((*name, (a, b)))
             })
             .unzip();
         self.before = self.now;
-        let solids = Around { land, building, body: ff_players::body(me) };
+        let solids = Around { land, building, body: ff_players::body(me, self.field.scale) };
         let mut input = Self::input(swing);
-        if ff_players::swims(me, land.map) {
+        if ff_players::swims(me, self.field.scale, land.map) {
             input = input.calmed(self.now.phase);
         }
-        let water = ff_players::Afloat(land.map);
+        let water = ff_players::Afloat(land.map, self.field.scale);
         let met = self.field.foresee(&mut self.now, &mut self.pairs, rules, &water, &solids, &ghosts, &input);
         // the own fighter is the first of the list
         let other = |c: &Contact| names.get(c.by.max(c.on).checked_sub(1)?).copied();
@@ -285,10 +287,11 @@ impl Own {
 }
 
 impl Fights {
-    pub fn new(content: &Content) -> Result<Self, String> {
+    pub fn new(content: &Content, scale: i32) -> Result<Self, String> {
         let rules = Field::rules(Rules::new(content)?);
         Ok(Self {
             rules,
+            scale,
             own: None,
             others: BTreeMap::new(),
             last: 0,
@@ -396,7 +399,7 @@ impl Fights {
             return false;
         };
         fighter.gear = self.gear;
-        let field = Field { middle };
+        let field = Field { middle, scale: self.scale };
         match &mut self.own {
             Some(own) if own.field == field => {
                 if then.is_some_and(|then| as_good_as(then, &fighter)) {

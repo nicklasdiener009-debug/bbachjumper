@@ -15,5 +15,7 @@
 	"stage.bring": "Bring",
 	"stage.set_goal": "Set as goal",
 	"stage.goal": "Our goal",
+	"stage.optional": "Optional",
+	"stage.leads": "On the way to our goal",
 	"stage.plans": "Plans found {n}/{of}"
 }
