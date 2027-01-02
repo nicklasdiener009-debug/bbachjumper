@@ -41,8 +41,7 @@ namespace
 		{TEXT("pillar"), false, FVector3f(1.1f, 1.06f, .98f)}, {TEXT("stairs"), false, FVector3f(.95f, .92f, .86f)},
 		{TEXT("fence"), false, FVector3f(.72f, .74f, .72f)}, {TEXT("floor"), true, FVector3f(.80f, .72f, .62f)},
 		{TEXT("roof"), true, FVector3f(.42f, .40f, .40f)}, {TEXT("cover"), true, FVector3f(1.f, .90f, .76f)},
-		{TEXT("timber"), true, FVector3f(.86f, .72f, .58f)},
-		{TEXT("ledge"), true, FVector3f(.62f, .54f, .46f)}};
+		{TEXT("timber"), true, FVector3f(.86f, .72f, .58f)}};
 
 	/// Things of the expedition lands that lie at an angle are rows of small square boxes, and rocks are single ones.
 	/// They are drawn as what they are, with the shapes of the land's own rocks and shrubs (world/build_extraction.py).
