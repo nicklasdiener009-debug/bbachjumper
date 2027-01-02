@@ -94,7 +94,7 @@ fn a_shared_world_never_becomes_private() {
     assert!(knock(&mut s, "Eve", ANY_TEAM.0, "").is_some(), "another team begins here, as always");
 }
 
-/// Two private homes with the same seed, and a shared world, share nothing.
+/// Worlds of one seed, two of them private, share nothing.
 #[test]
 fn homes_with_the_same_seed_stay_apart() {
     let mut all: Vec<Stage> =

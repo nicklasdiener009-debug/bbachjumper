@@ -526,7 +526,8 @@ fn older_saves_make_room_on_a_full_disk() {
     let last = disk.names().iter().filter(|n| n.ends_with(".older")).map(number).max().unwrap();
     drop(open(&disk, &Recovery { up_to: Some(u64::MAX), ..how() }).unwrap().start().unwrap());
     assert!(number(&saves(&disk)[0]) > last);
-    // The oldest went, and what has become an older one since came behind them.
+    // The oldest went first. What has become an older one since stands behind them, and thinning, which goes on, may
+    // take one from the middle.
     let of_before: Vec<u64> = after.iter().copied().filter(|step| Some(step) <= before.last()).collect();
     assert!(life.disk.was_full() && of_before.len() < before.len(), "{before:?} {after:?}");
     assert!(after[0] > before[0] && of_before.iter().all(|step| before.contains(step)), "{before:?} {after:?}");

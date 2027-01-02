@@ -129,8 +129,10 @@ fn older_saves(files: &[String]) -> BTreeSet<(u64, u64)> {
 
 /// Which of them stay: the newest few, and of the others the oldest one of each span before those.
 fn thinned(older: &BTreeSet<(u64, u64)>) -> BTreeSet<(u64, u64)> {
-    let (mut newest, mut spans) = (older.clone(), BTreeMap::new());
-    let others: Vec<_> = (KEPT_OLDER..older.len()).filter_map(|_| newest.pop_first()).collect();
+    // After going back there may be two of one step, which are one to go back to.
+    let one_each: BTreeMap<u64, u64> = older.iter().copied().collect();
+    let (mut newest, mut spans) = (BTreeSet::from_iter(one_each), BTreeMap::new());
+    let others: Vec<_> = (KEPT_OLDER..newest.len()).filter_map(|_| newest.pop_first()).collect();
     let now = newest.first().map_or(0, |save| save.0);
     for save in &others {
         let spans_ago = now.saturating_sub(save.0) / FIRST_SPAN;
@@ -142,7 +144,8 @@ fn thinned(older: &BTreeSet<(u64, u64)>) -> BTreeSet<(u64, u64)> {
 #[test]
 fn the_newest_older_saves_stay() {
     // All of one span, as after going back behind a few saves of five minutes each.
-    let older: BTreeSet<(u64, u64)> = (1..=8).map(|n| (n, n)).collect();
+    let mut older: BTreeSet<(u64, u64)> = (1..=8).map(|n| (n, n)).collect();
+    older.insert((7, 9));
     let stay: Vec<u64> = thinned(&older).into_iter().map(|(step, _)| step).collect();
     assert_eq!(stay, [1, 5, 6, 7, 8]);
 }
