@@ -1,6 +1,6 @@
 /* What there is to draw of a factory. The client core hands it out, see ff_client.h.
  *
- * Places are metres, x east, y up, z north. Turns go clockwise from north, `rise` up from
+ * Places are metres, x east, y up, z north, from the nought that FfDraw gives. Turns go clockwise from north, `rise` up from
  * level, both in radians. The Rust side is crates/drawing/src/table.rs; keep both alike.
  */
 #ifndef FF_DRAW_H
@@ -75,8 +75,15 @@ typedef struct FfDraw {
     size_t pile_count;
     const FfGood *goods;
     size_t good_count;
-    const FfMoved *moved; /* only if `size` says that it is there */
+    const FfMoved *moved;
     size_t moved_count;
+    /* So many metres of this list are one of the land: 1 in most worlds. */
+    int32_t scale;
+    /* Where nought is, in squares of 64 m of this list. When this or `scale` is another than in the picture before, all
+     * that was given is gone, and everything comes anew. */
+    int32_t east, north;
+    /* Where `scale` is not 1: another such list, of what is as large as the land, with a scale of 1. Else NULL. */
+    const struct FfDraw *land;
 } FfDraw;
 
 #endif

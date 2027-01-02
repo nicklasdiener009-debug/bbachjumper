@@ -22,6 +22,8 @@
 	"hud.spider.body": "Your body: {distance} to the {way}",
 	"hud.old.search": "Stay and work out how it was built: {n} %",
 	"hud.old.not_yet": "You can't make sense of it yet. Come back when your team knows more.",
+	"hud.small.clear": "No room to grow here. Clear ground: {m} m {way}.",
+	"hud.small": "{k_grow}: grow back",
 	"hud.marsh": "Soft ground",
 	"hud.marsh.how": "The marsh holds feet and hooves. Boards and floors carry you.",
 	"hud.notebook": "{key}: open the notebook",

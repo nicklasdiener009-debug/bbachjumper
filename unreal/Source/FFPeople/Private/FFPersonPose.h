@@ -143,8 +143,10 @@ namespace FFPerson
 		struct FootState
 		{
 			bool bLocked = false, bLetGo = false; // let go: the leg did not reach any more, so not again in this step
-			Vec At, From, Shift, Normal = Up;
-			float Yaw = 0, FromYaw = 0, ShiftYaw = 0, Lift = 0, FromLift = 0, Y = 0, Step = -1, Wrong = 0, HeelUp = 0, Soft = 0;
+			Vec At, From, Shift, Goes, Normal = Up; // goes: metres a second while it is in the air
+			float Yaw = 0, FromYaw = 0, ShiftYaw = 0, Lift = 0, FromLift = 0, Y = 0, Under = 0, Step = -1, Takes = 1, Wrong = 0, HeelUp = 0, Soft = 0;
+			Quat Sole;  // how the foot was turned in the air, in the world
+			Vec Rolled; // what is left of that after coming out of the water
 		};
 		struct Goal { Vec Ankle, Ball; Quat Foot, Toe; };
 
@@ -158,7 +160,7 @@ namespace FFPerson
 		void FeetInAir();
 		void FeetOnGround(const Ground& Floor, float Time);
 		Goal PlaceFoot(int Side, const Ground& Floor, float Time);
-		bool StandsInClip(int Side) const;
+		bool StandsInClip(int Side, float Later) const;
 		void BendLeg(int Side, const Goal& To, float Time);
 		void BendArm(int Side, Vec To);
 		void ReachOut(float Time);
@@ -199,8 +201,11 @@ namespace FFPerson
 		bool bStarted = false;
 		double AnchorX = 0, AnchorZ = 0;             // places in here count from there, or they would be too coarse
 		Place Here;
-		Vec Velocity;
-		float LastYaw = 0, Pace = 0, SinceStart = 0, Clock = 0, AirTime = 0, Landing = 0, Leap = 0, FallSpeed = 0;
+		Vec Velocity, Going;                         // of the weight, which takes its time, and of the legs, which don't
+		Vec Stepping;                                // where to and how long, in the world
+		float Cadence = 1;                           // steps of both feet in a second, below 0 going back
+		float Strides = 1;                           // how long the steps are against those of the clips
+		float LastYaw = 0, Pace = 0, SinceStart = 0, Still = 0, Steep = 0, Clock = 0, AirTime = 0, Landing = 0, Leap = 0, FallSpeed = 0;
 		std::vector<Quat> Pose, Shown, ShownBefore, Upper, Next;
 		Vec Hip, ShownHip, ShownHipBefore;
 		// what is left of the previous movement

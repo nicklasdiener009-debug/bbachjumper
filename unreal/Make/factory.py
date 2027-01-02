@@ -143,6 +143,19 @@ class Graph:
         self.link(vector, made, 0)
         return made
 
+    def foot(self):
+        """Where the copy stands in the world."""
+        made = self.node("TransformPosition",
+                         transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE,
+                         transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+        self.link(self.node("Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0)), made, 0)
+        return made
+
+    def in_own_size(self, place, foot):
+        """A place in the world for patterns: they are as fine as the copy is small."""
+        return self.code("return Finer > 1.0 ? Foot + (WP - Foot) * Finer : WP;",
+                         {"WP": place, "Foot": foot, "Finer": common.finer(self.owner, -900, -300)}, name="own size")
+
     def minus(self, one, other):
         made = self.node("Subtract")
         self.link(one, made, 0)
@@ -200,10 +213,8 @@ def make_surface(clock, pictures, layered):
     look = unreal_style.LOOKS["surface"]
     # Where the noise of the paint comes from must not move with the parts.
     still = g.node("WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
-    foot = g.node("TransformPosition",
-                  transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE,
-                  transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
-    g.link(g.node("Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0)), foot, 0)
+    foot = g.foot()
+    still = g.in_own_size(still, foot)
     tint = g.node("VectorParameter", parameter_name="Tint", default_value=unreal.LinearColor(1, 1, 1, 1))
     painted = g.code(unreal_style.PAINT, {
         "T": (tone, "RGB"), "C": g.node("VertexColor"), "Tint": tint, "WP": still, "N": normal, "Foot": foot,
@@ -249,7 +260,7 @@ def traces_of_use(g, tone, orm, glow, place, numbers, time, what):
 def make_water(clock):
     """The water of basins, troughs and wells. Its models are told no colour, unlike pipes and the glass of a tank."""
     g = Graph("M_Water")
-    place, up = g.node("WorldPosition"), g.node("VertexNormalWS")
+    place, up = g.in_own_size(g.node("WorldPosition"), g.foot()), g.node("VertexNormalWS")
     time = g.time(clock)
     g.end(g.custom("water", P=place, N=up, Time=time), "BASE_COLOR")
     g.end(g.node("Constant", r=0.06), "ROUGHNESS")

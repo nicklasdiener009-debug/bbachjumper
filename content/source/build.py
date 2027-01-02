@@ -31,6 +31,10 @@ FORAGE = {"wild_mushroom": "Wild Mushrooms", "blackberries": "Blackberries", "ha
 FELLED = {"oak_log": {"oak": 9, "dead_tree": 4}, "limestone": {"boulder": 10, "stone": 4}}
 for i, name in FORAGE.items():
     items[i] = {"id": i, "name": name, "form": "solid", "stage": SID[0], "category": "food", "raw": True, "value": 1, "stack": 20}
+# Any such bush on the map gives this, and is bare after so many pieces.
+PICKED = {"hazelnuts": {"hazel": 6}, "blackberries": {"bramble": 6}, "stick": {"shrub": 4}}
+for i in FORAGE.keys() & PICKED.keys():
+    items[i]["falls_after"] = PICKED[i]
 # Felled by hand like any tree, but never bought from a grove: what the smith wants of them is their wood.
 WOODS = {"birch_log": ("Birch Log", {"birch": 6}), "pine_log": ("Pine Log", {"pine": 8})}
 for i, (name, trees) in WOODS.items():
@@ -214,6 +218,7 @@ for sec, c, n in rows("recipes.txt"):
     if i in AT: k["hand_at"] = AT[i]
     k.update(RIPENS.get(i, {}))
     recipe(i,name,st,[m],int(t),parts(a),outs,**k)
+items["stick"]["falls_after"] = PICKED["stick"]
 # The loom weaves what the shed weaves, up to three kinds in turn.
 for r in recipes:
     if r["machines"] == ["weaving_shed"] and not r.get("alternate") and items[r["outputs"][0]["item"]]["category"] == "textile": r["machines"] = ["weaving_shed", "pattern_loom"]

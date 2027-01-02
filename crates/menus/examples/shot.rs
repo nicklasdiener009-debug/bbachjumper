@@ -309,6 +309,7 @@ fn main() {
         ("build_cancel", "Right mouse"),
         ("build_pick", "Middle mouse"),
         ("build_rotate", "R"),
+        ("grow", "J"),
     ]
     .map(|(a, k)| (a.to_owned(), k.to_owned()))
     .into();
