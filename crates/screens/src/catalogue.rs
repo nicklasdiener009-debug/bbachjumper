@@ -31,6 +31,9 @@ pub struct Item {
     #[serde(default)]
     pub disposable: bool,
     pub value: Option<f64>,
+    /// Of one piece, in grams. 0 for what can't be carried as a piece.
+    #[serde(default)]
+    pub weight_g: u32,
     /// What this item does as a tool in the bag.
     pub tool: Option<ItemTool>,
     /// The tool hands need to get it.
@@ -478,6 +481,9 @@ pub struct Unlock {
     pub gives: Gives,
     /// The one of what it gives whose picture stands for it.
     pub like: Option<String>,
+    /// The word under which research knows its branch.
+    #[serde(default)]
+    pub subject: String,
 }
 
 /// One thing a task of a lesson asks for.
