@@ -354,7 +354,10 @@ impl World {
                 // Its stump stays as long as something built leans on it.
                 self.map.land().standing(&Box3 { low: at, high: at }, &mut |_, _, solid| {
                     let beside = Pos::new(LEANS_MM, LEANS_MM, LEANS_MM);
-                    let room = Box3 { low: solid.low.plus(Pos::new(-LEANS_MM, -LEANS_MM, -LEANS_MM)), high: solid.high.plus(beside) };
+                    let room = Box3 {
+                        low: solid.low.plus(Pos::new(-LEANS_MM, -LEANS_MM, -LEANS_MM)),
+                        high: solid.high.plus(beside),
+                    };
                     self.building.solids(&room, &mut |b| free &= !b.overlaps(&room));
                 });
             }

@@ -92,7 +92,8 @@ pub(crate) fn tree_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Lo
         if let Some(trunk) = land.trunk(foot, turn) {
             // Its stump counts as well, as high as the look was while it still stood: whoever holds on goes on.
             let (half, high) = (trunk.half, OVER_STUMP * scale);
-            let stump = Box3 { low: foot.plus(Pos::new(-half, -half, -half)), high: foot.plus(Pos::new(half, high, half)) };
+            let stump =
+                Box3 { low: foot.plus(Pos::new(-half, -half, -half)), high: foot.plus(Pos::new(half, high, half)) };
             let trunk = meets_trunk(eye, way, end, &trunk, BESIDE_TRUNK * f64::from(scale));
             keep(meets(eye, way, end, &stump).or(trunk), foot);
         }

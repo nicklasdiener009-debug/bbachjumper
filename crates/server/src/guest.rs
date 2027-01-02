@@ -480,8 +480,7 @@ impl FallenTold {
         self.at = now;
         let half = Self::SQUARE_MM / 2;
         let middle = Pos::new(x * Self::SQUARE_MM + half, me.y, z * Self::SQUARE_MM + half);
-        let near: BTreeMap<_, _> =
-            world
+        let near: BTreeMap<_, _> = world
             .felled_around(middle, FALLEN_MM)
             .map(|(at, turn)| ((at.x, at.y, at.z), (turn, world.trunk_lies(at))))
             .collect();

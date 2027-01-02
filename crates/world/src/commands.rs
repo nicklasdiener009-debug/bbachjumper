@@ -925,7 +925,8 @@ impl World {
         let change = SiteChange::Refit { entity, kind };
         self.factory.check(&content, site, &change)?;
         let bodies = self.in_the_way(who.team);
-        let (block, lines) = self.building.plan_refit(&content, &self.woods.cleared(&self.map), &bodies, entity, kind)?;
+        let (block, lines) =
+            self.building.plan_refit(&content, &self.woods.cleared(&self.map), &bodies, entity, kind)?;
 
         let (kept, out) = self.factory.refit_keeps(&content, entity, kind)?;
         let mut refund = self.building.cost(&content, entity).unwrap_or_default();

@@ -427,7 +427,8 @@ fn a_stump_of_a_large_land_holds_what_is_built_against_it() {
         let (x, z) = (4000 * scale, 4000 * scale);
         map.plant("dead_tree", x, z);
         let foot = map.land().on_ground(x, z);
-        let space = |up: i32| Box3 { low: foot.plus(Pos::new(-100, up, -100)), high: foot.plus(Pos::new(100, up + 200, 100)) };
+        let space =
+            |up: i32| Box3 { low: foot.plus(Pos::new(-100, up, -100)), high: foot.plus(Pos::new(100, up + 200, 100)) };
         let met = |felled: &Felled, up: i32| {
             let cleared = Cleared { map: &map, felled };
             let mut met = false;

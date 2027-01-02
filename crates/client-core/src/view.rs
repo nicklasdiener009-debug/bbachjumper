@@ -1070,12 +1070,23 @@ impl View {
                 }
                 let bodies = self.bodies();
                 let site = land.site_at(pos.x, pos.z);
-                let plan = self.building.plan_block(content, &self.cleared(), &bodies, self.team, site, kind, *pos, turn.get());
+                let plan = self.building.plan_block(
+                    content,
+                    &self.cleared(),
+                    &bodies,
+                    self.team,
+                    site,
+                    kind,
+                    *pos,
+                    turn.get(),
+                );
                 let plan = match (plan, kind) {
                     // Onto a belt: what it shows and costs is the junction.
                     (Err(Refusal::Blocked {}), BuildKind::Junction { id }) => {
                         let (on, new) = ((self.team, site), EntityId(u32::MAX));
-                        self.building.plan_onto_belt(content, &self.cleared(), &bodies, on, *id, *pos, turn.get(), new)?.block
+                        self.building
+                            .plan_onto_belt(content, &self.cleared(), &bodies, on, *id, *pos, turn.get(), new)?
+                            .block
                     }
                     (plan, _) => plan?,
                 };
@@ -1605,7 +1616,16 @@ impl View {
         let all: Vec<usize> = (0..section.parts.len()).collect();
         for (i, p) in section.parts.iter().enumerate() {
             let stands = |carried| {
-                self.building.may_stand_without(content, &self.cleared(), &bodies, &p.kind, p.pos, p.turn, carried, gone)
+                self.building.may_stand_without(
+                    content,
+                    &self.cleared(),
+                    &bodies,
+                    &p.kind,
+                    p.pos,
+                    p.turn,
+                    carried,
+                    gone,
+                )
             };
             // Looking for what carries it takes longer.
             stands(false).or_else(|why| match why {
@@ -1661,7 +1681,8 @@ impl View {
         let PlayerCommand::Place { kind: BuildKind::Junction { id }, pos, turn } = command else { return None };
         let on = (self.team, self.land.site_at(pos.x, pos.z));
         let (bodies, new) = (self.bodies(), EntityId(u32::MAX));
-        let split = self.building.plan_onto_belt(&self.content, &self.cleared(), &bodies, on, *id, *pos, turn.get(), new);
+        let split =
+            self.building.plan_onto_belt(&self.content, &self.cleared(), &bodies, on, *id, *pos, turn.get(), new);
         split.ok().map(|s| s.belt)
     }
 
