@@ -32,7 +32,7 @@ def lever(x, y, turn=0.0, z=0.0, big=1.0, name="signal_lever"):
         for s in (-1, 1):           # two cheeks with the quadrant between them
             shape = [(-.17 * b, 0), (.17 * b, 0), (.10 * b, .16 * b), (.085 * b, .88 * b)] + \
                     [(.10 * b * math.cos(a), 1.22 * b + .10 * b * math.sin(a)) for a in (pi * i / 10 for i in range(11))] + [(-.085 * b, .88 * b), (-.10 * b, .16 * b)]
-            plate("iron_cast", flat(shape), .035 * b, (0, s * .075 * b, .30 * b), FRONT, edge=.006)
+            plate("iron_forged", flat(shape), .035 * b, (0, s * .075 * b, .30 * b), FRONT, edge=.006)
             lathe("bronze", [(0, 0), (.075 * b, 0), (.06 * b, .03 * b), (0, .04 * b)], (0, s * .093 * b, 1.22 * b), towards((0, s, 0)), sides=20)
             for q in (-.12, .12):
                 bolt((q * b, s * .15 * b, .31 * b), None, .035 * b, "bronze")
@@ -212,3 +212,20 @@ def flag(x, y, high=2.3, name="signal_flag", side=1):
         plate("tile_clay", [(.10, -.10), (.86, -.17), (.76, 0), (.86, .17), (.10, .10)][::1], .035, turn=FRONT, edge=.006)
         beam("bronze", (-.12, -.025, 0), (.72, -.025, 0), .03, .045, edge=.006)
         lathe("bronze", [(0, -.05), (.09, -.05), (.09, .03), (0, .05)], turn=towards((0, -1, 0)), sides=20, edge=.006)
+
+
+def fill_dial(x, y, z, r=.5, name="fill_hand"):
+    """A dial on a face that looks south: a brass ring with its marks on oak, and a hand that tells how full a store is."""
+    with placed((x, y, z), X90):
+        lathe("oak_dark", [(0, -.03), (r * 1.1, -.03), (r * 1.1, .03), (0, .03)], sides=40, edge=0)
+        tube("bronze", (0, 0, .03), (0, 0, .062), r * 1.1, r * .94, 44, edge=.002)
+        for i in range(9):
+            a = math.radians(-135 + 270 * i / 8)
+            big = 1.6 if i % 4 == 0 else 1.0
+            with placed((r * .74 * math.sin(a), r * .74 * math.cos(a), .03), turned(0, 0, -a)):
+                plate("brass", [(-.035 * r * big, -.13 * r * big), (.035 * r * big, -.13 * r * big), (.035 * r * big, .11 * r), (-.035 * r * big, .11 * r)], .012, (0, 0, .008), edge=0)
+    with moving(name, (x, y - .085, z), motion="level", axis="y", amplitude=270.0):
+        with placed(turn=X90):
+            with placed(turn=turned(0, 0, 2.356)):      # empty: down and to the left
+                plate("bronze", [(-.05 * r, -.2 * r), (.05 * r, -.2 * r), (.035 * r, .6 * r), (.14 * r, .6 * r), (0, .9 * r), (-.14 * r, .6 * r), (-.035 * r, .6 * r)], .016, edge=.002, rounds=1)
+            lathe("iron_forged", [(0, .01), (.11 * r, .008), (.1 * r, .03), (0, .045)], sides=20)

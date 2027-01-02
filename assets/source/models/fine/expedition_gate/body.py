@@ -13,6 +13,7 @@ MID_Z, RING = 1.93, 1.72          # middle of the ring, its outer radius
 TEETH, BLADES, PIVOT = 48, 12, 1.40
 ORDERS = ((3.56, .40), (3.96, .62), (4.36, .90))     # clear width, depth of each
 BAND = .20
+SLACK = 1.012                           # how much longer the slack cable is than the straight way
 
 
 def stone(size, middle, turn=None, edge=.012):
@@ -107,14 +108,24 @@ def windlass():
         for q in (-1, 1):
             beam("oak", (x + s * .34, y + q * .26, .12), (x + s * .34, y, .82), .08, .07, edge=.006)
         box("oak", (.10, .20, .09), (x + s * .34, y, .84), edge=.006, rounds=1)
-    lathe("oak", [(.0, -.30), (.13, -.30), (.13, -.26), (.10, -.24), (.10, .24), (.13, .26), (.13, .30), (0, .30)], (x, y, .86), Y90, sides=20, edge=.003)
-    for k in range(16):
-        lathe("leather", [(.101, -.012), (.122, 0), (.101, .012)], (x - .20 + k * .026, y, .86), Y90, sides=20)
-    rod("iron_forged", (x - .48, y, .86), (x + .50, y, .86), .022, 12)
-    beam("iron_forged", (x + .50, y, .86), (x + .50, y - .18, .70), .045, .018, edge=.003)
-    rod("oak", (x + .50, y - .18, .70), (x + .68, y - .18, .70), .026, 12)
-    path = [(x, y, .98), (1.86, -.80, 2.6), (1.62, -.52, 3.9), (1.20, -.50, 4.45)]
-    sweep("leather", path, circle(.020, 8))
+    with moving("windlass", (x, y, .86), motion="open", axis="x", amplitude=330):
+        lathe("oak", [(.0, -.30), (.13, -.30), (.13, -.26), (.10, -.24), (.10, .24), (.13, .26), (.13, .30), (0, .30)], (0, 0, 0), Y90, sides=20, edge=.003)
+        for k in range(16):
+            lathe("rope", [(.101, -.012), (.122, 0), (.101, .012)], (-.20 + k * .026, 0, 0), Y90, sides=20)
+        rod("iron_forged", (-.48, 0, 0), (.50, 0, 0), .022, 12)
+        beam("iron_forged", (.50, 0, 0), (.50, -.18, -.16), .045, .018, edge=.003)
+        rod("oak", (.50, -.18, -.16), (.68, -.18, -.16), .026, 12)
+    # the cable: it hangs while the gate is shut; as the drum winds it up it draws taut and the blades open
+    a, b = V((x, y - .11, .90)), V((1.29, -.52, 4.40))
+    half, sag = (b - a) / 2, V((.5, -.45, 0)).normalized()
+    sag = (sag - half * sag.dot(half) / half.dot(half)).normalized()
+    hang = math.acos(1 / SLACK)
+    for name, foot, way in (("cable_low", a, half), ("cable_high", b, -half)):
+        axis = way.cross(sag).normalized()
+        frame = Matrix((way.normalized(), axis, way.normalized().cross(axis))).transposed()
+        # drawn hanging; its own y is the axis round which it swings until it is straight
+        with moving(name, foot, (frame @ Matrix.Rotation(hang, 3, "Y")).to_4x4(), motion="open", axis="y", amplitude=-math.degrees(hang)):
+            rod("rope", (0, 0, 0), (half.length * SLACK, 0, 0), .024, 10)
     lathe("bronze", [(0, -.03), (.10, -.03), (.085, 0), (.10, .03), (0, .03)], (1.20, -.52, 4.45), X90, sides=24)
     beam("iron_forged", (1.20, -.46, 4.45), (1.45, -.40, 4.50), .06, .03, edge=.003)
 
