@@ -452,7 +452,10 @@ pub struct View {
     pub searched: BTreeSet<(i32, i32)>,
     /// The one the player stands at, and how far the search is in percent.
     pub searching: Option<((i32, i32), u8)>,
+    pub clocks_seen: BTreeSet<(ff_content::ClockId, bool)>,
+    pub places_seen: BTreeMap<(i32, i32), u8>,
     pub building: Building,
+    pub camera: crate::camera::Camera,
     /// The same things to point at, and what the player holds.
     pub hands: Hands,
     /// Where to find machines and belts quickly.
@@ -588,10 +591,13 @@ impl View {
             noises: vec![],
             alone: false,
             searched: BTreeSet::new(),
+            clocks_seen: BTreeSet::new(),
+            places_seen: BTreeMap::new(),
             searching: None,
             vehicles: vec![],
             animals: vec![],
             building: Building::new(),
+            camera: Default::default(),
             hands: Hands::default(),
             index: Index::default(),
             slots: vec![],
@@ -1049,12 +1055,6 @@ impl View {
             BuildKind::Structure { id } => c.structure(id).map(|s| s.size),
         };
         size.ok_or(Refusal::NoSuchThing {})
-    }
-
-    /// The buildings and lines that share room with a block this wish would place.
-    pub fn in_the_way(&self, command: &PlayerCommand) -> Vec<EntityId> {
-        let PlayerCommand::Place { kind, pos, turn } = command else { return vec![] };
-        self.building.in_the_way(&self.content, kind, *pos, turn.get(), &BTreeSet::new())
     }
 
     /// Checks something to build and says what it takes.

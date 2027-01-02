@@ -5,9 +5,10 @@
 #![allow(unsafe_code)]
 
 use crate::apprentices::APPRENTICES;
+use crate::camera::Behind;
 use crate::catalogue::{Catalogue, FfCatalogue};
 use crate::feel::{Feel, Now};
-use crate::grip::{eyes, FfEyes, FfFingers, FfHands, Hands};
+use crate::grip::{camera, eyes, FfCamera, FfEyes, FfFingers, FfHands, Hands};
 pub use crate::land::FfOre;
 use crate::land::{FfLand, FfTile, Land, Tile};
 use crate::layout::c_structs;
@@ -566,6 +567,7 @@ pub struct FfClient {
     waits_in_hand: u32,
     tools: Vec<FfTool>,
     eyes: Option<Box<FfEyes>>,
+    camera: Option<Box<FfCamera>>,
     /// Made when somebody asks for them.
     catalogue: Option<Catalogue>,
     land: Option<Land>,
@@ -765,7 +767,9 @@ impl Look {
                 (f.ghost, f.turn, f.extent) = (1, (*turn).into(), size.into());
                 f.pos = places.first().map_or(FfPos::default(), FfPos::from);
                 new.points = places.iter().map(FfPos::from).collect();
-                new.marked = plan.goes.iter().map(|e| e.0).collect();
+                if matches!(plan.allowed, Err(ff_api::Refusal::Blocked {})) {
+                    new.marked = client.in_the_way(kind, places, *turn, *size).iter().map(|e| e.0).collect();
+                }
             }
             Ghost::Line { kind, points, from, to } => {
                 (f.ghost, f.list, f.id) = (2, 4, kind.0.into());
@@ -1274,6 +1278,7 @@ impl FfClient {
             waits_in_hand: 0,
             tools: vec![],
             eyes: None,
+            camera: None,
             catalogue: None,
             land: None,
             tile: Tile::default(),
@@ -2190,6 +2195,29 @@ pub unsafe extern "C" fn ff_eyes(client: *mut FfClient, seconds: f64, motion: f6
             let (turn, feet) = (turn as u16, c.client.me().feet);
             let new = eyes(c.client.eyes(seconds, motion, turn), feet, turn);
             &**c.eyes.insert(Box::new(new)) as *const FfEyes
+        })
+    }
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_camera(
+    client: *mut FfClient,
+    seconds: f64,
+    turn: u32,
+    pitch: f64,
+    distance: f64,
+    shoulder: f64,
+) -> *const FfCamera {
+    unsafe {
+        with(client, null(), |c| {
+            // From where the last `ff_eyes` put the eyes.
+            let Some(eye) = c.eyes.as_ref().map(|e| [e.place.x, e.place.y, e.place.z]) else { return null() };
+            let finite = |v: f64, most: f64| if v.is_finite() { v.clamp(-most, most) } else { 0.0 };
+            let wish = Behind { distance: finite(distance, 6.0) * 1000.0, shoulder: finite(shoulder, 1.5) * 1000.0 };
+            let seen = c.client.camera(finite(seconds, 1.0), eye, turn as u16, finite(pitch, 1.6), wish);
+            &**c.camera.insert(Box::new(camera(seen))) as *const FfCamera
         })
     }
 }
