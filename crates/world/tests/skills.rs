@@ -246,15 +246,15 @@ fn one_bowl_feeds_the_whole_table_but_takes_nobodys_own_meal() {
 #[test]
 fn skilled_hands_make_what_others_need_a_bench_for() {
     let (mut g, bo) = two(&["pocket_bench"]);
-    g.conjure(&["plank", "rope"]);
-    let recipe = g.recipe("pulley");
+    g.conjure(&["pulley", "gear_shaft"]);
+    let recipe = g.recipe("windlass");
     let make = PlayerCommand::CraftByHand { recipe, times: 1 };
     assert_eq!(g.try_as(bo, make.clone()), Err(Refusal::NotPossibleHere {}));
-    let before = g.has("pulley");
+    let before = g.has("windlass");
     g.act(make);
     assert_eq!(g.attempt(give_back(&g, "pocket_bench")), Err(Refusal::Busy {}), "it is still at work");
     g.run(MINUTE);
-    assert!(g.has("pulley") > before);
+    assert!(g.has("windlass") > before);
     g.assert_balanced();
 }
 

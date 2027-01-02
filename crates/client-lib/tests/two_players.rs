@@ -444,7 +444,8 @@ fn each_of_two_players_has_a_guild_and_both_see_it() {
     // Anybody of the team refines it, and only a smith can lend it a hand.
     g.stage.conjure(0, &["gear_shaft", "iron_axle"]);
     g.open(0, Screen::Machine(u64::from(hearth.0)));
-    for words in ["By itself", "Refine", "Haste"] {
+    // A hearth that goes by itself has no side for one's own hands: that is the Clay Hearth's.
+    for words in ["Refine", "Haste"] {
         g.click(0, words);
         g.run(2);
     }

@@ -143,7 +143,7 @@ fn refusals_change_nothing() {
         (me, Mine { deposit: DepositId(999) }, Refusal::NoSuchThing {}),
         (me, Mine { deposit: DepositId(0) }, Refusal::TooFar {}),
         (me, CraftByHand { recipe: RecipeId(9999), times: 1 }, Refusal::NoSuchThing {}),
-        (me, CraftByHand { recipe: c.find_recipe("iron_axle").unwrap(), times: 1 }, Refusal::NotPossibleHere {}),
+        (me, CraftByHand { recipe: c.find_recipe("windlass").unwrap(), times: 1 }, Refusal::NotPossibleHere {}),
         (me, CraftByHand { recipe: recipe.unwrap(), times: 0 }, Refusal::Invalid {}),
         (me, GiveForUnlock { unlock: UnlockId(9999), item, amount }, Refusal::NoSuchThing {}),
         (me, GiveForUnlock { unlock: UnlockId(0), item, amount }, Refusal::Invalid {}), // has it already
@@ -549,7 +549,7 @@ fn busy_world(mut c: Content) -> Game {
     let bench = g.place("shaping_bench", x + 5000, z, 0);
     g.act(PlayerCommand::SetRecipe { entity: bench, recipe: Some(g.recipe("nail")) });
     g.act(PlayerCommand::Put { entity: bench, item: g.item("iron_bar"), amount: 7 });
-    g.act(PlayerCommand::CraftByHand { recipe: g.recipe("nail"), times: 3 });
+    g.act(PlayerCommand::CraftByHand { recipe: g.recipe("peg"), times: 3 }); // a hand order that needs no bench: the new content keeps that rule on
     g.run(100);
     g
 }
@@ -942,24 +942,24 @@ fn some_things_are_made_only_at_their_bench() {
     let mut c = easy_content(true);
     c.balance.insert("craft_at_bench".into(), 1);
     let mut g = Game::new(c);
-    g.conjure(&["plank", "iron_bar"]);
-    let peg = PlayerCommand::CraftByHand { recipe: g.recipe("peg"), times: 1 };
-    assert_eq!(g.attempt(peg.clone()), Err(Refusal::TooFar {}));
+    g.conjure(&["plank", "iron_bar", "peg"]);
+    let nail = PlayerCommand::CraftByHand { recipe: g.recipe("nail"), times: 1 };
+    assert_eq!(g.attempt(nail.clone()), Err(Refusal::TooFar {}));
     let (x, z) = (g.pos().x, g.pos().z);
-    g.place("shaping_bench", x + 5000, z, 0);
-    g.act(peg.clone());
+    g.place("work_bench", x + 2000, z, 0);
+    g.act(nail.clone());
     g.run(60 * 8);
-    let made = g.has("peg");
+    let made = g.has("nail");
     assert!(made > 0);
     // Orders wait while their maker is away, and go on beside the bench.
-    g.act(PlayerCommand::CraftByHand { recipe: g.recipe("peg"), times: 2 });
+    g.act(PlayerCommand::CraftByHand { recipe: g.recipe("nail"), times: 2 });
     g.walk(x - 20_000, z);
-    let away = g.has("peg");
+    let away = g.has("nail");
     g.run(60 * 30);
-    assert_eq!(g.has("peg"), away);
+    assert_eq!(g.has("nail"), away);
     g.walk(x, z);
     g.run(60 * 20);
-    assert!(g.has("peg") > away);
+    assert!(g.has("nail") > away);
     g.walk(x - 20_000, z);
-    assert_eq!(g.attempt(peg), Err(Refusal::TooFar {}));
+    assert_eq!(g.attempt(nail), Err(Refusal::TooFar {}));
 }
