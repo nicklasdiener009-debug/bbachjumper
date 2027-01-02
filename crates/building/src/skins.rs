@@ -52,14 +52,14 @@ impl Skins {
         self.0.is_empty()
     }
 
-    /// The skins for what flies or crawls from this place: none if it starts under one.
-    pub fn from(&self, at: Pos) -> &Self {
-        static NONE: Skins = Skins(BTreeMap::new());
-        if self.beneath(at) {
-            &NONE
-        } else {
-            self
-        }
+    /// The skins for what flies or crawls from this place: all but those it starts under.
+    pub fn from(&self, at: Pos) -> Outside<'_> {
+        Outside { skins: self, at }
+    }
+
+    /// Whether feet at this place are under the skin of this loom.
+    pub fn beneath_of(&self, loom: EntityId, at: Pos) -> bool {
+        self.0.get(&loom).and_then(|skin| skin.surface(at.x, at.z)).is_some_and(|height| at.y < height)
     }
 
     /// How high the skin is at a place, where there is one.
@@ -69,13 +69,8 @@ impl Skins {
 
     /// The highest skin over a place, and its loom.
     pub fn over(&self, x: i32, z: i32) -> Option<(EntityId, i32)> {
-        let at = (x.div_euclid(SQUARE_MM), z.div_euclid(SQUARE_MM));
-        let inside = |(_, s): &(&EntityId, &Skin)| {
-            (s.low.0..=s.high.0).contains(&at.0) && (s.low.1..=s.high.1).contains(&at.1) && s.blocks.contains_key(&at)
-        };
-        let corner = |s: &Skin, at| s.corners.get(&at).copied().unwrap_or_default();
-        let heights = self.0.iter().filter(inside);
-        heights.map(|(e, s)| (*e, crate::cover::between(at, x, z, |at| corner(s, at)))).max_by_key(|(e, h)| (*h, *e))
+        let heights = self.0.iter().filter_map(|(loom, skin)| skin.surface(x, z).map(|height| (*loom, height)));
+        heights.max_by_key(|(loom, height)| (*height, *loom))
     }
 
     /// Whether feet at this place are under a skin.
@@ -84,28 +79,52 @@ impl Skins {
     }
 }
 
-/// As blocks, one for each square. That is how the tall meet it, and arrows, and everything that lives on the land.
-impl Solids for Skins {
+impl Skin {
+    fn surface(&self, x: i32, z: i32) -> Option<i32> {
+        let at = (x.div_euclid(SQUARE_MM), z.div_euclid(SQUARE_MM));
+        let near = (self.low.0..=self.high.0).contains(&at.0) && (self.low.1..=self.high.1).contains(&at.1);
+        let corner = |at| self.corners.get(&at).copied().unwrap_or_default();
+        (near && self.blocks.contains_key(&at)).then(|| crate::cover::between(at, x, z, corner))
+    }
+
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         let span = |low: i32, high: i32| (low.div_euclid(SQUARE_MM), (high - 1).max(low).div_euclid(SQUARE_MM));
-        for skin in self.0.values() {
-            let (x, z) = (span(area.low.x, area.high.x), span(area.low.z, area.high.z));
-            for i in x.0.max(skin.low.0)..=x.1.min(skin.high.0) {
-                let (from, to) = (z.0.max(skin.low.1), z.1.min(skin.high.1));
-                if from > to {
-                    break;
-                }
-                for (&(i, k), &(land, top)) in skin.blocks.range((i, from)..=(i, to)) {
-                    let block = Box3 {
-                        low: Pos::new(i * SQUARE_MM, land, k * SQUARE_MM),
-                        high: Pos::new((i + 1) * SQUARE_MM, top, (k + 1) * SQUARE_MM),
-                    };
-                    if block.overlaps(area) {
-                        each(&block);
-                    }
+        let (x, z) = (span(area.low.x, area.high.x), span(area.low.z, area.high.z));
+        let (from, to) = (z.0.max(self.low.1), z.1.min(self.high.1));
+        if from > to {
+            return;
+        }
+        for i in x.0.max(self.low.0)..=x.1.min(self.high.0) {
+            for (&(i, k), &(land, top)) in self.blocks.range((i, from)..=(i, to)) {
+                let block = Box3 {
+                    low: Pos::new(i * SQUARE_MM, land, k * SQUARE_MM),
+                    high: Pos::new((i + 1) * SQUARE_MM, top, (k + 1) * SQUARE_MM),
+                };
+                if block.overlaps(area) {
+                    each(&block);
                 }
             }
         }
+    }
+}
+
+/// As blocks, one for each square. That is how the tall meet it, and everything that lives on the land.
+impl Solids for Skins {
+    fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
+        self.0.values().for_each(|skin| skin.solids(area, each));
+    }
+}
+
+/// The skins but those that a place lies under. That is how arrows and spells meet them.
+pub struct Outside<'a> {
+    skins: &'a Skins,
+    at: Pos,
+}
+
+impl Solids for Outside<'_> {
+    fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
+        let others = self.skins.0.keys().filter(|loom| !self.skins.beneath_of(**loom, self.at));
+        others.filter_map(|loom| self.skins.0.get(loom)).for_each(|skin| skin.solids(area, each));
     }
 }
 

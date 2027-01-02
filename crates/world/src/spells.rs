@@ -221,7 +221,7 @@ impl World {
         let low = Pos::new(from.x.min(to.x), from.y.min(to.y), from.z.min(to.z));
         let high = Pos::new(from.x.max(to.x), from.y.max(to.y), from.z.max(to.z));
         let mut walled = false;
-        (&(&self.woods.cleared(&self.map), self.skins.from(from)), &self.building).solids(
+        (&(&self.woods.cleared(&self.map), &self.skins.from(from)), &self.building).solids(
             &Box3 { low, high },
             &mut |solid| {
                 walled |= enters(from, to, solid.low, solid.high).is_some();

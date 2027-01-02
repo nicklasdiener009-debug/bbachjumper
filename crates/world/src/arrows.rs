@@ -191,7 +191,7 @@ impl World {
             Pos::new(from.x.max(to.x), from.y.max(to.y), from.z.max(to.z)),
         );
         let mut first = None::<i64>;
-        (&(&self.woods.cleared(&self.map), self.skins.from(from)), &self.building).solids(
+        (&(&self.woods.cleared(&self.map), &self.skins.from(from)), &self.building).solids(
             &Box3 { low, high },
             &mut |solid| {
                 if let Some(part) = enters(from, to, solid.low, solid.high) {

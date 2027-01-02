@@ -13,6 +13,8 @@ use ff_players::Player;
 use std::collections::{BTreeMap, BTreeSet};
 
 const LOOM: &str = "hedgeweaver";
+/// No skin of a save lies higher or lower than this.
+const TOP_MM: u32 = 1 << 28;
 /// A woven skin is compared with its workshop this often.
 const LOOKS_EVERY: u64 = 5 * TICKS_PER_SECOND;
 /// It opens so many times as fast as it grows.
@@ -54,7 +56,11 @@ wire_struct! {
 impl Weave {
     /// How many of its squares there are, in the order of `Cover::order`.
     pub fn grown(&self) -> usize {
-        (self.cover.squares.len() as u64 * u64::from(self.done)).div_ceil(u64::from(self.whole.max(1))) as usize
+        self.grown_at(self.done)
+    }
+
+    fn grown_at(&self, done: u32) -> usize {
+        (self.cover.squares.len() as u64 * u64::from(done)).div_ceil(u64::from(self.whole.max(1))) as usize
     }
 }
 
@@ -116,6 +122,8 @@ impl World {
             (Some(w), true) => {
                 if matches!(w.now, Weaving::Opens {}) {
                     (w.now, w.waits) = (Weaving::Grows {}, 0);
+                    // It grows the last step again, and closes in the usual way.
+                    w.done = w.done.min(w.whole - 1);
                 }
             }
             (None, false) => {}
@@ -214,9 +222,9 @@ impl World {
                 }
             }
             Weaving::Grows {} => {
-                let next = Weave { done: w.done + 1, ..w.clone() }.grown();
+                let next = w.grown_at(w.done.saturating_add(1));
                 if let Some(pos) = self.tall_under(loom, &w.cover, next) {
-                    w.waits += 1;
+                    w.waits = w.waits.saturating_add(1);
                     if u64::from(w.waits) >= self.number("weave_waits_seconds", 60) * TICKS_PER_SECOND {
                         w.now = Weaving::Opens {};
                         if let Some(team) = self.building.get(loom).map(|b| b.team) {
@@ -254,7 +262,19 @@ impl World {
             Ok(cover) => {
                 w.whole = self.weaving_ticks(&cover);
                 (w.done, w.cover, w.failed) = (w.whole, cover, BTreeSet::new());
+                let outside: Vec<(PlayerId, Pos)> = self
+                    .bodies()
+                    .filter(|(id, p)| self.is_small(*id) && !self.skins.beneath_of(loom, p.pos))
+                    .map(|(id, p)| (id, p.pos))
+                    .collect();
                 self.lay(loom, &w.cover);
+                // It swallows nobody who may not be under it: they are on it now.
+                for (id, pos) in outside {
+                    let up = self.out_of_skins(id, pos);
+                    if up != pos {
+                        self.players.put(id, up);
+                    }
+                }
             }
             Err(_) => w.failed = shop.things,
         }
@@ -315,10 +335,9 @@ impl World {
 
     /// Something that a skin hides from this player. Nobody reaches through it.
     pub(crate) fn is_covered(&self, who: Who, entity: EntityId) -> bool {
-        let closed = |w: &&Weave| w.now == Weaving::Woven {} && w.cover.hidden.contains(&entity);
-        self.weaves.values().any(|w| closed(&w))
-            && self.building.get(entity).is_some_and(|b| b.team != who.team)
-            && !self.skins.beneath(who.pos)
+        let closed = |w: &Weave| w.now == Weaving::Woven {} && w.cover.hidden.contains(&entity);
+        let foreign = self.building.get(entity).is_some_and(|b| b.team != who.team);
+        foreign && self.weaves.iter().any(|(loom, w)| closed(w) && !self.skins.beneath_of(*loom, who.pos))
     }
 
     /// What the skins of a save expect of the rest of it. Lays those that are closed.
@@ -341,6 +360,10 @@ impl World {
                 || w.cover.squares.len() > MOST_SQUARES
                 || !w.cover.squares.keys().all(inside)
                 || !w.cover.squares.contains_key(&w.cover.passage)
+                || w.cover
+                    .squares
+                    .values()
+                    .any(|woven| matches!(woven, Woven::Skin { top } if top.unsigned_abs() > TOP_MM))
                 || w.whole == 0
                 || w.done > w.whole
                 || odd
@@ -608,6 +631,33 @@ mod tests {
     }
 
     #[test]
+    fn off_and_on_again_can_still_be_saved() {
+        let mut y = Yard::new();
+        y.weave();
+        for ticks in [0, 1] {
+            y.pull(y.ada, false).unwrap();
+            y.pull(y.ada, true).unwrap();
+            y.ticks(ticks);
+            let sections = y.w.sections();
+            assert!(World::from_sections(y.w.content.clone(), y.w.map.clone(), &sections).is_ok());
+        }
+        assert_eq!(y.w.weaves[&y.loom].now, Weaving::Woven {});
+    }
+
+    #[test]
+    fn a_skin_that_grows_swallows_no_stranger() {
+        let mut y = Yard::new();
+        y.weave();
+        let there = y.land(10_000, 0);
+        y.w.players.put(y.eve, there);
+        assert!(!y.w.skins.beneath(there));
+        y.build("chest", 8000, 0);
+        y.ticks(2 * LOOKS_EVERY as u32);
+        assert!(y.w.skins.beneath(there), "the skin reaches here now");
+        assert!(!y.w.skins.beneath(y.pos(y.eve)), "{:?}", y.pos(y.eve));
+    }
+
+    #[test]
     fn a_save_goes_on_as_the_world_does() {
         let mut y = Yard::new();
         y.pull(y.ada, true).unwrap();
@@ -635,6 +685,7 @@ mod tests {
             |w: &mut Weave| w.cover.squares.clear(),
             |w: &mut Weave| w.now = Weaving::Woven {},
             |w: &mut Weave| w.cover.passage = (i32::MAX, 0),
+            |w: &mut Weave| w.cover.squares.values_mut().for_each(|woven| *woven = Woven::Skin { top: i32::MAX }),
             |w: &mut Weave| w.cover.squares.extend([((i32::MAX, i32::MIN), Woven::Fringe {})]),
         ] {
             let mut bad = good.clone();
