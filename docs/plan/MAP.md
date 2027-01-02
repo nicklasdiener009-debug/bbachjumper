@@ -181,6 +181,7 @@ commands (`crates/api`), in fixed steps.
 | What of the landscape carries buildings | blocks of the kind `ledge`: `Map::bearing` and `taken` in `crates/terrain/src/lib.rs` |
 | The land at a finer scale, bodies of two sizes | `Map::at_scale`, `Map::scale` and `Map::far` in `crates/terrain/src/lib.rs`, `BodySize` in `crates/api/src/space.rs`, the factor of a body in `crates/players/src/walk.rs`, `crates/animals/src/gait.rs` and `crates/combat/src/place.rs`; why: `docs/decisions/world.md` (2027-01-02) |
 | The great oak and its brook | lines and blocks `world/great_oak.py`, model `world/unreal/old_oak.py`, place and brook `oak` in `world/shaped.json`, put in by `stand_oak` in `world/build_map.py` |
+| Where a body may walk through a machine; the corner of a line that cannot be built | `walk_cm` from `tools/content-format/walk_boxes.py`, `walked_in` in `crates/building/src/lib.rs`; `nearest_end` in `crates/hands/src/route.rs` |
 | Machine models and their game files | `assets/source/models/` (`fine/<id>/`, all in one go: `fine/game.py`) |
 
 ## Crates

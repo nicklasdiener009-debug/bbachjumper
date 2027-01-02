@@ -1038,6 +1038,14 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 				? FString::Printf(TEXT("Too steep: at the mark the ground rises %.1f m into it, %.1f m at most"), By, Most)
 				: FString::Printf(TEXT("Too steep: at the mark the ground lies %.1f m below it, %.1f m at most"), By, Most);
 		}
+		if (Look.why == FF_TURNS_BACK && Look.bend == 2)
+		{
+			Now.Hint = TEXT("It would run back over itself at the mark. The small ring shows the nearest end that works");
+		}
+		else if (Look.why == FF_TURNS_BACK && Look.bend)
+		{
+			Now.Hint = TEXT("It would run back over itself at the mark");
+		}
 		if (Look.why == FF_BLOCKED && Look.leans == 1)
 		{
 			Now.Hint = TEXT("A tree or rock stands here");
@@ -1291,6 +1299,17 @@ void AFFHands::DrawFooting(FSketch& Sketch, const FfLook& Look, const FTransform
 		const FVector At = Place.InverseTransformPosition(FFPlace::Vector(Look.steep)).GridSnap(0.1);
 		Sketch.Ring(At);
 		Sketch.Rod(At, At - FVector(0.0, 0.0, Look.steep_mm / 10.0), 2.0 * Thick);
+	}
+	if (Look.why == FF_TURNS_BACK && Look.bend)
+	{
+		// A post at the corner that can't be built, and a ring where the line could end.
+		const FVector At = Place.InverseTransformPosition(FFPlace::Vector(Look.bend_at)).GridSnap(0.1);
+		Sketch.Ring(At);
+		Sketch.Rod(At, At + FVector(0.0, 0.0, 100.0), 2.0 * Thick);
+		if (Look.bend == 2)
+		{
+			Sketch.Ring(Place.InverseTransformPosition(FFPlace::Vector(Look.bend_end)).GridSnap(0.1));
+		}
 	}
 }
 

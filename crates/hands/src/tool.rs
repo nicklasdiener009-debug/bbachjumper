@@ -1,7 +1,7 @@
 use crate::join::{self, Free, Lines};
 use crate::moving::{Led, Moving};
 use crate::onto;
-use crate::route::{route, End, Route};
+use crate::route::{nearest_end, route, End, Route};
 use crate::scene::{body_of, mm, real};
 use crate::section::{End as RunEnd, Part, Run, Section, Setting, MOST_PIECES};
 use crate::snap::{form, foundation, snap, Form};
@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 /// Places snap to this grid, or to the fine one.
-const GRID: i32 = 500;
+pub(crate) const GRID: i32 = 500;
 const FINE: i32 = 100;
 /// How far from the look a port still catches a line.
 const CATCH: f64 = 1200.0;
@@ -81,6 +81,8 @@ pub struct Proposal {
     pub commands: Vec<PlayerCommand>,
     /// The line would run back over itself: a click does nothing.
     pub folded: bool,
+    /// With it: the corner that can't be built, and the nearest end that would work.
+    pub bend: Option<(Pos, Option<Pos>)>,
     /// Goes onto something that stands, so it is one click and never begins a row.
     pub single: bool,
     /// How a new machine or sorter is set.
@@ -94,7 +96,16 @@ pub struct Proposal {
 
 impl Proposal {
     pub(crate) fn new(ghost: Ghost, commands: Vec<PlayerCommand>) -> Self {
-        Self { ghost, commands, folded: false, single: false, set: Setting::default(), joined: None, least: 0 }
+        Self {
+            ghost,
+            commands,
+            folded: false,
+            bend: None,
+            single: false,
+            set: Setting::default(),
+            joined: None,
+            least: 0,
+        }
     }
 
     /// The same, standing another way round.
@@ -862,7 +873,7 @@ impl Tool {
         };
         let from = End { pos: start.pos, out: Some(start.out) };
         let lift = transport.kind == TransportKind::Lift;
-        let Route { points, clean } = route(scene, from, &self.clicked, end, lift);
+        let Route { points, clean, bend } = route(scene, from, &self.clicked, end, lift);
         let commands = caught.filter(|_| clean && points.len() > 1).map(|to| {
             // Goods run from an exit to an entrance, whichever was clicked first.
             let mut via: Vec<Pos> = points[1..points.len() - 1].to_vec();
@@ -875,7 +886,10 @@ impl Tool {
             PlayerCommand::PlaceLine { kind, from: a, to: b, via }
         });
         let ghost = Ghost::Line { kind, points, from: Some(start), to: caught };
-        Some(Proposal { folded: !clean, ..Proposal::new(ghost, commands.into_iter().collect()) })
+        // At an opening the end is the opening: nothing to move.
+        let bend = bend
+            .map(|at| (at, caught.is_none().then(|| nearest_end(scene, from, &self.clicked, end.pos, lift)).flatten()));
+        Some(Proposal { folded: !clean, bend, ..Proposal::new(ghost, commands.into_iter().collect()) })
     }
 
     fn over(&self, content: &Content, scene: &Scene, look: &Look, kind: TransportId) -> Option<Proposal> {

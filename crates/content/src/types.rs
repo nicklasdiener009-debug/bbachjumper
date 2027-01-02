@@ -247,6 +247,9 @@ pub struct Flood {
 #[derive(Clone, Debug)]
 pub struct Machine {
     pub id: String,
+    /// What stops a walking body, as (low, high) from the middle of the floor. Empty: the whole
+    /// size does. Room for building, reach and everything else take the whole size.
+    pub walk: Vec<(Pos, Pos)>,
     pub kind: MachineKind,
     pub stage: StageId,
     /// Millimetres.
