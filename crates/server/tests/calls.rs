@@ -6,7 +6,7 @@
 mod common;
 
 use common::*;
-use ff_api::Event;
+use ff_api::{Event, PlayerCommand};
 use ff_client_core::Note;
 
 /// One after a minute, down at once, two players' goods to win it. No finds in between.
@@ -52,6 +52,13 @@ fn go_to(s: &mut Stage, who: &[usize], x: i32, z: i32) {
     panic!("never got there");
 }
 
+/// Hands over what the client offers, as the use key does.
+fn give(s: &mut Stage, who: usize) {
+    let (item, amount, keeps) = s.players[who].client.call_takes().expect("something to give");
+    assert_eq!((amount, keeps), (100, 0));
+    s.players[who].client.send(PlayerCommand::GiveToCall { item, amount });
+}
+
 fn heard(s: &Stage, who: usize, what: impl Fn(&Event) -> bool) -> bool {
     s.players[who].notes.iter().any(|n| matches!(n, Note::Event(e) if what(e)))
 }
@@ -71,6 +78,9 @@ fn two_players_answer_a_call_together() {
     // Ada brings half.
     s.conjure(ada, &[&wanted]);
     go_to(&mut s, &[ada, bob], call.pos.x, call.pos.z);
+    s.run(40);
+    assert_eq!((s.players[ada].client.calls()[0].given, s.players[ada].has(&wanted)), (0, 100), "not by itself");
+    give(&mut s, ada);
     s.until(10, "half brought", |s| [ada, bob].iter().all(|p| s.players[*p].client.calls()[0].given == 100));
     assert_eq!(s.players[ada].has(&wanted), 0);
 
@@ -84,13 +94,11 @@ fn two_players_answer_a_call_together() {
 
     // The restart can lose the last steps of the walk.
     go_to(&mut s, &[bob], call.pos.x, call.pos.z);
-    // The automatic collection can empty the bag in the very tick of the
-    // craft. Start just after a collection so both bag states reach the client.
-    s.until(3, "collection tick", |s| s.server().game().world.call_ticks().is_multiple_of(ff_base::TICKS_PER_SECOND));
     s.conjure(bob, &[&wanted]);
     assert_eq!(s.players[bob].has(&wanted), 100);
     let here = s.players[bob].client.me().pos;
     assert!((here.x - call.pos.x).abs() < 3000 && (here.z - call.pos.z).abs() < 3000, "still there");
+    give(&mut s, bob);
     s.until(30, "the prize", |s| [ada, bob].iter().all(|p| heard(s, *p, |e| matches!(e, Event::CallAnswered { .. }))));
     s.until(20, "all fetched", |s| s.players[ada].client.calls()[0].left == 0);
     assert!(s.players[ada].client.calls()[0].answered);

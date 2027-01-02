@@ -366,12 +366,12 @@ pub fn thing(kit: &Kit, p: &Painter, middle: Pos2, side: f32, key: &str, strengt
 
 /// What something takes, around `middle`: each good as its picture with how much is needed, and small under that how much
 /// is there. Red is what is short. `times` is how often it is to be made.
-pub fn costs(p: &Painter, kit: &Kit, middle: Pos2, goods: &[serde_json::Value], times: f64) {
-    costs_in(p, kit, middle, f32::INFINITY, goods, times);
+pub fn costs(p: &Painter, kit: &Kit, middle: Pos2, goods: &[serde_json::Value], times: f64) -> Vec<Rect> {
+    costs_in(p, kit, middle, f32::INFINITY, goods, times)
 }
 
-/// The same, closer together where they would be wider than `most`.
-pub fn costs_in(p: &Painter, kit: &Kit, middle: Pos2, most: f32, goods: &[serde_json::Value], times: f64) {
+/// The same, closer together where they would be wider than `most`. Returns where each of them stands.
+pub fn costs_in(p: &Painter, kit: &Kit, middle: Pos2, most: f32, goods: &[serde_json::Value], times: f64) -> Vec<Rect> {
     use crate::kit::{num, text_of};
     const PICTURE: f32 = 50.0;
     let numbers = |g: &serde_json::Value| {
@@ -390,6 +390,7 @@ pub fn costs_in(p: &Painter, kit: &Kit, middle: Pos2, most: f32, goods: &[serde_
     let gap = ((most - own) / gaps).clamp(8.0, gap);
     let long = own + gap * (all.len().max(1) - 1) as f32;
     let mut x = middle.x - long / 2.0;
+    let mut places = vec![];
     for (item, (need, have)) in all {
         let on = Rect::from_min_size(pos2(x, middle.y - PICTURE / 2.0), Vec2::splat(PICTURE));
         kit.draw_icon(p, &format!("item.{item}"), on, Color32::WHITE);
@@ -398,8 +399,10 @@ pub fn costs_in(p: &Painter, kit: &Kit, middle: Pos2, most: f32, goods: &[serde_
         for (galley, y) in [(need, -25.0), (have, 4.0)] {
             lay(p, pos2(left, middle.y + y), egui::Align::Min, galley, 0.0, true);
         }
+        places.push(Rect::from_min_max(on.min, pos2(left + step, on.bottom())));
         x = left + step + gap;
     }
+    places
 }
 
 /// A picture that is a little brighter than it was painted: small tools get lost otherwise.

@@ -144,6 +144,51 @@ fn two_teams_hold_each_other_up() {
     assert!(g.w.players().get(ada).unwrap().bag.slots().iter().any(Option::is_some));
 }
 
+/// Each stands in the other's way, but not for ever: the find goes, nobody has it, and the next one comes.
+#[test]
+fn two_teams_do_not_keep_it_there_for_ever() {
+    let mut c = quick(0);
+    c.finds.iter_mut().for_each(|k| k.stays_minutes = 1);
+    let mut g = Game::new(c);
+    let ada = g.me;
+    let eve = g.join("Eve", 2);
+    let f = lands(&mut g);
+    go(&mut g, ada, f.pos);
+    go(&mut g, eve, f.pos);
+    assert!(g.w.play_ticks() < f.ends && inside(&g, ada, &f) && inside(&g, eve, &f), "both are there in time");
+    events(&mut g);
+    while g.w.play_ticks() < f.ends + 1 {
+        g.w.advance();
+    }
+    assert_eq!(find(&g).number, f.number, "who has begun may finish");
+    g.run(7 * SECOND);
+    assert!(inside(&g, ada, &f) && inside(&g, eve, &f));
+    let seen = events(&mut g);
+    assert_eq!(seen.iter().filter(|e| matches!(e, Event::FindGone { .. })).count(), 1);
+    assert!(!seen.iter().any(|e| matches!(e, Event::FindOpened { .. })));
+    assert!(g.w.finds().is_empty());
+    assert_eq!(lands(&mut g).number, f.number + 1);
+}
+
+#[test]
+fn a_team_alone_that_has_begun_finishes_after_the_end() {
+    let mut c = quick(0);
+    c.finds.iter_mut().for_each(|k| k.stays_minutes = 1);
+    c.balance.insert("find_open_seconds".into(), 30);
+    let mut g = Game::new(c);
+    let ada = g.me;
+    let f = lands(&mut g);
+    while g.w.play_ticks() + u64::from(20 * SECOND) / STEPS_PER_TICK < f.ends {
+        g.w.advance();
+    }
+    go(&mut g, ada, f.pos);
+    assert!(g.w.play_ticks() < f.ends && inside(&g, ada, &f));
+    events(&mut g);
+    g.run(31 * SECOND);
+    assert!(g.w.play_ticks() > f.ends);
+    assert!(events(&mut g).iter().any(|e| matches!(e, Event::FindOpened { team, .. } if *team == TeamId(0))));
+}
+
 #[test]
 fn what_no_bag_holds_waits_in_it_and_nobody_else_gets_it() {
     let mut g = Game::new(quick(0));

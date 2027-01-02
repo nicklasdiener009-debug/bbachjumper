@@ -509,6 +509,17 @@ pub enum Condition {
         machine: MachineId,
         item: ItemId,
     },
+    /// So many engines, mills or wheels of any kind stand and could turn now: each that burns
+    /// something has some of it inside. `like` is the one that the hints speak of.
+    Drive {
+        like: MachineId,
+        amount: u32,
+    },
+    /// A shaft leads from any engine, mill or wheel to this.
+    Driven {
+        machine: MachineId,
+        like: MachineId,
+    },
 }
 
 /// A country of the world. The machines that go well on its ground run faster there.

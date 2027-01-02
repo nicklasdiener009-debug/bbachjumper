@@ -2,7 +2,8 @@
 
 The palette is one small table (16 steps of red, green and blue) that Unreal folds into the table it uses anyway, so
 it costs nothing. It keeps fire, brass, brick and the pale green of the Unwound, calms the loud yellow-greens of the
-land, and lets black end in deep blue instead of in nothing. sky.py brings it into Unreal, FFSky.cpp puts it on.
+land without turning them blue-green, and lets black end in a soft warm grey instead of in nothing: leaves
+warm, shade clear, as in the picture of the Greatwood that this look is measured against. sky.py brings it into Unreal, FFSky.cpp puts it on.
 What an hour or the weather adds stands in Data/light.json. Needs nothing but Python; look_preview.py shows both.
 """
 import colorsys
@@ -12,11 +13,11 @@ import zlib
 
 SIZE = 16
 # Hue in degrees: how much of the strength of a colour stays, how far it turns, how light it gets. In between it goes smoothly.
-HUES = [(0, 1.02, 0, 1.0), (28, 1.0, 1, 1.0), (42, .92, -2, 1.0), (56, .62, 2, .95), (85, .58, 14, .92), (115, .66, 16, .93), (150, .92, 6, 1.0),
-        (185, 1.0, 3, 1.0), (212, .84, -5, .97), (240, .86, -10, 1.0), (290, .85, 0, 1.0), (360, 1.02, 0, 1.0)]
+HUES = [(0, 1.02, 0, 1.0), (28, 1.0, 1, 1.0), (42, .96, 0, 1.0), (56, .80, 1, 1.0), (85, .80, 4, 1.0), (115, .80, 2, .98), (150, .90, 0, 1.0),
+        (185, 1.0, 3, 1.0), (212, .90, -3, 1.0), (240, .86, -10, 1.0), (290, .85, 0, 1.0), (360, 1.02, 0, 1.0)]
 # Where black ends, and what the dark and the light parts lean to. sRGB, 0 to 1.
-BLACK = (.020, .030, .043)
-DARK = (-.012, .003, .018)
+BLACK = (.040, .038, .040)
+DARK = (.008, .003, .002)
 LIGHT = (.012, .004, -.014)
 
 

@@ -38,6 +38,8 @@ private:
 	void Wear(const FFMood& Mood, float Share);
 	/// 1 where a roof is overhead, in between at its edge.
 	float Roofed() const;
+	/// How tall the own body is drawn now, 1 as tall as people are.
+	float Body() const;
 	/// Puts the palette on once its picture is really there: with an empty one everything is black.
 	void Colours();
 	/// Looks at the drawn world after it was uncovered. If it is all black, tries what may help, one thing after the other.
@@ -61,6 +63,7 @@ private:
 	float Dense = 0.f;
 	float Seen = 1.f;
 	float Rays = 0.f;
+	float RaysUnderLeaves = 0.f;
 	float UnderRoof = 0.f;
 	float UnderLeaves = 0.f;
 	/// Seconds until the next look at hour and roofs.

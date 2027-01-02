@@ -287,8 +287,16 @@ impl Stage {
             None => partly(kit, &p, &key, picture, brought(step), 1.0),
         }
         let mut y = heading(&p, middle.x, picture.bottom() + 6.0, on.width(), &kit.words.name("unlock", id));
-        let stage = kit.words.name("stage", text_of(&step["stage"]));
+        let mut stage = kit.words.name("stage", text_of(&step["stage"]));
+        if yes(&step["optional"]) {
+            stage = format!("{stage}     {}", kit.say("stage.optional"));
+        }
         y = m::words(&p, pos2(middle.x, y), Align::Center, &stage, m::SENTENCE, m::DIM, Weight::Medium, false).bottom();
+        if way(about, text_of(&about["aim"])).contains(&id) {
+            let leads = kit.say("stage.leads");
+            let at = pos2(middle.x, y + 2.0);
+            y = m::words(&p, at, Align::Center, &leads, m::SENTENCE, m::LIT, Weight::Medium, false).bottom();
+        }
 
         let mut next = None;
         let mut end = on.bottom();
