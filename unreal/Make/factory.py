@@ -452,6 +452,20 @@ def settle(mesh, level):
     meshes.set_lod_build_settings(mesh, level, settings)
 
 
+def lets_light_out(surface):
+    """Glass, and what glows: a lamp stands inside its glass, a fire inside its coals. With a shadow they would be dark."""
+    return surface.removeprefix("plain_").startswith(("coals", "glass", "melt"))
+
+
+def open_to_light(mesh, levels):
+    for n in range(levels):
+        for section in range(mesh.get_num_sections(n)):
+            slot = meshes.get_lod_material_slot(mesh, n, section)
+            surface = mesh.get_material(slot).get_name().removeprefix("MI_")
+            if surface == "M_Glass" or lets_light_out(surface):
+                meshes.enable_section_cast_shadow(mesh, False, n, section)
+
+
 def make_mesh(name, levels, surfaces, what):
     """All levels as one mesh. The first becomes the mesh, the others are put into it."""
     parts = [bring_in(levels[str(n)]["file"]) for n in range(len(levels))]
@@ -471,6 +485,8 @@ def make_mesh(name, levels, surfaces, what):
             fail(f"{name}: level {n} lost the coordinates that hold its movement")
     if not meshes.set_lod_screen_sizes(mesh, SCREEN_SIZES[what][:len(parts)]):
         fail(f"{name}: the screen sizes were refused")
+    if any(lets_light_out(m) for level in levels.values() for m in level["materials"]):
+        open_to_light(mesh, len(parts))
     # Parts move out of the box around the mesh: hammers rise, belts are cut slanted.
     reach = {"machine": 60.0, "mover": 60.0, "belt": 20.0, "good": 5.0}[what]
     # In one step, because each one builds the mesh again.
@@ -503,6 +519,9 @@ def make_meshes(assets, listed, surfaces, same):
         # A mesh keeps the materials it was made with, so another choice of them is another mesh. For glass there was never
         # another one, so the marks don't speak of it.
         own = sorted({surfaces.own(material, name) for material in used} - {None, "M_Glass"})
+
+        if any(map(lets_light_out, used)):
+            own.append("lets light out")
 
         def new(old):
             if old:
