@@ -163,7 +163,7 @@ commands (`crates/api`), in fixed steps.
 | Scripted films of the game | `unreal/make.py`: `act` has no server (no weapons, guards or animals that fight), `play --script=` starts a real world |
 | Free local model that writes tests overnight | `tools/local-ai/` (start in its README) |
 | Land and maps | `world/build_map.py`, `crates/terrain`; solid things at the team start: `world/yard_blocks.py`; 2 km packs: `world/build_extraction.py --packs-only`, mine chambers: `world/abbey/export.py` |
-| Knockdown, run-in, hold on the feet and on the ground | `crates/combat/src/hold.rs` and `on_ground` in `strike.rs`; numbers `fight_ground_*`, `fight_hold_*` in `content/source/fights.json` |
+| Knockdown, run-in, hold on the feet and on the ground | `crates/combat/src/hold.rs`, `on_ground` and `duck` in `strike.rs`, kicks and the shove in `kick.rs`; numbers `fight_ground_*`, `fight_hold_*`, `fight_punch_*`, `fight_duck_*`, `fight_kick_*` in `content/source/fights.json` |
 | The great oak and its brook | lines and blocks `world/great_oak.py`, model `world/unreal/old_oak.py`, place and brook `oak` in `world/shaped.json`, put in by `stand_oak` in `world/build_map.py` |
 | The land at a finer scale, bodies of two sizes | `Map::at_scale`, `Map::scale` and `Map::far` in `crates/terrain/src/lib.rs`, `BodySize` in `crates/api/src/space.rs`, the factor of a body in `crates/players/src/walk.rs`, `crates/animals/src/gait.rs` and `crates/combat/src/place.rs`; why: `docs/decisions/world.md` (2027-01-02) |
 | Machine models and their game files | `assets/source/models/` (`fine/<id>/`, all in one go: `fine/game.py`) |
