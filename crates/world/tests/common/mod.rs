@@ -246,6 +246,13 @@ impl Game {
         }
     }
 
+    /// Makes a Millcap Bite and eats it: only the small build where the sizes differ.
+    pub fn shrink(&mut self) {
+        self.conjure(&["millcap_bite"]);
+        let item = self.w.content().find_item("millcap_bite").unwrap();
+        self.act(PlayerCommand::Eat { item });
+    }
+
     pub fn try_place(&mut self, id: &str, x: i32, z: i32, turn: u8) -> Result<EntityId, Refusal> {
         let kind = kind(self.w.content(), id);
         let pos = floor(&self.w, size(self.w.content(), &kind).unwrap(), x, z, turn);

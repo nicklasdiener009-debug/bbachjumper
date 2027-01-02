@@ -37,7 +37,7 @@ impl World {
 
     /// For whoever reaches for it. Nobody gets anything by walking past.
     pub(crate) fn pick_up_find(&mut self, who: Who, at: Pos) -> Result<(), Refusal> {
-        if !who.pos.within(at, HAND_REACH_MM) {
+        if !who.pos.within(at, self.arm(who.id, HAND_REACH_MM)) {
             return Err(Refusal::TooFar {});
         }
         if self.hours.raids.visitors().any(|(visitor, ..)| visitor == who.id) {

@@ -13,8 +13,8 @@ use std::sync::Arc;
 
 const SMALL: i32 = 12;
 
-/// Flat land with a stump of 2 x 2 m, half a metre high, and dew beside it, in a world where what is built is a twelfth as
-/// large as the land. Here everybody is still as big as they begin.
+/// Flat land with a stump of 2 x 2 m, a hand and more high, and dew beside it, in a world where what is built is a
+/// twelfth as large as the land.
 fn by_a_stump() -> Game {
     let c = Arc::new(easy_content(true));
     let mut pack = Pack::bare(Land::made_up(24, |_, _| 0));
@@ -22,18 +22,18 @@ fn by_a_stump() -> Game {
     pack.sites = vec![Site { id: "here".into(), kind: 0, region: 0, x: 0, z: 0, radius_m: 600 }];
     pack.starts = vec![0];
     let at = |x, y, z| Pos::new(x, y, z);
-    let stump = Block { kind: 0, low: at(3000, -400, -1000), high: at(5000, 500, 1000) };
+    let stump = Block { kind: 0, low: at(3000, -400, -1000), high: at(5000, 260, 1000) };
     let dew = Spot { kind: "spring".into(), place: "spring_0".into(), tier: 1, pos: at(-3000, 0, 0) };
     pack.blocks = Blocks::new(vec!["ledge".into()], vec![stump], vec![dew]).unwrap();
     let map = Map::new(&c, pack).unwrap().at_scale(&c, SMALL).unwrap();
     Game::on(World::new(c, Arc::new(map), 7).unwrap())
 }
 
-/// Walks there along x in the strides of who is as big as the land is made for.
-fn go(g: &mut Game, x: i32) {
-    for _ in 0..2000 {
+/// Walks there along x, to within `near`.
+fn go(g: &mut Game, x: i32, near: i32) {
+    for _ in 0..20_000 {
         let left = x - g.pos().x;
-        if left.abs() < 2500 {
+        if left.abs() <= near {
             g.act(stand());
             return g.run(20);
         }
@@ -50,8 +50,12 @@ fn two_players_build_on_a_stump_and_drink_the_dew() {
     let bo = g.join("Bo", 0);
     let chest = kind(g.w.content(), "chest");
     let size = size(g.w.content(), &chest).unwrap();
-    let on_top = 500 * SMALL;
-    go(&mut g, 3000 * SMALL - 6000);
+    let on_top = 260 * SMALL;
+    // In long strides to near the stump, then a hand high and close up to it.
+    go(&mut g, 3000 * SMALL - 6000, 2500);
+    g.shrink();
+    g.run(20);
+    go(&mut g, 3000 * SMALL - 200, 100);
     g.conjure(&["plank", "nail", "iron_bar", "iron_strap", "peg", "timber_frame"]);
     let place = |x: i32, y: i32| PlayerCommand::Place {
         kind: chest.clone(),
@@ -66,15 +70,19 @@ fn two_players_build_on_a_stump_and_drink_the_dew() {
     // The other one of the team puts the next beside it.
     let me = g.me;
     g.me = bo;
-    go(&mut g, 3000 * SMALL - 6000);
+    // In long strides to near the stump, then a hand high and close up to it.
+    go(&mut g, 3000 * SMALL - 6000, 2500);
+    g.shrink();
+    g.run(20);
+    go(&mut g, 3000 * SMALL - 200, 100);
     g.conjure(&["plank", "nail", "iron_bar", "iron_strap", "peg", "timber_frame"]);
     assert_eq!(g.attempt(place(first, on_top)), Err(Refusal::Blocked {}), "there stands the first");
     g.act(place(first + size.x + 200, on_top));
     for player in [me, bo] {
         g.me = player;
-        go(&mut g, 12_000);
+        go(&mut g, 12_000, 200);
         assert_eq!(g.attempt(PlayerCommand::DrinkWater {}), Err(Refusal::NotPossibleHere {}));
-        go(&mut g, -3000 * SMALL);
+        go(&mut g, -3000 * SMALL, 200);
         g.run(20 * 60 * 2);
         let before = g.w.needs(player).1;
         g.act(PlayerCommand::DrinkWater {});

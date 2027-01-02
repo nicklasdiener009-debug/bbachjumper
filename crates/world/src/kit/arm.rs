@@ -155,6 +155,11 @@ impl World {
         true
     }
 
+    /// Whether something is in the claw.
+    pub(crate) fn claw_holds(&self, id: PlayerId) -> bool {
+        self.fights.kits.of.get(&id).is_some_and(|k| k.arm.holds.is_some())
+    }
+
     fn arm_of(&mut self, id: PlayerId) -> &mut Arm {
         &mut self.fights.kit_mut(id).arm
     }
@@ -184,7 +189,7 @@ impl World {
     }
 
     fn in_deep_water(&self, pos: Pos) -> bool {
-        self.map.water(pos.x, pos.z).is_some_and(|w| w > pos.y.saturating_add(WADING_MM))
+        self.map.water(pos.x, pos.z).is_some_and(|w| w > pos.y.saturating_add(self.far(WADING_MM)))
     }
 
     /// What gear says about the arm, in percent of the usual: `Climb` for how far the hook reaches, `Haul` for how
@@ -289,21 +294,22 @@ impl World {
 
     /// Where the hook would set somebody down who aims at `at`: there, or a little higher and farther in, as on the
     /// top of a wall that they aim at from below.
-    fn landing(&self, from: Pos, at: Pos) -> Option<Pos> {
-        let up = self.number("arm_hook_up_mm", 2500) as i32;
+    fn landing(&self, id: PlayerId, from: Pos, at: Pos) -> Option<Pos> {
+        let up = self.own_length(id, "arm_hook_up_mm", 2500) as i32;
+        let (factor, stand) = (self.factor(id), self.arm(id, STAND_MM));
         let far = (from.distance(Pos { y: from.y, ..at }) as i64).max(1);
         let inward = |mm: i32| {
             let part = |a: i32, b: i32| b + (i64::from(b - a) * i64::from(mm) / far) as i32;
             (part(from.x, at.x), part(from.z, at.z))
         };
-        (0..=up).step_by(100).find_map(|y| {
-            (0..=600).step_by(200).find_map(|mm| {
+        (0..=up).step_by(self.arm(id, 100)).find_map(|y| {
+            (0..=self.arm(id, 600)).step_by(self.arm(id, 200)).find_map(|mm| {
                 let (x, z) = inward(mm);
                 let to = Pos::new(x, at.y.saturating_add(y), z);
                 // something to stand on, or the rope would set them down in the air
                 let ground = self.map.height(x, z);
-                let under = to.y - ground <= STAND_MM || !self.is_free(Pos { y: to.y - STAND_MM, ..to });
-                (to.y >= ground && under && self.is_free(to)).then_some(to)
+                let under = to.y - ground <= stand || !self.is_free(Pos { y: to.y - stand, ..to }, factor);
+                (to.y >= ground && under && self.is_free(to, factor)).then_some(to)
             })
         })
     }
@@ -319,12 +325,15 @@ impl World {
     /// The whole way is free: no wall, roof or land is in it, and it is nobody's who wouldn't have it.
     fn free_way(&self, who: Who, from: Pos, to: Pos) -> Result<(), Refusal> {
         let (all, _) = way(from, to, 0);
-        for gone in (0..all).step_by(SAMPLE_MM as usize).chain([all]) {
+        for gone in (0..all).step_by(self.arm(who.id, SAMPLE_MM) as usize).chain([all]) {
             let (_, at) = way(from, to, gone);
             if !self.swings_at(who, at) {
                 return Err(Refusal::NotYours {});
             }
-            if !self.map.inside(at.x, at.z) || at.y < self.map.height(at.x, at.z) || !self.is_free(at) {
+            if !self.map.inside(at.x, at.z)
+                || at.y < self.map.height(at.x, at.z)
+                || !self.is_free(at, self.factor(who.id))
+            {
                 return Err(Refusal::Blocked {});
             }
         }
@@ -334,11 +343,11 @@ impl World {
     fn arm_hook(&mut self, who: Who, arm: &Arm, at: Pos) -> Result<(), Refusal> {
         let turns = self.number("arm_hook_turns", 2);
         self.arm_ready(who, arm, "arm_hook", turns)?;
-        let reach = self.number("arm_hook_reach_mm", 0) * self.arm_pct(who.id, Stat::Climb) / 100;
+        let reach = self.own_length(who.id, "arm_hook_reach_mm", 0) * self.arm_pct(who.id, Stat::Climb) / 100;
         if who.pos.distance(at) > reach {
             return Err(Refusal::TooFar {});
         }
-        let to = self.landing(who.pos, at).ok_or(Refusal::Blocked {})?;
+        let to = self.landing(who.id, who.pos, at).ok_or(Refusal::Blocked {})?;
         if who.pos.distance(to) > reach {
             return Err(Refusal::TooFar {});
         }
@@ -347,7 +356,7 @@ impl World {
         }
         self.free_way(who, who.pos, to)?;
         self.arm_spend(who.id, turns);
-        let fly = who.pos.distance(to) * STEPS_PER_SECOND / self.number("arm_fly_mm_per_s", 30_000).max(1);
+        let fly = who.pos.distance(to) * STEPS_PER_SECOND / self.own_length(who.id, "arm_fly_mm_per_s", 30_000).max(1);
         self.arm_reaches(who.id, to, fly.max(1));
         let mine = self.arm_of(who.id);
         (mine.hook, mine.from) = (Some(to), who.pos);
@@ -359,8 +368,8 @@ impl World {
     /// Where a thing that the claw carries hangs: behind its owner, if there is room.
     fn behind(&self, who: Who) -> Pos {
         let turn = self.players.get(who.id).map_or(0, |p| p.input.turn);
-        let at = ahead(who.pos, turn, -BEHIND_MM);
-        if self.is_free(at) {
+        let at = ahead(who.pos, turn, -self.arm(who.id, BEHIND_MM));
+        if self.is_free(at, self.factor(who.id)) {
             at
         } else {
             who.pos
@@ -429,7 +438,7 @@ impl World {
         if held {
             return Err(Refusal::Busy {});
         }
-        let reach = self.number("arm_claw_reach_mm", 0);
+        let reach = self.own_length(who.id, "arm_claw_reach_mm", 0);
         let near = |at: Pos| (who.pos.distance(at) <= reach).then_some(()).ok_or(Refusal::TooFar {});
         let mut chest = None;
         let at = if let Some(parcel) = self.parcels.get(&entity) {
@@ -459,6 +468,10 @@ impl World {
             pos
         } else {
             let kind = self.chest_to_take(who, entity)?;
+            // A chest is a built thing: a full-size hand leaves it where it is.
+            if self.scale() > 1 && !self.is_small(who.id) {
+                return Err(Refusal::OnlySmall {});
+            }
             let pos = self.block_at(entity).ok_or(Refusal::NoSuchThing {})?;
             let far = self.building.distance(&self.content, entity, who.pos).ok_or(Refusal::NoSuchThing {})?;
             if far > reach {
@@ -502,7 +515,7 @@ impl World {
         let turn = self.players.get(who.id).map_or(0, |p| p.input.turn);
         // clear of the body of whoever sets it down
         let size = self.content.machine(kind).map_or(Pos::default(), |m| m.size);
-        let out = size.x.max(size.z) / 2 + CLEAR_MM;
+        let out = size.x.max(size.z) / 2 + self.arm(who.id, CLEAR_MM);
         let ahead_of = |quarter: u16| ahead(who.pos, turn.wrapping_add(quarter << 14), out);
         let mut why = Err(Refusal::Blocked {});
         for quarter in [0, 1, 3, 2] {
@@ -658,12 +671,15 @@ impl World {
         if self.step < arm.out {
             return true;
         }
-        let speed = self.number("arm_pull_mm_per_s", 12_000);
+        let speed = self.own_length(who.id, "arm_pull_mm_per_s", 12_000);
         let along = |steps: u64| (speed * steps / STEPS_PER_SECOND) as i64;
         let steps = self.step - arm.out;
         let (all, before) = way(arm.from, to, along(steps));
         let (_, next) = way(arm.from, to, along(steps + 1));
-        if who.pos.distance(before) > SLIPPED_MM || !self.swings_at(who, next) || !self.is_free(next) {
+        if who.pos.distance(before) > self.arm(who.id, SLIPPED_MM)
+            || !self.swings_at(who, next)
+            || !self.is_free(next, self.factor(who.id))
+        {
             return false;
         }
         self.players.put(who.id, next);

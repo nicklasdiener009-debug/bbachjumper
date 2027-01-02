@@ -193,6 +193,7 @@
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},
     "StopGathering": {"silent": "the tool simply falls silent"},
+    "Grow": {"silent": "growing back has no sound of its own yet"},
     "CraftByHand": "tool_hammer",
     "GiveForUnlock": "part_set",
     "GiveForStage": "part_set",
@@ -345,7 +346,13 @@
     "Busy": "menu_no",
     "NotInGame": "menu_no",
     "Invalid": "menu_no",
-    "TooManySites": "menu_no"
+    "TooManySites": "menu_no",
+    "OnlySmall": "menu_no",
+    "NoRoomToGrow": "menu_no",
+    "NotWhileRiding": "menu_no",
+    "NotWhileHauling": "menu_no",
+    "NotWhileFighting": "menu_no",
+    "AlreadySmall": "menu_no"
   },
   "ServerMessage": {
     "GearNews": {"silent": "state of the own gear"},
@@ -393,6 +400,7 @@
     "Outlines": {"silent": "state; raising has its own sounds: RaiseSign.*"},
     "Dams": {"silent": "state; what happens to a dam is heard from DamSign.*"},
     "Apprentices": {"silent": "its feet and hands say it"},
+    "Sizes": {"silent": "what changes a size is heard by the act that does it"},
     "Noises": {"silent": "state; a rumble from each way is played while it is heard"},
     "Drifts": {"silent": "state; letting go and landing have sounds of their own: VeinSign.*"},
     "Overview": {"silent": "state for a screen"},

@@ -57,6 +57,12 @@ fn word(why: &Refusal) -> &'static str {
         Refusal::NotInGame {} => "not_in_game",
         Refusal::Invalid {} => "invalid",
         Refusal::TooManySites {} => "too_many_sites",
+        Refusal::OnlySmall {} => "only_small",
+        Refusal::NoRoomToGrow { .. } => "no_room_to_grow",
+        Refusal::NotWhileRiding {} => "not_while_riding",
+        Refusal::NotWhileHauling {} => "not_while_hauling",
+        Refusal::NotWhileFighting {} => "not_while_fighting",
+        Refusal::AlreadySmall {} => "already_small",
     }
 }
 

@@ -73,6 +73,8 @@ wire_enum! {
         34 Swinging {},
         /// Stands still with a dowsing rod in both hands until it answers.
         35 Listening {},
+        /// Bites into a Millcap Bite and shrinks, 0.8 s in.
+        36 Shrinking {},
     }
 }
 
@@ -166,6 +168,7 @@ impl Doing {
             | Gear { .. }
             | StopCrafting {}
             | StopGathering {}
+            | Grow {}
             | Arrange { .. }
             | SplitStack { .. }
             | SetCrest { .. }
@@ -220,6 +223,7 @@ impl Doing {
             Self::Sheathing {} => 22,
             Self::Whistling {} => 26,
             Self::Swinging {} => 13,
+            Self::Shrinking {} => 26,
             _ => ONE_ACT_TICKS,
         }
     }

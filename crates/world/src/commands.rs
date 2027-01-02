@@ -272,6 +272,13 @@ impl World {
         if self.is_guest(id) && (!guests_may(command) || elsewhere) {
             return Err(Refusal::NotYours {});
         }
+        // Building and working what is built is for small hands, where the sizes differ.
+        // A dropped parcel is picked up at any size, and what raiders may do is ruled with the raids.
+        let loose = matches!(command, PlayerCommand::Take { entity, .. }
+            if self.parcels().contains_key(entity) || self.dropped().any(|(pile, _)| pile == *entity));
+        if self.scale() > 1 && command.needs_small() && !loose && !self.is_guest(id) && !self.is_small(id) {
+            return Err(Refusal::OnlySmall {});
+        }
         use PlayerCommand::{
             CancelSignUp, Creep, Draw, Fight, Mount, Move, SetCrest, SetLook, Sheathe, SignUp, StopCrafting,
             StopGathering,
@@ -440,7 +447,9 @@ impl World {
             PlayerCommand::Raise { outline } => self.raise_outline(who, outline),
             PlayerCommand::Chop { at } => return self.chop(who, at),
             PlayerCommand::ChooseTrades { first, second } => self.choose_trades(who, [first, second]),
+            PlayerCommand::Eat { item } if self.scale() > 1 && self.is_bite(item) => self.eat_bite(who, item),
             PlayerCommand::Eat { item } => self.eat(who, item),
+            PlayerCommand::Grow {} => self.grow(who),
             PlayerCommand::DrinkWater {} => self.drink_water(who),
             PlayerCommand::SetSkill { skill, on } => self.set_skill(who, skill, on),
             PlayerCommand::UseSkill {} => self.use_skill(who),
@@ -586,7 +595,7 @@ impl World {
 
     fn mine(&mut self, who: Who, deposit: DepositId) -> Result<(), Refusal> {
         let ore = self.map.deposit(deposit).ok_or(Refusal::NoSuchThing {})?;
-        if !who.pos.within(ore.pos, GATHER_REACH_MM) {
+        if !who.pos.within(ore.pos, self.arm(who.id, GATHER_REACH_MM)) {
             return Err(Refusal::TooFar {});
         }
         let item = self.content.resource(ore.resource).ok_or(Refusal::NoSuchThing {})?.item;
@@ -668,7 +677,7 @@ impl World {
         };
         let size = size.ok_or(Refusal::NoSuchThing {})?;
         let space = Box3::standing(pos, size, turn);
-        if space.distance(who.pos) > self.build_reach(who.id) {
+        if space.distance(who.pos) > self.arm(who.id, self.build_reach(who.id)) {
             return Err(Refusal::TooFar {});
         }
         if !unlocked {
@@ -846,7 +855,9 @@ impl World {
         }
         let plan = self.building.plan_line(&content, &self.cleared(), who.team, kind, from, to, via)?;
         let ends = [from, to].map(|end| self.building.port(&content, end).map(|p| p.pos));
-        let Some(near) = ends.into_iter().flatten().find(|p| p.within(who.pos, self.build_reach(who.id))) else {
+        let Some(near) =
+            ends.into_iter().flatten().find(|p| p.within(who.pos, self.arm(who.id, self.build_reach(who.id))))
+        else {
             return Err(Refusal::TooFar {});
         };
         // Both ends stand on the own site; the way between them must not lead over another's.
@@ -1448,8 +1459,8 @@ impl World {
         let c = self.content.clock(clock).ok_or(Refusal::NoSuchThing {})?;
         // Over the ground: the content gives a clock no height.
         // The content knows the clock by millimetres of the land.
-        let at = Pos::new(c.x * self.scale(), who.pos.y, c.z * self.scale());
-        if at.within(who.pos, CLOCK_REACH_MM * self.scale() as u64) {
+        let at = Pos::new(self.far(c.x), who.pos.y, self.far(c.z));
+        if at.within(who.pos, self.far(CLOCK_REACH_MM)) {
             Ok(())
         } else {
             Err(Refusal::TooFar {})
@@ -1521,14 +1532,15 @@ impl World {
         }
     }
 
-    /// The site of something that this player's team has built and that is within reach.
+    /// The site of something that this player's team has built and that is within reach: so far in the
+    /// measure of their own body.
     pub(crate) fn own(&self, who: Who, entity: EntityId, reach_mm: u64) -> Result<SiteId, Refusal> {
         let built = self.building.get(entity).ok_or(Refusal::NoSuchThing {})?;
         if built.team != who.team {
             return Err(Refusal::NotYours {});
         }
         match self.building.distance(&self.content, entity, who.pos) {
-            Some(far) if far <= reach_mm => Ok(built.site),
+            Some(far) if far <= reach_mm.saturating_mul(self.factor(who.id) as u64) => Ok(built.site),
             _ => Err(Refusal::TooFar {}),
         }
     }

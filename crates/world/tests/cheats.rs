@@ -499,6 +499,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                 1 => C::DealAgree { with: PlayerId(rng.below(4) as u32), seen: rng.below(8) },
                 2 => C::DealEnd { with: PlayerId(rng.below(4) as u32) },
                 3 => C::GiveToCall { item, amount },
+                4 => C::Grow {},
                 _ => C::SplitStack { item, stack: amount.saturating_add(u32::from(small)), amount },
             },
             _ => C::Sheathe {},
