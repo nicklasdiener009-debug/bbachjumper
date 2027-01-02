@@ -759,3 +759,55 @@ fn an_empty_raised_tank_is_no_reason_to_say_too_high() {
     let why = l.f.why(&l.c, EntityId(10), &mut Default::default()).unwrap();
     assert_ne!(why.beginning, ff_factory::Beginning::TooHigh, "{why:?}");
 }
+
+/// What a world does before it takes something down: the liquid goes into a joined tank that stays, never into one
+/// that goes too, and only what fits nowhere is lost.
+#[test]
+fn liquid_goes_into_a_joined_tank_before_it_would_be_lost() {
+    let mut l = Lab::new();
+    intake(&mut l, 1);
+    l.machine(10, "cistern");
+    l.machine(11, "cistern");
+    let (from, to) = (out(&l, 1, "water_intake"), into(&l, 10, "cistern"));
+    l.pipe(20, from, to).unwrap();
+    let (from, to) = (out(&l, 10, "cistern"), into(&l, 11, "cistern"));
+    l.pipe(21, from, to).unwrap();
+    l.run(1200);
+    let (first, second) = (l.count(10, "water"), l.count(11, "water"));
+    assert!(first > 0 && second > 0);
+    let water = l.item("water");
+    assert_eq!(l.f.liquid_at_risk(&l.c, EntityId(10)), [(water, first, 0)]);
+    assert!(!l.f.taking_down_spills(&l.c, &[EntityId(10)]));
+    // Both go: neither takes what the other holds.
+    assert!(l.f.taking_down_spills(&l.c, &[EntityId(10), EntityId(11)]));
+    let drain = |e, going| SiteChange::Drain { entity: EntityId(e), going };
+    assert_eq!(l.try_change(drain(10, vec![EntityId(11)])), Err(Refusal::NoRoom {}));
+
+    l.change(drain(10, vec![EntityId(10)]));
+    assert_eq!((l.count(10, "water"), l.count(11, "water")), (0, first + second));
+    assert_conserved(&l.f, "drained");
+
+    // Alone it has nowhere to go.
+    l.change(SiteChange::Remove { entity: EntityId(21) });
+    assert_eq!(l.f.liquid_at_risk(&l.c, EntityId(11)), [(water, 0, first + second)]);
+    assert_eq!(l.try_change(drain(11, vec![])), Err(Refusal::NoRoom {}));
+}
+
+/// A label is short, on one line, and kept with the site.
+#[test]
+fn a_store_keeps_its_label() {
+    let mut l = Lab::new();
+    l.machine(1, "chest");
+    let label = |text: &str| SiteChange::SetStoreLabel { entity: EntityId(1), label: text.into() };
+    for wrong in ["a\nb", " a", "\u{202e}", "a label that is much too long"] {
+        assert_eq!(l.try_change(label(wrong)), Err(Refusal::Invalid {}), "{wrong:?}");
+    }
+    l.change(label("Nägel"));
+    let saved = bytes(&l.f, 0);
+    let mut back = Factory::new(&l.c, 1);
+    back.read_site(&l.c, SiteId(0), &mut Reader::new(&saved)).unwrap();
+    assert_eq!(back.label(EntityId(1)), "Nägel");
+    assert_eq!(bytes(&back, 0), saved);
+    l.change(label(""));
+    assert_eq!(l.f.label(EntityId(1)), "");
+}

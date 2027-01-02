@@ -14,7 +14,8 @@ use crate::site::{
 };
 use crate::Flows;
 use ff_api::{
-    Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, TeamId, MOST_ARRANGED, MOST_LIMITS,
+    fits_label, Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, TeamId, MOST_ARRANGED,
+    MOST_LIMITS,
 };
 use ff_base::{Bad, Reader, Wire};
 use ff_content::{
@@ -331,8 +332,18 @@ impl Site {
                 (!s.limits.is_empty()).then(|| (*entity, s.limits.clone()))
             })
             .collect();
+        let labelled: BTreeMap<EntityId, String> = self
+            .built
+            .iter()
+            .filter_map(|(entity, b)| {
+                let Built::Node(n) = b else { return None };
+                let What::Store(s) = &self.nodes[*n].what else { return None };
+                (!s.label.is_empty()).then(|| (*entity, s.label.clone()))
+            })
+            .collect();
         // Each of these lists stands after the ones before it, if need be empty ones.
-        let after_spared = !limited.is_empty();
+        let after_limits = !labelled.is_empty();
+        let after_spared = !limited.is_empty() || after_limits;
         let after_wrought = !spared.is_empty() || after_spared;
         let after_ropes = !wrought.is_empty() || after_wrought;
         let after_muffled = !self.ropes.is_empty() || after_ropes;
@@ -418,6 +429,9 @@ impl Site {
         }
         if after_spared {
             limited.put(out);
+        }
+        if after_limits {
+            labelled.put(out);
         }
     }
 
@@ -644,6 +658,9 @@ impl Site {
         }
         if r.left() > 0 {
             site.read_limits(content, r)?;
+        }
+        if r.left() > 0 {
+            site.read_labels(r)?;
         }
         // The content may have taken the last rope of one that was on.
         for n in 0..site.nodes.len() {
@@ -933,6 +950,21 @@ impl Site {
             // A limit on a good that the content no longer has means nothing.
             limits.retain(|l| l.0.is_none_or(|i| content.item(i).is_some()));
             s.limits = limits;
+        }
+        Ok(())
+    }
+
+    fn read_labels(&mut self, r: &mut Reader) -> Result<(), Bad> {
+        let list = read::<BTreeMap<EntityId, String>>(r)?;
+        check(!list.is_empty() || r.left() > 0)?;
+        for (entity, label) in list {
+            let n = match self.built.get(&entity) {
+                Some(Built::Node(n)) => *n,
+                _ => return Err(Bad::Value),
+            };
+            let What::Store(s) = &mut self.nodes[n].what else { return Err(Bad::Value) };
+            check(s.slots > 0 && !label.is_empty() && fits_label(&label))?;
+            s.label = label;
         }
         Ok(())
     }

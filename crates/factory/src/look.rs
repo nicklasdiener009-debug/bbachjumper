@@ -316,6 +316,16 @@ impl Site {
         Some(Counted { made: made.map(|m| m.0), left, arrived, ticks: span as u32, whole: span >= crate::tally::WHOLE })
     }
 
+    pub(crate) fn label(&self, entity: EntityId) -> &str {
+        match self.built.get(&entity) {
+            Some(Built::Node(n)) => match &self.nodes[*n].what {
+                What::Store(s) => &s.label,
+                _ => "",
+            },
+            _ => "",
+        }
+    }
+
     pub(crate) fn limits(&self, entity: EntityId) -> &[(Option<ItemId>, u32)] {
         match self.node(entity).ok().map(|n| &self.nodes[n].what) {
             Some(What::Store(s)) => &s.limits,

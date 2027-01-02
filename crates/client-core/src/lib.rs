@@ -1635,6 +1635,17 @@ impl Client {
         self.factory(entity)?.0.view(&self.view.content, entity)
     }
 
+    /// What is written on a store of the own team: see `PlayerCommand::SetStoreLabel`.
+    pub fn store_label(&self, entity: EntityId) -> String {
+        self.factory(entity).map_or(String::new(), |(f, _)| f.label(entity).into())
+    }
+
+    /// Of each liquid in this, the litres that joined tanks would take and those that would be lost, were it taken
+    /// down or set to another recipe now: see `Factory::liquid_at_risk`.
+    pub fn liquid_at_risk(&self, entity: EntityId) -> Vec<(ItemId, u32, u32)> {
+        self.factory(entity).map_or(vec![], |(f, _)| f.liquid_at_risk(self.content(), entity))
+    }
+
     /// The limits set on a store of the own team: see `PlayerCommand::SetStoreLimit`.
     pub fn store_limits(&self, entity: EntityId) -> Vec<(Option<ItemId>, u32)> {
         self.factory(entity).map_or(vec![], |(f, _)| f.limits(entity).to_vec())

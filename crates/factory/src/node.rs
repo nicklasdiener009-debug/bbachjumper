@@ -588,6 +588,8 @@ pub struct Store {
     /// Set by a player: the most of a good, `None` for all goods without a number of their own.
     /// In rising order, no two of the same.
     pub limits: Vec<(Option<ItemId>, u32)>,
+    /// What a player has written on it; nearly always empty.
+    pub label: String,
 }
 
 /// Stores force: a weight that is wound up with what the others leave, or a mill pond that

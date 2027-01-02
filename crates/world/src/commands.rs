@@ -463,9 +463,9 @@ impl World {
             }
             PlayerCommand::Place { ref kind, pos, turn } => self.place(who, kind, pos, turn.get()),
             PlayerCommand::PlaceLine { kind, from, to, ref via } => self.place_line(who, kind, from, to, via),
-            PlayerCommand::Remove { entity } => self.remove(who, entity),
+            PlayerCommand::Remove { entity } => self.remove(who, entity, false),
             PlayerCommand::RemoveMany { ref entities } => self.remove_many(who, entities),
-            PlayerCommand::SetRecipe { entity, recipe } => self.set_recipe(who, entity, recipe),
+            PlayerCommand::SetRecipe { entity, recipe } => self.set_recipe(who, entity, recipe, false),
             PlayerCommand::SetSwitch { entity, on: true } if self.hours.decoys.contains(&entity) => {
                 self.take_heart_out(who, entity)
             }
@@ -488,6 +488,11 @@ impl World {
             PlayerCommand::SetStoreLimit { entity, item, most } => {
                 self.set(who, entity, SiteChange::SetStoreLimit { entity, item, most })
             }
+            PlayerCommand::SetStoreLabel { entity, ref label } => {
+                self.set(who, entity, SiteChange::SetStoreLabel { entity, label: label.clone() })
+            }
+            PlayerCommand::RemoveSpilling { entity } => self.remove(who, entity, true),
+            PlayerCommand::SetRecipeSpilling { entity, recipe } => self.set_recipe(who, entity, recipe, true),
             PlayerCommand::SetFilter { entity, port, ref filter } => {
                 let change = SiteChange::SetFilter { entity, port, filter: filter.clone() };
                 self.set_from(who, entity, change, self.build_reach(who.id))
@@ -1024,7 +1029,7 @@ impl World {
 
     /// Takes something down together with the lines that hang on it. Everything inside and
     /// the full cost must fit into the bag.
-    fn remove(&mut self, who: Who, entity: EntityId) -> Result<(), Refusal> {
+    fn remove(&mut self, who: Who, entity: EntityId, may_spill: bool) -> Result<(), Refusal> {
         if self.animals.get(entity).is_some() {
             return self.remove_mount(who, entity);
         }
@@ -1036,6 +1041,9 @@ impl World {
         }
         let mut going = Going::default();
         self.goes(who, entity, &mut going)?;
+        if !may_spill {
+            self.spills(&going)?;
+        }
         let (costs, mut back) = self.gives_back(&going);
         back.extend(stacks(&costs));
         let flasks = self.flasks_back(who, going.blocks())?;
@@ -1048,6 +1056,13 @@ impl World {
         self.take_down(who, going);
         self.got(who, &back);
         Ok(())
+    }
+
+    /// Refused while liquid would be lost with what goes: see `PlayerCommand::RemoveSpilling`.
+    pub(crate) fn spills(&self, going: &Going) -> Result<(), Refusal> {
+        let blocks: Vec<EntityId> = going.blocks.iter().copied().collect();
+        let lost = self.factory.taking_down_spills(&self.content, &blocks);
+        (!lost).then_some(()).ok_or(Refusal::WouldSpill {})
     }
 
     /// Adds to `going` what goes when this player takes down `entity`, if they may.
@@ -1105,6 +1120,13 @@ impl World {
     pub(crate) fn take_down(&mut self, who: Who, going: Going) {
         let content = Arc::clone(&self.content);
         going.outlines.iter().for_each(|e| drop(self.outlines.remove(e)));
+        // While the pipes still hang: liquids into tanks that stay.
+        let all: Vec<EntityId> = going.blocks.iter().copied().collect();
+        for &entity in &all {
+            if let Some(site) = self.building.get(entity).map(|b| b.site) {
+                self.change(site, SiteChange::Drain { entity, going: all.clone() });
+            }
+        }
         // Lines first: the factory doesn't let go of a machine that has some.
         for entity in going.lines.into_iter().chain(going.blocks) {
             let Some(built) = self.building.get(entity) else { continue };
@@ -1178,7 +1200,13 @@ impl World {
         Ok(())
     }
 
-    fn set_recipe(&mut self, who: Who, entity: EntityId, recipe: Option<RecipeId>) -> Result<(), Refusal> {
+    fn set_recipe(
+        &mut self,
+        who: Who,
+        entity: EntityId,
+        recipe: Option<RecipeId>,
+        may_spill: bool,
+    ) -> Result<(), Refusal> {
         // Part of building: a copied row of machines gets its recipes from where it was built.
         let site = self.own(who, entity, self.build_reach(who.id))?;
         if let Some(recipe) = recipe {
@@ -1189,10 +1217,15 @@ impl World {
         }
         let change = SiteChange::SetRecipe { entity, recipe };
         self.factory.check(&self.content, site, &change)?;
+        if !may_spill && self.factory.recipe_spills(&self.content, site, &change) {
+            return Err(Refusal::WouldSpill {});
+        }
         let back = self.factory.contents(&self.content, entity);
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &back))?;
 
         self.set_bag(who, bag);
+        // Into joined tanks what would be lost; where there is nothing to drain this does nothing.
+        self.change(site, SiteChange::Drain { entity, going: vec![] });
         self.change(site, change);
         self.got(who, &back);
         Ok(())

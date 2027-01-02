@@ -349,6 +349,7 @@ impl World {
             // Whoever strikes the last blow has built it.
             PlayerCommand::Raise { outline } => outline,
             PlayerCommand::SetRecipe { entity, .. }
+            | PlayerCommand::SetRecipeSpilling { entity, .. }
             | PlayerCommand::SetSpeed { entity, .. }
             | PlayerCommand::Upgrade { entity } => entity,
             PlayerCommand::PlacePart { machine, .. }

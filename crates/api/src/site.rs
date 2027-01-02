@@ -22,6 +22,19 @@ wire_struct! {
 
 /// The most items that an order of a bag or chest can name.
 pub const MOST_ARRANGED: usize = 256;
+/// So many signs the label of a store has at most.
+pub const MOST_LABEL: usize = 24;
+
+/// May this be written on a store: short, on one line, and nothing that turns the writing around or can't be
+/// seen. Empty takes the label off.
+pub fn fits_label(label: &str) -> bool {
+    let seen = |c: char| {
+        !(c.is_control()
+            || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}'))
+    };
+    label.trim() == label && label.chars().count() <= MOST_LABEL && label.chars().all(seen)
+}
+
 /// The most limits that one store holds.
 pub const MOST_LIMITS: usize = 64;
 
@@ -130,6 +143,11 @@ wire_enum! {
         30 Arrange { entity: EntityId, order: Vec<ItemId> },
         /// See `PlayerCommand::SetStoreLimit`.
         39 SetStoreLimit { entity: EntityId, item: Option<ItemId>, most: Option<u32> },
+        /// See `PlayerCommand::SetStoreLabel`.
+        40 SetStoreLabel { entity: EntityId, label: String },
+        /// Liquid in this goes into joined tanks with room, as far as it fits. The world does this before
+        /// something would lose it. What `going` names takes none: it is taken down as well.
+        41 Drain { entity: EntityId, going: Vec<EntityId> },
         /// Somebody of the team is in the game now, or nobody any more. Every site gets it.
         /// Refused when it is so already.
         13 Online { team: TeamId, online: bool },

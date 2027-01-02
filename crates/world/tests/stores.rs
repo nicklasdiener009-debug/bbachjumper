@@ -216,3 +216,37 @@ fn nothing_comes_out_of_a_chest_with_a_weapon_in_hand() {
     g.run(60 * 10);
     assert_eq!((g.has("plank"), g.inside(near, "oak_log")), (3, 0));
 }
+
+/// Chests that stand side by side work as one: what lies in the far one of a row is there for whoever reaches the
+/// first. A chest that stands apart is not.
+#[test]
+fn chests_side_by_side_work_as_one() {
+    let mut g = Game::new(easy_content(true));
+    g.conjure(&["plank", "peg", "oak_log"]);
+    let (x, z) = (g.pos().x, g.pos().z);
+    // A row a little north of the way; each chest is three metres wide. Hands reach six metres, so only the
+    // first two of the row, and the third is 7.5 m off.
+    let mut row = vec![];
+    for east in [0, 4500, 9000, 17_000] {
+        g.walk(x + east, z);
+        g.conjure(&["plank", "peg", "oak_log"]);
+        row.push(g.place("chest", x + east, z + 3000, 0));
+    }
+    let (far, apart) = (row[2], row[3]);
+    for (store, stand, amount) in [(apart, 17_000, 6), (far, 9000, 4)] {
+        g.walk(x + stand, z);
+        g.act(PlayerCommand::Put { entity: store, item: g.item("oak_log"), amount });
+    }
+    for id in ["plank", "peg", "oak_log"] {
+        let amount = g.has(id);
+        if amount > 0 {
+            g.act(PlayerCommand::DropItems { item: g.item(id), amount });
+        }
+    }
+    g.walk(x, z);
+    g.act(planks(&g, 3)); // 6 logs, of which the row has 4
+    g.run(60 * 20);
+    assert_eq!((g.has("plank"), g.inside(far, "oak_log")), (6, 0));
+    assert_eq!(g.inside(apart, "oak_log"), 6);
+    g.assert_balanced();
+}

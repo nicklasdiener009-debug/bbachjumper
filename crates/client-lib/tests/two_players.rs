@@ -200,6 +200,18 @@ fn two_players_use_the_same_chest() {
 }
 
 #[test]
+fn a_store_one_names_carries_the_name_for_the_other() {
+    let mut g = Game::new("menus-label");
+    g.stage.conjure(0, &GOODS);
+    let chest = g.put_up("chest", 0);
+    g.run(30);
+    assert_eq!(g.send(0, json!({"do": "label", "entity": chest.0, "text": "Nails"}))["ok"], true);
+    g.until("the name for the other", |g| g.ask(1, json!({"ask": "chest", "entity": chest.0}))["label"] == "Nails");
+    // Nothing would be lost from a chest.
+    assert_eq!(g.ask(1, json!({"ask": "at_risk", "entity": chest.0})), json!([]));
+}
+
+#[test]
 fn the_villages_bring_two_players_what_one_of_them_chose() {
     let mut g = Game::new("menus-village");
     g.stage.conjure(0, &GOODS);

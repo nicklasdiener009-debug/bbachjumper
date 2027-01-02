@@ -68,6 +68,10 @@ impl Door for Sample {
         if w["do"] == "steer_spider" {
             return json!({"ok": true});
         }
+        // As the server says of a thing that still holds liquid, until the player's yes.
+        if self.1.contains_key("full_of_water") && w["do"] == "set_recipe" && w["spill"] != true {
+            return json!({"refused": "would_spill"});
+        }
         self.0.send(w)
     }
 }
@@ -2120,6 +2124,22 @@ fn one_press_makes_one() {
     p.click("Craft 4");
     assert_eq!(p.carries("rope"), had - 8.0);
     assert!(p.menus.place_of("Craft 2").is_some(), "the next is one again");
+}
+
+/// A thing that still holds liquid gets another recipe only after a yes that says how much is lost.
+#[test]
+fn liquid_is_lost_only_after_a_yes() {
+    let mut p = Player::new();
+    p.door.1.insert("full_of_water", json!(true));
+    p.door.1.insert("at_risk", json!([{"item": "water", "kept": 0, "lost": 120}]));
+    let work = p.machine(106)["work"].clone();
+    p.open(Screen::Machine(106));
+    p.click("Slag Block");
+    p.click("Keep it");
+    assert_eq!(p.machine(106)["work"], work, "nothing changed");
+    p.click("Slag Block");
+    p.click("Pour it away");
+    assert_eq!(p.machine(106)["work"], "slag_block");
 }
 
 /// A thing that is missing tells where it comes from, and what is kept in sight shows during play.
