@@ -20,6 +20,11 @@
      "timber_beam",
      "peg"
     ],
+    "machines": [
+     "work_bench",
+     "clay_hearth",
+     "camp_chest"
+    ],
     "structures": [
      "timber_foundation",
      "timber_foundation_stairs"
@@ -5159,8 +5164,10 @@
    "woven_belting"
   ],
   "machines": [
+   "camp_chest",
    "charcoal_clamp",
    "chest",
+   "clay_hearth",
    "expedition_gate",
    "farmstead",
    "foresters_lodge",
@@ -5180,7 +5187,8 @@
    "wall_store",
    "water_wheel",
    "weaving_shed",
-   "wood_engine"
+   "wood_engine",
+   "work_bench"
   ],
   "transports": [
    "belt_1",

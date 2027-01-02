@@ -1,5 +1,47 @@
 [
  {
+  "id": "work_bench",
+  "name": "Work Bench",
+  "kind": "special",
+  "stage": "settlement",
+  "size_cm": [
+   200,
+   100,
+   100
+  ],
+  "ports": [],
+  "tiers": [],
+  "slots": []
+ },
+ {
+  "id": "clay_hearth",
+  "name": "Clay Hearth",
+  "kind": "special",
+  "stage": "settlement",
+  "size_cm": [
+   200,
+   150,
+   200
+  ],
+  "ports": [],
+  "tiers": [],
+  "slots": []
+ },
+ {
+  "id": "camp_chest",
+  "name": "Camp Chest",
+  "kind": "storage",
+  "stage": "settlement",
+  "size_cm": [
+   100,
+   100,
+   100
+  ],
+  "ports": [],
+  "tiers": [],
+  "slots": []
+ },
+ {
   "id": "hearth",
   "name": "Smelting Hearth",
   "kind": "crafter",

@@ -215,6 +215,9 @@ machine.storehouse.description | Room for a whole line's goods, with two belts i
 machine.cistern.description | A tank that keeps a pipe calm when supply and demand don't agree.
 machine.market_hall.description | Buys what you have too much of. Useful for surplus, and for left-overs nobody wants.
 machine.stud_fold.description | Put 30 bales of fodder in it and leave two grown horses beside it: they have a foal, a little like both.
+machine.work_bench.description | A plain bench for two hands. Make tools, nails, straps, cogs and the parts of your first machines here. It needs no power.
+machine.clay_hearth.description | Smelts iron and copper and burns charcoal while you stand at it. A Smelting Hearth does the same by itself.
+machine.camp_chest.description | Small and quick to put up. Belts can't reach into it.
 machine.trencher_table.description | Lead bread and drink here, or put them in by hand. Whoever of your team is hungry or thirsty close by takes a serving, and a serving goes further in company.
 machine.keepsake_house.description | Lead your surplus here, any goods at all. Every minute the house weighs what lies in it and gives keepsakes for its worth.
 machine.wall_store.description | Bricks and iron go in, and the walls near it stay strong. When it's empty, they crumble.
@@ -254,7 +257,7 @@ transport.cart.description | A horse, a cart and a route. It goes back and forth
 # ---- lessons, step by step
 unlock.first_camp.lesson | You start with bare hands. Break sticks off a tree and knock loose stones off a rock, then make an axe and a pickaxe of them. An axe fells trees, a pickaxe breaks stone and ore, and from there on you build.
 unlock.first_camp.task_1 | Gather sticks and loose stones, and make a Stone Axe and a Stone Pickaxe.
-unlock.first_camp.task_2 | Fell trees and break ore, and make planks and iron bars of them by hand.
+unlock.first_camp.task_2 | Make planks and pegs by hand and put up a Work Bench. Build a Clay Hearth of loose stones and clay, and smelt iron bars at it.
 unlock.first_tools.lesson | A machine works for you as long as it has turning force. A fire, a horse or a river gives that force, and a shaft carries it to the machine.
 unlock.first_tools.task_1 | Set out a Wood Fire Engine, hold E at it to fit its parts and hammer it together, then put logs in its fire. Any other drive will do too.
 unlock.first_tools.task_2 | Build a Shaping Bench and join it to the engine with a shaft.

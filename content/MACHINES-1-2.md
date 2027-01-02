@@ -4,6 +4,21 @@ Made by `guide.py`. The same list as data: `extra/machines_1_2.json`.
 
 Sizes and positions are in cm: x east, y up, z north, measured from the middle of the machine's floor. Goods come in on the south side and leave on the north side; turning force comes in on the west or the east side and passes through, so one shaft can drive a row of machines. Every opening sits on a 50 cm grid. Parts that need a supply add an opening on the east side.
 
+## Work Bench (`work_bench`)
+
+special, stage 1, 200 wide, 100 high, 100 deep.
+
+
+## Clay Hearth (`clay_hearth`)
+
+special, stage 1, 200 wide, 150 high, 200 deep.
+
+
+## Camp Chest (`camp_chest`)
+
+storage, stage 1, 100 wide, 100 high, 100 deep.
+
+
 ## Smelting Hearth (`hearth`)
 
 crafter, stage 1, 600 wide, 700 high, 500 deep.
