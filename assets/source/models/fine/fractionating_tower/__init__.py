@@ -1,1 +1,1 @@
-"""The Fractionating Tower, 8 x 8 m, 18 high: one copper column with three products on three boughs."""
+"""The fractionating tower, 9 x 9 x 24 m: three copper drums over a fire, each with its own ball of glass."""

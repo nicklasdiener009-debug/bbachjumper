@@ -104,7 +104,7 @@ def chains():
 
 def stone():
     """An eight-sided drum of dressed stones in two iron bands, clamped to the front strands of both chains."""
-    with moving("weight", (0, 0, LOW), motion="level", axis=(0.0, 1.0, 0.0), rise=RISE):
+    with moving("weight", (0, 0, LOW), motion="level", axis="z", rise=RISE):
         for course in range(5):
             z = course * .60
             for k in range(8):
@@ -149,6 +149,6 @@ def dial():
     for s in (-1, 1):
         beam("iron_forged", (s * .7, y + .1, z + .6), (s * half(TOP), -half(TOP), TOP), .06, edge=.006)
         beam("iron_forged", (s * .7, y + .1, z - .6), (s * half(19.9), -half(19.9), 19.9), .06, edge=.006)
-    with moving("hand", (0, y - .07, z), turned(0, math.radians(-225), 0), motion="level", axis=(0.0, 0.0, 1.0), amplitude=270.0):
+    with moving("hand", (0, y - .07, z), turned(0, math.radians(-225), 0), motion="level", axis="y", amplitude=270.0):
         plate("iron_forged", [(-.16, -.05), (0, -.06), (.70, 0), (0, .06), (-.16, .05)], .018, (0, 0, 0), FRONT, edge=.003)
         lathe("bronze", [(0, -.03), (.09, -.03), (.09, .03), (0, .03)], (0, 0, 0), towards((0, -1, 0)), sides=20)
