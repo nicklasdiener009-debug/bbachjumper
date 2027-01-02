@@ -206,6 +206,12 @@ class People(unittest.TestCase):
         self.assertGreater(measured["ahead"], 0.4)    # and out
         self.assertGreater(measured["hands"], 0.35)   # both hands out
 
+    def test_the_next_arrow_is_taken(self):
+        measured = self.measured("loose")
+        self.assertLess(measured["low"], 1.2)                  # down to the quiver
+        self.assertGreater(measured["up"], measured["low"] + 0.15)  # and back up
+        self.assertLess(measured["most"], 0.2)                 # without a jump
+
     def test_a_long_walk(self):
         """Starts, stops, curves, sideways, back, work, a load and a leap."""
         for rate in (30, 60, 144):

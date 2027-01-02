@@ -1096,6 +1096,34 @@ static int Kicked(const Moves& M, float Rate)
 	return 0;
 }
 
+/// After the arrow is off, the string hand goes to the hip and comes back up.
+static int Loosed(const Moves& M, float Rate)
+{
+	PersonPose Body(M, 7);
+	Seen S;
+	S.Seconds = 1 / Rate;
+	float Low = 10, Up_ = 0, Most = 0;
+	Vec Was;
+	for (int I = 0; I < int(Rate * 2.5f); ++I)
+	{
+		const float At = I / Rate;
+		FfSword Is{};
+		Is.weapon = 5;
+		Is.doing = At < 1 ? FF_WINDS_UP : FF_RECOVERS;
+		Is.since = At < 1 ? At : At - 1;
+		Is.length = At < 1 ? 1.f : 0.f;
+		S.Fight = Held(Is);
+		Body.Step(S);
+		const Vec Hand = Body.Now[M.KeyBone[HandL]].P;
+		if (I > 0) { Most = std::max(Most, (Hand - Was).Length()); }
+		Was = Hand;
+		if (At > 1) { Low = std::min(Low, Hand.Y); }
+		Up_ = Hand.Y;
+	}
+	std::printf("{\"low\": %f, \"up\": %f, \"most\": %f}\n", Low, Up_, Most);
+	return 0;
+}
+
 /// What comes off armour starts where it was worn, never jumps, comes to lie flat on the ground, and goes.
 static int PlatesFall(const Moves& M)
 {
@@ -1217,6 +1245,7 @@ int main(int Count, char** Args)
 	if (!std::strcmp(Args[2], "fight")) { return Fought(M, Rate); }
 	if (!std::strcmp(Args[2], "grapple")) { return Grappled(M, Rate); }
 	if (!std::strcmp(Args[2], "kick")) { return Kicked(M, Rate); }
+	if (!std::strcmp(Args[2], "loose")) { return Loosed(M, Rate); }
 	if (!std::strcmp(Args[2], "sizes")) { return Sized(M, Rate); }
 	if (!std::strcmp(Args[2], "filmed")) { return Filmed(); }
 	if (!std::strcmp(Args[2], "routes")) { return Routed(M, Rate); }
