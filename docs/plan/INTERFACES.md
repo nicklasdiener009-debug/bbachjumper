@@ -296,7 +296,7 @@ A line leaves `open` once and never changes again. A known id with other content
 
 **Clockwork apprentice.** Protocol 204. Player commands `Teach` (97: it watches the player, or has seen the whole round) and `Wind` (98: by hand, or with a Winding Spring), event `Apprentice` (117) for its team: learned, lost sight, run down. Save section 63. In the C interface the apprentices are among `FfFrame.bodies`, numbered from `FF_APPRENTICES` on by their stands, and `FfHands.use_would` has `FF_USE_TEACH` and `FF_USE_LEARNT`; `FF_KEY_RAISE` winds.
 
-**How far a team is.** Before a group is admitted to a round, `TeamAhead` tells the round the stage of its team at home and which goods of the loot tables it can make. Without it a team counts as one of the first stage.
+**How far a team is.** After a group is admitted to a round, `TeamAhead` tells the round the stage of its team at home and which goods of the loot tables it can make. The round takes the first one it hears as the level of all its chests, guards and danger, and ignores the later ones (2027-01-02). Without any, the round is of the first stage.
 
 **Stacks.** Brought and own goods are not mixed in one stack until the hand-over is done, so a returning host knows which are which. Things used up during a trip, such as bandages, come back if the host is lost. That is accepted.
 
