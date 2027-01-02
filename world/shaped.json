@@ -109,6 +109,7 @@
   "stump_steps": {"x": -2033.2, "z": 1274.8, "level": 0, "ground": "forest"},
   "fallen_trunk": {"x": -1825, "z": 626, "level": 11, "ground": "forest"},
   "old_wall": {"x": -2083, "z": 920, "level": 10, "ground": "grass"},
-    "iron_ridge": {"x": -138, "z": 2138, "level": 15, "ground": "red_rock"}
+    "iron_ridge": {"x": -138, "z": 2138, "level": 15, "ground": "red_rock"},
+    "stone_viaduct": {"x": 1910, "z": 690, "level": 17, "ground": "pale_rock"}
  }
 }

@@ -20,7 +20,7 @@ class Mark:
     """The pieces of one thing. What `seen` is false for only stops; what `stops` is false for is only looked at."""
 
     def __init__(self, seed):
-        self.pieces, self.lamps, self.rng = [], [], random.Random(seed)
+        self.pieces, self.lamps, self.springs, self.rng = [], [], [], random.Random(seed)
 
     def put(self, how, x0, y0, z0, x1, y1, z1, kind, seen=True, stops=True, **more):
         self.pieces.append(dict(how=how, low=(x0, y0, z0), high=(x1, y1, z1), kind=kind, seen=seen, stops=stops, **more))
@@ -62,6 +62,10 @@ class Mark:
 
     def lamp(self, x, y, z):
         self.lamps.append((x, y, z))
+
+    def spring(self, x, z):
+        """Water to drink on the ground here (`Map::spring`)."""
+        self.springs.append((x, z))
 
 
 def fallen_trunk():
@@ -286,10 +290,73 @@ def iron_ridge():
     return m
 
 
-TOP, FOOT = 4.8, -6.0
+def stone_viaduct():
+    """A viaduct that ends in the air over an unfinished span, by the pale walls of the quarry that fed it. Somebody small
+    finds the stair inside its buttress up to the deck, and a roofed cistern that still holds water."""
+    m = Mark(6)
+    high, deck = DECK, DECK - .35
+    # The piers and the half arches that spring from them; the deck on top ends where the masons stopped.
+    for x in (-9.6, -4.6, .4):
+        m.stones(x - .6, -.4, -.9, x + .6, deck, .9, "stone")
+    for a, b in ((-9.0, -5.2), (-4.0, -.2)):
+        m.put("arch", a, deck - (b - a) / 2, -.95, b, deck, .95, None, stops=False)
+    m.stones(-12.95, deck, -1.0, 2.6, high, 1.2, "ledge")
+    m.stones(1.6, deck - .3, -.7, 3.1, deck, .7, "stone", worn=True)            # the first stones of an arch that never closed
+    for z in (-1.0, .88):
+        m.stones(-12.9, high, z, 2.4, high + .45, z + .12, "stone")
+    m.stones(6.6, -.4, -.9, 7.8, 2.4, .9, "stone", worn=True)                   # the next pier, left half built
+    for x, z, size in ((3.8, .4, .3), (5.1, -.9, .22), (5.6, 1.3, .18)):
+        m.look("rubble", x, 0, z, size)
+    # The buttress: a hollow tower against the first pier, in it a stair there, a landing and a stair back up to the deck.
+    m.stones(-13.15, -.4, 1.2, -12.95, high, 2.35, "stone")
+    m.stones(-13.15, -.4, 2.95, -12.95, high, 3.2, "stone")
+    m.stones(-13.15, .7, 2.35, -12.95, high, 2.95, "stone")                      # the door is under this
+    m.stones(-8.4, -.4, 1.2, -8.2, high, 3.2, "stone")
+    m.stones(-12.95, -.4, 3.0, -8.4, high, 3.2, "stone")
+    m.stones(-12.95, -.4, 1.2, -8.4, deck, 1.4, "stone")
+    half = high / 2
+    m.stairs(-12.4, 2.65, "E", 0, half, wide=.5, floor=-.2)
+    m.boards(-12.4 + math.ceil(half / RISE) * RUN, half - .06, 1.4, -8.4, half, 3.0, "ledge", along="z")
+    m.stairs(-8.9, 1.75, "W", half, high, wide=.5, how="boards")
+    m.boards(-12.95, high - .06, 1.2, -8.9 - math.ceil(half / RISE) * RUN, high, 2.0, "ledge", along="x")
+    m.lamp(-10.6, half + .5, 2.2)
+    # The cistern under the middle arch: thick walls, a low roof, a door to the south and water inside.
+    x0, x1, z0, z1 = -3.9, -1.9, -3.6, -1.5
+    for a, b, c, d in ((x0, x0 + .2, z0, z1), (x1 - .2, x1, z0, z1), (x0 + .2, x1 - .2, z1 - .2, z1),
+                       (x0 + .2, -3.2, z0, z0 + .2), (-2.6, x1 - .2, z0, z0 + .2)):
+        m.stones(a, -.4, c, b, 1.0, d, "stone")
+    m.stones(x0, 1.0, z0, x1, 1.2, z1, "ledge")
+    m.stones(-3.2, .5, z0, -2.6, 1.0, z0 + .2, "stone")
+    m.spring(-2.9, -2.4)
+    m.look("moss", -3.5, 0, -2.0, 1.2)
+    m.look("fern", -4.3, 0, -3.0, .8)
+    # The quarry's face, cut in benches, pale where it was last worked.
+    for k, (a, b, h) in enumerate(((9.0, 10.6, 1.4), (10.6, 12.0, 2.8), (12.0, 13.6, 4.4))):
+        for c, d, off in ((-6.5, -2.2, 0), (-2.2, 2.6, .25), (2.6, 7.0, -.2)):
+            m.stones(a + off * (k < 2), -.4, c, b + off * (k < 1), h, d, "ledge", worn=True)
+    m.stairs(8.6 - math.ceil(1.4 / RISE) * RUN + .4, -5.0, "E", 0, 1.4, wide=.5, floor=-.2)
+    for x, z, size in ((8.4, -.5, .26), (8.0, 3.4, .34), (7.6, -3.2, .2), (8.6, 5.8, .3)):
+        m.look("rubble", x, 0, z, size)
+    # Where carts were unloaded under a roof, and the paved way that went round.
+    for x in (2.6, 6.2):
+        for z in (-6.2, -3.4):
+            m.beam(x - .09, -.4, z - .09, x + .09, 2.2, z + .09)
+    m.put("roof", 2.1, 2.2, -6.6, 6.7, 3.1, -3.0, None, stops=False)
+    for k in range(5):
+        m.put("-", 2.1 + k * .18, 2.2 + k * .18, -6.6, 6.7 - k * .18, 2.38 + k * .18, -3.0, "roof", seen=False)
+    m.boards(2.8, -.04, -6.0, 6.0, .03, -3.6, along="x")
+    m.look("crate", 3.3, .03, -4.1, .7)
+    m.look("sack", 5.4, .03, -5.5, .8)
+    for k in range(20):
+        x = -12.6 + k * 1.05
+        m.stones(x, -.3, -8.4, x + .98, .035, -7.1, "ledge", worn=True)
+    return m
+
+
+TOP, FOOT, DECK = 4.8, -6.0, 4.2
 MILL_BROOK = 3.0
 
-MARKS = {make.__name__: make for make in (fallen_trunk, old_wall, stump_steps, oak_mill, iron_ridge)}
+MARKS = {make.__name__: make for make in (fallen_trunk, old_wall, stump_steps, oak_mill, iron_ridge, stone_viaduct)}
 
 
 def solid(mark, thing):
@@ -300,3 +367,5 @@ def solid(mark, thing):
             thing.box(p["kind"], x0, z0, x1, z1, y0, y1)
     for x, y, z in mark.lamps:
         thing.lamp(x, z, y)
+    for x, z in mark.springs:
+        thing.spot("spring", x, z, 0)

@@ -127,7 +127,7 @@ class Look:
         for k in range(9):
             a = np.pi * (k + .5) / 9
             at = [middle[0], low[1] + np.sin(a) * (far + .04), middle[2] + np.cos(a) * (far + .04)]
-            self.h.bar([high[0] - low[0], .10, np.pi * far / 9 * 1.06], at, 0, 0, np.pi / 2 - a, scan=ROCK, worn=.006, edge=.02, light=self.rng.uniform(.7, 1), ends=False)
+            self.h.bar([high[0] - low[0], max(.10, far * .2), np.pi * far / 9 * 1.06], at, 0, 0, np.pi / 2 - a, scan=ROCK, worn=.006, edge=.02, light=self.rng.uniform(.7, 1), ends=False)
 
     def rails(self, low, high):
         """Two rails up a ramp that rises to the north, on sleepers."""
