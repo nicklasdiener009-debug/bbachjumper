@@ -99,8 +99,8 @@ Picking barley by hand gets old. A farmstead grows it for you, and a chest keeps
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
-| Birch Planks | Shaping Bench | 30 Birch Log | 45 Plank |
-| Pine Planks | Shaping Bench | 30 Pine Log | 45 Plank |
+| Birch Planks (also by hand) | Shaping Bench | 30 Birch Log | 45 Plank |
+| Pine Planks (also by hand) | Shaping Bench | 30 Pine Log | 45 Plank |
 
 ### 1.3 Fire and Iron
 
@@ -139,8 +139,8 @@ A mine head keeps digging while you do something else. Every machine needs force
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
 | Charcoal (also by hand) | Draught Kiln | 30 Oak Log | 40 Charcoal |
-| Birch Charcoal | Draught Kiln | 30 Birch Log | 40 Charcoal |
-| Pine Charcoal | Draught Kiln | 30 Pine Log | 40 Charcoal |
+| Birch Charcoal (also by hand) | Draught Kiln | 30 Birch Log | 40 Charcoal |
+| Pine Charcoal (also by hand) | Draught Kiln | 30 Pine Log | 40 Charcoal |
 | Hazel Rod (also by hand) | Joiner's Bench | 30 Stick, 7.5 Laid Rope | 7.5 Hazel Rod |
 
 ### 1.5 Moving Goods

@@ -148,6 +148,11 @@ impl Map {
         self.pack.land.plant(name, 350, 6000, x, z);
     }
 
+    /// For made-up maps: `plant`, grown to so many hundredths of that size.
+    pub fn plant_sized(&mut self, name: &str, size_pct: u8, x: i32, z: i32) {
+        self.pack.land.plant_sized(name, 350, 6000, size_pct, x, z);
+    }
+
     pub fn land(&self) -> &Land {
         &self.pack.land
     }

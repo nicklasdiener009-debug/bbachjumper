@@ -1,4 +1,4 @@
-//! Trees that fall, rocks that break and bushes that are picked bare. Each gives so many pieces, then it is down for everybody: it stops nobody,
+//! Trees that fall, rocks that break and bushes that are picked bare. Each gives so many pieces, a big tree or rock more, then it is down for everybody: it stops nobody,
 //! whoever felled it gets some more, and after a while it stands again. What is built on goes down as well, without
 //! giving anything.
 //!
@@ -105,13 +105,19 @@ impl World {
             return None;
         }
         let mut found = None;
-        self.map.land().standing(&Box3 { low: at, high: at }, &mut |kind, foot, _| {
+        self.map.land().standing(&Box3 { low: at, high: at }, &mut |kind, foot, solid| {
             if foot == at {
-                found = found.or(self.content.felled(&kind.name));
+                // A big one gives more than a small one of its sort, in the measure of their heights.
+                let (high, usual) = (solid.high.y.abs_diff(solid.low.y), u32::from(kind.height_mm.max(1)));
+                let of_its_size =
+                    |n: u16| u16::try_from((u32::from(n) * high / usual).clamp(1, 1000)).unwrap_or(n);
+                found = found.or(self.content.felled(&kind.name).map(|(item, n)| (item, of_its_size(n))));
             }
         });
-        if found.is_some() {
-            return found;
+        if let Some((item, pieces)) = found {
+            // One begun on in an older save may have given more than that already: it has one left.
+            let taken = self.woods.hurt.get(&(at.x, at.y, at.z)).map_or(0, |h| h.taken);
+            return Some((item, pieces.max(taken.saturating_add(1))));
         }
         // A bush has no box, so what is built over it is looked for just above its foot.
         let above = Box3 { low: at.plus(Pos::new(-1, 0, -1)), high: at.plus(Pos::new(1, 200, 1)) };

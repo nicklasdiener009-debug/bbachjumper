@@ -142,3 +142,30 @@ fn a_bush_that_is_built_over_gives_nothing() {
     g.walk(at.x, at.z - 2000);
     assert_eq!(g.attempt(PlayerCommand::Chop { at }), Err(Refusal::NoSuchThing {}));
 }
+
+#[test]
+fn a_big_tree_gives_two_players_more_than_a_small_one() {
+    let mut content = easy_content(true);
+    content.balance.insert("felled_bonus_pct".into(), 0);
+    let mut map = Map::test_map(&content);
+    let start = map.start(ff_api::TeamId(0));
+    let (x, z) = (start.x + 4000, start.z + 4000);
+    map.plant_sized("dead_tree", 50, x, z);
+    map.plant_sized("dead_tree", 150, x + 8000, z);
+    let (content, map) = (Arc::new(content), Arc::new(map));
+    let (small, big) = (map.land().on_ground(x, z), map.land().on_ground(x + 8000, z));
+    let mut g = Game::on(World::new(content, map, 7).unwrap());
+    let bo = g.join("Bo", 0);
+    let ada = g.me;
+    let log = g.item("oak_log");
+    // A dead tree of the usual size gives four: the small one two, the big one six.
+    for (who, tree, gives) in [(ada, small, 2), (bo, big, 6)] {
+        g.me = who;
+        g.walk(tree.x, tree.z - 2000);
+        g.act(PlayerCommand::Chop { at: tree });
+        g.run(60 * 10);
+        assert_eq!(g.w.players().get(who).unwrap().bag.count(log), gives);
+        assert_eq!(g.attempt(PlayerCommand::Chop { at: tree }), Err(Refusal::NoSuchThing {}));
+    }
+    g.assert_balanced();
+}
