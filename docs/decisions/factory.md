@@ -214,3 +214,10 @@ come through the shafts around it, and what flows into flywheels and towers gets
 are folded away in one pass; the flow is worked out only among rings of weak shafts. A very large grid of weak shafts full
 of rings would be slow to weigh; nothing builds one yet.
 2027-01-02: The hand crank is a generator without fuel that gives 3 kW, just what one Shaping Bench takes, for as long as somebody holds it. It is joined by a shaft like every drive, so a shaft from an engine replaces it without losing recipe, goods or work done. It comes with First Tools. A foot treadle would be a second machine with the same source and needs only data and a model; the human wheel is left out until the crank has been played.
+
+**2027-01-02, liquid is not lost by accident.** Taking a thing down or changing its recipe first moves its liquid into
+tanks joined by pipes, as far as they have room: never through a pump, not higher than pipes push, never into another
+liquid. If some would still be lost the server refuses, and the same action has a second form that says yes. The yes
+goes with the action itself, not as a step of its own, because a pump or intake refills between two steps. What a run
+under way has taken is in the works and is not drained. Chests, as far as making by hand goes, work as one when they
+stand side by side.

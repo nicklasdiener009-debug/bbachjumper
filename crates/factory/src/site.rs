@@ -1,6 +1,7 @@
 //! One site: what is built on it, and how it changes.
 
 use crate::belt::{Belt, LONGEST_TRAVEL};
+use crate::drain;
 use crate::fields;
 use crate::look::rules;
 use crate::node::{
@@ -15,8 +16,8 @@ use crate::signals;
 use crate::slab::Slab;
 use crate::tally::Tally;
 use ff_api::{
-    Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, Stack, TeamId, MOST_ARRANGED,
-    MOST_LIMITS,
+    fits_label, Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, Stack, TeamId,
+    MOST_ARRANGED, MOST_LIMITS,
 };
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
@@ -87,6 +88,8 @@ pub struct Site {
 pub enum Plan {
     Arrange(u32, Vec<ItemId>),
     Limit(u32, Option<ItemId>, Option<u32>),
+    Label(u32, String),
+    Drain(u32, Vec<drain::Move>),
     Node(EntityId, Box<Node>),
     Part(u32, Slots, Box<What>),
     Belt {
@@ -337,7 +340,16 @@ fn storage(m: &Machine) -> What {
         slots => {
             let later = STORES_SINCE.contains(&m.id.as_str());
             let tank = Tank { litres: m.tank_l, ..Tank::default() };
-            What::Store(Store { slots, items: vec![], later, draw: m.power_w, tank, order: vec![], limits: vec![] })
+            What::Store(Store {
+                slots,
+                items: vec![],
+                later,
+                draw: m.power_w,
+                tank,
+                order: vec![],
+                limits: vec![],
+                label: String::new(),
+            })
         }
     }
 }
@@ -796,6 +808,25 @@ impl Site {
                     return Err(Refusal::Invalid {});
                 }
                 Ok(Plan::Limit(n, *item, *most))
+            }
+            SiteChange::SetStoreLabel { entity, label } => {
+                let n = self.node(*entity)?;
+                let What::Store(s) = &self.nodes[n].what else { return Err(Refusal::NotPossibleHere {}) };
+                if s.slots == 0 {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                if !fits_label(label) || s.label == *label {
+                    return Err(Refusal::Invalid {});
+                }
+                Ok(Plan::Label(n, label.clone()))
+            }
+            SiteChange::Drain { entity, going } => {
+                let n = self.node(*entity)?;
+                let moves = self.drain_moves(content, n, going, &mut Default::default());
+                if moves.is_empty() {
+                    return Err(Refusal::NoRoom {});
+                }
+                Ok(Plan::Drain(n, moves))
             }
             SiteChange::SetRank { entity, rank } => {
                 let n = self.node(*entity)?;
@@ -1301,6 +1332,16 @@ impl Site {
                 self.floor.clock.call(n, next);
                 out
             }
+            Plan::Label(n, label) => {
+                if let What::Store(s) = &mut self.nodes[n].what {
+                    s.label = label;
+                }
+                vec![]
+            }
+            Plan::Drain(n, moves) => {
+                self.drain(n, moves);
+                vec![]
+            }
             Plan::Limit(n, item, most) => {
                 if let What::Store(s) = &mut self.nodes[n].what {
                     let at = s.limits.binary_search_by_key(&item, |e| e.0);
@@ -1494,6 +1535,16 @@ impl Site {
             f.taken = f.taken.saturating_add(u64::from(s.amount));
         }
         out
+    }
+
+    /// Would the goods of this plan include liquid that is lost?
+    pub(crate) fn would_lose_liquid(&self, content: &Content, plan: &Plan) -> bool {
+        let lost = |n: u32| !self.liquids(content, n).is_empty();
+        match plan {
+            Plan::Recipe(n, _) => lost(*n),
+            Plan::Refit(.., out) => out.iter().any(|s| !is_solid(content, s.item)),
+            _ => false,
+        }
     }
 
     pub(crate) fn spill(&mut self, item: ItemId, amount: u32) {

@@ -41,6 +41,8 @@ impl Rights {
             C::Remove { .. } | C::RemoveMany { .. } | C::Replace { .. } | C::Refit { .. } | C::Damage { .. } => {
                 self.may_dismantle()
             }
+            C::RemoveSpilling { .. } => self.may_dismantle(),
+            C::SetRecipeSpilling { .. } => self.may_dismantle() && self.may_store(),
             // A new recipe or part hands what was in the machine to whoever sets it.
             C::Take { .. }
             | C::Put { .. }

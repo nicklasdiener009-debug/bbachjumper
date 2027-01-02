@@ -33,9 +33,9 @@ const WHOLE: u8 = u8::MAX;
 /// Pipes, machines and tanks that hang together.
 #[derive(Clone, Default)]
 pub struct Main {
-    pipes: Vec<EntityId>,
+    pub(crate) pipes: Vec<EntityId>,
     /// Openings of machines, and whole tanks.
-    spots: Vec<PortRef>,
+    pub(crate) spots: Vec<PortRef>,
     /// The lowest of them, also while `stale`.
     first: Option<PortRef>,
     /// The pumps with an opening here.
@@ -50,7 +50,7 @@ pub struct Main {
 }
 
 impl Site {
-    fn spot(&self, port: PortRef) -> PortRef {
+    pub(crate) fn spot(&self, port: PortRef) -> PortRef {
         let tank = self.node(port.entity).is_ok_and(|n| self.nodes[n].what.tank().is_some());
         PortRef { port: if tank { WHOLE } else { port.port }, ..port }
     }
@@ -215,6 +215,19 @@ impl Site {
                 self.link_pipe(pipe, from, to);
             }
         }
+    }
+
+    /// A number for all that hangs together with this opening, also through pumps.
+    pub(crate) fn body_at(&self, spot: PortRef) -> Option<u32> {
+        let k = self.mains_at.get(&self.spot(spot))?;
+        self.body_of(*k).first().copied()
+    }
+
+    /// The liquid that the tanks there hold right now.
+    pub(crate) fn in_tanks(&self, spot: PortRef) -> Option<ItemId> {
+        let body = self.body_of(*self.mains_at.get(&self.spot(spot))?);
+        let spots = body.iter().flat_map(|k| &self.mains[*k].spots);
+        spots.filter_map(|s| self.in_tank(self.node(s.entity).ok()?)).next()
     }
 
     /// The mains that hang together with this one through pumps, itself included.

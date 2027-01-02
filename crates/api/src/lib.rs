@@ -30,8 +30,8 @@ pub use ff_content::{Craft, Guild, Lines, Marks, Trade, Works};
 pub use gear::*;
 pub use ground::{GroundAct, Reading};
 pub use site::{
-    Barter, Deposit, Filter, PortRef, RouteStop, Signal, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, MOST_INPUTS,
-    MOST_LIMITS, TILL_FULL,
+    fits_label, Barter, Deposit, Filter, PortRef, RouteStop, Signal, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED,
+    MOST_INPUTS, MOST_LABEL, MOST_LIMITS, TILL_FULL,
 };
 pub use space::{BodySize, Box3, Ground, Solids};
 
@@ -198,6 +198,9 @@ mod tests {
                 PlayerCommand::SetStoreLimit { entity: EntityId(1), item: Some(ItemId(2)), most: Some(30) },
                 &[123, 1, 1, 2, 1, 30],
             ),
+            (PlayerCommand::SetStoreLabel { entity: EntityId(1), label: "ab".into() }, &[127, 1, 2, 97, 98]),
+            (PlayerCommand::RemoveSpilling { entity: EntityId(1) }, &[128, 1]),
+            (PlayerCommand::SetRecipeSpilling { entity: EntityId(1), recipe: None }, &[131, 1, 0]),
             (PlayerCommand::SetFilter { entity: EntityId(1), port: 2, filter: Filter::Overflow {} }, &[18, 1, 2, 5]),
             (
                 PlayerCommand::SetFilter { entity: EntityId(1), port: 2, filter: Filter::Share { parts: 3 } },
@@ -342,7 +345,18 @@ mod tests {
         tags::<Aim>(2);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 120), (122, 123), (126, 126)],
+            &[
+                (19, 58),
+                (60, 62),
+                (76, 77),
+                (79, 86),
+                (88, 90),
+                (92, 109),
+                (111, 120),
+                (122, 123),
+                (126, 128),
+                (131, 131),
+            ],
         );
         golden(vec![
             (
@@ -472,7 +486,8 @@ mod tests {
         golden(vec![(NoRoomToGrow { clear: None }, &[20, 0]), (NotWhileRiding {}, &[21])]);
         golden(vec![(NotWhileHauling {}, &[22]), (NotWhileFighting {}, &[23]), (AlreadySmall {}, &[24])]);
         // 19 is kept for what hides workshops.
-        tags_with::<Refusal>(18, &[(20, 24)]);
+        golden(vec![(WouldSpill {}, &[25])]);
+        tags_with::<Refusal>(18, &[(20, 25)]);
     }
 
     #[test]
@@ -703,6 +718,8 @@ mod tests {
             (SiteChange::SetSpeed { entity, speed: 250 }, &[11, 172, 2, 250, 1]),
             (SiteChange::ResetPin { entity }, &[12, 172, 2]),
             (SiteChange::SetStoreLimit { entity, item: None, most: Some(0) }, &[39, 172, 2, 0, 1, 0]),
+            (SiteChange::SetStoreLabel { entity, label: "ab".into() }, &[40, 172, 2, 2, 97, 98]),
+            (SiteChange::Drain { entity, going: vec![entity] }, &[41, 172, 2, 1, 172, 2]),
             (SiteChange::BreakPin { entity }, &[35, 172, 2]),
             (SiteChange::Online { team: TeamId(3), online: true }, &[13, 3, 1]),
             (
@@ -744,7 +761,7 @@ mod tests {
                 &[21, 172, 2, 4, 5, 0, 1, 6, 7, 8, 9],
             ),
         ]);
-        tags_with::<SiteChange>(23, &[(28, 37), (39, 39)]);
+        tags_with::<SiteChange>(23, &[(28, 37), (39, 41)]);
         tags::<Filter>(6);
         tags::<Signal>(7);
     }

@@ -116,13 +116,15 @@ impl Doing {
             | PlacePart { machine: entity, .. }
             | SetPart { machine: entity, .. }
             | Muffle { machine: entity, .. } => (Self::Building {}, Some(entity)),
-            Remove { entity } | Steal { machine: entity } => (Self::TakingAway {}, Some(entity)),
+            Remove { entity } | RemoveSpilling { entity } | Steal { machine: entity } => (Self::TakingAway {}, Some(entity)),
             RemoveMany { .. } => (Self::TakingAway {}, None),
             SetRecipe { entity, .. }
             | SetSpeed { entity, .. }
             | SetRank { entity, .. }
             | SetFilter { entity, .. }
             | SetStoreLimit { entity, .. }
+            | SetStoreLabel { entity, .. }
+            | SetRecipeSpilling { entity, .. }
             | SetSignal { entity, .. }
             | Wire { to: entity, .. }
             | ResetPin { entity }

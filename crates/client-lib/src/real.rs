@@ -2167,7 +2167,11 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
                 "" => None,
                 id => Some(content.find_recipe(id).ok_or("invalid")?),
             };
-            PlayerCommand::SetRecipe { entity: entity()?, recipe }
+            // "spill": the player's yes to losing liquid.
+            match wish["spill"].as_bool() {
+                Some(true) => PlayerCommand::SetRecipeSpilling { entity: entity()?, recipe },
+                _ => PlayerCommand::SetRecipe { entity: entity()?, recipe },
+            }
         }
         "set_switch" => PlayerCommand::SetSwitch { entity: entity()?, on: wish["on"].as_bool().ok_or("invalid")? },
         "set_speed" => {
@@ -2391,6 +2395,10 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             };
             PlayerCommand::SetStoreLimit { entity: entity()?, item, most }
         }
+        "label" => {
+            let label = wish["text"].as_str().ok_or("invalid")?.trim().to_owned();
+            PlayerCommand::SetStoreLabel { entity: entity()?, label }
+        }
         "new_round" => {
             let to = wish["to"].as_u64().and_then(|e| u32::try_from(e).ok()).map(EntityId).ok_or("invalid")?;
             let stop = |yard, load| RouteStop { yard, load, only: None, via: vec![], wait: None };
@@ -2435,6 +2443,7 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             PlayerCommand::AssignCart { route: route(wish)?, kind }
         }
         // A horse, a cart and a round go the way a building goes.
+        "give_back" if wish["spill"].as_bool() == Some(true) => PlayerCommand::RemoveSpilling { entity: entity()? },
         "give_back" => PlayerCommand::Remove { entity: entity()? },
         "end_round" => PlayerCommand::Remove { entity: route(wish)? },
         "equip" => PlayerCommand::Equip {
@@ -2531,6 +2540,7 @@ fn word(why: &Refusal) -> &'static str {
         Refusal::NotUnlocked {} => "not_unlocked",
         Refusal::NotEnoughItems {} => "not_enough_items",
         Refusal::NoRoom {} => "no_room",
+        Refusal::WouldSpill {} => "would_spill",
         Refusal::NotPossibleHere {} => "not_possible_here",
         Refusal::Busy {} => "busy",
         _ => "other",

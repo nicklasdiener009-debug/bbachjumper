@@ -42,6 +42,7 @@ impl World {
                 self.goes(who, entity, &mut going)?;
             }
         }
+        self.spills(&going)?;
         let flasks = self.flasks_back(who, going.blocks())?;
         let (paid, goods) = self.gives_back(&going);
         costs.extend(paid);
