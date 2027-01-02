@@ -42,6 +42,7 @@ commands (`crates/api`), in fixed steps.
 | Trading face to face with another team at a Market Hall | rules `crates/world/src/deals.rs` (save section 72), screen `menus/src/screens/deals.rs` (tab "Trade" of the team page), told by `Deals` messages in `crates/server/src/guest.rs`; tests `crates/world/tests/cheats.rs`, `crates/server/tests/deals.rs` |
 | Trade contracts | `crates/economy/src/orders.rs` (numbers: `content/source/orders.json`), `crates/world/src/orders.rs`, screen `menus/src/screens/contract.rs` |
 | The Millcap and its bite, which makes small | `FORAGE` and `HAND` in `content/source/build.py`, `content/source/recipes.txt`, find `millcaps` in `content/source/caches.json`; way from each start: `content/millcap_walk.py` |
+| First hand work from each start of the real map | `content/start_walk.py` (run by the map job of `checks.yml`) |
 | Trades, meals and drinks | `crates/world/src/folk.rs`, `content/source/trades.json` |
 | Food and water: draining, hunger, drinking by hand, the Trencher Table | `crates/world/src/needs.rs`, numbers `needs_*` and `table_*` in `content/source/players.json`, amounts per meal in `trades.json`, tests `crates/world/tests/needs.rs`, two players `crates/server/tests/needs.rs` |
 | Making by hand: the one screen (key `craft`, from the bag and every bench), progress during play | `crates/menus/src/screens/craft.rs` (`Held`: one after the other while the key is down), which benches are in reach `Client::bench_near`; what puts a weapon away by itself: `PlayerCommand::from_menu` |

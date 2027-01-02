@@ -105,6 +105,8 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
       # Red here: the map has changed, so write what build_map.py prints into world/map.json and look at the new map.
       - run: echo "$(jq -r .sha256 world/map.json)  world.ffmap" | sha256sum --check
+      # Every good of the first hand work lies near each of the map's starts.
+      - run: .venv/bin/python content/start_walk.py world.ffmap
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.cache.outputs.cache-hit != 'true'
         with:
