@@ -1526,6 +1526,16 @@ impl Client {
         near::near(&self.view, self.moment(), site, middle, radius)
     }
 
+    /// The machines of the own team at every distance, without belts and pipes: for the signs that
+    /// are seen from a hill. Costs a look at each of them, so not for every tick.
+    pub fn machine_states(&self) -> Near {
+        let site = |site: SiteId| match &self.source {
+            Source::Offline(s) => Some((s.factory().0, s.moment().0)),
+            Source::Online(s) => s.mirrors.get(&site)?.shown(),
+        };
+        near::machines(&self.view, self.moment(), site, self.me().feet)
+    }
+
     /// The signal ropes that lead to something of the own team within a ball of `radius` around `middle`, in
     /// millimetres.
     pub fn ropes(&self, middle: [f64; 3], radius: f64) -> Vec<Roped> {

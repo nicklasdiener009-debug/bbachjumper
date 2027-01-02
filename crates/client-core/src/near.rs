@@ -236,10 +236,32 @@ pub fn ropes<'a>(
 /// `factory` gives the copy of a site and its tick.
 pub fn near<'a>(
     view: &View,
+    moment: (u64, f32),
+    factory: impl Fn(SiteId) -> Option<(&'a Factory, u64)>,
+    middle: [f64; 3],
+    radius: f64,
+) -> Near {
+    gather(view, moment, factory, middle, radius, true)
+}
+
+/// Only the machines, however far away: what a sign on a machine needs. Belts and pipes, which
+/// are most of a large factory, are left out, and so is their cost.
+pub fn machines<'a>(
+    view: &View,
+    moment: (u64, f32),
+    factory: impl Fn(SiteId) -> Option<(&'a Factory, u64)>,
+    middle: [f64; 3],
+) -> Near {
+    gather(view, moment, factory, middle, 1e12, false)
+}
+
+fn gather<'a>(
+    view: &View,
     (tick, part): (u64, f32),
     factory: impl Fn(SiteId) -> Option<(&'a Factory, u64)>,
     middle: [f64; 3],
     radius: f64,
+    lines: bool,
 ) -> Near {
     let mut out = Near { tick, part, ..Near::default() };
     // Also refuses what is no number.
@@ -252,7 +274,10 @@ pub fn near<'a>(
         let Some((factory, at)) = factory(site) else { continue };
         let moves = at == tick;
         out.waiting += u32::from(!moves);
-        factory.look(&view.content, site, list.iter().map(|e| e.entity), |i, seen| match seen {
+        // A belt or pipe is an entry with a length.
+        let wanted = list.iter().filter(|e| lines || e.length == 0.0);
+        let wanted: Vec<_> = wanted.collect();
+        factory.look(&view.content, site, wanted.iter().map(|e| e.entity), |i, seen| match seen {
             Seen::Machine(m) => {
                 let first = out.stores.len();
                 m.stores(|s| {
@@ -261,7 +286,7 @@ pub fn near<'a>(
                 });
                 out.speeds.push(m.speed.into());
                 out.machines.push(NearMachine {
-                    entity: list[i].entity.0,
+                    entity: wanted[i].entity.0,
                     state: m.state as u32,
                     progress: m.progress.map_or(-1, i32::from),
                     power: m.power_pct.into(),
@@ -271,13 +296,13 @@ pub fn near<'a>(
                 });
             }
             Seen::Pipe(p) => out.pipes.push(NearPipe {
-                entity: list[i].entity.0,
+                entity: wanted[i].entity.0,
                 network: p.network.0,
                 liquid: p.liquid.map_or(-1, |i| i.0.into()),
                 litres: p.litres,
             }),
             Seen::Belt(goods) => {
-                let (first, length) = (out.goods.len(), list[i].length);
+                let (first, length) = (out.goods.len(), wanted[i].length);
                 let metres = length / goods.travel.max(1) as f32;
                 // At the very end the sum must be exact, whatever the division did.
                 let along = |ticks: u32| if ticks >= goods.travel { length } else { ticks as f32 * metres };
@@ -287,7 +312,7 @@ pub fn near<'a>(
                     along_next: along(if moves { next } else { now }),
                 }));
                 let good_count = (out.goods.len() - first) as u32;
-                out.belts.push(NearBelt { entity: list[i].entity.0, first_good: first as u32, good_count, length });
+                out.belts.push(NearBelt { entity: wanted[i].entity.0, first_good: first as u32, good_count, length });
             }
         });
     }
