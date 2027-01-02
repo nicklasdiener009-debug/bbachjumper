@@ -2298,7 +2298,9 @@ fn a_mine_below_does_not_pull_anybody_in() {
     let mut f = Fighter::new(&r, 0);
     assert!(field.put(&mut f, at, 0));
     fight.join(f);
-    (0..60).for_each(|_| drop(field.step(&mut fight, &r, &Mined, &Built(vec![]), &|_, _| Reach::Wounds, &[Input::default()])));
+    (0..60).for_each(|_| {
+        drop(field.step(&mut fight, &r, &Mined, &Built(vec![]), &|_, _| Reach::Wounds, &[Input::default()]))
+    });
     assert_eq!(field.stands(&fight.fighters[0]).0, at);
 }
 
