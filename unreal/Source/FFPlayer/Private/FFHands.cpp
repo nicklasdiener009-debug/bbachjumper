@@ -1070,6 +1070,11 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 		}
 		Now.Hint = FString::Printf(TEXT("%s  ·  %.0f m"),
 			Look.ready ? TEXT("Click to connect") : TEXT("Click an opening or a corner"), FFPlace::Metres(Length));
+		const FfBuildable* Line = Buildable(Look.list, Look.id);
+		if (Line && (Line->sort == FF_BELT || Line->sort == FF_LIFT) && Line->per_minute)
+		{
+			Now.Hint += FString::Printf(TEXT("  ·  carries %u a minute"), Line->per_minute);
+		}
 		if (Look.ready)
 		{
 			Now.Hint += FString::Printf(TEXT("  ·  %s the whole row"), *Key(TEXT("build_many")));
@@ -1194,6 +1199,71 @@ void AFFHands::DrawPieces(FSketch& Sketch, TConstArrayView<FfPiece> Pieces, cons
 	}
 }
 
+void AFFHands::DrawWay(FSketch& Sketch, TConstArrayView<FVector> Points, const FfLook& Look, const FfBuildable* Kind) const
+{
+	// A shaft turns, but nothing runs along it. Before an opening is caught there is no saying which way it goes.
+	const FStanding* Start = Look.from.entity ? Standing.Find(Look.from.entity) : nullptr;
+	const FfBuildable* From = Start ? Buildable(Start->List, Start->Id) : nullptr;
+	if (!Kind || Kind->sort == FF_SHAFT || !From || Look.from.port >= From->port_count)
+	{
+		return;
+	}
+	// Goods run from an exit. A line begun at an entrance is filled from its other end.
+	DrawArrows(Sketch, Points, !From->ports[Look.from.port].out);
+}
+
+void AFFHands::DrawArrows(FSketch& Sketch, TConstArrayView<FVector> Points, bool bBack) const
+{
+	// Builder's centimetres between two arrows, and the most there are.
+	constexpr double Apart = 300.0;
+	constexpr int32 Most = 12;
+	double Whole = 0.0;
+	for (int32 I = 1; I < Points.Num(); ++I)
+	{
+		Whole += FVector::Dist(Points[I - 1], Points[I]);
+	}
+	const int32 Count = FMath::Clamp(FMath::RoundToInt32(Whole / Apart), Whole > 1.0 ? 1 : 0, Most);
+	double Passed = 0.0;
+	int32 Next = 0;
+	for (int32 I = 1; I < Points.Num() && Next < Count; ++I)
+	{
+		const double Long = FVector::Dist(Points[I - 1], Points[I]);
+		const FVector Way = (Points[I] - Points[I - 1]).GetSafeNormal() * (bBack ? -1.0 : 1.0);
+		for (double At = Whole * (Next + 0.5) / Count; Next < Count && At <= Passed + Long; At = Whole * (Next + 0.5) / Count)
+		{
+			const FVector On = FMath::Lerp(Points[I - 1], Points[I], Long > 0.0 ? (At - Passed) / Long : 0.0);
+			Sketch.Arrow(On - Way * 30.0 + FVector(0.0, 0.0, 45.0), Way);
+			++Next;
+		}
+		Passed += Long;
+	}
+}
+
+void AFFHands::DrawLooked(FSketch& Sketch, const FfLook& Look, FTransform& Place) const
+{
+	// Which way a belt or pipe that stands runs, and which openings of a splitter or sorter give and take.
+	const FStanding* One = Look.entity ? Standing.Find(Look.entity) : nullptr;
+	const FfBuildable* Kind = One ? Buildable(One->List, One->Id) : nullptr;
+	if (!Kind)
+	{
+		return;
+	}
+	Sketch.Colour = Good;
+	if (One->Points.Num() > 1)
+	{
+		if (Kind->sort == FF_BELT || Kind->sort == FF_LIFT || Kind->sort == FF_PIPE)
+		{
+			Place = Stand(One->Points[0]);
+			DrawArrows(Sketch, One->From(One->Points[0]).Points, false);
+		}
+	}
+	else if (Kind->sort == FF_SPLITTER || Kind->sort == FF_MERGER || Kind->sort == FF_SORTER)
+	{
+		Place = Stand(One->Place, Quarters(One->Turn));
+		DrawPorts(Sketch, *Kind);
+	}
+}
+
 void AFFHands::DrawFooting(FSketch& Sketch, const FfLook& Look, const FTransform& Place) const
 {
 	// The openings before it had colours of their own.
@@ -1235,6 +1305,11 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 	bool bGlides = false;
 	const FfBuildable* Kind = Buildable(Look.list, Look.id);
 
+	if (Look.ghost == FF_NO_GHOST && Hands.list == FF_NOTHING)
+	{
+		DrawLooked(Sketch, Look, Place);
+	}
+
 	switch (Look.ghost)
 	{
 	case FF_GHOST_BLOCK:
@@ -1249,6 +1324,17 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 		if (Kind)
 		{
 			DrawPorts(Sketch, *Kind);
+		}
+		// What stands in its way is boxed in the same red.
+		for (const uint32 Entity : MakeArrayView(Look.marked, Look.marked_count))
+		{
+			const FStanding* One = Standing.Find(Entity);
+			const FfBuildable* Blocker = One && One->Points.Num() <= 1 ? Buildable(One->List, One->Id) : nullptr;
+			if (Blocker)
+			{
+				const FQuat Turn = Place.InverseTransformRotation(Quarters(One->Turn).Quaternion());
+				Sketch.Box(FTransform(Turn, Place.InverseTransformPosition(One->Place).GridSnap(0.1)), Half(Blocker->extent) + 2.0);
+			}
 		}
 		break;
 	case FF_GHOST_LINE:
@@ -1269,6 +1355,7 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 			Points[I] = (Points[I] - Points[0]) * FFPlace::Scale();
 		}
 		DrawLine(Sketch, Points, Kind, false);
+		DrawWay(Sketch, Points, Look, Kind);
 		Sketch.Colour = Caught;
 		if (Look.from.entity || Points.Num() == 1)
 		{
