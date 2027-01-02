@@ -10,7 +10,7 @@ use crate::raid;
 use crate::shelf::Shelf;
 use crate::signals;
 use crate::village;
-use crate::{glance, signs, spider};
+use crate::{glance, signs, spider, steps};
 use ff_api::{
     Aim, Barter, BuildKind, EntityId, Filter, GroundAct, GuildAct, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId,
     Stack,
@@ -273,6 +273,10 @@ impl Door for Real<'_> {
             }
             answer["wound"] = json!(entity(question).is_some_and(|e| self.client.wound().contains(&e)));
             answer["why"] = entity(question).map_or(Value::Null, |e| glance::why(self.client, e));
+            if let Some(e) = entity(question).filter(|_| !answer["now"].is_null()) {
+                answer["shafts"] = steps::force(self.client, e);
+                answer["steps"] = steps::steps(&screens, self.client, e).into();
+            }
             answer["river"] = entity(question).map_or(Value::Null, |e| glance::river(self.client, e));
             fit_to_this_world(&mut answer, self.client, entity(question));
             if answer["machine"] == GATE {
@@ -1794,6 +1798,7 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
         about: about.map(name).unwrap_or_default(),
         done_pct: f64::from(view.progress.unwrap_or(0)) / 10.0,
         worked: client.worked(entity),
+        force_pct: view.power_pct.into(),
         holds,
         horse: None,
         noise: None,
