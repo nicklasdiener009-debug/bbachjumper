@@ -179,7 +179,7 @@ impl Hud {
             self.marsh(&p, kit, screen, now);
             self.small(&p, kit, play, screen, now);
         }
-        if !self.call(&p, kit, screen) {
+        if !self.call(&p, kit, play, screen) {
             self.find(&p, kit, screen);
         }
     }
@@ -654,7 +654,7 @@ impl Hud {
     }
     /// Where the great fair, plague or siege is, and what is asked. It takes the place of the
     /// find while there is one to take part in. Says whether it drew.
-    fn call(&self, p: &Painter, kit: &Kit, screen: Rect) -> bool {
+    fn call(&self, p: &Painter, kit: &Kit, play: &Play, screen: Rect) -> bool {
         let all = list(&self.finds["calls"]);
         let on = all.iter().find(|c| num(&c["ends_s"]) > 0.0);
         let waits = || all.iter().find(|c| num(&c["left"]) > 0.0);
@@ -685,6 +685,11 @@ impl Hud {
         if !answered && num(&c["fresh"]) > 0.0 {
             let (n, amount) = (w.number(num(&c["fresh"]), 0), w.number(num(&c["amount"]), 0));
             lines.push((w.with("call.fresh", &[("n", &n), ("amount", &amount)]), DIM));
+        }
+        if num(&c["gives"]) > 0.0 {
+            let (n, keeps) = (w.number(num(&c["gives"]), 0), w.number(num(&c["keeps"]), 0));
+            let key = play.keys.get("interact").map_or("", String::as_str);
+            lines.push((w.with("call.give", &[("k_interact", key), ("n", &n), ("keeps", &keeps)]), BONE));
         }
         if yes(&c["no_raids"]) && ends > 0.0 {
             lines.push((w.say("call.no_raids"), CALM));

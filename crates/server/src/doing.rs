@@ -3,7 +3,7 @@
 //! log, no save and no hash, and the world never asks for it.
 
 use ff_api::{Audience, EntityId, Event, PlayerCommand, PlayerId};
-use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK};
+use ff_base::STEPS_PER_TICK;
 use ff_building::Shape;
 use ff_content::{ItemId, RecipeId};
 use ff_protocol::{BodyNews, Doing, Worn, ONE_ACT_TICKS};
@@ -21,9 +21,8 @@ struct One {
     own: Option<u16>,
     /// The same whole movement once more: it begins anew.
     again: bool,
-    /// They gather, and something must come into the bag up to this step, once a second. If
-    /// not, it is full and the world has stopped it.
-    gathers: Option<u64>,
+    /// They began to gather, and the world has not ended it.
+    gathers: bool,
     /// What their hands have to make, as it was when it last changed, and the tick by which it
     /// changes again. If not, it waits for ingredients or for room in the bag.
     crafts: Option<(Queue, u64)>,
@@ -69,7 +68,7 @@ impl Doings {
             tool: None,
             own: None,
             again: false,
-            gathers: None,
+            gathers: false,
             crafts: None,
             gesture: None,
             shows: BodyNews::nothing(player),
@@ -92,22 +91,22 @@ impl Doings {
             // Who walks or jumps no longer gathers. Looking around is fine.
             PlayerCommand::Move { right, forward, jump, .. } => {
                 if right.get() != 0 || forward.get() != 0 || *jump {
-                    one.gathers = None;
+                    one.gathers = false;
                     one.gesture = one.gesture.filter(|(g, ..)| !g.stands());
                 }
                 return;
             }
             PlayerCommand::Creep { right, forward, .. } => {
                 if right.get() != 0 || forward.get() != 0 {
-                    one.gathers = None;
+                    one.gathers = false;
                 }
                 return;
             }
             PlayerCommand::StopCrafting {} => return,
-            _ => one.gathers = None,
+            _ => one.gathers = false,
         }
         match Doing::of(command) {
-            Some((Doing::Gathering {}, _)) => (one.act, one.gathers) = (None, Some(step + STEPS_PER_SECOND)),
+            Some((Doing::Gathering {}, _)) => (one.act, one.gathers) = (None, true),
             // The world says how long that takes. If the last piece was finished in this tick, the
             // queue looks as before, so the time is counted anew.
             Some((Doing::Crafting {}, _)) => (one.act, one.crafts) = (None, None),
@@ -155,7 +154,7 @@ impl Doings {
         // Blows that follow each other may come a little closer together on a line that isn't even.
         let done = one.act.is_none_or(|(doing, _, until)| doing == swing && until <= tick + 4);
         let up = world.steers(player).is_none() && !world.fights().has_fallen(player);
-        if done && up && one.gathers.is_none() && world.tending(player).is_none() {
+        if done && up && !one.gathers && world.tending(player).is_none() {
             one.again = one.act.is_some();
             one.act = Some((swing, None, tick + swing.takes()));
             one.tool = world.tool_at_hand(player, one.tool);
@@ -178,11 +177,6 @@ impl Doings {
                     let until = step / STEPS_PER_TICK + 1 + Doing::Eating {}.takes();
                     (one.act, one.held) = (Some((Doing::Eating {}, None, until)), Some(*item));
                 }
-                (Audience::Player { player }, Event::GotItems { .. }) => {
-                    if let Some(until) = &mut self.one(*player).gathers {
-                        *until = step + STEPS_PER_SECOND;
-                    }
-                }
                 _ => {}
             }
         }
@@ -191,20 +185,16 @@ impl Doings {
     /// The connection is over: the body only stands there.
     pub fn left(&mut self, player: PlayerId) {
         let one = self.one(player);
-        (one.look_up, one.act, one.gathers, one.crafts, one.gesture) = (0, None, None, None, None);
+        (one.look_up, one.act, one.gathers, one.crafts, one.gesture) = (0, None, false, None, None);
     }
 
     /// Once at the end of each tick, before anybody is told.
     pub fn tick(&mut self, world: &World) {
-        let (step, tick) = (world.step(), world.step() / STEPS_PER_TICK);
+        let tick = world.step() / STEPS_PER_TICK;
         self.all.retain(|player, _| world.players().get(*player).is_some_and(|p| !p.put_away));
         let miners: BTreeSet<PlayerId> = world.players().miners().map(|(player, _)| player).collect();
         for (player, body) in world.bodies() {
             let one = self.one(player);
-            // With a slow tool more than a second passes between two pieces.
-            if miners.contains(&player) {
-                one.gathers = one.gathers.map(|until| until.max(step + STEPS_PER_TICK));
-            }
             // Hands at a cellar would tell whoever stands by which floor has one, and hands at the own
             // guard post which guard was wound up.
             let own_secret = |at: Option<EntityId>| {
@@ -215,7 +205,7 @@ impl Doings {
                 })
             };
             one.act = one.act.filter(|(_, at, until)| tick < *until && !own_secret(*at));
-            one.gathers = one.gathers.filter(|until| step <= *until);
+            one.gathers &= miners.contains(&player);
             one.gesture = one.gesture.filter(|(_, _, until)| tick < *until);
             let queue = queue(world, player).filter(|_| body.here);
             if one.crafts.map(|(old, _)| old) != queue {
@@ -251,7 +241,7 @@ impl Doings {
             } else if world.listens(player).is_some() {
                 in_hand = world.rod(player).map(|r| r.item);
                 (Doing::Listening {}, None)
-            } else if one.gathers.is_some() {
+            } else if one.gathers {
                 in_hand = world.tool_used(player);
                 one.tool = in_hand.or(one.tool);
                 (Doing::Gathering {}, None)

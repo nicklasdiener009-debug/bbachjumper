@@ -607,7 +607,7 @@ fn doors(s: &mut Script, who: PlayerId, at: Near) {
     s.structure(who, "stone_wall", at(20, 50), 1);
     s.structure(who, "timber_stairs", at(100, 60), 0);
     s.act(who, PlayerCommand::SetDoor { entity: door, shut: true });
-    s.act(who, PlayerCommand::SetLook { look: ff_api::Look::of([2, 1, 4, 0, 0, 0, 0, 0]).unwrap() });
+    s.act(who, PlayerCommand::SetLook { look: ff_api::Look::of([2, 1, 4, 0, 0, 0, 0, 0, 0]).unwrap() });
     s.structure(who, "timber_door", at(60, 90), 0);
     let wall = s.structure(who, "timber_wall", at(140, 50), 0);
     s.structure(who, "bedroll", at(200, 90), 0);
@@ -854,6 +854,22 @@ pub fn wagons(content: Content) -> Script {
     let mut s = round(s);
     s.run(200 * STEPS_PER_SECOND);
     assert_eq!(s.game.world.wagons().len(), 3);
+    s
+}
+
+/// The home of one team, which nobody raids.
+pub fn private(content: Content) -> Script {
+    let mut s = Script::new(content.clone());
+    s.game.make_private();
+    s.server(ServerCommand::Started { epoch: 1 });
+    let ada = s.join("Ada", 0);
+    s.join("Bob", 0);
+    let plank = s.item("plank");
+    s.get(ada, plank, 5);
+    s.go_on_with(content);
+    s.run(STEPS_PER_TICK);
+    assert_eq!(s.has(ada, plank), 5);
+    assert!(s.game.is_private());
     s
 }
 

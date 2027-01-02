@@ -40,7 +40,7 @@ class Sky(unittest.TestCase):
         self.assertTrue(0 <= hours[0] and hours[-1] < 24)
 
     def test_the_palette(self):
-        # Greys stay grey enough, lighter stays lighter, fire and the pale green of the Unwound stay strong, grass calms down.
+        # Greys stay grey enough, lighter stays lighter, fire and the pale green of the Unwound stay strong, grass is green but never loud.
         greys = [grade.palette(k / 20, k / 20, k / 20) for k in range(21)]
         for low, high in zip(greys, greys[1:]):
             self.assertLess(sum(low), sum(high))
@@ -51,7 +51,7 @@ class Sky(unittest.TestCase):
             return max(grade.palette(*c)) - min(grade.palette(*c))
         self.assertGreater(strong(.95, .45, .12), .75)
         self.assertGreater(strong(.35, .80, .72), .36)
-        self.assertLess(strong(.65, .70, .20), .38)
+        self.assertTrue(.38 < strong(.65, .70, .20) < .46)
         with tempfile.TemporaryDirectory() as folder:
             grade.write(Path(folder) / "palette.png")
             head = (Path(folder) / "palette.png").read_bytes()[16:24]
@@ -59,11 +59,18 @@ class Sky(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("c++"), "needs a C++ compiler")
     def test_the_day_goes_round(self):
+        self.runs("mood")
+
+    @unittest.skipUnless(shutil.which("c++"), "needs a C++ compiler")
+    def test_the_skin_over_a_workshop(self):
+        self.runs("skin")
+
+    def runs(self, name):
         with tempfile.TemporaryDirectory() as folder:
-            program = Path(folder) / "mood"
-            subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror", f"-I{LOOK / 'Public'}", str(LOOK.parents[1] / "Tests/mood.cpp"),
+            program = Path(folder) / name
+            subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror", f"-I{LOOK / 'Public'}", str(LOOK.parents[1] / f"Tests/{name}.cpp"),
                             "-o", str(program)], check=True)
-            self.assertEqual(subprocess.run([str(program)]).returncode, 0)
+            self.assertEqual(subprocess.run([str(program)], stdout=subprocess.DEVNULL).returncode, 0)
 
     @unittest.skipUnless(TOOL, "needs glslangValidator")
     def test_the_code_compiles(self):
