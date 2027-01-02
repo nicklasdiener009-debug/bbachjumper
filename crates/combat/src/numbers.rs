@@ -169,6 +169,16 @@ numbers! {
         // so long after getting up nothing puts them down or staggers them again
         steady_steps,
     }
+    /// What a punch does beyond its wound.
+    Punch "punch" {
+        // breath that one to the body takes
+        body_breath,
+        // held back this long after the arm is ready, it is a heavy one: harder, dearer and slower to come back from
+        heavy_steps,
+        heavy_harm_pct,
+        heavy_cost,
+        heavy_recover_pct,
+    }
     /// Two bodies that are joined, see `hold`.
     Joined "hold" {
         // 0 in a world without holds
@@ -739,6 +749,7 @@ pub struct Rules {
     pub grab: Grab,
     pub ground: Floor,
     pub hold: Joined,
+    pub punch: Punch,
     pub armour: [Make; 4],
     pub lines: [Line; 6],
     pub shells: [Shell; 10],
@@ -866,6 +877,11 @@ impl Rules {
                 Joined::read(content)?
             } else {
                 Joined::default()
+            },
+            punch: if content.balance.contains_key("fight_punch_heavy_steps") {
+                Punch::read(content)?
+            } else {
+                Punch::default()
             },
             guard: Guard::read(content)?,
             mv: Move::read(content)?,
@@ -1281,6 +1297,9 @@ impl Rules {
         (plain * (100 + struck.gear.tuned.of_piece(piece, stat)) / 100).min(plain.max(100))
     }
     /// What is left of speed and breath under the weight of the armour, in percent.
+    pub(crate) fn weapon_is_fists(&self, f: &Fighter) -> bool {
+        f.gear.weapon == FISTS
+    }
     pub(crate) fn light(&self, f: &Fighter) -> i64 {
         // whatever is hung onto somebody, they can still move
         (100 - (0..3).map(|piece| self.weighs(f, piece)).sum::<i64>()).max(35)

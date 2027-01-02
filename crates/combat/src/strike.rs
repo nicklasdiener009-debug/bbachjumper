@@ -156,6 +156,10 @@ pub const LOOSED: i64 = 2;
 pub const LOOSED_QUICK: i64 = 3;
 pub const LOOSED_LONG: i64 = 4;
 
+/// Is this a punch that was held back, on its way or just done?
+fn heavy(r: &Rules, f: &Fighter) -> bool {
+    f.act == 1 && matches!(f.phase, SWING | RECOVER) && r.weapon_is_fists(f)
+}
 /// Puts somebody on the ground, unless they have only just got up. Says whether it did.
 pub fn knock_down(r: &Rules, f: &mut Fighter) -> bool {
     if !f.alive || f.bare || matches!(f.phase, DOWN | HOLD) || f.steady > 0 || r.ground.lie_steps == 0 {
@@ -262,7 +266,14 @@ fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
                 f.spent = -k.wind_redirect.max(left);
             } else if !hit && f.t >= -f.spent {
                 // the commitment: from here on the side can't change
-                f.stamina = (f.stamina - r.strike_cost(f)).max(0);
+                let heavy = r.punch.heavy_steps > 0
+                    && r.weapon_is_fists(f)
+                    && !f.stab
+                    && f.t >= -f.spent + r.punch.heavy_steps
+                    && f.stamina >= r.strike_cost(f) + r.punch.heavy_cost * 1000;
+                f.act = i64::from(heavy);
+                let cost = r.strike_cost(f) + if heavy { r.punch.heavy_cost * 1000 } else { 0 };
+                f.stamina = (f.stamina - cost).max(0);
                 f.rest = 0;
                 f.enter(SWING);
                 f.spent = 0;
@@ -291,7 +302,12 @@ fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
                 (_, true) => k.recover_stab,
                 _ => k.recover,
             } * r.weapon(f).pace_pct
-                / 100;
+                / 100
+                * if heavy(r, f) { r.punch.heavy_recover_pct } else { 100 }
+                / 100
+                // whoever is weighed down is slower to be ready again
+                * 100
+                / r.light(f).max(1);
             if guard && f.t >= k.guard_after || f.t >= long {
                 f.enter(FREE);
                 f.spent = 0;
@@ -562,14 +578,15 @@ pub fn legs(r: &Rules, f: &mut Fighter, i: &Input) {
     } else if f.dodge > 0 {
         f.dodge -= 1;
         if f.dodge == 0 {
-            f.dodge = -m.dodge_rest_steps
+            // armour lengthens the wait for the next one
+            f.dodge = -m.dodge_rest_steps * 100 / r.light(f).max(1)
         }
         (f.dodge_x * m.dodge_speed, f.dodge_z * m.dodge_speed, m.accel * 4)
     } else {
         if f.dodge < 0 {
             f.dodge += 1
         }
-        (l * m.side, w * if w > 0 { m.forward } else { m.back }, m.accel)
+        (l * m.side, w * if w > 0 { m.forward } else { m.back }, m.accel * r.light(f) / 100)
     };
     let (sl, sf) = (sl * MM / 100 * leg / 100, sf * MM / 100 * leg / 100);
     let (tx, tz) = ((sl * c + sf * s) >> 20, (-sl * s + sf * c) >> 20);
@@ -699,6 +716,9 @@ pub fn damage(r: &Rules, by: &Fighter, struck: &Fighter, part: usize) -> i64 {
     let stab = if by.stab { k.stab_pct } else { 100 };
     let plain = r.weapon(by).full_damage * r.part_pct[part] / 100 * open / 100 * stab * r.lets(by, struck, part) / 100;
     let mut more = r.harm_pct(by);
+    if heavy(r, by) {
+        more = more * r.punch.heavy_harm_pct / 100;
+    }
     if r.grabs(by, by.stab) {
         more = more * r.grab.harm_pct / 100;
     }

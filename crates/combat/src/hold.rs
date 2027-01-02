@@ -181,7 +181,11 @@ impl Fight {
             if f.phase == HOLD && !pairs.iter().any(|(a, b)| *a == i || *b == i) {
                 let_go(r, f);
             } else if f.phase != HOLD {
-                (f.with, f.act) = (0, WAITS);
+                // `act` of one who strikes says whether it is a heavy punch
+                f.with = 0;
+                if !matches!(f.phase, SWING | RECOVER) {
+                    f.act = WAITS;
+                }
             }
         }
         for (a, b) in pairs {
@@ -269,7 +273,7 @@ impl Fight {
         let part = if breath > 0 { 1 } else { usize::from(f.down % 2 == 0) };
         let cover = if other.braced { r.ground.cover_pct } else { 100 };
         let mut bare = f;
-        bare.stab = false;
+        (bare.stab, bare.act) = (false, 0);
         bare.gear.weapon = FISTS;
         let whole = damage(r, &bare, &other, part) * pct / 100 * cover / 100;
         let harm = if (place.reach)(by, on) == Reach::Wounds { whole.min(left_to_take(r, &other)) } else { 0 };

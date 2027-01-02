@@ -4,7 +4,7 @@ use crate::feet::{Around, Reach};
 use crate::fighter::*;
 use crate::hold::{closing, grabbed, runs};
 use crate::maths::*;
-use crate::numbers::Rules;
+use crate::numbers::{Rules, FISTS};
 use crate::strike::{blocked, can_be_thrown, covers, faces, held, landed, left_to_take, wound};
 use std::collections::VecDeque;
 
@@ -482,6 +482,12 @@ impl Fight {
                 let joined = grabs && !died && grabbed(rules, &mut self.fighters, (b.by, struck), &was, met_at);
                 if let Ok([by, on]) = self.fighters.get_disjoint_mut([b.by, struck]) {
                     landed(rules, by, on, if joined { Some(false) } else { throws }, b.way);
+                }
+                // a punch to the body takes the wind out of them
+                let (puncher, torso) = (self.fighters[b.by].gear.weapon == FISTS, matches!(b.part, 1 | 2));
+                if puncher && torso && !grabs && !died {
+                    let f = &mut self.fighters[struck];
+                    f.stamina = (f.stamina - rules.punch.body_breath * 1000).max(0);
                 }
                 if died {
                     self.fell(struck, b.at);

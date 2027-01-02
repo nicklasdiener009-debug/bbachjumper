@@ -3073,3 +3073,55 @@ fn the_dead_of_a_hold_do_nothing() {
     assert_eq!(events.iter().filter(|e| e.what == What::Death).count(), 1);
     assert_eq!(duel.fighters.iter().filter(|f| f.alive).count(), 1);
 }
+
+/// A fist against a fist at arm's length, held so many steps before it goes. Gives the fight and the blow.
+fn punched(r: &Rules, held: u32) -> (Fight, Option<Event>) {
+    let mut duel = Fight::duel(r);
+    duel.fighters[0].gear.weapon = FISTS;
+    duel.fighters[1].gear.weapon = FISTS;
+    let mm = r.weapon(&duel.fighters[0]).length / 2 + 550;
+    (duel.fighters[0].z, duel.fighters[1].z) = (-mm * MM / 2, mm * MM / 2);
+    let (yaw, pitch) = hand(90000);
+    for n in 1..300u32 {
+        // the arm is brought to its side first
+        let power = if n > 90 && n <= 90 + held { POWER } else { 0 };
+        let a = Input { yaw, pitch, buttons: power, seen: n, ..Input::default() };
+        let b = Input { face: 180_000, yaw: 10_000, pitch: 55_000, seen: n, ..Input::default() };
+        let events = duel.step(r, &Around::level(&[]), &[a, b]);
+        if let Some(e) = events.into_iter().find(|e| e.what == What::Wound) {
+            return (duel, Some(e));
+        }
+    }
+    (duel, None)
+}
+
+/// A punch that is held back hits harder and takes longer to come back from, and one to the body takes breath.
+#[test]
+fn punches_differ() {
+    let r = rules();
+    let (quick, a) = punched(&r, 4);
+    let (heavy, b) = punched(&r, 60);
+    let (a, b) = (a.unwrap(), b.unwrap());
+    assert!(b.damage > a.damage, "{} {}", a.damage, b.damage);
+    assert!(b.step > a.step);
+    assert_eq!((quick.fighters[0].act, heavy.fighters[0].act), (0, 1));
+    if matches!(a.part, Some(1 | 2)) {
+        assert!(quick.fighters[1].stamina < 100_000);
+    }
+}
+
+/// Armour weighs: plate is slower to get going than work clothes.
+#[test]
+fn armour_slows_the_start() {
+    let r = rules();
+    let after = |make| {
+        let mut duel = Fight::duel(&r);
+        duel.fighters[0].gear = gear("weapon", make);
+        let z = duel.fighters[0].z;
+        for n in 1..=8u32 {
+            duel.step(&r, &Around::level(&[]), &[Input { forward: -100, seen: n, ..Input::default() }]);
+        }
+        (z - duel.fighters[0].z).abs()
+    };
+    assert!(after("plate") < after("work"));
+}
