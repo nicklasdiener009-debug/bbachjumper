@@ -163,6 +163,16 @@ def valve(i, place, pipe):
 def chooser():
     with placed((2.15, -3.95, 0), turned(0, 0, .25) @ Matrix.Scale(.80, 4)):
         dial()
+    with placed((2.15, -3.95, 0), turned(0, 0, .25)):       # the hands move, and a moving part must not be scaled
+        hands(.80)
+
+
+def hands(k):
+    pivot = V((0, -.04, 1.35)) * k
+    for i, a in enumerate((-.85, 0, .85)):
+        with moving(f"hand_{i + 1}", pivot, turned(0, a, 0), state=STATES[i]):
+            line = [(-.05, -.22), (.05, -.22), (.028, .46), (.08, .55), (0, .75), (-.08, .55), (-.028, .46)]
+            plate("iron_forged", [(x * k, z * k) for x, z in line], .03 * k, (0, -.02 * k, 0), X90)
 
 
 def dial():
@@ -179,8 +189,6 @@ def dial():
         for k in range(i + 1):
             a_, b_ = .075 * (k - i / 2), 0
             lathe("iron_forged", [(0, 0), (.028, 0), (.018, .03), (0, .04)], end + V((a_, -.04, b_)), X90, 8)
-        with moving(f"hand_{i + 1}", pivot, turned(0, a, 0), state=STATES[i]):
-            plate("iron_forged", [(-.05, -.22), (.05, -.22), (.028, .46), (.08, .55), (0, .75), (-.08, .55), (-.028, .46)], .03, (0, -.02, 0), X90)
     lathe("bronze", [(0, 0), (.11, 0), (.09, .08), (0, .11)], pivot + V((0, -.02, 0)), X90, 24)
     for i in range(3):                      # a rod for each valve goes back to the wall of the fire
         rod("iron_forged", (.25 * (i - 1), .06, 1.75), (.25 * (i - 1) - .55, 2.25, 2.1), .03, 8)
