@@ -390,6 +390,7 @@ Coal, tin, lead, hides and springs aren't at home. Set up a small outpost at you
 - **Costs:** 150 Cog Axle, 180 Braced Frame, 60 Windlass
 - **To pay in 20 minutes:** 7 Joiner's Bench, 5 Shaping Bench, 1 Smelting Hearth, 1 Trip Mill (110 kW)
 - **Machine, Cart Yard:** built from 10 Braced Frame, 20 Dressed Stone, 4 Cog Axle; holds 80 places
+- **Machine, Flywheel:** built from 8 Timber Beam, 4 Iron Axle, 2 Wooden Cog, 40 Brick
 - **Transport, Horse Cart:** 1 Goods Cart, 10 Laid Rope; 8 m a second, 40 places
 
 | Recipe | Machine | Uses a minute | Makes a minute |

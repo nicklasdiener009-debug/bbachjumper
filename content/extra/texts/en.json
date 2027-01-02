@@ -922,6 +922,8 @@
  "machine.expedition_gate.name": "Expedition Gate",
  "machine.farmstead.description": "Grows flax, barley, herbs or poppies, depending on the field it stands on.",
  "machine.farmstead.name": "Farmstead",
+ "machine.flywheel.description": "A heavy wheel on the shaft: it spins up when force is to spare and carries the line through a short gap.",
+ "machine.flywheel.name": "Flywheel",
  "machine.foresters_lodge.description": "Fells oak and plants new ones. The grove never runs out, but it gives only so much a minute.",
  "machine.foresters_lodge.name": "Forester's Lodge",
  "machine.fractionating_tower.description": "A tall column over a fire. One tap for each product, and you choose which one runs strongest.",

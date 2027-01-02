@@ -198,3 +198,7 @@ root cures it. The clutch went to 20 MW so that it never is the weakest part of 
 **2027-01-02, one answer for a power page.** `{"ask":"network","entity":..,"with":..}` tells made, asked, free, fuel time,
 drives, loads, what slips, what was built last and open clutches, and what a shaft to `with` would do before it is laid. It
 is worked out on the client from its copy of the team's sites, so nothing new is sent and a rival learns nothing.
+
+**2027-01-02, a flywheel.** Stage 2, with carts and roads: 60 kJ, 20 kW in and out, shafts on both sides. It is the weight
+tower's rule in small, so nothing new in the simulation. 60 kJ instead of 30 so that the first iron line (12 kW) runs on for
+5 seconds when its drive stops. A spring store was left out: it would be the same rule a third time.
