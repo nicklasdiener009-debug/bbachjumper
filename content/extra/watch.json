@@ -202,13 +202,12 @@
   },
   "folded_hedgeweaver": {
    "machines": [
-    "grand_workshop"
+    "joiner_bench"
    ],
    "motion": "fit",
    "line": "A wooden drum is hung between two posts, a comb is pegged above it and raw flax is wound on.",
    "in": [
     "plank",
-    "peg",
     "flax"
    ],
    "out": [
@@ -217,13 +216,12 @@
   },
   "combed_hedgeweaver": {
    "machines": [
-    "grand_workshop"
+    "joiner_bench"
    ],
    "motion": "fit",
    "line": "A wooden drum is hung between two posts, a comb is pegged above it and combed flax is wound on.",
    "in": [
     "plank",
-    "peg",
     "flax_fibre"
    ],
    "out": [
@@ -232,13 +230,12 @@
   },
   "roped_hedgeweaver": {
    "machines": [
-    "grand_workshop"
+    "joiner_bench"
    ],
    "motion": "fit",
    "line": "A wooden drum is hung between two posts, a comb is pegged above it and a rope is untwisted onto it.",
    "in": [
     "plank",
-    "peg",
     "rope"
    ],
    "out": [
