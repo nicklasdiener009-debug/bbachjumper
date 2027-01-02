@@ -38,9 +38,34 @@ impl Box3 {
     }
 }
 
+/// How big a player is. In a world whose land has the scale 1 both are the same.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
+pub enum BodySize {
+    /// As big as the land is made for. Everybody begins like this.
+    #[default]
+    Tall,
+    /// As big as what is built.
+    Small,
+}
+
+impl BodySize {
+    /// How many steps of `Pos` one millimetre of such a body is, on land of this scale.
+    pub fn factor(self, scale: i32) -> i32 {
+        match self {
+            Self::Tall => scale,
+            Self::Small => 1,
+        }
+    }
+}
+
 /// The land, as the players and builders see it.
 pub trait Ground {
-    /// Height of the land in millimetres.
+    /// Steps of `Pos` in one millimetre of the landscape: how many times smaller a small builder and everything built
+    /// is than the land. Who passes questions on to another ground passes this one on, too.
+    fn scale(&self) -> i32 {
+        1
+    }
+    /// Height of the land.
     fn height(&self, x: i32, z: i32) -> i32;
     /// False outside the map.
     fn inside(&self, x: i32, z: i32) -> bool;

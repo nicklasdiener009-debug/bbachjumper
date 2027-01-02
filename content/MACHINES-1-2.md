@@ -188,6 +188,17 @@ generator, stage 1, 1000 wide, 500 high, 1000 deep.
 
 - Slot **works**, on the plain machine: choke_plate, forced_draught
 
+## Wood Fire Engine (`wood_engine`)
+
+generator, stage 1, 500 wide, 500 high, 600 deep.
+
+| Port | Kind | Flow | Position x, y, z | Faces |
+|---|---|---|---|---|
+| belt_in_1 | belt | in | 0, 100, -300 | south |
+| drive | shaft | out | -250, 150, 0 | west |
+
+- Slot **works**, on the plain machine: choke_plate, forced_draught
+
 ## Water Wheel (`water_wheel`)
 
 generator, stage 1, 300 wide, 900 high, 900 deep.

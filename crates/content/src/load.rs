@@ -133,6 +133,8 @@ mod raw {
         Join { from: String, to: Vec<String> },
         Run { machine: String, recipe: String, runs: u32 },
         Feed { machine: String, item: String },
+        Drive { like: String, amount: u32 },
+        Driven { machine: String, like: String },
     }
 }
 
@@ -295,6 +297,8 @@ impl Names {
                 runs: some(runs)?,
             },
             Raw::Feed { machine: m, item: i } => Condition::Feed { machine: machine(&m)?, item: item(&i)? },
+            Raw::Drive { like, amount } => Condition::Drive { like: machine(&like)?, amount: some(amount)? },
+            Raw::Driven { machine: m, like } => Condition::Driven { machine: machine(&m)?, like: machine(&like)? },
         })
     }
     fn all<T>(&self, at: &str, kind: &str, ids: Vec<String>, make: fn(u16) -> T) -> Result<Vec<T>, String> {

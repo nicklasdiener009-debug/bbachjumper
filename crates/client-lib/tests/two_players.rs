@@ -713,7 +713,7 @@ fn things_made_by_hand_in_the_bag() {
     let name = g.desks[0].known.name("recipe", "peg");
     g.click(0, &name);
     // One press of the key is one run.
-    g.click(0, "Hold");
+    g.click(0, "Craft ");
     g.stage.until(60, "pegs", |s| s.players[0].has("peg") >= pegs + 8);
     g.run(60);
     let (left, made) = (g.stage.players[0].has("plank"), g.stage.players[0].has("peg"));
@@ -736,7 +736,7 @@ fn a_thing_in_the_bag_lists_what_can_be_done_with_it() {
     g.run(6);
     g.click(0, &format!("Make {plank}"));
     g.run(6);
-    g.click(0, "Hold");
+    g.click(0, "Craft ");
     g.stage.until(60, "planks", |s| s.players[0].has("plank") >= had + 3);
 
     // What needs a bench is shown, says where, and can't be made from here.
@@ -750,7 +750,7 @@ fn a_thing_in_the_bag_lists_what_can_be_done_with_it() {
     g.click(0, &peg);
     g.run(6);
     // This world has the bench rule switched off (`craft_at_bench`), so it is made from here.
-    assert!(g.sees(0, "Hold"), "made anywhere, as the server has it");
+    assert!(g.sees(0, "Craft "), "made anywhere, as the server has it");
 }
 
 #[test]
@@ -1363,30 +1363,21 @@ fn making_by_hand_puts_the_sword_away() {
     g.stage.until(30, "planks", |s| s.players[0].has("plank") > before);
 }
 
-/// The crafting screen makes one run after the other as long as its button is held, and no more after it is let go.
+/// One press on the crafting screen is one run: none follows by itself.
 #[test]
-fn holding_the_button_makes_planks_one_after_the_other() {
+fn one_press_makes_one_run_of_planks() {
     let mut g = Game::new("menus-hold");
     g.stage.conjure(0, &["oak_log"]);
     g.run(30);
     g.open(0, Screen::Craft);
     let name = g.desks[0].known.name("recipe", "plank");
     g.click(0, &name);
-    let pos = g.place(0, "Hold");
-    let press =
-        |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() };
-    g.draw(0, vec![Event::PointerMoved(pos)]);
-    g.draw(0, vec![press(true)]);
     let made = |g: &Game| g.desks[0].told.iter().filter(|n| n["what"] == "crafted" && n["item"] == "plank").count();
     let before = made(&g);
-    g.until("two runs", |g| made(g) >= before + 2);
-    g.draw(0, vec![press(false)]);
-    // The run that was begun is still done.
-    g.run(60 * 5);
-    let after = made(&g);
-    assert!(after <= before + 4, "{after}");
-    g.run(60 * 5);
-    assert_eq!(made(&g), after, "nothing more is made");
+    g.click(0, "Craft ");
+    g.until("the run", |g| made(g) > before);
+    g.run(60 * 10);
+    assert_eq!(made(&g), before + 1, "nothing more is made");
     assert_eq!(g.desks[0].refused, Vec::<&str>::new());
 }
 
@@ -1533,7 +1524,7 @@ fn news_and_own_deeds_are_heard() {
 fn the_look_one_chooses_is_the_one_the_other_sees() {
     let mut g = Game::new("menus-look");
     g.open(0, Screen::Character);
-    for words in ["Skin 3", "Clothes 2", "Face 2", "Broad", "Hair 3", "Hair colour 3"] {
+    for words in ["Skin 3", "Clothes 2", "Face 2", "Broad", "Hair 3", "Hair colour 3", "Smith", "Millwright"] {
         g.click(0, words);
         g.run(20);
     }
@@ -1545,9 +1536,9 @@ fn the_look_one_chooses_is_the_one_the_other_sees() {
             .client
             .others()
             .iter()
-            .any(|o| o.player == ada && o.does.look.choices() == [2, 1, 1, 1, 2, 2, 2, 0])
+            .any(|o| o.player == ada && o.does.look.choices() == [2, 1, 1, 1, 2, 2, 2, 0, 2])
     });
-    assert_eq!(g.ask(0, json!({"ask": "character"}))["look"], json!([2, 1, 1, 1, 2, 2, 2, 0]));
+    assert_eq!(g.ask(0, json!({"ask": "character"}))["look"], json!([2, 1, 1, 1, 2, 2, 2, 0, 2]));
 }
 
 /// Ada copies a sorting gate with its rule and a slow bench, saves them, and Bob builds them

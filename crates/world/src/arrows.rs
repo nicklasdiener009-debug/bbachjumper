@@ -157,7 +157,7 @@ impl World {
                 if !Pos::new(a.x, 0, a.z).within(Pos::new(from.x, 0, from.z), 5000) || self.is_spared(a.id, arrow.by) {
                     continue;
                 }
-                let (half, tall) = ff_animals::Wild::size(a.kind);
+                let (half, tall) = ff_animals::Wild::size(a.kind, self.scale());
                 let feet = Pos::new(a.x, self.map.height(a.x, a.z) + a.up, a.z);
                 let low = feet.plus(Pos::new(-half, 0, -half));
                 let high = feet.plus(Pos::new(half, tall, half));
@@ -225,7 +225,7 @@ impl World {
         let place = self.fights.place(who);
         let mut struck = match place {
             Some((g, i)) => self.fights.groups[g].fight.fighters[i],
-            None => self.fights.newcomer(who, body, &Field { middle: body.pos }),
+            None => self.fights.newcomer(who, body, &self.field_at(body.pos)),
         };
         struck.spare = self.ready(who, Ability::LastChance);
         Some((place, struck))

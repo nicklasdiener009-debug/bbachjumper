@@ -132,7 +132,7 @@ def condition(v):
     """One thing that has to be true before a task of a lesson counts as done."""
     kinds = {"hold": ("item", "amount"), "make": ("item", "amount"), "by_hand": ("item", "amount"),
              "build": ("machine", "amount"), "join": ("from", "to"), "run": ("machine", "recipe", "runs"),
-             "feed": ("machine", "item")}
+             "feed": ("machine", "item"), "drive": ("like", "amount"), "driven": ("machine", "like")}
     one_of(*kinds)(v.get("kind") if isinstance(v, dict) else v)
     numbers = {"amount": integer(1, 1_000_000), "runs": integer(1, 1_000_000), "to": list_of(identifier, 1, unique=str)}
     record({"kind": text, **{f: numbers.get(f, identifier) for f in kinds[v["kind"]]}})(v)

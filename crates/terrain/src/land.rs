@@ -69,9 +69,13 @@ pub struct Thing {
     pub size_pct: u8,
 }
 
-/// The shape of the land. Rows go from south to north, places in a row from west to east.
+/// The shape of the land. Places and heights that are asked for and given are in steps of `Pos`; the tables
+/// (`heights`, `water_levels`, `things`, `corner_mm`, `CELL_MM`) are in millimetres of the landscape itself, as in the
+/// map pack. One of those is `scale` steps. Rows go from south to north, places in a row from west to east.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Land {
+    /// Steps of `Pos` in one millimetre of the landscape.
+    pub(crate) scale: i32,
     /// Tiles along one side.
     pub(crate) side: usize,
     pub(crate) base_cm: i32,
@@ -108,6 +112,7 @@ impl Land {
         let all: Vec<i32> = (0..n * n).map(|i| height_cm(at(i % n), at(i / n))).collect();
         let base_cm = all.iter().copied().min().unwrap_or(0);
         Self {
+            scale: 1,
             side,
             base_cm,
             heights: all.iter().map(|h| u16::try_from(h - base_cm).expect("heights within 655 m")).collect(),
@@ -141,9 +146,19 @@ impl Land {
         self.side * TILE_CELLS
     }
 
-    /// The south-west corner: its x and its z.
+    /// The south-west corner, in millimetres of the landscape: its x and its z.
     pub fn corner_mm(&self) -> i32 {
         -(self.side as i32) * TILE_MM / 2
+    }
+
+    /// Steps of `Pos` in one millimetre of the landscape.
+    pub fn scale(&self) -> i32 {
+        self.scale
+    }
+
+    /// How far the land reaches from the middle of the world each way, in steps.
+    pub fn edge(&self) -> i32 {
+        -self.corner_mm() * self.scale
     }
 
     pub fn base_cm(&self) -> i32 {
@@ -179,17 +194,17 @@ impl Land {
     }
 
     pub fn inside(&self, x: i32, z: i32) -> bool {
-        let low = self.corner_mm();
-        let high = low + (self.points() as i32 - 1) * CELL_MM;
+        let low = -self.edge();
+        let high = low + (self.points() as i32 - 1) * CELL_MM * self.scale;
         (low..=high).contains(&x) && (low..=high).contains(&z)
     }
 
-    /// Finds the square of `cell` millimetres around a place, of `n` points along a side.
+    /// Finds the square of `cell` steps around a place, of `n` points along a side.
     /// Outside the map it is the nearest edge.
     fn spot(&self, x: i32, z: i32, cell: i32, n: usize) -> Spot {
         let find = |v: i32| {
             let last = (n as i64 - 1) * i64::from(cell);
-            let v = (i64::from(v) - i64::from(self.corner_mm())).clamp(0, last);
+            let v = (i64::from(v) + i64::from(self.edge())).clamp(0, last);
             let i = (v / i64::from(cell)) as usize;
             ([i, (i + 1).min(n - 1)], v % i64::from(cell))
         };
@@ -197,23 +212,23 @@ impl Land {
         Spot { rows, cols, fx, fz }
     }
 
-    /// Height of the land in millimetres. Outside the map it goes on as at the edge.
+    /// Height of the land. Outside the map it goes on as at the edge.
     pub fn height(&self, x: i32, z: i32) -> i32 {
         let n = self.points();
-        let s = self.spot(x, z, CELL_MM, n);
+        let s = self.spot(x, z, CELL_MM * self.scale, n);
         let at = |r: usize, c: usize| i64::from(self.heights[s.rows[r] * n + s.cols[c]]);
-        triangle(&at, s.fx, s.fz, CELL_MM) + self.base_cm * 10
+        triangle(&at, &s, CELL_MM, self.scale) + self.base_cm * 10 * self.scale
     }
 
-    /// Height of the water in millimetres, or `None` where the land is dry.
+    /// Height of the water, or `None` where the land is dry.
     pub fn water(&self, x: i32, z: i32) -> Option<i32> {
         let n = self.side * WATER_CELLS;
-        let s = self.spot(x, z, WATER_MM, n);
+        let s = self.spot(x, z, WATER_MM * self.scale, n);
         let at = |r: usize, c: usize| i64::from(self.water[s.rows[r] * n + s.cols[c]]);
         if [at(0, 0), at(0, 1), at(1, 0), at(1, 1)].contains(&0) {
             return None;
         }
-        let level = triangle(&at, s.fx, s.fz, WATER_MM) - 10 + self.base_cm * 10;
+        let level = triangle(&at, &s, WATER_MM, self.scale) + (self.base_cm - 1) * 10 * self.scale;
         (level > self.height(x, z)).then_some(level)
     }
 
@@ -221,8 +236,8 @@ impl Land {
     pub fn slope(&self, x: i32, z: i32) -> i32 {
         let n = self.points();
         // On the edge line itself the last square counts.
-        let last = self.corner_mm() + (n as i32 - 1) * CELL_MM - 1;
-        let s = self.spot(x.min(last), z.min(last), CELL_MM, n);
+        let last = (n as i32 - 1) * CELL_MM * self.scale - self.edge() - 1;
+        let s = self.spot(x.min(last), z.min(last), CELL_MM * self.scale, n);
         let at = |r: usize, c: usize| i64::from(self.heights[s.rows[r] * n + s.cols[c]]) * 10;
         let (dx, dz) = if s.fx >= s.fz {
             (at(0, 1) - at(0, 0), at(1, 1) - at(0, 1))
@@ -235,8 +250,8 @@ impl Land {
     /// What the ground is made of: the nearest point counts.
     pub fn ground(&self, x: i32, z: i32) -> Kind {
         let n = self.points();
-        let s = self.spot(x, z, CELL_MM, n);
-        let half = i64::from(CELL_MM) / 2;
+        let s = self.spot(x, z, CELL_MM * self.scale, n);
+        let half = i64::from(CELL_MM * self.scale) / 2;
         let (r, c) = (s.rows[usize::from(s.fz >= half)], s.cols[usize::from(s.fx >= half)]);
         Kind::ALL[usize::from(self.ground[r * n + c])]
     }
@@ -255,8 +270,8 @@ impl Land {
     fn home_cell(&self, x: i32, z: i32) -> usize {
         let n = self.side * HOME_CELLS;
         let find = |v: i32| {
-            let v = i64::from(v) - i64::from(self.corner_mm());
-            (v / i64::from(TILE_MM / HOME_CELLS as i32)).clamp(0, n as i64 - 1) as usize
+            let v = i64::from(v) + i64::from(self.edge());
+            (v / i64::from(TILE_MM / HOME_CELLS as i32 * self.scale)).clamp(0, n as i64 - 1) as usize
         };
         find(z) * n + find(x)
     }
@@ -303,8 +318,8 @@ impl Land {
     /// The foot and the upright box of a tree or rock: what stops a body.
     fn thing_box(&self, column: usize, row: usize, thing: &Thing) -> (Pos, Box3) {
         let kind = &self.kinds[usize::from(thing.kind)];
-        let at = |tile: usize, cm: u16| self.corner_mm() + tile as i32 * TILE_MM + i32::from(cm) * 10;
-        let sized = |mm: u16| i32::from(mm) * i32::from(thing.size_pct) / 100;
+        let at = |tile: usize, cm: u16| (self.corner_mm() + tile as i32 * TILE_MM + i32::from(cm) * 10) * self.scale;
+        let sized = |mm: u16| i32::from(mm) * i32::from(thing.size_pct) * self.scale / 100;
         let foot = self.on_ground(at(column, thing.x_cm), at(row, thing.z_cm));
         let half = sized(kind.half_mm);
         // On a slope the lower side must not hang in the air.
@@ -315,7 +330,8 @@ impl Land {
     /// Calls `each` for every tree and rock whose box overlaps `area`: tile by tile from
     /// south to north and west to east, inside a tile in its own order.
     pub fn standing(&self, area: &Box3, each: &mut dyn FnMut(&ThingKind, Pos, &Box3)) {
-        let reach = self.kinds.iter().map(|k| i64::from(k.half_mm) * 255 / 100).max().unwrap_or(0);
+        let reach =
+            self.kinds.iter().map(|k| i64::from(k.half_mm) * 255 * i64::from(self.scale) / 100).max().unwrap_or(0);
         self.near(area, reach, false, &mut |kind, foot, solid| {
             if solid.overlaps(area) {
                 each(kind, foot, solid);
@@ -337,10 +353,11 @@ impl Land {
         });
     }
 
-    /// All bushes, or else all trees and rocks, that can lie at most `reach` mm outside `area`.
+    /// All bushes, or else all trees and rocks, that can lie at most `reach` steps outside `area`.
     fn near(&self, area: &Box3, reach: i64, bushes: bool, each: &mut dyn FnMut(&ThingKind, Pos, &Box3)) {
-        let corner = i64::from(self.corner_mm());
-        let tile = i64::from(TILE_MM);
+        let scale = i64::from(self.scale);
+        let corner = -i64::from(self.edge());
+        let tile = i64::from(TILE_MM) * scale;
         let from = |low: i32| (i64::from(low) - reach - corner).div_euclid(tile).clamp(0, self.side as i64) as usize;
         let to = |high: i32| ((i64::from(high) + reach - corner).div_euclid(tile) + 1).clamp(0, self.side as i64);
         for row in from(area.low.z)..to(area.high.z) as usize {
@@ -348,8 +365,8 @@ impl Land {
             let (south, north) = (i64::from(area.low.z) - reach - start, i64::from(area.high.z) + reach - start);
             for column in from(area.low.x)..to(area.high.x) as usize {
                 let things = &self.things[row * self.side + column];
-                let first = things.partition_point(|t| i64::from(t.z_cm) * 10 < south);
-                for thing in things[first..].iter().take_while(|t| i64::from(t.z_cm) * 10 <= north) {
+                let first = things.partition_point(|t| i64::from(t.z_cm) * 10 * scale < south);
+                for thing in things[first..].iter().take_while(|t| i64::from(t.z_cm) * 10 * scale <= north) {
                     let kind = &self.kinds[usize::from(thing.kind)];
                     if (kind.half_mm == 0) == bushes {
                         let (foot, solid) = self.thing_box(column, row, thing);
@@ -377,7 +394,9 @@ impl Land {
             self.kinds.len() - 1
         });
         let corner = self.corner_mm();
-        let split = |v: i32| (((v - corner) / TILE_MM) as usize, (((v - corner) % TILE_MM) / 10) as u16);
+        let split = |v: i32| {
+            (((v / self.scale - corner) / TILE_MM) as usize, (((v / self.scale - corner) % TILE_MM) / 10) as u16)
+        };
         let ((column, x_cm), (row, z_cm)) = (split(x), split(z));
         let things = &mut self.things[row * self.side + column];
         let at = things.partition_point(|t| t.z_cm <= z_cm);
@@ -385,10 +404,11 @@ impl Land {
     }
 }
 
-/// Height in millimetres on the two flat triangles of a square, from corners in centimetres.
+/// Height in steps on the two flat triangles of a square, from corners in centimetres.
 /// The square is split from its south-west to its north-east corner.
-fn triangle(at: &dyn Fn(usize, usize) -> i64, fx: i64, fz: i64, cell: i32) -> i32 {
-    let (a, d, cell) = (at(0, 0), at(1, 1), i64::from(cell));
+fn triangle(at: &dyn Fn(usize, usize) -> i64, spot: &Spot, cell_mm: i32, scale: i32) -> i32 {
+    let (a, d, scale) = (at(0, 0), at(1, 1), i64::from(scale));
+    let (fx, fz, cell) = (spot.fx, spot.fz, i64::from(cell_mm) * scale);
     let sum = if fx >= fz {
         let b = at(0, 1);
         a * cell + (b - a) * fx + (d - b) * fz
@@ -396,5 +416,5 @@ fn triangle(at: &dyn Fn(usize, usize) -> i64, fx: i64, fz: i64, cell: i32) -> i3
         let c = at(1, 0);
         a * cell + (c - a) * fz + (d - c) * fx
     };
-    (sum * 10).div_euclid(cell) as i32
+    (sum * 10 * scale).div_euclid(cell) as i32
 }
