@@ -1041,6 +1041,12 @@ typedef struct FfPiece {
     size_t point_count;
 } FfPiece;
 
+/* A foot under something that hangs over uneven land. */
+typedef struct FfFoot {
+    FfPos pos;        /* what it stands on */
+    int32_t high_mm;  /* from there to the underside */
+} FfFoot;
+
 /* What the player looks at, and what a click would do. */
 typedef struct FfLook {
     uint32_t size;
@@ -1068,6 +1074,11 @@ typedef struct FfLook {
     size_t marked_count;
     const FfPiece *pieces; /* of FF_GHOST_SECTION: where everything would stand. `pos` and `turn` are its middle */
     size_t piece_count;
+    const FfFoot *feet; /* those it would get, of a block or section that can stand */
+    size_t foot_count;
+    FfPos steep;      /* with FF_TOO_STEEP of a block or section: the worst place of the land under it, */
+    int32_t steep_mm; /* how far the land lies above the underside there, or below it when negative; 0: it is not the land */
+    int32_t steep_most_mm; /* and how far it may */
 } FfLook;
 
 /* ---- The hands and the eyes, frame by frame ---- */

@@ -431,6 +431,17 @@ c_structs! {
         pub marked_count: usize,
         pub pieces: *const FfPiece,
         pub piece_count: usize,
+        pub feet: *const FfFoot,
+        pub foot_count: usize,
+        pub steep: FfPos,
+        pub steep_mm: i32,
+        pub steep_most_mm: i32,
+    }
+
+    #[derive(Clone, Copy)]
+    pub struct FfFoot {
+        pub pos: FfPos,
+        pub high_mm: i32,
     }
 
     pub struct FfPiece {
@@ -595,6 +606,7 @@ struct Look {
     cost: Vec<FfStack>,
     marked: Vec<u32>,
     pieces: Pieces,
+    feet: Vec<FfFoot>,
     face: FfLook,
 }
 
@@ -726,13 +738,19 @@ impl Default for Look {
             marked_count: 0,
             pieces: null(),
             piece_count: 0,
+            feet: null(),
+            foot_count: 0,
+            steep: FfPos::default(),
+            steep_mm: 0,
+            steep_most_mm: 0,
         };
-        Self { points: vec![], cost: vec![], marked: vec![], pieces: Pieces::default(), face }
+        Self { points: vec![], cost: vec![], marked: vec![], pieces: Pieces::default(), feet: vec![], face }
     }
 }
 
 impl Look {
-    fn new(content: &Content, sight: &Sight) -> Self {
+    fn new(client: &Client, sight: &Sight) -> Self {
+        let content = client.content();
         let mut new = Self::default();
         let f = &mut new.face;
         if let Some(hit) = &sight.hit {
@@ -772,6 +790,12 @@ impl Look {
             Err(why) => code(why),
         };
         new.cost = plan.cost.iter().map(amount).collect();
+        let (feet, steep) = client.footing(plan);
+        new.feet = feet.iter().map(|foot| FfFoot { pos: (&foot.at).into(), high_mm: foot.high_mm }).collect();
+        if let Some(s) = steep {
+            (f.steep, f.steep_mm, f.steep_most_mm) = ((&s.at).into(), s.rises_mm, s.most_mm);
+        }
+        (f.feet, f.foot_count) = (new.feet.as_ptr(), new.feet.len());
         (f.points, f.point_count) = (new.points.as_ptr(), new.points.len());
         (f.cost, f.cost_count) = (new.cost.as_ptr(), new.cost.len());
         (f.marked, f.marked_count) = (new.marked.as_ptr(), new.marked.len());
@@ -2150,7 +2174,7 @@ pub unsafe extern "C" fn ff_hands(
             let Some(fingers) = read_sized(fingers, size_of::<FfFingers>()) else { return null() };
             let eye = [eye.x, eye.y, eye.z].map(|v| v * 1000.0);
             let (sight, felt) = c.client.handle(eye, [d.x, d.y, d.z], fingers.read(), fingers.seconds);
-            c.look = Look::new(c.client.content(), &sight);
+            c.look = Look::new(&c.client, &sight);
             c.hands.fill(&c.client, &felt, &c.look.face, &sight)
         })
     }
@@ -2210,7 +2234,7 @@ pub unsafe extern "C" fn ff_look(
             // SAFETY: the caller passes points or null.
             let (Some(eye), Some(d)) = (eye.as_ref(), direction.as_ref()) else { return null() };
             let sight = c.client.look([eye.x, eye.y, eye.z].map(|v| v * 1000.0), [d.x, d.y, d.z]);
-            c.look = Look::new(c.client.content(), &sight);
+            c.look = Look::new(&c.client, &sight);
             &c.look.face as *const FfLook
         })
     }
