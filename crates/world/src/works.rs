@@ -46,13 +46,7 @@ impl World {
         self.works.list.iter().enumerate().filter_map(view).collect()
     }
 
-    pub(crate) fn give_for_work(
-        &mut self,
-        who: Who,
-        market: EntityId,
-        work: u8,
-        stack: Stack,
-    ) -> Result<(), Refusal> {
+    pub(crate) fn give_for_work(&mut self, who: Who, market: EntityId, work: u8, stack: Stack) -> Result<(), Refusal> {
         self.at_market(who, market)?;
         let row = self.works.list.get(usize::from(work)).ok_or(Refusal::NoSuchThing {})?;
         // Tried on copies first, so that a refusal changes nothing.
