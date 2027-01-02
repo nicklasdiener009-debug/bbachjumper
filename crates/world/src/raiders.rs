@@ -491,6 +491,10 @@ impl World {
 
     /// The same for what lies or stands at a place without being built there.
     pub(crate) fn sees_there(&self, who: Who, pos: Pos) -> Result<(), Refusal> {
+        // Nor through the skin of a Hedgeweaver.
+        if self.hides(who.team, who.pos, pos) {
+            return Err(Refusal::Blocked {});
+        }
         let spots = [300, EYES_MM].map(|up| pos.plus(Pos::new(0, up, 0)));
         self.not_behind_a_wall(who, &spots, EntityId::default())
     }

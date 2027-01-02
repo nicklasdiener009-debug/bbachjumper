@@ -537,13 +537,16 @@ impl BurntTold {
 }
 
 /// The raid that goes on, as this player sees it.
-fn raid_sight(world: &World, player: PlayerId) -> Option<RaidSight> {
+fn raid_sight(world: &World, (player, team): (PlayerId, TeamId), from: Pos) -> Option<RaidSight> {
     let s = world.raid_sight(player)?;
     let attack = s.attack.map(|a| {
         let ff_world::RaidAttack { land, inside, fell, full, from, sack, most, pulled, carries } = a;
         RaidAttack { land, inside, fell, full, from, sack, most, pulled, carries }
     });
-    let ff_world::RaidSight { ends, foes, raided, stolen, lying, walls, .. } = s;
+    let ff_world::RaidSight { ends, foes, raided, stolen, mut lying, mut walls, .. } = s;
+    // A raider outside a skin learns nothing of what is under it.
+    lying.retain(|(pos, _)| !world.hides(team, from, *pos));
+    walls.retain(|(wall, _)| !world.hides_thing(team, from, *wall));
     Some(RaidSight { ends, foes, attack, raided, stolen, lying, walls })
 }
 
@@ -862,7 +865,7 @@ impl Guest {
             let own = world.building().get(t.entity).is_some_and(|b| b.team == self.team);
             let veiled = || {
                 let from = world.players().get(self.player).map_or(t.pos, |p| p.pos);
-                world.veils(self.team, from).any(|(_, hidden)| hidden.contains(&t.entity))
+                world.hides_thing(self.team, from, t.entity)
             };
             own || !small && !veiled()
         };
@@ -889,7 +892,10 @@ impl Guest {
         if !(tick + u64::from(self.player.0)).is_multiple_of(MATES_EVERY_TICKS) {
             return;
         }
-        if let Some((name, pos)) = world.senses(self.player) {
+        let from = world.players().get(self.player).map(|p| p.pos);
+        // A sense doesn't reach under a skin either.
+        let open = |pos: &Pos| from.is_none_or(|from| !world.hides(self.team, from, *pos));
+        if let Some((name, pos)) = world.senses(self.player).filter(|(_, pos)| open(pos)) {
             out.push(ServerMessage::Pointed { player: self.player, name, pos });
         }
         let others = world.players().all().filter(|(id, p)| *id != self.player && p.team == self.team && p.here);
@@ -972,7 +978,7 @@ impl Guest {
             out.push(ServerMessage::RaidReport { report });
         }
         // Before the events, so that both tell of the same moment.
-        let sight = raid_sight(world, self.player);
+        let sight = raid_sight(world, (self.player, self.team), me.pos);
         if self.raid_sight != sight {
             self.raid_sight.clone_from(&sight);
             out.push(ServerMessage::RaidSight { sight });
@@ -1112,6 +1118,14 @@ impl Guest {
             },
             World {} => true,
             Place { pos } => {
+                // Nor the name of something under a skin, said from where its builder stood.
+                if let Event::Placed { entity, .. } | Event::Removed { entity, .. } | Event::DoorMoved { entity, .. } =
+                    event
+                {
+                    if game.world.hides_thing(self.team, me.pos, *entity) {
+                        return false;
+                    }
+                }
                 let by = match event {
                     Event::HorseDown { entity, .. } | Event::HorseUp { entity } => {
                         let team = game.world.animals().get(*entity).map(|m| m.team);
@@ -1182,8 +1196,8 @@ impl Guest {
 
     /// A skin that closes takes what is under it out of sight, and one that opens gives it back.
     fn look_at_veils(&mut self, game: &Game, me: &Player, placed: &mut Vec<Placed>, removed: &mut Vec<EntityId>) {
-        let now = || game.world.veils(self.team, me.pos).map(|(loom, hidden)| (loom, hidden.len()));
-        if now().eq(self.veiled.iter().map(|(loom, hidden)| (*loom, hidden.len()))) {
+        let now = || game.world.veils(self.team, me.pos);
+        if now().eq(self.veiled.iter().map(|(loom, hidden)| (*loom, hidden))) {
             return;
         }
         let now: Vec<(EntityId, BTreeSet<EntityId>)> =
@@ -1234,7 +1248,7 @@ impl Guest {
         let yard = built.is_some_and(|b| is_yard(game, b, self.team));
         let reach = |b: &Built| sight(b.team == self.team) + if known { MARGIN_MM } else { 0 };
         let distance = building.distance(game.world.content(), entity, from);
-        let veiled = game.world.veils(self.team, from).any(|(_, hidden)| hidden.contains(&entity));
+        let veiled = game.world.hides_thing(self.team, from, entity);
         let visible = built.filter(|b| !veiled && (yard || distance.is_some_and(|d| d <= reach(b))));
         match visible {
             Some(b) if !known => {
@@ -1574,6 +1588,11 @@ impl Guest {
             }
             let Some(cart) = carts.get(entity) else { continue };
             let seen = glimpse(carts, entity, cart, team, tick);
+            // Nor where it will be in a moment, if that is under a skin.
+            if seen.way.iter().any(|(_, at)| game.world.hides(self.team, me.pos, *at)) {
+                gone.extend(self.carts.remove(&entity).map(|_| entity));
+                continue;
+            }
             if self.carts.get(&entity) != Some(&seen) {
                 new.push(seen.clone());
                 self.carts.insert(entity, seen);
@@ -1614,7 +1633,7 @@ impl Guest {
         let now: Vec<OfferSeen> = world
             .trade_offers()
             .filter(|(yard, o, pos)| {
-                let veiled = || world.veils(self.team, me.pos).any(|(_, hidden)| hidden.contains(yard));
+                let veiled = || world.hides_thing(self.team, me.pos, *yard);
                 o.team == self.team || !veiled() && (!small || self.sees(world, me, o.team, *pos, 0))
             })
             .map(|(yard, o, pos)| OfferSeen { yard, team: o.team, pos, barter: o.barter })

@@ -320,6 +320,20 @@ impl World {
             })
     }
 
+    /// The same for a thing that is built: also what was put under a closed skin and isn't reckoned into it yet.
+    /// What the skin leaves bare stays in sight.
+    pub fn hides_thing(&self, team: TeamId, from: Pos, entity: EntityId) -> bool {
+        if self.skins.is_empty() || self.weaves.values().any(|w| w.cover.bare.contains(&entity)) {
+            return false;
+        }
+        let under = |pos: &Pos| self.hides(team, from, *pos);
+        self.veils(team, from).any(|(_, hidden)| hidden.contains(&entity))
+            || self.building.get(entity).is_some_and(|b| match &b.shape {
+                Shape::Block { pos, .. } => under(pos),
+                Shape::Line { points, .. } => points.iter().any(under),
+            })
+    }
+
     /// The closed skins that hide something from somebody of this team at `from`, and what each one hides.
     pub fn veils(&self, team: TeamId, from: Pos) -> impl Iterator<Item = (EntityId, &BTreeSet<EntityId>)> {
         self.weaves.iter().filter_map(move |(&loom, w)| {
@@ -574,6 +588,10 @@ mod tests {
         assert!(!y.w.is_covered(who(&y, on), y.loom));
     }
 
+    fn hidden_by_veil(y: &Yard, entity: EntityId) -> bool {
+        y.w.veils(TeamId(1), y.land(20_000, 0)).any(|(_, h)| h.contains(&entity))
+    }
+
     #[test]
     fn strangers_are_not_told_of_what_lies_under_it() {
         let mut y = Yard::new();
@@ -586,6 +604,12 @@ mod tests {
         assert!(!y.w.hides(TeamId(1), outside, inside) && !hidden(&y, 1, outside));
         y.weave();
         assert!(y.w.hides(TeamId(1), outside, inside) && hidden(&y, 1, outside));
+        assert!(y.w.hides_thing(TeamId(1), outside, chest) && !y.w.hides_thing(TeamId(0), outside, chest));
+        // What is built there now is hidden before the skin is reckoned again, and the eye doesn't reach in.
+        let late = y.build("chest", 0, 2500);
+        assert!(!hidden_by_veil(&y, late) && y.w.hides_thing(TeamId(1), outside, late));
+        let eve = crate::commands::Who { id: y.eve, team: TeamId(1), pos: outside };
+        assert!(y.w.sees_there(eve, inside).is_err());
         // The own team is told, and so is who stands under it. What lies beside it is told to all.
         assert!(!y.w.hides(TeamId(0), outside, inside) && !hidden(&y, 0, outside));
         assert!(!y.w.hides(TeamId(1), inside, inside) && !hidden(&y, 1, inside));
