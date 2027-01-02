@@ -36,6 +36,8 @@ pub struct Line {
     pub mood: Mood,
     /// The goods it is about, or empty.
     item: String,
+    /// How many of what was made by hand are in the bag now.
+    total: Option<f64>,
     /// The same news again takes the place of the line before.
     same: String,
     n: f64,
@@ -183,12 +185,26 @@ impl News {
             self.moment = Some(Moment { title: "news.moment.lode", name, gets, foot: None, at: now });
         }
         let item = text_of(&news["item"]).to_owned();
-        let line = Line { words: said(w, what, &news, n), mood: mood(what), item, same, n, at: now };
+        let line = Line { words: said(w, what, &news, n), mood: mood(what), item, total: None, same, n, at: now };
         self.lines.push(line.clone());
         // More than enough for a busy raid.
         let old = self.lines.len().saturating_sub(4 * SHOWN);
         self.lines.drain(..old);
         Some(line)
+    }
+
+    /// Looks how many there are now of what was made by hand.
+    pub fn count(&mut self, door: &dyn crate::Door, now: f64) {
+        let made = |l: &&mut Line| l.same.starts_with("crafted") && now - l.at < STAYS;
+        let mut lines = self.lines.iter_mut().filter(made).peekable();
+        if lines.peek().is_none() {
+            return;
+        }
+        let bag = door.ask(&json!({"ask": "bag"}));
+        for l in lines {
+            let here = list(&bag["stacks"]).iter().filter(|s| s["item"] == l.item.as_str());
+            l.total = Some(here.map(|s| num(&s["amount"])).sum());
+        }
     }
 
     /// A tall player tried what only small hands can do: the bite that helps, or what it is made of and where that grows.
@@ -253,7 +269,14 @@ impl News {
                 Mood::Good => (m::BONE, STAYS),
                 Mood::Bad => (BAD, BAD_STAYS),
             };
-            (now - l.at, l.words.clone(), colour, stays, l.item.clone())
+            let words = match l.total {
+                Some(n) => {
+                    let n = kit.words.with("craft.in_bag", &[("n", &kit.words.number(n, 0))]);
+                    format!("{}  ·  {n}", l.words)
+                }
+                None => l.words.clone(),
+            };
+            (now - l.at, words, colour, stays, l.item.clone())
         });
         let said = list(&talk["lines"]).iter().map(|l| {
             let words = format!("{}: {}", text_of(&l["name"]), text_of(&l["text"]));

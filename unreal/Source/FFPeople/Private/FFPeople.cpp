@@ -44,6 +44,12 @@ namespace
 	constexpr double ApprenticeTall = 0.9;
 	bool IsApprentice(uint32 Player) { return Player >= FF_APPRENTICES && Player < Villagers; }
 	constexpr double Peopled = 90.0; // metres
+	/// What the Smith and the Millwright have each: with hair, with the cap and for under a helmet, the same for under armour,
+	/// then the armour, and what fills its gaps.
+	constexpr const TCHAR* GuildNames[] = {TEXT(""), TEXT("_cap"), TEXT("_helm"), TEXT("_field"), TEXT("_cap_field"), TEXT("_helm_field"),
+		TEXT("_padded_head"), TEXT("_padded_body"), TEXT("_padded_limbs"), TEXT("_riveted_head"), TEXT("_riveted_body"), TEXT("_riveted_limbs"),
+		TEXT("_plate_head"), TEXT("_plate_body"), TEXT("_plate_limbs"), TEXT("_liner_body"), TEXT("_liner_limbs"), TEXT("_liner_team")};
+	constexpr int32 GuildParts = UE_ARRAY_COUNT(GuildNames), GuildField = 3, GuildArmour = 6, GuildLiner = 15, GuildTeam = 17;
 
 	template <class T> T* Asset(const TCHAR* Name)
 	{
@@ -157,6 +163,13 @@ bool AFFPeople::Load()
 		OtherFaces.Add(Asset<USkeletalMesh>(Name));
 	}
 	check(OtherFaces.Num() == FFLook::Faces - 1);
+	for (const TCHAR* Who : {TEXT("smith"), TEXT("wright")})
+	{
+		for (const TCHAR* Name : GuildNames)
+		{
+			Guild.Add(Asset<USkeletalMesh>(*FString::Printf(TEXT("SK_guild_%s%s"), Who, Name)));
+		}
+	}
 	for (const TCHAR* Name : {TEXT("SK_villager"), TEXT("SK_villager_soft"), TEXT("SK_villager_old")})
 	{
 		VillageBodies.Add(Asset<USkeletalMesh>(Name));
@@ -410,11 +423,11 @@ void AFFPeople::Paint(UMeshComponent* On, const UObject* Mesh, uint32 Metal, uin
 		const FString Name = Slots[Slot].ToString();
 		const auto Is = [&Name](const TCHAR* Start) { return Name.StartsWith(Start); };
 		// The longsword has its edges apart. Shafts are of wood or cast iron, and all fittings are cast.
-		const bool bMail = Is(TEXT("mail"));
-		const uint32 Which = bMail || Is(TEXT("steel")) || Is(TEXT("edge")) || Is(TEXT("plate")) ? Metal
+		const bool bMail = Is(TEXT("mail")) || Is(TEXT("links"));
+		const uint32 Which = bMail || Is(TEXT("steel")) || Is(TEXT("edge")) || Is(TEXT("plate")) || Is(TEXT("pewter")) ? Metal
 			: Is(TEXT("wood")) || Is(TEXT("iron_cast")) ? Handle
-			: Is(TEXT("leather")) || Is(TEXT("quilt")) || Is(TEXT("hide_dark")) ? Cloth : 0;
-		const bool bBlack = Is(TEXT("black")), bPlate = Is(TEXT("plate"));
+			: Is(TEXT("leather")) || Is(TEXT("quilt")) || Is(TEXT("hide_dark")) || Is(TEXT("felt")) ? Cloth : 0;
+		const bool bBlack = Is(TEXT("black")) || Is(TEXT("gunmetal")), bPlate = Is(TEXT("plate")) || Is(TEXT("pewter"));
 		const bool bBare = bScratched && Which == 0 && (bBlack || bPlate || Is(TEXT("steel"))); // as the mesh has it
 		if ((Which == 0 && !bBare) || Which > UE_ARRAY_COUNT(All))
 		{
@@ -505,9 +518,18 @@ void AFFPeople::Dress(FPerson& One, const FfBody& Is, const FFPerson::Fighting* 
 	const uint32 Tint = FFVillage::Dyes + FMath::Min(Look.Tint, FFVillage::Hairs - 1);
 	// The body of the worker has a cap with brown hair of its own, also from afar.
 	const bool bOwnCap = !Look.bBare && !Look.Face && !Look.Tint;
+	// The Smith and the Millwright have their own of everything. Without their models they look like anybody else.
+	const auto OfGuild = [this, &Look](int32 Which) -> USkeletalMesh*
+	{
+		const int32 At = (Look.Figure - 1) * GuildParts + Which;
+		return Look.Figure > 0 && Guild.IsValidIndex(At) ? Guild[At].Get() : nullptr;
+	};
+	// Armour goes over clothes that are made for it, which also fill what has none.
+	const bool bField = Tier(1) || Tier(2);
+	USkeletalMesh* const Figure = OfGuild((bField ? GuildField : 0) + (Tier(0) ? 2 : Look.bBare ? 0 : 1));
 	for (int32 Part = 0; Part < 3; ++Part)
 	{
-		if (Part == 0 && !Tier(0) && !bOwnCap)
+		if (!Figure && Part == 0 && !Tier(0) && !bOwnCap)
 		{
 			// No braid through a breastplate.
 			const Cut Hair = Hairs[FMath::Min(Look.Hair, FFLook::Hairs - 1)];
@@ -516,15 +538,23 @@ void AFFPeople::Dress(FPerson& One, const FfBody& Is, const FFPerson::Fighting* 
 		}
 		USkeletalMeshComponent* Piece = Worn[One.Body * 3 + Part];
 		USkeletalMesh* Mesh = Tier(Part) ? Armour[(Tier(Part) - 1) * 3 + Part].Get() : nullptr;
+		if (Figure)
+		{
+			Mesh = Tier(Part) ? OfGuild(GuildArmour + (Tier(Part) - 1) * 3 + Part) : bField && Part ? OfGuild(GuildLiner + Part - 1) : nullptr;
+		}
+		if (!Tier(Part))
+		{
+			ShowPlates(Piece, nullptr, 0); // it may have been worn armour
+		}
 		Put(Piece, Mesh);
-		if (Mesh)
+		if (Mesh && Tier(Part))
 		{
 			PaintShell(Piece, Mesh, Tier(Part), Wears->Shell[Part], Wears->Plates[Part]);
 			ShowPlates(Piece, Mesh, Wears->Plates[Part]);
 		}
 	}
 	USkeletalMeshComponent* Cloth = Sashes[One.Body];
-	USkeletalMesh* Sash = Tier(1) ? HipCloth.Get() : Kerchief.Get();
+	USkeletalMesh* Sash = Figure && bField ? OfGuild(GuildTeam) : Tier(1) ? HipCloth.Get() : Kerchief.Get();
 	const bool bAnew = One.Team != Is.team || Cloth->GetSkeletalMeshAsset() != Sash;
 	Put(Cloth, Sash);
 	if (bAnew && Sash)
@@ -536,8 +566,19 @@ void AFFPeople::Dress(FPerson& One, const FfBody& Is, const FFPerson::Fighting* 
 		}
 	}
 	// A helmet of iron closes over the chin.
-	const bool bChin = Look.Beard && FFLook::Bearded(Look.Face) && Tier(0) < 2;
+	const bool bChin = !Figure && Look.Beard && FFLook::Bearded(Look.Face) && Tier(0) < 2;
 	Wear(Beards[One.Body], bChin ? int32(Chins[Look.Beard - 1]) : INDEX_NONE, Tint);
+	if (Figure)
+	{
+		// Close by and far off the same: Unreal has simpler ones of it.
+		USkeletalMeshComponent* Body = Bodies[One.Body];
+		if (Body->GetSkeletalMeshAsset() != Figure)
+		{
+			Body->SetSkeletalMeshAsset(Figure);
+		}
+		Tone(Body, Is.look);
+		return;
+	}
 	Undress(One, Is.look, Tier(0) || !bOwnCap);
 }
 
@@ -1346,7 +1387,8 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		}
 		else if (!bMachine)
 		{
-			if (Sword && Away < SimplerFrom[1])
+			// The armour of the Smith and the Millwright only gets scratched.
+			if (Sword && Away < SimplerFrom[1] && !FFLook::Of(Is.look).Figure)
 			{
 				LosePlates(Link, One.Plates, Wears, Where, Leans * Stands, Size, Shows.Bones);
 			}

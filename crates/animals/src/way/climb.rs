@@ -8,7 +8,7 @@ use ff_base::Pos;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap};
 
-/// The side of a square of the search.
+/// The side of a square of the search, in millimetres of the land as the next ones.
 const SQUARE: i32 = 500;
 /// Straight and slanting, in thousandths of a square.
 const STRAIGHT: u32 = 1000;
@@ -58,7 +58,7 @@ impl Climb<'_> {
     /// Can a body walk from one place to the other without turning, and not only to below or above it?
     pub fn walks_straight(&self, from: Pos, to: Pos) -> bool {
         let (dx, dz) = (i64::from(to.x) - i64::from(from.x), i64::from(to.z) - i64::from(from.z));
-        let parts = (dx.abs().max(dz.abs()) / 350).max(1);
+        let parts = (dx.abs().max(dz.abs()) / i64::from(350 * self.land.ground.scale())).max(1);
         let mut y = from.y;
         let all = (1..=parts).all(|n| {
             let at = |a: i32, d: i64| (i64::from(a) + d * n / parts) as i32;
@@ -75,15 +75,18 @@ impl Climb<'_> {
 
     /// The corners of a way from one place to the other. Where none is found: of one that ends nearer to it, or nothing.
     pub fn way(&self, from: Pos, to: Pos) -> Vec<Pos> {
-        let place = |(c, r, _): Square| (from.x + c * SQUARE, from.z + r * SQUARE);
-        let storey = |y: i32| y.div_euclid(STOREY);
+        let scale = self.land.ground.scale();
+        let square = SQUARE * scale;
+        let place = |(c, r, _): Square| (from.x + c * square, from.z + r * square);
+        let storey = |y: i32| y.div_euclid(STOREY * scale);
+        let apart = |a: i32, b: i32| a.abs_diff(b) / scale.unsigned_abs();
         let far = |s: Square, y: i32| {
             let (x, z) = place(s);
             // a millimetre is two thousandths of a square
-            let (x, z) = (x.abs_diff(to.x) * 2, z.abs_diff(to.z) * 2);
+            let (x, z) = (apart(x, to.x) * 2, apart(z, to.z) * 2);
             let (short, long) = (x.min(z), x.max(z));
             // nobody climbs more than they walk
-            (short / 1000 * SLANTING + (long - short)).max(y.abs_diff(to.y) * 2)
+            (short / 1000 * SLANTING + (long - short)).max(apart(y, to.y) * 2)
         };
         let start = (0, 0, storey(from.y));
         // the height, the cost from the start, and the square before
@@ -100,7 +103,7 @@ impl Climb<'_> {
                 best = (far(at, y), at);
             }
             let (x, z) = place(at);
-            if x.abs_diff(to.x).max(z.abs_diff(to.z)) <= SQUARE as u32 && y.abs_diff(to.y) <= 2 * self.stair as u32 {
+            if x.abs_diff(to.x).max(z.abs_diff(to.z)) <= square as u32 && y.abs_diff(to.y) <= 2 * self.stair as u32 {
                 best.1 = at;
                 break;
             }

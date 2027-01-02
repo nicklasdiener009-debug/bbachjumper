@@ -391,8 +391,8 @@ impl World {
     /// Whether something stands now where its teacher stood. A step up is no hindrance.
     fn shut_off(&self, at: Pos) -> bool {
         let mut shut = false;
-        let mut space = body(at);
-        space.low.y += 600;
+        let mut space = body(at, self.scale());
+        space.low.y += 600 * self.scale();
         self.building.solids(&space, &mut |_| shut = true);
         shut
     }

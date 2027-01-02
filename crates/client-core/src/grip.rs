@@ -138,7 +138,7 @@ impl Hands {
             id,
             kept: grip.locked().into(),
             fine: grip.tool().fine().into(),
-            removing: grip.removing() as f32,
+            removing: client.hands_progress() as f32,
             look,
             felt: self.felt.as_ptr(),
             felt_count: self.felt.len(),

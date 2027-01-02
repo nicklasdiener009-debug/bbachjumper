@@ -125,7 +125,7 @@ impl World {
         if seen.fleeing {
             return Err(Refusal::Busy {});
         }
-        if !ff_animals::free_way(who.pos, pos, &(&self.woods.cleared(&self.map), &self.building)) {
+        if !ff_animals::free_way(who.pos, pos, self.scale(), &(&self.woods.cleared(&self.map), &self.building)) {
             return Err(Refusal::Blocked {}); // not through a wall
         }
         match seen.kind {
