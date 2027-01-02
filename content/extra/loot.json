@@ -705,6 +705,10 @@
      "amount": 30
     },
     {
+     "item": "plate_gauntlets",
+     "amount": 20
+    },
+    {
      "item": "barrel",
      "amount": 35
     },
@@ -715,10 +719,6 @@
     {
      "item": "fine_dagger",
      "amount": 17
-    },
-    {
-     "item": "cold_set_steel",
-     "amount": 40
     }
    ],
    "recipe_chance_pct": 35,

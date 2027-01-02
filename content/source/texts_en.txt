@@ -137,10 +137,20 @@ item.tourniquet.description | A strap and a peg to twist it. Stops heavy bleedin
 item.arrow.description | A shaft with an iron point. Every shot of a bow uses one.
 item.padded_cap.description | Quilted linen for the head. Good against blunt blows.
 item.padded_jack.description | A quilted coat for chest and belly. Good against blunt blows.
-item.padded_hose.description | Quilting for arms and legs. Good against blunt blows.
+item.padded_hose.description | Quilting for the legs. Good against blunt blows.
+item.padded_mantle.description | Quilting over the shoulders. Good against blunt blows.
+item.padded_sleeves.description | Quilting for the arms. Good against blunt blows.
+item.padded_gloves.description | Quilted gloves. Good against blunt blows.
+item.padded_belt.description | A broad quilted belt for the belly. Good against blunt blows.
+item.padded_shoes.description | Quilted shoes. Good against blunt blows.
 item.riveted_coif.description | A hood of riveted iron. Good against cuts.
 item.riveted_shirt.description | A shirt of riveted iron. Good against cuts.
 item.riveted_hose.description | Riveted iron for arms and legs. Good against cuts.
+item.riveted_mantle.description | Iron links over the shoulders. Good against cuts.
+item.riveted_sleeves.description | Riveted iron for the arms. Good against cuts.
+item.riveted_mitts.description | Riveted iron for the hands. Good against cuts.
+item.riveted_skirt.description | Riveted iron from the belt down. Good against cuts.
+item.riveted_shoes.description | Riveted iron for the feet. Good against cuts.
 item.felling_hatchet.description | A plain hatchet. Every part of it can be another one.
 item.miners_pick.description | A plain pick for veins and rock. Every part of it can be another one.
 item.field_sickle.description | A plain sickle for the harvest. Every part of it can be another one.
@@ -148,7 +158,12 @@ item.digging_spade.description | A plain spade for clay and sand. Every part of 
 item.tuned_rod.description | A plain rod with an iron tip. What the tip is of, it hears. Only prospectors feel it.
 item.plate_helm.description | A steel helm. Good against cuts and thrusts, weak to a mace.
 item.plate_breast.description | Steel for chest and belly. Good against cuts and thrusts, weak to a mace.
-item.plate_legs.description | Steel for arms and legs. Good against cuts and thrusts, weak to a mace.
+item.plate_legs.description | Steel for the legs. Good against cuts and thrusts, weak to a mace.
+item.plate_pauldrons.description | Steel for the shoulders. Good against cuts and thrusts, weak to a mace.
+item.plate_bracers.description | Steel for the arms. Good against cuts and thrusts, weak to a mace.
+item.plate_gauntlets.description | Steel for the hands. Good against cuts and thrusts, weak to a mace.
+item.plate_tassets.description | Steel from the belt down. Good against cuts and thrusts, weak to a mace.
+item.plate_sabatons.description | Steel for the feet. Good against cuts and thrusts, weak to a mace.
 item.fine_longsword.description | A longsword of good steel. It strikes harder than a plain one until it is worn out.
 item.fine_axe.description | An axe with a good steel head. It strikes harder than a plain one until it is worn out.
 item.fine_mace.description | A mace with a good steel head. It strikes harder than a plain one until it is worn out.

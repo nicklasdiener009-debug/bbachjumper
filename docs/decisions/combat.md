@@ -98,3 +98,5 @@ Against a longsword with both in plate: axe 52, mace 97, dagger 66, fists 52, sh
 reels or has just missed. A heavy punch from above takes more, and the arm is slower to strike, guard or rest after it.
 A blow from closer than 70 cm is the
 elbow, which takes breath on top; it adds no wound, so that the bare arm stays weaker than a blade. Numbers: `fight_arm_*`.
+
+**2027-01-02. Eight places for armour.** Shoulders, arms, hands, belt and feet join head, body and limbs. The three old pieces keep covering what they did, and a further piece covers a share of it in their stead (`fight_place_*_pct`: shoulders 25 of the chest, belt 30 of the belly, hands 35 of an arm, feet 35 of a leg); arms of their own cover the arms in place of the limbs. So an old set counts to the digit as before, and eight pieces of one sort weigh as much as three did. A blow on a covered part wears one of the two pieces, chosen by chance with those shares. Not chosen: new parts of the body to hit, which would change every fight, and new fields in the gear code, which would change old saves. What is on a further place is told by the piece itself and reaches a fight with the gear's other numbers.

@@ -348,13 +348,83 @@
     "weaving_shed"
    ],
    "motion": "weave",
-   "line": "Long strips of linen are quilted for arms and legs.",
+   "line": "Long strips of linen are quilted into hose.",
    "in": [
     "linen_cloth",
     "linen_thread"
    ],
    "out": [
     "padded_hose"
+   ]
+  },
+  "padded_mantle": {
+   "machines": [
+    "weaving_shed"
+   ],
+   "motion": "weave",
+   "line": "Linen is quilted into a short cape for the shoulders.",
+   "in": [
+    "linen_cloth",
+    "linen_thread"
+   ],
+   "out": [
+    "padded_mantle"
+   ]
+  },
+  "padded_sleeves": {
+   "machines": [
+    "weaving_shed"
+   ],
+   "motion": "weave",
+   "line": "Long strips of linen are quilted into sleeves.",
+   "in": [
+    "linen_cloth",
+    "linen_thread"
+   ],
+   "out": [
+    "padded_sleeves"
+   ]
+  },
+  "padded_gloves": {
+   "machines": [
+    "weaving_shed"
+   ],
+   "motion": "weave",
+   "line": "Small pieces of linen are stitched into gloves.",
+   "in": [
+    "linen_cloth",
+    "linen_thread"
+   ],
+   "out": [
+    "padded_gloves"
+   ]
+  },
+  "padded_belt": {
+   "machines": [
+    "weaving_shed"
+   ],
+   "motion": "weave",
+   "line": "Layers of linen are stitched into a broad belt.",
+   "in": [
+    "linen_cloth",
+    "linen_thread"
+   ],
+   "out": [
+    "padded_belt"
+   ]
+  },
+  "padded_shoes": {
+   "machines": [
+    "weaving_shed"
+   ],
+   "motion": "weave",
+   "line": "Thick linen soles are stitched to soft uppers.",
+   "in": [
+    "linen_cloth",
+    "linen_thread"
+   ],
+   "out": [
+    "padded_shoes"
    ]
   },
   "riveted_coif": {
@@ -397,6 +467,76 @@
    ],
    "out": [
     "riveted_hose"
+   ]
+  },
+  "riveted_mantle": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Small iron pieces are riveted onto a short cape.",
+   "in": [
+    "iron_strap",
+    "linen_cloth"
+   ],
+   "out": [
+    "riveted_mantle"
+   ]
+  },
+  "riveted_sleeves": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Small iron pieces are riveted onto sleeves.",
+   "in": [
+    "iron_strap",
+    "linen_cloth"
+   ],
+   "out": [
+    "riveted_sleeves"
+   ]
+  },
+  "riveted_mitts": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Small iron pieces are riveted onto mitts.",
+   "in": [
+    "iron_strap",
+    "linen_cloth"
+   ],
+   "out": [
+    "riveted_mitts"
+   ]
+  },
+  "riveted_skirt": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Small iron pieces are riveted into a short skirt.",
+   "in": [
+    "iron_strap",
+    "linen_cloth"
+   ],
+   "out": [
+    "riveted_skirt"
+   ]
+  },
+  "riveted_shoes": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Small iron pieces are riveted onto shoes.",
+   "in": [
+    "iron_strap",
+    "linen_cloth"
+   ],
+   "out": [
+    "riveted_shoes"
    ]
   },
   "hazel_rod": {
@@ -1380,13 +1520,83 @@
     "joiner_bench"
    ],
    "motion": "hammer",
-   "line": "Narrow plates are bent and hinged for arms and legs.",
+   "line": "Narrow plates are bent and hinged for the legs.",
    "in": [
     "steel_plate",
     "leather"
    ],
    "out": [
     "plate_legs"
+   ]
+  },
+  "plate_pauldrons": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Plates are beaten into domes and strapped together.",
+   "in": [
+    "steel_plate",
+    "leather"
+   ],
+   "out": [
+    "plate_pauldrons"
+   ]
+  },
+  "plate_bracers": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Plates are rolled round the forearm and strapped.",
+   "in": [
+    "steel_plate",
+    "leather"
+   ],
+   "out": [
+    "plate_bracers"
+   ]
+  },
+  "plate_gauntlets": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Narrow plates are hinged finger by finger.",
+   "in": [
+    "steel_plate",
+    "leather"
+   ],
+   "out": [
+    "plate_gauntlets"
+   ]
+  },
+  "plate_tassets": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Overlapping plates are hung from a leather belt.",
+   "in": [
+    "steel_plate",
+    "leather"
+   ],
+   "out": [
+    "plate_tassets"
+   ]
+  },
+  "plate_sabatons": {
+   "machines": [
+    "joiner_bench"
+   ],
+   "motion": "hammer",
+   "line": "Plates are bent to the shape of a foot.",
+   "in": [
+    "steel_plate",
+    "leather"
+   ],
+   "out": [
+    "plate_sabatons"
    ]
   },
   "fine_longsword": {
