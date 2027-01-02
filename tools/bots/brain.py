@@ -191,8 +191,11 @@ class StageBot:
         return None if None in parts else {"item": item, "machine": m, "recipe": r, "parts": parts}
 
     def can_line(self, item):
-        return self.is_open("transports", "belt_1") and self.is_open("machines", "chest") and item not in self.making \
-            and not self.is_made(item) and self.tree(item) is not None
+        # Belts come with the first tools. These players hand-feed their first machines until Moving Goods all the same:
+        # they can't yet keep a line's fire fed while they gather the price of the next step.
+        return "moving_goods" in self.v["done"] and self.is_open("transports", "belt_1") \
+            and self.is_open("machines", "chest") and item not in self.making and not self.is_made(item) \
+            and self.tree(item) is not None
 
     def is_made(self, item):
         """Is somebody else building a line for it?"""

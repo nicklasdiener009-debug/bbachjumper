@@ -13,7 +13,6 @@ the_first_field | 2 | build chest 1
 fire_and_iron | 1 | build hearth 1, run hearth iron_bar 5
 fire_and_iron | 2 | run shaping_bench iron_strap 5
 first_mine | 1 | build mine_head_1 1, driven mine_head_1 wood_engine
-first_mine | 2 | drive wood_engine 2
 moving_goods | 1 | join mine_head_1 hearth
 moving_goods | 2 | join hearth shaping_bench, run shaping_bench nail 10
 flax_and_copper | 1 | build mill 1, run mill flax_fibre 10

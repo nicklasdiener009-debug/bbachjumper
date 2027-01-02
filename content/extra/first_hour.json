@@ -80,16 +80,23 @@
     "recipes": [
      "nail",
      "iron_axe",
-     "iron_pick"
+     "iron_pick",
+     "flax_fibre",
+     "oak_bast",
+     "linen_thread",
+     "rope"
     ],
     "machines": [
      "shaping_bench",
+     "chest",
      "hand_crank",
      "wood_engine",
      "horse_mill"
     ],
     "transports": [
-     "shaft_1"
+     "shaft_1",
+     "belt_1",
+     "goods_post"
     ],
     "structures": [
      "plank_floor",
@@ -180,7 +187,6 @@
     ],
     "machines": [
      "farmstead",
-     "chest",
      "trencher_table"
     ]
    },
@@ -227,11 +233,7 @@
    ],
    "gives": {
     "recipes": [
-     "iron_strap",
-     "flax_fibre",
-     "oak_bast",
-     "linen_thread",
-     "rope"
+     "iron_strap"
     ],
     "machines": [
      "hearth"
@@ -319,16 +321,6 @@
        "like": "wood_engine"
       }
      ]
-    },
-    {
-     "text": "unlock.first_mine.task_2",
-     "done_when": [
-      {
-       "kind": "drive",
-       "like": "wood_engine",
-       "amount": 2
-      }
-     ]
     }
    ]
   },
@@ -353,10 +345,6 @@
     "recipes": [
      "wet_brick",
      "cut_stone"
-    ],
-    "transports": [
-     "belt_1",
-     "goods_post"
     ]
    },
    "tasks": [

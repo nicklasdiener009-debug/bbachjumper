@@ -443,6 +443,7 @@ for u in unlocks:
     if u["how"] == "start": closure[u["id"]] = set(); continue
     d = {x for x in direct(u) if pos[x] < pos[u["id"]]} or {unlocks[0]["id"]}
     if u["id"] in EARLY - {"first_camp"}: d = {unlocks[pos[u["id"]]-1]["id"]}   # the first steps are one path
+    if u["id"] == "fire_and_iron": d = {"first_tools"}   # farming is its own way beside industry, never a gate
     closure[u["id"]] = set().union(d, *(closure[x] for x in d))
     u["needs"] = sorted((x for x in d if not any(x in closure[y] for y in d if y != x)), key=pos.get)
 FINDS = [("tripwire",3),("goose_pen",3),("alarm_bell",4),("mirror_tower",4),("portcullis",4),("kennel",4),("clockwork_guard",3),("homing_stone",5)]
