@@ -3,7 +3,7 @@
   "stage": "walls",
   "team": [
     {"me": true, "guild": "smiths", "trades": ["mason"], "seen": true, "worn": [0, 1, 0]},
-    {"name": "Ash", "guild": "carters", "trades": ["porter", "rider"], "to": [38, 22], "seen": true, "look": [3, 0, 2, 0, 0, 0, 0, 0], "worn": [2, 2, 1]},
+    {"name": "Ash", "guild": "carters", "trades": ["porter", "rider"], "to": [38, 22], "seen": true, "look": [3, 0, 2, 0, 0, 0, 0, 0, 0], "worn": [2, 2, 1]},
     {"name": "Linden", "to": [-640, 410]}
   ],
   "guild": "smiths", "side_guild": "", "works_made": ["long_bellows", "banked_fire"], "works_used": ["long_bellows"],

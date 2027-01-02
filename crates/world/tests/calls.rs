@@ -47,6 +47,13 @@ fn go(g: &mut Game, who: PlayerId, call: &Call) {
     g.me = me;
 }
 
+/// Hands over all that is wanted and in the bag.
+fn give(g: &mut Game, who: PlayerId, call: &Call) {
+    let item = g.item(&wanted(g, call));
+    let amount = g.w.players().get(who).unwrap().bag.count(item);
+    g.try_as(who, PlayerCommand::GiveToCall { item, amount }).unwrap();
+}
+
 fn answered(events: &[Event]) -> Vec<TeamId> {
     events.iter().filter_map(|e| if let Event::CallAnswered { team, .. } = e { Some(*team) } else { None }).collect()
 }
@@ -64,11 +71,22 @@ fn coming_gives_a_gift_and_bringing_the_goods_wins_the_prize() {
     go(&mut g, ada, &call);
     g.run(2 * SECOND);
     let share = g.w.calls()[0].teams[&TeamId(0)].clone();
+    assert_eq!((share.given, g.has(&item)), (0, 200), "standing there takes nothing");
+    let some = PlayerCommand::GiveToCall { item: g.item(&item), amount: 50 };
+    g.act(some);
+    assert_eq!((g.w.calls()[0].teams[&TeamId(0)].given, g.has(&item)), (50, 150), "as much as she says");
+    assert!(
+        g.try_as(ada, PlayerCommand::GiveToCall { item: g.item(&item), amount: 151 }).is_err(),
+        "not what she lacks"
+    );
+    give(&mut g, ada, &call);
+    let share = g.w.calls()[0].teams[&TeamId(0)].clone();
     assert_eq!((share.given, share.answered, g.has(&item)), (200, false, 0), "what she had is handed over");
     let gifted: u32 = g.w.content().parts.iter().map(|p| g.w.players().get(ada).unwrap().bag.count(p.item)).sum();
     assert!(gifted >= g.w.content().calls[0].gift_parts.min(1), "the gift for coming");
 
     g.conjure(&[&item, &item]);
+    give(&mut g, ada, &call);
     g.run(2 * SECOND);
     let seen = g.w.take_events();
     assert_eq!(answered(&seen), [TeamId(0)]);
@@ -102,7 +120,11 @@ fn each_team_wins_for_itself_and_the_next_one_is_another() {
     }
     g.w.take_events();
     for who in [ada, eve] {
+        let item = g.item(&item);
+        let far = g.try_as(who, PlayerCommand::GiveToCall { item, amount: 1 });
+        assert_eq!(far, Err(Refusal::TooFar {}));
         go(&mut g, who, &call);
+        give(&mut g, who, &call);
     }
     g.run(2 * SECOND);
     let teams = &g.w.calls()[0].teams;
@@ -124,6 +146,7 @@ fn a_save_keeps_it_halfway() {
         g.conjure(&[&item]);
         let ada = g.me;
         go(&mut g, ada, &call);
+        give(&mut g, ada, &call);
         g.run(2 * SECOND);
         g
     };

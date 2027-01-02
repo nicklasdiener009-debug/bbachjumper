@@ -1,15 +1,15 @@
 //! The great fair, the plague and the siege: far rarer than a find and worth far more.
 //! Everybody learns where, well ahead. A team that gets there gets a gift, and a team that
 //! carries the wanted goods there gets the prize: each team on its own, so that all may
-//! win. Bringing takes no command: what is in the bags of those who stand there is handed
-//! over.
+//! win. Coming takes no command. Goods leave a bag only when its player hands them over there.
 //!
 //! Only time with somebody in the world counts. When, where and what follow from the seed of
 //! the world alone.
 
+use crate::commands::Who;
 use crate::state::LAST_STEP;
 use crate::{LoadError, World};
-use ff_api::{Audience, Event, TeamId};
+use ff_api::{Audience, Event, Refusal, TeamId};
 use ff_base::{wire_struct, Pos, Rng, STEPS_PER_SECOND, STEPS_PER_TICK};
 use ff_content::{CallKind, Content, ItemId};
 use std::collections::BTreeMap;
@@ -177,7 +177,6 @@ impl World {
             for (team, members) in self.around(call.pos, rules.radius_mm) {
                 if on {
                     self.come_to_call(at, team);
-                    self.bring_to_call(at, team, &members);
                 }
                 let Some(share) = self.calls.list[at].teams.get_mut(&team) else { continue };
                 let mut left = std::mem::take(&mut share.left);
@@ -207,27 +206,30 @@ impl World {
         self.calls.list[at].teams.insert(team, Share { left, ..Share::default() });
     }
 
-    /// Takes what is wanted out of the bags of those who are there, and gives the prize once
-    /// it is all brought.
-    fn bring_to_call(&mut self, at: usize, team: TeamId, members: &[ff_api::PlayerId]) {
+    /// A player hands over what is wanted at the call they stand at: no more than is still asked. The prize comes
+    /// once it is all there.
+    pub(crate) fn give_to_call(&mut self, who: Who, item: ItemId, amount: u32) -> Result<(), Refusal> {
+        let (played, team) = (self.calls.played, who.team);
+        let radius_mm = rules(&self.content, self.scale()).radius_mm;
+        let on = |c: &Call| (c.begins..c.ends).contains(&played);
+        let at = self.calls.list.iter().position(on).ok_or(Refusal::NotPossibleHere {})?;
+        if !self.around(self.calls.list[at].pos, radius_mm).get(&team).is_some_and(|m| m.contains(&who.id)) {
+            return Err(Refusal::TooFar {});
+        }
+        self.come_to_call(at, team);
         let call = &self.calls.list[at];
-        let (Some(which), Some(share)) = (self.call_kind(call), call.teams.get(&team)) else { return };
-        if share.answered {
-            return;
-        }
+        let (Some(which), Some(share)) = (self.call_kind(call), call.teams.get(&team)) else {
+            return Err(Refusal::NotPossibleHere {});
+        };
         let kind = self.content.calls[which].clone();
-        let mut given = share.given;
-        for id in members {
-            let has = self.players.get(*id).map_or(0, |p| p.bag.count(kind.wants));
-            let take = has.min(kind.amount.saturating_sub(given));
-            if take == 0 {
-                continue;
-            }
-            if self.players.bag_mut(*id).is_some_and(|bag| bag.take(&vec![(kind.wants, take)]).is_ok()) {
-                given += take;
-                self.count(|b| &mut b.delivered, &[(kind.wants, take)]);
-            }
+        let take = amount.min(kind.amount.saturating_sub(share.given));
+        if share.answered || kind.wants != item || take == 0 {
+            return Err(Refusal::NotPossibleHere {});
         }
+        let given = share.given + take;
+        let bag = self.bag_with(who, |bag| bag.take(&vec![(item, take)]))?;
+        self.set_bag(who, bag);
+        self.count(|b| &mut b.delivered, &[(item, take)]);
         let done = given >= kind.amount;
         let mut prize = BTreeMap::new();
         if done {
@@ -245,6 +247,7 @@ impl World {
                 *share.left.entry(item).or_default() += amount;
             }
         }
+        Ok(())
     }
 
     /// A kind that the content no longer has goes, so that the world still opens.
