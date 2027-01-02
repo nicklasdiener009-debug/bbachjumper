@@ -69,7 +69,24 @@ namespace FFPerson
 		F.Turn = LooksUp(Is.yaw);
 		F.bLies = Is.doing == FF_LIES;
 		F.bReels = Is.doing == FF_REELS;
-		F.bGuards = Is.doing == FF_GUARDS;
+		F.bGuards = Is.doing == FF_GUARDS || uint32_t(Is.doing) == Grips::DucksGuarding;
+		F.bDucks = uint32_t(Is.doing) == Grips::Ducks || uint32_t(Is.doing) == Grips::DucksGuarding;
+		if (uint32_t(Is.doing) >= Grips::Kicks && uint32_t(Is.doing) <= Grips::Shoves) { F.Kick = uint32_t(Is.doing); }
+		if constexpr (requires { Is.spent; Is.since; })
+		{
+			if (F.bDucks) { F.Leans = uint32_t(Is.spent) == 1 ? 1.f : uint32_t(Is.spent) == 2 ? -1.f : 0.f; }
+			if (F.Kick) { F.Since = Is.since; }
+		}
+		// Older libraries end with lying out of the fight.
+		if (uint32_t(Is.doing) >= Grips::KnockedDown && uint32_t(Is.doing) <= Grips::IsPinned)
+		{
+			F.Hold = uint32_t(Is.doing);
+			if constexpr (requires { Is.spent; Is.since; })
+			{
+				F.Begins = uint32_t(Is.spent);
+				F.Since = Is.since;
+			}
+		}
 		if constexpr (requires { Is.weapon; })
 		{
 			F.Weapon = uint32_t(Is.weapon);

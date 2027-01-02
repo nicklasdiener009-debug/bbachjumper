@@ -18,6 +18,7 @@ mod gear_news;
 mod guesses;
 mod guest;
 mod hours;
+mod invite;
 mod keep;
 mod matchmaking;
 mod names;
@@ -34,6 +35,7 @@ mod talk;
 mod voice;
 
 pub use game::{Entry, Game};
-pub use owner::{Owner, Person, Wish};
+pub use invite::Rights;
+pub use owner::{Invited, Owner, Person, Wish};
 pub use run::{run, Speed, Stop};
 pub use server::{Options, Server};

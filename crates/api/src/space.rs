@@ -85,6 +85,15 @@ pub trait Ground {
     fn floor(&self, at: Pos) -> i32 {
         self.height(at.x, at.z)
     }
+    /// What a building at `at` may rest on: that ground, or a part of the landscape that is made to be built on and lies
+    /// right under `at`, such as an old stump.
+    fn bearing(&self, at: Pos) -> i32 {
+        self.floor(at)
+    }
+    /// Whether a spring to drink from wells up this close, over the ground and in height.
+    fn spring(&self, _at: Pos, _reach: [i32; 2]) -> bool {
+        false
+    }
     /// 0 above ground, else the level of the mine that this place is in.
     fn storey(&self, _at: Pos) -> u8 {
         0

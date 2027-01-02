@@ -88,4 +88,4 @@ def blocks(t):
         along(line, r, .30)
     x, z, wide, high = STUMP
     for a, b in ((1, .38), (.92, .70), (.70, .92), (.38, 1)):
-        t.box("crag", x - wide * a * .95, z - wide * b * .95, x + wide * a * .95, z + wide * b * .95, -.4, high)
+        t.box("ledge", x - wide * a * .95, z - wide * b * .95, x + wide * a * .95, z + wide * b * .95, -.4, high)

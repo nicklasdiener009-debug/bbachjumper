@@ -1,7 +1,7 @@
 //! Day, night and weather for an engine, and a way to hold them still for a film.
 
 use ff_client_core::Client;
-use ff_weather::{tick_of, Turned, Weather, ALL, DEGREE};
+use ff_weather::{tick_of, River, Turned, Weather, ALL, DEGREE};
 
 /// The same fields as in `ff_weather.h`.
 #[repr(C)]
@@ -26,6 +26,8 @@ pub struct FfWeather {
     pub dry: f32,
     pub turned: f32,
     pub snow: f32,
+    /// How high the rivers run: -1 low, 0 as usual, 1 high.
+    pub river: f32,
 }
 
 /// How the leading team has turned the hour, as the server told it.
@@ -51,6 +53,11 @@ pub fn weather(tick: u64, year: [u16; 3], turned: Turned, held: &str) -> Result<
     let mut out = face(&turned.at(0, tick));
     // The season goes by the game's own time, not by a held clock.
     [out.dry, out.turned, out.snow] = year.map(|share| f32::from(share) / 1000.0);
+    out.river = match turned.river(tick, year[0] >= 500) {
+        River::Normal => 0.0,
+        River::Low => -1.0,
+        River::High => 1.0,
+    };
     let known = |name: &str| held.0.iter().find(|h| h.0 == name).map(|h| h.1);
     let (rain, cloud, wet) = (known("rain"), known("cloud").is_some(), known("wet").is_some());
     for (name, value) in [
@@ -123,6 +130,7 @@ fn face(w: &Weather) -> FfWeather {
         dry: 0.0,
         turned: 0.0,
         snow: 0.0,
+        river: 0.0,
     }
 }
 

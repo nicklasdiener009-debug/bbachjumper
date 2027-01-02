@@ -7,6 +7,7 @@ mod land;
 mod mine;
 mod pack;
 mod test_map;
+mod trees;
 
 pub use blocks::{Block, Blocks, Spot};
 pub use chute::flat_way;
@@ -15,11 +16,12 @@ pub use land::{Kind, Land, Thing, ThingKind, CELL_MM, TILE_CELLS, TILE_MM, WATER
 use mine::SHAFT_REACH_MM;
 pub use mine::{Mine, LEVELS};
 pub use pack::{Pack, PackDeposit, Place, Site};
+pub use trees::{Cleared, Felled, Public, Trunk};
 
 use ff_api::{Box3, BuildKind, DepositId, Ground, SiteId, Solids, TeamId};
 use ff_base::{wire_struct, Bad, Pos, StateHash};
 use ff_content::{Content, Machine, ResourceId};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 
 /// Who has stepped out of the cage stands so far from the middle of the shaft, on the half they took it from.
 const CAGE_STEP_MM: i32 = 2000;
@@ -86,7 +88,17 @@ pub struct Map {
     rock: Blocks,
     deep: Blocks,
     frames: Blocks,
+    /// The blocks that buildings may rest on, and where springs well up.
+    ledges: Vec<Box3>,
+    springs: Vec<Pos>,
 }
+
+/// The kind of block that is made to be built on: an old stump, a fallen trunk, a wall's top (world/old_places.py).
+const LEDGE: &str = "ledge";
+/// The kind of spot at which there is water to drink, without end.
+const SPRING: &str = "spring";
+/// Whoever aims at the top of such a block may mean a place this far under it.
+const ON_TOP_MM: i32 = 200;
 
 impl Map {
     /// A small made-up map for tests and first play: gentle hills, a steep hill, flat
@@ -115,8 +127,12 @@ impl Map {
         if deposits.len() + below.len() < usize::from(u16::MAX) {
             deposits.extend(below);
         }
+        let blocks = &pack.blocks;
+        let bears = |b: &&Block| blocks.kinds[usize::from(b.kind)] == LEDGE;
+        let ledges = blocks.all().iter().filter(bears).map(|b| Box3 { low: b.low, high: b.high }).collect();
+        let springs = blocks.spots.iter().filter(|s| s.kind == SPRING).map(|s| s.pos).collect();
         let [rock, deep, frames] = mine::blocks(&mines, pack.land.scale());
-        Ok(Self { pack, deposits, mines, rock, deep, frames })
+        Ok(Self { pack, deposits, mines, rock, deep, frames, ledges, springs })
     }
 
     /// The same land with so many steps of `Pos` to each of its millimetres: how many times smaller than the
@@ -456,13 +472,26 @@ impl Ground for Map {
     fn taken(&self, area: &Box3) -> bool {
         let mut rock = false;
         self.rock.solids(area, &mut |_| rock = true);
-        rock || self.great_clock_foundations().is_some_and(|h| h.overlaps(area))
+        // On a part that bears buildings one may stand, a little sunk in, but not go through it.
+        let within = |b: &Box3| b.overlaps(area) && b.high.y > area.low.y.saturating_add(ON_TOP_MM);
+        rock || self.ledges.iter().any(within) || self.great_clock_foundations().is_some_and(|h| h.overlaps(area))
     }
     fn floor(&self, at: Pos) -> i32 {
         match mine::level_of(&self.mines, &self.pack.land, at) {
             Some((mine, level)) => mine.floor_of(level),
             None => self.height(at.x, at.z),
         }
+    }
+    fn bearing(&self, at: Pos) -> i32 {
+        let on = |b: &&Box3| {
+            let over = |v, low, high| (low..=high).contains(&v);
+            over(at.x, b.low.x, b.high.x) && over(at.z, b.low.z, b.high.z) && at.y >= b.high.y.saturating_sub(ON_TOP_MM)
+        };
+        self.ledges.iter().filter(on).map(|b| b.high.y).fold(self.floor(at), i32::max)
+    }
+    fn spring(&self, at: Pos, [far, high]: [i32; 2]) -> bool {
+        let near = |a: i32, b: i32, most: i32| a.abs_diff(b) <= most as u32;
+        self.springs.iter().any(|s| near(s.x, at.x, far) && near(s.z, at.z, far) && near(s.y, at.y, high))
     }
     fn storey(&self, at: Pos) -> u8 {
         mine::level_of(&self.mines, &self.pack.land, at).map_or(0, |(_, level)| level)
@@ -492,27 +521,5 @@ impl Map {
         if let Some(house) = self.great_clock_foundations().filter(|h| h.overlaps(area)) {
             each(&house);
         }
-    }
-}
-
-/// The feet of the trees and rocks that are down just now: x, y and z.
-pub type Felled = BTreeSet<(i32, i32, i32)>;
-
-/// The solid things of a map without those that were felled. The map itself never changes, so
-/// that worlds can share one.
-#[derive(Clone, Copy)]
-pub struct Cleared<'a> {
-    pub map: &'a Map,
-    pub felled: &'a Felled,
-}
-
-impl Solids for Cleared<'_> {
-    fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
-        self.map.land().standing(area, &mut |_, foot, solid| {
-            if !self.felled.contains(&(foot.x, foot.y, foot.z)) {
-                each(solid);
-            }
-        });
-        self.map.stands_from_the_start(area, each);
     }
 }

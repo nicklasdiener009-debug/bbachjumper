@@ -1,9 +1,10 @@
 """A slender derrick of oak with a bell-shaped line stands over the seep. Below it the walking beam: its curved head draws
 the pump rod by a chain, its rear end is pushed by the connecting rod from the crank. The drive shaft runs through at
-height 1.5; its pinion of 13 teeth turns the wheel of 39 on the crank axle, one stroke in three turns. The oil rises
-into a lead settling box and leaves north through the pipe.
+height 1.5; its pinion of 13 teeth turns the wheel of 39 on the crank axle, one stroke in three turns. With each
+stroke oil gushes from the spout into an open settling trough, runs over its weir and leaves north through the pipe.
 """
 from parts.machine import *
+from parts.works import falling, while_runs
 from power.common import pipe, pipe_end
 from oil_well import sizes as s
 
@@ -41,7 +42,7 @@ def derrick():
     for sx in (-1, 1):
         for sy in (-1, 1):
             pts = [(sx * leg(z), WELL[1] + sy * leg(z), z) for z in (.5, 2, 3.8, 5.8, 8, 10.5, 13.2, 16, TOP)]
-            sweep("oak", pts, rect(.22, .22), edge=.014)
+            sweep("oak", pts, rect(.34, .34), edge=.024)
     stages = (.6, 3.6, 6.4, 9.4, 12.6, 15.8, TOP)
     for i, z in enumerate(stages[1:]):
         h = leg(z)
@@ -50,17 +51,17 @@ def derrick():
             with placed((0, WELL[1], 0), turned(0, 0, pi / 2 * k)):
                 open_here = k == 2 and 5 < z < 9.5          # the beam goes through the north side
                 if not open_here:
-                    beam("oak", (-h, -h, z), (h, -h, z), .12, .12, edge=.01)
+                    beam("oak", (-h, -h, z), (h, -h, z), .20, .24, edge=.016)
                 for sx in (-1, 1):
-                    nut((sx * h, -h - .12, z), towards((0, -1, 0)), .045)
+                    nut((sx * h, -h - .18, z), towards((0, -1, 0)), .045)
                 g = leg(low)
                 if k != 2 or not 3.7 < z < 12:
                     if i == 0:
                         line = [(-g + .05, 0)] + pointed(2 * g - .1, 1.1, 12, .8) + [(g - .05, 0)]
                         sweep("iron_forged", [(x, -(g + h) / 2, low + y * min(1, (z - low) / tip(2 * g - .1, 1.1, .8))) for x, y in line], rect(.05, .06), edge=.005)
                     else:
-                        rod("iron_forged", (-g, -g, low), (h, -h, z), .022, 8, edge=0)
-                        rod("iron_forged", (g, -g, low), (-h, -h, z), .022, 8, edge=0)
+                        rod("iron_forged", (-g, -g, low), (h, -h, z), .034, 8, edge=0)
+                        rod("iron_forged", (g, -g, low), (-h, -h, z), .034, 8, edge=0)
     beam("oak", (-.55, WELL[1] - .42, TOP + .08), (.55, WELL[1] - .42, TOP + .08), .2, edge=.015)
     beam("oak", (-.55, WELL[1] + .42, TOP + .08), (.55, WELL[1] + .42, TOP + .08), .2, edge=.015)
     for x in (-.35, .35):
@@ -139,17 +140,30 @@ def head():
     for k in range(6):
         a = pi / 3 * k
         nut((x + .53 * math.cos(a), py + .53 * math.sin(a), .72), None, .05)
-    pipe([(x, py, 1.02), (-1.35, py, 1.02), (-1.35, -2.4, 1.02)], radius=.10, bend=.25)
-    for i, (w, z) in enumerate(((1.3, .55), (1.3, 1.45))):
-        box("iron_cast", (w + .06, 1.66, .08), (-1.75, -1.8, z), edge=.02)
-    box("copper_old", (1.3, 1.6, .9), (-1.75, -1.8, 1.0), edge=.04)
-    for yy in (-2.5, -1.8, -1.1):
-        box("iron_forged", (1.34, .08, .96), (-1.75, yy, 1.0), edge=.006)
-    for xx in (-2.25, -1.25):
-        for yy in (-2.45, -1.15):
-            box("stone_cut", (.24, .24, .52), (xx, yy, .26), edge=.03)
+    tx, ty = s.TROUGH
+    pipe([(x, py, 1.02), (-.95, py, 1.02), (-.95, py, 1.72), (-1.12, py, 1.84)], radius=.11, bend=.18, rings=[((-.95, py, 1.4), (0, 0, 1))])
+    # the open trough on stones: a deep part and, behind the weir, the part that the pipe draws from
+    for yy in (ty - 1.1, ty + 1.1):
+        box("stone_cut", (1.5, .42, .56), (tx, yy, .28), edge=.03)
+    box("oak", (1.5, 3.2, .09), (tx, ty, .60), edge=.01)
+    for k in (-1, 1):
+        box("oak", (.09, 3.2, .58), (tx + k * .70, ty, .93), edge=.014)
+        box("oak", (1.5, .09, .58), (tx, ty + k * 1.56, .93), edge=.014)
+        for yy in (-1.2, 0, 1.2):
+            box("iron_forged", (.03, .10, .62), (tx + k * .755, ty + yy, .93), edge=.004)
+            bolt((tx + k * .77, ty + yy, 1.12), towards((k, 0, 0)), .04, "bronze")
+    box("oak", (1.32, .08, .44), (tx, ty + .75, .86), edge=.010)                    # the weir
+    box("copper_old", (1.34, .12, .03), (tx, ty + .75, 1.09), edge=.004)
+    box("iron_cast", (1.34, 2.28, .03), (tx, ty - .42, 1.10), edge=0)               # oil to the brim
+    box("iron_cast", (1.34, .76, .03), (tx, ty + 1.15, .86), edge=0)
+    with while_runs("weir"):
+        falling([(tx, ty + .72, 1.125), (tx, ty + .82, 1.11), (tx, ty + .87, 1.0), (tx, ty + .89, .87)], 1.2, .04, surface="iron_cast", across=(1, 0, 0))
+    with moving("gush", s.SPOUT, gush=True):
+        low = s.SPOUT[2] - 1.10
+        sweep("iron_cast", [(.02, 0, .01), (-.10, 0, -.02), (-.20, 0, -.16), (-.27, 0, -.40), (-.31, 0, -low)], circle(.085, 14))
+        lathe("iron_cast", [(0, .05), (.10, .045), (.20, .015), (.28, 0), (0, 0)], (-.31, 0, -low + .01), sides=20)
     pipe_end((-2.5, 6.0, 2.5), (0, 1, 0))
-    pipe([(-2.3, -1.4, 1.45), (-2.3, -1.4, 2.5), (-2.5, -.6, 2.5), (-2.5, 5.86, 2.5)], rings=[((-2.5, 3.0, 2.5), (0, 1, 0))])
+    pipe([(tx, ty + 1.2, .80), (tx, ty + 1.2, 2.5), (-2.5, ty + 2.1, 2.5), (-2.5, 5.86, 2.5)], rings=[((-2.5, 3.0, 2.5), (0, 1, 0))])
     for yy in (1.8, 4.8):
         beam("oak", (-2.5, yy, 0), (-2.5, yy, 2.28), .2, edge=.012)
         box("stone_cut", (.4, .4, .2), (-2.5, yy, .1), edge=.03)

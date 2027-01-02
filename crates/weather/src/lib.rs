@@ -5,11 +5,14 @@
 //! computers. It decides nothing in the game; whoever wants rain to matter one day can ask here on the server.
 
 mod day;
+mod river;
 mod spells;
 mod turned;
 
 pub use day::{tick_of, Light, DAWN, DUSK};
+pub use river::River;
 pub use spells::Kind;
+pub(crate) use spells::SPELL as SPELL_TICKS;
 pub use turned::{Turned, RUN_TICKS, STORM_TICKS};
 
 use ff_base::TICKS_PER_SECOND;

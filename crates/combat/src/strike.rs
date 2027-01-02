@@ -1,5 +1,7 @@
 //! The rules of a strike and a guard: which part comes next, and what each one leads to.
 use crate::fighter::*;
+use crate::hold::{runs, stagger_now};
+use crate::kick::{begin, long};
 use crate::maths::*;
 use crate::numbers::{Ready, Rules, Spell};
 use ff_content::Stat;
@@ -49,6 +51,10 @@ pub fn stops(r: &Rules, d: &Fighter, striker: &Fighter) -> bool {
 }
 /// A strike was stopped by a guard.
 pub fn blocked(r: &Rules, f: &mut Fighter, parry: bool) {
+    if matches!(f.phase, DOWN | HOLD) {
+        // whoever was knocked down since then has lost that strike anyway
+        return;
+    }
     if parry {
         f.enter(OPEN);
         f.t = r.strike.broken - r.strike.open;
@@ -107,6 +113,7 @@ pub fn decide(r: &Rules, f: &mut Fighter, i: &Input) -> Plan {
         f.aim_vy = 0;
         f.aim_vp = 0;
         f.guard = 0;
+        (f.low, f.lean) = (0, 0);
         f.phase = FREE;
         let weak = r.strength_pct.light;
         return Plan { yaw: f.yaw, pitch: r.limits.pitch_low * 1000, reach: 0, accel: weak, top: weak, lift: 0 };
@@ -120,11 +127,15 @@ pub fn decide(r: &Rules, f: &mut Fighter, i: &Input) -> Plan {
         f.t = (f.t + 1).min(1_000_000);
     }
     f.locked = (f.locked - 1).max(0);
+    f.steady = (f.steady - 1).max(0);
     f.quick = (f.quick - 1).max(0);
     let side = side_of(i64::from(i.yaw), i64::from(i.pitch));
     next_phase(r, f, i, side);
+    duck(r, f, i);
     raise_guard(r, f, i, side);
-    f.braced = f.guard > 0;
+    if f.phase != HOLD {
+        f.braced = f.guard > 0;
+    }
     f.power = i.buttons & POWER != 0;
 
     let mut plan = place(r, f, i);
@@ -148,7 +159,100 @@ pub const LOOSED: i64 = 2;
 pub const LOOSED_QUICK: i64 = 3;
 pub const LOOSED_LONG: i64 = 4;
 
+/// Is this a punch that was held back, on its way or just done?
+fn heavy(r: &Rules, f: &Fighter) -> bool {
+    f.act == 1 && matches!(f.phase, SWING | RECOVER) && r.weapon_is_fists(f)
+}
+/// Puts somebody on the ground, unless they have only just got up. Says whether it did.
+pub fn knock_down(r: &Rules, f: &mut Fighter) -> bool {
+    if !f.alive || f.bare || matches!(f.phase, DOWN | HOLD) || f.steady > 0 || r.ground.lie_steps == 0 {
+        return false;
+    }
+    f.enter(DOWN);
+    (f.spent, f.down, f.taken) = (LIES, 0, 0);
+    (f.guard, f.beat, f.quick, f.dodge) = (0, 0, 0, 0);
+    true
+}
+
+/// Somebody who lay there gets up now.
+pub(crate) fn rise(r: &Rules, f: &mut Fighter) {
+    f.enter(DOWN);
+    (f.spent, f.down, f.steady) = (RISES, r.ground.lie_steps, 0);
+}
+
+/// On the ground: guard covers up, a step aside rolls away, and strike or any step gets up at once for some breath.
+/// Whoever does nothing gets up a little later for nothing, so nobody can be kept down.
+fn on_ground(r: &Rules, f: &mut Fighter, i: &Input) {
+    let g = &r.ground;
+    let (l, w) = (i64::from(i.left), i64::from(i.forward));
+    let moves = hyp(l, w) > 20;
+    f.down = (f.down + 1).min(10_000);
+    let then = |f: &mut Fighter, what: i64, cost: i64| {
+        f.stamina -= cost;
+        if cost > 0 {
+            f.rest = 0;
+        }
+        f.enter(DOWN);
+        f.spent = what;
+    };
+    let pays = |cost: i64| f.stamina >= cost * 1000;
+    match f.spent {
+        // heavy armour is slow to get up in
+        RISES if f.t >= g.rise_steps * 100 / r.light(f).max(1) => {
+            f.enter(FREE);
+            (f.spent, f.down, f.taken, f.steady) = (0, 0, 0, g.steady_steps);
+        }
+        RISES => {}
+        ROLLS if f.t >= g.roll_steps => then(f, RISES, 0),
+        ROLLS => {}
+        _ if f.down >= g.lie_steps => then(f, RISES, 0),
+        _ if f.down >= g.stun_steps && i.buttons & DODGE != 0 && pays(g.roll_cost) => {
+            let h = hyp(l, w).max(1);
+            (f.dodge_x, f.dodge_z) = if moves { (l * 100 / h, w * 100 / h) } else { (0, -100) };
+            then(f, ROLLS, g.roll_cost * 1000)
+        }
+        _ if i.buttons & BRACE != 0 => f.spent = COVERS,
+        _ if f.down >= g.stun_steps && (moves || i.buttons & POWER != 0) && pays(g.rise_cost) => {
+            then(f, RISES, g.rise_cost * 1000)
+        }
+        _ => f.spent = LIES,
+    }
+}
+
+/// So much of a blow somebody feels who is on the ground: less if they cover up, and one fall has an end.
+pub(crate) fn on_the_fallen(r: &Rules, f: &Fighter, damage: i64) -> i64 {
+    if !matches!(f.phase, DOWN | HOLD) {
+        return damage;
+    }
+    let felt = if f.phase == DOWN && f.spent == COVERS { damage * r.ground.cover_pct / 100 } else { damage };
+    felt.min(left_to_take(r, f))
+}
+/// The most that somebody can still lose now, in hundredths of a point.
+pub fn left_to_take(r: &Rules, f: &Fighter) -> i64 {
+    if matches!(f.phase, DOWN | HOLD) {
+        (r.life * r.ground.most_pct - f.taken).max(0)
+    } else {
+        i64::MAX
+    }
+}
+
 fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
+    if f.phase == FREE && begin(r, f, i) {
+        return;
+    }
+    match f.phase {
+        KICK_PHASE => {
+            if f.t >= long(r, f) {
+                f.enter(FREE);
+                f.spent = 0;
+            }
+            return;
+        }
+        DOWN => return on_ground(r, f, i),
+        // that is for the server to say
+        HOLD => return,
+        _ => {}
+    }
     let k = &r.strike;
     let (hit, guard) = (i.buttons & POWER != 0, i.buttons & BRACE != 0);
     if let Some(ready) = r.readies(f).filter(|_| f.phase != OPEN) {
@@ -175,7 +279,14 @@ fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
                 f.spent = -k.wind_redirect.max(left);
             } else if !hit && f.t >= -f.spent {
                 // the commitment: from here on the side can't change
-                f.stamina = (f.stamina - r.strike_cost(f)).max(0);
+                let heavy = r.punch.heavy_steps > 0
+                    && r.weapon_is_fists(f)
+                    && !f.stab
+                    && f.t >= -f.spent + r.punch.heavy_steps
+                    && f.stamina >= r.strike_cost(f) + r.punch.heavy_cost * 1000;
+                f.act = i64::from(heavy);
+                let cost = r.strike_cost(f) + if heavy { r.punch.heavy_cost * 1000 } else { 0 };
+                f.stamina = (f.stamina - cost).max(0);
                 f.rest = 0;
                 f.enter(SWING);
                 f.spent = 0;
@@ -185,6 +296,11 @@ fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
         }
         SWING => {
             if f.t > k.hang + k.cut {
+                if f.spent == 0 && runs(r, f, hyp(f.vx, f.vz) / MM) {
+                    // whoever runs at somebody and finds nobody stumbles on
+                    stagger_now(r, f, r.hold.fail_steps);
+                    return;
+                }
                 f.enter(RECOVER);
                 // one that ended at a wall is a miss
                 f.spent = f.spent.max(0);
@@ -199,7 +315,12 @@ fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
                 (_, true) => k.recover_stab,
                 _ => k.recover,
             } * r.weapon(f).pace_pct
-                / 100;
+                / 100
+                * if heavy(r, f) { r.punch.heavy_recover_pct } else { 100 }
+                / 100
+                // whoever is weighed down is slower to be ready again
+                * 100
+                / r.light(f).max(1);
             if guard && f.t >= k.guard_after || f.t >= long {
                 f.enter(FREE);
                 f.spent = 0;
@@ -212,6 +333,20 @@ fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
             }
         }
     }
+}
+
+/// Head and chest go down while nothing else is under way, and to a side with a step there that is not taken.
+fn duck(r: &Rules, f: &mut Fighter, i: &Input) {
+    let d = &r.duck;
+    let down = d.steps > 0 && i.buttons & DUCK != 0 && f.phase == FREE && f.stamina > 0;
+    f.low = if down { (f.low + 1).min(d.steps) } else { (f.low - 1).max(0) };
+    // the same side as a step would go to
+    let to = if down && leans(i) { i64::from(i.left.signum()) * d.lean_mm } else { 0 };
+    f.lean = toward(f.lean, to, (d.lean_mm / d.steps.max(1)).max(1));
+}
+/// A step to a side that keeps the feet where they are.
+fn leans(i: &Input) -> bool {
+    i.left.unsigned_abs() > 50 && i.forward.unsigned_abs() <= 20
 }
 
 /// A bow is drawn as long as strike is held and looses when it is let go; a staff's spell is called the same way. Let
@@ -380,7 +515,7 @@ fn place(r: &Rules, f: &Fighter, i: &Input) -> Plan {
             let long = if f.spent == 0 { k.recover_miss } else { k.recover } * r.weapon(f).pace_pct / 100;
             plan(f.path(wish, [0, 0], long), at_ease(r, i), strong, 0)
         }
-        OPEN => {
+        OPEN | DOWN | HOLD | KICK_PHASE => {
             let slumped = f.path([f.from[0] / 2, -25_000], [0, 0], 14);
             plan(slumped, arms.pull_back / 2, weak, -arms.sink * 2 * MM)
         }
@@ -435,7 +570,7 @@ pub fn legs(r: &Rules, f: &mut Fighter, i: &Input) {
         l = l * 100 / h;
         w = w * 100 / h
     }
-    let still = f.phase != WIND && f.phase != SWING;
+    let still = f.phase != WIND && !matches!(f.phase, SWING | DOWN | HOLD | KICK_PHASE);
     if i.buttons & DODGE != 0 && still && f.dodge == 0 && f.stamina >= r.stamina.dodge * 1000 {
         let (dl, dw) = if h < 20 { (0, -100) } else { (l * 100 / h.min(100), w * 100 / h.min(100)) };
         f.dodge = m.dodge_steps;
@@ -449,8 +584,12 @@ pub fn legs(r: &Rules, f: &mut Fighter, i: &Input) {
             // whoever calls a spell all but stands
             WIND if r.spell(f).is_some() => 30,
             WIND => 80,
+            // a grab with a run behind it
+            SWING if r.hold.most_steps > 0 && r.grabs(f, f.stab) && w > 80 => 110,
             SWING => 75,
             OPEN => 40,
+            DOWN => 0,
+            KICK_PHASE => 30,
             _ => {
                 if f.guard > 0 {
                     70
@@ -460,23 +599,38 @@ pub fn legs(r: &Rules, f: &mut Fighter, i: &Input) {
             }
         }
         / 100;
-    let (sl, sf, acc) = if f.dodge > 0 {
+    // low, they creep; leaning, the feet stay
+    if i.buttons & DUCK != 0 && f.low > 0 {
+        if leans(i) {
+            l = 0;
+        }
+        (l, w) = (l * r.duck.step_pct / 100, w * r.duck.step_pct / 100);
+    }
+    let rolls = f.phase == DOWN && f.spent == ROLLS;
+    let leg = if rolls { 100 } else { leg };
+    let (sl, sf, acc) = if rolls {
+        (f.dodge_x * r.ground.roll_mm_s, f.dodge_z * r.ground.roll_mm_s, m.accel * 4)
+    } else if f.dodge > 0 {
         f.dodge -= 1;
         if f.dodge == 0 {
-            f.dodge = -m.dodge_rest_steps
+            // armour lengthens the wait for the next one
+            f.dodge = -m.dodge_rest_steps * 100 / r.light(f).max(1)
         }
         (f.dodge_x * m.dodge_speed, f.dodge_z * m.dodge_speed, m.accel * 4)
     } else {
         if f.dodge < 0 {
             f.dodge += 1
         }
-        (l * m.side, w * if w > 0 { m.forward } else { m.back }, m.accel)
+        (l * m.side, w * if w > 0 { m.forward } else { m.back }, m.accel * r.light(f) / 100)
     };
     let (sl, sf) = (sl * MM / 100 * leg / 100, sf * MM / 100 * leg / 100);
     let (tx, tz) = ((sl * c + sf * s) >> 20, (-sl * s + sf * c) >> 20);
     let (dx, dz) = (tx - f.vx, tz - f.vz);
     let (d, cap) = (hyp(dx, dz), acc * MM / HZ);
-    if d <= cap {
+    // two who have hold of each other are moved together, see `hold`
+    let joined = f.phase == HOLD;
+    if joined {
+    } else if d <= cap {
         f.vx = tx;
         f.vz = tz
     } else {
@@ -484,9 +638,15 @@ pub fn legs(r: &Rules, f: &mut Fighter, i: &Input) {
         f.vz += dz * cap / d
     }
     let top = r.limits.turn_per_s * 1000;
-    let want = (turn(i.face as i64, f.body) * 9).clamp(-top, top);
-    f.turning = toward(f.turning, want, top / 8);
+    let want = if f.phase == DOWN { 0 } else { (turn(i.face as i64, f.body) * 9).clamp(-top, top) };
+    if !joined {
+        f.turning = toward(f.turning, want, top / 8);
+    }
     // stamina
+    if f.low > 0 {
+        f.stamina = (f.stamina - r.duck.tire_per_s * 1000 / HZ).max(0);
+        f.rest = 0;
+    }
     // breath comes back only while neither striking nor guarding
     if f.phase == WIND || f.phase == SWING {
         f.rest = 0
@@ -543,13 +703,13 @@ pub fn lunge(r: &Rules, f: &mut Fighter, mm_s: i64) {
 }
 /// Opens somebody for so many steps. Never a shortcut: a longer stagger or the rest of a reload stays as it is, and a
 /// strike that is committed goes on.
-fn stagger(r: &Rules, f: &mut Fighter, steps: i64) {
+pub(crate) fn stagger(r: &Rules, f: &mut Fighter, steps: i64) {
     let left = match f.phase {
         OPEN => r.strike.broken - f.t,
         RECOVER if f.spent >= LOOSED => r.readies(f).map_or(0, |ready| reload(r, f, ready) - f.t),
         _ => 0,
     };
-    if steps > left && f.phase != SWING {
+    if steps > left && !matches!(f.phase, SWING | DOWN | HOLD) && f.steady == 0 {
         f.enter(OPEN);
         f.spent = 0;
         f.t = (r.strike.broken - steps).max(-100);
@@ -557,7 +717,7 @@ fn stagger(r: &Rules, f: &mut Fighter, steps: i64) {
 }
 /// Has this one stood or guarded long enough to be thrown? Whoever strikes, reels or has just come round is not.
 pub fn can_be_thrown(r: &Rules, f: &Fighter) -> bool {
-    f.alive && !f.bare && f.phase == FREE && f.t >= r.grab.footing_steps
+    f.alive && !f.bare && f.phase == FREE && f.steady == 0 && f.t >= r.grab.footing_steps
 }
 /// Server only: what the weapon of `by` does beyond the wound, after a blow that landed. `throws` is given
 /// for a grab, and says whether the one it met could be thrown. `way` is where the blow went.
@@ -577,7 +737,10 @@ pub fn landed(r: &Rules, by: &mut Fighter, struck: &mut Fighter, throws: Option<
     if throws == Some(true) {
         let (h, push) = (hyp(way.x, way.z).max(1), r.grab.push_mm_s * MM);
         struck.push(r, way.x * push / h, way.z * push / h);
-        stagger(r, struck, r.grab.throw_steps);
+        // who is out of breath can't keep their feet
+        if struck.stamina >= r.ground.below_pct * 1000 || !knock_down(r, struck) {
+            stagger(r, struck, r.grab.throw_steps);
+        }
     } else if struck.phase == RECOVER && struck.t < 0 {
         // they were just thrown out of what they did
         struck.t = (struck.t - w.shake_steps).max(-100);
@@ -592,6 +755,9 @@ pub fn damage(r: &Rules, by: &Fighter, struck: &Fighter, part: usize) -> i64 {
     let stab = if by.stab { k.stab_pct } else { 100 };
     let plain = r.weapon(by).full_damage * r.part_pct[part] / 100 * open / 100 * stab * r.lets(by, struck, part) / 100;
     let mut more = r.harm_pct(by);
+    if heavy(r, by) {
+        more = more * r.punch.heavy_harm_pct / 100;
+    }
     if r.grabs(by, by.stab) {
         more = more * r.grab.harm_pct / 100;
     }
@@ -600,7 +766,7 @@ pub fn damage(r: &Rules, by: &Fighter, struck: &Fighter, part: usize) -> i64 {
         more = more * back / 100;
     }
     // never turns a blow into one that takes more than 45 percent of a life
-    (plain * more / 100).min(plain.max(r.life * 45))
+    on_the_fallen(r, struck, (plain * more / 100).min(plain.max(r.life * 45)))
 }
 /// What is left of the life of one who is spared: the last point.
 const SPARED: i64 = 1000;
@@ -609,6 +775,11 @@ const SPARED: i64 = 1000;
 pub fn wound(r: &Rules, f: &mut Fighter, part: usize, damage: i64, d: V3) -> bool {
     if !f.alive {
         return false;
+    }
+    // a blow of somebody else ends a hold; `hold` puts this back after one of its own
+    f.with = 0;
+    if matches!(f.phase, DOWN | HOLD) {
+        f.taken = (f.taken + damage).min(1_000_000);
     }
     f.health[part] = (f.health[part] - damage).max(0);
     f.life = (f.life - damage * 10).max(0);
@@ -622,7 +793,7 @@ pub fn wound(r: &Rules, f: &mut Fighter, part: usize, damage: i64, d: V3) -> boo
     f.push(r, d.x * k / h, d.z * k / h);
     f.rest = 0;
     // a blow breaks off a wind-up, but never a strike that is already committed: that would reward the faster connection
-    if f.phase == WIND || f.phase == FREE {
+    if matches!(f.phase, WIND | FREE | KICK_PHASE) {
         f.enter(RECOVER);
         f.spent = 1;
         f.t = r.strike.next_after.min(r.strike.guard_after) - r.strike.flinch

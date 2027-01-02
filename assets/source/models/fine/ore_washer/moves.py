@@ -1,8 +1,11 @@
-"""Nothing needs a path of its own: every node turns or slides by what body.py says."""
+"""Ore that tumbles and mud in the scoops go the ways in way.py; everything else turns as body.py says."""
+from moves import Row
+from ore_washer.way import WAYS
+from parts.works import stream
 
 
 def special(name, does, rest, film=True):
-    return None
+    return stream(name, does, WAYS, Row)
 
 
 def split(thing, film=True):

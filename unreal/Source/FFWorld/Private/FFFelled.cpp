@@ -196,6 +196,8 @@ void FFFFelled::Move(AActor& Land, FDown& One, const FHeight& Height) const
 {
 	const bool Rock = One.Of.Rock;
 	const double Landing = Rock ? 0.0 : FFFall::Hit, T = One.Since;
+	// A trunk that is still there rests where it came down.
+	const double Pose = One.Lies ? FMath::Min(T, FFFall::Lies) : T;
 	if (T >= Landing && !One.Landed)
 	{
 		One.Landed = true;
@@ -219,7 +221,7 @@ void FFFFelled::Move(AActor& Land, FDown& One, const FHeight& Height) const
 		}
 	}
 	const double Gone = Rock ? FFFall::BitsGone : FFFall::Gone;
-	if (T > Gone)
+	if (Pose > Gone)
 	{
 		for (TWeakObjectPtr<UInstancedStaticMeshComponent>& Part : One.Parts)
 		{
@@ -235,8 +237,8 @@ void FFFFelled::Move(AActor& Land, FDown& One, const FHeight& Height) const
 		if (One.Parts.Num() && One.Parts[0].IsValid())
 		{
 			const FVector Axis = FVector::CrossProduct(FVector::UpVector, WayOf(One.Turn));
-			const FQuat Over(Axis, FMath::DegreesToRadians(FFFall::Tilt(T, One.Rest)));
-			const FVector Deep(0, 0, 260.0 * Scale.Z * FFFall::Sunk(T, FFFall::Lies, FFFall::Gone));
+			const FQuat Over(Axis, FMath::DegreesToRadians(FFFall::Tilt(Pose, One.Rest)));
+			const FVector Deep(0, 0, 260.0 * Scale.Z * FFFall::Sunk(Pose, FFFall::Lies, FFFall::Gone));
 			One.Parts[0]->SetWorldTransform(FTransform(Over * One.Stood.GetRotation(), One.Stood.GetLocation() - Deep, Scale));
 		}
 		return;
@@ -267,7 +269,8 @@ void FFFFelled::Tick(AActor& Land, const UFFLinkSubsystem& Link, const UFFLandLo
 	Changed.Reset();
 	for (auto& [Place, One] : Down)
 	{
-		if (One.Falls)
+		// A trunk at rest needs nothing once its dust has settled.
+		if (One.Falls && !(One.Lies && One.Since > FFFall::Hit + DustGone + 1.0))
 		{
 			One.Since += Seconds;
 			Move(Land, One, Height);
@@ -304,8 +307,14 @@ void FFFFelled::Tick(AActor& Land, const UFFLinkSubsystem& Link, const UFFLandLo
 		const FfPos& At = List[i].at;
 		const FIntVector Key(At.x, At.y, At.z);
 		Told.Add(Key);
-		if (Down.Contains(Key))
+		if (FDown* Known = Down.Find(Key))
 		{
+			if (Known->Lies && !List[i].lies)
+			{
+				// The last load is off: what is left sinks in, and the stump stays.
+				Known->Since = FFFall::Lies;
+			}
+			Known->Lies = List[i].lies != 0;
 			continue;
 		}
 		const FFPlace::Cm Foot = FFPlace::FromMillimetres(At.x, At.y, At.z);
@@ -315,6 +324,13 @@ void FFFFelled::Tick(AActor& Land, const UFFLinkSubsystem& Link, const UFFLandLo
 		One.Foot = FVector(Foot.X, Foot.Y, Foot.Z);
 		One.Turn = List[i].turn;
 		One.Falls = Now > QuietUntil && FVector::DistSquared(One.Foot, Eyes) < SeenWithin * SeenWithin;
+		One.Lies = List[i].lies != 0;
+		if (One.Lies && !One.Falls)
+		{
+			// It came down unseen.
+			One.Falls = One.Landed = true;
+			One.Since = FFFall::Hit + DustGone;
+		}
 		NewOnes = true;
 	}
 	for (auto One = Down.CreateIterator(); One; ++One)

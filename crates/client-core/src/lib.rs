@@ -40,6 +40,7 @@ mod stores;
 mod swords;
 mod texts;
 mod times;
+mod trees;
 pub mod tunnel;
 mod view;
 mod voices;
@@ -70,6 +71,7 @@ pub use gear::Kit;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Roped};
 pub use sizes::SizeSeen;
+pub use trees::Leans;
 pub use view::{
     Alarm, AlarmKind, Animal, Cart, Happened, KnownGround, Me, Note, Other, Outline, OwnRod, Parcel, Party, Point,
     Rockfall, RoundNews, Said, State, TeamMap, Vehicle, POINT_US,
@@ -481,6 +483,11 @@ impl Client {
         &self.view.burnt
     }
 
+    /// Patches near by that carts have worn: squares of 2 m, by their number, and how deep, 1 to 4.
+    pub fn tracks(&self) -> &BTreeMap<(i32, i32), u8> {
+        &self.view.tracks
+    }
+
     /// Where the chests of the big map stand that are empty, near the player.
     pub fn empty_chests(&self) -> &[Pos] {
         &self.view.empty_chests
@@ -549,6 +556,11 @@ impl Client {
     /// The players of other teams at the same Market Hall, and what is laid out between them and this one.
     pub fn deals(&self) -> &[ff_protocol::DealSeen] {
         &self.view.deals
+    }
+
+    /// The public works as the server last told them.
+    pub fn works(&self) -> &[ff_protocol::WorkSeen] {
+        &self.view.works
     }
 
     pub fn waking(&self) -> &(Option<EntityId>, Vec<(EntityId, Pos)>) {
