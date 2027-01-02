@@ -141,7 +141,7 @@ fn running_through_a_slamming_door() {
         }
         s.frame();
         let at = truth(&s, bob);
-        s.server().game().world.building().solids(&ff_players::body(at), &mut |b| panic!("{at:?} is inside {b:?}"));
+        s.server().game().world.building().solids(&ff_players::body(at, 1), &mut |b| panic!("{at:?} is inside {b:?}"));
         let feet = s.players[bob].client.me().feet;
         let land = s.map.height(feet[0] as i32, feet[2] as i32);
         highest = highest.max(feet[1] as i32 - land);

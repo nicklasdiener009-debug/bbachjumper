@@ -2,7 +2,7 @@
 //! delivery the team has completed, and the tall buildings of all teams that are out of sight.
 //! Both follow only from what the server told.
 
-use crate::draw::metres;
+use crate::places::Places;
 use ff_api::{EntityId, TeamId};
 use ff_client_core::{Client, TallSeen};
 use ff_drawing::{Scene, Vec3};
@@ -25,7 +25,8 @@ pub(crate) struct Far {
 }
 
 impl Far {
-    pub(crate) fn show(&mut self, scene: &mut Scene, client: &Client) {
+    /// The signs, which are as large as the land.
+    pub(crate) fn signs(&mut self, scene: &mut Scene, client: &Client, places: Places) {
         let land = client.land();
         // Only the world of the teams has homes; a round in another world has none.
         let home = land.great_clock().is_some();
@@ -33,15 +34,19 @@ impl Far {
         let signs = shares.filter(|s| s.built > 0).map(|s| (s.team, s.built.min(STAGES)));
         let homes = |team: TeamId| {
             let over = f32::from(team.0 / land.starts().max(1)) * ABOVE_M;
-            metres(&land.start(team)) + Vec3::up(over)
+            places.of(&land.start(team)) + Vec3::up(over)
         };
-        self.signs(scene, signs.collect(), homes);
-        let unseen = client.skyline().iter().filter(|t| client.building().get(t.entity).is_none());
-        let names = |t: &TallSeen| client.content().machine(t.machine).map(|m| m.id.clone());
-        self.tall(scene, unseen.copied().collect::<Vec<_>>().as_slice(), names);
+        self.put_signs(scene, signs.collect(), homes);
     }
 
-    fn signs(&mut self, scene: &mut Scene, now: BTreeMap<TeamId, u8>, home: impl Fn(TeamId) -> Vec3) {
+    /// The buildings out of sight.
+    pub(crate) fn tall(&mut self, scene: &mut Scene, client: &Client, places: Places) {
+        let unseen = client.skyline().iter().filter(|t| client.building().get(t.entity).is_none());
+        let names = |t: &TallSeen| client.content().machine(t.machine).map(|m| m.id.clone());
+        self.put_tall(scene, unseen.copied().collect::<Vec<_>>().as_slice(), names, places);
+    }
+
+    fn put_signs(&mut self, scene: &mut Scene, now: BTreeMap<TeamId, u8>, home: impl Fn(TeamId) -> Vec3) {
         if self.signs == now {
             return;
         }
@@ -57,7 +62,13 @@ impl Far {
         self.signs = now;
     }
 
-    fn tall(&mut self, scene: &mut Scene, unseen: &[TallSeen], name: impl Fn(&TallSeen) -> Option<String>) {
+    fn put_tall(
+        &mut self,
+        scene: &mut Scene,
+        unseen: &[TallSeen],
+        name: impl Fn(&TallSeen) -> Option<String>,
+        places: Places,
+    ) {
         let now: BTreeMap<EntityId, TallSeen> = unseen.iter().map(|t| (t.entity, *t)).collect();
         if self.tall == now {
             return;
@@ -74,7 +85,7 @@ impl Far {
             if let Some(model) = name(t).and_then(|n| scene.model(&n)) {
                 let turn = f32::from(t.turn) * std::f32::consts::FRAC_PI_2;
                 // A shape at rest: nobody sees from afar whether it works.
-                scene.build_structure(entity.0 | TALL, model, metres(&t.pos), turn);
+                scene.build_structure(entity.0 | TALL, model, places.of(&t.pos), turn);
             }
         }
         self.tall = now;
@@ -118,16 +129,16 @@ mod tests {
         let mut scene = scene();
         let (mut far, mut seen) = (Far::default(), Standing::default());
         let home = |_| Vec3::new(0.0, 0.0, 0.0);
-        far.signs(&mut scene, [(TeamId(0), 1), (TeamId(1), 1)].into(), home);
+        far.put_signs(&mut scene, [(TeamId(0), 1), (TeamId(1), 1)].into(), home);
         assert_eq!(seen.copies(&mut scene), [(0, 2)].into());
-        far.signs(&mut scene, [(TeamId(0), 2), (TeamId(1), 1)].into(), home);
+        far.put_signs(&mut scene, [(TeamId(0), 2), (TeamId(1), 1)].into(), home);
         assert_eq!(seen.copies(&mut scene), [(0, 1), (1, 1)].into());
         let tall = TallSeen { entity: EntityId(7), machine: MachineId(0), pos: Pos::new(900_000, 0, 0), turn: 1 };
         let name = |_: &TallSeen| Some("windmill".to_owned());
-        far.tall(&mut scene, &[tall], name);
+        far.put_tall(&mut scene, &[tall], name, Places::PLAIN);
         assert_eq!(seen.copies(&mut scene), [(0, 1), (1, 1), (2, 1)].into());
         // In sight again, or torn down: the far shape goes.
-        far.tall(&mut scene, &[], name);
+        far.put_tall(&mut scene, &[], name, Places::PLAIN);
         assert_eq!(seen.copies(&mut scene), [(0, 1), (1, 1)].into());
     }
 }

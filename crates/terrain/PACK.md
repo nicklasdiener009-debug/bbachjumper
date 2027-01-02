@@ -16,7 +16,7 @@ Numbers use the encoding of `ff-base` (7 bits a byte, lowest first; signed ones 
     ore places resource, purity in percent, site, x, z in mm
     places     kind as text, x, z in mm (town, visitor gates, raid camps, things to discover, villages)
     roads      each a list of x, z in mm
-    kinds of things   name, half the width and the height in mm of the box that stops a body
+    kinds of things   name, half the width and the height in mm of the box that stops a body; 0 wide: a bush, which stops nobody
     tiles      side * side, west to east, then south to north; each its length in bytes and:
 
 | Part of a tile | Layout |
@@ -25,7 +25,7 @@ Numbers use the encoding of `ff-base` (7 bits a byte, lowest first; signed ones 
 | ground | 64 x 64 kinds as runs (how many, kind): grass, forest, heath, rock, sand, road, bed, marsh, flowers, pale rock, red rock, snow |
 | home land | 8 x 8 squares of 16 m as runs: 0 wild, else the region's place plus 1 |
 | water | 16 x 16 levels, one every 8 m, as runs: 0 dry, else centimetres above base plus 1 |
-| things | trees and rocks: kind, x and z in cm from the south-west corner of the tile, turn (256 parts), size in percent. In order of z, x, kind, turn, size |
+| things | trees, rocks and bushes: kind, x and z in cm from the south-west corner of the tile, turn (256 parts), size in percent. In order of z, x, kind, turn, size |
 
 **Between the points** the land is two flat triangles per square of 2 m, split from the south-west to the north-east corner. Water is split the same way on its 8 m squares; a square with a dry corner has no water. The client must draw exactly these triangles. The last row and column of points is the edge of the map. The last water points lie 6 m before it; from there the water goes on level.
 

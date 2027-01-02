@@ -10,6 +10,8 @@ use ff_terrain::{Block, Blocks, Map, Pack};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+/// A machine at work, whose arm says so: 16 times `Sign::Works` and nothing more.
+const WORKS: f32 = 16.0;
 const FRAME: u64 = 16_667;
 const MARKS: &str = "model belt_1
 model chest
@@ -114,6 +116,44 @@ fn take(rows: &mut BTreeMap<(u32, u32, i32, i32), Vec<ff_drawing::Row>>, t: &Tab
     }
 }
 
+/// In a world with a scale a horse is as large as the land and a chest twelve times smaller: each is in its own list.
+#[test]
+fn the_land_and_what_is_built_are_told_apart_by_their_size() {
+    let mut g = Game::new();
+    let me = g.client.me().pos;
+    let id = g.client.content().find_transport("riding_horse").unwrap();
+    let chest = g.machine("chest", -4000);
+    let pos = Pos::new(me.x - 3000, g.client.land().height(me.x - 3000, me.z), me.z);
+    g.send(PlayerCommand::Place { kind: BuildKind::Vehicle { id }, pos, turn: QuarterTurn::new(0) });
+    let stands = g.client.building().get(chest).map(|b| b.shape.clone());
+    let Some(ff_client_core::Shape::Block { pos: stands, .. }) = stands else { panic!("{stands:?}") };
+
+    let mut large = Drawing::new(MARKS).unwrap();
+    large.show_at(&g.client, 12, &[], &[], &[]);
+    let [east, north] = large.origin();
+    assert_eq!((large.scale(), large.table.moved.len(), large.land_table.moved.len()), (12, 0, 1));
+    let near = |a: f64, b: i32| (a - f64::from(b)).abs() < 1.0;
+    let row = large.table.rows.iter().find(|r| {
+        let from = |n: i32, at: f32| f64::from(n) * 64_000.0 + f64::from(at) * 1000.0;
+        near(from(east, r.at.x), stands.x) && near(from(north, r.at.z), stands.z)
+    });
+    assert!(row.is_some(), "{:?}", large.table.rows);
+    let horse = g.client.vehicles()[0].feet;
+    let drawn = large.land_table.moved[0].at;
+    assert!((f64::from(drawn.x) * 12_000.0 - horse[0]).abs() < 12.0, "{drawn:?} {horse:?}");
+    // Whoever sits on it is told its place in the steps of the world.
+    let (_, feet, ..) = large.carts().next().unwrap();
+    assert!((feet[0] - horse[0]).abs() < 12.0 && (feet[2] - horse[2]).abs() < 12.0, "{feet:?} {horse:?}");
+
+    // From there into a world without one: all comes anew, in one list.
+    large.show_at(&g.client, 1, &[], &[], &[]);
+    assert_eq!(
+        (large.scale(), large.origin(), large.table.moved.len(), large.land_table.moved.len()),
+        (1, [0, 0], 1, 0)
+    );
+    assert!(large.table.batches.iter().any(|b| b.kind == Kind::Machine as u32));
+}
+
 /// Ore from a chest, through a hearth, and as bars into another chest. In no picture does
 /// anything jump, and whatever moves was there in the picture before.
 #[test]
@@ -156,7 +196,7 @@ fn goods_ride_through_a_hearth() {
             now.insert(pile.item, goods.iter().map(|g| g.at).collect());
         }
         last = now;
-        ran |= g.rows.iter().any(|(k, r)| (k.0, k.1) == (Kind::Machine as u32, 3) && r[0].data[2] == 0.0);
+        ran |= g.rows.iter().any(|(k, r)| (k.0, k.1) == (Kind::Machine as u32, 3) && r[0].data[2] == WORKS);
     }
     assert!(most > 0.005 && most < 0.12, "{most} m in one picture");
     assert!(bars > 100 && hot > 100 && ran, "{bars} {hot} {ran}");
@@ -499,7 +539,7 @@ fn a_clamp_shows_how_far_its_batch_is() {
     let mut g = Game::with(content);
     let clamp = g.machine("charcoal_clamp", 9000);
     g.send(PlayerCommand::SetRecipe { entity: clamp, recipe: Some(recipe) });
-    let look = |g: &Game| g.rows.iter().find(|(k, _)| k.1 == 15).unwrap().1[0].data[2] as i32 - 4;
+    let look = |g: &Game| g.rows.iter().find(|(k, _)| k.1 == 15).unwrap().1[0].data[2] as i32 % 16 - 4;
     (0..60).for_each(|_| _ = g.frame());
     assert_eq!(look(&g), 0);
     for (item, amount) in inputs {

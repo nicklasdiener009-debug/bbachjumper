@@ -15,14 +15,35 @@ import tool_look
 FOLDER = "/Game/Made/People"
 FROM = os.path.join(MODELS, "people")
 # Bodies, clothes and animals with a list of simpler ones made by Unreal, see `farther`.
-FARTHER = ("beast_", "folk_", "villager", "player_", "armour_")
+FARTHER = ("beast_", "folk_", "villager", "player_", "armour_", "guild_")
 # Of one colour each: (colour, roughness, metal). The names are those of the clothes models and the weapons.
 PLAIN = {"linen": ((0.36, 0.30, 0.21), 0.9, 0.0), "quilt": ((0.30, 0.23, 0.14), 0.9, 0.0), "trouser": ((0.10, 0.08, 0.06), 0.9, 0.0),
          "leather": ((0.11, 0.055, 0.025), 0.6, 0.0), "hide": ((0.16, 0.09, 0.045), 0.7, 0.0), "hide_dark": ((0.07, 0.04, 0.022), 0.7, 0.0),
          "wood": ((0.22, 0.12, 0.05), 0.7, 0.0), "ash": ((0.40, 0.27, 0.14), 0.62, 0.0), "steel": ((0.45, 0.45, 0.46), 0.42, 1.0), "mail": ((0.22, 0.22, 0.23), 0.55, 1.0),
          "plate": ((0.30, 0.30, 0.32), 0.4, 1.0), "black": ((0.035, 0.035, 0.04), 0.35, 1.0), "iron_cast": ((0.07, 0.07, 0.075), 0.6, 1.0),
          "brass": ((0.65, 0.45, 0.17), 0.35, 1.0), "stone_rough": ((0.17, 0.16, 0.14), 0.85, 0.0), "void": ((0.002, 0.002, 0.002), 1.0, 0.0),
-         "stone_gale": ((0.55, 0.75, 0.78), 0.15, 0.0), "stone_frost": ((0.30, 0.58, 0.90), 0.12, 0.0), "stone_ember": ((0.75, 0.16, 0.02), 0.5, 0.0)}
+         "stone_gale": ((0.55, 0.75, 0.78), 0.15, 0.0), "stone_frost": ((0.30, 0.58, 0.90), 0.12, 0.0), "stone_ember": ((0.75, 0.16, 0.02), 0.5, 0.0),
+         # The Smith and the Millwright; in assets/source/models/fine/figure_pictures.py, too.
+         "oxblood": ((0.195, 0.029, 0.012), 0.63, 0.0),
+         "verdigris": ((0.019, 0.117, 0.123), 0.59, 0.0),
+         "binding": ((0.54, 0.273, 0.058), 0.52, 0.38),
+         "goldwork": ((0.9, 0.6, 0.18), 0.32, 0.82),
+         "coal": ((0.025, 0.013, 0.01), 0.68, 0.0),
+         "auburn": ((0.16, 0.026, 0.008), 0.64, 0.0),
+         "twill": ((0.055, 0.052, 0.05), 0.86, 0.0),
+         "links": ((0.22, 0.22, 0.23), 0.55, 1.0),
+         "gunmetal": ((0.0254, 0.0399, 0.06), 0.48, 0.35),
+         "ironblue": ((0.0638, 0.1062, 0.139), 0.45, 0.42),
+         "pewter": ((0.2271, 0.3021, 0.3345), 0.41, 0.52),
+         "welt": ((0.7445, 0.3838, 0.0846), 0.4, 0.54),
+         "saddle": ((0.1166, 0.029, 0.0104), 0.61, 0.05),
+         "bronze": ((0.4045, 0.1573, 0.0385), 0.42, 0.48),
+         "ink": ((0.0143, 0.0199, 0.0303), 0.6, 0.08),
+         "felt": ((0.0399, 0.0342, 0.0265), 0.63, 0.0),
+         "moss": ((0.009, 0.1304, 0.1139), 0.58, 0.12),
+         "wine": ((0.2508, 0.0265, 0.0104), 0.58, 0.12),
+         "jade": ((0.0072, 0.1304, 0.1247), 0.59, 0.1),
+         "russet": ((0.259, 0.0446, 0.0127), 0.59, 0.1)}
 # The stones of the staves shine a little by themselves.
 SHINES = {"stone_gale": (0.25, 0.5, 0.55), "stone_frost": (0.1, 0.5, 1.3), "stone_ember": (3.0, 0.55, 0.04)}
 SHINE = {"beast_eye": (0.06, 0.0), "beast_horn": (0.45, 0.0), "beast_brass": (0.34, 1.0), "beast_iron": (0.5, 1.0), "beast_leather": (0.62, 0.0)}  # how rough and how much of a metal, the colours are on the points

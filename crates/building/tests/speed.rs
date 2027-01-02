@@ -44,3 +44,43 @@ fn a_hundred_thousand_blocks() {
     Building::read(&c, &mut ff_base::Reader::new(&bytes)).unwrap();
     println!("read {} kB: {:.0} ms", bytes.len() / 1000, start.elapsed().as_secs_f64() * 1e3);
 }
+
+/// A factory full of chests, and the slowest question about it: a loom with no way out.
+#[test]
+#[ignore = "measures time; run in release"]
+fn a_large_workshop() {
+    struct NoTrees;
+    impl Solids for NoTrees {
+        fn solids(&self, _: &Box3, _: &mut dyn FnMut(&Box3)) {}
+    }
+    let c = Content::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/data")).unwrap();
+    let chest = BuildKind::Machine { id: c.find_machine("chest").unwrap() };
+    let wall = BuildKind::Structure { id: c.find_structure("timber_wall").unwrap() };
+    for side in [10, 19] {
+        let (mut b, mut next) = (Building::new(), 0);
+        let mut put = |kind: &BuildKind, x: i32, z: i32, turn: u8| {
+            let plan = b.plan_block(&c, &Flat, &[], TeamId(0), SiteId(0), kind, Pos::new(x, 0, z), turn).unwrap();
+            b.commit(EntityId(next), plan);
+            next += 1;
+        };
+        (0..side * side).for_each(|i| put(&chest, i % side * 4000 + 2000, i / side * 4000 + 2000, 0));
+        for i in 0..side {
+            for far in [0, side * 4000] {
+                put(&wall, i * 4000 + 2000, far, 0);
+                put(&wall, far, i * 4000 + 2000, 1);
+            }
+        }
+        let start = Instant::now();
+        let shop = b.workshop(&Flat, EntityId(0)).unwrap();
+        let outline = start.elapsed();
+        let start = Instant::now();
+        let cover = b.cover(&c, &Flat, &NoTrees, EntityId(0), &|_| false);
+        let all = start.elapsed();
+        println!(
+            "{} things, {} squares: outline {outline:?}, skin {all:?}, {:?}",
+            shop.things.len(),
+            shop.squares.len(),
+            cover.err()
+        );
+    }
+}

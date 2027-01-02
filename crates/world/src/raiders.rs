@@ -595,7 +595,7 @@ impl World {
             if now < waits_until && !self.building.may_stand_again(wall, &bodies) {
                 continue;
             }
-            let inside = |p: &Player| !self.building.may_stand_again(wall, &[body(p.pos)]);
+            let inside = |p: &Player| !self.building.may_stand_again(wall, &[body(p.pos, p.size.factor(self.scale()))]);
             let caught: Vec<_> = self.bodies().filter(|(_, p)| inside(p)).map(|(id, _)| id).collect();
             self.hours.raiders.broken.remove(&wall);
             self.building.set_broken(wall, false);
