@@ -43,7 +43,8 @@ impl World {
     pub(crate) fn at_its_bench(&self, who: &Who, recipe: RecipeId) -> Result<(), Refusal> {
         let Some(bench) = self.content.recipe(recipe).and_then(|r| r.hand_at) else { return Ok(()) };
         // A full-size hand can't use a small bench.
-        if self.scale() > 1 && !self.is_small(who.id) {
+        // Whoever is not as large as the land: a small player, and the clockwork apprentice.
+        if self.factor(who.id) > 1 {
             return Err(Refusal::OnlySmall {});
         }
         if self.content.balance.get("craft_at_bench").is_none_or(|v| *v == 0) {

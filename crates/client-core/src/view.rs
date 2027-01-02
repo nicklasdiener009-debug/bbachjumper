@@ -1817,7 +1817,8 @@ impl View {
 
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
         // As the server: what is built is worked by small hands, where the sizes differ.
-        if self.land.scale() > 1 && command.needs_small() && self.walker.size != BodySize::Small {
+        let loose = matches!(command, PlayerCommand::Take { entity, .. } if self.parcels.contains_key(entity));
+        if self.land.scale() > 1 && command.needs_small() && !loose && self.walker.size != BodySize::Small {
             return Err(Refusal::OnlySmall {});
         }
         if !self.hands_free(command) {
@@ -2101,7 +2102,14 @@ impl View {
             // Only the server knows whose land this is.
             PlayerCommand::ChooseTrades { .. } | PlayerCommand::SetSkill { .. } => {}
             PlayerCommand::Eat { item } => {
-                self.content.fare(*item).ok_or(Refusal::NotPossibleHere {})?;
+                // The bite is no meal: it shrinks, where that means something.
+                if self.land.scale() > 1 && self.content.find_item("millcap_bite") == Some(*item) {
+                    if self.walker.size == BodySize::Small {
+                        return Err(Refusal::AlreadySmall {});
+                    }
+                } else {
+                    self.content.fare(*item).ok_or(Refusal::NotPossibleHere {})?;
+                }
                 self.hold(*item, 1)?;
             }
             // Whether it would help there, the server knows better.

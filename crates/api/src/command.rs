@@ -1,3 +1,4 @@
+use crate::gear::{BrewAct, CraftAct, KeepAct};
 use crate::{
     Aim, Arrival, Barter, DepositId, EntityId, Filter, GearAct, GroundAct, GuildAct, PlayerId, PortRef, RouteStop,
     Signal, Size, TeamId, TripId,
@@ -448,6 +449,15 @@ impl PlayerCommand {
             | Self::DeliverOrder { .. }
             | Self::AskVillage { .. }
             | Self::Quench { .. } => true,
+            // What is made or changed at a built workshop or vat, and a hand lent to a machine.
+            Self::Gear { act } => match act {
+                GearAct::Craft { act } => !matches!(act, CraftAct::Wear { .. }),
+                GearAct::Keep { act } => !matches!(act, KeepAct::Plate { .. }),
+                GearAct::Brew { act } => matches!(act, BrewAct::Set { .. } | BrewAct::Fill { .. }),
+                // What the claw takes up, the world looks at.
+                GearAct::Wind { .. } | GearAct::Arm { .. } => false,
+            },
+            Self::Guild { act } => matches!(act, GuildAct::LendHand { .. }),
             Self::Arrange { entity: None, .. }
             | Self::Move { .. }
             | Self::Creep { .. }
@@ -485,7 +495,6 @@ impl PlayerCommand {
             | Self::Fight { .. }
             | Self::ChooseTrades { .. }
             | Self::ChooseGuild { .. }
-            | Self::Guild { .. }
             | Self::SetSkill { .. }
             | Self::UseSkill {}
             | Self::Eat { .. }
@@ -497,7 +506,6 @@ impl PlayerCommand {
             | Self::Equip { .. }
             | Self::Mend { .. }
             | Self::Forge { .. }
-            | Self::Gear { .. }
             | Self::Mark { .. }
             | Self::Unmark { .. }
             | Self::SetCrest { .. }

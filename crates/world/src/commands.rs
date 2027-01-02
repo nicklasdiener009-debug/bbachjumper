@@ -272,7 +272,10 @@ impl World {
             return Err(Refusal::NotYours {});
         }
         // Building and working what is built is for small hands, where the sizes differ.
-        if self.scale() > 1 && command.needs_small() && !self.is_small(id) {
+        // A dropped parcel is picked up at any size, and what raiders may do is ruled with the raids.
+        let loose = matches!(command, PlayerCommand::Take { entity, .. }
+            if self.parcels().contains_key(entity) || self.dropped().any(|(pile, _)| pile == *entity));
+        if self.scale() > 1 && command.needs_small() && !loose && !self.is_guest(id) && !self.is_small(id) {
             return Err(Refusal::OnlySmall {});
         }
         use PlayerCommand::{
@@ -440,7 +443,7 @@ impl World {
             PlayerCommand::Raise { outline } => self.raise_outline(who, outline),
             PlayerCommand::Chop { at } => return self.chop(who, at),
             PlayerCommand::ChooseTrades { first, second } => self.choose_trades(who, [first, second]),
-            PlayerCommand::Eat { item } if self.is_bite(item) => self.eat_bite(who, item),
+            PlayerCommand::Eat { item } if self.scale() > 1 && self.is_bite(item) => self.eat_bite(who, item),
             PlayerCommand::Eat { item } => self.eat(who, item),
             PlayerCommand::Grow {} => self.grow(who),
             PlayerCommand::DrinkWater {} => self.drink_water(who),

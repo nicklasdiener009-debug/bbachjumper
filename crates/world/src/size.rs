@@ -38,7 +38,7 @@ impl World {
             let hand_cart = self.content.transport(mount.kind).is_some_and(|t| t.kind == TransportKind::HandCart);
             return Err(if hand_cart { Refusal::NotWhileHauling {} } else { Refusal::NotWhileRiding {} });
         }
-        if self.hours.raids.carries(id).is_some() {
+        if self.hours.raids.carries(id).is_some() || self.claw_holds(id) {
             return Err(Refusal::NotWhileHauling {});
         }
         let calm = self.number("size_calm_s", 10) * STEPS_PER_SECOND;

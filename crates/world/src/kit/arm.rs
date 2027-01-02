@@ -155,6 +155,11 @@ impl World {
         true
     }
 
+    /// Whether something is in the claw.
+    pub(crate) fn claw_holds(&self, id: PlayerId) -> bool {
+        self.fights.kits.of.get(&id).is_some_and(|k| k.arm.holds.is_some())
+    }
+
     fn arm_of(&mut self, id: PlayerId) -> &mut Arm {
         &mut self.fights.kit_mut(id).arm
     }
@@ -463,6 +468,10 @@ impl World {
             pos
         } else {
             let kind = self.chest_to_take(who, entity)?;
+            // A chest is a built thing: a full-size hand leaves it where it is.
+            if self.scale() > 1 && !self.is_small(who.id) {
+                return Err(Refusal::OnlySmall {});
+            }
             let pos = self.block_at(entity).ok_or(Refusal::NoSuchThing {})?;
             let far = self.building.distance(&self.content, entity, who.pos).ok_or(Refusal::NoSuchThing {})?;
             if far > reach {
