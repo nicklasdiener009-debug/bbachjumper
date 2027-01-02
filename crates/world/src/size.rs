@@ -29,8 +29,12 @@ impl World {
         self.scale() > 1 && self.is_small(player)
     }
 
-    /// Nobody changes size in a saddle, with something heavy in their hands, or in a fight.
+    /// Nobody changes size in the air, in a saddle, with something heavy in their hands, or in a fight. In the air a
+    /// jump would carry the small body many times as far, and growing would take the harm out of a fall.
     fn may_change_size(&self, id: PlayerId) -> Result<(), Refusal> {
+        if self.players.motion(id).is_some_and(|m| m.up != 0 || m.y != 0) {
+            return Err(Refusal::NotPossibleHere {});
+        }
         if self.animals.aboard().any(|(player, ..)| player == id) {
             return Err(Refusal::NotWhileRiding {});
         }
@@ -79,6 +83,7 @@ impl World {
         self.players.set_size(id, size);
         self.players.stop_mining(id);
         self.chops(id, None);
+        self.let_cranks_of(id);
     }
 
     /// Whether a full-size body with its feet there is clear of the land and of everything built.
