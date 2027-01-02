@@ -613,6 +613,24 @@ for g in GU["guilds"]:
 # the lines in which machines are refined
 refining=[{k:parts(v) if k.startswith("stage_") else v for k,v in e.items()} for e in json.loads((H/"refining.json").read_text())["refining"]]
 
+# What a step is about, and what goods weigh (subjects.txt).
+TABLE, part = {"subjects": [], "weights": [], "goods": []}, None
+for line in (H/"subjects.txt").read_text().splitlines():
+    if line.startswith("["): part = TABLE[line.strip("[]")]
+    elif line.strip() and line[0] != "#": part.append(line.split())
+SUBJECT = {u: line[0].rstrip(":") for line in TABLE["subjects"] for u in line[1:]}
+for i in set(SUBJECT) - {u["id"] for u in unlocks}: raise SystemExit(f"subjects.txt: {i!r} is no step")
+KINDS = ("recipes", "machines", "structures", "transports")
+by_thing = {x: SUBJECT[u["id"]] for u in unlocks if u["id"] in SUBJECT for k in KINDS for x in u["gives"].get(k, [])}
+made = {r["id"]: r["outputs"][0]["item"] for r in recipes}
+for u in unlocks:
+    gives = [x for k in KINDS for x in u["gives"].get(k, [])]
+    u["subject"] = SUBJECT.get(u["id"]) or next((by_thing.get(x) or by_thing.get(made.get(x)) for x in gives if by_thing.get(x) or by_thing.get(made.get(x))), None)
+    if not u["subject"]: raise SystemExit(f"subjects.txt: no subject for the step {u['id']!r}")
+WEIGHT, OWN = dict(TABLE["weights"]), dict(TABLE["goods"])
+for i in set(OWN) - set(items): raise SystemExit(f"subjects.txt: {i!r} is no goods")
+for i, e in items.items():
+    if e["form"] == "solid": e["weight_g"] = int(OWN.get(i) or WEIGHT[e["category"]])
 if OUT.exists(): shutil.rmtree(OUT)
 def put(kind,name,lst):
     p=OUT/kind/(name+".json"); p.parent.mkdir(parents=True,exist_ok=True)

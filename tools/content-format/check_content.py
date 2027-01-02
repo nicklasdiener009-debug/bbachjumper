@@ -273,7 +273,7 @@ FIELDS = {
          "stage": identifier, "category": identifier},
         {**COMMON_OPT, "description": text, "stack": integer(1, 10000),
          "tags": list_of(identifier, unique=str), "raw": boolean, "falls_after": felled,
-         "rarity": identifier, "disposable": boolean, "value": integer(1),
+         "rarity": identifier, "disposable": boolean, "value": integer(1), "weight_g": integer(1, 1000000),
          "tool": record({"kind": one_of(*TOOLS), "level": integer(1, 9), "pace_pct": integer(10, 1000)}),
          "by_tool": record({"kind": one_of(*TOOLS), "level": integer(1, 9), "without": identifier}),
          "color": colour}),
@@ -356,7 +356,7 @@ FIELDS = {
                               "transports": list_of(identifier, 1, unique=str),
                               "structures": list_of(identifier, 1, unique=str)})},
         {**COMMON_OPT, "description": text, "cost": stacks, "order": integer(1, 1000),
-         "needs": list_of(identifier, 1, unique=str), "like": identifier,
+         "needs": list_of(identifier, 1, unique=str), "like": identifier, "subject": identifier,
          "tasks": tasks}),
     "clocks": record(
         {"id": identifier, "name": text, "region": identifier, "stage": identifier,

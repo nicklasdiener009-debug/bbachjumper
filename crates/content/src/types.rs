@@ -26,6 +26,8 @@ pub struct Item {
     pub felled: BTreeMap<String, u16>,
     /// What the market pays for one piece; 0 = it doesn't take this.
     pub value: u32,
+    /// Grams per piece; 0 for liquids and gases.
+    pub weight_g: u32,
     pub tool: Option<Tool>,
     pub by_tool: Option<ByTool>,
 }
@@ -451,6 +453,8 @@ pub struct Unlock {
     pub id: String,
     pub stage: StageId,
     pub how: How,
+    /// What the step is about (`metal`, `moving`, ...), for sorting the research road. Empty in made-up content.
+    pub subject: String,
     pub order: u32,
     pub cost: Amounts,
     pub needs: Vec<UnlockId>,
