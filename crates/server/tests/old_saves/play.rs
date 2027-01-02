@@ -607,7 +607,7 @@ fn doors(s: &mut Script, who: PlayerId, at: Near) {
     s.structure(who, "stone_wall", at(20, 50), 1);
     s.structure(who, "timber_stairs", at(100, 60), 0);
     s.act(who, PlayerCommand::SetDoor { entity: door, shut: true });
-    s.act(who, PlayerCommand::SetLook { look: ff_api::Look::of([2, 1, 4, 0, 0, 0, 0, 0]).unwrap() });
+    s.act(who, PlayerCommand::SetLook { look: ff_api::Look::of([2, 1, 4, 0, 0, 0, 0, 0, 0]).unwrap() });
     s.structure(who, "timber_door", at(60, 90), 0);
     let wall = s.structure(who, "timber_wall", at(140, 50), 0);
     s.structure(who, "bedroll", at(200, 90), 0);

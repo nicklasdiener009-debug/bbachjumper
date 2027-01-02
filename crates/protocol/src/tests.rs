@@ -142,7 +142,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         at: Some(EntityId(200)),
         in_hand: Some(ItemId(3)),
         worn: Worn([Some(ItemId(5)), None, None, None, None, None, Some(ItemId(300))]),
-        look: ff_api::Look::of([1, 1, 3, 0, 0, 0, 0, 0]).unwrap(),
+        look: ff_api::Look::of([1, 1, 3, 0, 0, 0, 0, 0, 0]).unwrap(),
     };
     vec![
         (
@@ -1029,7 +1029,7 @@ fn long_lists_are_split() {
             at: Some(EntityId(u32::MAX)),
             in_hand: Some(ItemId(u16::MAX)),
             worn: Worn([Some(ItemId(u16::MAX)); 7]),
-            look: ff_api::Look::of([4, 1, 5, 4, 2, 4, 4, 3]).unwrap(),
+            look: ff_api::Look::of([4, 1, 5, 4, 2, 4, 4, 3, 2]).unwrap(),
         })
         .collect();
     let mut back = Vec::new();

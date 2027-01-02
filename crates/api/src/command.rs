@@ -642,20 +642,21 @@ impl Wire for Look {
 }
 
 /// Where each choice of a `Look` lies: which byte, from which bit on, how many bits.
-const PLACES: [(usize, u8, u8); 8] =
-    [(0, 0, 3), (1, 0, 1), (2, 0, 3), (0, 3, 3), (1, 1, 2), (2, 3, 3), (1, 5, 3), (1, 3, 2)];
+const PLACES: [(usize, u8, u8); 9] =
+    [(0, 0, 3), (1, 0, 1), (2, 0, 3), (0, 3, 3), (1, 1, 2), (2, 3, 3), (1, 5, 3), (1, 3, 2), (0, 6, 2)];
 
 impl Look {
-    /// How long each list of choices is: skin, without the cap, dye of the clothes, face, build, hair, its colour, beard.
-    pub const CHOICES: [u8; 8] = [5, 2, 6, 5, 3, 5, 5, 4];
+    /// How long each list of choices is: skin, without the cap, dye of the clothes, face, build, hair, its colour, beard,
+    /// figure. The Smith and the Millwright have a face and hair of their own, so for them those choices only wait.
+    pub const CHOICES: [u8; 9] = [5, 2, 6, 5, 3, 5, 5, 4, 3];
 
     /// Each a place in its list, in the order of `CHOICES`.
-    pub fn choices(self) -> [u8; 8] {
+    pub fn choices(self) -> [u8; 9] {
         let bytes = self.bytes();
         PLACES.map(|(byte, from, bits)| bytes[byte] >> from & ((1 << bits) - 1))
     }
 
-    pub fn of(choices: [u8; 8]) -> Option<Self> {
+    pub fn of(choices: [u8; 9]) -> Option<Self> {
         let mut bytes = [0; 3];
         for ((n, of), (byte, from, _)) in choices.into_iter().zip(Self::CHOICES).zip(PLACES) {
             if n >= of {
