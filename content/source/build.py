@@ -26,7 +26,7 @@ STAGES = [r[1] for r in rows("stages.txt")]; SID = [r[0] for r in STAGES]
 RAW = """iron_ore Iron Ore,1,ore,vein;copper_ore Copper Ore,1,ore,vein;limestone Limestone,1,ore,vein;clay Clay,1,ore,vein;sand Sand,1,ore,vein;oak_log Oak Log,1,wood,grove;flax Flax,1,crop,field;barley Barley,1,crop,field;wild_herb Wild Herbs,2,crop,field;poppy Poppy Heads,2,crop,field;coal Coal,2,ore,vein;water Water,2,liquid,spring;tin_ore Tin Ore,2,ore,vein;lead_ore Lead Ore,2,ore,vein;hide Raw Hide,2,crop,pasture;rock_oil Rock Oil,3,liquid,seep;brimstone Brimstone,3,ore,vein;wool Wool,3,crop,pasture;madder Madder Root,3,crop,field;woad Woad Leaf,3,crop,field;silk_cocoon Silk Cocoon,3,crop,pasture;gold_ore Gold Ore,4,ore,vein;calamine Calamine,4,ore,vein;cinnabar Cinnabar,4,ore,vein;marble Marble,4,ore,vein;rough_garnet Rough Garnet,5,ore,vein;amber Raw Amber,5,ore,vein;sky_iron Sky Iron,5,ore,vein;rock_salt Rock Salt,5,ore,vein"""
 items, resources = {}, []
 # Picked up off the land, never made or bought from a vein: eaten as it is (fare in trades.json).
-FORAGE = {"wild_mushroom": "Wild Mushrooms", "blackberries": "Blackberries", "hazelnuts": "Hazelnuts", "bird_eggs": "Bird Eggs"}
+FORAGE = {"wild_mushroom": "Wild Mushrooms", "blackberries": "Blackberries", "hazelnuts": "Hazelnuts", "bird_eggs": "Bird Eggs", "millcap": "Millcap"}
 # Any such tree or rock on the map gives this, and falls after so many pieces.
 FELLED = {"oak_log": {"oak": 9, "dead_tree": 4}, "limestone": {"boulder": 10, "stone": 4}}
 for i, name in FORAGE.items():
@@ -122,6 +122,7 @@ MACH = {
 "raid_gate": ("Raid Gate",3,"special",(800,900,400),0,0,0,0,0,"4 pumped_heart, 20 steel_frame, 10 vault_rib",G(note="Suggestion: raids start here, at about 30 hours.")),
 "goose_pen": ("Goose Pen",3,"storage",(500,200,500),0,1,0,0,0,"20 timber_frame, 20 iron_wire, 20 fodder",G(slots=1,note="Geese call when a stranger comes near. They eat fodder.")),
 "kennel": ("Guard Kennel",4,"storage",(600,300,600),0,1,0,0,0,"20 carved_oak, 10 iron_grate, 20 leather",G(slots=1,note="Two hounds come out for raiders and hold them. They smell whoever carries a key part, and eat fodder.")),
+"hedgeweaver": ("Hedgeweaver",1,"special",(200,250,200),0,0,0,0,0,"1 folded_hedgeweaver",G(note="Weaves a skin of roots and moss over the whole workshop it stands in. One lever weaves and opens it; it needs no force and no upkeep.")),
 "clockwork_guard": ("Clockwork Guard",3,"special",(120,220,120),0,0,0,0,0,"1 guard_body, 4 bronze_bar",G(note="Fights raiders who come into its sight, and in peace the strays of the night.")),
 "homing_stone": ("Homing Stone",5,"special",(150,200,150),0,0,0,0,0,"1 homing_core, 2 marble_slab",G(note="Brings a defender home from a raid at once.")),
 "portal": ("World Portal",5,"special",(1800,2000,600),2000000,0,0,0,0,"12 portal_keystone, 40 steel_frame",G(shaft="in")),
@@ -181,7 +182,7 @@ recipes = []
 def recipe(i, name, st, mach, t, ins, outs, **k):
     e = {"id":i,"name":name,"stage":SID[st-1],"machines":mach,"inputs":ins,"outputs":[dict(o, **({"by_product":True} if n else {})) for n,o in enumerate(outs)],"duration_ms":t*1000}
     e.update(k); recipes.append(e)
-HAND = "hazel_rod copper_rod stick loose_stone stone_axe stone_pick iron_axe iron_pick steel_axe steel_pick seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre linen_thread rope copper_bar charcoal wet_brick cut_stone linen_cloth cog_wheel linen_bandage splint".split()
+HAND = "folded_hedgeweaver combed_hedgeweaver roped_hedgeweaver millcap_bite nut_bite mushroom_bite egg_bite hazel_rod copper_rod stick loose_stone stone_axe stone_pick iron_axe iron_pick steel_axe steel_pick seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre linen_thread rope copper_bar charcoal wet_brick cut_stone linen_cloth cog_wheel linen_bandage splint".split()
 # Basics are made anywhere; these by hand only near their bench.
 AT = {i: "shaping_bench" for i in "iron_axe iron_pick peg nail iron_strap linen_thread rope linen_cloth linen_bandage".split()}
 AT.update(hazel_rod="joiner_bench", copper_rod="joiner_bench", cog_wheel="joiner_bench", splint="joiner_bench", steel_axe="joiner_bench", steel_pick="joiner_bench")
@@ -201,10 +202,10 @@ for sec, c, n in rows("recipes.txt"):
     if outs[0]["item"] == i:
         items[i] = {"id":i,"name":name,"form":"liquid" if liq else "solid","stage":SID[st-1],"category":"liquid" if liq else CAT[m]}
         if not liq: items[i]["stack"] = 1 if m=="masters_hall" else 50 if m=="grand_workshop" or i=="goods_cart" else 100
-        if i=="folded_hound": items[i]["stack"] = 1
+        if i in ("folded_hound", "folded_hedgeweaver"): items[i]["stack"] = 1
         if i in TREAT: items[i].update(category="treatment", stack=20)
         if i in TOOLS: items[i].update(category="tool", stack=5, tool=dict(zip(("kind", "level", "pace_pct"), TOOLS[i])))
-        if i in FARE: items[i].update(category="food", stack=20)
+        if i in FARE or i == "millcap_bite": items[i].update(category="food", stack=20)   # the bite is no meal: eating it makes small
         if i == "casting_salt": items[i].update(category="reagent")   # used up by spells
         if i == "arrow": items[i].update(category="ammunition")   # used up by bows
         if i.startswith(GEAR): items[i].update(category="gear", stack=10)   # a player's own piece once it is put on

@@ -26,6 +26,9 @@ item.wild_mushroom.description | Brown caps from under the trees. Eat one and wo
 item.blackberries.description | Sweet and full of thorns. A handful gives you wind for a longer run.
 item.hazelnuts.description | Crack them as you go. They keep your legs moving.
 item.bird_eggs.description | Still warm from the nest. Good for steady hands.
+item.millcap.description | A pale cap with dark specks. It grows all year under roots and fallen branches. Press it together with a berry, a nut, a mushroom or an egg.
+item.millcap_bite.description | One bite makes you as small as the machines are built for, until you choose to grow again. Not a meal.
+item.folded_hedgeweaver.description | A hand loom in parts: a drum, a row of shuttles and a comb. Set it up inside your workshop.
 item.wild_herb.description | Bitter leaves that keep a wound clean. Grown in rows, though they still act wild.
 item.poppy.description | Dry seed heads. An alchemist can draw something out of them that dulls pain.
 item.coal.description | Burns longer than wood and hotter than you expect.
@@ -205,6 +208,7 @@ machine.water_wheel.description | The river does the work and never asks for foo
 machine.millpond_wheel.description | Saves the river's water while nobody needs it, and pours it out in a surge when the line runs short.
 machine.windmill.description | Strong in a gale, lazy in a calm. Count on its weakest moment, not its best.
 machine.coal_engine.description | Burns coal and boils water for steady force anywhere. If either runs dry, everything on its shaft stops.
+machine.hedgeweaver.description | Pull the lever, and roots and moss grow over the whole workshop until it looks like the land. Once woven they hold by themselves. Pull back to open.
 machine.chest.description | A box for whatever you can't carry. Belts can fill it and empty it.
 machine.storehouse.description | Room for a whole line's goods, with two belts in and two out.
 machine.cistern.description | A tank that keeps a pipe calm when supply and demand don't agree.
