@@ -1509,3 +1509,46 @@ fn ore_at(view: &View, hit: &Hit) -> Option<DepositId> {
     let near = view.land.deposits().map(|(id, ore)| (at.distance(ore.pos), id));
     near.min().filter(|(far, _)| *far <= ORE_MM).map(|(_, id)| id)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    /// At a great event the key hands over what is asked for and no more, and only while it is on.
+    #[test]
+    fn the_key_offers_to_give_only_at_a_great_event_that_is_on() {
+        let mut c = Client::offline(Arc::new(crate::content().unwrap()));
+        let kind = c.content().calls[0].clone();
+        let given = kind.amount - 1;
+        let pos = c.view.walker.pos;
+        let call = crate::CallSeen {
+            number: 1,
+            kind: 0,
+            pos,
+            begins: 0,
+            ends: u64::MAX,
+            given,
+            answered: false,
+            left: 0,
+            fresh: 0,
+        };
+        let far = Pos::new(pos.x + 100_000, pos.y, pos.z);
+        let has = c.view.count(kind.wants);
+        assert!(has > 1);
+        for (call, gives) in [
+            (call, true),
+            (crate::CallSeen { begins: u64::MAX - 1, ..call }, false),
+            (crate::CallSeen { ends: 0, ..call }, false),
+            (crate::CallSeen { answered: true, ..call }, false),
+            (crate::CallSeen { given: kind.amount, ..call }, false),
+            (crate::CallSeen { pos: far, ..call }, false),
+        ] {
+            c.view.calls = vec![call];
+            let eye = [f64::from(pos.x), f64::from(pos.y) + 1700.0, f64::from(pos.z)];
+            let sight = c.look(eye, [0.0, 1.0, 0.0]);
+            assert_eq!(sight.use_would == Use::Give, gives, "{call:?}");
+            assert_eq!(c.call_takes(), gives.then_some((kind.wants, 1, has - 1)), "{call:?}");
+        }
+    }
+}

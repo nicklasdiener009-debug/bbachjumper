@@ -75,7 +75,10 @@ fn coming_gives_a_gift_and_bringing_the_goods_wins_the_prize() {
     let some = PlayerCommand::GiveToCall { item: g.item(&item), amount: 50 };
     g.act(some);
     assert_eq!((g.w.calls()[0].teams[&TeamId(0)].given, g.has(&item)), (50, 150), "as much as she says");
-    assert!(g.try_as(ada, PlayerCommand::GiveToCall { item: g.item(&item), amount: 151 }).is_err(), "not what she lacks");
+    assert!(
+        g.try_as(ada, PlayerCommand::GiveToCall { item: g.item(&item), amount: 151 }).is_err(),
+        "not what she lacks"
+    );
     give(&mut g, ada, &call);
     let share = g.w.calls()[0].teams[&TeamId(0)].clone();
     assert_eq!((share.given, share.answered, g.has(&item)), (200, false, 0), "what she had is handed over");
