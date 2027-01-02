@@ -37,9 +37,18 @@ fn a_locked_thing_stays_where_it_is_and_only_for_who_locked_it() {
     assert_eq!(g.attempt(offer), Err(Refusal::Locked {}));
     // A job by hand that needs it waits, and takes nothing.
     let solid = |i| g.w.content().item(i).is_some_and(|i| i.form == Form::Solid);
-    let (id, recipe) = g.w.content().recipes.iter().enumerate().find(|(_, r)| {
-        r.by_hand && matches!(r.inputs[..], [(item, n)] if item == plank && n < had) && r.outputs.iter().all(|o| solid(o.0))
-    }).map(|(k, r)| (ff_content::RecipeId(k as u16), r.clone())).expect("a recipe from planks");
+    let (id, recipe) =
+        g.w.content()
+            .recipes
+            .iter()
+            .enumerate()
+            .find(|(_, r)| {
+                r.by_hand
+                    && matches!(r.inputs[..], [(item, n)] if item == plank && n < had)
+                    && r.outputs.iter().all(|o| solid(o.0))
+            })
+            .map(|(k, r)| (ff_content::RecipeId(k as u16), r.clone()))
+            .expect("a recipe from planks");
     let made = g.w.content().item(recipe.outputs[0].0).unwrap().id.clone();
     let before = g.has(&made);
     g.act(PlayerCommand::CraftByHand { recipe: id, times: 1 });
@@ -75,7 +84,11 @@ fn on_an_expedition_a_locked_thing_is_not_dropped_but_may_be_pocketed() {
     for (n, name) in ["Ada", "Eve"].into_iter().enumerate() {
         let player = act(&mut w, &join(name, n as u16)).unwrap().unwrap();
         let plank = w.content().find_item("plank").unwrap();
-        let group = vec![Arrival { player, trip: TripId { home: 1, epoch: 1, counter: n as u32 + 1 }, goods: [(plank, 10)].into() }];
+        let group = vec![Arrival {
+            player,
+            trip: TripId { home: 1, epoch: 1, counter: n as u32 + 1 },
+            goods: [(plank, 10)].into(),
+        }];
         act(&mut w, &Command::Server { command: ServerCommand::Admit { group } }).unwrap();
         all.push(player);
     }

@@ -548,7 +548,8 @@ impl Players {
             return Err(Refusal::NotPossibleHere {});
         }
         // One press after the other on the same thing stays one job.
-        let more = who.queue.back().filter(|&&(r, n, p)| piece && p && r == recipe && n + times <= MOST_TIMES).is_some();
+        let more =
+            who.queue.back().filter(|&&(r, n, p)| piece && p && r == recipe && n + times <= MOST_TIMES).is_some();
         if who.queue.len() >= MOST_QUEUED && !more {
             return Err(Refusal::Busy {});
         }
