@@ -46,6 +46,9 @@ namespace FFGrowth
 		int Of = FFOre::Nothing;
 		/// One of the small things that only make the land look lived in; ff.Land.Clutter leaves them away.
 		bool Clutter = false;
+		/// A bush that players pick. Maps that have their own say where each stands (world/pack.py, BUSHES), see Planted;
+		/// on others it grows like the rest, only to be looked at.
+		bool Picked = false;
 	};
 
 	constexpr Plant Plants[] = {
@@ -58,15 +61,15 @@ namespace FFGrowth
 		{"blossom",        1.60f, {.55f, .30f, .15f}, .8f, 1.5f, .01f, .7f, .10f, {.07f, 0, .05f, .05f, 0, 0, 0, 1, 0}, 8, .36f, .66f, {.4f, .8f, 1.3f, 0, .6f}, AsWood},
 		{"heather",        1.30f, {.45f, .32f, .23f}, .75f, 1.35f, .03f, .8f, .05f, {.01f, .03f, 1, 0, 0, 0, .12f, 0, 0}, 9, .22f, .55f, {1.2f, .8f, .6f, .5f, .7f}, AsWood},
 		{"reed",           .95f, {.34f, .33f, .33f}, .55f, 1.05f, .10f, 0, .05f, {0, 0, 0, .30f, .55f, .6f, 0, 0, 0}, 10, .48f, .74f, {.5f, .6f, .9f, 1.3f, .7f}, AsGrass},
-		{"shrub",          .030f, {0, .4f, .6f}, .8f, 1.6f, .04f, .2f, .05f, {.8f, .8f, .8f, .8f, 0, .3f, .25f, .6f, 0}, 17, .40f, .70f, {.6f, 1.1f, 1, .4f, 1.1f}, AsLeaf},
+		{"shrub",          .030f, {0, .4f, .6f}, .8f, 1.6f, .04f, .2f, .05f, {.8f, .8f, .8f, .8f, 0, .3f, .25f, .6f, 0}, 17, .40f, .70f, {.6f, 1.1f, 1, .4f, 1.1f}, AsLeaf, 1000.f, 0, FFOre::Nothing, false, true},
 		// Bushes and young trees, simpler with distance: they close the view between the trees, stop nobody, and
 		// give way to whatever is built. Their clumps keep to the same drifts, so that open ground stays between.
 		{"sapling",        .060f, {0, 0, 1}, .55f, 1.45f, .10f, 0, .04f, {.10f, 1, .5f, 0, 0, .1f, .15f, .05f, 0}, 21, .38f, .70f, {1.2f, .7f, .5f, .4f, 1}, AsWood},
-		{"hazel",          .080f, {0, 0, 1}, .65f, 1.35f, .05f, .2f, .05f, {.32f, 1, .30f, .7f, 0, .15f, 0, .3f, 0}, 26, .48f, .74f, {.8f, 1.1f, 1.1f, .4f, 1.2f}, AsLeaf},
-		{"bramble",        .085f, {0, 0, 1}, .75f, 1.60f, .04f, .7f, .05f, {.30f, 1, .7f, .8f, 0, .3f, .15f, .2f, 0}, 15, .46f, .74f, {.9f, 1, .9f, .7f, 1.2f}, AsLeaf},
+		{"hazel",          .080f, {0, 0, 1}, .65f, 1.35f, .05f, .2f, .05f, {.32f, 1, .30f, .7f, 0, .15f, 0, .3f, 0}, 26, .48f, .74f, {.8f, 1.1f, 1.1f, .4f, 1.2f}, AsLeaf, 1000.f, 0, FFOre::Nothing, false, true},
+		{"bramble",        .085f, {0, 0, 1}, .75f, 1.60f, .04f, .7f, .05f, {.30f, 1, .7f, .8f, 0, .3f, .15f, .2f, 0}, 15, .46f, .74f, {.9f, 1, .9f, .7f, 1.2f}, AsLeaf, 1000.f, 0, FFOre::Nothing, false, true},
 		{"young_tree",     .024f, {0, 0, 1}, .60f, 1.30f, .05f, 0, .05f, {.16f, 1, .35f, .6f, 0, .3f, 0, .2f, 0}, 31, .45f, .72f, {.7f, 1.1f, 1.1f, .5f, 1.2f}, AsLeaf},
-		{"pebble",         1.10f, {1, 0, 0}, .04f, .13f, .16f, .5f, .4f, {.05f, .04f, .15f, .8f, 1, 0, 1, 0, .4f}, 4, .30f, .70f, {1.3f, 1.2f, .8f, .6f, .7f}, AsRock},
-		{"rock",           .11f, {.3f, .4f, .3f}, .16f, .45f, .20f, .6f, .25f, {.04f, .10f, .35f, .55f, .5f, 0, 1, .05f, .3f}, 14, .34f, .72f, {1.5f, 1.3f, .7f, .6f, .9f}, AsRock},
+		{"pebble",         1.10f, {1, 0, 0}, .04f, .13f, .16f, .5f, .4f, {.05f, .04f, .15f, .8f, 1, 0, 1, 0, .4f, 0, 0, 0, 1}, 4, .30f, .70f, {1.3f, 1.2f, .8f, .6f, .7f}, AsRock},
+		{"rock",           .11f, {.3f, .4f, .3f}, .16f, .45f, .20f, .6f, .25f, {.04f, .10f, .35f, .55f, .5f, 0, 1, .05f, .3f, 0, 0, 0, 1}, 14, .34f, .72f, {1.5f, 1.3f, .7f, .6f, .9f}, AsRock},
 		{"crag",           .010f, {0, .3f, .7f}, .9f, 2.4f, .30f, .6f, .20f, {.01f, .02f, .06f, .02f, 0, 0, 1, 0, .02f}, 24, .30f, .70f, {1.4f, 1.3f, .7f, .6f, .9f}, AsRock, 1000.f, 1.05f},
 		{"branches",       .060f, {.7f, .3f, 0}, .6f, 1.2f, -.02f, .95f, .05f, {.02f, 1, .02f, .1f, 0, .1f, 0, 0, .1f}, 8, .40f, .80f, {.8f, .8f, .8f, 1.2f, 1.2f}, AsWood},
 		{"log",            .0022f, {0, .4f, .6f}, .7f, 1.1f, .05f, .95f, .02f, {.05f, 1, .1f, .3f, 0, .5f, 0, 0, .1f}, 30, .30f, .70f, {.8f, .7f, .7f, 1.4f, 1.6f}, AsWood},
@@ -96,7 +99,7 @@ namespace FFGrowth
 		{"millstone",     .0006f, {0, .4f, .6f}, .8f, 1.1f, .04f, 1, .03f, {.5f, .3f, .3f, .5f, 0, 0, .3f, 0, 0, 1}, 7, -1, 0, {1, 1, 1, 1, 1}, AsWood, .35f, 0, FFOre::Nothing, true},
 		{"planks",        .0010f, {0, .4f, .6f}, .85f, 1.05f, .02f, 1, .02f, {.4f, .5f, .1f, .2f, 0, 0, 0, 0, 0, 1}, 7, -1, 0, {1, 1, 1, 1, 1}, AsWood, .35f, 0, FFOre::Nothing, true},
 		// Stones, roots, dead wood and the signs of animals.
-		{"stones",       .16f, {.5f, .35f, .15f}, .12f, .42f, .18f, .8f, .12f, {.07f, .25f, .5f, .6f, 0, .15f, .5f, .1f, .5f, .7f}, 7, .50f, .82f, {1, 1, 1, 1, 1}, AsRock, .6f, 0, FFOre::Nothing, true},
+		{"stones",       .16f, {.5f, .35f, .15f}, .12f, .42f, .18f, .8f, .12f, {.07f, .25f, .5f, .6f, 0, .15f, .5f, .1f, .5f, .7f, 0, 0, .5f}, 7, .50f, .82f, {1, 1, 1, 1, 1}, AsRock, .6f, 0, FFOre::Nothing, true},
 		{"roots",        .030f, {.5f, .35f, .15f}, .7f, 1.25f, .015f, 1, 0, {.02f, 1, .08f, .25f, 0, .2f, 0, 0, 0, .03f}, 12, .35f, .70f, {1, 1, 1, 1, 1}, AsWood, .6f, 0, FFOre::Nothing, true},
 		{"deadwood",     .022f, {.5f, .35f, .15f}, 1.5f, 2.2f, .02f, 1, .01f, {.05f, 1, .20f, .5f, 0, .4f, .1f, .05f, .5f, .10f}, 15, .35f, .72f, {1, 1, 1, 1, 1}, AsWood, .35f, 0, FFOre::Nothing, true},
 		{"molehill",     .012f, {.7f, .3f, 0}, .7f, 1.2f, .01f, 1, .02f, {1, 0, .1f, .3f, 0, 0, 0, .6f, 0, .03f}, 13, .58f, .82f, {1, 1, 1, 1, 1}, AsWood, .35f, 0, FFOre::Nothing, true},
@@ -240,7 +243,47 @@ namespace FFGrowth
 		}
 	}
 
-	/// All that belongs to one square of a band. `Row` and `Column` count squares from the tile's corner.
+	/// The plant of this name that the map itself places, or -1.
+	inline int PickedOf(const char* Name)
+	{
+		for (int K = 0; K < PlantCount; ++K)
+			if (Plants[K].Picked && !std::strcmp(Plants[K].Name, Name)) return K;
+		return -1;
+	}
+
+	/// The colour of a plant there, lighter or darker by `Bright` from 0 to 1.
+	inline void Tinted(const Point& Here, Colour As, float Bright, float* Tint)
+	{
+		for (int C = 0; C < 3; ++C)
+		{
+			float Tone = 0;
+			for (int G = 0; G < Regions; ++G)
+			{
+				const Look& L = LookOf(G);
+				Tone += Here.Region[G] * (As == AsGrass ? L.Grass[C] : As == AsLeaf ? L.Leaf[C] : As == AsRock ? L.Rock[C] : 1.f);
+			}
+			Tint[C] = Tone * (.84f + .30f * Bright);
+		}
+	}
+
+	/// A bush of the map: which plant, metres from the tile's corner, how far it is turned from 0 to 1, and its size.
+	inline Sprout Planted(const Tile& T, const Point* Cover, int Plant_, float North, float East, float Turn, float Size)
+	{
+		Sprout S{};
+		S.Plant = uint16_t(Plant_);
+		S.Pick = uint16_t(Mix(uint32_t(int32_t((T.North + North) * 100)), uint32_t(int32_t((T.East + East) * 100))) & 0xffff);
+		S.Size = Size;
+		float Up, RiseNorth, RiseEast, Pitch, Roll;
+		Stand(T.Heights, North, East, Up, RiseNorth, RiseEast);
+		S.X = North * 100, S.Y = East * 100, S.Z = (Up - Plants[Plant_].Sunk * Size) * 100;
+		S.Yaw = Turn * 360;
+		Lean(RiseNorth, RiseEast, S.Yaw, Plants[Plant_].Follows, Pitch, Roll);
+		S.Pitch = Pitch * 57.29578f, S.Roll = Roll * 57.29578f;
+		Tinted(At(Cover, North, East), Plants[Plant_].Tint, (S.Pick >> 8) / 255.f, S.Tint);
+		return S;
+	}
+
+	/// All that belongs to one square of a band but the bushes of the map. `Row` and `Column` count squares from the tile's corner.
 	inline void Grow(const Tile& T, const Point* Cover, int Band, int Row, int Column, std::vector<Sprout>& Out)
 	{
 		const float Side = Square[Band];
@@ -248,6 +291,7 @@ namespace FFGrowth
 		for (int K = 0; K < PlantCount; ++K)
 		{
 			const Plant& One = Plants[K];
+			if (One.Picked && T.Bushes) continue;
 			if (One.Share[Band] > 0 && !std::strcmp(One.Name, "rut")) Ruts(T, Cover, K, Side, Row, Column, Out);
 			if (One.Of != FFOre::Nothing && !Reaches(T, One.Of, Row * Side, Column * Side, Side)) continue;
 			Dice Any{Mix(Seed, K)};
@@ -279,16 +323,7 @@ namespace FFGrowth
 				Lean(RiseNorth, RiseEast, S.Yaw, One.Follows, Pitch, Roll);
 				S.Pitch = (Pitch + (LeanA - .5f) * 3 * One.Leans) * 57.29578f;
 				S.Roll = (Roll - (LeanB - .5f) * 3 * One.Leans) * 57.29578f;
-				for (int C = 0; C < 3; ++C)
-				{
-					float Tone = 0;
-					for (int G = 0; G < Regions; ++G)
-					{
-						const Look& L = LookOf(G);
-						Tone += Here.Region[G] * (One.Tint == AsGrass ? L.Grass[C] : One.Tint == AsLeaf ? L.Leaf[C] : One.Tint == AsRock ? L.Rock[C] : 1.f);
-					}
-					S.Tint[C] = Tone * (.84f + .30f * Bright);
-				}
+				Tinted(Here, One.Tint, Bright, S.Tint);
 				Out.push_back(S);
 			}
 		}

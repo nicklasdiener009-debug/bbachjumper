@@ -84,7 +84,7 @@ fn person(ui: &mut Ui, kit: &Kit, one: &Value, sure: &mut String) -> Option<Next
     let online = yes(&one["online"]);
     p.circle_filled(place.left_center() + vec2(9.0, 0.0), 5.0, if online { GOLD } else { Color32::from_gray(70) });
     let wide = place.width() - 200.0;
-    kit.write_in(p, place.min + vec2(24.0, 3.0), wide, name, 18.0, fine::NAME, Weight::Bold);
+    kit.write_in(p, place.min + vec2(24.0, 3.0), wide, &kit.secret(name), 18.0, fine::NAME, Weight::Bold);
     let word = match (yes(&one["me"]), online) {
         (true, _) => "friends.me",
         _ if yes(&one["out"]) => "friends.out",

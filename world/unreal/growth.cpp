@@ -42,6 +42,12 @@ extern "C"
 		std::memcpy(Out, All.data(), All.size() * sizeof(Point));
 	}
 
+	int ff_picked(const char* Name) { return PickedOf(Name); }
+	void ff_planted(const Tile* T, const Point* Cover, int Plant_, float North, float East, float Turn, float Size, Sprout* Out)
+	{
+		*Out = Planted(*T, Cover, Plant_, North, East, Turn, Size);
+	}
+
 	/// What grows in one square; how many there are. Only `Room` of them are written.
 	int ff_grow(const Tile* T, const Point* Cover, int Band, int Row, int Column, Sprout* Out, int Room)
 	{

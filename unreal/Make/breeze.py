@@ -26,6 +26,10 @@ ASIDE = f"""float3 off = P - Eye;
 float3 aside = off / max(length(off), 1.0) * saturate(1.0 - length(off) / {REACH}.0) * {PART}.0;
 """
 
+# What is pushed straight away from the eye looks no smaller. So single leaves closer than this aren't drawn at all,
+# each from a distance of its own, by its tone Paint.r. Of the place before anything moved it.
+NEAREST = "return step(lerp(45.0, 85.0, Paint.r), length(P - Eye));"
+
 # Around a site the grass lies down within so many cm of its edge. The largest copies are half as high again as their
 # shape, so all goes down by more than its height: what is under the ground isn't seen.
 SITE_EDGE, SITE_FLAT = 70, 1.6

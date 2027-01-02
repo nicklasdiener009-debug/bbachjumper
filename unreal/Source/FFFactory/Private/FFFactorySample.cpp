@@ -157,5 +157,5 @@ FFFactorySample::FFFactorySample(const FString& Marks, double Time, double Step)
 	const FfPile Bars = {1, 0, uint32(Goods.Num())};
 	Piles.Add(Bars);
 	Draw = {sizeof(FfDraw), float(FMath::Fmod(Time, 4096.0)), Batches.GetData(), size_t(Batches.Num()), Rows.GetData(),
-		size_t(Rows.Num()), Piles.GetData(), size_t(Piles.Num()), Goods.GetData(), size_t(Goods.Num()), nullptr, 0};
+		size_t(Rows.Num()), Piles.GetData(), size_t(Piles.Num()), Goods.GetData(), size_t(Goods.Num()), nullptr, 0, 1, 0, 0, nullptr};
 }
