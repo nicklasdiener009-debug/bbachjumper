@@ -11,6 +11,8 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "world"))
 import great_oak  # noqa: E402
+import places_blocks  # noqa: E402
+import small_places  # noqa: E402
 import marks  # noqa: E402
 
 CELL = .03
@@ -123,6 +125,17 @@ class Marks(unittest.TestCase):
                 for end in ("low", "high"):
                     east, _, north = piece[end]
                     self.assertLessEqual(math.hypot(site["x"] + east - x, site["z"] + north - z), 8, f"{name}: {piece['how']}")
+
+    def test_every_well_has_water_to_drink_in_its_middle(self):
+        """A village's, the town's and a turned farmstead's, whose well stands beside its middle."""
+        flat = lambda x, z: 0.0
+        for make in (places_blocks.village, places_blocks.town, small_places.farmstead):
+            t = small_places.Turned("t", 0, 0, flat, 1, 1, 1)
+            make(t)
+            wet = [at for kind, _, _, at in t.spots if kind == "spring"]
+            self.assertEqual(len(wet), 1, make.__name__)
+            posts = [b for k, b in t.blocks if t.kinds[k] == "timber" and b[4] - b[1] >= 1400 and abs((b[0] + b[3]) / 2 - wet[0][0]) + abs((b[2] + b[5]) / 2 - wet[0][2]) < 900]
+            self.assertEqual(len(posts), 2, make.__name__)
 
     def test_every_height_is_a_step_a_lip_or_a_wall(self):
         step, (low, high), wall = marks.CLASSES
