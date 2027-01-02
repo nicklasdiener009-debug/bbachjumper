@@ -594,7 +594,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         (
             Fallen { list: vec![crate::Fallen { at: Pos::new(1, -1, 2), turn: 64, lies: true }], up: vec![Pos::new(-1, 0, 1)] },
             Reliable,
-            vec![59, 1, 2, 1, 4, 64, 1, 1, 0, 2],
+            vec![59, 1, 2, 1, 4, 64, 1, 1, 1, 0, 2],
         ),
         (Burnt { list: vec![crate::BurntSeen { x: 1, z: -1, left: 20 }] }, Reliable, vec![76, 1, 2, 1, 20]),
         (
