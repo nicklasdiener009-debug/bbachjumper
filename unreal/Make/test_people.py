@@ -180,6 +180,12 @@ class People(unittest.TestCase):
             found = re.search(rf"\b{name} = (-?[0-9.]+)f?[,;]", code)
             self.assertEqual(float(found.group(1)), rules[f"fight_arms_{key}"] / part, name)
 
+    def test_knocked_down_and_joined(self):
+        measured = self.measured("grapple")
+        self.assertLess(measured["most"], 0.25)       # no hand jumps from one doing to the next
+        self.assertGreater(measured["reach"], 0.2)    # who is held has hands on the other one
+        self.assertGreater(measured["covers"], -0.2)  # forearms before the head
+
     def test_a_long_walk(self):
         """Starts, stops, curves, sideways, back, work, a load and a leap."""
         for rate in (30, 60, 144):

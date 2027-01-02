@@ -24,7 +24,22 @@ namespace FFPerson
 		float Drawn = 0;         // how far a bow is drawn, 0 to 1
 		bool bGuards = false;
 		bool bLies = false, bReels = false;
+		/// `FfSword.doing` from `KnockedDown` on, else 0: down but still in the fight, or joined to another one.
+		uint32_t Hold = 0;
+		uint32_t Begins = 0;     // in a hold, what they begin to do: 1 a punch, 2 a knee, 3 a takedown, 4 getting free, 5 turning it round
+		float Since = 0;         // seconds since `Hold` began
 	};
+
+	/// The numbers of the rules for what knocked down and joined people do, as `FfSword.doing`.
+	namespace Grips
+	{
+		constexpr uint32_t KnockedDown = 8, CoversUp = 9, RollsAway = 10, Rises = 11, HasHold = 12, IsHeld = 13, Carries = 14, IsCarried = 15,
+			Pins = 16, IsPinned = 17;
+		/// Somebody who lies on the ground.
+		inline bool Lies(uint32_t Doing) { return Doing == KnockedDown || Doing == CoversUp || Doing == RollsAway || Doing == IsPinned; }
+		/// Seconds of a roll over and of getting up, as the rules usually have them.
+		constexpr float Roll = 1.0f, Rise = 1.3f;
+	}
 
 	/// The hands on the grip, so far below the guard along the blade, in metres: the right one, and the left of the longer weapons.
 	constexpr float RightGrip = 0.052f, LeftGrip = 0.2f;
@@ -168,6 +183,8 @@ namespace FFPerson
 		bool HandShows(Shows What, int Side, Vec& To, Vec& Beat) const;
 		void Climb();
 		void Wield();
+		/// Down on the ground or joined to another one: where the hands are then.
+		void Grapple();
 		void Unsheathe();
 		void Strike(float Time);
 		void WorkSeen(float Time);
@@ -215,6 +232,8 @@ namespace FFPerson
 		Vec Lies, Held[2];                           // where lying in the water has the hips, beside where standing has them; the wrists
 		bool bLands = false;                         // out of the water in this very picture
 		float Crouched = 0, Hang = 0;                     // how far somebody has gone down who crouches, and their free arms with them
+		Vec Gripped[2];                                   // where `Grapple` has the hands, going there without a jump
+		uint32_t Had = 0;                                 // the hold of the picture before
 		bool bLeftStrikes = false;                   // the fist whose turn it is
 		float Struck = 60;                           // seconds since the last blow at nothing began
 		Does Seen_ = Does::Nothing;                  // the work that the own eyes see now

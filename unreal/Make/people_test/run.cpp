@@ -912,6 +912,41 @@ static int Fought(const Moves& M, float Rate)
 	return 0;
 }
 
+/// Knocked down and joined people: how far the hands move in one picture, how far forward those of somebody are
+/// who has hold, and how high those are who covers the head. Metres.
+static int Grappled(const Moves& M, float Rate)
+{
+	PersonPose Body(M, 7);
+	Seen S;
+	S.Seconds = 1 / Rate;
+	float Most = 0, Reach = 0, Covers = 0;
+	Vec Was[2];
+	int Step = 0;
+	for (uint32_t Doing : {Grips::HasHold, Grips::IsHeld, Grips::Carries, Grips::IsCarried, Grips::Pins, Grips::IsPinned, Grips::KnockedDown, Grips::CoversUp, Grips::RollsAway, Grips::Rises})
+	{
+		for (int I = 0; I < int(Rate * 1.5f); ++I, ++Step)
+		{
+			FfSword Is{};
+			Is.doing = Doing;
+			Is.since = I / Rate;
+			Is.spent = Doing == Grips::HasHold ? 1 : 0;
+			S.Fight = Held(Is);
+			Body.Step(S);
+			for (int Side = 0; Side < 2; ++Side)
+			{
+				const Vec Hand = Body.Now[M.KeyBone[Side == 0 ? HandL : HandR]].P;
+				if (Step > 0) { Most = std::max(Most, (Hand - Was[Side]).Length()); }
+				Was[Side] = Hand;
+			}
+		}
+		const Vec Left = Body.Now[M.KeyBone[HandL]].P, Head_ = Body.Now[M.KeyBone[Head]].P;
+		if (Doing == Grips::IsHeld) { Reach = Left.Z; }
+		if (Doing == Grips::CoversUp) { Covers = Left.Y - Head_.Y; }
+	}
+	std::printf("{\"most\": %f, \"reach\": %f, \"covers\": %f}\n", Most, Reach, Covers);
+	return 0;
+}
+
 /// What comes off armour starts where it was worn, never jumps, comes to lie flat on the ground, and goes.
 static int PlatesFall(const Moves& M)
 {
@@ -1031,6 +1066,7 @@ int main(int Count, char** Args)
 	if (!M.Read(Bytes.data(), Bytes.size(), Why)) { std::fprintf(stderr, "%s\n", Why.c_str()); return 2; }
 	const float Rate = float(std::atof(Args[3]));
 	if (!std::strcmp(Args[2], "fight")) { return Fought(M, Rate); }
+	if (!std::strcmp(Args[2], "grapple")) { return Grappled(M, Rate); }
 	if (!std::strcmp(Args[2], "walk")) { return Walked(M, Rate); }
 	if (!std::strcmp(Args[2], "acts")) { return Acted(M, Rate); }
 	if (!std::strcmp(Args[2], "works")) { return Worked(M, Rate); }

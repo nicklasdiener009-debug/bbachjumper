@@ -61,6 +61,16 @@ namespace FFPerson
 		F.bLies = Is.doing == FF_LIES;
 		F.bReels = Is.doing == FF_REELS;
 		F.bGuards = Is.doing == FF_GUARDS;
+		// Older libraries end with lying out of the fight.
+		if (uint32_t(Is.doing) >= Grips::KnockedDown)
+		{
+			F.Hold = uint32_t(Is.doing);
+			if constexpr (requires { Is.spent; Is.since; })
+			{
+				F.Begins = uint32_t(Is.spent);
+				F.Since = Is.since;
+			}
+		}
 		if constexpr (requires { Is.weapon; })
 		{
 			F.Weapon = uint32_t(Is.weapon);
