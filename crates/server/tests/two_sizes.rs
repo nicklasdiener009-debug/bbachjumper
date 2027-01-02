@@ -6,7 +6,6 @@ mod common;
 use common::*;
 use ff_api::{BuildKind, Marked, PlayerCommand, PlayerId, QuarterTurn, Refusal};
 use ff_base::Pos;
-use ff_terrain::Map;
 use std::sync::Arc;
 
 const SCALE: i32 = 12;
