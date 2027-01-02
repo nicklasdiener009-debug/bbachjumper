@@ -130,6 +130,11 @@ impl Plies {
 }
 
 impl Gear {
+    /// What is on an armour part, as `worn_as` says it: one of `PLACES_OF_ARMOUR`. 0: nothing.
+    pub fn worn(&self, piece: usize) -> u16 {
+        self.armour.get(piece).copied().unwrap_or_else(|| self.tuned.extra(piece))
+    }
+
     /// How it goes into messages and saves. Nothing when there is no such thing. The highest bit of the weapon says that
     /// it is a made one.
     pub fn from_code(GearCode([weapon, head, body, limbs, parts]): GearCode) -> Option<Self> {

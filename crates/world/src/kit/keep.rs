@@ -5,7 +5,7 @@ use crate::commands::Who;
 use crate::gear::in_use;
 use crate::Piece;
 use ff_api::{Audience, GearSign, KeepAct, KeepSign, PlayerId, Refusal};
-use ff_combat::{armour_item, fine_item, make_of, mend_cost, plies_of, Fighter, PIECE};
+use ff_combat::{armour_item, fine_item, make_of, mend_cost, plies_of, Fighter};
 use ff_content::{Ability, Habit, ItemId, Past, Stat, Stats, When};
 
 /// Places of gear, see [`ff_content::PLACES`].
@@ -93,19 +93,20 @@ impl World {
 
     /// What a blow does to the armour where it lands, before that is a blow older: it learns to bear, and a heavy or an
     /// unlucky one tears a plate off. True when that plate takes the whole blow with it.
-    pub(crate) fn armour_struck(&mut self, who: PlayerId, part: usize, harm: u32) -> bool {
-        let gear = self.fights.gear(who);
-        let Some(&p) = PIECE.get(part) else { return false };
-        let item = armour_item(p, make_of(gear.armour[p])).and_then(|name| self.content.find_item(name));
+    pub(crate) fn armour_struck(&mut self, who: PlayerId, p: usize, part: usize, harm: u32) -> bool {
+        let worn = self.fights.gear(who).worn(p);
+        let item = armour_item(p, make_of(worn)).and_then(|name| self.content.find_item(name));
         let Some(item) = item else { return false };
-        let on = self.fights.kits.on(who, p + 1);
-        let Some(n) = in_use(self.pieces(who), on, item, plies_of(gear.armour[p])) else { return false };
+        let on = self.fights.kits.on(who, ff_combat::PLACE_OF_ARMOUR[p]);
+        let Some(n) = in_use(self.pieces(who), on, item, plies_of(worn)) else { return false };
         let piece = self.pieces(who)[n];
         self.gear_used(who, n, Habit::Bearing, 1);
         let heavy = u64::from(harm) >= self.fights.rules.life as u64 * self.number("gear_plate_tears_pct", 14);
         let every = self.number("gear_plate_tears_every", 12).max(2);
         let tears = heavy || u64::from(piece.left).is_multiple_of(every);
-        tears && self.tear(who, n, p as u8, u32::from(piece.left) + part as u32) && self.able(who, Ability::CatchPlate)
+        tears
+            && self.tear(who, n, ff_combat::under(p) as u8, u32::from(piece.left) + part as u32)
+            && self.able(who, Ability::CatchPlate)
     }
 
     /// The fine weapon of `by` has struck, before it is a blow older.

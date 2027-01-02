@@ -23,7 +23,9 @@ use crate::gear::{in_use, whole_wear};
 use crate::{Fights, Piece, World};
 use ff_api::{Audience, Event, GearAct, GearSign, PlayerId, Refusal, TeamId};
 use ff_base::{wire_struct, STEPS_PER_SECOND};
-use ff_combat::{armour_item, base_names, fine_item, make_of, plies_of, Gear, Tuned};
+use ff_combat::{
+    armour_item, armour_of, base_names, fine_item, make_of, plies_of, worn_as, Gear, Tuned, PLACE_OF_ARMOUR,
+};
 use ff_content::{
     Ability, Content, Does, ItemId, Season, Sprung, Stat, Sum, When, While, Worn, CHOSEN_TOOLS, PLACES, STAT_COUNT,
     WHILES,
@@ -86,6 +88,9 @@ impl Kits {
 
 /// Where a piece of these goods is worn, see [`PLACES`]. `None`: it isn't, like a flask.
 pub(crate) fn place_of(content: &Content, item: ItemId) -> Option<usize> {
+    if let Some((part, _)) = armour_of(content, item) {
+        return PLACE_OF_ARMOUR.get(part).copied();
+    }
     content.gear.pattern(item).and_then(|p| p.place).map(usize::from)
 }
 
@@ -303,8 +308,22 @@ impl World {
             }
             let of = |place: usize| worn.iter().position(|(p, _)| *p == place).map(|n| each[n]);
             let mut armour = [1, 2, 3].map(|place| of(place).unwrap_or([0; STAT_COUNT]));
-            acts::lasting_on(&under, &mut whole, &mut armour);
+            // the further places for armour, each with what is on it, as `worn_as` says it, and its numbers
+            let mut further = vec![];
+            for (i, (place, n)) in worn.iter().enumerate() {
+                let piece = self.pieces(id)[*n];
+                if let Some((part, make)) = armour_of(&self.content, piece.item).filter(|(part, _)| *part >= 3) {
+                    if PLACE_OF_ARMOUR[part] == *place {
+                        further.push((part, worn_as(make, piece.parts), each[i]));
+                    }
+                }
+            }
+            let pieces = armour.iter_mut().chain(further.iter_mut().map(|(_, _, stats)| stats));
+            acts::lasting_on(&under, &mut whole, pieces);
             let mut tuned = Tuned::new(&whole, [Some(&armour[0]), Some(&armour[1]), Some(&armour[2])]);
+            for (part, worn, stats) in further {
+                tuned = tuned.with_extra(part, worn, &stats);
+            }
             // a fight has to know whether the crossbow in the hand is wound
             if let Some(i) = worn.iter().position(|(place, _)| *place == 0) {
                 if self.content.sprung(&list[i]) == Some(Sprung::Crossbow) {
