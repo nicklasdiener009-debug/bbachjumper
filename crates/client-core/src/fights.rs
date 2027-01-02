@@ -8,7 +8,7 @@ use ff_combat::{reached, Contact, Field, Fighter, Gear, Ghost, Input, Kind, Pair
 use ff_content::Content;
 use ff_protocol::{Blade, OwnFighter, Swing, SwordDoing, PARTS};
 use ff_terrain::Cleared;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// Where a blade rests when nobody says anything else, in 1/1000 degree.
 const REST_PITCH: i32 = 50_000;
@@ -129,6 +129,9 @@ pub struct Fights {
     others: BTreeMap<PlayerId, VecDeque<(u64, Blade)>>,
     /// The newest step of which we have heard.
     last: u64,
+    /// Who in sight is small, and whether the own player is: a fight is among those of one size.
+    small: BTreeSet<PlayerId>,
+    small_self: bool,
     /// The own gear, as the server last said. It is not in a fighter's bytes.
     gear: Gear,
     touches: Vec<Touch>,
@@ -244,6 +247,7 @@ impl Own {
         &mut self,
         rules: &Rules,
         others: &BTreeMap<PlayerId, VecDeque<(u64, Blade)>>,
+        (small, small_self): (&BTreeSet<PlayerId>, bool),
         (land, building): (Cleared, &Building),
         swing: &Swing,
     ) -> Vec<(PlayerId, Contact)> {
@@ -252,6 +256,8 @@ impl Own {
         // all of them, or their places in the list would change; who is far away is not in reach of anything
         let (names, ghosts): (Vec<PlayerId>, Vec<Ghost>) = others
             .iter()
+            // those of the other size are in other fights
+            .filter(|(name, _)| small.contains(name) == small_self)
             .filter_map(|(name, places)| {
                 let one = |step| ghost(places, step, &self.field, whole);
                 let (mut a, mut b) = (one(swing.seen)?, one(swing.seen.saturating_add(1))?);
@@ -299,13 +305,23 @@ impl Fights {
             touches: vec![],
             met: false,
             met_by: BTreeMap::new(),
+            small: BTreeSet::new(),
+            small_self: false,
         })
+    }
+
+    /// Who is small, as the server last told it. At a scale of 1 the two sizes are one.
+    pub fn sizes(&mut self, small: impl Iterator<Item = PlayerId>, own: bool) {
+        self.small = small.filter(|_| self.scale > 1).collect();
+        self.small_self = own && self.scale > 1;
     }
 
     /// A new connection: everything will be said again.
     pub fn forget(&mut self) {
         (self.own, self.last, self.gear) = (None, 0, Gear::default());
         self.others.clear();
+        self.small.clear();
+        self.small_self = false;
         self.touches.clear();
         self.met_by.clear();
     }
@@ -399,7 +415,8 @@ impl Fights {
             return false;
         };
         fighter.gear = self.gear;
-        let field = Field { middle, scale: self.scale };
+        // a small body counts in millimetres of its own, which are single steps
+        let field = Field { middle, scale: if self.small_self { 1 } else { self.scale } };
         match &mut self.own {
             Some(own) if own.field == field => {
                 if then.is_some_and(|then| as_good_as(then, &fighter)) {
@@ -424,7 +441,8 @@ impl Fights {
         let Some(own) = &mut self.own else { return };
         own.now.breath_more = i64::from(walker.knack.breath_pct) - 100;
         own.now.knock_more = i64::from(walker.knack.knock_pct) - 100;
-        let met = own.step(&self.rules, &self.others, around, swing);
+        let sizes = (&self.small, self.small_self);
+        let met = own.step(&self.rules, &self.others, sizes, around, swing);
         if let Some(me) = me {
             self.met &= own.now.phase != WIND;
             for (other, c) in met {

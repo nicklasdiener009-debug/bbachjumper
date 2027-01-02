@@ -80,3 +80,44 @@ fn where_the_land_is_built_on_as_drawn_both_sizes_build() {
     let start = g.pos();
     g.place("chest", start.x + 3000, start.z, 0);
 }
+
+/// A fight counts in the millimetres of its fighters: the small fight at their own size, and a body doesn't change
+/// size with a weapon out.
+#[test]
+fn a_small_fighter_keeps_their_own_size_and_cannot_grow_with_a_weapon_out() {
+    let (mut g, drawn) = game();
+    provide(&mut g);
+    let eat = bite(&g);
+    g.act(eat);
+    let start = g.pos();
+    g.act(PlayerCommand::Draw {});
+    for _ in 0..30 {
+        g.w.advance();
+    }
+    assert_eq!(g.try_as(PlayerId(1), PlayerCommand::Grow {}), Err(Refusal::Busy {}));
+
+    let groups = g.w.fights().groups();
+    assert!(groups.iter().any(|group| group.field.scale == 1), "the fight is at the small size");
+
+    // Walking forward for a second with the sword out goes as far as a small body walks, not twelve times that.
+    for _ in 0..ff_base::STEPS_PER_SECOND {
+        let command = PlayerCommand::Fight {
+            seen: g.w.step() + 1,
+            yaw: 0,
+            pitch: 50_000,
+            turn: 0,
+            reach: 0,
+            buttons: 0,
+            right: Axis::new(0),
+            forward: Axis::new(127),
+        };
+        g.act(command);
+        g.run(1);
+    }
+    let gone = g.pos().distance(start);
+    assert!(gone > 300 && gone < 6000, "went {gone}");
+
+    let sections = g.w.sections();
+    let again = World::from_sections(g.w.content().clone(), drawn, &sections).unwrap();
+    assert!(again.sections() == sections);
+}

@@ -113,6 +113,8 @@ pub(crate) struct Body {
     pub turn: u16,
     /// Blades of one team don't touch each other.
     pub team: i64,
+    /// Steps of a place in one millimetre of this body: 1 small, the world's scale tall. A fight is among one size.
+    pub scale: i32,
 }
 
 #[derive(Clone)]
@@ -237,7 +239,6 @@ impl Fights {
             .flat_map(|(g, group)| group.who.iter().enumerate().map(move |(i, id)| (*id, (g, i))))
             .collect();
         // who holds everybody near them in a fight: a drawn sword, or a blow whose end is still open
-        let far = self.scale as u32;
         let holds = |id: PlayerId| {
             draws == Some(id)
                 || place.get(&id).is_some_and(|&(g, i)| {
@@ -251,12 +252,16 @@ impl Fights {
         let mut groups: Vec<Result<Group, usize>> = vec![];
         for first in &armed {
             let Some(middle) = free.remove(first) else { continue };
+            // a fight counts in the millimetres of its fighters, so it is among those of one size
+            let scale = bodies[first].scale;
+            let far = scale as u32;
             let mut who = vec![(*first, middle)];
             let mut next = 0;
             while let Some(&(id, pos)) = who.get(next) {
                 next += 1;
                 let joins = |(other, at): &(&PlayerId, &Pos)| {
-                    within(pos, **at, NEAR_MM * far)
+                    bodies[*other].scale == scale
+                        && within(pos, **at, NEAR_MM * far)
                         && within(middle, **at, WIDE_MM * far)
                         && (armed.contains(&id) || armed.contains(other))
                 };
@@ -268,13 +273,13 @@ impl Fights {
             who.sort_unstable_by_key(|(id, _)| *id);
             let ids: Vec<PlayerId> = who.iter().map(|(id, _)| *id).collect();
             // the same people as before, and still near the middle: nothing changes
-            let same = place.get(first).map(|(g, _)| *g).filter(|g| old[*g].who == ids);
+            let same = place.get(first).map(|(g, _)| *g).filter(|g| old[*g].who == ids && old[*g].field.scale == scale);
             if let Some(g) = same.filter(|g| who.iter().all(|(_, at)| within(old[*g].field.middle, *at, FAR_MM * far)))
             {
                 groups.push(Err(g));
                 continue;
             }
-            let field = Field::around(middle, self.scale);
+            let field = Field::around(middle, scale);
             let clock = (step - self.began) as u32;
             // whoever is new comes from a fight of their own
             let alone = |id: PlayerId| {
@@ -282,11 +287,13 @@ impl Fights {
                 fight.join(self.newcomer(id, bodies[&id], &field));
                 fight
             };
+            // whoever has changed their size comes anew too: what a fight counts of them means nothing at the other
+            let kept = |id: &PlayerId| place.get(id).filter(|(g, _)| old[*g].field.scale == scale);
             let new: BTreeMap<PlayerId, Fight> =
-                ids.iter().filter(|id| !place.contains_key(id)).map(|id| (*id, alone(*id))).collect();
+                ids.iter().filter(|id| kept(id).is_none()).map(|id| (*id, alone(*id))).collect();
             let whom: Vec<_> = ids
                 .iter()
-                .map(|id| match place.get(id) {
+                .map(|id| match kept(id) {
                     Some((g, i)) => (&old[*g].fight, *i, old[*g].field.shift(&field)),
                     None => (&new[id], 0, Default::default()),
                 })
@@ -449,6 +456,28 @@ impl Fights {
         self.wounds.put(out);
     }
 
+    /// The groups that fight at the size of the small, by their place in the list. Comes with its own section.
+    pub(crate) fn small_groups(&self) -> Vec<u64> {
+        let small = self.groups.iter().enumerate().filter(|(_, g)| g.field.scale != self.scale);
+        small.map(|(n, _)| n as u64).collect()
+    }
+
+    pub(crate) fn write_small(&self, out: &mut Vec<u8>) {
+        self.small_groups().put(out);
+    }
+
+    /// Comes after `read`, and only in a world where the two sizes differ.
+    pub(crate) fn read_small(&mut self, r: &mut Reader) -> Result<(), Bad> {
+        let list: Vec<u64> = Wire::get(r)?;
+        if self.scale == 1 || list.is_empty() || !list.windows(2).all(|w| w[0] < w[1]) {
+            return Err(Bad::Value);
+        }
+        for n in list {
+            self.groups.get_mut(usize::try_from(n).map_err(|_| Bad::Value)?).ok_or(Bad::Value)?.field.scale = 1;
+        }
+        Ok(())
+    }
+
     /// Comes after `read`: only who is hurt has wounds.
     pub(crate) fn read_wounds(&mut self, step: u64, r: &mut Reader) -> Result<(), Bad> {
         self.wounds = Wire::get(r)?;
@@ -603,7 +632,7 @@ impl Fights {
         self.groups.iter().all(|g| {
             g.who.iter().zip(&g.fight.fighters).all(|(id, f)| {
                 let there = at(*id).filter(|p| g.field.holds(*p));
-                there.is_some_and(|p| f.bare || within(g.field.stands(f).0, p, 3000 * self.scale as u32))
+                there.is_some_and(|p| f.bare || within(g.field.stands(f).0, p, 3000 * g.field.scale as u32))
             })
         })
     }
@@ -628,9 +657,9 @@ fn within(a: Pos, b: Pos, mm: u32) -> bool {
 const FALLS: i32 = 1500 * 65536 / STEPS_PER_SECOND as i32;
 
 impl World {
-    /// A fight of its own around this place.
-    pub(crate) fn field_at(&self, middle: Pos) -> Field {
-        Field::around(middle, self.scale())
+    /// A fight of its own around this body.
+    pub(crate) fn field_at(&self, body: Body) -> Field {
+        Field::around(body.pos, body.scale)
     }
 
     /// Everybody whose body stands here can be in a fight. Who rides can't, for now.
@@ -1021,7 +1050,7 @@ impl World {
         let place = self.fights.place(who);
         let mut struck = match place {
             Some((g, i)) => self.fights.groups[g].fight.fighters[i],
-            None => self.fights.newcomer(who, body, &self.field_at(body.pos)),
+            None => self.fights.newcomer(who, body, &self.field_at(body)),
         };
         let pct = self.number("spike_wound_pct", 20) as i64 * i64::from(trap_pct) / 100;
         // a blow takes ten times its damage from a life of a thousand times the number

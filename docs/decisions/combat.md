@@ -98,3 +98,5 @@ Against a longsword with both in plate: axe 52, mace 97, dagger 66, fists 52, sh
 reels or has just missed. A heavy punch from above takes more, and the arm is slower to strike, guard or rest after it.
 A blow from closer than 70 cm is the
 elbow, which takes breath on top; it adds no wound, so that the bare arm stays weaker than a blade. Numbers: `fight_arm_*`.
+
+2027-01-02, fights and the two sizes: every fight was counted at the size of the land, so a small player with a weapon out got a full-size body, reach and pace. Fighters are now grouped by size and each group counts in its own millimetres. Blows between the sizes need rules of their own and come next; until then blades of different sizes pass each other by. A size can't change while a shot or a spell of one's own is on its way.

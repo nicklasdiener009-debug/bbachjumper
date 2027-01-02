@@ -29,7 +29,8 @@ impl World {
         self.scale() > 1 && self.is_small(player)
     }
 
-    /// Nobody changes size in a saddle, with something heavy in their hands, or in a fight.
+    /// Nobody changes size in a saddle, with something heavy in their hands, or in a fight, nor while a shot or a spell
+    /// of theirs is still on its way. A drawn weapon already keeps the hands from both.
     fn may_change_size(&self, id: PlayerId) -> Result<(), Refusal> {
         if self.animals.aboard().any(|(player, ..)| player == id) {
             return Err(Refusal::NotWhileRiding {});
@@ -42,7 +43,8 @@ impl World {
             return Err(Refusal::NotWhileHauling {});
         }
         let calm = self.number("size_calm_s", 10) * STEPS_PER_SECOND;
-        if self.fights.has_fallen(id) || self.fights.hurt(id).is_some_and(|h| h.since + calm > self.step) {
+        let shot = self.fights.arrows().iter().any(|a| a.by == id) || self.fights.spells().iter().any(|s| s.by == id);
+        if shot || self.fights.has_fallen(id) || self.fights.hurt(id).is_some_and(|h| h.since + calm > self.step) {
             return Err(Refusal::NotWhileFighting {});
         }
         Ok(())

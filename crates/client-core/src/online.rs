@@ -1050,6 +1050,8 @@ impl Online {
                         view.walker.size = if news.small { BodySize::Small } else { BodySize::Tall };
                     }
                 }
+                let small = view.sizes.iter().filter(|(_, s)| s.small).map(|(id, _)| *id);
+                self.fights.sizes(small, view.walker.size == BodySize::Small);
             }
             ServerMessage::Apprentices { list } => {
                 let (tick, mut before) = (self.moment().0, std::mem::take(&mut view.apprentices));

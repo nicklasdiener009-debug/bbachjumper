@@ -116,7 +116,7 @@ impl World {
         let Shape::Block { pos, .. } = built.shape else { return None };
         let at_home = || self.post(id).map_or((pos, 0), |p| (p.home, p.faces));
         let (pos, turn) = self.fights.stands(id).unwrap_or_else(at_home);
-        Some(Body { pos, turn, team: built.team.0.into() })
+        Some(Body { pos, turn, team: built.team.0.into(), scale: self.scale() })
     }
 
     /// Whether this is a guard, and that one a raider on the land of its team.

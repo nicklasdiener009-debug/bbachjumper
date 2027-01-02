@@ -66,7 +66,7 @@ impl World {
     pub(crate) fn stray_body(&self, id: PlayerId) -> Option<Body> {
         let comes = || self.stray_comes.filter(|(comes, ..)| *comes == id).map(|(_, pos, turn)| (pos, turn));
         let (pos, turn) = self.fights.stands(id).or_else(comes)?;
-        Some(Body { pos, turn, team: TEAM })
+        Some(Body { pos, turn, team: TEAM, scale: self.scale() })
     }
 
     /// Once its fight has let go of one there is nothing left of it. A save that names one without a place couldn't be
