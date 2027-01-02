@@ -588,6 +588,11 @@ impl Client {
         self.view.world.as_ref().map(|(name, teams)| (name.as_str(), teams.as_slice()))
     }
 
+    /// Whether it is the home of one team for good. Known with its name.
+    pub fn is_private(&self) -> bool {
+        self.view.private
+    }
+
     /// `host:port#fingerprint`, for friends who want to come, too. Empty without a server.
     pub fn address(&self) -> String {
         match self.address.split_once('#') {

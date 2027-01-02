@@ -394,6 +394,8 @@ pub struct View {
     pub came_in: bool,
     /// Its name and its teams, as the server told before it let us in.
     pub world: Option<(String, Vec<TeamCount>)>,
+    /// It is the home of one team for good. Told with its name.
+    pub private: bool,
     pub player: Option<PlayerId>,
     pub team: TeamId,
     pub walker: Walker,
@@ -555,6 +557,7 @@ impl View {
             over: None,
             came_in: false,
             world: None,
+            private: false,
             player: None,
             team: TeamId(0),
             walker: Walker::default(),
