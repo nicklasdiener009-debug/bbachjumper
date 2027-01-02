@@ -46,6 +46,11 @@ impl Screens {
         }
     }
 
+    /// The next step to `n` more of an item.
+    pub(crate) fn step_to(&self, item: &str, n: u32) -> Value {
+        self.get(item, n, DEEP)
+    }
+
     /// What is still to be brought together for a price. Null when all of it is in the bag.
     pub(crate) fn towards(&self, cost: &[Amount]) -> Value {
         self.towards_within(cost, DEEP)

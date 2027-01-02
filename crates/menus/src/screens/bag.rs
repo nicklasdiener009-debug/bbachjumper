@@ -70,6 +70,11 @@ impl Bag {
         *self = Self { chest_id, ..Self::default() };
     }
 
+    /// Lays this thing out, as if it had been pressed.
+    pub fn choose(&mut self, item: &str) {
+        self.item = item.to_owned();
+    }
+
     pub fn refresh(&mut self, door: &dyn Door) {
         self.bag = door.ask(&json!({"ask": "bag"}));
         self.trip = door.ask(&json!({"ask": "expedition"}));
