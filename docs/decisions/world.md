@@ -306,9 +306,9 @@ graphics chip, no plant is put up anew). Taken down again, the meadow comes back
 stand, so nothing blinks, and the picture of the ground is painted for at most 0.6 ms a frame, however large the factory. Not
 taken: clearing a fixed square per building, which draws straight edges into the land.
 
-**2027-01-02, a clear warm day.** The land was to be calm and a little cool: the palette took a third of the strength out of every
-green and turned it towards blue, and shadows leaned to deep blue. The wish is now a friendly, sunny land where the far hills invite one
-to go there. Greens keep four fifths of their strength and nearly their own hue, shadows by day are only a little blue, the picture is
-about a quarter of a stop lighter, the sky's own light is a seventh stronger and the haze of the day a quarter thinner; under trees the
-eye opens more. Night, dawn and rain stay as they were. Fire, brass and the pale green of the Unwound keep their place. Tried on earlier
-pictures of the game by turning the old grade back and putting the new one on; to be judged in the engine with the other pictures.
+**2027-01-02, a clear warm day.** The land was to be calm and a little cool. The wish is now a friendly, sunny land where the far hills
+invite one to go there. Shadows and black are those made for the small eye;
+leaves and grass keep four fifths of their strength and their own hue, neither blue-green nor olive. The picture by day is a seventh of
+a stop lighter, its colours are a little stronger, the sky's own light is a seventh stronger, the sky is bluer with fewer clouds and the
+haze is a quarter thinner; under trees the eye opens more. Night, dawn and rain stay as they were. Tried on earlier pictures of the game
+by turning the old grade back and putting the new one on; to be judged in the engine with the other pictures.

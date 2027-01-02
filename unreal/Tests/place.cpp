@@ -26,6 +26,16 @@ int main()
 	}
 	Check(Turn(-90) == 49152 && Turn(450) == 16384, "turns beyond one round");
 
+	// In a world with a scale what is built comes closer together, and the land stays as it is.
+	WorldScale = 12.0;
+	const Cm Small = FromMillimetres(12000, 2400, 24000), Same = FromMetres(12, 2.4, 24), Ground = FromLand(1, 0.2, 2);
+	Check(Small.X == 200 && Small.Y == 100 && Small.Z == 20, "millimetres in a world with a scale");
+	Check(std::abs(Same.X - Ground.X) + std::abs(Same.Y - Ground.Y) + std::abs(Same.Z - Ground.Z) < 1e-9, "metres in such a world");
+	Check(Steps(Small.X) == 24000 && Steps(-100.0) == -12000, "and back to steps");
+	Check(Yard().X == 204000 && std::abs(Built() * 12.0 - 1.0) < 1e-12, "the land and the size of what is built");
+	WorldScale = 1.0;
+	Check(Steps(20.0) == 200 && Built() == 1.0, "a world without one");
+
 	// Turning a model and then placing it is the same as placing it and then turning it.
 	for (const char Axis : {'x', 'y', 'z'})
 	{

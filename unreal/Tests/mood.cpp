@@ -35,6 +35,10 @@ int main()
 	CHECK(FFMood::Season(Noon, 1, 1).Lux < Noon.Lux && FFMood::Season(Noon, 1, 1).Colour < Noon.Colour);
 	CHECK(FFMood::Season(Noon, 1, 0).Air > Noon.Air && FFMood::Season(Noon, 1, 0).Lux == Noon.Lux);
 	CHECK(std::fabs(FFMood::Season(Noon, 1, 0.001f).Air - FFMood::Season(Noon, 1, 0).Air) < 0.01f);
+	// Who is tall is asked as ever; a small builder in metres of their own, as far as ff_cover and Lumen go.
+	CHECK(FFEye::Cell(1) == 1000 && FFEye::Headroom(1) == 30 && FFEye::Detail(1) == 1);
+	CHECK(FFEye::Cell(1 / 12.f) == 100 && FFEye::Headroom(1 / 12.f) == 2.5f && FFEye::Detail(1 / 12.f) == 4);
+	CHECK(FFEye::Cell(0.5f) == 500 && FFEye::Detail(0.5f) == 2 && FFEye::Detail(0) == 4);
 	std::swap(Day.Hours[0], Day.Hours[1]);
 	CHECK(!Day.Good());
 	return 0;
