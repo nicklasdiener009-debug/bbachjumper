@@ -85,10 +85,8 @@ impl World {
         if piece.parts == base {
             return Err(Refusal::Invalid {});
         }
-        let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
-        bag.take(&cost)?;
-        self.count(|b| &mut b.used, &cost);
-        self.set_bag(who, bag);
+        let paid = self.can_pay(who, &cost)?;
+        self.pay(who, paid);
         piece.parts = base;
         if head {
             piece.works.past.mends = 0;
@@ -132,11 +130,8 @@ impl World {
         if !self.content.gear.fits(piece.item, &piece.works) {
             return Err(Refusal::Invalid {});
         }
-        let player = self.players.get(who.id).ok_or(Refusal::NotInGame {})?;
-        let mut bag = player.bag.clone();
-        bag.take(&cost)?;
-        self.count(|b| &mut b.used, &cost);
-        self.set_bag(who, bag);
+        let paid = self.can_pay(who, &cost)?;
+        self.pay(who, paid);
         piece.left = piece.left.min(whole_wear(self, &piece, 100));
         if let Some(pieces) = self.fights.pieces.get_mut(&who.id) {
             pieces[n] = piece;
@@ -211,11 +206,8 @@ impl World {
         if of_a_kind.filter(|p| tool || has_chosen_parts(&self.content, p)).count() >= most_of(&self.content, item) {
             return Err(Refusal::NoRoom {});
         }
-        let player = self.players.get(who.id).ok_or(Refusal::NotInGame {})?;
-        let (mut bag, maker) = (player.bag.clone(), player.team);
-        bag.take(&cost)?;
-        self.count(|b| &mut b.used, &cost);
-        self.set_bag(who, bag);
+        let (paid, maker) = (self.can_pay(who, &cost)?, who.team);
+        self.pay(who, paid);
         let mut piece = Piece { item, maker, left: 1, parts: base, works };
         let good = good_work(&self.content, work);
         piece.left = whole_wear(self, &piece, good);
