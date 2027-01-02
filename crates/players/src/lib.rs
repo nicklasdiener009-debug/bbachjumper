@@ -21,8 +21,6 @@ const MOST_TIMES: u16 = 100;
 const MOST_QUEUED: usize = 10;
 /// Whoever comes down slower has only jumped.
 const HARD_MM_S: u32 = 7000;
-/// No body is bigger than so many times its own measures, whatever the scale of the land.
-pub const MOST_FACTOR: i32 = 16;
 /// No recipe in the content takes longer than a day.
 const LONGEST_RUN: u32 = 24 * 3600 * STEPS_PER_SECOND as u32;
 
@@ -255,7 +253,7 @@ impl Who {
         self.working.put(out);
     }
 
-    fn read(content: &Content, r: &mut Reader) -> Result<Self, Bad> {
+    fn read(content: &Content, scale: i32, r: &mut Reader) -> Result<Self, Bad> {
         let (name, team, pos, (here, put_away)) = <(String, TeamId, Pos, (bool, bool))>::get(r)?;
         let (right, forward, turn) = Wire::get(r)?;
         let (jump, gait) = <(bool, u8)>::get(r)?;
@@ -279,8 +277,7 @@ impl Who {
         let known = |s: &Stack| s.amount > 0 && content.item(s.item).is_some();
         let possible = |(left, taken): &(u32, Vec<Stack>)| *left <= LONGEST_RUN && taken.iter().all(known);
         let working = new.working.as_ref().is_none_or(|r| possible(r) && !new.queue.is_empty());
-        let good =
-            good_name(&new.player.name) && new.motion.possible(MOST_FACTOR) && mining && away && queue && working;
+        let good = good_name(&new.player.name) && new.motion.possible(scale) && mining && away && queue && working;
         good.then_some(new).ok_or(Bad::Value)
     }
 }
@@ -526,7 +523,7 @@ impl Players {
     }
 
     /// Bytes may come from a damaged file: they are checked and never cause a panic.
-    pub fn read(content: &Content, r: &mut Reader) -> Result<Self, Bad> {
+    pub fn read(content: &Content, scale: i32, r: &mut Reader) -> Result<Self, Bad> {
         let mut new = Self { all: BTreeMap::new(), next: u32::get(r)? };
         if new.next == 0 {
             return Err(Bad::Value);
@@ -537,7 +534,7 @@ impl Players {
             if id.0 == 0 || id.0 >= new.next || new.all.last_key_value().is_some_and(|(last, _)| *last >= id) {
                 return Err(Bad::Value);
             }
-            let who = Who::read(content, r)?;
+            let who = Who::read(content, scale, r)?;
             let team = teams.entry(who.player.team).or_default();
             if team.contains(&who.player.name) {
                 return Err(Bad::Value);
