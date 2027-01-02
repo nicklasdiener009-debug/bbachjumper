@@ -451,6 +451,7 @@ pub struct View {
     /// The one the player stands at, and how far the search is in percent.
     pub searching: Option<((i32, i32), u8)>,
     pub building: Building,
+    pub camera: crate::camera::Camera,
     /// The same things to point at, and what the player holds.
     pub hands: Hands,
     /// Where to find machines and belts quickly.
@@ -589,6 +590,7 @@ impl View {
             vehicles: vec![],
             animals: vec![],
             building: Building::new(),
+            camera: Default::default(),
             hands: Hands::default(),
             index: Index::default(),
             slots: vec![],

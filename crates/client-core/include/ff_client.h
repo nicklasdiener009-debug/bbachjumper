@@ -1199,6 +1199,14 @@ typedef struct FfEyes {
     FfPoint place; /* metres */
 } FfEyes;
 
+/* The camera behind the own body. Only what is seen changes: aim and reach stay with the eyes. */
+typedef struct FfCamera {
+    uint32_t size;
+    uint32_t behind; /* 0: there is no room behind, so `place` is the eyes */
+    FfPoint place;   /* metres, where to look from, in the direction of the eyes */
+    FfPoint aim;     /* metres, what the eyes aim at, to mark it on the screen */
+} FfCamera;
+
 /* The FF_CLIENT_VERSION the library was built with. */
 uint32_t ff_version(void);
 
@@ -1272,6 +1280,10 @@ int32_t ff_swap(FfClient *client, uint32_t list, int32_t id);
  * wants to see. `turn`: where they look, 1/65536 of a turn. Valid until the next ff_eyes or
  * ff_close. */
 const FfEyes *ff_eyes(FfClient *client, double seconds, double motion, uint32_t turn);
+/* For third person, once a frame after ff_eyes. `pitch` is upwards in radians; `distance` behind and
+ * `shoulder` to the right (below 0: left) in metres of the own body. Nothing solid comes between,
+ * and no land. NULL before the first ff_eyes. Valid until the next ff_camera or ff_close. */
+const FfCamera *ff_camera(FfClient *client, double seconds, uint32_t turn, double pitch, double distance, double shoulder);
 
 /* A machine, chest, junction, horse or cart, and up to `room` stacks of what is inside. */
 int32_t ff_machine(FfClient *client, uint32_t entity, FfMachine *machine, FfStack *inside, size_t room, size_t *count);

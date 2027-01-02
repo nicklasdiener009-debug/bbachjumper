@@ -12,6 +12,7 @@
 mod apprentices;
 #[doc(hidden)]
 pub mod c;
+mod camera;
 mod catalogue;
 mod doings;
 mod feel;
