@@ -159,6 +159,10 @@ private:
 	void Draw(const FfHands& Hands, double Seconds);
 	/// Arrows along a planned belt or pipe: which way it will run.
 	void DrawWay(FSketch& Sketch, TConstArrayView<FVector> Points, const FfLook& Look, const FfBuildable* Kind) const;
+	/// Arrows spread along a way, in the order of its places or against it.
+	void DrawArrows(FSketch& Sketch, TConstArrayView<FVector> Points, bool bBack) const;
+	/// With empty hands: the way of the line looked at, or the openings of a splitter.
+	void DrawLooked(FSketch& Sketch, const FfLook& Look, FTransform& Place) const;
 	/// The feet it would get on uneven land, and the worst place of the land when that is too steep.
 	void DrawFooting(FSketch& Sketch, const FfLook& Look, const FTransform& Place) const;
 	/// What is still to come, and what leaves its place. It stands still while the sketch glides.
