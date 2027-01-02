@@ -188,6 +188,15 @@ generator, stage 1, 1000 wide, 500 high, 1000 deep.
 
 - Slot **works**, on the plain machine: choke_plate, forced_draught
 
+## Hand Crank (`hand_crank`)
+
+generator, stage 1, 200 wide, 200 high, 200 deep.
+
+| Port | Kind | Flow | Position x, y, z | Faces |
+|---|---|---|---|---|
+| drive | shaft | out | -100, 100, 0 | west |
+
+
 ## Wood Fire Engine (`wood_engine`)
 
 generator, stage 1, 500 wide, 500 high, 600 deep.
@@ -569,6 +578,16 @@ storage, stage 2, 600 wide, 600 high, 600 deep.
 |---|---|---|---|---|
 | pipe_in_1 | pipe | in | -150, 250, -300 | south |
 | pipe_out_1 | pipe | out | -150, 250, 300 | north |
+
+
+## Flywheel (`flywheel`)
+
+power_storage, stage 2, 300 wide, 300 high, 200 deep.
+
+| Port | Kind | Flow | Position x, y, z | Faces |
+|---|---|---|---|---|
+| feed | shaft | in | 150, 150, 0 | east |
+| drive | shaft | out | -150, 150, 0 | west |
 
 
 ## Millpond Wheel (`millpond_wheel`)

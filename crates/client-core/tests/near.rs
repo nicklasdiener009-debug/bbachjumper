@@ -88,6 +88,20 @@ fn goods_are_drawn_smoothly_over_the_whole_belt() {
     assert_eq!(near.machines[1].state, MachineState::Rests as u32);
 }
 
+/// A sign is seen from far off: the machines of the own team are told at every distance, and
+/// no belt with them.
+#[test]
+fn machines_are_told_however_far_and_without_their_belts() {
+    let mut c = Client::offline(Arc::new(content().unwrap()));
+    let (a, b) = (chest(&mut c, 0, 4000), chest(&mut c, 0, 14_000));
+    belt(&mut c, a, b);
+    let far = c.near([0.0; 3], 1.0);
+    assert!(far.machines.is_empty());
+    let all = c.machine_states();
+    assert_eq!((all.machines.len(), all.belts.len(), all.goods.len()), (2, 0, 0));
+    assert!(all.machines.iter().all(|m| m.state == MachineState::Rests as u32));
+}
+
 #[test]
 fn only_what_reaches_into_the_ball() {
     let mut c = Client::offline(Arc::new(content().unwrap()));

@@ -59,7 +59,7 @@
   {"id": "nail", "name": "Forged Nail", "form": "solid", "stage": "settlement", "category": "part", "stack": 100, "value": 1, "weight_g": 10},
   {"id": "iron_strap", "name": "Iron Strap", "form": "solid", "stage": "settlement", "category": "part", "stack": 100, "value": 1, "weight_g": 500},
   {"id": "iron_axle", "name": "Iron Axle", "form": "solid", "stage": "settlement", "category": "part", "stack": 100, "value": 4, "weight_g": 600},
-  {"id": "flax_fibre", "name": "Combed Flax", "form": "solid", "stage": "settlement", "category": "material", "stack": 100, "value": 1, "weight_g": 100},
+  {"id": "flax_fibre", "name": "Combed Fibre", "form": "solid", "stage": "settlement", "category": "material", "stack": 100, "value": 1, "weight_g": 100},
   {"id": "chaff", "name": "Chaff", "form": "solid", "stage": "settlement", "category": "by_product", "stack": 100, "value": 1, "weight_g": 500},
   {"id": "fodder", "name": "Fodder Bale", "form": "solid", "stage": "settlement", "category": "part", "stack": 100, "value": 1, "weight_g": 600},
   {"id": "linen_thread", "name": "Linen Thread", "form": "solid", "stage": "settlement", "category": "part", "stack": 100, "value": 1, "weight_g": 50},

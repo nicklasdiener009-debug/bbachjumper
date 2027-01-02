@@ -52,7 +52,7 @@ impl World {
 
         let bag = self.bag_with(who, |bag| bag.take(&logs))?;
         self.set_bag(who, bag);
-        let seconds = (far_mm / self.number("drift_mm_s", 2500).max(1)).max(1);
+        let seconds = (far_mm / self.length("drift_mm_s", 2500).max(1)).max(1);
         let there = self.step + seconds * STEPS_PER_SECOND;
         let seconds = seconds.min(u16::MAX.into()) as u16;
         for (item, amount) in logs {

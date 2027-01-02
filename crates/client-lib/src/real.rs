@@ -30,6 +30,7 @@ use ff_protocol::wound;
 use ff_screens::road::DELIVERY;
 use ff_screens::start::{clean, Invitation};
 use ff_screens::{map, Catalogue, Deeds, Files, Game, Screens, Setup, Standing};
+use ff_server::Rights;
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -163,6 +164,9 @@ impl Door for Real<'_> {
         }
         if question["ask"] == "overview" {
             return glance::overview(self.client);
+        }
+        if question["ask"] == "network" {
+            return entity(question).map_or(Value::Null, |e| glance::network(self.client, e, &question["with"]));
         }
         if question["ask"] == "village" {
             return entity(question).map_or(Value::Null, |e| village::answer(self.client, e));
@@ -552,15 +556,24 @@ fn invite(client: &Client) -> Value {
     let shut = host.is_some_and(|h| !h.open().friends) || client.address().is_empty();
     let code = client.join_code().unwrap_or_default().to_owned();
     let line = Invitation { address: client.address(), code }.to_string();
-    // Whoever was sent out comes back with the code of their own team.
+    let line_of = |code: &str| json!(Invitation { address: client.address(), code: code.to_owned() }.to_string());
+    // Whoever was sent out comes back with the code of their own team. In a private home only an invitation lets them.
     for one in about["people"].as_array_mut().into_iter().flatten() {
         let code = one["code"].take();
         if let Some(code) = code.as_str().filter(|_| !shut) {
-            one["line"] = json!(Invitation { address: client.address(), code: code.to_owned() }.to_string());
+            one["line"] = line_of(code);
         }
-        one["out"] = json!(!code.is_null());
     }
-    about["line"] = json!(if shut { "" } else { &line });
+    // One line for one person each.
+    for one in about["invited"].as_array_mut().into_iter().flatten() {
+        let code = one["code"].take();
+        if let Some(code) = code.as_str().filter(|_| !shut) {
+            one["line"] = line_of(code);
+        }
+    }
+    about["private"] = json!(client.is_private());
+    // The code of the team opens no private home.
+    about["line"] = json!(if shut || client.is_private() { "" } else { &line });
     about["online"] = json!(client.join_code().is_some());
     about["mine"] = json!(host.is_some());
     about
@@ -568,11 +581,26 @@ fn invite(client: &Client) -> Value {
 
 /// What the owner of the world wishes. `None`: it is not one of these.
 fn as_host(client: &Client, wish: &Value) -> Option<Result<(), &'static str>> {
-    let what = wish["do"].as_str().filter(|what| matches!(*what, "let_friends_in" | "send_out"))?;
+    let what = wish["do"]
+        .as_str()
+        .filter(|what| matches!(*what, "let_friends_in" | "send_out" | "invite" | "revoke" | "set_rights"))?;
     let Some(host) = client.kept::<Host>() else { return Some(Err("not_possible_here")) };
-    if what == "send_out" {
-        let Some(name) = wish["name"].as_str() else { return Some(Err("no_such_thing")) };
-        host.owner.wish(ff_server::Wish::SendOut(name.to_owned()));
+    if what != "let_friends_in" {
+        let Some(name) = wish["name"].as_str().map(str::to_owned) else { return Some(Err("no_such_thing")) };
+        if what != "send_out" && !client.is_private() {
+            return Some(Err("not_possible_here"));
+        }
+        // What isn't said is allowed to a member.
+        let may = |key: &str| wish[key].as_bool().unwrap_or(true);
+        let rights = Rights::new(may("store"), may("dismantle"), may("trade"));
+        // Long enough to pass on, short enough not to lie around.
+        let hours = wish["hours"].as_u64().map_or(72, |h| h.min(24 * 30) as u32);
+        host.owner.wish(match what {
+            "invite" => ff_server::Wish::Invite { name, rights, hours },
+            "revoke" => ff_server::Wish::Revoke(name),
+            "set_rights" => ff_server::Wish::SetRights { name, rights },
+            _ => ff_server::Wish::SendOut(name),
+        });
         return Some(Ok(()));
     }
     let now = host.open();
@@ -1337,6 +1365,19 @@ fn market(client: &Client) -> Option<EntityId> {
 }
 
 /// Who of other teams stands at the same Market Hall, as the server tells it.
+/// The public works for the screens: the work's id is its number, as `work_give` takes it back.
+fn public_works(client: &Client) -> Value {
+    let content = client.content();
+    let item = |i: ff_content::ItemId| content.item(i).map_or("", |i| i.id.as_str());
+    let one = |w: &ff_protocol::WorkSeen| {
+        let goods: Vec<Value> = (w.goods.iter())
+            .map(|&(i, need, have, pay)| json!({"item": item(i), "need": need, "have": have, "pay": f64::from(pay) / 100.0}))
+            .collect();
+        json!({"work": w.work, "stage": w.stage, "stages": w.stages, "goods": goods})
+    };
+    client.works().iter().map(one).collect()
+}
+
 fn deals(client: &Client) -> Vec<ff_screens::Deal> {
     let lot = |l: &Option<Vec<(ItemId, u32)>>| {
         let stack = |(item, n): &(ItemId, u32)| {
@@ -1496,6 +1537,7 @@ fn look(game: &mut Game, client: &Client, question: &Value, asked: &BTreeSet<Str
     game.raid = raid(client);
     game.contract = contract(client);
     game.deals = deals(client);
+    game.works = public_works(client);
     game.raid_report = client.raid_report().map(|r| raid_report(content, r));
     if question["ask"] == "body" {
         body(game, client);
@@ -2178,6 +2220,15 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             market: market(client).ok_or("too_far")?,
             item: client.progress().order.as_ref().ok_or("not_possible_here")?.item,
         },
+        "work_give" => {
+            let work = u8::try_from(wish["work"].as_u64().ok_or("invalid")?).map_err(|_| "invalid")?;
+            let item = item()?;
+            // No more than the stage still needs and the bag holds, as the server would take it.
+            let row = client.works().iter().find(|w| w.work == work).and_then(|w| w.goods.iter().find(|g| g.0 == item));
+            let missing = row.map_or(0, |g| g.1.saturating_sub(g.2));
+            let amount = amount.min(missing).min(carries(item));
+            PlayerCommand::GiveForWork { market: market(client).ok_or("too_far")?, work, item, amount }
+        }
         "contract_deliver" => {
             let news = client.progress().order.as_ref().ok_or("not_possible_here")?;
             let open = if news.second { news.need } else { news.first }.saturating_sub(news.delivered);
@@ -2328,6 +2379,17 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
                 _ => return Err("invalid"),
             };
             PlayerCommand::SetFilter { entity: entity()?, port, filter }
+        }
+        "limit" => {
+            let item = match wish["item"].as_str() {
+                Some(i) => Some(content.find_item(i).ok_or("invalid")?),
+                None => None,
+            };
+            let most = match &wish["most"] {
+                Value::Null => None,
+                most => Some(most.as_u64().and_then(|m| u32::try_from(m).ok()).ok_or("invalid")?),
+            };
+            PlayerCommand::SetStoreLimit { entity: entity()?, item, most }
         }
         "new_round" => {
             let to = wish["to"].as_u64().and_then(|e| u32::try_from(e).ok()).map(EntityId).ok_or("invalid")?;

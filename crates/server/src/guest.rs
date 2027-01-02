@@ -6,8 +6,8 @@ use crate::fights;
 use crate::game::{Game, KEPT_ANSWERS};
 use ff_animals::Gait;
 use ff_api::{
-    ApprenticeDoes, BuildKind, EntityId, Event, Ground, GuildAct, PlayerCommand, PlayerId, SignedOn, SiteChange,
-    SiteId, Stack, TeamId,
+    ApprenticeDoes, BodySize, BuildKind, EntityId, Event, Ground, GuildAct, PlayerCommand, PlayerId, SignedOn,
+    SiteChange, SiteId, Stack, TeamId,
 };
 use ff_base::{Pos, Section, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_building::{Built, Kind as BuiltKind};
@@ -18,11 +18,11 @@ use ff_protocol::{
     DealSeen, Delivery, DriftSeen, Fallen, FindSeen, FolkNews, GameSeen, HeardSeen, HoundSeen, HourSeen, LessonNews,
     LodeSeen, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer,
     OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport,
-    RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TallSeen, TeamNews,
-    TeamShare, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM,
-    MOST_APPRENTICES, MOST_BUILT_SQUARES, MOST_BURNT, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN,
-    MOST_GAME, MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TOUCHES,
-    MOST_VEINS, MOST_WHEELS, MOST_WOUND,
+    RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SizeNews, SpiderSeen, TallSeen,
+    TeamNews, TeamShare, TrackSeen, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM,
+    FALLEN_MM, MOST_APPRENTICES, MOST_BUILT_SQUARES, MOST_BURNT, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS,
+    MOST_FALLEN, MOST_GAME, MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM,
+    MOST_TOUCHES, MOST_TRACKS, MOST_VEINS, MOST_WHEELS, MOST_WOUND, TRACKS_MM,
 };
 use ff_world::{ApprenticeView, Spider, TeamGround, Touch, Under, World};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -197,6 +197,8 @@ pub struct Guest {
     pub at: Option<u64>,
     /// Of the ways in that the server counts, the last this player was told.
     pub way_told: u64,
+    /// How finely the land of the world is built on: everything seen of the land is seen this much farther.
+    scale: u32,
     /// Wants to set off, with the hash of the map of the rounds that the client has.
     pub ready: Option<StateHash>,
     /// What the player asks for out there, see `ClientMessage::Ready`.
@@ -249,12 +251,15 @@ pub struct Guest {
     carts: BTreeMap<EntityId, CartSeen>,
     /// What the bodies in sight do, the own one too: as it is, and as this client was told.
     doings: BTreeMap<PlayerId, (BodyNews, BodyNews)>,
+    /// Whom this one was told to be small.
+    small: BTreeSet<PlayerId>,
     sites: BTreeMap<SiteId, Mirrored>,
     bag: Option<Vec<Option<Stack>>>,
     /// Where the empty chests near by stand, as last told.
     empty_chests: Vec<Pos>,
     fallen: FallenTold,
     burnt: BurntTold,
+    tracks: TracksTold,
     hour: HourSeen,
     /// The wall stores of the team and its last raid hour, as last told.
     wall_stores: Vec<WallStoreSeen>,
@@ -275,6 +280,7 @@ pub struct Guest {
     waking: (Option<EntityId>, Vec<(EntityId, Pos)>),
     /// What it was last told about trading face to face.
     deals: Vec<DealSeen>,
+    works: Vec<ff_protocol::WorkSeen>,
     unlocks: usize,
     told: Option<TeamNews>,
     /// The finds, as it was told.
@@ -437,6 +443,11 @@ fn deals_for(world: &World, player: PlayerId) -> Vec<DealSeen> {
     .collect()
 }
 
+fn works_seen(world: &World) -> Vec<ff_protocol::WorkSeen> {
+    let all = world.works_view().into_iter().take(ff_protocol::MOST_WORKS);
+    all.map(|w| ff_protocol::WorkSeen { work: w.work, stage: w.stage, stages: w.stages, goods: w.goods }).collect()
+}
+
 /// How the last raid hour went, but not while one goes on: what is in a sack may still come back.
 fn raid_report(world: &World, team: TeamId) -> Option<RaidReport> {
     let raids = world.raids();
@@ -466,14 +477,15 @@ struct FallenTold {
     /// The square of the land they were in then, and `World::felled_changes`.
     at: Option<(i32, i32, u64)>,
     /// The feet, by x, y and z.
-    told: BTreeSet<(i32, i32, i32)>,
+    /// Their feet, and whether their trunks lie there.
+    told: BTreeMap<(i32, i32, i32), bool>,
 }
 
 impl FallenTold {
     /// So wide are the squares: only on the way from one into the next the reach moves.
     const SQUARE_MM: i32 = 64_000;
 
-    /// Looks only when a tree fell or came back, or the player is in another square.
+    /// Looks only when a tree fell, came back or was sawn up, or the player is in another square.
     fn news(&mut self, world: &World, me: Pos) -> Option<ServerMessage> {
         let [x, z] = [me.x, me.z].map(|v| v.div_euclid(Self::SQUARE_MM));
         let now = Some((x, z, world.felled_changes()));
@@ -483,13 +495,15 @@ impl FallenTold {
         self.at = now;
         let half = Self::SQUARE_MM / 2;
         let middle = Pos::new(x * Self::SQUARE_MM + half, me.y, z * Self::SQUARE_MM + half);
-        let near: BTreeMap<_, _> =
-            world.felled_around(middle, FALLEN_MM).map(|(at, turn)| ((at.x, at.y, at.z), turn)).collect();
+        let near: BTreeMap<_, _> = world
+            .felled_around(middle, FALLEN_MM * world.map().scale())
+            .map(|(at, turn)| ((at.x, at.y, at.z), (turn, world.trunk_lies(at))))
+            .collect();
         let up: Vec<_> =
-            self.told.iter().filter(|foot| !near.contains_key(foot)).take(MOST_FALLEN / 2).copied().collect();
+            self.told.keys().filter(|foot| !near.contains_key(foot)).take(MOST_FALLEN / 2).copied().collect();
         let new: Vec<_> = near
             .iter()
-            .filter(|(foot, _)| !self.told.contains(foot))
+            .filter(|(foot, (_, lies))| self.told.get(foot) != Some(lies))
             .take(MOST_FALLEN / 2)
             .map(|(f, t)| (*f, *t))
             .collect();
@@ -500,10 +514,10 @@ impl FallenTold {
             return None;
         }
         up.iter().for_each(|foot| _ = self.told.remove(foot));
-        self.told.extend(new.iter().map(|(foot, _)| *foot));
+        self.told.extend(new.iter().map(|(foot, (_, lies))| (*foot, *lies)));
         let pos = |(x, y, z): (i32, i32, i32)| Pos::new(x, y, z);
         Some(ServerMessage::Fallen {
-            list: new.into_iter().map(|(foot, turn)| Fallen { at: pos(foot), turn }).collect(),
+            list: new.into_iter().map(|(foot, (turn, lies))| Fallen { at: pos(foot), turn, lies }).collect(),
             up: up.into_iter().map(pos).collect(),
         })
     }
@@ -525,13 +539,43 @@ impl BurntTold {
             return None;
         }
         self.at = now;
-        let seen = world.burnt_around(me, BURNT_MM).map(|((x, z), left)| BurntSeen { x, z, left });
+        let seen =
+            world.burnt_around(me, BURNT_MM * world.map().scale()).map(|((x, z), left)| BurntSeen { x, z, left });
         let mut list: Vec<_> = seen.collect();
         // what burns comes first when there is too much
         list.sort_by_key(|b| std::cmp::Reverse(b.left));
         list.truncate(MOST_BURNT);
         let any = !list.is_empty();
         (std::mem::replace(&mut self.any, any) || any).then_some(ServerMessage::Burnt { list })
+    }
+}
+
+/// What a player was told of the tracks that carts wear.
+#[derive(Default)]
+struct TracksTold {
+    /// The part of the land they were in then, their team then, and `World::track_changes`.
+    at: Option<(i32, i32, TeamId, u64)>,
+    any: bool,
+}
+
+impl TracksTold {
+    /// Somebody who walks this far is told again.
+    const SQUARE_MM: i32 = 32_000;
+
+    fn news(&mut self, world: &World, me: Pos, team: TeamId) -> Option<ServerMessage> {
+        let [x, z] = [me.x, me.z].map(|v| v.div_euclid(Self::SQUARE_MM));
+        let now = Some((x, z, team, world.track_changes()));
+        if self.at == now {
+            return None;
+        }
+        self.at = now;
+        let seen = world.tracks_around(me, TRACKS_MM, team).map(|((x, z), wear)| TrackSeen { x, z, wear });
+        let mut list: Vec<_> = seen.collect();
+        // the deepest come first when there are too many
+        list.sort_by_key(|t| std::cmp::Reverse(t.wear));
+        list.truncate(MOST_TRACKS);
+        let any = !list.is_empty();
+        (std::mem::replace(&mut self.any, any) || any).then_some(ServerMessage::Tracks { list })
     }
 }
 
@@ -692,6 +736,7 @@ fn has_factory_part(shape: &ff_building::Shape) -> bool {
     !matches!(shape, ff_building::Shape::Block { kind: BuildKind::Structure { .. }, .. })
 }
 
+/// In millimetres of the land.
 fn sight(own: bool) -> u64 {
     if own {
         OWN_SIGHT_MM
@@ -708,6 +753,7 @@ impl Guest {
             last: game.person(&name).map_or(0, |p| p.done),
             name,
             at: None,
+            scale: game.world.map().scale().max(1) as u32,
             way_told: 0,
             ready: None,
             wants: 0,
@@ -738,11 +784,13 @@ impl Guest {
             offers: Vec::new(),
             carts: BTreeMap::new(),
             doings: BTreeMap::new(),
+            small: BTreeSet::new(),
             sites: BTreeMap::new(),
             bag: None,
             empty_chests: Vec::new(),
             fallen: FallenTold::default(),
             burnt: BurntTold::default(),
+            tracks: TracksTold::default(),
             hour: HourSeen::default(),
             wall_stores: Vec::new(),
             hidden: Hidden::default(),
@@ -755,6 +803,7 @@ impl Guest {
             raid_sight: None,
             waking: Default::default(),
             deals: Vec::new(),
+            works: Vec::new(),
             unlocks: 0,
             told: None,
             old_machines: old_machines(None, None),
@@ -902,8 +951,13 @@ impl Guest {
         }
     }
 
+    /// A length of the land in steps of a place.
+    fn far(&self, mm: u64) -> u64 {
+        mm * u64::from(self.scale)
+    }
+
     fn sees(&self, me: &Player, team: TeamId, pos: Pos, more: u64) -> bool {
-        me.pos.within(pos, sight(team == self.team) + more)
+        me.pos.within(pos, self.far(sight(team == self.team)) + more)
     }
 
     /// Everything new for this client after a tick, in the order in which it must arrive.
@@ -989,6 +1043,11 @@ impl Guest {
             self.deals.clone_from(&deals);
             out.push(ServerMessage::Deals { list: deals });
         }
+        let works = works_seen(world);
+        if self.works != works {
+            self.works.clone_from(&works);
+            out.push(ServerMessage::Works { list: works });
+        }
         out.extend(ServerMessage::answers(std::mem::take(&mut self.answers)));
         let events = news.events.iter().filter(|(to, event)| self.may_know(game, me, to, event));
         out.extend(ServerMessage::events(events.map(|(_, e)| fights::as_told(e, self.player)).collect()));
@@ -1060,10 +1119,10 @@ impl Guest {
             out.extend(self.party.clone());
             self.party_told = self.party.clone();
         }
-        let empty: Vec<Pos> = (world.map().blocks().finds_near(me.pos, SIGHT_MM as u32))
+        let empty: Vec<Pos> = (world.map().blocks().finds_near(me.pos, self.far(SIGHT_MM) as u32))
             .filter(|s| world.cache_is_empty(s.pos))
             .map(|s| s.pos)
-            .chain(world.emptied_round_chests(me.pos, SIGHT_MM))
+            .chain(world.emptied_round_chests(me.pos, self.far(SIGHT_MM)))
             .take(MOST_CHESTS)
             .collect();
         if empty != self.empty_chests {
@@ -1072,6 +1131,7 @@ impl Guest {
         }
         out.extend(self.fallen.news(world, me.pos));
         out.extend(self.burnt.news(world, me.pos));
+        out.extend(self.tracks.news(world, me.pos, self.team));
         // Who leads changes with a delivery only; a turn is told two minutes ahead.
         if first || world.step().is_multiple_of(STEPS_PER_SECOND) {
             let ff_world::Hour { turned: t, free } = *world.hour();
@@ -1182,11 +1242,11 @@ impl Guest {
         let before = self.looked.replace(pos);
         let moved = before.map_or(0, |b| b.distance(pos) + 1);
         for own in [true, false] {
-            let far = sight(own);
-            for patch in building.around(pos, far + MARGIN_MM + moved) {
+            let far = self.far(sight(own));
+            for patch in building.around(pos, far + self.far(MARGIN_MM) + moved) {
                 let (near, far_side) = (patch.space.distance(pos), patch.farthest(pos));
-                let stays = before.is_some_and(|b| patch.farthest(b) <= far) && far_side <= far + MARGIN_MM;
-                let out = before.is_none_or(|b| patch.space.distance(b) > far + MARGIN_MM) && near > far;
+                let stays = before.is_some_and(|b| patch.farthest(b) <= far) && far_side <= far + self.far(MARGIN_MM);
+                let out = before.is_none_or(|b| patch.space.distance(b) > far + self.far(MARGIN_MM)) && near > far;
                 if stays || out {
                     continue;
                 }
@@ -1212,7 +1272,7 @@ impl Guest {
         let built = building.get(entity);
         let known = self.seen.contains_key(&entity);
         let yard = built.is_some_and(|b| is_yard(game, b, self.team));
-        let reach = |b: &Built| sight(b.team == self.team) + if known { MARGIN_MM } else { 0 };
+        let reach = |b: &Built| self.far(sight(b.team == self.team) + if known { MARGIN_MM } else { 0 });
         let distance = building.distance(game.world.content(), entity, from);
         let visible = built.filter(|b| yard || distance.is_some_and(|d| d <= reach(b)));
         match visible {
@@ -1247,7 +1307,7 @@ impl Guest {
         let building = game.world.building();
         let before = std::mem::take(&mut self.yard_sites);
         for (entity, site) in self.yards.iter().filter_map(|e| Some((*e, building.get(*e)?.site))) {
-            let far = OWN_SIGHT_MM + if before.contains(&site) { MARGIN_MM } else { 0 };
+            let far = self.far(OWN_SIGHT_MM + if before.contains(&site) { MARGIN_MM } else { 0 });
             let near = || building.distance(game.world.content(), entity, me.pos).is_some_and(|d| d <= far);
             if !self.yard_sites.contains(&site) && near() {
                 self.yard_sites.insert(site);
@@ -1295,11 +1355,11 @@ impl Guest {
         let (step, map) = (world.step(), world.map());
         let here = Pos::new(me.pos.x, 0, me.pos.z);
         let mut near: Vec<_> = world
-            .game_near(step, &[(here.x, here.z)], SIGHT_MM + MARGIN_MM)
+            .game_near(step, &[(here.x, here.z)], self.far(SIGHT_MM + MARGIN_MM))
             .into_iter()
             .filter(|a| {
-                let more = if self.game_told.contains(&a.id) { MARGIN_MM } else { 0 };
-                Pos::new(a.x, 0, a.z).within(here, SIGHT_MM + more)
+                let more = if self.game_told.contains(&a.id) { self.far(MARGIN_MM) } else { 0 };
+                Pos::new(a.x, 0, a.z).within(here, self.far(SIGHT_MM) + more)
             })
             .collect();
         near.sort_by_key(|a| (Pos::new(a.x, 0, a.z).distance2(here), a.id));
@@ -1322,11 +1382,12 @@ impl Guest {
         for (entity, m) in world.animals().all() {
             let old = before.remove(&entity);
             // Everybody knows where the own horses are, to find them again.
-            if m.team != self.team && !self.sees(me, m.team, m.pos, if old.is_some() { MARGIN_MM } else { 0 }) {
+            if m.team != self.team && !self.sees(me, m.team, m.pos, if old.is_some() { self.far(MARGIN_MM) } else { 0 })
+            {
                 before.extend(old.map(|o| (entity, o)));
                 continue;
             }
-            let near = m.team == self.team || ff_animals::body(m.pos, scale).distance(me.pos) <= LOOK_INTO_MM;
+            let near = m.team == self.team || ff_animals::body(m.pos, scale).distance(me.pos) <= self.far(LOOK_INTO_MM);
             let open = near && world.animals().may_open(entity, self.team).is_ok();
             let place = MountPlace {
                 entity,
@@ -1375,7 +1436,7 @@ impl Guest {
         let found = game.world.heaps(self.player).map(|(entity, pos, items)| (entity, GUARD_TEAM, pos, items));
         for (entity, team, pos, items) in own.chain(found) {
             let old = before.remove(&entity);
-            if !self.sees(me, team, pos, if old.is_some() { MARGIN_MM } else { 0 }) {
+            if !self.sees(me, team, pos, if old.is_some() { self.far(MARGIN_MM) } else { 0 }) {
                 before.extend(old.map(|o| (entity, o)));
                 continue;
             }
@@ -1398,7 +1459,7 @@ impl Guest {
         let mut before = std::mem::take(&mut self.outlines);
         for (&entity, o) in outlines.iter().filter(|(_, o)| o.team == self.team) {
             let old = before.remove(&entity);
-            if !self.sees(me, o.team, o.pos, if old.is_some() { MARGIN_MM } else { 0 }) {
+            if !self.sees(me, o.team, o.pos, if old.is_some() { self.far(MARGIN_MM) } else { 0 }) {
                 before.extend(old.map(|o| (entity, o)));
                 continue;
             }
@@ -1539,7 +1600,7 @@ impl Guest {
             }
         }
         for &(entity, team, pos) in news.strangers(self.team) {
-            let more = if self.carts.contains_key(&entity) { MARGIN_MM } else { 0 };
+            let more = if self.carts.contains_key(&entity) { self.far(MARGIN_MM) } else { 0 };
             if !self.sees(me, team, pos, more) {
                 gone.extend(self.carts.remove(&entity).map(|_| entity));
                 continue;
@@ -1555,7 +1616,7 @@ impl Guest {
         let kind = game.world.wagon_kind();
         let mut wagons = game.world.wagons();
         wagons.retain(|w| {
-            self.sees(me, GUARD_TEAM, w.pos, if self.carts.contains_key(&w.entity) { MARGIN_MM } else { 0 })
+            self.sees(me, GUARD_TEAM, w.pos, if self.carts.contains_key(&w.entity) { self.far(MARGIN_MM) } else { 0 })
         });
         let home = game.world.round().is_none();
         let there = |id: &EntityId| home || wagons.iter().any(|w| w.entity == *id);
@@ -1604,9 +1665,15 @@ impl Guest {
     ) {
         let mut before = std::mem::take(&mut self.doings);
         let mut new = Vec::new();
+        let mut sizes = Vec::new();
         for (player, p) in game.world.bodies() {
             if player != self.player && !self.sees(me, p.team, p.pos, 0) {
                 continue;
+            }
+            let small = p.size == BodySize::Small;
+            if small != self.small.contains(&player) {
+                sizes.push(SizeNews { player, small, changed: before.contains_key(&player) });
+                let _ = if small { self.small.insert(player) } else { self.small.remove(&player) };
             }
             let (is, old) = (news.doings.of(player), before.remove(&player));
             let told = match old {
@@ -1622,6 +1689,9 @@ impl Guest {
                 new.push(told);
             }
             self.doings.insert(player, (is, told));
+        }
+        if !sizes.is_empty() {
+            out.push(ServerMessage::Sizes { step: game.world.step(), list: sizes });
         }
         out.extend(ServerMessage::doing(game.world.step(), new));
     }
@@ -1665,8 +1735,8 @@ impl Guest {
         let you = OwnBody { pos: me.pos, rest: (m.x, m.y, m.z), up: m.up, ride, crawls };
         let spiders = game.world.spiders().filter(|(_, s)| {
             let far = match (s.team == self.team, s.crouch) {
-                (true, _) => OWN_SIGHT_MM,
-                (false, creeps) => SPIDER_SIGHT_MM / if creeps { 2 } else { 1 },
+                (true, _) => self.far(OWN_SIGHT_MM),
+                (false, creeps) => self.far(SPIDER_SIGHT_MM) / if creeps { 2 } else { 1 },
             };
             !(s.owner == self.player && s.steered) && me.pos.within(s.pos, far)
         });

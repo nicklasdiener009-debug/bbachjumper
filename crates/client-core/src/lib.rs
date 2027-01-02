@@ -40,6 +40,7 @@ mod stores;
 mod swords;
 mod texts;
 mod times;
+mod trees;
 pub mod tunnel;
 mod view;
 mod voices;
@@ -51,7 +52,8 @@ pub use ff_api::{Calling, Guild, GuildAct};
 pub use ff_building::{Building, Built, Foot, Kind as BuiltKind, Shape};
 pub use ff_combat::{base_names, Shown, FINE};
 pub use ff_factory::{
-    Beginning, BeltView, Power, Signals, Stands, State as MachineState, Traces, View as MachineView, Why, STRENGTHS,
+    Beginning, BeltView, Drive, Joined, Network, Power, Signals, Stands, State as MachineState, Strength, Traces,
+    View as MachineView, Why, STRENGTHS,
 };
 pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Rope, Run, Section, Setting, Tie, Unread,
@@ -69,6 +71,7 @@ pub use gear::Kit;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Roped};
 pub use sizes::SizeSeen;
+pub use trees::Leans;
 pub use view::{
     Alarm, AlarmKind, Animal, Cart, Happened, KnownGround, Me, Note, Other, Outline, OwnRod, Parcel, Party, Point,
     Rockfall, RoundNews, Said, State, TeamMap, Vehicle, POINT_US,
@@ -480,6 +483,11 @@ impl Client {
         &self.view.burnt
     }
 
+    /// Patches near by that carts have worn: squares of 2 m, by their number, and how deep, 1 to 4.
+    pub fn tracks(&self) -> &BTreeMap<(i32, i32), u8> {
+        &self.view.tracks
+    }
+
     /// Where the chests of the big map stand that are empty, near the player.
     pub fn empty_chests(&self) -> &[Pos] {
         &self.view.empty_chests
@@ -548,6 +556,11 @@ impl Client {
     /// The players of other teams at the same Market Hall, and what is laid out between them and this one.
     pub fn deals(&self) -> &[ff_protocol::DealSeen] {
         &self.view.deals
+    }
+
+    /// The public works as the server last told them.
+    pub fn works(&self) -> &[ff_protocol::WorkSeen] {
+        &self.view.works
     }
 
     pub fn waking(&self) -> &(Option<EntityId>, Vec<(EntityId, Pos)>) {
@@ -1149,8 +1162,8 @@ impl Client {
     /// Would this succeed right now, and what would it cost? The server has the last word.
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
         use PlayerCommand::{
-            AssignCart, CallHorse, DigCellar, Draw, DropItems, Equip, Fight, Forge, Gear, GiveToCall, Heel, Mend,
-            OfferTrade, Pocket, RobCart, RobStore, SetRoute, Sheathe, SteerSpider, TakeSpider, UseSkill,
+            AssignCart, CallHorse, Crank, DigCellar, Draw, DropItems, Equip, Fight, Forge, Gear, GiveToCall, Heel,
+            Mend, OfferTrade, Pocket, RobCart, RobStore, SetRoute, Sheathe, SteerSpider, TakeSpider, UseSkill,
         };
         use PlayerCommand::{DealAgree, DealEnd, DealOffer};
         let needs_server = matches!(
@@ -1170,6 +1183,7 @@ impl Client {
                 | DealAgree { .. }
                 | DealEnd { .. }
                 | GiveToCall { .. }
+                | Crank { .. }
                 | RobCart { .. }
                 | RobStore { .. }
                 | Draw {}
@@ -1568,6 +1582,16 @@ impl Client {
         near::near(&self.view, self.moment(), site, middle, radius)
     }
 
+    /// The machines of the own team at every distance, without belts and pipes: for the signs that
+    /// are seen from a hill. Costs a look at each of them, so not for every tick.
+    pub fn machine_states(&self) -> Near {
+        let site = |site: SiteId| match &self.source {
+            Source::Offline(s) => Some((s.factory().0, s.moment().0)),
+            Source::Online(s) => s.mirrors.get(&site)?.shown(),
+        };
+        near::machines(&self.view, self.moment(), site, self.me().feet)
+    }
+
     /// The signal ropes that lead to something of the own team within a ball of `radius` around `middle`, in
     /// millimetres.
     pub fn ropes(&self, middle: [f64; 3], radius: f64) -> Vec<Roped> {
@@ -1623,6 +1647,11 @@ impl Client {
         self.factory(entity)?.0.view(&self.view.content, entity)
     }
 
+    /// The limits set on a store of the own team: see `PlayerCommand::SetStoreLimit`.
+    pub fn store_limits(&self, entity: EntityId) -> Vec<(Option<ItemId>, u32)> {
+        self.factory(entity).map_or(vec![], |(f, _)| f.limits(entity).to_vec())
+    }
+
     /// What a lever, watcher or signal gate says, and what hangs on it. The same for whatever has a switch.
     pub fn signals(&self, entity: EntityId) -> Option<Signals> {
         self.factory(entity)?.0.signals(entity)
@@ -1675,6 +1704,16 @@ impl Client {
     /// What the power network of a machine or gearbox gives and needs.
     pub fn power(&self, entity: EntityId) -> Option<Power> {
         self.factory(entity)?.0.power(entity)
+    }
+
+    /// All about the shaft network that something of the own team hangs on. Walks through the whole network.
+    pub fn network(&self, entity: EntityId) -> Option<Network> {
+        self.factory(entity)?.0.network(self.content(), entity)
+    }
+
+    /// What a shaft between these two would do, before it is laid.
+    pub fn if_joined(&self, a: EntityId, b: EntityId) -> Option<Joined> {
+        self.factory(a)?.0.if_joined(self.content(), a, b)
     }
 
     /// The goods on a belt in ticks along it, from its end to its start.

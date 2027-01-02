@@ -15,8 +15,8 @@ import numpy as np
 import abbey_blocks
 import pack
 
-# The abbey's kinds and, for the caves, a rock.
-KINDS = [*abbey_blocks.KINDS, "crag"]
+# The abbey's kinds, for the caves a rock, and what carries buildings (marks.py).
+KINDS = [*abbey_blocks.KINDS, "crag", "ledge"]
 # A thing on the ground reaches this far into it, or a hollow shows light under it.
 ROOT = .3
 
@@ -211,6 +211,7 @@ def trough(t, long=2.0):
 
 
 def well(t):
+    t.spots.append(("spring", "yard_well", 1, [round(v * 1000) for v in (t.x, t.floor, t.z)]))   # water to drink
     ring = ((0, .75, .7, .28), (0, -.75, .7, .28), (.75, 0, .28, .7), (-.75, 0, .28, .7),
             (.52, .52, .42, .42), (-.52, .52, .42, .42), (.52, -.52, .42, .42), (-.52, -.52, .42, .42))
     for x, z, w, d in ring:

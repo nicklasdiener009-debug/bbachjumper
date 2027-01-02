@@ -3,11 +3,11 @@
 ## start
 First Camp | | stick, loose_stone, millcap_bite, nut_bite, mushroom_bite, egg_bite, stone_axe, stone_pick, iron_bar, plank, timber_beam, peg | work_bench, clay_hearth, camp_chest, timber_foundation, timber_foundation_stairs | | stone_axe
 ## stage 1
-First Tools | 20 plank, 10 iron_bar | nail, iron_axe, iron_pick | shaping_bench, wood_engine, horse_mill, plank_floor, timber_stairs, timber_ladder, timber_post, timber_wall, timber_door, timber_belt_wall, plank_belt_floor, shingle_roof, shingle_ridge, timber_gable, timber_gable_half, name_board, fingerpost, raising_crane, fire_stack, sounding_stake, flood_gate, log_slide, log_boom, lamp_post, rail_fence, hedge, flower_box, bench, trestle_table, boardwalk | shaft_1 | shaping_bench
-The First Field | 40 plank, 30 nail | birch_plank, pine_plank | farmstead, chest, trencher_table | | farmstead
-Fire and Iron | 30 iron_bar, 20 timber_beam | iron_strap, flax_fibre, linen_thread, rope | hearth, bedroll, brazier, rain_barrel | | hearth
+First Tools | 20 plank, 10 iron_bar | nail, iron_axe, iron_pick, flax_fibre, oak_bast, linen_thread, rope | shaping_bench, chest, hand_crank, wood_engine, horse_mill, plank_floor, timber_stairs, timber_ladder, timber_post, timber_wall, timber_door, timber_belt_wall, plank_belt_floor, shingle_roof, shingle_ridge, timber_gable, timber_gable_half, name_board, fingerpost, raising_crane, fire_stack, sounding_stake, flood_gate, log_slide, log_boom, lamp_post, rail_fence, hedge, flower_box, bench, trestle_table, boardwalk | shaft_1, belt_1, goods_post | shaping_bench
+The First Field | 40 plank, 30 nail | birch_plank, pine_plank | farmstead, trencher_table | | farmstead
+Fire and Iron | 30 iron_bar, 20 timber_beam | iron_strap | hearth, bedroll, brazier, rain_barrel | | hearth
 First Mine | 20 timber_beam, 60 nail, 8 rope | charcoal, birch_charcoal, pine_charcoal, hazel_rod | mine_head_1, foresters_lodge | cargo_rope | mine_head_1
-Moving Goods | 80 plank, 20 iron_strap, 16 rope | wet_brick, cut_stone | | belt_1, goods_post | belt_1
+Moving Goods | 80 plank, 20 iron_strap, 16 rope | wet_brick, cut_stone | |  | cut_stone
 Flax and Copper | 40 timber_beam, 30 iron_strap, 60 linen_thread | copper_bar | mill | | mill
 Stone and Lime | 120 cut_stone, 100 wet_brick, 100 plank | quicklime, brick, clamp_charcoal, clamp_brick, clamp_quicklime | kiln, charcoal_clamp | | kiln
 Joinery | 200 plank, 200 nail, 60 brick | mortar, cog_wheel, pulley, timber_frame | joiner_bench | | joiner_bench
@@ -21,7 +21,7 @@ Choice of Tools | 40 gear_shaft, 80 iron_strap, 60 cut_stone | broad_cutter, fin
 Field Dressings | 60 linen_cloth, 40 rope, 100 plank | linen_bandage, splint, tourniquet, casting_salt, gale_staff, frost_staff, ember_staff | | | linen_bandage
 Great Foundations | 100 braced_frame, 300 mortar, 400 brick, 40 gear_shaft | brick_panel, foundation_course, windlass, builders_hoist | market_hall, keepsake_house, expedition_gate, palisade, wall_store, battlement, hand_cart, vine_trellis, sundial | | market_hall
 ## stage 2
-Carts and Roads | 100 gear_shaft, 120 braced_frame, 40 windlass | cart_wheel, goods_cart | cart_stop | cart | goods_cart
+Carts and Roads | 100 gear_shaft, 120 braced_frame, 40 windlass | cart_wheel, goods_cart | cart_stop, flywheel | cart | goods_cart
 Coal and Coke | 100 braced_frame, 60 brick_panel, 40 windlass, 200 copper_foil | coke, pitch, washed_iron_ore, washed_copper_ore, washed_iron_bar, washed_copper_bar, mud_settling, slag_crushing, tar_rendering, small_beer | boiling_vat, water_intake, coal_engine, cistern, ore_washer, rendering_vat, millpond_wheel | pipe_1, pipe_cross, clutch, signal_lever, signal_sensor, signal_gate | coal_engine
 Crucible Craft | 200 coke, 150 brick_panel, 100 braced_frame | pig_iron, slag_block, steel_bar, oven_brick, oven_quicklime, oven_coke | crucible, tunnel_oven, mine_head_2, brick_wall, stone_floor, stone_foundation, stone_foundation_stairs, stone_stairs, stone_post, stone_wall, stone_door, stone_belt_wall, stone_belt_floor, iron_railing | | crucible
 Steel Shapes | 250 steel_bar, 100 gear_shaft, 200 cut_stone | steel_axe, steel_pick, steel_plate, steel_shaft, cut_gear, gear_pair, heat_nail, heat_strap, heat_axle, heat_shaft | waste_heat_forge | belt_3, lift_3 | waste_heat_forge

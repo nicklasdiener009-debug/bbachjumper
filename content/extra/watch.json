@@ -843,6 +843,19 @@
     "chaff"
    ]
   },
+  "oak_bast": {
+   "machines": [
+    "mill"
+   ],
+   "motion": "hammer",
+   "line": "The hammer beats the bark off a log, a comb draws out long pale fibres and the wood falls away.",
+   "in": [
+    "oak_log"
+   ],
+   "out": [
+    "flax_fibre"
+   ]
+  },
   "fodder": {
    "machines": [
     "joiner_bench"
@@ -8687,6 +8700,10 @@
    "motion": "drive",
    "line": "A horse walks in a circle and pulls the beam, the shaft turns, and the feed box slowly empties."
   },
+  "hand_crank": {
+   "motion": "drive",
+   "line": "A wheel with a handle goes round while somebody holds it, and stands still as soon as they let go."
+  },
   "wood_engine": {
    "motion": "drive",
    "line": "Logs burn in the firebox, the bellows swells and sinks, and its rod swings the heavy wheel round."
@@ -8710,6 +8727,10 @@
   "great_engine": {
    "motion": "drive",
    "line": "Black cakes drop in a blue fire, four beams push in turn, and clinker falls out below."
+  },
+  "flywheel": {
+   "motion": "drive",
+   "line": "Spare force spins the heavy wheel up, and it slows again while it carries the line."
   },
   "millpond_wheel": {
    "motion": "drive",

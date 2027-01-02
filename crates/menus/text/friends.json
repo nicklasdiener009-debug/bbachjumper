@@ -21,5 +21,16 @@
 	"friends.team": "team {n}",
 	"friends.send_out": "Send out",
 	"friends.send_out_sure": "Really send out",
-	"friends.send_out_about": "Only the new invitation beside their name lets them back in, with everything they had."
+	"friends.send_out_about": "Only the new invitation beside their name lets them back in, with everything they had.",
+	"friends.invite": "Invite someone",
+	"friends.their_name": "Their name",
+	"friends.may.store": "May use the stores",
+	"friends.may.dismantle": "May take buildings down",
+	"friends.may.trade": "May trade",
+	"friends.for_a_day": "Ends after a day",
+	"friends.make_invitation": "Make the invitation",
+	"friends.waits_hours": "{name}, {n} h left",
+	"friends.copy_theirs": "Copy",
+	"friends.revoke": "Call off",
+	"friends.protected": "Invite only, home protected"
 }

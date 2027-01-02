@@ -37,6 +37,7 @@ mortar | mix | White lime and sand fall into a trough, a paddle turns them over 
 nail | cut | A bar is nipped into short pins, and a small hammer taps a head on each.
 iron_strap | hammer | A bar is beaten flat and long, then cut into bands.
 iron_axle | turn | A bar spins between two points, and a blade shaves it round and straight.
+oak_bast | hammer | The hammer beats the bark off a log, a comb draws out long pale fibres and the wood falls away.
 flax_fibre | hammer | The hammer breaks the stems, a comb pulls pale fibre out one side and straw falls out the other.
 barley_bread | bake | Loaves of barley dough go into the kiln pale and come out brown and cracked.
 barley_pottage | bake | Crocks of barley go into the kiln and come out bubbling and thick.
@@ -516,12 +517,14 @@ machine.pasture | dig | Animals walk through the gate, and hides, wool or cocoon
 machine.water_intake | pump | A wheel of buckets dips in the water, lifts it and pours it in the pipe.
 machine.oil_well | pump | A beam nods up and down, and dark oil comes up in thrusts and runs into the pipe.
 machine.horse_mill | drive | A horse walks in a circle and pulls the beam, the shaft turns, and the feed box slowly empties.
+machine.hand_crank | drive | A wheel with a handle goes round while somebody holds it, and stands still as soon as they let go.
 machine.wood_engine | drive | Logs burn in the firebox, the bellows swells and sinks, and its rod swings the heavy wheel round.
 machine.water_wheel | drive | Water falls in the buckets, the wheel turns slowly and the shaft with it.
 machine.windmill | drive | The sails turn with the wind, fast in a gale and slow in a calm.
 machine.coal_engine | drive | Coal slides in the fire, steam pushes the beam up and down, and the great wheel turns.
 machine.oil_engine | drive | Oil drips in the fire, the flame roars, and two beams push the great wheel in turn.
 machine.great_engine | drive | Black cakes drop in a blue fire, four beams push in turn, and clinker falls out below.
+machine.flywheel | drive | Spare force spins the heavy wheel up, and it slows again while it carries the line.
 machine.millpond_wheel | drive | The pond rises behind its gate. When force runs short the gate lifts and the wheel spins hard.
 machine.weight_tower | drive | Spare force winds a huge stone up the tower, and it sinks again when force is short.
 wire_cutters | fit | Two steel jaws are laid crosswise, a pin goes through and a spring pushes them open.

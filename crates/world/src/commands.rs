@@ -251,6 +251,7 @@ impl World {
             self.tell_sites(team, false);
         }
         self.let_go(player);
+        self.let_cranks_of(player);
         self.let_spider_go(player);
         if let Some(team) = self.players.get(player).map(|p| p.team) {
             self.note_absence(player, team);
@@ -270,6 +271,13 @@ impl World {
         let elsewhere = matches!(command, PlayerCommand::Take { entity, .. } if !self.raids_at(who, *entity));
         if self.is_guest(id) && (!guests_may(command) || elsewhere) {
             return Err(Refusal::NotYours {});
+        }
+        // Building and working what is built is for small hands, where the sizes differ.
+        // A dropped parcel is picked up at any size, and what raiders may do is ruled with the raids.
+        let loose = matches!(command, PlayerCommand::Take { entity, .. }
+            if self.parcels().contains_key(entity) || self.dropped().any(|(pile, _)| pile == *entity));
+        if self.scale() > 1 && command.needs_small() && !loose && !self.is_guest(id) && !self.is_small(id) {
+            return Err(Refusal::OnlySmall {});
         }
         use PlayerCommand::{
             CancelSignUp, Creep, Draw, Fight, Mount, Move, SetCrest, SetLook, Sheathe, SignUp, StopCrafting,
@@ -335,6 +343,7 @@ impl World {
                 Move { right, forward, turn, .. } => (right, forward, turn, false),
                 Creep { right, forward, turn } => (right, forward, turn, true),
                 PlayerCommand::SteerSpider { on: false } => return self.steer_spider(who, false),
+                PlayerCommand::Crank { machine, on: false } => return self.crank(who, machine, false),
                 PlayerCommand::Mark { x, z, kind } => return self.set_mark(who.team, x, z, kind),
                 PlayerCommand::Unmark { mark } => return self.unmark(who.team, mark),
                 PlayerCommand::SignUp { hour } => return self.sign_up(who, hour),
@@ -359,7 +368,9 @@ impl World {
             | SetCrest { .. }
             | PlayerCommand::Aim { .. }
             | SetLook { .. }
-            | PlayerCommand::DealEnd { .. } => false,
+            | PlayerCommand::DealEnd { .. }
+            // Letting go is always possible.
+            | PlayerCommand::Crank { on: false, .. } => false,
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => false,
             PlayerCommand::Gear { act } if act.in_a_fight() => self.fights.has_fallen(id),
             // some skills are for whoever has a weapon in the hand
@@ -436,7 +447,9 @@ impl World {
             PlayerCommand::Raise { outline } => self.raise_outline(who, outline),
             PlayerCommand::Chop { at } => return self.chop(who, at),
             PlayerCommand::ChooseTrades { first, second } => self.choose_trades(who, [first, second]),
+            PlayerCommand::Eat { item } if self.scale() > 1 && self.is_bite(item) => self.eat_bite(who, item),
             PlayerCommand::Eat { item } => self.eat(who, item),
+            PlayerCommand::Grow {} => self.grow(who),
             PlayerCommand::DrinkWater {} => self.drink_water(who),
             PlayerCommand::SetSkill { skill, on } => self.set_skill(who, skill, on),
             PlayerCommand::UseSkill {} => self.use_skill(who),
@@ -472,6 +485,9 @@ impl World {
                 self.set_from(who, entity, SiteChange::SetSpeed { entity, speed }, self.build_reach(who.id))
             }
             PlayerCommand::ResetPin { entity } => self.reset_pin(who, entity),
+            PlayerCommand::SetStoreLimit { entity, item, most } => {
+                self.set(who, entity, SiteChange::SetStoreLimit { entity, item, most })
+            }
             PlayerCommand::SetFilter { entity, port, ref filter } => {
                 let change = SiteChange::SetFilter { entity, port, filter: filter.clone() };
                 self.set_from(who, entity, change, self.build_reach(who.id))
@@ -512,8 +528,12 @@ impl World {
             PlayerCommand::DealAgree { with, seen } => self.agree(who, with, seen),
             PlayerCommand::DealEnd { with } => self.call_off(id, with),
             PlayerCommand::GiveToCall { item, amount } => self.give_to_call(who, item, amount),
+            PlayerCommand::Crank { machine, on } => self.crank(who, machine, on),
             PlayerCommand::AcceptOrder { market, item } => self.accept_order(who, market, item),
             PlayerCommand::AskVillage { store, item } => self.ask_village(who, store, item),
+            PlayerCommand::GiveForWork { market, work, item, amount } => {
+                self.give_for_work(who, market, work, Stack { item, amount })
+            }
             PlayerCommand::DeliverOrder { market, item, amount } => {
                 self.deliver_order(who, market, Stack { item, amount })
             }
@@ -575,7 +595,7 @@ impl World {
 
     fn mine(&mut self, who: Who, deposit: DepositId) -> Result<(), Refusal> {
         let ore = self.map.deposit(deposit).ok_or(Refusal::NoSuchThing {})?;
-        if !who.pos.within(ore.pos, GATHER_REACH_MM) {
+        if !who.pos.within(ore.pos, self.arm(who.id, GATHER_REACH_MM)) {
             return Err(Refusal::TooFar {});
         }
         let item = self.content.resource(ore.resource).ok_or(Refusal::NoSuchThing {})?.item;
@@ -585,8 +605,8 @@ impl World {
     }
 
     fn chop(&mut self, who: Who, at: Pos) -> Result<(), Refusal> {
-        let (item, _) = self.to_fell(at).ok_or(Refusal::NoSuchThing {})?;
-        if !who.pos.within(at, HAND_REACH_MM) {
+        let (item, _) = self.trunk_gives(at).or_else(|| self.to_fell(at)).ok_or(Refusal::NoSuchThing {})?;
+        if !self.reaches_tree(who.id, at, 0) {
             return Err(Refusal::TooFar {});
         }
         // Breaking off sticks takes nothing from the tree.
@@ -657,7 +677,7 @@ impl World {
         };
         let size = size.ok_or(Refusal::NoSuchThing {})?;
         let space = Box3::standing(pos, size, turn);
-        if space.distance(who.pos) > self.build_reach(who.id) {
+        if space.distance(who.pos) > self.arm(who.id, self.build_reach(who.id)) {
             return Err(Refusal::TooFar {});
         }
         if !unlocked {
@@ -675,7 +695,7 @@ impl World {
             return Err(Refusal::NoRoom {});
         }
         let bodies = self.in_the_way(who.team);
-        let plan = self.building.plan_block(&content, &*self.map, &bodies, who.team, site, kind, pos, turn);
+        let plan = self.building.plan_block(&content, &self.cleared(), &bodies, who.team, site, kind, pos, turn);
         let plan = match (plan, kind) {
             // Where a belt is in the way, a junction goes onto it.
             (Err(Refusal::Blocked {}), BuildKind::Junction { id }) => {
@@ -740,7 +760,7 @@ impl World {
         let (junction, next) = self.new_entity()?;
         let bodies = self.in_the_way(who.team);
         let on = (who.team, site);
-        let split = self.building.plan_onto_belt(&content, &*self.map, &bodies, on, kind, pos, turn, junction)?;
+        let split = self.building.plan_onto_belt(&content, &self.cleared(), &bodies, on, kind, pos, turn, junction)?;
         let belt = split.belt;
         let ids = [EntityId(next), EntityId(next.checked_add(1).ok_or(Refusal::NoRoom {})?)];
         let after = next.checked_add(2).ok_or(Refusal::NoRoom {})?;
@@ -833,9 +853,11 @@ impl World {
         if !self.progress.team(who.team).is_some_and(|t| t.may_build_transport(kind)) {
             return Err(Refusal::NotUnlocked {});
         }
-        let plan = self.building.plan_line(&content, &*self.map, who.team, kind, from, to, via)?;
+        let plan = self.building.plan_line(&content, &self.cleared(), who.team, kind, from, to, via)?;
         let ends = [from, to].map(|end| self.building.port(&content, end).map(|p| p.pos));
-        let Some(near) = ends.into_iter().flatten().find(|p| p.within(who.pos, self.build_reach(who.id))) else {
+        let Some(near) =
+            ends.into_iter().flatten().find(|p| p.within(who.pos, self.arm(who.id, self.build_reach(who.id))))
+        else {
             return Err(Refusal::TooFar {});
         };
         // Both ends stand on the own site; the way between them must not lead over another's.
@@ -926,7 +948,8 @@ impl World {
         let change = SiteChange::Refit { entity, kind };
         self.factory.check(&content, site, &change)?;
         let bodies = self.in_the_way(who.team);
-        let (block, lines) = self.building.plan_refit(&content, &*self.map, &bodies, entity, kind)?;
+        let (block, lines) =
+            self.building.plan_refit(&content, &self.woods.cleared(&self.map), &bodies, entity, kind)?;
 
         let (kept, out) = self.factory.refit_keeps(&content, entity, kind)?;
         let mut refund = self.building.cost(&content, entity).unwrap_or_default();
@@ -1436,8 +1459,8 @@ impl World {
         let c = self.content.clock(clock).ok_or(Refusal::NoSuchThing {})?;
         // Over the ground: the content gives a clock no height.
         // The content knows the clock by millimetres of the land.
-        let at = Pos::new(c.x * self.scale(), who.pos.y, c.z * self.scale());
-        if at.within(who.pos, CLOCK_REACH_MM * self.scale() as u64) {
+        let at = Pos::new(self.far(c.x), who.pos.y, self.far(c.z));
+        if at.within(who.pos, self.far(CLOCK_REACH_MM)) {
             Ok(())
         } else {
             Err(Refusal::TooFar {})
@@ -1475,7 +1498,8 @@ impl World {
     fn buy(&mut self, who: Who, market: EntityId, stack: Stack) -> Result<(), Refusal> {
         self.at_market(who, market)?;
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &[stack]))?;
-        self.progress.buy(&self.content, who.team, self.tick(), stack.item, stack.amount)?;
+        let paid = self.progress.buy(&self.content, who.team, self.tick(), stack.item, stack.amount)?;
+        self.retired = self.retired.saturating_add(paid);
 
         self.set_bag(who, bag);
         self.count(|b| &mut b.bought, &[(stack.item, stack.amount)]);
@@ -1509,14 +1533,15 @@ impl World {
         }
     }
 
-    /// The site of something that this player's team has built and that is within reach.
+    /// The site of something that this player's team has built and that is within reach: so far in the
+    /// measure of their own body.
     pub(crate) fn own(&self, who: Who, entity: EntityId, reach_mm: u64) -> Result<SiteId, Refusal> {
         let built = self.building.get(entity).ok_or(Refusal::NoSuchThing {})?;
         if built.team != who.team {
             return Err(Refusal::NotYours {});
         }
         match self.building.distance(&self.content, entity, who.pos) {
-            Some(far) if far <= reach_mm => Ok(built.site),
+            Some(far) if far <= reach_mm.saturating_mul(self.factor(who.id) as u64) => Ok(built.site),
             _ => Err(Refusal::TooFar {}),
         }
     }

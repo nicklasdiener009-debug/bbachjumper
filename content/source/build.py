@@ -106,6 +106,7 @@ MACH = {
 "water_intake": ("Water Intake",2,"extractor",(1000,800,1000),15000,0,0,0,1,"10 windlass, 20 copper_foil, 8 brick_panel",G(extracts=GROUP["spring"],extract_per_min=1000)),
 "oil_well": ("Rock Oil Well",3,"extractor",(1000,2000,1200),32000,0,0,0,1,"10 steel_frame, 10 gearbox, 20 lead_sheet",G(extracts=GROUP["seep"],extract_per_min=900)),
 "horse_mill": ("Horse Mill",1,"generator",(1000,500,1000),0,1,0,0,0,"30 plank, 20 peg",G(source="fuel",generates_w=24000,fuels=[("barley",6000),("chaff",4000),("fodder",20000)])),
+"hand_crank": ("Hand Crank",1,"generator",(200,200,200),0,0,0,0,0,"12 plank, 6 peg",G(source="hand",generates_w=3000)),
 "wood_engine": ("Wood Fire Engine",1,"generator",(500,500,600),0,1,0,0,0,"15 plank, 10 peg, 6 iron_bar, 20 limestone",G(source="fuel",generates_w=15000,fuels=[("oak_log",8000),("birch_log",7000),("pine_log",6000),("charcoal",9000)])),
 "water_wheel": ("Water Wheel",1,"generator",(300,900,900),0,0,0,0,0,"10 timber_frame, 8 cog_wheel, 4 iron_axle, 40 brick",G(source="water",generates_w=40000)),
 "windmill": ("Windmill",2,"generator",(1200,2600,1200),0,0,0,0,0,"12 linen_cloth, 6 gear_pair, 20 cut_stone, 10 braced_frame",G(source="wind",generates_w=60000,min_w=20000,max_w=100000,high={"from_m":200,"speed_pct":25})),
@@ -117,6 +118,7 @@ MACH = {
 "storehouse": ("Storehouse",1,"storage",(600,600,1000),0,2,0,2,0,"10 timber_frame, 40 brick",G(slots=60,for_hands=True)),
 "cistern": ("Cistern",2,"storage",(600,600,600),0,0,1,0,1,"8 brick_panel, 10 copper_foil",G(tank_l=5000)),
 "great_cistern": ("Great Cistern",3,"storage",(1400,1200,1400),0,0,1,0,1,"20 lead_sheet, 10 steel_frame, 20 brick_panel",G(tank_l=30000)),
+"flywheel": ("Flywheel",2,"power_storage",(300,300,200),0,0,0,0,0,"8 timber_beam, 4 iron_axle, 2 cog_wheel, 40 brick",G(stores_kj=60,max_in_w=20000,max_out_w=20000,shaft="both")),
 "millpond_wheel": ("Millpond Wheel",2,"power_storage",(400,900,900),0,0,0,0,0,"16 timber_frame, 8 cog_wheel, 4 iron_axle, 80 brick",G(source="water",generates_w=30000,stores_kj=36000,max_in_w=0,max_out_w=90000,shaft="both")),
 "weight_tower": ("Weight Tower",3,"power_storage",(600,2400,600),0,0,0,0,0,"20 steel_frame, 20 iron_chain, 10 gearbox",G(stores_kj=300000,max_in_w=80000,max_out_w=160000,shaft="both")),
 "market_hall": ("Market Hall",1,"special",(1600,1200,1300),20000,1,0,0,0,"20 braced_frame, 40 brick, 10 linen_cloth",G(note="Takes any product that has a value. The way to get rid of surplus.")),
@@ -157,13 +159,16 @@ TIERS = [("Geared",2,130,140,"workshop_heart","2 steel_frame, 20 iron_strap, 10 
 ENGINE_TIERS = [("Pumped",3,170,150,"20 steel_frame, 20 piston_pump, 20 bronze_valve"),("Striking",4,240,200,"30 steel_frame, 60 crucible_steel, 10 clock_movement"),("Star",5,340,270,"40 steel_frame, 80 damask_steel, 40 jewel_bearing, 20 brass_mirror")]
 FARMS = "farmstead foresters_lodge pasture seed_field stock_pen kitchen glasshouse".split()   # placing them, and gathering what they bring, is practice in farming
 # Machines that are louder or quieter than their force says.
-LOUD = {"mill":15, "crucible":60, "grand_workshop":90, "blast_works":500, "deep_shaft":90, "coal_engine":80, "oil_engine":150, "great_engine":500,
+LOUD = {"hand_crank":1, "mill":15, "crucible":60, "grand_workshop":90, "blast_works":500, "deep_shaft":90, "coal_engine":80, "oil_engine":150, "great_engine":500,
         "weaving_shed":3, "pattern_loom":8, "kitchen":2, "seed_field":0, "stock_pen":1, "pasture":1, "farmstead":1, "glasshouse":1}
+# What stops a walking body where that is less than the whole size, read off the models (tools/content-format/walk_boxes.py).
+WALK = json.loads((H/"walk.json").read_text())
 machines = []
 for i,(name,st,kind,size,w,si,li,so,lo,cost,x) in MACH.items():
     x = dict(x); shaft = x.pop("shaft", "out" if kind == "generator" else "in" if w else None)
     e = {"id":i,"name":name,"stage":SID[st-1],"kind":kind,"size_cm":list(size),"ports":ports(size,si,li,so,lo,shaft),"build_cost":parts(cost)}
     if w or kind == "crafter": e["power_w"] = w
+    if i in WALK: e["walk_cm"] = WALK[i]
     if "fuels" in x: x["fuels"] = [{"item":a,"duration_ms":b, **({"leaves":[{"item":"clinker","amount":1,"per_fuel":4}]} if a == "blackfire_cake" else {})} for a,b in x["fuels"]]
     e.update(x)
     # How loud it is at work, heard by strays and neighbours: a kilowatt drawn is 1, ten kilowatts given are 1; some differ.
@@ -189,7 +194,7 @@ recipes = []
 def recipe(i, name, st, mach, t, ins, outs, **k):
     e = {"id":i,"name":name,"stage":SID[st-1],"machines":mach,"inputs":ins,"outputs":[dict(o, **({"by_product":True} if n else {})) for n,o in enumerate(outs)],"duration_ms":t*1000}
     e.update(k); recipes.append(e)
-HAND = "millcap_bite nut_bite mushroom_bite egg_bite hazel_rod copper_rod stick loose_stone stone_axe stone_pick iron_axe iron_pick steel_axe steel_pick seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre linen_thread rope copper_bar charcoal wet_brick cut_stone linen_cloth cog_wheel linen_bandage splint felling_hatchet miners_pick field_sickle digging_spade arrow iron_axle iron_fitting pulley belt_roller gear_shaft padded_cap padded_jack padded_hose".split()
+HAND = "millcap_bite nut_bite mushroom_bite egg_bite hazel_rod copper_rod stick loose_stone stone_axe stone_pick iron_axe iron_pick steel_axe steel_pick seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre oak_bast linen_thread rope copper_bar charcoal wet_brick cut_stone linen_cloth cog_wheel linen_bandage splint felling_hatchet miners_pick field_sickle digging_spade arrow iron_axle iron_fitting pulley belt_roller gear_shaft padded_cap padded_jack padded_hose".split()
 # Three ways to make things: anywhere out of the bag; by hand at a small bench without power; and by machine, which needs no hands.
 AT = {i: "work_bench" for i in "iron_axe iron_pick steel_axe steel_pick felling_hatchet miners_pick field_sickle digging_spade copper_rod arrow nail iron_strap iron_axle iron_fitting linen_thread linen_cloth cog_wheel pulley belt_roller gear_shaft padded_cap padded_jack padded_hose".split()}
 AT.update({i: "clay_hearth" for i in "iron_bar copper_bar charcoal".split()})
@@ -279,7 +284,7 @@ tr("pump_2","Piston Lift Pump",3,"pump","2 piston_pump, 4 lead_sheet",litres_per
 tr("signal_lever","Signal Lever",2,"lever","2 plank, 1 iron_strap, 2 rope",note="Switches what hangs on its ropes. Nothing runs through it.")
 tr("signal_sensor","Signal Watcher",2,"sensor","1 cog_wheel, 1 copper_foil, 2 rope",note="Watches one store, tank, belt or machine.")
 tr("signal_gate","Signal Gate",2,"gate","2 cog_wheel, 1 iron_strap, 2 rope",note="On when all, any or none of its inputs are.")
-tr("clutch","Shaft Clutch",2,"clutch","2 cog_wheel, 2 iron_axle, 1 pulley",max_power_w=2000000)
+tr("clutch","Shaft Clutch",2,"clutch","2 cog_wheel, 2 iron_axle, 1 pulley",max_power_w=20000000)
 for n,(nm,st,w,cost,gc) in enumerate([("Oak Driveshaft",1,200000,"2 plank, 1 peg","2 cog_wheel, 1 iron_axle"),("Steel Driveshaft",2,2000000,"1 steel_shaft","4 gear_pair, 2 bronze_bearing"),("Line Driveshaft",4,20000000,"1 crucible_steel, 1 bronze_bearing","4 gearbox, 4 crucible_steel")],1):
     tr(f"shaft_{n}",nm,st,"shaft",cost,max_power_w=w,cost_per_cm=400); tr(f"gearbox_{n}",nm.replace("Driveshaft","Shaft Coupling"),st,"gearbox",gc,max_power_w=w)
 tr("cargo_rope","Hand Cart",1,"hand_cart","10 plank, 4 peg, 2 iron_strap",speed_cm_per_s=400,slots=24,note="Pushed by a player. A chest on wheels.")
@@ -443,6 +448,7 @@ for u in unlocks:
     if u["how"] == "start": closure[u["id"]] = set(); continue
     d = {x for x in direct(u) if pos[x] < pos[u["id"]]} or {unlocks[0]["id"]}
     if u["id"] in EARLY - {"first_camp"}: d = {unlocks[pos[u["id"]]-1]["id"]}   # the first steps are one path
+    if u["id"] == "fire_and_iron": d = {"first_tools"}   # farming is its own way beside industry, never a gate
     closure[u["id"]] = set().union(d, *(closure[x] for x in d))
     u["needs"] = sorted((x for x in d if not any(x in closure[y] for y in d if y != x)), key=pos.get)
 FINDS = [("tripwire",3),("goose_pen",3),("alarm_bell",4),("mirror_tower",4),("portcullis",4),("kennel",4),("clockwork_guard",3),("homing_stone",5)]

@@ -80,7 +80,7 @@ impl World {
     }
 
     fn hears(&self, pos: Pos, noisy: &Noisy) -> bool {
-        flat(pos, noisy.at) < u64::from(self.content.heard_metres(noisy.sum.into())) * 1000
+        flat(pos, noisy.at) < u64::from(self.content.heard_metres(noisy.sum.into())) * self.far(1000)
     }
 
     /// The loudest site that is heard here.
@@ -132,7 +132,7 @@ impl World {
         heard.truncate(MOST_HEARD);
         let seen = |(_, _, n): (Reverse<u32>, SiteId, Noisy)| {
             let way = (towards(me.pos, n.at).wrapping_add(4096) >> 13) as u8;
-            let reach = u64::from(self.content.heard_metres(n.sum.into())).max(1) * 1000;
+            let reach = u64::from(self.content.heard_metres(n.sum.into())).max(1) * self.far(1000);
             let strength = 3 - (flat(me.pos, n.at) * 3 / reach).min(2) as u8;
             (way, strength)
         };

@@ -124,7 +124,7 @@ pub fn rebalanced(c: &Content, rng: &mut Rng) -> Content {
         }
     }
     // The shaft, the stock pen and the blending vat are in none of these factories, and one more would change this draw.
-    let later = |id: &str| ["deep_shaft", "stock_pen", "blending_vat"].contains(&id);
+    let later = |id: &str| ["deep_shaft", "stock_pen", "blending_vat", "hand_crank"].contains(&id);
     for m in new.machines.iter_mut().filter(|m| !later(&m.id)) {
         match rng.below(6) {
             0 => m.tiers.truncate(1),
@@ -172,8 +172,9 @@ fn as_before(n: u16, later: &mut [u16]) -> u16 {
 
 fn machine_before(n: u16) -> MachineId {
     static LATER: std::sync::OnceLock<Vec<u16>> = std::sync::OnceLock::new();
-    let later =
-        LATER.get_or_init(|| ["deep_shaft", "blending_vat"].map(|m| content().find_machine(m).unwrap().0).to_vec());
+    let later = LATER.get_or_init(|| {
+        ["deep_shaft", "blending_vat", "hand_crank"].map(|m| content().find_machine(m).unwrap().0).to_vec()
+    });
     MachineId(as_before(n, &mut later.clone()))
 }
 
@@ -678,7 +679,8 @@ impl<'a> Maker<'a> {
         let deposit = raw(c.machine(mine).unwrap()).map(|item| Deposit { item, purity_pct: 100 });
         let is_works = |r: &&Recipe| r.stage <= stage && r.inputs.iter().chain(&r.outputs).all(|i| solid(i.0));
         let recipe = c.recipes.iter().find(is_works).unwrap();
-        let wheel = find(&|m| m.kind == MachineKind::Generator && m.source != Some(Source::Fuel));
+        let wheel =
+            find(&|m| m.kind == MachineKind::Generator && matches!(m.source, Some(Source::Water | Source::Wind)));
         let chest = find(&|m| {
             let belt = m.ports.iter().any(|p| p.kind == PortKind::Belt);
             m.kind == MachineKind::Storage && belt && m.id != "blending_vat"
