@@ -392,8 +392,11 @@ impl World {
                 Done::Mined { player, item, amount } => self.mined(player, item, amount),
                 Done::Crafted { player, recipe, used, made } => {
                     self.shows_making(player, recipe);
-                    self.learn_by_hand(player, recipe);
-                    self.practise(player, skills::BUILDING, "skill_for_making");
+                    // Once for each run: a piece that was owed took no goods, and its run has counted.
+                    if !used.is_empty() || self.content.recipe(recipe).is_some_and(|r| r.inputs.is_empty()) {
+                        self.learn_by_hand(player, recipe);
+                        self.practise(player, skills::BUILDING, "skill_for_making");
+                    }
                     used.iter().for_each(|s| self.count(|b| &mut b.used, &[(s.item, s.amount)]));
                     for Stack { item, amount } in made {
                         self.count(|b| &mut b.crafted, &[(item, amount)]);

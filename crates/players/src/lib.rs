@@ -20,6 +20,8 @@ const MINE_STEPS: u8 = STEPS_PER_SECOND as u8;
 const SLOWEST_STEPS: u8 = 240;
 const MOST_TIMES: u16 = 100;
 const MOST_QUEUED: usize = 10;
+/// No run gives so many that more could be owed from it. Only for what is read.
+const MOST_OWED: u16 = 1000;
 /// Whoever comes down slower has only jumped.
 const HARD_MM_S: u32 = 7000;
 /// No recipe in the content takes longer than a day.
@@ -511,6 +513,29 @@ impl Players {
         player: PlayerId,
         recipe: RecipeId,
         times: u16,
+        skilled: bool,
+    ) -> Result<(), Refusal> {
+        self.order(content, player, recipe, times, false, skilled)
+    }
+
+    /// The same, where `times` counts single pieces of what the recipe makes.
+    pub fn craft_pieces(
+        &mut self,
+        content: &Content,
+        player: PlayerId,
+        recipe: RecipeId,
+        times: u16,
+        skilled: bool,
+    ) -> Result<(), Refusal> {
+        self.order(content, player, recipe, times, true, skilled)
+    }
+
+    fn order(
+        &mut self,
+        content: &Content,
+        player: PlayerId,
+        recipe: RecipeId,
+        times: u16,
         piece: bool,
         skilled: bool,
     ) -> Result<(), Refusal> {
@@ -626,7 +651,7 @@ impl Players {
     pub fn set_portions(&mut self, content: &Content, portions: BTreeMap<PlayerId, Portions>) -> bool {
         portions.into_iter().all(|(id, (pieces, owed))| {
             let Some(who) = self.all.get_mut(&id) else { return false };
-            let known = owed.iter().all(|(r, n)| content.recipe(*r).is_some() && *n > 0);
+            let known = owed.iter().all(|(r, n)| content.recipe(*r).is_some() && (1..MOST_OWED).contains(n));
             if !known || pieces.len() != who.queue.len() {
                 return false;
             }

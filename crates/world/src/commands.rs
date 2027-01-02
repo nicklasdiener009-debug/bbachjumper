@@ -498,7 +498,10 @@ impl World {
                 if !skilled {
                     self.at_its_bench(&who, recipe)?;
                 }
-                self.players.craft(&self.content, id, recipe, times, piece, skilled)
+                match piece {
+                    true => self.players.craft_pieces(&self.content, id, recipe, times, skilled),
+                    false => self.players.craft(&self.content, id, recipe, times, skilled),
+                }
             }
             // Says nothing about what the hands do now, so gathering goes on.
             PlayerCommand::StopCrafting {} => {
