@@ -13,7 +13,8 @@
 enum { FF_DRAW_MACHINE = 0, FF_DRAW_BELT = 1, FF_DRAW_FIRE = 2, FF_DRAW_SMOKE = 3, FF_DRAW_LIGHT = 4,
     /* under a belt */ FF_DRAW_LEG = 5,
     FF_DRAW_STEAM = 6, FF_DRAW_SPARKS = 7, FF_DRAW_DUST = 8 };
-/* FfRow.data[2] of everything but belts */
+/* FfRow.data[2] of everything but belts. A machine's own model (FF_DRAW_MACHINE) has more in this number: below the
+ * point how full it is, and 16 times what its arm says, see `Sign` in scene.rs. Lights and effects never have. */
 enum { FF_DRAW_RUNNING = 0, FF_DRAW_WAITING = 1, FF_DRAW_STUCK = 2, FF_DRAW_NO_POWER = 3 };
 
 /* One copy of a model. `data` is made for the material:

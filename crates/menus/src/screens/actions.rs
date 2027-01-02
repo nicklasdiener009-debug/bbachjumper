@@ -45,6 +45,8 @@ pub enum Act {
 pub struct About<'a> {
     pub by_hand: &'a [Value],
     pub fare: &'a Value,
+    /// What makes a tall player small, or empty where that can't be done now.
+    pub bite: &'a str,
     pub gear: &'a Value,
     pub build: &'a Value,
     /// How much of the thing is carried.
@@ -97,6 +99,9 @@ fn entries(kit: &Kit, item: &str, stack: u64, about: &About) -> Vec<(String, Act
             let key = if yes(&fare["drink"]) { "trades.drink" } else { "trades.eat" };
             all.push((kit.say(key), Act::Eat));
         }
+        if item == about.bite {
+            all.push((kit.say("trades.eat"), Act::Eat));
+        }
         if w.category(item) == "treatment" {
             all.push((kit.say("bag.act.treat"), Act::Treat));
         }
@@ -105,7 +110,7 @@ fn entries(kit: &Kit, item: &str, stack: u64, about: &About) -> Vec<(String, Act
         let key = if place == 0 { "bag.act.hold" } else { "bag.act.wear" };
         all.push((kit.say(key), Act::Wear(worn)));
     }
-    if handy(kit, about.gear, item) {
+    if handy(kit, about.gear, item) || item == about.bite {
         all.push((kit.say("bag.act.quick"), Act::Quick));
     }
     let built_of = |e: &Value| e["locked_by"] == "" && list(&e["cost"]).iter().any(|c| c["item"] == item);
@@ -178,7 +183,7 @@ impl Actions {
 }
 
 /// Where a recipe is made, in words.
-fn made_at(kit: &Kit, r: &Value) -> String {
+pub(super) fn made_at(kit: &Kit, r: &Value) -> String {
     let w = &kit.words;
     let at = |key: &str, machine: &str| w.with(key, &[("machine", &w.name("machine", machine))]);
     match (yes(&r["by_hand"]), r["hand_at"].as_str(), list(&r["machines"]).first().and_then(Value::as_str)) {

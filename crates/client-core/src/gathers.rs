@@ -74,6 +74,13 @@ impl Client {
         nearest.map(|(_, tool)| tool)
     }
 
+    /// Whether it is a bush that grows at this place.
+    pub fn is_bush(&self, at: Pos) -> bool {
+        let mut found = false;
+        self.land().land().growing(&Box3 { low: at, high: at }, &mut |_, _| found = true);
+        found
+    }
+
     /// What the own right hand holds while it has nothing to do, as the header counts it: the hammer while there is
     /// something to build in hand, otherwise the tool that worked last, or the first one in the bag. Whoever has no tool
     /// yet has empty hands.

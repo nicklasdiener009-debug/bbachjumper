@@ -26,6 +26,8 @@ const MADE: usize = 8;
 #[derive(Default)]
 pub struct Build {
     groups: Value,
+    /// What the player eats first, being too tall to build; else null.
+    bite: Value,
     /// Stays, so that the menu opens where the player left it.
     group: String,
     search: String,
@@ -37,6 +39,8 @@ pub struct Build {
 
 impl Build {
     pub fn refresh(&mut self, door: &dyn Door) {
+        let mut body = door.ask(&json!({"ask": "body"}));
+        self.bite = if yes(&body["small"]) { Value::Null } else { body["bite"].take() };
         self.groups = door.ask(&json!({"ask": "build_menu"}))["groups"].take();
         if !list(&self.groups).iter().any(|g| g["id"] == self.group.as_str()) {
             // First the one with something that can be built already.
@@ -75,15 +79,30 @@ impl Build {
         let e = &entries[self.chosen];
         price(ui.painter(), kit, screen, e);
         makes(ui, kit, screen, e);
+        if !self.bite.is_null() {
+            self.too_tall(ui.painter(), kit, screen);
+        }
         if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             take = true;
         }
         match () {
             () if !take => next,
             () if !text_of(&e["locked_by"]).is_empty() => Next::Refused("not_unlocked".into()),
+            () if !self.bite.is_null() => Next::Refused("only_small".into()),
             () if !ready(e) => Next::Refused("not_enough_items".into()),
             () => Next::Want(Want::Hold { kind: text_of(&e["kind"]).into(), id: text_of(&e["id"]).into() }),
         }
+    }
+
+    /// Over the price: that only small hands build, with the picture of what makes them small.
+    fn too_tall(&self, p: &Painter, kit: &Kit, screen: Rect) {
+        let words = kit.say("build.only_small");
+        let wide = p.layout_no_wrap(words.clone(), Weight::Title.font(m::ITEM), TEXT).size().x;
+        let at = pos2(screen.center().x - (wide + 40.0) / 2.0, screen.bottom() - PRICE - 104.0);
+        m::pool(kit, p, pos2(screen.center().x, at.y + 14.0), vec2(wide + 120.0, 60.0), 0.7);
+        let on = Rect::from_min_size(at - vec2(0.0, 3.0), Vec2::splat(32.0));
+        kit.draw_icon(p, &format!("item.{}", text_of(&self.bite["item"])), on, Color32::WHITE);
+        m::words(p, at + vec2(40.0, 0.0), Align::Min, &words, m::ITEM, m::BONE, Weight::Title, true);
     }
 
     /// The groups as words, one of them open; at the right the search and the way out. Says whether that was pressed.

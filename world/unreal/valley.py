@@ -318,8 +318,8 @@ def tones(name):
     light = k.maths("ADD", low, k.maths("MULTIPLY", paint[1], 1 - low))
     c = k.mix("MULTIPLY", 1.0, c, grey(k, light))
     k.join(c, k.b.inputs["Base Color"])
-    k.b.inputs["Roughness"].default_value = looks.LEAF_DULL
-    k.b.inputs["Specular IOR Level"].default_value = looks.LEAF_SHINE
+    k.b.inputs["Roughness"].default_value = looks.DULL.get(base, looks.LEAF_DULL)
+    k.b.inputs["Specular IOR Level"].default_value = looks.SHINE.get(base, looks.LEAF_SHINE)
     leafy(k, c, much * .9)
     return k.m
 
@@ -603,7 +603,7 @@ if standing.exists():
 near &= (far > 2.2) | np.isin(np.array(land.names)[grown["plant"]], ["turf", "turf_high"])      # the game parts leaves before the eye
 near &= ~np.isin(np.array(land.names)[grown["plant"]], list(looks.FLIES))      # without the engine's clock they lie on the ground
 for one in grown[near]:
-    names = plants.SHAPES[land.names[one["plant"]]]
+    names = plants.FULL.get(land.names[one["plant"]] + "_full" * bool(land.bushes), plants.SHAPES[land.names[one["plant"]]])
     name, away = names[int(one["pick"]) % len(names)], math.hypot(one["at"][0] - n0, one["at"][1] - e0)
     if name in about["steps"]:
         k = sum(away > start * version["foliage.LODDistanceScale"] for start in about["from"][1:len(about["steps"][name])])

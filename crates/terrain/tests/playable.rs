@@ -51,6 +51,9 @@ impl<'a> Walks<'a> {
             let (column, row) = (tile % land.side(), tile / land.side());
             for thing in land.things(column, row) {
                 let kind = &land.thing_kinds()[usize::from(thing.kind)];
+                if kind.half_mm == 0 {
+                    continue;
+                }
                 let half = i32::from(kind.half_mm) * i32::from(thing.size_pct) / 100 + HALF_BODY_MM;
                 let at = |tile: usize, cm: u16| (tile * TILE_CELLS) as i32 * CELL_MM + i32::from(cm) * 10;
                 let (x, z) = (at(column, thing.x_cm), at(row, thing.z_cm));

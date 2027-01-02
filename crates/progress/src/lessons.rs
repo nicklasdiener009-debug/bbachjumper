@@ -57,7 +57,12 @@ impl Lesson {
             Condition::Make { item, amount } => reached(self.made.get(item), *amount),
             Condition::ByHand { item, amount } => reached(self.by_hand.get(item), *amount),
             Condition::Run { machine, recipe, runs } => reached(self.runs.get(&(*machine, *recipe)), *runs),
-            Condition::Hold { .. } | Condition::Build { .. } | Condition::Join { .. } | Condition::Feed { .. } => None,
+            Condition::Hold { .. }
+            | Condition::Build { .. }
+            | Condition::Join { .. }
+            | Condition::Feed { .. }
+            | Condition::Drive { .. }
+            | Condition::Driven { .. } => None,
         }
     }
 

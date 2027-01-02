@@ -20,6 +20,10 @@ public:
 	/// AFFLand has put up all things of one shape in a square: what is seen, and what throws the shadow, if anything.
 	void Stand(FIntPoint Square, UInstancedStaticMeshComponent* Shown, UInstancedStaticMeshComponent* Shade, bool Rock, float Size);
 	void Tick(AActor& Land, const UFFLinkSubsystem& Link, const UFFLandLooks& Looks, const FVector& Eyes, const FHeight& Height, float Seconds);
+	/// Whether what has its foot there is down, or picked bare if it is a bush: cm on the map, x and z.
+	bool IsDown(FIntPoint Foot) const { return Feet.Contains(Foot); }
+	/// The feet of what went down or came back at the last Tick.
+	TArray<FIntPoint> Changed;
 	/// Other land: all that stood on it is gone already.
 	void Clear();
 
@@ -58,6 +62,7 @@ private:
 	TMap<FIntPoint, TArray<FStanding>> Standing;
 	/// By the place in mm.
 	TMap<FIntVector, FDown> Down;
+	TSet<FIntPoint> Feet;
 	double Next = 0.0, QuietUntil = 0.0;
 	FVector Before = FVector::ZeroVector;
 	bool First = true, NewOnes = false;

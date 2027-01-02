@@ -55,7 +55,7 @@ void AFFPeople::ShowPlates(USkeletalMeshComponent* Piece, const USkeletalMesh* M
 	}
 }
 
-void AFFPeople::LosePlates(const UFFLinkSubsystem& Link, FFPlates& Known, const FFPerson::Fighting& Wears, const FVector& Feet, const FQuat& Stands, const std::vector<FFPerson::Place>& Bones)
+void AFFPeople::LosePlates(const UFFLinkSubsystem& Link, FFPlates& Known, const FFPerson::Fighting& Wears, const FVector& Feet, const FQuat& Stands, double Size, const std::vector<FFPerson::Place>& Bones)
 {
 	for (int32 I = 0; I < LoosePlates.Num(); ++I)
 	{
@@ -74,14 +74,16 @@ void AFFPeople::LosePlates(const UFFLinkSubsystem& Link, FFPlates& Known, const 
 			continue;
 		}
 		const FFPerson::Place From = FFPerson::Place{Ours(Stands), {}} * Bones[Bone] * In->Moves.Rest[Bone].Back();
-		const FBoxSphereBounds Size = Mesh->GetBounds();
-		const FFPerson::Vec Middle = Ours(Size.Origin);
+		const FBoxSphereBounds Bounds = Mesh->GetBounds();
+		const FFPerson::Vec Middle = Ours(Bounds.Origin);
 		FFPerson::Vec Way = From * Middle;
 		Way.Y = 0;
 		Way = Way.Unit() * 1.5f + FFPerson::Up * 1.3f;
 		// Where it comes down. On a floor or stairs the land says nothing.
-		const FVector There = Feet + FVector(Way.X, Way.Z, 0.0) * 60.0;
-		const double Land = Link.Library().height(Link.Client(), FMath::RoundToInt32(There.Y * 10.0), FMath::RoundToInt32(There.X * 10.0)) / 1000.0 - Feet.Z / 100.0;
+		const FVector There = Feet + FVector(Way.X, Way.Z, 0.0) * 60.0 * Size;
+		const double Ground = Link.Library().height(Link.Client(), FFPerson::Steps(There.Y / 100.0), FFPerson::Steps(There.X / 100.0)) / 1000.0 * FFPerson::Metre();
+		// It falls as fast for its own size as its wearer does, so it is reckoned in their metres.
+		const double Land = (Ground - Feet.Z / 100.0) / Size;
 
 		int32 At = 0;
 		if (Fallen.Num() < MostFallen)
@@ -99,7 +101,7 @@ void AFFPeople::LosePlates(const UFFLinkSubsystem& Link, FFPlates& Known, const 
 			}
 			At = In->Fallen[K].Age > In->Fallen[At].Age ? K : At;
 		}
-		In->Fallen[At] = {FFPerson::Shed(From, Middle, Ours(Size.BoxExtent), Way, FMath::Abs(Land) < 0.5 ? float(Land) : 0.f, uint32(I) * 7919u + ++In->Fell), Feet};
+		In->Fallen[At] = {FFPerson::Shed(From, Middle, Ours(Bounds.BoxExtent), Way, FMath::Abs(Land) < 0.5 ? float(Land) : 0.f, uint32(I) * 7919u + ++In->Fell), Feet, Size};
 		Fallen[At]->SetStaticMesh(Mesh);
 		Fallen[At]->SetVisibility(true);
 		PaintShell(Fallen[At], Mesh, One.Tier, Wears.Shell[One.Part], Now);
@@ -131,7 +133,8 @@ void AFFPeople::MoveFallen(float Time)
 		if (!bLies || !One.bLies)
 		{
 			FTransform To = FFPersonSpace::To(One.Way.At(One.Age));
-			To.AddToTranslation(One.Where);
+			To.SetTranslation(To.GetTranslation() * One.Size + One.Where);
+			To.SetScale3D(FVector(One.Size));
 			Fallen[I]->SetWorldTransform(To);
 		}
 		One.bLies = bLies;

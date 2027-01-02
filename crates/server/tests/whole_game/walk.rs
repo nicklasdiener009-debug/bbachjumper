@@ -38,6 +38,7 @@ impl Run {
                 let (mut p, mut m) = (at, motion);
                 for _ in 0..30 {
                     ff_players::walk(
+                        1,
                         &mut p,
                         &mut m,
                         &input,

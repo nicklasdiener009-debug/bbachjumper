@@ -16,6 +16,10 @@ iron_pick | hammer | Bars are drawn out to two points, and a wooden handle is dr
 iron_bar | melt | Red ore is tipped into the fire, glowing iron runs into the mould and two dull red bars slide out.
 copper_bar | melt | Green ore is tipped into the fire, orange copper runs into the mould and warm bars slide out.
 plank | saw | A log is pushed through the swinging saw and falls apart into planks.
+millcap_bite | press | A speckled cap is folded around a dark berry and pressed flat into one small bite.
+nut_bite | press | A speckled cap is folded around a cracked hazelnut and pressed flat into one small bite.
+mushroom_bite | press | A speckled cap is folded around a brown mushroom and pressed flat into one small bite.
+egg_bite | press | A speckled cap is dipped in beaten egg, folded and pressed flat into one small bite.
 birch_plank | saw | A pale log goes through the swinging saw and falls apart into light planks.
 pine_plank | saw | A red-barked log goes through the swinging saw, chips fly, and planks fall aside.
 timber_beam | saw | The saw takes the round sides off a log until a square beam is left.
@@ -497,6 +501,7 @@ machine.pasture | dig | Animals walk through the gate, and hides, wool or cocoon
 machine.water_intake | pump | A wheel of buckets dips in the water, lifts it and pours it in the pipe.
 machine.oil_well | pump | A beam nods up and down, and dark oil comes up in thrusts and runs into the pipe.
 machine.horse_mill | drive | A horse walks in a circle and pulls the beam, the shaft turns, and the feed box slowly empties.
+machine.wood_engine | drive | Logs burn in the firebox, the bellows swells and sinks, and its rod swings the heavy wheel round.
 machine.water_wheel | drive | Water falls in the buckets, the wheel turns slowly and the shaft with it.
 machine.windmill | drive | The sails turn with the wind, fast in a gale and slow in a calm.
 machine.coal_engine | drive | Coal slides in the fire, steam pushes the beam up and down, and the great wheel turns.

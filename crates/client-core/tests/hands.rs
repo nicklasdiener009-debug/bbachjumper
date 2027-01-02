@@ -156,3 +156,22 @@ fn a_tree_is_chopped_where_it_stands() {
     assert_eq!(look(&mut c, 4000.0, 1500.0, 0.0).gathers, stone, "a rock gives stone");
     assert_eq!(look(&mut c, 0.0, 1500.0, -4000.0).gathers, None);
 }
+
+#[test]
+fn a_bush_is_picked_where_it_grows() {
+    let content = Arc::new(content().unwrap());
+    let test = ff_terrain::Map::test_map(&content);
+    let [x, _, z] = Client::offline(content.clone()).me().feet;
+    let mut pack = ff_terrain::Pack::read(&test.to_pack()).unwrap();
+    pack.land.plant("hazel", 0, 0, x as i32, z as i32 + 3000);
+    let nuts = content.find_item("hazelnuts");
+    let map = ff_terrain::Map::new(&content, pack).unwrap();
+    let mut c = Client::offline_on(content, Arc::new(map));
+    let sight = look(&mut c, 0.0, 200.0, 3000.0);
+    assert_eq!((sight.use_would, sight.gathers), (Use::Gather, nuts));
+    // At the height of the eyes, too, where most of its nuts hang.
+    assert_eq!(look(&mut c, 0.0, 1700.0, 3000.0).gathers, nuts);
+    assert_eq!(look(&mut c, 3000.0, 200.0, 0.0).gathers, None);
+    let foot = c.land().land().on_ground(x as i32, z as i32 + 3000);
+    assert!(c.is_bush(foot) && !c.is_bush(foot.plus(ff_base::Pos::new(500, 0, 0))));
+}
