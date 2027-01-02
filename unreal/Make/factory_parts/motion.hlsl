@@ -209,7 +209,9 @@ if (bTurns)
     Turn = float4(Axis / Reach * HalfSin, HalfCos);
     float3 From = To - Pivot;
     From += 2.0 * cross(Turn.xyz, cross(Turn.xyz, From) + Turn.w * From);
-    To = Pivot + (Kind == 4 && (Says == 6 || (Says == 0 && I.z > 2.5)) ? 0.0 : From);
+    // A signal without an axis is only there while the machine runs, such as falling water.
+    bool bGone = Kind == 4 && (dot(Axis, Axis) < 0.01 ? I.z > 0.5 : Says == 6 || (Says == 0 && I.z > 2.5));
+    To = Pivot + (bGone ? 0.0 : From);
 }
 if (bBelt)
 {

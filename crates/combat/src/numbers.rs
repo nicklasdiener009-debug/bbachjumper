@@ -151,6 +151,92 @@ numbers! {
         push_mm_s,
         footing_steps,
     }
+    /// Being knocked down, and getting up again.
+    Floor "ground" {
+        // a throw puts on the ground who has less breath than this, in percent
+        below_pct,
+        // nothing but covering works before that, and after the other they get up by themselves
+        stun_steps,
+        lie_steps,
+        rise_steps,
+        rise_cost,
+        roll_steps,
+        roll_mm_s,
+        roll_cost,
+        // what gets through to somebody who covers up, and the most of a whole life that one fall can take, in percent
+        cover_pct,
+        most_pct,
+        // so long after getting up nothing puts them down or staggers them again
+        steady_steps,
+    }
+    /// Kicks and the shove, see `kick`.
+    Kick "kick" {
+        // 0: nobody kicks
+        wind_steps,
+        recover_steps,
+        reach_mm,
+        damage,
+        low_damage,
+        cost,
+        shove_cost,
+        push_mm_s,
+        shove_mm_s,
+        stagger_steps,
+        guard_pct,
+        guard_breath,
+    }
+    /// Ducking and leaning.
+    Duck "duck" {
+        // steps all the way down; 0: nobody ducks
+        steps,
+        tall_pct,
+        step_pct,
+        lean_mm,
+        tire_per_s,
+    }
+    /// What a punch does beyond its wound.
+    Punch "punch" {
+        // breath that one to the body takes
+        body_breath,
+        // held back this long after the arm is ready, it is a heavy one: harder, dearer and slower to come back from
+        heavy_steps,
+        heavy_harm_pct,
+        heavy_cost,
+        heavy_recover_pct,
+    }
+    /// Two bodies that are joined, see `hold`.
+    Joined "hold" {
+        // 0 in a world without holds
+        most_steps,
+        carry_steps,
+        pin_steps,
+        gap_mm,
+        push_mm_s,
+        carry_mm_s,
+        // a grab at this speed is run into somebody; with so much force it carries them back or brings both down
+        rush_mm_s,
+        drive_mm_s,
+        fell_mm_s,
+        ready_pct,
+        aside_pct,
+        // so long stands open whose run failed or who was pushed off
+        fail_steps,
+        off_steps,
+        rest_steps,
+        punch_steps,
+        punch_cost,
+        punch_harm_pct,
+        knee_steps,
+        knee_cost,
+        knee_harm_pct,
+        knee_breath,
+        fell_steps,
+        fell_cost,
+        free_steps,
+        free_cost,
+        turn_cost,
+        wall_harm_pct,
+    }
     /// What a piece of armour lets through of each kind of blow, and what its weight costs in speed and breath,
     /// all in percent.
     Make "armour" {
@@ -686,6 +772,11 @@ pub struct Rules {
     pub spells: [Spell; 3],
     pub casting: Casting,
     pub grab: Grab,
+    pub ground: Floor,
+    pub hold: Joined,
+    pub punch: Punch,
+    pub duck: Duck,
+    pub kick: Kick,
     pub armour: [Make; 4],
     pub lines: [Line; 6],
     pub shells: [Shell; 10],
@@ -803,6 +894,28 @@ impl Rules {
             spells: Default::default(),
             casting: Casting::read(content)?,
             grab: Grab::read(content)?,
+            // the content of saves from before has none of this: nobody is knocked down there
+            ground: if content.balance.contains_key("fight_ground_lie_steps") {
+                Floor::read(content)?
+            } else {
+                Floor::default()
+            },
+            hold: if content.balance.contains_key("fight_hold_most_steps") {
+                Joined::read(content)?
+            } else {
+                Joined::default()
+            },
+            punch: if content.balance.contains_key("fight_punch_heavy_steps") {
+                Punch::read(content)?
+            } else {
+                Punch::default()
+            },
+            duck: if content.balance.contains_key("fight_duck_steps") { Duck::read(content)? } else { Duck::default() },
+            kick: if content.balance.contains_key("fight_kick_wind_steps") {
+                Kick::read(content)?
+            } else {
+                Kick::default()
+            },
             guard: Guard::read(content)?,
             mv: Move::read(content)?,
             net: Net::read(content)?,
@@ -1217,6 +1330,9 @@ impl Rules {
         (plain * (100 + struck.gear.tuned.of_piece(piece, stat)) / 100).min(plain.max(100))
     }
     /// What is left of speed and breath under the weight of the armour, in percent.
+    pub(crate) fn weapon_is_fists(&self, f: &Fighter) -> bool {
+        f.gear.weapon == FISTS
+    }
     pub(crate) fn light(&self, f: &Fighter) -> i64 {
         // whatever is hung onto somebody, they can still move
         (100 - (0..3).map(|piece| self.weighs(f, piece)).sum::<i64>()).max(35)

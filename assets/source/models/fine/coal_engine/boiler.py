@@ -7,7 +7,10 @@ from the pipe into a tank on oak legs, where a float shuts it off, and runs down
 from parts import pipe_leg
 from power.common import PIPE_R, belt_in, pipe, pipe_end
 
+from parts.works import lumps
+
 from .shapes import *
+from .way import COAL
 
 Y = -7.95                               # middle of fire, boiler and flue
 WALL, INNER, TOP = 1.75, 1.40, 2.35
@@ -247,6 +250,8 @@ def coal_way():
         for i in range(16):
             y = dice().uniform(.02, long_ - .05)
             lump((dice().uniform(-.30, .30) * (1 - .2 * y), y, s_ * .045), dice().uniform(.04, .065), "slate", dice().randrange(5))
+    for k, x in enumerate((-.17, 0, .16)):  # and the coal that goes in
+        lumps(f"coal{k + 1}", 5, lambda u, x=x: (COAL(u)[0] + V((x, 0, 0)), *COAL(u)[1:]), .075, "slate", 3 + k)
     for q in (-1, 1):                       # its cheeks
         a = [V((q * .50, top.y - .02, .78)), V((q * .37, top.y + .30, .665)), V((q * .35, low.y, .50))]
         b = [V((q * .53, top.y - .02, 1.02)), V((q * .40, top.y + .30, .95)), V((q * .36, low.y - .16, .82))]

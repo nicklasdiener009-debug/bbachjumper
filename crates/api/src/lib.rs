@@ -37,6 +37,8 @@ pub use space::{BodySize, Box3, Ground, Solids};
 
 /// How near to the middle of an ore patch or grove a player gathers from it: all over it.
 pub const GATHER_REACH_MM: u64 = 14_000;
+/// What is built this close to a tree or rock leans on it: when it goes, its stump stays there as dead support.
+pub const LEANS_MM: i32 = 500;
 pub use trip::{Arrival, Size, TripId};
 
 /// No name of a player has more characters. One takes at most 4 bytes.
@@ -53,6 +55,9 @@ pub const STRAYS: u32 = 5 << 29;
 pub const SPIDERS: u32 = 3 << 29;
 /// Grass burns in squares of this size.
 pub const BURN_MM: i32 = 8_000;
+/// The side of a patch that carts wear into the ground, and how many depths of it are told apart.
+pub const TRACK_MM: i32 = 2_000;
+pub const TRACK_LEVELS: u8 = 4;
 /// Who struck or came, when it was a wild beast: this plus its kind (1 a boar, 3 a wolf).
 pub const BEASTS: u32 = 1 << 30;
 /// So many kinds of game there are, see `ff_animals::wild::KINDS`. A message with one more is refused as a whole.
@@ -200,6 +205,10 @@ mod tests {
             (PlayerCommand::Refit { entity: EntityId(5), kind: MachineId(6) }, &[45, 5, 6]),
             (PlayerCommand::AcceptOrder { market: EntityId(1), item: ItemId(2) }, &[52, 1, 2]),
             (PlayerCommand::DeliverOrder { market: EntityId(1), item: ItemId(2), amount: 3 }, &[53, 1, 2, 3]),
+            (
+                PlayerCommand::GiveForWork { market: EntityId(1), work: 2, item: ItemId(3), amount: 4 },
+                &[122, 1, 2, 3, 4],
+            ),
             (PlayerCommand::AskVillage { store: EntityId(1), item: Some(ItemId(2)) }, &[76, 1, 1, 2]),
             (PlayerCommand::SetSkill { skill: 12, on: true }, &[79, 12, 1]),
             (PlayerCommand::UseSkill {}, &[86]),
@@ -325,7 +334,10 @@ mod tests {
         tags::<GuildAct>(3);
         tags::<GroundAct>(2);
         tags::<Aim>(2);
-        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 119)]);
+        tags_with::<PlayerCommand>(
+            18,
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 119), (122, 122)],
+        );
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },

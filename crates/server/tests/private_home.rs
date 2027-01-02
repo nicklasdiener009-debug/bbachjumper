@@ -8,7 +8,7 @@ use ff_api::{EntityId, Marked, PlayerCommand, Refusal};
 use ff_client_core::State;
 use ff_protocol::ANY_TEAM;
 use ff_save::State as _;
-use ff_server::{Options, Server};
+use ff_server::{Options, Owner, Rights, Server, Wish};
 
 /// As the game opens a world of its own player.
 fn home(private: bool) -> Options {
@@ -31,14 +31,17 @@ fn restart(s: &mut Stage, options: Options) {
 
 /// Somebody at the door with this code. Gives the player's number if they got in.
 fn knock(s: &mut Stage, name: &str, team: u16, code: &str) -> Option<usize> {
-    let token = format!("the token of {name}, long enough");
+    knock_with(s, name, &format!("the token of {name}, long enough"), team, code)
+}
+
+fn knock_with(s: &mut Stage, name: &str, token: &str, team: u16, code: &str) -> Option<usize> {
     let client = ff_client_core::Client::connect_with_code(
         s.content.clone(),
         s.map.clone(),
         &s.server().invitation(),
         name,
         ff_api::TeamId(team),
-        &token,
+        token,
         code,
     );
     s.players.push(Player { client: client.unwrap(), notes: vec![] });
@@ -59,7 +62,7 @@ fn a_private_home_stays_with_one_team_and_out_of_raids() {
     let id = s.players[ada].client.world_id();
     let sign_up = PlayerCommand::SignUp { hour: 500_001 };
     assert_eq!(s.attempt(ada, sign_up), Err(Refusal::NotPossibleHere {}));
-    let code = s.server().game().code(ff_api::TeamId(0)).unwrap().text().to_owned();
+    let team_code = s.server().game().code(ff_api::TeamId(0)).unwrap().text().to_owned();
 
     // Whoever opens it next can't make another world of it, neither by what they say nor by what they leave out.
     let others = Options { open_teams: true, ..home(false) };
@@ -71,8 +74,13 @@ fn a_private_home_stays_with_one_team_and_out_of_raids() {
         assert_eq!(knock(&mut s, "Eve", 0, "ABCDEFGH"), None, "a wrong code");
     }
     // The wrong guess is forgotten with the restart.
-    restart(&mut s, home(true));
-    let bob = knock(&mut s, "Bob", ANY_TEAM.0, &code).expect("a friend with the invitation");
+    let desk = Owner::default();
+    restart(&mut s, Options { desk: Some(desk.clone()), ..home(true) });
+    let ada = knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
+    let code = invite(&mut s, &desk, "Bob", Rights::ALL, 1);
+    let bob = knock(&mut s, "Bob", ANY_TEAM.0, &code).expect("a friend with their invitation");
+    assert_eq!(s.players[ada].client.world_id(), id);
+    assert_eq!(knock(&mut s, "Eve", ANY_TEAM.0, &team_code), None, "the team's code is no invitation");
     assert_eq!(s.players[bob].client.world_id(), id);
     let (content, map) = (s.content.clone(), s.map.clone());
     s.players.clear();
@@ -80,6 +88,79 @@ fn a_private_home_stays_with_one_team_and_out_of_raids() {
     let lobby = Some(format!("127.0.0.1:9#{}", "ab".repeat(32)));
     let why = Server::open(&s.folder.0, content, map, Options { lobby, ..home(false) }).err().unwrap();
     assert!(why.contains("private home"), "{why}");
+}
+
+/// The code of the new invitation for `name`.
+fn invite(s: &mut Stage, desk: &Owner, name: &str, rights: Rights, hours: u32) -> String {
+    let before = desk.invited().into_iter().find(|i| i.name == name).map(|i| i.code);
+    desk.wish(Wish::Invite { name: name.into(), rights, hours });
+    s.until(20, "an invitation", |_| desk.invited().iter().any(|i| i.name == name && Some(&i.code) != before.as_ref()));
+    desk.invited().into_iter().find(|i| i.name == name).unwrap().code.text().to_owned()
+}
+
+/// An invitation is for one name, works once, ends, can be taken back and is still there after a restart. What it
+/// allows holds after a restart, too.
+#[test]
+fn a_private_home_opens_by_invitation_only() {
+    let desk = Owner::default();
+    let opts = || Options { desk: Some(desk.clone()), ..home(true) };
+    let mut s = stage("invitations", true);
+    restart(&mut s, opts());
+    knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
+
+    let bob_code = invite(&mut s, &desk, "Bob", Rights::new(true, false, true), 1);
+    let guest_code = invite(&mut s, &desk, "Gus", Rights(0), 1);
+    assert!(knock(&mut s, "Eve", ANY_TEAM.0, &bob_code).is_none(), "somebody else's");
+    let gone = invite(&mut s, &desk, "Cy", Rights::ALL, 1);
+    desk.wish(Wish::Revoke("Cy".into()));
+    s.until(20, "taken back", |_| desk.invited().iter().all(|i| i.name != "Cy"));
+    assert!(knock(&mut s, "Cy", ANY_TEAM.0, &gone).is_none());
+    let ended = {
+        desk.wish(Wish::Invite { name: "Dee".into(), rights: Rights::ALL, hours: 0 });
+        s.run(60);
+        desk.invited().iter().any(|i| i.name == "Dee")
+    };
+    assert!(!ended, "an ended one is not listed");
+
+    // Wrong guesses of the ones above are forgotten.
+    restart(&mut s, opts());
+    let bob = knock(&mut s, "Bob", ANY_TEAM.0, &bob_code).expect("still there after a restart");
+    let guest = knock(&mut s, "Gus", ANY_TEAM.0, &guest_code).expect("one with no rights");
+    knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
+    s.until(20, "used once", |_| desk.invited().iter().all(|i| i.name != "Bob" && i.name != "Gus"));
+
+    let nothing = PlayerCommand::Remove { entity: EntityId(999_999) };
+    assert_eq!(s.attempt(bob, nothing.clone()), Err(Refusal::NotYours {}), "may not take down");
+    assert_ne!(s.attempt(bob, PlayerCommand::StopCrafting {}), Err(Refusal::NotYours {}));
+    assert_ne!(s.attempt(guest, PlayerCommand::StopCrafting {}), Err(Refusal::NotYours {}));
+    // A stranger who takes a name of somebody here hears the same as with any other name.
+    assert!(knock_with(&mut s, "Bob", "the token of somebody else", 1, "").is_none());
+    let recipe = PlayerCommand::SetRecipe { entity: EntityId(999_999), recipe: None };
+    assert_eq!(s.attempt(guest, recipe), Err(Refusal::NotYours {}), "it would hand over what is inside");
+    assert_eq!(s.attempt(guest, nothing.clone()), Err(Refusal::NotYours {}));
+
+    desk.wish(Wish::SetRights { name: "Bob".into(), rights: Rights::ALL });
+    s.until(20, "told", |_| desk.people().iter().any(|p| p.name == "Bob" && p.rights == Rights::ALL));
+    assert_ne!(s.attempt(bob, nothing.clone()), Err(Refusal::NotYours {}));
+
+    restart(&mut s, opts());
+    let gus = knock(&mut s, "Gus", ANY_TEAM.0, "").expect("by their own key from now on");
+    assert_eq!(s.attempt(gus, nothing), Err(Refusal::NotYours {}));
+    assert!(knock(&mut s, "Fay", ANY_TEAM.0, &guest_code).is_none(), "spent");
+    restart(&mut s, opts());
+    knock(&mut s, "Gus", ANY_TEAM.0, "").unwrap();
+
+    // Sent out, the old code is worth nothing; only a new invitation lets them back.
+    knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
+    s.until(20, "known", |_| desk.people().iter().any(|p| p.name == "Bob"));
+    desk.wish(Wish::SendOut("Bob".into()));
+    s.until(20, "out", |_| desk.people().iter().any(|p| p.name == "Bob" && p.out && p.back_with.is_none()));
+    assert!(knock(&mut s, "Bob", ANY_TEAM.0, &bob_code).is_none());
+    // The wrong guess is forgotten.
+    restart(&mut s, opts());
+    knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
+    let again = invite(&mut s, &desk, "Bob", Rights::ALL, 1);
+    assert!(knock(&mut s, "Bob", ANY_TEAM.0, &again).is_some());
 }
 
 /// Every save there is today is of a shared world, and it stays one.
@@ -158,4 +239,21 @@ fn the_world_is_saved_before_a_lot_is_taken_down() {
     s.server.take().unwrap().stop().unwrap();
     s.start(Options { recover_to: Some(step), recover_only_there: true, ..open() });
     assert_eq!(count(&s), before - 2);
+}
+
+/// A private home remembers the land that it was begun on, and says when the map of now is another.
+#[test]
+fn a_private_home_remembers_its_land() {
+    let mut s = stage("land", true);
+    knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
+    assert!(!s.server().land_changed());
+    restart(&mut s, home(true));
+    assert!(!s.server().land_changed(), "the same land");
+    let sections = s.server().game().sections();
+    let mut other = sections.clone();
+    let land = other.iter_mut().find(|x| x.id == 90).expect("the land is saved");
+    land.bytes[0] ^= 1;
+    let game = ff_server::Game::from_sections(s.content.clone(), s.map.clone(), other).unwrap();
+    assert!(game.land_changed());
+    assert!(!ff_server::Game::from_sections(s.content.clone(), s.map.clone(), sections).unwrap().land_changed());
 }

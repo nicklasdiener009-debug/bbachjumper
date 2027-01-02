@@ -102,7 +102,10 @@ def feed():
         beam("stone_cut", (.55, -.93 + s * .15, .14), (2.05, -.93 + s * .15, .14), .055, .20, edge=.008)
     for x in (.55, 2.05):
         box("stone_cut", (.07, .35, .22), (x, -.93, .14), edge=.008, rounds=1)
-    box("straw", (1.45, .25, .07), (1.30, -.93, .09), edge=.020, rounds=2)
+    with moving("feed", (1.30, -.93, .05), motion="level", axis="z", rise=.13):       # as much as there is
+        box("straw", (1.42, .25, .07), (0, 0, .03), edge=.020, rounds=2)
+        for k in range(40):
+            lathe("straw", [(0, 0), (.022, .008), (0, .03)], (dice().uniform(-.66, .66), dice().uniform(-.10, .10), .060), turned(dice().uniform(-.6, .6)), sides=6)
     plate("oak", [(-.07, 0), (.07, 0), (.07, .50), (-.07, .50)], .02, (1.62, -1.40, .36), turned(math.radians(-118)), edge=.003)
 
 

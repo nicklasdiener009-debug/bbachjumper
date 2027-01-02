@@ -50,6 +50,7 @@ pub const DATA: &str = include_str!("../market.json");
 mod content;
 pub mod orders;
 mod save;
+pub mod works;
 use ff_api::TeamId;
 use ff_content::ItemId;
 use std::collections::BTreeMap;

@@ -1,1 +1,1 @@
-"""The Pattern Loom, 12 x 10 m, 9 high: an upright loom in a lyre, three patterns on a three-sided drum above."""
+"""The pattern loom, 9 x 14 x 9 m: an upright loom between two arms of a lyre, its three patterns on a drum above."""

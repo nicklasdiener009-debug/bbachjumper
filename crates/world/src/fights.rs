@@ -17,7 +17,9 @@ use crate::{LoadError, World};
 use ff_api::{Audience, Axis, Event, GearCode, PlayerId, Refusal};
 use ff_base::{wire_struct, Bad, Pos, Reader, Wire, STEPS_PER_SECOND};
 use ff_combat::maths::{self, MM};
-use ff_combat::{wound, Field, Fight, Fighter, Gear, Input, Rules, Tuned, What, FISTS, MOST_FIGHTERS, PARTS_OF_BODY};
+use ff_combat::{
+    wound, Field, Fight, Fighter, Gear, Input, Reach, Rules, Tuned, What, FISTS, MOST_FIGHTERS, PARTS_OF_BODY,
+};
 use ff_content::{Ability, Content, ItemId, Sum, Treatment, When};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -880,12 +882,13 @@ impl World {
             })
             .collect();
         let who = &g.who;
-        let wounds = |a: usize, b: usize| self.takes_life(who[a], who[b]);
+        let armed: Vec<bool> = g.fight.fighters.iter().map(|f| !f.bare).collect();
+        let reach = |a: usize, b: usize| self.reach_of((who[a], armed[a]), (who[b], armed[b]));
         let solids = (&self.woods.cleared(&self.map), &self.building);
         let water = ff_players::Afloat(&*self.map, g.field.scale);
         let falls: Vec<i64> = g.fight.fighters.iter().map(|f| f.fall).collect();
         let still: Vec<bool> = g.fight.fighters.iter().map(|f| f.dodge <= 0).collect();
-        let events = g.field.step(&mut g.fight, &self.fights.rules, &water, &solids, &wounds, &input);
+        let events = g.field.step(&mut g.fight, &self.fights.rules, &water, &solids, &reach, &input);
         let dodges = g.who.iter().zip(&g.fight.fighters).zip(still).filter(|((_, f), still)| *still && f.dodge > 0);
         blows.dodged.extend(dodges.map(|((id, _), _)| *id));
         for ((id, f), fall) in g.who.iter().zip(&g.fight.fighters).zip(falls).filter(|((_, f), _)| !f.bare) {
@@ -967,6 +970,29 @@ impl World {
                 _ => continue,
             };
             self.events.push((Audience::Place { pos }, event));
+        }
+    }
+
+    /// The one rule for whatever somebody does to somebody else: blades, arrows, spells, flasks and what gear does all ask
+    /// here before they wound, push, stagger or break off anything.
+    pub(crate) fn reach(&self, by: PlayerId, who: PlayerId) -> Reach {
+        self.reach_of((by, self.fights.is_armed(by)), (who, self.fights.is_armed(who)))
+    }
+
+    /// The same where it is known already who has a weapon in the hand.
+    fn reach_of(&self, (by, draws): (PlayerId, bool), (who, answers): (PlayerId, bool)) -> Reach {
+        if self.takes_life(by, who) {
+            return Reach::Wounds;
+        }
+        // Where nothing is at stake only those touch each other who all have a weapon in the hand. Whoever builds, gathers
+        // or walks by has no part in it. The guard to practise with stands there to be struck.
+        let practice = self.round().is_none() && !is_watch(by) && !is_watch(who);
+        let ready = |id: PlayerId, armed: bool| armed || is_guard(id) && !is_stray(id);
+        let both = ready(by, draws) && ready(who, answers) && !(is_guard(by) && is_guard(who));
+        if by != who && practice && both {
+            Reach::Pushes
+        } else {
+            Reach::Nothing
         }
     }
 

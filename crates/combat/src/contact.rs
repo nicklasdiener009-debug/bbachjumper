@@ -1,6 +1,7 @@
 //! Blades against blades and bodies, and one step for a pair of fighters.
-use crate::feet::{carry, Around};
+use crate::feet::{carry, Around, Reach};
 use crate::fighter::*;
+use crate::hold::{closing, runs};
 use crate::maths::*;
 use crate::numbers::Rules;
 use crate::strike::*;
@@ -145,12 +146,15 @@ pub fn step(
         *g = ghost.0
     }
     for (i, plan) in plans.iter_mut().enumerate() {
-        for a in f.iter().filter(|a| a.team != f[i].team) {
-            meet(r, &f[i], a, plan)
+        for a in (0..f.len()).filter(|a| foes(f, place, i, *a)) {
+            meet(r, &f[i], &f[a], plan)
         }
     }
+    let all = &*f;
     let mut meetings: Vec<Meeting> = (0..live)
-        .flat_map(|a| (a + 1..f.len()).map(move |b| Meeting { a, b, touching: false, clash: 0 }))
+        .flat_map(|a| {
+            (a + 1..f.len()).map(move |b| Meeting { a, b, foes: foes(all, place, a, b), touching: false, clash: 0 })
+        })
         .filter(|m| {
             // too far apart for anything to happen within one step
             let (a, b) = (&f[m.a], &f[m.b]);
@@ -242,6 +246,12 @@ pub fn step(
     });
 }
 
+/// Can the blades of these two touch each other and their bodies at all?
+fn foes(f: &[Fighter], place: &Around, a: usize, b: usize) -> bool {
+    let reaches = |a, b| (place.reach)(a, b) != Reach::Nothing;
+    f[a].team != f[b].team && (reaches(a, b) || reaches(b, a))
+}
+
 /// A strike that meets a wall ends there. Not while it is only being raised: then the sword is held closer.
 fn strikes_wall(r: &Rules, walls: &[Wall], g: &mut Fighter) -> Option<Contact> {
     if g.phase != SWING || g.spent != 0 || g.t <= r.strike.hang {
@@ -311,7 +321,7 @@ fn touch(
 ) {
     let mut two = [f[one.a], f[one.b]];
     let apart = hyp(two[0].x - two[1].x, two[0].z - two[1].z);
-    if two[0].team == two[1].team || !(two[0].alive && two[1].alive) || apart > 330_000 {
+    if !one.foes || !(two[0].alive && two[1].alive) || apart > 330_000 {
         return;
     }
     let ghost = ghosts.map(|g| &g[one.b - 1]);
@@ -322,12 +332,41 @@ fn touch(
     if stopped > 0 {
         pairs.stopped.insert(one.b, stopped);
     }
+    for by in [pairs.first, 1 - pairs.first].into_iter().filter(|by| !walls.lost[*by]) {
+        found.extend(run_into(r, &mut two, by));
+    }
     one.touching |= clash > 0;
     one.clash = one.clash.max(clash);
     let who = [one.a, one.b];
     out.extend(found.into_iter().map(|c| Contact { by: who[c.by], on: who[c.on], ..c }));
     (f[one.a], f[one.b]) = (two[0], two[1]);
 }
+/// Whoever grabs on the run has the other one as soon as the bodies meet, wherever the hands are.
+fn run_into(r: &Rules, f: &mut [Fighter; 2], by: usize) -> Option<Contact> {
+    let (g, other) = (f[by], f[1 - by]);
+    if g.phase != SWING || g.spent != 0 || g.t <= r.strike.hang || !runs(r, &g, closing(&g, &other)) {
+        return None;
+    }
+    let (x, z) = (other.x - g.x, other.z - g.z);
+    let meets = hyp(x, z) < (r.mv.body_gap + CATCH) * MM && (g.floor - other.floor).abs() < TALL;
+    if !meets || turn(atan2(x, z), g.body).abs() > AHEAD {
+        return None;
+    }
+    f[by].spent = 1;
+    Some(Contact {
+        kind: Kind::Hit,
+        by,
+        on: 1 - by,
+        part: 1,
+        pos: v(other.x, other.feet() + 1200 * MM, other.z),
+        dir: v(x, 0, z).unit(),
+        speed: closing(&g, &other) * MM,
+        damage: damage(r, &g, &other, 1),
+    })
+}
+/// Arms reach so much further round somebody than the bodies are apart, in mm, and so far to each side.
+const CATCH: i64 = 60;
+const AHEAD: i64 = 45_000;
 /// What blades that lie against each other do to the arms.
 fn drag(r: &Rules, f: &mut [Fighter], one: &Meeting, live: usize) {
     let strikes = |g: &Fighter| g.phase == SWING && g.spent == 0;
@@ -348,6 +387,7 @@ fn drag(r: &Rules, f: &mut [Fighter], one: &Meeting, live: usize) {
 struct Meeting {
     a: usize,
     b: usize,
+    foes: bool,
     touching: bool,
     clash: i64,
 }
@@ -425,7 +465,7 @@ fn gap(r: &Rules, a: &Fighter, b: &Fighter) -> i64 {
     let (p, o) = (a.pose(r), b.pose(r));
     (0..7)
         .map(|i| {
-            let (s, e, rad) = b.part_with(&o, i);
+            let (s, e, rad) = b.part_with(&o, i, b.tall(r));
             let (_, _, x, y) = closest(p.hand, p.tip, s, e);
             (x - y).length() - rad * MM
         })
@@ -498,7 +538,11 @@ fn keep_apart(r: &Rules, f: &mut [Fighter], a: usize, b: usize, both: bool) {
     let d = hyp(dx, dz);
     let g = r.mv.body_gap * MM;
     let beside = (f[a].floor - f[b].floor).abs() < TALL;
-    if d < g && beside && f[a].alive && f[b].alive {
+    // two who have hold of each other are kept in place by that
+    // A client knows of the others only what they are in it, not with whom: it goes by that.
+    let halves = f[a].phase == HOLD && f[b].phase == HOLD && f[a].spent ^ 1 == f[b].spent;
+    let joined = halves && (f[a].with == b as i64 + 1 && f[b].with == a as i64 + 1 || f[a].with == 0 || f[b].with == 0);
+    if !joined && d < g && beside && f[a].alive && f[b].alive {
         let (nx, nz) = if d == 0 { (0, -Q) } else { (dx * Q / d, dz * Q / d) };
         let p = (g - d) / if both { 2 } else { 1 } + 1;
         f[a].x += nx * p / Q;
@@ -626,7 +670,7 @@ pub fn reached(r: &Rules, own: &Fighter, by: &Fighter) -> Option<Contact> {
     let (blade, theirs) = (by.pose(r), own.pose(r));
     let (part, far, q) = (0..7)
         .map(|i| {
-            let (from, to, wide) = own.part_with(&theirs, i);
+            let (from, to, wide) = own.part_with(&theirs, i, own.tall(r));
             let (_, _, p, q) = closest(blade.hand, blade.tip, from, to);
             (i, (p - q).length() - wide * MM, q)
         })
@@ -709,7 +753,7 @@ fn bodies(r: &Rules, f: &mut [Fighter; 2], by: usize, ghost: Option<&Ghost>, out
     }
     let mut pose = p0;
     for i in 0..7 {
-        let (s0, e0, rad) = f[other].part_with(&theirs, i);
+        let (s0, e0, rad) = f[other].part_with(&theirs, i, f[other].tall(r));
         let (s, _, p, q) = closest(pose.hand, pose.tip, s0, e0);
         let rad = (rad - r.contact.bite) * MM;
         let d = (p - q).length();

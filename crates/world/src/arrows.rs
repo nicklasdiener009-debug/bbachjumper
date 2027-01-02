@@ -8,7 +8,8 @@ use crate::World;
 use ff_api::{Audience, Box3, Event, Ground, PlayerId, Solids};
 use ff_base::{wire_struct, Pos, STEPS_PER_SECOND};
 use ff_combat::{
-    arrow_damage, faces, is_stave, maths, wound, Field, Fighter, Wall, BOW, CROSSBOW, GALE, LOOSED, RECOVER, SHIELD,
+    arrow_damage, faces, is_stave, maths, wound, Field, Fighter, Reach, Wall, BOW, CROSSBOW, GALE, LOOSED, RECOVER,
+    SHIELD,
 };
 use ff_content::{Ability, When};
 
@@ -197,7 +198,8 @@ impl World {
             }
         });
         let mut hit = None;
-        for (id, pos) in self.targets(by) {
+        // it flies past those who have no part in the fight
+        for (id, pos) in self.targets(by).into_iter().filter(|(id, _)| self.reach(by, *id) != Reach::Nothing) {
             let low = pos.plus(Pos::new(-HALF_MM, 0, -HALF_MM));
             let high = pos.plus(Pos::new(HALF_MM, TALL_MM, HALF_MM));
             if let Some(part) = enters(from, to, low, high).filter(|part| first.is_none_or(|f| *part < f)) {

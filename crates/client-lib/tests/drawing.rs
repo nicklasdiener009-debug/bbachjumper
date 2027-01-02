@@ -38,6 +38,8 @@ model charcoal_clamp
 states banked burning drawn
 model machine_foot
 model machine_post
+model tier_mark_1
+model tier_mark_2
 ";
 
 struct Game {
@@ -207,6 +209,40 @@ fn goods_ride_through_a_hearth() {
     let belts = g.count(Kind::Belt, 0);
     g.send(PlayerCommand::Remove { entity: hearth });
     assert!(g.count(Kind::Machine, 3) == 0 && g.count(Kind::Belt, 0) < belts);
+}
+
+/// A hearth that is improved gets a post with a band by it, and it goes when the hearth goes.
+#[test]
+fn an_improved_machine_has_its_post() {
+    let mut content = content().unwrap();
+    content.machines.iter_mut().for_each(|m| {
+        m.power_w = 0;
+        let stage = m.stage;
+        m.tiers.iter_mut().for_each(|t| {
+            t.stage = stage;
+            t.build_cost.clear();
+            t.key_part = None;
+        });
+    });
+    let mut g = Game::with(content);
+    let hearth = g.machine("hearth", 4000);
+    let posts = |g: &Game| {
+        let of = |name: &str| MARKS.lines().filter_map(|l| l.strip_prefix("model ")).position(|m| m == name).unwrap();
+        let [one, two] = ["tier_mark_1", "tier_mark_2"].map(|n| g.count(Kind::Machine, of(n) as u32));
+        (one, two)
+    };
+    (0..60).for_each(|_| _ = g.frame());
+    assert_eq!(posts(&g), (0, 0));
+
+    g.send(PlayerCommand::Upgrade { entity: hearth });
+    (0..600).for_each(|_| _ = g.frame());
+    assert_eq!(posts(&g), (1, 0));
+    g.send(PlayerCommand::Upgrade { entity: hearth });
+    (0..600).for_each(|_| _ = g.frame());
+    assert_eq!(posts(&g), (0, 1));
+
+    g.send(PlayerCommand::Remove { entity: hearth });
+    assert_eq!(posts(&g), (0, 0));
 }
 
 /// Turns of the first shaft in a second, by its engine: 0 while nothing works.
