@@ -285,6 +285,9 @@ impl Who {
     }
 }
 
+/// The ground somebody walks on, and what they can't walk through.
+pub type Around<'a> = (&'a dyn Ground, &'a dyn Solids);
+
 impl Players {
     pub fn new() -> Self {
         Self { all: BTreeMap::new(), next: 1 }
@@ -473,6 +476,13 @@ impl Players {
         sum.into_iter().map(|(item, amount)| Stack { item, amount }).collect()
     }
 
+    /// Makes a body this big where it stands. The caller has checked that it has the room.
+    pub fn set_size(&mut self, player: PlayerId, size: BodySize) {
+        if let Some(who) = self.all.get_mut(&player) {
+            (who.player.size, who.motion) = (size, Motion::default());
+        }
+    }
+
     /// Puts a player somewhere, standing still. The caller has checked that the place is free.
     pub fn carry_to(&mut self, player: PlayerId, pos: Pos) {
         if let Some(who) = self.all.get_mut(&player) {
@@ -490,10 +500,22 @@ impl Players {
         solids: &dyn Solids,
         pace: &dyn Fn(PlayerId, RecipeId, &Recipe) -> u32,
     ) -> Vec<Done> {
+        self.step_where(content, carried, &|_, _| (ground, solids), pace)
+    }
+
+    /// The same, where not everybody walks on the same ground and among the same solids: `around` says for each.
+    pub fn step_where<'a>(
+        &mut self,
+        content: &Content,
+        carried: &BTreeMap<PlayerId, Pos>,
+        around: &dyn Fn(PlayerId, &Player) -> Around<'a>,
+        pace: &dyn Fn(PlayerId, RecipeId, &Recipe) -> u32,
+    ) -> Vec<Done> {
         carried.iter().for_each(|(player, pos)| self.carry_to(*player, *pos));
         let mut done = Vec::new();
         for (&player, who) in self.all.iter_mut().filter(|(_, w)| !w.player.put_away) {
             if !carried.contains_key(&player) {
+                let (ground, solids) = around(player, &who.player);
                 let (pace, input) = (who.pace.walk, &who.player.input);
                 let factor = who.player.size.factor(ground.scale());
                 let speed = walk::step(factor, &mut who.player.pos, &mut who.motion, input, pace, ground, solids);

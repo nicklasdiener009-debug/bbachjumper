@@ -349,7 +349,7 @@ impl World {
             if h.goes && h.lost && !again && h.order == HEELS {
                 h.way = vec![(goal.x, goal.z)];
             } else if h.goes {
-                let solids = (&self.woods.cleared(&self.map), &self.building);
+                let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
                 let land = Land { ground: &*self.map, solids: &solids };
                 let found = Ways::default().find(land, (at.x, at.z), (goal.x, goal.z));
                 if found.is_none() && h.order == FETCHES {

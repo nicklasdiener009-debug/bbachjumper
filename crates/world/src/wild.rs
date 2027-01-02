@@ -195,7 +195,7 @@ impl World {
 
     /// The game that may be within `reach` of one of the places, where it is at a step.
     pub fn game_near<'a>(&'a self, step: u64, places: &'a [(i32, i32)], reach: u64) -> Vec<Seen> {
-        let solids = (&self.woods.cleared(&self.map), &self.building);
+        let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
         let game = self.wild.near(Land { ground: &*self.map, solids: &solids }, step, places, reach);
         // A boar that is angry is where its anger has it.
         let calm = game.filter(|a| self.beasts.get(a.id).is_none() && !self.flocks.has(a.id));
@@ -217,7 +217,7 @@ impl World {
         if let Some(other) = self.hound_seen(id, step).or_else(|| self.led_seen(id, step)) {
             return Some(other);
         }
-        let solids = (&self.woods.cleared(&self.map), &self.building);
+        let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
         self.wild.look(Land { ground: &*self.map, solids: &solids }, id, step)
     }
 
@@ -304,7 +304,7 @@ impl World {
             let nobody = PlayerId(0);
             self.events.push((Audience::Place { pos }, Event::Noticed { by: attacker(GOOSE), who: nobody, pos }));
         }
-        let solids = (&self.woods.cleared(&self.map), &self.building);
+        let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
         let land = Land { ground: &*self.map, solids: &solids };
         for (id, from) in scared {
             let map = &self.map;
@@ -385,7 +385,7 @@ impl World {
             }
             return;
         }
-        let solids = (&self.woods.cleared(&self.map), &self.building);
+        let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
         let land = Land { ground: &*self.map, solids: &solids };
         let seen = seen.or_else(|| self.wild.look(land, id, step));
         let hit = self.wild.hit(land, id, step);
@@ -397,7 +397,7 @@ impl World {
             // A boar may turn on the archer; all other game runs.
             Some(Shot::Hit) => {
                 if !self.boar_shot(id, by) {
-                    let solids = (&self.woods.cleared(&self.map), &self.building);
+                    let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
                     let land = Land { ground: &*self.map, solids: &solids };
                     let map = &self.map;
                     let kind = self.wild.kind(id);

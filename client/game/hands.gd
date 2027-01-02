@@ -23,6 +23,7 @@ const WHY := {
 	"turns_back": "It would run back over itself",
 	"not_possible_here": "Needs something to stand on", "not_yours": "Belongs to another team",
 	"too_many_sites": "Your team has all the sites it may have",
+	"no_way_out": "You could not get out from under the hedge",
 }
 
 ## Longer than this and letting go of the key ends taking away; a short press keeps it on.

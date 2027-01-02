@@ -314,7 +314,11 @@ impl World {
         self.fights.send_off(player);
         let Some(team) = self.players.get(player).map(|p| p.team) else { return };
         self.animals.leave(player);
-        let _ = self.animals.dismount(player, &*self.map, &(&self.woods.cleared(&self.map), &self.building));
+        let _ = self.animals.dismount(
+            player,
+            &*self.map,
+            &(&(&self.woods.cleared(&self.map), &self.skins), &self.building),
+        );
         self.players.put(player, self.map.start(team));
         self.stand_free(player);
     }
@@ -447,7 +451,7 @@ impl World {
 
     pub(crate) fn within_reach(&self, who: Who, entity: EntityId) -> Result<(), Refusal> {
         let far = self.building.distance(&self.content, entity, who.pos).ok_or(Refusal::NoSuchThing {})?;
-        (far <= HAND_REACH_MM).then_some(()).ok_or(Refusal::TooFar {})
+        (far <= HAND_REACH_MM && !self.is_covered(who, entity)).then_some(()).ok_or(Refusal::TooFar {})
     }
 
     /// Within reach, and no wall is in the way of hand and eye. A client that says otherwise lies.
@@ -461,6 +465,9 @@ impl World {
         let Some(Shape::Block { kind, pos, turn }) = self.building.get(entity).map(|b| &b.shape) else {
             return Ok(());
         };
+        if self.is_covered(who, entity) {
+            return Err(Refusal::Blocked {});
+        }
         let size = match *kind {
             BuildKind::Machine { id } => self.content.machine(id).map(|m| m.size),
             BuildKind::Junction { id } | BuildKind::Vehicle { id } => self.content.transport(id).map(|t| t.size),

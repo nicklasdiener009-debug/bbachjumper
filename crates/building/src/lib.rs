@@ -11,10 +11,11 @@ mod marks;
 mod outline;
 mod patch;
 mod record;
+mod skins;
 mod ways;
 mod workshop;
 
-pub use cover::{Cover, NoCover, Woven};
+pub use cover::{Cover, NoCover, Woven, MOST_SQUARES};
 use ff_api::{Box3, BuildKind, EntityId, Ground, PortRef, Refusal, SiteId, Solids, TeamId};
 use ff_base::{Bad, Pos, Reader, Wire};
 use ff_content::{Amounts, Content, Flow, MachineId, Port, PortKind, Transport, TransportId, TransportKind};
@@ -24,6 +25,7 @@ pub use outline::{is_heavy, is_raised, outline_space, outlines_clash, still_miss
 pub use patch::Patch;
 use patch::Patches;
 use record::Record;
+pub use skins::{Above, Skins};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, PoisonError};
 pub use ways::Kind;

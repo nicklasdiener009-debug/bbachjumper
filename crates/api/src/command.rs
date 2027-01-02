@@ -391,6 +391,9 @@ wire_enum! {
         105 DealAgree { with: PlayerId, seen: u64 },
         /// Takes the own lot back, or turns theirs down. Nothing moves.
         106 DealEnd { with: PlayerId },
+        /// The lever of a Hedgeweaver of the own team, for somebody small within reach: it weaves its skin over the
+        /// workshop, or opens it again. Refused while the team is raided, and with `NoWayOut` if nobody would get out.
+        121 PullWeaver { entity: EntityId, weave: bool },
     }
 }
 
@@ -518,6 +521,8 @@ wire_enum! {
         16 Invalid {},
         /// The team has as many sites as it may.
         17 TooManySites {},
+        /// From the loom nobody gets out; the place is the nearest to the outside that one reaches.
+        19 NoWayOut { pos: Pos },
     }
 }
 

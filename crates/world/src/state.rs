@@ -159,11 +159,13 @@ const FLOCKS: u32 = 74;
 /// How the great clock was turned. Only there once it was.
 const HOUR: u32 = 75;
 const NEEDS: u32 = 76;
+/// Skins of Hedgeweavers. Only there when there are some.
+const WEAVES: u32 = 84;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 70] = [
+const LAYOUTS: [(u32, u16); 71] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -234,6 +236,7 @@ const LAYOUTS: [(u32, u16); 70] = [
     (GROUND, 1),
     (GROWN, 1),
     (AIMS, 1),
+    (WEAVES, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -350,6 +353,7 @@ impl World {
             self.grounds != Default::default(),
             !self.grown.is_empty(),
             !self.aims.is_empty(),
+            !self.weaves.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -421,6 +425,7 @@ impl World {
             GROUND => self.grounds.put(out),
             GROWN => self.grown.put(out),
             AIMS => self.aims.put(out),
+            WEAVES => self.weaves.put(out),
             MARKS => self.marks.put(out),
             CARRIED => self.carried.put(out),
             WANTS => self.expedition.as_ref().expect("round section").wants.put(out),
@@ -486,6 +491,7 @@ impl World {
         let ground = parts.remove(&(GROUND, 0));
         let grown = parts.remove(&(GROWN, 0));
         let aims = parts.remove(&(AIMS, 0));
+        let weaves = parts.remove(&(WEAVES, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
         let arrows = parts.remove(&(ARROWS, 0));
@@ -591,6 +597,13 @@ impl World {
         }
         if let Some(bytes) = spells {
             read("spells", bytes, None, |r| world.fights.read_spells(step, r))?;
+        }
+        if let Some(bytes) = weaves {
+            world.weaves = read("weaves", bytes, None, Wire::get)?;
+            if world.weaves.is_empty() {
+                return Err("weaves: there is none".into());
+            }
+            world.lay_after_loading()?;
         }
         if let Some(bytes) = looks {
             for (player, look) in read::<BTreeMap<PlayerId, [u8; 3]>>("looks", bytes, None, Wire::get)? {

@@ -332,7 +332,7 @@ impl World {
             return;
         }
         if look || (h.goal == (pos.x, pos.z) && !h.stuck) {
-            let solids = (&self.woods.cleared(&self.map), &self.building);
+            let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
             let land = Land { ground: &*self.map, solids: &solids };
             let way = Ways::default().find(land, (pos.x, pos.z), (to.x, to.z));
             let corner = way.iter().flatten().find(|c| flat(pos, Pos::new(c.0, 0, c.1)) > 200);

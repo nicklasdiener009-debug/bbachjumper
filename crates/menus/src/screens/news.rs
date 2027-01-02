@@ -63,6 +63,7 @@ fn mood(what: &str) -> Mood {
     match what {
         "raiders"
         | "wall_attacked"
+        | "weaver_gave_up"
         | "part_stolen"
         | "part_lost"
         | "alarm"

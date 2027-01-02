@@ -126,7 +126,7 @@ impl Doing {
             | Teach { stand: entity, .. }
             | Wind { stand: entity, .. } => (Self::Working {}, Some(entity)),
             SetDoor { entity, .. } => (Self::Opening {}, Some(entity)),
-            SetSwitch { entity, .. } | Release { entity } | Sluice { dam: entity, .. } => {
+            SetSwitch { entity, .. } | PullWeaver { entity, .. } | Release { entity } | Sluice { dam: entity, .. } => {
                 (Self::Switching {}, Some(entity))
             }
             Take { entity, .. }

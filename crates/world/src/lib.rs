@@ -26,6 +26,7 @@ mod carts;
 mod cellars;
 mod clockhound;
 mod commands;
+mod covers;
 mod crests;
 mod dams;
 mod danger;
@@ -95,6 +96,7 @@ pub use arrows::Arrow;
 pub use blueprints::Hunt;
 pub use calls::{Call, Calls, Share};
 pub use carried::Carried;
+pub use covers::{Weave, Weaving};
 pub use danger::MOST_DANGER;
 pub use deals::{DealView, Deals, Stall};
 pub use ff_factory::{Beginning, Overview, State as MachineState, Survey};
@@ -124,7 +126,7 @@ pub use dams::{DamView, Touch};
 use ff_animals::{Animals, Carts};
 use ff_api::{Aim, Audience, EntityId, Event, Look, PlayerId, SiteChange, SiteId, Stack, TeamId};
 use ff_base::{STEPS_PER_SECOND, STEPS_PER_TICK};
-use ff_building::Building;
+use ff_building::{Above, Building};
 use ff_content::{Content, ItemId, RecipeId, UnlockId};
 use ff_factory::Factory;
 use ff_players::{Done, Player, Players};
@@ -160,6 +162,9 @@ pub struct World {
     progress: Progress,
     players: Players,
     building: Building,
+    /// What the Hedgeweavers weave, see `covers.rs`, and the closed skins. The second is not part of the state.
+    weaves: covers::Weaves,
+    skins: ff_building::Skins,
     factory: Factory,
     animals: Animals,
     wild: ff_animals::Wild,
@@ -278,6 +283,8 @@ impl World {
             progress: Progress::new(),
             players: Players::new(),
             building: Building::new(),
+            weaves: Default::default(),
+            skins: Default::default(),
             factory,
             animals,
             wild,
@@ -365,7 +372,17 @@ impl World {
             }
         }
         // Trees and rocks belong to the land.
-        let solids = (&self.woods.cleared(&self.map), &self.building);
+        let nature = self.woods.cleared(&self.map);
+        let (solids, hard) = ((&nature, &self.building), (&nature, &self.skins));
+        let (above, hard) = (Above { land: &*self.map, skins: &self.skins }, (&hard, &self.building));
+        let walks: BTreeMap<PlayerId, covers::Walks> = match self.skins.is_empty() {
+            true => BTreeMap::new(),
+            false => self.bodies().map(|(id, p)| (id, self.skin_walk(id, p))).collect(),
+        };
+        let around = |id: PlayerId, _: &Player| {
+            let walks = walks.get(&id).copied().unwrap_or(covers::Walks::Under);
+            Self::ground_of(walks, (&*self.map, &above), (&solids, &hard))
+        };
         // Work that belongs to a bench waits while its maker is away from it.
         // What a guild member makes faster by hand: in percent of the usual speed. 0: it waits.
         let mut paces = BTreeMap::new();
@@ -379,7 +396,7 @@ impl World {
             }
         }
         let pace = |player, id: RecipeId, _: &ff_content::Recipe| paces.get(&(player, id)).copied().unwrap_or(100);
-        for done in self.players.step(&self.content, &carried, &*self.map, &solids, &pace) {
+        for done in self.players.step_where(&self.content, &carried, &around, &pace) {
             match done {
                 Done::Landed { player, speed } => self.lands(player, speed),
                 Done::Mined { player, item, amount } => self.mined(player, item, amount),
@@ -429,7 +446,7 @@ impl World {
         let going: Vec<PlayerId> = long_gone.filter(|player| !self.body_has_to_stay(*player)).collect();
         for player in going {
             // Who is gone for long no longer keeps a horse from the others.
-            let solids = (&self.woods.cleared(&self.map), &self.building);
+            let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
             if let Ok(pos) = self.animals.dismount(player, &*self.map, &solids) {
                 self.players.put(player, pos);
             }
@@ -438,6 +455,7 @@ impl World {
         }
         if self.step.is_multiple_of(STEPS_PER_TICK) {
             self.factory.tick(&self.content);
+            self.tick_weaves();
             self.tick_market();
             self.tally_made();
             self.tick_contest();

@@ -106,6 +106,7 @@
     "RouteSet": "menu_done",
     "RouteGone": "menu_close",
     "WallStands": "build",
+    "WeaverGaveUp": "bell_cracked",
     "InSack": "pick_up",
     "FloorTried": ["knock", "knock_low"],
     "GuardRises": "ratchet",
@@ -221,6 +222,7 @@
     "CallHorse": "whistle",
     "Teach": "menu_press",
     "Wind": "hound_winds",
+    "PullWeaver": "knock_low",
     "Heel": {"silent": "winding it is heard as the sign: HoundSign.Wound; its feet say the rest"},
     "Pocket": "pick_up",
     "DropItems": "pick_up",
@@ -338,7 +340,8 @@
     "Busy": "menu_no",
     "NotInGame": "menu_no",
     "Invalid": "menu_no",
-    "TooManySites": "menu_no"
+    "TooManySites": "menu_no",
+    "NoWayOut": "menu_no"
   },
   "ServerMessage": {
     "GearNews": {"silent": "state of the own gear"},

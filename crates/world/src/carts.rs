@@ -364,7 +364,13 @@ impl Yards for World {
     }
     fn road_free(&self, road: &[Pos], ends: [EntityId; 2]) -> bool {
         // The team doesn't matter for distances.
-        road_free(road, ends, &Of(self, TeamId(0)), &*self.map, &(&self.woods.cleared(&self.map), &self.building))
+        road_free(
+            road,
+            ends,
+            &Of(self, TeamId(0)),
+            &*self.map,
+            &(&(&self.woods.cleared(&self.map), &self.skins), &self.building),
+        )
     }
 }
 
