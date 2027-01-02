@@ -228,6 +228,14 @@ fn a_belt_starts_from_the_opening_looked_at() {
     let ghost = me.frame(0, 0, FRAME).proposal.unwrap().ghost;
     let Ghost::Line { from: Some(from), .. } = ghost else { panic!("{ghost:?}") };
     assert_eq!(from.port.entity, EntityId(3));
+    // A better belt in hand goes on from the same opening; a shaft can't and starts anew.
+    let line = |me: &Player, id: &str| Choice::Line(me.content.find_transport(id).unwrap());
+    me.grip.swap(line(&me, "belt_2"));
+    let ghost = me.frame(0, 0, FRAME).proposal.unwrap().ghost;
+    assert!(matches!(ghost, Ghost::Line { from: Some(f), .. } if f == from), "{ghost:?}");
+    me.grip.swap(line(&me, "shaft_1"));
+    let ghost = me.frame(0, 0, FRAME).proposal.unwrap().ghost;
+    assert!(matches!(ghost, Ghost::Line { from: None, .. }), "{ghost:?}");
 
     me.grip.choose(None);
     me.at = [0.0, 2.8, 8.5];

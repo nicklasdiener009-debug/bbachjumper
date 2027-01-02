@@ -17,8 +17,8 @@ const GRID: i32 = 500;
 const FINE: i32 = 100;
 /// How far from the look a port still catches a line.
 const CATCH: f64 = 1200.0;
-/// So close to an opening a look has to pass to start a line there without one in hand.
-const AT_PORT: f64 = 400.0;
+/// So close to an opening one has to look to start a line there without one in hand.
+const AT_PORT: f64 = 500.0;
 /// A line without a port at hand runs this high above what is pointed at.
 const LINE_HEIGHT: i32 = 1000;
 /// The pieces of a row may stand so much farther apart than side by side.
@@ -174,9 +174,14 @@ impl Tool {
         if let Some(was @ (Choice::Block(_) | Choice::Line(_))) = &self.choice {
             self.before = Some((was.clone(), old));
         }
+        // Another belt, pipe or shaft goes on from where the last one had got to. One that doesn't
+        // fit the opening it began at starts anew, see `begun`.
+        let lines = matches!((&self.choice, &choice), (Some(Choice::Line(_)), Some(Choice::Line(_))));
         self.choice = choice;
-        self.start = None;
-        self.clicked.clear();
+        if !lines {
+            self.start = None;
+            self.clicked.clear();
+        }
         (self.row, self.locked, self.only) = (None, None, None);
         (self.corner, self.like, self.apart) = (None, Setting::default(), 0);
         (self.moving, self.led) = (None, Led::default());
@@ -609,6 +614,11 @@ impl Tool {
         (self.row, self.locked, self.corner) = (None, None, None);
         self.picked.clear();
         if let Ghost::Line { from, points, .. } = &proposal.ghost {
+            // The opening of a line of another sort is forgotten.
+            if self.start.is_some() && *from != self.start {
+                self.start = None;
+                self.clicked.clear();
+            }
             if !proposal.commands.is_empty() {
                 self.start = None;
                 self.clicked.clear();
@@ -824,7 +834,7 @@ impl Tool {
             return Some(onto::swap_all(content, scene, area, kind));
         }
         let caught = self.catch(scene, look, port);
-        let Some(start) = self.start else {
+        let Some(start) = self.begun(port) else {
             if let Some(swap) = caught.is_none().then(|| self.over(content, scene, look, kind)).flatten() {
                 return Some(swap);
             }
@@ -879,11 +889,11 @@ impl Tool {
         if !matches!(self.choice, None | Some(Choice::Block(_))) {
             return None;
         }
+        let point = look.hit?.point;
+        // Where the look meets the thing, not what lies behind it on the way.
         let off = |s: &Socket| {
-            let d: [f64; 3] = std::array::from_fn(|i| real(s.pos)[i] - look.eye[i]);
-            let far = (0..3).map(|i| d[i] * look.way[i]).sum::<f64>();
-            let aside = (0..3).map(|i| (d[i] - look.way[i] * far).powi(2)).sum::<f64>().sqrt();
-            (far > 0.0 && aside <= AT_PORT).then_some(aside)
+            let aside = (0..3).map(|i| (real(s.pos)[i] - point[i]).powi(2)).sum::<f64>().sqrt();
+            (aside <= AT_PORT).then_some(aside)
         };
         let kinds = [
             (TransportKind::Belt, PortKind::Belt),
@@ -905,6 +915,11 @@ impl Tool {
     /// A line in hand begins at this opening, as if it had been clicked.
     pub(crate) fn begin_at(&mut self, socket: Socket) {
         self.start = Some(socket);
+    }
+
+    /// Where the line in hand begins, if that opening fits it.
+    fn begun(&self, kind: PortKind) -> Option<Socket> {
+        self.start.filter(|s| s.kind == kind)
     }
 
     fn catch(&self, scene: &Scene, look: &Look, kind: PortKind) -> Option<Socket> {
@@ -931,7 +946,7 @@ impl Tool {
         scene
             .sockets(&area, kind)
             .into_iter()
-            .filter(|s| match &self.start {
+            .filter(|s| match &self.begun(kind) {
                 None => true,
                 Some(a) => {
                     a.port.entity != s.port.entity
