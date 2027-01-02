@@ -29,6 +29,9 @@ KINDS = {
     "young_fir_1": dict(seed=7, part="Bough", tall=2.8, wide=.95),
     "young_fir_2": dict(seed=8, part="Bough", tall=1.7, wide=.75),
 }
+# The same bushes with something to pick on them.
+KINDS |= {name.replace("_", "_full_"): one | dict(fruit=fruit) for name, one in KINDS.items()
+          for kind, fruit in (("hazel", "nuts"), ("bramble", "berries"), ("shrub", "sticks")) if name.startswith(kind)}
 
 
 def stem(points, radius, sides=3):
@@ -112,6 +115,10 @@ def bush(one, step):
         way.append(unit(side))
     at, way = np.concatenate(at), np.concatenate(way)
     at[:, 1] = np.maximum(at[:, 1], .05)
+    if one.get("fruit") and step in (0, 1):
+        # Its own numbers, so that the bush itself is the same with and without.
+        picked = {"Fruit": FRUIT[one["fruit"]](one, np.random.default_rng(one["seed"] + 100), at, step)}
+        return bush({k: v for k, v in one.items() if k != "fruit"}, step) | picked
     if step == 0 and one["part"] == "Bush":
         return single(one, rng, stems, at, way)
     share, more, parts = SPRAYS[step or 0]
@@ -163,7 +170,117 @@ def single(one, rng, stems, at, way):
     shades = np.column_stack([np.repeat(rng.random(many) * .72, 6), np.repeat(deep, 6), np.zeros(many * 6), np.ones(many * 6)])
     leaves = dict(p=corner.reshape(-1, 3), n=np.repeat(unit(out * .8 + UP * .5), 6, 0), uv=np.tile([[.5, 1.], [.76, .68], [.71, .32], [.5, 0], [.29, .32], [.24, .68]], (many, 1)),
                   i=(tri[None] + np.arange(many)[:, None, None] * 6).reshape(-1, 3), c=shades)
-    return joined("Leaf", (p, n, i), leaves, (.5, .5))
+    return joined("Hazel", (p, n, i), leaves, (.5, .5))
+
+
+def ball(middle, size, tall, tone, rng, step, beads=0.0):
+    """A round fruit of 80 faces, of 8 from afar: where, how thick, how much longer than thick. `beads`: how far the
+    beads of a berry stand out."""
+    if step:
+        p = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1]], float)
+        i = np.array([(0, 1, 2), (2, 1, 3), (3, 1, 5), (5, 1, 0), (2, 4, 0), (3, 4, 2), (5, 4, 3), (0, 4, 5)])
+    else:
+        p, i = ROUND
+    far = np.ones(len(p))
+    if beads and not step:
+        # Every other corner is a dent: the twelve of the first shape, and some of those between.
+        far = 1 + beads * np.where((np.arange(len(p)) < 12) | (rng.random(len(p)) < .25), -1, rng.uniform(.4, 1, len(p)))
+    a = rng.uniform(0, 6.3)
+    turn = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+    shade = np.clip(.72 + .28 * rng.random() + (far - 1) * 1.6, 0, 1)
+    n = (p + beads * 3 * rng.normal(size=p.shape) if beads and not step else p) @ turn
+    p = (p * far[:, None]) @ turn
+    return middle + p * [size, size * tall, size], unit(n), i, np.column_stack([np.full(len(p), tone), shade, np.zeros(len(p)), np.ones(len(p))])
+
+
+def halved():
+    """A ball of 80 faces: one of 20, each cut into four."""
+    g = (1 + 5 ** .5) / 2
+    p = [unit(np.array(one, float)) for one in [(-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g), (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1)]]
+    between, faces = {}, []
+
+    def half(a, b):
+        key = (min(a, b), max(a, b))
+        if key not in between:
+            between[key] = len(p)
+            p.append(unit(p[a] + p[b]))
+        return between[key]
+    for a, b, c in [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
+                    (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]:
+        x, y, z = half(a, b), half(b, c), half(c, a)
+        faces += [(a, x, z), (x, b, y), (z, y, c), (x, y, z)]
+    return np.array(p), np.array(faces)
+
+
+ROUND = halved()
+
+
+def outside(one, rng, at, many):
+    """Places near the skin of a bush, well apart and not at its last twigs, and the ways out of it there."""
+    middle = np.array([0, one["tall"] * .42, 0])
+    off = (at - middle) / [one["wide"], one["tall"] * .6, one["wide"]]
+    far = np.linalg.norm(off, axis=1)
+    left, found = np.flatnonzero((far > np.quantile(far, .45)) & (far < np.quantile(far, .90)) & (at[:, 1] > one["tall"] * .22)), []
+    left = rng.permutation(left)
+    apart = .9 * (one["wide"] ** 2 / many) ** .5
+    for k in left:
+        if len(found) < many and all(np.linalg.norm(at[k] - at[o]) > apart for o in found):
+            found.append(k)
+    return at[found], unit(off[found])
+
+
+def gathered(parts):
+    first = np.cumsum([0] + [len(p) for p, *_ in parts])
+    p = np.concatenate([one[0] for one in parts])
+    p[:, 1] = np.maximum(p[:, 1], .02)
+    return dict(p=p, n=unit(np.concatenate([one[1] for one in parts])), uv=np.full((len(p), 2), .5),
+                i=np.concatenate([one[2] + f for one, f in zip(parts, first)]), c=np.clip(np.concatenate([one[3] for one in parts]), 0, 1))
+
+
+def berries(one, rng, at, step):
+    """Blackberries in handfuls, most ripe, some still red."""
+    parts = []
+    for foot, out in zip(*outside(one, rng, at, (20, 14)[step])):
+        for _ in range(rng.integers(3, 6) if not step else 1):
+            size = rng.uniform(.014, .019) * (1 + 1.2 * step)
+            where = foot + out * .05 + rng.normal(size=3) * [.030, .022, .030] * (not step) - UP * .01
+            parts.append(ball(where, size, 1.2, 0. if step or rng.random() < .72 else .25, rng, step, .10))
+    return gathered(parts)
+
+
+def nuts(one, rng, at, step):
+    """Hazelnuts, two or three together, each in a ragged green husk."""
+    parts = []
+    for foot, out in zip(*outside(one, rng, at, (26, 16)[step])):
+        for k in range(rng.integers(2, 4) if not step else 1):
+            size = rng.uniform(.017, .022) * (1 + 1.2 * step)
+            a = 2.1 * k + rng.uniform(0, 1)
+            where = foot + out * .06 + np.array([np.cos(a), 0, np.sin(a)]) * .019 * (not step) - UP * .035
+            parts.append(ball(where, size, 1.2, .5, rng, step))
+            for b in np.arange(4) * 1.571 + a if not step else ():
+                go, side = np.array([np.cos(b), 0, np.sin(b)]), np.array([-np.sin(b), 0, np.cos(b)])
+                p = where + size * np.array([UP * 1.7, go + side * .85 + UP * .72, go * 1.32 - UP * .30, go - side * .85 + UP * .72])
+                parts.append((p, np.tile(go + UP * .4, (4, 1)), np.array([(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)]), np.tile([.75, rng.uniform(.75, 1), 0, 1], (4, 1))))
+    return gathered(parts)
+
+
+def sticks(one, rng, at, step):
+    """Dry, bare branches that stand out of the leaves."""
+    parts, t = [], np.linspace(0, 1, 5 - 2 * step)
+    for k in range(11 if not step else 7):
+        turn = 2.399 * k + rng.uniform(-.3, .3)
+        out = np.array([np.cos(turn), 0, np.sin(turn)])
+        long = one["tall"] * rng.uniform(.42, .66)
+        foot = out * one["wide"] * rng.uniform(.25, .5) + UP * one["tall"] * rng.uniform(.4, .6)
+        way = unit(out * rng.uniform(.3, .9) + UP)
+        path = foot + way * (long * t)[:, None] + np.cross(way, UP) * (rng.normal() * .16 * long * t ** 2)[:, None]
+        for points, thick in [(path, .011)] + [(path[-2] + unit(way + side * .9) * (long * .32 * t)[:, None], .007) for side in (np.cross(way, UP), -np.cross(way, UP)) if not step]:
+            p, n, i = stem(points, thick * (1 + step) * (1.1 - .7 * t), 4 - step)
+            parts.append((p, n, i, np.tile([1., rng.uniform(.75, 1), 0, 1], (len(p), 1))))
+    return gathered(parts)
+
+
+FRUIT = {"berries": berries, "nuts": nuts, "sticks": sticks}
 
 
 def shade(foot, way, side, long, broad):

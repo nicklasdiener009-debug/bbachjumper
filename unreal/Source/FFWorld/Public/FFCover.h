@@ -26,7 +26,7 @@ namespace FFCover
 	/// The order of FfTile.ground.
 	enum Kind { Grass, Forest, Heath, Rock, Sand, Road, Bed, Marsh, Flowers, PaleRock, RedRock, Snow, Kinds };
 	/// What a plant can like, each 0 to 1.
-	enum Habitat { Meadow, Under, Heather, Bank, InWater, Swamp, Bare, Bloom, Shore, Trodden, Used, Verge, Habitats };
+	enum Habitat { Meadow, Under, Heather, Bank, InWater, Swamp, Bare, Bloom, Shore, Trodden, Used, Verge, Sunken, Habitats };
 	/// The layers of the ground's material above the meadow. Damp is no layer: it darkens.
 	enum Layer { Litter, Earth, Stones, Damp, Cliff, White, Layers };
 
@@ -77,6 +77,8 @@ namespace FFCover
 		/// Places with something to dig or gather, also those of its neighbours that reach into it.
 		const FFOre::Lode* Lodes = nullptr;
 		size_t LodeCount = 0;
+		/// The map says where the bushes stand that players pick, see FFGrowth::Planted.
+		bool Bushes = false;
 	};
 
 	inline float Smooth(float A, float Low, float High)
@@ -300,8 +302,11 @@ namespace FFCover
 				H[Heather] = Way * Dry * Own[Heath] * std::min(1.f, Free + .5f * L[Litter]);
 				H[Bank] = Near && Way > 0 ? Smooth(Above, -.12f, .05f) * (1 - Smooth(Above, .35f, .95f)) * (1 - L[Cliff]) : 0.f;
 				H[InWater] = Covered ? Smooth(-Above, .02f, .12f) * (1 - Smooth(-Above, .5f, .9f)) : 0.f;
-				H[Swamp] = Own[Marsh];
-				H[Bare] = Way * std::min(1.f, L[Cliff] * .8f + L[Stones]);
+				// Land plants keep out of the water: what is bare down there is a bed, for stones only.
+				const float Out_ = Smooth(Above, -.10f, .10f), Naked = Way * std::min(1.f, L[Cliff] * .8f + L[Stones]);
+				H[Swamp] = Own[Marsh] * Smooth(Above, -.30f, -.02f);
+				H[Bare] = Naked * Out_;
+				H[Sunken] = Naked * (1 - Out_);
 				H[Bloom] = Own[Flowers] * Dry * Free;
 				H[Shore] = Own[Sand];
 				H[Meadow] = std::max(H[Meadow], .8f * Cracks * Dry);

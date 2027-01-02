@@ -5,11 +5,17 @@ namespace FFPerson
 	namespace
 	{
 		// Metres a second: faster counts as walking, slower as standing again.
-		constexpr float MoveOn = 0.25f, MoveOff = 0.12f;
+		constexpr float MoveOn = 0.25f, MoveOff = 0.12f, StillFor = 0.03f, Sooner = 0.03f;
 		// A small step on the spot: seconds, and how far off a standing foot may be before it takes one.
-		constexpr float StepTime = 0.30f, StepFar = 0.09f, StepTurned = 0.45f;
+		constexpr float StepTime = 0.26f, CatchTime = 0.1f, Kick = 240, StepFar = 0.09f, StepTurned = 0.45f;
 		constexpr float MostLean = 0.21f;
 		constexpr float SoftEnd = 0.04f;
+		// A foot that goes over the ground is at least so high above it, in metres, from that speed on.
+		constexpr float Clears = 0.035f, ClearsFrom = 0.5f, ClearsAll = 2.5f;
+		// Between its fastest and its slowest steps the stride itself gets longer and shorter.
+		constexpr float ShortStride = 0.35f, LongStride = 1.3f;
+		// Seconds before a foot comes down that the hips begin to make room for it.
+		constexpr float SoonStands = 0.12f;
 		// Nobody walks like that: they were put somewhere else. Metres, and metres a second.
 		constexpr float Jumped = 1.5f, JumpedSpeed = 25;
 		// After a longer gap a person stands there afresh.
@@ -60,7 +66,7 @@ namespace FFPerson
 		{
 			AnchorX = W.X;
 			AnchorZ = W.Z;
-			Velocity = Hip = HipRest = HipRestSpeed = Vec{};
+			Velocity = Going = Hip = HipRest = HipRestSpeed = Vec{};
 			std::fill(Rest.begin(), Rest.end(), Vec{});
 			std::fill(RestSpeed.begin(), RestSpeed.end(), Vec{});
 			Leaning = Lead = {};
@@ -78,7 +84,7 @@ namespace FFPerson
 			Base = {float(W.Y), 0};
 			Mode = {};
 			Clock = Offset;
-			Phase = SinceStart = AirTime = HipsWay = Short = FallSpeed = Life = Sway = 0;
+			Phase = SinceStart = Still = AirTime = HipsWay = Short = FallSpeed = Life = Sway = 0;
 			LastYaw = W.Yaw;
 			for (FootState& F : Feet) { F = {}; }
 		}
@@ -98,9 +104,13 @@ namespace FFPerson
 			const Vec Was = Velocity;
 			Velocity = Velocity.To(Moved * (1 / Time), Ease(16, Time));
 			Pushed = (Velocity - Was) * (1 / Time);
+			// The legs hear of it sooner than the weight of the body, and of a stop at once.
+			const Vec Goes = Moved * (1 / Time);
+			Going = Going.To(Goes, Ease(Goes.Flat() < Going.Flat() ? 50.f : 30.f, Time));
+			Still = Goes.Flat() < MoveOff ? Still + Time : 0;
 			if (!W.bOnGround) { FallSpeed = W.What == Does::Climbing ? 0 : -Moved.Y / Time; }
 		}
-		else { Velocity = {}; }
+		else { Velocity = Going = {}; Still = 0; }
 		const float Turned = Wrap(W.Yaw - LastYaw);
 		LastYaw = W.Yaw;
 		Clock += Time * Tempo;
@@ -146,7 +156,7 @@ namespace FFPerson
 
 	void PersonPose::Choose(float Time)
 	{
-		const float Speed = Velocity.Flat();
+		const float Speed = Going.Flat();
 		Pace = Mode.bMoving ? Mix(Pace, Speed, Ease(5, Time)) : Speed; // hands differ between the clips, so not at once
 		const bool bWasInAir = Mode.bFlying, bFlew = bWasInAir || Mode.bClimbs || Mode.bSwims;
 		Mode.bRows = W.bRows;
@@ -175,12 +185,12 @@ namespace FFPerson
 			Dip.Speed = Clamp(FallSpeed, 0, 8) * 0.42f;
 			Base = {Here.P.Y, 0};
 			// the foot in front lands first
-			if (Speed > MoveOn) { Phase = Leap > 0.3f ? Part(Landing) : (Feet[0].At - Feet[1].At).Dot(Velocity) > 0 ? 0 : 0.5f; }
+			if (Speed > MoveOn) { Phase = Leap > 0.3f ? Part(Landing) : (Feet[0].At - Feet[1].At).Dot(Going) > 0 ? 0 : 0.5f; }
 			for (FootState& F : Feet) { F.bLocked = false; F.Step = -1; }
 		}
-		const bool bMoves = !Mode.bRides && !Mode.bClimbs && !Mode.bSwims && Speed > (Mode.bMoving ? MoveOff : MoveOn);
+		const bool bMoves = !Mode.bRides && !Mode.bClimbs && !Mode.bSwims && Speed > (Mode.bMoving ? MoveOff : MoveOn) && Still < StillFor;
 		// the foot that is behind leaves first
-		if (bMoves && !Mode.bMoving && !bFlew) { Phase = Part(((Feet[0].At - Feet[1].At).Dot(Velocity.Unit()) <= 0.02f ? 0.68f : 0.18f) + FirstStep); }
+		if (bMoves && !Mode.bMoving && !bFlew) { Phase = Part(((Feet[0].At - Feet[1].At).Dot(Going.Unit()) <= 0.02f ? 0.68f : 0.18f) + FirstStep); }
 		Mode.bMoving = bMoves;
 		if (Mode.bMoving)
 		{
@@ -193,14 +203,17 @@ namespace FFPerson
 				Long += Parts[I].Much * std::hypot(Is.Forward, Is.Left);
 			}
 			const float Slowest = Mix(1, 0.55f, Clamp(SinceStart * 1.6f, 0, 1));
-			Phase = Part(Phase + Time * Stride * Clamp(Speed / Long, Slowest, 1.5f) * (std::abs(Way()) > 1.9f ? -1.f : 1.f));
+			const float Quick = Clamp(Speed / Long, Slowest, 1.5f) * (1 + 0.5f * std::abs(Steep));
+			Cadence = Stride * Quick * (std::abs(Way()) > 1.9f ? -1.f : 1.f);
+			Phase = Part(Phase + Time * Cadence);
+			Strides = Clamp(Speed / (Long * Quick), ShortStride, LongStride);
 		}
 	}
 
 	/// The way somebody walks, seen from the body: 0 ahead, positive to the left.
 	float PersonPose::Way() const
 	{
-		const Vec V = Here.R.Back() * Velocity;
+		const Vec V = Here.R.Back() * Going;
 		return std::atan2(V.X, V.Z);
 	}
 
@@ -334,6 +347,15 @@ namespace FFPerson
 				const int B = M.Leg[Side][K];
 				Is = Is * Place{Pose[B], M.Bones[B].Rest.P};
 				if (K >= Foot) { ClipFeet[Side][K - Foot] = Is; }
+			}
+			if (Mode.bMoving && Going.Flat() > 0.01f)
+			{
+				// The step goes where the body goes, also while the hips still turn there, and as far.
+				const Vec Ahead = Yawed(Hips) * Vec{0, 0, 1};
+				const Vec There = Vec{Going.X, 0, Going.Z}.Unit() * (std::abs(Way()) > 1.9f ? -Strides : Strides);
+				Stepping = Stepping.To(There, SinceStart > 0 ? Ease(14, Time) : 1);
+				const Vec By = (Here.R.Back() * Stepping - Ahead) * (ClipFeet[Side][1].P - Hung.P).Dot(Ahead);
+				for (Place& Part_ : ClipFeet[Side]) { Part_.P += By; }
 			}
 		}
 
@@ -476,7 +498,8 @@ namespace FFPerson
 			FootState F;
 			F.At = Sole.P;
 			F.Yaw = YawOf(Here.R * Now[M.Leg[Side][Foot]].R * M.Rest[M.Leg[Side][Foot]].R.Back());
-			F.Y = Here.P.Y;
+			F.Sole = Here.R * Now[M.Leg[Side][Foot]].R;
+			F.Y = F.Under = Here.P.Y;
 			F.Lift = std::max(0.f, Sole.P.Y - Here.P.Y - M.Rest[M.Leg[Side][Ball]].P.Y);
 			Feet[Side] = F;
 		}
@@ -487,21 +510,41 @@ namespace FFPerson
 		Goal To[2];
 		for (int Side = 0; Side < 2; ++Side) { To[Side] = PlaceFoot(Side, Floor, Time); }
 		// The hips follow the lower foot, softly.
-		const float Mean = (Feet[0].Y + Feet[1].Y) / 2, Low = std::min(Feet[0].Y, Feet[1].Y);
-		Base.Go(Mix(Low, Mean, Mode.bMoving ? 0.8f : 0.3f), 13, Time);
+		Steep = 0;
+		Vec Way_;
+		// On a slope they go up and down with it, and not behind it.
+		if (Floor && bStarted)
+		{
+			constexpr double Half = 0.35;
+			Way_ = Going.Flat() > 0.01f ? Vec{Going.X, 0, Going.Z}.Unit() : Vec{};
+			Steep = Clamp(Floor(W.X + Way_.X * Half, W.Z + Way_.Z * Half) - Floor(W.X - Way_.X * Half, W.Z - Way_.Z * Half), -0.7f, 0.7f) / float(2 * Half);
+			Base.At += Steep * Going.Flat() * Time;
+		}
+		// How high each foot would stand right below the hips.
+		float High[2];
+		for (int Side = 0; Side < 2; ++Side) { High[Side] = Feet[Side].Under - Steep * (Feet[Side].At - Here.P).Dot(Way_); }
+		Base.Go(Mix(std::min(High[0], High[1]), (High[0] + High[1]) / 2, Mode.bMoving ? 0.8f : 0.3f), 13, Time);
 		if (std::abs(Base.At - Here.P.Y) > 0.6f) { Base = {Here.P.Y, 0}; }
 		const float Drop = Base.At - Here.P.Y;
 		// Never further than the legs reach. A foot behind may lift its heel, so it needs less.
 		const Place Into = Here.Back();
+		// The hips come down softly, so they look a moment ahead.
+		const Vec Onward = Into.R * Vec{Going.X, Steep * Going.Flat(), Going.Z} * Sooner;
 		float Lacks = 0;
 		for (int Side = 0; Side < 2; ++Side)
 		{
-			if (!Feet[Side].bLocked) { continue; }
+			// A foot that comes down soon counts already, or the hips would be too high when it is there.
+			const bool bSoon = Mode.bMoving && !Feet[Side].bLocked && !Feet[Side].bLetGo && StandsInClip(Side, SoonStands) && !StandsInClip(Side, 0);
+			if (!Feet[Side].bLocked && !bSoon) { continue; }
 			const auto& L = M.Leg[Side];
-			const Vec Joint = Now[L[Thigh]].P + Vec{0, Drop, 0}, Ankle = Into * To[Side].Ankle;
-			const float Reach = (M.Bones[L[Calf]].Rest.P.Length() + M.Bones[L[Foot]].Rest.P.Length()) * 0.992f, Off = (Joint - Ankle).Flat();
-			const float Spare = 0.15f * Smooth(0, 0.25f, Behind(Joint, Into * To[Side].Ball));
-			Lacks = std::max(Lacks, Joint.Y - Ankle.Y - std::sqrt(std::max(0.f, Reach * Reach - Off * Off)) - Spare);
+			const Vec Joint = Now[L[Thigh]].P + Vec{0, Drop, 0}, Ankle = Into * To[Side].Ankle - Vec{0, bSoon ? Feet[Side].Lift : 0, 0};
+			const float Reach = (M.Bones[L[Calf]].Rest.P.Length() + M.Bones[L[Foot]].Rest.P.Length()) * 0.992f;
+			const auto Lack = [&](Vec By)
+			{
+				const float Off = (Joint - Ankle + By).Flat(), Spare = 0.15f * Smooth(0, 0.25f, Behind(Joint + By, Into * To[Side].Ball));
+				return Joint.Y + By.Y - Ankle.Y - std::sqrt(std::max(0.f, Reach * Reach - Off * Off)) - Spare;
+			};
+			Lacks = std::max({Lacks, Lack({}), Mode.bMoving && !bSoon && StandsInClip(Side, Sooner) ? Lack(Onward) : 0});
 		}
 		Short = bStarted ? Mix(Short, Lacks, Ease(22, Time)) : Lacks;
 		MoveAll({0, Drop - Short, 0});
@@ -516,7 +559,7 @@ namespace FFPerson
 		const Place &FlatFoot = M.Rest[M.Leg[Side][Foot]], &FlatBall = M.Rest[M.Leg[Side][Ball]];
 		const Place Ankle = Here * ClipFeet[Side][0], Sole = Here * ClipFeet[Side][1];
 		const float Yaw = YawOf(Ankle.R * FlatFoot.R.Back());
-		const Vec Aim = Sole.P;
+		const Vec Aim = Sole.P, Was = F.At;
 		float Lift = std::max(0.f, Aim.Y - Here.P.Y - FlatBall.P.Y);
 		if (!bStarted)
 		{
@@ -526,43 +569,13 @@ namespace FFPerson
 		}
 		const auto Off = [&] { F.Shift = F.At - Aim; F.ShiftYaw = Wrap(F.Yaw - Yaw); };
 		if (bLands) { Off(); }
-		if (F.Step >= 0)
+		if (F.Step >= 0 && Mode.bMoving)
 		{
-			// A small step on the spot, to where the foot belongs.
-			F.Step += Time / StepTime;
-			const float U = Clamp(F.Step, 0, 1), S = Smooth(0, 1, U);
-			F.At = F.From.To(Aim, S);
-			F.Yaw = F.FromYaw + Wrap(Yaw - F.FromYaw) * S;
-			Lift = F.FromLift * (1 - S) + std::sin(Pi * U) * (0.035f + 0.12f * std::min(0.3f, (F.From - Aim).Length()));
-			if (U >= 1 || Mode.bMoving)
-			{
-				F.Step = -1;
-				F.bLocked = U >= 1;
-				Off();
-			}
+			F.Step = -1;
+			F.Goes = {};
+			Off();
 		}
-		else if (Mode.bMoving)
-		{
-			const bool bStands = StandsInClip(Side);
-			F.bLetGo = F.bLetGo && bStands;
-			const bool bOn = bStands && !F.bLetGo;
-			if (F.bLetGo) { Lift = std::max(Lift, 0.04f); }
-			if (bOn && !F.bLocked)
-			{
-				F.At = Aim + F.Shift;
-				F.Yaw = Yaw + F.ShiftYaw;
-			}
-			F.bLocked = bOn && (F.At - Aim).Flat() <= Mix(0.42f, 0.30f, Clamp(SinceStart - 0.3f, 0, 1));
-			if (F.bLocked) { Off(); }
-			else
-			{
-				F.Shift = F.Shift * std::exp(-Time * 11);
-				F.ShiftYaw *= std::exp(-Time * 11);
-				F.At = Aim + F.Shift;
-				F.Yaw = Yaw + F.ShiftYaw;
-			}
-		}
-		else
+		else if (F.Step < 0 && !Mode.bMoving)
 		{
 			// one foot has to carry the body
 			if (!F.bLocked && Other.Step >= 0 && F.Lift < 0.06f) { F.bLocked = true; }
@@ -572,19 +585,72 @@ namespace FFPerson
 				F.From = F.At;
 				F.FromYaw = F.Yaw;
 				F.FromLift = F.bLocked ? 0 : F.Lift;
+				F.Goes = F.bLocked ? Vec{} : F.Goes.AtMost(4);
+				// With both feet in the air the lower one comes down at once, to carry the body.
+				F.Takes = !F.bLocked && !Other.bLocked && (F.Lift < Other.Lift || (F.Lift == Other.Lift && Side == 0)) ? CatchTime : StepTime;
 				F.Step = 0;
 				F.bLocked = false;
 			}
 		}
+		if (F.Step >= 0)
+		{
+			// A small step on the spot, to where the foot belongs.
+			F.Step += Time / F.Takes;
+			const float U = Clamp(F.Step, 0, 1), S = Smooth(0, 1, U);
+			F.At = F.From.To(Aim, S) + F.Goes * (F.Takes * U * (1 - U) * (1 - U)); // it swings on a little
+			F.Yaw = F.FromYaw + Wrap(Yaw - F.FromYaw) * S;
+			Lift = F.FromLift * (1 - S) + std::sin(Pi * U) * (F.Takes / StepTime) * (0.035f + 0.12f * std::min(0.3f, (F.From - Aim).Length()));
+			if (U >= 1)
+			{
+				F.Step = -1;
+				F.bLocked = true;
+				Off();
+			}
+		}
+		else if (Mode.bMoving)
+		{
+			if (SinceStart <= 0) { Off(); }
+			const bool bStands = StandsInClip(Side, 0);
+			F.bLetGo = F.bLetGo && bStands;
+			// Walking, it stays where it is until the clip lifts it. It doesn't come down again in the same step.
+			const float Apart = (F.At - Aim).Flat(), Most = Mix(0.42f, 0.34f, Clamp(SinceStart - 0.3f, 0, 1)) * std::max(1.f, Strides);
+			if (F.bLocked && Apart > Most) { F.bLetGo = bStands; }
+			const bool bOn = (bStands && !F.bLetGo) || (F.bLocked && Still > 0);
+			if (F.bLetGo) { Lift = std::max(Lift, 0.04f); }
+			if (bOn && !F.bLocked)
+			{
+				F.At = Aim + F.Shift;
+				F.Yaw = Yaw + F.ShiftYaw;
+			}
+			F.bLocked = bOn;
+			if (F.bLocked) { Off(); F.Goes = {}; }
+			else
+			{
+				F.Shift = F.Shift * std::exp(-Time * 9);
+				F.ShiftYaw *= std::exp(-Time * 9);
+				// A leg has weight: its foot gathers speed and has a fastest.
+				const Vec Wish = (Aim + F.Shift - Was) * (1 / Time);
+				const Vec Goes = (F.Goes + (Wish - F.Goes).AtMost(Kick * Time)).AtMost(5 + 1.6f * Going.Flat());
+				F.At = Was + Goes * Time;
+				F.Shift = F.At - Aim;
+				F.Yaw = Yaw + F.ShiftYaw;
+			}
+		}
 		if (!Mode.bMoving) { F.bLetGo = false; }
 		if (F.bLocked && !Mode.bMoving) { Lift = 0; }
+		if (!F.bLocked && bStarted)
+		{
+			if (F.Step < 0) { F.Goes = (F.At - Was) * (1 / Time); }
+			Lift = std::max(Lift, Clears * Smooth(ClearsFrom, ClearsAll, (F.At - Was).Flat() / Time));
+		}
 		if (bStarted) { Lift = Clamp(Lift, F.Lift - 3 * Time, F.Lift + 3 * Time); } // no foot comes up at once
 		F.Lift = Lift;
 
 		// The ground under the sole. A foot in the air also looks a little ahead, so that it clears a step.
 		const auto High = [&](float X, float Z) { return Floor ? Floor(AnchorX + X, AnchorZ + Z) : Here.P.Y; };
 		const float Under = High(F.At.X, F.At.Z);
-		const float Y = F.bLocked ? Under : std::max(Under, High(F.At.X + Velocity.X * 0.13f, F.At.Z + Velocity.Z * 0.13f));
+		const float Y = F.bLocked ? Under : std::max(Under, High(F.At.X + Going.X * 0.13f, F.At.Z + Going.Z * 0.13f) - Steep * Going.Flat() * 0.13f);
+		F.Under = Under;
 		F.Y = bStarted ? std::max(Under, Mix(F.Y, Y, Ease(F.bLocked ? 60.f : Y > F.Y ? 28.f : 14.f, Time))) : Y;
 		Vec Normal = Up;
 		if (Floor)
@@ -597,10 +663,20 @@ namespace FFPerson
 		const float Flat = Clamp(1 - Lift / 0.12f, 0, 1);
 		const Quat Turn = Quat{}.To(Quat::Between(Up, F.Normal), Flat) * Yawed(F.Yaw - Yaw);
 		Goal G;
-		G.Ball = Vec{F.At.X, F.Y, F.At.Z} + Up.To(F.Normal, Flat) * (FlatBall.P.Y + Lift);
+		G.Ball = Vec{F.At.X, F.Y + FlatBall.P.Y * Mix(1, 1 / F.Normal.Y, Flat) + Lift, F.At.Z};
 		G.Ankle = G.Ball + Turn * (Ankle.P - Aim);
 		G.Foot = Turn * Ankle.R;
 		G.Toe = Turn * Sole.R;
+		// A swimmer's toes point back: the foot turns from there as it finds the ground.
+		if (bLands) { F.Rolled = (F.Sole * G.Foot.Back()).Turned(); }
+		if (F.Rolled.Dot(F.Rolled) > 1e-5f)
+		{
+			const Quat Roll = Quat::By(F.Rolled);
+			G.Ankle = G.Ball + Roll * (G.Ankle - G.Ball);
+			G.Foot = Roll * G.Foot;
+			G.Toe = Roll * G.Toe;
+			F.Rolled = F.Rolled * std::exp(-Time * 12);
+		}
 		// The heel must not go through the ground either.
 		const Vec Heel = G.Ankle + G.Foot * (FlatFoot.R.Back() * Vec{0, -FlatFoot.P.Y, -0.05f});
 		const float Least = F.Y - (F.Normal.X * (Heel.X - F.At.X) + F.Normal.Z * (Heel.Z - F.At.Z)) / F.Normal.Y;
@@ -614,14 +690,15 @@ namespace FFPerson
 		return G;
 	}
 
-	bool PersonPose::StandsInClip(int Side) const
+	/// So many seconds from now.
+	bool PersonPose::StandsInClip(int Side, float Later) const
 	{
 		Share Parts[2];
 		float Sum = 0;
 		for (int I = 0, Count = Mixed(Parts); I < Count; ++I)
 		{
 			const Clip& Is = M.Clips[Parts[I].Clip];
-			Sum += (Is.Feet[int(Phase * Is.Pictures) % Is.Pictures] >> Side & 1) * Parts[I].Much;
+			Sum += (Is.Feet[int(Part(Phase + Later * Cadence) * Is.Pictures) % Is.Pictures] >> Side & 1) * Parts[I].Much;
 		}
 		return Sum > 0.5f;
 	}
@@ -683,7 +760,8 @@ namespace FFPerson
 		Vec Hinge = (Knee - Joint).Cross(Ankle - Knee);
 		float Bent = std::atan2(Hinge.Length(), (Knee - Joint).Dot(Ankle - Knee));
 		if (Hinge.Dot(Now[L[Thigh]].R * (M.Rest[L[Thigh]].R.Back() * Vec{1, 0, 0})) < 0) { Hinge = -Hinge; Bent = -Bent; } // a blend may stretch it too far
-		Hinge = (Hinge.Length() > 0.012f ? Hinge : Ahead.Cross(Ankle - Joint)).Unit();
+		// A leg that is almost straight has no clear direction: then the knee looks ahead.
+		Hinge = (Ahead.Cross(Ankle - Joint).Unit().To(Hinge.Length() > 0.001f ? Hinge.Unit() : Vec{}, Smooth(0.005f, 0.05f, Hinge.Length()))).Unit();
 		const float Span = Clamp((Target - Joint).Length(), std::abs(Long - Lower) + 0.05f, Far);
 		const float Want = Pi - std::acos(Clamp((Long * Long + Lower * Lower - Span * Span) / (2 * Long * Lower), -1, 1));
 		const Quat Fold = Quat::Round(Hinge, Want - Bent);
@@ -697,7 +775,7 @@ namespace FFPerson
 	/// How far a foot is behind its hip along the way, in metres.
 	float PersonPose::Behind(Vec Joint, Vec Sole) const
 	{
-		return Mode.bMoving ? (Joint - Sole).Dot(Here.R.Back() * Velocity.Unit()) : 0;
+		return Mode.bMoving ? (Joint - Sole).Dot(Here.R.Back() * Going.Unit()) : 0;
 	}
 
 	// ---- hands

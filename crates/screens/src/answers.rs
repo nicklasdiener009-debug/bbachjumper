@@ -20,6 +20,9 @@ fn until(reach: &str) -> Option<&str> {
     reach.strip_prefix("stage:")
 }
 
+/// What makes a tall player small. It is no food: nothing but a wish of its own ever eats it.
+pub const BITE: &str = "millcap_bite";
+
 /// The one machine where goods are sold and bought.
 const MARKET: &str = "market_hall";
 
@@ -647,7 +650,22 @@ impl Screens {
             })
             .collect();
         json!({"parts": parts, "life": self.game.life, "food": self.game.food, "water": self.game.water,
-            "treating": self.game.treating})
+            "treating": self.game.treating, "small": self.game.small,
+            "clear": self.game.clear.map(|(m, eighth)| json!({"m": m, "eighth": eighth})), "bite": self.bite()})
+    }
+
+    /// Where players have two sizes: the bite that makes one small, how many are carried, and what goes into it, by the
+    /// recipe of which the least is missing.
+    fn bite(&self) -> Value {
+        if !self.game.two_sizes {
+            return Value::Null;
+        }
+        let missing =
+            |r: &&crate::Recipe| r.inputs.iter().filter(|i| (self.game.carries(&i.item) as f64) < i.amount).count();
+        let made = self.all.recipes.values().filter(|r| r.by_hand && r.outputs.iter().any(|o| o.item == BITE));
+        let from: Vec<&str> =
+            made.min_by_key(missing).into_iter().flat_map(|r| &r.inputs).map(|i| i.item.as_str()).collect();
+        json!({"item": BITE, "have": self.game.carries(BITE), "from": from})
     }
 
     /// Everything that some machine can make, for the planner's list.

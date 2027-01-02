@@ -49,7 +49,7 @@ impl Kind {
     ];
 }
 
-/// A sort of tree or rock.
+/// A sort of tree, rock or bush. A bush has no box: `half_mm` is 0.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ThingKind {
     pub name: String,
@@ -57,7 +57,7 @@ pub struct ThingKind {
     pub height_mm: u16,
 }
 
-/// A tree or a rock, inside its tile.
+/// A tree, a rock or a bush, inside its tile.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Thing {
     pub kind: u8,
@@ -330,8 +330,31 @@ impl Land {
     /// Calls `each` for every tree and rock whose box overlaps `area`: tile by tile from
     /// south to north and west to east, inside a tile in its own order.
     pub fn standing(&self, area: &Box3, each: &mut dyn FnMut(&ThingKind, Pos, &Box3)) {
+        let reach = self.kinds.iter().map(|k| i64::from(k.half_mm) * 255 * i64::from(self.scale) / 100).max().unwrap_or(0);
+        self.near(area, reach, false, &mut |kind, foot, solid| {
+            if solid.overlaps(area) {
+                each(kind, foot, solid);
+            }
+        });
+    }
+
+    /// Calls `each` for every bush whose foot lies in `area`, edges included, in the order of `standing`. Bushes
+    /// are the things without a box: they stop nobody, and `standing` and `solids` leave them out.
+    pub fn growing(&self, area: &Box3, each: &mut dyn FnMut(&ThingKind, Pos)) {
+        self.near(area, 0, true, &mut |kind, foot, _| {
+            let within = |low: i32, at: i32, high: i32| (low..=high).contains(&at);
+            if within(area.low.x, foot.x, area.high.x)
+                && within(area.low.y, foot.y, area.high.y)
+                && within(area.low.z, foot.z, area.high.z)
+            {
+                each(kind, foot);
+            }
+        });
+    }
+
+    /// All bushes, or else all trees and rocks, that can lie at most `reach` steps outside `area`.
+    fn near(&self, area: &Box3, reach: i64, bushes: bool, each: &mut dyn FnMut(&ThingKind, Pos, &Box3)) {
         let scale = i64::from(self.scale);
-        let reach = self.kinds.iter().map(|k| i64::from(k.half_mm) * 255 * scale / 100).max().unwrap_or(0);
         let corner = -i64::from(self.edge());
         let tile = i64::from(TILE_MM) * scale;
         let from = |low: i32| (i64::from(low) - reach - corner).div_euclid(tile).clamp(0, self.side as i64) as usize;
@@ -343,9 +366,10 @@ impl Land {
                 let things = &self.things[row * self.side + column];
                 let first = things.partition_point(|t| i64::from(t.z_cm) * 10 * scale < south);
                 for thing in things[first..].iter().take_while(|t| i64::from(t.z_cm) * 10 * scale <= north) {
-                    let (foot, solid) = self.thing_box(column, row, thing);
-                    if solid.overlaps(area) {
-                        each(&self.kinds[usize::from(thing.kind)], foot, &solid);
+                    let kind = &self.kinds[usize::from(thing.kind)];
+                    if (kind.half_mm == 0) == bushes {
+                        let (foot, solid) = self.thing_box(column, row, thing);
+                        each(kind, foot, &solid);
                     }
                 }
             }
