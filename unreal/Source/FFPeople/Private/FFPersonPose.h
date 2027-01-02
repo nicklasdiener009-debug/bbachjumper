@@ -121,6 +121,7 @@ namespace FFPerson
 			case Does::Treating: return HandTool::Roll;
 			case Does::Opening: case Does::Switching: case Does::Handling: case Does::Mounting: case Does::Dismounting: case Does::Stooping:
 			case Does::Dressing: case Does::Unsheathing: case Does::Sheathing: case Does::Whistling: return HandTool::None;
+			case Does::Digging: case Does::Reaping: return HandTool::None; // the spade or sickle is the thing in the hand
 			default: return W.Own.Keeps() ? HandTool::Hammer : HandTool::None;
 			}
 		}

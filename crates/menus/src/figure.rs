@@ -2,7 +2,7 @@
 //! the skin and the cloth in the colours of `ff_api::Look`.
 
 use crate::look::{read_png, rgb};
-use egui::{pos2, vec2, Color32, Context, Painter, Rect, TextureHandle, TextureOptions, Vec2};
+use egui::{pos2, vec2, Color32, Context, Painter, Pos2, Rect, TextureHandle, TextureOptions, Vec2};
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -44,6 +44,51 @@ struct Layer {
     tone: [f32; 3],
     /// Read when it is first seen, at full and at half size.
     sizes: RefCell<Option<[TextureHandle; 2]>>,
+}
+
+/// So much nearer the figure can be brought at most.
+const NEAREST: f32 = 2.4;
+
+/// How near somebody looks at a figure, and at which part of it. The default is the whole figure.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Close {
+    /// Times larger than the whole figure; below 1 counts as 1.
+    near: f32,
+    /// What is in the middle of the window, away from the middle of the figure, as a part of the figure.
+    shift: Vec2,
+}
+
+impl Close {
+    pub fn near(&self) -> f32 {
+        self.near.clamp(1.0, NEAREST)
+    }
+
+    /// Where the whole figure is painted, of which `window` shows its part.
+    pub fn place(&self, window: Rect) -> Rect {
+        let size = window.size() * self.near();
+        Rect::from_center_size(window.center() - self.shift * size, size)
+    }
+
+    /// The wheel over `at`: what is under the pointer stays there. `notches` above 0 brings nearer.
+    pub fn wheel(&mut self, window: Rect, at: Pos2, notches: f32) {
+        let before = self.place(window);
+        let under = (at - before.center()) / before.size();
+        self.near = (self.near() * 1.15_f32.powf(notches)).clamp(1.0, NEAREST);
+        self.shift = under - (at - window.center()) / (window.size() * self.near);
+        self.hold();
+    }
+
+    /// Pulled with the mouse by this much.
+    pub fn drag(&mut self, window: Rect, by: Vec2) {
+        self.shift -= by / (window.size() * self.near());
+        self.hold();
+    }
+
+    /// The window never leaves the figure.
+    fn hold(&mut self) {
+        let most = 0.5 - 0.5 / self.near();
+        self.shift = vec2(self.shift.x.clamp(-most, most), self.shift.y.clamp(-most, most));
+    }
 }
 
 pub struct Figure {
@@ -205,4 +250,27 @@ fn load(ctx: &Context, name: &str, pictures: Pictures) -> [TextureHandle; 2] {
     let load =
         |size: &str, p| ctx.load_texture(format!("figure {} {name} {size}", pictures.len()), p, TextureOptions::LINEAR);
     [load("full", full), load("half", half)]
+}
+
+#[cfg(test)]
+mod close_tests {
+    use super::*;
+
+    #[test]
+    fn what_is_under_the_pointer_stays_there_and_the_window_stays_on_the_figure() {
+        let window = Rect::from_min_size(pos2(100.0, 50.0), vec2(200.0, 400.0));
+        let mut close = Close::default();
+        assert_eq!(close.place(window), window);
+        let at = pos2(200.0, 150.0);
+        let under = |c: &Close| (at - c.place(window).min) / c.place(window).size();
+        let before = under(&close);
+        close.wheel(window, at, 3.0);
+        assert!(close.near() > 1.5 && (under(&close) - before).length() < 0.001, "{close:?}");
+        close.drag(window, vec2(5000.0, -5000.0));
+        assert!(close.place(window).contains_rect(window), "{close:?}");
+        close.wheel(window, at, 100.0);
+        assert_eq!(close.near(), NEAREST);
+        close.wheel(window, at, -100.0);
+        assert_eq!(close.place(window), window);
+    }
 }

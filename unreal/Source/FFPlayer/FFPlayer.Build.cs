@@ -6,6 +6,6 @@ public class FFPlayer : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "FFLink", "InputCore" });
-		PrivateDependencyModuleNames.AddRange(new[] { "Json" });
+		PrivateDependencyModuleNames.AddRange(new[] { "Json", "Slate", "SlateCore" });
 	}
 }
