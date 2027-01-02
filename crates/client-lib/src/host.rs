@@ -102,8 +102,10 @@ impl Host {
             json!({"name": p.name, "team": p.team, "online": p.online, "me": p.owner, "code": code, "out": p.out, "store": p.rights.may_store(), "dismantle": p.rights.may_dismantle(), "trade": p.rights.may_trade()})
         });
         let invited = self.owner.invited().into_iter().map(
-            |i| let r = i.rights;
-            json!({"name": i.name, "code": i.code.text(), "hours_left": i.hours_left, "store": r.may_store(), "dismantle": r.may_dismantle(), "trade": r.may_trade()}),
+            |i| {
+            let r = i.rights;
+            json!({"name": i.name, "code": i.code.text(), "hours_left": i.hours_left, "store": r.may_store(), "dismantle": r.may_dismantle(), "trade": r.may_trade()})
+        },
         );
         json!({
             "friends": state.open.friends, "far": state.open.far, "door": door, "people": people.collect::<Vec<_>>(),
