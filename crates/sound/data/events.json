@@ -262,6 +262,7 @@
     "RobStore": {"silent": "heard as Event.InSack, on a floor as FloorTried"},
     "DigCellar": "tool_shovel",
     "SteerSpider": "ratchet",
+    "Crank": "ratchet",
     "TakeSpider": "pick_up"
   },
   "ServerCommand": {
