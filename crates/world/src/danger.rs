@@ -102,8 +102,8 @@ impl World {
         let (mut told, mut hunts) = (vec![], vec![]);
         for (group, (found, _, who)) in groups {
             let was = old.get(&group).copied().unwrap_or_default();
-            // a rich team finds richer things: what counts is how many chests of its own time they fill
-            let chest = self.chest_worth_for(who[0], e.alarm.chest);
+            // richer rounds hold richer things: what counts is how many of its chests they fill
+            let chest = self.round_chest_worth(e.alarm.chest);
             let mut level = from.iter().filter(|least| found >= **least * chest && found > 0).count() as u8;
             if late && level > 0 {
                 level = (level + 1).min(MOST_DANGER);

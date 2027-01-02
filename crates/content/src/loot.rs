@@ -2,7 +2,7 @@
 //! things, each kind drawn on its own. What is really in one is drawn by `crates/world/src/spoils.rs`.
 use crate::{Amounts, Content, Form, ItemId, StageId};
 use serde::Deserialize;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// The recipes and plans that a chest holds come home as this.
 pub const DRAWING: &str = "old_drawing";
@@ -34,6 +34,8 @@ pub struct Wagon {
 #[derive(Clone, Debug, Deserialize)]
 struct Commission {
     kinds: Vec<String>,
+    /// No chest follows a wish any more; the tables still name the number.
+    #[allow(dead_code)]
     chance_pct: u32,
 }
 
@@ -125,14 +127,20 @@ impl Loot {
         &self.commission.kinds
     }
 
-    /// In percent of the usual chance, for a team whose players have asked for these.
-    pub fn asked(&self, wants: &BTreeSet<u8>, kind: &str) -> u32 {
-        let number = self.commission.kinds.iter().zip(1u8..).find(|(k, _)| *k == kind).map(|(_, n)| n);
-        if number.is_some_and(|n| wants.contains(&n)) {
-            self.commission.chance_pct
-        } else {
-            100
+    /// Of these chests, as (place, tier), the places where `kind` is likeliest, four at most.
+    pub fn places_with<'a>(&self, kind: &str, chests: impl Iterator<Item = (&'a str, u8)>) -> Vec<&'a str> {
+        // the best chance that a chest of this tier has at any stage
+        let chance = |tier| {
+            let of = self.crates.iter().filter(|((_, t), _)| *t == tier).flat_map(|(_, c)| &c.rare);
+            of.filter(|r| r.kind == kind).map(|r| u64::from(r.chance)).max().unwrap_or(0)
+        };
+        let mut places: BTreeMap<&str, u64> = BTreeMap::new();
+        for (place, tier) in chests {
+            *places.entry(place).or_default() += chance(tier);
         }
+        let mut places: Vec<(&str, u64)> = places.into_iter().filter(|(_, n)| *n > 0).collect();
+        places.sort_by_key(|(place, n)| (std::cmp::Reverse(*n), *place));
+        places.into_iter().take(4).map(|(place, _)| place).collect()
     }
 
     /// In percent of the usual chance. Several maps are parts of the same place, so `map` only has to end in the name.
@@ -216,7 +224,8 @@ mod tests {
         assert!(!of("settlement", 1).contains_key("recipe"));
         // each kind that somebody can ask for is in the best chest
         assert_eq!(loot.kinds().iter().filter(|k| best.contains_key(k.as_str())).count(), 8);
-        assert_eq!((loot.asked(&[2].into(), "plan"), loot.asked(&[2].into(), "recipe")), (150, 100));
+        let chests = [("yard", 1), ("crypt", 5), ("crypt", 5), ("mill", 5)];
+        assert_eq!(loot.places_with("recipe", chests.into_iter()), ["crypt", "mill"]);
         assert_eq!((loot.strength("kings_road", "key_part"), loot.strength("sunken_abbey", "recipe")), (0, 200));
         assert_eq!(loot.strength("somewhere", "recipe"), 100);
     }

@@ -421,7 +421,8 @@ fn gate(client: &Client) -> Value {
     let why = if !client.has_round_land() { "no_land" } else { party.and_then(|p| p.why.as_ref()).map_or("", word) };
     let (destinations, selected) = client.destinations();
     json!({"open": client.round_open(), "destinations": destinations, "selected": selected, "ready": ready, "others_ready": others, "why": why,
-        "kinds": client.content().expedition_loot().map(|l| l.kinds().to_vec()), "wants": client.wants()})
+        "kinds": client.content().expedition_loot().map(|l| l.kinds().to_vec()), "wants": client.wants(),
+        "known": client.known_places()})
 }
 
 /// The screens know more than the game carries out. The speed lever ends where the machine does,
