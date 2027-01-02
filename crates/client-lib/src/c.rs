@@ -15,7 +15,7 @@ use ff_client_core::c::{
     ff_frame, read_sized, read_text, round_maps, with, write_text, FfBlow, FfClient, FfFights, FfMe, FfOre, FfPoint,
     FfPos, FfRoundMap, FfSpell, FfSword,
 };
-use ff_drawing::{BatchHead, Good, Moved, Pile, Row};
+use ff_drawing::{BatchHead, Good, Moved, Pile, Row, Table};
 use ff_menus::c::{start, FfmMenus};
 use ff_menus::{Blow, Door, Fight, Rival, Spell};
 use ff_sound::{Head, Speaker, Volumes};
@@ -46,12 +46,17 @@ pub struct FfDraw {
     good_count: usize,
     moved: *const Moved,
     moved_count: usize,
+    scale: i32,
+    east: i32,
+    north: i32,
+    land: *const FfDraw,
 }
 
 /// What this library keeps with a running game.
 struct Guest {
     drawing: Drawing,
     face: FfDraw,
+    land: FfDraw,
     missing: CString,
 }
 
@@ -96,7 +101,7 @@ pub unsafe extern "C" fn ff_draw_models(client: *mut FfClient, marks: *const c_c
     // SAFETY: the caller passes a handle that is open, or null.
     unsafe {
         with(client, BAD_CALL, |c| {
-            c.guest = Some(Box::new(Guest { drawing, face: empty(), missing: CString::default() }));
+            c.guest = Some(Box::new(Guest { drawing, face: empty(), land: empty(), missing: CString::default() }));
             0
         })
     }
@@ -131,28 +136,14 @@ pub unsafe extern "C" fn ff_draw(client: *mut FfClient) -> *const FfDraw {
                 let placed: Vec<EntityId> = (c.events.iter())
                     .filter_map(|e| if let Event::Placed { entity, .. } = e { Some(*entity) } else { None })
                     .collect();
-                let t = g.drawing.show(&c.client, &built, &placed, &gone);
-                g.face = FfDraw {
-                    clock: t.clock,
-                    batches: t.batches.as_ptr(),
-                    batch_count: t.batches.len(),
-                    rows: t.rows.as_ptr(),
-                    row_count: t.rows.len(),
-                    piles: t.piles.as_ptr(),
-                    pile_count: t.piles.len(),
-                    goods: t.goods.as_ptr(),
-                    good_count: t.goods.len(),
-                    moved: t.moved.as_ptr(),
-                    moved_count: t.moved.len(),
-                    ..empty()
-                };
+                g.drawing.show(&c.client, &built, &placed, &gone);
+                let (scale, [east, north]) = (g.drawing.scale(), g.drawing.origin());
+                g.land = FfDraw { scale: 1, ..lists(&g.drawing.land_table) };
+                let land = if scale == 1 { null() } else { &raw const g.land };
+                g.face = FfDraw { scale, east, north, land, ..lists(&g.drawing.table) };
                 face = &raw const g.face;
                 // Who rides along is shown on the cart as it is drawn.
-                let drawn = t.moved.iter().map(|m| {
-                    let speed = m.data[1].abs() * std::f32::consts::TAU * ff_drawing::WHEEL;
-                    (EntityId(m.entity), [m.at.x, m.at.y, m.at.z], m.facing.turn, speed)
-                });
-                c.client.set_drawn_carts(drawn);
+                c.client.set_drawn_carts(g.drawing.carts());
             }
             c.guest = Some(kept);
             face
@@ -192,6 +183,23 @@ pub unsafe extern "C" fn ff_draw_missing(client: *mut FfClient) -> *const c_char
     }
 }
 
+fn lists(t: &Table) -> FfDraw {
+    FfDraw {
+        clock: t.clock,
+        batches: t.batches.as_ptr(),
+        batch_count: t.batches.len(),
+        rows: t.rows.as_ptr(),
+        row_count: t.rows.len(),
+        piles: t.piles.as_ptr(),
+        pile_count: t.piles.len(),
+        goods: t.goods.as_ptr(),
+        good_count: t.goods.len(),
+        moved: t.moved.as_ptr(),
+        moved_count: t.moved.len(),
+        ..empty()
+    }
+}
+
 fn empty() -> FfDraw {
     FfDraw {
         size: size_of::<FfDraw>() as u32,
@@ -206,6 +214,10 @@ fn empty() -> FfDraw {
         good_count: 0,
         moved: null(),
         moved_count: 0,
+        scale: 1,
+        east: 0,
+        north: 0,
+        land: null(),
     }
 }
 
