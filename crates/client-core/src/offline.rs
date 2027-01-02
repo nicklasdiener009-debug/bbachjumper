@@ -160,7 +160,9 @@ impl Offline {
                 view.does.look = look;
                 return Ok(());
             }
-            PlayerCommand::Remove { entity } => return self.remove(view, entity),
+            PlayerCommand::Remove { entity } | PlayerCommand::RemoveSpilling { entity } => {
+                return self.remove(view, entity)
+            }
             PlayerCommand::Replace { entity, kind } => return self.relay(view, entity, kind),
             PlayerCommand::Refit { entity, kind } => return self.refit(view, entity, kind),
             PlayerCommand::RemoveMany { entities } => {
@@ -170,7 +172,7 @@ impl Offline {
                 }
                 return Ok(());
             }
-            PlayerCommand::SetRecipe { entity, recipe } => {
+            PlayerCommand::SetRecipe { entity, recipe } | PlayerCommand::SetRecipeSpilling { entity, recipe } => {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::SetRecipe { entity, recipe })
             }
@@ -210,6 +212,10 @@ impl Offline {
             PlayerCommand::SetStoreLimit { entity, item, most } => {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::SetStoreLimit { entity, item, most })
+            }
+            PlayerCommand::SetStoreLabel { entity, label } => {
+                let (site, entity) = one(view, entity)?;
+                (site, SiteChange::SetStoreLabel { entity, label })
             }
             PlayerCommand::Upgrade { entity } => {
                 let (site, entity) = one(view, entity)?;

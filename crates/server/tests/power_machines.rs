@@ -141,6 +141,20 @@ fn two_players_put_up_every_power_and_water_machine() {
                 let power = s.players[player].client.power(mill).unwrap();
                 assert!(power.supply > 0 && power.demand > 0, "{power:?}");
             }
+            // Taking it down would lose the water, as no other tank is joined. The intake keeps giving more, so the
+            // yes goes with the taking down itself and nothing can run in between.
+            let refused = Err(Refusal::WouldSpill {});
+            assert_eq!(s.attempt(who, PlayerCommand::Remove { entity: cistern }), refused);
+            s.act(who, PlayerCommand::RemoveSpilling { entity: cistern });
+            s.until(40, "gone for both", |s| {
+                [ada, bob].iter().all(|p| s.players[*p].client.machine(cistern).is_none())
+            });
+            built.retain(|(id, _)| *id != "cistern");
+            let cistern = put_at(&mut s, who, "cistern", (10..22).map(|north| (spot.x - 1000, spot.z + north * 1000)));
+            built.push(("cistern", cistern));
+            s.conjure(who, &["plank", "peg", "copper_foil"]);
+            let pipe = line(&s, "pipe_1", (intake, "water_intake", "pipe_out"), (cistern, "cistern", "pipe_in"));
+            s.act(who, pipe);
             // The cistern waters a coal engine, and it gives force once it has coal.
             // Walk round the windmill to get nearer first.
             let z = s.players[who].client.me().pos.z;

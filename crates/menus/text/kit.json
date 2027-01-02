@@ -23,6 +23,7 @@
 	"refused.not_unlocked": "Your team has not unlocked that yet.",
 	"refused.not_enough_items": "You don't carry enough for that.",
 	"refused.no_room": "There is no room for it.",
+	"refused.would_spill": "Liquid would be lost, and no joined tank has room for it.",
 	"refused.not_possible_here": "That can't be done here.",
 	"refused.only_small": "Only small hands can do that.",
 	"refused.not_while_riding": "Get down first.",

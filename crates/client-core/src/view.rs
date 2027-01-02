@@ -1861,6 +1861,14 @@ impl View {
     }
 
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
+        // The yes to losing liquid changes nothing about who may do it.
+        match *command {
+            PlayerCommand::RemoveSpilling { entity } => return self.can(&PlayerCommand::Remove { entity }),
+            PlayerCommand::SetRecipeSpilling { entity, recipe } => {
+                return self.can(&PlayerCommand::SetRecipe { entity, recipe })
+            }
+            _ => {}
+        }
         // As the server: what is built is worked by small hands, where the sizes differ.
         let loose = matches!(command, PlayerCommand::Take { entity, .. } if self.parcels.contains_key(entity));
         if self.land.scale() > 1 && command.needs_small() && !loose && self.walker.size != BodySize::Small {
@@ -1910,7 +1918,7 @@ impl View {
                 let (answer, cost) = self.ask(command);
                 return answer.map(|()| cost.unwrap_or_default());
             }
-            PlayerCommand::Remove { entity } => {
+            PlayerCommand::Remove { entity } | PlayerCommand::RemoveSpilling { entity } => {
                 self.touch(*entity, self.build_reach())?;
             }
             PlayerCommand::RemoveMany { entities } => {
@@ -1921,7 +1929,7 @@ impl View {
                     self.can(&PlayerCommand::Remove { entity })?;
                 }
             }
-            PlayerCommand::SetRecipe { entity, recipe } => {
+            PlayerCommand::SetRecipe { entity, recipe } | PlayerCommand::SetRecipeSpilling { entity, recipe } => {
                 self.touch(*entity, self.build_reach())?;
                 if let Some(recipe) = recipe {
                     self.may(|u| u.recipes.contains(recipe))?;
@@ -1984,6 +1992,7 @@ impl View {
             PlayerCommand::SetSpeed { entity, .. }
             | PlayerCommand::SetFilter { entity, .. }
             | PlayerCommand::SetStoreLimit { entity, .. }
+            | PlayerCommand::SetStoreLabel { entity, .. }
             | PlayerCommand::SetSignal { entity, .. } => {
                 self.touch(*entity, self.build_reach())?;
             }

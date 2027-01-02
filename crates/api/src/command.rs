@@ -209,6 +209,13 @@ wire_enum! {
         /// so that `Some(0)` there keeps everything else out. `most` `None` lifts the limit. What is in
         /// the store stays, and hands and belts are stopped alike.
         123 SetStoreLimit { entity: EntityId, item: Option<ItemId>, most: Option<u32> },
+        /// What is written on a store, for everybody who sees it; empty takes it off. See `fits_label`.
+        127 SetStoreLabel { entity: EntityId, label: String },
+        /// `Remove` with the player's yes to losing liquid: it goes into joined tanks as far as there is room, and
+        /// the rest is lost. `Remove` itself is refused then.
+        128 RemoveSpilling { entity: EntityId },
+        /// `SetRecipe` with the same yes.
+        131 SetRecipeSpilling { entity: EntityId, recipe: Option<RecipeId> },
         /// When a clutch of a shaft line opens by itself: 1 first, up to 3, and 0 never.
         49 SetRank { entity: EntityId, rank: u8 },
         /// Ties a signal rope between two things of the team, or cuts it. From a store, tank, belt or machine to a
@@ -426,6 +433,9 @@ impl PlayerCommand {
             | Self::SetRank { .. }
             | Self::SetFilter { .. }
             | Self::SetStoreLimit { .. }
+            | Self::SetStoreLabel { .. }
+            | Self::RemoveSpilling { .. }
+            | Self::SetRecipeSpilling { .. }
             | Self::Crank { .. }
             | Self::SetSignal { .. }
             | Self::Wire { .. }
@@ -665,6 +675,8 @@ wire_enum! {
         /// Lies on the ground, or was hit a moment ago.
         23 NotWhileFighting {},
         24 AlreadySmall {},
+        /// Liquid would be lost, and no joined tank has room for it: see `PlayerCommand::RemoveSpilling`.
+        25 WouldSpill {},
     }
 }
 

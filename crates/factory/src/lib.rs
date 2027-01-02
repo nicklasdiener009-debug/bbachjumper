@@ -38,6 +38,7 @@
 
 mod belt;
 mod clock;
+mod drain;
 mod fields;
 mod flow;
 mod look;
@@ -336,6 +337,36 @@ impl Factory {
     /// other things.
     pub fn limits(&self, entity: EntityId) -> &[(Option<ItemId>, u32)] {
         self.site_of(entity).map_or(&[], |s| s.limits(entity))
+    }
+
+    /// What a player has written on a store: see `PlayerCommand::SetStoreLabel`. Empty without a label.
+    pub fn label(&self, entity: EntityId) -> &str {
+        self.site_of(entity).map_or("", |s| s.label(entity))
+    }
+
+    /// The liquids in this, and of each how much would go into joined tanks and how much would be lost, were it
+    /// taken down or set to another recipe now. In litres; empty for what holds none.
+    pub fn liquid_at_risk(&self, content: &Content, entity: EntityId) -> Vec<(ItemId, u32, u32)> {
+        self.site_of(entity).map_or(vec![], |s| s.liquid_at_risk(content, entity, &[], &mut Default::default()))
+    }
+
+    /// Would taking all of these down together lose liquid? Their own tanks take none of it, and what one of
+    /// them drains takes room from the next.
+    pub fn taking_down_spills(&self, content: &Content, going: &[EntityId]) -> bool {
+        let mut rooms = BTreeMap::new();
+        going.iter().any(|e| {
+            let Some(site) = self.sites.iter().position(|s| s.built.contains_key(e)) else { return false };
+            let room = rooms.entry(site).or_default();
+            self.sites[site].liquid_at_risk(content, *e, going, room).iter().any(|l| l.2 > 0)
+        })
+    }
+
+    /// Would `change`, a change of recipe, lose liquid that no joined tank takes?
+    pub fn recipe_spills(&self, content: &Content, site: SiteId, change: &SiteChange) -> bool {
+        let SiteChange::SetRecipe { entity, .. } = change else { return false };
+        let Ok(plan) = self.plan(content, site, change) else { return false };
+        let s = &self.sites[usize::from(site.0)];
+        s.would_lose_liquid(content, &plan) && self.liquid_at_risk(content, *entity).iter().any(|l| l.2 > 0)
     }
 
     /// The items that stand first when the goods of a store are shown, as the players arranged

@@ -149,3 +149,28 @@ fn a_limit_on_a_chest_holds_for_both_players() {
     let cy = s.join("Ada", 0);
     s.until(30, "the limit is kept", |s| s.players[cy].client.store_limits(chest) == [(Some(plank), 3)]);
 }
+
+/// One writes on a chest, the other reads it, and it is still there after the server has come back.
+#[test]
+fn a_label_on_a_chest_is_read_by_both_players() {
+    let mut s = Stage::new("store_label", FAST);
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    s.conjure(ada, &["plank", "peg", "brick"]);
+    let at = s.players[ada].client.me().pos;
+    let place = s.players[ada].placing("chest", at.x + 4000, at.z);
+    let chest = s.build(ada, place);
+    s.act(ada, PlayerCommand::SetStoreLabel { entity: chest, label: "Nails".into() });
+    s.until(10, "Bob reads it", |s| s.players[bob].client.store_label(chest) == "Nails");
+    let broken = PlayerCommand::SetStoreLabel { entity: chest, label: "two\nlines".into() };
+    assert!(s.attempt(bob, broken).is_err());
+    // The copies are compared with the server once a second.
+    s.run(180);
+    s.assert_mirrors(ada, 1);
+    s.assert_mirrors(bob, 1);
+    s.players.clear();
+    s.server.take();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    s.start(open());
+    let cy = s.join("Ada", 0);
+    s.until(30, "the label is kept", |s| s.players[cy].client.store_label(chest) == "Nails");
+}

@@ -192,6 +192,7 @@ enum {
     FF_ONLY_SMALL = 18, /* building and working what is built is for small hands */
     FF_NO_ROOM_TO_GROW = 20, FF_NOT_WHILE_RIDING = 21, FF_NOT_WHILE_HAULING = 22, FF_NOT_WHILE_FIGHTING = 23,
     FF_ALREADY_SMALL = 24,
+    FF_WOULD_SPILL = 25,
     FF_TURNS_BACK = 100, /* only FfLook: the line would run back over itself */
     FF_BAD_CALL = -1 /* a NULL handle, a wrong size, or a mistake inside the library */
 };

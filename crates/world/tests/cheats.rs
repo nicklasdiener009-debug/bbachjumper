@@ -349,7 +349,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
     // Now and then the hour that is really coming.
     let hour = w.raids().next_hour().filter(|_| yes).map_or(amount, |h| h.0);
     let clock = ClockId(rng.below(4) as u16);
-    match rng.below(94) {
+    match rng.below(97) {
         0 => C::Place {
             kind: BuildKind::Machine { id: MachineId(any(rng, c.machines.len())) },
             pos,
@@ -456,6 +456,9 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         86 => C::Wire { from: entity, to: other, on: yes },
         87 => C::SetSignal { entity, signal: if yes { Signal::Works {} } else { Signal::Any {} } },
         92 => C::SetStoreLimit { entity, item: yes.then_some(item), most: (small > 5).then_some(amount) },
+        94 => C::SetStoreLabel { entity, label: if yes { "Mine".into() } else { String::new() } },
+        95 => C::RemoveSpilling { entity },
+        96 => C::SetRecipeSpilling { entity, recipe: yes.then(|| RecipeId(any(rng, c.recipes.len()))) },
         88 => C::TreatMate { mate: PlayerId(rng.below(8) as u32) },
         89 => C::Coax { animal: rng.below(20_000) as u16 },
         90 => C::TurnHour { storm: yes },
@@ -655,7 +658,13 @@ fn a_stranger_changes_nothing_that_is_not_theirs() {
             // Ada's team goes on with its own work.
             if n % 5 == 0 {
                 let command = aimed(&g.w, ada, &mut rng);
-                if matches!(command, PlayerCommand::Remove { .. } | PlayerCommand::RemoveMany { .. }) && n % 8 != 0 {
+                if matches!(
+                    command,
+                    PlayerCommand::Remove { .. }
+                        | PlayerCommand::RemoveMany { .. }
+                        | PlayerCommand::RemoveSpilling { .. }
+                ) && n % 8 != 0
+                {
                     continue; // or soon nothing would be left
                 }
                 let text = format!("{command:?}");
