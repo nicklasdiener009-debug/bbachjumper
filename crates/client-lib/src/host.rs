@@ -3,7 +3,7 @@
 
 use crate::lobby::{is_private_link, own_addresses};
 use crate::router::{is_shared, Asked, Hole, Routers};
-use ff_server::{Owner, Rights, Wish};
+use ff_server::{Owner, Wish};
 use serde_json::{json, Value};
 use std::net::Ipv4Addr;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
@@ -98,22 +98,18 @@ impl Host {
         };
         let people = self.owner.people().into_iter();
         let people = people.map(|p| {
-            let rights = rights(p.rights);
             let code = p.back_with.map(|c| c.text().to_owned());
-            json!({"name": p.name, "team": p.team, "online": p.online, "me": p.owner, "code": code, "out": p.out, "rights": rights})
+            json!({"name": p.name, "team": p.team, "online": p.online, "me": p.owner, "code": code, "out": p.out, "store": p.rights.may_store(), "dismantle": p.rights.may_dismantle(), "trade": p.rights.may_trade()})
         });
         let invited = self.owner.invited().into_iter().map(
-            |i| json!({"name": i.name, "code": i.code.text(), "rights": rights(i.rights), "hours_left": i.hours_left}),
+            |i| let r = i.rights;
+            json!({"name": i.name, "code": i.code.text(), "hours_left": i.hours_left, "store": r.may_store(), "dismantle": r.may_dismantle(), "trade": r.may_trade()}),
         );
         json!({
             "friends": state.open.friends, "far": state.open.far, "door": door, "people": people.collect::<Vec<_>>(),
             "invited": invited.collect::<Vec<_>>(),
         })
     }
-}
-
-fn rights(rights: Rights) -> Value {
-    json!({"store": rights.may_store(), "dismantle": rights.may_dismantle(), "trade": rights.may_trade()})
 }
 
 /// One world at a time deals with the router.
