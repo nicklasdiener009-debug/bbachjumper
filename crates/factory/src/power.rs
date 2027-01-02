@@ -357,7 +357,7 @@ impl Site {
                 }
             }
             What::Engine(e) => {
-                let pace = if node.on && drawn && !e.free { u64::from(e.burns) * load / 100 } else { 0 };
+                let pace = if node.on && drawn && !e.free { (u64::from(e.burns) * load).div_ceil(100) } else { 0 };
                 if pace != e.run.pace {
                     e.run.set_pace(now, pace, e.burning.is_some());
                     self.floor.clock.call(n, now + 1);

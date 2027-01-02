@@ -812,7 +812,7 @@ impl Slow {
                     };
                     let t = i64::from(self.touch(n).fuel_pct);
                     let burns = (i64::from(self.percent(n).1) * 100 + t - 1) / t;
-                    self.working_parts(n).into_iter().fold(burns, slower) * n.fire / 100
+                    (self.working_parts(n).into_iter().fold(burns, slower) * n.fire + 99) / 100
                 }
                 None => 0,
             };

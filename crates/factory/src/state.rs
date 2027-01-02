@@ -883,13 +883,17 @@ impl Site {
         Ok(())
     }
 
-    /// Who made some machines with which master works, and how far they are refined.
+    /// How far the fires of each network are turned down.
     fn read_spared(&mut self, r: &mut Reader) -> Result<(), Bad> {
         let mut list = read::<BTreeMap<EntityId, u8>>(r)?;
         check(!list.is_empty())?;
         for k in 0..self.nets.len() {
             let net = &mut self.nets[k];
-            if let (false, false, Some(spared)) = (net.members.is_empty(), net.stale, list.remove(&net.id)) {
+            // Free places have an id too: that of entity 0.
+            if net.members.is_empty() || net.stale {
+                continue;
+            }
+            if let Some(spared) = list.remove(&net.id) {
                 check((1..=100).contains(&spared) && spared % 5 == 0)?;
                 net.spared = spared;
             }
@@ -897,6 +901,7 @@ impl Site {
         check(list.is_empty())
     }
 
+    /// Who made some machines with which master works, and how far they are refined.
     fn read_wrought(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         let list = Vec::<Wrought>::get(r)?;
         check(!list.is_empty() || r.left() > 0)?;
