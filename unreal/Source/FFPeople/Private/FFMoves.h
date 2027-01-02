@@ -23,6 +23,9 @@ namespace FFPerson
 		Treating, Mounting, Dismounting, Stooping, Dressing, Unsheathing, Sheathing, Whistling, Smithing, Swinging,
 		Listening, // to a dowsing rod, held in both hands like a load
 		Shrinking, // eats a Millcap Bite, and is small after it
+		// The drawing's own: gathering told apart by the tool in the hand, see `ByTool`.
+		Digging,
+		Reaping,
 		Many };
 
 	/// The library's numbers of `Treating` and of the last one.
@@ -80,7 +83,8 @@ namespace FFPerson
 	/// Work with movements of its own for the own eyes, `PersonPose::WorkSeen`: there no arm is lifted into the picture.
 	constexpr bool SeenAtWork(Does What)
 	{
-		return What == Does::Gathering || What == Does::Crafting || What == Does::Chopping || What == Does::Mining || What == Does::Stooping;
+		return What == Does::Gathering || What == Does::Crafting || What == Does::Chopping || What == Does::Mining || What == Does::Stooping
+			|| What == Does::Digging || What == Does::Reaping;
 	}
 
 	/// Whether the thing of an act is in the hand already, and still: who stoops takes it up and puts it into the bag, and a
@@ -94,7 +98,7 @@ namespace FFPerson
 	{
 		Idle, WalkSlow, Walk, WalkFast, Jog, Run, Air, Carry, Hold, Build, Take, Crank, Gather, Craft, Chop, Mine,
 		// Single acts. A file without them is older: then the nearest of those above stands in.
-		Door, Lever, Handle, Eat, Drink, Bandage, Mount, Stoop, Dress, Draw, Stow, Whistle, Smith, Bite, ClipCount
+		Door, Lever, Handle, Eat, Drink, Bandage, Mount, Stoop, Dress, Draw, Stow, Whistle, Smith, Bite, Dig, Reap, ClipCount
 	};
 	extern const char* const ClipNames[ClipCount];
 

@@ -180,6 +180,18 @@ class People(unittest.TestCase):
             found = re.search(rf"\b{name} = (-?[0-9.]+)f?[,;]", code)
             self.assertEqual(float(found.group(1)), rules[f"fight_arms_{key}"] / part, name)
 
+    def test_every_spade_and_sickle_is_known_by_its_name(self):
+        """The drawing tells digging and reaping apart by the end of the item's name, see FFDoings.h."""
+        kinds = {}
+        for file in (UNREAL.parent / "content/data/items").glob("*.json"):
+            told = json.loads(file.read_text())
+            for item in told if isinstance(told, list) else told["items"]:
+                kinds[item["id"]] = (item.get("tool") or {}).get("kind")
+        for kind in ("spade", "sickle"):
+            named = {name for name in kinds if name.endswith("_" + kind)}
+            self.assertEqual(named, {name for name, is_ in kinds.items() if is_ == kind})
+            self.assertTrue(named)
+
     def test_a_long_walk(self):
         """Starts, stops, curves, sideways, back, work, a load and a leap."""
         for rate in (30, 60, 144):
