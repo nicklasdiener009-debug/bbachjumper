@@ -174,11 +174,13 @@ const SCALE: u32 = 83;
 const WORKS: u32 = 88;
 /// Coins the shop has taken. Only there once somebody has bought.
 const RETIRED: u32 = 93;
+/// Which fights are among the small. Only there while there is one.
+const SMALL_FIGHTS: u32 = 101;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 77] = [
+const LAYOUTS: [(u32, u16); 78] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -256,6 +258,7 @@ const LAYOUTS: [(u32, u16); 77] = [
     (CRANKS, 1),
     (SCALE, 1),
     (RETIRED, 1),
+    (SMALL_FIGHTS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -383,6 +386,7 @@ impl World {
             !self.cranks.is_empty(),
             self.scale() != 1 || self.small().next().is_some(),
             self.retired > 0,
+            !self.fights.small_groups().is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -412,6 +416,7 @@ impl World {
             CARTS => self.carts.write(out),
             RAIDS => self.hours.write(out),
             FIGHTS => self.fights.write(out),
+            SMALL_FIGHTS => self.fights.write_small(out),
             ORDERS => self.contracts.write(out),
             GEAR => self.fights.write_gear(out),
             PIECES => self.fights.write_pieces(out),
@@ -538,6 +543,7 @@ impl World {
         let aims = parts.remove(&(AIMS, 0));
         let tracks = parts.remove(&(TRACKS, 0));
         let cranks = parts.remove(&(CRANKS, 0));
+        let small_fights = parts.remove(&(SMALL_FIGHTS, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
         let arrows = parts.remove(&(ARROWS, 0));
@@ -618,6 +624,9 @@ impl World {
         world.hours = read("raids", part(RAIDS, 0)?, names, |r| new.read(now, r))?;
         if let Ok(bytes) = part(FIGHTS, 0) {
             world.fights = read("fights", bytes, None, |r| Fights::read(&c, scale, step, r))?;
+        }
+        if let Some(bytes) = small_fights {
+            read("small fights", bytes, None, |r| world.fights.read_small(r))?;
         }
         if let Some(bytes) = gear {
             read("gear", bytes, None, |r| world.fights.read_gear(r))?;
@@ -1114,5 +1123,18 @@ impl World {
     /// What became of each item outside the factories.
     pub fn balance(&self) -> &BTreeMap<ItemId, Balance> {
         &self.balance
+    }
+}
+
+#[cfg(test)]
+mod numbers {
+    use super::*;
+
+    /// The server writes its own sections behind those of the world (`ff-server`, `game.rs`). One number for two of
+    /// them and no save can be written.
+    #[test]
+    fn no_section_of_the_world_has_a_number_of_the_server() {
+        let of_the_server = [31, 82, 89, 90, 100];
+        assert!(LAYOUTS.iter().all(|(id, _)| !of_the_server.contains(id)));
     }
 }

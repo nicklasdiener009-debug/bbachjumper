@@ -230,7 +230,7 @@ impl World {
         let place = self.fights.place(who);
         let mut struck = match place {
             Some((g, i)) => self.fights.groups[g].fight.fighters[i],
-            None => self.fights.newcomer(who, body, &self.field_at(body.pos)),
+            None => self.fights.newcomer(who, body, &self.field_at(body)),
         };
         struck.spare = self.ready(who, Ability::LastChance);
         Some((place, struck))

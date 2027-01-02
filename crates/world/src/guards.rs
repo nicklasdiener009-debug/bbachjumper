@@ -269,9 +269,13 @@ impl World {
                 Some(e) => e.guards.get(&id).map(|g| (g.pos, g.turn))?,
                 None => self.sparring_guard(id)?,
             };
-            return Some(Body { pos, turn, team: TEAM });
+            return Some(Body { pos, turn, team: TEAM, scale: self.scale() });
         }
-        self.players.get(id).map(|p| Body { pos: p.pos, turn: p.input.turn, team: i64::from(p.team.0) })
+        let scale = self.scale();
+        self.players.get(id).map(|p| {
+            let (turn, team) = (p.input.turn, i64::from(p.team.0));
+            Body { pos: p.pos, turn, team, scale: p.size.factor(scale) }
+        })
     }
 
     /// Where a fight has taken a guard.
