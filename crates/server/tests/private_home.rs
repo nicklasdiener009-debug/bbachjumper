@@ -250,6 +250,10 @@ fn a_private_home_remembers_its_land() {
     knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
     let fine = s.content.balance["home_scale"] as i32;
     assert_eq!(s.server().game().world.map().scale(), fine, "a new private home is finer");
+    // What an engine draws is told in millimetres of the land, as its files have it.
+    let there = s.server().game().world.map();
+    assert_eq!(there.blocks().unscaled().write(), s.map.blocks().write());
+    assert_eq!(there.drawn_blocks().unscaled().write().is_empty(), s.map.drawn_blocks().write().is_empty());
     assert!(!s.server().land_changed());
     restart(&mut s, home(true));
     assert!(!s.server().land_changed(), "the same land");

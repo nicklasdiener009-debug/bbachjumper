@@ -149,7 +149,8 @@ namespace
 	/// Whether a place of our files, in millimetres of the land, is this one of the game, in those of a builder.
 	bool IsAt(const FIntVector& Of, const FfPos& Here)
 	{
-		return (FVector(Of) * FFPlace::Scale()).Equals(FVector(Here.x, Here.y, Here.z), 0.5);
+		// On a finer land a place of a mine, which is as big as what is built, may be told a little off.
+		return (FVector(Of) * FFPlace::Scale()).Equals(FVector(Here.x, Here.y, Here.z), FFPlace::Scale() - 0.5);
 	}
 
 	/// A bare box of ten metres and more has no size to the eye. So it gets a foot, a course of stone every few metres and

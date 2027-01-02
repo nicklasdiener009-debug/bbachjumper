@@ -2120,14 +2120,16 @@ pub unsafe extern "C" fn ff_tile(client: *mut FfClient, column: u32, row: u32) -
 /// See the header.
 #[no_mangle]
 pub unsafe extern "C" fn ff_buildings(client: *mut FfClient, bytes: *mut u8, room: usize) -> usize {
-    unsafe { with(client, 0, |c| write_list(c.client.land().drawn_blocks().write().into_iter(), bytes, room)) }
+    unsafe {
+        with(client, 0, |c| write_list(c.client.land().drawn_blocks().unscaled().write().into_iter(), bytes, room))
+    }
 }
 
 /// # Safety
 /// See the header.
 #[no_mangle]
 pub unsafe extern "C" fn ff_land_buildings(client: *mut FfClient, bytes: *mut u8, room: usize) -> usize {
-    unsafe { with(client, 0, |c| write_list(c.client.land().blocks().write().into_iter(), bytes, room)) }
+    unsafe { with(client, 0, |c| write_list(c.client.land().blocks().unscaled().write().into_iter(), bytes, room)) }
 }
 
 /// # Safety

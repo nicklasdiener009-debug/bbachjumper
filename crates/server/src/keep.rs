@@ -214,6 +214,9 @@ fn keep_on(folder: &Path, mend: bool, stop: &Stop) -> Result<(), String> {
     let mut options = settings.options(&rounds).map_err(|e| format!("{}: {e}", file.display()))?;
     let desk = Owner::default();
     options.desk = Some(desk.clone());
+    // The lands of private homes, so that one that was moved here opens.
+    let shelf = files(&folder.join("maps/shelf"), ".ffmap");
+    options.shelf = shelf.iter().map(|f| map(&content, f).map(Arc::new)).collect::<Result<Vec<_>, _>>()?;
 
     let (world, kept) = (folder.join("world"), folder.join("copies"));
     let (mut wait, mut mend, mut copied) = (Duration::from_secs(1), mend, false);
