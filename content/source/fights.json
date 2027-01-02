@@ -244,7 +244,7 @@
   {"id": "fight_arm_uppercut_more_pct", "value": 30, "unit": "percent", "min": 0, "max": 100, "note": "A punch from below takes so much more of one who is ducked or reels."},
   {"id": "fight_arm_overhand_more_pct", "value": 15, "unit": "percent", "min": 0, "max": 100, "note": "A heavy punch from above."},
   {"id": "fight_arm_overhand_slow_pct", "value": 30, "unit": "percent", "min": 0, "max": 100, "note": "So much longer that one is to come back from."},
-  {"id": "fight_arm_elbow_mm", "value": 650, "unit": "mm", "min": 0, "max": 900, "note": "Bodies so close are struck with the elbow. 0: never."},
+  {"id": "fight_arm_elbow_mm", "value": 700, "unit": "mm", "min": 0, "max": 900, "note": "Bodies so close are struck with the elbow. 0: never."},
   {"id": "fight_arm_elbow_breath", "value": 10, "unit": "points", "min": 0, "max": 50, "note": "Breath that the elbow takes on top."},
   {"id": "fight_duck_steps", "value": 9, "unit": "steps", "min": 0, "max": 60, "note": "So long until somebody is all the way down. 0: nobody ducks."},
   {"id": "fight_duck_tall_pct", "value": 68, "unit": "percent", "min": 50, "max": 100, "note": "How high somebody is who ducks."},

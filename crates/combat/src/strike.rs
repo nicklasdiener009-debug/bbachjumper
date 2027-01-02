@@ -187,9 +187,9 @@ fn arm_pct(r: &Rules, by: &Fighter, struck: &Fighter) -> i64 {
     }
     pct
 }
-/// Is the bare arm so close that it is the elbow that lands?
-fn elbow(r: &Rules, by: &Fighter, struck: &Fighter) -> bool {
-    r.weapon_is_fists(by) && !by.stab && hyp(by.x - struck.x, by.z - struck.z) <= r.arm.elbow_mm * MM
+/// Did a bare arm land from so close that it was the elbow? `stood` is where its owner was when it touched.
+pub(crate) fn elbow(r: &Rules, stood: (i64, i64), struck: &Fighter) -> bool {
+    hyp(stood.0 - struck.x, stood.1 - struck.z) <= r.arm.elbow_mm * MM
 }
 /// Puts somebody on the ground, unless they have only just got up. Says whether it did.
 pub fn knock_down(r: &Rules, f: &mut Fighter) -> bool {
@@ -335,7 +335,9 @@ fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
             }
         }
         RECOVER => {
-            if f.t >= k.next_after && wind_up(r, f, i, side) {
+            // after an overhand the arm is slow to do anything, not only to come to rest
+            let slow = if overhand(r, f) { 100 + r.arm.overhand_slow_pct } else { 100 };
+            if f.t * 100 >= k.next_after * slow && wind_up(r, f, i, side) {
                 return;
             }
             let long = match (f.spent, f.stab) {
@@ -346,12 +348,12 @@ fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
                 / 100
                 * if heavy(r, f) { r.punch.heavy_recover_pct } else { 100 }
                 / 100
-                * if overhand(r, f) { 100 + r.arm.overhand_slow_pct } else { 100 }
+                * slow
                 / 100
                 // whoever is weighed down is slower to be ready again
                 * 100
                 / r.light(f).max(1);
-            if guard && f.t >= k.guard_after || f.t >= long {
+            if guard && f.t * 100 >= k.guard_after * slow || f.t >= long {
                 f.enter(FREE);
                 f.spent = 0;
             }
@@ -764,10 +766,6 @@ pub fn landed(r: &Rules, by: &mut Fighter, struck: &mut Fighter, throws: Option<
     if !struck.alive || struck.bare {
         return;
     }
-    if throws.is_none() && elbow(r, by, struck) {
-        struck.stamina = (struck.stamina - r.arm.elbow_breath * 1000).max(0);
-        struck.rest = 0;
-    }
     if throws == Some(true) {
         let (h, push) = (hyp(way.x, way.z).max(1), r.grab.push_mm_s * MM);
         struck.push(r, way.x * push / h, way.z * push / h);
@@ -830,7 +828,8 @@ pub fn wound(r: &Rules, f: &mut Fighter, part: usize, damage: i64, d: V3) -> boo
     // a blow breaks off a wind-up, but never a strike that is already committed: that would reward the faster connection
     if matches!(f.phase, WIND | FREE | KICK_PHASE) {
         f.enter(RECOVER);
-        f.spent = 1;
+        // a flinch is not the end of the blow before
+        (f.spent, f.act) = (1, 0);
         f.t = r.strike.next_after.min(r.strike.guard_after) - r.strike.flinch
     }
     if f.life == 0 {
