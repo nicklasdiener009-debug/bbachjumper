@@ -10,6 +10,7 @@ mod marks;
 mod outline;
 mod patch;
 mod record;
+mod stores;
 mod ways;
 
 use ff_api::{Box3, BuildKind, EntityId, Ground, PortRef, Refusal, SiteId, Solids, TeamId};

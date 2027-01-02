@@ -81,3 +81,31 @@ fn a_full_bag_loses_nothing_to_making() {
     assert_eq!(s.players[bob].has("oak_log"), logs - 2);
     assert_eq!((s.players[ada].has("oak_log"), s.players[ada].has("plank")), (logs, 0));
 }
+
+#[test]
+fn two_make_things_from_one_chest() {
+    let mut s = Stage::new("from_chest", FAST);
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    let at = s.players[ada].client.me().pos;
+    let chest = build_paid(&mut s, ada, "chest", at.x + 2500, at.z);
+    s.conjure(ada, &["oak_log"]);
+    let put = s.players[ada].put(chest, "oak_log", 6);
+    s.act(ada, put);
+    let rest = PlayerCommand::DropItems { item: s.players[ada].item("oak_log"), amount: s.players[ada].has("oak_log") };
+    s.act(ada, rest);
+    s.until(20, "logs in both copies", |s| [ada, bob].iter().all(|p| s.players[*p].inside(chest, "oak_log") == 6));
+    let log = s.players[bob].item("oak_log");
+    assert_eq!(s.players[bob].client.goods_in_reach().get(&log), Some(&6));
+
+    let planks = s.players[ada].has("plank");
+    let make = PlayerCommand::CraftByHand { recipe: s.content.find_recipe("plank").unwrap(), times: 2 };
+    s.act(ada, make.clone());
+    s.act(bob, make);
+    // Six logs are enough for three of the four runs.
+    let made = |s: &Stage| s.players[ada].has("plank") - planks + s.players[bob].has("plank");
+    s.until(40, "nine planks", |s| made(s) == 9);
+    s.run(300);
+    assert_eq!((made(&s), s.players[bob].inside(chest, "oak_log")), (9, 0));
+    s.assert_mirrors(ada, 1);
+    s.assert_mirrors(bob, 1);
+}
