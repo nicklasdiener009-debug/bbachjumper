@@ -204,6 +204,17 @@ numbers! {
         heavy_cost,
         heavy_recover_pct,
     }
+    /// Punches that are more than a quick or a heavy one. All 0 in a world without them.
+    Arm "arm" {
+        // so much more takes a punch from below of one who is ducked or reels
+        uppercut_more_pct,
+        // so much more takes a heavy punch from above, and so much longer it is to come back from
+        overhand_more_pct,
+        overhand_slow_pct,
+        // bodies so close are struck with the elbow, which takes breath as well
+        elbow_mm,
+        elbow_breath,
+    }
     /// Two bodies that are joined, see `hold`.
     Joined "hold" {
         // 0 in a world without holds
@@ -775,6 +786,7 @@ pub struct Rules {
     pub ground: Floor,
     pub hold: Joined,
     pub punch: Punch,
+    pub arm: Arm,
     pub duck: Duck,
     pub kick: Kick,
     pub armour: [Make; 4],
@@ -910,6 +922,7 @@ impl Rules {
             } else {
                 Punch::default()
             },
+            arm: if content.balance.contains_key("fight_arm_elbow_mm") { Arm::read(content)? } else { Arm::default() },
             duck: if content.balance.contains_key("fight_duck_steps") { Duck::read(content)? } else { Duck::default() },
             kick: if content.balance.contains_key("fight_kick_wind_steps") {
                 Kick::read(content)?
