@@ -79,7 +79,9 @@ if ((Code & 8192) != 0)
 // a moment.
 float Moment = frac(Turns + Ahead);
 float Fall = saturate((Moment - 0.68) / 0.16);
-float Stroke = (Moment < 0.68 ? smoothstep(0.0, 0.68, Moment) : 1.0 - Fall * Fall) * Awake;
+// At a start the wheels go round first, and what they lift or drive follows them.
+float Follows = !bBelt && !bMover && I.z <= 0.5 ? smoothstep(0.6, 2.4, Since) : Awake;
+float Stroke = (Moment < 0.68 ? smoothstep(0.0, 0.68, Moment) : 1.0 - Fall * Fall) * Follows;
 float Reach = 1.0;
 float Angle = 0.0;
 bool bTurns = true;
