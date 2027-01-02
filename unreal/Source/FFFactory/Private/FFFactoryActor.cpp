@@ -152,6 +152,7 @@ void AFFFactory::BeginPlay()
 			UE_LOG(LogFFFactory, Warning, TEXT("No %s from machines: run unreal/make.py models assets"), Each.Value);
 		}
 	}
+	Snowed = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Made/Factory/Weather.Weather"), nullptr, LOAD_NoWarn);
 	Air = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Made/Effects/Air.Air"), nullptr, LOAD_NoWarn);
 	TellShapes();
 	if (FCString::Stristr(FCommandLine::Get(), TEXT("-FFFactorySample")))
@@ -213,6 +214,11 @@ void AFFFactory::OnFrame(const FfFrame&)
 	if (const FfDraw* Draw = Link->Library().draw(Link->Client()))
 	{
 		Show(*Draw, Eye());
+	}
+	if (const FfWeather* Sky = Link->Weather(); Sky && Snowed)
+	{
+		// As what falls turns to snow, see FFEffects.
+		UKismetMaterialLibrary::SetScalarParameterValue(this, Snowed, TEXT("Snow"), FMath::SmoothStep(0.1f, 0.5f, Sky->snow));
 	}
 	while (const char* Name = Link->Library().draw_missing(Link->Client()))
 	{

@@ -184,6 +184,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialParameterCollection> Air;
 
+	/** How much snow lies on what is built. Made by Make/factory.py. */
+	UPROPERTY()
+	TObjectPtr<UMaterialParameterCollection> Snowed;
+
 	/** What was built, and in a world with a scale the land's own things. In every other they are in the first too. */
 	UPROPERTY()
 	FFFSizedView Built;
