@@ -22,10 +22,11 @@ namespace FFPerson
 		Opening, Switching, Handling, Eating, Drinking,
 		Treating, Mounting, Dismounting, Stooping, Dressing, Unsheathing, Sheathing, Whistling, Smithing, Swinging,
 		Listening, // to a dowsing rod, held in both hands like a load
+		Shrinking, // eats a Millcap Bite, and is small after it
 		Many };
 
 	/// The library's numbers of `Treating` and of the last one.
-	constexpr uint32_t TreatingTold = 25, LastTold = 35;
+	constexpr uint32_t TreatingTold = 25, LastTold = 36;
 	/// Nothing for a gesture and for a number that this program does not know.
 	constexpr Does DoesOf(uint32_t Told)
 	{
@@ -44,7 +45,7 @@ namespace FFPerson
 		case Does::Stooping: return 1.5f;
 		case Does::Dressing: case Does::Smithing: return 1.8f;
 		case Does::Unsheathing: return 0.8f;
-		case Does::Whistling: return 1.3f;
+		case Does::Whistling: case Does::Shrinking: return 1.3f;
 		case Does::Swinging: return 0.65f;
 		default: return 1.f;
 		}
@@ -65,7 +66,7 @@ namespace FFPerson
 		case Does::Opening: case Does::Handling: case Does::Unsheathing: case Does::Sheathing: return 74.f;
 		case Does::Mounting: case Does::Whistling: return 70.f;
 		case Does::Dismounting: return 70.f;
-		case Does::Eating: return 68.f;
+		case Does::Eating: case Does::Shrinking: return 68.f;
 		case Does::Switching: return 64.f;
 		case Does::Drinking: return 68.f;
 		default: return 20.f;
@@ -82,8 +83,9 @@ namespace FFPerson
 		return What == Does::Gathering || What == Does::Crafting || What == Does::Chopping || What == Does::Mining || What == Does::Stooping;
 	}
 
-	/// Whether the thing of an act is in the hand already, and still: who stoops takes it up and puts it into the bag.
-	constexpr bool HoldsYet(Does What, double For) { return What != Does::Stooping || (For > 0.56 && For < 1.34); }
+	/// Whether the thing of an act is in the hand already, and still: who stoops takes it up and puts it into the bag, and a
+	/// bite is gone once it is in the mouth.
+	constexpr bool HoldsYet(Does What, double For) { return What == Does::Stooping ? For > 0.56 && For < 1.34 : What != Does::Shrinking || For < 0.5; }
 
 	/// What the right hand holds for its work.
 	enum class HandTool : uint8_t { None, Hammer, Axe, Pick, Bread, Mug, Roll, Many };
@@ -92,7 +94,7 @@ namespace FFPerson
 	{
 		Idle, WalkSlow, Walk, WalkFast, Jog, Run, Air, Carry, Hold, Build, Take, Crank, Gather, Craft, Chop, Mine,
 		// Single acts. A file without them is older: then the nearest of those above stands in.
-		Door, Lever, Handle, Eat, Drink, Bandage, Mount, Stoop, Dress, Draw, Stow, Whistle, Smith, ClipCount
+		Door, Lever, Handle, Eat, Drink, Bandage, Mount, Stoop, Dress, Draw, Stow, Whistle, Smith, Bite, ClipCount
 	};
 	extern const char* const ClipNames[ClipCount];
 

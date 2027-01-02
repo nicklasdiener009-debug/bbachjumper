@@ -192,6 +192,7 @@
     "PickUpFind": {"silent": "heard as GotItems"},
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},
+    "StopGathering": {"silent": "the tool simply falls silent"},
     "CraftByHand": "tool_hammer",
     "GiveForUnlock": "part_set",
     "GiveForStage": "part_set",
@@ -255,6 +256,7 @@
     "OfferTrade": "quill_word",
     "DealOffer": "quill_word",
     "DealAgree": "quill_word",
+    "GiveToCall": "quill_word",
     "DealEnd": {"silent": "the news says that the trade is off"},
     "RobCart": {"silent": "heard as Event.InSack and CartRobbed"},
     "RobStore": {"silent": "heard as Event.InSack, on a floor as FloorTried"},
@@ -393,6 +395,7 @@
     "Party": {"silent": "state; no sound yet"},
     "Round": {"silent": "state; no sound yet"},
     "OldMachines": {"silent": "the plan it gives has its own sound"},
+    "Discoveries": {"silent": "what was looked at is only written down"},
     "Abroad": {"silent": "where to cross to; the crossing itself has no sound yet"},
     "Round": {"silent": "state; no sound yet"},
     "Fallen": {"silent": "heard as Event.Felled"},
@@ -524,7 +527,9 @@
     "Refused": "menu_no",
     "Report": "menu_over",
     "Want": {"silent": "heard as Want.*"},
-    "Quick": {"silent": "heard as Want.Slot"}
+    "Quick": {"silent": "heard as Want.Slot"},
+    "Bag": "menu_open",
+    "Follow": "menu_press"
   },
   "Want": {
     "Act": "menu_press",
