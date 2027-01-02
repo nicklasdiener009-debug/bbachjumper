@@ -2,8 +2,8 @@
 
 use crate::belt::Belt;
 use crate::node::{boosts, effects, fastest, Job, Kind, Node, Part, What, Works, NONE};
-use crate::Counted;
 use crate::site::{each_held, held, ports_of, to_stacks, Built, Site};
+use crate::Counted;
 use crate::{PipeView, View};
 use ff_api::EntityId;
 use ff_content::{Content, Flow, ItemId, PortKind, RecipeId};
@@ -313,13 +313,7 @@ impl Site {
         let ((left, out_span), (arrived, in_span)) = (sum(&node.outs, false), sum(&node.ins, true));
         let span = made.map_or(u64::MAX, |m| m.1).min(out_span).min(in_span);
         let span = if span == u64::MAX { 0 } else { span };
-        Some(Counted {
-            made: made.map(|m| m.0),
-            left,
-            arrived,
-            ticks: span as u32,
-            whole: span >= crate::tally::WHOLE,
-        })
+        Some(Counted { made: made.map(|m| m.0), left, arrived, ticks: span as u32, whole: span >= crate::tally::WHOLE })
     }
 
     pub(crate) fn limits(&self, entity: EntityId) -> &[(Option<ItemId>, u32)] {

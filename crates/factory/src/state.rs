@@ -13,7 +13,9 @@ use crate::site::{
     flows_or_lies, idle_machine, is_solid, junction, machine, new_node, pattern, works, Built, Plan, Site,
 };
 use crate::Flows;
-use ff_api::{Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, TeamId, MOST_ARRANGED, MOST_LIMITS};
+use ff_api::{
+    Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, TeamId, MOST_ARRANGED, MOST_LIMITS,
+};
 use ff_base::{Bad, Reader, Wire};
 use ff_content::{
     Content, Craft, Guild, ItemId, Lines, MachineId, MachineKind, Marks, RecipeId, TransportId, TransportKind,
@@ -920,15 +922,16 @@ impl Site {
     fn read_limits(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         let list = read::<BTreeMap<EntityId, Vec<(Option<ItemId>, u32)>>>(r)?;
         check(!list.is_empty() || r.left() > 0)?;
-        for (entity, limits) in list {
+        for (entity, mut limits) in list {
             let n = match self.built.get(&entity) {
                 Some(Built::Node(n)) => *n,
                 _ => return Err(Bad::Value),
             };
             let What::Store(s) = &mut self.nodes[n].what else { return Err(Bad::Value) };
             let rising = limits.windows(2).all(|w| w[0].0 < w[1].0);
-            let known = limits.iter().all(|l| l.0.is_none_or(|i| content.item(i).is_some()));
-            check(s.slots > 0 && !limits.is_empty() && limits.len() <= MOST_LIMITS && rising && known)?;
+            check(s.slots > 0 && !limits.is_empty() && limits.len() <= MOST_LIMITS && rising)?;
+            // A limit on a good that the content no longer has means nothing.
+            limits.retain(|l| l.0.is_none_or(|i| content.item(i).is_some()));
             s.limits = limits;
         }
         Ok(())

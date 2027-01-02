@@ -179,7 +179,7 @@ impl Index {
     }
 
     /// Everything that reaches into a ball, sorted by site and entity.
-    fn within(&self, middle: [f64; 3], radius: f64) -> Vec<Entry> {
+    fn within(&self, middle: [f64; 3], radius: f64, lines: bool) -> Vec<Entry> {
         let gap = |v: f64, low: i32, high: i32| (f64::from(low) - v).max(v - f64::from(high)).max(0.0);
         let near = |b: &Box3| {
             let [x, y, z] = middle;
@@ -198,7 +198,8 @@ impl Index {
             } else if z > north {
                 at = (x + 1, south);
             } else {
-                found.extend(there.iter().filter(|e| near(&e.bounds)));
+                // A belt or pipe is an entry with a length.
+                found.extend(there.iter().filter(|e| (lines || e.length == 0.0) && near(&e.bounds)));
                 at = (x, z + 1);
             }
         }
@@ -220,7 +221,7 @@ pub fn ropes<'a>(
     if !(radius >= 0.0 && middle.iter().all(|v| v.is_finite())) {
         return out;
     }
-    for list in view.index.within(middle, radius).chunk_by(|a, b| a.site == b.site) {
+    for list in view.index.within(middle, radius, true).chunk_by(|a, b| a.site == b.site) {
         let Some((factory, _)) = factory(list[0].site) else { continue };
         for to in list.iter().map(|e| e.entity) {
             if view.building.get(to).is_none_or(|b| b.team != view.team) {
@@ -268,16 +269,13 @@ fn gather<'a>(
     if !(radius >= 0.0 && middle.iter().all(|v| v.is_finite())) {
         return out;
     }
-    let found = view.index.within(middle, radius);
+    let found = view.index.within(middle, radius, lines);
     for list in found.chunk_by(|a, b| a.site == b.site) {
         let site = list[0].site;
         let Some((factory, at)) = factory(site) else { continue };
         let moves = at == tick;
         out.waiting += u32::from(!moves);
-        // A belt or pipe is an entry with a length.
-        let wanted = list.iter().filter(|e| lines || e.length == 0.0);
-        let wanted: Vec<_> = wanted.collect();
-        factory.look(&view.content, site, wanted.iter().map(|e| e.entity), |i, seen| match seen {
+        factory.look(&view.content, site, list.iter().map(|e| e.entity), |i, seen| match seen {
             Seen::Machine(m) => {
                 let first = out.stores.len();
                 m.stores(|s| {
@@ -286,7 +284,7 @@ fn gather<'a>(
                 });
                 out.speeds.push(m.speed.into());
                 out.machines.push(NearMachine {
-                    entity: wanted[i].entity.0,
+                    entity: list[i].entity.0,
                     state: m.state as u32,
                     progress: m.progress.map_or(-1, i32::from),
                     power: m.power_pct.into(),
@@ -296,13 +294,13 @@ fn gather<'a>(
                 });
             }
             Seen::Pipe(p) => out.pipes.push(NearPipe {
-                entity: wanted[i].entity.0,
+                entity: list[i].entity.0,
                 network: p.network.0,
                 liquid: p.liquid.map_or(-1, |i| i.0.into()),
                 litres: p.litres,
             }),
             Seen::Belt(goods) => {
-                let (first, length) = (out.goods.len(), wanted[i].length);
+                let (first, length) = (out.goods.len(), list[i].length);
                 let metres = length / goods.travel.max(1) as f32;
                 // At the very end the sum must be exact, whatever the division did.
                 let along = |ticks: u32| if ticks >= goods.travel { length } else { ticks as f32 * metres };
@@ -312,7 +310,7 @@ fn gather<'a>(
                     along_next: along(if moves { next } else { now }),
                 }));
                 let good_count = (out.goods.len() - first) as u32;
-                out.belts.push(NearBelt { entity: wanted[i].entity.0, first_good: first as u32, good_count, length });
+                out.belts.push(NearBelt { entity: list[i].entity.0, first_good: first as u32, good_count, length });
             }
         });
     }

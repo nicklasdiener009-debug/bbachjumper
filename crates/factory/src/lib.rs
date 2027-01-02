@@ -46,13 +46,13 @@ mod node;
 mod pipes;
 mod power;
 mod share;
-mod tally;
 mod sharing;
 mod signals;
 mod site;
 mod slab;
 mod slip;
 mod state;
+mod tally;
 mod why;
 
 pub use fields::{BedView, Line, STRENGTHS};
@@ -315,6 +315,14 @@ impl Factory {
     /// everything else.
     pub fn worked(&self, entity: EntityId) -> Option<u8> {
         self.site_of(entity)?.worked(entity)
+    }
+
+    /// The most of this good that a player's limit lets a store hold; `None` without one. Whatever
+    /// takes goods from somewhere before it puts them into a store asks this first.
+    pub fn limit(&self, entity: EntityId, item: ItemId) -> Option<u32> {
+        let limits = self.limits(entity);
+        let of = |item| limits.iter().find(|l| l.0 == item).map(|l| l.1);
+        of(Some(item)).or_else(|| of(None))
     }
 
     /// What a thing has made, sent on and received in the last five minutes; three things that are

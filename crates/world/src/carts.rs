@@ -338,6 +338,9 @@ impl Yards for World {
     fn put(&mut self, yard: EntityId, s: Stack) -> bool {
         self.trade(SiteChange::Put { entity: yard, item: s.item, amount: s.amount }, yard)
     }
+    fn limit(&self, yard: EntityId, item: ItemId) -> Option<u32> {
+        self.factory.limit(yard, item)
+    }
     fn passed(&mut self, from: EntityId, to: EntityId, s: Stack, had: u32) {
         let [from, to] = [from, to].map(|entity| Keeper::Thing { entity });
         self.signs_go(from, Some(to), (s.item, s.amount.into(), had.into()), None);

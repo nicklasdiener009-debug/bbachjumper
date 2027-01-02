@@ -131,9 +131,7 @@ fn a_limit_on_a_chest_holds_for_both_players() {
     let chest = s.build(ada, place);
     let plank = s.players[ada].item("plank");
     s.act(ada, PlayerCommand::SetStoreLimit { entity: chest, item: Some(plank), most: Some(3) });
-    s.until(10, "Bob sees the limit", |s| {
-        s.players[bob].client.store_limits(chest) == [(Some(plank), 3)]
-    });
+    s.until(10, "Bob sees the limit", |s| s.players[bob].client.store_limits(chest) == [(Some(plank), 3)]);
     s.conjure(bob, &["plank"]);
     let put = s.players[bob].put(chest, "plank", 4);
     s.players[bob].client.send(put);
@@ -149,7 +147,5 @@ fn a_limit_on_a_chest_holds_for_both_players() {
     std::thread::sleep(std::time::Duration::from_millis(300));
     s.start(open());
     let cy = s.join("Ada", 0);
-    s.until(30, "the limit is kept", |s| {
-        s.players[cy].client.store_limits(chest) == [(Some(plank), 3)]
-    });
+    s.until(30, "the limit is kept", |s| s.players[cy].client.store_limits(chest) == [(Some(plank), 3)]);
 }

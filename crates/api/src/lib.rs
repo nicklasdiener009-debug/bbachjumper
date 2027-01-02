@@ -30,8 +30,8 @@ pub use ff_content::{Craft, Guild, Lines, Marks, Trade, Works};
 pub use gear::*;
 pub use ground::{GroundAct, Reading};
 pub use site::{
-    Barter, Deposit, Filter, PortRef, RouteStop, Signal, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, MOST_INPUTS, MOST_LIMITS,
-    TILL_FULL,
+    Barter, Deposit, Filter, PortRef, RouteStop, Signal, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, MOST_INPUTS,
+    MOST_LIMITS, TILL_FULL,
 };
 pub use space::{BodySize, Box3, Ground, Solids};
 
@@ -189,7 +189,10 @@ mod tests {
             (PlayerCommand::Arrange { entity: Some(EntityId(300)), order: vec![ItemId(2)] }, &[94, 1, 172, 2, 1, 2]),
             (PlayerCommand::SetSpeed { entity: EntityId(1), speed: 200 }, &[16, 1, 200, 1]),
             (PlayerCommand::ResetPin { entity: EntityId(200) }, &[17, 200, 1]),
-            (PlayerCommand::SetStoreLimit { entity: EntityId(1), item: Some(ItemId(2)), most: Some(30) }, &[123, 1, 1, 2, 1, 30]),
+            (
+                PlayerCommand::SetStoreLimit { entity: EntityId(1), item: Some(ItemId(2)), most: Some(30) },
+                &[123, 1, 1, 2, 1, 30],
+            ),
             (PlayerCommand::SetFilter { entity: EntityId(1), port: 2, filter: Filter::Overflow {} }, &[18, 1, 2, 5]),
             (
                 PlayerCommand::SetFilter { entity: EntityId(1), port: 2, filter: Filter::Share { parts: 3 } },
@@ -326,7 +329,10 @@ mod tests {
         tags::<GuildAct>(3);
         tags::<GroundAct>(2);
         tags::<Aim>(2);
-        tags_with::<PlayerCommand>(18, &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 119), (123, 123)]);
+        tags_with::<PlayerCommand>(
+            18,
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 119), (123, 123)],
+        );
         golden(vec![
             (
                 Command::Player { player: PlayerId(300), command: PlayerCommand::Mine { deposit: DepositId(4) } },
