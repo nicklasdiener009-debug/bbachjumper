@@ -1191,7 +1191,8 @@ impl Site {
                     Kind::Machine(_) => None,
                 });
                 let all = junctions.chain([kind]).filter_map(|id| content.transport(id)).map(|t| t.max_power_w);
-                let carries = all.min().unwrap_or(0);
+                // A pump and the like have no rating: they only take force.
+                let carries = all.filter(|w| *w > 0).min().unwrap_or(0);
                 self.link(entity, carries, a.node, b.node);
                 vec![]
             }
