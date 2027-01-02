@@ -484,6 +484,14 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                 }
             },
             1 if yes => C::GiveForWork { market: entity, work: small % 6, item, amount },
+            2 if rng.below(3) == 0 => match rng.below(3) {
+                0 => match Marked::new(&[entity]) {
+                    Some(pieces) => C::Exhibit { pieces, detail: entity },
+                    None => C::EndExhibit {},
+                },
+                1 => C::ShowExhibit { open: yes, crest: small % 2 == 0 },
+                _ => C::EndExhibit {},
+            },
             1 => C::DeliverOrder { market: entity, item, amount },
             2 => C::AskVillage { store: entity, item: yes.then_some(item) },
             3 if rng.below(4) == 0 => C::Draw {},

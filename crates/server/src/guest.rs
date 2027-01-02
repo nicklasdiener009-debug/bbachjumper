@@ -281,6 +281,7 @@ pub struct Guest {
     /// What it was last told about trading face to face.
     deals: Vec<DealSeen>,
     works: Vec<ff_protocol::WorkSeen>,
+    exhibits: Vec<ff_api::ShowSeen>,
     unlocks: usize,
     told: Option<TeamNews>,
     /// The finds, as it was told.
@@ -804,6 +805,7 @@ impl Guest {
             waking: Default::default(),
             deals: Vec::new(),
             works: Vec::new(),
+            exhibits: Vec::new(),
             unlocks: 0,
             told: None,
             old_machines: old_machines(None, None),
@@ -1047,6 +1049,11 @@ impl Guest {
         if self.works != works {
             self.works.clone_from(&works);
             out.push(ServerMessage::Works { list: works });
+        }
+        let exhibits = world.exhibits(self.team);
+        if self.exhibits != exhibits {
+            self.exhibits.clone_from(&exhibits);
+            out.push(ServerMessage::Exhibits { list: exhibits });
         }
         out.extend(ServerMessage::answers(std::mem::take(&mut self.answers)));
         let events = news.events.iter().filter(|(to, event)| self.may_know(game, me, to, event));

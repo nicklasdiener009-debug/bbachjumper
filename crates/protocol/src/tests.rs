@@ -603,6 +603,19 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             vec![84, 1, 1, 1, 2, 1, 3, 48, 12, 7],
         ),
         (
+            Exhibits {
+                list: vec![ff_api::ShowSeen {
+                    own: true,
+                    open: false,
+                    crest: Some(3),
+                    detail: 0,
+                    pieces: vec![ff_api::ShowPiece::Line { kind: TransportId(2), points: vec![Pos::new(1, 0, 1)] }],
+                }],
+            },
+            Reliable,
+            vec![92, 1, 1, 0, 1, 3, 0, 1, 2, 2, 1, 2, 0, 2],
+        ),
+        (
             Fallen {
                 list: vec![crate::Fallen { at: Pos::new(1, -1, 2), turn: 64, lies: true }],
                 up: vec![Pos::new(-1, 0, 1)],

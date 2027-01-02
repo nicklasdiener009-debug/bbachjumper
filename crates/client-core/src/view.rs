@@ -550,6 +550,7 @@ pub struct View {
     pub waking: (Option<EntityId>, Vec<(EntityId, Pos)>),
     pub deals: Vec<ff_protocol::DealSeen>,
     pub works: Vec<ff_protocol::WorkSeen>,
+    pub exhibits: Vec<ff_api::ShowSeen>,
     /// Who struck this player down the last time.
     pub fell_by: Option<PlayerId>,
     pub notes: Vec<Note>,
@@ -665,6 +666,7 @@ impl View {
             waking: Default::default(),
             deals: Vec::new(),
             works: Vec::new(),
+            exhibits: Vec::new(),
             fell_by: None,
             notes: vec![],
             asked: BTreeMap::new(),
@@ -701,6 +703,7 @@ impl View {
         (self.ground, self.rod) = Default::default();
         self.deals.clear();
         self.works.clear();
+        self.exhibits.clear();
         self.talk.alarms.clear();
         self.learned += 1;
     }
@@ -1813,6 +1816,9 @@ impl View {
             | PlayerCommand::WakeAt { .. }
             | SetCrest { .. }
             | PlayerCommand::Aim { .. }
+            | PlayerCommand::Exhibit { .. }
+            | PlayerCommand::ShowExhibit { .. }
+            | PlayerCommand::EndExhibit {}
             | SetLook { .. } => true,
             Draw {} | Sheathe {} => !self.lies() && self.armed == matches!(command, Sheathe {}),
             // The weapon is put away for these; whether the fight allows it only the server knows.
@@ -2134,7 +2140,10 @@ impl View {
             | PlayerCommand::StopGathering {}
             | PlayerCommand::Grow {}
             | PlayerCommand::SetCrest { .. }
-            | PlayerCommand::Aim { .. } => {}
+            | PlayerCommand::Aim { .. }
+            | PlayerCommand::Exhibit { .. }
+            | PlayerCommand::ShowExhibit { .. }
+            | PlayerCommand::EndExhibit {} => {}
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => {}
             PlayerCommand::SetLook { look } => {
                 ff_api::Look::from_bytes(look.bytes()).ok_or(Refusal::Invalid {})?;

@@ -41,6 +41,8 @@ impl Rights {
             C::Remove { .. } | C::RemoveMany { .. } | C::Replace { .. } | C::Refit { .. } | C::Damage { .. } => {
                 self.may_dismantle()
             }
+            // Showing the home to others is for those with every right.
+            C::ShowExhibit { open: true, .. } => self.may_store() && self.may_dismantle() && self.may_trade(),
             // A new recipe or part hands what was in the machine to whoever sets it.
             C::Take { .. }
             | C::Put { .. }

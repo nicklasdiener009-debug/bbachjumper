@@ -270,7 +270,10 @@ impl Offline {
             | PlayerCommand::AcceptOrder { .. }
             | PlayerCommand::AskVillage { .. }
             | PlayerCommand::DeliverOrder { .. }
-            | PlayerCommand::GiveForWork { .. } => return Ok(()),
+            | PlayerCommand::GiveForWork { .. }
+            | PlayerCommand::Exhibit { .. }
+            | PlayerCommand::ShowExhibit { .. }
+            | PlayerCommand::EndExhibit {} => return Ok(()),
             // There is no other team, so every mark is free.
             PlayerCommand::SetCrest { crest } => {
                 if !(1..=ff_api::CRESTS).contains(&crest) {
