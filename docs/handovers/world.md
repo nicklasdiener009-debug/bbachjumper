@@ -1,10 +1,12 @@
 # World and overall picture: handover, 2026-12-27
 
-**In main:** the regions that play differently (seven steps), the leading team turning the world's hour, caves, and with this change the reworked mountains (map 1e0d2c07) with their new stone. Why and how: `docs/decisions/world.md`.
+**In main:** the regions that play differently (seven steps), the leading team turning the world's hour, caves, and with this change the reworked mountains with their new stone, and the bushes that can be picked and the Millcap patches (map 844d0f5c). Why and how: `docs/decisions/world.md`.
 
 **Seen in Unreal on Windows:** the mountains and their stone from the start yard of the Iron Hills; 16 views on an RTX 4060 Ti at 1920 by 1080 take 8.6 to 13.6 ms on high (measured with the stone before this one).
 
 **Not seen in Unreal yet:** the Weathering Yard, geese, goats, stags, the lost flock, wild horses, grass fire, falling trees and rocks, the early night and the called storm. The shade of the woods (eyes that get used to it at once after a jump) waits on the branch `claude/iron-mountains` until it has been compiled there.
+
+**Also not seen in Unreal yet (2027-01-02):** the great oak with its brook, the turf for a small eye, the Millcap patches, the clear warm day. Look whether the oak is found at `/Game/Made/Brook/Stand/great_oak` (else its boxes stand bare and the log says so), whether its crown keeps its leaves from afar, and whether the small turf moves too much in the wind.
 
 **Test pictures without Unreal:** `world/unreal/valley.py VIEW OUT [width] [samples]`, places in `preview_views.py`; `iron_peak` and `iron_range` show the mountains. Judge shapes, colours and stone by them, not the light; the haze there hides far mountains.
 

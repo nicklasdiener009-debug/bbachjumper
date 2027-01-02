@@ -17,6 +17,7 @@ use ff_hands::{
     REACH,
 };
 use ff_protocol::Doing;
+use ff_terrain::ThingKind;
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 use std::path::{Path, PathBuf};
@@ -191,6 +192,8 @@ pub enum Use {
     HourRests,
     /// Drink from the open water one stands at.
     Drink,
+    /// Hand over what the great event asks for that one stands at.
+    Give,
 }
 
 impl Use {
@@ -771,10 +774,14 @@ impl Client {
     /// Moves the head on, once a frame. `motion` from 0 to 1 is how much of its movement the
     /// player wants to see, `turn` where they look.
     pub fn eyes(&mut self, seconds: f64, motion: f64, turn: u16) -> &Eyes {
+        let (tick, part) = self.moment();
+        // What one of the own millimetres is in the steps of `Pos`, on the way from one size to the other, too.
+        let drawn = self.size_of(None).drawn(tick as f64 + f64::from(part));
+        let land = f64::from(self.scale());
         let me = self.view.me();
         let ridden = me.riding.and_then(|e| self.view.vehicle(e));
         let raised = match ridden.and_then(|v| self.view.content.transport(v.kind)).map(|t| t.kind) {
-            Some(TransportKind::Mount) => SADDLE_M,
+            Some(TransportKind::Mount) => SADDLE_M * land, // a horse is of the land, the others are built
             Some(TransportKind::SteamWagon | TransportKind::Airship) => DECK_M,
             Some(TransportKind::Skiff) => BENCH_M,
             _ => 0.0,
@@ -790,8 +797,10 @@ impl Client {
             None if walker.input.crouch && me.riding.is_none() => CROUCH_M,
             None => 0.0,
         };
+        let size = if walker.crawls.is_some() { 1.0 } else { drawn };
         let dizzy = self.view.health.dizzy();
-        let step = Step { feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low, dizzy };
+        let step =
+            Step { size, feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low, dizzy };
         let eyes = &mut self.view.hands.eyes;
         eyes.motion = if motion.is_finite() { motion.clamp(0.0, 1.0) } else { 1.0 };
         eyes.follow(step, if seconds.is_finite() { seconds.clamp(0.0, 1.0) } else { 0.0 });
@@ -1077,8 +1086,14 @@ fn used(
         return (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Chop { at }));
     }
     let Some(deposit) = ore else {
+        if let Some((item, amount, _)) = view.call_takes(source.moment().0) {
+            return (Use::Give, Some(PlayerCommand::GiveToCall { item, amount }));
+        }
         // Nothing else to use: whoever is thirsty drinks from the water at their feet.
-        if view.needs.1 < 100 && view.round.is_none() && ff_players::at_water(view.walker.pos, &*view.land) {
+        if view.needs.1 < 100
+            && view.round.is_none()
+            && ff_players::at_water(view.walker.pos, view.walker.factor(&view.land), &*view.land)
+        {
             return (Use::Drink, Some(PlayerCommand::DrinkWater {}));
         }
         return (Use::Nothing, None);
@@ -1165,7 +1180,7 @@ const NEARLY_DOWN_PCT: u8 = 25;
 fn bags_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
     let entity = vehicle_at(view, eye, direction)?;
     let v = view.vehicle(entity)?;
-    let near = ff_animals::body(v.pos).distance(view.walker.pos) <= HAND_REACH_MM;
+    let near = ff_animals::body(v.pos, view.land.scale()).distance(view.walker.pos) <= HAND_REACH_MM;
     (v.luggage.is_some() && near).then_some(entity)
 }
 
@@ -1188,7 +1203,7 @@ fn wounded_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<f64>)
 
 /// The horse or cart looked at, the nearest one within reach of the eye.
 fn vehicle_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
-    looked_at(view.vehicles.iter().map(|v| (v.entity, v.pos)), eye, direction)
+    looked_at(view.land.scale(), view.vehicles.iter().map(|v| (v.entity, v.pos)), eye, direction)
 }
 
 /// A cart on its round that is looked at, within reach: one of our own, or of the others.
@@ -1197,7 +1212,7 @@ fn cart_at(view: &View, eye: [f64; 3], direction: [f64; 3], own: bool) -> Option
     let all = view.carts.iter().filter(|c| view.round.is_none() && (c.team == view.team) == own);
     // Where it is seen, a little behind its news, or where the news has it.
     let places = all.flat_map(|c| [view.cart_drawn(c).0, c.feet].map(|f| (c.entity, f)));
-    looked_at(places.map(|(e, f)| (e, Pos::new(f[0] as i32, f[1] as i32, f[2] as i32))), eye, direction)
+    looked_at(1, places.map(|(e, f)| (e, Pos::new(f[0] as i32, f[1] as i32, f[2] as i32))), eye, direction)
 }
 
 /// Whether they are on that horse, in that chest or with that player: see [`Client::signs_ahead`].
@@ -1221,7 +1236,7 @@ pub(crate) fn signs_ahead(view: &View) -> Option<SignedOn> {
             }
         };
         let [x, y, z] = feet.map(|mm| mm as i32);
-        let body = ff_animals::body(Pos::new(x, y, z));
+        let body = ff_animals::body(Pos::new(x, y, z), view.land.scale());
         Some((enters(body.low, body.high, eye, way, SIGNS_MM)?, on))
     });
     near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, on)| on)
@@ -1272,7 +1287,7 @@ fn animal_at(
             ff_animals::wild::HORSE => Use::Tame,
             _ => return None,
         };
-        let (wide, high) = ff_animals::wild::Wild::size(a.kind);
+        let (wide, high) = ff_animals::wild::Wild::size(a.kind, view.land.scale());
         let feet = Pos::new(a.feet[0] as i32, a.feet[1] as i32, a.feet[2] as i32);
         let (low, high) = (feet.plus(Pos::new(-wide, 0, -wide)), feet.plus(Pos::new(wide, high, wide)));
         Some((enters(low, high, eye, way, far)?, would, a.id))
@@ -1281,10 +1296,15 @@ fn animal_at(
     Some((would, Some(PlayerCommand::Coax { animal })))
 }
 
-fn looked_at(all: impl Iterator<Item = (EntityId, Pos)>, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
+fn looked_at(
+    scale: i32,
+    all: impl Iterator<Item = (EntityId, Pos)>,
+    eye: [f64; 3],
+    direction: [f64; 3],
+) -> Option<EntityId> {
     let way = unit(direction);
     let near = all.filter_map(|(entity, pos)| {
-        let body = ff_animals::body(pos);
+        let body = ff_animals::body(pos, scale);
         Some((enters(body.low, body.high, eye, way, MOUNT_MM)?, entity))
     });
     near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, entity)| entity)
@@ -1499,7 +1519,11 @@ fn stands_there(view: &View, command: &PlayerCommand) -> Option<ItemId> {
         PlayerCommand::Mine { deposit } => Some(view.content.resource(view.land.deposit(*deposit)?.resource)?.item),
         PlayerCommand::Chop { at } => {
             let mut item = None;
-            view.land.land().standing(&Box3 { low: *at, high: *at }, &mut |kind, _, _| {
+            let here = Box3 { low: *at, high: *at };
+            view.land.land().standing(&here, &mut |kind, _, _| {
+                item = item.or(view.content.felled(&kind.name).map(|f| f.0));
+            });
+            view.land.land().growing(&here, &mut |kind, _| {
                 item = item.or(view.content.felled(&kind.name).map(|f| f.0));
             });
             item
@@ -1527,7 +1551,41 @@ fn find_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Opti
         .map(|(_, at)| at)
 }
 
-/// The foot of the tree within reach that the look meets first, before the land behind it.
+/// Half the width and the height in mm in which a bush is aimed at; drawn by `world/unreal/undergrowth.py`.
+fn bush_size(name: &str) -> (i32, i32) {
+    match name {
+        "hazel" => (800, 2100),
+        "bramble" => (800, 700),
+        _ => (600, 1300),
+    }
+}
+
+/// Keeps this thing when the look meets it before `end`, and before the one that was kept.
+fn meet_one(
+    view: &View,
+    eye: [f64; 3],
+    way: [f64; 3],
+    end: f64,
+    (kind, foot, solid): (&ThingKind, Pos, &Box3),
+    first: &mut Option<(f64, Pos)>,
+) {
+    if view.content.felled(&kind.name).is_none() || view.felled.contains(&(foot.x, foot.y, foot.z)) {
+        return;
+    }
+    let (low, high) = ([solid.low.x, solid.low.y, solid.low.z], [solid.high.x, solid.high.y, solid.high.z]);
+    let (mut near, mut leave) = (0.0_f64, end);
+    for axis in 0..3 {
+        let [a, b] = [low[axis], high[axis]].map(|side| (f64::from(side) - eye[axis]) / way[axis]);
+        // A look along a side divides by nothing: min and max pass over what is no number.
+        near = near.max(a.min(b));
+        leave = leave.min(a.max(b));
+    }
+    if near <= leave && first.is_none_or(|f| near < f.0) {
+        *first = Some((near, foot));
+    }
+}
+
+/// The foot of the tree or bush within reach that the look meets first, before the land behind it.
 fn tree_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Option<Pos> {
     // A little more than arm's reach, so that one a step too far is still told as a tree.
     let far = HAND_REACH_MM as i32 + 2000;
@@ -1537,21 +1595,17 @@ fn tree_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Opti
     let way = unit(direction);
     let mut first: Option<(f64, Pos)> = None;
     view.land.land().standing(&area, &mut |kind, foot, solid| {
-        if view.content.felled(&kind.name).is_none() || view.felled.contains(&(foot.x, foot.y, foot.z)) {
-            return;
-        }
-        let (low, high) = ([solid.low.x, solid.low.y, solid.low.z], [solid.high.x, solid.high.y, solid.high.z]);
-        let (mut near, mut leave) = (0.0_f64, end);
-        for axis in 0..3 {
-            let [a, b] = [low[axis], high[axis]].map(|side| (f64::from(side) - eye[axis]) / way[axis]);
-            // A look along a side divides by nothing: min and max pass over what is no number.
-            near = near.max(a.min(b));
-            leave = leave.min(a.max(b));
-        }
-        if near <= leave && first.is_none_or(|f| near < f.0) {
-            first = Some((near, foot));
-        }
+        meet_one(view, eye, way, end, (kind, foot, solid), &mut first);
     });
+    // A bush stops nobody and so has no box: it is aimed at where most of its leaves are. Its boughs hang over what
+    // stands beside it, so a tree or rock that the look meets comes first.
+    if first.is_none() {
+        view.land.land().growing(&area, &mut |kind, foot| {
+            let (half, high) = bush_size(&kind.name);
+            let solid = Box3 { low: foot.plus(Pos::new(-half, 0, -half)), high: foot.plus(Pos::new(half, high, half)) };
+            meet_one(view, eye, way, end, (kind, foot, &solid), &mut first);
+        });
+    }
     first.map(|f| f.1)
 }
 
@@ -1563,4 +1617,47 @@ fn ore_at(view: &View, hit: &Hit) -> Option<DepositId> {
     let at = Pos::new(point[0] as i32, point[1] as i32, point[2] as i32);
     let near = view.land.deposits().map(|(id, ore)| (at.distance(ore.pos), id));
     near.min().filter(|(far, _)| *far <= ORE_MM).map(|(_, id)| id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    /// At a great event the key hands over what is asked for and no more, and only while it is on.
+    #[test]
+    fn the_key_offers_to_give_only_at_a_great_event_that_is_on() {
+        let mut c = Client::offline(Arc::new(crate::content().unwrap()));
+        let kind = c.content().calls[0].clone();
+        let given = kind.amount - 1;
+        let pos = c.view.walker.pos;
+        let call = crate::CallSeen {
+            number: 1,
+            kind: 0,
+            pos,
+            begins: 0,
+            ends: u64::MAX,
+            given,
+            answered: false,
+            left: 0,
+            fresh: 0,
+        };
+        let far = Pos::new(pos.x + 100_000, pos.y, pos.z);
+        let has = c.view.count(kind.wants);
+        assert!(has > 1);
+        for (call, gives) in [
+            (call, true),
+            (crate::CallSeen { begins: u64::MAX - 1, ..call }, false),
+            (crate::CallSeen { ends: 0, ..call }, false),
+            (crate::CallSeen { answered: true, ..call }, false),
+            (crate::CallSeen { given: kind.amount, ..call }, false),
+            (crate::CallSeen { pos: far, ..call }, false),
+        ] {
+            c.view.calls = vec![call];
+            let eye = [f64::from(pos.x), f64::from(pos.y) + 1700.0, f64::from(pos.z)];
+            let sight = c.look(eye, [0.0, 1.0, 0.0]);
+            assert_eq!(sight.use_would == Use::Give, gives, "{call:?}");
+            assert_eq!(c.call_takes(), gives.then_some((kind.wants, 1, has - 1)), "{call:?}");
+        }
+    }
 }

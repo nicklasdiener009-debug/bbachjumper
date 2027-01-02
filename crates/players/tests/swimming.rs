@@ -30,7 +30,7 @@ impl One {
     }
     /// The fastest landing on the way.
     fn go(&mut self, input: Input, steps: usize, river: &River, b: &Boxes) -> u32 {
-        (0..steps).map(|_| walk(&mut self.0, &mut self.1, &input, 100, river, b)).max().unwrap()
+        (0..steps).map(|_| walk(1, &mut self.0, &mut self.1, &input, 100, river, b)).max().unwrap()
     }
 }
 
@@ -46,9 +46,9 @@ fn across_a_river() {
         let (mut swam, mut deepest) = (0, 0);
         for _ in 0..3000 {
             one.go(north, 1, &river, &boxes(&[]));
-            swam += u32::from(swims(one.0, &river));
+            swam += u32::from(swims(one.0, 1, &river));
             deepest = deepest.min(one.0.y);
-            assert!(one.1.possible());
+            assert!(one.1.possible(1));
         }
         // A bank steeper than anybody walks is climbed only near the water, and these go on rising.
         let end = if bank > 100 { 40_300 } else { 50_000 };
@@ -129,11 +129,11 @@ fn random_swims_stay_out_of_everything() {
             };
             for _ in 0..30 {
                 one.go(input, 1, &river, &b);
-                let body = ff_players::body(one.0);
+                let body = ff_players::body(one.0, 1);
                 assert!(!b.all.iter().any(|s| s.overlaps(&body)), "world {world}: {:?}", one.0);
                 assert!(one.0.y >= river.height(one.0.x, one.0.z));
                 assert!(river.water(one.0.x, one.0.z).is_none_or(|w| one.0.y >= w - 1400), "{:?}", one.0);
-                assert!(one.1.possible());
+                assert!(one.1.possible(1));
             }
         }
     }
@@ -154,6 +154,6 @@ impl Solids for Dock {
 fn a_swimmer_holds_no_ladder() {
     let ladder = Box3 { low: Pos::new(-500, -3000, 25_000), high: Pos::new(500, 1000, 25_200) };
     let (river, dock) = (River { bank: 90 }, Dock(ladder));
-    let at = |y| ff_players::on_ladder(Pos::new(0, y, 24_700), &river, &dock);
+    let at = |y| ff_players::on_ladder(Pos::new(0, y, 24_700), 1, &river, &dock);
     assert_eq!((at(-1400), at(-1000)), (None, Some(ladder)));
 }

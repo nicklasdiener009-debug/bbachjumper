@@ -317,8 +317,12 @@ impl Site {
                 any.then_some((*entity, node.maker, (marks, node.lines), counts))
             })
             .collect();
+        // Networks whose fires burn lower than they could.
+        let nets = (0..self.nets.len()).map(|k| &self.nets[k]).filter(|n| !n.members.is_empty() && !n.stale);
+        let spared: BTreeMap<_, _> = nets.filter(|n| n.spared > 0).map(|n| (n.id, n.spared)).collect();
         // Each of these lists stands after the ones before it, if need be empty ones.
-        let after_ropes = !wrought.is_empty();
+        let after_wrought = !spared.is_empty();
+        let after_ropes = !wrought.is_empty() || after_wrought;
         let after_muffled = !self.ropes.is_empty() || after_ropes;
         let after_water = !muffled.is_empty() || after_muffled;
         let after_orders = !watered.is_empty() || after_water;
@@ -396,6 +400,9 @@ impl Site {
         }
         if after_ropes {
             wrought.put(out);
+        }
+        if after_wrought {
+            spared.put(out);
         }
     }
 
@@ -616,6 +623,9 @@ impl Site {
         }
         if r.left() > 0 {
             site.read_wrought(content, r)?;
+        }
+        if r.left() > 0 {
+            site.read_spared(r)?;
         }
         // The content may have taken the last rope of one that was on.
         for n in 0..site.nodes.len() {
@@ -873,10 +883,28 @@ impl Site {
         Ok(())
     }
 
+    /// How far the fires of each network are turned down.
+    fn read_spared(&mut self, r: &mut Reader) -> Result<(), Bad> {
+        let mut list = read::<BTreeMap<EntityId, u8>>(r)?;
+        check(!list.is_empty())?;
+        for k in 0..self.nets.len() {
+            let net = &mut self.nets[k];
+            // Free places have an id too: that of entity 0.
+            if net.members.is_empty() || net.stale {
+                continue;
+            }
+            if let Some(spared) = list.remove(&net.id) {
+                check((1..=100).contains(&spared) && spared % 5 == 0)?;
+                net.spared = spared;
+            }
+        }
+        check(list.is_empty())
+    }
+
     /// Who made some machines with which master works, and how far they are refined.
     fn read_wrought(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
         let list = Vec::<Wrought>::get(r)?;
-        check(!list.is_empty())?;
+        check(!list.is_empty() || r.left() > 0)?;
         let mut last = None;
         for (entity, maker, (marks, lines), (runs, extras, trays)) in list {
             rising(&mut last, entity)?;

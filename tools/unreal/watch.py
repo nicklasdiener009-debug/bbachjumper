@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 from pathlib import Path
 
 import art as packs
@@ -34,6 +35,8 @@ import station
 STOPPED = 3
 KEEP, KEEP_GB = 40, 10
 TRIES = 3
+# One file of the branch `art`, as it was in one commit: what stands there never changes.
+ART = "https://raw.githubusercontent.com/nicklasdiener009-debug/bbachjumper/{commit}/{file}"
 # "make" is a step of unreal/make.py, "python" another program of the repository. "film": the pictures become a film.
 ROUND = [
     {"name": "map", "python": ["{code}/world/build_map.py", "{map}"], "minutes": 30},
@@ -81,9 +84,9 @@ def get(file, otherwise):
 
 
 class Watch:
-    def __init__(self, work, engine=None, limit_gb=120, repository=station.REPOSITORY, pause=2):
+    def __init__(self, work, engine=None, limit_gb=120, repository=station.REPOSITORY, pause=2, art=ART):
         self.work, self.engine, self.limit, self.pause = work, engine, limit_gb, pause
-        self.repository = repository
+        self.repository, self.art_file = repository, art
         self.code = work / "code"
         self.map = work / "map/world.ffmap"
         for name in ("orders", "jobs", "packs", "results", "map"):
@@ -161,21 +164,35 @@ class Watch:
 
     def fetch(self):
         if not (self.code / ".git").is_dir():
-            station.git("clone", "--quiet", "-c", "core.autocrlf=false", "-c", "core.longpaths=true", self.repository, self.code)
-        station.git("fetch", "--quiet", "--prune", "origin", folder=self.code)
+            station.git("clone", "--quiet", "--single-branch", "--branch=main", "-c", "core.autocrlf=false", "-c", "core.longpaths=true", self.repository, self.code)
+        # Not the branch `art`: it is replaced each time, and git would send all its 2 GB again for one changed model.
+        station.git("fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*", "^refs/heads/art", folder=self.code)
+        # From before: it would keep 2 GB on the disk for ever.
+        station.git("update-ref", "-d", "refs/remotes/origin/art", folder=self.code)
 
-    def art(self):
-        """Brings packs/art up to the branch `art`, see art.py."""
-        try:
-            manifest = station.git("show", "origin/art:manifest", folder=self.code)
-        except subprocess.CalledProcessError:
+    def fetch_art(self):
+        """Brings packs/art up to the branch `art`, file by file, see art.py."""
+        found = station.git("ls-remote", "origin", "refs/heads/art", folder=self.code)
+        if not found:
             return
+        commit, art = found.split()[0], self.work / "packs/art"
+        art.mkdir(parents=True, exist_ok=True)
 
         def get(part, file):
-            subprocess.run(["git", "cat-file", "blob", f"origin/art:{part}"], cwd=self.code, stdout=file, check=True)
+            packs.download(self.art_file.format(commit=commit, file=part), file)
 
+        listed = art / f"manifest-{commit}"
+        if not listed.exists():
+            fresh = art / "manifest.new"
+            with open(fresh, "wb") as file:
+                get("manifest", file)
+            for old in art.glob("manifest-*"):
+                old.unlink()
+            fresh.replace(listed)
+        packs.update(art, listed.read_text("utf-8"), get, self.say)
+
+    def art(self):
         art = self.work / "packs/art"
-        packs.update(art, manifest, get, self.say)
         # The abbey's models lie where the game looks for them.
         if (art / "abbey-models").is_dir():
             shutil.copytree(art / "abbey-models", self.code / "unreal/Data/Made/abbey", dirs_exist_ok=True)
@@ -313,8 +330,9 @@ class Watch:
                 return 0
             try:
                 self.fetch()
-            except subprocess.CalledProcessError as error:
-                self.say(f"no way to GitHub, tries again: {(error.stderr or '').strip()[-200:]}")
+                self.fetch_art()
+            except (subprocess.CalledProcessError, urllib.error.URLError, TimeoutError, ConnectionError) as error:
+                self.say(f"no way to GitHub, tries again: {(getattr(error, 'stderr', None) or str(error)).strip()[-200:]}")
                 self.wait(300)
                 return 0
             todo = self.order() or self.newest()

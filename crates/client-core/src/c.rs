@@ -1326,7 +1326,8 @@ impl FfClient {
             self.note(note);
         }
         let map: &Map = self.client.land();
-        let swims = |[x, y, z]: [f64; 3]| ff_players::swims(Pos::new(x as i32, y as i32 - 30, z as i32), map);
+        let swims =
+            |[x, y, z]: [f64; 3]| ff_players::swims(Pos::new(x as i32, y as i32 - 30, z as i32), map.scale(), map);
         let view = &self.client.view;
         let shown = |p| view.kit.shown(&view.content, p);
         let other = |o: &crate::Other| {
@@ -1551,7 +1552,8 @@ impl FfClient {
         f.riding = now.riding.map_or(0, |e| e.0);
         let keys = &self.client.view.walker.input;
         let goes = now.riding.is_none() && (now.speed.x != 0 || now.speed.z != 0);
-        let swims = now.riding.is_none() && ff_players::swims(now.pos, &**self.client.land());
+        let swims = now.riding.is_none()
+            && ff_players::swims(now.pos, self.client.view.walker.factor(self.client.land()), &**self.client.land());
         f.moving = [goes, goes && keys.sprint, !now.on_ground, keys.crouch, swims]
             .iter()
             .enumerate()

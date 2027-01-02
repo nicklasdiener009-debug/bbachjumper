@@ -29,6 +29,13 @@ namespace
 	/// The slope under a tree is taken so far ahead.
 	constexpr double SlopeOver = 700.0;
 
+	/// Things stand on whole cm of the map; the key is in mm of the simulation.
+	FIntPoint FootOf(const FIntVector& Key)
+	{
+		const FFPlace::Cm At = FFPlace::FromMillimetres(Key.X, Key.Y, Key.Z);
+		return FIntPoint(FMath::RoundToInt32(At.Y), FMath::RoundToInt32(At.X));
+	}
+
 	FVector WayOf(float Turn)
 	{
 		const double Angle = Turn * 2.0 * UE_DOUBLE_PI;
@@ -64,6 +71,8 @@ void FFFFelled::Clear()
 		Away(One);
 	}
 	Down.Empty();
+	Feet.Empty();
+	Changed.Empty();
 	Standing.Empty();
 	First = true;
 }
@@ -255,6 +264,7 @@ void FFFFelled::Move(AActor& Land, FDown& One, const FHeight& Height) const
 
 void FFFFelled::Tick(AActor& Land, const UFFLinkSubsystem& Link, const UFFLandLooks& Looks, const FVector& Eyes, const FHeight& Height, float Seconds)
 {
+	Changed.Reset();
 	for (auto& [Place, One] : Down)
 	{
 		if (One.Falls)
@@ -300,6 +310,8 @@ void FFFFelled::Tick(AActor& Land, const UFFLinkSubsystem& Link, const UFFLandLo
 		}
 		const FFPlace::Cm Foot = FFPlace::FromMillimetres(At.x, At.y, At.z);
 		FDown& One = Down.Add(Key);
+		Feet.Add(FootOf(Key));
+		Changed.Add(FootOf(Key));
 		One.Foot = FVector(Foot.X, Foot.Y, Foot.Z);
 		One.Turn = List[i].turn;
 		One.Falls = Now > QuietUntil && FVector::DistSquared(One.Foot, Eyes) < SeenWithin * SeenWithin;
@@ -311,6 +323,8 @@ void FFFFelled::Tick(AActor& Land, const UFFLinkSubsystem& Link, const UFFLandLo
 		{
 			Show(One.Value(), true);
 			Away(One.Value());
+			Feet.Remove(FootOf(One.Key()));
+			Changed.Add(FootOf(One.Key()));
 			One.RemoveCurrent();
 		}
 	}

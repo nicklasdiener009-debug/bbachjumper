@@ -12,6 +12,7 @@
 
 mod alarms;
 mod host;
+pub mod incidents;
 mod rules;
 mod signup;
 mod state;

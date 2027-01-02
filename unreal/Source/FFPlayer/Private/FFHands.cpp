@@ -986,6 +986,7 @@ void AFFHands::Help(UFFLinkSubsystem& Game, const FfFrame& Frame, const FfHands&
 			: Hands.use_would == FF_USE_TURN_HOUR ? TEXT("hold: early night")
 			: Hands.use_would == FF_USE_HOUR_RESTS ? TEXT("the great clock rests")
 			: Hands.use_would == FF_USE_DRINK ? TEXT("drink from the water")
+			: Hands.use_would == FF_USE_GIVE ? TEXT("hand over the goods")
 			: Hands.use_would == FF_USE_LOOT ? TEXT("take what is in the chest")
 			: Hands.use_would == FF_USE_TAKE ? TEXT("take the goods off the belt")
 			: Hands.use_would == FF_USE_KNOCK ? TEXT("knock on the floor")
