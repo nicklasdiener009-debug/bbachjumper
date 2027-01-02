@@ -243,6 +243,28 @@ fn a_belt_starts_from_the_opening_looked_at() {
     assert_eq!(me.frame(key::SAME, 0, FRAME).felt, vec![Felt::Holds(Some(taken))]);
 }
 
+/// A machine with two openings that fit: the pick key goes from one to the other.
+#[test]
+fn the_pick_key_steps_through_the_openings_of_a_machine() {
+    let mut me = Player::new();
+    let id = me.content.find_machine("chest").unwrap();
+    let what = What::Block { kind: BuildKind::Machine { id }, pos: Pos::new(0, 0, 10_000), turn: 0 };
+    me.scene.add(&me.content, EntityId(3), what);
+    let belt = me.content.find_transport("belt_1").unwrap();
+    me.grip.choose(Some(Choice::Line(belt)));
+    me.at = [0.0, 2.8, 8.5];
+    let caught = |me: &mut Player| match me.frame(0, 0, FRAME).proposal.unwrap().ghost {
+        Ghost::Line { to, from, .. } => to.or(from).map(|s| s.port),
+        other => panic!("{other:?}"),
+    };
+    let first = caught(&mut me);
+    assert_eq!(me.frame(key::SAME, 0, FRAME).felt, vec![Felt::Ticks]);
+    let second = caught(&mut me);
+    assert!(second.is_some() && second != first, "{first:?} {second:?}");
+    // The belt is still in hand: nothing was taken as a sample.
+    assert_eq!(me.grip.choice(), Some(&Choice::Line(belt)));
+}
+
 #[test]
 fn a_belt_click_without_an_opening_does_nothing() {
     let mut me = Player::new();
