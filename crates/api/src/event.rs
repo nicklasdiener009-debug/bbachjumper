@@ -216,6 +216,8 @@ wire_enum! {
         119 Hound { entity: EntityId, sign: HoundSign },
         /// To one player: the trade with `with`, face to face. `sign` is one of `DEAL_ASKED`, `DEAL_STRUCK` and `DEAL_OFF`.
         129 Deal { with: PlayerId, sign: u8 },
+        /// To a team: its Hedgeweaver `loom` opens again, because somebody tall stood in its way at `pos` for too long.
+        143 WeaverGaveUp { loom: EntityId, pos: Pos },
     }
 }
 

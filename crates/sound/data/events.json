@@ -106,6 +106,7 @@
     "RouteSet": "menu_done",
     "RouteGone": "menu_close",
     "WallStands": "build",
+    "WeaverGaveUp": "bell_cracked",
     "InSack": "pick_up",
     "FloorTried": ["knock", "knock_low"],
     "GuardRises": "ratchet",
@@ -226,6 +227,7 @@
     "CallHorse": "whistle",
     "Teach": "menu_press",
     "Wind": "hound_winds",
+    "PullWeaver": "knock_low",
     "Heel": {"silent": "winding it is heard as the sign: HoundSign.Wound; its feet say the rest"},
     "Pocket": "pick_up",
     "DropItems": "pick_up",
@@ -347,6 +349,7 @@
     "NotInGame": "menu_no",
     "Invalid": "menu_no",
     "TooManySites": "menu_no",
+    "NoWayOut": "menu_no",
     "OnlySmall": "menu_no",
     "NoRoomToGrow": "menu_no",
     "NotWhileRiding": "menu_no",
@@ -355,6 +358,9 @@
     "AlreadySmall": "menu_no"
   },
   "ServerMessage": {
+    "Cover": {"silent": "the shape of a skin; its weaving is heard at the loom"},
+    "CoverPart": {"silent": "how far a skin is; its weaving is heard at the loom"},
+    "CoverGone": {"silent": "a skin that is no longer there or in sight"},
     "GearNews": {"silent": "state of the own gear"},
     "GroundSeen": {"silent": "what is on the map; what is new is heard as Event.VeinFound and Event.Listened"},
     "Rod": {"silent": "what the own rod looks for; its answer is Event.Listened"},
@@ -424,6 +430,11 @@
     "Deals": {"silent": "state for a screen; news and the goods that arrive are heard"},
     "Works": {"silent": "state for a screen; handing goods over is heard"},
     "RaidReport": {"silent": "state for a screen; the end is heard as Event.RaidEnded"}
+  },
+  "SkinNow": {
+    "Grows": {"silent": "the weaving is heard at the loom"},
+    "Woven": {"silent": "the loom falls quiet"},
+    "Opens": {"silent": "the weaving is heard at the loom"}
   },
   "End": {
     "Other": "link_lost",

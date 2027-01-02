@@ -512,6 +512,8 @@ pub struct View {
     pub empty_chests: Vec<Pos>,
     /// Trees and rocks that are down, as far as we were told, and where each fell to.
     pub fallen: BTreeMap<(i32, i32, i32), u8>,
+    /// The skins of Hedgeweavers that are near.
+    pub covers: crate::covers::Covers,
     /// Their feet.
     pub felled: Felled,
     /// The feet of those whose trunks lie there and can be sawn up.
@@ -645,6 +647,7 @@ impl View {
             round: None,
             empty_chests: Vec::new(),
             fallen: BTreeMap::new(),
+            covers: Default::default(),
             burnt: BTreeMap::new(),
             tracks: BTreeMap::new(),
             hour: Default::default(),
@@ -729,6 +732,7 @@ impl View {
 
     /// Nothing is known to be down any more.
     pub fn stand_again(&mut self) {
+        self.covers.clear();
         self.fallen.clear();
         self.rockfalls.clear();
         self.burnt.clear();
@@ -2087,6 +2091,10 @@ impl View {
             PlayerCommand::SetDoor { entity, shut } => {
                 self.touch(*entity, self.own(HAND_REACH_MM))?;
                 self.building.may_set_door(*entity, *shut, &self.bodies())?;
+            }
+            // Whether a skin can be woven, the server knows.
+            PlayerCommand::PullWeaver { entity, .. } => {
+                self.touch(*entity, HAND_REACH_MM)?;
             }
             PlayerCommand::Buy { market, .. }
             | PlayerCommand::AcceptOrder { market, .. }

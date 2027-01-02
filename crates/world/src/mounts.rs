@@ -76,9 +76,14 @@ impl World {
             who.team,
             pos,
             &*self.map,
-            &(&self.woods.cleared(&self.map), &self.building),
+            &(&(&self.woods.cleared(&self.map), &self.skins), &self.building),
         )?;
-        if !ff_animals::free_way(who.pos, pos, self.scale(), &(&self.woods.cleared(&self.map), &self.building)) {
+        if !ff_animals::free_way(
+            who.pos,
+            pos,
+            self.scale(),
+            &(&(&self.woods.cleared(&self.map), &self.skins), &self.building),
+        ) {
             return Err(Refusal::Blocked {}); // not over a wall
         }
         if self.expedition.is_some() {
@@ -226,7 +231,11 @@ impl World {
         if self.animals.leave(player).is_none() {
             return;
         }
-        let solids = Roomy { solids: (&self.woods.cleared(&self.map), &self.building), aside: 0, below: self.far(500) };
+        let solids = Roomy {
+            solids: (&(&self.woods.cleared(&self.map), &self.skins), &self.building),
+            aside: 0,
+            below: self.far(500),
+        };
         let land = Land { ground: &*self.map, solids: &solids };
         let good = |(x, z): (i32, i32)| {
             let head = self.map.land().on_ground(x, z).plus(Pos::new(0, self.arm(player, 1600), 0));
@@ -249,7 +258,7 @@ impl World {
             reach = reach.max(self.own_length(who.id, "skill_whistle_mm", 0));
         }
         let solids = Roomy {
-            solids: (&self.woods.cleared(&self.map), &self.building),
+            solids: (&(&self.woods.cleared(&self.map), &self.skins), &self.building),
             aside: self.far(300),
             below: self.far(1000),
         };
@@ -290,7 +299,7 @@ impl World {
             (who.id, who.team, who.pos),
             &here,
             &*self.map,
-            &(&self.woods.cleared(&self.map), &self.building),
+            &(&(&self.woods.cleared(&self.map), &self.skins), &self.building),
         )?;
         if let Some((player, pos)) = before {
             self.players.carry_to(player, pos);
@@ -307,11 +316,15 @@ impl World {
             self.get_off(who.id);
             return Ok(());
         }
-        let solids = (&self.woods.cleared(&self.map), &self.building);
+        let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
         if self.animals.aloft(&self.content, who.id, &*self.map, &solids) {
             return Err(Refusal::NotPossibleHere {}); // land first
         }
-        let pos = self.animals.dismount(who.id, &*self.map, &(&self.woods.cleared(&self.map), &self.building))?;
+        let pos = self.animals.dismount(
+            who.id,
+            &*self.map,
+            &(&(&self.woods.cleared(&self.map), &self.skins), &self.building),
+        )?;
         self.players.carry_to(who.id, pos);
         Ok(())
     }
@@ -358,7 +371,7 @@ impl World {
             self.step,
             &reins,
             &*self.map,
-            &(&self.woods.cleared(&self.map), &self.building),
+            &(&(&self.woods.cleared(&self.map), &self.skins), &self.building),
             &barred,
         );
         for outcome in outcomes {

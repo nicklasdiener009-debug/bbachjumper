@@ -8,7 +8,7 @@
 use crate::workshop::{column, squares_of, wider, Square, SQUARE_MM};
 use crate::{floor, line, Building, Shape};
 use ff_api::{Box3, BuildKind, EntityId, Ground, Solids};
-use ff_base::Pos;
+use ff_base::{wire_enum, wire_struct, Pos};
 use ff_content::{Content, Source};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque};
@@ -19,7 +19,7 @@ const OVER_FLOOR_MM: i32 = 2500;
 /// Two squares side by side differ by no more than this.
 const STEEPEST_MM: i32 = 1500;
 /// Most squares of a skin, its fringe too.
-const MOST_SQUARES: usize = 10_000;
+pub const MOST_SQUARES: usize = 10_000;
 /// A gap in the workshop, closed on all sides, is covered too if it has no more squares than this.
 const MOST_GAP: usize = 100;
 /// So many rings of squares lead from the edge down to the land.
@@ -38,23 +38,26 @@ const GRIP_MM: i32 = 100;
 const BESIDE: [Square; 4] = [(-1, 0), (0, -1), (0, 1), (1, 0)];
 const AROUND: [Square; 8] = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)];
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Woven {
-    /// Over the workshop, at least at this height.
-    Skin(i32),
-    /// Comes down from the skin to the land.
-    Fringe,
+wire_enum! {
+    #[derive(Copy)]
+    pub enum Woven {
+        /// Over the workshop, at least at this height.
+        1 Skin { top: i32 },
+        /// Comes down from the skin to the land.
+        2 Fringe {},
+    }
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Cover {
-    pub squares: BTreeMap<Square, Woven>,
-    /// What is under it and nobody outside may see.
-    pub hidden: BTreeSet<EntityId>,
-    /// What belongs to the workshop and stays in sight, because some of its ground can't be covered.
-    pub bare: BTreeSet<EntityId>,
-    /// The square by which one comes out from the loom.
-    pub passage: Square,
+wire_struct! {
+    pub struct Cover {
+        pub squares: BTreeMap<Square, Woven>,
+        /// What is under it and nobody outside may see.
+        pub hidden: BTreeSet<EntityId>,
+        /// What belongs to the workshop and stays in sight, because some of its ground can't be covered.
+        pub bare: BTreeSet<EntityId>,
+        /// The square by which one comes out from the loom.
+        pub passage: Square,
+    }
 }
 
 /// Why no skin can be woven.
@@ -102,7 +105,7 @@ impl Cover {
     fn bears(&self, land: i32, (i, k): Square) -> Option<i32> {
         let four = [(i, k), (i - 1, k), (i, k - 1), (i - 1, k - 1)];
         let tops = four.iter().filter_map(|at| match self.squares.get(at) {
-            Some(Woven::Skin(top)) => Some(*top),
+            Some(Woven::Skin { top }) => Some(*top),
             _ => None,
         });
         tops.max().map(|top| top.max(land))
@@ -131,17 +134,7 @@ impl Cover {
     pub fn surface(&self, ground: &dyn Ground, x: i32, z: i32) -> Option<i32> {
         let at = square_at(Pos::new(x, 0, z));
         self.squares.get(&at)?;
-        let (x, z) = (i64::from(x.rem_euclid(SQUARE_MM)), i64::from(z.rem_euclid(SQUARE_MM)));
-        let corner = |by: Square| i64::from(self.corner(ground, beside(at, by)));
-        let (low, high) = (corner((0, 0)), corner((1, 1)));
-        let rise = if x >= z {
-            let side = corner((1, 0));
-            (side - low) * x + (high - side) * z
-        } else {
-            let side = corner((0, 1));
-            (side - low) * z + (high - side) * x
-        };
-        Some((low + rise.div_euclid(i64::from(SQUARE_MM))) as i32)
+        Some(between(at, x, z, |corner| self.corner(ground, corner)))
     }
 
     /// Whether a place lies under the skin or its fringe.
@@ -160,6 +153,21 @@ impl Cover {
         all.sort_unstable_by_key(|at| (far(at), *at));
         all
     }
+}
+
+/// The height at a place of this square, from those of its corners.
+pub(crate) fn between(at: Square, x: i32, z: i32, corner: impl Fn(Square) -> i32) -> i32 {
+    let (x, z) = (i64::from(x.rem_euclid(SQUARE_MM)), i64::from(z.rem_euclid(SQUARE_MM)));
+    let corner = |by: Square| i64::from(corner(beside(at, by)));
+    let (low, high) = (corner((0, 0)), corner((1, 1)));
+    let rise = if x >= z {
+        let side = corner((1, 0));
+        (side - low) * x + (high - side) * z
+    } else {
+        let side = corner((0, 1));
+        (side - low) * z + (high - side) * x
+    };
+    (low + rise.div_euclid(i64::from(SQUARE_MM))) as i32
 }
 
 /// A place in the search for a way out.
@@ -293,7 +301,7 @@ impl Building {
                 }
             }
         }
-        heights.into_iter().map(|(at, height)| (at, Woven::Skin(height))).collect()
+        heights.into_iter().map(|(at, height)| (at, Woven::Skin { top: height })).collect()
     }
 
     /// Looks for a way from the loom to the free land outside that a small body can walk, doors being open to it.
@@ -470,6 +478,6 @@ fn hang_fringe(squares: &mut BTreeMap<Square, Woven>, free: &dyn Fn(Square) -> b
         let next = edge.iter().flat_map(|at| AROUND.map(|by| beside(*at, by)));
         edge = next.filter(|at| !squares.contains_key(at)).collect();
         edge.retain(|at| !free(*at));
-        squares.extend(edge.iter().map(|at| (*at, Woven::Fringe)));
+        squares.extend(edge.iter().map(|at| (*at, Woven::Fringe {})));
     }
 }

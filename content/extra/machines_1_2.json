@@ -1536,6 +1536,20 @@
   "slots": []
  },
  {
+  "id": "hedgeweaver",
+  "name": "Hedgeweaver",
+  "kind": "special",
+  "stage": "settlement",
+  "size_cm": [
+   200,
+   250,
+   200
+  ],
+  "ports": [],
+  "tiers": [],
+  "slots": []
+ },
+ {
   "id": "tunnel_oven",
   "name": "Tunnel Oven",
   "kind": "crafter",

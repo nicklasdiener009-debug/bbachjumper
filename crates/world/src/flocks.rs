@@ -125,7 +125,12 @@ impl World {
         if seen.fleeing {
             return Err(Refusal::Busy {});
         }
-        if !ff_animals::free_way(who.pos, pos, self.scale(), &(&self.woods.cleared(&self.map), &self.building)) {
+        if !ff_animals::free_way(
+            who.pos,
+            pos,
+            self.scale(),
+            &(&(&self.woods.cleared(&self.map), &self.skins), &self.building),
+        ) {
             return Err(Refusal::Blocked {}); // not through a wall
         }
         match seen.kind {
@@ -165,7 +170,7 @@ impl World {
         if !self.progress.team(who.team).is_some_and(|t| t.may_build_transport(kind)) {
             return Err(Refusal::NotUnlocked {});
         }
-        let solids = (&self.woods.cleared(&self.map), &self.building);
+        let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
         self.animals.check_add(&content, kind, who.team, pos, &*self.map, &solids)?;
         let (entity, next) = self.new_entity()?;
         self.spend_fodder(who, self.number("wild_horse_fodder", 5) as u32)?;
@@ -186,7 +191,7 @@ impl World {
     /// It has had enough, stands about for a while and walks home. From where no way leads home it is gone for a while.
     pub(crate) fn led_no_more(&mut self, id: u16) {
         if let Some(l) = self.flocks.led.remove(&id) {
-            let solids = (&self.woods.cleared(&self.map), &self.building);
+            let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
             let land = Land { ground: &*self.map, solids: &solids };
             if !self.wild.walk_home(land, id, self.step, (l.x, l.z)) {
                 let back = self.number("flock_strays_seconds", 300) * STEPS_PER_SECOND;
@@ -224,7 +229,7 @@ impl World {
         if (self.far(BESIDE_MM.0)..=self.far(BESIDE_MM.1)).contains(&away) {
             l.goal = here; // near enough: it grazes
         } else {
-            let solids = (&self.woods.cleared(&self.map), &self.building);
+            let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
             let land = Land { ground: &*self.map, solids: &solids };
             let corner = |from: Spot| {
                 let way = way::free_near(land, spot, self.far(SPOT_GIVES_MM))
