@@ -2241,7 +2241,7 @@ impl Slow {
             SiteChange::AddShaft { entity, kind, a, b } => {
                 let junctions = [a, b].into_iter().filter_map(|p| self.nodes[&p.entity].transport);
                 let all = junctions.chain([kind]).map(|t| self.content.transport(t).unwrap().max_power_w);
-                let carries = all.min().unwrap().into();
+                let carries = all.filter(|w| *w > 0).min().unwrap().into();
                 self.shafts.insert(entity, (a, b, carries));
                 self.touched.extend([a.entity, b.entity]);
             }
