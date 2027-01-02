@@ -2,17 +2,19 @@
 """The hand route of playable_start.py on a real map, from each of its starts: python3 start_walk.py PACK (a .ffmap file).
 
 For every good of the starter bill, the nearest ore place of it. Exit code 1 where one is missing or more than SECONDS away,
-and it names the start and the good. A tall body walks the landscape at this speed in homes of every scale."""
+and it names the start and the good. A tall body walks the landscape at this speed in homes of every scale.
+Barley and the nearest farmstead, windmill and old workshop are only printed, in straight metres."""
 import json, math, pathlib, sys
 from millcap_walk import DETOUR, WALK_M_S, signed
 
 H = pathlib.Path(__file__).resolve().parent
 NEEDS = ["clay", "flax", "iron_ore", "limestone", "oak_log"]   # what playable_start.py prints to gather
 SECONDS = 60
+PLACES = ["farmstead", "windmill", "old_workshop"]
 
 
 def header(data):
-    """The head of a map pack as crates/terrain/PACK.md lays it down: the starts and the ore places, in metres."""
+    """The head of a map pack as crates/terrain/PACK.md lays it down: the starts, the ore places and the named places, in metres."""
     at = 6
     def num(sign=False):
         nonlocal at
@@ -35,12 +37,13 @@ def header(data):
     sites = many(lambda: (text(), num(), num(), num(True) / 1000, num(True) / 1000, num()))
     starts = [(sites[s][0], sites[s][3], sites[s][4]) for s in many(num)]
     ores = [(resources[r], x, z) for r, _, _, x, z in many(lambda: (num(), num(), num(), num(True) / 1000, num(True) / 1000))]
-    return starts, ores
+    places = many(lambda: (text(), num(True) / 1000, num(True) / 1000))
+    return starts, ores, places
 
 
 def main(pack):
     gives = {r["id"]: r["item"] for f in sorted((H / "data" / "resources").glob("*.json")) for r in json.loads(f.read_text())}
-    starts, ores = header(pathlib.Path(pack).read_bytes())
+    starts, ores, places = header(pathlib.Path(pack).read_bytes())
     if not starts: sys.exit(f"no starts in {pack}")
     bad = 0
     for name, x, z in starts:
@@ -51,7 +54,11 @@ def main(pack):
             found.append(f"{good} {seconds:.0f} s")
             if seconds > SECONDS: missing.append(good)
         bad += bool(missing)
+        near = lambda of: min((math.dist((x, z), (a, b)) for kind, a, b in of), default=math.inf)
+        far = [("barley", near([o for o in ores if gives.get(o[0]) == "barley"]))]
+        far += [(kind, near([p for p in places if p[0] == kind])) for kind in PLACES]
         print(f"{name}: {', '.join(found)}{'  TOO FAR OR MISSING: ' + ', '.join(missing) if missing else ''}")
+        print(f"    {', '.join(f'{what} {m:.0f} m' for what, m in far)}")
     return bad > 0
 
 
