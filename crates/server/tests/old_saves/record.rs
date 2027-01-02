@@ -77,6 +77,13 @@ fn record_tools() {
 
 #[test]
 #[ignore = "writes into tests/saves"]
+fn record_tracks() {
+    let files = keep::files_of_today();
+    save(play(|| Content::from_files(&files).unwrap()).0, &files);
+}
+
+#[test]
+#[ignore = "writes into tests/saves"]
 fn record_ground() {
     save(crate::play::ground(keep::today()), &keep::files_of_today());
 }

@@ -468,6 +468,11 @@ impl Client {
         &self.view.burnt
     }
 
+    /// Patches near by that carts have worn: squares of 2 m, by their number, and how deep, 1 to 4.
+    pub fn tracks(&self) -> &BTreeMap<(i32, i32), u8> {
+        &self.view.tracks
+    }
+
     /// Where the chests of the big map stand that are empty, near the player.
     pub fn empty_chests(&self) -> &[Pos] {
         &self.view.empty_chests

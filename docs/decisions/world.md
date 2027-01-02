@@ -320,3 +320,5 @@ a narrow strip. While something to build is in the hand, the grass lies flat und
 graphics chip, no plant is put up anew). Taken down again, the meadow comes back as it was. Old plants now stay until the new ones
 stand, so nothing blinks, and the picture of the ground is painted for at most 0.6 ms a frame, however large the factory. Not
 taken: clearing a fixed square per building, which draws straight edges into the land.
+
+2027-01-02: Carts wear tracks: patches of 2 m, only on the cart's own team ground or a road of the land, so no one can draw a way to another's home. Patches off the road are told only to the team that owns them. They grow over in hours of play, ten times faster in rain, and no rule reads them. Foot contact, dust and traces of work are left to the drawing side, which can work them out without saving anything.

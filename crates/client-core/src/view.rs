@@ -502,6 +502,8 @@ pub struct View {
     pub rockfalls: Vec<Rockfall>,
     /// Grass that burns or is burnt near by, by the number of the square of 8 m: the tick at which it goes out.
     pub burnt: BTreeMap<(i32, i32), u64>,
+    /// Patches of 2 m near by that carts have worn, by their number: how deep, 1 to 4.
+    pub tracks: BTreeMap<(i32, i32), u8>,
     /// How the hour of the world was turned, and whether the own team may.
     pub hour: ff_protocol::HourSeen,
     /// What the wall stores of the own team feed and guard.
@@ -615,6 +617,7 @@ impl View {
             empty_chests: Vec::new(),
             fallen: BTreeMap::new(),
             burnt: BTreeMap::new(),
+            tracks: BTreeMap::new(),
             hour: Default::default(),
             rockfalls: vec![],
             felled: Felled::new(),
@@ -696,6 +699,7 @@ impl View {
         self.fallen.clear();
         self.rockfalls.clear();
         self.burnt.clear();
+        self.tracks.clear();
         self.hour = Default::default();
         self.felled.clear();
     }

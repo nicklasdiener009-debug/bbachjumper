@@ -683,3 +683,36 @@ fn a_horse_comes_when_it_is_called() {
     g.act(PlayerCommand::Mount { entity: horse });
     assert_eq!(g.attempt(PlayerCommand::CallHorse {}), Err(Refusal::Busy {}));
 }
+
+#[test]
+fn carts_wear_a_track_that_others_do_not_learn_of_and_that_grows_over() {
+    let mut f = farm();
+    let mine = f.mine;
+    let eve = f.g.join("Eve", 1);
+    f.at(mine);
+    let route = f.set(f.stops()).unwrap();
+    let item = f.g.item("iron_ore");
+    let load = 40 * f.g.w.content().item(item).unwrap().stack;
+    f.fill(mine, "iron_ore", 2 * load);
+    let cart = f.cart(route).unwrap();
+    let here = f.g.pos();
+    let team = f.g.w.players().get(f.g.me).unwrap().team;
+    let other = f.g.w.players().get(eve).unwrap().team;
+    let seen = |w: &ff_world::World, team| w.tracks_around(here, 100_000, team).collect::<Vec<_>>();
+    assert_eq!(seen(&f.g.w, team), []);
+    // Two loads go home and the cart comes back.
+    f.g.run(20 * 200);
+    let own = seen(&f.g.w, team);
+    let long = own.len() as i32 * TRACK_MM;
+    assert!(long >= ROAD_MM * 3 / 4, "{own:?}");
+    assert_eq!(seen(&f.g.w, other), []);
+    let mut again = loaded(&f.g.w, &f.g.w.sections()).unwrap();
+    assert!(again.sections() == f.g.w.sections());
+    again.advance();
+    // With the cart gone the ground grows over again.
+    f.at(mine);
+    f.until(2000, "it doesn't come back", |f| matches!(f.get(cart).phase, Phase::Stop { .. }) && f.get(cart).stop == 0);
+    f.g.act(PlayerCommand::Remove { entity: cart });
+    f.g.run(60 * 60 * 60);
+    assert_eq!(seen(&f.g.w, team), []);
+}

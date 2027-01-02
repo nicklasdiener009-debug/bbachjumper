@@ -19,10 +19,10 @@ use ff_protocol::{
     LodeSeen, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer,
     OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport,
     RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TallSeen, TeamNews,
-    TeamShare, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM,
+    TeamShare, TrackSeen, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM,
     MOST_APPRENTICES, MOST_BUILT_SQUARES, MOST_BURNT, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN,
     MOST_GAME, MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TOUCHES,
-    MOST_VEINS, MOST_WHEELS, MOST_WOUND,
+    MOST_TRACKS, MOST_VEINS, MOST_WHEELS, MOST_WOUND, TRACKS_MM,
 };
 use ff_world::{ApprenticeView, Spider, TeamGround, Touch, Under, World};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -253,6 +253,7 @@ pub struct Guest {
     empty_chests: Vec<Pos>,
     fallen: FallenTold,
     burnt: BurntTold,
+    tracks: TracksTold,
     hour: HourSeen,
     /// The wall stores of the team and its last raid hour, as last told.
     wall_stores: Vec<WallStoreSeen>,
@@ -531,6 +532,35 @@ impl BurntTold {
     }
 }
 
+/// What a player was told of the tracks that carts wear.
+#[derive(Default)]
+struct TracksTold {
+    /// The part of the land they were in then, their team then, and `World::track_changes`.
+    at: Option<(i32, i32, TeamId, u64)>,
+    any: bool,
+}
+
+impl TracksTold {
+    /// Somebody who walks this far is told again.
+    const SQUARE_MM: i32 = 32_000;
+
+    fn news(&mut self, world: &World, me: Pos, team: TeamId) -> Option<ServerMessage> {
+        let [x, z] = [me.x, me.z].map(|v| v.div_euclid(Self::SQUARE_MM));
+        let now = Some((x, z, team, world.track_changes()));
+        if self.at == now {
+            return None;
+        }
+        self.at = now;
+        let seen = world.tracks_around(me, TRACKS_MM, team).map(|((x, z), wear)| TrackSeen { x, z, wear });
+        let mut list: Vec<_> = seen.collect();
+        // the deepest come first when there are too many
+        list.sort_by_key(|t| std::cmp::Reverse(t.wear));
+        list.truncate(MOST_TRACKS);
+        let any = !list.is_empty();
+        (std::mem::replace(&mut self.any, any) || any).then_some(ServerMessage::Tracks { list })
+    }
+}
+
 /// The raid that goes on, as this player sees it.
 fn raid_sight(world: &World, player: PlayerId) -> Option<RaidSight> {
     let s = world.raid_sight(player)?;
@@ -733,6 +763,7 @@ impl Guest {
             empty_chests: Vec::new(),
             fallen: FallenTold::default(),
             burnt: BurntTold::default(),
+            tracks: TracksTold::default(),
             hour: HourSeen::default(),
             wall_stores: Vec::new(),
             hidden: Hidden::default(),
@@ -1049,6 +1080,7 @@ impl Guest {
         }
         out.extend(self.fallen.news(world, me.pos));
         out.extend(self.burnt.news(world, me.pos));
+        out.extend(self.tracks.news(world, me.pos, self.team));
         // Who leads changes with a delivery only; a turn is told two minutes ahead.
         if first || world.step().is_multiple_of(STEPS_PER_SECOND) {
             let ff_world::Hour { turned: t, free } = *world.hour();
