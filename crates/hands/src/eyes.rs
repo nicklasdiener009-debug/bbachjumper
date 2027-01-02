@@ -220,7 +220,15 @@ mod tests {
                 .map(|frame| {
                     let feet = f64::from(frame / 4) * 0.2;
                     let air = (90..120).contains(&frame);
-                    let step = Step { size, feet: feet * size, speed: [5.0 * size, 0.0, 2.0 * size], aside: size, on_ground: !air, low: 0.5, dizzy: frame > 60 };
+                    let step = Step {
+                        size,
+                        feet: feet * size,
+                        speed: [5.0 * size, 0.0, 2.0 * size],
+                        aside: size,
+                        on_ground: !air,
+                        low: 0.5,
+                        dizzy: frame > 60,
+                    };
                     eyes.follow(step, FRAME);
                     [eyes.height / size - feet, eyes.sway[0], eyes.sway[1], eyes.tilt, eyes.haste, eyes.low]
                 })

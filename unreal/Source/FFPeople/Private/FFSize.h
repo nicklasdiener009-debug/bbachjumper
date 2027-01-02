@@ -22,9 +22,9 @@ namespace FFPerson
 	}
 
 	/// Unreal's metres in 1000 steps of the simulation. Only FFPlace.h knows the scale of the world.
-	inline double Metre() { return FFPlace::FromMetres(1, 0, 0).Y / 100.0; }
+	inline double Metre() { return FFPlace::Built(); }
 	/// Steps of the simulation in so many of Unreal's metres.
-	inline int32_t Steps(double Metres) { return int32_t(std::llround(Metres / Metre() * 1000.0)); }
+	inline int32_t Steps(double Metres) { return FFPlace::Steps(Metres * 100.0); }
 
 	/// Unreal's metres (x north, y up, z east) to the body's own and back. Far from the middle of the map a body that changes
 	/// its size would seem to run for miles there, so the point of its feet stays what it is.

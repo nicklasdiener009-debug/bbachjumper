@@ -402,11 +402,28 @@ fn walk(book: &Arc<Book>) -> Result<Vec<f32>, String> {
         z += if t < 30.0 { 1.9 / 60.0 } else { 0.0 };
         s.head = Head { at: [0.0, 1.7, z], turn: if t > 30.0 { (t - 30.0) * 0.5 } else { 0.0 } };
         let ground = if z > 18.0 { 5 } else { 0 };
-        let me = Walker { key: 0, size: 1.0, at: [0.0, 0.0, z], ground, in_air: false, armour: 0.3, own: true, friend: false };
+        let me = Walker {
+            key: 0,
+            size: 1.0,
+            at: [0.0, 0.0, z],
+            ground,
+            in_air: false,
+            armour: 0.3,
+            own: true,
+            friend: false,
+        };
         let mut near = vec![me];
         if t > 33.0 {
             runner += 5.4 / 60.0;
-            near.push(Walker { key: 1, size: 1.0, at: [runner - 15.0, 0.0, z + 9.0], own: false, armour: 0.0, ground: 12, ..me });
+            near.push(Walker {
+                key: 1,
+                size: 1.0,
+                at: [runner - 15.0, 0.0, z + 9.0],
+                own: false,
+                armour: 0.0,
+                ground: 12,
+                ..me
+            });
         }
         match f {
             1200 => s.put(3, "hearth", [6.0, 1.5, 40.0], State::Blocked)?,
