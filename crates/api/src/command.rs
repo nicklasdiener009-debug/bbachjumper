@@ -393,6 +393,9 @@ wire_enum! {
         105 DealAgree { with: PlayerId, seen: u64 },
         /// Takes the own lot back, or turns theirs down. Nothing moves.
         106 DealEnd { with: PlayerId },
+        /// Hands goods from the bag over for the team at the great event where the player stands: no more than it still
+        /// asks for.
+        119 GiveToCall { item: ItemId, amount: u32 },
     }
 }
 

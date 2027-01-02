@@ -332,6 +332,8 @@ impl Offline {
             | PlayerCommand::DealOffer { .. }
             | PlayerCommand::DealAgree { .. }
             | PlayerCommand::DealEnd { .. }
+            // Nor anything great that calls.
+            | PlayerCommand::GiveToCall { .. }
             | PlayerCommand::RobCart { .. }
             | PlayerCommand::RobStore { .. } => return Err(Refusal::NotPossibleHere {}),
             PlayerCommand::Move { .. } | PlayerCommand::Creep { .. } => return Err(Refusal::Invalid {}),

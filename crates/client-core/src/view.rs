@@ -1769,6 +1769,26 @@ impl View {
         })
     }
 
+    /// What the great event that is on and where the player stands would take out of the bag now: the item, how many,
+    /// and how many stay in the bag.
+    pub(crate) fn call_takes(&self, tick: u64) -> Option<(ItemId, u32, u32)> {
+        // Who rides gets off first: that is what the use key does then.
+        if self.walker.riding.is_some() {
+            return None;
+        }
+        let near = self.content.balance.get("call_radius_m").map_or(12_000, |m| (*m).max(1) as u64 * 1000);
+        let at = self.walker.pos;
+        let here = |c: &&CallSeen| {
+            let (x, z) = (f64::from(c.pos.x) - f64::from(at.x), f64::from(c.pos.z) - f64::from(at.z));
+            (c.begins..c.ends).contains(&tick) && !c.answered && x.hypot(z) <= near as f64
+        };
+        let call = self.calls.iter().find(here)?;
+        let kind = self.content.calls.get(usize::from(call.kind))?;
+        let has = self.count(kind.wants);
+        let takes = has.min(kind.amount.saturating_sub(call.given));
+        (takes > 0).then_some((kind.wants, takes, has - takes))
+    }
+
     /// Whether a wild animal can be fed from here.
     pub(crate) fn near_animal(&self, a: &Animal) -> bool {
         let at = Pos::new(a.feet[0] as i32, a.feet[1] as i32, a.feet[2] as i32);
@@ -2130,6 +2150,7 @@ impl View {
             }
             // How many parcels lie around, and a coming raid, the server knows.
             PlayerCommand::DropItems { item, amount } => self.hold(*item, *amount)?,
+            PlayerCommand::GiveToCall { item, amount } => self.hold(*item, *amount)?,
             // Which stack it is, the server looks up.
             PlayerCommand::SplitStack { item, amount, .. } => {
                 self.hold(*item, *amount)?;

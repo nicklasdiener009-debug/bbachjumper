@@ -510,6 +510,7 @@ impl World {
             PlayerCommand::DealOffer { with, ref goods } => self.lay_out(who, with, goods),
             PlayerCommand::DealAgree { with, seen } => self.agree(who, with, seen),
             PlayerCommand::DealEnd { with } => self.call_off(id, with),
+            PlayerCommand::GiveToCall { item, amount } => self.give_to_call(who, item, amount),
             PlayerCommand::AcceptOrder { market, item } => self.accept_order(who, market, item),
             PlayerCommand::AskVillage { store, item } => self.ask_village(who, store, item),
             PlayerCommand::DeliverOrder { market, item, amount } => {
