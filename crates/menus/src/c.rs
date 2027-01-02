@@ -15,7 +15,7 @@ use std::ptr::{null, null_mut};
 
 const VERSION: u32 = 1;
 /// Points that one notch of the wheel moves a list.
-const NOTCH: f32 = 60.0;
+pub(crate) const NOTCH: f32 = 60.0;
 
 type Answer = unsafe extern "C" fn(*mut c_void, *const c_char) -> *const c_char;
 
