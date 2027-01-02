@@ -3,6 +3,8 @@
     python3 -m unittest discover -s unreal/Make -p "test_marks.py"
 """
 import collections
+import json
+import math
 import pathlib
 import sys
 import unittest
@@ -25,6 +27,36 @@ REACHED = {
                       (4.4, -4.8, .03), (0, -7.7, .035)],
     "dye_terraces": [(0, -1.5, .45), (0, .5, .90), (0, 3.0, 1.35), (-3.6, -4.1, 0), (-1.0, -4.4, 0), (4.4, -5.4, .04), (4.4, -5.4, 1.26)],
     "tar_landing": [(0, 3.2, .035), (-1.5, .8, .56), (-4.0, -1.2, .035), (-1.5, -3.6, .035), (.8, 1.0, 0)],
+    "trace_wreckers": [(-.05, -.7, .035)],
+    "trace_beacon": [(-.05, -.7, .035)],
+    "trace_pilgrim": [(-.05, -.7, .035)],
+    "trace_deep_hall": [(-.05, -.7, .035)],
+    "trace_hammer": [(-.05, -.7, .035)],
+    "trace_under_mountain": [(0, -.5, .035)],
+    "trace_masons": [(-.05, -.7, .035)],
+    "trace_spring": [(-.05, -.7, .035)],
+    "trace_echo": [(.75, 0, .08)],
+    "trace_shepherds": [(-.05, -.7, .035)],
+    "trace_white_cave": [(-.05, -.7, .035)],
+    "trace_garnet": [(-.05, -.7, .035)],
+    "trace_flax": [(0, -.5, .035)],
+    "trace_harvest": [(-.05, -.7, .035)],
+    "trace_bleachers": [(-.05, -.7, .035)],
+    "trace_red_vat": [(-.05, -.7, .035)],
+    "trace_quicksilver": [(-.05, -.7, .035)],
+    "trace_mirror": [(-.05, -.7, .035)],
+    "trace_lantern": [(-.05, -.7, .035)],
+    "trace_drowned": [(.55, 0, 0), (.27, -.5, .035)],
+    "trace_pitch": [(-.05, -.7, .035)],
+    "trace_wax": [(-.05, -.7, .035)],
+    "trace_blackfire": [(-.05, -.7, .035)],
+    "trace_salt": [(-.05, -.7, .035)],
+    "trace_foresters": [(.25, .2, .035)],
+    "trace_sawyers": [(-.05, -.7, .035)],
+    "trace_wheelwrights": [(-.05, -.7, .035)],
+    "trace_silkworm": [(-.05, -.7, .035)],
+    "trace_carvers": [(-.05, -.7, .035)],
+    "trace_amber": [(-.05, -.7, .035)],
 }
 
 
@@ -76,6 +108,21 @@ class Marks(unittest.TestCase):
             stands = walked(all_boxes(name), SMALL)
             for x, z, high in places:
                 self.assertTrue(any(abs(y - high) < .02 for y in stands(x, z)), f"{name}: nobody gets to {x}, {z} at {high} m, only {sorted(stands(x, z))}")
+
+    def test_every_stopped_clock_has_its_traces_within_eight_metres(self):
+        root = pathlib.Path(__file__).resolve().parents[2]
+        sites = json.loads((root / "world/shaped.json").read_text())["marks"]
+        rows = [row.split("|") for row in (root / "content/source/guild_clocks.txt").read_text().splitlines()
+                if not row.startswith("#") and row.count("|") > 4]
+        self.assertEqual(len(rows), 30)
+        for row in rows:
+            name = "trace_" + row[0].strip().removesuffix("_clock")
+            x, z = map(float, row[4].split())
+            site = sites[name]
+            for piece in marks.MARKS[name]().pieces:
+                for end in ("low", "high"):
+                    east, _, north = piece[end]
+                    self.assertLessEqual(math.hypot(site["x"] + east - x, site["z"] + north - z), 8, f"{name}: {piece['how']}")
 
     def test_every_height_is_a_step_a_lip_or_a_wall(self):
         step, (low, high), wall = marks.CLASSES

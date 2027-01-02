@@ -451,10 +451,262 @@ def tar_landing():
     return m
 
 
+def slab(m, x0, z0, x1, z1):
+    """A flat stone, a step high, on which something small is to be seen."""
+    m.stones(x0, -.3, z0, x1, .035, z1, "ledge", worn=True)
+
+
+def line(m, x0, y0, z0, x1, y1, z1):
+    """A mark cut or stained into something: only to be seen."""
+    m.iron(x0, y0, z0, x1, y1, z1, stops=False, blade=True)
+
+
+def trace_foresters():
+    """The measure at which the foresters marked timber, cut at two heights; below it tiny parallel saw marks that stop at
+    a brass impression. Whoever is tall reads the two cuts, whoever is small the saw."""
+    m = Mark(11)
+    m.beam(-.5, -.4, -.08, -.34, 1.8, .08)
+    for y in (.58, 1.27):
+        line(m, -.505, y, -.085, -.335, y + .025, .085)
+    slab(m, -.1, -.35, .6, .35)
+    for k in range(6):
+        line(m, -.02, .035, -.22 + k * .08, .36, .038, -.214 + k * .08)
+    m.put("disc", .38, .035, -.08, .52, .05, .06, None, stops=False)
+    m.look("moss", -.62, 0, .2, .7)
+    return m
+
+
+def trace_under_mountain():
+    """A bell hung from a frame nobody squared, and on the stone below a key sheared through and a second pin drawn out
+    clean: one broke, the other was taken."""
+    m = Mark(12)
+    for x in (-.55, .38):
+        m.beam(x, -.4, -.08, x + .17, 1.55, .08, round=True)
+    m.beam(-.7, 1.55, -.09, .72, 1.75, .09, round=True)
+    m.put("bell", -.22, 1.05, -.22, .22, 1.50, .22, None, stops=False)
+    slab(m, -.35, -.75, .45, -.25)
+    line(m, -.22, .035, -.55, -.04, .062, -.50)
+    m.iron(-.04, .035, -.545, -.025, .072, -.505, stops=False, blade=True)         # the ragged end
+    line(m, .01, .035, -.50, .10, .060, -.455)
+    m.put("disc", -.30, .035, -.56, -.22, .055, -.48, None, stops=False)
+    m.put("beam", .20, .035, -.52, .40, .058, -.497, None, stops=False)            # the pin, whole and smooth
+    m.put("disc", .38, .035, -.54, .43, .066, -.48, None, stops=False)
+    return m
+
+
+def trace_echo():
+    """A water line runs above the highest flood and on under a small arch; beside it the ground swells over a dry chamber,
+    with steps up into it for who is small."""
+    m = Mark(13)
+    for x in (-1.0, -.35):
+        m.stones(x, -.4, -.28, x + .22, 1.0, .28, "stone")
+    m.stones(-1.05, 1.0, -.32, -.08, 1.18, .32, "stone")
+    m.put("arch", -.78, .745, -.30, -.35, .96, .30, None, stops=False)
+    for x in (-1.0, -.35):
+        line(m, x - .004, .70, -.285, x + .224, .722, .285)
+    # The mound: walls round a chamber, its floor above the line a hand-high flood would reach.
+    for a, b, c, d in ((.15, .35, -.55, .55), (1.15, 1.35, -.55, .55), (.35, 1.15, .35, .55)):
+        m.stones(a, -.4, c, b, .55, d, "stone", worn=True)
+    m.stones(.15, .55, -.55, 1.35, .70, .55, "ledge", worn=True)
+    m.stairs(.75, -.55, "N", 0, .08, wide=.34, floor=-.2)
+    m.stones(.35, -.4, -.55 + 3 * RUN, 1.15, .08, .35, "ledge")
+    m.put("disc", .62, .08, .05, .88, .097, .31, None, stops=False)
+    m.look("moss", 1.45, 0, .1, 1.1)
+    return m
+
+
+def trace_flax():
+    """Cloth hung so that its lengths count like the strokes of hours, and on a stone a loom's card with one tooth gone:
+    not broken off, left out."""
+    m = Mark(14)
+    for x in (-1.0, .92):
+        m.beam(x, -.4, -.06, x + .08, 2.0, .06)
+    m.beam(-1.04, 2.0, -.05, 1.04, 2.13, .05)
+    x = -.88
+    for count, dye in ((1, 0), (2, 1), (3, 2)):
+        for _ in range(count):
+            m.cloth(x, 1.1, -.008, x + .13, 2.0, .008, dye=dye)
+            x += .18
+        x += .14
+    slab(m, -.35, -.72, .35, -.28)
+    m.boards(-.24, .035, -.62, .24, .055, -.46, "timber", stops=False)
+    for k in range(9):
+        if k != 6:
+            line(m, -.22 + k * .052, .055, -.46, -.19 + k * .052, .062, -.40)
+    for k in range(5):
+        for r in range(2):
+            m.put("disc", -.18 + k * .08, .055, -.59 + r * .07, -.155 + k * .08, .058, -.565 + r * .07, None, stops=False)
+    return m
+
+
+def trace_drowned():
+    """Two posts with the water's stain higher on the sheltered side than on the open one, and a by-pass gate that stands
+    open, its bell still hanging: it was opened first."""
+    m = Mark(15)
+    for x, high in ((-1.0, .92), (-.45, .52)):
+        m.beam(x, -.4, -.08, x + .16, 1.35, .08)
+        for k, y in enumerate((high, high - .09, high - .22)):
+            line(m, x - .004, y, -.085, x + .164, y + .02 - .005 * k, .085)
+    for x in (.2, .82):
+        m.beam(x, -.4, -.08, x + .14, 1.1, .08)
+    m.beam(.16, 1.1, -.07, 1.0, 1.23, .07)
+    m.boards(.34, .55, -.03, .82, .97, .03, "timber", upright=True)                  # the gate, drawn up
+    m.put("bell", .46, .24 + .66, .10, .64, 1.10, .28, None, stops=False)
+    m.stones(.20, -.3, -.75, .34, .035, .75, "stone", worn=True)
+    m.stones(.82, -.3, -.75, .96, .035, .75, "stone", worn=True)
+    m.put("disc", 1.05, 0, -.1, 1.25, .12, .1, None, stops=False)                   # the winding peg
+    return m
+
+
+def stamp(m, district):
+    """A district's stamp as a relief on a small stone: nested wedge, broken border, divided wheel, paired axle, hanging
+    drop. Shapes only, none of them a crest sign."""
+    m.stones(-.95, -.3, -.85, -.60, .03, -.50, "ledge", worn=True)
+    at = lambda x0, z0, x1, z1: line(m, -.775 + x0, .03, -.675 + z0, -.775 + x1, .042, -.675 + z1)
+    if district == 0:                                                               # nested wedge
+        for size in (.14, .07):
+            for k in range(6):
+                w = size * (1 - k / 6)
+                at(-w, -size / 2 + k * size / 6, -w + .02, -size / 2 + (k + 1) * size / 6)
+                at(w - .02, -size / 2 + k * size / 6, w, -size / 2 + (k + 1) * size / 6)
+            at(-size, -size / 2 - .015, size, -size / 2)
+    elif district == 1:                                                             # broken border
+        for a, b, c, d in ((-.13, -.13, .13, -.11), (-.13, .11, -.02, .13), (.05, .11, .13, .13), (-.13, -.11, -.11, .11), (.11, -.11, .13, .11)):
+            at(a, b, c, d)
+    elif district == 2:                                                             # divided wheel
+        m.put("disc", -.915, .03, -.815, -.635, .036, -.535, None, stops=False)
+        at(-.14, -.012, .14, .012)
+        at(-.012, -.14, .012, .14)
+    elif district == 3:                                                             # paired axle
+        at(-.14, -.01, .14, .01)
+        for x in (-.09, .09):
+            m.put("disc", -.825 + x, .03, -.725, -.725 + x, .046, -.625, None, stops=False)
+    else:                                                                           # hanging drop
+        at(-.01, .02, .01, .14)
+        m.put("disc", -.835, .03, -.765, -.715, .045, -.645, None, stops=False)
+        at(-.025, -.02, .025, .03)
+
+
+# What a tall eye reads at the other twenty-five clocks, and what a small one does. Each stands for the five named places'
+# kinds of thing, but no pair of the twenty-five is theirs or another's.
+def measure(m, n):
+    m.beam(-.5, -.4, -.08, -.34, 1.8, .08)
+    for k in range(2 + n % 3):
+        line(m, -.505, .45 + k * .31 + n % 4 * .03, -.085, -.335, .475 + k * .31 + n % 4 * .03, .085)
+
+
+def bell_frame(m, n):
+    for x in (-1.1, -.17):
+        m.beam(x, -.4, -.08, x + .17, 1.55, .08, round=True)
+    m.beam(-1.25, 1.55, -.09, .17, 1.75, .09, round=True)
+    for x in ((-.55,), (-.78, -.32))[n % 2]:
+        m.put("bell", x - .18, 1.10, -.18, x + .18, 1.50, .18, None, stops=False)
+
+
+def water_line(m, n):
+    for x in (-1.0, -.35):
+        m.stones(x, -.4, -.28, x + .22, 1.0, .28, "stone")
+        line(m, x - .004, .52 + n % 4 * .09, -.285, x + .224, .542 + n % 4 * .09, .285)
+    m.stones(-1.05, 1.0, -.32, -.08, 1.18, .32, "stone")
+
+
+def hung_cloth(m, n):
+    for x in (-1.5, -.08):
+        m.beam(x, -.4, -.06, x + .08, 2.0, .06)
+    m.beam(-1.54, 2.0, -.05, .04, 2.13, .05)
+    for k in range(3 + n % 4):
+        m.cloth(-1.36 + k * .2, 1.0 + k % 2 * .2, -.008, -1.23 + k * .2, 2.0, .008, dye=(n + k // 2) % 3)
+
+
+def raised_gate(m, n):
+    for x in (-.95, -.33):
+        m.beam(x, -.4, -.08, x + .14, 1.1, .08)
+    m.beam(-.99, 1.1, -.07, -.15, 1.23, .07)
+    rise = .25 + n % 3 * .14                                                        # how far it was drawn up
+    m.boards(-.81, rise, -.03, -.33, rise + .42, .03, "timber", upright=True)
+
+
+def saw_cuts(m, n):
+    for k in range(5 + n % 3):
+        line(m, -.18, .035, -.70 + k * .055, .16, .038, -.694 + k * .055)
+    m.put("disc", .22, .035, -.56, .36, .05, -.42, None, stops=False)
+
+
+def sheared_key(m, n):
+    line(m, -.22, .035, -.55, -.04, .062, -.50)
+    m.iron(-.04, .035, -.545, -.025, .072, -.505, stops=False, blade=True)
+    line(m, .01, .035, -.50, .10, .060, -.455)
+    for k in range(1 + n % 2):
+        m.put("beam", .18, .035, -.52 - k * .11, .38, .058, -.497 - k * .11, None, stops=False)
+        m.put("disc", .36, .035, -.54 - k * .11, .41, .066, -.48 - k * .11, None, stops=False)
+
+
+def dry_step(m, n):
+    m.stones(-.22, .035, -.38, .22, .07, -.30, "ledge", worn=True)
+    m.stones(-.22, .035, -.30, .22, .105, -.24, "ledge", worn=True)
+    m.put("disc", -.08, .105, -.33, .08, .12, -.17, None, stops=False)              # the lid over what lies under
+    line(m, -.3 + n % 3 * .2, .035, -.72, -.26 + n % 3 * .2, .05, -.45)
+
+
+def loom_card(m, n):
+    m.boards(-.24, .035, -.62, .24, .055, -.46, "timber", stops=False)
+    for k in range(9):
+        if k != 1 + n % 7:
+            line(m, -.22 + k * .052, .055, -.46, -.19 + k * .052, .062, -.40)
+
+
+def stain_posts(m, n):
+    for x, high in ((-.2, .16 + n % 3 * .02), (.08, .07)):
+        m.beam(x, -.3, -.62, x + .07, .24, -.55)
+        line(m, x - .003, high, -.623, x + .073, high + .012, -.547)
+    m.put("disc", .22, .035, -.52, .34, .075, -.40, None, stops=False)
+
+
+def tally(m, n):
+    for k in range(4 + n % 5):
+        m.put("disc", -.2 + k % 5 * .085, .035, -.62 + k // 5 * .09, -.16 + k % 5 * .085, .075, -.58 + k // 5 * .09, None, stops=False)
+    line(m, -.22, .035, -.50, .2, .04, -.47)
+
+
+TALL = (measure, bell_frame, water_line, hung_cloth, raised_gate)
+SMALL = (saw_cuts, sheared_key, dry_step, loom_card, stain_posts, tally)
+# (clock, district): the order of content/source/guild_clocks.txt.
+CLOCKS = [(name, district) for district, names in enumerate((
+    "wreckers beacon pilgrim deep_hall hammer under_mountain", "masons spring echo shepherds white_cave garnet",
+    "flax harvest bleachers red_vat quicksilver mirror", "lantern drowned pitch wax blackfire salt",
+    "foresters sawyers wheelwrights silkworm carvers amber")) for name in names.split()]
+NAMED = {"foresters": trace_foresters, "under_mountain": trace_under_mountain, "echo": trace_echo, "flax": trace_flax, "drowned": trace_drowned}
+# The diagonal is left to the named five: tall and small of one kind only there.
+PAIRS = [(t, s) for s in range(6) for t in range(5) if s != t]
+
+
+def traces():
+    """One maker for each of the thirty clocks."""
+    makers, number = [], 0
+    for clock, district in CLOCKS:
+        if clock in NAMED:
+            def make(named=NAMED[clock], district=district):
+                m = named()
+                stamp(m, district)
+                return m
+        else:
+            def make(pair=PAIRS[number], number=number, district=district):
+                m = Mark(20 + number)
+                slab(m, -.35, -.75, .45, -.22)
+                TALL[pair[0]](m, number)
+                SMALL[pair[1]](m, number)
+                stamp(m, district)
+                return m
+            number += 1
+        make.__name__ = "trace_" + clock
+        makers.append(make)
+    return makers
+
+
 TOP, FOOT, DECK = 4.8, -6.0, 4.2
 MILL_BROOK = 3.0
 
-MARKS = {make.__name__: make for make in (fallen_trunk, old_wall, stump_steps, oak_mill, iron_ridge, stone_viaduct, dye_terraces, tar_landing)}
+MARKS = {make.__name__: make for make in (fallen_trunk, old_wall, stump_steps, oak_mill, iron_ridge, stone_viaduct, dye_terraces, tar_landing, *traces())}
 
 
 def solid(mark, thing):

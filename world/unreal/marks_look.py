@@ -125,6 +125,17 @@ class Look:
             scale[1] = (min(at[1] + cell[1] * 1.3, high[1]) - at[1]) / max(most[1], 1e-6)
             self.h.add(ROCK, p * scale + at, unit(n / scale), uv * scale.mean() , tri, light=self.rng.uniform(.25, .42))
 
+    def bell(self, low, high):
+        """A bell: a crown, a waist and a lip that flares, open below."""
+        middle, far, tall = (low + high) / 2, (high[2] - low[2]) / 2, high[1] - low[1]
+        a = np.linspace(0, 2 * np.pi, 25)
+        out = np.stack([np.cos(a), 0 * a, np.sin(a)], 1)
+        shape = [(0, 1.0), (.05, .96), (.20, .74), (.45, .62), (.75, .56), (.90, .40), (1.0, .10)]
+        for inner, way in ((1.0, 1), (.86, -1)):
+            rings = np.stack([out * far * r * inner + [middle[0], low[1] + tall * t, middle[2]] for t, r in shape])
+            self.h.loft(IRON, rings, np.broadcast_to(out * way, rings.shape).astype(float), (a * far / LONG[IRON])[None], np.array([t * tall for t, _ in shape])[:, None] / LONG[IRON], None, light=.9)
+        self.h.round([middle[0], low[1] + tall * .93, middle[2]], [middle[0], high[1] + .06, middle[2]], .03, 10, 0)
+
     def pool(self, low, high, of="Well"):
         """Still water, the same as at a spring, or black as a seep of tar."""
         part = plants.pool(int(self.rng.integers(1000)), of=of)[of]
@@ -439,6 +450,11 @@ def drawn(mark, seed):
             look.block(low, high, gear.CLOTH, .004, .002, light=DYES[p.get("dye", 0)])
         elif how == "pool":
             look.pool(low, high, p.get("of", "Well"))
+        elif how == "bell":
+            look.bell(low, high)
+        elif how == "disc":
+            middle, far = (low + high) / 2, (high[2] - low[2]) / 2
+            look.h.round([middle[0], low[1], middle[2]], [middle[0], high[1], middle[2]], far, 12, 0)
         elif how == "cask":
             look.cask(low, high)
         elif how == "trunk":
