@@ -7,6 +7,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FFFactoryModels.h"
+#include "FFSkins.h"
 #include "FFFactorySample.h"
 #include "FFLinkSubsystem.h"
 #include "GameFramework/PlayerController.h"
@@ -129,6 +130,7 @@ AFFFactory::AFFFactory()
 	PrimaryActorTick.bStartWithTickEnabled = false;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent->SetMobility(EComponentMobility::Movable);
+	Skins = MakeShared<FFFSkins>();
 }
 
 void AFFFactory::BeginPlay()
@@ -152,6 +154,7 @@ void AFFFactory::BeginPlay()
 			UE_LOG(LogFFFactory, Warning, TEXT("No %s from machines: run unreal/make.py models assets"), Each.Value);
 		}
 	}
+	SkinLook = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Made/Factory/M_Skin.M_Skin"), nullptr, LOAD_NoWarn);
 	Air = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Made/Effects/Air.Air"), nullptr, LOAD_NoWarn);
 	TellShapes();
 	if (FCString::Stristr(FCommandLine::Get(), TEXT("-FFFactorySample")))
@@ -214,6 +217,7 @@ void AFFFactory::OnFrame(const FfFrame&)
 	{
 		Show(*Draw, Eye());
 	}
+	Skins->Show(*this, *Link, SkinLook, Eye(), GetWorld()->GetTimeSeconds());
 	while (const char* Name = Link->Library().draw_missing(Link->Client()))
 	{
 		UE_LOG(LogFFFactory, Warning, TEXT("%s was built and has no model."), UTF8_TO_TCHAR(Name));

@@ -4,8 +4,10 @@
 #include "GameFramework/Actor.h"
 #include "FFFactory.generated.h"
 
+class FFFSkins;
 class UFFFactoryModels;
 class UInstancedStaticMeshComponent;
+class UMaterialInterface;
 class UMaterialParameterCollection;
 class UPointLightComponent;
 class USceneComponent;
@@ -149,6 +151,10 @@ public:
 private:
 	/// Gives the models by name to everyone who draws, such as the hands for what they are about to build.
 	void TellShapes() const;
+	/** What Hedgeweavers have woven over workshops, and what it is made of. */
+	TSharedPtr<FFFSkins> Skins;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> SkinLook;
 	void OnFrame(const FfFrame& Frame);
 	FVector Eye() const;
 	/** The text id behind the number of an item. */
