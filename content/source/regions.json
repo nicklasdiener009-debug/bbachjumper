@@ -3,10 +3,10 @@
   "trade_needed": true,
   "favours_pct": 10,
   "regions": {
-    "greatwood":     {"name": "Greatwood",      "special": "oak_log",    "rich_in": ["oak_log", "hide"],        "only_here": ["silk_cocoon", "calamine", "amber"], "favours": ["joiner_bench", "foresters_lodge", "carving_shop"]},
+    "greatwood":     {"name": "Greatwood",      "special": "oak_log",    "rich_in": ["oak_log", "hide"],        "only_here": ["silk_cocoon", "calamine", "amber"], "favours": ["joiner_bench", "foresters_lodge", "carving_shop", "charcoal_clamp"]},
     "tar_marsh":     {"name": "Tar Marsh",      "special": "rock_oil",   "rich_in": ["sand", "water"],          "only_here": ["rock_oil", "rock_salt"], "favours": ["boiling_vat", "still", "rendering_vat", "fractionating_tower"]},
     "iron_hills":    {"name": "Iron Hills",     "special": "iron_ore",   "rich_in": ["iron_ore", "coal"],       "only_here": ["brimstone", "gold_ore", "sky_iron"], "favours": ["hearth", "crucible", "blast_works"]},
     "stonevale":     {"name": "Stonevale",      "special": "limestone",  "rich_in": ["limestone", "clay"],      "only_here": ["wool", "marble", "rough_garnet"], "favours": ["kiln", "tunnel_oven"]},
-    "dyers_meadow":  {"name": "Dyers' Meadow",  "special": "madder",     "rich_in": ["flax", "barley"],         "only_here": ["madder", "woad", "cinnabar"], "favours": ["weaving_shed", "farmstead", "seed_field"]}
+    "dyers_meadow":  {"name": "Dyers' Meadow",  "special": "madder",     "rich_in": ["flax", "barley"],         "only_here": ["madder", "woad", "cinnabar"], "favours": ["weaving_shed", "farmstead", "seed_field", "pasture"]}
   }
 }
