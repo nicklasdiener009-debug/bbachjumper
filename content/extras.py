@@ -82,7 +82,7 @@ ask = {}; owned = {"recipes": set(), "machines": set(), "transports": set(), "st
 if {u["id"] for u in steps} != F: bad.append("lessons: every unlock of the path has tasks, and no other one")
 steps = [u for u in steps if u["id"] in F]
 UPKEEP = {p["item"] for e in ST.values() for p in e.get("upkeep", [])}
-RAW = {r["item"] for r in RES.values()} | {i for i, e in I.items() if e.get("falls_after")}; seen_raw = set()
+RAW = {r["item"] for r in RES.values()} | {i for i, e in I.items() if e.get("falls_after") or e.get("raw") and e["category"] == "food"}; seen_raw = set()
 for u in steps:
     for k in owned: owned[k] |= set(u["gives"].get(k, []))
     can = {p["item"] for r in owned["recipes"] for p in R[r]["outputs"]} | RAW
@@ -95,7 +95,7 @@ for u in steps:
         for c in cs:
             m, i, r = c.get("machine"), c.get("item"), c.get("recipe")
             ok = {"hold": lambda: i in can, "make": lambda: i in can, "by_hand": lambda: any(R[r]["outputs"][0]["item"] == i and R[r].get("by_hand") for r in owned["recipes"]), "build": lambda: m in owned["machines"], "join": lambda: {c["from"], *c["to"]} <= owned["machines"],
-                  "run": lambda: m in owned["machines"] and r in owned["recipes"] and m in R[r]["machines"], "feed": lambda: m in owned["machines"] and i in {f["item"] for f in M[m].get("fuels", [])} | {p["item"] for r in owned["recipes"] if m in R[r]["machines"] for p in R[r]["inputs"]} | (UPKEEP if m == "wall_store" else set())}
+                  "run": lambda: m in owned["machines"] and r in owned["recipes"] and m in R[r]["machines"], "drive": lambda: c["like"] in owned["machines"], "driven": lambda: {m, c["like"]} <= owned["machines"], "feed": lambda: m in owned["machines"] and i in {f["item"] for f in M[m].get("fuels", [])} | {p["item"] for r in owned["recipes"] if m in R[r]["machines"] for p in R[r]["inputs"]} | (UPKEEP if m == "wall_store" else set())}
             if not ok[c["kind"]](): bad.append(f"first hour, {u['name']} task {n}: {c} can't be done yet")
         tasks.append({"text": f"unlock.{u['id']}.task_{n}", "done_when": cs})
     if first: stage_1 = {k: set(v) for k, v in owned.items()}; stage_1_raw = set(seen_raw)

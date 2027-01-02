@@ -27,6 +27,8 @@ static TAutoConsoleVariable<int32> ShadowReach(TEXT("ff.Factory.MovingShadows"),
 	TEXT("Up to how many metres the parts of machines move in their shadows too."), ECVF_Scalability);
 static TAutoConsoleVariable<int32> GoodsShadowReach(TEXT("ff.Factory.GoodsShadows"), 20,
 	TEXT("Up to how many metres goods on belts throw a shadow."), ECVF_Scalability);
+static TAutoConsoleVariable<int32> FireShadows(TEXT("ff.Factory.FireShadows"), 4,
+	TEXT("So many of the nearest fires throw shadows. The others light up only what is close to them."), ECVF_Scalability);
 
 namespace
 {
@@ -811,10 +813,16 @@ void AFFFactory::ShowLights(const FVector& From, float Clock)
 		}
 	}
 	Near.Sort([](const FNear& A, const FNear& B) { return A.Far < B.Far; });
-	// Lights at the edge are dim, so that nobody sees them come and go.
-	const float Edge = Near.IsValidIndex(MostLights) ? Near[MostLights].Far : LightsWithin;
-	const int32 Count = FMath::Min(Near.Num(), MostLights);
-	while (Lights.Num() < Count)
+	std::vector<FFFires::Lights::Fire> Told;
+	Told.reserve(Near.Num());
+	for (const FNear& Each : Near)
+	{
+		// In millimetres of the land; 16 km each way and 65 m up before two could be taken for one.
+		const auto Whole = [](double Cm, uint64 Most) { return uint64(FMath::RoundToInt64(Cm * 10.0)) & Most; };
+		Told.push_back({Whole(Each.At.X, 0xffffff) << 40 | Whole(Each.At.Y, 0xffffff) << 16 | Whole(Each.At.Z, 0xffff), Each.Far});
+	}
+	const std::vector<FFFires::Lit>& Given = Shining.Give(Told, size_t(FMath::Max(MostLights, 0)), size_t(FMath::Max(FireShadows.GetValueOnGameThread(), 0)), LightsWithin);
+	while (Lights.Num() < int32(Given.size()))
 	{
 		UPointLightComponent* Light = NewObject<UPointLightComponent>(this);
 		Light->SetMobility(EComponentMobility::Movable);
@@ -827,16 +835,23 @@ void AFFFactory::ShowLights(const FVector& From, float Clock)
 	}
 	for (int32 i = 0; i < Lights.Num(); ++i)
 	{
-		const bool bUsed = i < Count;
-		Lights[i]->SetVisibility(bUsed);
-		if (bUsed)
+		const FFFires::Lit Is = Given[i];
+		UPointLightComponent& Light = *Lights[i];
+		Light.SetVisibility(Is.Fire >= 0);
+		if (Is.Fire < 0)
 		{
-			const float Flicker = 0.85f + 0.15f * FMath::Sin(Clock * 9.f + i * 2.4f) * FMath::Cos(Clock * 23.f + i);
-			const float Strength = FMath::Clamp((Edge - Near[i].Far) / (Edge * 0.3f), 0.f, 1.f);
-			Lights[i]->SetWorldLocation(Near[i].At);
-			// A small fire lights up what is near it as brightly as a large one, and no more than that.
-			Lights[i]->SetAttenuationRadius(700.f / Near[i].Scale);
-			Lights[i]->SetIntensity(40.f * Strength * Flicker / FMath::Square(float(Near[i].Scale)));
+			continue;
 		}
+		const FNear& Fire = Near[Is.Fire];
+		const float Flicker = 0.85f + 0.15f * FMath::Sin(Clock * 9.f + i * 2.4f) * FMath::Cos(Clock * 23.f + i);
+		// Only what is new: a light that stays as it is keeps its shadows.
+		if (!Light.GetComponentLocation().Equals(Fire.At, 0.01))
+		{
+			Light.SetWorldLocation(Fire.At);
+		}
+		Light.SetCastShadows(Is.bShadows);
+		// A small fire lights up what is near it as brightly as a large one, and no more than that.
+		Light.SetAttenuationRadius(Is.Within / Fire.Scale);
+		Light.SetIntensity(40.f * Is.Strength * Flicker / FMath::Square(float(Fire.Scale)));
 	}
 }

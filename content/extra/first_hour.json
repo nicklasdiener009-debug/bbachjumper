@@ -9,6 +9,10 @@
     "recipes": [
      "stick",
      "loose_stone",
+     "millcap_bite",
+     "nut_bite",
+     "mushroom_bite",
+     "egg_bite",
      "stone_axe",
      "stone_pick",
      "iron_bar",
@@ -75,6 +79,7 @@
     ],
     "machines": [
      "shaping_bench",
+     "wood_engine",
      "horse_mill"
     ],
     "transports": [
@@ -115,14 +120,9 @@
      "text": "unlock.first_tools.task_1",
      "done_when": [
       {
-       "kind": "build",
-       "machine": "horse_mill",
+       "kind": "drive",
+       "like": "wood_engine",
        "amount": 1
-      },
-      {
-       "kind": "feed",
-       "machine": "horse_mill",
-       "item": "barley"
       }
      ]
     },
@@ -135,11 +135,9 @@
        "amount": 1
       },
       {
-       "kind": "join",
-       "from": "horse_mill",
-       "to": [
-        "shaping_bench"
-       ]
+       "kind": "driven",
+       "machine": "shaping_bench",
+       "like": "wood_engine"
       }
      ]
     },
@@ -190,11 +188,9 @@
        "amount": 1
       },
       {
-       "kind": "join",
-       "from": "horse_mill",
-       "to": [
-        "farmstead"
-       ]
+       "kind": "driven",
+       "machine": "farmstead",
+       "like": "wood_engine"
       }
      ]
     },
@@ -205,11 +201,6 @@
        "kind": "build",
        "machine": "chest",
        "amount": 1
-      },
-      {
-       "kind": "hold",
-       "item": "barley",
-       "amount": 40
       }
      ]
     }
@@ -316,11 +307,9 @@
        "amount": 1
       },
       {
-       "kind": "join",
-       "from": "horse_mill",
-       "to": [
-        "mine_head_1"
-       ]
+       "kind": "driven",
+       "machine": "mine_head_1",
+       "like": "wood_engine"
       }
      ]
     },
@@ -328,8 +317,8 @@
      "text": "unlock.first_mine.task_2",
      "done_when": [
       {
-       "kind": "build",
-       "machine": "horse_mill",
+       "kind": "drive",
+       "like": "wood_engine",
        "amount": 2
       }
      ]
@@ -5112,6 +5101,7 @@
    "copper_rod",
    "cut_stone",
    "digging_spade",
+   "egg_bite",
    "ember_staff",
    "felling_hatchet",
    "field_sickle",
@@ -5133,9 +5123,12 @@
    "linen_cloth",
    "linen_thread",
    "loose_stone",
+   "millcap_bite",
    "miners_pick",
    "mortar",
+   "mushroom_bite",
    "nail",
+   "nut_bite",
    "padded_cap",
    "padded_hose",
    "padded_jack",
@@ -5181,7 +5174,8 @@
    "trencher_table",
    "wall_store",
    "water_wheel",
-   "weaving_shed"
+   "weaving_shed",
+   "wood_engine"
   ],
   "transports": [
    "belt_1",
@@ -5246,6 +5240,8 @@
    "barley_pottage",
    "belt_roller",
    "birch_log",
+   "bird_eggs",
+   "blackberries",
    "braced_frame",
    "brick",
    "brick_panel",
@@ -5274,6 +5270,7 @@
    "gale_staff",
    "gear_shaft",
    "hazel_rod",
+   "hazelnuts",
    "iron_axe",
    "iron_axle",
    "iron_bar",
@@ -5287,6 +5284,8 @@
    "linen_cloth",
    "linen_thread",
    "loose_stone",
+   "millcap",
+   "millcap_bite",
    "miners_pick",
    "mortar",
    "nail",
@@ -5313,6 +5312,7 @@
    "tourniquet",
    "tuned_rod",
    "wet_brick",
+   "wild_mushroom",
    "windlass",
    "woven_belting"
   ]

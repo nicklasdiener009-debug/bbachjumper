@@ -174,6 +174,9 @@ pub struct Call {
     pub fresh: u32,
     /// Nobody raids until it is over.
     pub no_raids: bool,
+    /// How many the use key would hand over now, and how many would stay in the bag. 0: not there, or nothing to give.
+    pub gives: u32,
+    pub keeps: u32,
 }
 
 /// What changes. Nobody of another team is ever in here.

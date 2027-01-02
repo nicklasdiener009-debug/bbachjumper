@@ -276,6 +276,10 @@ pub struct Deeds {
     pub joined: BTreeSet<(String, String)>,
     /// Kinds of machine and an item that lies in one of them.
     pub fed: BTreeSet<(String, String)>,
+    /// So many engines, mills or wheels stand and have what they burn.
+    pub drives: u32,
+    /// Kinds of machine that a shaft from any of those leads to.
+    pub driven: BTreeSet<String>,
     /// Items of which the team carries as many as an open task asks.
     pub held: BTreeSet<String>,
     /// Tasks that were done once, as `<unlock>.<number>`. They stay done when the goods are spent.
@@ -311,7 +315,7 @@ pub struct Mate {
     pub to: [f64; 2],
     /// In sight, so that `look` and `worn` are known: the makes on head, body and limbs.
     pub seen: bool,
-    pub look: [u8; 8],
+    pub look: [u8; 9],
     pub worn: [u8; 3],
 }
 
@@ -585,7 +589,7 @@ pub struct Game {
     pub clear: Option<(f64, u8)>,
     pub treating: Option<Treating>,
     /// How the player chose to look: skin, without the cap, clothes dye.
-    pub look: [u8; 8],
+    pub look: [u8; 9],
     /// The trades of the player, by id; at most two.
     pub trades: Vec<String>,
     /// The skills of the player, by id, and how many they can have.
