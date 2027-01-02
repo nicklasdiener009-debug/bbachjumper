@@ -23,10 +23,18 @@ macro_rules! layers {
 }
 type Pictures = &'static [(&'static str, &'static [u8])];
 const BUST: Pictures = layers!["bust" "whole" "cloth" "cap" "face_0" "tone_0" "face_1" "tone_1" "face_2" "tone_2" "face_3" "tone_3" "face_4" "tone_4" "hair_0" "hair_1" "hair_2"
-    "hair_3" "hair_4" "hair_cap" "beard_1" "beard_2" "beard_3"];
+    "hair_3" "hair_4" "hair_cap" "beard_1" "beard_2" "beard_3"
+    "smith" "smith_cloth" "smith_face" "smith_tone" "smith_hair" "smith_cap"
+    "wright" "wright_cloth" "wright_face" "wright_tone" "wright_hair" "wright_cap"];
 const LAYERS: Pictures = layers!["figure" "whole" "skin" "cloth" "cap" "face_0" "tone_0" "face_1" "tone_1" "face_2" "tone_2" "face_3" "tone_3" "face_4" "tone_4" "hair_0" "hair_1" "hair_2"
     "hair_3" "hair_4" "hair_cap" "beard_1" "beard_2" "beard_3" "padded_head" "padded_body" "padded_limbs"
-    "riveted_head" "riveted_body" "riveted_limbs" "plate_head" "plate_body" "plate_limbs"];
+    "riveted_head" "riveted_body" "riveted_limbs" "plate_head" "plate_body" "plate_limbs"
+    "smith" "smith_skin" "smith_cloth" "smith_face" "smith_tone" "smith_hair" "smith_cap" "smith_field"
+    "smith_padded_head" "smith_padded_body" "smith_padded_limbs" "smith_riveted_head" "smith_riveted_body" "smith_riveted_limbs" "smith_plate_head" "smith_plate_body" "smith_plate_limbs" "smith_liner_body" "smith_liner_limbs"
+    "wright" "wright_skin" "wright_cloth" "wright_face" "wright_tone" "wright_hair" "wright_cap" "wright_field"
+    "wright_padded_head" "wright_padded_body" "wright_padded_limbs" "wright_riveted_head" "wright_riveted_body" "wright_riveted_limbs" "wright_plate_head" "wright_plate_body" "wright_plate_limbs" "wright_liner_body" "wright_liner_limbs"];
+/// What the layers of each choice of `figure` begin with; the first is put together from its choices.
+const FIGURES: [&str; 3] = ["", "smith", "wright"];
 const MAKES: [&str; 4] = ["", "padded", "riveted", "plate"];
 
 struct Layer {
@@ -82,20 +90,45 @@ impl Figure {
     }
 
     /// The same with soft sides, where the picture ends and the body doesn't.
-    pub fn paint_fading(&self, p: &Painter, on: Rect, look: [u8; 8], worn: [u64; 3], seen: f32) {
+    pub fn paint_fading(&self, p: &Painter, on: Rect, look: [u8; 9], worn: [u64; 3], seen: f32) {
         self.fades.set(true);
         self.paint(p, on, look, worn, seen);
         self.fades.set(false);
     }
 
     /// `look` as `ff_api::Look::choices` gives it, `worn` the makes on head, body and limbs. `seen` below 1 is a shadow of it.
-    pub fn paint(&self, p: &Painter, on: Rect, look: [u8; 8], worn: [u64; 3], seen: f32) {
+    pub fn paint(&self, p: &Painter, on: Rect, look: [u8; 9], worn: [u64; 3], seen: f32) {
         let mut p = p.clone();
         p.multiply_opacity(seen);
         let p = &p;
-        self.layer(p, on, "whole", Color32::WHITE);
-        let [skin, bare, dye, face, _, hair, tint, beard] = look;
+        let [skin, bare, dye, face, _, hair, tint, beard, figure] = look;
         let toned = |name: &str, colours: &[u32], chosen| self.layer(p, on, name, self.tint(name, colours, chosen));
+        let make = |part: usize| MAKES.get(worn[part] as usize).copied().unwrap_or_default();
+        if let Some(who) = FIGURES.get(usize::from(figure)).filter(|who| !who.is_empty()) {
+            // Armour goes over what is made for it, which also fills what has none.
+            let field = worn[1] > 0 || worn[2] > 0;
+            if field {
+                self.layer(p, on, &format!("{who}_field"), Color32::WHITE);
+            } else {
+                self.layer(p, on, who, Color32::WHITE);
+                toned(&format!("{who}_skin"), &SKIN, skin);
+                toned(&format!("{who}_cloth"), &DYE, dye);
+            }
+            self.layer(p, on, &format!("{who}_face"), Color32::WHITE);
+            toned(&format!("{who}_tone"), &SKIN, skin);
+            for (part, name) in [(2, "limbs"), (1, "body")].into_iter().filter(|_| field) {
+                let make = if make(part).is_empty() { "liner" } else { make(part) };
+                self.layer(p, on, &format!("{who}_{make}_{name}"), Color32::WHITE);
+            }
+            let head = match make(0) {
+                "" if bare == 0 => "cap".to_owned(),
+                "" => "hair".to_owned(),
+                make => format!("{make}_head"),
+            };
+            self.layer(p, on, &format!("{who}_{head}"), Color32::WHITE);
+            return;
+        }
+        self.layer(p, on, "whole", Color32::WHITE);
         toned("skin", &SKIN, skin);
         toned("cloth", &DYE, dye);
         self.layer(p, on, &format!("face_{face}"), Color32::WHITE);
@@ -112,7 +145,7 @@ impl Figure {
             toned(&format!("hair_{hair}"), &HAIR, tint);
         }
         for (part, name) in [(2, "limbs"), (1, "body"), (0, "head")] {
-            let make = MAKES.get(worn[part] as usize).copied().unwrap_or_default();
+            let make = make(part);
             if !make.is_empty() {
                 self.layer(p, on, &format!("{make}_{name}"), Color32::WHITE);
             }

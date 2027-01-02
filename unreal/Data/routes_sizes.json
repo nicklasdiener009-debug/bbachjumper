@@ -1,0 +1,11 @@
+{
+	"about": "Two players eat a Millcap Bite, go about at a twelfth of their size and grow again, then shrink and grow as they walk. To film: make.py act --script=unreal/Data/routes_sizes.json. `do` is explained in act.json; the way itself is in FFRoutes.h.",
+	"seconds": 18,
+	"with": ["-FFRoutes=sizes"],
+	"do": [
+		{ "at": 0, "for": 0.8, "turn": -40, "up": -16 },
+		{ "at": 2.5, "for": 1.5, "up": -18 },
+		{ "at": 8.5, "for": 1.2, "up": 18 },
+		{ "at": 10, "for": 5, "turn": 75 }
+	]
+}

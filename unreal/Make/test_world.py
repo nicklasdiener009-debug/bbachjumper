@@ -192,12 +192,45 @@ class World(unittest.TestCase):
         import pack
         self.assertEqual({f"{name}_full" for name in pack.BUSHES}, set(plants.FULL))
         self.assertEqual(set(re.findall(r'^\t\t\{"(\w+)".*, false, true\},$', rules, re.M)), set(pack.BUSHES))
+        # Where players are small, other turf grows in the place of this, and never more of it.
+        many = {name: len(plants.OWN[name]()["Grass"]["i"]) for name in plants.OWN if name.startswith("turf")}
+        for name, shapes in plants.SMALL.items():
+            self.assertLess(max(many[one] for one in shapes), min(many[one] for one in plants.SHAPES[name.removesuffix("_small")]))
         self.assertEqual(len(land_numbers.SOIL), 6)
         for make in plants.OWN.values():
             (part,) = make().values()
             self.assertTrue(np.isfinite(part["p"]).all() and np.isfinite(part["n"]).all())
             self.assertLess(part["i"].max(), len(part["p"]))
             self.assertTrue(((part["c"] >= 0) & (part["c"] <= 1)).all())
+
+    def test_both_sizes_get_into_the_great_oak(self):
+        try:
+            from scipy.ndimage import label
+        except ImportError:
+            self.skipTest("scipy is not installed")
+        sys.path[:0] = [str(plan.ROOT / "world"), str(plan.ROOT / "world/unreal")]
+        import great_oak
+        import old_oak
+        import places_blocks
+        thing = places_blocks.Thing("great_oak", 0, 0, lambda x, z: 0.0, great_oak.SEED, 0)
+        great_oak.blocks(thing)
+        boxes = np.array([at for _, at in thing.blocks]) / 1000
+        # How tall a body is, half its width, the step it takes, and the metres between two places that are looked at.
+        for tall, half, step, apart in ((1.8, .3, .45, .1), (.15, .026, .04, .05)):
+            axis = np.arange(-14, 14, apart)
+            x, z = np.meshgrid(axis, axis)
+            shut = np.zeros(x.shape, bool)
+            for x0, y0, z0, x1, y1, z1 in boxes[(boxes[:, 4] > step) & (boxes[:, 1] < tall)]:
+                shut |= (x > x0 - half) & (x < x1 + half) & (z > z0 - half) & (z < z1 + half)
+            ways, _ = label(~shut)
+            middle = len(axis) // 2
+            self.assertGreater(ways[middle, middle], 0)
+            self.assertEqual(ways[middle, middle], ways[0, 0], f"a body of {tall} m does not get into the hollow")
+            # Nobody stands shut in between the roots.
+            self.assertLess((~shut & (ways != ways[0, 0])).sum() * apart ** 2, half ** 2)
+        for part in old_oak.make().values():
+            self.assertTrue(np.isfinite(part["p"]).all() and np.isfinite(part["n"]).all())
+            self.assertLess(part["i"].max(), len(part["p"]))
 
     def test_unreal_finds_a_file_for_all_that_the_map_can_hold(self):
         sys.path.insert(0, str(plan.ROOT / "world"))

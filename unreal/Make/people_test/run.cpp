@@ -10,6 +10,8 @@
 #include "FFBetween.h"
 #include "FFDoings.h"
 #include "FFPersonPose.h"
+#include "FFRoutes.h"
+#include "FFSize.h"
 #include "FFShed.h"
 #include "FFToolArm.h"
 
@@ -194,9 +196,9 @@ static int Acted(const Moves& M, float Rate)
 	One.S.X = 1769.6;
 	One.S.Z = 2040;
 	Go(1, 0);
-	for (uint32_t I = uint32_t(Does::Opening); I < uint32_t(Does::Swinging); ++I) // a blow is faster: `Owned`
+	for (uint32_t I = uint32_t(Does::Opening); I <= uint32_t(Does::Swinging); ++I)
 	{
-		const Does What = Does(I);
+		const Does What = I == uint32_t(Does::Swinging) ? Does::Shrinking : Does(I); // a blow is faster: `Owned`
 		if (What == Does::Mounting || What == Does::Dismounting) { continue; }
 		for (const float Speed : {0.f, 1.4f})
 		{
@@ -785,6 +787,93 @@ static int Crouched(const Moves& M, float Rate)
 	return 0;
 }
 
+/// Somebody becomes a twelfth of their size and grows again, standing and on the way, far from the middle of the map. All in
+/// the metres of the world but `quick`, the fastest bone seen from the body itself.
+static int Sized(const Moves& M, float Rate)
+{
+	constexpr double Least = 1.0 / 12;
+	PersonPose Body(M, 7);
+	Seen S;
+	S.Seconds = 1 / Rate;
+	BodySpace Space;
+	double At[3] = {2040, 114, 1769.6}, Size = 1, Before = 0;
+	std::vector<Place> Was;
+	float Quick = 0, Slides = 0, Off = 0;
+	double Rises = 0, Falls = 0;
+	int Steps_ = 0;
+	bool bOn[2] = {};
+	double Stood[2] = {};
+	const auto Go = [&](float Seconds, double Pace, double To)
+	{
+		const double From = Size;
+		for (float T = 0; T < Seconds - 1e-4f; T += S.Seconds)
+		{
+			const double Done = std::min(1.0, (T + S.Seconds) / 0.45);
+			const double Sized_ = From * std::pow(To / From, Done * Done * (3 - 2 * Done));
+			const bool bChanges = Sized_ != Size;
+			Size = Sized_;
+			At[0] += Pace * Size * S.Seconds;
+			Space.Be(At, Size, Size);
+			S.X = Space.To(0, At[0]);
+			S.Y = Space.To(1, At[1]);
+			S.Z = Space.To(2, At[2]);
+			S.Yaw = Pi / 2;
+			Body.Step(S);
+			for (size_t B = 1; B < Was.size(); ++B) { Quick = std::max(Quick, (Body.Now[B].P - Was[B].P).Length() * Rate); }
+			Was = Body.Now;
+			for (int K = 0; K < 3; ++K) { Off = std::max(Off, float(std::abs(Space.Back(K, K == 0 ? S.X : K == 1 ? S.Y : S.Z) - At[K]))); }
+			const double Top = double(Body.Now[M.KeyBone[Head]].P.Y) * Size;
+			if (Before > 0 && bChanges && Pace == 0) { (To < From ? Rises : Falls) = std::max(To < From ? Rises : Falls, To < From ? Top - Before : Before - Top); }
+			Before = Top;
+			for (int K = 0; K < 2; ++K)
+			{
+				const Vec Ball_ = Yawed(S.Yaw) * Body.Now[M.Leg[K][Ball]].P;
+				const double X = Space.Back(0, S.X + double(Ball_.X));
+				if (Body.Planted(K) && bOn[K] && !bChanges) { Slides = std::max(Slides, float(std::abs(X - Stood[K]) / Size) * Rate); }
+				Steps_ += Body.Planted(K) && !bOn[K] && Pace > 0 && !bChanges && Size < 0.5;
+				Stood[K] = X;
+				bOn[K] = Body.Planted(K);
+			}
+		}
+	};
+	Go(1, 0, 1);
+	const double Tall = Before;
+	Go(1, 0, Least);
+	const double Small = Before;
+	Go(3, 1.4, Least);
+	Go(1, 0, Least);
+	Go(1, 0, 1);
+	const double Again = Before;
+	Go(1, 2, 1);
+	Go(1, 2, Least);
+	Go(1, 2, 1);
+	std::printf("{\"tall\": %f, \"small\": %f, \"again\": %f, \"quick\": %f, \"slides\": %f, \"off\": %f, \"rises\": %f, \"falls\": %f, \"steps\": %d}\n", Tall, Small, Again, Quick, Slides, Off, Rises, Falls, Steps_);
+	return 0;
+}
+
+/// The ways for films: whether they end, how far from the beginning they go, and how large the body is at the end.
+static int Filmed()
+{
+	std::printf("{");
+	for (const auto& [Name, Way] : {std::pair{"eight", &Eight}, {"taps", &Taps}, {"sizes", &Sizes}})
+	{
+		Walker At_, Other;
+		double Long = 0, Ahead = 0, Back = 0, Side = 0, Least = 1;
+		for (const Leg& Is : *Way) { Long += double(Is.Seconds); }
+		for (double T = 0; T < Long; T += 1.0 / 30)
+		{
+			At_.Go(*Way, T);
+			Ahead = std::max(Ahead, At_.Z);
+			Back = std::min(Back, At_.Z);
+			Side = std::max(Side, std::abs(At_.X));
+			Least = std::min(Least, At_.Size);
+		}
+		for (double T = 0; T < Long; T += 1.0 / 144) { Other.Go(*Way, T); }
+		std::printf("\"%s\": {\"seconds\": %f, \"ahead\": %f, \"back\": %f, \"side\": %f, \"least\": %f, \"size\": %f, \"ate\": %f, \"apart\": %f}%s", Name, Long, Ahead, Back, Side, Least, At_.Size, At_.Ate, std::hypot(At_.X - Other.X, At_.Z - Other.Z), Way == &Sizes ? "}\n" : ", ");
+	}
+	return 0;
+}
+
 /// Treads water, swims, and walks out at a bank: where the head, the hands and the feet are.
 static int Swam(const Moves& M, float Rate)
 {
@@ -1063,6 +1152,8 @@ int main(int Count, char** Args)
 	if (!M.Read(Bytes.data(), Bytes.size(), Why)) { std::fprintf(stderr, "%s\n", Why.c_str()); return 2; }
 	const float Rate = float(std::atof(Args[3]));
 	if (!std::strcmp(Args[2], "fight")) { return Fought(M, Rate); }
+	if (!std::strcmp(Args[2], "sizes")) { return Sized(M, Rate); }
+	if (!std::strcmp(Args[2], "filmed")) { return Filmed(); }
 	if (!std::strcmp(Args[2], "routes")) { return Routed(M, Rate); }
 	if (!std::strcmp(Args[2], "walk")) { return Walked(M, Rate); }
 	if (!std::strcmp(Args[2], "acts")) { return Acted(M, Rate); }

@@ -1,0 +1,161 @@
+//! The home of one team: invite only, without raids, and the same after every restart. And the
+//! saves that are made before something big.
+
+mod common;
+
+use common::*;
+use ff_api::{EntityId, Marked, PlayerCommand, Refusal};
+use ff_client_core::State;
+use ff_protocol::ANY_TEAM;
+use ff_save::State as _;
+use ff_server::{Options, Server};
+
+/// As the game opens a world of its own player.
+fn home(private: bool) -> Options {
+    Options { private, clock: time_of_day, ..Options::default() }
+}
+
+fn stage(name: &str, private: bool) -> Stage {
+    let mut s = Stage::new(name, FAST);
+    s.server.take();
+    std::fs::remove_dir_all(&s.folder.0).unwrap();
+    s.start(Options { new: Some(7), ..home(private) });
+    s
+}
+
+fn restart(s: &mut Stage, options: Options) {
+    s.players.clear();
+    s.server.take().unwrap().stop().unwrap();
+    s.start(options);
+}
+
+/// Somebody at the door with this code. Gives the player's number if they got in.
+fn knock(s: &mut Stage, name: &str, team: u16, code: &str) -> Option<usize> {
+    let token = format!("the token of {name}, long enough");
+    let client = ff_client_core::Client::connect_with_code(
+        s.content.clone(),
+        s.map.clone(),
+        &s.server().invitation(),
+        name,
+        ff_api::TeamId(team),
+        &token,
+        code,
+    );
+    s.players.push(Player { client: client.unwrap(), notes: vec![] });
+    let n = s.players.len() - 1;
+    s.until(30, "an answer at the door", |s| *s.players[n].client.state() != State::Connecting);
+    if *s.players[n].client.state() == State::Playing {
+        s.until(30, "a bag", |s| !s.players[n].client.slots().is_empty());
+        return Some(n);
+    }
+    s.players.pop();
+    None
+}
+
+#[test]
+fn a_private_home_stays_with_one_team_and_out_of_raids() {
+    let mut s = stage("private-home", true);
+    let ada = knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
+    let id = s.players[ada].client.world_id();
+    let sign_up = PlayerCommand::SignUp { hour: 500_001 };
+    assert_eq!(s.attempt(ada, sign_up), Err(Refusal::NotPossibleHere {}));
+    let code = s.server().game().code(ff_api::TeamId(0)).unwrap().text().to_owned();
+
+    // Whoever opens it next can't make another world of it, neither by what they say nor by what they leave out.
+    let others = Options { open_teams: true, ..home(false) };
+    for options in [home(true), home(false), others] {
+        restart(&mut s, options);
+        assert!(s.server().game().is_private());
+        assert_eq!(knock(&mut s, "Eve", ANY_TEAM.0, ""), None, "a stranger without the code");
+        assert_eq!(knock(&mut s, "Eve", 1, ""), None, "a second team");
+        assert_eq!(knock(&mut s, "Eve", 0, "ABCDEFGH"), None, "a wrong code");
+    }
+    // The wrong guess is forgotten with the restart.
+    restart(&mut s, home(true));
+    let bob = knock(&mut s, "Bob", ANY_TEAM.0, &code).expect("a friend with the invitation");
+    assert_eq!(s.players[bob].client.world_id(), id);
+    let (content, map) = (s.content.clone(), s.map.clone());
+    s.players.clear();
+    s.server.take().unwrap().stop().unwrap();
+    let lobby = Some(format!("127.0.0.1:9#{}", "ab".repeat(32)));
+    let why = Server::open(&s.folder.0, content, map, Options { lobby, ..home(false) }).err().unwrap();
+    assert!(why.contains("private home"), "{why}");
+}
+
+/// Every save there is today is of a shared world, and it stays one.
+#[test]
+fn a_shared_world_never_becomes_private() {
+    let mut s = stage("shared-home", false);
+    let ada = knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
+    assert_ne!(s.attempt(ada, PlayerCommand::SignUp { hour: 1 }), Err(Refusal::NotPossibleHere {}));
+    restart(&mut s, home(true));
+    assert!(!s.server().game().is_private());
+    assert!(s.server().game().sections().iter().all(|x| x.id != 82), "its hashes stay as they were");
+    assert!(knock(&mut s, "Eve", ANY_TEAM.0, "").is_some(), "another team begins here, as always");
+}
+
+/// Worlds of one seed, two of them private, share nothing.
+#[test]
+fn homes_with_the_same_seed_stay_apart() {
+    let mut all: Vec<Stage> =
+        [("apart-1", true), ("apart-2", true), ("apart-3", false)].map(|(name, private)| stage(name, private)).into();
+    let mut ids = vec![];
+    for (n, s) in all.iter_mut().enumerate() {
+        let ada = knock(s, "Ada", ANY_TEAM.0, "").unwrap();
+        ids.push(s.players[ada].client.world_id().unwrap());
+        (0..n).for_each(|_| s.conjure(ada, &["plank"]));
+        s.run(60);
+    }
+    assert!(ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2]);
+    let mut had = vec![];
+    for (n, s) in all.iter_mut().enumerate() {
+        let planks = |s: &Stage, who: usize| s.players[who].has("plank");
+        had.push(planks(s, 0));
+        restart(s, home(n < 2));
+        let ada = knock(s, "Ada", ANY_TEAM.0, "").unwrap();
+        assert_eq!((s.players[ada].client.world_id(), planks(s, ada)), (Some(ids[n]), had[n]));
+    }
+    assert!(had[0] < had[1] && had[1] < had[2], "{had:?}");
+}
+
+/// What one careless stroke takes down comes back with the save that was made just before.
+#[test]
+fn the_world_is_saved_before_a_lot_is_taken_down() {
+    let mut s = Stage::new("save-before", FAST);
+    let ada = s.join("Ada", 0);
+    let at = s.players[ada].client.me().pos;
+    let mut chests: Vec<EntityId> = vec![];
+    for n in 0..63 {
+        // Something of the yard may stand in the way.
+        let (x, z) = (at.x - 3600 + 1200 * (n % 7), at.z - 4800 + 1200 * (n / 7));
+        let c = s.content.clone();
+        for (item, amount) in &c.machine(c.find_machine("chest").unwrap()).unwrap().build_cost {
+            while s.players[ada].has(c.item(*item).unwrap().id.as_str()) < *amount {
+                s.conjure(ada, &[c.item(*item).unwrap().id.as_str()]);
+            }
+        }
+        let command = s.players[ada].placing("chest", x, z);
+        if chests.len() < 8 && s.attempt(ada, command).is_ok() {
+            chests.push(s.server().game().world.building().all().last().unwrap().0);
+        }
+    }
+    assert_eq!(chests.len(), 8);
+    let count = |s: &Stage| s.server().game().world.building().all().count();
+    let (before, moments) = (count(&s), |s: &Stage| ff_save::moments(&s.folder.0));
+    let old = moments(&s)[0].step;
+    // Nobody fills the folder with saves by naming what isn't there.
+    let invented: Vec<EntityId> = (900_000..900_010).map(EntityId).collect();
+    assert!(s.attempt(ada, PlayerCommand::RemoveMany { entities: Marked::new(&invented).unwrap() }).is_err());
+    s.act(ada, PlayerCommand::RemoveMany { entities: Marked::new(&chests[..2]).unwrap() });
+    s.run(30);
+    assert_eq!(moments(&s)[0].step, old, "not for a few");
+    s.act(ada, PlayerCommand::RemoveMany { entities: Marked::new(&chests[2..]).unwrap() });
+    s.until(20, "a save", |s| moments(s)[0].step > old);
+    assert_eq!(count(&s), before - 8);
+    let step = moments(&s)[0].step;
+
+    s.players.clear();
+    s.server.take().unwrap().stop().unwrap();
+    s.start(Options { recover_to: Some(step), recover_only_there: true, ..open() });
+    assert_eq!(count(&s), before - 2);
+}

@@ -116,6 +116,7 @@ namespace FFPerson
 			case Does::Mining: return HandTool::Pick;
 			case Does::Smithing: return HandTool::Hammer;
 			case Does::Eating: return HandTool::Bread;
+			case Does::Shrinking: return HandTool::None; // the bite is the thing in the hand
 			case Does::Drinking: return HandTool::Mug;
 			case Does::Treating: return HandTool::Roll;
 			case Does::Opening: case Does::Switching: case Does::Handling: case Does::Mounting: case Does::Dismounting: case Does::Stooping:

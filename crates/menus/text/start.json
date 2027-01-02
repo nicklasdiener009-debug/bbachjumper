@@ -32,6 +32,7 @@
 	"start.older_offer": "Go back to how it was some time ago. A copy of today is kept.",
 	"start.older_about": "Your world becomes as it was then, for everybody in it. What was done since is gone from it, but a copy stays on your computer.",
 	"start.no_older": "No older moments yet. The game keeps some while you play.",
+	"start.ago_now": "less than 1 min of play ago",
 	"start.ago_minutes": "{m} min of play ago",
 	"start.ago_hours": "{h} h {m} min of play ago",
 	"start.written_today": "today",

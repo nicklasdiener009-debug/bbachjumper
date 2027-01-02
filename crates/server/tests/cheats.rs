@@ -448,7 +448,7 @@ fn strangers_learn_little_and_only_once() {
     let mut eve = Cheat::new(&mut s);
     eve.say(&ClientMessage::Ask {});
     eve.until(&mut s, "answer", |c| !c.heard.is_empty());
-    let ServerMessage::World { name, teams } = &eve.heard[0] else { panic!("{:?}", eve.heard) };
+    let ServerMessage::World { name, teams, private: false } = &eve.heard[0] else { panic!("{:?}", eve.heard) };
     assert!(name.starts_with("Mühle Mühle") && name.len() <= ff_protocol::LONGEST_WORLD_NAME);
     assert!(teams.iter().all(|t| (t.members, t.online) == (1, 1) && t.places > 1), "{teams:?}");
     eve.say(&ClientMessage::Ask {});
